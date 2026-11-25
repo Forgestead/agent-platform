@@ -1,7 +1,11 @@
-package io.github.lib0823.devagent.messenger;
+package io.github.lib0823.devagent.command;
 
+import io.github.lib0823.devagent.messenger.IncomingMessage;
+import io.github.lib0823.devagent.messenger.SelfMessage;
+import io.github.lib0823.devagent.messenger.SelfInbox;
+import io.github.lib0823.devagent.messenger.MessengerPort;
+import io.github.lib0823.devagent.messenger.MessengerService;
 import io.github.lib0823.devagent.admin.SettingService;
-import io.github.lib0823.devagent.config.BotProperties;
 import io.github.lib0823.devagent.notify.NotificationService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,7 +28,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -64,7 +67,7 @@ class MessengerReceiverTest {
     }
 
     private MessengerService messenger(MessengerPort p) {
-        return new MessengerService(p, settings, mock(BotProperties.class, RETURNS_DEEP_STUBS));
+        return new MessengerService(p, settings);
     }
 
     private MessengerReceiver receiver(MessengerPort p) {

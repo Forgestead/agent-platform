@@ -1,5 +1,6 @@
-package io.github.lib0823.devagent.messenger;
+package io.github.lib0823.devagent.command;
 
+import io.github.lib0823.devagent.messenger.MessengerService;
 import io.github.lib0823.devagent.gitlab.IssueAgentService;
 import io.github.lib0823.devagent.gitlab.IssueAgentService.ReplyOutcome;
 import io.github.lib0823.devagent.research.ResearchService;
@@ -11,7 +12,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 자기 대화로 온 글을 첫 단어로 분기하는 명령 라우터(06 §4.2). 수집(chat_message) 없이 어댑터가 넘긴 글을 바로 받는다.
+ * 자기 대화로 온 글을 첫 단어로 분기하는 명령 라우터(06 §4.2). 저장 없이 어댑터가 넘긴 글을 바로 받는다.
  * <ul>
  *   <li>{@code 이슈 …} → {@link IssueAgentService#command}, 답은 {@code [이슈]} 접두어로 자기 대화에</li>
  *   <li>{@code 질문 …}·{@code 질의 …} → {@link ResearchService#submitFromMessenger}, 답은 {@code [질의]}</li>

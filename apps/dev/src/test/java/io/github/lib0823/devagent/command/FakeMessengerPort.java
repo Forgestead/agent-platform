@@ -1,5 +1,9 @@
-package io.github.lib0823.devagent.messenger;
+package io.github.lib0823.devagent.command;
 
+import io.github.lib0823.devagent.messenger.IncomingMessage;
+import io.github.lib0823.devagent.messenger.SelfMessage;
+import io.github.lib0823.devagent.messenger.SelfInbox;
+import io.github.lib0823.devagent.messenger.MessengerPort;
 import io.github.lib0823.devagent.platform.PortHealth;
 
 import java.time.Duration;
@@ -28,9 +32,6 @@ class FakeMessengerPort implements MessengerPort {
     public String selfId() { return "U440"; }
     public void connect() { }
     public void reset() { resets.incrementAndGet(); }
-    public List<Room> rooms() { return List.of(); }
-    public List<IncomingMessage> latest(Room room, int size) { return List.of(); }
-    public List<IncomingMessage> after(Room room, String sinceMessageId, int size) { return List.of(); }
 
     public SelfInbox receiveSelf(String cursor, Duration timeout) {
         receives.incrementAndGet();
@@ -43,5 +44,5 @@ class FakeMessengerPort implements MessengerPort {
         return new SelfInbox(out, String.valueOf(inbox.size()));
     }
 
-    public void send(RoomKind kind, String roomId, String text) { sent.add(text); }
+    public void sendSelf(String text) { sent.add(text); }
 }

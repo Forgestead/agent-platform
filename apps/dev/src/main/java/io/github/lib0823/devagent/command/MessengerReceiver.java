@@ -1,5 +1,9 @@
-package io.github.lib0823.devagent.messenger;
+package io.github.lib0823.devagent.command;
 
+import io.github.lib0823.devagent.messenger.SelfMessage;
+import io.github.lib0823.devagent.messenger.SelfInbox;
+import io.github.lib0823.devagent.messenger.MessengerPort;
+import io.github.lib0823.devagent.messenger.MessengerService;
 import io.github.lib0823.devagent.notify.NotificationService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

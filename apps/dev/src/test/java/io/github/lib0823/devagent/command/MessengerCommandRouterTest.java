@@ -1,7 +1,7 @@
-package io.github.lib0823.devagent.messenger;
+package io.github.lib0823.devagent.command;
 
+import io.github.lib0823.devagent.messenger.MessengerService;
 import io.github.lib0823.devagent.admin.SettingService;
-import io.github.lib0823.devagent.config.BotProperties;
 import io.github.lib0823.devagent.config.GitLabProperties;
 import io.github.lib0823.devagent.gitlab.IssueAgentService;
 import io.github.lib0823.devagent.gitlab.IssueAgentService.ReplyOutcome;
@@ -29,7 +29,7 @@ class MessengerCommandRouterTest {
 
     private final FakeMessengerPort port = new FakeMessengerPort();
     private final SettingService settings = mock(SettingService.class);
-    private final MessengerService messenger = new MessengerService(port, settings, mock(BotProperties.class, RETURNS_DEEP_STUBS));
+    private final MessengerService messenger = new MessengerService(port, settings);
     private final IssueAgentService issues = mock(IssueAgentService.class);
     private final ResearchService research = mock(ResearchService.class);
     private MessengerCommandRouter router;
@@ -146,8 +146,8 @@ class MessengerCommandRouterTest {
     void tc011_noticeOffSkipsMessengerButKeepsNotificationBox() {
         when(settings.getMessengerNotifyOff()).thenReturn(Set.of(MessengerService.NOTICE_ISSUE));
         NotificationService box = mock(NotificationService.class);
-        IssueNotifier notifier = new IssueNotifier(mock(GitLabProperties.class, RETURNS_DEEP_STUBS), mock(BotProperties.class, RETURNS_DEEP_STUBS),
-                messenger, settings, null, null, box);
+        IssueNotifier notifier = new IssueNotifier(mock(GitLabProperties.class, RETURNS_DEEP_STUBS),
+                messenger, null, null, box);
 
         notifier.sendSelf("[이슈] 확인 대기");
 
