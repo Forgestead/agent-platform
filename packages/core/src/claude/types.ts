@@ -6,8 +6,17 @@
 /** 엔진이 내는 활동 종류. `▶ 시작`·`■ 완료` 같은 글은 부르는 쪽이 낸다. */
 export type ActivityKind = 'TOOL' | 'TOOL_RESULT' | 'TEXT' | 'ERROR';
 
-/** 실행 중 활동을 받는다. 던진 예외는 무시된다(스트림 읽기를 멈추지 않는다). */
-export type Listener = (kind: ActivityKind, message: string, detail: string | null) => void;
+/** 활동 이벤트에 붙는 것. 스트림의 `toolDetail` 을 켰을 때만 온다(실행기는 켠다). */
+export interface ActivityMeta {
+  /** TOOL 과 그 TOOL_RESULT 를 짝짓는 도구 호출 id. */
+  readonly toolUseId?: string;
+}
+
+/**
+ * 실행 중 활동을 받는다. 던진 예외는 무시된다(스트림 읽기를 멈추지 않는다).
+ * `meta` 는 스트림의 `toolDetail` 을 켰을 때만 넘어온다(끄면 dev 와 같이 인자 셋으로 부른다).
+ */
+export type Listener = (kind: ActivityKind, message: string, detail: string | null, meta?: ActivityMeta) => void;
 
 export interface AskDecision {
   readonly allow: boolean;
@@ -52,6 +61,28 @@ export interface RunResult {
 
 export function inputTotal(r: RunResult): number {
   return r.inputTokens + r.cacheReadTokens + r.cacheCreateTokens;
+}
+
+/** 실행기(`runner.ts`) 한 번의 토큰·비용. */
+export interface ClaudeRunUsage {
+  readonly input: number;
+  readonly output: number;
+  readonly cacheRead: number;
+  readonly cacheCreate: number;
+  /** Claude Code 가 알려 준 비용(구독이면 환산값). 오지 않았으면 null. */
+  readonly costUsd: number | null;
+}
+
+/** 실행기(`runner.ts`) 한 번의 결과. 오류(`ClaudeRunError`·`UsageLimitError`)에도 실린다 — 작업 줄이 그 토큰을 남긴다. */
+export interface ClaudeRunResult {
+  readonly sessionId: string;
+  readonly text: string;
+  readonly turns: number;
+  readonly toolCalls: number;
+  readonly durationMs: number;
+  /** 실제로 돈 모델(대체 실행이면 `opus`). 요청에 없었으면 null(Claude Code 기본). */
+  readonly model: string | null;
+  readonly usage: ClaudeRunUsage;
 }
 
 export interface AgentErrorOptions {
@@ -102,13 +133,16 @@ export class AgentTimeoutError extends AgentError {
 export class UsageLimitError extends AgentError {
   readonly until: Date;
   readonly toolCalls: number;
+  /** 한도로 끝난 실행의 결과(토큰·세션). 실행기가 result 를 받았을 때 채운다. 없으면 null. */
+  readonly run: ClaudeRunResult | null;
 
-  constructor(text: string, until: Date, toolCalls: number) {
+  constructor(text: string, until: Date, toolCalls: number, run: ClaudeRunResult | null = null) {
     const head = text.length > 120 ? `${text.slice(0, 120)}…` : text;
     super(`Claude 사용량 한도 도달 (리셋 ${clock(until)}, 도구 호출 ${toolCalls}회 후): ${head}`);
     this.name = 'UsageLimitError';
     this.until = until;
     this.toolCalls = toolCalls;
+    this.run = run;
   }
 }
 

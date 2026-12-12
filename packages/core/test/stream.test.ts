@@ -88,6 +88,43 @@ describe('활동 이벤트', () => {
     expect(s.toolCalls).toBe(0);
     expect(s.lastMessage).toBe('{"type":"assistant","message":{"content":[null,3]}}');
   });
+
+  test('도구가 도는 동안 오는 tool_progress 도 무응답 시계를 되돌린다(글은 내지 않는다)', () => {
+    let now = 10;
+    const { s, events } = stream([toolUse('t1', 'Bash', { command: 'make' })], { now: () => now });
+    now = 30_010;
+    s.handle({ type: 'tool_progress', tool_use_id: 't1', tool_name: 'Bash', parent_tool_use_id: null, elapsed_time_seconds: 30 });
+    expect(s.lastActivityAt).toBe(30_010);
+    expect(events.map((e) => e[0])).toEqual(['TOOL']);
+  });
+});
+
+describe('도구 상세(toolDetail)', () => {
+  const messages = [toolUse('t1', 'Bash', { command: 'ls -la' }), toolResult('t1', 'a'), toolUse('t2', 'Read', { file_path: '/w/x.md' }), toolResult('t2', '본문', true)];
+
+  test('기본은 끔: TOOL 의 detail 은 null, 받는 쪽을 인자 셋으로 부른다(dev 와 같은 동작)', () => {
+    const calls: unknown[][] = [];
+    const s = new RunStream('/w', (...args: unknown[]) => calls.push(args), Date.now, () => {});
+    messages.forEach((m) => s.handle(m));
+    expect(calls).toEqual([
+      ['TOOL', 'Bash ls -la', null],
+      ['TOOL_RESULT', '↳ a', 'a'],
+      ['TOOL', 'Read x.md', null],
+      ['TOOL_RESULT', '⚠ Read 오류: 본문', '본문'],
+    ]);
+  });
+
+  test('켜면 TOOL detail 에 도구 id·이름·전체 입력 JSON, TOOL·TOOL_RESULT 에 짝지을 도구 id', () => {
+    const calls: unknown[][] = [];
+    const s = new RunStream('/w', (...args: unknown[]) => calls.push(args), Date.now, () => {}, { toolDetail: true });
+    messages.forEach((m) => s.handle(m));
+    expect(calls).toEqual([
+      ['TOOL', 'Bash ls -la', '{"toolUseId":"t1","name":"Bash","input":{"command":"ls -la"}}', { toolUseId: 't1' }],
+      ['TOOL_RESULT', '↳ a', 'a', { toolUseId: 't1' }],
+      ['TOOL', 'Read x.md', '{"toolUseId":"t2","name":"Read","input":{"file_path":"/w/x.md"}}', { toolUseId: 't2' }],
+      ['TOOL_RESULT', '⚠ Read 오류: 본문', '본문', { toolUseId: 't2' }],
+    ]);
+  });
 });
 
 describe('한도 판별', () => {
