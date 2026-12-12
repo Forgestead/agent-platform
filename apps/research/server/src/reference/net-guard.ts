@@ -69,8 +69,8 @@ function blockedV6(ip: string): boolean {
   }
   const [a = 0, b = 0, c = 0, d = 0, e = 0, f = 0, h = 0, i = 0] = g;
   const allZeroHead = a === 0 && b === 0 && c === 0 && d === 0 && e === 0;
-  if (allZeroHead && f === 0 && h === 0 && (i === 0 || i === 1)) {
-    return true; // :: , ::1
+  if (allZeroHead && f === 0) {
+    return true; // ::, ::1, IPv4 호환(::/96, ::7f00:1 = 127.0.0.1) — 옛 꼴이라 통째로 막는다
   }
   if (allZeroHead && f === 0xffff) {
     return blockedV4(`${h >> 8}.${h & 0xff}.${i >> 8}.${i & 0xff}`); // ::ffff:a.b.c.d
@@ -83,6 +83,9 @@ function blockedV6(ip: string): boolean {
   }
   if (a === 0x2001 && b === 0x0db8) {
     return true; // 문서용
+  }
+  if (a === 0x2002 || (a === 0x2001 && b === 0)) {
+    return true; // 6to4(2002::/16), Teredo(2001::/32): 안에 IPv4 를 품어 내부망으로 갈 수 있다
   }
   return false;
 }
