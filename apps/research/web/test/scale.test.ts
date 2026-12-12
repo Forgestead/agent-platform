@@ -1,6 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 
-import { barPath, barTicks, commonUnit, lineTicks, metricNames, niceStep, niceTicks, tickText } from '../src/charts/scale.ts';
+import { barPath, barTicks, commonUnit, lineTicks, metricNames, niceStep, niceTicks, pointTone, tickText } from '../src/charts/scale.ts';
+
+test('실패, 중단된 실험의 값은 성공한 실험과 다른 결로 그린다', () => {
+  expect(pointTone('DONE')).toBe('ok');
+  expect(pointTone('RUNNING')).toBe('ok');
+  expect(pointTone('FAILED')).toBe('failed');
+  expect(pointTone('ABORTED')).toBe('failed');
+});
 
 describe('scale', () => {
   test('깔끔한 간격', () => {

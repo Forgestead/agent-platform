@@ -1,5 +1,15 @@
 /** 차트 눈금과 막대 모양 계산(순수 함수, 시험: test/scale.test.ts). */
 
+import type { ExperimentStatus } from '@api/research.ts';
+
+/**
+ * 점 하나의 결: 실패하거나 중단된 실험의 값은 성공한 실험과 같은 색으로 그리지 않는다(참고값이라 점선 테두리, 빈 점).
+ * 색만으로 가르지 않도록 모양도 다르게 그린다.
+ */
+export function pointTone(status: ExperimentStatus): 'ok' | 'failed' {
+  return status === 'FAILED' || status === 'ABORTED' ? 'failed' : 'ok';
+}
+
 export interface Ticks {
   readonly lo: number;
   readonly hi: number;

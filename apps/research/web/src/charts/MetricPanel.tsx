@@ -6,7 +6,7 @@ import { KEYS, readText, writeText } from '../lib/storage.ts';
 import { Empty } from '../ui/bits.tsx';
 import { Chart } from '../ui/icons.tsx';
 import { type ChartMode, MetricChart, type MetricPoint } from './MetricChart.tsx';
-import { commonUnit, metricNames } from './scale.ts';
+import { commonUnit, metricNames, pointTone } from './scale.ts';
 
 export interface MetricExperiment {
   readonly id: number;
@@ -103,6 +103,13 @@ export function MetricPanel({
         <Chart size={13} /> 실험별 <b>{metric}</b>
         {unit === null ? null : <span className="muted"> ({unit})</span>}
         {missing > 0 ? <span className="muted"> · 이 지표가 없는 실험 {missing}개는 뺐습니다</span> : null}
+        {!table && points.some((p) => pointTone(p.status) === 'failed') ? (
+          <span className="muted mp-legend">
+            {' · '}
+            <i aria-hidden="true" />
+            실패, 중단된 실험(참고값)
+          </span>
+        ) : null}
       </div>
       {table ? (
         <div className="tscroll">

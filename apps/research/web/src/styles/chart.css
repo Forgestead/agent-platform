@@ -17,6 +17,12 @@ select.in.mp-sel { width: auto; min-width: 160px; max-width: 280px; }
 .mc-bar.dim { opacity: .45; }
 .mc-line { fill: none; stroke: var(--series-1); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .mc-dot { fill: var(--series-1); stroke: var(--surface); stroke-width: 2; transition: r .12s; }
+/* 실패, 중단된 실험의 값: 색과 모양을 함께 바꾼다(막대는 옅은 면 + 점선 테두리, 점은 빈 점) */
+.mc-bar.failed { fill: var(--errbg); stroke: var(--err); stroke-width: 1.5; stroke-dasharray: 3 2; }
+.mc-dot.failed { fill: var(--surface); stroke: var(--err); stroke-width: 2; }
+.mt-key.failed { background: none; border-top: 2px dashed var(--err); height: 0; }
+.mp-legend { display: inline-flex; align-items: center; gap: 5px; }
+.mp-legend i { width: 10px; height: 10px; border-radius: 2px; background: var(--errbg); border: 1.5px dashed var(--err); }
 .mc-cross { stroke: var(--axis); stroke-width: 1; shape-rendering: crispEdges; }
 .mc-hit { cursor: pointer; outline: none; }
 .mc-hit:focus-visible rect { fill: color-mix(in srgb, var(--accent) 10%, transparent); stroke: var(--accent); stroke-width: 1.5; }
@@ -27,4 +33,5 @@ select.in.mp-sel { width: auto; min-width: 160px; max-width: 280px; }
 .mt-n { font-size: 12px; color: var(--text2); display: flex; align-items: center; gap: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mt-key { width: 12px; height: 2px; border-radius: 2px; background: var(--series-1); flex: none; }
 .mt-s { font-size: 11px; color: var(--muted); }
-@media (forced-colors: active) { .mc-bar, .mc-dot, .tmeter > span, .relv-fill { fill: CanvasText; background: CanvasText; } }
+@media (forced-colors: active) { .mc-bar, .mc-dot, .tmeter > span, .relv-fill { fill: CanvasText; background: CanvasText; }
+                                 .mc-bar.failed, .mc-dot.failed { fill: Canvas; stroke: CanvasText; } }

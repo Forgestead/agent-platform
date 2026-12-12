@@ -2,7 +2,7 @@ import { EXPERIMENT_STATUS_LABELS, type ExperimentStatus } from '@api/research.t
 import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { metricValue, pad3 } from '../lib/format.ts';
-import { barPath, barTicks, lineTicks, tickText } from './scale.ts';
+import { barPath, barTicks, lineTicks, pointTone, tickText } from './scale.ts';
 
 /**
  * 실험별 지표 하나(막대 또는 선). 계열이 하나라 범례 없이 제목이 무엇을 그렸는지 말한다(dataviz: 한 계열 = 1번 색).
@@ -109,14 +109,18 @@ export function MetricChart({
         {/* 자료 */}
         {mode === 'bar'
           ? points.map((p, i) => (
-              <path key={p.id} d={barPath(cx(i) - barW / 2, barW, base, y(p.value))} className={`mc-bar${hover !== null && hover !== i ? ' dim' : ''}`} />
+              <path
+                key={p.id}
+                d={barPath(cx(i) - barW / 2, barW, base, y(p.value))}
+                className={`mc-bar ${pointTone(p.status)}${hover !== null && hover !== i ? ' dim' : ''}`}
+              />
             ))
           : null}
         {mode === 'line' && n > 0 ? (
           <>
             <path d={linePath} className="mc-line" />
             {points.map((p, i) => (
-              <circle key={p.id} cx={cx(i)} cy={y(p.value)} r={hover === i ? 5.5 : 4} className="mc-dot" />
+              <circle key={p.id} cx={cx(i)} cy={y(p.value)} r={hover === i ? 5.5 : 4} className={`mc-dot ${pointTone(p.status)}`} />
             ))}
           </>
         ) : null}
@@ -178,7 +182,7 @@ export function MetricChart({
             {hp.unit === null ? null : <span className="mt-u">{hp.unit}</span>}
           </div>
           <div className="mt-n">
-            <span className="mt-key" aria-hidden="true" />#{pad3(hp.no)} {hp.title}
+            <span className={`mt-key ${pointTone(hp.status)}`} aria-hidden="true" />#{pad3(hp.no)} {hp.title}
           </div>
           <div className="mt-s">{EXPERIMENT_STATUS_LABELS[hp.status]}</div>
         </div>
