@@ -1,0 +1,205 @@
+import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { AgentError } from '@forgestead/agent-core/claude/types.ts';
+
+import { tinyPdf } from '../scripts/tiny-pdf.ts';
+import { NO_ANALYSIS, NO_RESULT } from '../src/jobs/job-service.ts';
+import { type Fixture, fixture } from './support/fixture.ts';
+import { type JobRig, jobRig } from './support/jobs.ts';
+
+let f: Fixture;
+let rig: JobRig;
+beforeEach(() => {
+  f = fixture();
+  rig = jobRig(f);
+});
+afterEach(async () => {
+  await rig.jobs.close();
+  f.cleanup();
+});
+
+const plan = (title = 'Squares') => ({ title, hypothesis: 'h', steps: ['s'], commands: ['python3 x.py'], metrics: ['sum'], estimatedMinutes: 1 });
+
+test('대화는 프로젝트마다 한 세션을 이어 쓰고, 새 대화면 새 세션', async () => {
+  const p = f.project();
+  const q = f.project('다른 연구');
+  rig.respond((req) => ({ sessionId: req.resumeSessionId ?? `S-${req.cwd === p.root ? 'p' : 'q'}` }));
+  rig.jobs.chat(p.id, '첫 질문');
+  await rig.idle();
+  rig.jobs.chat(p.id, '둘째 질문');
+  rig.jobs.chat(q.id, '다른 프로젝트');
+  await rig.idle();
+  expect(rig.requests.map((r) => r.resumeSessionId)).toEqual([null, 'S-p', null]);
+  expect(f.projects.get(p.id).chatSessionId).toBe('S-p');
+  rig.jobs.resetChat(p.id);
+  rig.jobs.chat(p.id, '새 대화');
+  await rig.idle();
+  expect(rig.requests[3]?.resumeSessionId).toBeNull();
+});
+
+test('이어 쓸 세션이 없어졌으면 알리고 새 세션으로 한 번 더 돈다', async () => {
+  const p = f.project();
+  f.projects.setChatSession(p.id, 'GONE');
+  rig.respond(
+    () => {
+      throw new AgentError('claude(agent) 실패 (exit=1): No conversation found with session ID: GONE');
+    },
+    () => ({ sessionId: 'NEW' }),
+  );
+  const job = rig.jobs.chat(p.id, '질문');
+  await rig.idle();
+  expect(rig.requests.map((r) => r.resumeSessionId)).toEqual(['GONE', null]);
+  expect(rig.jobs.find(job.id).status).toBe('DONE');
+  expect(f.projects.get(p.id).chatSessionId).toBe('NEW');
+  expect(rig.jobs.activity(job.id).some((e) => e.message.includes('새 세션으로 시작합니다'))).toBe(true);
+});
+
+test('실험은 계획 -> 실행 -> 재계획이 한 세션을 이어 쓰고, 다른 작업은 늘 새 세션', async () => {
+  const p = f.project();
+  rig.respond(async (req, tools) => {
+    if (req.allowedTools.includes('mcp__research__propose_experiment') && req.resumeSessionId === null) {
+      await tools.call('mcp__research__propose_experiment', plan());
+      return { sessionId: 'EXP-S' };
+    }
+    return {};
+  });
+  rig.jobs.plan(p.id, '아이디어');
+  await rig.idle();
+  const [exp] = rig.s.experiments.list(p.id);
+  expect(exp?.sessionId).toBe('EXP-S');
+
+  rig.respond(async (_req, tools) => {
+    await tools.call('mcp__research__propose_experiment', { ...plan(), steps: ['고친 단계'] });
+  });
+  rig.jobs.replan(exp!.id, '단계를 줄여 줘');
+  await rig.idle();
+  expect(rig.requests[1]?.resumeSessionId).toBe('EXP-S');
+  expect(rig.requests[1]?.prompt).toContain('피드백: 단계를 줄여 줘');
+  expect(rig.s.experiments.list(p.id).length).toBe(1);
+  expect(rig.s.experiments.get(exp!.id).plan.steps).toEqual(['고친 단계']);
+
+  rig.respond(async (_req, tools) => {
+    writeFileSync(join(p.root, 'experiments/001-squares/out.csv'), 'a\n1\n');
+    await tools.call('mcp__research__record_experiment_result', { experimentId: exp!.id, status: 'SUCCESS', metrics: [{ name: 'sum', value: 385 }], artifacts: ['out.csv'], conclusion: '맞다' });
+  });
+  const run = rig.jobs.approve(exp!.id);
+  await rig.idle();
+  expect(rig.requests[2]?.resumeSessionId).toBe('EXP-S');
+  expect(rig.s.experiments.get(exp!.id)).toMatchObject({ status: 'DONE', runJobId: run.id, artifacts: ['experiments/001-squares/out.csv'] });
+
+  rig.respond(() => ({ sessionId: 'X' }));
+  rig.jobs.status(p.id);
+  rig.jobs.status(p.id);
+  await rig.idle();
+  expect(rig.requests.slice(3).map((r) => r.resumeSessionId)).toEqual([null, null]);
+});
+
+test('피드백은 계획 단계 실험에만, 빈 글은 받지 않는다', async () => {
+  const p = f.project();
+  rig.respond(async (_req, tools) => {
+    await tools.call('mcp__research__propose_experiment', plan());
+  });
+  rig.jobs.plan(p.id, 'x');
+  await rig.idle();
+  const [exp] = rig.s.experiments.list(p.id);
+  expect(() => rig.jobs.replan(exp!.id, ' ')).toThrow('피드백을 적어');
+  rig.respond(() => ({}));
+  rig.jobs.approve(exp!.id);
+  await rig.idle();
+  expect(() => rig.jobs.replan(exp!.id, '더')).toThrow('계획 단계(PLANNED)');
+});
+
+test('분석 기록 없이 끝난 분석은 FAILED 와 이유, 실패도 이유를 남긴다', async () => {
+  const p = f.project();
+  const a = rig.s.references.addPdf(p.id, 'a.pdf', tinyPdf(['a']));
+  const b = rig.s.references.addPdf(p.id, 'b.pdf', tinyPdf(['b']));
+  rig.respond(
+    () => ({ text: '읽었습니다' }),
+    () => {
+      throw new Error('PDF 를 읽지 못함');
+    },
+  );
+  rig.jobs.analyze(a);
+  await rig.idle();
+  rig.jobs.analyze(b);
+  await rig.idle();
+  expect(rig.s.references.get(a.id)).toMatchObject({ status: 'FAILED', note: NO_ANALYSIS });
+  expect(rig.s.references.get(b.id).note).toContain('PDF 를 읽지 못함');
+});
+
+test('결과 기록 없이 끝난 실행은 FAILED, 줄 선 채 중단한 실행은 ABORTED', async () => {
+  const p = f.project();
+  rig.respond(async (_req, tools) => {
+    await tools.call('mcp__research__propose_experiment', plan('one'));
+    await tools.call('mcp__research__propose_experiment', plan('two'));
+  });
+  rig.jobs.plan(p.id, 'x');
+  await rig.idle();
+  const [two, one] = rig.s.experiments.list(p.id);
+  // 하나가 도는 동안 다른 하나는 줄에 서 있다
+  let release: () => void = () => {};
+  rig.respond(() => new Promise((resolve) => (release = () => resolve({}))));
+  rig.jobs.approve(one!.id);
+  const queued = rig.jobs.approve(two!.id);
+  expect(rig.s.experiments.get(two!.id).status).toBe('APPROVED');
+  expect(rig.jobs.abort(queued.id)).toBe(true);
+  await Bun.sleep(5);
+  release();
+  await rig.idle();
+  expect(rig.s.experiments.get(one!.id)).toMatchObject({ status: 'FAILED', conclusion: NO_RESULT });
+  expect(rig.s.experiments.get(two!.id).status).toBe('ABORTED');
+});
+
+test('도는 실행을 중단하면 실험은 ABORTED', async () => {
+  const p = f.project();
+  rig.respond(async (_req, tools) => {
+    await tools.call('mcp__research__propose_experiment', plan());
+  });
+  rig.jobs.plan(p.id, 'x');
+  await rig.idle();
+  const [exp] = rig.s.experiments.list(p.id);
+  rig.respond(
+    (req) =>
+      new Promise((_resolve, reject) => {
+        req.signal?.addEventListener('abort', () => reject(new AgentError('중단', { aborted: true })));
+      }),
+  );
+  const job = rig.jobs.approve(exp!.id);
+  await Bun.sleep(10);
+  expect(rig.s.experiments.get(exp!.id).status).toBe('RUNNING');
+  rig.jobs.abort(job.id);
+  await rig.idle();
+  expect(rig.jobs.find(job.id).status).toBe('ABORTED');
+  expect(rig.s.experiments.get(exp!.id).status).toBe('ABORTED');
+});
+
+test('작업이 남긴 기록 수: 성공한 맞춤 도구 호출만 센다', async () => {
+  const p = f.project();
+  rig.respond(async (_req, tools) => {
+    await tools.call('mcp__research__record_finding', { text: '발견 하나', sourceKind: 'CHAT' });
+    await tools.call('mcp__research__record_finding', { text: '발견 둘', sourceKind: 'CHAT' });
+    await tools.call('mcp__research__add_todo', { text: '할 일' });
+    await tools.call('mcp__research__add_todo', { text: '' });
+  });
+  const job = rig.jobs.chat(p.id, '정리해 줘');
+  await rig.idle();
+  expect(rig.jobs.records(job.id)).toEqual({ record_finding: 2, add_todo: 1 });
+});
+
+test('Windows 에서는 실험 승인(EXP_RUN 접수)을 이유와 함께 거부한다', async () => {
+  await rig.jobs.close();
+  rig = jobRig(f, { windows: true });
+  const p = f.project();
+  rig.respond(async (_req, tools) => {
+    await tools.call('mcp__research__propose_experiment', plan());
+  });
+  rig.jobs.plan(p.id, 'x');
+  await rig.idle();
+  const [exp] = rig.s.experiments.list(p.id);
+  expect(() => rig.jobs.approve(exp!.id)).toThrow('Windows 에서는 실험을 실행하지 않습니다');
+  expect(rig.s.experiments.get(exp!.id).status).toBe('PLANNED');
+  expect(rig.jobs.list(p.id, { kinds: ['EXP_RUN'] })).toEqual([]);
+  expect(rig.s.experiments.runBlockedReason()).toContain('샌드박스');
+});

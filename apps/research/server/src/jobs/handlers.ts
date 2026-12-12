@@ -1,0 +1,197 @@
+import type { ClaudeRunRequest, ClaudeRunResult } from '@forgestead/agent-core/claude/runner.ts';
+import { isSessionMissing } from '@forgestead/agent-core/claude/types.ts';
+import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
+import type { JobContext } from '@forgestead/agent-core/jobs/queue.ts';
+
+import { DEFAULT_ALLOWED_DOMAINS, type JobKind } from '../api/research.ts';
+import { createResearchServer, type ToolContext, type ToolServices } from '../tools/research-tools.ts';
+import { contextPrompt } from './context-prompt.ts';
+import { KINDS, requestFor } from './kinds.ts';
+import { analyzePrompt, chatPrompt, comparePrompt, overviewPrompt, planPrompt, replanPrompt, runPrompt, searchPrompt, statusPrompt } from './prompts.ts';
+
+/** 실행기 하나(실제는 core `runClaude`, 시험은 core `fakeRunner().run`). */
+export type RunFn = (request: ClaudeRunRequest) => Promise<ClaudeRunResult>;
+
+/** 작업 종류마다 받는 입력(job.input). */
+export interface JobInputs {
+  readonly OVERVIEW: { readonly projectId: number };
+  readonly ANALYZE: { readonly projectId: number; readonly referenceId: number };
+  readonly COMPARE: { readonly projectId: number };
+  readonly SEARCH: { readonly projectId: number; readonly keywords: readonly string[] };
+  readonly CHAT: { readonly projectId: number; readonly message: string };
+  readonly EXP_PLAN: { readonly projectId: number; readonly idea?: string; readonly experimentId?: number; readonly feedback?: string };
+  readonly EXP_RUN: { readonly projectId: number; readonly experimentId: number };
+  readonly STATUS: { readonly projectId: number };
+}
+
+/** 작업의 결과(job.result): 마지막 답 글과 세션. */
+export interface JobResult {
+  readonly text: string;
+  readonly sessionId: string;
+  readonly model: string | null;
+}
+
+export interface HandlerDeps {
+  readonly services: ToolServices;
+  readonly run: RunFn;
+  readonly model: string | null;
+}
+
+/** 작업 종류마다 Claude 를 돌리는 처리기. 세션 규칙(설계 5.3)과 기록 상태 맞추기를 여기서 한다. */
+export class Handlers {
+  readonly #deps: HandlerDeps;
+
+  constructor(deps: HandlerDeps) {
+    this.#deps = deps;
+  }
+
+  handle(job: Job, ctx: JobContext): Promise<JobResult> {
+    const kind = job.kind as JobKind;
+    const s = this.#deps.services;
+    switch (kind) {
+      case 'OVERVIEW':
+        return this.#overview(job, ctx);
+      case 'ANALYZE': {
+        const input = job.input as JobInputs['ANALYZE'];
+        const ref = s.references.inProject(input.projectId, input.referenceId);
+        s.references.setStatus(ref.id, 'ANALYZING');
+        return this.#once(job, ctx, kind, input.projectId, analyzePrompt(ref), null, null);
+      }
+      case 'COMPARE': {
+        const input = job.input as JobInputs['COMPARE'];
+        const refs = s.references.list(input.projectId).filter((r) => r.status === 'DONE');
+        return this.#once(job, ctx, kind, input.projectId, comparePrompt(refs), null, null);
+      }
+      case 'SEARCH': {
+        const input = job.input as JobInputs['SEARCH'];
+        return this.#once(job, ctx, kind, input.projectId, searchPrompt(input.keywords), null, null);
+      }
+      case 'CHAT':
+        return this.#chat(job, ctx);
+      case 'EXP_PLAN':
+        return this.#plan(job, ctx);
+      case 'EXP_RUN':
+        return this.#run(job, ctx);
+      case 'STATUS': {
+        const input = job.input as JobInputs['STATUS'];
+        return this.#once(job, ctx, kind, input.projectId, statusPrompt(), null, null);
+      }
+    }
+  }
+
+  async #overview(job: Job, ctx: JobContext): Promise<JobResult> {
+    const { projectId } = job.input as JobInputs['OVERVIEW'];
+    try {
+      return await this.#once(job, ctx, 'OVERVIEW', projectId, overviewPrompt(), null, null);
+    } finally {
+      this.#deps.services.projects.refreshQuestion(projectId);
+    }
+  }
+
+  async #chat(job: Job, ctx: JobContext): Promise<JobResult> {
+    const { projectId, message } = job.input as JobInputs['CHAT'];
+    const project = this.#deps.services.projects.get(projectId);
+    try {
+      const result = await this.#resuming(job, ctx, 'CHAT', projectId, chatPrompt(message), project.chatSessionId, null);
+      this.#deps.services.projects.setChatSession(projectId, result.sessionId);
+      return result;
+    } finally {
+      this.#deps.services.projects.refreshQuestion(projectId);
+    }
+  }
+
+  async #plan(job: Job, ctx: JobContext): Promise<JobResult> {
+    const input = job.input as JobInputs['EXP_PLAN'];
+    const { experiments } = this.#deps.services;
+    const target = input.experimentId === undefined ? null : experiments.inProject(input.projectId, input.experimentId);
+    const prompt = target === null ? planPrompt(input.idea ?? '') : replanPrompt(target, input.feedback ?? '');
+    const proposed: number[] = [];
+    const result = await this.#resuming(job, ctx, 'EXP_PLAN', input.projectId, prompt, target?.sessionId ?? null, target?.id ?? null, proposed);
+    // 계획 -> 실행 -> 재계획은 실험마다 한 세션을 이어 쓴다: 이번 실행이 계획을 남긴 실험에 세션을 적는다
+    for (const id of new Set([...proposed, ...(target === null ? [] : [target.id])])) {
+      experiments.setSession(id, result.sessionId);
+    }
+    return result;
+  }
+
+  async #run(job: Job, ctx: JobContext): Promise<JobResult> {
+    const { projectId, experimentId } = job.input as JobInputs['EXP_RUN'];
+    const { experiments } = this.#deps.services;
+    const blocked = experiments.runBlockedReason();
+    if (blocked !== null) {
+      throw new Error(blocked);
+    }
+    const exp = experiments.markRunning(experimentId, job.id);
+    const result = await this.#resuming(job, ctx, 'EXP_RUN', projectId, runPrompt(exp), exp.sessionId, exp.id);
+    experiments.setSession(exp.id, result.sessionId);
+    return result;
+  }
+
+  /** 새 세션으로 한 번. */
+  #once(job: Job, ctx: JobContext, kind: JobKind, projectId: number, prompt: string, session: string | null, experimentId: number | null): Promise<JobResult> {
+    return this.#execute(job, ctx, kind, projectId, prompt, session, experimentId, []);
+  }
+
+  /** 세션을 이어 쓰되, 이어 쓸 세션이 없어졌으면 새 세션으로 한 번 더. */
+  async #resuming(
+    job: Job,
+    ctx: JobContext,
+    kind: JobKind,
+    projectId: number,
+    prompt: string,
+    session: string | null,
+    experimentId: number | null,
+    proposed: number[] = [],
+  ): Promise<JobResult> {
+    try {
+      return await this.#execute(job, ctx, kind, projectId, prompt, session, experimentId, proposed);
+    } catch (e) {
+      if (session === null || !isSessionMissing(e) || ctx.signal.aborted) {
+        throw e;
+      }
+      ctx.emit('INFO', '이어 쓸 세션이 없어 새 세션으로 시작합니다.');
+      return this.#execute(job, ctx, kind, projectId, prompt, null, experimentId, proposed);
+    }
+  }
+
+  async #execute(
+    job: Job,
+    ctx: JobContext,
+    kind: JobKind,
+    projectId: number,
+    prompt: string,
+    session: string | null,
+    experimentId: number | null,
+    proposed: number[],
+  ): Promise<JobResult> {
+    const s = this.#deps.services;
+    const project = s.projects.requireFolder(projectId);
+    const toolCtx: ToolContext = { projectId, jobId: job.id, kind, experimentId, services: s, proposed };
+    // 앱 안 MCP 서버는 실행마다 새로 만든다(한 인스턴스는 한 번에 한 연결만 받는다)
+    const server = createResearchServer(toolCtx, KINDS[kind].researchTools);
+    const research = s.projects.readResearchMd(projectId);
+    const appendSystemPrompt = contextPrompt({
+      project,
+      researchMd: research.exists ? research.text : null,
+      references: s.references.list(projectId),
+      findings: s.records.findings(projectId, 5),
+      todos: s.records.todos(projectId).filter((t) => !t.done),
+      experiments: s.experiments.list(projectId),
+    });
+    const run = await this.#deps.run(
+      requestFor(kind, {
+        cwd: project.root,
+        prompt,
+        appendSystemPrompt,
+        server,
+        resumeSessionId: session,
+        model: this.#deps.model,
+        allowedDomains: project.allowedDomains ?? DEFAULT_ALLOWED_DOMAINS,
+        signal: ctx.signal,
+        onActivity: ctx.emit,
+      }),
+    );
+    ctx.noteRun(run);
+    return { text: run.text, sessionId: run.sessionId, model: run.model };
+  }
+}

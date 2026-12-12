@@ -1,0 +1,108 @@
+import { expect, test } from 'bun:test';
+
+import { createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
+
+import { JOB_KINDS } from '../src/api/research.ts';
+import { IDLE_TIMEOUT_MS, KINDS, requestFor } from '../src/jobs/kinds.ts';
+
+const MIN = 60_000;
+const r = (name: string) => `mcp__research__${name}`;
+const READ = ['Read', 'Grep', 'Glob'];
+const MD = ['Edit(/RESEARCH.md)', 'Write(/RESEARCH.md)'];
+
+function request(kind: (typeof JOB_KINDS)[number]) {
+  return requestFor(kind, {
+    cwd: '/work/study',
+    prompt: 'p',
+    appendSystemPrompt: 'ctx',
+    server: createSdkMcpServer({ name: 'research', tools: [] }),
+    resumeSessionId: 'S1',
+    model: 'haiku',
+    allowedDomains: ['pypi.org', 'arxiv.org'],
+  });
+}
+
+/** 설계 5.3 의 표 그대로(허용 목록은 최소). */
+const TABLE = {
+  OVERVIEW: { allowed: [...READ, ...MD, r('set_stage'), r('add_todo')], mode: 'dontAsk', timeout: 20 * MIN, resume: null },
+  ANALYZE: { allowed: [...READ, r('save_paper_analysis'), r('record_finding')], mode: 'dontAsk', timeout: 20 * MIN, resume: null },
+  COMPARE: { allowed: [...READ, r('save_comparison'), r('save_positioning'), r('record_finding')], mode: 'dontAsk', timeout: 20 * MIN, resume: null },
+  SEARCH: { allowed: ['WebSearch', 'WebFetch', ...READ, r('add_candidate')], mode: 'dontAsk', timeout: 20 * MIN, resume: null },
+  CHAT: {
+    allowed: [
+      ...READ,
+      'WebSearch',
+      'WebFetch',
+      ...MD,
+      ...['save_paper_analysis', 'save_comparison', 'save_positioning', 'add_candidate', 'record_finding', 'add_todo', 'set_stage', 'propose_experiment'].map(r),
+    ],
+    mode: 'dontAsk',
+    timeout: 30 * MIN,
+    resume: 'S1',
+  },
+  EXP_PLAN: { allowed: [...READ, r('propose_experiment')], mode: 'dontAsk', timeout: 20 * MIN, resume: 'S1' },
+  EXP_RUN: { allowed: [...READ, 'Edit', 'Write', 'Bash', r('record_experiment_result'), r('record_finding')], mode: 'acceptEdits', timeout: 120 * MIN, resume: 'S1' },
+  STATUS: { allowed: [...READ, r('set_stage'), r('add_todo'), r('record_finding')], mode: 'dontAsk', timeout: 20 * MIN, resume: null },
+} as const;
+
+for (const kind of JOB_KINDS) {
+  test(`${kind}: 도구, 권한, 상한, 세션이 표대로`, () => {
+    const req = request(kind);
+    const want = TABLE[kind];
+    expect(req.allowedTools).toEqual([...want.allowed]);
+    expect(req.permissionMode).toBe(want.mode);
+    expect(req.timeoutMs).toBe(want.timeout);
+    expect(req.idleTimeoutMs).toBe(IDLE_TIMEOUT_MS);
+    expect(req.resumeSessionId).toBe(want.resume);
+    expect(req.cwd).toBe('/work/study');
+    expect(req.model).toBe('haiku');
+    expect(req.appendSystemPrompt).toBe('ctx');
+    expect(Object.keys(req.mcpServers ?? {})).toEqual(['research']);
+  });
+}
+
+test('무응답 상한은 10분', () => {
+  expect(IDLE_TIMEOUT_MS).toBe(10 * MIN);
+});
+
+test('셸은 EXP_RUN 에만: 나머지는 Bash 를 허용하지 않고 이름으로 막는다', () => {
+  for (const kind of JOB_KINDS) {
+    const req = request(kind);
+    const shell = req.allowedTools.filter((t) => t === 'Bash' || t.startsWith('Bash('));
+    if (kind === 'EXP_RUN') {
+      expect(shell).toEqual(['Bash']);
+      expect(req.disallowedTools).not.toContain('Bash');
+    } else {
+      expect(shell, kind).toEqual([]);
+      expect(req.disallowedTools, kind).toContain('Bash');
+    }
+    expect(req.disallowedTools, kind).toContain('NotebookEdit');
+  }
+});
+
+test('EXP_RUN 밖의 쓰기는 RESEARCH.md 경로 규칙뿐: 이름만으로 Edit, Write 를 허용하지 않는다', () => {
+  for (const kind of JOB_KINDS.filter((k) => k !== 'EXP_RUN')) {
+    const req = request(kind);
+    expect(req.allowedTools.filter((t) => t === 'Edit' || t === 'Write'), kind).toEqual([]);
+    const rules = req.allowedTools.filter((t) => t.startsWith('Edit(') || t.startsWith('Write('));
+    expect(rules, kind).toEqual(KINDS[kind].writesResearchMd ? MD : []);
+  }
+});
+
+test('EXP_RUN 은 샌드박스(허용 도메인, Bash 자동 허용, 밖 실행 금지)를 넘기고 웹 도구를 막는다. 나머지는 샌드박스 없음', () => {
+  for (const kind of JOB_KINDS) {
+    const req = request(kind);
+    if (kind === 'EXP_RUN') {
+      expect(req.sandbox).toEqual({
+        enabled: true,
+        failIfUnavailable: true,
+        autoAllowBashIfSandboxed: true,
+        allowUnsandboxedCommands: false,
+        network: { allowedDomains: ['pypi.org', 'arxiv.org'] },
+      });
+      expect(req.disallowedTools).toEqual(['NotebookEdit', 'WebSearch', 'WebFetch']);
+    } else {
+      expect(req.sandbox, kind).toBeNull();
+    }
+  }
+});
