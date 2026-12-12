@@ -1,0 +1,56 @@
+# 서버(server/)와 화면 앱(web/)을 Ubuntu 에서 확인한다: 타입 검사, 단위 테스트, 화면 빌드.
+# 실제 Claude 를 쓰는 확인(bun run research:smoke)은 넣지 않는다(로그인과 토큰이 필요하다).
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    name: server
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      # Bun 버전은 server/.bun-version 한 곳에서 정한다(@types/bun 도 같은 번호)
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: server/.bun-version
+      - name: 의존성 설치
+        run: bun install --frozen-lockfile
+      - name: 타입 검사
+        run: bun run typecheck
+      - name: 단위 테스트
+        run: bun run test
+        # 멈춘 시험이 러너를 오래 잡지 않게(평소 수 초)
+        timeout-minutes: 10
+
+  web:
+    name: web
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: server/.bun-version
+      - name: 의존성 설치
+        run: bun install --frozen-lockfile
+      - name: 타입 검사
+        run: bun run typecheck
+      - name: 단위 테스트
+        run: bun run test
+        timeout-minutes: 10
+      - name: 빌드
+        run: bun run build

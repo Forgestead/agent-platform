@@ -4,8 +4,13 @@
 .env.*.local
 *.env
 
-# 의존성, 빌드
+# 의존성, 빌드(실험 코드의 Python 가상환경, 캐시 포함)
 node_modules/
+venv/
+.venv/
+__pycache__/
+.gradle/
+target/
 dist/
 build/
 .cache/
