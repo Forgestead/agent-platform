@@ -204,6 +204,55 @@ describe('세션과 결과', () => {
     expect(h.jobs.find(empty.id)).toMatchObject({ status: 'FAILED', error: expect.stringContaining('save_plan') });
   });
 
+  test('앞 작업이 남긴 열린 질문을 다시 물었으면 이번 작업도 「질문만 남김」(실패가 아니다)', async () => {
+    let calls = 0;
+    h = harness({
+      start: true,
+      respond: async (_req, tools) => {
+        calls++;
+        await tools.call('mcp__video__ask_question', { question: '대상은?', why: '말투' });
+        if (calls === 1) {
+          // 질문을 남긴 뒤 실패한 작업(시간 초과 등)
+          throw new Error('끊김');
+        }
+        return {};
+      },
+    });
+    const p = h.projects.create('다시 물음');
+    h.assets.writeBrief(p.id, '설명.md', '설명');
+    const failed = h.stages.run(p.id, 'PLAN');
+    await h.queue.idle();
+    expect(h.jobs.find(failed.id)).toMatchObject({ status: 'FAILED' });
+    const again = h.stages.run(p.id, 'PLAN');
+    await h.queue.idle();
+    // 같은 질문은 하나로 남고(앞 작업의 것), 이번 작업은 그 질문을 돌려받았으므로 물은 것으로 센다
+    expect(h.stages.questions(p.id)).toHaveLength(1);
+    expect(h.stages.questions(p.id)[0]).toMatchObject({ jobId: failed.id, status: 'OPEN' });
+    expect(h.jobs.find(again.id)).toMatchObject({ status: 'DONE', result: { saved: false, questions: 1 } });
+  });
+
+  test('이미 답한 질문만 다시 물었으면 물은 것이 아니다(기록이 없으면 실패)', async () => {
+    let calls = 0;
+    h = harness({
+      start: true,
+      respond: async (_req, tools) => {
+        calls++;
+        await tools.call('mcp__video__ask_question', { question: '대상은?', why: '말투' });
+        return {};
+      },
+    });
+    const p = h.projects.create('답한 질문');
+    h.assets.writeBrief(p.id, '설명.md', '설명');
+    const first = h.stages.run(p.id, 'PLAN');
+    await h.queue.idle();
+    expect(h.jobs.find(first.id)).toMatchObject({ status: 'DONE', result: { saved: false, questions: 1 } });
+    h.stages.answer(p.id, h.stages.questions(p.id)[0]!.id, '개발자');
+    const second = h.stages.run(p.id, 'PLAN');
+    await h.queue.idle();
+    expect(calls).toBe(2);
+    expect(h.jobs.find(second.id)).toMatchObject({ status: 'FAILED', error: expect.stringContaining('save_plan') });
+  });
+
   test('자료 분석이 분석을 남기지 않으면 자료는 실패(이유)', async () => {
     h = harness({ start: true, respond: () => ({}) });
     const p = h.projects.create('분석 없음');

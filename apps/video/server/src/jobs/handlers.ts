@@ -64,7 +64,9 @@ async function stageJob(deps: HandlerDeps, job: Job, ctx: JobContext): Promise<u
     job.kind === 'REVISE'
       ? { kind: 'REVISE', stage, version: context.revise?.version ?? 0 }
       : { kind: job.kind as 'PLAN' | 'SCRIPT' | 'SCENES' };
-  const parts = { stage, assetId: null, prompt: jobPrompt(context, promptJob), append: systemAppend(context) };
+  // 이 작업에서 물은(돌려받은 열린) 질문. 세션이 없어 한 번 더 돌아도 함께 센다
+  const asked = new Set<number>();
+  const parts = { stage, assetId: null, asked, prompt: jobPrompt(context, promptJob), append: systemAppend(context) };
   const resume = stageSessionOf(deps.jobs, projectId, job.id);
   let run: ClaudeRunResult;
   try {
@@ -82,10 +84,9 @@ async function stageJob(deps: HandlerDeps, job: Job, ctx: JobContext): Promise<u
   if (saved !== null) {
     return { saved: true, versionId: saved.id, version: saved.version, text: run.text };
   }
-  const asked = deps.stages.questions(projectId).filter((q) => q.jobId === job.id).length;
-  if (asked > 0) {
-    // 질문만 남기고 끝났다 — 사람이 답한 뒤 다시 시작한다
-    return { saved: false, questions: asked, text: run.text };
+  if (asked.size > 0) {
+    // 질문만 남기고 끝났다(앞 작업이 남긴 열린 질문을 다시 물은 것도 친다) — 사람이 답한 뒤 다시 시작한다
+    return { saved: false, questions: asked.size, text: run.text };
   }
   throw new Error(`Claude 가 ${spec.tools[0]} 로 ${STAGE_LABELS[stage]}을 남기지 않고 끝났습니다.`);
 }
@@ -93,6 +94,7 @@ async function stageJob(deps: HandlerDeps, job: Job, ctx: JobContext): Promise<u
 interface RunParts {
   readonly stage: StageName | null;
   readonly assetId: number | null;
+  readonly asked?: Set<number>;
   readonly prompt: string;
   readonly append: string;
   readonly resume: string | null;
@@ -102,7 +104,7 @@ interface RunParts {
 function runOnce(deps: HandlerDeps, job: Job, ctx: JobContext, spec: JobSpec, parts: RunParts): Promise<ClaudeRunResult> {
   const projectId = Number(job.scope);
   const server = createVideoServer(
-    { projectId, jobId: job.id, stage: parts.stage, assetId: parts.assetId, assets: deps.assets, stages: deps.stages },
+    { projectId, jobId: job.id, stage: parts.stage, assetId: parts.assetId, assets: deps.assets, stages: deps.stages, asked: parts.asked },
     spec.tools,
   );
   return deps.runClaude(

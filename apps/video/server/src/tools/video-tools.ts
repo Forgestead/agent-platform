@@ -41,6 +41,11 @@ export interface ToolContext {
   readonly assetId: number | null;
   readonly assets: AssetService;
   readonly stages: StageService;
+  /**
+   * 이 작업에서 `ask_question` 이 돌려준 열린 질문 id 를 모은다(새 질문과, 앞 작업이 남겨 아직 열린 같은 질문).
+   * 처리기가 「질문만 남기고 끝났는가」를 이것으로 센다 — 질문의 `job_id` 는 처음 물은 작업이라 그것으로는 셀 수 없다.
+   */
+  readonly asked?: Set<number>;
 }
 
 type ToolResult = { content: { type: 'text'; text: string }[]; isError?: boolean };
@@ -210,6 +215,7 @@ export function createVideoServer(ctx: ToolContext, names: readonly VideoToolNam
           if (row.status === 'ANSWERED') {
             return `이미 답한 질문입니다(#${row.id}). 답: ${row.answer ?? ''}. 이 답을 따라 기록하세요.`;
           }
+          ctx.asked?.add(row.id);
           if (row.jobId !== ctx.jobId) {
             return `같은 질문이 이미 열려 있습니다(#${row.id}). 다시 묻지 말고 가정으로 기록을 마저 남기세요.`;
           }
