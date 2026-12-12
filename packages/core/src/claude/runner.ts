@@ -11,9 +11,19 @@ import { isLimitText, parseReset } from '../usage/limit-text.ts';
 import { type ChildState, defaultSpawn, exitOf, failure, newChildState, type SpawnFn, track } from './child.ts';
 import { mergeDisallowed } from './denied-tools.ts';
 import { findClaude } from './locator.ts';
-import { sessionEnv } from './session-env.ts';
+import { BASH_MAX_MS, sessionEnv } from './session-env.ts';
+import { errorsOf, resumeTargetMissing, sandboxFailedBeforeStart, sandboxOf, sandboxUnavailable } from './startup-failure.ts';
 import { abbreviate, parseResult, type RateLimitInfo, RunStream, type StreamMessage } from './stream.ts';
-import { AgentError, type AgentErrorOptions, AgentTimeoutError, type Listener, type RunResult, SandboxUnavailableError, UsageLimitError } from './types.ts';
+import {
+  AgentError,
+  type AgentErrorOptions,
+  AgentTimeoutError,
+  type ClaudeRunResult,
+  type Listener,
+  type RunResult,
+  SandboxUnavailableError,
+  UsageLimitError,
+} from './types.ts';
 
 /**
  * Claude 실행기: Claude Agent SDK 로 이 PC 에 설치된 Claude Code 를 한 번 돌린다. 연구·영상 플랫폼이 쓰고, dev 는 나중에 옮긴다.
@@ -21,6 +31,7 @@ import { AgentError, type AgentErrorOptions, AgentTimeoutError, type Listener, t
  */
 
 export type { SpawnFn } from './child.ts';
+export type { ClaudeRunResult, ClaudeRunUsage } from './types.ts';
 
 export interface ClaudeRunRequest {
   /** 작업 디렉터리(절대 경로). */
@@ -40,41 +51,24 @@ export interface ClaudeRunRequest {
   readonly appendSystemPrompt?: string | null;
   /** 실을 MCP 서버(앱 안 서버는 `createSdkMcpServer` 결과 — 실행마다 새로 만든다). */
   readonly mcpServers?: Record<string, McpServerConfig>;
-  /** 셸을 여는 실행만. 주면 `enabled: true`, `failIfUnavailable: true` 를 기본으로 켠다(준 값이 이긴다). */
+  /** 셸을 여는 실행만. 주면 `enabled`, `failIfUnavailable` 이 비어 있을 때(없음·undefined) true 로 채운다(준 값이 이긴다). */
   readonly sandbox?: SandboxSettings | null;
   /** `cleanEnv()` + 세션 값 위에 얹는다(자격 차단은 그 뒤에 건다). */
   readonly extraEnv?: Readonly<Record<string, string>>;
   /** 전체 상한. 0 이하면 끔. */
   readonly timeoutMs: number;
-  /** 무응답 상한(마지막 메시지 뒤). 0 이하면 끔. */
+  /**
+   * 무응답 상한(마지막 메시지 뒤 — 어떤 메시지든 시계를 되돌린다). 0 이하면 끔. 출력 없는 긴 Bash 동안에도 SDK 가 약 30초마다
+   * `tool_progress` 를 보내므로(2.1.346 실측) 30초보다 넉넉히(45초 이상) 둔다.
+   */
   readonly idleTimeoutMs: number;
   readonly maxTurns?: number;
   /** 중단. 먼저 부드럽게 멈추고(interrupt), 제때 안 멈추면 프로세스 트리를 죽인다. */
   readonly signal?: AbortSignal;
-  /** 활동 이벤트(dev `stream.ts` 의 글 형식 — 화면 계약). */
+  /** 활동 이벤트(dev `stream.ts` 의 글 형식 — 화면 계약). TOOL 의 `detail` 에 도구 id·전체 입력 JSON, `meta.toolUseId` 가 온다. */
   readonly onActivity?: Listener;
   /** 실행마다 오는 구독 한도 정보(사용률·리셋 시각). */
   readonly onRateLimit?: (info: RateLimitInfo) => void;
-}
-
-export interface ClaudeRunUsage {
-  readonly input: number;
-  readonly output: number;
-  readonly cacheRead: number;
-  readonly cacheCreate: number;
-  /** Claude Code 가 알려 준 비용(구독이면 환산값). 오지 않았으면 null. */
-  readonly costUsd: number | null;
-}
-
-export interface ClaudeRunResult {
-  readonly sessionId: string;
-  readonly text: string;
-  readonly turns: number;
-  readonly toolCalls: number;
-  readonly durationMs: number;
-  /** 실제로 돈 모델(대체 실행이면 `opus`). 요청에 없었으면 null(Claude Code 기본). */
-  readonly model: string | null;
-  readonly usage: ClaudeRunUsage;
 }
 
 /**
@@ -192,10 +186,10 @@ async function runOnce(request: ClaudeRunRequest, deps: RunnerDeps, once: Once):
   const query = deps.query ?? (sdkQuery as QueryFn);
   const spawn = deps.spawn ?? defaultSpawn;
   const killTreeOf = deps.killTree ?? killTree;
-  const sandbox = request.sandbox == null ? null : ({ enabled: true, failIfUnavailable: true, ...request.sandbox } satisfies SandboxSettings);
+  const sandbox = sandboxOf(request.sandbox);
 
   const started = now();
-  const stream = new RunStream(request.cwd, request.onActivity ?? null, now, (info) => request.onRateLimit?.(info));
+  const stream = new RunStream(request.cwd, request.onActivity ?? null, now, (info) => request.onRateLimit?.(info), { toolDetail: true });
   const controller = new AbortController();
   const child: ChildState = newChildState();
   const options = buildOptions(request, deps, once, sandbox);
@@ -259,6 +253,8 @@ async function runOnce(request: ClaudeRunRequest, deps: RunnerDeps, once: Once):
     if (at >= deadline) {
       stopped = { kind: 'timeout' };
     } else if (request.idleTimeoutMs > 0 && stream.waiting === 0 && idle >= request.idleTimeoutMs) {
+      // 출력 없는 긴 Bash 도 SDK 가 약 30초마다 `tool_progress` 를 보낸다(2.1.346 실측) — 메시지는 모두 시계를 되돌리므로
+      // 무응답 상한을 30초보다 넉넉히(45초 이상) 두면 도는 도구를 끊지 않는다
       stopped = { kind: 'idle', idleMs: idle };
     }
     if (stopped !== null) {
@@ -307,19 +303,24 @@ async function runOnce(request: ClaudeRunRequest, deps: RunnerDeps, once: Once):
     if (timedOut?.kind === 'idle') {
       throw new AgentTimeoutError(true, timedOut.idleMs, stream.toolCalls, elapsed);
     }
-    if (sandbox !== null && /sandbox/i.test(child.stderr)) {
+    // 시작하기 전에(init 도 도구 호출도 없이) 끝났고 stderr 가 샌드박스를 말할 때만 사용 불가로 본다 —
+    // 실행 중의 샌드박스 경고·차단 기록 줄은 이 판정에 쓰지 않는다
+    if (sandbox !== null && sandboxFailedBeforeStart(stream, child.stderr)) {
       throw new SandboxUnavailableError(abbreviate(child.stderr.trim(), 800));
     }
     throw failure(child, streamError, stream.lastMessage);
   }
   const errors = errorsOf(raw);
-  if (sandbox !== null && sandboxUnavailable(raw, errors)) {
-    throw new SandboxUnavailableError(abbreviate(errors || child.stderr.trim() || 'sandbox_required_unavailable', 800));
-  }
-  if (isSessionMissing(raw, child.stderr)) {
-    // 이어 쓸 세션이 없다. 부르는 쪽이 이 글(`no conversation found`)을 보고 새 세션으로 다시 실행한다 →
+  if (resumeTargetMissing(raw, child.stderr)) {
+    // 이어 쓸 세션이 없다. 부르는 쪽이 이 글(`no conversation found`, `isSessionMissing(e)`)을 보고 새 세션으로 다시 실행한다 →
     // stderr 에 다른 글(훅 출력·경고)이 있어도 result 의 오류 글이 빠지지 않게 앞에 둔다
-    throw failure(child, null, stream.lastMessage, errors);
+    // 시작 실패 이유로만 온 것(글에 그 말이 없음)은 같은 글을 앞에 붙여 `isSessionMissing(e)` 가 알아보게 한다
+    const byReason = raw.startup_failure_reason === 'resume_target_not_found' && !/no conversation found/i.test(errors);
+    const reason = byReason ? `No conversation found (resume_target_not_found): ${errors}` : errors;
+    throw failure(child, null, stream.lastMessage, reason);
+  }
+  if (sandbox !== null && sandboxUnavailable(raw, errors, stream)) {
+    throw new SandboxUnavailableError(abbreviate(errors || child.stderr.trim() || 'sandbox_required_unavailable', 800));
   }
 
   const result = parseResult(raw, stream.toolCalls, elapsed);
@@ -336,7 +337,8 @@ async function runOnce(request: ClaudeRunRequest, deps: RunnerDeps, once: Once):
   const unanswered = result.error || result.text.trim() === '' || result.turns === 0;
   if (unanswered && (stream.sawLimit || isLimitText(result.text))) {
     const text = stream.limitText ?? (result.text.trim() !== '' ? result.text : 'Claude 구독 사용량 한도');
-    throw new UsageLimitError(text, resetAt(stream.limitUntil ?? parseReset(text, new Date(now())), now()), stream.toolCalls);
+    // 한도로 끝난 실행도 토큰을 썼다 — 작업 줄이 `run` 으로 기록한다
+    throw new UsageLimitError(text, resetAt(stream.limitUntil ?? parseReset(text, new Date(now())), now()), stream.toolCalls, run);
   }
   return { result, run, subtype, modelMissing: stream.modelMissing };
 }
@@ -344,7 +346,9 @@ async function runOnce(request: ClaudeRunRequest, deps: RunnerDeps, once: Once):
 function buildOptions(request: ClaudeRunRequest, deps: RunnerDeps, once: Once, sandbox: SandboxSettings | null): Options {
   // 비밀 변수를 지운 환경에 세션 값과 제품이 주는 값을 얹고, 자격 차단을 마지막에 건다(그 값으로 차단을 풀 수 없게).
   // `env` 를 주지 않으면 SDK 가 process.env 를 통째로 넘긴다
-  const base = sessionEnv(cleanEnv(deps.osEnv ?? process.env), { teams: false, timeoutMs: request.timeoutMs });
+  // 전체 상한을 끄면(0 이하) Bash 도구 상한은 최대(50분)로 — 그대로 넘기면 세션 환경이 가장 짧은 10분으로 둔다
+  const timeoutMs = request.timeoutMs > 0 ? request.timeoutMs : BASH_MAX_MS + 60_000;
+  const base = sessionEnv(cleanEnv(deps.osEnv ?? process.env), { teams: false, timeoutMs });
   const env: Record<string, string> = { ...base, ...request.extraEnv };
   if (sandbox !== null) {
     // 샌드박스를 띄울 수 없을 때 stderr 만 남기지 않고 이유가 든 결과(startup_failure_reason)를 내게 한다(SDK 문서)
@@ -409,22 +413,6 @@ function toRunResult(result: RunResult, raw: StreamMessage, once: Once): ClaudeR
 /** 한도가 풀리는 시각: 모르거나 이미 지났으면 30분 뒤. */
 function resetAt(until: Date | null, now: number): Date {
   return until !== null && until.getTime() > now ? until : new Date(now + UNKNOWN_RESET_MS);
-}
-
-function sandboxUnavailable(raw: StreamMessage, errors: string): boolean {
-  if (raw.startup_failure_reason === 'sandbox_required_unavailable') {
-    return true;
-  }
-  // 이유가 없는 옛 형식: 한 턴도 돌지 않은 오류 결과가 샌드박스를 말한다
-  return raw.is_error === true && raw.num_turns === 0 && /sandbox/i.test(errors);
-}
-
-function isSessionMissing(result: StreamMessage, stderr: string): boolean {
-  return result.is_error === true && result.num_turns === 0 && /no conversation found/i.test(`${errorsOf(result)}\n${stderr}`);
-}
-
-function errorsOf(result: StreamMessage): string {
-  return Array.isArray(result.errors) ? result.errors.filter((e) => typeof e === 'string').join(' / ') : '';
 }
 
 function executableOf(deps: RunnerDeps): string {

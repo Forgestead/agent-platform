@@ -24,6 +24,23 @@ describe('사용량 한도', () => {
     expect(error.until.getTime()).toBeGreaterThan(Date.now());
   });
 
+  test('한도 오류에 그 실행의 결과(세션·토큰)를 싣는다 — 작업 줄이 기록한다', async () => {
+    const fake = fakeClaude(async function* (call) {
+      const child = call.spawn();
+      yield init();
+      yield toolUse('t1', 'Read', { file_path: '/work/research/p1/a.md' });
+      yield text("You've hit your session limit · resets 2:20pm (Asia/Seoul)");
+      yield result({ result: '', num_turns: 1, total_cost_usd: 0.25, usage: { input_tokens: 40, output_tokens: 3 } });
+      child.exit(0);
+    });
+    const error = (await runClaude(request({ model: 'haiku' }), fake.deps).catch((x: unknown) => x)) as UsageLimitError;
+    expect(error).toBeInstanceOf(UsageLimitError);
+    expect(error.toolCalls).toBe(1);
+    expect(error.run).toMatchObject({ sessionId: SESSION, toolCalls: 1, model: 'haiku', usage: { input: 40, output: 3, costUsd: 0.25 } });
+    // 직접 만든 한도 오류(실행 결과가 없는 곳)는 null
+    expect(new UsageLimitError('한도', new Date(), 0).run).toBeNull();
+  });
+
   test('한도 이벤트의 거부: 이벤트가 알려 준 리셋 시각을 쓰고, 받은 정보를 넘긴다', async () => {
     const resetsAt = Math.floor(Date.now() / 1000) + 3600;
     const infos: unknown[] = [];

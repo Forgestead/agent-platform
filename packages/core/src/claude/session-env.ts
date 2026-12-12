@@ -6,7 +6,7 @@ export const DEFAULT_PORT_ENV = 'DEV_AGENT_PORT';
 /** Bash 도구의 기본 상한(10분). 이것이 없으면 기본 2분이라 빌드가 끊긴다. */
 const BASH_DEFAULT_MS = 600_000;
 /** Bash 도구 상한의 최대(50분). */
-const BASH_MAX_MS = 3_000_000;
+export const BASH_MAX_MS = 3_000_000;
 
 export interface SessionEnvOptions {
   /** 실을 MCP 서버가 쓰는 `${ENV}` 값. */
