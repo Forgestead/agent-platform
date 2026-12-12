@@ -46,7 +46,7 @@ describe('오류', () => {
     const e = new SandboxUnavailableError('sandbox_required_unavailable');
     expect(e).toBeInstanceOf(AgentError);
     expect(e.detail).toBe('sandbox_required_unavailable');
-    expect(e.message).toBe('claude(agent) 샌드박스를 쓸 수 없어 실행하지 않았습니다: sandbox_required_unavailable');
+    expect(e.message).toBe('claude(agent) 이 OS·설치에서는 샌드박스를 쓸 수 없어 실행하지 않았습니다: sandbox_required_unavailable');
   });
 });
 

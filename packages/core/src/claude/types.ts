@@ -121,7 +121,7 @@ export class SandboxUnavailableError extends AgentError {
   readonly detail: string;
 
   constructor(detail: string) {
-    super(`claude(agent) 샌드박스를 쓸 수 없어 실행하지 않았습니다: ${detail}`);
+    super(`claude(agent) 이 OS·설치에서는 샌드박스를 쓸 수 없어 실행하지 않았습니다: ${detail}`);
     this.name = 'SandboxUnavailableError';
     this.detail = detail;
   }
