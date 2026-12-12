@@ -1,0 +1,40 @@
+# 세 OS 에서 타입 검사와 단위 테스트를 돌린다. 실제 Claude 를 쓰는 smoke(bun run smoke)는 토큰을 써서 넣지 않는다.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      # Bun 버전은 .bun-version 한 곳에서 정한다(@types/bun 도 같은 번호)
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - name: 의존성 설치
+        run: bun install --frozen-lockfile
+      - name: 타입 검사
+        run: bun run typecheck
+      - name: 단위 테스트
+        # 스크립트가 --no-env-file 을 붙인다
+        run: bun run test
+        # 멈춘 시험이 기본 상한(6시간)까지 러너를 잡지 않게
+        timeout-minutes: 15
+        env:
+          # 오래 걸리는 시험(listen 이 유휴 연결을 끊지 않는지, 17초)도 돌린다
+          SLOW_TESTS: '1'

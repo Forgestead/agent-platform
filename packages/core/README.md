@@ -1,17 +1,160 @@
 # agent-core
 
-Forgestead 에이전트 플랫폼들(dev-agent, research-agent, video-agent)이 함께 쓰는 공통 코어입니다.
+Forgestead 에이전트 플랫폼(dev-agent, research-agent, video-agent)이 함께 쓰는 공통 코어입니다.
+Bun 위에서 도는 TypeScript 소스를 빌드 없이 그대로 내보냅니다.
 
-## 상태
+- 이 PC 에 설치된 Claude Code 를 Claude Agent SDK 로 한 번 돌리는 실행기(`runClaude`)
+- 한 번에 하나씩 도는 Claude 작업 줄(`JobQueue`)과 그 테이블
+- dev-agent 에서 옮긴 플랫폼 부품: 자식 프로세스 환경, 프로세스 트리, 로그, `.env` 읽기, SQLite 열기와 마이그레이션,
+  HTTP(127.0.0.1 띄우기, 접근 보호, SSE, 정적 파일)
+- 제품 시험용 가짜 Claude Agent SDK(`testing/fake-claude.ts`)
 
-아직 코드가 없습니다. 코어가 될 코드는 지금 [dev-agent](https://github.com/Forgestead/dev-agent) 안에 있고,
-두 번째 플랫폼이 실제로 필요로 할 때 이 저장소로 옮깁니다.
+## 가져오기
 
-## 담을 것 (예정)
+제품의 `package.json` 에 태그로 넣습니다. 브랜치로는 받지 않습니다.
 
-- Claude Agent SDK 엔진의 공통 부분: 실행, 스트림 해석, 사용량 한도, 중단
-- OS/자식 프로세스 공용 코드, SQLite 마이그레이션, HTTP 접근 보호
-- 메신저, 알림, 사용량, 모바일 앱이 쓰는 허브 API
-- 화면을 넣은 실행 파일 빌드
+```json
+{
+  "dependencies": {
+    "@forgestead/agent-core": "github:Forgestead/agent-core#v0.1.0",
+    "@anthropic-ai/claude-agent-sdk": "0.3.336",
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "drizzle-orm": "0.45.4",
+    "hono": "^4.10.0"
+  }
+}
+```
 
-각 플랫폼은 이 저장소를 git 태그로 가져다 씁니다(`github:Forgestead/agent-core#v0.x`).
+- SDK, MCP SDK, drizzle-orm, hono 는 peerDependencies 입니다. 버전은 제품이 고정합니다.
+- 제품의 `tsconfig.json` 은 `moduleResolution: "bundler"`, `allowImportingTsExtensions: true` 여야 합니다.
+- 가져올 때는 core 안의 경로를 그대로 씁니다(`exports` 가 `{"./*": "./src/*"}`).
+
+```ts
+import { runClaude } from '@forgestead/agent-core/claude/runner.ts';
+import { cleanEnv, registerSecretKeys } from '@forgestead/agent-core/platform/child-env.ts';
+```
+
+## 모듈
+
+| 경로 | 하는 일 |
+|---|---|
+| `claude/runner.ts` | `runClaude(request, deps?)`: Claude Code 한 번 실행. 격리, 기본 금지, 환경, 샌드박스, 한도, 상한, 중단, 모델 대체 |
+| `claude/denied-tools.ts` | 기본 금지 목록 `DEFAULT_DISALLOWED_TOOLS`, `mergeDisallowed` |
+| `claude/startup-failure.ts` | 샌드박스 기본값, 시작 실패 판정(샌드박스를 쓸 수 없음, 이어 쓸 세션 없음) |
+| `claude/types.ts` | 활동 이벤트 타입(`Listener`, `ActivityMeta`), 실행 결과 `ClaudeRunResult`, `AgentError`, `AgentTimeoutError`, `UsageLimitError`, `SandboxUnavailableError` |
+| `claude/stream.ts` | SDK 스트림 해석(활동 글, 한도 신호, 결과). `toolDetail` 을 켜면 도구 id·입력을 싣는다 |
+| `claude/tool-detail.ts` | 도구 상세 JSON(18,000자 이하로 줄여도 온전한 JSON, Bash 명령은 상한 안이면 전체) |
+| `claude/session-env.ts` | 세션 환경 값(Gradle 데몬 끄기, Bash 도구 상한, 팀 기능 끄기) |
+| `claude/locator.ts`, `claude/probe.ts` | Claude Code 찾기, 버전 확인 |
+| `jobs/schema.ts` | `job`, `job_event` 테이블(제품 스키마가 다시 내보냄) |
+| `jobs/store.ts`, `jobs/events.ts`, `jobs/queue.ts` | 작업 저장, 구독, 동시 1 작업 줄 |
+| `testing/fake-claude.ts`, `testing/messages.ts` | 가짜 SDK, 가짜 실행기, 스트림 메시지 만들기 |
+| `platform/*` | 자식 환경(`cleanEnv`), 자격 차단, 프로세스 트리, OS 차이, 같은 경로, 타이머, 주기 작업 등 |
+| `log.ts`, `config/env.ts` | 로그(파일 돌려 쓰기), `.env` 읽기 |
+| `db/database.ts`, `db/migrate.ts` | SQLite 열기(문장 관리), 마이그레이션 적용, 사본 |
+| `http/*` | `listen`, 접근 보호, 요청 값, SSE, 정적 파일, 실행 파일에 넣은 화면 |
+| `usage/limit-text.ts` | 한도 안내 문구 판별과 리셋 시각 읽기 |
+| `api/platform.ts` | 연동 상태 타입 |
+
+## 쓰는 법
+
+### Claude 한 번 돌리기
+
+```ts
+import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
+import { z } from 'zod';
+import { runClaude } from '@forgestead/agent-core/claude/runner.ts';
+
+// 앱 안 MCP 서버는 실행마다 새로 만드는 것이 안전합니다(차례로 도는 실행에 다시 넘기는 것은 실측으로 되지만,
+// 한 인스턴스는 한 번에 한 연결만 받으므로 동시에 도는 두 실행에는 넘기지 않습니다)
+const research = createSdkMcpServer({
+  name: 'research',
+  tools: [tool('save_paper_analysis', '분석을 저장한다', { paperId: z.string(), score: z.number() }, save)],
+});
+
+const run = await runClaude({
+  cwd: '/abs/work/p1',
+  prompt: '논문을 분석하고 save_paper_analysis 로 저장하라.',
+  permissionMode: 'dontAsk',
+  allowedTools: ['Read', 'Grep', 'mcp__research__save_paper_analysis'],
+  mcpServers: { research },
+  timeoutMs: 30 * 60_000,
+  idleTimeoutMs: 10 * 60_000,
+  signal,
+  onActivity: ctx.emit,
+});
+```
+
+실패는 오류 종류로 나뉩니다: `UsageLimitError`(리셋 시각 `until`, 결과를 받았으면 토큰이 `run` 에 있음), `AgentTimeoutError`,
+`SandboxUnavailableError`, `ClaudeRunError`(오류로 끝난 결과, 토큰이 `run` 에 있음), 그 밖의 `AgentError`(중단이면 `aborted: true`).
+
+`onActivity` 의 TOOL 이벤트는 `detail` 에 도구 id·이름·입력 JSON 을 싣고, TOOL 과 TOOL_RESULT 의
+넷째 인자 `meta.toolUseId` 로 짝을 알려 줍니다(「실행한 명령」 화면용). 상세는 늘 18,000자 이하의 온전한 JSON 이라
+저장해도 `JSON.parse` 됩니다. 넘치면 긴 글을 앞뒤만 남겨 줄이고 `"truncated": true` 를 붙입니다(Bash 명령은 상한 안이면 전체). 무응답 상한은 어떤 메시지든 오면 되돌립니다 —
+출력 없는 긴 명령 동안에도 SDK 가 약 30초마다 `tool_progress` 를 보내므로 45초 이상으로 둡니다.
+
+### 작업 줄
+
+```ts
+// 제품의 db/schema.ts
+export { job, jobEvent } from '@forgestead/agent-core/jobs/schema.ts';
+
+// 조립
+const store = new JobStore(database.db);
+const events = new JobEvents();
+const queue = new JobQueue(store, events);
+queue.handle('ANALYZE', async (job, ctx) => {
+  const run = await runClaude({ ...request(job), signal: ctx.signal, onActivity: ctx.emit });
+  // 성공한 실행만 noteRun 으로 남긴다. ClaudeRunError·UsageLimitError 로 끝난 실행의 run 은 큐가 기록한다(같은 run 은 한 번만)
+  ctx.noteRun(run);
+  return { text: run.text };
+});
+queue.start(); // 앞 프로세스에서 RUNNING 으로 남은 작업을 「재시작으로 끊김」으로 닫고 줄을 돌린다
+queue.submit('ANALYZE', 'p1', '논문 분석', { paperId: 7 });
+```
+
+SSE 라우트는 `sseResponse((channel) => events.subscribe((m) => channel.send(m.type, JSON.stringify(m))))` 처럼 씁니다.
+
+### 제품 시험에서 가짜 SDK 쓰기
+
+```ts
+import { runClaude } from '@forgestead/agent-core/claude/runner.ts';
+import { callsTools, fakeClaude } from '@forgestead/agent-core/testing/fake-claude.ts';
+
+// 「Claude 가 save_paper_analysis 를 이 입력으로 불렀다」: 처리기가 실제로 돌고, 권한과 입력 검사도 거친다
+const fake = fakeClaude(callsTools([['mcp__research__save_paper_analysis', { paperId: 'p1', score: 4 }]], '저장했습니다.'));
+const run = await runClaude(request, fake.deps);
+expect(fake.calls[0]!.tools[0]).toMatchObject({ allowed: true, isError: false });
+expect(fake.calls[0]!.options.disallowedTools).toContain('PowerShell');
+```
+
+서비스가 실행기를 함수로 받는다면 `fakeRunner((req, tools) => ...)` 가 더 간단합니다.
+
+## 함께 고치기(`bun link`)
+
+core 와 제품을 함께 고칠 때는 `bun link` 를 씁니다. 커밋하는 제품의 `package.json` 은 늘 태그를 가리킵니다.
+
+```bash
+cd ~/forgestead/agent-core && bun link
+cd ~/forgestead/research-agent/server && bun link @forgestead/agent-core
+# 끝나면 태그로 되돌린다
+bun install
+```
+
+## 확인
+
+```bash
+bun install --frozen-lockfile
+bun test                # SLOW_TESTS=1 bun test 면 오래 걸리는 시험까지
+bun run typecheck
+bun run smoke           # 실제 Claude Code(haiku). 토큰을 쓰므로 CI 에는 없다
+```
+
+## 버전
+
+- 0.x 동안은 minor 가 호환을 깨도 됩니다. 깨면 `CHANGELOG.md` 에 「올릴 때 고칠 것」을 적습니다.
+- 태그는 `v<버전>` 이고 `package.json` 의 `version` 과 같습니다.
+
+## 라이선스
+
+Apache-2.0. `LICENSE`, `NOTICE` 를 보세요.
