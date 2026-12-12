@@ -1,0 +1,180 @@
+import { createSdkMcpServer, type McpSdkServerConfigWithInstance, tool } from '@anthropic-ai/claude-agent-sdk';
+import { log } from '@forgestead/agent-core/log.ts';
+import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
+
+import type { JobKind } from '../api/research.ts';
+import { NotFoundError } from '../errors.ts';
+import type { ExperimentService } from '../experiment/experiment-service.ts';
+import type { ProjectService } from '../project/project-service.ts';
+import type { CandidateService } from '../reference/candidate-service.ts';
+import type { ReferenceService } from '../reference/reference-service.ts';
+import type { RecordService } from '../record/record-service.ts';
+import {
+  addCandidateShape,
+  addTodoShape,
+  proposeExperimentShape,
+  recordFindingShape,
+  recordResultShape,
+  saveAnalysisShape,
+  saveComparisonShape,
+  savePositioningShape,
+  setStageShape,
+} from './schemas.ts';
+
+/** 앱 안 MCP 서버 이름. 도구 이름은 `mcp__research__<도구>`. */
+export const RESEARCH_SERVER = 'research';
+
+export const TOOL_NAMES = [
+  'save_paper_analysis',
+  'save_comparison',
+  'save_positioning',
+  'add_candidate',
+  'propose_experiment',
+  'record_experiment_result',
+  'record_finding',
+  'add_todo',
+  'set_stage',
+] as const;
+export type ResearchToolName = (typeof TOOL_NAMES)[number];
+
+export function toolId(name: ResearchToolName): string {
+  return `mcp__${RESEARCH_SERVER}__${name}`;
+}
+
+export interface ToolServices {
+  readonly projects: ProjectService;
+  readonly references: ReferenceService;
+  readonly candidates: CandidateService;
+  readonly records: RecordService;
+  readonly experiments: ExperimentService;
+}
+
+/** 한 실행의 도구 문맥. 서버 인스턴스는 실행마다 새로 만든다(한 인스턴스는 한 연결만 받는다). */
+export interface ToolContext {
+  readonly projectId: number;
+  readonly jobId: number | null;
+  readonly kind: JobKind;
+  /** `EXP_RUN`: 실행하는 실험. `EXP_PLAN` 재계획: 고칠 실험. 그 밖에는 null. */
+  readonly experimentId: number | null;
+  readonly services: ToolServices;
+  /** 이번 실행이 계획을 남긴 실험 id(계획 작업이 끝나면 그 실험들에 세션을 적는다). */
+  readonly proposed: number[];
+}
+
+type Result = { content: { type: 'text'; text: string }[]; isError?: boolean };
+
+/** 처리기를 감싼다: 입력이 기록 규칙에 어긋나면 이유를 돌려주어 Claude 가 고쳐 다시 부르게 한다. */
+function handle<A>(name: ResearchToolName, work: (args: A) => string): (args: A) => Promise<Result> {
+  return async (args) => {
+    try {
+      return { content: [{ type: 'text', text: work(args) }] };
+    } catch (e) {
+      if (e instanceof InputError || e instanceof NotFoundError) {
+        return { content: [{ type: 'text', text: `기록하지 못했습니다: ${e.message}` }], isError: true };
+      }
+      log.error(`맞춤 도구 ${name} 처리 중 오류: ${(e as Error).stack ?? e}`);
+      return { content: [{ type: 'text', text: `서버 오류로 기록하지 못했습니다: ${(e as Error).message}` }], isError: true };
+    }
+  };
+}
+
+/** 그 작업이 쓰는 도구만 담은 앱 안 MCP 서버를 새로 만든다. */
+export function createResearchServer(ctx: ToolContext, names: readonly ResearchToolName[]): McpSdkServerConfigWithInstance {
+  const { projectId, jobId, services: s } = ctx;
+  const all = {
+    save_paper_analysis: tool(
+      'save_paper_analysis',
+      '논문 하나의 분석을 기록한다. 화면의 서재 표와 노트, references.bib 가 이 기록으로 만들어진다.',
+      saveAnalysisShape,
+      handle('save_paper_analysis', (a) => {
+        const ref = s.references.saveAnalysis(projectId, { ...a, year: a.year ?? null, venue: a.venue ?? null }, jobId);
+        return `분석을 기록했습니다: 참고 문헌 ${ref.id} (${ref.key})`;
+      }),
+    ),
+    save_comparison: tool(
+      'save_comparison',
+      '참고 문헌 하나를 내 연구(RESEARCH.md)와 비교한 결과를 기록한다. 같은 문헌을 다시 기록하면 덮어쓴다.',
+      saveComparisonShape,
+      handle('save_comparison', (a) => {
+        const row = s.records.saveComparison(projectId, a, jobId);
+        return `비교를 기록했습니다: 참고 문헌 ${row.referenceId}, 관련도 ${row.relevance}`;
+      }),
+    ),
+    save_positioning: tool(
+      'save_positioning',
+      '비교를 마친 뒤 내 연구의 차별점과 문헌의 공백을 기록한다(프로젝트에 하나, 덮어쓴다).',
+      savePositioningShape,
+      handle('save_positioning', (a) => {
+        s.records.savePositioning(projectId, a, jobId);
+        return `차별점 ${a.differentiators.length}개, 공백 ${a.gaps.length}개를 기록했습니다.`;
+      }),
+    ),
+    add_candidate: tool(
+      'add_candidate',
+      '검색에서 찾은 읽을 만한 논문 후보 하나를 기록한다. 사람이 화면에서 추가하거나 무시한다.',
+      addCandidateShape,
+      handle('add_candidate', (a) => {
+        const { row, merged } = s.candidates.record(
+          projectId,
+          { ...a, year: a.year ?? null, venue: a.venue ?? null, pdfUrl: a.pdfUrl ?? null },
+          jobId,
+        );
+        return merged ? `이미 있는 후보 ${row.id} 와 합쳤습니다.` : `후보 ${row.id} 를 기록했습니다.`;
+      }),
+    ),
+    propose_experiment: tool(
+      'propose_experiment',
+      '실험 계획 하나를 기록한다. 서버가 experiments/<번호>-<이름>/plan.md 를 쓰고, 사람이 화면에서 승인하면 실행한다.',
+      proposeExperimentShape,
+      handle('propose_experiment', (a) => {
+        const replan = ctx.kind === 'EXP_PLAN' ? ctx.experimentId : null;
+        const row = s.experiments.propose(projectId, a, jobId, replan);
+        if (!ctx.proposed.includes(row.id)) {
+          ctx.proposed.push(row.id);
+        }
+        return `실험 ${row.id}(번호 ${row.no}) 계획을 기록했습니다. 사람의 승인을 기다립니다.`;
+      }),
+    ),
+    record_experiment_result: tool(
+      'record_experiment_result',
+      '실험을 마치고 결과를 기록한다: 성공/실패, 잰 지표(숫자), 만든 파일(실험 폴더 기준 상대 경로), 결론.',
+      recordResultShape,
+      handle('record_experiment_result', (a) => {
+        const row = s.experiments.recordResult(projectId, a, jobId, ctx.kind === 'EXP_RUN' ? ctx.experimentId : null);
+        return `실험 ${row.no} 결과를 기록했습니다: ${row.status}`;
+      }),
+    ),
+    record_finding: tool(
+      'record_finding',
+      '중요한 발견 한 줄을 기록한다(현황의 핵심 발견 카드). 긴 글 대신 이것을 쓴다.',
+      recordFindingShape,
+      handle('record_finding', (a) => {
+        const sourceId = a.sourceId ?? (a.sourceKind === 'CHAT' && jobId !== null ? String(jobId) : null);
+        const row = s.records.addFinding(projectId, { text: a.text, sourceKind: a.sourceKind, sourceId }, jobId);
+        return `발견 ${row.id} 를 기록했습니다.`;
+      }),
+    ),
+    add_todo: tool(
+      'add_todo',
+      '연구의 다음 할 일 한 줄을 기록한다(현황의 할 일 목록).',
+      addTodoShape,
+      handle('add_todo', (a) => `할 일 ${s.records.addTodo(projectId, a.text, 'CLAUDE', jobId).id} 를 기록했습니다.`),
+    ),
+    set_stage: tool(
+      'set_stage',
+      '연구가 지금 어느 단계인지 기록한다(현황의 단계 진행 바).',
+      setStageShape,
+      handle('set_stage', (a) => {
+        s.projects.setStage(projectId, a.stage, jobId);
+        return `단계를 ${a.stage} 로 기록했습니다.`;
+      }),
+    ),
+  };
+  return createSdkMcpServer({
+    name: RESEARCH_SERVER,
+    version: '1.0.0',
+    // 도구 정의를 미뤄 싣지 않는다(ToolSearch 를 거치지 않고 바로 보이게)
+    alwaysLoad: true,
+    tools: names.map((n) => all[n]),
+  });
+}

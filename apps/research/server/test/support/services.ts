@@ -1,0 +1,63 @@
+import { callSdkTool } from '@forgestead/agent-core/testing/fake-claude.ts';
+
+import type { JobKind } from '../../src/api/research.ts';
+import type { ReferenceRow } from '../../src/db/schema.ts';
+import { ExperimentService } from '../../src/experiment/experiment-service.ts';
+import { CandidateService } from '../../src/reference/candidate-service.ts';
+import { type Downloaded, DownloadError } from '../../src/reference/download.ts';
+import { ReferenceService } from '../../src/reference/reference-service.ts';
+import { RecordService } from '../../src/record/record-service.ts';
+import { createResearchServer, RESEARCH_SERVER, type ResearchToolName, TOOL_NAMES, type ToolContext, type ToolServices } from '../../src/tools/research-tools.ts';
+import type { Fixture } from './fixture.ts';
+
+export interface TestServices extends ToolServices {
+  readonly analyzed: ReferenceRow[];
+}
+
+/** 시험용 서비스 묶음. 내려받기는 기본으로 거부하고, 분석 접수는 기록만 한다. */
+export function services(
+  f: Fixture,
+  options: { readonly windows?: boolean; readonly download?: (url: string) => Promise<Downloaded> } = {},
+): TestServices {
+  const analyzed: ReferenceRow[] = [];
+  const references = new ReferenceService(f.database.db, f.events, f.projects);
+  const candidates = new CandidateService(f.database.db, f.events, f.projects, references, {
+    download:
+      options.download ??
+      (async () => {
+        throw new DownloadError('시험: 내려받기 없음');
+      }),
+    analyze: (ref) => analyzed.push(ref),
+  });
+  const records = new RecordService(f.database.db, f.events, f.projects, references);
+  const experiments = new ExperimentService(f.database.db, f.events, f.projects, { windows: () => options.windows === true });
+  return { projects: f.projects, references, candidates, records, experiments, analyzed };
+}
+
+export interface ToolCall {
+  readonly text: string;
+  readonly isError: boolean;
+}
+
+/**
+ * 맞춤 도구 하나를 MCP 클라이언트로 실제로 부른다(입력 검사 포함). 서버는 부를 때마다 새로 만든다.
+ */
+export async function callTool(
+  s: ToolServices,
+  ctx: Partial<Omit<ToolContext, 'services'>> & { readonly projectId: number },
+  name: ResearchToolName,
+  input: Record<string, unknown>,
+): Promise<ToolCall & { readonly context: ToolContext }> {
+  const context: ToolContext = {
+    jobId: null,
+    kind: 'CHAT' as JobKind,
+    experimentId: null,
+    proposed: [],
+    ...ctx,
+    services: s,
+  };
+  const server = createResearchServer(context, TOOL_NAMES);
+  const result = await callSdkTool({ [RESEARCH_SERVER]: server }, `mcp__${RESEARCH_SERVER}__${name}`, input);
+  const text = result.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n');
+  return { text, isError: result.isError === true, context };
+}
