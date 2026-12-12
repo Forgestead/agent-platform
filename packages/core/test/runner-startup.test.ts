@@ -109,16 +109,16 @@ describe('도구 상세(실행기는 켠다)', () => {
     expect(done).toEqual(['TOOL_RESULT', '↳ epoch 1 | loss 0.1', 'epoch 1\nloss 0.1', { toolUseId: 'toolu_9' }]);
   });
 
-  test('도구 상세가 너무 길면 입력의 긴 글만 앞부분으로 줄인다(JSON 은 그대로 읽힌다)', async () => {
-    const huge = 'x'.repeat(30_000);
+  test('도구 상세가 너무 길면 입력의 긴 글을 앞뒤만 남겨 줄인다(상한 안의 온전한 JSON — 여러 꼴은 tool-detail.test.ts)', async () => {
+    const huge = `${'a'.repeat(15_000)}${'z'.repeat(15_000)}`;
     const events: (string | null)[] = [];
     const fake = fakeClaude(ok(toolUse('toolu_w', 'Write', { file_path: '/work/research/p1/a.txt', content: huge }), toolResult('toolu_w', 'ok')));
     await runClaude(request({ onActivity: (kind, _m, detail) => kind === 'TOOL' && events.push(detail) }), fake.deps);
-    const parsed = JSON.parse(events[0]!) as { input: { file_path: string; content: string } };
-    expect(events[0]!.length).toBeLessThan(20_000);
+    const parsed = JSON.parse(events[0]!) as { truncated: boolean; input: { file_path: string; content: string } };
+    expect(events[0]!.length).toBeLessThanOrEqual(18_000);
+    expect(parsed.truncated).toBe(true);
     expect(parsed.input.file_path).toBe('/work/research/p1/a.txt');
-    expect(parsed.input.content).toStartWith('x'.repeat(2000));
-    expect(parsed.input.content).toEndWith('…(30000자 중 앞 2000자)');
+    expect(parsed.input.content).toBe(`${'a'.repeat(1000)}…(30000자 중 가운데 28000자 줄임)…${'z'.repeat(1000)}`);
   });
 });
 

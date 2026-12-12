@@ -7,7 +7,8 @@ import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 
 import type { ClaudeRunRequest, ClaudeRunResult, RunnerDeps } from '../claude/runner.ts';
-import { describeTool, toolInputDetail } from '../claude/stream.ts';
+import { describeTool } from '../claude/stream.ts';
+import { toolInputDetail } from '../claude/tool-detail.ts';
 import { init, type Message, result, SESSION, toolResult, toolUse } from './messages.ts';
 
 /**

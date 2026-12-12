@@ -2,6 +2,7 @@ import { isAbsolute, relative, sep } from 'node:path';
 
 import { isLimitText } from '../usage/limit-text.ts';
 import { realPathOr } from '../platform/real-path.ts';
+import { toolInputDetail } from './tool-detail.ts';
 import type { ActivityMeta, Listener, RunResult } from './types.ts';
 
 /**
@@ -25,16 +26,12 @@ export interface RateLimitInfo {
 
 export interface RunStreamOptions {
   /**
-   * TOOL 이벤트의 `detail` 에 도구 호출 id·이름·전체 입력(JSON — Bash 는 `input.command` 에 전체 명령)을 싣고,
-   * TOOL·TOOL_RESULT 에 짝지을 `meta.toolUseId` 를 넘긴다. 기본은 끔(dev 와 같이 TOOL 의 `detail` 은 null, 인자 셋).
+   * TOOL 이벤트의 `detail` 에 도구 호출 id·이름·입력 JSON(`tool-detail.ts` — 늘 18,000자 이하의 온전한 JSON, Bash 의
+   * `input.command` 는 상한 안이면 전체)을 싣고, TOOL·TOOL_RESULT 에 짝지을 `meta.toolUseId` 를 넘긴다.
+   * 기본은 끔(dev 와 같이 TOOL 의 `detail` 은 null, 인자 셋).
    */
   readonly toolDetail?: boolean;
 }
-
-/** TOOL `detail` 의 상한. 넘으면 입력의 긴 글을 줄인다(작업 이벤트 본문 상한 20,000자 안에서 JSON 이 깨지지 않게). */
-const TOOL_DETAIL_MAX = 18_000;
-/** TOOL `detail` 이 상한을 넘을 때 글 하나에 남기는 길이. */
-const TOOL_DETAIL_STRING_KEEP = 2_000;
 
 const SUBAGENT_TOOLS = new Set(['Agent', 'Task']);
 const PATH_TOOLS = new Set(['Read', 'Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
@@ -258,22 +255,6 @@ export class RunStream {
       // 받는 쪽의 예외가 스트림 읽기를 멈추지 않는다
     }
   }
-}
-
-/**
- * TOOL `detail`(`toolDetail` 을 켰을 때): `{"toolUseId", "name", "input"}` JSON. 상한을 넘으면 입력의 긴 글을 앞부분만 남긴다
- * (글 끝에 원래 길이를 적는다) — 작업 이벤트 본문이 잘려 JSON 이 깨지지 않게.
- */
-export function toolInputDetail(id: string, name: string, input: Record<string, unknown>): string {
-  const full = JSON.stringify({ toolUseId: id, name, input });
-  if (full.length <= TOOL_DETAIL_MAX) {
-    return full;
-  }
-  return JSON.stringify({ toolUseId: id, name, input }, (_key, value: unknown) =>
-    typeof value === 'string' && value.length > TOOL_DETAIL_STRING_KEEP
-      ? `${value.slice(0, TOOL_DETAIL_STRING_KEEP)}…(${value.length}자 중 앞 ${TOOL_DETAIL_STRING_KEEP}자)`
-      : value,
-  );
 }
 
 /** result 메시지를 결과로 옮긴다. `toolCalls`·`elapsedMs` 는 엔진이 센 값이다. */
