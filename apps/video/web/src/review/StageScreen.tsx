@@ -13,6 +13,7 @@ import { ScriptBody } from '../screens/script/ScriptBody.tsx';
 import { drawer } from '../shell/drawer-store.ts';
 import { SCREEN_ICONS } from '../ui/icons.tsx';
 import { toast, toastError } from '../ui/toast.tsx';
+import { jobNoticeOf } from './job-notice.ts';
 import { Questions } from './Questions.tsx';
 import { ReviewBar } from './ReviewBar.tsx';
 import { type Review, ReviewContext } from './review-context.tsx';
@@ -167,48 +168,65 @@ function FailedCallout({ job }: { readonly job: JobView }) {
   );
 }
 
-/** 판이 있을 때의 작업 알림: 다시 하기가 도는 중, 판이 낡음(다시 만들기), 마지막 작업 실패. */
+/** 판이 있을 때의 작업 알림(`jobNoticeOf`): 도는 중, 질문만 남긴 다시 하기, 낡은 판, 마지막 작업 실패. */
 function JobNotice({ view, version }: { readonly view: StageView; readonly version: VersionView }) {
   const label = STAGE_LABELS[view.stage];
   const [busy, setBusy] = useState(false);
-  if (view.activeJob !== null) {
-    return (
-      <div className="callout info">
-        <span className="spin" />
-        <span style={{ flex: 1 }}>
-          <b>{view.activeJob.title}</b> {view.activeJob.status === 'RUNNING' ? '도는 중' : '줄 서는 중'}입니다. 끝나면 새 판이 나타납니다.
-        </span>
-        <button className="btn sm" onClick={() => drawer.open(view.activeJob!.id)}>
-          활동 보기
-        </button>
-      </div>
-    );
+  const notice = jobNoticeOf(view, version);
+  const act = async (work: () => Promise<unknown>, done: string) => {
+    setBusy(true);
+    try {
+      await work();
+      toast(done, 'ok');
+    } catch (e) {
+      toastError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  switch (notice?.kind) {
+    case undefined:
+      return null;
+    case 'running':
+      return (
+        <div className="callout info">
+          <span className="spin" />
+          <span style={{ flex: 1 }}>
+            <b>{notice.job.title}</b> {notice.job.status === 'RUNNING' ? '도는 중' : '줄 서는 중'}입니다. 끝나면 새 판이 나타납니다.
+          </span>
+          <button className="btn sm" onClick={() => drawer.open(notice.job.id)}>
+            활동 보기
+          </button>
+        </div>
+      );
+    case 'asked': {
+      const { feedback, versionId } = notice;
+      const resend = () =>
+        act(() => api.feedback(view.projectId, view.stage, versionId, feedback.text, feedback.comments), '피드백을 다시 보냈습니다.');
+      return (
+        <div className="callout warn">
+          <span style={{ flex: 1 }}>{notice.text}</span>
+          <button className="btn sm primary" onClick={resend} disabled={busy || view.actions.feedback !== null} title={view.actions.feedback ?? ''}>
+            피드백 다시 보내기
+          </button>
+        </div>
+      );
+    }
+    case 'stale':
+      return (
+        <div className="callout warn">
+          <span style={{ flex: 1 }}>{notice.text}</span>
+          <button
+            className="btn sm primary"
+            onClick={() => act(() => api.run(view.projectId, view.stage), `${label}을 다시 만들기 시작했습니다.`)}
+            disabled={busy || notice.blocked !== null}
+            title={notice.blocked ?? ''}
+          >
+            다시 만들기
+          </button>
+        </div>
+      );
+    case 'failed':
+      return <FailedCallout job={notice.job} />;
   }
-  const current = view.versions.find((x) => x.id === view.currentId);
-  if (current?.status === 'STALE' && version.id === current.id) {
-    const run = async () => {
-      setBusy(true);
-      try {
-        await api.run(view.projectId, view.stage);
-        toast(`${label}을 다시 만들기 시작했습니다.`, 'ok');
-      } catch (e) {
-        toastError(e);
-      } finally {
-        setBusy(false);
-      }
-    };
-    return (
-      <div className="callout warn">
-        <span style={{ flex: 1 }}>앞 단계가 다시 승인되어 이 {label}은 낡았습니다. 새 앞 단계로 다시 만들거나, 피드백으로 고칠 수 있습니다.</span>
-        <button className="btn sm primary" onClick={run} disabled={busy || view.actions.run !== null} title={view.actions.run ?? ''}>
-          다시 만들기
-        </button>
-      </div>
-    );
-  }
-  const last = view.lastJob;
-  if (last !== null && last.status === 'FAILED' && (current?.jobId ?? 0) < last.id) {
-    return <FailedCallout job={last} />;
-  }
-  return null;
 }

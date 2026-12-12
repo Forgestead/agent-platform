@@ -7,6 +7,7 @@ import { DEFAULT_DISALLOWED_TOOLS } from '@forgestead/agent-core/claude/denied-t
 import type { FakeTools } from '@forgestead/agent-core/testing/fake-claude.ts';
 
 import { IDLE_TIMEOUT_MS, READ_RULES, WEB_TOOLS, WRITE_TOOLS, specFor } from '../src/jobs/requests.ts';
+import { stageView } from '../src/stage/stage-view.ts';
 import { type Harness, harness } from './support/harness.ts';
 import { buildPptx, samplePlan, tinyPdf, utf8 } from './support/fixtures.ts';
 
@@ -269,6 +270,41 @@ describe('세션과 결과', () => {
     await h.queue.idle();
     expect(calls).toBe(2);
     expect(h.jobs.find(second.id)).toMatchObject({ status: 'FAILED', error: expect.stringContaining('save_plan') });
+  });
+
+  test('다시 하기가 질문만 남기면: 판은 그대로, 보낸 피드백은 그 판에 남고, 답한 뒤 같은 피드백을 다시 보낼 수 있다', async () => {
+    let revises = 0;
+    h = harness({
+      start: true,
+      respond: async (req, tools) => {
+        if (!req.prompt.includes('피드백')) {
+          await tools.call('mcp__video__save_plan', samplePlan() as unknown as Record<string, unknown>);
+          return { sessionId: 'stage-session' };
+        }
+        revises++;
+        await tools.call('mcp__video__ask_question', { question: '몇 초로 줄일까요?', why: '도입 길이' });
+        return {};
+      },
+    });
+    const p = h.projects.create('피드백 질문');
+    h.assets.writeBrief(p.id, '설명.md', '설명');
+    h.stages.run(p.id, 'PLAN');
+    await h.queue.idle();
+    const v1 = h.stages.current(p.id, 'PLAN')!;
+    const feedback = { text: '도입을 줄여 주세요', comments: [{ item: 'meta:title', text: '더 짧게' }] };
+    const revise = h.stages.feedback(p.id, 'PLAN', v1.id, feedback);
+    await h.queue.idle();
+    expect(h.jobs.find(revise.id)).toMatchObject({ kind: 'REVISE', status: 'DONE', result: { saved: false, questions: 1 } });
+    expect(h.stages.current(p.id, 'PLAN')).toMatchObject({ id: v1.id, version: 1 });
+    expect(h.stages.version(v1.id).feedback).toMatchObject(feedback);
+    const view = stageView(h.stages, h.jobs, p.id, 'PLAN');
+    expect(view.lastJob).toMatchObject({ id: revise.id, kind: 'REVISE', result: { saved: false, questions: 1 } });
+    expect(view.actions.feedback).toBeNull();
+    // 답하고 같은 피드백을 다시 보낸다
+    h.stages.answer(p.id, h.stages.questions(p.id)[0]!.id, '10초');
+    h.stages.feedback(p.id, 'PLAN', v1.id, feedback);
+    await h.queue.idle();
+    expect(revises).toBe(2);
   });
 
   test('자료 분석이 분석을 남기지 않으면 자료는 실패(이유)', async () => {
