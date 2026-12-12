@@ -1,0 +1,114 @@
+import { sql } from 'drizzle-orm';
+import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+
+import type {
+  AssetKind,
+  AssetStatus,
+  Feedback,
+  MaterialNotes,
+  OutputStatus,
+  ProjectStage,
+  QuestionStatus,
+  StageData,
+  StageName,
+} from '../api/stage-data.ts';
+
+/**
+ * 영상 제품의 테이블(설계 6.6). 작업 줄의 `job`·`job_event` 는 core 것을 다시 내보낸다 — 그래야
+ * `bun run db:generate` 가 마이그레이션에 넣는다.
+ *
+ * 형식 규칙은 core 와 같다: 시각은 밀리초 정수(UTC), id 는 AUTOINCREMENT(화면이 번호로 가리킨다).
+ * 바꾼 뒤에는 `bun run db:generate <이름>` 으로 마이그레이션을 만든다(이미 낸 마이그레이션은 고치지 않는다).
+ */
+export { job, jobEvent } from '@forgestead/agent-core/jobs/schema.ts';
+
+/** 지금 시각(밀리초). `unixepoch('subsec')` 는 macOS 의 옛 SQLite(3.39)에 없어 `julianday` 로 잰다(core 와 같다). */
+const NOW_MS = sql`(cast(round((julianday('now') - 2440587.5) * 86400000) as integer))`;
+
+const time = (name: string) => integer(name, { mode: 'timestamp_ms' });
+
+export const project = sqliteTable('project', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  name: text('name').notNull(),
+  /** 프로젝트 폴더(홈 기준 상대 경로, 예: `projects/3`). */
+  folder: text('folder').notNull(),
+  stage: text('stage').$type<ProjectStage>().notNull().default('MATERIAL'),
+  createdAt: time('created_at').notNull().default(NOW_MS),
+});
+
+export const asset = sqliteTable(
+  'asset',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    projectId: integer('project_id')
+      .notNull()
+      .references(() => project.id, { onDelete: 'cascade' }),
+    kind: text('kind').$type<AssetKind>().notNull(),
+    /** 파일 이름(자료는 `materials/`, 설명은 `briefs/` 안). */
+    file: text('file').notNull(),
+    mime: text('mime').notNull(),
+    /** 쪽/슬라이드 수(모르면 null). */
+    pages: integer('pages'),
+    /** 뽑은 글 파일(프로젝트 폴더 기준, PPTX 의 `materials/<파일>.pptx.md`). */
+    extractedFile: text('extracted_file'),
+    status: text('status').$type<AssetStatus>().notNull(),
+    analysis: text('analysis', { mode: 'json' }).$type<MaterialNotes>(),
+    /** 마지막 자료 분석 작업. */
+    jobId: integer('job_id'),
+    /** 분석 실패 이유. */
+    error: text('error'),
+    createdAt: time('created_at').notNull().default(NOW_MS),
+  },
+  (t) => [index('idx_asset_project').on(t.projectId, t.id)],
+);
+
+export const stageOutput = sqliteTable(
+  'stage_output',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    projectId: integer('project_id')
+      .notNull()
+      .references(() => project.id, { onDelete: 'cascade' }),
+    stage: text('stage').$type<StageName>().notNull(),
+    version: integer('version').notNull(),
+    data: text('data', { mode: 'json' }).$type<StageData>().notNull(),
+    status: text('status').$type<OutputStatus>().notNull(),
+    /** 이 판에 남긴 검토 피드백(전체 글 + 항목별 코멘트). */
+    feedback: text('feedback', { mode: 'json' }).$type<Feedback>(),
+    /** 이 판을 만든 작업. */
+    jobId: integer('job_id'),
+    createdAt: time('created_at').notNull().default(NOW_MS),
+  },
+  (t) => [uniqueIndex('uq_stage_output_version').on(t.projectId, t.stage, t.version)],
+);
+
+export const question = sqliteTable(
+  'question',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    projectId: integer('project_id')
+      .notNull()
+      .references(() => project.id, { onDelete: 'cascade' }),
+    stage: text('stage').$type<StageName>().notNull(),
+    text: text('text').notNull(),
+    why: text('why').notNull(),
+    answer: text('answer'),
+    status: text('status').$type<QuestionStatus>().notNull(),
+    /** 질문을 남긴 작업. */
+    jobId: integer('job_id'),
+    createdAt: time('created_at').notNull().default(NOW_MS),
+    answeredAt: time('answered_at'),
+  },
+  (t) => [index('idx_question_project').on(t.projectId, t.id)],
+);
+
+/** 키-값 설정(화면에서 바꾸는 값). */
+export const setting = sqliteTable('setting', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+});
+
+export type ProjectRow = typeof project.$inferSelect;
+export type AssetRow = typeof asset.$inferSelect;
+export type StageOutputRow = typeof stageOutput.$inferSelect;
+export type QuestionRow = typeof question.$inferSelect;
