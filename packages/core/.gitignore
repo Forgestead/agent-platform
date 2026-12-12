@@ -1,0 +1,26 @@
+# secrets / local
+.env
+.env.local
+.env.*.local
+*.env
+
+# dependencies / build
+node_modules/
+dist/
+build/
+.cache/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# logs / scratch / local DB
+*.log
+logs/
+scratch/
+*.db
+*.db-*
+
+# Claude Code 서브 에이전트의 작업트리(커밋에 저장소 안의 저장소로 들어가지 않게)
+.claude/worktrees/
