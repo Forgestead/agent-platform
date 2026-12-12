@@ -84,44 +84,68 @@ export function ScriptBody({ data, plan }: { readonly data: ScriptData; readonly
           })}
         </div>
       </section>
-      <section className="sections">
-        {data.sections.map((s, i) => {
-          const planned = plan?.sections.find((p) => p.id === s.id);
-          return (
-            <Item
-              key={s.id}
-              itemKey={`section:${s.id}`}
-              title={
-                <>
-                  <span className="swatch" style={{ background: seriesColor(i, data.sections.length) }} />
-                  <b>
-                    {i + 1}. {s.name}
-                  </b>
-                  <span className="badge gray">{s.id}</span>
-                </>
-              }
-              aside={
-                <>
-                  {s.overflow && (
-                    <span className="over-note">
-                      <Alert /> {seconds(Math.round((s.readingSec - s.seconds) * 10) / 10)} 넘침
+      <section className="card">
+        <h2>
+          구성별 대본 <span className="badge gray">{data.sections.length}개</span>
+          <span className="sp" />
+          <span className="badge num">
+            총 {seconds(data.totalSec)} · 읽는 시간 {seconds(data.readingTotalSec)}
+          </span>
+        </h2>
+        {/* 구성마다 한 줄: 이름, 내레이션, 화면 글, 읽는 시간 / 배정(넘침). 좁은 화면에서는 줄이 세로로 쌓인다 */}
+        <div className="stable" role="table" aria-label="구성별 대본">
+          <div className="srow shead" role="row">
+            <span className="c-name">구성</span>
+            <span className="c-narr">내레이션</span>
+            <span className="c-ost">화면 글</span>
+            <span className="c-time">읽는 시간 / 배정</span>
+          </div>
+          {data.sections.map((s, i) => {
+            const planned = plan?.sections.find((p) => p.id === s.id);
+            return (
+              <Item
+                key={s.id}
+                className="srow"
+                itemKey={`section:${s.id}`}
+                title={
+                  <span className="c-name">
+                    <span className="row" style={{ gap: 6 }}>
+                      <span className="swatch" style={{ background: seriesColor(i, data.sections.length) }} />
+                      <b>
+                        {i + 1}. {s.name}
+                      </b>
+                      <span className="badge gray">{s.id}</span>
                     </span>
-                  )}
-                  <span className="badge num" title="읽는 시간 / 배정">
-                    {seconds(s.readingSec)} / {seconds(s.seconds)}
+                    {planned !== undefined && <span className="hint">기획: {planned.summary}</span>}
                   </span>
-                </>
-              }
-            >
-              {planned !== undefined && <div className="hint">기획: {planned.summary}</div>}
-              <div className="lab">내레이션</div>
-              <div className="narr">{s.narration}</div>
-              <div className="ost">
-                <span className="lab">화면 글</span> {s.onScreenText === '' ? <span className="muted">(없음)</span> : s.onScreenText}
-              </div>
-            </Item>
-          );
-        })}
+                }
+                aside={
+                  <span className="c-time">
+                    <span className="badge num" title="읽는 시간 / 배정">
+                      {seconds(s.readingSec)} / {seconds(s.seconds)}
+                    </span>
+                    {s.overflow && (
+                      <span className="over-note">
+                        <Alert /> {seconds(Math.round((s.readingSec - s.seconds) * 10) / 10)} 넘침
+                      </span>
+                    )}
+                  </span>
+                }
+              >
+                <div className="c-narr narr">{s.narration}</div>
+                <div className="c-ost ost">{s.onScreenText === '' ? <span className="muted">(없음)</span> : s.onScreenText}</div>
+              </Item>
+            );
+          })}
+          <div className="srow sfoot" role="row">
+            <span className="c-name">합계</span>
+            <span className="c-narr">{over.length > 0 ? `넘친 구성 ${over.length}개` : '넘친 구성 없음'}</span>
+            <span className="c-ost" />
+            <span className="c-time num">
+              {seconds(data.readingTotalSec)} / {seconds(data.totalSec)}
+            </span>
+          </div>
+        </div>
       </section>
     </>
   );
