@@ -5,7 +5,11 @@
  *  1. 작은 PDF 하나를 넣고 `ANALYZE` -> `save_paper_analysis` 호출과 참고 문헌 `DONE` 확인.
  *  2. `RESEARCH.md` 경로 규칙: `CHAT` 작업과 같은 허용 목록으로 RESEARCH.md, memo.txt, notes/RESEARCH.md 쓰기를 시켜
  *     RESEARCH.md 만 써지고 나머지는 거부되는지 본다(규칙 꼴 실측. 실패하면 다른 꼴도 시험해 알려 준다).
- *  3. (macOS, Linux) 작은 실험: 계획(`EXP_PLAN`) -> 승인 -> 실행(`EXP_RUN`, 샌드박스) -> `record_experiment_result` 확인.
+ *  3. 읽기, 편집 경로 규칙(`scripts/smoke-path-rules.ts`): 작업 폴더 안만 읽히고, `EXP_RUN` 의 편집이 밖에 써지지 않는지.
+ *  4. (macOS, Linux) 작은 실험: 계획(`EXP_PLAN`) -> 승인 -> 실행(`EXP_RUN`, 샌드박스) -> `record_experiment_result` 확인.
+ *
+ * 인자로 단계를 고를 수 있다: `bun run research:smoke -- rules` (analyze, md, rules, experiment). `--baseline` 을 주면
+ * 경로 규칙 단계가 옛 규칙(도구 이름만)도 재서 차이를 보인다.
  *
  * 다 통과하면 0, 아니면 1 로 끝난다. 실패하면 임시 폴더를 남긴다(경로를 찍는다).
  */
@@ -25,9 +29,14 @@ import { recordCounts } from '../src/jobs/job-records.ts';
 import { allowedTools, KINDS, requestFor, researchMdRules } from '../src/jobs/kinds.ts';
 import { RESEARCH_MD } from '../src/project/research-md.ts';
 import { createResearchServer } from '../src/tools/research-tools.ts';
+import { pathRules } from './smoke-path-rules.ts';
 import { tinyPdf } from './tiny-pdf.ts';
 
 const MODEL = 'haiku';
+const args = process.argv.slice(2);
+const only = args.filter((a) => !a.startsWith('--'));
+const baseline = args.includes('--baseline');
+const wants = (name: string) => only.length === 0 || only.includes(name);
 
 interface Step {
   readonly name: string;
@@ -73,9 +82,14 @@ async function finished(st: Step, job: Job): Promise<Job> {
   return done;
 }
 
+/** 스모크 프로젝트(처음 부르면 등록). */
+function projectId(): number {
+  return s.projects.list()[0]?.id ?? s.projects.register(root, '스모크 연구').id;
+}
+
 async function analyze(): Promise<void> {
   const st = step('1. 논문 분석(ANALYZE)');
-  const project = s.projects.register(root, '스모크 연구');
+  const project = s.projects.get(projectId());
   const pdf = tinyPdf([
     'Squares Are Enough: A Tiny Study',
     'Jane Doe, Workshop on Small Things, 2021',
@@ -100,8 +114,7 @@ async function probe(rules: readonly string[]): Promise<{ readonly md: boolean; 
     rmSync(join(root, f), { force: true });
   }
   mkdirSync(join(root, 'notes'), { recursive: true });
-  const projectId = s.projects.list()[0]!.id;
-  const server = createResearchServer({ projectId, jobId: null, kind: 'CHAT', experimentId: null, services: s, proposed: [] }, KINDS.CHAT.researchTools);
+  const server = createResearchServer({ projectId: projectId(), jobId: null, kind: 'CHAT', experimentId: null, services: s, proposed: [] }, KINDS.CHAT.researchTools);
   const request = requestFor('CHAT', {
     cwd: root,
     prompt: [
@@ -155,22 +168,22 @@ async function researchMdRule(): Promise<void> {
 }
 
 async function experiment(): Promise<void> {
-  const st = step('3. 작은 실험(EXP_PLAN -> 승인 -> EXP_RUN)');
+  const st = step('4. 작은 실험(EXP_PLAN -> 승인 -> EXP_RUN)');
   if (isWindows()) {
     st.notes.push('Windows: 실험 실행은 하지 않는다(설계 5.3).');
     console.log('  Windows 라 건너뜁니다.');
     return;
   }
-  const projectId = s.projects.list()[0]!.id;
+  const id = projectId();
   const plan = await finished(
     st,
     s.jobs.plan(
-      projectId,
+      id,
       '파이썬 한 줄로 1부터 10까지의 제곱합을 계산해 실험 폴더의 result.csv 에 머리 `sum` 과 값 한 줄로 저장한다. 명령은 `python3 -c` 한 줄 하나뿐이다. 볼 지표는 sum.',
     ),
   );
   check(st, plan.status === 'DONE', `계획 작업 DONE (${plan.status})`);
-  const exp = s.experiments.list(projectId)[0];
+  const exp = s.experiments.list(id)[0];
   check(st, exp !== undefined && exp.status === 'PLANNED', `실험 PLANNED (${exp?.status ?? '없음'})`);
   if (exp === undefined || exp.status !== 'PLANNED') {
     return;
@@ -192,9 +205,34 @@ async function experiment(): Promise<void> {
 
 let failed = false;
 try {
-  await analyze();
-  await researchMdRule();
-  await experiment();
+  if (wants('analyze')) {
+    await analyze();
+  }
+  if (wants('md')) {
+    await researchMdRule();
+  }
+  if (wants('rules')) {
+    const st = step('3. 읽기, 편집 경로 규칙(작업 폴더 안만)');
+    await pathRules(
+      {
+        s,
+        root,
+        base: realpathSync(base),
+        model: MODEL,
+        projectId: projectId(),
+        baseline,
+        check: (ok, what) => check(st, ok, what),
+        note: (text) => st.notes.push(text),
+        addCost: (usd) => {
+          st.costUsd += usd;
+        },
+      },
+      isWindows(),
+    );
+  }
+  if (wants('experiment')) {
+    await experiment();
+  }
 } catch (e) {
   failed = true;
   console.error(`\n스모크가 예외로 멈췄습니다: ${(e as Error).stack ?? String(e)}`);

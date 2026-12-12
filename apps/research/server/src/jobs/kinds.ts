@@ -29,9 +29,14 @@ const MINUTE = 60_000;
 /** 무응답 상한(어떤 메시지든 오면 되돌린다). 출력 없는 긴 명령 동안에도 SDK 가 약 30초마다 알린다(core 실측). */
 export const IDLE_TIMEOUT_MS = 10 * MINUTE;
 
-const READ = ['Read', 'Grep', 'Glob'] as const;
+/**
+ * 작업 폴더(프로젝트 폴더) 안만 가리키는 경로 규칙. 도구 이름만 허용하면 `dontAsk` 에서도 폴더 밖이 읽히고(웹 도구로 내보낼 수
+ * 있다) `acceptEdits` 의 편집이 폴더 밖에 써진다. `./**` 는 작업 폴더 기준이다(smoke 의 경로 규칙 단계에서 실측, README).
+ */
+export const INSIDE = './**';
+export const READ = [`Read(${INSIDE})`, `Grep(${INSIDE})`, `Glob(${INSIDE})`] as const;
 const WEB = ['WebSearch', 'WebFetch'] as const;
-const EDIT = ['Edit', 'Write'] as const;
+export const EDIT = [`Edit(${INSIDE})`, `Write(${INSIDE})`] as const;
 const SHELL = ['Bash'] as const;
 
 /** 대화가 쓰는 기록 도구: 표의 위 줄들에 나온 기록 도구 전부 + 실험 제안. */

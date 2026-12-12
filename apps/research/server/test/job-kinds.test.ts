@@ -7,8 +7,9 @@ import { IDLE_TIMEOUT_MS, KINDS, requestFor } from '../src/jobs/kinds.ts';
 
 const MIN = 60_000;
 const r = (name: string) => `mcp__research__${name}`;
-const READ = ['Read', 'Grep', 'Glob'];
+const READ = ['Read(./**)', 'Grep(./**)', 'Glob(./**)'];
 const MD = ['Edit(/RESEARCH.md)', 'Write(/RESEARCH.md)'];
+const EDIT = ['Edit(./**)', 'Write(./**)'];
 
 function request(kind: (typeof JOB_KINDS)[number]) {
   return requestFor(kind, {
@@ -41,7 +42,7 @@ const TABLE = {
     resume: 'S1',
   },
   EXP_PLAN: { allowed: [...READ, r('propose_experiment')], mode: 'dontAsk', timeout: 20 * MIN, resume: 'S1' },
-  EXP_RUN: { allowed: [...READ, 'Edit', 'Write', 'Bash', r('record_experiment_result'), r('record_finding')], mode: 'acceptEdits', timeout: 120 * MIN, resume: 'S1' },
+  EXP_RUN: { allowed: [...READ, ...EDIT, 'Bash', r('record_experiment_result'), r('record_finding')], mode: 'acceptEdits', timeout: 120 * MIN, resume: 'S1' },
   STATUS: { allowed: [...READ, r('set_stage'), r('add_todo'), r('record_finding')], mode: 'dontAsk', timeout: 20 * MIN, resume: null },
 } as const;
 
@@ -87,6 +88,19 @@ test('EXP_RUN 밖의 쓰기는 RESEARCH.md 경로 규칙뿐: 이름만으로 Edi
     const rules = req.allowedTools.filter((t) => t.startsWith('Edit(') || t.startsWith('Write('));
     expect(rules, kind).toEqual(KINDS[kind].writesResearchMd ? MD : []);
   }
+});
+
+test('읽기와 편집 도구는 어느 작업에서도 이름만으로 허용하지 않는다: 작업 폴더 안(./**) 규칙뿐', () => {
+  // 이름만 허용하면 폴더 밖도 읽히고(웹 도구로 내보낼 수 있다) EXP_RUN 의 편집은 폴더 밖에도 써진다(smoke 실측)
+  const fileTools = ['Read', 'Grep', 'Glob', 'Edit', 'Write'];
+  for (const kind of JOB_KINDS) {
+    const req = request(kind);
+    expect(req.allowedTools.filter((t) => fileTools.includes(t)), kind).toEqual([]);
+    for (const rule of req.allowedTools.filter((t) => fileTools.some((n) => t.startsWith(`${n}(`)))) {
+      expect(rule, kind).toMatch(/^(Read|Grep|Glob|Edit|Write)\((\.\/\*\*|\/RESEARCH\.md)\)$/);
+    }
+  }
+  expect(request('EXP_RUN').allowedTools.filter((t) => t.startsWith('Edit(') || t.startsWith('Write('))).toEqual(EDIT);
 });
 
 test('EXP_RUN 은 샌드박스(허용 도메인, Bash 자동 허용, 밖 실행 금지)를 넘기고 웹 도구를 막는다. 나머지는 샌드박스 없음', () => {

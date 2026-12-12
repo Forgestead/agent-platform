@@ -94,11 +94,16 @@ Claude 가 하는 일은 모두 core 작업 줄의 작업입니다. 작업마다
 - **`EXP_RUN` 밖의 파일 쓰기는 `RESEARCH.md` 하나뿐입니다.** `dontAsk` 에 `Edit(/RESEARCH.md)`, `Write(/RESEARCH.md)`
   만 허용합니다. `/` 로 시작하는 규칙은 작업 폴더(프로젝트 폴더) 기준입니다. `bun run research:smoke` 에서 실측했습니다:
   `RESEARCH.md` 는 써지고 `memo.txt`, `notes/RESEARCH.md` 는 거부됩니다. 노트, bib, `plan.md` 는 서버가 기록에서 만듭니다.
+- **읽기와 편집은 프로젝트 폴더 안만 허용합니다.** 모든 작업의 `Read`, `Grep`, `Glob` 과 `EXP_RUN` 의 `Edit`, `Write` 를
+  도구 이름이 아니라 `Read(./**)` 꼴의 규칙으로 줍니다. 이름만 주면 폴더 밖 파일이 읽히고(검색, 대화의 웹 도구로 내보낼 수
+  있다) `EXP_RUN` 의 편집이 `../` 나 절대 경로로 폴더 밖에 써지는 것을 실측했습니다. `./**` 와 `/**` 는 같게 동작했습니다.
+- 이 경로 규칙은 설치된 Claude Code 판의 규칙 해석에 기댑니다. Claude Code 2.1.336(RESEARCH.md 규칙)과 2.1.346(읽기,
+  편집 규칙)에서 haiku 로 실측했습니다. Claude Code 를 올리면 `bun run research:smoke -- md rules` 로 다시 재 보세요.
 - **`EXP_RUN` 은 샌드박스에서 돕니다.** SDK `sandbox` 설정으로
   `{ enabled: true, failIfUnavailable: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
   network: { allowedDomains } }` 를 넘깁니다.
   - 쓰기: 샌드박스의 기본 쓰기 범위가 작업 폴더(= 프로젝트 폴더)와 그 아래라 `filesystem.allowWrite` 는 따로 주지
-    않습니다. 편집 도구는 `acceptEdits` 로 프로젝트 폴더 안에서만 자동 허용됩니다.
+    않습니다. 편집 도구는 `Edit(./**)`, `Write(./**)` 규칙과 `acceptEdits` 로 프로젝트 폴더 안에서만 허용됩니다.
   - 네트워크: 프로젝트 설정의 허용 도메인만. 기본값은 `pypi.org`, `files.pythonhosted.org`, `github.com`,
     `objects.githubusercontent.com`, `huggingface.co`, `cdn-lfs.huggingface.co`, `arxiv.org` 입니다. 비우면 모두 막습니다.
     `WebSearch`, `WebFetch` 는 `EXP_RUN` 에서 금지합니다.
@@ -124,8 +129,10 @@ cd ../web
 bun run typecheck && bun run test && bun run build
 ```
 
-`research:smoke` 는 임시 폴더에서 작은 PDF 분석(`save_paper_analysis`), `RESEARCH.md` 경로 규칙, macOS, Linux 에서
-작은 실험(계획 -> 승인 -> 실행, `record_experiment_result`)을 확인합니다. 2026-12-13 에 한 번 돌려 통과했습니다(haiku, $0.018).
+`research:smoke` 는 임시 폴더에서 작은 PDF 분석(`save_paper_analysis`), `RESEARCH.md` 경로 규칙, 읽기와 편집 경로 규칙
+(폴더 안만), macOS, Linux 에서 작은 실험(계획 -> 승인 -> 실행, `record_experiment_result`)을 확인합니다. 단계를 고르려면
+`bun run research:smoke -- rules` 처럼 이름(`analyze`, `md`, `rules`, `experiment`)을 주고, `--baseline` 을 더하면 옛 규칙
+(도구 이름만)과의 차이도 잽니다.
 
 CI(`.github/workflows/ci.yml`, Ubuntu)는 서버 타입 검사와 시험, 화면 타입 검사, 시험, 빌드를 돌립니다.
 

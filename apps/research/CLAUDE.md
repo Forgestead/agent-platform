@@ -34,6 +34,9 @@ cd web && bun run typecheck && bun run test && bun run build
 - 셸(`Bash`)은 `EXP_RUN` 에만 준다. 실험 화면의 「실행한 명령」은 `EXP_RUN` 작업의 `job_event` 만 읽는다.
 - `EXP_RUN` 밖의 파일 쓰기는 `Edit(/RESEARCH.md)`, `Write(/RESEARCH.md)` 뿐이다. `/` 는 작업 폴더 기준이고,
   smoke 로 실측한 형식이다. 노트, bib, `plan.md` 는 Claude 가 아니라 서버가 기록에서 만든다.
+- 읽기(`Read`, `Grep`, `Glob`)와 `EXP_RUN` 의 편집(`Edit`, `Write`)은 `Tool(./**)` 규칙으로만 허용한다. 도구 이름만
+  허용하면 폴더 밖이 읽히고 `EXP_RUN` 이 폴더 밖에 쓴다(Claude Code 2.1.346 실측). 규칙을 바꾸면
+  `bun run research:smoke -- rules --baseline` 으로 다시 잰다.
 - `EXP_RUN` 은 Windows 에서 거부한다(`runBlockedReason`). 샌드박스 설정에 `filesystem` 을 넣지 않는다.
   샌드박스의 기본 쓰기 범위가 작업 폴더(프로젝트 폴더)다.
 - 맞춤 도구(`server/src/tools/`)는 실행마다 새 MCP 서버로 만든다. 도구가 받는 경로는 실제 경로로 프로젝트
