@@ -14,7 +14,23 @@ import { type JobsDatabase, openJobsDatabase } from './support/jobs-db.ts';
 class FlakyStore extends JobStore {
   failNoteRun = false;
   failFind = false;
+  /** 줄 선 작업을 읽는 것(nextQueued·queuedCount)이 던진다 — DB 가 잠긴 것처럼. */
+  locked = false;
   finishFailures = 0;
+
+  override nextQueued(): Job | null {
+    if (this.locked) {
+      throw new Error('database is locked(시험)');
+    }
+    return super.nextQueued();
+  }
+
+  override queuedCount(): number {
+    if (this.locked) {
+      throw new Error('database is locked(시험)');
+    }
+    return super.queuedCount();
+  }
 
   override noteRun(id: number, run: Pick<ClaudeRunResult, 'sessionId' | 'usage'>): void {
     if (this.failNoteRun) {
@@ -114,6 +130,30 @@ describe('저장소가 던질 때', () => {
     await settle();
     expect(store.find(a.id)?.status).toBe('RUNNING');
     expect(store.find(b.id)).toMatchObject({ status: 'DONE', result: 'B 끝' });
+    expect(q.status().running).toBeNull();
+  });
+
+  test('작업이 끝날 때 줄 선 수를 읽지 못해도(queuedCount) 처리되지 않은 거부 없이 기다리는 쪽을 풀어 준다', async () => {
+    const { q, store } = await setup();
+    const gate = Promise.withResolvers<void>();
+    q.handle('A', async () => {
+      await gate.promise;
+      return '끝';
+    });
+    q.start();
+    const a = q.submit('A', 'p1', 'a', null);
+    await settle();
+    // 도는 중에 기다리기 시작한다(이때는 줄 선 수를 읽지 않는다)
+    let idle = false;
+    const waiting = q.idle().then(() => (idle = true));
+    store.locked = true;
+    gate.resolve();
+    await settle();
+    await settle();
+    expect(idle).toBe(true);
+    await waiting;
+    store.locked = false;
+    expect(store.find(a.id)).toMatchObject({ status: 'DONE', result: '끝' });
     expect(q.status().running).toBeNull();
   });
 

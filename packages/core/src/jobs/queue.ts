@@ -189,7 +189,12 @@ export class JobQueue {
       .finally(() => {
         this.#running = null;
         done.resolve();
-        this.#kick();
+        try {
+          this.#kick();
+        } catch (e) {
+          // #kick 도 던지지 않게 짰다. 그래도 새면 로그만 남긴다(.finally 의 예외는 처리되지 않은 거부가 된다)
+          log.error(`작업 줄: 다음 작업으로 넘어가지 못했습니다: ${messageOf(e)}`);
+        }
       });
   }
 
@@ -338,7 +343,17 @@ export class JobQueue {
     if (this.#running !== null) {
       return false;
     }
-    return !this.#started || this.#closed || this.#pause !== null || this.#store.queuedCount() === 0;
+    if (!this.#started || this.#closed || this.#pause !== null) {
+      return true;
+    }
+    try {
+      return this.#store.queuedCount() === 0;
+    } catch (e) {
+      // 줄 선 수를 읽지 못하면(DB 잠김 등) 더 돌릴 수 없으니 쉬는 것으로 본다 — 기다리는 쪽(종료 등)을 묶어 두지 않는다.
+      // 줄 선 작업은 그대로 남아 다음에 줄을 돌릴 때(submit·resume·다음 기동) 돈다
+      log.warn(`작업 줄: 줄 선 작업 수를 읽지 못해 쉬는 것으로 봅니다: ${messageOf(e)}`);
+      return true;
+    }
   }
 
   #settle(): void {
