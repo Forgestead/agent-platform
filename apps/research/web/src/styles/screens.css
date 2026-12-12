@@ -242,6 +242,7 @@ a.exp-card:active { transform: translateY(1px); }
 .cmd:last-child::before { display: none; }
 .cmd-dot { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; flex: none; color: #fff; z-index: 1; }
 .cmd.ok .cmd-dot { background: var(--ok); } .cmd.fail .cmd-dot { background: var(--err); } .cmd.run .cmd-dot { background: var(--runbg); color: var(--run); }
+.cmd.lost .cmd-dot { background: var(--surface2); color: var(--muted); font-weight: 700; }
 :root[data-theme="light"] .cmd.ok .cmd-dot { color: #fff; }
 .cmd-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .cmd-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }

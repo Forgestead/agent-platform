@@ -313,7 +313,7 @@ function DetailBody({ projectId, d }: { readonly projectId: number; readonly d: 
               실행한 명령
               <span className="n">{d.commands.length}</span>
             </h2>
-            <Commands commands={d.commands} status={e.status} now={now} />
+            <Commands commands={d.commands} status={e.status} runJob={job === null ? null : job.status} now={now} />
           </section>
         </div>
 
