@@ -1,0 +1,157 @@
+import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
+
+import type { MaterialType } from '../api/stage-data.ts';
+
+/**
+ * 올리기 검사(설계 6.4). 확장자와 머리 바이트가 같은 형식인지, 크기가 상한 안인지 본다. 거부는 `InputError`(화면에 그대로 보이는 글).
+ */
+
+export const MATERIAL_MAX_BYTES = 200 * 1024 * 1024;
+export const BRIEF_MAX_BYTES = 1024 * 1024;
+
+export const MATERIAL_EXTENSIONS = ['.pdf', '.pptx', '.png', '.jpg', '.jpeg', '.webp'] as const;
+export const BRIEF_EXTENSIONS = ['.txt', '.md'] as const;
+
+export const OLD_PPT_MESSAGE =
+  '옛 PowerPoint 형식(.ppt)은 받지 않습니다. PowerPoint 에서 「파일 > 다른 이름으로 저장 > PowerPoint 프레젠테이션(.pptx)」으로 저장한 뒤 올려 주세요.';
+
+const MATERIAL_FORMATS = 'PDF, PPTX, PNG, JPG, WEBP';
+
+export const PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+
+export interface MaterialCheck {
+  readonly type: MaterialType;
+  readonly mime: string;
+}
+
+/** 확장자(점 포함, 소문자). 없으면 빈 글. */
+export function extensionOf(name: string): string {
+  const dot = name.lastIndexOf('.');
+  return dot <= 0 ? '' : name.slice(dot).toLowerCase();
+}
+
+/** 크기 상한. 본문을 다 읽기 전(Content-Length)에도 쓴다. */
+export function checkSize(name: string, size: number, max: number): void {
+  if (size > max) {
+    throw new InputError(`${name}: 파일이 너무 큽니다(${megabytes(size)}). 최대 ${megabytes(max)} 까지 받습니다.`);
+  }
+}
+
+/** 자료(PDF·PPTX·이미지)를 검사해 종류와 MIME 을 돌려준다. */
+export function checkMaterial(name: string, bytes: Uint8Array): MaterialCheck {
+  const ext = extensionOf(name);
+  if (ext === '.ppt' || isOleDocument(bytes)) {
+    throw new InputError(OLD_PPT_MESSAGE);
+  }
+  if ((BRIEF_EXTENSIONS as readonly string[]).includes(ext)) {
+    throw new InputError(`${name}: 설명(.txt, .md)은 「설명」 칸에 올려 주세요.`);
+  }
+  if (!(MATERIAL_EXTENSIONS as readonly string[]).includes(ext)) {
+    throw new InputError(`${name}: 받지 않는 형식입니다. 자료는 ${MATERIAL_FORMATS} 를 받습니다.`);
+  }
+  if (bytes.length === 0) {
+    throw new InputError(`${name}: 빈 파일입니다.`);
+  }
+  checkSize(name, bytes.length, MATERIAL_MAX_BYTES);
+  switch (ext) {
+    case '.pdf':
+      expectHead(name, isPdf(bytes), 'PDF');
+      return { type: 'pdf', mime: 'application/pdf' };
+    case '.pptx':
+      expectHead(name, isZip(bytes), 'PPTX');
+      if (!containsAscii(bytes, 'ppt/slides/')) {
+        throw new InputError(`${name}: PowerPoint 슬라이드(ppt/slides/)가 없는 파일입니다. PowerPoint 로 저장한 .pptx 를 올려 주세요.`);
+      }
+      return { type: 'pptx', mime: PPTX_MIME };
+    case '.png':
+      expectHead(name, startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), 'PNG');
+      return { type: 'image', mime: 'image/png' };
+    case '.webp':
+      expectHead(name, ascii(bytes, 0, 4) === 'RIFF' && ascii(bytes, 8, 12) === 'WEBP', 'WEBP');
+      return { type: 'image', mime: 'image/webp' };
+    default:
+      expectHead(name, startsWith(bytes, [0xff, 0xd8, 0xff]), 'JPG');
+      return { type: 'image', mime: 'image/jpeg' };
+  }
+}
+
+/** 설명(.txt·.md)을 검사해 UTF-8 글을 돌려준다(BOM 은 뗀다). */
+export function checkBrief(name: string, bytes: Uint8Array): string {
+  const ext = extensionOf(name);
+  if ((MATERIAL_EXTENSIONS as readonly string[]).includes(ext) || ext === '.ppt') {
+    throw new InputError(`${name}: 자료(${MATERIAL_FORMATS})는 「자료」 칸에 올려 주세요.`);
+  }
+  if (!(BRIEF_EXTENSIONS as readonly string[]).includes(ext)) {
+    throw new InputError(`${name}: 설명은 .txt, .md 파일만 받습니다.`);
+  }
+  checkSize(name, bytes.length, BRIEF_MAX_BYTES);
+  return checkBriefText(name, decodeUtf8(name, bytes));
+}
+
+/** 화면 편집기에서 쓴 설명 글. 비었거나 1MB 를 넘으면 거부한다. */
+export function checkBriefText(name: string, text: string): string {
+  const clean = text.startsWith('﻿') ? text.slice(1) : text;
+  if (clean.trim() === '') {
+    throw new InputError(`${name}: 설명이 비어 있습니다.`);
+  }
+  checkSize(name, new TextEncoder().encode(clean).length, BRIEF_MAX_BYTES);
+  if (clean.includes('\u0000')) {
+    throw new InputError(`${name}: 글 파일이 아닙니다(이진 자료가 섞여 있습니다).`);
+  }
+  return clean;
+}
+
+function decodeUtf8(name: string, bytes: Uint8Array): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    throw new InputError(`${name}: UTF-8 글이 아닙니다. 메모장 등에서 「UTF-8」로 다시 저장해 올려 주세요.`);
+  }
+}
+
+function expectHead(name: string, ok: boolean, format: string): void {
+  if (!ok) {
+    throw new InputError(`${name}: 파일 내용이 ${format} 가 아닙니다(확장자와 내용이 다릅니다).`);
+  }
+}
+
+function isPdf(bytes: Uint8Array): boolean {
+  return ascii(bytes, 0, 5) === '%PDF-';
+}
+
+function isZip(bytes: Uint8Array): boolean {
+  return startsWith(bytes, [0x50, 0x4b, 0x03, 0x04]);
+}
+
+/** 옛 Office 형식(OLE 복합 문서): .ppt·.doc·.xls. */
+function isOleDocument(bytes: Uint8Array): boolean {
+  return startsWith(bytes, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+}
+
+function startsWith(bytes: Uint8Array, head: readonly number[]): boolean {
+  return bytes.length >= head.length && head.every((b, i) => bytes[i] === b);
+}
+
+function ascii(bytes: Uint8Array, from: number, to: number): string {
+  return String.fromCharCode(...bytes.subarray(from, to));
+}
+
+/** zip 의 항목 이름은 압축되지 않고 남는다 — 이름 조각을 바이트로 찾는다. */
+function containsAscii(bytes: Uint8Array, text: string): boolean {
+  const needle = [...text].map((c) => c.charCodeAt(0));
+  const first = needle[0];
+  outer: for (let i = bytes.indexOf(first ?? 0); i >= 0 && i <= bytes.length - needle.length; i = bytes.indexOf(first ?? 0, i + 1)) {
+    for (let j = 1; j < needle.length; j++) {
+      if (bytes[i + j] !== needle[j]) {
+        continue outer;
+      }
+    }
+    return true;
+  }
+  return false;
+}
+
+function megabytes(size: number): string {
+  const mb = size / (1024 * 1024);
+  return mb >= 1 ? `${Number.isInteger(mb) ? mb : mb.toFixed(1)}MB` : `${Math.ceil(size / 1024)}KB`;
+}
