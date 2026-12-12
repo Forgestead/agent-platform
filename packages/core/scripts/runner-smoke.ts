@@ -3,6 +3,7 @@
  * 사용: bun run smoke
  *
  * 로그인된 Claude Code 가 있어야 한다. 임시 폴더에서 haiku 로 짧게 돌리고, 끝나면 폴더를 지운다.
+ * SDK 에서는 맞춤 도구를 만드는 함수만 쓴다. Claude Code 의 환경은 `runClaude` 가 `cleanEnv()` 로 만든다.
  * 1) 맞춤 도구: 앱 안 MCP 서버의 `record_note` 를 Claude 가 불러 처리기가 실제로 도는지
  * 2) 샌드박스(macOS): Bash 로 작업 폴더 안 쓰기는 되고, 밖(홈 아래 표식 경로) 쓰기는 막히는지
  */
