@@ -1,0 +1,35 @@
+# 비밀, 로컬 설정
+.env
+.env.local
+.env.*.local
+*.env
+
+# 의존성, 빌드
+node_modules/
+dist/
+build/
+.cache/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# 로그
+*.log
+logs/
+
+# 앱의 SQLite DB(홈 폴더 = bun run dev 를 돌린 server/)와 그 사본, WAL 파일
+*.db
+*.db-*
+research-agent.db.before-upgrade
+
+# 시험이나 손으로 만든 연구 폴더
+projects/
+
+# 화면 앱(web/) 빌드 결과 — 서버의 정적 파일 폴더 아래에 놓인다(web 에서 bun run build)
+server/static/app/
+
+# Claude Code 서브 에이전트의 임시 작업트리, Playwright MCP 기록
+.claude/worktrees/
+.playwright-mcp/
