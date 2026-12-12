@@ -277,8 +277,10 @@ details.csv > summary { font-weight: 500; }
 
 /* ---------- ④ 대화 ---------- */
 .chat { max-width: 960px; min-height: calc(100vh - 61px); padding-bottom: 0; }
-/* 대화가 길어져도 제목 줄(「새 대화」)이 상단바 아래에 붙어 있게 */
-.chat > .screen-h { position: sticky; top: 61px; z-index: 6; background: var(--bg); padding: 8px 0; margin-top: -8px; }
+/* 대화가 길어져도 제목 줄(「새 대화」)이 상단바 아래에 붙어 있게. 띠 배경은 본문 폭이 아니라 화면 폭 전체를 덮는다
+   (그림자로 양옆을 넓히고 clip-path 로 위아래만 자른다: 가로 스크롤이 생기지 않는다) */
+.chat > .screen-h { position: sticky; top: 61px; z-index: 6; background: var(--bg); padding: 8px 0; margin-top: -8px;
+                    box-shadow: 0 0 0 100vmax var(--bg); clip-path: inset(0 -100vmax); }
 .turns { display: flex; flex-direction: column; gap: 18px; flex: 1; }
 .turn { display: flex; flex-direction: column; gap: 8px; border-radius: 14px; padding: 4px; }
 .turn .q { display: flex; justify-content: flex-end; }
