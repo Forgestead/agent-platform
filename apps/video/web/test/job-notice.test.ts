@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { StageName } from '@api/stage-data.ts';
-import type { JobView, StageView, VersionView } from '@api/types.ts';
+import type { JobView, QuestionView, StageView, VersionView } from '@api/types.ts';
 
 import { jobNoticeOf } from '../src/review/job-notice.ts';
 
@@ -59,6 +59,26 @@ describe('판 화면의 작업 알림', () => {
     expect(text).toContain('「확인할 것」 2개');
     expect(text).toContain('답한 뒤 피드백을 다시 보내세요');
     expect(text).toContain('대본 1판에 남아 있습니다(검토 막대의 「이 판에 남긴 피드백」)');
+  });
+
+  test('열린 질문이 남아 있으면 다시 보내기를 막고 「질문 N개에 먼저 답해 주세요」, 모두 답하면 연다', () => {
+    const v = version({ feedback: FEEDBACK });
+    const q = (id: number, status: QuestionView['status']): QuestionView => ({
+      id,
+      stage: 'SCRIPT',
+      text: `질문 ${id}`,
+      why: '이유',
+      answer: status === 'ANSWERED' ? '답' : null,
+      status,
+      jobId: 9,
+      createdAt: 0,
+      answeredAt: status === 'ANSWERED' ? 1 : null,
+    });
+    const lastJob = job({ result: { saved: false, questions: 2 } });
+    const open = jobNoticeOf(view(v, { lastJob, questions: [q(1, 'OPEN'), q(2, 'OPEN'), q(3, 'ANSWERED')] }), v);
+    expect(open).toMatchObject({ kind: 'asked', resendBlocked: '질문 2개에 먼저 답해 주세요.' });
+    const answered = jobNoticeOf(view(v, { lastJob, questions: [q(1, 'ANSWERED'), q(2, 'ANSWERED')] }), v);
+    expect(answered).toMatchObject({ kind: 'asked', resendBlocked: null });
   });
 
   test('질문만 남긴 작업이라도 현재 판을 만든 작업(그 앞)이면 지난 일이다', () => {

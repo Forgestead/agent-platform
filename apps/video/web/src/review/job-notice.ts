@@ -9,7 +9,14 @@ export type JobNotice =
   /** 이 단계 작업이 줄에 있거나 돈다. */
   | { readonly kind: 'running'; readonly job: JobView }
   /** 다시 하기(피드백)가 판을 저장하지 않고 질문만 남겼다 — 답한 뒤 같은 피드백을 다시 보낸다. */
-  | { readonly kind: 'asked'; readonly text: string; readonly feedback: Feedback; readonly versionId: number }
+  | {
+      readonly kind: 'asked';
+      readonly text: string;
+      readonly feedback: Feedback;
+      readonly versionId: number;
+      /** 다시 보내기를 막는 이유: 이 단계에 열린 질문이 남아 있다(답이 없으면 Claude 가 같은 질문만 다시 남긴다). */
+      readonly resendBlocked: string | null;
+    }
   /** 현재 판이 낡았다. `blocked` 가 있으면 다시 만들 수 없는 이유. */
   | { readonly kind: 'stale'; readonly text: string; readonly blocked: string | null }
   /** 현재 판 뒤의 마지막 작업이 실패했다. */
@@ -30,6 +37,7 @@ export function jobNoticeOf(view: StageView, version: VersionView): JobNotice | 
   const after = last !== null && (current.jobId ?? 0) < last.id ? last : null;
   const asked = after === null ? 0 : askedOnly(after);
   if (after?.kind === 'REVISE' && asked > 0 && current.feedback !== null) {
+    const open = view.questions.filter((q) => q.status === 'OPEN').length;
     return {
       kind: 'asked',
       text:
@@ -37,6 +45,7 @@ export function jobNoticeOf(view: StageView, version: VersionView): JobNotice | 
         `보낸 피드백은 이 ${label} ${current.version}판에 남아 있습니다(검토 막대의 「이 판에 남긴 피드백」).`,
       feedback: current.feedback,
       versionId: current.id,
+      resendBlocked: open > 0 ? `질문 ${open}개에 먼저 답해 주세요.` : null,
     };
   }
   if (current.status === 'STALE') {

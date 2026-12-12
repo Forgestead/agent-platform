@@ -200,13 +200,22 @@ function JobNotice({ view, version }: { readonly view: StageView; readonly versi
         </div>
       );
     case 'asked': {
-      const { feedback, versionId } = notice;
+      const { feedback, versionId, resendBlocked } = notice;
+      const blocked = resendBlocked ?? view.actions.feedback;
       const resend = () =>
         act(() => api.feedback(view.projectId, view.stage, versionId, feedback.text, feedback.comments), '피드백을 다시 보냈습니다.');
       return (
         <div className="callout warn">
-          <span style={{ flex: 1 }}>{notice.text}</span>
-          <button className="btn sm primary" onClick={resend} disabled={busy || view.actions.feedback !== null} title={view.actions.feedback ?? ''}>
+          <span style={{ flex: 1 }}>
+            {notice.text}
+            {resendBlocked !== null && (
+              <>
+                {' '}
+                <b>{resendBlocked}</b>
+              </>
+            )}
+          </span>
+          <button className="btn sm primary" onClick={resend} disabled={busy || blocked !== null} title={blocked ?? ''}>
             피드백 다시 보내기
           </button>
         </div>
