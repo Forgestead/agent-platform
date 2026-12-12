@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 
+import { log } from '@forgestead/agent-core/log.ts';
 import { callSdkTool } from '@forgestead/agent-core/testing/fake-claude.ts';
 
 import type { PlanData, ScenesData, ScriptData } from '../src/api/stage-data.ts';
@@ -268,5 +269,38 @@ describe('ask_question', () => {
     const s = setup();
     expect((await call(planContext(s), 'ask_question', { question: '', why: '이유' })).isError).toBe(true);
     expect((await call(ctx(s, { jobId: s.pdfJob }), 'ask_question', { question: '왜?', why: '이유' })).isError).toBe(true);
+  });
+});
+
+describe('도구 결과의 오류 글', () => {
+  test('입력 오류가 아닌 서버 오류(예: 작업 중 프로젝트를 지워 FOREIGN KEY)는 원문 대신 사람이 읽을 이유를 주고, 원문은 로그에', async () => {
+    const s = setup();
+    const c = planContext(s);
+    h.projects.remove(s.projectId);
+    const logged: string[] = [];
+    const spy = spyOn(log, 'error').mockImplementation((message: string) => {
+      logged.push(message);
+    });
+    // 자료 인용이 없는 기획 — 입력 검사는 통과하고 저장(DB)에서 걸린다
+    const base = samplePlan(s.pdfId);
+    const plan = { ...base, sections: base.sections.map((x) => ({ ...x, materials: [] })) };
+    try {
+      const r = await call(c, 'save_plan', plan as unknown as Record<string, unknown>);
+      expect(r.isError).toBe(true);
+      expect(r.text).not.toMatch(/FOREIGN|constraint|SQLITE|sqlite/i);
+      expect(r.text).toContain('서버가 기획을 저장하지 못했습니다');
+      expect(logged.join('\n')).toMatch(/save_plan/);
+      expect(logged.join('\n')).toMatch(/FOREIGN KEY|constraint/i);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  test('입력 오류(검사에 걸림)는 그 이유를 그대로 준다', async () => {
+    const s = setup();
+    const c = planContext(s);
+    const r = await call(c, 'save_plan', { ...samplePlan(s.pdfId), sections: [] } as unknown as Record<string, unknown>);
+    expect(r.isError).toBe(true);
+    expect(r.text).not.toContain('서버가');
   });
 });

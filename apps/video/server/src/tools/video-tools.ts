@@ -1,4 +1,6 @@
 import { type McpSdkServerConfigWithInstance, createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
+import { log } from '@forgestead/agent-core/log.ts';
+import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { z } from 'zod';
 
 import {
@@ -11,10 +13,11 @@ import {
 } from '../api/stage-data.ts';
 import type { AssetService } from '../asset/asset-service.ts';
 import type { AssetRow } from '../db/schema.ts';
+import { NotFoundError } from '../errors.ts';
 import { formatSeconds } from '../stage/markdown.ts';
 import { timeScript } from '../stage/reading-time.ts';
-import { PPTX_MIME } from '../upload/check.ts';
 import type { StageService } from '../stage/stage-service.ts';
+import { PPTX_MIME } from '../upload/check.ts';
 import { ToolInputError, scriptSectionsOf } from './tool-checks.ts';
 
 /**
@@ -73,7 +76,7 @@ export function createVideoServer(ctx: ToolContext, names: readonly VideoToolNam
           .describe('영상에 쓸 만한 곳'),
       },
       (args) =>
-        guard(() => {
+        guard('save_material_notes', () => {
           const row = material(ctx, args.assetId);
           if (ctx.assetId !== args.assetId) {
             throw new ToolInputError(`이 작업의 자료 id 는 ${ctx.assetId} 입니다(받은 값 ${args.assetId}).`);
@@ -111,7 +114,7 @@ export function createVideoServer(ctx: ToolContext, names: readonly VideoToolNam
           .describe('구성(순서대로)'),
       },
       (args) =>
-        guard(() => {
+        guard('save_plan', () => {
           requireStage(ctx, 'PLAN');
           uniqueIds(args.sections.map((s) => s.id));
           for (const s of args.sections) {
@@ -141,7 +144,7 @@ export function createVideoServer(ctx: ToolContext, names: readonly VideoToolNam
           .max(30),
       },
       (args) =>
-        guard(() => {
+        guard('save_script', () => {
           requireStage(ctx, 'SCRIPT');
           uniqueIds(args.sections.map((s) => s.id));
           const { missing } = scriptSectionsOf(ctx, args.sections.map((s) => s.id));
@@ -182,7 +185,7 @@ export function createVideoServer(ctx: ToolContext, names: readonly VideoToolNam
           .max(200),
       },
       (args) =>
-        guard(() => {
+        guard('save_scenes', () => {
           requireStage(ctx, 'SCENES');
           const numbers = args.scenes.map((s) => s.no);
           const dup = numbers.find((n, i) => numbers.indexOf(n) !== i);
@@ -208,7 +211,7 @@ export function createVideoServer(ctx: ToolContext, names: readonly VideoToolNam
         '답을 기다리지 말고, 지금 아는 것으로 기록을 마저 남긴다.',
       { question: text(300), why: text(300).describe('묻는 이유') },
       (args) =>
-        guard(() => {
+        guard('ask_question', () => {
           if (ctx.stage === null) {
             throw new ToolInputError('질문은 기획·대본·장면 작업에서만 남깁니다.');
           }
@@ -233,11 +236,30 @@ export function createVideoServer(ctx: ToolContext, names: readonly VideoToolNam
   });
 }
 
-async function guard(work: () => string): Promise<ToolResult> {
+/** 도구가 남기는 것(서버 오류 글에 쓴다). */
+const SAVES: Readonly<Record<VideoToolName, string>> = {
+  save_material_notes: '자료 분석',
+  save_plan: '기획',
+  save_script: '대본',
+  save_scenes: '장면',
+  ask_question: '질문',
+};
+
+/**
+ * 처리기를 돌려 도구 결과로 바꾼다. 입력 오류(검사에 걸림: `ToolInputError`, 서비스의 `InputError`·`NotFoundError`)는
+ * 그 이유를 Claude 에게 준다. 그 밖(DB 제약 등 서버 오류)은 원문을 로그에 남기고 사람이 읽을 이유만 준다 — 원문
+ * (예: `FOREIGN KEY constraint failed`)은 Claude 가 고칠 수 있는 것이 아니고 내부를 드러낸다.
+ */
+async function guard(name: VideoToolName, work: () => string): Promise<ToolResult> {
   try {
     return { content: [{ type: 'text', text: work() }] };
   } catch (e) {
-    return { content: [{ type: 'text', text: (e as Error).message }], isError: true };
+    if (e instanceof ToolInputError || e instanceof InputError || e instanceof NotFoundError) {
+      return { content: [{ type: 'text', text: e.message }], isError: true };
+    }
+    log.error(`맞춤 도구 ${name} 처리 중 오류: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
+    const text = `서버가 ${SAVES[name]}을 저장하지 못했습니다(서버 오류, 자세한 것은 서버 로그). 같은 입력으로 다시 부르지 말고, 한 일을 짧게 답하고 끝내세요.`;
+    return { content: [{ type: 'text', text }], isError: true };
   }
 }
 
