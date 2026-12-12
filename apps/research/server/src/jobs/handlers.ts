@@ -90,10 +90,11 @@ export class Handlers {
 
   async #chat(job: Job, ctx: JobContext): Promise<JobResult> {
     const { projectId, message } = job.input as JobInputs['CHAT'];
-    const project = this.#deps.services.projects.get(projectId);
+    const started = this.#deps.services.projects.get(projectId).chatSessionId;
     try {
-      const result = await this.#resuming(job, ctx, 'CHAT', projectId, chatPrompt(message), project.chatSessionId, null);
-      this.#deps.services.projects.setChatSession(projectId, result.sessionId);
+      const result = await this.#resuming(job, ctx, 'CHAT', projectId, chatPrompt(message), started, null);
+      // 도는 사이 「새 대화」를 눌렀으면(세션을 비웠으면) 옛 세션으로 되돌리지 않는다
+      this.#deps.services.projects.replaceChatSession(projectId, started, result.sessionId);
       return result;
     } finally {
       this.#deps.services.projects.refreshQuestion(projectId);

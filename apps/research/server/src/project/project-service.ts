@@ -4,7 +4,7 @@ import { basename, isAbsolute, join } from 'node:path';
 
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { realPath, sameFile } from '@forgestead/agent-core/platform/real-path.ts';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 
 import { DEFAULT_ALLOWED_DOMAINS, type Positioning, STAGES, type Stage } from '../api/research.ts';
 import type { ProjectView } from '../api/views.ts';
@@ -135,6 +135,17 @@ export class ProjectService {
 
   setChatSession(id: number, sessionId: string | null): void {
     this.#db.update(project).set({ chatSessionId: sessionId }).where(eq(project.id, id)).run();
+  }
+
+  /**
+   * 대화 세션을 지금 값이 `expected` 일 때만 바꾼다(compare-and-set). 대화가 도는 사이 「새 대화」로 비웠으면 바꾸지 않는다.
+   *
+   * @returns 바꿨으면 true
+   */
+  replaceChatSession(id: number, expected: string | null, sessionId: string): boolean {
+    const same = expected === null ? isNull(project.chatSessionId) : eq(project.chatSessionId, expected);
+    const changed = this.#db.update(project).set({ chatSessionId: sessionId }).where(and(eq(project.id, id), same)).returning({ id: project.id }).all();
+    return changed.length > 0;
   }
 
   /** `EXP_RUN` 샌드박스의 허용 도메인. 빈 목록이면 네트워크를 모두 막는다. */
