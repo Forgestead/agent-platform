@@ -117,4 +117,50 @@ describe('가짜 실행기', () => {
     });
     await expect(limited.run(request())).rejects.toBeInstanceOf(UsageLimitError);
   });
+
+  test('빈 세션 id·모델(공백 포함)은 실행기처럼 없는 것으로 본다', async () => {
+    const r = await fakeRunner().run(request({ resumeSessionId: '  ', model: '' }));
+    expect(r).toMatchObject({ sessionId: SESSION, model: null });
+    const trimmed = await fakeRunner().run(request({ resumeSessionId: ' abc ', model: ' haiku ' }));
+    expect(trimmed).toMatchObject({ sessionId: 'abc', model: 'haiku' });
+  });
+
+  test('도구 활동은 실행기와 같은 꼴: TOOL detail 은 도구 id·입력 JSON, meta 에 도구 id', async () => {
+    const events: unknown[][] = [];
+    const runner = fakeRunner(async (_req, tools) => {
+      await tools.call('mcp__notes__add', { text: '메모' });
+      return {};
+    });
+    await runner.run(request({ mcpServers: { notes: notesServer([]) }, allowedTools: ['mcp__notes__add'], onActivity: (...args) => events.push(args) }));
+    expect(events).toEqual([['TOOL', 'mcp__notes__add {"text":"메모"}', '{"toolUseId":"tool-1","name":"mcp__notes__add","input":{"text":"메모"}}', { toolUseId: 'tool-1' }]]);
+  });
+});
+
+describe('가짜 SDK 의 프로세스', () => {
+  test('spawn(pid) 는 그 호출에만 적용된다: 숫자는 그 pid, null 은 pid 없음, 없으면 다음 번호', async () => {
+    const pids: (number | undefined)[] = [];
+    const fake = fakeClaude(async function* (call) {
+      const child = call.spawn(call.prompt === 'none' ? null : call.prompt === 'fixed' ? 4242 : undefined);
+      pids.push(child.pid);
+      yield { type: 'result', subtype: 'success', is_error: false, result: '끝', num_turns: 1, session_id: SESSION, usage: {} };
+      child.exit(0);
+    });
+    for (const prompt of ['fixed', 'none', 'next', 'next']) {
+      await runClaude(request({ prompt }), fake.deps);
+    }
+    expect(pids[0]).toBe(4242);
+    expect(pids[1]).toBeUndefined();
+    expect(pids[2]).toBeNumber();
+    expect(pids[3]).toBe(pids[2]! + 1);
+  });
+
+  test('같은 앱 안 MCP 서버 인스턴스를 두 실행에 차례로 넘겨도 돈다(실제 SDK 실측과 같다)', async () => {
+    const notes: string[] = [];
+    const shared = { notes: notesServer(notes) };
+    for (const text of ['FIRST', 'SECOND']) {
+      const fake = fakeClaude(callsTools([['mcp__notes__add', { text }]], '완료'));
+      await runClaude(request({ mcpServers: shared, allowedTools: ['mcp__notes__add'] }), fake.deps);
+    }
+    expect(notes).toEqual(['FIRST', 'SECOND']);
+  });
 });

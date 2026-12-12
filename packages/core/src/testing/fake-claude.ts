@@ -7,7 +7,7 @@ import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 
 import type { ClaudeRunRequest, ClaudeRunResult, RunnerDeps } from '../claude/runner.ts';
-import { describeTool } from '../claude/stream.ts';
+import { describeTool, toolInputDetail } from '../claude/stream.ts';
 import { init, type Message, result, SESSION, toolResult, toolUse } from './messages.ts';
 
 /**
@@ -72,7 +72,7 @@ export interface FakeCall {
   readonly prompt: string;
   /** 실행기가 SDK 에 넘긴 옵션(그대로). */
   readonly options: Options;
-  /** 프로세스를 띄운다(SDK 가 하는 일). `null` 이면 pid 없는 자식(띄우지 못한 것처럼). */
+  /** 프로세스를 띄운다(SDK 가 하는 일). 없으면 다음 번호, 숫자면 그 pid, `null` 이면 pid 없는 자식(띄우지 못한 것처럼). 이 호출에만 적용된다. */
   spawn(pid?: number | null): FakeChild;
   /** 중단될 때까지 기다리다 SDK 처럼 예외로 끝난다. */
   untilAborted(): Promise<never>;
@@ -118,6 +118,8 @@ export function fakeClaude(scripts: Script | Script[], extra: Partial<RunnerDeps
   const killed: number[] = [];
   const orphansOf: number[] = [];
   let nextPid = 1000;
+  /** 이번 `call.spawn(pid)` 이 정한 pid(그 호출에만 쓴다). undefined 면 다음 번호. */
+  let spawnPid: number | null | undefined;
 
   const deps: RunnerDeps = {
     executable: '/fake/claude',
@@ -125,7 +127,9 @@ export function fakeClaude(scripts: Script | Script[], extra: Partial<RunnerDeps
     timing: FAST_TIMING,
     newId: () => SESSION,
     spawn: () => {
-      const child = new FakeChild(nextPid === 0 ? undefined : ++nextPid);
+      const pid = spawnPid === undefined ? ++nextPid : spawnPid;
+      spawnPid = undefined;
+      const child = new FakeChild(pid ?? undefined);
       children.push(child);
       return child as never;
     },
@@ -145,10 +149,12 @@ export function fakeClaude(scripts: Script | Script[], extra: Partial<RunnerDeps
         prompt,
         options,
         spawn: (pid) => {
-          if (pid === null) {
-            nextPid = 0;
+          spawnPid = pid;
+          try {
+            return options.spawnClaudeCodeProcess!({ command: '/fake/claude', args: [], env: {}, signal }) as unknown as FakeChild;
+          } finally {
+            spawnPid = undefined;
           }
-          return options.spawnClaudeCodeProcess!({ command: '/fake/claude', args: [], env: {}, signal }) as unknown as FakeChild;
         },
         untilAborted: () =>
           new Promise<never>((_, reject) => {
@@ -341,7 +347,8 @@ export function fakeRunner(respond: (request: ClaudeRunRequest, tools: FakeTools
         calls,
         call: async (name, input) => {
           const id = `tool-${calls.length + 1}`;
-          request.onActivity?.('TOOL', describeTool(name, input, request.cwd), null);
+          // 실행기와 같은 꼴: TOOL detail 은 도구 id·이름·전체 입력 JSON, meta 는 짝지을 도구 id
+          request.onActivity?.('TOOL', describeTool(name, input, request.cwd), toolInputDetail(id, name, input), { toolUseId: id });
           const denied = deniedReason(name, options);
           const outcome: ToolOutcome =
             denied !== null
@@ -356,22 +363,27 @@ export function fakeRunner(respond: (request: ClaudeRunRequest, tools: FakeTools
                   isError: r.isError === true,
                 }));
           if (outcome.isError) {
-            request.onActivity?.('TOOL_RESULT', `⚠ ${name} 오류: ${outcome.text.split('\n')[0] ?? ''}`, outcome.text);
+            request.onActivity?.('TOOL_RESULT', `⚠ ${name} 오류: ${outcome.text.split('\n')[0] ?? ''}`, outcome.text, { toolUseId: id });
           }
           calls.push(outcome);
           return outcome;
         },
       };
       const reply = (await respond(request, tools)) ?? {};
+      // 빈 글·공백은 실행기처럼 「없음」으로 본다(새 세션 id, 모델 null)
       return {
-        sessionId: reply.sessionId ?? request.resumeSessionId ?? SESSION,
+        sessionId: reply.sessionId ?? (blank(request.resumeSessionId) ? SESSION : request.resumeSessionId.trim()),
         text: reply.text ?? '끝났습니다.',
         turns: reply.turns ?? 1,
         toolCalls: reply.toolCalls ?? calls.length,
         durationMs: reply.durationMs ?? 0,
-        model: reply.model ?? request.model ?? null,
+        model: reply.model ?? (blank(request.model) ? null : request.model.trim()),
         usage: { input: 0, output: 0, cacheRead: 0, cacheCreate: 0, costUsd: null, ...reply.usage },
       };
     },
   };
+}
+
+function blank(s: string | null | undefined): s is null | undefined | '' {
+  return s == null || s.trim() === '';
 }
