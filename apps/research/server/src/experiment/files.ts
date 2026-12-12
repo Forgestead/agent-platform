@@ -1,4 +1,4 @@
-import { closeSync, existsSync, openSync, readdirSync, readSync, statSync } from 'node:fs';
+import { closeSync, type Dirent, existsSync, openSync, readdirSync, readSync, type Stats, statSync } from 'node:fs';
 import { extname, join, relative, sep } from 'node:path';
 
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
@@ -67,11 +67,18 @@ export function listExperimentFiles(root: string, dir: string): ExperimentFile[]
     return [];
   }
   const out: ExperimentFile[] = [];
+  // 실험이 도는 중이라 파일이 사라지거나(ENOENT) 읽을 수 없는 폴더(EACCES)가 있을 수 있다: 그 항목만 건너뛴다
   const walk = (folder: string, depth: number) => {
     if (depth > 6 || out.length >= MAX_FILES * 2) {
       return;
     }
-    for (const entry of readdirSync(folder, { withFileTypes: true })) {
+    let entries: Dirent[];
+    try {
+      entries = readdirSync(folder, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
       if (entry.name.startsWith('.') || SKIP_DIRS.has(entry.name)) {
         continue;
       }
@@ -79,7 +86,12 @@ export function listExperimentFiles(root: string, dir: string): ExperimentFile[]
       if (entry.isDirectory()) {
         walk(full, depth + 1);
       } else if (entry.isFile()) {
-        const stat = statSync(full);
+        let stat: Stats;
+        try {
+          stat = statSync(full);
+        } catch {
+          continue;
+        }
         const name = relative(base, full).split(sep).join('/');
         out.push({ path: `${dir}/${name}`, name, size: stat.size, kind: fileKind(entry.name), modifiedAt: Math.floor(stat.mtimeMs) });
       }

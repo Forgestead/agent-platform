@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { contentTypeOf, csvPreview, fileKind, listExperimentFiles, parseCsv, projectFile } from '../src/experiment/files.ts';
@@ -35,6 +35,26 @@ test('실험 폴더 파일 목록: 그림, csv, 그 밖 종류와 크기. 숨김
   ]);
   expect(files.find((x) => x.name === 'result.csv')).toMatchObject({ path: `${DIR}/result.csv`, size: 8 });
   expect(listExperimentFiles(p.root, 'experiments/999-none')).toEqual([]);
+});
+
+test('실험이 도는 중 읽을 수 없는 폴더나 정보를 못 읽는 파일이 있어도 목록 전체가 실패하지 않고 건너뛴다', () => {
+  const p = f.project();
+  const base = join(p.root, DIR);
+  mkdirSync(join(base, 'closed'), { recursive: true });
+  mkdirSync(join(base, 'nostat'));
+  writeFileSync(join(base, 'result.csv'), 'a\n1\n');
+  writeFileSync(join(base, 'closed', 'x.txt'), 'x');
+  writeFileSync(join(base, 'nostat', 'y.txt'), 'y');
+  // 읽기 권한이 없는 폴더(readdir 실패), 실행 권한이 없는 폴더(이름은 보이나 stat 실패 — 도중에 사라진 파일과 같은 길)
+  chmodSync(join(base, 'closed'), 0o000);
+  chmodSync(join(base, 'nostat'), 0o600);
+  try {
+    const names = listExperimentFiles(p.root, DIR).map((x) => x.name);
+    expect(names).toContain('result.csv');
+  } finally {
+    chmodSync(join(base, 'closed'), 0o755);
+    chmodSync(join(base, 'nostat'), 0o755);
+  }
 });
 
 test('종류와 내용 형식', () => {
