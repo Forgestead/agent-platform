@@ -8,11 +8,11 @@ import { cleanEnv } from '../platform/child-env.ts';
 import { blockCredentials, emptyGhConfigDir } from '../platform/credential-block.ts';
 import { killOrphansOf, killTree } from '../platform/process-tree.ts';
 import { isLimitText, parseReset } from '../usage/limit-text.ts';
-import { abbreviate, type ChildState, defaultSpawn, exitOf, failure, newChildState, type SpawnFn, track } from './child.ts';
+import { type ChildState, defaultSpawn, exitOf, failure, newChildState, type SpawnFn, track } from './child.ts';
 import { mergeDisallowed } from './denied-tools.ts';
 import { findClaude } from './locator.ts';
 import { sessionEnv } from './session-env.ts';
-import { parseResult, type RateLimitInfo, RunStream, type StreamMessage } from './stream.ts';
+import { abbreviate, parseResult, type RateLimitInfo, RunStream, type StreamMessage } from './stream.ts';
 import { AgentError, type AgentErrorOptions, AgentTimeoutError, type Listener, type RunResult, SandboxUnavailableError, UsageLimitError } from './types.ts';
 
 /**

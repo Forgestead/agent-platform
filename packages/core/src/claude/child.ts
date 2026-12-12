@@ -1,6 +1,7 @@
 import type { SpawnedProcess, SpawnOptions } from '@anthropic-ai/claude-agent-sdk';
 import { spawn as nodeSpawn } from 'node:child_process';
 
+import { abbreviate } from './stream.ts';
 import { AgentError, type AgentErrorOptions } from './types.ts';
 
 /**
@@ -93,8 +94,4 @@ export function exitOf(child: ChildState, waitMs: number): Promise<void> {
       resolve();
     };
   });
-}
-
-export function abbreviate(s: string, max: number): string {
-  return s.length > max ? `${s.slice(0, max)}…` : s;
 }
