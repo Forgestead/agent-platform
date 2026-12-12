@@ -97,8 +97,12 @@ export function Overview({ projectId }: { readonly projectId: number }) {
             type="button"
             className="btn primary"
             onClick={() => void runStatus()}
-            disabled={submitting || statusBusy}
-            title="Claude 가 지금까지의 기록을 훑고 단계, 다음 할 일, 발견을 정리합니다"
+            disabled={submitting || statusBusy || d.project.missing}
+            title={
+              d.project.missing
+                ? '프로젝트 폴더를 찾을 수 없어 Claude 작업을 접수하지 않습니다'
+                : 'Claude 가 지금까지의 기록을 훑고 단계, 다음 할 일, 발견을 정리합니다'
+            }
           >
             {statusBusy || submitting ? <span className="spin" aria-hidden="true" /> : <Refresh size={14} />}
             {statusBusy ? (statusJobs.some((j) => j.status === 'RUNNING') ? '현황 정리 중…' : '현황 정리 대기 중') : '현황 정리'}
