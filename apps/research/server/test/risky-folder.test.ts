@@ -1,0 +1,52 @@
+import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { homedir } from 'node:os';
+import { dirname } from 'node:path';
+
+import { riskyFolderReason } from '../src/project/risky-folder.ts';
+import { type Fixture, fixture } from './support/fixture.ts';
+
+let f: Fixture;
+beforeEach(() => {
+  f = fixture();
+});
+afterEach(() => f.cleanup());
+
+const HOME = '/Users/kim';
+
+test('맨 위, 홈 전체와 그것을 품은 폴더, 시스템 폴더, 홈의 설정 폴더는 위험한 폴더다', () => {
+  const posix = (path: string) => riskyFolderReason(path, { home: HOME, windows: false });
+  expect(posix('/')).toContain('맨 위');
+  expect(posix(HOME)).toContain('홈 폴더 전체');
+  expect(posix('/Users')).toContain('홈 폴더를 품은');
+  for (const system of ['/usr', '/usr/local/lib', '/etc', '/System/Library', '/bin', '/Library/Preferences', '/Applications', '/private/etc']) {
+    expect(posix(system), system).toContain('시스템 폴더');
+  }
+  for (const shared of ['/var', '/private', '/tmp', '/opt', '/Volumes', '/home', '/private/var']) {
+    expect(posix(shared), shared).not.toBeNull();
+  }
+  for (const config of [`${HOME}/.ssh`, `${HOME}/.claude/projects`, `${HOME}/Library`, `${HOME}/Library/Keychains`]) {
+    expect(posix(config), config).toContain('설정');
+  }
+  for (const ok of [`${HOME}/research/vit`, `${HOME}/Documents/thesis`, '/private/var/folders/x/T/study', '/tmp/study', '/opt/data/study', '/Volumes/disk/study']) {
+    expect(posix(ok), ok).toBeNull();
+  }
+});
+
+test('Windows: 드라이브 맨 위, 홈, Windows 와 Program Files 는 위험한 폴더다', () => {
+  const win = (path: string) => riskyFolderReason(path, { home: 'C:\\Users\\kim', windows: true });
+  expect(win('C:\\')).toContain('맨 위');
+  expect(win('D:\\')).toContain('맨 위');
+  expect(win('C:\\Users\\kim')).toContain('홈 폴더 전체');
+  expect(win('c:\\users')).toContain('홈 폴더를 품은');
+  expect(win('C:\\Windows\\System32')).toContain('시스템 폴더');
+  expect(win('C:\\Program Files (x86)\\Tool')).toContain('시스템 폴더');
+  expect(win('C:\\Users\\kim\\AppData\\Roaming')).toContain('설정');
+  expect(win('C:\\Users\\kim\\research')).toBeNull();
+});
+
+test('등록: 파일 시스템 맨 위와 홈 폴더 전체는 거부한다', () => {
+  expect(() => f.projects.register('/')).toThrow('맨 위');
+  expect(() => f.projects.register(homedir())).toThrow('홈 폴더 전체');
+  expect(() => f.projects.register(dirname(homedir()))).toThrow('홈 폴더를 품은');
+  expect(() => f.projects.register('~')).toThrow('홈 폴더 전체');
+});

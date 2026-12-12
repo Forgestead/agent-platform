@@ -13,6 +13,7 @@ import { project, type ProjectRow } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';
 import { extractQuestion, RESEARCH_MD } from './research-md.ts';
+import { riskyFolderReason } from './risky-folder.ts';
 import { writeInside } from './safe-write.ts';
 
 /** 목록과 화면에 내보내는 프로젝트(API 모양). */
@@ -49,6 +50,10 @@ export class ProjectService {
       throw new InputError(`폴더가 아닙니다: ${given}`);
     }
     const root = realPath(given);
+    const risky = riskyFolderReason(root);
+    if (risky !== null) {
+      throw new InputError(risky);
+    }
     for (const p of this.#db.select().from(project).all()) {
       if (p.root === root || (existsSync(p.root) && sameFile(p.root, root))) {
         throw new InputError(`이미 등록한 폴더입니다: 「${p.name}」(${p.root})`);
