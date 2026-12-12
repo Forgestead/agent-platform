@@ -6,7 +6,7 @@ import { strFromU8, unzipSync } from 'fflate';
  * `<파일>.pptx.md` 로 함께 둔다.
  *
  * - zip 은 `fflate` 의 `unzipSync` 로 푼다. 필요한 항목(슬라이드, 슬라이드 rels, 노트)만 푼다.
- * - 슬라이드 순서는 파일 이름의 숫자 순이다(`slide10` 이 `slide2` 뒤).
+ * - 슬라이드 순서는 파일 이름의 숫자 순이다(`slide10` 이 `slide2` 뒤). 마크다운의 슬라이드 번호는 그 차례(1부터)다.
  * - 발표자 노트는 슬라이드 rels 의 notesSlide 관계로 짝짓는다(없으면 같은 번호). 노트의 본문 자리 글만 뽑는다
  *   (그림 자리와 쪽 번호 자리는 뺀다).
  * - 깨진 zip, 슬라이드 없는 zip, 너무 큰 항목은 거부한다(`InputError`).
@@ -61,8 +61,9 @@ export function extractPptx(bytes: Uint8Array): PptxText {
 /** 뽑은 글의 마크다운(`## 슬라이드 N`). Claude 가 Read 로 읽는다. */
 export function pptxMarkdown(file: string, pptx: PptxText): string {
   const lines = [`# ${file} 의 슬라이드 글`, '', `슬라이드 ${pptx.slides.length}장. 서버가 올릴 때 뽑은 글이다(슬라이드 글과 발표자 노트).`, ''];
-  for (const slide of pptx.slides) {
-    lines.push(`## 슬라이드 ${slide.no}`, '');
+  // 번호는 차례(1..장 수)다. 파일 번호(slide10)를 쓰면 띄엄띄엄일 때 Claude 가 인용한 번호가 장 수보다 커진다
+  for (const [i, slide] of pptx.slides.entries()) {
+    lines.push(`## 슬라이드 ${i + 1}`, '');
     if (slide.texts.length === 0) {
       lines.push('(글 없음)', '');
     } else {

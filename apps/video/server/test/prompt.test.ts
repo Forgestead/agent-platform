@@ -53,7 +53,7 @@ describe('시스템 프롬프트 덧붙임(설계 6.3)', () => {
     expect(text).toContain('briefs/요청.md');
     expect(text).toContain(`자료 #${pdfId}`);
     expect(text).toContain('materials/기획서.pdf');
-    expect(text).toContain('PDF, 2쪽');
+    expect(text).toContain('PDF, 약 2쪽');
     expect(text).toContain('Bun 의 속도를 다룬 자료');
     expect(text).toContain('3배 빠름');
     expect(text).toContain('p.2 벤치마크 표');

@@ -13,6 +13,7 @@ import type { AssetService } from '../asset/asset-service.ts';
 import type { AssetRow } from '../db/schema.ts';
 import { formatSeconds } from '../stage/markdown.ts';
 import { timeScript } from '../stage/reading-time.ts';
+import { PPTX_MIME } from '../upload/check.ts';
 import type { StageService } from '../stage/stage-service.ts';
 import { ToolInputError, scriptSectionsOf } from './tool-checks.ts';
 
@@ -272,8 +273,12 @@ function checkRefs(ctx: ToolContext, refs: readonly PageRef[]): void {
   }
 }
 
+/**
+ * 번호 상한은 PPTX 만 본다(슬라이드 수는 뽑은 글에서 센 정확한 수). PDF 쪽 수는 어림이라(`pdf-pages.ts`, 압축된 쪽 객체를
+ * 못 세어 적게 셀 수 있다) 그보다 큰 쪽 번호도 받는다 — 맞는 쪽을 거부하는 것이 틀린 쪽을 받는 것보다 나쁘다.
+ */
 function checkPage(row: AssetRow, page: number | null): void {
-  if (page !== null && row.pages !== null && page > row.pages) {
-    throw new ToolInputError(`${row.file} 은(는) ${row.pages}쪽까지입니다(받은 쪽 ${page}).`);
+  if (page !== null && row.mime === PPTX_MIME && row.pages !== null && page > row.pages) {
+    throw new ToolInputError(`${row.file} 은(는) 슬라이드 ${row.pages}장까지입니다(받은 번호 ${page}).`);
   }
 }

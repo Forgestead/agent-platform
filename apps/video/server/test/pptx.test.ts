@@ -26,6 +26,10 @@ describe('PPTX 글 뽑기', () => {
     const slides = extractPptx(pptx).slides;
     expect(slides.map((s) => s.no)).toEqual([1, 2, 10]);
     expect(slides.map((s) => s.texts[0])).toEqual(['하나', '둘', '열']);
+    // 마크다운의 슬라이드 번호는 차례 번호(1..장 수)다 — Claude 가 인용하는 번호가 장 수 검사와 맞게
+    const md = pptxMarkdown('d.pptx', extractPptx(pptx));
+    expect(md).toContain('## 슬라이드 3\n\n- 열');
+    expect(md).not.toContain('슬라이드 10');
   });
 
   test('발표자 노트는 슬라이드 rels 로 짝짓고 본문 자리 글만 뽑는다(쪽 번호 빼기)', () => {

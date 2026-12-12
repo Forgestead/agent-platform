@@ -5,7 +5,7 @@ import { callSdkTool } from '@forgestead/agent-core/testing/fake-claude.ts';
 import type { PlanData, ScenesData, ScriptData } from '../src/api/stage-data.ts';
 import { type ToolContext, type VideoToolName, VIDEO_SERVER, VIDEO_TOOLS, createVideoServer, toolName } from '../src/tools/video-tools.ts';
 import { type Harness, harness } from './support/harness.ts';
-import { buildPptx, samplePlan, tinyPdf } from './support/fixtures.ts';
+import { buildPptx, samplePlan, tinyPdf, undercountedPdf } from './support/fixtures.ts';
 
 let h: Harness;
 
@@ -115,10 +115,33 @@ describe('save_material_notes', () => {
     const other = await call(c, 'save_material_notes', valid(s.pptxId));
     expect(other).toMatchObject({ isError: true });
     expect(other.text).toContain(`자료 id 는 ${s.pdfId}`);
-    const page = await call(c, 'save_material_notes', { ...valid(s.pdfId), usefulSpots: [{ page: 5, note: '없는 쪽' }] });
-    expect(page.isError).toBe(true);
-    expect(page.text).toContain('1쪽');
     expect(h.assets.get(s.pdfId).analysis).toBeNull();
+  });
+
+  test('PDF 쪽 수는 어림이라 그보다 큰 쪽 번호도 받는다(적게 셀 수 있다)', async () => {
+    const s = setup();
+    const pdf = h.assets.addMaterial(s.projectId, 'packed.pdf', undercountedPdf());
+    expect(h.assets.get(pdf.id).pages).toBe(1);
+    const c = ctx(s, { jobId: pdf.jobId!, assetId: pdf.id });
+    const r = await call(c, 'save_material_notes', { ...valid(pdf.id), usefulSpots: [{ page: 3, note: '셋째 쪽 표' }] });
+    expect(r.isError).toBe(false);
+    expect(h.assets.get(pdf.id).analysis?.usefulSpots).toEqual([{ page: 3, note: '셋째 쪽 표' }]);
+  });
+
+  test('PPTX 는 슬라이드 수가 정확하다: 그보다 큰 번호는 거부, 파일 번호가 띄엄띄엄이어도 차례 번호로 받는다', async () => {
+    const s = setup();
+    const deck = h.assets.addMaterial(
+      s.projectId,
+      'gaps.pptx',
+      buildPptx([{ paragraphs: [['하나']] }, { paragraphs: [['둘']] }, { paragraphs: [['열']] }], { numbers: [1, 2, 10] }),
+    );
+    expect(h.assets.get(deck.id).pages).toBe(3);
+    const c = ctx(s, { jobId: deck.jobId!, assetId: deck.id });
+    const over = await call(c, 'save_material_notes', { ...valid(deck.id), usefulSpots: [{ page: 4, note: '없는 장' }] });
+    expect(over).toMatchObject({ isError: true });
+    expect(over.text).toContain('슬라이드 3장');
+    const last = await call(c, 'save_material_notes', { ...valid(deck.id), usefulSpots: [{ page: 3, note: '마지막 장' }] });
+    expect(last.isError).toBe(false);
   });
 });
 
@@ -149,7 +172,7 @@ describe('save_plan', () => {
     await bad({ ...base, sections: [{ ...base.sections[0]!, id: '도입!' }] }, 'id');
     await bad({ ...base, sections: [{ ...base.sections[0]!, seconds: 0 }] }, 'seconds');
     await bad({ ...base, sections: [{ ...base.sections[0]!, materials: [{ assetId: 999, page: null }] }] }, '999');
-    await bad({ ...base, sections: [{ ...base.sections[0]!, materials: [{ assetId: s.pptxId, page: 3 }] }] }, '2쪽');
+    await bad({ ...base, sections: [{ ...base.sections[0]!, materials: [{ assetId: s.pptxId, page: 3 }] }] }, '슬라이드 2장');
     const brief = h.assets.writeBrief(s.projectId, '설명.md', '글');
     await bad({ ...base, sections: [{ ...base.sections[0]!, materials: [{ assetId: brief.id, page: null }] }] }, `${brief.id}`);
     expect(h.stages.current(s.projectId, 'PLAN')).toBeNull();

@@ -14,7 +14,7 @@ import {
   checkSize,
 } from '../src/upload/check.ts';
 import { pdfPageCount } from '../src/upload/pdf-pages.ts';
-import { JPG_BYTES, OLD_PPT_BYTES, PNG_BYTES, WEBP_BYTES, buildPptx, tinyPdf, utf8 } from './support/fixtures.ts';
+import { JPG_BYTES, OLD_PPT_BYTES, PNG_BYTES, WEBP_BYTES, buildPptx, tinyPdf, undercountedPdf, utf8 } from './support/fixtures.ts';
 
 function rejection(work: () => unknown): string {
   try {
@@ -126,5 +126,10 @@ describe('PDF 쪽 수', () => {
 
   test('셀 수 없으면 null', () => {
     expect(pdfPageCount(utf8('%PDF-1.7 compressed'))).toBeNull();
+  });
+
+  test('어림일 뿐이다: 쪽 객체 일부가 객체 스트림에 압축돼 있으면 적게 센다', () => {
+    // 3쪽 문서에서 1쪽만 맨 객체이고 2쪽은 압축된 객체 스트림 안에 있다(PDF 1.5+ 에서 흔하다)
+    expect(pdfPageCount(undercountedPdf())).toBe(1);
   });
 });

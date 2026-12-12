@@ -207,7 +207,7 @@ function reviseBlock(ctx: PromptContext, row: StageOutputRow): string[] {
 
 function typeLabel(a: AssetRow): string {
   if (a.mime === 'application/pdf') {
-    return a.pages === null ? 'PDF' : `PDF, ${a.pages}쪽`;
+    return a.pages === null ? 'PDF' : `PDF, 약 ${a.pages}쪽`;
   }
   if (a.mime.startsWith('image/')) {
     return '이미지';

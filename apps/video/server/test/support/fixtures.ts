@@ -4,6 +4,25 @@ import { strToU8, zipSync, type Zippable } from 'fflate';
  * 시험·smoke 용 작은 파일들. 모두 코드로 만든다(저장소에 바이너리를 두지 않는다).
  */
 
+/**
+ * 쪽 수 어림이 적게 세는 PDF(3쪽): 1쪽은 맨 객체, 나머지 2쪽은 압축된 객체 스트림(/ObjStm) 안에 있다는 꼴만 흉내 낸다.
+ * 바이트 검사(%PDF-)는 통과하고 `pdfPageCount` 는 1 을 센다.
+ */
+export function undercountedPdf(): Uint8Array {
+  return utf8(
+    [
+      '%PDF-1.7',
+      '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
+      '2 0 obj << /Type /Pages /Kids [3 0 R 10 0 R 11 0 R] /Count 3 >> endobj',
+      '3 0 obj << /Type /Page /Parent 2 0 R >> endobj',
+      '4 0 obj << /Type /ObjStm /N 2 /First 10 /Filter /FlateDecode /Length 8 >> stream',
+      'xx\u0001\u0002compressed',
+      'endstream endobj',
+      '%%EOF',
+    ].join('\n'),
+  );
+}
+
 /** 한 쪽짜리 PDF(쪽마다 글 한 줄). xref 위치를 계산해 실제로 열리는 파일을 만든다. ASCII 글만 넣는다. */
 export function tinyPdf(pages: readonly string[] = ['Hello video agent']): Uint8Array {
   const objects: string[] = [];
