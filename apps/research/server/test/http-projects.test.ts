@@ -97,16 +97,20 @@ test('현황: 숫자 타일, 발견(출처 이름), 지표 시리즈, 활동의 
   const exp = rig.s.experiments.list(p.id)[0]!;
   rig.respond(async (_req, tools) => {
     await tools.call('mcp__research__record_experiment_result', { experimentId: exp.id, status: 'SUCCESS', metrics: [{ name: 'acc', value: 0.81, unit: '%' }, { name: 'loss', value: 0.4 }], artifacts: [], conclusion: '좋다' });
+    await tools.call('mcp__research__record_finding', { text: '기준선이 0.81', sourceKind: 'EXPERIMENT', sourceId: String(exp.id) });
   });
   await rig.json('POST', `/api/experiments/${exp.id}/approve`, undefined, 202);
   await rig.idle();
   const o = await rig.json<OverviewView>('GET', `/api/projects/${p.id}/overview`);
-  expect(o.counts).toEqual({ referencesDone: 0, referencesTotal: 0, candidatesPending: 0, experimentsDone: 1, experimentsFailed: 0, experimentsActive: 0, findings: 1 });
-  expect(o.findings[0]).toMatchObject({ text: '긴 문맥에서 정확도가 떨어진다', sourceKind: 'CHAT', sourceId: String(turn.jobId), sourceLabel: '대화: 정리해 줘' });
+  expect(o.counts).toEqual({ referencesDone: 0, referencesTotal: 0, candidatesPending: 0, experimentsDone: 1, experimentsFailed: 0, experimentsActive: 0, findings: 2 });
+  // 화면은 「대화 · 정리해 줘」, 「실험 · 001 Base」처럼 출처 종류를 앞에 붙인다: 이름에는 종류를 다시 넣지 않는다
+  const byText = (text: string) => o.findings.find((x) => x.text === text);
+  expect(byText('긴 문맥에서 정확도가 떨어진다')).toMatchObject({ sourceKind: 'CHAT', sourceId: String(turn.jobId), sourceLabel: '정리해 줘' });
+  expect(byText('기준선이 0.81')).toMatchObject({ sourceKind: 'EXPERIMENT', sourceLabel: '001 Base' });
   expect(o.metrics.names).toEqual(['acc', 'loss']);
   expect(o.metrics.experiments).toEqual([{ id: exp.id, no: 1, title: 'Base', status: 'DONE', metrics: [{ name: 'acc', value: 0.81, unit: '%' }, { name: 'loss', value: 0.4, unit: null }] }]);
   expect(o.timeline.map((t) => [t.kind, t.records])).toEqual([
-    ['EXP_RUN', { record_experiment_result: 1 }],
+    ['EXP_RUN', { record_experiment_result: 1, record_finding: 1 }],
     ['CHAT', { record_finding: 1, add_todo: 1, propose_experiment: 1 }],
   ]);
 });

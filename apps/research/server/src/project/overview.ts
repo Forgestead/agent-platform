@@ -1,3 +1,4 @@
+import { JOB_KIND_LABELS, type JobKind } from '../api/research.ts';
 import type { FindingView, OverviewView, TimelineItem } from '../api/views.ts';
 import type { FindingRow } from '../db/schema.ts';
 import { experimentView, findingView, jobView, todoView } from '../http/views.ts';
@@ -47,7 +48,10 @@ export function buildOverview(s: ToolServices, jobs: JobService, projectId: numb
   };
 }
 
-/** 발견에 출처 이름을 붙인다(카드를 누르면 그 출처로 간다). */
+/**
+ * 발견에 출처 이름을 붙인다(카드를 누르면 그 출처로 간다). 화면이 출처 종류(논문, 실험, 대화)를 앞에 붙이므로
+ * 이름에는 종류를 다시 넣지 않는다(「실험 · 001 Base」, 「대화 · 정리해 줘」).
+ */
 export function labeledFinding(s: ToolServices, jobs: JobService, f: FindingRow): FindingView {
   let label: string | null = null;
   const id = Number(f.sourceId);
@@ -57,9 +61,11 @@ export function labeledFinding(s: ToolServices, jobs: JobService, f: FindingRow)
         label = s.references.get(id).title;
       } else if (f.sourceKind === 'EXPERIMENT') {
         const e = s.experiments.get(id);
-        label = `실험 ${String(e.no).padStart(3, '0')} ${e.title}`;
+        label = `${String(e.no).padStart(3, '0')} ${e.title}`;
       } else {
-        label = jobs.find(id).title;
+        const job = jobs.find(id);
+        const prefix = `${JOB_KIND_LABELS[job.kind as JobKind]}: `;
+        label = job.title.startsWith(prefix) ? job.title.slice(prefix.length) : job.title;
       }
     }
   } catch {
