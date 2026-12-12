@@ -68,7 +68,8 @@ function spec(kind: JobKind, builtins: readonly string[], researchTools: readonl
 
 /**
  * RESEARCH.md 쓰기를 허용하는 경로 규칙. `/` 로 시작하는 규칙은 작업 디렉터리(프로젝트 폴더) 기준이다 —
- * smoke 에서 실측해 고정했다(`scripts/research-smoke.ts` 의 RESEARCH.md 단계, README 「권한과 샌드박스」).
+ * smoke 에서 실측해 고정했다(SDK 0.3.336, Claude Code 2.1.336, haiku, `dontAsk`: RESEARCH.md 는 써지고
+ * memo.txt, notes/RESEARCH.md 는 거부. `scripts/research-smoke.ts` 의 RESEARCH.md 단계, README 「권한과 샌드박스」).
  */
 export function researchMdRules(): string[] {
   return [`Edit(/${RESEARCH_MD})`, `Write(/${RESEARCH_MD})`];
