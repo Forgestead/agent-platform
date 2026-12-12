@@ -1,0 +1,177 @@
+import { type ProjectScreen } from '@api/screens.ts';
+import { type ItemKey, type OutputStatus, STAGE_LABELS, type StageName } from '@api/stage-data.ts';
+import type { StageView, VersionView } from '@api/types.ts';
+import { useState } from 'react';
+
+import { api, fileUrl } from '../lib/api.ts';
+import { ago } from '../lib/format.ts';
+import { go } from '../lib/router.ts';
+import { Check, Doc } from '../ui/icons.tsx';
+import { toast, toastError } from '../ui/toast.tsx';
+import { drafts, useDrafts } from './review-context.tsx';
+
+export const STATUS_VIEW: Readonly<Record<OutputStatus, { readonly cls: string; readonly label: string }>> = {
+  DRAFT: { cls: 'wait', label: '검토 대기' },
+  APPROVED: { cls: 'ok', label: '승인됨' },
+  SUPERSEDED: { cls: 'gray', label: '지난 판' },
+  STALE: { cls: 'err', label: '낡음(앞 단계 바뀜)' },
+};
+
+const NEXT_SCREEN: Readonly<Record<StageName, ProjectScreen | null>> = { PLAN: 'script', SCRIPT: 'scenes', SCENES: null };
+
+/** 빠진 항목은 지금 판에 없으니 열쇠로 이름을 만든다. */
+function removedLabel(key: ItemKey): string {
+  const [kind, id] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
+  return kind === 'section' ? `구성 ${id}` : kind === 'scene' ? `장면 ${id}` : kind === 'message' ? `핵심 메시지 ${id}` : id;
+}
+
+const TEXT_KEY = 'va-review-text:';
+function readText(versionId: number): string {
+  try {
+    return sessionStorage.getItem(TEXT_KEY + versionId) ?? '';
+  } catch {
+    return '';
+  }
+}
+function writeText(versionId: number, text: string): void {
+  try {
+    if (text === '') sessionStorage.removeItem(TEXT_KEY + versionId);
+    else sessionStorage.setItem(TEXT_KEY + versionId, text);
+  } catch {
+    // 저장하지 못해도 화면에는 남는다
+  }
+}
+
+/**
+ * 검토 막대(단계 화면 공통, 위에 붙어 있다): 판 고르기, 상태, 앞 판과 바뀐 항목 수, 단계 문서,
+ * 전체 피드백 글 + 항목 코멘트 수, 「피드백 보내기」(새 판), 「승인」(다음 단계 시작).
+ */
+export function ReviewBar(props: {
+  readonly view: StageView;
+  readonly version: VersionView;
+  readonly onSelect: (id: number) => void;
+}) {
+  const { view, version } = props;
+  const stage = view.stage;
+  const isCurrent = version.id === view.currentId;
+  const canFeedback = isCurrent && view.actions.feedback === null;
+  const comments = useDrafts(version.id);
+  const [text, setText] = useState(() => readText(version.id));
+  const [busy, setBusy] = useState(false);
+  const label = `${STAGE_LABELS[stage]} ${version.version}판`;
+  const st = STATUS_VIEW[version.status];
+  const d = version.diff;
+  const removed = Object.entries(d.items).filter(([, s]) => s === 'removed').map(([k]) => removedLabel(k));
+
+  const approve = async () => {
+    setBusy(true);
+    try {
+      const r = await api.approve(view.projectId, stage, version.id);
+      const next = NEXT_SCREEN[stage];
+      toast(r.next === null ? `${label}을 승인했습니다. 영상 기획이 끝났습니다.` : `${label}을 승인했습니다. ${r.next.title}를 시작합니다.`, 'ok');
+      if (next !== null) go({ screen: next, projectId: view.projectId });
+    } catch (e) {
+      toastError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const send = async () => {
+    setBusy(true);
+    try {
+      await api.feedback(view.projectId, stage, version.id, text, drafts.list(version.id));
+      drafts.clear(version.id);
+      writeText(version.id, '');
+      setText('');
+      toast(`피드백을 보냈습니다. ${STAGE_LABELS[stage]} 새 판을 만드는 중입니다.`, 'ok');
+    } catch (e) {
+      toastError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const empty = text.trim() === '' && comments.size === 0;
+
+  return (
+    <div className="card rbar" aria-label="검토 막대">
+      <div className="rl">
+        <b>{STAGE_LABELS[stage]}</b>
+        <select className="in" value={version.id} onChange={(e) => props.onSelect(Number(e.target.value))} aria-label="판 고르기">
+          {view.versions.map((v) => (
+            <option key={v.id} value={v.id}>
+              {v.version}판 · {STATUS_VIEW[v.status].label}
+            </option>
+          ))}
+        </select>
+        <span className={`badge ${st.cls}`}>{st.label}</span>
+        <span className="diffs">
+          {d.fromVersion === null ? (
+            <span className="badge gray">첫 판</span>
+          ) : (
+            <>
+              <span className="badge gray">{d.fromVersion}판 대비</span>
+              <span className={`badge ${d.added > 0 ? 'ok' : 'gray'}`}>새로 {d.added}</span>
+              <span className={`badge ${d.changed > 0 ? 'info' : 'gray'}`}>바뀜 {d.changed}</span>
+              <span className={`badge ${d.removed > 0 ? 'err' : 'gray'}`}>빠짐 {d.removed}</span>
+            </>
+          )}
+        </span>
+        <span className="hint">{ago(version.createdAt)}</span>
+        <span className="sp" />
+        <a className="btn sm" href={fileUrl(view.projectId, version.markdownPath)} target="_blank" rel="noreferrer" title={version.markdownPath}>
+          <Doc /> 문서
+        </a>
+        {isCurrent && (
+          <button
+            className="btn primary"
+            onClick={approve}
+            disabled={busy || view.actions.approve !== null}
+            title={view.actions.approve ?? `${label}을 승인하고 다음 단계를 시작합니다`}
+          >
+            <Check /> 승인
+          </button>
+        )}
+      </div>
+      {removed.length > 0 && <div className="why">빠진 항목: {removed.join(', ')}</div>}
+      {!isCurrent && (
+        <div className="why">
+          지난 판을 보고 있습니다. 승인과 피드백은 현재 판에서 합니다.{' '}
+          {view.currentId !== null && (
+            <button className="link-btn" onClick={() => props.onSelect(view.currentId!)}>
+              현재 판으로
+            </button>
+          )}
+        </div>
+      )}
+      {version.feedback !== null && (
+        <div className="oldfb">
+          이 판에 남긴 피드백{version.feedback.text !== '' ? `: ${version.feedback.text}` : ''}
+          {version.feedback.comments.length > 0 && ` (항목 코멘트 ${version.feedback.comments.length}개)`}
+        </div>
+      )}
+      {isCurrent && view.actions.approve !== null && view.actions.feedback !== null && <div className="why">{view.actions.approve}</div>}
+      {canFeedback && (
+        <div className="fb">
+          <div className="field">
+            <textarea
+              className="in"
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value);
+                writeText(version.id, e.target.value);
+              }}
+              placeholder={`${label} 전체에 대한 피드백(예: 더 짧게, 도입에 질문을 던지며 시작). 카드마다 「코멘트」로 항목별 의견도 남길 수 있습니다.`}
+              aria-label="전체 피드백"
+            />
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'stretch' }}>
+            <span className="hint nowrap">항목 코멘트 {comments.size}개</span>
+            <button className="btn" onClick={send} disabled={busy || empty} title={empty ? '피드백 글이나 항목 코멘트를 남기세요' : '피드백으로 새 판을 만듭니다'}>
+              피드백 보내기
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
