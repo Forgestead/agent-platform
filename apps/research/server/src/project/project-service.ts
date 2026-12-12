@@ -7,25 +7,15 @@ import { realPath, sameFile } from '@forgestead/agent-core/platform/real-path.ts
 import { eq } from 'drizzle-orm';
 
 import { DEFAULT_ALLOWED_DOMAINS, type Positioning, STAGES, type Stage } from '../api/research.ts';
+import type { ProjectView } from '../api/views.ts';
 import type { ResearchDb } from '../db/database.ts';
 import { project, type ProjectRow } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';
 import { extractQuestion, RESEARCH_MD } from './research-md.ts';
 
-/** 목록과 화면에 내보내는 프로젝트. */
-export interface ProjectView {
-  readonly id: number;
-  readonly name: string;
-  readonly root: string;
-  readonly stage: Stage;
-  readonly question: string | null;
-  readonly positioning: Positioning | null;
-  /** 폴더가 없어졌다(옮기거나 지웠다). */
-  readonly missing: boolean;
-  readonly allowedDomains: readonly string[];
-  readonly createdAt: number;
-}
+/** 목록과 화면에 내보내는 프로젝트(API 모양). */
+export type { ProjectView };
 
 const DOMAIN = /^(\*\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 

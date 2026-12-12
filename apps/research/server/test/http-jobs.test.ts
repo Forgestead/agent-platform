@@ -1,0 +1,89 @@
+import { afterEach, beforeEach, expect, test } from 'bun:test';
+
+import { AgentError } from '@forgestead/agent-core/claude/types.ts';
+
+import type { ActiveJobsView, ChatTurn, JobEventView, JobView } from '../src/api/views.ts';
+import { type HttpRig, httpRig } from './support/http.ts';
+
+let rig: HttpRig;
+beforeEach(() => {
+  rig = httpRig();
+});
+afterEach(() => rig.close());
+
+test('대화: 보내기, 목록(오래된 것부터), 답, 이번에 남긴 기록, 새 대화면 세션이 바뀐다', async () => {
+  const p = await rig.project();
+  let n = 0;
+  rig.respond(async (req, tools) => {
+    n++;
+    if (n === 1) {
+      await tools.call('mcp__research__record_finding', { text: '발견', sourceKind: 'CHAT' });
+      await tools.call('mcp__research__add_todo', { text: '할 일' });
+    }
+    return { text: `답 ${n}`, sessionId: req.resumeSessionId ?? `S${n}` };
+  });
+  expect((await rig.call('POST', `/api/projects/${p.id}/chat`, { message: '' })).status).toBe(400);
+  const first = await rig.json<ChatTurn>('POST', `/api/projects/${p.id}/chat`, { message: '첫 질문' }, 202);
+  expect(first).toMatchObject({ message: '첫 질문', answer: null, records: {} });
+  await rig.idle();
+  await rig.json('POST', `/api/projects/${p.id}/chat`, { message: '둘째' }, 202);
+  await rig.idle();
+  await rig.json('POST', `/api/projects/${p.id}/chat/reset`, undefined, 200);
+  await rig.json('POST', `/api/projects/${p.id}/chat`, { message: '새 대화' }, 202);
+  await rig.idle();
+  const turns = await rig.json<ChatTurn[]>('GET', `/api/projects/${p.id}/chat`);
+  expect(turns.map((t) => [t.message, t.status, t.answer, t.sessionId])).toEqual([
+    ['첫 질문', 'DONE', '답 1', 'S1'],
+    ['둘째', 'DONE', '답 2', 'S1'],
+    ['새 대화', 'DONE', '답 3', 'S3'],
+  ]);
+  expect(turns[0]?.records).toEqual({ record_finding: 1, add_todo: 1 });
+  expect(turns[1]?.records).toEqual({});
+});
+
+test('작업 줄: 도는 것과 줄 선 것, 활동(상세 포함), 중단, 실패 이유', async () => {
+  const p = await rig.project();
+  let release: () => void = () => {};
+  rig.respond(
+    (req) =>
+      new Promise((resolve) => {
+        req.onActivity?.('TEXT', '폴더를 읽습니다', '긴 상세');
+        release = () => resolve({});
+      }),
+    () => {
+      throw new AgentError('Claude Code 가 끝나지 않았습니다');
+    },
+  );
+  const a = await rig.json<JobView>('POST', `/api/projects/${p.id}/jobs/status`, undefined, 202);
+  const b = await rig.json<JobView>('POST', `/api/projects/${p.id}/jobs/overview`, undefined, 202);
+  const c = await rig.json<JobView>('POST', `/api/projects/${p.id}/jobs/status`, undefined, 202);
+  await Bun.sleep(5);
+  const active = await rig.json<ActiveJobsView>('GET', '/api/jobs/active');
+  expect(active.queue).toMatchObject({ running: a.id, queued: 2 });
+  expect(active.jobs.map((j) => [j.id, j.status])).toEqual([
+    [a.id, 'RUNNING'],
+    [b.id, 'QUEUED'],
+    [c.id, 'QUEUED'],
+  ]);
+  expect(active.jobs[0]).toMatchObject({ kind: 'STATUS', title: '현황 정리: 현황 정리', projectId: p.id });
+  const events = await rig.json<JobEventView[]>('GET', `/api/jobs/${a.id}/events`);
+  const info = events.find((e) => e.message === '폴더를 읽습니다');
+  expect(info?.detail).toBe('긴 상세');
+  expect(await rig.json<JobEventView[]>('GET', `/api/jobs/${a.id}/events?after=${events.at(-1)!.id}`)).toEqual([]);
+
+  expect(await rig.json<{ aborted: boolean }>('POST', `/api/jobs/${c.id}/abort`, undefined, 200)).toEqual({ aborted: true });
+  release();
+  await rig.idle();
+  const list = await rig.json<JobView[]>('GET', `/api/projects/${p.id}/jobs`);
+  expect(list.map((j) => [j.id, j.status])).toEqual([
+    [c.id, 'ABORTED'],
+    [b.id, 'FAILED'],
+    [a.id, 'DONE'],
+  ]);
+  expect(list[1]?.error).toContain('끝나지 않았습니다');
+  expect(list[2]?.answer).toBe('끝났습니다.');
+  expect((await rig.json<JobView[]>('GET', `/api/projects/${p.id}/jobs?kind=OVERVIEW`)).map((j) => j.id)).toEqual([b.id]);
+  expect((await rig.call('GET', `/api/projects/${p.id}/jobs?kind=NOPE`)).status).toBe(400);
+  expect((await rig.call('GET', '/api/jobs/9999')).status).toBe(404);
+  expect((await rig.call('POST', '/api/jobs/9999/abort')).status).toBe(404);
+});

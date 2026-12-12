@@ -73,7 +73,9 @@ export class CandidateService {
       relevance: input.relevance,
     };
     if (same !== undefined) {
-      this.#db.update(candidate).set(values).where(eq(candidate.id, same.id)).run();
+      // 새 기록에 빠진 칸(PDF 주소, 연도, 출처)은 있던 값을 지킨다
+      const merged = { ...values, year: values.year ?? same.year, venue: values.venue ?? same.venue, pdfUrl: values.pdfUrl ?? same.pdfUrl };
+      this.#db.update(candidate).set(merged).where(eq(candidate.id, same.id)).run();
       this.#events.publish(projectId, 'candidate', same.id, jobId);
       return { row: this.get(same.id), merged: true };
     }

@@ -1,0 +1,82 @@
+import { pathId } from '@forgestead/agent-core/http/params.ts';
+import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
+import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
+import type { Hono } from 'hono';
+
+import { JOB_KINDS, type JobKind } from '../api/research.ts';
+import type { ActiveJobsView, ChatTurn } from '../api/views.ts';
+import type { AppServices } from '../boot/services.ts';
+import { jsonBody, text } from './body.ts';
+import { eventView, jobView, queueView } from './views.ts';
+
+const CHAT_TURNS = 200;
+
+/** 작업 줄(도는 것, 줄 선 것), 작업 목록과 활동, 중단, 대화. */
+export function jobRoutes(app: Hono, s: AppServices): void {
+  app.get('/api/jobs/active', (c) =>
+    c.json<ActiveJobsView>({ queue: queueView(s.jobs.queue.status()), jobs: s.jobs.active().map(jobView) }),
+  );
+
+  app.get('/api/projects/:id/jobs', (c) => {
+    const id = pathId(c.req.param('id'));
+    const kinds = (c.req.query('kind') ?? '')
+      .split(',')
+      .map((k) => k.trim())
+      .filter((k) => k !== '');
+    const bad = kinds.filter((k) => !(JOB_KINDS as readonly string[]).includes(k));
+    if (bad.length > 0) {
+      throw new InputError(`없는 작업 종류입니다: ${bad.join(', ')}`);
+    }
+    const limit = Math.min(500, Math.max(1, Number(c.req.query('limit') ?? 100) || 100));
+    return c.json(s.jobs.list(id, { ...(kinds.length === 0 ? {} : { kinds: kinds as JobKind[] }), limit }).map(jobView));
+  });
+
+  app.get('/api/jobs/:id', (c) => c.json(jobView(s.jobs.find(pathId(c.req.param('id'))))));
+
+  /** 활동(긴 본문 포함). `after` 뒤의 것만. */
+  app.get('/api/jobs/:id/events', (c) => {
+    const after = Number(c.req.query('after') ?? 0);
+    return c.json(s.jobs.activity(pathId(c.req.param('id')), Number.isSafeInteger(after) && after > 0 ? after : 0).map((e) => eventView(e, true)));
+  });
+
+  app.post('/api/jobs/:id/abort', (c) => c.json({ aborted: s.jobs.abort(pathId(c.req.param('id'))) }));
+
+  /** 대화: 오래된 것부터. */
+  app.get('/api/projects/:id/chat', (c) => {
+    const id = pathId(c.req.param('id'));
+    s.projects.get(id);
+    return c.json(
+      s.jobs
+        .list(id, { kinds: ['CHAT'], limit: CHAT_TURNS })
+        .reverse()
+        .map((j) => chatTurn(s, j)),
+    );
+  });
+
+  app.post('/api/projects/:id/chat', async (c) => {
+    const id = pathId(c.req.param('id'));
+    return c.json(chatTurn(s, s.jobs.chat(id, text(await jsonBody(c), 'message'))), 202);
+  });
+
+  /** 새 대화: 다음 글부터 새 세션. */
+  app.post('/api/projects/:id/chat/reset', (c) => {
+    s.jobs.resetChat(pathId(c.req.param('id')));
+    return c.json({ ok: true });
+  });
+}
+
+function chatTurn(s: AppServices, job: Job): ChatTurn {
+  const input = job.input as { message?: unknown };
+  const result = job.result as { text?: unknown; sessionId?: unknown } | null;
+  return {
+    jobId: job.id,
+    message: typeof input.message === 'string' ? input.message : '',
+    status: job.status,
+    answer: typeof result?.text === 'string' ? result.text : null,
+    error: job.error,
+    createdAt: job.createdAt.getTime(),
+    finishedAt: job.finishedAt === null ? null : job.finishedAt.getTime(),
+    records: job.status === 'QUEUED' ? {} : s.jobs.records(job.id),
+    sessionId: typeof result?.sessionId === 'string' ? result.sessionId : null,
+  };
+}
