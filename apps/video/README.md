@@ -101,8 +101,8 @@ cd server && bun run demo      # 임시 홈, Claude 자리는 가짜(끝나면 �
 ## 개발
 
 ```bash
-cd server && bun run typecheck && bun test       # 서버
-cd web && bun run typecheck && bun test && bun run build   # 화면 앱
+cd server && bun run typecheck && bun run test   # 서버
+cd web && bun run typecheck && bun run test && bun run build   # 화면 앱
 cd server && bun run video:smoke                 # 실제 Claude(haiku)로 자료 분석과 기획 1판 확인(토큰을 쓴다)
 ```
 

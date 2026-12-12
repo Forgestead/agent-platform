@@ -8,10 +8,13 @@ Video Agent 는 유튜브 영상의 기획, 대본, 장면을 Claude 와 함께 
 고친 뒤 아래를 돌린다. 모두 저장소 루트 기준이다.
 
 ```bash
-cd server && bun run typecheck && bun test        # 서버 타입 검사, 시험
-cd server && bun test test/<파일>.test.ts         # 시험 파일 하나
-cd web && bun run typecheck && bun test && bun run build   # 화면 앱(빌드 결과는 server/static/app)
+cd server && bun run typecheck && bun run test    # 서버 타입 검사, 시험
+cd server && bun run test test/<파일>.test.ts     # 시험 파일 하나
+cd web && bun run typecheck && bun run test && bun run build   # 화면 앱(빌드 결과는 server/static/app)
 ```
+
+- 시험은 `bun run test`(`bun test --no-env-file`)로 돌린다. 맨 `bun test` 는 Bun 이 `.env` 를 먼저 읽어 그 값이
+  시험 프로세스 환경에 섞인다(core 함정과 같은 이유).
 
 - `cd server && bun run demo` 는 가짜 Claude 로 화면 전체를 띄운다(포트 8790, 임시 홈). 화면을 고치면 이것으로 본다.
 - `cd server && bun run video:smoke` 는 실제 Claude(haiku)를 부른다. 토큰을 쓰므로 실행기, 작업 요청, 맞춤 도구,
