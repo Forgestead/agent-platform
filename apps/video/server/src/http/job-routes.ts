@@ -7,7 +7,6 @@ import type { Services } from '../boot/services.ts';
 import { NotFoundError } from '../errors.ts';
 import { eventView, jobView, queueView, scopeOf } from '../jobs/views.ts';
 import { BRIEF_MAX_BYTES, MATERIAL_MAX_BYTES } from '../upload/check.ts';
-import { UPLOAD_MAX_BYTES } from './respond.ts';
 
 /** 상태, 작업 줄, 실시간 이벤트(SSE 하나: 작업·활동·줄·기록). */
 export function jobRoutes(s: Services): (app: Hono) => void {
@@ -19,7 +18,7 @@ export function jobRoutes(s: Services): (app: Hono) => void {
         model: s.config.model,
         effort: s.config.effort,
         queue: queueView(s.queue.status()),
-        limits: { materialMaxBytes: MATERIAL_MAX_BYTES, uploadMaxBytes: UPLOAD_MAX_BYTES, briefMaxBytes: BRIEF_MAX_BYTES },
+        limits: { materialMaxBytes: MATERIAL_MAX_BYTES, briefMaxBytes: BRIEF_MAX_BYTES },
       };
       return c.json(body);
     });

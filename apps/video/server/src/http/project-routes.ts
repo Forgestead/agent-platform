@@ -10,11 +10,18 @@ import type { Services } from '../boot/services.ts';
 import { NotFoundError } from '../errors.ts';
 import { PROJECT_FOLDERS } from '../project/project-service.ts';
 import { planBlocked } from '../stage/stage-view.ts';
-import { BRIEF_MAX_BYTES } from '../upload/check.ts';
-import { UPLOAD_MAX_BYTES, checkContentLength, jsonBody } from './respond.ts';
+import { BRIEF_MAX_BYTES, MATERIAL_MAX_BYTES, MULTIPART_MARGIN_BYTES, megabytes } from '../upload/check.ts';
+import { checkContentLength, jsonBody } from './respond.ts';
 
 const NAME = z.object({ name: z.string() });
 const BRIEF_TEXT = z.object({ name: z.string().default(''), text: z.string() });
+
+/** 자료 요청의 본문 상한: 자료 최대 크기 + multipart 머리 몫(= Bun 본문 상한). 검사와 같은 상수에서 나온다. */
+const MATERIAL_BODY_MAX_BYTES = MATERIAL_MAX_BYTES + MULTIPART_MARGIN_BYTES;
+export const MATERIAL_TOO_LARGE = `자료는 파일 하나 ${megabytes(MATERIAL_MAX_BYTES)} 까지 올릴 수 있습니다. 여러 파일은 나눠 올리세요.`;
+/** 설명은 파일 하나 1MB, 한 번에 열 개 남짓. */
+const BRIEF_BODY_MAX_BYTES = BRIEF_MAX_BYTES * 10 + 64 * 1024;
+const BRIEFS_TOO_LARGE = `설명은 한 번에 ${megabytes(BRIEF_MAX_BYTES * 10)} 까지 올릴 수 있습니다.`;
 
 /** 프로젝트·자료·설명·파일 라우트. */
 export function projectRoutes(s: Services): (app: Hono) => void {
@@ -45,7 +52,7 @@ export function projectRoutes(s: Services): (app: Hono) => void {
     app.post('/api/projects/:id/materials', async (c) => {
       const id = pathId(c.req.param('id'));
       s.projects.get(id);
-      checkContentLength(c.req.raw, UPLOAD_MAX_BYTES, '자료');
+      checkContentLength(c.req.raw, MATERIAL_BODY_MAX_BYTES, MATERIAL_TOO_LARGE);
       return uploaded(c.json.bind(c), await upload(c.req.raw, (name, bytes) => s.assets.addMaterial(id, name, bytes), s));
     });
 
@@ -53,7 +60,7 @@ export function projectRoutes(s: Services): (app: Hono) => void {
     app.post('/api/projects/:id/briefs', async (c) => {
       const id = pathId(c.req.param('id'));
       s.projects.get(id);
-      checkContentLength(c.req.raw, BRIEF_MAX_BYTES * 10 + 64 * 1024, '설명');
+      checkContentLength(c.req.raw, BRIEF_BODY_MAX_BYTES, BRIEFS_TOO_LARGE);
       return uploaded(c.json.bind(c), await upload(c.req.raw, (name, bytes) => s.assets.addBrief(id, name, bytes), s));
     });
 

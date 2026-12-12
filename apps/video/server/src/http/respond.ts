@@ -7,12 +7,6 @@ import type { ErrorBody } from '../api/types.ts';
 import { NotFoundError } from '../errors.ts';
 import { TransitionError } from '../stage/machine.ts';
 
-/**
- * 요청 하나의 본문 상한. core `listen` 이 Bun 기본값(128MB)을 바꿀 길을 주지 않아 그보다 큰 본문은 처리기에 오기 전에 413 이 된다
- * (실측, core 에 요청함). 그래서 화면이 올리기 전에 이 값으로 막고, 서버도 Content-Length 로 먼저 거른다.
- */
-export const UPLOAD_MAX_BYTES = 128 * 1024 * 1024;
-
 /** 본문이 상한을 넘었다(413). */
 export class PayloadTooLargeError extends Error {}
 
@@ -59,10 +53,10 @@ export async function jsonBody<T>(req: Request, schema: z.ZodType<T>): Promise<T
   return parsed.data;
 }
 
-/** 본문 크기를 읽기 전에 거른다(Content-Length 가 있을 때). */
-export function checkContentLength(req: Request, max: number, what: string): void {
+/** 본문 크기를 읽기 전에 거른다(Content-Length 가 있을 때). 넘으면 `message` 로 413. */
+export function checkContentLength(req: Request, max: number, message: string): void {
   const length = Number(req.headers.get('content-length') ?? '0');
   if (Number.isFinite(length) && length > max) {
-    throw new PayloadTooLargeError(`${what}은(는) 한 번에 ${Math.floor(max / 1024 / 1024)}MB 까지 올릴 수 있습니다.`);
+    throw new PayloadTooLargeError(message);
   }
 }

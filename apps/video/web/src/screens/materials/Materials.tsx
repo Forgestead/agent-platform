@@ -25,7 +25,7 @@ export function Materials({ detail }: { readonly detail: ProjectDetail }) {
 
   /** 파일마다 따로 올린다(요청 하나의 본문 상한을 넘지 않게, 하나가 거부돼도 나머지는 받게). */
   const upload = async (kind: 'materials' | 'briefs', files: File[]) => {
-    const max = limits === null ? Infinity : kind === 'materials' ? Math.min(limits.materialMaxBytes, limits.uploadMaxBytes) : limits.briefMaxBytes;
+    const max = limits === null ? Infinity : kind === 'materials' ? limits.materialMaxBytes : limits.briefMaxBytes;
     const results: UploadResult[] = [];
     let done = 0;
     for (const f of files) {
@@ -79,7 +79,7 @@ export function Materials({ detail }: { readonly detail: ProjectDetail }) {
                 <b>자료 파일</b>을 끌어 놓거나 눌러서 고르세요
               </>
             }
-            types={`PDF, PPTX, PNG, JPG, WEBP · 파일 하나 ${limits === null ? '' : bytes(Math.min(limits.materialMaxBytes, limits.uploadMaxBytes))} 까지 · 옛 .ppt 는 .pptx 로 저장해 올리세요`}
+            types={`PDF, PPTX, PNG, JPG, WEBP · 파일 하나 ${limits === null ? '' : bytes(limits.materialMaxBytes)} 까지 · 옛 .ppt 는 .pptx 로 저장해 올리세요`}
             busy={busy.materials}
             onFiles={(files) => void upload('materials', files)}
           />

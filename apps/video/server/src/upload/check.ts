@@ -6,7 +6,19 @@ import type { MaterialType } from '../api/stage-data.ts';
  * 올리기 검사(설계 6.4). 확장자와 머리 바이트가 같은 형식인지, 크기가 상한 안인지 본다. 거부는 `InputError`(화면에 그대로 보이는 글).
  */
 
-export const MATERIAL_MAX_BYTES = 200 * 1024 * 1024;
+/**
+ * HTTP 요청 본문 상한: Bun 기본값 128MB. core `listen` 에 본문 상한 옵션이 없어, 이보다 큰 본문은 처리기에 오기 전에
+ * Bun 이 413 으로 끊는다(실측, `test/upload-limit.test.ts`). core 가 옵션을 내면 설계값(자료 200MB)에 맞춰 올린다.
+ */
+export const REQUEST_BODY_MAX_BYTES = 128 * 1024 * 1024;
+/** 파일 하나를 올린 multipart 요청에서 파일 말고 붙는 몫(경계, 머리, 파일 이름). 실측은 1KB 안팎, 넉넉히 둔다. */
+export const MULTIPART_MARGIN_BYTES = 1024 * 1024;
+/**
+ * 자료 파일 하나의 최대 크기(127MB). 검사, HTTP 상한, 화면 안내가 모두 이 상수에서 나온다. 파일 하나를 올린 요청이
+ * 본문 상한 안에 드는 값이다 — 128MB 꼭 맞는 파일은 multipart 머리 때문에 본문이 상한을 넘어 받을 수 없다(실측).
+ * 설계(6.4)는 200MB 다.
+ */
+export const MATERIAL_MAX_BYTES = REQUEST_BODY_MAX_BYTES - MULTIPART_MARGIN_BYTES;
 export const BRIEF_MAX_BYTES = 1024 * 1024;
 
 export const MATERIAL_EXTENSIONS = ['.pdf', '.pptx', '.png', '.jpg', '.jpeg', '.webp'] as const;
@@ -151,7 +163,8 @@ function containsAscii(bytes: Uint8Array, text: string): boolean {
   return false;
 }
 
-function megabytes(size: number): string {
+/** 크기 표기(`127MB`, `1.5MB`, `300KB`). 화면의 `bytes()` 와 같은 꼴. */
+export function megabytes(size: number): string {
   const mb = size / (1024 * 1024);
   return mb >= 1 ? `${Number.isInteger(mb) ? mb : mb.toFixed(1)}MB` : `${Math.ceil(size / 1024)}KB`;
 }

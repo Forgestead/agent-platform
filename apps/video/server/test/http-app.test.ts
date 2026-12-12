@@ -3,6 +3,7 @@ import { rmSync } from 'node:fs';
 
 import type { SystemStatus } from '../src/api/types.ts';
 import { parseScreen, screenPath } from '../src/api/screens.ts';
+import { BRIEF_MAX_BYTES, MATERIAL_MAX_BYTES } from '../src/upload/check.ts';
 import { type Harness, harness } from './support/harness.ts';
 import { BASE, client, staticDir } from './support/http.ts';
 
@@ -74,9 +75,9 @@ describe('상태와 오류', () => {
     expect(body.version).toMatch(/^\d+\.\d+\.\d+$/);
     expect(body.model).toBe('haiku');
     expect(body.queue).toEqual({ running: null, queued: 0, pausedUntil: null, pauseReason: null });
-    expect(body.limits.materialMaxBytes).toBe(200 * 1024 * 1024);
-    expect(body.limits.uploadMaxBytes).toBe(128 * 1024 * 1024);
-    expect(body.limits.briefMaxBytes).toBe(1024 * 1024);
+    // 화면 안내와 미리 막기는 검사 함수와 같은 상수를 쓴다
+    expect(body.limits).toEqual({ materialMaxBytes: MATERIAL_MAX_BYTES, briefMaxBytes: BRIEF_MAX_BYTES });
+    expect(body.limits.materialMaxBytes).toBe(127 * 1024 * 1024);
   });
 
   test('잘못된 본문 400, 없는 것 404, 상태 전이 거부 409', async () => {

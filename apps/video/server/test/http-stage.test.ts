@@ -7,7 +7,9 @@ import type { FakeTools } from '@forgestead/agent-core/testing/fake-claude.ts';
 
 import type { PlanData } from '../src/api/stage-data.ts';
 import type { AssetView, BriefView, JobDetail, JobView, ProjectDetail, ProjectSummary, StageView, UploadResult } from '../src/api/types.ts';
+import { MATERIAL_TOO_LARGE } from '../src/http/project-routes.ts';
 import { checkContentLength } from '../src/http/respond.ts';
+import { REQUEST_BODY_MAX_BYTES } from '../src/upload/check.ts';
 import { type Harness, harness } from './support/harness.ts';
 import { buildPptx, OLD_PPT_BYTES, samplePlan, tinyPdf } from './support/fixtures.ts';
 import { BASE, type Client, ORIGIN, client } from './support/http.ts';
@@ -104,16 +106,21 @@ describe('프로젝트·자료·설명 API', () => {
     const res = await c.handler(
       new Request(`${BASE}/api/projects/${id}/materials`, {
         method: 'POST',
-        headers: { Origin: ORIGIN, 'Content-Type': 'multipart/form-data; boundary=x', 'Content-Length': String(129 * 1024 * 1024) },
+        headers: { Origin: ORIGIN, 'Content-Type': 'multipart/form-data; boundary=x', 'Content-Length': String(REQUEST_BODY_MAX_BYTES + 1) },
         body: '--x--',
       }),
     );
     // Bun 이 실제 길이로 Content-Length 를 고쳐 쓰는 경우를 대비해 검사 함수도 따로 본다
-    if (res.status !== 413) {
+    if (res.status === 413) {
+      expect(((await res.json()) as { result: string }).result).toContain('127MB');
+    } else {
       expect(res.status).toBe(400);
     }
-    const req = new Request(`${BASE}/x`, { method: 'POST', headers: { 'content-length': String(200 * 1024 * 1024) } });
-    expect(() => checkContentLength(req, 128 * 1024 * 1024, '자료')).toThrow('128MB');
+    const ok = new Request(`${BASE}/x`, { method: 'POST', headers: { 'content-length': String(REQUEST_BODY_MAX_BYTES) } });
+    expect(() => checkContentLength(ok, REQUEST_BODY_MAX_BYTES, '너무 큽니다')).not.toThrow();
+    const big = new Request(`${BASE}/x`, { method: 'POST', headers: { 'content-length': String(REQUEST_BODY_MAX_BYTES + 1) } });
+    expect(() => checkContentLength(big, REQUEST_BODY_MAX_BYTES, '너무 큽니다')).toThrow('너무 큽니다');
+    expect(MATERIAL_TOO_LARGE).toContain('127MB');
   });
 
   test('설명: 파일 올리기(.md·.txt, UTF-8), 편집기로 쓰기·고치기, 읽기', async () => {
