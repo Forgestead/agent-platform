@@ -67,6 +67,40 @@ describe('PPTX 글 뽑기', () => {
     expect(() => extractPptx(noSlides)).toThrow('슬라이드가 없습니다');
   });
 
+  test('문단 꼴: 속성 있는 문단, 닫는 태그 없는 빈 문단(<a:p/>), 비슷한 이름의 태그(<a:pPr>)', () => {
+    const xml =
+      '<p:sld><a:p><a:pPr algn="ctr"/><a:r><a:t>가운데</a:t></a:r></a:p><a:p/>' +
+      '<a:p lvl="1"><a:r><a:t xml:space="preserve">둘째 </a:t></a:r><a:r><a:t>줄</a:t></a:r></a:p></p:sld>';
+    const zip = zipSync({ 'ppt/slides/slide1.xml': strToU8(xml) });
+    expect(extractPptx(zip).slides[0]!.texts).toEqual(['가운데', '둘째 줄']);
+  });
+
+  // 올리기 요청 안에서 동기로 돈다 — 한 번 훑는 선형 스캔이어야 한다(옛 정규식은 닫히지 않은 <a:p> 1MB 에 1분 넘게 걸렸다)
+  const MB = 1024 * 1024;
+  const timed = (files: Record<string, string>) => {
+    const zip = zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)])));
+    const start = performance.now();
+    extractPptx(zip);
+    return performance.now() - start;
+  };
+
+  test('닫히지 않은 <a:p> 1MB 도 1초 안에 끝난다', () => {
+    expect(timed({ 'ppt/slides/slide1.xml': '<a:p>'.repeat(MB / 5) })).toBeLessThan(1000);
+    expect(timed({ 'ppt/slides/slide1.xml': '<a:p><a:t>'.repeat(MB / 10) + '</a:p>' })).toBeLessThan(1000);
+  }, 5000);
+
+  test('노트와 rels 의 닫히지 않은 태그 1MB 도 1초 안에 끝난다', () => {
+    const slide = '<a:p><a:r><a:t>본문</a:t></a:r></a:p>';
+    expect(
+      timed({
+        'ppt/slides/slide1.xml': slide,
+        'ppt/slides/_rels/slide1.xml.rels': '<Relationship Type="x'.repeat(MB / 22),
+        'ppt/notesSlides/notesSlide1.xml': '<p:sp><p:ph type="b'.repeat(MB / 20),
+      }),
+    ).toBeLessThan(1000);
+    expect(timed({ 'ppt/slides/slide1.xml': slide, 'ppt/notesSlides/notesSlide1.xml': '<a:fld id="1">'.repeat(MB / 14) })).toBeLessThan(1000);
+  }, 5000);
+
   test('너무 큰 슬라이드 항목은 거부한다(압축 폭탄)', () => {
     const huge = zipSync({ 'ppt/slides/slide1.xml': new Uint8Array(ENTRY_MAX_BYTES + 1) });
     expect(() => extractPptx(huge)).toThrow('너무 큽니다');

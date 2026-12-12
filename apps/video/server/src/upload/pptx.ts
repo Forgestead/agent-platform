@@ -106,12 +106,80 @@ function text(data: Uint8Array | undefined): string {
   return data === undefined ? '' : strFromU8(data);
 }
 
+/*
+ * XML 훑기. 글 뽑기는 올리기 요청 안에서 동기로 돌므로 입력 길이에 선형이어야 한다 — 정규식의 `[\s\S]*?<\/x>` 꼴은 닫히지
+ * 않은 여는 태그가 많으면 자리마다 끝까지 다시 훑어 2차 시간이 된다(닫히지 않은 <a:p> 1MB 에 1분 넘게). 그래서 indexOf 로
+ * 앞으로만 나아가며 한 번 훑는다. 같은 태그는 겹쳐 들어가지 않는다고 보고(<a:p>, <a:t>, <p:sp> 모두 그렇다), 여는 태그 뒤의
+ * 첫 닫는 태그까지를 한 블록으로 본다(옛 정규식과 같은 뜻).
+ */
+
+interface Tag {
+  /** 여는 태그 전체(`<a:p lvl="1">`). */
+  readonly open: string;
+  /** 안쪽 글. 스스로 닫힌 태그(`<a:p/>`)면 ''. */
+  readonly inner: string;
+}
+
+/** `xml` 에서 이름이 `name` 인 요소들(여는 태그와 안쪽). 닫는 태그가 없으면 거기서 멈춘다. */
+function elements(xml: string, name: string): Tag[] {
+  const out: Tag[] = [];
+  const close = `</${name}>`;
+  let from = 0;
+  for (;;) {
+    const start = openTagAt(xml, name, from);
+    if (start < 0) break;
+    const end = xml.indexOf('>', start);
+    if (end < 0) break;
+    const open = xml.slice(start, end + 1);
+    if (open.endsWith('/>')) {
+      out.push({ open, inner: '' });
+      from = end + 1;
+      continue;
+    }
+    const stop = xml.indexOf(close, end + 1);
+    // 닫는 태그가 뒤에 없으면 뒤의 어느 여는 태그도 닫히지 않는다 — 더 볼 것이 없다
+    if (stop < 0) break;
+    out.push({ open, inner: xml.slice(end + 1, stop) });
+    from = stop + close.length;
+  }
+  return out;
+}
+
+/** `from` 부터 `<name` 다음 글자가 공백, `>`, `/` 인 첫 자리(`<a:pPr` 같은 다른 이름은 건너뛴다). 없으면 -1. */
+function openTagAt(xml: string, name: string, from: number): number {
+  const head = `<${name}`;
+  let i = xml.indexOf(head, from);
+  while (i >= 0) {
+    const next = xml.charAt(i + head.length);
+    if (next === '>' || next === '/' || next === ' ' || next === '\t' || next === '\n' || next === '\r') {
+      return i;
+    }
+    i = xml.indexOf(head, i + head.length);
+  }
+  return -1;
+}
+
+/** 태그 하나에서 속성 값(`name="값"`). 앞 글자가 공백인 것만 본다(`xType=` 같은 다른 이름 제외). */
+function attr(tag: string, name: string): string | null {
+  const key = `${name}="`;
+  let i = tag.indexOf(key);
+  while (i >= 0) {
+    const before = tag.charAt(i - 1);
+    if (before === ' ' || before === '\t' || before === '\n' || before === '\r') {
+      const end = tag.indexOf('"', i + key.length);
+      return end < 0 ? null : tag.slice(i + key.length, end);
+    }
+    i = tag.indexOf(key, i + key.length);
+  }
+  return null;
+}
+
 /** 슬라이드 rels 의 notesSlide 관계가 가리키는 노트 항목(없으면 같은 번호). */
 function notesPath(files: Record<string, Uint8Array>, no: number): string {
   const rels = text(files[`ppt/slides/_rels/slide${no}.xml.rels`]);
-  for (const tag of rels.match(/<Relationship\b[^>]*>/g) ?? []) {
-    const type = attr(tag, 'Type');
-    const target = attr(tag, 'Target');
+  for (const { open } of elements(rels, 'Relationship')) {
+    const type = attr(open, 'Type');
+    const target = attr(open, 'Target');
     if (type?.endsWith('/notesSlide') && target !== null) {
       const name = target.split('/').pop() ?? '';
       return `ppt/notesSlides/${name}`;
@@ -120,16 +188,12 @@ function notesPath(files: Record<string, Uint8Array>, no: number): string {
   return `ppt/notesSlides/notesSlide${no}.xml`;
 }
 
-function attr(tag: string, name: string): string | null {
-  return new RegExp(`\\b${name}="([^"]*)"`).exec(tag)?.[1] ?? null;
-}
-
 /** 문단(`<a:p>`)마다 글 조각(`<a:t>`)을 이어 한 줄. 빈 문단은 뺀다. */
 function paragraphs(xml: string): string[] {
   const out: string[] = [];
-  for (const p of xml.match(/<a:p(?:\s[^>]*)?>[\s\S]*?<\/a:p>/g) ?? []) {
-    const line = [...p.matchAll(/<a:t(?:\s[^>]*)?>([\s\S]*?)<\/a:t>/g)]
-      .map((m) => decodeXml(m[1] ?? ''))
+  for (const p of elements(xml, 'a:p')) {
+    const line = elements(p.inner, 'a:t')
+      .map((t) => decodeXml(t.inner))
       .join('')
       .replace(/\s+/g, ' ')
       .trim();
@@ -142,11 +206,27 @@ function paragraphs(xml: string): string[] {
 
 /** 노트: 본문 자리(`<p:ph type="body">`) 도형의 문단만. 본문 자리를 못 찾으면 필드(쪽 번호)를 뺀 모든 문단. */
 function notesParagraphs(xml: string): string[] {
-  const bodies = (xml.match(/<p:sp>[\s\S]*?<\/p:sp>/g) ?? []).filter((sp) => /<p:ph\b[^>]*type="body"/.test(sp));
+  const bodies = elements(xml, 'p:sp').filter((sp) => elements(sp.inner, 'p:ph').some((ph) => attr(ph.open, 'type') === 'body'));
   if (bodies.length > 0) {
-    return bodies.flatMap(paragraphs);
+    return bodies.flatMap((sp) => paragraphs(sp.inner));
   }
-  return paragraphs(xml.replace(/<a:fld\b[\s\S]*?<\/a:fld>/g, ''));
+  return paragraphs(withoutElements(xml, 'a:fld'));
+}
+
+/** `name` 요소를 통째로 뺀 글. 닫히지 않은 마지막 요소는 그대로 둔다. */
+function withoutElements(xml: string, name: string): string {
+  const close = `</${name}>`;
+  let out = '';
+  let from = 0;
+  for (;;) {
+    const start = openTagAt(xml, name, from);
+    if (start < 0) break;
+    const stop = xml.indexOf(close, start);
+    if (stop < 0) break;
+    out += xml.slice(from, start);
+    from = stop + close.length;
+  }
+  return out + xml.slice(from);
 }
 
 function decodeXml(s: string): string {
