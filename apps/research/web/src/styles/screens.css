@@ -76,6 +76,7 @@ a.fd-main:hover .fd-text { color: var(--accent); }
 .todo:hover .icon-btn, .todo .icon-btn:focus-visible { opacity: 1; }
 .todo-done { margin-top: 10px; }
 .todo-all { padding: 6px 2px; }
+.todo-more { align-self: flex-start; margin: 6px 2px 0; }
 
 .tline { list-style: none; margin: 0; padding: 0 0 0 4px; position: relative; }
 .tline::before { content: ""; position: absolute; left: 9px; top: 8px; bottom: 8px; width: 2px; background: var(--line); border-radius: 2px; }

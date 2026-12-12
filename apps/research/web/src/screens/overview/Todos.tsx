@@ -6,6 +6,7 @@ import { useFlash } from '../../lib/flash.ts';
 import { Empty } from '../../ui/bits.tsx';
 import { ListCheck, Plus, Sparkle, Trash } from '../../ui/icons.tsx';
 import { toast } from '../../ui/toast.tsx';
+import { TODO_LIMIT, visibleTodos } from './todo-list.ts';
 
 const MAX = 200;
 
@@ -21,9 +22,12 @@ export function TodosCard({
 }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [added, setAdded] = useState<ReadonlySet<number>>(new Set());
   const flashOn = useFlash(['todo']);
   const open = todos.filter((t) => !t.done);
   const done = todos.filter((t) => t.done);
+  const { shown, hidden } = visibleTodos(open, expanded, added);
 
   const add = async (e: FormEvent) => {
     e.preventDefault();
@@ -35,6 +39,7 @@ export function TodosCard({
     try {
       const t = await api.todos.add(projectId, v);
       onChange((d) => ({ ...d, todos: [...d.todos.filter((x) => !x.done), t, ...d.todos.filter((x) => x.done)] }));
+      setAdded((s) => new Set([...s, t.id]));
       setText('');
     } catch (e2) {
       toast(errorText(e2), 'err');
@@ -94,11 +99,22 @@ export function TodosCard({
         </Empty>
       ) : (
         <>
-          <ul className="todos">
-            {open.map((t) => (
+          <ul className="todos" id={`todos-open-${projectId}`}>
+            {shown.map((t) => (
               <TodoItem key={t.id} t={t} onDone={(v) => void setDone(t, v)} onRemove={() => void remove(t)} />
             ))}
           </ul>
+          {hidden > 0 || (expanded && open.length > TODO_LIMIT) ? (
+            <button
+              type="button"
+              className="more-btn todo-more"
+              aria-expanded={expanded}
+              aria-controls={`todos-open-${projectId}`}
+              onClick={() => setExpanded(!expanded)}
+            >
+              {expanded ? '접기' : `더 보기 (${hidden}개)`}
+            </button>
+          ) : null}
           {open.length === 0 ? <div className="hint todo-all">열린 할 일을 모두 끝냈습니다.</div> : null}
           {done.length > 0 ? (
             <details className="fold todo-done">
