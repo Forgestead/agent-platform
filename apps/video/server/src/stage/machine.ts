@@ -1,0 +1,205 @@
+import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
+
+import {
+  type AssetStatus,
+  type JobKind,
+  type OutputStatus,
+  type ProjectStage,
+  STAGE_LABELS,
+  type StageName,
+} from '../api/stage-data.ts';
+
+/**
+ * 단계 전이 상태 기계(설계 6.4). 판단만 하는 순수 함수들이고, 적용(DB 쓰기, 작업 접수)은 `stage-service.ts` 가 한다.
+ *
+ * - 판은 단계마다 쌓인다. 현재 판 = SUPERSEDED 가 아닌 가장 높은 판(단계마다 많아야 하나).
+ * - 저장: 새 판 DRAFT, 그 단계의 앞 판 SUPERSEDED, 뒤 단계의 현재 판(DRAFT·APPROVED) STALE. 같은 작업의 두 번째 저장은 그 판을 고친다.
+ * - 승인: 현재 판이 DRAFT 일 때만. 다음 단계 작업을 접수한다(장면 승인은 완료).
+ * - 피드백: 현재 판(DRAFT·APPROVED·STALE)에 남기고 다시 하기를 접수한다.
+ * - 실행(기획 시작, 다시 만들기): 기획은 자료 분석이 모두 끝나야, 뒤 단계는 앞 단계가 승인돼야. 현재 판이 없거나 STALE 일 때만.
+ * - 단계 작업(PLAN·SCRIPT·SCENES·REVISE)이 줄에 있거나 도는 동안에는 승인·피드백·실행을 받지 않는다.
+ */
+
+export class TransitionError extends InputError {}
+
+export interface VersionRow {
+  readonly id: number;
+  readonly stage: StageName;
+  readonly version: number;
+  readonly status: OutputStatus;
+  readonly jobId: number | null;
+}
+
+export interface MaterialRow {
+  readonly id: number;
+  readonly file: string;
+  readonly status: AssetStatus;
+}
+
+export interface ActiveJob {
+  readonly id: number;
+  readonly kind: JobKind;
+}
+
+/** 프로젝트 하나의 지금 상태. */
+export interface Snapshot {
+  readonly versions: readonly VersionRow[];
+  readonly materials: readonly MaterialRow[];
+  /** 설명 수. */
+  readonly briefs: number;
+  /** 줄에 있거나 도는 이 프로젝트의 작업. */
+  readonly activeJobs: readonly ActiveJob[];
+}
+
+export type SaveDecision =
+  | { readonly kind: 'insert'; readonly version: number; readonly supersede: readonly number[]; readonly stale: readonly number[] }
+  | { readonly kind: 'update'; readonly id: number };
+
+export interface ApproveDecision {
+  readonly approve: number;
+  /** 접수할 다음 단계(장면이면 null). */
+  readonly next: StageName | null;
+}
+
+export interface FeedbackDecision {
+  readonly versionId: number;
+}
+
+export const NEXT_STAGE: Readonly<Record<StageName, StageName | null>> = { PLAN: 'SCRIPT', SCRIPT: 'SCENES', SCENES: null };
+export const PREV_STAGE: Readonly<Record<StageName, StageName | null>> = { PLAN: null, SCRIPT: 'PLAN', SCENES: 'SCRIPT' };
+
+/** 단계 작업(사람 검토와 겹치면 안 되는 작업). 자료 분석은 아니다. */
+export const STAGE_JOB_KINDS: ReadonlySet<JobKind> = new Set(['PLAN', 'SCRIPT', 'SCENES', 'REVISE']);
+
+/** 뒤 단계들(가까운 것부터). */
+export function downstream(stage: StageName): StageName[] {
+  const out: StageName[] = [];
+  for (let next = NEXT_STAGE[stage]; next !== null; next = NEXT_STAGE[next]) {
+    out.push(next);
+  }
+  return out;
+}
+
+export function currentVersion(s: Snapshot, stage: StageName): VersionRow | null {
+  let best: VersionRow | null = null;
+  for (const row of s.versions) {
+    if (row.stage === stage && row.status !== 'SUPERSEDED' && (best === null || row.version > best.version)) {
+      best = row;
+    }
+  }
+  return best;
+}
+
+export function decideSave(s: Snapshot, stage: StageName, jobId: number): SaveDecision {
+  requireUpstreamApproved(s, stage, '저장할');
+  const mine = s.versions.find((row) => row.stage === stage && row.jobId === jobId);
+  if (mine !== undefined) {
+    return { kind: 'update', id: mine.id };
+  }
+  const own = s.versions.filter((row) => row.stage === stage);
+  const version = own.reduce((max, row) => Math.max(max, row.version), 0) + 1;
+  const supersede = own.filter((row) => row.status !== 'SUPERSEDED').map((row) => row.id);
+  const stale = downstream(stage)
+    .map((next) => currentVersion(s, next))
+    .filter((row): row is VersionRow => row !== null && (row.status === 'DRAFT' || row.status === 'APPROVED'))
+    .map((row) => row.id);
+  return { kind: 'insert', version, supersede, stale };
+}
+
+export function decideApprove(s: Snapshot, stage: StageName, versionId: number): ApproveDecision {
+  requireIdle(s);
+  const row = currentOf(s, stage, versionId);
+  switch (row.status) {
+    case 'APPROVED':
+      throw new TransitionError(`이미 승인한 판입니다(${STAGE_LABELS[stage]} ${row.version}판).`);
+    case 'STALE':
+      throw new TransitionError(
+        `앞 단계가 바뀌어 다시 만들어야 하는 판입니다(${STAGE_LABELS[stage]} ${row.version}판). 「다시 만들기」나 피드백으로 새 판을 만드세요.`,
+      );
+    default:
+      break;
+  }
+  requireUpstreamApproved(s, stage, '승인할');
+  return { approve: row.id, next: NEXT_STAGE[stage] };
+}
+
+export function decideFeedback(s: Snapshot, stage: StageName, versionId: number): FeedbackDecision {
+  requireIdle(s);
+  const row = currentOf(s, stage, versionId);
+  requireUpstreamApproved(s, stage, '고칠');
+  return { versionId: row.id };
+}
+
+export function decideRun(s: Snapshot, stage: StageName): void {
+  requireIdle(s);
+  if (stage === 'PLAN') {
+    requireMaterialsDone(s);
+  } else {
+    requireUpstreamApproved(s, stage, '만들');
+  }
+  const current = currentVersion(s, stage);
+  if (current !== null && current.status !== 'STALE') {
+    throw new TransitionError(
+      `이미 ${STAGE_LABELS[stage]} ${current.version}판이 있습니다. 고칠 것은 검토 막대의 「피드백」으로 남기세요.`,
+    );
+  }
+}
+
+export function projectStage(s: Snapshot): ProjectStage {
+  const approved = (stage: StageName) => currentVersion(s, stage)?.status === 'APPROVED';
+  if (approved('SCENES')) {
+    return 'DONE';
+  }
+  if (approved('SCRIPT')) {
+    return 'SCENES';
+  }
+  if (approved('PLAN')) {
+    return 'SCRIPT';
+  }
+  const planning = s.versions.some((row) => row.stage === 'PLAN') || s.activeJobs.some((j) => STAGE_JOB_KINDS.has(j.kind));
+  return planning ? 'PLAN' : 'MATERIAL';
+}
+
+/** 사람의 검토를 기다리는 판(현재 판이 DRAFT)이 있는가. */
+export function reviewPending(s: Snapshot): boolean {
+  return (['PLAN', 'SCRIPT', 'SCENES'] as const).some((stage) => currentVersion(s, stage)?.status === 'DRAFT');
+}
+
+function currentOf(s: Snapshot, stage: StageName, versionId: number): VersionRow {
+  const row = s.versions.find((r) => r.id === versionId && r.stage === stage);
+  if (row === undefined) {
+    throw new TransitionError(`${STAGE_LABELS[stage]} 판을 찾을 수 없습니다(#${versionId}).`);
+  }
+  if (row.status === 'SUPERSEDED' || currentVersion(s, stage)?.id !== row.id) {
+    throw new TransitionError(`지난 판입니다(${STAGE_LABELS[stage]} ${row.version}판). 현재 판에서 검토하세요.`);
+  }
+  return row;
+}
+
+function requireIdle(s: Snapshot): void {
+  const busy = s.activeJobs.find((j) => STAGE_JOB_KINDS.has(j.kind));
+  if (busy !== undefined) {
+    throw new TransitionError(`단계 작업이 줄에 있거나 도는 중입니다(작업 #${busy.id}). 끝난 뒤에 다시 하세요.`);
+  }
+}
+
+function requireUpstreamApproved(s: Snapshot, stage: StageName, verb: string): void {
+  const prev = PREV_STAGE[stage];
+  if (prev !== null && currentVersion(s, prev)?.status !== 'APPROVED') {
+    throw new TransitionError(`앞 단계(${STAGE_LABELS[prev]})가 승인되지 않아 ${STAGE_LABELS[stage]}을 ${verb} 수 없습니다. ${STAGE_LABELS[prev]}부터 승인하세요.`);
+  }
+}
+
+function requireMaterialsDone(s: Snapshot): void {
+  if (s.materials.length === 0 && s.briefs === 0) {
+    throw new TransitionError('자료나 설명을 먼저 넣으세요. 기획은 자료와 설명을 바탕으로 짭니다.');
+  }
+  const pending = s.materials.filter((m) => m.status === 'NEW' || m.status === 'ANALYZING');
+  if (pending.length > 0) {
+    throw new TransitionError(`자료 분석이 끝나지 않았습니다: ${pending.map((m) => m.file).join(', ')}. 분석이 모두 끝난 뒤 기획을 시작하세요.`);
+  }
+  const failed = s.materials.filter((m) => m.status === 'FAILED');
+  if (failed.length > 0) {
+    throw new TransitionError(`분석에 실패한 자료가 있습니다: ${failed.map((m) => m.file).join(', ')}. 「다시 분석」하거나 지운 뒤 기획을 시작하세요.`);
+  }
+}

@@ -1,0 +1,35 @@
+import type { ScriptData, ScriptSection } from '../api/stage-data.ts';
+
+/**
+ * 대본 읽는 시간(설계 6.4). 한국어 내레이션은 초당 7자로 읽는다고 본다.
+ * 셈: 공백(띄어쓰기·줄바꿈·탭)은 빼고, 문장부호는 센다. 이모지 같은 서로게이트 쌍은 한 글자다. 결과는 0.1초 단위로 반올림한다.
+ * 구성에 배정한 초보다 길면 넘침(`overflow`)이다.
+ */
+export const CHARS_PER_SECOND = 7;
+
+export function countChars(text: string): number {
+  return [...text.replace(/\s/g, '')].length;
+}
+
+export function readingSeconds(text: string): number {
+  return round1(countChars(text) / CHARS_PER_SECOND);
+}
+
+export type ScriptSectionInput = Omit<ScriptSection, 'readingSec' | 'overflow'>;
+
+/** 구성마다 읽는 시간과 넘침, 합계를 붙인다. */
+export function timeScript(sections: readonly ScriptSectionInput[]): ScriptData {
+  const timed = sections.map((s) => {
+    const readingSec = readingSeconds(s.narration);
+    return { ...s, readingSec, overflow: readingSec > s.seconds };
+  });
+  return {
+    sections: timed,
+    totalSec: round1(timed.reduce((sum, s) => sum + s.seconds, 0)),
+    readingTotalSec: round1(timed.reduce((sum, s) => sum + s.readingSec, 0)),
+  };
+}
+
+function round1(n: number): number {
+  return Math.round(n * 10) / 10;
+}
