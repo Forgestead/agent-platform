@@ -30,6 +30,13 @@ test('맨 위, 홈 전체와 그것을 품은 폴더, 시스템 폴더, 홈의 �
   for (const ok of [`${HOME}/research/vit`, `${HOME}/Documents/thesis`, '/private/var/folders/x/T/study', '/tmp/study', '/opt/data/study', '/Volumes/disk/study']) {
     expect(posix(ok), ok).toBeNull();
   }
+  // macOS 의 iCloud Drive, Dropbox 같은 동기화 폴더는 Library 아래에 있다: 그 안의 연구 폴더는 된다(동기화 폴더 통째는 안 된다)
+  for (const synced of [`${HOME}/Library/Mobile Documents/com~apple~CloudDocs/thesis`, `${HOME}/Library/CloudStorage/Dropbox/research`]) {
+    expect(posix(synced), synced).toBeNull();
+  }
+  for (const whole of [`${HOME}/Library/Mobile Documents`, `${HOME}/Library/CloudStorage`, `${HOME}/Library/CloudStorage/Dropbox`]) {
+    expect(posix(whole), whole).not.toBeNull();
+  }
 });
 
 test('Windows: 드라이브 맨 위, 홈, Windows 와 Program Files 는 위험한 폴더다', () => {

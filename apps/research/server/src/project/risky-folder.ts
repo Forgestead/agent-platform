@@ -76,10 +76,22 @@ export function riskyFolderReason(path: string, options: RiskyOptions = { home: 
     return `여러 프로그램이 함께 쓰는 폴더(${path})는 통째로 등록하지 않습니다. 그 아래 연구 폴더를 고르세요.`;
   }
   if (inside(home, target)) {
-    const first = p.relative(home, target).split(p.sep)[0] ?? '';
+    const parts = p.relative(home, target).split(p.sep);
+    const first = parts[0] ?? '';
     if (first.startsWith('.') || HOME_SETTINGS.includes(first.toLowerCase())) {
+      if (!options.windows && syncedFolder(parts)) {
+        return null;
+      }
       return `홈의 설정 폴더(${path})는 등록하지 않습니다. 앱과 도구의 설정, 비밀이 있는 곳입니다.`;
     }
   }
   return null;
+}
+
+/** macOS 의 동기화 폴더(iCloud Drive, Dropbox 등)는 `~/Library` 아래에 있다. 그 공급자 폴더 안쪽은 연구 폴더로 된다. */
+const SYNCED_ROOTS = ['mobile documents', 'cloudstorage'];
+
+function syncedFolder(parts: readonly string[]): boolean {
+  // Library / <동기화 뿌리> / <공급자> / <연구 폴더...>
+  return parts.length >= 4 && (parts[0] ?? '').toLowerCase() === 'library' && SYNCED_ROOTS.includes((parts[1] ?? '').toLowerCase());
 }
