@@ -1,0 +1,107 @@
+import type { ClaudeRunRequest } from '@forgestead/agent-core/claude/runner.ts';
+import type { Listener } from '@forgestead/agent-core/claude/types.ts';
+import type { JobStore } from '@forgestead/agent-core/jobs/store.ts';
+import type { McpSdkServerConfigWithInstance } from '@anthropic-ai/claude-agent-sdk';
+
+import type { JobKind, StageName } from '../api/stage-data.ts';
+import { VIDEO_SERVER, type VideoToolName, toolName } from '../tools/video-tools.ts';
+import { scopeOf } from './views.ts';
+
+/**
+ * 작업 종류 -> 실행기 요청(설계 6.3 표).
+ *
+ * | 작업 | 도구 | 상한 | 세션 |
+ * |---|---|---|---|
+ * | MATERIAL 자료 분석 | 읽기, save_material_notes | 20분 | 자료마다 새 세션 |
+ * | PLAN 기획 | 읽기, 웹 검색·읽기, save_plan, ask_question | 30분 | 프로젝트의 단계 세션 |
+ * | SCRIPT 대본 | 읽기, save_script, ask_question | 30분 | 단계 세션 |
+ * | SCENES 장면 | 읽기, save_scenes, ask_question | 30분 | 단계 세션 |
+ * | REVISE 다시 하기 | 그 단계와 같음 | 같음 | 단계 세션 |
+ *
+ * 모든 작업이 `dontAsk`(허용 목록 밖은 거부)이고, 셸·파일 쓰기 도구는 허용하지 않고 금지 목록에도 넣는다.
+ * 무응답 상한은 모두 10분이다. 작업 디렉터리는 프로젝트 폴더다.
+ */
+
+const MINUTE = 60_000;
+
+export const READ_TOOLS = ['Read', 'Glob', 'Grep'] as const;
+export const WEB_TOOLS = ['WebSearch', 'WebFetch'] as const;
+/** 셸·파일 쓰기 도구. 어떤 작업도 허용하지 않고, 금지 목록에 적어 둔다(금지가 허용보다 우선 — core). `PowerShell` 은 core 기본 금지. */
+export const WRITE_TOOLS = ['Bash', 'Edit', 'Write', 'NotebookEdit', 'MultiEdit'] as const;
+
+export const IDLE_TIMEOUT_MS = 10 * MINUTE;
+export const STAGE_TIMEOUT_MS = 30 * MINUTE;
+export const MATERIAL_TIMEOUT_MS = 20 * MINUTE;
+
+export interface JobSpec {
+  /** 이 작업의 맞춤 도구(서버에 싣고 허용한다). */
+  readonly tools: readonly VideoToolName[];
+  /** 웹 검색·읽기를 허용한다. */
+  readonly web: boolean;
+  readonly timeoutMs: number;
+  /** `new`: 새 세션, `stage`: 프로젝트의 단계 세션을 이어 쓴다. */
+  readonly session: 'new' | 'stage';
+}
+
+const STAGE_SPECS: Readonly<Record<StageName, JobSpec>> = {
+  PLAN: { tools: ['save_plan', 'ask_question'], web: true, timeoutMs: STAGE_TIMEOUT_MS, session: 'stage' },
+  SCRIPT: { tools: ['save_script', 'ask_question'], web: false, timeoutMs: STAGE_TIMEOUT_MS, session: 'stage' },
+  SCENES: { tools: ['save_scenes', 'ask_question'], web: false, timeoutMs: STAGE_TIMEOUT_MS, session: 'stage' },
+};
+
+const MATERIAL_SPEC: JobSpec = { tools: ['save_material_notes'], web: false, timeoutMs: MATERIAL_TIMEOUT_MS, session: 'new' };
+
+/** 작업 종류의 표. 다시 하기는 그 단계의 표를 따른다. */
+export function specFor(kind: JobKind, stage: StageName | null): JobSpec {
+  if (kind === 'MATERIAL') {
+    return MATERIAL_SPEC;
+  }
+  const s = kind === 'REVISE' ? stage : kind;
+  if (s === null) {
+    throw new Error('다시 하기 작업에 단계가 없습니다.');
+  }
+  return STAGE_SPECS[s];
+}
+
+export function allowedToolsOf(spec: JobSpec): string[] {
+  return [...READ_TOOLS, ...(spec.web ? WEB_TOOLS : []), ...spec.tools.map(toolName)];
+}
+
+export interface RequestParts {
+  readonly cwd: string;
+  readonly prompt: string;
+  readonly appendSystemPrompt: string;
+  readonly resumeSessionId: string | null;
+  readonly model: string | null;
+  readonly effort: string | null;
+  readonly server: McpSdkServerConfigWithInstance;
+  readonly signal: AbortSignal;
+  readonly onActivity: Listener;
+}
+
+export function buildRequest(spec: JobSpec, parts: RequestParts): ClaudeRunRequest {
+  return {
+    cwd: parts.cwd,
+    prompt: parts.prompt,
+    resumeSessionId: parts.resumeSessionId,
+    model: parts.model,
+    effort: parts.effort,
+    permissionMode: 'dontAsk',
+    allowedTools: allowedToolsOf(spec),
+    disallowedTools: [...WRITE_TOOLS],
+    appendSystemPrompt: parts.appendSystemPrompt,
+    mcpServers: { [VIDEO_SERVER]: parts.server },
+    timeoutMs: spec.timeoutMs,
+    idleTimeoutMs: IDLE_TIMEOUT_MS,
+    signal: parts.signal,
+    onActivity: parts.onActivity,
+  };
+}
+
+const STAGE_KINDS: readonly JobKind[] = ['PLAN', 'SCRIPT', 'SCENES', 'REVISE'];
+
+/** 프로젝트의 단계 세션: 기획·대본·장면·다시 하기 작업 중 세션이 남은 가장 최근 것(지금 작업은 뺀다). */
+export function stageSessionOf(jobs: JobStore, projectId: number, exceptJobId: number): string | null {
+  const found = jobs.list({ scope: scopeOf(projectId), kinds: STAGE_KINDS }).find((j) => j.id !== exceptJobId && j.sessionId !== null);
+  return found?.sessionId ?? null;
+}

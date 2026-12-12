@@ -1,0 +1,227 @@
+import { STAGE_LABELS, type StageName } from '../api/stage-data.ts';
+import type { AssetService } from '../asset/asset-service.ts';
+import type { AssetRow, ProjectRow, QuestionRow, StageOutputRow } from '../db/schema.ts';
+import type { ProjectService } from '../project/project-service.ts';
+import { itemLabel } from '../stage/diff.ts';
+import { stageMarkdown } from '../stage/markdown.ts';
+import type { StageService } from '../stage/stage-service.ts';
+
+/**
+ * 시스템 프롬프트 덧붙임과 작업 글(설계 6.3). 덧붙임에는 규칙과 함께
+ * 설명 전문, 자료 목록과 분석 요약, 승인된 앞 단계 기록, 답한 질문, 그 단계의 피드백(항목별 코멘트 포함)을 싣는다.
+ * 단계 세션을 이어 써도 덧붙임은 실행마다 새로 만든다(core: `snapshot: false`).
+ */
+
+/** 설명 전문의 상한(글자). 넘으면 뒤를 줄이고 파일을 Read 로 읽으라고 안내한다. */
+export const BRIEFS_MAX_CHARS = 60_000;
+
+export interface PromptDeps {
+  readonly projects: ProjectService;
+  readonly assets: AssetService;
+  readonly stages: StageService;
+}
+
+export interface PromptContext {
+  readonly project: ProjectRow;
+  /** 단계 작업의 단계(자료 분석이면 null). */
+  readonly stage: StageName | null;
+  readonly materials: readonly AssetRow[];
+  readonly briefs: readonly { readonly row: AssetRow; readonly text: string }[];
+  /** 승인된 앞 단계(그 단계보다 앞의 것만). */
+  readonly upstream: readonly StageOutputRow[];
+  readonly questions: readonly QuestionRow[];
+  /** 다시 하기가 고칠 판(피드백이 달린 판). */
+  readonly revise: StageOutputRow | null;
+  readonly assetNames: ReadonlyMap<number, string>;
+}
+
+export function buildContext(deps: PromptDeps, projectId: number, stage: StageName | null, reviseVersionId: number | null): PromptContext {
+  const project = deps.projects.get(projectId);
+  const materials = deps.assets.list(projectId, 'MATERIAL');
+  const briefs = deps.assets.list(projectId, 'BRIEF').map((row) => ({ row, text: deps.assets.briefText(row) }));
+  const before: readonly StageName[] = stage === 'SCRIPT' ? ['PLAN'] : stage === 'SCENES' ? ['PLAN', 'SCRIPT'] : [];
+  const upstream = before.map((s) => deps.stages.approved(projectId, s)).filter((v): v is StageOutputRow => v !== null);
+  return {
+    project,
+    stage,
+    materials,
+    briefs,
+    upstream,
+    questions: deps.stages.questions(projectId),
+    revise: reviseVersionId === null ? null : deps.stages.version(reviseVersionId),
+    assetNames: new Map(materials.map((m) => [m.id, m.file])),
+  };
+}
+
+const RULES = [
+  '# Video Agent 작업 규칙',
+  '',
+  '너는 유튜브 영상 기획을 돕는다. 작업 디렉터리는 이 프로젝트 폴더다.',
+  '',
+  '- 파일을 만들거나 고치지 않는다(쓰기 도구가 없다). 결과는 맞춤 도구(mcp__video__*)로만 기록한다.',
+  '  화면은 그 기록을 칩, 카드, 타임라인 막대로 보여 준다. 긴 글 대신 기록을 남긴다.',
+  '- 마지막 답은 5줄 이내로 짧게 쓴다(무엇을 기록했는지만).',
+  '- 모호한 것은 ask_question 으로 남기고, 답을 기다리지 말고 합리적인 가정으로 기록을 마저 남긴다.',
+  '- 자료는 materials/ 에 있다. PDF 와 이미지는 Read 로 직접 읽는다. PPTX 는 서버가 뽑은 글(materials/<파일>.pptx.md)을 읽는다.',
+  '- 설명(사람이 쓴 요청)은 briefs/ 에 있고 아래에 전문을 싣는다.',
+  '- 자료를 가리킬 때는 자료 id 와 쪽(PDF)/슬라이드(PPTX) 번호를 쓴다.',
+  '- 대본의 읽는 시간은 서버가 한국어 초당 7자(공백 제외)로 계산한다.',
+];
+
+export function systemAppend(ctx: PromptContext): string {
+  const parts: string[] = [...RULES, '', `## 프로젝트: ${ctx.project.name}`, ''];
+  parts.push(...briefsBlock(ctx), '', ...materialsBlock(ctx));
+  for (const row of ctx.upstream) {
+    parts.push('', `## 승인된 ${STAGE_LABELS[row.stage]}(${row.version}판)`, '', stageMarkdown(row.stage, row.version, row.data, ctx.assetNames));
+  }
+  parts.push(...questionsBlock(ctx));
+  if (ctx.revise !== null) {
+    parts.push(...reviseBlock(ctx, ctx.revise));
+  }
+  return parts.join('\n');
+}
+
+export type PromptJob =
+  | { readonly kind: 'MATERIAL'; readonly asset: AssetRow }
+  | { readonly kind: 'PLAN' | 'SCRIPT' | 'SCENES' }
+  | { readonly kind: 'REVISE'; readonly stage: StageName; readonly version: number };
+
+const SAVE_TOOL: Readonly<Record<StageName, string>> = { PLAN: 'save_plan', SCRIPT: 'save_script', SCENES: 'save_scenes' };
+
+export function jobPrompt(_ctx: PromptContext, job: PromptJob): string {
+  switch (job.kind) {
+    case 'MATERIAL': {
+      const a = job.asset;
+      const read =
+        a.extractedFile === null
+          ? `\`materials/${a.file}\` 를 Read 로 읽어라.`
+          : `슬라이드 글과 발표자 노트는 \`${a.extractedFile}\` 에 있다. 그 파일을 Read 로 읽어라(PPTX 파일은 직접 읽지 못한다).`;
+      return [
+        `자료 #${a.id} \`materials/${a.file}\`(${typeLabel(a)})를 분석하라. ${read}`,
+        `영상 기획에 쓸 요약, 핵심 포인트, 쓸 만한 곳(쪽/슬라이드 번호와 메모)을 save_material_notes(assetId: ${a.id})로 한 번 기록하라.`,
+        '설명(시스템 프롬프트)을 보고 이 영상에 쓸모 있는 것을 고른다.',
+      ].join('\n');
+    }
+    case 'PLAN':
+      return [
+        '설명과 자료 분석(시스템 프롬프트)을 바탕으로 영상 기획을 짜서 save_plan 으로 기록하라.',
+        '필요하면 자료 원문을 Read 로 확인하고, 사실 확인이 필요하면 웹 검색을 써도 된다.',
+        '구성마다 쓸 자료(자료 id 와 쪽/슬라이드 번호)를 이어라. 구성의 초를 합하면 목표 길이가 되게 하라.',
+        '모호한 것은 ask_question 으로 남기되, 기획은 가정으로 끝까지 저장하라.',
+      ].join('\n');
+    case 'SCRIPT':
+      return [
+        '승인된 기획(시스템 프롬프트)의 구성마다 내레이션과 화면 글을 써서 save_script 로 기록하라.',
+        '구성 id 와 초는 기획을 따른다. 저장 결과에 넘침이 있으면 내레이션을 줄여 다시 저장하라.',
+      ].join('\n');
+    case 'SCENES':
+      return [
+        '승인된 대본(시스템 프롬프트)을 장면으로 나눠 save_scenes 로 기록하라.',
+        '장면마다 화면 설명, 내레이션 발췌, 자료 출처(자료 id 와 쪽/슬라이드 번호), 촬영/화면 종류, 대본의 구성 id 를 남긴다.',
+        '장면의 초를 합하면 대본 길이와 비슷하게 하라.',
+      ].join('\n');
+    default:
+      return [
+        `${STAGE_LABELS[job.stage]} ${job.version}판에 대한 피드백(시스템 프롬프트의 「이번 피드백」)을 반영해 고친 새 판을 ${SAVE_TOOL[job.stage]} 로 기록하라.`,
+        '피드백이 닿지 않은 항목은 그대로 두고, 같은 구성은 같은 id 를 쓴다.',
+      ].join('\n');
+  }
+}
+
+function briefsBlock(ctx: PromptContext): string[] {
+  const out = ['## 설명(사람이 쓴 요청, 전문)', ''];
+  if (ctx.briefs.length === 0) {
+    return [...out, '(설명이 없다. 자료만 보고 짠다.)'];
+  }
+  let room = BRIEFS_MAX_CHARS;
+  for (const { row, text } of ctx.briefs) {
+    const path = `briefs/${row.file}`;
+    out.push(`### ${path}`, '');
+    if (room <= 0) {
+      out.push(`(설명이 길어 싣지 않았다. ${path} 를 Read 로 읽어라.)`, '');
+      continue;
+    }
+    if (text.length > room) {
+      out.push(text.slice(0, room), '', `(뒤 ${text.length - room}자 줄임. 전문은 ${path} 를 Read 로 읽어라.)`, '');
+      room = 0;
+    } else {
+      out.push(text.trimEnd(), '');
+      room -= text.length;
+    }
+  }
+  return out;
+}
+
+function materialsBlock(ctx: PromptContext): string[] {
+  const out = ['## 자료 목록과 분석 요약', ''];
+  if (ctx.materials.length === 0) {
+    return [...out, '(자료가 없다.)'];
+  }
+  for (const a of ctx.materials) {
+    const extracted = a.extractedFile === null ? '' : `, 뽑은 글 \`${a.extractedFile}\``;
+    out.push(`- 자료 #${a.id} \`materials/${a.file}\` (${typeLabel(a)}${extracted}): ${statusLabel(a)}`);
+    if (a.analysis !== null) {
+      out.push(`  - 요약: ${a.analysis.summary.replace(/\s*\n\s*/g, ' ')}`, `  - 핵심: ${a.analysis.keyPoints.join(' / ')}`);
+      if (a.analysis.usefulSpots.length > 0) {
+        out.push(`  - 쓸 만한 곳: ${a.analysis.usefulSpots.map((s) => `${s.page === null ? '전체' : `p.${s.page}`} ${s.note}`).join('; ')}`);
+      }
+    }
+  }
+  return out;
+}
+
+function questionsBlock(ctx: PromptContext): string[] {
+  const answered = ctx.questions.filter((q) => q.status === 'ANSWERED');
+  const open = ctx.questions.filter((q) => q.status === 'OPEN');
+  const out: string[] = [];
+  if (answered.length > 0) {
+    out.push('', '## 답한 질문', '');
+    for (const q of answered) {
+      out.push(`- Q(${STAGE_LABELS[q.stage]}): ${q.text} (묻는 이유: ${q.why})`, `  A: ${q.answer ?? ''}`);
+    }
+  }
+  if (open.length > 0) {
+    out.push('', '## 아직 답이 없는 질문(다시 묻지 않는다)', '');
+    out.push(...open.map((q) => `- Q(${STAGE_LABELS[q.stage]}): ${q.text}`));
+  }
+  return out;
+}
+
+function reviseBlock(ctx: PromptContext, row: StageOutputRow): string[] {
+  const label = `${STAGE_LABELS[row.stage]} ${row.version}판`;
+  const out = ['', `## 이번 피드백(${label})`, ''];
+  const fb = row.feedback;
+  if (fb === null) {
+    out.push('(피드백 글이 없다.)');
+  } else {
+    if (fb.text !== '') {
+      out.push(`전체: ${fb.text}`);
+    }
+    if (fb.comments.length > 0) {
+      out.push('', '항목별:', ...fb.comments.map((c) => `- ${itemLabel(row.stage, row.data, c.item)}: ${c.text}`));
+    }
+  }
+  out.push('', `## 고칠 판(${label})`, '', stageMarkdown(row.stage, row.version, row.data, ctx.assetNames));
+  return out;
+}
+
+function typeLabel(a: AssetRow): string {
+  if (a.mime === 'application/pdf') {
+    return a.pages === null ? 'PDF' : `PDF, ${a.pages}쪽`;
+  }
+  if (a.mime.startsWith('image/')) {
+    return '이미지';
+  }
+  return a.pages === null ? 'PPTX' : `PPTX, ${a.pages}장`;
+}
+
+function statusLabel(a: AssetRow): string {
+  switch (a.status) {
+    case 'DONE':
+      return '분석 끝';
+    case 'FAILED':
+      return '분석 실패';
+    default:
+      return '분석 전';
+  }
+}

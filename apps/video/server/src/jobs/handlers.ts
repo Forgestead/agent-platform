@@ -1,11 +1,17 @@
-import type { JobQueue } from '@forgestead/agent-core/jobs/queue.ts';
+import { type ClaudeRunResult, isSessionMissing } from '@forgestead/agent-core/claude/types.ts';
+import type { JobContext, JobQueue } from '@forgestead/agent-core/jobs/queue.ts';
+import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 import type { JobStore } from '@forgestead/agent-core/jobs/store.ts';
 
-import type { AssetService } from '../asset/asset-service.ts';
+import { type JobKind, STAGE_LABELS, type StageName } from '../api/stage-data.ts';
+import { type AssetService, NO_NOTES_MESSAGE } from '../asset/asset-service.ts';
 import type { RunClaude } from '../boot/services.ts';
 import type { AppConfig } from '../config/config.ts';
 import type { ProjectService } from '../project/project-service.ts';
-import type { StageService } from '../stage/stage-service.ts';
+import type { StageJobInput, StageService } from '../stage/stage-service.ts';
+import { createVideoServer } from '../tools/video-tools.ts';
+import { type PromptJob, buildContext, jobPrompt, systemAppend } from './prompt.ts';
+import { type JobSpec, buildRequest, specFor, stageSessionOf } from './requests.ts';
 
 export interface HandlerDeps {
   readonly config: AppConfig;
@@ -16,5 +22,100 @@ export interface HandlerDeps {
   readonly runClaude: RunClaude;
 }
 
-/** 작업 줄 처리기 등록(작업 8 에서 채운다). */
-export function registerHandlers(_queue: JobQueue, _deps: HandlerDeps): void {}
+/**
+ * 작업 줄 처리기(core `JobQueue.handle`). 작업마다 맞춤 도구 서버를 새로 만들고, 표(`requests.ts`)대로 실행기에 요청한다.
+ * 성공한 실행만 `ctx.noteRun` 으로 남긴다(실패한 실행의 토큰은 core 큐가 남긴다).
+ */
+export function registerHandlers(queue: JobQueue, deps: HandlerDeps): void {
+  queue.handle('MATERIAL', (job, ctx) => materialJob(deps, job, ctx));
+  for (const kind of ['PLAN', 'SCRIPT', 'SCENES', 'REVISE'] as const) {
+    queue.handle(kind, (job, ctx) => stageJob(deps, job, ctx));
+  }
+}
+
+async function materialJob(deps: HandlerDeps, job: Job, ctx: JobContext): Promise<unknown> {
+  const assetId = (job.input as { assetId: number }).assetId;
+  const row = deps.assets.get(assetId);
+  deps.assets.markAnalyzing(row.id, job.id);
+  const spec = specFor('MATERIAL', null);
+  const context = buildContext(deps, row.projectId, null, null);
+  const run = await runOnce(deps, job, ctx, spec, {
+    stage: null,
+    assetId: row.id,
+    prompt: jobPrompt(context, { kind: 'MATERIAL', asset: row }),
+    append: systemAppend(context),
+    resume: null,
+  });
+  ctx.noteRun(run);
+  if (deps.assets.get(assetId).analysis === null) {
+    throw new Error(NO_NOTES_MESSAGE);
+  }
+  return { assetId, text: run.text };
+}
+
+async function stageJob(deps: HandlerDeps, job: Job, ctx: JobContext): Promise<unknown> {
+  const projectId = Number(job.scope);
+  const input = job.input as StageJobInput;
+  const stage: StageName = job.kind === 'REVISE' ? input.stage : (job.kind as StageName);
+  const reviseId = job.kind === 'REVISE' ? (input.versionId ?? null) : null;
+  const spec = specFor(job.kind as JobKind, stage);
+  const context = buildContext(deps, projectId, stage, reviseId);
+  const promptJob: PromptJob =
+    job.kind === 'REVISE'
+      ? { kind: 'REVISE', stage, version: context.revise?.version ?? 0 }
+      : { kind: job.kind as 'PLAN' | 'SCRIPT' | 'SCENES' };
+  const parts = { stage, assetId: null, prompt: jobPrompt(context, promptJob), append: systemAppend(context) };
+  const resume = stageSessionOf(deps.jobs, projectId, job.id);
+  let run: ClaudeRunResult;
+  try {
+    run = await runOnce(deps, job, ctx, spec, { ...parts, resume });
+  } catch (e) {
+    // 이어 쓸 세션이 지워졌으면(Claude Code 의 세션 파일 정리 등) 새 세션으로 한 번 더 돈다
+    if (resume === null || !isSessionMissing(e)) {
+      throw e;
+    }
+    ctx.emit('INFO', '이어 쓸 단계 세션이 없어 새 세션으로 시작합니다.');
+    run = await runOnce(deps, job, ctx, spec, { ...parts, resume: null });
+  }
+  ctx.noteRun(run);
+  const saved = deps.stages.versionOfJob(job.id);
+  if (saved !== null) {
+    return { saved: true, versionId: saved.id, version: saved.version, text: run.text };
+  }
+  const asked = deps.stages.questions(projectId).filter((q) => q.jobId === job.id).length;
+  if (asked > 0) {
+    // 질문만 남기고 끝났다 — 사람이 답한 뒤 다시 시작한다
+    return { saved: false, questions: asked, text: run.text };
+  }
+  throw new Error(`Claude 가 ${spec.tools[0]} 로 ${STAGE_LABELS[stage]}을 남기지 않고 끝났습니다.`);
+}
+
+interface RunParts {
+  readonly stage: StageName | null;
+  readonly assetId: number | null;
+  readonly prompt: string;
+  readonly append: string;
+  readonly resume: string | null;
+}
+
+/** 실행 한 번. 맞춤 도구 서버는 실행마다 새로 만든다(core 규칙). */
+function runOnce(deps: HandlerDeps, job: Job, ctx: JobContext, spec: JobSpec, parts: RunParts): Promise<ClaudeRunResult> {
+  const projectId = Number(job.scope);
+  const server = createVideoServer(
+    { projectId, jobId: job.id, stage: parts.stage, assetId: parts.assetId, assets: deps.assets, stages: deps.stages },
+    spec.tools,
+  );
+  return deps.runClaude(
+    buildRequest(spec, {
+      cwd: deps.projects.dirOf(projectId),
+      prompt: parts.prompt,
+      appendSystemPrompt: parts.append,
+      resumeSessionId: parts.resume,
+      model: deps.config.model,
+      effort: deps.config.effort,
+      server,
+      signal: ctx.signal,
+      onActivity: ctx.emit,
+    }),
+  );
+}
