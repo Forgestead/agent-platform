@@ -1,0 +1,90 @@
+# Video Agent - Claude 작업 가이드
+
+Video Agent 는 유튜브 영상의 기획, 대본, 장면을 Claude 와 함께 만드는 개인 설치형 플랫폼이다.
+이 문서는 이 저장소에서 작업하는 Claude 와 사람이 먼저 알아야 할 것만 적는다. 쓰는 법은 `README.md` 에 있다.
+
+## 확인 명령
+
+고친 뒤 아래를 돌린다. 모두 저장소 루트 기준이다.
+
+```bash
+cd server && bun run typecheck && bun test        # 서버 타입 검사, 시험
+cd server && bun test test/<파일>.test.ts         # 시험 파일 하나
+cd web && bun run typecheck && bun test && bun run build   # 화면 앱(빌드 결과는 server/static/app)
+```
+
+- `cd server && bun run demo` 는 가짜 Claude 로 화면 전체를 띄운다(포트 8790, 임시 홈). 화면을 고치면 이것으로 본다.
+- `cd server && bun run video:smoke` 는 실제 Claude(haiku)를 부른다. 토큰을 쓰므로 실행기, 작업 요청, 맞춤 도구,
+  프롬프트를 바꿨을 때만 돌린다.
+- `cd server && bun run db:generate` 는 `src/db/schema.ts` 를 바꾼 뒤 마이그레이션과 `src/db/migrations/index.ts` 를
+  만든다. 마이그레이션 SQL 을 손으로 고치지 않는다.
+
+## 경로 표기
+
+백엔드는 `server/`, 화면 앱은 `web/` 이다. 이 문서와 `.claude/rules/` 에서 `src/…`, `test/…`, `scripts/…` 는
+`server/` 아래, `web/…` 는 화면 앱이다. 공통 코어는 `server/node_modules/@forgestead/agent-core/` 에 설치된다.
+
+## 공통 코어
+
+- `@forgestead/agent-core` 는 태그(`github:Forgestead/agent-core#v0.1.0`)로만 받는다. 브랜치, 커밋 해시, 로컬 링크로
+  바꾸지 않는다.
+- core 를 고치지 않는다. 부족한 것은 제품에서 얇게 감싸고 PR 본문의 「주의, 남은 일」에 적는다.
+- core 함정을 따른다.
+  - 서버는 core `listen` 으로만 띄운다(127.0.0.1, 유휴 끊기 없음).
+  - 자식 프로세스 환경은 core `cleanEnv()` 로 만든다.
+  - 기다리는 타이머에 `unref` 나 `AbortSignal.timeout()` 을 쓰지 않는다.
+  - `.ts` 를 실행하는 스크립트는 모두 `bun --no-env-file` 로 돌린다(`.env` 가 Bun 에 먼저 읽히지 않게).
+  - 경로 비교는 글자로 하지 않고 core `sameFile`, `realPath` 를 쓴다.
+- core 의 작업 기록 스키마(`job`, `job_event`)는 `src/db/schema.ts` 가 다시 내보낸다.
+
+## 결정
+
+- Claude 는 파일을 쓰지 않는다. 기록은 맞춤 도구 다섯 개(`src/tools/video-tools.ts`)로만 남기고, 단계 문서(md)는
+  서버가 기록에서 만든다(`src/stage/markdown.ts`).
+- 작업 종류별 도구, 권한, 상한, 세션은 `src/jobs/requests.ts` 한 곳에서 정한다. 금지 목록(Bash, Edit, Write,
+  NotebookEdit, MultiEdit)과 `dontAsk` 를 빼지 않는다. `test/job-requests.test.ts` 가 이를 확인한다.
+- 맞춤 도구의 입력 검사는 서버가 한다(자료 소속, 쪽 번호, 겹치는 id, 승인된 앞 단계의 구성). 검사에 걸리면 도구
+  결과의 `isError` 로 Claude 에게 이유를 돌려준다. 던지지 않는다.
+- 단계 전이(실행, 승인, 피드백, 낡음)는 `src/stage/machine.ts` 의 순수 함수가 정한다. 서비스와 화면은 그 결과
+  (`StageView.actions` 의 거절 이유)를 그대로 쓰고 같은 판단을 다시 하지 않는다.
+- 화면과 함께 쓰는 응답 타입은 `src/api/` 에 둔다. 이 폴더는 `stage-data.ts` 말고는 아무것도 가져오지 않는다
+  (`web/` 이 경로 별칭 `@api` 로 직접 읽는다).
+- 화면 주소는 `src/api/screens.ts` 한 곳에서 정한다. 서버(`src/http/app.ts`)와 화면 개발 서버(`web/vite.config.ts`)가
+  함께 쓴다.
+- 실시간 알림은 연결 하나(`GET /api/events`)로 보낸다. 기록이 바뀌면 `src/events/record-events.ts` 로 알리고, 화면은
+  그 알림으로 다시 읽는다. 화면에서 주기적으로 묻지 않는다.
+- HTTP 오류는 `src/http/respond.ts` 가 바꾼다: 입력 400, 없음 404, 단계 전이 409, 크기 413, 그 밖 500(로그).
+  본문은 `{ ok: false, result: '이유' }` 다.
+- 요청 본문 상한은 128MB 다. core `listen` 에 본문 상한 옵션이 없어 Bun 기본값을 따른다(`UPLOAD_MAX_BYTES`).
+
+## 시험
+
+- 시험은 메모리 DB, 임시 홈, core `fakeRunner` 로 서비스를 조립한다(`test/support/harness.ts`). 시험용 PDF, PPTX,
+  이미지 바이트는 `test/support/fixtures.ts` 가 만든다. 시험에서 실제 Claude 를 부르지 않는다.
+- HTTP 시험은 `test/support/http.ts` 의 `client` 로 처리기를 직접 부른다(포트를 열지 않는다).
+- 새 기능은 실패하는 시험을 먼저 쓴다.
+
+## 코드 작성
+
+- TypeScript strict, 들여쓰기 2칸, 작은따옴표를 쓴다.
+- 주석, 사용자 메시지, 문서는 한국어로, 식별자는 영어로 쓴다.
+- 파일이 400줄을 넘으면 책임별로 나눈다.
+- 문자열 리터럴이 든 코드는 셸의 sed, heredoc 이 아니라 편집 도구로 쓴다(따옴표와 한글이 깨지지 않게).
+
+## Git
+
+- 브랜치는 `feature/<기능>`, `fix/<버그>` 로 만들고 main 에 바로 올리지 않는다. force push, rebase 를 하지 않는다.
+- 커밋 메시지는 Conventional Commits 를 한국어로 쓴다. 예: `feat(web): 장면 화면에 범례를 더한다`.
+- 커밋 메시지에 `Co-Authored-By` 줄과 `Generated with` 줄을 넣지 않는다.
+- 커밋 전에 `git status` 로 `server/.env`, `*.db`, `server/projects/`, `server/static/app/` 가 들어가지 않았는지 본다.
+
+## 이 문서를 고칠 때
+
+`CLAUDE.md` 나 `.claude/rules/` 를 고친 뒤 저장소 루트에서 아래를 돌린다. 첫 명령은 200 미만, 나머지는 출력이 없어야 한다.
+
+```bash
+wc -l < CLAUDE.md
+perl -CSD -Mutf8 -ne 'chomp; print "$.: ", length($_), "\n" if length($_) > 120 && !/^\s*\|/' CLAUDE.md
+grep -nP '[\x{00B7}\x{2013}\x{2014}\x{2018}\x{2019}\x{201C}\x{201D}\x{2190}-\x{21FF}]' CLAUDE.md
+git diff --check
+```
