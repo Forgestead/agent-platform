@@ -110,11 +110,20 @@ select.in.lib-sort { width: auto; }
 .up-track { flex: 1; height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--run) 20%, transparent); overflow: hidden; }
 .up-track span { display: block; height: 100%; background: var(--run); transition: width .3s; }
 
-.reftbl { min-width: 980px; }
-.reftbl th.c-title, .reftbl td.c-title { width: 26%; }
-.reftbl td.c-year, .reftbl th.c-year { width: 56px; }
-.reftbl th.c-st, .reftbl td.c-st { width: 140px; }
-.reftbl td { font-size: 12.5px; line-height: 1.5; }
+/* 칸 폭은 머리줄이 정한다(fixed): 긴 메모나 결과 한 칸이 다른 칸을 글자 단위로 쪼개지 않게.
+   한글은 낱말 단위로 줄을 바꾸고(keep-all), 아주 긴 낱말만 자른다 */
+.reftbl { min-width: 980px; table-layout: fixed; }
+.reftbl th.c-title { width: 26%; }
+.reftbl th.c-year { width: 58px; }
+.reftbl th.c-st { width: 150px; }
+.reftbl td { font-size: 12.5px; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+/* 좁은 화면: 방법, 데이터, 한계는 줄을 펴면 보이므로 숨기고 분석 상태가 늘 보이게 한다 */
+@media (max-width: 1100px) {
+  .reftbl { min-width: 0; }
+  .reftbl .c-opt { display: none; }
+  .reftbl th.c-title { width: 44%; }
+}
+@media (max-width: 560px) { .reftbl th.c-year, .reftbl td.c-year { display: none; } .reftbl th.c-st { width: 108px; } }
 .ref-row { cursor: pointer; transition: background .12s; }
 .ref-row:hover { background: color-mix(in srgb, var(--text) 3%, transparent); }
 .ref-row.open { background: color-mix(in srgb, var(--accent) 6%, transparent); }

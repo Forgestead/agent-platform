@@ -202,10 +202,10 @@ export function Library({
               <tr>
                 <th className="c-title">제목</th>
                 <th className="c-year num">연도</th>
-                <th>방법</th>
-                <th>데이터</th>
+                <th className="c-opt">방법</th>
+                <th className="c-opt">데이터</th>
                 <th>주요 결과</th>
-                <th>한계</th>
+                <th className="c-opt">한계</th>
                 <th className="c-st">분석 상태</th>
               </tr>
             </thead>
@@ -241,11 +241,12 @@ export function Library({
 function RefRow({ r, open, onToggle }: { readonly r: ReferenceView; readonly open: boolean; readonly onToggle: () => void }) {
   const flashOn = useFlash([`reference:${r.id}`]);
   const a = r.analysis;
+  // 긴 글은 3줄에서 접는다(전체는 마우스를 올리거나 줄을 펴서 읽는다)
   const cell = (text: string | undefined) =>
     text === undefined || text.trim() === '' ? (
       <span className="muted">–</span>
     ) : (
-      <span className="clamp" style={clampStyle(3)}>
+      <span className="clamp" style={clampStyle(3)} title={text.length > 60 ? text : undefined}>
         {text}
       </span>
     );
@@ -276,10 +277,10 @@ function RefRow({ r, open, onToggle }: { readonly r: ReferenceView; readonly ope
         </button>
       </td>
       <td className="c-year num">{r.year ?? <span className="muted">–</span>}</td>
-      <td>{cell(a?.method)}</td>
-      <td>{cell(a?.data)}</td>
+      <td className="c-opt">{cell(a?.method)}</td>
+      <td className="c-opt">{cell(a?.data)}</td>
       <td>{cell(a?.results)}</td>
-      <td>{cell(a?.limitations)}</td>
+      <td className="c-opt">{cell(a?.limitations)}</td>
       <td className="c-st">
         <ReferenceBadge status={r.status} />
         {/* DONE 의 메모는 「다시 분석하지 못해 앞 분석을 그대로 둡니다」뿐이다(성공한 분석은 메모를 지운다) */}
