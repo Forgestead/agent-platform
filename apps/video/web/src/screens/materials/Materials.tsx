@@ -1,9 +1,8 @@
-import type { ProjectDetail, SystemStatus, UploadResult } from '@api/types.ts';
+import type { ProjectDetail, UploadResult } from '@api/types.ts';
 import { rejectionText } from '@api/upload-text.ts';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { api } from '../../lib/api.ts';
-import { bytes } from '../../lib/format.ts';
 import { go, onLink } from '../../lib/router.ts';
 import { drawer } from '../../shell/drawer-store.ts';
 import { DropZone } from '../../ui/DropZone.tsx';
@@ -11,6 +10,7 @@ import { Files } from '../../ui/icons.tsx';
 import { toast, toastError } from '../../ui/toast.tsx';
 import { Briefs } from './Briefs.tsx';
 import { MaterialCard } from './MaterialCard.tsx';
+import { UPLOAD_HINTS, oversizeReason } from './upload-limits.ts';
 
 const MATERIAL_ACCEPT = '.pdf,.pptx,.png,.jpg,.jpeg,.webp';
 const BRIEF_ACCEPT = '.txt,.md';
@@ -18,21 +18,17 @@ const BRIEF_ACCEPT = '.txt,.md';
 /** ② 자료: 자료 올리기와 카드(왼쪽), 설명 목록과 편집기(오른쪽), 위에 기획 시작. */
 export function Materials({ detail }: { readonly detail: ProjectDetail }) {
   const p = detail.project;
-  const [limits, setLimits] = useState<SystemStatus['limits'] | null>(null);
   const [busy, setBusy] = useState<{ materials: string | null; briefs: string | null }>({ materials: null, briefs: null });
-  useEffect(() => {
-    api.status().then((s) => setLimits(s.limits), () => setLimits(null));
-  }, []);
 
   /** 파일마다 따로 올린다(요청 하나의 본문 상한을 넘지 않게, 하나가 거부돼도 나머지는 받게). */
   const upload = async (kind: 'materials' | 'briefs', files: File[]) => {
-    const max = limits === null ? Infinity : kind === 'materials' ? limits.materialMaxBytes : limits.briefMaxBytes;
     const results: UploadResult[] = [];
     let done = 0;
     for (const f of files) {
       setBusy((b) => ({ ...b, [kind]: `올리는 중 ${done + 1}/${files.length}: ${f.name}` }));
-      if (f.size > max) {
-        results.push({ added: [], rejected: [{ file: f.name, reason: `${bytes(max)} 까지 올릴 수 있습니다(이 파일 ${bytes(f.size)}).` }] });
+      const oversize = oversizeReason(kind, f.size);
+      if (oversize !== null) {
+        results.push({ added: [], rejected: [{ file: f.name, reason: oversize }] });
       } else {
         try {
           results.push(kind === 'materials' ? await api.uploadMaterials(p.id, [f]) : await api.uploadBriefs(p.id, [f]));
@@ -80,7 +76,7 @@ export function Materials({ detail }: { readonly detail: ProjectDetail }) {
                 <b>자료 파일</b>을 끌어 놓거나 눌러서 고르세요
               </>
             }
-            types={`PDF, PPTX, PNG, JPG, WEBP · 파일 하나 ${limits === null ? '' : bytes(limits.materialMaxBytes)} 까지 · 옛 .ppt 는 .pptx 로 저장해 올리세요`}
+            types={UPLOAD_HINTS.materials}
             busy={busy.materials}
             onFiles={(files) => void upload('materials', files)}
           />
@@ -105,7 +101,7 @@ export function Materials({ detail }: { readonly detail: ProjectDetail }) {
                 <b>설명 파일</b>(txt, md)을 끌어 놓거나 눌러서 고르세요
               </>
             }
-            types={`UTF-8 글 · 파일 하나 ${limits === null ? '1MB' : bytes(limits.briefMaxBytes)} 까지`}
+            types={UPLOAD_HINTS.briefs}
             busy={busy.briefs}
             onFiles={(files) => void upload('briefs', files)}
           />

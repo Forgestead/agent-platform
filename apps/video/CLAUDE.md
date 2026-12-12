@@ -61,8 +61,9 @@ cd web && bun run typecheck && bun run test && bun run build   # 화면 앱(빌�
   그 알림으로 다시 읽는다. 화면에서 주기적으로 묻지 않는다.
 - HTTP 오류는 `src/http/respond.ts` 가 바꾼다: 입력 400, 없음 404, 단계 전이 409, 크기 413, 그 밖 500(로그).
   본문은 `{ ok: false, result: '이유' }` 다.
-- 자료 최대 크기는 `src/upload/check.ts` 의 `MATERIAL_MAX_BYTES`(127MB) 하나다. 검사, HTTP 상한, 화면 안내가 이
-  상수를 쓴다. core `listen` 에 본문 상한 옵션이 없어 Bun 기본값(128MB)에서 multipart 몫을 뺐다. 설계는 200MB 다.
+- 자료 최대 크기는 `src/api/limits.ts` 의 `MATERIAL_MAX_BYTES`(127MB) 하나다. 검사, HTTP 상한, 화면 안내와 올리기
+  전 검사가 이 상수를 쓴다(화면은 `@api/limits.ts` 로 직접). core `listen` 에 본문 상한 옵션이 없어 Bun 기본값(128MB)에서
+  multipart 몫을 뺐다. 설계는 200MB 다.
 
 ## 시험
 
