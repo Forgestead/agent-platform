@@ -9,7 +9,7 @@ import { Hono } from 'hono';
 
 import { APP_DIR } from '../app-info.ts';
 import type { AppServices } from '../boot/services.ts';
-import { NotFoundError } from '../errors.ts';
+import { ConflictError, NotFoundError } from '../errors.ts';
 import { eventsRoute } from './events-route.ts';
 import { experimentRoutes } from './experiment-routes.ts';
 import { jobRoutes } from './job-routes.ts';
@@ -33,6 +33,9 @@ export function createApi(s: AppServices, options: HttpOptions): Hono {
     }
     if (e instanceof NotFoundError) {
       return c.json({ error: e.message }, 404);
+    }
+    if (e instanceof ConflictError) {
+      return c.json({ error: e.message }, 409);
     }
     log.error(`요청 처리 실패: ${c.req.method} ${c.req.path}: ${(e as Error).stack ?? String(e)}`);
     return c.json({ error: `서버 오류: ${(e as Error).message}` }, 500);

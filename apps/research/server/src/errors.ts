@@ -7,3 +7,11 @@ export class NotFoundError extends Error {
     this.name = 'NotFoundError';
   }
 }
+
+/** 지금 상태와 부딪치는 요청(409): 예) 재계획이 도는 실험의 승인. 끝난 뒤 다시 하면 된다. */
+export class ConflictError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ConflictError';
+  }
+}

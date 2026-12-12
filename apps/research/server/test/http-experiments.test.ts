@@ -103,6 +103,28 @@ test('파일 내려주기: 폴더 밖(.., 절대 경로, 밖을 가리키는 링
   expect((await rig.call('GET', `/api/projects/${p.id}/csv?path=experiments/001-x/model.bin`)).status).toBe(400);
 });
 
+test('재계획이 줄에 있거나 도는 중이면 승인을 409 로 거부한다(재계획이 버려지고 옛 계획으로 돌지 않게)', async () => {
+  const p = await rig.project();
+  const exp = await planned(p.id);
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  rig.respond(async (_req, tools) => {
+    await gate;
+    await tools.call('mcp__research__propose_experiment', { ...plan, steps: ['고친 단계'] });
+  });
+  await rig.json<JobView>('POST', `/api/experiments/${exp.id}/feedback`, { text: '단계를 줄여 줘' }, 202);
+  const res = await rig.call('POST', `/api/experiments/${exp.id}/approve`);
+  expect(res.status).toBe(409);
+  expect(((await res.json()) as { error: string }).error).toContain('재계획');
+  release();
+  await rig.idle();
+  const after = await rig.json<ExperimentDetailView>('GET', `/api/experiments/${exp.id}`);
+  expect(after.experiment).toMatchObject({ status: 'PLANNED', plan: { steps: ['고친 단계'] } });
+  expect((await rig.call('POST', `/api/experiments/${exp.id}/approve`)).status).toBe(202);
+});
+
 test('계획 버리기, Windows 면 승인 거부와 이유', async () => {
   const p = await rig.project();
   const exp = await planned(p.id);

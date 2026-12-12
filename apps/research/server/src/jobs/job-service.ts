@@ -8,7 +8,7 @@ import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { JOB_KIND_LABELS, JOB_KINDS, type JobKind } from '../api/research.ts';
 import type { ResearchDb } from '../db/database.ts';
 import type { ReferenceRow } from '../db/schema.ts';
-import { NotFoundError } from '../errors.ts';
+import { ConflictError, NotFoundError } from '../errors.ts';
 import type { ToolServices } from '../tools/research-tools.ts';
 import { Handlers, type JobInputs, type RunFn } from './handlers.ts';
 import { recordCounts } from './job-records.ts';
@@ -131,7 +131,18 @@ export class JobService {
   }
 
   /** 승인: `PLANNED` -> `APPROVED` 뒤 `EXP_RUN` 접수. Windows 에서는 이유와 함께 거부한다. */
+  /**
+   * 계획 승인 -> `EXP_RUN` 접수. 그 실험의 계획 작업(처음 계획이나 재계획)이 줄에 있거나 도는 중이면 거부한다(409):
+   * 승인하면 재계획이 버려지고 옛 계획으로 돌기 때문이다.
+   */
   approve(experimentId: number): Job {
+    const current = this.#s.experiments.get(experimentId);
+    const planning = this.store
+      .list({ scope: String(current.projectId), kinds: ['EXP_PLAN'], statuses: ['QUEUED', 'RUNNING'] })
+      .some((j) => j.id === current.jobId || (j.input as JobInputs['EXP_PLAN']).experimentId === experimentId);
+    if (planning) {
+      throw new ConflictError('이 실험의 재계획이 아직 끝나지 않았습니다. 새 계획이 나온 뒤 승인하세요.');
+    }
     const exp = this.#s.experiments.approve(experimentId);
     const job = this.#submit('EXP_RUN', exp.projectId, `실험 ${pad(exp.no)} 실행: ${exp.title}`, { projectId: exp.projectId, experimentId: exp.id });
     this.#s.experiments.noteRunJob(exp.id, job.id);
@@ -215,4 +226,3 @@ export class JobService {
 function pad(no: number): string {
   return String(no).padStart(3, '0');
 }
-
