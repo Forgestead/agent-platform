@@ -1,0 +1,362 @@
+# 공통 코어 분리와 연구·영상 플랫폼 초기 모델 설계
+
+- 날짜: 2026-12-12
+- 대상 저장소: `Forgestead/agent-core`, `Forgestead/dev-agent`, `Forgestead/research-agent`, `Forgestead/video-agent`
+- 상태: 사용자 승인(2026-12-12). 연구는 사용자 피드백을 반영한 수정판이다.
+
+## 1. 목표
+
+1. dev-agent 에서 분야와 무관한 코드를 `agent-core` 로 옮겨, 여러 플랫폼이 같은 기반을 쓰게 한다.
+2. 연구 자동화 플랫폼(`research-agent`)과 유튜브 영상 플랫폼(`video-agent`)의 **초기 모델**을 만든다.
+3. 두 초기 모델은 「**글보다 기록**」 원칙을 따른다. Claude 가 일한 결과는 맞춤 도구로 남긴 구조화된 기록이고,
+   화면은 그 기록을 표·카드·차트로 보여 준다. 긴 글은 접어 둔다. (사용자: 「텍스트만 많아지니까 따라가기가 힘들더라」)
+
+## 2. 저장소, 의존, 버전
+
+| 저장소 | 공개 | 패키지 | 포트 |
+|---|---|---|---|
+| `agent-core` | 공개(이번에 바꿈) | `@forgestead/agent-core` | - |
+| `dev-agent` | 공개 | (제품) | 8777 |
+| `research-agent` | 비공개 | (제품) | 8780 |
+| `video-agent` | 비공개 | (제품) | 8790 |
+
+- 로컬 폴더: `~/forgestead/<저장소>`.
+- core 는 **빌드 없이 TypeScript 소스를 그대로** 내보낸다. `package.json` 의 `exports` 를 `{"./*": "./src/*"}` 로 두어
+  `@forgestead/agent-core/platform/child-env.ts` 처럼 core 안의 경로 그대로 가져온다. (제품의 tsconfig 는
+  `moduleResolution: bundler`, `allowImportingTsExtensions` 라 이대로 된다.)
+- 제품은 `"@forgestead/agent-core": "github:Forgestead/agent-core#v0.1.0"` 로 받는다. 태그로만 받는다(브랜치 금지).
+- core 의 `@anthropic-ai/claude-agent-sdk`, `hono`, `drizzle-orm` 은 **peerDependencies** 다. 버전은 제품이 고정한다.
+  core 의 devDependencies 에는 dev-agent 와 같은 번호(SDK `0.3.336`, drizzle-orm `0.45.4`, hono `^4.10.0`)를 둔다.
+- 여러 저장소를 함께 고칠 때는 `bun link` 를 쓰고, 커밋하는 `package.json` 은 늘 태그를 가리킨다.
+- core 버전은 0.x 다. 0.x 동안은 minor 가 호환을 깨도 된다. 깨면 core 의 `CHANGELOG.md` 에 「올릴 때 고칠 것」을 적는다.
+- 공통 스택: TypeScript, Bun 1.3.14(`server/.bun-version`), Hono, SQLite(`bun:sqlite` + drizzle), React 19 + Vite(화면),
+  Claude Agent SDK 0.3.336.
+
+## 3. agent-core v0.1
+
+### 3.1 dev-agent 에서 옮기는 것
+
+경로는 dev-agent `server/src/` 기준이다. core 에서는 `src/` 아래 같은 경로에 둔다(아래 「일반화」만 예외).
+
+| 묶음 | 파일 | 일반화 |
+|---|---|---|
+| 플랫폼 | `platform/` 의 `capture`, `child-env`, `credential-block`, `deadline`, `input-error`, `os`, `port-health`, `process-tree`, `real-path`, `run-mode`, `running-build`, `schedule`, `sleep` | `port-health` 가 쓰는 `api/platform.ts` 의 타입은 core 로 함께 옮긴다. `child-env` 의 앱 비밀 이름 목록(`SECRET_KEYS`)은 제품이 더할 수 있게 인자/등록 함수로 연다 |
+| 로그 | `log.ts` | 로그 파일 이름을 인자로 받는다(dev 는 `dev-agent.log`) |
+| 설정 | `config/env.ts` | 그대로 |
+| DB | `db/migrate.ts`, `db/database.ts` 의 `StatementCache`·열기·닫기·사본 | 스키마와 마이그레이션 목록을 인자로 받는다. 스키마·마이그레이션 SQL 은 제품에 남는다 |
+| HTTP | `http/listen.ts`, `http/access-control.ts`, `http/params.ts`, `http/sse.ts`, `http/static.ts`, `http/embedded-static.ts` | `access-control` 은 허용 호스트·오리진을 인자로 받는다. `listen` 은 `app.ts` 대신 fetch 처리기를 받는다 |
+| 한도 | `usage/limit-text.ts` | 그대로 |
+| Claude 부품 | `agent/claude/stream.ts`, `locator.ts`, `probe.ts`, `session-env.ts`, 그리고 `agent/coding-agent.ts` 의 분야와 무관한 타입·오류 | `coding-agent.ts` 에서 `ActivityKind`, `Listener`, `AskDecision`, `AskHandler`, `Permission`, `AgentError`, `AgentTimeoutError`, `UsageLimitError` 와 `RunResult` 등 `stream.ts` 가 쓰는 결과 타입을 `claude/types.ts` 로 옮긴다. `Stage`·리뷰 타입·`CodingAgent` 포트는 dev 에 남는다 |
+
+- 옮긴 파일의 **시험도 함께 옮긴다**: `capture`, `child-env`(core 판은 core `src/` 를 훑는다), `credential-block`, `deadline`,
+  `real-path`, `running-build`, `sleep`, `log`, `listen`, `access-control`, `params`, `embedded-static`, `platform`(옮긴 부분),
+  `db`(실행부 부분), `usage`(limit-text 부분), stream 관련 시험. 정확한 목록은 구현 계획에서 파일마다 정한다.
+- 옮기는 동안 **동작을 바꾸지 않는다**. 일반화는 인자를 더하는 것만 하고, 기본값은 dev 의 지금 값과 같게 둔다.
+- 함께 옮길 문서: dev `.claude/rules/server.md`, `agent-engine.md` 와 `CLAUDE.md` 「이 환경에서 확인된 함정」 중
+  옮긴 코드에 딸린 것(로그 돌려 쓰기, 문장 정리, Bun 문장 기억 20개, `listen` 유휴 제한, 타이머 `unref` 금지,
+  `sameFile`, `viaShell`, `.env` 자동 읽기 끄기, 프로세스 트리 죽이기, 자식 환경 `cleanEnv`, 스트림/한도 판별, 세션 환경).
+
+### 3.2 새로 만드는 것: Claude 실행기 `claude/runner.ts`
+
+dev 의 `ClaudeSdkAgent` 는 이번에 바꾸지 않는다. 실행기는 연구·영상이 먼저 쓰고, dev 는 나중에 옮긴다(개발 보드 항목).
+
+```ts
+interface ClaudeRunRequest {
+  cwd: string;                         // 작업 디렉터리
+  prompt: string;
+  resumeSessionId?: string | null;     // 이어 쓸 세션
+  model?: string | null;               // 없으면 Claude Code 기본
+  effort?: string | null;
+  permissionMode: 'dontAsk' | 'acceptEdits';
+  allowedTools: readonly string[];     // 맞춤 도구는 mcp__<서버>__<도구> 이름으로
+  disallowedTools?: readonly string[]; // 기본 금지 목록에 더한다
+  appendSystemPrompt?: string | null;
+  mcpServers?: Record<string, McpServerConfig>; // createSdkMcpServer 결과(앱 안 서버)
+  sandbox?: SandboxSettings | null;    // 셸을 여는 실행만
+  extraEnv?: Record<string, string>;   // cleanEnv() + 세션 환경 위에 얹는다
+  timeoutMs: number;                   // 전체 상한
+  idleTimeoutMs: number;               // 무응답 상한(답을 기다리는 동안은 세지 않는다)
+  maxTurns?: number;
+  signal?: AbortSignal;                // 중단
+  onActivity?: Listener;               // 활동 이벤트(dev 의 stream.ts 글 형식)
+}
+interface ClaudeRunResult {
+  sessionId: string; text: string; turns: number; toolCalls: number; durationMs: number;
+  usage: { input: number; output: number; cacheRead: number; cacheCreate: number; costUsd: number | null };
+}
+// 실패: UsageLimitError(until), AgentTimeoutError, AgentError(중단 포함, aborted 표시)
+```
+
+- 기본값과 규칙
+  - `settingSources: []`, `settings: { autoMemoryEnabled: false }`: 사용자/프로젝트 설정·훅·플러그인을 싣지 않는다.
+    (dev 함정: `['user']` 만 줘도 사용자 allow 규칙이 통했다.)
+  - 슬래시 명령을 끈다. `systemPrompt: {type:'preset', preset:'claude_code', append, snapshot:false}`.
+  - **기본 금지**(요청의 금지와 합친다, 금지가 허용보다 우선): `PowerShell`, `.env` 읽기(dev `tools.ts` 의 `.env` 규칙과 같은 꼴),
+    홈의 비밀 자리 읽기(dev `REVIEW_SECRET_READS` 여덟 자리), `Bash(sudo:*)`, `Bash(git push:*)`, 플랫폼에 쓸 일 없는 도구
+    (dev `OUT_OF_SCOPE_TOOLS`), 서브/팀 에이전트 도구(`Agent`, `Task`, `Workflow`, `SendMessage`, `TeamCreate`, `TeamDelete`).
+  - 환경: `cleanEnv()` 위에 `session-env` 값과 `extraEnv` 를 얹고, 마지막에 자격 차단(`blockCredentials`)을 건다.
+    SDK 에 `env` 를 반드시 준다.
+  - `sandbox` 가 있으면 `failIfUnavailable: true` 를 기본으로 한다. 샌드박스를 띄울 수 없으면(Windows 등) `AgentError` 로
+    「이 OS 에서는 샌드박스를 쓸 수 없다」를 알린다.
+  - 한도 판별은 dev 와 같다(`rate_limit_event` 거부, `assistant.error: 'rate_limit'`, 마지막 글의 한도 문구). 리셋 시각을
+    모르면 30분 뒤.
+  - 상한/중단은 프로세스 트리를 죽인다(`process-tree`). 결과를 받은 뒤에는 상한을 세지 않는다.
+  - 모델을 쓸 수 없으면(`model_not_found`) 같은 세션을 `opus` 로 이어 한 번 더 돈다.
+- 시험할 수 있게 SDK `query` 와 자식 띄우기를 주입받는다(dev `engine-harness.ts` 와 같은 방식). 가짜 SDK 시험 도구를
+  `test/support/` 에 두고, 제품 시험이 가져다 쓸 수 있게 `src/testing/fake-claude.ts` 로도 내보낸다.
+
+### 3.3 새로 만드는 것: 작업 줄 `jobs/`
+
+연구·영상이 똑같이 쓰는 「한 번에 하나씩 도는 Claude 작업」이다. dev 의 `research/job-store.ts`·`scheduler.ts` 를 참고한다.
+
+- 테이블 정의 `jobs/schema.ts`: 제품 스키마가 다시 내보내 마이그레이션에 넣는다.
+  - `job`: `id`, `scope`(제품이 정하는 묶음, 예: 프로젝트 id), `kind`, `title`, `status`(`QUEUED`·`RUNNING`·`DONE`·`FAILED`·`ABORTED`),
+    `input`(JSON), `result`(JSON), `error`, `session_id`, 토큰 넷과 비용, `created_at`·`started_at`·`finished_at`.
+  - `job_event`: `id`, `job_id`, `at`, `kind`(`ActivityKind` + `INFO`), `message`, `detail`.
+- `JobStore`: 저장·조회·이벤트 붙이기. 기동 때 `RUNNING` 으로 남은 작업을 `FAILED`(「재시작으로 끊김」)로 닫는다.
+- `JobQueue`: 동시 실행 1. `submit(kind, scope, title, input)`, `abort(id)`(줄 선 것은 바로 `ABORTED`, 도는 것은 `signal`),
+  처리기 등록 `handle(kind, (job, ctx) => Promise<result>)`, `ctx = { signal, emit(kind, message, detail) }`.
+  - `UsageLimitError` 면 그 작업을 `FAILED`(한도 문구와 리셋 시각)로 닫고, 줄을 리셋 시각까지 멈춘다. 상태 조회로 알 수 있다.
+- `JobEvents`: 작업 상태 변화와 활동 이벤트를 구독한다. 제품의 SSE 라우트가 `http/sse.ts` 와 함께 쓴다.
+
+### 3.4 문서, CI, 완료 조건
+
+- 문서: `README.md`(쓰는 법, 가져오는 법, `bun link`), `CLAUDE.md`(dev 의 작성 규칙 `claude-md-rules.md` 를 따른다, 200줄 미만),
+  `.claude/rules/` 에 옮긴 함정, `CHANGELOG.md`, `.gitignore`.
+- CI(`.github/workflows/ci.yml`): Ubuntu·macOS·Windows 에서 `bun install --frozen-lockfile`, `bun test`, `bun run typecheck`.
+- 저장소를 공개로 바꾸고, 병합 커밋에 `v0.1.0` 태그를 단다(릴리스는 태그 노트만).
+
+**core 완료 조건**
+- [ ] 3.1 의 파일이 모두 core 에 있고, dev 의 지금 동작과 같다(일반화 인자의 기본값 = dev 값).
+- [ ] 옮긴 파일의 시험이 core 에서 돈다. 3개 OS CI 통과.
+- [ ] `runClaude` 가 3.2 의 모든 규칙을 지키고, 가짜 SDK 시험이 규칙마다 있다(기본 금지 합치기, 환경, 이어 쓰기, 맞춤 도구 전달,
+      샌드박스 전달과 사용 불가 오류, 한도 셋, 리셋 시각 없음, 상한, 무응답 상한, 중단, 결과 뒤 상한 없음, 모델 대체).
+- [ ] `jobs` 의 큐 규칙(동시 1, 중단 둘, 한도 멈춤과 재개, 재시작 정리, 이벤트 구독)마다 시험이 있다.
+- [ ] 실제 Claude(haiku)로 `runClaude` 를 한 번 돌리는 `scripts/runner-smoke.ts` 가 있고 한 번 돌려 통과했다
+      (맞춤 도구 호출 1회 포함, macOS 에서 샌드박스 실행 1회 포함).
+- [ ] 문서 넷과 CHANGELOG 가 있다. `CLAUDE.md` 200줄 미만.
+- [ ] `src/testing/fake-claude.ts` 로 제품이 가짜 SDK 를 쓸 수 있다.
+
+## 4. dev-agent 이전
+
+- 3.1 에서 옮긴 파일을 dev 에서 지우고, import 를 `@forgestead/agent-core/...` 로 바꾼다. 일반화된 함수는 dev 값으로 부른다.
+- 옮긴 시험은 dev 에서 지운다. dev 에만 있는 것을 보던 시험(스키마 마이그레이션 누락 검사, `child-env` 의 dev `src/` 훑기 등)은 남긴다.
+- `ClaudeSdkAgent`·`tools.ts`·리뷰 코드는 동작을 바꾸지 않는다. 부품만 core 에서 가져온다.
+- 문서: `CLAUDE.md` 와 `.claude/rules/` 의 옮긴 경로를 고치고, 옮긴 함정은 core 문서를 가리키게 줄인다.
+  CLAUDE.md 「포트-어댑터 구조」 등 구조 설명에 core 의존을 한 줄 적는다.
+- 버전: 올리지 않는다(사용자에게 보이는 변화 없음).
+- 개발 보드(6)에 「dev 엔진을 core 실행기(`runClaude`)로 옮기기」 항목을 더한다(대기).
+
+**dev 완료 조건**
+- [ ] `server/src` 에 3.1 의 파일이 남아 있지 않고, 그 경로를 가져오는 import 가 없다.
+- [ ] `bun test`(SLOW_TESTS=1 포함), `bun run typecheck`, `bun run build`, `dist/dev-agent --check` 통과.
+- [ ] 화면 앱 `bun test`·`typecheck`·`build` 통과(바뀐 것이 없어도 확인).
+- [ ] CI(server 3 OS, web, e2e, release 빌드) 통과. CI 가 `github:` 의존을 받는다.
+- [ ] `bun run engine:smoke` 한 번 통과(엔진 부품이 옮겨졌으므로).
+- [ ] `CLAUDE.md`·`README.md`·`.claude/rules/` 에 지운 경로를 가리키는 곳이 없다(`grep` 으로 확인). 작성 규칙 검증 명령 통과.
+- [ ] `/code-review` 를 돌리고 결과 표를 PR 코멘트로 남겼다.
+
+## 5. research-agent 초기 모델
+
+### 5.1 개념
+
+- **프로젝트** = 사용자가 등록한 연구 폴더 하나. 폴더 안 규칙:
+  - `RESEARCH.md`: 연구 개요(질문, 방법, 기여). 비교와 검색의 기준. 처음에 Claude 가 폴더를 읽고 초안을 쓰고, 사람이 고친다.
+  - `references/`: 참고 문헌 PDF. `references/notes/<키>.md`(논문 노트, 기록에서 서버가 만든다), `references/references.bib`(서버가 만든다).
+  - `experiments/<번호 3자리>-<이름>/`: 실험마다 한 폴더. `plan.md`(서버가 만든다)와 Claude 가 만든 코드·결과·그림.
+- **작업**: Claude 가 하는 모든 일은 core `jobs` 의 작업이다. 동시 1, 나머지는 줄을 선다. 화면에서 줄과 실시간 활동을 본다.
+- **기록**: 작업은 맞춤 도구(앱 안 MCP 서버 `research`)로 구조화된 기록을 남긴다. 화면은 기록을 그린다.
+
+### 5.2 맞춤 도구 (`mcp__research__*`)
+
+| 도구 | 입력 | 서버가 하는 일 |
+|---|---|---|
+| `save_paper_analysis` | 참고 문헌 id, 제목, 저자, 연도, 출처, 문제, 방법, 데이터, 결과(지표 이름·값 목록 포함), 한계, 키워드, BibTeX | `reference` 갱신, 노트 md·bib 다시 쓰기 |
+| `save_comparison` | 참고 문헌 id, 관계(같은 문제/같은 방법/기반 연구/경쟁 연구/배경), 같은 점, 다른 점, 공백·기회, 관련도 1~5 | `comparison` 저장 |
+| `save_positioning` | 차별점 목록, 공백 목록 | 프로젝트의 「차별점·공백」 카드 |
+| `add_candidate` | 제목, 저자, 연도, 출처, 주소, PDF 주소(없을 수 있음), 초록 요약, 추천 이유, 관련도 1~5 | `candidate` 저장(같은 주소·제목은 하나로) |
+| `propose_experiment` | 제목, 가설, 방법 단계, 돌릴 명령, 볼 지표 이름, 예상 시간(분) | `experiment` 를 `PLANNED` 로, `plan.md` 쓰기 |
+| `record_experiment_result` | 실험 id, 상태(성공/실패), 지표(이름·값·단위), 만든 파일(폴더 안 상대 경로), 결론 | `experiment` 갱신 |
+| `record_finding` | 한 줄 발견, 출처 종류(논문/실험/대화), 출처 id | `finding` 저장 |
+| `add_todo` / `set_stage` | 할 일 / 단계(주제·문헌 조사·가설·설계·실험·분석·작성) | `todo` / 프로젝트 단계 |
+
+- 도구는 입력을 검사하고(zod), 잘못된 입력이면 이유를 돌려줘 Claude 가 고쳐 다시 부르게 한다.
+- 도구가 받는 경로는 프로젝트 폴더 안이어야 한다(`real-path` 로 확인).
+
+### 5.3 작업 종류와 권한
+
+| 작업 | 시작 | 도구 | 권한 |
+|---|---|---|---|
+| `OVERVIEW` 개요 초안 | 등록 직후(선택) | 읽기, `RESEARCH.md` 쓰기, `set_stage`·`add_todo` | `dontAsk`, 셸 없음 |
+| `ANALYZE` 논문 분석 | PDF 를 넣으면 자동, 논문마다 1개 | 읽기, `save_paper_analysis`, `record_finding` | `dontAsk` |
+| `COMPARE` 내 연구와 비교 | 버튼 | 읽기, `save_comparison`, `save_positioning`, `record_finding` | `dontAsk` |
+| `SEARCH` 문헌 검색 | 버튼(키워드 선택) | 웹 검색·읽기, 읽기, `add_candidate` | `dontAsk` |
+| `CHAT` 대화 | 대화 입력 | 읽기, `RESEARCH.md` 쓰기, 웹 검색·읽기, 위 기록 도구 전부, `propose_experiment` | `dontAsk`, 셸 없음, 세션 이어 쓰기 |
+| `EXP_PLAN` 실험 계획 | 「새 실험」/대화의 제안/피드백 | 읽기, `propose_experiment` | `dontAsk` |
+| `EXP_RUN` 실험 실행 | 사람이 계획을 승인 | 편집, 셸, `record_experiment_result`, `record_finding` | `acceptEdits` + 샌드박스 |
+| `STATUS` 현황 정리 | 버튼 | 읽기, `set_stage`, `add_todo`, `record_finding` | `dontAsk` |
+
+- **셸은 `EXP_RUN` 에서만 연다.** 그래서 명령 실행은 모두 실험 화면에 남는다.
+- **`EXP_RUN` 밖의 파일 쓰기는 `RESEARCH.md` 하나뿐이다.** `dontAsk` 에 `Edit`·`Write` 를 그 파일 경로 규칙으로만 허용한다
+  (경로 규칙의 정확한 꼴은 구현 때 실측하고 시험으로 고정한다). 노트·bib·`plan.md` 는 서버가 기록에서 만든다.
+- `EXP_RUN` 샌드박스: 쓰기는 프로젝트 폴더 안, 네트워크는 허용 도메인만. 기본 허용 목록(프로젝트 설정에서 고친다):
+  `pypi.org`, `files.pythonhosted.org`, `github.com`, `objects.githubusercontent.com`, `huggingface.co`, `cdn-lfs.huggingface.co`,
+  `arxiv.org`. 정확한 SDK 설정 칸 이름은 구현 때 SDK 타입 선언에서 확인한다. `autoAllowBashIfSandboxed: true`.
+- Windows 에서는 `EXP_RUN` 을 막고 화면에 이유를 보인다(샌드박스 없음). 나머지 작업은 Windows 에서도 돈다.
+- 상한: `EXP_RUN` 2시간, `CHAT` 30분, 나머지 20분. 무응답 상한 10분.
+- 모든 작업의 시스템 프롬프트 덧붙임에 「연구 개요 요약, 참고 문헌 목록(키·제목·분석 여부), 최근 발견 5개, 열린 할 일」을 넣는다.
+  긴 글 대신 기록 도구를 쓰라는 안내와, 답은 짧게(5줄 이내) 하라는 안내를 넣는다.
+- 세션: `CHAT` 은 프로젝트마다 하나를 이어 쓴다. `EXP_PLAN`→`EXP_RUN`(→ 피드백 재계획)은 실험마다 하나를 이어 쓴다. 나머지는 새 세션.
+
+### 5.4 서버 기능
+
+- 프로젝트 등록: 폴더 경로(있는 디렉터리여야 함, 실제 경로로 저장, 같은 폴더 중복 등록 거부), 이름. 폴더가 없어지면 목록에 「폴더 없음」.
+- PDF 올리기: 확장자 `.pdf` 와 `%PDF` 머리 확인, 최대 100MB, 파일 이름 정리(경로 문자 제거, 겹치면 번호), `references/` 에 저장 →
+  `reference` 생성 → `ANALYZE` 작업 접수.
+- 후보 「추가」: PDF 주소가 있으면 서버가 내려받는다. `http`·`https` 만, 사설·루프백 주소 금지, 리다이렉트 5회, 최대 100MB,
+  `%PDF` 머리 확인, 상한 60초(`deadline`). 받으면 PDF 올리기와 같은 흐름. 없거나 실패하면 「링크만」 참고 문헌으로 넣고 이유를 보인다.
+- `references.bib` 와 노트 md 는 기록에서 서버가 다시 만든다(Claude 가 직접 쓰지 않는다).
+- 실험 승인/피드백: `PLANNED` 실험에 승인 → `APPROVED` → `EXP_RUN` 접수. 피드백 → 같은 세션으로 `EXP_PLAN` 재접수.
+  상태: `PLANNED` → `APPROVED` → `RUNNING` → `DONE`/`FAILED`, 중단은 `ABORTED`.
+- 실험 상세의 「실행한 명령」은 그 실험 `EXP_RUN` 작업의 `job_event` 중 Bash 호출·결과(명령, 출력 끝 20줄, 걸린 시간)다.
+- 만든 파일 미리보기: 실험 폴더 안의 그림(`png`·`jpg`·`svg`)은 이미지로, `csv` 는 앞 50행 표로, 그 밖은 이름·크기만.
+  파일 내려주기는 프로젝트 폴더 안인지 실제 경로로 확인한다.
+- 실시간: SSE 하나(`/api/events`)로 작업 상태·활동·기록 변경을 보낸다.
+
+### 5.5 화면 (React, 한 문서 안 탭)
+
+- 상단: 프로젝트 고르기, 작업 줄 단추(도는 것·줄 선 것 수, 누르면 줄과 실시간 활동 서랍).
+- **① 현황**: 연구 질문 한 줄 / 단계 진행 바 / 숫자 타일(참고 문헌 분석 완료·전체, 검색 후보, 실험 완료·실패·진행, 발견) /
+  핵심 발견 카드(누르면 출처로) / 다음 할 일(체크, 직접 추가) / 실험 지표 차트(지표 하나 골라 실험별 막대·선) /
+  최근 활동 타임라인(작업마다 한 줄) / 「현황 정리」 단추.
+- **② 문헌**: 「서재」 표(논문마다 한 줄: 제목·연도·방법·데이터·주요 결과·한계·분석 상태, 줄을 펼치면 노트) /
+  「내 연구와 비교」(관련도 막대, 관계 칩, 같은 점·다른 점 표, 차별점·공백 카드, 「비교하기」 단추) /
+  「검색」(키워드 입력, 후보 카드: 제목·연도·출처·추천 이유·관련도, 「추가」·「무시」).
+- **③ 실험**: 목록(카드: 번호·제목·상태·가설·주요 지표·걸린 시간) + 지표 비교 차트 / 상세(계획, 승인·피드백, 실행한 명령 타임라인,
+  만든 파일 미리보기, 지표 표, 결론) / 「새 실험」.
+- **④ 대화**: 대화 목록과 입력, 답 아래 「이번에 남긴 기록」 칩(발견 2, 할 일 1 …), 실시간 활동 접기.
+- `RESEARCH.md` 보기·고치기는 현황의 연구 질문 옆 「개요」 단추.
+- 원칙: 긴 글은 접어 두고, 기록이 생기면 해당 카드에 잠깐 표시가 난다.
+
+### 5.6 데이터 (SQLite, drizzle)
+
+`project`(id, name, root, stage, question, positioning JSON, created_at), `reference`(id, project_id, key, file, title, authors,
+year, venue, url, analysis JSON, bibtex, status `NEW`·`ANALYZING`·`DONE`·`FAILED`·`LINK_ONLY`, added_by `USER`·`SEARCH`, created_at),
+`candidate`(…, state `PENDING`·`ADDED`·`DISMISSED`), `comparison`(reference_id 당 하나), `experiment`(id, project_id, no, slug, title,
+hypothesis, plan JSON, status, session_id, metrics JSON, artifacts JSON, conclusion, created/started/finished), `finding`,
+`todo`(id, project_id, text, done, origin `CLAUDE`·`USER`), core `job`·`job_event`, `setting`(키-값).
+
+### 5.7 연구 완료 조건
+
+- [ ] 5.2 의 도구 9개가 있고, 도구마다 입력 검사와 서버 동작 시험이 있다.
+- [ ] 5.3 의 작업 8종이 표의 도구·권한·상한·세션 규칙대로 실행기에 요청한다(가짜 실행기로 요청 내용 시험).
+- [ ] 셸은 `EXP_RUN` 에만 있고, `EXP_RUN` 은 샌드박스 설정을 넘긴다. Windows 에서는 접수하지 않는다(시험).
+- [ ] 5.4 의 서버 기능마다 시험이 있다: 등록, PDF 검사, 이름 정리, 후보 내려받기 거부 조건(사설 주소·크기·형식), 링크만,
+      bib/노트 다시 쓰기, 실험 상태 전이, 명령 타임라인 추출, 파일 미리보기와 폴더 밖 거부, SSE.
+- [ ] 5.5 의 화면 네 개와 상단 작업 줄이 있고 실제 API 를 쓴다. 화면 앱 `typecheck`·`build` 통과.
+- [ ] `bun run research:smoke` 가 실제 Claude(haiku)로 작은 PDF 하나를 분석하고(`save_paper_analysis` 호출 확인),
+      macOS 에서 작은 실험 하나를 계획·승인·실행한다(`record_experiment_result` 호출 확인). 한 번 돌려 통과했다.
+- [ ] README(실행 법, 화면 설명, 권한·샌드박스 설명), CLAUDE.md, `.env.example`, `.gitignore`, CI(Ubuntu: 서버 시험·typecheck, 화면 typecheck·build) 통과.
+
+## 6. video-agent 초기 모델
+
+### 6.1 개념
+
+- **프로젝트** = 홈 아래 `projects/<id>/` 폴더:
+  - `materials/`: 자료(PDF, PPTX, PNG·JPG·WEBP). PPTX 는 올릴 때 슬라이드 글과 발표자 노트를 뽑아 `<파일>.pptx.md` 로 함께 둔다
+    (Claude Code 가 PPTX 를 직접 읽지 못한다). 옛 `.ppt` 는 받지 않고 「PPTX 로 저장해 올려 달라」고 안내한다.
+  - `briefs/`: 설명(TXT, MD). 화면에서 바로 쓸 수도 있다.
+  - `outputs/`: 단계 문서. 서버가 기록에서 `plan.v<판>.md`, `script.v<판>.md`, `scenes.v<판>.md` 를 만든다.
+- **단계**: 자료 분석 → 기획 → 대본 → 장면 목록 → 완료. 기획부터는 단계마다 사람이 검토한다(승인/피드백).
+- **기록**: 연구와 같다. Claude 는 파일을 쓰지 않고 맞춤 도구(앱 안 MCP 서버 `video`)로 기록만 남긴다.
+
+### 6.2 맞춤 도구 (`mcp__video__*`)
+
+| 도구 | 입력 | 서버가 하는 일 |
+|---|---|---|
+| `save_material_notes` | 자료 id, 요약, 핵심 포인트 목록, 쓸 만한 곳 목록(쪽/슬라이드 번호, 메모) | `asset.analysis` 저장 |
+| `save_plan` | 제목, 대상 시청자, 목표, 길이(초), 말투, 핵심 메시지 목록, 구성(이름·초·요약·쓸 자료 참조) | 새 판 `stage_output`(기획) |
+| `save_script` | 구성마다(id, 이름, 초, 내레이션, 화면 글) | 새 판(대본), 읽는 시간 계산 |
+| `save_scenes` | 장면마다(번호, 초, 화면 설명, 내레이션 발췌, 자료 출처(자료 id·쪽/슬라이드), 촬영/화면 종류, 메모) | 새 판(장면) |
+| `ask_question` | 질문, 묻는 이유 | 「확인할 것」 카드. 사람이 답하면 다음 실행에 실린다 |
+
+### 6.3 작업과 권한
+
+| 작업 | 시작 | 도구 | 권한 |
+|---|---|---|---|
+| `MATERIAL` 자료 분석 | 자료를 올리면 자동, 자료마다 1개 | 읽기, `save_material_notes` | `dontAsk` |
+| `PLAN` 기획 | 「기획 시작」(자료 분석이 모두 끝나야) | 읽기, 웹 검색·읽기, `save_plan`, `ask_question` | `dontAsk` |
+| `SCRIPT` 대본 | 기획 승인 | 읽기, `save_script`, `ask_question` | `dontAsk` |
+| `SCENES` 장면 | 대본 승인 | 읽기, `save_scenes`, `ask_question` | `dontAsk` |
+| `REVISE` 다시 하기 | 피드백 | 그 단계와 같음 | 같음, 단계 세션을 이어 쓴다 |
+
+- 셸·파일 쓰기 도구는 없다. 읽기는 프로젝트 폴더를 작업 디렉터리로 한다.
+- 세션: 기획·대본·장면은 프로젝트마다 하나를 이어 쓴다(앞 단계 맥락 유지). 자료 분석은 자료마다 새 세션.
+- 시스템 프롬프트 덧붙임: 설명 전문, 자료 목록과 분석 요약, 승인된 앞 단계 기록, 답한 질문, 그 단계의 피드백(항목별 코멘트 포함).
+- 상한: 단계 30분, 자료 분석 20분, 무응답 10분.
+
+### 6.4 서버 기능
+
+- 올리기: 자료는 `.pdf`(`%PDF` 머리), `.pptx`(zip 머리와 `ppt/slides/` 확인), 이미지(머리 확인), 최대 200MB.
+  설명은 `.txt`·`.md`(UTF-8), 최대 1MB. 파일 이름 정리와 겹침 번호는 연구와 같다.
+- PPTX 글 뽑기: zip 풀기(`fflate`), `ppt/slides/slide<N>.xml` 의 `<a:t>` 글을 슬라이드 번호 순으로, 발표자 노트
+  (`ppt/notesSlides/`)도 함께. 결과 `## 슬라이드 N` 마크다운. 슬라이드 수를 `asset.pages` 에 둔다. 깨진 파일은 거부한다.
+- 단계 전이: 기획/대본/장면마다 판(`version`)이 쌓인다. 상태 `DRAFT` → `APPROVED`(다음 단계 작업 접수) 또는 피드백 →
+  `REVISE` 접수, 새 판 `DRAFT`, 앞 판 `SUPERSEDED`. 앞 단계를 다시 고치면 뒤 단계 판은 `STALE` 로 표시하고 다시 만들게 한다.
+- 피드백: 전체 글 + 항목별 코멘트(구성 id, 장면 번호). 질문 답은 `question.answer`.
+- 단계 md 는 기록에서 서버가 만든다. 대본 읽는 시간은 한국어 초당 7자로 계산하고, 구성의 초를 넘으면 표시한다.
+- 실시간: 연구와 같은 SSE.
+
+### 6.5 화면
+
+- **① 프로젝트 보드**: 프로젝트 카드(이름, 단계 진행, 「검토 대기」 표시, 열린 질문 수).
+- **② 자료**: 올리기 영역, 자료 카드(종류 아이콘, 이름, 쪽/슬라이드 수, 분석 상태, 요약, 핵심 포인트 칩), 설명 목록과 편집기.
+- **③ 기획**: 대상·목표·길이·말투 칩, 핵심 메시지 카드, 구성 타임라인 막대(초 비율), 쓸 자료 링크.
+- **④ 대본**: 구성마다 한 줄 표(이름, 초, 내레이션, 화면 글, 읽는 시간, 넘침 표시), 총 길이.
+- **⑤ 장면**: 스토리보드 격자(장면 카드: 번호, 초, 화면 설명, 내레이션 발췌, 자료 출처), 전체 타임라인 막대.
+- 단계 화면 공통 검토 막대: 판 고르기, 상태, 「승인」, 「피드백」(전체 글 + 카드마다 코멘트), 「확인할 것」 질문 카드와 답 입력,
+  판 사이 바뀐 항목 표시(추가·삭제·변경 수).
+- 상단 작업 줄과 실시간 활동 서랍은 연구와 같다.
+
+### 6.6 데이터
+
+`project`(id, name, folder, stage, created_at), `asset`(id, project_id, kind `MATERIAL`·`BRIEF`, file, mime, pages, extracted_file,
+status `NEW`·`ANALYZING`·`DONE`·`FAILED`, analysis JSON, created_at), `stage_output`(id, project_id, stage `PLAN`·`SCRIPT`·`SCENES`,
+version, data JSON, status `DRAFT`·`APPROVED`·`SUPERSEDED`·`STALE`, feedback JSON, job_id, created_at), `question`(id, project_id,
+stage, text, why, answer, status `OPEN`·`ANSWERED`), core `job`·`job_event`, `setting`.
+
+### 6.7 영상 완료 조건
+
+- [ ] 6.2 의 도구 5개와 입력 검사·서버 동작 시험.
+- [ ] 6.3 의 작업 5종이 표대로 실행기에 요청한다(가짜 실행기 시험). 셸·쓰기 도구가 없다.
+- [ ] 6.4: 올리기 검사(형식·머리·크기·옛 `.ppt` 거부), PPTX 글 뽑기(시험에서 만든 PPTX, 노트 포함, 깨진 파일), 단계 전이 전부
+      (승인, 피드백→새 판, 앞 판 `SUPERSEDED`, 앞 단계 재수정 시 `STALE`), 자료 분석이 끝나기 전 기획 거부, 읽는 시간, md 생성, SSE.
+- [ ] 6.5 의 화면 다섯과 검토 막대, 작업 줄. 화면 앱 `typecheck`·`build` 통과.
+- [ ] `bun run video:smoke` 가 실제 Claude(haiku)로 작은 PDF·PPTX·설명으로 자료 분석과 기획 1판을 만든다(도구 호출 확인). 한 번 통과.
+- [ ] README, CLAUDE.md, `.env.example`, `.gitignore`, CI(Ubuntu) 통과.
+
+## 7. 공통 규칙 (세 제품 저장소)
+
+- 저장소 구성은 dev 와 같다: `server/`(Bun·Hono·SQLite), `web/`(React·Vite, 빌드 결과는 `server/static/app`), 루트 `README.md`,
+  `CLAUDE.md`, `.env.example`, `.gitignore`(`.env`, `*.db`, `*.db-*`, `logs/`, `projects/`, `server/static/app`, `node_modules/`, `.idea/`, `.vscode/`).
+- 서버는 127.0.0.1 에만 붙는다(core `listen`). 접근 보호는 core `access-control`. 홈은 `bun run dev` 를 돌린 폴더(`server/`).
+- `.env` 자동 읽기를 끈다(`--no-env-file`, core `readEnvFile`). 처음 기동 때 `.env` 틀을 만든다(600 권한). 필수 설정에 기본값 없는 자리를 두지 않는다.
+- 자식 프로세스 환경은 core `cleanEnv()`. 타이머 `unref` 금지(core 문서). 서버는 core `listen` 으로만 띄운다.
+- 시험: `bun test`. 서비스는 메모리 DB 와 core 가짜 SDK(`fake-claude`)로 돌린다. 실제 Claude 를 쓰는 smoke 는 CI 에 넣지 않는다.
+- 코드: TypeScript strict, 2칸 들여쓰기, 작은따옴표, 주석·메시지·문서는 한국어, 식별자는 영어. 파일 하나 400줄 안팎을 넘기면 나눈다.
+- Git: 브랜치 `feature/<요약>`(영문), 커밋·PR 은 한국어 Conventional Commits. 커밋에 `Co-Authored-By` 를 붙이지 않는다.
+  `main` 에 직접 푸시하지 않는다. PR 로 올린다. 병합은 검수 뒤 오케스트레이터가 `gh pr merge --merge` 로 한다.
+
+## 8. 진행 순서, 팀, 검수
+
+1. core v0.1: 구현 → 검수 에이전트(diff 를 처음부터 + 3.4 완료 조건) → 반영 → CI → 병합 → 공개 전환 → `v0.1.0` 태그.
+2. 동시에 셋: dev 이전 / research-agent / video-agent. 각자 PR.
+3. 저장소마다 따로 검수 에이전트: diff 를 처음부터 읽고, 이 문서의 해당 완료 조건을 한 줄씩 대조해 「충족/누락/의심」 표를 낸다.
+   dev 는 `/code-review` 도 돌린다. 지적은 구현 에이전트가 반영하고, 검수 에이전트가 다시 본다.
+4. 병합, 보드 항목 정리, 메모 갱신.
+
+## 9. 이번에 하지 않는 것
+
+- dev 엔진을 core 실행기로 옮기기(개발 보드 항목), 화면 공통 부품 패키지, 실행 파일 배포(연구·영상), 메신저·모바일 연동.
+- 연구: 몇 시간짜리 학습의 백그라운드 추적, Windows 실험 실행, 명령마다 묻는 「확인 후 실행」, 논문 작성, 인용 그래프, Zotero.
+- 영상: 음성(TTS)·영상 생성·편집·업로드, 옛 `.ppt`, DOCX.
