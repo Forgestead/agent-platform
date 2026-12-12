@@ -275,6 +275,8 @@ details.csv > summary { font-weight: 500; }
 
 /* ---------- ④ 대화 ---------- */
 .chat { max-width: 960px; min-height: calc(100vh - 61px); padding-bottom: 0; }
+/* 대화가 길어져도 제목 줄(「새 대화」)이 상단바 아래에 붙어 있게 */
+.chat > .screen-h { position: sticky; top: 61px; z-index: 6; background: var(--bg); padding: 8px 0; margin-top: -8px; }
 .turns { display: flex; flex-direction: column; gap: 18px; flex: 1; }
 .turn { display: flex; flex-direction: column; gap: 8px; border-radius: 14px; padding: 4px; }
 .turn .q { display: flex; justify-content: flex-end; }
