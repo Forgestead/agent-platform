@@ -119,3 +119,19 @@ export const OLD_PPT_BYTES = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1,
 export function utf8(text: string): Uint8Array {
   return new TextEncoder().encode(text);
 }
+
+/** 시험용 기획 기록(구성 둘: intro, body). 자료 id 는 넘겨준 것을 쓴다. */
+export function samplePlan(assetId: number | null = null, title = '영상 기획'): import('../../src/api/stage-data.ts').PlanData {
+  return {
+    title,
+    audience: '개발자',
+    goal: '써 보게 한다',
+    durationSec: 60,
+    tone: '친근',
+    keyMessages: ['빠르다', '쉽다'],
+    sections: [
+      { id: 'intro', name: '도입', seconds: 15, summary: '인사', materials: assetId === null ? [] : [{ assetId, page: 1 }] },
+      { id: 'body', name: '본론', seconds: 45, summary: '설명', materials: [] },
+    ],
+  };
+}

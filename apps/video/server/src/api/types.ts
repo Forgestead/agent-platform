@@ -1,0 +1,190 @@
+/**
+ * API 응답 타입 — 서버와 화면(`web/`)이 함께 쓴다. 이 폴더의 파일은 `./stage-data.ts` 말고는 아무것도 가져오지 않는다.
+ * 시각은 모두 밀리초(UTC) 숫자다.
+ */
+import type {
+  AssetKind,
+  AssetStatus,
+  Feedback,
+  JobKind,
+  MaterialNotes,
+  OutputStatus,
+  ProjectStage,
+  QuestionStatus,
+  StageData,
+  StageName,
+  VersionDiff,
+} from './stage-data.ts';
+
+/** 실패 응답: `{ ok: false, result: '이유' }`(HTTP 400·403·404·409·413·500). */
+export interface ErrorBody {
+  readonly ok: false;
+  readonly result: string;
+}
+
+export interface SystemStatus {
+  readonly version: string;
+  readonly home: string;
+  readonly model: string | null;
+  readonly queue: QueueView;
+}
+
+export interface ProjectSummary {
+  readonly id: number;
+  readonly name: string;
+  readonly stage: ProjectStage;
+  readonly createdAt: number;
+  /** 프로젝트 폴더가 없어졌다. */
+  readonly folderMissing: boolean;
+  readonly materials: { readonly total: number; readonly done: number; readonly analyzing: number; readonly failed: number };
+  readonly briefs: number;
+  /** 사람의 검토를 기다리는 판이 있다(현재 판이 DRAFT). */
+  readonly reviewPending: boolean;
+  readonly openQuestions: number;
+  /** 단계마다 현재 판의 판 번호와 상태(없으면 null). */
+  readonly stages: Readonly<Record<StageName, { readonly version: number; readonly status: OutputStatus } | null>>;
+  /** 줄에 있거나 도는 작업 중 가장 앞의 것. */
+  readonly activeJob: { readonly id: number; readonly kind: JobKind; readonly status: 'QUEUED' | 'RUNNING' } | null;
+}
+
+export interface AssetView {
+  readonly id: number;
+  readonly projectId: number;
+  readonly kind: AssetKind;
+  readonly file: string;
+  /** 프로젝트 폴더 기준 경로(`materials/a.pdf`, `briefs/설명.md`). */
+  readonly path: string;
+  readonly mime: string;
+  readonly pages: number | null;
+  readonly extractedFile: string | null;
+  readonly status: AssetStatus;
+  readonly analysis: MaterialNotes | null;
+  readonly error: string | null;
+  readonly jobId: number | null;
+  readonly size: number | null;
+  readonly createdAt: number;
+}
+
+/** 설명 하나(편집기용 글 포함). */
+export interface BriefView extends AssetView {
+  readonly text: string;
+}
+
+export interface QuestionView {
+  readonly id: number;
+  readonly stage: StageName;
+  readonly text: string;
+  readonly why: string;
+  readonly answer: string | null;
+  readonly status: QuestionStatus;
+  readonly jobId: number | null;
+  readonly createdAt: number;
+  readonly answeredAt: number | null;
+}
+
+export interface VersionView {
+  readonly id: number;
+  readonly stage: StageName;
+  readonly version: number;
+  readonly status: OutputStatus;
+  readonly data: StageData;
+  readonly feedback: Feedback | null;
+  readonly jobId: number | null;
+  readonly createdAt: number;
+  /** 바로 앞 판과 비교. */
+  readonly diff: VersionDiff;
+  /** 서버가 만든 단계 문서(프로젝트 폴더 기준). */
+  readonly markdownPath: string;
+}
+
+/** 단계 화면 하나(기획·대본·장면)에 필요한 것. */
+export interface StageView {
+  readonly projectId: number;
+  readonly stage: StageName;
+  /** 새 판부터. */
+  readonly versions: readonly VersionView[];
+  /** 현재 판 id(SUPERSEDED 가 아닌 가장 높은 판). */
+  readonly currentId: number | null;
+  /** 이 단계의 질문(열린 것 먼저). */
+  readonly questions: readonly QuestionView[];
+  /** 앞 단계의 승인된 판(대본·장면 화면이 구성 이름·목표 길이를 보여 준다). */
+  readonly upstream: { readonly plan: VersionView | null; readonly script: VersionView | null };
+  /** 승인·피드백·실행을 지금 할 수 있는가, 못 하면 이유. */
+  readonly actions: {
+    readonly approve: string | null;
+    readonly feedback: string | null;
+    readonly run: string | null;
+  };
+  /** 이 단계의 작업 중 줄에 있거나 도는 것. */
+  readonly activeJob: JobView | null;
+  /** 이 단계의 마지막 작업(끝난 것 포함). 실패 이유를 보여 준다. */
+  readonly lastJob: JobView | null;
+}
+
+export interface ProjectDetail {
+  readonly project: ProjectSummary;
+  readonly materials: readonly AssetView[];
+  readonly briefs: readonly AssetView[];
+  /** 기획을 시작할 수 없으면 이유(null 이면 시작할 수 있다). */
+  readonly planBlocked: string | null;
+}
+
+export type JobStatusName = 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED' | 'ABORTED';
+
+export interface JobView {
+  readonly id: number;
+  readonly projectId: number;
+  readonly kind: JobKind;
+  readonly title: string;
+  readonly status: JobStatusName;
+  readonly error: string | null;
+  readonly result: unknown;
+  readonly createdAt: number;
+  readonly startedAt: number | null;
+  readonly finishedAt: number | null;
+  readonly tokens: { readonly input: number; readonly output: number; readonly cacheRead: number; readonly cacheCreate: number };
+  readonly costUsd: number | null;
+}
+
+export type JobEventKindName = 'TOOL' | 'TOOL_RESULT' | 'TEXT' | 'ERROR' | 'INFO';
+
+export interface JobEventView {
+  readonly id: number;
+  readonly jobId: number;
+  readonly at: number;
+  readonly kind: JobEventKindName;
+  readonly message: string;
+  readonly detail: string | null;
+  readonly toolUseId: string | null;
+}
+
+export interface QueueView {
+  readonly running: number | null;
+  readonly queued: number;
+  readonly pausedUntil: number | null;
+  readonly pauseReason: string | null;
+}
+
+export type RecordWhat = 'project' | 'asset' | 'stage' | 'question';
+
+/** 기록 변경 알림(SSE `record`). */
+export interface RecordChange {
+  readonly projectId: number;
+  readonly what: RecordWhat;
+  readonly stage?: StageName;
+  /** 바뀐 행의 id(판·자료·질문). */
+  readonly id?: number;
+}
+
+/**
+ * SSE(`/api/events`) 메시지. 이벤트 이름은 `type` 과 같다.
+ * - `job`: 작업 상태·토큰이 바뀌었다
+ * - `activity`: 작업 활동 이벤트 하나
+ * - `queue`: 줄 상태(멈춤·재개)
+ * - `record`: 기록이 바뀌었다
+ */
+export type ServerEvent =
+  | { readonly type: 'job'; readonly job: JobView }
+  | { readonly type: 'activity'; readonly event: JobEventView }
+  | { readonly type: 'queue'; readonly status: QueueView }
+  | { readonly type: 'record'; readonly change: RecordChange };
