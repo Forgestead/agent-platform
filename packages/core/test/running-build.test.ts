@@ -28,7 +28,8 @@ test('실행 파일 안의 가상 폴더를 알아보고, 이 프로세스(소�
   expect(isCompiled('/$bunfs/root')).toBe(true);
   expect(isCompiled('B:\\~BUN\\root')).toBe(true);
   expect(isCompiled('/Users/me/server/src/platform')).toBe(false);
-  const p = thisProgram();
+  // 이 저장소의 src 를 넘긴다(소스 폴더는 필수 인자)
+  const p = thisProgram(join(import.meta.dir, '..', 'src'));
   expect(p.startedAt).toBeLessThanOrEqual(Date.now());
   expect(p.startedAt).toBeGreaterThan(Date.now() - 3_600_000);
   expect(p.builtAt()).toBeGreaterThan(0);

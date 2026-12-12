@@ -1,5 +1,5 @@
 import { readdirSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 
 /** 지금 도는 프로그램(다시 띄워야 반영되는 새 빌드가 있는지 볼 때 쓴다). */
 export interface RunningProgram {
@@ -25,10 +25,10 @@ export const SOURCE_EXTENSIONS: readonly string[] = ['.ts', '.sql', '.template',
  *   새 파일(받은 시각이 그대로 — 띄운 시각보다 앞설 수 있다)을 놓친다.
  * - 소스(`bun run src/main.ts`)로 돌면 `server/src` 의 코드·글로 불러오는 파일 중 가장 늦게 고친 것이 띄운 뒤인지 본다.
  *
- * `sourceDir` 은 소스 실행에서 볼 폴더다. 기본값은 이 파일 기준의 `src`(core 를 소스로 돌릴 때의 core `src`)라,
- * 제품은 자기 `server/src` 를 넘긴다(예: `thisProgram(resolve(import.meta.dir, '..'))`).
+ * `sourceDir` 은 소스 실행에서 볼 폴더로, 제품의 `server/src` 를 넘긴다(필수 — core 안의 기본값으로는 제품 소스의 변경을
+ * 볼 수 없다). 예: `server/src/maintain/service.ts` 에서 부르면 `thisProgram(resolve(import.meta.dir, '..'))`.
  */
-export function thisProgram(sourceDir: string = resolve(import.meta.dir, '..')): RunningProgram {
+export function thisProgram(sourceDir: string): RunningProgram {
   const startedAt = Math.round(performance.timeOrigin);
   if (isCompiled()) {
     const first = fileId(process.execPath);
