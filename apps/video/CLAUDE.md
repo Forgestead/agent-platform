@@ -43,6 +43,8 @@ cd web && bun run typecheck && bun test && bun run build   # 화면 앱(빌드 �
   서버가 기록에서 만든다(`src/stage/markdown.ts`).
 - 작업 종류별 도구, 권한, 상한, 세션은 `src/jobs/requests.ts` 한 곳에서 정한다. 금지 목록(Bash, Edit, Write,
   NotebookEdit, MultiEdit)과 `dontAsk` 를 빼지 않는다. `test/job-requests.test.ts` 가 이를 확인한다.
+- 읽기 도구는 이름(`Read`)이 아니라 경로 규칙(`Read(./**)`, `READ_RULES`)으로 허용한다. 이름만 주면 `dontAsk` 에서도
+  프로젝트 폴더 밖이 읽힌다(Claude Code 2.1.346 실측). 규칙을 바꾸면 `bun run video:smoke` 의 「읽기 범위」를 본다.
 - 맞춤 도구의 입력 검사는 서버가 한다(자료 소속, 쪽 번호, 겹치는 id, 승인된 앞 단계의 구성). 검사에 걸리면 도구
   결과의 `isError` 로 Claude 에게 이유를 돌려준다. 던지지 않는다.
 - 단계 전이(실행, 승인, 피드백, 낡음)는 `src/stage/machine.ts` 의 순수 함수가 정한다. 서비스와 화면은 그 결과

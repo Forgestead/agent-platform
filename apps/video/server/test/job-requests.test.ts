@@ -6,7 +6,7 @@ import { AgentError } from '@forgestead/agent-core/claude/types.ts';
 import { DEFAULT_DISALLOWED_TOOLS } from '@forgestead/agent-core/claude/denied-tools.ts';
 import type { FakeTools } from '@forgestead/agent-core/testing/fake-claude.ts';
 
-import { IDLE_TIMEOUT_MS, READ_TOOLS, WEB_TOOLS, WRITE_TOOLS, specFor } from '../src/jobs/requests.ts';
+import { IDLE_TIMEOUT_MS, READ_RULES, WEB_TOOLS, WRITE_TOOLS, specFor } from '../src/jobs/requests.ts';
 import { type Harness, harness } from './support/harness.ts';
 import { buildPptx, samplePlan, tinyPdf, utf8 } from './support/fixtures.ts';
 
@@ -67,7 +67,7 @@ describe('작업 종류별 실행기 요청(설계 6.3 표)', () => {
     expect(reqs).toHaveLength(2);
     for (const req of reqs) {
       expect(req.permissionMode).toBe('dontAsk');
-      expect([...req.allowedTools]).toEqual([...READ_TOOLS, 'mcp__video__save_material_notes']);
+      expect([...req.allowedTools]).toEqual([...READ_RULES, 'mcp__video__save_material_notes']);
       expect(req.timeoutMs).toBe(20 * 60_000);
       expect(req.idleTimeoutMs).toBe(10 * 60_000);
       expect(req.resumeSessionId ?? null).toBeNull();
@@ -85,7 +85,7 @@ describe('작업 종류별 실행기 요청(설계 6.3 표)', () => {
     h.stages.run(projectId, 'PLAN');
     await h.queue.idle();
     const [req] = requestsOf('mcp__video__save_plan');
-    expect([...req!.allowedTools]).toEqual([...READ_TOOLS, ...WEB_TOOLS, 'mcp__video__save_plan', 'mcp__video__ask_question']);
+    expect([...req!.allowedTools]).toEqual([...READ_RULES, ...WEB_TOOLS, 'mcp__video__save_plan', 'mcp__video__ask_question']);
     expect(req!.permissionMode).toBe('dontAsk');
     expect(req!.timeoutMs).toBe(30 * 60_000);
     expect(req!.idleTimeoutMs).toBe(IDLE_TIMEOUT_MS);
@@ -103,8 +103,8 @@ describe('작업 종류별 실행기 요청(설계 6.3 표)', () => {
     await h.queue.idle();
     const [script] = requestsOf('mcp__video__save_script');
     const [scenes] = requestsOf('mcp__video__save_scenes');
-    expect([...script!.allowedTools]).toEqual([...READ_TOOLS, 'mcp__video__save_script', 'mcp__video__ask_question']);
-    expect([...scenes!.allowedTools]).toEqual([...READ_TOOLS, 'mcp__video__save_scenes', 'mcp__video__ask_question']);
+    expect([...script!.allowedTools]).toEqual([...READ_RULES, 'mcp__video__save_script', 'mcp__video__ask_question']);
+    expect([...scenes!.allowedTools]).toEqual([...READ_RULES, 'mcp__video__save_scenes', 'mcp__video__ask_question']);
     expect(script!.resumeSessionId).toBe('stage-session');
     expect(scenes!.resumeSessionId).toBe('stage-session');
     expect(script!.timeoutMs).toBe(30 * 60_000);
@@ -143,6 +143,24 @@ describe('작업 종류별 실행기 요청(설계 6.3 표)', () => {
       expect(req.sandbox ?? null).toBeNull();
     }
     expect(DEFAULT_DISALLOWED_TOOLS).toContain('PowerShell');
+  });
+
+  test('읽기는 프로젝트 폴더 안으로만: 읽기 도구는 이름만이 아니라 ./** 경로 규칙으로 허용한다', async () => {
+    const projectId = await analyzed();
+    h.stages.run(projectId, 'PLAN');
+    await h.queue.idle();
+    expect(READ_RULES).toEqual(['Read(./**)', 'Glob(./**)', 'Grep(./**)']);
+    expect(h.runner.requests.length).toBeGreaterThanOrEqual(3);
+    for (const req of h.runner.requests) {
+      // 이름만 적은 읽기 도구는 어느 경로든 읽힌다(실측) — 어느 요청에도 없어야 한다
+      for (const reader of ['Read', 'Glob', 'Grep']) {
+        expect(req.allowedTools).not.toContain(reader);
+        expect(req.allowedTools.filter((t) => t.startsWith(`${reader}(`))).toEqual([`${reader}(./**)`]);
+      }
+      // 규칙의 ./ 는 작업 디렉터리 기준 — 작업 디렉터리가 프로젝트 폴더여야 한다
+      expect(req.cwd).toBe(join(h.home, 'projects', String(projectId)));
+      expect(req.permissionMode).toBe('dontAsk');
+    }
   });
 
   test('spec: 다시 하기는 그 단계의 표를 따른다', () => {

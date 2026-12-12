@@ -71,13 +71,16 @@ cd server && bun run demo      # 임시 홈, Claude 자리는 가짜(끝나면 �
 
 | 작업 | 도구 | 상한 |
 |------|------|------|
-| 자료 분석(자료 하나마다) | Read, Glob, Grep, `save_material_notes` | 20분 |
+| 자료 분석(자료 하나마다) | Read, Glob, Grep(프로젝트 폴더 안만), `save_material_notes` | 20분 |
 | 기획 | 위 읽기 도구, WebSearch, WebFetch, `save_plan`, `ask_question` | 30분 |
 | 대본 / 장면 | 읽기 도구, `save_script` / `save_scenes`, `ask_question` | 30분 |
 | 다시 하기(피드백) | 그 단계와 같음, 이전 세션을 이어 쓴다 | 30분 |
 
 - 권한 모드는 `dontAsk` 이고, Bash, Edit, Write, NotebookEdit, MultiEdit 는 금지 목록에 있습니다. 작업 폴더는
   그 프로젝트 폴더입니다. 10분 동안 활동이 없으면 멈춥니다.
+- 읽기 도구는 `Read(./**)`, `Glob(./**)`, `Grep(./**)` 규칙으로만 허용합니다. 프로젝트 폴더 밖(다른 프로젝트, 홈의
+  파일)을 읽으려 하면 거부됩니다. 자료 속 글이 다른 파일을 읽으라고 시켜도 밖으로 나가지 못하게 하려는 것입니다.
+  `bun run video:smoke` 가 실제 Claude 로 이를 확인합니다.
 - 맞춤 도구는 서버에서 입력을 검사합니다(자료가 이 프로젝트의 것인지, 쪽 번호, 겹치는 id, 승인된 앞 단계의 구성).
 
 ## 설정(`server/.env`)
