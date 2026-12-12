@@ -31,9 +31,14 @@
 .nav a .st.ok { background: var(--ok); opacity: 1; } .nav a .st.wait { background: var(--warn); opacity: 1; }
 .nav a .st.run { background: var(--run); opacity: 1; animation: blink 1.2s infinite; } .nav a .st.err { background: var(--err); opacity: 1; }
 .nav a.on .st { box-shadow: 0 0 0 2px var(--accent-ink); }
-.top .pname { font-weight: 700; font-size: 13.5px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.top .pname { font-weight: 700; font-size: 13.5px; max-width: 220px; min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+/* 탭은 줄어들지 않고 글자가 줄바꿈되지 않는다(좁으면 「보/드」처럼 한 글자씩 꺾였다) — 줄어드는 것은 프로젝트 이름과 작업 띠 */
+.nav { flex: none; }
+.nav a { flex: none; white-space: nowrap; }
 .pause { display: flex; align-items: center; gap: 8px; padding: 8px 24px; font-size: 12.5px; color: var(--warn); background: var(--warnbg); border-bottom: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); }
-@media (max-width: 1100px) { .nav a .k, .brand .s, .top .ver { display: none; } }
+/* 단축키 표시는 탭 다섯 개에 약 270px 를 더한다 — 노트북 폭(1280)에서는 뺀다(단축키는 그대로 돈다, 탭 title 에 있다) */
+@media (max-width: 1360px) { .nav a .k { display: none; } }
+@media (max-width: 1100px) { .brand .s, .top .ver { display: none; } }
 @media (max-width: 860px) { .brand .t, .strip { display: none; } .nav a { padding: 0 10px; } }
 
 /* ---------- 빈 화면 안내 ---------- */
