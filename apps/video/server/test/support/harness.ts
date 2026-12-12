@@ -1,0 +1,50 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import type { ClaudeRunRequest } from '@forgestead/agent-core/claude/runner.ts';
+import { type FakeReply, type FakeRunner, type FakeTools, fakeRunner } from '@forgestead/agent-core/testing/fake-claude.ts';
+
+import { type Services, createServices } from '../../src/boot/services.ts';
+import { loadConfig } from '../../src/config/config.ts';
+import { type VideoDatabase, openVideoMemoryDatabase } from '../../src/db/open.ts';
+
+export type Respond = (request: ClaudeRunRequest, tools: FakeTools) => FakeReply | void | Promise<FakeReply | void>;
+
+export interface Harness extends Services {
+  readonly home: string;
+  readonly database: VideoDatabase;
+  readonly runner: FakeRunner;
+  close(): Promise<void>;
+}
+
+export interface HarnessOptions {
+  /** 가짜 실행기의 응답(도구 호출 흉내). 없으면 아무 도구도 부르지 않고 끝난다. */
+  readonly respond?: Respond;
+  /** 작업 줄을 돌린다(기본 false: 접수만 하고 돌리지 않는다). */
+  readonly start?: boolean;
+  readonly env?: Record<string, string>;
+}
+
+/** 메모리 DB + 임시 홈 + core 가짜 실행기로 조립한 서비스. */
+export function harness(options: HarnessOptions = {}): Harness {
+  const home = mkdtempSync(join(tmpdir(), 'video-home-'));
+  const database = openVideoMemoryDatabase();
+  const config = loadConfig(options.env ?? {}, new Map(), home);
+  const runner = fakeRunner(options.respond);
+  const services = createServices({ config, database, runClaude: runner.run });
+  if (options.start === true) {
+    services.start();
+  }
+  return {
+    ...services,
+    home,
+    database,
+    runner,
+    async close() {
+      await services.stop();
+      database.close();
+      rmSync(home, { recursive: true, force: true });
+    },
+  };
+}

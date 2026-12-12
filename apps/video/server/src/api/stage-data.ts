@@ -1,0 +1,178 @@
+/**
+ * 영상 기록의 모양 — 서버와 화면(`web/`)이 함께 쓴다. 이 폴더(`src/api`)의 파일은 아무것도 가져오지 않는다
+ * (화면 빌드가 그대로 묶는다).
+ *
+ * Claude 는 파일을 쓰지 않고 맞춤 도구(`mcp__video__*`)로 이 기록을 남긴다. 화면은 기록을 칩·카드·타임라인 막대로 그린다.
+ */
+
+/** 사람이 검토하는 단계(기획 -> 대본 -> 장면). */
+export const STAGES = ['PLAN', 'SCRIPT', 'SCENES'] as const;
+export type StageName = (typeof STAGES)[number];
+
+export const STAGE_LABELS: Readonly<Record<StageName, string>> = { PLAN: '기획', SCRIPT: '대본', SCENES: '장면' };
+
+/** 단계 판의 상태. 현재 판은 SUPERSEDED 가 아닌 가장 높은 판이다. */
+export const OUTPUT_STATUSES = ['DRAFT', 'APPROVED', 'SUPERSEDED', 'STALE'] as const;
+export type OutputStatus = (typeof OUTPUT_STATUSES)[number];
+
+/** 프로젝트 단계: 자료 분석 -> 기획 -> 대본 -> 장면 목록 -> 완료. */
+export const PROJECT_STAGES = ['MATERIAL', 'PLAN', 'SCRIPT', 'SCENES', 'DONE'] as const;
+export type ProjectStage = (typeof PROJECT_STAGES)[number];
+
+export const PROJECT_STAGE_LABELS: Readonly<Record<ProjectStage, string>> = {
+  MATERIAL: '자료 분석',
+  PLAN: '기획',
+  SCRIPT: '대본',
+  SCENES: '장면',
+  DONE: '완료',
+};
+
+export const ASSET_KINDS = ['MATERIAL', 'BRIEF'] as const;
+export type AssetKind = (typeof ASSET_KINDS)[number];
+
+export const ASSET_STATUSES = ['NEW', 'ANALYZING', 'DONE', 'FAILED'] as const;
+export type AssetStatus = (typeof ASSET_STATUSES)[number];
+
+/** 자료 종류(올리기 검사가 정한다). */
+export type MaterialType = 'pdf' | 'pptx' | 'image';
+
+export const QUESTION_STATUSES = ['OPEN', 'ANSWERED'] as const;
+export type QuestionStatus = (typeof QUESTION_STATUSES)[number];
+
+/** 작업 종류(core 작업 줄의 `job.kind`). */
+export const JOB_KINDS = ['MATERIAL', 'PLAN', 'SCRIPT', 'SCENES', 'REVISE'] as const;
+export type JobKind = (typeof JOB_KINDS)[number];
+
+export const JOB_KIND_LABELS: Readonly<Record<JobKind, string>> = {
+  MATERIAL: '자료 분석',
+  PLAN: '기획',
+  SCRIPT: '대본',
+  SCENES: '장면',
+  REVISE: '다시 하기',
+};
+
+/** 자료의 한 자리: 자료 id 와 쪽/슬라이드 번호(이미지나 자료 전체면 null). */
+export interface PageRef {
+  readonly assetId: number;
+  readonly page: number | null;
+}
+
+/** `save_material_notes` 가 남기는 자료 분석. */
+export interface MaterialNotes {
+  readonly summary: string;
+  readonly keyPoints: readonly string[];
+  readonly usefulSpots: readonly { readonly page: number | null; readonly note: string }[];
+}
+
+export interface PlanSection {
+  /** 구성 id(영문·숫자·`-`). 다시 하기에서 같은 구성은 같은 id 를 쓴다 — 판 비교와 대본이 이 id 로 짝짓는다. */
+  readonly id: string;
+  readonly name: string;
+  readonly seconds: number;
+  readonly summary: string;
+  /** 쓸 자료. */
+  readonly materials: readonly PageRef[];
+}
+
+/** `save_plan` 이 남기는 기획. */
+export interface PlanData {
+  readonly title: string;
+  readonly audience: string;
+  readonly goal: string;
+  /** 목표 길이(초). */
+  readonly durationSec: number;
+  readonly tone: string;
+  readonly keyMessages: readonly string[];
+  readonly sections: readonly PlanSection[];
+}
+
+export interface ScriptSection {
+  /** 기획의 구성 id. */
+  readonly id: string;
+  readonly name: string;
+  /** 구성에 배정한 초. */
+  readonly seconds: number;
+  readonly narration: string;
+  readonly onScreenText: string;
+  /** 내레이션 읽는 시간(초, 서버가 계산 — `stage/reading-time.ts`). */
+  readonly readingSec: number;
+  /** 읽는 시간이 배정한 초를 넘는가. */
+  readonly overflow: boolean;
+}
+
+/** `save_script` 가 남기는 대본. */
+export interface ScriptData {
+  readonly sections: readonly ScriptSection[];
+  /** 배정한 초의 합. */
+  readonly totalSec: number;
+  /** 읽는 시간의 합. */
+  readonly readingTotalSec: number;
+}
+
+/** 장면의 촬영/화면 종류. */
+export const SHOT_TYPES = ['SHOOT', 'SCREEN', 'MATERIAL', 'GRAPHIC', 'STOCK', 'OTHER'] as const;
+export type ShotType = (typeof SHOT_TYPES)[number];
+
+export const SHOT_LABELS: Readonly<Record<ShotType, string>> = {
+  SHOOT: '촬영',
+  SCREEN: '화면 녹화',
+  MATERIAL: '자료 화면',
+  GRAPHIC: '그래픽·자막',
+  STOCK: '스톡·이미지',
+  OTHER: '기타',
+};
+
+export interface Scene {
+  readonly no: number;
+  readonly seconds: number;
+  /** 화면 설명. */
+  readonly visual: string;
+  /** 내레이션 발췌. */
+  readonly narration: string;
+  /** 자료 출처. */
+  readonly sources: readonly PageRef[];
+  readonly shot: ShotType;
+  readonly note: string;
+  /** 대본의 구성 id(없을 수 있다). */
+  readonly sectionId: string | null;
+}
+
+/** `save_scenes` 가 남기는 장면 목록. */
+export interface ScenesData {
+  readonly scenes: readonly Scene[];
+  readonly totalSec: number;
+}
+
+export type StageData = PlanData | ScriptData | ScenesData;
+
+/**
+ * 피드백 항목의 열쇠(판 비교의 열쇠와 같다).
+ * - 기획: `meta:title`·`meta:audience`·`meta:goal`·`meta:durationSec`·`meta:tone`, `message:<번호 1부터>`, `section:<구성 id>`
+ * - 대본: `section:<구성 id>`
+ * - 장면: `scene:<장면 번호>`
+ */
+export type ItemKey = string;
+
+export interface FeedbackComment {
+  readonly item: ItemKey;
+  readonly text: string;
+}
+
+/** 검토 피드백: 전체 글 + 항목별 코멘트. */
+export interface Feedback {
+  readonly text: string;
+  readonly comments: readonly FeedbackComment[];
+  /** 남긴 시각(밀리초). */
+  readonly at: number;
+}
+
+/** 판 사이 바뀐 항목. */
+export interface VersionDiff {
+  /** 비교한 앞 판(없으면 null — 첫 판). */
+  readonly fromVersion: number | null;
+  readonly added: number;
+  readonly removed: number;
+  readonly changed: number;
+  /** 항목별 표시(바뀌지 않은 항목은 없다). 지운 항목은 앞 판에만 있다. */
+  readonly items: Readonly<Record<ItemKey, 'added' | 'removed' | 'changed'>>;
+}

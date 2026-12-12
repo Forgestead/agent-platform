@@ -1,0 +1,109 @@
+import type { FeedbackComment, StageName } from '@api/stage-data.ts';
+import type {
+  AssetView,
+  BriefView,
+  JobDetail,
+  JobView,
+  ProjectDetail,
+  ProjectSummary,
+  QuestionView,
+  StageView,
+  SystemStatus,
+  UploadResult,
+} from '@api/types.ts';
+
+/** 서버가 `{ ok: false, result }` 로 답한 실패. 글은 그대로 화면에 보인다. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    /** 실패 응답의 본문 전체(올리기 거부 목록 등). */
+    readonly body: unknown = null,
+  ) {
+    super(message);
+  }
+}
+
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const init: RequestInit = { method, headers: {} };
+  if (body instanceof FormData) {
+    init.body = body;
+  } else if (body !== undefined) {
+    init.body = JSON.stringify(body);
+    init.headers = { 'Content-Type': 'application/json' };
+  }
+  let res: Response;
+  try {
+    res = await fetch(path, init);
+  } catch {
+    throw new ApiError('서버에 연결하지 못했습니다. Video Agent 가 켜져 있는지 보세요.', 0);
+  }
+  const data = (await res.json().catch(() => null)) as unknown;
+  if (!res.ok) {
+    const message = (data as { result?: unknown } | null)?.result;
+    throw new ApiError(typeof message === 'string' ? message : `요청이 실패했습니다(${res.status}).`, res.status, data);
+  }
+  return data as T;
+}
+
+/** 올리기: 모두 거부(400)여도 거부 이유 목록을 돌려준다. */
+async function upload(path: string, files: readonly File[]): Promise<UploadResult> {
+  const form = new FormData();
+  for (const f of files) {
+    form.append('file', f, f.name);
+  }
+  try {
+    return await call<UploadResult>('POST', path, form);
+  } catch (e) {
+    const rejected = e instanceof ApiError ? (e.body as Partial<UploadResult> | null)?.rejected : undefined;
+    if (rejected !== undefined) {
+      return { added: [], rejected };
+    }
+    throw e;
+  }
+}
+
+const stagePath = (projectId: number, stage: StageName) => `/api/projects/${projectId}/stages/${stage.toLowerCase()}`;
+
+export const api = {
+  status: () => call<SystemStatus>('GET', '/api/system/status'),
+
+  projects: () => call<ProjectSummary[]>('GET', '/api/projects'),
+  project: (id: number) => call<ProjectDetail>('GET', `/api/projects/${id}`),
+  createProject: (name: string) => call<ProjectDetail>('POST', '/api/projects', { name }),
+  renameProject: (id: number, name: string) => call<ProjectDetail>('PATCH', `/api/projects/${id}`, { name }),
+  deleteProject: (id: number) => call<{ ok: true }>('DELETE', `/api/projects/${id}`),
+
+  uploadMaterials: (id: number, files: readonly File[]) => upload(`/api/projects/${id}/materials`, files),
+  uploadBriefs: (id: number, files: readonly File[]) => upload(`/api/projects/${id}/briefs`, files),
+  writeBrief: (id: number, name: string, text: string) => call<BriefView>('POST', `/api/projects/${id}/briefs/text`, { name, text }),
+  brief: (assetId: number) => call<BriefView>('GET', `/api/assets/${assetId}`),
+  updateBrief: (assetId: number, text: string) => call<BriefView>('PUT', `/api/assets/${assetId}/text`, { text }),
+  retryAsset: (assetId: number) => call<AssetView>('POST', `/api/assets/${assetId}/retry`),
+  deleteAsset: (assetId: number) => call<{ ok: true }>('DELETE', `/api/assets/${assetId}`),
+
+  stage: (id: number, stage: StageName) => call<StageView>('GET', stagePath(id, stage)),
+  run: (id: number, stage: StageName) => call<JobView>('POST', `${stagePath(id, stage)}/run`),
+  approve: (id: number, stage: StageName, versionId: number) =>
+    call<{ versionId: number; next: JobView | null }>('POST', `${stagePath(id, stage)}/versions/${versionId}/approve`),
+  feedback: (id: number, stage: StageName, versionId: number, text: string, comments: readonly FeedbackComment[]) =>
+    call<JobView>('POST', `${stagePath(id, stage)}/versions/${versionId}/feedback`, { text, comments }),
+  answer: (id: number, questionId: number, answer: string) =>
+    call<QuestionView>('POST', `/api/projects/${id}/questions/${questionId}/answer`, { answer }),
+
+  jobs: (query: { projectId?: number; active?: boolean; limit?: number } = {}) => {
+    const q = new URLSearchParams();
+    if (query.projectId !== undefined) q.set('projectId', String(query.projectId));
+    if (query.active === true) q.set('active', '1');
+    if (query.limit !== undefined) q.set('limit', String(query.limit));
+    return call<JobView[]>('GET', `/api/jobs?${q}`);
+  },
+  job: (id: number) => call<JobDetail>('GET', `/api/jobs/${id}`),
+  abortJob: (id: number) => call<{ ok: true; aborted: boolean }>('POST', `/api/jobs/${id}/abort`),
+};
+
+/** 프로젝트 폴더의 파일 주소(자료 열기, PPTX 뽑은 글, 단계 문서). */
+export function fileUrl(projectId: number, path: string, download = false): string {
+  const encoded = path.split('/').map(encodeURIComponent).join('/');
+  return `/api/projects/${projectId}/files/${encoded}${download ? '?download=1' : ''}`;
+}

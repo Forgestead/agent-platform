@@ -1,0 +1,77 @@
+import { ParamError, pathId } from '@forgestead/agent-core/http/params.ts';
+import type { Hono } from 'hono';
+import { z } from 'zod';
+
+import { STAGES, type StageName } from '../api/stage-data.ts';
+import type { Services } from '../boot/services.ts';
+import { jobView } from '../jobs/views.ts';
+import { questionView, stageView } from '../stage/stage-view.ts';
+import { jsonBody } from './respond.ts';
+
+const FEEDBACK = z.object({
+  text: z.string().default(''),
+  comments: z.array(z.object({ item: z.string(), text: z.string() })).max(200).default([]),
+});
+const ANSWER = z.object({ answer: z.string() });
+const TEXT = z.object({ text: z.string() });
+
+/** 자료 하나와 단계(기획·대본·장면) 검토 라우트. 단계는 주소에서 소문자(`plan`·`script`·`scenes`)로 받는다. */
+export function stageRoutes(s: Services): (app: Hono) => void {
+  return (app) => {
+    // 자료·설명 하나
+    app.get('/api/assets/:id', (c) => {
+      const row = s.assets.get(pathId(c.req.param('id')));
+      return c.json(row.kind === 'BRIEF' ? s.assets.brief(row.id) : s.assets.view(row));
+    });
+    app.put('/api/assets/:id/text', async (c) => {
+      const { text } = await jsonBody(c.req.raw, TEXT);
+      const row = s.assets.updateBrief(pathId(c.req.param('id')), text);
+      return c.json(s.assets.brief(row.id));
+    });
+    app.post('/api/assets/:id/retry', (c) => c.json(s.assets.view(s.assets.retry(pathId(c.req.param('id'))))));
+    app.delete('/api/assets/:id', (c) => {
+      s.assets.remove(pathId(c.req.param('id')));
+      return c.json({ ok: true });
+    });
+
+    // 단계 화면
+    app.get('/api/projects/:id/stages/:stage', (c) => {
+      const id = pathId(c.req.param('id'));
+      s.projects.get(id);
+      return c.json(stageView(s.stages, s.jobs, id, stageParam(c.req.param('stage'))));
+    });
+
+    // 시작(현재 판이 없거나 STALE)
+    app.post('/api/projects/:id/stages/:stage/run', (c) => {
+      const job = s.stages.run(pathId(c.req.param('id')), stageParam(c.req.param('stage')));
+      return c.json(jobView(job), 202);
+    });
+
+    // 승인: 다음 단계 작업을 접수한다
+    app.post('/api/projects/:id/stages/:stage/versions/:vid/approve', (c) => {
+      const { version, next } = s.stages.approve(pathId(c.req.param('id')), stageParam(c.req.param('stage')), pathId(c.req.param('vid'), 'vid'));
+      return c.json({ versionId: version.id, next: next === null ? null : jobView(next) });
+    });
+
+    // 피드백(전체 글 + 항목 코멘트): 다시 하기를 접수한다
+    app.post('/api/projects/:id/stages/:stage/versions/:vid/feedback', async (c) => {
+      const body = await jsonBody(c.req.raw, FEEDBACK);
+      const job = s.stages.feedback(pathId(c.req.param('id')), stageParam(c.req.param('stage')), pathId(c.req.param('vid'), 'vid'), body);
+      return c.json(jobView(job), 202);
+    });
+
+    // 「확인할 것」 답
+    app.post('/api/projects/:id/questions/:qid/answer', async (c) => {
+      const { answer } = await jsonBody(c.req.raw, ANSWER);
+      return c.json(questionView(s.stages.answer(pathId(c.req.param('id')), pathId(c.req.param('qid'), 'qid'), answer)));
+    });
+  };
+}
+
+function stageParam(value: string | undefined): StageName {
+  const upper = (value ?? '').toUpperCase();
+  if (!(STAGES as readonly string[]).includes(upper)) {
+    throw new ParamError(`단계가 아닙니다: ${value ?? ''} (plan·script·scenes)`);
+  }
+  return upper as StageName;
+}

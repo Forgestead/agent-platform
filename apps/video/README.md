@@ -1,9 +1,115 @@
 # video-agent
 
-유튜브용 AI 영상을 만드는 과정(기획, 대본, 음성, 영상/이미지 생성, 편집, 업로드)을 에이전트로 자동화하는 플랫폼입니다.
+유튜브 영상의 **기획 -> 대본 -> 장면**을 Claude 와 함께 만드는 개인 설치형 플랫폼입니다.
+자료(PDF, PPTX, 이미지)와 설명(txt, md)을 올리면 Claude 가 자료를 분석하고, 기획, 대본, 장면을 판(버전)으로
+남깁니다. 사람은 판마다 화면에서 검토해 승인하거나 피드백을 줍니다.
+
+- Claude 는 글 파일을 쓰지 않습니다. 맞춤 도구 다섯 개로 **기록**을 남기고, 화면은 그 기록을 칩, 카드, 길이 띠,
+  읽는 시간 미터, 스토리보드 격자로 보여 줍니다. 단계 문서(md)는 서버가 기록에서 만듭니다.
+- 이 PC 에 설치된 Claude Code 의 로그인(구독)으로 돕니다. API 키를 넣지 않습니다.
+- 공통 기능(실행기, 작업 줄, HTTP 바탕)은 [agent-core](https://github.com/Forgestead/agent-core) v0.1.0 태그를 씁니다.
 
 ## 상태
 
-구상 단계입니다. 아직 코드가 없고, 무엇을 어디까지 자동화할지는 조직 프로젝트 「영상」 보드에서 정합니다.
+초기 모델(0.1.0)입니다. 음성, 영상/이미지 생성, 편집, 업로드는 아직 없습니다. 계획은 조직 프로젝트 「영상」
+보드에 있습니다.
 
-공통 기능은 [agent-core](https://github.com/Forgestead/agent-core)를 함께 씁니다.
+## 준비
+
+- [Bun](https://bun.sh) 1.3.14 (`server/.bun-version`)
+- 로그인된 [Claude Code](https://code.claude.com) (`claude` 명령이 PATH 에 있거나 `.env` 의 `CLAUDE_EXE_COMMAND`)
+- Windows, macOS, Linux
+
+## 실행
+
+```bash
+cd server && bun install
+cd ../web && bun install && bun run build    # 화면 앱 -> server/static/app
+cd ../server && bun run dev                    # http://127.0.0.1:8790/
+```
+
+- 첫 기동 때 `server/.env` 틀을 만듭니다(권한 600). 비워 둔 항목은 기본값으로 돕니다. 키 목록은 `.env.example`.
+- 데이터는 `server/video-agent.db` 파일 하나와 `server/projects/<번호>/` 폴더(`materials/`, `briefs/`, `outputs/`),
+  로그는 `server/logs/video-agent.log` 입니다.
+- 서버는 127.0.0.1 에서만 받습니다. 상태를 바꾸는 요청은 같은 PC 의 화면(Origin 검사)에서만 받습니다.
+
+### 토큰 없이 둘러보기
+
+```bash
+cd server && bun run demo      # 임시 홈, Claude 자리는 가짜(끝나면 임시 홈을 지운다)
+```
+
+화면과 API, 작업 줄은 진짜이고, 가짜 Claude 가 맞춤 도구를 불러 그럴듯한 기록을 남깁니다. 「도는 중」 화면을 오래
+보려면 `VIDEO_DEMO_STEP_MS=4000 bun run demo` 처럼 늦춥니다. 실제 서버와 같은 포트(8790)라 함께 띄우지 않습니다.
+
+## 쓰는 흐름
+
+| 화면 | 하는 일 |
+|------|---------|
+| 보드(`/`, Alt+1) | 프로젝트 만들기, 이름 바꾸기, 지우기. 카드마다 단계 띠(자료 -> 기획 -> 대본 -> 장면 -> 완료)와 자료 수, 검토 대기, 확인할 것 |
+| 자료(Alt+2) | 자료(PDF, PPTX, PNG, JPG, WEBP)와 설명(txt, md)을 따로 올린다. 자료는 올리면 바로 분석한다(요약, 핵심 칩, 쓸 만한 곳). 설명은 화면에서 쓰거나 고친다 |
+| 기획(Alt+3) | 제목, 대상, 목표, 길이, 말투 카드, 핵심 메시지, 구성 길이 띠(목표 대비), 구성마다 쓸 자료(PDF 는 그 쪽으로 연다) |
+| 대본(Alt+4) | 구성마다 내레이션과 화면 글, 읽는 시간 미터(한국어 초당 7자, 배정보다 길면 「넘침」) |
+| 장면(Alt+5) | 장면 길이 띠(촬영/화면 종류별 색과 범례), 스토리보드 격자(화면 설명, 내레이션, 자료 출처, 종류, 메모) |
+
+- 기획, 대본, 장면 화면 위에는 **검토 막대**가 있습니다: 판 고르기, 앞 판 대비 새로/바뀜/빠짐 수, 승인, 전체 피드백,
+  카드마다 「코멘트」, 단계 문서(md) 열기. 승인하면 다음 단계를 바로 시작합니다.
+- Claude 가 묻는 것은 **확인할 것**에 쌓입니다. 답은 다음 판을 만들 때 함께 갑니다. 피드백으로 다시 하기가 새 판 없이
+  질문만 남기면, 보낸 피드백은 그 판에 남아 있고 답한 뒤 「피드백 다시 보내기」로 같은 피드백을 다시 보냅니다.
+- 앞 단계에 새 판이 저장되면(피드백으로 고친 판 포함) 뒤 단계의 판은 「낡음」이 됩니다. 앞 단계의 새 판을 승인하면
+  바로 다음 단계를 새로 만듭니다. 앞 단계가 승인된 채 낡은 판이 남았으면(그 작업이 실패한 경우 등) 「다시 만들기」나
+  피드백으로 고칩니다.
+- 상단 **작업 띠**에 도는 작업과 걸린 시간이, **작업과 활동 서랍**(Alt+L)에 작업 목록과 실시간 활동(읽은 파일,
+  남긴 기록), 토큰과 비용, 중단 버튼이 있습니다. 화면은 실시간 연결 하나(`/api/events`)로 바로 바뀝니다.
+
+### 올리기 제한
+
+- 자료: 파일 하나 127MB 까지(화면은 파일마다 따로 올립니다). 옛 PowerPoint(`.ppt`)는 받지 않습니다(`.pptx` 로 저장해
+  올립니다). 설계 목표는 200MB 이지만, 지금은 서버의 요청 본문 상한(128MB) 안에 파일 하나가 들어가는 크기로 둡니다.
+- 설명: UTF-8 글, 파일 하나 1MB.
+- 확장자와 파일 머리(매직 바이트)가 맞지 않으면 받지 않습니다. PPTX 는 슬라이드 글과 발표자 노트를 뽑아
+  `materials/<파일>.pptx.md` 로 둡니다.
+
+## Claude 가 할 수 있는 것
+
+| 작업 | 도구 | 상한 |
+|------|------|------|
+| 자료 분석(자료 하나마다) | Read, Glob, Grep(프로젝트 폴더 안만), `save_material_notes` | 20분 |
+| 기획 | 위 읽기 도구, WebSearch, WebFetch, `save_plan`, `ask_question` | 30분 |
+| 대본 / 장면 | 읽기 도구, `save_script` / `save_scenes`, `ask_question` | 30분 |
+| 다시 하기(피드백) | 그 단계와 같음, 이전 세션을 이어 쓴다 | 30분 |
+
+- 권한 모드는 `dontAsk` 이고, Bash, Edit, Write, NotebookEdit, MultiEdit 는 금지 목록에 있습니다. 작업 폴더는
+  그 프로젝트 폴더입니다. 10분 동안 활동이 없으면 멈춥니다.
+- 읽기 도구는 `Read(./**)`, `Glob(./**)`, `Grep(./**)` 규칙으로만 허용합니다. 프로젝트 폴더 밖(다른 프로젝트, 홈의
+  파일)을 읽으려 하면 거부됩니다. 자료 속 글이 다른 파일을 읽으라고 시켜도 밖으로 나가지 못하게 하려는 것입니다.
+  `bun run video:smoke` 가 실제 Claude 로 이를 확인합니다.
+- 이 읽기 범위는 사용자 PC 에 설치된 `claude`(Claude Code) 판의 권한 규칙 처리에 기댑니다. Claude Code 2.1.346 에서
+  실측했습니다. `claude` 를 올린 뒤에는 `bun run video:smoke` 의 「읽기 범위」가 통과하는지 다시 보세요.
+- 맞춤 도구는 서버에서 입력을 검사합니다(자료가 이 프로젝트의 것인지, PPTX 슬라이드 번호, 겹치는 id, 승인된 앞
+  단계의 구성). PDF 쪽 수는 어림이라 쪽 번호를 그것으로 거부하지 않습니다.
+
+## 설정(`server/.env`)
+
+| 키 | 기본 | 뜻 |
+|----|------|----|
+| `VIDEO_MODEL` | Claude Code 기본 | 모델. 예: `sonnet`, `opus`, `haiku` |
+| `VIDEO_EFFORT` | 기본 | 생각 수준. 예: `low`, `medium`, `high` |
+| `CLAUDE_EXE_COMMAND` | 자동 | Claude Code 실행 파일 |
+| `VIDEO_PORT` | 8790 | 화면 포트 |
+| `ACCESS_ALLOWED_ORIGINS` | 없음 | 루프백 밖에서 상태 변경을 허용할 Origin(쉼표). 화면 개발 서버는 `http://127.0.0.1:5173` |
+| `ACCESS_ALLOWED_HOSTS` | 없음 | 화면과 API 를 받아 줄 추가 호스트 이름 |
+
+## 개발
+
+```bash
+cd server && bun run typecheck && bun run test   # 서버
+cd web && bun run typecheck && bun run test && bun run build   # 화면 앱
+cd server && bun run video:smoke                 # 실제 Claude(haiku)로 자료 분석과 기획 1판 확인(토큰을 쓴다)
+```
+
+- 화면 개발 서버: `cd web && bun run dev` (http://127.0.0.1:5173/, API 는 8790 으로 넘깁니다).
+  `server/.env` 에 `ACCESS_ALLOWED_ORIGINS=http://127.0.0.1:5173` 을 넣고 서버를 다시 시작합니다.
+- DB 스키마를 바꾸면 `cd server && bun run db:generate` 로 마이그레이션을 만듭니다.
+- CI(`.github/workflows/ci.yml`, Ubuntu)는 서버 타입 검사와 시험, 화면 타입 검사와 시험, 빌드를 돌립니다.
+- 작업 규칙은 `CLAUDE.md` 에 있습니다.
