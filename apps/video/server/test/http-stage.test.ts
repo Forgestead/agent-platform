@@ -4,14 +4,16 @@ import { join } from 'node:path';
 
 import type { ClaudeRunRequest } from '@forgestead/agent-core/claude/runner.ts';
 import type { FakeTools } from '@forgestead/agent-core/testing/fake-claude.ts';
+import { zipSync } from 'fflate';
 
 import type { PlanData } from '../src/api/stage-data.ts';
+import { rejectionText } from '../src/api/upload-text.ts';
 import type { AssetView, BriefView, JobDetail, JobView, ProjectDetail, ProjectSummary, StageView, UploadResult } from '../src/api/types.ts';
 import { MATERIAL_TOO_LARGE } from '../src/http/project-routes.ts';
 import { checkContentLength } from '../src/http/respond.ts';
 import { REQUEST_BODY_MAX_BYTES } from '../src/upload/check.ts';
 import { type Harness, harness } from './support/harness.ts';
-import { buildPptx, OLD_PPT_BYTES, samplePlan, tinyPdf } from './support/fixtures.ts';
+import { buildPptx, OLD_PPT_BYTES, samplePlan, tinyPdf, utf8 } from './support/fixtures.ts';
 import { BASE, type Client, ORIGIN, client } from './support/http.ts';
 
 let h: Harness;
@@ -97,6 +99,49 @@ describe('프로젝트·자료·설명 API', () => {
     // 같은 이름은 번호를 붙인다
     const again = await body<UploadResult>(await c.upload(`/api/projects/${id}/materials`, [{ name: '기획서.pdf', bytes: tinyPdf() }]));
     expect(again.added[0]!.file).toBe('기획서 (2).pdf');
+  });
+
+  test('거부 이유에는 파일 이름이 없고, 이유를 보이는 곳(rejectionText)에서 한 번만 붙는다', async () => {
+    h = harness();
+    const c = client(h);
+    const id = await newProject(c);
+    const zipWithoutSlides = zipSync({ 'docProps/app.xml': utf8('<x/>') });
+    const brokenDeck = new Uint8Array([...zipSync({ 'ppt/slides/slide1.xml': utf8('<a:p/>') }).subarray(0, 56)]);
+    const materials = [
+      { name: 'old.ppt', bytes: OLD_PPT_BYTES },
+      { name: '설명.md', bytes: '# 설명' },
+      { name: 'fake.pdf', bytes: 'not a pdf' },
+      { name: '보고서.docx', bytes: 'PK' },
+      { name: 'empty.pptx', bytes: zipWithoutSlides },
+      { name: 'broken.pptx', bytes: brokenDeck },
+    ];
+    const res = await c.upload(`/api/projects/${id}/materials`, materials);
+    expect(res.status).toBe(400);
+    const failed = await body<{ result: string; rejected: UploadResult['rejected'] }>(res);
+    expect(failed.rejected.map((r) => r.file)).toEqual(materials.map((m) => m.name));
+    for (const r of failed.rejected) {
+      expect(r.reason).not.toContain(r.file);
+      expect(failed.result.split(r.file)).toHaveLength(2);
+      expect(failed.result).toContain(rejectionText(r));
+    }
+    // 빈 파일: Bun 의 formData() 는 빈 파일 조각의 이름을 버린다(Blob, name 없음) — 500 이 아니라 거부
+    const empty = await c.upload(`/api/projects/${id}/materials`, [{ name: '빈.png', bytes: new Uint8Array() }]);
+    expect(empty.status).toBe(400);
+    expect((await body<{ rejected: UploadResult['rejected'] }>(empty)).rejected).toEqual([
+      { file: '(이름 없음)', reason: expect.stringContaining('빈 파일') },
+    ]);
+    const briefs = [
+      { name: 'deck.pdf', bytes: tinyPdf() },
+      { name: 'memo.rtf', bytes: 'x' },
+      { name: 'latin.txt', bytes: new Uint8Array([0xff, 0xfe, 0x00]) },
+      { name: '빈.md', bytes: '   ' },
+    ];
+    const brief = await body<{ result: string; rejected: UploadResult['rejected'] }>(await c.upload(`/api/projects/${id}/briefs`, briefs));
+    expect(brief.rejected.map((r) => r.file)).toEqual(briefs.map((b) => b.name));
+    for (const r of brief.rejected) {
+      expect(r.reason).not.toContain(r.file);
+      expect(brief.result.split(r.file)).toHaveLength(2);
+    }
   });
 
   test('본문 크기는 읽기 전에 거른다(413)', async () => {

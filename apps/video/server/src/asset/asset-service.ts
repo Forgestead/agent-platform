@@ -71,7 +71,7 @@ export class AssetService {
     if (ext !== '.md' && ext !== '.txt') {
       file = `${file}.md`;
     }
-    return this.saveBrief(projectId, file, checkBriefText(file, text));
+    return this.saveBrief(projectId, file, checkBriefText(text));
   }
 
   /** 설명 글 고치기(같은 파일에 쓴다). */
@@ -80,7 +80,7 @@ export class AssetService {
     if (row.kind !== 'BRIEF') {
       throw new InputError('설명만 고칠 수 있습니다.');
     }
-    const clean = checkBriefText(row.file, text);
+    const clean = checkBriefText(text);
     writeFileSync(this.pathOf(row), clean, 'utf8');
     this.deps.records.publish({ projectId: row.projectId, what: 'asset', id: row.id });
     return row;

@@ -1,4 +1,5 @@
 import type { ProjectDetail, SystemStatus, UploadResult } from '@api/types.ts';
+import { rejectionText } from '@api/upload-text.ts';
 import { useEffect, useState } from 'react';
 
 import { api } from '../../lib/api.ts';
@@ -53,7 +54,7 @@ export function Materials({ detail }: { readonly detail: ProjectDetail }) {
       );
     }
     for (const r of rejected) {
-      toast(`${r.file}: ${r.reason}`, 'err');
+      toast(rejectionText(r), 'err');
     }
   };
 

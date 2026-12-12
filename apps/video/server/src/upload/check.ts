@@ -29,6 +29,9 @@ export const OLD_PPT_MESSAGE =
 
 const MATERIAL_FORMATS = 'PDF, PPTX, PNG, JPG, WEBP';
 
+/** 빈 파일. 이름이 없는 파일 조각(Bun 은 빈 파일 조각의 이름을 버린다)도 이 이유로 거부한다. */
+export const EMPTY_FILE = '빈 파일입니다.';
+
 export const PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 
 export interface MaterialCheck {
@@ -43,11 +46,16 @@ export function extensionOf(name: string): string {
 }
 
 /** 크기 상한. 본문을 다 읽기 전(Content-Length)에도 쓴다. */
-export function checkSize(name: string, size: number, max: number): void {
+export function checkSize(size: number, max: number): void {
   if (size > max) {
-    throw new InputError(`${name}: 파일이 너무 큽니다(${megabytes(size)}). 최대 ${megabytes(max)} 까지 받습니다.`);
+    throw new InputError(`파일이 너무 큽니다(${megabytes(size)}). 최대 ${megabytes(max)} 까지 받습니다.`);
   }
 }
+
+/*
+ * 검사 함수의 오류 글(거부 이유)에는 파일 이름을 넣지 않는다. 이름은 보이는 곳에서 `rejectionText`(src/api/upload-text.ts)가
+ * 한 번만 붙인다.
+ */
 
 /** 자료(PDF·PPTX·이미지)를 검사해 종류와 MIME 을 돌려준다. */
 export function checkMaterial(name: string, bytes: Uint8Array): MaterialCheck {
@@ -56,33 +64,33 @@ export function checkMaterial(name: string, bytes: Uint8Array): MaterialCheck {
     throw new InputError(OLD_PPT_MESSAGE);
   }
   if ((BRIEF_EXTENSIONS as readonly string[]).includes(ext)) {
-    throw new InputError(`${name}: 설명(.txt, .md)은 「설명」 칸에 올려 주세요.`);
+    throw new InputError('설명(.txt, .md)은 「설명」 칸에 올려 주세요.');
   }
   if (!(MATERIAL_EXTENSIONS as readonly string[]).includes(ext)) {
-    throw new InputError(`${name}: 받지 않는 형식입니다. 자료는 ${MATERIAL_FORMATS} 를 받습니다.`);
+    throw new InputError(`받지 않는 형식입니다. 자료는 ${MATERIAL_FORMATS} 를 받습니다.`);
   }
   if (bytes.length === 0) {
-    throw new InputError(`${name}: 빈 파일입니다.`);
+    throw new InputError(EMPTY_FILE);
   }
-  checkSize(name, bytes.length, MATERIAL_MAX_BYTES);
+  checkSize(bytes.length, MATERIAL_MAX_BYTES);
   switch (ext) {
     case '.pdf':
-      expectHead(name, isPdf(bytes), 'PDF');
+      expectHead(isPdf(bytes), 'PDF');
       return { type: 'pdf', mime: 'application/pdf' };
     case '.pptx':
-      expectHead(name, isZip(bytes), 'PPTX');
+      expectHead(isZip(bytes), 'PPTX');
       if (!containsAscii(bytes, 'ppt/slides/')) {
-        throw new InputError(`${name}: PowerPoint 슬라이드(ppt/slides/)가 없는 파일입니다. PowerPoint 로 저장한 .pptx 를 올려 주세요.`);
+        throw new InputError('PowerPoint 슬라이드(ppt/slides/)가 없는 파일입니다. PowerPoint 로 저장한 .pptx 를 올려 주세요.');
       }
       return { type: 'pptx', mime: PPTX_MIME };
     case '.png':
-      expectHead(name, startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), 'PNG');
+      expectHead(startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), 'PNG');
       return { type: 'image', mime: 'image/png' };
     case '.webp':
-      expectHead(name, ascii(bytes, 0, 4) === 'RIFF' && ascii(bytes, 8, 12) === 'WEBP', 'WEBP');
+      expectHead(ascii(bytes, 0, 4) === 'RIFF' && ascii(bytes, 8, 12) === 'WEBP', 'WEBP');
       return { type: 'image', mime: 'image/webp' };
     default:
-      expectHead(name, startsWith(bytes, [0xff, 0xd8, 0xff]), 'JPG');
+      expectHead(startsWith(bytes, [0xff, 0xd8, 0xff]), 'JPG');
       return { type: 'image', mime: 'image/jpeg' };
   }
 }
@@ -91,39 +99,39 @@ export function checkMaterial(name: string, bytes: Uint8Array): MaterialCheck {
 export function checkBrief(name: string, bytes: Uint8Array): string {
   const ext = extensionOf(name);
   if ((MATERIAL_EXTENSIONS as readonly string[]).includes(ext) || ext === '.ppt') {
-    throw new InputError(`${name}: 자료(${MATERIAL_FORMATS})는 「자료」 칸에 올려 주세요.`);
+    throw new InputError(`자료(${MATERIAL_FORMATS})는 「자료」 칸에 올려 주세요.`);
   }
   if (!(BRIEF_EXTENSIONS as readonly string[]).includes(ext)) {
-    throw new InputError(`${name}: 설명은 .txt, .md 파일만 받습니다.`);
+    throw new InputError('설명은 .txt, .md 파일만 받습니다.');
   }
-  checkSize(name, bytes.length, BRIEF_MAX_BYTES);
-  return checkBriefText(name, decodeUtf8(name, bytes));
+  checkSize(bytes.length, BRIEF_MAX_BYTES);
+  return checkBriefText(decodeUtf8(bytes));
 }
 
 /** 화면 편집기에서 쓴 설명 글. 비었거나 1MB 를 넘으면 거부한다. */
-export function checkBriefText(name: string, text: string): string {
+export function checkBriefText(text: string): string {
   const clean = text.startsWith('﻿') ? text.slice(1) : text;
   if (clean.trim() === '') {
-    throw new InputError(`${name}: 설명이 비어 있습니다.`);
+    throw new InputError('설명이 비어 있습니다.');
   }
-  checkSize(name, new TextEncoder().encode(clean).length, BRIEF_MAX_BYTES);
+  checkSize(new TextEncoder().encode(clean).length, BRIEF_MAX_BYTES);
   if (clean.includes('\u0000')) {
-    throw new InputError(`${name}: 글 파일이 아닙니다(이진 자료가 섞여 있습니다).`);
+    throw new InputError('글 파일이 아닙니다(이진 자료가 섞여 있습니다).');
   }
   return clean;
 }
 
-function decodeUtf8(name: string, bytes: Uint8Array): string {
+function decodeUtf8(bytes: Uint8Array): string {
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   } catch {
-    throw new InputError(`${name}: UTF-8 글이 아닙니다. 메모장 등에서 「UTF-8」로 다시 저장해 올려 주세요.`);
+    throw new InputError('UTF-8 글이 아닙니다. 메모장 등에서 「UTF-8」로 다시 저장해 올려 주세요.');
   }
 }
 
-function expectHead(name: string, ok: boolean, format: string): void {
+function expectHead(ok: boolean, format: string): void {
   if (!ok) {
-    throw new InputError(`${name}: 파일 내용이 ${format} 가 아닙니다(확장자와 내용이 다릅니다).`);
+    throw new InputError(`파일 내용이 ${format} 가 아닙니다(확장자와 내용이 다릅니다).`);
   }
 }
 

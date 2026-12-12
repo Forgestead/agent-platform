@@ -70,8 +70,8 @@ describe('자료 올리기 검사', () => {
   test('빈 파일과 자료 최대 크기(127MB)를 넘는 파일은 거부한다', () => {
     expect(rejection(() => checkMaterial('빈.pdf', new Uint8Array()))).toContain('빈 파일');
     expect(MATERIAL_MAX_BYTES).toBe(127 * 1024 * 1024);
-    expect(rejection(() => checkSize('큰.pdf', MATERIAL_MAX_BYTES + 1, MATERIAL_MAX_BYTES))).toContain('127MB');
-    expect(() => checkSize('딱.pdf', MATERIAL_MAX_BYTES, MATERIAL_MAX_BYTES)).not.toThrow();
+    expect(rejection(() => checkSize(MATERIAL_MAX_BYTES + 1, MATERIAL_MAX_BYTES))).toContain('127MB');
+    expect(() => checkSize(MATERIAL_MAX_BYTES, MATERIAL_MAX_BYTES)).not.toThrow();
   });
 
   test('자료 최대 크기는 요청 본문 상한(Bun 기본 128MB)에서 multipart 머리 몫을 뺀 값이다', async () => {

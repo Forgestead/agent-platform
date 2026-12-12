@@ -198,10 +198,16 @@ export type ServerEvent =
   | { readonly type: 'queue'; readonly status: QueueView }
   | { readonly type: 'record'; readonly change: RecordChange };
 
+/** 올리기에서 거부한 파일. 이유에는 파일 이름이 없다 — 보일 때 `rejectionText`(./upload-text.ts)로 붙인다. */
+export interface Rejection {
+  readonly file: string;
+  readonly reason: string;
+}
+
 /** 자료·설명 올리기 결과. 파일마다 따로 검사해, 받은 것과 거부한 것(이유)을 함께 돌려준다. */
 export interface UploadResult {
   readonly added: readonly AssetView[];
-  readonly rejected: readonly { readonly file: string; readonly reason: string }[];
+  readonly rejected: readonly Rejection[];
 }
 
 /** 작업 하나와 그 활동 이벤트(오래된 것부터). */

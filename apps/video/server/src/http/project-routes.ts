@@ -5,12 +5,13 @@ import type { Hono } from 'hono';
 import { z } from 'zod';
 
 import type { ProjectDetail, UploadResult } from '../api/types.ts';
+import { rejectionText } from '../api/upload-text.ts';
 import type { AssetRow } from '../db/schema.ts';
 import type { Services } from '../boot/services.ts';
 import { NotFoundError } from '../errors.ts';
 import { PROJECT_FOLDERS } from '../project/project-service.ts';
 import { planBlocked } from '../stage/stage-view.ts';
-import { BRIEF_MAX_BYTES, MATERIAL_MAX_BYTES, MULTIPART_MARGIN_BYTES, megabytes } from '../upload/check.ts';
+import { BRIEF_MAX_BYTES, EMPTY_FILE, MATERIAL_MAX_BYTES, MULTIPART_MARGIN_BYTES, megabytes } from '../upload/check.ts';
 import { checkContentLength, jsonBody } from './respond.ts';
 
 const NAME = z.object({ name: z.string() });
@@ -113,12 +114,16 @@ function uploaded(json: (body: unknown, status: 200 | 400) => Response, result: 
   if (result.added.length > 0) {
     return json(result, 200);
   }
-  const reasons = result.rejected.map((r) => `${r.file}: ${r.reason}`).join('\n');
+  const reasons = result.rejected.map(rejectionText).join('\n');
   return json({ ok: false, result: reasons, rejected: result.rejected }, 400);
 }
 
+/** 이름이 없는 파일 조각의 표시 이름. */
+const NO_NAME = '(이름 없음)';
+
 interface UploadedFile {
-  readonly name: string;
+  /** Bun 의 formData() 는 빈 파일 조각의 이름을 버린다(실측) — 없을 수 있다. */
+  readonly name?: string;
   arrayBuffer(): Promise<ArrayBuffer>;
 }
 
@@ -137,6 +142,10 @@ async function upload(req: Request, add: (name: string, bytes: Uint8Array) => As
   const added: AssetRow[] = [];
   const rejected: { file: string; reason: string }[] = [];
   for (const file of files) {
+    if (typeof file.name !== 'string' || file.name === '') {
+      rejected.push({ file: NO_NAME, reason: EMPTY_FILE });
+      continue;
+    }
     try {
       added.push(add(file.name, new Uint8Array(await file.arrayBuffer())));
     } catch (e) {
