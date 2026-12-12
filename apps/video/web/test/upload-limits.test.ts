@@ -19,5 +19,7 @@ describe('자료 화면의 올리기 상한(상태 API 없이 서버와 같은 �
     expect(oversizeReason('materials', 200 * MB)).toBe('127MB 까지 올릴 수 있습니다(이 파일 200MB).');
     expect(oversizeReason('briefs', BRIEF_MAX_BYTES)).toBeNull();
     expect(oversizeReason('briefs', BRIEF_MAX_BYTES + 1)).toContain('1MB 까지');
+    // 빈 파일은 서버가 이름을 모르므로 화면에서 이름과 함께 거부한다
+    expect(oversizeReason('materials', 0)).toBe('빈 파일입니다.');
   });
 });

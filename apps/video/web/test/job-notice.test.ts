@@ -58,7 +58,7 @@ describe('판 화면의 작업 알림', () => {
     const text = notice?.kind === 'asked' ? notice.text : '';
     expect(text).toContain('「확인할 것」 2개');
     expect(text).toContain('답한 뒤 피드백을 다시 보내세요');
-    expect(text).toContain('대본 1판에 남아 있습니다');
+    expect(text).toContain('대본 1판에 남아 있습니다(검토 막대의 「이 판에 남긴 피드백」)');
   });
 
   test('질문만 남긴 작업이라도 현재 판을 만든 작업(그 앞)이면 지난 일이다', () => {

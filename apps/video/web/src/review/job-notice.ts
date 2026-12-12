@@ -34,7 +34,7 @@ export function jobNoticeOf(view: StageView, version: VersionView): JobNotice | 
       kind: 'asked',
       text:
         `다시 하기가 새 판을 만들지 않고 「확인할 것」 ${asked}개를 남겼습니다. 아래 질문에 답한 뒤 피드백을 다시 보내세요. ` +
-        `보낸 피드백은 이 ${label} ${current.version}판에 남아 있습니다(검토 막대 아래 「이 판에 남긴 피드백」).`,
+        `보낸 피드백은 이 ${label} ${current.version}판에 남아 있습니다(검토 막대의 「이 판에 남긴 피드백」).`,
       feedback: current.feedback,
       versionId: current.id,
     };

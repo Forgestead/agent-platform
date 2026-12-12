@@ -149,7 +149,10 @@ export function ReviewBar(props: {
           {version.feedback.comments.length > 0 && ` (항목 코멘트 ${version.feedback.comments.length}개)`}
         </div>
       )}
-      {isCurrent && view.actions.approve !== null && view.actions.feedback !== null && <div className="why">{view.actions.approve}</div>}
+      {/* 낡은 판은 판 아래 알림(JobNotice)이 같은 것을 말한다 — 여기서 겹쳐 쓰지 않는다 */}
+      {isCurrent && version.status !== 'STALE' && view.actions.approve !== null && view.actions.feedback !== null && (
+        <div className="why">{view.actions.approve}</div>
+      )}
       {canFeedback && (
         <div className="fb">
           <div className="field">
