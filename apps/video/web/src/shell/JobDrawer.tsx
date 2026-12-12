@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api.ts';
 import { useServerEvents } from '../lib/events.ts';
 import { JOB_STATUS_CLASS, JOB_STATUS_LABELS, ago, clock, elapsed, tokens } from '../lib/format.ts';
+import { mergeEvents } from '../lib/job-events.ts';
 import { useLoad } from '../lib/use-load.ts';
 import { Close } from '../ui/icons.tsx';
 import { toast, toastError } from '../ui/toast.tsx';
@@ -107,7 +108,8 @@ function JobLog({ jobId, job: listed }: { readonly jobId: number; readonly job: 
       (detail) => {
         if (!alive) return;
         setJob(detail.job);
-        setEvents(detail.events);
+        // 응답을 기다리는 동안 실시간으로 받은 활동을 지우지 않게 합친다
+        setEvents((live) => mergeEvents(live, detail.events));
       },
       (e: unknown) => alive && toastError(e),
     );
@@ -122,7 +124,7 @@ function JobLog({ jobId, job: listed }: { readonly jobId: number; readonly job: 
 
   useServerEvents((e) => {
     if (e.type === 'activity' && e.event.jobId === jobId) {
-      setEvents((list) => (list.some((x) => x.id === e.event.id) ? list : [...list, e.event]));
+      setEvents((list) => mergeEvents(list, [e.event]));
     } else if (e.type === 'job' && e.job.id === jobId) {
       setJob(e.job);
     }
