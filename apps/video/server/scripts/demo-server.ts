@@ -1,0 +1,37 @@
+import { listen } from '@forgestead/agent-core/http/listen.ts';
+import { log } from '@forgestead/agent-core/log.ts';
+import { fakeRunner } from '@forgestead/agent-core/testing/fake-claude.ts';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { type Services, createServices } from '../src/boot/services.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { openVideoDatabase } from '../src/db/open.ts';
+import { createHandler } from '../src/http/app.ts';
+import { demoResponder } from './demo-claude.ts';
+
+/**
+ * 시연 서버(`bun run demo`): 임시 홈(끝나면 지운다)에서 실제 화면·API·작업 줄을 띄우고, Claude 자리는 가짜(`demo-claude.ts`)가 맡는다.
+ * 토큰을 쓰지 않는다. 포트는 `VIDEO_PORT`(기본 8790) — 실제 서버와 같은 포트이니 함께 띄우지 않는다.
+ */
+const home = mkdtempSync(join(tmpdir(), 'video-demo-'));
+const config = loadConfig(process.env, new Map(), home);
+const database = openVideoDatabase(home);
+let services: Services | null = null;
+const runner = fakeRunner(demoResponder(() => services!));
+services = createServices({ config, database, runClaude: runner.run });
+const listener = listen(config.port);
+services.start();
+listener.serve(createHandler({ ...services, config: { ...services.config, port: listener.port } }));
+log.info(`시연 서버(가짜 Claude): http://127.0.0.1:${listener.port}/ (임시 홈 ${home})`);
+
+const stop = async () => {
+  await services?.stop();
+  listener.server.stop(true);
+  database.close();
+  rmSync(home, { recursive: true, force: true });
+  process.exit(0);
+};
+process.on('SIGINT', () => void stop());
+process.on('SIGTERM', () => void stop());

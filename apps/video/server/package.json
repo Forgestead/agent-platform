@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "bun --no-env-file run src/main.ts",
+    "demo": "bun --no-env-file scripts/demo-server.ts",
     "test": "bun test --no-env-file",
     "typecheck": "tsc --noEmit",
     "db:generate": "bun --no-env-file scripts/db-generate.ts",
