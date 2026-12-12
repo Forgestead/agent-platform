@@ -282,7 +282,8 @@ function RefRow({ r, open, onToggle }: { readonly r: ReferenceView; readonly ope
       <td>{cell(a?.limitations)}</td>
       <td className="c-st">
         <ReferenceBadge status={r.status} />
-        {(r.status === 'FAILED' || r.status === 'LINK_ONLY') && r.note !== null ? (
+        {/* DONE 의 메모는 「다시 분석하지 못해 앞 분석을 그대로 둡니다」뿐이다(성공한 분석은 메모를 지운다) */}
+        {r.note !== null && (r.status === 'FAILED' || r.status === 'LINK_ONLY' || r.status === 'DONE') ? (
           <span className="st-why clamp" style={clampStyle(2)} title={r.note}>
             {r.note}
           </span>

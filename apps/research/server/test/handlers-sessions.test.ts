@@ -157,6 +157,44 @@ test('분석 기록 없이 끝난 분석은 FAILED 와 이유, 실패도 이유�
   expect(rig.s.references.get(b.id).note).toContain('PDF 를 읽지 못함');
 });
 
+test('분석을 마친 문헌을 다시 분석하다 실패하거나 중단해도 앞 분석으로 DONE 을 지켜 비교에서 빠지지 않는다', async () => {
+  const p = f.project();
+  const a = rig.s.references.addPdf(p.id, 'a.pdf', tinyPdf(['a']));
+  rig.respond(async (_req, tools) => {
+    await tools.call('mcp__research__save_paper_analysis', {
+      referenceId: a.id,
+      title: 'Alpha',
+      authors: ['A Kim'],
+      problem: 'p',
+      method: 'm',
+      data: 'd',
+      results: 'r',
+      metrics: [],
+      limitations: 'l',
+      keywords: ['k'],
+      bibtex: '@misc{a, title={Alpha}}',
+    });
+  });
+  rig.jobs.analyze(a);
+  await rig.idle();
+  expect(rig.s.references.get(a.id).status).toBe('DONE');
+
+  rig.respond(() => {
+    throw new Error('한도');
+  });
+  rig.jobs.analyze(rig.s.references.get(a.id));
+  await rig.idle();
+  const failed = rig.s.references.get(a.id);
+  expect(failed).toMatchObject({ status: 'DONE', title: 'Alpha' });
+  expect(failed.note).toContain('다시 분석하지 못해 앞 분석을 그대로 둡니다');
+  expect(() => rig.jobs.compare(p.id)).not.toThrow();
+
+  rig.respond(() => ({ text: '읽기만 했다' }));
+  rig.jobs.analyze(rig.s.references.get(a.id));
+  await rig.idle();
+  expect(rig.s.references.get(a.id).status).toBe('DONE');
+});
+
 test('결과 기록 없이 끝난 실행은 FAILED, 줄 선 채 중단한 실행은 ABORTED', async () => {
   const p = f.project();
   rig.respond(async (_req, tools) => {

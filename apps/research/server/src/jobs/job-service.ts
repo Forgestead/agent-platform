@@ -192,7 +192,13 @@ export class JobService {
         const { referenceId } = job.input as JobInputs['ANALYZE'];
         const ref = this.#s.references.get(referenceId);
         if (ref.status === 'NEW' || ref.status === 'ANALYZING') {
-          this.#s.references.setStatus(ref.id, 'FAILED', job.status === 'DONE' ? NO_ANALYSIS : `분석하지 못했습니다: ${reason}`);
+          const why = job.status === 'DONE' ? NO_ANALYSIS : `분석하지 못했습니다: ${reason}`;
+          if (ref.analysis !== null) {
+            // 다시 분석이 실패했다: 앞 분석이 있으면 그것으로 DONE 을 지킨다(비교에서 빠지지 않게)
+            this.#s.references.setStatus(ref.id, 'DONE', `다시 분석하지 못해 앞 분석을 그대로 둡니다. ${why}`);
+          } else {
+            this.#s.references.setStatus(ref.id, 'FAILED', why);
+          }
         }
       } else if (job.kind === 'EXP_RUN') {
         const { experimentId } = job.input as JobInputs['EXP_RUN'];
