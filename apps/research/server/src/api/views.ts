@@ -65,6 +65,9 @@ export interface JobView {
   readonly projectId: number | null;
   readonly kind: JobKind;
   readonly title: string;
+  /** 작업 대상(분석하는 참고 문헌, 계획·실행하는 실험). 새 실험 계획은 null. */
+  readonly referenceId: number | null;
+  readonly experimentId: number | null;
   readonly status: JobStatus;
   readonly error: string | null;
   /** 마지막 답 글(끝난 작업). */

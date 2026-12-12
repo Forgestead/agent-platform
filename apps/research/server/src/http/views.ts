@@ -23,11 +23,14 @@ const ms = (d: Date | null): number | null => (d === null ? null : d.getTime());
 export function jobView(job: Job): JobView {
   const projectId = Number(job.scope);
   const result = job.result as { text?: unknown } | null;
+  const input = (job.input ?? {}) as { referenceId?: unknown; experimentId?: unknown };
   return {
     id: job.id,
     projectId: Number.isInteger(projectId) ? projectId : null,
     kind: job.kind as JobKind,
     title: job.title,
+    referenceId: typeof input.referenceId === 'number' ? input.referenceId : null,
+    experimentId: typeof input.experimentId === 'number' ? input.experimentId : null,
     status: job.status,
     error: job.error,
     answer: typeof result?.text === 'string' ? result.text : null,

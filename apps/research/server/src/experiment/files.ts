@@ -81,7 +81,7 @@ export function listExperimentFiles(root: string, dir: string): ExperimentFile[]
       } else if (entry.isFile()) {
         const stat = statSync(full);
         const name = relative(base, full).split(sep).join('/');
-        out.push({ path: `${dir}/${name}`, name, size: stat.size, kind: fileKind(entry.name), modifiedAt: stat.mtimeMs });
+        out.push({ path: `${dir}/${name}`, name, size: stat.size, kind: fileKind(entry.name), modifiedAt: Math.floor(stat.mtimeMs) });
       }
     }
   };

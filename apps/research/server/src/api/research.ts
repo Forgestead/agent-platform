@@ -31,6 +31,13 @@ export const JOB_KIND_LABELS: Readonly<Record<JobKind, string>> = {
 
 export const REFERENCE_STATUSES = ['NEW', 'ANALYZING', 'DONE', 'FAILED', 'LINK_ONLY'] as const;
 export type ReferenceStatus = (typeof REFERENCE_STATUSES)[number];
+export const REFERENCE_STATUS_LABELS: Readonly<Record<ReferenceStatus, string>> = {
+  NEW: '분석 대기',
+  ANALYZING: '분석 중',
+  DONE: '분석 완료',
+  FAILED: '분석 실패',
+  LINK_ONLY: '링크만',
+};
 export type AddedBy = 'USER' | 'SEARCH';
 
 export const CANDIDATE_STATES = ['PENDING', 'ADDED', 'DISMISSED'] as const;
@@ -49,12 +56,34 @@ export const RELATION_LABELS: Readonly<Record<Relation, string>> = {
 
 export const EXPERIMENT_STATUSES = ['PLANNED', 'APPROVED', 'RUNNING', 'DONE', 'FAILED', 'ABORTED'] as const;
 export type ExperimentStatus = (typeof EXPERIMENT_STATUSES)[number];
+export const EXPERIMENT_STATUS_LABELS: Readonly<Record<ExperimentStatus, string>> = {
+  PLANNED: '계획',
+  APPROVED: '승인됨',
+  RUNNING: '실행 중',
+  DONE: '완료',
+  FAILED: '실패',
+  ABORTED: '중단',
+};
 
 /** 발견의 출처 종류(설계 5.2 `record_finding`): 논문, 실험, 대화. */
 export const FINDING_SOURCES = ['PAPER', 'EXPERIMENT', 'CHAT'] as const;
 export type FindingSource = (typeof FINDING_SOURCES)[number];
+export const FINDING_SOURCE_LABELS: Readonly<Record<FindingSource, string>> = { PAPER: '논문', EXPERIMENT: '실험', CHAT: '대화' };
 
 export type TodoOrigin = 'CLAUDE' | 'USER';
+
+/** 맞춤 도구 이름(접두 `mcp__research__` 를 뗀 것) -> 「이번에 남긴 기록」 칩 이름. */
+export const RECORD_LABELS: Readonly<Record<string, string>> = {
+  save_paper_analysis: '논문 분석',
+  save_comparison: '비교',
+  save_positioning: '차별점',
+  add_candidate: '후보',
+  propose_experiment: '실험 계획',
+  record_experiment_result: '실험 결과',
+  record_finding: '발견',
+  add_todo: '할 일',
+  set_stage: '단계',
+};
 
 /** `EXP_RUN` 샌드박스의 기본 허용 도메인(설계 5.3). 프로젝트 설정에서 고친다. */
 export const DEFAULT_ALLOWED_DOMAINS: readonly string[] = [
