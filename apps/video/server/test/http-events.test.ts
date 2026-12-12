@@ -70,4 +70,11 @@ describe('실시간 이벤트(/api/events)', () => {
     await Bun.sleep(10);
     expect(h.records.size).toBe(0);
   });
+
+  test('연결하자마자 지금 줄 상태(queue)를 첫 이벤트로 보낸다 — 브라우저가 바로 「연결됨」이 된다', async () => {
+    h = harness();
+    const res = await client(h).get('/api/events');
+    const events = await readEvents(res, (list) => list.length > 0);
+    expect(events[0]?.type).toBe('queue');
+  });
 });

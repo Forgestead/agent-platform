@@ -67,6 +67,9 @@ export function jobRoutes(s: Services): (app: Hono) => void {
           }
         });
         const offRecords = s.records.subscribe((change) => send({ type: 'record', change }));
+        // 첫 조각을 바로 보낸다: 응답 머리는 첫 조각과 함께 나가므로, 이게 없으면 브라우저는 다음 이벤트까지 「연결 중」에 머문다.
+        // 지금 줄 상태라 화면이 처음 그릴 값으로도 쓴다.
+        send({ type: 'queue', status: queueView(s.queue.status()) });
         return () => {
           offJobs();
           offRecords();
