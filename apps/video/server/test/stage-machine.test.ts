@@ -169,7 +169,17 @@ describe('승인', () => {
     const s = snap({ versions: [old, cur, stale] });
     expect(refusal(() => decideApprove(s, 'PLAN', old.id))).toContain('지난 판');
     expect(refusal(() => decideApprove(s, 'PLAN', cur.id))).toContain('이미 승인');
-    expect(refusal(() => decideApprove(s, 'SCRIPT', stale.id))).toContain('앞 단계가 바뀌어');
+    expect(refusal(() => decideApprove(s, 'SCRIPT', stale.id))).toContain('앞 단계에 새 판이 저장되어');
+  });
+
+  test('낡은 판 승인 거절 글은 지금 할 수 있는 것을 말한다(앞 단계가 승인 전이면 그 승인, 승인됐으면 다시 만들기·피드백)', () => {
+    const stale = v('SCRIPT', 1, 'STALE');
+    const draftPlan = snap({ versions: [v('PLAN', 1, 'SUPERSEDED'), v('PLAN', 2, 'DRAFT'), stale] });
+    const blocked = refusal(() => decideApprove(draftPlan, 'SCRIPT', stale.id));
+    expect(blocked).toContain('기획의 새 판을 승인하면 대본을 새로 만듭니다');
+    expect(blocked).not.toContain('다시 만들기');
+    const approvedPlan = snap({ versions: [v('PLAN', 2, 'APPROVED'), stale] });
+    expect(refusal(() => decideApprove(approvedPlan, 'SCRIPT', stale.id))).toContain('「다시 만들기」나 피드백');
   });
 
   test('없는 판이나 다른 단계의 판은 거부한다', () => {

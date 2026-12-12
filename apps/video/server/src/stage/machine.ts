@@ -112,10 +112,16 @@ export function decideApprove(s: Snapshot, stage: StageName, versionId: number):
   switch (row.status) {
     case 'APPROVED':
       throw new TransitionError(`이미 승인한 판입니다(${STAGE_LABELS[stage]} ${row.version}판).`);
-    case 'STALE':
+    case 'STALE': {
+      // 앞 단계가 승인 전이면 그 승인이 다음 할 일이다(승인하면 이 단계를 바로 새로 만든다). 승인됐으면 다시 만들기·피드백
+      const prev = PREV_STAGE[stage];
+      const head = `앞 단계에 새 판이 저장되어 낡은 판입니다(${STAGE_LABELS[stage]} ${row.version}판).`;
       throw new TransitionError(
-        `앞 단계가 바뀌어 다시 만들어야 하는 판입니다(${STAGE_LABELS[stage]} ${row.version}판). 「다시 만들기」나 피드백으로 새 판을 만드세요.`,
+        prev !== null && currentVersion(s, prev)?.status !== 'APPROVED'
+          ? `${head} ${STAGE_LABELS[prev]}의 새 판을 승인하면 ${STAGE_LABELS[stage]}을 새로 만듭니다.`
+          : `${head} 「다시 만들기」나 피드백으로 새 판을 만드세요.`,
       );
+    }
     default:
       break;
   }
