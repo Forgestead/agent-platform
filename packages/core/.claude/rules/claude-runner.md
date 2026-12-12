@@ -7,6 +7,7 @@ paths:
   - "test/runner*.test.ts"
   - "test/fake-claude.test.ts"
   - "test/stream.test.ts"
+  - "test/tool-detail.test.ts"
 ---
 
 # Claude 실행기 (`src/claude/runner.ts`)
@@ -93,8 +94,10 @@ SDK 에 `env` 를 늘 준다. 주지 않으면 `process.env` 를 통째로 넘�
 - 오류 결과(턴 상한 등)는 `ClaudeRunError` 다. 그때까지의 세션과 토큰이 `run` 에 있다.
 - 없는 세션을 이으면 `errors` 에 `No conversation found with session ID` 가 온다.
   `AgentError` 글에 그대로 싣고, 부르는 쪽은 `isSessionMissing(e)` 로 알아본다.
-- 시작 실패를 결과로 받는 실행(샌드박스)은 `startup_failure_reason: 'resume_target_not_found'` 로도 온다(sdk.d.ts `SDKStartupFailureReason`).
-  글에 `No conversation found` 가 없으면 `No conversation found (resume_target_not_found): ` 를 앞에 붙여 같은 `isSessionMissing(e)` 로 알아보게 한다.
+- 시작 실패를 결과로 받는 실행(샌드박스)은 `startup_failure_reason: 'resume_target_not_found'` 로도 온다.
+  근거는 sdk.d.ts 의 `SDKStartupFailureReason` 이다.
+  글에 `No conversation found` 가 없으면 `No conversation found (resume_target_not_found): ` 를 앞에 붙인다.
+  그래서 부르는 쪽은 같은 `isSessionMissing(e)` 로 알아본다.
 - 한도로 끝난 `UsageLimitError` 의 `run` 에도 그 실행의 세션과 토큰이 있다(result 를 받았을 때). 작업 줄이 기록한다.
 - 이미 있는 세션 id 로 새로 시작하면 result 없이 exit 1 로 끝난다(`Session ID ... is already in use`).
 - 모델을 쓸 수 없으면(`model_not_found`) 같은 세션을 `resume` 으로 `opus` 에 한 번 더 돌린다.
@@ -125,6 +128,8 @@ SDK 에 `env` 를 늘 준다. 주지 않으면 `process.env` 를 통째로 넘�
 
 - `interrupt` 로 멈추면 토큰이 든 result 가 온다. 그러면 `aborted: true` 인 `ClaudeRunError` 를 던진다.
 - 결과를 받은 뒤에는 상한을 세지 않는다. 30초 안에 프로세스가 끝나지 않으면 정리만 하고 결과를 돌려준다.
+- 끝난 뒤에는 남은 자손을 `killOrphansOf` 로 정리한다.
+- 상한이 0 이하면 끈다.
 
 ### 무응답 상한과 도는 도구
 
@@ -137,8 +142,6 @@ SDK 에 `env` 를 늘 준다. 주지 않으면 `process.env` 를 통째로 넘�
 - 도는 동안 `system/task_started`, 약 30초마다 `tool_progress`, 끝날 때 `system/task_notification` 이 왔다. 가장 긴 사이는 약 30초였다.
 - 그래서 무응답 상한은 30초보다 넉넉히(45초 이상) 둔다. 연구 실험처럼 오래 도는 명령은 전체 상한과 Bash 도구 상한이 맡는다.
 - 단독 `sleep N` 은 Claude Code 가 막는다(`Blocked: standalone sleep`). 기다리는 명령을 시험할 때는 다른 명령으로 기다린다.
-- 끝난 뒤에는 남은 자손을 `killOrphansOf` 로 정리한다.
-- 상한이 0 이하면 끈다.
 
 ## 활동 이벤트의 글
 
@@ -154,13 +157,20 @@ SDK 에 `env` 를 늘 준다. 주지 않으면 `process.env` 를 통째로 넘�
 
 | | 끔(기본, dev) | 켬(`runClaude`) |
 |---|---|---|
-| TOOL 의 `detail` | `null` | `{"toolUseId","name","input"}` JSON. Bash 는 `input.command` 에 전체 명령 |
-| TOOL·TOOL_RESULT 의 넷째 인자 `meta` | 넘기지 않는다(인자 셋) | `{ toolUseId }` |
+| TOOL 의 `detail` | `null` | `{"toolUseId","name","input"}` JSON(`claude/tool-detail.ts`) |
+| TOOL 과 TOOL_RESULT 의 넷째 인자 `meta` | 넘기지 않는다(인자 셋) | `{ toolUseId }` |
 | TOOL_RESULT 의 `detail` | 도구 출력 | 도구 출력(그대로) |
 
 - 한 줄 글(`message`)은 켜도 그대로 줄인 글이다(화면 계약).
-- `detail` JSON 이 18,000자를 넘으면 입력의 긴 글만 앞 2,000자로 줄인다(`…(N자 중 앞 2000자)`). 작업 이벤트 본문 상한(20,000자)에서 잘려 JSON 이 깨지지 않게 하기 위해서다.
-- TOOL_RESULT 의 짝은 `detail` 이 아니라 `meta.toolUseId` 로 넘긴다. 출력 본문을 JSON 으로 감싸면 본문 자르기(앞과 끝 남기기)에서 깨진다.
+- TOOL 의 `detail` 은 어떤 입력이든 18,000자(`TOOL_DETAIL_MAX`) 이하의 온전한 JSON 이다.
+  작업 이벤트 본문 상한(20,000자)을 넘으면 저장 때 앞과 끝만 남아 JSON 이 깨지기 때문이다.
+- 상한을 넘으면 `"truncated": true` 를 붙이고 아래 차례로 줄인다. 시험은 `test/tool-detail.test.ts` 다.
+  1. 입력의 긴 글을 칸마다 앞과 끝만 남긴다(`…(N자 중 가운데 M자 줄임)…`). 남길 길이는 2,000자부터 100자까지 줄인다.
+     Bash 의 `input.command` 는 상한 안이면 줄이지 않는다.
+  2. 그래도 넘으면 Bash 명령을 남은 자리만큼 앞과 끝을 남겨 줄인다.
+  3. 그래도 넘으면 `input` 을 빼고 `inputChars`(원래 길이)와 `inputPreview`(입력 JSON 의 앞 2,000자)를 남긴다.
+- TOOL_RESULT 의 짝은 `detail` 이 아니라 `meta.toolUseId` 로 넘긴다.
+  출력 본문을 JSON 으로 감싸면 본문 자르기(앞과 끝 남기기)에서 깨진다.
   작업 줄은 이것을 `job_event.tool_use_id` 에 남긴다.
 
 ## 가짜 SDK

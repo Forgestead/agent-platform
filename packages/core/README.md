@@ -42,7 +42,8 @@ import { cleanEnv, registerSecretKeys } from '@forgestead/agent-core/platform/ch
 | `claude/denied-tools.ts` | 기본 금지 목록 `DEFAULT_DISALLOWED_TOOLS`, `mergeDisallowed` |
 | `claude/startup-failure.ts` | 샌드박스 기본값, 시작 실패 판정(샌드박스를 쓸 수 없음, 이어 쓸 세션 없음) |
 | `claude/types.ts` | 활동 이벤트 타입(`Listener`, `ActivityMeta`), 실행 결과 `ClaudeRunResult`, `AgentError`, `AgentTimeoutError`, `UsageLimitError`, `SandboxUnavailableError` |
-| `claude/stream.ts` | SDK 스트림 해석(활동 글, 한도 신호, 결과). `toolDetail` 을 켜면 도구 id·전체 입력을 싣는다 |
+| `claude/stream.ts` | SDK 스트림 해석(활동 글, 한도 신호, 결과). `toolDetail` 을 켜면 도구 id·입력을 싣는다 |
+| `claude/tool-detail.ts` | 도구 상세 JSON(18,000자 이하로 줄여도 온전한 JSON, Bash 명령은 상한 안이면 전체) |
 | `claude/session-env.ts` | 세션 환경 값(Gradle 데몬 끄기, Bash 도구 상한, 팀 기능 끄기) |
 | `claude/locator.ts`, `claude/probe.ts` | Claude Code 찾기, 버전 확인 |
 | `jobs/schema.ts` | `job`, `job_event` 테이블(제품 스키마가 다시 내보냄) |
@@ -87,8 +88,9 @@ const run = await runClaude({
 실패는 오류 종류로 나뉩니다: `UsageLimitError`(리셋 시각 `until`, 결과를 받았으면 토큰이 `run` 에 있음), `AgentTimeoutError`,
 `SandboxUnavailableError`, `ClaudeRunError`(오류로 끝난 결과, 토큰이 `run` 에 있음), 그 밖의 `AgentError`(중단이면 `aborted: true`).
 
-`onActivity` 의 TOOL 이벤트는 `detail` 에 도구 id·이름·전체 입력 JSON(Bash 는 전체 명령)을 싣고, TOOL 과 TOOL_RESULT 의
-넷째 인자 `meta.toolUseId` 로 짝을 알려 줍니다(「실행한 명령」 화면용). 무응답 상한은 어떤 메시지든 오면 되돌립니다 —
+`onActivity` 의 TOOL 이벤트는 `detail` 에 도구 id·이름·입력 JSON 을 싣고, TOOL 과 TOOL_RESULT 의
+넷째 인자 `meta.toolUseId` 로 짝을 알려 줍니다(「실행한 명령」 화면용). 상세는 늘 18,000자 이하의 온전한 JSON 이라
+저장해도 `JSON.parse` 됩니다. 넘치면 긴 글을 앞뒤만 남겨 줄이고 `"truncated": true` 를 붙입니다(Bash 명령은 상한 안이면 전체). 무응답 상한은 어떤 메시지든 오면 되돌립니다 —
 출력 없는 긴 명령 동안에도 SDK 가 약 30초마다 `tool_progress` 를 보내므로 45초 이상으로 둡니다.
 
 ### 작업 줄

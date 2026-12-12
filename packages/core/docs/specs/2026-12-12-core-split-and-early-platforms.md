@@ -112,10 +112,15 @@ interface ClaudeRunResult {
 - 테이블 정의 `jobs/schema.ts`: 제품 스키마가 다시 내보내 마이그레이션에 넣는다.
   - `job`: `id`, `scope`(제품이 정하는 묶음, 예: 프로젝트 id), `kind`, `title`, `status`(`QUEUED`·`RUNNING`·`DONE`·`FAILED`·`ABORTED`),
     `input`(JSON), `result`(JSON), `error`, `session_id`, 토큰 넷과 비용, `created_at`·`started_at`·`finished_at`.
-  - `job_event`: `id`, `job_id`, `at`, `kind`(`ActivityKind` + `INFO`), `message`, `detail`.
+  - `job_event`: `id`, `job_id`, `at`, `kind`(`ActivityKind` + `INFO`), `message`, `detail`, `tool_use_id`.
+    `tool_use_id` 는 실행기 활동의 TOOL 과 그 TOOL_RESULT 를 짝짓는 도구 호출 id 다(그 밖의 이벤트는 null).
+    실행기의 TOOL `detail` 은 도구 id·이름·입력의 JSON 이고, 본문 상한 안에 드는 온전한 JSON 으로 온다.
 - `JobStore`: 저장·조회·이벤트 붙이기. 기동 때 `RUNNING` 으로 남은 작업을 `FAILED`(「재시작으로 끊김」)로 닫는다.
 - `JobQueue`: 동시 실행 1. `submit(kind, scope, title, input)`, `abort(id)`(줄 선 것은 바로 `ABORTED`, 도는 것은 `signal`),
-  처리기 등록 `handle(kind, (job, ctx) => Promise<result>)`, `ctx = { signal, emit(kind, message, detail) }`.
+  처리기 등록 `handle(kind, (job, ctx) => Promise<result>)`, `ctx = { signal, emit(kind, message, detail?, meta?), noteRun(run) }`.
+  - `emit` 은 실행기의 `onActivity` 와 같은 꼴이라 그대로 넘긴다. `meta.toolUseId` 는 `job_event.tool_use_id` 에 남는다.
+  - `noteRun(run)`: 처리기는 성공한 실행의 결과(세션·토큰·비용)만 남긴다. `ClaudeRunError`·`UsageLimitError` 로 끝난 실행의
+    `run` 은 큐가 남긴다. 같은 `run` 객체는 한 번만 더한다.
   - `UsageLimitError` 면 그 작업을 `FAILED`(한도 문구와 리셋 시각)로 닫고, 줄을 리셋 시각까지 멈춘다. 상태 조회로 알 수 있다.
 - `JobEvents`: 작업 상태 변화와 활동 이벤트를 구독한다. 제품의 SSE 라우트가 `http/sse.ts` 와 함께 쓴다.
 

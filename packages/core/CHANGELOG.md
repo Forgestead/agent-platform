@@ -37,7 +37,8 @@
 - `claude/child.ts`: 자식 프로세스 추적
 - `claude/types.ts`: `SandboxUnavailableError`, `AgentError` 의 `aborted`, `UsageLimitError` 의 넷째 인자·`run`(한도로 끝난 실행의 결과, 없으면 null),
   `ClaudeRunResult`·`ClaudeRunUsage`(실행기에서 옮김, `runner.ts` 가 다시 내보낸다), `ActivityMeta` 와 `Listener` 의 넷째 인자 `meta`(선택)
-- `claude/stream.ts`: `RunStream` 의 다섯째 인자 `{ toolDetail }`(기본 끔 — dev 동작 그대로), `toolInputDetail`
+- `claude/stream.ts`: `RunStream` 의 다섯째 인자 `{ toolDetail }`(기본 끔 — dev 동작 그대로)
+- `claude/tool-detail.ts`: `toolInputDetail`(늘 `TOOL_DETAIL_MAX` 18,000자 이하의 온전한 JSON), `cutString`
 - `jobs/`: `job`, `job_event`(도구 짝 `tool_use_id` 포함) 테이블, `JobStore`(`appendEvent` 의 다섯째 인자 `toolUseId`), `JobEvents`, `JobQueue`
 - `testing/fake-claude.ts`, `testing/messages.ts`: 제품 시험용 가짜 SDK
 - `scripts/runner-smoke.ts`: 실제 Claude(haiku) 확인

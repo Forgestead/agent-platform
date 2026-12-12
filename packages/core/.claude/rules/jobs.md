@@ -33,7 +33,8 @@ paths:
 - 실행 결과 기록: 처리기는 성공한 실행만 `ctx.noteRun(run)` 으로 남긴다.
   `ClaudeRunError`, `UsageLimitError` 로 끝난 실행의 `run` 은 큐가 남긴다.
   같은 `run` 객체는 한 번만 더한다(`WeakSet`). 처리기가 기록하고 다시 던져도 두 번 더하지 않는다.
-- 저장소가 던져도(토큰 기록, 닫기, 다시 읽기) 로그를 남기고 닫기와 다음 작업을 계속한다.
+- 저장소가 던져도(토큰 기록, 닫기, 다시 읽기, 줄 선 수 읽기) 로그를 남기고 닫기와 다음 작업을 계속한다.
+  줄 선 수를 읽지 못하면 쉬는 것으로 보고 `idle()` 을 기다리는 쪽을 풀어 준다.
   오류로 닫기까지 실패하면 그 작업은 RUNNING 으로 남고, 다음 기동의 `start()` 가 닫는다.
 - `ctx.emit(kind, message, detail?, meta?)` 의 `meta.toolUseId` 는 `job_event.tool_use_id` 에 남는다.
   실행기의 `onActivity` 를 그대로 `ctx.emit` 에 이으면 된다.
