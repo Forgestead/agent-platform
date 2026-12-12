@@ -137,13 +137,14 @@ export class StageService {
     return job;
   }
 
-  /** `ask_question`: 「확인할 것」 질문. 같은 글의 열린 질문은 하나로 둔다. */
+  /** `ask_question`: 「확인할 것」 질문. 그 단계에 같은 글의 질문이 있으면(열렸든 답했든) 그것을 돌려준다. */
   ask(projectId: number, stage: StageName, jobId: number, text: string, why: string): QuestionRow {
-    const open = this.questions(projectId).filter((q) => q.stage === stage && q.status === 'OPEN');
-    const same = open.find((q) => q.text === text.trim());
+    const inStage = this.questions(projectId).filter((q) => q.stage === stage);
+    const same = inStage.find((q) => q.text === text.trim());
     if (same !== undefined) {
       return same;
     }
+    const open = inStage.filter((q) => q.status === 'OPEN');
     if (open.length >= OPEN_QUESTIONS_MAX) {
       throw new InputError(`열린 질문이 이미 ${OPEN_QUESTIONS_MAX}개입니다. 꼭 필요한 것만 물으세요.`);
     }

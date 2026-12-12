@@ -1,0 +1,74 @@
+import { checkAccess } from '@forgestead/agent-core/http/access-control.ts';
+import { serveStatic } from '@forgestead/agent-core/http/static.ts';
+import { Hono } from 'hono';
+
+import { parseScreen } from '../api/screens.ts';
+import type { Services } from '../boot/services.ts';
+import { jobRoutes } from './job-routes.ts';
+import { projectRoutes } from './project-routes.ts';
+import { errorBody, errorResponse } from './respond.ts';
+import { stageRoutes } from './stage-routes.ts';
+
+export type Handler = (req: Request) => Promise<Response>;
+
+/** 화면 앱 빌드(`web/` -> `static/app/`)의 첫 문서. */
+export const APP_INDEX = '/app/index.html';
+
+export const MISSING_APP_HTML = `<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>Video Agent</title></head>
+<body style="font-family:sans-serif;max-width:640px;margin:60px auto;line-height:1.6">
+<h1>화면 빌드가 없습니다</h1>
+<p>저장소의 <code>web/</code> 폴더에서 아래를 실행한 뒤 이 페이지를 새로 여세요(서버는 다시 띄우지 않아도 됩니다).</p>
+<pre>bun install
+bun run build</pre>
+</body></html>
+`;
+
+/**
+ * 요청 처리기. 접근 보호(core `checkAccess`)를 라우터 **앞**에 둔다 — 모든 요청이 지나간다.
+ * 화면 주소(`/`, `/projects/<id>/<화면>`)는 화면 앱의 첫 문서, 그 밖의 GET 은 정적 파일(`static/`)이다.
+ */
+export function createHandler(s: Services): Handler {
+  const app = createApp(s);
+  const rules = { ...s.config.access, port: s.config.port };
+  return async (req) => {
+    const rejected = checkAccess(req, rules);
+    if (rejected !== null) {
+      return rejected;
+    }
+    return app.fetch(req);
+  };
+}
+
+function createApp(s: Services): Hono {
+  const app = new Hono();
+  for (const register of [jobRoutes(s), projectRoutes(s), stageRoutes(s)]) {
+    register(app);
+  }
+
+  app.notFound(async (c) => {
+    const method = c.req.method;
+    const path = c.req.path;
+    // 대소문자를 가리지 않는 파일 시스템에서 `/API/…` 로 돌아가지 못하게 소문자로 본다
+    const lower = path.toLowerCase();
+    const isApi = lower === '/api' || lower.startsWith('/api/');
+    if ((method === 'GET' || method === 'HEAD') && !isApi) {
+      const staticDir = s.config.staticDir;
+      if (parseScreen(path) !== null) {
+        const index = staticDir === null ? null : await serveStatic(staticDir, APP_INDEX, c.req.raw);
+        return (
+          index ??
+          new Response(MISSING_APP_HTML, { status: 503, headers: { 'Content-Type': 'text/html;charset=utf-8', 'Cache-Control': 'no-cache' } })
+        );
+      }
+      const res = staticDir === null ? null : await serveStatic(staticDir, path, c.req.raw);
+      if (res !== null) {
+        return res;
+      }
+    }
+    return c.json(errorBody('찾을 수 없습니다.'), 404);
+  });
+
+  app.onError((err, c) => errorResponse(err, c.req.method, c.req.path));
+  return app;
+}

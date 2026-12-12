@@ -207,6 +207,12 @@ export function createVideoServer(ctx: ToolContext, names: readonly VideoToolNam
             throw new ToolInputError('질문은 기획·대본·장면 작업에서만 남깁니다.');
           }
           const row = ctx.stages.ask(ctx.projectId, ctx.stage, ctx.jobId, args.question, args.why);
+          if (row.status === 'ANSWERED') {
+            return `이미 답한 질문입니다(#${row.id}). 답: ${row.answer ?? ''}. 이 답을 따라 기록하세요.`;
+          }
+          if (row.jobId !== ctx.jobId) {
+            return `같은 질문이 이미 열려 있습니다(#${row.id}). 다시 묻지 말고 가정으로 기록을 마저 남기세요.`;
+          }
           return `「확인할 것」 #${row.id} 를 남겼습니다(${STAGE_LABELS[ctx.stage]}). 답을 기다리지 말고 기록을 마저 남기세요.`;
         }),
     ),

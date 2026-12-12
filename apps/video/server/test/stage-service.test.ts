@@ -197,6 +197,9 @@ describe('질문', () => {
     expect(answered).toMatchObject({ status: 'ANSWERED', answer: '20대' });
     expect(answered.answeredAt).not.toBeNull();
     expect(h.projects.list()[0]!.openQuestions).toBe(0);
+    // 답한 질문을 다시 물으면 새로 열지 않고 답한 것을 돌려준다
+    expect(h.stages.ask(projectId, 'PLAN', job.id, '대상 나이는?', '또')).toMatchObject({ id: q.id, status: 'ANSWERED' });
+    expect(h.projects.list()[0]!.openQuestions).toBe(0);
     expect(() => h.stages.answer(projectId, q.id, ' ')).toThrow('답을 넣으세요');
     expect(() => h.stages.answer(projectId + 1, q.id, '다른 프로젝트')).toThrow('찾을 수 없습니다');
   });
