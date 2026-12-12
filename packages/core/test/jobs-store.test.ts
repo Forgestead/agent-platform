@@ -39,7 +39,7 @@ describe('테이블', () => {
       'started_at',
       'finished_at',
     ]);
-    expect(getTableConfig(jobEvent).columns.map((c) => c.name)).toEqual(['id', 'job_id', 'at', 'kind', 'message', 'detail']);
+    expect(getTableConfig(jobEvent).columns.map((c) => c.name)).toEqual(['id', 'job_id', 'at', 'kind', 'message', 'detail', 'tool_use_id']);
     expect(JOB_STATUSES).toEqual(['QUEUED', 'RUNNING', 'DONE', 'FAILED', 'ABORTED']);
     const [migration] = await jobsMigrations();
     expect(migration!.sql).toContain('CREATE TABLE `job`');
@@ -124,8 +124,10 @@ describe('작업 이벤트', () => {
     s.insert({ scope: 'p1', kind: 'A', title: 'u' });
     const first = s.appendEvent(1, 'TOOL', 'Bash ls', null);
     s.appendEvent(2, 'INFO', '다른 작업', null);
-    s.appendEvent(1, 'TOOL_RESULT', '↳ a', 'a\nb');
-    expect(first).toEqual({ id: 1, jobId: 1, at: new Date(1_000), kind: 'TOOL', message: 'Bash ls', detail: null });
+    s.appendEvent(1, 'TOOL_RESULT', '↳ a', 'a\nb', 'toolu_1');
+    expect(first).toEqual({ id: 1, jobId: 1, at: new Date(1_000), kind: 'TOOL', message: 'Bash ls', detail: null, toolUseId: null });
+    // 실행기 활동은 TOOL 과 TOOL_RESULT 를 짝짓는 도구 id 를 남긴다
+    expect(s.events(1).map((e) => e.toolUseId)).toEqual([null, 'toolu_1']);
     expect(s.events(1).map((e) => e.message)).toEqual(['Bash ls', '↳ a']);
     expect(s.events(1, { afterId: 1 }).map((e) => e.detail)).toEqual(['a\nb']);
     expect(s.events(1, { limit: 1 })).toHaveLength(1);

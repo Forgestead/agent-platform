@@ -61,8 +61,10 @@ export const jobEvent = sqliteTable(
     kind: text('kind').$type<JobEventKind>().notNull(),
     /** 한 줄 요약(실행기 활동 글 — 화면 계약). */
     message: text('message').notNull(),
-    /** 명령 출력 같은 긴 본문. */
+    /** 명령 출력 같은 긴 본문. 실행기의 TOOL 은 도구 id·이름·전체 입력 JSON. */
     detail: text('detail'),
+    /** TOOL 과 그 TOOL_RESULT 를 짝짓는 도구 호출 id(실행기 활동만, 그 밖은 null). */
+    toolUseId: text('tool_use_id'),
   },
   (t) => [index('idx_job_event_job').on(t.jobId, t.id)],
 );

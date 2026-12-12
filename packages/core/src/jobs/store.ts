@@ -141,10 +141,18 @@ export class JobStore {
     return closed;
   }
 
-  appendEvent(jobId: number, kind: JobEventKind, message: string, detail: string | null): JobEventRow {
+  /** `toolUseId` 는 실행기 활동의 `meta.toolUseId`(TOOL 과 TOOL_RESULT 를 짝짓는다). */
+  appendEvent(jobId: number, kind: JobEventKind, message: string, detail: string | null, toolUseId: string | null = null): JobEventRow {
     return this.#db
       .insert(jobEvent)
-      .values({ jobId, kind, message: cutHead(message, MAX_MESSAGE), detail: detail === null ? null : cutMiddle(detail, MAX_DETAIL), at: this.#date() })
+      .values({
+        jobId,
+        kind,
+        message: cutHead(message, MAX_MESSAGE),
+        detail: detail === null ? null : cutMiddle(detail, MAX_DETAIL),
+        toolUseId,
+        at: this.#date(),
+      })
       .returning()
       .get();
   }

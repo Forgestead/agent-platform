@@ -1,5 +1,5 @@
-import { ClaudeRunError, type ClaudeRunResult } from '../claude/runner.ts';
-import { AgentError, UsageLimitError } from '../claude/types.ts';
+import { ClaudeRunError } from '../claude/runner.ts';
+import { type ActivityMeta, AgentError, type ClaudeRunResult, UsageLimitError } from '../claude/types.ts';
 import { log } from '../log.ts';
 import type { JobEvents, QueueStatus } from './events.ts';
 import type { Job, JobEventKind } from './schema.ts';
@@ -9,9 +9,12 @@ import type { JobStore } from './store.ts';
 export interface JobContext {
   /** 이 작업의 중단(`JobQueue.abort`·`close`). 실행기의 `signal` 로 넘긴다. */
   readonly signal: AbortSignal;
-  /** 작업 이벤트를 남기고 구독자에게 알린다. */
-  readonly emit: (kind: JobEventKind, message: string, detail?: string | null) => void;
-  /** 실행 결과(세션·토큰·비용)를 작업에 더한다. 실행할 때마다 부른다. */
+  /** 작업 이벤트를 남기고 구독자에게 알린다. `meta.toolUseId` 는 `job_event.tool_use_id` 에 남는다. */
+  readonly emit: (kind: JobEventKind, message: string, detail?: string | null, meta?: ActivityMeta) => void;
+  /**
+   * 성공한 실행의 결과(세션·토큰·비용)를 작업에 더한다. 실행할 때마다 부른다.
+   * 처리기가 던진 `ClaudeRunError`·`UsageLimitError` 의 `run` 은 큐가 기록한다. 같은 `run` 객체는 한 번만 더한다.
+   */
   readonly noteRun: (run: Pick<ClaudeRunResult, 'sessionId' | 'usage'>) => void;
 }
 
@@ -53,6 +56,8 @@ export class JobQueue {
   #pause: { until: Date; reason: string } | null = null;
   #pauseTimer: ReturnType<typeof setTimeout> | null = null;
   #idleWaiters: (() => void)[] = [];
+  /** 이미 더한 실행 결과(같은 객체를 두 번 더하지 않는다 — 처리기가 기록하고 다시 던진 오류의 `run`). */
+  readonly #noted = new WeakSet<object>();
 
   constructor(store: JobStore, events: JobEvents, options: JobQueueOptions = {}) {
     this.#store = store;
@@ -117,7 +122,7 @@ export class JobQueue {
   pause(until: Date, reason: string): void {
     this.#clearPauseTimer();
     this.#pause = { until, reason };
-    this.#events.publish({ type: 'queue', status: this.status() });
+    this.#publishQueue();
     this.#armPauseTimer();
     this.#settle();
   }
@@ -129,7 +134,7 @@ export class JobQueue {
     }
     this.#clearPauseTimer();
     this.#pause = null;
-    this.#events.publish({ type: 'queue', status: this.status() });
+    this.#publishQueue();
     this.#kick();
   }
 
@@ -176,22 +181,31 @@ export class JobQueue {
     const done = Promise.withResolvers<void>();
     this.#running = { id: next.id, controller, done: done.promise };
     const job = next;
-    void this.#run(job, controller).finally(() => {
-      this.#running = null;
-      done.resolve();
-      this.#kick();
-    });
+    void this.#run(job, controller)
+      .catch((e) => {
+        // #run 은 던지지 않게 짰다. 그래도 새면 로그만 남긴다(처리되지 않은 거부를 만들지 않는다)
+        log.error(`작업 ${job.id} 을 돌리다 처리하지 못한 오류: ${messageOf(e)}`);
+      })
+      .finally(() => {
+        this.#running = null;
+        done.resolve();
+        this.#kick();
+      });
   }
 
   async #run(queued: Job, controller: AbortController): Promise<void> {
     const id = queued.id;
-    const job = this.#store.find(id) ?? queued;
+    const job = this.#find(id) ?? { ...queued, status: 'RUNNING' as const };
     this.#events.publish({ type: 'job', job });
     const ctx: JobContext = {
       signal: controller.signal,
-      emit: (kind, message, detail = null) => this.#emit(id, kind, message, detail),
+      emit: (kind, message, detail = null, meta) => this.#emit(id, kind, message, detail, meta?.toolUseId ?? null),
       noteRun: (run) => {
+        if (this.#noted.has(run)) {
+          return;
+        }
         this.#store.noteRun(id, run);
+        this.#noted.add(run);
         this.#publishJob(id);
       },
     };
@@ -213,9 +227,15 @@ export class JobQueue {
   }
 
   #fail(id: number, e: unknown, abortRequested: boolean): void {
-    if (e instanceof ClaudeRunError) {
-      // 오류로 끝났거나 중단된 실행도 그때까지 쓴 토큰은 남긴다
-      this.#store.noteRun(id, e.run);
+    const run = e instanceof ClaudeRunError || e instanceof UsageLimitError ? e.run : null;
+    if (run !== null && !this.#noted.has(run)) {
+      // 오류로 끝났거나 중단되거나 한도에 걸린 실행도 그때까지 쓴 토큰은 남긴다. 기록이 실패해도 작업은 닫는다
+      try {
+        this.#store.noteRun(id, run);
+        this.#noted.add(run);
+      } catch (noteError) {
+        log.error(`작업 ${id} 의 실행 토큰을 남기지 못했습니다: ${messageOf(noteError)}`);
+      }
     }
     const message = e instanceof Error ? e.message : String(e);
     if (abortRequested || (e instanceof AgentError && e.aborted)) {
@@ -224,7 +244,7 @@ export class JobQueue {
     }
     if (e instanceof UsageLimitError) {
       this.#close(id, 'FAILED', { error: message }, ['ERROR', `✖ 사용량 한도: ${message}`]);
-      this.#emit(id, 'INFO', `줄을 멈춥니다(리셋 ${e.until.toISOString()} 까지)`, null);
+      this.#emit(id, 'INFO', `줄을 멈춥니다(리셋 ${e.until.toISOString()} 까지)`, null, null);
       this.pause(e.until, message);
       return;
     }
@@ -236,25 +256,49 @@ export class JobQueue {
       this.#store.finish(id, status, outcome);
     } catch (e) {
       // 결과를 JSON 으로 담지 못하는 등 — 작업이 RUNNING 으로 남지 않게 오류로라도 닫는다
-      log.error(`작업 ${id} 을 닫지 못했습니다: ${(e as Error).message}`);
-      this.#store.finish(id, 'FAILED', { error: `결과를 저장하지 못했습니다: ${(e as Error).message}` });
+      log.error(`작업 ${id} 을 닫지 못했습니다: ${messageOf(e)}`);
+      try {
+        this.#store.finish(id, 'FAILED', { error: `결과를 저장하지 못했습니다: ${messageOf(e)}` });
+      } catch (again) {
+        // DB 가 잠긴 등 — 이 작업은 RUNNING 으로 남고 다음 기동이 「재시작으로 끊김」으로 닫는다
+        log.error(`작업 ${id} 을 오류로도 닫지 못했습니다: ${messageOf(again)}`);
+      }
     }
-    this.#emit(id, event[0], event[1], null);
+    this.#emit(id, event[0], event[1], null, null);
     this.#publishJob(id);
   }
 
-  #emit(id: number, kind: JobEventKind, message: string, detail: string | null): void {
+  #emit(id: number, kind: JobEventKind, message: string, detail: string | null, toolUseId: string | null): void {
     try {
-      const event = this.#store.appendEvent(id, kind, message, detail);
+      const event = this.#store.appendEvent(id, kind, message, detail, toolUseId);
       this.#events.publish({ type: 'activity', event });
     } catch (e) {
       // 이벤트를 남기지 못해도 작업은 계속한다
-      log.warn(`작업 ${id} 이벤트를 남기지 못했습니다: ${(e as Error).message}`);
+      log.warn(`작업 ${id} 이벤트를 남기지 못했습니다: ${messageOf(e)}`);
+    }
+  }
+
+  /** 작업을 읽는다. 읽지 못하면 로그를 남기고 null(돌리던 일은 계속한다). */
+  #find(id: number): Job | null {
+    try {
+      return this.#store.find(id);
+    } catch (e) {
+      log.warn(`작업 ${id} 을 읽지 못했습니다: ${messageOf(e)}`);
+      return null;
+    }
+  }
+
+  /** 줄 상태를 알린다. 줄 선 수를 읽지 못해도 멈춤·재개는 그대로 건다. */
+  #publishQueue(): void {
+    try {
+      this.#events.publish({ type: 'queue', status: this.status() });
+    } catch (e) {
+      log.warn(`작업 줄 상태를 알리지 못했습니다: ${messageOf(e)}`);
     }
   }
 
   #publishJob(id: number): void {
-    const job = this.#store.find(id);
+    const job = this.#find(id);
     if (job !== null) {
       this.#events.publish({ type: 'job', job });
     }
@@ -304,4 +348,8 @@ export class JobQueue {
       }
     }
   }
+}
+
+function messageOf(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
 }
