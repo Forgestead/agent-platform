@@ -40,8 +40,9 @@ import { cleanEnv, registerSecretKeys } from '@forgestead/agent-core/platform/ch
 |---|---|
 | `claude/runner.ts` | `runClaude(request, deps?)`: Claude Code 한 번 실행. 격리, 기본 금지, 환경, 샌드박스, 한도, 상한, 중단, 모델 대체 |
 | `claude/denied-tools.ts` | 기본 금지 목록 `DEFAULT_DISALLOWED_TOOLS`, `mergeDisallowed` |
-| `claude/types.ts` | 활동 이벤트 타입, `AgentError`, `AgentTimeoutError`, `UsageLimitError`, `SandboxUnavailableError` |
-| `claude/stream.ts` | SDK 스트림 해석(활동 글, 한도 신호, 결과) |
+| `claude/startup-failure.ts` | 샌드박스 기본값, 시작 실패 판정(샌드박스를 쓸 수 없음, 이어 쓸 세션 없음) |
+| `claude/types.ts` | 활동 이벤트 타입(`Listener`, `ActivityMeta`), 실행 결과 `ClaudeRunResult`, `AgentError`, `AgentTimeoutError`, `UsageLimitError`, `SandboxUnavailableError` |
+| `claude/stream.ts` | SDK 스트림 해석(활동 글, 한도 신호, 결과). `toolDetail` 을 켜면 도구 id·전체 입력을 싣는다 |
 | `claude/session-env.ts` | 세션 환경 값(Gradle 데몬 끄기, Bash 도구 상한, 팀 기능 끄기) |
 | `claude/locator.ts`, `claude/probe.ts` | Claude Code 찾기, 버전 확인 |
 | `jobs/schema.ts` | `job`, `job_event` 테이블(제품 스키마가 다시 내보냄) |
@@ -63,7 +64,8 @@ import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
 import { runClaude } from '@forgestead/agent-core/claude/runner.ts';
 
-// 앱 안 MCP 서버는 실행마다 새로 만듭니다(한 인스턴스는 한 연결만 받습니다)
+// 앱 안 MCP 서버는 실행마다 새로 만드는 것이 안전합니다(차례로 도는 실행에 다시 넘기는 것은 실측으로 되지만,
+// 한 인스턴스는 한 번에 한 연결만 받으므로 동시에 도는 두 실행에는 넘기지 않습니다)
 const research = createSdkMcpServer({
   name: 'research',
   tools: [tool('save_paper_analysis', '분석을 저장한다', { paperId: z.string(), score: z.number() }, save)],
@@ -82,8 +84,12 @@ const run = await runClaude({
 });
 ```
 
-실패는 오류 종류로 나뉩니다: `UsageLimitError`(리셋 시각 `until`), `AgentTimeoutError`, `SandboxUnavailableError`,
-`ClaudeRunError`(오류로 끝난 결과, 토큰이 `run` 에 있음), 그 밖의 `AgentError`(중단이면 `aborted: true`).
+실패는 오류 종류로 나뉩니다: `UsageLimitError`(리셋 시각 `until`, 결과를 받았으면 토큰이 `run` 에 있음), `AgentTimeoutError`,
+`SandboxUnavailableError`, `ClaudeRunError`(오류로 끝난 결과, 토큰이 `run` 에 있음), 그 밖의 `AgentError`(중단이면 `aborted: true`).
+
+`onActivity` 의 TOOL 이벤트는 `detail` 에 도구 id·이름·전체 입력 JSON(Bash 는 전체 명령)을 싣고, TOOL 과 TOOL_RESULT 의
+넷째 인자 `meta.toolUseId` 로 짝을 알려 줍니다(「실행한 명령」 화면용). 무응답 상한은 어떤 메시지든 오면 되돌립니다 —
+출력 없는 긴 명령 동안에도 SDK 가 약 30초마다 `tool_progress` 를 보내므로 45초 이상으로 둡니다.
 
 ### 작업 줄
 
@@ -97,6 +103,7 @@ const events = new JobEvents();
 const queue = new JobQueue(store, events);
 queue.handle('ANALYZE', async (job, ctx) => {
   const run = await runClaude({ ...request(job), signal: ctx.signal, onActivity: ctx.emit });
+  // 성공한 실행만 noteRun 으로 남긴다. ClaudeRunError·UsageLimitError 로 끝난 실행의 run 은 큐가 기록한다(같은 run 은 한 번만)
   ctx.noteRun(run);
   return { text: run.text };
 });

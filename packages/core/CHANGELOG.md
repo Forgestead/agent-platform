@@ -26,14 +26,18 @@
 - `listen(port, handler)`: Hono 앱 대신 fetch 처리기
 - `accessConfig(originsCsv, hostsCsv)`: 허용 오리진, 호스트
 - `sessionEnv(base, { port, portEnv, ... })`: 포트 변수(기본 `DEV_AGENT_PORT`, `port` 가 없으면 넣지 않음)
-- `detectRunMode(env, key)`, `thisProgram(sourceDir)`
+- `detectRunMode(env, key)`
+- `thisProgram(sourceDir)`: 소스 실행에서 볼 폴더. **필수 인자**(기본값 없음 — core 안의 기본값으로는 제품 소스의 변경을 볼 수 없다).
+  dev 는 `thisProgram(resolve(import.meta.dir, '..'))` 처럼 자기 `server/src` 를 넘긴다
 
 ### 새로 만든 것
 
 - `claude/runner.ts`: `runClaude(request, deps?)`
 - `claude/denied-tools.ts`: 기본 금지 목록
 - `claude/child.ts`: 자식 프로세스 추적
-- `claude/types.ts`: `SandboxUnavailableError`, `AgentError` 의 `aborted`
-- `jobs/`: `job`, `job_event` 테이블, `JobStore`, `JobEvents`, `JobQueue`
+- `claude/types.ts`: `SandboxUnavailableError`, `AgentError` 의 `aborted`, `UsageLimitError` 의 넷째 인자·`run`(한도로 끝난 실행의 결과, 없으면 null),
+  `ClaudeRunResult`·`ClaudeRunUsage`(실행기에서 옮김, `runner.ts` 가 다시 내보낸다), `ActivityMeta` 와 `Listener` 의 넷째 인자 `meta`(선택)
+- `claude/stream.ts`: `RunStream` 의 다섯째 인자 `{ toolDetail }`(기본 끔 — dev 동작 그대로), `toolInputDetail`
+- `jobs/`: `job`, `job_event`(도구 짝 `tool_use_id` 포함) 테이블, `JobStore`(`appendEvent` 의 다섯째 인자 `toolUseId`), `JobEvents`, `JobQueue`
 - `testing/fake-claude.ts`, `testing/messages.ts`: 제품 시험용 가짜 SDK
 - `scripts/runner-smoke.ts`: 실제 Claude(haiku) 확인

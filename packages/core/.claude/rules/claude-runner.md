@@ -13,7 +13,7 @@ paths:
 
 `runClaude(request, deps?)` 는 이 PC 에 설치된 Claude Code 를 Claude Agent SDK 로 한 번 돌린다.
 dev-agent `agent/claude/sdk-agent.ts` 의 실행부에서 단계, 리뷰, 확인 후 실행, 사용량 기록을 뺀 것이다.
-아래 계약은 SDK 0.3.336, Claude Code 2.1.336 에서 실측한 것이다. 공식 문서에 없다.
+아래 계약은 SDK 0.3.336, Claude Code 2.1.336 에서 실측한 것이다(smoke 는 2.1.346). 공식 문서에 없다.
 
 ## SDK 버전
 
@@ -58,24 +58,31 @@ Bash 패턴에 URL(`http://...:8777`)을 넣지 않는다. `:` 때문에 매칭�
 SDK 에 `env` 를 늘 준다. 주지 않으면 `process.env` 를 통째로 넘긴다.
 
 - `sessionEnv` 값: Gradle 데몬 끄기, Bash 도구 상한(실행 상한에 맞춰 10분부터 50분), 팀 기능 끄기.
+  전체 상한을 끄면(0 이하) Bash 도구 상한은 최대(50분)다.
   실행기는 포트 변수(`DEV_AGENT_PORT`)를 넣지 않는다.
 - 샌드박스를 켜면 `CLAUDE_CODE_STARTUP_FAILURE_RESULTS=1` 을 넣는다. 샌드박스를 띄울 수 없을 때
   stderr 만 남기지 않고 `startup_failure_reason` 이 든 결과를 내게 한다.
 
 ## 맞춤 도구
 
-- 앱 안 MCP 서버(`createSdkMcpServer`)는 실행마다 새로 만든다. 한 인스턴스는 한 연결만 받는다.
+- 앱 안 MCP 서버(`createSdkMcpServer`)의 한 인스턴스를 두 실행에 차례로 넘겨도 둘째 실행의 도구가 돈다.
+  실행이 끝나면 SDK 가 연결을 닫기 때문이다. 2026-12-12 smoke(`reuse`)에서 실측했다.
+  MCP 서버 인스턴스는 한 번에 한 연결만 받으므로, 동시에 도는 두 실행에는 넘기지 않는다(동시 재사용은 재지 않았다).
+  가장 안전한 것은 실행마다 새로 만드는 것이다.
 - 허용 목록에는 `mcp__<서버>__<도구>` 또는 서버 전체 `mcp__<서버>` 로 넣는다.
 - Claude Code 2.1.346 은 MCP 도구 정의를 미뤄 싣고 `ToolSearch` 로 불러온다. 그 호출도 `toolCalls` 에 든다.
   `dontAsk` 에서도 막히지 않는다. 2026-12-12 smoke 에서 실측했다.
 
 ## 샌드박스
 
-`request.sandbox` 가 있으면 `{ enabled: true, failIfUnavailable: true, ...request.sandbox }` 로 넘긴다.
+`request.sandbox` 가 있으면 그대로 넘기되, `enabled`, `failIfUnavailable` 이 비어 있으면(없음, `undefined`) `true` 로 채운다.
+펼치기(`{ enabled: true, ...given }`)만 하면 `undefined` 가 기본값을 덮으므로 칸마다 `??` 로 채운다.
 
-- 띄울 수 없으면(Windows, Linux 의 bubblewrap 없음) `SandboxUnavailableError` 를 던진다.
-  판정은 `startup_failure_reason: 'sandbox_required_unavailable'`, 0턴 오류 결과의 샌드박스 글,
-  결과 없이 끝난 실행의 stderr 의 샌드박스 글이다.
+- 띄울 수 없으면(Windows, Linux 의 bubblewrap 없음) `SandboxUnavailableError` 를 던진다. 판정은 아래 셋이다.
+  - `startup_failure_reason: 'sandbox_required_unavailable'`.
+  - 시작하기 전에 끝난 0턴 오류 결과의 샌드박스 글. 시작 전은 init(Claude Code 버전)도 도구 호출도 오지 않은 것이다.
+  - 시작하기 전에 결과 없이 끝난 실행의 stderr 의 샌드박스 글.
+- 실행 중의 샌드박스 차단 기록이나 경고(init 뒤)는 이 판정에 쓰지 않는다. 일반 실패다.
 - Windows 에서 셸 실행을 막을지는 제품이 정한다. core 는 오류만 알린다.
 - `allowUnsandboxedCommands: false` 면 `dangerouslyDisableSandbox` 를 무시한다.
   smoke 에서 macOS 샌드박스가 홈 아래 쓰기를 `operation not permitted` 로 막았다.
@@ -86,6 +93,9 @@ SDK 에 `env` 를 늘 준다. 주지 않으면 `process.env` 를 통째로 넘�
 - 오류 결과(턴 상한 등)는 `ClaudeRunError` 다. 그때까지의 세션과 토큰이 `run` 에 있다.
 - 없는 세션을 이으면 `errors` 에 `No conversation found with session ID` 가 온다.
   `AgentError` 글에 그대로 싣고, 부르는 쪽은 `isSessionMissing(e)` 로 알아본다.
+- 시작 실패를 결과로 받는 실행(샌드박스)은 `startup_failure_reason: 'resume_target_not_found'` 로도 온다(sdk.d.ts `SDKStartupFailureReason`).
+  글에 `No conversation found` 가 없으면 `No conversation found (resume_target_not_found): ` 를 앞에 붙여 같은 `isSessionMissing(e)` 로 알아보게 한다.
+- 한도로 끝난 `UsageLimitError` 의 `run` 에도 그 실행의 세션과 토큰이 있다(result 를 받았을 때). 작업 줄이 기록한다.
 - 이미 있는 세션 id 로 새로 시작하면 result 없이 exit 1 로 끝난다(`Session ID ... is already in use`).
 - 모델을 쓸 수 없으면(`model_not_found`) 같은 세션을 `resume` 으로 `opus` 에 한 번 더 돌린다.
   거부된 실행도 세션 파일을 만들어 같은 id 로 새로 시작할 수 없기 때문이다.
@@ -115,6 +125,18 @@ SDK 에 `env` 를 늘 준다. 주지 않으면 `process.env` 를 통째로 넘�
 
 - `interrupt` 로 멈추면 토큰이 든 result 가 온다. 그러면 `aborted: true` 인 `ClaudeRunError` 를 던진다.
 - 결과를 받은 뒤에는 상한을 세지 않는다. 30초 안에 프로세스가 끝나지 않으면 정리만 하고 결과를 돌려준다.
+
+### 무응답 상한과 도는 도구
+
+무응답 시계는 SDK 의 메시지가 올 때마다(종류와 무관하게) 되돌린다.
+도구가 결과를 기다리는 동안이라고 시계를 멈추지 않는다.
+
+출력 없는 긴 Bash 동안에도 SDK 가 메시지를 보낸다. 2026-12-12 smoke(`idle`, Claude Code 2.1.346)에서 실측했다.
+
+- 75초 도는 파이썬 명령에 무응답 상한 45초를 걸어도 끊기지 않았다.
+- 도는 동안 `system/task_started`, 약 30초마다 `tool_progress`, 끝날 때 `system/task_notification` 이 왔다. 가장 긴 사이는 약 30초였다.
+- 그래서 무응답 상한은 30초보다 넉넉히(45초 이상) 둔다. 연구 실험처럼 오래 도는 명령은 전체 상한과 Bash 도구 상한이 맡는다.
+- 단독 `sleep N` 은 Claude Code 가 막는다(`Blocked: standalone sleep`). 기다리는 명령을 시험할 때는 다른 명령으로 기다린다.
 - 끝난 뒤에는 남은 자손을 `killOrphansOf` 로 정리한다.
 - 상한이 0 이하면 끈다.
 
@@ -126,6 +148,21 @@ SDK 에 `env` 를 늘 준다. 주지 않으면 `process.env` 를 통째로 넘�
   그래서 작업 디렉터리의 두 표기를 모두 본다.
 - 화면이 서브 에이전트의 시작 글과 끝 글을 짝짓는다. 글의 형식을 바꾸면 제품 화면이 깨진다.
 
+### 도구 상세(`toolDetail`)
+
+`RunStream` 의 다섯째 인자 `{ toolDetail: true }` 로 켠다. 실행기(`runClaude`)는 켠다. 기본은 끔이고 dev 가 쓰는 꼴이다.
+
+| | 끔(기본, dev) | 켬(`runClaude`) |
+|---|---|---|
+| TOOL 의 `detail` | `null` | `{"toolUseId","name","input"}` JSON. Bash 는 `input.command` 에 전체 명령 |
+| TOOL·TOOL_RESULT 의 넷째 인자 `meta` | 넘기지 않는다(인자 셋) | `{ toolUseId }` |
+| TOOL_RESULT 의 `detail` | 도구 출력 | 도구 출력(그대로) |
+
+- 한 줄 글(`message`)은 켜도 그대로 줄인 글이다(화면 계약).
+- `detail` JSON 이 18,000자를 넘으면 입력의 긴 글만 앞 2,000자로 줄인다(`…(N자 중 앞 2000자)`). 작업 이벤트 본문 상한(20,000자)에서 잘려 JSON 이 깨지지 않게 하기 위해서다.
+- TOOL_RESULT 의 짝은 `detail` 이 아니라 `meta.toolUseId` 로 넘긴다. 출력 본문을 JSON 으로 감싸면 본문 자르기(앞과 끝 남기기)에서 깨진다.
+  작업 줄은 이것을 `job_event.tool_use_id` 에 남긴다.
+
 ## 가짜 SDK
 
 제품 시험은 `src/testing/fake-claude.ts` 를 쓴다. 이 파일은 공개 API 다.
@@ -133,5 +170,7 @@ SDK 에 `env` 를 늘 준다. 주지 않으면 `process.env` 를 통째로 넘�
 - `fakeClaude(scripts)` 의 `deps` 를 `runClaude` 에 넘긴다. 실행기가 SDK 에 넘긴 옵션은 `calls[i].options` 에 있다.
 - `useTool`, `callsTools` 는 앱 안 MCP 서버의 처리기를 MCP 클라이언트로 실제로 부른다.
   권한 판단(`deniedReason`)과 입력 검사를 거친다.
-- 실행기를 함수로 받는 서비스는 `fakeRunner` 를 쓴다.
+- 실행기를 함수로 받는 서비스는 `fakeRunner` 를 쓴다. 빈 세션 id, 모델은 실행기처럼 없는 것으로 보고, 도구 활동은 도구 상세를 켠 꼴로 낸다.
+- `call.spawn(pid)` 는 그 호출에만 적용된다. 없으면 다음 번호, 숫자면 그 pid, `null` 이면 pid 없음이다.
+- 가짜 SDK 는 이 파일 하나다. 시험 쪽(`test/support/`)에 따로 두지 않는다.
 - 스트림 메시지는 `src/testing/messages.ts` 로 만든다.

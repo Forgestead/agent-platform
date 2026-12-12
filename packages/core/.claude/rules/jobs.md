@@ -30,7 +30,13 @@ paths:
   중단을 듣지 않고 끝난 처리기도 ABORTED 로 닫는다.
 - `UsageLimitError`: 그 작업을 FAILED(한도 글과 리셋 시각)로 닫고 리셋 시각까지 줄을 멈춘다.
   도는 작업은 그대로 둔다. `resume()` 으로 바로 다시 돌린다.
-- `ClaudeRunError` 로 끝나도 `run` 의 토큰을 작업에 남긴다.
+- 실행 결과 기록: 처리기는 성공한 실행만 `ctx.noteRun(run)` 으로 남긴다.
+  `ClaudeRunError`, `UsageLimitError` 로 끝난 실행의 `run` 은 큐가 남긴다.
+  같은 `run` 객체는 한 번만 더한다(`WeakSet`). 처리기가 기록하고 다시 던져도 두 번 더하지 않는다.
+- 저장소가 던져도(토큰 기록, 닫기, 다시 읽기) 로그를 남기고 닫기와 다음 작업을 계속한다.
+  오류로 닫기까지 실패하면 그 작업은 RUNNING 으로 남고, 다음 기동의 `start()` 가 닫는다.
+- `ctx.emit(kind, message, detail?, meta?)` 의 `meta.toolUseId` 는 `job_event.tool_use_id` 에 남는다.
+  실행기의 `onActivity` 를 그대로 `ctx.emit` 에 이으면 된다.
 - 리셋 타이머는 기다림을 푸는 타이머라 `unref` 하지 않는다. 24.8일보다 길면 나눠 기다린다.
 - `close()` 는 도는 작업을 중단해 끝나기를 기다린다. 줄 선 작업은 다음 기동에 돈다.
 

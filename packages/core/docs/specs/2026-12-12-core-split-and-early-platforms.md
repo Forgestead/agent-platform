@@ -102,8 +102,8 @@ interface ClaudeRunResult {
     모르면 30분 뒤.
   - 상한/중단은 프로세스 트리를 죽인다(`process-tree`). 결과를 받은 뒤에는 상한을 세지 않는다.
   - 모델을 쓸 수 없으면(`model_not_found`) 같은 세션을 `opus` 로 이어 한 번 더 돈다.
-- 시험할 수 있게 SDK `query` 와 자식 띄우기를 주입받는다(dev `engine-harness.ts` 와 같은 방식). 가짜 SDK 시험 도구를
-  `test/support/` 에 두고, 제품 시험이 가져다 쓸 수 있게 `src/testing/fake-claude.ts` 로도 내보낸다.
+- 시험할 수 있게 SDK `query` 와 자식 띄우기를 주입받는다(dev `engine-harness.ts` 와 같은 방식). 가짜 SDK 시험 도구는
+  `src/testing/fake-claude.ts` 하나로 둔다. core 의 시험과 제품 시험이 같은 파일을 가져다 쓴다(`test/support/` 에 따로 두지 않는다).
 
 ### 3.3 새로 만드는 것: 작업 줄 `jobs/`
 
