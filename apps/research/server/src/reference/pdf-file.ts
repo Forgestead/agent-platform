@@ -1,7 +1,8 @@
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
+
+import { ensureDirInside, existsNoFollow, writeInside } from '../project/safe-write.ts';
 
 /** 참고 문헌 PDF 를 두는 폴더(프로젝트 폴더 기준). */
 export const REFERENCES_DIR = 'references';
@@ -55,25 +56,28 @@ export function sanitizePdfName(name: string): string {
 
 /** 폴더 안에서 겹치지 않는 이름: `a.pdf` 가 있으면 `a-2.pdf`, `a-3.pdf` … */
 export function uniqueName(dir: string, name: string): string {
-  if (!existsSync(join(dir, name))) {
+  if (!existsNoFollow(join(dir, name))) {
     return name;
   }
   const ext = extname(name);
   const stem = name.slice(0, -ext.length);
   for (let n = 2; ; n++) {
     const next = `${stem}-${n}${ext}`;
-    if (!existsSync(join(dir, next))) {
+    if (!existsNoFollow(join(dir, next))) {
       return next;
     }
   }
 }
 
-/** PDF 를 `references/` 에 정리한 이름으로 쓴다. 돌려주는 것은 프로젝트 폴더 기준 경로. */
+/**
+ * PDF 를 `references/` 에 정리한 이름으로 쓴다. 돌려주는 것은 프로젝트 폴더 기준 경로.
+ *
+ * @throws InputError `references/` 가 링크일 때(밖에 쓰지 않는다)
+ */
 export function savePdf(root: string, name: string, bytes: Uint8Array): string {
-  const dir = join(root, REFERENCES_DIR);
-  mkdirSync(dir, { recursive: true });
+  const dir = ensureDirInside(root, REFERENCES_DIR);
   const file = uniqueName(dir, sanitizePdfName(name));
-  writeFileSync(join(dir, file), bytes, { flag: 'wx' });
+  writeInside(root, `${REFERENCES_DIR}/${file}`, bytes, { exclusive: true });
   return `${REFERENCES_DIR}/${file}`;
 }
 

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { tinyPdf } from '../scripts/tiny-pdf.ts';
@@ -44,6 +44,20 @@ test('겹치는 이름은 번호를 붙이고, 저장은 references/ 아래', ()
   writeFileSync(join(p.root, 'references', 'b.pdf'), 'x');
   expect(uniqueName(join(p.root, 'references'), 'b.pdf')).toBe('b-2.pdf');
   expect(existsSync(join(p.root, 'references', 'b-2.pdf'))).toBe(false);
+});
+
+test('references/ 가 밖을 가리키는 링크거나 같은 이름의 링크가 있으면 따라가 쓰지 않는다', () => {
+  const p = f.project();
+  const outside = f.tempDir('ra-outside-');
+  symlinkSync(outside, join(p.root, 'references'));
+  expect(() => savePdf(p.root, 'a.pdf', PDF)).toThrow('references 가 링크라');
+  expect(readdirSync(outside)).toEqual([]);
+
+  const q = f.project('둘째');
+  mkdirSync(join(q.root, 'references'));
+  symlinkSync(join(outside, 'gone.pdf'), join(q.root, 'references/a.pdf'));
+  expect(savePdf(q.root, 'a.pdf', PDF)).toBe('references/a-2.pdf');
+  expect(readdirSync(outside)).toEqual([]);
 });
 
 test('참고 문헌 키는 영문 소문자, 숫자, 하이픈이고 겹치면 번호', () => {

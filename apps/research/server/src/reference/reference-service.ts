@@ -1,6 +1,7 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { log } from '@forgestead/agent-core/log.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { and, eq } from 'drizzle-orm';
 
@@ -9,6 +10,7 @@ import type { ResearchDb } from '../db/database.ts';
 import { reference, type ReferenceRow } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';
+import { insideRoot } from '../project/paths.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import { NOTES_DIR, withCitationKey, writeBibAndNotes } from './bib.ts';
 import { checkPdf, hasPdfExtension, referenceKey, REFERENCES_DIR, savePdf } from './pdf-file.ts';
@@ -184,17 +186,29 @@ export class ReferenceService {
     this.#events.publish(row.projectId, 'reference', id);
   }
 
-  /** 노트 하나(화면의 펼친 줄). 파일이 없으면 null. */
+  /** 노트 하나(화면의 펼친 줄). 파일이 없거나 폴더 밖일 수 있는 링크면 null. */
   readNote(id: number): string | null {
-    const ref = this.get(id);
-    const file = join(this.#projects.get(ref.projectId).root, NOTES_DIR, `${ref.key}.md`);
-    return existsSync(file) ? readFileSync(file, 'utf8') : null;
+    const root = this.#projects.get(this.get(id).projectId).root;
+    const file = join(root, NOTES_DIR, `${this.get(id).key}.md`);
+    if (!existsSync(file) || lstatSync(file).isSymbolicLink() || insideRoot(root, file) === null) {
+      return null;
+    }
+    return readFileSync(file, 'utf8');
   }
 
+  /**
+   * 노트와 bib 를 기록에 맞춰 다시 쓴다. 폴더에 링크가 끼어 있어 쓰지 못하면 기록은 그대로 두고 로그에만 남긴다
+   * (분석 기록이 파일 문제로 사라지지 않게).
+   */
   rewriteFiles(projectId: number): void {
     const project = this.#projects.get(projectId);
-    if (existsSync(project.root)) {
+    if (!existsSync(project.root)) {
+      return;
+    }
+    try {
       writeBibAndNotes(project.root, this.list(projectId));
+    } catch (e) {
+      log.warn(`노트와 bib 를 쓰지 못했습니다(프로젝트 ${projectId}): ${e instanceof Error ? e.message : String(e)}`);
     }
   }
 }

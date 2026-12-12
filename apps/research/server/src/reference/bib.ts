@@ -1,15 +1,22 @@
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { ReferenceRow } from '../db/schema.ts';
+import { ensureDirInside, existsNoFollow, hasMark, removeIfMarked, writeInside } from '../project/safe-write.ts';
 import { REFERENCES_DIR } from './pdf-file.ts';
 
 /**
  * `references/references.bib` 와 `references/notes/<키>.md` 는 기록에서 서버가 다시 만든다(Claude 가 직접 쓰지 않는다).
+ * 서버가 만든 파일은 첫 줄의 표식으로 알아보고, 표식이 없는 파일(사람이 쓴 것)은 지우거나 덮지 않는다.
  */
 export const BIB_FILE = `${REFERENCES_DIR}/references.bib`;
+/** 사람이 관리하는 `references.bib` 가 이미 있을 때 서버가 대신 쓰는 bib. */
+export const SERVER_BIB_FILE = `${REFERENCES_DIR}/research-agent.bib`;
 export const NOTES_DIR = `${REFERENCES_DIR}/notes`;
 const GENERATED = '서버가 기록에서 만든 파일입니다. 고쳐도 다음 기록 때 다시 쓰입니다.';
+/** 서버가 만든 bib 와 노트의 첫 줄 표식. */
+export const BIB_MARK = `% ${GENERATED}`;
+export const NOTE_MARK = `<!-- ${GENERATED} -->`;
 
 /** BibTeX 의 인용 키를 참고 문헌 키로 바꾼다(노트 이름과 같게). 항목 꼴이 아니면 null. */
 export function withCitationKey(bibtex: string, key: string): string | null {
@@ -49,7 +56,7 @@ export function renderBib(refs: readonly ReferenceRow[]): string {
   const entries = [...refs]
     .sort((a, b) => a.key.localeCompare(b.key))
     .map((r) => (r.bibtex !== null ? (withCitationKey(r.bibtex, r.key) ?? fallbackEntry(r)) : fallbackEntry(r)));
-  return `% ${GENERATED}\n\n${entries.join('\n\n')}\n`;
+  return `${BIB_MARK}\n\n${entries.join('\n\n')}\n`;
 }
 
 const section = (title: string, body: string | null | undefined) =>
@@ -67,7 +74,7 @@ export function renderNote(ref: ReferenceRow): string {
   ].filter((x): x is string => x !== null);
   const metrics = a !== null && a.metrics.length > 0 ? a.metrics.map((m) => `- ${m.name}: ${m.value}`).join('\n') : null;
   return [
-    `<!-- ${GENERATED} -->`,
+    NOTE_MARK,
     `# ${ref.title}`,
     '',
     ...meta,
@@ -87,23 +94,39 @@ export function renderNote(ref: ReferenceRow): string {
 }
 
 /**
- * 노트와 bib 를 기록에 맞춰 다시 쓴다. 기록에 없는 키의 노트(지운 참고 문헌)는 지운다 — 이 폴더는 서버만 쓴다.
+ * 서버가 이번에 쓸 bib 파일(프로젝트 기준 경로). `references.bib` 가 사람이 관리하는 파일(서버 표식 없음, 링크 포함)이면
+ * 덮지 않고 {@link SERVER_BIB_FILE} 에 쓴다.
+ */
+export function bibTarget(root: string): string {
+  const bib = join(root, BIB_FILE);
+  return existsNoFollow(bib) && !hasMark(bib, BIB_MARK) ? SERVER_BIB_FILE : BIB_FILE;
+}
+
+/**
+ * 노트와 bib 를 기록에 맞춰 다시 쓴다.
+ * - 지우기는 서버 표식이 있는 노트만(기록에 없는 키 = 지운 참고 문헌). 사람이 쓴 노트는 지우지도 덮지도 않는다.
+ * - `references/`, `references/notes/` 가 링크면 쓰지 않는다(밖을 지우거나 쓰는 길을 막는다).
+ *
+ * @throws InputError 경로에 링크가 끼어 있을 때
  */
 export function writeBibAndNotes(root: string, refs: readonly ReferenceRow[]): void {
-  const notesDir = join(root, NOTES_DIR);
-  mkdirSync(notesDir, { recursive: true });
+  const notesDir = ensureDirInside(root, NOTES_DIR);
   const keep = new Set(refs.map((r) => `${r.key}.md`));
   for (const name of readdirSync(notesDir)) {
     if (name.endsWith('.md') && !keep.has(name)) {
-      rmSync(join(notesDir, name), { force: true });
+      removeIfMarked(join(notesDir, name), NOTE_MARK);
     }
   }
   for (const ref of refs) {
-    writeFileSync(join(notesDir, `${ref.key}.md`), renderNote(ref), 'utf8');
+    const file = join(notesDir, `${ref.key}.md`);
+    if (existsNoFollow(file) && !hasMark(file, NOTE_MARK)) {
+      continue;
+    }
+    writeInside(root, `${NOTES_DIR}/${ref.key}.md`, renderNote(ref));
   }
-  const bib = join(root, BIB_FILE);
-  if (refs.length === 0 && !existsSync(bib)) {
+  const target = bibTarget(root);
+  if (refs.length === 0 && !existsNoFollow(join(root, target))) {
     return;
   }
-  writeFileSync(bib, renderBib(refs), 'utf8');
+  writeInside(root, target, renderBib(refs));
 }

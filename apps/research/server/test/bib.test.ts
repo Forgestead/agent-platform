@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { tinyPdf } from '../scripts/tiny-pdf.ts';
@@ -68,13 +68,58 @@ test('지운 참고 문헌의 노트는 지우고 bib 에서도 뺀다. PDF 는 
   const p = f.project();
   const a = refs.addPdf(p.id, 'alpha.pdf', tinyPdf(['x']));
   refs.addPdf(p.id, 'beta.pdf', tinyPdf(['y']));
-  writeFileSync(join(p.root, 'references/notes/stray.md'), 'old');
   refs.remove(a.id);
   expect(existsSync(join(p.root, 'references/notes/alpha.md'))).toBe(false);
-  expect(existsSync(join(p.root, 'references/notes/stray.md'))).toBe(false);
   expect(existsSync(join(p.root, 'references/notes/beta.md'))).toBe(true);
   expect(existsSync(join(p.root, 'references/alpha.pdf'))).toBe(true);
   expect(readFileSync(join(p.root, 'references/references.bib'), 'utf8')).not.toContain('alpha');
+});
+
+test('서버 표식이 없는 노트(사람이 쓴 것)는 지우지도 덮지도 않는다', () => {
+  const p = f.project();
+  mkdirSync(join(p.root, 'references/notes'), { recursive: true });
+  writeFileSync(join(p.root, 'references/notes/my-reading.md'), '# 내가 쓴 메모');
+  writeFileSync(join(p.root, 'references/notes/alpha.md'), '# 사람이 먼저 쓴 alpha 노트');
+  refs.addPdf(p.id, 'alpha.pdf', tinyPdf(['x']));
+  refs.addPdf(p.id, 'beta.pdf', tinyPdf(['y']));
+  expect(readFileSync(join(p.root, 'references/notes/my-reading.md'), 'utf8')).toBe('# 내가 쓴 메모');
+  expect(readFileSync(join(p.root, 'references/notes/alpha.md'), 'utf8')).toBe('# 사람이 먼저 쓴 alpha 노트');
+  expect(readFileSync(join(p.root, 'references/notes/beta.md'), 'utf8')).toContain('서버가 기록에서 만든 파일');
+});
+
+test('서버 표식이 없는 references.bib 는 덮지 않고 서버 것은 research-agent.bib 에 쓴다', () => {
+  const p = f.project();
+  mkdirSync(join(p.root, 'references'), { recursive: true });
+  const mine = '@article{mine2020,\n  title = {손으로 관리하는 bib}\n}\n';
+  writeFileSync(join(p.root, 'references/references.bib'), mine);
+  refs.addPdf(p.id, 'alpha.pdf', tinyPdf(['x']));
+  expect(readFileSync(join(p.root, 'references/references.bib'), 'utf8')).toBe(mine);
+  expect(readFileSync(join(p.root, 'references/research-agent.bib'), 'utf8')).toContain('@misc{alpha,');
+});
+
+test('notes 가 밖을 가리키는 링크면 밖의 파일을 지우거나 쓰지 않는다', () => {
+  const p = f.project();
+  const outside = f.tempDir('ra-outside-');
+  writeFileSync(join(outside, 'victim.md'), '밖의 파일');
+  mkdirSync(join(p.root, 'references'), { recursive: true });
+  symlinkSync(outside, join(p.root, 'references/notes'));
+  refs.addPdf(p.id, 'alpha.pdf', tinyPdf(['x']));
+  expect(readFileSync(join(outside, 'victim.md'), 'utf8')).toBe('밖의 파일');
+  expect(existsSync(join(outside, 'alpha.md'))).toBe(false);
+});
+
+test('references.bib 나 노트 파일이 링크면 따라가 쓰지 않는다', () => {
+  const p = f.project();
+  const outside = f.tempDir('ra-outside-');
+  writeFileSync(join(outside, 'target.bib'), '밖의 bib');
+  writeFileSync(join(outside, 'target.md'), '밖의 노트');
+  mkdirSync(join(p.root, 'references/notes'), { recursive: true });
+  symlinkSync(join(outside, 'target.bib'), join(p.root, 'references/references.bib'));
+  symlinkSync(join(outside, 'target.md'), join(p.root, 'references/notes/alpha.md'));
+  refs.addPdf(p.id, 'alpha.pdf', tinyPdf(['x']));
+  expect(readFileSync(join(outside, 'target.bib'), 'utf8')).toBe('밖의 bib');
+  expect(readFileSync(join(outside, 'target.md'), 'utf8')).toBe('밖의 노트');
+  expect(readFileSync(join(p.root, 'references/research-agent.bib'), 'utf8')).toContain('@misc{alpha,');
 });
 
 test('BibTeX 꼴이 아니면 이유를 담아 거부한다(Claude 가 고쳐 다시 부르게)', () => {

@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { EXPERIMENT_STATUSES } from '../src/api/research.ts';
 import { canTransition } from '../src/experiment/experiment-service.ts';
@@ -69,6 +71,21 @@ test('Windows 에서는 승인하지 않는다(상태 그대로)', () => {
   const exp = win.experiments.propose(p.id, plan);
   expect(() => win.experiments.approve(exp.id)).toThrow('Windows 에서는 실험을 실행하지 않습니다');
   expect(win.experiments.get(exp.id).status).toBe('PLANNED');
+});
+
+test('experiments/ 나 plan.md 가 밖을 가리키는 링크면 계획 파일을 쓰지 않는다', () => {
+  const outside = f.tempDir('ra-outside-');
+  const p = f.project();
+  symlinkSync(outside, join(p.root, 'experiments'));
+  expect(() => s.experiments.propose(p.id, plan)).toThrow('experiments 가 링크라');
+  expect(readdirSync(outside)).toEqual([]);
+
+  const q = f.project('둘째');
+  mkdirSync(join(q.root, 'experiments/001-learning-rate-sweep-v2'), { recursive: true });
+  writeFileSync(join(outside, 'victim.md'), '밖의 파일');
+  symlinkSync(join(outside, 'victim.md'), join(q.root, 'experiments/001-learning-rate-sweep-v2/plan.md'));
+  expect(() => s.experiments.propose(q.id, plan)).toThrow('plan.md 가 링크라');
+  expect(readFileSync(join(outside, 'victim.md'), 'utf8')).toBe('밖의 파일');
 });
 
 test('이름: 영문이 없으면 exp, 길면 40자', () => {

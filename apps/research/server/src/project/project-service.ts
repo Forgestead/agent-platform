@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, isAbsolute, join } from 'node:path';
 
@@ -13,6 +13,7 @@ import { project, type ProjectRow } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';
 import { extractQuestion, RESEARCH_MD } from './research-md.ts';
+import { writeInside } from './safe-write.ts';
 
 /** 목록과 화면에 내보내는 프로젝트(API 모양). */
 export type { ProjectView };
@@ -156,8 +157,7 @@ export class ProjectService {
 
   /** 사람이 화면에서 고친 RESEARCH.md 를 쓴다. 질문 한 줄을 다시 뽑는다. */
   writeResearchMd(id: number, text: string): void {
-    const file = join(this.requireFolder(id).root, RESEARCH_MD);
-    writeFileSync(file, text.endsWith('\n') ? text : `${text}\n`, 'utf8');
+    writeInside(this.requireFolder(id).root, RESEARCH_MD, text.endsWith('\n') ? text : `${text}\n`);
     this.refreshQuestion(id);
     this.#events.publish(id, 'research-md', id);
   }

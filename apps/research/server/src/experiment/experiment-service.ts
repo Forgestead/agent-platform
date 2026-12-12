@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
@@ -12,6 +12,7 @@ import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';
 import { relativeInside } from '../project/paths.ts';
 import type { ProjectService } from '../project/project-service.ts';
+import { writeInside } from '../project/safe-write.ts';
 import { experimentDir, experimentSlug, renderPlan } from './plan-md.ts';
 
 /** `propose_experiment` 의 입력. */
@@ -72,7 +73,7 @@ export class ExperimentService {
 
   /**
    * 계획 기록(`propose_experiment`). `replanId` 가 있으면(피드백 재계획) 그 실험의 계획을 고치고, 없으면 새 번호로 만든다.
-   * 실험 폴더와 `plan.md` 를 쓴다.
+   * 실험 폴더와 `plan.md` 를 먼저 쓰고(경로에 링크가 끼어 있으면 거부) 기록을 남긴다.
    */
   propose(projectId: number, input: ProposeInput, jobId: number | null = null, replanId: number | null = null): ExperimentRow {
     const root = this.#projects.requireFolder(projectId).root;
@@ -82,28 +83,24 @@ export class ExperimentService {
       metrics: [...input.metrics],
       estimatedMinutes: input.estimatedMinutes,
     };
-    let row: ExperimentRow;
-    if (replanId !== null) {
-      const current = this.inProject(projectId, replanId);
+    const current = replanId === null ? null : this.inProject(projectId, replanId);
+    if (current !== null) {
       this.#transition(current, 'PLANNED');
+    }
+    const no = current?.no ?? (this.#db.select({ n: max(experiment.no) }).from(experiment).where(eq(experiment.projectId, projectId)).get()?.n ?? 0) + 1;
+    const slug = current?.slug ?? experimentSlug(input.title);
+    writeInside(root, `${experimentDir({ no, slug })}/plan.md`, renderPlan({ no, title: input.title, hypothesis: input.hypothesis, plan }));
+    let row: ExperimentRow;
+    if (current !== null) {
       this.#db.update(experiment).set({ title: input.title, hypothesis: input.hypothesis, plan, jobId }).where(eq(experiment.id, current.id)).run();
       row = this.get(current.id);
     } else {
-      const last = this.#db
-        .select({ n: max(experiment.no) })
-        .from(experiment)
-        .where(eq(experiment.projectId, projectId))
-        .get();
-      const no = (last?.n ?? 0) + 1;
       row = this.#db
         .insert(experiment)
-        .values({ projectId, no, slug: experimentSlug(input.title), title: input.title, hypothesis: input.hypothesis, plan, status: 'PLANNED', jobId })
+        .values({ projectId, no, slug, title: input.title, hypothesis: input.hypothesis, plan, status: 'PLANNED', jobId })
         .returning()
         .get();
     }
-    const dir = join(root, experimentDir(row));
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, 'plan.md'), renderPlan(row), 'utf8');
     this.#events.publish(projectId, 'experiment', row.id, jobId);
     return row;
   }

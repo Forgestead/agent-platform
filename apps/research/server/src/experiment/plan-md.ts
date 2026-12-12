@@ -21,7 +21,7 @@ export function experimentSlug(title: string): string {
 }
 
 /** `plan.md`(서버가 기록에서 만든다). */
-export function renderPlan(exp: ExperimentRow): string {
+export function renderPlan(exp: Pick<ExperimentRow, 'no' | 'title' | 'hypothesis' | 'plan'>): string {
   const list = (items: readonly string[]) => (items.length === 0 ? '- (없음)' : items.map((s) => `- ${s}`).join('\n'));
   const numbered = (items: readonly string[]) => items.map((s, i) => `${i + 1}. ${s}`).join('\n');
   return [
