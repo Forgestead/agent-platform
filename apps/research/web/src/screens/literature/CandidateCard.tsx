@@ -23,9 +23,11 @@ export function CandidateCard({ c, onChanged }: { readonly c: CandidateView; rea
     try {
       const r = await api.candidates.accept(c.id);
       if (r.linkOnly) {
-        const why = r.reason ?? 'PDF 를 받지 못했습니다.';
+        const why = r.reason ?? '이유를 알 수 없습니다.';
         setLinkOnly(why);
-        toast(`PDF 를 받지 못해 링크만 넣었습니다(「${c.title}」): ${why} 원문에서 PDF 를 내려받아 서재에 올리면 분석합니다.`, 'warn');
+        toast(`「${c.title}」는 링크만 넣었습니다(${why}). 원문에서 PDF 를 내려받아 서재에 올리면 분석합니다.`, 'warn');
+      } else if (r.analyzeError !== null) {
+        toast(`「${c.title}」 PDF 는 서재에 넣었지만 분석을 접수하지 못했습니다(${r.analyzeError}). 서재에서 「다시 분석」을 누르세요.`, 'warn');
       } else {
         toast(`「${c.title}」 PDF 를 받아 서재에 넣었습니다. Claude 가 분석합니다.`, 'ok');
         void app.loadActive();
@@ -85,6 +87,10 @@ export function CandidateCard({ c, onChanged }: { readonly c: CandidateView; rea
               {busy === 'dismiss' ? <span className="spin" aria-hidden="true" /> : <X size={13} />} 무시
             </button>
           </>
+        ) : c.state === 'ADDING' ? (
+          <span className="chip sm run">
+            <span className="spin" aria-hidden="true" /> 추가하는 중…
+          </span>
         ) : c.state === 'ADDED' ? (
           <>
             <span className="chip sm ok">

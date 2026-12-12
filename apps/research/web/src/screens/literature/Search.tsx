@@ -107,8 +107,10 @@ export function Search({ projectId, cands, refs }: { readonly projectId: number;
   };
 
   const all = cands.data ?? [];
-  const count = (s: CandidateState) => all.filter((c) => c.state === s).length;
-  const shown = all.filter((c) => c.state === state).sort((a, b) => b.relevance - a.relevance || b.createdAt - a.createdAt);
+  // 「추가하는 중」(PDF 를 받는 동안)은 대기 목록에 그대로 보인다
+  const inTab = (c: CandidateView, s: CandidateState) => c.state === s || (s === 'PENDING' && c.state === 'ADDING');
+  const count = (s: CandidateState) => all.filter((c) => inTab(c, s)).length;
+  const shown = all.filter((c) => inTab(c, state)).sort((a, b) => b.relevance - a.relevance || b.createdAt - a.createdAt);
   const suggestions = suggestKeywords(refs, keywords);
 
   return (

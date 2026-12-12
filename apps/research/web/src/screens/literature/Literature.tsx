@@ -45,7 +45,7 @@ export function Literature({ projectId }: { readonly projectId: number }) {
   const counts: Readonly<Record<Sub, number | null>> = {
     library: refs.data?.length ?? null,
     compare: comps.data?.items.length ?? null,
-    search: cands.data?.filter((c) => c.state === 'PENDING').length ?? null,
+    search: cands.data?.filter((c) => c.state === 'PENDING' || c.state === 'ADDING').length ?? null,
   };
 
   const pick = (s: Sub) => setQuery({ tab: s === 'library' ? null : s, ref: null });

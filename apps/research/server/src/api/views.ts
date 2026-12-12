@@ -194,7 +194,10 @@ export interface CandidateView {
 export interface AcceptView {
   readonly reference: ReferenceView;
   readonly linkOnly: boolean;
+  /** 링크만 넣은 원인(머리말 없이). */
   readonly reason: string | null;
+  /** PDF 는 받아 넣었지만 분석을 접수하지 못한 이유. 서재의 「다시 분석」으로 잇는다. */
+  readonly analyzeError: string | null;
 }
 
 export interface ExperimentView {

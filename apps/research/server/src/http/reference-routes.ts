@@ -97,7 +97,7 @@ export function referenceRoutes(app: Hono, s: AppServices): void {
   /** 「추가」: PDF 주소가 있으면 받아 분석까지, 없거나 못 받으면 링크만(이유와 함께). */
   app.post('/api/candidates/:id/accept', async (c) => {
     const result = await s.candidates.accept(pathId(c.req.param('id')));
-    return c.json<AcceptView>({ reference: referenceView(result.reference), linkOnly: result.linkOnly, reason: result.reason });
+    return c.json<AcceptView>({ reference: referenceView(result.reference), linkOnly: result.linkOnly, reason: result.reason, analyzeError: result.analyzeError });
   });
 
   app.post('/api/candidates/:id/dismiss', (c) => {

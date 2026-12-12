@@ -159,10 +159,12 @@ test('검색: 키워드 검사, 후보 기록(같은 주소는 하나로), 무�
   expect(withPdf).toMatchObject({ linkOnly: false, reason: null, reference: { file: 'references/attention.pdf', addedBy: 'SEARCH', url: 'https://arxiv.org/abs/1/', key: 'kim2024' } });
   expect(downloads).toEqual(['https://arxiv.org/pdf/1']);
   const link = await rig.json<AcceptView>('POST', `/api/candidates/${byTitle('Link Only').id}/accept`, undefined, 200);
-  expect(link).toMatchObject({ linkOnly: true, reason: 'PDF 주소가 없어 링크만 넣었습니다.', reference: { status: 'LINK_ONLY', file: null } });
+  expect(link).toMatchObject({ linkOnly: true, reason: 'PDF 주소가 없습니다.', analyzeError: null, reference: { status: 'LINK_ONLY', file: null } });
   const broken = await rig.json<AcceptView>('POST', `/api/candidates/${byTitle('Broken').id}/accept`, undefined, 200);
   expect(broken.linkOnly).toBe(true);
   expect(broken.reason).toContain('%PDF');
+  // 원인만 담는다(화면이 「PDF 를 받지 못해 링크만 넣었습니다」를 붙인다 — 두 번 겹치지 않게)
+  expect(broken.reason).not.toContain('링크만 넣었습니다');
   const skipped = await rig.json<CandidateView>('POST', `/api/candidates/${byTitle('Skip').id}/dismiss`, undefined, 200);
   expect(skipped.state).toBe('DISMISSED');
   expect((await rig.call('POST', `/api/candidates/${byTitle('Skip').id}/accept`)).status).toBe(400);

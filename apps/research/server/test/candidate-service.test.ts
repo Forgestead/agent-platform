@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { eq } from 'drizzle-orm';
+
 import { tinyPdf } from '../scripts/tiny-pdf.ts';
-import type { ReferenceRow } from '../src/db/schema.ts';
+import { candidate, type ReferenceRow } from '../src/db/schema.ts';
 import { CandidateService, type CandidateInput } from '../src/reference/candidate-service.ts';
 import { type Downloaded, DownloadError } from '../src/reference/download.ts';
 import { ReferenceService } from '../src/reference/reference-service.ts';
@@ -77,8 +79,8 @@ test('PDF 주소가 없으면 링크만 넣고 이유를 남긴다', async () =>
   const p = f.project();
   const c = candidates.record(p.id, input({ pdfUrl: null })).row;
   const result = await candidates.accept(c.id);
-  expect(result).toMatchObject({ linkOnly: true, reason: 'PDF 주소가 없어 링크만 넣었습니다.' });
-  expect(result.reference).toMatchObject({ status: 'LINK_ONLY', file: null, url: 'https://arxiv.org/abs/2005.11401' });
+  expect(result).toMatchObject({ linkOnly: true, reason: 'PDF 주소가 없습니다.' });
+  expect(result.reference).toMatchObject({ status: 'LINK_ONLY', file: null, url: 'https://arxiv.org/abs/2005.11401', note: 'PDF 주소가 없어 링크만 넣었습니다.' });
   expect(analyzed).toEqual([]);
 });
 
@@ -110,6 +112,60 @@ test('「무시」는 DISMISSED, 다시 무시하거나 추가할 수 없다', a
   expect(candidates.list(p.id, 'PENDING').length).toBe(0);
   expect(() => candidates.dismiss(c.id)).toThrow('이미 무시한');
   await expect(candidates.accept(c.id)).rejects.toThrow('이미 무시한');
+});
+
+test('PDF 를 받아 넣은 뒤 분석 접수가 실패해도 링크만 참고 문헌을 하나 더 넣지 않는다', async () => {
+  const p = f.project();
+  candidates = new CandidateService(f.database.db, f.events, f.projects, refs, {
+    download: (url) => download(url),
+    analyze: () => {
+      throw new Error('줄이 닫혔습니다');
+    },
+  });
+  const c = candidates.record(p.id, input()).row;
+  const result = await candidates.accept(c.id);
+  expect(result.linkOnly).toBe(false);
+  expect(result.reason).toBeNull();
+  expect(result.analyzeError).toContain('줄이 닫혔습니다');
+  expect(refs.list(p.id).map((r) => [r.status, r.file])).toEqual([['NEW', 'references/paper.pdf']]);
+  expect(candidates.get(c.id)).toMatchObject({ state: 'ADDED', referenceId: result.reference.id });
+});
+
+test('같은 후보의 「추가」를 동시에 두 번 눌러도 참고 문헌과 PDF 는 하나', async () => {
+  const p = f.project();
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  download = async (url) => {
+    downloads.push(url);
+    await gate;
+    return { bytes: tinyPdf(['p']), fileName: 'paper.pdf', finalUrl: url };
+  };
+  const c = candidates.record(p.id, input()).row;
+  const first = candidates.accept(c.id);
+  expect(candidates.get(c.id).state).toBe('ADDING');
+  await expect(candidates.accept(c.id)).rejects.toThrow('추가하는 중인 후보입니다');
+  expect(() => candidates.dismiss(c.id)).toThrow('추가하는 중인 후보입니다');
+  release();
+  await first;
+  expect(downloads.length).toBe(1);
+  expect(refs.list(p.id).length).toBe(1);
+  expect(existsSync(join(p.root, 'references/paper-2.pdf'))).toBe(false);
+  expect(candidates.get(c.id).state).toBe('ADDED');
+});
+
+test('「추가」가 예상하지 못하게 실패하면 후보를 대기로 되돌리고, 다시 켜면 멈춘 「추가 중」도 대기로', async () => {
+  const p = f.project();
+  const c = candidates.record(p.id, input()).row;
+  rmSync(p.root, { recursive: true, force: true });
+  await expect(candidates.accept(c.id)).rejects.toThrow();
+  expect(candidates.get(c.id).state).toBe('PENDING');
+  expect(refs.list(p.id)).toEqual([]);
+
+  f.database.db.update(candidate).set({ state: 'ADDING' }).where(eq(candidate.id, c.id)).run();
+  expect(candidates.releaseStale()).toBe(1);
+  expect(candidates.get(c.id).state).toBe('PENDING');
 });
 
 test('폴더의 PDF 가져오기: 등록하지 않은 PDF 만, PDF 가 아닌 것은 건너뛴다', () => {

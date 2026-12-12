@@ -40,6 +40,8 @@ export function createServices(db: ResearchDb, deps: ServiceDeps): AppServices {
       jobs?.analyze(ref);
     },
   });
+  // 앞 실행이 「추가」 도중 끝났으면 그 후보를 대기로 되돌린다
+  candidates.releaseStale();
   const tools: ToolServices = { projects, references, candidates, records, experiments };
   jobs = new JobService(db, tools, { run: deps.run ?? ((request) => runClaude(request)), model: deps.model });
   return { ...tools, recordEvents, jobs };

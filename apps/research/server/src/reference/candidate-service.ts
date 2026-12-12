@@ -28,8 +28,10 @@ export interface AcceptResult {
   readonly reference: ReferenceRow;
   /** PDF 없이 링크만 넣었다. */
   readonly linkOnly: boolean;
-  /** 링크만 넣은 이유. */
+  /** 링크만 넣은 이유(「PDF 를 받지 못해」 같은 머리말 없이 원인만). */
   readonly reason: string | null;
+  /** PDF 는 받아 넣었지만 분석을 접수하지 못한 이유. */
+  readonly analyzeError: string | null;
 }
 
 export interface CandidateDeps {
@@ -109,35 +111,77 @@ export class CandidateService {
 
   /**
    * 「추가」: PDF 주소가 있으면 받아서 올리기와 같은 흐름(참고 문헌 + 분석 접수). 없거나 받지 못하면 링크만 넣고 이유를 남긴다.
+   * 받기 전에 후보를 `ADDING` 으로 잡아(조건부 갱신) 동시에 두 번 누른 「추가」가 참고 문헌과 PDF 를 두 번 만들지 않게 한다.
+   * 예상하지 못한 실패(폴더 없음 등)면 `PENDING` 으로 되돌린다.
    */
   async accept(id: number): Promise<AcceptResult> {
-    const row = this.#pending(id);
-    const meta = { title: row.title, authors: row.authors, year: row.year, venue: row.venue, url: row.url };
-    let result: AcceptResult;
-    if (row.pdfUrl === null || row.pdfUrl.trim() === '') {
-      const reason = 'PDF 주소가 없어 링크만 넣었습니다.';
-      result = { reference: this.#references.addLinkOnly(row.projectId, meta, reason), linkOnly: true, reason };
-    } else {
-      try {
-        const got = await this.#deps.download(row.pdfUrl);
-        const ref = this.#references.addPdf(row.projectId, got.fileName, got.bytes, 'SEARCH', meta);
-        this.#deps.analyze(ref);
-        result = { reference: ref, linkOnly: false, reason: null };
-      } catch (e) {
-        if (!(e instanceof DownloadError) && !(e instanceof InputError)) {
-          log.warn(`후보 PDF 를 받다가 예상하지 못한 오류: ${(e as Error).message}`);
-        }
-        const reason = `PDF 를 받지 못해 링크만 넣었습니다: ${(e as Error).message}`;
-        result = { reference: this.#references.addLinkOnly(row.projectId, meta, reason), linkOnly: true, reason };
-      }
+    const row = this.#claim(id);
+    try {
+      const result = await this.#add(row);
+      this.#db.update(candidate).set({ state: 'ADDED', referenceId: result.reference.id }).where(eq(candidate.id, id)).run();
+      this.#events.publish(row.projectId, 'candidate', id);
+      return result;
+    } catch (e) {
+      this.#db.update(candidate).set({ state: 'PENDING' }).where(eq(candidate.id, id)).run();
+      this.#events.publish(row.projectId, 'candidate', id);
+      throw e;
     }
-    this.#db.update(candidate).set({ state: 'ADDED', referenceId: result.reference.id }).where(eq(candidate.id, id)).run();
+  }
+
+  /** 앞 실행이 「추가」 도중 끝나 `ADDING` 에 멈춘 후보를 대기로 되돌린다(기동 때). 되돌린 수. */
+  releaseStale(): number {
+    return this.#db.update(candidate).set({ state: 'PENDING' }).where(eq(candidate.state, 'ADDING')).returning({ id: candidate.id }).all().length;
+  }
+
+  async #add(row: CandidateRow): Promise<AcceptResult> {
+    const meta = { title: row.title, authors: row.authors, year: row.year, venue: row.venue, url: row.url };
+    if (row.pdfUrl === null || row.pdfUrl.trim() === '') {
+      const reason = 'PDF 주소가 없습니다.';
+      return { reference: this.#references.addLinkOnly(row.projectId, meta, 'PDF 주소가 없어 링크만 넣었습니다.'), linkOnly: true, reason, analyzeError: null };
+    }
+    let ref: ReferenceRow;
+    try {
+      const got = await this.#deps.download(row.pdfUrl);
+      ref = this.#references.addPdf(row.projectId, got.fileName, got.bytes, 'SEARCH', meta);
+    } catch (e) {
+      if (!(e instanceof DownloadError) && !(e instanceof InputError)) {
+        log.warn(`후보 PDF 를 받다가 예상하지 못한 오류: ${(e as Error).message}`);
+      }
+      const reason = (e as Error).message;
+      return { reference: this.#references.addLinkOnly(row.projectId, meta, `PDF 를 받지 못해 링크만 넣었습니다: ${reason}`), linkOnly: true, reason, analyzeError: null };
+    }
+    // PDF 는 이미 서재에 있다: 분석 접수가 실패해도 링크만 참고 문헌을 더 넣지 않고, 서재의 「다시 분석」으로 잇게 알린다
+    try {
+      this.#deps.analyze(ref);
+      return { reference: ref, linkOnly: false, reason: null, analyzeError: null };
+    } catch (e) {
+      log.warn(`후보에서 받은 PDF 의 분석을 접수하지 못했습니다(참고 문헌 ${ref.id}): ${(e as Error).message}`);
+      return { reference: ref, linkOnly: false, reason: null, analyzeError: (e as Error).message };
+    }
+  }
+
+  /** `PENDING` 인 후보만 `ADDING` 으로 잡는다(조건부 갱신이라 동시에 둘이 잡지 못한다). */
+  #claim(id: number): CandidateRow {
+    const row = this.#pending(id);
+    const claimed = this.#db
+      .update(candidate)
+      .set({ state: 'ADDING' })
+      .where(and(eq(candidate.id, id), eq(candidate.state, 'PENDING')))
+      .returning({ id: candidate.id })
+      .all();
+    if (claimed.length === 0) {
+      this.#pending(id);
+      throw new InputError('추가하는 중인 후보입니다.');
+    }
     this.#events.publish(row.projectId, 'candidate', id);
-    return result;
+    return row;
   }
 
   #pending(id: number): CandidateRow {
     const row = this.get(id);
+    if (row.state === 'ADDING') {
+      throw new InputError('추가하는 중인 후보입니다.');
+    }
     if (row.state !== 'PENDING') {
       throw new InputError(`이미 ${row.state === 'ADDED' ? '추가한' : '무시한'} 후보입니다.`);
     }

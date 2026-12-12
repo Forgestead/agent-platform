@@ -40,7 +40,8 @@ export const REFERENCE_STATUS_LABELS: Readonly<Record<ReferenceStatus, string>> 
 };
 export type AddedBy = 'USER' | 'SEARCH';
 
-export const CANDIDATE_STATES = ['PENDING', 'ADDED', 'DISMISSED'] as const;
+/** `ADDING` 은 「추가」가 PDF 를 받는 동안(동시에 두 번 추가하지 않게 먼저 잡는다). */
+export const CANDIDATE_STATES = ['PENDING', 'ADDING', 'ADDED', 'DISMISSED'] as const;
 export type CandidateState = (typeof CANDIDATE_STATES)[number];
 
 /** 비교 관계(설계 5.2 `save_comparison`): 같은 문제, 같은 방법, 기반 연구, 경쟁 연구, 배경. */
