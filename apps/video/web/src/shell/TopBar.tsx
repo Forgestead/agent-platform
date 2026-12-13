@@ -9,6 +9,7 @@ import { onLink } from '../lib/router.ts';
 import { toggleTheme, useTheme } from '../lib/theme.ts';
 import { useLoad } from '../lib/use-load.ts';
 import { Clock, Logo, Moon, Queue, SCREEN_ICONS, Sun } from '../ui/icons.tsx';
+import { runningJobFor } from './drawer-jobs.ts';
 import { drawer, useDrawer } from './drawer-store.ts';
 
 const SCREEN_STAGE: Readonly<Partial<Record<ProjectScreen, StageName>>> = { plan: 'PLAN', script: 'SCRIPT', scenes: 'SCENES' };
@@ -55,7 +56,7 @@ export function TopBar({ route, project }: { readonly route: ScreenRoute; readon
       <div className="right">
         <LiveChip />
         <Version />
-        <QueueButton />
+        <QueueButton projectId={projectId} />
         <ThemeButton />
       </div>
     </header>
@@ -80,14 +81,15 @@ function dotOf(screen: ProjectScreen, p: ProjectSummary | null): string {
 
 /**
  * 작업 줄 단추(research 와 같은 꼴): 도는 작업과 줄 선 작업 수(모든 프로젝트). 사용량 한도로 멈췄으면 풀리는 시각.
- * 누르면 활동 서랍을 열고, 도는 작업이 있으면 그 작업의 활동을 보인다. 좁은 폭에서는 글을 빼고 수만 남긴다.
+ * 누르면 활동 서랍(모든 프로젝트)을 열고, 지금 프로젝트의 도는 작업을, 없으면 다른 프로젝트의 도는 작업을 고른다.
+ * 좁은 폭에서는 글을 빼고 수만 남긴다.
  */
-function QueueButton() {
+function QueueButton({ projectId }: { readonly projectId: number | null }) {
   const jobs = useLoad('active-jobs', () => api.jobs({ active: true, limit: 200 }), (e) => e.type === 'job');
   const status = useLoad('status', () => api.status(), (e) => e.type === 'queue');
   const d = useDrawer();
   const list = jobs.data ?? [];
-  const runningJob = list.find((j) => j.status === 'RUNNING') ?? null;
+  const runningJob = runningJobFor(list, projectId);
   const running = list.filter((j) => j.status === 'RUNNING').length;
   const queued = list.filter((j) => j.status === 'QUEUED').length;
   const pausedUntil = status.data?.queue.pausedUntil ?? null;

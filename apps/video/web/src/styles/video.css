@@ -221,11 +221,15 @@
 .drawer .jrow { display: flex; gap: 10px; align-items: center; padding: 9px 14px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 13px; }
 .drawer .jrow:hover { background: var(--surface2); }
 .drawer .jrow.sel { background: color-mix(in srgb, var(--accent) 9%, transparent); }
-.drawer .jrow .jt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drawer .jrow .jt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.drawer .jrow .jtt, .drawer .jrow .jp { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 줄마다 프로젝트 이름(서랍은 모든 프로젝트를 보인다). 지금 프로젝트는 조금 진하게 */
+.drawer .jrow .jp { font-size: 11.5px; color: var(--muted); } .drawer .jrow .jp.here { color: var(--text2); }
 .drawer .jrow .jm { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
 .drawer .jd { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .drawer .jdh { padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; border-bottom: 1px solid var(--line); }
 .drawer .jdh .row { flex-wrap: wrap; }
+.drawer .jdh .jdp { font-size: 11.5px; font-weight: 600; color: var(--muted); }
 .drawer .dlog { flex: 1; overflow: auto; padding: 8px 14px 16px; font-family: var(--mono); font-size: 11.5px; line-height: 1.7; color: var(--text2); }
 .drawer .dlog .ln { display: flex; gap: 8px; white-space: nowrap; }
 .drawer .dlog .ln .tm { color: var(--muted); flex: none; }
