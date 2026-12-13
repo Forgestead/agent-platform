@@ -117,8 +117,9 @@
 .acmt { display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); border-radius: 8px; padding: 6px 10px; }
 .acmt .ic { flex: none; display: inline-flex; margin-top: 2px; }
 .acmt .tx { flex: 1; min-width: 0; color: var(--text); line-height: 1.55; word-break: break-word; }
-.acmt .link-btn { flex: none; font-size: 12px; }
-.acmt-add { align-self: flex-start; }
+/* 옅은 보라 바탕 위의 보라 글은 4.5:1 에 못 미쳐(4.2) 고치기 링크는 본문 색에 밑줄로 */
+.acmt .link-btn { flex: none; font-size: 12px; color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
+.acmt.none { background: none; padding: 0; }
 .acmt-edit .row { align-items: flex-start; flex-wrap: wrap; }
 .acmt-edit .row .hint { min-width: 180px; }
 .hint .bad, .hint.bad { color: var(--err); font-weight: 600; }

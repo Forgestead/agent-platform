@@ -49,21 +49,31 @@ export function AssetComment({ a }: { readonly a: AssetView }) {
   };
 
   if (!editing) {
-    return a.comment === null ? (
-      <button ref={trigger} className="cmt-btn acmt-add" onClick={start} title="Claude 에게 전할 한두 줄을 붙입니다">
-        <Comment /> 코멘트 달기
-      </button>
-    ) : (
-      <div className="acmt">
-        <span className="ic" aria-hidden>
-          <Comment />
-        </span>
-        <span className="tx">
-          <span className="sr-only">코멘트: </span>
-          {a.comment}
-        </span>
-        <button ref={trigger} className="link-btn" onClick={start} aria-label={`${a.file} 코멘트 고치기`}>
-          코멘트 고치기
+    const has = a.comment !== null;
+    // 코멘트가 생기거나 지워져 다시 그려도 단추는 같은 자리의 같은 요소로 남긴다(앞 두 칸은 비어도 자리를 지킨다).
+    // 모양마다 다른 요소를 그리면 저장 뒤 알림으로 다시 읽을 때 초점 잡은 단추가 사라져 초점이 body 로 간다
+    return (
+      <div className={has ? 'acmt' : 'acmt none'}>
+        {has && (
+          <span className="ic" aria-hidden>
+            <Comment />
+          </span>
+        )}
+        {has && (
+          <span className="tx">
+            <span className="sr-only">코멘트: </span>
+            {a.comment}
+          </span>
+        )}
+        <button
+          ref={trigger}
+          className={has ? 'link-btn' : 'cmt-btn'}
+          onClick={start}
+          aria-label={`${a.file} 코멘트 ${has ? '고치기' : '달기'}`}
+          title={has ? undefined : 'Claude 에게 전할 한두 줄을 붙입니다'}
+        >
+          {!has && <Comment />}
+          {has ? '코멘트 고치기' : '코멘트 달기'}
         </button>
       </div>
     );
@@ -99,7 +109,7 @@ export function AssetComment({ a }: { readonly a: AssetView }) {
             {count}/{COMMENT_MAX_CHARS}자
           </span>
           {' · '}
-          {WHEN[a.kind]} 비우고 저장하면 지웁니다.
+          {WHEN[a.kind]} 줄바꿈은 한 칸으로 모아 한 줄로 저장되고, 비우고 저장하면 지웁니다.
         </span>
         <button className="btn sm" onClick={() => setEditing(false)} disabled={busy}>
           취소
