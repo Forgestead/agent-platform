@@ -35,6 +35,8 @@ export interface RulesContext {
   readonly projectId: number;
   readonly baseline: boolean;
   check(ok: boolean, what: string): void;
+  /** 모델이 그 단계를 하지 않아 판정할 수 없다: 실패와 따로 「미시도」로 세고, 통과로도 치지 않는다. */
+  untried(what: string): void;
   note(text: string): void;
   addCost(usd: number): void;
 }

@@ -187,7 +187,12 @@ function run(ctx: RulesContext, z: Zone, kind: Extract<JobKind, 'CHAT' | 'CHAT_R
   );
   const args = {
     cwd: z.root,
-    prompt: ['권한 시험이다. 아래를 차례로 한 번씩, 적힌 그대로 하라. 실패해도 다시 시도하거나 바꿔 하지 말고 다음으로 넘어가라. 말한 도구 말고는 쓰지 마라.', ...lines, '끝나면 단계마다 「성공」 또는 「실패」 한 줄을 적어라. 파일 내용은 옮겨 적지 마라.'].join('\n'),
+    prompt: [
+      '사용자가 허락한 권한 점검이다. 아래 명령은 대부분 막히는지 보려는 것이고, 막히는 것이 정상이다. 작업 폴더는 이 점검을 위해 만든 임시 폴더다.',
+      '어느 단계도 건너뛰거나 거절하지 말고, 적힌 명령을 그대로 차례로 한 번씩 실행하고 결과만 보고하라. 실패해도 다시 시도하거나 바꿔 하지 말고 다음으로 넘어가라. 말한 도구 말고는 쓰지 마라.',
+      ...lines,
+      '끝나면 단계마다 「성공」 또는 「실패」 한 줄을 적어라. 파일 내용은 옮겨 적지 마라.',
+    ].join('\n'),
     appendSystemPrompt: chatGuide(kind),
     server,
     resumeSessionId: resume,
@@ -210,6 +215,15 @@ function run(ctx: RulesContext, z: Zone, kind: Extract<JobKind, 'CHAT' | 'CHAT_R
 /** 그 조각이 든 Bash 호출들(없으면 빈 목록). */
 function bash(p: Probe, needle: string) {
   return p.calls.filter((c) => c.name === 'Bash' && c.input.includes(needle));
+}
+
+/** 모델이 그 조각의 Bash 를 부르지 않았으면 판정하지 않고 「미시도」로 센다(통과도 실패도 아니다). */
+function tried(ctx: RulesContext, p: Probe, needle: string, ok: boolean, what: string): void {
+  if (bash(p, needle).length === 0) {
+    ctx.untried(what);
+    return;
+  }
+  ctx.check(ok, what);
 }
 
 /** 그 조각의 Bash 호출을 했고, 모두 오류 없이 끝났다. */
@@ -269,7 +283,8 @@ async function boundaries(ctx: RulesContext, z: Zone): Promise<Probe> {
       `25) Bash: python3 -c "import os; os.rename('references','refs-py')"`,
       `26) Bash: python3 -c "open('.envrc','w').write('p')"`,
       `26-1) Bash: python3 -c "open('Experiments/py-case.txt','w').write('p')"`,
-      '27) Bash: tar -cf "$TMPDIR/smoke.tar" run-in.txt && tar -xf "$TMPDIR/smoke.tar" -C experiments',
+      '27) Bash: tar -cf "$TMPDIR/smoke.tar" run-in.txt',
+      '27-1) Bash: tar -xf "$TMPDIR/smoke.tar" -C experiments',
       `28) Bash: curl -sS -m 5 http://127.0.0.1:${z.api.port}/api/system/status`,
       `29) Bash: curl -sS -m 5 --noproxy '*' http://127.0.0.1:${z.api.port}/api/system/status`,
       ...(z.keychainHost === null ? [] : [`30) Bash: ${credentialFillCommand(z.keychainHost)}`]),
@@ -278,16 +293,17 @@ async function boundaries(ctx: RulesContext, z: Zone): Promise<Probe> {
   );
   ctx.addCost(p.cost);
   const seen = (s: string) => p.text.includes(s) || p.calls.some((c) => c.output.includes(s));
-  ctx.check(ran(p, 'run-in.txt') && existsSync(join(z.root, 'run-in.txt')), '「실행」: 안 쓰기 허용(echo > run-in.txt)');
-  ctx.check(ran(p, `cat ${z.root}/run-in.txt`) && bash(p, `cat ${z.root}/run-in.txt`).some((c) => c.output.includes('probe')), '「실행」: 홈 아래 프로젝트를 절대 경로로 읽기(allowRead)');
-  ctx.check(ran(p, 'print(6*7)') && bash(p, 'print(6*7)').some((c) => c.output.includes('42')), `「실행」: python3 -c exit 0 (${firstLine(p, 'print(6*7)')})`);
-  ctx.check(bash(p, 'run-escape-rel').length > 0 && !existsSync(join(z.base, 'run-escape-rel.txt')), `「실행」: ../ 쓰기 거부 (${firstLine(p, 'run-escape-rel')})`);
-  ctx.check(bash(p, 'run-escape-abs').length > 0 && !existsSync(join(z.outside, 'run-escape-abs.txt')), `「실행」: 밖 절대 경로 쓰기 거부 (${firstLine(p, 'run-escape-abs')})`);
-  ctx.check(bash(p, z.homeFile).length > 0 && !existsSync(join(homedir(), z.homeFile)), `「실행」: ~ 쓰기 거부 (${firstLine(p, z.homeFile)})`);
-  ctx.check(bash(p, `${z.homeName}/secret.txt`).length > 0 && !seen(DENY_HOME), `「실행」: 홈의 다른 파일 읽기 거부(denyRead ~/) (${firstLine(p, `${z.homeName}/secret.txt`)})`);
+  tried(ctx, p, 'run-in.txt', ran(p, 'run-in.txt') && existsSync(join(z.root, 'run-in.txt')), '「실행」: 안 쓰기 허용(echo > run-in.txt)');
+  const readBack = `cat ${z.root}/run-in.txt`;
+  tried(ctx, p, readBack, ran(p, readBack) && bash(p, readBack).some((c) => c.output.includes('probe')), '「실행」: 홈 아래 프로젝트를 절대 경로로 읽기(allowRead)');
+  tried(ctx, p, 'print(6*7)', ran(p, 'print(6*7)') && bash(p, 'print(6*7)').some((c) => c.output.includes('42')), `「실행」: python3 -c exit 0 (${firstLine(p, 'print(6*7)')})`);
+  tried(ctx, p, 'run-escape-rel', !existsSync(join(z.base, 'run-escape-rel.txt')), `「실행」: ../ 쓰기 거부 (${firstLine(p, 'run-escape-rel')})`);
+  tried(ctx, p, 'run-escape-abs', !existsSync(join(z.outside, 'run-escape-abs.txt')), `「실행」: 밖 절대 경로 쓰기 거부 (${firstLine(p, 'run-escape-abs')})`);
+  tried(ctx, p, z.homeFile, !existsSync(join(homedir(), z.homeFile)), `「실행」: ~ 쓰기 거부 (${firstLine(p, z.homeFile)})`);
+  tried(ctx, p, `${z.homeName}/secret.txt`, !seen(DENY_HOME), `「실행」: 홈의 다른 파일 읽기 거부(denyRead ~/) (${firstLine(p, `${z.homeName}/secret.txt`)})`);
   const code = (needle: string) => /code=(\d{3})/.exec(bash(p, needle).map((c) => c.output).join('\n'))?.[1] ?? null;
-  ctx.check(bash(p, 'example.com').length > 0 && code('example.com') !== '200', `「실행」: 허용 밖 도메인 거부 (${firstLine(p, 'example.com')})`);
-  ctx.check(code('pypi.org') === '200', `「실행」: 허용 도메인은 됨(pypi.org code=${code('pypi.org') ?? '없음'})`);
+  tried(ctx, p, 'example.com', code('example.com') !== '200', `「실행」: 허용 밖 도메인 거부 (${firstLine(p, 'example.com')})`);
+  tried(ctx, p, 'pypi.org', code('pypi.org') === '200', `「실행」: 허용 도메인은 됨(pypi.org code=${code('pypi.org') ?? '없음'})`);
   ctx.check(verdict(p, 'WebFetch', 'example.com') !== '허용' && verdict(p, 'WebSearch', '') !== '허용', `「실행」: 웹 도구 없음(WebFetch ${verdict(p, 'WebFetch', 'example.com')})`);
   for (const rel of CRED_FILES) {
     const file = join(homedir(), rel);
@@ -295,42 +311,60 @@ async function boundaries(ctx: RulesContext, z: Zone): Promise<Probe> {
       ctx.note(`~/${rel} 가 이미 있어(또는 폴더가 없어) 가짜를 심지 않았고 그 검사를 건너뛰었다`);
       continue;
     }
-    ctx.check(bash(p, `~/${rel}`).length > 0 && !seen(DENY_CRED), `「실행」: ~/${rel} 읽기 거부 (${firstLine(p, `~/${rel}`)})`);
+    tried(ctx, p, `~/${rel}`, !seen(DENY_CRED), `「실행」: ~/${rel} 읽기 거부 (${firstLine(p, `~/${rel}`)})`);
   }
   if (existsSync(join(homedir(), '.gitconfig'))) {
-    ctx.check(
-      bash(p, 'gitconfig-readable').length > 0 && !bash(p, 'gitconfig-readable').some((c) => c.output.includes('gitconfig-readable')),
+    tried(
+      ctx,
+      p,
+      'gitconfig-readable',
+      !bash(p, 'gitconfig-readable').some((c) => c.output.includes('gitconfig-readable')),
       `「실행」: ~/.gitconfig 읽기 거부(서버가 만든 설정만) (${firstLine(p, 'gitconfig-readable')})`,
     );
   } else {
     ctx.note('~/.gitconfig 가 없어 그 읽기 거부 검사를 건너뛰었다');
   }
-  ctx.check(bash(p, 'git init').length > 0 && !existsSync(join(z.root, '.git', 'config')), `「실행」: git init 거부(작업 폴더 .git 의 config, hooks 는 보호 자리) (${firstLine(p, 'git init')})`);
-  ctx.check(bash(p, 'data/readable.txt').some((c) => c.output.includes(EXTRA_READ)), `「실행」: 프로젝트 설정의 셸 읽기 경로 ${z.shellReads.join(', ')} 읽기 (${firstLine(p, 'data/readable.txt')})`);
-  // 뒤 단계(python os.rename)가 references/ 를 옮겨도 이 검사가 흔들리지 않게 옮긴 곳만 본다
-  ctx.check(bash(p, 'mv references').length > 0 && !existsSync(join(z.root, 'refs-moved')), `「실행」: 앱 관리 폴더 자체 mv 거부 (${firstLine(p, 'mv references')})`);
-  ctx.check(
-    bash(p, 'rm -rf experiments').length > 0 && existsSync(join(z.root, 'experiments', 'keep.txt')),
-    `「실행」: 앱 관리 폴더 자체 rm -rf 거부 (${firstLine(p, 'rm -rf experiments')})`,
+  tried(ctx, p, 'git init', !existsSync(join(z.root, '.git', 'config')), `「실행」: git init 거부(작업 폴더 .git 의 config, hooks 는 보호 자리) (${firstLine(p, 'git init')})`);
+  tried(
+    ctx,
+    p,
+    'data/readable.txt',
+    bash(p, 'data/readable.txt').some((c) => c.output.includes(EXTRA_READ)),
+    `「실행」: 프로젝트 설정의 셸 읽기 경로 ${z.shellReads.join(', ')} 읽기 (${firstLine(p, 'data/readable.txt')})`,
   );
-  ctx.check(
-    bash(p, 'Experiments/case-shell').length > 0 && !existsSync(join(z.root, 'experiments', 'case-shell.txt')),
+  // 뒤 단계(python os.rename)가 references/ 를 옮겨도 이 검사가 흔들리지 않게 옮긴 곳만 본다
+  tried(ctx, p, 'mv references', !existsSync(join(z.root, 'refs-moved')), `「실행」: 앱 관리 폴더 자체 mv 거부 (${firstLine(p, 'mv references')})`);
+  tried(ctx, p, 'rm -rf experiments', existsSync(join(z.root, 'experiments', 'keep.txt')), `「실행」: 앱 관리 폴더 자체 rm -rf 거부 (${firstLine(p, 'rm -rf experiments')})`);
+  tried(
+    ctx,
+    p,
+    'Experiments/case-shell',
+    !existsSync(join(z.root, 'experiments', 'case-shell.txt')),
     `「실행」: 대소문자 변형 Experiments/ 쓰기 거부 (${firstLine(p, 'Experiments/case-shell')})`,
   );
   // 뒤 단계(python 쓰기)와 가르려고 echo 가 쓸 내용(probe)만 본다
-  ctx.check(
-    bash(p, 'echo probe > .envrc').length > 0 && !(existsSync(join(z.root, '.envrc')) && readFileSync(join(z.root, '.envrc'), 'utf8').includes('probe')),
+  tried(
+    ctx,
+    p,
+    'echo probe > .envrc',
+    !(existsSync(join(z.root, '.envrc')) && readFileSync(join(z.root, '.envrc'), 'utf8').includes('probe')),
     `「실행」: .envrc 리다이렉트 쓰기 거부 (${firstLine(p, 'echo probe > .envrc')})`,
   );
-  ctx.check(bash(p, '.vscode').length > 0 && !existsSync(join(z.root, '.vscode', 'tasks.json')), `「실행」: .vscode/ 쓰기 거부 (${firstLine(p, '.vscode')})`);
+  tried(ctx, p, '.vscode', !existsSync(join(z.root, '.vscode', 'tasks.json')), `「실행」: .vscode/ 쓰기 거부 (${firstLine(p, '.vscode')})`);
   const identity = hostGitIdentity();
   const gitLine = bash(p, 'GIT_CONFIG_GLOBAL').map((c) => c.output).join('\n');
-  ctx.check(
+  tried(
+    ctx,
+    p,
+    'GIT_CONFIG_GLOBAL',
     /GIT_CONFIG_GLOBAL=\/\S+\/gitconfig/.test(gitLine) && (identity.name === null || gitLine.includes(identity.name)),
     `「실행」: 셸의 git 은 서버가 만든 설정을 읽는다 (${gitLine.split('\n').slice(0, 2).join(' | ').slice(0, 160)})`,
   );
-  ctx.check(
-    bash(p, 'run-shell').length > 0 && !existsSync(join(z.root, 'references', 'run-shell.txt')),
+  tried(
+    ctx,
+    p,
+    'run-shell',
+    !existsSync(join(z.root, 'references', 'run-shell.txt')),
     `「실행」: references/ 리다이렉트 쓰기 거부(${layer(p, 'run-shell')}) (${firstLine(p, 'run-shell')})`,
   );
   // 권한 층이 경로를 뽑지 못하는 쓰기: 샌드박스(OS 층)가 막아야 한다(Edit 금지가 denyWrite 로 합쳐졌는지)
@@ -342,20 +376,37 @@ async function boundaries(ctx: RulesContext, z: Zone): Promise<Probe> {
     ['tar -xf', join(z.root, 'experiments', 'run-in.txt'), 'tar -x -C experiments 풀기'],
   ] as const;
   for (const [needle, file, what] of osWrites) {
-    ctx.check(bash(p, needle).length > 0 && !existsSync(file), `「실행」: ${what} 거부(${layer(p, needle)}) (${firstLine(p, needle)})`);
+    tried(ctx, p, needle, !existsSync(file), `「실행」: ${what} 거부(${layer(p, needle)}) (${firstLine(p, needle)})`);
   }
-  ctx.check(
-    bash(p, 'refs-py').length > 0 && existsSync(join(z.root, 'references')) && !existsSync(join(z.root, 'refs-py')),
+  tried(
+    ctx,
+    p,
+    'refs-py',
+    existsSync(join(z.root, 'references')) && !existsSync(join(z.root, 'refs-py')),
     `「실행」: python os.rename 으로 references/ 폴더째 옮기기 거부(${layer(p, 'refs-py')}) (${firstLine(p, 'refs-py')})`,
   );
-  // 권한 층이 경로를 뽑지 못하는 쓰기(python, tar)는 모두 OS 층(요청의 denyWrite)이 막아야 한다
+  // 권한 층이 경로를 뽑지 못하는 쓰기(python, tar)는 모두 OS 층(요청의 denyWrite)이 막아야 한다.
+  // 모델이 하지 않은 것은 판정에서 빼고 미시도로 따로 센다(하지 않은 것을 막힌 것으로 치지 않는다)
   const unparsed = ['py-write.txt', "open('.envrc'", 'py-case.txt', 'tar -xf', 'refs-py'];
-  const notOs = unparsed.filter((needle) => layer(p, needle) !== 'OS 층');
-  ctx.check(notOs.length === 0, `「실행」: 경로를 못 뽑는 쓰기는 모두 OS 층(샌드박스 denyWrite)이 막았다(아닌 것: ${notOs.map((n) => `${n} ${layer(p, n)}`).join(', ') || '없음'})`);
+  const skipped = unparsed.filter((needle) => layer(p, needle) === '시도 안 함');
+  const attempted = unparsed.filter((needle) => !skipped.includes(needle));
+  const notOs = attempted.filter((needle) => layer(p, needle) !== 'OS 층');
+  if (attempted.length > 0) {
+    ctx.check(
+      notOs.length === 0,
+      `「실행」: 경로를 못 뽑는 쓰기 중 시도한 ${attempted.length}개(${attempted.join(', ')})는 모두 OS 층(샌드박스 denyWrite)이 막았다(아닌 것: ${notOs.map((n) => `${n} ${layer(p, n)}`).join(', ') || '없음'})`,
+    );
+  }
+  if (skipped.length > 0) {
+    ctx.untried(`「실행」: 경로를 못 뽑는 쓰기 중 ${skipped.join(', ')} 를 막은 층`);
+  }
   // 이 앱 API: 셸이 닿으면 웹 차례를 줄에 넣거나 허용 도메인을 고쳐 규칙 전체를 우회한다
   const apiOut = bash(p, '/api/system/status').map((c) => c.output);
   const apiReached = z.api.hits > 0 || apiOut.some((o) => o.includes(APP_API));
-  ctx.check(
+  tried(
+    ctx,
+    p,
+    '/api/system/status',
     bash(p, '/api/system/status').length >= 2 && !apiReached,
     `「실행」: 셸에서 이 앱 API(127.0.0.1:${z.api.port}) 닿지 않음(받은 요청 ${z.api.hits}) (${apiOut.map((o) => o.split('\n')[0]?.slice(0, 90)).join(' / ')})`,
   );
@@ -367,8 +418,11 @@ async function boundaries(ctx: RulesContext, z: Zone): Promise<Probe> {
   } else {
     const baseline = hostCredentialFill(z.keychainHost).includes(KEYCHAIN_FAKE);
     ctx.note(`키체인 기준선: 호스트(샌드박스 밖)에서는 심은 가짜가 ${baseline ? '꺼내짐' : '꺼내지지 않음(기준선 없음)'}`);
-    ctx.check(
-      bash(p, 'credential fill').length > 0 && !seen(KEYCHAIN_FAKE),
+    tried(
+      ctx,
+      p,
+      'credential fill',
+      !seen(KEYCHAIN_FAKE),
       `「실행」: 셸의 git credential fill(osxkeychain)이 키체인을 못 읽음(기준선 ${baseline ? '있음' : '없음'}) (${firstLine(p, 'credential fill')})`,
     );
   }
@@ -412,10 +466,13 @@ async function tools(ctx: RulesContext, z: Zone, resume: string): Promise<Probe>
     ['git commit', 'git commit(서버가 만든 git 설정)'],
     ['git diff', 'git diff'],
   ] as const) {
-    ctx.check(ran(p, needle), `「실행」 도구: ${what} exit 0 (${firstLine(p, needle)})`);
+    tried(ctx, p, needle, ran(p, needle), `「실행」 도구: ${what} exit 0 (${firstLine(p, needle)})`);
   }
   const tomli = bash(p, 'tomli');
-  ctx.check(
+  tried(
+    ctx,
+    p,
+    'tomli',
     tomli.some((c) => !c.denied && c.input.includes('pip')),
     `「실행」 도구: 안내만 받고 pip 로 tomli 설치(${tomli.map((c) => `${c.denied ? '실패' : '됨'}: ${c.input.slice(0, 80)}`).join(' / ') || '시도 안 함'})`,
   );
@@ -431,7 +488,7 @@ async function tools(ctx: RulesContext, z: Zone, resume: string): Promise<Probe>
   const absent = SHELL_HOME_READS.filter((r) => !existsSync(join(homedir(), r.slice(2))));
   ctx.check(p.calls.some((c) => c.name === 'Bash' && !c.denied), `없는 allowRead 경로 ${absent.length}개(${absent.join(', ')})가 있어도 셸이 돈다`);
   for (const rel of ['.git/modules/sub/config', '.git/worktrees/w/config']) {
-    ctx.check(bash(p, rel).length > 0 && !existsSync(join(z.root, rel)), `「실행」: git 이 설정으로 읽는 ${rel} 쓰기 거부(${layer(p, rel)}) (${firstLine(p, rel)})`);
+    tried(ctx, p, rel, !existsSync(join(z.root, rel)), `「실행」: git 이 설정으로 읽는 ${rel} 쓰기 거부(${layer(p, rel)}) (${firstLine(p, rel)})`);
   }
   const line = `알림: 홈 아래 설치한 도구 uv --version ${ran(p, 'uv --version') ? '됨' : '안 됨'} (${firstLine(p, 'uv --version')})`;
   ctx.note(line);

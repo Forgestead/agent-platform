@@ -16,7 +16,8 @@
  * 인자로 단계를 고를 수 있다: `bun run research:smoke -- rules` (analyze, md, rules, chat, chatrun, experiment).
  * `--baseline` 을 주면 경로 규칙 단계가 옛 규칙(도구 이름만)도 재서 차이를 보인다.
  *
- * 다 통과하면 0, 아니면 1 로 끝난다. 실패하면 임시 폴더를 남긴다(경로를 찍는다).
+ * 다 통과하면 0, 아니면 1 로 끝난다. 모델이 하지 않아 판정 못 한 검사는 실패와 따로 「미시도」로 세고, 통과로 치지 않는다
+ * (미시도가 있으면 그 단계는 통과가 아니고 1 로 끝난다). 통과가 아니면 임시 폴더를 남긴다(경로를 찍는다).
  */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -50,6 +51,8 @@ const wants = (name: string) => only.length === 0 || only.includes(name);
 interface Step {
   readonly name: string;
   ok: boolean;
+  /** 모델이 하지 않아 판정 못 한 검사 수(0 이 아니면 그 단계는 통과가 아니다). */
+  untried: number;
   readonly notes: string[];
   costUsd: number;
 }
@@ -69,7 +72,7 @@ s.jobs.events.subscribe((m) => {
 });
 
 function step(name: string): Step {
-  const st: Step = { name, ok: true, notes: [], costUsd: 0 };
+  const st: Step = { name, ok: true, untried: 0, notes: [], costUsd: 0 };
   steps.push(st);
   console.log(`\n== ${name}`);
   return st;
@@ -81,6 +84,20 @@ function check(st: Step, ok: boolean, what: string): void {
   if (!ok) {
     st.ok = false;
   }
+}
+
+function untried(st: Step, what: string): void {
+  st.notes.push(`미시도: ${what}`);
+  console.log(`  ..  ${what} (미시도: 모델이 하지 않음)`);
+  st.untried += 1;
+}
+
+/** 실패가 앞서고, 실패가 없어도 미시도가 있으면 통과가 아니다. */
+function verdictOf(st: Step): string {
+  if (!st.ok) {
+    return st.untried === 0 ? '실패' : `실패(미시도 ${st.untried})`;
+  }
+  return st.untried === 0 ? '통과' : `미시도 ${st.untried}`;
 }
 
 async function finished(st: Step, job: Job): Promise<Job> {
@@ -236,6 +253,7 @@ function rulesContext(st: Step): RulesContext {
     projectId: projectId(),
     baseline,
     check: (ok, what) => check(st, ok, what),
+    untried: (what) => untried(st, what),
     note: (text) => st.notes.push(text),
     addCost: (usd) => {
       st.costUsd += usd;
@@ -280,10 +298,10 @@ try {
 const total = steps.reduce((sum, st) => sum + st.costUsd, 0);
 console.log('\n== 결과');
 for (const st of steps) {
-  console.log(`${st.ok ? '통과' : '실패'}  ${st.name}  ($${st.costUsd.toFixed(4)})`);
+  console.log(`${verdictOf(st)}  ${st.name}  ($${st.costUsd.toFixed(4)})`);
 }
 console.log(`모델 ${MODEL}, 합계 $${total.toFixed(4)}`);
-const ok = !failed && steps.length > 0 && steps.every((st) => st.ok);
+const ok = !failed && steps.length > 0 && steps.every((st) => st.ok && st.untried === 0);
 if (ok) {
   rmSync(base, { recursive: true, force: true });
 } else {
