@@ -34,7 +34,8 @@
   지금 세 제품 모두 `#v0.1.0` 이다.
 - core 의 `@anthropic-ai/claude-agent-sdk`, `@modelcontextprotocol/sdk`, `hono`, `drizzle-orm` 은 **peerDependencies** 다.
   버전은 제품이 고정한다. MCP SDK(`^1.29.0`)는 가짜 SDK `testing/fake-claude.ts` 가 앱 안 MCP 처리기를 부를 때 쓴다.
-  hono 는 core 소스가 가져오지 않는다(`listen` 이 fetch 처리기를 받는다). peer 에서 뺄지는 다음 판에서 본다.
+  hono 는 core 소스가 가져오지 않는다(`listen` 이 fetch 처리기를 받는다). hono 를 peer 에서 뺄지, MCP SDK peer 를
+  optional 로 할지는 개발 보드(6) 항목이다.
   core 의 devDependencies 에는 dev-agent 와 같은 번호(SDK `0.3.336`, drizzle-orm `0.45.4`, hono `^4.10.0`)를 둔다.
 - 여러 저장소를 함께 고칠 때는 `bun link` 를 쓰고, 커밋하는 `package.json` 은 늘 태그를 가리킨다.
 - core 버전은 0.x 다. 0.x 동안은 minor 가 호환을 깨도 된다. 깨면 core 의 `CHANGELOG.md` 에 「올릴 때 고칠 것」을 적는다.
@@ -64,7 +65,7 @@ dev `agent/claude/*` 는 core `claude/*` 로, `agent/coding-agent.ts` 의 타입
 
 - 옮긴 파일의 **시험도 함께 옮긴다**: `capture`, `child-env`(core 판은 core `src/` 를 훑는다), `credential-block`, `deadline`,
   `real-path`, `running-build`, `sleep`, `log`, `listen`, `access-control`, `params`, `embedded-static`, `platform`(옮긴 부분),
-  `db`(실행부 부분), `usage`(limit-text 부분), stream 관련 시험. 정확한 목록은 구현 계획에서 파일마다 정한다.
+  `db`(실행부 부분), `usage`(limit-text 부분), stream 관련 시험. 파일마다의 목록은 `docs/plans/2026-12-12-core-v0.1.md` 에 있다.
 - 옮기는 동안 **동작을 바꾸지 않는다**. 일반화는 인자를 더하는 것만 하고, 기본값은 dev 의 지금 값과 같게 둔다.
 - 함께 옮길 문서: dev `.claude/rules/server.md`, `agent-engine.md` 와 `CLAUDE.md` 「이 환경에서 확인된 함정」 중
   옮긴 코드에 딸린 것(로그 돌려 쓰기, 문장 정리, Bun 문장 기억 20개, `listen` 유휴 제한, 타이머 `unref` 금지,
@@ -138,12 +139,18 @@ interface ClaudeRunResult {
   - 샌드박스는 기본으로 읽기를 막지 않는다. 셸을 여는 실행은 `filesystem.denyRead` 에 홈의 비밀 자리를 준다.
     `HOME_SECRET_PATHS` 가 그 목록이다(`SECRET_READS` 의 여덟 자리 + `~/.gnupg`, `~/.pypirc`, 샌드박스 경로 꼴).
     실행기 기본값에는 넣지 않는다. 부르는 쪽이 `sandbox.filesystem.denyRead` 로 넘긴다.
+- 샌드박스 쓰기 범위의 임시 폴더 함정(Claude Code 2.1.346 실측, 대응은 미정):
+  - 기본 쓰기 범위에는 작업 폴더 말고도 Claude Code 의 사용자별 임시 폴더(`/tmp/claude-<uid>`, 셸의 `$TMPDIR`)가 든다.
+    같은 PC 의 다른 세션 파일을 셸이 덮어쓸 수 있다.
+  - 그 폴더를 `filesystem.denyWrite` 로 막으면 모든 Bash 명령이 exit 1 로 끝난다.
+  - 대응: (research 실측 뒤 적는다)
 - 시험할 수 있게 SDK `query` 와 자식 띄우기를 주입받는다(dev `engine-harness.ts` 와 같은 방식). 가짜 SDK 시험 도구는
   `src/testing/` 에 둔다. core 의 시험과 제품 시험이 같은 파일을 가져다 쓴다(`test/support/` 에 따로 두지 않는다).
   - `fake-claude.ts`: `fakeClaude`(실행기에 넣는 가짜 query·자식), `callsTools`·`useTool`(앱 안 MCP 처리기를 실제로 부른다,
     권한·입력 검사 포함), `fakeRunner`(실행기 자리에 넣는 가짜). `messages.ts`: 스트림 메시지 만들기.
-  - v0.1.0 의 `fakeRunner` 는 기본 금지를 합치지 않고, TOOL_RESULT 활동을 오류일 때만 냈다. v0.1.1 에서 실행기와 같게
-    맞췄다: 금지 목록은 `mergeDisallowed` 로 만들고, 도구 호출을 실행기의 스트림 해석(`RunStream`)에 넣어 활동을 낸다.
+  - v0.1.0 의 `fakeRunner` 는 기본 금지를 합치지 않았고, 활동 글을 따로 만들었다(오류 TOOL_RESULT 는 첫 줄만,
+    `onActivity` 가 던진 예외를 삼키지 않음). v0.1.1 은 금지 목록을 `mergeDisallowed` 로 만들고, tool_use·tool_result 를
+    실행기의 스트림 해석(`RunStream`)에 넣어 실행기와 같은 활동을 낸다. 성공한 맞춤 도구의 TOOL_RESULT 는 실행기처럼 내지 않는다.
 
 ### 3.3 새로 만드는 것: 작업 줄 `jobs/`
 
