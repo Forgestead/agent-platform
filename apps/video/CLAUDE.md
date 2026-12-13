@@ -93,12 +93,5 @@ cd web && bun run typecheck && bun run test && bun run build   # 화면 앱(빌�
 
 ## 이 문서를 고칠 때
 
-쓰는 규칙은 `.claude/rules/claude-md-rules.md`(agent-core 와 같은 파일)에 있다.
-`CLAUDE.md` 나 `.claude/rules/` 를 고친 뒤 저장소 루트에서 아래를 돌린다. 첫 명령은 200 미만, 나머지는 출력이 없어야 한다.
-
-```bash
-wc -l < CLAUDE.md
-perl -CSD -Mutf8 -ne 'chomp; print "$.: ", length($_), "\n" if length($_) > 120 && !/^\s*\|/' CLAUDE.md
-grep -nP '[\x{00B7}\x{2013}\x{2014}\x{2018}\x{2019}\x{201C}\x{201D}\x{2190}-\x{21FF}]' CLAUDE.md
-git diff --check
-```
+`CLAUDE.md` 나 `.claude/rules/` 를 고칠 때는 `.claude/rules/claude-md-rules.md`(agent-core 와 같은 파일)의 규칙과
+확인 명령을 따른다.
