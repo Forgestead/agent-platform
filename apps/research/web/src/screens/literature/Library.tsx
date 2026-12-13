@@ -144,7 +144,7 @@ export function Library({
         <span className="hint">PDF 를 이 칸에 끌어 놓아도 됩니다.</span>
         <span className="sp" />
         {list.length > 0 ? (
-          <a className="btn sm" href={api.bibUrl(projectId)} download="references.bib" title={`참고 문헌 ${list.length}편의 BibTeX 를 references.bib 파일로 받습니다`}>
+          <a className="btn sm" href={api.bibUrl(projectId)} download title={`참고 문헌 ${list.length}편의 BibTeX 를 <프로젝트 이름>.bib 파일로 받습니다`}>
             <Download size={14} /> .bib 내려받기
           </a>
         ) : null}
