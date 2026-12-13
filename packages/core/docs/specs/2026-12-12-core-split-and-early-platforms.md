@@ -193,17 +193,28 @@ interface ClaudeRunResult {
 - `ClaudeSdkAgent`·`tools.ts`·리뷰 코드는 동작을 바꾸지 않는다. 부품만 core 에서 가져온다.
 - 문서: `CLAUDE.md` 와 `.claude/rules/` 의 옮긴 경로를 고치고, 옮긴 함정은 core 문서를 가리키게 줄인다.
   CLAUDE.md 「포트-어댑터 구조」 등 구조 설명에 core 의존을 한 줄 적는다.
-- 버전: 올리지 않는다(사용자에게 보이는 변화 없음).
+- 버전: 올리지 않는다(사용자에게 보이는 변화 없음). 이전은 3.7.1 그대로 병합했다(#41).
 - 개발 보드(6)에 「dev 엔진을 core 실행기(`runClaude`)로 옮기기」 항목을 더한다(대기).
+- 구현에서 더한 것(dev-agent #41, #42):
+  - 의존: core 의 peer 인 `@modelcontextprotocol/sdk`(`^1.29.0`)를 `server/package.json` 에 더했다.
+  - `server/src/db/open.ts`: dev 의 스키마와 마이그레이션 목록을 core `openDatabase` 에 넘기는 조립.
+  - `agent/coding-agent.ts`, `api/platform.ts`: core 의 타입·오류를 다시 내보낸다(`instanceof` 가 한 클래스를 보게).
+  - `maintain/program.ts`: 소스 실행의 「재시작 적용」 판단이 dev `server/src` 와 core `src` 를 함께 본다.
+    core `thisProgram` 이 폴더 하나만 받아서다. 실행 파일이면 core `thisProgram` 그대로다.
+  - 3.7.2(#42): 실행 파일에서 「재시작 적용」이 뜨지 않던 결함을 고쳤다. `thisProgram` 은 만드는 순간의 파일 id 를 기준으로
+    잡으므로, 프로세스 시작 직후 한 번만 만들어 넘긴다.
+  - 서드파티 목록: 묶인 패키지에 `NOTICE` 가 있으면 라이선스 글 다음에 싣는다(Apache-2.0 4(d), 지금은 core).
+  - CI: 화면 앱이 읽는 응답 타입이 core 타입을 다시 내보내므로, web 작업과 릴리스 작업은 서버 의존을 먼저 받는다.
 
-**dev 완료 조건**
-- [ ] `server/src` 에 3.1 의 파일이 남아 있지 않고, 그 경로를 가져오는 import 가 없다.
-- [ ] `bun test`(SLOW_TESTS=1 포함), `bun run typecheck`, `bun run build`, `dist/dev-agent --check` 통과.
-- [ ] 화면 앱 `bun test`·`typecheck`·`build` 통과(바뀐 것이 없어도 확인).
-- [ ] CI(server 3 OS, web, e2e, release 빌드) 통과. CI 가 `github:` 의존을 받는다.
-- [ ] `bun run engine:smoke` 한 번 통과(엔진 부품이 옮겨졌으므로).
-- [ ] `CLAUDE.md`·`README.md`·`.claude/rules/` 에 지운 경로를 가리키는 곳이 없다(`grep` 으로 확인). 작성 규칙 검증 명령 통과.
-- [ ] `/code-review` 를 돌리고 결과 표를 PR 코멘트로 남겼다.
+**dev 완료 조건** (dev-agent #41 에서 모두 충족)
+- [x] `server/src` 에 3.1 의 파일이 남아 있지 않고, 그 경로를 가져오는 import 가 없다.
+- [x] `bun test`(SLOW_TESTS=1 포함), `bun run typecheck`, `bun run build`, `dist/dev-agent --check` 통과.
+- [x] 화면 앱 `bun test`·`typecheck`·`build` 통과(바뀐 것이 없어도 확인).
+- [x] CI(server 3 OS, web, e2e, release 빌드) 통과. CI 가 `github:` 의존을 받는다.
+- [x] `bun run engine:smoke` 한 번 통과(엔진 부품이 옮겨졌으므로).
+- [x] `CLAUDE.md`·`README.md`·`.claude/rules/` 에 지운 경로를 가리키는 곳이 없다(`grep` 으로 확인). 작성 규칙 검증 명령 통과.
+      (dev `CLAUDE.md` 는 이전부터 200줄을 넘는다(407줄). 이전은 줄 수를 늘리지 않았다.)
+- [x] `/code-review` 를 돌리고 결과 표를 PR 코멘트로 남겼다.
 
 ## 5. research-agent 초기 모델
 
