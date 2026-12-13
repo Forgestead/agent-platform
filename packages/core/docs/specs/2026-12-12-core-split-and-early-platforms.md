@@ -6,7 +6,7 @@
   - core v0.1.0(agent-core #1).
   - dev 이전(dev-agent #41, 판은 3.7.1 그대로), 이어서 3.7.2(#42, 실행 파일의 「재시작 적용」 결함 수정).
   - research-agent v0.1.0(#1, README 캡처 #2), video-agent v0.1.0(#1, README 캡처 #2).
-  - 2026-12-13 검수 뒤 정리: core v0.1.1(읽기·편집 경로 규칙, 홈 비밀 자리)과 제품 공통 규칙 맞추기(7.1)를
+  - 2026-12-13 검수 뒤 정리: core v0.1.1(agent-core #2, 읽기·편집 경로 규칙, 홈 비밀 자리)과 제품 공통 규칙 맞추기(7.1)를
     저장소마다 PR 로 진행한다. 이 문서에 「정한 규칙」으로 적은 것은 그 PR 들이 구현한다.
   - 절마다 구현과 달라진 곳은 그 자리에 고쳤다. 실측으로 정한 것은 Claude Code 판을 함께 적었다.
 
@@ -130,17 +130,20 @@ interface ClaudeRunResult {
   - 모델을 쓸 수 없으면(`model_not_found`) 같은 세션을 `opus` 로 이어 한 번 더 돈다.
   - TOOL 활동은 스트림의 `toolDetail` 을 켜서 `detail` 에 도구 id·이름·입력 JSON 을, `meta.toolUseId` 에 도구 짝을 싣는다.
     `detail` 은 늘 18,000자 이하의 온전한 JSON 이다(넘치면 긴 글을 앞뒤만 남기고 `"truncated": true`, `claude/tool-detail.ts`).
-- 읽기·편집 경로 규칙과 샌드박스 읽기(정한 규칙, core v0.1.1):
+- 읽기·편집 경로 규칙과 샌드박스 읽기(정한 규칙, core v0.1.1 `claude/path-rules.ts`):
   - 읽기·편집 도구는 이름이 아니라 작업 폴더 경로 규칙으로 준다(`Read(./**)`, `Edit(./**)` 꼴). 이름만 주면 `dontAsk` 에서도
-    작업 폴더 밖이 읽히고 `acceptEdits` 의 편집이 밖에 써진다(Claude Code 2.1.346 실측). core v0.1.1 의
-    `inWorkDir(...tools)` 가 이 규칙을 만든다. v0.1.0 을 쓰는 제품은 각자 `./**` 규칙을 적었다(5.3, 6.3).
+    작업 폴더 밖이 읽히고 `acceptEdits` 의 편집이 밖에 써진다(Claude Code 2.1.346 실측). `inWorkDir(...tools)` 가 이 규칙을
+    만든다. 실측한 다섯 도구(`Read`, `Glob`, `Grep`, `Edit`, `Write`) 밖의 이름은 던진다.
+    v0.1.0 을 쓰는 제품은 각자 `./**` 규칙을 적었다(5.3, 6.3).
   - 샌드박스는 기본으로 읽기를 막지 않는다. 셸을 여는 실행은 `filesystem.denyRead` 에 홈의 비밀 자리를 준다.
-    core v0.1.1 의 `HOME_SECRET_PATHS` 가 그 목록이다.
+    `HOME_SECRET_PATHS` 가 그 목록이다(`SECRET_READS` 의 여덟 자리 + `~/.gnupg`, `~/.pypirc`, 샌드박스 경로 꼴).
+    실행기 기본값에는 넣지 않는다. 부르는 쪽이 `sandbox.filesystem.denyRead` 로 넘긴다.
 - 시험할 수 있게 SDK `query` 와 자식 띄우기를 주입받는다(dev `engine-harness.ts` 와 같은 방식). 가짜 SDK 시험 도구는
   `src/testing/` 에 둔다. core 의 시험과 제품 시험이 같은 파일을 가져다 쓴다(`test/support/` 에 따로 두지 않는다).
   - `fake-claude.ts`: `fakeClaude`(실행기에 넣는 가짜 query·자식), `callsTools`·`useTool`(앱 안 MCP 처리기를 실제로 부른다,
     권한·입력 검사 포함), `fakeRunner`(실행기 자리에 넣는 가짜). `messages.ts`: 스트림 메시지 만들기.
-  - `fakeRunner` 는 기본 금지를 합치지 않고, TOOL_RESULT 활동을 오류일 때만 낸다. 기본 금지와 활동 짝은 `fakeClaude` 로 시험한다.
+  - v0.1.0 의 `fakeRunner` 는 기본 금지를 합치지 않고, TOOL_RESULT 활동을 오류일 때만 냈다. v0.1.1 에서 실행기와 같게
+    맞췄다: 금지 목록은 `mergeDisallowed` 로 만들고, 도구 호출을 실행기의 스트림 해석(`RunStream`)에 넣어 활동을 낸다.
 
 ### 3.3 새로 만드는 것: 작업 줄 `jobs/`
 
@@ -164,7 +167,7 @@ interface ClaudeRunResult {
     `run` 은 큐가 남긴다. 같은 `run` 객체는 한 번만 더한다.
   - `UsageLimitError` 면 그 작업을 `FAILED`(한도 문구와 리셋 시각)로 닫고, 줄을 리셋 시각까지 멈춘다. 상태 조회로 알 수 있다.
   - 멈춤은 메모리에만 있다. 재시작하면 풀려 다음 작업이 한도에 한 번 더 걸려 `FAILED` 가 될 수 있다. 기동 때 알던 한도를
-    다시 걸려면 제품이 `pause()` 를 부른다(v0.1.0 제품은 부르지 않는다).
+    다시 걸려면 제품이 `pause()` 를 부른다(v0.1.0 제품은 부르지 않는다). core 가 멈춤을 되살리는 일은 보드 항목이다.
 - `JobEvents`: 작업 상태 변화와 활동 이벤트를 구독한다. 제품의 SSE 라우트가 `http/sse.ts` 와 함께 쓴다.
   메시지는 `job`(상태·토큰), `activity`(이벤트), `queue`(멈춤·재개) 셋이다. 구독자가 던지면 그 구독자만 뺀다.
 
