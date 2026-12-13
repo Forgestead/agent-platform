@@ -1,4 +1,4 @@
-import { STAGE_LABELS } from '../api/research.ts';
+import { type MetricValue, type Positioning, STAGE_LABELS } from '../api/research.ts';
 import type { ExperimentRow, FindingRow, ProjectRow, ReferenceRow, TodoRow } from '../db/schema.ts';
 import { experimentDir } from '../experiment/plan-md.ts';
 import { summarize } from '../project/research-md.ts';
@@ -12,12 +12,22 @@ export interface ContextData {
   readonly findings: readonly FindingRow[];
   /** 열린 할 일. */
   readonly todos: readonly TodoRow[];
+  /** 최근 것부터(번호 큰 것). 앞 15개만 쓴다. */
   readonly experiments: readonly ExperimentRow[];
 }
 
 const MAX_REFERENCES = 60;
 const MAX_TODOS = 15;
 const MAX_EXPERIMENTS = 15;
+/** 실험 줄 아래에 싣는 앞 실험의 결과: 가설 한 줄, 지표 앞 몇 개, 결론 앞 몇 자. */
+const HYPOTHESIS_CHARS = 120;
+const CONCLUSION_CHARS = 120;
+const MAX_METRICS = 3;
+const METRIC_NAME_CHARS = 40;
+const METRIC_UNIT_CHARS = 12;
+/** 차별점, 공백은 종류마다 앞 몇 줄, 줄마다 몇 자. */
+const MAX_POSITIONING = 8;
+const POSITIONING_CHARS = 200;
 
 const STATUS_TEXT: Readonly<Record<ReferenceRow['status'], string>> = {
   NEW: '분석 전',
@@ -27,13 +37,66 @@ const STATUS_TEXT: Readonly<Record<ReferenceRow['status'], string>> = {
   LINK_ONLY: '링크만(PDF 없음)',
 };
 
+/** 여러 줄 글을 한 줄로(빈칸 하나로 잇는다) 줄이고 앞 `max`자만. 넘치면 줄임표를 붙인다. 글자는 코드 포인트로 센다. */
+function clip(text: string, max: number): string {
+  const chars = [...text.replace(/\s+/g, ' ').trim()];
+  return chars.length <= max ? chars.join('') : `${chars.slice(0, max).join('')}…`;
+}
+
+/** 글의 첫 줄(빈 줄은 건너뛴다). */
+function firstLine(text: string): string {
+  return text.split(/\r?\n/).find((l) => l.trim() !== '') ?? '';
+}
+
+/** 지표 값: 유효 숫자 6자리까지(끝의 0 은 뺀다). */
+function metricText(m: MetricValue): string {
+  const value = Number.isFinite(m.value) ? String(Number(m.value.toPrecision(6))) : String(m.value);
+  const unit = m.unit === null || m.unit.trim() === '' ? '' : ` ${clip(m.unit, METRIC_UNIT_CHARS)}`;
+  return `${clip(m.name, METRIC_NAME_CHARS)} ${value}${unit}`;
+}
+
 /**
- * 모든 작업의 시스템 프롬프트 덧붙임(설계 5.3): 연구 개요 요약, 참고 문헌 목록(키, 제목, 분석 여부), 최근 발견 5개, 열린 할 일,
- * 그리고 「긴 글 대신 기록 도구, 답은 5줄 이내」 안내.
+ * 실험 하나: 머리 줄(id, 폴더, 제목, 상태) 아래에 가설 한 줄, 잰 지표 앞 {@link MAX_METRICS}개, 결론 앞 {@link CONCLUSION_CHARS}자.
+ * 다음 계획, 현황 정리, 새 대화가 앞 실험에서 무엇이 나왔는지 알고 시작하게 한다. 지표와 결론은 기록에 있을 때만 싣는다.
+ */
+function experimentLines(e: ExperimentRow): string[] {
+  const out = [`- id ${e.id}, ${experimentDir(e)}, ${e.title}: ${e.status}`];
+  const hypothesis = clip(firstLine(e.hypothesis), HYPOTHESIS_CHARS);
+  if (hypothesis !== '') {
+    out.push(`  - 가설: ${hypothesis}`);
+  }
+  const metrics = e.metrics ?? [];
+  if (metrics.length > 0) {
+    const rest = metrics.length - MAX_METRICS;
+    out.push(`  - 지표: ${metrics.slice(0, MAX_METRICS).map(metricText).join(', ')}${rest > 0 ? ` (그 밖 ${rest}개)` : ''}`);
+  }
+  const conclusion = clip(e.conclusion ?? '', CONCLUSION_CHARS);
+  if (conclusion !== '') {
+    out.push(`  - 결론: ${conclusion}`);
+  }
+  return out;
+}
+
+/** 「차별점과 공백」 절(`save_positioning` 기록). 새 실험과 대화가 내 연구가 어디에 서 있는지 알고 시작하게 한다. */
+function positioningLines(p: Positioning | null): string[] {
+  const of = (label: string, items: readonly string[]) =>
+    items
+      .filter((t) => t.trim() !== '')
+      .slice(0, MAX_POSITIONING)
+      .map((t) => `- ${label}: ${clip(t, POSITIONING_CHARS)}`);
+  const lines = p === null ? [] : [...of('차별점', p.differentiators), ...of('공백', p.gaps)];
+  return lines.length === 0 ? ['(아직 비교 기록이 없다)'] : lines;
+}
+
+/**
+ * 모든 작업의 시스템 프롬프트 덧붙임(설계 5.3): 연구 개요 요약, 차별점과 공백, 참고 문헌 목록(키, 제목, 분석 여부), 최근 발견 5개,
+ * 열린 할 일, 실험(최근 {@link MAX_EXPERIMENTS}개와 그 가설, 지표, 결론), 그리고 「긴 글 대신 기록 도구, 답은 5줄 이내」 안내.
+ * 절마다 개수와 줄 길이 상한이 있다(시험이 고정한다).
  */
 export function contextPrompt(data: ContextData): string {
   const { project } = data;
   const refs = data.references.slice(0, MAX_REFERENCES);
+  const exps = data.experiments.slice(0, MAX_EXPERIMENTS);
   const lines = [
     '# 연구 플랫폼 문맥',
     '',
@@ -51,6 +114,10 @@ export function contextPrompt(data: ContextData): string {
     '',
     data.researchMd === null || data.researchMd.trim() === '' ? '(아직 RESEARCH.md 가 없다)' : summarize(data.researchMd),
     '',
+    '## 차별점과 공백',
+    '',
+    ...positioningLines(project.positioning),
+    '',
     `## 참고 문헌 (${data.references.length}개: id, 키, 제목, 분석 여부)`,
     '',
     ...(refs.length === 0 ? ['(없음)'] : refs.map((r) => `- id ${r.id}, \`${r.key}\`, ${r.title}${r.year === null ? '' : ` (${r.year})`}: ${STATUS_TEXT[r.status]}`)),
@@ -64,11 +131,10 @@ export function contextPrompt(data: ContextData): string {
     '',
     ...(data.todos.length === 0 ? ['(없음)'] : data.todos.slice(0, MAX_TODOS).map((t) => `- ${t.text}`)),
     '',
-    '## 실험',
+    `## 실험 (${data.experiments.length}개, 최근 것부터: id, 폴더, 제목, 상태와 그 가설, 지표, 결론)`,
     '',
-    ...(data.experiments.length === 0
-      ? ['(없음)']
-      : data.experiments.slice(0, MAX_EXPERIMENTS).map((e) => `- id ${e.id}, ${experimentDir(e)}, ${e.title}: ${e.status}`)),
+    ...(data.experiments.length === 0 ? ['(없음)'] : exps.flatMap(experimentLines)),
+    ...(data.experiments.length > exps.length ? [`- …그 밖 ${data.experiments.length - exps.length}개`] : []),
     '',
   ];
   return lines.join('\n');
