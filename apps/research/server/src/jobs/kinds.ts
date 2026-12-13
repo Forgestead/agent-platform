@@ -4,14 +4,17 @@ import type { ClaudeRunRequest } from '@forgestead/agent-core/claude/runner.ts';
 import type { Listener } from '@forgestead/agent-core/claude/types.ts';
 
 import type { JobKind } from '../api/research.ts';
+import { EXPERIMENTS_DIR } from '../experiment/plan-md.ts';
 import { RESEARCH_MD } from '../project/research-md.ts';
+import { REFERENCES_DIR } from '../reference/pdf-file.ts';
 import { RESEARCH_SERVER, type ResearchToolName, toolId } from '../tools/research-tools.ts';
 import { CLAUDE_TMPDIR_ENV, sharedClaudeTempDirs } from './run-temp.ts';
 
 /**
  * 작업 종류 표(설계 5.3). 이 표가 실행기에 넘기는 도구, 권한, 상한, 세션 규칙의 유일한 자리다.
  * - 셸(`Bash`)은 `EXP_RUN` 에만 연다. 그래서 명령 실행은 모두 실험 화면에 남는다.
- * - `EXP_RUN` 밖의 파일 쓰기는 RESEARCH.md 하나: `Edit`, `Write` 를 그 파일 경로 규칙으로만 허용한다.
+ * - 폴더 안 파일 편집은 `CHAT`(앱이 관리하는 자리 빼고)과 `EXP_RUN` 이 한다. `OVERVIEW` 는 RESEARCH.md 하나만 쓴다.
+ *   나머지는 읽기만 한다.
  */
 export interface KindSpec {
   readonly kind: JobKind;
@@ -20,6 +23,8 @@ export interface KindSpec {
   readonly researchTools: readonly ResearchToolName[];
   /** RESEARCH.md 하나만 고칠 수 있다(`Edit`, `Write` 를 경로 규칙으로). */
   readonly writesResearchMd: boolean;
+  /** 편집을 막는 경로 규칙(금지 목록에 더한다). 폴더 전체를 고치는 작업이 앱이 관리하는 자리를 건드리지 않게 한다. */
+  readonly denyEdits: readonly string[];
   readonly permissionMode: 'dontAsk' | 'acceptEdits';
   readonly sandbox: boolean;
   readonly timeoutMs: number;
@@ -48,6 +53,18 @@ function isSandboxKind(kind: JobKind): kind is SandboxKind {
   return (SANDBOX_KINDS as readonly JobKind[]).includes(kind);
 }
 
+/**
+ * 대화가 고치지 못하게 막는 앱 관리 자리. 서버가 기록(DB)과 짝을 맞춰 쓰는 곳이라, 대화가 고치면 기록과 어긋난다.
+ * - `references/`: 참고 문헌 PDF(기록이 파일 경로로 가리키고 분석이 그 내용에서 나온다), 노트와 bib(기록에서 다시 만든다).
+ * - `experiments/`: 실험 폴더. `plan.md` 는 사람이 승인한 계획이고 실행이 그것을 읽는다(고치면 승인하지 않은 명령이
+ *   돌 수 있다). 코드, 결과, 그림은 실행이 남긴 기록(지표, 만든 파일)과 짝이다.
+ *
+ * 경로 꼴은 권한 규칙의 것: SDK 금지 목록에서 `/` 로 시작하면 작업 폴더 기준이다. 쓰기 도구 규칙은 `Edit(경로)` 하나로
+ * 쓴다 — Claude Code 문서: `Edit(경로)` 규칙이 `Write`, `NotebookEdit` 까지 다스리고, `Write(경로)` 꼴 금지는 아무 호출에도
+ * 걸리지 않는다. 대화가 이 둘을 남기는 길은 기록 도구다(분석은 `save_paper_analysis`, 실험은 `propose_experiment`).
+ */
+export const APP_MANAGED_EDITS: readonly string[] = [`Edit(/${REFERENCES_DIR}/**)`, `Edit(/${EXPERIMENTS_DIR}/**)`];
+
 /** 대화가 쓰는 기록 도구: 표의 위 줄들에 나온 기록 도구 전부 + 실험 제안. */
 const CHAT_TOOLS: readonly ResearchToolName[] = [
   'save_paper_analysis',
@@ -65,7 +82,13 @@ export const KINDS: Readonly<Record<JobKind, KindSpec>> = {
   ANALYZE: spec('ANALYZE', READ, ['save_paper_analysis', 'record_finding']),
   COMPARE: spec('COMPARE', READ, ['save_comparison', 'save_positioning', 'record_finding']),
   SEARCH: spec('SEARCH', [...WEB, ...READ], ['add_candidate']),
-  CHAT: spec('CHAT', [...READ, ...WEB], CHAT_TOOLS, { writesResearchMd: true, timeoutMs: 30 * MINUTE, session: 'project' }),
+  // 대화는 연구하면서 폴더 안 파일(코드, 노트, 원고)을 고친다. 셸은 없다(명령은 실험 제안으로). 2026-12-13 사용자 결정
+  CHAT: spec('CHAT', [...READ, ...EDIT, ...WEB], CHAT_TOOLS, {
+    denyEdits: APP_MANAGED_EDITS,
+    permissionMode: 'acceptEdits',
+    timeoutMs: 30 * MINUTE,
+    session: 'project',
+  }),
   EXP_PLAN: spec('EXP_PLAN', READ, ['propose_experiment'], { session: 'experiment' }),
   EXP_RUN: spec('EXP_RUN', [...READ, ...EDIT, ...SHELL], ['record_experiment_result', 'record_finding'], {
     permissionMode: 'acceptEdits',
@@ -87,6 +110,7 @@ function spec(
     builtins,
     researchTools,
     writesResearchMd: false,
+    denyEdits: [],
     permissionMode: 'dontAsk',
     timeoutMs: 20 * MINUTE,
     session: 'new',
@@ -111,7 +135,9 @@ export function allowedTools(spec: KindSpec): string[] {
 
 /**
  * 금지 목록(core 기본 금지에 더한다). 셸이 없는 작업은 `Bash` 를 이름으로 막고, 노트북 편집은 늘 막는다.
- * `EXP_RUN` 은 웹 도구를 막는다 — 네트워크는 샌드박스의 허용 도메인으로만 나간다.
+ * `acceptEdits` 는 폴더 안의 `mkdir`, `rm`, `mv`, `cp`, `sed` 같은 셸 명령도 자동 승인하지만, 금지 규칙이 먼저라
+ * `Bash` 를 막은 작업(`CHAT`)에서는 돌지 않는다. `EXP_RUN` 은 웹 도구를 막는다 — 네트워크는 샌드박스의 허용
+ * 도메인으로만 나간다. 편집을 막는 경로(`denyEdits`)를 더한다.
  */
 export function disallowedTools(spec: KindSpec): string[] {
   const out = ['NotebookEdit'];
@@ -121,7 +147,7 @@ export function disallowedTools(spec: KindSpec): string[] {
   if (spec.kind === 'EXP_RUN') {
     out.push('WebSearch', 'WebFetch');
   }
-  return out;
+  return [...out, ...spec.denyEdits];
 }
 
 /**

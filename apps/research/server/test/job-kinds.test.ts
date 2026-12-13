@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import { createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 
 import { JOB_KINDS } from '../src/api/research.ts';
-import { IDLE_TIMEOUT_MS, KINDS, requestFor, SANDBOX_DENY_READ, SANDBOX_KINDS } from '../src/jobs/kinds.ts';
+import { APP_MANAGED_EDITS, IDLE_TIMEOUT_MS, KINDS, requestFor, SANDBOX_DENY_READ, SANDBOX_KINDS } from '../src/jobs/kinds.ts';
 import { sharedClaudeTempDirs } from '../src/jobs/run-temp.ts';
 
 const MIN = 60_000;
@@ -75,12 +75,12 @@ const TABLE = {
   CHAT: {
     allowed: [
       ...READ,
+      ...EDIT,
       'WebSearch',
       'WebFetch',
-      ...MD,
       ...['save_paper_analysis', 'save_comparison', 'save_positioning', 'add_candidate', 'record_finding', 'add_todo', 'set_stage', 'propose_experiment'].map(r),
     ],
-    mode: 'dontAsk',
+    mode: 'acceptEdits',
     timeout: 30 * MIN,
     resume: 'S1',
   },
@@ -124,12 +124,31 @@ test('셸은 EXP_RUN 에만: 나머지는 Bash 를 허용하지 않고 이름으
   }
 });
 
-test('EXP_RUN 밖의 쓰기는 RESEARCH.md 경로 규칙뿐: 이름만으로 Edit, Write 를 허용하지 않는다', () => {
-  for (const kind of JOB_KINDS.filter((k) => k !== 'EXP_RUN')) {
+test('CHAT, EXP_RUN 밖의 쓰기는 RESEARCH.md 경로 규칙뿐: 이름만으로 Edit, Write 를 허용하지 않는다', () => {
+  for (const kind of JOB_KINDS.filter((k) => k !== 'EXP_RUN' && k !== 'CHAT')) {
     const req = request(kind);
     expect(req.allowedTools.filter((t) => t === 'Edit' || t === 'Write'), kind).toEqual([]);
     const rules = req.allowedTools.filter((t) => t.startsWith('Edit(') || t.startsWith('Write('));
     expect(rules, kind).toEqual(KINDS[kind].writesResearchMd ? MD : []);
+  }
+  expect(KINDS.OVERVIEW.writesResearchMd).toBe(true);
+});
+
+test('CHAT 은 폴더 안 파일을 고친다(acceptEdits): 셸은 금지 목록에 그대로, 앱이 관리하는 references/, experiments/ 는 편집 금지', () => {
+  const req = request('CHAT');
+  expect(req.permissionMode).toBe('acceptEdits');
+  expect(req.allowedTools.filter((t) => t.startsWith('Edit(') || t.startsWith('Write('))).toEqual(EDIT);
+  // acceptEdits 는 폴더 안 mkdir, rm, mv, cp, sed 같은 셸 명령도 자동 승인한다 — Bash 금지가 먼저 걸려야 한다
+  expect(req.allowedTools.filter((t) => t === 'Bash' || t.startsWith('Bash('))).toEqual([]);
+  expect(req.disallowedTools).toEqual(['NotebookEdit', 'Bash', 'Edit(/references/**)', 'Edit(/experiments/**)']);
+  expect(req.sandbox).toBeNull();
+});
+
+test('편집 금지 경로는 CHAT 에만, 꼴은 Edit(/…) 하나(Write(경로) 금지는 Claude Code 에서 아무 호출에도 걸리지 않는다)', () => {
+  for (const kind of JOB_KINDS) {
+    const deny = request(kind).disallowedTools ?? [];
+    expect(deny.filter((t) => t.startsWith('Write(')), kind).toEqual([]);
+    expect(deny.filter((t) => t.startsWith('Edit(')), kind).toEqual(kind === 'CHAT' ? [...APP_MANAGED_EDITS] : []);
   }
 });
 
