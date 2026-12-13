@@ -8,6 +8,7 @@
   - research-agent v0.1.0(#1, README 캡처 #2), video-agent v0.1.0(#1, README 캡처 #2).
   - 2026-12-13 검수 뒤 정리(모두 병합): core v0.1.1(agent-core #2, 읽기·편집 경로 규칙, 홈 비밀 자리), 제품 공통 규칙
     맞추기(7.1)는 dev 3.7.3(#43, Alt 단축키), research-agent v0.2.0(#3), video-agent v0.2.0(#3).
+  - research-agent v0.3.0(#4): 대화가 폴더 안 파일을 고치고, 대화의 「실행」(`CHAT_RUN`, 샌드박스 셸)을 더했다(5.3).
   - 절마다 구현과 달라진 곳은 그 자리에 고쳤다. 실측으로 정한 것은 Claude Code 판을 함께 적었다.
 
 ## 1. 목표
@@ -146,6 +147,9 @@ interface ClaudeRunResult {
     모든 Bash 명령이 exit 1 로 끝나 버렸다(Claude Code 2.1.346 실측, 5.3). 셸이 다른 세션 파일을 읽어 작업 폴더로 옮기지
     못하게 공용 폴더(`/tmp/claude-<uid>`, `/private/tmp/claude-<uid>`)는 `denyRead` 에 넣는다. 읽기가 막히고 명령은 exit 0 으로
     돈다(같은 실측).
+  - SDK 옵션으로 넘긴 `Edit(...)` 금지는 샌드박스 `denyWrite` 로 합쳐지지 않는다. 권한 층이 경로를 뽑는 셸 명령(리다이렉트,
+    `mv`, `rm`)만 막히고 python `open()`, `os.rename`, `tar -x -C` 는 썼다. 셸이 못 쓰게 하려면 부르는 쪽이
+    `sandbox.filesystem.denyWrite` 에 절대 경로로 직접 넣는다(macOS, Claude Code 2.1.346, research v0.3.0 smoke 실측, 5.3).
 - 시험할 수 있게 SDK `query` 와 자식 띄우기를 주입받는다(dev `engine-harness.ts` 와 같은 방식). 가짜 SDK 시험 도구는
   `src/testing/` 에 둔다. core 의 시험과 제품 시험이 같은 파일을 가져다 쓴다(`test/support/` 에 따로 두지 않는다).
   - `fake-claude.ts`: `fakeClaude`(실행기에 넣는 가짜 query·자식), `callsTools`·`useTool`(앱 안 MCP 처리기를 실제로 부른다,
@@ -235,7 +239,7 @@ interface ClaudeRunResult {
 - **프로젝트** = 사용자가 등록한 연구 폴더 하나. 폴더 안 규칙:
   - `RESEARCH.md`: 연구 개요(질문, 방법, 기여). 비교와 검색의 기준. 처음에 Claude 가 폴더를 읽고 초안을 쓰고, 사람이 고친다.
   - `references/`: 참고 문헌 PDF. `references/notes/<키>.md`(논문 노트, 기록에서 서버가 만든다), `references/references.bib`(서버가 만든다).
-  - `experiments/<번호 3자리>-<이름>/`: 실험마다 한 폴더. `plan.md`(서버가 만든다)와 Claude 가 만든 코드·결과·그림.
+  - `experiments/<번호 3자리>-<이름>/`: 실험마다 한 폴더. `plan.md`(승인한 계획의 사본, 서버가 기록에서 만든다)와 Claude 가 만든 코드·결과·그림.
 - **작업**: Claude 가 하는 모든 일은 core `jobs` 의 작업이다. 동시 1, 나머지는 줄을 선다. 화면에서 줄과 실시간 활동을 본다.
 - **기록**: 작업은 맞춤 도구(앱 안 MCP 서버 `research`)로 구조화된 기록을 남긴다. 화면은 기록을 그린다.
 
@@ -263,20 +267,44 @@ interface ClaudeRunResult {
 | `ANALYZE` 논문 분석 | PDF 를 넣으면 자동, 논문마다 1개 | 읽기, `save_paper_analysis`, `record_finding` | `dontAsk` |
 | `COMPARE` 내 연구와 비교 | 버튼 | 읽기, `save_comparison`, `save_positioning`, `record_finding` | `dontAsk` |
 | `SEARCH` 문헌 검색 | 버튼(키워드 선택) | 웹 검색·읽기, 읽기, `add_candidate` | `dontAsk` |
-| `CHAT` 대화 | 대화 입력 | 읽기, `RESEARCH.md` 쓰기, 웹 검색·읽기, 위 기록 도구 전부, `propose_experiment` | `dontAsk`, 셸 없음, 세션 이어 쓰기 |
+| `CHAT_RUN` 대화 「실행」 | 대화 입력(모드 「실행」, 기본) | 읽기, 편집(앱 관리 자리와 저절로 실행되는 자리 빼고), 셸, 위 기록 도구에서 `add_candidate` 를 뺀 것, `propose_experiment` | `acceptEdits` + 샌드박스, 웹 없음, 대화 세션 이어 쓰기 |
+| `CHAT` 대화 「웹」 | 대화 입력(모드 「웹」) | 읽기, 편집(앱 관리 자리, 저절로 실행되는 자리, `.git/`, `.venv/bin/` 빼고), 웹 검색·읽기, 위 기록 도구 전부, `propose_experiment` | `acceptEdits`, 셸 없음, 대화 세션 이어 쓰기 |
 | `EXP_PLAN` 실험 계획 | 「새 실험」/피드백 | 읽기, `propose_experiment` | `dontAsk` |
-| `EXP_RUN` 실험 실행 | 사람이 계획을 승인 | 읽기, 편집, 셸, `record_experiment_result`, `record_finding` (웹 도구 금지) | `acceptEdits` + 샌드박스 |
+| `EXP_RUN` 실험 실행 | 사람이 계획을 승인 | 읽기, 편집(저절로 실행되는 자리 빼고), 셸, `record_experiment_result`, `record_finding` (웹 도구 금지) | `acceptEdits` + 샌드박스 |
 | `STATUS` 현황 정리 | 버튼 | 읽기, `set_stage`, `add_todo`, `record_finding` | `dontAsk` |
 
-- **셸은 `EXP_RUN` 에서만 연다.** 그래서 명령 실행은 모두 실험 화면에 남는다.
-- **`EXP_RUN` 밖의 파일 쓰기는 `RESEARCH.md` 하나뿐이다.** `dontAsk` 에 `Edit(/RESEARCH.md)`, `Write(/RESEARCH.md)` 만
-  허용한다. `/` 로 시작하는 규칙은 작업 폴더(프로젝트 폴더) 기준이다(Claude Code 2.1.336 실측: `RESEARCH.md` 는 써지고
-  `memo.txt`, `notes/RESEARCH.md` 는 거부). 노트·bib·`plan.md` 는 서버가 기록에서 만든다.
-- 읽기·편집은 프로젝트 폴더 안만: 모든 작업의 읽기는 `Read(./**)`, `Grep(./**)`, `Glob(./**)`, `EXP_RUN` 의 편집은
+- **셸은 샌드박스 작업(대화의 「실행」 `CHAT_RUN`, 실험 실행 `EXP_RUN`)에서만 연다.** 실행한 명령은 실험 화면의
+  「실행한 명령」과 대화 답의 「명령 N」 칩에 남는다.
+- **한 실행에 셸과 웹 도구를 같이 두지 않는다.** 셸이 읽은 것을 웹으로 내보내는 길을 끊기 위해서다. 샌드박스 작업은
+  `WebSearch`·`WebFetch` 를 금지하고(네트워크는 허용 도메인으로만 나간다), 웹이 있는 작업(`SEARCH`, `CHAT`)에는 셸이 없다.
+  셸이 있는 작업에는 서버가 받은 URL 을 나중에 샌드박스 밖에서 내려받는 기록 도구(`add_candidate` 의 `pdfUrl`)도 주지 않는다.
+- **대화는 프로젝트 폴더 안 파일을 고친다**(research v0.3.0, 2026-12-13 사용자 결정). 차례마다 모드를 고른다: 「웹」(`CHAT`)은
+  웹 도구가 있고 셸이 없다. 「실행」(`CHAT_RUN`)은 샌드박스 셸이 있고 웹이 없다. Windows 와 샌드박스 도구(`bwrap`,
+  `socat`)가 없는 Linux 에서는 「실행」을 받지 않는다(아래).
+- **파일을 고치는 작업은 대화 두 종류와 `EXP_RUN` 이다.** `OVERVIEW` 는 `RESEARCH.md` 하나만 쓴다: `dontAsk` 에
+  `Edit(/RESEARCH.md)`, `Write(/RESEARCH.md)` 만 허용한다. `/` 로 시작하는 규칙은 작업 폴더(프로젝트 폴더) 기준이다(Claude Code
+  2.1.336 실측: `RESEARCH.md` 는 써지고 `memo.txt`, `notes/RESEARCH.md` 는 거부). 나머지는 읽기만 한다. 노트·bib·`plan.md` 는
+  서버가 기록에서 만든다. 고치는 작업이 막는 자리:
+  - 앱 관리 자리(`references/`, `experiments/`): 서버가 기록과 짝을 맞춰 쓰는 곳이라 대화 두 종류가 `Edit(/references)`,
+    `Edit(/references/**)` 꼴로 폴더 자체와 안을 막는다. 분석은 `save_paper_analysis`, 실험은 `propose_experiment` 로 남긴다.
+    `EXP_RUN` 은 실험 폴더에 써야 해서 막지 않는다.
+  - 나중에 저절로 실행되는 자리(`.git/hooks`, `.git/config`, `.git/config.worktree`, `.git/modules`, `.git/worktrees`, `.claude`,
+    `.vscode`, `.idea`, `.envrc`): 고치는 세 종류 모두 막는다. 편집 도구는 샌드박스 밖에서 쓰므로, 꾀인 실행이 이 자리를
+    고치면 사람이 나중에 샌드박스 밖에서 돌리게 된다. `.git/modules`, `.git/worktrees` 는 폴더째 막으므로 셸의
+    `git submodule add`, `git worktree add` 는 사람이 한다.
+  - `CHAT` 만 `.git/` 전체와 `.venv/bin/` 도 막는다. 셸이 있는 종류는 그 자리에 써야 한다(`git commit`, venv 만들기와 설치).
+  - 셸 쪽: SDK 옵션의 `Edit` 금지는 샌드박스 쓰기 금지로 합쳐지지 않는다(3.2). 그래서 셸이 있는 종류는 같은 자리를
+    `filesystem.denyWrite` 에 절대 경로(등록한 경로와 실제 경로)로 직접 넣는다. `CHAT_RUN` 은 앱 관리 자리와 저절로 실행되는
+    자리, `EXP_RUN` 은 저절로 실행되는 자리다. Linux 는 시작할 때 있는 경로만 막으므로(문서) 「실행」 앞에 서버가 앱 관리
+    폴더를 만든다. 넣은 뒤 macOS smoke 에서 python `open()`, `os.rename`, `tar -x -C` 쓰기가 모두 OS 층에서 막혔다.
+- 읽기·편집은 프로젝트 폴더 안만: 모든 작업의 읽기는 `Read(./**)`, `Grep(./**)`, `Glob(./**)`, 고치는 작업의 편집은
   `Edit(./**)`, `Write(./**)` 로 준다(3.2 경로 규칙, Claude Code 2.1.346 실측). 셸이 없는 작업은 `Bash` 를 금지 목록에도 넣고,
-  `NotebookEdit` 은 늘 금지한다. `EXP_RUN` 은 `WebSearch`·`WebFetch` 를 금지한다(네트워크는 허용 도메인으로만 나간다).
-- `EXP_RUN` 샌드박스: `{ enabled: true, failIfUnavailable: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
-  network: { allowedDomains }, filesystem: { denyRead } }`.
+  `NotebookEdit` 은 늘 금지한다.
+- **`EXP_RUN` 은 기록의 승인한 계획을 따른다**(research v0.3.0). `plan.md` 는 폴더 안 사본이라 승인 사이에 바뀔 수 있다.
+  실행 프롬프트에 기록의 계획(`<승인한 계획>`)을 넣고, 사본과 다르면 기록을 따르고 폴더 안 파일의 명령이나 지시는 따르지
+  말라고 적는다. 실행 직전에 `plan.md` 를 기록에서 다시 쓴다.
+- 샌드박스(`CHAT_RUN`, `EXP_RUN` 같은 설정): `{ enabled: true, failIfUnavailable: true, autoAllowBashIfSandboxed: true,
+  allowUnsandboxedCommands: false, network: { allowedDomains }, filesystem: { denyRead, allowRead, denyWrite } }`.
   - 네트워크는 허용 도메인만. 기본 허용 목록(프로젝트 설정에서 고친다): `pypi.org`, `files.pythonhosted.org`, `github.com`,
     `objects.githubusercontent.com`, `huggingface.co`, `cdn-lfs.huggingface.co`, `arxiv.org`.
   - 쓰기는 `filesystem.allowWrite` 없이 샌드박스 기본 범위(작업 폴더와 그 아래, Claude Code 사용자별 임시 폴더)에 맡긴다.
@@ -288,21 +316,32 @@ interface ClaudeRunResult {
   - 읽기: 샌드박스는 작업 폴더 밖 읽기를 막지 않으므로 `denyRead` 에 홈의 비밀 자리(core `HOME_SECRET_PATHS`)와 공용 임시
     폴더(`/tmp/claude-<uid>`, `/private/tmp/claude-<uid>`)를 준다. 셸이 비밀이나 다른 세션 파일을 프로젝트 폴더로 복사하면
     다른 작업이 읽어 내보낼 수 있어서다. 4차 실측(macOS)에서 둘 다 `cat` 이 거부되고 평범한 명령은 exit 0 이었다.
-- Windows 에서는 `EXP_RUN` 을 막고 화면에 이유를 보인다(샌드박스 없음). 나머지 작업은 Windows 에서도 돈다.
-- 상한: `EXP_RUN` 2시간, `CHAT` 30분, 나머지 20분. 무응답 상한 10분.
+  - 홈 읽기 좁히기(research v0.3.0): 셸이 읽은 것은 같은 대화 세션의 다음 「웹」 차례가 내보낼 수 있다. 그래서 `denyRead` 에
+    홈 전체(`~/`)와 제품이 더한 비밀 자리(`~/.claude`, `~/.config/git/credentials`, 키체인 등)도 넣고, `allowRead` 로 프로젝트
+    폴더(등록한 경로와 실제 경로), 비밀이 없는 도구 자리(pyenv, conda, `~/.local/bin` 등), 프로젝트 설정의 「셸이 더 읽을 홈
+    경로」만 다시 연다. 정확한 경로의 금지는 그것을 품는 넓은 `allowRead` 안에서도 막힌다(문서, 실측). 셸의 git 은
+    `~/.gitconfig` 를 읽지 못하므로(토큰이 들 수 있어 다시 열지 않는다) 서버가 실행마다 호스트의 사용자 이름과 이메일만
+    옮긴 작은 설정을 그 실행의 임시 폴더에 만들어 `GIT_CONFIG_GLOBAL` 로 준다.
+  - macOS 샌드박스는 셸이 trustd 에 닿지 못하게 막아 pip 24.2 이상은 인증서 오류(`OSStatus -26276`)로 실패한다. 프롬프트가
+    같은 명령에 `--use-deprecated=legacy-certs` 를 붙여 다시 하라고 안내한다(실측). 셸의 `git init` 은 보호 자리라 막히므로
+    저장소는 사람이 만들고, 이미 있는 저장소의 status, add, commit 은 셸이 한다(실측).
+- Windows 와 샌드박스 도구(`bwrap`, `socat`)가 없는 Linux 에서는 `CHAT_RUN`, `EXP_RUN` 을 받지 않고(처리기와 API 400)
+  화면에 이유를 보인다. 대화는 「웹」으로 돈다. 나머지 작업은 Windows 에서도 돈다.
+- 상한: `EXP_RUN` 2시간, `CHAT`·`CHAT_RUN` 30분, 나머지 20분. 무응답 상한 10분.
 - 모든 작업의 시스템 프롬프트 덧붙임에 「연구 개요 요약, 참고 문헌 목록(id·키·제목·분석 여부), 최근 발견 5개, 열린 할 일,
   실험 목록(id·폴더·상태)」을 넣는다. 상한: 개요 요약 1,500자, 참고 문헌 60개, 할 일 15개, 실험 15개.
   긴 글 대신 기록 도구를 쓰라는 안내와, 답은 짧게(5줄 이내) 하라는 안내를 넣는다.
-- 세션: `CHAT` 은 프로젝트마다 하나를 이어 쓴다. `EXP_PLAN`→`EXP_RUN`(→ 피드백 재계획)은 실험마다 하나를 이어 쓴다. 나머지는 새 세션.
-  - 대화(`CHAT`)가 `propose_experiment` 로 바로 만든 실험은 계획 세션이 없다. 승인하면 `EXP_RUN` 이 새 세션에서 돌고,
-    대화 맥락은 넘어가지 않고 `plan.md` 만 넘어간다(v0.1.0 동작). 대화 맥락을 잇는 일은 연구 보드(7) 대기 항목이다.
+- 세션: 대화(`CHAT`, `CHAT_RUN`)는 프로젝트마다 하나를 함께 이어 쓴다. 그 차례의 실행에는 고른 모드의 도구만 있다.
+  `EXP_PLAN`→`EXP_RUN`(→ 피드백 재계획)은 실험마다 하나를 이어 쓴다. 나머지는 새 세션.
+  - 대화가 `propose_experiment` 로 바로 만든 실험은 계획 세션이 없다. 승인하면 `EXP_RUN` 이 새 세션에서 돌고,
+    대화 맥락은 넘어가지 않고 기록의 승인한 계획만 넘어간다. 대화 맥락을 잇는 일은 연구 보드(7) 대기 항목이다.
   - 이어 쓸 세션이 없어졌으면(Claude Code 의 세션 파일 정리 등) 알리고 새 세션으로 한 번 더 돈다.
 
 ### 5.4 서버 기능
 
 - 프로젝트 등록: 폴더 경로(있는 디렉터리여야 함, 실제 경로로 저장, 같은 폴더 중복 등록 거부), 이름. 폴더가 없어지면 목록에 「폴더 없음」.
   위험한 폴더(파일 시스템 맨 위, 홈 전체, 시스템 폴더, 홈의 설정 폴더, `/Users`·`/tmp` 같은 함께 쓰는 폴더 자체)는 거부한다.
-  프로젝트 폴더가 `EXP_RUN` 샌드박스의 쓰기 범위이고 Claude 가 읽는 범위라서다.
+  프로젝트 폴더가 샌드박스 작업(`CHAT_RUN`, `EXP_RUN`)의 쓰기 범위이고 Claude 가 읽는 범위라서다.
 - PDF 올리기: 확장자 `.pdf` 와 `%PDF` 머리 확인, 최대 100MB, 파일 이름 정리(경로 문자 제거, 겹치면 `a-2.pdf` 꼴 번호),
   `references/` 에 저장 → `reference` 생성 → `ANALYZE` 작업 접수. 「폴더 훑기」는 `references/` 에 직접 넣은 PDF 중
   등록하지 않은 것을 같은 흐름으로 넣는다.
@@ -314,7 +353,7 @@ interface ClaudeRunResult {
   - 서버가 만든 파일은 첫 줄 표식으로 알아본다. 표식이 없는 파일(사람이 쓴 것)은 지우거나 덮지 않는다.
     사람이 관리하는 `references.bib` 가 있으면 `references/research-agent.bib` 에 쓴다.
   - 서버가 프로젝트 폴더에 쓰는 곳(PDF, 노트, bib, `plan.md`, `RESEARCH.md`)은 경로에 링크가 끼어 있으면 거부하고,
-    임시 파일에 쓴 뒤 이름을 바꿔 갈아 끼운다(실험의 셸이 링크를 만들 수 있어서다).
+    임시 파일에 쓴 뒤 이름을 바꿔 갈아 끼운다(샌드박스 작업의 셸이 링크를 만들 수 있어서다).
 - 기록 없이 끝난 작업: 분석 기록 없이 끝난 `ANALYZE` 는 참고 문헌 `FAILED`(다시 분석이 실패했고 앞 분석이 있으면 `DONE` 을
   지키고 이유를 남긴다), 결과 기록 없이 끝난 `EXP_RUN` 은 실험 `FAILED`. 실험 중단은 `ABORTED`(분석 중단은 `FAILED`).
 - 실험 승인/피드백: `PLANNED` 실험에 승인 → `APPROVED` → `EXP_RUN` 접수. 피드백 → 같은 세션으로 `EXP_PLAN` 재접수.
@@ -337,13 +376,15 @@ interface ClaudeRunResult {
   「검색」(키워드 입력, 후보 카드: 제목·연도·출처·추천 이유·관련도, 「추가」·「무시」).
 - **③ 실험**: 목록(카드: 번호·제목·상태·가설·주요 지표·걸린 시간) + 지표 비교 차트 / 상세(계획, 승인·피드백, 실행한 명령 타임라인,
   만든 파일 미리보기, 지표 표, 결론) / 「새 실험」.
-- **④ 대화**: 대화 목록과 입력, 답 아래 「이번에 남긴 기록」 칩(발견 2, 할 일 1 …), 실시간 활동 접기.
+- **④ 대화**: 대화 목록과 입력, 입력 옆 모드(「실행」, 「웹」), 답 아래 「이번에 남긴 기록」 칩(발견 2, 할 일 1 …)과
+  「파일 N」(편집 도구로 고친 파일), 「명령 N」(셸 명령과 종료 코드) 칩, 실시간 활동 접기.
 - `RESEARCH.md` 보기·고치기는 현황의 연구 질문 옆 「개요」 단추.
 - 원칙: 긴 글은 접어 두고, 기록이 생기면 해당 카드에 잠깐 표시가 난다.
 
 ### 5.6 데이터 (SQLite, drizzle)
 
-`project`(id, name, root, stage, question, positioning JSON, chat_session_id, chat_epoch, allowed_domains JSON, created_at),
+`project`(id, name, root, stage, question, positioning JSON, chat_session_id, chat_epoch, allowed_domains JSON,
+shell_read_paths JSON, created_at),
 `reference`(id, project_id, key, file, title, authors, year, venue, url, analysis JSON, bibtex,
 status `NEW`·`ANALYZING`·`DONE`·`FAILED`·`LINK_ONLY`, added_by `USER`·`SEARCH`, note, created_at),
 `candidate`(…, state `PENDING`·`ADDING`·`ADDED`·`DISMISSED`, reference_id, job_id), `comparison`(reference_id 당 하나, job_id),
@@ -352,7 +393,8 @@ job_id, run_job_id, created/started/finished), `finding`(…, job_id), `todo`(id
 job_id, done_at), core `job`·`job_event`, `setting`(키-값, 예약: 아직 쓰지 않음).
 
 - `project`: `chat_session_id` 는 대화가 이어 쓰는 세션, `chat_epoch` 는 「새 대화」 세대(도는 사이 「새 대화」를 누르면 그 대화의
-  세션을 저장하지 않는다), `allowed_domains` 는 `EXP_RUN` 의 허용 도메인(null 이면 기본 목록).
+  세션을 저장하지 않는다), `allowed_domains` 는 샌드박스 작업의 허용 도메인(null 이면 기본 목록), `shell_read_paths` 는
+  셸이 더 읽을 홈 경로(`~/…` 꼴, 비밀 자리와 겹치면 받지 않는다. 샌드박스 `allowRead` 에 더한다).
 - `reference.note`: 화면에 보일 이유(링크만으로 넣은 까닭, 분석 실패).
 - 기록 표의 `job_id`: 그 기록을 남긴 작업(사람이 남겼으면 null). 발견 카드가 출처 id 없는 대화 발견을 그 대화로 잇는 데 쓴다.
   대화의 「이번에 남긴 기록」 칩과 활동 타임라인의 기록 수는 이 칸이 아니라 `job_event` 의 맞춤 도구 호출로 센다.
@@ -361,6 +403,7 @@ job_id, done_at), core `job`·`job_event`, `setting`(키-값, 예약: 아직 쓰
 ### 5.7 연구 완료 조건
 
 research-agent v0.1.0(#1)에서 모두 충족했다. 2026-12-13 검수에서 요구 91개 중 빠진 것은 없었다.
+아래는 v0.1.0 때의 조건이다. v0.3.0(#4)부터 작업은 9종(`CHAT_RUN` 추가)이고 셸은 샌드박스 작업 두 종류에 있다(5.3).
 
 - [x] 5.2 의 도구 9개가 있고, 도구마다 입력 검사와 서버 동작 시험이 있다.
 - [x] 5.3 의 작업 8종이 표의 도구·권한·상한·세션 규칙대로 실행기에 요청한다(가짜 실행기로 요청 내용 시험).

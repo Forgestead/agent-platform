@@ -90,7 +90,8 @@ Bash 의 heredoc 이나 sed 로 소스의 문자열 리터럴에 `\n`, `\\` 를 
 | `db.md` | SQLite 열기, 문장 정리, 마이그레이션, macOS 의 SQLite |
 | `http.md` | `listen` 유휴 제한, 접근 보호, 정적 파일, SSE |
 | `env-file.md` | Bun 의 `.env` 자동 읽기 끄기 |
-| `claude-runner.md` | 실행기 규칙, 스트림과 한도 판별, 가짜 SDK |
+| `claude-runner.md` | 실행기 규칙, 샌드박스 실측, 스트림과 한도 판별 |
+| `fake-sdk.md` | 제품 시험이 쓰는 가짜 SDK(`src/testing/`) |
 | `jobs.md` | 작업 줄 규칙 |
 | `peers.md` | 떠 있는 플랫폼 찾기: 알림 파일, 주소 검사, 확인 호출 |
 | `claude-md-rules.md` | 이 파일과 규칙 파일의 작성 규칙 |
