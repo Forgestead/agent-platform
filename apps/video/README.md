@@ -65,7 +65,7 @@ cd server && bun run demo      # 임시 홈, Claude 자리는 가짜(끝나면 �
 ```
 
 화면과 API, 작업 줄은 진짜이고, 가짜 Claude 가 맞춤 도구를 불러 그럴듯한 기록을 남깁니다. 「도는 중」 화면을 오래
-보려면 `VIDEO_DEMO_STEP_MS=4000 bun run demo` 처럼 늦춥니다. 실제 서버와 같은 포트(8790)라 함께 띄우지 않습니다.
+보려면 `VIDEO_AGENT_DEMO_STEP_MS=4000 bun run demo` 처럼 늦춥니다. 실제 서버와 같은 포트(8790)라 함께 띄우지 않습니다.
 
 ## 쓰는 흐름
 
@@ -118,12 +118,16 @@ cd server && bun run demo      # 임시 홈, Claude 자리는 가짜(끝나면 �
 
 | 키 | 기본 | 뜻 |
 |----|------|----|
-| `VIDEO_MODEL` | Claude Code 기본 | 모델. 예: `sonnet`, `opus`, `haiku` |
-| `VIDEO_EFFORT` | 기본 | 생각 수준. 예: `low`, `medium`, `high` |
+| `VIDEO_AGENT_MODEL` | Claude Code 기본 | 모델. 예: `sonnet`, `opus`, `haiku` |
+| `VIDEO_AGENT_EFFORT` | 기본 | 생각 수준. 예: `low`, `medium`, `high` |
 | `CLAUDE_EXE_COMMAND` | 자동 | Claude Code 실행 파일 |
-| `VIDEO_PORT` | 8790 | 화면 포트 |
+| `VIDEO_AGENT_PORT` | 8790 | 화면 포트 |
 | `ACCESS_ALLOWED_ORIGINS` | 없음 | 루프백 밖에서 상태 변경을 허용할 Origin(쉼표). 화면 개발 서버는 `http://127.0.0.1:5173` |
 | `ACCESS_ALLOWED_HOSTS` | 없음 | 화면과 API 를 받아 줄 추가 호스트 이름 |
+
+- 0.1.0 에서 옮길 때: `server/.env`(와 OS 환경변수)의 `VIDEO_PORT`, `VIDEO_MODEL`, `VIDEO_EFFORT` 를 각각
+  `VIDEO_AGENT_PORT`, `VIDEO_AGENT_MODEL`, `VIDEO_AGENT_EFFORT` 로 이름만 바꿉니다. 옛 키는 읽지 않고, 값이 있으면
+  기동 로그에 바꾸라는 경고를 남깁니다.
 
 ## 개발
 

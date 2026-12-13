@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 
 import { ENV_FILE, ensureEnvFile } from './boot/env-template.ts';
 import { createServices } from './boot/services.ts';
-import { loadConfig } from './config/config.ts';
+import { ENV_KEYS, loadConfig } from './config/config.ts';
 import { type VideoDatabase, openVideoDatabase } from './db/open.ts';
 import { createHandler } from './http/app.ts';
 
@@ -98,7 +98,7 @@ function listenOrExit(port: number): Listener {
     return listen(port);
   } catch (e) {
     if (e instanceof PortInUseError) {
-      log.error(`포트 ${port} 을 이미 쓰고 있습니다. 실행 중인 Video Agent 를 끄거나 .env 의 VIDEO_PORT 를 바꾸세요.`);
+      log.error(`포트 ${port} 을 이미 쓰고 있습니다. 실행 중인 Video Agent 를 끄거나 .env 의 ${ENV_KEYS.port} 를 바꾸세요.`);
       process.exit(1);
     }
     throw e;
