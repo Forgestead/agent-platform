@@ -79,9 +79,24 @@ export const APP_MANAGED_EDITS: readonly string[] = folderEdits(REFERENCES_DIR, 
  * 대화가 여기를 고치면 사람이 나중에 샌드박스 밖에서 돌리게 된다. 파일을 고치는 모든 종류(`CHAT`, `CHAT_RUN`, `EXP_RUN`)에
  * 넣는다.
  * - git 이 저절로 돌리는 것: `.git/hooks`(훅), `.git/config`(`core.fsmonitor`, `core.hooksPath`, 필터와 diff 드라이버).
+ *   git 이 설정으로 읽는 다른 자리도 같다: `.git/config.worktree`(`extensions.worktreeConfig`), 서브모듈의 git 폴더
+ *   (`.git/modules/<이름>/config`, `hooks`, 중첩 포함), 연결된 작업 트리(`.git/worktrees/<이름>/config.worktree`).
+ *   Claude Code 샌드박스의 보호 자리(문서)는 작업 폴더 `.git` 바로 안의 `hooks`, `config` 뿐이라, 셸 쪽도 이 규칙(쓰기
+ *   금지로 합쳐진다)이 막는다. 셸의 `git submodule add`, `git worktree add` 는 그래서 안 된다(사람이 한다).
  * - Claude Code 설정(`.claude`: 훅, 명령, MCP), 편집기 설정(`.vscode`, `.idea`: 작업, 실행 구성), direnv(`.envrc`).
  */
-export const AUTORUN_EDITS: readonly string[] = [...folderEdits('.git/hooks'), 'Edit(/.git/config)', ...folderEdits('.claude', '.vscode', '.idea'), 'Edit(/.envrc)'];
+export const AUTORUN_EDITS: readonly string[] = [
+  ...folderEdits('.git/hooks'),
+  'Edit(/.git/config)',
+  'Edit(/.git/config.worktree)',
+  'Edit(/.git/modules/**/config)',
+  'Edit(/.git/modules/**/config.worktree)',
+  ...folderEdits('.git/modules/**/hooks'),
+  'Edit(/.git/worktrees/*/config)',
+  'Edit(/.git/worktrees/*/config.worktree)',
+  ...folderEdits('.claude', '.vscode', '.idea'),
+  'Edit(/.envrc)',
+];
 
 /**
  * 셸이 없는 종류(「웹」 `CHAT`)만 더 막는 자리: `.git` 전체, 가상환경의 실행 파일(`.venv/bin`). 셸이 있는 종류에는 넣지
@@ -95,7 +110,14 @@ function folderEdits(...dirs: readonly string[]): string[] {
   return dirs.flatMap((d) => [`Edit(/${d})`, `Edit(/${d}/**)`]);
 }
 
-/** 대화가 쓰는 기록 도구: 표의 위 줄들에 나온 기록 도구 전부 + 실험 제안. */
+/**
+ * 서버가 나중에 샌드박스 밖에서 받은 URL 로 내려받는 기록 도구(`add_candidate` 의 `pdfUrl`: 사람이 「추가」를 누르면 서버가
+ * GET 한다). 셸이 있는 종류에 주면 셸이 읽은 것을 URL 쿼리에 실어 허용 도메인 밖으로 내보낼 수 있다. 셸이 있는 종류에는
+ * 주지 않는다(`job-kinds.test.ts` 가 검사).
+ */
+export const SERVER_FETCH_TOOLS: readonly ResearchToolName[] = ['add_candidate'];
+
+/** 「웹」 대화가 쓰는 기록 도구: 표의 위 줄들에 나온 기록 도구 전부 + 실험 제안. */
 const CHAT_TOOLS: readonly ResearchToolName[] = [
   'save_paper_analysis',
   'save_comparison',
@@ -106,6 +128,9 @@ const CHAT_TOOLS: readonly ResearchToolName[] = [
   'set_stage',
   'propose_experiment',
 ];
+
+/** 「실행」 대화의 기록 도구: 「웹」의 것에서 서버가 URL 을 받아오는 도구를 뺀 것. */
+const CHAT_RUN_TOOLS: readonly ResearchToolName[] = CHAT_TOOLS.filter((t) => !SERVER_FETCH_TOOLS.includes(t));
 
 export const KINDS: Readonly<Record<JobKind, KindSpec>> = {
   OVERVIEW: spec('OVERVIEW', READ, ['set_stage', 'add_todo'], { writesResearchMd: true }),
@@ -120,7 +145,7 @@ export const KINDS: Readonly<Record<JobKind, KindSpec>> = {
     timeoutMs: 30 * MINUTE,
     session: 'project',
   }),
-  CHAT_RUN: spec('CHAT_RUN', [...READ, ...EDIT, ...SHELL], CHAT_TOOLS, {
+  CHAT_RUN: spec('CHAT_RUN', [...READ, ...EDIT, ...SHELL], CHAT_RUN_TOOLS, {
     denyEdits: [...APP_MANAGED_EDITS, ...AUTORUN_EDITS],
     permissionMode: 'acceptEdits',
     timeoutMs: 30 * MINUTE,

@@ -71,7 +71,7 @@ export function chatGuide(kind: 'CHAT' | 'CHAT_RUN'): string {
     '- 프로젝트 폴더 안의 파일(코드, 노트, 원고, RESEARCH.md 등)을 Read 로 읽고 Edit, Write 로 고칠 수 있다. 폴더 밖은 읽지도 고치지도 못한다.',
     '- references/(참고 문헌 PDF, 노트, bib)와 experiments/(실험 계획과 결과)는 서버가 기록과 맞춰 관리해 고칠 수 없다.',
     '  논문 분석은 save_paper_analysis 로, 실험은 propose_experiment 로 남긴다.',
-    `- 나중에 저절로 실행되는 자리(.git/hooks, .git/config, .claude/, .vscode/, .idea/, .envrc${run ? '' : ', .git/, .venv/bin/'})도 고칠 수 없다.`,
+    `- 나중에 저절로 실행되는 자리(.git/hooks, .git/config, 서브모듈과 작업 트리의 git 설정, .claude/, .vscode/, .idea/, .envrc${run ? '' : ', .git/, .venv/bin/'})도 고칠 수 없다.`,
     ...(run
       ? [
           '- 셸(Bash)로 명령을 돌릴 수 있다(python, pip, pytest, ls 등). 샌드박스 안이다: 쓰기는 프로젝트 폴더 안만, 네트워크는',
@@ -79,7 +79,7 @@ export function chatGuide(kind: 'CHAT' | 'CHAT_RUN'): string {
           PIP_CERT_HINT,
           '- git: 이미 있는 저장소의 status, diff, add, commit 은 된다. git init 과 .git 의 config, hooks 고치기는 샌드박스가 막는다',
           '  (저장소가 필요하면 사람에게 만들어 달라고 한다).',
-          '- 이 차례에는 웹 검색, 웹 읽기가 없다. 필요하면 사람에게 「웹」 모드로 보내 달라고 말한다.',
+          '- 이 차례에는 웹 검색, 웹 읽기, 후보 논문 기록(add_candidate)이 없다. 필요하면 사람에게 「웹」 모드로 보내 달라고 말한다.',
           '- 한 차례는 30분 안에 끝나야 한다. 몇 분 넘게 걸리는 학습이나 긴 실험은 propose_experiment 로 실험을 제안한다.',
         ]
       : [

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 
 import { JOB_KINDS } from '../src/api/research.ts';
-import { APP_MANAGED_EDITS, AUTORUN_EDITS, IDLE_TIMEOUT_MS, KINDS, NO_SHELL_EDITS, requestFor, SANDBOX_KINDS } from '../src/jobs/kinds.ts';
+import { APP_MANAGED_EDITS, AUTORUN_EDITS, IDLE_TIMEOUT_MS, KINDS, NO_SHELL_EDITS, requestFor, SANDBOX_KINDS, SERVER_FETCH_TOOLS } from '../src/jobs/kinds.ts';
 import { SANDBOX_DENY_READ, SHELL_HOME_READS } from '../src/jobs/shell-reads.ts';
 import { sharedClaudeTempDirs } from '../src/jobs/run-temp.ts';
 
@@ -97,7 +97,8 @@ const TABLE = {
       ...READ,
       ...EDIT,
       'Bash',
-      ...['save_paper_analysis', 'save_comparison', 'save_positioning', 'add_candidate', 'record_finding', 'add_todo', 'set_stage', 'propose_experiment'].map(r),
+      // add_candidate 없음: 서버가 그 URL 을 샌드박스 밖에서 받아온다(SERVER_FETCH_TOOLS)
+      ...['save_paper_analysis', 'save_comparison', 'save_positioning', 'record_finding', 'add_todo', 'set_stage', 'propose_experiment'].map(r),
     ],
     mode: 'acceptEdits',
     timeout: 30 * MIN,
@@ -170,6 +171,14 @@ const AUTORUN = [
   'Edit(/.git/hooks)',
   'Edit(/.git/hooks/**)',
   'Edit(/.git/config)',
+  // git 이 설정으로 읽는 다른 자리: 작업 트리별 설정, 서브모듈의 git 폴더(중첩 포함), 연결된 작업 트리
+  'Edit(/.git/config.worktree)',
+  'Edit(/.git/modules/**/config)',
+  'Edit(/.git/modules/**/config.worktree)',
+  'Edit(/.git/modules/**/hooks)',
+  'Edit(/.git/modules/**/hooks/**)',
+  'Edit(/.git/worktrees/*/config)',
+  'Edit(/.git/worktrees/*/config.worktree)',
   'Edit(/.claude)',
   'Edit(/.claude/**)',
   'Edit(/.vscode)',
@@ -200,6 +209,19 @@ test('CHAT_RUN(대화의 「실행」)은 셸과 편집이 있고 웹 도구는 
     const both = allowed.includes('Bash') && allowed.some((t) => t === 'WebSearch' || t === 'WebFetch');
     expect(both, kind).toBe(false);
   }
+});
+
+test('셸이 있는 종류에는 서버가 URL 을 받아오는 도구가 없다(셸이 읽은 것을 URL 에 실어 샌드박스 밖으로 내보내지 못하게)', () => {
+  expect([...SERVER_FETCH_TOOLS]).toEqual(['add_candidate']);
+  for (const kind of JOB_KINDS) {
+    const spec = KINDS[kind];
+    if (request(kind).allowedTools.includes('Bash')) {
+      expect(spec.researchTools.filter((t) => SERVER_FETCH_TOOLS.includes(t)), kind).toEqual([]);
+    }
+  }
+  // 「웹」과 검색은 그대로 후보를 남긴다
+  expect(KINDS.CHAT.researchTools).toContain('add_candidate');
+  expect(KINDS.SEARCH.researchTools).toContain('add_candidate');
 });
 
 test('편집 금지 경로는 파일을 고치는 종류에만, 꼴은 Edit(/…) 하나(Write(경로) 금지는 Claude Code 에서 아무 호출에도 걸리지 않는다)', () => {

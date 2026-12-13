@@ -90,9 +90,9 @@ test('9종을 접수하면 표의 요청(작업 폴더, 허용 목록, 권한, �
   expect(web).toContain('.envrc, .git/, .venv/bin/)도 고칠 수 없다');
   const run = rig.requests[5]?.appendSystemPrompt ?? '';
   expect(run).toContain('「실행」 모드');
-  expect(run).toContain('(.git/hooks, .git/config, .claude/, .vscode/, .idea/, .envrc)도 고칠 수 없다');
+  expect(run).toContain('(.git/hooks, .git/config, 서브모듈과 작업 트리의 git 설정, .claude/, .vscode/, .idea/, .envrc)도 고칠 수 없다');
   expect(run).toContain('셸(Bash)로 명령을 돌릴 수 있다');
-  expect(run).toContain('웹 검색, 웹 읽기가 없다');
+  expect(run).toContain('웹 검색, 웹 읽기, 후보 논문 기록(add_candidate)이 없다');
   expect(run).toContain('propose_experiment 로 실험을 제안한다');
   // 샌드박스 셸의 pip 는 인증서 오류면 certifi 로 다시(env 로 주면 옛 pip 가 멈춘다)
   expect(run).toContain(PIP_CERT_HINT);
