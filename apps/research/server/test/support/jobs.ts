@@ -27,7 +27,12 @@ export function jobRig(f: Fixture, options: { readonly windows?: boolean; readon
     used++;
     return reply === undefined ? undefined : reply(request, tools);
   });
-  const jobs = new JobService(f.database.db, s, { run: runner.run, model: 'haiku', effort: options.effort ?? null });
+  const jobs = new JobService(f.database.db, s, {
+    run: runner.run,
+    model: 'haiku',
+    effort: options.effort ?? null,
+    gitIdentity: () => ({ name: 'Rig "Tester"', email: 'rig@example.invalid' }),
+  });
   jobs.start();
   return {
     s,

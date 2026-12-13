@@ -32,11 +32,14 @@ function request(kind: (typeof JOB_KINDS)[number], effort?: string | null, cwd =
   });
 }
 
-test('샌드박스 종류는 SANDBOX_KINDS(CHAT_RUN, EXP_RUN)이고, 그 종류만 임시 폴더를 CLAUDE_CODE_TMPDIR 로 넘긴다', () => {
+test('샌드박스 종류는 SANDBOX_KINDS(CHAT_RUN, EXP_RUN)이고, 그 종류만 임시 폴더(CLAUDE_CODE_TMPDIR)와 그 안의 git 설정(GIT_CONFIG_GLOBAL)을 넘긴다', () => {
   expect(JOB_KINDS.filter((k) => KINDS[k].sandbox)).toEqual([...SANDBOX_KINDS]);
   expect([...SANDBOX_KINDS]).toEqual(['CHAT_RUN', 'EXP_RUN']);
   for (const kind of JOB_KINDS) {
-    expect(request(kind).extraEnv, kind).toEqual(KINDS[kind].sandbox ? { CLAUDE_CODE_TMPDIR: RUN_TEMP } : undefined);
+    // 셸의 git 은 홈의 ~/.gitconfig 대신 그 실행의 임시 폴더에 서버가 만든 설정을 읽는다(shell-git.ts)
+    expect(request(kind).extraEnv, kind).toEqual(
+      KINDS[kind].sandbox ? { CLAUDE_CODE_TMPDIR: RUN_TEMP, GIT_CONFIG_GLOBAL: `${RUN_TEMP}/gitconfig` } : undefined,
+    );
   }
 });
 
@@ -213,8 +216,8 @@ test('샌드박스 allowRead 는 프로젝트 폴더의 등록한 경로와 실�
 
 test('샌드박스 작업은 샌드박스(허용 도메인, 홈 읽기 금지와 프로젝트 폴더 다시 열기, Bash 자동 허용, 밖 실행 금지)를 넘기고 웹 도구를 막는다. 나머지는 샌드박스 없음', () => {
   // 샌드박스는 기본으로 읽기를 막지 않는다: 셸이 읽은 것을 폴더나 대화 기록에 남기면 웹 도구가 있는 작업이 내보낼 수 있다.
-  // 그래서 홈 전체를 막고 프로젝트 폴더와 셸 도구 자리(git 설정, 파이썬)만 allowRead 로 다시 연다. 홈의 비밀 자리(core
-  // HOME_SECRET_PATHS 와 다시 연 ~/.config/git 안의 credentials)는 넓은 allowRead 안에서도 막힌 채이도록 따로 둔다. 뒤의
+  // 그래서 홈 전체를 막고 프로젝트 폴더와 비밀이 없는 도구 자리만 allowRead 로 다시 연다. 홈의 비밀 자리(core
+  // HOME_SECRET_PATHS 와 SHELL_EXTRA_SECRETS)는 넓은 allowRead 안에서도 막힌 채이도록 따로 둔다. 뒤의
   // 둘은 Claude Code 공용 임시 폴더. 경로 꼴은 샌드박스 것(`~/` 홈 기준, `/` 절대 경로). smoke 로 실측했다
   const uid = process.getuid?.();
   const denyRead = [
@@ -234,9 +237,8 @@ test('샌드박스 작업은 샌드박스(허용 도메인, 홈 읽기 금지와
   ];
   expect(SANDBOX_DENY_READ).toEqual(denyRead);
   // 다시 여는 홈 자리: 비밀이 없는 자리만, 넓은 상위 폴더(~/.local, ~/.cache 전체) 없이
+  // git 설정(~/.gitconfig, ~/.config/git)은 열지 않는다: 토큰이 들 수 있고, 셸이 읽은 것은 다음 「웹」 차례가 볼 수 있다
   expect(SHELL_HOME_READS).toEqual([
-    '~/.gitconfig',
-    '~/.config/git',
     '~/.pyenv',
     '~/.conda',
     '~/miniconda3',

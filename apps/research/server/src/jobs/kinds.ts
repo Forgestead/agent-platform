@@ -11,6 +11,7 @@ import { RESEARCH_MD } from '../project/research-md.ts';
 import { REFERENCES_DIR } from '../reference/pdf-file.ts';
 import { RESEARCH_SERVER, type ResearchToolName, toolId } from '../tools/research-tools.ts';
 import { CLAUDE_TMPDIR_ENV, sharedClaudeTempDirs } from './run-temp.ts';
+import { GIT_CONFIG_ENV, runGitConfigPath } from './shell-git.ts';
 
 /**
  * 작업 종류 표(설계 5.3). 이 표가 실행기에 넘기는 도구, 권한, 상한, 세션 규칙의 유일한 자리다.
@@ -188,13 +189,13 @@ export const SANDBOX_DENY_READ: readonly string[] = ['~/', ...HOME_SECRET_PATHS,
  * `~/.local` 전체가 아니라 `bin`, `lib`(`~/.local/share` 에 키링), `~/.cache` 전체가 아니라 `pip`, `uv`
  * (`~/.cache/huggingface/token`). 없는 경로가 있어도 된다(smoke `chatrun` 단계가 잰다).
  *
- * - git: 사용자 설정(`~/.gitconfig`, `~/.config/git`). 못 읽으면 git 이 멈춘다(EPERM, exit 128).
  * - 파이썬: pyenv, conda(`~/.conda`, `~/miniconda3`, `~/anaconda3`, `~/miniforge3`), `pip install --user` 와 pipx, uv 가 두는
  *   `~/.local/bin`, `~/.local/lib`, macOS 사용자 site(`~/Library/Python`), pip, uv 캐시.
+ *
+ * git 설정(`~/.gitconfig`, `~/.config/git`)은 열지 않는다. 토큰이 들 수 있어서다. 셸의 git 은 서버가 만든 작은 설정을
+ * 읽는다(`shell-git.ts`).
  */
 export const SHELL_HOME_READS: readonly string[] = [
-  '~/.gitconfig',
-  '~/.config/git',
   '~/.pyenv',
   '~/.conda',
   '~/miniconda3',
@@ -279,7 +280,7 @@ export function requestFor<K extends JobKind>(kind: K, args: RequestArgsFor<K>):
       : null,
     timeoutMs: s.timeoutMs,
     idleTimeoutMs: IDLE_TIMEOUT_MS,
-    ...(s.sandbox && tempDir !== null ? { extraEnv: { [CLAUDE_TMPDIR_ENV]: tempDir } } : {}),
+    ...(s.sandbox && tempDir !== null ? { extraEnv: { [CLAUDE_TMPDIR_ENV]: tempDir, [GIT_CONFIG_ENV]: runGitConfigPath(tempDir) } } : {}),
     ...(args.signal === undefined ? {} : { signal: args.signal }),
     ...(args.onActivity === undefined ? {} : { onActivity: args.onActivity }),
   };

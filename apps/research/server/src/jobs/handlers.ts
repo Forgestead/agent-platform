@@ -9,6 +9,7 @@ import { contextPrompt } from './context-prompt.ts';
 import { KINDS, requestFor } from './kinds.ts';
 import { analyzePrompt, chatGuide, chatPrompt, comparePrompt, overviewPrompt, planPrompt, replanPrompt, runPrompt, searchPrompt, statusPrompt } from './prompts.ts';
 import { makeRunTempDir, removeRunTempDir } from './run-temp.ts';
+import { type GitIdentity, hostGitIdentity, writeRunGitConfig } from './shell-git.ts';
 
 /** 실행기 하나(실제는 core `runClaude`, 시험은 core `fakeRunner().run`). */
 export type RunFn = (request: ClaudeRunRequest) => Promise<ClaudeRunResult>;
@@ -38,6 +39,8 @@ export interface HandlerDeps {
   readonly run: RunFn;
   readonly model: string | null;
   readonly effort: string | null;
+  /** 샌드박스 셸의 git 사용자(기본: 호스트의 git 전역 설정에서 이름과 메일만). */
+  readonly gitIdentity?: () => GitIdentity;
 }
 
 /** 작업 종류마다 Claude 를 돌리는 처리기. 세션 규칙(설계 5.3)과 기록 상태 맞추기를 여기서 한다. */
@@ -191,9 +194,12 @@ export class Handlers {
     });
     // 대화는 파일을 고치고(「실행」은 명령도 돌린다) 무엇을 할 수 있고 무엇은 못 하는지 안내를 덧붙인다
     const appendSystemPrompt = kind === 'CHAT' || kind === 'CHAT_RUN' ? `${context}\n${chatGuide(kind)}` : context;
-    // 샌드박스 실행은 그 실행에만 쓰는 임시 폴더를 준다(run-temp.ts)
+    // 샌드박스 실행은 그 실행에만 쓰는 임시 폴더를 준다(run-temp.ts). 셸의 git 설정도 그 안에 만든다(shell-git.ts)
     const tempDir = KINDS[kind].sandbox ? makeRunTempDir() : null;
     try {
+      if (tempDir !== null) {
+        writeRunGitConfig(tempDir, (this.#deps.gitIdentity ?? hostGitIdentity)());
+      }
       const args = {
         cwd: project.root,
         prompt,

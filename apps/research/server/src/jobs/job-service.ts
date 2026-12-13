@@ -14,12 +14,15 @@ import { commandTimeline } from '../experiment/commands.ts';
 import type { ToolServices } from '../tools/research-tools.ts';
 import { Handlers, type JobInputs, type RunFn } from './handlers.ts';
 import { editedFiles, recordCounts } from './job-records.ts';
+import type { GitIdentity } from './shell-git.ts';
 
 export interface JobServiceDeps {
   readonly run: RunFn;
   readonly model: string | null;
   /** 생각 수준. 없거나 null 이면 Claude Code 기본. */
   readonly effort?: string | null;
+  /** 샌드박스 셸의 git 사용자(시험이 바꾼다). 없으면 호스트의 git 전역 설정. */
+  readonly gitIdentity?: () => GitIdentity;
   readonly now?: () => number;
 }
 
@@ -50,7 +53,13 @@ export class JobService {
     this.store = new JobStore(db, deps.now);
     this.events = new JobEvents();
     this.queue = new JobQueue(this.store, this.events, deps.now === undefined ? {} : { now: deps.now });
-    const handlers = new Handlers({ services, run: deps.run, model: deps.model, effort: deps.effort ?? null });
+    const handlers = new Handlers({
+      services,
+      run: deps.run,
+      model: deps.model,
+      effort: deps.effort ?? null,
+      ...(deps.gitIdentity === undefined ? {} : { gitIdentity: deps.gitIdentity }),
+    });
     for (const kind of JOB_KINDS) {
       this.queue.handle(kind, (job, ctx) => handlers.handle(job, ctx));
     }

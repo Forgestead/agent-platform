@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 import { tinyPdf } from '../scripts/tiny-pdf.ts';
 import { allowedTools, KINDS, SHELL_HOME_READS } from '../src/jobs/kinds.ts';
@@ -131,10 +131,11 @@ test('설정한 생각 수준(RESEARCH_AGENT_EFFORT)을 실행기 요청에 싣�
 
 test('실행의 임시 폴더는 실행 중에만 있고, 실패해도 중단해도 지운다', async () => {
   const p = f.project();
-  const temps: { readonly dir: string; readonly during: boolean }[] = [];
+  const temps: { readonly dir: string; readonly during: boolean; readonly git: string; readonly gitText: string }[] = [];
   const seenTemp = (req: { readonly extraEnv?: Readonly<Record<string, string>> }) => {
     const dir = req.extraEnv?.CLAUDE_CODE_TMPDIR ?? '';
-    temps.push({ dir, during: dir !== '' && existsSync(dir) });
+    const git = req.extraEnv?.GIT_CONFIG_GLOBAL ?? '';
+    temps.push({ dir, during: dir !== '' && existsSync(dir), git, gitText: existsSync(git) ? readFileSync(git, 'utf8') : '' });
   };
   rig.respond(async (_req, tools) => {
     await tools.call('mcp__research__propose_experiment', plan);
@@ -170,6 +171,9 @@ test('실행의 임시 폴더는 실행 중에만 있고, 실패해도 중단해
     expect(t.dir).toMatch(/\/tmp\/ra-[^/]+$/);
     expect(t.during).toBe(true);
     expect(existsSync(t.dir)).toBe(false);
+    // 셸의 git 설정은 실행 중 그 임시 폴더 안에 있었다(시험 사용자의 이름과 메일만)
+    expect(t.git).toBe(`${t.dir}/gitconfig`);
+    expect(t.gitText).toStartWith('[user]\n\tname = "Rig \\"Tester\\""\n\temail = "rig@example.invalid"\n[core]\n');
   }
   expect(rig.jobs.list(p.id, { kinds: ['EXP_RUN'] }).map((j) => j.status).sort()).toEqual(['ABORTED', 'FAILED']);
 });
