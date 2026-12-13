@@ -131,19 +131,19 @@ interface ClaudeRunResult {
   - 모델을 쓸 수 없으면(`model_not_found`) 같은 세션을 `opus` 로 이어 한 번 더 돈다.
   - TOOL 활동은 스트림의 `toolDetail` 을 켜서 `detail` 에 도구 id·이름·입력 JSON 을, `meta.toolUseId` 에 도구 짝을 싣는다.
     `detail` 은 늘 18,000자 이하의 온전한 JSON 이다(넘치면 긴 글을 앞뒤만 남기고 `"truncated": true`, `claude/tool-detail.ts`).
-- 읽기·편집 경로 규칙과 샌드박스 읽기(정한 규칙, core v0.1.1 `claude/path-rules.ts`):
+- 읽기·편집 경로 규칙과 샌드박스(정한 규칙, core v0.1.1 `claude/path-rules.ts`, 규칙 `claude-runner.md` 「샌드박스」):
   - 읽기·편집 도구는 이름이 아니라 작업 폴더 경로 규칙으로 준다(`Read(./**)`, `Edit(./**)` 꼴). 이름만 주면 `dontAsk` 에서도
     작업 폴더 밖이 읽히고 `acceptEdits` 의 편집이 밖에 써진다(Claude Code 2.1.346 실측). `inWorkDir(...tools)` 가 이 규칙을
-    만든다. 실측한 다섯 도구(`Read`, `Glob`, `Grep`, `Edit`, `Write`) 밖의 이름은 던진다.
-    v0.1.0 을 쓰는 제품은 각자 `./**` 규칙을 적었다(5.3, 6.3).
-  - 샌드박스는 기본으로 읽기를 막지 않는다. 셸을 여는 실행은 `filesystem.denyRead` 에 홈의 비밀 자리를 준다.
-    `HOME_SECRET_PATHS` 가 그 목록이다(`SECRET_READS` 의 여덟 자리 + `~/.gnupg`, `~/.pypirc`, 샌드박스 경로 꼴).
+    만든다. 실측은 `Read`·`Glob`·`Grep`(`dontAsk`)과 `Write`(`acceptEdits`)이고, `Edit` 는 같은 계열이라 따로 재지 않았다.
+    이 다섯 밖의 이름은 던진다. v0.1.0 을 쓰는 제품은 각자 `./**` 규칙을 적었다(5.3, 6.3).
+  - 샌드박스는 기본으로 작업 폴더 밖 읽기를 막지 않는다(실측). 셸을 여는 실행은 `filesystem.denyRead` 에 홈의 비밀 자리를
+    준다. `HOME_SECRET_PATHS` 가 그 목록이다(`SECRET_READS` 의 여덟 자리 + `~/.gnupg`, `~/.pypirc`, 샌드박스 경로 꼴).
     실행기 기본값에는 넣지 않는다. 부르는 쪽이 `sandbox.filesystem.denyRead` 로 넘긴다.
-- 샌드박스 쓰기 범위의 임시 폴더 함정(Claude Code 2.1.346 실측, 대응은 미정):
-  - 기본 쓰기 범위에는 작업 폴더 말고도 Claude Code 의 사용자별 임시 폴더(`/tmp/claude-<uid>`, 셸의 `$TMPDIR`)가 든다.
-    같은 PC 의 다른 세션 파일을 셸이 덮어쓸 수 있다.
-  - 그 폴더를 `filesystem.denyWrite` 로 막으면 모든 Bash 명령이 exit 1 로 끝난다.
-  - 대응: (research 실측 뒤 적는다)
+    `disallowedTools` 의 `Read(...)` 금지가 샌드박스 `denyRead` 로 합쳐지는지는 재지 않았다.
+  - 샌드박스의 기본 쓰기 범위에는 작업 폴더와 그 아래 말고도 Claude Code 의 사용자별 임시 폴더(`/tmp/claude-<uid>`, 셸의
+    `$TMPDIR`)가 든다. 이 PC 의 다른 Claude Code 세션이 함께 쓰는 폴더라, 실행마다 전용 폴더를 만들어 `extraEnv` 의
+    `CLAUDE_CODE_TMPDIR` 로 주고 끝나면 지운다. 그 폴더를 `filesystem.denyWrite` 로 막는 방법은 cwd 추적 파일까지 막아
+    모든 Bash 명령이 exit 1 로 끝나 버렸다(Claude Code 2.1.346 실측, 5.3).
 - 시험할 수 있게 SDK `query` 와 자식 띄우기를 주입받는다(dev `engine-harness.ts` 와 같은 방식). 가짜 SDK 시험 도구는
   `src/testing/` 에 둔다. core 의 시험과 제품 시험이 같은 파일을 가져다 쓴다(`test/support/` 에 따로 두지 않는다).
   - `fake-claude.ts`: `fakeClaude`(실행기에 넣는 가짜 query·자식), `callsTools`·`useTool`(앱 안 MCP 처리기를 실제로 부른다,
