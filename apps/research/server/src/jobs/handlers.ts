@@ -7,7 +7,7 @@ import { DEFAULT_ALLOWED_DOMAINS, type JobKind } from '../api/research.ts';
 import { createResearchServer, type ToolContext, type ToolServices } from '../tools/research-tools.ts';
 import { contextPrompt } from './context-prompt.ts';
 import { KINDS, requestFor } from './kinds.ts';
-import { analyzePrompt, chatPrompt, comparePrompt, overviewPrompt, planPrompt, replanPrompt, runPrompt, searchPrompt, statusPrompt } from './prompts.ts';
+import { analyzePrompt, chatGuide, chatPrompt, comparePrompt, overviewPrompt, planPrompt, replanPrompt, runPrompt, searchPrompt, statusPrompt } from './prompts.ts';
 import { makeRunTempDir, removeRunTempDir } from './run-temp.ts';
 
 /** 실행기 하나(실제는 core `runClaude`, 시험은 core `fakeRunner().run`). */
@@ -173,7 +173,7 @@ export class Handlers {
     // 앱 안 MCP 서버는 실행마다 새로 만든다(한 인스턴스는 한 번에 한 연결만 받는다)
     const server = createResearchServer(toolCtx, KINDS[kind].researchTools);
     const research = s.projects.readResearchMd(projectId);
-    const appendSystemPrompt = contextPrompt({
+    const context = contextPrompt({
       project,
       researchMd: research.exists ? research.text : null,
       references: s.references.list(projectId),
@@ -181,6 +181,8 @@ export class Handlers {
       todos: s.records.todos(projectId).filter((t) => !t.done),
       experiments: s.experiments.list(projectId),
     });
+    // 대화는 파일을 고칠 수 있어 무엇을 고치고 무엇은 못 하는지 안내를 덧붙인다
+    const appendSystemPrompt = kind === 'CHAT' ? `${context}\n${chatGuide()}` : context;
     // 샌드박스 실행은 그 실행에만 쓰는 임시 폴더를 준다(run-temp.ts)
     const tempDir = KINDS[kind].sandbox ? makeRunTempDir() : null;
     try {

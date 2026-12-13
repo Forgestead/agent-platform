@@ -68,9 +68,15 @@ test('8종을 접수하면 표의 요청(작업 폴더, 허용 목록, 권한, �
     expect(req.model).toBe('haiku');
     expect(req.effort).toBeNull();
     expect(req.appendSystemPrompt).toContain('긴 글 대신 기록 도구');
+    // 파일을 고치는 대화에만 무엇을 고칠 수 있는지 안내한다
+    expect(req.appendSystemPrompt?.includes('## 이 대화에서 할 수 있는 것'), kind).toBe(kind === 'CHAT');
     expect(req.signal).toBeDefined();
     expect(req.onActivity).toBeDefined();
   });
+  const guide = rig.requests[4]?.appendSystemPrompt ?? '';
+  expect(guide).toContain('Edit, Write 로 고칠 수 있다');
+  expect(guide).toContain('references/(참고 문헌 PDF, 노트, bib)와 experiments/(실험 계획과 결과)는');
+  expect(guide).toContain('propose_experiment 로 실험을 제안한다');
   expect(rig.requests[1]?.prompt).toContain(`참고 문헌 id ${ref.id}(\`references/paper.pdf\`)`);
   expect(rig.requests[2]?.prompt).toContain(`id ${ref.id}, \`paper\``);
   expect(rig.requests[3]?.prompt).toContain('키워드: long context, rag');
