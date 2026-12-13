@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 import { clock } from '../lib/format.ts';
 import { useLiveState } from '../lib/events.ts';
+import { runningText } from '../lib/job-notice.ts';
 import { navigate, type TabId, TABS } from '../lib/router.ts';
 import { app, useApp } from '../lib/store.ts';
 import { toggleTheme, useTheme } from '../lib/theme.ts';
@@ -94,7 +95,10 @@ function LiveChip() {
   );
 }
 
-/** 작업 줄 단추: 도는 것·줄 선 것 수. 사용량 한도로 멈췄으면 표시. 누르면 오른쪽 서랍. */
+/**
+ * 작업 줄 단추: 도는 것·줄 선 것 수. 넓은 화면(1200px 이상)에서는 도는 작업의 종류와 제목을 말줄임으로 적는다.
+ * 사용량 한도로 멈췄으면 표시. 누르면 오른쪽 서랍.
+ */
 function QueueButton() {
   const jobs = useApp((s) => s.activeJobs);
   const queue = useApp((s) => s.queue);
@@ -102,11 +106,13 @@ function QueueButton() {
   const queued = Math.max(queue.queued, jobs.filter((j) => j.status === 'QUEUED').length);
   const paused = queue.pausedUntil !== null && queue.pausedUntil > Date.now();
   const until = paused && queue.pausedUntil !== null ? clock(queue.pausedUntil) : '';
+  // 넓은 화면에서는 「1 도는 중」 대신 무엇이 도는지(종류와 제목)를 적는다
+  const now = paused ? null : runningText(jobs);
   const label = paused
     ? `작업 줄 멈춤(사용량 한도, ${until} 쯤 다시 돎), 대기 ${queued}개`
     : running + queued === 0
       ? '도는 작업 없음'
-      : `도는 작업 ${running}개, 줄 선 작업 ${queued}개`;
+      : `도는 작업 ${running}개${now === null ? '' : `(${now.label}: ${now.title})`}, 줄 선 작업 ${queued}개`;
   return (
     <button
       type="button"
@@ -123,8 +129,16 @@ function QueueButton() {
           <b>{queued}</b> 대기
         </span>
       ) : (
-        <span className="qt">
-          <b>{running}</b> 도는 중
+        <span className={`qt${now === null ? '' : ' has-now'}`}>
+          {now === null ? null : (
+            <span className="qnow">
+              <b>{now.label}</b>
+              <span className="qnow-t">{now.title}</span>
+            </span>
+          )}
+          <span className="qcount">
+            <b>{running}</b> 도는 중
+          </span>
           <span className="qsep" aria-hidden="true" />
           <b>{queued}</b> 대기
         </span>

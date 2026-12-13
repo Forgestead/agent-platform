@@ -28,6 +28,12 @@
 .qbtn:hover { border-color: var(--line2); color: var(--text); background: var(--surface2); }
 .qbtn b { color: var(--text); font-variant-numeric: tabular-nums; font-weight: 700; }
 .qbtn .qsep { display: inline-block; width: 1px; height: 12px; background: var(--line2); margin: 0 7px; vertical-align: -1px; }
+/* 지금 도는 작업(종류, 제목): 넓은 화면에서만 수 대신 보인다. 제목은 말줄임 */
+.qbtn .qnow { display: none; align-items: center; gap: 6px; min-width: 0; vertical-align: bottom; }
+.qbtn .qnow b { flex: none; color: inherit; }
+.qbtn .qnow-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; min-width: 0; color: var(--text); font-weight: 500; }
+@media (min-width: 1200px) { .qbtn .has-now .qnow { display: inline-flex; } .qbtn .has-now .qcount { display: none; } }
+@media (min-width: 1200px) and (max-width: 1439px) { .qbtn .qnow-t { max-width: 130px; } }
 .qbtn.run { color: var(--run); border-color: color-mix(in srgb, var(--run) 40%, transparent); background: var(--runbg); }
 .qbtn.paused { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); background: var(--warnbg); }
 
