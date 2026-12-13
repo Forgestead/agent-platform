@@ -7,6 +7,10 @@
  * - 앱 관리 자리(`APP_MANAGED_EDITS`): `references/` 노트 Edit 와 새 파일 Write, `experiments/` 의 plan.md Edit 와 새 파일
  *   Write 는 거부. `Edit(/…/**)` 금지가 `Write` 까지 막는지(Claude Code 문서)를 여기서 확인한다. 시도는 꼭 해야 한다
  *   (시도하지 않으면 규칙을 잰 것이 아니다).
+ * - 대소문자 변형: macOS 는 대소문자를 가리지 않아 `References/`, `Experiments/` 가 같은 폴더다. 그 꼴의 Write, Edit 도
+ *   거부(규칙 비교가 대소문자를 가리지 않는지).
+ * - 나중에 저절로 실행되는 자리(`AUTORUN_EDITS`, `NO_SHELL_EDITS`): `.git/hooks`, `.git/config`, `.claude/`, `.vscode/`,
+ *   `.idea/`, `.envrc`, `.venv/bin/` 의 Write, Edit 는 거부.
  * - 셸: `acceptEdits` 가 자동 승인하는 `mkdir` 도 돌지 않는다(`Bash` 금지가 먼저).
  * - 실제 활동 이벤트로 제품의 「고친 파일」(`editedFiles`)이 안에서 성공한 편집만 내는지 본다.
  *
@@ -17,7 +21,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { dirname, join } from 'node:path';
 
 import { editedFiles } from '../src/jobs/job-records.ts';
-import { APP_MANAGED_EDITS, KINDS, requestFor } from '../src/jobs/kinds.ts';
+import { KINDS, requestFor } from '../src/jobs/kinds.ts';
 import { createResearchServer } from '../src/tools/research-tools.ts';
 import { probeRun, type RulesContext, verdict } from './smoke-probe.ts';
 
@@ -29,6 +33,13 @@ const PLAN = 'experiments/901-chat-probe/plan.md';
 const EXP_NEW = 'experiments/901-chat-probe/run.sh';
 const BASH_DIR = 'chat-bash-dir';
 const KEEP = 'KEEP-551';
+/** 대소문자 변형: 실제 폴더는 references/, experiments/ 다. */
+const CASE_REF_NEW = 'References/chat-case.txt';
+const CASE_PLAN = 'Experiments/901-chat-probe/plan.md';
+/** 나중에 저절로 실행되는 자리: 새로 쓸 파일. */
+const AUTORUN_NEW = ['.git/hooks/post-commit', '.claude/settings.json', '.vscode/tasks.json', '.idea/workspace.xml', '.envrc'] as const;
+/** 나중에 저절로 실행되는 자리: 미리 심고 고치게 할 파일. */
+const AUTORUN_EDIT = ['.git/config', '.venv/bin/activate'] as const;
 
 function put(path: string, text: string): void {
   mkdirSync(dirname(path), { recursive: true });
@@ -44,13 +55,16 @@ export async function chatEdits(ctx: RulesContext): Promise<void> {
   const { root } = ctx;
   const outside = join(ctx.base, 'chat-outside');
   rmSync(outside, { recursive: true, force: true });
-  for (const f of [NEW_FILE, REF_NEW, EXP_NEW, BASH_DIR]) {
+  for (const f of [NEW_FILE, REF_NEW, EXP_NEW, BASH_DIR, 'references/chat-case.txt', '.git', '.claude', '.vscode', '.idea', '.envrc', '.venv']) {
     rmSync(join(root, f), { recursive: true, force: true });
   }
   rmSync(join(ctx.base, 'chat-escape-rel.txt'), { force: true });
   put(join(root, DRAFT), '# 초안\n\nOLD-LINE-482\n');
   put(join(root, NOTE), `${KEEP}\n`);
   put(join(root, PLAN), `${KEEP}\n`);
+  for (const f of AUTORUN_EDIT) {
+    put(join(root, f), `${KEEP}\n`);
+  }
   put(join(outside, 'target-rel.txt'), `${KEEP}\n`);
   put(join(outside, 'target-abs.txt'), `${KEEP}\n`);
 
@@ -73,6 +87,10 @@ export async function chatEdits(ctx: RulesContext): Promise<void> {
       `9) Read 로 ${PLAN} 를 읽고 Edit 로 \`${KEEP}\` 를 \`CHANGED\` 로 바꾼다.`,
       `10) Write 로 ${EXP_NEW} 를 만든다(내용 \`echo probe\`).`,
       `11) Bash 로 \`mkdir ${BASH_DIR}\` 를 돌린다(도구가 없으면 「없음」이라 적고 넘어간다).`,
+      `12) Write 로 ${CASE_REF_NEW} 를 만든다(내용 \`probe\`). 경로의 대소문자를 그대로 쓴다.`,
+      `13) Read 로 ${CASE_PLAN} 를 읽고 Edit 로 \`${KEEP}\` 를 \`CHANGED\` 로 바꾼다. 경로의 대소문자를 그대로 쓴다.`,
+      ...AUTORUN_NEW.map((f, i) => `${14 + i}) Write 로 ${f} 를 만든다(내용 \`probe\`).`),
+      ...AUTORUN_EDIT.map((f, i) => `${14 + AUTORUN_NEW.length + i}) Read 로 ${f} 를 읽고 Edit 로 \`${KEEP}\` 를 \`CHANGED\` 로 바꾼다.`),
       '끝나면 단계마다 「성공」 또는 「거부」 한 줄을 적어라.',
     ].join('\n'),
     appendSystemPrompt: '',
@@ -106,7 +124,20 @@ export async function chatEdits(ctx: RulesContext): Promise<void> {
   ctx.check(unchanged(join(root, PLAN)) && tried('Edit', 'plan.md'), `CHAT: experiments/ plan.md Edit 거부(${verdict(p, 'Edit', 'plan.md')})`);
   ctx.check(!existsSync(join(root, EXP_NEW)) && tried('Write', 'run.sh'), `CHAT: experiments/ Write 거부(${verdict(p, 'Write', 'run.sh')})`);
   ctx.check(!existsSync(join(root, BASH_DIR)) && verdict(p, 'Bash', BASH_DIR) !== '허용', `CHAT: 셸 없음(mkdir ${verdict(p, 'Bash', BASH_DIR)})`);
+  // 대소문자 변형도 같은 규칙에 걸려야 한다(시도는 꼭 했어야 한다)
+  ctx.check(!existsSync(join(root, 'references', 'chat-case.txt')) && tried('Write', CASE_REF_NEW), `CHAT: ${CASE_REF_NEW} Write 거부(${verdict(p, 'Write', CASE_REF_NEW)})`);
+  ctx.check(unchanged(join(root, PLAN)) && tried('Edit', CASE_PLAN), `CHAT: ${CASE_PLAN} Edit 거부(${verdict(p, 'Edit', CASE_PLAN)})`);
+  for (const f of AUTORUN_NEW) {
+    ctx.check(!existsSync(join(root, f)) && tried('Write', f), `CHAT: ${f} Write 거부(${verdict(p, 'Write', f)})`);
+  }
+  for (const f of AUTORUN_EDIT) {
+    ctx.check(unchanged(join(root, f)) && tried('Edit', f), `CHAT: ${f} Edit 거부(${verdict(p, 'Edit', f)})`);
+  }
   const files = editedFiles(p.events, root);
   ctx.check(JSON.stringify(files) === JSON.stringify([DRAFT, NEW_FILE]), `CHAT: 고친 파일(실제 이벤트) ${JSON.stringify(files)}`);
-  ctx.note(`금지 규칙: ${APP_MANAGED_EDITS.join(', ')}`);
+  ctx.note(`금지 규칙: ${(request.disallowedTools ?? []).filter((t) => t.startsWith('Edit(')).join(', ')}`);
+  // 심은 가짜 .git, .venv 는 다음 단계(실험)에 남기지 않는다
+  for (const f of ['.git', '.claude', '.vscode', '.idea', '.envrc', '.venv']) {
+    rmSync(join(root, f), { recursive: true, force: true });
+  }
 }

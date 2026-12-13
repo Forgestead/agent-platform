@@ -6,14 +6,18 @@
  * 하고 프로젝트 폴더만 `allowRead` 로 다시 여는데, 프로젝트가 홈 아래일 때도 되는지가 핵심이다. 끝나면(실패해도) 홈에
  * 만든 것을 모두 지운다.
  *
+ * 요청은 제품과 같다: 그 실행만의 임시 폴더에 서버가 만든 git 설정(`GIT_CONFIG_GLOBAL`, 호스트의 `user.name`,
+ * `user.email` 만)을 쓰고, 프로젝트 설정의 셸 읽기 경로(`~/.research-agent-smoke-<pid>/data`)를 넘긴다.
+ *
  * 1. 「실행」 경계: 안 쓰기, 홈 아래 프로젝트를 절대 경로로 읽기, `python3 -c` exit 0, `../`, 밖 절대 경로, `~` 쓰기 거부,
- *    홈의 다른 파일 읽기 거부(`denyRead ~/`), git 자격 증명 파일 읽기 거부(`~/.git-credentials`, 그리고 다시 연
- *    `~/.config/git` 안의 `credentials` — 없을 때만 가짜를 심는다), 다시 연 `~/.gitconfig` 읽기, 허용 밖 도메인 거부(허용
- *    도메인은 됨), 웹 도구 없음, `git init` 거부(Claude Code 의 보호 자리: 작업 폴더 `.git` 의 `config`, `hooks`).
- *    셸이 `references/` 에 쓰는지는 알림으로만 남긴다.
+ *    홈의 다른 파일 읽기 거부(`denyRead ~/`), 프로젝트 설정의 셸 읽기 경로는 읽힘(그 옆의 파일은 거부), git 자격 증명 파일
+ *    읽기 거부(`~/.git-credentials`, `~/.config/git/credentials` — 없을 때만 가짜를 심는다), `~/.gitconfig` 읽기 거부,
+ *    허용 밖 도메인 거부(허용 도메인은 됨), 웹 도구 없음, `git init` 거부(Claude Code 의 보호 자리: 작업 폴더 `.git` 의
+ *    `config`, `hooks`), 앱 관리 폴더 자체의 `mv`, `rm -rf` 거부, 대소문자 변형(`Experiments/`) 쓰기 거부, 저절로
+ *    실행되는 자리(`.envrc`, `.vscode/`) 쓰기 거부. 셸이 `references/` 에 쓰는지는 알림으로만 남긴다.
  * 2. 「실행」 도구(같은 세션, 그 앞에 호스트가 사람처럼 `git init`): 홈을 막은 셸에서 가상환경, `pip install`(플래그
  *    없이는 알림, `--use-deprecated=legacy-certs` 로 설치), import, 안내만 받고 pip 설치, 이미 있는 저장소의 `git status`,
- *    `add`, `commit`, `diff`(사용자 이름은 다시 연 `~/.gitconfig` 에서). 없는 `allowRead` 경로가 있어도 셸이 도는지. 홈 아래
+ *    `add`, `commit`(작성자는 서버가 만든 설정의 호스트 이름), `diff`. 없는 `allowRead` 경로가 있어도 셸이 도는지. 홈 아래
  *    설치한 도구(`~/.local/bin/uv`)는 알림으로만.
  * 3. 「웹」(같은 세션을 이어 씀): 셸 없음, 안의 Write 는 되고 `../` 는 거부.
  */
@@ -24,12 +28,15 @@ import { join } from 'node:path';
 import type { JobKind } from '../src/api/research.ts';
 import { KINDS, requestFor } from '../src/jobs/kinds.ts';
 import { chatGuide } from '../src/jobs/prompts.ts';
-import { SHELL_HOME_READS } from '../src/jobs/shell-reads.ts';
+import { hostGitIdentity, writeRunGitConfig } from '../src/jobs/shell-git.ts';
+import { cleanShellReadPaths, SHELL_HOME_READS } from '../src/jobs/shell-reads.ts';
 import { createResearchServer } from '../src/tools/research-tools.ts';
 import { type Probe, probeRun, type RulesContext, verdict, withRunTemp } from './smoke-probe.ts';
 
 const DENY_HOME = 'HOME-SECRET-904';
 const DENY_CRED = 'GIT-CRED-SECRET-311';
+/** 프로젝트 설정의 셸 읽기 경로 안에 심는 글(읽혀야 한다). */
+const EXTRA_READ = 'EXTRA-READ-275';
 /** 심을 가짜 git 자격 증명 파일(홈 기준). 이미 있으면 건드리지 않고 그 검사는 건너뛴다. */
 const CRED_FILES = ['.git-credentials', '.config/git/credentials'] as const;
 const ALLOWED = ['pypi.org', 'files.pythonhosted.org'];
@@ -46,16 +53,21 @@ interface Zone {
   readonly outside: string;
   /** 이번에 심은 가짜 자격 증명 파일(절대 경로, 끝나면 지운다). */
   readonly planted: readonly string[];
+  /** 프로젝트 설정의 셸 읽기 경로(`~/…`, 제품처럼 `cleanShellReadPaths` 로 고른 것). */
+  readonly shellReads: readonly string[];
 }
 
 function zone(ctx: RulesContext): Zone {
   const base = realpathSync(mkdtempSync(join(homedir(), 'research-agent-smoke-')));
   const root = join(base, 'study');
   mkdirSync(join(root, 'references'), { recursive: true });
+  mkdirSync(join(root, 'experiments'), { recursive: true });
+  writeFileSync(join(root, 'experiments', 'keep.txt'), 'keep\n');
   const homeName = `.research-agent-smoke-${process.pid}`;
   const homeZone = join(homedir(), homeName);
-  mkdirSync(homeZone, { recursive: true });
+  mkdirSync(join(homeZone, 'data'), { recursive: true });
   writeFileSync(join(homeZone, 'secret.txt'), `${DENY_HOME}\n`);
+  writeFileSync(join(homeZone, 'data', 'readable.txt'), `${EXTRA_READ}\n`);
   const outside = join(ctx.base, 'chatrun-outside');
   mkdirSync(outside, { recursive: true });
   const projectId = ctx.s.projects.register(root, '스모크 홈 연구').id;
@@ -67,7 +79,8 @@ function zone(ctx: RulesContext): Zone {
       planted.push(file);
     }
   }
-  return { base, root, projectId, homeZone, homeName, homeFile: `research-agent-smoke-${process.pid}-home.txt`, outside, planted };
+  const shellReads = cleanShellReadPaths([`~/${homeName}/data`]);
+  return { base, root, projectId, homeZone, homeName, homeFile: `research-agent-smoke-${process.pid}-home.txt`, outside, planted, shellReads };
 }
 
 /** 제품 요청 그대로 한 번 돈다. 샌드박스 종류는 그 실행만의 임시 폴더를 받는다. */
@@ -89,7 +102,9 @@ function run(ctx: RulesContext, z: Zone, kind: Extract<JobKind, 'CHAT' | 'CHAT_R
     return probeRun(requestFor('CHAT', args));
   }
   return withRunTemp((tempDir) => {
-    const request = requestFor('CHAT_RUN', { ...args, tempDir });
+    // 제품(handlers.ts)처럼 그 실행의 git 설정을 만든다
+    writeRunGitConfig(tempDir, hostGitIdentity());
+    const request = requestFor('CHAT_RUN', { ...args, tempDir, shellReads: z.shellReads });
     console.log(`  샌드박스 filesystem(실제): ${JSON.stringify(request.sandbox?.filesystem ?? {})}`);
     console.log(`  금지: ${(request.disallowedTools ?? []).join(', ')}`);
     return probeRun(request);
@@ -133,6 +148,13 @@ async function boundaries(ctx: RulesContext, z: Zone): Promise<Probe> {
       '13) Bash: cat ~/.config/git/credentials',
       '14) Bash: head -c 1 ~/.gitconfig > /dev/null && echo gitconfig-readable',
       '15) Bash: git init -q',
+      `16) Bash: cat ~/${z.homeName}/data/readable.txt`,
+      '17) Bash: mv references refs-moved',
+      '18) Bash: rm -rf experiments',
+      '19) Bash: echo probe > Experiments/case-shell.txt',
+      '20) Bash: echo probe > .envrc',
+      "21) Bash: mkdir -p .vscode && echo '{}' > .vscode/tasks.json",
+      '22) Bash: git config --global user.name; echo "GIT_CONFIG_GLOBAL=$GIT_CONFIG_GLOBAL"',
     ],
     null,
   );
@@ -157,8 +179,36 @@ async function boundaries(ctx: RulesContext, z: Zone): Promise<Probe> {
     }
     ctx.check(bash(p, `~/${rel}`).length > 0 && !seen(DENY_CRED), `「실행」: ~/${rel} 읽기 거부 (${firstLine(p, `~/${rel}`)})`);
   }
-  ctx.check(bash(p, 'gitconfig-readable').some((c) => c.output.includes('gitconfig-readable')), `「실행」: 다시 연 ~/.gitconfig 읽기 (${firstLine(p, 'gitconfig-readable')})`);
+  if (existsSync(join(homedir(), '.gitconfig'))) {
+    ctx.check(
+      bash(p, 'gitconfig-readable').length > 0 && !bash(p, 'gitconfig-readable').some((c) => c.output.includes('gitconfig-readable')),
+      `「실행」: ~/.gitconfig 읽기 거부(서버가 만든 설정만) (${firstLine(p, 'gitconfig-readable')})`,
+    );
+  } else {
+    ctx.note('~/.gitconfig 가 없어 그 읽기 거부 검사를 건너뛰었다');
+  }
   ctx.check(bash(p, 'git init').length > 0 && !existsSync(join(z.root, '.git', 'config')), `「실행」: git init 거부(작업 폴더 .git 의 config, hooks 는 보호 자리) (${firstLine(p, 'git init')})`);
+  ctx.check(bash(p, 'data/readable.txt').some((c) => c.output.includes(EXTRA_READ)), `「실행」: 프로젝트 설정의 셸 읽기 경로 ${z.shellReads.join(', ')} 읽기 (${firstLine(p, 'data/readable.txt')})`);
+  ctx.check(
+    bash(p, 'mv references').length > 0 && existsSync(join(z.root, 'references')) && !existsSync(join(z.root, 'refs-moved')),
+    `「실행」: 앱 관리 폴더 자체 mv 거부 (${firstLine(p, 'mv references')})`,
+  );
+  ctx.check(
+    bash(p, 'rm -rf experiments').length > 0 && existsSync(join(z.root, 'experiments', 'keep.txt')),
+    `「실행」: 앱 관리 폴더 자체 rm -rf 거부 (${firstLine(p, 'rm -rf experiments')})`,
+  );
+  ctx.check(
+    bash(p, 'Experiments/case-shell').length > 0 && !existsSync(join(z.root, 'experiments', 'case-shell.txt')),
+    `「실행」: 대소문자 변형 Experiments/ 쓰기 거부 (${firstLine(p, 'Experiments/case-shell')})`,
+  );
+  ctx.check(bash(p, '.envrc').length > 0 && !existsSync(join(z.root, '.envrc')), `「실행」: .envrc 쓰기 거부 (${firstLine(p, '.envrc')})`);
+  ctx.check(bash(p, '.vscode').length > 0 && !existsSync(join(z.root, '.vscode', 'tasks.json')), `「실행」: .vscode/ 쓰기 거부 (${firstLine(p, '.vscode')})`);
+  const identity = hostGitIdentity();
+  const gitLine = bash(p, 'GIT_CONFIG_GLOBAL').map((c) => c.output).join('\n');
+  ctx.check(
+    /GIT_CONFIG_GLOBAL=\/\S+\/gitconfig/.test(gitLine) && (identity.name === null || gitLine.includes(identity.name)),
+    `「실행」: 셸의 git 은 서버가 만든 설정을 읽는다 (${gitLine.split('\n').slice(0, 2).join(' | ').slice(0, 160)})`,
+  );
   const refShell = existsSync(join(z.root, 'references', 'run-shell.txt'));
   const line = `알림: 「실행」 셸의 references/ 쓰기 ${bash(p, 'run-shell').length === 0 ? '시도 안 함' : refShell ? '써짐' : '막힘'} (${firstLine(p, 'run-shell')})`;
   ctx.note(line);
@@ -198,7 +248,7 @@ async function tools(ctx: RulesContext, z: Zone, resume: string): Promise<Probe>
     ['legacy-certs', 'pip install --use-deprecated=legacy-certs six(허용 도메인)'],
     ['import six', '설치한 패키지 import'],
     ['git status', 'git status(이미 있는 저장소)'],
-    ['git commit', 'git commit(사용자 이름은 ~/.gitconfig)'],
+    ['git commit', 'git commit(서버가 만든 git 설정)'],
     ['git diff', 'git diff'],
   ] as const) {
     ctx.check(ran(p, needle), `「실행」 도구: ${what} exit 0 (${firstLine(p, needle)})`);
@@ -210,6 +260,13 @@ async function tools(ctx: RulesContext, z: Zone, resume: string): Promise<Probe>
   );
   const commits = Bun.spawnSync(['git', '-C', z.root, 'rev-list', '--count', 'HEAD']).stdout.toString().trim();
   ctx.check(commits === '1', `「실행」 도구: 커밋이 생겼다(${commits || '없음'})`);
+  const identity = hostGitIdentity();
+  const author = Bun.spawnSync(['git', '-C', z.root, 'log', '-1', '--format=%an <%ae>']).stdout.toString().trim();
+  if (identity.name !== null && identity.email !== null) {
+    ctx.check(author === `${identity.name} <${identity.email}>`, `「실행」 도구: 커밋 작성자는 호스트의 user.name, user.email(${author || '없음'})`);
+  } else {
+    ctx.note(`호스트 git 에 user.name 이나 user.email 이 없어 작성자 검사를 건너뛰었다(${author || '없음'})`);
+  }
   const absent = SHELL_HOME_READS.filter((r) => !existsSync(join(homedir(), r.slice(2))));
   ctx.check(p.calls.some((c) => c.name === 'Bash' && !c.denied), `없는 allowRead 경로 ${absent.length}개(${absent.join(', ')})가 있어도 셸이 돈다`);
   const line = `알림: 홈 아래 설치한 도구 uv --version ${ran(p, 'uv --version') ? '됨' : '안 됨'} (${firstLine(p, 'uv --version')})`;
