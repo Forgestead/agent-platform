@@ -17,7 +17,7 @@ import { Folder, Logo, Plus, Warn } from '../ui/icons.tsx';
 import { ConfirmHost } from '../ui/Modal.tsx';
 import { Toasts } from '../ui/toast.tsx';
 import { openDialog } from './dialogs.ts';
-import { alertOnLive, startAlerts, useUnseen } from './job-alerts.ts';
+import { alertOnLive, startAlerts, syncAlerts, useUnseen } from './job-alerts.ts';
 import { JobDrawer } from './JobDrawer.tsx';
 import { ProjectDialogs } from './ProjectDialogs.tsx';
 import { altShortcutKey } from './shortcuts.ts';
@@ -85,7 +85,8 @@ export function App() {
     const offReconnect = onReconnect(() => {
       void app.loadSystem();
       void app.loadProjects();
-      void app.loadActive();
+      // 끊긴 사이 바뀐 작업 상태(QUEUED 에서 RUNNING 이 된 긴 실험 등)로 끝 알림의 판단을 맞춘다
+      void app.loadActive().then((ok) => ok && syncAlerts());
     });
     // 실시간 알림을 놓쳐도 작업 줄 숫자가 오래 틀리지 않게
     const timer = setInterval(() => void app.loadActive(), 30_000);

@@ -15,19 +15,32 @@ const REASON_CHARS = 100;
 /**
  * 작업 상태를 따라가며 「도는 것을 본 작업이 끝난」 때를 가려낸다. 줄 선 채로 끝난 것(접수하자마자 중단)과 처음 보는 작업의
  * 끝 알림은 알리지 않는다. 화면을 열 때 이미 돌던 작업은 작업 줄 목록(`active`)으로 안다.
+ *
+ * 본 상태와 작업 줄 목록 중 하나라도 RUNNING 이면 돌던 것으로 본다. 연결이 끊긴 사이 QUEUED 에서 RUNNING 이 된 긴 작업은
+ * 본 상태가 옛 QUEUED 로 남아 있어도, 다시 붙어 읽은 목록의 RUNNING 으로 끝을 알린다. 다시 붙으면 {@link sync} 로 맞춘다.
  */
 export class JobWatch {
   readonly #seen = new Map<number, JobStatus>();
 
   /** `job` 알림 하나를 받는다. 돌다가 방금 끝났으면 true(한 번만). `active` 는 이 알림을 반영하기 전의 작업 줄이다. */
   ended(job: JobView, active: readonly JobView[]): boolean {
-    const prev = this.#seen.get(job.id) ?? active.find((j) => j.id === job.id)?.status;
+    const wasRunning = this.#seen.get(job.id) === 'RUNNING' || active.some((j) => j.id === job.id && j.status === 'RUNNING');
     if (!FINAL.includes(job.status)) {
       this.#seen.set(job.id, job.status);
       return false;
     }
     this.#seen.delete(job.id);
-    return prev === 'RUNNING';
+    return wasRunning;
+  }
+
+  /** 다시 붙은 뒤 읽은 작업 줄로 본 상태를 새로 맞춘다(끊긴 사이 끝난 작업의 옛 상태는 버린다). */
+  sync(active: readonly JobView[]): void {
+    this.#seen.clear();
+    for (const j of active) {
+      if (!FINAL.includes(j.status)) {
+        this.#seen.set(j.id, j.status);
+      }
+    }
   }
 }
 

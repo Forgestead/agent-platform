@@ -90,12 +90,15 @@ export const app = {
     }
   },
 
-  async loadActive(): Promise<void> {
+  /** 작업 줄을 다시 읽는다. 읽었으면 true(못 읽으면 앞 목록을 그대로 두고 false). */
+  async loadActive(): Promise<boolean> {
     try {
       const v: ActiveJobsView = await api.jobs.active();
       set({ queue: v.queue, activeJobs: v.jobs });
+      return true;
     } catch {
       // 다음 알림이나 주기 조회 때 다시
+      return false;
     }
   },
 

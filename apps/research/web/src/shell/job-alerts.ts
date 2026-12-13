@@ -47,6 +47,11 @@ export function alertOnLive(m: LiveMessage): void {
   }
 }
 
+/** 다시 붙은 뒤 작업 줄을 다시 읽었으면 부른다: 끊긴 사이 바뀐 작업 상태로 맞춘다. */
+export function syncAlerts(): void {
+  watch.sync(app.snapshot().activeJobs);
+}
+
 /** 탭이 다시 보이면 못 본 수를 지운다. 돌려준 함수로 끈다. */
 export function startAlerts(): () => void {
   const onVisible = () => {

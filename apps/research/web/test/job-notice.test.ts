@@ -55,6 +55,25 @@ test('화면을 열 때 이미 돌던 작업은 작업 줄 목록으로 안다',
   expect(w.ended(job(6, 'EXP_RUN', 'DONE'), [job(6, 'EXP_RUN', 'DONE')])).toBe(false);
 });
 
+test('연결이 끊긴 사이 RUNNING 이 된 작업: 다시 읽은 작업 줄의 RUNNING 이 옛 QUEUED 를 이긴다', () => {
+  const w = new JobWatch();
+  w.ended(job(8, 'EXP_RUN', 'QUEUED'), []);
+  // (끊김) 그 사이 돌기 시작했고, 다시 붙어 읽은 작업 줄에는 RUNNING 으로 있다
+  expect(w.ended(job(8, 'EXP_RUN', 'DONE'), [job(8, 'EXP_RUN', 'RUNNING')])).toBe(true);
+  // 반대로 본 것이 RUNNING 이고 목록이 아직 옛 QUEUED 여도 알린다
+  w.ended(job(9, 'ANALYZE', 'RUNNING'), []);
+  expect(w.ended(job(9, 'ANALYZE', 'DONE'), [job(9, 'ANALYZE', 'QUEUED')])).toBe(true);
+});
+
+test('다시 붙으면 본 상태를 다시 읽은 작업 줄로 새로 맞춘다', () => {
+  const w = new JobWatch();
+  w.ended(job(10, 'ANALYZE', 'QUEUED'), []);
+  w.sync([job(10, 'ANALYZE', 'RUNNING'), job(11, 'SEARCH', 'QUEUED')]);
+  // 그 뒤의 끝 알림은 그때 넘긴 목록이 비어 있어도(아직 다시 읽기 전) 맞춘 상태로 판단한다
+  expect(w.ended(job(10, 'ANALYZE', 'DONE'), [])).toBe(true);
+  expect(w.ended(job(11, 'SEARCH', 'ABORTED'), [])).toBe(false);
+});
+
 test('누르면 가는 곳: 작업 종류마다 그 기록이 보이는 화면', () => {
   expect(jobHref(job(1, 'OVERVIEW', 'DONE'))).toBe('/');
   expect(jobHref(job(1, 'STATUS', 'DONE'))).toBe('/');
