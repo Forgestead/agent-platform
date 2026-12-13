@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { ENV_TEMPLATE, ensureEnvFile } from '../src/boot/env-template.ts';
-import { DEFAULT_PORT, ENV_KEYS, RENAMED_KEYS, loadConfig, renamedKeyWarnings } from '../src/config/config.ts';
+import { DEFAULT_PORT, ENV_KEYS, RENAMED_KEYS, loadConfig, renamedKeyUses, renamedKeyWarnings } from '../src/config/config.ts';
 
 const homes: string[] = [];
 
@@ -72,30 +72,61 @@ describe('설정 읽기', () => {
   });
 });
 
-describe('0.2.0 에서 바뀐 옛 키', () => {
-  test('옛 키(VIDEO_PORT, VIDEO_MODEL, VIDEO_EFFORT)는 읽지 않는다', () => {
-    const config = loadConfig(
-      { VIDEO_PORT: '9001', VIDEO_MODEL: 'haiku' },
-      new Map([['VIDEO_EFFORT', 'low']]),
-      tempHome(),
-    );
-    expect(config.port).toBe(DEFAULT_PORT);
-    expect(config.model).toBeNull();
+describe('0.2.0 에서 바뀐 옛 키(0.2.x 동안 읽는다)', () => {
+  test('지금 키가 비었으면 옛 키(VIDEO_PORT, VIDEO_MODEL, VIDEO_EFFORT) 값을 읽는다', () => {
+    const config = loadConfig({ VIDEO_PORT: '9100', VIDEO_MODEL: 'opus' }, new Map([['VIDEO_EFFORT', 'low']]), tempHome());
+    expect(config.port).toBe(9100);
+    expect(config.model).toBe('opus');
+    expect(config.effort).toBe('low');
+  });
+
+  test('0.1.0 의 .env 그대로(옛 키에 값, 새 키 없음) 켜도 같은 포트와 모델로 돈다', () => {
+    const file = new Map([
+      ['VIDEO_PORT', '9100'],
+      ['VIDEO_MODEL', 'opus'],
+      ['VIDEO_EFFORT', ''],
+    ]);
+    const config = loadConfig({}, file, tempHome());
+    expect(config.port).toBe(9100);
+    expect(config.model).toBe('opus');
     expect(config.effort).toBeNull();
   });
 
-  test('옛 키가 OS 환경이나 .env 에 값과 함께 있으면 새 이름으로 바꾸라는 경고를 키마다 한 줄 낸다', () => {
-    const lines = renamedKeyWarnings({ VIDEO_PORT: '9001' }, new Map([['VIDEO_MODEL', 'haiku']]));
-    expect(lines).toEqual([
-      '옛 설정 키 VIDEO_PORT 는 이제 읽지 않습니다. VIDEO_AGENT_PORT 로 바꾸세요(.env 나 OS 환경변수).',
-      '옛 설정 키 VIDEO_MODEL 는 이제 읽지 않습니다. VIDEO_AGENT_MODEL 로 바꾸세요(.env 나 OS 환경변수).',
+  test('지금 키에 값이 있으면 옛 키 값은 쓰지 않는다(OS 환경과 .env 를 섞어도)', () => {
+    const config = loadConfig(
+      { VIDEO_AGENT_MODEL: 'haiku', VIDEO_PORT: '9001' },
+      new Map([
+        ['VIDEO_MODEL', 'opus'],
+        ['VIDEO_AGENT_PORT', '9002'],
+      ]),
+      tempHome(),
+    );
+    expect(config.model).toBe('haiku');
+    expect(config.port).toBe(9002);
+  });
+
+  test('옛 키 값을 읽었으면 바꾸라고, 새 키와 함께 있으면 옛 줄을 지우라고 키마다 한 줄 경고한다(값은 찍지 않는다)', () => {
+    const uses = renamedKeyUses({ VIDEO_PORT: '9100', VIDEO_AGENT_MODEL: 'haiku' }, new Map([['VIDEO_MODEL', 'opus']]));
+    expect(uses).toEqual([
+      { old: 'VIDEO_PORT', now: 'VIDEO_AGENT_PORT', used: true },
+      { old: 'VIDEO_MODEL', now: 'VIDEO_AGENT_MODEL', used: false },
     ]);
+    const lines = renamedKeyWarnings(uses);
+    expect(lines).toEqual([
+      '옛 설정 키 VIDEO_PORT 의 값을 읽었습니다. VIDEO_AGENT_PORT 로 이름을 바꾸세요(0.3.0 부터 옛 키는 읽지 않습니다).',
+      '옛 설정 키 VIDEO_MODEL 줄을 지우세요(OS 환경변수면 그 변수). VIDEO_AGENT_MODEL 에 값이 있어 그것을 씁니다.',
+    ]);
+    for (const line of lines) {
+      expect(line).not.toContain('9100');
+      expect(line).not.toContain('opus');
+      expect(line).not.toContain('haiku');
+    }
   });
 
   test('옛 키가 없거나 값이 비었으면(0.1.0 틀 그대로) 경고하지 않는다', () => {
-    expect(renamedKeyWarnings({}, new Map())).toEqual([]);
-    expect(renamedKeyWarnings({ VIDEO_EFFORT: ' ' }, new Map([['VIDEO_MODEL', '']]))).toEqual([]);
-    expect(renamedKeyWarnings({ VIDEO_AGENT_PORT: '9001' }, new Map([['VIDEO_AGENT_MODEL', 'haiku']]))).toEqual([]);
+    expect(renamedKeyUses({}, new Map())).toEqual([]);
+    expect(renamedKeyUses({ VIDEO_EFFORT: ' ' }, new Map([['VIDEO_MODEL', '']]))).toEqual([]);
+    expect(renamedKeyUses({ VIDEO_AGENT_PORT: '9001' }, new Map([['VIDEO_AGENT_MODEL', 'haiku']]))).toEqual([]);
   });
 
   test('옛 키는 모두 지금 읽는 키로 이어진다', () => {
