@@ -16,7 +16,7 @@ Bun 위에서 도는 TypeScript 소스를 빌드 없이 그대로 내보냅니�
 ```json
 {
   "dependencies": {
-    "@forgestead/agent-core": "github:Forgestead/agent-core#v0.1.0",
+    "@forgestead/agent-core": "github:Forgestead/agent-core#v0.1.1",
     "@anthropic-ai/claude-agent-sdk": "0.3.336",
     "@modelcontextprotocol/sdk": "^1.29.0",
     "drizzle-orm": "0.45.4",
@@ -38,8 +38,9 @@ import { cleanEnv, registerSecretKeys } from '@forgestead/agent-core/platform/ch
 
 | 경로 | 하는 일 |
 |---|---|
-| `claude/runner.ts` | `runClaude(request, deps?)`: Claude Code 한 번 실행. 격리, 기본 금지, 환경, 샌드박스, 한도, 상한, 중단, 모델 대체 |
+| `claude/runner.ts` | `runClaude(request, deps?)`: Claude Code 한 번 실행. 격리, 기본 금지, 환경, 샌드박스, 한도, 상한, 중단, 모델 대체. 오류로 끝난 결과의 오류 `ClaudeRunError`(토큰이 `run` 에 있음, `types.ts` 가 아니라 여기서 가져옴) |
 | `claude/denied-tools.ts` | 기본 금지 목록 `DEFAULT_DISALLOWED_TOOLS`, `mergeDisallowed` |
+| `claude/path-rules.ts` | 파일 도구를 작업 폴더 안으로 묶는 허용 규칙 `inWorkDir`, 샌드박스 읽기 금지 자리 `HOME_SECRET_PATHS` |
 | `claude/startup-failure.ts` | 샌드박스 기본값, 시작 실패 판정(샌드박스를 쓸 수 없음, 이어 쓸 세션 없음) |
 | `claude/types.ts` | 활동 이벤트 타입(`Listener`, `ActivityMeta`), 실행 결과 `ClaudeRunResult`, `AgentError`, `AgentTimeoutError`, `UsageLimitError`, `SandboxUnavailableError` |
 | `claude/stream.ts` | SDK 스트림 해석(활동 글, 한도 신호, 결과). `toolDetail` 을 켜면 도구 id·입력을 싣는다 |
@@ -63,6 +64,7 @@ import { cleanEnv, registerSecretKeys } from '@forgestead/agent-core/platform/ch
 ```ts
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
+import { inWorkDir } from '@forgestead/agent-core/claude/path-rules.ts';
 import { runClaude } from '@forgestead/agent-core/claude/runner.ts';
 
 // 앱 안 MCP 서버는 실행마다 새로 만드는 것이 안전합니다(차례로 도는 실행에 다시 넘기는 것은 실측으로 되지만,
@@ -76,12 +78,38 @@ const run = await runClaude({
   cwd: '/abs/work/p1',
   prompt: '논문을 분석하고 save_paper_analysis 로 저장하라.',
   permissionMode: 'dontAsk',
-  allowedTools: ['Read', 'Grep', 'mcp__research__save_paper_analysis'],
+  // 파일 도구는 이름만 주지 않고 작업 폴더 안으로 묶는다: ['Read(./**)', 'Grep(./**)']
+  allowedTools: [...inWorkDir('Read', 'Grep'), 'mcp__research__save_paper_analysis'],
   mcpServers: { research },
   timeoutMs: 30 * 60_000,
   idleTimeoutMs: 10 * 60_000,
   signal,
   onActivity: ctx.emit,
+});
+```
+
+파일 도구를 허용 목록에 이름만 넣으면 작업 폴더 밖도 읽히고 써졌습니다(`dontAsk` 의 `Read`, `Glob`, `Grep` 과
+`acceptEdits` 의 `Write` 를 macOS, Claude Code 2.1.346 에서 실측). `inWorkDir(...)` 가 만드는 `Tool(./**)` 규칙은 작업 폴더
+안만 허용하고 `../`, 밖의 절대 경로를 거부했습니다(`/**` 도 같게 동작했습니다). `Edit` 는 `Write` 와 같은 규칙 계열이라
+받지만 밖 편집은 따로 재지 않았습니다. 이 다섯(`WORK_DIR_TOOLS`) 밖의 이름을 주면 던집니다.
+
+셸을 여는 실행은 샌드박스와 함께 씁니다. 샌드박스는 기본으로 작업 폴더 밖 읽기를 막지 않으므로(research smoke 실측),
+홈의 비밀 자리는 `filesystem.denyRead` 에 `HOME_SECRET_PATHS` 를 넣어 막습니다. 금지 목록의 `Read(~/...)` 규칙이 denyRead
+로 합쳐지는지는 재지 않았습니다. 경로 꼴은 샌드박스의 것입니다(`~/` 는 홈 기준, `/` 는 절대 경로 — 권한 규칙의 `//` 와
+다릅니다). 목록에 없는 자리는 그대로 읽히니 제품이 더할 자리는 뒤에 붙입니다.
+
+```ts
+import { HOME_SECRET_PATHS, inWorkDir } from '@forgestead/agent-core/claude/path-rules.ts';
+
+const run = await runClaude({
+  cwd: '/abs/work/p1',
+  prompt: '실험을 돌려 결과를 results.csv 에 남겨라.',
+  permissionMode: 'acceptEdits',
+  allowedTools: ['Bash', ...inWorkDir('Read', 'Grep', 'Glob', 'Edit', 'Write')],
+  // enabled, failIfUnavailable 은 비우면 true 로 채운다. 띄울 수 없으면 SandboxUnavailableError
+  sandbox: { allowUnsandboxedCommands: false, filesystem: { denyRead: [...HOME_SECRET_PATHS] } },
+  timeoutMs: 60 * 60_000,
+  idleTimeoutMs: 10 * 60_000,
 });
 ```
 
@@ -112,6 +140,11 @@ queue.handle('ANALYZE', async (job, ctx) => {
 queue.start(); // 앞 프로세스에서 RUNNING 으로 남은 작업을 「재시작으로 끊김」으로 닫고 줄을 돌린다
 queue.submit('ANALYZE', 'p1', '논문 분석', { paperId: 7 });
 ```
+
+한도(`UsageLimitError`)에 걸리면 그 작업을 FAILED 로 닫고 리셋 시각까지 줄을 멈춥니다. `queue.resume()` 은 바로 다시 돌리고,
+`queue.pause(until, reason)` 은 같은 멈춤을 밖에서 겁니다(`start()` 전에 부르면 멈춘 채 시작합니다). 멈춤은 메모리에만
+있어 프로세스를 다시 띄우면 풀리고, 리셋 전의 다음 작업이 한도로 한 번 더 FAILED 됩니다. 막으려면 제품이 `queue` 메시지의
+`pausedUntil`, `pauseReason` 을 남겨 두고 기동 때 `start()` 전에 `pause` 를 부릅니다.
 
 SSE 라우트는 `sseResponse((channel) => events.subscribe((m) => channel.send(m.type, JSON.stringify(m))))` 처럼 씁니다.
 

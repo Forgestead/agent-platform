@@ -6,6 +6,7 @@ paths:
   - "scripts/runner-smoke.ts"
   - "test/runner*.test.ts"
   - "test/fake-claude.test.ts"
+  - "test/path-rules.test.ts"
   - "test/stream.test.ts"
   - "test/tool-detail.test.ts"
 ---
@@ -53,6 +54,10 @@ Bash 패턴에 URL(`http://...:8777`)을 넣지 않는다. `:` 때문에 매칭�
 
 `acceptEdits` 면 편집 도구를 금지해도 `touch`, `rm` 같은 파일 명령이 돈다. 읽기 전용 실행을 `acceptEdits` 로 돌리지 않는다.
 
+파일 도구는 이름만 허용하지 않고 `inWorkDir('Read', 'Grep')`(`claude/path-rules.ts`)로 작업 폴더 안에 묶는다.
+이름만 허용하면 밖도 읽히고 써졌다(`dontAsk` 의 Read, Glob, Grep 과 `acceptEdits` 의 Write, macOS, Claude Code 2.1.346).
+`Tool(./**)` 는 `../` 와 밖의 절대 경로를 거부했고 `/**` 도 같았다. Edit 는 같은 규칙 계열이고 따로 재지 않았다.
+
 ## 환경
 
 환경은 `cleanEnv(osEnv)` 위에 `sessionEnv` 값과 `request.extraEnv` 를 얹고, 마지막에 `blockCredentials` 를 건다.
@@ -86,7 +91,14 @@ SDK 에 `env` 를 늘 준다. 주지 않으면 `process.env` 를 통째로 넘�
 - 실행 중의 샌드박스 차단 기록이나 경고(init 뒤)는 이 판정에 쓰지 않는다. 일반 실패다.
 - Windows 에서 셸 실행을 막을지는 제품이 정한다. core 는 오류만 알린다.
 - `allowUnsandboxedCommands: false` 면 `dangerouslyDisableSandbox` 를 무시한다.
-  smoke 에서 macOS 샌드박스가 홈 아래 쓰기를 `operation not permitted` 로 막았다.
+- 샌드박스는 기본으로 작업 폴더 밖 읽기를 막지 않는다(research smoke 실측). 셸 실행은 denyRead 에 `HOME_SECRET_PATHS` 를 넣는다.
+  꼴은 `~/` 홈 기준, `/` 절대 경로다(`~/` 꼴 거부 실측). 금지 목록 `Read(...)` 가 denyRead 로 합쳐지는지는 재지 않았다.
+- 기본 쓰기 범위는 작업 폴더와 Claude Code 사용자별 임시 폴더(셸 `$TMPDIR`, `/tmp/claude-<uid>`)다. `../`, 밖 절대 경로,
+  `/tmp`, `~` 는 막힌다. 임시 폴더에는 같은 PC 의 다른 Claude Code 세션 파일이 있어 셸이 덮어쓸 수 있다.
+  그 폴더를 `filesystem.denyWrite` 로 막지 않는다. 명령마다 쓰는 cwd 추적 파일까지 막혀 모든 Bash 가 exit 1 로 끝난다.
+  실행마다 짧은 전용 폴더(`mkdtemp('/tmp/<접두어>-')`)를 만들어 `extraEnv` 의 `CLAUDE_CODE_TMPDIR` 로 주고 finally 에서
+  지운다. 셸 `$TMPDIR` 은 `<그 폴더>/claude-<uid>` 가 되고, 공용 폴더 쓰기는 `operation not permitted`, 명령은 exit 0 이다.
+  macOS, Claude Code 2.1.346, research-agent 0.2.0 smoke(`rules`)에서 실측했다. Linux(bubblewrap)는 재지 않았다.
 
 ## 실패의 모양
 
@@ -180,7 +192,8 @@ SDK 에 `env` 를 늘 준다. 주지 않으면 `process.env` 를 통째로 넘�
 - `fakeClaude(scripts)` 의 `deps` 를 `runClaude` 에 넘긴다. 실행기가 SDK 에 넘긴 옵션은 `calls[i].options` 에 있다.
 - `useTool`, `callsTools` 는 앱 안 MCP 서버의 처리기를 MCP 클라이언트로 실제로 부른다.
   권한 판단(`deniedReason`)과 입력 검사를 거친다.
-- 실행기를 함수로 받는 서비스는 `fakeRunner` 를 쓴다. 빈 세션 id, 모델은 실행기처럼 없는 것으로 보고, 도구 활동은 도구 상세를 켠 꼴로 낸다.
+- 실행기를 함수로 받는 서비스는 `fakeRunner` 를 쓴다. 빈 세션 id, 모델은 실행기처럼 없는 것으로 본다.
+  도구 호출은 `RunStream` 을 거쳐 실행기와 같은 활동을 내고(성공한 맞춤 도구는 TOOL 만), 기본 금지를 더해 거부를 판단한다.
 - `call.spawn(pid)` 는 그 호출에만 적용된다. 없으면 다음 번호, 숫자면 그 pid, `null` 이면 pid 없음이다.
 - 가짜 SDK 는 이 파일 하나다. 시험 쪽(`test/support/`)에 따로 두지 않는다.
 - 스트림 메시지는 `src/testing/messages.ts` 로 만든다.

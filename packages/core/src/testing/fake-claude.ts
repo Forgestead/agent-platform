@@ -6,9 +6,9 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 
+import { mergeDisallowed } from '../claude/denied-tools.ts';
 import type { ClaudeRunRequest, ClaudeRunResult, RunnerDeps } from '../claude/runner.ts';
-import { describeTool } from '../claude/stream.ts';
-import { toolInputDetail } from '../claude/tool-detail.ts';
+import { RunStream, type StreamMessage } from '../claude/stream.ts';
 import { init, type Message, result, SESSION, toolResult, toolUse } from './messages.ts';
 
 /**
@@ -146,6 +146,8 @@ export function fakeClaude(scripts: Script | Script[], extra: Partial<RunnerDeps
       const interrupted = Promise.withResolvers<void>();
       const signal = options.abortController!.signal;
       const tools: ToolOutcome[] = [];
+      // 도구 id 는 부를 때 바로 정한다. `tools` 는 결과가 온 뒤에 늘어나 그 길이로 세면 먼저 만든 호출끼리 id 가 겹친다
+      let seq = 0;
       const call: FakeCall = {
         prompt,
         options,
@@ -167,7 +169,10 @@ export function fakeClaude(scripts: Script | Script[], extra: Partial<RunnerDeps
             }
           }),
         interrupted: interrupted.promise,
-        useTool: (name, input, id) => useTool(options, tools, name, input, id ?? `tool-${tools.length + 1}`),
+        useTool: (name, input, id) => {
+          const n = ++seq;
+          return useTool(options, tools, name, input, id ?? `tool-${n}`);
+        },
         tools,
       };
       calls.push(call);
@@ -209,7 +214,7 @@ export const callsTools =
   };
 
 async function* useTool(
-  options: Options,
+  options: Pick<Options, 'allowedTools' | 'disallowedTools' | 'permissionMode' | 'mcpServers'>,
   tools: ToolOutcome[],
   name: string,
   input: Record<string, unknown>,
@@ -318,7 +323,10 @@ async function callOnce(instance: McpServer, tool: string, input: Record<string,
 
 /** {@link fakeRunner} 의 응답 함수가 받는 도구. */
 export interface FakeTools {
-  /** 요청의 맞춤 도구를 부른다(요청의 허용·금지 목록과 권한 방식을 따른다 — 거부면 처리기를 부르지 않는다). */
+  /**
+   * 요청의 맞춤 도구를 부른다. 실행기처럼 요청의 금지 목록에 기본 금지(`DEFAULT_DISALLOWED_TOOLS`)를 더해 허용 목록, 권한 방식과
+   * 함께 판단한다 — 거부면 처리기를 부르지 않는다.
+   */
   call(name: string, input: Record<string, unknown>): Promise<ToolOutcome>;
   /** 지금까지 부른 도구. */
   readonly calls: readonly ToolOutcome[];
@@ -334,7 +342,11 @@ export interface FakeRunner {
 
 /**
  * 실행기 가짜. 요청을 모으고, 응답 함수가 돌려준 값으로 결과를 채운다(없으면 기본: 세션은 이어 쓴 id 또는 {@link SESSION},
- * 글 「끝났습니다.」, 토큰 0, 비용 null). 도구를 부르면 요청의 `onActivity` 로 활동 이벤트(TOOL)를 낸다.
+ * 글 「끝났습니다.」, 토큰 0, 비용 null).
+ *
+ * 도구 호출은 가짜 SDK({@link fakeClaude})와 같은 tool_use, tool_result 메시지를 실행기의 스트림 해석기(`RunStream`, 도구 상세 켬)에
+ * 넣어 요청의 `onActivity` 로 낸다. 그래서 활동 이벤트가 실행기와 같다: TOOL 은 늘, TOOL_RESULT 는 오류일 때
+ * (`⚠ <도구> 오류: <첫 두 줄>`)만 — 실행기는 성공한 맞춤 도구의 결과를 알리지 않는다.
  */
 export function fakeRunner(respond: (request: ClaudeRunRequest, tools: FakeTools) => FakeReply | void | Promise<FakeReply | void> = () => {}): FakeRunner {
   const requests: ClaudeRunRequest[] = [];
@@ -343,31 +355,28 @@ export function fakeRunner(respond: (request: ClaudeRunRequest, tools: FakeTools
     run: async (request) => {
       requests.push(request);
       const calls: ToolOutcome[] = [];
-      const options = { allowedTools: [...request.allowedTools], disallowedTools: [...(request.disallowedTools ?? [])], permissionMode: request.permissionMode };
+      // 도구 id 는 부를 때 바로 정한다. `calls` 는 결과가 온 뒤에 늘어나 동시에 부르면 그 길이로 센 id 가 겹친다
+      // (그러면 스트림 해석기의 id -> 이름 표가 덮여 오류가 다른 도구 이름으로 나온다)
+      let seq = 0;
+      // 실행기(`buildOptions`)와 같이 기본 금지를 더한다
+      const options = {
+        allowedTools: [...request.allowedTools],
+        disallowedTools: mergeDisallowed(request.disallowedTools),
+        permissionMode: request.permissionMode,
+        ...(request.mcpServers === undefined ? {} : { mcpServers: request.mcpServers }),
+      };
+      const stream = new RunStream(request.cwd, request.onActivity ?? null, Date.now, () => {}, { toolDetail: true });
       const tools: FakeTools = {
         calls,
         call: async (name, input) => {
-          const id = `tool-${calls.length + 1}`;
-          // 실행기와 같은 꼴: TOOL detail 은 도구 id·이름·전체 입력 JSON, meta 는 짝지을 도구 id
-          request.onActivity?.('TOOL', describeTool(name, input, request.cwd), toolInputDetail(id, name, input), { toolUseId: id });
-          const denied = deniedReason(name, options);
-          const outcome: ToolOutcome =
-            denied !== null
-              ? { id, name, input, allowed: false, result: null, text: denied, isError: true }
-              : await callSdkTool(request.mcpServers, name, input).then((r) => ({
-                  id,
-                  name,
-                  input,
-                  allowed: true,
-                  result: r,
-                  text: textOf(r.content),
-                  isError: r.isError === true,
-                }));
-          if (outcome.isError) {
-            request.onActivity?.('TOOL_RESULT', `⚠ ${name} 오류: ${outcome.text.split('\n')[0] ?? ''}`, outcome.text, { toolUseId: id });
+          const steps = useTool(options, calls, name, input, `tool-${++seq}`);
+          for (;;) {
+            const step = await steps.next();
+            if (step.done === true) {
+              return step.value;
+            }
+            stream.handle(step.value as StreamMessage);
           }
-          calls.push(outcome);
-          return outcome;
         },
       };
       const reply = (await respond(request, tools)) ?? {};
