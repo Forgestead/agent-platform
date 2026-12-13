@@ -55,8 +55,8 @@ Bash 패턴에 URL(`http://...:8777`)을 넣지 않는다. `:` 때문에 매칭�
 `acceptEdits` 면 편집 도구를 금지해도 `touch`, `rm` 같은 파일 명령이 돈다. 읽기 전용 실행을 `acceptEdits` 로 돌리지 않는다.
 
 파일 도구는 이름만 허용하지 않고 `inWorkDir('Read', 'Grep')`(`claude/path-rules.ts`)로 작업 폴더 안에 묶는다.
-이름만 허용하면 `dontAsk`, `acceptEdits` 모두 작업 폴더 밖도 읽고 쓴다(Claude Code 2.1.346, research smoke 실측).
-`Tool(./**)` 는 `../` 와 밖의 절대 경로를 거부한다. `/**` 도 같게 동작했다.
+이름만 허용하면 밖도 읽히고 써졌다(`dontAsk` 의 Read, Glob, Grep 과 `acceptEdits` 의 Write, macOS, Claude Code 2.1.346).
+`Tool(./**)` 는 `../` 와 밖의 절대 경로를 거부했고 `/**` 도 같았다. Edit 는 같은 규칙 계열이고 따로 재지 않았다.
 
 ## 환경
 
@@ -92,8 +92,8 @@ SDK 에 `env` 를 늘 준다. 주지 않으면 `process.env` 를 통째로 넘�
 - Windows 에서 셸 실행을 막을지는 제품이 정한다. core 는 오류만 알린다.
 - `allowUnsandboxedCommands: false` 면 `dangerouslyDisableSandbox` 를 무시한다.
   smoke 에서 macOS 샌드박스가 홈 아래 쓰기를 `operation not permitted` 로 막았다.
-- 샌드박스는 읽기를 막지 않는다. 셸을 여는 실행은 `filesystem.denyRead` 에 `HOME_SECRET_PATHS`(`claude/path-rules.ts`)를 넣는다.
-  경로 꼴은 샌드박스의 것이다(`~/` 홈 기준, `/` 절대 경로). research smoke 에서 `~/` 꼴로 셸의 `cat` 이 거부됐다.
+- 샌드박스는 기본으로 작업 폴더 밖 읽기를 막지 않는다(research smoke 실측). 셸 실행은 denyRead 에 `HOME_SECRET_PATHS` 를 넣는다.
+  꼴은 `~/` 홈 기준, `/` 절대 경로다(`~/` 꼴 거부 실측). 금지 목록 `Read(...)` 가 denyRead 로 합쳐지는지는 재지 않았다.
 - 기본 쓰기 범위에는 Claude Code 의 사용자별 임시 폴더(셸의 `$TMPDIR`, `/tmp/claude-<uid>`)도 든다. 같은 PC 의 다른
   세션 파일(`tasks/*.output`, scratchpad)을 셸이 덮어쓸 수 있다. 그 폴더를 `filesystem.denyWrite` 로 막지 않는다.
   명령마다 cwd 를 적는 파일까지 막혀 모든 Bash 명령이 exit 1 로 끝났다(research-agent 0.2.0, Claude Code 2.1.346 실측).

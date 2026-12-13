@@ -88,13 +88,15 @@ const run = await runClaude({
 });
 ```
 
-파일 도구(`Read`, `Glob`, `Grep`, `Edit`, `Write`)를 허용 목록에 이름만 넣으면 `dontAsk`, `acceptEdits` 모두 작업 폴더 밖도
-읽고 씁니다(Claude Code 2.1.346 실측). `inWorkDir(...)` 가 만드는 `Tool(./**)` 규칙은 작업 폴더 안만 허용하고 `../`, 밖의
-절대 경로를 거부합니다(`/**` 도 같게 동작했습니다). 그 다섯 밖의 이름을 주면 던집니다.
+파일 도구를 허용 목록에 이름만 넣으면 작업 폴더 밖도 읽히고 써졌습니다(`dontAsk` 의 `Read`, `Glob`, `Grep` 과
+`acceptEdits` 의 `Write` 를 macOS, Claude Code 2.1.346 에서 실측). `inWorkDir(...)` 가 만드는 `Tool(./**)` 규칙은 작업 폴더
+안만 허용하고 `../`, 밖의 절대 경로를 거부했습니다(`/**` 도 같게 동작했습니다). `Edit` 는 `Write` 와 같은 규칙 계열이라
+받지만 밖 편집은 따로 재지 않았습니다. 이 다섯(`WORK_DIR_TOOLS`) 밖의 이름을 주면 던집니다.
 
-셸을 여는 실행은 샌드박스와 함께 씁니다. 샌드박스는 쓰기만 작업 폴더로 묶고 읽기는 막지 않으므로, 홈의 비밀 자리는
-`filesystem.denyRead` 에 `HOME_SECRET_PATHS` 를 넣어 막습니다. 경로 꼴은 샌드박스의 것입니다(`~/` 는 홈 기준, `/` 는
-절대 경로 — 권한 규칙의 `//` 와 다릅니다). 목록에 없는 자리는 그대로 읽히니 제품이 더할 자리는 뒤에 붙입니다.
+셸을 여는 실행은 샌드박스와 함께 씁니다. 샌드박스는 기본으로 작업 폴더 밖 읽기를 막지 않으므로(research smoke 실측),
+홈의 비밀 자리는 `filesystem.denyRead` 에 `HOME_SECRET_PATHS` 를 넣어 막습니다. 금지 목록의 `Read(~/...)` 규칙이 denyRead
+로 합쳐지는지는 재지 않았습니다. 경로 꼴은 샌드박스의 것입니다(`~/` 는 홈 기준, `/` 는 절대 경로 — 권한 규칙의 `//` 와
+다릅니다). 목록에 없는 자리는 그대로 읽히니 제품이 더할 자리는 뒤에 붙입니다.
 
 ```ts
 import { HOME_SECRET_PATHS, inWorkDir } from '@forgestead/agent-core/claude/path-rules.ts';

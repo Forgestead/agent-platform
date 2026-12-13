@@ -15,9 +15,9 @@ describe('inWorkDir', () => {
     expect(inWorkDir(...WORK_DIR_TOOLS)).toHaveLength(WORK_DIR_TOOLS.length);
   });
 
-  test('실측한 파일 도구 밖의 이름은 던진다(셸, 맞춤 도구, 이미 규칙이 붙은 것, 대소문자 다름)', () => {
+  test('WORK_DIR_TOOLS 밖의 이름은 던진다(셸, 맞춤 도구, 이미 규칙이 붙은 것, 대소문자 다름)', () => {
     for (const name of ['Bash', 'mcp__research__save', 'Read(./src/**)', 'read', 'NotebookEdit', '']) {
-      expect(() => inWorkDir('Read', name), name).toThrow('경로 규칙을 실측한 파일 도구');
+      expect(() => inWorkDir('Read', name), name).toThrow('작업 폴더 경로 규칙을 쓰는 파일 도구');
     }
   });
 

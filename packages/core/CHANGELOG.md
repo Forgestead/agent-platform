@@ -9,11 +9,13 @@
 ### 새로 내보내는 것
 
 - `claude/path-rules.ts`: `inWorkDir(...tools)`. 파일 도구(`Read`, `Glob`, `Grep`, `Edit`, `Write`)를 작업 폴더 안으로 묶는
-  허용 규칙(`Read(./**)` 꼴)을 만든다. 허용 목록에 이름만 넣으면 `dontAsk`, `acceptEdits` 모두 작업 폴더 밖도 읽고 쓴다
-  (Claude Code 2.1.346 실측). 다섯 밖의 이름은 던진다. `WORK_DIR_RULE`(`./**`), `WORK_DIR_TOOLS` 도 내보낸다.
+  허용 규칙(`Read(./**)` 꼴)을 만든다. 이름만 넣으면 작업 폴더 밖도 읽히고 써졌다(`dontAsk` 의 Read, Glob, Grep 과
+  `acceptEdits` 의 Write 를 macOS, Claude Code 2.1.346 에서 실측. Edit 는 같은 규칙 계열이라 넣었고 따로 재지 않았다).
+  다섯 밖의 이름은 던진다. `WORK_DIR_RULE`(`./**`), `WORK_DIR_TOOLS` 도 내보낸다.
 - `claude/path-rules.ts`: `HOME_SECRET_PATHS`. 샌드박스 `filesystem.denyRead` 에 넣을 홈의 비밀 자리 10곳이다
   (`SECRET_READS` 의 자리 + `~/.gnupg`, `~/.pypirc`, research-agent `SANDBOX_DENY_READ` 와 같은 목록).
-  샌드박스는 읽기를 막지 않는다. 실행기의 샌드박스 기본값(`sandboxOf`)에는 넣지 않았다 — 제품이 넘긴다.
+  샌드박스는 기본으로 작업 폴더 밖 읽기를 막지 않는다(research smoke 실측). 금지 목록의 `Read(...)` 가 denyRead 로
+  합쳐지는지는 재지 않았다. 실행기의 샌드박스 기본값(`sandboxOf`)에는 넣지 않았다 — 제품이 넘긴다.
 
 ### 바뀐 동작: `fakeRunner`(`testing/fake-claude.ts`)
 
