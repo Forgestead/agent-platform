@@ -111,7 +111,7 @@ function ProjectForm({ ask, onDone }: { readonly ask: Ask; readonly onDone: () =
   const targetHint =
     choice === 'auto'
       ? '설명과 자료를 보고 Claude 가 길이를 정합니다.'
-      : `기획의 길이를 목표의 ±${TARGET_TOLERANCE_PERCENT}% 안으로 맞춥니다.`;
+      : `기획의 길이와 구성 초의 합계를 목표의 ±${TARGET_TOLERANCE_PERCENT}% 안으로 맞춥니다.`;
   return (
     <form onSubmit={submit} noValidate>
       <b id="pdlg-title" style={{ fontSize: 15 }}>
