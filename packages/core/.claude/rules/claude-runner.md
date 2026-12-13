@@ -6,6 +6,7 @@ paths:
   - "scripts/runner-smoke.ts"
   - "test/runner*.test.ts"
   - "test/fake-claude.test.ts"
+  - "test/path-rules.test.ts"
   - "test/stream.test.ts"
   - "test/tool-detail.test.ts"
 ---
@@ -52,6 +53,10 @@ Bash 패턴에 URL(`http://...:8777`)을 넣지 않는다. `:` 때문에 매칭�
 | 파일을 고치는 실행 | `acceptEdits` |
 
 `acceptEdits` 면 편집 도구를 금지해도 `touch`, `rm` 같은 파일 명령이 돈다. 읽기 전용 실행을 `acceptEdits` 로 돌리지 않는다.
+
+파일 도구는 이름만 허용하지 않고 `inWorkDir('Read', 'Grep')`(`claude/path-rules.ts`)로 작업 폴더 안에 묶는다.
+이름만 허용하면 `dontAsk`, `acceptEdits` 모두 작업 폴더 밖도 읽고 쓴다(Claude Code 2.1.346, research smoke 실측).
+`Tool(./**)` 는 `../` 와 밖의 절대 경로를 거부한다. `/**` 도 같게 동작했다.
 
 ## 환경
 

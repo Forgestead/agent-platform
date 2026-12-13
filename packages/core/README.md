@@ -40,6 +40,7 @@ import { cleanEnv, registerSecretKeys } from '@forgestead/agent-core/platform/ch
 |---|---|
 | `claude/runner.ts` | `runClaude(request, deps?)`: Claude Code 한 번 실행. 격리, 기본 금지, 환경, 샌드박스, 한도, 상한, 중단, 모델 대체 |
 | `claude/denied-tools.ts` | 기본 금지 목록 `DEFAULT_DISALLOWED_TOOLS`, `mergeDisallowed` |
+| `claude/path-rules.ts` | 파일 도구를 작업 폴더 안으로 묶는 허용 규칙 `inWorkDir` |
 | `claude/startup-failure.ts` | 샌드박스 기본값, 시작 실패 판정(샌드박스를 쓸 수 없음, 이어 쓸 세션 없음) |
 | `claude/types.ts` | 활동 이벤트 타입(`Listener`, `ActivityMeta`), 실행 결과 `ClaudeRunResult`, `AgentError`, `AgentTimeoutError`, `UsageLimitError`, `SandboxUnavailableError` |
 | `claude/stream.ts` | SDK 스트림 해석(활동 글, 한도 신호, 결과). `toolDetail` 을 켜면 도구 id·입력을 싣는다 |
@@ -63,6 +64,7 @@ import { cleanEnv, registerSecretKeys } from '@forgestead/agent-core/platform/ch
 ```ts
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
+import { inWorkDir } from '@forgestead/agent-core/claude/path-rules.ts';
 import { runClaude } from '@forgestead/agent-core/claude/runner.ts';
 
 // 앱 안 MCP 서버는 실행마다 새로 만드는 것이 안전합니다(차례로 도는 실행에 다시 넘기는 것은 실측으로 되지만,
@@ -76,7 +78,8 @@ const run = await runClaude({
   cwd: '/abs/work/p1',
   prompt: '논문을 분석하고 save_paper_analysis 로 저장하라.',
   permissionMode: 'dontAsk',
-  allowedTools: ['Read', 'Grep', 'mcp__research__save_paper_analysis'],
+  // 파일 도구는 이름만 주지 않고 작업 폴더 안으로 묶는다: ['Read(./**)', 'Grep(./**)']
+  allowedTools: [...inWorkDir('Read', 'Grep'), 'mcp__research__save_paper_analysis'],
   mcpServers: { research },
   timeoutMs: 30 * 60_000,
   idleTimeoutMs: 10 * 60_000,
@@ -84,6 +87,10 @@ const run = await runClaude({
   onActivity: ctx.emit,
 });
 ```
+
+파일 도구(`Read`, `Glob`, `Grep`, `Edit`, `Write`)를 허용 목록에 이름만 넣으면 `dontAsk`, `acceptEdits` 모두 작업 폴더 밖도
+읽고 씁니다(Claude Code 2.1.346 실측). `inWorkDir(...)` 가 만드는 `Tool(./**)` 규칙은 작업 폴더 안만 허용하고 `../`, 밖의
+절대 경로를 거부합니다(`/**` 도 같게 동작했습니다). 그 다섯 밖의 이름을 주면 던집니다.
 
 실패는 오류 종류로 나뉩니다: `UsageLimitError`(리셋 시각 `until`, 결과를 받았으면 토큰이 `run` 에 있음), `AgentTimeoutError`,
 `SandboxUnavailableError`, `ClaudeRunError`(오류로 끝난 결과, 토큰이 `run` 에 있음), 그 밖의 `AgentError`(중단이면 `aborted: true`).
