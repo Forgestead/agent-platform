@@ -121,6 +121,12 @@ export function metricValue(v: number): string {
   return String(Number(v.toFixed(digits)));
 }
 
+/** 문장 안 괄호에 넣을 이유: 끝 마침표를 떼고 괄호로 감싼다(빈 글이면 빈 글). `…했습니다(이유).` 꼴로 쓴다. */
+export function inParens(text: string): string {
+  const t = text.trim().replace(/[.。]+$/, '').trim();
+  return t === '' ? '' : `(${t})`;
+}
+
 /** 작업 제목에서 앞의 종류 라벨(`논문 분석: `)을 뗀다(종류는 따로 칩으로 보인다). */
 export function stripKind(title: string, label: string): string {
   const prefix = `${label}: `;

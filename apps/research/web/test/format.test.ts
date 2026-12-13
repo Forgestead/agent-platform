@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { ago, authorsText, duration, fileSize, looksAbsolute, looksDomain, metricValue, pad3, span, stripKind } from '../src/lib/format.ts';
+import { ago, authorsText, duration, fileSize, inParens, looksAbsolute, looksDomain, metricValue, pad3, span, stripKind } from '../src/lib/format.ts';
 
 describe('format', () => {
   test('실험 번호는 3자리', () => {
@@ -80,5 +80,13 @@ describe('format', () => {
     expect(looksDomain('http://pypi.org')).toBe(false);
     expect(looksDomain('-bad.org')).toBe(false);
     expect(looksDomain('a.*.org')).toBe(false);
+  });
+
+  test('괄호 안에 넣는 이유는 끝 마침표를 뗀다(「(PDF 주소가 없습니다.).」 겹침 방지)', () => {
+    expect(inParens('PDF 주소가 없습니다.')).toBe('(PDF 주소가 없습니다)');
+    expect(inParens(' 403 Forbidden ')).toBe('(403 Forbidden)');
+    expect(inParens('끝이 여러 개...')).toBe('(끝이 여러 개)');
+    expect(inParens('  ')).toBe('');
+    expect(`링크만 넣었습니다${inParens('PDF 주소가 없습니다.')}.`).toBe('링크만 넣었습니다(PDF 주소가 없습니다).');
   });
 });
