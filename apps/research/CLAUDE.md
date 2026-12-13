@@ -42,8 +42,10 @@ cd web && bun run typecheck && bun run test && bun run build
   막지 않는다. denyRead 의 절대, `~/` 꼴 거부는 smoke `rules` 단계로 2.1.346 에서 실측했다.
 - 맞춤 도구(`server/src/tools/`)는 실행마다 새 MCP 서버로 만든다. 도구가 받는 경로는 실제 경로로 프로젝트
   폴더 안인지 확인한다.
-- 기록 도구 없이 끝난 작업은 `server/src/jobs/job-service.ts` 의 맞추기(`#reconcile`)가 참고 문헌이나 실험을
-  `FAILED`(중단이면 `ABORTED`)로 바꾼다. 처리기에서 상태를 따로 맞추지 않는다.
+- 기록 도구 없이 끝난 작업은 `server/src/jobs/job-service.ts` 의 맞추기(`#reconcile`)가 상태를 바꾼다. 처리기에서
+  상태를 따로 맞추지 않는다.
+  - 분석: 참고 문헌을 `FAILED` 로(중단도 같다). 앞 분석이 있으면(다시 분석) `DONE` 을 지키고 이유를 남긴다.
+  - 실행: 실험을 `FAILED` 로, 중단이면 `ABORTED` 로.
 
 ## DB
 

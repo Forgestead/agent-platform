@@ -136,7 +136,7 @@ export const experiment = sqliteTable(
     /** 계획 -> 실행 -> 재계획이 이어 쓰는 세션. */
     sessionId: text('session_id'),
     metrics: text('metrics', { mode: 'json' }).$type<MetricValue[]>(),
-    /** 실험 폴더 기준 상대 경로. */
+    /** 프로젝트 폴더 기준 상대 경로(예: `experiments/001-x/fig.png`). */
     artifacts: text('artifacts', { mode: 'json' }).$type<string[]>(),
     conclusion: text('conclusion'),
     /** 계획을 남긴 작업, 실행한 작업. */
