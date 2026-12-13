@@ -162,7 +162,7 @@ export function jobPrompt(ctx: PromptContext, job: PromptJob): string {
 /** 목표 길이 한 줄. `save_plan` 의 검사(`api/limits.ts` 의 `targetRange`)와 같은 범위를 적는다. */
 function targetLine(targetSec: number): string {
   const { min, max } = targetRange(targetSec);
-  return `목표 길이는 ${formatSeconds(targetSec)}(${targetSec}초)이다. save_plan 의 durationSec 는 ${min}~${max}초 안이어야 한다.`;
+  return `목표 길이는 ${formatSeconds(targetSec)}(${targetSec}초)이다. save_plan 의 durationSec 와 구성 초의 합계는 ${min}~${max}초 안이어야 한다.`;
 }
 
 /**

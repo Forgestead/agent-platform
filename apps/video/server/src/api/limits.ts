@@ -33,9 +33,12 @@ export function commentLength(text: string): number {
   return [...cleanComment(text)].length;
 }
 
-/** 목표 길이의 범위(초): 1분부터 180분까지. */
+/**
+ * 목표 길이의 범위(초): 1분부터 60분까지. 상한은 대본을 `save_script` 한 번에 저장하는 동안의 값이다
+ * (한국어 초당 7자로 60분이면 내레이션 약 25,200자). 더 긴 영상은 대본을 나눠 저장하는 길이 생긴 뒤에 올린다.
+ */
 export const TARGET_MIN_SEC = 60;
-export const TARGET_MAX_SEC = 180 * 60;
+export const TARGET_MAX_SEC = 60 * 60;
 /** 화면이 바로 고르게 보이는 목표 길이(분). 그 밖은 직접 입력한다. */
 export const TARGET_PRESET_MINUTES = [3, 5, 10, 15, 20, 30] as const;
 /** 기획의 길이가 목표에서 벗어나도 되는 폭(%). `save_plan` 검사와 기획 화면의 어긋남 알림이 함께 쓴다. */

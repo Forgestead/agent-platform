@@ -30,9 +30,10 @@ describe('분류와 목표 길이의 상수', () => {
     expect(CATEGORY_LABELS).toEqual({ LECTURE: '강의', TALK: '발표' });
   });
 
-  test('목표 길이는 1~180분, 프리셋은 3, 5, 10, 15, 20, 30분', () => {
+  test('목표 길이는 1~60분, 프리셋은 3, 5, 10, 15, 20, 30분', () => {
     expect(TARGET_MIN_SEC).toBe(60);
-    expect(TARGET_MAX_SEC).toBe(180 * 60);
+    // 대본을 save_script 한 번에 저장하는 동안의 상한(60분 = 내레이션 약 25,200자)
+    expect(TARGET_MAX_SEC).toBe(60 * 60);
     expect([...TARGET_PRESET_MINUTES]).toEqual([3, 5, 10, 15, 20, 30]);
     expect(COMMENT_MAX_CHARS).toBe(300);
   });
@@ -88,10 +89,10 @@ describe('프로젝트의 분류와 목표 길이', () => {
     expect(() => h.projects.create('x', { category: 'VLOG' as never })).toThrow(InputError);
     expect(() => h.projects.update(p.id, { category: 'VLOG' as never })).toThrow('분류');
     expect(() => h.projects.update(p.id, { targetSec: 59 })).toThrow('1분');
-    expect(() => h.projects.update(p.id, { targetSec: 180 * 60 + 1 })).toThrow('180분');
+    expect(() => h.projects.update(p.id, { targetSec: 60 * 60 + 1 })).toThrow('60분');
     expect(() => h.projects.update(p.id, { targetSec: 90.5 })).toThrow(InputError);
     expect(h.projects.update(p.id, { targetSec: 60 }).targetSec).toBe(60);
-    expect(h.projects.update(p.id, { targetSec: 180 * 60 }).targetSec).toBe(180 * 60);
+    expect(h.projects.update(p.id, { targetSec: 60 * 60 }).targetSec).toBe(60 * 60);
     // 거부된 만들기는 행을 남기지 않는다
     expect(h.projects.list().map((x) => x.name)).toEqual(['검사']);
   });

@@ -41,11 +41,11 @@ describe('목표 길이 입력(프리셋 + 직접 입력)', () => {
     expect(targetMinutesText(null)).toBe('');
   });
 
-  test('분을 초로 바꾼다(1~180분)', () => {
+  test('분을 초로 바꾼다(1~60분)', () => {
     expect(parseTargetMinutes('7')).toEqual({ ok: true, targetSec: 420 });
     expect(parseTargetMinutes(' 1.5 ')).toEqual({ ok: true, targetSec: 90 });
     expect(parseTargetMinutes('1')).toEqual({ ok: true, targetSec: 60 });
-    expect(parseTargetMinutes('180')).toEqual({ ok: true, targetSec: 10_800 });
+    expect(parseTargetMinutes('60')).toEqual({ ok: true, targetSec: 3600 });
   });
 
   test('비었거나 수가 아니거나 범위 밖이면 이유를 준다', () => {
@@ -53,9 +53,10 @@ describe('목표 길이 입력(프리셋 + 직접 입력)', () => {
       const r = parseTargetMinutes(text);
       expect(r.ok).toBe(false);
     }
-    expect(parseTargetMinutes('')).toEqual({ ok: false, reason: '목표 길이를 분으로 넣으세요(1~180).' });
-    expect(parseTargetMinutes('0.5')).toEqual({ ok: false, reason: '목표 길이는 1분부터 180분까지입니다.' });
-    expect(parseTargetMinutes('181')).toEqual({ ok: false, reason: '목표 길이는 1분부터 180분까지입니다.' });
+    expect(parseTargetMinutes('')).toEqual({ ok: false, reason: '목표 길이를 분으로 넣으세요(1~60).' });
+    expect(parseTargetMinutes('0.5')).toEqual({ ok: false, reason: '목표 길이는 1분부터 60분까지입니다.' });
+    expect(parseTargetMinutes('61')).toEqual({ ok: false, reason: '목표 길이는 1분부터 60분까지입니다.' });
+    expect(parseTargetMinutes('180').ok).toBe(false);
     // 초로 떨어지지 않는 분(예: 1.333분)은 받지 않는다
     expect(parseTargetMinutes('1.333').ok).toBe(false);
   });

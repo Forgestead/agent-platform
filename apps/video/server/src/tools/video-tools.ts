@@ -19,7 +19,7 @@ import { formatSeconds } from '../stage/markdown.ts';
 import { timeScript } from '../stage/reading-time.ts';
 import type { StageService } from '../stage/stage-service.ts';
 import { PPTX_MIME } from '../upload/check.ts';
-import { DURATION_MAX_SEC, ToolInputError, checkTarget, scriptSectionsOf } from './tool-checks.ts';
+import { ToolInputError, checkTarget, scriptSectionsOf } from './tool-checks.ts';
 
 /**
  * 맞춤 도구 다섯(설계 6.2, 앱 안 MCP 서버 `video`). Claude 는 파일을 쓰지 않고 이 도구로 기록만 남긴다.
@@ -106,7 +106,7 @@ export function createVideoServer(ctx: ToolContext, names: readonly VideoToolNam
           .number()
           .int()
           .min(10)
-          .max(DURATION_MAX_SEC)
+          .max(7200)
           .describe('영상 길이(초). 시스템 프롬프트에 목표 길이가 있으면 그 범위 안으로'),
         tone: text(200).describe('말투'),
         keyMessages: z.array(text(300)).min(1).max(10).describe('핵심 메시지'),
@@ -131,11 +131,11 @@ export function createVideoServer(ctx: ToolContext, names: readonly VideoToolNam
           for (const s of args.sections) {
             checkRefs(ctx, s.materials);
           }
-          checkTarget(ctx.settings.targetSec, args.durationSec);
+          const total = args.sections.reduce((sum, s) => sum + s.seconds, 0);
+          checkTarget(ctx.settings.targetSec, args.durationSec, total);
           // 이 판을 만들 때의 설정은 서버가 찍는다(Claude 입력에는 없다)
           const plan: PlanData = { ...args, madeWith: ctx.settings };
           const row = ctx.stages.save(ctx.projectId, 'PLAN', ctx.jobId, plan);
-          const total = plan.sections.reduce((sum, s) => sum + s.seconds, 0);
           return `기획 ${row.version}판을 저장했습니다(구성 ${plan.sections.length}개, 합계 ${formatSeconds(total)} / 목표 ${formatSeconds(plan.durationSec)}).`;
         }),
     ),

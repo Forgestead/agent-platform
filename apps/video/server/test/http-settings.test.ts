@@ -65,8 +65,8 @@ describe('프로젝트 설정 API(분류, 목표 길이)', () => {
     expect((await c.json('PATCH', path, { category: 'VLOG' })).status).toBe(400);
     const short = await c.json('PATCH', path, { targetSec: 59 });
     expect(short.status).toBe(400);
-    expect(await reason(short)).toContain('1분부터 180분');
-    expect((await c.json('PATCH', path, { targetSec: 10_801 })).status).toBe(400);
+    expect(await reason(short)).toContain('1분부터 60분');
+    expect((await c.json('PATCH', path, { targetSec: 3601 })).status).toBe(400);
     expect((await c.json('PATCH', path, { targetSec: '600' })).status).toBe(400);
     const empty = await c.json('PATCH', path, {});
     expect(empty.status).toBe(400);

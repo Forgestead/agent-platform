@@ -67,10 +67,31 @@ describe('save_plan 의 목표 길이 검사', () => {
     expect(await savePlan(c, planOf(45))).toMatchObject({ isError: false });
   });
 
-  test('가장 긴 목표(180분)에 맞는 기획도 저장된다', async () => {
-    const c = planContext({ category: 'LECTURE', targetSec: 180 * 60 });
-    const sections = Array.from({ length: 6 }, (_, i) => ({ id: `part-${i + 1}`, name: `${i + 1}부`, seconds: 1800, summary: '강의', materials: [] }));
-    expect(await savePlan(c, { ...samplePlan(), durationSec: 180 * 60, sections })).toMatchObject({ isError: false });
+  test('가장 긴 목표(60분)의 허용 폭 끝까지 저장된다. 기획 길이의 상한은 7200초다', async () => {
+    const c = planContext({ category: 'LECTURE', targetSec: 60 * 60 });
+    expect(await savePlan(c, planOf(3960))).toMatchObject({ isError: false });
+    const none = planContext({ category: null, targetSec: null });
+    expect(await savePlan(none, { ...samplePlan(), durationSec: 7200 })).toMatchObject({ isError: false });
+    expect(await savePlan(none, { ...samplePlan(), durationSec: 7201 })).toMatchObject({ isError: true });
+  });
+
+  test('목표가 있으면 구성 초의 합계도 목표의 ±10% 안이어야 한다', async () => {
+    const c = planContext({ category: 'TALK', targetSec: 600 });
+    const short = { ...planOf(600), sections: [{ ...samplePlan().sections[0]!, seconds: 10 }, { ...samplePlan().sections[1]!, seconds: 30 }] };
+    const r = await savePlan(c, short);
+    expect(r.isError).toBe(true);
+    expect(r.text).toContain('구성 초의 합계가 40초입니다');
+    expect(r.text).toContain('540~660초');
+    expect(h.stages.current(c.projectId, 'PLAN')).toBeNull();
+    // durationSec 와 합계가 달라도 둘 다 폭 안이면 받는다
+    const near = { ...planOf(600), sections: [{ ...samplePlan().sections[0]!, seconds: 100 }, { ...samplePlan().sections[1]!, seconds: 450 }] };
+    expect(await savePlan(c, near)).toMatchObject({ isError: false });
+  });
+
+  test('목표가 없으면 구성 초의 합계는 보지 않는다(앞과 같다)', async () => {
+    const c = planContext({ category: null, targetSec: null });
+    const loose = { ...planOf(600), sections: [{ ...samplePlan().sections[0]!, seconds: 10 }] };
+    expect(await savePlan(c, loose)).toMatchObject({ isError: false });
   });
 });
 
