@@ -17,9 +17,9 @@
   샌드박스는 기본으로 작업 폴더 밖 읽기를 막지 않는다(research smoke 실측). 금지 목록의 `Read(...)` 가 denyRead 로
   합쳐지는지는 재지 않았다. 실행기의 샌드박스 기본값(`sandboxOf`)에는 넣지 않았다 — 제품이 넘긴다.
 
-### 바뀐 동작: `fakeRunner`(`testing/fake-claude.ts`)
+### 바뀐 동작: `testing/fake-claude.ts`
 
-실행기와 같게 맞췄습니다. 제품 시험의 활동 이벤트가 달라질 수 있습니다.
+`fakeRunner` 를 실행기와 같게 맞췄습니다. 제품 시험의 활동 이벤트가 달라질 수 있습니다.
 
 - 금지 목록에 기본 금지(`DEFAULT_DISALLOWED_TOOLS`)를 더해 판단한다(`mergeDisallowed`). 기본 금지 도구(`PowerShell`, `Agent` 등)는
   허용 목록에 넣어도 거부되어 거부의 TOOL_RESULT 가 더 나온다(전에는 통과해 처리기를 찾다 던졌다).
@@ -27,6 +27,8 @@
 - 도구 호출을 가짜 SDK 와 같은 메시지로 실행기의 스트림 해석기(`RunStream`)에 넣어 활동을 낸다.
   오류 TOOL_RESULT 의 글이 첫 줄에서 첫 두 줄(` | ` 로 이음, 200자)로 바뀌고, 처리기 오류의 `detail` 끝에 줄바꿈이 붙는다.
   `onActivity` 가 던진 예외는 실행기처럼 삼킨다.
+- 도구 id(`tool-N`)를 부를 때 바로 정한다. 동시에 부른 호출이나 `fakeClaude` 의 `call.useTool` 을 먼저 여럿 만든 호출의
+  기본 id 가 겹치지 않는다(0.1.0 의 `useTool` 도 겹쳤다).
 - 성공한 맞춤 도구(MCP)의 결과는 전처럼 TOOL_RESULT 를 내지 않는다. 실행기도 내지 않는다(성공 결과는 `Bash` 와 서브 에이전트만 알린다).
 
 ### 문서
