@@ -14,14 +14,14 @@ export function WaitingBand({ waiting }: { readonly waiting: OverviewView['waiti
     return null;
   }
   return (
-    <section className="turn" aria-label="내 차례">
-      <span className="turn-l">
+    <section className="myturn" aria-label="내 차례">
+      <span className="myturn-l">
         <ListCheck size={14} /> 내 차례
       </span>
-      <ul className="turn-list">
+      <ul className="myturn-list">
         {items.map((i) => (
           <li key={i.key}>
-            <AppLink href={i.href} className={`turn-item k-${i.key}`} title={i.hint}>
+            <AppLink href={i.href} className={`myturn-item k-${i.key}`} title={i.hint}>
               <span>{i.label}</span>
               <b>{i.count}</b>
               <ChevronRight size={12} />
