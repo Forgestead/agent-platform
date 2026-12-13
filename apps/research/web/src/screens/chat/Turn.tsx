@@ -104,16 +104,6 @@ export function Turn({ t, projectId, highlight }: { readonly t: ChatTurn; readon
                 명령 {t.commands.length}
               </button>
             ) : null}
-            {showCmds && t.commands.length > 0 ? (
-              <ol className="a-cmds" id={`turn-cmds-${t.jobId}`} aria-label="이 대화가 돌린 명령">
-                {t.commands.map((c, i) => (
-                  <li key={i}>
-                    <code title={c.command}>{c.command}</code>
-                    <ExitTag c={c} />
-                  </li>
-                ))}
-              </ol>
-            ) : null}
             {showFiles && t.files.length > 0 ? (
               <ul className="a-files" id={`turn-files-${t.jobId}`} aria-label="이 대화가 고친 파일">
                 {t.files.map((path) => (
@@ -124,6 +114,16 @@ export function Turn({ t, projectId, highlight }: { readonly t: ChatTurn; readon
                   </li>
                 ))}
               </ul>
+            ) : null}
+            {showCmds && t.commands.length > 0 ? (
+              <ol className="a-cmds" id={`turn-cmds-${t.jobId}`} aria-label="이 대화가 돌린 명령">
+                {t.commands.map((c, i) => (
+                  <li key={i}>
+                    <code title={c.command}>{c.command}</code>
+                    <ExitTag c={c} />
+                  </li>
+                ))}
+              </ol>
             ) : null}
           </div>
         ) : null}
