@@ -1,3 +1,5 @@
+import { realpathSync } from 'node:fs';
+
 import type { McpSdkServerConfigWithInstance } from '@anthropic-ai/claude-agent-sdk';
 import { HOME_SECRET_PATHS, inWorkDir } from '@forgestead/agent-core/claude/path-rules.ts';
 import type { ClaudeRunRequest } from '@forgestead/agent-core/claude/runner.ts';
@@ -205,9 +207,24 @@ export const SHELL_HOME_READS: readonly string[] = [
   '~/.cache/uv',
 ];
 
-/** 그 실행의 `allowRead`: 프로젝트 폴더(실제 경로, 절대 경로 꼴)와 {@link SHELL_HOME_READS}. */
+/**
+ * 그 실행의 `allowRead`: 프로젝트 폴더와 {@link SHELL_HOME_READS}. 프로젝트 폴더는 등록한 경로와 실제 경로를 둘 다 넣는다
+ * — 등록한 경로에 심볼릭 링크가 끼어 있으면(예: `~/research -> /Volumes/data/research`) 셸이 보는 실제 경로가 달라,
+ * 한쪽만 열면 다른 쪽으로 읽을 때 막힌다.
+ */
 export function sandboxAllowRead(root: string): string[] {
-  return [root, ...SHELL_HOME_READS];
+  return [...projectReadRoots(root), ...SHELL_HOME_READS];
+}
+
+/** 등록한 경로와(다르면) 실제 경로. 폴더가 없어 실제 경로를 못 구하면 등록한 경로만. */
+function projectReadRoots(root: string): string[] {
+  let real = root;
+  try {
+    real = realpathSync(root);
+  } catch {
+    // 폴더가 없으면 실행이 어차피 실패한다(requireFolder)
+  }
+  return real === root ? [root] : [root, real];
 }
 
 export interface RequestArgs {

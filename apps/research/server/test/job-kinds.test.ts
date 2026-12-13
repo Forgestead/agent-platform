@@ -1,4 +1,7 @@
 import { expect, test } from 'bun:test';
+import { mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 
@@ -15,9 +18,9 @@ const EDIT = ['Edit(./**)', 'Write(./**)'];
 const RUN_TEMP = '/tmp/ra-abc123';
 
 /** 표의 요청. 샌드박스 종류에는 처리기처럼 그 실행만의 임시 폴더를 준다. */
-function request(kind: (typeof JOB_KINDS)[number], effort?: string | null) {
+function request(kind: (typeof JOB_KINDS)[number], effort?: string | null, cwd = '/work/study') {
   return requestFor(kind, {
-    cwd: '/work/study',
+    cwd,
     prompt: 'p',
     appendSystemPrompt: 'ctx',
     server: createSdkMcpServer({ name: 'research', tools: [] }),
@@ -190,6 +193,22 @@ test('읽기와 편집 도구는 어느 작업에서도 이름만으로 허용�
     }
   }
   expect(request('EXP_RUN').allowedTools.filter((t) => t.startsWith('Edit(') || t.startsWith('Write('))).toEqual(EDIT);
+});
+
+test('샌드박스 allowRead 는 프로젝트 폴더의 등록한 경로와 실제 경로를 둘 다 연다(경로에 링크가 끼어 있을 때)', () => {
+  const real = realpathSync(mkdtempSync(join(tmpdir(), 'ra-root-')));
+  const link = `${real}-link`;
+  symlinkSync(real, link);
+  try {
+    const allowRead = (cwd: string) => request('EXP_RUN', undefined, cwd).sandbox?.filesystem?.allowRead ?? [];
+    expect(allowRead(link)).toEqual([link, real, ...SHELL_HOME_READS]);
+    // 링크가 없으면 하나만, 폴더가 없으면 등록한 경로만
+    expect(allowRead(real)).toEqual([real, ...SHELL_HOME_READS]);
+    expect(allowRead('/no/such/study')).toEqual(['/no/such/study', ...SHELL_HOME_READS]);
+  } finally {
+    rmSync(link, { force: true });
+    rmSync(real, { recursive: true, force: true });
+  }
 });
 
 test('샌드박스 작업은 샌드박스(허용 도메인, 홈 읽기 금지와 프로젝트 폴더 다시 열기, Bash 자동 허용, 밖 실행 금지)를 넘기고 웹 도구를 막는다. 나머지는 샌드박스 없음', () => {
