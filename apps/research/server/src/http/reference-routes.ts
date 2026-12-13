@@ -1,0 +1,129 @@
+import { pathId } from '@forgestead/agent-core/http/params.ts';
+import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
+import type { Context, Hono } from 'hono';
+
+import { CANDIDATE_STATES, type CandidateState } from '../api/research.ts';
+import type { AcceptView, ComparisonsView, JobView, ReferenceView } from '../api/views.ts';
+import type { AppServices } from '../boot/services.ts';
+import { jsonBody, texts } from './body.ts';
+import { candidateView, comparisonView, jobView, referenceView } from './views.ts';
+
+/** 한 요청에 올릴 수 있는 PDF 수(화면은 한 파일씩 보낸다). */
+const MAX_FILES = 20;
+
+interface UploadResult {
+  readonly added: readonly ReferenceView[];
+  readonly jobs: readonly JobView[];
+  readonly errors: readonly { readonly name: string; readonly error: string }[];
+}
+
+/** 참고 문헌(올리기, 폴더 훑기, 노트, 다시 분석, 지우기), 비교, 검색 후보. */
+export function referenceRoutes(app: Hono, s: AppServices): void {
+  app.get('/api/projects/:id/references', (c) => c.json(s.references.list(pathId(c.req.param('id'))).map(referenceView)));
+
+  /** PDF 올리기(multipart, 칸 이름 `file`, 여럿 가능): 검사 -> `references/` 저장 -> 참고 문헌 -> 분석 접수. */
+  app.post('/api/projects/:id/references', async (c) => {
+    const id = pathId(c.req.param('id'));
+    s.projects.requireFolder(id);
+    const files = await uploadedFiles(c);
+    const added: ReferenceView[] = [];
+    const jobs: JobView[] = [];
+    const errors: { name: string; error: string }[] = [];
+    for (const file of files) {
+      try {
+        const ref = s.references.addPdf(id, file.name, new Uint8Array(await file.arrayBuffer()));
+        added.push(referenceView(ref));
+        jobs.push(jobView(s.jobs.analyze(ref)));
+      } catch (e) {
+        if (!(e instanceof InputError)) {
+          throw e;
+        }
+        errors.push({ name: file.name, error: e.message });
+      }
+    }
+    return c.json<UploadResult>({ added, jobs, errors }, added.length > 0 ? 201 : 400);
+  });
+
+  /** 폴더 훑기: `references/` 에 직접 넣은 PDF 를 등록하고 분석을 접수한다. */
+  app.post('/api/projects/:id/references/scan', (c) => {
+    const id = pathId(c.req.param('id'));
+    const rows = s.references.scanFolder(id);
+    return c.json<UploadResult>({ added: rows.map(referenceView), jobs: rows.map((r) => jobView(s.jobs.analyze(r))), errors: [] });
+  });
+
+  app.get('/api/references/:id/note', (c) => c.json({ text: s.references.readNote(pathId(c.req.param('id'))) }));
+
+  app.post('/api/references/:id/analyze', (c) => c.json(jobView(s.jobs.analyze(s.references.get(pathId(c.req.param('id'))))), 202));
+
+  /** 등록만 지운다(PDF 는 폴더에 남는다). 노트와 bib 는 다시 쓴다. */
+  app.delete('/api/references/:id', (c) => {
+    s.references.remove(pathId(c.req.param('id')));
+    return c.json({ ok: true });
+  });
+
+  app.get('/api/projects/:id/comparisons', (c) => {
+    const id = pathId(c.req.param('id'));
+    const refs = new Map(s.references.list(id).map((r) => [r.id, r]));
+    const items = s.records
+      .comparisons(id)
+      .flatMap((row) => {
+        const ref = refs.get(row.referenceId);
+        return ref === undefined ? [] : [comparisonView(row, ref)];
+      })
+      .sort((a, b) => b.relevance - a.relevance || a.referenceKey.localeCompare(b.referenceKey));
+    return c.json<ComparisonsView>({
+      items,
+      positioning: s.projects.get(id).positioning,
+      comparable: [...refs.values()].filter((r) => r.status === 'DONE').length,
+    });
+  });
+
+  app.post('/api/projects/:id/jobs/compare', (c) => c.json(jobView(s.jobs.compare(pathId(c.req.param('id')))), 202));
+
+  app.post('/api/projects/:id/jobs/search', async (c) => {
+    const id = pathId(c.req.param('id'));
+    return c.json(jobView(s.jobs.search(id, texts(await jsonBody(c), 'keywords'))), 202);
+  });
+
+  app.get('/api/projects/:id/candidates', (c) => {
+    const id = pathId(c.req.param('id'));
+    const state = c.req.query('state');
+    if (state !== undefined && !(CANDIDATE_STATES as readonly string[]).includes(state)) {
+      throw new InputError(`상태는 ${CANDIDATE_STATES.join(', ')} 중 하나입니다.`);
+    }
+    return c.json(s.candidates.list(id, state as CandidateState | undefined).map(candidateView));
+  });
+
+  /** 「추가」: PDF 주소가 있으면 받아 분석까지, 없거나 못 받으면 링크만(이유와 함께). */
+  app.post('/api/candidates/:id/accept', async (c) => {
+    const result = await s.candidates.accept(pathId(c.req.param('id')));
+    return c.json<AcceptView>({ reference: referenceView(result.reference), linkOnly: result.linkOnly, reason: result.reason, analyzeError: result.analyzeError });
+  });
+
+  app.post('/api/candidates/:id/dismiss', (c) => {
+    const id = pathId(c.req.param('id'));
+    s.candidates.dismiss(id);
+    return c.json(candidateView(s.candidates.get(id)));
+  });
+}
+
+async function uploadedFiles(c: Context): Promise<File[]> {
+  const type = (c.req.header('content-type') ?? '').toLowerCase();
+  if (!type.startsWith('multipart/form-data')) {
+    throw new InputError('PDF 는 multipart/form-data 의 file 칸으로 올려 주세요.');
+  }
+  let form: FormData;
+  try {
+    form = await c.req.formData();
+  } catch {
+    throw new InputError('올린 파일을 읽지 못했습니다.');
+  }
+  const files = form.getAll('file').filter((v): v is File => typeof v !== 'string');
+  if (files.length === 0) {
+    throw new InputError('올린 PDF 가 없습니다.');
+  }
+  if (files.length > MAX_FILES) {
+    throw new InputError(`한 번에 ${MAX_FILES}개까지 올릴 수 있습니다.`);
+  }
+  return files;
+}

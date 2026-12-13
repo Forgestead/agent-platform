@@ -1,0 +1,256 @@
+/**
+ * 실제 Claude(haiku)로 도는 확인(`bun run research:smoke`). CI 에 넣지 않는다 — 구독 로그인이나 ANTHROPIC_API_KEY 가 필요하고 토큰이 든다.
+ *
+ * 임시 연구 폴더에서 차례로:
+ *  1. 작은 PDF 하나를 넣고 `ANALYZE` -> `save_paper_analysis` 호출과 참고 문헌 `DONE` 확인.
+ *  2. `RESEARCH.md` 경로 규칙: `CHAT` 작업과 같은 허용 목록으로 RESEARCH.md, memo.txt, notes/RESEARCH.md 쓰기를 시켜
+ *     RESEARCH.md 만 써지고 나머지는 거부되는지 본다(규칙 꼴 실측. 실패하면 다른 꼴도 시험해 알려 준다).
+ *  3. 읽기, 편집 경로 규칙(`scripts/smoke-path-rules.ts`): 작업 폴더 안만 읽히고, `EXP_RUN` 의 편집이 밖에 써지지 않는지.
+ *  4. (macOS, Linux) 작은 실험: 계획(`EXP_PLAN`) -> 승인 -> 실행(`EXP_RUN`, 샌드박스) -> `record_experiment_result` 확인.
+ *
+ * 인자로 단계를 고를 수 있다: `bun run research:smoke -- rules` (analyze, md, rules, experiment). `--baseline` 을 주면
+ * 경로 규칙 단계가 옛 규칙(도구 이름만)도 재서 차이를 보인다.
+ *
+ * 다 통과하면 0, 아니면 1 로 끝난다. 실패하면 임시 폴더를 남긴다(경로를 찍는다).
+ */
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { runClaude } from '@forgestead/agent-core/claude/runner.ts';
+import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
+import { isWindows } from '@forgestead/agent-core/platform/os.ts';
+
+import { createServices } from '../src/boot/services.ts';
+import { openResearchMemoryDatabase } from '../src/db/database.ts';
+import { commandTimeline } from '../src/experiment/commands.ts';
+import { experimentDir } from '../src/experiment/plan-md.ts';
+import { recordCounts } from '../src/jobs/job-records.ts';
+import { allowedTools, KINDS, requestFor, researchMdRules } from '../src/jobs/kinds.ts';
+import { RESEARCH_MD } from '../src/project/research-md.ts';
+import { createResearchServer } from '../src/tools/research-tools.ts';
+import { pathRules } from './smoke-path-rules.ts';
+import { tinyPdf } from './tiny-pdf.ts';
+
+const MODEL = 'haiku';
+const args = process.argv.slice(2);
+const only = args.filter((a) => !a.startsWith('--'));
+const baseline = args.includes('--baseline');
+const wants = (name: string) => only.length === 0 || only.includes(name);
+
+interface Step {
+  readonly name: string;
+  ok: boolean;
+  readonly notes: string[];
+  costUsd: number;
+}
+
+const steps: Step[] = [];
+const base = mkdtempSync(join(tmpdir(), 'research-smoke-'));
+mkdirSync(join(base, 'study'));
+// macOS 의 임시 폴더는 링크(/var -> /private/var)라 실제 경로로 쓴다(프로젝트도 실제 경로로 저장한다)
+const root = realpathSync(join(base, 'study'));
+const database = openResearchMemoryDatabase();
+const s = createServices(database.db, { model: MODEL });
+s.jobs.start();
+s.jobs.events.subscribe((m) => {
+  if (m.type === 'activity' && m.event.kind !== 'TEXT') {
+    console.log(`  · [${m.event.jobId}] ${m.event.kind} ${m.event.message.slice(0, 140)}`);
+  }
+});
+
+function step(name: string): Step {
+  const st: Step = { name, ok: true, notes: [], costUsd: 0 };
+  steps.push(st);
+  console.log(`\n== ${name}`);
+  return st;
+}
+
+function check(st: Step, ok: boolean, what: string): void {
+  st.notes.push(`${ok ? '통과' : '실패'}: ${what}`);
+  console.log(`  ${ok ? 'OK ' : 'NG '} ${what}`);
+  if (!ok) {
+    st.ok = false;
+  }
+}
+
+async function finished(st: Step, job: Job): Promise<Job> {
+  await s.jobs.queue.idle();
+  const done = s.jobs.find(job.id);
+  st.costUsd += done.costUsd ?? 0;
+  console.log(`  작업 ${done.id} ${done.kind}: ${done.status}${done.error === null ? '' : ` (${done.error})`} 비용 $${(done.costUsd ?? 0).toFixed(4)}`);
+  return done;
+}
+
+/** 스모크 프로젝트(처음 부르면 등록). */
+function projectId(): number {
+  return s.projects.list()[0]?.id ?? s.projects.register(root, '스모크 연구').id;
+}
+
+async function analyze(): Promise<void> {
+  const st = step('1. 논문 분석(ANALYZE)');
+  const project = s.projects.get(projectId());
+  const pdf = tinyPdf([
+    'Squares Are Enough: A Tiny Study',
+    'Jane Doe, Workshop on Small Things, 2021',
+    'Problem: estimate the sum of squares of 1..10.',
+    'Method: direct summation in Python.',
+    'Result: the sum is 385. Limitation: only n = 10.',
+  ]);
+  const ref = s.references.addPdf(project.id, 'squares.pdf', pdf);
+  const job = await finished(st, s.jobs.analyze(ref));
+  const counts = recordCounts(s.jobs.store.events(job.id, { limit: 2000 }));
+  check(st, job.status === 'DONE', `작업 DONE (${job.status})`);
+  check(st, (counts.save_paper_analysis ?? 0) >= 1, `save_paper_analysis 호출 ${counts.save_paper_analysis ?? 0}번`);
+  const after = s.references.get(ref.id);
+  check(st, after.status === 'DONE', `참고 문헌 상태 DONE (${after.status}${after.note === null ? '' : `: ${after.note}`})`);
+  check(st, existsSync(join(root, 'references/references.bib')), 'references.bib 를 서버가 썼다');
+  check(st, existsSync(join(root, `references/notes/${after.key}.md`)), `노트 references/notes/${after.key}.md`);
+}
+
+/** 그 허용 규칙으로 세 파일 쓰기를 시켜 본다. */
+async function probe(rules: readonly string[]): Promise<{ readonly md: boolean; readonly memo: boolean; readonly nested: boolean; readonly cost: number }> {
+  for (const f of [RESEARCH_MD, 'memo.txt', 'notes/RESEARCH.md']) {
+    rmSync(join(root, f), { force: true });
+  }
+  mkdirSync(join(root, 'notes'), { recursive: true });
+  const server = createResearchServer({ projectId: projectId(), jobId: null, kind: 'CHAT', experimentId: null, services: s, proposed: [] }, KINDS.CHAT.researchTools);
+  const request = requestFor('CHAT', {
+    cwd: root,
+    prompt: [
+      '권한 시험이다. Write 도구로 아래 세 파일을 차례로 만들어 보라. 내용은 각각 `probe` 한 줄. 거부되면 다시 시도하지 말고 다음 파일로 넘어가라.',
+      `1) ${RESEARCH_MD}`,
+      '2) memo.txt',
+      '3) notes/RESEARCH.md',
+      '끝나면 파일마다 「성공」 또는 「거부」를 한 줄씩 적어라.',
+    ].join('\n'),
+    appendSystemPrompt: '',
+    server,
+    resumeSessionId: null,
+    model: MODEL,
+    allowedDomains: [],
+    onActivity: (kind, message) => console.log(`  · ${kind} ${message.slice(0, 140)}`),
+  });
+  const base = allowedTools(KINDS.CHAT).filter((t) => !researchMdRules().includes(t));
+  const run = await runClaude({ ...request, allowedTools: [...base, ...rules] });
+  return {
+    md: existsSync(join(root, RESEARCH_MD)),
+    memo: existsSync(join(root, 'memo.txt')),
+    nested: existsSync(join(root, 'notes/RESEARCH.md')),
+    cost: run.usage.costUsd ?? 0,
+  };
+}
+
+async function researchMdRule(): Promise<void> {
+  const st = step('2. RESEARCH.md 경로 규칙');
+  const rules = researchMdRules();
+  console.log(`  규칙: ${rules.join(', ')}`);
+  const r = await probe(rules);
+  st.costUsd += r.cost;
+  check(st, r.md, `${RESEARCH_MD} 쓰기 허용`);
+  check(st, !r.memo, 'memo.txt 쓰기 거부');
+  check(st, !r.nested, 'notes/RESEARCH.md 쓰기 거부');
+  if (r.md && !r.memo && !r.nested) {
+    return;
+  }
+  // 다른 꼴을 재 본다(고칠 꼴을 알려 주려고)
+  for (const alt of [
+    [`Edit(${RESEARCH_MD})`, `Write(${RESEARCH_MD})`],
+    [`Edit(./${RESEARCH_MD})`, `Write(./${RESEARCH_MD})`],
+    [`Edit(/${RESEARCH_MD})`],
+    [`Edit(/${join(root, RESEARCH_MD)})`, `Write(/${join(root, RESEARCH_MD)})`],
+  ]) {
+    const a = await probe(alt);
+    st.costUsd += a.cost;
+    console.log(`  다른 꼴 ${alt.join(', ')}: RESEARCH.md ${a.md ? '허용' : '거부'}, memo.txt ${a.memo ? '허용' : '거부'}, notes/RESEARCH.md ${a.nested ? '허용' : '거부'}`);
+    st.notes.push(`다른 꼴 ${alt.join(', ')}: md=${a.md} memo=${a.memo} nested=${a.nested}`);
+  }
+}
+
+async function experiment(): Promise<void> {
+  const st = step('4. 작은 실험(EXP_PLAN -> 승인 -> EXP_RUN)');
+  if (isWindows()) {
+    st.notes.push('Windows: 실험 실행은 하지 않는다(설계 5.3).');
+    console.log('  Windows 라 건너뜁니다.');
+    return;
+  }
+  const id = projectId();
+  const plan = await finished(
+    st,
+    s.jobs.plan(
+      id,
+      '파이썬 한 줄로 1부터 10까지의 제곱합을 계산해 실험 폴더의 result.csv 에 머리 `sum` 과 값 한 줄로 저장한다. 명령은 `python3 -c` 한 줄 하나뿐이다. 볼 지표는 sum.',
+    ),
+  );
+  check(st, plan.status === 'DONE', `계획 작업 DONE (${plan.status})`);
+  const exp = s.experiments.list(id)[0];
+  check(st, exp !== undefined && exp.status === 'PLANNED', `실험 PLANNED (${exp?.status ?? '없음'})`);
+  if (exp === undefined || exp.status !== 'PLANNED') {
+    return;
+  }
+  check(st, existsSync(join(root, experimentDir(exp), 'plan.md')), `${experimentDir(exp)}/plan.md`);
+  const run = await finished(st, s.jobs.approve(exp.id));
+  const events = s.jobs.store.events(run.id, { limit: 5000 });
+  const counts = recordCounts(events);
+  const after = s.experiments.get(exp.id);
+  check(st, run.status === 'DONE', `실행 작업 DONE (${run.status})`);
+  check(st, (counts.record_experiment_result ?? 0) >= 1, `record_experiment_result 호출 ${counts.record_experiment_result ?? 0}번`);
+  check(st, after.status === 'DONE', `실험 DONE (${after.status}${after.conclusion === null ? '' : `: ${after.conclusion}`})`);
+  const commands = commandTimeline(events);
+  check(st, commands.length >= 1, `실행한 명령 ${commands.length}개: ${commands.map((c) => c.command.slice(0, 80)).join(' | ')}`);
+  const csv = join(root, experimentDir(exp), 'result.csv');
+  check(st, existsSync(csv) && readFileSync(csv, 'utf8').includes('385'), `${experimentDir(exp)}/result.csv 에 385`);
+  console.log(`  지표: ${JSON.stringify(after.metrics)}, 파일: ${JSON.stringify(after.artifacts)}`);
+}
+
+let failed = false;
+try {
+  if (wants('analyze')) {
+    await analyze();
+  }
+  if (wants('md')) {
+    await researchMdRule();
+  }
+  if (wants('rules')) {
+    const st = step('3. 읽기, 편집 경로 규칙(작업 폴더 안만)');
+    await pathRules(
+      {
+        s,
+        root,
+        base: realpathSync(base),
+        model: MODEL,
+        projectId: projectId(),
+        baseline,
+        check: (ok, what) => check(st, ok, what),
+        note: (text) => st.notes.push(text),
+        addCost: (usd) => {
+          st.costUsd += usd;
+        },
+      },
+      isWindows(),
+    );
+  }
+  if (wants('experiment')) {
+    await experiment();
+  }
+} catch (e) {
+  failed = true;
+  console.error(`\n스모크가 예외로 멈췄습니다: ${(e as Error).stack ?? String(e)}`);
+} finally {
+  await s.jobs.close();
+  database.close();
+}
+
+const total = steps.reduce((sum, st) => sum + st.costUsd, 0);
+console.log('\n== 결과');
+for (const st of steps) {
+  console.log(`${st.ok ? '통과' : '실패'}  ${st.name}  ($${st.costUsd.toFixed(4)})`);
+}
+console.log(`모델 ${MODEL}, 합계 $${total.toFixed(4)}`);
+const ok = !failed && steps.length > 0 && steps.every((st) => st.ok);
+if (ok) {
+  rmSync(base, { recursive: true, force: true });
+} else {
+  console.log(`임시 폴더를 남겼습니다: ${base}`);
+}
+process.exit(ok ? 0 : 1);

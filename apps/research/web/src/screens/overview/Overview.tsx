@@ -1,0 +1,146 @@
+import { JOB_KINDS } from '@api/research.ts';
+import { useState } from 'react';
+
+import { MetricPanel } from '../../charts/MetricPanel.tsx';
+import { api, errorText } from '../../lib/api.ts';
+import { useFlash } from '../../lib/flash.ts';
+import { navigate } from '../../lib/router.ts';
+import { type RecordKind, useResource } from '../../lib/resource.ts';
+import { app, useActiveOf } from '../../lib/store.ts';
+import { openDialog } from '../../shell/dialogs.ts';
+import { Skeleton } from '../../ui/bits.tsx';
+import { Chart, Doc, Refresh, Target, Warn } from '../../ui/icons.tsx';
+import { toast } from '../../ui/toast.tsx';
+import { FindingsCard } from './Findings.tsx';
+import { StageBar } from './StageBar.tsx';
+import { Tiles } from './Tiles.tsx';
+import { TimelineCard } from './Timeline.tsx';
+import { TodosCard } from './Todos.tsx';
+
+const ALL_RECORDS: readonly RecordKind[] = ['project', 'research-md', 'stage', 'positioning', 'reference', 'candidate', 'comparison', 'experiment', 'finding', 'todo'];
+
+/**
+ * ① 현황: 연구 질문 한 줄과 「개요」, 단계 진행 바, 숫자 타일, 핵심 발견, 다음 할 일, 실험 지표 차트, 최근 활동, 「현황 정리」.
+ * 기록이나 작업이 바뀌면(실시간 알림) 한 장을 다시 읽는다.
+ */
+export function Overview({ projectId }: { readonly projectId: number }) {
+  const ov = useResource(`overview:${projectId}`, (signal) => api.projects.overview(projectId, signal), {
+    projectId,
+    kinds: ALL_RECORDS,
+    jobKinds: JOB_KINDS,
+    delay: 400,
+  });
+  const statusJobs = useActiveOf(projectId, ['STATUS']);
+  const [submitting, setSubmitting] = useState(false);
+  const headFlash = useFlash(['research-md', 'project']);
+  const chartFlash = useFlash(['experiment']);
+
+  const runStatus = async () => {
+    setSubmitting(true);
+    try {
+      await api.submit.status(projectId);
+      void app.loadActive();
+      toast('현황 정리를 접수했습니다. Claude 가 기록을 훑고 단계, 할 일, 발견을 정리합니다.', 'ok');
+    } catch (e) {
+      toast(errorText(e), 'err');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (ov.data === null) {
+    return (
+      <div className="wrap">
+        {ov.error === null ? (
+          <div className="card">
+            <Skeleton lines={4} />
+          </div>
+        ) : (
+          <div className="callout err" role="alert">
+            <span className="ic">
+              <Warn />
+            </span>
+            <span>
+              현황을 읽지 못했습니다: {ov.error}{' '}
+              <button type="button" className="btn xs" onClick={ov.reload}>
+                다시 읽기
+              </button>
+            </span>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const d = ov.data;
+  const statusBusy = statusJobs.length > 0;
+  return (
+    <div className="wrap ov">
+      <section className={`card ov-head${headFlash ? ' flash' : ''}`} aria-label="연구 질문">
+        <div className="ov-q">
+          <div className="ov-ql">
+            <Target size={13} /> 연구 질문
+          </div>
+          {d.project.question === null ? (
+            <p className="ov-noq">
+              아직 연구 질문이 없습니다. 「개요」에서 RESEARCH.md 에 <b>## 연구 질문</b> 절을 적거나 Claude 에게 초안을 맡기세요.
+            </p>
+          ) : (
+            <h1 className="ov-question">{d.project.question}</h1>
+          )}
+        </div>
+        <div className="ov-actions">
+          <button type="button" className="btn" onClick={() => openDialog('research-md')} aria-label="연구 개요(RESEARCH.md) 보기·고치기">
+            <Doc size={14} /> 개요
+          </button>
+          <button
+            type="button"
+            className="btn primary"
+            onClick={() => void runStatus()}
+            disabled={submitting || statusBusy || d.project.missing}
+            title={
+              d.project.missing
+                ? '프로젝트 폴더를 찾을 수 없어 Claude 작업을 접수하지 않습니다'
+                : 'Claude 가 지금까지의 기록을 훑고 단계, 다음 할 일, 발견을 정리합니다'
+            }
+          >
+            {statusBusy || submitting ? <span className="spin" aria-hidden="true" /> : <Refresh size={14} />}
+            {statusBusy ? (statusJobs.some((j) => j.status === 'RUNNING') ? '현황 정리 중…' : '현황 정리 대기 중') : '현황 정리'}
+          </button>
+        </div>
+      </section>
+
+      <StageBar project={d.project} />
+      <Tiles counts={d.counts} />
+
+      <div className="ov-grid">
+        <div className="col">
+          <FindingsCard projectId={projectId} findings={d.findings} total={d.counts.findings} />
+          <section className={`card${chartFlash ? ' flash' : ''}`} aria-labelledby="ov-metric-h">
+            <h2 className="card-h" id="ov-metric-h">
+              <span className="ic">
+                <Chart size={14} />
+              </span>
+              실험 지표
+              <span className="sp" />
+              <button type="button" className="btn xs ghost" onClick={() => navigate('/experiments')}>
+                실험 보기
+              </button>
+            </h2>
+            <MetricPanel
+              projectId={projectId}
+              experiments={d.metrics.experiments}
+              names={d.metrics.names}
+              onPick={(id) => navigate(`/experiments?id=${id}`)}
+              emptyHint="「실험」 탭에서 새 실험을 계획하고 승인해 실행하면, 기록된 지표를 실험끼리 비교해 그립니다."
+            />
+          </section>
+        </div>
+        <div className="col">
+          <TodosCard projectId={projectId} todos={d.todos} onChange={ov.mutate} />
+          <TimelineCard timeline={d.timeline} />
+        </div>
+      </div>
+    </div>
+  );
+}

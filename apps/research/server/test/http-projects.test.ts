@@ -1,0 +1,142 @@
+import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import type { OverviewView, ProjectView, ResearchMdView, SystemView, TodoView } from '../src/api/views.ts';
+import { type HttpRig, httpRig } from './support/http.ts';
+
+let rig: HttpRig;
+beforeEach(() => {
+  rig = httpRig();
+});
+afterEach(() => rig.close());
+
+test('등록: 실제 경로로, 같은 폴더 거부, 없는 폴더와 파일 거부, 폴더가 없어지면 missing', async () => {
+  const dir = rig.folder();
+  const created = await rig.json<{ project: ProjectView; job: null }>('POST', '/api/projects', { path: dir }, 201);
+  expect(created.project).toMatchObject({ name: 'study', root: realpathSync(dir), stage: 'TOPIC', missing: false });
+  expect(created.job).toBeNull();
+  expect(created.project.allowedDomains).toContain('pypi.org');
+
+  const again = await rig.call('POST', '/api/projects', { path: `${dir}/` });
+  expect(again.status).toBe(400);
+  expect(((await again.json()) as { error: string }).error).toContain('이미 등록');
+  expect((await rig.call('POST', '/api/projects', { path: join(dir, 'none') })).status).toBe(400);
+  writeFileSync(join(dir, 'f.txt'), 'x');
+  expect((await rig.call('POST', '/api/projects', { path: join(dir, 'f.txt') })).status).toBe(400);
+  expect((await rig.call('POST', '/api/projects', { path: 'relative/dir' })).status).toBe(400);
+  expect((await rig.call('POST', '/api/projects', {})).status).toBe(400);
+
+  rmSync(dir, { recursive: true });
+  const list = await rig.json<ProjectView[]>('GET', '/api/projects');
+  expect(list.map((p) => p.missing)).toEqual([true]);
+});
+
+test('등록하며 개요 초안을 고르면 OVERVIEW 작업을 접수하고, 끝나면 질문 한 줄을 다시 뽑는다', async () => {
+  const dir = rig.folder();
+  rig.respond((req) => {
+    writeFileSync(join(req.cwd, 'RESEARCH.md'), '# 연구\n\n## 연구 질문\n작은 모델로 긴 문맥을 다룰 수 있는가\n');
+  });
+  const created = await rig.json<{ project: ProjectView; job: { kind: string } }>('POST', '/api/projects', { path: dir, name: '긴 문맥', overview: true }, 201);
+  expect(created.job.kind).toBe('OVERVIEW');
+  await rig.idle();
+  const overview = await rig.json<OverviewView>('GET', `/api/projects/${created.project.id}/overview`);
+  expect(overview.project.question).toBe('작은 모델로 긴 문맥을 다룰 수 있는가');
+  expect(overview.timeline.map((t) => [t.kind, t.status])).toEqual([['OVERVIEW', 'DONE']]);
+});
+
+test('이름과 허용 도메인 고치기, 잘못된 도메인 거부, 등록 지우기', async () => {
+  const p = await rig.project();
+  const renamed = await rig.json<ProjectView>('PATCH', `/api/projects/${p.id}`, { name: '새 이름', allowedDomains: ['Example.org', 'example.org', 'pypi.org'] }, 200);
+  expect(renamed).toMatchObject({ name: '새 이름', allowedDomains: ['example.org', 'pypi.org'] });
+  const bad = await rig.call('PATCH', `/api/projects/${p.id}`, { allowedDomains: ['http://x.org'] });
+  expect(bad.status).toBe(400);
+  await rig.json('DELETE', `/api/projects/${p.id}`, undefined, 200);
+  expect(await rig.json<unknown[]>('GET', '/api/projects')).toEqual([]);
+  expect((await rig.call('GET', `/api/projects/${p.id}/overview`)).status).toBe(404);
+});
+
+test('RESEARCH.md 보기와 고치기: 질문 한 줄을 다시 뽑는다', async () => {
+  const p = await rig.project();
+  expect(await rig.json<ResearchMdView>('GET', `/api/projects/${p.id}/research-md`)).toEqual({ exists: false, text: '' });
+  const saved = await rig.json<ResearchMdView>('PUT', `/api/projects/${p.id}/research-md`, { text: '## Question\nDoes X help Y?' }, 200);
+  expect(saved).toEqual({ exists: true, text: '## Question\nDoes X help Y?\n' });
+  const list = await rig.json<ProjectView[]>('GET', '/api/projects');
+  expect(list[0]?.question).toBe('Does X help Y?');
+});
+
+test('단계 바꾸기와 잘못된 단계', async () => {
+  const p = await rig.project();
+  expect((await rig.json<ProjectView>('PUT', `/api/projects/${p.id}/stage`, { stage: 'EXPERIMENT' }, 200)).stage).toBe('EXPERIMENT');
+  expect((await rig.call('PUT', `/api/projects/${p.id}/stage`, { stage: 'DONE' })).status).toBe(400);
+});
+
+test('할 일: 직접 추가, 체크, 지우기, 빈 글 거부. 현황 숫자와 목록에 나온다', async () => {
+  const p = await rig.project();
+  const todo = await rig.json<TodoView>('POST', `/api/projects/${p.id}/todos`, { text: '  관련 연구 3편 더 읽기 ' }, 201);
+  expect(todo).toMatchObject({ text: '관련 연구 3편 더 읽기', done: false, origin: 'USER' });
+  expect((await rig.call('POST', `/api/projects/${p.id}/todos`, { text: ' ' })).status).toBe(400);
+  expect((await rig.call('POST', `/api/projects/${p.id}/todos`, { text: 'x'.repeat(201) })).status).toBe(400);
+  expect((await rig.json<TodoView>('PATCH', `/api/todos/${todo.id}`, { done: true }, 200)).done).toBe(true);
+  expect((await rig.call('PATCH', `/api/todos/${todo.id}`, { done: 'yes' })).status).toBe(400);
+  const overview = await rig.json<OverviewView>('GET', `/api/projects/${p.id}/overview`);
+  expect(overview.todos.map((t) => t.done)).toEqual([true]);
+  await rig.json('DELETE', `/api/todos/${todo.id}`, undefined, 200);
+  expect((await rig.call('DELETE', `/api/todos/${todo.id}`)).status).toBe(404);
+});
+
+test('현황: 숫자 타일, 발견(출처 이름), 지표 시리즈, 활동의 기록 수', async () => {
+  const p = await rig.project();
+  rig.respond(async (_req, tools) => {
+    await tools.call('mcp__research__record_finding', { text: '긴 문맥에서 정확도가 떨어진다', sourceKind: 'CHAT' });
+    await tools.call('mcp__research__add_todo', { text: '기준선 실험' });
+    await tools.call('mcp__research__propose_experiment', { title: 'Base', hypothesis: 'h', steps: ['s'], commands: [], metrics: ['acc'], estimatedMinutes: 3 });
+  });
+  const turn = await rig.json<{ jobId: number }>('POST', `/api/projects/${p.id}/chat`, { message: '정리해 줘' }, 202);
+  await rig.idle();
+  const exp = rig.s.experiments.list(p.id)[0]!;
+  rig.respond(async (_req, tools) => {
+    await tools.call('mcp__research__record_experiment_result', { experimentId: exp.id, status: 'SUCCESS', metrics: [{ name: 'acc', value: 0.81, unit: '%' }, { name: 'loss', value: 0.4 }], artifacts: [], conclusion: '좋다' });
+    await tools.call('mcp__research__record_finding', { text: '기준선이 0.81', sourceKind: 'EXPERIMENT', sourceId: String(exp.id) });
+  });
+  await rig.json('POST', `/api/experiments/${exp.id}/approve`, undefined, 202);
+  await rig.idle();
+  const o = await rig.json<OverviewView>('GET', `/api/projects/${p.id}/overview`);
+  expect(o.counts).toEqual({ referencesDone: 0, referencesTotal: 0, candidatesPending: 0, experimentsDone: 1, experimentsFailed: 0, experimentsActive: 0, findings: 2 });
+  // 화면은 「대화 · 정리해 줘」, 「실험 · 001 Base」처럼 출처 종류를 앞에 붙인다: 이름에는 종류를 다시 넣지 않는다
+  const byText = (text: string) => o.findings.find((x) => x.text === text);
+  expect(byText('긴 문맥에서 정확도가 떨어진다')).toMatchObject({ sourceKind: 'CHAT', sourceId: String(turn.jobId), sourceLabel: '정리해 줘' });
+  expect(byText('기준선이 0.81')).toMatchObject({ sourceKind: 'EXPERIMENT', sourceLabel: '001 Base' });
+  expect(o.metrics.names).toEqual(['acc', 'loss']);
+  expect(o.metrics.experiments).toEqual([{ id: exp.id, no: 1, title: 'Base', status: 'DONE', metrics: [{ name: 'acc', value: 0.81, unit: '%' }, { name: 'loss', value: 0.4, unit: null }] }]);
+  expect(o.timeline.map((t) => [t.kind, t.records])).toEqual([
+    ['EXP_RUN', { record_experiment_result: 1, record_finding: 1 }],
+    ['CHAT', { record_finding: 1, add_todo: 1, propose_experiment: 1 }],
+  ]);
+});
+
+test('시스템: 이름, 버전, 실험 실행 가능 여부(Windows 면 이유)', async () => {
+  expect(await rig.json<SystemView>('GET', '/api/system')).toMatchObject({ name: 'Research Agent', version: '0.1.0', expRunBlocked: null, model: 'haiku' });
+  await rig.close();
+  rig = httpRig({ windows: true });
+  expect((await rig.json<SystemView>('GET', '/api/system')).expRunBlocked).toContain('Windows 에서는 실험을 실행하지 않습니다');
+});
+
+test('접근 보호: 다른 Origin 의 상태 변경과 허용되지 않은 Host 는 403', async () => {
+  const dir = rig.folder();
+  const foreign = await rig.call('POST', '/api/projects', { path: dir }, { origin: 'https://evil.example' });
+  expect(foreign.status).toBe(403);
+  const own = await rig.call('POST', '/api/projects', { path: dir }, { origin: 'http://127.0.0.1:8780' });
+  expect(own.status).toBe(201);
+  expect((await rig.call('GET', '/api/projects', undefined, { host: 'evil.example' })).status).toBe(403);
+});
+
+test('화면 앱: / 와 탭 주소는 index.html, 없는 API 는 JSON 404, 없는 정적 파일은 404', async () => {
+  expect(await (await rig.call('GET', '/')).text()).toContain('Research Agent');
+  expect(await (await rig.call('GET', '/experiments')).text()).toContain('Research Agent');
+  const api = await rig.call('GET', '/api/nothing');
+  expect(api.status).toBe(404);
+  expect(((await api.json()) as { error: string }).error).toContain('없는 API');
+  expect((await rig.call('GET', '/assets/none.js')).status).toBe(404);
+  expect((await rig.call('GET', '/api/projects/abc/overview')).status).toBe(400);
+});

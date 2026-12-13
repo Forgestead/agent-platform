@@ -1,0 +1,282 @@
+/**
+ * API 응답 모양(서버와 화면이 함께 쓴다). 시각은 모두 밀리초 정수(UTC). 이 파일은 같은 폴더의 `research.ts` 만 가져온다.
+ */
+import type {
+  AddedBy,
+  CandidateState,
+  ExperimentPlan,
+  ExperimentStatus,
+  FindingSource,
+  JobKind,
+  MetricValue,
+  PaperAnalysis,
+  Positioning,
+  ReferenceStatus,
+  Relation,
+  Stage,
+  TodoOrigin,
+} from './research.ts';
+
+export type JobStatus = 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED' | 'ABORTED';
+export type EventKind = 'TOOL' | 'TOOL_RESULT' | 'TEXT' | 'ERROR' | 'INFO';
+
+export interface SystemView {
+  readonly name: string;
+  readonly version: string;
+  readonly os: string;
+  /** 이 PC 에서 실험을 실행하지 못하는 이유(Windows). 되면 null. */
+  readonly expRunBlocked: string | null;
+  readonly model: string | null;
+}
+
+export interface ProjectView {
+  readonly id: number;
+  readonly name: string;
+  readonly root: string;
+  readonly stage: Stage;
+  readonly question: string | null;
+  readonly positioning: Positioning | null;
+  readonly missing: boolean;
+  readonly allowedDomains: readonly string[];
+  readonly createdAt: number;
+}
+
+export interface FindingView {
+  readonly id: number;
+  readonly text: string;
+  readonly sourceKind: FindingSource;
+  readonly sourceId: string | null;
+  /** 출처의 이름(논문 제목, 실험 제목, 대화 첫 줄). */
+  readonly sourceLabel: string | null;
+  readonly jobId: number | null;
+  readonly createdAt: number;
+}
+
+export interface TodoView {
+  readonly id: number;
+  readonly text: string;
+  readonly done: boolean;
+  readonly origin: TodoOrigin;
+  readonly createdAt: number;
+}
+
+export interface JobView {
+  readonly id: number;
+  readonly projectId: number | null;
+  readonly kind: JobKind;
+  readonly title: string;
+  /** 작업 대상(분석하는 참고 문헌, 계획·실행하는 실험). 새 실험 계획은 null. */
+  readonly referenceId: number | null;
+  readonly experimentId: number | null;
+  readonly status: JobStatus;
+  readonly error: string | null;
+  /** 마지막 답 글(끝난 작업). */
+  readonly answer: string | null;
+  readonly createdAt: number;
+  readonly startedAt: number | null;
+  readonly finishedAt: number | null;
+  readonly costUsd: number | null;
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+}
+
+export interface JobEventView {
+  readonly id: number;
+  readonly jobId: number;
+  readonly at: number;
+  readonly kind: EventKind;
+  readonly message: string;
+  /** 긴 본문(조회 API 만, 실시간 알림에는 없다). */
+  readonly detail?: string | null;
+}
+
+export interface QueueView {
+  readonly running: number | null;
+  readonly queued: number;
+  readonly pausedUntil: number | null;
+  readonly pauseReason: string | null;
+}
+
+export interface ActiveJobsView {
+  readonly queue: QueueView;
+  readonly jobs: readonly JobView[];
+}
+
+/** 최근 활동 타임라인 한 줄(작업마다). */
+export interface TimelineItem extends JobView {
+  /** 남긴 기록 수(도구 이름 -> 수). */
+  readonly records: Readonly<Record<string, number>>;
+}
+
+export interface MetricSeries {
+  /** 실험에서 잰 지표 이름 전부(많이 나온 것부터). */
+  readonly names: readonly string[];
+  readonly experiments: readonly {
+    readonly id: number;
+    readonly no: number;
+    readonly title: string;
+    readonly status: ExperimentStatus;
+    readonly metrics: readonly MetricValue[];
+  }[];
+}
+
+export interface OverviewView {
+  readonly project: ProjectView;
+  readonly counts: {
+    readonly referencesDone: number;
+    readonly referencesTotal: number;
+    readonly candidatesPending: number;
+    readonly experimentsDone: number;
+    readonly experimentsFailed: number;
+    /** 계획, 승인, 실행 중. */
+    readonly experimentsActive: number;
+    readonly findings: number;
+  };
+  readonly findings: readonly FindingView[];
+  readonly todos: readonly TodoView[];
+  readonly metrics: MetricSeries;
+  readonly timeline: readonly TimelineItem[];
+}
+
+export interface ReferenceView {
+  readonly id: number;
+  readonly key: string;
+  readonly file: string | null;
+  readonly title: string;
+  readonly authors: readonly string[];
+  readonly year: number | null;
+  readonly venue: string | null;
+  readonly url: string | null;
+  readonly analysis: PaperAnalysis | null;
+  readonly status: ReferenceStatus;
+  readonly addedBy: AddedBy;
+  readonly note: string | null;
+  readonly createdAt: number;
+}
+
+export interface ComparisonView {
+  readonly id: number;
+  readonly referenceId: number;
+  readonly referenceKey: string;
+  readonly referenceTitle: string;
+  readonly referenceYear: number | null;
+  readonly relation: Relation;
+  readonly similarities: readonly string[];
+  readonly differences: readonly string[];
+  readonly opportunities: readonly string[];
+  readonly relevance: number;
+  readonly createdAt: number;
+}
+
+export interface ComparisonsView {
+  readonly items: readonly ComparisonView[];
+  readonly positioning: Positioning | null;
+  /** 분석을 마친(비교할 수 있는) 참고 문헌 수. */
+  readonly comparable: number;
+}
+
+export interface CandidateView {
+  readonly id: number;
+  readonly title: string;
+  readonly authors: readonly string[];
+  readonly year: number | null;
+  readonly venue: string | null;
+  readonly url: string;
+  readonly pdfUrl: string | null;
+  readonly summary: string;
+  readonly reason: string;
+  readonly relevance: number;
+  readonly state: CandidateState;
+  readonly referenceId: number | null;
+  readonly createdAt: number;
+}
+
+export interface AcceptView {
+  readonly reference: ReferenceView;
+  readonly linkOnly: boolean;
+  /** 링크만 넣은 원인(머리말 없이). */
+  readonly reason: string | null;
+  /** PDF 는 받아 넣었지만 분석을 접수하지 못한 이유. 서재의 「다시 분석」으로 잇는다. */
+  readonly analyzeError: string | null;
+}
+
+export interface ExperimentView {
+  readonly id: number;
+  readonly no: number;
+  readonly dir: string;
+  readonly title: string;
+  readonly hypothesis: string;
+  readonly plan: ExperimentPlan;
+  readonly status: ExperimentStatus;
+  readonly metrics: readonly MetricValue[];
+  readonly artifacts: readonly string[];
+  readonly conclusion: string | null;
+  readonly runJobId: number | null;
+  readonly createdAt: number;
+  readonly startedAt: number | null;
+  readonly finishedAt: number | null;
+}
+
+export interface CommandView {
+  readonly id: string;
+  readonly command: string;
+  readonly description: string | null;
+  readonly startedAt: number;
+  readonly durationMs: number | null;
+  readonly ok: boolean | null;
+  readonly outputTail: string;
+  readonly moreLines: number;
+}
+
+export interface FileView {
+  readonly path: string;
+  readonly name: string;
+  readonly size: number;
+  readonly kind: 'image' | 'csv' | 'other';
+  readonly modifiedAt: number;
+}
+
+export interface ExperimentDetailView {
+  readonly experiment: ExperimentView;
+  readonly commands: readonly CommandView[];
+  readonly files: readonly FileView[];
+  readonly runJob: JobView | null;
+  /** 이 PC 에서 실행하지 못하는 이유(Windows). */
+  readonly runBlocked: string | null;
+}
+
+export interface CsvView {
+  readonly rows: readonly (readonly string[])[];
+  readonly truncated: boolean;
+}
+
+export interface ChatTurn {
+  readonly jobId: number;
+  readonly message: string;
+  readonly status: JobStatus;
+  readonly answer: string | null;
+  readonly error: string | null;
+  readonly createdAt: number;
+  readonly finishedAt: number | null;
+  readonly records: Readonly<Record<string, number>>;
+  /** 이 답을 낸 세션(바뀌면 화면이 「새 대화」 구분선을 긋는다). */
+  readonly sessionId: string | null;
+}
+
+export interface ResearchMdView {
+  readonly exists: boolean;
+  readonly text: string;
+}
+
+/** 실시간 알림(`/api/events`, SSE). 이벤트 이름이 `type` 이다. */
+export type LiveMessage =
+  | { readonly type: 'job'; readonly job: JobView }
+  | { readonly type: 'activity'; readonly event: JobEventView }
+  | { readonly type: 'queue'; readonly status: QueueView }
+  | {
+      readonly type: 'record';
+      readonly projectId: number;
+      readonly kind: 'project' | 'research-md' | 'stage' | 'positioning' | 'reference' | 'candidate' | 'comparison' | 'experiment' | 'finding' | 'todo';
+      readonly id: number | null;
+      readonly jobId: number | null;
+    };

@@ -1,0 +1,93 @@
+import { z } from 'zod';
+
+import { FINDING_SOURCES, RELATIONS, STAGES } from '../api/research.ts';
+
+/**
+ * 맞춤 도구 9개의 입력 모양(zod). 잘못된 입력은 SDK 가 이유와 함께 오류 결과로 돌려주어 Claude 가 고쳐 다시 부른다.
+ * 설명은 Claude 가 읽는다 — 무엇을 어떤 꼴로 넣는지 짧게 적는다.
+ */
+const line = (what: string, max = 300) => z.string().trim().min(1, `${what}을(를) 비우지 마세요.`).max(max).describe(what);
+const text = (what: string, max = 4000) => z.string().trim().min(1, `${what}을(를) 비우지 마세요.`).max(max).describe(what);
+const lines = (what: string, maxItems = 20) => z.array(z.string().trim().min(1).max(500)).max(maxItems).describe(what);
+const id = (what: string) => z.number().int().positive().describe(what);
+const relevance = z.number().int().min(1).max(5).describe('관련도 1(낮음)~5(높음)');
+const year = z.number().int().min(1800).max(2100).optional().describe('출판 연도');
+
+export const saveAnalysisShape = {
+  referenceId: id('참고 문헌 id(프롬프트의 참고 문헌 목록에 있는 id)'),
+  title: line('논문 제목'),
+  authors: lines('저자 이름 목록', 100),
+  year,
+  venue: z.string().trim().max(300).optional().describe('출처(학회, 저널, arXiv 등)'),
+  problem: text('다루는 문제(1~3문장)'),
+  method: text('방법(1~3문장)'),
+  data: text('쓴 데이터(1~2문장)'),
+  results: text('주요 결과(1~3문장)'),
+  metrics: z
+    .array(z.object({ name: line('지표 이름', 100), value: line('값(단위 포함 가능)', 100) }))
+    .max(30)
+    .describe('결과의 지표 이름과 값 목록. 논문에 수치가 없으면 빈 목록'),
+  limitations: text('한계(1~2문장)'),
+  keywords: lines('키워드 3~8개', 15),
+  bibtex: text('BibTeX 항목 하나(@article{키, ...}). 키는 서버가 맞춘다', 6000),
+};
+
+export const saveComparisonShape = {
+  referenceId: id('비교한 참고 문헌 id'),
+  relation: z.enum(RELATIONS).describe('내 연구와의 관계: SAME_PROBLEM 같은 문제, SAME_METHOD 같은 방법, FOUNDATION 기반 연구, COMPETING 경쟁 연구, BACKGROUND 배경'),
+  similarities: lines('같은 점(짧은 구절 목록)', 10),
+  differences: lines('다른 점(짧은 구절 목록)', 10),
+  opportunities: lines('이 논문에서 보이는 공백이나 기회', 10),
+  relevance,
+};
+
+export const savePositioningShape = {
+  differentiators: lines('내 연구의 차별점(한 줄씩)', 10).min(1),
+  gaps: lines('문헌에 남은 공백(한 줄씩)', 10),
+};
+
+export const addCandidateShape = {
+  title: line('논문 제목'),
+  authors: lines('저자 이름 목록', 100),
+  year,
+  venue: z.string().trim().max(300).optional().describe('출처'),
+  url: z.url({ protocol: /^https?$/ }).describe('논문 페이지 주소(http, https)'),
+  pdfUrl: z.url({ protocol: /^https?$/ }).optional().describe('PDF 를 바로 받을 수 있는 주소. 모르면 빼기'),
+  summary: text('초록 요약(1~2문장)', 1000),
+  reason: text('추천 이유: 내 연구와 어떻게 닿는가(1문장)', 500),
+  relevance,
+};
+
+export const proposeExperimentShape = {
+  title: line('실험 제목(짧게)', 120),
+  hypothesis: text('가설(1~2문장)', 1000),
+  steps: lines('방법 단계', 20).min(1),
+  commands: lines('돌릴 명령(셸 한 줄씩)', 20),
+  metrics: lines('볼 지표 이름', 20),
+  estimatedMinutes: z.number().positive().max(24 * 60).describe('예상 시간(분)'),
+};
+
+export const recordResultShape = {
+  experimentId: id('실험 id'),
+  status: z.enum(['SUCCESS', 'FAILURE']).describe('실험 성공 또는 실패'),
+  metrics: z
+    .array(z.object({ name: line('지표 이름', 100), value: z.number().describe('숫자 값'), unit: z.string().trim().max(30).optional().describe('단위') }))
+    .max(50)
+    .describe('잰 지표(숫자)'),
+  artifacts: z.array(z.string().trim().min(1).max(500)).max(100).describe('만든 파일: 실험 폴더 기준 상대 경로(예: result.csv, fig/loss.png)'),
+  conclusion: text('결론(1~3문장)', 2000),
+};
+
+export const recordFindingShape = {
+  text: line('발견 한 줄'),
+  sourceKind: z.enum(FINDING_SOURCES).describe('출처 종류: PAPER 논문, EXPERIMENT 실험, CHAT 대화'),
+  sourceId: z.string().trim().max(40).optional().describe('출처 id(논문이면 참고 문헌 id, 실험이면 실험 id). 모르면 빼기'),
+};
+
+export const addTodoShape = {
+  text: line('할 일 한 줄', 200),
+};
+
+export const setStageShape = {
+  stage: z.enum(STAGES).describe('연구 단계: TOPIC 주제, LITERATURE 문헌 조사, HYPOTHESIS 가설, DESIGN 설계, EXPERIMENT 실험, ANALYSIS 분석, WRITING 작성'),
+};

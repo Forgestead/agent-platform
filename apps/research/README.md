@@ -1,9 +1,185 @@
-# research-agent
+# Research Agent
 
-대학원 연구에서 반복되는 일(문헌 조사, 논문 읽기, 실험, 결과 정리, 논문 작성)을 에이전트로 자동화하는 플랫폼입니다.
+대학원생의 연구 폴더 하나를 **프로젝트**로 등록해, Claude 가 참고 문헌을 분석하고 내 연구와 비교하고 문헌을 찾아 주고,
+실험을 계획하고 실행해 결과를 남기게 하는 로컬 앱입니다.
 
-## 상태
+원칙은 **글보다 기록**입니다. Claude 는 긴 글 대신 맞춤 도구(`mcp__research__*`)로 구조화된 기록(논문 분석, 비교,
+후보, 실험 결과, 발견, 할 일)을 남기고, 화면은 그 기록을 표, 카드, 차트, 타임라인으로 보여 줍니다.
 
-구상 단계입니다. 아직 코드가 없고, 무엇을 자동화할지는 조직 프로젝트 「연구」 보드에서 정합니다.
+공통 기능(Claude 실행기, 작업 줄, HTTP, DB)은 [agent-core](https://github.com/Forgestead/agent-core) `v0.1.0` 을 씁니다.
 
-공통 기능은 [agent-core](https://github.com/Forgestead/agent-core)를 함께 씁니다.
+## 필요한 것
+
+- [Bun](https://bun.sh) 1.3.14 (`server/.bun-version`)
+- 이 PC 에 설치되어 로그인된 [Claude Code](https://code.claude.com) (`claude` 명령). 구독 로그인이 기본이고,
+  API 키를 쓰려면 OS 환경변수 `ANTHROPIC_API_KEY` 를 둡니다.
+- 실험 실행은 macOS, Linux 에서만 합니다(아래 「권한과 샌드박스」). 실험이 Python 을 쓰면 `python3` 도 필요합니다.
+
+## 실행
+
+```bash
+cd web && bun install && bun run build      # 화면 앱 -> server/static/app
+cd ../server && bun install && bun run dev   # http://127.0.0.1:8780/
+```
+
+- 홈은 `bun run dev` 를 돌린 폴더(`server/`)입니다. 처음 기동하면 `.env` 틀(권한 600), `research-agent.db`,
+  `logs/research-agent.log` 를 만듭니다. `.env` 는 자동으로 읽지 않고(`--no-env-file`) 앱이 직접 읽습니다.
+- 설정은 `.env.example` 과 같습니다: `RESEARCH_AGENT_PORT`(기본 8780), `RESEARCH_AGENT_MODEL`(비우면 Claude Code 기본),
+  `ACCESS_ALLOWED_ORIGINS`, `ACCESS_ALLOWED_HOSTS`. 고친 뒤 다시 시작합니다.
+- 서버는 `127.0.0.1` 에만 붙습니다. 다른 사이트에서 오는 상태 변경 요청과 허용하지 않은 Host 는 403 입니다.
+- 화면 개발 서버: `cd web && bun run dev`(http://127.0.0.1:5173, `/api` 는 8780 으로 넘김). 화면에서 POST 를 보내려면
+  `server/.env` 에 `ACCESS_ALLOWED_ORIGINS=http://127.0.0.1:5173` 을 넣습니다.
+
+## 연구 폴더 규칙
+
+| 경로                                  | 누가 쓰나                    | 내용                                              |
+|---------------------------------------|------------------------------|---------------------------------------------------|
+| `RESEARCH.md`                         | Claude 초안, 사람이 고침     | 연구 개요(질문, 방법, 기여). 비교와 검색의 기준   |
+| `references/*.pdf`                    | 사람(올리기), 서버(후보 추가) | 참고 문헌 PDF                                      |
+| `references/notes/<키>.md`            | 서버(분석 기록에서)          | 논문 노트                                          |
+| `references/references.bib`          | 서버(분석 기록에서)          | BibTeX                                             |
+| `experiments/<번호 3자리>-<이름>/`    | 서버(`plan.md`), Claude(실행) | 실험마다 한 폴더: 계획, 코드, 결과, 그림          |
+
+연구 질문은 `RESEARCH.md` 의 「연구 질문」(또는 `Question`) 제목 아래 첫 줄에서 읽습니다.
+
+서버가 만든 노트와 bib 는 첫 줄이 표식입니다. bib 는 `% 서버가 기록에서 만든 파일입니다. 고쳐도 다음 기록 때 다시
+쓰입니다.`, 노트는 같은 글을 `<!-- … -->` 로 감쌉니다. 서버는 이 표식이 있는 파일만 고치거나 지우고, 사람이 쓴 파일은
+건드리지 않습니다. `references.bib` 가 이미 있고 표식이 없으면(직접 관리하는 bib) 서버는 `references/research-agent.bib`
+에 씁니다. 표식 없는 같은 이름의 노트가 있으면 그 노트는 그대로 둡니다. 서버가 쓰는 곳(`references/`, `notes/`,
+`experiments/`, `RESEARCH.md`, `plan.md`)이 링크면 쓰지 않습니다(폴더 밖을 가리킬 수 있다). 분석을 기록할 때 노트와
+bib 를 못 쓰면 분석은 그대로 두고 서재의 분석 상태 칸과 그 작업의 활동에 이유를 보입니다. 있는 파일은
+같은 폴더의 새 임시 파일에 쓴 뒤 이름을 바꿔 갈아 끼웁니다(하드 링크로 밖 파일이 덮이지 않게).
+
+파일 시스템 맨 위, 홈 폴더 전체와 그것을 품은 폴더, 시스템 폴더, 홈의 설정 폴더(`.ssh`, `Library` 등)는 프로젝트로
+등록하지 않습니다. 프로젝트 폴더가 실험의 쓰기 범위이기 때문입니다. 홈 아래의 연구 폴더는 홈이 어디든(`/root` 포함)
+등록할 수 있습니다.
+
+## 화면
+
+상단바에 프로젝트 고르기(등록, 설정, 「폴더 없음」 표시), 탭 네 개(Alt+1~4), 작업 줄 단추(도는 것, 줄 선 것 수)가
+있습니다. 작업 줄 단추를 누르면 서랍이 열려 도는 작업의 실시간 활동, 줄 선 작업, 중단, 최근 끝난 작업과 실패 이유를
+봅니다. Claude 작업은 한 번에 하나만 돌고 나머지는 줄을 섭니다.
+
+1. **현황**: 연구 질문 한 줄과 「개요」(RESEARCH.md 보기, 고치기), 단계 진행 바(눌러서 바꾸기), 숫자 타일(참고 문헌 분석
+   완료/전체, 검색 후보, 실험 완료/실패/진행, 발견), 핵심 발견 카드(누르면 출처로), 다음 할 일(체크, 직접 추가),
+   실험 지표 차트(지표 하나 골라 실험별 막대, 선, 표), 최근 활동 타임라인(작업마다 한 줄과 남긴 기록 칩), 「현황 정리」.
+2. **문헌**
+   - 서재: 논문마다 한 줄(제목, 연도, 방법, 데이터, 주요 결과, 한계, 분석 상태). 줄을 펼치면 노트, PDF 열기, 다시 분석.
+     PDF 올리기(끌어 놓기 가능, 한 개 100MB 까지)와 「폴더 훑기」(`references/` 에 직접 넣은 PDF 등록).
+   - 내 연구와 비교: 문헌별 관련도 막대, 관계 칩, 같은 점, 다른 점, 공백과 기회 표, 차별점과 공백 카드, 「비교하기」.
+   - 검색: 키워드로 Claude 가 웹에서 찾은 후보 카드(제목, 연도, 출처, 추천 이유, 관련도)와 「추가」, 「무시」.
+     「추가」는 PDF 주소가 있으면 서버가 받아 분석까지 하고, 없거나 받지 못하면 「링크만」으로 넣고 이유를 보입니다.
+3. **실험**: 목록(번호, 제목, 상태, 가설, 주요 지표, 걸린 시간)과 지표 비교 차트, 「새 실험」. 상세는 계획(가설, 단계,
+   돌릴 명령, 볼 지표, 예상 시간), 승인과 피드백(같은 세션으로 재계획), 실행한 명령 타임라인(명령, 성공/실패, 걸린 시간,
+   출력 끝 20줄), 만든 파일 미리보기(그림, CSV 앞 50행, 그 밖은 이름과 크기), 지표 표, 결론.
+4. **대화**: 프로젝트마다 이어지는 Claude 대화. 답 아래 「이번에 남긴 기록」 칩(발견 2, 할 일 1 ...), 실시간 활동 접기,
+   「새 대화」.
+
+빈 상태(프로젝트 없음, 참고 문헌 없음, 실험 없음)와 폴더가 없어진 프로젝트는 안내를 보입니다. 기록이 생기면
+`/api/events`(SSE 하나)로 알려 해당 카드에 잠깐 표시가 납니다. 라이트, 다크 테마가 있습니다.
+
+## Claude 작업과 권한
+
+Claude 가 하는 일은 모두 core 작업 줄의 작업입니다. 작업마다 허용 도구를 최소로 주고, 사용자 설정(`~/.claude`)은
+싣지 않습니다(core 실행기 `settingSources: []`).
+
+| 작업       | 시작                       | 도구                                                    | 권한                      | 상한  | 세션            |
+|------------|----------------------------|---------------------------------------------------------|---------------------------|-------|-----------------|
+| `OVERVIEW` | 등록 때 선택, 「개요」     | 읽기, `RESEARCH.md` 쓰기, `set_stage`, `add_todo`        | `dontAsk`                 | 20분  | 새              |
+| `ANALYZE`  | PDF 를 넣으면 자동         | 읽기, `save_paper_analysis`, `record_finding`            | `dontAsk`                 | 20분  | 새              |
+| `COMPARE`  | 「비교하기」               | 읽기, `save_comparison`, `save_positioning`, `record_finding` | `dontAsk`             | 20분  | 새              |
+| `SEARCH`   | 「검색」                   | 웹 검색, 웹 읽기, 읽기, `add_candidate`                   | `dontAsk`                 | 20분  | 새              |
+| `CHAT`     | 대화 입력                  | 읽기, 웹, `RESEARCH.md` 쓰기, 기록 도구 8개              | `dontAsk`                 | 30분  | 프로젝트마다 하나 |
+| `EXP_PLAN` | 「새 실험」, 피드백        | 읽기, `propose_experiment`                              | `dontAsk`                 | 20분  | 실험마다 하나   |
+| `EXP_RUN`  | 계획 승인                  | 읽기, 편집, 셸, `record_experiment_result`, `record_finding` | `acceptEdits` + 샌드박스 | 2시간 | 실험마다 하나   |
+| `STATUS`   | 「현황 정리」              | 읽기, `set_stage`, `add_todo`, `record_finding`          | `dontAsk`                 | 20분  | 새              |
+
+무응답 상한은 모두 10분입니다. 이어 쓸 세션이 없어졌으면 알리고 새 세션으로 한 번 더 돕니다. 모든 작업의 시스템
+프롬프트에 연구 개요 요약, 참고 문헌 목록, 최근 발견 5개, 열린 할 일을 덧붙이고, 긴 글 대신 기록 도구를 쓰고 답은
+5줄 이내로 하라고 안내합니다. 분석 기록 없이 끝난 분석은 참고 문헌 `FAILED`, 결과 기록 없이 끝난 실행은 실험 `FAILED`,
+중단은 `ABORTED` 로 서버가 맞춥니다.
+
+## 권한과 샌드박스
+
+- **셸은 `EXP_RUN` 에서만 엽니다.** 다른 작업은 `Bash` 를 허용 목록에 두지 않고 금지 목록에도 넣습니다. 그래서 실행한
+  명령은 모두 실험 화면의 「실행한 명령」에 남습니다(그 작업의 `job_event` 에서 Bash 호출과 결과를 도구 id 로 짝짓습니다).
+- **`EXP_RUN` 밖의 파일 쓰기는 `RESEARCH.md` 하나뿐입니다.** `dontAsk` 에 `Edit(/RESEARCH.md)`, `Write(/RESEARCH.md)`
+  만 허용합니다. `/` 로 시작하는 규칙은 작업 폴더(프로젝트 폴더) 기준입니다. `bun run research:smoke` 에서 실측했습니다:
+  `RESEARCH.md` 는 써지고 `memo.txt`, `notes/RESEARCH.md` 는 거부됩니다. 노트, bib, `plan.md` 는 서버가 기록에서 만듭니다.
+- **읽기와 편집은 프로젝트 폴더 안만 허용합니다.** 모든 작업의 `Read`, `Grep`, `Glob` 과 `EXP_RUN` 의 `Edit`, `Write` 를
+  도구 이름이 아니라 `Read(./**)` 꼴의 규칙으로 줍니다. 이름만 주면 폴더 밖 파일이 읽히고(검색, 대화의 웹 도구로 내보낼 수
+  있다) `EXP_RUN` 의 편집이 `../` 나 절대 경로로 폴더 밖에 써지는 것을 실측했습니다. `./**` 와 `/**` 는 같게 동작했습니다.
+- 이 경로 규칙은 설치된 Claude Code 판의 규칙 해석에 기댑니다. Claude Code 2.1.336(RESEARCH.md 규칙)과 2.1.346(읽기,
+  편집 규칙)에서 haiku 로 실측했습니다. Claude Code 를 올리면 `bun run research:smoke -- md rules` 로 다시 재 보세요.
+- **`EXP_RUN` 은 샌드박스에서 돕니다.** SDK `sandbox` 설정으로
+  `{ enabled: true, failIfUnavailable: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
+  network: { allowedDomains }, filesystem: { denyRead } }` 를 넘깁니다.
+  - 쓰기: 샌드박스의 기본 쓰기 범위가 작업 폴더(= 프로젝트 폴더)와 그 아래라 `filesystem.allowWrite` 는 따로 주지
+    않습니다. 편집 도구는 `Edit(./**)`, `Write(./**)` 규칙과 `acceptEdits` 로 프로젝트 폴더 안에서만 허용됩니다.
+  - 읽기: 샌드박스는 기본으로 읽기를 막지 않습니다. 셸이 홈의 비밀을 프로젝트 폴더로 복사하면 대화나 검색이 읽어
+    내보낼 수 있으므로, 홈의 흔한 비밀 자리를 `denyRead` 로 막습니다: `~/.ssh`, `~/.config/gh`, `~/.git-credentials`,
+    `~/.netrc`, `~/.aws`, `~/.claude/.credentials.json`, `~/.npmrc`, `~/.docker/config.json`, `~/.gnupg`, `~/.pypirc`
+    (core 의 비밀 읽기 금지와 같은 자리 + 둘). smoke 에서 임시 폴더를 이 목록에 넣고 셸의 `cat` 이 거부되는 것을
+    실측했습니다(절대 경로, `~/` 꼴 모두. 목록에 없는 밖 폴더는 읽혔습니다).
+  - 네트워크: 프로젝트 설정의 허용 도메인만. 기본값은 `pypi.org`, `files.pythonhosted.org`, `github.com`,
+    `objects.githubusercontent.com`, `huggingface.co`, `cdn-lfs.huggingface.co`, `arxiv.org` 입니다. 비우면 모두 막습니다.
+    `WebSearch`, `WebFetch` 는 `EXP_RUN` 에서 금지합니다.
+  - 샌드박스를 띄울 수 없으면 실행하지 않고 실패합니다(`failIfUnavailable`).
+- **Windows 에서는 실험을 실행하지 않습니다.** 셸을 가둘 샌드박스가 없어서입니다. 승인 단추가 비활성이고 이유를 보이며,
+  API 도 400 으로 거부합니다. 나머지 작업은 Windows 에서도 돕니다.
+- 명령마다 묻는 「확인 후 실행」은 없습니다. 사람은 실행 전에 계획(돌릴 명령 포함)을 보고 승인합니다.
+- 맞춤 도구가 받는 경로(실험 결과 파일)는 실제 경로로 프로젝트 폴더 안인지 확인합니다. 파일 내려주기도 같습니다.
+- 후보 PDF 내려받기는 `http`, `https` 만, DNS 로 푼 주소가 사설, 루프백, 링크 로컬(IPv4 를 품는 IPv6 꼴 포함)이면
+  거부, 리다이렉트 5회(매번 다시 확인), 최대 100MB, `%PDF` 머리, 전체 60초입니다.
+
+### 남은 위험
+
+알고 있지만 이 판에서 막지 않은 것입니다.
+
+- **허용 도메인으로 올리기.** `EXP_RUN` 의 기본 허용 도메인(`github.com`, `huggingface.co`, `pypi.org` 등)은 받기만이
+  아니라 올리기(push, 업로드, 패키지 올리기)도 됩니다. 샌드박스는 도메인만 가리고 방향은 가리지 않습니다. 흔한 자격
+  증명 자리(`~/.ssh`, `~/.config/gh`, `~/.git-credentials`, `~/.pypirc` 등)는 셸이 읽지 못하게 막았지만, 목록에 없는
+  자리(예: `~/.cache/huggingface/token`, 환경 변수, 키체인 밖의 다른 도구 설정)에 자격 증명이 있으면 실험이 그것으로
+  프로젝트 파일을 내보낼 수 있습니다. 필요 없는 도메인은 프로젝트 설정에서 지우세요.
+- **샌드박스 밖의 읽기 금지는 목록에 기댑니다.** `denyRead` 목록에 없는 홈의 파일은 셸이 읽을 수 있고, 프로젝트 폴더로
+  복사하면 다른 작업이 읽습니다. 목록은 macOS 에서만 실측했습니다(Linux 의 bubblewrap 에서는 재지 않았습니다).
+- **쓰기 확인과 열기 사이의 경쟁.** 서버는 쓰기 전에 경로의 디렉터리마다 `lstat` 으로 링크가 아닌지 보지만, 확인한 뒤
+  열기 전에 실험의 셸이 중간 디렉터리를 링크로 바꿔치기하는 경쟁은 막지 못합니다(대상 파일은 `O_NOFOLLOW` 와 이름 바꾸기로
+  따르지 않습니다). 실험이 도는 동안 서버가 그 프로젝트에 쓰는 일(노트, bib, `plan.md`)이 겹칠 때만 생깁니다.
+- **`git push` 금지의 빈틈.** core 의 `Bash(git push:*)` 금지는 명령 앞부분이 `git push` 일 때만 걸립니다.
+  `git -C . push`, `env git push`, 셸 스크립트 안의 push 같은 꼴은 잡지 못합니다. 실제로 막는 것은 샌드박스의 네트워크
+  허용 목록입니다(`github.com` 을 지우면 push 도 막힙니다).
+- **DNS 다시 묶기(rebinding).** 내려받기는 주소를 풀어 확인한 뒤 `fetch` 가 다시 풉니다. 그 사이 DNS 답이 바뀌면 확인한
+  주소와 다른 곳에 닿을 수 있습니다. 리다이렉트마다 다시 확인하지만, 푼 주소에 직접 붙지는 않습니다.
+- **경로 규칙은 Claude Code 판에 기댑니다.** 위의 `Read(./**)`, `Edit(./**)` 해석이 판마다 바뀔 수 있어 smoke 로 다시
+  재야 합니다.
+
+## 개발
+
+```bash
+cd server
+bun run typecheck
+bun run test                        # 메모리 DB 와 core 가짜 실행기로 돈다
+bun test --no-env-file test/http-events.test.ts
+bun run db:generate                 # src/db/schema.ts 를 고친 뒤 마이그레이션 만들기
+bun run research:smoke              # 실제 Claude(haiku). 토큰을 쓰므로 CI 에 없다
+
+cd ../web
+bun run typecheck && bun run test && bun run build
+```
+
+`research:smoke` 는 임시 폴더에서 작은 PDF 분석(`save_paper_analysis`), `RESEARCH.md` 경로 규칙, 읽기와 편집 경로 규칙
+(폴더 안만), macOS, Linux 에서 작은 실험(계획 -> 승인 -> 실행, `record_experiment_result`)을 확인합니다. 단계를 고르려면
+`bun run research:smoke -- rules` 처럼 이름(`analyze`, `md`, `rules`, `experiment`)을 주고, `--baseline` 을 더하면 옛 규칙
+(도구 이름만)과의 차이도 잽니다.
+
+CI(`.github/workflows/ci.yml`, Ubuntu)는 서버 타입 검사와 시험, 화면 타입 검사, 시험, 빌드를 돌립니다.
+
+| 폴더                  | 내용                                                         |
+|-----------------------|--------------------------------------------------------------|
+| `server/src/tools/`   | 맞춤 도구 9개(zod 입력 검사, 실행마다 새 MCP 서버)           |
+| `server/src/jobs/`    | 작업 8종의 표(`kinds.ts`), 처리기, 시스템 프롬프트 덧붙임    |
+| `server/src/http/`    | API 라우트, `/api/events`                                    |
+| `server/src/api/`     | 서버와 화면이 함께 쓰는 응답 타입과 라벨                     |
+| `web/src/`            | 화면 앱(React, Vite)                                          |
+| `docs/plans/`         | 구현 계획                                                     |

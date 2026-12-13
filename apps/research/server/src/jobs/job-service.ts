@@ -1,0 +1,226 @@
+import { JobEvents } from '@forgestead/agent-core/jobs/events.ts';
+import { JobQueue } from '@forgestead/agent-core/jobs/queue.ts';
+import type { Job, JobEventRow } from '@forgestead/agent-core/jobs/schema.ts';
+import { JobStore } from '@forgestead/agent-core/jobs/store.ts';
+import { log } from '@forgestead/agent-core/log.ts';
+import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
+
+import { JOB_KIND_LABELS, JOB_KINDS, type JobKind } from '../api/research.ts';
+import type { ResearchDb } from '../db/database.ts';
+import type { ReferenceRow } from '../db/schema.ts';
+import { ConflictError, NotFoundError } from '../errors.ts';
+import type { ToolServices } from '../tools/research-tools.ts';
+import { Handlers, type JobInputs, type RunFn } from './handlers.ts';
+import { recordCounts } from './job-records.ts';
+
+export interface JobServiceDeps {
+  readonly run: RunFn;
+  readonly model: string | null;
+  readonly now?: () => number;
+}
+
+const MAX_TITLE = 80;
+/** 기록 없이 끝난 작업의 이유(화면에 보인다). */
+export const NO_ANALYSIS = '분석 기록(save_paper_analysis) 없이 끝났습니다. 다시 분석해 보세요.';
+export const NO_RESULT = '결과 기록(record_experiment_result) 없이 끝났습니다.';
+
+/**
+ * Claude 작업 접수와 조회. core 작업 줄(동시 1)에 8종 처리기를 붙이고, 끝난 작업에 맞춰 기록 상태를 맞춘다.
+ * scope 는 프로젝트 id(글).
+ */
+export class JobService {
+  readonly store: JobStore;
+  readonly events: JobEvents;
+  readonly queue: JobQueue;
+  readonly #s: ToolServices;
+
+  constructor(db: ResearchDb, services: ToolServices, deps: JobServiceDeps) {
+    this.#s = services;
+    this.store = new JobStore(db, deps.now);
+    this.events = new JobEvents();
+    this.queue = new JobQueue(this.store, this.events, deps.now === undefined ? {} : { now: deps.now });
+    const handlers = new Handlers({ services, run: deps.run, model: deps.model });
+    for (const kind of JOB_KINDS) {
+      this.queue.handle(kind, (job, ctx) => handlers.handle(job, ctx));
+    }
+    // 끝난 작업(줄 선 채 중단된 것 포함)에 맞춰 참고 문헌과 실험의 상태를 맞춘다
+    this.events.subscribe((m) => {
+      if (m.type === 'job' && (m.job.status === 'DONE' || m.job.status === 'FAILED' || m.job.status === 'ABORTED')) {
+        this.#reconcile(m.job);
+      }
+    });
+  }
+
+  /** 줄을 돌린다(앞 프로세스에서 끊긴 작업은 닫는다). */
+  start(): Job[] {
+    return this.queue.start();
+  }
+
+  close(): Promise<void> {
+    return this.queue.close();
+  }
+
+  overview(projectId: number): Job {
+    this.#s.projects.requireFolder(projectId);
+    return this.#submit('OVERVIEW', projectId, '연구 개요 초안', { projectId });
+  }
+
+  analyze(ref: ReferenceRow): Job {
+    if (ref.file === null) {
+      throw new InputError('PDF 가 없는 참고 문헌(링크만)은 분석할 수 없습니다. PDF 를 올려 주세요.');
+    }
+    const active = this.store.list({ scope: String(ref.projectId), kinds: ['ANALYZE'], statuses: ['QUEUED', 'RUNNING'] });
+    const same = active.find((j) => (j.input as JobInputs['ANALYZE']).referenceId === ref.id);
+    if (same !== undefined) {
+      return same;
+    }
+    this.#s.references.setStatus(ref.id, 'NEW');
+    return this.#submit('ANALYZE', ref.projectId, ref.title, { projectId: ref.projectId, referenceId: ref.id });
+  }
+
+  compare(projectId: number): Job {
+    this.#s.projects.requireFolder(projectId);
+    const done = this.#s.references.list(projectId).filter((r) => r.status === 'DONE');
+    if (done.length === 0) {
+      throw new InputError('분석을 마친 참고 문헌이 없습니다. PDF 를 넣어 분석한 뒤 비교하세요.');
+    }
+    return this.#submit('COMPARE', projectId, `참고 문헌 ${done.length}개`, { projectId });
+  }
+
+  search(projectId: number, keywords: readonly string[]): Job {
+    this.#s.projects.requireFolder(projectId);
+    const clean = [...new Set(keywords.map((k) => k.trim()).filter((k) => k !== ''))];
+    if (clean.length === 0) {
+      throw new InputError('검색 키워드를 하나 이상 넣어 주세요.');
+    }
+    return this.#submit('SEARCH', projectId, clean.join(', '), { projectId, keywords: clean });
+  }
+
+  chat(projectId: number, message: string): Job {
+    this.#s.projects.requireFolder(projectId);
+    const text = message.trim();
+    if (text === '') {
+      throw new InputError('메시지를 적어 주세요.');
+    }
+    return this.#submit('CHAT', projectId, text, { projectId, message: text });
+  }
+
+  /** 새 대화: 다음 대화부터 새 세션. 도는 대화가 있으면 그 세션은 끝나도 저장하지 않는다. */
+  resetChat(projectId: number): void {
+    this.#s.projects.resetChat(projectId);
+  }
+
+  plan(projectId: number, idea: string): Job {
+    this.#s.projects.requireFolder(projectId);
+    const text = idea.trim();
+    if (text === '') {
+      throw new InputError('실험 아이디어를 적어 주세요.');
+    }
+    return this.#submit('EXP_PLAN', projectId, text, { projectId, idea: text });
+  }
+
+  /** 피드백: 같은 세션으로 계획을 다시 접수한다. */
+  replan(experimentId: number, feedback: string): Job {
+    const exp = this.#s.experiments.checkFeedback(experimentId, feedback);
+    return this.#submit('EXP_PLAN', exp.projectId, `실험 ${pad(exp.no)} 재계획: ${feedback.trim()}`, {
+      projectId: exp.projectId,
+      experimentId: exp.id,
+      feedback: feedback.trim(),
+    });
+  }
+
+  /**
+   * 승인: `PLANNED` -> `APPROVED` 뒤 `EXP_RUN` 접수. Windows 에서는 이유와 함께 거부한다(400). 그 실험의 계획 작업
+   * (처음 계획이나 재계획)이 줄에 있거나 도는 중이면 거부한다(409): 승인하면 재계획이 버려지고 옛 계획으로 돌기 때문이다.
+   */
+  approve(experimentId: number): Job {
+    const current = this.#s.experiments.get(experimentId);
+    const planning = this.store
+      .list({ scope: String(current.projectId), kinds: ['EXP_PLAN'], statuses: ['QUEUED', 'RUNNING'] })
+      .some((j) => j.id === current.jobId || (j.input as JobInputs['EXP_PLAN']).experimentId === experimentId);
+    if (planning) {
+      throw new ConflictError('이 실험의 재계획이 아직 끝나지 않았습니다. 새 계획이 나온 뒤 승인하세요.');
+    }
+    const exp = this.#s.experiments.approve(experimentId);
+    const job = this.#submit('EXP_RUN', exp.projectId, `실험 ${pad(exp.no)} 실행: ${exp.title}`, { projectId: exp.projectId, experimentId: exp.id });
+    this.#s.experiments.noteRunJob(exp.id, job.id);
+    return job;
+  }
+
+  status(projectId: number): Job {
+    this.#s.projects.requireFolder(projectId);
+    return this.#submit('STATUS', projectId, '현황 정리', { projectId });
+  }
+
+  abort(jobId: number): boolean {
+    this.find(jobId);
+    return this.queue.abort(jobId);
+  }
+
+  find(jobId: number): Job {
+    const job = this.store.find(jobId);
+    if (job === null) {
+      throw new NotFoundError(`작업 ${jobId} 이 없습니다.`);
+    }
+    return job;
+  }
+
+  list(projectId: number | null, options: { readonly kinds?: readonly JobKind[]; readonly limit?: number } = {}): Job[] {
+    return this.store.list({
+      ...(projectId === null ? {} : { scope: String(projectId) }),
+      ...(options.kinds === undefined ? {} : { kinds: options.kinds }),
+      limit: options.limit ?? 100,
+    });
+  }
+
+  /** 지금 돌거나 줄 선 작업(모든 프로젝트). */
+  active(): Job[] {
+    return this.store.list({ statuses: ['RUNNING', 'QUEUED'], limit: 200 }).reverse();
+  }
+
+  activity(jobId: number, afterId = 0): JobEventRow[] {
+    this.find(jobId);
+    return this.store.events(jobId, { afterId, limit: 2000 });
+  }
+
+  /** 그 작업이 남긴 기록 수(도구 이름 -> 성공한 호출 수). 대화의 「이번에 남긴 기록」 칩. */
+  records(jobId: number): Record<string, number> {
+    return recordCounts(this.store.events(jobId, { limit: 2000 }));
+  }
+
+  #submit<K extends JobKind>(kind: K, projectId: number, title: string, input: JobInputs[K]): Job {
+    const short = title.replace(/\s+/g, ' ').trim();
+    const name = `${JOB_KIND_LABELS[kind]}: ${short.length > MAX_TITLE ? `${short.slice(0, MAX_TITLE - 1)}…` : short}`;
+    return this.queue.submit(kind, String(projectId), name, input);
+  }
+
+  #reconcile(job: Job): void {
+    try {
+      const reason = job.status === 'ABORTED' ? '중단했습니다.' : (job.error ?? null);
+      if (job.kind === 'ANALYZE') {
+        const { referenceId } = job.input as JobInputs['ANALYZE'];
+        const ref = this.#s.references.get(referenceId);
+        if (ref.status === 'NEW' || ref.status === 'ANALYZING') {
+          const why = job.status === 'DONE' ? NO_ANALYSIS : `분석하지 못했습니다: ${reason}`;
+          if (ref.analysis !== null) {
+            // 다시 분석이 실패했다: 앞 분석이 있으면 그것으로 DONE 을 지킨다(비교에서 빠지지 않게)
+            this.#s.references.setStatus(ref.id, 'DONE', `다시 분석하지 못해 앞 분석을 그대로 둡니다. ${why}`);
+          } else {
+            this.#s.references.setStatus(ref.id, 'FAILED', why);
+          }
+        }
+      } else if (job.kind === 'EXP_RUN') {
+        const { experimentId } = job.input as JobInputs['EXP_RUN'];
+        this.#s.experiments.closeRun(experimentId, job.status === 'ABORTED' ? 'ABORTED' : 'FAILED', job.status === 'DONE' ? NO_RESULT : `실행하지 못했습니다: ${reason}`);
+      }
+    } catch (e) {
+      if (!(e instanceof NotFoundError)) {
+        log.warn(`작업 ${job.id} 뒤 기록 상태를 맞추지 못했습니다: ${(e as Error).message}`);
+      }
+    }
+  }
+}
+
+function pad(no: number): string {
+  return String(no).padStart(3, '0');
+}
