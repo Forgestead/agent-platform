@@ -105,10 +105,9 @@ export class JobService {
     return this.#submit('CHAT', projectId, text, { projectId, message: text });
   }
 
-  /** 새 대화: 다음 대화부터 새 세션. */
+  /** 새 대화: 다음 대화부터 새 세션. 도는 대화가 있으면 그 세션은 끝나도 저장하지 않는다. */
   resetChat(projectId: number): void {
-    this.#s.projects.get(projectId);
-    this.#s.projects.setChatSession(projectId, null);
+    this.#s.projects.resetChat(projectId);
   }
 
   plan(projectId: number, idea: string): Job {
@@ -130,10 +129,9 @@ export class JobService {
     });
   }
 
-  /** 승인: `PLANNED` -> `APPROVED` 뒤 `EXP_RUN` 접수. Windows 에서는 이유와 함께 거부한다. */
   /**
-   * 계획 승인 -> `EXP_RUN` 접수. 그 실험의 계획 작업(처음 계획이나 재계획)이 줄에 있거나 도는 중이면 거부한다(409):
-   * 승인하면 재계획이 버려지고 옛 계획으로 돌기 때문이다.
+   * 승인: `PLANNED` -> `APPROVED` 뒤 `EXP_RUN` 접수. Windows 에서는 이유와 함께 거부한다(400). 그 실험의 계획 작업
+   * (처음 계획이나 재계획)이 줄에 있거나 도는 중이면 거부한다(409): 승인하면 재계획이 버려지고 옛 계획으로 돌기 때문이다.
    */
   approve(experimentId: number): Job {
     const current = this.#s.experiments.get(experimentId);

@@ -39,33 +39,40 @@ test('대화는 프로젝트마다 한 세션을 이어 쓰고, 새 대화면 �
   expect(rig.requests[3]?.resumeSessionId).toBeNull();
 });
 
-test('대화가 도는 중에 「새 대화」를 누르면 끝난 뒤에도 옛 세션으로 되돌리지 않는다', async () => {
-  const p = f.project();
-  f.projects.setChatSession(p.id, 'OLD');
-  let release = () => {};
-  const gate = new Promise<void>((resolve) => {
-    release = resolve;
+// 시작 세션이 있을 때(OLD)와 없을 때(null: 새 프로젝트의 첫 글, 「새 대화」 바로 뒤 첫 글) 둘 다
+for (const before of ['OLD', null] as const) {
+  test(`대화가 도는 중에 「새 대화」를 누르면 끝난 뒤에도 그 대화의 세션을 저장하지 않는다(시작 세션 ${before ?? '없음'})`, async () => {
+    const p = f.project();
+    f.projects.setChatSession(p.id, before);
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let started = () => {};
+    const running = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    rig.respond(
+      async (req) => {
+        started();
+        await gate;
+        return { sessionId: req.resumeSessionId ?? 'S1' };
+      },
+      (req) => ({ sessionId: req.resumeSessionId ?? 'S2' }),
+    );
+    rig.jobs.chat(p.id, '긴 질문');
+    await running;
+    rig.jobs.resetChat(p.id);
+    release();
+    await rig.idle();
+    expect(rig.requests[0]?.resumeSessionId).toBe(before);
+    expect(f.projects.get(p.id).chatSessionId).toBeNull();
+    rig.jobs.chat(p.id, '다음 글');
+    await rig.idle();
+    expect(rig.requests[1]?.resumeSessionId).toBeNull();
+    expect(f.projects.get(p.id).chatSessionId).toBe('S2');
   });
-  let started = () => {};
-  const running = new Promise<void>((resolve) => {
-    started = resolve;
-  });
-  rig.respond(async (req) => {
-    started();
-    await gate;
-    return { sessionId: req.resumeSessionId ?? 'NEW' };
-  });
-  rig.jobs.chat(p.id, '긴 질문');
-  await running;
-  rig.jobs.resetChat(p.id);
-  release();
-  await rig.idle();
-  expect(rig.requests[0]?.resumeSessionId).toBe('OLD');
-  expect(f.projects.get(p.id).chatSessionId).toBeNull();
-  rig.jobs.chat(p.id, '다음 글');
-  await rig.idle();
-  expect(rig.requests[1]?.resumeSessionId).toBeNull();
-});
+}
 
 test('이어 쓸 세션이 없어졌으면 알리고 새 세션으로 한 번 더 돈다', async () => {
   const p = f.project();

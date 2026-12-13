@@ -46,6 +46,11 @@ export const project = sqliteTable('project', {
   positioning: text('positioning', { mode: 'json' }).$type<Positioning>(),
   /** 대화(`CHAT`)가 이어 쓰는 세션. */
   chatSessionId: text('chat_session_id'),
+  /**
+   * 「새 대화」 세대: 누를 때마다 1 늘린다. 대화는 시작할 때의 세대와 같을 때만 세션을 저장한다
+   * (시작 세션이 null 이어도 도는 사이 누른 「새 대화」를 가려낼 수 있게).
+   */
+  chatEpoch: integer('chat_epoch').notNull().default(0),
   /** `EXP_RUN` 샌드박스의 허용 도메인. null 이면 기본 목록. */
   allowedDomains: text('allowed_domains', { mode: 'json' }).$type<string[]>(),
   createdAt: created(),

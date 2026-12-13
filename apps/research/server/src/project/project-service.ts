@@ -4,7 +4,7 @@ import { basename, isAbsolute, join } from 'node:path';
 
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { realPath, sameFile } from '@forgestead/agent-core/platform/real-path.ts';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 
 import { DEFAULT_ALLOWED_DOMAINS, type Positioning, STAGES, type Stage } from '../api/research.ts';
 import type { ProjectView } from '../api/views.ts';
@@ -142,14 +142,29 @@ export class ProjectService {
     this.#db.update(project).set({ chatSessionId: sessionId }).where(eq(project.id, id)).run();
   }
 
+  /** 「새 대화」: 세션을 비우고 세대를 하나 늘린다(도는 대화가 끝나도 그 세션을 저장하지 않게). */
+  resetChat(id: number): void {
+    this.get(id);
+    this.#db
+      .update(project)
+      .set({ chatSessionId: null, chatEpoch: sql`${project.chatEpoch} + 1` })
+      .where(eq(project.id, id))
+      .run();
+  }
+
   /**
-   * 대화 세션을 지금 값이 `expected` 일 때만 바꾼다(compare-and-set). 대화가 도는 사이 「새 대화」로 비웠으면 바꾸지 않는다.
+   * 대화 세션을 세대가 `epoch`(대화를 시작할 때의 세대)일 때만 바꾼다. 대화가 도는 사이 「새 대화」를 눌렀으면 세대가
+   * 달라 바꾸지 않는다. 세션 값이 아니라 세대로 보므로 시작 세션이 null 이어도 가려낸다.
    *
    * @returns 바꿨으면 true
    */
-  replaceChatSession(id: number, expected: string | null, sessionId: string): boolean {
-    const same = expected === null ? isNull(project.chatSessionId) : eq(project.chatSessionId, expected);
-    const changed = this.#db.update(project).set({ chatSessionId: sessionId }).where(and(eq(project.id, id), same)).returning({ id: project.id }).all();
+  replaceChatSession(id: number, epoch: number, sessionId: string): boolean {
+    const changed = this.#db
+      .update(project)
+      .set({ chatSessionId: sessionId })
+      .where(and(eq(project.id, id), eq(project.chatEpoch, epoch)))
+      .returning({ id: project.id })
+      .all();
     return changed.length > 0;
   }
 
