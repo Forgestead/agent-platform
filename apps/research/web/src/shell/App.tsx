@@ -18,6 +18,7 @@ import { Toasts } from '../ui/toast.tsx';
 import { openDialog } from './dialogs.ts';
 import { JobDrawer } from './JobDrawer.tsx';
 import { ProjectDialogs } from './ProjectDialogs.tsx';
+import { altShortcutKey } from './shortcuts.ts';
 import { TopBar } from './TopBar.tsx';
 
 export interface ScreenProps {
@@ -31,22 +32,25 @@ const SCREENS: Readonly<Record<TabId, ComponentType<ScreenProps>>> = {
   chat: Chat,
 };
 
-/** 단축키: Alt+1~4 탭, Alt+T 테마, Alt+J 작업 줄. macOS 의 Option+숫자는 다른 글자를 내므로 `code` 로 본다. */
+/**
+ * 단축키: Alt+1~4 탭, Alt+T 테마, Alt+J 작업 줄. macOS 는 Option. 판별은 세 제품 공통 규칙(`altShortcutKey`)으로 하고,
+ * 단축키를 실제로 실행할 때만 기본 동작을 막는다(입력 칸 안에서 Option+글쇠가 글자를 치면 단축키가 아니다).
+ */
 function onKeyDown(e: KeyboardEvent): void {
-  if (!e.altKey || e.ctrlKey || e.metaKey) {
+  const key = altShortcutKey(e);
+  if (key === null) {
     return;
   }
-  const digit = /^Digit([1-9])$/.exec(e.code)?.[1];
-  const tab = digit === undefined ? undefined : TABS.find((t) => t.key === Number(digit));
+  const tab = /^[1-9]$/.test(key) ? TABS.find((t) => t.key === Number(key)) : undefined;
   if (tab !== undefined) {
     if (app.snapshot().projects?.length) {
       e.preventDefault();
       navigate(tab.path);
     }
-  } else if (e.code === 'KeyT') {
+  } else if (key === 't') {
     e.preventDefault();
     toggleTheme();
-  } else if (e.code === 'KeyJ') {
+  } else if (key === 'j') {
     e.preventDefault();
     app.setDrawer(!app.snapshot().drawerOpen);
   }
