@@ -28,6 +28,15 @@ const METRIC_UNIT_CHARS = 12;
 /** 차별점, 공백은 종류마다 앞 몇 줄, 줄마다 몇 자. */
 const MAX_POSITIONING = 8;
 const POSITIONING_CHARS = 200;
+/**
+ * 기록 글 한 줄의 상한(도구 입력 상한과 같다: 실험 제목 120, 논문 제목과 발견 300, 할 일 200). 넘는 글을 자르려는 것이 아니라,
+ * 기록의 줄바꿈이 문맥에 머리 줄(`##`)이나 지시 줄(`- …`)을 새로 만들지 않게 모든 기록 글을 `clip` 으로 한 줄로 접는다.
+ */
+const TITLE_CHARS = 120;
+const REFERENCE_TITLE_CHARS = 300;
+const FINDING_CHARS = 300;
+const TODO_CHARS = 200;
+const PROJECT_NAME_CHARS = 200;
 
 const STATUS_TEXT: Readonly<Record<ReferenceRow['status'], string>> = {
   NEW: '분석 전',
@@ -60,7 +69,7 @@ function metricText(m: MetricValue): string {
  * 다음 계획, 현황 정리, 새 대화가 앞 실험에서 무엇이 나왔는지 알고 시작하게 한다. 지표와 결론은 기록에 있을 때만 싣는다.
  */
 function experimentLines(e: ExperimentRow): string[] {
-  const out = [`- id ${e.id}, ${experimentDir(e)}, ${e.title}: ${e.status}`];
+  const out = [`- id ${e.id}, ${experimentDir(e)}, ${clip(e.title, TITLE_CHARS)}: ${e.status}`];
   const hypothesis = clip(firstLine(e.hypothesis), HYPOTHESIS_CHARS);
   if (hypothesis !== '') {
     out.push(`  - 가설: ${hypothesis}`);
@@ -100,7 +109,7 @@ export function contextPrompt(data: ContextData): string {
   const lines = [
     '# 연구 플랫폼 문맥',
     '',
-    `이 작업은 연구 프로젝트 「${project.name}」의 폴더에서 돈다(지금 단계: ${STAGE_LABELS[project.stage]}).`,
+    `이 작업은 연구 프로젝트 「${clip(project.name, PROJECT_NAME_CHARS)}」의 폴더에서 돈다(지금 단계: ${STAGE_LABELS[project.stage]}).`,
     '폴더 규칙: RESEARCH.md = 연구 개요, references/ = 참고 문헌 PDF, references/notes/<키>.md = 논문 노트(서버가 만든다),',
     'experiments/<번호>-<이름>/ = 실험마다 한 폴더(plan.md 는 서버가 만든다).',
     '',
@@ -120,16 +129,18 @@ export function contextPrompt(data: ContextData): string {
     '',
     `## 참고 문헌 (${data.references.length}개: id, 키, 제목, 분석 여부)`,
     '',
-    ...(refs.length === 0 ? ['(없음)'] : refs.map((r) => `- id ${r.id}, \`${r.key}\`, ${r.title}${r.year === null ? '' : ` (${r.year})`}: ${STATUS_TEXT[r.status]}`)),
+    ...(refs.length === 0
+      ? ['(없음)']
+      : refs.map((r) => `- id ${r.id}, \`${r.key}\`, ${clip(r.title, REFERENCE_TITLE_CHARS)}${r.year === null ? '' : ` (${r.year})`}: ${STATUS_TEXT[r.status]}`)),
     ...(data.references.length > refs.length ? [`- …그 밖 ${data.references.length - refs.length}개`] : []),
     '',
     '## 최근 발견 5개',
     '',
-    ...(data.findings.length === 0 ? ['(없음)'] : data.findings.slice(0, 5).map((f) => `- ${f.text}`)),
+    ...(data.findings.length === 0 ? ['(없음)'] : data.findings.slice(0, 5).map((f) => `- ${clip(f.text, FINDING_CHARS)}`)),
     '',
     '## 열린 할 일',
     '',
-    ...(data.todos.length === 0 ? ['(없음)'] : data.todos.slice(0, MAX_TODOS).map((t) => `- ${t.text}`)),
+    ...(data.todos.length === 0 ? ['(없음)'] : data.todos.slice(0, MAX_TODOS).map((t) => `- ${clip(t.text, TODO_CHARS)}`)),
     '',
     `## 실험 (${data.experiments.length}개, 최근 것부터: id, 폴더, 제목, 상태와 그 가설, 지표, 결론)`,
     '',
