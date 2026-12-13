@@ -36,7 +36,7 @@
 
 ## 상태
 
-초기 모델(0.1.0)입니다. 음성, 영상/이미지 생성, 편집, 업로드는 아직 없습니다. 계획은 조직 프로젝트 「영상」
+초기 모델(0.2.0)입니다. 음성, 영상/이미지 생성, 편집, 업로드는 아직 없습니다. 계획은 조직 프로젝트 「영상」
 보드에 있습니다.
 
 ## 준비
@@ -130,9 +130,9 @@ cd server && bun run demo      # 임시 홈, Claude 자리는 가짜(끝나면 �
 | `ACCESS_ALLOWED_ORIGINS` | 없음 | 루프백 밖에서 상태 변경을 허용할 Origin(쉼표). 화면 개발 서버는 `http://127.0.0.1:5190` |
 | `ACCESS_ALLOWED_HOSTS` | 없음 | 화면과 API 를 받아 줄 추가 호스트 이름 |
 
-- 0.1.0 에서 옮길 때: `server/.env`(와 OS 환경변수)의 `VIDEO_PORT`, `VIDEO_MODEL`, `VIDEO_EFFORT` 를 각각
+- 0.1.0 에서 0.2.0 으로 옮길 때: `server/.env`(와 OS 환경변수)의 `VIDEO_PORT`, `VIDEO_MODEL`, `VIDEO_EFFORT` 를 각각
   `VIDEO_AGENT_PORT`, `VIDEO_AGENT_MODEL`, `VIDEO_AGENT_EFFORT` 로 이름만 바꿉니다. 옛 키는 읽지 않고, 값이 있으면
-  기동 로그에 바꾸라는 경고를 남깁니다.
+  기동 로그에 바꾸라는 경고를 남깁니다. 화면 개발 서버를 쓰면 `ACCESS_ALLOWED_ORIGINS` 의 `:5173` 도 `:5190` 으로 바꿉니다.
 
 ## 개발
 
