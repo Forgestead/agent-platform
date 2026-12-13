@@ -59,10 +59,21 @@ test('save_paper_analysis: notes 가 링크라 노트, bib 를 못 쓰면 분석
   expect(saved.status).toBe('DONE');
   expect(saved.note).toContain('노트와 bib 를 쓰지 못했습니다');
   expect(readdirSync(outside)).toEqual([]);
-  // 링크를 치우고 다시 기록하면 메모가 지워진다
+  // 링크를 치운 뒤 다음에 노트와 bib 를 제대로 쓰면(다른 PDF 를 넣어도) 그 문헌을 다시 분석하지 않아도 메모가 지워진다
   rmSync(join(p.root, 'references/notes'));
-  await callTool(s, { projectId: p.id, jobId: 5, kind: 'ANALYZE' }, 'save_paper_analysis', analysis(ref.id));
-  expect(s.references.get(ref.id).note).toBeNull();
+  f.changes.length = 0;
+  s.references.addPdf(p.id, 'other.pdf', tinyPdf(['y']));
+  expect(s.references.get(ref.id)).toMatchObject({ status: 'DONE', note: null });
+  expect(readFileSync(join(p.root, 'references/notes/resnet.md'), 'utf8')).toContain('잔차 연결');
+  expect(f.changes.some((c) => c.kind === 'reference' && c.id === ref.id)).toBe(true);
+});
+
+test('노트와 bib 를 다시 쓸 때 그 실패 메모만 지우고 다른 메모(다시 분석 실패)는 둔다', () => {
+  const p = f.project();
+  const a = s.references.addPdf(p.id, 'a.pdf', tinyPdf(['x']));
+  s.references.setStatus(a.id, 'DONE', '다시 분석하지 못해 앞 분석을 그대로 둡니다. 시간 초과');
+  s.references.addPdf(p.id, 'b.pdf', tinyPdf(['y']));
+  expect(s.references.get(a.id).note).toBe('다시 분석하지 못해 앞 분석을 그대로 둡니다. 시간 초과');
 });
 
 test('save_paper_analysis: 입력 검사(빈 제목, 빠진 칸, 잘못된 연도)는 이유와 함께 오류', async () => {

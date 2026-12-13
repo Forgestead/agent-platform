@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { log } from '@forgestead/agent-core/log.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, like } from 'drizzle-orm';
 
 import type { AddedBy, PaperAnalysis, ReferenceStatus } from '../api/research.ts';
 import type { ResearchDb } from '../db/database.ts';
@@ -203,6 +203,7 @@ export class ReferenceService {
   /**
    * 노트와 bib 를 기록에 맞춰 다시 쓴다. 폴더에 링크가 끼어 있어 쓰지 못하면 기록은 그대로 두고(분석 기록이 파일 문제로
    * 사라지지 않게) 로그에 남기고 그 이유를 돌려준다. 분석 기록은 이 이유를 참고 문헌 메모와 도구 결과로 화면에 알린다.
+   * 제대로 썼으면 앞서 남긴 그 메모(「노트와 bib 를 쓰지 못했습니다」)를 지운다(다른 메모는 둔다).
    *
    * @returns 쓰지 못했으면 이유, 썼으면 null
    */
@@ -213,14 +214,26 @@ export class ReferenceService {
     }
     try {
       writeBibAndNotes(project.root, this.list(projectId));
-      return null;
     } catch (e) {
-      const why = `노트와 bib 를 쓰지 못했습니다: ${e instanceof Error ? e.message : String(e)}`;
+      const why = `${FILES_FAILED}: ${e instanceof Error ? e.message : String(e)}`;
       log.warn(`${why} (프로젝트 ${projectId})`);
       return why;
     }
+    const cleared = this.#db
+      .update(reference)
+      .set({ note: null })
+      .where(and(eq(reference.projectId, projectId), like(reference.note, `${FILES_FAILED}%`)))
+      .returning({ id: reference.id })
+      .all();
+    for (const { id } of cleared) {
+      this.#events.publish(projectId, 'reference', id);
+    }
+    return null;
   }
 }
+
+/** 노트와 bib 를 쓰지 못했을 때 참고 문헌 메모의 머리(다음에 제대로 쓰면 이 머리의 메모만 지운다). */
+const FILES_FAILED = '노트와 bib 를 쓰지 못했습니다';
 
 /** 키 재료: 첫 저자의 성 + 연도가 있으면 그것, 없으면 파일 이름이나 제목. */
 function keySource(meta: ReferenceMeta, fallback: string): string {
