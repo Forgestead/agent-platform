@@ -1,14 +1,16 @@
-import { STAGE_LABELS, type StageName } from '../api/stage-data.ts';
+import { targetRange } from '../api/limits.ts';
+import { CATEGORY_LABELS, type Category, STAGE_LABELS, type StageName } from '../api/stage-data.ts';
 import type { AssetService } from '../asset/asset-service.ts';
 import type { AssetRow, ProjectRow, QuestionRow, StageOutputRow } from '../db/schema.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import { itemLabel } from '../stage/diff.ts';
-import { stageMarkdown } from '../stage/markdown.ts';
+import { formatSeconds, stageMarkdown } from '../stage/markdown.ts';
 import type { StageService } from '../stage/stage-service.ts';
 
 /**
- * 시스템 프롬프트 덧붙임과 작업 글(설계 6.3). 덧붙임에는 규칙과 함께
+ * 시스템 프롬프트 덧붙임과 작업 글(설계 6.3). 덧붙임에는 규칙과 함께 영상 설정(분류별 지침, 기획이면 목표 길이),
  * 설명 전문, 자료 목록과 분석 요약, 승인된 앞 단계 기록, 답한 질문, 그 단계의 피드백(항목별 코멘트 포함)을 싣는다.
+ * 자료와 설명에 사람이 붙인 코멘트는 그 자료 줄 아래와 그 설명 머리에 싣는다.
  * 단계 세션을 이어 써도 덧붙임은 실행마다 새로 만든다(core: `snapshot: false`).
  */
 
@@ -68,9 +70,33 @@ const RULES = [
   '- 대본의 읽는 시간은 서버가 한국어 초당 7자(공백 제외)로 계산한다.',
 ];
 
+/** 코멘트 줄의 머리. 자료 목록, 설명 전문, 자료 분석 작업 글이 같은 말을 쓴다. */
+const COMMENT_HEAD = '사람의 코멘트';
+const COMMENT_RULE = `- 자료나 설명에 「${COMMENT_HEAD}」가 붙어 있으면 그것을 어떻게 쓸지에 대한 사람의 지시다. 그대로 따른다.`;
+
+/**
+ * 분류별 지침(「영상 설정」 절에 싣는다). 분류를 늘리면 `api/stage-data.ts` 의 `CATEGORIES`, `CATEGORY_LABELS` 와
+ * 여기에 함께 더한다.
+ */
+export const CATEGORY_GUIDES: Readonly<Record<Category, readonly string[]>> = {
+  LECTURE: [
+    '시청자가 배워 가는 강의 영상이다. 기획의 목표는 학습 목표(보고 나면 할 수 있는 것)로 적는다.',
+    '구성은 개념 -> 예시 -> 정리 순서로 짜고, 맺음에서 배운 것을 짧게 정리한다.',
+    '말투는 차분히 가르치는 어조다. 새 용어는 처음 나올 때 풀어 준다.',
+    '새 개념은 한 번에 하나씩, 단계별로 설명한다.',
+  ],
+  TALK: [
+    '청중을 설득하는 발표 영상이다. 기획의 목표는 청중이 받아들일 제안이나 결론으로 적는다.',
+    '구성은 문제 -> 제안 -> 근거 -> 맺음 순서로 짠다.',
+    '핵심 메시지는 적게 잡고, 도입과 근거와 맺음에서 되풀이한다.',
+    '화면은 발표자와 발표 자료(슬라이드)가 중심이다.',
+  ],
+};
+
 export function systemAppend(ctx: PromptContext): string {
-  const parts: string[] = [...RULES, '', `## 프로젝트: ${ctx.project.name}`, ''];
-  parts.push(...briefsBlock(ctx), '', ...materialsBlock(ctx));
+  const commented = [...ctx.materials, ...ctx.briefs.map((b) => b.row)].some((a) => a.comment !== null);
+  const parts: string[] = [...RULES, ...(commented ? [COMMENT_RULE] : []), '', `## 프로젝트: ${ctx.project.name}`, ''];
+  parts.push(...settingsBlock(ctx), ...briefsBlock(ctx), '', ...materialsBlock(ctx));
   for (const row of ctx.upstream) {
     parts.push('', `## 승인된 ${STAGE_LABELS[row.stage]}(${row.version}판)`, '', stageMarkdown(row.stage, row.version, row.data, ctx.assetNames));
   }
@@ -88,7 +114,8 @@ export type PromptJob =
 
 const SAVE_TOOL: Readonly<Record<StageName, string>> = { PLAN: 'save_plan', SCRIPT: 'save_script', SCENES: 'save_scenes' };
 
-export function jobPrompt(_ctx: PromptContext, job: PromptJob): string {
+export function jobPrompt(ctx: PromptContext, job: PromptJob): string {
+  const target = ctx.project.targetSec;
   switch (job.kind) {
     case 'MATERIAL': {
       const a = job.asset;
@@ -100,12 +127,14 @@ export function jobPrompt(_ctx: PromptContext, job: PromptJob): string {
         `자료 #${a.id} \`materials/${a.file}\`(${typeLabel(a)})를 분석하라. ${read}`,
         `영상 기획에 쓸 요약, 핵심 포인트, 쓸 만한 곳(쪽/슬라이드 번호와 메모)을 save_material_notes(assetId: ${a.id})로 한 번 기록하라.`,
         '설명(시스템 프롬프트)을 보고 이 영상에 쓸모 있는 것을 고른다.',
+        ...(a.comment === null ? [] : [`이 자료에 붙은 ${COMMENT_HEAD}: ${a.comment}`]),
       ].join('\n');
     }
     case 'PLAN':
       return [
         '설명과 자료 분석(시스템 프롬프트)을 바탕으로 영상 기획을 짜서 save_plan 으로 기록하라.',
         '필요하면 자료 원문을 Read 로 확인하고, 사실 확인이 필요하면 웹 검색을 써도 된다.',
+        ...(target === null ? [] : [targetLine(target)]),
         '구성마다 쓸 자료(자료 id 와 쪽/슬라이드 번호)를 이어라. 구성의 초를 합하면 목표 길이가 되게 하라.',
         '모호한 것은 ask_question 으로 남기되, 기획은 가정으로 끝까지 저장하라.',
       ].join('\n');
@@ -124,8 +153,28 @@ export function jobPrompt(_ctx: PromptContext, job: PromptJob): string {
       return [
         `${STAGE_LABELS[job.stage]} ${job.version}판에 대한 피드백(시스템 프롬프트의 「이번 피드백」)을 반영해 고친 새 판을 ${SAVE_TOOL[job.stage]} 로 기록하라.`,
         '피드백이 닿지 않은 항목은 그대로 두고, 같은 구성은 같은 id 를 쓴다.',
+        ...(job.stage === 'PLAN' && target !== null ? [targetLine(target)] : []),
       ].join('\n');
   }
+}
+
+/** 목표 길이 한 줄. `save_plan` 의 검사(`api/limits.ts` 의 `targetRange`)와 같은 범위를 적는다. */
+function targetLine(targetSec: number): string {
+  const { min, max } = targetRange(targetSec);
+  return `목표 길이는 ${formatSeconds(targetSec)}(${targetSec}초)이다. save_plan 의 durationSec 는 ${min}~${max}초 안이어야 한다.`;
+}
+
+/** 「영상 설정」: 분류와 그 지침(모든 작업), 목표 길이(기획 작업만 — 대본과 장면의 길이는 승인된 기획이 정한다). */
+function settingsBlock(ctx: PromptContext): string[] {
+  const { category, targetSec } = ctx.project;
+  const lines: string[] = [];
+  if (category !== null) {
+    lines.push(`- 분류: ${CATEGORY_LABELS[category]}`, ...CATEGORY_GUIDES[category].map((g) => `  - ${g}`));
+  }
+  if (ctx.stage === 'PLAN' && targetSec !== null) {
+    lines.push(`- ${targetLine(targetSec)}`);
+  }
+  return lines.length === 0 ? [] : ['## 영상 설정', '', ...lines, ''];
 }
 
 function briefsBlock(ctx: PromptContext): string[] {
@@ -137,6 +186,9 @@ function briefsBlock(ctx: PromptContext): string[] {
   for (const { row, text } of ctx.briefs) {
     const path = `briefs/${row.file}`;
     out.push(`### ${path}`, '');
+    if (row.comment !== null) {
+      out.push(`${COMMENT_HEAD}: ${row.comment}`, '');
+    }
     if (room <= 0) {
       out.push(`(설명이 길어 싣지 않았다. ${path} 를 Read 로 읽어라.)`, '');
       continue;
@@ -160,6 +212,9 @@ function materialsBlock(ctx: PromptContext): string[] {
   for (const a of ctx.materials) {
     const extracted = a.extractedFile === null ? '' : `, 뽑은 글 \`${a.extractedFile}\``;
     out.push(`- 자료 #${a.id} \`materials/${a.file}\` (${typeLabel(a)}${extracted}): ${statusLabel(a)}`);
+    if (a.comment !== null) {
+      out.push(`  - ${COMMENT_HEAD}: ${a.comment}`);
+    }
     if (a.analysis !== null) {
       out.push(`  - 요약: ${a.analysis.summary.replace(/\s*\n\s*/g, ' ')}`, `  - 핵심: ${a.analysis.keyPoints.join(' / ')}`);
       if (a.analysis.usefulSpots.length > 0) {
