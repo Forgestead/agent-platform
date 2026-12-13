@@ -16,9 +16,8 @@ const TAB_ICONS: Readonly<Record<TabId, () => ReactNode>> = {
   chat: () => <Chat />,
 };
 
-/** 상단바: 앱 이름, 프로젝트 고르기, 탭 네 개, 연결 상태, 작업 줄 단추, 테마. 단축키는 App 이 받는다. */
+/** 상단바: 앱 이름, 프로젝트 고르기, 탭 네 개, 연결 상태, 버전, 작업 줄 단추, 테마. 단축키는 App 이 받는다. */
 export function TopBar({ active, hasProject }: { readonly active: TabId; readonly hasProject: boolean }) {
-  const version = useApp((s) => s.system?.version ?? '');
   return (
     <header className="top">
       <AppLink href="/" className="brand" title="Research Agent: 현황으로">
@@ -27,7 +26,7 @@ export function TopBar({ active, hasProject }: { readonly active: TabId; readonl
         </span>
         <span className="brand-t">
           <span className="t">Research Agent</span>
-          <span className="s">{version === '' ? '연구 자동화' : `v${version}`}</span>
+          <span className="s">연구 자동화</span>
         </span>
       </AppLink>
       <ProjectPicker />
@@ -59,10 +58,25 @@ export function TopBar({ active, hasProject }: { readonly active: TabId; readonl
       ) : null}
       <div className="right">
         <LiveChip />
+        <Version />
         <QueueButton />
         <ThemeButton />
       </div>
     </header>
+  );
+}
+
+/** 버전(dev, video 와 같은 자리: 상단 오른쪽). 상태 API 를 읽기 전에는 비운다. */
+function Version() {
+  const system = useApp((s) => s.system);
+  if (system === null) {
+    return null;
+  }
+  const model = system.model ?? 'Claude Code 기본 모델';
+  return (
+    <span className="ver" title={`Research Agent ${system.version}, 모델: ${model}`}>
+      v{system.version}
+    </span>
   );
 }
 
