@@ -136,7 +136,7 @@ export function createVideoServer(ctx: ToolContext, names: readonly VideoToolNam
           // 이 판을 만들 때의 설정은 서버가 찍는다(Claude 입력에는 없다)
           const plan: PlanData = { ...args, madeWith: ctx.settings };
           const row = ctx.stages.save(ctx.projectId, 'PLAN', ctx.jobId, plan);
-          return `기획 ${row.version}판을 저장했습니다(구성 ${plan.sections.length}개, 합계 ${formatSeconds(total)} / 목표 ${formatSeconds(plan.durationSec)}).`;
+          return `기획 ${row.version}판을 저장했습니다(구성 ${plan.sections.length}개, 합계 ${formatSeconds(total)} / 길이 ${formatSeconds(plan.durationSec)}).`;
         }),
     ),
     save_script: tool(

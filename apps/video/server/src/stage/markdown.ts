@@ -72,7 +72,7 @@ function planMarkdown(head: string, plan: PlanData, assets: AssetNames, withSett
       (s, i) => `| ${i + 1} | ${cell(s.name)} (${s.id}) | ${s.seconds} | ${cell(s.summary)} | ${cell(refs(s.materials, assets))} |`,
     ),
     '',
-    `구성 합계 ${formatSeconds(total)} / 목표 ${formatSeconds(plan.durationSec)}`,
+    `구성 합계 ${formatSeconds(total)} / 길이 ${formatSeconds(plan.durationSec)}`,
   );
 }
 
