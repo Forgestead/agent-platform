@@ -3,14 +3,14 @@ import type { JobContext, JobQueue } from '@forgestead/agent-core/jobs/queue.ts'
 import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 import type { JobStore } from '@forgestead/agent-core/jobs/store.ts';
 
-import { type JobKind, STAGE_LABELS, type StageName } from '../api/stage-data.ts';
+import { type JobKind, type ProjectSettings, STAGE_LABELS, type StageName } from '../api/stage-data.ts';
 import { type AssetService, NO_NOTES_MESSAGE } from '../asset/asset-service.ts';
 import type { RunClaude } from '../boot/services.ts';
 import type { AppConfig } from '../config/config.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import type { StageJobInput, StageService } from '../stage/stage-service.ts';
 import { createVideoServer } from '../tools/video-tools.ts';
-import { type PromptJob, buildContext, jobPrompt, systemAppend } from './prompt.ts';
+import { type PromptContext, type PromptJob, buildContext, jobPrompt, systemAppend } from './prompt.ts';
 import { type JobSpec, buildRequest, specFor, stageSessionOf } from './requests.ts';
 
 export interface HandlerDeps {
@@ -42,6 +42,7 @@ async function materialJob(deps: HandlerDeps, job: Job, ctx: JobContext): Promis
   const run = await runOnce(deps, job, ctx, spec, {
     stage: null,
     assetId: row.id,
+    settings: settingsOf(context),
     prompt: jobPrompt(context, { kind: 'MATERIAL', asset: row }),
     append: systemAppend(context),
     resume: null,
@@ -66,7 +67,15 @@ async function stageJob(deps: HandlerDeps, job: Job, ctx: JobContext): Promise<u
       : { kind: job.kind as 'PLAN' | 'SCRIPT' | 'SCENES' };
   // 이 작업에서 물은(돌려받은 열린) 질문. 세션이 없어 한 번 더 돌아도 함께 센다
   const asked = new Set<number>();
-  const parts = { stage, assetId: null, asked, prompt: jobPrompt(context, promptJob), append: systemAppend(context) };
+  // 프롬프트와 저장 검사는 같은 설정(작업을 시작할 때의 분류와 목표 길이)을 쓴다
+  const parts = {
+    stage,
+    assetId: null,
+    asked,
+    settings: settingsOf(context),
+    prompt: jobPrompt(context, promptJob),
+    append: systemAppend(context),
+  };
   const resume = stageSessionOf(deps.jobs, projectId, job.id);
   let run: ClaudeRunResult;
   try {
@@ -91,9 +100,14 @@ async function stageJob(deps: HandlerDeps, job: Job, ctx: JobContext): Promise<u
   throw new Error(`Claude 가 ${spec.tools[0]} 로 ${STAGE_LABELS[stage]}을 남기지 않고 끝났습니다.`);
 }
 
+function settingsOf(context: PromptContext): ProjectSettings {
+  return { category: context.project.category, targetSec: context.project.targetSec };
+}
+
 interface RunParts {
   readonly stage: StageName | null;
   readonly assetId: number | null;
+  readonly settings: ProjectSettings;
   readonly asked?: Set<number>;
   readonly prompt: string;
   readonly append: string;
@@ -104,7 +118,16 @@ interface RunParts {
 function runOnce(deps: HandlerDeps, job: Job, ctx: JobContext, spec: JobSpec, parts: RunParts): Promise<ClaudeRunResult> {
   const projectId = Number(job.scope);
   const server = createVideoServer(
-    { projectId, jobId: job.id, stage: parts.stage, assetId: parts.assetId, assets: deps.assets, stages: deps.stages, asked: parts.asked },
+    {
+      projectId,
+      jobId: job.id,
+      stage: parts.stage,
+      assetId: parts.assetId,
+      settings: parts.settings,
+      assets: deps.assets,
+      stages: deps.stages,
+      asked: parts.asked,
+    },
     spec.tools,
   );
   return deps.runClaude(

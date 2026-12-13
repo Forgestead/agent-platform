@@ -1,6 +1,8 @@
 import {
+  CATEGORY_LABELS,
   type PageRef,
   type PlanData,
+  type ProjectSettings,
   SHOT_LABELS,
   STAGE_LABELS,
   type ScenesData,
@@ -45,6 +47,7 @@ function planMarkdown(head: string, plan: PlanData, assets: AssetNames): string 
     `- 목표: ${plan.goal}`,
     `- 길이: ${formatSeconds(plan.durationSec)}`,
     `- 말투: ${plan.tone}`,
+    ...(plan.madeWith === undefined ? [] : [`- 만들 때 설정: ${settingsText(plan.madeWith)}`]),
     '',
     '## 핵심 메시지',
     '',
@@ -60,6 +63,13 @@ function planMarkdown(head: string, plan: PlanData, assets: AssetNames): string 
     '',
     `구성 합계 ${formatSeconds(total)} / 목표 ${formatSeconds(plan.durationSec)}`,
   );
+}
+
+/** 그 판을 만들 때의 프로젝트 설정 한 줄(「분류 발표, 목표 길이 10분」). */
+function settingsText(s: ProjectSettings): string {
+  const category = s.category === null ? '분류 없음' : `분류 ${CATEGORY_LABELS[s.category]}`;
+  const target = s.targetSec === null ? '목표 길이는 Claude 가 정함' : `목표 길이 ${formatSeconds(s.targetSec)}`;
+  return `${category}, ${target}`;
 }
 
 function scriptMarkdown(head: string, script: ScriptData): string {
