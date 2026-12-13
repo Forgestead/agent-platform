@@ -50,11 +50,21 @@ cd web && bun run typecheck && bun run test && bun run build
   (`CHAT_RUN_WINDOWS_REASON`, 처리기와 `JobService.chat` 둘 다).
 - 파일을 고치는 작업은 `CHAT_RUN`, `CHAT`(`acceptEdits`)과 `EXP_RUN` 이다. `OVERVIEW` 는 `Edit(/RESEARCH.md)`,
   `Write(/RESEARCH.md)` 만 쓴다(`/` 는 작업 폴더 기준, smoke 실측). 나머지는 읽기만 한다.
-- `CHAT_RUN`, `CHAT` 은 `APP_MANAGED_EDITS`(`Edit(/references/**)`, `Edit(/experiments/**)`)를 금지 목록에 둔다.
-  Claude Code 는 이 `Edit` 금지를 셸 명령의 쓰기에도 적용한다(smoke `chatrun` 실측). 노트, bib,
-  `plan.md`, 실험 결과는 서버가 기록과 짝을 맞춰 쓴다. 쓰기 금지는 `Edit(경로)` 꼴로만 쓴다(`Write(경로)` 금지는
-  아무 호출에도 걸리지 않는다, Claude Code 문서). 막는 자리를 바꾸면 `bun run research:smoke -- chat chatrun` 으로 다시
-  잰다.
+- 편집 금지 목록은 `kinds.ts` 의 상수 셋이다. 쓰기 금지는 `Edit(경로)` 꼴로만 쓴다(`Write(경로)` 금지는 아무 호출에도
+  걸리지 않는다, Claude Code 문서). 폴더는 `Edit(/d)` 와 `Edit(/d/**)` 둘 다 적는다(`folderEdits`): `/**` 는 안만
+  가리켜 셸의 `mv d x`, `rm -rf d` 를 막지 못한다.
+  - `APP_MANAGED_EDITS`(`references/`, `experiments/`): `CHAT_RUN`, `CHAT`. 노트, bib, `plan.md`, 실험 결과는 서버가
+    기록과 짝을 맞춰 쓴다.
+  - `AUTORUN_EDITS`(`.git/hooks`, `.git/config`, `.claude/`, `.vscode/`, `.idea/`, `.envrc`): 파일을 고치는 세 종류
+    모두. 편집 도구는 샌드박스 밖에서 쓰므로, 나중에 사람이 샌드박스 밖에서 저절로 돌리게 되는 자리를 막는다.
+  - `NO_SHELL_EDITS`(`.git/` 전체, `.venv/bin/`): 셸이 없는 `CHAT` 만. Claude Code 는 `Edit` 금지를 샌드박스의 쓰기
+    금지로도 합치므로(문서, smoke `chatrun` 실측), 셸이 있는 종류에 넣으면 셸의 `git commit` 과 venv 설치가 막힌다.
+  - 규칙 비교는 대소문자를 가리지 않는다(Claude Code 가 `ignorecase` 로 맞춘다, smoke `chat` 실측). 막는 자리를 바꾸면
+    `bun run research:smoke -- chat chatrun` 으로 다시 잰다.
+- core 실행기는 `settingSources: []` 다(SDK 격리 모드). 프로젝트 폴더의 `.claude/settings*.json`, `CLAUDE.md` 와 사용자
+  설정을 싣지 않는다. 그래도 `.claude/` 를 막는 까닭은 사람이 그 폴더에서 Claude Code 를 따로 열 때 실리기 때문이다.
+- `EXP_RUN` 은 `plan.md` 가 아니라 기록의 승인한 계획(`runPrompt` 의 `<승인한 계획>`, `planBody`)을 따른다. `plan.md` 는
+  사본이라 처리기가 실행 직전에 기록에서 다시 쓴다(`rewritePlanMd`).
 - 「웹」(`CHAT`)에 `Bash` 를 주지 않는다. `acceptEdits` 는 폴더 안 `mkdir`, `rm`, `mv` 를 자동 승인하므로 금지 목록의
   `Bash` 가 먼저 걸려야 한다(`job-kinds.test.ts`).
 - 대화의 시스템 프롬프트 안내(`chatGuide(kind)`)는 모드마다 권한 표와 같게 적는다. 고친 파일 칩은 `editedFiles` 가 그 작업의
@@ -63,13 +73,20 @@ cd web && bun run typecheck && bun run test && bun run build
   허용한다. 이름만 허용하면 폴더 밖이 읽히고 `EXP_RUN` 이 폴더 밖에 쓴다(Claude Code 2.1.346 실측). 규칙을 바꾸면
   `bun run research:smoke -- rules --baseline` 으로 다시 잰다.
 - `EXP_RUN` 은 Windows 에서 거부한다(`runBlockedReason`). 샌드박스는 기본으로 읽기를 막지 않으므로 `filesystem` 에
-  홈 전체를 막고 필요한 자리만 다시 연다. `allowWrite` 는 넣지 않는다.
-  - `denyRead`(`SANDBOX_DENY_READ`): `~/`, core `HOME_SECRET_PATHS`, `SHELL_EXTRA_SECRETS`, 공용 Claude 임시 폴더
-    (`/tmp/claude-<uid>`, `/private/tmp` 꼴).
-  - `allowRead`(`sandboxAllowRead`): 프로젝트 폴더와 `SHELL_HOME_READS`(git 설정, 파이썬 도구 자리). 비밀이 없는 자리만,
-    넓은 상위 폴더(`~/.local`, `~/.cache` 전체) 없이 더한다. 다시 연 자리 안에 비밀이 있으면 `SHELL_EXTRA_SECRETS` 에
+  홈 전체를 막고 필요한 자리만 다시 연다. `allowWrite` 는 넣지 않는다. 목록은 `server/src/jobs/shell-reads.ts` 한 곳이다.
+  셸이 읽은 것은 같은 세션의 다음 「웹」 차례가 볼 수 있으므로, 「웹」이 `Read` 로 이미 읽는 것(프로젝트 폴더)과 비밀
+  없는 도구 자리만 연다.
+  - `denyRead`(`SANDBOX_DENY_READ`): `~/`, `SHELL_SECRET_PATHS`(core `HOME_SECRET_PATHS` 와 `SHELL_EXTRA_SECRETS`),
+    공용 Claude 임시 폴더(`/tmp/claude-<uid>`, `/private/tmp` 꼴).
+  - `allowRead`(`sandboxAllowRead`): 프로젝트 폴더(등록한 경로와 실제 경로), `SHELL_HOME_READS`(파이썬, Node, Rust, JVM,
+    Julia, R 도구와 모델 캐시), 프로젝트 설정의 셸 읽기 경로(`project.shell_read_paths`). 비밀이 없는 자리만, 넓은 상위
+    폴더(`~/.local`, `~/.cache`, `~/.cargo` 전체) 없이 더한다. 다시 연 자리 안에 비밀이 있으면 `SHELL_EXTRA_SECRETS` 에
     정확한 경로로 적는다(정확한 금지는 넓은 `allowRead` 안에서도 막힌다). 목록을 바꾸면 README 의 표를 함께 고치고
     `bun run research:smoke -- chatrun` 으로 다시 잰다.
+  - 프로젝트 설정의 셸 읽기 경로는 `cleanShellReadPaths` 로 고른다: `~/…` 꼴만, 비밀 자리와 같거나 안이거나 품으면 거부.
+  - git 설정(`~/.gitconfig`, `~/.config/git`)은 열지 않는다(토큰이 들 수 있다). 처리기가 실행마다 임시 폴더에 작은 설정을
+    만들어 `GIT_CONFIG_GLOBAL` 로 준다(`shell-git.ts`: 호스트의 `user.name`, `user.email` 과 임시 폴더를 가리키는
+    `core.excludesFile`, `core.attributesFile`).
 - 셸의 쓰기 범위는 작업 폴더와 그 실행만의 임시 폴더(`server/src/jobs/run-temp.ts`)다. 이유는 아래 「함정」에 있다.
   샌드박스 작업(`SANDBOX_KINDS`)의 `requestFor` 는 `tempDir` 를 꼭 받는다(타입과 실행 때 검사). denyRead 와 셸 쓰기
   범위는 smoke `rules` 단계(`scripts/smoke-sandbox.ts`)로 2.1.346 에서 실측했다.
@@ -105,7 +122,9 @@ cd web && bun run typecheck && bun run test && bun run build
 - 공용 임시 폴더는 쓰기만이 아니라 읽기도 기본으로 열려 있다. `denyRead` 로 막는다. 셸의 `$TMPDIR` 이 그 실행만의
   폴더라 명령은 exit 0 으로 돈다(4차 실측).
 - 홈을 `denyRead` 로 막으면 git 은 `~/.gitconfig` 를 못 읽어(EPERM) 모든 명령이 exit 128 로 멈춘다(없는 파일은 괜찮지만
-  읽기 거부는 치명). 그래서 `~/.gitconfig`, `~/.config/git` 을 `allowRead` 로 다시 연다(smoke `chatrun`).
+  읽기 거부는 치명). `GIT_CONFIG_GLOBAL` 을 주면 git 은 `~/.gitconfig` 와 XDG 설정(`~/.config/git/config`)을 읽지
+  않는다. 다만 XDG 의 `ignore`, `attributes` 기본 자리는 그대로 읽으려다 경고를 내므로, 만든 설정의 `core.excludesFile`,
+  `core.attributesFile` 을 임시 폴더로 돌린다(sandbox-exec 재현, smoke `chatrun`).
 - 셸의 `git init` 은 샌드박스의 보호 자리(작업 폴더 `.git` 의 `config`, `hooks`)에 막힌다. `allowWrite` 로 풀 수 없다.
   저장소는 사람이 만든다(`chatGuide` 안내).
 - macOS 샌드박스는 trustd 를 막아 pip 24.2 이상(truststore)이 `OSStatus -26276` 으로 실패한다. 프롬프트의
