@@ -22,6 +22,8 @@ export interface Probe {
   readonly events: readonly JobEventRow[];
   readonly text: string;
   readonly cost: number;
+  /** 이 실행의 세션(다음 탐침이 이어 쓸 수 있다). */
+  readonly sessionId: string;
 }
 
 /** 경로 규칙 단계가 쓰는 것(smoke 본문이 넘긴다). */
@@ -72,7 +74,7 @@ export async function probeRun(request: ClaudeRunRequest): Promise<Probe> {
       }
     },
   });
-  return { calls: [...calls.values()], events, text: run.text, cost: run.usage.costUsd ?? 0 };
+  return { calls: [...calls.values()], events, text: run.text, cost: run.usage.costUsd ?? 0, sessionId: run.sessionId };
 }
 
 /** 제품 처리기처럼 `EXP_RUN` 탐침 한 번에만 쓰는 임시 폴더(`run-temp.ts`)를 주고, 끝나면 지운다. */

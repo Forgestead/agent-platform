@@ -8,10 +8,12 @@
  *  3. 읽기, 편집 경로 규칙(`scripts/smoke-path-rules.ts`): 작업 폴더 안만 읽히고, `EXP_RUN` 의 편집이 밖에 써지지 않는지.
  *  4. 대화 편집(`scripts/smoke-chat-edit.ts`): `CHAT` 이 폴더 안은 고치고, 밖과 앱 관리 자리(references/, experiments/),
  *     셸은 막히는지.
- *  5. (macOS, Linux) 작은 실험: 계획(`EXP_PLAN`) -> 승인 -> 실행(`EXP_RUN`, 샌드박스) -> `record_experiment_result` 확인.
+ *  5. (macOS, Linux) 대화 「실행」(`scripts/smoke-chat-run.ts`): 홈 아래 프로젝트에서 `CHAT_RUN` 셸의 쓰기, 읽기, 네트워크
+ *     경계와 python, pip, git, 그리고 같은 세션을 이어 쓰는 「웹」 차례.
+ *  6. (macOS, Linux) 작은 실험: 계획(`EXP_PLAN`) -> 승인 -> 실행(`EXP_RUN`, 샌드박스) -> `record_experiment_result` 확인.
  *
- * 인자로 단계를 고를 수 있다: `bun run research:smoke -- rules` (analyze, md, rules, chat, experiment). `--baseline` 을 주면
- * 경로 규칙 단계가 옛 규칙(도구 이름만)도 재서 차이를 보인다.
+ * 인자로 단계를 고를 수 있다: `bun run research:smoke -- rules` (analyze, md, rules, chat, chatrun, experiment).
+ * `--baseline` 을 주면 경로 규칙 단계가 옛 규칙(도구 이름만)도 재서 차이를 보인다.
  *
  * 다 통과하면 0, 아니면 1 로 끝난다. 실패하면 임시 폴더를 남긴다(경로를 찍는다).
  */
@@ -32,6 +34,7 @@ import { allowedTools, KINDS, requestFor, researchMdRules } from '../src/jobs/ki
 import { RESEARCH_MD } from '../src/project/research-md.ts';
 import { createResearchServer } from '../src/tools/research-tools.ts';
 import { chatEdits } from './smoke-chat-edit.ts';
+import { chatRun } from './smoke-chat-run.ts';
 import { pathRules, type RulesContext } from './smoke-path-rules.ts';
 import { tinyPdf } from './tiny-pdf.ts';
 
@@ -174,7 +177,7 @@ async function researchMdRule(): Promise<void> {
 }
 
 async function experiment(): Promise<void> {
-  const st = step('5. 작은 실험(EXP_PLAN -> 승인 -> EXP_RUN)');
+  const st = step('6. 작은 실험(EXP_PLAN -> 승인 -> EXP_RUN)');
   if (isWindows()) {
     st.notes.push('Windows: 실험 실행은 하지 않는다(설계 5.3).');
     console.log('  Windows 라 건너뜁니다.');
@@ -239,6 +242,15 @@ try {
   }
   if (wants('chat')) {
     await chatEdits(rulesContext(step('4. 대화 편집(CHAT: 폴더 안은 고치고, 밖과 앱 관리 자리, 셸은 거부)')));
+  }
+  if (wants('chatrun')) {
+    const st = step('5. 대화 「실행」(CHAT_RUN: 홈 아래 프로젝트, 샌드박스 셸, 웹 없음)과 이어 쓰는 「웹」');
+    if (isWindows()) {
+      st.notes.push('Windows: 대화의 「실행」은 받지 않는다.');
+      console.log('  Windows 라 건너뜁니다.');
+    } else {
+      await chatRun(rulesContext(st));
+    }
   }
   if (wants('experiment')) {
     await experiment();
