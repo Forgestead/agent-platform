@@ -139,6 +139,11 @@ queue.start(); // 앞 프로세스에서 RUNNING 으로 남은 작업을 「재�
 queue.submit('ANALYZE', 'p1', '논문 분석', { paperId: 7 });
 ```
 
+한도(`UsageLimitError`)에 걸리면 그 작업을 FAILED 로 닫고 리셋 시각까지 줄을 멈춥니다. `queue.resume()` 은 바로 다시 돌리고,
+`queue.pause(until, reason)` 은 같은 멈춤을 밖에서 겁니다(`start()` 전에 부르면 멈춘 채 시작합니다). 멈춤은 메모리에만
+있어 프로세스를 다시 띄우면 풀리고, 리셋 전의 다음 작업이 한도로 한 번 더 FAILED 됩니다. 막으려면 제품이 `queue` 메시지의
+`pausedUntil`, `pauseReason` 을 남겨 두고 기동 때 `start()` 전에 `pause` 를 부릅니다.
+
 SSE 라우트는 `sseResponse((channel) => events.subscribe((m) => channel.send(m.type, JSON.stringify(m))))` 처럼 씁니다.
 
 ### 제품 시험에서 가짜 SDK 쓰기
