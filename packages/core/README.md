@@ -7,6 +7,7 @@ Bun 위에서 도는 TypeScript 소스를 빌드 없이 그대로 내보냅니�
 - 한 번에 하나씩 도는 Claude 작업 줄(`JobQueue`)과 그 테이블
 - dev-agent 에서 옮긴 플랫폼 부품: 자식 프로세스 환경, 프로세스 트리, 로그, `.env` 읽기, SQLite 열기와 마이그레이션,
   HTTP(127.0.0.1 띄우기, 접근 보호, SSE, 정적 파일)
+- 떠 있는 플랫폼 찾기(`listPlatforms`): 화면의 전환 메뉴가 다른 제품이 떠 있는지 알 수 있게 한다
 - 제품 시험용 가짜 Claude Agent SDK(`testing/fake-claude.ts`)
 
 ## 가져오기
@@ -16,7 +17,7 @@ Bun 위에서 도는 TypeScript 소스를 빌드 없이 그대로 내보냅니�
 ```json
 {
   "dependencies": {
-    "@forgestead/agent-core": "github:Forgestead/agent-core#v0.1.1",
+    "@forgestead/agent-core": "github:Forgestead/agent-core#v0.1.2",
     "@anthropic-ai/claude-agent-sdk": "0.3.336",
     "@modelcontextprotocol/sdk": "^1.29.0",
     "drizzle-orm": "0.45.4",
@@ -51,11 +52,16 @@ import { cleanEnv, registerSecretKeys } from '@forgestead/agent-core/platform/ch
 | `jobs/store.ts`, `jobs/events.ts`, `jobs/queue.ts` | 작업 저장, 구독, 동시 1 작업 줄 |
 | `testing/fake-claude.ts`, `testing/messages.ts` | 가짜 SDK, 가짜 실행기, 스트림 메시지 만들기 |
 | `platform/*` | 자식 환경(`cleanEnv`), 자격 차단, 프로세스 트리, OS 차이, 같은 경로, 타이머, 주기 작업 등 |
+| `platform/peers.ts` | 떠 있는 플랫폼 찾기: 알리기 `announcePlatform`, 상태 `listPlatforms`, 자기 소개 `platformIdentity`, 옵션 `peerOptionsFromEnv` |
+| `platform/peer-file.ts` | 알림 파일: 읽기 `readAnnouncement`, 주소 검사 `peerUrl`, 폴더 확인 `runDirUsable`, `pidAlive`, 임시 파일로 쓰기 `writeFileAtomic` |
+| `platform/loopback-http.ts` | `loopbackGet(port, path, signal)`: 127.0.0.1 의 포트에 보내는 작은 GET(프록시 환경변수를 타지 않는다) |
 | `log.ts`, `config/env.ts` | 로그(파일 돌려 쓰기), `.env` 읽기 |
 | `db/database.ts`, `db/migrate.ts` | SQLite 열기(문장 관리), 마이그레이션 적용, 사본 |
 | `http/*` | `listen`, 접근 보호, 요청 값, SSE, 정적 파일, 실행 파일에 넣은 화면 |
+| `http/peer-routes.ts` | `peerRoutes(app, { self, opts })`: `GET /api/platforms`, `GET /api/platforms/self` 를 Hono 앱에 단다 |
 | `usage/limit-text.ts` | 한도 안내 문구 판별과 리셋 시각 읽기 |
 | `api/platform.ts` | 연동 상태 타입 |
+| `api/peers.ts` | 플랫폼 표 `PLATFORMS`, 화면과 함께 쓰는 타입 `PlatformStatus`, `PlatformsResponse`, `PlatformIdentity` |
 
 ## 쓰는 법
 
@@ -162,6 +168,61 @@ expect(fake.calls[0]!.options.disallowedTools).toContain('PowerShell');
 ```
 
 서비스가 실행기를 함수로 받는다면 `fakeRunner((req, tools) => ...)` 가 더 간단합니다.
+
+### 떠 있는 플랫폼 찾기
+
+제품(dev, research, video)이 서로 떠 있는지 알아 화면의 전환 메뉴를 만듭니다. 뜰 때 `~/.forgestead/run/<id>.json` 에
+자기 주소를 적습니다. 다른 제품은 그 알림의 pid 가 살아 있고, 그 포트의 `GET /api/platforms/self` 가 같은 `id` 로 답할 때만
+떠 있는 것으로 봅니다.
+
+```ts
+import { envValue } from '@forgestead/agent-core/config/env.ts';
+import { listen } from '@forgestead/agent-core/http/listen.ts';
+import { peerRoutes } from '@forgestead/agent-core/http/peer-routes.ts';
+import {
+  ENV_PEERS,
+  ENV_RUN_DIR,
+  announcePlatform,
+  peerOptionsFromEnv,
+  type PlatformSelf,
+} from '@forgestead/agent-core/platform/peers.ts';
+
+const listener = listen(config.port); // 포트를 먼저 잡는다. 알림에는 실제로 연 포트를 적는다
+const self: PlatformSelf = { id: 'research', version: VERSION, port: listener.port };
+const peers = peerOptionsFromEnv({
+  [ENV_RUN_DIR]: envValue(process.env, fileEnv, ENV_RUN_DIR),
+  [ENV_PEERS]: envValue(process.env, fileEnv, ENV_PEERS),
+});
+peerRoutes(app, { self, opts: peers }); // GET /api/platforms, GET /api/platforms/self
+listener.serve(handler);
+const announced = announcePlatform(self, peers); // 요청을 받기 시작한 뒤에 알린다. 바로 돌아오고 던지지 않는다
+// 끝날 때(SIGINT, SIGTERM, 재시작): announced.close();
+// 알림이 적혔는지 알아야 하면: await announced.written (true 면 적혔다)
+```
+
+화면은 `GET /api/platforms` 의 `{ platforms }`(`api/peers.ts` 의 `PlatformsResponse`)를 받아 줄마다 그립니다.
+
+- `current` 면 지금 제품, `running` 이 false 면 고르지 못하게 둡니다. 고르면 `url` 로 옮깁니다.
+- `url` 은 늘 `http://127.0.0.1:<port>/` 이고 서버가 도는 PC 의 주소입니다. 화면은 `location.hostname` 이 `127.0.0.1` 또는
+  `localhost` 일 때만 전환을 켭니다. 그 밖(허용 호스트, 터널로 연 화면)에서는 브라우저 쪽 PC 의 127.0.0.1 로 가게 되므로
+  다른 플랫폼을 비활성으로 둡니다. `localhost` 로 열었으면 `http://localhost:<port>/` 로 옮겨도 됩니다.
+- 목록은 서버가 2초 동안 두고 동시에 온 요청은 조회 하나를 함께 씁니다. 초점이 올 때마다 불러도 됩니다.
+
+알아 둘 것
+
+- 알림 파일이 없으면 떠 있지 않은 것으로 봅니다. 기본 포트를 추측해 부르지 않습니다.
+- 같은 제품을 둘 띄우면 먼저 뜬 것이 메뉴에 남습니다. 나중 것은 알리지 않고 로그만 남기며, 먼저 것이 끝나도
+  다시 띄울 때까지 메뉴에 보이지 않습니다.
+- 죽은 제품이 남긴 알림은 pid 확인과 확인 호출(제한 시간 700ms, `id` 대조)이 걸러 냅니다. 다음에 그 제품이 뜨면 덮어씁니다.
+- 알림 폴더는 같은 사용자의 프로세스가 쓸 수 있으므로 주소는 `http://127.0.0.1:<1~65535>/` 꼴만 받고,
+  화면에 보이는 이름은 파일이 아니라 표(`PLATFORMS`)의 것입니다. 폴더가 링크이거나, 남의 것이거나, 그룹이나 남이 쓸 수
+  있으면(POSIX) 경고하고 알리지도 찾지도 않습니다.
+- `FORGESTEAD_RUN_DIR` 로 폴더를 바꿉니다. 절대 경로로 적습니다(앞의 `~/` 는 홈으로 풉니다. 그 밖의 상대 경로는 경고하고
+  기본 폴더를 씁니다). 세 제품에 같은 값을 줘야 서로 찾습니다.
+- `FORGESTEAD_PEERS=off` 로 끕니다. 알리지도 찾지도 않고 `GET /api/platforms/self` 도 404 입니다.
+  제품의 시험과 e2e, 데모 인스턴스는 이것(또는 `enabled: false`, 임시 폴더)으로 띄웁니다.
+- 잘못된 `self`(표에 없는 id, 1~65535 밖의 포트)는 `peerRoutes`, `announcePlatform`, `listPlatforms` 가 던집니다.
+  파일과 네트워크의 실패는 던지지 않습니다.
 
 ## 함께 고치기(`bun link`)
 

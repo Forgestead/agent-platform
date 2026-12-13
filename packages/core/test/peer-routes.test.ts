@@ -1,0 +1,287 @@
+import { afterAll, describe, expect, test } from 'bun:test';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { Hono } from 'hono';
+
+import type { PlatformStatus, PlatformsResponse } from '../src/api/peers.ts';
+import { accessConfig, checkAccess } from '../src/http/access-control.ts';
+import { type Listener, listen } from '../src/http/listen.ts';
+import { type PeerRoutesDeps, peerRoutes } from '../src/http/peer-routes.ts';
+import { type PeerGet, type PeerOptions, type PlatformSelf, announcePlatform } from '../src/platform/peers.ts';
+
+// 실제 `~/.forgestead` 는 건드리지 않는다
+const root = mkdtempSync(join(tmpdir(), 'agent-core-peer-routes-'));
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+const NONE: PeerOptions = { runDir: join(root, 'none'), enabled: true };
+
+function appOf(self: PlatformSelf, opts: PeerOptions, extra: Partial<PeerRoutesDeps> = {}): Hono {
+  const app = new Hono();
+  peerRoutes(app, { self, opts, ...extra });
+  return app;
+}
+
+interface Running {
+  readonly listener: Listener;
+  readonly self: PlatformSelf;
+  readonly written: boolean;
+  stop(): Promise<void>;
+}
+
+/** 제품처럼 띄운다: 포트를 잡고, 접근 보호를 라우터 앞에 두고, 알린다. 목록은 두지 않는다(끝난 것이 바로 보이게). */
+async function start(id: PlatformSelf['id'], version: string, opts: PeerOptions): Promise<Running> {
+  const listener = listen(0);
+  const self: PlatformSelf = { id, version, port: listener.port };
+  const app = appOf(self, opts, { cacheMs: 0 });
+  const rules = { ...accessConfig(undefined, undefined), port: listener.port };
+  listener.serve((req) => checkAccess(req, rules) ?? app.fetch(req));
+  const announced = announcePlatform(self, opts);
+  return {
+    listener,
+    self,
+    written: await announced.written,
+    stop: async () => {
+      announced.close();
+      await listener.server.stop(true);
+    },
+  };
+}
+
+async function platformsOf(port: number): Promise<readonly PlatformStatus[]> {
+  return ((await (await fetch(`http://127.0.0.1:${port}/api/platforms`)).json()) as PlatformsResponse).platforms;
+}
+
+const down = { current: false, running: false, url: null, port: null, version: null };
+
+describe('플랫폼 라우트', () => {
+  test('GET /api/platforms/self 는 id, 이름, 버전만 준다', async () => {
+    const app = appOf({ id: 'video', version: '0.2.0', port: 18790 }, NONE);
+    const res = await app.request('/api/platforms/self');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('application/json');
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(res.headers.get('access-control-allow-origin')).toBeNull();
+    expect(await res.json()).toEqual({ id: 'video', name: 'Video Agent', version: '0.2.0' });
+  });
+
+  test('GET /api/platforms 는 { platforms } 로 표의 셋을 준다', async () => {
+    const app = appOf({ id: 'video', version: '0.2.0', port: 18790 }, NONE);
+    const res = await app.request('/api/platforms');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(await res.json()).toEqual({
+      platforms: [
+        { id: 'dev', name: 'Dev Agent', label: '개발', ...down },
+        { id: 'research', name: 'Research Agent', label: '연구', ...down },
+        { id: 'video', name: 'Video Agent', label: '영상', current: true, running: true, url: 'http://127.0.0.1:18790/', port: 18790, version: '0.2.0' },
+      ],
+    });
+  });
+
+  test('GET 만 받는다', async () => {
+    const app = appOf({ id: 'dev', version: '3.8.0', port: 18777 }, NONE);
+    expect((await app.request('/api/platforms', { method: 'POST' })).status).toBe(404);
+    expect((await app.request('/api/platforms/self', { method: 'DELETE' })).status).toBe(404);
+  });
+
+  test('잘못된 self(표에 없는 id, 범위 밖 포트)로는 달지 못한다', () => {
+    expect(() => appOf({ id: 'music' as 'dev', version: '1', port: 18777 }, NONE)).toThrow('알 수 없는 플랫폼');
+    for (const port of [0, 65536, 8777.5]) {
+      expect(() => appOf({ id: 'dev', version: '1', port }, NONE)).toThrow(RangeError);
+    }
+  });
+
+  test('환경 타입이 있는 Hono 앱에도 단다', async () => {
+    const app = new Hono<{ Variables: { user: string } }>();
+    app.use(async (c, next) => {
+      c.set('user', 'me');
+      await next();
+    });
+    peerRoutes(app, { self: { id: 'dev', version: '3.8.0', port: 18777 }, opts: NONE });
+    expect(await (await app.request('/api/platforms/self')).json()).toEqual({ id: 'dev', name: 'Dev Agent', version: '3.8.0' });
+  });
+
+  test('꺼 둔 인스턴스는 자기 소개에 답하지 않는다(404). 목록은 자기만 떠 있는 것으로 준다', async () => {
+    const app = appOf({ id: 'research', version: '0.3.0', port: 18780 }, { ...NONE, enabled: false });
+    expect((await app.request('/api/platforms/self')).status).toBe(404);
+    const { platforms } = (await (await app.request('/api/platforms')).json()) as PlatformsResponse;
+    expect(platforms.map((p) => [p.id, p.running])).toEqual([
+      ['dev', false],
+      ['research', true],
+      ['video', false],
+    ]);
+  });
+});
+
+describe('목록을 함께 쓰고 잠깐 두기', () => {
+  /** 연구의 알림을 심고, 확인 호출 횟수를 세는 앱을 만든다. */
+  function counted(extra: Partial<PeerRoutesDeps>, answer?: () => Promise<void>): { readonly app: Hono; readonly calls: () => number } {
+    const runDir = mkdtempSync(join(root, 'cache-'));
+    writeFileSync(join(runDir, 'research.json'), JSON.stringify({ id: 'research', url: 'http://127.0.0.1:18780/', pid: process.pid }), 'utf8');
+    let calls = 0;
+    const get: PeerGet = async () => {
+      calls += 1;
+      await answer?.();
+      return { status: 200, body: `{"id":"research","version":"0.0.${calls}"}` };
+    };
+    return { app: appOf({ id: 'dev', version: '3.8.0', port: 18777 }, { runDir, enabled: true, get }, extra), calls: () => calls };
+  }
+  const versionOf = async (app: Hono): Promise<string | null> =>
+    ((await (await app.request('/api/platforms')).json()) as PlatformsResponse).platforms[1]!.version;
+
+  test('동시에 온 요청은 확인 호출 한 번을 함께 쓴다', async () => {
+    let release = (): void => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { app, calls } = counted({ cacheMs: 0 }, () => held);
+    const all = Promise.all(Array.from({ length: 10 }, () => versionOf(app)));
+    await Bun.sleep(20);
+    expect(calls()).toBe(1);
+    release();
+    expect(await all).toEqual(Array.from({ length: 10 }, () => '0.0.1'));
+    // 끝난 뒤의 요청은 다시 부른다(cacheMs 0)
+    expect(await versionOf(app)).toBe('0.0.2');
+  });
+
+  test('결과를 2초 동안 둔다. 지나면 다시 부른다', async () => {
+    let clock = 1000;
+    const { app, calls } = counted({ now: () => clock });
+    expect(await versionOf(app)).toBe('0.0.1');
+    clock += 1999;
+    expect(await versionOf(app)).toBe('0.0.1');
+    expect(calls()).toBe(1);
+    clock += 1;
+    expect(await versionOf(app)).toBe('0.0.2');
+    expect(calls()).toBe(2);
+  });
+
+  test('cacheMs 가 0 이상의 유한한 수가 아니면 기본값(2초)을 쓴다', async () => {
+    for (const cacheMs of [Number.NaN, -1, Number.POSITIVE_INFINITY]) {
+      let clock = 0;
+      const { app, calls } = counted({ cacheMs, now: () => clock });
+      await versionOf(app);
+      clock = 1999;
+      await versionOf(app);
+      expect(calls()).toBe(1);
+      clock = 2000;
+      await versionOf(app);
+      expect(calls()).toBe(2);
+    }
+  });
+});
+
+describe('진짜 서버 둘', () => {
+  function sharedOptions(name: string): PeerOptions {
+    const runDir = join(root, name);
+    mkdirSync(runDir, { mode: 0o700 });
+    return { runDir, enabled: true, timeoutMs: 2000 };
+  }
+
+  test('두 제품을 띄우면 서로 보인다(접근 보호를 지나서). 하나가 끝나면 고를 수 없게 된다', async () => {
+    const opts = sharedOptions('pair');
+    const dev = await start('dev', '3.8.0', opts);
+    const research = await start('research', '0.3.0', opts);
+    try {
+      expect([dev.written, research.written]).toEqual([true, true]);
+      const devPort = dev.listener.port;
+      const researchPort = research.listener.port;
+      expect(await platformsOf(devPort)).toEqual([
+        { id: 'dev', name: 'Dev Agent', label: '개발', current: true, running: true, url: `http://127.0.0.1:${devPort}/`, port: devPort, version: '3.8.0' },
+        {
+          id: 'research',
+          name: 'Research Agent',
+          label: '연구',
+          current: false,
+          running: true,
+          url: `http://127.0.0.1:${researchPort}/`,
+          port: researchPort,
+          version: '0.3.0',
+        },
+        { id: 'video', name: 'Video Agent', label: '영상', ...down },
+      ]);
+      expect((await platformsOf(researchPort)).map((p) => [p.id, p.current, p.running])).toEqual([
+        ['dev', false, true],
+        ['research', true, true],
+        ['video', false, false],
+      ]);
+
+      await research.stop();
+      expect((await platformsOf(devPort))[1]).toEqual({ id: 'research', name: 'Research Agent', label: '연구', ...down });
+    } finally {
+      await research.stop();
+      await dev.stop();
+    }
+  });
+
+  test('같은 제품을 둘 띄우면 먼저 뜬 것이 메뉴에 남는다. 나중 것이 끝나도 그대로다', async () => {
+    const opts = sharedOptions('twice');
+    const research = await start('research', '0.3.0', opts);
+    const first = await start('dev', '3.8.0', opts);
+    const second = await start('dev', '3.8.0', opts);
+    try {
+      expect([first.written, second.written]).toEqual([true, false]);
+      expect((await platformsOf(research.listener.port))[0]).toMatchObject({ running: true, port: first.listener.port });
+      await second.stop();
+      expect((await platformsOf(research.listener.port))[0]).toMatchObject({ running: true, port: first.listener.port });
+    } finally {
+      await second.stop();
+      await first.stop();
+      await research.stop();
+    }
+  });
+
+  test('그 포트에 다른 제품이 떠 있으면(id 불일치) 떠 있지 않은 것으로 보인다', async () => {
+    const opts = sharedOptions('stale');
+    const dev = await start('dev', '3.8.0', opts);
+    const video = await start('video', '0.2.0', opts);
+    try {
+      // 연구의 알림이 영상의 포트를 가리킨다(pid 는 살아 있는 것)
+      writeFileSync(
+        join(opts.runDir, 'research.json'),
+        JSON.stringify({ id: 'research', name: 'Research Agent', version: '0.3.0', url: `http://127.0.0.1:${video.listener.port}/`, pid: process.pid }),
+        'utf8',
+      );
+      expect((await platformsOf(dev.listener.port)).map((p) => [p.id, p.running])).toEqual([
+        ['dev', true],
+        ['research', false],
+        ['video', true],
+      ]);
+    } finally {
+      await video.stop();
+      await dev.stop();
+    }
+  });
+
+  test('남은 알림의 포트에 꺼 둔 같은 제품(데모, e2e)이 떠도 떠 있는 것으로 보이지 않는다', async () => {
+    const opts = sharedOptions('off');
+    const dev = await start('dev', '3.8.0', opts);
+    const demo = await start('research', '0.3.0', { ...opts, enabled: false });
+    try {
+      expect(demo.written).toBe(false);
+      // 진짜 연구가 남긴 알림이 데모의 포트를 가리킨다(pid 는 살아 있는 것)
+      writeFileSync(
+        join(opts.runDir, 'research.json'),
+        JSON.stringify({ id: 'research', url: `http://127.0.0.1:${demo.listener.port}/`, pid: process.pid }),
+        'utf8',
+      );
+      expect((await fetch(`http://127.0.0.1:${demo.listener.port}/api/platforms/self`)).status).toBe(404);
+      expect((await platformsOf(dev.listener.port)).map((p) => [p.id, p.running])).toEqual([
+        ['dev', true],
+        ['research', false],
+        ['video', false],
+      ]);
+      // 데모 쪽은 찾지도 않는다
+      expect((await platformsOf(demo.listener.port)).map((p) => [p.id, p.running])).toEqual([
+        ['dev', false],
+        ['research', true],
+        ['video', false],
+      ]);
+    } finally {
+      await demo.stop();
+      await dev.stop();
+    }
+  });
+});
