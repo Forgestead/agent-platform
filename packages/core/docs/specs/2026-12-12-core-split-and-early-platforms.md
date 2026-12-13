@@ -466,13 +466,34 @@ video-agent v0.1.0(#1)에서 모두 충족했다. 2026-12-13 검수에서 요구
 
 - 저장소 구성은 dev 와 같다: `server/`(Bun·Hono·SQLite), `web/`(React·Vite, 빌드 결과는 `server/static/app`), 루트 `README.md`,
   `CLAUDE.md`, `.env.example`, `.gitignore`(`.env`, `*.db`, `*.db-*`, `logs/`, `projects/`, `server/static/app`, `node_modules/`, `.idea/`, `.vscode/`).
-- 서버는 127.0.0.1 에만 붙는다(core `listen`). 접근 보호는 core `access-control`. 홈은 `bun run dev` 를 돌린 폴더(`server/`).
+  dev 는 자기 `.gitignore` 를 그대로 쓴다(`dev-agent.db*`, `work/` 등).
+- 서버는 127.0.0.1 에만 붙는다(core `listen`). 접근 보호는 core `access-control`. 홈은 `process.cwd()`, 곧 `bun run dev` 를
+  돌린 폴더(보통 `server/`)다(7.1).
 - `.env` 자동 읽기를 끈다(`--no-env-file`, core `readEnvFile`). 처음 기동 때 `.env` 틀을 만든다(600 권한). 필수 설정에 기본값 없는 자리를 두지 않는다.
 - 자식 프로세스 환경은 core `cleanEnv()`. 타이머 `unref` 금지(core 문서). 서버는 core `listen` 으로만 띄운다.
 - 시험: `bun test`. 서비스는 메모리 DB 와 core 가짜 SDK(`fake-claude`)로 돌린다. 실제 Claude 를 쓰는 smoke 는 CI 에 넣지 않는다.
 - 코드: TypeScript strict, 2칸 들여쓰기, 작은따옴표, 주석·메시지·문서는 한국어, 식별자는 영어. 파일 하나 400줄 안팎을 넘기면 나눈다.
-- Git: 브랜치 `feature/<요약>`(영문), 커밋·PR 은 한국어 Conventional Commits. 커밋에 `Co-Authored-By` 를 붙이지 않는다.
+- Git: 브랜치는 type 접두어 + 영문 요약(`feature/<요약>` 등, 접두어 목록은 7.1), 커밋·PR 은 한국어 Conventional Commits.
+  커밋에 `Co-Authored-By`, `Generated with` 줄을 붙이지 않는다.
   `main` 에 직접 푸시하지 않는다. PR 로 올린다. 병합은 검수 뒤 오케스트레이터가 `gh pr merge --merge` 로 한다.
+
+### 7.1 제품 공통 규칙 (2026-12-13 정함)
+
+네 저장소의 일관성 검수 뒤 정한 규칙이다. v0.1.0 과 다른 곳은 같은 때의 정리 PR 들이 맞춘다.
+
+| 항목 | 규칙 | 까닭·예외 |
+|---|---|---|
+| 오류 응답 | API 실패는 `{ ok: false, result: <안내 글> }` | core 접근 보호(403)가 이 꼴이라, 한 앱 안의 응답 모양을 하나로 둔다 |
+| 환경 변수 | 접두어 `<제품>_AGENT_*`(`DEV_AGENT_*`, `RESEARCH_AGENT_*`, `VIDEO_AGENT_*`) | dev 의 옛 `ADMIN_PORT` 는 호환 예외로 남긴다 |
+| 서버 포트 | dev 8777, research 8780, video 8790 (127.0.0.1) | 2장 |
+| 화면 개발 서버 포트 | dev 5173, research 5180, video 5190 | 세 제품의 화면 개발 서버를 함께 띄울 수 있게 |
+| 홈 | `process.cwd()`(`bun run dev` 를 돌린 폴더) | 로그, DB, `.env` 가 놓이는 곳. 소스 위치로 정하지 않는다 |
+| 상태 API, 실시간 | `GET /api/system/status`, SSE 하나 `GET /api/events` | |
+| 단축키 | 판별은 `e.code`. Alt+숫자 탭, Alt+J 작업 서랍, Alt+T 테마 | macOS 에서 Option+숫자는 `e.key` 가 다른 글자가 된다 |
+| 상단 작업 줄 | 「N 도는 중 \| N 대기」 수 단추 하나. 누르면 작업 서랍(줄과 실시간 활동) | 작업마다 칩을 늘어놓으면 넘치고 좁은 폭에서 가려진다 |
+| 저장소 파일 | `.gitattributes`, PR 틀 `.github/pull_request_template.md`, `.claude/rules/claude-md-rules.md` | 문서 작성 규칙은 core·dev 의 것과 같은 글을 둔다 |
+| 브랜치 접두어 | `feature/`, `fix/`, `refactor/`, `docs/`, `test/`, `ci/`, `chore/` | 뒤에 영문 요약 |
+| CI | research·video 는 Ubuntu 만. core 는 Ubuntu·macOS·Windows, dev 는 서버 3 OS·web·e2e·릴리스 빌드 | research·video 는 비공개 저장소라 macOS·Windows 러너에 비용이 든다 |
 
 ## 8. 진행 순서, 팀, 검수
 
@@ -481,6 +502,7 @@ video-agent v0.1.0(#1)에서 모두 충족했다. 2026-12-13 검수에서 요구
 3. 저장소마다 따로 검수 에이전트: diff 를 처음부터 읽고, 이 문서의 해당 완료 조건을 한 줄씩 대조해 「충족/누락/의심」 표를 낸다.
    dev 는 `/code-review` 도 돌린다. 지적은 구현 에이전트가 반영하고, 검수 에이전트가 다시 본다.
 4. 병합, 보드 항목 정리, 메모 갱신.
+5. (2026-12-13) 검수 에이전트 넷(설계 대조 셋, 네 저장소 일관성 하나) → core v0.1.1·제품 정리 PR·이 문서 갱신.
 
 ## 9. 이번에 하지 않는 것
 
