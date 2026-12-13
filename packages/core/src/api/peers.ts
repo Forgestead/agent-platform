@@ -1,0 +1,54 @@
+/**
+ * 「떠 있는 플랫폼 찾기」의 모양 — `platform/peers.ts`, `http/peer-routes.ts` 와 제품의 화면(위 막대의 전환 메뉴)이 함께 쓴다.
+ * 이 파일은 아무것도 가져오지 않는다(화면 묶음에 서버 코드가 딸려 가지 않게).
+ */
+
+/** 알려진 플랫폼 하나. `defaultPort` 는 표시용이다 — 찾을 때 이 포트를 추측해 부르지 않는다. */
+export interface KnownPlatform {
+  readonly id: string;
+  /** 제품 이름(영문) */
+  readonly name: string;
+  /** 메뉴에 보일 짧은 이름 */
+  readonly label: string;
+  readonly defaultPort: number;
+}
+
+/** 알려진 플랫폼 표. 메뉴는 이 순서로 보인다. */
+export const PLATFORMS = [
+  { id: 'dev', name: 'Dev Agent', label: '개발', defaultPort: 8777 },
+  { id: 'research', name: 'Research Agent', label: '연구', defaultPort: 8780 },
+  { id: 'video', name: 'Video Agent', label: '영상', defaultPort: 8790 },
+] as const satisfies readonly KnownPlatform[];
+
+export type PlatformId = (typeof PLATFORMS)[number]['id'];
+
+/** 자기 소개(`GET /api/platforms/self`). 다른 플랫폼이 「그 포트에 뜬 것이 정말 그 제품인지」 확인할 때 부른다. */
+export interface PlatformIdentity {
+  readonly id: PlatformId;
+  readonly name: string;
+  readonly version: string;
+}
+
+/** 전환 메뉴의 한 줄. 표의 모든 플랫폼이 한 줄씩 나온다. */
+export interface PlatformStatus {
+  readonly id: PlatformId;
+  readonly name: string;
+  readonly label: string;
+  /** 이 응답을 준 플랫폼 자신 */
+  readonly current: boolean;
+  /** 떠 있고, 자기 소개의 id 가 맞았다. false 면 메뉴에서 고르지 못하게 한다. */
+  readonly running: boolean;
+  /** 옮겨 갈 주소(늘 `http://127.0.0.1:<포트>/` 꼴). 떠 있지 않으면 null. */
+  readonly url: string | null;
+  readonly version: string | null;
+}
+
+/** `GET /api/platforms` */
+export interface PlatformsResponse {
+  readonly platforms: readonly PlatformStatus[];
+}
+
+/** 자기 소개 경로 */
+export const PLATFORM_SELF_PATH = '/api/platforms/self';
+/** 플랫폼 목록 경로 */
+export const PLATFORMS_PATH = '/api/platforms';
