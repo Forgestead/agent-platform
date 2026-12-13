@@ -1,5 +1,5 @@
 import { targetRange } from '../api/limits.ts';
-import { CATEGORY_LABELS, type Category, STAGE_LABELS, type StageName } from '../api/stage-data.ts';
+import { CATEGORY_LABELS, type Category, type PlanData, STAGE_LABELS, type StageName } from '../api/stage-data.ts';
 import type { AssetService } from '../asset/asset-service.ts';
 import type { AssetRow, ProjectRow, QuestionRow, StageOutputRow } from '../db/schema.ts';
 import type { ProjectService } from '../project/project-service.ts';
@@ -154,6 +154,7 @@ export function jobPrompt(ctx: PromptContext, job: PromptJob): string {
         `${STAGE_LABELS[job.stage]} ${job.version}판에 대한 피드백(시스템 프롬프트의 「이번 피드백」)을 반영해 고친 새 판을 ${SAVE_TOOL[job.stage]} 로 기록하라.`,
         '피드백이 닿지 않은 항목은 그대로 두고, 같은 구성은 같은 id 를 쓴다.',
         ...(job.stage === 'PLAN' && target !== null ? [targetLine(target)] : []),
+        ...(job.stage === 'PLAN' ? clearedLines(ctx) : []),
       ].join('\n');
   }
 }
@@ -162,6 +163,26 @@ export function jobPrompt(ctx: PromptContext, job: PromptJob): string {
 function targetLine(targetSec: number): string {
   const { min, max } = targetRange(targetSec);
   return `목표 길이는 ${formatSeconds(targetSec)}(${targetSec}초)이다. save_plan 의 durationSec 는 ${min}~${max}초 안이어야 한다.`;
+}
+
+/**
+ * 기획 다시 하기에서, 고칠 판을 만들 때 있던 설정을 지금 지웠으면 그것을 알리는 줄.
+ * 다시 하기는 앞 세션을 이어 써서 옛 분류 지침과 목표 길이가 대화에 남아 있다. 지웠다고 말하지 않으면 계속 따른다.
+ * 처음부터 설정이 없던 판(0.2.0 의 판 포함)에는 줄이 없다.
+ */
+function clearedLines(ctx: PromptContext): string[] {
+  const made = ctx.stage === 'PLAN' && ctx.revise?.stage === 'PLAN' ? (ctx.revise.data as PlanData).madeWith : undefined;
+  if (made === undefined) {
+    return [];
+  }
+  const out: string[] = [];
+  if (made.category !== null && ctx.project.category === null) {
+    out.push(`지금은 분류가 없다(고칠 판을 만들 때의 분류: ${CATEGORY_LABELS[made.category]}). 앞의 분류 지침은 따르지 않는다.`);
+  }
+  if (made.targetSec !== null && ctx.project.targetSec === null) {
+    out.push(`지금은 목표 길이가 없다(고칠 판을 만들 때의 목표 길이: ${formatSeconds(made.targetSec)}). 앞의 길이 제한은 따르지 않는다.`);
+  }
+  return out;
 }
 
 /** 「영상 설정」: 분류와 그 지침(모든 작업), 목표 길이(기획 작업만 — 대본과 장면의 길이는 승인된 기획이 정한다). */
@@ -174,6 +195,7 @@ function settingsBlock(ctx: PromptContext): string[] {
   if (ctx.stage === 'PLAN' && targetSec !== null) {
     lines.push(`- ${targetLine(targetSec)}`);
   }
+  lines.push(...clearedLines(ctx).map((line) => `- ${line}`));
   return lines.length === 0 ? [] : ['## 영상 설정', '', ...lines, ''];
 }
 

@@ -226,7 +226,7 @@ export class StageService {
     mkdirSync(dir, { recursive: true });
     const names = new Map(this.deps.assets.list(row.projectId, 'MATERIAL').map((a) => [a.id, a.file]));
     const file = stageFileName(row.stage, row.version);
-    writeFileSync(join(dir, file), stageMarkdown(row.stage, row.version, row.data, names), 'utf8');
+    writeFileSync(join(dir, file), stageMarkdown(row.stage, row.version, row.data, names, { withSettings: true }), 'utf8');
     return `outputs/${file}`;
   }
 

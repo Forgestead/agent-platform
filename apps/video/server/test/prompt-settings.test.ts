@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { CATEGORIES, CATEGORY_LABELS, type ProjectSettings } from '../src/api/stage-data.ts';
 import { BRIEFS_MAX_CHARS, CATEGORY_GUIDES, buildContext, jobPrompt, systemAppend } from '../src/jobs/prompt.ts';
@@ -119,6 +121,75 @@ describe('목표 길이', () => {
     const ctx = buildContext(deps(), projectId, 'SCRIPT', null);
     expect(jobPrompt(ctx, { kind: 'SCRIPT' })).not.toContain('목표 길이');
     expect(jobPrompt(ctx, { kind: 'REVISE', stage: 'SCRIPT', version: 1 })).not.toContain('목표 길이');
+  });
+
+  test('프롬프트에 싣는 기획 문서에는 만들 때 설정 줄이 없다(대본, 장면, 다시 하기)', () => {
+    const { projectId, pdfId } = project({ category: 'TALK', targetSec: 600 });
+    const job = h.stages.run(projectId, 'PLAN');
+    const plan = { ...samplePlan(pdfId), durationSec: 600, madeWith: { category: 'TALK' as const, targetSec: 600 } };
+    const v1 = h.stages.save(projectId, 'PLAN', job.id, plan);
+    finish(projectId);
+    // 다시 하기: 고칠 판(1판)의 md 에 옛 설정이 실리지 않는다. 지금 설정만 「영상 설정」에 간다
+    h.projects.update(projectId, { targetSec: 300 });
+    h.stages.feedback(projectId, 'PLAN', v1.id, { text: '줄여 주세요', comments: [] });
+    const revise = systemAppend(buildContext(deps(), projectId, 'PLAN', v1.id));
+    expect(revise).toContain('## 고칠 판(기획 1판)');
+    expect(revise).not.toContain('만들 때 설정');
+    expect(revise).not.toContain('목표 길이 10분');
+    expect(revise).toContain('목표 길이는 5분(300초)이다');
+    finish(projectId);
+    // 대본, 장면: 승인된 기획 문서에 목표 길이가 실리지 않는다(길이는 기획의 「길이」로 간다)
+    h.stages.approve(projectId, 'PLAN', v1.id);
+    finish(projectId);
+    for (const stage of ['SCRIPT', 'SCENES'] as const) {
+      const text = append(projectId, stage);
+      expect(text).toContain('## 승인된 기획(1판)');
+      expect(text).not.toContain('만들 때 설정');
+      expect(text).not.toContain('목표 길이');
+      expect(text).toContain('- 길이: 10분');
+    }
+    // 폴더의 단계 문서에는 남는다
+    expect(readFileSync(join(h.projects.dirOf(projectId), 'outputs', 'plan.v1.md'), 'utf8')).toContain('- 만들 때 설정: 분류 발표, 목표 길이 10분');
+  });
+
+  test('목표 길이를 지우면 기획 다시 하기에 「지금은 목표 길이가 없다」를 싣는다', () => {
+    const { projectId, pdfId } = project({ category: 'LECTURE', targetSec: 600 });
+    const job = h.stages.run(projectId, 'PLAN');
+    const v1 = h.stages.save(projectId, 'PLAN', job.id, { ...samplePlan(pdfId), madeWith: { category: 'LECTURE', targetSec: 600 } });
+    finish(projectId);
+    h.projects.update(projectId, { targetSec: null });
+    h.stages.feedback(projectId, 'PLAN', v1.id, { text: '자유롭게', comments: [] });
+    const ctx = buildContext(deps(), projectId, 'PLAN', v1.id);
+    const cleared = '지금은 목표 길이가 없다(고칠 판을 만들 때의 목표 길이: 10분). 앞의 길이 제한은 따르지 않는다.';
+    expect(systemAppend(ctx)).toContain(`- ${cleared}`);
+    expect(jobPrompt(ctx, { kind: 'REVISE', stage: 'PLAN', version: 1 })).toContain(cleared);
+    expect(systemAppend(ctx)).not.toContain('목표 길이는 10분');
+  });
+
+  test('분류를 지워도 기획 다시 하기에 「지금은 분류가 없다」를 싣는다', () => {
+    const { projectId, pdfId } = project({ category: 'TALK' });
+    const job = h.stages.run(projectId, 'PLAN');
+    const v1 = h.stages.save(projectId, 'PLAN', job.id, { ...samplePlan(pdfId), madeWith: { category: 'TALK', targetSec: null } });
+    finish(projectId);
+    h.projects.update(projectId, { category: null });
+    h.stages.feedback(projectId, 'PLAN', v1.id, { text: '다시', comments: [] });
+    const text = systemAppend(buildContext(deps(), projectId, 'PLAN', v1.id));
+    expect(text).toContain('## 영상 설정');
+    expect(text).toContain('- 지금은 분류가 없다(고칠 판을 만들 때의 분류: 발표). 앞의 분류 지침은 따르지 않는다.');
+    expect(text).not.toContain('목표 길이');
+  });
+
+  test('처음부터 설정이 없던 판의 다시 하기는 앞과 같다(지운 것 안내 없음)', () => {
+    const { projectId, pdfId } = project();
+    const job = h.stages.run(projectId, 'PLAN');
+    // 0.2.0 의 판(설정이 찍히지 않음)과 0.3.0 의 빈 설정 판
+    for (const madeWith of [undefined, { category: null, targetSec: null }]) {
+      const row = h.stages.save(projectId, 'PLAN', job.id, { ...samplePlan(pdfId), ...(madeWith === undefined ? {} : { madeWith }) });
+      const ctx = buildContext(deps(), projectId, 'PLAN', row.id);
+      expect(systemAppend(ctx)).not.toContain('## 영상 설정');
+      expect(systemAppend(ctx)).not.toContain('지금은');
+      expect(jobPrompt(ctx, { kind: 'REVISE', stage: 'PLAN', version: row.version })).not.toContain('지금은');
+    }
   });
 
   test('목표 길이가 없으면 기획 작업 글은 앞과 같다', () => {

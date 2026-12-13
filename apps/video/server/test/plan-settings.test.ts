@@ -105,15 +105,18 @@ describe('기획 판에 찍는 설정(madeWith)', () => {
     expect(view.versions[0]!.diff).toMatchObject({ fromVersion: 1, added: 0, changed: 0, removed: 0 });
   });
 
-  test('단계 문서에 만들 때의 설정을 한 줄로 적는다(없는 옛 판은 적지 않는다)', () => {
+  test('폴더의 단계 문서에 만들 때의 설정을 한 줄로 적는다(없는 옛 판은 적지 않는다)', () => {
     h = harness();
     const names = new Map<number, string>();
-    const old = stageMarkdown('PLAN', 1, samplePlan(), names);
+    const file = { withSettings: true };
+    const old = stageMarkdown('PLAN', 1, samplePlan(), names, file);
     expect(old).not.toContain('만들 때 설정');
-    const stamped = stageMarkdown('PLAN', 2, { ...samplePlan(), madeWith: { category: 'TALK', targetSec: 600 } }, names);
-    expect(stamped).toContain('- 만들 때 설정: 분류 발표, 목표 길이 10분');
-    const empty = stageMarkdown('PLAN', 3, { ...samplePlan(), madeWith: { category: null, targetSec: null } }, names);
+    const stamped = { ...samplePlan(), madeWith: { category: 'TALK' as const, targetSec: 600 } };
+    expect(stageMarkdown('PLAN', 2, stamped, names, file)).toContain('- 만들 때 설정: 분류 발표, 목표 길이 10분');
+    const empty = stageMarkdown('PLAN', 3, { ...samplePlan(), madeWith: { category: null, targetSec: null } }, names, file);
     expect(empty).toContain('- 만들 때 설정: 분류 없음, 목표 길이는 Claude 가 정함');
+    // 프롬프트에 싣는 문서(기본)에는 넣지 않는다
+    expect(stageMarkdown('PLAN', 2, stamped, names)).not.toContain('만들 때 설정');
   });
 });
 
