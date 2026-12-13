@@ -180,16 +180,20 @@ Claude 가 하는 일은 모두 core 작업 줄의 작업입니다. 작업마다
   - 셸 쓰기 실측(smoke `rules`, SDK 0.3.336, Claude Code 2.1.346, haiku, macOS):
     - 처음에는 `$TMPDIR`(`/tmp/claude-<uid>`)에 써졌습니다.
     - 지금은 프로젝트 폴더와 `$TMPDIR`(그 실행의 `/tmp/ra-XXXXXX/claude-<uid>`)에만 써집니다. `../`, 밖 절대 경로,
-      `/tmp`, `/tmp/claude-<uid>`, `~/` 는 「operation not permitted」로 막혔습니다.
+      `/tmp`, `/tmp/claude-<uid>`, `~/` 는 「operation not permitted」로 막혔습니다. 공용 임시 폴더를 `denyRead` 에
+      더한 뒤에도 같았고, 평범한 명령은 오류 없이 끝났습니다.
     - 공용 임시 폴더를 `filesystem.denyWrite` 로 막는 방법도 재 보았지만 쓰지 않았습니다. Claude Code 가 명령마다 쓰는
       작업 폴더 추적 파일(`cwd-*`)까지 막혀, 모든 명령이 종료 코드 1 로 끝났습니다.
     - 함정: 임시 폴더 경로가 길면 Claude Code 는 셸에 그 아래가 아닌 짧은 대체 `$TMPDIR` 을 줍니다. 그래서 실행의 임시
       폴더는 `/tmp/ra-XXXXXX` 처럼 짧게 만듭니다.
-  - 읽기: 샌드박스는 기본으로 읽기를 막지 않습니다. 셸이 홈의 비밀을 프로젝트 폴더로 복사하면 대화나 검색이 읽어
-    내보낼 수 있으므로, 홈의 흔한 비밀 자리를 `denyRead` 로 막습니다: `~/.ssh`, `~/.config/gh`, `~/.git-credentials`,
-    `~/.netrc`, `~/.aws`, `~/.claude/.credentials.json`, `~/.npmrc`, `~/.docker/config.json`, `~/.gnupg`, `~/.pypirc`
-    (core 의 비밀 읽기 금지와 같은 자리 + 둘). smoke 에서 임시 폴더를 이 목록에 넣고 셸의 `cat` 이 거부되는 것을
-    실측했습니다(절대 경로, `~/` 꼴 모두. 목록에 없는 밖 폴더는 읽혔습니다).
+  - 읽기: 샌드박스는 기본으로 읽기를 막지 않습니다. 셸이 홈의 비밀이나 다른 세션 파일을 프로젝트 폴더로 복사하면
+    대화나 검색이 읽어 내보낼 수 있으므로, 아래를 `denyRead` 로 막습니다.
+    - 홈의 흔한 비밀 자리(core `HOME_SECRET_PATHS`): `~/.ssh`, `~/.config/gh`, `~/.git-credentials`, `~/.netrc`,
+      `~/.aws`, `~/.claude/.credentials.json`, `~/.npmrc`, `~/.docker/config.json`, `~/.gnupg`, `~/.pypirc`
+    - Claude Code 공용 임시 폴더 `/tmp/claude-<uid>`, `/private/tmp/claude-<uid>`: 이 PC 의 다른 Claude Code 세션의
+      작업 출력, scratchpad 가 있습니다. 실험 셸의 `$TMPDIR` 은 그 실행만의 폴더라 겹치지 않습니다.
+    - smoke 에서 셸의 `cat` 이 거부되는 것을 실측했습니다(시험 폴더의 절대 경로 꼴과 `~/` 꼴, 공용 임시 폴더의
+      `/tmp` 꼴과 `/private/tmp` 꼴). 목록에 없는 밖 폴더는 읽혔고, 그 `cat` 은 오류 없이 끝났습니다.
   - 네트워크: 프로젝트 설정의 허용 도메인만. 기본값은 `pypi.org`, `files.pythonhosted.org`, `github.com`,
     `objects.githubusercontent.com`, `huggingface.co`, `cdn-lfs.huggingface.co`, `arxiv.org` 입니다. 비우면 모두 막습니다.
     `WebSearch`, `WebFetch` 는 `EXP_RUN` 에서 금지합니다.
