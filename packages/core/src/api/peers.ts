@@ -38,8 +38,16 @@ export interface PlatformStatus {
   readonly current: boolean;
   /** 떠 있고, 자기 소개의 id 가 맞았다. false 면 메뉴에서 고르지 못하게 한다. */
   readonly running: boolean;
-  /** 옮겨 갈 주소(늘 `http://127.0.0.1:<포트>/` 꼴). 떠 있지 않으면 null. */
+  /**
+   * 옮겨 갈 주소(늘 `http://127.0.0.1:<포트>/` 꼴). 떠 있지 않으면 null.
+   *
+   * 이 주소는 서버가 도는 PC 의 것이다. 화면은 `location.hostname` 이 `127.0.0.1` 또는 `localhost` 일 때만 전환을 켠다.
+   * 그 밖(허용 호스트, 터널로 연 화면)에서는 브라우저 쪽 PC 의 127.0.0.1 로 가게 되므로 다른 플랫폼을 비활성으로 둔다.
+   * `localhost` 로 열었으면 `http://localhost:<port>/` 로 옮겨도 된다.
+   */
   readonly url: string | null;
+  /** `url` 의 포트. 떠 있지 않으면 null. */
+  readonly port: number | null;
   readonly version: string | null;
 }
 

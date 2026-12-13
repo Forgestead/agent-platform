@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -12,19 +12,23 @@ const root = mkdtempSync(join(tmpdir(), 'agent-core-peers-list-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 const DEV: PlatformSelf = { id: 'dev', version: '3.8.0', port: 18777 };
+const POSIX = process.platform !== 'win32';
+/** 어떤 OS 에서도 프로세스가 될 수 없는 pid(Linux, macOS 의 상한 밖이고 Windows 의 4 의 배수도 아니다). */
+const DEAD_PID = 0x7fffffff;
 
 let seq = 0;
 function options(extra: Partial<PeerOptions> = {}): PeerOptions {
   seq += 1;
   const runDir = join(root, `run-${seq}`);
-  mkdirSync(runDir, { recursive: true });
+  mkdirSync(runDir, { recursive: true, mode: 0o700 });
   return { runDir, enabled: true, timeoutMs: 2000, ...extra };
 }
 
-/** 알림 파일을 손으로 심는다. */
+/** 알림 파일을 손으로 심는다. pid 는 살아 있는 것(이 프로세스)이다. */
 function plant(opts: PeerOptions, id: PlatformId, port: number | string, extra: Record<string, unknown> = {}): void {
   const url = typeof port === 'number' ? `http://127.0.0.1:${port}/` : port;
-  writeFileSync(join(opts.runDir, `${id}.json`), JSON.stringify({ id, name: 'x', version: '0.0.1', url, pid: 4242, startedAt: 'x', ...extra }), 'utf8');
+  const body = { id, name: 'x', version: '0.0.1', url, pid: process.pid, startedAt: 'x', ...extra };
+  writeFileSync(join(opts.runDir, `${id}.json`), JSON.stringify(body), 'utf8');
 }
 
 /** 부른 주소를 적어 두는 가짜 확인 호출. 답은 `Response` 로 적는다. */
@@ -47,7 +51,7 @@ function identityServer(self: Pick<PlatformSelf, 'id' | 'version'>): Handler {
     new URL(req.url).pathname === PLATFORM_SELF_PATH ? Response.json(platformIdentity({ ...self, port: 1 })) : new Response(null, { status: 404 });
 }
 
-const DOWN = { current: false, running: false, url: null, version: null };
+const DOWN = { current: false, running: false, url: null, port: null, version: null };
 const RESEARCH_DOWN: PlatformStatus = { id: 'research', name: 'Research Agent', label: '연구', ...DOWN };
 
 describe('떠 있는 플랫폼 찾기', () => {
@@ -55,7 +59,7 @@ describe('떠 있는 플랫폼 찾기', () => {
     const fake = recording(() => Response.json({ id: 'research', version: '9' }));
     const list = await listPlatforms(DEV, options({ get: fake.get }));
     expect(list).toEqual([
-      { id: 'dev', name: 'Dev Agent', label: '개발', current: true, running: true, url: 'http://127.0.0.1:18777/', version: '3.8.0' },
+      { id: 'dev', name: 'Dev Agent', label: '개발', current: true, running: true, url: 'http://127.0.0.1:18777/', port: 18777, version: '3.8.0' },
       { id: 'research', name: 'Research Agent', label: '연구', ...DOWN },
       { id: 'video', name: 'Video Agent', label: '영상', ...DOWN },
     ]);
@@ -67,7 +71,7 @@ describe('떠 있는 플랫폼 찾기', () => {
     const opts = options({ get: fake.get });
     plant(opts, 'dev', 19999);
     const list = await listPlatforms(DEV, opts);
-    expect(list[0]).toMatchObject({ id: 'dev', current: true, running: true, url: 'http://127.0.0.1:18777/' });
+    expect(list[0]).toMatchObject({ id: 'dev', current: true, running: true, url: 'http://127.0.0.1:18777/', port: 18777 });
     expect(fake.calls).toEqual([]);
   });
 
@@ -76,6 +80,7 @@ describe('떠 있는 플랫폼 찾기', () => {
     const research = listen(0, identityServer({ id: 'research', version: '0.3.0' }));
     const handle = announcePlatform({ id: 'research', version: '0.3.0', port: research.port }, opts);
     try {
+      expect(await handle.written).toBe(true);
       const list = await listPlatforms(DEV, opts);
       expect(list.map((p) => [p.id, p.current, p.running])).toEqual([
         ['dev', true, true],
@@ -89,6 +94,7 @@ describe('떠 있는 플랫폼 찾기', () => {
         current: false,
         running: true,
         url: `http://127.0.0.1:${research.port}/`,
+        port: research.port,
         version: '0.3.0',
       });
       // 연구 쪽에서 보면 자기가 current 이고 개발은 알림 파일이 없어 떠 있지 않다
@@ -115,8 +121,8 @@ describe('떠 있는 플랫폼 찾기', () => {
     const list = await listPlatforms(DEV, opts);
     expect(fake.calls.sort()).toEqual(['http://127.0.0.1:18780/api/platforms/self', 'http://127.0.0.1:18790/api/platforms/self']);
     // 이름은 응답이 아니라 표의 것, 버전은 파일(0.0.1)이 아니라 응답의 것
-    expect(list[1]).toMatchObject({ name: 'Research Agent', running: true, url: 'http://127.0.0.1:18780/', version: '1.2.3' });
-    expect(list[2]).toMatchObject({ name: 'Video Agent', running: true, url: 'http://127.0.0.1:18790/', version: '1.2.3' });
+    expect(list[1]).toMatchObject({ name: 'Research Agent', running: true, url: 'http://127.0.0.1:18780/', port: 18780, version: '1.2.3' });
+    expect(list[2]).toMatchObject({ name: 'Video Agent', running: true, url: 'http://127.0.0.1:18790/', port: 18790, version: '1.2.3' });
   });
 
   test('응답의 버전이 이상하면 null 로 둔다(떠 있는 것은 맞다)', async () => {
@@ -176,6 +182,51 @@ describe('심어 놓은 알림 파일', () => {
     const list = await listPlatforms(DEV, opts);
     expect(list.map((p) => p.running)).toEqual([true, false, false]);
     expect(fake.calls).toEqual([]);
+  });
+});
+
+describe('죽은 제품이 남긴 알림', () => {
+  test('pid 가 죽은 알림은 부르지 않고 떠 있지 않은 것으로 본다(그 포트에 그 제품 행세를 하는 것이 떠 있어도)', async () => {
+    const fake = recording(() => Response.json({ id: 'research', version: '1' }));
+    const opts = options({ get: fake.get });
+    plant(opts, 'research', 18780, { pid: DEAD_PID });
+    plant(opts, 'video', 18790);
+    const list = await listPlatforms(DEV, opts);
+    expect(list[1]).toEqual(RESEARCH_DOWN);
+    expect(fake.calls).toEqual(['http://127.0.0.1:18790/api/platforms/self']);
+  });
+
+  test.skipIf(!POSIX)('알림 폴더가 링크면 읽지도 부르지도 않는다', async () => {
+    const fake = recording(() => Response.json({ id: 'research', version: '1' }));
+    const real = options();
+    plant(real, 'research', 18780);
+    const link = join(root, 'linked-run');
+    symlinkSync(real.runDir, link);
+    const list = await listPlatforms(DEV, { runDir: link, enabled: true, get: fake.get });
+    expect(list.map((p) => p.running)).toEqual([true, false, false]);
+    expect(fake.calls).toEqual([]);
+  });
+});
+
+describe('제한 시간', () => {
+  test('양의 유한한 수가 아니면 기본값(700ms)을 쓴다', async () => {
+    for (const timeoutMs of [Number.NaN, Number.POSITIVE_INFINITY, -5, 0]) {
+      const opts = options({
+        timeoutMs,
+        get: async () => {
+          // 1ms 로 바뀌면 이 답을 기다리지 못한다
+          await Bun.sleep(60);
+          return { status: 200, body: '{"id":"research"}' };
+        },
+      });
+      plant(opts, 'research', 18780);
+      expect((await listPlatforms(DEV, opts))[1]).toMatchObject({ running: true });
+    }
+  });
+
+  test('잘못된 self 는 거부된다', async () => {
+    await expect(listPlatforms({ id: 'dev', version: '1', port: 0 }, options())).rejects.toThrow(RangeError);
+    await expect(listPlatforms({ id: 'music' as 'dev', version: '1', port: 18777 }, options())).rejects.toThrow('알 수 없는 플랫폼');
   });
 });
 
@@ -276,10 +327,10 @@ describe('꺼 두기', () => {
     const opts = options({ enabled: false, get: fake.get });
     plant(opts, 'research', 18780);
     const list = await listPlatforms(DEV, opts);
-    expect(list.map((p) => [p.id, p.current, p.running, p.url])).toEqual([
-      ['dev', true, true, 'http://127.0.0.1:18777/'],
-      ['research', false, false, null],
-      ['video', false, false, null],
+    expect(list.map((p) => [p.id, p.current, p.running, p.url, p.port])).toEqual([
+      ['dev', true, true, 'http://127.0.0.1:18777/', 18777],
+      ['research', false, false, null, null],
+      ['video', false, false, null, null],
     ]);
     expect(fake.calls).toEqual([]);
   });

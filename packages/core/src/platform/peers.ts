@@ -1,40 +1,47 @@
 /**
- * 떠 있는 플랫폼 찾기. 제품(dev, research, video)이 뜰 때 알림 파일을 쓰고, 다른 제품은 그 파일의 주소를 불러
+ * 떠 있는 플랫폼 찾기. 제품(dev, research, video)이 뜰 때 알림 파일을 쓰고, 다른 제품은 그 파일의 포트를 불러
  * 「정말 그 제품이 떠 있는지」 확인한다. 화면의 전환 메뉴가 쓴다(떠 있지 않은 제품은 고르지 못한다).
  *
- * - 알림 파일: `<runDir>/<id>.json`. 포트는 제품마다 `.env` 로 바꿀 수 있어 기본 포트로는 찾지 못한다.
+ * - 알림 파일: `<runDir>/<id>.json`(`platform/peer-file.ts`). 포트는 제품마다 `.env` 로 바꿀 수 있어 기본 포트로는 찾지 못한다.
  *   파일이 없으면 떠 있지 않은 것으로 본다(기본 포트를 추측해 부르지 않는다 — 그 포트의 무관한 서버를 부르게 된다).
- * - 파일은 같은 사용자의 어떤 프로세스든 쓸 수 있다. 그래서 주소는 `http://127.0.0.1:<포트>/` 꼴만 받는다({@link peerUrl}).
- *   심어 놓은 파일로 서버가 다른 곳을 부르거나 화면이 바깥 주소로 옮겨 가지 않게 하려는 것이다.
- *   화면에 보이는 이름은 파일이 아니라 표(`PLATFORMS`)의 것을 쓴다.
+ * - 떠 있다고 보는 조건: 알림의 pid 가 살아 있고, 그 포트의 `GET /api/platforms/self` 가 200 이고 `id` 가 그 제품이다.
+ * - 잘못된 `self`(표에 없는 id, 범위 밖 포트)는 던진다. 파일과 네트워크의 실패는 던지지 않는다.
  * - 환경은 직접 읽지 않는다. 옵션은 {@link peerOptionsFromEnv} 로 만들어 넘긴다.
  */
-import { lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { isAbsolute, join, resolve } from 'node:path';
 
-import { PLATFORMS, PLATFORM_SELF_PATH, type KnownPlatform, type PlatformId, type PlatformIdentity, type PlatformStatus } from '../api/peers.ts';
+import { PLATFORMS, PLATFORM_SELF_PATH, type PlatformId, type PlatformIdentity, type PlatformStatus } from '../api/peers.ts';
 import { type EnvMap, isBlank } from '../config/env.ts';
 import { log } from '../log.ts';
 import { withDeadline } from './deadline.ts';
 import { type LoopbackResponse, loopbackGet } from './loopback-http.ts';
+import {
+  announcementFile,
+  discard,
+  knownPlatform,
+  newToken,
+  pidAlive,
+  readAnnouncement,
+  runDirUsable,
+  versionOf,
+  writeFileAtomic,
+} from './peer-file.ts';
 
 export { PLATFORMS, PLATFORMS_PATH, PLATFORM_SELF_PATH } from '../api/peers.ts';
 export type { KnownPlatform, PlatformId, PlatformIdentity, PlatformStatus, PlatformsResponse } from '../api/peers.ts';
+export { peerUrl, readAnnouncement } from './peer-file.ts';
+export type { Announcement } from './peer-file.ts';
 
-/** 알림 파일을 두는 폴더를 바꾸는 환경변수 */
+/** 알림 파일을 두는 폴더를 바꾸는 환경변수(절대 경로, 앞의 `~/` 는 홈) */
 export const ENV_RUN_DIR = 'FORGESTEAD_RUN_DIR';
 /** `off` 면 알리지도 찾지도 않는다(시험, 데모, e2e 인스턴스가 사용자의 실제 알림을 덮어쓰지 않게). */
 export const ENV_PEERS = 'FORGESTEAD_PEERS';
 /** 확인 호출의 기본 제한 시간. 이 PC 안의 호출이라 짧게 둔다. */
 export const PROBE_TIMEOUT_MS = 700;
 
-/** 알림 파일의 상한. 정상 파일은 200바이트 안팎이다. */
-const ANNOUNCEMENT_MAX_BYTES = 4096;
 const OFF = new Set(['off', 'false', 'no', '0']);
-/** 받는 주소는 이 꼴 하나다. URL 해석기를 거치지 않는다(`127.1`, `2130706433` 같은 다른 표기를 받지 않으려고). */
-const PEER_URL = /^http:\/\/127\.0\.0\.1:([1-9][0-9]{0,4})\/$/;
-const VERSION = /^[0-9A-Za-z.+-]{1,40}$/;
 
 /** 이 프로세스가 띄운 제품. `port` 는 실제로 연 포트(`listen` 이 돌려준 것)다. */
 export interface PlatformSelf {
@@ -54,22 +61,17 @@ export interface PeerOptions {
   readonly runDir: string;
   /** false 면 알리지도 찾지도 않는다. */
   readonly enabled: boolean;
-  /** 확인 호출의 제한 시간(기본 {@link PROBE_TIMEOUT_MS}) */
+  /** 확인 호출의 제한 시간. 양의 유한한 수가 아니면 기본값({@link PROBE_TIMEOUT_MS})을 쓴다. */
   readonly timeoutMs?: number;
   readonly get?: PeerGet;
 }
 
-/** 알림 파일의 내용 */
-export interface Announcement {
-  readonly id: PlatformId;
-  readonly name: string;
-  readonly version: string | null;
-  /** `http://127.0.0.1:<포트>/` */
-  readonly url: string;
-  /** `url` 의 포트 */
-  readonly port: number;
-  readonly pid: number;
-  readonly startedAt: string | null;
+/** `announcePlatform` 이 돌려주는 것 */
+export interface AnnounceHandle {
+  /** 끝날 때 부른다. 이 프로세스가 쓴 알림만 지운다. 여러 번 불러도 된다. */
+  close(): void;
+  /** 알림 파일에 이 프로세스가 적혔으면 true. 꺼져 있거나, 같은 제품이 이미 떠 있거나, 쓰지 못했으면 false. 거부되지 않는다. */
+  readonly written: Promise<boolean>;
 }
 
 /** 기본 알림 폴더: `~/.forgestead/run` */
@@ -79,169 +81,142 @@ export function defaultRunDir(home: string = homedir()): string {
 
 /**
  * 환경에서 옵션을 만든다. 제품은 OS 환경과 `.env` 를 합친 값을 넘긴다.
- * `FORGESTEAD_PEERS` 는 `off`, `false`, `no`, `0` 일 때만 끈다(대소문자, 앞뒤 공백 무시).
+ * - `FORGESTEAD_RUN_DIR`: 절대 경로. 앞의 `~/` 는 홈으로 푼다. 그래도 절대 경로가 아니면 경고하고 기본 폴더를 쓴다
+ *   (상대 경로는 제품마다 띄운 폴더가 달라 서로 다른 곳을 본다).
+ * - `FORGESTEAD_PEERS`: `off`, `false`, `no`, `0` 일 때만 끈다(대소문자, 앞뒤 공백 무시).
  */
 export function peerOptionsFromEnv(env: EnvMap, home: string = homedir()): PeerOptions {
-  const dir = env[ENV_RUN_DIR];
   const peers = env[ENV_PEERS];
   return {
-    runDir: isBlank(dir) ? defaultRunDir(home) : resolve(dir.trim()),
+    runDir: runDirOf(env[ENV_RUN_DIR], home),
     enabled: !(peers != null && OFF.has(peers.trim().toLowerCase())),
   };
 }
 
-function platformOf(id: string): KnownPlatform & { readonly id: PlatformId } {
-  const found = PLATFORMS.find((p) => p.id === id);
-  if (found === undefined) {
-    throw new Error(`알 수 없는 플랫폼입니다: ${id}`);
+function runDirOf(raw: string | undefined, home: string): string {
+  if (isBlank(raw)) {
+    return defaultRunDir(home);
   }
-  return found;
+  const text = raw.trim();
+  const expanded = text === '~' ? home : text.startsWith('~/') || text.startsWith('~\\') ? join(home, text.slice(2)) : text;
+  if (!isAbsolute(expanded)) {
+    log.warn(`${ENV_RUN_DIR} 는 절대 경로여야 합니다(받은 값: ${text}). 기본 폴더 ${defaultRunDir(home)} 를 씁니다.`);
+    return defaultRunDir(home);
+  }
+  return resolve(expanded);
 }
 
-/** 자기 소개. 제품이 `GET /api/platforms/self` 에서 그대로 돌려준다(로그인 없이 답해도 되는 최소 정보). */
+/** `self` 를 확인하고 자기 주소를 돌려준다. 표에 없는 id, 범위 밖 포트는 던진다. */
+function selfUrl(self: PlatformSelf): string {
+  knownPlatform(self.id);
+  if (!Number.isInteger(self.port) || self.port < 1 || self.port > 65535) {
+    throw new RangeError(`포트는 1~65535 의 정수여야 합니다: ${self.port}`);
+  }
+  return `http://127.0.0.1:${self.port}/`;
+}
+
+/** 자기 소개. 제품이 `GET /api/platforms/self` 에서 그대로 돌려준다(로그인 없이 답해도 되는 최소 정보). 잘못된 `self` 는 던진다. */
 export function platformIdentity(self: PlatformSelf): PlatformIdentity {
-  return { id: self.id, name: platformOf(self.id).name, version: self.version };
-}
-
-/** 받을 수 있는 주소면 그대로, 아니면 null. `http://127.0.0.1:<1~65535>/` 꼴만 받는다. */
-export function peerUrl(raw: unknown): string | null {
-  return typeof raw === 'string' && portOf(raw) !== null ? raw : null;
-}
-
-function portOf(url: string): number | null {
-  const match = PEER_URL.exec(url);
-  return match !== null && Number(match[1]) <= 65535 ? Number(match[1]) : null;
-}
-
-function selfUrl(port: number): string {
-  if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new RangeError(`포트는 1~65535 의 정수여야 합니다: ${port}`);
-  }
-  return `http://127.0.0.1:${port}/`;
-}
-
-function fileOf(runDir: string, id: PlatformId): string {
-  return join(runDir, `${id}.json`);
-}
-
-/**
- * 알림 파일을 읽는다. 없거나, 깨졌거나, 그 제품의 것이 아니거나, 주소가 받을 수 없는 꼴이면 null.
- * 이름은 파일의 것을 버리고 표의 것을 쓴다.
- */
-export function readAnnouncement(id: PlatformId, runDir: string): Announcement | null {
-  const known = platformOf(id);
-  try {
-    const file = fileOf(runDir, id);
-    // 링크, 폴더, 이름 붙은 파이프(읽으면 멈춘다)는 읽지 않는다
-    const stat = lstatSync(file);
-    if (!stat.isFile() || stat.size > ANNOUNCEMENT_MAX_BYTES) {
-      return null;
-    }
-    const data: unknown = JSON.parse(readFileSync(file, 'utf8'));
-    if (typeof data !== 'object' || data === null) {
-      return null;
-    }
-    const { id: fileId, url, pid, version, startedAt } = data as Record<string, unknown>;
-    const checked = peerUrl(url);
-    if (fileId !== id || checked === null || typeof pid !== 'number' || !Number.isInteger(pid)) {
-      return null;
-    }
-    return {
-      id,
-      name: known.name,
-      version: versionOf(version),
-      url: checked,
-      port: portOf(checked)!,
-      pid,
-      startedAt: typeof startedAt === 'string' && startedAt.length <= 40 ? startedAt : null,
-    };
-  } catch {
-    return null;
-  }
-}
-
-function versionOf(raw: unknown): string | null {
-  return typeof raw === 'string' && VERSION.test(raw) ? raw : null;
+  selfUrl(self);
+  return { id: self.id, name: knownPlatform(self.id).name, version: self.version };
 }
 
 /**
  * 이 제품이 떴다고 알린다. `listen` 으로 포트를 잡은 뒤에 부르고, 끝날 때 `close()` 를 부른다.
+ * 바로 돌아오고 쓰기는 뒤에서 한다(`written` 으로 결과를 안다).
  *
- * - 임시 파일에 쓰고 이름을 바꾼다(읽는 쪽이 반쯤 쓴 파일을 보지 않게).
- * - `close()` 는 파일의 pid 가 이 프로세스일 때만 지운다. 같은 제품을 하나 더 띄우면 나중 것이 파일을 덮어쓰는데,
- *   먼저 뜬 것이 끝나면서 그 파일을 지우면 안 된다.
+ * - 같은 제품이 이미 떠 있으면(알림의 pid 가 살아 있고, 다른 포트이고, 그 포트가 같은 id 로 답한다) 덮어쓰지 않는다.
+ *   먼저 뜬 것이 메뉴에 남는다. 나중 것은 다시 띄울 때까지 보이지 않는다(먼저 것이 끝나도 그렇다).
+ *   그 밖의 알림(죽은 제품이 남긴 것, 자기 포트를 가리키는 것)은 덮어쓴다.
+ * - `close()` 는 파일의 pid 와 토큰이 이 알림의 것일 때만 지운다. 쓰기 전에 불렸으면 쓰지 않거나 쓴 것을 지운다.
  * - 쓰지 못해도 던지지 않는다(로그만 남긴다). 전환 메뉴 때문에 제품이 뜨지 못하면 안 된다.
- * - 죽은 프로세스가 남긴 파일은 치우지 않는다. 찾는 쪽이 확인 호출로 걸러 낸다.
+ * - 죽은 프로세스가 남긴 남의 파일은 치우지 않는다. 찾는 쪽이 pid 와 확인 호출로 걸러 낸다.
  */
-export function announcePlatform(self: PlatformSelf, opts: PeerOptions): { close(): void } {
-  const known = platformOf(self.id);
-  const url = selfUrl(self.port);
+export function announcePlatform(self: PlatformSelf, opts: PeerOptions): AnnounceHandle {
+  const url = selfUrl(self);
   if (!opts.enabled) {
-    return { close: () => {} };
+    return { close: () => {}, written: Promise.resolve(false) };
   }
-  const file = fileOf(opts.runDir, self.id);
-  const temp = `${file}.${process.pid}.tmp`;
-  const body = { id: self.id, name: known.name, version: self.version, url, pid: process.pid, startedAt: new Date().toISOString() };
-  try {
-    mkdirSync(opts.runDir, { recursive: true, mode: 0o700 });
-    writeFileSync(temp, `${JSON.stringify(body)}\n`, { encoding: 'utf8', mode: 0o600 });
-    renameSync(temp, file);
-  } catch (e) {
-    discard(temp);
-    log.warn(`플랫폼 알림 파일(${file})을 쓰지 못했습니다. 다른 플랫폼의 전환 메뉴에 보이지 않습니다: ${e instanceof Error ? e.message : String(e)}`);
-    return { close: () => {} };
-  }
+  const known = knownPlatform(self.id);
+  const file = announcementFile(opts.runDir, self.id);
   let closed = false;
+  let token: string | null = null;
+
+  const remove = (): void => {
+    if (token === null) {
+      return;
+    }
+    const now = readAnnouncement(self.id, opts.runDir);
+    if (now !== null && now.pid === process.pid && now.token === token) {
+      discard(file);
+    }
+    token = null;
+  };
+
+  const write = async (): Promise<boolean> => {
+    mkdirSync(opts.runDir, { recursive: true, mode: 0o700 });
+    if (!runDirUsable(opts.runDir)) {
+      return false;
+    }
+    const other = readAnnouncement(self.id, opts.runDir);
+    if (other !== null && other.port !== self.port && pidAlive(other.pid) && (await probe(self.id, other.port, opts)) !== null) {
+      log.warn(`${known.name} 이 이미 떠 있어(${other.url}) 이 인스턴스(${url})는 알리지 않습니다. 다른 플랫폼의 전환 메뉴에는 먼저 뜬 것이 보입니다.`);
+      return false;
+    }
+    if (closed) {
+      return false;
+    }
+    const mine = newToken();
+    const body = { id: self.id, name: known.name, version: self.version, url, pid: process.pid, startedAt: new Date().toISOString(), token: mine };
+    await writeFileAtomic(file, `${JSON.stringify(body)}\n`);
+    token = mine;
+    if (closed) {
+      remove();
+      return false;
+    }
+    return true;
+  };
+
   return {
+    written: write().catch((e: unknown) => {
+      log.warn(`플랫폼 알림 파일(${file})을 쓰지 못했습니다. 다른 플랫폼의 전환 메뉴에 보이지 않습니다: ${e instanceof Error ? e.message : String(e)}`);
+      return false;
+    }),
     close: () => {
-      if (closed) {
-        return;
-      }
       closed = true;
-      if (readAnnouncement(self.id, opts.runDir)?.pid === process.pid) {
-        discard(file);
-      }
+      remove();
     },
   };
 }
 
-/** 지운다. 지우지 못해도 던지지 않는다(남은 알림 파일은 찾는 쪽이 확인 호출로 걸러 낸다). */
-function discard(file: string): void {
-  try {
-    // Bun 의 `rmSync(force)` 는 부모가 폴더가 아닌 경로에서 던졌다(EFAULT, macOS 실측)
-    rmSync(file, { force: true });
-  } catch {
-    // 없는 것으로 본다
-  }
-}
-
 /**
- * 표의 모든 플랫폼의 상태를 돌려준다(표의 순서). 던지지 않는다.
+ * 표의 모든 플랫폼의 상태를 돌려준다(표의 순서). 잘못된 `self` 는 거부된다. 파일과 네트워크의 실패로는 거부되지 않는다.
  *
  * - 자기 자신은 확인 호출 없이 `current: true, running: true`.
- * - 다른 제품은 알림 파일의 포트로 `GET /api/platforms/self` 를 부르고, 응답의 `id` 가 그 제품일 때만 `running: true`.
- *   그 포트에 다른 것이 떠 있으면(죽은 제품이 남긴 파일) 떠 있지 않은 것으로 본다. 리다이렉트는 따르지 않는다.
+ * - 다른 제품은 알림 파일이 있고 그 pid 가 살아 있을 때만 그 포트로 `GET /api/platforms/self` 를 부르고,
+ *   응답의 `id` 가 그 제품일 때만 `running: true`. 죽은 제품이 남긴 파일의 포트에 다른 것이 떠 있어도 떠 있지 않은 것으로 본다.
  * - 확인 호출은 동시에 한다. 가장 느린 것도 제한 시간 안에 끝난다.
  */
 export async function listPlatforms(self: PlatformSelf, opts: PeerOptions): Promise<PlatformStatus[]> {
-  const me = platformOf(self.id);
-  const own = selfUrl(self.port);
+  const own = selfUrl(self);
   return Promise.all(
     PLATFORMS.map(async (p): Promise<PlatformStatus> => {
       const base = { id: p.id, name: p.name, label: p.label };
-      if (p.id === me.id) {
-        return { ...base, current: true, running: true, url: own, version: self.version };
+      if (p.id === self.id) {
+        return { ...base, current: true, running: true, url: own, port: self.port, version: self.version };
       }
-      const down: PlatformStatus = { ...base, current: false, running: false, url: null, version: null };
+      const down: PlatformStatus = { ...base, current: false, running: false, url: null, port: null, version: null };
       if (!opts.enabled) {
         return down;
       }
       const announced = readAnnouncement(p.id, opts.runDir);
-      if (announced === null) {
+      if (announced === null || !pidAlive(announced.pid)) {
         return down;
       }
       const identity = await probe(p.id, announced.port, opts);
-      return identity === null ? down : { ...base, current: false, running: true, url: announced.url, version: identity.version };
+      return identity === null
+        ? down
+        : { ...base, current: false, running: true, url: announced.url, port: announced.port, version: identity.version };
     }),
   );
 }
@@ -253,6 +228,7 @@ interface Probed {
 /** 그 포트에 그 제품이 떠 있으면 버전을, 아니면 null 을 돌려준다. 던지지 않고, 제한 시간 안에 끝난다. */
 async function probe(id: PlatformId, port: number, opts: PeerOptions): Promise<Probed | null> {
   const get = opts.get ?? loopbackGet;
+  const timeoutMs = opts.timeoutMs !== undefined && Number.isFinite(opts.timeoutMs) && opts.timeoutMs > 0 ? opts.timeoutMs : PROBE_TIMEOUT_MS;
   const ask = async (signal: AbortSignal): Promise<Probed | null> => {
     const res = await get(port, PLATFORM_SELF_PATH, signal);
     // 리다이렉트(3xx)는 따르지 않으므로 여기서 걸린다
@@ -267,7 +243,7 @@ async function probe(id: PlatformId, port: number, opts: PeerOptions): Promise<P
   };
   try {
     return await withDeadline(
-      opts.timeoutMs ?? PROBE_TIMEOUT_MS,
+      timeoutMs,
       (signal) =>
         // 신호를 듣지 않는 구현이어도 제한 시간에 끝나게, 신호와 함께 기다린다
         new Promise<Probed | null>((done) => {
