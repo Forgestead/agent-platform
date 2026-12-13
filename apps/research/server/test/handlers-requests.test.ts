@@ -101,6 +101,51 @@ test('설정한 생각 수준(RESEARCH_AGENT_EFFORT)을 실행기 요청에 싣�
   expect(rig.requests.map((r) => r.effort)).toEqual(['low']);
 });
 
+test('실행의 임시 폴더는 실행 중에만 있고, 실패해도 중단해도 지운다', async () => {
+  const p = f.project();
+  const temps: { readonly dir: string; readonly during: boolean }[] = [];
+  const seenTemp = (req: { readonly extraEnv?: Readonly<Record<string, string>> }) => {
+    const dir = req.extraEnv?.CLAUDE_CODE_TMPDIR ?? '';
+    temps.push({ dir, during: dir !== '' && existsSync(dir) });
+  };
+  rig.respond(async (_req, tools) => {
+    await tools.call('mcp__research__propose_experiment', plan);
+  });
+  rig.jobs.plan(p.id, 'a');
+  rig.jobs.plan(p.id, 'b');
+  await rig.idle();
+  const [failing, aborted] = rig.s.experiments.list(p.id).sort((x, y) => x.id - y.id);
+
+  // 실행기가 던진다(상한, 무응답, 오류는 모두 이 꼴로 handlers 에 온다)
+  rig.respond((req) => {
+    seenTemp(req);
+    throw new Error('Claude Code 가 끝나지 않았습니다');
+  });
+  rig.jobs.approve(failing!.id);
+  await rig.idle();
+
+  // 도는 중에 중단한다
+  rig.respond(
+    (req) =>
+      new Promise((_resolve, reject) => {
+        seenTemp(req);
+        req.signal?.addEventListener('abort', () => reject(new Error('중단')));
+      }),
+  );
+  const job = rig.jobs.approve(aborted!.id);
+  await Bun.sleep(5);
+  expect(rig.jobs.abort(job.id)).toBe(true);
+  await rig.idle();
+
+  expect(temps.length).toBe(2);
+  for (const t of temps) {
+    expect(t.dir).toMatch(/\/tmp\/ra-[^/]+$/);
+    expect(t.during).toBe(true);
+    expect(existsSync(t.dir)).toBe(false);
+  }
+  expect(rig.jobs.list(p.id, { kinds: ['EXP_RUN'] }).map((j) => j.status).sort()).toEqual(['ABORTED', 'FAILED']);
+});
+
 test('작업은 그 작업의 맞춤 도구만 쓴다: 다른 기록 도구는 권한에서 막힌다', async () => {
   const p = f.project();
   const outcomes: boolean[] = [];
