@@ -2,7 +2,16 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 
-import { COMMENT_MAX_CHARS, TARGET_MAX_SEC, TARGET_MIN_SEC, TARGET_PRESET_MINUTES, targetRange, withinTarget } from '../src/api/limits.ts';
+import {
+  COMMENT_MAX_CHARS,
+  TARGET_MAX_SEC,
+  TARGET_MIN_SEC,
+  TARGET_PRESET_MINUTES,
+  cleanComment,
+  commentLength,
+  targetRange,
+  withinTarget,
+} from '../src/api/limits.ts';
 import { CATEGORIES, CATEGORY_LABELS } from '../src/api/stage-data.ts';
 import type { RecordChange } from '../src/api/types.ts';
 import { TransitionError } from '../src/stage/machine.ts';
@@ -36,6 +45,15 @@ describe('분류와 목표 길이의 상수', () => {
     expect(withinTarget(661, 600)).toBe(false);
     // 나누어떨어지지 않는 목표는 안쪽으로 맞춘다(95초: 85.5~104.5 -> 86~104)
     expect(targetRange(95)).toEqual({ min: 86, max: 104 });
+  });
+
+  test('코멘트 다듬기와 글자 수는 화면과 서버가 같은 함수를 쓴다', () => {
+    expect(cleanComment('  말투는\n\n 이 글을   따라 줘 ')).toBe('말투는 이 글을 따라 줘');
+    expect(cleanComment(' \n ')).toBe('');
+    // 글자 수는 코드 포인트로 센다
+    expect(commentLength('가나다')).toBe(3);
+    expect(commentLength('😀😀')).toBe(2);
+    expect(commentLength('  가  나  ')).toBe(3);
   });
 });
 

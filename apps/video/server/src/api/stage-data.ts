@@ -33,6 +33,12 @@ export type Category = (typeof CATEGORIES)[number];
 
 export const CATEGORY_LABELS: Readonly<Record<Category, string>> = { LECTURE: '강의', TALK: '발표' };
 
+/** 분류를 고르는 칸 아래의 한 줄 설명(화면). Claude 에게 가는 지침은 `jobs/prompt.ts` 에 있다. */
+export const CATEGORY_HINTS: Readonly<Record<Category, string>> = {
+  LECTURE: '개념 -> 예시 -> 정리 순서로, 차분히 가르치는 말투로 짭니다.',
+  TALK: '문제 -> 제안 -> 근거 -> 맺음 순서로, 청중을 설득하는 발표로 짭니다.',
+};
+
 /** 프로젝트 설정: 분류(null = 분류 없음)와 목표 길이(초, null = Claude 가 정함). */
 export interface ProjectSettings {
   readonly category: Category | null;

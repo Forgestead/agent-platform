@@ -6,7 +6,7 @@ import { log } from '@forgestead/agent-core/log.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { and, asc, eq } from 'drizzle-orm';
 
-import { COMMENT_MAX_CHARS } from '../api/limits.ts';
+import { COMMENT_MAX_CHARS, cleanComment, commentLength } from '../api/limits.ts';
 import type { MaterialNotes } from '../api/stage-data.ts';
 import type { AssetView, BriefView } from '../api/types.ts';
 import type { VideoDatabase } from '../db/open.ts';
@@ -93,8 +93,8 @@ export class AssetService {
    */
   setComment(id: number, text: string): AssetRow {
     const row = this.get(id);
-    const clean = text.replace(/\s+/g, ' ').trim();
-    if ([...clean].length > COMMENT_MAX_CHARS) {
+    const clean = cleanComment(text);
+    if (commentLength(clean) > COMMENT_MAX_CHARS) {
       throw new InputError(`코멘트는 ${COMMENT_MAX_CHARS}자까지입니다.`);
     }
     const updated = this.deps.db

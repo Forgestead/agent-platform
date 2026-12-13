@@ -23,6 +23,16 @@ export const BRIEF_MAX_BYTES = 1024 * 1024;
 /** 자료와 설명에 붙이는 코멘트의 최대 글자 수. 서버 검사와 화면 입력 칸이 함께 쓴다. */
 export const COMMENT_MAX_CHARS = 300;
 
+/** 코멘트를 한 줄로 다듬는다: 줄바꿈과 이어진 공백은 한 칸으로, 앞뒤 공백은 뗀다(프롬프트의 한 줄). */
+export function cleanComment(text: string): string {
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+/** 다듬은 코멘트의 글자 수(코드 포인트). 화면의 글자 수 표시와 서버 검사가 같은 수를 본다. */
+export function commentLength(text: string): number {
+  return [...cleanComment(text)].length;
+}
+
 /** 목표 길이의 범위(초): 1분부터 180분까지. */
 export const TARGET_MIN_SEC = 60;
 export const TARGET_MAX_SEC = 180 * 60;
