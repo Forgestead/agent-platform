@@ -219,7 +219,7 @@ describe('알림 파일 읽기', () => {
   });
 
   test('온전한 파일은 읽는다', () => {
-    expect(readAnnouncement('research', planted(JSON.stringify(good)))).toEqual(good);
+    expect(readAnnouncement('research', planted(JSON.stringify(good)))).toEqual({ ...good, port: 18780 });
   });
 
   test.each([

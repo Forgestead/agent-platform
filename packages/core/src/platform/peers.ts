@@ -17,6 +17,7 @@ import { PLATFORMS, PLATFORM_SELF_PATH, type KnownPlatform, type PlatformId, typ
 import { type EnvMap, isBlank } from '../config/env.ts';
 import { log } from '../log.ts';
 import { withDeadline } from './deadline.ts';
+import { type LoopbackResponse, loopbackGet } from './loopback-http.ts';
 
 export { PLATFORMS, PLATFORMS_PATH, PLATFORM_SELF_PATH } from '../api/peers.ts';
 export type { KnownPlatform, PlatformId, PlatformIdentity, PlatformStatus, PlatformsResponse } from '../api/peers.ts';
@@ -42,8 +43,11 @@ export interface PlatformSelf {
   readonly port: number;
 }
 
-/** 확인 호출에 쓰는 fetch(시험에서 바꿔 넣는다). */
-export type PeerFetch = (url: string, init: { redirect: 'manual'; signal: AbortSignal; headers: Record<string, string> }) => Promise<Response>;
+/**
+ * 확인 호출(시험에서 바꿔 넣는다). 기본은 `loopbackGet` 이다: 포트와 경로만 받아 늘 127.0.0.1 로 붙고,
+ * 프록시 환경변수를 타지 않고, 리다이렉트를 따르지 않는다. `fetch` 로 바꿔 넣지 않는다(`platform/loopback-http.ts`).
+ */
+export type PeerGet = (port: number, path: string, signal: AbortSignal) => Promise<LoopbackResponse>;
 
 export interface PeerOptions {
   /** 알림 파일을 두는 폴더(절대 경로) */
@@ -52,7 +56,7 @@ export interface PeerOptions {
   readonly enabled: boolean;
   /** 확인 호출의 제한 시간(기본 {@link PROBE_TIMEOUT_MS}) */
   readonly timeoutMs?: number;
-  readonly fetch?: PeerFetch;
+  readonly get?: PeerGet;
 }
 
 /** 알림 파일의 내용 */
@@ -62,6 +66,8 @@ export interface Announcement {
   readonly version: string | null;
   /** `http://127.0.0.1:<포트>/` */
   readonly url: string;
+  /** `url` 의 포트 */
+  readonly port: number;
   readonly pid: number;
   readonly startedAt: string | null;
 }
@@ -99,11 +105,12 @@ export function platformIdentity(self: PlatformSelf): PlatformIdentity {
 
 /** 받을 수 있는 주소면 그대로, 아니면 null. `http://127.0.0.1:<1~65535>/` 꼴만 받는다. */
 export function peerUrl(raw: unknown): string | null {
-  if (typeof raw !== 'string') {
-    return null;
-  }
-  const match = PEER_URL.exec(raw);
-  return match !== null && Number(match[1]) <= 65535 ? raw : null;
+  return typeof raw === 'string' && portOf(raw) !== null ? raw : null;
+}
+
+function portOf(url: string): number | null {
+  const match = PEER_URL.exec(url);
+  return match !== null && Number(match[1]) <= 65535 ? Number(match[1]) : null;
 }
 
 function selfUrl(port: number): string {
@@ -144,6 +151,7 @@ export function readAnnouncement(id: PlatformId, runDir: string): Announcement |
       name: known.name,
       version: versionOf(version),
       url: checked,
+      port: portOf(checked)!,
       pid,
       startedAt: typeof startedAt === 'string' && startedAt.length <= 40 ? startedAt : null,
     };
@@ -211,7 +219,7 @@ function discard(file: string): void {
  * 표의 모든 플랫폼의 상태를 돌려준다(표의 순서). 던지지 않는다.
  *
  * - 자기 자신은 확인 호출 없이 `current: true, running: true`.
- * - 다른 제품은 알림 파일의 주소로 `GET /api/platforms/self` 를 부르고, 응답의 `id` 가 그 제품일 때만 `running: true`.
+ * - 다른 제품은 알림 파일의 포트로 `GET /api/platforms/self` 를 부르고, 응답의 `id` 가 그 제품일 때만 `running: true`.
  *   그 포트에 다른 것이 떠 있으면(죽은 제품이 남긴 파일) 떠 있지 않은 것으로 본다. 리다이렉트는 따르지 않는다.
  * - 확인 호출은 동시에 한다. 가장 느린 것도 제한 시간 안에 끝난다.
  */
@@ -232,24 +240,26 @@ export async function listPlatforms(self: PlatformSelf, opts: PeerOptions): Prom
       if (announced === null) {
         return down;
       }
-      const identity = await probe(p.id, announced.url, opts);
+      const identity = await probe(p.id, announced.port, opts);
       return identity === null ? down : { ...base, current: false, running: true, url: announced.url, version: identity.version };
     }),
   );
 }
 
-/** 그 주소에 그 제품이 떠 있으면 버전을, 아니면 null 을 돌려준다. 던지지 않고, 제한 시간 안에 끝난다. */
-async function probe(id: PlatformId, url: string, opts: PeerOptions): Promise<{ readonly version: string | null } | null> {
-  const call = opts.fetch ?? ((target, init) => fetch(target, init));
-  // url 은 `/` 로 끝나고 경로는 `/` 로 시작한다
-  const target = `${url}${PLATFORM_SELF_PATH.slice(1)}`;
-  const ask = async (signal: AbortSignal): Promise<{ readonly version: string | null } | null> => {
-    const res = await call(target, { redirect: 'manual', signal, headers: { accept: 'application/json' } });
-    // 리다이렉트(3xx)는 따르지 않았으므로 여기서 걸린다
+interface Probed {
+  readonly version: string | null;
+}
+
+/** 그 포트에 그 제품이 떠 있으면 버전을, 아니면 null 을 돌려준다. 던지지 않고, 제한 시간 안에 끝난다. */
+async function probe(id: PlatformId, port: number, opts: PeerOptions): Promise<Probed | null> {
+  const get = opts.get ?? loopbackGet;
+  const ask = async (signal: AbortSignal): Promise<Probed | null> => {
+    const res = await get(port, PLATFORM_SELF_PATH, signal);
+    // 리다이렉트(3xx)는 따르지 않으므로 여기서 걸린다
     if (res.status !== 200) {
       return null;
     }
-    const data: unknown = await res.json();
+    const data: unknown = JSON.parse(res.body);
     if (typeof data !== 'object' || data === null || (data as Record<string, unknown>).id !== id) {
       return null;
     }
@@ -259,8 +269,8 @@ async function probe(id: PlatformId, url: string, opts: PeerOptions): Promise<{ 
     return await withDeadline(
       opts.timeoutMs ?? PROBE_TIMEOUT_MS,
       (signal) =>
-        // 신호를 듣지 않는 fetch 여도 제한 시간에 끝나게, 신호와 함께 기다린다
-        new Promise<{ readonly version: string | null } | null>((done) => {
+        // 신호를 듣지 않는 구현이어도 제한 시간에 끝나게, 신호와 함께 기다린다
+        new Promise<Probed | null>((done) => {
           const stop = (): void => done(null);
           signal.addEventListener('abort', stop, { once: true });
           ask(signal)

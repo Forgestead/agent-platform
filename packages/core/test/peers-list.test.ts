@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import { PLATFORM_SELF_PATH, type PlatformId, type PlatformStatus } from '../src/api/peers.ts';
 import { type Handler, listen } from '../src/http/listen.ts';
-import { type PeerFetch, type PeerOptions, type PlatformSelf, announcePlatform, listPlatforms, platformIdentity } from '../src/platform/peers.ts';
+import { type PeerGet, type PeerOptions, type PlatformSelf, announcePlatform, listPlatforms, platformIdentity } from '../src/platform/peers.ts';
 
 // 실제 `~/.forgestead` 는 건드리지 않는다. 시험마다 임시 폴더 아래의 새 폴더를 쓴다.
 const root = mkdtempSync(join(tmpdir(), 'agent-core-peers-list-'));
@@ -27,17 +27,16 @@ function plant(opts: PeerOptions, id: PlatformId, port: number | string, extra: 
   writeFileSync(join(opts.runDir, `${id}.json`), JSON.stringify({ id, name: 'x', version: '0.0.1', url, pid: 4242, startedAt: 'x', ...extra }), 'utf8');
 }
 
-/** 부른 주소를 적어 두는 가짜 fetch. */
-function recording(answer: (url: string) => Response | Promise<Response>): { readonly fetch: PeerFetch; readonly calls: string[]; readonly inits: unknown[] } {
+/** 부른 주소를 적어 두는 가짜 확인 호출. 답은 `Response` 로 적는다. */
+function recording(answer: (url: string) => Response | Promise<Response>): { readonly get: PeerGet; readonly calls: string[] } {
   const calls: string[] = [];
-  const inits: unknown[] = [];
   return {
     calls,
-    inits,
-    fetch: async (url, init) => {
+    get: async (port, path) => {
+      const url = `http://127.0.0.1:${port}${path}`;
       calls.push(url);
-      inits.push({ redirect: init.redirect, headers: init.headers });
-      return answer(url);
+      const res = await answer(url);
+      return { status: res.status, body: await res.text() };
     },
   };
 }
@@ -54,7 +53,7 @@ const RESEARCH_DOWN: PlatformStatus = { id: 'research', name: 'Research Agent', 
 describe('떠 있는 플랫폼 찾기', () => {
   test('알림 파일이 없으면 자기만 떠 있다(기본 포트를 추측해 부르지 않는다)', async () => {
     const fake = recording(() => Response.json({ id: 'research', version: '9' }));
-    const list = await listPlatforms(DEV, options({ fetch: fake.fetch }));
+    const list = await listPlatforms(DEV, options({ get: fake.get }));
     expect(list).toEqual([
       { id: 'dev', name: 'Dev Agent', label: '개발', current: true, running: true, url: 'http://127.0.0.1:18777/', version: '3.8.0' },
       { id: 'research', name: 'Research Agent', label: '연구', ...DOWN },
@@ -65,7 +64,7 @@ describe('떠 있는 플랫폼 찾기', () => {
 
   test('자기 자신은 알림 파일이 있어도 부르지 않는다', async () => {
     const fake = recording(() => new Response(null, { status: 500 }));
-    const opts = options({ fetch: fake.fetch });
+    const opts = options({ get: fake.get });
     plant(opts, 'dev', 19999);
     const list = await listPlatforms(DEV, opts);
     expect(list[0]).toMatchObject({ id: 'dev', current: true, running: true, url: 'http://127.0.0.1:18777/' });
@@ -108,14 +107,13 @@ describe('떠 있는 플랫폼 찾기', () => {
     }
   });
 
-  test('확인 호출은 <주소>api/platforms/self 를 리다이렉트 없이 부른다. 버전은 응답의 것을 쓴다', async () => {
+  test('확인 호출은 알림 파일의 포트로 /api/platforms/self 를 부른다. 버전은 응답의 것을 쓴다', async () => {
     const fake = recording((url) => Response.json({ id: url.includes(':18780/') ? 'research' : 'video', name: '<b>가짜</b>', version: '1.2.3' }));
-    const opts = options({ fetch: fake.fetch });
+    const opts = options({ get: fake.get });
     plant(opts, 'research', 18780);
     plant(opts, 'video', 18790);
     const list = await listPlatforms(DEV, opts);
     expect(fake.calls.sort()).toEqual(['http://127.0.0.1:18780/api/platforms/self', 'http://127.0.0.1:18790/api/platforms/self']);
-    expect(fake.inits[0]).toEqual({ redirect: 'manual', headers: { accept: 'application/json' } });
     // 이름은 응답이 아니라 표의 것, 버전은 파일(0.0.1)이 아니라 응답의 것
     expect(list[1]).toMatchObject({ name: 'Research Agent', running: true, url: 'http://127.0.0.1:18780/', version: '1.2.3' });
     expect(list[2]).toMatchObject({ name: 'Video Agent', running: true, url: 'http://127.0.0.1:18790/', version: '1.2.3' });
@@ -124,19 +122,19 @@ describe('떠 있는 플랫폼 찾기', () => {
   test('응답의 버전이 이상하면 null 로 둔다(떠 있는 것은 맞다)', async () => {
     for (const version of [undefined, 7, '', 'v'.repeat(41), '<script>']) {
       const fake = recording(() => Response.json({ id: 'research', version }));
-      const opts = options({ fetch: fake.fetch });
+      const opts = options({ get: fake.get });
       plant(opts, 'research', 18780);
       expect((await listPlatforms(DEV, opts))[1]).toMatchObject({ running: true, version: null });
     }
   });
 
   test('확인 호출은 동시에 한다', async () => {
-    const started: string[] = [];
+    const started: number[] = [];
     const release: Array<() => void> = [];
     const opts = options({
-      fetch: (url) => {
-        started.push(url);
-        return new Promise<Response>((resolve) => release.push(() => resolve(Response.json({ id: url.includes(':18780/') ? 'research' : 'video' }))));
+      get: (port) => {
+        started.push(port);
+        return new Promise((resolve) => release.push(() => resolve({ status: 200, body: JSON.stringify({ id: port === 18780 ? 'research' : 'video' }) })));
       },
     });
     plant(opts, 'research', 18780);
@@ -164,7 +162,7 @@ describe('심어 놓은 알림 파일', () => {
     ['호스트처럼 보이는 자격 증명', 'http://127.0.0.1:8780@example.com/'],
   ])('주소가 %s 이면 부르지 않고 떠 있지 않은 것으로 본다', async (_name, url) => {
     const fake = recording(() => Response.json({ id: 'research', version: '1' }));
-    const opts = options({ fetch: fake.fetch });
+    const opts = options({ get: fake.get });
     plant(opts, 'research', url);
     expect((await listPlatforms(DEV, opts))[1]).toEqual(RESEARCH_DOWN);
     expect(fake.calls).toEqual([]);
@@ -172,7 +170,7 @@ describe('심어 놓은 알림 파일', () => {
 
   test('깨진 JSON, 다른 제품의 id 가 든 파일은 부르지 않는다', async () => {
     const fake = recording(() => Response.json({ id: 'research', version: '1' }));
-    const opts = options({ fetch: fake.fetch });
+    const opts = options({ get: fake.get });
     writeFileSync(join(opts.runDir, 'research.json'), '{"id":"research","url":"http://127.0.0.1:18780/"', 'utf8');
     plant(opts, 'video', 18790, { id: 'research' });
     const list = await listPlatforms(DEV, opts);
@@ -184,7 +182,7 @@ describe('심어 놓은 알림 파일', () => {
 describe('확인 실패', () => {
   async function researchWith(answer: (url: string) => Response | Promise<Response>): Promise<unknown> {
     const fake = recording(answer);
-    const opts = options({ fetch: fake.fetch });
+    const opts = options({ get: fake.get });
     plant(opts, 'research', 18780);
     const list = await listPlatforms(DEV, opts);
     expect(fake.calls).toEqual(['http://127.0.0.1:18780/api/platforms/self']);
@@ -205,7 +203,7 @@ describe('확인 실패', () => {
     expect(await researchWith(() => Response.json({ platforms: [] }))).toEqual(down);
   });
 
-  test('fetch 가 던지면 떠 있지 않은 것으로 본다(던지지 않는다)', async () => {
+  test('확인 호출이 던지면 떠 있지 않은 것으로 본다(던지지 않는다)', async () => {
     expect(
       await researchWith(() => {
         throw new TypeError('연결 거부');
@@ -213,8 +211,8 @@ describe('확인 실패', () => {
     ).toEqual(down);
   });
 
-  test('신호를 듣지 않는 fetch 가 끝나지 않아도 제한 시간에 끝난다', async () => {
-    const opts = options({ timeoutMs: 40, fetch: () => new Promise<Response>(() => {}) });
+  test('신호를 듣지 않는 확인 호출이 끝나지 않아도 제한 시간에 끝난다', async () => {
+    const opts = options({ timeoutMs: 40, get: () => new Promise(() => {}) });
     plant(opts, 'research', 18780);
     plant(opts, 'video', 18790);
     const began = performance.now();
@@ -275,7 +273,7 @@ describe('확인 실패', () => {
 describe('꺼 두기', () => {
   test('꺼져 있으면 알림 파일이 있어도 읽지도 부르지도 않는다', async () => {
     const fake = recording(() => Response.json({ id: 'research', version: '1' }));
-    const opts = options({ enabled: false, fetch: fake.fetch });
+    const opts = options({ enabled: false, get: fake.get });
     plant(opts, 'research', 18780);
     const list = await listPlatforms(DEV, opts);
     expect(list.map((p) => [p.id, p.current, p.running, p.url])).toEqual([
