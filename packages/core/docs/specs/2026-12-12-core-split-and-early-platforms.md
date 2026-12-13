@@ -277,8 +277,11 @@ interface ClaudeRunResult {
   network: { allowedDomains }, filesystem: { denyRead } }`.
   - 네트워크는 허용 도메인만. 기본 허용 목록(프로젝트 설정에서 고친다): `pypi.org`, `files.pythonhosted.org`, `github.com`,
     `objects.githubusercontent.com`, `huggingface.co`, `cdn-lfs.huggingface.co`, `arxiv.org`.
-  - 쓰기는 `filesystem.allowWrite` 없이 샌드박스 기본(작업 폴더와 그 아래)에 맡긴다. 셸(`Bash`)이 폴더 밖(`../`, 임시 폴더,
-    홈)에 쓰는지는 정리 PR 에서 실측해 README 에 적는다.
+  - 쓰기는 `filesystem.allowWrite` 없이 샌드박스 기본에 맡긴다. 기본 쓰기 범위는 작업 폴더와 그 아래, 그리고 Claude Code 의
+    사용자별 임시 폴더(`/tmp/claude-<uid>`)다(3.2).
+  - 셸 실측(Claude Code 2.1.346): `../`, 밖의 절대 경로, `/tmp`, `~` 쓰기는 막히고 `$TMPDIR` 에는 써진다.
+    임시 폴더를 `filesystem.denyWrite` 로 막으면 모든 Bash 명령이 exit 1 로 끝난다.
+  - 대응: (research 실측 뒤 적는다)
   - 읽기: 샌드박스는 읽기를 막지 않으므로 `denyRead` 에 홈의 비밀 자리(core 비밀 읽기 금지의 여덟 자리 + `~/.gnupg`,
     `~/.pypirc`)를 준다. 셸이 비밀을 프로젝트 폴더로 복사하면 다른 작업이 읽어 내보낼 수 있어서다(macOS 실측).
 - Windows 에서는 `EXP_RUN` 을 막고 화면에 이유를 보인다(샌드박스 없음). 나머지 작업은 Windows 에서도 돈다.
@@ -288,7 +291,7 @@ interface ClaudeRunResult {
   긴 글 대신 기록 도구를 쓰라는 안내와, 답은 짧게(5줄 이내) 하라는 안내를 넣는다.
 - 세션: `CHAT` 은 프로젝트마다 하나를 이어 쓴다. `EXP_PLAN`→`EXP_RUN`(→ 피드백 재계획)은 실험마다 하나를 이어 쓴다. 나머지는 새 세션.
   - 대화(`CHAT`)가 `propose_experiment` 로 바로 만든 실험은 계획 세션이 없다. 승인하면 `EXP_RUN` 이 새 세션에서 돌고,
-    대화 맥락은 넘어가지 않고 `plan.md` 만 넘어간다(정한 동작).
+    대화 맥락은 넘어가지 않고 `plan.md` 만 넘어간다(v0.1.0 동작). 대화 맥락을 잇는 일은 연구 보드(7) 대기 항목이다.
   - 이어 쓸 세션이 없어졌으면(Claude Code 의 세션 파일 정리 등) 알리고 새 세션으로 한 번 더 돈다.
 
 ### 5.4 서버 기능
@@ -309,7 +312,7 @@ interface ClaudeRunResult {
   - 서버가 프로젝트 폴더에 쓰는 곳(PDF, 노트, bib, `plan.md`, `RESEARCH.md`)은 경로에 링크가 끼어 있으면 거부하고,
     임시 파일에 쓴 뒤 이름을 바꿔 갈아 끼운다(실험의 셸이 링크를 만들 수 있어서다).
 - 기록 없이 끝난 작업: 분석 기록 없이 끝난 `ANALYZE` 는 참고 문헌 `FAILED`(다시 분석이 실패했고 앞 분석이 있으면 `DONE` 을
-  지키고 이유를 남긴다), 결과 기록 없이 끝난 `EXP_RUN` 은 실험 `FAILED`, 중단은 `ABORTED`.
+  지키고 이유를 남긴다), 결과 기록 없이 끝난 `EXP_RUN` 은 실험 `FAILED`. 실험 중단은 `ABORTED`(분석 중단은 `FAILED`).
 - 실험 승인/피드백: `PLANNED` 실험에 승인 → `APPROVED` → `EXP_RUN` 접수. 피드백 → 같은 세션으로 `EXP_PLAN` 재접수.
   상태: `PLANNED` → `APPROVED` → `RUNNING` → `DONE`/`FAILED`, 중단은 `ABORTED`.
   계획 버리기는 `PLANNED` → `ABORTED`, 승인 뒤 실행하지 못하면 `APPROVED` → `FAILED`. 그 실험의 계획 작업(처음 계획,
@@ -347,7 +350,8 @@ job_id, done_at), core `job`·`job_event`, `setting`(키-값, 예약: 아직 쓰
 - `project`: `chat_session_id` 는 대화가 이어 쓰는 세션, `chat_epoch` 는 「새 대화」 세대(도는 사이 「새 대화」를 누르면 그 대화의
   세션을 저장하지 않는다), `allowed_domains` 는 `EXP_RUN` 의 허용 도메인(null 이면 기본 목록).
 - `reference.note`: 화면에 보일 이유(링크만으로 넣은 까닭, 분석 실패).
-- 기록 표의 `job_id`: 그 기록을 남긴 작업(사람이 남겼으면 null). 대화의 「이번에 남긴 기록」과 활동 타임라인이 쓴다.
+- 기록 표의 `job_id`: 그 기록을 남긴 작업(사람이 남겼으면 null). 발견 카드가 출처 id 없는 대화 발견을 그 대화로 잇는 데 쓴다.
+  대화의 「이번에 남긴 기록」 칩과 활동 타임라인의 기록 수는 이 칸이 아니라 `job_event` 의 맞춤 도구 호출로 센다.
   `experiment` 는 계획을 남긴 작업(`job_id`)과 실행한 작업(`run_job_id`)을 따로 둔다.
 
 ### 5.7 연구 완료 조건
