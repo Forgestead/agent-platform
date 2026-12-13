@@ -146,6 +146,8 @@ export function fakeClaude(scripts: Script | Script[], extra: Partial<RunnerDeps
       const interrupted = Promise.withResolvers<void>();
       const signal = options.abortController!.signal;
       const tools: ToolOutcome[] = [];
+      // 도구 id 는 부를 때 바로 정한다. `tools` 는 결과가 온 뒤에 늘어나 그 길이로 세면 먼저 만든 호출끼리 id 가 겹친다
+      let seq = 0;
       const call: FakeCall = {
         prompt,
         options,
@@ -167,7 +169,10 @@ export function fakeClaude(scripts: Script | Script[], extra: Partial<RunnerDeps
             }
           }),
         interrupted: interrupted.promise,
-        useTool: (name, input, id) => useTool(options, tools, name, input, id ?? `tool-${tools.length + 1}`),
+        useTool: (name, input, id) => {
+          const n = ++seq;
+          return useTool(options, tools, name, input, id ?? `tool-${n}`);
+        },
         tools,
       };
       calls.push(call);
@@ -350,6 +355,9 @@ export function fakeRunner(respond: (request: ClaudeRunRequest, tools: FakeTools
     run: async (request) => {
       requests.push(request);
       const calls: ToolOutcome[] = [];
+      // 도구 id 는 부를 때 바로 정한다. `calls` 는 결과가 온 뒤에 늘어나 동시에 부르면 그 길이로 센 id 가 겹친다
+      // (그러면 스트림 해석기의 id -> 이름 표가 덮여 오류가 다른 도구 이름으로 나온다)
+      let seq = 0;
       // 실행기(`buildOptions`)와 같이 기본 금지를 더한다
       const options = {
         allowedTools: [...request.allowedTools],
@@ -361,7 +369,7 @@ export function fakeRunner(respond: (request: ClaudeRunRequest, tools: FakeTools
       const tools: FakeTools = {
         calls,
         call: async (name, input) => {
-          const steps = useTool(options, calls, name, input, `tool-${calls.length + 1}`);
+          const steps = useTool(options, calls, name, input, `tool-${++seq}`);
           for (;;) {
             const step = await steps.next();
             if (step.done === true) {

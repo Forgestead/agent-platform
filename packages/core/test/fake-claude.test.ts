@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { runClaude } from '../src/claude/runner.ts';
 import { UsageLimitError } from '../src/claude/types.ts';
 import { callSdkTool, callsTools, deniedReason, fakeClaude, fakeRunner } from '../src/testing/fake-claude.ts';
-import { SESSION } from '../src/testing/messages.ts';
+import { init, result, SESSION } from '../src/testing/messages.ts';
 import { request } from './support/runner-request.ts';
 
 /** 제품 시험용 가짜(`src/testing/fake-claude.ts`) 자체의 시험. */
@@ -177,6 +177,43 @@ describe('가짜 실행기', () => {
     ]);
     expect(viaFake.find(([, message]) => (message as string).startsWith('⚠ mcp__notes__fail'))![1]).toContain('첫 줄 | 둘째 줄');
     expect(viaFake.at(-1)![1]).toContain('fake-claude: 금지 목록');
+  });
+
+  test('동시에 불러도 도구 id 가 겹치지 않아 오류가 제 도구 이름으로 나온다', async () => {
+    const events: unknown[][] = [];
+    const runner = fakeRunner(async (_req, tools) => {
+      await Promise.all([tools.call('mcp__notes__fail', {}), tools.call('mcp__notes__add', { text: 'x' })]);
+    });
+    await runner.run(
+      request({ mcpServers: { notes: failingNotesServer() }, allowedTools: ['mcp__notes__fail', 'mcp__notes__add'], onActivity: (...a) => events.push(a) }),
+    );
+    expect(events.filter(([kind]) => kind === 'TOOL').map(([, , , meta]) => meta)).toEqual([{ toolUseId: 'tool-1' }, { toolUseId: 'tool-2' }]);
+    const results = events.filter(([kind]) => kind === 'TOOL_RESULT');
+    expect(results).toHaveLength(1);
+    expect(results[0]![1]).toStartWith('⚠ mcp__notes__fail 오류: 첫 줄 | 둘째 줄');
+    expect(results[0]![3]).toEqual({ toolUseId: 'tool-1' });
+  });
+});
+
+describe('가짜 SDK 의 도구 id', () => {
+  test('useTool 을 먼저 여럿 만들고 차례로 돌려도 기본 id 가 겹치지 않는다', async () => {
+    const events: unknown[][] = [];
+    const fake = fakeClaude(async function* (call) {
+      const child = call.spawn();
+      yield init();
+      const fail = call.useTool('mcp__notes__fail', {});
+      const add = call.useTool('mcp__notes__add', { text: 'x' });
+      yield* fail;
+      yield* add;
+      yield result();
+      child.exit(0);
+    });
+    await runClaude(
+      request({ mcpServers: { notes: failingNotesServer() }, allowedTools: ['mcp__notes__fail', 'mcp__notes__add'], onActivity: (...a) => events.push(a) }),
+      fake.deps,
+    );
+    expect(fake.calls[0]!.tools.map((t) => t.id)).toEqual(['tool-1', 'tool-2']);
+    expect(events.filter(([kind]) => kind === 'TOOL_RESULT').map(([, message]) => (message as string).split(':')[0])).toEqual(['⚠ mcp__notes__fail 오류']);
   });
 });
 
