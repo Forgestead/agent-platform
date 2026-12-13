@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-/** 활동 서랍의 열림과 고른 작업. 작업 띠의 칩, 단계 화면의 「활동 보기」가 연다. */
+/** 활동 서랍의 열림과 고른 작업. 상단 작업 줄 단추(Alt+J), 단계 화면의 「활동 보기」가 연다. */
 interface DrawerState {
   readonly open: boolean;
   readonly jobId: number | null;

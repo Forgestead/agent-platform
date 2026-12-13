@@ -1,22 +1,21 @@
 import { PROJECT_SCREENS, PROJECT_SCREEN_LABELS, type ProjectScreen, type ScreenRoute, screenPath } from '@api/screens.ts';
-import { JOB_KIND_LABELS, type StageName } from '@api/stage-data.ts';
-import type { JobView, ProjectSummary, SystemStatus } from '@api/types.ts';
+import type { StageName } from '@api/stage-data.ts';
+import type { ProjectSummary, SystemStatus } from '@api/types.ts';
 import { useEffect, useState } from 'react';
 
 import { api } from '../lib/api.ts';
 import { useLiveState } from '../lib/events.ts';
-import { elapsed } from '../lib/format.ts';
 import { onLink } from '../lib/router.ts';
 import { toggleTheme, useTheme } from '../lib/theme.ts';
 import { useLoad } from '../lib/use-load.ts';
-import { Logo, Moon, Pulse, SCREEN_ICONS, Sun } from '../ui/icons.tsx';
+import { Clock, Logo, Moon, Queue, SCREEN_ICONS, Sun } from '../ui/icons.tsx';
 import { drawer, useDrawer } from './drawer-store.ts';
 
 const SCREEN_STAGE: Readonly<Partial<Record<ProjectScreen, StageName>>> = { plan: 'PLAN', script: 'SCRIPT', scenes: 'SCENES' };
 
 /**
  * 상단바(dev-agent 상단바의 모양을 옮겼다): 브랜드 · 탭(보드, 프로젝트 안이면 자료·기획·대본·장면과 단계 점) ·
- * 작업 띠(줄에 있거나 도는 작업) · 실시간 연결 · 버전 · 활동 서랍 · 테마.
+ * 실시간 연결 · 버전 · 작업 줄 단추(도는 수, 대기 수, 누르면 활동 서랍) · 테마. 단축키는 App 이 받는다.
  */
 export function TopBar({ route, project }: { readonly route: ScreenRoute; readonly project: ProjectSummary | null }) {
   const projectId = route.screen === 'board' ? null : route.projectId;
@@ -53,13 +52,10 @@ export function TopBar({ route, project }: { readonly route: ScreenRoute; readon
           ))}
       </nav>
       {project !== null && <span className="pname" title={project.name}>{project.name}</span>}
-      <div className="strip">
-        <JobStrip />
-      </div>
       <div className="right">
         <LiveChip />
         <Version />
-        <DrawerButton />
+        <QueueButton />
         <ThemeButton />
       </div>
     </header>
@@ -82,53 +78,66 @@ function dotOf(screen: ProjectScreen, p: ProjectSummary | null): string {
   return s.status === 'APPROVED' ? 'ok' : s.status === 'DRAFT' ? 'wait' : s.status === 'STALE' ? 'err' : '';
 }
 
-/** 작업 띠: 도는 작업과 줄 선 작업(모든 프로젝트). 누르면 활동 서랍이 그 작업을 연다. */
-function JobStrip() {
-  const jobs = useLoad('active-jobs', () => api.jobs({ active: true, limit: 20 }), (e) => e.type === 'job');
-  const names = useLoad('project-names', () => api.projects(), (e) => e.type === 'record' && e.change.what === 'project');
-  const [now, setNow] = useState(Date.now());
+/**
+ * 작업 줄 단추(research 와 같은 꼴): 도는 작업과 줄 선 작업 수(모든 프로젝트). 사용량 한도로 멈췄으면 풀리는 시각.
+ * 누르면 활동 서랍을 열고, 도는 작업이 있으면 그 작업의 활동을 보인다. 좁은 폭에서는 글을 빼고 수만 남긴다.
+ */
+function QueueButton() {
+  const jobs = useLoad('active-jobs', () => api.jobs({ active: true, limit: 200 }), (e) => e.type === 'job');
+  const status = useLoad('status', () => api.status(), (e) => e.type === 'queue');
+  const d = useDrawer();
   const list = jobs.data ?? [];
-  useEffect(() => {
-    if (!list.some((j) => j.status === 'RUNNING')) return;
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, [list]);
-  if (list.length === 0) {
-    return (
-      <span className="chip" title="줄에 있거나 도는 작업이 없습니다">
-        <span className="dot" />
-        <span>도는 작업 없음</span>
-      </span>
-    );
-  }
-  const nameOf = (j: JobView) => names.data?.find((p) => p.id === j.projectId)?.name ?? `프로젝트 ${j.projectId}`;
-  // 도는 것 먼저, 줄 선 것은 접수 순서
-  const sorted = [...list].sort((a, b) => Number(b.status === 'RUNNING') - Number(a.status === 'RUNNING') || a.id - b.id);
+  const runningJob = list.find((j) => j.status === 'RUNNING') ?? null;
+  const running = list.filter((j) => j.status === 'RUNNING').length;
+  const queued = list.filter((j) => j.status === 'QUEUED').length;
+  const pausedUntil = status.data?.queue.pausedUntil ?? null;
+  const until = pausedUntil === null ? '' : hourMinute(pausedUntil);
+  const label =
+    pausedUntil !== null
+      ? `작업 줄 멈춤(사용량 한도, ${until} 쯤 다시 돎), 대기 ${queued}개`
+      : running + queued === 0
+        ? '도는 작업 없음'
+        : `도는 작업 ${running}개, 줄 선 작업 ${queued}개`;
   return (
-    <>
-      {sorted.map((j) => (
-        <button
-          key={j.id}
-          className={`chip ${j.status === 'RUNNING' ? 'run' : 'wait'}`}
-          onClick={() => drawer.open(j.id)}
-          title={`${JOB_KIND_LABELS[j.kind]} · ${nameOf(j)} — 활동 보기`}
-        >
-          <span className="dot" />
-          {/* 좁으면 끝(프로젝트 이름)부터 잘린다 — 걸린 시간과 작업 이름은 남긴다 */}
-          <span>
-            <b className="num">{j.status === 'RUNNING' && j.startedAt !== null ? elapsed(j.startedAt, now) : '줄 서는 중'}</b> {j.title} · {nameOf(j)}
-          </span>
-        </button>
-      ))}
-    </>
+    <button
+      type="button"
+      className={`qbtn${running > 0 && pausedUntil === null ? ' run' : ''}${pausedUntil !== null ? ' paused' : ''}`}
+      onClick={() => drawer.open(runningJob?.id ?? null)}
+      aria-expanded={d.open}
+      aria-label={`작업과 활동 서랍: ${label}`}
+      title={`${label} (Alt+J)`}
+    >
+      {pausedUntil !== null ? <Clock /> : running > 0 ? <span className="spin" aria-hidden /> : <Queue />}
+      {pausedUntil !== null ? (
+        <span className="qt" aria-hidden>
+          <b>멈춤</b>
+          <span className="ql"> {until} 까지</span>
+          <span className="qsep" />
+          <b>{queued}</b>
+          <span className="ql"> 대기</span>
+        </span>
+      ) : (
+        <span className="qt" aria-hidden>
+          <b>{running}</b>
+          <span className="ql"> 도는 중</span>
+          <span className="qsep" />
+          <b>{queued}</b>
+          <span className="ql"> 대기</span>
+        </span>
+      )}
+    </button>
   );
+}
+
+function hourMinute(ms: number): string {
+  return new Date(ms).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false });
 }
 
 function LiveChip() {
   const st = useLiveState();
   const text = st === 'open' ? '실시간' : st === 'connecting' ? '연결 중' : '끊김';
   return (
-    <span className={`chip live ${st === 'open' ? 'on' : ''}`} title="서버 실시간 이벤트 연결">
+    <span className={`chip live ${st === 'open' ? 'on' : ''}`} title={`서버 실시간 이벤트 연결: ${text}`}>
       <span className="dot" />
       <span>{text}</span>
     </span>
@@ -146,15 +155,6 @@ function Version() {
     <span className="ver" title={`Video Agent ${status.version} · 모델: ${model} · 홈: ${status.home}`}>
       v{status.version}
     </span>
-  );
-}
-
-function DrawerButton() {
-  const d = useDrawer();
-  return (
-    <button className="icon-btn" onClick={() => drawer.toggle()} title="작업과 실시간 활동 (Alt+L)" aria-pressed={d.open} aria-label="작업과 실시간 활동">
-      <Pulse />
-    </button>
   );
 }
 

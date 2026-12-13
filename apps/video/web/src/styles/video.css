@@ -1,4 +1,4 @@
-/* 영상 화면 전용(ui.css 위에 얹는다): 보드, 자료, 검토 막대, 기획·대본·장면, 작업 띠와 활동 서랍 */
+/* 영상 화면 전용(ui.css 위에 얹는다): 보드, 자료, 검토 막대, 기획·대본·장면, 작업 줄 단추와 활동 서랍 */
 
 /* 차트 색(dataviz 기본 팔레트, 순서 고정 — 이 화면의 바탕에서 검증함: 밝은 #ffffff, 어두운 #141925).
    밝은 테마에서 3:1 아래인 색(주황·청록·노랑·분홍)이 있어 막대 옆에는 늘 이름·값 글을 함께 둔다 */
@@ -32,14 +32,37 @@
 .nav a .st.run { background: var(--run); opacity: 1; animation: blink 1.2s infinite; } .nav a .st.err { background: var(--err); opacity: 1; }
 .nav a.on .st { box-shadow: 0 0 0 2px var(--accent-ink); }
 .top .pname { font-weight: 700; font-size: 13.5px; max-width: 220px; min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
-/* 탭은 줄어들지 않고 글자가 줄바꿈되지 않는다(좁으면 「보/드」처럼 한 글자씩 꺾였다) — 줄어드는 것은 프로젝트 이름과 작업 띠 */
+/* 탭은 줄어들지 않고 글자가 줄바꿈되지 않는다(좁으면 「보/드」처럼 한 글자씩 꺾였다) — 줄어드는 것은 프로젝트 이름 */
 .nav { flex: none; }
 .nav a { flex: none; white-space: nowrap; }
 .pause { display: flex; align-items: center; gap: 8px; padding: 8px 24px; font-size: 12.5px; color: var(--warn); background: var(--warnbg); border-bottom: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); }
 /* 단축키 표시는 탭 다섯 개에 약 270px 를 더한다 — 노트북 폭(1280)에서는 뺀다(단축키는 그대로 돈다, 탭 title 에 있다) */
 @media (max-width: 1360px) { .nav a .k { display: none; } }
 @media (max-width: 1100px) { .brand .s, .top .ver { display: none; } }
-@media (max-width: 860px) { .brand .t, .strip { display: none; } .nav a { padding: 0 10px; } }
+/* 작업 줄 단추(research 와 같은 꼴): 「N 도는 중 | N 대기」. 누르면 활동 서랍 */
+.qbtn { height: 34px; display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface);
+        color: var(--text2); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.qbtn:hover { border-color: var(--line2); color: var(--text); background: var(--surface2); }
+.qbtn b { color: var(--text); font-variant-numeric: tabular-nums; font-weight: 700; }
+.qbtn .qsep { display: inline-block; width: 1px; height: 12px; background: var(--line2); margin: 0 7px; vertical-align: -1px; }
+.qbtn.run { color: var(--run); border-color: color-mix(in srgb, var(--run) 40%, transparent); background: var(--runbg); }
+.qbtn.paused { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); background: var(--warnbg); }
+/* 좁은 폭: 탭은 아래 줄 전체로 내리고(research 와 같다), 프로젝트 이름이 남은 폭을 쓰며 줄어든다 — 작업 줄 단추는 늘 보인다 */
+@media (max-width: 860px) {
+  .brand .t { display: none; }
+  .top { flex-wrap: wrap; row-gap: 8px; }
+  .top .pname { flex: 1 1 0; max-width: none; }
+  .nav { order: 5; flex: 1 0 100%; display: flex; }
+  .nav a { flex: 1; justify-content: center; padding: 0 8px; }
+}
+/* 폰 폭: 탭 다섯 개가 한 줄에 들도록 간격을 줄이고, 첫 줄은 프로젝트 이름에 자리를 더 준다
+   (작업 줄 단추는 수만, 연결 상태는 점만 — 글은 title 과 aria-label 에 있다) */
+@media (max-width: 480px) {
+  .nav a { gap: 4px; padding: 0 4px; }
+  .top .live > span:last-child { display: none; }
+  .qbtn { padding: 0 10px; }
+  .qbtn .ql { display: none; }
+}
 
 /* ---------- 빈 화면 안내 ---------- */
 .empty { text-align: center; padding: 40px 20px; color: var(--text2); display: flex; flex-direction: column; align-items: center; gap: 12px; line-height: 1.7; }

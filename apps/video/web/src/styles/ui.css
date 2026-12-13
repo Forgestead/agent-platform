@@ -56,11 +56,7 @@ code, kbd { font-family: var(--mono); }
 .nav a.on:hover { color: var(--accent-ink); }
 .nav a.on .k { opacity: .8; }
 .nav a .k { font-family: var(--mono); font-size: 10px; opacity: .55; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; }
-/* 상단 띠(작업 칩)는 남은 폭만 쓰고 줄어든다 — 칩 글이 길면 말줄임. 오른쪽 묶음(연결·버전·활동·테마)은 줄이지 않는다 */
-.strip { display: flex; align-items: center; gap: 10px; flex: 1; flex-wrap: nowrap; min-width: 0; overflow: hidden; padding: 4px 3px; }
-.strip .chip { min-width: 0; flex-shrink: 1; max-width: 100%; }
-.strip .chip > span:nth-of-type(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.strip .chip.live { flex: none; }
+/* 오른쪽 묶음(연결·버전·작업 줄·테마)은 줄이지 않는다 */
 .top .right { display: flex; align-items: center; gap: 8px; margin-left: auto; flex: none; }
 @media (max-width: 860px) { .brand .s, .nav a .k { display: none; } .nav a { padding: 0 11px; } .top { gap: 10px; padding: 10px 14px; } }
 
