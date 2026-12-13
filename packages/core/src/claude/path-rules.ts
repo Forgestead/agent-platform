@@ -1,6 +1,6 @@
 /**
- * 실행기(`runner.ts`)에 넘기는 경로 꼴: 허용 목록의 경로 규칙.
- * 규칙과 실측은 `.claude/rules/claude-runner.md` 의 「권한 방식」.
+ * 실행기(`runner.ts`)에 넘기는 경로 꼴: 허용 목록의 경로 규칙과 샌드박스의 읽기 금지 자리.
+ * 규칙과 실측은 `.claude/rules/claude-runner.md` 의 「권한 방식」·「샌드박스」.
  */
 
 /** 작업 폴더(`cwd`) 안을 가리키는 권한 규칙의 경로. `/**` 도 같게 동작했다(Claude Code 2.1.346 실측). */
@@ -24,3 +24,25 @@ export function inWorkDir(...tools: string[]): string[] {
     return `${tool}(${WORK_DIR_RULE})`;
   });
 }
+
+/**
+ * 샌드박스 `filesystem.denyRead` 에 넣을 홈의 비밀 자리. 샌드박스는 쓰기만 작업 폴더로 묶고 읽기는 막지 않는다 —
+ * 셸이 `cat ~/.ssh/id_rsa` 하거나 작업 폴더로 복사하면 읽힌다(복사한 것은 `Read(./**)` 로도 읽힌다).
+ *
+ * 권한 규칙 `SECRET_READS`(`denied-tools.ts`, `Read` 도구만 막는다)와 같은 자리에 `~/.gnupg`, `~/.pypirc` 를 더했다
+ * (research-agent `SANDBOX_DENY_READ` 와 같은 목록). 경로 꼴은 샌드박스의 것이다: `~/` 는 홈 기준, `/` 는 절대 경로
+ * (권한 규칙의 `//`, `/` 와 다르다). `~/` 꼴로 셸의 `cat` 이 거부되는 것을 research smoke 에서 실측했다.
+ * 목록에 없는 자리는 그대로 읽힌다.
+ */
+export const HOME_SECRET_PATHS: readonly string[] = [
+  '~/.ssh',
+  '~/.config/gh',
+  '~/.git-credentials',
+  '~/.netrc',
+  '~/.aws',
+  '~/.claude/.credentials.json',
+  '~/.npmrc',
+  '~/.docker/config.json',
+  '~/.gnupg',
+  '~/.pypirc',
+];

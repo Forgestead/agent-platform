@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
-import { inWorkDir, WORK_DIR_RULE, WORK_DIR_TOOLS } from '../src/claude/path-rules.ts';
+import { SECRET_READS } from '../src/claude/denied-tools.ts';
+import { HOME_SECRET_PATHS, inWorkDir, WORK_DIR_RULE, WORK_DIR_TOOLS } from '../src/claude/path-rules.ts';
 import { runClaude } from '../src/claude/runner.ts';
 import { fakeClaude, ok } from '../src/testing/fake-claude.ts';
 import { request } from './support/runner-request.ts';
@@ -25,5 +26,37 @@ describe('inWorkDir', () => {
     const allowed = [...inWorkDir('Read', 'Grep', 'Glob'), 'mcp__research__save'];
     await runClaude(request({ allowedTools: allowed }), fake.deps);
     expect(fake.calls[0]!.options.allowedTools).toEqual(['Read(./**)', 'Grep(./**)', 'Glob(./**)', 'mcp__research__save']);
+  });
+});
+
+describe('HOME_SECRET_PATHS', () => {
+  test('권한 규칙 SECRET_READS 의 자리를 모두 샌드박스 꼴(~/)로 담고 .gnupg, .pypirc 를 더한다', () => {
+    // research-agent SANDBOX_DENY_READ 와 같은 목록. 바꾸면 이 시험과 제품의 목록을 함께 본다
+    expect(HOME_SECRET_PATHS).toEqual([
+      '~/.ssh',
+      '~/.config/gh',
+      '~/.git-credentials',
+      '~/.netrc',
+      '~/.aws',
+      '~/.claude/.credentials.json',
+      '~/.npmrc',
+      '~/.docker/config.json',
+      '~/.gnupg',
+      '~/.pypirc',
+    ]);
+    // 권한 규칙 `Read(~/x/**)`, `Read(~/x)` -> 샌드박스 경로 `~/x`
+    const fromRules = SECRET_READS.map((rule) => /^Read\((~\/[^*()]+?)(?:\/\*\*)?\)$/.exec(rule)?.[1]);
+    expect(fromRules).not.toContain(undefined);
+    for (const path of fromRules) {
+      expect(HOME_SECRET_PATHS).toContain(path!);
+    }
+    expect(new Set(HOME_SECRET_PATHS).size).toBe(HOME_SECRET_PATHS.length);
+  });
+
+  test('실행기는 denyRead 를 샌드박스 설정 그대로 SDK 에 넘긴다(enabled, failIfUnavailable 만 채운다)', async () => {
+    const fake = fakeClaude(ok());
+    const sandbox = { allowUnsandboxedCommands: false, filesystem: { denyRead: [...HOME_SECRET_PATHS] } };
+    await runClaude(request({ permissionMode: 'acceptEdits', allowedTools: ['Bash', ...inWorkDir('Edit', 'Write')], sandbox }), fake.deps);
+    expect(fake.calls[0]!.options.sandbox).toEqual({ ...sandbox, enabled: true, failIfUnavailable: true });
   });
 });

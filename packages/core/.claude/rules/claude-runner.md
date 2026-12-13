@@ -92,6 +92,8 @@ SDK 에 `env` 를 늘 준다. 주지 않으면 `process.env` 를 통째로 넘�
 - Windows 에서 셸 실행을 막을지는 제품이 정한다. core 는 오류만 알린다.
 - `allowUnsandboxedCommands: false` 면 `dangerouslyDisableSandbox` 를 무시한다.
   smoke 에서 macOS 샌드박스가 홈 아래 쓰기를 `operation not permitted` 로 막았다.
+- 샌드박스는 읽기를 막지 않는다. 셸을 여는 실행은 `filesystem.denyRead` 에 `HOME_SECRET_PATHS`(`claude/path-rules.ts`)를 넣는다.
+  경로 꼴은 샌드박스의 것이다(`~/` 홈 기준, `/` 절대 경로). research smoke 에서 `~/` 꼴로 셸의 `cat` 이 거부됐다.
 
 ## 실패의 모양
 

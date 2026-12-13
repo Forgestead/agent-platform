@@ -40,7 +40,7 @@ import { cleanEnv, registerSecretKeys } from '@forgestead/agent-core/platform/ch
 |---|---|
 | `claude/runner.ts` | `runClaude(request, deps?)`: Claude Code 한 번 실행. 격리, 기본 금지, 환경, 샌드박스, 한도, 상한, 중단, 모델 대체 |
 | `claude/denied-tools.ts` | 기본 금지 목록 `DEFAULT_DISALLOWED_TOOLS`, `mergeDisallowed` |
-| `claude/path-rules.ts` | 파일 도구를 작업 폴더 안으로 묶는 허용 규칙 `inWorkDir` |
+| `claude/path-rules.ts` | 파일 도구를 작업 폴더 안으로 묶는 허용 규칙 `inWorkDir`, 샌드박스 읽기 금지 자리 `HOME_SECRET_PATHS` |
 | `claude/startup-failure.ts` | 샌드박스 기본값, 시작 실패 판정(샌드박스를 쓸 수 없음, 이어 쓸 세션 없음) |
 | `claude/types.ts` | 활동 이벤트 타입(`Listener`, `ActivityMeta`), 실행 결과 `ClaudeRunResult`, `AgentError`, `AgentTimeoutError`, `UsageLimitError`, `SandboxUnavailableError` |
 | `claude/stream.ts` | SDK 스트림 해석(활동 글, 한도 신호, 결과). `toolDetail` 을 켜면 도구 id·입력을 싣는다 |
@@ -91,6 +91,25 @@ const run = await runClaude({
 파일 도구(`Read`, `Glob`, `Grep`, `Edit`, `Write`)를 허용 목록에 이름만 넣으면 `dontAsk`, `acceptEdits` 모두 작업 폴더 밖도
 읽고 씁니다(Claude Code 2.1.346 실측). `inWorkDir(...)` 가 만드는 `Tool(./**)` 규칙은 작업 폴더 안만 허용하고 `../`, 밖의
 절대 경로를 거부합니다(`/**` 도 같게 동작했습니다). 그 다섯 밖의 이름을 주면 던집니다.
+
+셸을 여는 실행은 샌드박스와 함께 씁니다. 샌드박스는 쓰기만 작업 폴더로 묶고 읽기는 막지 않으므로, 홈의 비밀 자리는
+`filesystem.denyRead` 에 `HOME_SECRET_PATHS` 를 넣어 막습니다. 경로 꼴은 샌드박스의 것입니다(`~/` 는 홈 기준, `/` 는
+절대 경로 — 권한 규칙의 `//` 와 다릅니다). 목록에 없는 자리는 그대로 읽히니 제품이 더할 자리는 뒤에 붙입니다.
+
+```ts
+import { HOME_SECRET_PATHS, inWorkDir } from '@forgestead/agent-core/claude/path-rules.ts';
+
+const run = await runClaude({
+  cwd: '/abs/work/p1',
+  prompt: '실험을 돌려 결과를 results.csv 에 남겨라.',
+  permissionMode: 'acceptEdits',
+  allowedTools: ['Bash', ...inWorkDir('Read', 'Grep', 'Glob', 'Edit', 'Write')],
+  // enabled, failIfUnavailable 은 비우면 true 로 채운다. 띄울 수 없으면 SandboxUnavailableError
+  sandbox: { allowUnsandboxedCommands: false, filesystem: { denyRead: [...HOME_SECRET_PATHS] } },
+  timeoutMs: 60 * 60_000,
+  idleTimeoutMs: 10 * 60_000,
+});
+```
 
 실패는 오류 종류로 나뉩니다: `UsageLimitError`(리셋 시각 `until`, 결과를 받았으면 토큰이 `run` 에 있음), `AgentTimeoutError`,
 `SandboxUnavailableError`, `ClaudeRunError`(오류로 끝난 결과, 토큰이 `run` 에 있음), 그 밖의 `AgentError`(중단이면 `aborted: true`).
