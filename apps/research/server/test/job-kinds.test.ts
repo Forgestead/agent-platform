@@ -6,7 +6,19 @@ import { join } from 'node:path';
 import { createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 
 import { JOB_KINDS } from '../src/api/research.ts';
-import { APP_MANAGED_EDITS, AUTORUN_EDITS, IDLE_TIMEOUT_MS, KINDS, NO_SHELL_EDITS, requestFor, SANDBOX_KINDS, SERVER_FETCH_TOOLS } from '../src/jobs/kinds.ts';
+import {
+  APP_MANAGED_DIRS,
+  APP_MANAGED_EDITS,
+  AUTORUN_EDITS,
+  AUTORUN_PATHS,
+  IDLE_TIMEOUT_MS,
+  KINDS,
+  NO_SHELL_EDITS,
+  requestFor,
+  SANDBOX_KINDS,
+  sandboxDenyWrite,
+  SERVER_FETCH_TOOLS,
+} from '../src/jobs/kinds.ts';
 import { SANDBOX_DENY_READ, SHELL_HOME_READS } from '../src/jobs/shell-reads.ts';
 import { sharedClaudeTempDirs } from '../src/jobs/run-temp.ts';
 
@@ -167,34 +179,38 @@ test('CHAT 은 폴더 안 파일을 고친다(acceptEdits): 셸은 금지 목록
 // 편집 금지 목록을 고정한다. 폴더 자체도 막는다(셸의 mv, rm -rf 가 폴더째 옮기거나 지우지 못하게)
 const APP_MANAGED = ['Edit(/references)', 'Edit(/references/**)', 'Edit(/experiments)', 'Edit(/experiments/**)'];
 // 나중에 저절로 실행되는 자리(편집 도구는 샌드박스 밖에서 쓴다): git 훅과 설정, Claude Code, 편집기 설정, direnv
-const AUTORUN = [
-  'Edit(/.git/hooks)',
-  'Edit(/.git/hooks/**)',
-  'Edit(/.git/config)',
-  // git 이 설정으로 읽는 다른 자리: 작업 트리별 설정, 서브모듈의 git 폴더(중첩 포함), 연결된 작업 트리
-  'Edit(/.git/config.worktree)',
-  'Edit(/.git/modules/**/config)',
-  'Edit(/.git/modules/**/config.worktree)',
-  'Edit(/.git/modules/**/hooks)',
-  'Edit(/.git/modules/**/hooks/**)',
-  'Edit(/.git/worktrees/*/config)',
-  'Edit(/.git/worktrees/*/config.worktree)',
-  'Edit(/.claude)',
-  'Edit(/.claude/**)',
-  'Edit(/.vscode)',
-  'Edit(/.vscode/**)',
-  'Edit(/.idea)',
-  'Edit(/.idea/**)',
-  'Edit(/.envrc)',
-];
-// 셸이 없는 「웹」만: .git 전체와 .venv/bin. 셸이 있는 종류에 넣으면 Edit 금지가 샌드박스 쓰기 금지로 합쳐져 셸의
-// git commit 과 venv 설치가 막힌다
+// git 이 설정으로 읽는 다른 자리(작업 트리별 설정, 서브모듈의 git 폴더, 연결된 작업 트리)는 폴더째(Linux 샌드박스의
+// denyWrite 는 끝의 /** 말고 와일드카드가 듣지 않는다)
+const AUTORUN_REL = ['.git/hooks', '.git/config', '.git/config.worktree', '.git/modules', '.git/worktrees', '.claude', '.vscode', '.idea', '.envrc'];
+const AUTORUN = AUTORUN_REL.flatMap((d) => [`Edit(/${d})`, `Edit(/${d}/**)`]);
+// 셸이 없는 「웹」만: .git 전체와 .venv/bin. 셸이 있는 종류는 셸이 써야 하는 자리다(git commit, venv, pip 설치)
 const NO_SHELL = ['Edit(/.git)', 'Edit(/.git/**)', 'Edit(/.venv/bin)', 'Edit(/.venv/bin/**)'];
 
 test('편집 금지 목록은 상수 그대로다', () => {
   expect([...APP_MANAGED_EDITS]).toEqual(APP_MANAGED);
   expect([...AUTORUN_EDITS]).toEqual(AUTORUN);
   expect([...NO_SHELL_EDITS]).toEqual(NO_SHELL);
+  expect([...AUTORUN_PATHS]).toEqual(AUTORUN_REL);
+  expect([...APP_MANAGED_DIRS]).toEqual(['references', 'experiments']);
+});
+
+test('셸 쓰기 금지(denyWrite)는 절대 경로로 직접 넣는다: 「실행」은 앱 관리 폴더와 저절로 실행되는 자리, 실험 실행은 저절로 실행되는 자리만', () => {
+  // SDK 옵션의 Edit 금지는 셸(샌드박스)에 닿지 않았다(smoke 실측) — 같은 자리를 denyWrite 에 둔다
+  const denyWrite = (kind: (typeof JOB_KINDS)[number], cwd = '/work/study') => request(kind, undefined, cwd).sandbox?.filesystem?.denyWrite;
+  expect(denyWrite('CHAT_RUN')).toEqual([...['references', 'experiments'], ...AUTORUN_REL].map((r) => `/work/study/${r}`));
+  // 실험 실행은 experiments/ 의 그 실험 폴더에 쓴다
+  expect(denyWrite('EXP_RUN')).toEqual(AUTORUN_REL.map((r) => `/work/study/${r}`));
+  expect(KINDS.CHAT.shellDenyWrites).toEqual([]);
+  // 등록한 경로에 링크가 끼어 있으면 실제 경로에도 넣는다(셸은 실제 경로로도 쓴다)
+  const real = realpathSync(mkdtempSync(join(tmpdir(), 'ra-root-')));
+  const link = `${real}-link`;
+  symlinkSync(real, link);
+  try {
+    expect(denyWrite('EXP_RUN', link)).toEqual([...AUTORUN_REL.map((r) => `${link}/${r}`), ...AUTORUN_REL.map((r) => `${real}/${r}`)]);
+  } finally {
+    rmSync(link, { force: true });
+    rmSync(real, { recursive: true, force: true });
+  }
 });
 
 test('CHAT_RUN(대화의 「실행」)은 셸과 편집이 있고 웹 도구는 금지, 샌드박스에서 돈다. 한 실행에 셸과 웹 도구를 같이 두지 않는다', () => {
@@ -203,7 +219,11 @@ test('CHAT_RUN(대화의 「실행」)은 셸과 편집이 있고 웹 도구는 
   expect(req.allowedTools.filter((t) => t.startsWith('Edit(') || t.startsWith('Write('))).toEqual(EDIT);
   expect(req.allowedTools).toContain('Bash');
   expect(req.disallowedTools).toEqual(['NotebookEdit', 'WebSearch', 'WebFetch', ...APP_MANAGED, ...AUTORUN]);
-  expect(req.sandbox).toEqual(request('EXP_RUN').sandbox);
+  // 샌드박스는 실험 실행과 같고, 셸 쓰기 금지에 앱 관리 폴더가 더 있다
+  const { filesystem, ...rest } = req.sandbox ?? {};
+  const { filesystem: expFs, ...expRest } = request('EXP_RUN').sandbox ?? {};
+  expect(rest).toEqual(expRest);
+  expect(filesystem).toEqual({ ...expFs, denyWrite: ['/work/study/references', '/work/study/experiments', ...(expFs?.denyWrite ?? [])] });
   for (const kind of JOB_KINDS) {
     const allowed = request(kind).allowedTools;
     const both = allowed.includes('Bash') && allowed.some((t) => t === 'WebSearch' || t === 'WebFetch');
@@ -358,7 +378,7 @@ test('샌드박스 작업은 샌드박스(허용 도메인, 홈 읽기 금지와
         autoAllowBashIfSandboxed: true,
         allowUnsandboxedCommands: false,
         network: { allowedDomains: ['pypi.org', 'arxiv.org'] },
-        filesystem: { denyRead, allowRead: ['/work/study', ...SHELL_HOME_READS] },
+        filesystem: { denyRead, allowRead: ['/work/study', ...SHELL_HOME_READS], denyWrite: sandboxDenyWrite('/work/study', KINDS[kind].shellDenyWrites) },
       });
       expect(req.disallowedTools?.slice(0, 3), kind).toEqual(['NotebookEdit', 'WebSearch', 'WebFetch']);
     } else {

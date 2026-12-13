@@ -102,11 +102,11 @@ export const SHELL_HOME_READS: readonly string[] = [
  * 셸이 보는 실제 경로가 달라, 한쪽만 열면 다른 쪽으로 읽을 때 막힌다.
  */
 export function sandboxAllowRead(root: string, extra: readonly string[] = []): string[] {
-  return [...new Set([...projectReadRoots(root), ...SHELL_HOME_READS, ...extra])];
+  return [...new Set([...projectRoots(root), ...SHELL_HOME_READS, ...extra])];
 }
 
-/** 등록한 경로와(다르면) 실제 경로. 폴더가 없어 실제 경로를 못 구하면 등록한 경로만. */
-function projectReadRoots(root: string): string[] {
+/** 등록한 경로와(다르면) 실제 경로. 폴더가 없어 실제 경로를 못 구하면 등록한 경로만. 샌드박스 쓰기 금지도 쓴다. */
+export function projectRoots(root: string): string[] {
   let real = root;
   try {
     real = realpathSync(root);

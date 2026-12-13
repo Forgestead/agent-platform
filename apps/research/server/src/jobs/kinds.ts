@@ -1,3 +1,5 @@
+import { join } from 'node:path';
+
 import type { McpSdkServerConfigWithInstance } from '@anthropic-ai/claude-agent-sdk';
 import { inWorkDir } from '@forgestead/agent-core/claude/path-rules.ts';
 import type { ClaudeRunRequest } from '@forgestead/agent-core/claude/runner.ts';
@@ -10,7 +12,7 @@ import { REFERENCES_DIR } from '../reference/pdf-file.ts';
 import { RESEARCH_SERVER, type ResearchToolName, toolId } from '../tools/research-tools.ts';
 import { CLAUDE_TMPDIR_ENV } from './run-temp.ts';
 import { GIT_CONFIG_ENV, runGitConfigPath } from './shell-git.ts';
-import { SANDBOX_DENY_READ, sandboxAllowRead } from './shell-reads.ts';
+import { projectRoots, SANDBOX_DENY_READ, sandboxAllowRead } from './shell-reads.ts';
 
 /**
  * 작업 종류 표(설계 5.3). 이 표가 실행기에 넘기는 도구, 권한, 상한, 세션 규칙의 유일한 자리다.
@@ -28,6 +30,11 @@ export interface KindSpec {
   readonly writesResearchMd: boolean;
   /** 편집을 막는 경로 규칙(금지 목록에 더한다). 폴더 전체를 고치는 작업이 앱이 관리하는 자리를 건드리지 않게 한다. */
   readonly denyEdits: readonly string[];
+  /**
+   * 셸이 쓰지 못하게 샌드박스 쓰기 금지(`sandbox.filesystem.denyWrite`)에 직접 넣는 자리(작업 폴더 기준 상대 경로).
+   * `denyEdits` 는 권한 층(편집 도구, 경로를 뽑을 수 있는 셸 명령)만 막는다 — {@link APP_MANAGED_EDITS} 의 실측.
+   */
+  readonly shellDenyWrites: readonly string[];
   readonly permissionMode: 'dontAsk' | 'acceptEdits';
   readonly sandbox: boolean;
   readonly timeoutMs: number;
@@ -70,9 +77,13 @@ function isSandboxKind(kind: JobKind): kind is SandboxKind {
  * 걸리지 않는다. 대화가 이 둘을 남기는 길은 기록 도구다(분석은 `save_paper_analysis`, 실험은 `propose_experiment`).
  * 폴더 자체도 넣는다(`/**` 는 폴더 안만 가리킨다): 셸의 `mv references x`, `rm -rf experiments` 를 막는다.
  *
- * Claude Code 는 `Edit` 금지 규칙을 샌드박스의 쓰기 금지(denyWrite)에도 합친다(문서). 셸이 있는 종류에서는 셸 쓰기도 막힌다.
+ * 셸 쪽: Claude Code 문서는 `Edit` 금지 규칙을 샌드박스 쓰기 금지(denyWrite)에도 합친다고 하지만, SDK 옵션으로 넘긴 이
+ * 규칙은 셸에 닿지 않았다(2026-12-13 smoke, SDK 0.3.336, Claude Code 2.1.346: 권한 층이 경로를 뽑는 리다이렉트, `mv`,
+ * `rm -rf` 는 막혔고, 뽑지 못하는 python `open()`, `os.rename`, `tar -x -C` 는 써졌다). 그래서 셸이 있는 종류는 같은 자리를
+ * `shellDenyWrites` 로 denyWrite 에 절대 경로로 직접 넣는다(샌드박스 경로의 `/x` 는 절대 경로다. 권한 규칙과 다르다).
  */
-export const APP_MANAGED_EDITS: readonly string[] = folderEdits(REFERENCES_DIR, EXPERIMENTS_DIR);
+export const APP_MANAGED_DIRS: readonly string[] = [REFERENCES_DIR, EXPERIMENTS_DIR];
+export const APP_MANAGED_EDITS: readonly string[] = folderEdits(...APP_MANAGED_DIRS);
 
 /**
  * 나중에 저절로 실행되는 자리. 편집 도구(`Edit`, `Write`)는 샌드박스 밖에서 쓰므로, 웹 페이지나 PDF 안의 지시문에 꾀인
@@ -81,27 +92,21 @@ export const APP_MANAGED_EDITS: readonly string[] = folderEdits(REFERENCES_DIR, 
  * - git 이 저절로 돌리는 것: `.git/hooks`(훅), `.git/config`(`core.fsmonitor`, `core.hooksPath`, 필터와 diff 드라이버).
  *   git 이 설정으로 읽는 다른 자리도 같다: `.git/config.worktree`(`extensions.worktreeConfig`), 서브모듈의 git 폴더
  *   (`.git/modules/<이름>/config`, `hooks`, 중첩 포함), 연결된 작업 트리(`.git/worktrees/<이름>/config.worktree`).
- *   Claude Code 샌드박스의 보호 자리(문서)는 작업 폴더 `.git` 바로 안의 `hooks`, `config` 뿐이라, 셸 쪽도 이 규칙(쓰기
- *   금지로 합쳐진다)이 막는다. 셸의 `git submodule add`, `git worktree add` 는 그래서 안 된다(사람이 한다).
+ *   `modules`, `worktrees` 는 폴더째 막는다 — Linux 샌드박스의 denyWrite 는 끝의 `/**` 말고는 와일드카드가 듣지 않는다
+ *   (Claude Code 문서 「Where wildcards work in sandbox paths」). 셸의 `git submodule add`·`update`, `git worktree add` 는
+ *   그래서 안 된다(사람이 한다).
  * - Claude Code 설정(`.claude`: 훅, 명령, MCP), 편집기 설정(`.vscode`, `.idea`: 작업, 실행 구성), direnv(`.envrc`).
+ *
+ * 셸이 있는 종류는 같은 자리를 denyWrite 에도 직접 넣는다(`shellDenyWrites`, 까닭은 {@link APP_MANAGED_EDITS}).
+ * Claude Code 가 스스로 막는 자리(문서: 작업 폴더 `.git` 바로 안의 `hooks`, `config`)와 겹쳐도 그대로 둔다.
  */
-export const AUTORUN_EDITS: readonly string[] = [
-  ...folderEdits('.git/hooks'),
-  'Edit(/.git/config)',
-  'Edit(/.git/config.worktree)',
-  'Edit(/.git/modules/**/config)',
-  'Edit(/.git/modules/**/config.worktree)',
-  ...folderEdits('.git/modules/**/hooks'),
-  'Edit(/.git/worktrees/*/config)',
-  'Edit(/.git/worktrees/*/config.worktree)',
-  ...folderEdits('.claude', '.vscode', '.idea'),
-  'Edit(/.envrc)',
-];
+export const AUTORUN_PATHS: readonly string[] = ['.git/hooks', '.git/config', '.git/config.worktree', '.git/modules', '.git/worktrees', '.claude', '.vscode', '.idea', '.envrc'];
+export const AUTORUN_EDITS: readonly string[] = folderEdits(...AUTORUN_PATHS);
 
 /**
  * 셸이 없는 종류(「웹」 `CHAT`)만 더 막는 자리: `.git` 전체, 가상환경의 실행 파일(`.venv/bin`). 셸이 있는 종류에는 넣지
- * 않는다 — `Edit` 금지가 샌드박스 쓰기 금지로도 합쳐져, 셸의 `git commit`(objects, refs, index)과 `python -m venv .venv`,
- * `.venv` 안 pip 설치가 막힌다. 셸이 있는 종류의 `.git/hooks`, `.git/config` 는 위 목록과 Claude Code 의 보호 자리가 막는다.
+ * 않는다 — 셸이 써야 하는 자리다(`git commit` 의 objects, refs, index, `python -m venv .venv`, pip 설치). 셸이 남긴
+ * `.venv/bin` 은 사람이 터미널에서 돌리면 샌드박스 밖에서 돈다(README 「남은 위험」).
  */
 export const NO_SHELL_EDITS: readonly string[] = folderEdits('.git', '.venv/bin');
 
@@ -147,13 +152,16 @@ export const KINDS: Readonly<Record<JobKind, KindSpec>> = {
   }),
   CHAT_RUN: spec('CHAT_RUN', [...READ, ...EDIT, ...SHELL], CHAT_RUN_TOOLS, {
     denyEdits: [...APP_MANAGED_EDITS, ...AUTORUN_EDITS],
+    shellDenyWrites: [...APP_MANAGED_DIRS, ...AUTORUN_PATHS],
     permissionMode: 'acceptEdits',
     timeoutMs: 30 * MINUTE,
     session: 'project',
   }),
   EXP_PLAN: spec('EXP_PLAN', READ, ['propose_experiment'], { session: 'experiment' }),
+  // 실험 실행은 experiments/ 의 그 실험 폴더에 코드와 결과를 쓴다 — 앱 관리 자리는 막지 않는다
   EXP_RUN: spec('EXP_RUN', [...READ, ...EDIT, ...SHELL], ['record_experiment_result', 'record_finding'], {
     denyEdits: AUTORUN_EDITS,
+    shellDenyWrites: AUTORUN_PATHS,
     permissionMode: 'acceptEdits',
     timeoutMs: 120 * MINUTE,
     session: 'experiment',
@@ -174,6 +182,7 @@ function spec(
     researchTools,
     writesResearchMd: false,
     denyEdits: [],
+    shellDenyWrites: [],
     permissionMode: 'dontAsk',
     timeoutMs: 20 * MINUTE,
     session: 'new',
@@ -237,6 +246,14 @@ export interface RequestArgs {
  */
 export type RequestArgsFor<K extends JobKind> = RequestArgs & (K extends SandboxKind ? { readonly tempDir: string } : { readonly tempDir?: null });
 
+/**
+ * 셸 쓰기 금지의 절대 경로: 프로젝트 폴더의 등록한 경로와 실제 경로(다르면) 각각에 그 자리를 붙인다. 폴더 경로는 그 안
+ * 전부와 폴더 자체(옮기기, 지우기)를 막는다. macOS 는 대소문자를 가리지 않아 `Experiments/` 꼴도 같은 폴더다(smoke 가 잰다).
+ */
+export function sandboxDenyWrite(root: string, rels: readonly string[]): string[] {
+  return projectRoots(root).flatMap((r) => rels.map((rel) => join(r, rel)));
+}
+
 /** 작업 종류와 인자로 실행기 요청을 만든다. 샌드박스 종류에 `tempDir` 가 없으면 던진다. */
 export function requestFor<K extends JobKind>(kind: K, args: RequestArgsFor<K>): ClaudeRunRequest {
   const s = KINDS[kind];
@@ -262,7 +279,11 @@ export function requestFor<K extends JobKind>(kind: K, args: RequestArgsFor<K>):
           autoAllowBashIfSandboxed: true,
           allowUnsandboxedCommands: false,
           network: { allowedDomains: [...args.allowedDomains] },
-          filesystem: { denyRead: [...SANDBOX_DENY_READ], allowRead: sandboxAllowRead(args.cwd, args.shellReads ?? []) },
+          filesystem: {
+            denyRead: [...SANDBOX_DENY_READ],
+            allowRead: sandboxAllowRead(args.cwd, args.shellReads ?? []),
+            denyWrite: sandboxDenyWrite(args.cwd, s.shellDenyWrites),
+          },
         }
       : null,
     timeoutMs: s.timeoutMs,

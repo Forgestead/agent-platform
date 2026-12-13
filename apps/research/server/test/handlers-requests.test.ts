@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { tinyPdf } from '../scripts/tiny-pdf.ts';
@@ -224,6 +224,24 @@ test('작업은 그 작업의 맞춤 도구만 쓴다: 다른 기록 도구는 �
   await rig.idle();
   expect(outcomes).toEqual([true, false]);
   expect(rig.s.candidates.list(p.id)).toEqual([]);
+});
+
+test('「실행」 앞에 앱 관리 폴더를 만든다(Linux 샌드박스의 쓰기 금지는 시작할 때 있는 자리만 막는다), 셸 쓰기 금지에 절대 경로로 넣는다', async () => {
+  const p = f.project();
+  rmSync(join(p.root, 'references'), { recursive: true, force: true });
+  rmSync(join(p.root, 'experiments'), { recursive: true, force: true });
+  rig.respond(() => ({ text: '답' }));
+  rig.jobs.chat(p.id, '돌려 줘', 'RUN');
+  await rig.idle();
+  expect(existsSync(join(p.root, 'references')) && existsSync(join(p.root, 'experiments'))).toBe(true);
+  const denyWrite = rig.requests[0]?.sandbox?.filesystem?.denyWrite ?? [];
+  expect(denyWrite.slice(0, 2)).toEqual([join(p.root, 'references'), join(p.root, 'experiments')]);
+  expect(denyWrite).toContain(join(p.root, '.envrc'));
+  // 「웹」은 셸이 없어 만들지 않는다
+  rmSync(join(p.root, 'experiments'), { recursive: true, force: true });
+  rig.jobs.chat(p.id, '찾아 줘', 'WEB');
+  await rig.idle();
+  expect(existsSync(join(p.root, 'experiments'))).toBe(false);
 });
 
 test('프로젝트 허용 도메인을 EXP_RUN 샌드박스에 넘긴다', async () => {

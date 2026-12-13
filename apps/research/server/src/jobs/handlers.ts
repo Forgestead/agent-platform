@@ -4,9 +4,10 @@ import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 import type { JobContext } from '@forgestead/agent-core/jobs/queue.ts';
 
 import { DEFAULT_ALLOWED_DOMAINS, type JobKind } from '../api/research.ts';
+import { ensureDirInside } from '../project/safe-write.ts';
 import { createResearchServer, type ToolContext, type ToolServices } from '../tools/research-tools.ts';
 import { contextPrompt } from './context-prompt.ts';
-import { KINDS, requestFor } from './kinds.ts';
+import { APP_MANAGED_DIRS, KINDS, requestFor } from './kinds.ts';
 import { sandboxFailureHint } from './sandbox-deps.ts';
 import { analyzePrompt, chatGuide, chatPrompt, comparePrompt, overviewPrompt, planPrompt, replanPrompt, runPrompt, searchPrompt, statusPrompt } from './prompts.ts';
 import { makeRunTempDir, removeRunTempDir } from './run-temp.ts';
@@ -201,6 +202,11 @@ export class Handlers {
     // 샌드박스 실행은 그 실행에만 쓰는 임시 폴더를 준다(run-temp.ts). 셸의 git 설정도 그 안에 만든다(shell-git.ts)
     const tempDir = KINDS[kind].sandbox ? makeRunTempDir() : null;
     try {
+      // Linux 샌드박스의 쓰기 금지는 실행을 시작할 때 있는 자리만 막는다(Claude Code 문서). 셸이 못 쓰게 막는 앱 관리
+      // 폴더(references/, experiments/)는 앱이 미리 만든다
+      for (const dir of KINDS[kind].shellDenyWrites.filter((d) => APP_MANAGED_DIRS.includes(d))) {
+        ensureDirInside(project.root, dir);
+      }
       if (tempDir !== null) {
         writeRunGitConfig(tempDir, (this.#deps.gitIdentity ?? hostGitIdentity)());
       }
