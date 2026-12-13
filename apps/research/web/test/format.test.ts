@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { ago, authorsText, duration, fileSize, inParens, looksAbsolute, looksDomain, metricValue, pad3, span, stripKind } from '../src/lib/format.ts';
+import { ago, authorsText, duration, fileSize, inParens, looksAbsolute, looksDomain, metricValue, pad3, span, stripKind, urlHost } from '../src/lib/format.ts';
 
 describe('format', () => {
   test('실험 번호는 3자리', () => {
@@ -70,6 +70,14 @@ describe('format', () => {
     expect(looksAbsolute('\\\\server\\share')).toBe(true);
     expect(looksAbsolute('study')).toBe(false);
     expect(looksAbsolute('./study')).toBe(false);
+  });
+
+  test('주소의 호스트(포트 포함, 소문자), 주소가 아니면 null', () => {
+    expect(urlHost('https://arxiv.org/pdf/2401.00001')).toBe('arxiv.org');
+    expect(urlHost('https://Files.Example.ORG:8443/a.pdf?q=1')).toBe('files.example.org:8443');
+    expect(urlHost('http://127.0.0.1:8780/api/x')).toBe('127.0.0.1:8780');
+    expect(urlHost('arxiv.org/pdf/1')).toBeNull();
+    expect(urlHost('')).toBeNull();
   });
 
   test('도메인 모양은 서버 규칙과 같다', () => {
