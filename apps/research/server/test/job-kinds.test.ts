@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import { createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 
 import { JOB_KINDS } from '../src/api/research.ts';
-import { IDLE_TIMEOUT_MS, KINDS, requestFor } from '../src/jobs/kinds.ts';
+import { IDLE_TIMEOUT_MS, KINDS, requestFor, SANDBOX_DENY_READ } from '../src/jobs/kinds.ts';
 
 const MIN = 60_000;
 const r = (name: string) => `mcp__research__${name}`;
@@ -103,7 +103,22 @@ test('읽기와 편집 도구는 어느 작업에서도 이름만으로 허용�
   expect(request('EXP_RUN').allowedTools.filter((t) => t.startsWith('Edit(') || t.startsWith('Write('))).toEqual(EDIT);
 });
 
-test('EXP_RUN 은 샌드박스(허용 도메인, Bash 자동 허용, 밖 실행 금지)를 넘기고 웹 도구를 막는다. 나머지는 샌드박스 없음', () => {
+test('EXP_RUN 은 샌드박스(허용 도메인, 홈 비밀 읽기 금지, Bash 자동 허용, 밖 실행 금지)를 넘기고 웹 도구를 막는다. 나머지는 샌드박스 없음', () => {
+  // 샌드박스는 기본으로 읽기를 막지 않는다: 셸이 홈의 비밀을 프로젝트 폴더로 복사하면 다른 작업이 Read(./**) 로 읽어 내보낼 수 있다.
+  // 경로 꼴은 샌드박스 것(`~/` 홈 기준). core 의 SECRET_READS 와 같은 자리 + .gnupg, .pypirc. smoke 로 거부를 실측했다
+  const denyRead = [
+    '~/.ssh',
+    '~/.config/gh',
+    '~/.git-credentials',
+    '~/.netrc',
+    '~/.aws',
+    '~/.claude/.credentials.json',
+    '~/.npmrc',
+    '~/.docker/config.json',
+    '~/.gnupg',
+    '~/.pypirc',
+  ];
+  expect(SANDBOX_DENY_READ).toEqual(denyRead);
   for (const kind of JOB_KINDS) {
     const req = request(kind);
     if (kind === 'EXP_RUN') {
@@ -113,6 +128,7 @@ test('EXP_RUN 은 샌드박스(허용 도메인, Bash 자동 허용, 밖 실행 
         autoAllowBashIfSandboxed: true,
         allowUnsandboxedCommands: false,
         network: { allowedDomains: ['pypi.org', 'arxiv.org'] },
+        filesystem: { denyRead },
       });
       expect(req.disallowedTools).toEqual(['NotebookEdit', 'WebSearch', 'WebFetch']);
     } else {

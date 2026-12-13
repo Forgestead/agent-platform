@@ -1,5 +1,6 @@
 import type { McpSdkServerConfigWithInstance } from '@anthropic-ai/claude-agent-sdk';
 import type { ClaudeRunRequest } from '@forgestead/agent-core/claude/runner.ts';
+import { SECRET_READS } from '@forgestead/agent-core/claude/denied-tools.ts';
 import type { Listener } from '@forgestead/agent-core/claude/types.ts';
 
 import type { JobKind } from '../api/research.ts';
@@ -100,6 +101,21 @@ export function disallowedTools(spec: KindSpec): string[] {
   return out;
 }
 
+/**
+ * `EXP_RUN` 셸이 읽지 못하게 할 홈의 비밀 자리(샌드박스 `filesystem.denyRead`). 샌드박스는 기본으로 읽기를 막지 않아,
+ * 셸이 `~/.ssh` 같은 것을 프로젝트 폴더로 복사하면 다른 작업(대화, 검색)이 `Read(./**)` 로 읽고 웹 도구로 내보낼 수 있다.
+ *
+ * core 의 `SECRET_READS`(권한 규칙 `Read(~/.ssh/**)`)와 같은 자리에 `~/.gnupg`, `~/.pypirc` 를 더한다. 경로 꼴은 샌드박스
+ * 것이다: `~/` 는 홈 기준, `/` 는 절대 경로(권한 규칙의 `//`, `/` 와 다르다). 쓰기 범위는 바꾸지 않는다(기본: 작업 폴더).
+ */
+export const SANDBOX_DENY_READ: readonly string[] = [...new Set([...SECRET_READS.flatMap(sandboxPathOf), '~/.gnupg', '~/.pypirc'])];
+
+/** 권한 규칙 `Read(~/x/**)`, `Read(~/x)` -> 샌드박스 경로 `~/x`. 다른 꼴은 뺀다(시험이 목록을 고정해 바뀌면 알린다). */
+function sandboxPathOf(rule: string): string[] {
+  const m = /^Read\((~\/[^*()]+?)(?:\/\*\*)?\)$/.exec(rule);
+  return m?.[1] === undefined ? [] : [m[1]];
+}
+
 export interface RequestArgs {
   readonly cwd: string;
   readonly prompt: string;
@@ -133,6 +149,7 @@ export function requestFor(kind: JobKind, args: RequestArgs): ClaudeRunRequest {
           autoAllowBashIfSandboxed: true,
           allowUnsandboxedCommands: false,
           network: { allowedDomains: [...args.allowedDomains] },
+          filesystem: { denyRead: [...SANDBOX_DENY_READ] },
         }
       : null,
     timeoutMs: s.timeoutMs,
