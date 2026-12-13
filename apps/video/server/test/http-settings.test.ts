@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import type { ProjectDetail, ProjectSummary } from '../src/api/types.ts';
+import type { AssetView, BriefView, ProjectDetail, ProjectSummary } from '../src/api/types.ts';
 import { type Harness, harness } from './support/harness.ts';
-import { utf8 } from './support/fixtures.ts';
+import { tinyPdf, utf8 } from './support/fixtures.ts';
 import { type Client, client } from './support/http.ts';
 
 let h: Harness;
@@ -88,5 +88,42 @@ describe('프로젝트 설정 API(분류, 목표 길이)', () => {
     // 이름은 바꿀 수 있다
     expect((await c.json('PATCH', `/api/projects/${project.id}`, { name: '새 이름' })).status).toBe(200);
     expect(h.projects.get(project.id)).toMatchObject({ name: '새 이름', category: 'LECTURE', targetSec: 300 });
+  });
+});
+
+describe('코멘트 API(자료와 설명)', () => {
+  test('PUT /api/assets/:id/comment 로 붙이고 고치고 비워서 지운다', async () => {
+    h = harness();
+    const c = client(h);
+    const { project } = await create(c, { name: '코멘트' });
+    const material = h.assets.addMaterial(project.id, 'a.pdf', tinyPdf());
+    const brief = h.assets.writeBrief(project.id, '설명.md', '글');
+    const put = (id: number, comment: unknown) => c.json('PUT', `/api/assets/${id}/comment`, { comment });
+
+    const first = await put(material.id, ' 3장 그래프를 꼭 써 줘 ');
+    expect(first.status).toBe(200);
+    expect(await body<AssetView>(first)).toMatchObject({ id: material.id, kind: 'MATERIAL', comment: '3장 그래프를 꼭 써 줘', status: 'NEW' });
+    // 설명은 편집기용 글과 함께 돌려준다
+    expect(await body<BriefView>(await put(brief.id, '참고만'))).toMatchObject({ id: brief.id, comment: '참고만', text: '글' });
+
+    const detail = await body<ProjectDetail>(await c.get(`/api/projects/${project.id}`));
+    expect(detail.materials[0]!.comment).toBe('3장 그래프를 꼭 써 줘');
+    expect(detail.briefs[0]!.comment).toBe('참고만');
+    expect((await body<BriefView>(await c.get(`/api/assets/${brief.id}`))).comment).toBe('참고만');
+
+    expect((await body<AssetView>(await put(material.id, ''))).comment).toBeNull();
+  });
+
+  test('300자를 넘거나 글이 아니면 400, 없는 자료는 404', async () => {
+    h = harness();
+    const c = client(h);
+    const { project } = await create(c, { name: '검사' });
+    const brief = h.assets.writeBrief(project.id, '설명.md', '글');
+    const long = await c.json('PUT', `/api/assets/${brief.id}/comment`, { comment: '가'.repeat(301) });
+    expect(long.status).toBe(400);
+    expect(await reason(long)).toContain('300자');
+    expect((await c.json('PUT', `/api/assets/${brief.id}/comment`, { comment: 3 })).status).toBe(400);
+    expect((await c.json('PUT', `/api/assets/${brief.id}/comment`, {})).status).toBe(400);
+    expect((await c.json('PUT', '/api/assets/999/comment', { comment: '글' })).status).toBe(404);
   });
 });

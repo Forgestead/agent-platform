@@ -75,6 +75,8 @@ export interface AssetView {
   readonly extractedFile: string | null;
   readonly status: AssetStatus;
   readonly analysis: MaterialNotes | null;
+  /** 사람이 붙인 짧은 코멘트(없으면 null). 다음 실행부터 프롬프트에 실린다. */
+  readonly comment: string | null;
   readonly error: string | null;
   readonly jobId: number | null;
   readonly size: number | null;
