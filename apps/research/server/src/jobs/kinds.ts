@@ -12,9 +12,10 @@ import { CLAUDE_TMPDIR_ENV, sharedClaudeTempDirs } from './run-temp.ts';
 
 /**
  * 작업 종류 표(설계 5.3). 이 표가 실행기에 넘기는 도구, 권한, 상한, 세션 규칙의 유일한 자리다.
- * - 셸(`Bash`)은 `EXP_RUN` 에만 연다. 그래서 명령 실행은 모두 실험 화면에 남는다.
- * - 폴더 안 파일 편집은 `CHAT`(앱이 관리하는 자리 빼고)과 `EXP_RUN` 이 한다. `OVERVIEW` 는 RESEARCH.md 하나만 쓴다.
- *   나머지는 읽기만 한다.
+ * - 셸(`Bash`)은 샌드박스 작업(`SANDBOX_KINDS`: 대화의 「실행」 `CHAT_RUN`, 실험 실행 `EXP_RUN`)에만 연다. 그 작업은
+ *   웹 도구를 막는다 — 한 실행에 셸과 웹 도구를 같이 두지 않는다(셸이 읽은 것을 웹으로 내보내는 길).
+ * - 폴더 안 파일 편집은 대화 두 종류(앱이 관리하는 자리 빼고)와 `EXP_RUN` 이 한다. `OVERVIEW` 는 RESEARCH.md 하나만
+ *   쓴다. 나머지는 읽기만 한다.
  */
 export interface KindSpec {
   readonly kind: JobKind;
@@ -45,8 +46,11 @@ const WEB = ['WebSearch', 'WebFetch'] as const;
 export const EDIT: readonly string[] = inWorkDir('Edit', 'Write');
 const SHELL = ['Bash'] as const;
 
-/** 샌드박스에서 도는 작업 종류. 이 종류의 요청은 그 실행만의 임시 폴더(`tempDir`)를 꼭 받는다(`RequestArgsFor`). */
-export const SANDBOX_KINDS = ['EXP_RUN'] as const satisfies readonly JobKind[];
+/**
+ * 샌드박스에서 도는 작업 종류(셸이 있는 작업). 이 종류의 요청은 그 실행만의 임시 폴더(`tempDir`)를 꼭 받고
+ * (`RequestArgsFor`), 웹 도구를 금지 목록에 둔다. Windows 에서는 접수하지 않는다(`runBlockedReason`).
+ */
+export const SANDBOX_KINDS = ['CHAT_RUN', 'EXP_RUN'] as const satisfies readonly JobKind[];
 export type SandboxKind = (typeof SANDBOX_KINDS)[number];
 
 function isSandboxKind(kind: JobKind): kind is SandboxKind {
@@ -82,8 +86,15 @@ export const KINDS: Readonly<Record<JobKind, KindSpec>> = {
   ANALYZE: spec('ANALYZE', READ, ['save_paper_analysis', 'record_finding']),
   COMPARE: spec('COMPARE', READ, ['save_comparison', 'save_positioning', 'record_finding']),
   SEARCH: spec('SEARCH', [...WEB, ...READ], ['add_candidate']),
-  // 대화는 연구하면서 폴더 안 파일(코드, 노트, 원고)을 고친다. 셸은 없다(명령은 실험 제안으로). 2026-12-13 사용자 결정
+  // 대화는 연구하면서 폴더 안 파일(코드, 노트, 원고)을 고친다(2026-12-13 사용자 결정). 차례마다 모드를 고른다:
+  // 「웹」(CHAT)은 웹 도구, 셸 없음. 「실행」(CHAT_RUN)은 샌드박스 셸, 웹 없음. 두 모드가 같은 대화 세션을 이어 쓴다
   CHAT: spec('CHAT', [...READ, ...EDIT, ...WEB], CHAT_TOOLS, {
+    denyEdits: APP_MANAGED_EDITS,
+    permissionMode: 'acceptEdits',
+    timeoutMs: 30 * MINUTE,
+    session: 'project',
+  }),
+  CHAT_RUN: spec('CHAT_RUN', [...READ, ...EDIT, ...SHELL], CHAT_TOOLS, {
     denyEdits: APP_MANAGED_EDITS,
     permissionMode: 'acceptEdits',
     timeoutMs: 30 * MINUTE,
@@ -136,27 +147,27 @@ export function allowedTools(spec: KindSpec): string[] {
 /**
  * 금지 목록(core 기본 금지에 더한다). 셸이 없는 작업은 `Bash` 를 이름으로 막고, 노트북 편집은 늘 막는다.
  * `acceptEdits` 는 폴더 안의 `mkdir`, `rm`, `mv`, `cp`, `sed` 같은 셸 명령도 자동 승인하지만, 금지 규칙이 먼저라
- * `Bash` 를 막은 작업(`CHAT`)에서는 돌지 않는다. `EXP_RUN` 은 웹 도구를 막는다 — 네트워크는 샌드박스의 허용
- * 도메인으로만 나간다. 편집을 막는 경로(`denyEdits`)를 더한다.
+ * `Bash` 를 막은 작업(`CHAT`)에서는 돌지 않는다. 샌드박스 작업(셸이 있는 작업)은 웹 도구를 막는다 — 네트워크는
+ * 샌드박스의 허용 도메인으로만 나간다. 편집을 막는 경로(`denyEdits`)를 더한다.
  */
 export function disallowedTools(spec: KindSpec): string[] {
   const out = ['NotebookEdit'];
   if (!spec.builtins.includes('Bash')) {
     out.push('Bash');
   }
-  if (spec.kind === 'EXP_RUN') {
-    out.push('WebSearch', 'WebFetch');
+  if (spec.sandbox) {
+    out.push(...WEB);
   }
   return [...out, ...spec.denyEdits];
 }
 
 /**
- * `EXP_RUN` 셸이 읽지 못하게 할 자리(샌드박스 `filesystem.denyRead`). 샌드박스는 기본으로 읽기를 막지 않아, 셸이 비밀이나
+ * 샌드박스 셸이 읽지 못하게 할 자리(샌드박스 `filesystem.denyRead`). 샌드박스는 기본으로 읽기를 막지 않아, 셸이 비밀이나
  * 다른 세션의 파일을 프로젝트 폴더로 복사하면 다른 작업(대화, 검색)이 `Read(./**)` 로 읽고 웹 도구로 내보낼 수 있다.
  *
  * - 홈의 비밀 자리: core `HOME_SECRET_PATHS`(`~/.ssh`, `~/.config/gh` 등 10곳).
  * - Claude Code 공용 임시 폴더(`/tmp/claude-<uid>`, `/private/tmp/claude-<uid>`): 다른 세션의 작업 출력, scratchpad 가 있다.
- *   실험 셸의 `$TMPDIR` 은 그 실행만의 폴더(`/tmp/ra-XXXXXX`, `run-temp.ts`)라 겹치지 않는다.
+ *   셸의 `$TMPDIR` 은 그 실행만의 폴더(`/tmp/ra-XXXXXX`, `run-temp.ts`)라 겹치지 않는다.
  *
  * 경로 꼴은 샌드박스 것이다: `~/` 는 홈 기준, `/` 는 절대 경로(권한 규칙의 `//`, `/` 와 다르다).
  */
@@ -171,7 +182,7 @@ export interface RequestArgs {
   readonly model: string | null;
   /** 생각 수준(`RESEARCH_AGENT_EFFORT`). 없거나 null 이면 Claude Code 기본. */
   readonly effort?: string | null;
-  /** `EXP_RUN` 샌드박스의 허용 도메인. */
+  /** 샌드박스 작업(`CHAT_RUN`, `EXP_RUN`)의 허용 도메인. */
   readonly allowedDomains: readonly string[];
   readonly signal?: AbortSignal;
   readonly onActivity?: Listener;

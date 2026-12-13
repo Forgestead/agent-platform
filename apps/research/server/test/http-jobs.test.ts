@@ -2,7 +2,8 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 
 import { AgentError } from '@forgestead/agent-core/claude/types.ts';
 
-import type { ActiveJobsView, ChatTurn, JobEventView, JobView } from '../src/api/views.ts';
+import { CHAT_RUN_WINDOWS_REASON } from '../src/api/research.ts';
+import type { ActiveJobsView, ChatTurn, ErrorBody, JobEventView, JobView } from '../src/api/views.ts';
 import { type HttpRig, httpRig } from './support/http.ts';
 
 let rig: HttpRig;
@@ -47,6 +48,38 @@ test('대화: 보내기, 목록(오래된 것부터), 답, 이번에 남긴 기�
   expect(turns[0]?.files).toEqual(['notes/idea.md']);
   expect(turns[1]?.records).toEqual({});
   expect(turns[1]?.files).toEqual([]);
+});
+
+test('대화 모드: 기본은 「실행」(CHAT_RUN), WEB 은 「웹」(CHAT), 두 모드가 한 목록과 한 세션, 모르는 모드는 400', async () => {
+  const p = await rig.project();
+  rig.respond((req) => ({ text: req.prompt, sessionId: req.resumeSessionId ?? 'S1' }));
+  const run = await rig.json<ChatTurn>('POST', `/api/projects/${p.id}/chat`, { message: '테스트 돌려 줘' }, 202);
+  expect(run.mode).toBe('RUN');
+  await rig.idle();
+  const web = await rig.json<ChatTurn>('POST', `/api/projects/${p.id}/chat`, { message: '관련 논문 찾아 줘', mode: 'WEB' }, 202);
+  expect(web.mode).toBe('WEB');
+  await rig.idle();
+  const res = await rig.call('POST', `/api/projects/${p.id}/chat`, { message: 'x', mode: 'SHELL' });
+  expect(res.status).toBe(400);
+  expect(((await res.json()) as ErrorBody).result).toContain('대화 모드는 RUN, WEB 중 하나');
+  const turns = await rig.json<ChatTurn[]>('GET', `/api/projects/${p.id}/chat`);
+  expect(turns.map((t) => [t.mode, t.message, t.sessionId])).toEqual([
+    ['RUN', '테스트 돌려 줘', 'S1'],
+    ['WEB', '관련 논문 찾아 줘', 'S1'],
+  ]);
+  const jobs = await rig.json<JobView[]>('GET', `/api/projects/${p.id}/jobs`);
+  expect(jobs.map((j) => j.kind).sort()).toEqual(['CHAT', 'CHAT_RUN']);
+});
+
+test('Windows 면 대화의 「실행」은 이유와 함께 400, 「웹」은 받는다', async () => {
+  await rig.close();
+  rig = httpRig({ windows: true });
+  const p = await rig.project();
+  rig.respond(() => ({ text: '답' }));
+  const res = await rig.call('POST', `/api/projects/${p.id}/chat`, { message: '돌려 줘', mode: 'RUN' });
+  expect(res.status).toBe(400);
+  expect(((await res.json()) as ErrorBody).result).toBe(CHAT_RUN_WINDOWS_REASON);
+  expect((await rig.json<ChatTurn>('POST', `/api/projects/${p.id}/chat`, { message: '찾아 줘', mode: 'WEB' }, 202)).mode).toBe('WEB');
 });
 
 test('작업 줄: 도는 것과 줄 선 것, 활동(상세 포함), 중단, 실패 이유', async () => {

@@ -19,7 +19,7 @@ afterEach(async () => {
 
 const plan = { title: 'Squares', hypothesis: 'h', steps: ['s'], commands: ['python3 x.py'], metrics: ['sum'], estimatedMinutes: 1 };
 
-test('8종을 접수하면 표의 요청(작업 폴더, 허용 목록, 권한, 모델, 덧붙임)으로 실행기를 부른다', async () => {
+test('9종을 접수하면 표의 요청(작업 폴더, 허용 목록, 권한, 모델, 덧붙임)으로 실행기를 부른다', async () => {
   const p = f.project('연구');
   const ref = rig.s.references.addPdf(p.id, 'paper.pdf', tinyPdf(['x']));
   rig.respond(
@@ -32,6 +32,7 @@ test('8종을 접수하면 표의 요청(작업 폴더, 허용 목록, 권한, �
     () => ({}),
     () => ({}),
     () => ({ sessionId: 'CHAT-1' }),
+    (req) => ({ sessionId: req.resumeSessionId ?? 'CHAT-2' }),
     async (_req, tools) => {
       await tools.call('mcp__research__propose_experiment', plan);
       return { sessionId: 'EXP-1' };
@@ -48,7 +49,9 @@ test('8종을 접수하면 표의 요청(작업 폴더, 허용 목록, 권한, �
   await rig.idle();
   rig.jobs.compare(p.id);
   rig.jobs.search(p.id, ['long context', ' rag ', 'rag']);
-  rig.jobs.chat(p.id, '요약해 줘');
+  rig.jobs.chat(p.id, '요약해 줘', 'WEB');
+  await rig.idle();
+  rig.jobs.chat(p.id, 'pytest 돌려 줘', 'RUN');
   rig.jobs.plan(p.id, '제곱합 실험');
   await rig.idle();
   const [exp] = rig.s.experiments.list(p.id);
@@ -57,8 +60,8 @@ test('8종을 접수하면 표의 요청(작업 폴더, 허용 목록, 권한, �
   rig.jobs.status(p.id);
   await rig.idle();
 
-  const kinds = ['OVERVIEW', 'ANALYZE', 'COMPARE', 'SEARCH', 'CHAT', 'EXP_PLAN', 'EXP_RUN', 'STATUS'] as const;
-  expect(rig.requests.length).toBe(8);
+  const kinds = ['OVERVIEW', 'ANALYZE', 'COMPARE', 'SEARCH', 'CHAT', 'CHAT_RUN', 'EXP_PLAN', 'EXP_RUN', 'STATUS'] as const;
+  expect(rig.requests.length).toBe(9);
   rig.requests.forEach((req, i) => {
     const kind = kinds[i]!;
     expect(req.cwd).toBe(p.root);
@@ -68,29 +71,40 @@ test('8종을 접수하면 표의 요청(작업 폴더, 허용 목록, 권한, �
     expect(req.model).toBe('haiku');
     expect(req.effort).toBeNull();
     expect(req.appendSystemPrompt).toContain('긴 글 대신 기록 도구');
-    // 파일을 고치는 대화에만 무엇을 고칠 수 있는지 안내한다
-    expect(req.appendSystemPrompt?.includes('## 이 대화에서 할 수 있는 것'), kind).toBe(kind === 'CHAT');
+    // 대화에만 무엇을 할 수 있는지 안내한다(모드마다)
+    expect(req.appendSystemPrompt?.includes('## 이 대화에서 할 수 있는 것'), kind).toBe(kind === 'CHAT' || kind === 'CHAT_RUN');
     expect(req.signal).toBeDefined();
     expect(req.onActivity).toBeDefined();
   });
-  const guide = rig.requests[4]?.appendSystemPrompt ?? '';
-  expect(guide).toContain('Edit, Write 로 고칠 수 있다');
-  expect(guide).toContain('references/(참고 문헌 PDF, 노트, bib)와 experiments/(실험 계획과 결과)는');
-  expect(guide).toContain('propose_experiment 로 실험을 제안한다');
+  const web = rig.requests[4]?.appendSystemPrompt ?? '';
+  expect(web).toContain('「웹」 모드');
+  expect(web).toContain('Edit, Write 로 고칠 수 있다');
+  expect(web).toContain('references/(참고 문헌 PDF, 노트, bib)와 experiments/(실험 계획과 결과)는');
+  expect(web).toContain('이 차례에는 셸이 없다');
+  const run = rig.requests[5]?.appendSystemPrompt ?? '';
+  expect(run).toContain('「실행」 모드');
+  expect(run).toContain('셸(Bash)로 명령을 돌릴 수 있다');
+  expect(run).toContain('웹 검색, 웹 읽기가 없다');
+  expect(run).toContain('propose_experiment 로 실험을 제안한다');
+  // 두 모드가 프로젝트 대화 세션 하나를 이어 쓴다
+  expect(rig.requests[4]?.prompt).toBe('요약해 줘');
+  expect(rig.requests[5]?.prompt).toBe('pytest 돌려 줘');
+  expect(rig.requests[5]?.resumeSessionId).toBe('CHAT-1');
   expect(rig.requests[1]?.prompt).toContain(`참고 문헌 id ${ref.id}(\`references/paper.pdf\`)`);
   expect(rig.requests[2]?.prompt).toContain(`id ${ref.id}, \`paper\``);
   expect(rig.requests[3]?.prompt).toContain('키워드: long context, rag');
-  expect(rig.requests[4]?.prompt).toBe('요약해 줘');
-  expect(rig.requests[5]?.prompt).toContain('실험 아이디어: 제곱합 실험');
-  expect(rig.requests[6]?.prompt).toContain(`실험 id ${exp!.id}`);
-  expect(rig.requests[6]?.prompt).toContain('experiments/001-squares/');
-  expect(rig.requests[6]?.sandbox?.network?.allowedDomains).toContain('pypi.org');
-  // 실행만 그 실행의 짧은 임시 폴더를 받고, 끝나면 지운다
-  const runTemp = rig.requests[6]?.extraEnv?.CLAUDE_CODE_TMPDIR ?? '';
-  expect(runTemp).toMatch(/\/tmp\/ra-[^/]+$/);
-  expect(existsSync(runTemp)).toBe(false);
-  expect(rig.requests.filter((r) => r.extraEnv !== undefined).length).toBe(1);
-  expect(rig.requests[7]?.prompt).toContain('연구 현황을 정리하라');
+  expect(rig.requests[6]?.prompt).toContain('실험 아이디어: 제곱합 실험');
+  expect(rig.requests[7]?.prompt).toContain(`실험 id ${exp!.id}`);
+  expect(rig.requests[7]?.prompt).toContain('experiments/001-squares/');
+  expect(rig.requests[7]?.sandbox?.network?.allowedDomains).toContain('pypi.org');
+  // 샌드박스 작업(대화의 「실행」, 실험 실행)만 그 실행의 짧은 임시 폴더를 받고, 끝나면 지운다
+  for (const i of [5, 7]) {
+    const runTemp = rig.requests[i]?.extraEnv?.CLAUDE_CODE_TMPDIR ?? '';
+    expect(runTemp).toMatch(/\/tmp\/ra-[^/]+$/);
+    expect(existsSync(runTemp)).toBe(false);
+  }
+  expect(rig.requests.filter((r) => r.extraEnv !== undefined).length).toBe(2);
+  expect(rig.requests[8]?.prompt).toContain('연구 현황을 정리하라');
   // 덧붙임은 그 시점의 기록을 담는다(분석 뒤 비교 작업은 분석함으로 본다)
   expect(rig.requests[2]?.appendSystemPrompt).toContain(': 분석함');
   expect(rig.jobs.list(p.id).every((j) => j.status === 'DONE')).toBe(true);

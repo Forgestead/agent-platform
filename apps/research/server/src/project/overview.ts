@@ -48,6 +48,9 @@ export function buildOverview(s: ToolServices, jobs: JobService, projectId: numb
   };
 }
 
+/** 0.3.0 앞 대화 작업 제목의 머리(그때 종류 이름이 「대화」였다). */
+const LEGACY_CHAT_PREFIX = '대화: ';
+
 /**
  * 발견에 출처 이름을 붙인다(카드를 누르면 그 출처로 간다). 화면이 출처 종류(논문, 실험, 대화)를 앞에 붙이므로
  * 이름에는 종류를 다시 넣지 않는다(「실험 · 001 Base」, 「대화 · 정리해 줘」).
@@ -64,8 +67,9 @@ export function labeledFinding(s: ToolServices, jobs: JobService, f: FindingRow)
         label = `${String(e.no).padStart(3, '0')} ${e.title}`;
       } else {
         const job = jobs.find(id);
-        const prefix = `${JOB_KIND_LABELS[job.kind as JobKind]}: `;
-        label = job.title.startsWith(prefix) ? job.title.slice(prefix.length) : job.title;
+        // 제목은 「종류 이름: 글」. 0.3.0 앞의 대화는 「대화: 」로 붙었다(지금은 「대화(웹): 」)
+        const prefix = [`${JOB_KIND_LABELS[job.kind as JobKind]}: `, LEGACY_CHAT_PREFIX].find((x) => job.title.startsWith(x));
+        label = prefix === undefined ? job.title : job.title.slice(prefix.length);
       }
     }
   } catch {

@@ -1,3 +1,4 @@
+import { CHAT_KINDS } from '@api/research.ts';
 import type { ChatTurn } from '@api/views.ts';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 
@@ -28,7 +29,7 @@ export function Chat({ projectId }: { readonly projectId: number }) {
   const jobIds = useRef<ReadonlySet<number>>(new Set());
   const chat = useResource(`chat:${projectId}`, (signal) => api.chat.list(projectId, signal), {
     projectId,
-    jobKinds: ['CHAT'],
+    jobKinds: CHAT_KINDS,
     // 대화가 남긴 기록이 생기면 칩 수를 다시 센다
     match: (m) => m.type === 'record' && m.jobId !== null && jobIds.current.has(m.jobId),
   });

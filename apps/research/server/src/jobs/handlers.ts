@@ -3,7 +3,7 @@ import { isSessionMissing } from '@forgestead/agent-core/claude/types.ts';
 import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 import type { JobContext } from '@forgestead/agent-core/jobs/queue.ts';
 
-import { DEFAULT_ALLOWED_DOMAINS, type JobKind } from '../api/research.ts';
+import { CHAT_RUN_WINDOWS_REASON, DEFAULT_ALLOWED_DOMAINS, type JobKind } from '../api/research.ts';
 import { createResearchServer, type ToolContext, type ToolServices } from '../tools/research-tools.ts';
 import { contextPrompt } from './context-prompt.ts';
 import { KINDS, requestFor } from './kinds.ts';
@@ -20,6 +20,7 @@ export interface JobInputs {
   readonly COMPARE: { readonly projectId: number };
   readonly SEARCH: { readonly projectId: number; readonly keywords: readonly string[] };
   readonly CHAT: { readonly projectId: number; readonly message: string };
+  readonly CHAT_RUN: { readonly projectId: number; readonly message: string };
   readonly EXP_PLAN: { readonly projectId: number; readonly idea?: string; readonly experimentId?: number; readonly feedback?: string };
   readonly EXP_RUN: { readonly projectId: number; readonly experimentId: number };
   readonly STATUS: { readonly projectId: number };
@@ -69,7 +70,8 @@ export class Handlers {
         return this.#once(job, ctx, kind, input.projectId, searchPrompt(input.keywords), null, null);
       }
       case 'CHAT':
-        return this.#chat(job, ctx);
+      case 'CHAT_RUN':
+        return this.#chat(job, ctx, kind);
       case 'EXP_PLAN':
         return this.#plan(job, ctx);
       case 'EXP_RUN':
@@ -90,11 +92,17 @@ export class Handlers {
     }
   }
 
-  async #chat(job: Job, ctx: JobContext): Promise<JobResult> {
-    const { projectId, message } = job.input as JobInputs['CHAT'];
-    const { chatSessionId, chatEpoch } = this.#deps.services.projects.get(projectId);
+  /** 대화 한 차례(「웹」 `CHAT`, 「실행」 `CHAT_RUN`). 두 모드가 프로젝트의 대화 세션 하나를 이어 쓴다. */
+  async #chat(job: Job, ctx: JobContext, kind: 'CHAT' | 'CHAT_RUN'): Promise<JobResult> {
+    const { projectId, message } = job.input as JobInputs[typeof kind];
+    const s = this.#deps.services;
+    // 접수 뒤 줄에서 기다리는 사이 바뀔 일은 없지만, 셸 작업은 실행 때 한 번 더 본다(EXP_RUN 과 같다)
+    if (kind === 'CHAT_RUN' && s.experiments.runBlockedReason() !== null) {
+      throw new Error(CHAT_RUN_WINDOWS_REASON);
+    }
+    const { chatSessionId, chatEpoch } = s.projects.get(projectId);
     try {
-      const result = await this.#resuming(job, ctx, 'CHAT', projectId, chatPrompt(message), chatSessionId, null);
+      const result = await this.#resuming(job, ctx, kind, projectId, chatPrompt(message), chatSessionId, null);
       // 도는 사이 「새 대화」를 눌렀으면(세대가 바뀌었으면) 이 대화의 세션을 저장하지 않는다
       this.#deps.services.projects.replaceChatSession(projectId, chatEpoch, result.sessionId);
       return result;
@@ -181,8 +189,8 @@ export class Handlers {
       todos: s.records.todos(projectId).filter((t) => !t.done),
       experiments: s.experiments.list(projectId),
     });
-    // 대화는 파일을 고칠 수 있어 무엇을 고치고 무엇은 못 하는지 안내를 덧붙인다
-    const appendSystemPrompt = kind === 'CHAT' ? `${context}\n${chatGuide()}` : context;
+    // 대화는 파일을 고치고(「실행」은 명령도 돌린다) 무엇을 할 수 있고 무엇은 못 하는지 안내를 덧붙인다
+    const appendSystemPrompt = kind === 'CHAT' || kind === 'CHAT_RUN' ? `${context}\n${chatGuide(kind)}` : context;
     // 샌드박스 실행은 그 실행에만 쓰는 임시 폴더를 준다(run-temp.ts)
     const tempDir = KINDS[kind].sandbox ? makeRunTempDir() : null;
     try {

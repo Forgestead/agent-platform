@@ -3,10 +3,10 @@ import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 import type { Hono } from 'hono';
 
-import { JOB_KINDS, type JobKind } from '../api/research.ts';
+import { CHAT_KINDS, CHAT_MODES, type ChatMode, JOB_KINDS, type JobKind } from '../api/research.ts';
 import type { ActiveJobsView, ChatTurn } from '../api/views.ts';
 import type { AppServices } from '../boot/services.ts';
-import { jsonBody, text } from './body.ts';
+import { jsonBody, optionalText, text } from './body.ts';
 import { eventView, jobView, queueView } from './views.ts';
 
 const CHAT_TURNS = 200;
@@ -47,15 +47,17 @@ export function jobRoutes(app: Hono, s: AppServices): void {
     const { root } = s.projects.get(id);
     return c.json(
       s.jobs
-        .list(id, { kinds: ['CHAT'], limit: CHAT_TURNS })
+        .list(id, { kinds: [...CHAT_KINDS], limit: CHAT_TURNS })
         .reverse()
         .map((j) => chatTurn(s, j, root)),
     );
   });
 
+  /** 대화 한 차례. `mode`: RUN(「실행」, 기본) 또는 WEB(「웹」). */
   app.post('/api/projects/:id/chat', async (c) => {
     const id = pathId(c.req.param('id'));
-    const job = s.jobs.chat(id, text(await jsonBody(c), 'message'));
+    const body = await jsonBody(c);
+    const job = s.jobs.chat(id, text(body, 'message'), chatMode(optionalText(body, 'mode')));
     return c.json(chatTurn(s, job, s.projects.get(id).root), 202);
   });
 
@@ -66,6 +68,16 @@ export function jobRoutes(app: Hono, s: AppServices): void {
   });
 }
 
+function chatMode(given: string | null): ChatMode {
+  if (given === null) {
+    return 'RUN';
+  }
+  if (!(CHAT_MODES as readonly string[]).includes(given)) {
+    throw new InputError(`대화 모드는 ${CHAT_MODES.join(', ')} 중 하나입니다: ${given}`);
+  }
+  return given as ChatMode;
+}
+
 /** 대화 한 번. `root` 는 프로젝트 폴더(고친 파일을 그 기준 상대 경로로 보인다). */
 function chatTurn(s: AppServices, job: Job, root: string): ChatTurn {
   const input = job.input as { message?: unknown };
@@ -73,6 +85,7 @@ function chatTurn(s: AppServices, job: Job, root: string): ChatTurn {
   const outcome = job.status === 'QUEUED' ? { records: {}, files: [] } : s.jobs.outcome(job.id, root);
   return {
     jobId: job.id,
+    mode: job.kind === 'CHAT_RUN' ? 'RUN' : 'WEB',
     message: typeof input.message === 'string' ? input.message : '',
     status: job.status,
     answer: typeof result?.text === 'string' ? result.text : null,

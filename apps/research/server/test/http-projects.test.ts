@@ -111,7 +111,7 @@ test('현황: 숫자 타일, 발견(출처 이름), 지표 시리즈, 활동의 
   expect(o.metrics.experiments).toEqual([{ id: exp.id, no: 1, title: 'Base', status: 'DONE', metrics: [{ name: 'acc', value: 0.81, unit: '%' }, { name: 'loss', value: 0.4, unit: null }] }]);
   expect(o.timeline.map((t) => [t.kind, t.records])).toEqual([
     ['EXP_RUN', { record_experiment_result: 1, record_finding: 1 }],
-    ['CHAT', { record_finding: 1, add_todo: 1, propose_experiment: 1 }],
+    ['CHAT_RUN', { record_finding: 1, add_todo: 1, propose_experiment: 1 }],
   ]);
 });
 

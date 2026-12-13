@@ -4,6 +4,7 @@
 import type {
   AddedBy,
   CandidateState,
+  ChatMode,
   ExperimentPlan,
   ExperimentStatus,
   FindingSource,
@@ -258,6 +259,8 @@ export interface CsvView {
 
 export interface ChatTurn {
   readonly jobId: number;
+  /** 이 차례의 모드: RUN = 「실행」(`CHAT_RUN`), WEB = 「웹」(`CHAT`). */
+  readonly mode: ChatMode;
   readonly message: string;
   readonly status: JobStatus;
   readonly answer: string | null;

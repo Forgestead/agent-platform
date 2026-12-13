@@ -15,15 +15,25 @@ export const STAGE_LABELS: Readonly<Record<Stage, string>> = {
   WRITING: '작성',
 };
 
-/** Claude 작업 8종(설계 5.3). */
-export const JOB_KINDS = ['OVERVIEW', 'ANALYZE', 'COMPARE', 'SEARCH', 'CHAT', 'EXP_PLAN', 'EXP_RUN', 'STATUS'] as const;
+/** Claude 작업 9종(설계 5.3). 대화는 차례마다 고르는 두 모드: `CHAT_RUN`(실행: 셸, 웹 없음), `CHAT`(웹: 웹 도구, 셸 없음). */
+export const JOB_KINDS = ['OVERVIEW', 'ANALYZE', 'COMPARE', 'SEARCH', 'CHAT', 'CHAT_RUN', 'EXP_PLAN', 'EXP_RUN', 'STATUS'] as const;
 export type JobKind = (typeof JOB_KINDS)[number];
+/** 대화 작업 두 종류(같은 프로젝트 대화 세션을 이어 쓴다). */
+export const CHAT_KINDS = ['CHAT', 'CHAT_RUN'] as const satisfies readonly JobKind[];
+/** 대화 입력에서 고르는 모드: RUN = 「실행」(`CHAT_RUN`), WEB = 「웹」(`CHAT`). */
+export const CHAT_MODES = ['RUN', 'WEB'] as const;
+export type ChatMode = (typeof CHAT_MODES)[number];
+/** 모드 -> 작업 종류. */
+export const CHAT_MODE_KINDS: Readonly<Record<ChatMode, (typeof CHAT_KINDS)[number]>> = { RUN: 'CHAT_RUN', WEB: 'CHAT' };
+/** Windows 에서 대화의 「실행」을 받지 않는 이유(화면과 API 응답에 그대로 보인다). */
+export const CHAT_RUN_WINDOWS_REASON = 'Windows 에서는 대화의 「실행」을 쓸 수 없습니다. 셸 명령을 가둘 샌드박스가 없습니다. 「웹」은 됩니다.';
 export const JOB_KIND_LABELS: Readonly<Record<JobKind, string>> = {
   OVERVIEW: '개요 초안',
   ANALYZE: '논문 분석',
   COMPARE: '내 연구와 비교',
   SEARCH: '문헌 검색',
-  CHAT: '대화',
+  CHAT: '대화(웹)',
+  CHAT_RUN: '대화(실행)',
   EXP_PLAN: '실험 계획',
   EXP_RUN: '실험 실행',
   STATUS: '현황 정리',

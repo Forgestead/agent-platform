@@ -5,7 +5,7 @@ import { JobStore } from '@forgestead/agent-core/jobs/store.ts';
 import { log } from '@forgestead/agent-core/log.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 
-import { JOB_KIND_LABELS, JOB_KINDS, type JobKind } from '../api/research.ts';
+import { CHAT_MODE_KINDS, CHAT_RUN_WINDOWS_REASON, type ChatMode, JOB_KIND_LABELS, JOB_KINDS, type JobKind } from '../api/research.ts';
 import type { ResearchDb } from '../db/open.ts';
 import type { ReferenceRow } from '../db/schema.ts';
 import { ConflictError, NotFoundError } from '../errors.ts';
@@ -98,13 +98,20 @@ export class JobService {
     return this.#submit('SEARCH', projectId, clean.join(', '), { projectId, keywords: clean });
   }
 
-  chat(projectId: number, message: string): Job {
+  /**
+   * 대화 한 차례. 모드: RUN = 「실행」(`CHAT_RUN`, 샌드박스 셸, 웹 없음), WEB = 「웹」(`CHAT`, 웹 도구, 셸 없음).
+   * 「실행」은 Windows 에서 이유를 담아 거부한다(셸을 가둘 샌드박스가 없다).
+   */
+  chat(projectId: number, message: string, mode: ChatMode = 'RUN'): Job {
     this.#s.projects.requireFolder(projectId);
     const text = message.trim();
     if (text === '') {
       throw new InputError('메시지를 적어 주세요.');
     }
-    return this.#submit('CHAT', projectId, text, { projectId, message: text });
+    if (mode === 'RUN' && this.#s.experiments.runBlockedReason() !== null) {
+      throw new InputError(CHAT_RUN_WINDOWS_REASON);
+    }
+    return this.#submit(CHAT_MODE_KINDS[mode], projectId, text, { projectId, message: text });
   }
 
   /** 새 대화: 다음 대화부터 새 세션. 도는 대화가 있으면 그 세션은 끝나도 저장하지 않는다. */

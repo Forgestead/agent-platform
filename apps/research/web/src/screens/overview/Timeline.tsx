@@ -17,6 +17,7 @@ function kindHref(kind: JobKind, jobId: number): string {
     case 'SEARCH':
       return '/literature?tab=search';
     case 'CHAT':
+    case 'CHAT_RUN':
       return `/chat?job=${jobId}`;
     case 'EXP_PLAN':
     case 'EXP_RUN':
