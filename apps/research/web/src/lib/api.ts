@@ -91,7 +91,7 @@ export interface UploadResult {
 const enc = encodeURIComponent;
 
 export const api = {
-  system: () => get<SystemView>('/api/system'),
+  system: () => get<SystemView>('/api/system/status'),
 
   projects: {
     list: () => get<ProjectView[]>('/api/projects'),

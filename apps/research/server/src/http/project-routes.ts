@@ -16,7 +16,7 @@ const MAX_TODO = 200;
 
 /** 시스템, 프로젝트, 현황, RESEARCH.md, 단계, 허용 도메인, 할 일, 발견. */
 export function projectRoutes(app: Hono, s: AppServices, options: HttpOptions): void {
-  app.get('/api/system', (c) =>
+  app.get('/api/system/status', (c) =>
     c.json<SystemView>({
       name: APP_NAME,
       version: options.version,
