@@ -14,6 +14,8 @@ description: >-
 - 모양(`src/styles/ui.css`)은 dev-agent 화면에서 옮겨 적은 것이다. 다른 저장소의 파일을 가져오지 않는다.
   이 제품에만 있는 모양은 `src/styles/video.css` 에 둔다.
 - 서버 응답 타입은 `@api/types.ts`, `@api/stage-data.ts` 에서 가져온다. 화면에서 같은 타입을 다시 정의하지 않는다.
+- Alt 단축키는 `src/shell/shortcuts.ts` 의 `altShortcutKey` 로만 판별하고(dev, research 와 같은 규칙), 단축키를
+  실행할 때만 `preventDefault` 한다. macOS 는 Option 이고, 입력 칸 안에서는 글자 입력이 우선이다.
 
 ## 자료 읽기
 
