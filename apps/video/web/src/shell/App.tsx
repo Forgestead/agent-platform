@@ -15,6 +15,7 @@ import { Materials } from '../screens/materials/Materials.tsx';
 import { StageScreen } from '../review/StageScreen.tsx';
 import { drawer } from './drawer-store.ts';
 import { JobDrawer } from './JobDrawer.tsx';
+import { ProjectDialogHost } from './ProjectDialog.tsx';
 import { altShortcutKey } from './shortcuts.ts';
 import { TopBar } from './TopBar.tsx';
 
@@ -85,6 +86,7 @@ export function App() {
       <JobDrawer projectId={projectId} />
       <Toasts />
       <ConfirmHost />
+      <ProjectDialogHost />
       <TipHost />
     </div>
   );

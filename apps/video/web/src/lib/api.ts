@@ -1,4 +1,4 @@
-import type { FeedbackComment, StageName } from '@api/stage-data.ts';
+import type { FeedbackComment, ProjectSettings, StageName } from '@api/stage-data.ts';
 import type {
   AssetView,
   BriefView,
@@ -71,8 +71,11 @@ export const api = {
 
   projects: () => call<ProjectSummary[]>('GET', '/api/projects'),
   project: (id: number) => call<ProjectDetail>('GET', `/api/projects/${id}`),
-  createProject: (name: string) => call<ProjectDetail>('POST', '/api/projects', { name }),
+  createProject: (name: string, settings: ProjectSettings) => call<ProjectDetail>('POST', '/api/projects', { name, ...settings }),
   renameProject: (id: number, name: string) => call<ProjectDetail>('PATCH', `/api/projects/${id}`, { name }),
+  /** 준 칸만 고친다. 분류와 목표 길이는 null 로 지운다. 단계 작업이 도는 중이면 409. */
+  updateProject: (id: number, patch: Partial<ProjectSettings> & { readonly name?: string }) =>
+    call<ProjectDetail>('PATCH', `/api/projects/${id}`, patch),
   deleteProject: (id: number) => call<{ ok: true }>('DELETE', `/api/projects/${id}`),
 
   uploadMaterials: (id: number, files: readonly File[]) => upload(`/api/projects/${id}/materials`, files),
@@ -80,6 +83,8 @@ export const api = {
   writeBrief: (id: number, name: string, text: string) => call<BriefView>('POST', `/api/projects/${id}/briefs/text`, { name, text }),
   brief: (assetId: number) => call<BriefView>('GET', `/api/assets/${assetId}`),
   updateBrief: (assetId: number, text: string) => call<BriefView>('PUT', `/api/assets/${assetId}/text`, { text }),
+  /** 자료·설명의 코멘트(빈 글이면 지운다). */
+  setComment: (assetId: number, comment: string) => call<AssetView>('PUT', `/api/assets/${assetId}/comment`, { comment }),
   retryAsset: (assetId: number) => call<AssetView>('POST', `/api/assets/${assetId}/retry`),
   deleteAsset: (assetId: number) => call<{ ok: true }>('DELETE', `/api/assets/${assetId}`),
 

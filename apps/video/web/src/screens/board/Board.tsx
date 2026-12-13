@@ -1,12 +1,14 @@
 import { type ProjectScreen, screenPath } from '@api/screens.ts';
 import { JOB_KIND_LABELS, PROJECT_STAGE_LABELS, STAGES, STAGE_LABELS, type ProjectStage } from '@api/stage-data.ts';
 import type { ProjectSummary } from '@api/types.ts';
-import { type FormEvent, useState } from 'react';
+import { useState } from 'react';
 
 import { api } from '../../lib/api.ts';
 import { ago } from '../../lib/format.ts';
 import { go, onLink } from '../../lib/router.ts';
 import { useLoad } from '../../lib/use-load.ts';
+import { projectDialog } from '../../shell/ProjectDialog.tsx';
+import { SettingsChips } from '../../shell/ProjectSettings.tsx';
 import { confirmAsk } from '../../ui/confirm.tsx';
 import { Logo, Plus } from '../../ui/icons.tsx';
 import { toast, toastError } from '../../ui/toast.tsx';
@@ -20,28 +22,9 @@ const ENTRY: Readonly<Record<ProjectStage, ProjectScreen>> = {
   DONE: 'scenes',
 };
 
-/** ① 프로젝트 보드: 새 프로젝트, 프로젝트 카드(단계 진행, 자료 수, 검토 대기, 확인할 것, 도는 작업). */
+/** ① 프로젝트 보드: 새 프로젝트, 프로젝트 카드(단계 진행, 분류와 목표 길이, 자료 수, 검토 대기, 확인할 것, 도는 작업). */
 export function Board() {
   const projects = useLoad('projects', () => api.projects(), (e) => e.type === 'record' || e.type === 'job');
-  const [name, setName] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  const create = async (e: FormEvent) => {
-    e.preventDefault();
-    if (name.trim() === '') return;
-    setBusy(true);
-    try {
-      const d = await api.createProject(name);
-      setName('');
-      toast(`「${d.project.name}」 프로젝트를 만들었습니다. 자료와 설명을 올리세요.`, 'ok');
-      go({ screen: 'materials', projectId: d.project.id });
-    } catch (err) {
-      toastError(err);
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const list = projects.data ?? [];
   return (
     <>
@@ -49,14 +32,10 @@ export function Board() {
         <h1>프로젝트</h1>
         <span className="sub">{list.length > 0 ? `${list.length}개` : ''}</span>
         <span className="sp" />
-        <form className="row" onSubmit={create} style={{ minWidth: 'min(420px, 100%)' }}>
-          <div className="field">
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="새 영상 이름 (예: 신제품 소개 3분 영상)" maxLength={80} aria-label="새 프로젝트 이름" />
-          </div>
-          <button className="btn primary" disabled={busy || name.trim() === ''}>
-            <Plus /> 만들기
-          </button>
-        </form>
+        {/* 이름, 분류, 목표 길이를 한 창에서 정한다(`shell/ProjectDialog.tsx`) */}
+        <button className="btn primary" onClick={projectDialog.create}>
+          <Plus /> 새 프로젝트
+        </button>
       </div>
       {projects.error !== null && <div className="callout err">{projects.error}</div>}
       {projects.loading && list.length === 0 ? (
@@ -83,7 +62,10 @@ function Guide() {
         <Logo />
       </div>
       <b>첫 영상 프로젝트를 만들어 보세요</b>
-      <span>위 칸에 영상 이름을 넣고 「만들기」를 누르면 됩니다.</span>
+      <span>「새 프로젝트」를 눌러 영상 이름, 분류(강의, 발표), 목표 길이를 정합니다.</span>
+      <button className="btn primary" onClick={projectDialog.create}>
+        <Plus /> 새 프로젝트
+      </button>
       <ol>
         <li>
           <b>자료</b>(PDF, PPTX, 이미지)와 <b>설명</b>(txt, md: 대상, 길이, 말투, 꼭 넣을 것)을 올립니다.
@@ -156,6 +138,7 @@ function ProjectCard({ p }: { readonly p: ProjectSummary }) {
       </div>
       <Stepper p={p} />
       <div className="pm">
+        <SettingsChips settings={p} />
         <span className={`chip ${m.failed > 0 ? 'err' : m.analyzing > 0 ? 'run' : ''}`}>
           <span className="dot" />
           자료 {m.total}
@@ -195,6 +178,16 @@ function ProjectCard({ p }: { readonly p: ProjectSummary }) {
           }}
         >
           이름 바꾸기
+        </button>
+        <button
+          className="link-btn"
+          title="분류와 목표 길이를 고칩니다"
+          onClick={(e) => {
+            e.stopPropagation();
+            projectDialog.edit(p);
+          }}
+        >
+          설정
         </button>
         <button
           className="link-btn"

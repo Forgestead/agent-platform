@@ -113,6 +113,39 @@
 .editor textarea.in { min-height: 260px; font-family: var(--font); line-height: 1.6; }
 .cta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .cta .grow { flex: 1; min-width: 200px; }
+/* 자료·설명 카드의 사람 코멘트: 저장된 한 줄(누르면 고친다)과 편집 칸 */
+.acmt { display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); border-radius: 8px; padding: 6px 10px; }
+.acmt .ic { flex: none; display: inline-flex; margin-top: 2px; }
+.acmt .tx { flex: 1; min-width: 0; color: var(--text); line-height: 1.55; word-break: break-word; }
+.acmt .link-btn { flex: none; font-size: 12px; }
+.acmt-add { align-self: flex-start; }
+.acmt-edit .row { align-items: flex-start; flex-wrap: wrap; }
+.acmt-edit .row .hint { min-width: 180px; }
+.hint .bad, .hint.bad { color: var(--err); font-weight: 600; }
+
+/* ---------- 프로젝트 설정: 분류와 목표 길이 칩, 만들기·설정 창 ---------- */
+.chip.set { color: var(--text); }
+.chip.set.none { color: var(--muted); font-weight: 500; border-style: dashed; }
+.pset { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+/* 기획 화면의 설정 어긋남 알림: 좁은 폭에서는 단추가 글 아래로 내려간다 */
+.setnote { flex-wrap: wrap; align-items: center; }
+.setnote .tx { flex: 1; min-width: min(260px, 100%); }
+dialog.pdlg { width: min(540px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; }
+.pdlg form { display: flex; flex-direction: column; gap: 14px; }
+.pdlg form > .row { margin-top: 2px; }
+.fld { display: flex; flex-direction: column; gap: 6px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.fld .lab { font-size: 12px; font-weight: 600; color: var(--text2); padding: 0; }
+.fld legend.lab { margin-bottom: 6px; }
+.fld .hint { margin: 0; }
+.fld .custom { align-items: center; justify-content: flex-start; }
+.fld .custom .in { width: 96px; flex: none; }
+/* 고르는 칸(라디오): 글자 대신 조각 전체가 눌리고, 초점 테두리는 조각에 그린다 */
+.seg .opt { position: relative; cursor: pointer; }
+.seg .opt input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.seg .opt:has(input:checked) { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.seg .opt:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fld:disabled .seg { opacity: .5; }
+.fld:disabled .opt, .fld:disabled .opt input { cursor: not-allowed; }
 
 /* ---------- 검토 막대(기획·대본·장면 공통) ---------- */
 .rbar { position: sticky; top: 61px; z-index: 10; display: flex; flex-direction: column; gap: 10px; padding: 12px 16px; }
