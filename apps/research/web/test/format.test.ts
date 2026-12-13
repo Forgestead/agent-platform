@@ -52,6 +52,17 @@ describe('format', () => {
     expect(metricValue(12345.67)).toBe('12,345.7');
   });
 
+  test('1e-3 보다 작은 지표 값은 0 으로 보이지 않게 유효 숫자 3자리(아주 작으면 지수 표기)', () => {
+    expect(metricValue(1e-7)).toBe('1e-7');
+    expect(metricValue(3.14159e-7)).toBe('3.14e-7');
+    expect(metricValue(0.000123456)).toBe('0.000123');
+    expect(metricValue(-0.00045678)).toBe('-0.000457');
+    expect(metricValue(1e-5)).toBe('0.00001');
+    // 0 은 0, 1e-3 이상은 지금대로 소수 4자리
+    expect(metricValue(0)).toBe('0');
+    expect(metricValue(0.0012345)).toBe('0.0012');
+  });
+
   test('작업 제목의 종류 라벨 떼기', () => {
     expect(stripKind('논문 분석: attention.pdf', '논문 분석')).toBe('attention.pdf');
     expect(stripKind('그냥 제목', '논문 분석')).toBe('그냥 제목');
