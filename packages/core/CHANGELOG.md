@@ -2,6 +2,39 @@
 
 0.x 동안은 minor 가 호환을 깰 수 있습니다. 깨는 버전에는 「올릴 때 고칠 것」을 적습니다.
 
+## 0.1.1 (2026-12-13)
+
+호환을 깨지 않습니다. 내보내는 이름을 옮기거나 지우지 않았고 테이블도 그대로입니다. 제품은 태그만 올리면 됩니다.
+
+### 새로 내보내는 것
+
+- `claude/path-rules.ts`: `inWorkDir(...tools)`. 파일 도구(`Read`, `Glob`, `Grep`, `Edit`, `Write`)를 작업 폴더 안으로 묶는
+  허용 규칙(`Read(./**)` 꼴)을 만든다. 허용 목록에 이름만 넣으면 `dontAsk`, `acceptEdits` 모두 작업 폴더 밖도 읽고 쓴다
+  (Claude Code 2.1.346 실측). 다섯 밖의 이름은 던진다. `WORK_DIR_RULE`(`./**`), `WORK_DIR_TOOLS` 도 내보낸다.
+- `claude/path-rules.ts`: `HOME_SECRET_PATHS`. 샌드박스 `filesystem.denyRead` 에 넣을 홈의 비밀 자리 10곳이다
+  (`SECRET_READS` 의 자리 + `~/.gnupg`, `~/.pypirc`, research-agent `SANDBOX_DENY_READ` 와 같은 목록).
+  샌드박스는 읽기를 막지 않는다. 실행기의 샌드박스 기본값(`sandboxOf`)에는 넣지 않았다 — 제품이 넘긴다.
+
+### 바뀐 동작: `fakeRunner`(`testing/fake-claude.ts`)
+
+실행기와 같게 맞췄습니다. 제품 시험의 활동 이벤트가 달라질 수 있습니다.
+
+- 금지 목록에 기본 금지(`DEFAULT_DISALLOWED_TOOLS`)를 더해 판단한다(`mergeDisallowed`). 기본 금지 도구(`PowerShell`, `Agent` 등)는
+  허용 목록에 넣어도 거부되어 거부의 TOOL_RESULT 가 더 나온다(전에는 통과해 처리기를 찾다 던졌다).
+  허용 목록에 없던 것은 거부 글이 `허용 목록에 없음` 에서 `금지 목록` 으로 바뀐다.
+- 도구 호출을 가짜 SDK 와 같은 메시지로 실행기의 스트림 해석기(`RunStream`)에 넣어 활동을 낸다.
+  오류 TOOL_RESULT 의 글이 첫 줄에서 첫 두 줄(` | ` 로 이음, 200자)로 바뀌고, 처리기 오류의 `detail` 끝에 줄바꿈이 붙는다.
+  `onActivity` 가 던진 예외는 실행기처럼 삼킨다.
+- 성공한 맞춤 도구(MCP)의 결과는 전처럼 TOOL_RESULT 를 내지 않는다. 실행기도 내지 않는다(성공 결과는 `Bash` 와 서브 에이전트만 알린다).
+
+### 문서
+
+- `JobQueue.pause(until, reason)` 와, 한도 멈춤이 메모리에만 있어 재시작하면 풀린다는 것(README, `.claude/rules/jobs.md`).
+  되살리기는 core 가 하지 않는다.
+- `ClaudeRunError` 가 `claude/runner.ts` 에 있다는 것(README 모듈 표, 아래 0.1.0 기록).
+- 실행기의 무응답 감시 조건 `stream.waiting === 0` 은 core 에서 늘 참이다(`runner.ts` 주석).
+- 저장소: `.gitattributes`, PR 틀, `.gitignore` 의 `CLAUDE.local.md`, `.claude/settings.local.json`.
+
 ## 0.1.0 (2026-12-12)
 
 첫 판입니다. dev-agent 3.x 의 공통 부품을 옮기고, 연구, 영상 제품이 먼저 쓸 실행기와 작업 줄을 새로 만들었습니다.

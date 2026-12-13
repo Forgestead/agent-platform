@@ -16,7 +16,7 @@ Bun 위에서 도는 TypeScript 소스를 빌드 없이 그대로 내보냅니�
 ```json
 {
   "dependencies": {
-    "@forgestead/agent-core": "github:Forgestead/agent-core#v0.1.0",
+    "@forgestead/agent-core": "github:Forgestead/agent-core#v0.1.1",
     "@anthropic-ai/claude-agent-sdk": "0.3.336",
     "@modelcontextprotocol/sdk": "^1.29.0",
     "drizzle-orm": "0.45.4",
