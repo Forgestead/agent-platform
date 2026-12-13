@@ -6,8 +6,8 @@
   - core v0.1.0(agent-core #1).
   - dev 이전(dev-agent #41, 판은 3.7.1 그대로), 이어서 3.7.2(#42, 실행 파일의 「재시작 적용」 결함 수정).
   - research-agent v0.1.0(#1, README 캡처 #2), video-agent v0.1.0(#1, README 캡처 #2).
-  - 2026-12-13 검수 뒤 정리: core v0.1.1(agent-core #2, 읽기·편집 경로 규칙, 홈 비밀 자리)과 제품 공통 규칙 맞추기(7.1)를
-    저장소마다 PR 로 진행한다. 이 문서에 「정한 규칙」으로 적은 것은 그 PR 들이 구현한다.
+  - 2026-12-13 검수 뒤 정리(모두 병합): core v0.1.1(agent-core #2, 읽기·편집 경로 규칙, 홈 비밀 자리), 제품 공통 규칙
+    맞추기(7.1)는 dev 3.7.3(#43, Alt 단축키), research-agent v0.2.0(#3), video-agent v0.2.0(#3).
   - 절마다 구현과 달라진 곳은 그 자리에 고쳤다. 실측으로 정한 것은 Claude Code 판을 함께 적었다.
 
 ## 1. 목표
@@ -31,7 +31,7 @@
   `@forgestead/agent-core/platform/child-env.ts` 처럼 core 안의 경로 그대로 가져온다. (제품의 tsconfig 는
   `moduleResolution: bundler`, `allowImportingTsExtensions` 라 이대로 된다.)
 - 제품은 `"@forgestead/agent-core": "github:Forgestead/agent-core#v0.1.0"` 로 받는다. 태그로만 받는다(브랜치 금지).
-  지금 세 제품 모두 `#v0.1.0` 이다.
+  지금 research·video 는 `#v0.1.1`, dev 는 `#v0.1.0` 이다(dev 는 엔진을 core 로 옮길 때 올린다).
 - core 의 `@anthropic-ai/claude-agent-sdk`, `@modelcontextprotocol/sdk`, `hono`, `drizzle-orm` 은 **peerDependencies** 다.
   버전은 제품이 고정한다. MCP SDK(`^1.29.0`)는 가짜 SDK `testing/fake-claude.ts` 가 앱 안 MCP 처리기를 부를 때 쓴다.
   hono 는 core 소스가 가져오지 않는다(`listen` 이 fetch 처리기를 받는다). hono 를 peer 에서 뺄지, MCP SDK peer 를
@@ -455,7 +455,8 @@ research-agent v0.1.0(#1)에서 모두 충족했다. 2026-12-13 검수에서 요
 - 단계 화면 공통 검토 막대: 판 고르기, 상태, 「승인」, 「피드백」(전체 글 + 카드마다 코멘트), 「확인할 것」 질문 카드와 답 입력,
   판 사이 바뀐 항목 표시(추가·삭제·변경 수).
 - 상단 작업 줄과 실시간 활동 서랍은 7.1 의 공통 규칙(수 단추 하나)을 따른다. v0.1.0 은 작업마다 칩을 늘어놓아
-  연구와 달랐고, 정리 PR 에서 맞춘다.
+  연구와 달랐고, v0.2.0(#3)에서 맞췄다. 단추가 모든 프로젝트를 세므로 서랍도 늘 모든 프로젝트의 작업을 보이고,
+  지금 프로젝트의 작업을 위에 두며 줄과 로그 머리에 프로젝트 이름을 단다.
 
 ### 6.6 데이터
 
@@ -499,17 +500,18 @@ video-agent v0.1.0(#1)에서 모두 충족했다. 2026-12-13 검수에서 요구
 
 ### 7.1 제품 공통 규칙 (2026-12-13 정함)
 
-네 저장소의 일관성 검수 뒤 정한 규칙이다. v0.1.0 과 다른 곳은 같은 때의 정리 PR 들이 맞춘다.
+네 저장소의 일관성 검수 뒤 정한 규칙이다. v0.1.0 과 다른 곳은 같은 때의 정리 PR 들이 맞췄다(dev 3.7.3,
+research-agent v0.2.0, video-agent v0.2.0).
 
 | 항목 | 규칙 | 까닭·예외 |
 |---|---|---|
 | 오류 응답 | API 실패는 `{ ok: false, result: <안내 글> }` | core 접근 보호(403)가 이 꼴이라, 한 앱 안의 응답 모양을 하나로 둔다 |
-| 환경 변수 | 제품 고유 설정만 접두어 `<제품>_AGENT_*`(`DEV_AGENT_*`, `RESEARCH_AGENT_*`, `VIDEO_AGENT_*`)를 붙인다 | 공통 키는 접두어 없이 같은 이름을 쓴다: `ACCESS_ALLOWED_ORIGINS`, `ACCESS_ALLOWED_HOSTS`, `CLAUDE_EXE_COMMAND`. dev 의 옛 키(`ADMIN_PORT`, `GITHUB_TOKEN`, `ISSUE_*`, `TELEGRAM_*` 등)는 호환 예외로 남긴다 |
+| 환경 변수 | 제품 고유 설정만 접두어 `<제품>_AGENT_*`(`DEV_AGENT_*`, `RESEARCH_AGENT_*`, `VIDEO_AGENT_*`)를 붙인다 | 공통 키는 접두어 없이 같은 이름을 쓴다: `ACCESS_ALLOWED_ORIGINS`, `ACCESS_ALLOWED_HOSTS`, `CLAUDE_EXE_COMMAND`. dev 의 옛 키(`ADMIN_PORT`, `GITHUB_TOKEN`, `ISSUE_*`, `TELEGRAM_*` 등)는 호환 예외로 남긴다. video 의 0.1.0 키(`VIDEO_PORT`, `VIDEO_MODEL`, `VIDEO_EFFORT`)는 0.2.x 동안 새 키가 비면 읽고 경고하며 0.3.0 에서 뺀다 |
 | 서버 포트 | dev 8777, research 8780, video 8790 (127.0.0.1) | 2장 |
 | 화면 개발 서버 포트 | dev 5173, research 5180, video 5190 | 세 제품의 화면 개발 서버를 함께 띄울 수 있게 |
-| 홈 | `process.cwd()`(`bun run dev` 를 돌린 폴더) | 로그, DB, `.env` 가 놓이는 곳. 소스 위치로 정하지 않는다 |
+| 홈 | `process.cwd()`(`bun run dev` 를 돌린 폴더) | 로그, DB, `.env` 가 놓이는 곳. 소스 위치로 정하지 않는다. video 는 홈에 DB 가 없는데 `server/` 에 있으면 두 경로를 적어 경고한다(다른 폴더에서 켜 빈 DB 로 시작하는 것을 알린다) |
 | 상태 API, 실시간 | `GET /api/system/status`, SSE 하나 `GET /api/events` | research·video 에 적용. dev 는 예외(기존 API: `/api/agent/stream` 등 여러 SSE) |
-| 단축키 | Alt+숫자 탭, Alt+J 작업 서랍, Alt+T 테마. 판별: `e.key` 가 ASCII 영문·숫자면 그것, 아니면 `e.code` 의 자판 위치. 위치로 판별한 글쇠가 글자를 치는 중이고 초점이 입력 칸이면 단축키가 아니다(macOS 는 입력 칸 밖에서만 Option 단축키). Ctrl 과 함께 누른 것(AltGr)·조합 중·숫자 패드(`Numpad*`, Windows 의 Alt+숫자 패드는 글자 코드 입력)는 무시한다 | `e.code` 만 보면 입력 칸에서 Option 글자(독일어 Mac `[`·`@` 등)를 못 치고 Dvorak·AZERTY 에서 QWERTY 위치를 따른다. `e.key` 만 보면 macOS Option+숫자가 `¡` 등이라 먹지 않는다(dev #43 리뷰). 세 제품 정리 PR 에서 구현 |
+| 단축키 | Alt+숫자 탭, Alt+J 작업 서랍, Alt+T 테마. 판별: `e.key` 가 ASCII 영문·숫자면 그것, 아니면 `e.code` 의 자판 위치. 위치로 판별한 글쇠가 글자를 치는 중이고 초점이 입력 칸이면 단축키가 아니다(macOS 는 입력 칸 밖에서만 Option 단축키). Ctrl 과 함께 누른 것(AltGr)·조합 중·숫자 패드(`Numpad*`, Windows 의 Alt+숫자 패드는 글자 코드 입력)는 무시한다 | `e.code` 만 보면 입력 칸에서 Option 글자(독일어 Mac `[`·`@` 등)를 못 치고 Dvorak·AZERTY 에서 QWERTY 위치를 따른다. `e.key` 만 보면 macOS Option+숫자가 `¡` 등이라 먹지 않는다(dev #43 리뷰). dev 3.7.3, research·video 0.2.0 이 구현했다. dev 의 작업 공간(Alt+B/P)·에이전트(Alt+W) 단축키는 예전 판별 그대로다(그 입력 칸에서도 단축키가 먹는 편을 골랐다) |
 | 상단 작업 줄 | 「N 도는 중 \| N 대기」 수 단추 하나. 누르면 작업 서랍(줄과 실시간 활동) | research·video 에 적용(작업마다 칩을 늘어놓으면 넘치고 좁은 폭에서 가려진다). dev 는 예외(작업 줄이 없다) |
 | 저장소 파일 | `.gitattributes`, PR 틀 `.github/pull_request_template.md`, `.claude/rules/claude-md-rules.md`. `.gitignore` 에 `CLAUDE.local.md`, `.claude/settings.local.json` | 문서 작성 규칙은 core·dev 의 것과 같은 글을 둔다 |
 | 브랜치 접두어 | `feature/`, `fix/`, `refactor/`, `docs/`, `test/`, `ci/`, `chore/` | 뒤에 영문 요약 |
