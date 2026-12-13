@@ -5,6 +5,7 @@ import { api, fileUrl } from '../../lib/api.ts';
 import { bytes } from '../../lib/format.ts';
 import { confirmAsk } from '../../ui/confirm.tsx';
 import { toast, toastError } from '../../ui/toast.tsx';
+import { AssetComment } from './AssetComment.tsx';
 import { typeOf } from './MaterialCard.tsx';
 
 /** 설명 목록: 카드(앞 몇 줄 미리보기) + 편집기(새로 쓰기·고치기). 설명 글은 Claude 에게 전문으로 간다. */
@@ -63,6 +64,7 @@ function BriefCard({ b, onEdit }: { readonly b: AssetView; readonly onEdit: () =
         <span className="fs">{bytes(b.size)}</span>
       </div>
       <div className="brief-pre">{text === null ? '…' : text.trim() === '' ? '(빈 설명)' : text}</div>
+      <AssetComment a={b} />
       <div className="acts">
         <button className="btn sm" onClick={onEdit}>
           고치기
