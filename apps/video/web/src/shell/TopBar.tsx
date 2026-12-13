@@ -161,7 +161,13 @@ function Version() {
 function ThemeButton() {
   const theme = useTheme();
   return (
-    <button className="icon-btn" onClick={toggleTheme} title={theme === 'dark' ? '밝은 테마로' : '어두운 테마로'} aria-label="테마 바꾸기">
+    <button
+      type="button"
+      className="icon-btn"
+      onClick={toggleTheme}
+      title={`${theme === 'dark' ? '밝은 테마로' : '어두운 테마로'} (Alt+T)`}
+      aria-label={theme === 'dark' ? '밝은 테마로' : '어두운 테마로'}
+    >
       {theme === 'dark' ? <Sun /> : <Moon />}
     </button>
   );

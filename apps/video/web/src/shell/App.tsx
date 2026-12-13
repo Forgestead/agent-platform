@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 
 import { api } from '../lib/api.ts';
 import { go, onLink, useRoute } from '../lib/router.ts';
+import { toggleTheme } from '../lib/theme.ts';
 import { aboutProject, useLoad } from '../lib/use-load.ts';
 import { ConfirmHost } from '../ui/confirm.tsx';
 import { Alert } from '../ui/icons.tsx';
@@ -26,12 +27,19 @@ export function App() {
     projectId === null ? () => false : aboutProject(projectId),
   );
 
+  // 단축키(research 와 같다): Alt+1~5 탭, Alt+J 작업과 활동 서랍, Alt+T 테마.
+  // macOS 의 Option+글쇠는 다른 글자를 내므로 `e.key` 가 아니라 `e.code` 로 본다.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!e.altKey || e.ctrlKey || e.metaKey) return;
-      if (e.code === 'KeyL') {
+      if (e.code === 'KeyJ') {
         e.preventDefault();
         drawer.toggle();
+        return;
+      }
+      if (e.code === 'KeyT') {
+        e.preventDefault();
+        toggleTheme();
         return;
       }
       const n = Number(e.code.replace('Digit', ''));
