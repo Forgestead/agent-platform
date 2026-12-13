@@ -94,6 +94,11 @@ SDK 에 `env` 를 늘 준다. 주지 않으면 `process.env` 를 통째로 넘�
   smoke 에서 macOS 샌드박스가 홈 아래 쓰기를 `operation not permitted` 로 막았다.
 - 샌드박스는 읽기를 막지 않는다. 셸을 여는 실행은 `filesystem.denyRead` 에 `HOME_SECRET_PATHS`(`claude/path-rules.ts`)를 넣는다.
   경로 꼴은 샌드박스의 것이다(`~/` 홈 기준, `/` 절대 경로). research smoke 에서 `~/` 꼴로 셸의 `cat` 이 거부됐다.
+- 기본 쓰기 범위에는 Claude Code 의 사용자별 임시 폴더(셸의 `$TMPDIR`, `/tmp/claude-<uid>`)도 든다. 같은 PC 의 다른
+  세션 파일(`tasks/*.output`, scratchpad)을 셸이 덮어쓸 수 있다. 그 폴더를 `filesystem.denyWrite` 로 막지 않는다.
+  명령마다 cwd 를 적는 파일까지 막혀 모든 Bash 명령이 exit 1 로 끝났다(research-agent 0.2.0, Claude Code 2.1.346 실측).
+  대신 실행마다 `/tmp` 아래 짧은 전용 폴더를 만들어 `extraEnv` 의 `CLAUDE_CODE_TMPDIR` 로 주고 끝나면 지운다.
+  경로가 길면 셸이 짧은 대체 `$TMPDIR` 를 받는다(Claude Code 문서 env-vars). 이 방법은 research 가 아직 재는 중이다.
 
 ## 실패의 모양
 

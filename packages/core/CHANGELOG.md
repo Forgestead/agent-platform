@@ -33,6 +33,8 @@
   되살리기는 core 가 하지 않는다.
 - `ClaudeRunError` 가 `claude/runner.ts` 에 있다는 것(README 모듈 표, 아래 0.1.0 기록).
 - 실행기의 무응답 감시 조건 `stream.waiting === 0` 은 core 에서 늘 참이다(`runner.ts` 주석).
+- 샌드박스의 기본 쓰기 범위에 Claude Code 사용자별 임시 폴더가 들어 있다는 함정. `denyWrite` 로 막지 말고 실행마다
+  `CLAUDE_CODE_TMPDIR` 를 준다(`.claude/rules/claude-runner.md` 「샌드박스」).
 - 저장소: `.gitattributes`, PR 틀, `.gitignore` 의 `CLAUDE.local.md`, `.claude/settings.local.json`.
 
 ## 0.1.0 (2026-12-12)
