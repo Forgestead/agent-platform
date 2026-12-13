@@ -50,8 +50,8 @@ cd ../server && bun install && bun run dev   # http://127.0.0.1:8780/
   `logs/research-agent.log` 를 만듭니다. `.env` 는 자동으로 읽지 않고(`--no-env-file`) 앱이 직접 읽습니다.
 - 설정은 아래 「설정」 표와 같고 `.env` 틀은 `.env.example` 과 같습니다. 고친 뒤 다시 시작합니다.
 - 서버는 `127.0.0.1` 에만 붙습니다. 다른 사이트에서 오는 상태 변경 요청과 허용하지 않은 Host 는 403 입니다.
-- 화면 개발 서버: `cd web && bun run dev`(http://127.0.0.1:5173, `/api` 는 8780 으로 넘김). 화면에서 POST 를 보내려면
-  `server/.env` 에 `ACCESS_ALLOWED_ORIGINS=http://127.0.0.1:5173` 을 넣습니다.
+- 화면 개발 서버: `cd web && bun run dev`(http://127.0.0.1:5180, `/api` 는 8780 으로 넘김). 화면에서 POST 를 보내려면
+  `server/.env` 에 `ACCESS_ALLOWED_ORIGINS=http://127.0.0.1:5180` 을 넣습니다.
 
 ### 설정
 
