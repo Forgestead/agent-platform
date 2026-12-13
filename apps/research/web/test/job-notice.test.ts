@@ -1,0 +1,102 @@
+import { expect, test } from 'bun:test';
+
+import type { JobKind } from '@api/research.ts';
+import type { JobStatus, JobView } from '@api/views.ts';
+
+import { jobHref, jobNotice, JobWatch, runningText, titleWithUnseen } from '../src/lib/job-notice.ts';
+
+const job = (id: number, kind: JobKind, status: JobStatus, extra: Partial<JobView> = {}): JobView => ({
+  id,
+  projectId: 1,
+  kind,
+  title: `${kind} 제목`,
+  referenceId: null,
+  experimentId: null,
+  status,
+  error: null,
+  answer: null,
+  createdAt: 0,
+  startedAt: null,
+  finishedAt: null,
+  costUsd: null,
+  inputTokens: 0,
+  outputTokens: 0,
+  ...extra,
+});
+
+test('도는 것을 본 작업이 끝났을 때만 알린다(RUNNING -> DONE, FAILED, ABORTED)', () => {
+  const w = new JobWatch();
+  expect(w.ended(job(1, 'ANALYZE', 'QUEUED'), [])).toBe(false);
+  expect(w.ended(job(1, 'ANALYZE', 'RUNNING'), [])).toBe(false);
+  expect(w.ended(job(1, 'ANALYZE', 'DONE'), [])).toBe(true);
+  // 같은 끝 알림이 다시 와도 한 번만
+  expect(w.ended(job(1, 'ANALYZE', 'DONE'), [])).toBe(false);
+  for (const end of ['FAILED', 'ABORTED'] as const) {
+    const id = end === 'FAILED' ? 2 : 3;
+    w.ended(job(id, 'EXP_RUN', 'RUNNING'), []);
+    expect(w.ended(job(id, 'EXP_RUN', end), [])).toBe(true);
+  }
+});
+
+test('줄 선 채로 끝난 작업(접수하자마자 중단)은 알리지 않는다', () => {
+  const w = new JobWatch();
+  w.ended(job(4, 'SEARCH', 'QUEUED'), []);
+  expect(w.ended(job(4, 'SEARCH', 'ABORTED'), [])).toBe(false);
+  // 처음 보는 작업의 끝 알림(다른 창에서 돈 것을 놓쳤다)도 알리지 않는다
+  expect(w.ended(job(5, 'SEARCH', 'DONE'), [])).toBe(false);
+});
+
+test('화면을 열 때 이미 돌던 작업은 작업 줄 목록으로 안다', () => {
+  const w = new JobWatch();
+  const active = [job(6, 'EXP_RUN', 'RUNNING'), job(7, 'COMPARE', 'QUEUED')];
+  expect(w.ended(job(6, 'EXP_RUN', 'DONE'), active)).toBe(true);
+  expect(w.ended(job(7, 'COMPARE', 'ABORTED'), active)).toBe(false);
+  // 목록이 끝난 상태로 바뀐 뒤의 겹친 알림
+  expect(w.ended(job(6, 'EXP_RUN', 'DONE'), [job(6, 'EXP_RUN', 'DONE')])).toBe(false);
+});
+
+test('누르면 가는 곳: 작업 종류마다 그 기록이 보이는 화면', () => {
+  expect(jobHref(job(1, 'OVERVIEW', 'DONE'))).toBe('/');
+  expect(jobHref(job(1, 'STATUS', 'DONE'))).toBe('/');
+  expect(jobHref(job(1, 'ANALYZE', 'DONE', { referenceId: 9 }))).toBe('/literature?tab=library&ref=9');
+  expect(jobHref(job(1, 'ANALYZE', 'DONE'))).toBe('/literature?tab=library');
+  expect(jobHref(job(1, 'COMPARE', 'DONE'))).toBe('/literature?tab=compare');
+  expect(jobHref(job(1, 'SEARCH', 'DONE'))).toBe('/literature?tab=search');
+  expect(jobHref(job(12, 'CHAT', 'DONE'))).toBe('/chat?job=12');
+  expect(jobHref(job(13, 'CHAT_RUN', 'FAILED'))).toBe('/chat?job=13');
+  expect(jobHref(job(1, 'EXP_PLAN', 'DONE'))).toBe('/experiments');
+  expect(jobHref(job(1, 'EXP_PLAN', 'DONE', { experimentId: 4 }))).toBe('/experiments?id=4');
+  expect(jobHref(job(1, 'EXP_RUN', 'DONE', { experimentId: 4 }))).toBe('/experiments?id=4');
+});
+
+test('알림 글: 종류, 결과, 제목(제목 앞의 종류 머리는 뗀다). 실패는 이유 한 줄을 붙인다', () => {
+  expect(jobNotice(job(1, 'ANALYZE', 'DONE', { title: '논문 분석: attention.pdf', referenceId: 2 }), null)).toEqual({
+    text: '논문 분석 완료: attention.pdf',
+    kind: 'ok',
+    href: '/literature?tab=library&ref=2',
+  });
+  const failed = jobNotice(job(2, 'EXP_RUN', 'FAILED', { title: '실험 실행: Batch 64', experimentId: 3, error: `메모리 부족\n${'x'.repeat(300)}` }), null);
+  expect(failed.kind).toBe('err');
+  expect(failed.text).toBe('실험 실행 실패: Batch 64\n메모리 부족');
+  const aborted = jobNotice(job(3, 'CHAT_RUN', 'ABORTED', { title: '대화(실행): 표를 다시 그려 줘' }), '다른 연구');
+  expect(aborted).toMatchObject({ kind: 'warn', text: '대화(실행) 중단: 표를 다시 그려 줘 · 다른 연구' });
+  // 긴 이유는 앞 100자만
+  const long = jobNotice(job(4, 'SEARCH', 'FAILED', { title: '문헌 검색: vit', error: '가'.repeat(400) }), null);
+  expect([...long.text.split('\n')[1]!].length).toBe(101);
+});
+
+test('탭 제목 표시: 못 본 끝난 작업 수를 앞에 붙이고, 없으면 그대로', () => {
+  expect(titleWithUnseen('현황 · ViT · Research Agent', 0)).toBe('현황 · ViT · Research Agent');
+  expect(titleWithUnseen('현황 · ViT · Research Agent', 2)).toBe('(2) 현황 · ViT · Research Agent');
+});
+
+test('위 막대의 도는 작업: 종류와 제목, 여럿이면 가장 먼저 시작한 것', () => {
+  expect(runningText([])).toBeNull();
+  expect(runningText([job(1, 'SEARCH', 'QUEUED')])).toBeNull();
+  const jobs = [
+    job(1, 'SEARCH', 'QUEUED', { title: '문헌 검색: vit' }),
+    job(2, 'EXP_RUN', 'RUNNING', { title: '실험 실행: LR sweep', startedAt: 50 }),
+    job(3, 'ANALYZE', 'RUNNING', { title: '논문 분석: a.pdf', startedAt: 10 }),
+  ];
+  expect(runningText(jobs)).toEqual({ label: '논문 분석', title: 'a.pdf' });
+});

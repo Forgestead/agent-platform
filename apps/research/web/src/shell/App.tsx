@@ -2,6 +2,7 @@ import { type ComponentType, useEffect, useState } from 'react';
 
 import { flash } from '../lib/flash.ts';
 import { onLive, onReconnect, startLive } from '../lib/events.ts';
+import { titleWithUnseen } from '../lib/job-notice.ts';
 import { navigate, type TabId, TABS, useRoute } from '../lib/router.ts';
 import { VisibleContext } from '../lib/resource.ts';
 import { app, useApp, useProject } from '../lib/store.ts';
@@ -16,6 +17,7 @@ import { Folder, Logo, Plus, Warn } from '../ui/icons.tsx';
 import { ConfirmHost } from '../ui/Modal.tsx';
 import { Toasts } from '../ui/toast.tsx';
 import { openDialog } from './dialogs.ts';
+import { alertOnLive, startAlerts, useUnseen } from './job-alerts.ts';
 import { JobDrawer } from './JobDrawer.tsx';
 import { ProjectDialogs } from './ProjectDialogs.tsx';
 import { altShortcutKey } from './shortcuts.ts';
@@ -61,6 +63,7 @@ export function App() {
   const projects = useApp((s) => s.projects);
   const projectsError = useApp((s) => s.projectsError);
   const project = useProject();
+  const unseen = useUnseen();
   const [visited, setVisited] = useState<ReadonlySet<TabId>>(() => new Set([route.tab]));
 
   useEffect(() => {
@@ -73,6 +76,7 @@ export function App() {
     void app.loadActive();
     const stop = startLive();
     const offLive = onLive((m) => {
+      alertOnLive(m);
       app.onLive(m);
       if (m.type === 'record' && m.projectId === app.snapshot().projectId) {
         flash(m.kind, m.id);
@@ -86,8 +90,10 @@ export function App() {
     // 실시간 알림을 놓쳐도 작업 줄 숫자가 오래 틀리지 않게
     const timer = setInterval(() => void app.loadActive(), 30_000);
     document.addEventListener('keydown', onKeyDown);
+    const stopAlerts = startAlerts();
     return () => {
       stop();
+      stopAlerts();
       offLive();
       offReconnect();
       clearInterval(timer);
@@ -97,8 +103,8 @@ export function App() {
 
   useEffect(() => {
     const tab = TABS.find((t) => t.id === route.tab)?.label ?? '';
-    document.title = project === null ? 'Research Agent' : `${tab} · ${project.name} · Research Agent`;
-  }, [route.tab, project]);
+    document.title = titleWithUnseen(project === null ? 'Research Agent' : `${tab} · ${project.name} · Research Agent`, unseen);
+  }, [route.tab, project, unseen]);
 
   const hasProject = project !== null;
   return (

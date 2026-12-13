@@ -1,0 +1,97 @@
+/**
+ * 작업이 끝났을 때의 알림(토스트, 탭 제목 표시)과 위 막대의 「지금 도는 작업」 글. 모두 순수 계산이다(시험: test/job-notice.test.ts).
+ * 긴 작업(분석, 실험)이 다른 탭을 보는 사이 끝나도 알 수 있게 한다.
+ */
+import { JOB_KIND_LABELS } from '@api/research.ts';
+import type { JobStatus, JobView } from '@api/views.ts';
+
+import { stripKind } from './format.ts';
+import { hrefOf } from './router.ts';
+
+const FINAL: readonly JobStatus[] = ['DONE', 'FAILED', 'ABORTED'];
+/** 실패 이유에서 알림에 싣는 글자 수(첫 줄의 앞). */
+const REASON_CHARS = 100;
+
+/**
+ * 작업 상태를 따라가며 「도는 것을 본 작업이 끝난」 때를 가려낸다. 줄 선 채로 끝난 것(접수하자마자 중단)과 처음 보는 작업의
+ * 끝 알림은 알리지 않는다. 화면을 열 때 이미 돌던 작업은 작업 줄 목록(`active`)으로 안다.
+ */
+export class JobWatch {
+  readonly #seen = new Map<number, JobStatus>();
+
+  /** `job` 알림 하나를 받는다. 돌다가 방금 끝났으면 true(한 번만). `active` 는 이 알림을 반영하기 전의 작업 줄이다. */
+  ended(job: JobView, active: readonly JobView[]): boolean {
+    const prev = this.#seen.get(job.id) ?? active.find((j) => j.id === job.id)?.status;
+    if (!FINAL.includes(job.status)) {
+      this.#seen.set(job.id, job.status);
+      return false;
+    }
+    this.#seen.delete(job.id);
+    return prev === 'RUNNING';
+  }
+}
+
+/** 그 작업의 결과가 보이는 화면. */
+export function jobHref(job: JobView): string {
+  switch (job.kind) {
+    case 'OVERVIEW':
+    case 'STATUS':
+      return hrefOf('overview');
+    case 'ANALYZE':
+      return hrefOf('literature', { tab: 'library', ref: job.referenceId });
+    case 'COMPARE':
+      return hrefOf('literature', { tab: 'compare' });
+    case 'SEARCH':
+      return hrefOf('literature', { tab: 'search' });
+    case 'CHAT':
+    case 'CHAT_RUN':
+      return hrefOf('chat', { job: job.id });
+    case 'EXP_PLAN':
+    case 'EXP_RUN':
+      return hrefOf('experiments', { id: job.experimentId });
+  }
+}
+
+export interface JobNotice {
+  readonly text: string;
+  readonly kind: 'ok' | 'err' | 'warn';
+  readonly href: string;
+}
+
+const RESULT: Readonly<Record<'DONE' | 'FAILED' | 'ABORTED', { readonly word: string; readonly kind: JobNotice['kind'] }>> = {
+  DONE: { word: '완료', kind: 'ok' },
+  FAILED: { word: '실패', kind: 'err' },
+  ABORTED: { word: '중단', kind: 'warn' },
+};
+
+/**
+ * 끝난 작업의 알림: `논문 분석 완료: attention.pdf`. 실패는 다음 줄에 이유의 첫 줄(앞 {@link REASON_CHARS}자)을 붙인다.
+ * 지금 보는 프로젝트가 아닌 작업이면 `otherProject`(그 프로젝트 이름)를 뒤에 붙인다.
+ */
+export function jobNotice(job: JobView, otherProject: string | null): JobNotice {
+  const label = JOB_KIND_LABELS[job.kind];
+  const r = RESULT[job.status === 'FAILED' || job.status === 'ABORTED' ? job.status : 'DONE'];
+  const head = `${label} ${r.word}: ${stripKind(job.title, label)}${otherProject === null ? '' : ` · ${otherProject}`}`;
+  const reason = job.status === 'FAILED' ? firstLine(job.error ?? '') : '';
+  return { text: reason === '' ? head : `${head}\n${reason}`, kind: r.kind, href: jobHref(job) };
+}
+
+function firstLine(text: string): string {
+  const chars = [...(text.split(/\r?\n/).find((l) => l.trim() !== '') ?? '').trim()];
+  return chars.length <= REASON_CHARS ? chars.join('') : `${chars.slice(0, REASON_CHARS).join('')}…`;
+}
+
+/** 탭 제목: 탭이 가려진 사이 끝난 작업 수를 앞에 붙인다(`(2) 현황 · …`). */
+export function titleWithUnseen(title: string, unseen: number): string {
+  return unseen > 0 ? `(${unseen}) ${title}` : title;
+}
+
+/** 위 막대에 적을 「지금 도는 작업」: 종류와 제목. 여럿이면 가장 먼저 시작한 것. 없으면 null. */
+export function runningText(jobs: readonly JobView[]): { readonly label: string; readonly title: string } | null {
+  const running = jobs.filter((j) => j.status === 'RUNNING').sort((a, b) => (a.startedAt ?? a.createdAt) - (b.startedAt ?? b.createdAt) || a.id - b.id)[0];
+  if (running === undefined) {
+    return null;
+  }
+  const label = JOB_KIND_LABELS[running.kind];
+  return { label, title: stripKind(running.title, label) };
+}
