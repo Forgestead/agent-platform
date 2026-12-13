@@ -6,7 +6,7 @@ import { log } from '@forgestead/agent-core/log.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { and, desc, eq } from 'drizzle-orm';
 
-import { TARGET_MAX_SEC, TARGET_MIN_SEC } from '../api/limits.ts';
+import { PROJECT_NAME_MAX_CHARS, TARGET_MAX_SEC, TARGET_MIN_SEC } from '../api/limits.ts';
 import { CATEGORIES, CATEGORY_LABELS, type Category, type JobKind, type ProjectSettings, STAGES } from '../api/stage-data.ts';
 import type { ProjectSummary } from '../api/types.ts';
 import { PROJECTS_DIR } from '../config/config.ts';
@@ -20,8 +20,6 @@ import { readSnapshot } from '../stage/snapshot.ts';
 
 /** 프로젝트 폴더 안의 세 폴더(설계 6.1). */
 export const PROJECT_FOLDERS = ['materials', 'briefs', 'outputs'] as const;
-
-export const NAME_MAX = 80;
 
 const FOLDER = new RegExp(`^${PROJECTS_DIR}/\\d+$`);
 
@@ -216,8 +214,8 @@ function cleanName(name: string): string {
   if (clean === '') {
     throw new InputError('프로젝트 이름을 넣으세요.');
   }
-  if ([...clean].length > NAME_MAX) {
-    throw new InputError(`프로젝트 이름은 ${NAME_MAX}자까지입니다.`);
+  if ([...clean].length > PROJECT_NAME_MAX_CHARS) {
+    throw new InputError(`프로젝트 이름은 ${PROJECT_NAME_MAX_CHARS}자까지입니다.`);
   }
   return clean;
 }

@@ -1,3 +1,4 @@
+import { PROJECT_NAME_MAX_CHARS } from '@api/limits.ts';
 import { type ProjectScreen, screenPath } from '@api/screens.ts';
 import { JOB_KIND_LABELS, PROJECT_STAGE_LABELS, STAGES, STAGE_LABELS, type ProjectStage } from '@api/stage-data.ts';
 import type { ProjectSummary } from '@api/types.ts';
@@ -116,7 +117,7 @@ function ProjectCard({ p }: { readonly p: ProjectSummary }) {
             className="in"
             value={name}
             autoFocus
-            maxLength={80}
+            maxLength={PROJECT_NAME_MAX_CHARS}
             onChange={(e) => setName(e.target.value)}
             onBlur={rename}
             onKeyDown={(e) => {

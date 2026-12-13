@@ -1,4 +1,4 @@
-import { TARGET_MAX_SEC, TARGET_MIN_SEC, TARGET_PRESET_MINUTES, TARGET_TOLERANCE_PERCENT } from '@api/limits.ts';
+import { PROJECT_NAME_MAX_CHARS, TARGET_MAX_SEC, TARGET_MIN_SEC, TARGET_PRESET_MINUTES, TARGET_TOLERANCE_PERCENT } from '@api/limits.ts';
 import { CATEGORIES, CATEGORY_HINTS, type Category } from '@api/stage-data.ts';
 import type { ProjectSummary } from '@api/types.ts';
 import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -29,7 +29,6 @@ export const projectDialog = {
   edit: (project: ProjectSummary): void => set({ mode: 'edit', project }),
 };
 
-const NAME_MAX = 80;
 const CATEGORY_OPTIONS: readonly (Category | null)[] = [...CATEGORIES, null];
 const TARGET_OPTIONS: readonly TargetChoice[] = ['auto', ...TARGET_PRESET_MINUTES, 'custom'];
 const NO_CATEGORY_HINT = '분류 지침 없이 설명과 자료만 보고 짭니다.';
@@ -123,7 +122,7 @@ function ProjectForm({ ask, onDone }: { readonly ask: Ask; readonly onDone: () =
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="새 영상 이름 (예: 신제품 소개 3분 영상)"
-          maxLength={NAME_MAX}
+          maxLength={PROJECT_NAME_MAX_CHARS}
           autoFocus
           required
         />

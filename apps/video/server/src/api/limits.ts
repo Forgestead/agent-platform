@@ -20,6 +20,9 @@ export const MATERIAL_MAX_BYTES = REQUEST_BODY_MAX_BYTES - MULTIPART_MARGIN_BYTE
 /** 설명 파일 하나의 최대 크기(1MB). */
 export const BRIEF_MAX_BYTES = 1024 * 1024;
 
+/** 프로젝트 이름의 최대 글자 수(코드 포인트). 서버 검사와 화면 입력 칸(새 프로젝트 창, 이름 바꾸기)이 함께 쓴다. */
+export const PROJECT_NAME_MAX_CHARS = 80;
+
 /** 자료와 설명에 붙이는 코멘트의 최대 글자 수. 서버 검사와 화면 입력 칸이 함께 쓴다. */
 export const COMMENT_MAX_CHARS = 300;
 
