@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { closeSync, constants, lstatSync, mkdirSync, openSync, readSync, renameSync, rmSync, type Stats, writeSync } from 'node:fs';
+import { closeSync, constants, fchmodSync, lstatSync, mkdirSync, openSync, readSync, renameSync, rmSync, type Stats, writeSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
@@ -87,7 +87,8 @@ export function writeInside(root: string, rel: string, data: string | Uint8Array
   }
   const temp = join(dir, `.${name}.${randomBytes(6).toString('hex')}.tmp`);
   try {
-    writeNew(temp, data);
+    // 있던 파일의 권한을 임시 파일에 옮긴다(갈아 끼워도 0600 이 0644 로 풀리지 않게)
+    writeNew(temp, data, st === null ? null : st.mode & 0o7777);
     renameSync(temp, file);
   } catch (e) {
     rmSync(temp, { force: true });
@@ -96,10 +97,17 @@ export function writeInside(root: string, rel: string, data: string | Uint8Array
   return file;
 }
 
-/** 없는 파일을 새로 만들어 쓴다(있거나 링크면 실패: `O_EXCL`). */
-function writeNew(file: string, data: string | Uint8Array): void {
-  const fd = openSync(file, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | NOFOLLOW, 0o644);
+/**
+ * 없는 파일을 새로 만들어 쓴다(있거나 링크면 실패: `O_EXCL`).
+ *
+ * @param mode 줄 권한(null 이면 0644 에 umask). 주면 umask 와 상관없이 그대로 맞춘다.
+ */
+function writeNew(file: string, data: string | Uint8Array, mode: number | null = null): void {
+  const fd = openSync(file, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | NOFOLLOW, mode ?? 0o644);
   try {
+    if (mode !== null) {
+      fchmodSync(fd, mode);
+    }
     const bytes = typeof data === 'string' ? Buffer.from(data, 'utf8') : data;
     let at = 0;
     while (at < bytes.length) {

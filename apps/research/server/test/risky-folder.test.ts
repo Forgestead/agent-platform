@@ -49,6 +49,20 @@ test('홈이 시스템 폴더 자리(/root)에 있어도 홈 아래 연구 폴�
   expect(riskyFolderReason('/root/연구', { home: HOME, windows: false })).toContain('시스템 폴더');
 });
 
+test('홈이 파일 시스템 맨 위(/, C:\\)면 「홈 아래는 허용」 지름길을 쓰지 않는다', () => {
+  const posix = (path: string) => riskyFolderReason(path, { home: '/', windows: false });
+  expect(posix('/etc')).toContain('시스템 폴더');
+  expect(posix('/usr/local/x')).toContain('시스템 폴더');
+  expect(posix('/Users')).not.toBeNull();
+  expect(posix('/tmp')).not.toBeNull();
+  expect(posix('/')).toContain('맨 위');
+  expect(posix('/srv/research/vit')).toBeNull();
+  const win = (path: string) => riskyFolderReason(path, { home: 'C:\\', windows: true });
+  expect(win('C:\\Windows\\System32')).toContain('시스템 폴더');
+  expect(win('C:\\Program Files\\Tool')).toContain('시스템 폴더');
+  expect(win('C:\\research')).toBeNull();
+});
+
 test('Windows: 드라이브 맨 위, 홈, Windows 와 Program Files 는 위험한 폴더다', () => {
   const win = (path: string) => riskyFolderReason(path, { home: 'C:\\Users\\kim', windows: true });
   expect(win('C:\\')).toContain('맨 위');

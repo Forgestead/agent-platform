@@ -65,8 +65,10 @@ export function riskyFolderReason(path: string, options: RiskyOptions = { home: 
   if (inside(target, home)) {
     return `홈 폴더를 품은 폴더(${path})는 등록하지 않습니다. 홈 아래 연구 폴더를 고르세요.`;
   }
-  // 내 홈 아래는 홈의 설정 폴더만 본다: 홈이 시스템 폴더 자리(Linux root 의 `/root`)에 있어도 그 아래 연구 폴더는 된다
-  if (inside(home, target)) {
+  // 내 홈 아래는 홈의 설정 폴더만 본다: 홈이 시스템 폴더 자리(Linux root 의 `/root`)에 있어도 그 아래 연구 폴더는 된다.
+  // 홈이 파일 시스템 맨 위(`/`, `C:\`)면 모든 경로가 「홈 아래」라 이 지름길을 쓰지 않는다
+  const homeIsRoot = p.parse(home).root === home;
+  if (!homeIsRoot && inside(home, target)) {
     const parts = p.relative(home, target).split(p.sep);
     const first = parts[0] ?? '';
     if (first.startsWith('.') || HOME_SETTINGS.includes(first.toLowerCase())) {
