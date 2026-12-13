@@ -209,6 +209,7 @@ export class Handlers {
         model: this.#deps.model,
         effort: this.#deps.effort,
         allowedDomains: project.allowedDomains ?? DEFAULT_ALLOWED_DOMAINS,
+        shellReads: project.shellReadPaths ?? [],
         signal: ctx.signal,
         onActivity: ctx.emit,
       };

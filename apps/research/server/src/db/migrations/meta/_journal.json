@@ -15,6 +15,13 @@
       "when": 1797127526125,
       "tag": "0001_chat_epoch",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797139703032,
+      "tag": "0002_shell_read_paths",
+      "breakpoints": true
     }
   ]
 }

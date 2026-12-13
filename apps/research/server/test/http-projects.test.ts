@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 import type { ErrorBody, OverviewView, ProjectView, ResearchMdView, SystemView, TodoView } from '../src/api/views.ts';
@@ -54,6 +55,21 @@ test('이름과 허용 도메인 고치기, 잘못된 도메인 거부, 등록 �
   await rig.json('DELETE', `/api/projects/${p.id}`, undefined, 200);
   expect(await rig.json<unknown[]>('GET', '/api/projects')).toEqual([]);
   expect((await rig.call('GET', `/api/projects/${p.id}/overview`)).status).toBe(404);
+});
+
+test('셸이 더 읽을 홈 경로: 처음엔 비었고, ~/ 꼴로 다듬어 저장, 비밀 자리와 겹치거나 홈 밖이면 400', async () => {
+  const p = await rig.project();
+  const [fresh] = await rig.json<ProjectView[]>('GET', '/api/projects');
+  expect(fresh?.shellReadPaths).toEqual([]);
+  const saved = await rig.json<ProjectView>('PATCH', `/api/projects/${p.id}`, { shellReadPaths: ['~/datasets/', `${homedir()}/models`, '~/datasets'] }, 200);
+  expect(saved.shellReadPaths).toEqual(['~/datasets', '~/models']);
+  for (const bad of [['~/.ssh'], ['~/.config'], ['/opt/data'], ['~/'], 'x']) {
+    expect((await rig.call('PATCH', `/api/projects/${p.id}`, { shellReadPaths: bad })).status, JSON.stringify(bad)).toBe(400);
+  }
+  // 거부되면 앞 값이 그대로
+  const [listed] = await rig.json<ProjectView[]>('GET', '/api/projects');
+  expect(listed?.shellReadPaths).toEqual(['~/datasets', '~/models']);
+  expect((await rig.json<ProjectView>('PATCH', `/api/projects/${p.id}`, { shellReadPaths: [] }, 200)).shellReadPaths).toEqual([]);
 });
 
 test('RESEARCH.md 보기와 고치기: 질문 한 줄을 다시 뽑는다', async () => {

@@ -97,7 +97,8 @@ export const api = {
     list: () => get<ProjectView[]>('/api/projects'),
     create: (path: string, name: string | null, overview: boolean) =>
       post<{ project: ProjectView; job: JobView | null }>('/api/projects', { path, ...(name ? { name } : {}), overview }),
-    update: (id: number, patch: { name?: string; allowedDomains?: readonly string[] }) => call<ProjectView>('PATCH', `/api/projects/${id}`, patch),
+    update: (id: number, patch: { name?: string; allowedDomains?: readonly string[]; shellReadPaths?: readonly string[] }) =>
+      call<ProjectView>('PATCH', `/api/projects/${id}`, patch),
     remove: (id: number) => call<{ ok: boolean }>('DELETE', `/api/projects/${id}`),
     overview: (id: number, signal?: AbortSignal) => get<OverviewView>(`/api/projects/${id}/overview`, signal),
     researchMd: (id: number) => get<ResearchMdView>(`/api/projects/${id}/research-md`),

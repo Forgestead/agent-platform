@@ -23,6 +23,8 @@ const plan = { title: 'Squares', hypothesis: 'h', steps: ['s'], commands: ['pyth
 
 test('9종을 접수하면 표의 요청(작업 폴더, 허용 목록, 권한, 모델, 덧붙임)으로 실행기를 부른다', async () => {
   const p = f.project('연구');
+  // 프로젝트 설정의 셸 읽기 경로는 샌드박스 작업의 allowRead 끝에 붙는다
+  rig.s.projects.setShellReadPaths(p.id, ['~/datasets']);
   const ref = rig.s.references.addPdf(p.id, 'paper.pdf', tinyPdf(['x']));
   rig.respond(
     () => ({ text: 'overview' }),
@@ -112,7 +114,7 @@ test('9종을 접수하면 표의 요청(작업 폴더, 허용 목록, 권한, �
     const runTemp = rig.requests[i]?.extraEnv?.CLAUDE_CODE_TMPDIR ?? '';
     expect(runTemp).toMatch(/\/tmp\/ra-[^/]+$/);
     expect(existsSync(runTemp)).toBe(false);
-    expect(rig.requests[i]?.sandbox?.filesystem?.allowRead).toEqual([p.root, ...SHELL_HOME_READS]);
+    expect(rig.requests[i]?.sandbox?.filesystem?.allowRead).toEqual([p.root, ...SHELL_HOME_READS, '~/datasets']);
   }
   expect(rig.requests.filter((r) => r.extraEnv !== undefined).length).toBe(2);
   expect(rig.requests[8]?.prompt).toContain('연구 현황을 정리하라');

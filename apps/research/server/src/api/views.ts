@@ -45,6 +45,8 @@ export interface ProjectView {
   readonly positioning: Positioning | null;
   readonly missing: boolean;
   readonly allowedDomains: readonly string[];
+  /** 샌드박스 셸이 더 읽을 홈 경로(`~/…`). */
+  readonly shellReadPaths: readonly string[];
   readonly createdAt: number;
 }
 
