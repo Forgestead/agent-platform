@@ -19,12 +19,18 @@ test('대화: 보내기, 목록(오래된 것부터), 답, 이번에 남긴 기�
     if (n === 1) {
       await tools.call('mcp__research__record_finding', { text: '발견', sourceKind: 'CHAT' });
       await tools.call('mcp__research__add_todo', { text: '할 일' });
+      // 실행기가 내는 꼴의 편집 이벤트: 성공한 것만 「고친 파일」에 들고, 거부(⚠ 결과)는 빠진다
+      const edit = (id: string, path: string) =>
+        req.onActivity?.('TOOL', `Edit ${path}`, JSON.stringify({ toolUseId: id, name: 'Edit', input: { file_path: `${req.cwd}/${path}` } }), { toolUseId: id });
+      edit('e1', 'notes/idea.md');
+      edit('e2', 'references/paper.pdf');
+      req.onActivity?.('TOOL_RESULT', '⚠ 거부', null, { toolUseId: 'e2' });
     }
     return { text: `답 ${n}`, sessionId: req.resumeSessionId ?? `S${n}` };
   });
   expect((await rig.call('POST', `/api/projects/${p.id}/chat`, { message: '' })).status).toBe(400);
   const first = await rig.json<ChatTurn>('POST', `/api/projects/${p.id}/chat`, { message: '첫 질문' }, 202);
-  expect(first).toMatchObject({ message: '첫 질문', answer: null, records: {} });
+  expect(first).toMatchObject({ message: '첫 질문', answer: null, records: {}, files: [] });
   await rig.idle();
   await rig.json('POST', `/api/projects/${p.id}/chat`, { message: '둘째' }, 202);
   await rig.idle();
@@ -38,7 +44,9 @@ test('대화: 보내기, 목록(오래된 것부터), 답, 이번에 남긴 기�
     ['새 대화', 'DONE', '답 3', 'S3'],
   ]);
   expect(turns[0]?.records).toEqual({ record_finding: 1, add_todo: 1 });
+  expect(turns[0]?.files).toEqual(['notes/idea.md']);
   expect(turns[1]?.records).toEqual({});
+  expect(turns[1]?.files).toEqual([]);
 });
 
 test('작업 줄: 도는 것과 줄 선 것, 활동(상세 포함), 중단, 실패 이유', async () => {

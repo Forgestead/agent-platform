@@ -265,6 +265,8 @@ export interface ChatTurn {
   readonly createdAt: number;
   readonly finishedAt: number | null;
   readonly records: Readonly<Record<string, number>>;
+  /** 이 대화가 고친 파일(프로젝트 폴더 기준 상대 경로, 처음 고친 차례). 거부되거나 실패한 편집은 빠진다. */
+  readonly files: readonly string[];
   /** 이 답을 낸 세션(바뀌면 화면이 「새 대화」 구분선을 긋는다). */
   readonly sessionId: string | null;
 }

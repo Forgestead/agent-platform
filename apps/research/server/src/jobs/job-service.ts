@@ -11,7 +11,7 @@ import type { ReferenceRow } from '../db/schema.ts';
 import { ConflictError, NotFoundError } from '../errors.ts';
 import type { ToolServices } from '../tools/research-tools.ts';
 import { Handlers, type JobInputs, type RunFn } from './handlers.ts';
-import { recordCounts } from './job-records.ts';
+import { editedFiles, recordCounts } from './job-records.ts';
 
 export interface JobServiceDeps {
   readonly run: RunFn;
@@ -188,6 +188,12 @@ export class JobService {
   /** 그 작업이 남긴 기록 수(도구 이름 -> 성공한 호출 수). 대화의 「이번에 남긴 기록」 칩. */
   records(jobId: number): Record<string, number> {
     return recordCounts(this.store.events(jobId, { limit: 2000 }));
+  }
+
+  /** 기록 수와 고친 파일(작업 폴더 `root` 기준 상대 경로)을 이벤트를 한 번 읽어 함께. 대화 한 번의 「이번에 남긴 기록」. */
+  outcome(jobId: number, root: string): { readonly records: Record<string, number>; readonly files: string[] } {
+    const events = this.store.events(jobId, { limit: 2000 });
+    return { records: recordCounts(events), files: editedFiles(events, root) };
   }
 
   #submit<K extends JobKind>(kind: K, projectId: number, title: string, input: JobInputs[K]): Job {

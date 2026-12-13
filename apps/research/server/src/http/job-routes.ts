@@ -44,18 +44,19 @@ export function jobRoutes(app: Hono, s: AppServices): void {
   /** 대화: 오래된 것부터. */
   app.get('/api/projects/:id/chat', (c) => {
     const id = pathId(c.req.param('id'));
-    s.projects.get(id);
+    const { root } = s.projects.get(id);
     return c.json(
       s.jobs
         .list(id, { kinds: ['CHAT'], limit: CHAT_TURNS })
         .reverse()
-        .map((j) => chatTurn(s, j)),
+        .map((j) => chatTurn(s, j, root)),
     );
   });
 
   app.post('/api/projects/:id/chat', async (c) => {
     const id = pathId(c.req.param('id'));
-    return c.json(chatTurn(s, s.jobs.chat(id, text(await jsonBody(c), 'message'))), 202);
+    const job = s.jobs.chat(id, text(await jsonBody(c), 'message'));
+    return c.json(chatTurn(s, job, s.projects.get(id).root), 202);
   });
 
   /** 새 대화: 다음 글부터 새 세션. */
@@ -65,9 +66,11 @@ export function jobRoutes(app: Hono, s: AppServices): void {
   });
 }
 
-function chatTurn(s: AppServices, job: Job): ChatTurn {
+/** 대화 한 번. `root` 는 프로젝트 폴더(고친 파일을 그 기준 상대 경로로 보인다). */
+function chatTurn(s: AppServices, job: Job, root: string): ChatTurn {
   const input = job.input as { message?: unknown };
   const result = job.result as { text?: unknown; sessionId?: unknown } | null;
+  const outcome = job.status === 'QUEUED' ? { records: {}, files: [] } : s.jobs.outcome(job.id, root);
   return {
     jobId: job.id,
     message: typeof input.message === 'string' ? input.message : '',
@@ -76,7 +79,8 @@ function chatTurn(s: AppServices, job: Job): ChatTurn {
     error: job.error,
     createdAt: job.createdAt.getTime(),
     finishedAt: job.finishedAt === null ? null : job.finishedAt.getTime(),
-    records: job.status === 'QUEUED' ? {} : s.jobs.records(job.id),
+    records: outcome.records,
+    files: outcome.files,
     sessionId: typeof result?.sessionId === 'string' ? result.sessionId : null,
   };
 }
