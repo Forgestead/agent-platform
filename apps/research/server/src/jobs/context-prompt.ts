@@ -1,3 +1,4 @@
+import { stripMarkdown } from '../api/plain-text.ts';
 import { type MetricValue, type Positioning, STAGE_LABELS } from '../api/research.ts';
 import type { ExperimentRow, FindingRow, ProjectRow, ReferenceRow, TodoRow } from '../db/schema.ts';
 import { experimentDir } from '../experiment/plan-md.ts';
@@ -86,7 +87,7 @@ function experimentLines(e: ExperimentRow): string[] {
     const rest = metrics.length - MAX_METRICS;
     out.push(`  - 지표: ${metrics.slice(0, MAX_METRICS).map(metricText).join(', ')}${rest > 0 ? ` (그 밖 ${rest}개)` : ''}`);
   }
-  const conclusion = clip(e.conclusion ?? '', CONCLUSION_CHARS);
+  const conclusion = clip(stripMarkdown(e.conclusion ?? ''), CONCLUSION_CHARS);
   if (conclusion !== '') {
     out.push(`  - 결론: ${conclusion}`);
   }

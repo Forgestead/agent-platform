@@ -11,6 +11,12 @@ test('이어서 새 실험: 「실험 NNN 「제목」에 이어: 결론」을 �
   expect(continueIdea({ no: 12, title: 'LR sweep', conclusion: '  ' })).toBe('실험 012 「LR sweep」에 이어: ');
 });
 
+test('결론의 마크다운 기호(줄 앞 #, -, > 와 **)는 떼고 채운다(문맥 프롬프트와 같은 함수)', () => {
+  expect(continueIdea({ no: 1, title: 'Base', conclusion: '## 결론\n- 가설대로 **과적합**이 줄었다\n> 다음은 배치 32' })).toBe(
+    '실험 001 「Base」에 이어: 결론 가설대로 과적합이 줄었다 다음은 배치 32',
+  );
+});
+
 test('긴 결론은 앞 600자만 싣는다(주소에 실리는 글)', () => {
   const idea = continueIdea({ no: 1, title: 'T', conclusion: '가'.repeat(2000) });
   const body = idea.slice('실험 001 「T」에 이어: '.length);
