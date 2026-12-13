@@ -30,3 +30,12 @@ export function removeRunTempDir(dir: string): void {
     log.warn(`실행의 임시 폴더를 지우지 못했습니다: ${dir} (${e instanceof Error ? e.message : String(e)})`);
   }
 }
+
+/**
+ * Claude Code 의 공용 사용자별 임시 폴더(`/tmp/claude-<uid>`, macOS 의 실제 경로 `/private/tmp/claude-<uid>` 도). 이 PC 의
+ * 다른 Claude Code 세션 파일이 있어, 실험 셸이 읽지 못하게 샌드박스 `denyRead` 에 넣는다(`kinds.ts`). 실행의 임시 폴더
+ * (`/tmp/ra-XXXXXX`)와 겹치지 않는다. uid 가 없는 OS(Windows)에서는 비운다(그곳에서는 실험을 돌리지 않는다).
+ */
+export function sharedClaudeTempDirs(uid: number | null = process.getuid?.() ?? null): string[] {
+  return uid === null ? [] : [`/tmp/claude-${uid}`, `/private/tmp/claude-${uid}`];
+}

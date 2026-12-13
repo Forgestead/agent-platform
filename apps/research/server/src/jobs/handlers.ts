@@ -184,21 +184,19 @@ export class Handlers {
     // 샌드박스 실행은 그 실행에만 쓰는 임시 폴더를 준다(run-temp.ts)
     const tempDir = KINDS[kind].sandbox ? makeRunTempDir() : null;
     try {
-      const run = await this.#deps.run(
-        requestFor(kind, {
-          cwd: project.root,
-          prompt,
-          appendSystemPrompt,
-          server,
-          resumeSessionId: session,
-          model: this.#deps.model,
-          effort: this.#deps.effort,
-          allowedDomains: project.allowedDomains ?? DEFAULT_ALLOWED_DOMAINS,
-          tempDir,
-          signal: ctx.signal,
-          onActivity: ctx.emit,
-        }),
-      );
+      const args = {
+        cwd: project.root,
+        prompt,
+        appendSystemPrompt,
+        server,
+        resumeSessionId: session,
+        model: this.#deps.model,
+        effort: this.#deps.effort,
+        allowedDomains: project.allowedDomains ?? DEFAULT_ALLOWED_DOMAINS,
+        signal: ctx.signal,
+        onActivity: ctx.emit,
+      };
+      const run = await this.#deps.run(requestFor(kind, tempDir === null ? args : { ...args, tempDir }));
       ctx.noteRun(run);
       return { text: run.text, sessionId: run.sessionId, model: run.model };
     } finally {

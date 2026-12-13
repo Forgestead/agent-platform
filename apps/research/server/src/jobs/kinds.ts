@@ -1,12 +1,12 @@
 import type { McpSdkServerConfigWithInstance } from '@anthropic-ai/claude-agent-sdk';
+import { HOME_SECRET_PATHS, inWorkDir } from '@forgestead/agent-core/claude/path-rules.ts';
 import type { ClaudeRunRequest } from '@forgestead/agent-core/claude/runner.ts';
-import { SECRET_READS } from '@forgestead/agent-core/claude/denied-tools.ts';
 import type { Listener } from '@forgestead/agent-core/claude/types.ts';
 
 import type { JobKind } from '../api/research.ts';
 import { RESEARCH_MD } from '../project/research-md.ts';
 import { RESEARCH_SERVER, type ResearchToolName, toolId } from '../tools/research-tools.ts';
-import { CLAUDE_TMPDIR_ENV } from './run-temp.ts';
+import { CLAUDE_TMPDIR_ENV, sharedClaudeTempDirs } from './run-temp.ts';
 
 /**
  * 작업 종류 표(설계 5.3). 이 표가 실행기에 넘기는 도구, 권한, 상한, 세션 규칙의 유일한 자리다.
@@ -32,14 +32,21 @@ const MINUTE = 60_000;
 export const IDLE_TIMEOUT_MS = 10 * MINUTE;
 
 /**
- * 작업 폴더(프로젝트 폴더) 안만 가리키는 경로 규칙. 도구 이름만 허용하면 `dontAsk` 에서도 폴더 밖이 읽히고(웹 도구로 내보낼 수
- * 있다) `acceptEdits` 의 편집이 폴더 밖에 써진다. `./**` 는 작업 폴더 기준이다(smoke 의 경로 규칙 단계에서 실측, README).
+ * 작업 폴더(프로젝트 폴더) 안만 가리키는 파일 도구 규칙(core `inWorkDir`, `Read(./**)` 꼴). 도구 이름만 허용하면 `dontAsk`
+ * 에서도 폴더 밖이 읽히고(웹 도구로 내보낼 수 있다) `acceptEdits` 의 편집이 폴더 밖에 써진다(smoke 의 경로 규칙 단계, README).
  */
-export const INSIDE = './**';
-export const READ = [`Read(${INSIDE})`, `Grep(${INSIDE})`, `Glob(${INSIDE})`] as const;
+export const READ: readonly string[] = inWorkDir('Read', 'Grep', 'Glob');
 const WEB = ['WebSearch', 'WebFetch'] as const;
-export const EDIT = [`Edit(${INSIDE})`, `Write(${INSIDE})`] as const;
+export const EDIT: readonly string[] = inWorkDir('Edit', 'Write');
 const SHELL = ['Bash'] as const;
+
+/** 샌드박스에서 도는 작업 종류. 이 종류의 요청은 그 실행만의 임시 폴더(`tempDir`)를 꼭 받는다(`RequestArgsFor`). */
+export const SANDBOX_KINDS = ['EXP_RUN'] as const satisfies readonly JobKind[];
+export type SandboxKind = (typeof SANDBOX_KINDS)[number];
+
+function isSandboxKind(kind: JobKind): kind is SandboxKind {
+  return (SANDBOX_KINDS as readonly JobKind[]).includes(kind);
+}
 
 /** 대화가 쓰는 기록 도구: 표의 위 줄들에 나온 기록 도구 전부 + 실험 제안. */
 const CHAT_TOOLS: readonly ResearchToolName[] = [
@@ -62,15 +69,30 @@ export const KINDS: Readonly<Record<JobKind, KindSpec>> = {
   EXP_PLAN: spec('EXP_PLAN', READ, ['propose_experiment'], { session: 'experiment' }),
   EXP_RUN: spec('EXP_RUN', [...READ, ...EDIT, ...SHELL], ['record_experiment_result', 'record_finding'], {
     permissionMode: 'acceptEdits',
-    sandbox: true,
     timeoutMs: 120 * MINUTE,
     session: 'experiment',
   }),
   STATUS: spec('STATUS', READ, ['set_stage', 'add_todo', 'record_finding']),
 };
 
-function spec(kind: JobKind, builtins: readonly string[], researchTools: readonly ResearchToolName[], extra: Partial<KindSpec> = {}): KindSpec {
-  return { kind, builtins, researchTools, writesResearchMd: false, permissionMode: 'dontAsk', sandbox: false, timeoutMs: 20 * MINUTE, session: 'new', ...extra };
+/** 표의 한 줄. 샌드박스 여부는 {@link SANDBOX_KINDS} 한 곳에서 정한다. */
+function spec(
+  kind: JobKind,
+  builtins: readonly string[],
+  researchTools: readonly ResearchToolName[],
+  extra: Partial<Omit<KindSpec, 'kind' | 'sandbox'>> = {},
+): KindSpec {
+  return {
+    kind,
+    builtins,
+    researchTools,
+    writesResearchMd: false,
+    permissionMode: 'dontAsk',
+    timeoutMs: 20 * MINUTE,
+    session: 'new',
+    ...extra,
+    sandbox: isSandboxKind(kind),
+  };
 }
 
 /**
@@ -103,20 +125,16 @@ export function disallowedTools(spec: KindSpec): string[] {
 }
 
 /**
- * `EXP_RUN` 셸이 읽지 못하게 할 홈의 비밀 자리(샌드박스 `filesystem.denyRead`). 샌드박스는 기본으로 읽기를 막지 않아,
- * 셸이 `~/.ssh` 같은 것을 프로젝트 폴더로 복사하면 다른 작업(대화, 검색)이 `Read(./**)` 로 읽고 웹 도구로 내보낼 수 있다.
+ * `EXP_RUN` 셸이 읽지 못하게 할 자리(샌드박스 `filesystem.denyRead`). 샌드박스는 기본으로 읽기를 막지 않아, 셸이 비밀이나
+ * 다른 세션의 파일을 프로젝트 폴더로 복사하면 다른 작업(대화, 검색)이 `Read(./**)` 로 읽고 웹 도구로 내보낼 수 있다.
  *
- * core 의 `SECRET_READS`(권한 규칙 `Read(~/.ssh/**)`)와 같은 자리에 `~/.gnupg`, `~/.pypirc` 를 더한다. 경로 꼴은 샌드박스
- * 것이다: `~/` 는 홈 기준, `/` 는 절대 경로(권한 규칙의 `//`, `/` 와 다르다). 쓰기 범위는 작업 폴더와 그 실행만의 임시
- * 폴더다(`run-temp.ts`, `tempDir`).
+ * - 홈의 비밀 자리: core `HOME_SECRET_PATHS`(`~/.ssh`, `~/.config/gh` 등 10곳).
+ * - Claude Code 공용 임시 폴더(`/tmp/claude-<uid>`, `/private/tmp/claude-<uid>`): 다른 세션의 작업 출력, scratchpad 가 있다.
+ *   실험 셸의 `$TMPDIR` 은 그 실행만의 폴더(`/tmp/ra-XXXXXX`, `run-temp.ts`)라 겹치지 않는다.
+ *
+ * 경로 꼴은 샌드박스 것이다: `~/` 는 홈 기준, `/` 는 절대 경로(권한 규칙의 `//`, `/` 와 다르다).
  */
-export const SANDBOX_DENY_READ: readonly string[] = [...new Set([...SECRET_READS.flatMap(sandboxPathOf), '~/.gnupg', '~/.pypirc'])];
-
-/** 권한 규칙 `Read(~/x/**)`, `Read(~/x)` -> 샌드박스 경로 `~/x`. 다른 꼴은 뺀다(시험이 목록을 고정해 바뀌면 알린다). */
-function sandboxPathOf(rule: string): string[] {
-  const m = /^Read\((~\/[^*()]+?)(?:\/\*\*)?\)$/.exec(rule);
-  return m?.[1] === undefined ? [] : [m[1]];
-}
+export const SANDBOX_DENY_READ: readonly string[] = [...HOME_SECRET_PATHS, ...sharedClaudeTempDirs()];
 
 export interface RequestArgs {
   readonly cwd: string;
@@ -129,15 +147,24 @@ export interface RequestArgs {
   readonly effort?: string | null;
   /** `EXP_RUN` 샌드박스의 허용 도메인. */
   readonly allowedDomains: readonly string[];
-  /** 샌드박스 실행에만 쓰는 임시 폴더(`run-temp.ts`). 주면 `CLAUDE_CODE_TMPDIR` 로 넘긴다. 샌드박스 없는 작업은 무시. */
-  readonly tempDir?: string | null;
   readonly signal?: AbortSignal;
   readonly onActivity?: Listener;
 }
 
-/** 작업 종류와 인자로 실행기 요청을 만든다. */
-export function requestFor(kind: JobKind, args: RequestArgs): ClaudeRunRequest {
+/**
+ * 종류별 인자. 샌드박스 종류는 그 실행만의 임시 폴더(`run-temp.ts` 의 `makeRunTempDir`)를 `tempDir` 로 꼭 받아
+ * `CLAUDE_CODE_TMPDIR` 로 넘긴다. 다른 종류는 받지 않는다. 종류가 합집합(`JobKind`)이면 타입이 가리지 못하므로
+ * `requestFor` 가 실행 때 한 번 더 본다.
+ */
+export type RequestArgsFor<K extends JobKind> = RequestArgs & (K extends SandboxKind ? { readonly tempDir: string } : { readonly tempDir?: null });
+
+/** 작업 종류와 인자로 실행기 요청을 만든다. 샌드박스 종류에 `tempDir` 가 없으면 던진다. */
+export function requestFor<K extends JobKind>(kind: K, args: RequestArgsFor<K>): ClaudeRunRequest {
   const s = KINDS[kind];
+  const tempDir = (args as RequestArgs & { readonly tempDir?: string | null }).tempDir ?? null;
+  if (s.sandbox && tempDir === null) {
+    throw new TypeError(`${kind} 는 샌드박스에서 돌아 그 실행만의 임시 폴더(tempDir)가 필요합니다.`);
+  }
   return {
     cwd: args.cwd,
     prompt: args.prompt,
@@ -161,7 +188,7 @@ export function requestFor(kind: JobKind, args: RequestArgs): ClaudeRunRequest {
       : null,
     timeoutMs: s.timeoutMs,
     idleTimeoutMs: IDLE_TIMEOUT_MS,
-    ...(s.sandbox && args.tempDir != null ? { extraEnv: { [CLAUDE_TMPDIR_ENV]: args.tempDir } } : {}),
+    ...(s.sandbox && tempDir !== null ? { extraEnv: { [CLAUDE_TMPDIR_ENV]: tempDir } } : {}),
     ...(args.signal === undefined ? {} : { signal: args.signal }),
     ...(args.onActivity === undefined ? {} : { onActivity: args.onActivity }),
   };
