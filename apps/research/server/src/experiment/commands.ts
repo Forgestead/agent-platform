@@ -12,6 +12,11 @@ export interface CommandRun {
   readonly durationMs: number | null;
   /** 결과가 오류였는가. 아직 결과가 없으면 null. */
   readonly ok: boolean | null;
+  /**
+   * 종료 코드: 오류 아닌 결과는 0, 오류 결과는 본문 머리 `Exit code N` 의 N. 아직 결과가 없거나 명령이 돌지 않고
+   * 거부됐으면(권한) null.
+   */
+  readonly exitCode: number | null;
   /** 출력의 끝 20줄. */
   readonly outputTail: string;
   /** 출력이 20줄보다 길었다. */
@@ -62,11 +67,23 @@ export function commandTimeline(events: readonly JobEventRow[]): CommandRun[] {
       startedAt: e.at.getTime(),
       durationMs: result === undefined ? null : Math.max(0, result.at.getTime() - e.at.getTime()),
       ok: result === undefined ? null : !result.message.startsWith('⚠'),
+      exitCode: exitCodeOf(result),
       outputTail: tail,
       moreLines: more,
     });
   }
   return out;
+}
+
+function exitCodeOf(result: JobEventRow | undefined): number | null {
+  if (result === undefined) {
+    return null;
+  }
+  if (!result.message.startsWith('⚠')) {
+    return 0;
+  }
+  const m = /^Exit code (\d+)/.exec(result.detail ?? '');
+  return m === null ? null : Number(m[1]);
 }
 
 function parse(detail: string): ToolDetail | null {

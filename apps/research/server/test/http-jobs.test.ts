@@ -26,12 +26,19 @@ test('대화: 보내기, 목록(오래된 것부터), 답, 이번에 남긴 기�
       edit('e1', 'notes/idea.md');
       edit('e2', 'references/paper.pdf');
       req.onActivity?.('TOOL_RESULT', '⚠ 거부', null, { toolUseId: 'e2' });
+      // 명령: 성공(0), 실패(Exit code 3)
+      const bash = (id: string, command: string) =>
+        req.onActivity?.('TOOL', `Bash ${command}`, JSON.stringify({ toolUseId: id, name: 'Bash', input: { command } }), { toolUseId: id });
+      bash('b1', 'python3 -c "print(42)"');
+      req.onActivity?.('TOOL_RESULT', '↳ 42', '42\n', { toolUseId: 'b1' });
+      bash('b2', 'pytest -q');
+      req.onActivity?.('TOOL_RESULT', '⚠ Bash 오류: Exit code 3', 'Exit code 3\nerror', { toolUseId: 'b2' });
     }
     return { text: `답 ${n}`, sessionId: req.resumeSessionId ?? `S${n}` };
   });
   expect((await rig.call('POST', `/api/projects/${p.id}/chat`, { message: '' })).status).toBe(400);
   const first = await rig.json<ChatTurn>('POST', `/api/projects/${p.id}/chat`, { message: '첫 질문' }, 202);
-  expect(first).toMatchObject({ message: '첫 질문', answer: null, records: {}, files: [] });
+  expect(first).toMatchObject({ message: '첫 질문', answer: null, records: {}, files: [], commands: [] });
   await rig.idle();
   await rig.json('POST', `/api/projects/${p.id}/chat`, { message: '둘째' }, 202);
   await rig.idle();
@@ -46,8 +53,13 @@ test('대화: 보내기, 목록(오래된 것부터), 답, 이번에 남긴 기�
   ]);
   expect(turns[0]?.records).toEqual({ record_finding: 1, add_todo: 1 });
   expect(turns[0]?.files).toEqual(['notes/idea.md']);
+  expect(turns[0]?.commands).toEqual([
+    { command: 'python3 -c "print(42)"', ok: true, exitCode: 0 },
+    { command: 'pytest -q', ok: false, exitCode: 3 },
+  ]);
   expect(turns[1]?.records).toEqual({});
   expect(turns[1]?.files).toEqual([]);
+  expect(turns[1]?.commands).toEqual([]);
 });
 
 test('대화 모드: 기본은 「실행」(CHAT_RUN), WEB 은 「웹」(CHAT), 두 모드가 한 목록과 한 세션, 모르는 모드는 400', async () => {

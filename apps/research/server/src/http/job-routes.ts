@@ -82,7 +82,7 @@ function chatMode(given: string | null): ChatMode {
 function chatTurn(s: AppServices, job: Job, root: string): ChatTurn {
   const input = job.input as { message?: unknown };
   const result = job.result as { text?: unknown; sessionId?: unknown } | null;
-  const outcome = job.status === 'QUEUED' ? { records: {}, files: [] } : s.jobs.outcome(job.id, root);
+  const outcome = job.status === 'QUEUED' ? { records: {}, files: [], commands: [] } : s.jobs.outcome(job.id, root);
   return {
     jobId: job.id,
     mode: job.kind === 'CHAT_RUN' ? 'RUN' : 'WEB',
@@ -94,6 +94,7 @@ function chatTurn(s: AppServices, job: Job, root: string): ChatTurn {
     finishedAt: job.finishedAt === null ? null : job.finishedAt.getTime(),
     records: outcome.records,
     files: outcome.files,
+    commands: outcome.commands,
     sessionId: typeof result?.sessionId === 'string' ? result.sessionId : null,
   };
 }

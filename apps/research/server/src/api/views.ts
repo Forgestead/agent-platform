@@ -231,6 +231,8 @@ export interface CommandView {
   readonly startedAt: number;
   readonly durationMs: number | null;
   readonly ok: boolean | null;
+  /** 종료 코드(오류 아닌 결과는 0). 아직 결과가 없거나 거부됐으면 null. */
+  readonly exitCode: number | null;
   readonly outputTail: string;
   readonly moreLines: number;
 }
@@ -257,6 +259,15 @@ export interface CsvView {
   readonly truncated: boolean;
 }
 
+/** 대화가 돌린 명령 하나. */
+export interface ChatCommand {
+  readonly command: string;
+  /** 결과가 오류였는가. 아직 결과가 없으면(도는 중) null. */
+  readonly ok: boolean | null;
+  /** 종료 코드(오류 아닌 결과는 0). 아직 결과가 없거나 거부됐으면 null. */
+  readonly exitCode: number | null;
+}
+
 export interface ChatTurn {
   readonly jobId: number;
   /** 이 차례의 모드: RUN = 「실행」(`CHAT_RUN`), WEB = 「웹」(`CHAT`). */
@@ -270,6 +281,8 @@ export interface ChatTurn {
   readonly records: Readonly<Record<string, number>>;
   /** 이 대화가 고친 파일(프로젝트 폴더 기준 상대 경로, 처음 고친 차례). 거부되거나 실패한 편집은 빠진다. */
   readonly files: readonly string[];
+  /** 이 대화가 돌린 명령(「실행」 모드), 돌린 차례대로. */
+  readonly commands: readonly ChatCommand[];
   /** 이 답을 낸 세션(바뀌면 화면이 「새 대화」 구분선을 긋는다). */
   readonly sessionId: string | null;
 }

@@ -30,6 +30,27 @@ test('Bash 호출과 결과를 도구 id 로 짝지어 명령, 출력, 걸린 �
   expect(runs[2]).toMatchObject({ ok: null, durationMs: null, outputTail: '' });
 });
 
+test('종료 코드: 오류 아닌 결과는 0, 오류는 본문 머리의 Exit code, 거부(명령이 돌지 않음)와 도는 중은 null', () => {
+  const runs = commandTimeline([
+    tool('a', 'Bash', { command: 'python3 -c "print(1)"' }, 0),
+    ev('TOOL_RESULT', 10, '↳ 1', '1\n', 'a'),
+    tool('b', 'Bash', { command: 'pytest' }, 20),
+    ev('TOOL_RESULT', 30, '⚠ Bash 오류: Exit code 2 | collected 0 items', 'Exit code 2\ncollected 0 items', 'b'),
+    tool('c', 'Bash', { command: 'echo x > ../out.txt' }, 40),
+    ev('TOOL_RESULT', 50, '⚠ Bash 오류: Exit code 1 | operation not permitted', 'Exit code 1\n(eval):1: operation not permitted: ../out.txt', 'c'),
+    tool('d', 'Bash', { command: 'rm -rf /' }, 60),
+    ev('TOOL_RESULT', 70, '⚠ Bash 오류: Permission to use Bash has been denied.', 'Permission to use Bash has been denied.', 'd'),
+    tool('e', 'Bash', { command: 'sleep 100' }, 80),
+  ]);
+  expect(runs.map((r) => [r.command, r.ok, r.exitCode])).toEqual([
+    ['python3 -c "print(1)"', true, 0],
+    ['pytest', false, 2],
+    ['echo x > ../out.txt', false, 1],
+    ['rm -rf /', false, null],
+    ['sleep 100', null, null],
+  ]);
+});
+
 test('출력은 끝 20줄만, 남은 줄 수를 알려 준다', () => {
   const out = Array.from({ length: 35 }, (_, i) => `line ${i + 1}`).join('\n');
   const runs = commandTimeline([tool('a', 'Bash', { command: 'seq' }, 0), ev('TOOL_RESULT', 10, '↳ line 1', `${out}\n\n`, 'a')]);

@@ -6,9 +6,11 @@ import { log } from '@forgestead/agent-core/log.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 
 import { CHAT_MODE_KINDS, CHAT_RUN_WINDOWS_REASON, type ChatMode, JOB_KIND_LABELS, JOB_KINDS, type JobKind } from '../api/research.ts';
+import type { ChatCommand } from '../api/views.ts';
 import type { ResearchDb } from '../db/open.ts';
 import type { ReferenceRow } from '../db/schema.ts';
 import { ConflictError, NotFoundError } from '../errors.ts';
+import { commandTimeline } from '../experiment/commands.ts';
 import type { ToolServices } from '../tools/research-tools.ts';
 import { Handlers, type JobInputs, type RunFn } from './handlers.ts';
 import { editedFiles, recordCounts } from './job-records.ts';
@@ -30,6 +32,13 @@ export const NO_RESULT = '결과 기록(record_experiment_result) 없이 끝났�
  * Claude 작업 접수와 조회. core 작업 줄(동시 1)에 8종 처리기를 붙이고, 끝난 작업에 맞춰 기록 상태를 맞춘다.
  * scope 는 프로젝트 id(글).
  */
+/** 대화 한 번이 남긴 것(「이번에 남긴 기록」의 칩). */
+export interface ChatOutcome {
+  readonly records: Record<string, number>;
+  readonly files: string[];
+  readonly commands: ChatCommand[];
+}
+
 export class JobService {
   readonly store: JobStore;
   readonly events: JobEvents;
@@ -197,10 +206,14 @@ export class JobService {
     return recordCounts(this.store.events(jobId, { limit: 2000 }));
   }
 
-  /** 기록 수와 고친 파일(작업 폴더 `root` 기준 상대 경로)을 이벤트를 한 번 읽어 함께. 대화 한 번의 「이번에 남긴 기록」. */
-  outcome(jobId: number, root: string): { readonly records: Record<string, number>; readonly files: string[] } {
+  /**
+   * 기록 수, 고친 파일(작업 폴더 `root` 기준 상대 경로), 돌린 명령을 이벤트를 한 번 읽어 함께. 대화 한 번의 「이번에 남긴
+   * 기록」.
+   */
+  outcome(jobId: number, root: string): ChatOutcome {
     const events = this.store.events(jobId, { limit: 2000 });
-    return { records: recordCounts(events), files: editedFiles(events, root) };
+    const commands = commandTimeline(events).map((c) => ({ command: c.command, ok: c.ok, exitCode: c.exitCode }));
+    return { records: recordCounts(events), files: editedFiles(events, root), commands };
   }
 
   #submit<K extends JobKind>(kind: K, projectId: number, title: string, input: JobInputs[K]): Job {

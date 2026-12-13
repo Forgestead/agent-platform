@@ -60,7 +60,7 @@ describe('검색 키워드 제안', () => {
 
 describe('대화 구분선', () => {
   const turn = (jobId: number, sessionId: string | null): ChatTurn =>
-    ({ jobId, mode: 'RUN', sessionId, message: '', status: 'DONE', answer: null, error: null, createdAt: 0, finishedAt: null, records: {}, files: [] }) as ChatTurn;
+    ({ jobId, mode: 'RUN', sessionId, message: '', status: 'DONE', answer: null, error: null, createdAt: 0, finishedAt: null, records: {}, files: [], commands: [] }) as ChatTurn;
 
   test('세션이 바뀐 곳에 긋는다', () => {
     expect(dividerFlags([turn(1, 'a'), turn(2, 'a'), turn(3, 'b'), turn(4, null), turn(5, 'b')], null)).toEqual([false, false, true, false, false]);
