@@ -168,8 +168,17 @@ Claude 가 하는 일은 모두 core 작업 줄의 작업입니다. 작업마다
 - **`EXP_RUN` 은 샌드박스에서 돕니다.** SDK `sandbox` 설정으로
   `{ enabled: true, failIfUnavailable: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
   network: { allowedDomains }, filesystem: { denyRead } }` 를 넘깁니다.
-  - 쓰기: 샌드박스의 기본 쓰기 범위가 작업 폴더(= 프로젝트 폴더)와 그 아래라 `filesystem.allowWrite` 는 따로 주지
-    않습니다. 편집 도구는 `Edit(./**)`, `Write(./**)` 규칙과 `acceptEdits` 로 프로젝트 폴더 안에서만 허용됩니다.
+  - 쓰기: 셸이 쓸 수 있는 곳은 프로젝트 폴더와 그 실행만의 임시 폴더뿐입니다. 샌드박스의 기본 쓰기 범위는 작업 폴더와
+    Claude Code 의 사용자별 임시 폴더(`/tmp/claude-<uid>`, 셸의 `$TMPDIR`)입니다. 그런데 그 임시 폴더에는 이 PC 의
+    다른 Claude Code 세션 파일(작업 출력, scratchpad)도 있습니다. 그래서 실행마다 짧은 임시 폴더(`/tmp/ra-XXXXXX`)를
+    만들어 `CLAUDE_CODE_TMPDIR` 로 넘기고, 실행이 끝나면 지웁니다. `filesystem.allowWrite` 는 주지 않습니다. 편집
+    도구는 `Edit(./**)`, `Write(./**)` 규칙과 `acceptEdits` 로 프로젝트 폴더 안에서만 허용됩니다.
+  - 셸 쓰기 실측(smoke `rules`, SDK 0.3.336, Claude Code 2.1.346, haiku, macOS):
+    - 처음에는 `$TMPDIR`(`/tmp/claude-<uid>`)에 써졌습니다.
+    - 지금은 프로젝트 폴더와 `$TMPDIR`(그 실행의 `/tmp/ra-XXXXXX/claude-<uid>`)에만 써집니다. `../`, 밖 절대 경로,
+      `/tmp`, `/tmp/claude-<uid>`, `~/` 는 「operation not permitted」로 막혔습니다.
+    - 공용 임시 폴더를 `filesystem.denyWrite` 로 막는 방법도 재 보았지만 쓰지 않았습니다. Claude Code 가 명령마다 쓰는
+      파일(`cwd-*`)까지 막혀, 모든 명령이 종료 코드 1 로 끝났습니다.
   - 읽기: 샌드박스는 기본으로 읽기를 막지 않습니다. 셸이 홈의 비밀을 프로젝트 폴더로 복사하면 대화나 검색이 읽어
     내보낼 수 있으므로, 홈의 흔한 비밀 자리를 `denyRead` 로 막습니다: `~/.ssh`, `~/.config/gh`, `~/.git-credentials`,
     `~/.netrc`, `~/.aws`, `~/.claude/.credentials.json`, `~/.npmrc`, `~/.docker/config.json`, `~/.gnupg`, `~/.pypirc`
@@ -197,6 +206,9 @@ Claude 가 하는 일은 모두 core 작업 줄의 작업입니다. 작업마다
   프로젝트 파일을 내보낼 수 있습니다. 필요 없는 도메인은 프로젝트 설정에서 지우세요.
 - **샌드박스 밖의 읽기 금지는 목록에 기댑니다.** `denyRead` 목록에 없는 홈의 파일은 셸이 읽을 수 있고, 프로젝트 폴더로
   복사하면 다른 작업이 읽습니다. 목록은 macOS 에서만 실측했습니다(Linux 의 bubblewrap 에서는 재지 않았습니다).
+- **셸 쓰기 범위는 macOS 에서만 실측했습니다.** 실행마다 임시 폴더를 옮기는 것(`CLAUDE_CODE_TMPDIR`)은 Claude Code 가
+  그 변수 아래에 사용자별 임시 폴더를 만드는 동작에 기댑니다. Linux 의 bubblewrap 에서는 재지 않았습니다. Claude Code 를
+  올리면 `bun run research:smoke -- rules` 의 셸 쓰기 결과를 다시 봅니다.
 - **쓰기 확인과 열기 사이의 경쟁.** 서버는 쓰기 전에 경로의 디렉터리마다 `lstat` 으로 링크가 아닌지 보지만, 확인한 뒤
   열기 전에 실험의 셸이 중간 디렉터리를 링크로 바꿔치기하는 경쟁은 막지 못합니다(대상 파일은 `O_NOFOLLOW` 와 이름 바꾸기로
   따르지 않습니다). 실험이 도는 동안 서버가 그 프로젝트에 쓰는 일(노트, bib, `plan.md`)이 겹칠 때만 생깁니다.
@@ -223,7 +235,8 @@ bun run typecheck && bun run test && bun run build
 ```
 
 `research:smoke` 는 임시 폴더에서 작은 PDF 분석(`save_paper_analysis`), `RESEARCH.md` 경로 규칙, 읽기와 편집 경로 규칙
-(폴더 안만), macOS, Linux 에서 작은 실험(계획 -> 승인 -> 실행, `record_experiment_result`)을 확인합니다. 단계를 고르려면
+(폴더 안만)과 실험 셸의 읽기 금지, 쓰기 범위, macOS, Linux 에서 작은 실험(계획 -> 승인 -> 실행,
+`record_experiment_result`)을 확인합니다. 단계를 고르려면
 `bun run research:smoke -- rules` 처럼 이름(`analyze`, `md`, `rules`, `experiment`)을 주고, `--baseline` 을 더하면 옛 규칙
 (도구 이름만)과의 차이도 잽니다.
 

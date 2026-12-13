@@ -168,7 +168,10 @@ core `fakeRunner` 의 `tools.call` 로 부른다.
 
 **요구(5.3):** 표 그대로. 허용 목록은 최소. 셸(`Bash`)은 `EXP_RUN` 만, 나머지는 `disallowedTools` 에 `Bash` 를 더한다.
 `EXP_RUN` 은 `acceptEdits` + `sandbox: { enabled, failIfUnavailable, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
-network: { allowedDomains }, filesystem: { allowWrite: [프로젝트 폴더] } }`. RESEARCH.md 쓰기는 `Edit(<규칙>)`, `Write(<규칙>)` 만
+network: { allowedDomains }, filesystem: { allowWrite: [프로젝트 폴더] } }`.
+(구현에서 바뀜: `allowWrite` 는 넣지 않고 `filesystem: { denyRead }` 만 넘긴다 — 기본 쓰기 범위에 작업 폴더가 들어 있다.
+함께 열리는 Claude Code 공용 임시 폴더 대신 실행마다 임시 폴더를 `CLAUDE_CODE_TMPDIR` 로 준다. 실측은 README 「권한과
+샌드박스」.) RESEARCH.md 쓰기는 `Edit(<규칙>)`, `Write(<규칙>)` 만
 (규칙 꼴은 작업 11 에서 실측해 상수와 시험으로 고정). 상한: `EXP_RUN` 2시간, `CHAT` 30분, 나머지 20분, 무응답 10분.
 시스템 프롬프트 덧붙임: 연구 개요 요약, 참고 문헌 목록(키, 제목, 분석 여부), 최근 발견 5개, 열린 할 일, 「긴 글 대신 기록 도구,
 답은 5줄 이내」.

@@ -48,8 +48,11 @@ cd web && bun run typecheck && bun run test && bun run build
   허용하면 폴더 밖이 읽히고 `EXP_RUN` 이 폴더 밖에 쓴다(Claude Code 2.1.346 실측). 규칙을 바꾸면
   `bun run research:smoke -- rules --baseline` 으로 다시 잰다.
 - `EXP_RUN` 은 Windows 에서 거부한다(`runBlockedReason`). 샌드박스 `filesystem` 에는 `denyRead`(`SANDBOX_DENY_READ`,
-  홈의 비밀 자리, `~/` 꼴)만 넣고 `allowWrite` 는 넣지 않는다(기본 쓰기 범위가 작업 폴더). 샌드박스는 기본으로 읽기를
-  막지 않는다. denyRead 의 절대, `~/` 꼴 거부는 smoke `rules` 단계로 2.1.346 에서 실측했다.
+  홈의 비밀 자리, `~/` 꼴)만 넣고 `allowWrite` 는 넣지 않는다. 샌드박스는 기본으로 읽기를 막지 않는다.
+- 샌드박스의 기본 쓰기 범위는 작업 폴더와 Claude Code 공용 임시 폴더(`/tmp/claude-<uid>`, 셸의 `$TMPDIR`)다. 공용
+  폴더에는 다른 세션 파일이 있어, 실행마다 `server/src/jobs/run-temp.ts` 의 임시 폴더를 `CLAUDE_CODE_TMPDIR` 로 넘기고
+  끝나면 지운다. 공용 폴더를 `denyWrite` 로 막지 않는다. Claude Code 가 명령마다 쓰는 파일도 막혀 모든 명령이 exit 1 이
+  된다. denyRead 와 셸 쓰기 범위는 smoke `rules` 단계로 2.1.346 에서 실측했다.
 - 맞춤 도구(`server/src/tools/`)는 실행마다 새 MCP 서버로 만든다. 도구가 받는 경로는 실제 경로로 프로젝트
   폴더 안인지 확인한다.
 - 기록 도구 없이 끝난 작업은 `server/src/jobs/job-service.ts` 의 맞추기(`#reconcile`)가 상태를 바꾼다. 처리기에서
