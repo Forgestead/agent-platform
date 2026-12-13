@@ -113,7 +113,7 @@ describe('0.2.0 에서 바뀐 옛 키(0.2.x 동안 읽는다)', () => {
     ]);
     const lines = renamedKeyWarnings(uses);
     expect(lines).toEqual([
-      '옛 설정 키 VIDEO_PORT 의 값을 읽었습니다. VIDEO_AGENT_PORT 로 이름을 바꾸세요(0.3.0 부터 옛 키는 읽지 않습니다).',
+      '옛 설정 키 VIDEO_PORT 의 값을 읽었습니다. VIDEO_AGENT_PORT 로 이름을 바꾸세요(0.4.0 부터 옛 키는 읽지 않습니다).',
       '옛 설정 키 VIDEO_MODEL 줄을 지우세요(OS 환경변수면 그 변수). VIDEO_AGENT_MODEL 에 값이 있어 그것을 씁니다.',
     ]);
     for (const line of lines) {

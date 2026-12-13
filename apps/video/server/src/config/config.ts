@@ -24,8 +24,8 @@ export const ENV_KEYS = {
 } as const;
 
 /**
- * 0.2.0 에서 이름을 바꾼 옛 키 -> 지금 키. 0.2.x 동안은 지금 키가 비었으면 옛 키 값을 읽고 바꾸라고 경고한다.
- * 0.3.0 에서 이 표와 옛 키 읽기를 뺀다.
+ * 0.2.0 에서 이름을 바꾼 옛 키 -> 지금 키. 0.3.x 까지는 지금 키가 비었으면 옛 키 값을 읽고 바꾸라고 경고한다.
+ * 0.4.0 에서 이 표와 옛 키 읽기를 뺀다(0.3.0 에서 빼려던 것을 한 판 미뤘다).
  */
 export const RENAMED_KEYS: Readonly<Record<string, string>> = {
   VIDEO_PORT: ENV_KEYS.port,
@@ -101,7 +101,7 @@ export function renamedKeyUses(osEnv: EnvMap, fileEnv: ReadonlyMap<string, strin
 export function renamedKeyWarnings(uses: readonly RenamedKeyUse[]): string[] {
   return uses.map((u) =>
     u.used
-      ? `옛 설정 키 ${u.old} 의 값을 읽었습니다. ${u.now} 로 이름을 바꾸세요(0.3.0 부터 옛 키는 읽지 않습니다).`
+      ? `옛 설정 키 ${u.old} 의 값을 읽었습니다. ${u.now} 로 이름을 바꾸세요(0.4.0 부터 옛 키는 읽지 않습니다).`
       : `옛 설정 키 ${u.old} 줄을 지우세요(OS 환경변수면 그 변수). ${u.now} 에 값이 있어 그것을 씁니다.`,
   );
 }
