@@ -12,15 +12,16 @@ import type {
   UploadResult,
 } from '@api/types.ts';
 
-/** 서버가 `{ ok: false, result }` 로 답한 실패. 글은 그대로 화면에 보인다. */
+/** 서버가 `{ ok: false, result }` 로 답한 실패. 글은 그대로 화면에 보인다. 인자 순서는 dev, research 와 같다. */
 export class ApiError extends Error {
   constructor(
-    message: string,
     readonly status: number,
+    message: string,
     /** 실패 응답의 본문 전체(올리기 거부 목록 등). */
     readonly body: unknown = null,
   ) {
     super(message);
+    this.name = 'ApiError';
   }
 }
 
@@ -36,12 +37,12 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   try {
     res = await fetch(path, init);
   } catch {
-    throw new ApiError('서버에 연결하지 못했습니다. Video Agent 가 켜져 있는지 보세요.', 0);
+    throw new ApiError(0, '서버에 연결하지 못했습니다. Video Agent 가 켜져 있는지 보세요.');
   }
   const data = (await res.json().catch(() => null)) as unknown;
   if (!res.ok) {
     const message = (data as { result?: unknown } | null)?.result;
-    throw new ApiError(typeof message === 'string' ? message : `요청이 실패했습니다(${res.status}).`, res.status, data);
+    throw new ApiError(res.status, typeof message === 'string' ? message : `요청이 실패했습니다(${res.status}).`, data);
   }
   return data as T;
 }
