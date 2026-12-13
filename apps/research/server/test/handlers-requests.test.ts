@@ -2,7 +2,8 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 
 import { tinyPdf } from '../scripts/tiny-pdf.ts';
-import { allowedTools, KINDS, SHELL_HOME_READS } from '../src/jobs/kinds.ts';
+import { allowedTools, KINDS } from '../src/jobs/kinds.ts';
+import { SHELL_HOME_READS } from '../src/jobs/shell-reads.ts';
 import { PIP_CERT_HINT } from '../src/jobs/prompts.ts';
 import { type Fixture, fixture } from './support/fixture.ts';
 import { type JobRig, jobRig } from './support/jobs.ts';

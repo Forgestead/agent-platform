@@ -22,8 +22,9 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 import type { JobKind } from '../src/api/research.ts';
-import { KINDS, requestFor, SHELL_HOME_READS } from '../src/jobs/kinds.ts';
+import { KINDS, requestFor } from '../src/jobs/kinds.ts';
 import { chatGuide } from '../src/jobs/prompts.ts';
+import { SHELL_HOME_READS } from '../src/jobs/shell-reads.ts';
 import { createResearchServer } from '../src/tools/research-tools.ts';
 import { type Probe, probeRun, type RulesContext, verdict, withRunTemp } from './smoke-probe.ts';
 

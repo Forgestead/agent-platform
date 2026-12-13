@@ -1,7 +1,5 @@
-import { realpathSync } from 'node:fs';
-
 import type { McpSdkServerConfigWithInstance } from '@anthropic-ai/claude-agent-sdk';
-import { HOME_SECRET_PATHS, inWorkDir } from '@forgestead/agent-core/claude/path-rules.ts';
+import { inWorkDir } from '@forgestead/agent-core/claude/path-rules.ts';
 import type { ClaudeRunRequest } from '@forgestead/agent-core/claude/runner.ts';
 import type { Listener } from '@forgestead/agent-core/claude/types.ts';
 
@@ -10,8 +8,9 @@ import { EXPERIMENTS_DIR } from '../experiment/plan-md.ts';
 import { RESEARCH_MD } from '../project/research-md.ts';
 import { REFERENCES_DIR } from '../reference/pdf-file.ts';
 import { RESEARCH_SERVER, type ResearchToolName, toolId } from '../tools/research-tools.ts';
-import { CLAUDE_TMPDIR_ENV, sharedClaudeTempDirs } from './run-temp.ts';
+import { CLAUDE_TMPDIR_ENV } from './run-temp.ts';
 import { GIT_CONFIG_ENV, runGitConfigPath } from './shell-git.ts';
+import { SANDBOX_DENY_READ, sandboxAllowRead } from './shell-reads.ts';
 
 /**
  * 작업 종류 표(설계 5.3). 이 표가 실행기에 넘기는 도구, 권한, 상한, 세션 규칙의 유일한 자리다.
@@ -189,70 +188,6 @@ export function disallowedTools(spec: KindSpec): string[] {
   return [...out, ...spec.denyEdits];
 }
 
-/**
- * {@link SHELL_HOME_READS} 가 다시 여는 자리 안의 비밀(core `HOME_SECRET_PATHS` 에 없는 것): git 의 XDG 자격 증명 저장
- * 자리(`git credential-store` 가 `~/.git-credentials` 와 함께 읽는다).
- */
-export const SHELL_EXTRA_SECRETS: readonly string[] = ['~/.config/git/credentials'];
-
-/**
- * 샌드박스 셸이 읽지 못하게 할 자리(`filesystem.denyRead`). 샌드박스는 기본으로 읽기를 막지 않아, 셸이 읽은 것을 프로젝트
- * 폴더나 대화 기록에 남기면 웹 도구가 있는 작업(대화의 「웹」, 검색)이 내보낼 수 있다.
- *
- * - 홈 전체(`~/`). 프로젝트 폴더(홈 아래일 수 있다)와 셸 도구가 쓰는 자리는 `allowRead` 로 다시 연다(`sandboxAllowRead`).
- * - 홈의 비밀 자리: core `HOME_SECRET_PATHS`(`~/.ssh`, `~/.config/gh` 등 10곳)와 {@link SHELL_EXTRA_SECRETS}. 홈 전체를
- *   막아 겹치지만 따로 둔다 — 정확한 경로의 금지는 그것을 품는 넓은 `allowRead` 안에서도 막힌 채다(Claude Code 문서).
- * - Claude Code 공용 임시 폴더(`/tmp/claude-<uid>`, `/private/tmp/claude-<uid>`): 다른 세션의 작업 출력, scratchpad 가 있다.
- *   셸의 `$TMPDIR` 은 그 실행만의 폴더(`/tmp/ra-XXXXXX`, `run-temp.ts`)라 겹치지 않는다.
- *
- * 경로 꼴은 샌드박스 것이다: `~/` 는 홈 기준, `/` 는 절대 경로(권한 규칙의 `//`, `/` 와 다르다).
- */
-export const SANDBOX_DENY_READ: readonly string[] = ['~/', ...HOME_SECRET_PATHS, ...SHELL_EXTRA_SECRETS, ...sharedClaudeTempDirs()];
-
-/**
- * 홈을 막은 뒤에도 셸이 읽어야 하는 홈 아래 자리(`allowRead`). 비밀이 없는 자리만, 넓은 상위 폴더 없이 둔다 — 예:
- * `~/.local` 전체가 아니라 `bin`, `lib`(`~/.local/share` 에 키링), `~/.cache` 전체가 아니라 `pip`, `uv`
- * (`~/.cache/huggingface/token`). 없는 경로가 있어도 된다(smoke `chatrun` 단계가 잰다).
- *
- * - 파이썬: pyenv, conda(`~/.conda`, `~/miniconda3`, `~/anaconda3`, `~/miniforge3`), `pip install --user` 와 pipx, uv 가 두는
- *   `~/.local/bin`, `~/.local/lib`, macOS 사용자 site(`~/Library/Python`), pip, uv 캐시.
- *
- * git 설정(`~/.gitconfig`, `~/.config/git`)은 열지 않는다. 토큰이 들 수 있어서다. 셸의 git 은 서버가 만든 작은 설정을
- * 읽는다(`shell-git.ts`).
- */
-export const SHELL_HOME_READS: readonly string[] = [
-  '~/.pyenv',
-  '~/.conda',
-  '~/miniconda3',
-  '~/anaconda3',
-  '~/miniforge3',
-  '~/.local/bin',
-  '~/.local/lib',
-  '~/Library/Python',
-  '~/.cache/pip',
-  '~/.cache/uv',
-];
-
-/**
- * 그 실행의 `allowRead`: 프로젝트 폴더와 {@link SHELL_HOME_READS}. 프로젝트 폴더는 등록한 경로와 실제 경로를 둘 다 넣는다
- * — 등록한 경로에 심볼릭 링크가 끼어 있으면(예: `~/research -> /Volumes/data/research`) 셸이 보는 실제 경로가 달라,
- * 한쪽만 열면 다른 쪽으로 읽을 때 막힌다.
- */
-export function sandboxAllowRead(root: string): string[] {
-  return [...projectReadRoots(root), ...SHELL_HOME_READS];
-}
-
-/** 등록한 경로와(다르면) 실제 경로. 폴더가 없어 실제 경로를 못 구하면 등록한 경로만. */
-function projectReadRoots(root: string): string[] {
-  let real = root;
-  try {
-    real = realpathSync(root);
-  } catch {
-    // 폴더가 없으면 실행이 어차피 실패한다(requireFolder)
-  }
-  return real === root ? [root] : [root, real];
-}
-
 export interface RequestArgs {
   readonly cwd: string;
   readonly prompt: string;
@@ -264,6 +199,8 @@ export interface RequestArgs {
   readonly effort?: string | null;
   /** 샌드박스 작업(`CHAT_RUN`, `EXP_RUN`)의 허용 도메인. */
   readonly allowedDomains: readonly string[];
+  /** 샌드박스 작업이 셸에 더 여는 홈 경로(프로젝트 설정, `cleanShellReadPaths` 로 고른 것). */
+  readonly shellReads?: readonly string[];
   readonly signal?: AbortSignal;
   readonly onActivity?: Listener;
 }
@@ -300,7 +237,7 @@ export function requestFor<K extends JobKind>(kind: K, args: RequestArgsFor<K>):
           autoAllowBashIfSandboxed: true,
           allowUnsandboxedCommands: false,
           network: { allowedDomains: [...args.allowedDomains] },
-          filesystem: { denyRead: [...SANDBOX_DENY_READ], allowRead: sandboxAllowRead(args.cwd) },
+          filesystem: { denyRead: [...SANDBOX_DENY_READ], allowRead: sandboxAllowRead(args.cwd, args.shellReads ?? []) },
         }
       : null,
     timeoutMs: s.timeoutMs,

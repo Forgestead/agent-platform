@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import { createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 
 import { JOB_KINDS } from '../src/api/research.ts';
-import { APP_MANAGED_EDITS, AUTORUN_EDITS, IDLE_TIMEOUT_MS, NO_SHELL_EDITS, KINDS, requestFor, SANDBOX_DENY_READ, SANDBOX_KINDS, SHELL_HOME_READS } from '../src/jobs/kinds.ts';
+import { APP_MANAGED_EDITS, AUTORUN_EDITS, IDLE_TIMEOUT_MS, KINDS, NO_SHELL_EDITS, requestFor, SANDBOX_KINDS } from '../src/jobs/kinds.ts';
+import { SANDBOX_DENY_READ, SHELL_HOME_READS } from '../src/jobs/shell-reads.ts';
 import { sharedClaudeTempDirs } from '../src/jobs/run-temp.ts';
 
 const MIN = 60_000;
@@ -265,12 +266,33 @@ test('샌드박스 작업은 샌드박스(허용 도메인, 홈 읽기 금지와
     '~/.docker/config.json',
     '~/.gnupg',
     '~/.pypirc',
+    // SHELL_EXTRA_SECRETS: core 에 없는 비밀 자리(넓은 allowRead 안에서도 막히고, 프로젝트의 셸 읽기 경로 검사에 쓴다)
+    '~/.claude',
+    '~/.claude.json',
     '~/.config/git/credentials',
+    '~/Library/Keychains',
+    '~/.local/share/keyrings',
+    '~/.cache/huggingface/token',
+    '~/.huggingface/token',
+    '~/.cargo/credentials',
+    '~/.cargo/credentials.toml',
+    '~/.local/share/uv/credentials',
+    '~/.julia/servers',
+    '~/.bunfig.toml',
+    '~/.yarnrc.yml',
+    '~/.kube',
+    '~/.config/gcloud',
+    '~/.azure',
+    '~/.m2/settings.xml',
+    '~/.gradle/gradle.properties',
+    '~/.terraform.d/credentials.tfrc.json',
+    '~/.pgpass',
+    '~/.my.cnf',
     ...(uid === undefined ? [] : [`/tmp/claude-${uid}`, `/private/tmp/claude-${uid}`]),
   ];
   expect(SANDBOX_DENY_READ).toEqual(denyRead);
-  // 다시 여는 홈 자리: 비밀이 없는 자리만, 넓은 상위 폴더(~/.local, ~/.cache 전체) 없이
-  // git 설정(~/.gitconfig, ~/.config/git)은 열지 않는다: 토큰이 들 수 있고, 셸이 읽은 것은 다음 「웹」 차례가 볼 수 있다
+  // 다시 여는 홈 자리: 비밀이 없는 도구 자리만, 넓은 상위 폴더(~/.local, ~/.cache 전체) 없이. git 설정(~/.gitconfig,
+  // ~/.config/git)은 열지 않는다: 토큰이 들 수 있고, 셸이 읽은 것은 다음 「웹」 차례가 볼 수 있다
   expect(SHELL_HOME_READS).toEqual([
     '~/.pyenv',
     '~/.conda',
@@ -279,10 +301,32 @@ test('샌드박스 작업은 샌드박스(허용 도메인, 홈 읽기 금지와
     '~/miniforge3',
     '~/.local/bin',
     '~/.local/lib',
+    '~/.local/share/uv',
+    '~/.local/share/pipx',
+    '~/.local/pipx',
     '~/Library/Python',
     '~/.cache/pip',
     '~/.cache/uv',
+    '~/.cache/huggingface/hub',
+    '~/.cache/torch',
+    '~/.nvm',
+    '~/.bun',
+    '~/.cargo/bin',
+    '~/.cargo/registry',
+    '~/.rustup',
+    '~/.sdkman',
+    '~/.julia',
+    '~/Library/R',
   ]);
+  // 다시 여는 자리는 어느 것도 비밀 자리를 품지 않는다(품으면 그 비밀은 정확한 금지로 막혀 있어야 한다)
+  for (const read of SHELL_HOME_READS) {
+    for (const secret of denyRead.filter((d) => d.startsWith('~/') && d !== '~/')) {
+      if (secret.startsWith(`${read}/`)) {
+        expect(SANDBOX_DENY_READ, `${read} 안의 ${secret}`).toContain(secret);
+      }
+      expect(read.startsWith(`${secret}/`) || read === secret, `${read} 는 비밀 자리 ${secret} 안`).toBe(false);
+    }
+  }
   for (const kind of JOB_KINDS) {
     const req = request(kind);
     if (KINDS[kind].sandbox) {
