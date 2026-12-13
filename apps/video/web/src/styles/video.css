@@ -131,19 +131,21 @@
 /* 기획 화면의 설정 어긋남 알림: 좁은 폭에서는 단추가 글 아래로 내려간다 */
 .setnote { flex-wrap: wrap; align-items: center; }
 .setnote .tx { flex: 1; min-width: min(260px, 100%); }
-dialog.pdlg { width: min(540px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; }
+/* 확인 창(dialog.confirm, 이 파일 아래쪽)과 같은 꼴을 쓰므로 그 규칙보다 명시도를 높여 폭과 직접 입력 줄을 정한다 */
+dialog.confirm.pdlg { width: min(540px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; }
 .pdlg form { display: flex; flex-direction: column; gap: 14px; }
 .pdlg form > .row { margin-top: 2px; }
 .fld { display: flex; flex-direction: column; gap: 6px; border: 0; padding: 0; margin: 0; min-width: 0; }
 .fld .lab { font-size: 12px; font-weight: 600; color: var(--text2); padding: 0; }
 .fld legend.lab { margin-bottom: 6px; }
 .fld .hint { margin: 0; }
-.fld .custom { align-items: center; justify-content: flex-start; }
+dialog.confirm.pdlg .fld .custom { align-items: center; justify-content: flex-start; margin-top: 0; }
 .fld .custom .in { width: 96px; flex: none; }
 /* 고르는 칸(라디오): 글자 대신 조각 전체가 눌리고, 초점 테두리는 조각에 그린다 */
 .seg .opt { position: relative; cursor: pointer; }
 .seg .opt input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.seg .opt:has(input:checked) { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+/* 고른 조각: 어두운 테마의 --accent 위 흰 글은 3.4:1 이라 바탕을 검정 쪽으로 25% 섞는다(두 테마 모두 5:1 넘음) */
+.seg .opt:has(input:checked) { background: color-mix(in srgb, var(--accent) 75%, #000); color: #fff; font-weight: 700; }
 .seg .opt:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .fld:disabled .seg { opacity: .5; }
 .fld:disabled .opt, .fld:disabled .opt input { cursor: not-allowed; }
