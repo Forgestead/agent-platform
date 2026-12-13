@@ -1,4 +1,4 @@
-# video-agent
+# Video Agent
 
 유튜브 영상의 **기획 -> 대본 -> 장면**을 Claude 와 함께 만드는 개인 설치형 플랫폼입니다.
 자료(PDF, PPTX, 이미지)와 설명(txt, md)을 올리면 Claude 가 자료를 분석하고, 기획, 대본, 장면을 판(버전)으로
