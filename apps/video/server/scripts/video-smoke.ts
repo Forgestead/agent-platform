@@ -14,7 +14,7 @@ import { readEnvFile } from '@forgestead/agent-core/config/env.ts';
 import { listen } from '@forgestead/agent-core/http/listen.ts';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 
 import type { PlanData } from '../src/api/stage-data.ts';
 import { ENV_FILE } from '../src/boot/env-template.ts';
@@ -33,8 +33,9 @@ const FORBIDDEN: readonly string[] = WRITE_TOOLS;
 const home = mkdtempSync(join(tmpdir(), 'video-smoke-'));
 process.on('exit', () => rmSync(home, { recursive: true, force: true }));
 
-// 실행 파일 위치(CLAUDE_EXE_COMMAND)만 서버 홈의 .env 에서 빌려 온다. 모델은 이 스크립트가 정한다.
-const serverHome = resolve(import.meta.dir, '..');
+// 실행 파일 위치(CLAUDE_EXE_COMMAND)만 서버 홈(실행한 현재 폴더, `bun run dev` 와 같은 곳)의 .env 에서 빌려 온다.
+// 모델은 이 스크립트가 정한다.
+const serverHome = process.cwd();
 const base = loadConfig(process.env, readEnvFile(join(serverHome, ENV_FILE)), home);
 const config = { ...base, model: MODEL };
 const database = openVideoDatabase(home);

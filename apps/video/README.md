@@ -53,9 +53,10 @@ cd ../web && bun install && bun run build    # 화면 앱 -> server/static/app
 cd ../server && bun run dev                    # http://127.0.0.1:8790/
 ```
 
-- 첫 기동 때 `server/.env` 틀을 만듭니다(권한 600). 비워 둔 항목은 기본값으로 돕니다. 키 목록은 `.env.example`.
-- 데이터는 `server/video-agent.db` 파일 하나와 `server/projects/<번호>/` 폴더(`materials/`, `briefs/`, `outputs/`),
-  로그는 `server/logs/video-agent.log` 입니다.
+- 홈은 `bun run dev` 를 돌린 폴더(`server/`)입니다. 첫 기동 때 홈에 `.env` 틀을 만듭니다(권한 600). 비워 둔 항목은
+  기본값으로 돕니다. 키 목록은 `.env.example`.
+- 데이터는 홈의 `video-agent.db` 파일 하나와 `projects/<번호>/` 폴더(`materials/`, `briefs/`, `outputs/`),
+  로그는 `logs/video-agent.log` 입니다.
 - 서버는 127.0.0.1 에서만 받습니다. 상태를 바꾸는 요청은 같은 PC 의 화면(Origin 검사)에서만 받습니다.
 
 ### 토큰 없이 둘러보기
