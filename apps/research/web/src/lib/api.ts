@@ -6,6 +6,7 @@ import type {
   ChatTurn,
   ComparisonsView,
   CsvView,
+  ErrorBody,
   ExperimentDetailView,
   ExperimentView,
   FindingView,
@@ -21,7 +22,7 @@ import type {
 
 /**
  * 서버 API 호출(경로 한 곳). 응답 모양은 서버와 함께 쓰는 `server/src/api/views.ts` 의 타입이다.
- * 본문은 JSON 이고, 오류는 `{ error }`(400·404·500) 또는 접근 거부 `{ ok:false, result }`(403)다.
+ * 본문은 JSON 이고, 오류는 모두 `{ ok: false, result }`(`ErrorBody`: 400, 403, 404, 409, 500)다.
  */
 export class ApiError extends Error {
   constructor(
@@ -65,9 +66,8 @@ async function readJson(res: Response): Promise<unknown> {
 }
 
 function errorOf(res: Response, data: unknown): ApiError {
-  const d = (data ?? {}) as { error?: unknown; result?: unknown };
-  const msg = typeof d.error === 'string' ? d.error : typeof d.result === 'string' ? d.result : `요청이 실패했습니다(HTTP ${res.status}).`;
-  return new ApiError(res.status, msg);
+  const result = (data as Partial<ErrorBody> | undefined)?.result;
+  return new ApiError(res.status, typeof result === 'string' ? result : `요청이 실패했습니다(HTTP ${res.status}).`);
 }
 
 async function call<T>(method: Method, url: string, body?: unknown, signal?: AbortSignal): Promise<T> {

@@ -66,8 +66,10 @@ cd web && bun run typecheck && bun run test && bun run build
 - 400줄이 넘는 파일은 나눈다.
 - 문자열 리터럴이 든 코드는 heredoc, `sed` 대신 Edit, Write 도구로 쓴다. 한국어와 따옴표가 깨진다.
 - 상태, 출처, 기록 도구의 화면 라벨은 `server/src/api/research.ts` 의 `*_LABELS` 를 쓴다. 화면에 따로 적지 않는다.
-- 입력 오류는 core `InputError` 나 `ParamError`(400), 없는 대상은 `server/src/errors.ts` 의 `NotFoundError`(404)로
-  던진다. 응답 본문은 `{ error }` 다.
+- 입력 오류는 core `InputError` 나 `ParamError`(400), 없는 대상은 `server/src/errors.ts` 의 `NotFoundError`(404),
+  지금 상태와 부딪치는 요청은 `ConflictError`(409)로 던진다. `server/src/http/respond.ts` 가 응답으로 바꾼다.
+- 오류 응답 본문은 core 접근 거부(403)와 같은 `{ ok: false, result }`(`ErrorBody`)다. 500 은 고정 글을 보내고 원문은
+  로그에만 남긴다. 라우트에서 오류 본문을 직접 만들지 않고 던진다.
 
 ## Git
 

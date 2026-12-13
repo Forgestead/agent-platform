@@ -20,6 +20,12 @@ import type {
 export type JobStatus = 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED' | 'ABORTED';
 export type EventKind = 'TOOL' | 'TOOL_RESULT' | 'TEXT' | 'ERROR' | 'INFO';
 
+/** 오류 응답(400, 404, 409, 500, core 접근 거부 403). `result` 는 화면에 그대로 보이는 글이다. */
+export interface ErrorBody {
+  readonly ok: false;
+  readonly result: string;
+}
+
 export interface SystemView {
   readonly name: string;
   readonly version: string;

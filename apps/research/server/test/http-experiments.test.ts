@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import type { ClaudeRunRequest } from '@forgestead/agent-core/claude/runner.ts';
 
-import type { CsvView, ExperimentDetailView, ExperimentView, JobView } from '../src/api/views.ts';
+import type { CsvView, ErrorBody, ExperimentDetailView, ExperimentView, JobView } from '../src/api/views.ts';
 import { type HttpRig, httpRig } from './support/http.ts';
 
 let rig: HttpRig;
@@ -117,7 +117,7 @@ test('재계획이 줄에 있거나 도는 중이면 승인을 409 로 거부한
   await rig.json<JobView>('POST', `/api/experiments/${exp.id}/feedback`, { text: '단계를 줄여 줘' }, 202);
   const res = await rig.call('POST', `/api/experiments/${exp.id}/approve`);
   expect(res.status).toBe(409);
-  expect(((await res.json()) as { error: string }).error).toContain('재계획');
+  expect(((await res.json()) as ErrorBody).result).toContain('재계획');
   release();
   await rig.idle();
   const after = await rig.json<ExperimentDetailView>('GET', `/api/experiments/${exp.id}`);
@@ -136,7 +136,7 @@ test('계획 버리기, Windows 면 승인 거부와 이유', async () => {
   const other = await planned(q.id);
   const res = await rig.call('POST', `/api/experiments/${other.id}/approve`);
   expect(res.status).toBe(400);
-  expect(((await res.json()) as { error: string }).error).toContain('Windows 에서는 실험을 실행하지 않습니다');
+  expect(((await res.json()) as ErrorBody).result).toContain('Windows 에서는 실험을 실행하지 않습니다');
   const detail = await rig.json<ExperimentDetailView>('GET', `/api/experiments/${other.id}`);
   expect(detail.runBlocked).toContain('샌드박스');
   expect(detail.experiment.status).toBe('PLANNED');
