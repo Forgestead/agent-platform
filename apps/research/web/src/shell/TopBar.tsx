@@ -112,7 +112,7 @@ function QueueButton() {
     ? `작업 줄 멈춤(사용량 한도, ${until} 쯤 다시 돎), 대기 ${queued}개`
     : running + queued === 0
       ? '도는 작업 없음'
-      : `도는 작업 ${running}개${now === null ? '' : `(${now.label}: ${now.title})`}, 줄 선 작업 ${queued}개`;
+      : `도는 작업 ${running}개${now === null ? '' : `(${now.title === '' ? now.label : `${now.label}: ${now.title}`})`}, 줄 선 작업 ${queued}개`;
   return (
     <button
       type="button"
@@ -133,7 +133,7 @@ function QueueButton() {
           {now === null ? null : (
             <span className="qnow">
               <b>{now.label}</b>
-              <span className="qnow-t">{now.title}</span>
+              {now.title !== '' && <span className="qnow-t">{now.title}</span>}
             </span>
           )}
           <span className="qcount">

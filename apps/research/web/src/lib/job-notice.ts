@@ -71,9 +71,16 @@ const RESULT: Readonly<Record<'DONE' | 'FAILED' | 'ABORTED', { readonly word: st
 export function jobNotice(job: JobView, otherProject: string | null): JobNotice {
   const label = JOB_KIND_LABELS[job.kind];
   const r = RESULT[job.status === 'FAILED' || job.status === 'ABORTED' ? job.status : 'DONE'];
-  const head = `${label} ${r.word}: ${stripKind(job.title, label)}${otherProject === null ? '' : ` · ${otherProject}`}`;
+  const subject = subjectOf(job.title, label);
+  const head = `${label} ${r.word}${subject === '' ? '' : `: ${subject}`}${otherProject === null ? '' : ` · ${otherProject}`}`;
   const reason = job.status === 'FAILED' ? firstLine(job.error ?? '') : '';
   return { text: reason === '' ? head : `${head}\n${reason}`, kind: r.kind, href: jobHref(job) };
+}
+
+/** 제목에서 종류 이름을 뗀 나머지. 제목이 종류 이름뿐이면(현황 정리) 빈 글이다. */
+function subjectOf(title: string, label: string): string {
+  const rest = stripKind(title, label).trim();
+  return rest === label ? '' : rest;
 }
 
 function firstLine(text: string): string {
@@ -86,12 +93,12 @@ export function titleWithUnseen(title: string, unseen: number): string {
   return unseen > 0 ? `(${unseen}) ${title}` : title;
 }
 
-/** 위 막대에 적을 「지금 도는 작업」: 종류와 제목. 여럿이면 가장 먼저 시작한 것. 없으면 null. */
+/** 위 막대에 적을 「지금 도는 작업」: 종류와 제목(종류 이름뿐인 제목은 빈 글). 여럿이면 가장 먼저 시작한 것. 없으면 null. */
 export function runningText(jobs: readonly JobView[]): { readonly label: string; readonly title: string } | null {
   const running = jobs.filter((j) => j.status === 'RUNNING').sort((a, b) => (a.startedAt ?? a.createdAt) - (b.startedAt ?? b.createdAt) || a.id - b.id)[0];
   if (running === undefined) {
     return null;
   }
   const label = JOB_KIND_LABELS[running.kind];
-  return { label, title: stripKind(running.title, label) };
+  return { label, title: subjectOf(running.title, label) };
 }

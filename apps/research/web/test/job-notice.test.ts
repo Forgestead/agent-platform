@@ -100,3 +100,9 @@ test('위 막대의 도는 작업: 종류와 제목, 여럿이면 가장 먼저 
   ];
   expect(runningText(jobs)).toEqual({ label: '논문 분석', title: 'a.pdf' });
 });
+
+test('제목이 종류 이름과 같은 작업(현황 정리)은 같은 글을 두 번 적지 않는다', () => {
+  expect(runningText([job(1, 'STATUS', 'RUNNING', { title: '현황 정리' })])).toEqual({ label: '현황 정리', title: '' });
+  expect(jobNotice(job(1, 'STATUS', 'DONE', { title: '현황 정리' }), null).text).toBe('현황 정리 완료');
+  expect(jobNotice(job(1, 'STATUS', 'FAILED', { title: '현황 정리', error: '한도' }), '다른 연구').text).toBe('현황 정리 실패 · 다른 연구\n한도');
+});
