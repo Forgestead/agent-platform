@@ -204,7 +204,7 @@ test('bib 내려받기: 기록의 BibTeX 를 키 순서로 첨부 파일로 주�
   const refs = await rig.json<ReferenceView[]>('GET', `/api/projects/${p.id}/references`);
   const byId = (id: number) => refs.find((r) => r.id === id)!;
   expect(byId(alpha.id).bibtex).toBe('@inproceedings{alpha, title={Attention Is All You Need}, year={2017}}');
-  expect(byId(zeta.id).bibtex).toContain(`@misc{${zeta.key},\n  title = {Zeta Paper}`);
+  expect(byId(zeta.id).bibtex).toContain(`@misc{${zeta.key},\n  title = {Zeta {Paper}}`);
   // 내려받은 파일은 항목들을 빈 줄로 이은 것과 같다
   expect(text).toBe(`${byId(alpha.id).bibtex}\n\n${byId(zeta.id).bibtex}\n`);
   expect((await rig.call('GET', '/api/projects/9999/bib')).status).toBe(404);
