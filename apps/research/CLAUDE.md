@@ -20,7 +20,7 @@ cd web && bun run typecheck && bun run test && bun run build
 ```
 
 - `bun run research:smoke` 는 실제 Claude(haiku)로 돌아 토큰을 쓴다. CI 에 넣지 않는다. 권한 표(`KINDS`),
-  `RESEARCH.md` 경로 규칙, 샌드박스 설정을 바꾼 뒤에 한 번 돌린다.
+  `RESEARCH.md` 경로 규칙, 대화의 편집 금지 자리, 샌드박스 설정을 바꾼 뒤에 한 번 돌린다.
 - CI 는 `.github/workflows/ci.yml` 이다(Ubuntu, 위 명령과 같다).
 
 ## 공통 코어
@@ -42,10 +42,17 @@ cd web && bun run typecheck && bun run test && bun run build
 - 작업 8종의 도구, 권한, 상한, 세션은 `server/src/jobs/kinds.ts` 의 `KINDS` 한 곳에서 정한다. 바꾸면
   `server/test/job-kinds.test.ts`, `server/test/handlers-requests.test.ts`, `README.md` 의 표를 함께 고친다.
 - 셸(`Bash`)은 `EXP_RUN` 에만 준다. 실험 화면의 「실행한 명령」은 `EXP_RUN` 작업의 `job_event` 만 읽는다.
-- `EXP_RUN` 밖의 파일 쓰기는 `Edit(/RESEARCH.md)`, `Write(/RESEARCH.md)` 뿐이다. `/` 는 작업 폴더 기준이고,
-  smoke 로 실측한 형식이다. 노트, bib, `plan.md` 는 Claude 가 아니라 서버가 기록에서 만든다.
-- 읽기(`Read`, `Grep`, `Glob`)와 `EXP_RUN` 의 편집(`Edit`, `Write`)은 core `inWorkDir` 의 `Tool(./**)` 규칙으로만 허용한다. 이름만
-  허용하면 폴더 밖이 읽히고 `EXP_RUN` 이 폴더 밖에 쓴다(Claude Code 2.1.346 실측). 규칙을 바꾸면
+- 파일을 고치는 작업은 `CHAT`(`acceptEdits`, 셸 없음)과 `EXP_RUN` 이다. `OVERVIEW` 는 `Edit(/RESEARCH.md)`,
+  `Write(/RESEARCH.md)` 만 쓴다(`/` 는 작업 폴더 기준, smoke 실측). 나머지는 읽기만 한다.
+- `CHAT` 은 `APP_MANAGED_EDITS`(`Edit(/references/**)`, `Edit(/experiments/**)`)를 금지 목록에 둔다. 노트, bib,
+  `plan.md`, 실험 결과는 서버가 기록과 짝을 맞춰 쓴다. 쓰기 금지는 `Edit(경로)` 꼴로만 쓴다(`Write(경로)` 금지는
+  아무 호출에도 걸리지 않는다, Claude Code 문서). 막는 자리를 바꾸면 `bun run research:smoke -- chat` 으로 다시 잰다.
+- `CHAT` 에 `Bash` 를 주지 않는다. `acceptEdits` 는 폴더 안 `mkdir`, `rm`, `mv` 를 자동 승인하므로 금지 목록의
+  `Bash` 가 먼저 걸려야 한다(`job-kinds.test.ts`).
+- 대화의 시스템 프롬프트 안내(`chatGuide`)는 권한 표와 같게 적는다. 고친 파일 칩은 `editedFiles` 가 그 작업의
+  `Edit`, `Write` 이벤트에서 만든다.
+- 읽기(`Read`, `Grep`, `Glob`)와 `CHAT`, `EXP_RUN` 의 편집(`Edit`, `Write`)은 core `inWorkDir` 의 `Tool(./**)` 규칙으로만
+  허용한다. 이름만 허용하면 폴더 밖이 읽히고 `EXP_RUN` 이 폴더 밖에 쓴다(Claude Code 2.1.346 실측). 규칙을 바꾸면
   `bun run research:smoke -- rules --baseline` 으로 다시 잰다.
 - `EXP_RUN` 은 Windows 에서 거부한다(`runBlockedReason`). 샌드박스 `filesystem` 에는 `denyRead`(`SANDBOX_DENY_READ`:
   core `HOME_SECRET_PATHS` 와 공용 Claude 임시 폴더 `/tmp/claude-<uid>`, `/private/tmp` 꼴)만 넣고 `allowWrite` 는

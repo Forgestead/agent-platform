@@ -75,6 +75,7 @@ cd ../server && bun install && bun run dev   # http://127.0.0.1:8780/
 | `references/notes/<키>.md`            | 서버(분석 기록에서)          | 논문 노트                                          |
 | `references/references.bib`          | 서버(분석 기록에서)          | BibTeX                                             |
 | `experiments/<번호 3자리>-<이름>/`    | 서버(`plan.md`), Claude(실행) | 실험마다 한 폴더: 계획, 코드, 결과, 그림          |
+| 그 밖(코드, 노트, 원고 등)            | 사람, Claude(대화, 실행)     | 대화가 고칠 수 있다(위의 `references/`, `experiments/` 는 못 고친다) |
 
 연구 질문은 `RESEARCH.md` 의 「연구 질문」(또는 `Question`) 제목 아래 첫 줄에서 읽습니다.
 
@@ -124,8 +125,8 @@ bib 를 못 쓰면 분석은 그대로 두고 서재의 분석 상태 칸과 그
      계획을 버리면 `PLANNED` -> `ABORTED` 입니다. 승인한 뒤 실행이 시작되기 전에 실행 작업이 실패하거나 중단되면
      `APPROVED` -> `FAILED`(중단이면 `ABORTED`)입니다.
    - 피드백으로 재계획하는 동안에는 승인할 수 없습니다(API 409). 새 계획이 나온 뒤 승인합니다.
-4. **대화**: 프로젝트마다 이어지는 Claude 대화. 답 아래 「이번에 남긴 기록」 칩(발견 2, 할 일 1 ...), 실시간 활동 접기,
-   「새 대화」.
+4. **대화**: 프로젝트마다 이어지는 Claude 대화. 대화하며 폴더 안 파일(코드, 노트, 원고)을 고칩니다. 답 아래 「이번에
+   남긴 기록」 칩(발견 2, 할 일 1, 파일 2 ...; 「파일」을 누르면 고친 파일 목록), 실시간 활동 접기, 「새 대화」.
 
 빈 상태(프로젝트 없음, 참고 문헌 없음, 실험 없음)와 폴더가 없어진 프로젝트는 안내를 보입니다. 기록이 생기면
 `/api/events`(SSE 하나)로 알려 해당 카드에 잠깐 표시가 납니다. 라이트, 다크 테마가 있습니다.
@@ -141,7 +142,7 @@ Claude 가 하는 일은 모두 core 작업 줄의 작업입니다. 작업마다
 | `ANALYZE`  | PDF 를 넣으면 자동         | 읽기, `save_paper_analysis`, `record_finding`            | `dontAsk`                 | 20분  | 새              |
 | `COMPARE`  | 「비교하기」               | 읽기, `save_comparison`, `save_positioning`, `record_finding` | `dontAsk`             | 20분  | 새              |
 | `SEARCH`   | 「검색」                   | 웹 검색, 웹 읽기, 읽기, `add_candidate`                   | `dontAsk`                 | 20분  | 새              |
-| `CHAT`     | 대화 입력                  | 읽기, 웹, `RESEARCH.md` 쓰기, 기록 도구 8개              | `dontAsk`                 | 30분  | 프로젝트마다 하나 |
+| `CHAT`     | 대화 입력                  | 읽기, 편집(`references/`, `experiments/` 빼고), 웹, 기록 도구 8개 | `acceptEdits`(셸 없음) | 30분  | 프로젝트마다 하나 |
 | `EXP_PLAN` | 「새 실험」, 피드백        | 읽기, `propose_experiment`                              | `dontAsk`                 | 20분  | 실험마다 하나   |
 | `EXP_RUN`  | 계획 승인                  | 읽기, 편집, 셸, `record_experiment_result`, `record_finding` | `acceptEdits` + 샌드박스 | 2시간 | 실험마다 하나   |
 | `STATUS`   | 「현황 정리」              | 읽기, `set_stage`, `add_todo`, `record_finding`          | `dontAsk`                 | 20분  | 새              |
@@ -161,14 +162,33 @@ Claude 가 하는 일은 모두 core 작업 줄의 작업입니다. 작업마다
 - **셸은 `EXP_RUN` 에서만 엽니다.** 다른 작업은 `Bash` 를 허용 목록에 두지 않고 금지 목록에도 넣습니다. 그래서 실행한
   명령은 모두 실험 화면의 「실행한 명령」에 남습니다(그 작업의 `job_event` 에서 Bash 호출과 결과를 도구 id 로 짝짓습니다).
 - 노트북 편집(`NotebookEdit`)은 모든 작업에서 금지 목록에 넣습니다.
-- **`EXP_RUN` 밖의 파일 쓰기는 `RESEARCH.md` 하나뿐입니다.** `dontAsk` 에 `Edit(/RESEARCH.md)`, `Write(/RESEARCH.md)`
-  만 허용합니다. `/` 로 시작하는 규칙은 작업 폴더(프로젝트 폴더) 기준입니다. `bun run research:smoke` 에서 실측했습니다:
+- **파일을 고치는 작업은 대화(`CHAT`)와 실험 실행(`EXP_RUN`)입니다.** `OVERVIEW` 는 `RESEARCH.md` 하나만 쓰고, 나머지는
+  읽기만 합니다.
+- **대화는 프로젝트 폴더 안 파일을 고칩니다.** 연구는 Claude 와 실험하며 고쳐 가는 일이라서입니다(2026-12-13 결정).
+  `acceptEdits` 에 `Edit(./**)`, `Write(./**)` 를 줍니다.
+  - 서버가 기록과 짝을 맞춰 쓰는 두 자리는 금지 목록의 `Edit(/references/**)`, `Edit(/experiments/**)` 로 막습니다.
+    `references/` 는 PDF(기록이 경로로 가리킨다), 노트와 bib(기록에서 다시 만든다)이고, `experiments/` 는 사람이 승인한
+    `plan.md`(실행이 읽는다)와 실행이 남긴 결과입니다. 분석은 `save_paper_analysis`, 실험은 `propose_experiment` 로 남깁니다.
+  - 쓰기 금지는 `Edit(경로)` 꼴 하나로 씁니다. Claude Code 문서대로 `Edit` 규칙이 `Write` 까지 다스리고, `Write(경로)`
+    꼴 금지는 아무 호출에도 걸리지 않습니다.
+  - 셸은 없습니다. `acceptEdits` 는 폴더 안의 `mkdir`, `rm`, `mv`, `cp`, `sed` 를 자동 승인하지만 `Bash` 금지가 먼저
+    걸립니다. 명령이 필요하면 `propose_experiment` 로 실험을 제안합니다.
+  - 시스템 프롬프트에 고칠 수 있는 것과 못 하는 것을 안내합니다. 고친 파일은 그 답의 「파일 N」 칩에 남습니다(그 작업의
+    `Edit`, `Write` 호출 중 거부되거나 실패하지 않은 것).
+  - smoke `chat` 단계로 실측했습니다(SDK 0.3.336, Claude Code 2.1.346, haiku, macOS). 안의 Edit, Write 는 되고, `../` 와
+    밖 절대 경로의 Write, `references/`, `experiments/` 의 Edit 와 Write 는 거부됩니다(「File is in a directory that is
+    denied by your permission settings」). 셸 도구는 주어지지 않습니다. 밖 파일의 Edit 는 그 앞의 Read 가 거부돼 Claude 가
+    시도하지 않았고, 파일은 그대로였습니다.
+- **`OVERVIEW` 의 쓰기는 `RESEARCH.md` 하나뿐입니다.** `dontAsk` 에 `Edit(/RESEARCH.md)`, `Write(/RESEARCH.md)` 만
+  허용합니다. `/` 로 시작하는 규칙은 작업 폴더(프로젝트 폴더) 기준입니다. `bun run research:smoke` 에서 실측했습니다:
   `RESEARCH.md` 는 써지고 `memo.txt`, `notes/RESEARCH.md` 는 거부됩니다. 노트, bib, `plan.md` 는 서버가 기록에서 만듭니다.
-- **읽기와 편집은 프로젝트 폴더 안만 허용합니다.** 모든 작업의 `Read`, `Grep`, `Glob` 과 `EXP_RUN` 의 `Edit`, `Write` 를
-  도구 이름이 아니라 `Read(./**)` 꼴의 규칙으로 줍니다. 이름만 주면 폴더 밖 파일이 읽히고(검색, 대화의 웹 도구로 내보낼 수
-  있다) `EXP_RUN` 의 편집이 `../` 나 절대 경로로 폴더 밖에 써지는 것을 실측했습니다. `./**` 와 `/**` 는 같게 동작했습니다.
+- **읽기와 편집은 프로젝트 폴더 안만 허용합니다.** 모든 작업의 `Read`, `Grep`, `Glob` 과 `CHAT`, `EXP_RUN` 의 `Edit`,
+  `Write` 를 도구 이름이 아니라 `Read(./**)` 꼴의 규칙으로 줍니다. 이름만 주면 폴더 밖 파일이 읽히고(검색, 대화의 웹
+  도구로 내보낼 수 있다) `EXP_RUN` 의 편집이 `../` 나 절대 경로로 폴더 밖에 써지는 것을 실측했습니다. `./**` 와 `/**` 는
+  같게 동작했습니다.
 - 이 경로 규칙은 설치된 Claude Code 판의 규칙 해석에 기댑니다. Claude Code 2.1.336(RESEARCH.md 규칙)과 2.1.346(읽기,
-  편집 규칙)에서 haiku 로 실측했습니다. Claude Code 를 올리면 `bun run research:smoke -- md rules` 로 다시 재 보세요.
+  편집 규칙, 대화 편집)에서 haiku 로 실측했습니다. Claude Code 를 올리면 `bun run research:smoke -- md rules chat` 로 다시
+  재 보세요.
 - **`EXP_RUN` 은 샌드박스에서 돕니다.** SDK `sandbox` 설정으로
   `{ enabled: true, failIfUnavailable: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
   network: { allowedDomains }, filesystem: { denyRead } }` 를 넘깁니다.
@@ -219,6 +239,11 @@ Claude 가 하는 일은 모두 core 작업 줄의 작업입니다. 작업마다
 - **실행의 임시 폴더가 남을 수 있습니다.** 실험 실행마다 만든 `/tmp/ra-XXXXXX` 는 실행이 끝나면(성공, 실패, 중단, 상한)
   지우지만, 서버가 실행 중에 죽으면 남습니다. 기동 때 치우지 않습니다(지우지 못하면 서버 로그에 경고와 경로를 남깁니다).
   내용은 그 실행의 Claude Code 임시 파일뿐이고 OS 가 임시 폴더를 비울 때 사라집니다.
+- **대화는 웹 도구와 편집을 한 실행에서 씁니다.** 웹 페이지나 PDF 안의 지시문(프롬프트 주입)이 대화를 꾀어 폴더 안
+  파일(코드, 원고, `RESEARCH.md`)을 고치게 할 수 있습니다. 시스템 프롬프트로 그런 지시문을 따르지 말라고 안내하지만 막는
+  장치는 아닙니다. 막혀 있는 것은 폴더 밖, 셸, `references/`, `experiments/` 입니다. 대화가 고친 코드를 나중에 승인한
+  실험이 돌릴 수 있습니다(실험은 샌드박스 안). 고친 파일은 답의 「파일 N」 칩에서 보고, git 으로 관리하는 폴더면 diff 로
+  확인하세요.
 - **셸 쓰기 범위는 macOS 에서만 실측했습니다.** 실행마다 임시 폴더를 옮기는 것(`CLAUDE_CODE_TMPDIR`)은 Claude Code 가
   그 변수 아래에 사용자별 임시 폴더를 만드는 동작에 기댑니다. Linux 의 bubblewrap 에서는 재지 않았습니다. Claude Code 를
   올리면 `bun run research:smoke -- rules` 의 셸 쓰기 결과를 다시 봅니다.
@@ -248,10 +273,10 @@ bun run typecheck && bun run test && bun run build
 ```
 
 `research:smoke` 는 임시 폴더에서 작은 PDF 분석(`save_paper_analysis`), `RESEARCH.md` 경로 규칙, 읽기와 편집 경로 규칙
-(폴더 안만)과 실험 셸의 읽기 금지, 쓰기 범위, macOS, Linux 에서 작은 실험(계획 -> 승인 -> 실행,
-`record_experiment_result`)을 확인합니다. 단계를 고르려면
-`bun run research:smoke -- rules` 처럼 이름(`analyze`, `md`, `rules`, `experiment`)을 주고, `--baseline` 을 더하면 옛 규칙
-(도구 이름만)과의 차이도 잽니다.
+(폴더 안만)과 실험 셸의 읽기 금지, 쓰기 범위, 대화 편집(폴더 안만, `references/`, `experiments/`, 셸 거부), macOS, Linux
+에서 작은 실험(계획 -> 승인 -> 실행, `record_experiment_result`)을 확인합니다. 단계를 고르려면
+`bun run research:smoke -- rules` 처럼 이름(`analyze`, `md`, `rules`, `chat`, `experiment`)을 주고, `--baseline` 을 더하면
+옛 규칙(도구 이름만)과의 차이도 잽니다.
 
 CI(`.github/workflows/ci.yml`, Ubuntu)는 서버 타입 검사와 시험, 화면 타입 검사, 시험, 빌드를 돌립니다.
 
