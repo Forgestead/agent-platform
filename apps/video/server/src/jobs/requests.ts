@@ -1,3 +1,4 @@
+import { inWorkDir } from '@forgestead/agent-core/claude/path-rules.ts';
 import type { ClaudeRunRequest } from '@forgestead/agent-core/claude/runner.ts';
 import type { Listener } from '@forgestead/agent-core/claude/types.ts';
 import type { JobStore } from '@forgestead/agent-core/jobs/store.ts';
@@ -25,11 +26,12 @@ import { scopeOf } from './views.ts';
 const MINUTE = 60_000;
 
 /**
- * 읽기 도구는 경로 규칙으로만 허용한다 — 작업 디렉터리(프로젝트 폴더) 안. 이름만 적으면(`Read`) 어느 경로든 읽혀서, 자료 속
- * 지시문에 끌려 다른 프로젝트나 홈의 파일을 읽고 웹 읽기로 내보낼 수 있다. `./**` 는 작업 디렉터리 기준이고, 밖의 경로는
- * `dontAsk` 에서 거부된다(Claude Code 2.1.346 실측: 안의 Read·Glob·Grep 은 되고, 밖의 절대 경로는 셋 다 거부).
+ * 읽기 도구는 작업 디렉터리(프로젝트 폴더) 안으로 묶은 규칙으로만 허용한다(core `inWorkDir`, `Read(./**)` 꼴).
+ * 이름만 적으면(`Read`) 어느 경로든 읽혀서, 자료 속 지시문에 끌려 다른 프로젝트나 홈의 파일을 읽고 웹 읽기로 내보낼 수
+ * 있다. 밖의 경로는 `dontAsk` 에서 거부된다(Claude Code 2.1.346 실측: 안의 Read, Glob, Grep 은 되고, 밖의 절대 경로는
+ * 셋 다 거부).
  */
-export const READ_RULES = ['Read(./**)', 'Glob(./**)', 'Grep(./**)'] as const;
+export const READ_RULES: readonly string[] = inWorkDir('Read', 'Glob', 'Grep');
 export const WEB_TOOLS = ['WebSearch', 'WebFetch'] as const;
 /** 셸·파일 쓰기 도구. 어떤 작업도 허용하지 않고, 금지 목록에 적어 둔다(금지가 허용보다 우선 — core). `PowerShell` 은 core 기본 금지. */
 export const WRITE_TOOLS = ['Bash', 'Edit', 'Write', 'NotebookEdit', 'MultiEdit'] as const;

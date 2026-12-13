@@ -29,7 +29,7 @@ cd web && bun run typecheck && bun run test && bun run build   # 화면 앱(빌�
 
 ## 공통 코어
 
-- `@forgestead/agent-core` 는 태그(`github:Forgestead/agent-core#v0.1.0`)로만 받는다. 브랜치, 커밋 해시, 로컬 링크로
+- `@forgestead/agent-core` 는 태그(`github:Forgestead/agent-core#v0.1.1`)로만 받는다. 브랜치, 커밋 해시, 로컬 링크로
   바꾸지 않는다.
 - core 를 고치지 않는다. 부족한 것은 제품에서 얇게 감싸고 PR 본문의 「주의, 남은 일」에 적는다.
 - core 함정을 따른다.
@@ -46,8 +46,9 @@ cd web && bun run typecheck && bun run test && bun run build   # 화면 앱(빌�
   서버가 기록에서 만든다(`src/stage/markdown.ts`).
 - 작업 종류별 도구, 권한, 상한, 세션은 `src/jobs/requests.ts` 한 곳에서 정한다. 금지 목록(Bash, Edit, Write,
   NotebookEdit, MultiEdit)과 `dontAsk` 를 빼지 않는다. `test/job-requests.test.ts` 가 이를 확인한다.
-- 읽기 도구는 이름(`Read`)이 아니라 경로 규칙(`Read(./**)`, `READ_RULES`)으로 허용한다. 이름만 주면 `dontAsk` 에서도
-  프로젝트 폴더 밖이 읽힌다(Claude Code 2.1.346 실측). 규칙을 바꾸면 `bun run video:smoke` 의 「읽기 범위」를 본다.
+- 읽기 도구는 이름(`Read`)이 아니라 경로 규칙(`READ_RULES` = core `inWorkDir('Read', 'Glob', 'Grep')`, `Read(./**)` 꼴)으로
+  허용한다. 이름만 주면 `dontAsk` 에서도 프로젝트 폴더 밖이 읽힌다(Claude Code 2.1.346 실측). 규칙을 바꾸면
+  `bun run video:smoke` 의 「읽기 범위」를 본다.
 - 맞춤 도구의 입력 검사는 서버가 한다(자료 소속, PPTX 슬라이드 번호, 겹치는 id, 승인된 앞 단계의 구성). 검사에
   걸리면 도구 결과의 `isError` 로 Claude 에게 이유를 돌려준다. 던지지 않는다. PDF 쪽 수는 어림이라 쪽 번호를
   거부하는 데 쓰지 않는다.
