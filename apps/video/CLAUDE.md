@@ -54,6 +54,12 @@ cd web && bun run typecheck && bun run test && bun run build   # 화면 앱(빌�
   거부하는 데 쓰지 않는다.
 - 단계 전이(실행, 승인, 피드백, 낡음)는 `src/stage/machine.ts` 의 순수 함수가 정한다. 서비스와 화면은 그 결과
   (`StageView.actions` 의 거절 이유)를 그대로 쓰고 같은 판단을 다시 하지 않는다.
+- 프로젝트 설정(분류, 목표 길이)을 바꿀 수 있는지도 `machine.ts` 의 `decideSettings` 가 정한다(단계 작업이 줄에 있거나
+  돌면 409). 분류는 `src/api/stage-data.ts` 의 `CATEGORIES` 와 라벨 표, Claude 에게 가는 지침은 `src/jobs/prompt.ts` 의
+  `CATEGORY_GUIDES` 에 더한다. 목표 길이와 코멘트의 범위, 허용 폭은 `src/api/limits.ts` 의 상수와 함수 하나를 서버와
+  화면이 함께 쓴다.
+- 기획 판에는 서버가 만들 때의 설정을 찍는다(`PlanData.madeWith`, Claude 입력이 아니다). 설정이 바뀌어도 판을 낡게
+  하지 않는다. 화면이 어긋남을 알리고(`web/src/screens/plan/settings-notice.ts`) 이미 있는 피드백 흐름으로 다시 한다.
 - 화면과 함께 쓰는 응답 타입은 `src/api/` 에 둔다. 이 폴더는 `stage-data.ts` 말고는 아무것도 가져오지 않는다
   (`web/` 이 경로 별칭 `@api` 로 직접 읽는다).
 - 화면 주소는 `src/api/screens.ts` 한 곳에서 정한다. 서버(`src/http/app.ts`)와 화면 개발 서버(`web/vite.config.ts`)가

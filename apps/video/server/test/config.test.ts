@@ -72,7 +72,7 @@ describe('설정 읽기', () => {
   });
 });
 
-describe('0.2.0 에서 바뀐 옛 키(0.2.x 동안 읽는다)', () => {
+describe('0.2.0 에서 바뀐 옛 키(0.3.x 까지 읽는다)', () => {
   test('지금 키가 비었으면 옛 키(VIDEO_PORT, VIDEO_MODEL, VIDEO_EFFORT) 값을 읽는다', () => {
     const config = loadConfig({ VIDEO_PORT: '9100', VIDEO_MODEL: 'opus' }, new Map([['VIDEO_EFFORT', 'low']]), tempHome());
     expect(config.port).toBe(9100);
