@@ -9,10 +9,20 @@ import { LOOPBACK_MAX_BYTES, loopbackGet } from '../src/platform/loopback-http.t
 
 const never = new AbortController().signal;
 
-/** 받은 바이트와 무관하게 정해진 글을 돌려주는 날 TCP 서버. */
-async function rawServer(onConnect: (socket: Socket) => void): Promise<{ readonly port: number; readonly server: Server; close(): Promise<void> }> {
+interface RawServer {
+  readonly port: number;
+  readonly server: Server;
+  /** 받은 TCP 연결 수(요청을 보냈든 아니든) */
+  connections(): number;
+  close(): Promise<void>;
+}
+
+/** 받은 바이트와 무관하게 정해진 글을 돌려주는 날 TCP 서버. `onRequest` 는 요청 머리글을 다 받은 뒤에 불린다. */
+async function rawServer(onRequest: (socket: Socket) => void): Promise<RawServer> {
   const sockets = new Set<Socket>();
+  let connections = 0;
   const server = createServer((socket) => {
+    connections += 1;
     sockets.add(socket);
     socket.on('error', () => {});
     socket.on('close', () => sockets.delete(socket));
@@ -22,7 +32,7 @@ async function rawServer(onConnect: (socket: Socket) => void): Promise<{ readonl
       seen += chunk.toString('latin1');
       if (seen.includes('\r\n\r\n')) {
         seen = '';
-        onConnect(socket);
+        onRequest(socket);
       }
     });
   });
@@ -34,6 +44,7 @@ async function rawServer(onConnect: (socket: Socket) => void): Promise<{ readonl
   return {
     port: address.port,
     server,
+    connections: () => connections,
     close: () =>
       new Promise<void>((resolve) => {
         for (const socket of sockets) {
@@ -134,22 +145,20 @@ describe('이 PC 의 포트에 GET', () => {
   });
 
   test('신호로 끊기면 그 이유로 던진다(이미 끊긴 신호면 붙지도 않는다)', async () => {
-    let connections = 0;
-    const silent = await rawServer(() => {
-      connections += 1;
-    });
+    const silent = await rawServer(() => {});
     try {
       const d = deadline(40);
       const began = performance.now();
       await expect(loopbackGet(silent.port, '/', d.signal)).rejects.toThrow('시간 초과');
       expect(performance.now() - began).toBeLessThan(1500);
-      expect(connections).toBe(1);
+      expect(silent.connections()).toBe(1);
 
+      // 붙었다가 끊는 것도 아니다: 서버가 받은 연결 수가 그대로다
       const aborted = new AbortController();
       aborted.abort(new Error('먼저 끊음'));
       await expect(loopbackGet(silent.port, '/', aborted.signal)).rejects.toThrow('먼저 끊음');
-      await Bun.sleep(30);
-      expect(connections).toBe(1);
+      await Bun.sleep(50);
+      expect(silent.connections()).toBe(1);
     } finally {
       await silent.close();
     }
