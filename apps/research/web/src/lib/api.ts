@@ -127,7 +127,8 @@ export const api = {
   references: {
     list: (projectId: number, signal?: AbortSignal) => get<ReferenceView[]>(`/api/projects/${projectId}/references`, signal),
     /**
-     * PDF 한 개 올리기. 하나도 못 넣으면 서버가 400 이지만 본문은 같은 모양(`errors` 에 이유)이라 그대로 돌려준다.
+     * PDF 한 개 올리기. 하나도 못 넣으면 서버가 400 이지만 본문에 올리기 결과(`errors` 에 이유)도 함께 있어(오류 모양
+     * `ok: false`, `result` 와 같이 온다) 그대로 돌려준다.
      * 그 밖의 오류(폴더 없음 등)는 던진다.
      */
     upload: async (projectId: number, file: File): Promise<UploadResult> => {

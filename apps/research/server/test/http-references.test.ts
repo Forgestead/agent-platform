@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { tinyPdf } from '../scripts/tiny-pdf.ts';
-import type { AcceptView, CandidateView, ComparisonsView, JobView, ReferenceView } from '../src/api/views.ts';
+import type { AcceptView, CandidateView, ComparisonsView, ErrorBody, JobView, ReferenceView } from '../src/api/views.ts';
 import { DownloadError } from '../src/reference/download.ts';
 import { type HttpRig, httpRig } from './support/http.ts';
 
@@ -84,6 +84,11 @@ test('PDF 검사: 확장자, %PDF 머리, 빈 올리기, multipart 아님. 섞�
   expect(mixed.errors[1]?.error).toContain('%PDF');
   const none = await rig.call('POST', `/api/projects/${p.id}/references`, form(['bad.pdf', 'x']));
   expect(none.status).toBe(400);
+  // 하나도 못 넣으면 오류 응답 모양(ok, result)과 올리기 결과(errors 등)를 함께 준다
+  const noneBody = (await none.json()) as Upload & ErrorBody;
+  expect(noneBody).toMatchObject({ ok: false, added: [], jobs: [] });
+  expect(noneBody.result).toContain('bad.pdf');
+  expect(noneBody.errors.map((e) => e.name)).toEqual(['bad.pdf']);
   expect((await rig.call('POST', `/api/projects/${p.id}/references`, new FormData())).status).toBe(400);
   expect((await rig.call('POST', `/api/projects/${p.id}/references`, { file: 'x' })).status).toBe(400);
   await rig.idle();

@@ -3,9 +3,10 @@ import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import type { Context, Hono } from 'hono';
 
 import { CANDIDATE_STATES, type CandidateState } from '../api/research.ts';
-import type { AcceptView, ComparisonsView, JobView, ReferenceView } from '../api/views.ts';
+import type { AcceptView, ComparisonsView, ErrorBody, JobView, ReferenceView } from '../api/views.ts';
 import type { AppServices } from '../boot/services.ts';
 import { jsonBody, texts } from './body.ts';
+import { errorBody } from './respond.ts';
 import { candidateView, comparisonView, jobView, referenceView } from './views.ts';
 
 /** 한 요청에 올릴 수 있는 PDF 수(화면은 한 파일씩 보낸다). */
@@ -41,7 +42,13 @@ export function referenceRoutes(app: Hono, s: AppServices): void {
         errors.push({ name: file.name, error: e.message });
       }
     }
-    return c.json<UploadResult>({ added, jobs, errors }, added.length > 0 ? 201 : 400);
+    if (added.length === 0) {
+      // 하나도 못 넣었으면 오류 응답 모양(`ok: false`, `result`)에 올리기 결과를 함께 싣는다(화면은 `errors` 를 보인다)
+      const first = errors[0];
+      const why = first === undefined ? '' : `: ${first.name} (${first.error})${errors.length > 1 ? ` 외 ${errors.length - 1}개` : ''}`;
+      return c.json<ErrorBody & UploadResult>({ ...errorBody(`넣은 PDF 가 없습니다${why}`), added, jobs, errors }, 400);
+    }
+    return c.json<UploadResult>({ added, jobs, errors }, 201);
   });
 
   /** 폴더 훑기: `references/` 에 직접 넣은 PDF 를 등록하고 분석을 접수한다. */
