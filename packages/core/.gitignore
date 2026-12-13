@@ -24,3 +24,7 @@ scratch/
 
 # Claude Code 서브 에이전트의 작업트리(커밋에 저장소 안의 저장소로 들어가지 않게)
 .claude/worktrees/
+
+# Claude Code 개인 설정(내 환경에만 맞는 지침과 권한 — .claude/rules/claude-md-rules.md 「둘 곳」)
+CLAUDE.local.md
+.claude/settings.local.json
