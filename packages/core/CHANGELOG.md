@@ -2,6 +2,32 @@
 
 0.x 동안은 minor 가 호환을 깰 수 있습니다. 깨는 버전에는 「올릴 때 고칠 것」을 적습니다.
 
+## 0.1.2 (2026-12-13)
+
+호환을 깨지 않습니다. 새 파일만 더했습니다. 제품은 태그를 올리고, 전환 메뉴를 쓸 제품만 아래를 붙입니다.
+
+### 새로 내보내는 것: 떠 있는 플랫폼 찾기
+
+제품(dev, research, video)이 서로 떠 있는지 알아 화면에서 옮겨 다닐 수 있게 하는 서버 쪽 공통 부분입니다.
+화면 컴포넌트는 core 에 없습니다. 붙이는 법은 README 「떠 있는 플랫폼 찾기」에 있습니다.
+
+- `api/peers.ts`: 플랫폼 표 `PLATFORMS`(dev 8777, research 8780, video 8790), `PlatformId`, `PlatformIdentity`,
+  `PlatformStatus`, `PlatformsResponse`, 경로 `PLATFORMS_PATH`, `PLATFORM_SELF_PATH`. 아무것도 가져오지 않아 화면이 함께 쓴다.
+- `platform/peers.ts`
+  - `announcePlatform(self, opts): { close() }`: `<runDir>/<id>.json` 에 `{ id, name, version, url, pid, startedAt }` 를
+    임시 파일로 쓴 뒤 이름을 바꿔 둔다. `close()` 는 파일의 pid 가 자기 것일 때만 지운다. 쓰지 못해도 던지지 않는다.
+  - `listPlatforms(self, opts): Promise<PlatformStatus[]>`: 표의 셋을 모두 돌려준다. 자기는 확인 없이 `current`, `running`.
+    다른 제품은 알림 파일의 포트로 `GET /api/platforms/self` 를 부르고(동시에, 기본 700ms) 응답의 `id` 가 맞을 때만 `running`.
+    알림 파일이 없으면 부르지 않는다. 던지지 않는다.
+  - `peerUrl(raw)`: `http://127.0.0.1:<1~65535>/` 꼴만 받는다(URL 해석기를 거치지 않는 정규식 하나). `readAnnouncement(id, runDir)`.
+  - `platformIdentity(self)`: `{ id, name, version }`. `peerOptionsFromEnv(env, home?)`: `FORGESTEAD_RUN_DIR`(기본
+    `~/.forgestead/run`), `FORGESTEAD_PEERS`(`off`, `false`, `no`, `0` 이면 끔)에서 `{ runDir, enabled }` 를 만든다.
+- `platform/loopback-http.ts`: `loopbackGet(port, path, signal)`. 127.0.0.1 의 포트에 소켓으로 보내는 GET 이다.
+  Bun 의 `fetch` 와 `node:http` 는 `HTTP_PROXY` 가 있으면 127.0.0.1 로 가는 요청도 프록시로 보냈다(Bun 1.3.14, macOS 실측).
+  응답은 16KB 까지, 조각 전송은 읽지 않는다.
+- `http/peer-routes.ts`: `peerRoutes(app, { self, opts })` 가 Hono 앱에 `GET /api/platforms`(`{ platforms }`),
+  `GET /api/platforms/self`(자기 소개) 를 단다. dev 의 `GET /api/platform`(연동 상태)과 겹치지 않는 경로다.
+
 ## 0.1.1 (2026-12-13)
 
 호환을 깨지 않습니다. 내보내는 이름을 옮기거나 지우지 않았고 테이블도 그대로입니다. 제품은 태그만 올리면 됩니다.
