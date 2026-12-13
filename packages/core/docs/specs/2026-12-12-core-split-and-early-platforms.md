@@ -135,7 +135,7 @@ interface ClaudeRunResult {
   - 읽기·편집 도구는 이름이 아니라 작업 폴더 경로 규칙으로 준다(`Read(./**)`, `Edit(./**)` 꼴). 이름만 주면 `dontAsk` 에서도
     작업 폴더 밖이 읽히고 `acceptEdits` 의 편집이 밖에 써진다(Claude Code 2.1.346 실측). `inWorkDir(...tools)` 가 이 규칙을
     만든다. 실측은 `Read`·`Glob`·`Grep`(`dontAsk`)과 `Write`(`acceptEdits`)이고, `Edit` 는 같은 계열이라 따로 재지 않았다.
-    이 다섯 밖의 이름은 던진다. v0.1.0 을 쓰는 제품은 각자 `./**` 규칙을 적었다(5.3, 6.3).
+    이 다섯 밖의 이름은 던진다. research·video 0.2.0 이 이것을 쓴다(5.3, 6.3). dev 는 아직 v0.1.0 이다.
   - 샌드박스는 기본으로 작업 폴더 밖 읽기를 막지 않는다(실측). 셸을 여는 실행은 `filesystem.denyRead` 에 홈의 비밀 자리를
     준다. `HOME_SECRET_PATHS` 가 그 목록이다(`SECRET_READS` 의 여덟 자리 + `~/.gnupg`, `~/.pypirc`, 샌드박스 경로 꼴).
     실행기 기본값에는 넣지 않는다. 부르는 쪽이 `sandbox.filesystem.denyRead` 로 넘긴다.
@@ -143,7 +143,9 @@ interface ClaudeRunResult {
   - 샌드박스의 기본 쓰기 범위에는 작업 폴더와 그 아래 말고도 Claude Code 의 사용자별 임시 폴더(`/tmp/claude-<uid>`, 셸의
     `$TMPDIR`)가 든다. 이 PC 의 다른 Claude Code 세션이 함께 쓰는 폴더라, 실행마다 전용 폴더를 만들어 `extraEnv` 의
     `CLAUDE_CODE_TMPDIR` 로 주고 끝나면 지운다. 그 폴더를 `filesystem.denyWrite` 로 막는 방법은 cwd 추적 파일까지 막아
-    모든 Bash 명령이 exit 1 로 끝나 버렸다(Claude Code 2.1.346 실측, 5.3).
+    모든 Bash 명령이 exit 1 로 끝나 버렸다(Claude Code 2.1.346 실측, 5.3). 셸이 다른 세션 파일을 읽어 작업 폴더로 옮기지
+    못하게 공용 폴더(`/tmp/claude-<uid>`, `/private/tmp/claude-<uid>`)는 `denyRead` 에 넣는다. 읽기가 막히고 명령은 exit 0 으로
+    돈다(같은 실측).
 - 시험할 수 있게 SDK `query` 와 자식 띄우기를 주입받는다(dev `engine-harness.ts` 와 같은 방식). 가짜 SDK 시험 도구는
   `src/testing/` 에 둔다. core 의 시험과 제품 시험이 같은 파일을 가져다 쓴다(`test/support/` 에 따로 두지 않는다).
   - `fake-claude.ts`: `fakeClaude`(실행기에 넣는 가짜 query·자식), `callsTools`·`useTool`(앱 안 MCP 처리기를 실제로 부른다,
@@ -283,8 +285,9 @@ interface ClaudeRunResult {
   - 실측(macOS, Claude Code 2.1.346, SDK 0.3.336, haiku): `../`, 밖의 절대 경로, `/tmp`, `/tmp/claude-<uid>`, `~` 쓰기는
     막히고 작업 폴더와 그 실행의 `$TMPDIR` 에만 써진다. `denyWrite` 로 공용 폴더를 막는 방법은 cwd 추적 파일까지 막아
     모든 Bash 가 exit 1 로 끝나 버렸다. Linux(bubblewrap)는 재지 않았다.
-  - 읽기: 샌드박스는 작업 폴더 밖 읽기를 막지 않으므로 `denyRead` 에 홈의 비밀 자리(core 비밀 읽기 금지의 여덟 자리 + `~/.gnupg`,
-    `~/.pypirc`)를 준다. 셸이 비밀을 프로젝트 폴더로 복사하면 다른 작업이 읽어 내보낼 수 있어서다(macOS 실측).
+  - 읽기: 샌드박스는 작업 폴더 밖 읽기를 막지 않으므로 `denyRead` 에 홈의 비밀 자리(core `HOME_SECRET_PATHS`)와 공용 임시
+    폴더(`/tmp/claude-<uid>`, `/private/tmp/claude-<uid>`)를 준다. 셸이 비밀이나 다른 세션 파일을 프로젝트 폴더로 복사하면
+    다른 작업이 읽어 내보낼 수 있어서다. 4차 실측(macOS)에서 둘 다 `cat` 이 거부되고 평범한 명령은 exit 0 이었다.
 - Windows 에서는 `EXP_RUN` 을 막고 화면에 이유를 보인다(샌드박스 없음). 나머지 작업은 Windows 에서도 돈다.
 - 상한: `EXP_RUN` 2시간, `CHAT` 30분, 나머지 20분. 무응답 상한 10분.
 - 모든 작업의 시스템 프롬프트 덧붙임에 「연구 개요 요약, 참고 문헌 목록(id·키·제목·분석 여부), 최근 발견 5개, 열린 할 일,
