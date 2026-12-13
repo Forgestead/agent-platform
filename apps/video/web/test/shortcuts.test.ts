@@ -46,6 +46,11 @@ describe('Alt 단축키 판별(dev, research, video 공통 규칙)', () => {
     expect(altShortcutKey(alt('j', 'KeyJ', OUTSIDE, { altKey: false }))).toBeNull();
   });
 
+  test('숫자 패드는 단축키가 아니다(Windows 의 Alt+숫자 패드는 글자 코드 입력)', () => {
+    expect(altShortcutKey(alt('1', 'Numpad1'))).toBeNull();
+    expect(altShortcutKey(alt('1', 'Numpad1', TEXTAREA))).toBeNull();
+  });
+
   test('영문, 숫자 글쇠가 아니면 단축키가 아니다', () => {
     expect(altShortcutKey(alt('Enter', 'Enter'))).toBeNull();
     expect(altShortcutKey(alt('ArrowLeft', 'ArrowLeft'))).toBeNull();

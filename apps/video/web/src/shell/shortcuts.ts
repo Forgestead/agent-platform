@@ -5,13 +5,17 @@
  * - 아니면 자판 위치(`e.code`)를 쓴다: macOS 의 Option 은 `¡`, `†`, Dead 같은 글자를 내고, AZERTY 숫자 줄은 `&`, `é` 를 낸다.
  * - 위치로 찾았는데 그 글쇠가 글자를 치는 중이고 초점이 입력 칸이면 단축키가 아니다(글자 입력을 막지 않는다).
  *   그래서 macOS 는 입력 칸 밖에서만 Option+글쇠가 먹고, Windows, Linux 는 어디서나 Alt+글쇠가 먹는다.
- * - Ctrl+Alt(AltGr), Meta, 한글 조합 중에는 단축키가 아니다.
+ * - Ctrl+Alt(AltGr), Meta, 한글 조합 중, 숫자 패드(Windows 의 Alt 글자 코드 입력)는 단축키가 아니다.
  */
 export type ShortcutEvent = Pick<KeyboardEvent, 'key' | 'code' | 'altKey' | 'ctrlKey' | 'metaKey' | 'isComposing' | 'target'>;
 
 /** Alt 단축키의 논리 글쇠('1'…'9', 'a'…'z'), 아니면 null. 단축키를 실제로 실행할 때만 preventDefault 한다. */
 export function altShortcutKey(e: ShortcutEvent): string | null {
   if (!e.altKey || e.ctrlKey || e.metaKey || e.isComposing) {
+    return null;
+  }
+  // Windows 의 Alt+숫자 패드는 글자 코드 입력이다(Alt+164 -> ñ)
+  if (e.code.startsWith('Numpad')) {
     return null;
   }
   if (/^[a-z0-9]$/i.test(e.key)) {
