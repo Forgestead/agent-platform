@@ -23,9 +23,15 @@ export const BRIEF_MAX_BYTES = 1024 * 1024;
 /** 자료와 설명에 붙이는 코멘트의 최대 글자 수. 서버 검사와 화면 입력 칸이 함께 쓴다. */
 export const COMMENT_MAX_CHARS = 300;
 
-/** 코멘트를 한 줄로 다듬는다: 줄바꿈과 이어진 공백은 한 칸으로, 앞뒤 공백은 뗀다(프롬프트의 한 줄). */
+/** 공백으로 보는 보이지 않는 글자: C0/C1 제어 문자(U+0085 포함), 폭 없는 글자(U+200B~200D, U+2060, U+FEFF). */
+const INVISIBLE = /[\u0000-\u001f\u007f-\u009f​-‍⁠﻿]/g;
+
+/**
+ * 코멘트를 한 줄로 다듬는다(프롬프트의 한 줄): 풀어쓴 한글(NFD)은 NFC 로 모으고, 보이지 않는 글자는 공백으로 바꾼 뒤
+ * 줄바꿈과 이어진 공백을 한 칸으로 모으고 앞뒤 공백을 뗀다. 보이는 글자가 없으면 빈 글(코멘트 없음)이다.
+ */
 export function cleanComment(text: string): string {
-  return text.replace(/\s+/g, ' ').trim();
+  return text.normalize('NFC').replace(INVISIBLE, ' ').replace(/\s+/g, ' ').trim();
 }
 
 /** 다듬은 코멘트의 글자 수(코드 포인트). 화면의 글자 수 표시와 서버 검사가 같은 수를 본다. */

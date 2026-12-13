@@ -162,6 +162,16 @@ describe('코멘트(자료와 설명에 사람이 붙이는 짧은 글)', () => 
     expect(h.assets.setComment(brief.id, '  말투는\n\n  이 글을   따라 줘 ').comment).toBe('말투는 이 글을 따라 줘');
   });
 
+  test('풀어쓴 한글은 모아서 저장하고, 보이는 글자가 없는 코멘트(폭 없는 글자뿐)는 지운다', () => {
+    h = harness();
+    const p = h.projects.create('정규화');
+    const brief = h.assets.writeBrief(p.id, '설명.md', '글');
+    const nfd = '가'.repeat(300).normalize('NFD');
+    expect(h.assets.setComment(brief.id, nfd).comment).toBe('가'.repeat(300));
+    expect(h.assets.setComment(brief.id, '​').comment).toBeNull();
+    expect(h.assets.get(brief.id).comment).toBeNull();
+  });
+
   test('300자까지 받는다(글자 수는 코드 포인트로 센다)', () => {
     h = harness();
     const p = h.projects.create('길이');

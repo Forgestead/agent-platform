@@ -56,6 +56,19 @@ describe('분류와 목표 길이의 상수', () => {
     expect(commentLength('😀😀')).toBe(2);
     expect(commentLength('  가  나  ')).toBe(3);
   });
+
+  test('코멘트는 NFC 로 모아 세고, 제어 문자와 폭 없는 글자는 공백으로 본다', () => {
+    // macOS 파일 이름에서 복사한 풀어쓴 한글(NFD)도 음절 하나를 한 글자로 센다
+    const nfd = '가나다'.normalize('NFD');
+    expect([...nfd].length).toBe(6);
+    expect(cleanComment(nfd)).toBe('가나다');
+    expect(commentLength('가'.repeat(150).normalize('NFD'))).toBe(150);
+    // 폭 없는 글자(U+200B~200D, U+2060, U+FEFF), C0/C1 제어 문자(U+0085 포함)는 공백이 되어 모인다
+    expect(cleanComment('표를​‍꼭\u0085\u0007써 줘⁠﻿')).toBe('표를 꼭 써 줘');
+    // 보이는 글자가 없으면 빈 글(코멘트 없음)
+    expect(cleanComment('​')).toBe('');
+    expect(cleanComment('‌⁠﻿\u0000 \u0085')).toBe('');
+  });
 });
 
 describe('프로젝트의 분류와 목표 길이', () => {
