@@ -6,7 +6,7 @@ import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { and, eq, like } from 'drizzle-orm';
 
 import type { AddedBy, PaperAnalysis, ReferenceStatus } from '../api/research.ts';
-import type { ResearchDb } from '../db/database.ts';
+import type { ResearchDb } from '../db/open.ts';
 import { reference, type ReferenceRow } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';

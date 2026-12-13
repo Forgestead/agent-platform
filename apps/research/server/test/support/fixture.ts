@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { openResearchMemoryDatabase, type ResearchDatabase } from '../../src/db/database.ts';
+import { openResearchMemoryDatabase, type ResearchDatabase } from '../../src/db/open.ts';
 import { RecordEvents, type RecordChange } from '../../src/events/record-events.ts';
 import { ProjectService } from '../../src/project/project-service.ts';
 

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { fakeRunner } from '@forgestead/agent-core/testing/fake-claude.ts';
 
 import { type AppServices, createServices } from '../../src/boot/services.ts';
-import { openResearchMemoryDatabase } from '../../src/db/database.ts';
+import { openResearchMemoryDatabase } from '../../src/db/open.ts';
 import { createHandler } from '../../src/http/app.ts';
 import { type Downloaded, DownloadError } from '../../src/reference/download.ts';
 import type { Respond } from './jobs.ts';

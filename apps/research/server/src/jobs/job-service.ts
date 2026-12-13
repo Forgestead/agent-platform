@@ -6,7 +6,7 @@ import { log } from '@forgestead/agent-core/log.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 
 import { JOB_KIND_LABELS, JOB_KINDS, type JobKind } from '../api/research.ts';
-import type { ResearchDb } from '../db/database.ts';
+import type { ResearchDb } from '../db/open.ts';
 import type { ReferenceRow } from '../db/schema.ts';
 import { ConflictError, NotFoundError } from '../errors.ts';
 import type { ToolServices } from '../tools/research-tools.ts';

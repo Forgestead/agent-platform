@@ -2,7 +2,7 @@ import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { and, desc, eq } from 'drizzle-orm';
 
 import type { FindingSource, Positioning, Relation, TodoOrigin } from '../api/research.ts';
-import type { ResearchDb } from '../db/database.ts';
+import type { ResearchDb } from '../db/open.ts';
 import { comparison, type ComparisonRow, experiment, finding, type FindingRow, todo, type TodoRow } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';

@@ -22,7 +22,7 @@ import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 import { isWindows } from '@forgestead/agent-core/platform/os.ts';
 
 import { createServices } from '../src/boot/services.ts';
-import { openResearchMemoryDatabase } from '../src/db/database.ts';
+import { openResearchMemoryDatabase } from '../src/db/open.ts';
 import { commandTimeline } from '../src/experiment/commands.ts';
 import { experimentDir } from '../src/experiment/plan-md.ts';
 import { recordCounts } from '../src/jobs/job-records.ts';

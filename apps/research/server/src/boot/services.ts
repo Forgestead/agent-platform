@@ -1,6 +1,6 @@
 import { runClaude } from '@forgestead/agent-core/claude/runner.ts';
 
-import type { ResearchDb } from '../db/database.ts';
+import type { ResearchDb } from '../db/open.ts';
 import { RecordEvents } from '../events/record-events.ts';
 import { ExperimentService } from '../experiment/experiment-service.ts';
 import type { RunFn } from '../jobs/handlers.ts';

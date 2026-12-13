@@ -8,7 +8,7 @@ import { APP_NAME, DEFAULT_PORT, LOG_FILE } from './app-info.ts';
 import { ENV_FILE, ensureEnvFile } from './boot/env-template.ts';
 import { createServices } from './boot/services.ts';
 import { ENV_KEYS, loadConfig } from './config/config.ts';
-import { openResearchDatabase, type ResearchDatabase } from './db/database.ts';
+import { openResearchDatabase, type ResearchDatabase } from './db/open.ts';
 import { createHandler } from './http/app.ts';
 
 /**
