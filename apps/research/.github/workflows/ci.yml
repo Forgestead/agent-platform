@@ -1,5 +1,7 @@
 # 서버(server/)와 화면 앱(web/)을 Ubuntu 에서 확인한다: 타입 검사, 단위 테스트, 화면 빌드.
 # 실제 Claude 를 쓰는 확인(bun run research:smoke)은 넣지 않는다(로그인과 토큰이 필요하다).
+# Ubuntu 만 돈다: 비공개 저장소라 macOS, Windows 러너는 Linux 보다 비싸게 매겨진다. OS 차이가 나는 공통 부품은
+# agent-core CI(공개 저장소, Ubuntu, macOS, Windows)가 확인하고, 실험 샌드박스는 smoke 로 macOS 에서 잰다.
 name: ci
 
 on:

@@ -13,14 +13,21 @@ export interface AppConfig {
   readonly port: number;
   /** Claude 모델(별칭이나 이름). null 이면 Claude Code 기본. */
   readonly model: string | null;
+  /** 생각 수준(예: low, medium, high). null 이면 Claude Code 기본. */
+  readonly effort: string | null;
+  /** Claude Code 실행 파일. null 이면 core 가 찾는다(PATH, 흔한 설치 자리). */
+  readonly claudeExecutable: string | null;
   readonly access: AccessConfig;
   /** 정적 파일 폴더(`server/static`). 화면 앱 빌드는 그 아래 `app/`. 없으면 null. */
   readonly staticDir: string | null;
 }
 
+/** 설정 키(`.env`, OS 환경변수). 제품 키는 `RESEARCH_AGENT_*`, 실행 파일은 dev, video 와 같은 `CLAUDE_EXE_COMMAND`. */
 export const ENV_KEYS = {
   port: 'RESEARCH_AGENT_PORT',
   model: 'RESEARCH_AGENT_MODEL',
+  effort: 'RESEARCH_AGENT_EFFORT',
+  claudeExecutable: 'CLAUDE_EXE_COMMAND',
   origins: 'ACCESS_ALLOWED_ORIGINS',
   hosts: 'ACCESS_ALLOWED_HOSTS',
 } as const;
@@ -35,6 +42,8 @@ export function loadConfig(osEnv: EnvMap, fileEnv: ReadonlyMap<string, string>, 
     home,
     port: parsePort(value(ENV_KEYS.port)),
     model: value(ENV_KEYS.model),
+    effort: value(ENV_KEYS.effort),
+    claudeExecutable: value(ENV_KEYS.claudeExecutable),
     access: accessConfig(value(ENV_KEYS.origins) ?? undefined, value(ENV_KEYS.hosts) ?? undefined),
     staticDir,
   };

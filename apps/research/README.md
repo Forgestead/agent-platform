@@ -6,7 +6,7 @@
 원칙은 **글보다 기록**입니다. Claude 는 긴 글 대신 맞춤 도구(`mcp__research__*`)로 구조화된 기록(논문 분석, 비교,
 후보, 실험 결과, 발견, 할 일)을 남기고, 화면은 그 기록을 표, 카드, 차트, 타임라인으로 보여 줍니다.
 
-공통 기능(Claude 실행기, 작업 줄, HTTP, DB)은 [agent-core](https://github.com/Forgestead/agent-core) `v0.1.0` 을 씁니다.
+공통 기능(Claude 실행기, 작업 줄, HTTP, DB)은 [agent-core](https://github.com/Forgestead/agent-core) `v0.1.1` 을 씁니다.
 
 ## 화면 미리 보기
 
@@ -35,8 +35,8 @@
 ## 필요한 것
 
 - [Bun](https://bun.sh) 1.3.14 (`server/.bun-version`)
-- 이 PC 에 설치되어 로그인된 [Claude Code](https://code.claude.com) (`claude` 명령). 구독 로그인이 기본이고,
-  API 키를 쓰려면 OS 환경변수 `ANTHROPIC_API_KEY` 를 둡니다.
+- 이 PC 에 설치되어 로그인된 [Claude Code](https://code.claude.com) (`claude` 명령이 PATH 에 있거나 `.env` 의
+  `CLAUDE_EXE_COMMAND`). 구독 로그인이 기본이고, API 키를 쓰려면 OS 환경변수 `ANTHROPIC_API_KEY` 를 둡니다.
 - 실험 실행은 macOS, Linux 에서만 합니다(아래 「권한과 샌드박스」). 실험이 Python 을 쓰면 `python3` 도 필요합니다.
 
 ## 실행
@@ -48,11 +48,23 @@ cd ../server && bun install && bun run dev   # http://127.0.0.1:8780/
 
 - 홈은 `bun run dev` 를 돌린 폴더(`server/`)입니다. 처음 기동하면 `.env` 틀(권한 600), `research-agent.db`,
   `logs/research-agent.log` 를 만듭니다. `.env` 는 자동으로 읽지 않고(`--no-env-file`) 앱이 직접 읽습니다.
-- 설정은 `.env.example` 과 같습니다: `RESEARCH_AGENT_PORT`(기본 8780), `RESEARCH_AGENT_MODEL`(비우면 Claude Code 기본),
-  `ACCESS_ALLOWED_ORIGINS`, `ACCESS_ALLOWED_HOSTS`. 고친 뒤 다시 시작합니다.
+- 설정은 아래 「설정」 표와 같고 `.env` 틀은 `.env.example` 과 같습니다. 고친 뒤 다시 시작합니다.
 - 서버는 `127.0.0.1` 에만 붙습니다. 다른 사이트에서 오는 상태 변경 요청과 허용하지 않은 Host 는 403 입니다.
-- 화면 개발 서버: `cd web && bun run dev`(http://127.0.0.1:5173, `/api` 는 8780 으로 넘김). 화면에서 POST 를 보내려면
-  `server/.env` 에 `ACCESS_ALLOWED_ORIGINS=http://127.0.0.1:5173` 을 넣습니다.
+- 화면 개발 서버: `cd web && bun run dev`(http://127.0.0.1:5180, `/api` 는 8780 으로 넘김). 화면에서 POST 를 보내려면
+  `server/.env` 에 `ACCESS_ALLOWED_ORIGINS=http://127.0.0.1:5180` 을 넣습니다.
+
+### 설정
+
+홈의 `.env` 나 OS 환경변수로 줍니다(OS 환경변수가 먼저). 비워 두면 기본값으로 돕니다.
+
+| 키                       | 기본                | 내용                                                         |
+|--------------------------|---------------------|--------------------------------------------------------------|
+| `RESEARCH_AGENT_PORT`    | `8780`              | 화면, API 포트                                               |
+| `RESEARCH_AGENT_MODEL`   | Claude Code 기본    | Claude 모델. 예: `sonnet`, `opus`, `haiku`                   |
+| `RESEARCH_AGENT_EFFORT`  | Claude Code 기본    | 생각 수준. 예: `low`, `medium`, `high`                       |
+| `CLAUDE_EXE_COMMAND`     | 자동                | Claude Code 실행 파일 경로. 비우면 PATH 와 흔한 설치 자리에서 찾음 |
+| `ACCESS_ALLOWED_ORIGINS` | 없음                | 루프백 밖에서 상태 변경 요청을 허용할 Origin(쉼표, 정확히 일치) |
+| `ACCESS_ALLOWED_HOSTS`   | 이 PC              | 화면, API 를 받아 줄 추가 호스트 이름(쉼표, 포트 제외)       |
 
 ## 연구 폴더 규칙
 
@@ -80,22 +92,38 @@ bib 를 못 쓰면 분석은 그대로 두고 서재의 분석 상태 칸과 그
 
 ## 화면
 
-상단바에 프로젝트 고르기(등록, 설정, 「폴더 없음」 표시), 탭 네 개(Alt+1~4), 작업 줄 단추(도는 것, 줄 선 것 수)가
-있습니다. 작업 줄 단추를 누르면 서랍이 열려 도는 작업의 실시간 활동, 줄 선 작업, 중단, 최근 끝난 작업과 실패 이유를
-봅니다. Claude 작업은 한 번에 하나만 돌고 나머지는 줄을 섭니다.
+상단바에 프로젝트 고르기(등록, 설정, 「폴더 없음」 표시), 탭 네 개(Alt+1~4), 버전, 작업 줄 단추(도는 것, 줄 선 것
+수)가 있습니다. 작업 줄 단추를 누르면 서랍이 열려 도는 작업의 실시간 활동, 줄 선 작업, 중단, 최근 끝난 작업과 실패
+이유를 봅니다. Claude 작업은 한 번에 하나만 돌고 나머지는 줄을 섭니다.
+
+단축키는 Alt+1~4(탭), Alt+J(작업 줄), Alt+T(테마)입니다. macOS 는 Option 이고, 입력 칸 안에서는 글자 입력이
+우선이라 Option+글쇠가 단축키로 먹지 않습니다(입력 칸 밖에서 누르세요). Windows, Linux 의 Alt 는 입력 칸 안에서도
+먹습니다. 글자 단축키는 자판 배열(Dvorak, AZERTY 등)의 글자를 따릅니다.
+
+프로젝트 설정에서 이름 바꾸기, 실험의 허용 도메인 고치기, 등록 지우기를 합니다. 등록을 지우면 이 앱의 기록(문헌 분석,
+비교, 후보, 실험, 발견, 할 일)도 지워지지만 폴더와 그 안의 파일은 그대로 남고, 같은 폴더를 다시 등록할 수 있습니다.
 
 1. **현황**: 연구 질문 한 줄과 「개요」(RESEARCH.md 보기, 고치기), 단계 진행 바(눌러서 바꾸기), 숫자 타일(참고 문헌 분석
-   완료/전체, 검색 후보, 실험 완료/실패/진행, 발견), 핵심 발견 카드(누르면 출처로), 다음 할 일(체크, 직접 추가),
-   실험 지표 차트(지표 하나 골라 실험별 막대, 선, 표), 최근 활동 타임라인(작업마다 한 줄과 남긴 기록 칩), 「현황 정리」.
+   완료/전체, 검색 후보, 실험 완료/실패/진행, 발견), 핵심 발견 카드(누르면 출처로, 지우기), 다음 할 일(체크, 직접 추가,
+   지우기), 실험 지표 차트(지표 하나 골라 실험별 막대, 선, 표), 최근 활동 타임라인(작업마다 한 줄과 남긴 기록 칩),
+   「현황 정리」.
 2. **문헌**
-   - 서재: 논문마다 한 줄(제목, 연도, 방법, 데이터, 주요 결과, 한계, 분석 상태). 줄을 펼치면 노트, PDF 열기, 다시 분석.
-     PDF 올리기(끌어 놓기 가능, 한 개 100MB 까지)와 「폴더 훑기」(`references/` 에 직접 넣은 PDF 등록).
+   - 서재: 논문마다 한 줄(제목, 연도, 방법, 데이터, 주요 결과, 한계, 분석 상태). 줄을 펼치면 노트, PDF 열기, 다시 분석,
+     등록 지우기. 다시 분석이 실패하면 앞 분석을 그대로 두고 이유를 보입니다. 등록을 지우면 PDF 는 폴더에 남고 노트와
+     bib 는 남은 기록으로 다시 씁니다. PDF 올리기(끌어 놓기 가능, 한 개 100MB 까지)와 「폴더 훑기」(`references/` 에
+     직접 넣은 PDF 등록).
    - 내 연구와 비교: 문헌별 관련도 막대, 관계 칩, 같은 점, 다른 점, 공백과 기회 표, 차별점과 공백 카드, 「비교하기」.
    - 검색: 키워드로 Claude 가 웹에서 찾은 후보 카드(제목, 연도, 출처, 추천 이유, 관련도)와 「추가」, 「무시」.
      「추가」는 PDF 주소가 있으면 서버가 받아 분석까지 하고, 없거나 받지 못하면 「링크만」으로 넣고 이유를 보입니다.
+     받는 동안 후보는 「추가 중」(`ADDING`)으로 잡혀 두 번 눌러도 한 번만 넣습니다. 그 사이 서버가 꺼지면 다음 기동 때
+     대기(`PENDING`)로 돌아갑니다.
 3. **실험**: 목록(번호, 제목, 상태, 가설, 주요 지표, 걸린 시간)과 지표 비교 차트, 「새 실험」. 상세는 계획(가설, 단계,
-   돌릴 명령, 볼 지표, 예상 시간), 승인과 피드백(같은 세션으로 재계획), 실행한 명령 타임라인(명령, 성공/실패, 걸린 시간,
-   출력 끝 20줄), 만든 파일 미리보기(그림, CSV 앞 50행, 그 밖은 이름과 크기), 지표 표, 결론.
+   돌릴 명령, 볼 지표, 예상 시간), 승인과 피드백(같은 세션으로 재계획), 계획 버리기, 실행한 명령 타임라인(명령,
+   성공/실패, 걸린 시간, 출력 끝 20줄), 만든 파일 미리보기(그림, CSV 앞 50행, 그 밖은 이름과 크기), 지표 표, 결론.
+   - 상태: 계획(`PLANNED`) -> 승인(`APPROVED`) -> 실행 중(`RUNNING`) -> 끝(`DONE`)/실패(`FAILED`)/중단(`ABORTED`).
+     계획을 버리면 `PLANNED` -> `ABORTED` 입니다. 승인한 뒤 실행이 시작되기 전에 실행 작업이 실패하거나 중단되면
+     `APPROVED` -> `FAILED`(중단이면 `ABORTED`)입니다.
+   - 피드백으로 재계획하는 동안에는 승인할 수 없습니다(API 409). 새 계획이 나온 뒤 승인합니다.
 4. **대화**: 프로젝트마다 이어지는 Claude 대화. 답 아래 「이번에 남긴 기록」 칩(발견 2, 할 일 1 ...), 실시간 활동 접기,
    「새 대화」.
 
@@ -118,15 +146,21 @@ Claude 가 하는 일은 모두 core 작업 줄의 작업입니다. 작업마다
 | `EXP_RUN`  | 계획 승인                  | 읽기, 편집, 셸, `record_experiment_result`, `record_finding` | `acceptEdits` + 샌드박스 | 2시간 | 실험마다 하나   |
 | `STATUS`   | 「현황 정리」              | 읽기, `set_stage`, `add_todo`, `record_finding`          | `dontAsk`                 | 20분  | 새              |
 
+- 실험의 세션: 「새 실험」의 `EXP_PLAN` 이 만든 세션을 승인 뒤 `EXP_RUN` 과 피드백 재계획이 이어 씁니다. 대화(`CHAT`)가
+  `propose_experiment` 로 만든 실험은 `EXP_PLAN` 없이 바로 계획(`PLANNED`)이 되고 세션이 비어 있어, 승인하면
+  `EXP_RUN` 이 새 세션에서 돕니다. 대화의 맥락은 이어지지 않고 `plan.md` 만 넘어갑니다.
+
 무응답 상한은 모두 10분입니다. 이어 쓸 세션이 없어졌으면 알리고 새 세션으로 한 번 더 돕니다. 모든 작업의 시스템
-프롬프트에 연구 개요 요약, 참고 문헌 목록, 최근 발견 5개, 열린 할 일을 덧붙이고, 긴 글 대신 기록 도구를 쓰고 답은
-5줄 이내로 하라고 안내합니다. 분석 기록 없이 끝난 분석은 참고 문헌 `FAILED`, 결과 기록 없이 끝난 실행은 실험 `FAILED`,
-중단은 `ABORTED` 로 서버가 맞춥니다.
+프롬프트에 연구 개요 요약(앞 1500자), 참고 문헌 목록(60개까지), 최근 발견 5개, 열린 할 일(15개까지), 실험 목록(15개까지)을
+덧붙이고, 긴 글 대신 기록 도구를 쓰고 답은 5줄 이내로 하라고 안내합니다. 분석 기록 없이 끝나거나 중단된 분석은 참고
+문헌을 `FAILED` 로 맞춥니다. 다만 앞 분석이 있으면(다시 분석) 앞 분석으로 `DONE` 을 지키고 이유를 분석 상태 칸에
+남깁니다. 결과 기록 없이 끝난 실행은 실험 `FAILED`, 중단한 실행은 실험 `ABORTED` 로 서버가 맞춥니다.
 
 ## 권한과 샌드박스
 
 - **셸은 `EXP_RUN` 에서만 엽니다.** 다른 작업은 `Bash` 를 허용 목록에 두지 않고 금지 목록에도 넣습니다. 그래서 실행한
   명령은 모두 실험 화면의 「실행한 명령」에 남습니다(그 작업의 `job_event` 에서 Bash 호출과 결과를 도구 id 로 짝짓습니다).
+- 노트북 편집(`NotebookEdit`)은 모든 작업에서 금지 목록에 넣습니다.
 - **`EXP_RUN` 밖의 파일 쓰기는 `RESEARCH.md` 하나뿐입니다.** `dontAsk` 에 `Edit(/RESEARCH.md)`, `Write(/RESEARCH.md)`
   만 허용합니다. `/` 로 시작하는 규칙은 작업 폴더(프로젝트 폴더) 기준입니다. `bun run research:smoke` 에서 실측했습니다:
   `RESEARCH.md` 는 써지고 `memo.txt`, `notes/RESEARCH.md` 는 거부됩니다. 노트, bib, `plan.md` 는 서버가 기록에서 만듭니다.
@@ -138,13 +172,28 @@ Claude 가 하는 일은 모두 core 작업 줄의 작업입니다. 작업마다
 - **`EXP_RUN` 은 샌드박스에서 돕니다.** SDK `sandbox` 설정으로
   `{ enabled: true, failIfUnavailable: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
   network: { allowedDomains }, filesystem: { denyRead } }` 를 넘깁니다.
-  - 쓰기: 샌드박스의 기본 쓰기 범위가 작업 폴더(= 프로젝트 폴더)와 그 아래라 `filesystem.allowWrite` 는 따로 주지
-    않습니다. 편집 도구는 `Edit(./**)`, `Write(./**)` 규칙과 `acceptEdits` 로 프로젝트 폴더 안에서만 허용됩니다.
-  - 읽기: 샌드박스는 기본으로 읽기를 막지 않습니다. 셸이 홈의 비밀을 프로젝트 폴더로 복사하면 대화나 검색이 읽어
-    내보낼 수 있으므로, 홈의 흔한 비밀 자리를 `denyRead` 로 막습니다: `~/.ssh`, `~/.config/gh`, `~/.git-credentials`,
-    `~/.netrc`, `~/.aws`, `~/.claude/.credentials.json`, `~/.npmrc`, `~/.docker/config.json`, `~/.gnupg`, `~/.pypirc`
-    (core 의 비밀 읽기 금지와 같은 자리 + 둘). smoke 에서 임시 폴더를 이 목록에 넣고 셸의 `cat` 이 거부되는 것을
-    실측했습니다(절대 경로, `~/` 꼴 모두. 목록에 없는 밖 폴더는 읽혔습니다).
+  - 쓰기: 셸이 쓸 수 있는 곳은 프로젝트 폴더와 그 실행만의 임시 폴더뿐입니다. 샌드박스의 기본 쓰기 범위는 작업 폴더와
+    Claude Code 의 사용자별 임시 폴더(`/tmp/claude-<uid>`, 셸의 `$TMPDIR`)입니다. 그런데 그 임시 폴더에는 이 PC 의
+    다른 Claude Code 세션 파일(작업 출력, scratchpad)도 있습니다. 그래서 실행마다 짧은 임시 폴더(`/tmp/ra-XXXXXX`)를
+    만들어 `CLAUDE_CODE_TMPDIR` 로 넘기고, 실행이 끝나면 지웁니다. `filesystem.allowWrite` 는 주지 않습니다. 편집
+    도구는 `Edit(./**)`, `Write(./**)` 규칙과 `acceptEdits` 로 프로젝트 폴더 안에서만 허용됩니다.
+  - 셸 쓰기 실측(smoke `rules`, SDK 0.3.336, Claude Code 2.1.346, haiku, macOS):
+    - 처음에는 `$TMPDIR`(`/tmp/claude-<uid>`)에 써졌습니다.
+    - 지금은 프로젝트 폴더와 `$TMPDIR`(그 실행의 `/tmp/ra-XXXXXX/claude-<uid>`)에만 써집니다. `../`, 밖 절대 경로,
+      `/tmp`, `/tmp/claude-<uid>`, `~/` 는 「operation not permitted」로 막혔습니다. 공용 임시 폴더를 `denyRead` 에
+      더한 뒤에도 같았고, 평범한 명령은 오류 없이 끝났습니다.
+    - 공용 임시 폴더를 `filesystem.denyWrite` 로 막는 방법도 재 보았지만 쓰지 않았습니다. Claude Code 가 명령마다 쓰는
+      작업 폴더 추적 파일(`cwd-*`)까지 막혀, 모든 명령이 종료 코드 1 로 끝났습니다.
+    - 함정: 임시 폴더 경로가 길면 Claude Code 는 셸에 그 아래가 아닌 짧은 대체 `$TMPDIR` 을 줍니다. 그래서 실행의 임시
+      폴더는 `/tmp/ra-XXXXXX` 처럼 짧게 만듭니다.
+  - 읽기: 샌드박스는 기본으로 읽기를 막지 않습니다. 셸이 홈의 비밀이나 다른 세션 파일을 프로젝트 폴더로 복사하면
+    대화나 검색이 읽어 내보낼 수 있으므로, 아래를 `denyRead` 로 막습니다.
+    - 홈의 흔한 비밀 자리(core `HOME_SECRET_PATHS`): `~/.ssh`, `~/.config/gh`, `~/.git-credentials`, `~/.netrc`,
+      `~/.aws`, `~/.claude/.credentials.json`, `~/.npmrc`, `~/.docker/config.json`, `~/.gnupg`, `~/.pypirc`
+    - Claude Code 공용 임시 폴더 `/tmp/claude-<uid>`, `/private/tmp/claude-<uid>`: 이 PC 의 다른 Claude Code 세션의
+      작업 출력, scratchpad 가 있습니다. 실험 셸의 `$TMPDIR` 은 그 실행만의 폴더라 겹치지 않습니다.
+    - smoke 에서 셸의 `cat` 이 거부되는 것을 실측했습니다(시험 폴더의 절대 경로 꼴과 `~/` 꼴, 공용 임시 폴더의
+      `/tmp` 꼴과 `/private/tmp` 꼴). 목록에 없는 밖 폴더는 읽혔고, 그 `cat` 은 오류 없이 끝났습니다.
   - 네트워크: 프로젝트 설정의 허용 도메인만. 기본값은 `pypi.org`, `files.pythonhosted.org`, `github.com`,
     `objects.githubusercontent.com`, `huggingface.co`, `cdn-lfs.huggingface.co`, `arxiv.org` 입니다. 비우면 모두 막습니다.
     `WebSearch`, `WebFetch` 는 `EXP_RUN` 에서 금지합니다.
@@ -167,6 +216,12 @@ Claude 가 하는 일은 모두 core 작업 줄의 작업입니다. 작업마다
   프로젝트 파일을 내보낼 수 있습니다. 필요 없는 도메인은 프로젝트 설정에서 지우세요.
 - **샌드박스 밖의 읽기 금지는 목록에 기댑니다.** `denyRead` 목록에 없는 홈의 파일은 셸이 읽을 수 있고, 프로젝트 폴더로
   복사하면 다른 작업이 읽습니다. 목록은 macOS 에서만 실측했습니다(Linux 의 bubblewrap 에서는 재지 않았습니다).
+- **실행의 임시 폴더가 남을 수 있습니다.** 실험 실행마다 만든 `/tmp/ra-XXXXXX` 는 실행이 끝나면(성공, 실패, 중단, 상한)
+  지우지만, 서버가 실행 중에 죽으면 남습니다. 기동 때 치우지 않습니다(지우지 못하면 서버 로그에 경고와 경로를 남깁니다).
+  내용은 그 실행의 Claude Code 임시 파일뿐이고 OS 가 임시 폴더를 비울 때 사라집니다.
+- **셸 쓰기 범위는 macOS 에서만 실측했습니다.** 실행마다 임시 폴더를 옮기는 것(`CLAUDE_CODE_TMPDIR`)은 Claude Code 가
+  그 변수 아래에 사용자별 임시 폴더를 만드는 동작에 기댑니다. Linux 의 bubblewrap 에서는 재지 않았습니다. Claude Code 를
+  올리면 `bun run research:smoke -- rules` 의 셸 쓰기 결과를 다시 봅니다.
 - **쓰기 확인과 열기 사이의 경쟁.** 서버는 쓰기 전에 경로의 디렉터리마다 `lstat` 으로 링크가 아닌지 보지만, 확인한 뒤
   열기 전에 실험의 셸이 중간 디렉터리를 링크로 바꿔치기하는 경쟁은 막지 못합니다(대상 파일은 `O_NOFOLLOW` 와 이름 바꾸기로
   따르지 않습니다). 실험이 도는 동안 서버가 그 프로젝트에 쓰는 일(노트, bib, `plan.md`)이 겹칠 때만 생깁니다.
@@ -193,7 +248,8 @@ bun run typecheck && bun run test && bun run build
 ```
 
 `research:smoke` 는 임시 폴더에서 작은 PDF 분석(`save_paper_analysis`), `RESEARCH.md` 경로 규칙, 읽기와 편집 경로 규칙
-(폴더 안만), macOS, Linux 에서 작은 실험(계획 -> 승인 -> 실행, `record_experiment_result`)을 확인합니다. 단계를 고르려면
+(폴더 안만)과 실험 셸의 읽기 금지, 쓰기 범위, macOS, Linux 에서 작은 실험(계획 -> 승인 -> 실행,
+`record_experiment_result`)을 확인합니다. 단계를 고르려면
 `bun run research:smoke -- rules` 처럼 이름(`analyze`, `md`, `rules`, `experiment`)을 주고, `--baseline` 을 더하면 옛 규칙
 (도구 이름만)과의 차이도 잽니다.
 

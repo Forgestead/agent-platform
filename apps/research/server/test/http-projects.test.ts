@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { OverviewView, ProjectView, ResearchMdView, SystemView, TodoView } from '../src/api/views.ts';
+import type { ErrorBody, OverviewView, ProjectView, ResearchMdView, SystemView, TodoView } from '../src/api/views.ts';
 import { type HttpRig, httpRig } from './support/http.ts';
 
 let rig: HttpRig;
@@ -20,7 +20,7 @@ test('등록: 실제 경로로, 같은 폴더 거부, 없는 폴더와 파일 �
 
   const again = await rig.call('POST', '/api/projects', { path: `${dir}/` });
   expect(again.status).toBe(400);
-  expect(((await again.json()) as { error: string }).error).toContain('이미 등록');
+  expect(((await again.json()) as ErrorBody).result).toContain('이미 등록');
   expect((await rig.call('POST', '/api/projects', { path: join(dir, 'none') })).status).toBe(400);
   writeFileSync(join(dir, 'f.txt'), 'x');
   expect((await rig.call('POST', '/api/projects', { path: join(dir, 'f.txt') })).status).toBe(400);
@@ -116,16 +116,18 @@ test('현황: 숫자 타일, 발견(출처 이름), 지표 시리즈, 활동의 
 });
 
 test('시스템: 이름, 버전, 실험 실행 가능 여부(Windows 면 이유)', async () => {
-  expect(await rig.json<SystemView>('GET', '/api/system')).toMatchObject({ name: 'Research Agent', version: '0.1.0', expRunBlocked: null, model: 'haiku' });
+  expect(await rig.json<SystemView>('GET', '/api/system/status')).toMatchObject({ name: 'Research Agent', version: '0.2.0', expRunBlocked: null, model: 'haiku' });
   await rig.close();
   rig = httpRig({ windows: true });
-  expect((await rig.json<SystemView>('GET', '/api/system')).expRunBlocked).toContain('Windows 에서는 실험을 실행하지 않습니다');
+  expect((await rig.json<SystemView>('GET', '/api/system/status')).expRunBlocked).toContain('Windows 에서는 실험을 실행하지 않습니다');
 });
 
 test('접근 보호: 다른 Origin 의 상태 변경과 허용되지 않은 Host 는 403', async () => {
   const dir = rig.folder();
   const foreign = await rig.call('POST', '/api/projects', { path: dir }, { origin: 'https://evil.example' });
   expect(foreign.status).toBe(403);
+  // core 접근 거부와 앱 오류가 같은 모양이다
+  expect(await foreign.json()).toEqual({ ok: false, result: expect.any(String) });
   const own = await rig.call('POST', '/api/projects', { path: dir }, { origin: 'http://127.0.0.1:8780' });
   expect(own.status).toBe(201);
   expect((await rig.call('GET', '/api/projects', undefined, { host: 'evil.example' })).status).toBe(403);
@@ -136,7 +138,7 @@ test('화면 앱: / 와 탭 주소는 index.html, 없는 API 는 JSON 404, 없�
   expect(await (await rig.call('GET', '/experiments')).text()).toContain('Research Agent');
   const api = await rig.call('GET', '/api/nothing');
   expect(api.status).toBe(404);
-  expect(((await api.json()) as { error: string }).error).toContain('없는 API');
+  expect(await api.json()).toEqual({ ok: false, result: expect.stringContaining('없는 API') });
   expect((await rig.call('GET', '/assets/none.js')).status).toBe(404);
   expect((await rig.call('GET', '/api/projects/abc/overview')).status).toBe(400);
 });

@@ -1,20 +1,17 @@
 import { join } from 'node:path';
 
 import { type AccessConfig, checkAccess } from '@forgestead/agent-core/http/access-control.ts';
-import { ParamError } from '@forgestead/agent-core/http/params.ts';
 import { serveStatic } from '@forgestead/agent-core/http/static.ts';
-import { log } from '@forgestead/agent-core/log.ts';
-import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { Hono } from 'hono';
 
 import { APP_DIR } from '../app-info.ts';
 import type { AppServices } from '../boot/services.ts';
-import { ConflictError, NotFoundError } from '../errors.ts';
 import { eventsRoute } from './events-route.ts';
 import { experimentRoutes } from './experiment-routes.ts';
 import { jobRoutes } from './job-routes.ts';
 import { projectRoutes } from './project-routes.ts';
 import { referenceRoutes } from './reference-routes.ts';
+import { errorBody, errorResponse } from './respond.ts';
 
 export interface HttpOptions {
   readonly port: number;
@@ -24,23 +21,11 @@ export interface HttpOptions {
   readonly model: string | null;
 }
 
-/** API 라우트를 모은 Hono 앱. 오류는 `{ error }` 로: 입력 오류 400, 없음 404, 그 밖 500. */
+/** API 라우트를 모은 Hono 앱. 오류는 `{ ok: false, result }`(`respond.ts`): 입력 400, 없음 404, 충돌 409, 그 밖 500. */
 export function createApi(s: AppServices, options: HttpOptions): Hono {
   const app = new Hono();
-  app.onError((e, c) => {
-    if (e instanceof InputError || e instanceof ParamError) {
-      return c.json({ error: e.message }, 400);
-    }
-    if (e instanceof NotFoundError) {
-      return c.json({ error: e.message }, 404);
-    }
-    if (e instanceof ConflictError) {
-      return c.json({ error: e.message }, 409);
-    }
-    log.error(`요청 처리 실패: ${c.req.method} ${c.req.path}: ${(e as Error).stack ?? String(e)}`);
-    return c.json({ error: `서버 오류: ${(e as Error).message}` }, 500);
-  });
-  app.notFound((c) => c.json({ error: `없는 API 입니다: ${c.req.method} ${c.req.path}` }, 404));
+  app.onError((e, c) => errorResponse(e, c.req.method, c.req.path));
+  app.notFound((c) => c.json(errorBody(`없는 API 입니다: ${c.req.method} ${c.req.path}`), 404));
   eventsRoute(app, s);
   projectRoutes(app, s, options);
   referenceRoutes(app, s);

@@ -8,7 +8,7 @@
         background: linear-gradient(135deg, var(--accent), var(--accent2)); box-shadow: 0 6px 18px -6px rgba(124,127,245,.7); }
 .brand-t { display: flex; flex-direction: column; }
 .brand .t { font-weight: 700; font-size: 15px; letter-spacing: -.02em; white-space: nowrap; }
-.brand .s { font-size: 11.5px; color: var(--muted); margin-top: -2px; white-space: nowrap; font-family: var(--mono); }
+.brand .s { font-size: 12px; color: var(--muted); margin-top: -2px; white-space: nowrap; }
 .nav { display: inline-flex; gap: 2px; padding: 3px; border-radius: 11px; background: var(--surface2); border: 1px solid var(--line); flex: none; }
 .nav a { height: 32px; padding: 0 15px; border-radius: 8px; color: var(--text2); font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 7px;
          text-decoration: none !important; transition: background .15s, color .15s; white-space: nowrap; }
@@ -18,6 +18,9 @@
 .nav a.on .k { opacity: .85; }
 .top .right { display: flex; align-items: center; gap: 8px; margin-left: auto; flex: none; }
 .live-chip { flex: none; }
+/* 버전: dev, video 와 같은 자리(상단 오른쪽)와 모양 */
+.top .ver { font-family: var(--mono); font-size: 11px; color: var(--muted); text-decoration: none !important; padding: 2px 6px; border-radius: 6px; white-space: nowrap; }
+.top .ver:hover { color: var(--text2); background: var(--surface2); }
 
 /* 작업 줄 단추 */
 .qbtn { height: 34px; display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface);
@@ -54,7 +57,7 @@
 
 /* 좁은 화면: 덜어 낼 것부터 */
 @media (max-width: 1280px) { .nav a .k { display: none; } }
-@media (max-width: 1080px) { .brand-t { display: none; } .nav a { padding: 0 11px; } .top { gap: 10px; padding: 10px 14px; } .picker { max-width: 220px; } }
+@media (max-width: 1080px) { .brand-t, .top .ver { display: none; } .nav a { padding: 0 11px; } .top { gap: 10px; padding: 10px 14px; } .picker { max-width: 220px; } }
 @media (max-width: 820px) {
   .top { flex-wrap: wrap; row-gap: 8px; }
   .nav { order: 5; flex: 1 0 100%; display: flex; }

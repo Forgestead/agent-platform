@@ -10,8 +10,6 @@ Research Agent 는 연구 폴더 하나를 프로젝트로 등록해, Claude 가
 - `web/`: React, Vite. `bun run build` 결과는 `server/static/app/` 에 놓이고 커밋하지 않는다.
 - 화면은 응답 타입을 `@api/*` 로 `server/src/api/` 에서 가져온다. `server/src/api/` 의 파일은 같은 폴더의 파일만
   가져온다. 그래야 화면 타입 검사가 서버 의존 없이 돈다.
-- 공통 기능은 `@forgestead/agent-core`(`github:Forgestead/agent-core#v0.1.0`)다. core 는 이 저장소에서 고치지 않는다.
-  core 의 결함이나 부족한 API 는 core 저장소 이슈로 남긴다.
 
 ## 확인 명령
 
@@ -21,11 +19,23 @@ cd server && bun test --no-env-file test/job-kinds.test.ts
 cd web && bun run typecheck && bun run test && bun run build
 ```
 
-- Bun 명령에는 `--no-env-file` 을 붙인다. 앱이 `.env` 를 직접 읽고 OS 환경변수를 먼저 쓰는데, Bun 이 `.env` 를
-  자동으로 읽으면 그 순서가 깨진다. `package.json` 스크립트에는 이미 붙어 있다.
 - `bun run research:smoke` 는 실제 Claude(haiku)로 돌아 토큰을 쓴다. CI 에 넣지 않는다. 권한 표(`KINDS`),
   `RESEARCH.md` 경로 규칙, 샌드박스 설정을 바꾼 뒤에 한 번 돌린다.
 - CI 는 `.github/workflows/ci.yml` 이다(Ubuntu, 위 명령과 같다).
+
+## 공통 코어
+
+- `@forgestead/agent-core` 는 태그(`github:Forgestead/agent-core#v0.1.1`)로만 받는다. 브랜치, 커밋 해시, 로컬 링크로
+  바꾸지 않는다. 설치되면 `server/node_modules/@forgestead/agent-core/` 에 있다.
+- core 를 이 저장소에서 고치지 않는다. 결함이나 부족한 API 는 core 저장소 이슈로 남기고, 제품에서 얇게 감싼다.
+- core 함정을 따른다.
+  - 서버는 core `listen` 으로만 띄운다(127.0.0.1, 유휴 끊기 없음). `Bun.serve` 를 직접 부르지 않는다.
+  - 자식 프로세스 환경은 core `cleanEnv()` 로 만든다.
+  - 기다리는 타이머에 `unref` 나 `AbortSignal.timeout()` 을 쓰지 않는다. Windows 의 Bun 이 그 기다림을 풀지 않았다.
+  - `.ts` 를 실행하는 명령은 모두 `bun --no-env-file` 로 돌린다. 앱이 `.env` 를 직접 읽고 OS 환경변수를 먼저 쓰는데,
+    Bun 이 `.env` 를 자동으로 읽으면 그 순서가 깨진다. `package.json` 스크립트에는 이미 붙어 있다.
+  - 경로 비교는 글자로 하지 않고 core `sameFile`, `realPath` 를 쓴다.
+- core 의 작업 기록 스키마(`job`, `job_event`)는 `server/src/db/schema.ts` 가 다시 내보낸다.
 
 ## 작업과 권한
 
@@ -34,20 +44,24 @@ cd web && bun run typecheck && bun run test && bun run build
 - 셸(`Bash`)은 `EXP_RUN` 에만 준다. 실험 화면의 「실행한 명령」은 `EXP_RUN` 작업의 `job_event` 만 읽는다.
 - `EXP_RUN` 밖의 파일 쓰기는 `Edit(/RESEARCH.md)`, `Write(/RESEARCH.md)` 뿐이다. `/` 는 작업 폴더 기준이고,
   smoke 로 실측한 형식이다. 노트, bib, `plan.md` 는 Claude 가 아니라 서버가 기록에서 만든다.
-- 읽기(`Read`, `Grep`, `Glob`)와 `EXP_RUN` 의 편집(`Edit`, `Write`)은 `Tool(./**)` 규칙으로만 허용한다. 도구 이름만
+- 읽기(`Read`, `Grep`, `Glob`)와 `EXP_RUN` 의 편집(`Edit`, `Write`)은 core `inWorkDir` 의 `Tool(./**)` 규칙으로만 허용한다. 이름만
   허용하면 폴더 밖이 읽히고 `EXP_RUN` 이 폴더 밖에 쓴다(Claude Code 2.1.346 실측). 규칙을 바꾸면
   `bun run research:smoke -- rules --baseline` 으로 다시 잰다.
-- `EXP_RUN` 은 Windows 에서 거부한다(`runBlockedReason`). 샌드박스 `filesystem` 에는 `denyRead`(`SANDBOX_DENY_READ`,
-  홈의 비밀 자리, `~/` 꼴)만 넣고 `allowWrite` 는 넣지 않는다(기본 쓰기 범위가 작업 폴더). 샌드박스는 기본으로 읽기를
-  막지 않는다. denyRead 의 절대, `~/` 꼴 거부는 smoke `rules` 단계로 2.1.346 에서 실측했다.
+- `EXP_RUN` 은 Windows 에서 거부한다(`runBlockedReason`). 샌드박스 `filesystem` 에는 `denyRead`(`SANDBOX_DENY_READ`:
+  core `HOME_SECRET_PATHS` 와 공용 Claude 임시 폴더 `/tmp/claude-<uid>`, `/private/tmp` 꼴)만 넣고 `allowWrite` 는
+  넣지 않는다. 샌드박스는 기본으로 읽기를 막지 않는다.
+- 셸의 쓰기 범위는 작업 폴더와 그 실행만의 임시 폴더(`server/src/jobs/run-temp.ts`)다. 이유는 아래 「함정」에 있다.
+  샌드박스 작업(`SANDBOX_KINDS`)의 `requestFor` 는 `tempDir` 를 꼭 받는다(타입과 실행 때 검사). denyRead 와 셸 쓰기
+  범위는 smoke `rules` 단계(`scripts/smoke-sandbox.ts`)로 2.1.346 에서 실측했다.
 - 맞춤 도구(`server/src/tools/`)는 실행마다 새 MCP 서버로 만든다. 도구가 받는 경로는 실제 경로로 프로젝트
   폴더 안인지 확인한다.
-- 기록 도구 없이 끝난 작업은 `server/src/jobs/job-service.ts` 의 맞추기(`#reconcile`)가 참고 문헌이나 실험을
-  `FAILED`(중단이면 `ABORTED`)로 바꾼다. 처리기에서 상태를 따로 맞추지 않는다.
+- 기록 도구 없이 끝난 작업은 `server/src/jobs/job-service.ts` 의 맞추기(`#reconcile`)가 상태를 바꾼다. 처리기에서
+  상태를 따로 맞추지 않는다.
+  - 분석: 참고 문헌을 `FAILED` 로(중단도 같다). 앞 분석이 있으면(다시 분석) `DONE` 을 지키고 이유를 남긴다.
+  - 실행: 실험을 `FAILED` 로, 중단이면 `ABORTED` 로.
 
 ## DB
 
-- 제품 스키마 `server/src/db/schema.ts` 는 core `jobs/schema.ts` 를 다시 내보낸다.
 - 스키마를 고치면 `cd server && bun run db:generate` 로 `server/src/db/migrations/` 의 SQL 과 `index.ts` 를 만들고
   함께 커밋한다. 마이그레이션 파일을 손으로 고치지 않는다.
 
@@ -58,17 +72,49 @@ cd web && bun run typecheck && bun run test && bun run build
 - `fakeRunner` 는 도구가 오류일 때만 `TOOL_RESULT` 를 낸다. 성공한 Bash 결과가 필요한 시험은 이벤트를 직접 넣는다.
 - HTTP 시험의 Host 헤더는 `127.0.0.1:8780` 이다. 다른 Host 는 core `checkAccess` 가 403 으로 막는다.
 
+## 함정
+
+실측으로 확인한 것이다(SDK 0.3.336, Claude Code 2.1.346, haiku, macOS, smoke `rules`). 다시 겪지 않는다.
+
+- 샌드박스의 기본 쓰기 범위에는 작업 폴더 말고 Claude Code 의 사용자별 임시 폴더(`/tmp/claude-<uid>`, 셸의
+  `$TMPDIR`)도 있다. 그 폴더에는 이 PC 의 다른 Claude Code 세션 파일(작업 출력, scratchpad)이 있어 실험 셸이 고칠 수
+  있었다. 그래서 `EXP_RUN` 마다 짧은 임시 폴더(`/tmp/ra-XXXXXX`)를 `CLAUDE_CODE_TMPDIR` 로 넘기고 `finally` 에서
+  지운다. 경로가 길면 셸은 그 아래가 아닌 짧은 대체 `$TMPDIR` 을 받으므로 짧게 둔다.
+- 공용 임시 폴더를 `filesystem.denyWrite` 로 막지 않는다. Claude Code 가 명령마다 쓰는 작업 폴더 추적 파일(`cwd-*`)도
+  막혀 모든 Bash 명령이 exit 1 로 끝났다.
+- 공용 임시 폴더는 쓰기만이 아니라 읽기도 기본으로 열려 있다. `denyRead` 로 막는다. 셸의 `$TMPDIR` 이 그 실행만의
+  폴더라 명령은 exit 0 으로 돈다(4차 실측).
+
 ## 코드 관례
 
 - TS strict, 2칸 들여쓰기, 작은따옴표를 쓴다. 주석, 메시지, 문서는 한국어, 식별자는 영어로 쓴다.
 - 400줄이 넘는 파일은 나눈다.
 - 문자열 리터럴이 든 코드는 heredoc, `sed` 대신 Edit, Write 도구로 쓴다. 한국어와 따옴표가 깨진다.
 - 상태, 출처, 기록 도구의 화면 라벨은 `server/src/api/research.ts` 의 `*_LABELS` 를 쓴다. 화면에 따로 적지 않는다.
-- 입력 오류는 core `InputError` 나 `ParamError`(400), 없는 대상은 `server/src/errors.ts` 의 `NotFoundError`(404)로
-  던진다. 응답 본문은 `{ error }` 다.
+- 입력 오류는 core `InputError` 나 `ParamError`(400), 없는 대상은 `server/src/errors.ts` 의 `NotFoundError`(404),
+  지금 상태와 부딪치는 요청은 `ConflictError`(409)로 던진다. `server/src/http/respond.ts` 가 응답으로 바꾼다.
+- 오류 응답 본문은 core 접근 거부(403)와 같은 `{ ok: false, result }`(`ErrorBody`)다. 500 은 고정 글을 보내고 원문은
+  로그에만 남긴다. 라우트에서 오류 본문을 직접 만들지 않고 던진다.
 
 ## Git
 
-- 브랜치는 `feature/<이름>`, 커밋은 한국어 Conventional Commits(`feat(jobs): ...`)로 쓴다.
-- 커밋 메시지에 `Co-Authored-By` 줄을 넣지 않는다.
-- 파일은 경로를 적어 `git add` 한다. `.env`, `*.db`, `logs/` 는 커밋하지 않는다.
+- 브랜치는 `feature/`, `fix/`, `refactor/`, `docs/`, `test/`, `ci/`, `chore/` 뒤에 영문 요약을 붙여 짓는다.
+  `main` 에 직접 푸시하지 않고 PR 로 올린다.
+- 커밋과 PR 은 한국어 Conventional Commits 로 쓴다. 예: `feat(jobs): 실험 재계획 추가`.
+  PR 본문은 `.github/pull_request_template.md` 를 따른다.
+- 커밋 메시지에 `Co-Authored-By` 줄과 `Generated with` 줄을 넣지 않는다.
+- 강제 푸시와 rebase 를 하지 않는다.
+- 커밋 전에 `git status` 로 `.env` 와 토큰이 없는지 본다. 파일은 경로를 지정해 올린다. `.env`, `*.db`, `logs/` 는
+  커밋하지 않는다.
+
+## 이 문서를 고칠 때
+
+`CLAUDE.md` 와 `.claude/rules/` 는 `.claude/rules/claude-md-rules.md` 를 따른다. 고친 뒤 저장소 루트에서 아래를 돌린다.
+첫 명령은 200 미만, 나머지는 출력이 없어야 한다.
+
+```bash
+wc -l < CLAUDE.md
+perl -CSD -Mutf8 -ne 'chomp; print "$.: ", length($_), "\n" if length($_) > 120 && !/^\s*\|/' CLAUDE.md
+grep -nP '[\x{00B7}\x{2013}\x{2014}\x{2018}\x{2019}\x{201C}\x{201D}\x{2190}-\x{21FF}]' CLAUDE.md
+git diff --check
+```

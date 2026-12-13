@@ -6,7 +6,7 @@ import { log } from '@forgestead/agent-core/log.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 
 import { JOB_KIND_LABELS, JOB_KINDS, type JobKind } from '../api/research.ts';
-import type { ResearchDb } from '../db/database.ts';
+import type { ResearchDb } from '../db/open.ts';
 import type { ReferenceRow } from '../db/schema.ts';
 import { ConflictError, NotFoundError } from '../errors.ts';
 import type { ToolServices } from '../tools/research-tools.ts';
@@ -16,6 +16,8 @@ import { recordCounts } from './job-records.ts';
 export interface JobServiceDeps {
   readonly run: RunFn;
   readonly model: string | null;
+  /** 생각 수준. 없거나 null 이면 Claude Code 기본. */
+  readonly effort?: string | null;
   readonly now?: () => number;
 }
 
@@ -39,7 +41,7 @@ export class JobService {
     this.store = new JobStore(db, deps.now);
     this.events = new JobEvents();
     this.queue = new JobQueue(this.store, this.events, deps.now === undefined ? {} : { now: deps.now });
-    const handlers = new Handlers({ services, run: deps.run, model: deps.model });
+    const handlers = new Handlers({ services, run: deps.run, model: deps.model, effort: deps.effort ?? null });
     for (const kind of JOB_KINDS) {
       this.queue.handle(kind, (job, ctx) => handlers.handle(job, ctx));
     }

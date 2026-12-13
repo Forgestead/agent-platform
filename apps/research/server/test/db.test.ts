@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { openResearchMemoryDatabase } from '../src/db/database.ts';
+import { openResearchMemoryDatabase } from '../src/db/open.ts';
 
 test('메모리 DB 를 열면 설계 5.6 의 표와 core 작업 표가 있다', () => {
   const database = openResearchMemoryDatabase();

@@ -3,7 +3,8 @@ import { expect, test } from 'bun:test';
 import { createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 
 import { JOB_KINDS } from '../src/api/research.ts';
-import { IDLE_TIMEOUT_MS, KINDS, requestFor, SANDBOX_DENY_READ } from '../src/jobs/kinds.ts';
+import { IDLE_TIMEOUT_MS, KINDS, requestFor, SANDBOX_DENY_READ, SANDBOX_KINDS } from '../src/jobs/kinds.ts';
+import { sharedClaudeTempDirs } from '../src/jobs/run-temp.ts';
 
 const MIN = 60_000;
 const r = (name: string) => `mcp__research__${name}`;
@@ -11,7 +12,10 @@ const READ = ['Read(./**)', 'Grep(./**)', 'Glob(./**)'];
 const MD = ['Edit(/RESEARCH.md)', 'Write(/RESEARCH.md)'];
 const EDIT = ['Edit(./**)', 'Write(./**)'];
 
-function request(kind: (typeof JOB_KINDS)[number]) {
+const RUN_TEMP = '/tmp/ra-abc123';
+
+/** 표의 요청. 샌드박스 종류에는 처리기처럼 그 실행만의 임시 폴더를 준다. */
+function request(kind: (typeof JOB_KINDS)[number], effort?: string | null) {
   return requestFor(kind, {
     cwd: '/work/study',
     prompt: 'p',
@@ -19,9 +23,48 @@ function request(kind: (typeof JOB_KINDS)[number]) {
     server: createSdkMcpServer({ name: 'research', tools: [] }),
     resumeSessionId: 'S1',
     model: 'haiku',
+    ...(effort === undefined ? {} : { effort }),
     allowedDomains: ['pypi.org', 'arxiv.org'],
+    ...(KINDS[kind].sandbox ? { tempDir: RUN_TEMP } : {}),
   });
 }
+
+test('샌드박스 종류는 SANDBOX_KINDS(EXP_RUN) 하나이고, 그 종류만 임시 폴더를 CLAUDE_CODE_TMPDIR 로 넘긴다', () => {
+  expect(JOB_KINDS.filter((k) => KINDS[k].sandbox)).toEqual([...SANDBOX_KINDS]);
+  expect([...SANDBOX_KINDS]).toEqual(['EXP_RUN']);
+  for (const kind of JOB_KINDS) {
+    expect(request(kind).extraEnv, kind).toEqual(kind === 'EXP_RUN' ? { CLAUDE_CODE_TMPDIR: RUN_TEMP } : undefined);
+  }
+});
+
+test('샌드박스 종류에 임시 폴더(tempDir)가 없으면 요청을 만들지 않는다(공용 /tmp/claude-<uid> 를 쓰게 되므로)', () => {
+  const args = {
+    cwd: '/work/study',
+    prompt: 'p',
+    appendSystemPrompt: '',
+    server: createSdkMcpServer({ name: 'research', tools: [] }),
+    resumeSessionId: null,
+    model: null,
+    allowedDomains: [],
+  };
+  // 종류가 합집합이면 타입이 가리지 못해 실행 때 던진다(종류를 적어 부르면 타입 오류)
+  const kind: (typeof JOB_KINDS)[number] = 'EXP_RUN';
+  expect(() => requestFor(kind as (typeof JOB_KINDS)[number], args)).toThrow('tempDir');
+  expect(() => requestFor(kind as (typeof JOB_KINDS)[number], { ...args, tempDir: null })).toThrow('tempDir');
+  expect(requestFor('STATUS', args).extraEnv).toBeUndefined();
+});
+
+test('공용 Claude 임시 폴더는 uid 로 /tmp, /private/tmp 꼴 둘. uid 가 없는 OS(Windows)는 없음', () => {
+  expect(sharedClaudeTempDirs(501)).toEqual(['/tmp/claude-501', '/private/tmp/claude-501']);
+  expect(sharedClaudeTempDirs(null)).toEqual([]);
+});
+
+test('생각 수준(RESEARCH_AGENT_EFFORT)은 모든 작업 요청에 그대로 실린다. 없으면 null(Claude Code 기본)', () => {
+  for (const kind of JOB_KINDS) {
+    expect(request(kind, 'high').effort, kind).toBe('high');
+    expect(request(kind).effort, kind).toBeNull();
+  }
+});
 
 /** 설계 5.3 의 표 그대로(허용 목록은 최소). */
 const TABLE = {
@@ -103,9 +146,11 @@ test('읽기와 편집 도구는 어느 작업에서도 이름만으로 허용�
   expect(request('EXP_RUN').allowedTools.filter((t) => t.startsWith('Edit(') || t.startsWith('Write('))).toEqual(EDIT);
 });
 
-test('EXP_RUN 은 샌드박스(허용 도메인, 홈 비밀 읽기 금지, Bash 자동 허용, 밖 실행 금지)를 넘기고 웹 도구를 막는다. 나머지는 샌드박스 없음', () => {
-  // 샌드박스는 기본으로 읽기를 막지 않는다: 셸이 홈의 비밀을 프로젝트 폴더로 복사하면 다른 작업이 Read(./**) 로 읽어 내보낼 수 있다.
-  // 경로 꼴은 샌드박스 것(`~/` 홈 기준). core 의 SECRET_READS 와 같은 자리 + .gnupg, .pypirc. smoke 로 거부를 실측했다
+test('EXP_RUN 은 샌드박스(허용 도메인, 홈 비밀과 공용 임시 폴더 읽기 금지, Bash 자동 허용, 밖 실행 금지)를 넘기고 웹 도구를 막는다. 나머지는 샌드박스 없음', () => {
+  // 샌드박스는 기본으로 읽기를 막지 않는다: 셸이 홈의 비밀이나 다른 세션 파일을 프로젝트 폴더로 복사하면 다른 작업이
+  // Read(./**) 로 읽어 내보낼 수 있다. 경로 꼴은 샌드박스 것(`~/` 홈 기준). 홈 쪽은 core HOME_SECRET_PATHS, 뒤의 둘은
+  // Claude Code 공용 임시 폴더(다른 세션의 작업 출력, scratchpad). smoke 로 거부를 실측했다
+  const uid = process.getuid?.();
   const denyRead = [
     '~/.ssh',
     '~/.config/gh',
@@ -117,6 +162,7 @@ test('EXP_RUN 은 샌드박스(허용 도메인, 홈 비밀 읽기 금지, Bash 
     '~/.docker/config.json',
     '~/.gnupg',
     '~/.pypirc',
+    ...(uid === undefined ? [] : [`/tmp/claude-${uid}`, `/private/tmp/claude-${uid}`]),
   ];
   expect(SANDBOX_DENY_READ).toEqual(denyRead);
   for (const kind of JOB_KINDS) {

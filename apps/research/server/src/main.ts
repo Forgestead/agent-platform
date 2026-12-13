@@ -8,7 +8,7 @@ import { APP_NAME, DEFAULT_PORT, LOG_FILE } from './app-info.ts';
 import { ENV_FILE, ensureEnvFile } from './boot/env-template.ts';
 import { createServices } from './boot/services.ts';
 import { ENV_KEYS, loadConfig } from './config/config.ts';
-import { openResearchDatabase, type ResearchDatabase } from './db/database.ts';
+import { openResearchDatabase, type ResearchDatabase } from './db/open.ts';
 import { createHandler } from './http/app.ts';
 
 /**
@@ -26,7 +26,7 @@ function main(): void {
   const listener = listenOrExit(config.port);
   const database = openOrExit(home);
 
-  const services = createServices(database.db, { model: config.model });
+  const services = createServices(database.db, { model: config.model, effort: config.effort, executable: config.claudeExecutable });
   // 앞 프로세스에서 끊긴 작업은 닫고(기록 상태도 맞춘다) 줄을 돌린다
   const closed = services.jobs.start();
   if (closed.length > 0) {

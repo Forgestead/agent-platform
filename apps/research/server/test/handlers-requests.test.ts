@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { existsSync } from 'node:fs';
 
 import { tinyPdf } from '../scripts/tiny-pdf.ts';
 import { allowedTools, KINDS } from '../src/jobs/kinds.ts';
@@ -65,6 +66,7 @@ test('8종을 접수하면 표의 요청(작업 폴더, 허용 목록, 권한, �
     expect(req.permissionMode).toBe(KINDS[kind].permissionMode);
     expect(req.timeoutMs).toBe(KINDS[kind].timeoutMs);
     expect(req.model).toBe('haiku');
+    expect(req.effort).toBeNull();
     expect(req.appendSystemPrompt).toContain('긴 글 대신 기록 도구');
     expect(req.signal).toBeDefined();
     expect(req.onActivity).toBeDefined();
@@ -77,11 +79,71 @@ test('8종을 접수하면 표의 요청(작업 폴더, 허용 목록, 권한, �
   expect(rig.requests[6]?.prompt).toContain(`실험 id ${exp!.id}`);
   expect(rig.requests[6]?.prompt).toContain('experiments/001-squares/');
   expect(rig.requests[6]?.sandbox?.network?.allowedDomains).toContain('pypi.org');
+  // 실행만 그 실행의 짧은 임시 폴더를 받고, 끝나면 지운다
+  const runTemp = rig.requests[6]?.extraEnv?.CLAUDE_CODE_TMPDIR ?? '';
+  expect(runTemp).toMatch(/\/tmp\/ra-[^/]+$/);
+  expect(existsSync(runTemp)).toBe(false);
+  expect(rig.requests.filter((r) => r.extraEnv !== undefined).length).toBe(1);
   expect(rig.requests[7]?.prompt).toContain('연구 현황을 정리하라');
   // 덧붙임은 그 시점의 기록을 담는다(분석 뒤 비교 작업은 분석함으로 본다)
   expect(rig.requests[2]?.appendSystemPrompt).toContain(': 분석함');
   expect(rig.jobs.list(p.id).every((j) => j.status === 'DONE')).toBe(true);
   expect(rig.s.experiments.get(exp!.id).status).toBe('DONE');
+});
+
+test('설정한 생각 수준(RESEARCH_AGENT_EFFORT)을 실행기 요청에 싣는다', async () => {
+  await rig.jobs.close();
+  rig = jobRig(f, { effort: 'low' });
+  const p = f.project();
+  rig.respond(() => ({}));
+  rig.jobs.status(p.id);
+  await rig.idle();
+  expect(rig.requests.map((r) => r.effort)).toEqual(['low']);
+});
+
+test('실행의 임시 폴더는 실행 중에만 있고, 실패해도 중단해도 지운다', async () => {
+  const p = f.project();
+  const temps: { readonly dir: string; readonly during: boolean }[] = [];
+  const seenTemp = (req: { readonly extraEnv?: Readonly<Record<string, string>> }) => {
+    const dir = req.extraEnv?.CLAUDE_CODE_TMPDIR ?? '';
+    temps.push({ dir, during: dir !== '' && existsSync(dir) });
+  };
+  rig.respond(async (_req, tools) => {
+    await tools.call('mcp__research__propose_experiment', plan);
+  });
+  rig.jobs.plan(p.id, 'a');
+  rig.jobs.plan(p.id, 'b');
+  await rig.idle();
+  const [failing, aborted] = rig.s.experiments.list(p.id).sort((x, y) => x.id - y.id);
+
+  // 실행기가 던진다(상한, 무응답, 오류는 모두 이 꼴로 handlers 에 온다)
+  rig.respond((req) => {
+    seenTemp(req);
+    throw new Error('Claude Code 가 끝나지 않았습니다');
+  });
+  rig.jobs.approve(failing!.id);
+  await rig.idle();
+
+  // 도는 중에 중단한다
+  rig.respond(
+    (req) =>
+      new Promise((_resolve, reject) => {
+        seenTemp(req);
+        req.signal?.addEventListener('abort', () => reject(new Error('중단')));
+      }),
+  );
+  const job = rig.jobs.approve(aborted!.id);
+  await Bun.sleep(5);
+  expect(rig.jobs.abort(job.id)).toBe(true);
+  await rig.idle();
+
+  expect(temps.length).toBe(2);
+  for (const t of temps) {
+    expect(t.dir).toMatch(/\/tmp\/ra-[^/]+$/);
+    expect(t.during).toBe(true);
+    expect(existsSync(t.dir)).toBe(false);
+  }
+  expect(rig.jobs.list(p.id, { kinds: ['EXP_RUN'] }).map((j) => j.status).sort()).toEqual(['ABORTED', 'FAILED']);
 });
 
 test('작업은 그 작업의 맞춤 도구만 쓴다: 다른 기록 도구는 권한에서 막힌다', async () => {

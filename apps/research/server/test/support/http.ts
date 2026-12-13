@@ -4,8 +4,9 @@ import { join } from 'node:path';
 
 import { fakeRunner } from '@forgestead/agent-core/testing/fake-claude.ts';
 
+import { APP_VERSION } from '../../src/app-info.ts';
 import { type AppServices, createServices } from '../../src/boot/services.ts';
-import { openResearchMemoryDatabase } from '../../src/db/database.ts';
+import { openResearchMemoryDatabase } from '../../src/db/open.ts';
 import { createHandler } from '../../src/http/app.ts';
 import { type Downloaded, DownloadError } from '../../src/reference/download.ts';
 import type { Respond } from './jobs.ts';
@@ -62,7 +63,7 @@ export function httpRig(options: { readonly windows?: boolean; readonly download
     port: PORT,
     access: { allowedOrigins: [], allowedHosts: new Set() },
     staticDir,
-    version: '0.1.0',
+    version: APP_VERSION,
     model: 'haiku',
   });
   const call: HttpRig['call'] = (method, path, body, headers = {}) => {

@@ -13,10 +13,12 @@ afterEach(() => {
   }
 });
 
-test('비워 둔 설정은 기본값: 포트 8780, 모델 없음', () => {
+test('비워 둔 설정은 기본값: 포트 8780, 모델, 생각 수준, 실행 파일 없음', () => {
   const config = loadConfig({}, new Map(), '/home', null);
   expect(config.port).toBe(8780);
   expect(config.model).toBeNull();
+  expect(config.effort).toBeNull();
+  expect(config.claudeExecutable).toBeNull();
   expect(config.access.allowedOrigins).toEqual([]);
 });
 
@@ -24,10 +26,33 @@ test('OS 환경이 .env 보다 먼저다', () => {
   const file = new Map([
     [ENV_KEYS.port, '9000'],
     [ENV_KEYS.model, 'sonnet'],
+    [ENV_KEYS.effort, 'low'],
+    [ENV_KEYS.claudeExecutable, '/opt/claude/bin/claude'],
   ]);
-  const config = loadConfig({ [ENV_KEYS.model]: 'haiku' }, file, '/home', null);
+  const config = loadConfig({ [ENV_KEYS.model]: 'haiku', [ENV_KEYS.effort]: ' high ' }, file, '/home', null);
   expect(config.port).toBe(9000);
   expect(config.model).toBe('haiku');
+  expect(config.effort).toBe('high');
+  expect(config.claudeExecutable).toBe('/opt/claude/bin/claude');
+});
+
+test('키 이름: 제품 키는 RESEARCH_AGENT_*, 실행 파일은 dev, video 와 같은 CLAUDE_EXE_COMMAND', () => {
+  expect(ENV_KEYS).toEqual({
+    port: 'RESEARCH_AGENT_PORT',
+    model: 'RESEARCH_AGENT_MODEL',
+    effort: 'RESEARCH_AGENT_EFFORT',
+    claudeExecutable: 'CLAUDE_EXE_COMMAND',
+    origins: 'ACCESS_ALLOWED_ORIGINS',
+    hosts: 'ACCESS_ALLOWED_HOSTS',
+  });
+});
+
+test('저장소의 .env.example 은 기동 때 만드는 .env 틀과 같고, 설정 키를 모두 담는다', () => {
+  const example = readFileSync(join(import.meta.dir, '../../.env.example'), 'utf8');
+  expect(example).toBe(ENV_TEMPLATE);
+  for (const key of Object.values(ENV_KEYS)) {
+    expect(ENV_TEMPLATE, key).toContain(`\n${key}=`);
+  }
 });
 
 test('잘못된 포트는 기본값', () => {

@@ -6,7 +6,7 @@ import { isWindows } from '@forgestead/agent-core/platform/os.ts';
 import { and, desc, eq, max } from 'drizzle-orm';
 
 import type { ExperimentPlan, ExperimentStatus } from '../api/research.ts';
-import type { ResearchDb } from '../db/database.ts';
+import type { ResearchDb } from '../db/open.ts';
 import { experiment, type ExperimentRow } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';

@@ -3,7 +3,7 @@ import { log } from '@forgestead/agent-core/log.ts';
 import { and, desc, eq } from 'drizzle-orm';
 
 import type { CandidateState } from '../api/research.ts';
-import type { ResearchDb } from '../db/database.ts';
+import type { ResearchDb } from '../db/open.ts';
 import { candidate, type CandidateRow, type ReferenceRow } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';

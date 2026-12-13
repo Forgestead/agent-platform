@@ -8,7 +8,7 @@ import { and, eq, sql } from 'drizzle-orm';
 
 import { DEFAULT_ALLOWED_DOMAINS, type Positioning, STAGES, type Stage } from '../api/research.ts';
 import type { ProjectView } from '../api/views.ts';
-import type { ResearchDb } from '../db/database.ts';
+import type { ResearchDb } from '../db/open.ts';
 import { project, type ProjectRow } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';
