@@ -4,7 +4,9 @@
  *
  * 진짜인 것: 기동 조립(`createServices`)·작업 줄·맞춤 도구·Claude Code(기본 haiku, `VIDEO_AGENT_SMOKE_MODEL` 로 바꾼다).
  * 스크립트가 만든 작은 PDF·PPTX·설명 md 를 임시 홈에 올리고, 끝나면 임시 홈을 지운다.
+ * 프로젝트에는 분류(발표)와 목표 길이(1분), 자료와 설명에는 코멘트를 붙인다.
  * 확인: 자료마다 `save_material_notes` 호출과 분석 끝, 기획 작업의 `save_plan` 호출과 기획 1판,
+ *       분류 지침·목표 길이·코멘트가 요청에 실림, 기획의 길이가 목표의 허용 폭 안, 판에 만들 때의 설정이 찍힘,
  *       모든 요청에 파일 쓰기·셸 도구가 허용되지 않음(허용 목록에 없고 금지 목록에 있음), 권한 모드 dontAsk,
  *       기획 요청과 같은 허용 목록으로 프로젝트 폴더 안은 읽히고 밖(임시 홈의 다른 파일)은 Read·Glob·Grep 모두 거부됨.
  */
@@ -16,7 +18,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import type { PlanData } from '../src/api/stage-data.ts';
+import { targetRange, withinTarget } from '../src/api/limits.ts';
+import { CATEGORY_LABELS, type PlanData, type ProjectSettings } from '../src/api/stage-data.ts';
 import { ENV_FILE } from '../src/boot/env-template.ts';
 import { createServices } from '../src/boot/services.ts';
 import { loadConfig } from '../src/config/config.ts';
@@ -73,12 +76,14 @@ const check = (ok: boolean, what: string) => {
   if (!ok) failures.push(what);
 };
 
-services.start();
 const started = Date.now();
 console.log(`video:smoke — 모델 ${MODEL}, 임시 홈 ${home}`);
 
-// ── 자료 둘(PDF 3쪽, PPTX 3장 + 노트)과 설명 하나
-const project = services.projects.create('스모크: 빌드 도구 소개 1분');
+// ── 프로젝트 설정(분류 발표, 목표 1분), 자료 둘(PDF 3쪽, PPTX 3장 + 노트)과 설명 하나, 코멘트 둘
+const SETTINGS: ProjectSettings = { category: 'TALK', targetSec: 60 };
+const PDF_COMMENT = '2쪽의 속도 비교(12분 -> 4분)를 꼭 써 줘';
+const BRIEF_COMMENT = '요금 이야기는 빼고, 청중에게 말하듯 쓴다';
+const project = services.projects.create('스모크: 빌드 도구 소개 1분', SETTINGS);
 const pdf = services.assets.addMaterial(
   project.id,
   'speedy-build.pdf',
@@ -93,7 +98,8 @@ const deck = services.assets.addMaterial(
     { paragraphs: [['팀 요금제: 한 사람당 월 5달러']] },
   ]),
 );
-services.assets.addBrief(
+// 길이는 설명에 적지 않는다: 프로젝트의 목표 길이(60초)가 프롬프트와 save_plan 검사로 간다
+const brief = services.assets.addBrief(
   project.id,
   '요청.md',
   utf8(
@@ -101,15 +107,17 @@ services.assets.addBrief(
       '# 영상 요청',
       '',
       '- 대상: 빌드가 느려 답답한 주니어 개발자',
-      '- 길이: 60초',
       '- 말투: 친근한 존댓말, 짧은 문장',
       '- 꼭 넣을 것: 속도 비교(12분 -> 4분), 설치 명령',
-      '- 뺄 것: 요금 이야기',
       '- 채널 이름은 넣지 않는다. 확인할 것이 없으면 묻지 말고 바로 기획을 남긴다.',
     ].join('\n'),
   ),
 );
+services.assets.setComment(pdf.id, PDF_COMMENT);
+services.assets.setComment(brief.id, BRIEF_COMMENT);
 
+// 코멘트까지 붙인 뒤에 작업 줄을 돌린다: 첫 자료 분석이 코멘트를 보고 돈다
+services.start();
 console.log('1) 자료 분석(자료마다 작업 하나)');
 await services.queue.idle();
 for (const asset of [pdf, deck]) {
@@ -125,6 +133,8 @@ for (const asset of [pdf, deck]) {
     console.log(`        작업 #${job?.id}: ${job?.status} ${job?.error ?? ''}`);
   }
 }
+const pdfRun = seen.find((s) => s.request.prompt.includes(`자료 #${pdf.id}`));
+check(pdfRun?.request.prompt.includes(`사람의 코멘트: ${PDF_COMMENT}`) === true, '코멘트를 붙인 자료의 분석 작업 글에 코멘트가 실림');
 
 console.log('2) 기획 만들기');
 const planJob = services.stages.run(project.id, 'PLAN');
@@ -135,8 +145,16 @@ const v1 = services.stages.versions(project.id, 'PLAN').find((v) => v.version ==
 check(finishedPlan?.status === 'DONE', `기획 작업 끝(${finishedPlan?.status}${finishedPlan?.error ? `: ${finishedPlan.error}` : ''})`);
 check(planRun?.tools.includes('mcp__video__save_plan') === true, `save_plan 호출(도구: ${planRun?.tools.join(', ') ?? '없음'})`);
 check(v1 !== null, '기획 1판 저장');
+// 분류 지침, 목표 길이, 코멘트가 기획 요청에 실렸고, 저장된 판이 목표 길이를 지키며 만들 때의 설정이 찍혔다
+const planAppend = planRun?.request.appendSystemPrompt ?? '';
+const range = targetRange(SETTINGS.targetSec!);
+check(planAppend.includes(`- 분류: ${CATEGORY_LABELS[SETTINGS.category!]}`), '기획 요청에 분류와 그 지침이 실림');
+check(planAppend.includes(`목표 길이는 1분(${SETTINGS.targetSec}초)`), '기획 요청에 목표 길이가 실림');
+check(planAppend.includes(PDF_COMMENT) && planAppend.includes(BRIEF_COMMENT), '기획 요청에 자료와 설명의 코멘트가 실림');
 if (v1 !== null) {
   const plan = v1.data as PlanData;
+  check(withinTarget(plan.durationSec, SETTINGS.targetSec!), `기획의 길이가 목표 안(${plan.durationSec}초, 허용 ${range.min}~${range.max}초)`);
+  check(plan.madeWith?.category === SETTINGS.category && plan.madeWith.targetSec === SETTINGS.targetSec, `판에 만들 때의 설정이 찍힘(${JSON.stringify(plan.madeWith)})`);
   console.log(`        제목: ${plan.title} / 길이 ${plan.durationSec}초 / 구성 ${plan.sections.length}개`);
   for (const s of plan.sections) {
     console.log(`        - ${s.id} ${s.name} ${s.seconds}초, 자료 ${s.materials.length}곳`);
