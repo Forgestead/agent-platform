@@ -85,6 +85,7 @@ cd web && bun run typecheck && bun run test && bun run build
 - 브랜치는 `feature/`, `fix/`, `refactor/`, `docs/`, `test/`, `ci/`, `chore/` 뒤에 영문 요약을 붙여 짓는다.
   `main` 에 직접 푸시하지 않고 PR 로 올린다.
 - 커밋과 PR 은 한국어 Conventional Commits 로 쓴다. 예: `feat(jobs): 실험 재계획 추가`.
+  PR 본문은 `.github/pull_request_template.md` 를 따른다.
 - 커밋 메시지에 `Co-Authored-By` 줄과 `Generated with` 줄을 넣지 않는다.
 - 강제 푸시와 rebase 를 하지 않는다.
 - 커밋 전에 `git status` 로 `.env` 와 토큰이 없는지 본다. 파일은 경로를 지정해 올린다. `.env`, `*.db`, `logs/` 는

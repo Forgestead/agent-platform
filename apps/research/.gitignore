@@ -20,6 +20,10 @@ build/
 .vscode/
 *.iml
 
+# 개인 Claude 지침과 로컬 설정(.claude/rules/claude-md-rules.md 「둘 곳」)
+CLAUDE.local.md
+.claude/settings.local.json
+
 # 로그
 *.log
 logs/
