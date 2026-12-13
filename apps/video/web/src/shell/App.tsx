@@ -35,6 +35,10 @@ export function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const key = altShortcutKey(e);
+      // 창(설정, 확인)이 열려 있으면 뒤 화면을 바꾸는 단축키(Alt+1~5, Alt+J)는 넘긴다. 테마는 창 안에서도 바꾼다
+      if (key !== null && key !== 't' && document.querySelector('dialog[open]') !== null) {
+        return;
+      }
       if (key === 'j') {
         e.preventDefault();
         drawer.toggle();
