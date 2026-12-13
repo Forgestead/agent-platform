@@ -506,7 +506,7 @@ video-agent v0.1.0(#1)에서 모두 충족했다. 2026-12-13 검수에서 요구
 | 화면 개발 서버 포트 | dev 5173, research 5180, video 5190 | 세 제품의 화면 개발 서버를 함께 띄울 수 있게 |
 | 홈 | `process.cwd()`(`bun run dev` 를 돌린 폴더) | 로그, DB, `.env` 가 놓이는 곳. 소스 위치로 정하지 않는다 |
 | 상태 API, 실시간 | `GET /api/system/status`, SSE 하나 `GET /api/events` | research·video 에 적용. dev 는 예외(기존 API: `/api/agent/stream` 등 여러 SSE) |
-| 단축키 | Alt+숫자 탭, Alt+J 작업 서랍, Alt+T 테마. 판별: `e.key` 가 ASCII 영문·숫자면 그것, 아니면 `e.code` 의 자판 위치. 위치로 판별한 글쇠가 글자를 치는 중이고 초점이 입력 칸이면 단축키가 아니다(macOS 는 입력 칸 밖에서만 Option 단축키). Ctrl 과 함께 누른 것(AltGr)·조합 중은 무시한다 | `e.code` 만 보면 입력 칸에서 Option 글자(독일어 Mac `[`·`@` 등)를 못 치고 Dvorak·AZERTY 에서 QWERTY 위치를 따른다. `e.key` 만 보면 macOS Option+숫자가 `¡` 등이라 먹지 않는다(dev #43 리뷰). 세 제품 정리 PR 에서 구현 |
+| 단축키 | Alt+숫자 탭, Alt+J 작업 서랍, Alt+T 테마. 판별: `e.key` 가 ASCII 영문·숫자면 그것, 아니면 `e.code` 의 자판 위치. 위치로 판별한 글쇠가 글자를 치는 중이고 초점이 입력 칸이면 단축키가 아니다(macOS 는 입력 칸 밖에서만 Option 단축키). Ctrl 과 함께 누른 것(AltGr)·조합 중·숫자 패드(`Numpad*`, Windows 의 Alt+숫자 패드는 글자 코드 입력)는 무시한다 | `e.code` 만 보면 입력 칸에서 Option 글자(독일어 Mac `[`·`@` 등)를 못 치고 Dvorak·AZERTY 에서 QWERTY 위치를 따른다. `e.key` 만 보면 macOS Option+숫자가 `¡` 등이라 먹지 않는다(dev #43 리뷰). 세 제품 정리 PR 에서 구현 |
 | 상단 작업 줄 | 「N 도는 중 \| N 대기」 수 단추 하나. 누르면 작업 서랍(줄과 실시간 활동) | research·video 에 적용(작업마다 칩을 늘어놓으면 넘치고 좁은 폭에서 가려진다). dev 는 예외(작업 줄이 없다) |
 | 저장소 파일 | `.gitattributes`, PR 틀 `.github/pull_request_template.md`, `.claude/rules/claude-md-rules.md`. `.gitignore` 에 `CLAUDE.local.md`, `.claude/settings.local.json` | 문서 작성 규칙은 core·dev 의 것과 같은 글을 둔다 |
 | 브랜치 접두어 | `feature/`, `fix/`, `refactor/`, `docs/`, `test/`, `ci/`, `chore/` | 뒤에 영문 요약 |
