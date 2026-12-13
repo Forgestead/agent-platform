@@ -8,6 +8,8 @@ export const KEYS = {
   /** 현황 차트: 고른 지표 이름(뒤에 프로젝트 id), 막대/선 */
   metricPrefix: 'ra-metric.',
   chartMode: 'ra-chart-mode',
+  /** 런 비교 표의 기준 실험 id(뒤에 프로젝트 id) */
+  baselinePrefix: 'ra-baseline.',
   /** 대화 입력의 마지막 모드(뒤에 프로젝트 id): RUN(「실행」) 또는 WEB(「웹」) */
   chatModePrefix: 'ra-chat-mode.',
 } as const;
