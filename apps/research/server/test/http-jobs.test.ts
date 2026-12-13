@@ -26,13 +26,17 @@ test('대화: 보내기, 목록(오래된 것부터), 답, 이번에 남긴 기�
       edit('e1', 'notes/idea.md');
       edit('e2', 'references/paper.pdf');
       req.onActivity?.('TOOL_RESULT', '⚠ 거부', null, { toolUseId: 'e2' });
-      // 명령: 성공(0), 실패(Exit code 3)
+      // 명령: 성공(0), 실패(Exit code 3), 권한 거부(코드 없음), 시간 초과(코드 없음, 거부 아님)
       const bash = (id: string, command: string) =>
         req.onActivity?.('TOOL', `Bash ${command}`, JSON.stringify({ toolUseId: id, name: 'Bash', input: { command } }), { toolUseId: id });
       bash('b1', 'python3 -c "print(42)"');
       req.onActivity?.('TOOL_RESULT', '↳ 42', '42\n', { toolUseId: 'b1' });
       bash('b2', 'pytest -q');
       req.onActivity?.('TOOL_RESULT', '⚠ Bash 오류: Exit code 3', 'Exit code 3\nerror', { toolUseId: 'b2' });
+      bash('b3', 'mv references x');
+      req.onActivity?.('TOOL_RESULT', '⚠ Bash 오류: Permission to use Bash with command mv references x has been denied.', null, { toolUseId: 'b3' });
+      bash('b4', 'python3 train.py');
+      req.onActivity?.('TOOL_RESULT', '⚠ Bash 오류: Command timed out after 2m 0s', 'Command timed out after 2m 0s', { toolUseId: 'b4' });
     }
     return { text: `답 ${n}`, sessionId: req.resumeSessionId ?? `S${n}` };
   });
@@ -54,8 +58,10 @@ test('대화: 보내기, 목록(오래된 것부터), 답, 이번에 남긴 기�
   expect(turns[0]?.records).toEqual({ record_finding: 1, add_todo: 1 });
   expect(turns[0]?.files).toEqual(['notes/idea.md']);
   expect(turns[0]?.commands).toEqual([
-    { command: 'python3 -c "print(42)"', ok: true, exitCode: 0 },
-    { command: 'pytest -q', ok: false, exitCode: 3 },
+    { command: 'python3 -c "print(42)"', ok: true, exitCode: 0, denied: false },
+    { command: 'pytest -q', ok: false, exitCode: 3, denied: false },
+    { command: 'mv references x', ok: false, exitCode: null, denied: true },
+    { command: 'python3 train.py', ok: false, exitCode: null, denied: false },
   ]);
   expect(turns[1]?.records).toEqual({});
   expect(turns[1]?.files).toEqual([]);
@@ -76,7 +82,7 @@ test('긴 「실행」 차례: 이벤트가 2000개를 넘어도 뒤쪽 명령�
   await rig.json('POST', `/api/projects/${p.id}/chat`, { message: '오래 돌려 줘' }, 202);
   await rig.idle();
   const [turn] = await rig.json<ChatTurn[]>('GET', `/api/projects/${p.id}/chat`);
-  expect(turn?.commands).toEqual([{ command: 'pytest -q', ok: true, exitCode: 0 }]);
+  expect(turn?.commands).toEqual([{ command: 'pytest -q', ok: true, exitCode: 0, denied: false }]);
   expect(turn?.files).toEqual(['late.md']);
 });
 

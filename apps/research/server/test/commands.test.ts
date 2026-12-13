@@ -42,12 +42,12 @@ test('종료 코드: 오류 아닌 결과는 0, 오류는 본문 머리의 Exit 
     ev('TOOL_RESULT', 70, '⚠ Bash 오류: Permission to use Bash has been denied.', 'Permission to use Bash has been denied.', 'd'),
     tool('e', 'Bash', { command: 'sleep 100' }, 80),
   ]);
-  expect(runs.map((r) => [r.command, r.ok, r.exitCode])).toEqual([
-    ['python3 -c "print(1)"', true, 0],
-    ['pytest', false, 2],
-    ['echo x > ../out.txt', false, 1],
-    ['rm -rf /', false, null],
-    ['sleep 100', null, null],
+  expect(runs.map((r) => [r.command, r.ok, r.exitCode, r.denied])).toEqual([
+    ['python3 -c "print(1)"', true, 0, false],
+    ['pytest', false, 2, false],
+    ['echo x > ../out.txt', false, 1, false],
+    ['rm -rf /', false, null, true],
+    ['sleep 100', null, null, false],
   ]);
 });
 

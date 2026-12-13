@@ -141,13 +141,13 @@ export function Turn({ t, projectId, highlight }: { readonly t: ChatTurn; readon
   );
 }
 
-/** 명령 하나의 끝: 종료 코드(0 이면 성공 색), 아직 도는 중, 돌지 않고 거부됨. */
+/** 명령 하나의 끝: 종료 코드(0 이면 성공 색), 아직 도는 중, 돌지 않고 거부됨, 코드 없는 오류(시간 초과, 중단). */
 function ExitTag({ c }: { readonly c: ChatCommand }) {
   if (c.ok === null) {
     return <span className="exit run">도는 중</span>;
   }
   if (c.exitCode === null) {
-    return <span className="exit err">{c.ok ? '끝' : '거부'}</span>;
+    return <span className="exit err">{c.ok ? '끝' : c.denied ? '거부' : '오류'}</span>;
   }
   return <span className={`exit ${c.exitCode === 0 ? 'ok' : 'err'}`}>exit {c.exitCode}</span>;
 }

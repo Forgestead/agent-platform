@@ -268,8 +268,10 @@ export interface ChatCommand {
   readonly command: string;
   /** 결과가 오류였는가. 아직 결과가 없으면(도는 중) null. */
   readonly ok: boolean | null;
-  /** 종료 코드(오류 아닌 결과는 0). 아직 결과가 없거나 거부됐으면 null. */
+  /** 종료 코드(오류 아닌 결과는 0). 아직 결과가 없거나, 거부됐거나, 시간 초과처럼 코드 없이 끝났으면 null. */
   readonly exitCode: number | null;
+  /** 돌지 않고 권한 규칙에 거부됐다. 코드 없는 다른 오류(시간 초과, 중단)와 가른다. */
+  readonly denied: boolean;
 }
 
 export interface ChatTurn {

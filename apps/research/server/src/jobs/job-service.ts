@@ -240,7 +240,7 @@ export class JobService {
    */
   outcome(jobId: number, root: string): ChatOutcome {
     const events = this.allEvents(jobId);
-    const commands = commandTimeline(events).map((c) => ({ command: c.command, ok: c.ok, exitCode: c.exitCode }));
+    const commands = commandTimeline(events).map((c) => ({ command: c.command, ok: c.ok, exitCode: c.exitCode, denied: c.denied }));
     return { records: recordCounts(events), files: editedFiles(events, root), commands };
   }
 

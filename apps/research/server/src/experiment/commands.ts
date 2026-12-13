@@ -17,6 +17,8 @@ export interface CommandRun {
    * 거부됐으면(권한) null.
    */
   readonly exitCode: number | null;
+  /** 돌지 않고 권한 규칙에 거부됐다(결과가 「… has been denied」). 시간 초과, 중단 같은 다른 오류와 가른다. */
+  readonly denied: boolean;
   /** 출력의 끝 20줄. */
   readonly outputTail: string;
   /** 출력이 20줄보다 길었다. */
@@ -68,12 +70,16 @@ export function commandTimeline(events: readonly JobEventRow[]): CommandRun[] {
       durationMs: result === undefined ? null : Math.max(0, result.at.getTime() - e.at.getTime()),
       ok: result === undefined ? null : !result.message.startsWith('⚠'),
       exitCode: exitCodeOf(result),
+      denied: result !== undefined && result.message.startsWith('⚠') && DENIED.test(`${result.message}\n${result.detail ?? ''}`),
       outputTail: tail,
       moreLines: more,
     });
   }
   return out;
 }
+
+/** Claude Code 가 권한 규칙으로 명령을 거부할 때의 말(「Permission to use Bash with command … has been denied.」). */
+const DENIED = /Permission to use \w+[^\n]* has been denied/;
 
 function exitCodeOf(result: JobEventRow | undefined): number | null {
   if (result === undefined) {
