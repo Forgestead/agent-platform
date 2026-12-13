@@ -253,6 +253,8 @@ async function runOnce(request: ClaudeRunRequest, deps: RunnerDeps, once: Once):
     if (at >= deadline) {
       stopped = { kind: 'timeout' };
     } else if (request.idleTimeoutMs > 0 && stream.waiting === 0 && idle >= request.idleTimeoutMs) {
+      // `stream.waiting` 은 dev 「확인 후 실행」(`canUseTool` 이 사람의 답을 기다리는 동안 올린다)의 것이다. core 실행기는
+      // `canUseTool` 을 두지 않아 오르지 않으므로 `waiting === 0` 은 늘 참이고, 무응답 시계는 늘 센다(dev 엔진과 같은 꼴로 남겼다).
       // 출력 없는 긴 Bash 도 SDK 가 약 30초마다 `tool_progress` 를 보낸다(2.1.346 실측) — 메시지는 모두 시계를 되돌리므로
       // 무응답 상한을 30초보다 넉넉히(45초 이상) 두면 도는 도구를 끊지 않는다
       stopped = { kind: 'idle', idleMs: idle };

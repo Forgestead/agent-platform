@@ -1,6 +1,6 @@
 {
   "name": "@forgestead/agent-core",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Forgestead 에이전트 플랫폼들이 함께 쓰는 공통 코어(TypeScript 소스 그대로)",
   "license": "Apache-2.0",
   "repository": {

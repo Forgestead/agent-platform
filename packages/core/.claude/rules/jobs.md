@@ -30,6 +30,10 @@ paths:
   중단을 듣지 않고 끝난 처리기도 ABORTED 로 닫는다.
 - `UsageLimitError`: 그 작업을 FAILED(한도 글과 리셋 시각)로 닫고 리셋 시각까지 줄을 멈춘다.
   도는 작업은 그대로 둔다. `resume()` 으로 바로 다시 돌린다.
+- `pause(until, reason)` 은 같은 멈춤을 밖에서 건다. `start()` 전에 부르면 멈춘 채 시작한다.
+- 멈춤은 메모리에만 있다. 프로세스를 다시 띄우면 풀려, 리셋 전의 다음 작업이 한도로 한 번 더 FAILED 된다.
+  core 는 멈춤을 되살리지 않는다. 막으려면 제품이 `queue` 메시지의 `pausedUntil`, `pauseReason` 을 남겨 두고
+  기동 때 `start()` 전에 `pause` 를 부른다.
 - 실행 결과 기록: 처리기는 성공한 실행만 `ctx.noteRun(run)` 으로 남긴다.
   `ClaudeRunError`, `UsageLimitError` 로 끝난 실행의 `run` 은 큐가 남긴다.
   같은 `run` 객체는 한 번만 더한다(`WeakSet`). 처리기가 기록하고 다시 던져도 두 번 더하지 않는다.
