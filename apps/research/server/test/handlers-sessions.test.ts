@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import { writeFileSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { AgentError } from '@forgestead/agent-core/claude/types.ts';
@@ -89,6 +89,42 @@ test('이어 쓸 세션이 없어졌으면 알리고 새 세션으로 한 번 �
   expect(rig.jobs.find(job.id).status).toBe('DONE');
   expect(f.projects.get(p.id).chatSessionId).toBe('NEW');
   expect(rig.jobs.activity(job.id).some((e) => e.message.includes('새 세션으로 시작합니다'))).toBe(true);
+});
+
+test('실험 실행이 이어 쓸 세션이 없어 새 세션으로 다시 돌면, 두 번 모두 그 실행만의 임시 폴더를 받고 끝나면 지운다', async () => {
+  const p = f.project();
+  rig.respond(async (_req, tools) => {
+    await tools.call('mcp__research__propose_experiment', plan());
+    return { sessionId: 'GONE' };
+  });
+  rig.jobs.plan(p.id, '아이디어');
+  await rig.idle();
+  const [exp] = rig.s.experiments.list(p.id);
+
+  const temps: { readonly dir: string; readonly during: boolean }[] = [];
+  const seenTemp = (dir: string | undefined) => temps.push({ dir: dir ?? '', during: dir !== undefined && existsSync(dir) });
+  rig.respond(
+    (req) => {
+      seenTemp(req.extraEnv?.CLAUDE_CODE_TMPDIR);
+      throw new AgentError('claude(agent) 실패 (exit=1): No conversation found with session ID: GONE');
+    },
+    async (req, tools) => {
+      seenTemp(req.extraEnv?.CLAUDE_CODE_TMPDIR);
+      await tools.call('mcp__research__record_experiment_result', { experimentId: exp!.id, status: 'SUCCESS', metrics: [], artifacts: [], conclusion: '맞다' });
+      return { sessionId: 'NEW' };
+    },
+  );
+  const run = rig.jobs.approve(exp!.id);
+  await rig.idle();
+  expect(rig.requests.slice(1).map((r) => r.resumeSessionId)).toEqual(['GONE', null]);
+  expect(rig.jobs.find(run.id).status).toBe('DONE');
+  expect(temps.length).toBe(2);
+  expect(temps[0]!.dir).not.toBe(temps[1]!.dir);
+  for (const t of temps) {
+    expect(t.dir).toMatch(/\/tmp\/ra-[^/]+$/);
+    expect(t.during).toBe(true);
+    expect(existsSync(t.dir)).toBe(false);
+  }
 });
 
 test('실험은 계획 -> 실행 -> 재계획이 한 세션을 이어 쓰고, 다른 작업은 늘 새 세션', async () => {
