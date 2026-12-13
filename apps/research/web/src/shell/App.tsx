@@ -1,7 +1,7 @@
 import { type ComponentType, useEffect, useState } from 'react';
 
 import { flash } from '../lib/flash.ts';
-import { onLive, onReconnect, startLive } from '../lib/live.ts';
+import { onLive, onReconnect, startLive } from '../lib/events.ts';
 import { navigate, type TabId, TABS, useRoute } from '../lib/router.ts';
 import { VisibleContext } from '../lib/resource.ts';
 import { app, useApp, useProject } from '../lib/store.ts';

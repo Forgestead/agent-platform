@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { clock } from '../lib/format.ts';
-import { useLiveState } from '../lib/live.ts';
+import { useLiveState } from '../lib/events.ts';
 import { navigate, type TabId, TABS } from '../lib/router.ts';
 import { app, useApp } from '../lib/store.ts';
 import { toggleTheme, useTheme } from '../lib/theme.ts';

@@ -3,7 +3,7 @@ import type { LiveMessage } from '@api/views.ts';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 import { errorText, isAbort } from './api.ts';
-import { useLiveMessage, useReconnect } from './live.ts';
+import { useLiveMessage, useReconnect } from './events.ts';
 
 export type RecordKind = Extract<LiveMessage, { type: 'record' }>['kind'];
 

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 
 import { api, errorText, isAbort } from '../../lib/api.ts';
 import { ago, fullTime } from '../../lib/format.ts';
-import { useLiveMessage } from '../../lib/live.ts';
+import { useLiveMessage } from '../../lib/events.ts';
 import { mdLite } from '../../lib/md-lite.ts';
 import { app } from '../../lib/store.ts';
 import { Skeleton } from '../../ui/bits.tsx';

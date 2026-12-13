@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 
 import { api, errorText, isAbort } from '../lib/api.ts';
 import { clockSec } from '../lib/format.ts';
-import { useLiveMessage, useReconnect } from '../lib/live.ts';
+import { useLiveMessage, useReconnect } from '../lib/events.ts';
 
 /**
  * 작업 하나의 실시간 활동: 처음에 `/api/jobs/:id/events` 로 지난 것을 읽고, 그 뒤는 SSE `activity` 로 붙인다.
