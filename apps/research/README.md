@@ -42,13 +42,16 @@ cd ../server && bun install && bun run dev   # http://127.0.0.1:8780/
 
 연구 질문은 `RESEARCH.md` 의 「연구 질문」(또는 `Question`) 제목 아래 첫 줄에서 읽습니다.
 
-서버가 만든 노트와 bib 는 첫 줄에 「research-agent 가 만든 파일」 표시가 있습니다. 서버는 표시가 있는 파일만 고치거나
-지우고, 사람이 쓴 파일은 건드리지 않습니다. `references.bib` 가 이미 있고 표시가 없으면(직접 관리하는 bib) 서버는
-`references/research-agent.bib` 에 씁니다. 표시 없는 같은 이름의 노트가 있으면 그 노트는 그대로 둡니다. 서버가 쓰는
-곳(`references/`, `notes/`, `experiments/`, `RESEARCH.md`, `plan.md`)이 링크면 쓰지 않습니다(폴더 밖을 가리킬 수 있다).
+서버가 만든 노트와 bib 는 첫 줄이 표식입니다. bib 는 `% 서버가 기록에서 만든 파일입니다. 고쳐도 다음 기록 때 다시
+쓰입니다.`, 노트는 같은 글을 `<!-- … -->` 로 감쌉니다. 서버는 이 표식이 있는 파일만 고치거나 지우고, 사람이 쓴 파일은
+건드리지 않습니다. `references.bib` 가 이미 있고 표식이 없으면(직접 관리하는 bib) 서버는 `references/research-agent.bib`
+에 씁니다. 표식 없는 같은 이름의 노트가 있으면 그 노트는 그대로 둡니다. 서버가 쓰는 곳(`references/`, `notes/`,
+`experiments/`, `RESEARCH.md`, `plan.md`)이 링크면 쓰지 않고 활동 기록에 알립니다(폴더 밖을 가리킬 수 있다). 있는 파일은
+같은 폴더의 새 임시 파일에 쓴 뒤 이름을 바꿔 갈아 끼웁니다(하드 링크로 밖 파일이 덮이지 않게).
 
 파일 시스템 맨 위, 홈 폴더 전체와 그것을 품은 폴더, 시스템 폴더, 홈의 설정 폴더(`.ssh`, `Library` 등)는 프로젝트로
-등록하지 않습니다. 프로젝트 폴더가 실험의 쓰기 범위이기 때문입니다.
+등록하지 않습니다. 프로젝트 폴더가 실험의 쓰기 범위이기 때문입니다. 홈 아래의 연구 폴더는 홈이 어디든(`/root` 포함)
+등록할 수 있습니다.
 
 ## 화면
 
@@ -109,9 +112,14 @@ Claude 가 하는 일은 모두 core 작업 줄의 작업입니다. 작업마다
   편집 규칙)에서 haiku 로 실측했습니다. Claude Code 를 올리면 `bun run research:smoke -- md rules` 로 다시 재 보세요.
 - **`EXP_RUN` 은 샌드박스에서 돕니다.** SDK `sandbox` 설정으로
   `{ enabled: true, failIfUnavailable: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
-  network: { allowedDomains } }` 를 넘깁니다.
+  network: { allowedDomains }, filesystem: { denyRead } }` 를 넘깁니다.
   - 쓰기: 샌드박스의 기본 쓰기 범위가 작업 폴더(= 프로젝트 폴더)와 그 아래라 `filesystem.allowWrite` 는 따로 주지
     않습니다. 편집 도구는 `Edit(./**)`, `Write(./**)` 규칙과 `acceptEdits` 로 프로젝트 폴더 안에서만 허용됩니다.
+  - 읽기: 샌드박스는 기본으로 읽기를 막지 않습니다. 셸이 홈의 비밀을 프로젝트 폴더로 복사하면 대화나 검색이 읽어
+    내보낼 수 있으므로, 홈의 흔한 비밀 자리를 `denyRead` 로 막습니다: `~/.ssh`, `~/.config/gh`, `~/.git-credentials`,
+    `~/.netrc`, `~/.aws`, `~/.claude/.credentials.json`, `~/.npmrc`, `~/.docker/config.json`, `~/.gnupg`, `~/.pypirc`
+    (core 의 비밀 읽기 금지와 같은 자리 + 둘). smoke 에서 임시 폴더를 이 목록에 넣고 셸의 `cat` 이 거부되는 것을
+    실측했습니다(절대 경로, `~/` 꼴 모두. 목록에 없는 밖 폴더는 읽혔습니다).
   - 네트워크: 프로젝트 설정의 허용 도메인만. 기본값은 `pypi.org`, `files.pythonhosted.org`, `github.com`,
     `objects.githubusercontent.com`, `huggingface.co`, `cdn-lfs.huggingface.co`, `arxiv.org` 입니다. 비우면 모두 막습니다.
     `WebSearch`, `WebFetch` 는 `EXP_RUN` 에서 금지합니다.
@@ -128,8 +136,15 @@ Claude 가 하는 일은 모두 core 작업 줄의 작업입니다. 작업마다
 알고 있지만 이 판에서 막지 않은 것입니다.
 
 - **허용 도메인으로 올리기.** `EXP_RUN` 의 기본 허용 도메인(`github.com`, `huggingface.co`, `pypi.org` 등)은 받기만이
-  아니라 올리기(push, 업로드, 패키지 올리기)도 됩니다. 샌드박스는 도메인만 가리고 방향은 가리지 않습니다. 실험이 그
-  도메인에 쓸 자격 증명을 찾으면 프로젝트 파일을 내보낼 수 있습니다. 필요 없는 도메인은 프로젝트 설정에서 지우세요.
+  아니라 올리기(push, 업로드, 패키지 올리기)도 됩니다. 샌드박스는 도메인만 가리고 방향은 가리지 않습니다. 흔한 자격
+  증명 자리(`~/.ssh`, `~/.config/gh`, `~/.git-credentials`, `~/.pypirc` 등)는 셸이 읽지 못하게 막았지만, 목록에 없는
+  자리(예: `~/.cache/huggingface/token`, 환경 변수, 키체인 밖의 다른 도구 설정)에 자격 증명이 있으면 실험이 그것으로
+  프로젝트 파일을 내보낼 수 있습니다. 필요 없는 도메인은 프로젝트 설정에서 지우세요.
+- **샌드박스 밖의 읽기 금지는 목록에 기댑니다.** `denyRead` 목록에 없는 홈의 파일은 셸이 읽을 수 있고, 프로젝트 폴더로
+  복사하면 다른 작업이 읽습니다. 목록은 macOS 에서만 실측했습니다(Linux 의 bubblewrap 에서는 재지 않았습니다).
+- **쓰기 확인과 열기 사이의 경쟁.** 서버는 쓰기 전에 경로의 디렉터리마다 `lstat` 으로 링크가 아닌지 보지만, 확인한 뒤
+  열기 전에 실험의 셸이 중간 디렉터리를 링크로 바꿔치기하는 경쟁은 막지 못합니다(대상 파일은 `O_NOFOLLOW` 와 이름 바꾸기로
+  따르지 않습니다). 실험이 도는 동안 서버가 그 프로젝트에 쓰는 일(노트, bib, `plan.md`)이 겹칠 때만 생깁니다.
 - **`git push` 금지의 빈틈.** core 의 `Bash(git push:*)` 금지는 명령 앞부분이 `git push` 일 때만 걸립니다.
   `git -C . push`, `env git push`, 셸 스크립트 안의 push 같은 꼴은 잡지 못합니다. 실제로 막는 것은 샌드박스의 네트워크
   허용 목록입니다(`github.com` 을 지우면 push 도 막힙니다).
