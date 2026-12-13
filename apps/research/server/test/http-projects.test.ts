@@ -116,7 +116,7 @@ test('현황: 숫자 타일, 발견(출처 이름), 지표 시리즈, 활동의 
 });
 
 test('시스템: 이름, 버전, 실험 실행 가능 여부(Windows 면 이유)', async () => {
-  expect(await rig.json<SystemView>('GET', '/api/system/status')).toMatchObject({ name: 'Research Agent', version: '0.1.0', expRunBlocked: null, model: 'haiku' });
+  expect(await rig.json<SystemView>('GET', '/api/system/status')).toMatchObject({ name: 'Research Agent', version: '0.2.0', expRunBlocked: null, model: 'haiku' });
   await rig.close();
   rig = httpRig({ windows: true });
   expect((await rig.json<SystemView>('GET', '/api/system/status')).expRunBlocked).toContain('Windows 에서는 실험을 실행하지 않습니다');
