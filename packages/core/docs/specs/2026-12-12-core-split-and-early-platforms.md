@@ -45,17 +45,22 @@
 
 ### 3.1 dev-agent 에서 옮기는 것
 
-경로는 dev-agent `server/src/` 기준이다. core 에서는 `src/` 아래 같은 경로에 둔다(아래 「일반화」만 예외).
+경로는 dev-agent `server/src/` 기준이다. core 에서는 `src/` 아래 같은 경로에 둔다. 예외는 Claude 부품이다:
+dev `agent/claude/*` 는 core `claude/*` 로, `agent/coding-agent.ts` 의 타입은 `claude/types.ts` 로 옮겼다.
+일반화의 기본값은 모두 dev 의 값이다. 인자와 새 타입의 전체 목록은 core `CHANGELOG.md` 0.1.0 에 있다.
 
 | 묶음 | 파일 | 일반화 |
 |---|---|---|
-| 플랫폼 | `platform/` 의 `capture`, `child-env`, `credential-block`, `deadline`, `input-error`, `os`, `port-health`, `process-tree`, `real-path`, `run-mode`, `running-build`, `schedule`, `sleep` | `port-health` 가 쓰는 `api/platform.ts` 의 타입은 core 로 함께 옮긴다. `child-env` 의 앱 비밀 이름 목록(`SECRET_KEYS`)은 제품이 더할 수 있게 인자/등록 함수로 연다 |
-| 로그 | `log.ts` | 로그 파일 이름을 인자로 받는다(dev 는 `dev-agent.log`) |
+| 플랫폼 | `platform/` 의 `capture`, `child-env`, `credential-block`, `deadline`, `input-error`, `os`, `port-health`, `process-tree`, `real-path`, `run-mode`, `running-build`, `schedule`, `sleep` | `port-health` 가 쓰는 `api/platform.ts` 의 타입은 core 로 함께 옮긴다. `child-env`: 제품 비밀 이름을 `registerSecretKeys(...names)`, `cleanEnv(env, extra)` 로 더한다. `credential-block`: `emptyGhConfigDir(prefix)`(기본 `dev-agent-gh-`, 실행기는 `agent-core-gh-`). `run-mode`: `detectRunMode(env, key)`(기본 `DEV_AGENT_RUN_MODE`). `running-build`: `thisProgram(sourceDir)` 는 **필수 인자**다(core 안의 기본값으로는 제품 소스의 변경을 볼 수 없다) |
+| 로그 | `log.ts` | `startFileLog(home, { file })`: 로그 파일 이름(기본 `dev-agent.log`) |
 | 설정 | `config/env.ts` | 그대로 |
-| DB | `db/migrate.ts`, `db/database.ts` 의 `StatementCache`·열기·닫기·사본 | 스키마와 마이그레이션 목록을 인자로 받는다. 스키마·마이그레이션 SQL 은 제품에 남는다 |
-| HTTP | `http/listen.ts`, `http/access-control.ts`, `http/params.ts`, `http/sse.ts`, `http/static.ts`, `http/embedded-static.ts` | `access-control` 은 허용 호스트·오리진을 인자로 받는다. `listen` 은 `app.ts` 대신 fetch 처리기를 받는다 |
+| DB | `db/migrate.ts`, `db/database.ts` 의 `StatementCache`·열기·닫기·사본 | `openDatabase(home, { schema, migrations, appName, file, backupFile })`: 스키마, 마이그레이션 목록, 파일 이름(기본 `dev-agent.db`)을 받는다. `migrate(…, appName)`: 오류 글의 앱 이름(기본 `Dev Agent`). 스키마·마이그레이션 SQL 은 제품에 남는다 |
+| HTTP | `http/listen.ts`, `http/access-control.ts`, `http/params.ts`, `http/sse.ts`, `http/static.ts`, `http/embedded-static.ts` | `accessConfig(originsCsv, hostsCsv)`: 허용 오리진·호스트. `listen(port, handler)`: `app.ts` 대신 fetch 처리기를 받는다 |
 | 한도 | `usage/limit-text.ts` | 그대로 |
-| Claude 부품 | `agent/claude/stream.ts`, `locator.ts`, `probe.ts`, `session-env.ts`, 그리고 `agent/coding-agent.ts` 의 분야와 무관한 타입·오류 | `coding-agent.ts` 에서 `ActivityKind`, `Listener`, `AskDecision`, `AskHandler`, `Permission`, `AgentError`, `AgentTimeoutError`, `UsageLimitError` 와 `RunResult` 등 `stream.ts` 가 쓰는 결과 타입을 `claude/types.ts` 로 옮긴다. `Stage`·리뷰 타입·`CodingAgent` 포트는 dev 에 남는다 |
+| Claude 부품 | `agent/claude/stream.ts`, `locator.ts`, `probe.ts`, `session-env.ts` -> core `claude/`, 그리고 `agent/coding-agent.ts` 의 분야와 무관한 타입·오류 | `coding-agent.ts` 에서 `ActivityKind`, `Listener`, `AskDecision`, `AskHandler`, `Permission`, `AgentError`, `AgentTimeoutError`, `UsageLimitError` 와 `RunResult` 등 `stream.ts` 가 쓰는 결과 타입을 `claude/types.ts` 로 옮긴다. `Stage`·리뷰 타입·`CodingAgent` 포트는 dev 에 남는다. `session-env`: `sessionEnv(base, { port, portEnv, … })`(기본 `DEV_AGENT_PORT`, `port` 가 없으면 넣지 않음). `stream.ts`: `RunStream` 의 다섯째 인자 `{ toolDetail }`(기본 끔 = dev 동작) |
+
+새 타입(`claude/types.ts`): `ActivityMeta` 와 `Listener` 의 넷째 인자 `meta`(도구 짝 `toolUseId`), `ClaudeRunResult`·`ClaudeRunUsage`,
+`SandboxUnavailableError`, `AgentError` 의 `aborted`, `UsageLimitError` 의 `run`(한도로 끝난 실행의 결과).
 
 - 옮긴 파일의 **시험도 함께 옮긴다**: `capture`, `child-env`(core 판은 core `src/` 를 훑는다), `credential-block`, `deadline`,
   `real-path`, `running-build`, `sleep`, `log`, `listen`, `access-control`, `params`, `embedded-static`, `platform`(옮긴 부분),
@@ -83,36 +88,59 @@ interface ClaudeRunRequest {
   mcpServers?: Record<string, McpServerConfig>; // createSdkMcpServer 결과(앱 안 서버)
   sandbox?: SandboxSettings | null;    // 셸을 여는 실행만
   extraEnv?: Record<string, string>;   // cleanEnv() + 세션 환경 위에 얹는다
-  timeoutMs: number;                   // 전체 상한
-  idleTimeoutMs: number;               // 무응답 상한(답을 기다리는 동안은 세지 않는다)
+  timeoutMs: number;                   // 전체 상한. 0 이하면 끔
+  idleTimeoutMs: number;               // 무응답 상한(마지막 메시지 뒤). 0 이하면 끔
   maxTurns?: number;
   signal?: AbortSignal;                // 중단
   onActivity?: Listener;               // 활동 이벤트(dev 의 stream.ts 글 형식)
+  onRateLimit?: (info: RateLimitInfo) => void; // 실행마다 오는 한도 정보(사용률·리셋 시각)
 }
 interface ClaudeRunResult {
   sessionId: string; text: string; turns: number; toolCalls: number; durationMs: number;
+  model: string | null;                // 실제로 돈 모델(대체 실행이면 opus). 요청에 없었으면 null
   usage: { input: number; output: number; cacheRead: number; cacheCreate: number; costUsd: number | null };
 }
-// 실패: UsageLimitError(until), AgentTimeoutError, AgentError(중단 포함, aborted 표시)
+// runClaude(request, deps?: RunnerDeps): deps 로 SDK query, 자식 띄우기, 시계, 실행 파일 등을 바꿔 끼운다(시험용)
+// 실패: UsageLimitError(until, run), AgentTimeoutError(idle 표시), SandboxUnavailableError,
+//       ClaudeRunError(오류로 끝난 결과·결과가 온 뒤의 중단, 토큰이 든 run·subtype — runner.ts 에 있다),
+//       AgentError(그 밖의 실패, 중단이면 aborted)
 ```
 
 - 기본값과 규칙
   - `settingSources: []`, `settings: { autoMemoryEnabled: false }`: 사용자/프로젝트 설정·훅·플러그인을 싣지 않는다.
     (dev 함정: `['user']` 만 줘도 사용자 allow 규칙이 통했다.)
-  - 슬래시 명령을 끈다. `systemPrompt: {type:'preset', preset:'claude_code', append, snapshot:false}`.
+  - `strictMcpConfig: true`: 사용자·프로젝트의 MCP 설정과 claude.ai 커넥터를 싣지 않고, 요청의 `mcpServers` 만 싣는다.
+  - 슬래시 명령을 끈다(`extraArgs: { 'disable-slash-commands': null }`).
+    `systemPrompt: {type:'preset', preset:'claude_code', append, snapshot:false}`.
   - **기본 금지**(요청의 금지와 합친다, 금지가 허용보다 우선): `PowerShell`, `.env` 읽기(dev `tools.ts` 의 `.env` 규칙과 같은 꼴),
     홈의 비밀 자리 읽기(dev `REVIEW_SECRET_READS` 여덟 자리), `Bash(sudo:*)`, `Bash(git push:*)`, 플랫폼에 쓸 일 없는 도구
     (dev `OUT_OF_SCOPE_TOOLS`), 서브/팀 에이전트 도구(`Agent`, `Task`, `Workflow`, `SendMessage`, `TeamCreate`, `TeamDelete`).
   - 환경: `cleanEnv()` 위에 `session-env` 값과 `extraEnv` 를 얹고, 마지막에 자격 차단(`blockCredentials`)을 건다.
-    SDK 에 `env` 를 반드시 준다.
-  - `sandbox` 가 있으면 `failIfUnavailable: true` 를 기본으로 한다. 샌드박스를 띄울 수 없으면(Windows 등) `AgentError` 로
-    「이 OS 에서는 샌드박스를 쓸 수 없다」를 알린다.
+    SDK 에 `env` 를 반드시 준다. 전체 상한을 끄면(0 이하) Bash 도구 상한은 최대(50분)로 둔다.
+  - `sandbox` 가 있으면 `enabled`, `failIfUnavailable` 이 비었을 때 true 로 채운다(준 값이 이긴다). 샌드박스 실행은
+    `CLAUDE_CODE_STARTUP_FAILURE_RESULTS=1` 로 시작 실패 이유를 결과로 받는다. 샌드박스를 띄울 수 없으면(Windows 등)
+    `SandboxUnavailableError`(`AgentError` 의 하위)로 「이 OS·설치에서는 샌드박스를 쓸 수 없다」를 알린다.
   - 한도 판별은 dev 와 같다(`rate_limit_event` 거부, `assistant.error: 'rate_limit'`, 마지막 글의 한도 문구). 리셋 시각을
     모르면 30분 뒤.
-  - 상한/중단은 프로세스 트리를 죽인다(`process-tree`). 결과를 받은 뒤에는 상한을 세지 않는다.
+  - 무응답 상한은 마지막 메시지 뒤로 센다. 어떤 메시지든 오면 시계를 되돌린다. 도구가 도는 동안에도 센다
+    (「답을 기다리는 동안 세지 않기」는 dev 의 「확인 후 실행」 조건이고, 실행기에는 묻는 길이 없다). 출력 없는 긴 Bash
+    동안에도 SDK 가 약 30초마다 `tool_progress` 를 보내므로(Claude Code 2.1.346 실측) 45초 이상으로 둔다.
+  - 상한은 프로세스 트리를 죽인다(`process-tree`). 중단은 먼저 `interrupt()` 로 멈추고, 5초 안에 끝나지 않으면 트리를 죽인다.
+    결과를 받은 뒤에는 상한을 세지 않는다. 결과가 온 뒤의 중단은 토큰이 든 `ClaudeRunError`(`aborted`)로 끝난다.
   - 모델을 쓸 수 없으면(`model_not_found`) 같은 세션을 `opus` 로 이어 한 번 더 돈다.
+  - TOOL 활동은 스트림의 `toolDetail` 을 켜서 `detail` 에 도구 id·이름·입력 JSON 을, `meta.toolUseId` 에 도구 짝을 싣는다.
+    `detail` 은 늘 18,000자 이하의 온전한 JSON 이다(넘치면 긴 글을 앞뒤만 남기고 `"truncated": true`, `claude/tool-detail.ts`).
+- 읽기·편집 경로 규칙과 샌드박스 읽기(정한 규칙, core v0.1.1):
+  - 읽기·편집 도구는 이름이 아니라 작업 폴더 경로 규칙으로 준다(`Read(./**)`, `Edit(./**)` 꼴). 이름만 주면 `dontAsk` 에서도
+    작업 폴더 밖이 읽히고 `acceptEdits` 의 편집이 밖에 써진다(Claude Code 2.1.346 실측). core v0.1.1 의
+    `inWorkDir(...tools)` 가 이 규칙을 만든다. v0.1.0 을 쓰는 제품은 각자 `./**` 규칙을 적었다(5.3, 6.3).
+  - 샌드박스는 기본으로 읽기를 막지 않는다. 셸을 여는 실행은 `filesystem.denyRead` 에 홈의 비밀 자리를 준다.
+    core v0.1.1 의 `HOME_SECRET_PATHS` 가 그 목록이다.
 - 시험할 수 있게 SDK `query` 와 자식 띄우기를 주입받는다(dev `engine-harness.ts` 와 같은 방식). 가짜 SDK 시험 도구는
-  `src/testing/fake-claude.ts` 하나로 둔다. core 의 시험과 제품 시험이 같은 파일을 가져다 쓴다(`test/support/` 에 따로 두지 않는다).
+  `src/testing/` 에 둔다. core 의 시험과 제품 시험이 같은 파일을 가져다 쓴다(`test/support/` 에 따로 두지 않는다).
+  - `fake-claude.ts`: `fakeClaude`(실행기에 넣는 가짜 query·자식), `callsTools`·`useTool`(앱 안 MCP 처리기를 실제로 부른다,
+    권한·입력 검사 포함), `fakeRunner`(실행기 자리에 넣는 가짜). `messages.ts`: 스트림 메시지 만들기.
+  - `fakeRunner` 는 기본 금지를 합치지 않고, TOOL_RESULT 활동을 오류일 때만 낸다. 기본 금지와 활동 짝은 `fakeClaude` 로 시험한다.
 
 ### 3.3 새로 만드는 것: 작업 줄 `jobs/`
 
@@ -124,14 +152,21 @@ interface ClaudeRunResult {
   - `job_event`: `id`, `job_id`, `at`, `kind`(`ActivityKind` + `INFO`), `message`, `detail`, `tool_use_id`.
     `tool_use_id` 는 실행기 활동의 TOOL 과 그 TOOL_RESULT 를 짝짓는 도구 호출 id 다(그 밖의 이벤트는 null).
     실행기의 TOOL `detail` 은 도구 id·이름·입력의 JSON 이고, 본문 상한 안에 드는 온전한 JSON 으로 온다.
-- `JobStore`: 저장·조회·이벤트 붙이기. 기동 때 `RUNNING` 으로 남은 작업을 `FAILED`(「재시작으로 끊김」)로 닫는다.
+- `JobStore`: 저장·조회·이벤트 붙이기. 앞 프로세스에서 `RUNNING` 으로 남은 작업을 `FAILED`(「재시작으로 끊김」)로 닫는
+  함수(`failInterrupted`)를 둔다. 기동 때 그것을 부르는 것은 `JobQueue.start()` 다.
 - `JobQueue`: 동시 실행 1. `submit(kind, scope, title, input)`, `abort(id)`(줄 선 것은 바로 `ABORTED`, 도는 것은 `signal`),
   처리기 등록 `handle(kind, (job, ctx) => Promise<result>)`, `ctx = { signal, emit(kind, message, detail?, meta?), noteRun(run) }`.
+  - `start()`: 기동 정리를 하고 줄을 돌린다. 그 전에는 받아 두기만 한다.
+  - `status()`: 도는 작업 id, 줄 선 수, 멈춘 때 풀리는 시각과 까닭. `pause(until, reason)`·`resume()`: 줄 멈추기·다시 돌리기.
+  - `idle()`: 더 돌릴 것이 없을 때 풀린다. `close()`: 도는 작업을 중단해 끝나기를 기다린다. 줄 선 작업은 다음 기동에 돈다.
   - `emit` 은 실행기의 `onActivity` 와 같은 꼴이라 그대로 넘긴다. `meta.toolUseId` 는 `job_event.tool_use_id` 에 남는다.
   - `noteRun(run)`: 처리기는 성공한 실행의 결과(세션·토큰·비용)만 남긴다. `ClaudeRunError`·`UsageLimitError` 로 끝난 실행의
     `run` 은 큐가 남긴다. 같은 `run` 객체는 한 번만 더한다.
   - `UsageLimitError` 면 그 작업을 `FAILED`(한도 문구와 리셋 시각)로 닫고, 줄을 리셋 시각까지 멈춘다. 상태 조회로 알 수 있다.
+  - 멈춤은 메모리에만 있다. 재시작하면 풀려 다음 작업이 한도에 한 번 더 걸려 `FAILED` 가 될 수 있다. 기동 때 알던 한도를
+    다시 걸려면 제품이 `pause()` 를 부른다(v0.1.0 제품은 부르지 않는다).
 - `JobEvents`: 작업 상태 변화와 활동 이벤트를 구독한다. 제품의 SSE 라우트가 `http/sse.ts` 와 함께 쓴다.
+  메시지는 `job`(상태·토큰), `activity`(이벤트), `queue`(멈춤·재개) 셋이다. 구독자가 던지면 그 구독자만 뺀다.
 
 ### 3.4 문서, CI, 완료 조건
 
@@ -140,16 +175,16 @@ interface ClaudeRunResult {
 - CI(`.github/workflows/ci.yml`): Ubuntu·macOS·Windows 에서 `bun install --frozen-lockfile`, `bun test`, `bun run typecheck`.
 - 저장소를 공개로 바꾸고, 병합 커밋에 `v0.1.0` 태그를 단다(릴리스는 태그 노트만).
 
-**core 완료 조건**
-- [ ] 3.1 의 파일이 모두 core 에 있고, dev 의 지금 동작과 같다(일반화 인자의 기본값 = dev 값).
-- [ ] 옮긴 파일의 시험이 core 에서 돈다. 3개 OS CI 통과.
-- [ ] `runClaude` 가 3.2 의 모든 규칙을 지키고, 가짜 SDK 시험이 규칙마다 있다(기본 금지 합치기, 환경, 이어 쓰기, 맞춤 도구 전달,
+**core 완료 조건** (v0.1.0, agent-core #1 에서 모두 충족)
+- [x] 3.1 의 파일이 모두 core 에 있고, dev 의 지금 동작과 같다(일반화 인자의 기본값 = dev 값).
+- [x] 옮긴 파일의 시험이 core 에서 돈다. 3개 OS CI 통과.
+- [x] `runClaude` 가 3.2 의 모든 규칙을 지키고, 가짜 SDK 시험이 규칙마다 있다(기본 금지 합치기, 환경, 이어 쓰기, 맞춤 도구 전달,
       샌드박스 전달과 사용 불가 오류, 한도 셋, 리셋 시각 없음, 상한, 무응답 상한, 중단, 결과 뒤 상한 없음, 모델 대체).
-- [ ] `jobs` 의 큐 규칙(동시 1, 중단 둘, 한도 멈춤과 재개, 재시작 정리, 이벤트 구독)마다 시험이 있다.
-- [ ] 실제 Claude(haiku)로 `runClaude` 를 한 번 돌리는 `scripts/runner-smoke.ts` 가 있고 한 번 돌려 통과했다
-      (맞춤 도구 호출 1회 포함, macOS 에서 샌드박스 실행 1회 포함).
-- [ ] 문서 넷과 CHANGELOG 가 있다. `CLAUDE.md` 200줄 미만.
-- [ ] `src/testing/fake-claude.ts` 로 제품이 가짜 SDK 를 쓸 수 있다.
+- [x] `jobs` 의 큐 규칙(동시 1, 중단 둘, 한도 멈춤과 재개, 재시작 정리, 이벤트 구독)마다 시험이 있다.
+- [x] 실제 Claude(haiku)로 `runClaude` 를 한 번 돌리는 `scripts/runner-smoke.ts` 가 있고 한 번 돌려 통과했다
+      (맞춤 도구 호출 1회 포함, macOS 에서 샌드박스 실행 1회 포함. Claude Code 2.1.346).
+- [x] 문서 넷과 CHANGELOG 가 있다. `CLAUDE.md` 200줄 미만.
+- [x] `src/testing/fake-claude.ts` 로 제품이 가짜 SDK 를 쓸 수 있다.
 
 ## 4. dev-agent 이전
 
