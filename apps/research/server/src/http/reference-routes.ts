@@ -5,9 +5,13 @@ import type { Context, Hono } from 'hono';
 import { CANDIDATE_STATES, type CandidateState } from '../api/research.ts';
 import type { AcceptView, ComparisonsView, ErrorBody, JobView, ReferenceView } from '../api/views.ts';
 import type { AppServices } from '../boot/services.ts';
+import { renderBibEntries } from '../reference/bib.ts';
 import { jsonBody, texts } from './body.ts';
 import { errorBody } from './respond.ts';
 import { candidateView, comparisonView, jobView, referenceView } from './views.ts';
+
+/** 「.bib 내려받기」가 주는 파일 이름. */
+const BIB_DOWNLOAD_NAME = 'references.bib';
 
 /** 한 요청에 올릴 수 있는 PDF 수(화면은 한 파일씩 보낸다). */
 const MAX_FILES = 20;
@@ -56,6 +60,23 @@ export function referenceRoutes(app: Hono, s: AppServices): void {
     const id = pathId(c.req.param('id'));
     const rows = s.references.scanFolder(id);
     return c.json<UploadResult>({ added: rows.map(referenceView), jobs: rows.map((r) => jobView(s.jobs.analyze(r))), errors: [] });
+  });
+
+  /**
+   * 참고 문헌 전부의 BibTeX 를 첨부 파일(`references.bib`)로 준다. 폴더의 bib 파일이 아니라 기록에서 바로 만든다
+   * (사람이 관리하는 `references.bib` 가 있어 서버 것이 다른 이름이어도 같은 내용을 받는다). 서버 표식 줄은 넣지 않는다.
+   */
+  app.get('/api/projects/:id/bib', (c) => {
+    const id = pathId(c.req.param('id'));
+    s.projects.get(id);
+    return new Response(renderBibEntries(s.references.list(id)), {
+      headers: {
+        'Content-Type': 'application/x-bibtex; charset=utf-8',
+        'Content-Disposition': `attachment; filename="${BIB_DOWNLOAD_NAME}"`,
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      },
+    });
   });
 
   app.get('/api/references/:id/note', (c) => c.json({ text: s.references.readNote(pathId(c.req.param('id'))) }));

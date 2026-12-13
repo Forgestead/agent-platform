@@ -159,6 +159,8 @@ export interface ReferenceView {
   readonly venue: string | null;
   readonly url: string | null;
   readonly analysis: PaperAnalysis | null;
+  /** 이 문헌의 BibTeX 항목 하나(인용 키는 `key`). 분석 전이나 링크만이면 아는 칸으로 만든 `@misc`. */
+  readonly bibtex: string;
   readonly status: ReferenceStatus;
   readonly addedBy: AddedBy;
   readonly note: string | null;

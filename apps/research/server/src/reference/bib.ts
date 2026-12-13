@@ -51,12 +51,20 @@ export function fallbackEntry(ref: ReferenceRow): string {
   return `@misc{${ref.key},\n${fields.join(',\n')}\n}`;
 }
 
-/** 프로젝트의 참고 문헌 전부로 bib 파일 내용을 만든다(키 순서). */
+/** 참고 문헌 하나의 BibTeX 항목: 기록의 BibTeX 에 인용 키를 맞춘 것, 없거나 꼴이 아니면 `@misc`. */
+export function bibEntry(ref: ReferenceRow): string {
+  return ref.bibtex !== null ? (withCitationKey(ref.bibtex, ref.key) ?? fallbackEntry(ref)) : fallbackEntry(ref);
+}
+
+/** 항목들만(키 순서, 빈 줄로 잇는다). 화면의 「.bib 내려받기」가 그대로 준다. 참고 문헌이 없으면 빈 글. */
+export function renderBibEntries(refs: readonly ReferenceRow[]): string {
+  const entries = [...refs].sort((a, b) => a.key.localeCompare(b.key)).map(bibEntry);
+  return entries.length === 0 ? '' : `${entries.join('\n\n')}\n`;
+}
+
+/** 프로젝트의 참고 문헌 전부로 폴더의 bib 파일 내용을 만든다(서버 표식 + 항목들). */
 export function renderBib(refs: readonly ReferenceRow[]): string {
-  const entries = [...refs]
-    .sort((a, b) => a.key.localeCompare(b.key))
-    .map((r) => (r.bibtex !== null ? (withCitationKey(r.bibtex, r.key) ?? fallbackEntry(r)) : fallbackEntry(r)));
-  return `${BIB_MARK}\n\n${entries.join('\n\n')}\n`;
+  return `${BIB_MARK}\n\n${renderBibEntries(refs)}`;
 }
 
 const section = (title: string, body: string | null | undefined) =>
