@@ -8,6 +8,30 @@
 
 공통 기능(Claude 실행기, 작업 줄, HTTP, DB)은 [agent-core](https://github.com/Forgestead/agent-core) `v0.1.0` 을 씁니다.
 
+## 화면 미리 보기
+
+캡처의 연구, 논문, 실험, 대화는 화면을 보이려고 만든 예시 데이터입니다. 화면별 기능은 아래 [「화면」](#화면) 절에 있습니다.
+
+**현황**: 연구 질문, 단계 진행 바, 숫자 타일, 핵심 발견, 다음 할 일, 실험 지표 차트, 최근 활동 타임라인.
+
+![현황](docs/screenshots/overview.png)
+
+**문헌 › 내 연구와 비교**: 차별점과 공백, 문헌마다 관계 칩과 관련도, 같은 점, 다른 점, 공백과 기회.
+
+![문헌 › 내 연구와 비교](docs/screenshots/literature-compare.png)
+
+**실험 상세**: 끝난 실험의 계획, 결론, 지표, 실행한 명령 타임라인(출력 끝 20줄), 만든 파일(CSV 미리보기).
+
+![실험 상세](docs/screenshots/experiment-detail.png)
+
+**문헌 › 서재**: 논문마다 연도, 방법, 데이터, 주요 결과, 한계, 분석 상태(「링크만」, 「분석 실패」와 그 이유 포함).
+
+![문헌 › 서재](docs/screenshots/literature-library.png)
+
+**대화**: 답 아래 「이번에 남긴 기록」 칩, 답하지 못한 차례, 「새 대화」 구분선.
+
+![대화](docs/screenshots/chat.png)
+
 ## 필요한 것
 
 - [Bun](https://bun.sh) 1.3.14 (`server/.bun-version`)
