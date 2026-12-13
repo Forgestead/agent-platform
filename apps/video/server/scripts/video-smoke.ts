@@ -154,6 +154,8 @@ check(planAppend.includes(PDF_COMMENT) && planAppend.includes(BRIEF_COMMENT), '�
 if (v1 !== null) {
   const plan = v1.data as PlanData;
   check(withinTarget(plan.durationSec, SETTINGS.targetSec!), `기획의 길이가 목표 안(${plan.durationSec}초, 허용 ${range.min}~${range.max}초)`);
+  const total = plan.sections.reduce((sum, s) => sum + s.seconds, 0);
+  check(withinTarget(total, SETTINGS.targetSec!), `구성 초의 합계도 목표 안(${total}초)`);
   check(plan.madeWith?.category === SETTINGS.category && plan.madeWith.targetSec === SETTINGS.targetSec, `판에 만들 때의 설정이 찍힘(${JSON.stringify(plan.madeWith)})`);
   console.log(`        제목: ${plan.title} / 길이 ${plan.durationSec}초 / 구성 ${plan.sections.length}개`);
   for (const s of plan.sections) {
