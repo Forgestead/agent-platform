@@ -32,7 +32,8 @@
 
 ### 새로 만든 것
 
-- `claude/runner.ts`: `runClaude(request, deps?)`
+- `claude/runner.ts`: `runClaude(request, deps?)`, `ClaudeRunError`(오류로 끝난 결과와 결과가 온 뒤의 중단, 토큰이 `run` 에 있음.
+  `claude/types.ts` 가 아니라 여기서 가져온다 — 0.1.1 에서 이 줄을 더했다)
 - `claude/denied-tools.ts`: 기본 금지 목록
 - `claude/child.ts`: 자식 프로세스 추적
 - `claude/types.ts`: `SandboxUnavailableError`, `AgentError` 의 `aborted`, `UsageLimitError` 의 넷째 인자·`run`(한도로 끝난 실행의 결과, 없으면 null),

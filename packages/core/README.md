@@ -38,7 +38,7 @@ import { cleanEnv, registerSecretKeys } from '@forgestead/agent-core/platform/ch
 
 | 경로 | 하는 일 |
 |---|---|
-| `claude/runner.ts` | `runClaude(request, deps?)`: Claude Code 한 번 실행. 격리, 기본 금지, 환경, 샌드박스, 한도, 상한, 중단, 모델 대체 |
+| `claude/runner.ts` | `runClaude(request, deps?)`: Claude Code 한 번 실행. 격리, 기본 금지, 환경, 샌드박스, 한도, 상한, 중단, 모델 대체. 오류로 끝난 결과의 오류 `ClaudeRunError`(토큰이 `run` 에 있음, `types.ts` 가 아니라 여기서 가져옴) |
 | `claude/denied-tools.ts` | 기본 금지 목록 `DEFAULT_DISALLOWED_TOOLS`, `mergeDisallowed` |
 | `claude/path-rules.ts` | 파일 도구를 작업 폴더 안으로 묶는 허용 규칙 `inWorkDir`, 샌드박스 읽기 금지 자리 `HOME_SECRET_PATHS` |
 | `claude/startup-failure.ts` | 샌드박스 기본값, 시작 실패 판정(샌드박스를 쓸 수 없음, 이어 쓸 세션 없음) |
