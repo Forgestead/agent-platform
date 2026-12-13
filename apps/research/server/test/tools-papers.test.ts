@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { tinyPdf } from '../scripts/tiny-pdf.ts';
@@ -41,6 +41,28 @@ test('save_paper_analysis: 분석을 저장하고 DONE, 노트와 bib 를 쓴다
   expect(readFileSync(join(p.root, 'references/notes/resnet.md'), 'utf8')).toContain('잔차 연결');
   expect(readFileSync(join(p.root, 'references/references.bib'), 'utf8')).toContain('@inproceedings{resnet,');
   expect(f.changes.find((c) => c.kind === 'reference' && c.jobId === 4)).toBeDefined();
+});
+
+test('save_paper_analysis: notes 가 링크라 노트, bib 를 못 쓰면 분석은 남기고 서재 메모와 작업 활동에 알린다', async () => {
+  const p = f.project();
+  const ref = s.references.addPdf(p.id, 'resnet.pdf', tinyPdf(['x']));
+  const outside = f.tempDir('ra-outside-');
+  // 실험 셸이 notes 를 밖을 가리키는 링크로 바꿔 둔 상황
+  rmSync(join(p.root, 'references/notes'), { recursive: true });
+  symlinkSync(outside, join(p.root, 'references/notes'));
+  const out = await callTool(s, { projectId: p.id, jobId: 4, kind: 'ANALYZE' }, 'save_paper_analysis', analysis(ref.id));
+  expect(out.isError).toBe(false);
+  expect(out.text).toContain('분석을 기록했습니다');
+  expect(out.text).toContain('노트와 bib 를 쓰지 못했습니다');
+  expect(out.text).toContain('references/notes 가 링크');
+  const saved = s.references.get(ref.id);
+  expect(saved.status).toBe('DONE');
+  expect(saved.note).toContain('노트와 bib 를 쓰지 못했습니다');
+  expect(readdirSync(outside)).toEqual([]);
+  // 링크를 치우고 다시 기록하면 메모가 지워진다
+  rmSync(join(p.root, 'references/notes'));
+  await callTool(s, { projectId: p.id, jobId: 5, kind: 'ANALYZE' }, 'save_paper_analysis', analysis(ref.id));
+  expect(s.references.get(ref.id).note).toBeNull();
 });
 
 test('save_paper_analysis: 입력 검사(빈 제목, 빠진 칸, 잘못된 연도)는 이유와 함께 오류', async () => {

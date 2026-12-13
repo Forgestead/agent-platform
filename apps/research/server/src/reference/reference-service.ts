@@ -173,7 +173,11 @@ export class ReferenceService {
       })
       .where(eq(reference.id, ref.id))
       .run();
-    this.rewriteFiles(projectId);
+    const filesFailed = this.rewriteFiles(projectId);
+    if (filesFailed !== null) {
+      // 분석은 DONE 으로 두고, 파일을 못 쓴 까닭을 서재의 분석 상태 칸에 보인다
+      this.#db.update(reference).set({ note: filesFailed }).where(eq(reference.id, ref.id)).run();
+    }
     this.#events.publish(projectId, 'reference', ref.id, jobId);
     return this.get(ref.id);
   }
@@ -197,18 +201,23 @@ export class ReferenceService {
   }
 
   /**
-   * 노트와 bib 를 기록에 맞춰 다시 쓴다. 폴더에 링크가 끼어 있어 쓰지 못하면 기록은 그대로 두고 로그에만 남긴다
-   * (분석 기록이 파일 문제로 사라지지 않게).
+   * 노트와 bib 를 기록에 맞춰 다시 쓴다. 폴더에 링크가 끼어 있어 쓰지 못하면 기록은 그대로 두고(분석 기록이 파일 문제로
+   * 사라지지 않게) 로그에 남기고 그 이유를 돌려준다. 분석 기록은 이 이유를 참고 문헌 메모와 도구 결과로 화면에 알린다.
+   *
+   * @returns 쓰지 못했으면 이유, 썼으면 null
    */
-  rewriteFiles(projectId: number): void {
+  rewriteFiles(projectId: number): string | null {
     const project = this.#projects.get(projectId);
     if (!existsSync(project.root)) {
-      return;
+      return null;
     }
     try {
       writeBibAndNotes(project.root, this.list(projectId));
+      return null;
     } catch (e) {
-      log.warn(`노트와 bib 를 쓰지 못했습니다(프로젝트 ${projectId}): ${e instanceof Error ? e.message : String(e)}`);
+      const why = `노트와 bib 를 쓰지 못했습니다: ${e instanceof Error ? e.message : String(e)}`;
+      log.warn(`${why} (프로젝트 ${projectId})`);
+      return why;
     }
   }
 }

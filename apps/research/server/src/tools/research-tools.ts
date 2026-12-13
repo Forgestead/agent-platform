@@ -88,7 +88,8 @@ export function createResearchServer(ctx: ToolContext, names: readonly ResearchT
       saveAnalysisShape,
       handle('save_paper_analysis', (a) => {
         const ref = s.references.saveAnalysis(projectId, { ...a, year: a.year ?? null, venue: a.venue ?? null }, jobId);
-        return `분석을 기록했습니다: 참고 문헌 ${ref.id} (${ref.key})`;
+        // 노트, bib 를 못 썼으면 결과에 붙여 작업 활동에도 남긴다(서재 메모에도 있다)
+        return `분석을 기록했습니다: 참고 문헌 ${ref.id} (${ref.key})${ref.note === null ? '' : `. 단, ${ref.note}`}`;
       }),
     ),
     save_comparison: tool(
