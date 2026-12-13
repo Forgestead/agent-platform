@@ -170,6 +170,7 @@ function SettingsBody({ project }: { readonly project: ProjectView }) {
     readDraft
       .split(/[\n,]+/)
       .map((d) => d.trim())
+      .map((d) => (d.length > 1 ? d.replace(/\/+$/, '') : d))
       .filter((d) => d !== '');
   const addReadDraft = () => {
     setReads([...new Set([...reads, ...readParts()])]);
@@ -181,7 +182,10 @@ function SettingsBody({ project }: { readonly project: ProjectView }) {
     if (!addDraft()) {
       return;
     }
+    // 입력칸에 남은 경로도 칩으로 옮긴다(서버가 거부하면 어느 칩인지 보고 뺄 수 있게)
     const readList = [...new Set([...reads, ...readParts()])];
+    setReads(readList);
+    setReadDraft('');
     const n = name.trim();
     if (n === '') {
       setErr('이름을 적어 주세요.');
