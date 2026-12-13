@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 
 import type { ExperimentStatus } from '@api/research.ts';
 
-import { baselineId, compareRows, deltaText } from '../src/charts/compare.ts';
+import { baselineId, compareRows, deltaText, ownUnit } from '../src/charts/compare.ts';
 
 const exp = (id: number, no: number, status: ExperimentStatus, metrics: Record<string, number>, unit: string | null = null) => ({
   id,
@@ -60,4 +60,33 @@ test('차이 글: 부호를 꼭 붙이고, 같으면 ±0', () => {
   expect(deltaText(1234.5)).toBe('+1,234.5');
   // 값 표기로는 0 이 되는 작은 차이도 차이로 적는다
   expect(deltaText(-0.00003)).toBe('−0.00003');
+});
+
+test('단위가 기준과 다른 칸은 차이를 세지 않고 그렇다고 표시한다', () => {
+  const list = [
+    exp(1, 1, 'DONE', { time: 300 }, 's'),
+    exp(2, 2, 'DONE', { time: 5 }, 'min'),
+    exp(3, 3, 'DONE', { time: 250 }, ' s '),
+    exp(4, 4, 'DONE', { time: 280 }, null),
+  ];
+  const cells = compareRows(list, ['time'], 1).map((r) => r.cells[0]);
+  expect(cells[0]).toMatchObject({ delta: null, unitDiffers: false });
+  // 300 s 와 5 min 을 빼지 않는다
+  expect(cells[1]).toMatchObject({ value: 5, unit: 'min', delta: null, unitDiffers: true });
+  // 앞뒤 공백만 다른 단위는 같은 단위다
+  expect(cells[2]).toMatchObject({ delta: -50, unitDiffers: false });
+  // 한쪽만 단위가 있으면 같은 단위인지 모른다
+  expect(cells[3]).toMatchObject({ delta: null, unitDiffers: true });
+  // 둘 다 단위가 없으면 견준다
+  const plain = compareRows([exp(1, 1, 'DONE', { a: 2 }), exp(2, 2, 'DONE', { a: 3 })], ['a'], 1);
+  expect(plain[1]?.cells[0]).toMatchObject({ delta: 1, unitDiffers: false });
+});
+
+test('칸에 붙이는 단위: 머리(다수 단위)와 다를 때만 그 칸의 단위', () => {
+  expect(ownUnit('min', 's')).toBe('min');
+  expect(ownUnit('s', 's')).toBeNull();
+  expect(ownUnit(' s', 's')).toBeNull();
+  expect(ownUnit('ms', null)).toBe('ms');
+  expect(ownUnit(null, 's')).toBeNull();
+  expect(ownUnit('  ', 's')).toBeNull();
 });

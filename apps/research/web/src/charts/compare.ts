@@ -15,8 +15,10 @@ export interface CompareExperiment {
 export interface CompareCell {
   readonly value: number;
   readonly unit: string | null;
-  /** 기준 실험의 같은 지표 대비 차이(값 - 기준). 기준 줄이거나 기준에 그 지표가 없으면 null. */
+  /** 기준 실험의 같은 지표 대비 차이(값 - 기준). 기준 줄이거나, 기준에 그 지표가 없거나, 단위가 다르면 null. */
   readonly delta: number | null;
+  /** 기준 실험에 같은 지표가 있지만 단위가 달라 차이를 세지 않았다. */
+  readonly unitDiffers: boolean;
 }
 
 export interface CompareRow {
@@ -32,6 +34,8 @@ export interface CompareRow {
 const NOISE = 1e-12;
 const byNo = (a: CompareExperiment, b: CompareExperiment) => a.no - b.no;
 const measured = (experiments: readonly CompareExperiment[]) => experiments.filter((e) => e.metrics.length > 0).sort(byNo);
+/** 단위 견주기: 앞뒤 공백은 보지 않고, 빈 글은 단위 없음이다. */
+const unitKey = (unit: string | null): string | null => (unit === null || unit.trim() === '' ? null : unit.trim());
 
 /**
  * 기준 실험: 기억해 둔 것(`saved`)이 표에 있으면 그것, 아니면 지표가 있는 가장 앞(번호가 작은) 완료 실험,
@@ -48,7 +52,7 @@ export function baselineId(experiments: readonly CompareExperiment[], saved: num
 /** 표의 줄: 지표가 있는 실험을 번호순으로. 칸은 `names` 차례다. */
 export function compareRows(experiments: readonly CompareExperiment[], names: readonly string[], baseline: number | null): CompareRow[] {
   const rows = measured(experiments);
-  const base = new Map((rows.find((e) => e.id === baseline)?.metrics ?? []).map((m) => [m.name, m.value]));
+  const base = new Map((rows.find((e) => e.id === baseline)?.metrics ?? []).map((m) => [m.name, m]));
   return rows.map((e) => {
     const own = new Map(e.metrics.map((m) => [m.name, m]));
     const isBase = e.id === baseline;
@@ -63,11 +67,19 @@ export function compareRows(experiments: readonly CompareExperiment[], names: re
         if (m === undefined) {
           return null;
         }
-        const b = base.get(n);
-        return { value: m.value, unit: m.unit, delta: isBase || b === undefined ? null : m.value - b };
+        const b = isBase ? undefined : base.get(n);
+        // 단위가 다른 값(300 s 와 5 min)은 빼지 않는다. 한쪽만 단위가 있어도 같은 단위인지 모르므로 다르게 본다
+        const unitDiffers = b !== undefined && unitKey(b.unit) !== unitKey(m.unit);
+        return { value: m.value, unit: m.unit, delta: b === undefined || unitDiffers ? null : m.value - b.value, unitDiffers };
       }),
     };
   });
+}
+
+/** 칸의 값 옆에 붙일 단위: 그 칸의 단위가 열 머리의 단위(다수 단위)와 다를 때만. 같거나 단위가 없으면 null. */
+export function ownUnit(unit: string | null, header: string | null): string | null {
+  const own = unitKey(unit);
+  return own === null || own === unitKey(header) ? null : own;
 }
 
 /**

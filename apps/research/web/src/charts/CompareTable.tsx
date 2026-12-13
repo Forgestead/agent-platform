@@ -3,7 +3,7 @@ import { useState } from 'react';
 
 import { metricValue, pad3 } from '../lib/format.ts';
 import { KEYS, readText, writeText } from '../lib/storage.ts';
-import { baselineId, type CompareExperiment, compareRows, deltaText } from './compare.ts';
+import { baselineId, type CompareExperiment, compareRows, deltaText, ownUnit } from './compare.ts';
 import { commonUnit } from './scale.ts';
 
 /**
@@ -89,18 +89,34 @@ export function CompareTable({
                   </div>
                 </th>
                 <td className="cmpt-st">{EXPERIMENT_STATUS_LABELS[r.status]}</td>
-                {r.cells.map((c, i) => (
-                  <td key={names[i]} className="num">
-                    {c === null ? (
-                      <span className="muted">–</span>
-                    ) : (
-                      <>
-                        <b title={c.unit === null ? undefined : `${metricValue(c.value)} ${c.unit}`}>{metricValue(c.value)}</b>
-                        <span className="cmpt-d">{r.baseline ? '기준' : c.delta === null ? '–' : deltaText(c.delta)}</span>
-                      </>
-                    )}
-                  </td>
-                ))}
+                {r.cells.map((c, i) => {
+                  if (c === null) {
+                    return (
+                      <td key={names[i]} className="num">
+                        <span className="muted">–</span>
+                      </td>
+                    );
+                  }
+                  // 머리의 단위(다수)와 다른 칸은 값 옆에 그 칸의 단위를 적는다
+                  const own = ownUnit(c.unit, units[i] ?? null);
+                  return (
+                    <td key={names[i]} className="num">
+                      <b title={c.unit === null ? undefined : `${metricValue(c.value)} ${c.unit}`}>
+                        {metricValue(c.value)}
+                        {own === null ? null : <span className="cmpt-u"> {own}</span>}
+                      </b>
+                      {r.baseline ? (
+                        <span className="cmpt-d">기준</span>
+                      ) : c.unitDiffers ? (
+                        <span className="cmpt-d" title="기준 실험과 단위가 달라 차이를 세지 않습니다">
+                          단위 다름
+                        </span>
+                      ) : (
+                        <span className="cmpt-d">{c.delta === null ? '–' : deltaText(c.delta)}</span>
+                      )}
+                    </td>
+                  );
+                })}
               </tr>
             ))}
           </tbody>
