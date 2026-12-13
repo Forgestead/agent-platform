@@ -82,8 +82,10 @@ test('9종을 접수하면 표의 요청(작업 폴더, 허용 목록, 권한, �
   expect(web).toContain('Edit, Write 로 고칠 수 있다');
   expect(web).toContain('references/(참고 문헌 PDF, 노트, bib)와 experiments/(실험 계획과 결과)는');
   expect(web).toContain('이 차례에는 셸이 없다');
+  expect(web).toContain('.envrc, .git/, .venv/bin/)도 고칠 수 없다');
   const run = rig.requests[5]?.appendSystemPrompt ?? '';
   expect(run).toContain('「실행」 모드');
+  expect(run).toContain('(.git/hooks, .git/config, .claude/, .vscode/, .idea/, .envrc)도 고칠 수 없다');
   expect(run).toContain('셸(Bash)로 명령을 돌릴 수 있다');
   expect(run).toContain('웹 검색, 웹 읽기가 없다');
   expect(run).toContain('propose_experiment 로 실험을 제안한다');

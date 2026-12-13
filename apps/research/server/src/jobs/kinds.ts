@@ -17,8 +17,8 @@ import { GIT_CONFIG_ENV, runGitConfigPath } from './shell-git.ts';
  * 작업 종류 표(설계 5.3). 이 표가 실행기에 넘기는 도구, 권한, 상한, 세션 규칙의 유일한 자리다.
  * - 셸(`Bash`)은 샌드박스 작업(`SANDBOX_KINDS`: 대화의 「실행」 `CHAT_RUN`, 실험 실행 `EXP_RUN`)에만 연다. 그 작업은
  *   웹 도구를 막는다 — 한 실행에 셸과 웹 도구를 같이 두지 않는다(셸이 읽은 것을 웹으로 내보내는 길).
- * - 폴더 안 파일 편집은 대화 두 종류(앱이 관리하는 자리 빼고)와 `EXP_RUN` 이 한다. `OVERVIEW` 는 RESEARCH.md 하나만
- *   쓴다. 나머지는 읽기만 한다.
+ * - 폴더 안 파일 편집은 대화 두 종류(앱이 관리하는 자리 빼고)와 `EXP_RUN` 이 한다. 셋 다 나중에 저절로 실행되는 자리
+ *   (`AUTORUN_EDITS`)는 고치지 못한다. `OVERVIEW` 는 RESEARCH.md 하나만 쓴다. 나머지는 읽기만 한다.
  */
 export interface KindSpec {
   readonly kind: JobKind;
@@ -69,8 +69,32 @@ function isSandboxKind(kind: JobKind): kind is SandboxKind {
  * 경로 꼴은 권한 규칙의 것: SDK 금지 목록에서 `/` 로 시작하면 작업 폴더 기준이다. 쓰기 도구 규칙은 `Edit(경로)` 하나로
  * 쓴다 — Claude Code 문서: `Edit(경로)` 규칙이 `Write`, `NotebookEdit` 까지 다스리고, `Write(경로)` 꼴 금지는 아무 호출에도
  * 걸리지 않는다. 대화가 이 둘을 남기는 길은 기록 도구다(분석은 `save_paper_analysis`, 실험은 `propose_experiment`).
+ * 폴더 자체도 넣는다(`/**` 는 폴더 안만 가리킨다): 셸의 `mv references x`, `rm -rf experiments` 를 막는다.
+ *
+ * Claude Code 는 `Edit` 금지 규칙을 샌드박스의 쓰기 금지(denyWrite)에도 합친다(문서). 셸이 있는 종류에서는 셸 쓰기도 막힌다.
  */
-export const APP_MANAGED_EDITS: readonly string[] = [`Edit(/${REFERENCES_DIR}/**)`, `Edit(/${EXPERIMENTS_DIR}/**)`];
+export const APP_MANAGED_EDITS: readonly string[] = folderEdits(REFERENCES_DIR, EXPERIMENTS_DIR);
+
+/**
+ * 나중에 저절로 실행되는 자리. 편집 도구(`Edit`, `Write`)는 샌드박스 밖에서 쓰므로, 웹 페이지나 PDF 안의 지시문에 꾀인
+ * 대화가 여기를 고치면 사람이 나중에 샌드박스 밖에서 돌리게 된다. 파일을 고치는 모든 종류(`CHAT`, `CHAT_RUN`, `EXP_RUN`)에
+ * 넣는다.
+ * - git 이 저절로 돌리는 것: `.git/hooks`(훅), `.git/config`(`core.fsmonitor`, `core.hooksPath`, 필터와 diff 드라이버).
+ * - Claude Code 설정(`.claude`: 훅, 명령, MCP), 편집기 설정(`.vscode`, `.idea`: 작업, 실행 구성), direnv(`.envrc`).
+ */
+export const AUTORUN_EDITS: readonly string[] = [...folderEdits('.git/hooks'), 'Edit(/.git/config)', ...folderEdits('.claude', '.vscode', '.idea'), 'Edit(/.envrc)'];
+
+/**
+ * 셸이 없는 종류(「웹」 `CHAT`)만 더 막는 자리: `.git` 전체, 가상환경의 실행 파일(`.venv/bin`). 셸이 있는 종류에는 넣지
+ * 않는다 — `Edit` 금지가 샌드박스 쓰기 금지로도 합쳐져, 셸의 `git commit`(objects, refs, index)과 `python -m venv .venv`,
+ * `.venv` 안 pip 설치가 막힌다. 셸이 있는 종류의 `.git/hooks`, `.git/config` 는 위 목록과 Claude Code 의 보호 자리가 막는다.
+ */
+export const NO_SHELL_EDITS: readonly string[] = folderEdits('.git', '.venv/bin');
+
+/** 폴더 자체와 그 안을 막는 `Edit` 규칙(작업 폴더 기준). */
+function folderEdits(...dirs: readonly string[]): string[] {
+  return dirs.flatMap((d) => [`Edit(/${d})`, `Edit(/${d}/**)`]);
+}
 
 /** 대화가 쓰는 기록 도구: 표의 위 줄들에 나온 기록 도구 전부 + 실험 제안. */
 const CHAT_TOOLS: readonly ResearchToolName[] = [
@@ -92,19 +116,20 @@ export const KINDS: Readonly<Record<JobKind, KindSpec>> = {
   // 대화는 연구하면서 폴더 안 파일(코드, 노트, 원고)을 고친다(2026-12-13 사용자 결정). 차례마다 모드를 고른다:
   // 「웹」(CHAT)은 웹 도구, 셸 없음. 「실행」(CHAT_RUN)은 샌드박스 셸, 웹 없음. 두 모드가 같은 대화 세션을 이어 쓴다
   CHAT: spec('CHAT', [...READ, ...EDIT, ...WEB], CHAT_TOOLS, {
-    denyEdits: APP_MANAGED_EDITS,
+    denyEdits: [...APP_MANAGED_EDITS, ...AUTORUN_EDITS, ...NO_SHELL_EDITS],
     permissionMode: 'acceptEdits',
     timeoutMs: 30 * MINUTE,
     session: 'project',
   }),
   CHAT_RUN: spec('CHAT_RUN', [...READ, ...EDIT, ...SHELL], CHAT_TOOLS, {
-    denyEdits: APP_MANAGED_EDITS,
+    denyEdits: [...APP_MANAGED_EDITS, ...AUTORUN_EDITS],
     permissionMode: 'acceptEdits',
     timeoutMs: 30 * MINUTE,
     session: 'project',
   }),
   EXP_PLAN: spec('EXP_PLAN', READ, ['propose_experiment'], { session: 'experiment' }),
   EXP_RUN: spec('EXP_RUN', [...READ, ...EDIT, ...SHELL], ['record_experiment_result', 'record_finding'], {
+    denyEdits: AUTORUN_EDITS,
     permissionMode: 'acceptEdits',
     timeoutMs: 120 * MINUTE,
     session: 'experiment',

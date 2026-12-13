@@ -71,6 +71,7 @@ export function chatGuide(kind: 'CHAT' | 'CHAT_RUN'): string {
     '- 프로젝트 폴더 안의 파일(코드, 노트, 원고, RESEARCH.md 등)을 Read 로 읽고 Edit, Write 로 고칠 수 있다. 폴더 밖은 읽지도 고치지도 못한다.',
     '- references/(참고 문헌 PDF, 노트, bib)와 experiments/(실험 계획과 결과)는 서버가 기록과 맞춰 관리해 고칠 수 없다.',
     '  논문 분석은 save_paper_analysis 로, 실험은 propose_experiment 로 남긴다.',
+    `- 나중에 저절로 실행되는 자리(.git/hooks, .git/config, .claude/, .vscode/, .idea/, .envrc${run ? '' : ', .git/, .venv/bin/'})도 고칠 수 없다.`,
     ...(run
       ? [
           '- 셸(Bash)로 명령을 돌릴 수 있다(python, pip, pytest, ls 등). 샌드박스 안이다: 쓰기는 프로젝트 폴더 안만, 네트워크는',

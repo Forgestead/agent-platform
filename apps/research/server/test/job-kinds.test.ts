@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 
 import { JOB_KINDS } from '../src/api/research.ts';
-import { APP_MANAGED_EDITS, IDLE_TIMEOUT_MS, KINDS, requestFor, SANDBOX_DENY_READ, SANDBOX_KINDS, SHELL_HOME_READS } from '../src/jobs/kinds.ts';
+import { APP_MANAGED_EDITS, AUTORUN_EDITS, IDLE_TIMEOUT_MS, NO_SHELL_EDITS, KINDS, requestFor, SANDBOX_DENY_READ, SANDBOX_KINDS, SHELL_HOME_READS } from '../src/jobs/kinds.ts';
 import { sharedClaudeTempDirs } from '../src/jobs/run-temp.ts';
 
 const MIN = 60_000;
@@ -158,8 +158,33 @@ test('CHAT 은 폴더 안 파일을 고친다(acceptEdits): 셸은 금지 목록
   expect(req.allowedTools.filter((t) => t.startsWith('Edit(') || t.startsWith('Write('))).toEqual(EDIT);
   // acceptEdits 는 폴더 안 mkdir, rm, mv, cp, sed 같은 셸 명령도 자동 승인한다 — Bash 금지가 먼저 걸려야 한다
   expect(req.allowedTools.filter((t) => t === 'Bash' || t.startsWith('Bash('))).toEqual([]);
-  expect(req.disallowedTools).toEqual(['NotebookEdit', 'Bash', 'Edit(/references/**)', 'Edit(/experiments/**)']);
+  expect(req.disallowedTools).toEqual(['NotebookEdit', 'Bash', ...APP_MANAGED, ...AUTORUN, ...NO_SHELL]);
   expect(req.sandbox).toBeNull();
+});
+
+// 편집 금지 목록을 고정한다. 폴더 자체도 막는다(셸의 mv, rm -rf 가 폴더째 옮기거나 지우지 못하게)
+const APP_MANAGED = ['Edit(/references)', 'Edit(/references/**)', 'Edit(/experiments)', 'Edit(/experiments/**)'];
+// 나중에 저절로 실행되는 자리(편집 도구는 샌드박스 밖에서 쓴다): git 훅과 설정, Claude Code, 편집기 설정, direnv
+const AUTORUN = [
+  'Edit(/.git/hooks)',
+  'Edit(/.git/hooks/**)',
+  'Edit(/.git/config)',
+  'Edit(/.claude)',
+  'Edit(/.claude/**)',
+  'Edit(/.vscode)',
+  'Edit(/.vscode/**)',
+  'Edit(/.idea)',
+  'Edit(/.idea/**)',
+  'Edit(/.envrc)',
+];
+// 셸이 없는 「웹」만: .git 전체와 .venv/bin. 셸이 있는 종류에 넣으면 Edit 금지가 샌드박스 쓰기 금지로 합쳐져 셸의
+// git commit 과 venv 설치가 막힌다
+const NO_SHELL = ['Edit(/.git)', 'Edit(/.git/**)', 'Edit(/.venv/bin)', 'Edit(/.venv/bin/**)'];
+
+test('편집 금지 목록은 상수 그대로다', () => {
+  expect([...APP_MANAGED_EDITS]).toEqual(APP_MANAGED);
+  expect([...AUTORUN_EDITS]).toEqual(AUTORUN);
+  expect([...NO_SHELL_EDITS]).toEqual(NO_SHELL);
 });
 
 test('CHAT_RUN(대화의 「실행」)은 셸과 편집이 있고 웹 도구는 금지, 샌드박스에서 돈다. 한 실행에 셸과 웹 도구를 같이 두지 않는다', () => {
@@ -167,7 +192,7 @@ test('CHAT_RUN(대화의 「실행」)은 셸과 편집이 있고 웹 도구는 
   expect(req.permissionMode).toBe('acceptEdits');
   expect(req.allowedTools.filter((t) => t.startsWith('Edit(') || t.startsWith('Write('))).toEqual(EDIT);
   expect(req.allowedTools).toContain('Bash');
-  expect(req.disallowedTools).toEqual(['NotebookEdit', 'WebSearch', 'WebFetch', 'Edit(/references/**)', 'Edit(/experiments/**)']);
+  expect(req.disallowedTools).toEqual(['NotebookEdit', 'WebSearch', 'WebFetch', ...APP_MANAGED, ...AUTORUN]);
   expect(req.sandbox).toEqual(request('EXP_RUN').sandbox);
   for (const kind of JOB_KINDS) {
     const allowed = request(kind).allowedTools;
@@ -176,12 +201,20 @@ test('CHAT_RUN(대화의 「실행」)은 셸과 편집이 있고 웹 도구는 
   }
 });
 
-test('편집 금지 경로는 대화 두 종류에만, 꼴은 Edit(/…) 하나(Write(경로) 금지는 Claude Code 에서 아무 호출에도 걸리지 않는다)', () => {
+test('편집 금지 경로는 파일을 고치는 종류에만, 꼴은 Edit(/…) 하나(Write(경로) 금지는 Claude Code 에서 아무 호출에도 걸리지 않는다)', () => {
+  const expected: Partial<Record<(typeof JOB_KINDS)[number], readonly string[]>> = {
+    CHAT: [...APP_MANAGED, ...AUTORUN, ...NO_SHELL],
+    CHAT_RUN: [...APP_MANAGED, ...AUTORUN],
+    // 실험은 experiments/ 에 결과를 쓴다. 저절로 실행되는 자리만 막는다
+    EXP_RUN: AUTORUN,
+  };
   for (const kind of JOB_KINDS) {
     const deny = request(kind).disallowedTools ?? [];
     expect(deny.filter((t) => t.startsWith('Write(')), kind).toEqual([]);
-    const chat = kind === 'CHAT' || kind === 'CHAT_RUN';
-    expect(deny.filter((t) => t.startsWith('Edit(')), kind).toEqual(chat ? [...APP_MANAGED_EDITS] : []);
+    expect(deny.filter((t) => t.startsWith('Edit(')), kind).toEqual([...(expected[kind] ?? [])]);
+    // 편집 도구가 있는 종류는 모두 저절로 실행되는 자리를 막는다
+    const edits = request(kind).allowedTools.includes('Edit(./**)');
+    expect(AUTORUN.every((r) => deny.includes(r)), kind).toBe(edits);
   }
 });
 
