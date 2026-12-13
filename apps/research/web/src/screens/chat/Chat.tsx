@@ -176,51 +176,54 @@ export function Chat({ projectId }: { readonly projectId: number }) {
         <div ref={bottom} className="turns-end" />
       </div>
 
-      {runBlockedReason === null ? null : (
-        <p id={runNoteId} className="hint chat-run-note">
-          {runBlockedReason}
-        </p>
-      )}
+      {/* 아래에 붙는 입력 칸. 「실행」을 못 쓰면 그 이유를 칸 위에 글로 둔다(붙은 채 흐르는 글에 가리지 않게 같은 칸 안) */}
       <div className="composer">
-        <div className="seg sm chat-mode" role="group" aria-label="이번 차례의 모드">
-          {CHAT_MODES.map((m) => {
-            const off = m === 'RUN' && runBlocked;
-            return (
-              <button
-                key={m}
-                type="button"
-                aria-pressed={mode === m}
-                disabled={off}
-                onClick={() => pickMode(m)}
-                title={off ? undefined : MODE_HINTS[m]}
-                aria-describedby={off ? runNoteId : undefined}
-              >
-                {MODE_LABELS[m]}
-              </button>
-            );
-          })}
+        {runBlockedReason === null ? null : (
+          <p id={runNoteId} className="hint chat-run-note">
+            {runBlockedReason}
+          </p>
+        )}
+        <div className="composer-row">
+          <div className="seg sm chat-mode" role="group" aria-label="이번 차례의 모드">
+            {CHAT_MODES.map((m) => {
+              const off = m === 'RUN' && runBlocked;
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={mode === m}
+                  disabled={off}
+                  onClick={() => pickMode(m)}
+                  title={off ? undefined : MODE_HINTS[m]}
+                  aria-describedby={off ? runNoteId : undefined}
+                >
+                  {MODE_LABELS[m]}
+                </button>
+              );
+            })}
+          </div>
+          <label className="sr-only" htmlFor={`chat-in-${projectId}`}>
+            메시지
+          </label>
+          <textarea
+            id={`chat-in-${projectId}`}
+            ref={input}
+            className="in"
+            rows={Math.min(8, Math.max(2, text.split('\n').length))}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={onKey}
+            disabled={missing}
+            placeholder={
+              missing
+                ? '프로젝트 폴더가 없어 대화할 수 없습니다'
+                : `${mode === 'RUN' ? '명령도 돌립니다(웹 없음)' : '웹을 찾습니다(명령 없음)'} · Enter 보내기`
+            }
+          />
+          <button type="button" className="btn primary send" onClick={() => void send()} disabled={missing || sending || text.trim() === ''} aria-label="보내기">
+            {sending ? <span className="spin" aria-hidden="true" /> : <Send />}
+          </button>
         </div>
-        <label className="sr-only" htmlFor={`chat-in-${projectId}`}>
-          메시지
-        </label>
-        <textarea
-          id={`chat-in-${projectId}`}
-          ref={input}
-          className="in"
-          rows={Math.min(8, Math.max(2, text.split('\n').length))}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={onKey}
-          disabled={missing}
-          placeholder={
-            missing
-              ? '프로젝트 폴더가 없어 대화할 수 없습니다'
-              : `${mode === 'RUN' ? '명령도 돌립니다(웹 없음)' : '웹을 찾습니다(명령 없음)'} · Enter 보내기`
-          }
-        />
-        <button type="button" className="btn primary send" onClick={() => void send()} disabled={missing || sending || text.trim() === ''} aria-label="보내기">
-          {sending ? <span className="spin" aria-hidden="true" /> : <Send />}
-        </button>
       </div>
     </div>
   );
