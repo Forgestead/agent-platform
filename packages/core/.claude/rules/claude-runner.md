@@ -91,14 +91,14 @@ SDK 에 `env` 를 늘 준다. 주지 않으면 `process.env` 를 통째로 넘�
 - 실행 중의 샌드박스 차단 기록이나 경고(init 뒤)는 이 판정에 쓰지 않는다. 일반 실패다.
 - Windows 에서 셸 실행을 막을지는 제품이 정한다. core 는 오류만 알린다.
 - `allowUnsandboxedCommands: false` 면 `dangerouslyDisableSandbox` 를 무시한다.
-  smoke 에서 macOS 샌드박스가 홈 아래 쓰기를 `operation not permitted` 로 막았다.
 - 샌드박스는 기본으로 작업 폴더 밖 읽기를 막지 않는다(research smoke 실측). 셸 실행은 denyRead 에 `HOME_SECRET_PATHS` 를 넣는다.
   꼴은 `~/` 홈 기준, `/` 절대 경로다(`~/` 꼴 거부 실측). 금지 목록 `Read(...)` 가 denyRead 로 합쳐지는지는 재지 않았다.
-- 기본 쓰기 범위에는 Claude Code 의 사용자별 임시 폴더(셸의 `$TMPDIR`, `/tmp/claude-<uid>`)도 든다. 같은 PC 의 다른
-  세션 파일(`tasks/*.output`, scratchpad)을 셸이 덮어쓸 수 있다. 그 폴더를 `filesystem.denyWrite` 로 막지 않는다.
-  명령마다 cwd 를 적는 파일까지 막혀 모든 Bash 명령이 exit 1 로 끝났다(research-agent 0.2.0, Claude Code 2.1.346 실측).
-  대신 실행마다 `/tmp` 아래 짧은 전용 폴더를 만들어 `extraEnv` 의 `CLAUDE_CODE_TMPDIR` 로 주고 끝나면 지운다.
-  경로가 길면 셸이 짧은 대체 `$TMPDIR` 를 받는다(Claude Code 문서 env-vars). 이 방법은 research 가 아직 재는 중이다.
+- 기본 쓰기 범위는 작업 폴더와 Claude Code 사용자별 임시 폴더(셸 `$TMPDIR`, `/tmp/claude-<uid>`)다. `../`, 밖 절대 경로,
+  `/tmp`, `~` 는 막힌다. 임시 폴더에는 같은 PC 의 다른 Claude Code 세션 파일이 있어 셸이 덮어쓸 수 있다.
+  그 폴더를 `filesystem.denyWrite` 로 막지 않는다. 명령마다 쓰는 cwd 추적 파일까지 막혀 모든 Bash 가 exit 1 로 끝난다.
+  실행마다 짧은 전용 폴더(`mkdtemp('/tmp/<접두어>-')`)를 만들어 `extraEnv` 의 `CLAUDE_CODE_TMPDIR` 로 주고 finally 에서
+  지운다. 셸 `$TMPDIR` 은 `<그 폴더>/claude-<uid>` 가 되고, 공용 폴더 쓰기는 `operation not permitted`, 명령은 exit 0 이다.
+  macOS, Claude Code 2.1.346, research-agent 0.2.0 smoke(`rules`)에서 실측했다. Linux(bubblewrap)는 재지 않았다.
 
 ## 실패의 모양
 

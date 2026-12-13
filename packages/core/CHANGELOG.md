@@ -37,8 +37,11 @@
   되살리기는 core 가 하지 않는다.
 - `ClaudeRunError` 가 `claude/runner.ts` 에 있다는 것(README 모듈 표, 아래 0.1.0 기록).
 - 실행기의 무응답 감시 조건 `stream.waiting === 0` 은 core 에서 늘 참이다(`runner.ts` 주석).
-- 샌드박스의 기본 쓰기 범위에 Claude Code 사용자별 임시 폴더가 들어 있다는 함정. `denyWrite` 로 막지 말고 실행마다
-  `CLAUDE_CODE_TMPDIR` 를 준다(`.claude/rules/claude-runner.md` 「샌드박스」).
+- 샌드박스의 기본 쓰기 범위에 작업 폴더 말고 Claude Code 사용자별 임시 폴더(`/tmp/claude-<uid>`, 같은 PC 의 다른 세션
+  파일이 있는 곳)도 든다는 함정과 대처(`.claude/rules/claude-runner.md` 「샌드박스」). `denyWrite` 로 막으면 모든 Bash 가
+  exit 1 로 끝나므로, 실행마다 짧은 전용 폴더를 `extraEnv` 의 `CLAUDE_CODE_TMPDIR` 로 주고 끝나면 지운다. 그러면 공용 폴더
+  쓰기는 `operation not permitted` 로 막히고 명령은 exit 0 으로 돈다(macOS, Claude Code 2.1.346, research-agent 0.2.0 smoke
+  실측. Linux 의 bubblewrap 은 재지 않았다).
 - 저장소: `.gitattributes`, PR 틀, `.gitignore` 의 `CLAUDE.local.md`, `.claude/settings.local.json`.
 
 ## 0.1.0 (2026-12-12)
