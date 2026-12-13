@@ -39,24 +39,37 @@ cd web && bun run typecheck && bun run test && bun run build
 
 ## 작업과 권한
 
-- 작업 8종의 도구, 권한, 상한, 세션은 `server/src/jobs/kinds.ts` 의 `KINDS` 한 곳에서 정한다. 바꾸면
+- 작업 9종의 도구, 권한, 상한, 세션은 `server/src/jobs/kinds.ts` 의 `KINDS` 한 곳에서 정한다. 바꾸면
   `server/test/job-kinds.test.ts`, `server/test/handlers-requests.test.ts`, `README.md` 의 표를 함께 고친다.
-- 셸(`Bash`)은 `EXP_RUN` 에만 준다. 실험 화면의 「실행한 명령」은 `EXP_RUN` 작업의 `job_event` 만 읽는다.
-- 파일을 고치는 작업은 `CHAT`(`acceptEdits`, 셸 없음)과 `EXP_RUN` 이다. `OVERVIEW` 는 `Edit(/RESEARCH.md)`,
+- 셸(`Bash`)은 샌드박스 작업(`SANDBOX_KINDS`: 대화의 「실행」 `CHAT_RUN`, `EXP_RUN`)에만 준다. 샌드박스 작업에는
+  `WebSearch`, `WebFetch` 를 주지 않는다(`disallowedTools` 가 `spec.sandbox` 로 넣는다). 한 실행에 셸과 웹을 같이 두지
+  않는다(`job-kinds.test.ts` 가 모든 종류를 검사). 실험 화면의 「실행한 명령」과 대화 답의 「명령 N」은 그 작업의
+  `job_event` 를 `commandTimeline` 으로 읽는다(종료 코드는 결과 머리의 `Exit code N`).
+- 대화의 두 모드는 작업 종류 둘이다: 「실행」 `CHAT_RUN`(기본), 「웹」 `CHAT`(`CHAT_MODE_KINDS`). 같은 프로젝트 대화
+  세션(`session: 'project'`)을 이어 쓴다. 대화 목록은 `CHAT_KINDS` 로 읽는다. 「실행」은 Windows 에서 거부한다
+  (`CHAT_RUN_WINDOWS_REASON`, 처리기와 `JobService.chat` 둘 다).
+- 파일을 고치는 작업은 `CHAT_RUN`, `CHAT`(`acceptEdits`)과 `EXP_RUN` 이다. `OVERVIEW` 는 `Edit(/RESEARCH.md)`,
   `Write(/RESEARCH.md)` 만 쓴다(`/` 는 작업 폴더 기준, smoke 실측). 나머지는 읽기만 한다.
-- `CHAT` 은 `APP_MANAGED_EDITS`(`Edit(/references/**)`, `Edit(/experiments/**)`)를 금지 목록에 둔다. 노트, bib,
+- `CHAT_RUN`, `CHAT` 은 `APP_MANAGED_EDITS`(`Edit(/references/**)`, `Edit(/experiments/**)`)를 금지 목록에 둔다.
+  Claude Code 는 이 `Edit` 금지를 셸 명령의 쓰기에도 적용한다(smoke `chatrun` 실측). 노트, bib,
   `plan.md`, 실험 결과는 서버가 기록과 짝을 맞춰 쓴다. 쓰기 금지는 `Edit(경로)` 꼴로만 쓴다(`Write(경로)` 금지는
-  아무 호출에도 걸리지 않는다, Claude Code 문서). 막는 자리를 바꾸면 `bun run research:smoke -- chat` 으로 다시 잰다.
-- `CHAT` 에 `Bash` 를 주지 않는다. `acceptEdits` 는 폴더 안 `mkdir`, `rm`, `mv` 를 자동 승인하므로 금지 목록의
+  아무 호출에도 걸리지 않는다, Claude Code 문서). 막는 자리를 바꾸면 `bun run research:smoke -- chat chatrun` 으로 다시
+  잰다.
+- 「웹」(`CHAT`)에 `Bash` 를 주지 않는다. `acceptEdits` 는 폴더 안 `mkdir`, `rm`, `mv` 를 자동 승인하므로 금지 목록의
   `Bash` 가 먼저 걸려야 한다(`job-kinds.test.ts`).
-- 대화의 시스템 프롬프트 안내(`chatGuide`)는 권한 표와 같게 적는다. 고친 파일 칩은 `editedFiles` 가 그 작업의
+- 대화의 시스템 프롬프트 안내(`chatGuide(kind)`)는 모드마다 권한 표와 같게 적는다. 고친 파일 칩은 `editedFiles` 가 그 작업의
   `Edit`, `Write` 이벤트에서 만든다.
-- 읽기(`Read`, `Grep`, `Glob`)와 `CHAT`, `EXP_RUN` 의 편집(`Edit`, `Write`)은 core `inWorkDir` 의 `Tool(./**)` 규칙으로만
+- 읽기(`Read`, `Grep`, `Glob`)와 `CHAT_RUN`, `CHAT`, `EXP_RUN` 의 편집(`Edit`, `Write`)은 core `inWorkDir` 의 `Tool(./**)` 규칙으로만
   허용한다. 이름만 허용하면 폴더 밖이 읽히고 `EXP_RUN` 이 폴더 밖에 쓴다(Claude Code 2.1.346 실측). 규칙을 바꾸면
   `bun run research:smoke -- rules --baseline` 으로 다시 잰다.
-- `EXP_RUN` 은 Windows 에서 거부한다(`runBlockedReason`). 샌드박스 `filesystem` 에는 `denyRead`(`SANDBOX_DENY_READ`:
-  core `HOME_SECRET_PATHS` 와 공용 Claude 임시 폴더 `/tmp/claude-<uid>`, `/private/tmp` 꼴)만 넣고 `allowWrite` 는
-  넣지 않는다. 샌드박스는 기본으로 읽기를 막지 않는다.
+- `EXP_RUN` 은 Windows 에서 거부한다(`runBlockedReason`). 샌드박스는 기본으로 읽기를 막지 않으므로 `filesystem` 에
+  홈 전체를 막고 필요한 자리만 다시 연다. `allowWrite` 는 넣지 않는다.
+  - `denyRead`(`SANDBOX_DENY_READ`): `~/`, core `HOME_SECRET_PATHS`, `SHELL_EXTRA_SECRETS`, 공용 Claude 임시 폴더
+    (`/tmp/claude-<uid>`, `/private/tmp` 꼴).
+  - `allowRead`(`sandboxAllowRead`): 프로젝트 폴더와 `SHELL_HOME_READS`(git 설정, 파이썬 도구 자리). 비밀이 없는 자리만,
+    넓은 상위 폴더(`~/.local`, `~/.cache` 전체) 없이 더한다. 다시 연 자리 안에 비밀이 있으면 `SHELL_EXTRA_SECRETS` 에
+    정확한 경로로 적는다(정확한 금지는 넓은 `allowRead` 안에서도 막힌다). 목록을 바꾸면 README 의 표를 함께 고치고
+    `bun run research:smoke -- chatrun` 으로 다시 잰다.
 - 셸의 쓰기 범위는 작업 폴더와 그 실행만의 임시 폴더(`server/src/jobs/run-temp.ts`)다. 이유는 아래 「함정」에 있다.
   샌드박스 작업(`SANDBOX_KINDS`)의 `requestFor` 는 `tempDir` 를 꼭 받는다(타입과 실행 때 검사). denyRead 와 셸 쓰기
   범위는 smoke `rules` 단계(`scripts/smoke-sandbox.ts`)로 2.1.346 에서 실측했다.
@@ -85,12 +98,19 @@ cd web && bun run typecheck && bun run test && bun run build
 
 - 샌드박스의 기본 쓰기 범위에는 작업 폴더 말고 Claude Code 의 사용자별 임시 폴더(`/tmp/claude-<uid>`, 셸의
   `$TMPDIR`)도 있다. 그 폴더에는 이 PC 의 다른 Claude Code 세션 파일(작업 출력, scratchpad)이 있어 실험 셸이 고칠 수
-  있었다. 그래서 `EXP_RUN` 마다 짧은 임시 폴더(`/tmp/ra-XXXXXX`)를 `CLAUDE_CODE_TMPDIR` 로 넘기고 `finally` 에서
+  있었다. 그래서 샌드박스 실행마다 짧은 임시 폴더(`/tmp/ra-XXXXXX`)를 `CLAUDE_CODE_TMPDIR` 로 넘기고 `finally` 에서
   지운다. 경로가 길면 셸은 그 아래가 아닌 짧은 대체 `$TMPDIR` 을 받으므로 짧게 둔다.
 - 공용 임시 폴더를 `filesystem.denyWrite` 로 막지 않는다. Claude Code 가 명령마다 쓰는 작업 폴더 추적 파일(`cwd-*`)도
   막혀 모든 Bash 명령이 exit 1 로 끝났다.
 - 공용 임시 폴더는 쓰기만이 아니라 읽기도 기본으로 열려 있다. `denyRead` 로 막는다. 셸의 `$TMPDIR` 이 그 실행만의
   폴더라 명령은 exit 0 으로 돈다(4차 실측).
+- 홈을 `denyRead` 로 막으면 git 은 `~/.gitconfig` 를 못 읽어(EPERM) 모든 명령이 exit 128 로 멈춘다(없는 파일은 괜찮지만
+  읽기 거부는 치명). 그래서 `~/.gitconfig`, `~/.config/git` 을 `allowRead` 로 다시 연다(smoke `chatrun`).
+- 셸의 `git init` 은 샌드박스의 보호 자리(작업 폴더 `.git` 의 `config`, `hooks`)에 막힌다. `allowWrite` 로 풀 수 없다.
+  저장소는 사람이 만든다(`chatGuide` 안내).
+- macOS 샌드박스는 trustd 를 막아 pip 24.2 이상(truststore)이 `OSStatus -26276` 으로 실패한다. 프롬프트의
+  `PIP_CERT_HINT`(`--use-deprecated=legacy-certs`)로 푼다. 이 값을 env(`PIP_USE_DEPRECATED`)로 주지 않는다: 24.2 미만
+  pip 가 모든 명령을 exit 3 으로 멈춘다. `enableWeakerNetworkIsolation` 도 쓰지 않는다(trustd 를 통한 유출 길).
 
 ## 코드 관례
 

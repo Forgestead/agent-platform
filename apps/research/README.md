@@ -125,8 +125,10 @@ bib 를 못 쓰면 분석은 그대로 두고 서재의 분석 상태 칸과 그
      계획을 버리면 `PLANNED` -> `ABORTED` 입니다. 승인한 뒤 실행이 시작되기 전에 실행 작업이 실패하거나 중단되면
      `APPROVED` -> `FAILED`(중단이면 `ABORTED`)입니다.
    - 피드백으로 재계획하는 동안에는 승인할 수 없습니다(API 409). 새 계획이 나온 뒤 승인합니다.
-4. **대화**: 프로젝트마다 이어지는 Claude 대화. 대화하며 폴더 안 파일(코드, 노트, 원고)을 고칩니다. 답 아래 「이번에
-   남긴 기록」 칩(발견 2, 할 일 1, 파일 2 ...; 「파일」을 누르면 고친 파일 목록), 실시간 활동 접기, 「새 대화」.
+4. **대화**: 프로젝트마다 이어지는 Claude 대화. 대화하며 폴더 안 파일(코드, 노트, 원고)을 고칩니다. 입력 칸 옆에서
+   차례마다 모드를 고릅니다: 「실행」(기본, 명령을 돌리고 웹 없음) / 「웹」(웹을 찾고 명령 없음). 프로젝트마다 마지막
+   선택을 기억합니다. 답 아래에 그 차례의 모드와 「이번에 남긴 기록」 칩(발견 2, 할 일 1, 파일 2, 명령 3 ...; 「파일」은
+   고친 파일 목록, 「명령」은 돌린 명령과 exit 코드), 실시간 활동 접기, 「새 대화」.
 
 빈 상태(프로젝트 없음, 참고 문헌 없음, 실험 없음)와 폴더가 없어진 프로젝트는 안내를 보입니다. 기록이 생기면
 `/api/events`(SSE 하나)로 알려 해당 카드에 잠깐 표시가 납니다. 라이트, 다크 테마가 있습니다.
@@ -142,12 +144,15 @@ Claude 가 하는 일은 모두 core 작업 줄의 작업입니다. 작업마다
 | `ANALYZE`  | PDF 를 넣으면 자동         | 읽기, `save_paper_analysis`, `record_finding`            | `dontAsk`                 | 20분  | 새              |
 | `COMPARE`  | 「비교하기」               | 읽기, `save_comparison`, `save_positioning`, `record_finding` | `dontAsk`             | 20분  | 새              |
 | `SEARCH`   | 「검색」                   | 웹 검색, 웹 읽기, 읽기, `add_candidate`                   | `dontAsk`                 | 20분  | 새              |
-| `CHAT`     | 대화 입력                  | 읽기, 편집(`references/`, `experiments/` 빼고), 웹, 기록 도구 8개 | `acceptEdits`(셸 없음) | 30분  | 프로젝트마다 하나 |
+| `CHAT_RUN` | 대화 입력(「실행」, 기본)  | 읽기, 편집(`references/`, `experiments/` 빼고), 셸, 기록 도구 8개 | `acceptEdits` + 샌드박스(웹 없음) | 30분 | 프로젝트마다 하나 |
+| `CHAT`     | 대화 입력(「웹」)          | 읽기, 편집(`references/`, `experiments/` 빼고), 웹, 기록 도구 8개 | `acceptEdits`(셸 없음) | 30분  | 프로젝트마다 하나 |
 | `EXP_PLAN` | 「새 실험」, 피드백        | 읽기, `propose_experiment`                              | `dontAsk`                 | 20분  | 실험마다 하나   |
 | `EXP_RUN`  | 계획 승인                  | 읽기, 편집, 셸, `record_experiment_result`, `record_finding` | `acceptEdits` + 샌드박스 | 2시간 | 실험마다 하나   |
 | `STATUS`   | 「현황 정리」              | 읽기, `set_stage`, `add_todo`, `record_finding`          | `dontAsk`                 | 20분  | 새              |
 
-- 실험의 세션: 「새 실험」의 `EXP_PLAN` 이 만든 세션을 승인 뒤 `EXP_RUN` 과 피드백 재계획이 이어 씁니다. 대화(`CHAT`)가
+- 대화의 세션: 「실행」(`CHAT_RUN`)과 「웹」(`CHAT`)은 같은 프로젝트 대화 세션을 이어 씁니다. 모드는 차례마다 고르고,
+  그 차례의 실행에는 그 모드의 도구만 있습니다.
+- 실험의 세션: 「새 실험」의 `EXP_PLAN` 이 만든 세션을 승인 뒤 `EXP_RUN` 과 피드백 재계획이 이어 씁니다. 대화(`CHAT_RUN`, `CHAT`)가
   `propose_experiment` 로 만든 실험은 `EXP_PLAN` 없이 바로 계획(`PLANNED`)이 되고 세션이 비어 있어, 승인하면
   `EXP_RUN` 이 새 세션에서 돕니다. 대화의 맥락은 이어지지 않고 `plan.md` 만 넘어갑니다.
 
@@ -159,44 +164,58 @@ Claude 가 하는 일은 모두 core 작업 줄의 작업입니다. 작업마다
 
 ## 권한과 샌드박스
 
-- **셸은 `EXP_RUN` 에서만 엽니다.** 다른 작업은 `Bash` 를 허용 목록에 두지 않고 금지 목록에도 넣습니다. 그래서 실행한
-  명령은 모두 실험 화면의 「실행한 명령」에 남습니다(그 작업의 `job_event` 에서 Bash 호출과 결과를 도구 id 로 짝짓습니다).
+- **셸은 샌드박스 작업(대화의 「실행」 `CHAT_RUN`, 실험 실행 `EXP_RUN`)에서만 엽니다.** 다른 작업은 `Bash` 를 허용
+  목록에 두지 않고 금지 목록에도 넣습니다. 실행한 명령은 실험 화면의 「실행한 명령」과 대화 답의 「명령 N」 칩에
+  남습니다(그 작업의 `job_event` 에서 Bash 호출과 결과를 도구 id 로 짝짓고, 종료 코드는 결과 머리의 `Exit code N`).
+- **한 실행에 셸과 웹 도구를 같이 두지 않습니다.** 셸이 읽은 것을 웹으로 내보내는 길을 끊기 위해서입니다. 샌드박스
+  작업은 `WebSearch`, `WebFetch` 를 금지 목록에 넣고, 웹이 있는 작업(`SEARCH`, 대화의 「웹」)에는 셸이 없습니다(시험이
+  모든 종류를 검사합니다).
 - 노트북 편집(`NotebookEdit`)은 모든 작업에서 금지 목록에 넣습니다.
-- **파일을 고치는 작업은 대화(`CHAT`)와 실험 실행(`EXP_RUN`)입니다.** `OVERVIEW` 는 `RESEARCH.md` 하나만 쓰고, 나머지는
+- **파일을 고치는 작업은 대화(`CHAT_RUN`, `CHAT`)와 실험 실행(`EXP_RUN`)입니다.** `OVERVIEW` 는 `RESEARCH.md` 하나만 쓰고, 나머지는
   읽기만 합니다.
 - **대화는 프로젝트 폴더 안 파일을 고칩니다.** 연구는 Claude 와 실험하며 고쳐 가는 일이라서입니다(2026-12-13 결정).
-  `acceptEdits` 에 `Edit(./**)`, `Write(./**)` 를 줍니다.
+  두 모드 모두 `acceptEdits` 에 `Edit(./**)`, `Write(./**)` 를 줍니다.
   - 서버가 기록과 짝을 맞춰 쓰는 두 자리는 금지 목록의 `Edit(/references/**)`, `Edit(/experiments/**)` 로 막습니다.
     `references/` 는 PDF(기록이 경로로 가리킨다), 노트와 bib(기록에서 다시 만든다)이고, `experiments/` 는 사람이 승인한
     `plan.md`(실행이 읽는다)와 실행이 남긴 결과입니다. 분석은 `save_paper_analysis`, 실험은 `propose_experiment` 로 남깁니다.
   - 쓰기 금지는 `Edit(경로)` 꼴 하나로 씁니다. Claude Code 문서대로 `Edit` 규칙이 `Write` 까지 다스리고, `Write(경로)`
     꼴 금지는 아무 호출에도 걸리지 않습니다.
-  - 셸은 없습니다. `acceptEdits` 는 폴더 안의 `mkdir`, `rm`, `mv`, `cp`, `sed` 를 자동 승인하지만 `Bash` 금지가 먼저
-    걸립니다. 명령이 필요하면 `propose_experiment` 로 실험을 제안합니다.
+  - 「웹」에는 셸이 없습니다. `acceptEdits` 는 폴더 안의 `mkdir`, `rm`, `mv`, `cp`, `sed` 를 자동 승인하지만 `Bash`
+    금지가 먼저 걸립니다. 명령이 필요하면 「실행」으로 보내거나 `propose_experiment` 로 실험을 제안합니다.
+  - 「실행」의 셸은 `EXP_RUN` 과 같은 샌드박스에서 돕니다(아래). 셸의 `references/`, `experiments/` 쓰기도 막힙니다:
+    Claude Code 가 `Edit` 금지 규칙을 셸 명령에도 적용합니다(smoke 실측: 「The line matches a deny rule for Edit」).
+    한 차례 상한은 30분이라, 긴 학습은 `propose_experiment` 로 실험을 제안하라고 안내합니다.
+  - git: 셸의 `git init` 은 막힙니다. Claude Code 샌드박스가 작업 폴더 `.git` 안의 `config`, `hooks`(와 bare 저장소를
+    만드는 맨 위 `HEAD`, `objects`, `refs`)를 보호 자리로 막고, `allowWrite` 로도 풀 수 없습니다(문서 「Protected
+    paths」, smoke 실측). 저장소는 사람이 만들고, 이미 있는 저장소의 status, diff, add, commit 은 셸이 합니다. 프롬프트에도
+    그렇게 안내합니다.
+  - Windows 에서는 「실행」을 쓸 수 없습니다(셸을 가둘 샌드박스가 없어서). 고르기 칸이 꺼지고 이유를 보이며, API 도
+    400 으로 거부합니다. 「웹」은 됩니다.
   - 시스템 프롬프트에 고칠 수 있는 것과 못 하는 것을 안내합니다. 고친 파일은 그 답의 「파일 N」 칩에 남습니다(그 작업의
     `Edit`, `Write` 호출 중 거부되거나 실패하지 않은 것).
-  - smoke `chat` 단계로 실측했습니다(SDK 0.3.336, Claude Code 2.1.346, haiku, macOS). 안의 Edit, Write 는 되고, `../` 와
+  - smoke `chat` 단계로 「웹」을 실측했습니다(SDK 0.3.336, Claude Code 2.1.346, haiku, macOS). 안의 Edit, Write 는 되고, `../` 와
     밖 절대 경로의 Write, `references/`, `experiments/` 의 Edit 와 Write 는 거부됩니다(「File is in a directory that is
     denied by your permission settings」). 셸 도구는 주어지지 않습니다. 밖 파일의 Edit 는 그 앞의 Read 가 거부돼 Claude 가
     시도하지 않았고, 파일은 그대로였습니다.
 - **`OVERVIEW` 의 쓰기는 `RESEARCH.md` 하나뿐입니다.** `dontAsk` 에 `Edit(/RESEARCH.md)`, `Write(/RESEARCH.md)` 만
   허용합니다. `/` 로 시작하는 규칙은 작업 폴더(프로젝트 폴더) 기준입니다. `bun run research:smoke` 에서 실측했습니다:
   `RESEARCH.md` 는 써지고 `memo.txt`, `notes/RESEARCH.md` 는 거부됩니다. 노트, bib, `plan.md` 는 서버가 기록에서 만듭니다.
-- **읽기와 편집은 프로젝트 폴더 안만 허용합니다.** 모든 작업의 `Read`, `Grep`, `Glob` 과 `CHAT`, `EXP_RUN` 의 `Edit`,
+- **읽기와 편집은 프로젝트 폴더 안만 허용합니다.** 모든 작업의 `Read`, `Grep`, `Glob` 과 `CHAT_RUN`, `CHAT`, `EXP_RUN` 의 `Edit`,
   `Write` 를 도구 이름이 아니라 `Read(./**)` 꼴의 규칙으로 줍니다. 이름만 주면 폴더 밖 파일이 읽히고(검색, 대화의 웹
   도구로 내보낼 수 있다) `EXP_RUN` 의 편집이 `../` 나 절대 경로로 폴더 밖에 써지는 것을 실측했습니다. `./**` 와 `/**` 는
   같게 동작했습니다.
 - 이 경로 규칙은 설치된 Claude Code 판의 규칙 해석에 기댑니다. Claude Code 2.1.336(RESEARCH.md 규칙)과 2.1.346(읽기,
-  편집 규칙, 대화 편집)에서 haiku 로 실측했습니다. Claude Code 를 올리면 `bun run research:smoke -- md rules chat` 로 다시
-  재 보세요.
-- **`EXP_RUN` 은 샌드박스에서 돕니다.** SDK `sandbox` 설정으로
+  편집 규칙, 대화 편집, 대화 「실행」)에서 haiku 로 실측했습니다. Claude Code 를 올리면
+  `bun run research:smoke -- md rules chat chatrun` 으로 다시 재 보세요.
+- **대화의 「실행」(`CHAT_RUN`)과 `EXP_RUN` 은 샌드박스에서 돕니다(`SANDBOX_KINDS`).** SDK `sandbox` 설정으로
   `{ enabled: true, failIfUnavailable: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
-  network: { allowedDomains }, filesystem: { denyRead } }` 를 넘깁니다.
+  network: { allowedDomains }, filesystem: { denyRead, allowRead } }` 를 넘깁니다. 실행마다 임시 폴더도 따로 받습니다.
   - 쓰기: 셸이 쓸 수 있는 곳은 프로젝트 폴더와 그 실행만의 임시 폴더뿐입니다. 샌드박스의 기본 쓰기 범위는 작업 폴더와
     Claude Code 의 사용자별 임시 폴더(`/tmp/claude-<uid>`, 셸의 `$TMPDIR`)입니다. 그런데 그 임시 폴더에는 이 PC 의
     다른 Claude Code 세션 파일(작업 출력, scratchpad)도 있습니다. 그래서 실행마다 짧은 임시 폴더(`/tmp/ra-XXXXXX`)를
     만들어 `CLAUDE_CODE_TMPDIR` 로 넘기고, 실행이 끝나면 지웁니다. `filesystem.allowWrite` 는 주지 않습니다. 편집
-    도구는 `Edit(./**)`, `Write(./**)` 규칙과 `acceptEdits` 로 프로젝트 폴더 안에서만 허용됩니다.
+    도구는 `Edit(./**)`, `Write(./**)` 규칙과 `acceptEdits` 로 프로젝트 폴더 안에서만 허용됩니다. 샌드박스 작업은
+    타입과 실행 때 검사로 이 임시 폴더를 꼭 받습니다.
   - 셸 쓰기 실측(smoke `rules`, SDK 0.3.336, Claude Code 2.1.346, haiku, macOS):
     - 처음에는 `$TMPDIR`(`/tmp/claude-<uid>`)에 써졌습니다.
     - 지금은 프로젝트 폴더와 `$TMPDIR`(그 실행의 `/tmp/ra-XXXXXX/claude-<uid>`)에만 써집니다. `../`, 밖 절대 경로,
@@ -206,44 +225,113 @@ Claude 가 하는 일은 모두 core 작업 줄의 작업입니다. 작업마다
       작업 폴더 추적 파일(`cwd-*`)까지 막혀, 모든 명령이 종료 코드 1 로 끝났습니다.
     - 함정: 임시 폴더 경로가 길면 Claude Code 는 셸에 그 아래가 아닌 짧은 대체 `$TMPDIR` 을 줍니다. 그래서 실행의 임시
       폴더는 `/tmp/ra-XXXXXX` 처럼 짧게 만듭니다.
-  - 읽기: 샌드박스는 기본으로 읽기를 막지 않습니다. 셸이 홈의 비밀이나 다른 세션 파일을 프로젝트 폴더로 복사하면
-    대화나 검색이 읽어 내보낼 수 있으므로, 아래를 `denyRead` 로 막습니다.
-    - 홈의 흔한 비밀 자리(core `HOME_SECRET_PATHS`): `~/.ssh`, `~/.config/gh`, `~/.git-credentials`, `~/.netrc`,
-      `~/.aws`, `~/.claude/.credentials.json`, `~/.npmrc`, `~/.docker/config.json`, `~/.gnupg`, `~/.pypirc`
-    - Claude Code 공용 임시 폴더 `/tmp/claude-<uid>`, `/private/tmp/claude-<uid>`: 이 PC 의 다른 Claude Code 세션의
-      작업 출력, scratchpad 가 있습니다. 실험 셸의 `$TMPDIR` 은 그 실행만의 폴더라 겹치지 않습니다.
-    - smoke 에서 셸의 `cat` 이 거부되는 것을 실측했습니다(시험 폴더의 절대 경로 꼴과 `~/` 꼴, 공용 임시 폴더의
-      `/tmp` 꼴과 `/private/tmp` 꼴). 목록에 없는 밖 폴더는 읽혔고, 그 `cat` 은 오류 없이 끝났습니다.
+  - 읽기: 샌드박스는 기본으로 읽기를 막지 않습니다. 셸이 읽은 것을 프로젝트 폴더나 대화 기록에 남기면 웹이 있는
+    작업(대화의 「웹」, 검색)이 내보낼 수 있으므로, 홈 전체를 막고 필요한 자리만 다시 엽니다(`kinds.ts` 의 상수 세 개).
+    - `denyRead`(`SANDBOX_DENY_READ`): 홈 전체 `~/`, 홈의 흔한 비밀 자리(core `HOME_SECRET_PATHS`: `~/.ssh`,
+      `~/.config/gh`, `~/.git-credentials`, `~/.netrc`, `~/.aws`, `~/.claude/.credentials.json`, `~/.npmrc`,
+      `~/.docker/config.json`, `~/.gnupg`, `~/.pypirc`)와 `SHELL_EXTRA_SECRETS`(`~/.config/git/credentials`), Claude
+      Code 공용 임시 폴더 `/tmp/claude-<uid>`, `/private/tmp/claude-<uid>`(다른 세션의 작업 출력, scratchpad).
+    - `allowRead`: 그 프로젝트 폴더(실제 경로)와 `SHELL_HOME_READS`. 비밀이 없는 자리만, 넓은 상위 폴더 없이 둡니다
+      (`~/.local` 전체가 아니라 `bin`, `lib` — `~/.local/share` 에 키링, `~/.cache` 전체가 아니라 `pip`, `uv` —
+      `~/.cache/huggingface/token`):
+
+      | 자리 | 쓰는 것 |
+      |------|---------|
+      | `~/.gitconfig`, `~/.config/git` | git 사용자 설정. 못 읽으면 git 이 exit 128 로 멈춥니다(실측) |
+      | `~/.pyenv` | pyenv |
+      | `~/.conda`, `~/miniconda3`, `~/anaconda3`, `~/miniforge3` | conda |
+      | `~/.local/bin`, `~/.local/lib` | `pip install --user`, pipx, uv 가 두는 실행 파일과 패키지 |
+      | `~/Library/Python` | macOS 의 pip 사용자 site |
+      | `~/.cache/pip`, `~/.cache/uv` | pip, uv 캐시 |
+
+    - 비밀 자리를 홈 전체와 겹쳐 따로 적는 까닭: 정확한 경로의 금지는 그것을 품는 넓은 `allowRead` 안에서도 막힌
+      채입니다(Claude Code 문서). `~/.config/git` 을 다시 열어도 그 안의 `credentials` 는 막힙니다.
+    - 공용 임시 폴더: 셸의 `$TMPDIR` 은 그 실행만의 폴더라 겹치지 않습니다.
+    - `allowRead` 는 Claude Code 문서(sandbox 설정)와 SDK 타입에 있는 설정입니다. 실측(smoke `chatrun`, SDK 0.3.336,
+      Claude Code 2.1.346, haiku, macOS, 프로젝트를 홈 아래에 두고): 프로젝트 폴더는 읽히고 홈의 다른 파일은 「Operation
+      not permitted」로 막혔습니다. 결과는 아래 「실측」을 보세요.
   - 네트워크: 프로젝트 설정의 허용 도메인만. 기본값은 `pypi.org`, `files.pythonhosted.org`, `github.com`,
     `objects.githubusercontent.com`, `huggingface.co`, `cdn-lfs.huggingface.co`, `arxiv.org` 입니다. 비우면 모두 막습니다.
-    `WebSearch`, `WebFetch` 는 `EXP_RUN` 에서 금지합니다.
+    `WebSearch`, `WebFetch` 는 샌드박스 작업에서 금지합니다. 허용 밖 도메인은 프록시가 403 으로 막습니다(실측: `curl`
+    exit 56).
   - 샌드박스를 띄울 수 없으면 실행하지 않고 실패합니다(`failIfUnavailable`).
-- **Windows 에서는 실험을 실행하지 않습니다.** 셸을 가둘 샌드박스가 없어서입니다. 승인 단추가 비활성이고 이유를 보이며,
-  API 도 400 으로 거부합니다. 나머지 작업은 Windows 에서도 돕니다.
-- 명령마다 묻는 「확인 후 실행」은 없습니다. 사람은 실행 전에 계획(돌릴 명령 포함)을 보고 승인합니다.
+- **Windows 에서는 실험을 실행하지 않고 대화의 「실행」도 쓰지 않습니다.** 셸을 가둘 샌드박스가 없어서입니다. 승인
+  단추와 「실행」 고르기가 비활성이고 이유를 보이며, API 도 400 으로 거부합니다. 나머지 작업(대화의 「웹」 포함)은
+  Windows 에서도 돕니다.
+- 명령마다 묻는 「확인 후 실행」은 없습니다. 실험은 실행 전에 사람이 계획(돌릴 명령 포함)을 보고 승인합니다. 대화의
+  「실행」은 사람이 그 차례에 「실행」을 골라 부탁한 일이고, 돌린 명령은 답의 「명령 N」 칩에 남습니다.
 - 맞춤 도구가 받는 경로(실험 결과 파일)는 실제 경로로 프로젝트 폴더 안인지 확인합니다. 파일 내려주기도 같습니다.
 - 후보 PDF 내려받기는 `http`, `https` 만, DNS 로 푼 주소가 사설, 루프백, 링크 로컬(IPv4 를 품는 IPv6 꼴 포함)이면
   거부, 리다이렉트 5회(매번 다시 확인), 최대 100MB, `%PDF` 머리, 전체 60초입니다.
+
+### 실측
+
+smoke `chatrun` 단계(SDK 0.3.336, Claude Code 2.1.346, haiku, macOS, 프로젝트를 홈 아래에 두고):
+
+| 검사 | 결과 |
+|------|------|
+| 「실행」 폴더 안 쓰기, `python3 -c` | 됨, exit 0 |
+| `../`, 밖 절대 경로, `~/` 쓰기 | 「operation not permitted」 |
+| 홈의 다른 파일 읽기(`denyRead ~/`) | 「Operation not permitted」 |
+| `~/.git-credentials` 읽기 | 권한 층에서 거부(「matches a deny rule for Read」) |
+| `~/.config/git/credentials` 읽기(다시 연 `~/.config/git` 안) | 「Operation not permitted」 |
+| 다시 연 `~/.gitconfig` 읽기, 홈 아래 프로젝트 읽기 | 됨 |
+| 없는 `allowRead` 경로(7개) | 샌드박스가 뜨고 셸이 돕니다 |
+| 허용 밖 도메인(`example.com`) / 허용 도메인(`pypi.org`) | 403(`curl` exit 56) / 200 |
+| 웹 도구 | 없음 |
+| 셸의 `references/` 쓰기 | `Edit` 금지 규칙에 거부 |
+| `pip install`(pip 26.1.2) | 플래그 없이 실패(`OSStatus -26276`), `--use-deprecated=legacy-certs` 로 설치, import 됨 |
+| 안내만 받은 pip 설치 | Claude 가 플래그를 붙여 설치(exit 0). 두 번 재서 한 번은 처음부터, 한 번은 실패 뒤 다시 붙였습니다 |
+| 셸의 `git init` | 보호 자리로 거부(「.git: Operation not permitted」) |
+| 사람이 만든 저장소(첫 커밋 없음)의 `git status`, `add`, `commit`, `diff` | 모두 exit 0, 커밋이 생김(사용자 이름은 다시 연 `~/.gitconfig`) |
+| `uv`(`~/.local/bin`) | 됨 |
+| 「웹」 차례 | 「실행」의 세션을 이어 씀, 셸 없음, 안 Write 됨, `../` 거부 |
+
+### 고친 결함
+
+- **샌드박스 셸의 `pip install` 이 실패하던 것(0.2.0 의 실험 실행에도 있던 결함).** Claude Code 의 macOS 샌드박스는 셸이
+  시스템 TLS 신뢰 서비스(`com.apple.trustd.agent`)에 닿지 못하게 막습니다. pip 24.2 이상은 인증서를 그 서비스로 검증해
+  (truststore) `SSLCertVerificationError('OSStatus -26276')` 로 실패합니다. `sandbox-exec` 로 trustd 만 막아도 같은
+  오류가 났고, 홈 읽기 금지와는 무관했습니다.
+  - 고친 방법: 「실행」과 실험 실행의 프롬프트에 「인증서 오류면 같은 명령에 `--use-deprecated=legacy-certs` 를 붙여
+    다시 한다」를 안내합니다. pip 에 딸린 certifi 로 검증해 됩니다(실측). pip 24.2 이상은 샌드박스에서 기본 설정으로는
+    실패하고, 안내대로 플래그를 붙이면 됩니다. 옛 pip(certifi 를 쓰는 24.2 미만)는 그대로 됩니다.
+  - 쓰지 않은 방법: 환경 변수 `PIP_USE_DEPRECATED=legacy-certs` 는 24.2 미만이 모르는 선택지로 보고 모든 pip 명령을
+    exit 3 으로 멈춥니다(pip 24.0 로 확인). 샌드박스의 `enableWeakerNetworkIsolation` 은 trustd 를 열지만 그 서비스를 통한
+    유출 길이 열린다고 문서가 적고 있습니다. `PIP_CERT` 는 pip 26 에서 듣지 않았습니다.
 
 ### 남은 위험
 
 알고 있지만 이 판에서 막지 않은 것입니다.
 
-- **허용 도메인으로 올리기.** `EXP_RUN` 의 기본 허용 도메인(`github.com`, `huggingface.co`, `pypi.org` 등)은 받기만이
-  아니라 올리기(push, 업로드, 패키지 올리기)도 됩니다. 샌드박스는 도메인만 가리고 방향은 가리지 않습니다. 흔한 자격
-  증명 자리(`~/.ssh`, `~/.config/gh`, `~/.git-credentials`, `~/.pypirc` 등)는 셸이 읽지 못하게 막았지만, 목록에 없는
-  자리(예: `~/.cache/huggingface/token`, 환경 변수, 키체인 밖의 다른 도구 설정)에 자격 증명이 있으면 실험이 그것으로
-  프로젝트 파일을 내보낼 수 있습니다. 필요 없는 도메인은 프로젝트 설정에서 지우세요.
-- **샌드박스 밖의 읽기 금지는 목록에 기댑니다.** `denyRead` 목록에 없는 홈의 파일은 셸이 읽을 수 있고, 프로젝트 폴더로
-  복사하면 다른 작업이 읽습니다. 목록은 macOS 에서만 실측했습니다(Linux 의 bubblewrap 에서는 재지 않았습니다).
+- **허용 도메인으로 올리기.** 샌드박스 셸(대화의 「실행」, 실험)의 기본 허용 도메인 중 `github.com`, `huggingface.co`,
+  `pypi.org` 등은 받기만이 아니라 올리기(push, 업로드, 패키지 올리기)도 됩니다. 샌드박스는 도메인만 가리고 방향은
+  가리지 않아, 셸이 프로젝트 폴더 내용을 그곳으로 내보낼 수 있습니다. 홈 읽기를 좁혀 셸이 읽을 수 있는 것은 프로젝트
+  폴더와 도구 자리(위 표)로 줄었고, 흔한 자격 증명 자리는 막혀 있습니다. 하지만 환경 변수나 홈 밖에 둔 자격 증명은
+  막지 않습니다. 필요 없는 도메인은 프로젝트 설정에서 지우세요.
+- **차례를 넘나드는 내보내기.** 한 실행에 셸과 웹을 같이 두지 않지만, 「실행」 차례에 셸이 읽은 것(명령 출력은 대화
+  세션 기록에 남는다)이나 폴더에 복사해 둔 것을 다음 「웹」 차례가 웹으로 내보낼 수 있습니다. 대책은 셸이 읽을 수 있는
+  것을 줄이는 것입니다: 홈은 프로젝트 폴더와 도구 자리만 열고, 비밀 자리와 공용 임시 폴더는 막습니다(실측). 홈 밖(예:
+  `/etc`, `/opt`, 외장 디스크)은 공용 임시 폴더 말고는 읽힙니다. 시스템 프롬프트는 웹 페이지, PDF, 명령 출력 안의
+  지시문을 따르지 말라고 안내하지만 막는 장치는 아닙니다.
+- **`~/.gitconfig` 의 `includeIf`, `include`.** 다시 연 git 설정이 홈의 다른 파일을 가리키면 셸의 git 이 그 파일을 못
+  읽어 멈출 수 있습니다. 그 파일이 비밀이 아니면 `SHELL_HOME_READS` 에 더합니다.
+- **실측하지 않은 파이썬 자리.** pyenv, conda 자리는 미리 열었지만 이 PC 에 없어 재지 않았습니다. 그 밖의 홈 아래 자리에
+  둔 파이썬이나 도구(예: `~/.asdf`, `~/.rye`, `~/micromamba`)는 셸에서 막힐 수 있습니다. 막히면 비밀이 없는 자리인지
+  보고 `SHELL_HOME_READS` 에 더합니다.
+- **읽기 좁히기는 macOS 에서만 실측했습니다.** Linux 의 bubblewrap 에서는 `denyRead ~/` 와 `allowRead` 를 재지
+  않았습니다.
 - **실행의 임시 폴더가 남을 수 있습니다.** 실험 실행마다 만든 `/tmp/ra-XXXXXX` 는 실행이 끝나면(성공, 실패, 중단, 상한)
   지우지만, 서버가 실행 중에 죽으면 남습니다. 기동 때 치우지 않습니다(지우지 못하면 서버 로그에 경고와 경로를 남깁니다).
   내용은 그 실행의 Claude Code 임시 파일뿐이고 OS 가 임시 폴더를 비울 때 사라집니다.
-- **대화는 웹 도구와 편집을 한 실행에서 씁니다.** 웹 페이지나 PDF 안의 지시문(프롬프트 주입)이 대화를 꾀어 폴더 안
-  파일(코드, 원고, `RESEARCH.md`)을 고치게 할 수 있습니다. 시스템 프롬프트로 그런 지시문을 따르지 말라고 안내하지만 막는
-  장치는 아닙니다. 막혀 있는 것은 폴더 밖, 셸, `references/`, `experiments/` 입니다. 대화가 고친 코드를 나중에 승인한
-  실험이 돌릴 수 있습니다(실험은 샌드박스 안). 고친 파일은 답의 「파일 N」 칩에서 보고, git 으로 관리하는 폴더면 diff 로
-  확인하세요.
+- **대화의 「웹」은 웹 도구와 편집을 한 실행에서 씁니다.** 웹 페이지나 PDF 안의 지시문(프롬프트 주입)이 대화를 꾀어
+  폴더 안 파일(코드, 원고, `RESEARCH.md`)을 고치게 할 수 있습니다. 시스템 프롬프트로 그런 지시문을 따르지 말라고
+  안내하지만 막는 장치는 아닙니다. 막혀 있는 것은 폴더 밖, 셸, `references/`, `experiments/` 입니다. 그렇게 고친 코드를
+  다음 「실행」 차례나 승인한 실험이 돌릴 수 있습니다(둘 다 샌드박스 안). 고친 파일은 답의 「파일 N」 칩에서 보고, git
+  으로 관리하는 폴더면 diff 로 확인하세요.
+- **대화의 「실행」은 사람이 승인하지 않은 명령을 돌립니다.** 사람이 그 차례에 「실행」을 골라 부탁한 일이지만, 어떤
+  명령을 돌릴지는 Claude 가 정합니다. 폴더 안 파일이나 명령 출력에 심은 지시문이 셸을 꾀어 폴더 안을 지우거나 고칠 수
+  있습니다. 샌드박스가 막는 것은 폴더 밖 쓰기, 허용 밖 네트워크, 홈 읽기입니다. 돌린 명령은 답의 「명령 N」 칩에 남습니다.
 - **셸 쓰기 범위는 macOS 에서만 실측했습니다.** 실행마다 임시 폴더를 옮기는 것(`CLAUDE_CODE_TMPDIR`)은 Claude Code 가
   그 변수 아래에 사용자별 임시 폴더를 만드는 동작에 기댑니다. Linux 의 bubblewrap 에서는 재지 않았습니다. Claude Code 를
   올리면 `bun run research:smoke -- rules` 의 셸 쓰기 결과를 다시 봅니다.
@@ -273,17 +361,19 @@ bun run typecheck && bun run test && bun run build
 ```
 
 `research:smoke` 는 임시 폴더에서 작은 PDF 분석(`save_paper_analysis`), `RESEARCH.md` 경로 규칙, 읽기와 편집 경로 규칙
-(폴더 안만)과 실험 셸의 읽기 금지, 쓰기 범위, 대화 편집(폴더 안만, `references/`, `experiments/`, 셸 거부), macOS, Linux
-에서 작은 실험(계획 -> 승인 -> 실행, `record_experiment_result`)을 확인합니다. 단계를 고르려면
-`bun run research:smoke -- rules` 처럼 이름(`analyze`, `md`, `rules`, `chat`, `experiment`)을 주고, `--baseline` 을 더하면
-옛 규칙(도구 이름만)과의 차이도 잽니다.
+(폴더 안만)과 실험 셸의 읽기 금지, 쓰기 범위, 대화 「웹」의 편집(폴더 안만, `references/`, `experiments/`, 셸 거부),
+macOS, Linux 에서 대화 「실행」(홈 아래 프로젝트에서 샌드박스 셸의 쓰기, 읽기, 네트워크 경계, pip, git, 같은 세션을 이어
+쓰는 「웹」)과 작은 실험(계획 -> 승인 -> 실행, `record_experiment_result`)을 확인합니다. 단계를 고르려면
+`bun run research:smoke -- rules` 처럼 이름(`analyze`, `md`, `rules`, `chat`, `chatrun`, `experiment`)을 주고,
+`--baseline` 을 더하면 옛 규칙(도구 이름만)과의 차이도 잽니다. `chatrun` 은 홈 아래에 시험 폴더를 잠깐 만들고 끝나면
+지웁니다.
 
 CI(`.github/workflows/ci.yml`, Ubuntu)는 서버 타입 검사와 시험, 화면 타입 검사, 시험, 빌드를 돌립니다.
 
 | 폴더                  | 내용                                                         |
 |-----------------------|--------------------------------------------------------------|
 | `server/src/tools/`   | 맞춤 도구 9개(zod 입력 검사, 실행마다 새 MCP 서버)           |
-| `server/src/jobs/`    | 작업 8종의 표(`kinds.ts`), 처리기, 시스템 프롬프트 덧붙임    |
+| `server/src/jobs/`    | 작업 9종의 표(`kinds.ts`), 처리기, 시스템 프롬프트 덧붙임    |
 | `server/src/http/`    | API 라우트, `/api/events`                                    |
 | `server/src/api/`     | 서버와 화면이 함께 쓰는 응답 타입과 라벨                     |
 | `web/src/`            | 화면 앱(React, Vite)                                          |
