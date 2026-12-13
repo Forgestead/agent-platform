@@ -373,9 +373,12 @@ research-agent v0.1.0(#1)에서 모두 충족했다. 2026-12-13 검수에서 요
 | 도구 | 입력 | 서버가 하는 일 |
 |---|---|---|
 | `save_material_notes` | 자료 id, 요약, 핵심 포인트 목록, 쓸 만한 곳 목록(쪽/슬라이드 번호, 메모) | `asset.analysis` 저장 |
-| `save_plan` | 제목, 대상 시청자, 목표, 길이(초), 말투, 핵심 메시지 목록, 구성(이름·초·요약·쓸 자료 참조) | 새 판 `stage_output`(기획) |
+| `save_plan` | 제목, 대상 시청자, 목표, 길이(초), 말투, 핵심 메시지 목록, 구성(id·이름·초·요약·쓸 자료 참조) | 새 판 `stage_output`(기획) |
 | `save_script` | 구성마다(id, 이름, 초, 내레이션, 화면 글) | 새 판(대본), 읽는 시간 계산 |
-| `save_scenes` | 장면마다(번호, 초, 화면 설명, 내레이션 발췌, 자료 출처(자료 id·쪽/슬라이드), 촬영/화면 종류, 메모) | 새 판(장면) |
+| `save_scenes` | 장면마다(번호, 초, 화면 설명, 내레이션 발췌, 자료 출처(자료 id·쪽/슬라이드), 촬영/화면 종류, 메모, 구성 id(없을 수 있음)) | 새 판(장면) |
+
+- 구성 id 는 기획이 정한다(영문 소문자·숫자·`-`, 32자까지). 다시 하기에서 같은 구성은 같은 id 를 쓴다.
+  대본은 승인된 기획의 구성 id 를, 장면은 승인된 대본의 구성 id 를 쓴다(없는 id 는 거부). 판 비교와 피드백도 이 id 로 짝짓는다.
 | `ask_question` | 질문, 묻는 이유 | 「확인할 것」 카드. 사람이 답하면 다음 실행에 실린다 |
 
 ### 6.3 작업과 권한
@@ -383,25 +386,43 @@ research-agent v0.1.0(#1)에서 모두 충족했다. 2026-12-13 검수에서 요
 | 작업 | 시작 | 도구 | 권한 |
 |---|---|---|---|
 | `MATERIAL` 자료 분석 | 자료를 올리면 자동, 자료마다 1개 | 읽기, `save_material_notes` | `dontAsk` |
-| `PLAN` 기획 | 「기획 시작」(자료 분석이 모두 끝나야) | 읽기, 웹 검색·읽기, `save_plan`, `ask_question` | `dontAsk` |
+| `PLAN` 기획 | 「기획 시작」(자료 분석이 모두 끝나야, 아래) | 읽기, 웹 검색·읽기, `save_plan`, `ask_question` | `dontAsk` |
 | `SCRIPT` 대본 | 기획 승인 | 읽기, `save_script`, `ask_question` | `dontAsk` |
 | `SCENES` 장면 | 대본 승인 | 읽기, `save_scenes`, `ask_question` | `dontAsk` |
 | `REVISE` 다시 하기 | 피드백 | 그 단계와 같음 | 같음, 단계 세션을 이어 쓴다 |
 
-- 셸·파일 쓰기 도구는 없다. 읽기는 프로젝트 폴더를 작업 디렉터리로 한다.
+- 셸·파일 쓰기 도구는 없다(`Bash`, `Edit`, `Write`, `NotebookEdit`, `MultiEdit` 를 금지 목록에도 넣는다).
+  읽기는 프로젝트 폴더를 작업 디렉터리로 하고, `Read(./**)`, `Glob(./**)`, `Grep(./**)` 경로 규칙으로 그 안만 준다
+  (3.2 경로 규칙, Claude Code 2.1.346 실측: 안은 읽히고 밖의 절대 경로는 셋 다 거부).
+- 기획 시작 조건: 분석 중이거나 분석에 실패한 자료가 있으면 막는다. 자료 없이 설명만 있으면 시작한다. 둘 다 없으면 막는다.
 - 세션: 기획·대본·장면은 프로젝트마다 하나를 이어 쓴다(앞 단계 맥락 유지). 자료 분석은 자료마다 새 세션.
+  이어 쓸 단계 세션이 없어졌으면 알리고 새 세션으로 한 번 더 돈다.
 - 시스템 프롬프트 덧붙임: 설명 전문, 자료 목록과 분석 요약, 승인된 앞 단계 기록, 답한 질문, 그 단계의 피드백(항목별 코멘트 포함).
+  설명 전문은 60,000자까지 싣고, 넘으면 뒤를 줄이고 파일을 `Read` 로 읽으라고 안내한다.
 - 상한: 단계 30분, 자료 분석 20분, 무응답 10분.
 
 ### 6.4 서버 기능
 
-- 올리기: 자료는 `.pdf`(`%PDF` 머리), `.pptx`(zip 머리와 `ppt/slides/` 확인), 이미지(머리 확인), 최대 200MB.
-  설명은 `.txt`·`.md`(UTF-8), 최대 1MB. 파일 이름 정리와 겹침 번호는 연구와 같다.
-- PPTX 글 뽑기: zip 풀기(`fflate`), `ppt/slides/slide<N>.xml` 의 `<a:t>` 글을 슬라이드 번호 순으로, 발표자 노트
-  (`ppt/notesSlides/`)도 함께. 결과 `## 슬라이드 N` 마크다운. 슬라이드 수를 `asset.pages` 에 둔다. 깨진 파일은 거부한다.
+- 올리기: 자료는 `.pdf`(`%PDF` 머리), `.pptx`(zip 머리와 `ppt/slides/` 확인), 이미지(머리 확인), 최대 127MB.
+  설명은 `.txt`·`.md`(UTF-8), 최대 1MB. 파일 이름을 정리하고(경로·예약·제어 문자 제거), 겹치면 `a (2).pdf` 꼴 번호를
+  붙인다(연구는 `a-2.pdf` 꼴이다. 제품마다 다르다).
+  - 127MB 인 까닭: core `listen` 에 요청 본문 상한 옵션이 없어 Bun 기본값 128MB 가 상한이고, 그보다 큰 본문은 처리기에
+    오기 전에 413 으로 끊긴다(실측). 파일 하나를 올린 multipart 요청의 머리 몫 1MB 를 뺐다. core `listen` 에 본문 상한
+    옵션이 생기면 200MB 로 올린다(보드 항목).
+- PPTX 글 뽑기: zip 풀기(`fflate`), `ppt/slides/slide<N>.xml` 의 `<a:t>` 글을 파일 이름의 숫자 순(`slide10` 이 `slide2` 뒤)으로,
+  발표자 노트(`ppt/notesSlides/`, 슬라이드 rels 의 notesSlide 관계로 짝짓는다)도 함께. 결과 `## 슬라이드 N` 마크다운.
+  슬라이드 수를 `asset.pages` 에 둔다. 깨진 파일은 거부한다.
+  - 알려진 한계: 실제 발표 순서는 `ppt/presentation.xml` 의 `sldIdLst` 다. 슬라이드 순서를 바꾼 파일은 어긋날 수 있다.
 - 단계 전이: 기획/대본/장면마다 판(`version`)이 쌓인다. 상태 `DRAFT` → `APPROVED`(다음 단계 작업 접수) 또는 피드백 →
   `REVISE` 접수, 새 판 `DRAFT`, 앞 판 `SUPERSEDED`. 앞 단계를 다시 고치면 뒤 단계 판은 `STALE` 로 표시하고 다시 만들게 한다.
-- 피드백: 전체 글 + 항목별 코멘트(구성 id, 장면 번호). 질문 답은 `question.answer`.
+  - 현재 판은 `SUPERSEDED` 가 아닌 가장 높은 판이다. 같은 작업이 두 번 저장하면 새 판을 만들지 않고 그 판을 고친다.
+  - 승인은 현재 판이 `DRAFT` 일 때만 받는다. 피드백은 현재 판(`DRAFT`·`APPROVED`·`STALE`)에 남긴다(승인한 판에도 남길 수 있다).
+  - 실행(기획 시작, 다시 만들기)은 현재 판이 없거나 `STALE` 일 때만 받는다.
+  - 단계 작업(`PLAN`·`SCRIPT`·`SCENES`·`REVISE`)이 줄에 있거나 도는 동안에는 승인·피드백·실행을 받지 않는다.
+  - 판을 남기지 않고 질문(`ask_question`)만 남긴 작업은 완료로 본다. 사람이 답한 뒤 다시 시작한다.
+- 피드백: 전체 글 + 항목별 코멘트. JSON 은 `{ text, comments: [{ item, text }], at }` 이다. 항목 열쇠는 판 비교의 열쇠와 같다:
+  기획 `meta:<칸>`(`title`·`audience`·`goal`·`durationSec`·`tone`)·`message:<번호>`·`section:<구성 id>`, 대본 `section:<구성 id>`,
+  장면 `scene:<장면 번호>`. 질문 답은 `question.answer`.
 - 단계 md 는 기록에서 서버가 만든다. 대본 읽는 시간은 한국어 초당 7자로 계산하고, 구성의 초를 넘으면 표시한다.
 - 실시간: 연구와 같은 SSE.
 
@@ -414,24 +435,32 @@ research-agent v0.1.0(#1)에서 모두 충족했다. 2026-12-13 검수에서 요
 - **⑤ 장면**: 스토리보드 격자(장면 카드: 번호, 초, 화면 설명, 내레이션 발췌, 자료 출처), 전체 타임라인 막대.
 - 단계 화면 공통 검토 막대: 판 고르기, 상태, 「승인」, 「피드백」(전체 글 + 카드마다 코멘트), 「확인할 것」 질문 카드와 답 입력,
   판 사이 바뀐 항목 표시(추가·삭제·변경 수).
-- 상단 작업 줄과 실시간 활동 서랍은 연구와 같다.
+- 상단 작업 줄과 실시간 활동 서랍은 7.1 의 공통 규칙(수 단추 하나)을 따른다. v0.1.0 은 작업마다 칩을 늘어놓아
+  연구와 달랐고, 정리 PR 에서 맞춘다.
 
 ### 6.6 데이터
 
 `project`(id, name, folder, stage, created_at), `asset`(id, project_id, kind `MATERIAL`·`BRIEF`, file, mime, pages, extracted_file,
-status `NEW`·`ANALYZING`·`DONE`·`FAILED`, analysis JSON, created_at), `stage_output`(id, project_id, stage `PLAN`·`SCRIPT`·`SCENES`,
-version, data JSON, status `DRAFT`·`APPROVED`·`SUPERSEDED`·`STALE`, feedback JSON, job_id, created_at), `question`(id, project_id,
-stage, text, why, answer, status `OPEN`·`ANSWERED`), core `job`·`job_event`, `setting`.
+status `NEW`·`ANALYZING`·`DONE`·`FAILED`, analysis JSON, job_id, error, created_at), `stage_output`(id, project_id,
+stage `PLAN`·`SCRIPT`·`SCENES`, version, data JSON, status `DRAFT`·`APPROVED`·`SUPERSEDED`·`STALE`, feedback JSON, job_id,
+created_at), `question`(id, project_id, stage, text, why, answer, status `OPEN`·`ANSWERED`, job_id, created_at, answered_at),
+core `job`·`job_event`, `setting`(예약: 아직 쓰지 않음).
+
+- `asset.job_id`·`error`: 그 자료의 분석 작업과 실패 이유. `question.job_id`: 질문을 남긴 작업.
+- `stage_output.feedback`: 6.4 의 피드백 JSON.
 
 ### 6.7 영상 완료 조건
 
-- [ ] 6.2 의 도구 5개와 입력 검사·서버 동작 시험.
-- [ ] 6.3 의 작업 5종이 표대로 실행기에 요청한다(가짜 실행기 시험). 셸·쓰기 도구가 없다.
-- [ ] 6.4: 올리기 검사(형식·머리·크기·옛 `.ppt` 거부), PPTX 글 뽑기(시험에서 만든 PPTX, 노트 포함, 깨진 파일), 단계 전이 전부
+video-agent v0.1.0(#1)에서 모두 충족했다. 2026-12-13 검수에서 요구 67개 중 빠진 것은 없었다.
+
+- [x] 6.2 의 도구 5개와 입력 검사·서버 동작 시험.
+- [x] 6.3 의 작업 5종이 표대로 실행기에 요청한다(가짜 실행기 시험). 셸·쓰기 도구가 없다.
+- [x] 6.4: 올리기 검사(형식·머리·크기·옛 `.ppt` 거부), PPTX 글 뽑기(시험에서 만든 PPTX, 노트 포함, 깨진 파일), 단계 전이 전부
       (승인, 피드백→새 판, 앞 판 `SUPERSEDED`, 앞 단계 재수정 시 `STALE`), 자료 분석이 끝나기 전 기획 거부, 읽는 시간, md 생성, SSE.
-- [ ] 6.5 의 화면 다섯과 검토 막대, 작업 줄. 화면 앱 `typecheck`·`build` 통과.
-- [ ] `bun run video:smoke` 가 실제 Claude(haiku)로 작은 PDF·PPTX·설명으로 자료 분석과 기획 1판을 만든다(도구 호출 확인). 한 번 통과.
-- [ ] README, CLAUDE.md, `.env.example`, `.gitignore`, CI(Ubuntu) 통과.
+      (크기 상한은 127MB, 6.4.)
+- [x] 6.5 의 화면 다섯과 검토 막대, 작업 줄. 화면 앱 `typecheck`·`build` 통과.
+- [x] `bun run video:smoke` 가 실제 Claude(haiku)로 작은 PDF·PPTX·설명으로 자료 분석과 기획 1판을 만든다(도구 호출 확인). 한 번 통과.
+- [x] README, CLAUDE.md, `.env.example`, `.gitignore`, CI(Ubuntu) 통과.
 
 ## 7. 공통 규칙 (세 제품 저장소)
 
