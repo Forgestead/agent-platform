@@ -32,6 +32,11 @@ function main(): void {
   if (closed.length > 0) {
     log.warn(`앞 실행에서 끝나지 않은 작업 ${closed.length}개를 닫았습니다.`);
   }
+  // 샌드박스를 띄울 수 없는 PC(Windows, Linux 에 bubblewrap·socat 없음)면 「실행」과 실험 실행이 꺼진 까닭을 남긴다
+  const runBlocked = services.experiments.runBlockedReason();
+  if (runBlocked !== null) {
+    log.warn(runBlocked);
+  }
   listener.serve(
     createHandler(services, {
       port: listener.port,

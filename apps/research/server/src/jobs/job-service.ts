@@ -5,19 +5,24 @@ import { JobStore } from '@forgestead/agent-core/jobs/store.ts';
 import { log } from '@forgestead/agent-core/log.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 
-import { JOB_KIND_LABELS, JOB_KINDS, type JobKind } from '../api/research.ts';
+import { CHAT_MODE_KINDS, type ChatMode, JOB_KIND_LABELS, JOB_KINDS, type JobKind } from '../api/research.ts';
+import type { ChatCommand } from '../api/views.ts';
 import type { ResearchDb } from '../db/open.ts';
 import type { ReferenceRow } from '../db/schema.ts';
 import { ConflictError, NotFoundError } from '../errors.ts';
+import { commandTimeline } from '../experiment/commands.ts';
 import type { ToolServices } from '../tools/research-tools.ts';
 import { Handlers, type JobInputs, type RunFn } from './handlers.ts';
-import { recordCounts } from './job-records.ts';
+import { editedFiles, recordCounts } from './job-records.ts';
+import type { GitIdentity } from './shell-git.ts';
 
 export interface JobServiceDeps {
   readonly run: RunFn;
   readonly model: string | null;
   /** 생각 수준. 없거나 null 이면 Claude Code 기본. */
   readonly effort?: string | null;
+  /** 샌드박스 셸의 git 사용자(시험이 바꾼다). 없으면 호스트의 git 전역 설정. */
+  readonly gitIdentity?: () => GitIdentity;
   readonly now?: () => number;
 }
 
@@ -26,9 +31,19 @@ const MAX_TITLE = 80;
 export const NO_ANALYSIS = '분석 기록(save_paper_analysis) 없이 끝났습니다. 다시 분석해 보세요.';
 export const NO_RESULT = '결과 기록(record_experiment_result) 없이 끝났습니다.';
 
+/** core 작업 줄이 이벤트를 한 번에 주는 최대 개수(`JobStore.events`). 그보다 많으면 나눠 읽는다. */
+const EVENT_PAGE = 2000;
+
+/** 대화 한 번이 남긴 것(「이번에 남긴 기록」의 칩). */
+export interface ChatOutcome {
+  readonly records: Record<string, number>;
+  readonly files: string[];
+  readonly commands: ChatCommand[];
+}
+
 /**
- * Claude 작업 접수와 조회. core 작업 줄(동시 1)에 8종 처리기를 붙이고, 끝난 작업에 맞춰 기록 상태를 맞춘다.
- * scope 는 프로젝트 id(글).
+ * Claude 작업 접수와 조회. core 작업 줄(동시 1)에 작업 9종(`JOB_KINDS`)의 처리기를 붙이고, 끝난 작업에 맞춰 기록 상태를
+ * 맞춘다. scope 는 프로젝트 id(글).
  */
 export class JobService {
   readonly store: JobStore;
@@ -41,7 +56,13 @@ export class JobService {
     this.store = new JobStore(db, deps.now);
     this.events = new JobEvents();
     this.queue = new JobQueue(this.store, this.events, deps.now === undefined ? {} : { now: deps.now });
-    const handlers = new Handlers({ services, run: deps.run, model: deps.model, effort: deps.effort ?? null });
+    const handlers = new Handlers({
+      services,
+      run: deps.run,
+      model: deps.model,
+      effort: deps.effort ?? null,
+      ...(deps.gitIdentity === undefined ? {} : { gitIdentity: deps.gitIdentity }),
+    });
     for (const kind of JOB_KINDS) {
       this.queue.handle(kind, (job, ctx) => handlers.handle(job, ctx));
     }
@@ -98,13 +119,21 @@ export class JobService {
     return this.#submit('SEARCH', projectId, clean.join(', '), { projectId, keywords: clean });
   }
 
-  chat(projectId: number, message: string): Job {
+  /**
+   * 대화 한 차례. 모드: RUN = 「실행」(`CHAT_RUN`, 샌드박스 셸, 웹 없음), WEB = 「웹」(`CHAT`, 웹 도구, 셸 없음).
+   * 「실행」은 Windows 에서 이유를 담아 거부한다(셸을 가둘 샌드박스가 없다).
+   */
+  chat(projectId: number, message: string, mode: ChatMode = 'RUN'): Job {
     this.#s.projects.requireFolder(projectId);
     const text = message.trim();
     if (text === '') {
       throw new InputError('메시지를 적어 주세요.');
     }
-    return this.#submit('CHAT', projectId, text, { projectId, message: text });
+    const runBlocked = mode === 'RUN' ? this.#s.experiments.chatRunBlockedReason() : null;
+    if (runBlocked !== null) {
+      throw new InputError(runBlocked);
+    }
+    return this.#submit(CHAT_MODE_KINDS[mode], projectId, text, { projectId, message: text });
   }
 
   /** 새 대화: 다음 대화부터 새 세션. 도는 대화가 있으면 그 세션은 끝나도 저장하지 않는다. */
@@ -187,7 +216,32 @@ export class JobService {
 
   /** 그 작업이 남긴 기록 수(도구 이름 -> 성공한 호출 수). 대화의 「이번에 남긴 기록」 칩. */
   records(jobId: number): Record<string, number> {
-    return recordCounts(this.store.events(jobId, { limit: 2000 }));
+    return recordCounts(this.allEvents(jobId));
+  }
+
+  /**
+   * 그 작업의 이벤트 전부(오래된 것부터). core 는 한 번에 {@link EVENT_PAGE}개까지 주므로 나눠 읽는다 — 긴 「실행」 차례나
+   * 실험 실행에서 뒤쪽 명령, 고친 파일, 기록이 빠지지 않게.
+   */
+  allEvents(jobId: number): JobEventRow[] {
+    const out: JobEventRow[] = [];
+    for (;;) {
+      const page = this.store.events(jobId, { afterId: out.at(-1)?.id ?? 0, limit: EVENT_PAGE });
+      out.push(...page);
+      if (page.length < EVENT_PAGE) {
+        return out;
+      }
+    }
+  }
+
+  /**
+   * 기록 수, 고친 파일(작업 폴더 `root` 기준 상대 경로), 돌린 명령을 이벤트를 한 번 읽어 함께. 대화 한 번의 「이번에 남긴
+   * 기록」.
+   */
+  outcome(jobId: number, root: string): ChatOutcome {
+    const events = this.allEvents(jobId);
+    const commands = commandTimeline(events).map((c) => ({ command: c.command, ok: c.ok, exitCode: c.exitCode, denied: c.denied }));
+    return { records: recordCounts(events), files: editedFiles(events, root), commands };
   }
 
   #submit<K extends JobKind>(kind: K, projectId: number, title: string, input: JobInputs[K]): Job {

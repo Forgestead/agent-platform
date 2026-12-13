@@ -140,6 +140,8 @@ function SettingsBody({ project }: { readonly project: ProjectView }) {
   const [name, setName] = useState(project.name);
   const [domains, setDomains] = useState<readonly string[]>(project.allowedDomains);
   const [draft, setDraft] = useState('');
+  const [reads, setReads] = useState<readonly string[]>(project.shellReadPaths);
+  const [readDraft, setReadDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
@@ -162,11 +164,28 @@ function SettingsBody({ project }: { readonly project: ProjectView }) {
     return true;
   };
 
+  // 셸 읽기 경로: 한 줄에 하나(경로에 빈칸이 있을 수 있어 빈칸으로 나누지 않는다). 홈 아래인지, 비밀 자리와 겹치는지는
+  // 서버가 본다(cleanShellReadPaths)
+  const readParts = () =>
+    readDraft
+      .split(/[\n,]+/)
+      .map((d) => d.trim())
+      .map((d) => (d.length > 1 ? d.replace(/\/+$/, '') : d))
+      .filter((d) => d !== '');
+  const addReadDraft = () => {
+    setReads([...new Set([...reads, ...readParts()])]);
+    setReadDraft('');
+  };
+
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (!addDraft()) {
       return;
     }
+    // 입력칸에 남은 경로도 칩으로 옮긴다(서버가 거부하면 어느 칩인지 보고 뺄 수 있게)
+    const readList = [...new Set([...reads, ...readParts()])];
+    setReads(readList);
+    setReadDraft('');
     const n = name.trim();
     if (n === '') {
       setErr('이름을 적어 주세요.');
@@ -181,7 +200,7 @@ function SettingsBody({ project }: { readonly project: ProjectView }) {
     setBusy(true);
     setErr('');
     try {
-      const p = await api.projects.update(project.id, { name: n, allowedDomains: list });
+      const p = await api.projects.update(project.id, { name: n, allowedDomains: list, shellReadPaths: readList });
       app.putProject(p);
       closeDialog();
       toast('프로젝트 설정을 저장했습니다.', 'ok');
@@ -273,6 +292,47 @@ function SettingsBody({ project }: { readonly project: ProjectView }) {
           </button>
           <button type="button" className="btn sm ghost" disabled={isDefault} onClick={() => setDomains([...DEFAULT_ALLOWED_DOMAINS])}>
             기본값으로
+          </button>
+        </div>
+      </div>
+      <div className="field">
+        <label className="lb" htmlFor="ps-read">
+          셸이 더 읽을 홈 경로
+        </label>
+        <div className="hint">
+          대화의 「실행」과 실험 실행의 셸은 홈을 읽지 못합니다(프로젝트 폴더와 파이썬, Node 같은 도구 자리만 엽니다). 데이터나 모델을 홈의 다른
+          곳에 두었으면 더하세요. 셸이 읽은 것은 다음 「웹」 차례가 볼 수 있으니 비밀이 없는 곳만 두세요. 비밀 자리(~/.ssh, ~/.aws 등)와 겹치면
+          저장되지 않습니다.
+        </div>
+        <div className="chips domain-chips" aria-label="셸이 더 읽을 홈 경로 목록">
+          {reads.length === 0 ? <span className="hint">더한 경로가 없습니다(기본 도구 자리만).</span> : null}
+          {reads.map((d) => (
+            <span key={d} className="chip">
+              <span className="mono">{d}</span>
+              <button type="button" className="x" aria-label={`${d} 빼기`} onClick={() => setReads(reads.filter((x) => x !== d))}>
+                <X size={11} />
+              </button>
+            </span>
+          ))}
+        </div>
+        <div className="row">
+          <input
+            id="ps-read"
+            className="in sm mono"
+            value={readDraft}
+            onChange={(e) => setReadDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                addReadDraft();
+              }
+            }}
+            placeholder="경로 더하기(예: ~/datasets)"
+            autoComplete="off"
+            spellCheck={false}
+          />
+          <button type="button" className="btn sm" onClick={addReadDraft}>
+            더하기
           </button>
         </div>
       </div>

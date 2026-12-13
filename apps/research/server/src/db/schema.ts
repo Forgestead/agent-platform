@@ -53,6 +53,8 @@ export const project = sqliteTable('project', {
   chatEpoch: integer('chat_epoch').notNull().default(0),
   /** `EXP_RUN` 샌드박스의 허용 도메인. null 이면 기본 목록. */
   allowedDomains: text('allowed_domains', { mode: 'json' }).$type<string[]>(),
+  /** 샌드박스 셸이 더 읽을 홈 경로(`~/…` 꼴, `cleanShellReadPaths` 로 고른 것). null 이면 없음. */
+  shellReadPaths: text('shell_read_paths', { mode: 'json' }).$type<string[]>(),
   createdAt: created(),
 });
 

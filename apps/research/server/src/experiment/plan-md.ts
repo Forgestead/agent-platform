@@ -20,12 +20,19 @@ export function experimentSlug(title: string): string {
   );
 }
 
-/** `plan.md`(서버가 기록에서 만든다). */
+/**
+ * `plan.md`(서버가 기록에서 만든 사본). 실행은 이 파일이 아니라 기록의 승인한 계획을 프롬프트로 받는다(`runPrompt`).
+ * 실행 직전에 기록에서 다시 쓴다.
+ */
 export function renderPlan(exp: Pick<ExperimentRow, 'no' | 'title' | 'hypothesis' | 'plan'>): string {
+  return ['<!-- 서버가 실험 기록에서 만든 사본입니다. 실행은 이 파일이 아니라 승인한 기록을 따르고, 실행 전에 다시 쓰입니다. -->', planBody(exp)].join('\n');
+}
+
+/** 계획 본문(제목, 가설, 방법, 돌릴 명령, 볼 지표, 예상 시간): `plan.md` 와 실행 프롬프트가 함께 쓴다. */
+export function planBody(exp: Pick<ExperimentRow, 'no' | 'title' | 'hypothesis' | 'plan'>): string {
   const list = (items: readonly string[]) => (items.length === 0 ? '- (없음)' : items.map((s) => `- ${s}`).join('\n'));
   const numbered = (items: readonly string[]) => items.map((s, i) => `${i + 1}. ${s}`).join('\n');
   return [
-    '<!-- 서버가 실험 기록에서 만든 파일입니다. 고쳐도 다음 계획 때 다시 쓰입니다. -->',
     `# 실험 ${String(exp.no).padStart(3, '0')}: ${exp.title}`,
     '',
     '## 가설',

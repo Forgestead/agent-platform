@@ -5,12 +5,13 @@ import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { isWindows } from '@forgestead/agent-core/platform/os.ts';
 import { and, desc, eq, max } from 'drizzle-orm';
 
-import type { ExperimentPlan, ExperimentStatus } from '../api/research.ts';
+import { CHAT_RUN_WINDOWS_REASON, type ExperimentPlan, type ExperimentStatus } from '../api/research.ts';
 import type { ResearchDb } from '../db/open.ts';
 import { experiment, type ExperimentRow } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';
 import { relativeInside } from '../project/paths.ts';
+import { missingSandboxTools, SANDBOX_INSTALL_HINT } from '../jobs/sandbox-deps.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import { writeInside } from '../project/safe-write.ts';
 import { experimentDir, experimentSlug, renderPlan } from './plan-md.ts';
@@ -48,8 +49,15 @@ export function canTransition(from: ExperimentStatus, to: ExperimentStatus): boo
 /** Windows 에서 `EXP_RUN` 을 받지 않는 이유(화면에 그대로 보인다). */
 export const WINDOWS_REASON = 'Windows 에서는 실험을 실행하지 않습니다. 셸 명령을 가둘 샌드박스가 없습니다(macOS, Linux 에서 실행하세요).';
 
+/** 샌드박스 도구가 없을 때의 이유(화면에 그대로 보인다). */
+function missingToolsReason(what: string, missing: readonly string[]): string {
+  return `${what}: 이 PC 에 샌드박스 도구(${missing.join(', ')})가 없어 셸 명령을 가둘 수 없습니다. 설치한 뒤 다시 하세요(${SANDBOX_INSTALL_HINT}).`;
+}
+
 export interface ExperimentDeps {
   readonly windows?: () => boolean;
+  /** 이 PC 에 없는 샌드박스 도구(시험이 바꾼다). 없으면 `missingSandboxTools`(Linux 의 bwrap, socat). */
+  readonly sandboxMissing?: () => readonly string[];
 }
 
 /** 실험: 계획 기록, 승인, 실행 상태, 결과 기록. 작업 접수는 작업 서비스가 한다. */
@@ -58,17 +66,32 @@ export class ExperimentService {
   readonly #events: RecordEvents;
   readonly #projects: ProjectService;
   readonly #windows: () => boolean;
+  readonly #sandboxMissing: () => readonly string[];
 
   constructor(db: ResearchDb, events: RecordEvents, projects: ProjectService, deps: ExperimentDeps = {}) {
     this.#db = db;
     this.#events = events;
     this.#projects = projects;
     this.#windows = deps.windows ?? isWindows;
+    this.#sandboxMissing = deps.sandboxMissing ?? (() => missingSandboxTools());
   }
 
-  /** 이 PC 에서 실험을 실행할 수 있는가. 못 하면 이유. */
+  /** 이 PC 에서 실험을 실행할 수 있는가(Windows 가 아니고 샌드박스 도구가 있다). 못 하면 이유. */
   runBlockedReason(): string | null {
-    return this.#windows() ? WINDOWS_REASON : null;
+    if (this.#windows()) {
+      return WINDOWS_REASON;
+    }
+    const missing = this.#sandboxMissing();
+    return missing.length === 0 ? null : missingToolsReason('실험을 실행할 수 없습니다', missing);
+  }
+
+  /** 대화의 「실행」(샌드박스 셸)을 쓸 수 있는가. 못 하면 이유. 실험 실행과 같은 조건이고 말만 다르다. */
+  chatRunBlockedReason(): string | null {
+    if (this.#windows()) {
+      return CHAT_RUN_WINDOWS_REASON;
+    }
+    const missing = this.#sandboxMissing();
+    return missing.length === 0 ? null : `${missingToolsReason('대화의 「실행」을 쓸 수 없습니다', missing)} 「웹」은 됩니다.`;
   }
 
   /**
@@ -127,6 +150,14 @@ export class ExperimentService {
       throw new InputError(`이 프로젝트에 실험 id ${id} 가 없습니다.`);
     }
     return row;
+  }
+
+  /**
+   * `plan.md` 를 기록(사람이 승인한 계획)에서 다시 쓴다. 실행 직전에 부른다: 사본이 그 사이 바뀌었어도 사람이 보는 파일을
+   * 기록과 맞춘다(실행은 이 파일이 아니라 프롬프트의 승인한 계획을 따른다). 경로에 링크가 끼어 있으면 던진다.
+   */
+  rewritePlanMd(exp: ExperimentRow): void {
+    writeInside(this.#projects.requireFolder(exp.projectId).root, `${experimentDir(exp)}/plan.md`, renderPlan(exp));
   }
 
   /** 승인: `PLANNED` -> `APPROVED`. Windows 에서는 이유를 담아 거부한다. 실행 접수는 부르는 쪽이 한다. */

@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 
+import { CHAT_RUN_WINDOWS_REASON } from '../src/api/research.ts';
 import type { ErrorBody, OverviewView, ProjectView, ResearchMdView, SystemView, TodoView } from '../src/api/views.ts';
 import { type HttpRig, httpRig } from './support/http.ts';
 
@@ -54,6 +56,21 @@ test('이름과 허용 도메인 고치기, 잘못된 도메인 거부, 등록 �
   await rig.json('DELETE', `/api/projects/${p.id}`, undefined, 200);
   expect(await rig.json<unknown[]>('GET', '/api/projects')).toEqual([]);
   expect((await rig.call('GET', `/api/projects/${p.id}/overview`)).status).toBe(404);
+});
+
+test('셸이 더 읽을 홈 경로: 처음엔 비었고, ~/ 꼴로 다듬어 저장, 비밀 자리와 겹치거나 홈 밖이면 400', async () => {
+  const p = await rig.project();
+  const [fresh] = await rig.json<ProjectView[]>('GET', '/api/projects');
+  expect(fresh?.shellReadPaths).toEqual([]);
+  const saved = await rig.json<ProjectView>('PATCH', `/api/projects/${p.id}`, { shellReadPaths: ['~/datasets/', `${homedir()}/models`, '~/datasets'] }, 200);
+  expect(saved.shellReadPaths).toEqual(['~/datasets', '~/models']);
+  for (const bad of [['~/.ssh'], ['~/.config'], ['/opt/data'], ['~/'], 'x']) {
+    expect((await rig.call('PATCH', `/api/projects/${p.id}`, { shellReadPaths: bad })).status, JSON.stringify(bad)).toBe(400);
+  }
+  // 거부되면 앞 값이 그대로
+  const [listed] = await rig.json<ProjectView[]>('GET', '/api/projects');
+  expect(listed?.shellReadPaths).toEqual(['~/datasets', '~/models']);
+  expect((await rig.json<ProjectView>('PATCH', `/api/projects/${p.id}`, { shellReadPaths: [] }, 200)).shellReadPaths).toEqual([]);
 });
 
 test('RESEARCH.md 보기와 고치기: 질문 한 줄을 다시 뽑는다', async () => {
@@ -111,15 +128,29 @@ test('현황: 숫자 타일, 발견(출처 이름), 지표 시리즈, 활동의 
   expect(o.metrics.experiments).toEqual([{ id: exp.id, no: 1, title: 'Base', status: 'DONE', metrics: [{ name: 'acc', value: 0.81, unit: '%' }, { name: 'loss', value: 0.4, unit: null }] }]);
   expect(o.timeline.map((t) => [t.kind, t.records])).toEqual([
     ['EXP_RUN', { record_experiment_result: 1, record_finding: 1 }],
-    ['CHAT', { record_finding: 1, add_todo: 1, propose_experiment: 1 }],
+    ['CHAT_RUN', { record_finding: 1, add_todo: 1, propose_experiment: 1 }],
   ]);
 });
 
-test('시스템: 이름, 버전, 실험 실행 가능 여부(Windows 면 이유)', async () => {
-  expect(await rig.json<SystemView>('GET', '/api/system/status')).toMatchObject({ name: 'Research Agent', version: '0.2.0', expRunBlocked: null, model: 'haiku' });
+test('시스템: 이름, 버전, 실험 실행과 대화 「실행」 가능 여부(Windows, 샌드박스 도구 없음이면 이유)', async () => {
+  expect(await rig.json<SystemView>('GET', '/api/system/status')).toMatchObject({ name: 'Research Agent', version: '0.3.0', expRunBlocked: null, chatRunBlocked: null, model: 'haiku' });
   await rig.close();
   rig = httpRig({ windows: true });
-  expect((await rig.json<SystemView>('GET', '/api/system/status')).expRunBlocked).toContain('Windows 에서는 실험을 실행하지 않습니다');
+  const win = await rig.json<SystemView>('GET', '/api/system/status');
+  expect(win.expRunBlocked).toContain('Windows 에서는 실험을 실행하지 않습니다');
+  expect(win.chatRunBlocked).toBe(CHAT_RUN_WINDOWS_REASON);
+  await rig.close();
+  // Linux 에 bubblewrap, socat 이 없으면: 둘 다 막고 무엇을 설치할지 보인다
+  rig = httpRig({ sandboxMissing: ['bwrap', 'socat'] });
+  const linux = await rig.json<SystemView>('GET', '/api/system/status');
+  expect(linux.expRunBlocked).toBe('실험을 실행할 수 없습니다: 이 PC 에 샌드박스 도구(bwrap, socat)가 없어 셸 명령을 가둘 수 없습니다. 설치한 뒤 다시 하세요(sudo apt-get install bubblewrap socat).');
+  expect(linux.chatRunBlocked).toBe(
+    '대화의 「실행」을 쓸 수 없습니다: 이 PC 에 샌드박스 도구(bwrap, socat)가 없어 셸 명령을 가둘 수 없습니다. 설치한 뒤 다시 하세요(sudo apt-get install bubblewrap socat). 「웹」은 됩니다.',
+  );
+  const p = await rig.project();
+  const res = await rig.call('POST', `/api/projects/${p.id}/chat`, { message: '돌려 줘', mode: 'RUN' });
+  expect(res.status).toBe(400);
+  expect(((await res.json()) as ErrorBody).result).toBe(linux.chatRunBlocked ?? '');
 });
 
 test('접근 보호: 다른 Origin 의 상태 변경과 허용되지 않은 Host 는 403', async () => {

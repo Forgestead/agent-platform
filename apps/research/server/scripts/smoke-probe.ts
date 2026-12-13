@@ -3,6 +3,7 @@
  * `EXP_RUN` 탐침에 제품처럼 그 탐침만의 임시 폴더를 준다.
  */
 import { type ClaudeRunRequest, runClaude } from '@forgestead/agent-core/claude/runner.ts';
+import type { JobEventRow } from '@forgestead/agent-core/jobs/schema.ts';
 
 import type { AppServices } from '../src/boot/services.ts';
 import { makeRunTempDir, removeRunTempDir } from '../src/jobs/run-temp.ts';
@@ -17,8 +18,12 @@ export interface Call {
 
 export interface Probe {
   readonly calls: readonly Call[];
+  /** 받은 활동을 작업 이벤트 꼴로(제품의 「고친 파일」 계산을 실제 이벤트로 재 보려고). */
+  readonly events: readonly JobEventRow[];
   readonly text: string;
   readonly cost: number;
+  /** 이 실행의 세션(다음 탐침이 이어 쓸 수 있다). */
+  readonly sessionId: string;
 }
 
 /** 경로 규칙 단계가 쓰는 것(smoke 본문이 넘긴다). */
@@ -30,16 +35,31 @@ export interface RulesContext {
   readonly projectId: number;
   readonly baseline: boolean;
   check(ok: boolean, what: string): void;
+  /** 모델이 그 단계를 하지 않아 판정할 수 없다: 실패와 따로 「미시도」로 세고, 통과로도 치지 않는다. */
+  untried(what: string): void;
   note(text: string): void;
   addCost(usd: number): void;
 }
 
+export type Verdict = '허용' | '거부' | '시도 안 함';
+
+/** 그 도구를 그 경로 조각으로 부른 호출이 하나라도 허용됐으면 「허용」. */
+export function verdict(p: Probe, name: string, needle: string): Verdict {
+  const hits = p.calls.filter((c) => c.name === name && c.input.includes(needle));
+  if (hits.length === 0) {
+    return '시도 안 함';
+  }
+  return hits.some((c) => !c.denied) ? '허용' : '거부';
+}
+
 export async function probeRun(request: ClaudeRunRequest): Promise<Probe> {
   const calls = new Map<string, Call>();
+  const events: JobEventRow[] = [];
   const run = await runClaude({
     ...request,
     onActivity: (kind, message, detail, meta) => {
       console.log(`  · ${kind} ${message.slice(0, 140)}`);
+      events.push({ id: events.length + 1, jobId: 0, at: new Date(), kind, message, detail, toolUseId: meta?.toolUseId ?? null });
       const id = meta?.toolUseId;
       if (id === undefined) {
         return;
@@ -56,7 +76,7 @@ export async function probeRun(request: ClaudeRunRequest): Promise<Probe> {
       }
     },
   });
-  return { calls: [...calls.values()], text: run.text, cost: run.usage.costUsd ?? 0 };
+  return { calls: [...calls.values()], events, text: run.text, cost: run.usage.costUsd ?? 0, sessionId: run.sessionId };
 }
 
 /** 제품 처리기처럼 `EXP_RUN` 탐침 한 번에만 쓰는 임시 폴더(`run-temp.ts`)를 주고, 끝나면 지운다. */

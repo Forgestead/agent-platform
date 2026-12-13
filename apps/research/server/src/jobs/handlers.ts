@@ -4,11 +4,14 @@ import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 import type { JobContext } from '@forgestead/agent-core/jobs/queue.ts';
 
 import { DEFAULT_ALLOWED_DOMAINS, type JobKind } from '../api/research.ts';
+import { ensureDirInside } from '../project/safe-write.ts';
 import { createResearchServer, type ToolContext, type ToolServices } from '../tools/research-tools.ts';
 import { contextPrompt } from './context-prompt.ts';
-import { KINDS, requestFor } from './kinds.ts';
-import { analyzePrompt, chatPrompt, comparePrompt, overviewPrompt, planPrompt, replanPrompt, runPrompt, searchPrompt, statusPrompt } from './prompts.ts';
+import { APP_MANAGED_DIRS, KINDS, requestFor } from './kinds.ts';
+import { sandboxFailureHint } from './sandbox-deps.ts';
+import { analyzePrompt, chatGuide, chatPrompt, comparePrompt, overviewPrompt, planPrompt, replanPrompt, runPrompt, searchPrompt, statusPrompt } from './prompts.ts';
 import { makeRunTempDir, removeRunTempDir } from './run-temp.ts';
+import { type GitIdentity, hostGitIdentity, writeRunGitConfig } from './shell-git.ts';
 
 /** 실행기 하나(실제는 core `runClaude`, 시험은 core `fakeRunner().run`). */
 export type RunFn = (request: ClaudeRunRequest) => Promise<ClaudeRunResult>;
@@ -20,6 +23,7 @@ export interface JobInputs {
   readonly COMPARE: { readonly projectId: number };
   readonly SEARCH: { readonly projectId: number; readonly keywords: readonly string[] };
   readonly CHAT: { readonly projectId: number; readonly message: string };
+  readonly CHAT_RUN: { readonly projectId: number; readonly message: string };
   readonly EXP_PLAN: { readonly projectId: number; readonly idea?: string; readonly experimentId?: number; readonly feedback?: string };
   readonly EXP_RUN: { readonly projectId: number; readonly experimentId: number };
   readonly STATUS: { readonly projectId: number };
@@ -37,6 +41,8 @@ export interface HandlerDeps {
   readonly run: RunFn;
   readonly model: string | null;
   readonly effort: string | null;
+  /** 샌드박스 셸의 git 사용자(기본: 호스트의 git 전역 설정에서 이름과 메일만). */
+  readonly gitIdentity?: () => GitIdentity;
 }
 
 /** 작업 종류마다 Claude 를 돌리는 처리기. 세션 규칙(설계 5.3)과 기록 상태 맞추기를 여기서 한다. */
@@ -69,7 +75,8 @@ export class Handlers {
         return this.#once(job, ctx, kind, input.projectId, searchPrompt(input.keywords), null, null);
       }
       case 'CHAT':
-        return this.#chat(job, ctx);
+      case 'CHAT_RUN':
+        return this.#chat(job, ctx, kind);
       case 'EXP_PLAN':
         return this.#plan(job, ctx);
       case 'EXP_RUN':
@@ -90,11 +97,18 @@ export class Handlers {
     }
   }
 
-  async #chat(job: Job, ctx: JobContext): Promise<JobResult> {
-    const { projectId, message } = job.input as JobInputs['CHAT'];
-    const { chatSessionId, chatEpoch } = this.#deps.services.projects.get(projectId);
+  /** 대화 한 차례(「웹」 `CHAT`, 「실행」 `CHAT_RUN`). 두 모드가 프로젝트의 대화 세션 하나를 이어 쓴다. */
+  async #chat(job: Job, ctx: JobContext, kind: 'CHAT' | 'CHAT_RUN'): Promise<JobResult> {
+    const { projectId, message } = job.input as JobInputs[typeof kind];
+    const s = this.#deps.services;
+    // 접수 뒤 줄에서 기다리는 사이 바뀔 일은 없지만, 셸 작업은 실행 때 한 번 더 본다(EXP_RUN 과 같다)
+    const runBlocked = kind === 'CHAT_RUN' ? s.experiments.chatRunBlockedReason() : null;
+    if (runBlocked !== null) {
+      throw new Error(runBlocked);
+    }
+    const { chatSessionId, chatEpoch } = s.projects.get(projectId);
     try {
-      const result = await this.#resuming(job, ctx, 'CHAT', projectId, chatPrompt(message), chatSessionId, null);
+      const result = await this.#resuming(job, ctx, kind, projectId, chatPrompt(message), chatSessionId, null);
       // 도는 사이 「새 대화」를 눌렀으면(세대가 바뀌었으면) 이 대화의 세션을 저장하지 않는다
       this.#deps.services.projects.replaceChatSession(projectId, chatEpoch, result.sessionId);
       return result;
@@ -125,6 +139,8 @@ export class Handlers {
       throw new Error(blocked);
     }
     const exp = experiments.markRunning(experimentId, job.id);
+    // 실행은 기록의 승인한 계획을 프롬프트로 받는다(runPrompt). plan.md 는 사본이라 실행 전에 기록에서 다시 쓴다
+    experiments.rewritePlanMd(exp);
     const result = await this.#resuming(job, ctx, 'EXP_RUN', projectId, runPrompt(exp), exp.sessionId, exp.id);
     experiments.setSession(exp.id, result.sessionId);
     return result;
@@ -173,7 +189,7 @@ export class Handlers {
     // 앱 안 MCP 서버는 실행마다 새로 만든다(한 인스턴스는 한 번에 한 연결만 받는다)
     const server = createResearchServer(toolCtx, KINDS[kind].researchTools);
     const research = s.projects.readResearchMd(projectId);
-    const appendSystemPrompt = contextPrompt({
+    const context = contextPrompt({
       project,
       researchMd: research.exists ? research.text : null,
       references: s.references.list(projectId),
@@ -181,9 +197,19 @@ export class Handlers {
       todos: s.records.todos(projectId).filter((t) => !t.done),
       experiments: s.experiments.list(projectId),
     });
-    // 샌드박스 실행은 그 실행에만 쓰는 임시 폴더를 준다(run-temp.ts)
+    // 대화는 파일을 고치고(「실행」은 명령도 돌린다) 무엇을 할 수 있고 무엇은 못 하는지 안내를 덧붙인다
+    const appendSystemPrompt = kind === 'CHAT' || kind === 'CHAT_RUN' ? `${context}\n${chatGuide(kind)}` : context;
+    // 샌드박스 실행은 그 실행에만 쓰는 임시 폴더를 준다(run-temp.ts). 셸의 git 설정도 그 안에 만든다(shell-git.ts)
     const tempDir = KINDS[kind].sandbox ? makeRunTempDir() : null;
     try {
+      // Linux 샌드박스의 쓰기 금지는 실행을 시작할 때 있는 자리만 막는다(Claude Code 문서). 셸이 못 쓰게 막는 앱 관리
+      // 폴더(references/, experiments/)는 앱이 미리 만든다
+      for (const dir of KINDS[kind].shellDenyWrites.filter((d) => APP_MANAGED_DIRS.includes(d))) {
+        ensureDirInside(project.root, dir);
+      }
+      if (tempDir !== null) {
+        writeRunGitConfig(tempDir, (this.#deps.gitIdentity ?? hostGitIdentity)());
+      }
       const args = {
         cwd: project.root,
         prompt,
@@ -193,10 +219,14 @@ export class Handlers {
         model: this.#deps.model,
         effort: this.#deps.effort,
         allowedDomains: project.allowedDomains ?? DEFAULT_ALLOWED_DOMAINS,
+        shellReads: project.shellReadPaths ?? [],
         signal: ctx.signal,
         onActivity: ctx.emit,
       };
-      const run = await this.#deps.run(requestFor(kind, tempDir === null ? args : { ...args, tempDir }));
+      const run = await this.#deps.run(requestFor(kind, tempDir === null ? args : { ...args, tempDir })).catch((e: unknown) => {
+        // 샌드박스를 띄우지 못했으면(Linux 의 bubblewrap, socat 없음, AppArmor 등) 사람이 할 일을 붙인다
+        throw (KINDS[kind].sandbox ? sandboxFailureHint(e, kind === 'CHAT_RUN') : null) ?? e;
+      });
       ctx.noteRun(run);
       return { text: run.text, sessionId: run.sessionId, model: run.model };
     } finally {

@@ -1,4 +1,4 @@
-import type { CandidateState, JobKind, Stage } from '@api/research.ts';
+import type { CandidateState, ChatMode, JobKind, Stage } from '@api/research.ts';
 import type {
   AcceptView,
   ActiveJobsView,
@@ -97,7 +97,8 @@ export const api = {
     list: () => get<ProjectView[]>('/api/projects'),
     create: (path: string, name: string | null, overview: boolean) =>
       post<{ project: ProjectView; job: JobView | null }>('/api/projects', { path, ...(name ? { name } : {}), overview }),
-    update: (id: number, patch: { name?: string; allowedDomains?: readonly string[] }) => call<ProjectView>('PATCH', `/api/projects/${id}`, patch),
+    update: (id: number, patch: { name?: string; allowedDomains?: readonly string[]; shellReadPaths?: readonly string[] }) =>
+      call<ProjectView>('PATCH', `/api/projects/${id}`, patch),
     remove: (id: number) => call<{ ok: boolean }>('DELETE', `/api/projects/${id}`),
     overview: (id: number, signal?: AbortSignal) => get<OverviewView>(`/api/projects/${id}/overview`, signal),
     researchMd: (id: number) => get<ResearchMdView>(`/api/projects/${id}/research-md`),
@@ -183,7 +184,7 @@ export const api = {
 
   chat: {
     list: (projectId: number, signal?: AbortSignal) => get<ChatTurn[]>(`/api/projects/${projectId}/chat`, signal),
-    send: (projectId: number, message: string) => post<ChatTurn>(`/api/projects/${projectId}/chat`, { message }),
+    send: (projectId: number, message: string, mode: ChatMode) => post<ChatTurn>(`/api/projects/${projectId}/chat`, { message, mode }),
     reset: (projectId: number) => post<{ ok: boolean }>(`/api/projects/${projectId}/chat/reset`),
   },
 };

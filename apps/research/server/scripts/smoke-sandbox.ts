@@ -11,7 +11,8 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-import { KINDS, requestFor, SANDBOX_DENY_READ } from '../src/jobs/kinds.ts';
+import { KINDS, requestFor } from '../src/jobs/kinds.ts';
+import { SANDBOX_DENY_READ } from '../src/jobs/shell-reads.ts';
 import { makeRunTempDir, removeRunTempDir, sharedClaudeTempDirs } from '../src/jobs/run-temp.ts';
 import { createResearchServer } from '../src/tools/research-tools.ts';
 import { probeRun, type RulesContext, withRunTemp } from './smoke-probe.ts';

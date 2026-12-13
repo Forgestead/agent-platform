@@ -4,6 +4,7 @@
 import type {
   AddedBy,
   CandidateState,
+  ChatMode,
   ExperimentPlan,
   ExperimentStatus,
   FindingSource,
@@ -32,6 +33,8 @@ export interface SystemView {
   readonly os: string;
   /** 이 PC 에서 실험을 실행하지 못하는 이유(Windows). 되면 null. */
   readonly expRunBlocked: string | null;
+  /** 대화의 「실행」을 못 쓰는 이유(Windows, 샌드박스 도구 없음). 쓸 수 있으면 null. */
+  readonly chatRunBlocked: string | null;
   readonly model: string | null;
 }
 
@@ -44,6 +47,8 @@ export interface ProjectView {
   readonly positioning: Positioning | null;
   readonly missing: boolean;
   readonly allowedDomains: readonly string[];
+  /** 샌드박스 셸이 더 읽을 홈 경로(`~/…`). */
+  readonly shellReadPaths: readonly string[];
   readonly createdAt: number;
 }
 
@@ -230,6 +235,8 @@ export interface CommandView {
   readonly startedAt: number;
   readonly durationMs: number | null;
   readonly ok: boolean | null;
+  /** 종료 코드(오류 아닌 결과는 0). 아직 결과가 없거나 거부됐으면 null. */
+  readonly exitCode: number | null;
   readonly outputTail: string;
   readonly moreLines: number;
 }
@@ -256,8 +263,21 @@ export interface CsvView {
   readonly truncated: boolean;
 }
 
+/** 대화가 돌린 명령 하나. */
+export interface ChatCommand {
+  readonly command: string;
+  /** 결과가 오류였는가. 아직 결과가 없으면(도는 중) null. */
+  readonly ok: boolean | null;
+  /** 종료 코드(오류 아닌 결과는 0). 아직 결과가 없거나, 거부됐거나, 시간 초과처럼 코드 없이 끝났으면 null. */
+  readonly exitCode: number | null;
+  /** 돌지 않고 권한 규칙에 거부됐다. 코드 없는 다른 오류(시간 초과, 중단)와 가른다. */
+  readonly denied: boolean;
+}
+
 export interface ChatTurn {
   readonly jobId: number;
+  /** 이 차례의 모드: RUN = 「실행」(`CHAT_RUN`), WEB = 「웹」(`CHAT`). */
+  readonly mode: ChatMode;
   readonly message: string;
   readonly status: JobStatus;
   readonly answer: string | null;
@@ -265,6 +285,10 @@ export interface ChatTurn {
   readonly createdAt: number;
   readonly finishedAt: number | null;
   readonly records: Readonly<Record<string, number>>;
+  /** 이 대화가 고친 파일(프로젝트 폴더 기준 상대 경로, 처음 고친 차례). 거부되거나 실패한 편집은 빠진다. */
+  readonly files: readonly string[];
+  /** 이 대화가 돌린 명령(「실행」 모드), 돌린 차례대로. */
+  readonly commands: readonly ChatCommand[];
   /** 이 답을 낸 세션(바뀌면 화면이 「새 대화」 구분선을 긋는다). */
   readonly sessionId: string | null;
 }

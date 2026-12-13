@@ -30,7 +30,9 @@ export interface HttpRig {
   close(): Promise<void>;
 }
 
-export function httpRig(options: { readonly windows?: boolean; readonly download?: (url: string) => Promise<Downloaded> } = {}): HttpRig {
+export function httpRig(
+  options: { readonly windows?: boolean; readonly sandboxMissing?: readonly string[]; readonly download?: (url: string) => Promise<Downloaded> } = {},
+): HttpRig {
   const database = openResearchMemoryDatabase();
   let replies: Respond[] = [];
   let used = 0;
@@ -43,6 +45,8 @@ export function httpRig(options: { readonly windows?: boolean; readonly download
     run: runner.run,
     model: 'haiku',
     windows: () => options.windows === true,
+    // 샌드박스 도구는 기본으로 있다고 본다(CI 의 Linux 에 bwrap 이 없어도 시험이 돌게)
+    sandboxMissing: () => options.sandboxMissing ?? [],
     download:
       options.download ??
       (async () => {

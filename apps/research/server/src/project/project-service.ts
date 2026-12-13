@@ -12,6 +12,7 @@ import type { ResearchDb } from '../db/open.ts';
 import { project, type ProjectRow } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';
+import { cleanShellReadPaths } from '../jobs/shell-reads.ts';
 import { extractQuestion, RESEARCH_MD } from './research-md.ts';
 import { riskyFolderReason } from './risky-folder.ts';
 import { writeInside } from './safe-write.ts';
@@ -102,6 +103,7 @@ export class ProjectService {
       positioning: row.positioning,
       missing: !isFolder(row.root),
       allowedDomains: row.allowedDomains ?? DEFAULT_ALLOWED_DOMAINS,
+      shellReadPaths: row.shellReadPaths ?? [],
       createdAt: row.createdAt.getTime(),
     };
   }
@@ -177,6 +179,18 @@ export class ProjectService {
     }
     this.get(id);
     this.#db.update(project).set({ allowedDomains: clean }).where(eq(project.id, id)).run();
+    this.#events.publish(id, 'project', id);
+    return clean;
+  }
+
+  /**
+   * 샌드박스 셸(대화의 「실행」, 실험 실행)이 더 읽을 홈 경로. 홈 아래 `~/…` 꼴만, 홈의 비밀 자리와 겹치면 거부한다
+   * (`cleanShellReadPaths`). 빈 목록이면 기본 도구 자리만 열린다.
+   */
+  setShellReadPaths(id: number, paths: readonly string[]): string[] {
+    const clean = cleanShellReadPaths(paths);
+    this.get(id);
+    this.#db.update(project).set({ shellReadPaths: clean }).where(eq(project.id, id)).run();
     this.#events.publish(id, 'project', id);
     return clean;
   }

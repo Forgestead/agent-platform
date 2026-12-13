@@ -1,13 +1,16 @@
+import { CHAT_KINDS, CHAT_MODES, type ChatMode } from '@api/research.ts';
 import type { ChatTurn } from '@api/views.ts';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 
 import { api, errorText } from '../../lib/api.ts';
 import { queryId, useRoute } from '../../lib/router.ts';
 import { useResource, useVisible } from '../../lib/resource.ts';
-import { app, useProject } from '../../lib/store.ts';
+import { KEYS, readText, writeText } from '../../lib/storage.ts';
+import { app, useApp, useProject } from '../../lib/store.ts';
 import { Empty, Skeleton } from '../../ui/bits.tsx';
 import { Chat as ChatIcon, Plus, Send } from '../../ui/icons.tsx';
 import { toast } from '../../ui/toast.tsx';
+import { chatModeOf, MODE_HINTS, MODE_LABELS } from './mode.ts';
 import { Turn } from './Turn.tsx';
 
 const EXAMPLES = [
@@ -19,7 +22,9 @@ const EXAMPLES = [
 
 /**
  * ④ 대화: 프로젝트마다 하나의 Claude 대화를 이어 쓴다(세션이 바뀐 곳에 「새 대화」 구분선). 답은 짧게 오고, 길면 접는다.
- * 답 아래에 「이번에 남긴 기록」 칩, 도는 대화는 실시간 활동을 펼쳐 볼 수 있다. Enter 보내기, Shift+Enter 줄바꿈.
+ * 답 아래에 「이번에 남긴 기록」 칩(기록, 고친 파일, 돌린 명령), 도는 대화는 실시간 활동을 펼쳐 볼 수 있다.
+ * 차례마다 모드를 고른다: 「실행」(명령, 웹 없음) / 「웹」(웹, 명령 없음). 프로젝트마다 마지막 선택을 기억한다.
+ * Enter 보내기, Shift+Enter 줄바꿈.
  */
 export function Chat({ projectId }: { readonly projectId: number }) {
   const route = useRoute();
@@ -28,12 +33,24 @@ export function Chat({ projectId }: { readonly projectId: number }) {
   const jobIds = useRef<ReadonlySet<number>>(new Set());
   const chat = useResource(`chat:${projectId}`, (signal) => api.chat.list(projectId, signal), {
     projectId,
-    jobKinds: ['CHAT'],
+    jobKinds: CHAT_KINDS,
     // 대화가 남긴 기록이 생기면 칩 수를 다시 센다
     match: (m) => m.type === 'record' && m.jobId !== null && jobIds.current.has(m.jobId),
   });
   const turns = chat.data ?? [];
   jobIds.current = new Set(turns.map((t) => t.jobId));
+  // 「실행」을 못 쓰는 이유(Windows, Linux 에 bubblewrap·socat 없음). 고르기 칸 위에 글로 보이고 단추가 그 글을 가리킨다
+  const runBlockedReason = useApp((s) => s.system?.chatRunBlocked ?? null);
+  const runBlocked = runBlockedReason !== null;
+  const runNoteId = `chat-run-off-${projectId}`;
+  const modeKey = `${KEYS.chatModePrefix}${projectId}`;
+  const [mode, setMode] = useState<ChatMode>(() => chatModeOf(readText(modeKey), runBlocked));
+  // 프로젝트를 바꾸거나 이 PC 정보(「실행」을 못 쓰는지)가 늦게 오면 다시 읽는다
+  useEffect(() => setMode(chatModeOf(readText(modeKey), runBlocked)), [modeKey, runBlocked]);
+  const pickMode = (m: ChatMode) => {
+    setMode(m);
+    writeText(modeKey, m);
+  };
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [resetAfter, setResetAfter] = useState<number | null>(null);
@@ -79,7 +96,7 @@ export function Chat({ projectId }: { readonly projectId: number }) {
     }
     setSending(true);
     try {
-      const turn = await api.chat.send(projectId, msg);
+      const turn = await api.chat.send(projectId, msg, mode);
       chat.mutate((d) => [...d, turn]);
       setText('');
       void app.loadActive();
@@ -114,7 +131,9 @@ export function Chat({ projectId }: { readonly projectId: number }) {
     <div className="wrap chat">
       <div className="screen-h">
         <h1>대화</h1>
-        <span className="hint">연구 폴더와 기록을 아는 Claude 와 이야기합니다. 발견·할 일·실험 계획은 기록으로 남깁니다.</span>
+        <span className="hint">
+          연구 폴더와 기록을 아는 Claude 와 이야기합니다. 「실행」은 명령을 돌리고(웹 없음), 「웹」은 웹을 찾습니다(명령 없음).
+        </span>
         <span className="sp" />
         <button type="button" className="btn sm" onClick={() => void reset()} disabled={turns.length === 0} title="다음 글부터 앞 대화의 맥락 없이 새로 시작합니다">
           <Plus size={13} /> 새 대화
@@ -149,7 +168,7 @@ export function Chat({ projectId }: { readonly projectId: number }) {
           turns.map((t, i) => (
             <div key={t.jobId}>
               {dividers[i] ? <NewChatDivider /> : null}
-              <Turn t={t} highlight={focusJob === t.jobId} />
+              <Turn t={t} projectId={projectId} highlight={focusJob === t.jobId} />
             </div>
           ))
         )}
@@ -157,24 +176,54 @@ export function Chat({ projectId }: { readonly projectId: number }) {
         <div ref={bottom} className="turns-end" />
       </div>
 
+      {/* 아래에 붙는 입력 칸. 「실행」을 못 쓰면 그 이유를 칸 위에 글로 둔다(붙은 채 흐르는 글에 가리지 않게 같은 칸 안) */}
       <div className="composer">
-        <label className="sr-only" htmlFor={`chat-in-${projectId}`}>
-          메시지
-        </label>
-        <textarea
-          id={`chat-in-${projectId}`}
-          ref={input}
-          className="in"
-          rows={Math.min(8, Math.max(2, text.split('\n').length))}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={onKey}
-          disabled={missing}
-          placeholder={missing ? '프로젝트 폴더가 없어 대화할 수 없습니다' : '메시지(Enter 보내기, Shift+Enter 줄바꿈)'}
-        />
-        <button type="button" className="btn primary send" onClick={() => void send()} disabled={missing || sending || text.trim() === ''} aria-label="보내기">
-          {sending ? <span className="spin" aria-hidden="true" /> : <Send />}
-        </button>
+        {runBlockedReason === null ? null : (
+          <p id={runNoteId} className="hint chat-run-note">
+            {runBlockedReason}
+          </p>
+        )}
+        <div className="composer-row">
+          <div className="seg sm chat-mode" role="group" aria-label="이번 차례의 모드">
+            {CHAT_MODES.map((m) => {
+              const off = m === 'RUN' && runBlocked;
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={mode === m}
+                  disabled={off}
+                  onClick={() => pickMode(m)}
+                  title={off ? undefined : MODE_HINTS[m]}
+                  aria-describedby={off ? runNoteId : undefined}
+                >
+                  {MODE_LABELS[m]}
+                </button>
+              );
+            })}
+          </div>
+          <label className="sr-only" htmlFor={`chat-in-${projectId}`}>
+            메시지
+          </label>
+          <textarea
+            id={`chat-in-${projectId}`}
+            ref={input}
+            className="in"
+            rows={Math.min(8, Math.max(2, text.split('\n').length))}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={onKey}
+            disabled={missing}
+            placeholder={
+              missing
+                ? '프로젝트 폴더가 없어 대화할 수 없습니다'
+                : `${mode === 'RUN' ? '명령도 돌립니다(웹 없음)' : '웹을 찾습니다(명령 없음)'} · Enter 보내기`
+            }
+          />
+          <button type="button" className="btn primary send" onClick={() => void send()} disabled={missing || sending || text.trim() === ''} aria-label="보내기">
+            {sending ? <span className="spin" aria-hidden="true" /> : <Send />}
+          </button>
+        </div>
       </div>
     </div>
   );

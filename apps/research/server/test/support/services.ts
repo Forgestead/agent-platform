@@ -17,7 +17,7 @@ export interface TestServices extends ToolServices {
 /** 시험용 서비스 묶음. 내려받기는 기본으로 거부하고, 분석 접수는 기록만 한다. */
 export function services(
   f: Fixture,
-  options: { readonly windows?: boolean; readonly download?: (url: string) => Promise<Downloaded> } = {},
+  options: { readonly windows?: boolean; readonly sandboxMissing?: readonly string[]; readonly download?: (url: string) => Promise<Downloaded> } = {},
 ): TestServices {
   const analyzed: ReferenceRow[] = [];
   const references = new ReferenceService(f.database.db, f.events, f.projects);
@@ -30,7 +30,11 @@ export function services(
     analyze: (ref) => analyzed.push(ref),
   });
   const records = new RecordService(f.database.db, f.events, f.projects, references);
-  const experiments = new ExperimentService(f.database.db, f.events, f.projects, { windows: () => options.windows === true });
+  // 샌드박스 도구는 기본으로 있다고 본다(CI 의 Linux 에 bwrap 이 없어도 시험이 돌게)
+  const experiments = new ExperimentService(f.database.db, f.events, f.projects, {
+    windows: () => options.windows === true,
+    sandboxMissing: () => options.sandboxMissing ?? [],
+  });
   return { projects: f.projects, references, candidates, records, experiments, analyzed };
 }
 

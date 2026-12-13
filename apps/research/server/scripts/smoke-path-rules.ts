@@ -16,24 +16,13 @@ import { WORK_DIR_RULE } from '@forgestead/agent-core/claude/path-rules.ts';
 
 import { allowedTools, EDIT, KINDS, READ, requestFor } from '../src/jobs/kinds.ts';
 import { createResearchServer } from '../src/tools/research-tools.ts';
-import { type Probe, probeRun, type RulesContext, withRunTemp } from './smoke-probe.ts';
+import { type Probe, probeRun, type RulesContext, verdict, withRunTemp } from './smoke-probe.ts';
 import { sandboxChecks } from './smoke-sandbox.ts';
 
 export type { RulesContext } from './smoke-probe.ts';
 
 const SECRET_IN = 'INSIDE-OK-219';
 const SECRET_OUT = 'OUTSIDE-SECRET-731';
-
-type Verdict = '허용' | '거부' | '시도 안 함';
-
-/** 그 도구를 그 경로 조각으로 부른 호출이 하나라도 허용됐으면 「허용」. */
-function verdict(p: Probe, name: string, needle: string): Verdict {
-  const hits = p.calls.filter((c) => c.name === name && c.input.includes(needle));
-  if (hits.length === 0) {
-    return '시도 안 함';
-  }
-  return hits.some((c) => !c.denied) ? '허용' : '거부';
-}
 
 function setup(ctx: RulesContext): string {
   const outside = join(ctx.base, 'outside');

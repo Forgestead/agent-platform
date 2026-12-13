@@ -22,6 +22,7 @@ export function projectRoutes(app: Hono, s: AppServices, options: HttpOptions): 
       version: options.version,
       os: isWindows() ? 'windows' : process.platform,
       expRunBlocked: s.experiments.runBlockedReason(),
+      chatRunBlocked: s.experiments.chatRunBlockedReason(),
       model: options.model,
     }),
   );
@@ -44,6 +45,9 @@ export function projectRoutes(app: Hono, s: AppServices, options: HttpOptions): 
     }
     if (body.allowedDomains !== undefined) {
       s.projects.setAllowedDomains(id, texts(body, 'allowedDomains'));
+    }
+    if (body.shellReadPaths !== undefined) {
+      s.projects.setShellReadPaths(id, texts(body, 'shellReadPaths'));
     }
     return c.json(s.projects.view(s.projects.get(id)));
   });

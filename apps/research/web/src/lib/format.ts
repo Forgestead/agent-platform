@@ -152,3 +152,13 @@ export function looksAbsolute(path: string): boolean {
 export function looksDomain(s: string): boolean {
   return /^(\*\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(s.trim().toLowerCase());
 }
+
+/** 주소의 호스트(포트 포함, 소문자). 주소 꼴이 아니면 null. 후보 카드가 「추가」 때 서버가 받아 올 곳을 보인다. */
+export function urlHost(url: string): string | null {
+  try {
+    const host = new URL(url).host;
+    return host === '' ? null : host.toLowerCase();
+  } catch {
+    return null;
+  }
+}

@@ -3,9 +3,11 @@ import type { Migration } from '@forgestead/agent-core/db/migrate.ts';
 
 import m0 from './0000_init.sql' with { type: 'text' };
 import m1 from './0001_chat_epoch.sql' with { type: 'text' };
+import m2 from './0002_shell_read_paths.sql' with { type: 'text' };
 
 /** 적용 순서대로. 이미 배포한 항목은 고치거나 지우지 않는다. */
 export const MIGRATIONS: readonly Migration[] = [
   { tag: '0000_init', sql: m0 },
   { tag: '0001_chat_epoch', sql: m1 },
+  { tag: '0002_shell_read_paths', sql: m2 },
 ];
