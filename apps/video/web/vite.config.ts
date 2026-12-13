@@ -9,9 +9,9 @@ import { parseScreen } from '../server/src/api/screens.ts';
  * 화면 앱 빌드. 결과는 서버의 정적 파일 폴더 아래(`server/static/app`)에 놓인다 — 서버가 화면 주소(`/`, `/projects/<id>/<화면>`)에
  * 그 `index.html` 을 내준다. git 에는 올리지 않는다.
  *
- * 개발 서버(`bun run dev`, http://127.0.0.1:5173/): 화면 주소는 이 앱, 그 밖(API)은 실행 중인 서버
+ * 개발 서버(`bun run dev`, http://127.0.0.1:5190/): 화면 주소는 이 앱, 그 밖(API)은 실행 중인 서버
  * (`VIDEO_AGENT_URL`, 기본 http://127.0.0.1:8790)로 넘긴다. 화면에서 상태를 바꾸는 요청(POST)을 보내려면
- * 서버의 `.env` 에 `ACCESS_ALLOWED_ORIGINS=http://127.0.0.1:5173` 을 넣는다.
+ * 서버의 `.env` 에 `ACCESS_ALLOWED_ORIGINS=http://127.0.0.1:5190` 을 넣는다.
  */
 const SERVER_DIR = fileURLToPath(new URL('../server', import.meta.url));
 const BACKEND = process.env.VIDEO_AGENT_URL ?? 'http://127.0.0.1:8790';
@@ -47,7 +47,8 @@ export default defineConfig({
   },
   server: {
     host: '127.0.0.1',
-    port: 5173,
+    // 제품마다 다른 포트(영상 5190)라 여러 제품의 화면 개발 서버를 함께 띄울 수 있다
+    port: 5190,
     strictPort: true,
     fs: { allow: [fileURLToPath(new URL('..', import.meta.url))] },
     proxy: { '^/(?!app/)': { target: BACKEND, ws: false } },

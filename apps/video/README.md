@@ -127,7 +127,7 @@ cd server && bun run demo      # 임시 홈, Claude 자리는 가짜(끝나면 �
 | `VIDEO_AGENT_EFFORT` | 기본 | 생각 수준. 예: `low`, `medium`, `high` |
 | `CLAUDE_EXE_COMMAND` | 자동 | Claude Code 실행 파일 |
 | `VIDEO_AGENT_PORT` | 8790 | 화면 포트 |
-| `ACCESS_ALLOWED_ORIGINS` | 없음 | 루프백 밖에서 상태 변경을 허용할 Origin(쉼표). 화면 개발 서버는 `http://127.0.0.1:5173` |
+| `ACCESS_ALLOWED_ORIGINS` | 없음 | 루프백 밖에서 상태 변경을 허용할 Origin(쉼표). 화면 개발 서버는 `http://127.0.0.1:5190` |
 | `ACCESS_ALLOWED_HOSTS` | 없음 | 화면과 API 를 받아 줄 추가 호스트 이름 |
 
 - 0.1.0 에서 옮길 때: `server/.env`(와 OS 환경변수)의 `VIDEO_PORT`, `VIDEO_MODEL`, `VIDEO_EFFORT` 를 각각
@@ -142,8 +142,8 @@ cd web && bun run typecheck && bun run test && bun run build   # 화면 앱
 cd server && bun run video:smoke                 # 실제 Claude(haiku)로 자료 분석과 기획 1판 확인(토큰을 쓴다)
 ```
 
-- 화면 개발 서버: `cd web && bun run dev` (http://127.0.0.1:5173/, API 는 8790 으로 넘깁니다).
-  `server/.env` 에 `ACCESS_ALLOWED_ORIGINS=http://127.0.0.1:5173` 을 넣고 서버를 다시 시작합니다.
+- 화면 개발 서버: `cd web && bun run dev` (http://127.0.0.1:5190/, API 는 8790 으로 넘깁니다).
+  `server/.env` 에 `ACCESS_ALLOWED_ORIGINS=http://127.0.0.1:5190` 을 넣고 서버를 다시 시작합니다.
 - DB 스키마를 바꾸면 `cd server && bun run db:generate` 로 마이그레이션을 만듭니다.
 - CI(`.github/workflows/ci.yml`, Ubuntu)는 서버 타입 검사와 시험, 화면 타입 검사와 시험, 빌드를 돌립니다.
 - 작업 규칙은 `CLAUDE.md` 에 있습니다.
