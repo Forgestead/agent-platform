@@ -90,14 +90,14 @@ test('9종을 접수하면 표의 요청(작업 폴더, 허용 목록, 권한, �
   expect(web).toContain('.envrc, .git/, .venv/bin/)도 고칠 수 없다');
   const run = rig.requests[5]?.appendSystemPrompt ?? '';
   expect(run).toContain('「실행」 모드');
-  expect(run).toContain('(.git/hooks, .git/config, 서브모듈과 작업 트리의 git 설정, .claude/, .vscode/, .idea/, .envrc)도 고칠 수 없다');
+  expect(run).toContain('(.git/hooks, .git/config, 서브모듈과 작업 트리의 git 폴더(.git/modules, .git/worktrees), .claude/, .vscode/, .idea/, .envrc)도 고칠 수 없다');
   expect(run).toContain('셸(Bash)로 명령을 돌릴 수 있다');
   expect(run).toContain('웹 검색, 웹 읽기, 후보 논문 기록(add_candidate)이 없다');
   expect(run).toContain('propose_experiment 로 실험을 제안한다');
   // 샌드박스 셸의 pip 는 인증서 오류면 certifi 로 다시(env 로 주면 옛 pip 가 멈춘다)
   expect(run).toContain(PIP_CERT_HINT);
   expect(web).not.toContain(PIP_CERT_HINT);
-  expect(run).toContain('git init 과 .git 의 config, hooks 고치기는 샌드박스가 막는다');
+  expect(run).toContain('git init, 서브모듈 추가와 갱신, 작업 트리 추가, .git 의');
   // 두 모드가 프로젝트 대화 세션 하나를 이어 쓴다
   expect(rig.requests[4]?.prompt).toBe('요약해 줘');
   expect(rig.requests[5]?.prompt).toBe('pytest 돌려 줘');
