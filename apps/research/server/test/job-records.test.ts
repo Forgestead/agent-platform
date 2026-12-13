@@ -32,6 +32,15 @@ test('고친 파일: 성공한 Edit, Write 의 경로를 폴더 기준 상대 �
   expect(editedFiles(events, ROOT)).toEqual(['notes/idea.md', 'src/model.py', 'draft/paper.tex', 'RESEARCH.md']);
 });
 
+test('고친 파일: 이름이 .. 로 시작하는 폴더 안 파일(..notes/x.md)은 밖이 아니다', () => {
+  const events = [
+    tool('d1', 'Write', { file_path: `${ROOT}/..notes/x.md`, content: '' }),
+    tool('d2', 'Write', { file_path: `${ROOT}/...md`, content: '' }),
+    tool('d3', 'Write', { file_path: `${ROOT}/..`, content: '' }),
+  ];
+  expect(editedFiles(events, ROOT)).toEqual(['..notes/x.md', '...md']);
+});
+
 test('고친 파일: 거부되거나 실패한 편집(⚠ 결과), 폴더 밖, 경로를 모르는 것, 깨진 상세는 뺀다', () => {
   const events = [
     tool('a', 'Edit', { file_path: `${ROOT}/references/paper.pdf`, old_string: 'x', new_string: 'y' }),

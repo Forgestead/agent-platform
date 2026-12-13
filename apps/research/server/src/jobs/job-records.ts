@@ -36,7 +36,7 @@ export function editedFiles(events: readonly JobEventRow[], root: string): strin
       continue;
     }
     const rel = relative(root, isAbsolute(call.filePath) ? call.filePath : `${root}${sep}${call.filePath}`);
-    if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) {
+    if (rel === '' || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
       continue;
     }
     const path = rel.split(sep).join('/');

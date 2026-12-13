@@ -62,6 +62,24 @@ test('대화: 보내기, 목록(오래된 것부터), 답, 이번에 남긴 기�
   expect(turns[1]?.commands).toEqual([]);
 });
 
+test('긴 「실행」 차례: 이벤트가 2000개를 넘어도 뒤쪽 명령과 고친 파일이 빠지지 않는다(나눠 읽는다)', async () => {
+  const p = await rig.project();
+  rig.respond((req) => {
+    for (let i = 0; i < 2100; i++) {
+      req.onActivity?.('TEXT', `진행 ${i}`, null);
+    }
+    req.onActivity?.('TOOL', 'Bash pytest -q', JSON.stringify({ toolUseId: 'late', name: 'Bash', input: { command: 'pytest -q' } }), { toolUseId: 'late' });
+    req.onActivity?.('TOOL_RESULT', '↳ ok', 'ok\n', { toolUseId: 'late' });
+    req.onActivity?.('TOOL', 'Write late.md', JSON.stringify({ toolUseId: 'w', name: 'Write', input: { file_path: 'late.md', content: '' } }), { toolUseId: 'w' });
+    return { text: '끝', sessionId: 'S1' };
+  });
+  await rig.json('POST', `/api/projects/${p.id}/chat`, { message: '오래 돌려 줘' }, 202);
+  await rig.idle();
+  const [turn] = await rig.json<ChatTurn[]>('GET', `/api/projects/${p.id}/chat`);
+  expect(turn?.commands).toEqual([{ command: 'pytest -q', ok: true, exitCode: 0 }]);
+  expect(turn?.files).toEqual(['late.md']);
+});
+
 test('대화 모드: 기본은 「실행」(CHAT_RUN), WEB 은 「웹」(CHAT), 두 모드가 한 목록과 한 세션, 모르는 모드는 400', async () => {
   const p = await rig.project();
   rig.respond((req) => ({ text: req.prompt, sessionId: req.resumeSessionId ?? 'S1' }));

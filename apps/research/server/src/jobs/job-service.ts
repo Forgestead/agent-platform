@@ -31,10 +31,9 @@ const MAX_TITLE = 80;
 export const NO_ANALYSIS = '분석 기록(save_paper_analysis) 없이 끝났습니다. 다시 분석해 보세요.';
 export const NO_RESULT = '결과 기록(record_experiment_result) 없이 끝났습니다.';
 
-/**
- * Claude 작업 접수와 조회. core 작업 줄(동시 1)에 8종 처리기를 붙이고, 끝난 작업에 맞춰 기록 상태를 맞춘다.
- * scope 는 프로젝트 id(글).
- */
+/** core 작업 줄이 이벤트를 한 번에 주는 최대 개수(`JobStore.events`). 그보다 많으면 나눠 읽는다. */
+const EVENT_PAGE = 2000;
+
 /** 대화 한 번이 남긴 것(「이번에 남긴 기록」의 칩). */
 export interface ChatOutcome {
   readonly records: Record<string, number>;
@@ -42,6 +41,10 @@ export interface ChatOutcome {
   readonly commands: ChatCommand[];
 }
 
+/**
+ * Claude 작업 접수와 조회. core 작업 줄(동시 1)에 작업 9종(`JOB_KINDS`)의 처리기를 붙이고, 끝난 작업에 맞춰 기록 상태를
+ * 맞춘다. scope 는 프로젝트 id(글).
+ */
 export class JobService {
   readonly store: JobStore;
   readonly events: JobEvents;
@@ -212,7 +215,22 @@ export class JobService {
 
   /** 그 작업이 남긴 기록 수(도구 이름 -> 성공한 호출 수). 대화의 「이번에 남긴 기록」 칩. */
   records(jobId: number): Record<string, number> {
-    return recordCounts(this.store.events(jobId, { limit: 2000 }));
+    return recordCounts(this.allEvents(jobId));
+  }
+
+  /**
+   * 그 작업의 이벤트 전부(오래된 것부터). core 는 한 번에 {@link EVENT_PAGE}개까지 주므로 나눠 읽는다 — 긴 「실행」 차례나
+   * 실험 실행에서 뒤쪽 명령, 고친 파일, 기록이 빠지지 않게.
+   */
+  allEvents(jobId: number): JobEventRow[] {
+    const out: JobEventRow[] = [];
+    for (;;) {
+      const page = this.store.events(jobId, { afterId: out.at(-1)?.id ?? 0, limit: EVENT_PAGE });
+      out.push(...page);
+      if (page.length < EVENT_PAGE) {
+        return out;
+      }
+    }
   }
 
   /**
@@ -220,7 +238,7 @@ export class JobService {
    * 기록」.
    */
   outcome(jobId: number, root: string): ChatOutcome {
-    const events = this.store.events(jobId, { limit: 2000 });
+    const events = this.allEvents(jobId);
     const commands = commandTimeline(events).map((c) => ({ command: c.command, ok: c.ok, exitCode: c.exitCode }));
     return { records: recordCounts(events), files: editedFiles(events, root), commands };
   }

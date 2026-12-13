@@ -13,8 +13,6 @@ import { experimentDir } from '../experiment/plan-md.ts';
 import { jsonBody, text } from './body.ts';
 import { experimentView, jobView } from './views.ts';
 
-const MAX_EVENTS = 5000;
-
 /** 실험(목록, 상세, 새 실험, 승인, 피드백, 버리기)과 프로젝트 파일 내려주기, CSV 미리보기. */
 export function experimentRoutes(app: Hono, s: AppServices): void {
   app.get('/api/projects/:id/experiments', (c) => c.json(s.experiments.list(pathId(c.req.param('id'))).map(experimentView)));
@@ -31,7 +29,7 @@ export function experimentRoutes(app: Hono, s: AppServices): void {
     const runJob = exp.runJobId === null ? null : s.jobs.store.find(exp.runJobId);
     return c.json<ExperimentDetailView>({
       experiment: experimentView(exp),
-      commands: runJob === null ? [] : commandTimeline(s.jobs.store.events(runJob.id, { limit: MAX_EVENTS })),
+      commands: runJob === null ? [] : commandTimeline(s.jobs.allEvents(runJob.id)),
       files: listExperimentFiles(root, experimentDir(exp)),
       runJob: runJob === null ? null : jobView(runJob),
       runBlocked: s.experiments.runBlockedReason(),
