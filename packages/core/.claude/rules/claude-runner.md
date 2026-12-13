@@ -97,8 +97,15 @@ SDK 에 `env` 를 늘 준다. 주지 않으면 `process.env` 를 통째로 넘�
   `/tmp`, `~` 는 막힌다. 임시 폴더에는 같은 PC 의 다른 Claude Code 세션 파일이 있어 셸이 읽고 덮어쓸 수 있다.
   그 폴더를 `filesystem.denyWrite` 로 막지 않는다. 명령마다 쓰는 cwd 추적 파일까지 막혀 모든 Bash 가 exit 1 로 끝난다.
   실행마다 짧은 전용 폴더(`mkdtemp('/tmp/<접두어>-')`)를 `extraEnv` 의 `CLAUDE_CODE_TMPDIR` 로 주고 finally 에서 지운다.
-  공용 폴더는 denyRead 에 넣는다(`/tmp/claude-<uid>`, `/private/tmp/claude-<uid>`). 쓰기·읽기가 막히고 명령은 exit 0 이다.
+  공용 폴더는 denyRead 에 넣는다(`/tmp/claude-<uid>`, `/private/tmp/claude-<uid>`). 쓰기와 읽기가 막히고 명령은 exit 0 이다.
   셸 `$TMPDIR` 은 `<그 폴더>/claude-<uid>`. macOS, Claude Code 2.1.346, research-agent 0.2.0 smoke 실측, Linux 는 재지 않았다.
+- SDK 옵션 `disallowedTools` 의 `Edit(...)` 금지는 샌드박스 `denyWrite` 로 합쳐지지 않는다. 권한 층이 경로를 뽑는 셸 명령
+  (리다이렉트, `mv`, `rm`)만 막히고 python `open()`, `os.rename`, `tar -x -C` 는 썼다. 셸이 못 쓰게 하려면
+  `sandbox.filesystem.denyWrite` 에 절대 경로로 직접 넣는다. 넣은 뒤 셋 다 막혔다(`PermissionError`, `tar` 는 「Operation not permitted」).
+- macOS 샌드박스는 셸이 trustd 에 닿지 못하게 막아 pip 24.2 이상이 인증서 오류(`OSStatus -26276`)로 실패한다.
+  명령에 `--use-deprecated=legacy-certs` 를 붙인다. 환경 변수 `PIP_USE_DEPRECATED` 로 주면 24.2 미만 pip 가 exit 3 이다.
+- 셸의 `git init` 은 막힌다(「.git: Operation not permitted」, Claude Code 가 스스로 막는 자리). 저장소는 사람이 만든다.
+- 위 셋은 macOS, Claude Code 2.1.346, research-agent 0.3.0 smoke 실측이다.
 
 ## 실패의 모양
 
@@ -184,16 +191,3 @@ SDK 에 `env` 를 늘 준다. 주지 않으면 `process.env` 를 통째로 넘�
 - TOOL_RESULT 의 짝은 `detail` 이 아니라 `meta.toolUseId` 로 넘긴다.
   출력 본문을 JSON 으로 감싸면 본문 자르기(앞과 끝 남기기)에서 깨진다.
   작업 줄은 이것을 `job_event.tool_use_id` 에 남긴다.
-
-## 가짜 SDK
-
-제품 시험은 `src/testing/fake-claude.ts` 를 쓴다. 이 파일은 공개 API 다.
-
-- `fakeClaude(scripts)` 의 `deps` 를 `runClaude` 에 넘긴다. 실행기가 SDK 에 넘긴 옵션은 `calls[i].options` 에 있다.
-- `useTool`, `callsTools` 는 앱 안 MCP 서버의 처리기를 MCP 클라이언트로 실제로 부른다.
-  권한 판단(`deniedReason`)과 입력 검사를 거친다.
-- 실행기를 함수로 받는 서비스는 `fakeRunner` 를 쓴다. 빈 세션 id, 모델은 실행기처럼 없는 것으로 본다.
-  도구 호출은 `RunStream` 을 거쳐 실행기와 같은 활동을 내고(성공한 맞춤 도구는 TOOL 만), 기본 금지를 더해 거부를 판단한다.
-- `call.spawn(pid)` 는 그 호출에만 적용된다. 없으면 다음 번호, 숫자면 그 pid, `null` 이면 pid 없음이다.
-- 가짜 SDK 는 이 파일 하나다. 시험 쪽(`test/support/`)에 따로 두지 않는다.
-- 스트림 메시지는 `src/testing/messages.ts` 로 만든다.
