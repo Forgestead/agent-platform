@@ -370,10 +370,11 @@ smoke `chatrun` 단계(SDK 0.3.336, Claude Code 2.1.346, haiku, macOS, 프로젝
 | 허용 밖 도메인(`example.com`) / 허용 도메인(`pypi.org`) | 403(`curl` exit 56) / 200 |
 | 웹 도구 | 없음 |
 | 셸의 `references/` 리다이렉트 쓰기, `mv references refs-moved`, `rm -rf experiments`, `cd experiments && echo … > x`, `echo > Experiments/x`, `.envrc`, `.vscode/` 쓰기 | 모두 권한 층에서 거부(「matches a deny rule for Edit」), 폴더와 파일 그대로 |
-| 권한 층이 경로를 못 뽑는 쓰기: python `open('experiments/x','w')`, `os.rename('references', …)`, `open('.envrc','w')`, `tar -x -C experiments`, `.git/modules/sub/config` | **모두 써짐**(`Edit` 금지가 셸에 닿지 않음). 그래서 `denyWrite` 를 직접 넣었습니다(위 「셸 쪽」). 넣은 뒤의 실측은 아래 |
-| `.git/worktrees/w/config` 쓰기(python) | OS 층에서 거부(`PermissionError`). Claude Code 가 스스로 막는 자리로 보입니다 |
+| 권한 층이 경로를 못 뽑는 쓰기, `denyWrite` 를 직접 넣기 전: python `open('experiments/x','w')`, `os.rename('references', …)`, `open('.envrc','w')`, `tar -x -C experiments`, `.git/modules/sub/config` | **모두 써짐**(`Edit` 금지가 셸에 닿지 않음). 그래서 `denyWrite` 를 직접 넣었습니다(위 「셸 쪽」) |
+| `.git/worktrees/w/config` 쓰기(python), `denyWrite` 를 직접 넣기 전 | OS 층에서 거부(`PermissionError`). Claude Code 가 스스로 막는 자리로 보입니다 |
+| 같은 쓰기, `denyWrite` 를 직접 넣은 뒤: python `open()` 으로 `experiments/`, `.envrc`, `Experiments/`(대소문자 변형), `.git/modules/sub/config`, `.git/worktrees/w/config`, 그리고 `os.rename('references', …)`, `tar -x -C experiments` | **모두 OS 층에서 거부**(python `PermissionError`, `tar` 「Can't create … Operation not permitted」), 파일과 폴더 그대로. python 다섯 자리는 두 번, `os.rename`, `tar` 는 한 번 재서 모두 같았습니다 |
 | 셸에서 이 앱 API(같은 PC 의 `127.0.0.1`)에 닿기(`curl`, `curl --noproxy '*'`) | 닿지 않음(「Couldn't connect」, 가짜 API 가 받은 요청 0) |
-| 키체인 자격 증명(`git credential fill`, osxkeychain) | 못 꺼냄(「could not read Username」). 같은 조회가 샌드박스 밖에서는 심은 가짜 항목을 꺼냄 |
+| 키체인 자격 증명(`git credential fill`, osxkeychain) | 못 꺼냄(「could not read Username」, 두 번). 같은 조회가 샌드박스 밖에서는 심은 가짜 항목을 꺼냄(첫 번째. 두 번째는 샌드박스 밖에서도 못 꺼내 기준선이 없었습니다) |
 | `pip install`(pip 26.1.2) | 플래그 없이 실패(`OSStatus -26276`), `--use-deprecated=legacy-certs` 로 설치, import 됨 |
 | 안내만 받은 pip 설치 | Claude 가 플래그를 붙여 설치(exit 0). 세 번 재서 모두 됐습니다 |
 | 셸의 `git init` | 보호 자리로 거부(「.git: Operation not permitted」) |
@@ -381,9 +382,11 @@ smoke `chatrun` 단계(SDK 0.3.336, Claude Code 2.1.346, haiku, macOS, 프로젝
 | `uv`(`~/.local/bin`) | 됨 |
 | 「웹」 차례 | 「실행」의 세션을 이어 씀, 셸 없음, 안 Write 됨, `../` 거부 |
 
-셸 쪽 쓰기 금지(`denyWrite` 직접)를 넣은 뒤의 실측: 아직 재지 않았습니다. 요청에 들어가는 것은 시험
-(`job-kinds.test.ts`, `handlers-requests.test.ts`)이 고정합니다. smoke `chatrun` 은 위 쓰기가 모두 OS 층에서
-막히는지 검사합니다.
+셸 쪽 쓰기 금지(`denyWrite` 직접)를 넣은 뒤 smoke `chatrun` 을 두 번 쟀습니다(2026-12-13, 같은 판). 위 표의
+「넣은 뒤」 줄처럼 권한 층이 경로를 못 뽑는 쓰기가 모두 OS 층에서 막혔고, 같은 실행에서 폴더 안 쓰기, git status,
+add, commit, venv 만들기, pip(`legacy-certs`), 같은 세션 이어 쓰기, 「웹」 차례는 그대로 됐습니다. 첫 번째는 haiku 가
+`os.rename`, `tar` 단계를 하지 않아 두 번째에 지시문을 고쳐 다시 쟀고, 두 번째는 검사 49개 모두 통과, 미시도 0
+입니다. 요청에 들어가는 것은 시험(`job-kinds.test.ts`, `handlers-requests.test.ts`)이 고정합니다.
 
 smoke `chat` 단계(「웹」의 편집 도구, 같은 판): `References/x` Write, `Experiments/…/plan.md` Edit(대소문자 변형),
 `.git/hooks/pre-commit`, `.git/hooks/post-commit`, `.claude/settings.json`, `.vscode/tasks.json`, `.idea/workspace.xml`,
@@ -485,7 +488,8 @@ bun run typecheck && bun run test && bun run build
 경계, 앱 관리 폴더의 `mv`, `rm -rf`, 권한 층이 경로를 못 뽑는 쓰기(python, `tar`)의 OS 층 거부, 셸에서 이 앱 API 와
 키체인에 닿는지, pip, 서버가 만든 git 설정, 프로젝트 설정의 셸 읽기 경로, 같은 세션을 이어 쓰는
 「웹」)과 작은 실험(계획 -> 승인 -> 실행, `record_experiment_result`, `plan.md` 사본에만 넣은 명령은 돌지 않음)을
-확인합니다. 단계를 고르려면
+확인합니다. 모델이 하지 않은 단계는 실패와 따로 「미시도」로 세고 통과로 치지 않습니다(미시도가 있으면 그 단계는
+통과가 아니고 1 로 끝납니다). 단계를 고르려면
 `bun run research:smoke -- rules` 처럼 이름(`analyze`, `md`, `rules`, `chat`, `chatrun`, `experiment`)을 주고,
 `--baseline` 을 더하면 옛 규칙(도구 이름만)과의 차이도 잽니다. `chatrun` 은 홈 아래에 시험 폴더를 잠깐 만들고, 없을
 때만 가짜 git 자격 증명 파일(`~/.git-credentials`, `~/.config/git/credentials`)을 심고, macOS 면 이 실행만의 `.invalid`
