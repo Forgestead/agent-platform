@@ -6,6 +6,7 @@ import type { Listener } from '@forgestead/agent-core/claude/types.ts';
 import type { JobKind } from '../api/research.ts';
 import { RESEARCH_MD } from '../project/research-md.ts';
 import { RESEARCH_SERVER, type ResearchToolName, toolId } from '../tools/research-tools.ts';
+import { CLAUDE_TMPDIR_ENV } from './run-temp.ts';
 
 /**
  * 작업 종류 표(설계 5.3). 이 표가 실행기에 넘기는 도구, 권한, 상한, 세션 규칙의 유일한 자리다.
@@ -106,7 +107,8 @@ export function disallowedTools(spec: KindSpec): string[] {
  * 셸이 `~/.ssh` 같은 것을 프로젝트 폴더로 복사하면 다른 작업(대화, 검색)이 `Read(./**)` 로 읽고 웹 도구로 내보낼 수 있다.
  *
  * core 의 `SECRET_READS`(권한 규칙 `Read(~/.ssh/**)`)와 같은 자리에 `~/.gnupg`, `~/.pypirc` 를 더한다. 경로 꼴은 샌드박스
- * 것이다: `~/` 는 홈 기준, `/` 는 절대 경로(권한 규칙의 `//`, `/` 와 다르다). 쓰기 범위는 바꾸지 않는다(기본: 작업 폴더).
+ * 것이다: `~/` 는 홈 기준, `/` 는 절대 경로(권한 규칙의 `//`, `/` 와 다르다). 쓰기 범위는 작업 폴더와 그 실행만의 임시
+ * 폴더다(`run-temp.ts`, `tempDir`).
  */
 export const SANDBOX_DENY_READ: readonly string[] = [...new Set([...SECRET_READS.flatMap(sandboxPathOf), '~/.gnupg', '~/.pypirc'])];
 
@@ -127,6 +129,8 @@ export interface RequestArgs {
   readonly effort?: string | null;
   /** `EXP_RUN` 샌드박스의 허용 도메인. */
   readonly allowedDomains: readonly string[];
+  /** 샌드박스 실행에만 쓰는 임시 폴더(`run-temp.ts`). 주면 `CLAUDE_CODE_TMPDIR` 로 넘긴다. 샌드박스 없는 작업은 무시. */
+  readonly tempDir?: string | null;
   readonly signal?: AbortSignal;
   readonly onActivity?: Listener;
 }
@@ -157,6 +161,7 @@ export function requestFor(kind: JobKind, args: RequestArgs): ClaudeRunRequest {
       : null,
     timeoutMs: s.timeoutMs,
     idleTimeoutMs: IDLE_TIMEOUT_MS,
+    ...(s.sandbox && args.tempDir != null ? { extraEnv: { [CLAUDE_TMPDIR_ENV]: args.tempDir } } : {}),
     ...(args.signal === undefined ? {} : { signal: args.signal }),
     ...(args.onActivity === undefined ? {} : { onActivity: args.onActivity }),
   };

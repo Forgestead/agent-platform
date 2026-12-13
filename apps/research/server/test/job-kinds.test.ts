@@ -24,6 +24,24 @@ function request(kind: (typeof JOB_KINDS)[number], effort?: string | null) {
   });
 }
 
+test('샌드박스 실행(EXP_RUN)만 받은 임시 폴더를 CLAUDE_CODE_TMPDIR 로 넘긴다(공용 /tmp/claude-<uid> 대신)', () => {
+  const withTemp = (kind: (typeof JOB_KINDS)[number]) =>
+    requestFor(kind, {
+      cwd: '/work/study',
+      prompt: 'p',
+      appendSystemPrompt: '',
+      server: createSdkMcpServer({ name: 'research', tools: [] }),
+      resumeSessionId: null,
+      model: null,
+      allowedDomains: [],
+      tempDir: '/tmp/ra-abc123',
+    });
+  for (const kind of JOB_KINDS) {
+    expect(withTemp(kind).extraEnv, kind).toEqual(kind === 'EXP_RUN' ? { CLAUDE_CODE_TMPDIR: '/tmp/ra-abc123' } : undefined);
+    expect(request(kind).extraEnv, kind).toBeUndefined();
+  }
+});
+
 test('생각 수준(RESEARCH_AGENT_EFFORT)은 모든 작업 요청에 그대로 실린다. 없으면 null(Claude Code 기본)', () => {
   for (const kind of JOB_KINDS) {
     expect(request(kind, 'high').effort, kind).toBe('high');

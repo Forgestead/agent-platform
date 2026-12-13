@@ -8,6 +8,7 @@ import { createResearchServer, type ToolContext, type ToolServices } from '../to
 import { contextPrompt } from './context-prompt.ts';
 import { KINDS, requestFor } from './kinds.ts';
 import { analyzePrompt, chatPrompt, comparePrompt, overviewPrompt, planPrompt, replanPrompt, runPrompt, searchPrompt, statusPrompt } from './prompts.ts';
+import { makeRunTempDir, removeRunTempDir } from './run-temp.ts';
 
 /** 실행기 하나(실제는 core `runClaude`, 시험은 core `fakeRunner().run`). */
 export type RunFn = (request: ClaudeRunRequest) => Promise<ClaudeRunResult>;
@@ -180,21 +181,30 @@ export class Handlers {
       todos: s.records.todos(projectId).filter((t) => !t.done),
       experiments: s.experiments.list(projectId),
     });
-    const run = await this.#deps.run(
-      requestFor(kind, {
-        cwd: project.root,
-        prompt,
-        appendSystemPrompt,
-        server,
-        resumeSessionId: session,
-        model: this.#deps.model,
-        effort: this.#deps.effort,
-        allowedDomains: project.allowedDomains ?? DEFAULT_ALLOWED_DOMAINS,
-        signal: ctx.signal,
-        onActivity: ctx.emit,
-      }),
-    );
-    ctx.noteRun(run);
-    return { text: run.text, sessionId: run.sessionId, model: run.model };
+    // 샌드박스 실행은 그 실행에만 쓰는 임시 폴더를 준다(run-temp.ts)
+    const tempDir = KINDS[kind].sandbox ? makeRunTempDir() : null;
+    try {
+      const run = await this.#deps.run(
+        requestFor(kind, {
+          cwd: project.root,
+          prompt,
+          appendSystemPrompt,
+          server,
+          resumeSessionId: session,
+          model: this.#deps.model,
+          effort: this.#deps.effort,
+          allowedDomains: project.allowedDomains ?? DEFAULT_ALLOWED_DOMAINS,
+          tempDir,
+          signal: ctx.signal,
+          onActivity: ctx.emit,
+        }),
+      );
+      ctx.noteRun(run);
+      return { text: run.text, sessionId: run.sessionId, model: run.model };
+    } finally {
+      if (tempDir !== null) {
+        removeRunTempDir(tempDir);
+      }
+    }
   }
 }

@@ -1,0 +1,27 @@
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+
+/** Claude Code 가 사용자별 임시 폴더의 부모로 읽는 환경 변수(그 아래 `claude-<uid>` 를 만든다). */
+export const CLAUDE_TMPDIR_ENV = 'CLAUDE_CODE_TMPDIR';
+
+/**
+ * 샌드박스 실행(`EXP_RUN`) 한 번에만 쓰는 임시 폴더를 만든다.
+ *
+ * 샌드박스는 작업 폴더 말고도 Claude Code 의 사용자별 임시 폴더에 쓰기를 열고 셸의 `$TMPDIR` 로 준다. 기본 자리
+ * (`/tmp/claude-<uid>`)에는 이 PC 의 다른 Claude Code 세션 파일(작업 출력, scratchpad)도 있어, 실험 셸이 그것을 덮어쓸 수
+ * 있었다(smoke `rules` 의 셸 쓰기 단계, Claude Code 2.1.346). 실행마다 이 폴더를 `CLAUDE_CODE_TMPDIR` 로 넘겨 그 자리를
+ * 옮기고, 실행이 끝나면 지운다. 그 자리를 `denyWrite` 로 막으면 Claude Code 가 명령마다 쓰는 파일도 막혀 모든 명령이
+ * 실패로 끝나서 이 방법을 쓴다. 경로가 길면 Claude Code 가 셸에 짧은 대체 `$TMPDIR` 을 주므로(문서) 짧은 `/tmp` 아래에 둔다.
+ */
+export function makeRunTempDir(base = '/tmp'): string {
+  return realpathSync(mkdtempSync(join(base, 'ra-')));
+}
+
+/** 실행이 끝난 뒤 지운다. 실패해도 작업 결과에 영향을 주지 않는다(OS 가 임시 폴더를 비운다). */
+export function removeRunTempDir(dir: string): void {
+  try {
+    rmSync(dir, { recursive: true, force: true });
+  } catch {
+    // 지우지 못해도 그대로 둔다
+  }
+}

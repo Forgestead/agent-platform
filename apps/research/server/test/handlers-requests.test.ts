@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { existsSync } from 'node:fs';
 
 import { tinyPdf } from '../scripts/tiny-pdf.ts';
 import { allowedTools, KINDS } from '../src/jobs/kinds.ts';
@@ -78,6 +79,11 @@ test('8종을 접수하면 표의 요청(작업 폴더, 허용 목록, 권한, �
   expect(rig.requests[6]?.prompt).toContain(`실험 id ${exp!.id}`);
   expect(rig.requests[6]?.prompt).toContain('experiments/001-squares/');
   expect(rig.requests[6]?.sandbox?.network?.allowedDomains).toContain('pypi.org');
+  // 실행만 그 실행의 짧은 임시 폴더를 받고, 끝나면 지운다
+  const runTemp = rig.requests[6]?.extraEnv?.CLAUDE_CODE_TMPDIR ?? '';
+  expect(runTemp).toMatch(/\/tmp\/ra-[^/]+$/);
+  expect(existsSync(runTemp)).toBe(false);
+  expect(rig.requests.filter((r) => r.extraEnv !== undefined).length).toBe(1);
   expect(rig.requests[7]?.prompt).toContain('연구 현황을 정리하라');
   // 덧붙임은 그 시점의 기록을 담는다(분석 뒤 비교 작업은 분석함으로 본다)
   expect(rig.requests[2]?.appendSystemPrompt).toContain(': 분석함');
