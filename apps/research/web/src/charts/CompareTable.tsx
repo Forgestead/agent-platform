@@ -1,8 +1,7 @@
 import { EXPERIMENT_STATUS_LABELS } from '@api/research.ts';
-import { useState } from 'react';
 
 import { metricValue, pad3 } from '../lib/format.ts';
-import { KEYS, readText, writeText } from '../lib/storage.ts';
+import { savedId, useBaseline, writeBaseline } from './baseline.ts';
 import { baselineId, type CompareExperiment, compareRows, deltaText, ownUnit } from './compare.ts';
 import { commonUnit } from './scale.ts';
 
@@ -22,8 +21,7 @@ export function CompareTable({
   readonly names: readonly string[];
   readonly onPick?: (id: number) => void;
 }) {
-  const key = `${KEYS.baselinePrefix}${projectId}`;
-  const [saved, setSaved] = useState<number | null>(() => savedId(readText(key)));
+  const saved = useBaseline(projectId);
   const base = baselineId(experiments, saved);
   const rows = compareRows(experiments, names, base);
   const baseRow = rows.find((r) => r.baseline);
@@ -39,11 +37,7 @@ export function CompareTable({
           id={`baseline-${projectId}`}
           className="in sm mp-sel"
           value={base ?? ''}
-          onChange={(e) => {
-            const id = savedId(e.target.value);
-            setSaved(id);
-            writeText(key, id === null ? null : String(id));
-          }}
+          onChange={(e) => writeBaseline(projectId, savedId(e.target.value))}
         >
           {rows.map((r) => (
             <option key={r.id} value={r.id}>
@@ -124,9 +118,4 @@ export function CompareTable({
       </div>
     </div>
   );
-}
-
-function savedId(text: string | null): number | null {
-  const v = Number(text);
-  return text !== null && Number.isSafeInteger(v) && v > 0 ? v : null;
 }
