@@ -35,8 +35,8 @@
 ## 필요한 것
 
 - [Bun](https://bun.sh) 1.3.14 (`server/.bun-version`)
-- 이 PC 에 설치되어 로그인된 [Claude Code](https://code.claude.com) (`claude` 명령). 구독 로그인이 기본이고,
-  API 키를 쓰려면 OS 환경변수 `ANTHROPIC_API_KEY` 를 둡니다.
+- 이 PC 에 설치되어 로그인된 [Claude Code](https://code.claude.com) (`claude` 명령이 PATH 에 있거나 `.env` 의
+  `CLAUDE_EXE_COMMAND`). 구독 로그인이 기본이고, API 키를 쓰려면 OS 환경변수 `ANTHROPIC_API_KEY` 를 둡니다.
 - 실험 실행은 macOS, Linux 에서만 합니다(아래 「권한과 샌드박스」). 실험이 Python 을 쓰면 `python3` 도 필요합니다.
 
 ## 실행
@@ -48,11 +48,23 @@ cd ../server && bun install && bun run dev   # http://127.0.0.1:8780/
 
 - 홈은 `bun run dev` 를 돌린 폴더(`server/`)입니다. 처음 기동하면 `.env` 틀(권한 600), `research-agent.db`,
   `logs/research-agent.log` 를 만듭니다. `.env` 는 자동으로 읽지 않고(`--no-env-file`) 앱이 직접 읽습니다.
-- 설정은 `.env.example` 과 같습니다: `RESEARCH_AGENT_PORT`(기본 8780), `RESEARCH_AGENT_MODEL`(비우면 Claude Code 기본),
-  `ACCESS_ALLOWED_ORIGINS`, `ACCESS_ALLOWED_HOSTS`. 고친 뒤 다시 시작합니다.
+- 설정은 아래 「설정」 표와 같고 `.env` 틀은 `.env.example` 과 같습니다. 고친 뒤 다시 시작합니다.
 - 서버는 `127.0.0.1` 에만 붙습니다. 다른 사이트에서 오는 상태 변경 요청과 허용하지 않은 Host 는 403 입니다.
 - 화면 개발 서버: `cd web && bun run dev`(http://127.0.0.1:5173, `/api` 는 8780 으로 넘김). 화면에서 POST 를 보내려면
   `server/.env` 에 `ACCESS_ALLOWED_ORIGINS=http://127.0.0.1:5173` 을 넣습니다.
+
+### 설정
+
+홈의 `.env` 나 OS 환경변수로 줍니다(OS 환경변수가 먼저). 비워 두면 기본값으로 돕니다.
+
+| 키                       | 기본                | 내용                                                         |
+|--------------------------|---------------------|--------------------------------------------------------------|
+| `RESEARCH_AGENT_PORT`    | `8780`              | 화면, API 포트                                               |
+| `RESEARCH_AGENT_MODEL`   | Claude Code 기본    | Claude 모델. 예: `sonnet`, `opus`, `haiku`                   |
+| `RESEARCH_AGENT_EFFORT`  | Claude Code 기본    | 생각 수준. 예: `low`, `medium`, `high`                       |
+| `CLAUDE_EXE_COMMAND`     | 자동                | Claude Code 실행 파일 경로. 비우면 PATH 와 흔한 설치 자리에서 찾음 |
+| `ACCESS_ALLOWED_ORIGINS` | 없음                | 루프백 밖에서 상태 변경 요청을 허용할 Origin(쉼표, 정확히 일치) |
+| `ACCESS_ALLOWED_HOSTS`   | 이 PC              | 화면, API 를 받아 줄 추가 호스트 이름(쉼표, 포트 제외)       |
 
 ## 연구 폴더 규칙
 

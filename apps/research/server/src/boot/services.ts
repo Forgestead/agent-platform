@@ -21,6 +21,10 @@ export interface ServiceDeps {
   /** 실행기(기본 core `runClaude`). */
   readonly run?: RunFn;
   readonly model: string | null;
+  /** 생각 수준. 없거나 null 이면 Claude Code 기본. */
+  readonly effort?: string | null;
+  /** 기본 실행기가 쓸 Claude Code 실행 파일(`CLAUDE_EXE_COMMAND`). 없거나 null 이면 core 가 찾는다. */
+  readonly executable?: string | null;
   readonly download?: (url: string) => Promise<Downloaded>;
   readonly windows?: () => boolean;
 }
@@ -43,6 +47,8 @@ export function createServices(db: ResearchDb, deps: ServiceDeps): AppServices {
   // 앞 실행이 「추가」 도중 끝났으면 그 후보를 대기로 되돌린다
   candidates.releaseStale();
   const tools: ToolServices = { projects, references, candidates, records, experiments };
-  jobs = new JobService(db, tools, { run: deps.run ?? ((request) => runClaude(request)), model: deps.model });
+  const executable = deps.executable ?? null;
+  const run: RunFn = deps.run ?? ((request) => runClaude(request, executable === null ? {} : { executable }));
+  jobs = new JobService(db, tools, { run, model: deps.model, effort: deps.effort ?? null });
   return { ...tools, recordEvents, jobs };
 }

@@ -16,6 +16,8 @@ import { recordCounts } from './job-records.ts';
 export interface JobServiceDeps {
   readonly run: RunFn;
   readonly model: string | null;
+  /** 생각 수준. 없거나 null 이면 Claude Code 기본. */
+  readonly effort?: string | null;
   readonly now?: () => number;
 }
 
@@ -39,7 +41,7 @@ export class JobService {
     this.store = new JobStore(db, deps.now);
     this.events = new JobEvents();
     this.queue = new JobQueue(this.store, this.events, deps.now === undefined ? {} : { now: deps.now });
-    const handlers = new Handlers({ services, run: deps.run, model: deps.model });
+    const handlers = new Handlers({ services, run: deps.run, model: deps.model, effort: deps.effort ?? null });
     for (const kind of JOB_KINDS) {
       this.queue.handle(kind, (job, ctx) => handlers.handle(job, ctx));
     }

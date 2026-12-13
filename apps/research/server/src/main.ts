@@ -26,7 +26,7 @@ function main(): void {
   const listener = listenOrExit(config.port);
   const database = openOrExit(home);
 
-  const services = createServices(database.db, { model: config.model });
+  const services = createServices(database.db, { model: config.model, effort: config.effort, executable: config.claudeExecutable });
   // 앞 프로세스에서 끊긴 작업은 닫고(기록 상태도 맞춘다) 줄을 돌린다
   const closed = services.jobs.start();
   if (closed.length > 0) {

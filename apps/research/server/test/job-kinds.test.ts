@@ -11,7 +11,7 @@ const READ = ['Read(./**)', 'Grep(./**)', 'Glob(./**)'];
 const MD = ['Edit(/RESEARCH.md)', 'Write(/RESEARCH.md)'];
 const EDIT = ['Edit(./**)', 'Write(./**)'];
 
-function request(kind: (typeof JOB_KINDS)[number]) {
+function request(kind: (typeof JOB_KINDS)[number], effort?: string | null) {
   return requestFor(kind, {
     cwd: '/work/study',
     prompt: 'p',
@@ -19,9 +19,17 @@ function request(kind: (typeof JOB_KINDS)[number]) {
     server: createSdkMcpServer({ name: 'research', tools: [] }),
     resumeSessionId: 'S1',
     model: 'haiku',
+    ...(effort === undefined ? {} : { effort }),
     allowedDomains: ['pypi.org', 'arxiv.org'],
   });
 }
+
+test('생각 수준(RESEARCH_AGENT_EFFORT)은 모든 작업 요청에 그대로 실린다. 없으면 null(Claude Code 기본)', () => {
+  for (const kind of JOB_KINDS) {
+    expect(request(kind, 'high').effort, kind).toBe('high');
+    expect(request(kind).effort, kind).toBeNull();
+  }
+});
 
 /** 설계 5.3 의 표 그대로(허용 목록은 최소). */
 const TABLE = {

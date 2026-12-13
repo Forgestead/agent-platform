@@ -123,6 +123,8 @@ export interface RequestArgs {
   readonly server: McpSdkServerConfigWithInstance;
   readonly resumeSessionId: string | null;
   readonly model: string | null;
+  /** 생각 수준(`RESEARCH_AGENT_EFFORT`). 없거나 null 이면 Claude Code 기본. */
+  readonly effort?: string | null;
   /** `EXP_RUN` 샌드박스의 허용 도메인. */
   readonly allowedDomains: readonly string[];
   readonly signal?: AbortSignal;
@@ -137,6 +139,7 @@ export function requestFor(kind: JobKind, args: RequestArgs): ClaudeRunRequest {
     prompt: args.prompt,
     resumeSessionId: s.session === 'new' ? null : args.resumeSessionId,
     model: args.model,
+    effort: args.effort ?? null,
     permissionMode: s.permissionMode,
     allowedTools: allowedTools(s),
     disallowedTools: disallowedTools(s),

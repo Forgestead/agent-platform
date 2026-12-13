@@ -35,6 +35,7 @@ export interface HandlerDeps {
   readonly services: ToolServices;
   readonly run: RunFn;
   readonly model: string | null;
+  readonly effort: string | null;
 }
 
 /** 작업 종류마다 Claude 를 돌리는 처리기. 세션 규칙(설계 5.3)과 기록 상태 맞추기를 여기서 한다. */
@@ -187,6 +188,7 @@ export class Handlers {
         server,
         resumeSessionId: session,
         model: this.#deps.model,
+        effort: this.#deps.effort,
         allowedDomains: project.allowedDomains ?? DEFAULT_ALLOWED_DOMAINS,
         signal: ctx.signal,
         onActivity: ctx.emit,

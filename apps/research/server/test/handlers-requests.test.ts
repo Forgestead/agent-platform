@@ -65,6 +65,7 @@ test('8종을 접수하면 표의 요청(작업 폴더, 허용 목록, 권한, �
     expect(req.permissionMode).toBe(KINDS[kind].permissionMode);
     expect(req.timeoutMs).toBe(KINDS[kind].timeoutMs);
     expect(req.model).toBe('haiku');
+    expect(req.effort).toBeNull();
     expect(req.appendSystemPrompt).toContain('긴 글 대신 기록 도구');
     expect(req.signal).toBeDefined();
     expect(req.onActivity).toBeDefined();
@@ -82,6 +83,16 @@ test('8종을 접수하면 표의 요청(작업 폴더, 허용 목록, 권한, �
   expect(rig.requests[2]?.appendSystemPrompt).toContain(': 분석함');
   expect(rig.jobs.list(p.id).every((j) => j.status === 'DONE')).toBe(true);
   expect(rig.s.experiments.get(exp!.id).status).toBe('DONE');
+});
+
+test('설정한 생각 수준(RESEARCH_AGENT_EFFORT)을 실행기 요청에 싣는다', async () => {
+  await rig.jobs.close();
+  rig = jobRig(f, { effort: 'low' });
+  const p = f.project();
+  rig.respond(() => ({}));
+  rig.jobs.status(p.id);
+  await rig.idle();
+  expect(rig.requests.map((r) => r.effort)).toEqual(['low']);
 });
 
 test('작업은 그 작업의 맞춤 도구만 쓴다: 다른 기록 도구는 권한에서 막힌다', async () => {
