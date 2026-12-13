@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import type { JobKind } from '@api/research.ts';
 import type { JobStatus, JobView } from '@api/views.ts';
 
-import { jobHref, jobNotice, JobWatch, runningText, titleWithUnseen } from '../src/lib/job-notice.ts';
+import { HeldNotices, jobHref, jobNotice, JobWatch, runningText, titleWithUnseen } from '../src/lib/job-notice.ts';
 
 const job = (id: number, kind: JobKind, status: JobStatus, extra: Partial<JobView> = {}): JobView => ({
   id,
@@ -72,6 +72,23 @@ test('다시 붙으면 본 상태를 다시 읽은 작업 줄로 새로 맞춘�
   // 그 뒤의 끝 알림은 그때 넘긴 목록이 비어 있어도(아직 다시 읽기 전) 맞춘 상태로 판단한다
   expect(w.ended(job(10, 'ANALYZE', 'DONE'), [])).toBe(true);
   expect(w.ended(job(11, 'SEARCH', 'ABORTED'), [])).toBe(false);
+});
+
+test('탭이 가려진 사이 끝난 알림은 쥐었다가 돌아오면 내놓는다(실패 먼저 고르고 온 차례로)', () => {
+  const held = new HeldNotices<{ readonly id: number; readonly err: boolean }>((n) => n.err, 3);
+  expect(held.size).toBe(0);
+  expect(held.release()).toEqual({ shown: [], more: 0 });
+  for (const [id, err] of [[1, false], [2, true], [3, false], [4, false], [5, true]] as const) {
+    held.hold({ id, err });
+  }
+  expect(held.size).toBe(5);
+  // 실패 둘(2, 5)과 가장 최근 완료 하나(4)를 온 차례로, 나머지는 수만
+  const out = held.release();
+  expect(out.shown.map((n) => n.id)).toEqual([2, 4, 5]);
+  expect(out.more).toBe(2);
+  // 내놓으면 비운다
+  expect(held.size).toBe(0);
+  expect(held.release().shown).toEqual([]);
 });
 
 test('누르면 가는 곳: 작업 종류마다 그 기록이 보이는 화면', () => {

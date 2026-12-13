@@ -44,6 +44,42 @@ export class JobWatch {
   }
 }
 
+/**
+ * 탭이 가려진 사이 끝난 작업 알림을 쥐고 있다가 탭으로 돌아오면 내놓는다. 가려진 탭에서 토스트를 띄우면 시간이 다 돼
+ * 사라지고, 돌아올 때 탭 제목의 수도 지워져 실패 이유를 읽을 길이 없기 때문이다.
+ * 한꺼번에 너무 많이 띄우지 않게 `limit` 개만 보인다: 중요한 것(실패, 중단)을 최근 것부터 먼저 고르고, 남은 자리를
+ * 최근 완료로 채워 온 차례로 내놓는다. 나머지는 수(`more`)만 준다.
+ */
+export class HeldNotices<T> {
+  readonly #items: T[] = [];
+  readonly #important: (item: T) => boolean;
+  readonly #limit: number;
+
+  constructor(important: (item: T) => boolean, limit: number) {
+    this.#important = important;
+    this.#limit = limit;
+  }
+
+  hold(item: T): void {
+    this.#items.push(item);
+  }
+
+  /** 쥐고 있는 수(탭 제목 앞에 적는다). */
+  get size(): number {
+    return this.#items.length;
+  }
+
+  /** 쥔 것을 내놓고 비운다. */
+  release(): { readonly shown: readonly T[]; readonly more: number } {
+    const all = this.#items.splice(0).map((item, at) => ({ item, at, important: this.#important(item) }));
+    const recent = [...all].reverse();
+    const picked = [...recent.filter((e) => e.important), ...recent.filter((e) => !e.important)]
+      .slice(0, this.#limit)
+      .sort((a, b) => a.at - b.at);
+    return { shown: picked.map((e) => e.item), more: all.length - picked.length };
+  }
+}
+
 /** 그 작업의 결과가 보이는 화면. */
 export function jobHref(job: JobView): string {
   switch (job.kind) {
