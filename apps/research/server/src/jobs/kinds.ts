@@ -162,16 +162,53 @@ export function disallowedTools(spec: KindSpec): string[] {
 }
 
 /**
- * 샌드박스 셸이 읽지 못하게 할 자리(샌드박스 `filesystem.denyRead`). 샌드박스는 기본으로 읽기를 막지 않아, 셸이 비밀이나
- * 다른 세션의 파일을 프로젝트 폴더로 복사하면 다른 작업(대화, 검색)이 `Read(./**)` 로 읽고 웹 도구로 내보낼 수 있다.
+ * {@link SHELL_HOME_READS} 가 다시 여는 자리 안의 비밀(core `HOME_SECRET_PATHS` 에 없는 것): git 의 XDG 자격 증명 저장
+ * 자리(`git credential-store` 가 `~/.git-credentials` 와 함께 읽는다).
+ */
+export const SHELL_EXTRA_SECRETS: readonly string[] = ['~/.config/git/credentials'];
+
+/**
+ * 샌드박스 셸이 읽지 못하게 할 자리(`filesystem.denyRead`). 샌드박스는 기본으로 읽기를 막지 않아, 셸이 읽은 것을 프로젝트
+ * 폴더나 대화 기록에 남기면 웹 도구가 있는 작업(대화의 「웹」, 검색)이 내보낼 수 있다.
  *
- * - 홈의 비밀 자리: core `HOME_SECRET_PATHS`(`~/.ssh`, `~/.config/gh` 등 10곳).
+ * - 홈 전체(`~/`). 프로젝트 폴더(홈 아래일 수 있다)와 셸 도구가 쓰는 자리는 `allowRead` 로 다시 연다(`sandboxAllowRead`).
+ * - 홈의 비밀 자리: core `HOME_SECRET_PATHS`(`~/.ssh`, `~/.config/gh` 등 10곳)와 {@link SHELL_EXTRA_SECRETS}. 홈 전체를
+ *   막아 겹치지만 따로 둔다 — 정확한 경로의 금지는 그것을 품는 넓은 `allowRead` 안에서도 막힌 채다(Claude Code 문서).
  * - Claude Code 공용 임시 폴더(`/tmp/claude-<uid>`, `/private/tmp/claude-<uid>`): 다른 세션의 작업 출력, scratchpad 가 있다.
  *   셸의 `$TMPDIR` 은 그 실행만의 폴더(`/tmp/ra-XXXXXX`, `run-temp.ts`)라 겹치지 않는다.
  *
  * 경로 꼴은 샌드박스 것이다: `~/` 는 홈 기준, `/` 는 절대 경로(권한 규칙의 `//`, `/` 와 다르다).
  */
-export const SANDBOX_DENY_READ: readonly string[] = [...HOME_SECRET_PATHS, ...sharedClaudeTempDirs()];
+export const SANDBOX_DENY_READ: readonly string[] = ['~/', ...HOME_SECRET_PATHS, ...SHELL_EXTRA_SECRETS, ...sharedClaudeTempDirs()];
+
+/**
+ * 홈을 막은 뒤에도 셸이 읽어야 하는 홈 아래 자리(`allowRead`). 비밀이 없는 자리만, 넓은 상위 폴더 없이 둔다 — 예:
+ * `~/.local` 전체가 아니라 `bin`, `lib`(`~/.local/share` 에 키링), `~/.cache` 전체가 아니라 `pip`, `uv`
+ * (`~/.cache/huggingface/token`). 없는 경로가 있어도 된다(smoke `chatrun` 단계가 잰다).
+ *
+ * - git: 사용자 설정(`~/.gitconfig`, `~/.config/git`). 못 읽으면 git 이 멈춘다(EPERM, exit 128).
+ * - 파이썬: pyenv, conda(`~/.conda`, `~/miniconda3`, `~/anaconda3`, `~/miniforge3`), `pip install --user` 와 pipx, uv 가 두는
+ *   `~/.local/bin`, `~/.local/lib`, macOS 사용자 site(`~/Library/Python`), pip, uv 캐시.
+ */
+export const SHELL_HOME_READS: readonly string[] = [
+  '~/.gitconfig',
+  '~/.config/git',
+  '~/.pyenv',
+  '~/.conda',
+  '~/miniconda3',
+  '~/anaconda3',
+  '~/miniforge3',
+  '~/.local/bin',
+  '~/.local/lib',
+  '~/Library/Python',
+  '~/.cache/pip',
+  '~/.cache/uv',
+];
+
+/** 그 실행의 `allowRead`: 프로젝트 폴더(실제 경로, 절대 경로 꼴)와 {@link SHELL_HOME_READS}. */
+export function sandboxAllowRead(root: string): string[] {
+  return [root, ...SHELL_HOME_READS];
+}
 
 export interface RequestArgs {
   readonly cwd: string;
@@ -220,7 +257,7 @@ export function requestFor<K extends JobKind>(kind: K, args: RequestArgsFor<K>):
           autoAllowBashIfSandboxed: true,
           allowUnsandboxedCommands: false,
           network: { allowedDomains: [...args.allowedDomains] },
-          filesystem: { denyRead: [...SANDBOX_DENY_READ] },
+          filesystem: { denyRead: [...SANDBOX_DENY_READ], allowRead: sandboxAllowRead(args.cwd) },
         }
       : null,
     timeoutMs: s.timeoutMs,

@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import { createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 
 import { JOB_KINDS } from '../src/api/research.ts';
-import { APP_MANAGED_EDITS, IDLE_TIMEOUT_MS, KINDS, requestFor, SANDBOX_DENY_READ, SANDBOX_KINDS } from '../src/jobs/kinds.ts';
+import { APP_MANAGED_EDITS, IDLE_TIMEOUT_MS, KINDS, requestFor, SANDBOX_DENY_READ, SANDBOX_KINDS, SHELL_HOME_READS } from '../src/jobs/kinds.ts';
 import { sharedClaudeTempDirs } from '../src/jobs/run-temp.ts';
 
 const MIN = 60_000;
@@ -192,12 +192,14 @@ test('읽기와 편집 도구는 어느 작업에서도 이름만으로 허용�
   expect(request('EXP_RUN').allowedTools.filter((t) => t.startsWith('Edit(') || t.startsWith('Write('))).toEqual(EDIT);
 });
 
-test('샌드박스 작업은 샌드박스(허용 도메인, 홈 비밀과 공용 임시 폴더 읽기 금지, Bash 자동 허용, 밖 실행 금지)를 넘기고 웹 도구를 막는다. 나머지는 샌드박스 없음', () => {
-  // 샌드박스는 기본으로 읽기를 막지 않는다: 셸이 홈의 비밀이나 다른 세션 파일을 프로젝트 폴더로 복사하면 다른 작업이
-  // Read(./**) 로 읽어 내보낼 수 있다. 경로 꼴은 샌드박스 것(`~/` 홈 기준). 홈 쪽은 core HOME_SECRET_PATHS, 뒤의 둘은
-  // Claude Code 공용 임시 폴더(다른 세션의 작업 출력, scratchpad). smoke 로 거부를 실측했다
+test('샌드박스 작업은 샌드박스(허용 도메인, 홈 읽기 금지와 프로젝트 폴더 다시 열기, Bash 자동 허용, 밖 실행 금지)를 넘기고 웹 도구를 막는다. 나머지는 샌드박스 없음', () => {
+  // 샌드박스는 기본으로 읽기를 막지 않는다: 셸이 읽은 것을 폴더나 대화 기록에 남기면 웹 도구가 있는 작업이 내보낼 수 있다.
+  // 그래서 홈 전체를 막고 프로젝트 폴더와 셸 도구 자리(git 설정, 파이썬)만 allowRead 로 다시 연다. 홈의 비밀 자리(core
+  // HOME_SECRET_PATHS 와 다시 연 ~/.config/git 안의 credentials)는 넓은 allowRead 안에서도 막힌 채이도록 따로 둔다. 뒤의
+  // 둘은 Claude Code 공용 임시 폴더. 경로 꼴은 샌드박스 것(`~/` 홈 기준, `/` 절대 경로). smoke 로 실측했다
   const uid = process.getuid?.();
   const denyRead = [
+    '~/',
     '~/.ssh',
     '~/.config/gh',
     '~/.git-credentials',
@@ -208,9 +210,25 @@ test('샌드박스 작업은 샌드박스(허용 도메인, 홈 비밀과 공용
     '~/.docker/config.json',
     '~/.gnupg',
     '~/.pypirc',
+    '~/.config/git/credentials',
     ...(uid === undefined ? [] : [`/tmp/claude-${uid}`, `/private/tmp/claude-${uid}`]),
   ];
   expect(SANDBOX_DENY_READ).toEqual(denyRead);
+  // 다시 여는 홈 자리: 비밀이 없는 자리만, 넓은 상위 폴더(~/.local, ~/.cache 전체) 없이
+  expect(SHELL_HOME_READS).toEqual([
+    '~/.gitconfig',
+    '~/.config/git',
+    '~/.pyenv',
+    '~/.conda',
+    '~/miniconda3',
+    '~/anaconda3',
+    '~/miniforge3',
+    '~/.local/bin',
+    '~/.local/lib',
+    '~/Library/Python',
+    '~/.cache/pip',
+    '~/.cache/uv',
+  ]);
   for (const kind of JOB_KINDS) {
     const req = request(kind);
     if (KINDS[kind].sandbox) {
@@ -220,7 +238,7 @@ test('샌드박스 작업은 샌드박스(허용 도메인, 홈 비밀과 공용
         autoAllowBashIfSandboxed: true,
         allowUnsandboxedCommands: false,
         network: { allowedDomains: ['pypi.org', 'arxiv.org'] },
-        filesystem: { denyRead },
+        filesystem: { denyRead, allowRead: ['/work/study', ...SHELL_HOME_READS] },
       });
       expect(req.disallowedTools?.slice(0, 3), kind).toEqual(['NotebookEdit', 'WebSearch', 'WebFetch']);
     } else {

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 
 import { tinyPdf } from '../scripts/tiny-pdf.ts';
-import { allowedTools, KINDS } from '../src/jobs/kinds.ts';
+import { allowedTools, KINDS, SHELL_HOME_READS } from '../src/jobs/kinds.ts';
 import { type Fixture, fixture } from './support/fixture.ts';
 import { type JobRig, jobRig } from './support/jobs.ts';
 
@@ -102,6 +102,7 @@ test('9종을 접수하면 표의 요청(작업 폴더, 허용 목록, 권한, �
     const runTemp = rig.requests[i]?.extraEnv?.CLAUDE_CODE_TMPDIR ?? '';
     expect(runTemp).toMatch(/\/tmp\/ra-[^/]+$/);
     expect(existsSync(runTemp)).toBe(false);
+    expect(rig.requests[i]?.sandbox?.filesystem?.allowRead).toEqual([p.root, ...SHELL_HOME_READS]);
   }
   expect(rig.requests.filter((r) => r.extraEnv !== undefined).length).toBe(2);
   expect(rig.requests[8]?.prompt).toContain('연구 현황을 정리하라');
