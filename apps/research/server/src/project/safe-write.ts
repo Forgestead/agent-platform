@@ -1,4 +1,5 @@
-import { closeSync, constants, lstatSync, mkdirSync, openSync, readSync, rmSync, type Stats, writeSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { closeSync, constants, lstatSync, mkdirSync, openSync, readSync, renameSync, rmSync, type Stats, writeSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
@@ -9,6 +10,8 @@ import { insideRoot } from './paths.ts';
  * 서버가 프로젝트 폴더에 쓰는 곳(PDF, 노트, bib, `plan.md`, `RESEARCH.md`)은 모두 이 함수들로 쓴다.
  * 폴더 안에 링크가 끼어 있으면(실험의 셸이 만들 수 있다) 서버가 그 링크를 따라 밖을 지우거나 쓰게 되므로,
  * 경로의 디렉터리마다 `lstat` 으로 링크가 아닌지 보고, 대상 파일이 링크면 거부한다. 파일은 `O_NOFOLLOW` 로 연다.
+ *
+ * 남는 틈: `lstat` 으로 확인한 뒤 열기 전에 중간 디렉터리를 링크로 바꿔치기하는 경쟁은 막지 못한다(README 「남은 위험」).
  */
 
 /** 링크를 따르지 않는 열기 깃발(Windows 에는 없다 — 그때는 앞의 `lstat` 검사만). */
@@ -61,12 +64,16 @@ export interface WriteOptions {
 /**
  * 프로젝트 폴더 안의 파일 `rel` 을 쓴다. 디렉터리는 {@link ensureDirInside} 로 확인하고, 대상이 링크면 거부한다.
  *
+ * 있는 파일은 그 자리(inode)에 덮어쓰지 않고, 같은 폴더의 새 임시 파일에 쓴 뒤 이름을 바꿔 갈아 끼운다. 대상이 폴더 밖
+ * 파일의 하드 링크로 바뀌어 있어도(실험의 셸이 만들 수 있다) 밖 파일은 그대로다. 이름 바꾸기는 링크를 따르지 않는다.
+ *
  * @returns 절대 경로
  */
 export function writeInside(root: string, rel: string, data: string | Uint8Array, options: WriteOptions = {}): string {
   const cut = rel.lastIndexOf('/');
   const dir = ensureDirInside(root, cut < 0 ? '' : rel.slice(0, cut));
-  const file = join(dir, cut < 0 ? rel : rel.slice(cut + 1));
+  const name = cut < 0 ? rel : rel.slice(cut + 1);
+  const file = join(dir, name);
   const st = lstatOrNull(file);
   if (st?.isSymbolicLink() === true) {
     throw linkError(rel);
@@ -74,8 +81,24 @@ export function writeInside(root: string, rel: string, data: string | Uint8Array
   if (st !== null && !st.isFile()) {
     throw new InputError(`프로젝트 폴더 안의 ${rel} 가 파일이 아닙니다.`);
   }
-  const flags = constants.O_WRONLY | constants.O_CREAT | (options.exclusive === true ? constants.O_EXCL : constants.O_TRUNC) | NOFOLLOW;
-  const fd = openSync(file, flags, 0o644);
+  if (options.exclusive === true) {
+    writeNew(file, data);
+    return file;
+  }
+  const temp = join(dir, `.${name}.${randomBytes(6).toString('hex')}.tmp`);
+  try {
+    writeNew(temp, data);
+    renameSync(temp, file);
+  } catch (e) {
+    rmSync(temp, { force: true });
+    throw e;
+  }
+  return file;
+}
+
+/** 없는 파일을 새로 만들어 쓴다(있거나 링크면 실패: `O_EXCL`). */
+function writeNew(file: string, data: string | Uint8Array): void {
+  const fd = openSync(file, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | NOFOLLOW, 0o644);
   try {
     const bytes = typeof data === 'string' ? Buffer.from(data, 'utf8') : data;
     let at = 0;
@@ -85,7 +108,6 @@ export function writeInside(root: string, rel: string, data: string | Uint8Array
   } finally {
     closeSync(fd);
   }
-  return file;
 }
 
 /** 링크가 아닌 일반 파일이고 첫 줄이 `mark` 로 시작하는가(서버가 만든 파일의 표식). */
