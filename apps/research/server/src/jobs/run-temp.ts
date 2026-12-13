@@ -1,6 +1,8 @@
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { log } from '@forgestead/agent-core/log.ts';
+
 /** Claude Code 가 사용자별 임시 폴더의 부모로 읽는 환경 변수(그 아래 `claude-<uid>` 를 만든다). */
 export const CLAUDE_TMPDIR_ENV = 'CLAUDE_CODE_TMPDIR';
 
@@ -17,11 +19,14 @@ export function makeRunTempDir(base = '/tmp'): string {
   return realpathSync(mkdtempSync(join(base, 'ra-')));
 }
 
-/** 실행이 끝난 뒤 지운다. 실패해도 작업 결과에 영향을 주지 않는다(OS 가 임시 폴더를 비운다). */
+/**
+ * 실행이 끝난 뒤 지운다. 실패해도 작업 결과에 영향을 주지 않도록 던지지 않고 경고만 남긴다. 서버가 실행 중에 죽어 남은
+ * 폴더는 치우지 않는다(README 「남은 위험」).
+ */
 export function removeRunTempDir(dir: string): void {
   try {
     rmSync(dir, { recursive: true, force: true });
-  } catch {
-    // 지우지 못해도 그대로 둔다
+  } catch (e) {
+    log.warn(`실행의 임시 폴더를 지우지 못했습니다: ${dir} (${e instanceof Error ? e.message : String(e)})`);
   }
 }
