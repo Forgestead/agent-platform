@@ -20,7 +20,9 @@ cd web && bun run typecheck && bun run test && bun run build
 ```
 
 - `bun run research:smoke` 는 실제 Claude(haiku)로 돌아 토큰을 쓴다. CI 에 넣지 않는다. 권한 표(`KINDS`),
-  `RESEARCH.md` 경로 규칙, 대화의 편집 금지 자리, 샌드박스 설정을 바꾼 뒤에 한 번 돌린다.
+  `RESEARCH.md` 경로 규칙, 대화의 편집 금지 자리, 샌드박스 설정을 바꾼 뒤에 한 번 돌린다. `chatrun` 은 홈에 가짜 git
+  자격 증명 파일(없을 때만)과 macOS 키체인 가짜 항목(`.invalid` 호스트)을 심는다. 지우는 것은 `cleanZone` 한 곳이고
+  끝, 실패, SIGINT, SIGTERM 에서 부른다. 진짜 자격 증명을 조회하는 검사는 넣지 않는다.
 - CI 는 `.github/workflows/ci.yml` 이다(Ubuntu, 위 명령과 같다).
 
 ## 공통 코어
@@ -46,8 +48,12 @@ cd web && bun run typecheck && bun run test && bun run build
   않는다(`job-kinds.test.ts` 가 모든 종류를 검사). 실험 화면의 「실행한 명령」과 대화 답의 「명령 N」은 그 작업의
   `job_event` 를 `commandTimeline` 으로 읽는다(종료 코드는 결과 머리의 `Exit code N`).
 - 대화의 두 모드는 작업 종류 둘이다: 「실행」 `CHAT_RUN`(기본), 「웹」 `CHAT`(`CHAT_MODE_KINDS`). 같은 프로젝트 대화
-  세션(`session: 'project'`)을 이어 쓴다. 대화 목록은 `CHAT_KINDS` 로 읽는다. 「실행」은 Windows 에서 거부한다
-  (`CHAT_RUN_WINDOWS_REASON`, 처리기와 `JobService.chat` 둘 다).
+  세션(`session: 'project'`)을 이어 쓴다. 대화 목록은 `CHAT_KINDS` 로 읽는다. 「실행」은 Windows 와 샌드박스 도구가 없는
+  Linux 에서 거부한다(`ExperimentService.chatRunBlockedReason`, 처리기와 `JobService.chat` 둘 다, 화면은 시스템 상태의
+  `chatRunBlocked`). 도구 찾기는 `sandbox-deps.ts` 의 `missingSandboxTools`(Linux 의 `bwrap`, `socat`, 접수 때마다 `PATH`)다.
+  샌드박스를 띄우지 못한 실패는 `sandboxFailureHint` 가 안내를 붙인다.
+- 셸이 있는 종류에는 서버가 나중에 받은 URL 로 내려받는 기록 도구(`SERVER_FETCH_TOOLS`: `add_candidate`)를 주지 않는다.
+  셸이 읽은 것을 URL 쿼리에 실어 샌드박스 밖으로 내보내는 길이다(`job-kinds.test.ts`).
 - 파일을 고치는 작업은 `CHAT_RUN`, `CHAT`(`acceptEdits`)과 `EXP_RUN` 이다. `OVERVIEW` 는 `Edit(/RESEARCH.md)`,
   `Write(/RESEARCH.md)` 만 쓴다(`/` 는 작업 폴더 기준, smoke 실측). 나머지는 읽기만 한다.
 - 편집 금지 목록은 `kinds.ts` 의 상수 셋이다. 쓰기 금지는 `Edit(경로)` 꼴로만 쓴다(`Write(경로)` 금지는 아무 호출에도
@@ -55,12 +61,20 @@ cd web && bun run typecheck && bun run test && bun run build
   가리켜 셸의 `mv d x`, `rm -rf d` 를 막지 못한다.
   - `APP_MANAGED_EDITS`(`references/`, `experiments/`): `CHAT_RUN`, `CHAT`. 노트, bib, `plan.md`, 실험 결과는 서버가
     기록과 짝을 맞춰 쓴다.
-  - `AUTORUN_EDITS`(`.git/hooks`, `.git/config`, `.claude/`, `.vscode/`, `.idea/`, `.envrc`): 파일을 고치는 세 종류
-    모두. 편집 도구는 샌드박스 밖에서 쓰므로, 나중에 사람이 샌드박스 밖에서 저절로 돌리게 되는 자리를 막는다.
-  - `NO_SHELL_EDITS`(`.git/` 전체, `.venv/bin/`): 셸이 없는 `CHAT` 만. Claude Code 는 `Edit` 금지를 샌드박스의 쓰기
-    금지로도 합치므로(문서, smoke `chatrun` 실측), 셸이 있는 종류에 넣으면 셸의 `git commit` 과 venv 설치가 막힌다.
-  - 규칙 비교는 대소문자를 가리지 않는다(Claude Code 가 `ignorecase` 로 맞춘다, smoke `chat` 실측). 막는 자리를 바꾸면
-    `bun run research:smoke -- chat chatrun` 으로 다시 잰다.
+  - `AUTORUN_EDITS`(`AUTORUN_PATHS`: `.git/hooks`, `.git/config`, `.git/config.worktree`, `.git/modules/`,
+    `.git/worktrees/`, `.claude/`, `.vscode/`, `.idea/`, `.envrc`): 파일을 고치는 세 종류 모두. 편집 도구는 샌드박스
+    밖에서 쓰므로, 나중에 사람이 샌드박스 밖에서 저절로 돌리게 되는 자리를 막는다. `modules`, `worktrees` 는 폴더째다
+    (Linux 샌드박스의 쓰기 금지는 끝의 `/**` 말고 와일드카드가 듣지 않는다).
+  - `NO_SHELL_EDITS`(`.git/` 전체, `.venv/bin/`): 셸이 없는 `CHAT` 만. 셸이 있는 종류는 그 자리를 써야 한다(`git commit`,
+    venv 만들기와 설치).
+  - 셸 쪽은 `Edit` 금지에 기대지 않는다. 문서는 `Edit` 금지가 샌드박스 쓰기 금지로 합쳐진다고 하지만, SDK 옵션으로 넘긴
+    금지는 셸에 닿지 않았다(smoke `chatrun` 실측: 권한 층이 경로를 뽑는 리다이렉트, `mv`, `rm` 만 막히고 python `open()`,
+    `os.rename`, `tar -x -C` 는 써졌다). 셸이 있는 종류는 `KindSpec.shellDenyWrites`(「실행」은 `APP_MANAGED_DIRS` 와
+    `AUTORUN_PATHS`, `EXP_RUN` 은 `AUTORUN_PATHS`)를 `sandboxDenyWrite` 가 절대 경로(등록한 경로와 실제 경로)로 바꿔
+    `sandbox.filesystem.denyWrite` 에 넣는다. Linux 는 시작할 때 있는 자리만 막아서 처리기가 「실행」 앞에 앱 관리 폴더를
+    만든다.
+  - 권한 규칙 비교는 대소문자를 가리지 않는다(Claude Code 가 `ignorecase` 로 맞춘다, smoke `chat` 실측). 막는 자리를
+    바꾸면 `bun run research:smoke -- chat chatrun` 으로 다시 잰다.
 - core 실행기는 `settingSources: []` 다(SDK 격리 모드). 프로젝트 폴더의 `.claude/settings*.json`, `CLAUDE.md` 와 사용자
   설정을 싣지 않는다. 그래도 `.claude/` 를 막는 까닭은 사람이 그 폴더에서 Claude Code 를 따로 열 때 실리기 때문이다.
 - `EXP_RUN` 은 `plan.md` 가 아니라 기록의 승인한 계획(`runPrompt` 의 `<승인한 계획>`, `planBody`)을 따른다. `plan.md` 는
@@ -68,11 +82,13 @@ cd web && bun run typecheck && bun run test && bun run build
 - 「웹」(`CHAT`)에 `Bash` 를 주지 않는다. `acceptEdits` 는 폴더 안 `mkdir`, `rm`, `mv` 를 자동 승인하므로 금지 목록의
   `Bash` 가 먼저 걸려야 한다(`job-kinds.test.ts`).
 - 대화의 시스템 프롬프트 안내(`chatGuide(kind)`)는 모드마다 권한 표와 같게 적는다. 고친 파일 칩은 `editedFiles` 가 그 작업의
-  `Edit`, `Write` 이벤트에서 만든다.
+  `Edit`, `Write` 이벤트에서 만든다(셸이 쓴 파일은 들지 않는다). 명령 칩의 「거부」는 `commandTimeline` 의 `denied`(권한
+  규칙 거부)일 때만이고, 코드 없이 끝난 다른 실패는 「오류」다. 작업 이벤트는 `JobService.allEvents` 로 나눠 읽는다(core 는
+  한 번에 2000개까지).
 - 읽기(`Read`, `Grep`, `Glob`)와 `CHAT_RUN`, `CHAT`, `EXP_RUN` 의 편집(`Edit`, `Write`)은 core `inWorkDir` 의 `Tool(./**)` 규칙으로만
   허용한다. 이름만 허용하면 폴더 밖이 읽히고 `EXP_RUN` 이 폴더 밖에 쓴다(Claude Code 2.1.346 실측). 규칙을 바꾸면
   `bun run research:smoke -- rules --baseline` 으로 다시 잰다.
-- `EXP_RUN` 은 Windows 에서 거부한다(`runBlockedReason`). 샌드박스는 기본으로 읽기를 막지 않으므로 `filesystem` 에
+- `EXP_RUN` 은 Windows 와 샌드박스 도구가 없는 Linux 에서 거부한다(`runBlockedReason`). 샌드박스는 기본으로 읽기를 막지 않으므로 `filesystem` 에
   홈 전체를 막고 필요한 자리만 다시 연다. `allowWrite` 는 넣지 않는다. 목록은 `server/src/jobs/shell-reads.ts` 한 곳이다.
   셸이 읽은 것은 같은 세션의 다음 「웹」 차례가 볼 수 있으므로, 「웹」이 `Read` 로 이미 읽는 것(프로젝트 폴더)과 비밀
   없는 도구 자리만 연다.
