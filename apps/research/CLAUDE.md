@@ -49,10 +49,8 @@ cd web && bun run typecheck && bun run test && bun run build
   `bun run research:smoke -- rules --baseline` 으로 다시 잰다.
 - `EXP_RUN` 은 Windows 에서 거부한다(`runBlockedReason`). 샌드박스 `filesystem` 에는 `denyRead`(`SANDBOX_DENY_READ`,
   홈의 비밀 자리, `~/` 꼴)만 넣고 `allowWrite` 는 넣지 않는다. 샌드박스는 기본으로 읽기를 막지 않는다.
-- 샌드박스의 기본 쓰기 범위는 작업 폴더와 Claude Code 공용 임시 폴더(`/tmp/claude-<uid>`, 셸의 `$TMPDIR`)다. 공용
-  폴더에는 다른 세션 파일이 있어, 실행마다 `server/src/jobs/run-temp.ts` 의 임시 폴더를 `CLAUDE_CODE_TMPDIR` 로 넘기고
-  끝나면 지운다. 공용 폴더를 `denyWrite` 로 막지 않는다. Claude Code 가 명령마다 쓰는 파일도 막혀 모든 명령이 exit 1 이
-  된다. denyRead 와 셸 쓰기 범위는 smoke `rules` 단계로 2.1.346 에서 실측했다.
+- 셸의 쓰기 범위는 작업 폴더와 그 실행만의 임시 폴더(`server/src/jobs/run-temp.ts`)다. 이유는 아래 「함정」에 있다.
+  denyRead 와 셸 쓰기 범위는 smoke `rules` 단계로 2.1.346 에서 실측했다.
 - 맞춤 도구(`server/src/tools/`)는 실행마다 새 MCP 서버로 만든다. 도구가 받는 경로는 실제 경로로 프로젝트
   폴더 안인지 확인한다.
 - 기록 도구 없이 끝난 작업은 `server/src/jobs/job-service.ts` 의 맞추기(`#reconcile`)가 상태를 바꾼다. 처리기에서
@@ -71,6 +69,17 @@ cd web && bun run typecheck && bun run test && bun run build
 - 공용 준비 코드는 `server/test/support/jobs.ts`(`jobRig`), `server/test/support/http.ts`(`httpRig`)다.
 - `fakeRunner` 는 도구가 오류일 때만 `TOOL_RESULT` 를 낸다. 성공한 Bash 결과가 필요한 시험은 이벤트를 직접 넣는다.
 - HTTP 시험의 Host 헤더는 `127.0.0.1:8780` 이다. 다른 Host 는 core `checkAccess` 가 403 으로 막는다.
+
+## 함정
+
+실측으로 확인한 것이다(SDK 0.3.336, Claude Code 2.1.346, haiku, macOS, smoke `rules`). 다시 겪지 않는다.
+
+- 샌드박스의 기본 쓰기 범위에는 작업 폴더 말고 Claude Code 의 사용자별 임시 폴더(`/tmp/claude-<uid>`, 셸의
+  `$TMPDIR`)도 있다. 그 폴더에는 이 PC 의 다른 Claude Code 세션 파일(작업 출력, scratchpad)이 있어 실험 셸이 고칠 수
+  있었다. 그래서 `EXP_RUN` 마다 짧은 임시 폴더(`/tmp/ra-XXXXXX`)를 `CLAUDE_CODE_TMPDIR` 로 넘기고 `finally` 에서
+  지운다. 경로가 길면 셸은 그 아래가 아닌 짧은 대체 `$TMPDIR` 을 받으므로 짧게 둔다.
+- 공용 임시 폴더를 `filesystem.denyWrite` 로 막지 않는다. Claude Code 가 명령마다 쓰는 작업 폴더 추적 파일(`cwd-*`)도
+  막혀 모든 Bash 명령이 exit 1 로 끝났다.
 
 ## 코드 관례
 

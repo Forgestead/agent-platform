@@ -178,7 +178,9 @@ Claude 가 하는 일은 모두 core 작업 줄의 작업입니다. 작업마다
     - 지금은 프로젝트 폴더와 `$TMPDIR`(그 실행의 `/tmp/ra-XXXXXX/claude-<uid>`)에만 써집니다. `../`, 밖 절대 경로,
       `/tmp`, `/tmp/claude-<uid>`, `~/` 는 「operation not permitted」로 막혔습니다.
     - 공용 임시 폴더를 `filesystem.denyWrite` 로 막는 방법도 재 보았지만 쓰지 않았습니다. Claude Code 가 명령마다 쓰는
-      파일(`cwd-*`)까지 막혀, 모든 명령이 종료 코드 1 로 끝났습니다.
+      작업 폴더 추적 파일(`cwd-*`)까지 막혀, 모든 명령이 종료 코드 1 로 끝났습니다.
+    - 함정: 임시 폴더 경로가 길면 Claude Code 는 셸에 그 아래가 아닌 짧은 대체 `$TMPDIR` 을 줍니다. 그래서 실행의 임시
+      폴더는 `/tmp/ra-XXXXXX` 처럼 짧게 만듭니다.
   - 읽기: 샌드박스는 기본으로 읽기를 막지 않습니다. 셸이 홈의 비밀을 프로젝트 폴더로 복사하면 대화나 검색이 읽어
     내보낼 수 있으므로, 홈의 흔한 비밀 자리를 `denyRead` 로 막습니다: `~/.ssh`, `~/.config/gh`, `~/.git-credentials`,
     `~/.netrc`, `~/.aws`, `~/.claude/.credentials.json`, `~/.npmrc`, `~/.docker/config.json`, `~/.gnupg`, `~/.pypirc`
