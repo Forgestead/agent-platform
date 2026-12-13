@@ -1,3 +1,4 @@
+import { Database } from 'bun:sqlite';
 import { describe, expect, test } from 'bun:test';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -95,4 +96,67 @@ describe('DB', () => {
     const current = await generateSQLiteDrizzleJson(schema, previous.id);
     expect(await generateSQLiteMigration(previous, current)).toEqual([]);
   });
+
+  /**
+   * 마이그레이션 SQL 자체도 본다: 낸 마이그레이션을 차례로 적용한 DB 와, 빈 스키마에서 지금 `schema.ts` 로 한 번에 만든
+   * DB 가 같은 모양(칸 이름, 타입, NOT NULL, 기본값, 기본 키, 인덱스와 그 칸, 외래 키)이어야 한다.
+   * 이미 낸 SQL 을 손으로 고치거나 줄을 지우면 여기서 걸린다(스냅샷 비교만으로는 못 잡는다).
+   */
+  test('마이그레이션을 적용한 DB 와 schema.ts 로 처음부터 만든 DB 의 모양이 같다', async () => {
+    const empty = await generateSQLiteDrizzleJson({});
+    const current = await generateSQLiteDrizzleJson(schema, empty.id);
+    const fresh = new Database(':memory:');
+    for (const statement of await generateSQLiteMigration(empty, current)) {
+      fresh.run(statement);
+    }
+    const migrated = openVideoMemoryDatabase();
+    try {
+      const expected = shapeOf(fresh);
+      expect(Object.keys(expected)).toEqual(['asset', 'job', 'job_event', 'project', 'question', 'setting', 'stage_output']);
+      expect(shapeOf(migrated.sqlite)).toEqual(expected);
+    } finally {
+      migrated.close();
+      fresh.close();
+    }
+  });
 });
+
+const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
+
+/** 표마다 칸(이름순), 인덱스(이름순, 칸 포함), 외래 키. 마이그레이션 기록 표(core)와 SQLite 내부 표는 뺀다. */
+function shapeOf(sqlite: Database): Record<string, unknown> {
+  const tables = sqlite
+    .query<{ name: string }, []>("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+    .all()
+    .map((r) => r.name)
+    .filter((name) => !name.startsWith('sqlite_') && name !== 'schema_migration');
+  return Object.fromEntries(
+    tables.map((table) => {
+      const columns = sqlite
+        .query<{ name: string; type: string; notnull: number; dflt_value: string | null; pk: number }, []>(`PRAGMA table_info(${table})`)
+        .all()
+        .map(({ name, type, notnull, dflt_value, pk }) => ({ name, type, notnull, dflt_value, pk }))
+        .sort(byName);
+      const indexes = sqlite
+        .query<{ name: string; unique: number; origin: string; partial: number }, []>(`PRAGMA index_list(${table})`)
+        .all()
+        .map(({ name, unique, origin, partial }) => ({
+          name,
+          unique,
+          origin,
+          partial,
+          columns: sqlite
+            .query<{ name: string }, []>(`PRAGMA index_info(${name})`)
+            .all()
+            .map((c) => c.name),
+        }))
+        .sort(byName);
+      const foreignKeys = sqlite
+        .query<{ table: string; from: string; to: string; on_update: string; on_delete: string }, []>(`PRAGMA foreign_key_list(${table})`)
+        .all()
+        .map(({ table: to_table, from, to, on_update, on_delete }) => ({ to_table, from, to, on_update, on_delete }))
+        .sort((a, b) => a.from.localeCompare(b.from));
+      return [table, { columns, indexes, foreignKeys }];
+    }),
+  );
+}
