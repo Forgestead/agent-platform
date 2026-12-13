@@ -136,6 +136,8 @@ export class Handlers {
       throw new Error(blocked);
     }
     const exp = experiments.markRunning(experimentId, job.id);
+    // 실행은 기록의 승인한 계획을 프롬프트로 받는다(runPrompt). plan.md 는 사본이라 실행 전에 기록에서 다시 쓴다
+    experiments.rewritePlanMd(exp);
     const result = await this.#resuming(job, ctx, 'EXP_RUN', projectId, runPrompt(exp), exp.sessionId, exp.id);
     experiments.setSession(exp.id, result.sessionId);
     return result;

@@ -129,6 +129,14 @@ export class ExperimentService {
     return row;
   }
 
+  /**
+   * `plan.md` 를 기록(사람이 승인한 계획)에서 다시 쓴다. 실행 직전에 부른다: 사본이 그 사이 바뀌었어도 사람이 보는 파일을
+   * 기록과 맞춘다(실행은 이 파일이 아니라 프롬프트의 승인한 계획을 따른다). 경로에 링크가 끼어 있으면 던진다.
+   */
+  rewritePlanMd(exp: ExperimentRow): void {
+    writeInside(this.#projects.requireFolder(exp.projectId).root, `${experimentDir(exp)}/plan.md`, renderPlan(exp));
+  }
+
   /** 승인: `PLANNED` -> `APPROVED`. Windows 에서는 이유를 담아 거부한다. 실행 접수는 부르는 쪽이 한다. */
   approve(id: number): ExperimentRow {
     const blocked = this.runBlockedReason();
