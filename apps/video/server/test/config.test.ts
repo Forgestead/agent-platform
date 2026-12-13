@@ -129,6 +129,10 @@ describe('.env 틀', () => {
     expect(keys.sort()).toEqual(Object.values(ENV_KEYS).sort());
   });
 
+  test('저장소 루트의 .env.example 은 틀과 글자까지 같다', () => {
+    expect(readFileSync(join(import.meta.dir, '../../.env.example'), 'utf8')).toBe(ENV_TEMPLATE);
+  });
+
   test('틀의 값은 모두 비어 있다(비밀값을 틀에 넣지 않는다)', () => {
     for (const line of ENV_TEMPLATE.split('\n')) {
       if (!line.startsWith('#') && line.includes('=')) {
