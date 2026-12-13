@@ -56,10 +56,10 @@
   .nav a { flex: 1; justify-content: center; padding: 0 8px; }
 }
 /* 폰 폭: 탭 다섯 개가 한 줄에 들도록 간격을 줄이고, 첫 줄은 프로젝트 이름에 자리를 더 준다
-   (작업 줄 단추는 수만, 연결 상태는 점만 — 글은 title 과 aria-label 에 있다) */
+   (작업 줄 단추는 수만 — 글은 aria-label 에. 연결 상태는 점만 보이고 글은 .sr-only 처럼 화면 읽기에 남긴다) */
 @media (max-width: 480px) {
   .nav a { gap: 4px; padding: 0 4px; }
-  .top .live > span:last-child { display: none; }
+  .top .live > span:last-child { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
   .qbtn { padding: 0 10px; }
   .qbtn .ql { display: none; }
 }
