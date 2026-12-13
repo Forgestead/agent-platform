@@ -27,6 +27,8 @@ export interface ServiceDeps {
   readonly executable?: string | null;
   readonly download?: (url: string) => Promise<Downloaded>;
   readonly windows?: () => boolean;
+  /** 이 PC 에 없는 샌드박스 도구(시험이 바꾼다). 없으면 PATH 를 본다. */
+  readonly sandboxMissing?: () => readonly string[];
 }
 
 /** 조립 한 곳: 서비스를 만들고 서로 잇는다. */
@@ -35,7 +37,10 @@ export function createServices(db: ResearchDb, deps: ServiceDeps): AppServices {
   const projects = new ProjectService(db, recordEvents);
   const references = new ReferenceService(db, recordEvents, projects);
   const records = new RecordService(db, recordEvents, projects, references);
-  const experiments = new ExperimentService(db, recordEvents, projects, deps.windows === undefined ? {} : { windows: deps.windows });
+  const experiments = new ExperimentService(db, recordEvents, projects, {
+    ...(deps.windows === undefined ? {} : { windows: deps.windows }),
+    ...(deps.sandboxMissing === undefined ? {} : { sandboxMissing: deps.sandboxMissing }),
+  });
   // 후보 「추가」로 받은 PDF 의 분석 접수는 작업 서비스가 한다(만든 뒤에 잇는다)
   let jobs: JobService | null = null;
   const candidates = new CandidateService(db, recordEvents, projects, references, {

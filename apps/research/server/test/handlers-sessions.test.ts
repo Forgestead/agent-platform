@@ -297,6 +297,47 @@ test('작업이 남긴 기록 수: 성공한 맞춤 도구 호출만 센다', as
   expect(rig.jobs.records(job.id)).toEqual({ record_finding: 2, add_todo: 1 });
 });
 
+test('샌드박스를 띄우지 못해 실패한 「실행」과 실험 실행은 사람이 할 일(「웹」, bubblewrap·socat 설치)을 붙여 남긴다', async () => {
+  const p = f.project();
+  const unavailable = () => {
+    throw new Error('Error: sandbox required but unavailable: sandbox is enabled but dependencies are missing: bwrap not installed');
+  };
+  rig.respond(unavailable);
+  const chat = rig.jobs.chat(p.id, 'pytest 돌려 줘', 'RUN');
+  await rig.idle();
+  const failed = rig.jobs.store.find(chat.id);
+  expect(failed?.status).toBe('FAILED');
+  expect(failed?.error).toContain('샌드박스를 띄우지 못해 셸 명령을 돌리지 않았습니다. 「웹」으로 보내거나,');
+  expect(failed?.error).toContain('sudo apt-get install bubblewrap socat');
+  expect(failed?.error).toContain('dependencies are missing');
+  // 다른 오류와 샌드박스가 없는 작업은 그대로
+  rig.respond(() => {
+    throw new Error('Claude Code 가 끝나지 않았습니다');
+  });
+  const other = rig.jobs.chat(p.id, '돌려 줘', 'RUN');
+  await rig.idle();
+  expect(rig.jobs.store.find(other.id)?.error).toBe('Claude Code 가 끝나지 않았습니다');
+  rig.respond(unavailable);
+  const web = rig.jobs.chat(p.id, '찾아 줘', 'WEB');
+  await rig.idle();
+  expect(rig.jobs.store.find(web.id)?.error).not.toContain('bubblewrap');
+});
+
+test('샌드박스 도구가 없으면(Linux 의 bwrap, socat) 실험 승인과 대화 「실행」을 이유와 함께 거부한다', async () => {
+  await rig.jobs.close();
+  rig = jobRig(f, { sandboxMissing: ['socat'] });
+  const p = f.project();
+  rig.respond(async (_req, tools) => {
+    await tools.call('mcp__research__propose_experiment', plan());
+  });
+  rig.jobs.plan(p.id, 'x');
+  await rig.idle();
+  const [exp] = rig.s.experiments.list(p.id);
+  expect(() => rig.jobs.approve(exp!.id)).toThrow('실험을 실행할 수 없습니다: 이 PC 에 샌드박스 도구(socat)가 없어');
+  expect(() => rig.jobs.chat(p.id, '돌려 줘', 'RUN')).toThrow('대화의 「실행」을 쓸 수 없습니다');
+  expect(rig.jobs.chat(p.id, '찾아 줘', 'WEB').kind).toBe('CHAT');
+});
+
 test('Windows 에서는 실험 승인(EXP_RUN 접수)을 이유와 함께 거부한다', async () => {
   await rig.jobs.close();
   rig = jobRig(f, { windows: true });

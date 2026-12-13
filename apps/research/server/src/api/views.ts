@@ -33,6 +33,8 @@ export interface SystemView {
   readonly os: string;
   /** 이 PC 에서 실험을 실행하지 못하는 이유(Windows). 되면 null. */
   readonly expRunBlocked: string | null;
+  /** 대화의 「실행」을 못 쓰는 이유(Windows, 샌드박스 도구 없음). 쓸 수 있으면 null. */
+  readonly chatRunBlocked: string | null;
   readonly model: string | null;
 }
 

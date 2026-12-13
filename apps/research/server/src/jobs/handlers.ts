@@ -3,10 +3,11 @@ import { isSessionMissing } from '@forgestead/agent-core/claude/types.ts';
 import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 import type { JobContext } from '@forgestead/agent-core/jobs/queue.ts';
 
-import { CHAT_RUN_WINDOWS_REASON, DEFAULT_ALLOWED_DOMAINS, type JobKind } from '../api/research.ts';
+import { DEFAULT_ALLOWED_DOMAINS, type JobKind } from '../api/research.ts';
 import { createResearchServer, type ToolContext, type ToolServices } from '../tools/research-tools.ts';
 import { contextPrompt } from './context-prompt.ts';
 import { KINDS, requestFor } from './kinds.ts';
+import { sandboxFailureHint } from './sandbox-deps.ts';
 import { analyzePrompt, chatGuide, chatPrompt, comparePrompt, overviewPrompt, planPrompt, replanPrompt, runPrompt, searchPrompt, statusPrompt } from './prompts.ts';
 import { makeRunTempDir, removeRunTempDir } from './run-temp.ts';
 import { type GitIdentity, hostGitIdentity, writeRunGitConfig } from './shell-git.ts';
@@ -100,8 +101,9 @@ export class Handlers {
     const { projectId, message } = job.input as JobInputs[typeof kind];
     const s = this.#deps.services;
     // 접수 뒤 줄에서 기다리는 사이 바뀔 일은 없지만, 셸 작업은 실행 때 한 번 더 본다(EXP_RUN 과 같다)
-    if (kind === 'CHAT_RUN' && s.experiments.runBlockedReason() !== null) {
-      throw new Error(CHAT_RUN_WINDOWS_REASON);
+    const runBlocked = kind === 'CHAT_RUN' ? s.experiments.chatRunBlockedReason() : null;
+    if (runBlocked !== null) {
+      throw new Error(runBlocked);
     }
     const { chatSessionId, chatEpoch } = s.projects.get(projectId);
     try {
@@ -215,7 +217,10 @@ export class Handlers {
         signal: ctx.signal,
         onActivity: ctx.emit,
       };
-      const run = await this.#deps.run(requestFor(kind, tempDir === null ? args : { ...args, tempDir }));
+      const run = await this.#deps.run(requestFor(kind, tempDir === null ? args : { ...args, tempDir })).catch((e: unknown) => {
+        // 샌드박스를 띄우지 못했으면(Linux 의 bubblewrap, socat 없음, AppArmor 등) 사람이 할 일을 붙인다
+        throw (KINDS[kind].sandbox ? sandboxFailureHint(e, kind === 'CHAT_RUN') : null) ?? e;
+      });
       ctx.noteRun(run);
       return { text: run.text, sessionId: run.sessionId, model: run.model };
     } finally {

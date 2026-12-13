@@ -5,7 +5,7 @@ import { JobStore } from '@forgestead/agent-core/jobs/store.ts';
 import { log } from '@forgestead/agent-core/log.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 
-import { CHAT_MODE_KINDS, CHAT_RUN_WINDOWS_REASON, type ChatMode, JOB_KIND_LABELS, JOB_KINDS, type JobKind } from '../api/research.ts';
+import { CHAT_MODE_KINDS, type ChatMode, JOB_KIND_LABELS, JOB_KINDS, type JobKind } from '../api/research.ts';
 import type { ChatCommand } from '../api/views.ts';
 import type { ResearchDb } from '../db/open.ts';
 import type { ReferenceRow } from '../db/schema.ts';
@@ -129,8 +129,9 @@ export class JobService {
     if (text === '') {
       throw new InputError('메시지를 적어 주세요.');
     }
-    if (mode === 'RUN' && this.#s.experiments.runBlockedReason() !== null) {
-      throw new InputError(CHAT_RUN_WINDOWS_REASON);
+    const runBlocked = mode === 'RUN' ? this.#s.experiments.chatRunBlockedReason() : null;
+    if (runBlocked !== null) {
+      throw new InputError(runBlocked);
     }
     return this.#submit(CHAT_MODE_KINDS[mode], projectId, text, { projectId, message: text });
   }

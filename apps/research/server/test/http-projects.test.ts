@@ -3,6 +3,7 @@ import { realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
+import { CHAT_RUN_WINDOWS_REASON } from '../src/api/research.ts';
 import type { ErrorBody, OverviewView, ProjectView, ResearchMdView, SystemView, TodoView } from '../src/api/views.ts';
 import { type HttpRig, httpRig } from './support/http.ts';
 
@@ -131,11 +132,25 @@ test('현황: 숫자 타일, 발견(출처 이름), 지표 시리즈, 활동의 
   ]);
 });
 
-test('시스템: 이름, 버전, 실험 실행 가능 여부(Windows 면 이유)', async () => {
-  expect(await rig.json<SystemView>('GET', '/api/system/status')).toMatchObject({ name: 'Research Agent', version: '0.3.0', expRunBlocked: null, model: 'haiku' });
+test('시스템: 이름, 버전, 실험 실행과 대화 「실행」 가능 여부(Windows, 샌드박스 도구 없음이면 이유)', async () => {
+  expect(await rig.json<SystemView>('GET', '/api/system/status')).toMatchObject({ name: 'Research Agent', version: '0.3.0', expRunBlocked: null, chatRunBlocked: null, model: 'haiku' });
   await rig.close();
   rig = httpRig({ windows: true });
-  expect((await rig.json<SystemView>('GET', '/api/system/status')).expRunBlocked).toContain('Windows 에서는 실험을 실행하지 않습니다');
+  const win = await rig.json<SystemView>('GET', '/api/system/status');
+  expect(win.expRunBlocked).toContain('Windows 에서는 실험을 실행하지 않습니다');
+  expect(win.chatRunBlocked).toBe(CHAT_RUN_WINDOWS_REASON);
+  await rig.close();
+  // Linux 에 bubblewrap, socat 이 없으면: 둘 다 막고 무엇을 설치할지 보인다
+  rig = httpRig({ sandboxMissing: ['bwrap', 'socat'] });
+  const linux = await rig.json<SystemView>('GET', '/api/system/status');
+  expect(linux.expRunBlocked).toBe('실험을 실행할 수 없습니다: 이 PC 에 샌드박스 도구(bwrap, socat)가 없어 셸 명령을 가둘 수 없습니다. 설치한 뒤 다시 하세요(sudo apt-get install bubblewrap socat).');
+  expect(linux.chatRunBlocked).toBe(
+    '대화의 「실행」을 쓸 수 없습니다: 이 PC 에 샌드박스 도구(bwrap, socat)가 없어 셸 명령을 가둘 수 없습니다. 설치한 뒤 다시 하세요(sudo apt-get install bubblewrap socat). 「웹」은 됩니다.',
+  );
+  const p = await rig.project();
+  const res = await rig.call('POST', `/api/projects/${p.id}/chat`, { message: '돌려 줘', mode: 'RUN' });
+  expect(res.status).toBe(400);
+  expect(((await res.json()) as ErrorBody).result).toBe(linux.chatRunBlocked ?? '');
 });
 
 test('접근 보호: 다른 Origin 의 상태 변경과 허용되지 않은 Host 는 403', async () => {

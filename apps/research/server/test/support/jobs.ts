@@ -18,7 +18,7 @@ export interface JobRig {
 }
 
 /** 가짜 실행기(core fakeRunner)를 끼운 작업 서비스. 줄은 돌려 둔다. */
-export function jobRig(f: Fixture, options: { readonly windows?: boolean; readonly effort?: string } = {}): JobRig {
+export function jobRig(f: Fixture, options: { readonly windows?: boolean; readonly sandboxMissing?: readonly string[]; readonly effort?: string } = {}): JobRig {
   const s = services(f, options);
   let replies: Respond[] = [];
   let used = 0;

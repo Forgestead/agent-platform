@@ -5,12 +5,13 @@ import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { isWindows } from '@forgestead/agent-core/platform/os.ts';
 import { and, desc, eq, max } from 'drizzle-orm';
 
-import type { ExperimentPlan, ExperimentStatus } from '../api/research.ts';
+import { CHAT_RUN_WINDOWS_REASON, type ExperimentPlan, type ExperimentStatus } from '../api/research.ts';
 import type { ResearchDb } from '../db/open.ts';
 import { experiment, type ExperimentRow } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';
 import { relativeInside } from '../project/paths.ts';
+import { missingSandboxTools, SANDBOX_INSTALL_HINT } from '../jobs/sandbox-deps.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import { writeInside } from '../project/safe-write.ts';
 import { experimentDir, experimentSlug, renderPlan } from './plan-md.ts';
@@ -48,8 +49,15 @@ export function canTransition(from: ExperimentStatus, to: ExperimentStatus): boo
 /** Windows 에서 `EXP_RUN` 을 받지 않는 이유(화면에 그대로 보인다). */
 export const WINDOWS_REASON = 'Windows 에서는 실험을 실행하지 않습니다. 셸 명령을 가둘 샌드박스가 없습니다(macOS, Linux 에서 실행하세요).';
 
+/** 샌드박스 도구가 없을 때의 이유(화면에 그대로 보인다). */
+function missingToolsReason(what: string, missing: readonly string[]): string {
+  return `${what}: 이 PC 에 샌드박스 도구(${missing.join(', ')})가 없어 셸 명령을 가둘 수 없습니다. 설치한 뒤 다시 하세요(${SANDBOX_INSTALL_HINT}).`;
+}
+
 export interface ExperimentDeps {
   readonly windows?: () => boolean;
+  /** 이 PC 에 없는 샌드박스 도구(시험이 바꾼다). 없으면 `missingSandboxTools`(Linux 의 bwrap, socat). */
+  readonly sandboxMissing?: () => readonly string[];
 }
 
 /** 실험: 계획 기록, 승인, 실행 상태, 결과 기록. 작업 접수는 작업 서비스가 한다. */
@@ -58,17 +66,32 @@ export class ExperimentService {
   readonly #events: RecordEvents;
   readonly #projects: ProjectService;
   readonly #windows: () => boolean;
+  readonly #sandboxMissing: () => readonly string[];
 
   constructor(db: ResearchDb, events: RecordEvents, projects: ProjectService, deps: ExperimentDeps = {}) {
     this.#db = db;
     this.#events = events;
     this.#projects = projects;
     this.#windows = deps.windows ?? isWindows;
+    this.#sandboxMissing = deps.sandboxMissing ?? (() => missingSandboxTools());
   }
 
-  /** 이 PC 에서 실험을 실행할 수 있는가. 못 하면 이유. */
+  /** 이 PC 에서 실험을 실행할 수 있는가(Windows 가 아니고 샌드박스 도구가 있다). 못 하면 이유. */
   runBlockedReason(): string | null {
-    return this.#windows() ? WINDOWS_REASON : null;
+    if (this.#windows()) {
+      return WINDOWS_REASON;
+    }
+    const missing = this.#sandboxMissing();
+    return missing.length === 0 ? null : missingToolsReason('실험을 실행할 수 없습니다', missing);
+  }
+
+  /** 대화의 「실행」(샌드박스 셸)을 쓸 수 있는가. 못 하면 이유. 실험 실행과 같은 조건이고 말만 다르다. */
+  chatRunBlockedReason(): string | null {
+    if (this.#windows()) {
+      return CHAT_RUN_WINDOWS_REASON;
+    }
+    const missing = this.#sandboxMissing();
+    return missing.length === 0 ? null : `${missingToolsReason('대화의 「실행」을 쓸 수 없습니다', missing)} 「웹」은 됩니다.`;
   }
 
   /**

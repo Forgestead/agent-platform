@@ -22,6 +22,7 @@ export function projectRoutes(app: Hono, s: AppServices, options: HttpOptions): 
       version: options.version,
       os: isWindows() ? 'windows' : process.platform,
       expRunBlocked: s.experiments.runBlockedReason(),
+      chatRunBlocked: s.experiments.chatRunBlockedReason(),
       model: options.model,
     }),
   );
