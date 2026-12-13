@@ -27,6 +27,18 @@ export const PROJECT_STAGE_LABELS: Readonly<Record<ProjectStage, string>> = {
   DONE: '완료',
 };
 
+/** 영상 분류. 늘릴 때는 여기와 라벨 표, 프롬프트의 지침 표(`jobs/prompt.ts` 의 `CATEGORY_GUIDES`)에 더한다. */
+export const CATEGORIES = ['LECTURE', 'TALK'] as const;
+export type Category = (typeof CATEGORIES)[number];
+
+export const CATEGORY_LABELS: Readonly<Record<Category, string>> = { LECTURE: '강의', TALK: '발표' };
+
+/** 프로젝트 설정: 분류(null = 분류 없음)와 목표 길이(초, null = Claude 가 정함). */
+export interface ProjectSettings {
+  readonly category: Category | null;
+  readonly targetSec: number | null;
+}
+
 export const ASSET_KINDS = ['MATERIAL', 'BRIEF'] as const;
 export type AssetKind = (typeof ASSET_KINDS)[number];
 
@@ -84,6 +96,11 @@ export interface PlanData {
   readonly tone: string;
   readonly keyMessages: readonly string[];
   readonly sections: readonly PlanSection[];
+  /**
+   * 이 판을 만들 때의 프로젝트 설정. 서버가 저장할 때 찍는다(Claude 입력에는 없다). 0.3.0 앞에 만든 판에는 없다.
+   * 판 비교(`stage/diff.ts`)에는 넣지 않는다.
+   */
+  readonly madeWith?: ProjectSettings;
 }
 
 export interface ScriptSection {
