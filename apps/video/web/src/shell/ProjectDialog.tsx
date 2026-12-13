@@ -4,7 +4,7 @@ import type { ProjectSummary } from '@api/types.ts';
 import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { api } from '../lib/api.ts';
-import { AUTO_TARGET, type TargetChoice, categoryLabel, targetChoiceOf, targetMinutesText, targetOf } from '../lib/project-settings.ts';
+import { AUTO_TARGET, type TargetChoice, categoryLabel, targetChoiceOf, targetMinutesText, targetToSave } from '../lib/project-settings.ts';
 import { go } from '../lib/router.ts';
 import { toast, toastError } from '../ui/toast.tsx';
 
@@ -66,12 +66,14 @@ function ProjectForm({ ask, onDone }: { readonly ask: Ask; readonly onDone: () =
   const [choice, setChoice] = useState<TargetChoice>(targetChoiceOf(before?.targetSec ?? null));
   const [custom, setCustom] = useState(choice === 'custom' ? targetMinutesText(before?.targetSec ?? null) : '');
   const [targetError, setTargetError] = useState<string | null>(null);
+  // 목표 칸(고르기, 직접 입력)을 건드렸는가. 안 건드렸으면 저장된 값을 그대로 쓴다(`targetToSave`)
+  const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const customRef = useRef<HTMLInputElement>(null);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const target = targetOf(choice, custom);
+    const target = targetToSave({ before: before?.targetSec, touched, choice, custom });
     if (!target.ok) {
       setTargetError(target.reason);
       customRef.current?.focus();
@@ -155,6 +157,7 @@ function ProjectForm({ ask, onDone }: { readonly ask: Ask; readonly onDone: () =
                 checked={choice === t}
                 onChange={() => {
                   setChoice(t);
+                  setTouched(true);
                   setTargetError(null);
                 }}
               />
@@ -171,6 +174,7 @@ function ProjectForm({ ask, onDone }: { readonly ask: Ask; readonly onDone: () =
               value={custom}
               onChange={(e) => {
                 setCustom(e.target.value);
+                setTouched(true);
                 setTargetError(null);
               }}
               placeholder="예: 7"

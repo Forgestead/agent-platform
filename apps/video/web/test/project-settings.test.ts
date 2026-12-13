@@ -9,6 +9,7 @@ import {
   targetLabel,
   targetMinutesText,
   targetOf,
+  targetToSave,
 } from '../src/lib/project-settings.ts';
 
 describe('분류와 목표 길이 표시', () => {
@@ -61,10 +62,29 @@ describe('목표 길이 입력(프리셋 + 직접 입력)', () => {
     expect(parseTargetMinutes('1.333').ok).toBe(false);
   });
 
+  test('십진수 분만 받는다(16진수, 지수, 부호, 쉼표는 거부)', () => {
+    for (const text of ['0x10', '1e2', '1E1', '+5', '.5', '5.', '1,5', '7분', 'Infinity']) {
+      expect(parseTargetMinutes(text)).toEqual({ ok: false, reason: '목표 길이를 분으로 넣으세요(1~60).' });
+    }
+  });
+
   test('고른 칸과 직접 입력 글에서 보낼 값을 만든다', () => {
     expect(targetOf('auto', '')).toEqual({ ok: true, targetSec: null });
     expect(targetOf(10, '99')).toEqual({ ok: true, targetSec: 600 });
     expect(targetOf('custom', '12')).toEqual({ ok: true, targetSec: 720 });
     expect(targetOf('custom', '').ok).toBe(false);
+  });
+
+  test('설정 창에서 목표 칸을 건드리지 않았으면 저장된 값을 그대로 쓴다(다시 풀지 않는다)', () => {
+    // API 로 넣은 100초는 칸에 1.667분으로 보이지만, 이름만 바꿀 때 막히지 않는다
+    expect(targetChoiceOf(100)).toBe('custom');
+    expect(parseTargetMinutes(targetMinutesText(100)).ok).toBe(false);
+    expect(targetToSave({ before: 100, touched: false, choice: 'custom', custom: '1.667' })).toEqual({ ok: true, targetSec: 100 });
+    expect(targetToSave({ before: null, touched: false, choice: 'auto', custom: '' })).toEqual({ ok: true, targetSec: null });
+    // 건드렸으면 칸의 값을 푼다
+    expect(targetToSave({ before: 100, touched: true, choice: 'custom', custom: '1.667' }).ok).toBe(false);
+    expect(targetToSave({ before: 100, touched: true, choice: 5, custom: '' })).toEqual({ ok: true, targetSec: 300 });
+    // 새 프로젝트(before 없음)는 늘 칸의 값을 쓴다
+    expect(targetToSave({ before: undefined, touched: false, choice: 10, custom: '' })).toEqual({ ok: true, targetSec: 600 });
   });
 });

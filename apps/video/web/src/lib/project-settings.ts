@@ -36,11 +36,14 @@ export type TargetResult = { readonly ok: true; readonly targetSec: number | nul
 
 const RANGE = `${TARGET_MIN_SEC / 60}분부터 ${TARGET_MAX_SEC / 60}분까지`;
 
+/** 직접 입력 칸이 받는 꼴: 십진수 분(`7`, `1.5`). `Number()` 가 받는 16진수(`0x10`)와 지수(`1e2`)는 거른다. */
+const MINUTES = /^\d+(\.\d+)?$/;
+
 /** 직접 입력한 분을 초로 바꾼다. 범위는 서버와 같은 상수를 쓴다. */
 export function parseTargetMinutes(text: string): TargetResult {
   const trimmed = text.trim();
   const minutes = Number(trimmed);
-  if (trimmed === '' || !Number.isFinite(minutes)) {
+  if (!MINUTES.test(trimmed) || !Number.isFinite(minutes)) {
     return { ok: false, reason: `목표 길이를 분으로 넣으세요(${TARGET_MIN_SEC / 60}~${TARGET_MAX_SEC / 60}).` };
   }
   const sec = Math.round(minutes * 60);
@@ -59,4 +62,20 @@ export function targetOf(choice: TargetChoice, customMinutes: string): TargetRes
     return { ok: true, targetSec: null };
   }
   return choice === 'custom' ? parseTargetMinutes(customMinutes) : { ok: true, targetSec: choice * 60 };
+}
+
+/**
+ * 창이 저장할 목표 길이. 설정 창에서 목표 칸을 건드리지 않았으면 저장된 값을 그대로 쓴다 — 분으로 보이는 칸을 다시
+ * 풀면 분으로 떨어지지 않는 값(API 로 넣은 100초 등)에서 이름만 바꿔도 막힌다. 새 프로젝트(`before` 없음)는 칸의 값.
+ */
+export function targetToSave(input: {
+  readonly before: number | null | undefined;
+  readonly touched: boolean;
+  readonly choice: TargetChoice;
+  readonly custom: string;
+}): TargetResult {
+  if (input.before !== undefined && !input.touched) {
+    return { ok: true, targetSec: input.before };
+  }
+  return targetOf(input.choice, input.custom);
 }
