@@ -18,6 +18,7 @@ import {
  * - 피드백: 현재 판(DRAFT·APPROVED·STALE)에 남기고 다시 하기를 접수한다.
  * - 실행(기획 시작, 다시 만들기): 기획은 자료 분석이 모두 끝나야, 뒤 단계는 앞 단계가 승인돼야. 현재 판이 없거나 STALE 일 때만.
  * - 단계 작업(PLAN·SCRIPT·SCENES·REVISE)이 줄에 있거나 도는 동안에는 승인·피드백·실행을 받지 않는다.
+ * - 프로젝트 설정(분류, 목표 길이)도 그동안에는 바꾸지 못한다(`decideSettings`).
  */
 
 export class TransitionError extends InputError {}
@@ -149,6 +150,14 @@ export function decideRun(s: Snapshot, stage: StageName): void {
       `이미 ${STAGE_LABELS[stage]} ${current.version}판이 있습니다. 고칠 것은 검토 막대의 「피드백」으로 남기세요.`,
     );
   }
+}
+
+/**
+ * 분류와 목표 길이 바꾸기. 단계 작업이 줄에 있거나 도는 동안에는 받지 않는다: 그 작업의 프롬프트와 저장 검사가
+ * 시작할 때의 설정으로 돌기 때문이다. 자료 분석 작업은 막지 않는다.
+ */
+export function decideSettings(s: Snapshot): void {
+  requireIdle(s);
 }
 
 export function projectStage(s: Snapshot): ProjectStage {

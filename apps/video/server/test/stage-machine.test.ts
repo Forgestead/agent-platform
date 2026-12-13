@@ -12,6 +12,7 @@ import {
   decideFeedback,
   decideRun,
   decideSave,
+  decideSettings,
   projectStage,
   reviewPending,
 } from '../src/stage/machine.ts';
@@ -221,6 +222,19 @@ describe('피드백', () => {
   test('단계 작업이 도는 동안에는 피드백을 받지 않는다', () => {
     const plan = v('PLAN', 1, 'DRAFT');
     expect(refusal(() => decideFeedback(snap({ versions: [plan], activeJobs: [{ id: 2, kind: 'PLAN' }] }), 'PLAN', plan.id))).toContain('#2');
+  });
+});
+
+describe('분류와 목표 길이 바꾸기', () => {
+  test('단계 작업이 없으면 바꾼다(자료 분석 작업은 막지 않는다)', () => {
+    expect(() => decideSettings(snap())).not.toThrow();
+    expect(() => decideSettings(snap({ versions: [v('PLAN', 1, 'APPROVED')], activeJobs: [{ id: 3, kind: 'MATERIAL' }] }))).not.toThrow();
+  });
+
+  test('단계 작업(기획, 대본, 장면, 다시 하기)이 줄에 있거나 도는 동안에는 받지 않는다', () => {
+    for (const kind of ['PLAN', 'SCRIPT', 'SCENES', 'REVISE'] as const) {
+      expect(refusal(() => decideSettings(snap({ activeJobs: [{ id: 4, kind }] })))).toContain('#4');
+    }
   });
 });
 

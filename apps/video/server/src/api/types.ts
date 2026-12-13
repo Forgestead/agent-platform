@@ -5,6 +5,7 @@
 import type {
   AssetKind,
   AssetStatus,
+  Category,
   Feedback,
   JobKind,
   MaterialNotes,
@@ -47,6 +48,12 @@ export interface ProjectSummary {
   readonly folderMissing: boolean;
   readonly materials: { readonly total: number; readonly done: number; readonly analyzing: number; readonly failed: number };
   readonly briefs: number;
+  /** 영상 분류(null 이면 분류 없음). */
+  readonly category: Category | null;
+  /** 목표 길이(초, null 이면 Claude 가 정한다). */
+  readonly targetSec: number | null;
+  /** 분류와 목표 길이를 지금 바꿀 수 없으면 이유(단계 작업이 줄에 있거나 도는 중). null 이면 바꿀 수 있다. */
+  readonly settingsBlocked: string | null;
   /** 사람의 검토를 기다리는 판이 있다(현재 판이 DRAFT). */
   readonly reviewPending: boolean;
   readonly openQuestions: number;

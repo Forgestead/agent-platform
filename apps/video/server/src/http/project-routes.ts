@@ -1,20 +1,24 @@
-import { pathId } from '@forgestead/agent-core/http/params.ts';
+import { ParamError, pathId } from '@forgestead/agent-core/http/params.ts';
 import { serveStatic } from '@forgestead/agent-core/http/static.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import type { Hono } from 'hono';
 import { z } from 'zod';
 
+import type { ProjectSettings } from '../api/stage-data.ts';
 import type { ProjectDetail, UploadResult } from '../api/types.ts';
 import { rejectionText } from '../api/upload-text.ts';
 import type { AssetRow } from '../db/schema.ts';
 import type { Services } from '../boot/services.ts';
 import { NotFoundError } from '../errors.ts';
-import { PROJECT_FOLDERS } from '../project/project-service.ts';
+import { PROJECT_FOLDERS, type ProjectPatch } from '../project/project-service.ts';
 import { planBlocked } from '../stage/stage-view.ts';
 import { BRIEF_MAX_BYTES, EMPTY_FILE, MATERIAL_MAX_BYTES, MULTIPART_MARGIN_BYTES, megabytes } from '../upload/check.ts';
 import { checkContentLength, jsonBody } from './respond.ts';
 
-const NAME = z.object({ name: z.string() });
+// 분류 이름과 길이의 범위는 서비스가 본다(이유를 한국어로 돌려준다). 여기서는 모양만 본다
+const SETTINGS = { category: z.string().nullable().optional(), targetSec: z.number().nullable().optional() };
+const CREATE = z.object({ name: z.string(), ...SETTINGS });
+const PATCH = z.object({ name: z.string().optional(), ...SETTINGS });
 const BRIEF_TEXT = z.object({ name: z.string().default(''), text: z.string() });
 
 /** 자료 요청의 본문 상한: 자료 최대 크기 + multipart 머리 몫(= Bun 본문 상한). 검사와 같은 상수에서 나온다. */
@@ -30,8 +34,8 @@ export function projectRoutes(s: Services): (app: Hono) => void {
     app.get('/api/projects', (c) => c.json(s.projects.list()));
 
     app.post('/api/projects', async (c) => {
-      const { name } = await jsonBody(c.req.raw, NAME);
-      const row = s.projects.create(name);
+      const { name, ...settings } = await jsonBody(c.req.raw, CREATE);
+      const row = s.projects.create(name, settings as Partial<ProjectSettings>);
       return c.json(projectDetail(s, row.id), 201);
     });
 
@@ -39,8 +43,12 @@ export function projectRoutes(s: Services): (app: Hono) => void {
 
     app.patch('/api/projects/:id', async (c) => {
       const id = pathId(c.req.param('id'));
-      const { name } = await jsonBody(c.req.raw, NAME);
-      s.projects.rename(id, name);
+      // 준 칸만 고친다(이름, 분류, 목표 길이). 분류와 목표 길이는 null 로 지운다
+      const patch = await jsonBody(c.req.raw, PATCH);
+      if (patch.name === undefined && patch.category === undefined && patch.targetSec === undefined) {
+        throw new ParamError('고칠 것이 없습니다. name, category, targetSec 중 하나를 주세요.');
+      }
+      s.projects.update(id, patch as ProjectPatch);
       return c.json(projectDetail(s, id));
     });
 
