@@ -21,13 +21,14 @@ description: >-
   다시 읽는다. 주기적으로 묻지 않는다.
 - 실시간 연결은 `src/lib/events.ts` 의 하나만 쓴다. 새 `EventSource` 를 만들지 않는다.
 - API 호출은 `src/lib/api.ts` 의 `api` 로만 한다. 실패는 `toastError` 로 서버의 `result` 글을 보여 준다.
+- 브라우저 저장소는 `src/lib/storage.ts` 의 `readText`, `writeText` 로만 쓰고, 열쇠는 그 파일의 `KEYS` 에 둔다.
 
 ## 검토 막대
 
 - 승인, 피드백, 다시 만들기 버튼은 `StageView.actions` 의 거절 이유가 있으면 끄고, 그 이유를 `title` 로 보인다.
   화면에서 단계 전이를 따로 판단하지 않는다.
 - 항목 코멘트 키는 서버 `src/stage/diff.ts` 의 항목 키와 같게 쓴다(`section:<id>` 등).
-- 코멘트와 전체 피드백 초안은 판 id 별로 `sessionStorage` 에 둔다(`va-review:<판 id>`, `va-review-text:<판 id>`).
+- 코멘트와 전체 피드백 초안은 판 id 별로 `sessionStorage` 에 둔다(`KEYS.reviewPrefix`, `KEYS.reviewTextPrefix`).
 
 ## 차트
 
