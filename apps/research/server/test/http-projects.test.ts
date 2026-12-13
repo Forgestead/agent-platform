@@ -131,6 +131,26 @@ test('현황의 「내 차례」: 승인을 기다리는 실험, 대기 후보 �
   expect(o.waiting.failedReferences).toEqual([{ id: bad.id, title: 'bad' }]);
 });
 
+test('「내 차례」: 재계획이 줄에 있거나 도는 실험은 승인 대기에서 뺀다(끝나면 다시 센다)', async () => {
+  const p = await rig.project();
+  const exp = rig.s.experiments.propose(p.id, { title: 'Replan', hypothesis: 'h', steps: ['s'], commands: [], metrics: ['acc'], estimatedMinutes: 3 });
+  const other = rig.s.experiments.propose(p.id, { title: 'Other', hypothesis: 'h', steps: ['s'], commands: [], metrics: ['acc'], estimatedMinutes: 3 });
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  rig.respond(async () => {
+    await gate;
+  });
+  await rig.json('POST', `/api/experiments/${exp.id}/feedback`, { text: '단계를 줄여 줘' }, 202);
+  const during = await rig.json<OverviewView>('GET', `/api/projects/${p.id}/overview`);
+  expect(during.waiting.experiments).toEqual([{ id: other.id, no: 2, title: 'Other' }]);
+  release();
+  await rig.idle();
+  const after = await rig.json<OverviewView>('GET', `/api/projects/${p.id}/overview`);
+  expect(after.waiting.experiments.map((e) => e.id)).toEqual([exp.id, other.id]);
+});
+
 test('현황: 숫자 타일, 발견(출처 이름), 지표 시리즈, 활동의 기록 수', async () => {
   const p = await rig.project();
   rig.respond(async (_req, tools) => {

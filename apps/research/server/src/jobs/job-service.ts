@@ -166,16 +166,24 @@ export class JobService {
    */
   approve(experimentId: number): Job {
     const current = this.#s.experiments.get(experimentId);
-    const planning = this.store
-      .list({ scope: String(current.projectId), kinds: ['EXP_PLAN'], statuses: ['QUEUED', 'RUNNING'] })
-      .some((j) => j.id === current.jobId || (j.input as JobInputs['EXP_PLAN']).experimentId === experimentId);
-    if (planning) {
+    if (this.planningCheck(current.projectId)(current)) {
       throw new ConflictError('이 실험의 재계획이 아직 끝나지 않았습니다. 새 계획이 나온 뒤 승인하세요.');
     }
     const exp = this.#s.experiments.approve(experimentId);
     const job = this.#submit('EXP_RUN', exp.projectId, `실험 ${pad(exp.no)} 실행: ${exp.title}`, { projectId: exp.projectId, experimentId: exp.id });
     this.#s.experiments.noteRunJob(exp.id, job.id);
     return job;
+  }
+
+  /**
+   * 그 프로젝트에서 계획 작업(처음 계획이나 재계획)이 줄에 있거나 도는 실험인지 가리는 함수. 승인 거부(409)와 현황의
+   * 「승인 대기」 셈이 같은 기준을 쓴다(재계획 중인 실험은 아직 사람 차례가 아니다).
+   */
+  planningCheck(projectId: number): (exp: { readonly id: number; readonly jobId: number | null }) => boolean {
+    const plans = this.store.list({ scope: String(projectId), kinds: ['EXP_PLAN'], statuses: ['QUEUED', 'RUNNING'] });
+    const jobIds = new Set(plans.map((j) => j.id));
+    const experimentIds = new Set(plans.map((j) => (j.input as JobInputs['EXP_PLAN']).experimentId));
+    return (exp) => experimentIds.has(exp.id) || (exp.jobId !== null && jobIds.has(exp.jobId));
   }
 
   status(projectId: number): Job {

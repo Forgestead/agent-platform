@@ -16,6 +16,7 @@ export function buildOverview(s: ToolServices, jobs: JobService, projectId: numb
   const findings = s.records.findings(projectId);
   const timeline: TimelineItem[] = jobs.list(projectId, { limit: TIMELINE }).map((j) => ({ ...jobView(j), records: jobs.records(j.id) }));
   const pending = s.candidates.list(projectId, 'PENDING').length;
+  const planning = jobs.planningCheck(projectId);
   const names = new Map<string, number>();
   for (const e of exps) {
     for (const m of e.metrics ?? []) {
@@ -34,8 +35,9 @@ export function buildOverview(s: ToolServices, jobs: JobService, projectId: numb
       findings: findings.length,
     },
     waiting: {
+      // 승인 대기: 계획 상태이고 그 계획 작업(재계획)이 줄에 있거나 돌지 않는 것
       experiments: exps
-        .filter((e) => e.status === 'PLANNED')
+        .filter((e) => e.status === 'PLANNED' && !planning(e))
         .sort((a, b) => a.no - b.no)
         .map((e) => ({ id: e.id, no: e.no, title: e.title })),
       candidates: pending,
