@@ -1,9 +1,10 @@
+import { Database } from 'bun:sqlite';
 import { describe, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
-import { generateSQLiteDrizzleJson, generateSQLiteMigration } from 'drizzle-kit/api';
+import { type DrizzleSQLiteSnapshotJSON, generateSQLiteDrizzleJson, generateSQLiteMigration } from 'drizzle-kit/api';
 import { eq } from 'drizzle-orm';
 
 import { MIGRATIONS } from '../src/db/migrations/index.ts';
@@ -30,6 +31,17 @@ describe('DB', () => {
     expect(tables).toEqual(['asset', 'job', 'job_event', 'project', 'question', 'setting', 'stage_output']);
     expect(columns(db, 'job_event')).toContain('tool_use_id');
     expect(columns(db, 'stage_output')).toEqual(['id', 'project_id', 'stage', 'version', 'data', 'status', 'feedback', 'job_id', 'created_at']);
+    db.close();
+  });
+
+  test('0.3.0: 프로젝트의 분류와 목표 길이, 자료의 코멘트 칸(모두 비울 수 있다)', () => {
+    const db = openVideoMemoryDatabase();
+    expect(columns(db, 'project')).toEqual(['id', 'name', 'folder', 'stage', 'created_at', 'category', 'target_sec']);
+    expect(columns(db, 'asset')).toContain('comment');
+    const p = db.db.insert(schema.project).values({ name: '옛 프로젝트', folder: 'projects/1' }).returning().get();
+    expect(p).toMatchObject({ category: null, targetSec: null });
+    const a = db.db.insert(schema.asset).values({ projectId: p.id, kind: 'BRIEF', file: 'a.md', mime: 'text/markdown', status: 'DONE' }).returning().get();
+    expect(a.comment).toBeNull();
     db.close();
   });
 
@@ -62,23 +74,89 @@ describe('DB', () => {
     try {
       const db = openVideoDatabase(home);
       expect(db.file).toBe(join(home, 'video-agent.db'));
-      expect(db.migrated.applied).toEqual(['0000_init']);
+      expect(db.migrated.applied).toEqual(MIGRATIONS.map((m) => m.tag));
+      expect(MIGRATIONS[0]!.tag).toBe('0000_init');
       db.close();
     } finally {
       rmSync(home, { recursive: true, force: true });
     }
   });
 
+  /**
+   * `schema.ts` 를 고치고 `bun run db:generate` 를 잊으면 여기서 걸린다: drizzle-kit 이 마지막 스냅샷과 지금 스키마를
+   * 비교해 만들 SQL 이 없어야 한다.
+   */
   test('schema.ts 와 마이그레이션이 어긋나지 않는다(바꿨으면 bun run db:generate)', async () => {
+    const dir = resolve(import.meta.dir, '../src/db/migrations');
+    const journal = JSON.parse(readFileSync(join(dir, 'meta/_journal.json'), 'utf8')) as { entries: { idx: number; tag: string }[] };
+    const last = journal.entries.reduce((a, b) => (b.idx > a.idx ? b : a));
+    expect(journal.entries.map((e) => e.tag)).toEqual(MIGRATIONS.map((m) => m.tag));
+    const snapshotFile = join(dir, 'meta', `${String(last.idx).padStart(4, '0')}_snapshot.json`);
+    const previous = JSON.parse(readFileSync(snapshotFile, 'utf8')) as DrizzleSQLiteSnapshotJSON;
+    const current = await generateSQLiteDrizzleJson(schema, previous.id);
+    expect(await generateSQLiteMigration(previous, current)).toEqual([]);
+  });
+
+  /**
+   * 마이그레이션 SQL 자체도 본다: 낸 마이그레이션을 차례로 적용한 DB 와, 빈 스키마에서 지금 `schema.ts` 로 한 번에 만든
+   * DB 가 같은 모양(칸 이름, 타입, NOT NULL, 기본값, 기본 키, 인덱스와 그 칸, 외래 키)이어야 한다.
+   * 이미 낸 SQL 을 손으로 고치거나 줄을 지우면 여기서 걸린다(스냅샷 비교만으로는 못 잡는다).
+   */
+  test('마이그레이션을 적용한 DB 와 schema.ts 로 처음부터 만든 DB 의 모양이 같다', async () => {
     const empty = await generateSQLiteDrizzleJson({});
     const current = await generateSQLiteDrizzleJson(schema, empty.id);
-    const expected = (await generateSQLiteMigration(empty, current)).join('\n');
-    const applied = MIGRATIONS.map((m) => m.sql.replaceAll('--> statement-breakpoint', '\n'))
-      .join('\n')
-      .replace(/\s+/g, ' ')
-      .trim();
-    // 마이그레이션이 하나인 동안은 처음부터 만든 SQL 과 같아야 한다. 둘째부터는 스냅샷 비교로 바꾼다.
-    expect(MIGRATIONS).toHaveLength(1);
-    expect(applied).toBe(expected.replace(/\s+/g, ' ').trim());
+    const fresh = new Database(':memory:');
+    for (const statement of await generateSQLiteMigration(empty, current)) {
+      fresh.run(statement);
+    }
+    const migrated = openVideoMemoryDatabase();
+    try {
+      const expected = shapeOf(fresh);
+      expect(Object.keys(expected)).toEqual(['asset', 'job', 'job_event', 'project', 'question', 'setting', 'stage_output']);
+      expect(shapeOf(migrated.sqlite)).toEqual(expected);
+    } finally {
+      migrated.close();
+      fresh.close();
+    }
   });
 });
+
+const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
+
+/** 표마다 칸(이름순), 인덱스(이름순, 칸 포함), 외래 키. 마이그레이션 기록 표(core)와 SQLite 내부 표는 뺀다. */
+function shapeOf(sqlite: Database): Record<string, unknown> {
+  const tables = sqlite
+    .query<{ name: string }, []>("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+    .all()
+    .map((r) => r.name)
+    .filter((name) => !name.startsWith('sqlite_') && name !== 'schema_migration');
+  return Object.fromEntries(
+    tables.map((table) => {
+      const columns = sqlite
+        .query<{ name: string; type: string; notnull: number; dflt_value: string | null; pk: number }, []>(`PRAGMA table_info(${table})`)
+        .all()
+        .map(({ name, type, notnull, dflt_value, pk }) => ({ name, type, notnull, dflt_value, pk }))
+        .sort(byName);
+      const indexes = sqlite
+        .query<{ name: string; unique: number; origin: string; partial: number }, []>(`PRAGMA index_list(${table})`)
+        .all()
+        .map(({ name, unique, origin, partial }) => ({
+          name,
+          unique,
+          origin,
+          partial,
+          columns: sqlite
+            .query<{ name: string }, []>(`PRAGMA index_info(${name})`)
+            .all()
+            .map((c) => c.name),
+        }))
+        .sort(byName);
+      const foreignKeys = sqlite
+        .query<{ table: string; from: string; to: string; on_update: string; on_delete: string }, []>(`PRAGMA foreign_key_list(${table})`)
+        .all()
+        .map(({ table: to_table, from, to, on_update, on_delete }) => ({ to_table, from, to, on_update, on_delete }))
+        .sort((a, b) => a.from.localeCompare(b.from));
+      return [table, { columns, indexes, foreignKeys }];
+    }),
+  );
+}

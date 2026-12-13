@@ -72,7 +72,7 @@ describe('설정 읽기', () => {
   });
 });
 
-describe('0.2.0 에서 바뀐 옛 키(0.2.x 동안 읽는다)', () => {
+describe('0.2.0 에서 바뀐 옛 키(0.3.x 까지 읽는다)', () => {
   test('지금 키가 비었으면 옛 키(VIDEO_PORT, VIDEO_MODEL, VIDEO_EFFORT) 값을 읽는다', () => {
     const config = loadConfig({ VIDEO_PORT: '9100', VIDEO_MODEL: 'opus' }, new Map([['VIDEO_EFFORT', 'low']]), tempHome());
     expect(config.port).toBe(9100);
@@ -113,7 +113,7 @@ describe('0.2.0 에서 바뀐 옛 키(0.2.x 동안 읽는다)', () => {
     ]);
     const lines = renamedKeyWarnings(uses);
     expect(lines).toEqual([
-      '옛 설정 키 VIDEO_PORT 의 값을 읽었습니다. VIDEO_AGENT_PORT 로 이름을 바꾸세요(0.3.0 부터 옛 키는 읽지 않습니다).',
+      '옛 설정 키 VIDEO_PORT 의 값을 읽었습니다. VIDEO_AGENT_PORT 로 이름을 바꾸세요(0.4.0 부터 옛 키는 읽지 않습니다).',
       '옛 설정 키 VIDEO_MODEL 줄을 지우세요(OS 환경변수면 그 변수). VIDEO_AGENT_MODEL 에 값이 있어 그것을 씁니다.',
     ]);
     for (const line of lines) {

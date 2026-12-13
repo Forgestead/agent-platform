@@ -1,6 +1,8 @@
 import {
+  CATEGORY_LABELS,
   type PageRef,
   type PlanData,
+  type ProjectSettings,
   SHOT_LABELS,
   STAGE_LABELS,
   type ScenesData,
@@ -24,11 +26,22 @@ export function stageFileName(stage: StageName, version: number): string {
 /** 자료 id -> 파일 이름(지운 자료는 `자료 #id`). */
 export type AssetNames = ReadonlyMap<number, string>;
 
-export function stageMarkdown(stage: StageName, version: number, data: StageData, assets: AssetNames): string {
+/**
+ * 단계 문서 한 판. `withSettings` 는 기획을 만들 때의 프로젝트 설정 줄(`- 만들 때 설정: …`)을 넣을지다:
+ * 폴더에 쓰는 문서(`StageService.writeMarkdown`)만 넣는다. 프롬프트에 싣는 문서(`jobs/prompt.ts`)는 넣지 않는다 —
+ * 옛 설정이 지금 설정(「영상 설정」)과 함께 가거나, 대본과 장면에 목표 길이가 실리지 않게.
+ */
+export function stageMarkdown(
+  stage: StageName,
+  version: number,
+  data: StageData,
+  assets: AssetNames,
+  options: { readonly withSettings?: boolean } = {},
+): string {
   const head = `# ${STAGE_LABELS[stage]} ${version}판`;
   switch (stage) {
     case 'PLAN':
-      return planMarkdown(head, data as PlanData, assets);
+      return planMarkdown(head, data as PlanData, assets, options.withSettings === true);
     case 'SCRIPT':
       return scriptMarkdown(head, data as ScriptData);
     default:
@@ -36,7 +49,7 @@ export function stageMarkdown(stage: StageName, version: number, data: StageData
   }
 }
 
-function planMarkdown(head: string, plan: PlanData, assets: AssetNames): string {
+function planMarkdown(head: string, plan: PlanData, assets: AssetNames, withSettings: boolean): string {
   const total = plan.sections.reduce((sum, s) => sum + s.seconds, 0);
   return lines(
     `${head}: ${plan.title}`,
@@ -45,6 +58,7 @@ function planMarkdown(head: string, plan: PlanData, assets: AssetNames): string 
     `- 목표: ${plan.goal}`,
     `- 길이: ${formatSeconds(plan.durationSec)}`,
     `- 말투: ${plan.tone}`,
+    ...(!withSettings || plan.madeWith === undefined ? [] : [`- 만들 때 설정: ${settingsText(plan.madeWith)}`]),
     '',
     '## 핵심 메시지',
     '',
@@ -58,8 +72,15 @@ function planMarkdown(head: string, plan: PlanData, assets: AssetNames): string 
       (s, i) => `| ${i + 1} | ${cell(s.name)} (${s.id}) | ${s.seconds} | ${cell(s.summary)} | ${cell(refs(s.materials, assets))} |`,
     ),
     '',
-    `구성 합계 ${formatSeconds(total)} / 목표 ${formatSeconds(plan.durationSec)}`,
+    `구성 합계 ${formatSeconds(total)} / 길이 ${formatSeconds(plan.durationSec)}`,
   );
+}
+
+/** 그 판을 만들 때의 프로젝트 설정 한 줄(「분류 발표, 목표 길이 10분」). */
+function settingsText(s: ProjectSettings): string {
+  const category = s.category === null ? '분류 없음' : `분류 ${CATEGORY_LABELS[s.category]}`;
+  const target = s.targetSec === null ? '목표 길이는 Claude 가 정함' : `목표 길이 ${formatSeconds(s.targetSec)}`;
+  return `${category}, ${target}`;
 }
 
 function scriptMarkdown(head: string, script: ScriptData): string {

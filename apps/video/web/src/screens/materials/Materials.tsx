@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { api } from '../../lib/api.ts';
 import { go, onLink } from '../../lib/router.ts';
 import { drawer } from '../../shell/drawer-store.ts';
+import { ProjectSettingsBar } from '../../shell/ProjectSettings.tsx';
 import { DropZone } from '../../ui/DropZone.tsx';
 import { Files } from '../../ui/icons.tsx';
 import { toast, toastError } from '../../ui/toast.tsx';
@@ -59,6 +60,8 @@ export function Materials({ detail }: { readonly detail: ProjectDetail }) {
       <div className="head">
         <h1>자료</h1>
         <span className="sub">PDF·PPTX·이미지 자료와 txt·md 설명을 따로 올립니다. 자료는 올리면 바로 분석합니다.</span>
+        <span className="sp" />
+        <ProjectSettingsBar project={p} />
       </div>
       <PlanCta detail={detail} />
       <div className="cols2">

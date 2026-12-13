@@ -54,6 +54,12 @@ cd web && bun run typecheck && bun run test && bun run build   # 화면 앱(빌�
   거부하는 데 쓰지 않는다.
 - 단계 전이(실행, 승인, 피드백, 낡음)는 `src/stage/machine.ts` 의 순수 함수가 정한다. 서비스와 화면은 그 결과
   (`StageView.actions` 의 거절 이유)를 그대로 쓰고 같은 판단을 다시 하지 않는다.
+- 프로젝트 설정(분류, 목표 길이)을 바꿀 수 있는지도 `machine.ts` 의 `decideSettings` 가 정한다(단계 작업이 줄에 있거나
+  돌면 409). 분류는 `src/api/stage-data.ts` 의 `CATEGORIES` 와 라벨 표, Claude 에게 가는 지침은 `src/jobs/prompt.ts` 의
+  `CATEGORY_GUIDES` 에 더한다. 프로젝트 이름과 코멘트의 길이, 목표 길이의 범위와 허용 폭, 코멘트 다듬기는
+  `src/api/limits.ts` 의 상수와 함수를 서버와 화면이 함께 쓴다(같은 값을 따로 두지 않는다).
+- 기획 판에는 서버가 만들 때의 설정을 찍는다(`PlanData.madeWith`, Claude 입력이 아니다). 설정이 바뀌어도 판을 낡게
+  하지 않는다. 화면이 어긋남을 알리고(`web/src/screens/plan/settings-notice.ts`) 이미 있는 피드백 흐름으로 다시 한다.
 - 화면과 함께 쓰는 응답 타입은 `src/api/` 에 둔다. 이 폴더는 `stage-data.ts` 말고는 아무것도 가져오지 않는다
   (`web/` 이 경로 별칭 `@api` 로 직접 읽는다).
 - 화면 주소는 `src/api/screens.ts` 한 곳에서 정한다. 서버(`src/http/app.ts`)와 화면 개발 서버(`web/vite.config.ts`)가
@@ -63,7 +69,7 @@ cd web && bun run typecheck && bun run test && bun run build   # 화면 앱(빌�
 - HTTP 오류는 `src/http/respond.ts` 가 바꾼다: 입력 400, 없음 404, 단계 전이 409, 크기 413, 그 밖 500(로그).
   본문은 `{ ok: false, result: '이유' }` 다.
 - 설정 키는 `src/config/config.ts` 의 `ENV_KEYS` 한 곳에서 정하고, 제품 키는 `VIDEO_AGENT_*` 로 짓는다. 키 이름을
-  바꾸면 옛 이름을 `RENAMED_KEYS` 에 남긴다(0.2.x 동안 새 키가 비면 옛 키를 읽고 경고, 0.3.0 에서 뺀다). 경고에
+  바꾸면 옛 이름을 `RENAMED_KEYS` 에 남긴다(0.3.x 까지 새 키가 비면 옛 키를 읽고 경고, 0.4.0 에서 뺀다). 경고에
   설정 값을 찍지 않는다. 루트 `.env.example` 은 `src/boot/env.template` 과 글자까지 같게 둔다(`test/config.test.ts`).
 - 자료 최대 크기는 `src/api/limits.ts` 의 `MATERIAL_MAX_BYTES`(127MB) 하나다. 검사, HTTP 상한, 화면 안내와 올리기
   전 검사가 이 상수를 쓴다(화면은 `@api/limits.ts` 로 직접). core `listen` 에 본문 상한 옵션이 없어 Bun 기본값(128MB)에서

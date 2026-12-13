@@ -6,6 +6,7 @@ import { log } from '@forgestead/agent-core/log.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { and, asc, eq } from 'drizzle-orm';
 
+import { COMMENT_MAX_CHARS, cleanComment, commentLength } from '../api/limits.ts';
 import type { MaterialNotes } from '../api/stage-data.ts';
 import type { AssetView, BriefView } from '../api/types.ts';
 import type { VideoDatabase } from '../db/open.ts';
@@ -86,6 +87,26 @@ export class AssetService {
     return row;
   }
 
+  /**
+   * 자료나 설명에 사람이 붙이는 짧은 코멘트(예: 「3장 그래프를 꼭 써 줘」, 「참고만」). 비우면 지운다.
+   * 프롬프트의 한 줄이라 줄바꿈과 이어진 공백은 한 칸으로 모은다. 다시 분석하지 않는다(다음 실행부터 실린다).
+   */
+  setComment(id: number, text: string): AssetRow {
+    const row = this.get(id);
+    const clean = cleanComment(text);
+    if (commentLength(clean) > COMMENT_MAX_CHARS) {
+      throw new InputError(`코멘트는 ${COMMENT_MAX_CHARS}자까지입니다.`);
+    }
+    const updated = this.deps.db
+      .update(asset)
+      .set({ comment: clean === '' ? null : clean })
+      .where(eq(asset.id, id))
+      .returning()
+      .get();
+    this.publish(id, row.projectId);
+    return updated;
+  }
+
   get(id: number): AssetRow {
     const row = this.deps.db.select().from(asset).where(eq(asset.id, id)).get();
     if (row === undefined) {
@@ -112,6 +133,7 @@ export class AssetService {
       extractedFile: row.extractedFile,
       status: row.status,
       analysis: row.analysis,
+      comment: row.comment,
       error: row.error,
       jobId: row.jobId,
       size: existsSync(path) ? statSync(path).size : null,

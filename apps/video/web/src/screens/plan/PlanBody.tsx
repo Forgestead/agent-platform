@@ -47,7 +47,7 @@ export function PlanBody({ data }: { readonly data: PlanData }) {
           구성 <span className="badge gray">{data.sections.length}개</span>
           <span className="sp" />
           <span className={`badge ${Math.abs(diff) <= Math.max(5, data.durationSec * 0.1) ? 'ok' : 'wait'}`}>
-            합계 {seconds(total)} / 목표 {seconds(data.durationSec)}
+            합계 {seconds(total)} / 길이 {seconds(data.durationSec)}
             {diff !== 0 && ` (${diff > 0 ? '+' : '-'}${seconds(Math.abs(diff))})`}
           </span>
         </h2>
@@ -71,7 +71,7 @@ export function PlanBody({ data }: { readonly data: PlanData }) {
           axis={
             <>
               <span>0초</span>
-              <span>{total < data.durationSec ? `목표 ${seconds(data.durationSec)}` : `합계 ${seconds(total)}`}</span>
+              <span>{total < data.durationSec ? `길이 ${seconds(data.durationSec)}` : `합계 ${seconds(total)}`}</span>
             </>
           }
         />

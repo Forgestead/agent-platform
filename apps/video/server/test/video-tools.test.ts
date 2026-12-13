@@ -40,7 +40,8 @@ function finishMaterials(s: Setup): void {
 }
 
 function ctx(s: Setup, partial: Partial<ToolContext>): ToolContext {
-  return { projectId: s.projectId, jobId: 0, stage: null, assetId: null, assets: h.assets, stages: h.stages, ...partial };
+  const settings = { category: null, targetSec: null };
+  return { projectId: s.projectId, jobId: 0, stage: null, assetId: null, settings, assets: h.assets, stages: h.stages, ...partial };
 }
 
 async function call(context: ToolContext, tool: VideoToolName, input: Record<string, unknown>) {
@@ -155,6 +156,9 @@ describe('save_plan', () => {
     expect(r).toMatchObject({ isError: false });
     expect(r.text).toContain('기획 1판');
     expect(r.text).toContain('구성 2개');
+    // 기획의 길이는 「길이」로 적는다(「목표」는 프로젝트 설정의 목표 길이에만 쓴다)
+    expect(r.text).toContain('합계 1분 / 길이 1분');
+    expect(r.text).not.toContain('목표');
     const row = h.stages.current(s.projectId, 'PLAN')!;
     expect(row).toMatchObject({ version: 1, status: 'DRAFT', jobId: c.jobId });
     expect((row.data as PlanData).sections[0]!.materials).toEqual([{ assetId: s.pptxId, page: 1 }]);

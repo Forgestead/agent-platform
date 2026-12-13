@@ -8,9 +8,11 @@ import { elapsed } from '../lib/format.ts';
 import { onLink } from '../lib/router.ts';
 import { aboutProject, useLoad } from '../lib/use-load.ts';
 import { PlanBody } from '../screens/plan/PlanBody.tsx';
+import { SettingsNotice } from '../screens/plan/SettingsNotice.tsx';
 import { ScenesBody } from '../screens/scenes/ScenesBody.tsx';
 import { ScriptBody } from '../screens/script/ScriptBody.tsx';
 import { drawer } from '../shell/drawer-store.ts';
+import { ProjectSettingsBar } from '../shell/ProjectSettings.tsx';
 import { SCREEN_ICONS } from '../ui/icons.tsx';
 import { toast, toastError } from '../ui/toast.tsx';
 import { jobNoticeOf } from './job-notice.ts';
@@ -49,6 +51,8 @@ export function StageScreen({ detail, screen }: { readonly detail: ProjectDetail
     <div className="head">
       <h1>{STAGE_LABELS[stage]}</h1>
       <span className="sub">{SUBTITLES[stage]}</span>
+      <span className="sp" />
+      <ProjectSettingsBar project={detail.project} />
     </div>
   );
   if (v === null) {
@@ -69,6 +73,7 @@ export function StageScreen({ detail, screen }: { readonly detail: ProjectDetail
         <>
           <ReviewBar key={version.id} view={v} version={version} onSelect={setSelected} />
           <JobNotice view={v} version={version} />
+          <SettingsNotice project={detail.project} view={v} version={version} />
           <Questions projectId={projectId} questions={v.questions} />
           <ReviewContext.Provider value={reviewOf(v, version, assetNames)}>
             <Body stage={stage} version={version} view={v} />

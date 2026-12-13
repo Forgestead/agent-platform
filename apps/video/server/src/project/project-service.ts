@@ -6,7 +6,8 @@ import { log } from '@forgestead/agent-core/log.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { and, desc, eq } from 'drizzle-orm';
 
-import { type JobKind, STAGES } from '../api/stage-data.ts';
+import { PROJECT_NAME_MAX_CHARS, TARGET_MAX_SEC, TARGET_MIN_SEC } from '../api/limits.ts';
+import { CATEGORIES, CATEGORY_LABELS, type Category, type JobKind, type ProjectSettings, STAGES } from '../api/stage-data.ts';
 import type { ProjectSummary } from '../api/types.ts';
 import { PROJECTS_DIR } from '../config/config.ts';
 import type { VideoDatabase } from '../db/open.ts';
@@ -14,15 +15,18 @@ import { type ProjectRow, project, question } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';
 import { activeJobsOf } from '../jobs/views.ts';
-import { currentVersion, projectStage, reviewPending } from '../stage/machine.ts';
+import { TransitionError, currentVersion, decideSettings, projectStage, reviewPending } from '../stage/machine.ts';
 import { readSnapshot } from '../stage/snapshot.ts';
 
 /** 프로젝트 폴더 안의 세 폴더(설계 6.1). */
 export const PROJECT_FOLDERS = ['materials', 'briefs', 'outputs'] as const;
 
-export const NAME_MAX = 80;
-
 const FOLDER = new RegExp(`^${PROJECTS_DIR}/\\d+$`);
+
+/** 프로젝트에서 고칠 수 있는 것. 주지 않은 칸은 그대로 둔다. */
+export interface ProjectPatch extends Partial<ProjectSettings> {
+  readonly name?: string;
+}
 
 export interface ProjectDeps {
   readonly db: VideoDatabase['db'];
@@ -39,10 +43,13 @@ export interface ProjectDeps {
 export class ProjectService {
   constructor(private readonly deps: ProjectDeps) {}
 
-  create(name: string): ProjectRow {
+  /** 분류와 목표 길이는 주지 않으면 비운다(분류 없음, Claude 가 정함). */
+  create(name: string, settings: Partial<ProjectSettings> = {}): ProjectRow {
     const clean = cleanName(name);
+    const category = cleanCategory(settings.category ?? null);
+    const targetSec = cleanTarget(settings.targetSec ?? null);
     const row = this.deps.db.transaction((tx) => {
-      const inserted = tx.insert(project).values({ name: clean, folder: '' }).returning().get();
+      const inserted = tx.insert(project).values({ name: clean, folder: '', category, targetSec }).returning().get();
       const folder = `${PROJECTS_DIR}/${inserted.id}`;
       return tx.update(project).set({ folder }).where(eq(project.id, inserted.id)).returning().get();
     });
@@ -111,6 +118,9 @@ export class ProjectService {
         failed: s.materials.filter((m) => m.status === 'FAILED').length,
       },
       briefs: s.briefs,
+      category: row.category,
+      targetSec: row.targetSec,
+      settingsBlocked: refusal(() => decideSettings(s)),
       reviewPending: reviewPending(s),
       openQuestions: open,
       stages,
@@ -120,10 +130,28 @@ export class ProjectService {
   }
 
   rename(id: number, name: string): ProjectRow {
-    this.get(id);
-    const row = this.deps.db.update(project).set({ name: cleanName(name) }).where(eq(project.id, id)).returning().get();
+    return this.update(id, { name });
+  }
+
+  /**
+   * 이름, 분류, 목표 길이를 고친다. 주지 않은 것은 그대로 두고, null 은 지운다(분류 없음, Claude 가 정함).
+   * 분류나 목표 길이가 실제로 바뀔 때만 상태 기계에 묻는다(단계 작업이 줄에 있거나 돌면 거절).
+   */
+  update(id: number, patch: ProjectPatch): ProjectRow {
+    const row = this.get(id);
+    const name = patch.name === undefined ? row.name : cleanName(patch.name);
+    const category = patch.category === undefined ? row.category : cleanCategory(patch.category);
+    const targetSec = patch.targetSec === undefined ? row.targetSec : cleanTarget(patch.targetSec);
+    const settingsChanged = category !== row.category || targetSec !== row.targetSec;
+    if (settingsChanged) {
+      decideSettings(readSnapshot(this.deps.db, this.deps.jobs, id));
+    }
+    if (!settingsChanged && name === row.name) {
+      return row;
+    }
+    const updated = this.deps.db.update(project).set({ name, category, targetSec }).where(eq(project.id, id)).returning().get();
     this.deps.records.publish({ projectId: id, what: 'project' });
-    return row;
+    return updated;
   }
 
   /** 프로젝트를 지운다: 작업을 멈추고, 행(자료·판·질문은 함께)과 폴더를 지운다. */
@@ -148,13 +176,46 @@ export class ProjectService {
   }
 }
 
+/** 상태 기계가 거절하면 그 이유, 받으면 null. */
+function refusal(check: () => void): string | null {
+  try {
+    check();
+    return null;
+  } catch (e) {
+    if (e instanceof TransitionError) {
+      return e.message;
+    }
+    throw e;
+  }
+}
+
+function cleanCategory(value: Category | null): Category | null {
+  if (value !== null && !(CATEGORIES as readonly string[]).includes(value)) {
+    throw new InputError(`분류는 ${CATEGORIES.map((c) => CATEGORY_LABELS[c]).join(', ')} 중에서 고르세요.`);
+  }
+  return value;
+}
+
+function cleanTarget(value: number | null): number | null {
+  if (value === null) {
+    return null;
+  }
+  if (!Number.isInteger(value)) {
+    throw new InputError('목표 길이(초)는 정수로 주세요.');
+  }
+  if (value < TARGET_MIN_SEC || value > TARGET_MAX_SEC) {
+    throw new InputError(`목표 길이는 ${TARGET_MIN_SEC / 60}분부터 ${TARGET_MAX_SEC / 60}분까지입니다.`);
+  }
+  return value;
+}
+
 function cleanName(name: string): string {
   const clean = name.replace(/\s+/g, ' ').trim();
   if (clean === '') {
     throw new InputError('프로젝트 이름을 넣으세요.');
   }
-  if ([...clean].length > NAME_MAX) {
-    throw new InputError(`프로젝트 이름은 ${NAME_MAX}자까지입니다.`);
+  if ([...clean].length > PROJECT_NAME_MAX_CHARS) {
+    throw new InputError(`프로젝트 이름은 ${PROJECT_NAME_MAX_CHARS}자까지입니다.`);
   }
   return clean;
 }

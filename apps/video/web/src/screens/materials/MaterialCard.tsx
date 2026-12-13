@@ -5,6 +5,7 @@ import { bytes } from '../../lib/format.ts';
 import { confirmAsk } from '../../ui/confirm.tsx';
 import { drawer } from '../../shell/drawer-store.ts';
 import { toast, toastError } from '../../ui/toast.tsx';
+import { AssetComment } from './AssetComment.tsx';
 
 export function typeOf(a: AssetView): { readonly cls: string; readonly label: string } {
   if (a.mime === 'application/pdf') return { cls: 'pdf', label: 'PDF' };
@@ -20,7 +21,7 @@ const STATUS: Readonly<Record<AssetView['status'], { readonly cls: string; reado
   FAILED: { cls: 'err', label: '분석 실패' },
 };
 
-/** 자료 카드: 파일 정보, 분석 상태, 요약, 핵심 포인트 칩, 쓸 만한 곳(쪽/슬라이드), 열기·다시 분석·지우기. */
+/** 자료 카드: 파일 정보, 분석 상태, 요약, 핵심 포인트 칩, 쓸 만한 곳(쪽/슬라이드), 사람의 코멘트, 열기·다시 분석·지우기. */
 export function MaterialCard({ a }: { readonly a: AssetView }) {
   const t = typeOf(a);
   const st = STATUS[a.status];
@@ -81,6 +82,7 @@ export function MaterialCard({ a }: { readonly a: AssetView }) {
         </>
       )}
       {a.status === 'FAILED' && a.error !== null && <div className="err">{a.error}</div>}
+      <AssetComment a={a} />
       <div className="acts">
         <a className="btn sm" href={fileUrl(a.projectId, a.path)} target="_blank" rel="noreferrer">
           열기

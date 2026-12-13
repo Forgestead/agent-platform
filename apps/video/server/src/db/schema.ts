@@ -4,6 +4,7 @@ import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqli
 import type {
   AssetKind,
   AssetStatus,
+  Category,
   Feedback,
   MaterialNotes,
   OutputStatus,
@@ -34,6 +35,10 @@ export const project = sqliteTable('project', {
   folder: text('folder').notNull(),
   stage: text('stage').$type<ProjectStage>().notNull().default('MATERIAL'),
   createdAt: time('created_at').notNull().default(NOW_MS),
+  /** 영상 분류(강의, 발표). null 이면 분류 없음(0.3.0 앞에 만든 프로젝트). */
+  category: text('category').$type<Category>(),
+  /** 목표 길이(초). null 이면 Claude 가 정한다. */
+  targetSec: integer('target_sec'),
 });
 
 export const asset = sqliteTable(
@@ -58,6 +63,8 @@ export const asset = sqliteTable(
     /** 분석 실패 이유. */
     error: text('error'),
     createdAt: time('created_at').notNull().default(NOW_MS),
+    /** 사람이 붙인 짧은 코멘트(자료와 설명 모두). 프롬프트에 함께 실린다. */
+    comment: text('comment'),
   },
   (t) => [index('idx_asset_project').on(t.projectId, t.id)],
 );

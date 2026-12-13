@@ -14,6 +14,7 @@ const FEEDBACK = z.object({
 });
 const ANSWER = z.object({ answer: z.string() });
 const TEXT = z.object({ text: z.string() });
+const COMMENT = z.object({ comment: z.string() });
 
 /** 자료 하나와 단계(기획·대본·장면) 검토 라우트. 단계는 주소에서 소문자(`plan`·`script`·`scenes`)로 받는다. */
 export function stageRoutes(s: Services): (app: Hono) => void {
@@ -27,6 +28,12 @@ export function stageRoutes(s: Services): (app: Hono) => void {
       const { text } = await jsonBody(c.req.raw, TEXT);
       const row = s.assets.updateBrief(pathId(c.req.param('id')), text);
       return c.json(s.assets.brief(row.id));
+    });
+    // 자료·설명의 코멘트(빈 글이면 지운다). 다시 분석하지 않는다
+    app.put('/api/assets/:id/comment', async (c) => {
+      const { comment } = await jsonBody(c.req.raw, COMMENT);
+      const row = s.assets.setComment(pathId(c.req.param('id')), comment);
+      return c.json(row.kind === 'BRIEF' ? s.assets.brief(row.id) : s.assets.view(row));
     });
     app.post('/api/assets/:id/retry', (c) => c.json(s.assets.view(s.assets.retry(pathId(c.req.param('id'))))));
     app.delete('/api/assets/:id', (c) => {

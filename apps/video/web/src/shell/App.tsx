@@ -15,6 +15,7 @@ import { Materials } from '../screens/materials/Materials.tsx';
 import { StageScreen } from '../review/StageScreen.tsx';
 import { drawer } from './drawer-store.ts';
 import { JobDrawer } from './JobDrawer.tsx';
+import { ProjectDialogHost } from './ProjectDialog.tsx';
 import { altShortcutKey } from './shortcuts.ts';
 import { TopBar } from './TopBar.tsx';
 
@@ -34,6 +35,10 @@ export function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const key = altShortcutKey(e);
+      // 창(설정, 확인)이 열려 있으면 뒤 화면을 바꾸는 단축키(Alt+1~5, Alt+J)는 넘긴다. 테마는 창 안에서도 바꾼다
+      if (key !== null && key !== 't' && document.querySelector('dialog[open]') !== null) {
+        return;
+      }
       if (key === 'j') {
         e.preventDefault();
         drawer.toggle();
@@ -85,6 +90,7 @@ export function App() {
       <JobDrawer projectId={projectId} />
       <Toasts />
       <ConfirmHost />
+      <ProjectDialogHost />
       <TipHost />
     </div>
   );

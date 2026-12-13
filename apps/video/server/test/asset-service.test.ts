@@ -4,6 +4,8 @@ import { join } from 'node:path';
 
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 
+import { COMMENT_MAX_CHARS } from '../src/api/limits.ts';
+import type { RecordChange } from '../src/api/types.ts';
 import { NO_NOTES_MESSAGE } from '../src/asset/asset-service.ts';
 import { type Harness, harness } from './support/harness.ts';
 import { PNG_BYTES, buildPptx, tinyPdf, utf8 } from './support/fixtures.ts';
@@ -126,5 +128,73 @@ describe('설명', () => {
     const material = h.assets.addMaterial(p.id, 'a.png', PNG_BYTES);
     expect(() => h.assets.retry(brief.id)).toThrow('설명은 분석하지 않습니다');
     expect(() => h.assets.updateBrief(material.id, '글')).toThrow('설명만');
+  });
+});
+
+describe('코멘트(자료와 설명에 사람이 붙이는 짧은 글)', () => {
+  test('자료와 설명 모두에 붙이고, 고치고, 비우면 지운다', () => {
+    h = harness();
+    const p = h.projects.create('코멘트');
+    const material = h.assets.addMaterial(p.id, 'a.pdf', tinyPdf());
+    const brief = h.assets.writeBrief(p.id, '설명.md', '글');
+    expect(h.assets.view(material).comment).toBeNull();
+    const changes: RecordChange[] = [];
+    h.records.subscribe((c) => changes.push(c));
+    expect(h.assets.setComment(material.id, '3장 그래프를 꼭 써 줘').comment).toBe('3장 그래프를 꼭 써 줘');
+    expect(h.assets.setComment(brief.id, '참고만').comment).toBe('참고만');
+    expect(h.assets.view(h.assets.get(material.id)).comment).toBe('3장 그래프를 꼭 써 줘');
+    expect(h.assets.brief(brief.id).comment).toBe('참고만');
+    expect(h.assets.setComment(material.id, '2쪽만').comment).toBe('2쪽만');
+    expect(h.assets.setComment(material.id, '   ').comment).toBeNull();
+    expect(h.assets.get(material.id).comment).toBeNull();
+    expect(changes).toEqual([
+      { projectId: p.id, what: 'asset', id: material.id },
+      { projectId: p.id, what: 'asset', id: brief.id },
+      { projectId: p.id, what: 'asset', id: material.id },
+      { projectId: p.id, what: 'asset', id: material.id },
+    ]);
+  });
+
+  test('앞뒤 공백을 떼고 줄바꿈과 이어진 공백은 한 칸으로 모은다(프롬프트의 한 줄)', () => {
+    h = harness();
+    const p = h.projects.create('한 줄');
+    const brief = h.assets.writeBrief(p.id, '설명.md', '글');
+    expect(h.assets.setComment(brief.id, '  말투는\n\n  이 글을   따라 줘 ').comment).toBe('말투는 이 글을 따라 줘');
+  });
+
+  test('풀어쓴 한글은 모아서 저장하고, 보이는 글자가 없는 코멘트(폭 없는 글자뿐)는 지운다', () => {
+    h = harness();
+    const p = h.projects.create('정규화');
+    const brief = h.assets.writeBrief(p.id, '설명.md', '글');
+    const nfd = '가'.repeat(300).normalize('NFD');
+    expect(h.assets.setComment(brief.id, nfd).comment).toBe('가'.repeat(300));
+    expect(h.assets.setComment(brief.id, '​').comment).toBeNull();
+    expect(h.assets.get(brief.id).comment).toBeNull();
+  });
+
+  test('300자까지 받는다(글자 수는 코드 포인트로 센다)', () => {
+    h = harness();
+    const p = h.projects.create('길이');
+    const brief = h.assets.writeBrief(p.id, '설명.md', '글');
+    expect(COMMENT_MAX_CHARS).toBe(300);
+    expect(h.assets.setComment(brief.id, '😀'.repeat(300)).comment).toBe('😀'.repeat(300));
+    expect(() => h.assets.setComment(brief.id, '가'.repeat(301))).toThrow(InputError);
+    expect(() => h.assets.setComment(brief.id, '가'.repeat(301))).toThrow('300자');
+    expect(h.assets.get(brief.id).comment).toBe('😀'.repeat(300));
+  });
+
+  test('코멘트를 바꿔도 다시 분석하지 않고, 다시 분석해도 코멘트는 남는다', () => {
+    h = harness();
+    const p = h.projects.create('분석과 코멘트');
+    const material = h.assets.addMaterial(p.id, 'a.pdf', tinyPdf());
+    h.assets.saveNotes(material.id, { summary: '요약', keyPoints: ['핵심'], usefulSpots: [] });
+    h.jobs.finish(material.jobId!, 'DONE');
+    h.assets.finishFromJob(h.jobs.find(material.jobId!)!);
+    const before = h.jobs.list({ scope: String(p.id) }).length;
+    const row = h.assets.setComment(material.id, '2쪽 표를 꼭 써 줘');
+    expect(row).toMatchObject({ status: 'DONE', jobId: material.jobId });
+    expect(row.analysis).not.toBeNull();
+    expect(h.jobs.list({ scope: String(p.id) })).toHaveLength(before);
+    expect(h.assets.retry(material.id)).toMatchObject({ status: 'NEW', analysis: null, comment: '2쪽 표를 꼭 써 줘' });
   });
 });

@@ -6,6 +6,7 @@ import { z } from 'zod';
 import {
   type PageRef,
   type PlanData,
+  type ProjectSettings,
   SHOT_TYPES,
   STAGE_LABELS,
   type ScenesData,
@@ -18,7 +19,7 @@ import { formatSeconds } from '../stage/markdown.ts';
 import { timeScript } from '../stage/reading-time.ts';
 import type { StageService } from '../stage/stage-service.ts';
 import { PPTX_MIME } from '../upload/check.ts';
-import { ToolInputError, scriptSectionsOf } from './tool-checks.ts';
+import { ToolInputError, checkTarget, scriptSectionsOf } from './tool-checks.ts';
 
 /**
  * 맞춤 도구 다섯(설계 6.2, 앱 안 MCP 서버 `video`). Claude 는 파일을 쓰지 않고 이 도구로 기록만 남긴다.
@@ -43,6 +44,11 @@ export interface ToolContext {
   readonly stage: StageName | null;
   /** 자료 분석 작업의 자료. 단계 작업이면 null. */
   readonly assetId: number | null;
+  /**
+   * 작업을 시작할 때의 프로젝트 설정(프롬프트에 실린 값과 같다). `save_plan` 이 목표 길이를 검사하고 판에 찍는다.
+   * 단계 작업이 도는 동안에는 설정을 바꿀 수 없다(`machine.ts` 의 `decideSettings`).
+   */
+  readonly settings: ProjectSettings;
   readonly assets: AssetService;
   readonly stages: StageService;
   /**
@@ -96,7 +102,12 @@ export function createVideoServer(ctx: ToolContext, names: readonly VideoToolNam
         title: text(120),
         audience: text(300).describe('대상 시청자'),
         goal: text(500).describe('영상의 목표'),
-        durationSec: z.number().int().min(10).max(7200).describe('목표 길이(초)'),
+        durationSec: z
+          .number()
+          .int()
+          .min(10)
+          .max(7200)
+          .describe('영상 길이(초). 시스템 프롬프트에 목표 길이가 있으면 그 범위 안으로'),
         tone: text(200).describe('말투'),
         keyMessages: z.array(text(300)).min(1).max(10).describe('핵심 메시지'),
         sections: z
@@ -120,10 +131,12 @@ export function createVideoServer(ctx: ToolContext, names: readonly VideoToolNam
           for (const s of args.sections) {
             checkRefs(ctx, s.materials);
           }
-          const plan: PlanData = args;
+          const total = args.sections.reduce((sum, s) => sum + s.seconds, 0);
+          checkTarget(ctx.settings.targetSec, args.durationSec, total);
+          // 이 판을 만들 때의 설정은 서버가 찍는다(Claude 입력에는 없다)
+          const plan: PlanData = { ...args, madeWith: ctx.settings };
           const row = ctx.stages.save(ctx.projectId, 'PLAN', ctx.jobId, plan);
-          const total = plan.sections.reduce((sum, s) => sum + s.seconds, 0);
-          return `기획 ${row.version}판을 저장했습니다(구성 ${plan.sections.length}개, 합계 ${formatSeconds(total)} / 목표 ${formatSeconds(plan.durationSec)}).`;
+          return `기획 ${row.version}판을 저장했습니다(구성 ${plan.sections.length}개, 합계 ${formatSeconds(total)} / 길이 ${formatSeconds(plan.durationSec)}).`;
         }),
     ),
     save_script: tool(
