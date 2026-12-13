@@ -24,20 +24,20 @@ export const ENV_KEYS = {
 } as const;
 
 /**
- * 0.2.0 에서 이름을 바꾼 옛 키 -> 지금 키. 0.3.x 까지는 지금 키가 비었으면 옛 키 값을 읽고 바꾸라고 경고한다.
- * 0.4.0 에서 이 표와 옛 키 읽기를 뺀다(0.3.0 에서 빼려던 것을 한 판 미뤘다).
+ * 0.2.0 에서 이름을 바꾼 옛 키 -> 지금 키. 0.3.x 까지는 지금 키가 비었으면 옛 키 값을 읽었고, 0.4.0 부터는 읽지 않는다.
+ * 옛 키에 값이 남아 있으면 기동할 때 경고만 한다(설정은 지금 키와 기본값으로만 정해진다).
  */
-export const RENAMED_KEYS: Readonly<Record<string, string>> = {
+export const RETIRED_KEYS: Readonly<Record<string, string>> = {
   VIDEO_PORT: ENV_KEYS.port,
   VIDEO_MODEL: ENV_KEYS.model,
   VIDEO_EFFORT: ENV_KEYS.effort,
 };
 
-/** 옛 키 하나의 상태: 값이 든 옛 키만 나온다. `used` 면 지금 키가 비어 옛 키 값을 쓴다. */
-export interface RenamedKeyUse {
+/** 값이 남아 있는 옛 키 하나. `replaced` 면 지금 키에도 값이 있다(옛 줄만 지우면 된다). */
+export interface RetiredKeyUse {
   readonly old: string;
   readonly now: string;
-  readonly used: boolean;
+  readonly replaced: boolean;
 }
 
 export interface AppConfig {
@@ -59,24 +59,20 @@ export interface AppConfig {
 
 /**
  * 설정을 읽는다. OS 환경변수가 먼저, 그다음 홈의 `.env`(core `readEnvFile` 로 읽은 맵).
- * 모든 키에 기본값이 있어 `.env` 가 비어 있어도 뜬다. 지금 키가 비었으면 옛 키(`RENAMED_KEYS`) 값을 읽고,
- * 값이 든 옛 키마다 경고 한 줄을 남긴다(값은 찍지 않는다).
+ * 모든 키에 기본값이 있어 `.env` 가 비어 있어도 뜬다. 옛 키(`RETIRED_KEYS`)는 읽지 않고, 값이 남은 옛 키마다
+ * 경고 한 줄만 남긴다(값은 찍지 않는다).
  */
 export function loadConfig(osEnv: EnvMap, fileEnv: ReadonlyMap<string, string>, home: string): AppConfig {
-  const value = (key: string): string | null => {
+  const get = (key: string): string | null => {
     const v = envValue(osEnv, fileEnv, key);
     return isBlank(v) ? null : v.trim();
   };
-  const uses = renamedKeyUses(osEnv, fileEnv);
-  /** 실제로 값을 읽는 키: 지금 키가 비고 옛 키에 값이 있으면 옛 키. */
-  const source = (key: string): string => uses.find((u) => u.now === key && u.used)?.old ?? key;
-  const get = (key: string): string | null => value(source(key));
-  for (const line of renamedKeyWarnings(uses)) {
+  for (const line of retiredKeyWarnings(retiredKeyUses(osEnv, fileEnv))) {
     log.warn(line);
   }
   return {
     home,
-    port: portOf(get(ENV_KEYS.port), source(ENV_KEYS.port)),
+    port: portOf(get(ENV_KEYS.port), ENV_KEYS.port),
     projectsDir: join(home, PROJECTS_DIR),
     model: get(ENV_KEYS.model),
     effort: get(ENV_KEYS.effort),
@@ -88,21 +84,20 @@ export function loadConfig(osEnv: EnvMap, fileEnv: ReadonlyMap<string, string>, 
 }
 
 /**
- * 값이 든 옛 키들. 지금 키가 비었으면 옛 키 값을 쓴다(`used`). 값이 빈 옛 키(0.1.0 틀을 그대로 둔 `.env`)는
- * 읽든 안 읽든 같으므로 넣지 않는다.
+ * 값이 남아 있는 옛 키들(OS 환경변수와 `.env`). 값이 빈 옛 키(0.1.0 틀을 그대로 둔 `.env`)는 넣지 않는다.
  */
-export function renamedKeyUses(osEnv: EnvMap, fileEnv: ReadonlyMap<string, string>): RenamedKeyUse[] {
-  return Object.entries(RENAMED_KEYS)
+export function retiredKeyUses(osEnv: EnvMap, fileEnv: ReadonlyMap<string, string>): RetiredKeyUse[] {
+  return Object.entries(RETIRED_KEYS)
     .filter(([old]) => !isBlank(envValue(osEnv, fileEnv, old)))
-    .map(([old, now]) => ({ old, now, used: isBlank(envValue(osEnv, fileEnv, now)) }));
+    .map(([old, now]) => ({ old, now, replaced: !isBlank(envValue(osEnv, fileEnv, now)) }));
 }
 
 /** 옛 키마다 경고 한 줄. 값은 찍지 않는다(모델 이름 같은 설정도 로그에 남기지 않는다). */
-export function renamedKeyWarnings(uses: readonly RenamedKeyUse[]): string[] {
+export function retiredKeyWarnings(uses: readonly RetiredKeyUse[]): string[] {
   return uses.map((u) =>
-    u.used
-      ? `옛 설정 키 ${u.old} 의 값을 읽었습니다. ${u.now} 로 이름을 바꾸세요(0.4.0 부터 옛 키는 읽지 않습니다).`
-      : `옛 설정 키 ${u.old} 줄을 지우세요(OS 환경변수면 그 변수). ${u.now} 에 값이 있어 그것을 씁니다.`,
+    u.replaced
+      ? `옛 설정 키 ${u.old} 는 0.4.0 부터 읽지 않습니다. ${u.now} 에 값이 있으니 옛 줄을 지우세요(OS 환경변수면 그 변수).`
+      : `옛 설정 키 ${u.old} 는 0.4.0 부터 읽지 않습니다. ${u.now} 로 바꾸세요(지금은 기본값으로 돕니다).`,
   );
 }
 

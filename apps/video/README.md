@@ -149,10 +149,10 @@ cd server && bun run demo      # 임시 홈, Claude 자리는 가짜(끝나면 �
 | `ACCESS_ALLOWED_HOSTS` | 없음 | 화면과 API 를 받아 줄 추가 호스트 이름 |
 
 - 0.1.0 에서 0.2.0 으로 옮길 때: `server/.env`(와 OS 환경변수)의 `VIDEO_PORT`, `VIDEO_MODEL`, `VIDEO_EFFORT` 를 각각
-  `VIDEO_AGENT_PORT`, `VIDEO_AGENT_MODEL`, `VIDEO_AGENT_EFFORT` 로 이름만 바꿉니다. 0.3.x 까지는 새 키가 비어 있으면 옛 키
-  값을 그대로 읽고 기동 로그에 이름을 바꾸라는 경고를 남깁니다(0.4.0 부터는 옛 키를 읽지 않습니다). 새 키와 옛 키에
-  모두 값이 있으면 새 키를 쓰고 옛 줄을 지우라고 알립니다. 화면 개발 서버를 쓰면 `ACCESS_ALLOWED_ORIGINS` 의 `:5173` 도
-  `:5190` 으로 바꿉니다.
+  `VIDEO_AGENT_PORT`, `VIDEO_AGENT_MODEL`, `VIDEO_AGENT_EFFORT` 로 이름만 바꿉니다. **0.4.0 부터는 옛 키를 읽지
+  않습니다.** 옛 키에 값이 남아 있으면 기동 로그에 「옛 설정 키 … 는 0.4.0 부터 읽지 않습니다」 경고만 남기고, 새 키가
+  비어 있으면 기본값(포트 8790, Claude Code 기본 모델)으로 돕니다. 화면 개발 서버를 쓰면 `ACCESS_ALLOWED_ORIGINS` 의
+  `:5173` 도 `:5190` 으로 바꿉니다.
 
 ## 개발
 

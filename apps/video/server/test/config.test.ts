@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { ENV_TEMPLATE, ensureEnvFile } from '../src/boot/env-template.ts';
-import { DEFAULT_PORT, ENV_KEYS, RENAMED_KEYS, loadConfig, renamedKeyUses, renamedKeyWarnings } from '../src/config/config.ts';
+import { DEFAULT_PORT, ENV_KEYS, RETIRED_KEYS, loadConfig, retiredKeyUses, retiredKeyWarnings } from '../src/config/config.ts';
 
 const homes: string[] = [];
 
@@ -72,27 +72,15 @@ describe('설정 읽기', () => {
   });
 });
 
-describe('0.2.0 에서 바뀐 옛 키(0.3.x 까지 읽는다)', () => {
-  test('지금 키가 비었으면 옛 키(VIDEO_PORT, VIDEO_MODEL, VIDEO_EFFORT) 값을 읽는다', () => {
+describe('0.2.0 에서 바뀐 옛 키(0.4.0 부터 읽지 않는다)', () => {
+  test('옛 키(VIDEO_PORT, VIDEO_MODEL, VIDEO_EFFORT)에 값이 있어도 읽지 않고 기본값으로 돈다', () => {
     const config = loadConfig({ VIDEO_PORT: '9100', VIDEO_MODEL: 'opus' }, new Map([['VIDEO_EFFORT', 'low']]), tempHome());
-    expect(config.port).toBe(9100);
-    expect(config.model).toBe('opus');
-    expect(config.effort).toBe('low');
-  });
-
-  test('0.1.0 의 .env 그대로(옛 키에 값, 새 키 없음) 켜도 같은 포트와 모델로 돈다', () => {
-    const file = new Map([
-      ['VIDEO_PORT', '9100'],
-      ['VIDEO_MODEL', 'opus'],
-      ['VIDEO_EFFORT', ''],
-    ]);
-    const config = loadConfig({}, file, tempHome());
-    expect(config.port).toBe(9100);
-    expect(config.model).toBe('opus');
+    expect(config.port).toBe(DEFAULT_PORT);
+    expect(config.model).toBeNull();
     expect(config.effort).toBeNull();
   });
 
-  test('지금 키에 값이 있으면 옛 키 값은 쓰지 않는다(OS 환경과 .env 를 섞어도)', () => {
+  test('지금 키의 값은 옛 키와 섞여 있어도 그대로 쓴다', () => {
     const config = loadConfig(
       { VIDEO_AGENT_MODEL: 'haiku', VIDEO_PORT: '9001' },
       new Map([
@@ -105,16 +93,16 @@ describe('0.2.0 에서 바뀐 옛 키(0.3.x 까지 읽는다)', () => {
     expect(config.port).toBe(9002);
   });
 
-  test('옛 키 값을 읽었으면 바꾸라고, 새 키와 함께 있으면 옛 줄을 지우라고 키마다 한 줄 경고한다(값은 찍지 않는다)', () => {
-    const uses = renamedKeyUses({ VIDEO_PORT: '9100', VIDEO_AGENT_MODEL: 'haiku' }, new Map([['VIDEO_MODEL', 'opus']]));
+  test('값이 남은 옛 키마다 읽지 않는다고 한 줄 경고한다(값은 찍지 않는다)', () => {
+    const uses = retiredKeyUses({ VIDEO_PORT: '9100', VIDEO_AGENT_MODEL: 'haiku' }, new Map([['VIDEO_MODEL', 'opus']]));
     expect(uses).toEqual([
-      { old: 'VIDEO_PORT', now: 'VIDEO_AGENT_PORT', used: true },
-      { old: 'VIDEO_MODEL', now: 'VIDEO_AGENT_MODEL', used: false },
+      { old: 'VIDEO_PORT', now: 'VIDEO_AGENT_PORT', replaced: false },
+      { old: 'VIDEO_MODEL', now: 'VIDEO_AGENT_MODEL', replaced: true },
     ]);
-    const lines = renamedKeyWarnings(uses);
+    const lines = retiredKeyWarnings(uses);
     expect(lines).toEqual([
-      '옛 설정 키 VIDEO_PORT 의 값을 읽었습니다. VIDEO_AGENT_PORT 로 이름을 바꾸세요(0.4.0 부터 옛 키는 읽지 않습니다).',
-      '옛 설정 키 VIDEO_MODEL 줄을 지우세요(OS 환경변수면 그 변수). VIDEO_AGENT_MODEL 에 값이 있어 그것을 씁니다.',
+      '옛 설정 키 VIDEO_PORT 는 0.4.0 부터 읽지 않습니다. VIDEO_AGENT_PORT 로 바꾸세요(지금은 기본값으로 돕니다).',
+      '옛 설정 키 VIDEO_MODEL 는 0.4.0 부터 읽지 않습니다. VIDEO_AGENT_MODEL 에 값이 있으니 옛 줄을 지우세요(OS 환경변수면 그 변수).',
     ]);
     for (const line of lines) {
       expect(line).not.toContain('9100');
@@ -124,15 +112,16 @@ describe('0.2.0 에서 바뀐 옛 키(0.3.x 까지 읽는다)', () => {
   });
 
   test('옛 키가 없거나 값이 비었으면(0.1.0 틀 그대로) 경고하지 않는다', () => {
-    expect(renamedKeyUses({}, new Map())).toEqual([]);
-    expect(renamedKeyUses({ VIDEO_EFFORT: ' ' }, new Map([['VIDEO_MODEL', '']]))).toEqual([]);
-    expect(renamedKeyUses({ VIDEO_AGENT_PORT: '9001' }, new Map([['VIDEO_AGENT_MODEL', 'haiku']]))).toEqual([]);
+    expect(retiredKeyUses({}, new Map())).toEqual([]);
+    expect(retiredKeyUses({ VIDEO_EFFORT: ' ' }, new Map([['VIDEO_MODEL', '']]))).toEqual([]);
+    expect(retiredKeyUses({ VIDEO_AGENT_PORT: '9001' }, new Map([['VIDEO_AGENT_MODEL', 'haiku']]))).toEqual([]);
   });
 
-  test('옛 키는 모두 지금 읽는 키로 이어진다', () => {
+  test('옛 키는 모두 지금 읽는 키로 이어지고, 지금 키와 겹치지 않는다', () => {
     const now = new Set<string>(Object.values(ENV_KEYS));
-    for (const next of Object.values(RENAMED_KEYS)) {
+    for (const [old, next] of Object.entries(RETIRED_KEYS)) {
       expect(now.has(next)).toBe(true);
+      expect(now.has(old)).toBe(false);
     }
   });
 });
