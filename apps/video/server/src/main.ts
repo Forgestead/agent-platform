@@ -5,6 +5,7 @@ import { fileLogPath, log, startFileLog } from '@forgestead/agent-core/log.ts';
 import { join } from 'node:path';
 
 import { ENV_FILE, ensureEnvFile } from './boot/env-template.ts';
+import { misplacedHomeWarning } from './boot/home-check.ts';
 import { createServices } from './boot/services.ts';
 import { ENV_KEYS, loadConfig } from './config/config.ts';
 import { type VideoDatabase, openVideoDatabase } from './db/open.ts';
@@ -26,6 +27,11 @@ async function main(): Promise<void> {
   process.on('uncaughtException', (e) => fatal('처리되지 않은 예외', e));
   process.on('unhandledRejection', (reason) => fatal('처리되지 않은 거부', reason));
 
+  // 홈 규칙(현재 폴더)은 dev, research 와 같다. 쓰던 데이터가 소스 기준 폴더에 있는데 다른 곳에서 켰으면 알린다
+  const misplaced = misplacedHomeWarning(home);
+  if (misplaced !== null) {
+    log.warn(misplaced);
+  }
   ensureEnvFile(home);
   const config = loadConfig(process.env, readEnvFile(join(home, ENV_FILE)), home);
   const listener = listenOrExit(config.port);

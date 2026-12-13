@@ -55,6 +55,8 @@ cd ../server && bun run dev                    # http://127.0.0.1:8790/
 
 - 홈은 `bun run dev` 를 돌린 폴더(`server/`)입니다. 첫 기동 때 홈에 `.env` 틀을 만듭니다(권한 600). 비워 둔 항목은
   기본값으로 돕니다. 키 목록은 `.env.example`.
+- 다른 폴더(저장소 루트 등)에서 `bun server/src/main.ts` 로 켜면 그 폴더가 홈이 되어 빈 DB 로 시작합니다. 쓰던 DB 가
+  `server/` 에 있으면 기동 로그에 두 경로를 적은 경고가 나옵니다. 끄고 `server/` 에서 다시 켜면 됩니다.
 - 데이터는 홈의 `video-agent.db` 파일 하나와 `projects/<번호>/` 폴더(`materials/`, `briefs/`, `outputs/`),
   로그는 `logs/video-agent.log` 입니다.
 - 서버는 127.0.0.1 에서만 받습니다. 상태를 바꾸는 요청은 같은 PC 의 화면(Origin 검사)에서만 받습니다.
