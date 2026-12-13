@@ -65,16 +65,7 @@ export function riskyFolderReason(path: string, options: RiskyOptions = { home: 
   if (inside(target, home)) {
     return `홈 폴더를 품은 폴더(${path})는 등록하지 않습니다. 홈 아래 연구 폴더를 고르세요.`;
   }
-  const drive = options.windows ? p.parse(home).root : '/';
-  const system = options.windows
-    ? ['Windows', 'Program Files', 'Program Files (x86)', 'ProgramData'].map((d) => norm(`${drive}${d}`))
-    : POSIX_SYSTEM.map(norm);
-  if (system.some((s) => inside(s, target))) {
-    return `시스템 폴더(${path})는 등록하지 않습니다.`;
-  }
-  if (!options.windows && POSIX_SHARED.map(norm).includes(target)) {
-    return `여러 프로그램이 함께 쓰는 폴더(${path})는 통째로 등록하지 않습니다. 그 아래 연구 폴더를 고르세요.`;
-  }
+  // 내 홈 아래는 홈의 설정 폴더만 본다: 홈이 시스템 폴더 자리(Linux root 의 `/root`)에 있어도 그 아래 연구 폴더는 된다
   if (inside(home, target)) {
     const parts = p.relative(home, target).split(p.sep);
     const first = parts[0] ?? '';
@@ -84,6 +75,17 @@ export function riskyFolderReason(path: string, options: RiskyOptions = { home: 
       }
       return `홈의 설정 폴더(${path})는 등록하지 않습니다. 앱과 도구의 설정, 비밀이 있는 곳입니다.`;
     }
+    return null;
+  }
+  const drive = options.windows ? p.parse(home).root : '/';
+  const system = options.windows
+    ? ['Windows', 'Program Files', 'Program Files (x86)', 'ProgramData'].map((d) => norm(`${drive}${d}`))
+    : POSIX_SYSTEM.map(norm);
+  if (system.some((s) => inside(s, target))) {
+    return `시스템 폴더(${path})는 등록하지 않습니다.`;
+  }
+  if (!options.windows && POSIX_SHARED.map(norm).includes(target)) {
+    return `여러 프로그램이 함께 쓰는 폴더(${path})는 통째로 등록하지 않습니다. 그 아래 연구 폴더를 고르세요.`;
   }
   return null;
 }

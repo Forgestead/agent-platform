@@ -39,6 +39,16 @@ test('맨 위, 홈 전체와 그것을 품은 폴더, 시스템 폴더, 홈의 �
   }
 });
 
+test('홈이 시스템 폴더 자리(/root)에 있어도 홈 아래 연구 폴더는 된다', () => {
+  const root = (path: string) => riskyFolderReason(path, { home: '/root', windows: false });
+  expect(root('/root/연구')).toBeNull();
+  expect(root('/root/research/vit')).toBeNull();
+  expect(root('/root')).toContain('홈 폴더 전체');
+  expect(root('/root/.ssh')).toContain('설정');
+  // 다른 사람의 홈(/root 가 내 홈이 아닐 때)은 여전히 시스템 폴더
+  expect(riskyFolderReason('/root/연구', { home: HOME, windows: false })).toContain('시스템 폴더');
+});
+
 test('Windows: 드라이브 맨 위, 홈, Windows 와 Program Files 는 위험한 폴더다', () => {
   const win = (path: string) => riskyFolderReason(path, { home: 'C:\\Users\\kim', windows: true });
   expect(win('C:\\')).toContain('맨 위');
