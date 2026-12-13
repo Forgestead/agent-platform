@@ -47,6 +47,40 @@ export const drafts = {
   },
 };
 
+/**
+ * 검토 중인 판의 전체 피드백 글 초안(판 id 마다 sessionStorage, `KEYS.reviewTextPrefix`). 검토 막대가 쓰고, 기획 화면의
+ * 「지금 설정에 맞춰 다시 하기」도 함께 보낸 뒤 비운다 — 둘이 같은 값을 보게 저장소 하나로 둔다. 저장하지 못해도 화면에는 남는다.
+ */
+const textCache = new Map<number, string>();
+
+function readTextDraft(versionId: number): string {
+  const hit = textCache.get(versionId);
+  if (hit !== undefined) return hit;
+  const text = readText(KEYS.reviewTextPrefix + versionId, 'session') ?? '';
+  textCache.set(versionId, text);
+  return text;
+}
+
+export const feedbackDrafts = {
+  get: readTextDraft,
+  set(versionId: number, text: string): void {
+    textCache.set(versionId, text);
+    writeText(KEYS.reviewTextPrefix + versionId, text === '' ? null : text, 'session');
+    listeners.forEach((fn) => fn());
+  },
+};
+
+export function useFeedbackDraft(versionId: number): string {
+  return useSyncExternalStore(
+    (fn) => {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    () => readTextDraft(versionId),
+    () => readTextDraft(versionId),
+  );
+}
+
 export function useDrafts(versionId: number): ReadonlyMap<ItemKey, string> {
   return useSyncExternalStore(
     (fn) => {

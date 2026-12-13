@@ -1,6 +1,6 @@
 import { withinTarget } from '@api/limits.ts';
-import type { PlanData, ProjectSettings } from '@api/stage-data.ts';
-import type { StageView, VersionView } from '@api/types.ts';
+import { type FeedbackComment, type PlanData, type ProjectSettings, STAGE_LABELS } from '@api/stage-data.ts';
+import type { ProjectSummary, StageView, VersionView } from '@api/types.ts';
 
 import { seconds } from '../../lib/format.ts';
 import { categoryLabel } from '../../lib/project-settings.ts';
@@ -46,6 +46,31 @@ export function settingsNoticeOf(now: ProjectSettings, view: StageView, version:
     return null;
   }
   return { lines, feedback: ['프로젝트 설정이 바뀌었습니다. 지금 설정에 맞춰 기획을 고쳐 주세요.', ...asks].join('\n') };
+}
+
+/**
+ * 「지금 설정에 맞춰 다시 하기」가 보낼 피드백. 검토 막대의 「피드백 보내기」와 같이 그 판의 초안(전체 피드백 글,
+ * 항목 코멘트)을 함께 보낸다 — 버리면 보낸 뒤 지난 판이 되어 다시 보낼 길이 없다. 전체 글은 미리 채운 글 뒤에 붙인다.
+ */
+export function redoFeedback(
+  notice: SettingsNotice,
+  draftText: string,
+  draftComments: readonly FeedbackComment[],
+): { readonly text: string; readonly comments: readonly FeedbackComment[] } {
+  const draft = draftText.trim();
+  return { text: draft === '' ? notice.feedback : `${notice.feedback}\n\n${draft}`, comments: draftComments };
+}
+
+/**
+ * 기획 새 판이 저장되면 낡게 될 뒤 단계의 현재 판(대본, 장면). 있으면 확인 창에 보일 글, 없으면 null.
+ * 이미 낡은 판은 더 바뀌지 않으니 세지 않는다.
+ */
+export function staleWarning(stages: ProjectSummary['stages']): string | null {
+  const after = (['SCRIPT', 'SCENES'] as const)
+    .map((stage) => ({ stage, cur: stages[stage] }))
+    .filter(({ cur }) => cur !== null && cur.status !== 'STALE' && cur.status !== 'SUPERSEDED')
+    .map(({ stage, cur }) => `${STAGE_LABELS[stage]} ${cur!.version}판`);
+  return after.length === 0 ? null : `새 기획 판이 저장되면 ${after.join(', ')}이 낡은 판이 됩니다(앞 단계가 바뀌어 다시 만들어야 합니다).`;
 }
 
 /** 「(으)로」: 받침이 없거나 ㄹ 받침이면 「로」, 그 밖의 받침이면 「으로」. */

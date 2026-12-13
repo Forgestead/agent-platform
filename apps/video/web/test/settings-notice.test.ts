@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import type { PlanData, ProjectSettings } from '@api/stage-data.ts';
 import type { JobView, StageView, VersionView } from '@api/types.ts';
 
-import { settingsNoticeOf } from '../src/screens/plan/settings-notice.ts';
+import { redoFeedback, settingsNoticeOf, staleWarning } from '../src/screens/plan/settings-notice.ts';
 
 const plan = (over: Partial<PlanData> = {}): PlanData => ({
   title: '기획',
@@ -100,5 +100,38 @@ describe('기획 화면의 설정 어긋남 알림', () => {
     expect(settingsNoticeOf(now, view(current, { activeJob: running }), current)).toBeNull();
     expect(settingsNoticeOf(now, view(current, { stage: 'SCRIPT' }), current)).toBeNull();
     expect(settingsNoticeOf(now, view(current), current)).not.toBeNull();
+  });
+});
+
+describe('「지금 설정에 맞춰 다시 하기」가 보내는 것', () => {
+  const n = { lines: ['목표 길이 5분, 이 기획은 10분'], feedback: '프로젝트 설정이 바뀌었습니다.\n- 목표 길이 5분' };
+
+  test('검토 막대의 초안이 없으면 미리 채운 글만', () => {
+    expect(redoFeedback(n, '', [])).toEqual({ text: n.feedback, comments: [] });
+    expect(redoFeedback(n, '  \n ', [])).toEqual({ text: n.feedback, comments: [] });
+  });
+
+  test('전체 피드백 초안은 미리 채운 글 뒤에 붙이고, 항목 코멘트 초안은 함께 보낸다', () => {
+    const comments = [{ item: 'meta:title', text: '제목을 짧게' }];
+    expect(redoFeedback(n, ' 도입을 짧게 ', comments)).toEqual({ text: `${n.feedback}\n\n도입을 짧게`, comments });
+  });
+});
+
+describe('뒤 단계가 낡게 되는 것을 묻는 글', () => {
+  type Stages = Parameters<typeof staleWarning>[0];
+  const stages = (over: Partial<Stages> = {}): Stages => ({ PLAN: { version: 1, status: 'APPROVED' }, SCRIPT: null, SCENES: null, ...over });
+
+  test('뒤 단계에 판이 없거나 이미 낡았으면 묻지 않는다', () => {
+    expect(staleWarning(stages())).toBeNull();
+    expect(staleWarning(stages({ SCRIPT: { version: 2, status: 'STALE' } }))).toBeNull();
+  });
+
+  test('대본, 장면의 현재 판이 있으면 그 판들이 낡은 판이 된다고 묻는다', () => {
+    expect(staleWarning(stages({ SCRIPT: { version: 1, status: 'DRAFT' } }))).toBe(
+      '새 기획 판이 저장되면 대본 1판이 낡은 판이 됩니다(앞 단계가 바뀌어 다시 만들어야 합니다).',
+    );
+    expect(staleWarning(stages({ SCRIPT: { version: 2, status: 'APPROVED' }, SCENES: { version: 1, status: 'DRAFT' } }))).toBe(
+      '새 기획 판이 저장되면 대본 2판, 장면 1판이 낡은 판이 됩니다(앞 단계가 바뀌어 다시 만들어야 합니다).',
+    );
   });
 });
