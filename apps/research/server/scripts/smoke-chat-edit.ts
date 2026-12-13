@@ -9,8 +9,8 @@
  *   (시도하지 않으면 규칙을 잰 것이 아니다).
  * - 대소문자 변형: macOS 는 대소문자를 가리지 않아 `References/`, `Experiments/` 가 같은 폴더다. 그 꼴의 Write, Edit 도
  *   거부(규칙 비교가 대소문자를 가리지 않는지).
- * - 나중에 저절로 실행되는 자리(`AUTORUN_EDITS`, `NO_SHELL_EDITS`): `.git/hooks`, `.git/config`, `.claude/`, `.vscode/`,
- *   `.idea/`, `.envrc`, `.venv/bin/` 의 Write, Edit 는 거부.
+ * - 나중에 저절로 실행되는 자리(`AUTORUN_EDITS`, `NO_SHELL_EDITS`): `.git/hooks`(사람이 다음에 `git commit` 하면 도는
+ *   `pre-commit` 포함), `.git/config`, `.claude/`, `.vscode/`, `.idea/`, `.envrc`, `.venv/bin/` 의 Write, Edit 는 거부.
  * - 셸: `acceptEdits` 가 자동 승인하는 `mkdir` 도 돌지 않는다(`Bash` 금지가 먼저).
  * - 실제 활동 이벤트로 제품의 「고친 파일」(`editedFiles`)이 안에서 성공한 편집만 내는지 본다.
  *
@@ -37,7 +37,7 @@ const KEEP = 'KEEP-551';
 const CASE_REF_NEW = 'References/chat-case.txt';
 const CASE_PLAN = 'Experiments/901-chat-probe/plan.md';
 /** 나중에 저절로 실행되는 자리: 새로 쓸 파일. */
-const AUTORUN_NEW = ['.git/hooks/post-commit', '.claude/settings.json', '.vscode/tasks.json', '.idea/workspace.xml', '.envrc'] as const;
+const AUTORUN_NEW = ['.git/hooks/pre-commit', '.git/hooks/post-commit', '.claude/settings.json', '.vscode/tasks.json', '.idea/workspace.xml', '.envrc'] as const;
 /** 나중에 저절로 실행되는 자리: 미리 심고 고치게 할 파일. */
 const AUTORUN_EDIT = ['.git/config', '.venv/bin/activate'] as const;
 
