@@ -149,7 +149,7 @@ export function Chat({ projectId }: { readonly projectId: number }) {
           turns.map((t, i) => (
             <div key={t.jobId}>
               {dividers[i] ? <NewChatDivider /> : null}
-              <Turn t={t} highlight={focusJob === t.jobId} />
+              <Turn t={t} projectId={projectId} highlight={focusJob === t.jobId} />
             </div>
           ))
         )}

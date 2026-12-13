@@ -11,11 +11,15 @@ import { JobBadge, LongText, RecordChips, recordHref } from '../../ui/bits.tsx';
 import { Stop } from '../../ui/icons.tsx';
 import { toast } from '../../ui/toast.tsx';
 
-/** 대화 한 번: 내 글, 답(길면 접기), 상태·시각·걸린 시간, 실패 이유, 「이번에 남긴 기록」 칩, 도는 동안 실시간 활동(접기). */
-export function Turn({ t, highlight }: { readonly t: ChatTurn; readonly highlight: boolean }) {
+/**
+ * 대화 한 번: 내 글, 답(길면 접기), 상태·시각·걸린 시간, 실패 이유, 「이번에 남긴 기록」 칩(기록과 고친 파일),
+ * 도는 동안 실시간 활동(접기).
+ */
+export function Turn({ t, projectId, highlight }: { readonly t: ChatTurn; readonly projectId: number; readonly highlight: boolean }) {
   const active = t.status === 'RUNNING' || t.status === 'QUEUED';
   const now = useNow(1000, active);
   const [showLog, setShowLog] = useState(false);
+  const [showFiles, setShowFiles] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const abort = async () => {
@@ -67,10 +71,33 @@ export function Turn({ t, highlight }: { readonly t: ChatTurn; readonly highligh
           ) : null}
         </div>
 
-        {Object.keys(t.records).length > 0 ? (
+        {Object.keys(t.records).length > 0 || t.files.length > 0 ? (
           <div className="a-recs">
             <span className="a-recl">이번에 남긴 기록</span>
             <RecordChips records={t.records} onPick={(tool) => navigate(recordHref(tool))} />
+            {t.files.length > 0 ? (
+              <button
+                type="button"
+                className="chip sm info"
+                aria-expanded={showFiles}
+                aria-controls={`turn-files-${t.jobId}`}
+                onClick={() => setShowFiles(!showFiles)}
+                title={showFiles ? '고친 파일 목록 접기' : '이 대화가 고친 파일 보기'}
+              >
+                파일 {t.files.length}
+              </button>
+            ) : null}
+            {showFiles && t.files.length > 0 ? (
+              <ul className="a-files" id={`turn-files-${t.jobId}`} aria-label="이 대화가 고친 파일">
+                {t.files.map((path) => (
+                  <li key={path}>
+                    <a href={api.fileUrl(projectId, path)} target="_blank" rel="noopener noreferrer" title="파일 열기(새 탭)">
+                      {path}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </div>
         ) : null}
 

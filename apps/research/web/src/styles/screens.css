@@ -303,6 +303,9 @@ details.csv > summary { font-weight: 500; }
 .a-foot { display: flex; align-items: center; gap: 10px; font-size: 11.5px; color: var(--muted); flex-wrap: wrap; }
 .a-recs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 8px; border-top: 1px dashed var(--line2); }
 .a-recl { font-size: 11.5px; font-weight: 700; color: var(--muted); }
+.a-files { flex-basis: 100%; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+.a-files a { font-family: var(--mono); color: var(--text2); overflow-wrap: anywhere; }
+.a-files a:hover { color: var(--accent); }
 .a-log { display: flex; flex-direction: column; gap: 6px; }
 /* 맨 아래로 내릴 때 붙박이 입력 칸에 가리지 않게 */
 .turns-end { scroll-margin-bottom: 110px; }
