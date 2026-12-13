@@ -132,6 +132,29 @@ function subjectOf(title: string, label: string): string {
   return rest === label ? '' : rest;
 }
 
+/** 화면이 무엇을 보일지 고르는 쿼리. 대화의 `job` 은 그 차례를 잠깐 강조할 뿐이라 들지 않는다. */
+const VIEW_KEYS = ['tab', 'id', 'ref'] as const;
+
+/**
+ * 지금 주소(`current`)가 알림의 이동 주소(`href`)와 같은 화면인지. 경로가 같고 {@link VIEW_KEYS} 의 값이 같아야 한다
+ * (한쪽에만 있어도 다른 화면이다: 실험 목록과 실험 상세). 문헌의 `tab` 은 없으면 서재다.
+ */
+export function isViewing(href: string, current: string): boolean {
+  const a = new URL(href, 'http://local');
+  const b = new URL(current, 'http://local');
+  const path = (u: URL) => u.pathname.replace(/\/+$/, '') || '/';
+  const value = (u: URL, key: string) => u.searchParams.get(key) ?? (key === 'tab' ? 'library' : null);
+  return path(a) === path(b) && VIEW_KEYS.every((k) => value(a, k) === value(b, k));
+}
+
+/**
+ * 토스트를 건너뛸 알림: 지금 보는 프로젝트의 지금 보는 화면에서 끝난 완료 알림. 결과가 화면에 바로 나와 토스트가 겹친다
+ * (대화는 차례마다 답이 나온다). 실패와 중단은 이유를 보이지 않는 화면(비교, 검색)이 있어 늘 띄운다.
+ */
+export function quietOnScreen(notice: JobNotice, sameProject: boolean, current: string): boolean {
+  return notice.kind === 'ok' && sameProject && isViewing(notice.href, current);
+}
+
 function firstLine(text: string): string {
   const chars = [...(text.split(/\r?\n/).find((l) => l.trim() !== '') ?? '').trim()];
   return chars.length <= REASON_CHARS ? chars.join('') : `${chars.slice(0, REASON_CHARS).join('')}…`;

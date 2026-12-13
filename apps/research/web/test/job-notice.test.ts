@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import type { JobKind } from '@api/research.ts';
 import type { JobStatus, JobView } from '@api/views.ts';
 
-import { HeldNotices, jobHref, jobNotice, JobWatch, runningText, titleWithUnseen } from '../src/lib/job-notice.ts';
+import { HeldNotices, isViewing, jobHref, jobNotice, JobWatch, quietOnScreen, runningText, titleWithUnseen } from '../src/lib/job-notice.ts';
 
 const job = (id: number, kind: JobKind, status: JobStatus, extra: Partial<JobView> = {}): JobView => ({
   id,
@@ -89,6 +89,40 @@ test('탭이 가려진 사이 끝난 알림은 쥐었다가 돌아오면 내놓�
   // 내놓으면 비운다
   expect(held.size).toBe(0);
   expect(held.release().shown).toEqual([]);
+});
+
+test('지금 그 결과가 보이는 화면인지: 경로와 화면을 고르는 쿼리(tab, id, ref)가 같다(대화의 job 은 강조뿐이라 보지 않는다)', () => {
+  expect(isViewing('/chat?job=12', '/chat')).toBe(true);
+  expect(isViewing('/chat?job=12', '/chat?job=9')).toBe(true);
+  expect(isViewing('/experiments?id=4', '/experiments?id=4')).toBe(true);
+  expect(isViewing('/experiments?id=4', '/experiments')).toBe(false);
+  expect(isViewing('/experiments?id=4', '/experiments?id=5')).toBe(false);
+  // 처음 세운 계획(실험 id 없음)은 목록에 카드로 나온다. 다른 실험의 상세를 보고 있으면 보이지 않는다
+  expect(isViewing('/experiments', '/experiments')).toBe(true);
+  expect(isViewing('/experiments', '/experiments?id=5')).toBe(false);
+  expect(isViewing('/literature?tab=library&ref=9', '/literature?tab=library')).toBe(false);
+  expect(isViewing('/literature?tab=library&ref=9', '/literature?ref=9')).toBe(true);
+  expect(isViewing('/literature?tab=library', '/literature')).toBe(true);
+  expect(isViewing('/literature?tab=compare', '/literature?tab=compare')).toBe(true);
+  expect(isViewing('/literature?tab=compare', '/literature')).toBe(false);
+  // 화면을 고르지 않는 쿼리는 보지 않는다
+  expect(isViewing('/literature?tab=search', '/literature?tab=search&kw=vit')).toBe(true);
+  expect(isViewing('/', '/')).toBe(true);
+  expect(isViewing('/', '/experiments')).toBe(false);
+  expect(isViewing('/chat?job=3', '/chat/')).toBe(true);
+});
+
+test('지금 보는 화면의 완료 알림만 토스트를 건너뛴다(실패, 중단, 다른 프로젝트, 다른 화면은 띄운다)', () => {
+  const done = jobNotice(job(12, 'CHAT_RUN', 'DONE', { title: '대화(실행): 표를 그려 줘' }), null);
+  expect(quietOnScreen(done, true, '/chat')).toBe(true);
+  expect(quietOnScreen(done, true, '/experiments?id=4')).toBe(false);
+  // 다른 프로젝트의 작업은 같은 주소여도 지금 화면에 보이지 않는다
+  expect(quietOnScreen(done, false, '/chat')).toBe(false);
+  // 실패와 중단은 이유를 보이지 않는 화면(비교, 검색)이 있어 늘 띄운다
+  const failed = jobNotice(job(13, 'COMPARE', 'FAILED', { error: '한도 초과' }), null);
+  expect(quietOnScreen(failed, true, '/literature?tab=compare')).toBe(false);
+  const aborted = jobNotice(job(14, 'CHAT', 'ABORTED'), null);
+  expect(quietOnScreen(aborted, true, '/chat')).toBe(false);
 });
 
 test('누르면 가는 곳: 작업 종류마다 그 기록이 보이는 화면', () => {

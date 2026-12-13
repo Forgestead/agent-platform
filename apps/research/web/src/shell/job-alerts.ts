@@ -1,7 +1,7 @@
 import type { JobView, LiveMessage } from '@api/views.ts';
 import { useSyncExternalStore } from 'react';
 
-import { HeldNotices, type JobNotice, jobNotice, JobWatch } from '../lib/job-notice.ts';
+import { HeldNotices, type JobNotice, jobNotice, JobWatch, quietOnScreen } from '../lib/job-notice.ts';
 import { navigate } from '../lib/router.ts';
 import { app } from '../lib/store.ts';
 import { toast } from '../ui/toast.tsx';
@@ -10,6 +10,7 @@ import { toast } from '../ui/toast.tsx';
  * 끝난 작업 알리기: 도는 것을 본 작업이 끝나면(완료, 실패, 중단) 토스트를 띄운다(종류, 제목, 누르면 그 화면).
  * 탭이 가려져 있으면 토스트를 띄우지 않고 쥐고 있다가(가려진 탭에서 시간이 다 돼 사라지지 않게), 그 수를 탭 제목 앞에
  * 보인다(`titleWithUnseen`). 탭으로 돌아오면 쥔 알림을 띄우고 그때 수를 지운다.
+ * 탭이 보이고 지금 그 화면을 보고 있으면 완료 토스트는 건너뛴다(`quietOnScreen`). 가려진 사이 끝난 것은 그대로 쥔다.
  */
 interface Pending {
   readonly job: JobView;
@@ -54,12 +55,13 @@ export function alertOnLive(m: LiveMessage): void {
     return;
   }
   const s = app.snapshot();
-  const other = m.job.projectId === s.projectId ? null : (s.projects?.find((p) => p.id === m.job.projectId)?.name ?? null);
+  const sameProject = m.job.projectId === s.projectId;
+  const other = sameProject ? null : (s.projects?.find((p) => p.id === m.job.projectId)?.name ?? null);
   const pending = { job: m.job, notice: jobNotice(m.job, other) };
   if (hidden()) {
     held.hold(pending);
     setUnseen(held.size);
-  } else {
+  } else if (!quietOnScreen(pending.notice, sameProject, location.pathname + location.search)) {
     show(pending);
   }
 }
