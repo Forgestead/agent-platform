@@ -57,7 +57,7 @@ dev `agent/claude/*` 는 core `claude/*` 로, `agent/coding-agent.ts` 의 타입
 | DB | `db/migrate.ts`, `db/database.ts` 의 `StatementCache`·열기·닫기·사본 | `openDatabase(home, { schema, migrations, appName, file, backupFile })`: 스키마, 마이그레이션 목록, 파일 이름(기본 `dev-agent.db`)을 받는다. `migrate(…, appName)`: 오류 글의 앱 이름(기본 `Dev Agent`). 스키마·마이그레이션 SQL 은 제품에 남는다 |
 | HTTP | `http/listen.ts`, `http/access-control.ts`, `http/params.ts`, `http/sse.ts`, `http/static.ts`, `http/embedded-static.ts` | `accessConfig(originsCsv, hostsCsv)`: 허용 오리진·호스트. `listen(port, handler)`: `app.ts` 대신 fetch 처리기를 받는다 |
 | 한도 | `usage/limit-text.ts` | 그대로 |
-| Claude 부품 | `agent/claude/stream.ts`, `locator.ts`, `probe.ts`, `session-env.ts` -> core `claude/`, 그리고 `agent/coding-agent.ts` 의 분야와 무관한 타입·오류 | `coding-agent.ts` 에서 `ActivityKind`, `Listener`, `AskDecision`, `AskHandler`, `Permission`, `AgentError`, `AgentTimeoutError`, `UsageLimitError` 와 `RunResult` 등 `stream.ts` 가 쓰는 결과 타입을 `claude/types.ts` 로 옮긴다. `Stage`·리뷰 타입·`CodingAgent` 포트는 dev 에 남는다. `session-env`: `sessionEnv(base, { port, portEnv, … })`(기본 `DEV_AGENT_PORT`, `port` 가 없으면 넣지 않음). `stream.ts`: `RunStream` 의 다섯째 인자 `{ toolDetail }`(기본 끔 = dev 동작) |
+| Claude 부품 | `agent/claude/stream.ts`, `locator.ts`, `probe.ts`, `session-env.ts`(core 는 `claude/`), 그리고 `agent/coding-agent.ts` 의 분야와 무관한 타입·오류 | `coding-agent.ts` 에서 `ActivityKind`, `Listener`, `AskDecision`, `AskHandler`, `Permission`, `AgentError`, `AgentTimeoutError`, `UsageLimitError` 와 `RunResult` 등 `stream.ts` 가 쓰는 결과 타입을 `claude/types.ts` 로 옮긴다. `Stage`·리뷰 타입·`CodingAgent` 포트는 dev 에 남는다. `session-env`: `sessionEnv(base, { port, portEnv, … })`(기본 `DEV_AGENT_PORT`, `port` 가 없으면 넣지 않음). `stream.ts`: `RunStream` 의 다섯째 인자 `{ toolDetail }`(기본 끔 = dev 동작) |
 
 새 타입(`claude/types.ts`): `ActivityMeta` 와 `Listener` 의 넷째 인자 `meta`(도구 짝 `toolUseId`), `ClaudeRunResult`·`ClaudeRunUsage`,
 `SandboxUnavailableError`, `AgentError` 의 `aborted`, `UsageLimitError` 의 `run`(한도로 끝난 실행의 결과).
@@ -376,10 +376,10 @@ research-agent v0.1.0(#1)에서 모두 충족했다. 2026-12-13 검수에서 요
 | `save_plan` | 제목, 대상 시청자, 목표, 길이(초), 말투, 핵심 메시지 목록, 구성(id·이름·초·요약·쓸 자료 참조) | 새 판 `stage_output`(기획) |
 | `save_script` | 구성마다(id, 이름, 초, 내레이션, 화면 글) | 새 판(대본), 읽는 시간 계산 |
 | `save_scenes` | 장면마다(번호, 초, 화면 설명, 내레이션 발췌, 자료 출처(자료 id·쪽/슬라이드), 촬영/화면 종류, 메모, 구성 id(없을 수 있음)) | 새 판(장면) |
+| `ask_question` | 질문, 묻는 이유 | 「확인할 것」 카드. 사람이 답하면 다음 실행에 실린다 |
 
 - 구성 id 는 기획이 정한다(영문 소문자·숫자·`-`, 32자까지). 다시 하기에서 같은 구성은 같은 id 를 쓴다.
   대본은 승인된 기획의 구성 id 를, 장면은 승인된 대본의 구성 id 를 쓴다(없는 id 는 거부). 판 비교와 피드백도 이 id 로 짝짓는다.
-| `ask_question` | 질문, 묻는 이유 | 「확인할 것」 카드. 사람이 답하면 다음 실행에 실린다 |
 
 ### 6.3 작업과 권한
 
