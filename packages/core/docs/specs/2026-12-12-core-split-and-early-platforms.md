@@ -277,12 +277,13 @@ interface ClaudeRunResult {
   network: { allowedDomains }, filesystem: { denyRead } }`.
   - 네트워크는 허용 도메인만. 기본 허용 목록(프로젝트 설정에서 고친다): `pypi.org`, `files.pythonhosted.org`, `github.com`,
     `objects.githubusercontent.com`, `huggingface.co`, `cdn-lfs.huggingface.co`, `arxiv.org`.
-  - 쓰기는 `filesystem.allowWrite` 없이 샌드박스 기본에 맡긴다. 기본 쓰기 범위는 작업 폴더와 그 아래, 그리고 Claude Code 의
-    사용자별 임시 폴더(`/tmp/claude-<uid>`)다(3.2).
-  - 셸 실측(Claude Code 2.1.346): `../`, 밖의 절대 경로, `/tmp`, `~` 쓰기는 막히고 `$TMPDIR` 에는 써진다.
-    임시 폴더를 `filesystem.denyWrite` 로 막으면 모든 Bash 명령이 exit 1 로 끝난다.
-  - 대응: (research 실측 뒤 적는다)
-  - 읽기: 샌드박스는 읽기를 막지 않으므로 `denyRead` 에 홈의 비밀 자리(core 비밀 읽기 금지의 여덟 자리 + `~/.gnupg`,
+  - 쓰기는 `filesystem.allowWrite` 없이 샌드박스 기본 범위(작업 폴더와 그 아래, Claude Code 사용자별 임시 폴더)에 맡긴다.
+    사용자별 임시 폴더(`/tmp/claude-<uid>`)는 이 PC 의 다른 Claude Code 세션이 함께 쓰므로, 실행마다 전용 폴더
+    (`/tmp/ra-XXXXXX`)를 만들어 `CLAUDE_CODE_TMPDIR` 로 주고 끝나면 지운다(research 0.2.0, 3.2).
+  - 실측(macOS, Claude Code 2.1.346, SDK 0.3.336, haiku): `../`, 밖의 절대 경로, `/tmp`, `/tmp/claude-<uid>`, `~` 쓰기는
+    막히고 작업 폴더와 그 실행의 `$TMPDIR` 에만 써진다. `denyWrite` 로 공용 폴더를 막는 방법은 cwd 추적 파일까지 막아
+    모든 Bash 가 exit 1 로 끝나 버렸다. Linux(bubblewrap)는 재지 않았다.
+  - 읽기: 샌드박스는 작업 폴더 밖 읽기를 막지 않으므로 `denyRead` 에 홈의 비밀 자리(core 비밀 읽기 금지의 여덟 자리 + `~/.gnupg`,
     `~/.pypirc`)를 준다. 셸이 비밀을 프로젝트 폴더로 복사하면 다른 작업이 읽어 내보낼 수 있어서다(macOS 실측).
 - Windows 에서는 `EXP_RUN` 을 막고 화면에 이유를 보인다(샌드박스 없음). 나머지 작업은 Windows 에서도 돈다.
 - 상한: `EXP_RUN` 2시간, `CHAT` 30분, 나머지 20분. 무응답 상한 10분.
