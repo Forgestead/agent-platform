@@ -52,6 +52,14 @@ export function chatPrompt(message: string): string {
 }
 
 /**
+ * 샌드박스 셸의 pip 안내. 샌드박스가 macOS 신뢰 서비스(trustd)를 막아 pip 24.2 이상(truststore)은 인증서 검증에 실패한다
+ * (OSStatus -26276). `--use-deprecated=legacy-certs` 는 pip 에 딸린 certifi 로 검증한다. env(`PIP_USE_DEPRECATED`)로 주지
+ * 않는 까닭: 24.2 미만은 그 값을 모르는 선택지로 보고 모든 pip 명령을 exit 3 으로 멈춘다(그 판은 certifi 라 원래 된다).
+ */
+export const PIP_CERT_HINT =
+  '- pip 가 인증서 오류(SSLCertVerificationError, OSStatus -26276)로 실패하면 같은 명령에 --use-deprecated=legacy-certs 를 붙여 다시 한다.';
+
+/**
  * 대화의 시스템 프롬프트 덧붙임에 더하는 안내(문맥 뒤에 붙는다). 모드마다 무엇을 할 수 있고 무엇은 못 하는지 — 권한 표
  * (`kinds.ts` 의 `CHAT`, `CHAT_RUN`)와 같게 적는다.
  */
@@ -67,6 +75,9 @@ export function chatGuide(kind: 'CHAT' | 'CHAT_RUN'): string {
       ? [
           '- 셸(Bash)로 명령을 돌릴 수 있다(python, pip, pytest, ls 등). 샌드박스 안이다: 쓰기는 프로젝트 폴더 안만, 네트워크는',
           '  허용한 도메인만, 홈의 다른 파일은 읽지 못한다. 패키지는 폴더 안 가상환경(.venv)에 설치한다.',
+          PIP_CERT_HINT,
+          '- git: 이미 있는 저장소의 status, diff, add, commit 은 된다. git init 과 .git 의 config, hooks 고치기는 샌드박스가 막는다',
+          '  (저장소가 필요하면 사람에게 만들어 달라고 한다).',
           '- 이 차례에는 웹 검색, 웹 읽기가 없다. 필요하면 사람에게 「웹」 모드로 보내 달라고 말한다.',
           '- 한 차례는 30분 안에 끝나야 한다. 몇 분 넘게 걸리는 학습이나 긴 실험은 propose_experiment 로 실험을 제안한다.',
         ]
@@ -104,6 +115,7 @@ export function runPrompt(exp: ExperimentRow): string {
     `사람이 승인한 실험 ${exp.no}「${exp.title}」(실험 id ${exp.id})을 실행하라.`,
     `- 실험 폴더: ${dir}/ (계획은 ${dir}/plan.md). 코드, 결과, 그림은 이 폴더 안에 만든다.`,
     '- 셸은 샌드박스 안에서 돈다: 쓰기는 프로젝트 폴더 안만, 네트워크는 허용한 도메인만 된다.',
+    PIP_CERT_HINT,
     '- 명령은 작게 나눠 돌리고, 오래 걸리는 일은 피한다.',
     `- 끝나면 record_experiment_result 로 결과를 기록한다(experimentId: ${exp.id}, 지표는 숫자, 만든 파일은 실험 폴더 기준 상대 경로).`,
     '  실패해도 status FAILURE 로 이유와 함께 기록한다.',

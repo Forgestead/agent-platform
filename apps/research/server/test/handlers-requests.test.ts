@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 
 import { tinyPdf } from '../scripts/tiny-pdf.ts';
 import { allowedTools, KINDS, SHELL_HOME_READS } from '../src/jobs/kinds.ts';
+import { PIP_CERT_HINT } from '../src/jobs/prompts.ts';
 import { type Fixture, fixture } from './support/fixture.ts';
 import { type JobRig, jobRig } from './support/jobs.ts';
 
@@ -86,6 +87,10 @@ test('9종을 접수하면 표의 요청(작업 폴더, 허용 목록, 권한, �
   expect(run).toContain('셸(Bash)로 명령을 돌릴 수 있다');
   expect(run).toContain('웹 검색, 웹 읽기가 없다');
   expect(run).toContain('propose_experiment 로 실험을 제안한다');
+  // 샌드박스 셸의 pip 는 인증서 오류면 certifi 로 다시(env 로 주면 옛 pip 가 멈춘다)
+  expect(run).toContain(PIP_CERT_HINT);
+  expect(web).not.toContain(PIP_CERT_HINT);
+  expect(run).toContain('git init 과 .git 의 config, hooks 고치기는 샌드박스가 막는다');
   // 두 모드가 프로젝트 대화 세션 하나를 이어 쓴다
   expect(rig.requests[4]?.prompt).toBe('요약해 줘');
   expect(rig.requests[5]?.prompt).toBe('pytest 돌려 줘');
@@ -96,6 +101,8 @@ test('9종을 접수하면 표의 요청(작업 폴더, 허용 목록, 권한, �
   expect(rig.requests[6]?.prompt).toContain('실험 아이디어: 제곱합 실험');
   expect(rig.requests[7]?.prompt).toContain(`실험 id ${exp!.id}`);
   expect(rig.requests[7]?.prompt).toContain('experiments/001-squares/');
+  expect(rig.requests[7]?.prompt).toContain(PIP_CERT_HINT);
+  expect(rig.requests[7]?.extraEnv?.PIP_USE_DEPRECATED).toBeUndefined();
   expect(rig.requests[7]?.sandbox?.network?.allowedDomains).toContain('pypi.org');
   // 샌드박스 작업(대화의 「실행」, 실험 실행)만 그 실행의 짧은 임시 폴더를 받고, 끝나면 지운다
   for (const i of [5, 7]) {
