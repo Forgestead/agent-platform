@@ -481,7 +481,8 @@ video-agent v0.1.0(#1)에서 모두 충족했다. 2026-12-13 검수에서 요구
 
 - 저장소 구성은 dev 와 같다: `server/`(Bun·Hono·SQLite), `web/`(React·Vite, 빌드 결과는 `server/static/app`), 루트 `README.md`,
   `CLAUDE.md`, `.env.example`, `.gitignore`(`.env`, `*.db`, `*.db-*`, `logs/`, `projects/`, `server/static/app`, `node_modules/`, `.idea/`, `.vscode/`).
-  dev 는 자기 `.gitignore` 를 그대로 쓴다(`dev-agent.db*`, `work/` 등).
+  네 저장소 모두 `CLAUDE.local.md`, `.claude/settings.local.json` 도 넣는다(7.1). dev 는 그 밖은 자기 `.gitignore` 를
+  그대로 쓴다(`dev-agent.db*`, `work/` 등).
 - 서버는 127.0.0.1 에만 붙는다(core `listen`). 접근 보호는 core `access-control`. 홈은 `process.cwd()`, 곧 `bun run dev` 를
   돌린 폴더(보통 `server/`)다(7.1).
 - `.env` 자동 읽기를 끈다(`--no-env-file`, core `readEnvFile`). 처음 기동 때 `.env` 틀을 만든다(600 권한). 필수 설정에 기본값 없는 자리를 두지 않는다.
@@ -499,14 +500,14 @@ video-agent v0.1.0(#1)에서 모두 충족했다. 2026-12-13 검수에서 요구
 | 항목 | 규칙 | 까닭·예외 |
 |---|---|---|
 | 오류 응답 | API 실패는 `{ ok: false, result: <안내 글> }` | core 접근 보호(403)가 이 꼴이라, 한 앱 안의 응답 모양을 하나로 둔다 |
-| 환경 변수 | 접두어 `<제품>_AGENT_*`(`DEV_AGENT_*`, `RESEARCH_AGENT_*`, `VIDEO_AGENT_*`) | dev 의 옛 `ADMIN_PORT` 는 호환 예외로 남긴다 |
+| 환경 변수 | 제품 고유 설정만 접두어 `<제품>_AGENT_*`(`DEV_AGENT_*`, `RESEARCH_AGENT_*`, `VIDEO_AGENT_*`)를 붙인다 | 공통 키는 접두어 없이 같은 이름을 쓴다: `ACCESS_ALLOWED_ORIGINS`, `ACCESS_ALLOWED_HOSTS`, `CLAUDE_EXE_COMMAND`. dev 의 옛 키(`ADMIN_PORT`, `GITHUB_TOKEN`, `ISSUE_*`, `TELEGRAM_*` 등)는 호환 예외로 남긴다 |
 | 서버 포트 | dev 8777, research 8780, video 8790 (127.0.0.1) | 2장 |
 | 화면 개발 서버 포트 | dev 5173, research 5180, video 5190 | 세 제품의 화면 개발 서버를 함께 띄울 수 있게 |
 | 홈 | `process.cwd()`(`bun run dev` 를 돌린 폴더) | 로그, DB, `.env` 가 놓이는 곳. 소스 위치로 정하지 않는다 |
-| 상태 API, 실시간 | `GET /api/system/status`, SSE 하나 `GET /api/events` | |
-| 단축키 | 판별은 `e.code`. Alt+숫자 탭, Alt+J 작업 서랍, Alt+T 테마 | macOS 에서 Option+숫자는 `e.key` 가 다른 글자가 된다 |
-| 상단 작업 줄 | 「N 도는 중 \| N 대기」 수 단추 하나. 누르면 작업 서랍(줄과 실시간 활동) | 작업마다 칩을 늘어놓으면 넘치고 좁은 폭에서 가려진다 |
-| 저장소 파일 | `.gitattributes`, PR 틀 `.github/pull_request_template.md`, `.claude/rules/claude-md-rules.md` | 문서 작성 규칙은 core·dev 의 것과 같은 글을 둔다 |
+| 상태 API, 실시간 | `GET /api/system/status`, SSE 하나 `GET /api/events` | research·video 에 적용. dev 는 예외(기존 API: `/api/agent/stream` 등 여러 SSE) |
+| 단축키 | Alt+숫자 탭, Alt+J 작업 서랍, Alt+T 테마. 판별: `e.key` 가 ASCII 영문·숫자면 그것, 아니면 `e.code` 의 자판 위치. 위치로 판별한 글쇠가 글자를 치는 중이고 초점이 입력 칸이면 단축키가 아니다(macOS 는 입력 칸 밖에서만 Option 단축키). Ctrl 과 함께 누른 것(AltGr)·조합 중은 무시한다 | `e.code` 만 보면 입력 칸에서 Option 글자(독일어 Mac `[`·`@` 등)를 못 치고 Dvorak·AZERTY 에서 QWERTY 위치를 따른다. `e.key` 만 보면 macOS Option+숫자가 `¡` 등이라 먹지 않는다(dev #43 리뷰). 세 제품 정리 PR 에서 구현 |
+| 상단 작업 줄 | 「N 도는 중 \| N 대기」 수 단추 하나. 누르면 작업 서랍(줄과 실시간 활동) | research·video 에 적용(작업마다 칩을 늘어놓으면 넘치고 좁은 폭에서 가려진다). dev 는 예외(작업 줄이 없다) |
+| 저장소 파일 | `.gitattributes`, PR 틀 `.github/pull_request_template.md`, `.claude/rules/claude-md-rules.md`. `.gitignore` 에 `CLAUDE.local.md`, `.claude/settings.local.json` | 문서 작성 규칙은 core·dev 의 것과 같은 글을 둔다 |
 | 브랜치 접두어 | `feature/`, `fix/`, `refactor/`, `docs/`, `test/`, `ci/`, `chore/` | 뒤에 영문 요약 |
 | CI | research·video 는 Ubuntu 만. core 는 Ubuntu·macOS·Windows, dev 는 서버 3 OS·web·e2e·릴리스 빌드 | research·video 는 비공개 저장소라 macOS·Windows 러너에 비용이 든다 |
 
