@@ -426,7 +426,8 @@ research-agent v0.1.0(#1)에서 모두 충족했다. 2026-12-13 검수에서 요
 - PPTX 글 뽑기: zip 풀기(`fflate`), `ppt/slides/slide<N>.xml` 의 `<a:t>` 글을 파일 이름의 숫자 순(`slide10` 이 `slide2` 뒤)으로,
   발표자 노트(`ppt/notesSlides/`, 슬라이드 rels 의 notesSlide 관계로 짝짓는다)도 함께. 결과 `## 슬라이드 N` 마크다운.
   슬라이드 수를 `asset.pages` 에 둔다. 깨진 파일은 거부한다.
-  - 알려진 한계: 실제 발표 순서는 `ppt/presentation.xml` 의 `sldIdLst` 다. 슬라이드 순서를 바꾼 파일은 어긋날 수 있다.
+  - 알려진 한계: 실제 발표 순서는 `ppt/presentation.xml` 의 `sldIdLst` 다. 슬라이드 순서를 바꾼 파일은 어긋날 수 있다
+    (영상 보드(8) 대기 항목).
 - 단계 전이: 기획/대본/장면마다 판(`version`)이 쌓인다. 상태 `DRAFT` → `APPROVED`(다음 단계 작업 접수) 또는 피드백 →
   `REVISE` 접수, 새 판 `DRAFT`, 앞 판 `SUPERSEDED`. 앞 단계를 다시 고치면 뒤 단계 판은 `STALE` 로 표시하고 다시 만들게 한다.
   - 현재 판은 `SUPERSEDED` 가 아닌 가장 높은 판이다. 같은 작업이 두 번 저장하면 새 판을 만들지 않고 그 판을 고친다.
