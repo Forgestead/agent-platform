@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 
 import type { ExperimentStatus } from '@api/research.ts';
 
-import { baselineId, compareRows, deltaText, ownUnit } from '../src/charts/compare.ts';
+import { baselineId, compareRows, deltaText, ownUnit, valueText } from '../src/charts/compare.ts';
 
 const exp = (id: number, no: number, status: ExperimentStatus, metrics: Record<string, number>, unit: string | null = null) => ({
   id,
@@ -80,6 +80,16 @@ test('단위가 기준과 다른 칸은 차이를 세지 않고 그렇다고 표
   // 둘 다 단위가 없으면 견준다
   const plain = compareRows([exp(1, 1, 'DONE', { a: 2 }), exp(2, 2, 'DONE', { a: 3 })], ['a'], 1);
   expect(plain[1]?.cells[0]).toMatchObject({ delta: 1, unitDiffers: false });
+});
+
+test('표의 값: 차이 줄과 같은 빼기 기호(U+2212)', () => {
+  expect(valueText(-0.25)).toBe('−0.25');
+  expect(deltaText(-0.25)).toBe('−0.25');
+  expect(valueText(0.25)).toBe('0.25');
+  expect(valueText(-1234.5)).toBe('−1,234.5');
+  // 지수의 빼기는 기호가 아니다
+  expect(valueText(-3e-7)).toBe('−3e-7');
+  expect(valueText(3e-7)).toBe('3e-7');
 });
 
 test('칸에 붙이는 단위: 머리(다수 단위)와 다를 때만 그 칸의 단위', () => {

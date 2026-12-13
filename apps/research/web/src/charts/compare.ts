@@ -76,6 +76,11 @@ export function compareRows(experiments: readonly CompareExperiment[], names: re
   });
 }
 
+/** 표 칸의 값: 지표 값 표기에 차이 줄({@link deltaText})과 같은 빼기 기호(U+2212)를 쓴다. 지수의 빼기(`3e-7`)는 그대로. */
+export function valueText(value: number): string {
+  return metricValue(value).replace(/^-/, '−');
+}
+
 /** 칸의 값 옆에 붙일 단위: 그 칸의 단위가 열 머리의 단위(다수 단위)와 다를 때만. 같거나 단위가 없으면 null. */
 export function ownUnit(unit: string | null, header: string | null): string | null {
   const own = unitKey(unit);

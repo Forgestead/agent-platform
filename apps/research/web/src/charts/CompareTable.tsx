@@ -1,8 +1,8 @@
 import { EXPERIMENT_STATUS_LABELS } from '@api/research.ts';
 
-import { metricValue, pad3 } from '../lib/format.ts';
+import { pad3 } from '../lib/format.ts';
 import { savedId, useBaseline, writeBaseline } from './baseline.ts';
-import { baselineId, type CompareExperiment, compareRows, deltaText, ownUnit } from './compare.ts';
+import { baselineId, type CompareExperiment, compareRows, deltaText, ownUnit, valueText } from './compare.ts';
 import { commonUnit } from './scale.ts';
 
 /**
@@ -95,8 +95,8 @@ export function CompareTable({
                   const own = ownUnit(c.unit, units[i] ?? null);
                   return (
                     <td key={names[i]} className="num">
-                      <b title={c.unit === null ? undefined : `${metricValue(c.value)} ${c.unit}`}>
-                        {metricValue(c.value)}
+                      <b title={c.unit === null ? undefined : `${valueText(c.value)} ${c.unit}`}>
+                        {valueText(c.value)}
                         {own === null ? null : <span className="cmpt-u"> {own}</span>}
                       </b>
                       {r.baseline ? (
