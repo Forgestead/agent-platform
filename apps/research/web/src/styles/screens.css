@@ -326,3 +326,4 @@ details.csv > summary { font-weight: 500; }
 .composer textarea { min-height: 52px; max-height: 240px; resize: none; font-size: 14px; box-shadow: var(--shadow); }
 .composer .send { height: 52px; width: 52px; padding: 0; flex: none; border-radius: 12px; }
 .composer .chat-mode { flex: none; flex-wrap: nowrap; align-self: center; }
+.chat-run-note { margin: 10px 0 0; }

@@ -1,4 +1,4 @@
-import { CHAT_KINDS, CHAT_MODES, CHAT_RUN_WINDOWS_REASON, type ChatMode } from '@api/research.ts';
+import { CHAT_KINDS, CHAT_MODES, type ChatMode } from '@api/research.ts';
 import type { ChatTurn } from '@api/views.ts';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 
@@ -39,10 +39,13 @@ export function Chat({ projectId }: { readonly projectId: number }) {
   });
   const turns = chat.data ?? [];
   jobIds.current = new Set(turns.map((t) => t.jobId));
-  const runBlocked = useApp((s) => s.system?.expRunBlocked ?? null) !== null;
+  // 「실행」을 못 쓰는 이유(Windows, Linux 에 bubblewrap·socat 없음). 고르기 칸 위에 글로 보이고 단추가 그 글을 가리킨다
+  const runBlockedReason = useApp((s) => s.system?.chatRunBlocked ?? null);
+  const runBlocked = runBlockedReason !== null;
+  const runNoteId = `chat-run-off-${projectId}`;
   const modeKey = `${KEYS.chatModePrefix}${projectId}`;
   const [mode, setMode] = useState<ChatMode>(() => chatModeOf(readText(modeKey), runBlocked));
-  // 프로젝트를 바꾸거나 이 PC 정보(Windows)가 늦게 오면 다시 읽는다
+  // 프로젝트를 바꾸거나 이 PC 정보(「실행」을 못 쓰는지)가 늦게 오면 다시 읽는다
   useEffect(() => setMode(chatModeOf(readText(modeKey), runBlocked)), [modeKey, runBlocked]);
   const pickMode = (m: ChatMode) => {
     setMode(m);
@@ -173,12 +176,25 @@ export function Chat({ projectId }: { readonly projectId: number }) {
         <div ref={bottom} className="turns-end" />
       </div>
 
+      {runBlockedReason === null ? null : (
+        <p id={runNoteId} className="hint chat-run-note">
+          {runBlockedReason}
+        </p>
+      )}
       <div className="composer">
         <div className="seg sm chat-mode" role="group" aria-label="이번 차례의 모드">
           {CHAT_MODES.map((m) => {
             const off = m === 'RUN' && runBlocked;
             return (
-              <button key={m} type="button" aria-pressed={mode === m} disabled={off} onClick={() => pickMode(m)} title={off ? CHAT_RUN_WINDOWS_REASON : MODE_HINTS[m]}>
+              <button
+                key={m}
+                type="button"
+                aria-pressed={mode === m}
+                disabled={off}
+                onClick={() => pickMode(m)}
+                title={off ? undefined : MODE_HINTS[m]}
+                aria-describedby={off ? runNoteId : undefined}
+              >
                 {MODE_LABELS[m]}
               </button>
             );
