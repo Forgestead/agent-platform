@@ -84,13 +84,16 @@ cd web && bun run typecheck && bun run test && bun run build   # 화면 앱(빌�
 
 ## Git
 
-- 브랜치는 `feature/<기능>`, `fix/<버그>` 로 만들고 main 에 바로 올리지 않는다. force push, rebase 를 하지 않는다.
+- 브랜치는 `<접두어>/<영문 요약>` 으로 만든다. 접두어는 `feature/`, `fix/`, `refactor/`, `docs/`, `test/`, `ci/`,
+  `chore/` 중 하나다. main 에 바로 올리지 않고 PR 로 올린다. force push, rebase 를 하지 않는다.
 - 커밋 메시지는 Conventional Commits 를 한국어로 쓴다. 예: `feat(web): 장면 화면에 범례를 더한다`.
 - 커밋 메시지에 `Co-Authored-By` 줄과 `Generated with` 줄을 넣지 않는다.
 - 커밋 전에 `git status` 로 `server/.env`, `*.db`, `server/projects/`, `server/static/app/` 가 들어가지 않았는지 본다.
+- PR 본문은 `.github/pull_request_template.md` 의 절을 따른다.
 
 ## 이 문서를 고칠 때
 
+쓰는 규칙은 `.claude/rules/claude-md-rules.md`(agent-core 와 같은 파일)에 있다.
 `CLAUDE.md` 나 `.claude/rules/` 를 고친 뒤 저장소 루트에서 아래를 돌린다. 첫 명령은 200 미만, 나머지는 출력이 없어야 한다.
 
 ```bash
