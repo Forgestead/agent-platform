@@ -2,6 +2,7 @@ import type { ReferenceView } from '@api/views.ts';
 import { useEffect, useState } from 'react';
 
 import { api, errorText, isAbort } from '../../lib/api.ts';
+import { copyText } from '../../lib/clipboard.ts';
 import { ago, fullTime } from '../../lib/format.ts';
 import { useLiveMessage } from '../../lib/events.ts';
 import { mdLite } from '../../lib/md-lite.ts';
@@ -13,7 +14,7 @@ import { toast } from '../../ui/toast.tsx';
 
 /**
  * 서재 줄을 펼친 곳: 논문 노트(마크다운 간단 렌더, 없으면 분석 기록을 항목별로), 서지 정보, 키워드·지표,
- * 실패·링크만 이유, PDF 열기, 원문, 다시 분석, 지우기.
+ * 실패·링크만 이유, BibTeX(펴 보기, 복사), PDF 열기, 원문, 다시 분석, 지우기.
  */
 export function RefDetail({ projectId, r, onRemoved }: { readonly projectId: number; readonly r: ReferenceView; readonly onRemoved: () => void }) {
   const [note, setNote] = useState<string | null | undefined>(undefined);
@@ -89,6 +90,11 @@ export function RefDetail({ projectId, r, onRemoved }: { readonly projectId: num
     } catch (e) {
       toast(errorText(e), 'err');
     }
+  };
+
+  const copyBib = async () => {
+    const ok = await copyText(r.bibtex);
+    toast(ok ? `BibTeX 를 복사했습니다(인용 키 ${r.key}).` : '복사하지 못했습니다. 아래 「BibTeX」를 펴서 직접 고르세요.', ok ? 'ok' : 'err');
   };
 
   const a = r.analysis;
@@ -189,7 +195,16 @@ export function RefDetail({ projectId, r, onRemoved }: { readonly projectId: num
             </table>
           </div>
         ) : null}
+        <details className="fold refd-bib">
+          <summary>BibTeX</summary>
+          <pre className="fold-body term" tabIndex={0}>
+            {r.bibtex}
+          </pre>
+        </details>
         <div className="refd-actions">
+          <button type="button" className="btn sm" onClick={() => void copyBib()} title="이 문헌의 BibTeX 항목을 클립보드에 복사합니다">
+            <Doc /> BibTeX 복사
+          </button>
           {r.file === null ? null : (
             <a className="btn sm" href={api.fileUrl(projectId, r.file)} target="_blank" rel="noopener noreferrer">
               <External /> PDF 열기
