@@ -6,6 +6,18 @@
 .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
 
 /* ---------- ① 현황 ---------- */
+/* 「내 차례」 띠: 사람이 해야 넘어가는 것(있을 때만). 색만으로 가르지 않게 글과 수를 함께 적는다 */
+.turn { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; border-radius: var(--r); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+        background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
+.turn-l { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--accent); flex: none; }
+.turn-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; min-width: 0; }
+.turn-item { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 8px 0 12px; border-radius: 999px; border: 1px solid var(--line2); background: var(--surface);
+             color: var(--text); font-size: 13px; font-weight: 600; text-decoration: none !important; white-space: nowrap; }
+.turn-item:hover { border-color: var(--accent); }
+.turn-item b { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; display: inline-grid; place-items: center; font-size: 12px; font-weight: 750; font-variant-numeric: tabular-nums;
+               background: var(--accent); color: var(--accent-ink); }
+.turn-item.k-references b { background: var(--err); color: #fff; }
+.turn-item svg { color: var(--muted); }
 .ov-head { display: flex; align-items: center; gap: 18px; padding: 20px 22px; }
 .ov-q { flex: 1; min-width: 0; }
 .ov-ql { font-size: 11.5px; font-weight: 700; color: var(--muted); letter-spacing: .04em; display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }

@@ -16,11 +16,12 @@ import { StageBar } from './StageBar.tsx';
 import { Tiles } from './Tiles.tsx';
 import { TimelineCard } from './Timeline.tsx';
 import { TodosCard } from './Todos.tsx';
+import { WaitingBand } from './WaitingBand.tsx';
 
 const ALL_RECORDS: readonly RecordKind[] = ['project', 'research-md', 'stage', 'positioning', 'reference', 'candidate', 'comparison', 'experiment', 'finding', 'todo'];
 
 /**
- * ① 현황: 연구 질문 한 줄과 「개요」, 단계 진행 바, 숫자 타일, 핵심 발견, 다음 할 일, 실험 지표 차트, 최근 활동, 「현황 정리」.
+ * ① 현황: 「내 차례」 띠(승인 대기 실험, 대기 후보, 분석 실패가 있을 때만), 연구 질문 한 줄과 「개요」, 단계 진행 바, 숫자 타일, 핵심 발견, 다음 할 일, 실험 지표 차트, 최근 활동, 「현황 정리」.
  * 기록이나 작업이 바뀌면(실시간 알림) 한 장을 다시 읽는다.
  */
 export function Overview({ projectId }: { readonly projectId: number }) {
@@ -76,6 +77,7 @@ export function Overview({ projectId }: { readonly projectId: number }) {
   const statusBusy = statusJobs.length > 0;
   return (
     <div className="wrap ov">
+      <WaitingBand waiting={d.waiting} />
       <section className={`card ov-head${headFlash ? ' flash' : ''}`} aria-label="연구 질문">
         <div className="ov-q">
           <div className="ov-ql">

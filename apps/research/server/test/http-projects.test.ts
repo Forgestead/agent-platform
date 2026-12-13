@@ -3,6 +3,7 @@ import { realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
+import { tinyPdf } from '../scripts/tiny-pdf.ts';
 import { CHAT_RUN_WINDOWS_REASON } from '../src/api/research.ts';
 import type { ErrorBody, OverviewView, ProjectView, ResearchMdView, SystemView, TodoView } from '../src/api/views.ts';
 import { type HttpRig, httpRig } from './support/http.ts';
@@ -100,6 +101,34 @@ test('할 일: 직접 추가, 체크, 지우기, 빈 글 거부. 현황 숫자�
   expect(overview.todos.map((t) => t.done)).toEqual([true]);
   await rig.json('DELETE', `/api/todos/${todo.id}`, undefined, 200);
   expect((await rig.call('DELETE', `/api/todos/${todo.id}`)).status).toBe(404);
+});
+
+test('현황의 「내 차례」: 승인을 기다리는 실험, 대기 후보 수, 분석 실패한 참고 문헌', async () => {
+  const p = await rig.project();
+  const empty = await rig.json<OverviewView>('GET', `/api/projects/${p.id}/overview`);
+  expect(empty.waiting).toEqual({ experiments: [], candidates: 0, failedReferences: [] });
+
+  const plan = (title: string) => ({ title, hypothesis: 'h', steps: ['s'], commands: [], metrics: ['acc'], estimatedMinutes: 3 });
+  const candidate = (title: string, url: string) => ({ title, authors: [], year: null, venue: null, url, pdfUrl: null, summary: 's', reason: 'r', relevance: 3 });
+  const second = rig.s.experiments.propose(p.id, plan('Second'));
+  const first = rig.s.experiments.propose(p.id, plan('Third'));
+  const approved = rig.s.experiments.propose(p.id, plan('Approved'));
+  rig.s.experiments.approve(approved.id);
+  rig.s.experiments.discard(rig.s.experiments.propose(p.id, plan('Dropped')).id);
+  rig.s.candidates.record(p.id, candidate('A', 'https://a.org/1'));
+  rig.s.candidates.record(p.id, candidate('B', 'https://a.org/2'));
+  const bad = rig.s.references.addPdf(p.id, 'bad.pdf', tinyPdf(['x']));
+  rig.s.references.setStatus(bad.id, 'FAILED', '분석 기록 없이 끝났습니다.');
+  rig.s.references.addPdf(p.id, 'waiting.pdf', tinyPdf(['y']));
+
+  const o = await rig.json<OverviewView>('GET', `/api/projects/${p.id}/overview`);
+  // 승인 대기는 계획 상태만(승인한 것, 버린 것은 뺀다), 번호순
+  expect(o.waiting.experiments).toEqual([
+    { id: second.id, no: 1, title: 'Second' },
+    { id: first.id, no: 2, title: 'Third' },
+  ]);
+  expect(o.waiting.candidates).toBe(2);
+  expect(o.waiting.failedReferences).toEqual([{ id: bad.id, title: 'bad' }]);
 });
 
 test('현황: 숫자 타일, 발견(출처 이름), 지표 시리즈, 활동의 기록 수', async () => {
