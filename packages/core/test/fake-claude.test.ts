@@ -134,7 +134,64 @@ describe('가짜 실행기', () => {
     await runner.run(request({ mcpServers: { notes: notesServer([]) }, allowedTools: ['mcp__notes__add'], onActivity: (...args) => events.push(args) }));
     expect(events).toEqual([['TOOL', 'mcp__notes__add {"text":"메모"}', '{"toolUseId":"tool-1","name":"mcp__notes__add","input":{"text":"메모"}}', { toolUseId: 'tool-1' }]]);
   });
+
+  test('도구 활동과 거부는 실행기(가짜 SDK 를 넣은 runClaude)와 같다: 성공, 입력 오류, 처리기 오류, 허용 밖, 기본 금지', async () => {
+    const uses: [string, Record<string, unknown>][] = [
+      ['mcp__notes__add', { text: '메모' }],
+      ['mcp__notes__add', { text: '' }],
+      ['mcp__notes__fail', {}],
+      ['mcp__notes__remove', {}],
+      // 기본 금지(DEFAULT_DISALLOWED_TOOLS)는 허용 목록에 넣어도 거부된다
+      ['PowerShell', { command: 'dir' }],
+    ];
+    const allowedTools = ['mcp__notes__add', 'mcp__notes__fail', 'PowerShell'];
+    const toolEvents = (events: unknown[][]) => events.filter(([kind]) => kind === 'TOOL' || kind === 'TOOL_RESULT');
+
+    const viaRunner: unknown[][] = [];
+    const fake = fakeClaude(callsTools(uses));
+    await runClaude(request({ mcpServers: { notes: failingNotesServer() }, allowedTools, onActivity: (...a) => viaRunner.push(a) }), fake.deps);
+
+    const viaFake: unknown[][] = [];
+    let outcomes: readonly unknown[] = [];
+    const runner = fakeRunner(async (_req, tools) => {
+      for (const [name, input] of uses) {
+        await tools.call(name, input);
+      }
+      outcomes = tools.calls;
+    });
+    await runner.run(request({ mcpServers: { notes: failingNotesServer() }, allowedTools, onActivity: (...a) => viaFake.push(a) }));
+
+    expect(toolEvents(viaFake)).toEqual(toolEvents(viaRunner));
+    expect(outcomes).toEqual(fake.calls[0]!.tools);
+    // 실행기는 성공한 맞춤 도구의 결과를 알리지 않고(TOOL 만), 오류는 첫 두 줄을 ` | ` 로 이어 알린다
+    expect(toolEvents(viaRunner).map(([kind, message]) => `${kind as string} ${(message as string).split(':')[0]}`)).toEqual([
+      'TOOL mcp__notes__add {"text"',
+      'TOOL mcp__notes__add {"text"',
+      'TOOL_RESULT ⚠ mcp__notes__add 오류',
+      'TOOL mcp__notes__fail',
+      'TOOL_RESULT ⚠ mcp__notes__fail 오류',
+      'TOOL mcp__notes__remove',
+      'TOOL_RESULT ⚠ mcp__notes__remove 오류',
+      'TOOL PowerShell {"command"',
+      'TOOL_RESULT ⚠ PowerShell 오류',
+    ]);
+    expect(viaFake.find(([, message]) => (message as string).startsWith('⚠ mcp__notes__fail'))![1]).toContain('첫 줄 | 둘째 줄');
+    expect(viaFake.at(-1)![1]).toContain('fake-claude: 금지 목록');
+  });
 });
+
+/** 처리기가 여러 줄 오류로 던지는 도구(`fail`)를 더한 메모 서버. */
+function failingNotesServer() {
+  return createSdkMcpServer({
+    name: 'notes',
+    tools: [
+      tool('add', '메모를 더한다', { text: z.string().min(1) }, async () => ({ content: [{ type: 'text', text: '1번째' }] })),
+      tool('fail', '늘 실패한다', {}, async () => {
+        throw new Error('첫 줄\n둘째 줄\n셋째 줄');
+      }),
+    ],
+  });
+}
 
 describe('가짜 SDK 의 프로세스', () => {
   test('spawn(pid) 는 그 호출에만 적용된다: 숫자는 그 pid, null 은 pid 없음, 없으면 다음 번호', async () => {
