@@ -1,8 +1,14 @@
 # 공통 코어 분리와 연구·영상 플랫폼 초기 모델 설계
 
-- 날짜: 2026-12-12
+- 날짜: 2026-12-12 (2026-12-13 구현에 맞춰 고침)
 - 대상 저장소: `Forgestead/agent-core`, `Forgestead/dev-agent`, `Forgestead/research-agent`, `Forgestead/video-agent`
-- 상태: 사용자 승인(2026-12-12). 연구는 사용자 피드백을 반영한 수정판이다.
+- 상태: 구현 완료. 사용자 승인(2026-12-12) 뒤 구현해 병합했다. 연구는 사용자 피드백을 반영한 수정판이다.
+  - core v0.1.0(agent-core #1).
+  - dev 이전(dev-agent #41, 판은 3.7.1 그대로), 이어서 3.7.2(#42, 실행 파일의 「재시작 적용」 결함 수정).
+  - research-agent v0.1.0(#1, README 캡처 #2), video-agent v0.1.0(#1, README 캡처 #2).
+  - 2026-12-13 검수 뒤 정리: core v0.1.1(읽기·편집 경로 규칙, 홈 비밀 자리)과 제품 공통 규칙 맞추기(7.1)를
+    저장소마다 PR 로 진행한다. 이 문서에 「정한 규칙」으로 적은 것은 그 PR 들이 구현한다.
+  - 절마다 구현과 달라진 곳은 그 자리에 고쳤다. 실측으로 정한 것은 Claude Code 판을 함께 적었다.
 
 ## 1. 목표
 
@@ -25,12 +31,15 @@
   `@forgestead/agent-core/platform/child-env.ts` 처럼 core 안의 경로 그대로 가져온다. (제품의 tsconfig 는
   `moduleResolution: bundler`, `allowImportingTsExtensions` 라 이대로 된다.)
 - 제품은 `"@forgestead/agent-core": "github:Forgestead/agent-core#v0.1.0"` 로 받는다. 태그로만 받는다(브랜치 금지).
-- core 의 `@anthropic-ai/claude-agent-sdk`, `hono`, `drizzle-orm` 은 **peerDependencies** 다. 버전은 제품이 고정한다.
+  지금 세 제품 모두 `#v0.1.0` 이다.
+- core 의 `@anthropic-ai/claude-agent-sdk`, `@modelcontextprotocol/sdk`, `hono`, `drizzle-orm` 은 **peerDependencies** 다.
+  버전은 제품이 고정한다. MCP SDK(`^1.29.0`)는 가짜 SDK `testing/fake-claude.ts` 가 앱 안 MCP 처리기를 부를 때 쓴다.
+  hono 는 core 소스가 가져오지 않는다(`listen` 이 fetch 처리기를 받는다). peer 에서 뺄지는 다음 판에서 본다.
   core 의 devDependencies 에는 dev-agent 와 같은 번호(SDK `0.3.336`, drizzle-orm `0.45.4`, hono `^4.10.0`)를 둔다.
 - 여러 저장소를 함께 고칠 때는 `bun link` 를 쓰고, 커밋하는 `package.json` 은 늘 태그를 가리킨다.
 - core 버전은 0.x 다. 0.x 동안은 minor 가 호환을 깨도 된다. 깨면 core 의 `CHANGELOG.md` 에 「올릴 때 고칠 것」을 적는다.
-- 공통 스택: TypeScript, Bun 1.3.14(`server/.bun-version`), Hono, SQLite(`bun:sqlite` + drizzle), React 19 + Vite(화면),
-  Claude Agent SDK 0.3.336.
+- 공통 스택: TypeScript, Bun 1.3.14(제품은 `server/.bun-version`, core 는 루트 `.bun-version`), Hono,
+  SQLite(`bun:sqlite` + drizzle), React 19 + Vite(화면), Claude Agent SDK 0.3.336.
 
 ## 3. agent-core v0.1
 
