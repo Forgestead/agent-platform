@@ -1,4 +1,4 @@
-import type { ChatTurn } from '@api/views.ts';
+import type { ChatCommand, ChatTurn } from '@api/views.ts';
 import { useState } from 'react';
 
 import { api, errorText } from '../../lib/api.ts';
@@ -10,16 +10,18 @@ import { ActivityLog } from '../../ui/ActivityLog.tsx';
 import { JobBadge, LongText, RecordChips, recordHref } from '../../ui/bits.tsx';
 import { Stop } from '../../ui/icons.tsx';
 import { toast } from '../../ui/toast.tsx';
+import { MODE_HINTS, MODE_LABELS } from './mode.ts';
 
 /**
- * 대화 한 번: 내 글, 답(길면 접기), 상태·시각·걸린 시간, 실패 이유, 「이번에 남긴 기록」 칩(기록과 고친 파일),
- * 도는 동안 실시간 활동(접기).
+ * 대화 한 번: 내 글, 답(길면 접기), 모드·상태·시각·걸린 시간, 실패 이유, 「이번에 남긴 기록」 칩(기록, 고친 파일, 돌린
+ * 명령), 도는 동안 실시간 활동(접기).
  */
 export function Turn({ t, projectId, highlight }: { readonly t: ChatTurn; readonly projectId: number; readonly highlight: boolean }) {
   const active = t.status === 'RUNNING' || t.status === 'QUEUED';
   const now = useNow(1000, active);
   const [showLog, setShowLog] = useState(false);
   const [showFiles, setShowFiles] = useState(false);
+  const [showCmds, setShowCmds] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const abort = async () => {
@@ -61,6 +63,9 @@ export function Turn({ t, projectId, highlight }: { readonly t: ChatTurn; readon
 
         <div className="a-foot">
           <JobBadge status={t.status} />
+          <span className={`mode-tag ${t.mode === 'RUN' ? 'run' : 'web'}`} title={MODE_HINTS[t.mode]}>
+            {MODE_LABELS[t.mode]}
+          </span>
           <span title={fullTime(t.createdAt)}>{ago(t.createdAt, now)}</span>
           {t.finishedAt === null ? active && t.status === 'RUNNING' ? <span>{span(t.createdAt, null, now)}째</span> : null : <span>{span(t.createdAt, t.finishedAt, now)}</span>}
           <span className="sp" />
@@ -71,7 +76,7 @@ export function Turn({ t, projectId, highlight }: { readonly t: ChatTurn; readon
           ) : null}
         </div>
 
-        {Object.keys(t.records).length > 0 || t.files.length > 0 ? (
+        {Object.keys(t.records).length > 0 || t.files.length > 0 || t.commands.length > 0 ? (
           <div className="a-recs">
             <span className="a-recl">이번에 남긴 기록</span>
             <RecordChips records={t.records} onPick={(tool) => navigate(recordHref(tool))} />
@@ -86,6 +91,28 @@ export function Turn({ t, projectId, highlight }: { readonly t: ChatTurn; readon
               >
                 파일 {t.files.length}
               </button>
+            ) : null}
+            {t.commands.length > 0 ? (
+              <button
+                type="button"
+                className="chip sm"
+                aria-expanded={showCmds}
+                aria-controls={`turn-cmds-${t.jobId}`}
+                onClick={() => setShowCmds(!showCmds)}
+                title={showCmds ? '돌린 명령 목록 접기' : '이 대화가 돌린 명령과 종료 코드 보기'}
+              >
+                명령 {t.commands.length}
+              </button>
+            ) : null}
+            {showCmds && t.commands.length > 0 ? (
+              <ol className="a-cmds" id={`turn-cmds-${t.jobId}`} aria-label="이 대화가 돌린 명령">
+                {t.commands.map((c, i) => (
+                  <li key={i}>
+                    <code title={c.command}>{c.command}</code>
+                    <ExitTag c={c} />
+                  </li>
+                ))}
+              </ol>
             ) : null}
             {showFiles && t.files.length > 0 ? (
               <ul className="a-files" id={`turn-files-${t.jobId}`} aria-label="이 대화가 고친 파일">
@@ -112,4 +139,15 @@ export function Turn({ t, projectId, highlight }: { readonly t: ChatTurn; readon
       </div>
     </article>
   );
+}
+
+/** 명령 하나의 끝: 종료 코드(0 이면 성공 색), 아직 도는 중, 돌지 않고 거부됨. */
+function ExitTag({ c }: { readonly c: ChatCommand }) {
+  if (c.ok === null) {
+    return <span className="exit run">도는 중</span>;
+  }
+  if (c.exitCode === null) {
+    return <span className="exit err">{c.ok ? '끝' : '거부'}</span>;
+  }
+  return <span className={`exit ${c.exitCode === 0 ? 'ok' : 'err'}`}>exit {c.exitCode}</span>;
 }

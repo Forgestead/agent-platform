@@ -1,4 +1,4 @@
-import type { CandidateState, JobKind, Stage } from '@api/research.ts';
+import type { CandidateState, ChatMode, JobKind, Stage } from '@api/research.ts';
 import type {
   AcceptView,
   ActiveJobsView,
@@ -183,7 +183,7 @@ export const api = {
 
   chat: {
     list: (projectId: number, signal?: AbortSignal) => get<ChatTurn[]>(`/api/projects/${projectId}/chat`, signal),
-    send: (projectId: number, message: string) => post<ChatTurn>(`/api/projects/${projectId}/chat`, { message }),
+    send: (projectId: number, message: string, mode: ChatMode) => post<ChatTurn>(`/api/projects/${projectId}/chat`, { message, mode }),
     reset: (projectId: number) => post<{ ok: boolean }>(`/api/projects/${projectId}/chat/reset`),
   },
 };
