@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { api, fileUrl } from '../lib/api.ts';
 import { ago } from '../lib/format.ts';
 import { go } from '../lib/router.ts';
+import { KEYS, readText, writeText } from '../lib/storage.ts';
 import { Check, Doc } from '../ui/icons.tsx';
 import { toast, toastError } from '../ui/toast.tsx';
 import { drafts, useDrafts } from './review-context.tsx';
@@ -25,21 +26,12 @@ function removedLabel(key: ItemKey): string {
   return kind === 'section' ? `구성 ${id}` : kind === 'scene' ? `장면 ${id}` : kind === 'message' ? `핵심 메시지 ${id}` : id;
 }
 
-const TEXT_KEY = 'va-review-text:';
-function readText(versionId: number): string {
-  try {
-    return sessionStorage.getItem(TEXT_KEY + versionId) ?? '';
-  } catch {
-    return '';
-  }
+/** 전체 피드백 초안(판 id 마다 sessionStorage). 저장하지 못해도 화면에는 남는다. */
+function readDraft(versionId: number): string {
+  return readText(KEYS.reviewTextPrefix + versionId, 'session') ?? '';
 }
-function writeText(versionId: number, text: string): void {
-  try {
-    if (text === '') sessionStorage.removeItem(TEXT_KEY + versionId);
-    else sessionStorage.setItem(TEXT_KEY + versionId, text);
-  } catch {
-    // 저장하지 못해도 화면에는 남는다
-  }
+function writeDraft(versionId: number, text: string): void {
+  writeText(KEYS.reviewTextPrefix + versionId, text === '' ? null : text, 'session');
 }
 
 /**
@@ -56,7 +48,7 @@ export function ReviewBar(props: {
   const isCurrent = version.id === view.currentId;
   const canFeedback = isCurrent && view.actions.feedback === null;
   const comments = useDrafts(version.id);
-  const [text, setText] = useState(() => readText(version.id));
+  const [text, setText] = useState(() => readDraft(version.id));
   const [busy, setBusy] = useState(false);
   const label = `${STAGE_LABELS[stage]} ${version.version}판`;
   const st = STATUS_VIEW[version.status];
@@ -81,7 +73,7 @@ export function ReviewBar(props: {
     try {
       await api.feedback(view.projectId, stage, version.id, text, drafts.list(version.id));
       drafts.clear(version.id);
-      writeText(version.id, '');
+      writeDraft(version.id, '');
       setText('');
       toast(`피드백을 보냈습니다. ${STAGE_LABELS[stage]} 새 판을 만드는 중입니다.`, 'ok');
     } catch (e) {
@@ -161,7 +153,7 @@ export function ReviewBar(props: {
               value={text}
               onChange={(e) => {
                 setText(e.target.value);
-                writeText(version.id, e.target.value);
+                writeDraft(version.id, e.target.value);
               }}
               placeholder={`${label} 전체에 대한 피드백(예: 더 짧게, 도입에 질문을 던지며 시작). 카드마다 「코멘트」로 항목별 의견도 남길 수 있습니다.`}
               aria-label="전체 피드백"

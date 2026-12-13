@@ -70,7 +70,7 @@ describe('접근 보호(core)', () => {
 
 describe('상태와 오류', () => {
   test('상태 API: 버전, 모델, 줄, 올리기 상한', async () => {
-    h = harness({ env: { VIDEO_MODEL: 'haiku' } });
+    h = harness({ env: { VIDEO_AGENT_MODEL: 'haiku' } });
     const body = (await (await client(h).get('/api/system/status')).json()) as SystemStatus;
     expect(body.version).toMatch(/^\d+\.\d+\.\d+$/);
     expect(body.model).toBe('haiku');

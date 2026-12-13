@@ -2,11 +2,12 @@ import type { FeedbackComment, ItemKey, VersionDiff } from '@api/stage-data.ts';
 import type { VersionView } from '@api/types.ts';
 import { createContext, useContext, useSyncExternalStore } from 'react';
 
+import { KEYS, readText, writeText } from '../lib/storage.ts';
+
 /**
- * 검토 중인 판의 항목별 코멘트 초안. 판 id 마다 sessionStorage 에 둔다 — 다른 화면에 다녀와도 쓰던 코멘트가 남는다.
+ * 검토 중인 판의 항목별 코멘트 초안. 판 id 마다 sessionStorage(`KEYS.reviewPrefix`)에 둔다 — 다른 화면에 다녀와도 쓰던 코멘트가 남는다.
  * 피드백을 보내면 지운다.
  */
-const PREFIX = 'va-review:';
 const listeners = new Set<() => void>();
 const cache = new Map<number, ReadonlyMap<ItemKey, string>>();
 
@@ -14,8 +15,8 @@ function read(versionId: number): ReadonlyMap<ItemKey, string> {
   const hit = cache.get(versionId);
   if (hit !== undefined) return hit;
   let map: ReadonlyMap<ItemKey, string> = new Map();
+  const raw = readText(KEYS.reviewPrefix + versionId, 'session');
   try {
-    const raw = sessionStorage.getItem(PREFIX + versionId);
     if (raw !== null) map = new Map(Object.entries(JSON.parse(raw) as Record<string, string>));
   } catch {
     // 깨진 초안은 버린다
@@ -26,12 +27,8 @@ function read(versionId: number): ReadonlyMap<ItemKey, string> {
 
 function write(versionId: number, map: ReadonlyMap<ItemKey, string>): void {
   cache.set(versionId, map);
-  try {
-    if (map.size === 0) sessionStorage.removeItem(PREFIX + versionId);
-    else sessionStorage.setItem(PREFIX + versionId, JSON.stringify(Object.fromEntries(map)));
-  } catch {
-    // 저장하지 못해도 이번 화면에는 남는다
-  }
+  // 저장하지 못해도 이번 화면에는 남는다
+  writeText(KEYS.reviewPrefix + versionId, map.size === 0 ? null : JSON.stringify(Object.fromEntries(map)), 'session');
   listeners.forEach((fn) => fn());
 }
 

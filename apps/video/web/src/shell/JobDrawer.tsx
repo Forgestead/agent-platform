@@ -9,6 +9,7 @@ import { mergeEvents } from '../lib/job-events.ts';
 import { useLoad } from '../lib/use-load.ts';
 import { Close } from '../ui/icons.tsx';
 import { toast, toastError } from '../ui/toast.tsx';
+import { drawerJobs, runningJobFor } from './drawer-jobs.ts';
 import { drawer, useDrawer } from './drawer-store.ts';
 
 /** 도구 이름 -> 사람이 읽는 이름. 맞춤 도구는 「기록」, 나머지는 읽기·찾기·웹. */
@@ -39,19 +40,23 @@ export function describeEvent(e: JobEventView): { readonly tool: string | null; 
 }
 
 /**
- * 실시간 활동 서랍: 위는 작업 목록(이 프로젝트, 보드면 전부), 아래는 고른 작업의 활동 로그.
+ * 실시간 활동 서랍: 위는 작업 목록, 아래는 고른 작업의 활동 로그. 상단 작업 줄 단추가 모든 프로젝트를 세므로
+ * 목록도 늘 모든 프로젝트를 보이고, 지금 프로젝트의 작업을 위로 올린다. 줄과 로그 머리에 프로젝트 이름을 단다.
  * 활동은 실시간 이벤트로 이어 붙이고, 도는 작업은 중단할 수 있다.
  */
 export function JobDrawer({ projectId }: { readonly projectId: number | null }) {
   const d = useDrawer();
+  // 모든 프로젝트의 최근 작업과(프로젝트 안이면) 이 프로젝트의 작업을 합친다 — 이 프로젝트의 옛 작업도 빠지지 않게
   const jobs = useLoad(
     `drawer-jobs:${projectId ?? 'all'}`,
-    () => api.jobs({ ...(projectId === null ? {} : { projectId }), limit: 40 }),
-    (e) => e.type === 'job' && (projectId === null || e.job.projectId === projectId),
+    () => Promise.all([api.jobs({ limit: 50 }), projectId === null ? [] : api.jobs({ projectId, limit: 30 })]),
+    (e) => e.type === 'job',
   );
-  const list = jobs.data ?? [];
-  // 고른 작업이 없으면 도는 것, 없으면 가장 최근 것
-  const selectedId = d.jobId ?? list.find((j) => j.status === 'RUNNING')?.id ?? list[0]?.id ?? null;
+  const names = useLoad('project-names', () => api.projects(), (e) => e.type === 'record' && e.change.what === 'project');
+  const nameOf = (id: number) => names.data?.find((p) => p.id === id)?.name ?? `프로젝트 ${id}`;
+  const list = drawerJobs(jobs.data ?? [], projectId);
+  // 고른 작업이 없으면 도는 것(이 프로젝트 먼저), 없으면 맨 위 것
+  const selectedId = d.jobId ?? runningJobFor(list, projectId)?.id ?? list[0]?.id ?? null;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && drawer.close();
@@ -68,7 +73,7 @@ export function JobDrawer({ projectId }: { readonly projectId: number | null }) 
       <aside className="drawer" aria-label="작업과 실시간 활동">
         <div className="dh">
           <b>작업과 활동</b>
-          <span className="hint">{projectId === null ? '모든 프로젝트' : '이 프로젝트'}</span>
+          <span className="hint">{projectId === null ? '모든 프로젝트' : '모든 프로젝트, 이 프로젝트 먼저'}</span>
           <span className="sp" />
           <button className="icon-btn" onClick={() => drawer.close()} aria-label="닫기">
             <Close />
@@ -82,20 +87,31 @@ export function JobDrawer({ projectId }: { readonly projectId: number | null }) 
                 {j.status === 'RUNNING' && <span className="spin" />}
                 {JOB_STATUS_LABELS[j.status]}
               </span>
-              <span className="jt" title={j.title}>
-                {j.title}
+              <span className="jt" title={`${j.title} (${nameOf(j.projectId)})`}>
+                <span className="jtt">{j.title}</span>
+                <span className={`jp${j.projectId === projectId ? ' here' : ''}`}>{nameOf(j.projectId)}</span>
               </span>
               <span className="jm">{ago(j.createdAt)}</span>
             </div>
           ))}
         </div>
-        {selectedId !== null && <JobLog key={selectedId} jobId={selectedId} job={list.find((j) => j.id === selectedId) ?? null} />}
+        {selectedId !== null && (
+          <JobLog key={selectedId} jobId={selectedId} job={list.find((j) => j.id === selectedId) ?? null} nameOf={nameOf} />
+        )}
       </aside>
     </>
   );
 }
 
-function JobLog({ jobId, job: listed }: { readonly jobId: number; readonly job: JobView | null }) {
+function JobLog({
+  jobId,
+  job: listed,
+  nameOf,
+}: {
+  readonly jobId: number;
+  readonly job: JobView | null;
+  readonly nameOf: (projectId: number) => string;
+}) {
   const [events, setEvents] = useState<readonly JobEventView[]>([]);
   const [job, setJob] = useState<JobView | null>(listed);
   const [now, setNow] = useState(Date.now());
@@ -154,6 +170,7 @@ function JobLog({ jobId, job: listed }: { readonly jobId: number; readonly job: 
     <div className="jd">
       {job !== null && (
         <div className="jdh">
+          <div className="jdp">{nameOf(job.projectId)}</div>
           <div className="row">
             <b style={{ fontSize: 13.5 }}>{job.title}</b>
             <span className="badge gray">{JOB_KIND_LABELS[job.kind]}</span>

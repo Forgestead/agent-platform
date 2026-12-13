@@ -13,7 +13,7 @@ import { demoResponder } from './demo-claude.ts';
 
 /**
  * 시연 서버(`bun run demo`): 임시 홈(끝나면 지운다)에서 실제 화면·API·작업 줄을 띄우고, Claude 자리는 가짜(`demo-claude.ts`)가 맡는다.
- * 토큰을 쓰지 않는다. 포트는 `VIDEO_PORT`(기본 8790) — 실제 서버와 같은 포트이니 함께 띄우지 않는다.
+ * 토큰을 쓰지 않는다. 포트는 `VIDEO_AGENT_PORT`(기본 8790) — 실제 서버와 같은 포트이니 함께 띄우지 않는다.
  */
 const home = mkdtempSync(join(tmpdir(), 'video-demo-'));
 const config = loadConfig(process.env, new Map(), home);

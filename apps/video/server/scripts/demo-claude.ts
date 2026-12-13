@@ -10,8 +10,8 @@ import type { Services } from '../src/boot/services.ts';
  * 시연용 가짜 Claude(`bun run demo`). 토큰을 쓰지 않고, 실제 작업과 같은 맞춤 도구를 불러 그럴듯한 기록을 남긴다.
  * 화면을 둘러보거나 화면 캡처를 만들 때 쓴다. 실제 Claude 확인은 `bun run video:smoke`.
  */
-/** 단계마다 쉬는 시간(ms). 화면에서 「도는 중」을 보려면 `VIDEO_DEMO_STEP_MS=4000` 처럼 늘린다. */
-const STEP_MS = Number(process.env.VIDEO_DEMO_STEP_MS ?? 900);
+/** 단계마다 쉬는 시간(ms). 화면에서 「도는 중」을 보려면 `VIDEO_AGENT_DEMO_STEP_MS=4000` 처럼 늘린다. */
+const STEP_MS = Number(process.env.VIDEO_AGENT_DEMO_STEP_MS ?? 900);
 const SHOTS: readonly ShotType[] = ['GRAPHIC', 'SCREEN', 'MATERIAL', 'SHOOT', 'STOCK', 'SCREEN'];
 
 export function demoResponder(services: () => Services) {

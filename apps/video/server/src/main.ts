@@ -2,11 +2,12 @@ import { runClaude } from '@forgestead/agent-core/claude/runner.ts';
 import { readEnvFile } from '@forgestead/agent-core/config/env.ts';
 import { type Listener, PortInUseError, listen } from '@forgestead/agent-core/http/listen.ts';
 import { fileLogPath, log, startFileLog } from '@forgestead/agent-core/log.ts';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 
 import { ENV_FILE, ensureEnvFile } from './boot/env-template.ts';
+import { misplacedHomeWarning } from './boot/home-check.ts';
 import { createServices } from './boot/services.ts';
-import { loadConfig } from './config/config.ts';
+import { ENV_KEYS, loadConfig } from './config/config.ts';
 import { type VideoDatabase, openVideoDatabase } from './db/open.ts';
 import { createHandler } from './http/app.ts';
 
@@ -16,16 +17,21 @@ export const LOG_FILE = 'video-agent.log';
 const SHUTDOWN_DEADLINE_MS = 15_000;
 
 /**
- * 진입점. 홈은 `server/` 폴더다(이 파일의 한 단계 위) — 어디서 실행해도 같은 DB·설정·프로젝트 폴더를 쓴다.
+ * 진입점. 홈은 실행한 현재 폴더다(`bun run dev` 면 `server/`, 설계 7장). DB·로그·`.env`·프로젝트 폴더가 여기 놓인다.
  * 순서: 파일 로그 -> `.env` 틀(없으면 만든다, 600) -> 설정 -> 포트(127.0.0.1) -> DB -> 서비스·작업 줄 -> 요청 받기.
  * 포트를 DB 보다 먼저 잡는다 — 같은 홈에서 이미 도는 인스턴스가 있으면 포트에서 멈추므로 그 DB 를 건드리지 않는다.
  */
 async function main(): Promise<void> {
-  const home = resolve(import.meta.dir, '..');
+  const home = process.cwd();
   startFileLog(home, { file: LOG_FILE });
   process.on('uncaughtException', (e) => fatal('처리되지 않은 예외', e));
   process.on('unhandledRejection', (reason) => fatal('처리되지 않은 거부', reason));
 
+  // 홈 규칙(현재 폴더)은 dev, research 와 같다. 쓰던 데이터가 소스 기준 폴더에 있는데 다른 곳에서 켰으면 알린다
+  const misplaced = misplacedHomeWarning(home);
+  if (misplaced !== null) {
+    log.warn(misplaced);
+  }
   ensureEnvFile(home);
   const config = loadConfig(process.env, readEnvFile(join(home, ENV_FILE)), home);
   const listener = listenOrExit(config.port);
@@ -98,7 +104,7 @@ function listenOrExit(port: number): Listener {
     return listen(port);
   } catch (e) {
     if (e instanceof PortInUseError) {
-      log.error(`포트 ${port} 을 이미 쓰고 있습니다. 실행 중인 Video Agent 를 끄거나 .env 의 VIDEO_PORT 를 바꾸세요.`);
+      log.error(`포트 ${port} 을 이미 쓰고 있습니다. 실행 중인 Video Agent 를 끄거나 .env 의 ${ENV_KEYS.port} 를 바꾸세요.`);
       process.exit(1);
     }
     throw e;

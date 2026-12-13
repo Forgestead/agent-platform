@@ -2,7 +2,7 @@
  * 실제 Claude 로 자료 분석과 기획 1판을 돌려 본다(토큰을 쓴다 — CI 에서는 돌리지 않는다).
  * 사용: bun run video:smoke [--serve]   (--serve: 끝난 뒤 서버를 띄워 둔다 — 결과를 화면으로 본다. Ctrl+C 로 끝)
  *
- * 진짜인 것: 기동 조립(`createServices`)·작업 줄·맞춤 도구·Claude Code(기본 haiku, `VIDEO_SMOKE_MODEL` 로 바꾼다).
+ * 진짜인 것: 기동 조립(`createServices`)·작업 줄·맞춤 도구·Claude Code(기본 haiku, `VIDEO_AGENT_SMOKE_MODEL` 로 바꾼다).
  * 스크립트가 만든 작은 PDF·PPTX·설명 md 를 임시 홈에 올리고, 끝나면 임시 홈을 지운다.
  * 확인: 자료마다 `save_material_notes` 호출과 분석 끝, 기획 작업의 `save_plan` 호출과 기획 1판,
  *       모든 요청에 파일 쓰기·셸 도구가 허용되지 않음(허용 목록에 없고 금지 목록에 있음), 권한 모드 dontAsk,
@@ -14,7 +14,7 @@ import { readEnvFile } from '@forgestead/agent-core/config/env.ts';
 import { listen } from '@forgestead/agent-core/http/listen.ts';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 
 import type { PlanData } from '../src/api/stage-data.ts';
 import { ENV_FILE } from '../src/boot/env-template.ts';
@@ -25,7 +25,7 @@ import { createHandler } from '../src/http/app.ts';
 import { WRITE_TOOLS } from '../src/jobs/requests.ts';
 import { buildPptx, tinyPdf, utf8 } from '../test/support/fixtures.ts';
 
-const MODEL = process.env.VIDEO_SMOKE_MODEL ?? 'haiku';
+const MODEL = process.env.VIDEO_AGENT_SMOKE_MODEL ?? 'haiku';
 const SERVE = process.argv.includes('--serve');
 /** 셸·파일 쓰기 도구. 허용 목록에 있으면 안 되고, 금지 목록에는 있어야 한다. */
 const FORBIDDEN: readonly string[] = WRITE_TOOLS;
@@ -33,8 +33,9 @@ const FORBIDDEN: readonly string[] = WRITE_TOOLS;
 const home = mkdtempSync(join(tmpdir(), 'video-smoke-'));
 process.on('exit', () => rmSync(home, { recursive: true, force: true }));
 
-// 실행 파일 위치(CLAUDE_EXE_COMMAND)만 서버 홈의 .env 에서 빌려 온다. 모델은 이 스크립트가 정한다.
-const serverHome = resolve(import.meta.dir, '..');
+// 실행 파일 위치(CLAUDE_EXE_COMMAND)만 서버 홈(실행한 현재 폴더, `bun run dev` 와 같은 곳)의 .env 에서 빌려 온다.
+// 모델은 이 스크립트가 정한다.
+const serverHome = process.cwd();
 const base = loadConfig(process.env, readEnvFile(join(serverHome, ENV_FILE)), home);
 const config = { ...base, model: MODEL };
 const database = openVideoDatabase(home);

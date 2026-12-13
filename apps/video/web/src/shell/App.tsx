@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 
 import { api } from '../lib/api.ts';
 import { go, onLink, useRoute } from '../lib/router.ts';
+import { toggleTheme } from '../lib/theme.ts';
 import { aboutProject, useLoad } from '../lib/use-load.ts';
 import { ConfirmHost } from '../ui/confirm.tsx';
 import { Alert } from '../ui/icons.tsx';
@@ -14,6 +15,7 @@ import { Materials } from '../screens/materials/Materials.tsx';
 import { StageScreen } from '../review/StageScreen.tsx';
 import { drawer } from './drawer-store.ts';
 import { JobDrawer } from './JobDrawer.tsx';
+import { altShortcutKey } from './shortcuts.ts';
 import { TopBar } from './TopBar.tsx';
 
 /** 셸: 상단바 + 줄 멈춤 띠 + 화면 + 활동 서랍. 프로젝트 화면이면 프로젝트(자료·설명 포함)를 여기서 한 번 읽어 화면에 넘긴다. */
@@ -26,21 +28,24 @@ export function App() {
     projectId === null ? () => false : aboutProject(projectId),
   );
 
+  // 단축키(research 와 같다): Alt+1~5 탭, Alt+J 작업과 활동 서랍, Alt+T 테마. macOS 는 Option.
+  // 판별은 세 제품 공통 규칙(`altShortcutKey`)으로 하고, 단축키를 실제로 실행할 때만 기본 동작을 막는다
+  // (입력 칸 안에서 Option+글쇠가 글자를 치면 단축키가 아니다).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!e.altKey || e.ctrlKey || e.metaKey) return;
-      if (e.code === 'KeyL') {
+      const key = altShortcutKey(e);
+      if (key === 'j') {
         e.preventDefault();
         drawer.toggle();
-        return;
-      }
-      const n = Number(e.code.replace('Digit', ''));
-      if (n === 1) {
+      } else if (key === 't') {
+        e.preventDefault();
+        toggleTheme();
+      } else if (key === '1') {
         e.preventDefault();
         go({ screen: 'board' });
-      } else if (projectId !== null && n >= 2 && n <= 5) {
+      } else if (projectId !== null && key !== null && key >= '2' && key <= '5') {
         e.preventDefault();
-        go({ screen: PROJECT_SCREENS[n - 2]!, projectId });
+        go({ screen: PROJECT_SCREENS[Number(key) - 2]!, projectId });
       }
     };
     window.addEventListener('keydown', onKey);

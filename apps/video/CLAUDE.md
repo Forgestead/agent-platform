@@ -29,7 +29,7 @@ cd web && bun run typecheck && bun run test && bun run build   # 화면 앱(빌�
 
 ## 공통 코어
 
-- `@forgestead/agent-core` 는 태그(`github:Forgestead/agent-core#v0.1.0`)로만 받는다. 브랜치, 커밋 해시, 로컬 링크로
+- `@forgestead/agent-core` 는 태그(`github:Forgestead/agent-core#v0.1.1`)로만 받는다. 브랜치, 커밋 해시, 로컬 링크로
   바꾸지 않는다.
 - core 를 고치지 않는다. 부족한 것은 제품에서 얇게 감싸고 PR 본문의 「주의, 남은 일」에 적는다.
 - core 함정을 따른다.
@@ -46,8 +46,9 @@ cd web && bun run typecheck && bun run test && bun run build   # 화면 앱(빌�
   서버가 기록에서 만든다(`src/stage/markdown.ts`).
 - 작업 종류별 도구, 권한, 상한, 세션은 `src/jobs/requests.ts` 한 곳에서 정한다. 금지 목록(Bash, Edit, Write,
   NotebookEdit, MultiEdit)과 `dontAsk` 를 빼지 않는다. `test/job-requests.test.ts` 가 이를 확인한다.
-- 읽기 도구는 이름(`Read`)이 아니라 경로 규칙(`Read(./**)`, `READ_RULES`)으로 허용한다. 이름만 주면 `dontAsk` 에서도
-  프로젝트 폴더 밖이 읽힌다(Claude Code 2.1.346 실측). 규칙을 바꾸면 `bun run video:smoke` 의 「읽기 범위」를 본다.
+- 읽기 도구는 이름(`Read`)이 아니라 경로 규칙(`READ_RULES` = core `inWorkDir('Read', 'Glob', 'Grep')`, `Read(./**)` 꼴)으로
+  허용한다. 이름만 주면 `dontAsk` 에서도 프로젝트 폴더 밖이 읽힌다(Claude Code 2.1.346 실측). 규칙을 바꾸면
+  `bun run video:smoke` 의 「읽기 범위」를 본다.
 - 맞춤 도구의 입력 검사는 서버가 한다(자료 소속, PPTX 슬라이드 번호, 겹치는 id, 승인된 앞 단계의 구성). 검사에
   걸리면 도구 결과의 `isError` 로 Claude 에게 이유를 돌려준다. 던지지 않는다. PDF 쪽 수는 어림이라 쪽 번호를
   거부하는 데 쓰지 않는다.
@@ -61,6 +62,9 @@ cd web && bun run typecheck && bun run test && bun run build   # 화면 앱(빌�
   그 알림으로 다시 읽는다. 화면에서 주기적으로 묻지 않는다.
 - HTTP 오류는 `src/http/respond.ts` 가 바꾼다: 입력 400, 없음 404, 단계 전이 409, 크기 413, 그 밖 500(로그).
   본문은 `{ ok: false, result: '이유' }` 다.
+- 설정 키는 `src/config/config.ts` 의 `ENV_KEYS` 한 곳에서 정하고, 제품 키는 `VIDEO_AGENT_*` 로 짓는다. 키 이름을
+  바꾸면 옛 이름을 `RENAMED_KEYS` 에 남긴다(0.2.x 동안 새 키가 비면 옛 키를 읽고 경고, 0.3.0 에서 뺀다). 경고에
+  설정 값을 찍지 않는다. 루트 `.env.example` 은 `src/boot/env.template` 과 글자까지 같게 둔다(`test/config.test.ts`).
 - 자료 최대 크기는 `src/api/limits.ts` 의 `MATERIAL_MAX_BYTES`(127MB) 하나다. 검사, HTTP 상한, 화면 안내와 올리기
   전 검사가 이 상수를 쓴다(화면은 `@api/limits.ts` 로 직접). core `listen` 에 본문 상한 옵션이 없어 Bun 기본값(128MB)에서
   multipart 몫을 뺐다. 설계는 200MB 다.
@@ -81,18 +85,14 @@ cd web && bun run typecheck && bun run test && bun run build   # 화면 앱(빌�
 
 ## Git
 
-- 브랜치는 `feature/<기능>`, `fix/<버그>` 로 만들고 main 에 바로 올리지 않는다. force push, rebase 를 하지 않는다.
+- 브랜치는 `<접두어>/<영문 요약>` 으로 만든다. 접두어는 `feature/`, `fix/`, `refactor/`, `docs/`, `test/`, `ci/`,
+  `chore/` 중 하나다. main 에 바로 올리지 않고 PR 로 올린다. force push, rebase 를 하지 않는다.
 - 커밋 메시지는 Conventional Commits 를 한국어로 쓴다. 예: `feat(web): 장면 화면에 범례를 더한다`.
 - 커밋 메시지에 `Co-Authored-By` 줄과 `Generated with` 줄을 넣지 않는다.
 - 커밋 전에 `git status` 로 `server/.env`, `*.db`, `server/projects/`, `server/static/app/` 가 들어가지 않았는지 본다.
+- PR 본문은 `.github/pull_request_template.md` 의 절을 따른다.
 
 ## 이 문서를 고칠 때
 
-`CLAUDE.md` 나 `.claude/rules/` 를 고친 뒤 저장소 루트에서 아래를 돌린다. 첫 명령은 200 미만, 나머지는 출력이 없어야 한다.
-
-```bash
-wc -l < CLAUDE.md
-perl -CSD -Mutf8 -ne 'chomp; print "$.: ", length($_), "\n" if length($_) > 120 && !/^\s*\|/' CLAUDE.md
-grep -nP '[\x{00B7}\x{2013}\x{2014}\x{2018}\x{2019}\x{201C}\x{201D}\x{2190}-\x{21FF}]' CLAUDE.md
-git diff --check
-```
+`CLAUDE.md` 나 `.claude/rules/` 를 고칠 때는 `.claude/rules/claude-md-rules.md`(agent-core 와 같은 파일)의 규칙과
+확인 명령을 따른다.

@@ -14,6 +14,8 @@ description: >-
 - 모양(`src/styles/ui.css`)은 dev-agent 화면에서 옮겨 적은 것이다. 다른 저장소의 파일을 가져오지 않는다.
   이 제품에만 있는 모양은 `src/styles/video.css` 에 둔다.
 - 서버 응답 타입은 `@api/types.ts`, `@api/stage-data.ts` 에서 가져온다. 화면에서 같은 타입을 다시 정의하지 않는다.
+- Alt 단축키는 `src/shell/shortcuts.ts` 의 `altShortcutKey` 로만 판별하고(dev, research 와 같은 규칙), 단축키를
+  실행할 때만 `preventDefault` 한다. macOS 는 Option 이고, 입력 칸 안에서는 글자 입력이 우선이다.
 
 ## 자료 읽기
 
@@ -21,13 +23,14 @@ description: >-
   다시 읽는다. 주기적으로 묻지 않는다.
 - 실시간 연결은 `src/lib/events.ts` 의 하나만 쓴다. 새 `EventSource` 를 만들지 않는다.
 - API 호출은 `src/lib/api.ts` 의 `api` 로만 한다. 실패는 `toastError` 로 서버의 `result` 글을 보여 준다.
+- 브라우저 저장소는 `src/lib/storage.ts` 의 `readText`, `writeText` 로만 쓰고, 열쇠는 그 파일의 `KEYS` 에 둔다.
 
 ## 검토 막대
 
 - 승인, 피드백, 다시 만들기 버튼은 `StageView.actions` 의 거절 이유가 있으면 끄고, 그 이유를 `title` 로 보인다.
   화면에서 단계 전이를 따로 판단하지 않는다.
 - 항목 코멘트 키는 서버 `src/stage/diff.ts` 의 항목 키와 같게 쓴다(`section:<id>` 등).
-- 코멘트와 전체 피드백 초안은 판 id 별로 `sessionStorage` 에 둔다(`va-review:<판 id>`, `va-review-text:<판 id>`).
+- 코멘트와 전체 피드백 초안은 판 id 별로 `sessionStorage` 에 둔다(`KEYS.reviewPrefix`, `KEYS.reviewTextPrefix`).
 
 ## 차트
 

@@ -49,9 +49,17 @@ export const Scenes = () => (
     <path d="M3 9h18M8 4v5M13 4v5M18 4v5" />
   </svg>
 );
-export const Pulse = () => (
+/** 작업 줄(줄 선 목록). */
+export const Queue = () => (
   <svg {...base}>
-    <path d="M3 12h4l3 7 4-14 3 7h4" />
+    <path d="M4 6h16M4 12h10M4 18h7" />
+    <circle cx="18" cy="16" r="3" />
+  </svg>
+);
+export const Clock = () => (
+  <svg {...base}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3 2" />
   </svg>
 );
 export const Sun = () => (

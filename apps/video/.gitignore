@@ -4,6 +4,10 @@
 .env.*.local
 *.env
 
+# 내 환경에만 맞는 Claude Code 지침과 설정(.claude/rules/claude-md-rules.md 「둘 곳」)
+CLAUDE.local.md
+.claude/settings.local.json
+
 # 의존성·빌드
 node_modules/
 dist/

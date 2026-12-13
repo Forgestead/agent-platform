@@ -63,7 +63,7 @@ function requestsOf(tool: string): ClaudeRunRequest[] {
 
 describe('작업 종류별 실행기 요청(설계 6.3 표)', () => {
   test('자료 분석: 읽기 + save_material_notes, dontAsk, 20분, 무응답 10분, 자료마다 새 세션', async () => {
-    const projectId = await analyzed({ VIDEO_MODEL: 'haiku' });
+    const projectId = await analyzed({ VIDEO_AGENT_MODEL: 'haiku' });
     const reqs = requestsOf('mcp__video__save_material_notes');
     expect(reqs).toHaveLength(2);
     for (const req of reqs) {
