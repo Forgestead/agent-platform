@@ -1,4 +1,5 @@
 /** 현황 맨 위 「내 차례」 띠의 항목 계산(순수 함수, 시험: test/waiting.test.ts). */
+import { REFERENCE_STATUS_LABELS } from '@api/research.ts';
 import type { OverviewView } from '@api/views.ts';
 
 import { pad3 } from '../../lib/format.ts';
@@ -43,7 +44,7 @@ export function waitingItems(w: OverviewView['waiting']): WaitingItem[] {
   if (ref !== undefined) {
     out.push({
       key: 'references',
-      label: '분석 실패',
+      label: REFERENCE_STATUS_LABELS.FAILED,
       count: w.failedReferences.length,
       href: hrefOf('literature', { tab: 'library', ref: ref.id }),
       hint: `다시 분석하거나 지우세요: ${names(w.failedReferences.map((r) => r.title))}`,

@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
 
+import { REFERENCE_STATUS_LABELS } from '@api/research.ts';
+
 import { waitingItems } from '../src/screens/overview/waiting.ts';
 
 test('내 차례가 없으면 띠를 보이지 않는다(빈 목록)', () => {
@@ -20,6 +22,8 @@ test('있는 것만, 승인 대기 실험 -> 대기 후보 -> 분석 실패 차�
     ['candidates', '대기 후보', 3],
     ['references', '분석 실패', 1],
   ]);
+  // 문헌 상태 이름은 서재 표와 같은 라벨을 쓴다
+  expect(items[2]?.label).toBe(REFERENCE_STATUS_LABELS.FAILED);
   // 여러 개면 목록으로, 무엇인지는 풍선 글로
   expect(items[0]).toMatchObject({ href: '/experiments', hint: '계획을 보고 승인하거나 고치세요: #004 Batch 32, #005 Label smoothing' });
   expect(items[1]).toMatchObject({ href: '/literature?tab=search', hint: '검색 후보를 서재에 추가하거나 무시하세요' });
