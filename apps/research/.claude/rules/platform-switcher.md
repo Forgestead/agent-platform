@@ -24,7 +24,9 @@ paths:
   자기 소개의 포트는 `createHandler` 에 넘긴 `port`(실제로 연 포트)다.
 - `main.ts` 는 `listener.serve` 뒤에 `announcePlatform` 을 부른다.
 - 끝낼 때 `close()` 를 부르는 곳은 둘이다. `shutdown` 의 첫 줄과 `process.on('exit')` 다.
-  - `shutdown` 은 SIGINT, SIGTERM, SIGHUP(터미널 창 닫기)에서 돈다. 처리되지 않은 예외는 `exit` 처리기가 지운다.
+  - `shutdown` 은 SIGINT, SIGTERM 에서 돈다. 처리되지 않은 예외는 `exit` 처리기가 지운다.
+  - SIGHUP 처리기는 달지 않는다. 달면 nohup 의 무시 설정을 덮어써, nohup 으로 띄운 서버가 터미널을 닫을 때 꺼진다(0.5.0 회귀).
+    터미널 창을 닫아 끝나면 알림이 남고, 다른 제품은 죽은 pid 로 꺼짐 처리한다. 다음 기동이 덮어쓴다.
 
 ## 사람이 쓰지 않는 인스턴스
 
@@ -63,7 +65,8 @@ paths:
 
 - `web/test/platform-switch.test.ts`: `switchView`, `switchHref`, `isLocalPage`, `pageAddress`, `isPlatformsResponse`.
 - `server/test/peers.test.ts`: 설정 키, 라우트, 끈 인스턴스, 실제 기동의 알림 쓰기와 지우기.
-  - 지우기는 SIGTERM, SIGHUP, 처리되지 않은 예외(`exit` 처리기만 지우는 길) 셋을 본다.
+  - 지우기는 SIGTERM, 처리되지 않은 예외(`exit` 처리기만 지우는 길) 둘을 본다.
+  - SIGHUP 은 POSIX 에서 nohup 으로 띄워 보내도 살아 있고 알림이 남는지 본다. 처리기를 다시 달면 실패한다.
   - 예외는 `test/support/throw-later.ts` 를 `--preload` 로 불러 트리거 파일로 던진다. `bun test` 가 띄운 자식은
     SIGUSR1, SIGUSR2 처리기가 돌지 않아 신호로 부르지 않는다.
 - 떠 있는 제품을 화면에서 볼 때는 임시 `FORGESTEAD_RUN_DIR` 로 research 를 띄우고 가짜 제품을 함께 띄운다.
