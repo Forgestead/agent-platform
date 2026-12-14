@@ -45,6 +45,8 @@ export interface ExportInput {
 /** 스프레드시트(Excel)가 UTF-8 로 읽게 하는 BOM. */
 const BOM = '\uFEFF';
 const CSV_EOL = '\r\n';
+/** 수식으로 읽힐 수 있는 칸의 시작(`csvCell`). `\s` 는 BOM 과 전각 공백을 품고, 폭 없는 공백(U+200B)은 따로 넣는다. */
+const FORMULA_START = /^[\s\u200B]*[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]|^[\t\r\n]/;
 const CSV_HEADER = ['번호', '시작', '끝', '시작(초)', '끝(초)', '초', '종류', '구성', '화면', '내레이션', '자료', '메모'] as const;
 
 /** 주소의 `format` 값을 읽는다. 모르는 값이면 400. */
@@ -132,15 +134,16 @@ function sourceText(list: readonly PageRef[], assets: AssetNames): string {
 
 /**
  * CSV 칸 하나. 숫자는 그대로, 글은:
- * - `=`, `+`, `-`, `@`, 탭, CR 로 시작하면 앞에 `'` 를 붙인다 — 스프레드시트가 수식으로 읽지 않게(자료나 Claude 가 쓴
- *   글이 그대로 들어오는 칸이다)
+ * - 첫 공백이 아닌 글자가 `=`, `+`, `-`, `@`(전각 `＝＋－＠` 포함)이거나 탭, CR, LF 로 시작하면 앞에 `'` 를 붙인다 —
+ *   스프레드시트가 수식으로 읽지 않게(자료나 Claude 가 쓴 글이 그대로 들어오는 칸이다). 앞 공백은 공백을 다듬는
+ *   설정에서, 전각 기호는 일부 로캘에서 수식이 된다(OWASP CSV Injection). 공백에는 BOM, 전각 공백, 폭 없는 공백도 든다
  * - 쉼표, 따옴표, 줄바꿈이 있거나 앞뒤에 공백이 있으면 따옴표로 감싸고 안의 따옴표는 두 번 쓴다
  */
 export function csvCell(value: string | number): string {
   if (typeof value === 'number') {
     return Number.isFinite(value) ? String(value) : '';
   }
-  const guarded = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  const guarded = FORMULA_START.test(value) ? `'${value}` : value;
   return /[",\r\n]|^\s|\s$/.test(guarded) ? `"${guarded.replace(/"/g, '""')}"` : guarded;
 }
 

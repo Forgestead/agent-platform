@@ -63,7 +63,8 @@ cd web && bun run typecheck && bun run test && bun run build   # 화면 앱(빌�
 - 타임코드(`0:25~0:40`, 누적 시작)는 `src/api/timecode.ts` 한 곳에서 만든다. 화면과 장면표 CSV 가 같은 누적
   규칙(`spans`)을 쓰고, CSV 의 시작과 끝 칸만 늘 `h:mm:ss`(`clockTime`)다. 스프레드시트가 `0:53` 을 53분으로 읽는다.
 - 내보내기(장면표 CSV, 낭독 글, 단계 문서)는 `src/stage/export.ts` 가 기록에서 그때 만든다. `stageMarkdown` 은
-  프롬프트에도 실리므로 내보내기 모양을 바꾸려고 고치지 않는다. CSV 칸은 `csvCell` 로 수식 시작(`= + - @`, 탭, CR)을 막는다.
+  프롬프트에도 실리므로 내보내기 모양을 바꾸려고 고치지 않는다. CSV 칸은 `csvCell` 로 수식 시작을 막는다(앞 공백 뒤의
+  `= + - @` 와 전각, 탭, CR, LF).
 - 화면과 함께 쓰는 응답 타입은 `src/api/` 에 둔다. 이 폴더는 `stage-data.ts` 말고는 아무것도 가져오지 않는다
   (`web/` 이 경로 별칭 `@api` 로 직접 읽는다).
 - 화면 주소는 `src/api/screens.ts` 한 곳에서 정한다. 서버(`src/http/app.ts`)와 화면 개발 서버(`web/vite.config.ts`)가

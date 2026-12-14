@@ -8,7 +8,7 @@ import { type Harness, harness } from './support/harness.ts';
 import { samplePlan, tinyPdf } from './support/fixtures.ts';
 import { client } from './support/http.ts';
 
-const BOM = '﻿';
+const BOM = '\uFEFF';
 
 const script = timeScript([
   { id: 'intro', name: '도입', seconds: 15, narration: '안녕하세요.\n오늘은 설치를 해 봅니다.', onScreenText: '제목' },
@@ -86,6 +86,22 @@ describe('CSV 칸', () => {
     expect(csvCell('=HYPERLINK("http://x","눌러")')).toBe('"\'=HYPERLINK(""http://x"",""눌러"")"');
     // 가운데에 있는 글자는 막지 않는다
     expect(csvCell('1+1=2')).toBe('1+1=2');
+  });
+
+  test('앞 공백 뒤, 줄바꿈 뒤, 전각 ＝＋－＠ 도 첫 공백이 아닌 글자로 보고 막는다', () => {
+    // 앞에 ' 가 붙으면 더는 공백으로 시작하지 않아 감쌀 까닭이 없다
+    expect(csvCell(' =1+1')).toBe("' =1+1");
+    expect(csvCell('\u3000=1+1')).toBe("'\u3000=1+1");
+    expect(csvCell('\u200B=1+1')).toBe("'\u200B=1+1");
+    expect(csvCell('\uFEFF@SUM(A1)')).toBe("'\uFEFF@SUM(A1)");
+    expect(csvCell('\n=1+1')).toBe('"\'\n=1+1"');
+    expect(csvCell('\n첫 줄이 빈 글')).toBe('"\'\n첫 줄이 빈 글"');
+    expect(csvCell('＝1+1')).toBe("'＝1+1");
+    expect(csvCell('＋82')).toBe("'＋82");
+    expect(csvCell('－5')).toBe("'－5");
+    expect(csvCell('＠SUM(A1)')).toBe("'＠SUM(A1)");
+    // 공백 뒤의 보통 글은 막지 않는다(앞뒤 공백이라 감싸기만)
+    expect(csvCell('  화면')).toBe('"  화면"');
   });
 });
 
