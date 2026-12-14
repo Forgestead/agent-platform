@@ -59,16 +59,21 @@
 ## 실행
 
 ```bash
-cd web && bun install && bun run build      # 화면 앱 -> server/static/app
-cd ../server && bun install && bun run dev   # http://127.0.0.1:8780/
+cd server && bun install                     # 서버 의존(공통 코어 포함). 화면 빌드도 이것을 읽는다
+cd ../web && bun install && bun run build    # 화면 앱 -> server/static/app
+cd ../server && bun run dev                  # http://127.0.0.1:8780/
 ```
+
+- 화면 앱은 서버와 함께 쓰는 응답 타입(`server/src/api/`)을 거쳐 공통 코어를 읽습니다. 그래서 `server` 에서
+  `bun install` 을 먼저 합니다. 이미 쓰던 clone 은 `git pull` 뒤 `server` 에서 `bun install` 을 다시 돌린 다음 화면을
+  빌드합니다(공통 코어의 판이 바뀌었을 수 있습니다).
 
 - 홈은 `bun run dev` 를 돌린 폴더(`server/`)입니다. 처음 기동하면 `.env` 틀(권한 600), `research-agent.db`,
   `logs/research-agent.log` 를 만듭니다. `.env` 는 자동으로 읽지 않고(`--no-env-file`) 앱이 직접 읽습니다.
 - 설정은 아래 「설정」 표와 같고 `.env` 틀은 `.env.example` 과 같습니다. 고친 뒤 다시 시작합니다.
 - 서버는 `127.0.0.1` 에만 붙습니다. 다른 사이트에서 오는 상태 변경 요청과 허용하지 않은 Host 는 403 입니다.
-- 화면 개발 서버: `cd web && bun run dev`(http://127.0.0.1:5180, `/api` 는 8780 으로 넘김). 화면에서 POST 를 보내려면
-  `server/.env` 에 `ACCESS_ALLOWED_ORIGINS=http://127.0.0.1:5180` 을 넣습니다.
+- 화면 개발 서버: `server` 에서 `bun install` 을 먼저 한 뒤 `cd web && bun run dev`(http://127.0.0.1:5180, `/api` 는
+  8780 으로 넘김). 화면에서 POST 를 보내려면 `server/.env` 에 `ACCESS_ALLOWED_ORIGINS=http://127.0.0.1:5180` 을 넣습니다.
 
 ### 설정
 

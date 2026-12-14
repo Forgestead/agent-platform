@@ -9,7 +9,8 @@ Research Agent 는 연구 폴더 하나를 프로젝트로 등록해, Claude 가
 - `server/`: Bun, Hono, SQLite(drizzle). 포트 8780. 홈은 서버를 띄운 폴더(`process.cwd()`)다.
 - `web/`: React, Vite. `bun run build` 결과는 `server/static/app/` 에 놓이고 커밋하지 않는다.
 - 화면은 응답 타입을 `@api/*` 로 `server/src/api/` 에서 가져온다. `server/src/api/` 의 파일은 같은 폴더의 파일과
-  core `api/` 의 응답 파일만 가져온다. 그래야 화면 타입 검사가 서버 의존 없이 돈다(`server/test/api-contract.test.ts`).
+  core `api/` 의 응답 파일만 가져온다(`server/test/api-contract.test.ts`). 그래서 화면 빌드에 서버 코드가 딸려 가지 않는다.
+- 화면의 타입 검사, 시험, 빌드는 core 를 `server/node_modules` 에서 읽는다. `server` 에서 `bun install` 을 먼저 한다.
 - 상단바의 「플랫폼 전환」 메뉴는 dev, video 와 같은 모양과 동작이다. 상세: `.claude/rules/platform-switcher.md`
 
 ## 확인 명령
