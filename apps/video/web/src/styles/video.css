@@ -280,7 +280,10 @@ dialog.confirm.docdlg[open] { display: flex; flex-direction: column; gap: 12px; 
 .drawer .dh b { font-size: 14.5px; }
 .drawer .dh .sp { flex: 1; }
 .drawer .dlist { max-height: 38%; overflow: auto; border-bottom: 1px solid var(--line); flex: none; }
-.drawer .jrow { display: flex; gap: 10px; align-items: center; padding: 9px 14px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 13px; }
+/* 작업 줄은 단추다(Tab 으로 가서 Enter, Space 로 고른다): 단추의 기본 모양을 지우고 줄 모양으로 */
+.drawer .jrow { display: flex; gap: 10px; align-items: center; width: 100%; padding: 9px 14px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; color: var(--text);
+  font: inherit; font-size: 13px; text-align: left; cursor: pointer; flex: none; }
+.drawer .jrow:focus-visible { outline-offset: -2px; }
 .drawer .jrow:hover { background: var(--surface2); }
 .drawer .jrow.sel { background: color-mix(in srgb, var(--accent) 9%, transparent); }
 .drawer .jrow .jt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
