@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import pkg from '../package.json' with { type: 'json' };
+import { demoPeers } from '../scripts/demo-peers.ts';
 import { DEFAULT_PORT, ENV_KEYS, loadConfig } from '../src/config/config.ts';
 import { videoSelf } from '../src/config/peers.ts';
 import { type Harness, harness } from './support/harness.ts';
@@ -55,6 +56,16 @@ describe('설정 키(FORGESTEAD_RUN_DIR, FORGESTEAD_PEERS)', () => {
     const dir = join(root, 'shared-run');
     expect(loadConfig({}, new Map([['FORGESTEAD_RUN_DIR', dir]]), root).peers.runDir).toBe(dir);
     expect(loadConfig({ FORGESTEAD_RUN_DIR: 'run' }, new Map(), root).peers.runDir).toBe(defaultRunDir());
+  });
+
+  test('시연 서버는 FORGESTEAD_* 를 보지 않고 끈다. VIDEO_AGENT_DEMO_RUN_DIR(절대 경로)를 주면 그 폴더만 본다', () => {
+    const home = join(root, 'demo-home');
+    const off = { runDir: join(home, 'run'), enabled: false };
+    expect(demoPeers({}, home)).toEqual(off);
+    expect(demoPeers({ FORGESTEAD_PEERS: 'on', FORGESTEAD_RUN_DIR: '/shared/run' }, home)).toEqual(off);
+    expect(demoPeers({ VIDEO_AGENT_DEMO_RUN_DIR: 'relative/run' }, home)).toEqual(off);
+    const dir = join(root, 'demo-run');
+    expect(demoPeers({ VIDEO_AGENT_DEMO_RUN_DIR: ` ${dir} ` }, home)).toEqual({ runDir: dir, enabled: true });
   });
 
   test('자기 소개는 video, 이 판의 버전, 실제로 연 포트', () => {

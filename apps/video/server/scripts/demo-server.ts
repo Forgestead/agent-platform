@@ -10,14 +10,16 @@ import { loadConfig } from '../src/config/config.ts';
 import { openVideoDatabase } from '../src/db/open.ts';
 import { createHandler } from '../src/http/app.ts';
 import { demoResponder } from './demo-claude.ts';
+import { demoPeers } from './demo-peers.ts';
 import { seedDemo } from './demo-seed.ts';
 
 /**
  * 시연 서버(`bun run demo`): 임시 홈(끝나면 지운다)에서 실제 화면·API·작업 줄을 띄우고, Claude 자리는 가짜(`demo-claude.ts`)가 맡는다.
- * 예시 프로젝트 하나(`demo-seed.ts`)로 시작한다. 토큰을 쓰지 않는다. 포트는 `VIDEO_AGENT_PORT`(기본 8790) — 실제 서버와 같은 포트이니 함께 띄우지 않는다.
+ * 예시 프로젝트 하나(`demo-seed.ts`)로 시작한다. 토큰을 쓰지 않는다. 다른 플랫폼 찾기는 끈다(`demo-peers.ts`).
+ * 포트는 `VIDEO_AGENT_PORT`(기본 8790) — 실제 서버와 같은 포트이니 함께 띄우지 않는다.
  */
 const home = mkdtempSync(join(tmpdir(), 'video-demo-'));
-const config = loadConfig(process.env, new Map(), home);
+const config = { ...loadConfig(process.env, new Map(), home), peers: demoPeers(process.env, home) };
 const database = openVideoDatabase(home);
 let services: Services | null = null;
 const runner = fakeRunner(demoResponder(() => services!));

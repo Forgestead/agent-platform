@@ -40,7 +40,8 @@ process.on('exit', () => rmSync(home, { recursive: true, force: true }));
 // 모델은 이 스크립트가 정한다.
 const serverHome = process.cwd();
 const base = loadConfig(process.env, readEnvFile(join(serverHome, ENV_FILE)), home);
-const config = { ...base, model: MODEL };
+// 확인용 인스턴스라 다른 플랫폼을 찾지 않는다(--serve 로 띄워도 사용자의 알림 폴더를 읽지 않고 자기 소개도 달지 않는다)
+const config = { ...base, model: MODEL, peers: { ...base.peers, enabled: false } };
 const database = openVideoDatabase(home);
 
 interface Seen {
