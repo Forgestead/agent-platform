@@ -42,8 +42,13 @@ export interface Announcement {
   readonly pid: number;
   /** 뜬 시각(ISO, UTC) */
   readonly startedAt: string | null;
-  /** 쓴 프로세스가 자기 알림을 알아보는 값 */
+  /** 쓴 프로세스가 자기 알림을 알아보는 값. 확인 호출 증명의 열쇠이기도 하다(`platform/peer-proof.ts`). */
   readonly token: string | null;
+  /**
+   * 파일에 `proof` 칸이 있다(값과 무관). 0.1.3 부터 쓰는 제품은 이 칸을 적고, 확인 호출에 증명을 붙여 답한다.
+   * true 면 찾는 쪽은 맞는 증명이 온 답만 받는다. false 면 0.1.2 가 쓴 파일로 보고 예전처럼 id 만 본다.
+   */
+  readonly proof: boolean;
 }
 
 export function knownPlatform(id: string): KnownPlatform & { readonly id: PlatformId } {
@@ -70,6 +75,11 @@ export function versionOf(raw: unknown): string | null {
 
 export function newToken(): string {
   return randomBytes(16).toString('hex');
+}
+
+/** {@link newToken} 이 만드는 꼴(16진수 소문자 32자)인가 */
+export function isToken(raw: unknown): raw is string {
+  return typeof raw === 'string' && TOKEN.test(raw);
 }
 
 export function announcementFile(runDir: string, id: PlatformId): string {
@@ -167,7 +177,8 @@ export function readAnnouncement(id: PlatformId, runDir: string): Announcement |
       port: portOf(checked)!,
       pid,
       startedAt: typeof startedAt === 'string' && STARTED_AT.test(startedAt) ? startedAt : null,
-      token: typeof token === 'string' && TOKEN.test(token) ? token : null,
+      token: isToken(token) ? token : null,
+      proof: Object.hasOwn(data, 'proof'),
     };
   } catch {
     return null;
