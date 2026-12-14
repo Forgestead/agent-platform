@@ -46,6 +46,18 @@ describe('단계 문서(md)를 덩어리로 읽기', () => {
     ]);
   });
 
+  test('홀로 있는 CR 은 그 덩어리 안의 줄바꿈이다(내레이션 안의 CR 뒤 글이 인용 밖의 제목이 되지 않는다)', () => {
+    const cr = String.fromCharCode(13);
+    expect(mdBlocks(`> 첫 줄${cr}## 가짜 제목`)).toEqual([{ type: 'quote', lines: ['첫 줄\n## 가짜 제목'] }]);
+    expect(mdBlocks(`문단${cr}| a |`)).toEqual([{ type: 'para', lines: ['문단\n| a |'] }]);
+    // 한 줄로 그리는 제목, 목록, 표 칸에서는 공백이다
+    expect(mdBlocks(`# 제목${cr}둘째`)).toEqual([{ type: 'heading', level: 1, text: '제목 둘째' }]);
+    expect(mdBlocks(`- 항목${cr}이어짐`)).toEqual([{ type: 'list', ordered: false, items: ['항목 이어짐'] }]);
+    expect(mdBlocks(`| 가 | 나${cr}다 |\n|---|---|\n| 1 | 2 |`)).toEqual([{ type: 'table', head: ['가', '나 다'], rows: [['1', '2']] }]);
+    // CRLF 는 줄바꿈 하나
+    expect(mdBlocks(`> 하나${cr}\n> 둘`)).toEqual([{ type: 'quote', lines: ['하나', '둘'] }]);
+  });
+
   test('모르는 꼴은 문단으로 둔다(글을 버리지 않는다)', () => {
     expect(mdBlocks('#제목 아님\n-목록 아님')).toEqual([{ type: 'para', lines: ['#제목 아님', '-목록 아님'] }]);
     expect(mdBlocks('')).toEqual([]);
