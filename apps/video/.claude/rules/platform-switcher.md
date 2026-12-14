@@ -37,7 +37,7 @@ description: >-
 - 시험의 `harness` 는 기본으로 끈다. 켜는 시험은 0700 임시 폴더를 `peers.runDir` 로 준다.
 - `bun run demo` 는 `scripts/demo-peers.ts` 로 끈다. `FORGESTEAD_*` 는 보지 않는다.
   메뉴를 화면으로 확인할 때만 `VIDEO_AGENT_DEMO_RUN_DIR` 에 임시 폴더(절대 경로)를 준다. 시연은 알리지 않는다.
-- `video:smoke` 는 `--serve` 로 띄워도 끈다.
+- `video:smoke` 는 `scripts/smoke-config.ts` 의 `smokeConfig` 로 끈다. `--serve` 로 띄워도 같다.
 - `test/peers.test.ts` 는 `main.ts` 를 셸의 `FORGESTEAD_*` 를 지운 환경, 임시 HOME, 임시 알림 폴더로 띄운다.
 - Claude 작업의 도구는 셸이 없고 프로젝트 폴더 안만 읽는다(`src/jobs/requests.ts`). 알림 폴더에 닿지 않는다.
 
@@ -66,8 +66,12 @@ description: >-
 ## 시험과 화면 확인
 
 - `web/test/platform-switch.test.ts`: `switchView`, `isLocalPage`, `pageAddress`, `switchHref`, `isPlatformsResponse`.
-- `server/test/peers.test.ts`: 설정 키, 시연의 끔, 라우트, 실제 기동의 알림 쓰기와 SIGTERM, 예외 때 지우기.
-  nohup 으로 띄운 서버가 SIGHUP 뒤에도 살아 있고 알림이 남는지도 본다(Windows 는 건너뜀).
+- `server/test/peers.test.ts`: 설정 키, 라우트, 실제 기동의 알림 쓰기와 SIGTERM, 예외 때 지우기.
+  - 기동 시험은 빈 포트로 띄워 목록의 지금 줄 `port` 가 실제로 연 포트인지 본다.
+  - nohup 으로 띄운 서버가 SIGHUP 뒤에도 살아 있고 알림이 남는지 본다(Windows 는 건너뜀).
+  - 시연은 실제로 띄워 셸의 `FORGESTEAD_*` 를 무시하는지 본다. 스모크는 `smokeConfig` 와 그 사용을 본다.
+  - 시험이 가르지 못하는 것이 둘이다. 정리 단계의 알림 지우기는 `exit` 처리기가 같은 일을 한다.
+    `listener.serve` 뒤에 알리는 순서는 쓰기가 비동기라 앞으로 옮겨도 드러나지 않는다. 고칠 때 이 둘의 순서를 지킨다.
   - 예외 시험은 `test/support/throw-after-announce.ts` 를 미리 싣는다. `--preload` 는 `bun run` 뒤에 둔다.
     `run` 앞에 두면 Bun 1.3.14 는 도움말만 찍고 0 으로 끝난다(실측).
 - 떠 있는 제품을 화면에서 볼 때는 `VIDEO_AGENT_DEMO_RUN_DIR` 로 시연을 띄우고 가짜 제품을 함께 띄운다.

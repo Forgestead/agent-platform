@@ -8,6 +8,7 @@ import { join } from 'node:path';
 
 import pkg from '../package.json' with { type: 'json' };
 import { demoPeers } from '../scripts/demo-peers.ts';
+import { smokeConfig } from '../scripts/smoke-config.ts';
 import { DEFAULT_PORT, ENV_KEYS, loadConfig } from '../src/config/config.ts';
 import { videoSelf } from '../src/config/peers.ts';
 import { type Harness, harness } from './support/harness.ts';
@@ -210,6 +211,9 @@ describe('기동과 종료의 알림 파일', () => {
       // 알린 때는 이미 요청을 받는다(다른 플랫폼이 곧바로 확인 호출을 한다)
       const self = await fetch(`http://127.0.0.1:${port}/api/platforms/self`);
       expect(await self.json()).toEqual({ id: 'video', name: 'Video Agent', version: pkg.version });
+      // 목록의 지금 줄은 실제로 연 포트다(화면의 이 PC 판정이 이 포트를 화면 포트와 맞춰 본다. 8790 이 아닌 빈 포트로 띄웠다)
+      const list = (await (await fetch(`http://127.0.0.1:${port}/api/platforms`)).json()) as { platforms: { current: boolean }[] };
+      expect(list.platforms.find((p) => p.current)).toMatchObject({ id: 'video', port, url: `http://127.0.0.1:${port}/` });
 
       app.kill('SIGTERM');
       expect(await app.exited).toBe(0);
@@ -274,4 +278,76 @@ describe('기동과 종료의 알림 파일', () => {
       await app.exited;
     }
   }, 60_000);
+});
+
+/**
+ * 사람이 쓰지 않는 인스턴스: 시연(`bun run demo`)과 스모크는 찾기를 끈다. 시연은 실제로 띄워 본다.
+ * 셸의 `FORGESTEAD_*` 가 켜져 있고 그 폴더에 떠 있는 dev 가 있어도 시연은 찾지 않고 자기 소개도 달지 않는다.
+ */
+describe('시연과 스모크는 다른 플랫폼을 찾지 않는다', () => {
+  let peer: Listener | undefined;
+  afterEach(async () => {
+    await peer?.server.stop(true);
+    peer = undefined;
+  });
+
+  /** 알림 폴더에 떠 있는 dev(살아 있는 pid, dev 로 답하는 포트)를 심는다. */
+  function liveDev(dir: string): void {
+    peer = listen(0, (req) =>
+      new URL(req.url).pathname === '/api/platforms/self' ? Response.json({ id: 'dev', name: 'Dev Agent', version: '3.8.0' }) : new Response('없음', { status: 404 }),
+    );
+    const body = { id: 'dev', name: 'Dev Agent', version: '3.8.0', url: `http://127.0.0.1:${peer.port}/`, pid: process.pid };
+    writeFileSync(join(dir, 'dev.json'), JSON.stringify(body), { mode: 0o600 });
+  }
+
+  /** 시연 서버를 빈 포트로 띄워 자기 소개 상태와 dev 줄을 돌려준다. */
+  async function demo(extra: Record<string, string>): Promise<{ self: number; devRunning: boolean }> {
+    const user = mkdtempSync(join(root, 'demo-user-'));
+    const probe = listen(0);
+    const port = probe.port;
+    await probe.server.stop(true);
+    const shell = Object.fromEntries(Object.entries(cleanEnv()).filter(([k]) => !/^(ACCESS_|CLAUDE_|VIDEO_|FORGESTEAD_)/i.test(k)));
+    const env = { ...shell, HOME: user, USERPROFILE: user, VIDEO_AGENT_PORT: String(port), VIDEO_AGENT_DEMO_SEED: '0', VIDEO_AGENT_DEMO_STEP_MS: '0', ...extra };
+    const app = Bun.spawn([process.execPath, '--no-env-file', 'run', join(import.meta.dir, '../scripts/demo-server.ts')], { cwd: user, env, stdout: 'ignore', stderr: 'ignore' });
+    try {
+      let up = false;
+      for (let i = 0; i < 300 && !up; i++) {
+        up = await fetch(`http://127.0.0.1:${port}/api/system/status`).then((r) => r.ok, () => false);
+        if (!up) {
+          await Bun.sleep(100);
+        }
+      }
+      expect(up, '30초 안에 시연 서버가 뜨지 않았습니다').toBe(true);
+      const self = (await fetch(`http://127.0.0.1:${port}/api/platforms/self`)).status;
+      const { platforms } = (await (await fetch(`http://127.0.0.1:${port}/api/platforms`)).json()) as { platforms: { id: string; running: boolean }[] };
+      return { self, devRunning: platforms.find((p) => p.id === 'dev')!.running };
+    } finally {
+      app.kill('SIGTERM');
+      await app.exited;
+    }
+  }
+
+  test('시연은 셸의 FORGESTEAD_* 가 켜져 있어도 찾지 않고 자기 소개를 달지 않는다', async () => {
+    const dir = runDir();
+    liveDev(dir);
+    expect(await demo({ FORGESTEAD_RUN_DIR: dir, FORGESTEAD_PEERS: 'on' })).toEqual({ self: 404, devRunning: false });
+  }, 60_000);
+
+  test('시연에 VIDEO_AGENT_DEMO_RUN_DIR 를 주면 그 폴더만 보고, 자기 소개에 답한다(알리지는 않는다)', async () => {
+    const dir = runDir();
+    liveDev(dir);
+    expect(await demo({ VIDEO_AGENT_DEMO_RUN_DIR: dir })).toEqual({ self: 200, devRunning: true });
+    expect(existsSync(join(dir, 'video.json'))).toBe(false);
+  }, 60_000);
+
+  test('스모크는 smokeConfig 로 찾기를 끈다(--serve 로 띄워도)', () => {
+    const base = loadConfig({ FORGESTEAD_PEERS: 'on', FORGESTEAD_RUN_DIR: join(root, 'shared') }, new Map(), root);
+    expect(base.peers.enabled).toBe(true);
+    const config = smokeConfig(base, 'haiku');
+    expect(config.model).toBe('haiku');
+    expect(config.peers).toEqual({ runDir: join(root, 'shared'), enabled: false });
+    // 스모크는 실제 Claude 를 불러 시험에서 띄우지 못한다. 설정을 이 함수로만 만드는지 소스로 본다
+    const smoke = readFileSync(join(import.meta.dir, '../scripts/video-smoke.ts'), 'utf8');
+    expect(smoke).toContain('const config = smokeConfig(base, MODEL);');
+  });
 });
