@@ -2,6 +2,7 @@ import type { PlanData, ScriptData } from '@api/stage-data.ts';
 import { spans, timeRange } from '@api/timecode.ts';
 
 import { seconds } from '../../lib/format.ts';
+import { silentSeconds, slackSeconds } from '../../lib/time-fit.ts';
 import { Item } from '../../review/Item.tsx';
 import { Alert } from '../../ui/icons.tsx';
 import { seriesColor } from '../../ui/SegBar.tsx';
@@ -37,6 +38,10 @@ export function ScriptBody({ data, plan }: { readonly data: ScriptData; readonly
             <div className="l">읽는 시간 합계</div>
             <div className="v">{seconds(data.readingTotalSec)}</div>
           </div>
+          <div className="stat" title="배정 합계에서 읽는 시간 합계를 뺀 값입니다. 말 없이 화면만 나가는 시간입니다.">
+            <div className="l">말 없는 시간</div>
+            <div className="v">{seconds(silentSeconds(data))}</div>
+          </div>
           {target !== null && (
             <div className="stat">
               <div className="l">기획 목표</div>
@@ -52,6 +57,7 @@ export function ScriptBody({ data, plan }: { readonly data: ScriptData; readonly
         </div>
         <div className="meters" role="list" aria-label="구성별 읽는 시간">
           {data.sections.map((s, i) => {
+            const slack = slackSeconds(s);
             return (
               <div key={s.id} className="meter" role="listitem">
                 <span className="mn" title={s.name}>
@@ -60,7 +66,7 @@ export function ScriptBody({ data, plan }: { readonly data: ScriptData; readonly
                 <span
                   className="mt"
                   tabIndex={0}
-                  aria-label={`${s.name}: 읽는 시간 ${seconds(s.readingSec)}, 배정 ${seconds(s.seconds)}${s.overflow ? ', 넘침' : ''}`}
+                  aria-label={`${s.name}: 읽는 시간 ${seconds(s.readingSec)}, 배정 ${seconds(s.seconds)}${s.overflow ? ', 넘침' : ''}${slack === null ? '' : `, 여유 ${seconds(slack)}`}`}
                   {...tipHandlers(
                     <>
                       <b>
@@ -68,6 +74,7 @@ export function ScriptBody({ data, plan }: { readonly data: ScriptData; readonly
                       </b>
                       읽는 시간 {seconds(s.readingSec)} / 배정 {seconds(s.seconds)}
                       {s.overflow && ` · ${seconds(Math.round((s.readingSec - s.seconds) * 10) / 10)} 넘침`}
+                      {slack !== null && ` · 여유 ${seconds(slack)}`}
                     </>,
                   )}
                 >
@@ -105,6 +112,7 @@ export function ScriptBody({ data, plan }: { readonly data: ScriptData; readonly
           </div>
           {data.sections.map((s, i) => {
             const planned = plan?.sections.find((p) => p.id === s.id);
+            const slack = slackSeconds(s);
             return (
               <Item
                 key={s.id}
@@ -135,6 +143,12 @@ export function ScriptBody({ data, plan }: { readonly data: ScriptData; readonly
                         <Alert /> {seconds(Math.round((s.readingSec - s.seconds) * 10) / 10)} 넘침
                       </span>
                     )}
+                    {/* 읽는 시간이 배정의 절반 아래: 화면만 보여 주는 구간일 수 있어 오류색을 쓰지 않는다 */}
+                    {slack !== null && (
+                      <span className="slack-note" title="읽는 시간이 배정한 초의 절반에 못 미칩니다. 화면만 보여 주는 구간이면 그대로 둡니다.">
+                        여유 {seconds(slack)}
+                      </span>
+                    )}
                   </span>
                 }
               >
@@ -145,7 +159,9 @@ export function ScriptBody({ data, plan }: { readonly data: ScriptData; readonly
           })}
           <div className="srow sfoot" role="row">
             <span className="c-name">합계</span>
-            <span className="c-narr">{over.length > 0 ? `넘친 구성 ${over.length}개` : '넘친 구성 없음'}</span>
+            <span className="c-narr">
+              {over.length > 0 ? `넘친 구성 ${over.length}개` : '넘친 구성 없음'} · 말 없는 시간 {seconds(silentSeconds(data))}
+            </span>
             <span className="c-ost" />
             <span className="c-time num">
               {seconds(data.readingTotalSec)} / {seconds(data.totalSec)}

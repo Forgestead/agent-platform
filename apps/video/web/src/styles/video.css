@@ -213,6 +213,8 @@ dialog.confirm.pdlg .fld .custom { align-items: center; justify-content: flex-st
 .meter .mv { text-align: right; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .meter .mv .ov { color: var(--err); font-weight: 600; }
 .over-note { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--err); }
+/* 여유(읽는 시간이 배정의 절반 아래)는 상태가 아니라 참고라 회색 글로만 적는다 */
+.slack-note { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .narr { font-size: 14px; line-height: 1.75; color: var(--text); white-space: pre-wrap; word-break: break-word; border-left: 3px solid var(--line2); padding-left: 12px; }
 .ost { font-size: 12.5px; color: var(--text2); }
 /* 대본: 구성마다 한 줄인 표. 검토 항목 카드(.itm)의 머리(.ih)를 풀어 칸으로 늘어놓는다 */
@@ -241,6 +243,9 @@ dialog.confirm.pdlg .fld .custom { align-items: center; justify-content: flex-st
 /* ---------- ⑤ 장면: 스토리보드 ---------- */
 .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--text2); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
+/* 구성별 맞춤(장면 합 / 대본): 배지 줄. 어긋난 구성만 주의색 */
+.fits { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.fits .hint:last-child { flex-basis: 100%; }
 .sb { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
 .sb .itm { gap: 8px; }
 .sb .frame { border-radius: 10px; background: var(--bg2); border: 1px solid var(--line); padding: 12px; min-height: 92px; font-size: 13.5px; line-height: 1.6; color: var(--text); display: flex; gap: 8px; }
