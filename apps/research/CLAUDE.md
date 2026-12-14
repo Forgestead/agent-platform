@@ -128,8 +128,8 @@ cd web && bun run typecheck && bun run test && bun run build
 - 공용 준비 코드는 `server/test/support/jobs.ts`(`jobRig`), `server/test/support/http.ts`(`httpRig`)다.
 - `fakeRunner` 는 도구가 오류일 때만 `TOOL_RESULT` 를 낸다. 성공한 Bash 결과가 필요한 시험은 이벤트를 직접 넣는다.
 - HTTP 시험의 Host 헤더는 `127.0.0.1:8780` 이다. 다른 Host 는 core `checkAccess` 가 403 으로 막는다.
-- 앱을 띄우는 시험, 스크립트, 화면 확인 인스턴스는 `FORGESTEAD_PEERS=off` 나 임시 `FORGESTEAD_RUN_DIR` 로 띄운다.
-  기본 알림 폴더 `~/.forgestead/run/` 은 사용자의 것이다. `httpRig` 는 기본으로 끈다.
+- 앱을 띄우는 시험, 스크립트, 화면 확인 인스턴스를 만들 때는 `.claude/rules/platform-switcher.md` 의
+  「사람이 쓰지 않는 인스턴스」를 따른다.
 
 ## 함정
 
