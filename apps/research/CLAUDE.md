@@ -96,7 +96,8 @@ cd web && bun run typecheck && bun run test && bun run build
   셸이 읽은 것은 같은 세션의 다음 「웹」 차례가 볼 수 있으므로, 「웹」이 `Read` 로 이미 읽는 것(프로젝트 폴더)과 비밀
   없는 도구 자리만 연다.
   - `denyRead`(`SANDBOX_DENY_READ`): `~/`, `SHELL_SECRET_PATHS`(core `HOME_SECRET_PATHS` 와 `SHELL_EXTRA_SECRETS`),
-    공용 Claude 임시 폴더(`/tmp/claude-<uid>`, `/private/tmp` 꼴).
+    공용 Claude 임시 폴더(`/tmp/claude-<uid>`, `/private/tmp` 꼴). 설정된 플랫폼 알림 폴더는 `shellDenyPaths` 로
+    `denyRead`, `denyWrite` 끝에 붙는다(`main.ts`).
   - `allowRead`(`sandboxAllowRead`): 프로젝트 폴더(등록한 경로와 실제 경로), `SHELL_HOME_READS`(파이썬, Node, Rust, JVM,
     Julia, R 도구와 모델 캐시), 프로젝트 설정의 셸 읽기 경로(`project.shell_read_paths`). 비밀이 없는 자리만, 넓은 상위
     폴더(`~/.local`, `~/.cache`, `~/.cargo` 전체) 없이 더한다. 다시 연 자리 안에 비밀이 있으면 `SHELL_EXTRA_SECRETS` 에

@@ -355,6 +355,9 @@ Claude 가 하는 일은 모두 core 작업 줄의 작업입니다. 작업마다
       | `~/.kube`, `~/.config/gcloud`, `~/.azure` | 클라우드 자격 증명 |
       | `~/.m2/settings.xml`, `~/.gradle/gradle.properties`, `~/.terraform.d/credentials.tfrc.json` | 빌드, 배포 도구 토큰 |
       | `~/.pgpass`, `~/.my.cnf` | 데이터베이스 비밀번호 |
+      | `~/.forgestead` | 세 제품의 플랫폼 알림 폴더 기본 자리(알림에 「내 알림인지」 확인하는 토큰이 든다) |
+
+      설정한 플랫폼 알림 폴더(`FORGESTEAD_RUN_DIR`)도 읽기와 쓰기를 함께 막습니다(홈 밖에 두어도).
 
     - `allowRead`: 그 프로젝트 폴더(등록한 경로와 실제 경로 둘 다 — 사이에 심볼릭 링크가 끼어도 읽히게), `SHELL_HOME_READS`,
       프로젝트 설정의 셸 읽기 경로(아래). 비밀이 없는 자리만, 넓은 상위 폴더 없이 둡니다(`~/.local` 전체가 아니라 `bin`,

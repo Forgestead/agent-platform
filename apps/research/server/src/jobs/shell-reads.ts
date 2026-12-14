@@ -46,6 +46,8 @@ export const SHELL_EXTRA_SECRETS: readonly string[] = [
   '~/.terraform.d/credentials.tfrc.json',
   '~/.pgpass',
   '~/.my.cnf',
+  // 세 제품(Dev, Research, Video Agent)의 플랫폼 알림 폴더 기본 자리. 알림에는 「내 알림인지」 확인하는 토큰이 든다
+  '~/.forgestead',
 ];
 
 /** 홈의 비밀 자리 전부(core 의 것과 위의 것). 셸 읽기 경로를 검사할 때 쓴다. */

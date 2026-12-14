@@ -23,6 +23,8 @@ export interface JobServiceDeps {
   readonly effort?: string | null;
   /** 샌드박스 셸의 git 사용자(시험이 바꾼다). 없으면 호스트의 git 전역 설정. */
   readonly gitIdentity?: () => GitIdentity;
+  /** 샌드박스 셸이 읽지도 쓰지도 못하게 더 막는 절대 경로(`RequestArgs.shellDenyPaths`). */
+  readonly shellDenyPaths?: readonly string[];
   readonly now?: () => number;
 }
 
@@ -62,6 +64,7 @@ export class JobService {
       model: deps.model,
       effort: deps.effort ?? null,
       ...(deps.gitIdentity === undefined ? {} : { gitIdentity: deps.gitIdentity }),
+      ...(deps.shellDenyPaths === undefined ? {} : { shellDenyPaths: deps.shellDenyPaths }),
     });
     for (const kind of JOB_KINDS) {
       this.queue.handle(kind, (job, ctx) => handlers.handle(job, ctx));

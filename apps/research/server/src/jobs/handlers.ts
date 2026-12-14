@@ -43,6 +43,8 @@ export interface HandlerDeps {
   readonly effort: string | null;
   /** 샌드박스 셸의 git 사용자(기본: 호스트의 git 전역 설정에서 이름과 메일만). */
   readonly gitIdentity?: () => GitIdentity;
+  /** 샌드박스 셸이 읽지도 쓰지도 못하게 더 막는 절대 경로(`RequestArgs.shellDenyPaths`). */
+  readonly shellDenyPaths?: readonly string[];
 }
 
 /** 작업 종류마다 Claude 를 돌리는 처리기. 세션 규칙(설계 5.3)과 기록 상태 맞추기를 여기서 한다. */
@@ -220,6 +222,7 @@ export class Handlers {
         effort: this.#deps.effort,
         allowedDomains: project.allowedDomains ?? DEFAULT_ALLOWED_DOMAINS,
         shellReads: project.shellReadPaths ?? [],
+        shellDenyPaths: this.#deps.shellDenyPaths ?? [],
         signal: ctx.signal,
         onActivity: ctx.emit,
       };

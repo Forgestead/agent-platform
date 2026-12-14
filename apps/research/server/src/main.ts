@@ -29,7 +29,14 @@ function main(): void {
   const listener = listenOrExit(config.port);
   const database = openOrExit(home);
 
-  const services = createServices(database.db, { model: config.model, effort: config.effort, executable: config.claudeExecutable });
+  const services = createServices(database.db, {
+    model: config.model,
+    effort: config.effort,
+    executable: config.claudeExecutable,
+    // 샌드박스 셸이 플랫폼 알림 폴더(토큰이 든 세 제품의 알림)를 읽거나 고치지 못하게. 기본 자리(~/.forgestead)는
+    // 비밀 자리 목록에도 있다. 홈 밖으로 바꿨을 때도 막으려고 설정값을 넣는다
+    shellDenyPaths: [config.peers.runDir],
+  });
   // 앞 프로세스에서 끊긴 작업은 닫고(기록 상태도 맞춘다) 줄을 돌린다
   const closed = services.jobs.start();
   if (closed.length > 0) {

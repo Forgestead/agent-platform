@@ -23,6 +23,10 @@ test('셸 읽기 경로: 비밀 자리와 같거나, 그 안이거나, 그것을
   for (const bad of ['~/.ssh', '~/.ssh/keys', '~/.SSH', '~/.config', '~/.cache/huggingface', '~/.claude', '~/.claude/projects', '~/Library', '~/.local/share', '~/.cargo', '/Users/kim/.aws/x']) {
     expect(() => clean([bad]), bad).toThrow('비밀 자리');
   }
+  // 플랫폼 알림 폴더(세 제품의 알림과 토큰)도 받지 않는다
+  for (const bad of ['~/.forgestead', '~/.forgestead/run', '/Users/kim/.forgestead/run/dev.json', '~/.FORGESTEAD']) {
+    expect(() => clean([bad]), bad).toThrow('비밀 자리(~/.forgestead)');
+  }
   // 비밀이 아닌 이웃은 된다
   expect(clean(['~/.cache/huggingface/datasets', '~/.config/matplotlib', '~/.cargo/git'])).toEqual(['~/.cache/huggingface/datasets', '~/.config/matplotlib', '~/.cargo/git']);
 });
