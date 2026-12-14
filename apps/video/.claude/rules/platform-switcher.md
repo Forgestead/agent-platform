@@ -36,7 +36,8 @@ description: >-
 
 - 시험의 `harness` 는 기본으로 끈다. 켜는 시험은 0700 임시 폴더를 `peers.runDir` 로 준다.
 - `bun run demo` 는 `scripts/demo-peers.ts` 로 끈다. `FORGESTEAD_*` 는 보지 않는다.
-  메뉴를 화면으로 확인할 때만 `VIDEO_AGENT_DEMO_RUN_DIR` 에 임시 폴더(절대 경로)를 준다. 시연은 알리지 않는다.
+  메뉴를 화면으로 확인할 때만 `VIDEO_AGENT_DEMO_RUN_DIR` 에 임시 폴더(절대 경로)를 준다.
+  그때 시연은 그 폴더를 읽고 자기 소개에 답한다. 알림은 쓰지 않는다.
 - `video:smoke` 는 `scripts/smoke-config.ts` 의 `smokeConfig` 로 끈다. `--serve` 로 띄워도 같다.
 - `test/peers.test.ts` 는 `main.ts` 를 셸의 `FORGESTEAD_*` 를 지운 환경, 임시 HOME, 임시 알림 폴더로 띄운다.
 - Claude 작업의 도구는 셸이 없고 프로젝트 폴더 안만 읽는다(`src/jobs/requests.ts`). 알림 폴더에 닿지 않는다.
