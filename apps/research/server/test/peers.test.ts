@@ -129,7 +129,7 @@ describe('플랫폼 라우트', () => {
 });
 
 /**
- * 실제 기동(main.ts): 요청을 받기 시작한 뒤 알림 파일을 쓰고, 끝낼 때(SIGTERM) 지운다.
+ * 실제 기동(main.ts): 요청을 받기 시작한 뒤 알림 파일을 쓰고, 끝낼 때(SIGTERM, SIGHUP) 지운다.
  * 셸의 앱 설정은 빼고 임시 홈과 임시 알림 폴더로 띄운다. Claude 는 부르지 않는다(작업을 접수하지 않는다).
  */
 describe('기동과 종료의 알림 파일', () => {
@@ -166,6 +166,14 @@ describe('기동과 종료의 알림 파일', () => {
     return existsSync(file) ? readFileSync(file, 'utf8') : '';
   };
 
+  /** 알림 파일이 생길 때까지 기다린다(30초). 못 쓰면 앱 로그를 붙여 실패한다. */
+  async function waitAnnounced(file: string, home: string): Promise<void> {
+    for (let i = 0; i < 300 && !existsSync(file); i++) {
+      await Bun.sleep(100);
+    }
+    expect(existsSync(file), `30초 안에 알림 파일을 쓰지 않았습니다\n${logOf(home)}`).toBe(true);
+  }
+
   test('뜨면 research.json 을 쓰고, SIGTERM 으로 끝나면 지운다', async () => {
     const home = join(root, 'main-home');
     const dir = runDir();
@@ -173,16 +181,30 @@ describe('기동과 종료의 알림 파일', () => {
     const app = spawnApp(home, port, { FORGESTEAD_RUN_DIR: dir });
     const file = join(dir, 'research.json');
     try {
-      for (let i = 0; i < 300 && !existsSync(file); i++) {
-        await Bun.sleep(100);
-      }
-      expect(existsSync(file), `30초 안에 알림 파일을 쓰지 않았습니다\n${logOf(home)}`).toBe(true);
+      await waitAnnounced(file, home);
       expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ id: 'research', name: 'Research Agent', version: APP_VERSION, url: `http://127.0.0.1:${port}/`, pid: app.pid });
       // 알린 때는 이미 요청을 받는다(다른 플랫폼이 곧바로 확인 호출을 한다)
       const self = await fetch(`http://127.0.0.1:${port}/api/platforms/self`);
       expect(await self.json()).toEqual({ id: 'research', name: 'Research Agent', version: APP_VERSION });
 
       app.kill('SIGTERM');
+      expect(await app.exited).toBe(0);
+      expect(existsSync(file)).toBe(false);
+    } finally {
+      app.kill();
+      await app.exited;
+    }
+  }, 60_000);
+
+  // 터미널 창을 닫으면 SIGHUP 이 온다. 처리기가 없으면 정리 없이 끝나(종료 코드 129) 알림이 남는다. Windows 는 이 신호가 없다
+  test.skipIf(process.platform === 'win32')('SIGHUP 으로 끝나도 정상 종료(0)로 research.json 을 지운다', async () => {
+    const home = join(root, 'hup-home');
+    const dir = runDir();
+    const app = spawnApp(home, await freePort(), { FORGESTEAD_RUN_DIR: dir });
+    const file = join(dir, 'research.json');
+    try {
+      await waitAnnounced(file, home);
+      app.kill('SIGHUP');
       expect(await app.exited).toBe(0);
       expect(existsSync(file)).toBe(false);
     } finally {

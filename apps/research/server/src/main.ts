@@ -75,6 +75,8 @@ function main(): void {
   };
   process.on('SIGINT', () => void shutdown(0));
   process.on('SIGTERM', () => void shutdown(0));
+  // 터미널 창을 닫으면 SIGHUP 이 온다. 처리기가 없으면 정리 없이 끝나 플랫폼 알림(research.json)이 남는다
+  process.on('SIGHUP', () => void shutdown(0));
 
   const logFile = fileLogPath();
   log.info(`${APP_NAME} ${config.version}: http://127.0.0.1:${listener.port}/ (홈: ${home}${logFile === null ? '' : `, 로그: ${logFile}`})`);

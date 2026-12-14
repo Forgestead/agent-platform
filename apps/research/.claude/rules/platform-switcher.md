@@ -24,6 +24,7 @@ paths:
   자기 소개의 포트는 `createHandler` 에 넘긴 `port`(실제로 연 포트)다.
 - `main.ts` 는 `listener.serve` 뒤에 `announcePlatform` 을 부른다.
 - 끝낼 때 `close()` 를 부르는 곳은 둘이다. `shutdown` 의 첫 줄과 `process.on('exit')` 다.
+  - `shutdown` 은 SIGINT, SIGTERM, SIGHUP(터미널 창 닫기)에서 돈다. 처리되지 않은 예외는 `exit` 처리기가 지운다.
 
 ## 사람이 쓰지 않는 인스턴스
 
