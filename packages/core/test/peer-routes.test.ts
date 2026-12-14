@@ -119,20 +119,32 @@ describe('플랫폼 라우트', () => {
 });
 
 describe('목록을 함께 쓰고 잠깐 두기', () => {
-  /** 연구의 알림을 심고, 확인 호출 횟수를 세는 앱을 만든다. */
-  function counted(extra: Partial<PeerRoutesDeps>, answer?: () => Promise<void>): { readonly app: Hono; readonly calls: () => number } {
+  /** 연구의 알림을 그 pid 로 심는다(0.1.2 꼴: 증명 표시 없음). */
+  function plantResearch(runDir: string, pid: number = process.pid): void {
+    writeFileSync(join(runDir, 'research.json'), JSON.stringify({ id: 'research', url: 'http://127.0.0.1:18780/', pid }), 'utf8');
+  }
+
+  /** 연구의 알림을 심고(`pid` 가 null 이면 심지 않는다), 확인 호출 횟수를 세는 앱을 만든다. */
+  function counted(
+    extra: Partial<PeerRoutesDeps>,
+    answer?: () => Promise<void>,
+    pid: number | null = process.pid,
+  ): { readonly app: Hono; readonly calls: () => number; readonly runDir: string } {
     const runDir = mkdtempSync(join(root, 'cache-'));
-    writeFileSync(join(runDir, 'research.json'), JSON.stringify({ id: 'research', url: 'http://127.0.0.1:18780/', pid: process.pid }), 'utf8');
+    if (pid !== null) {
+      plantResearch(runDir, pid);
+    }
     let calls = 0;
     const get: PeerGet = async () => {
       calls += 1;
       await answer?.();
       return { status: 200, body: `{"id":"research","version":"0.0.${calls}"}` };
     };
-    return { app: appOf({ id: 'dev', version: '3.8.0', port: 18777 }, { runDir, enabled: true, get }, extra), calls: () => calls };
+    return { app: appOf({ id: 'dev', version: '3.8.0', port: 18777 }, { runDir, enabled: true, get }, extra), calls: () => calls, runDir };
   }
-  const versionOf = async (app: Hono): Promise<string | null> =>
-    ((await (await app.request('/api/platforms')).json()) as PlatformsResponse).platforms[1]!.version;
+  const researchOf = async (app: Hono): Promise<PlatformStatus> =>
+    ((await (await app.request('/api/platforms')).json()) as PlatformsResponse).platforms[1]!;
+  const versionOf = async (app: Hono): Promise<string | null> => (await researchOf(app)).version;
 
   test('동시에 온 요청은 확인 호출 한 번을 함께 쓴다', async () => {
     let release = (): void => {};
@@ -159,6 +171,47 @@ describe('목록을 함께 쓰고 잠깐 두기', () => {
     clock += 1;
     expect(await versionOf(app)).toBe('0.0.2');
     expect(calls()).toBe(2);
+  });
+
+  test('2초 안이어도 알림 파일이 사라졌으면 두었던 목록을 쓰지 않는다(꺼진 제품이 링크로 남지 않는다)', async () => {
+    const clock = 1000;
+    const { app, calls, runDir } = counted({ now: () => clock });
+    expect(await researchOf(app)).toMatchObject({ running: true, port: 18780 });
+    rmSync(join(runDir, 'research.json'));
+    expect(await researchOf(app)).toMatchObject({ running: false, url: null, port: null });
+    // 파일이 없으니 부르지 않았다. 꺼진 목록은 다시 2초 동안 둔다
+    expect(calls()).toBe(1);
+    expect(await researchOf(app)).toMatchObject({ running: false });
+  });
+
+  test('2초 안이어도 알림의 pid 가 죽었으면 두었던 목록을 쓰지 않는다(정리 없이 끝난 제품)', async () => {
+    const clock = 1000;
+    // 곧 끌 자식 프로세스의 pid 를 알림에 적는다. 끌 때는 그 pid 로만 끈다
+    const child = Bun.spawn([process.execPath, '--no-env-file', '-e', 'setInterval(() => {}, 1000)'], { cwd: root, stdout: 'ignore', stderr: 'ignore' });
+    try {
+      const { app, calls } = counted({ now: () => clock }, undefined, child.pid);
+      expect(await researchOf(app)).toMatchObject({ running: true });
+      child.kill();
+      await child.exited;
+      expect(await researchOf(app)).toMatchObject({ running: false, url: null });
+      expect(calls()).toBe(1);
+    } finally {
+      child.kill();
+      await child.exited;
+    }
+  });
+
+  test('2초 안이어도 새 알림이 생겼으면(다른 제품이 막 떴다) 다시 확인한다', async () => {
+    const clock = 1000;
+    const { app, calls, runDir } = counted({ now: () => clock }, undefined, null);
+    expect(await researchOf(app)).toMatchObject({ running: false });
+    expect(calls()).toBe(0);
+    plantResearch(runDir);
+    expect(await researchOf(app)).toMatchObject({ running: true, port: 18780 });
+    expect(calls()).toBe(1);
+    // 알림이 그대로면 두었던 목록을 쓴다
+    expect(await researchOf(app)).toMatchObject({ running: true });
+    expect(calls()).toBe(1);
   });
 
   test('cacheMs 가 0 이상의 유한한 수가 아니면 기본값(2초)을 쓴다', async () => {
