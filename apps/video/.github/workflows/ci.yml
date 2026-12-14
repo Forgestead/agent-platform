@@ -49,6 +49,10 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: server/.bun-version
+      # 화면이 읽는 응답 타입(server/src/api/peers.ts)이 공통 코어(@forgestead/agent-core)의 표와 타입을 다시 내보낸다
+      - name: 서버 의존성 설치
+        working-directory: server
+        run: bun install --frozen-lockfile
       - name: 의존성 설치
         run: bun install --frozen-lockfile
       - name: 타입 검사
