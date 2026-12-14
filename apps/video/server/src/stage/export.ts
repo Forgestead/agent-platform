@@ -1,6 +1,14 @@
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 
-import { SHOT_LABELS, STAGE_LABELS, type ScenesData, type ScriptData, type StageData, type StageName } from '../api/stage-data.ts';
+import {
+  type PageRef,
+  SHOT_LABELS,
+  STAGE_LABELS,
+  type ScenesData,
+  type ScriptData,
+  type StageData,
+  type StageName,
+} from '../api/stage-data.ts';
 import { spans, timecode } from '../api/timecode.ts';
 import { type AssetNames, refs, stageFileName, stageMarkdown } from './markdown.ts';
 
@@ -97,10 +105,26 @@ export function scenesCsv(scenes: ScenesData, script: ScriptData | null, assets:
     s.sectionId === null ? '' : (names.get(s.sectionId) ?? s.sectionId),
     s.visual,
     s.narration,
-    refs(s.sources, assets),
+    sourceText(s.sources, assets),
     s.note,
   ]);
   return BOM + [[...CSV_HEADER], ...rows].map((row) => row.map(csvCell).join(',') + CSV_EOL).join('');
+}
+
+/**
+ * 장면표의 자료 칸: 화면의 출처 칩과 같이 PDF 는 `p.3`, PPTX 는 `슬라이드 3`. 단계 문서(`refs`)는 프롬프트에도 실리므로
+ * 그 모양은 그대로 두고 여기서만 바꾼다.
+ */
+function sourceText(list: readonly PageRef[], assets: AssetNames): string {
+  return list
+    .map((r) => {
+      const name = assets.get(r.assetId);
+      if (name === undefined || r.page === null || !name.toLowerCase().endsWith('.pptx')) {
+        return refs([r], assets);
+      }
+      return `${name} 슬라이드 ${r.page}`;
+    })
+    .join(', ');
 }
 
 /**

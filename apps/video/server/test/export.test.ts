@@ -112,6 +112,18 @@ describe('장면표 CSV', () => {
     ]);
   });
 
+  test('PPTX 자료는 화면처럼 「슬라이드 N」으로 적는다', () => {
+    const csv = scenesCsv(
+      scenesOf(scene(1, 5, { sources: [{ assetId: 4, page: 3 }, { assetId: 1, page: 1 }, { assetId: 4, page: null }] })),
+      script,
+      new Map([
+        [1, '기획서.pdf'],
+        [4, '발표.PPTX'],
+      ]),
+    );
+    expect(parseCsv(csv.slice(1))[1]![8]).toBe('발표.PPTX 슬라이드 3, 기획서.pdf p.1, 발표.PPTX');
+  });
+
   test('글 칸의 수식은 막고, 대본이 없으면 구성 id 를 적는다', () => {
     const csv = scenesCsv(scenesOf(scene(1, 5, { visual: '=cmd|x', narration: '@a', note: '-메모', sectionId: 'intro' })), null, new Map());
     const [, row] = parseCsv(csv.slice(1));
