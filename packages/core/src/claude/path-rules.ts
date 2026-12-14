@@ -32,8 +32,10 @@ export function inWorkDir(...tools: string[]): string[] {
  * 샌드박스 `filesystem.denyRead` 에 넣을 홈의 비밀 자리. 샌드박스는 기본으로 작업 폴더 밖 읽기를 막지 않는다
  * (research smoke 실측: denyRead 에 없는 밖 폴더의 파일을 셸의 `cat` 이 읽었다).
  *
- * 금지 목록의 `SECRET_READS`(`denied-tools.ts`, 권한 규칙 `Read(~/…)`)와 같은 자리에 `~/.gnupg`, `~/.pypirc` 를 더했다
- * (research-agent `SANDBOX_DENY_READ` 와 같은 목록). SDK 0.3.336 `sdk.d.ts` 는 denyRead 가 `Read(...)` 금지 권한 규칙과
+ * 금지 목록의 `SECRET_READS`(`denied-tools.ts`, 권한 규칙 `Read(~/…)`)와 같은 자리에 `~/.gnupg`, `~/.pypirc`,
+ * git 의 XDG 자격 증명 자리(`git credential-store` 가 `~/.git-credentials` 와 함께 읽는다), 세 제품의 플랫폼 알림 폴더
+ * 기본 자리(`~/.forgestead`: 알림 파일의 토큰이 확인 호출에 답하는 증명의 열쇠다)를 더했다.
+ * research-agent 의 셸 금지가 이 목록을 가져다 쓴다. SDK 0.3.336 `sdk.d.ts` 는 denyRead 가 `Read(...)` 금지 권한 규칙과
  * 합쳐진다고 적지만, 실행기가 `disallowedTools` 로 넘기는 `Read(...)` 가 denyRead 로 합쳐지는지는 재지 않았다.
  * 경로 꼴은 샌드박스의 것이다: `~/` 는 홈 기준, `/` 는 절대 경로(권한 규칙의 `//`, `/` 와 다르다).
  * denyRead 의 `~/` 꼴 자리를 셸의 `cat` 이 읽지 못하는 것을 research smoke 에서 실측했다.
@@ -49,4 +51,6 @@ export const HOME_SECRET_PATHS: readonly string[] = [
   '~/.docker/config.json',
   '~/.gnupg',
   '~/.pypirc',
+  '~/.config/git/credentials',
+  '~/.forgestead',
 ];

@@ -30,8 +30,8 @@ describe('inWorkDir', () => {
 });
 
 describe('HOME_SECRET_PATHS', () => {
-  test('권한 규칙 SECRET_READS 의 자리를 모두 샌드박스 꼴(~/)로 담고 .gnupg, .pypirc 를 더한다', () => {
-    // research-agent SANDBOX_DENY_READ 와 같은 목록. 바꾸면 이 시험과 제품의 목록을 함께 본다
+  test('권한 규칙 SECRET_READS 의 자리를 모두 샌드박스 꼴(~/)로 담고 .gnupg, .pypirc, git XDG 자격 증명, 플랫폼 알림 폴더를 더한다', () => {
+    // research-agent 의 셸 금지(SHELL_SECRET_PATHS)가 이 목록을 가져다 쓴다. 바꾸면 이 시험과 제품의 목록을 함께 본다
     expect(HOME_SECRET_PATHS).toEqual([
       '~/.ssh',
       '~/.config/gh',
@@ -43,6 +43,8 @@ describe('HOME_SECRET_PATHS', () => {
       '~/.docker/config.json',
       '~/.gnupg',
       '~/.pypirc',
+      '~/.config/git/credentials',
+      '~/.forgestead',
     ]);
     // 권한 규칙 `Read(~/x/**)`, `Read(~/x)` -> 샌드박스 경로 `~/x`
     const fromRules = SECRET_READS.map((rule) => /^Read\((~\/[^*()]+?)(?:\/\*\*)?\)$/.exec(rule)?.[1]);
