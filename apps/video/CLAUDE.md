@@ -65,8 +65,9 @@ cd web && bun run typecheck && bun run test && bun run build   # 화면 앱(빌�
 - 내보내기(장면표 CSV, 낭독 글, 단계 문서)는 `src/stage/export.ts` 가 기록에서 그때 만든다. `stageMarkdown` 은
   프롬프트에도 실리므로 내보내기 모양을 바꾸려고 고치지 않는다. CSV 칸은 `csvCell` 로 수식 시작을 막는다(앞 공백 뒤의
   `= + - @` 와 전각, 탭, CR, LF).
-- 화면과 함께 쓰는 응답 타입은 `src/api/` 에 둔다. 이 폴더는 `stage-data.ts` 말고는 아무것도 가져오지 않는다
-  (`web/` 이 경로 별칭 `@api` 로 직접 읽는다).
+- 화면과 함께 쓰는 응답 타입은 `src/api/` 에 둔다. 이 폴더는 같은 폴더의 파일과 core `api/` 의 응답 파일만
+  가져온다(`web/` 이 경로 별칭 `@api` 로 직접 읽는다, `test/api-contract.test.ts`). core 파일을 다시 내보내므로
+  화면의 빌드, 타입 검사, 시험 전에 `server/` 에서 `bun install` 을 먼저 한다.
 - 화면 주소는 `src/api/screens.ts` 한 곳에서 정한다. 서버(`src/http/app.ts`)와 화면 개발 서버(`web/vite.config.ts`)가
   함께 쓴다.
 - 실시간 알림은 연결 하나(`GET /api/events`)로 보낸다. 기록이 바뀌면 `src/events/record-events.ts` 로 알리고, 화면은
