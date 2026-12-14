@@ -1,7 +1,10 @@
 import { type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, useCallback, useEffect, useRef, useState } from 'react';
 
 import { api } from '../lib/api.ts';
+import type { TabId } from '../lib/router.ts';
+import { useApp } from '../lib/store.ts';
 import { Apps, Arrow, Refresh } from '../ui/icons.tsx';
+import { useDialog } from './dialogs.ts';
 import { isPlatformsResponse, pageAddress, type SwitchLoad, type SwitchRow, switchView } from './platform-switch.ts';
 
 /** 메뉴를 그린 뒤 초점을 둘 줄 */
@@ -16,10 +19,12 @@ type Aim = 'first' | 'last' | null;
  * 키보드(WAI-ARIA 메뉴 단추): Enter, Space, 아래 화살표로 열고 첫 줄로, 위 화살표로 열고 끝 줄로.
  * 메뉴 안에서 위아래 화살표, Home, End 로 줄을 옮긴다. 비활성 줄도 초점은 받는다(화면 읽기에서 꺼진 제품도 들리게).
  * 고르지는 못한다. Esc 와 바깥 누르기는 닫고 초점을 단추로 돌려준다. Tab 은 닫고 단추 다음으로 넘어간다.
- * 새 전역 단축키는 없다.
+ * 새 전역 단축키는 없다. 작업 줄 서랍이나 창(새 프로젝트 등)이 열리거나 화면(`active`)을 옮기면 닫는다.
  */
-export function PlatformSwitcher() {
+export function PlatformSwitcher({ active }: { readonly active: TabId }) {
   const [open, setOpen] = useState(false);
+  const drawerOpen = useApp((s) => s.drawerOpen);
+  const dialog = useDialog();
   const [load, setLoad] = useState<SwitchLoad>({ kind: 'loading' });
   const wrap = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -87,6 +92,22 @@ export function PlatformSwitcher() {
       window.removeEventListener('focus', again);
     };
   }, [open, fetchList]);
+
+  // 작업 줄 서랍(Alt+J)이나 창이 열리거나 화면을 옮기면(Alt+1~4 포함) 닫는다. 초점이 메뉴 안이었으면 단추로 돌려준다
+  // (숨긴 줄에 초점이 남지 않게. 서랍과 창은 모달이라 그동안 단추는 초점을 받지 않는다)
+  useEffect(() => {
+    if (drawerOpen || dialog !== null) {
+      setOpen(false);
+    }
+  }, [drawerOpen, dialog]);
+  useEffect(() => {
+    setOpen(false);
+  }, [active]);
+  useEffect(() => {
+    if (!open && menu.current?.contains(document.activeElement)) {
+      button.current?.focus();
+    }
+  }, [open]);
 
   // 연 뒤(또는 다시 시도 뒤) 줄이 그려지면 초점을 옮긴다. 줄은 부르는 동안에도 셋이 다 있다(확인 중)
   useEffect(() => {

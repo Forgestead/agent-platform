@@ -31,7 +31,7 @@ export function TopBar({ active, hasProject }: { readonly active: TabId; readonl
           <span className="s">연구 자동화</span>
         </span>
       </AppLink>
-      <PlatformSwitcher />
+      <PlatformSwitcher active={active} />
       <ProjectPicker />
       {hasProject ? (
         <nav className="nav" aria-label="화면">
