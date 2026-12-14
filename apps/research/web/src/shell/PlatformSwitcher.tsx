@@ -97,6 +97,11 @@ export function PlatformSwitcher({ active }: { readonly active: TabId }) {
   // (숨긴 줄에 초점이 남지 않게. 서랍과 창은 모달이라 그동안 단추는 초점을 받지 않는다)
   useEffect(() => {
     if (drawerOpen || dialog !== null) {
+      // 서랍과 창은 이 효과 뒤에 열린다(같은 그리기의 효과는 상단바가 먼저 돈다). 초점을 단추로 옮겨 두면 서랍이나 창을
+      // 닫을 때 브라우저가 단추로 돌려준다. 숨긴 줄에 남아 있으면 문서 처음으로 떨어진다
+      if (menu.current?.contains(document.activeElement)) {
+        button.current?.focus();
+      }
       setOpen(false);
     }
   }, [drawerOpen, dialog]);
