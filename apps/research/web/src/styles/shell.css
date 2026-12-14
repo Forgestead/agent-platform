@@ -1,7 +1,8 @@
 /* 상단바, 프로젝트 고르기, 작업 줄 서랍, 활동 기록, 첫 화면, 창 안 양식 */
 
 /* ---------- 상단바 ---------- */
-.top { display: flex; align-items: center; gap: 14px; padding: 10px 22px; position: sticky; top: 0; z-index: 40;
+/* 넓은 창에서는 내용을 본문(.wrap, 최대 1760px, 옆 여백 24px)의 양끝에 맞춘다. 바탕과 아래 선은 창 폭 그대로다 */
+.top { display: flex; align-items: center; gap: 14px; padding: 10px max(22px, calc((100% - 1760px) / 2 + 24px)); position: sticky; top: 0; z-index: 40;
        background: color-mix(in srgb, var(--bg) 95%, transparent); border-bottom: 1px solid var(--line); min-height: 60px; }
 .brand { display: flex; align-items: center; gap: 11px; text-decoration: none !important; color: inherit; flex: none; }
 .logo { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: #fff; flex: none;
