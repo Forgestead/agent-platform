@@ -23,6 +23,7 @@ const job = (over: Partial<JobView> = {}): JobView => ({
   id: 9,
   projectId: 1,
   kind: 'REVISE',
+  stage: 'SCRIPT',
   title: '다시 하기: 대본 1판 피드백',
   status: 'DONE',
   error: null,

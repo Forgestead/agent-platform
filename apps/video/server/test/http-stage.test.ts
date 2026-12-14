@@ -232,7 +232,7 @@ describe('단계 API(기획 -> 질문 답 -> 피드백 -> 새 판 -> 승인 -> �
     expect(plan.versions[0]!.markdownPath).toBe('outputs/plan.v1.md');
     expect(plan.versions[0]!.diff).toMatchObject({ fromVersion: null });
     expect(plan.actions).toMatchObject({ approve: null, feedback: null, run: expect.stringContaining('피드백') });
-    expect(plan.lastJob).toMatchObject({ kind: 'PLAN', status: 'DONE' });
+    expect(plan.lastJob).toMatchObject({ kind: 'PLAN', stage: 'PLAN', status: 'DONE' });
     expect(plan.activeJob).toBeNull();
     expect(plan.questions).toMatchObject([{ text: '대상 나이는?', status: 'OPEN' }]);
     expect(plan.upstream).toEqual({ plan: null, script: null });
@@ -248,7 +248,8 @@ describe('단계 API(기획 -> 질문 답 -> 피드백 -> 새 판 -> 승인 -> �
       comments: [{ item: 'meta:durationSec', text: '45초로' }],
     });
     expect(fb.status).toBe(202);
-    expect(await body<JobView>(fb)).toMatchObject({ kind: 'REVISE', title: '다시 하기: 기획 1판 피드백' });
+    // 다시 하기는 고치는 단계를 함께 알린다(화면이 작업의 화면을 찾는다)
+    expect(await body<JobView>(fb)).toMatchObject({ kind: 'REVISE', stage: 'PLAN', title: '다시 하기: 기획 1판 피드백' });
     // 다시 하기가 도는 동안 승인·피드백은 막힌다
     const during = await body<StageView>(await c.get(`/api/projects/${id}/stages/plan`));
     if (during.activeJob !== null) {
@@ -288,6 +289,7 @@ describe('단계 API(기획 -> 질문 답 -> 피드백 -> 새 판 -> 승인 -> �
     // 작업 목록·상세·중단
     const jobs = await body<JobView[]>(await c.get(`/api/jobs?projectId=${id}`));
     expect(jobs.map((j) => j.kind as string)).toEqual(['SCRIPT', 'REVISE', 'PLAN', 'MATERIAL'].slice(0, jobs.length));
+    expect(jobs.map((j) => j.stage as string | null)).toEqual(['SCRIPT', 'PLAN', 'PLAN', null].slice(0, jobs.length));
     const detailJob = await body<JobDetail>(await c.get(`/api/jobs/${jobs[0]!.id}`));
     expect(detailJob.events.some((e) => e.kind === 'TOOL')).toBe(true);
     expect(await body<unknown>(await c.json('POST', `/api/jobs/${jobs[0]!.id}/abort`))).toEqual({ ok: true, aborted: false });

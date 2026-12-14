@@ -7,6 +7,7 @@ const job = (id: number, projectId: number, status: JobView['status'] = 'DONE'):
   id,
   projectId,
   kind: 'MATERIAL',
+  stage: null,
   title: `작업 ${id}`,
   status,
   error: null,
