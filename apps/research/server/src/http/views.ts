@@ -15,6 +15,7 @@ import type {
 } from '../api/views.ts';
 import type { CandidateRow, ComparisonRow, ExperimentRow, FindingRow, ReferenceRow, TodoRow } from '../db/schema.ts';
 import { experimentDir } from '../experiment/plan-md.ts';
+import { bibEntry } from '../reference/bib.ts';
 
 /** DB 행 -> API 응답 모양. */
 
@@ -69,6 +70,7 @@ export function referenceView(r: ReferenceRow): ReferenceView {
     venue: r.venue,
     url: r.url,
     analysis: r.analysis,
+    bibtex: bibEntry(r),
     status: r.status,
     addedBy: r.addedBy,
     note: r.note,

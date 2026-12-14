@@ -6,6 +6,18 @@
 .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
 
 /* ---------- ① 현황 ---------- */
+/* 「내 차례」 띠: 사람이 해야 넘어가는 것(있을 때만). 색만으로 가르지 않게 글과 수를 함께 적는다 */
+.myturn { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; border-radius: var(--r); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+        background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
+.myturn-l { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--accent); flex: none; }
+.myturn-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; min-width: 0; }
+.myturn-item { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 8px 0 12px; border-radius: 999px; border: 1px solid var(--line2); background: var(--surface);
+             color: var(--text); font-size: 13px; font-weight: 600; text-decoration: none !important; white-space: nowrap; }
+.myturn-item:hover { border-color: var(--accent); }
+.myturn-item b { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; display: inline-grid; place-items: center; font-size: 12px; font-weight: 750; font-variant-numeric: tabular-nums;
+               background: var(--accent); color: var(--accent-ink); }
+.myturn-item.k-references b { background: var(--err); color: #fff; }
+.myturn-item svg { color: var(--muted); }
 .ov-head { display: flex; align-items: center; gap: 18px; padding: 20px 22px; }
 .ov-q { flex: 1; min-width: 0; }
 .ov-ql { font-size: 11.5px; font-weight: 700; color: var(--muted); letter-spacing: .04em; display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
@@ -150,6 +162,7 @@ select.in.lib-sort { width: auto; }
 .refd-block { display: flex; flex-direction: column; gap: 6px; }
 .tbl.mini td { padding: 4px 6px; font-size: 12px; }
 .refd-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.refd-bib pre.term { max-height: 260px; font-size: 11.5px; word-break: normal; overflow-wrap: anywhere; }
 
 .cmp { display: flex; flex-direction: column; gap: 16px; }
 .cmp-run { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
@@ -157,6 +170,10 @@ select.in.lib-sort { width: auto; }
 .pos-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; border-radius: var(--r); }
 @media (max-width: 860px) { .pos-grid { grid-template-columns: 1fr; } }
 .pos-list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; line-height: 1.55; }
+/* 공백 한 줄 끝의 「실험으로」: 글 흐름 안의 작은 단추(누를 자리는 24px 높이) */
+.to-exp { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 0 8px; min-height: 24px; border-radius: 999px; border: 1px solid var(--line2); background: var(--surface2);
+          color: var(--text2); font-size: 11.5px; font-weight: 600; white-space: nowrap; vertical-align: 1px; text-decoration: none !important; }
+.to-exp:hover { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .rel-filter { margin-bottom: 12px; }
 .cmp-list { display: flex; flex-direction: column; gap: 12px; }
 .cmp-item { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--surface2); display: flex; flex-direction: column; gap: 10px; }
@@ -231,6 +248,8 @@ a.exp-card:active { transform: translateY(1px); }
 .ed-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .ed-top h1 { margin: 0; font-size: 19px; letter-spacing: -.02em; flex: 1; min-width: 200px; }
 .ed-meta { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
+.ed-next { flex: none; text-decoration: none !important; }
+.idea-from { margin-top: 6px; color: var(--accent); }
 .callout.blocked { font-size: 14px; padding: 14px 16px; border-width: 2px; }
 .ed-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 @media (max-width: 1060px) { .ed-grid { grid-template-columns: 1fr; } }

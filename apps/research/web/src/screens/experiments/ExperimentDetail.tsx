@@ -10,15 +10,18 @@ import { navigate } from '../../lib/router.ts';
 import { app, useActiveOf } from '../../lib/store.ts';
 import { ActivityLog } from '../../ui/ActivityLog.tsx';
 import { AppLink, ExperimentBadge, Skeleton } from '../../ui/bits.tsx';
-import { Back, Check, Doc, Flask, Play, Stop, Table, Terminal, Trash, Warn } from '../../ui/icons.tsx';
+import { Back, Check, Flask, Play, Plus, Stop, Table, Terminal, Trash, Warn } from '../../ui/icons.tsx';
 import { confirmAsk } from '../../ui/Modal.tsx';
 import { toast } from '../../ui/toast.tsx';
 import { Commands } from './Commands.tsx';
+import { canContinue, continueIdea, newExperimentHref } from './next-idea.ts';
+import { PlanCard } from './PlanCard.tsx';
 import { Files } from './Files.tsx';
 
 /**
  * 실험 상세: 계획(가설·단계·돌릴 명령·볼 지표·예상 시간), 승인·피드백(계획일 때, Windows 면 승인 비활성과 이유), 계획 버리기,
  * 실행 중이면 중단과 실시간 진행, 실행한 명령 타임라인, 만든 파일 미리보기, 지표 표, 결론.
+ * 끝난 실험(완료, 실패, 중단)은 「이어서 새 실험」으로 결론을 새 실험 창에 미리 채워 다음 실험으로 잇는다.
  */
 export function ExperimentDetail({ projectId, id }: { readonly projectId: number; readonly id: number }) {
   const [runJobId, setRunJobId] = useState<number | null>(null);
@@ -152,6 +155,15 @@ function DetailBody({ projectId, d }: { readonly projectId: number; readonly d: 
           <span className="ec-no mono">#{pad3(e.no)}</span>
           <h1 id="ed-title">{e.title}</h1>
           <ExperimentBadge status={e.status} />
+          {canContinue(e.status) ? (
+            <AppLink
+              href={newExperimentHref(continueIdea(e))}
+              className="btn sm ed-next"
+              title="이 실험의 결론을 새 실험 창에 미리 채웁니다. 다음에 확인할 것을 덧붙여 계획을 세우세요"
+            >
+              <Plus size={13} /> 이어서 새 실험
+            </AppLink>
+          ) : null}
         </div>
         <div className="ed-meta">
           <span className="mono" title="실험 폴더(프로젝트 기준)">
@@ -196,52 +208,7 @@ function DetailBody({ projectId, d }: { readonly projectId: number; readonly d: 
 
       <div className="ed-grid">
         <div className="col">
-          <section className="card" aria-labelledby="ed-plan-h">
-            <h2 className="card-h" id="ed-plan-h">
-              <span className="ic">
-                <Doc size={14} />
-              </span>
-              계획
-            </h2>
-            <div className="plan">
-              <div className="plan-hyp">
-                <span className="plan-l">가설</span>
-                <p>{e.hypothesis}</p>
-              </div>
-              <div className="plan-sec">
-                <span className="plan-l">단계</span>
-                <ol>
-                  {e.plan.steps.map((s, i) => (
-                    <li key={i}>{s}</li>
-                  ))}
-                </ol>
-              </div>
-              <div className="plan-sec">
-                <span className="plan-l">돌릴 명령</span>
-                {e.plan.commands.length === 0 ? (
-                  <span className="muted">–</span>
-                ) : (
-                  <pre className="term plan-cmds">{e.plan.commands.join('\n')}</pre>
-                )}
-              </div>
-              <div className="plan-row">
-                <div className="plan-sec">
-                  <span className="plan-l">볼 지표</span>
-                  <div className="chips">
-                    {e.plan.metrics.map((m) => (
-                      <span key={m} className="chip sm">
-                        {m}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-                <div className="plan-sec">
-                  <span className="plan-l">예상 시간</span>
-                  <b>{e.plan.estimatedMinutes}분</b>
-                </div>
-              </div>
-            </div>
-          </section>
+          <PlanCard e={e} />
 
           {e.status === 'PLANNED' ? (
             <section className="card ed-approve" aria-labelledby="ed-ap-h">

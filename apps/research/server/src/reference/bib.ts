@@ -18,6 +18,45 @@ const GENERATED = '서버가 기록에서 만든 파일입니다. 고쳐도 다�
 export const BIB_MARK = `% ${GENERATED}`;
 export const NOTE_MARK = `<!-- ${GENERATED} -->`;
 
+/**
+ * 첫 항목이 끝나는 자리(닫는 괄호의 위치). `open` 은 여는 괄호(`{` 또는 `(`)의 위치다. 값 안의 중괄호는 짝을 세고,
+ * `(` 로 연 항목은 중괄호 밖의 `)` 에서 끝난다. 닫히지 않으면 -1.
+ */
+function entryEnd(text: string, open: number): number {
+  let depth = 0;
+  for (let i = open; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === '{') {
+      depth++;
+    } else if (ch === '}') {
+      depth--;
+      if (depth < 0) {
+        return -1;
+      }
+      if (depth === 0 && text[open] === '{') {
+        return i;
+      }
+    } else if (ch === ')' && depth === 0 && text[open] === '(') {
+      return i;
+    }
+  }
+  return -1;
+}
+
+/**
+ * 첫 항목만(뒤에 붙은 다른 항목이나 글은 버린다). 기록의 BibTeX 은 Claude 가 쓴 것이라 내놓기 전에 항목 하나인지 본다.
+ * 괄호가 닫히지 않으면 null(부르는 쪽이 `@misc` 로 채운다).
+ */
+export function firstEntry(bibtex: string): string | null {
+  const text = bibtex.trim();
+  const head = /^@\s*[A-Za-z]+\s*[{(]/.exec(text);
+  if (head === null) {
+    return null;
+  }
+  const end = entryEnd(text, head[0].length - 1);
+  return end < 0 ? null : text.slice(0, end + 1);
+}
+
 /** BibTeX 의 인용 키를 참고 문헌 키로 바꾼다(노트 이름과 같게). 항목 꼴이 아니면 null. */
 export function withCitationKey(bibtex: string, key: string): string | null {
   const text = bibtex.trim();
@@ -28,9 +67,53 @@ export function withCitationKey(bibtex: string, key: string): string | null {
   return `@${head[1]?.toLowerCase()}${head[2]}${key},${text.slice(head[0].length)}`;
 }
 
-/** BibTeX 값 안의 중괄호를 짝이 맞게 막는다. */
+/** LaTeX 에서 뜻이 있는 글자를 글자 그대로 찍히게 바꾼 것. */
+const LATEX_ESCAPES = new Map<string, string>([
+  ['\\', '\\textbackslash{}'],
+  ['%', '\\%'],
+  ['&', '\\&'],
+  ['$', '\\$'],
+  ['#', '\\#'],
+  ['_', '\\_'],
+  ['^', '\\^{}'],
+  ['~', '\\~{}'],
+]);
+
+/** 중괄호의 짝이 맞는지(닫는 것이 여는 것보다 먼저 오지 않고, 수가 같다). */
+function balancedBraces(s: string): boolean {
+  let depth = 0;
+  for (const ch of s) {
+    depth += ch === '{' ? 1 : ch === '}' ? -1 : 0;
+    if (depth < 0) {
+      return false;
+    }
+  }
+  return depth === 0;
+}
+
+/**
+ * BibTeX 값(제목, 저자, 출처): LaTeX 특수 문자(`\ % & $ # _ ^ ~`)를 막는다. 중괄호는 짝이 맞으면 그대로 두고(제목의 대문자 보호),
+ * 안 맞으면 글자 명령(`\textbraceleft{}`)으로 바꾼다. BibTeX 은 `\{` 도 짝으로 세므로 그렇게 막으면 항목이 깨진다.
+ */
 function bibValue(s: string): string {
-  return s.replace(/[{}]/g, '');
+  const keep = balancedBraces(s);
+  let out = '';
+  for (const ch of s) {
+    if (ch === '{' || ch === '}') {
+      out += keep ? ch : ch === '{' ? '\\textbraceleft{}' : '\\textbraceright{}';
+    } else {
+      out += LATEX_ESCAPES.get(ch) ?? ch;
+    }
+  }
+  return out;
+}
+
+/** BibTeX 의 url 값: `\url` 이 글자 그대로 받으므로 주석(`%`)과 매개변수(`#`)만 막는다. 중괄호는 `%7B`, `%7D` 로 바꾼다. */
+function bibUrl(s: string): string {
+  return s
+    .replace(/\{/g, '%7B')
+    .replace(/\}/g, '%7D')
+    .replace(/[%#]/g, (c) => `\\${c}`);
 }
 
 /** 기록에 BibTeX 가 없으면(링크만, 분석 전) 아는 칸으로 `@misc` 를 만든다. */
@@ -46,17 +129,29 @@ export function fallbackEntry(ref: ReferenceRow): string {
     fields.push(`  howpublished = {${bibValue(ref.venue)}}`);
   }
   if (ref.url !== null && ref.url !== '') {
-    fields.push(`  url = {${bibValue(ref.url)}}`);
+    fields.push(`  url = {${bibUrl(ref.url)}}`);
   }
   return `@misc{${ref.key},\n${fields.join(',\n')}\n}`;
 }
 
-/** 프로젝트의 참고 문헌 전부로 bib 파일 내용을 만든다(키 순서). */
+/**
+ * 참고 문헌 하나의 BibTeX 항목: 기록의 BibTeX 에 인용 키를 맞추고 첫 항목만 남긴 것, 없거나 꼴이 아니거나 괄호가 닫히지
+ * 않으면 `@misc`. 기록할 때의 검사(`saveAnalysis`)는 그대로 두어 도구 호출의 거절을 늘리지 않는다.
+ */
+export function bibEntry(ref: ReferenceRow): string {
+  const keyed = ref.bibtex === null ? null : withCitationKey(ref.bibtex, ref.key);
+  return (keyed === null ? null : firstEntry(keyed)) ?? fallbackEntry(ref);
+}
+
+/** 항목들만(키 순서, 빈 줄로 잇는다). 화면의 「.bib 내려받기」가 그대로 준다. 참고 문헌이 없으면 빈 글. */
+export function renderBibEntries(refs: readonly ReferenceRow[]): string {
+  const entries = [...refs].sort((a, b) => a.key.localeCompare(b.key)).map(bibEntry);
+  return entries.length === 0 ? '' : `${entries.join('\n\n')}\n`;
+}
+
+/** 프로젝트의 참고 문헌 전부로 폴더의 bib 파일 내용을 만든다(서버 표식 + 항목들). */
 export function renderBib(refs: readonly ReferenceRow[]): string {
-  const entries = [...refs]
-    .sort((a, b) => a.key.localeCompare(b.key))
-    .map((r) => (r.bibtex !== null ? (withCitationKey(r.bibtex, r.key) ?? fallbackEntry(r)) : fallbackEntry(r)));
-  return `${BIB_MARK}\n\n${entries.join('\n\n')}\n`;
+  return `${BIB_MARK}\n\n${renderBibEntries(refs)}`;
 }
 
 const section = (title: string, body: string | null | undefined) =>

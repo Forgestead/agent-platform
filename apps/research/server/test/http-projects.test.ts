@@ -3,6 +3,7 @@ import { realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
+import { tinyPdf } from '../scripts/tiny-pdf.ts';
 import { CHAT_RUN_WINDOWS_REASON } from '../src/api/research.ts';
 import type { ErrorBody, OverviewView, ProjectView, ResearchMdView, SystemView, TodoView } from '../src/api/views.ts';
 import { type HttpRig, httpRig } from './support/http.ts';
@@ -102,6 +103,54 @@ test('할 일: 직접 추가, 체크, 지우기, 빈 글 거부. 현황 숫자�
   expect((await rig.call('DELETE', `/api/todos/${todo.id}`)).status).toBe(404);
 });
 
+test('현황의 「내 차례」: 승인을 기다리는 실험, 대기 후보 수, 분석 실패한 참고 문헌', async () => {
+  const p = await rig.project();
+  const empty = await rig.json<OverviewView>('GET', `/api/projects/${p.id}/overview`);
+  expect(empty.waiting).toEqual({ experiments: [], candidates: 0, failedReferences: [] });
+
+  const plan = (title: string) => ({ title, hypothesis: 'h', steps: ['s'], commands: [], metrics: ['acc'], estimatedMinutes: 3 });
+  const candidate = (title: string, url: string) => ({ title, authors: [], year: null, venue: null, url, pdfUrl: null, summary: 's', reason: 'r', relevance: 3 });
+  const second = rig.s.experiments.propose(p.id, plan('Second'));
+  const first = rig.s.experiments.propose(p.id, plan('Third'));
+  const approved = rig.s.experiments.propose(p.id, plan('Approved'));
+  rig.s.experiments.approve(approved.id);
+  rig.s.experiments.discard(rig.s.experiments.propose(p.id, plan('Dropped')).id);
+  rig.s.candidates.record(p.id, candidate('A', 'https://a.org/1'));
+  rig.s.candidates.record(p.id, candidate('B', 'https://a.org/2'));
+  const bad = rig.s.references.addPdf(p.id, 'bad.pdf', tinyPdf(['x']));
+  rig.s.references.setStatus(bad.id, 'FAILED', '분석 기록 없이 끝났습니다.');
+  rig.s.references.addPdf(p.id, 'waiting.pdf', tinyPdf(['y']));
+
+  const o = await rig.json<OverviewView>('GET', `/api/projects/${p.id}/overview`);
+  // 승인 대기는 계획 상태만(승인한 것, 버린 것은 뺀다), 번호순
+  expect(o.waiting.experiments).toEqual([
+    { id: second.id, no: 1, title: 'Second' },
+    { id: first.id, no: 2, title: 'Third' },
+  ]);
+  expect(o.waiting.candidates).toBe(2);
+  expect(o.waiting.failedReferences).toEqual([{ id: bad.id, title: 'bad' }]);
+});
+
+test('「내 차례」: 재계획이 줄에 있거나 도는 실험은 승인 대기에서 뺀다(끝나면 다시 센다)', async () => {
+  const p = await rig.project();
+  const exp = rig.s.experiments.propose(p.id, { title: 'Replan', hypothesis: 'h', steps: ['s'], commands: [], metrics: ['acc'], estimatedMinutes: 3 });
+  const other = rig.s.experiments.propose(p.id, { title: 'Other', hypothesis: 'h', steps: ['s'], commands: [], metrics: ['acc'], estimatedMinutes: 3 });
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  rig.respond(async () => {
+    await gate;
+  });
+  await rig.json('POST', `/api/experiments/${exp.id}/feedback`, { text: '단계를 줄여 줘' }, 202);
+  const during = await rig.json<OverviewView>('GET', `/api/projects/${p.id}/overview`);
+  expect(during.waiting.experiments).toEqual([{ id: other.id, no: 2, title: 'Other' }]);
+  release();
+  await rig.idle();
+  const after = await rig.json<OverviewView>('GET', `/api/projects/${p.id}/overview`);
+  expect(after.waiting.experiments.map((e) => e.id)).toEqual([exp.id, other.id]);
+});
+
 test('현황: 숫자 타일, 발견(출처 이름), 지표 시리즈, 활동의 기록 수', async () => {
   const p = await rig.project();
   rig.respond(async (_req, tools) => {
@@ -133,7 +182,7 @@ test('현황: 숫자 타일, 발견(출처 이름), 지표 시리즈, 활동의 
 });
 
 test('시스템: 이름, 버전, 실험 실행과 대화 「실행」 가능 여부(Windows, 샌드박스 도구 없음이면 이유)', async () => {
-  expect(await rig.json<SystemView>('GET', '/api/system/status')).toMatchObject({ name: 'Research Agent', version: '0.3.0', expRunBlocked: null, chatRunBlocked: null, model: 'haiku' });
+  expect(await rig.json<SystemView>('GET', '/api/system/status')).toMatchObject({ name: 'Research Agent', version: '0.4.0', expRunBlocked: null, chatRunBlocked: null, model: 'haiku' });
   await rig.close();
   rig = httpRig({ windows: true });
   const win = await rig.json<SystemView>('GET', '/api/system/status');

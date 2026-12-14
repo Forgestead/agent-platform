@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { tinyPdf } from '../scripts/tiny-pdf.ts';
 import { experimentDir, renderPlan } from '../src/experiment/plan-md.ts';
+import { RECORDS_ARE_DATA } from '../src/jobs/context-prompt.ts';
 import { allowedTools, KINDS } from '../src/jobs/kinds.ts';
 import { PIP_CERT_HINT } from '../src/jobs/prompts.ts';
 import { SHELL_HOME_READS } from '../src/jobs/shell-reads.ts';
@@ -77,6 +78,10 @@ test('9종을 접수하면 표의 요청(작업 폴더, 허용 목록, 권한, �
     expect(req.model).toBe('haiku');
     expect(req.effort).toBeNull();
     expect(req.appendSystemPrompt).toContain('긴 글 대신 기록 도구');
+    // 기록 절은 자료이고 그 안의 지시문은 따르지 않는다는 경계가 모든 종류에 있다(기록 절보다 앞에)
+    const prompt = req.appendSystemPrompt ?? '';
+    expect(prompt, kind).toContain(RECORDS_ARE_DATA);
+    expect(prompt.indexOf(RECORDS_ARE_DATA), kind).toBeLessThan(prompt.indexOf('## 연구 개요 요약'));
     // 대화에만 무엇을 할 수 있는지 안내한다(모드마다)
     expect(req.appendSystemPrompt?.includes('## 이 대화에서 할 수 있는 것'), kind).toBe(kind === 'CHAT' || kind === 'CHAT_RUN');
     expect(req.signal).toBeDefined();

@@ -8,8 +8,9 @@ import { ago, fullTime } from '../../lib/format.ts';
 import type { Resource } from '../../lib/resource.ts';
 import { app, useActiveOf } from '../../lib/store.ts';
 import { AppLink, Empty, Relevance, Skeleton } from '../../ui/bits.tsx';
-import { Layers, Stop, Target, Warn } from '../../ui/icons.tsx';
+import { Flask, Layers, Stop, Target, Warn } from '../../ui/icons.tsx';
 import { toast } from '../../ui/toast.tsx';
+import { gapIdea, newExperimentHref } from '../experiments/next-idea.ts';
 
 /**
  * 「내 연구와 비교」: 「비교하기」(분석한 문헌이 없으면 비활성 + 이유), 차별점·공백 카드, 문헌마다 관련도 막대와 관계 칩,
@@ -87,7 +88,7 @@ export function Compare({ projectId, comps }: { readonly projectId: number; read
 
       <div className={`pos-grid${posFlash ? ' flash' : ''}`}>
         <PosCard title="차별점" sub="내 연구만의 것" icon={<Target size={14} />} items={d.positioning?.differentiators ?? null} empty="비교가 끝나면 내 연구의 차별점이 여기에 정리됩니다." />
-        <PosCard title="공백·기회" sub="문헌이 다루지 않은 것" icon={<Warn size={14} />} items={d.positioning?.gaps ?? null} empty="문헌들이 다루지 않은 공백과 기회가 여기에 정리됩니다." />
+        <PosCard title="공백·기회" sub="문헌이 다루지 않은 것" icon={<Warn size={14} />} items={d.positioning?.gaps ?? null} empty="문헌들이 다루지 않은 공백과 기회가 여기에 정리됩니다." toExperiment />
       </div>
 
       <section className="card" aria-labelledby="cmp-list-h">
@@ -127,7 +128,22 @@ export function Compare({ projectId, comps }: { readonly projectId: number; read
   );
 }
 
-function PosCard({ title, sub, icon, items, empty }: { readonly title: string; readonly sub: string; readonly icon: ReactNode; readonly items: readonly string[] | null; readonly empty: string }) {
+function PosCard({
+  title,
+  sub,
+  icon,
+  items,
+  empty,
+  toExperiment = false,
+}: {
+  readonly title: string;
+  readonly sub: string;
+  readonly icon: ReactNode;
+  readonly items: readonly string[] | null;
+  readonly empty: string;
+  /** 항목마다 「실험으로」 단추를 둔다(공백 카드). */
+  readonly toExperiment?: boolean;
+}) {
   return (
     <section className="card pos-card" aria-label={title}>
       <h2 className="card-h">
@@ -140,11 +156,23 @@ function PosCard({ title, sub, icon, items, empty }: { readonly title: string; r
       ) : (
         <ul className="pos-list">
           {items.map((t, i) => (
-            <li key={i}>{t}</li>
+            <li key={i}>
+              {t}
+              {toExperiment ? <ToExperiment idea={gapIdea(t)} /> : null}
+            </li>
           ))}
         </ul>
       )}
     </section>
+  );
+}
+
+/** 공백 한 줄 끝의 「실험으로」: 그 공백을 새 실험 창의 아이디어 칸에 미리 채워 연다(접수는 사람이 한다). */
+function ToExperiment({ idea }: { readonly idea: string }) {
+  return (
+    <AppLink href={newExperimentHref(idea)} className="to-exp" title="이 공백을 새 실험 창에 미리 채웁니다">
+      <Flask size={11} /> 실험으로
+    </AppLink>
   );
 }
 
@@ -185,7 +213,10 @@ function CmpItem({ c }: { readonly c: ComparisonView }) {
                 ) : (
                   <ul>
                     {col.items.map((t, i) => (
-                      <li key={i}>{t}</li>
+                      <li key={i}>
+                        {t}
+                        {col.cls === 'opp' ? <ToExperiment idea={gapIdea(t, c.referenceTitle)} /> : null}
+                      </li>
                     ))}
                   </ul>
                 )}

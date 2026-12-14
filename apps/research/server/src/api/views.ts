@@ -143,6 +143,15 @@ export interface OverviewView {
     readonly experimentsActive: number;
     readonly findings: number;
   };
+  /** 「내 차례」: 사람이 해야 다음으로 넘어가는 것. 현황 맨 위 띠가 있는 것만 보인다. */
+  readonly waiting: {
+    /** 승인을 기다리는 실험(계획 상태), 번호순. */
+    readonly experiments: readonly { readonly id: number; readonly no: number; readonly title: string }[];
+    /** 추가하거나 무시하기를 기다리는 검색 후보 수. */
+    readonly candidates: number;
+    /** 분석이 실패한 참고 문헌(다시 분석하거나 지운다). */
+    readonly failedReferences: readonly { readonly id: number; readonly title: string }[];
+  };
   readonly findings: readonly FindingView[];
   readonly todos: readonly TodoView[];
   readonly metrics: MetricSeries;
@@ -159,6 +168,8 @@ export interface ReferenceView {
   readonly venue: string | null;
   readonly url: string | null;
   readonly analysis: PaperAnalysis | null;
+  /** 이 문헌의 BibTeX 항목 하나(인용 키는 `key`). 분석 전이나 링크만이면 아는 칸으로 만든 `@misc`. */
+  readonly bibtex: string;
   readonly status: ReferenceStatus;
   readonly addedBy: AddedBy;
   readonly note: string | null;

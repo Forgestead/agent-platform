@@ -180,3 +180,46 @@ test('검색: 키워드 검사, 후보 기록(같은 주소는 하나로), 무�
   // 링크만 참고 문헌은 분석할 수 없다
   expect((await rig.call('POST', `/api/references/${link.reference.id}/analyze`)).status).toBe(400);
 });
+
+test('bib 내려받기: 기록의 BibTeX 를 키 순서로 첨부 파일로 주고, 참고 문헌마다 항목 하나를 싣는다', async () => {
+  const p = await rig.project();
+  const empty = await rig.call('GET', `/api/projects/${p.id}/bib`);
+  expect(empty.status).toBe(200);
+  expect(await empty.text()).toBe('');
+  const zeta = rig.s.references.addLinkOnly(p.id, { title: 'Zeta {Paper}', authors: ['Kim, A.'], year: 2020, url: 'https://x.org/z' }, 'link');
+  const alpha = rig.s.references.addPdf(p.id, 'alpha.pdf', tinyPdf(['a']));
+  rig.s.references.saveAnalysis(p.id, analysis(alpha.id));
+
+  const res = await rig.call('GET', `/api/projects/${p.id}/bib`);
+  expect(res.status).toBe(200);
+  expect(res.headers.get('content-type')).toBe('application/x-bibtex; charset=utf-8');
+  // 프로젝트 이름 「시험 연구」
+  expect(res.headers.get('content-disposition')).toBe(`attachment; filename="references.bib"; filename*=UTF-8''%EC%8B%9C%ED%97%98%20%EC%97%B0%EA%B5%AC.bib`);
+  expect(res.headers.get('cache-control')).toBe('no-store');
+  expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+  const text = await res.text();
+  expect(text.startsWith('@inproceedings{alpha,')).toBe(true);
+  expect(text.indexOf('@inproceedings{alpha,')).toBeLessThan(text.indexOf(`@misc{${zeta.key},`));
+  expect(text.endsWith('}\n')).toBe(true);
+
+  const refs = await rig.json<ReferenceView[]>('GET', `/api/projects/${p.id}/references`);
+  const byId = (id: number) => refs.find((r) => r.id === id)!;
+  expect(byId(alpha.id).bibtex).toBe('@inproceedings{alpha, title={Attention Is All You Need}, year={2017}}');
+  expect(byId(zeta.id).bibtex).toContain(`@misc{${zeta.key},\n  title = {Zeta {Paper}}`);
+  // 내려받은 파일은 항목들을 빈 줄로 이은 것과 같다
+  expect(text).toBe(`${byId(alpha.id).bibtex}\n\n${byId(zeta.id).bibtex}\n`);
+  expect((await rig.call('GET', '/api/projects/9999/bib')).status).toBe(404);
+});
+
+test('bib 내려받기의 파일 이름: ASCII 는 references.bib 그대로, filename* 에 프로젝트 이름(못 쓰는 글자는 _)', async () => {
+  const p = await rig.project("ViT 연구/1차: \"작은\" 데이터 (v2)*");
+  const res = await rig.call('GET', `/api/projects/${p.id}/bib`);
+  expect(res.headers.get('content-disposition')).toBe(
+    `attachment; filename="references.bib"; filename*=UTF-8''ViT%20%EC%97%B0%EA%B5%AC_1%EC%B0%A8_%20_%EC%9E%91%EC%9D%80_%20%EB%8D%B0%EC%9D%B4%ED%84%B0%20%28v2%29_.bib`,
+  );
+  // 다 떼고 남는 것이 없으면 references
+  const dots = await rig.project(' ... ');
+  expect((await rig.call('GET', `/api/projects/${dots.id}/bib`)).headers.get('content-disposition')).toBe(
+    `attachment; filename="references.bib"; filename*=UTF-8''references.bib`,
+  );
+});

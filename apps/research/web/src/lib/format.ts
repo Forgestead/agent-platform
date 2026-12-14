@@ -105,7 +105,10 @@ export function fileSize(bytes: number): string {
   return `${v >= 100 ? Math.round(v) : v.toFixed(1)} ${units[i]}`;
 }
 
-/** 지표 값: 큰 수는 천 단위 쉼표, 작은 수는 유효 숫자 4자리 안팎(끝의 0 은 뺀다). */
+/**
+ * 지표 값: 큰 수는 천 단위 쉼표, 작은 수는 유효 숫자 4자리 안팎(끝의 0 은 뺀다). 1e-3 보다 작은 값(학습률, 작은 손실)은
+ * 소수 4자리로 자르면 0 이 되므로 유효 숫자 3자리로 적는다(1e-6 보다 작으면 `1e-7` 꼴).
+ */
 export function metricValue(v: number): string {
   if (!Number.isFinite(v)) {
     return String(v);
@@ -116,6 +119,9 @@ export function metricValue(v: number): string {
   }
   if (Number.isInteger(v)) {
     return String(v);
+  }
+  if (abs < 0.001) {
+    return String(Number(v.toPrecision(3)));
   }
   const digits = abs >= 100 ? 1 : abs >= 10 ? 2 : abs >= 1 ? 3 : 4;
   return String(Number(v.toFixed(digits)));

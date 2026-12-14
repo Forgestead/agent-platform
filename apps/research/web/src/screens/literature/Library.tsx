@@ -8,7 +8,7 @@ import type { Resource } from '../../lib/resource.ts';
 import { setQuery } from '../../lib/router.ts';
 import { app } from '../../lib/store.ts';
 import { clampStyle, Empty, ReferenceBadge, Skeleton } from '../../ui/bits.tsx';
-import { Book, ChevronRight, Folder, Upload } from '../../ui/icons.tsx';
+import { Book, ChevronRight, Download, Folder, Upload } from '../../ui/icons.tsx';
 import { toast } from '../../ui/toast.tsx';
 import { RefDetail } from './RefDetail.tsx';
 import { droppedFiles, useUploader } from './upload.ts';
@@ -18,6 +18,7 @@ type Sort = 'recent' | 'year' | 'title';
 /**
  * 「서재」 표: 논문마다 한 줄(제목·연도·방법·데이터·주요 결과·한계·분석 상태). 줄을 펼치면 노트와 PDF 열기·다시 분석·지우기.
  * PDF 는 끌어 놓거나 골라서 올린다(여러 개면 한 파일씩). `references/` 에 직접 넣은 것은 「폴더 훑기」로 등록한다.
+ * 「.bib 내려받기」는 참고 문헌 전부의 BibTeX 를 파일 하나로 받는다(원고에 붙일 때).
  */
 export function Library({
   projectId,
@@ -142,6 +143,11 @@ export function Library({
         </button>
         <span className="hint">PDF 를 이 칸에 끌어 놓아도 됩니다.</span>
         <span className="sp" />
+        {list.length > 0 ? (
+          <a className="btn sm" href={api.bibUrl(projectId)} download title={`참고 문헌 ${list.length}편의 BibTeX 를 <프로젝트 이름>.bib 파일로 받습니다`}>
+            <Download size={14} /> .bib 내려받기
+          </a>
+        ) : null}
         {list.length > 1 ? (
           <>
             <label className="sr-only" htmlFor={`lib-sort-${projectId}`}>

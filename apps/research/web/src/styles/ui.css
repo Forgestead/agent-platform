@@ -198,6 +198,10 @@ details.fold > .fold-body { margin-top: 8px; }
          box-shadow: 0 12px 30px -10px rgba(0,0,0,.6); animation: up .2s ease-out; max-width: 420px; display: flex; gap: 10px; align-items: flex-start; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
 .toast.ok { border-left-color: var(--ok); } .toast.err { border-left-color: var(--err); } .toast.warn { border-left-color: var(--warn); } .toast.info { border-left-color: var(--info); }
 .toast .tx { flex: 1; min-width: 0; }
+/* 누르면 그 화면으로 가는 알림(끝난 작업) */
+.toast .tx-go { border: 0; background: none; padding: 0; text-align: left; color: inherit; font: inherit; line-height: inherit; white-space: inherit; display: flex; flex-direction: column; gap: 2px; border-radius: 6px; }
+.toast .tx-go:hover > span:first-child { text-decoration: underline; }
+.toast .tx-more { display: inline-flex; align-items: center; gap: 2px; font-size: 11.5px; font-weight: 650; color: var(--accent); }
 .toast .icon-btn { width: 22px; height: 22px; border: 0; background: transparent; margin: -1px -4px 0 0; }
 .toast.out { transition: opacity .3s, transform .3s; opacity: 0; transform: translateY(6px); }
 @keyframes up { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }

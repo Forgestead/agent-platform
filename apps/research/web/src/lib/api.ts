@@ -151,6 +151,9 @@ export const api = {
     remove: (id: number) => call<{ ok: boolean }>('DELETE', `/api/references/${id}`),
   },
 
+  /** 참고 문헌 전부의 BibTeX 내려받기 주소(첨부 파일 `references.bib`). */
+  bibUrl: (projectId: number) => `/api/projects/${projectId}/bib`,
+
   comparisons: (projectId: number, signal?: AbortSignal) => get<ComparisonsView>(`/api/projects/${projectId}/comparisons`, signal),
 
   candidates: {
