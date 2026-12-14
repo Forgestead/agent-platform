@@ -34,3 +34,7 @@ test('셸 읽기 경로: 비밀 자리와 같거나, 그 안이거나, 그것을
 test('allowRead 는 프로젝트 폴더, 도구 자리, 프로젝트 설정의 셸 읽기 경로 차례(겹치면 한 번)', () => {
   expect(sandboxAllowRead('/no/such/study', ['~/datasets', '~/.pyenv'])).toEqual(['/no/such/study', ...SHELL_HOME_READS, '~/datasets']);
 });
+
+test('allowRead: 비밀 자리 목록이 늘기 전에 저장된 셸 읽기 경로라도 비밀 자리와 겹치면 열지 않는다', () => {
+  expect(sandboxAllowRead('/no/such/study', ['~/.forgestead', '~/datasets', '~/.forgestead/run', '~/.SSH'])).toEqual(['/no/such/study', ...SHELL_HOME_READS, '~/datasets']);
+});

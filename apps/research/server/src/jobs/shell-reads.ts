@@ -102,9 +102,12 @@ export const SHELL_HOME_READS: readonly string[] = [
  * 그 실행의 `allowRead`: 프로젝트 폴더, {@link SHELL_HOME_READS}, 프로젝트 설정의 셸 읽기 경로. 프로젝트 폴더는 등록한
  * 경로와 실제 경로를 둘 다 넣는다 — 등록한 경로에 심볼릭 링크가 끼어 있으면(예: `~/research -> /Volumes/data/research`)
  * 셸이 보는 실제 경로가 달라, 한쪽만 열면 다른 쪽으로 읽을 때 막힌다.
+ * 셸 읽기 경로 가운데 비밀 자리와 겹치는 것은 넣지 않는다. 비밀 자리 목록이 늘기 전에 저장된 값(예: `~/.forgestead`)이
+ * 남아 있을 수 있어서다(저장할 때의 검사는 {@link cleanShellReadPaths}).
  */
 export function sandboxAllowRead(root: string, extra: readonly string[] = []): string[] {
-  return [...new Set([...projectRoots(root), ...SHELL_HOME_READS, ...extra])];
+  const reads = extra.filter((p) => !SHELL_SECRET_PATHS.some((s) => overlaps(p, s)));
+  return [...new Set([...projectRoots(root), ...SHELL_HOME_READS, ...reads])];
 }
 
 /** 등록한 경로와(다르면) 실제 경로. 폴더가 없어 실제 경로를 못 구하면 등록한 경로만. 샌드박스 쓰기 금지도 쓴다. */
