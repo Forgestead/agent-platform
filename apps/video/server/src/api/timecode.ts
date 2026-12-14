@@ -25,15 +25,21 @@ export function timecode(sec: number): string {
 
 /**
  * 차례로 이어지는 항목(구성, 장면)의 구간. 0초에서 시작해 앞 항목의 끝이 다음 항목의 시작이다.
- * 0.1초 단위 정수로 더해 누적 합에 부동소수 찌꺼기(`0.30000000000000004`)가 남지 않는다.
+ * 원래 초를 그대로 더하고, 반올림은 적을 때(`timecode`)만 한다. 항목마다 0.1초로 먼저 반올림하면 7.25초 장면 40개의
+ * 마지막 끝이 4:52 가 되어 합계 4:50 과 어긋났다. 밀리초 정수로 더해 부동소수 찌꺼기(`0.30000000000000004`)도 없다.
  */
 export function spans(items: readonly { readonly seconds: number }[]): Span[] {
-  let tenths = 0;
+  let ms = 0;
   return items.map((item) => {
-    const start = tenths / 10;
-    tenths += Number.isFinite(item.seconds) ? Math.max(0, Math.round(item.seconds * 10)) : 0;
-    return { start, end: tenths / 10 };
+    const start = ms / 1000;
+    ms += millis(item.seconds);
+    return { start, end: ms / 1000 };
   });
+}
+
+/** 초 -> 밀리초 정수(음수와 숫자가 아닌 값은 0). 초를 여럿 더할 때 이 값으로 더한다. */
+export function millis(sec: number): number {
+  return Number.isFinite(sec) ? Math.max(0, Math.round(sec * 1000)) : 0;
 }
 
 /** 구간을 `0:25~0:40` 꼴로. */

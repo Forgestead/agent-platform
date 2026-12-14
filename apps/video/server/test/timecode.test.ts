@@ -31,6 +31,17 @@ describe('타임코드', () => {
     expect(spans([])).toEqual([]);
   });
 
+  test('구간은 원래 초를 그대로 더하고, 반올림은 적을 때만 한다(마지막 끝이 합계와 같다)', () => {
+    // 7.25초 장면 40개: 장면마다 0.1초로 먼저 반올림해 더하면 7.3 x 40 = 4:52 가 되어 합계 4:50 과 어긋났다
+    const list = spans(Array.from({ length: 40 }, () => ({ seconds: 7.25 })));
+    expect(list[39]!.end).toBe(290);
+    expect(timecode(list[39]!.end)).toBe('4:50');
+    expect(list[1]).toEqual({ start: 7.25, end: 14.5 });
+    expect(timeRange(list[1]!)).toBe('0:07.3~0:14.5');
+    // 0.01초 자리도 찌꺼기 없이 이어진다
+    expect(spans([{ seconds: 0.01 }, { seconds: 0.02 }, { seconds: 0.07 }]).map((s) => s.end)).toEqual([0.01, 0.03, 0.1]);
+  });
+
   test('구간은 「시작~끝」으로 적는다', () => {
     const [, second, third] = spans([{ seconds: 25 }, { seconds: 15 }, { seconds: 3600 }]);
     expect(timeRange(second!)).toBe('0:25~0:40');

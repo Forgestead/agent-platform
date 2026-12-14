@@ -77,6 +77,13 @@ describe('장면 초 합과 대본', () => {
     expect(fit.sections[0]).toMatchObject({ sceneSec: 0.7, diffSec: 0, off: false });
   });
 
+  test('구성별 합도 원래 초를 더한 뒤에 반올림한다(7.25초 x 40 = 290초)', () => {
+    const list = Array.from({ length: 40 }, () => ['a', 7.25] as const);
+    const fit = scenesFit(scenes(...list, ['b', 0.25], ['b', 0.25]), script(section('a', 290), section('b', 0.5)));
+    expect(fit.sections[0]).toMatchObject({ sceneSec: 290, diffSec: 0, off: false });
+    expect(fit.sections[1]).toMatchObject({ sceneSec: 0.5, diffSec: 0, off: false });
+  });
+
   test('장면이 하나도 없는 구성은 장면 합 0 으로 주의다', () => {
     const fit = scenesFit(scenes(['a', 15]), script(section('a', 15), section('b', 45)));
     expect(fit.sections[1]).toMatchObject({ id: 'b', scenes: 0, sceneSec: 0, diffSec: -45, off: true });

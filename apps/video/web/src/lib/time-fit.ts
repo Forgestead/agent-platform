@@ -1,4 +1,5 @@
 import type { ScenesData, ScriptData, ScriptSection } from '@api/stage-data.ts';
+import { millis } from '@api/timecode.ts';
 
 /**
  * 시간 맞춤 표시의 계산(화면만, 기록은 그대로). 서버는 대본의 넘침만 본다 — 여기서는 모자란 쪽과 장면 합을 본다.
@@ -52,29 +53,30 @@ export interface ScenesFit {
 /** 장면 초 합을 대본과 견준다: 구성별, 전체. */
 export function scenesFit(scenes: ScenesData, script: ScriptData): ScenesFit {
   const known = new Set(script.sections.map((s) => s.id));
-  const sums = new Map<string, { seconds: number; scenes: number }>();
-  let looseTenths = 0;
+  const sums = new Map<string, { ms: number; scenes: number }>();
+  // 밀리초 정수로 더하고 반올림은 마지막에 한 번(장면마다 먼저 반올림하면 7.25초 x 40 이 292초가 된다)
+  let looseMs = 0;
   let looseCount = 0;
   for (const scene of scenes.scenes) {
-    const tenths = Math.round(scene.seconds * 10);
+    const ms = millis(scene.seconds);
     if (scene.sectionId === null || !known.has(scene.sectionId)) {
-      looseTenths += tenths;
+      looseMs += ms;
       looseCount++;
       continue;
     }
-    const sum = sums.get(scene.sectionId) ?? { seconds: 0, scenes: 0 };
-    sums.set(scene.sectionId, { seconds: sum.seconds + tenths, scenes: sum.scenes + 1 });
+    const sum = sums.get(scene.sectionId) ?? { ms: 0, scenes: 0 };
+    sums.set(scene.sectionId, { ms: sum.ms + ms, scenes: sum.scenes + 1 });
   }
   const sections =
     sums.size === 0
       ? []
       : script.sections.map((s) => {
-          const sum = sums.get(s.id) ?? { seconds: 0, scenes: 0 };
-          return { id: s.id, name: s.name, scenes: sum.scenes, ...compare(sum.seconds / 10, s.seconds) };
+          const sum = sums.get(s.id) ?? { ms: 0, scenes: 0 };
+          return { id: s.id, name: s.name, scenes: sum.scenes, ...compare(round1(sum.ms / 1000), s.seconds) };
         });
   return {
     sections,
-    unassigned: { scenes: looseCount, seconds: looseTenths / 10 },
+    unassigned: { scenes: looseCount, seconds: round1(looseMs / 1000) },
     total: compare(scenes.totalSec, script.totalSec),
   };
 }
