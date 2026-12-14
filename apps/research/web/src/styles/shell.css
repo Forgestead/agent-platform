@@ -96,10 +96,11 @@ a.psitem.go { cursor: pointer; }
 .psgo { flex: none; display: inline-flex; color: var(--muted); }
 a.psitem.go:hover .psgo, a.psitem.go:focus .psgo { color: var(--accent); }
 .psretry { align-self: flex-start; margin: 2px 5px 4px; }
-/* 좁은 화면(휴대폰): 메뉴를 상단바 아래에 화면 폭으로 연다 */
+/* 좁은 화면(휴대폰): 전환 메뉴와 프로젝트 고르기 메뉴를 상단바 아래에 화면 폭으로 연다(단추 왼쪽 끝에 붙여 열면
+   메뉴가 화면 오른쪽 밖으로 나가 가로 스크롤이 생겼다) */
 @media (max-width: 600px) {
-  .pswitch { position: static; }
-  .pswitch-pop { left: 10px; right: 10px; top: 100%; width: auto; max-width: none; }
+  .pswitch, .picker-wrap { position: static; }
+  .pswitch-pop, .pmenu { left: 10px; right: 10px; top: 100%; width: auto; max-width: none; }
 }
 
 /* 좁은 화면: 덜어 낼 것부터 */
