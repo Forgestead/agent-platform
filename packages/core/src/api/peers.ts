@@ -27,6 +27,11 @@ export interface PlatformIdentity {
   readonly id: PlatformId;
   readonly name: string;
   readonly version: string;
+  /**
+   * 확인 호출이 nonce 를 주었고 이 인스턴스가 알림 파일을 썼을 때만 있다. 알림 토큰으로 만든 HMAC-SHA256(16진수 64자)이다.
+   * 묻는 쪽이 알림 파일의 토큰으로 맞춰 본다(`platform/peer-proof.ts`). 0.1.3 에서 더했다.
+   */
+  readonly proof?: string;
 }
 
 /** 전환 메뉴의 한 줄. 표의 모든 플랫폼이 한 줄씩 나온다. */

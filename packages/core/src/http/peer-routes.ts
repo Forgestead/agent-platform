@@ -2,6 +2,8 @@
  * 「떠 있는 플랫폼 찾기」의 라우트 둘. 제품이 자기 Hono 앱에 한 줄로 단다.
  *
  * - `GET /api/platforms/self`: 자기 소개(id, 이름, 버전). 다른 플랫폼의 서버가 확인하려고 부른다.
+ *   `?nonce=<16진수 32자>` 가 오면 자기가 쓴 알림의 토큰으로 만든 증명(`proof`)을 더한다. 틀린 꼴의 nonce 는 400 이다.
+ *   nonce 가 없으면(0.1.2 가 묻는 호출) 예전 모양 그대로 답한다.
  *   꺼 둔 인스턴스(`opts.enabled` 가 false)에는 달지 않는다(404). 데모나 e2e 인스턴스가 남은 알림의 포트에 떠서
  *   진짜 제품으로 보이지 않게 하려는 것이다.
  * - `GET /api/platforms`: 표의 모든 플랫폼의 상태와 찾기가 켜졌는지(`discovery`). 화면의 전환 메뉴가 부른다.
@@ -15,7 +17,8 @@ import type { Env, Hono } from 'hono';
 
 import { PLATFORMS, PLATFORMS_PATH, PLATFORM_SELF_PATH, type PlatformIdentity, type PlatformStatus, type PlatformsResponse } from '../api/peers.ts';
 import { pidAlive, readAnnouncement } from '../platform/peer-file.ts';
-import { type PeerOptions, type PlatformSelf, listPlatforms, platformIdentity } from '../platform/peers.ts';
+import { NONCE_PARAM, isNonce } from '../platform/peer-proof.ts';
+import { type PeerOptions, type PlatformSelf, listPlatforms, platformIdentity, selfIdentity } from '../platform/peers.ts';
 
 /** 목록 응답을 두는 시간 */
 export const PLATFORMS_CACHE_MS = 2000;
@@ -62,7 +65,16 @@ export function peerRoutes<E extends Env>(app: Hono<E>, d: PeerRoutesDeps): void
   if (d.opts.enabled) {
     app.get(PLATFORM_SELF_PATH, (c) => {
       c.header('Cache-Control', 'no-store');
-      return c.json(identity);
+      const nonces = c.req.queries(NONCE_PARAM);
+      if (nonces === undefined) {
+        // 0.1.2 가 묻는 호출: 예전 모양 그대로
+        return c.json(identity);
+      }
+      const nonce = nonces.length === 1 ? nonces[0] : undefined;
+      if (!isNonce(nonce)) {
+        return c.text('nonce 는 16진수 소문자 32자 하나여야 합니다.', 400);
+      }
+      return c.json(selfIdentity(d.self, d.opts, nonce));
     });
   }
 
@@ -74,7 +86,8 @@ export function peerRoutes<E extends Env>(app: Hono<E>, d: PeerRoutesDeps): void
 }
 
 /**
- * 다른 제품들의 알림 상태를 글 하나로 잰다: 알림이 없으면 `<id>:-`, 있으면 pid, 포트, 토큰, pid 가 살아 있는지.
+ * 다른 제품들의 알림 상태를 글 하나로 잰다: 알림이 없으면 `<id>:-`, 있으면 pid, 포트, 토큰, 증명 표시, pid 가 살아 있는지.
+ * 토큰이 든 이 글은 비교에만 쓰고 응답이나 로그에 내지 않는다.
  * 둔 목록을 만들 때의 값과 다르면(파일이 사라짐, 바뀜, 새로 생김, pid 가 죽음) 둔 목록을 쓰지 않는다.
  * 찾기가 꺼졌으면 읽지 않는다(목록도 파일을 보지 않는다).
  */
@@ -85,7 +98,7 @@ function announcementMarks(self: PlatformSelf, opts: PeerOptions): string {
   return PLATFORMS.filter((p) => p.id !== self.id)
     .map((p) => {
       const a = readAnnouncement(p.id, opts.runDir);
-      return a === null ? `${p.id}:-` : `${p.id}:${a.pid}:${a.port}:${a.token ?? '-'}:${pidAlive(a.pid) ? 1 : 0}`;
+      return a === null ? `${p.id}:-` : `${p.id}:${a.pid}:${a.port}:${a.token ?? '-'}:${a.proof ? 'p' : '-'}:${pidAlive(a.pid) ? 1 : 0}`;
     })
     .join(' ');
 }

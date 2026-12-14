@@ -3,9 +3,14 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { Hono } from 'hono';
+
 import { PLATFORM_SELF_PATH, type PlatformId, type PlatformStatus } from '../src/api/peers.ts';
-import { type Handler, listen } from '../src/http/listen.ts';
-import { type PeerGet, type PeerOptions, type PlatformSelf, announcePlatform, listPlatforms, platformIdentity } from '../src/platform/peers.ts';
+import { type Listener, listen } from '../src/http/listen.ts';
+import { peerRoutes } from '../src/http/peer-routes.ts';
+import { proofOf } from '../src/platform/peer-proof.ts';
+import { type PeerGet, type PeerOptions, type PlatformSelf, announcePlatform, listPlatforms } from '../src/platform/peers.ts';
+import { nonceOf } from './support/fake-peer.ts';
 
 // 실제 `~/.forgestead` 는 건드리지 않는다. 시험마다 임시 폴더 아래의 새 폴더를 쓴다.
 const root = mkdtempSync(join(tmpdir(), 'agent-core-peers-list-'));
@@ -31,24 +36,34 @@ function plant(opts: PeerOptions, id: PlatformId, port: number | string, extra: 
   writeFileSync(join(opts.runDir, `${id}.json`), JSON.stringify(body), 'utf8');
 }
 
-/** 부른 주소를 적어 두는 가짜 확인 호출. 답은 `Response` 로 적는다. */
-function recording(answer: (url: string) => Response | Promise<Response>): { readonly get: PeerGet; readonly calls: string[] } {
+/**
+ * 부른 주소를 적어 두는 가짜 확인 호출. 답은 `Response` 로 적는다(받는 `url` 에는 질의가 붙어 있다).
+ * `calls` 에는 질의를 뺀 주소를, `paths` 에는 질의까지 든 경로를 적는다.
+ */
+function recording(answer: (url: string) => Response | Promise<Response>): { readonly get: PeerGet; readonly calls: string[]; readonly paths: string[] } {
   const calls: string[] = [];
+  const paths: string[] = [];
   return {
     calls,
+    paths,
     get: async (port, path) => {
       const url = `http://127.0.0.1:${port}${path}`;
-      calls.push(url);
+      calls.push(url.split('?')[0]!);
+      paths.push(path);
       const res = await answer(url);
       return { status: res.status, body: await res.text() };
     },
   };
 }
 
-/** 자기 소개에 답하는 진짜 서버. */
-function identityServer(self: Pick<PlatformSelf, 'id' | 'version'>): Handler {
-  return (req) =>
-    new URL(req.url).pathname === PLATFORM_SELF_PATH ? Response.json(platformIdentity({ ...self, port: 1 })) : new Response(null, { status: 404 });
+/** 진짜 제품처럼 띄운다: 빈 포트를 잡고 core 의 라우트를 단다(알리기는 부르는 쪽이 한다). */
+function productServer(id: PlatformId, version: string, opts: PeerOptions): { readonly listener: Listener; readonly self: PlatformSelf } {
+  const listener = listen(0);
+  const self: PlatformSelf = { id, version, port: listener.port };
+  const app = new Hono();
+  peerRoutes(app, { self, opts, cacheMs: 0 });
+  listener.serve((req) => app.fetch(req));
+  return { listener, self };
 }
 
 const DOWN = { current: false, running: false, url: null, port: null, version: null };
@@ -77,8 +92,8 @@ describe('떠 있는 플랫폼 찾기', () => {
 
   test('떠 있는 다른 제품은 주소와 버전이 나온다(진짜 서버, 알림 파일은 그 제품이 쓴 것)', async () => {
     const opts = options();
-    const research = listen(0, identityServer({ id: 'research', version: '0.3.0' }));
-    const handle = announcePlatform({ id: 'research', version: '0.3.0', port: research.port }, opts);
+    const { listener: research, self } = productServer('research', '0.3.0', opts);
+    const handle = announcePlatform(self, opts);
     try {
       expect(await handle.written).toBe(true);
       const list = await listPlatforms(DEV, opts);
@@ -333,5 +348,69 @@ describe('꺼 두기', () => {
       ['video', false, false, null, null],
     ]);
     expect(fake.calls).toEqual([]);
+  });
+});
+
+describe('확인 호출의 증명(pid 를 다시 쓴 프로그램의 행세 막기)', () => {
+  const TOKEN = '0123456789abcdef0123456789abcdef';
+
+  /** 0.1.3 꼴의 알림: 증명 표시와 토큰이 있다. */
+  function plantProven(opts: PeerOptions, extra: Record<string, unknown> = {}): void {
+    plant(opts, 'research', 18780, { token: TOKEN, proof: 'hmac-sha256', ...extra });
+  }
+
+  test('확인 호출마다 새 nonce 를 질의로 붙인다', async () => {
+    const fake = recording(() => Response.json({ id: 'research' }));
+    const opts = options({ get: fake.get });
+    plant(opts, 'research', 18780);
+    await listPlatforms(DEV, opts);
+    await listPlatforms(DEV, opts);
+    const nonces = fake.paths.map((path) => /^\/api\/platforms\/self\?nonce=([0-9a-f]{32})$/.exec(path)?.[1]);
+    expect(nonces).toHaveLength(2);
+    expect(nonces).not.toContain(undefined);
+    expect(nonces[0]).not.toBe(nonces[1]);
+  });
+
+  test('증명 표시가 있는 알림: 알림의 토큰으로 만든 맞는 증명이 오면 떠 있다', async () => {
+    const fake = recording((url) => Response.json({ id: 'research', version: '0.3.0', proof: proofOf(TOKEN, 'research', 18780, nonceOf(url)!) }));
+    const opts = options({ get: fake.get });
+    plantProven(opts);
+    expect((await listPlatforms(DEV, opts))[1]).toMatchObject({ running: true, port: 18780, version: '0.3.0' });
+  });
+
+  test.each([
+    ['증명 없음(0.1.2 제품이나 아무 프로그램)', (): unknown => undefined],
+    ['아무 값', (): unknown => 'f'.repeat(64)],
+    ['다른 토큰으로 만든 것', (nonce: string): unknown => proofOf('f'.repeat(32), 'research', 18780, nonce)],
+    ['다른 포트의 것(옮겨 온 답)', (nonce: string): unknown => proofOf(TOKEN, 'research', 18781, nonce)],
+    ['다른 제품의 것', (nonce: string): unknown => proofOf(TOKEN, 'video', 18780, nonce)],
+    ['다른 nonce 의 것(지난 답)', (): unknown => proofOf(TOKEN, 'research', 18780, '0'.repeat(32))],
+    ['대문자', (nonce: string): unknown => proofOf(TOKEN, 'research', 18780, nonce).toUpperCase()],
+    ['글이 아님', (): unknown => 42],
+  ])('증명 표시가 있는 알림: 같은 id 로 답해도 증명이 %s 이면 떠 있지 않다', async (_name, proof) => {
+    const fake = recording((url) => Response.json({ id: 'research', version: '1', proof: proof(nonceOf(url) ?? '0'.repeat(32)) }));
+    const opts = options({ get: fake.get });
+    plantProven(opts);
+    expect((await listPlatforms(DEV, opts))[1]).toEqual(RESEARCH_DOWN);
+    expect(fake.calls).toEqual(['http://127.0.0.1:18780/api/platforms/self']);
+  });
+
+  test('증명 표시가 있는데 토큰이 없거나 꼴이 틀리면 부르지 않고 떠 있지 않다', async () => {
+    for (const token of [undefined, null, 'ABCDEF', TOKEN.toUpperCase()]) {
+      const fake = recording(() => Response.json({ id: 'research', version: '1' }));
+      const opts = options({ get: fake.get });
+      plantProven(opts, { token });
+      expect((await listPlatforms(DEV, opts))[1]).toEqual(RESEARCH_DOWN);
+      expect(fake.calls).toEqual([]);
+    }
+  });
+
+  test('0.1.2 가 쓴 알림(증명 표시 없음)은 예전처럼 id 만 맞으면 떠 있다(섞인 판에서 옛 제품이 꺼짐으로 보이지 않게, 검증 없음)', async () => {
+    for (const proof of [undefined, 'f'.repeat(64), 42]) {
+      const fake = recording(() => Response.json({ id: 'research', version: '0.2.0', proof }));
+      const opts = options({ get: fake.get });
+      plant(opts, 'research', 18780, { token: TOKEN });
+      expect((await listPlatforms(DEV, opts))[1]).toMatchObject({ running: true, version: '0.2.0' });
+    }
   });
 });
