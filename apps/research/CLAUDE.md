@@ -8,8 +8,9 @@ Research Agent 는 연구 폴더 하나를 프로젝트로 등록해, Claude 가
 
 - `server/`: Bun, Hono, SQLite(drizzle). 포트 8780. 홈은 서버를 띄운 폴더(`process.cwd()`)다.
 - `web/`: React, Vite. `bun run build` 결과는 `server/static/app/` 에 놓이고 커밋하지 않는다.
-- 화면은 응답 타입을 `@api/*` 로 `server/src/api/` 에서 가져온다. `server/src/api/` 의 파일은 같은 폴더의 파일만
-  가져온다. 그래야 화면 타입 검사가 서버 의존 없이 돈다.
+- 화면은 응답 타입을 `@api/*` 로 `server/src/api/` 에서 가져온다. `server/src/api/` 의 파일은 같은 폴더의 파일과
+  core `api/` 의 응답 파일만 가져온다. 그래야 화면 타입 검사가 서버 의존 없이 돈다(`server/test/api-contract.test.ts`).
+- 상단바의 「플랫폼 전환」 메뉴는 dev, video 와 같은 모양과 동작이다. 상세: `.claude/rules/platform-switcher.md`
 
 ## 확인 명령
 
@@ -125,6 +126,8 @@ cd web && bun run typecheck && bun run test && bun run build
 - 공용 준비 코드는 `server/test/support/jobs.ts`(`jobRig`), `server/test/support/http.ts`(`httpRig`)다.
 - `fakeRunner` 는 도구가 오류일 때만 `TOOL_RESULT` 를 낸다. 성공한 Bash 결과가 필요한 시험은 이벤트를 직접 넣는다.
 - HTTP 시험의 Host 헤더는 `127.0.0.1:8780` 이다. 다른 Host 는 core `checkAccess` 가 403 으로 막는다.
+- 앱을 띄우는 시험, 스크립트, 화면 확인 인스턴스는 `FORGESTEAD_PEERS=off` 나 임시 `FORGESTEAD_RUN_DIR` 로 띄운다.
+  기본 알림 폴더 `~/.forgestead/run/` 은 사용자의 것이다. `httpRig` 는 기본으로 끈다.
 
 ## 함정
 
