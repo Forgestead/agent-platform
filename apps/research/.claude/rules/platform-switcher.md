@@ -57,7 +57,10 @@ paths:
 ## 시험과 화면 확인
 
 - `web/test/platform-switch.test.ts`: `switchView`, `switchHref`, `isLocalPage`, `pageAddress`, `isPlatformsResponse`.
-- `server/test/peers.test.ts`: 설정 키, 라우트, 실제 기동의 알림 쓰기와 SIGTERM 때 지우기, 끈 인스턴스.
+- `server/test/peers.test.ts`: 설정 키, 라우트, 끈 인스턴스, 실제 기동의 알림 쓰기와 지우기.
+  - 지우기는 SIGTERM, SIGHUP, 처리되지 않은 예외(`exit` 처리기만 지우는 길) 셋을 본다.
+  - 예외는 `test/support/throw-later.ts` 를 `--preload` 로 불러 트리거 파일로 던진다. `bun test` 가 띄운 자식은
+    SIGUSR1, SIGUSR2 처리기가 돌지 않아 신호로 부르지 않는다.
 - 떠 있는 제품을 화면에서 볼 때는 임시 `FORGESTEAD_RUN_DIR` 로 research 를 띄우고 가짜 제품을 함께 띄운다.
   - 가짜 제품은 그 폴더에 `dev.json` 을 쓰고 `GET /api/platforms/self` 에 `{ id: 'dev' }` 로 답하는 작은 서버다.
   - 알림의 pid 는 살아 있는 것이어야 한다. 죽은 pid 의 알림은 꺼짐으로 보인다.

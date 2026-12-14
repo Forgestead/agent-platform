@@ -133,11 +133,13 @@ describe('플랫폼 라우트', () => {
  * 셸의 앱 설정은 빼고 임시 홈과 임시 알림 폴더로 띄운다. Claude 는 부르지 않는다(작업을 접수하지 않는다).
  */
 describe('기동과 종료의 알림 파일', () => {
-  function spawnApp(home: string, port: number, extra: Record<string, string>) {
+  /** main.ts 를 자식으로 띄운다. `preload` 는 `bun run --preload` 로 함께 불러올 파일이다. */
+  function spawnApp(home: string, port: number, extra: Record<string, string>, preload?: string) {
     const shell = Object.fromEntries(Object.entries(cleanEnv()).filter(([k]) => !/^(ACCESS_|CLAUDE_|RESEARCH_AGENT_|FORGESTEAD_)/i.test(k)));
     mkdirSync(join(home, 'user'), { recursive: true });
     const env = { ...shell, HOME: join(home, 'user'), USERPROFILE: join(home, 'user'), RESEARCH_AGENT_PORT: String(port), ...extra };
-    return Bun.spawn([process.execPath, '--no-env-file', 'run', join(import.meta.dir, '../src/main.ts')], { cwd: home, env, stdout: 'ignore', stderr: 'ignore' });
+    const pre = preload === undefined ? [] : ['--preload', preload];
+    return Bun.spawn([process.execPath, '--no-env-file', 'run', ...pre, join(import.meta.dir, '../src/main.ts')], { cwd: home, env, stdout: 'ignore', stderr: 'ignore' });
   }
 
   async function freePort(): Promise<number> {
@@ -206,6 +208,25 @@ describe('기동과 종료의 알림 파일', () => {
       await waitAnnounced(file, home);
       app.kill('SIGHUP');
       expect(await app.exited).toBe(0);
+      expect(existsSync(file)).toBe(false);
+    } finally {
+      app.kill();
+      await app.exited;
+    }
+  }, 60_000);
+
+  // 처리되지 않은 예외는 정리 단계 없이 process.exit(1) 로 끝난다. 그때 지우는 것은 process.on('exit') 처리기 하나다
+  test('처리되지 않은 예외로 끝나도(종료 코드 1) exit 처리기가 research.json 을 지운다', async () => {
+    const home = join(root, 'crash-home');
+    const dir = runDir();
+    const trigger = join(root, 'crash-now');
+    const app = spawnApp(home, await freePort(), { FORGESTEAD_RUN_DIR: dir, RA_TEST_THROW_FILE: trigger }, join(import.meta.dir, 'support/throw-later.ts'));
+    const file = join(dir, 'research.json');
+    try {
+      await waitAnnounced(file, home);
+      writeFileSync(trigger, '');
+      expect(await app.exited).toBe(1);
+      expect(logOf(home)).toContain('처리되지 않은 예외로 끝냅니다');
       expect(existsSync(file)).toBe(false);
     } finally {
       app.kill();
