@@ -82,8 +82,8 @@ function main(): void {
   };
   process.on('SIGINT', () => void shutdown(0));
   process.on('SIGTERM', () => void shutdown(0));
-  // 터미널 창을 닫으면 SIGHUP 이 온다. 처리기가 없으면 정리 없이 끝나 플랫폼 알림(research.json)이 남는다
-  process.on('SIGHUP', () => void shutdown(0));
+  // SIGHUP 처리기는 달지 않는다. 달면 nohup 이 맡겨 둔 무시 설정을 덮어써, nohup 으로 띄운 서버가 터미널을 닫을 때 꺼진다.
+  // 터미널을 닫아 끝나면 알림(research.json)이 남지만, 다른 제품은 죽은 pid 로 꺼짐 처리하고 다음 기동이 덮어쓴다
 
   const logFile = fileLogPath();
   log.info(`${APP_NAME} ${config.version}: http://127.0.0.1:${listener.port}/ (홈: ${home}${logFile === null ? '' : `, 로그: ${logFile}`})`);

@@ -129,17 +129,25 @@ describe('플랫폼 라우트', () => {
 });
 
 /**
- * 실제 기동(main.ts): 요청을 받기 시작한 뒤 알림 파일을 쓰고, 끝낼 때(SIGTERM, SIGHUP) 지운다.
+ * 실제 기동(main.ts): 요청을 받기 시작한 뒤 알림 파일을 쓰고, 끝낼 때(SIGTERM) 지운다. SIGHUP 에는 처리기를 달지 않는다.
  * 셸의 앱 설정은 빼고 임시 홈과 임시 알림 폴더로 띄운다. Claude 는 부르지 않는다(작업을 접수하지 않는다).
  */
 describe('기동과 종료의 알림 파일', () => {
-  /** main.ts 를 자식으로 띄운다. `preload` 는 `bun run --preload` 로 함께 불러올 파일이다. */
-  function spawnApp(home: string, port: number, extra: Record<string, string>, preload?: string) {
+  /**
+   * main.ts 를 자식으로 띄운다. `preload` 는 `bun run --preload` 로 함께 불러올 파일이다.
+   * `wrap` 은 앞에 붙일 명령이다(`['nohup']`: SIGHUP 을 무시하게 해 두고 exec 하므로 pid 는 그대로다).
+   */
+  function spawnApp(home: string, port: number, extra: Record<string, string>, preload?: string, wrap: readonly string[] = []) {
     const shell = Object.fromEntries(Object.entries(cleanEnv()).filter(([k]) => !/^(ACCESS_|CLAUDE_|RESEARCH_AGENT_|FORGESTEAD_)/i.test(k)));
     mkdirSync(join(home, 'user'), { recursive: true });
     const env = { ...shell, HOME: join(home, 'user'), USERPROFILE: join(home, 'user'), RESEARCH_AGENT_PORT: String(port), ...extra };
     const pre = preload === undefined ? [] : ['--preload', preload];
-    return Bun.spawn([process.execPath, '--no-env-file', 'run', ...pre, join(import.meta.dir, '../src/main.ts')], { cwd: home, env, stdout: 'ignore', stderr: 'ignore' });
+    return Bun.spawn([...wrap, process.execPath, '--no-env-file', 'run', ...pre, join(import.meta.dir, '../src/main.ts')], {
+      cwd: home,
+      env,
+      stdout: 'ignore',
+      stderr: 'ignore',
+    });
   }
 
   async function freePort(): Promise<number> {
@@ -198,15 +206,24 @@ describe('기동과 종료의 알림 파일', () => {
     }
   }, 60_000);
 
-  // 터미널 창을 닫으면 SIGHUP 이 온다. 처리기가 없으면 정리 없이 끝나(종료 코드 129) 알림이 남는다. Windows 는 이 신호가 없다
-  test.skipIf(process.platform === 'win32')('SIGHUP 으로 끝나도 정상 종료(0)로 research.json 을 지운다', async () => {
+  // SIGHUP 처리기를 달지 않는다. 달면 nohup 이 맡겨 둔 무시 설정을 덮어써, nohup 으로 띄운 서버가 터미널을 닫을 때 꺼진다.
+  // nohup 으로 띄워 SIGHUP 을 보내도 살아 있고 알림도 그대로인지 본다. Windows 는 이 신호가 없다
+  test.skipIf(process.platform === 'win32')('nohup 으로 띄우면 SIGHUP 뒤에도 살아 있고 research.json 이 남는다', async () => {
     const home = join(root, 'hup-home');
     const dir = runDir();
-    const app = spawnApp(home, await freePort(), { FORGESTEAD_RUN_DIR: dir });
+    const port = await freePort();
+    const app = spawnApp(home, port, { FORGESTEAD_RUN_DIR: dir }, undefined, ['nohup']);
     const file = join(dir, 'research.json');
     try {
       await waitAnnounced(file, home);
       app.kill('SIGHUP');
+      // 처리기가 있으면 곧 정리하고 끝난다(0). 2초 안에 끝나지 않으면 무시된 것으로 본다
+      const ended = await Promise.race([app.exited, Bun.sleep(2_000).then(() => null)]);
+      expect(ended, `SIGHUP 뒤에 끝났습니다(종료 코드 ${ended})\n${logOf(home)}`).toBeNull();
+      expect(existsSync(file)).toBe(true);
+      expect((await fetch(`http://127.0.0.1:${port}/api/platforms/self`)).status).toBe(200);
+      // 끄는 길(SIGTERM)은 그대로 알림을 지운다
+      app.kill('SIGTERM');
       expect(await app.exited).toBe(0);
       expect(existsSync(file)).toBe(false);
     } finally {
