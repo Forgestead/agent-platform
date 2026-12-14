@@ -14,13 +14,29 @@ export interface Span {
  * 분은 앞에 0 을 채우지 않는다(`0:05`, `10:00`) — 유튜브 설명란의 챕터 표기와 같다.
  */
 export function timecode(sec: number): string {
+  const { hours, minutes, seconds } = parts(sec);
+  return hours > 0 ? `${hours}:${pad(minutes)}:${seconds}` : `${minutes}:${seconds}`;
+}
+
+/**
+ * 초 -> 늘 `h:mm:ss`(`0:00:53`, `0:03:58.5`). 장면표 CSV 의 시작과 끝 칸에 쓴다: 스프레드시트는 `a:b` 를 시:분으로
+ * 읽어 `0:53` 을 53분으로, 소수가 붙은 `0:26.5` 는 분:초로 읽어 한 열에 두 단위가 섞였다. 화면과 챕터는 `timecode`.
+ */
+export function clockTime(sec: number): string {
+  const { hours, minutes, seconds } = parts(sec);
+  return `${hours}:${pad(minutes)}:${seconds}`;
+}
+
+/** 0.1초로 반올림한 시, 분, 초 글(`05`, `12.5`). */
+function parts(sec: number): { readonly hours: number; readonly minutes: number; readonly seconds: string } {
   const tenths = Number.isFinite(sec) ? Math.max(0, Math.round(sec * 10)) : 0;
   const whole = Math.floor(tenths / 10);
   const frac = tenths % 10;
-  const hours = Math.floor(whole / 3600);
-  const minutes = Math.floor((whole % 3600) / 60);
-  const seconds = `${pad(whole % 60)}${frac === 0 ? '' : `.${frac}`}`;
-  return hours > 0 ? `${hours}:${pad(minutes)}:${seconds}` : `${minutes}:${seconds}`;
+  return {
+    hours: Math.floor(whole / 3600),
+    minutes: Math.floor((whole % 3600) / 60),
+    seconds: `${pad(whole % 60)}${frac === 0 ? '' : `.${frac}`}`,
+  };
 }
 
 /**

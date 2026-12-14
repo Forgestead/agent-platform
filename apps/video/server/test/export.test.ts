@@ -90,11 +90,11 @@ describe('CSV 칸', () => {
 });
 
 describe('장면표 CSV', () => {
-  test('BOM, 머리 줄, 장면마다 시작과 끝 타임코드, 구성 이름, 자료, CRLF', () => {
+  test('BOM, 머리 줄, 장면마다 시작과 끝(h:mm:ss 와 초), 구성 이름, 자료, CRLF', () => {
     const csv = scenesCsv(
       scenesOf(
         scene(1, 7.5, { shot: 'GRAPHIC', sectionId: 'intro', visual: '로고, 제목', note: '로고 2초' }),
-        scene(2, 7.5, { shot: 'SCREEN', sectionId: 'intro', sources: [{ assetId: 1, page: 2 }, { assetId: 9, page: null }] }),
+        scene(2, 45.5, { shot: 'SCREEN', sectionId: 'intro', sources: [{ assetId: 1, page: 2 }, { assetId: 9, page: null }] }),
         scene(3, 3600, { sectionId: 'gone', narration: '첫 줄\n"둘째" 줄' }),
       ),
       script,
@@ -104,11 +104,20 @@ describe('장면표 CSV', () => {
     expect(csv.endsWith('\r\n')).toBe(true);
     const rows = parseCsv(csv.slice(1));
     expect(rows).toEqual([
-      ['번호', '시작', '끝', '초', '종류', '구성', '화면', '내레이션', '자료', '메모'],
-      ['1', '0:00', '0:07.5', '7.5', '그래픽·자막', '도입', '로고, 제목', '말', '', '로고 2초'],
-      ['2', '0:07.5', '0:15', '7.5', '화면 녹화', '도입', '화면', '말', '기획서.pdf p.2, 자료 #9', ''],
+      ['번호', '시작', '끝', '시작(초)', '끝(초)', '초', '종류', '구성', '화면', '내레이션', '자료', '메모'],
+      ['1', '0:00:00', '0:00:07.5', '0', '7.5', '7.5', '그래픽·자막', '도입', '로고, 제목', '말', '', '로고 2초'],
+      ['2', '0:00:07.5', '0:00:53', '7.5', '53', '45.5', '화면 녹화', '도입', '화면', '말', '기획서.pdf p.2, 자료 #9', ''],
       // 대본에 없는 구성은 id 를 적는다
-      ['3', '0:15', '1:00:15', '3600', '촬영', 'gone', '화면', '첫 줄\n"둘째" 줄', '', ''],
+      ['3', '0:00:53', '1:00:53', '53', '3653', '3600', '촬영', 'gone', '화면', '첫 줄\n"둘째" 줄', '', ''],
+    ]);
+  });
+
+  test('시작과 끝 칸은 늘 시:분:초다(스프레드시트가 「0:53」을 53분으로 읽지 않게)', () => {
+    const rows = parseCsv(scenesCsv(scenesOf(scene(1, 238.5), scene(2, 7.25), scene(3, 7.25)), script, assets).slice(1));
+    expect(rows.slice(1).map((r) => [r[1], r[2], r[3], r[4]])).toEqual([
+      ['0:00:00', '0:03:58.5', '0', '238.5'],
+      ['0:03:58.5', '0:04:05.8', '238.5', '245.75'],
+      ['0:04:05.8', '0:04:13', '245.75', '253'],
     ]);
   });
 
@@ -121,17 +130,17 @@ describe('장면표 CSV', () => {
         [4, '발표.PPTX'],
       ]),
     );
-    expect(parseCsv(csv.slice(1))[1]![8]).toBe('발표.PPTX 슬라이드 3, 기획서.pdf p.1, 발표.PPTX');
+    expect(parseCsv(csv.slice(1))[1]![10]).toBe('발표.PPTX 슬라이드 3, 기획서.pdf p.1, 발표.PPTX');
   });
 
   test('글 칸의 수식은 막고, 대본이 없으면 구성 id 를 적는다', () => {
     const csv = scenesCsv(scenesOf(scene(1, 5, { visual: '=cmd|x', narration: '@a', note: '-메모', sectionId: 'intro' })), null, new Map());
     const [, row] = parseCsv(csv.slice(1));
-    expect(row).toEqual(['1', '0:00', '0:05', '5', '촬영', 'intro', "'=cmd|x", "'@a", '', "'-메모"]);
+    expect(row).toEqual(['1', '0:00:00', '0:00:05', '0', '5', '5', '촬영', 'intro', "'=cmd|x", "'@a", '', "'-메모"]);
   });
 
   test('장면이 없어도 머리 줄은 있다', () => {
-    expect(scenesCsv(scenesOf(), script, assets)).toBe(`${BOM}번호,시작,끝,초,종류,구성,화면,내레이션,자료,메모\r\n`);
+    expect(scenesCsv(scenesOf(), script, assets)).toBe(`${BOM}번호,시작,끝,시작(초),끝(초),초,종류,구성,화면,내레이션,자료,메모\r\n`);
   });
 });
 
@@ -241,8 +250,8 @@ describe('내보내기 API', () => {
     expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     const rows = parseCsv(new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes).slice(1));
     expect(rows.slice(1)).toEqual([
-      ['1', '0:00', '0:15', '15', '촬영', '도입', '화면', '말', 'a.pdf p.1', ''],
-      ['2', '0:15', '1:00', '45', '촬영', '본론', '화면', '말', '', "'=1+1"],
+      ['1', '0:00:00', '0:00:15', '0', '15', '15', '촬영', '도입', '화면', '말', 'a.pdf p.1', ''],
+      ['2', '0:00:15', '0:01:00', '15', '60', '45', '촬영', '본론', '화면', '말', '', "'=1+1"],
     ]);
 
     const txt = await c.get(`/api/projects/${projectId}/stages/script/versions/${s.id}/export?format=txt`);

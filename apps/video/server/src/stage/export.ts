@@ -9,7 +9,7 @@ import {
   type StageData,
   type StageName,
 } from '../api/stage-data.ts';
-import { spans, timecode } from '../api/timecode.ts';
+import { clockTime, spans } from '../api/timecode.ts';
 import { type AssetNames, refs, stageFileName, stageMarkdown } from './markdown.ts';
 
 /**
@@ -45,7 +45,7 @@ export interface ExportInput {
 /** 스프레드시트(Excel)가 UTF-8 로 읽게 하는 BOM. */
 const BOM = '\uFEFF';
 const CSV_EOL = '\r\n';
-const CSV_HEADER = ['번호', '시작', '끝', '초', '종류', '구성', '화면', '내레이션', '자료', '메모'] as const;
+const CSV_HEADER = ['번호', '시작', '끝', '시작(초)', '끝(초)', '초', '종류', '구성', '화면', '내레이션', '자료', '메모'] as const;
 
 /** 주소의 `format` 값을 읽는다. 모르는 값이면 400. */
 export function exportFormat(value: string | undefined): ExportFormat {
@@ -90,16 +90,19 @@ export function exportFile(format: ExportFormat, input: ExportInput): ExportFile
 }
 
 /**
- * 장면표 CSV: 장면마다 한 줄(번호, 시작, 끝, 초, 종류, 구성, 화면, 내레이션, 자료, 메모).
- * 시작과 끝은 장면 초를 차례로 더한 타임코드다. UTF-8 BOM 으로 시작하고 줄 끝은 CRLF 다(RFC 4180).
+ * 장면표 CSV: 장면마다 한 줄(번호, 시작, 끝, 시작(초), 끝(초), 초, 종류, 구성, 화면, 내레이션, 자료, 메모).
+ * 시작과 끝은 장면 초를 차례로 더한 시각이다. 글 칸은 늘 `h:mm:ss`(스프레드시트가 경과 시각으로 읽는다), 숫자 칸은
+ * 초 그대로(편집 도구로 옮길 때). UTF-8 BOM 으로 시작하고 줄 끝은 CRLF 다(RFC 4180).
  */
 export function scenesCsv(scenes: ScenesData, script: ScriptData | null, assets: AssetNames): string {
   const names = new Map((script?.sections ?? []).map((s) => [s.id, s.name]));
   const times = spans(scenes.scenes);
   const rows: (string | number)[][] = scenes.scenes.map((s, i) => [
     s.no,
-    timecode(times[i]!.start),
-    timecode(times[i]!.end),
+    clockTime(times[i]!.start),
+    clockTime(times[i]!.end),
+    times[i]!.start,
+    times[i]!.end,
     s.seconds,
     SHOT_LABELS[s.shot],
     s.sectionId === null ? '' : (names.get(s.sectionId) ?? s.sectionId),

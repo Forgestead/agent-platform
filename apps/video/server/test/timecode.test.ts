@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { spans, timeRange, timecode } from '../src/api/timecode.ts';
+import { clockTime, spans, timeRange, timecode } from '../src/api/timecode.ts';
 
 describe('타임코드', () => {
   test('1시간 아래는 m:ss, 1시간부터 h:mm:ss', () => {
@@ -46,6 +46,15 @@ describe('타임코드', () => {
     const [, second, third] = spans([{ seconds: 25 }, { seconds: 15 }, { seconds: 3600 }]);
     expect(timeRange(second!)).toBe('0:25~0:40');
     expect(timeRange(third!)).toBe('0:40~1:00:40');
+  });
+
+  test('시:분:초 꼴(장면표 CSV)은 1시간 아래도 시를 적는다', () => {
+    expect(clockTime(0)).toBe('0:00:00');
+    expect(clockTime(53)).toBe('0:00:53');
+    expect(clockTime(238.5)).toBe('0:03:58.5');
+    expect(clockTime(3653)).toBe('1:00:53');
+    expect(clockTime(36000.04)).toBe('10:00:00');
+    expect(clockTime(Number.NaN)).toBe('0:00:00');
   });
 
   test('숫자가 아닌 값은 0 으로 본다', () => {
