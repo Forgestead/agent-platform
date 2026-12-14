@@ -13,6 +13,7 @@ cd server && bun run test test/<파일>.test.ts     # 시험 파일 하나
 cd web && bun run typecheck && bun run test && bun run build   # 화면 앱(빌드 결과는 server/static/app)
 ```
 
+- 화면 앱을 확인하기 전 순서(서버 의존 설치가 먼저)는 `.claude/rules/web.md` 에 있다.
 - 시험은 `bun run test`(`bun test --no-env-file`)로 돌린다. 맨 `bun test` 는 Bun 이 `.env` 를 먼저 읽어 그 값이
   시험 프로세스 환경에 섞인다(core 함정과 같은 이유).
 
@@ -66,8 +67,7 @@ cd web && bun run typecheck && bun run test && bun run build   # 화면 앱(빌�
   프롬프트에도 실리므로 내보내기 모양을 바꾸려고 고치지 않는다. CSV 칸은 `csvCell` 로 수식 시작을 막는다(앞 공백 뒤의
   `= + - @` 와 전각, 탭, CR, LF).
 - 화면과 함께 쓰는 응답 타입은 `src/api/` 에 둔다. 이 폴더는 같은 폴더의 파일과 core `api/` 의 응답 파일만
-  가져온다(`web/` 이 경로 별칭 `@api` 로 직접 읽는다, `test/api-contract.test.ts`). core 파일을 다시 내보내므로
-  화면의 빌드, 타입 검사, 시험 전에 `server/` 에서 `bun install` 을 먼저 한다.
+  가져온다(`web/` 이 경로 별칭 `@api` 로 직접 읽는다, `test/api-contract.test.ts`).
 - 화면 주소는 `src/api/screens.ts` 한 곳에서 정한다. 서버(`src/http/app.ts`)와 화면 개발 서버(`web/vite.config.ts`)가
   함께 쓴다.
 - 위 막대 「플랫폼 전환」 메뉴는 dev, research 와 같은 모양과 동작이다. 상세: `.claude/rules/platform-switcher.md`
@@ -89,8 +89,7 @@ cd web && bun run typecheck && bun run test && bun run build   # 화면 앱(빌�
 - 시험은 메모리 DB, 임시 홈, core `fakeRunner` 로 서비스를 조립한다(`test/support/harness.ts`). 시험용 PDF, PPTX,
   이미지 바이트는 `test/support/fixtures.ts` 가 만든다. 시험에서 실제 Claude 를 부르지 않는다.
 - HTTP 시험은 `test/support/http.ts` 의 `client` 로 처리기를 직접 부른다(포트를 열지 않는다).
-- 앱을 띄우는 시험, 스크립트, 화면 확인 인스턴스는 다른 플랫폼 찾기를 끄거나 임시 알림 폴더로 띄운다. 기본 알림
-  폴더 `~/.forgestead/run` 은 사용자의 것이다(`FORGESTEAD_PEERS=off`, `FORGESTEAD_RUN_DIR`).
+- 앱을 띄우는 시험이나 스크립트를 만들 때 지킬 알림 폴더 규칙은 `.claude/rules/platform-switcher.md` 에 있다.
 - 새 기능은 실패하는 시험을 먼저 쓴다.
 
 ## 코드 작성

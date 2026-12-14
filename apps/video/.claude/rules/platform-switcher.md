@@ -34,6 +34,9 @@ description: >-
 
 ## 찾기를 끈 인스턴스
 
+앱을 띄우는 시험, 스크립트, 화면 확인 인스턴스는 찾기를 끄거나(`FORGESTEAD_PEERS=off`) 임시 알림 폴더
+(`FORGESTEAD_RUN_DIR`)로 띄운다. 기본 알림 폴더 `~/.forgestead/run` 은 사용자의 것이다. 지금 끈 곳은 아래와 같다.
+
 - 시험의 `harness` 는 기본으로 끈다. 켜는 시험은 0700 임시 폴더를 `peers.runDir` 로 준다.
 - `bun run demo` 는 `scripts/demo-peers.ts` 로 끈다. `FORGESTEAD_*` 는 보지 않는다.
   메뉴를 화면으로 확인할 때만 `VIDEO_AGENT_DEMO_RUN_DIR` 에 임시 폴더(절대 경로)를 준다.
@@ -44,7 +47,8 @@ description: >-
 
 ## 화면
 
-- `src/shell/PlatformSwitcher.tsx` 가 그린다. 줄의 모양은 `src/shell/platform-switch.ts` 의 `switchView` 가 정한다.
+- `web/src/shell/PlatformSwitcher.tsx` 가 그린다. 줄의 모양은 `web/src/shell/platform-switch.ts` 의 `switchView` 가
+  정한다.
   제품마다 다른 것은 `SELF_ID`(`video`) 하나다.
 - 목록은 메뉴를 열 때마다 한 번 부른다. 주기 조회는 없다. 서버가 응답을 2초 동안 둔다.
   - 열린 동안 창이 다시 보이거나(`visibilitychange`) 초점을 얻으면(`focus`) 한 번 다시 부른다. 0.5초 안의 둘은 하나다.

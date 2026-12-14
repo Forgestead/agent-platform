@@ -14,7 +14,9 @@ description: >-
 - 모양(`src/styles/ui.css`)은 dev-agent 화면에서 옮겨 적은 것이다. 다른 저장소의 파일을 가져오지 않는다.
   이 제품에만 있는 모양은 `src/styles/video.css` 에 둔다.
 - 서버 응답 타입은 `@api/types.ts`, `@api/stage-data.ts`, `@api/peers.ts` 에서 가져온다. 화면에서 같은 타입을 다시
-  정의하지 않는다. `@api/peers.ts` 는 core 파일을 다시 내보내므로 `server/` 의 `bun install` 이 먼저다.
+  정의하지 않는다.
+- 화면의 타입 검사, 시험, 빌드, 개발 서버 전에 `server/` 에서 `bun install` 을 먼저 한다.
+  `@api/peers.ts` 가 core 파일(`server/node_modules/@forgestead/agent-core/`)을 다시 내보내기 때문이다.
 - 위 막대에 부품을 더하면 360~1600px 를 1px 간격으로 훑어 `scrollWidth <= innerWidth` 와 프로젝트 이름 폭(한 줄
   위 막대에서 120px 이상)을 본다. 작업 줄 한가함, 바쁨, 멈춤, 80자 이름, 연결 끊김 칩, 보드 화면을 모두 본다.
   폭별 규칙은 `src/styles/video.css` 에 있다.
