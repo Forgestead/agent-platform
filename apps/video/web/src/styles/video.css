@@ -33,7 +33,8 @@
 .nav a .st.ok { background: var(--ok); opacity: 1; } .nav a .st.wait { background: var(--warn); opacity: 1; }
 .nav a .st.run { background: var(--run); opacity: 1; animation: blink 1.2s infinite; } .nav a .st.err { background: var(--err); opacity: 1; }
 .nav a.on .st { box-shadow: 0 0 0 2px var(--accent-ink); }
-.top .pname { font-weight: 700; font-size: 13.5px; max-width: 220px; min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+/* 한 줄 위 막대에서 이름은 120px 아래로 눌리지 않는다(넘치면 말줄임). 그 자리는 아래 폭별 규칙이 다른 부품을 빼서 만든다 */
+.top .pname { font-weight: 700; font-size: 13.5px; max-width: 220px; min-width: 120px; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
 /* 탭은 줄어들지 않고 글자가 줄바꿈되지 않는다(좁으면 「보/드」처럼 한 글자씩 꺾였다) — 줄어드는 것은 프로젝트 이름 */
 .nav { flex: none; }
 .nav a { flex: none; white-space: nowrap; }
@@ -53,7 +54,7 @@
 @media (max-width: 860px) {
   .brand .t { display: none; }
   .top { flex-wrap: wrap; row-gap: 8px; }
-  .top .pname { flex: 1 1 0; max-width: none; }
+  .top .pname { flex: 1 1 0; max-width: none; min-width: 0; }
   .nav { order: 5; flex: 1 0 100%; display: flex; }
   .nav a { flex: 1; justify-content: center; padding: 0 8px; }
 }
@@ -73,6 +74,16 @@
   .top { gap: 12px; }
   .nav a { padding: 0 11px; }
 }
+/* 프로젝트 화면(이름이 있는 위 막대)은 이름이 120px 를 지키게 부품을 더 일찍 뺀다. 기준은 작업 줄이 멈춰 단추 글이
+   가장 긴 때(「멈춤 13:07 까지 | 13 대기」)다. 잰 폭: 단축키 표시 약 230px, 버전 59px, 단추 글과 연결 글 약 115px,
+   「Video Agent」 96px. 빼기 전에는 1041px 에서 이름이 27px, 1101px 에서 28px, 1361px 에서 57px 로 눌렸다 */
+@media (max-width: 1440px) { .top:has(.pname) .nav a .k { display: none; } }
+@media (max-width: 1200px) { .top:has(.pname) .ver { display: none; } }
+@media (min-width: 861px) and (max-width: 1200px) {
+  .top:has(.pname) .live > span:last-child { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .top:has(.pname) .qbtn .ql { display: none; }
+}
+@media (min-width: 861px) and (max-width: 960px) { .top:has(.pname) .brand .t { display: none; } }
 
 /* ---------- 빈 화면 안내 ---------- */
 .empty { text-align: center; padding: 40px 20px; color: var(--text2); display: flex; flex-direction: column; align-items: center; gap: 12px; line-height: 1.7; }
