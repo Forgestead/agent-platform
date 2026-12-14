@@ -159,6 +159,23 @@ dialog.confirm.pdlg .fld .custom { align-items: center; justify-content: flex-st
 .rbar .fb { display: flex; gap: 8px; align-items: flex-end; }
 .rbar .fb textarea.in { min-height: 54px; }
 .rbar .why { font-size: 12px; color: var(--muted); }
+/* 작은 메뉴(검토 막대의 「문서」): 단추 아래로 펴진다. 모양은 dev 의 펼친 목록(.selpop)과 같은 값 */
+.menu { position: relative; display: inline-flex; }
+.menu .chev { margin-left: 0; }
+.menu-pop { position: absolute; top: calc(100% + 6px); z-index: 30; min-width: 230px; max-width: min(320px, calc(100vw - 24px)); padding: 5px; border-radius: 12px; border: 1px solid var(--line2);
+  background: var(--raised); color: var(--text); box-shadow: 0 14px 36px rgba(0,0,0,.32); display: flex; flex-direction: column; gap: 2px; animation: fade .12s ease-out; }
+.menu-pop.right { right: 0; } .menu-pop.left { left: 0; }
+.menu-item { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; padding: 7px 10px; border: 0; border-radius: 8px; background: none; color: var(--text);
+  font-size: 13px; font-weight: 600; text-align: left; text-decoration: none !important; }
+.menu-item:hover, .menu-item:focus-visible { background: color-mix(in srgb, var(--text) 7%, transparent); }
+.menu-item .hint { font-size: 11.5px; font-weight: 400; line-height: 1.4; word-break: break-all; }
+/* 단계 문서를 앱 안에서 보는 창: 확인 창(dialog.confirm)과 같은 꼴에 폭만 넓힌다 */
+dialog.confirm.docdlg { width: min(860px, calc(100vw - 32px)); max-height: calc(100vh - 32px); }
+dialog.confirm.docdlg[open] { display: flex; flex-direction: column; gap: 12px; }
+.docdlg .dochead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.docdlg .dochead .sp { flex: 1; }
+.docdlg pre { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg2); color: var(--text);
+  font-family: var(--mono); font-size: 12.5px; line-height: 1.65; white-space: pre-wrap; word-break: break-word; }
 .qlist { display: flex; flex-direction: column; gap: 10px; }
 .q { border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); background: var(--warnbg); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
 .q.done { border-color: var(--line); background: var(--surface2); }

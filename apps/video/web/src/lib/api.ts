@@ -66,6 +66,29 @@ async function upload(path: string, files: readonly File[]): Promise<UploadResul
 
 const stagePath = (projectId: number, stage: StageName) => `/api/projects/${projectId}/stages/${stage.toLowerCase()}`;
 
+/** 내보내기 형식: 장면표(csv, 장면만), 낭독 글(txt, 대본만), 단계 문서(md). */
+export type ExportFormat = 'csv' | 'txt' | 'md';
+
+/** 판 하나를 내보내는 주소(서버가 첨부로 내려 준다). */
+export function exportUrl(projectId: number, stage: StageName, versionId: number, format: ExportFormat): string {
+  return `${stagePath(projectId, stage)}/versions/${versionId}/export?format=${format}`;
+}
+
+/** 글 응답을 읽는다(내보내기를 화면에서 볼 때). 실패 응답은 JSON 의 이유 글로 던진다. */
+async function text(path: string): Promise<string> {
+  let res: Response;
+  try {
+    res = await fetch(path);
+  } catch {
+    throw new ApiError(0, '서버에 연결하지 못했습니다. Video Agent 가 켜져 있는지 보세요.');
+  }
+  if (!res.ok) {
+    const data = (await res.json().catch(() => null)) as { result?: unknown } | null;
+    throw new ApiError(res.status, typeof data?.result === 'string' ? data.result : `요청이 실패했습니다(${res.status}).`, data);
+  }
+  return res.text();
+}
+
 export const api = {
   status: () => call<SystemStatus>('GET', '/api/system/status'),
 
@@ -94,6 +117,8 @@ export const api = {
     call<{ versionId: number; next: JobView | null }>('POST', `${stagePath(id, stage)}/versions/${versionId}/approve`),
   feedback: (id: number, stage: StageName, versionId: number, text: string, comments: readonly FeedbackComment[]) =>
     call<JobView>('POST', `${stagePath(id, stage)}/versions/${versionId}/feedback`, { text, comments }),
+  /** 내보내는 글을 그대로 읽는다(단계 문서를 앱 안에서 볼 때). */
+  exportText: (id: number, stage: StageName, versionId: number, format: ExportFormat) => text(exportUrl(id, stage, versionId, format)),
   answer: (id: number, questionId: number, answer: string) =>
     call<QuestionView>('POST', `/api/projects/${id}/questions/${questionId}/answer`, { answer }),
 

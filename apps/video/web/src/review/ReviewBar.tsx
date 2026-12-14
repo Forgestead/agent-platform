@@ -3,11 +3,12 @@ import { type ItemKey, type OutputStatus, STAGE_LABELS, type StageName } from '@
 import type { StageView, VersionView } from '@api/types.ts';
 import { useState } from 'react';
 
-import { api, fileUrl } from '../lib/api.ts';
+import { api } from '../lib/api.ts';
 import { ago } from '../lib/format.ts';
 import { go } from '../lib/router.ts';
-import { Check, Doc } from '../ui/icons.tsx';
+import { Check } from '../ui/icons.tsx';
 import { toast, toastError } from '../ui/toast.tsx';
+import { DocMenu } from './DocMenu.tsx';
 import { drafts, feedbackDrafts, useDrafts, useFeedbackDraft } from './review-context.tsx';
 
 export const STATUS_VIEW: Readonly<Record<OutputStatus, { readonly cls: string; readonly label: string }>> = {
@@ -26,7 +27,7 @@ function removedLabel(key: ItemKey): string {
 }
 
 /**
- * 검토 막대(단계 화면 공통, 위에 붙어 있다): 판 고르기, 상태, 앞 판과 바뀐 항목 수, 단계 문서,
+ * 검토 막대(단계 화면 공통, 위에 붙어 있다): 판 고르기, 상태, 앞 판과 바뀐 항목 수, 「문서」 메뉴(보기와 내보내기),
  * 전체 피드백 글 + 항목 코멘트 수, 「피드백 보내기」(새 판), 「승인」(다음 단계 시작).
  */
 export function ReviewBar(props: {
@@ -101,9 +102,7 @@ export function ReviewBar(props: {
         </span>
         <span className="hint">{ago(version.createdAt)}</span>
         <span className="sp" />
-        <a className="btn sm" href={fileUrl(view.projectId, version.markdownPath)} target="_blank" rel="noreferrer" title={version.markdownPath}>
-          <Doc /> 문서
-        </a>
+        <DocMenu projectId={view.projectId} stage={stage} version={version} />
         {isCurrent && (
           <button
             className="btn primary"
