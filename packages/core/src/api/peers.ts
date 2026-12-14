@@ -54,6 +54,12 @@ export interface PlatformStatus {
 /** `GET /api/platforms` */
 export interface PlatformsResponse {
   readonly platforms: readonly PlatformStatus[];
+  /**
+   * 이 인스턴스가 다른 플랫폼을 찾는가(`FORGESTEAD_PEERS` 가 꺼짐이 아니다). false 면 다른 제품은 떠 있어도 늘 꺼짐으로 나온다.
+   * 화면은 이 값으로 「다른 플랫폼 찾기를 꺼 두었습니다」와 「다른 플랫폼이 꺼져 있습니다」를 구별한다.
+   * 0.1.3 에서 더했다. 0.1.2 서버의 응답에는 없으므로 `discovery === false` 일 때만 꺼진 것으로 본다.
+   */
+  readonly discovery: boolean;
 }
 
 /** 자기 소개 경로 */

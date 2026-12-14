@@ -4,7 +4,7 @@
  * - `GET /api/platforms/self`: 자기 소개(id, 이름, 버전). 다른 플랫폼의 서버가 확인하려고 부른다.
  *   꺼 둔 인스턴스(`opts.enabled` 가 false)에는 달지 않는다(404). 데모나 e2e 인스턴스가 남은 알림의 포트에 떠서
  *   진짜 제품으로 보이지 않게 하려는 것이다.
- * - `GET /api/platforms`: 표의 모든 플랫폼의 상태. 화면의 전환 메뉴가 부른다.
+ * - `GET /api/platforms`: 표의 모든 플랫폼의 상태와 찾기가 켜졌는지(`discovery`). 화면의 전환 메뉴가 부른다.
  *   진행 중인 조회는 함께 쓰고 결과를 잠깐 둔다. 화면이 초점마다 불러도, 다른 사이트가 이 GET 을 일으켜도
  *   답 없는 포트를 제한 시간까지 기다리는 일이 겹치지 않는다.
  *
@@ -60,7 +60,7 @@ export function peerRoutes<E extends Env>(app: Hono<E>, d: PeerRoutesDeps): void
   }
 
   app.get(PLATFORMS_PATH, async (c) => {
-    const body: PlatformsResponse = { platforms: await platforms() };
+    const body: PlatformsResponse = { platforms: await platforms(), discovery: d.opts.enabled };
     c.header('Cache-Control', 'no-store');
     return c.json(body);
   });

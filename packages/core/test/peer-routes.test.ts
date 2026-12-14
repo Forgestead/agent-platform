@@ -66,7 +66,7 @@ describe('플랫폼 라우트', () => {
     expect(await res.json()).toEqual({ id: 'video', name: 'Video Agent', version: '0.2.0' });
   });
 
-  test('GET /api/platforms 는 { platforms } 로 표의 셋을 준다', async () => {
+  test('GET /api/platforms 는 { platforms, discovery } 로 표의 셋과 찾기가 켜졌는지를 준다', async () => {
     const app = appOf({ id: 'video', version: '0.2.0', port: 18790 }, NONE);
     const res = await app.request('/api/platforms');
     expect(res.status).toBe(200);
@@ -77,6 +77,7 @@ describe('플랫폼 라우트', () => {
         { id: 'research', name: 'Research Agent', label: '연구', ...down },
         { id: 'video', name: 'Video Agent', label: '영상', current: true, running: true, url: 'http://127.0.0.1:18790/', port: 18790, version: '0.2.0' },
       ],
+      discovery: true,
     });
   });
 
@@ -103,15 +104,17 @@ describe('플랫폼 라우트', () => {
     expect(await (await app.request('/api/platforms/self')).json()).toEqual({ id: 'dev', name: 'Dev Agent', version: '3.8.0' });
   });
 
-  test('꺼 둔 인스턴스는 자기 소개에 답하지 않는다(404). 목록은 자기만 떠 있는 것으로 준다', async () => {
+  test('꺼 둔 인스턴스는 자기 소개에 답하지 않는다(404). 목록은 자기만 떠 있는 것으로 주고 discovery 는 false 다', async () => {
     const app = appOf({ id: 'research', version: '0.3.0', port: 18780 }, { ...NONE, enabled: false });
     expect((await app.request('/api/platforms/self')).status).toBe(404);
-    const { platforms } = (await (await app.request('/api/platforms')).json()) as PlatformsResponse;
+    const { platforms, discovery } = (await (await app.request('/api/platforms')).json()) as PlatformsResponse;
     expect(platforms.map((p) => [p.id, p.running])).toEqual([
       ['dev', false],
       ['research', true],
       ['video', false],
     ]);
+    // 화면은 이 값으로 「다른 플랫폼 찾기를 꺼 두었습니다」를 보인다(다른 제품이 꺼진 것과 구별한다)
+    expect(discovery).toBe(false);
   });
 });
 
