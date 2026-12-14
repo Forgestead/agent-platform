@@ -50,48 +50,6 @@
 .qbtn .qsep { display: inline-block; width: 1px; height: 12px; background: var(--line2); margin: 0 7px; vertical-align: -1px; }
 .qbtn.run { color: var(--run); border-color: color-mix(in srgb, var(--run) 40%, transparent); background: var(--runbg); }
 .qbtn.paused { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); background: var(--warnbg); }
-/* 플랫폼 전환(브랜드 옆 격자 단추와 작은 메뉴, shell/PlatformSwitcher.tsx). 줄: 상태 점, 이름과 라벨, 상태와 버전, 「지금」.
-   dev, research 의 메뉴와 같은 모양이다. 값을 바꾸면 세 제품을 함께 바꾼다 */
-.pswitch { position: relative; flex: none; margin-left: -8px; }
-#platformBtn.on { color: var(--text); background: var(--surface2); border-color: var(--line2); }
-.pswitch-pop { position: absolute; left: 0; top: 42px; width: 320px; max-width: calc(100vw - 24px); background: var(--surface); border: 1px solid var(--line2); border-radius: 14px;
-               box-shadow: 0 18px 44px -12px rgba(0,0,0,.55); z-index: 60; overflow: hidden; animation: pop .13s ease-out; }
-.pswitch-pop[hidden] { display: none; }
-.pswitch-pop .pshead { padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 13.5px; font-weight: 700; }
-.psnotes:empty { display: none; }
-.psnote { padding: 8px 14px; font-size: 12.5px; line-height: 1.5; border-bottom: 1px solid var(--line); }
-.psnote.warn { color: var(--warn); background: var(--warnbg); }
-/* 밝은 테마의 --err 는 --errbg 위에서 4.41:1 이라 본문색을 섞어 4.5:1 을 넘긴다(어두운 테마도 같은 식) */
-.psnote.err { color: color-mix(in srgb, var(--err) 75%, var(--text)); background: var(--errbg); }
-.psmenu { padding: 5px; display: flex; flex-direction: column; gap: 1px; }
-.psitem { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 9px; color: var(--text); text-decoration: none !important; cursor: default; }
-a.psitem.go { cursor: pointer; }
-.psitem:focus, a.psitem.go:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }
-/* 칠한 줄 바탕 위에서 --muted 는 4.1:1 이라 라벨과 상태 글을 --text2 로(평소 모양은 그대로) */
-.psitem:focus .psl, .psitem:focus .pss, a.psitem.go:hover .psl, a.psitem.go:hover .pss { color: var(--text2); }
-/* 평소에는 윤곽선이 보이지 않고 고대비(forced-colors)에서는 강제색 윤곽선으로 초점이 보인다(outline: none 이면 사라진다) */
-.psitem:focus { outline: 2px solid transparent; outline-offset: -2px; }
-.psitem:focus-visible { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent); }
-/* 고를 수 없는 줄(꺼짐, 확인 중, 이 PC 밖)은 점과 이름만 흐리게. 상태 글(「꺼짐 · 실행하면 …」)은 읽어야 하니 그대로 둔다 */
-.psitem[aria-disabled="true"]:not(.current) .psn, .psitem[aria-disabled="true"]:not(.current) .psdot { opacity: .5; }
-.psdot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--muted); }
-.psdot.on { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent); }
-.psdot.off { background: transparent; border: 1.5px solid var(--muted); }
-.psdot.wait { animation: blink 1.2s infinite; }
-.psb { min-width: 0; flex: 1; display: flex; flex-direction: column; }
-.psn { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.psn .psl { color: var(--muted); font-size: 12px; margin-left: 2px; }
-.pss { font-size: 11.5px; color: var(--muted); line-height: 1.45; }
-/* 「지금」: --accent 그대로는 꼬리표 바탕 위에서 4.1~4.3:1 이라 본문색을 섞는다 */
-.pstag { flex: none; font-size: 11px; font-weight: 700; color: color-mix(in srgb, var(--accent) 75%, var(--text)); background: color-mix(in srgb, var(--accent) 14%, transparent); border-radius: 999px; padding: 1px 8px; }
-.psgo { flex: none; display: inline-flex; color: var(--muted); }
-a.psitem.go:hover .psgo, a.psitem.go:focus .psgo { color: var(--accent); }
-.psretry { align-self: flex-start; margin: 2px 5px 4px; }
-/* 좁은 화면(휴대폰): 메뉴를 위 막대 아래에 화면 폭으로 연다 */
-@media (max-width: 600px) {
-  .pswitch { position: static; margin-left: -4px; }
-  .pswitch-pop { left: 10px; right: 10px; top: 100%; width: auto; max-width: none; }
-}
 /* 좁은 폭: 탭은 아래 줄 전체로 내리고(research 와 같다), 프로젝트 이름이 남은 폭을 쓰며 줄어든다 — 작업 줄 단추는 늘 보인다 */
 /* 브랜드 글(이름과 부제)을 뺄 때는 글 묶음째 뺀다. 빈 묶음이 남으면 로고 옆 간격(12px)이 그대로 자리를 먹는다 */
 @media (max-width: 860px) {
@@ -122,6 +80,13 @@ a.psitem.go:hover .psgo, a.psitem.go:focus .psgo { color: var(--accent); }
   .top { gap: 12px; }
   .nav a { padding: 0 11px; }
 }
+/* 페이지 세로 스크롤바(앱 10px)가 있으면 배치 폭이 10px 줄어 프로젝트 화면이 1041~1051px(멈춤, 대기 세 자리)에서 넘쳤다.
+   미디어 쿼리 폭은 스크롤바를 포함하므로 프로젝트 화면은 좁은 간격을 1080px 까지 둔다. 861px 의 1px 넘침은 탭 여백으로 */
+@media (min-width: 1041px) and (max-width: 1080px) {
+  .top:has(.pname) { gap: 12px; }
+  .top:has(.pname) .nav a { padding: 0 11px; }
+}
+@media (min-width: 861px) and (max-width: 880px) { .top:has(.pname) .nav a { padding: 0 9px; } }
 /* 프로젝트 화면(이름이 있는 위 막대)은 이름이 120px 를 지키게 부품을 더 일찍 뺀다. 기준은 작업 줄이 멈춰 단추 글이
    가장 긴 때(「멈춤 13:07 까지 | 13 대기」)다. 잰 폭: 단축키 표시 약 230px, 버전 59px, 단추 글과 연결 글 약 115px,
    「Video Agent」 96px. 빼기 전에는 1041px 에서 이름이 27px, 1101px 에서 28px, 1361px 에서 57px 로 눌렸다.
@@ -141,7 +106,8 @@ a.psitem.go:hover .psgo, a.psitem.go:focus .psgo { color: var(--accent); }
 .empty ol { text-align: left; margin: 4px 0 0; padding-left: 20px; font-size: 13px; color: var(--text2); }
 
 /* ---------- ① 프로젝트 보드 ---------- */
-.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
+/* 칸 최소 330px 는 본문 폭을 넘지 않게(360px 창에 세로 스크롤바 10px 가 있으면 본문이 302px 라 카드가 4px 넘쳤다) */
+.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 14px; }
 .pcard { display: flex; flex-direction: column; gap: 12px; cursor: pointer; transition: border-color .12s, transform .08s; color: inherit; text-decoration: none !important; }
 .pcard:hover { border-color: var(--line2); }
 .pcard .ph { display: flex; align-items: center; gap: 8px; }

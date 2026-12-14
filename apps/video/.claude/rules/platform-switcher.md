@@ -8,6 +8,7 @@ paths:
   - "server/test/peers.test.ts"
   - "web/src/shell/PlatformSwitcher.tsx"
   - "web/src/shell/platform-switch.ts"
+  - "web/src/styles/platform-switch.css"
   - "web/test/platform-switch.test.ts"
 name: platform-switcher
 description: >-
@@ -66,7 +67,7 @@ description: >-
 - 같은 포트 번호로 SSH 포워딩한 화면은 가려내지 못한다. 브라우저는 같은 PC 인지 물어볼 길이 없다.
 - 비활성 줄은 `aria-disabled="true"` 이고 초점은 받는다. 흐리게는 점과 이름에만 걸고 상태 글은 그대로 둔다.
 - 줄의 초점은 `outline: none` 대신 투명 윤곽선을 둔다. 고대비(forced-colors)에서 윤곽선이 보인다.
-- 600px 이하에서는 메뉴가 위 막대 아래에 화면 폭으로 열린다.
+- 모양은 `web/src/styles/platform-switch.css` 에 있다. 600px 이하에서는 메뉴가 위 막대 아래에 화면 폭으로 열린다.
 
 ## 시험과 화면 확인
 

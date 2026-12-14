@@ -17,9 +17,12 @@ description: >-
   정의하지 않는다.
 - 화면의 타입 검사, 시험, 빌드, 개발 서버 전에 `server/` 에서 `bun install` 을 먼저 한다.
   `@api/peers.ts` 가 core 파일(`server/node_modules/@forgestead/agent-core/`)을 다시 내보내기 때문이다.
-- 위 막대에 부품을 더하면 360~1600px 를 1px 간격으로 훑어 `scrollWidth <= innerWidth` 와 프로젝트 이름 폭(한 줄
-  위 막대에서 120px 이상)을 본다. 작업 줄 한가함, 바쁨, 멈춤, 80자 이름, 연결 끊김 칩, 보드 화면을 모두 본다.
-  폭별 규칙은 `src/styles/video.css` 에 있다.
+- 위 막대에 부품을 더하면 360~1600px 를 1px 간격으로 훑어 넘침 0 과 프로젝트 이름 폭(한 줄 위 막대에서 120px
+  이상)을 본다. 넘침은 `scrollWidth <= documentElement.clientWidth` 로 잰다.
+  - 페이지 세로 스크롤바(앱 10px)가 없는 조건과 있는 조건을 둘 다 본다. 미디어 쿼리 폭은 스크롤바를 포함한다.
+    Playwright 는 기본으로 스크롤바를 숨기므로 있는 조건은 `ignoreDefaultArgs: ['--hide-scrollbars']` 로 띄운다.
+  - 작업 줄 한가함, 바쁨, 멈춤(대기 두 자리, 세 자리), 80자 이름, 연결 끊김 칩, 보드, 없는 프로젝트를 본다.
+  - 폭별 규칙은 `src/styles/video.css` 에 있다.
 - Alt 단축키는 `src/shell/shortcuts.ts` 의 `altShortcutKey` 로만 판별하고(dev, research 와 같은 규칙), 단축키를
   실행할 때만 `preventDefault` 한다. macOS 는 Option 이고, 입력 칸 안에서는 글자 입력이 우선이다.
 
