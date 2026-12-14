@@ -1,4 +1,5 @@
 import { SHOT_LABELS, SHOT_TYPES, type ScenesData, type ScriptData, type ShotType } from '@api/stage-data.ts';
+import { spans, timeRange, timecode } from '@api/timecode.ts';
 
 import { seconds } from '../../lib/format.ts';
 import { Item } from '../../review/Item.tsx';
@@ -14,6 +15,8 @@ function shotColor(shot: ShotType): string {
 export function ScenesBody({ data, script }: { readonly data: ScenesData; readonly script: ScriptData | null }) {
   const used = SHOT_TYPES.filter((t) => data.scenes.some((s) => s.shot === t));
   const sectionName = (id: string | null) => (id === null ? null : (script?.sections.find((s) => s.id === id)?.name ?? id));
+  // 장면마다 영상 안의 시작~끝 시각(장면 초를 차례로 더한 값)
+  const times = spans(data.scenes);
   return (
     <>
       <section className="card">
@@ -27,24 +30,24 @@ export function ScenesBody({ data, script }: { readonly data: ScenesData; readon
         </h2>
         <SegBar
           label="장면 길이(종류별 색)"
-          parts={data.scenes.map((s) => ({
+          parts={data.scenes.map((s, i) => ({
             key: String(s.no),
             value: s.seconds,
             color: shotColor(s.shot),
-            label: `장면 ${s.no} ${SHOT_LABELS[s.shot]}`,
+            label: `장면 ${s.no} ${SHOT_LABELS[s.shot]} ${timeRange(times[i]!)}`,
             tip: (
               <>
                 <b>
                   장면 {s.no} · {SHOT_LABELS[s.shot]}
                 </b>
-                {seconds(s.seconds)} · {s.visual.length > 60 ? `${s.visual.slice(0, 60)}…` : s.visual}
+                {timeRange(times[i]!)} · {seconds(s.seconds)} · {s.visual.length > 60 ? `${s.visual.slice(0, 60)}…` : s.visual}
               </>
             ),
           }))}
           axis={
             <>
-              <span>0초</span>
-              <span>{seconds(data.totalSec)}</span>
+              <span>0:00</span>
+              <span>{timecode(data.totalSec)}</span>
             </>
           }
         />
@@ -58,23 +61,25 @@ export function ScenesBody({ data, script }: { readonly data: ScenesData; readon
         </div>
       </section>
       <section className="sb" aria-label="스토리보드">
-        {data.scenes.map((s) => (
+        {data.scenes.map((s, i) => (
           <Item
             key={s.no}
             itemKey={`scene:${s.no}`}
             title={
               <>
-                <span className="no">#{s.no}</span>
                 <b>장면 {s.no}</b>
+                <span className="tc" title="영상 안의 시작~끝 시각(장면 초를 차례로 더한 값)">
+                  {timeRange(times[i]!)}
+                </span>
               </>
             }
-            aside={<span className="badge num">{seconds(s.seconds)}</span>}
           >
             <div className="frame">
               <span className="swatch" style={{ background: shotColor(s.shot) }} />
               <span>{s.visual}</span>
             </div>
             <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
+              <span className="badge num">{seconds(s.seconds)}</span>
               <span className="badge">
                 <span className="swatch" style={{ background: shotColor(s.shot), width: 8, height: 8 }} />
                 {SHOT_LABELS[s.shot]}

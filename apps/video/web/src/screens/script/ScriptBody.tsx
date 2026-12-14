@@ -1,4 +1,5 @@
 import type { PlanData, ScriptData } from '@api/stage-data.ts';
+import { spans, timeRange } from '@api/timecode.ts';
 
 import { seconds } from '../../lib/format.ts';
 import { Item } from '../../review/Item.tsx';
@@ -15,6 +16,8 @@ export function ScriptBody({ data, plan }: { readonly data: ScriptData; readonly
   const target = plan?.durationSec ?? null;
   // 모든 줄이 같은 눈금을 쓴다 — 구성끼리 길이를 견줄 수 있게.
   const scale = Math.max(0.1, ...data.sections.flatMap((s) => [s.seconds, s.readingSec]));
+  // 구성마다 영상 안의 시작~끝 시각(배정한 초를 차례로 더한 값)
+  const times = spans(data.sections);
   return (
     <>
       <section className="card">
@@ -61,7 +64,7 @@ export function ScriptBody({ data, plan }: { readonly data: ScriptData; readonly
                   {...tipHandlers(
                     <>
                       <b>
-                        {i + 1}. {s.name}
+                        {i + 1}. {s.name} · {timeRange(times[i]!)}
                       </b>
                       읽는 시간 {seconds(s.readingSec)} / 배정 {seconds(s.seconds)}
                       {s.overflow && ` · ${seconds(Math.round((s.readingSec - s.seconds) * 10) / 10)} 넘침`}
@@ -115,6 +118,9 @@ export function ScriptBody({ data, plan }: { readonly data: ScriptData; readonly
                         {i + 1}. {s.name}
                       </b>
                       <span className="badge gray">{s.id}</span>
+                    </span>
+                    <span className="tc" title="영상 안의 시작~끝 시각(배정한 초를 차례로 더한 값)">
+                      {timeRange(times[i]!)}
                     </span>
                     {planned !== undefined && <span className="hint">기획: {planned.summary}</span>}
                   </span>
