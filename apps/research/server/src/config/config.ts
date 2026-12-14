@@ -3,8 +3,10 @@ import { join, resolve } from 'node:path';
 
 import { type EnvMap, envValue, isBlank } from '@forgestead/agent-core/config/env.ts';
 import { type AccessConfig, accessConfig } from '@forgestead/agent-core/http/access-control.ts';
+import type { PeerOptions } from '@forgestead/agent-core/platform/peers.ts';
 
 import { APP_DIR, APP_VERSION, DEFAULT_PORT } from '../app-info.ts';
+import { PEER_ENV_KEYS, peersConfig } from './peers.ts';
 
 /** 앱 설정. OS 환경변수가 `.env` 보다 먼저다. 비워 둔 항목은 기본값으로 돈다(기본값 없는 필수 칸이 없다). */
 export interface AppConfig {
@@ -18,11 +20,16 @@ export interface AppConfig {
   /** Claude Code 실행 파일. null 이면 core 가 찾는다(PATH, 흔한 설치 자리). */
   readonly claudeExecutable: string | null;
   readonly access: AccessConfig;
+  /** 떠 있는 플랫폼 찾기(알림 폴더, 켬/끔). 상단바 「플랫폼 전환」 메뉴가 쓴다. */
+  readonly peers: PeerOptions;
   /** 정적 파일 폴더(`server/static`). 화면 앱 빌드는 그 아래 `app/`. 없으면 null. */
   readonly staticDir: string | null;
 }
 
-/** 설정 키(`.env`, OS 환경변수). 제품 키는 `RESEARCH_AGENT_*`, 실행 파일은 dev, video 와 같은 `CLAUDE_EXE_COMMAND`. */
+/**
+ * 설정 키(`.env`, OS 환경변수). 제품 키는 `RESEARCH_AGENT_*`, 실행 파일은 dev, video 와 같은 `CLAUDE_EXE_COMMAND`.
+ * 플랫폼 찾기의 둘(`FORGESTEAD_RUN_DIR`, `FORGESTEAD_PEERS`)도 세 제품이 같이 쓴다(`peers.ts`).
+ */
 export const ENV_KEYS = {
   port: 'RESEARCH_AGENT_PORT',
   model: 'RESEARCH_AGENT_MODEL',
@@ -30,6 +37,7 @@ export const ENV_KEYS = {
   claudeExecutable: 'CLAUDE_EXE_COMMAND',
   origins: 'ACCESS_ALLOWED_ORIGINS',
   hosts: 'ACCESS_ALLOWED_HOSTS',
+  ...PEER_ENV_KEYS,
 } as const;
 
 export function loadConfig(osEnv: EnvMap, fileEnv: ReadonlyMap<string, string>, home: string, staticDir = defaultStaticDir()): AppConfig {
@@ -45,6 +53,7 @@ export function loadConfig(osEnv: EnvMap, fileEnv: ReadonlyMap<string, string>, 
     effort: value(ENV_KEYS.effort),
     claudeExecutable: value(ENV_KEYS.claudeExecutable),
     access: accessConfig(value(ENV_KEYS.origins) ?? undefined, value(ENV_KEYS.hosts) ?? undefined),
+    peers: peersConfig(value),
     staticDir,
   };
 }

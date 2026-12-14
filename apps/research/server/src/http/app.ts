@@ -1,11 +1,14 @@
 import { join } from 'node:path';
 
 import { type AccessConfig, checkAccess } from '@forgestead/agent-core/http/access-control.ts';
+import { peerRoutes } from '@forgestead/agent-core/http/peer-routes.ts';
 import { serveStatic } from '@forgestead/agent-core/http/static.ts';
+import type { PeerOptions } from '@forgestead/agent-core/platform/peers.ts';
 import { Hono } from 'hono';
 
 import { APP_DIR } from '../app-info.ts';
 import type { AppServices } from '../boot/services.ts';
+import { researchSelf } from '../config/peers.ts';
 import { eventsRoute } from './events-route.ts';
 import { experimentRoutes } from './experiment-routes.ts';
 import { jobRoutes } from './job-routes.ts';
@@ -19,6 +22,8 @@ export interface HttpOptions {
   readonly staticDir: string | null;
   readonly version: string;
   readonly model: string | null;
+  /** 떠 있는 플랫폼 찾기. `announcePlatform` 에 넘기는 것과 같은 것을 준다. */
+  readonly peers: PeerOptions;
 }
 
 /** API 라우트를 모은 Hono 앱. 오류는 `{ ok: false, result }`(`respond.ts`): 입력 400, 없음 404, 충돌 409, 그 밖 500. */
@@ -31,6 +36,8 @@ export function createApi(s: AppServices, options: HttpOptions): Hono {
   referenceRoutes(app, s);
   experimentRoutes(app, s);
   jobRoutes(app, s);
+  // 상단바 「플랫폼 전환」 메뉴: GET /api/platforms, 다른 제품의 확인 호출 GET /api/platforms/self
+  peerRoutes(app, { self: researchSelf(options.version, options.port), opts: options.peers });
   return app;
 }
 
