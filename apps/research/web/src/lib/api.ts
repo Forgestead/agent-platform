@@ -1,3 +1,4 @@
+import { PLATFORMS_PATH } from '@api/peers.ts';
 import type { CandidateState, ChatMode, JobKind, Stage } from '@api/research.ts';
 import type {
   AcceptView,
@@ -92,6 +93,8 @@ const enc = encodeURIComponent;
 
 export const api = {
   system: () => get<SystemView>('/api/system/status'),
+  /** 플랫폼 전환 메뉴의 목록. 모양은 받는 쪽이 확인한다(`isPlatformsResponse`). */
+  platforms: () => get<unknown>(PLATFORMS_PATH),
 
   projects: {
     list: () => get<ProjectView[]>('/api/projects'),
