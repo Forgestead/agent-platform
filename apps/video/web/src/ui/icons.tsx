@@ -116,5 +116,25 @@ export const Doc = () => (
     <path d="M14 3v6h6M8 13h8M8 17h5" />
   </svg>
 );
+/** 플랫폼 전환 단추(같은 크기의 격자 넷). dev, research 와 같은 그림이다. */
+export const Apps = () => (
+  <svg {...base}>
+    <rect x="3" y="3" width="7" height="7" rx="1.5" />
+    <rect x="14" y="3" width="7" height="7" rx="1.5" />
+    <rect x="3" y="14" width="7" height="7" rx="1.5" />
+    <rect x="14" y="14" width="7" height="7" rx="1.5" />
+  </svg>
+);
+/** 옮겨 갈 수 있는 줄의 화살표. */
+export const Arrow = () => (
+  <svg {...base} width={13} height={13} strokeWidth={2.5}>
+    <path d="M5 12h14M12 5l7 7-7 7" />
+  </svg>
+);
+export const Refresh = () => (
+  <svg {...base} width={13} height={13}>
+    <path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" />
+  </svg>
+);
 
 export const SCREEN_ICONS = { board: Board, materials: Files, plan: Plan, script: Script, scenes: Scenes } as const;

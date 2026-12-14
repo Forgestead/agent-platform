@@ -1,3 +1,4 @@
+import { PLATFORMS_PATH } from '@api/peers.ts';
 import type { FeedbackComment, ProjectSettings, StageName } from '@api/stage-data.ts';
 import type {
   AssetView,
@@ -91,6 +92,8 @@ async function text(path: string): Promise<string> {
 
 export const api = {
   status: () => call<SystemStatus>('GET', '/api/system/status'),
+  /** 위 막대 「플랫폼 전환」 메뉴의 목록. 모양은 받는 쪽이 확인한다(`isPlatformsResponse`). */
+  platforms: () => call<unknown>('GET', PLATFORMS_PATH),
 
   projects: () => call<ProjectSummary[]>('GET', '/api/projects'),
   project: (id: number) => call<ProjectDetail>('GET', `/api/projects/${id}`),

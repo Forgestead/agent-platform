@@ -27,6 +27,7 @@ import { openVideoDatabase } from '../src/db/open.ts';
 import { createHandler } from '../src/http/app.ts';
 import { WRITE_TOOLS } from '../src/jobs/requests.ts';
 import { buildPptx, tinyPdf, utf8 } from '../test/support/fixtures.ts';
+import { smokeConfig } from './smoke-config.ts';
 
 const MODEL = process.env.VIDEO_AGENT_SMOKE_MODEL ?? 'haiku';
 const SERVE = process.argv.includes('--serve');
@@ -40,7 +41,8 @@ process.on('exit', () => rmSync(home, { recursive: true, force: true }));
 // 모델은 이 스크립트가 정한다.
 const serverHome = process.cwd();
 const base = loadConfig(process.env, readEnvFile(join(serverHome, ENV_FILE)), home);
-const config = { ...base, model: MODEL };
+// 확인용 인스턴스라 다른 플랫폼을 찾지 않는다(`smoke-config.ts`)
+const config = smokeConfig(base, MODEL);
 const database = openVideoDatabase(home);
 
 interface Seen {

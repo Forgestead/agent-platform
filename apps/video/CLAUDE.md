@@ -13,6 +13,7 @@ cd server && bun run test test/<파일>.test.ts     # 시험 파일 하나
 cd web && bun run typecheck && bun run test && bun run build   # 화면 앱(빌드 결과는 server/static/app)
 ```
 
+- 화면 앱을 확인하기 전 순서(서버 의존 설치가 먼저)는 `.claude/rules/web.md` 에 있다.
 - 시험은 `bun run test`(`bun test --no-env-file`)로 돌린다. 맨 `bun test` 는 Bun 이 `.env` 를 먼저 읽어 그 값이
   시험 프로세스 환경에 섞인다(core 함정과 같은 이유).
 
@@ -29,7 +30,7 @@ cd web && bun run typecheck && bun run test && bun run build   # 화면 앱(빌�
 
 ## 공통 코어
 
-- `@forgestead/agent-core` 는 태그(`github:Forgestead/agent-core#v0.1.1`)로만 받는다. 브랜치, 커밋 해시, 로컬 링크로
+- `@forgestead/agent-core` 는 태그(`github:Forgestead/agent-core#v0.1.2`)로만 받는다. 브랜치, 커밋 해시, 로컬 링크로
   바꾸지 않는다.
 - core 를 고치지 않는다. 부족한 것은 제품에서 얇게 감싸고 PR 본문의 「주의, 남은 일」에 적는다.
 - core 함정을 따른다.
@@ -65,10 +66,11 @@ cd web && bun run typecheck && bun run test && bun run build   # 화면 앱(빌�
 - 내보내기(장면표 CSV, 낭독 글, 단계 문서)는 `src/stage/export.ts` 가 기록에서 그때 만든다. `stageMarkdown` 은
   프롬프트에도 실리므로 내보내기 모양을 바꾸려고 고치지 않는다. CSV 칸은 `csvCell` 로 수식 시작을 막는다(앞 공백 뒤의
   `= + - @` 와 전각, 탭, CR, LF).
-- 화면과 함께 쓰는 응답 타입은 `src/api/` 에 둔다. 이 폴더는 `stage-data.ts` 말고는 아무것도 가져오지 않는다
-  (`web/` 이 경로 별칭 `@api` 로 직접 읽는다).
+- 화면과 함께 쓰는 응답 타입은 `src/api/` 에 둔다. 이 폴더는 같은 폴더의 파일과 core `api/` 의 응답 파일만
+  가져온다(`web/` 이 경로 별칭 `@api` 로 직접 읽는다, `test/api-contract.test.ts`).
 - 화면 주소는 `src/api/screens.ts` 한 곳에서 정한다. 서버(`src/http/app.ts`)와 화면 개발 서버(`web/vite.config.ts`)가
   함께 쓴다.
+- 위 막대 「플랫폼 전환」 메뉴는 dev, research 와 같은 모양과 동작이다. 상세: `.claude/rules/platform-switcher.md`
 - 실시간 알림은 연결 하나(`GET /api/events`)로 보낸다. 기록이 바뀌면 `src/events/record-events.ts` 로 알리고, 화면은
   그 알림으로 다시 읽는다. 화면에서 주기적으로 묻지 않는다.
 - HTTP 오류는 `src/http/respond.ts` 가 바꾼다: 입력 400, 없음 404, 단계 전이 409, 크기 413, 그 밖 500(로그).
@@ -87,6 +89,7 @@ cd web && bun run typecheck && bun run test && bun run build   # 화면 앱(빌�
 - 시험은 메모리 DB, 임시 홈, core `fakeRunner` 로 서비스를 조립한다(`test/support/harness.ts`). 시험용 PDF, PPTX,
   이미지 바이트는 `test/support/fixtures.ts` 가 만든다. 시험에서 실제 Claude 를 부르지 않는다.
 - HTTP 시험은 `test/support/http.ts` 의 `client` 로 처리기를 직접 부른다(포트를 열지 않는다).
+- 앱을 띄우는 시험이나 스크립트를 만들 때 지킬 알림 폴더 규칙은 `.claude/rules/platform-switcher.md` 에 있다.
 - 새 기능은 실패하는 시험을 먼저 쓴다.
 
 ## 코드 작성

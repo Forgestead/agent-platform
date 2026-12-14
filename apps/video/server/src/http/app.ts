@@ -1,9 +1,11 @@
 import { checkAccess } from '@forgestead/agent-core/http/access-control.ts';
+import { peerRoutes } from '@forgestead/agent-core/http/peer-routes.ts';
 import { serveStatic } from '@forgestead/agent-core/http/static.ts';
 import { Hono } from 'hono';
 
 import { parseScreen } from '../api/screens.ts';
 import type { Services } from '../boot/services.ts';
+import { videoSelf } from '../config/peers.ts';
 import { jobRoutes } from './job-routes.ts';
 import { projectRoutes } from './project-routes.ts';
 import { errorBody, errorResponse } from './respond.ts';
@@ -45,6 +47,9 @@ function createApp(s: Services): Hono {
   for (const register of [jobRoutes(s), projectRoutes(s), stageRoutes(s)]) {
     register(app);
   }
+  // 위 막대 「플랫폼 전환」 메뉴: GET /api/platforms, 다른 제품의 확인 호출 GET /api/platforms/self(찾기를 끄면 없음).
+  // 자기 소개의 포트는 실제로 연 포트다(main.ts 가 `config.port` 를 그 값으로 바꿔 넘긴다)
+  peerRoutes(app, { self: videoSelf(s.config.version, s.config.port), opts: s.config.peers });
 
   app.notFound(async (c) => {
     const method = c.req.method;

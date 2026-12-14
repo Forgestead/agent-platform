@@ -1,5 +1,6 @@
 /**
- * API 응답 타입 — 서버와 화면(`web/`)이 함께 쓴다. 이 폴더의 파일은 `./stage-data.ts` 말고는 아무것도 가져오지 않는다.
+ * API 응답 타입 — 서버와 화면(`web/`)이 함께 쓴다. 이 폴더의 파일은 같은 폴더의 파일과 core `api/` 의 응답 파일만
+ * 가져온다(`test/api-contract.test.ts`).
  * 시각은 모두 밀리초(UTC) 숫자다.
  */
 import type {
