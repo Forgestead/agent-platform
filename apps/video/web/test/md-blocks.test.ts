@@ -28,6 +28,15 @@ describe('단계 문서(md)를 덩어리로 읽기', () => {
     ]);
   });
 
+  test('구분 줄이 없는 | 줄은 표가 아니라 글 그대로 문단이다(둘째 줄을 구분 줄로 버리지 않는다)', () => {
+    expect(mdBlocks('| a |\n| b |')).toEqual([
+      { type: 'para', lines: ['| a |'] },
+      { type: 'para', lines: ['| b |'] },
+    ]);
+    // 구분 줄이 있어야 표다
+    expect(mdBlocks('| a |\n|---|\n| b |')).toEqual([{ type: 'table', head: ['a'], rows: [['b']] }]);
+  });
+
   test('인용(내레이션): 이어진 줄은 한 덩어리, 빈 인용 줄은 빈 줄로', () => {
     const md = ['내레이션:', '', '> 안녕하세요.', '>', '> 오늘은 설치합니다.', '', '화면 글: (없음)'].join('\n');
     expect(mdBlocks(md)).toEqual([
