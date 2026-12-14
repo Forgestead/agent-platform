@@ -27,8 +27,10 @@ export const SOURCE_EXTENSIONS: readonly string[] = ['.ts', '.sql', '.template',
  *
  * `sourceDir` 은 소스 실행에서 볼 폴더로, 제품의 `server/src` 를 넘긴다(필수 — core 안의 기본값으로는 제품 소스의 변경을
  * 볼 수 없다). 예: `server/src/maintain/service.ts` 에서 부르면 `thisProgram(resolve(import.meta.dir, '..'))`.
+ * 폴더를 여럿 주면 그중 가장 늦게 고친 시각을 본다. 소스로 돌 때 core 도 소스(`node_modules` 안의 `src`)로 읽으므로
+ * core 판만 바뀐 것도 잡으려면 제품의 `src` 와 core 의 `src` 를 함께 넘긴다. 못 읽는 폴더는 건너뛴다.
  */
-export function thisProgram(sourceDir: string): RunningProgram {
+export function thisProgram(sourceDir: string | readonly string[]): RunningProgram {
   const startedAt = Math.round(performance.timeOrigin);
   if (isCompiled()) {
     const first = fileId(process.execPath);
@@ -41,12 +43,25 @@ export function thisProgram(sourceDir: string): RunningProgram {
       },
     };
   }
-  const built = () => newestMtime(sourceDir, SOURCE_EXTENSIONS);
+  const dirs = typeof sourceDir === 'string' ? [sourceDir] : [...sourceDir];
+  const built = (): number | null => newestOf(dirs);
   return {
     startedAt,
     builtAt: built,
     changed: () => (built() ?? 0) > startedAt,
   };
+}
+
+/** 폴더들 중 가장 늦게 고친 소스 파일의 시각. 하나도 못 읽으면 null. */
+function newestOf(dirs: readonly string[]): number | null {
+  let newest: number | null = null;
+  for (const dir of dirs) {
+    const t = newestMtime(dir, SOURCE_EXTENSIONS);
+    if (t !== null && (newest === null || t > newest)) {
+      newest = t;
+    }
+  }
+  return newest;
 }
 
 /** 파일을 알아보는 글(장치·번호·크기·고친 시각). 못 읽으면 null. */
