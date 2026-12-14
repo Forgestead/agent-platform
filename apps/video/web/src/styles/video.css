@@ -25,6 +25,8 @@
 @keyframes vspin { to { transform: rotate(360deg); } }
 .link-btn { border: 0; background: none; color: var(--accent); padding: 0; font: inherit; cursor: pointer; }
 .link-btn:hover { text-decoration: underline; }
+/* 토스트의 「보기」: --accent 는 토스트 바탕(--raised) 위에서 어두운 4.47:1 이라 본문색에 밑줄로(.acmt 와 같다) */
+.toast .link-btn { color: var(--text); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 
 /* ---------- 상단바: 프로젝트 탭의 단계 점 ---------- */
 .nav a .st { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); opacity: .6; flex: none; }
@@ -178,7 +180,8 @@ dialog.confirm.pdlg .fld .custom { align-items: center; justify-content: flex-st
 .menu-item { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; padding: 7px 10px; border: 0; border-radius: 8px; background: none; color: var(--text);
   font-size: 13px; font-weight: 600; text-align: left; text-decoration: none !important; }
 .menu-item:hover, .menu-item:focus-visible { background: color-mix(in srgb, var(--text) 7%, transparent); }
-.menu-item .hint { font-size: 11.5px; font-weight: 400; line-height: 1.4; word-break: break-all; }
+/* 떠 있는 메뉴 바탕(--raised) 위의 작은 글: --muted 는 어두운 테마에서 4.15:1 이라 --text2 */
+.menu-item .hint { font-size: 11.5px; font-weight: 400; line-height: 1.4; word-break: break-all; color: var(--text2); }
 /* 단계 문서를 앱 안에서 보는 창: 확인 창(dialog.confirm)과 같은 꼴에 폭만 넓힌다 */
 dialog.confirm.docdlg { width: min(860px, calc(100vw - 32px)); max-height: calc(100vh - 32px); }
 dialog.confirm.docdlg[open] { display: flex; flex-direction: column; gap: 12px; }
@@ -251,7 +254,8 @@ dialog.confirm.docdlg[open] { display: flex; flex-direction: column; gap: 12px; 
 .meter .mv .ov { color: var(--err); font-weight: 600; }
 .over-note { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--err); }
 /* 여유(읽는 시간이 배정의 절반 아래)는 상태가 아니라 참고라 회색 글로만 적는다 */
-.slack-note { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* 회색이되 작은 글이라 --muted 로는 대비 4.5:1 에 못 미친다(밝은 4.41, 어두운 4.46) */
+.slack-note { font-size: 12px; color: var(--text2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .narr { font-size: 14px; line-height: 1.75; color: var(--text); white-space: pre-wrap; word-break: break-word; border-left: 3px solid var(--line2); padding-left: 12px; }
 .ost { font-size: 12.5px; color: var(--text2); }
 /* 대본: 구성마다 한 줄인 표. 검토 항목 카드(.itm)의 머리(.ih)를 풀어 칸으로 늘어놓는다 */
