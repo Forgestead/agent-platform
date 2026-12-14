@@ -60,6 +60,9 @@ cd web && bun run typecheck && bun run test && bun run build   # 화면 앱(빌�
   `src/api/limits.ts` 의 상수와 함수를 서버와 화면이 함께 쓴다(같은 값을 따로 두지 않는다).
 - 기획 판에는 서버가 만들 때의 설정을 찍는다(`PlanData.madeWith`, Claude 입력이 아니다). 설정이 바뀌어도 판을 낡게
   하지 않는다. 화면이 어긋남을 알리고(`web/src/screens/plan/settings-notice.ts`) 이미 있는 피드백 흐름으로 다시 한다.
+- 타임코드(`0:25~0:40`, 누적 시작)는 `src/api/timecode.ts` 한 곳에서 만든다. 화면과 장면표 CSV 가 같은 규칙을 쓴다.
+- 내보내기(장면표 CSV, 낭독 글, 단계 문서)는 `src/stage/export.ts` 가 기록에서 그때 만든다. `stageMarkdown` 은
+  프롬프트에도 실리므로 내보내기 모양을 바꾸려고 고치지 않는다. CSV 칸은 `csvCell` 로 수식 시작(`= + - @`, 탭, CR)을 막는다.
 - 화면과 함께 쓰는 응답 타입은 `src/api/` 에 둔다. 이 폴더는 `stage-data.ts` 말고는 아무것도 가져오지 않는다
   (`web/` 이 경로 별칭 `@api` 로 직접 읽는다).
 - 화면 주소는 `src/api/screens.ts` 한 곳에서 정한다. 서버(`src/http/app.ts`)와 화면 개발 서버(`web/vite.config.ts`)가
