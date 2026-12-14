@@ -59,14 +59,16 @@ export function exportFormat(value: string | undefined): ExportFormat {
 
 /** 판 하나를 내보낼 파일로. 그 단계에 없는 형식이면 400. */
 export function exportFile(format: ExportFormat, input: ExportInput): ExportFile {
-  const label = `${safeFileName(input.projectName)} ${STAGE_LABELS[input.stage]} ${input.version}판`;
+  // 「<프로젝트> 장면 2판.csv」: 프로젝트 이름 부분만 줄여 전체가 FILE_NAME_MAX_BYTES 안에 들게 한다
+  const stagePart = ` ${STAGE_LABELS[input.stage]} ${input.version}판`;
+  const named = (tail: string) => fileName(input.projectName, `${stagePart}${tail}`);
   const base = stageFileName(input.stage, input.version).replace(/\.md$/, '');
   if (format === 'csv') {
     if (input.stage !== 'SCENES') {
       throw new InputError('장면표(CSV)는 장면 단계에서만 내보냅니다.');
     }
     return {
-      name: `${label}.csv`,
+      name: named('.csv'),
       asciiName: `${base}.csv`,
       contentType: 'text/csv; charset=utf-8',
       body: scenesCsv(input.data as ScenesData, input.script, input.assets),
@@ -77,14 +79,14 @@ export function exportFile(format: ExportFormat, input: ExportInput): ExportFile
       throw new InputError('낭독 글(txt)은 대본 단계에서만 내보냅니다.');
     }
     return {
-      name: `${label} 낭독.txt`,
+      name: named(' 낭독.txt'),
       asciiName: `${base}.txt`,
       contentType: 'text/plain; charset=utf-8',
       body: scriptText(input.data as ScriptData),
     };
   }
   return {
-    name: `${label}.md`,
+    name: named('.md'),
     asciiName: `${base}.md`,
     contentType: 'text/markdown; charset=utf-8',
     body: stageMarkdown(input.stage, input.version, input.data, input.assets, { withSettings: true }),
@@ -158,17 +160,51 @@ export function scriptText(script: ScriptData): string {
 }
 
 /**
- * 파일 이름에 쓸 수 없는 글자(Windows 기준 `\ / : * ? " < > |` 와 제어 문자)를 `_` 로 바꾸고 공백을 모은다.
- * 끝의 점과 공백은 뗀다(Windows 가 버린다). 남는 글자가 없으면 `영상`.
+ * 파일 이름에 쓸 수 없는 글자(Windows 기준 `\ / : * ? " < > |` 와 제어 문자)와 글 방향을 바꾸는 글자(RLO 처럼
+ * 확장자를 숨기는 데 쓰인다)를 `_` 로 바꾸고 공백을 모은다. 끝의 점과 공백은 뗀다(Windows 가 버린다).
+ * 남는 글자가 없으면 `영상`.
  */
 export function safeFileName(name: string): string {
   const clean = name
     .normalize('NFC')
     .replace(/\s+/g, ' ')
     .replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '_')
+    .replace(BIDI_CONTROLS, '_')
     .replace(/[. ]+$/, '')
     .trim();
   return clean === '' ? '영상' : clean;
+}
+
+/** 글 방향을 바꾸는 글자(U+202A~202E, U+2066~2069). */
+const BIDI_CONTROLS = /[\u202A-\u202E\u2066-\u2069]/g;
+
+/** 내려받는 파일 이름의 최대 바이트(UTF-8, 확장자 포함). 리눅스 ext4 같은 파일 시스템의 이름 상한 255바이트 안쪽. */
+export const FILE_NAME_MAX_BYTES = 200;
+const encoder = new TextEncoder();
+const graphemes = new Intl.Segmenter('ko', { granularity: 'grapheme' });
+
+/** `<프로젝트 이름><꼬리>`: 프로젝트 이름 부분만 줄여 전체가 `FILE_NAME_MAX_BYTES` 안에 들게 한다. */
+function fileName(projectName: string, tail: string): string {
+  return `${cutBytes(safeFileName(projectName), FILE_NAME_MAX_BYTES - encoder.encode(tail).length)}${tail}`;
+}
+
+/** UTF-8 로 `max` 바이트 안에 드는 앞부분. 글자(결합 글자, 그림 문자 포함) 중간에서 자르지 않는다. */
+function cutBytes(text: string, max: number): string {
+  if (encoder.encode(text).length <= max) {
+    return text;
+  }
+  let out = '';
+  let used = 0;
+  for (const { segment } of graphemes.segment(text)) {
+    const size = encoder.encode(segment).length;
+    if (used + size > max) {
+      break;
+    }
+    out += segment;
+    used += size;
+  }
+  const cut = out.replace(/[. ]+$/, '');
+  return cut === '' ? '영상' : cut;
 }
 
 /**

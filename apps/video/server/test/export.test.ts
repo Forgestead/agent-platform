@@ -204,6 +204,35 @@ describe('내보낼 파일', () => {
     expect(safeFileName('  여러   칸\n줄  ')).toBe('여러 칸 줄');
     expect(safeFileName('끝에 점...')).toBe('끝에 점');
     expect(safeFileName(' . ')).toBe('영상');
+    // 글 방향을 바꾸는 글자(RLO 등)는 확장자를 숨기는 데 쓰일 수 있어 _ 로
+    const rlo = String.fromCharCode(0x202e);
+    const isolate = String.fromCharCode(0x2066);
+    expect(safeFileName(`발표${rlo}vsc.exe${isolate}끝`)).toBe('발표_vsc.exe_끝');
+  });
+
+  test('내려받는 파일 이름은 UTF-8 200바이트 안이고, 글자 중간에서 자르지 않는다', () => {
+    const bytes = (s: string) => new TextEncoder().encode(s).length;
+    // 이름 상한(80자) 한글이면 「… 장면 2판.csv」가 256바이트였다(리눅스 파일 이름 상한 255바이트를 넘는다)
+    const korean = exportFile('csv', { ...input, projectName: '가'.repeat(80), stage: 'SCENES', data: scenesOf(scene(1, 5)) }).name;
+    expect(bytes(korean)).toBeLessThanOrEqual(200);
+    expect(korean).toBe(`${'가'.repeat(61)} 장면 2판.csv`);
+    const txt = exportFile('txt', { ...input, projectName: '가'.repeat(80), stage: 'SCRIPT', data: script }).name;
+    expect(bytes(txt)).toBeLessThanOrEqual(200);
+    expect(txt.endsWith(' 대본 2판 낭독.txt')).toBe(true);
+    // 4바이트 글자(그림 문자)와 결합 글자도 반쪽이 남지 않는다
+    const emoji = String.fromCodePoint(0x1f3ac);
+    const name = exportFile('md', { ...input, projectName: `a${emoji.repeat(60)}`, stage: 'PLAN', data: samplePlan(1) }).name;
+    expect(bytes(name)).toBeLessThanOrEqual(200);
+    expect(Buffer.from(name, 'utf8').toString('utf8')).toBe(name);
+    expect(name).toMatch(/^a(\p{Extended_Pictographic})+ 기획 2판\.md$/u);
+    // q + 결합 악센트는 합친 글자가 없어 NFC 뒤에도 두 글자다
+    const combined = `q${String.fromCharCode(0x301)}`;
+    const accents = exportFile('md', { ...input, projectName: combined.repeat(70), stage: 'PLAN', data: samplePlan(1) }).name;
+    expect(bytes(accents)).toBeLessThanOrEqual(200);
+    expect(accents.startsWith(combined)).toBe(true);
+    expect(accents.split(' ')[0]!.length % 2).toBe(0);
+    // 짧은 이름은 그대로
+    expect(exportFile('md', { ...input, stage: 'PLAN', data: samplePlan(1) }).name).toBe('신제품_ 소개_3분 기획 2판.md');
   });
 
   test('첨부 머리: ASCII 이름과 한글 이름(filename*)', () => {
