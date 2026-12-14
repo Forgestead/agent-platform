@@ -37,6 +37,11 @@
 
 ![장면](docs/screenshots/scenes.png)
 
+플랫폼 전환: 위 막대 로고 옆 격자 단추. 이 PC 에 떠 있는 Dev Agent 로 옮겨 갈 수 있고, 꺼진 Research Agent 는 고를 수
+없습니다.
+
+![플랫폼 전환](docs/screenshots/switcher.png)
+
 ## 상태
 
 초기 모델(0.4.0)입니다. 음성, 영상/이미지 생성, 편집, 업로드는 아직 없습니다. 계획은 조직 프로젝트 「영상」
@@ -63,6 +68,9 @@ cd ../server && bun run dev                    # http://127.0.0.1:8790/
 - 데이터는 홈의 `video-agent.db` 파일 하나와 `projects/<번호>/` 폴더(`materials/`, `briefs/`, `outputs/`),
   로그는 `logs/video-agent.log` 입니다.
 - 서버는 127.0.0.1 에서만 받습니다. 상태를 바꾸는 요청은 같은 PC 의 화면(Origin 검사)에서만 받습니다.
+- 화면 앱은 공통 코어의 플랫폼 표(`server/node_modules/@forgestead/agent-core`)를 함께 읽습니다. 그래서 화면을
+  빌드하기 전에 `server/` 의 `bun install` 이 먼저입니다(위 순서). 0.4.0 에서 올릴 때도 `git pull` 뒤 `server/` 에서
+  `bun install` 을 먼저 돌립니다.
 
 ### 토큰 없이 둘러보기
 
@@ -73,7 +81,8 @@ cd server && bun run demo      # 임시 홈, Claude 자리는 가짜(끝나면 �
 화면과 API, 작업 줄은 진짜이고, 가짜 Claude 가 맞춤 도구를 불러 그럴듯한 기록을 남깁니다. 분류(발표), 목표 길이(10분),
 코멘트가 붙은 예시 프로젝트 하나로 시작합니다(빈 보드로 시작하려면 `VIDEO_AGENT_DEMO_SEED=0 bun run demo`). 「도는 중」
 화면을 오래 보려면 `VIDEO_AGENT_DEMO_STEP_MS=4000 bun run demo` 처럼 늦춥니다. 실제 서버와 같은 포트(8790)라 함께 띄우지
-않습니다.
+않습니다. 시연은 다른 플랫폼을 찾지도 알리지도 않습니다(전환 메뉴에는 다른 제품이 모두 꺼짐으로 보입니다). 전환 메뉴를
+시험하려면 `VIDEO_AGENT_DEMO_RUN_DIR=<임시 폴더 절대 경로>` 를 주면 그 폴더의 알림만 봅니다.
 
 ## 쓰는 흐름
 
@@ -125,6 +134,22 @@ cd server && bun run demo      # 임시 홈, Claude 자리는 가짜(끝나면 �
   걸린 시간, 토큰과 비용, 중단 버튼을 보여 줍니다(작업 줄은 Tab 과 Enter 로도 고릅니다). 서랍도 모든 프로젝트의
   작업을 보이되 지금 프로젝트의 작업을 위에 두고, 줄마다 프로젝트 이름을 답니다. 화면은 실시간 연결
   하나(`/api/events`)로 바로 바뀝니다.
+- **플랫폼 전환**(0.5.0): 위 막대 로고 옆의 격자 단추를 누르면 Dev Agent(개발), Research Agent(연구), Video
+  Agent(영상) 세 줄이 나옵니다. 이 PC 에 떠 있는 다른 제품은 누르면 그 화면으로 옮겨 갑니다(같은 탭. Ctrl/Cmd+누르기와
+  가운데 누르기는 새 탭). 떠 있지 않은 제품은 「꺼짐」으로 흐리게 보이며 고를 수 없습니다. 지금 보는 제품에는 「지금」
+  꼬리표가 붙습니다. 키보드로는 단추에서 Enter, Space 로 열고 위아래 화살표로 줄을 옮기며 Esc 로 닫습니다. 세 제품의
+  메뉴는 모양과 동작이 같습니다.
+  - 상태는 메뉴를 열 때마다, 그리고 메뉴가 열린 채 이 창으로 돌아올 때 확인합니다(주기적으로 묻지 않습니다). 제품은
+    뜰 때 `~/.forgestead/run/<제품>.json` 에 자기 주소를 적고 끝날 때 지웁니다(터미널 창을 닫을 때도). 다른 제품은 그
+    주소가 정말 그 제품으로 답할 때만 떠 있는 것으로 봅니다. 그래서 포트를 바꿔 띄워도 찾고, 비정상 종료로 남은 기록은
+    꺼짐으로 보입니다. 같은 제품을 둘 띄우면 먼저 뜬 것이 메뉴에 남습니다.
+  - 화면을 이 PC 가 아닌 주소(허용 호스트, 터널)로 열었거나, `localhost` 여도 이 제품의 포트가 아닌 포트(SSH 포트
+    포워딩, 화면 개발 서버 5190)로 열었으면 다른 제품으로 옮겨 갈 수 없습니다(메뉴에 안내가 뜹니다). 메뉴의 주소가
+    서버 PC 의 `127.0.0.1` 이기 때문입니다. 같은 포트 번호로 SSH 포워딩해 연 화면은 가려내지 못하므로, 다른 제품의
+    포트도 같은 번호로 포워딩해야 옮겨 갑니다.
+  - 알림 폴더는 `FORGESTEAD_RUN_DIR`(세 제품에 같은 값), 끄려면 `FORGESTEAD_PEERS=off`. API 는 `GET /api/platforms`
+    입니다.
+  - 메뉴를 열면 작업과 활동 서랍을 닫고, 서랍을 열거나 화면을 옮기면 메뉴를 닫습니다.
 - 단축키: Alt+1~5 화면(탭), Alt+J 작업과 활동 서랍, Alt+T 밝은/어두운 테마. macOS 는 Option 입니다. 입력 칸 안에서는
   글자 입력이 우선이라, Option+글쇠가 글자(독일어 자판의 `@` 등)를 치면 단축키로 쓰지 않습니다. Dvorak 같은 배열에서는
   글쇠에 적힌 글자를 따릅니다.
@@ -170,6 +195,8 @@ cd server && bun run demo      # 임시 홈, Claude 자리는 가짜(끝나면 �
 | `VIDEO_AGENT_PORT` | 8790 | 화면 포트 |
 | `ACCESS_ALLOWED_ORIGINS` | 없음 | 루프백 밖에서 상태 변경을 허용할 Origin(쉼표). 화면 개발 서버는 `http://127.0.0.1:5190` |
 | `ACCESS_ALLOWED_HOSTS` | 없음 | 화면과 API 를 받아 줄 추가 호스트 이름 |
+| `FORGESTEAD_RUN_DIR` | `~/.forgestead/run` | 「플랫폼 전환」이 쓰는 알림 폴더(절대 경로). 세 제품(Dev, Research, Video Agent)이 같이 쓰는 키라 같은 값을 줘야 서로 찾음 |
+| `FORGESTEAD_PEERS` | 켬 | `off` 면 알리지도 찾지도 않음(시험, 확인용 인스턴스). 세 제품이 같이 쓰는 키 |
 
 - 0.1.0 에서 0.2.0 으로 옮길 때: `server/.env`(와 OS 환경변수)의 `VIDEO_PORT`, `VIDEO_MODEL`, `VIDEO_EFFORT` 를 각각
   `VIDEO_AGENT_PORT`, `VIDEO_AGENT_MODEL`, `VIDEO_AGENT_EFFORT` 로 이름만 바꿉니다. **0.4.0 부터는 옛 키를 읽지
@@ -181,14 +208,18 @@ cd server && bun run demo      # 임시 홈, Claude 자리는 가짜(끝나면 �
 
 ```bash
 cd server && bun run typecheck && bun run test   # 서버
-cd web && bun run typecheck && bun run test && bun run build   # 화면 앱
+cd web && bun run typecheck && bun run test && bun run build   # 화면 앱(server 의 bun install 이 먼저)
 cd server && bun run video:smoke                 # 실제 Claude(haiku)로 자료 분석과 기획 1판(분류, 목표 길이, 코멘트 포함) 확인(토큰을 쓴다)
 ```
 
-- 화면 개발 서버: `cd web && bun run dev` (http://127.0.0.1:5190/, API 는 8790 으로 넘깁니다).
-  `server/.env` 에 `ACCESS_ALLOWED_ORIGINS=http://127.0.0.1:5190` 을 넣고 서버를 다시 시작합니다.
+- 화면 개발 서버: `cd web && bun run dev` (http://127.0.0.1:5190/, API 는 8790 으로 넘깁니다). `server/` 에서
+  `bun install` 을 먼저 합니다. `server/.env` 에 `ACCESS_ALLOWED_ORIGINS=http://127.0.0.1:5190` 을 넣고 서버를 다시
+  시작합니다. 이 화면은 포트가 달라 플랫폼 전환 메뉴로 다른 제품에 옮겨 가지 못합니다(의도한 동작).
 - DB 스키마를 바꾸면 `cd server && bun run db:generate` 로 마이그레이션을 만듭니다. 0.2.0 의 DB 는 0.3.0 을 처음 켤 때
   저절로 옮겨집니다(프로젝트의 분류와 목표 길이, 자료의 코멘트 칸이 빈 채로 생깁니다). 0.4.0 은 스키마를 바꾸지
   않았습니다.
-- CI(`.github/workflows/ci.yml`, Ubuntu)는 서버 타입 검사와 시험, 화면 타입 검사와 시험, 빌드를 돌립니다.
+- CI(`.github/workflows/ci.yml`, Ubuntu)는 서버 타입 검사와 시험, 화면 타입 검사와 시험, 빌드를 돌립니다. 화면 작업도
+  서버 의존을 먼저 설치합니다.
+- 시험과 시연은 사용자의 알림 폴더(`~/.forgestead/run`)에 쓰지 않습니다. 앱을 띄우는 시험이나 스크립트를 새로 만들면
+  `FORGESTEAD_PEERS=off` 나 임시 `FORGESTEAD_RUN_DIR` 를 줍니다.
 - 작업 규칙은 `CLAUDE.md` 에 있습니다.

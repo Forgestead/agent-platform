@@ -70,6 +70,7 @@ cd web && bun run typecheck && bun run test && bun run build   # 화면 앱(빌�
   화면의 빌드, 타입 검사, 시험 전에 `server/` 에서 `bun install` 을 먼저 한다.
 - 화면 주소는 `src/api/screens.ts` 한 곳에서 정한다. 서버(`src/http/app.ts`)와 화면 개발 서버(`web/vite.config.ts`)가
   함께 쓴다.
+- 위 막대 「플랫폼 전환」 메뉴는 dev, research 와 같은 모양과 동작이다. 상세: `.claude/rules/platform-switcher.md`
 - 실시간 알림은 연결 하나(`GET /api/events`)로 보낸다. 기록이 바뀌면 `src/events/record-events.ts` 로 알리고, 화면은
   그 알림으로 다시 읽는다. 화면에서 주기적으로 묻지 않는다.
 - HTTP 오류는 `src/http/respond.ts` 가 바꾼다: 입력 400, 없음 404, 단계 전이 409, 크기 413, 그 밖 500(로그).
@@ -88,6 +89,8 @@ cd web && bun run typecheck && bun run test && bun run build   # 화면 앱(빌�
 - 시험은 메모리 DB, 임시 홈, core `fakeRunner` 로 서비스를 조립한다(`test/support/harness.ts`). 시험용 PDF, PPTX,
   이미지 바이트는 `test/support/fixtures.ts` 가 만든다. 시험에서 실제 Claude 를 부르지 않는다.
 - HTTP 시험은 `test/support/http.ts` 의 `client` 로 처리기를 직접 부른다(포트를 열지 않는다).
+- 앱을 띄우는 시험, 스크립트, 화면 확인 인스턴스는 다른 플랫폼 찾기를 끄거나 임시 알림 폴더로 띄운다. 기본 알림
+  폴더 `~/.forgestead/run` 은 사용자의 것이다(`FORGESTEAD_PEERS=off`, `FORGESTEAD_RUN_DIR`).
 - 새 기능은 실패하는 시험을 먼저 쓴다.
 
 ## 코드 작성
