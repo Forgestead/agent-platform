@@ -17,6 +17,20 @@ export const Logo = ({ size = 20 }: P) => (
     <path d="M15 3v4h4M10 12h6M10 16h4" />
   </Svg>
 );
+/** 플랫폼 전환 단추(격자 넷). dev, video 와 같은 그림이다. */
+export const Apps = ({ size }: P) => (
+  <Svg size={size}>
+    <rect x="3" y="3" width="7" height="7" rx="1.5" />
+    <rect x="14" y="3" width="7" height="7" rx="1.5" />
+    <rect x="3" y="14" width="7" height="7" rx="1.5" />
+    <rect x="14" y="14" width="7" height="7" rx="1.5" />
+  </Svg>
+);
+export const Arrow = ({ size = 14 }: P) => (
+  <Svg size={size} sw={2.5}>
+    <path d="M5 12h14M12 5l7 7-7 7" />
+  </Svg>
+);
 export const Sun = ({ size }: P) => (
   <Svg size={size}>
     <circle cx="12" cy="12" r="4" />

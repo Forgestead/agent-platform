@@ -1,7 +1,8 @@
 /* 상단바, 프로젝트 고르기, 작업 줄 서랍, 활동 기록, 첫 화면, 창 안 양식 */
 
 /* ---------- 상단바 ---------- */
-.top { display: flex; align-items: center; gap: 14px; padding: 10px 22px; position: sticky; top: 0; z-index: 40;
+/* 넓은 창에서는 내용을 본문(.wrap, 최대 1760px, 옆 여백 24px)의 양끝에 맞춘다. 바탕과 아래 선은 창 폭 그대로다 */
+.top { display: flex; align-items: center; gap: 14px; padding: 10px max(22px, calc((100% - 1760px) / 2 + 24px)); position: sticky; top: 0; z-index: 40;
        background: color-mix(in srgb, var(--bg) 95%, transparent); border-bottom: 1px solid var(--line); min-height: 60px; }
 .brand { display: flex; align-items: center; gap: 11px; text-decoration: none !important; color: inherit; flex: none; }
 .logo { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: #fff; flex: none;
@@ -61,6 +62,47 @@
 .pm-act:hover:not(:disabled), .pm-act:focus-visible { background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text); outline: none; }
 .pm-act:disabled { opacity: .45; cursor: not-allowed; }
 
+/* 플랫폼 전환(브랜드 옆 격자 단추와 작은 메뉴, shell/PlatformSwitcher.tsx). 줄: 상태 점, 이름과 라벨, 상태와 버전, 「지금」.
+   dev, video 의 메뉴와 같은 모양이다. 값을 바꾸면 세 제품을 함께 바꾼다 */
+.pswitch { position: relative; flex: none; }
+#platformBtn.on { color: var(--text); background: var(--surface2); border-color: var(--line2); }
+.pswitch-pop { position: absolute; left: 0; top: 42px; width: 320px; max-width: calc(100vw - 24px); background: var(--surface); border: 1px solid var(--line2); border-radius: 14px;
+               box-shadow: 0 18px 44px -12px rgba(0,0,0,.55); z-index: 60; overflow: hidden; animation: pop .13s ease-out; }
+.pswitch-pop[hidden] { display: none; }
+.pswitch-pop .pshead { padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 13.5px; font-weight: 700; }
+.psnotes:empty { display: none; }
+.psnote { padding: 8px 14px; font-size: 12.5px; line-height: 1.5; border-bottom: 1px solid var(--line); }
+.psnote.warn { color: var(--warn); background: var(--warnbg); }
+.psnote.err { color: var(--err); background: var(--errbg); }
+.psmenu { padding: 5px; display: flex; flex-direction: column; gap: 1px; }
+.psitem { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 9px; color: var(--text); text-decoration: none !important; cursor: default; }
+a.psitem.go { cursor: pointer; }
+.psitem:focus, a.psitem.go:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }
+/* 고대비(forced-colors)에서는 배경과 그림자가 지워진다. 투명 윤곽선은 그때 강제색으로 보이고 평소에는 보이지 않는다 */
+.psitem:focus { outline: 2px solid transparent; outline-offset: -2px; }
+.psitem:focus-visible { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent); }
+/* 고를 수 없는 줄(꺼짐, 확인 중, 이 PC 밖)은 점과 이름만 흐리게. 상태 글(「꺼짐 · 실행하면 …」)은 읽어야 할 정보라
+   muted 그대로 둔다. 「지금」 줄은 그대로 둔다 */
+.psitem[aria-disabled="true"]:not(.current) .psn, .psitem[aria-disabled="true"]:not(.current) .psdot { opacity: .5; }
+.psdot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--muted); }
+.psdot.on { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent); }
+.psdot.off { background: transparent; border: 1.5px solid var(--muted); }
+.psdot.wait { animation: blink 1.2s infinite; }
+.psb { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+.psn { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.psn .psl { color: var(--muted); font-size: 12px; margin-left: 2px; }
+.pss { font-size: 11.5px; color: var(--muted); line-height: 1.45; }
+.pstag { flex: none; font-size: 11px; font-weight: 700; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); border-radius: 999px; padding: 1px 8px; }
+.psgo { flex: none; display: inline-flex; color: var(--muted); }
+a.psitem.go:hover .psgo, a.psitem.go:focus .psgo { color: var(--accent); }
+.psretry { align-self: flex-start; margin: 2px 5px 4px; }
+/* 좁은 화면(휴대폰): 전환 메뉴와 프로젝트 고르기 메뉴를 상단바 아래에 화면 폭으로 연다(단추 왼쪽 끝에 붙여 열면
+   메뉴가 화면 오른쪽 밖으로 나가 가로 스크롤이 생겼다) */
+@media (max-width: 600px) {
+  .pswitch, .picker-wrap { position: static; }
+  .pswitch-pop, .pmenu { left: 10px; right: 10px; top: 100%; width: auto; max-width: none; }
+}
+
 /* 좁은 화면: 덜어 낼 것부터 */
 @media (max-width: 1280px) { .nav a .k { display: none; } }
 @media (max-width: 1080px) { .brand-t, .top .ver { display: none; } .nav a { padding: 0 11px; } .top { gap: 10px; padding: 10px 14px; } .picker { max-width: 220px; } }
@@ -69,6 +111,13 @@
   .nav { order: 5; flex: 1 0 100%; display: flex; }
   .nav a { flex: 1; justify-content: center; }
   .qbtn .qt { display: none; }
+  /* 첫 줄이 넘치면 프로젝트 이름이 줄어든다(이름이 길어도 오른쪽 단추들이 다음 줄로 밀리지 않게) */
+  .picker-wrap { flex: 1 1 0; }
+  .picker { max-width: min(220px, 100%); }
+}
+/* 휴대폰 폭: 연결 상태는 점만 보인다(글은 화면 읽기에 남긴다). 첫 줄에 로고, 플랫폼 전환, 프로젝트, 작업 줄, 테마가 다 들어가게 */
+@media (max-width: 480px) {
+  .live-chip > span:not(.dot) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 /* ---------- 본문 ---------- */

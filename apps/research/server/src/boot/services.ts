@@ -29,6 +29,8 @@ export interface ServiceDeps {
   readonly windows?: () => boolean;
   /** 이 PC 에 없는 샌드박스 도구(시험이 바꾼다). 없으면 PATH 를 본다. */
   readonly sandboxMissing?: () => readonly string[];
+  /** 샌드박스 셸이 읽지도 쓰지도 못하게 더 막는 절대 경로. `main.ts` 가 플랫폼 알림 폴더를 넣는다. */
+  readonly shellDenyPaths?: readonly string[];
 }
 
 /** 조립 한 곳: 서비스를 만들고 서로 잇는다. */
@@ -54,6 +56,11 @@ export function createServices(db: ResearchDb, deps: ServiceDeps): AppServices {
   const tools: ToolServices = { projects, references, candidates, records, experiments };
   const executable = deps.executable ?? null;
   const run: RunFn = deps.run ?? ((request) => runClaude(request, executable === null ? {} : { executable }));
-  jobs = new JobService(db, tools, { run, model: deps.model, effort: deps.effort ?? null });
+  jobs = new JobService(db, tools, {
+    run,
+    model: deps.model,
+    effort: deps.effort ?? null,
+    ...(deps.shellDenyPaths === undefined ? {} : { shellDenyPaths: deps.shellDenyPaths }),
+  });
   return { ...tools, recordEvents, jobs };
 }

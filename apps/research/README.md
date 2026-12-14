@@ -6,7 +6,7 @@
 원칙은 **글보다 기록**입니다. Claude 는 긴 글 대신 맞춤 도구(`mcp__research__*`)로 구조화된 기록(논문 분석, 비교,
 후보, 실험 결과, 발견, 할 일)을 남기고, 화면은 그 기록을 표, 카드, 차트, 타임라인으로 보여 줍니다.
 
-공통 기능(Claude 실행기, 작업 줄, HTTP, DB)은 [agent-core](https://github.com/Forgestead/agent-core) `v0.1.1` 을 씁니다.
+공통 기능(Claude 실행기, 작업 줄, HTTP, DB)은 [agent-core](https://github.com/Forgestead/agent-core) `v0.1.2` 를 씁니다.
 
 ## 화면 미리 보기
 
@@ -59,16 +59,21 @@
 ## 실행
 
 ```bash
-cd web && bun install && bun run build      # 화면 앱 -> server/static/app
-cd ../server && bun install && bun run dev   # http://127.0.0.1:8780/
+cd server && bun install                     # 서버 의존(공통 코어 포함). 화면 빌드도 이것을 읽는다
+cd ../web && bun install && bun run build    # 화면 앱 -> server/static/app
+cd ../server && bun run dev                  # http://127.0.0.1:8780/
 ```
+
+- 화면 앱은 서버와 함께 쓰는 응답 타입(`server/src/api/`)을 거쳐 공통 코어를 읽습니다. 그래서 `server` 에서
+  `bun install` 을 먼저 합니다. 이미 쓰던 clone 은 `git pull` 뒤 `server` 에서 `bun install` 을 다시 돌린 다음 화면을
+  빌드합니다(공통 코어의 판이 바뀌었을 수 있습니다).
 
 - 홈은 `bun run dev` 를 돌린 폴더(`server/`)입니다. 처음 기동하면 `.env` 틀(권한 600), `research-agent.db`,
   `logs/research-agent.log` 를 만듭니다. `.env` 는 자동으로 읽지 않고(`--no-env-file`) 앱이 직접 읽습니다.
 - 설정은 아래 「설정」 표와 같고 `.env` 틀은 `.env.example` 과 같습니다. 고친 뒤 다시 시작합니다.
 - 서버는 `127.0.0.1` 에만 붙습니다. 다른 사이트에서 오는 상태 변경 요청과 허용하지 않은 Host 는 403 입니다.
-- 화면 개발 서버: `cd web && bun run dev`(http://127.0.0.1:5180, `/api` 는 8780 으로 넘김). 화면에서 POST 를 보내려면
-  `server/.env` 에 `ACCESS_ALLOWED_ORIGINS=http://127.0.0.1:5180` 을 넣습니다.
+- 화면 개발 서버: `server` 에서 `bun install` 을 먼저 한 뒤 `cd web && bun run dev`(http://127.0.0.1:5180, `/api` 는
+  8780 으로 넘김). 화면에서 POST 를 보내려면 `server/.env` 에 `ACCESS_ALLOWED_ORIGINS=http://127.0.0.1:5180` 을 넣습니다.
 
 ### 설정
 
@@ -82,6 +87,8 @@ cd ../server && bun install && bun run dev   # http://127.0.0.1:8780/
 | `CLAUDE_EXE_COMMAND`     | 자동                | Claude Code 실행 파일 경로. 비우면 PATH 와 흔한 설치 자리에서 찾음 |
 | `ACCESS_ALLOWED_ORIGINS` | 없음                | 루프백 밖에서 상태 변경 요청을 허용할 Origin(쉼표, 정확히 일치) |
 | `ACCESS_ALLOWED_HOSTS`   | 이 PC              | 화면, API 를 받아 줄 추가 호스트 이름(쉼표, 포트 제외)       |
+| `FORGESTEAD_RUN_DIR`     | `~/.forgestead/run` | 「플랫폼 전환」이 쓰는 알림 폴더(절대 경로). 세 제품(Dev, Research, Video Agent)에 같은 값을 줘야 서로 찾음 |
+| `FORGESTEAD_PEERS`       | 켬                  | `off` 면 알리지도 찾지도 않음(시험, 화면 확인 인스턴스). 세 제품이 같이 쓰는 키 |
 
 ## 연구 폴더 규칙
 
@@ -110,8 +117,8 @@ bib 를 못 쓰면 분석은 그대로 두고 서재의 분석 상태 칸과 그
 
 ## 화면
 
-상단바에 프로젝트 고르기(등록, 설정, 「폴더 없음」 표시), 탭 네 개(Alt+1~4), 버전, 작업 줄 단추(도는 것, 줄 선 것
-수)가 있습니다. 작업 줄 단추를 누르면 서랍이 열려 도는 작업의 실시간 활동, 줄 선 작업, 중단, 최근 끝난 작업과 실패
+상단바에 플랫폼 전환, 프로젝트 고르기(등록, 설정, 「폴더 없음」 표시), 탭 네 개(Alt+1~4), 버전, 작업 줄 단추(도는
+것, 줄 선 것 수)가 있습니다. 작업 줄 단추를 누르면 서랍이 열려 도는 작업의 실시간 활동, 줄 선 작업, 중단, 최근 끝난 작업과 실패
 이유를 봅니다. Claude 작업은 한 번에 하나만 돌고 나머지는 줄을 섭니다. 창 폭이 1200px 이상이면 작업 줄 단추에 지금
 도는 작업의 종류와 제목이 보입니다(길면 말줄임).
 
@@ -120,6 +127,24 @@ bib 를 못 쓰면 분석은 그대로 두고 서재의 분석 상태 칸과 그
 결과가 화면에 바로 나옵니다. 실패와 중단은 늘 띄웁니다). 탭이 가려진 사이 끝난 작업은 탭 제목 앞에 수로 적고
 (`(2) 현황 ...`), 탭으로 돌아오면 그 알림을 띄우고(4개까지, 실패와 중단 먼저. 나머지는 수만) 수를 지웁니다. 서버와
 연결이 끊긴 사이 끝난 작업은 알리지 않으니 작업 줄 서랍의 「최근 끝난 작업」을 보세요.
+
+**플랫폼 전환** (0.5.0): 상단바 왼쪽 로고 옆의 격자 단추를 누르면 Dev Agent(개발), Research Agent(연구), Video
+Agent(영상) 세 줄이 나옵니다. 이 PC 에 떠 있는 다른 제품은 누르면 그 화면으로 옮겨 갑니다(같은 탭. Ctrl/Cmd+누르기와
+가운데 누르기는 새 탭). 떠 있지 않은 제품은 「꺼짐」으로 흐리게 보이며 고를 수 없습니다. 지금 보는 제품에는 「지금」
+꼬리표가 붙습니다. 키보드로는 단추에서 Enter, Space 로 열고 위아래 화살표로 줄을 옮기며 Esc 로 닫습니다. 세 제품의
+메뉴는 모양과 동작이 같습니다.
+
+- 상태는 메뉴를 열 때마다, 그리고 메뉴를 연 채 창으로 돌아올 때 확인합니다(주기적으로 묻지 않습니다). 제품은 뜰 때
+  `~/.forgestead/run/<제품>.json` 에 자기 주소를 적고 끝날 때(터미널 창을 닫을 때 포함) 지웁니다. 다른 제품은 그 주소가
+  정말 그 제품으로 답할 때만 떠 있는 것으로 봅니다. 그래서 포트를 바꿔 띄워도 찾고, 비정상 종료로 남은 기록은 꺼짐으로
+  보입니다.
+- 같은 제품을 둘 띄우면 먼저 뜬 것이 메뉴에 남습니다.
+- 화면을 이 PC 가 아닌 주소(다른 기기에서 `tailscale serve` 등)로 열었거나, `localhost` 여도 이 제품의 포트가 아닌
+  포트(SSH 포트 포워딩, 화면 개발 서버)로 열었으면 다른 제품으로 옮겨 갈 수 없습니다. 메뉴의 주소가 서버 PC 의
+  `127.0.0.1` 이기 때문입니다(메뉴에 안내가 뜹니다).
+- SSH 포워딩으로 연 화면은 다른 제품 포트도 같은 번호로 포워딩해야 옮겨 갑니다(같은 번호로 넘긴 포워딩은 화면이
+  가려내지 못합니다).
+- 폴더는 `FORGESTEAD_RUN_DIR`(세 제품에 같은 값), 끄려면 `FORGESTEAD_PEERS=off`. API 는 `GET /api/platforms` 입니다.
 
 단축키는 Alt+1~4(탭), Alt+J(작업 줄), Alt+T(테마)입니다. macOS 는 Option 이고, 입력 칸 안에서는 글자 입력이
 우선이라 Option+글쇠가 단축키로 먹지 않습니다(입력 칸 밖에서 누르세요). Windows, Linux 의 Alt 는 입력 칸 안에서도
@@ -331,6 +356,9 @@ Claude 가 하는 일은 모두 core 작업 줄의 작업입니다. 작업마다
       | `~/.kube`, `~/.config/gcloud`, `~/.azure` | 클라우드 자격 증명 |
       | `~/.m2/settings.xml`, `~/.gradle/gradle.properties`, `~/.terraform.d/credentials.tfrc.json` | 빌드, 배포 도구 토큰 |
       | `~/.pgpass`, `~/.my.cnf` | 데이터베이스 비밀번호 |
+      | `~/.forgestead` | 세 제품의 플랫폼 알림 폴더 기본 자리(알림에 「내 알림인지」 확인하는 토큰이 든다) |
+
+      설정한 플랫폼 알림 폴더(`FORGESTEAD_RUN_DIR`)도 읽기와 쓰기를 함께 막습니다(홈 밖에 두어도).
 
     - `allowRead`: 그 프로젝트 폴더(등록한 경로와 실제 경로 둘 다 — 사이에 심볼릭 링크가 끼어도 읽히게), `SHELL_HOME_READS`,
       프로젝트 설정의 셸 읽기 경로(아래). 비밀이 없는 자리만, 넓은 상위 폴더 없이 둡니다(`~/.local` 전체가 아니라 `bin`,

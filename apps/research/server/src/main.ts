@@ -3,17 +3,20 @@ import { join } from 'node:path';
 import { readEnvFile } from '@forgestead/agent-core/config/env.ts';
 import { type Listener, listen, PortInUseError } from '@forgestead/agent-core/http/listen.ts';
 import { fileLogPath, log, startFileLog } from '@forgestead/agent-core/log.ts';
+import { announcePlatform } from '@forgestead/agent-core/platform/peers.ts';
 
 import { APP_NAME, DEFAULT_PORT, LOG_FILE } from './app-info.ts';
 import { ENV_FILE, ensureEnvFile } from './boot/env-template.ts';
 import { createServices } from './boot/services.ts';
 import { ENV_KEYS, loadConfig } from './config/config.ts';
+import { researchSelf } from './config/peers.ts';
 import { openResearchDatabase, type ResearchDatabase } from './db/open.ts';
 import { createHandler } from './http/app.ts';
 
 /**
  * 진입점. 홈은 실행한 현재 디렉터리(`bun run dev` 면 `server/`)다. 로그는 표준 출력과 홈의 `logs/research-agent.log`.
  * 포트를 먼저 잡고 DB 를 연다(같은 홈에서 이미 도는 인스턴스가 있으면 포트에서 멈춘다).
+ * 뜨면 알림 폴더(`~/.forgestead/run`)에 자기 주소를 적고 끝낼 때 지운다. 다른 제품의 「플랫폼 전환」 메뉴가 이것으로 찾는다.
  */
 function main(): void {
   const home = process.cwd();
@@ -26,7 +29,14 @@ function main(): void {
   const listener = listenOrExit(config.port);
   const database = openOrExit(home);
 
-  const services = createServices(database.db, { model: config.model, effort: config.effort, executable: config.claudeExecutable });
+  const services = createServices(database.db, {
+    model: config.model,
+    effort: config.effort,
+    executable: config.claudeExecutable,
+    // 샌드박스 셸이 플랫폼 알림 폴더(토큰이 든 세 제품의 알림)를 읽거나 고치지 못하게. 기본 자리(~/.forgestead)는
+    // 비밀 자리 목록에도 있다. 홈 밖으로 바꿨을 때도 막으려고 설정값을 넣는다
+    shellDenyPaths: [config.peers.runDir],
+  });
   // 앞 프로세스에서 끊긴 작업은 닫고(기록 상태도 맞춘다) 줄을 돌린다
   const closed = services.jobs.start();
   if (closed.length > 0) {
@@ -44,8 +54,13 @@ function main(): void {
       staticDir: config.staticDir,
       version: config.version,
       model: config.model,
+      peers: config.peers,
     }),
   );
+  // 요청을 받기 시작한 뒤에 알린다(다른 제품이 알림을 보자마자 확인 호출을 한다). 알림에는 실제로 연 포트를 적는다
+  const announced = announcePlatform(researchSelf(config.version, listener.port), config.peers);
+  // 정리 단계를 거치지 않고 끝나는 길(처리되지 않은 예외의 process.exit)에서도 알림 파일을 지운다
+  process.on('exit', () => announced.close());
 
   let stopping = false;
   const shutdown = async (code: number) => {
@@ -54,6 +69,8 @@ function main(): void {
     }
     stopping = true;
     log.info('끕니다: 도는 작업을 멈추고 DB 를 닫습니다.');
+    // 먼저 알림을 지운다: 정리하는 동안 다른 제품의 전환 메뉴에 떠 있는 것으로 보이지 않게
+    announced.close();
     try {
       await services.jobs.close();
       await listener.server.stop(true);
@@ -65,6 +82,8 @@ function main(): void {
   };
   process.on('SIGINT', () => void shutdown(0));
   process.on('SIGTERM', () => void shutdown(0));
+  // 터미널 창을 닫으면 SIGHUP 이 온다. 처리기가 없으면 정리 없이 끝나 플랫폼 알림(research.json)이 남는다
+  process.on('SIGHUP', () => void shutdown(0));
 
   const logFile = fileLogPath();
   log.info(`${APP_NAME} ${config.version}: http://127.0.0.1:${listener.port}/ (홈: ${home}${logFile === null ? '' : `, 로그: ${logFile}`})`);

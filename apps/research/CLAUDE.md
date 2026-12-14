@@ -8,8 +8,10 @@ Research Agent 는 연구 폴더 하나를 프로젝트로 등록해, Claude 가
 
 - `server/`: Bun, Hono, SQLite(drizzle). 포트 8780. 홈은 서버를 띄운 폴더(`process.cwd()`)다.
 - `web/`: React, Vite. `bun run build` 결과는 `server/static/app/` 에 놓이고 커밋하지 않는다.
-- 화면은 응답 타입을 `@api/*` 로 `server/src/api/` 에서 가져온다. `server/src/api/` 의 파일은 같은 폴더의 파일만
-  가져온다. 그래야 화면 타입 검사가 서버 의존 없이 돈다.
+- 화면은 응답 타입을 `@api/*` 로 `server/src/api/` 에서 가져온다. `server/src/api/` 의 파일은 같은 폴더의 파일과
+  core `api/` 의 응답 파일만 가져온다(`server/test/api-contract.test.ts`). 그래서 화면 빌드에 서버 코드가 딸려 가지 않는다.
+- 화면의 타입 검사, 시험, 빌드는 core 를 `server/node_modules` 에서 읽는다. `server` 에서 `bun install` 을 먼저 한다.
+- 상단바의 「플랫폼 전환」 메뉴는 dev, video 와 같은 모양과 동작이다. 상세: `.claude/rules/platform-switcher.md`
 
 ## 확인 명령
 
@@ -27,7 +29,7 @@ cd web && bun run typecheck && bun run test && bun run build
 
 ## 공통 코어
 
-- `@forgestead/agent-core` 는 태그(`github:Forgestead/agent-core#v0.1.1`)로만 받는다. 브랜치, 커밋 해시, 로컬 링크로
+- `@forgestead/agent-core` 는 태그(`github:Forgestead/agent-core#v0.1.2`)로만 받는다. 브랜치, 커밋 해시, 로컬 링크로
   바꾸지 않는다. 설치되면 `server/node_modules/@forgestead/agent-core/` 에 있다.
 - core 를 이 저장소에서 고치지 않는다. 결함이나 부족한 API 는 core 저장소 이슈로 남기고, 제품에서 얇게 감싼다.
 - core 함정을 따른다.
@@ -94,7 +96,8 @@ cd web && bun run typecheck && bun run test && bun run build
   셸이 읽은 것은 같은 세션의 다음 「웹」 차례가 볼 수 있으므로, 「웹」이 `Read` 로 이미 읽는 것(프로젝트 폴더)과 비밀
   없는 도구 자리만 연다.
   - `denyRead`(`SANDBOX_DENY_READ`): `~/`, `SHELL_SECRET_PATHS`(core `HOME_SECRET_PATHS` 와 `SHELL_EXTRA_SECRETS`),
-    공용 Claude 임시 폴더(`/tmp/claude-<uid>`, `/private/tmp` 꼴).
+    공용 Claude 임시 폴더(`/tmp/claude-<uid>`, `/private/tmp` 꼴). 설정된 플랫폼 알림 폴더는 `shellDenyPaths` 로
+    `denyRead`, `denyWrite` 끝에 붙는다(`main.ts`).
   - `allowRead`(`sandboxAllowRead`): 프로젝트 폴더(등록한 경로와 실제 경로), `SHELL_HOME_READS`(파이썬, Node, Rust, JVM,
     Julia, R 도구와 모델 캐시), 프로젝트 설정의 셸 읽기 경로(`project.shell_read_paths`). 비밀이 없는 자리만, 넓은 상위
     폴더(`~/.local`, `~/.cache`, `~/.cargo` 전체) 없이 더한다. 다시 연 자리 안에 비밀이 있으면 `SHELL_EXTRA_SECRETS` 에
@@ -125,6 +128,8 @@ cd web && bun run typecheck && bun run test && bun run build
 - 공용 준비 코드는 `server/test/support/jobs.ts`(`jobRig`), `server/test/support/http.ts`(`httpRig`)다.
 - `fakeRunner` 는 도구가 오류일 때만 `TOOL_RESULT` 를 낸다. 성공한 Bash 결과가 필요한 시험은 이벤트를 직접 넣는다.
 - HTTP 시험의 Host 헤더는 `127.0.0.1:8780` 이다. 다른 Host 는 core `checkAccess` 가 403 으로 막는다.
+- 앱을 띄우는 시험, 스크립트, 화면 확인 인스턴스를 만들 때는 `.claude/rules/platform-switcher.md` 의
+  「사람이 쓰지 않는 인스턴스」를 따른다.
 
 ## 함정
 

@@ -36,7 +36,7 @@ test('OS 환경이 .env 보다 먼저다', () => {
   expect(config.claudeExecutable).toBe('/opt/claude/bin/claude');
 });
 
-test('키 이름: 제품 키는 RESEARCH_AGENT_*, 실행 파일은 dev, video 와 같은 CLAUDE_EXE_COMMAND', () => {
+test('키 이름: 제품 키는 RESEARCH_AGENT_*, 실행 파일과 플랫폼 찾기는 dev, video 와 같은 키', () => {
   expect(ENV_KEYS).toEqual({
     port: 'RESEARCH_AGENT_PORT',
     model: 'RESEARCH_AGENT_MODEL',
@@ -44,6 +44,8 @@ test('키 이름: 제품 키는 RESEARCH_AGENT_*, 실행 파일은 dev, video �
     claudeExecutable: 'CLAUDE_EXE_COMMAND',
     origins: 'ACCESS_ALLOWED_ORIGINS',
     hosts: 'ACCESS_ALLOWED_HOSTS',
+    runDir: 'FORGESTEAD_RUN_DIR',
+    peers: 'FORGESTEAD_PEERS',
   });
 });
 

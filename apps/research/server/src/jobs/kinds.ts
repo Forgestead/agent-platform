@@ -235,6 +235,11 @@ export interface RequestArgs {
   readonly allowedDomains: readonly string[];
   /** 샌드박스 작업이 셸에 더 여는 홈 경로(프로젝트 설정, `cleanShellReadPaths` 로 고른 것). */
   readonly shellReads?: readonly string[];
+  /**
+   * 샌드박스 셸이 읽지도 쓰지도 못하게 더 막는 절대 경로(`denyRead`, `denyWrite`). 설정된 플랫폼 알림 폴더
+   * (`FORGESTEAD_RUN_DIR`)를 넣는다. 홈 밖에 두면 홈 전체 금지(`~/`)가 덮지 않기 때문이다.
+   */
+  readonly shellDenyPaths?: readonly string[];
   readonly signal?: AbortSignal;
   readonly onActivity?: Listener;
 }
@@ -280,9 +285,9 @@ export function requestFor<K extends JobKind>(kind: K, args: RequestArgsFor<K>):
           allowUnsandboxedCommands: false,
           network: { allowedDomains: [...args.allowedDomains] },
           filesystem: {
-            denyRead: [...SANDBOX_DENY_READ],
+            denyRead: [...SANDBOX_DENY_READ, ...(args.shellDenyPaths ?? [])],
             allowRead: sandboxAllowRead(args.cwd, args.shellReads ?? []),
-            denyWrite: sandboxDenyWrite(args.cwd, s.shellDenyWrites),
+            denyWrite: [...sandboxDenyWrite(args.cwd, s.shellDenyWrites), ...(args.shellDenyPaths ?? [])],
           },
         }
       : null,

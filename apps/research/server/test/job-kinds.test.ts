@@ -330,6 +330,8 @@ test('샌드박스 작업은 샌드박스(허용 도메인, 홈 읽기 금지와
     '~/.terraform.d/credentials.tfrc.json',
     '~/.pgpass',
     '~/.my.cnf',
+    // 세 제품의 플랫폼 알림 폴더 기본 자리(알림에 토큰이 든다)
+    '~/.forgestead',
     ...(uid === undefined ? [] : [`/tmp/claude-${uid}`, `/private/tmp/claude-${uid}`]),
   ];
   expect(SANDBOX_DENY_READ).toEqual(denyRead);

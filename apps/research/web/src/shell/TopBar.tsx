@@ -8,6 +8,7 @@ import { app, useApp } from '../lib/store.ts';
 import { toggleTheme, useTheme } from '../lib/theme.ts';
 import { AppLink } from '../ui/bits.tsx';
 import { Book, Chat, Clock, Flask, Gauge, Logo, Moon, Queue, Sun } from '../ui/icons.tsx';
+import { PlatformSwitcher } from './PlatformSwitcher.tsx';
 import { ProjectPicker } from './ProjectPicker.tsx';
 
 const TAB_ICONS: Readonly<Record<TabId, () => ReactNode>> = {
@@ -17,7 +18,7 @@ const TAB_ICONS: Readonly<Record<TabId, () => ReactNode>> = {
   chat: () => <Chat />,
 };
 
-/** 상단바: 앱 이름, 프로젝트 고르기, 탭 네 개, 연결 상태, 버전, 작업 줄 단추, 테마. 단축키는 App 이 받는다. */
+/** 상단바: 앱 이름, 플랫폼 전환, 프로젝트 고르기, 탭 네 개, 연결 상태, 버전, 작업 줄 단추, 테마. 단축키는 App 이 받는다. */
 export function TopBar({ active, hasProject }: { readonly active: TabId; readonly hasProject: boolean }) {
   return (
     <header className="top">
@@ -30,6 +31,7 @@ export function TopBar({ active, hasProject }: { readonly active: TabId; readonl
           <span className="s">연구 자동화</span>
         </span>
       </AppLink>
+      <PlatformSwitcher active={active} />
       <ProjectPicker />
       {hasProject ? (
         <nav className="nav" aria-label="화면">

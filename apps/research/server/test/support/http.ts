@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import type { PeerOptions } from '@forgestead/agent-core/platform/peers.ts';
 import { fakeRunner } from '@forgestead/agent-core/testing/fake-claude.ts';
 
 import { APP_VERSION } from '../../src/app-info.ts';
@@ -31,7 +32,13 @@ export interface HttpRig {
 }
 
 export function httpRig(
-  options: { readonly windows?: boolean; readonly sandboxMissing?: readonly string[]; readonly download?: (url: string) => Promise<Downloaded> } = {},
+  options: {
+    readonly windows?: boolean;
+    readonly sandboxMissing?: readonly string[];
+    readonly download?: (url: string) => Promise<Downloaded>;
+    /** 떠 있는 플랫폼 찾기. 주지 않으면 끈다. 켜는 시험은 임시 알림 폴더를 준다. */
+    readonly peers?: PeerOptions;
+  } = {},
 ): HttpRig {
   const database = openResearchMemoryDatabase();
   let replies: Respond[] = [];
@@ -69,6 +76,8 @@ export function httpRig(
     staticDir,
     version: APP_VERSION,
     model: 'haiku',
+    // 시험은 다른 제품을 찾지 않는다(사용자의 알림 폴더 ~/.forgestead/run 을 읽지도 쓰지도 않는다)
+    peers: options.peers ?? { runDir: join(staticDir, 'run'), enabled: false },
   });
   const call: HttpRig['call'] = (method, path, body, headers = {}) => {
     const init: RequestInit = { method, headers: { host: `127.0.0.1:${PORT}`, ...headers } };

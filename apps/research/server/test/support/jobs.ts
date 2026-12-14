@@ -18,7 +18,10 @@ export interface JobRig {
 }
 
 /** 가짜 실행기(core fakeRunner)를 끼운 작업 서비스. 줄은 돌려 둔다. */
-export function jobRig(f: Fixture, options: { readonly windows?: boolean; readonly sandboxMissing?: readonly string[]; readonly effort?: string } = {}): JobRig {
+export function jobRig(
+  f: Fixture,
+  options: { readonly windows?: boolean; readonly sandboxMissing?: readonly string[]; readonly effort?: string; readonly shellDenyPaths?: readonly string[] } = {},
+): JobRig {
   const s = services(f, options);
   let replies: Respond[] = [];
   let used = 0;
@@ -32,6 +35,7 @@ export function jobRig(f: Fixture, options: { readonly windows?: boolean; readon
     model: 'haiku',
     effort: options.effort ?? null,
     gitIdentity: () => ({ name: 'Rig "Tester"', email: 'rig@example.invalid' }),
+    ...(options.shellDenyPaths === undefined ? {} : { shellDenyPaths: options.shellDenyPaths }),
   });
   jobs.start();
   return {

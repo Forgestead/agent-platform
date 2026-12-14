@@ -231,6 +231,23 @@ test('작업은 그 작업의 맞춤 도구만 쓴다: 다른 기록 도구는 �
   expect(rig.s.candidates.list(p.id)).toEqual([]);
 });
 
+test('설정된 플랫폼 알림 폴더는 샌드박스 셸의 읽기 금지와 쓰기 금지 끝에 붙는다(홈 밖에 두어도 막는다)', async () => {
+  await rig.jobs.close();
+  rig = jobRig(f, { shellDenyPaths: ['/srv/forgestead-run'] });
+  const p = f.project();
+  rig.respond(() => ({ text: '답' }));
+  rig.jobs.chat(p.id, '돌려 줘', 'RUN');
+  await rig.idle();
+  const fs = rig.requests[0]?.sandbox?.filesystem;
+  expect(fs?.denyRead?.at(-1)).toBe('/srv/forgestead-run');
+  expect(fs?.denyRead).toContain('~/.forgestead');
+  expect(fs?.denyWrite?.at(-1)).toBe('/srv/forgestead-run');
+  // 셸이 없는 「웹」은 샌드박스가 없다
+  rig.jobs.chat(p.id, '찾아 줘', 'WEB');
+  await rig.idle();
+  expect(rig.requests[1]?.sandbox).toBeNull();
+});
+
 test('「실행」 앞에 앱 관리 폴더를 만든다(Linux 샌드박스의 쓰기 금지는 시작할 때 있는 자리만 막는다), 셸 쓰기 금지에 절대 경로로 넣는다', async () => {
   const p = f.project();
   rmSync(join(p.root, 'references'), { recursive: true, force: true });
