@@ -51,9 +51,14 @@ export function DocMenu({ projectId, stage, version }: { readonly projectId: num
 /** 단계 문서를 앱 안에서 보는 창. md 를 표와 목록으로 그리고 테마 색을 따른다. md 글 그대로 복사하거나 내려받을 수 있다. */
 function DocDialog(props: { readonly title: string; readonly text: string; readonly downloadUrl: string; readonly onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const d = ref.current;
-    if (d !== null && !d.open) d.showModal();
+    if (d !== null && !d.open) {
+      d.showModal();
+      // showModal 은 첫 단추(「복사」)에 초점을 준다. autoFocus 는 그보다 먼저 불려 듣지 않으므로 연 뒤에 옮긴다
+      closeButton.current?.focus();
+    }
   }, []);
   const copy = async () => {
     if (await copyText(props.text)) toast('문서를 복사했습니다.', 'ok');
@@ -70,7 +75,7 @@ function DocDialog(props: { readonly title: string; readonly text: string; reado
         <a className="btn sm" href={props.downloadUrl} download="">
           받기 (.md)
         </a>
-        <button className="btn sm primary" onClick={() => ref.current?.close()} autoFocus>
+        <button ref={closeButton} className="btn sm primary" onClick={() => ref.current?.close()}>
           닫기
         </button>
       </div>

@@ -13,8 +13,9 @@ export interface MenuItem {
 }
 
 /**
- * 단추를 누르면 아래로 펴지는 작은 메뉴. 밖을 누르거나 Esc, Tab 이면 닫는다(Esc 는 초점을 단추로 돌린다).
- * 키보드: 단추에서 아래 화살표로 열고, 항목 사이는 위아래 화살표와 Home, End 로 옮긴다.
+ * 단추를 누르면 아래로 펴지는 작은 메뉴. 밖을 누르거나 Esc, Tab 이면 닫는다(Esc 와 항목 고르기는 초점을 단추로 돌린다).
+ * 키보드: 단추에서 Enter, Space, 아래 화살표로 열면 첫 항목에 초점이 가고, 항목 사이는 위아래 화살표와 Home, End 로
+ * 옮긴다. 항목은 Enter 와 Space 로 고른다.
  */
 export function Menu(props: { readonly label: ReactNode; readonly title?: string; readonly className?: string; readonly items: readonly MenuItem[] }) {
   const [open, setOpen] = useState(false);
@@ -73,6 +74,10 @@ export function Menu(props: { readonly label: ReactNode; readonly title?: string
     } else if (e.key === 'Home' || e.key === 'End') {
       e.preventDefault();
       list[e.key === 'Home' ? 0 : list.length - 1]?.focus();
+    } else if (e.key === ' ' && list[at]?.tagName === 'A') {
+      // 링크 항목(내려받기)은 Space 로 눌리지 않는다(단추 항목만 된다) — 메뉴 항목은 Space 로도 고른다
+      e.preventDefault();
+      list[at]!.click();
     }
   };
 
@@ -86,7 +91,8 @@ export function Menu(props: { readonly label: ReactNode; readonly title?: string
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         title={props.title}
-        onClick={() => (open ? setOpen(false) : show(false))}
+        // Enter, Space 로 누른 것(detail 0)이면 첫 항목에 초점을 둔다. 마우스로 열면 단추에 둔다
+        onClick={(e) => (open ? setOpen(false) : show(e.detail === 0))}
       >
         {props.label}
         <span className="chev" aria-hidden>
@@ -97,7 +103,7 @@ export function Menu(props: { readonly label: ReactNode; readonly title?: string
         <div className={`menu-pop ${side}`} id={id} role="menu">
           {props.items.map((item) =>
             item.href !== undefined ? (
-              <a key={item.key} role="menuitem" className="menu-item" href={item.href} download={item.download === true ? '' : undefined} onClick={() => close(false)}>
+              <a key={item.key} role="menuitem" className="menu-item" href={item.href} download={item.download === true ? '' : undefined} onClick={() => close(true)}>
                 {item.label}
                 {item.hint !== undefined && <span className="hint">{item.hint}</span>}
               </a>
