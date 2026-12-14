@@ -26,6 +26,33 @@ function specifiersOf(text: string): string[] {
   return found;
 }
 
+/** api/ 의 같은 폴더 파일(`./x.ts`)이 아닌 모듈 이름인가. 하위 폴더도, `../` 도, 패키지도 받지 않는다. */
+function leavesApi(specifier: string): boolean {
+  return !/^\.\/[^/]+$/.test(specifier);
+}
+
+describe('api/', () => {
+  // 화면 묶음이 이 파일들을 가져간다. api/ 밖을 가져오면 서버 코드(node:fs 등)가 화면 묶음에 딸려 간다
+  test('api/*.ts 는 api/ 안의 파일만 가져온다(패키지, node:, api/ 밖의 상대 경로를 가져오지 않는다)', () => {
+    const api = filesUnder(join(SRC, 'api'));
+    expect(api.length).toBeGreaterThan(0);
+    const outside = api.flatMap((file) =>
+      specifiersOf(readFileSync(file, 'utf8'))
+        .filter(leavesApi)
+        .map((s) => `${srcPath(file)}: ${s}`),
+    );
+    expect(outside).toEqual([]);
+  });
+
+  test('api/ 밖을 가져오는 줄을 잡는다', () => {
+    const bad = ["import { log } from '../log.ts';", "import { readFileSync } from 'node:fs';", "export type { X } from './sub/x.ts';", "import type { Hono } from 'hono';"];
+    for (const line of bad) {
+      expect(specifiersOf(line).filter(leavesApi), line).toHaveLength(1);
+    }
+    expect(specifiersOf("import type { PlatformId } from './peers.ts';").filter(leavesApi)).toEqual([]);
+  });
+});
+
 describe('MCP SDK', () => {
   const MCP = '@modelcontextprotocol/sdk';
 
