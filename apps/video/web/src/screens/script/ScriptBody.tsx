@@ -1,12 +1,48 @@
 import type { PlanData, ScriptData } from '@api/stage-data.ts';
 import { spans, timeRange } from '@api/timecode.ts';
 
+import { chapters } from '../../lib/chapters.ts';
+import { copyText } from '../../lib/clipboard.ts';
 import { seconds } from '../../lib/format.ts';
 import { silentSeconds, slackSeconds } from '../../lib/time-fit.ts';
 import { Item } from '../../review/Item.tsx';
+import { confirmAsk } from '../../ui/confirm.tsx';
 import { Alert } from '../../ui/icons.tsx';
 import { seriesColor } from '../../ui/SegBar.tsx';
 import { tipHandlers } from '../../ui/tip.tsx';
+import { toast } from '../../ui/toast.tsx';
+
+/**
+ * 「챕터 복사」: 유튜브 설명란에 붙일 챕터 글(구성마다 `0:00 이름`)을 클립보드에 넣는다. 유튜브가 챕터로 보지 않을
+ * 조건(구성 3개 미만, 10초 미만 구성)이면 복사 전에 알리고, 그래도 복사할 수 있다.
+ */
+function ChapterCopy({ sections }: { readonly sections: ScriptData['sections'] }) {
+  const copy = async () => {
+    const c = chapters(sections);
+    if (c.warnings.length > 0) {
+      const go = await confirmAsk(
+        '유튜브가 챕터로 보지 않을 수 있습니다',
+        `${c.warnings.join('\n')}\n\n유튜브는 첫 줄이 0:00 이고, 시각이 3개 이상이며, 챕터마다 10초 이상일 때 챕터로 나눕니다. 그대로 복사할까요?`,
+        '그래도 복사',
+        'plain',
+      );
+      if (!go) return;
+    }
+    if (await copyText(c.text)) toast(`챕터 ${c.lines.length}줄을 복사했습니다. 유튜브 설명란에 붙이세요.`, 'ok');
+    else toast('복사하지 못했습니다. 브라우저의 클립보드 권한을 확인하세요.', 'err');
+  };
+  return (
+    <button
+      type="button"
+      className="btn sm"
+      onClick={() => void copy()}
+      disabled={sections.length === 0}
+      title="유튜브 설명란에 붙일 챕터 글(0:00 구성 이름)을 복사합니다. 시각은 배정한 초를 차례로 더한 값입니다."
+    >
+      챕터 복사
+    </button>
+  );
+}
 
 /**
  * ④ 대본 본문: 읽는 시간 미터 목록(구성마다 배정한 초를 눈금으로, 넘치면 상태색 + 아이콘 + 「넘침」 글)과
@@ -98,6 +134,7 @@ export function ScriptBody({ data, plan }: { readonly data: ScriptData; readonly
         <h2>
           구성별 대본 <span className="badge gray">{data.sections.length}개</span>
           <span className="sp" />
+          <ChapterCopy sections={data.sections} />
           <span className="badge num">
             총 {seconds(data.totalSec)} · 읽는 시간 {seconds(data.readingTotalSec)}
           </span>
