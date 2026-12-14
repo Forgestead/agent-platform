@@ -7,6 +7,7 @@ import { copyText } from '../lib/clipboard.ts';
 import { Doc } from '../ui/icons.tsx';
 import { Menu, type MenuItem } from '../ui/Menu.tsx';
 import { toast, toastError } from '../ui/toast.tsx';
+import { MdView } from './MdView.tsx';
 
 /**
  * 검토 막대의 「문서」 메뉴: 단계 문서를 앱 안에서 보기, md 받기, 장면이면 장면표(CSV), 대본이면 낭독 글(txt).
@@ -47,7 +48,7 @@ export function DocMenu({ projectId, stage, version }: { readonly projectId: num
   );
 }
 
-/** 단계 문서(md 글)를 앱 안에서 보는 창. 테마 색을 따르고, 복사하거나 내려받을 수 있다. */
+/** 단계 문서를 앱 안에서 보는 창. md 를 표와 목록으로 그리고 테마 색을 따른다. md 글 그대로 복사하거나 내려받을 수 있다. */
 function DocDialog(props: { readonly title: string; readonly text: string; readonly downloadUrl: string; readonly onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -73,9 +74,9 @@ function DocDialog(props: { readonly title: string; readonly text: string; reado
           닫기
         </button>
       </div>
-      <pre tabIndex={0} aria-label="단계 문서 글">
-        {props.text}
-      </pre>
+      <div className="docbody" tabIndex={0} aria-label="단계 문서">
+        <MdView text={props.text} />
+      </div>
     </dialog>
   );
 }

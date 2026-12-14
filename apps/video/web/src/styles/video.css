@@ -184,8 +184,18 @@ dialog.confirm.docdlg { width: min(860px, calc(100vw - 32px)); max-height: calc(
 dialog.confirm.docdlg[open] { display: flex; flex-direction: column; gap: 12px; }
 .docdlg .dochead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .docdlg .dochead .sp { flex: 1; }
-.docdlg pre { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg2); color: var(--text);
-  font-family: var(--mono); font-size: 12.5px; line-height: 1.65; white-space: pre-wrap; word-break: break-word; }
+.docdlg .docbody { flex: 1; min-height: 0; overflow: auto; padding: 4px 18px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg2); color: var(--text); }
+/* 그린 단계 문서(MdView): 제목, 목록, 표, 내레이션 인용 */
+.mdv { font-size: 13.5px; line-height: 1.7; color: var(--text2); }
+.mdv h3, .mdv h4, .mdv h5 { color: var(--text); margin: 16px 0 6px; letter-spacing: -.01em; }
+.mdv h3 { font-size: 17px; } .mdv h4 { font-size: 14.5px; } .mdv h5 { font-size: 13.5px; }
+.mdv p, .mdv blockquote { margin: 6px 0; white-space: pre-wrap; word-break: break-word; }
+.mdv ul, .mdv ol { margin: 6px 0; padding-left: 22px; }
+.mdv blockquote { padding: 6px 12px; border-left: 3px solid var(--line2); color: var(--text); background: var(--surface2); border-radius: 0 8px 8px 0; }
+.mdv .mdv-table { overflow-x: auto; margin: 8px 0; }
+.mdv table { border-collapse: collapse; font-size: 12.5px; min-width: 100%; }
+.mdv th, .mdv td { border: 1px solid var(--line); padding: 5px 8px; text-align: left; vertical-align: top; }
+.mdv th { background: var(--surface2); color: var(--text); font-weight: 600; white-space: nowrap; }
 .qlist { display: flex; flex-direction: column; gap: 10px; }
 .q { border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); background: var(--warnbg); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
 .q.done { border-color: var(--line); background: var(--surface2); }
