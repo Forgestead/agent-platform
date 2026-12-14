@@ -4,8 +4,10 @@ import { join, resolve } from 'node:path';
 import { type AccessConfig, accessConfig } from '@forgestead/agent-core/http/access-control.ts';
 import { type EnvMap, envValue, isBlank } from '@forgestead/agent-core/config/env.ts';
 import { log } from '@forgestead/agent-core/log.ts';
+import type { PeerOptions } from '@forgestead/agent-core/platform/peers.ts';
 
 import pkg from '../../package.json' with { type: 'json' };
+import { PEER_ENV_KEYS, peersConfig } from './peers.ts';
 
 /** 화면·API 포트(설계 2장). 연구는 8780, dev 는 8777 을 쓴다. */
 export const DEFAULT_PORT = 8790;
@@ -13,7 +15,10 @@ export const DEFAULT_PORT = 8790;
 /** 프로젝트 폴더들이 놓이는 곳(홈 기준). */
 export const PROJECTS_DIR = 'projects';
 
-/** 설정 키(`.env`, OS 환경변수). 제품 키는 `VIDEO_AGENT_*`(dev `DEV_AGENT_*`, research `RESEARCH_AGENT_*` 와 같은 꼴). */
+/**
+ * 설정 키(`.env`, OS 환경변수). 제품 키는 `VIDEO_AGENT_*`(dev `DEV_AGENT_*`, research `RESEARCH_AGENT_*` 와 같은 꼴).
+ * 플랫폼 찾기의 둘(`FORGESTEAD_RUN_DIR`, `FORGESTEAD_PEERS`)은 세 제품이 같이 쓴다(`peers.ts`).
+ */
 export const ENV_KEYS = {
   port: 'VIDEO_AGENT_PORT',
   model: 'VIDEO_AGENT_MODEL',
@@ -21,6 +26,7 @@ export const ENV_KEYS = {
   claudeExecutable: 'CLAUDE_EXE_COMMAND',
   origins: 'ACCESS_ALLOWED_ORIGINS',
   hosts: 'ACCESS_ALLOWED_HOSTS',
+  ...PEER_ENV_KEYS,
 } as const;
 
 /**
@@ -52,6 +58,8 @@ export interface AppConfig {
   /** Claude Code 실행 파일. null 이면 core 가 찾는다. */
   readonly claudeExecutable: string | null;
   readonly access: AccessConfig;
+  /** 떠 있는 플랫폼 찾기(알림 폴더, 켬/끔). 위 막대 「플랫폼 전환」 메뉴가 쓴다. */
+  readonly peers: PeerOptions;
   /** 화면 빌드가 놓인 정적 파일 폴더(`server/static`). 없으면 null(API 만 돈다). */
   readonly staticDir: string | null;
   readonly version: string;
@@ -78,6 +86,7 @@ export function loadConfig(osEnv: EnvMap, fileEnv: ReadonlyMap<string, string>, 
     effort: get(ENV_KEYS.effort),
     claudeExecutable: get(ENV_KEYS.claudeExecutable),
     access: accessConfig(get(ENV_KEYS.origins) ?? undefined, get(ENV_KEYS.hosts) ?? undefined),
+    peers: peersConfig(get),
     staticDir: findStaticDir(),
     version: pkg.version,
   };

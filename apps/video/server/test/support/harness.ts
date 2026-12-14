@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { ClaudeRunRequest } from '@forgestead/agent-core/claude/runner.ts';
+import type { PeerOptions } from '@forgestead/agent-core/platform/peers.ts';
 import { type FakeReply, type FakeRunner, type FakeTools, fakeRunner } from '@forgestead/agent-core/testing/fake-claude.ts';
 
 import { type Services, createServices } from '../../src/boot/services.ts';
@@ -24,13 +25,16 @@ export interface HarnessOptions {
   /** 작업 줄을 돌린다(기본 false: 접수만 하고 돌리지 않는다). */
   readonly start?: boolean;
   readonly env?: Record<string, string>;
+  /** 떠 있는 플랫폼 찾기. 주지 않으면 끈다. 켜는 시험은 0700 임시 알림 폴더를 준다. */
+  readonly peers?: PeerOptions;
 }
 
 /** 메모리 DB + 임시 홈 + core 가짜 실행기로 조립한 서비스. */
 export function harness(options: HarnessOptions = {}): Harness {
   const home = mkdtempSync(join(tmpdir(), 'video-home-'));
   const database = openVideoMemoryDatabase();
-  const config = loadConfig(options.env ?? {}, new Map(), home);
+  // 시험은 다른 제품을 찾지 않는다(사용자의 알림 폴더 ~/.forgestead/run 을 읽지도 쓰지도 않는다)
+  const config = { ...loadConfig(options.env ?? {}, new Map(), home), peers: options.peers ?? { runDir: join(home, 'run'), enabled: false } };
   const runner = fakeRunner(options.respond);
   const services = createServices({ config, database, runClaude: runner.run });
   if (options.start === true) {
