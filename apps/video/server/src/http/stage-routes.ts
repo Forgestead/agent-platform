@@ -2,9 +2,11 @@ import { ParamError, pathId } from '@forgestead/agent-core/http/params.ts';
 import type { Hono } from 'hono';
 import { z } from 'zod';
 
-import { STAGES, type StageName } from '../api/stage-data.ts';
+import { STAGES, type ScriptData, type StageName } from '../api/stage-data.ts';
 import type { Services } from '../boot/services.ts';
+import { NotFoundError } from '../errors.ts';
 import { jobView } from '../jobs/views.ts';
+import { attachmentDisposition, exportFile, exportFormat } from '../stage/export.ts';
 import { questionView, stageView } from '../stage/stage-view.ts';
 import { jsonBody } from './respond.ts';
 
@@ -65,6 +67,34 @@ export function stageRoutes(s: Services): (app: Hono) => void {
       const body = await jsonBody(c.req.raw, FEEDBACK);
       const job = s.stages.feedback(pathId(c.req.param('id')), stageParam(c.req.param('stage')), pathId(c.req.param('vid'), 'vid'), body);
       return c.json(jobView(job), 202);
+    });
+
+    // 내보내기(첨부): 장면표 CSV, 낭독 글 txt, 단계 문서 md. 기록에서 그때 만든다
+    app.get('/api/projects/:id/stages/:stage/versions/:vid/export', (c) => {
+      const id = pathId(c.req.param('id'));
+      const stage = stageParam(c.req.param('stage'));
+      const vid = pathId(c.req.param('vid'), 'vid');
+      const format = exportFormat(c.req.query('format'));
+      const project = s.projects.get(id);
+      const row = s.stages.version(vid);
+      if (row.projectId !== id || row.stage !== stage) {
+        throw new NotFoundError(`판을 찾을 수 없습니다(#${vid}).`);
+      }
+      const file = exportFile(format, {
+        projectName: project.name,
+        stage,
+        version: row.version,
+        data: row.data,
+        assets: new Map(s.assets.list(id, 'MATERIAL').map((a) => [a.id, a.file])),
+        // 장면의 구성 이름: 승인된 대본, 없으면 지금 대본
+        script: ((s.stages.approved(id, 'SCRIPT') ?? s.stages.current(id, 'SCRIPT'))?.data as ScriptData | undefined) ?? null,
+      });
+      return c.body(file.body, 200, {
+        'Content-Type': file.contentType,
+        'Content-Disposition': attachmentDisposition(file),
+        'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': 'no-store',
+      });
     });
 
     // 「확인할 것」 답

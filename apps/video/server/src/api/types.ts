@@ -153,6 +153,8 @@ export interface JobView {
   readonly id: number;
   readonly projectId: number;
   readonly kind: JobKind;
+  /** 이 작업이 다루는 단계(다시 하기는 고치는 단계, 자료 분석이면 null). 화면이 작업의 화면을 찾는 데 쓴다. */
+  readonly stage: StageName | null;
   readonly title: string;
   readonly status: JobStatusName;
   readonly error: string | null;

@@ -5,6 +5,8 @@ interface Ask {
   readonly title: string;
   readonly body: string;
   readonly ok: string;
+  /** 지우기처럼 되돌릴 수 없는 동작이면 danger(빨간 단추), 알리고 이어 가는 확인이면 plain. */
+  readonly tone: 'danger' | 'plain';
   readonly resolve: (yes: boolean) => void;
 }
 
@@ -16,9 +18,9 @@ function set(next: Ask | null): void {
   listeners.forEach((fn) => fn());
 }
 
-export function confirmAsk(title: string, body: string, ok = '지우기'): Promise<boolean> {
+export function confirmAsk(title: string, body: string, ok = '지우기', tone: Ask['tone'] = 'danger'): Promise<boolean> {
   current?.resolve(false);
-  return new Promise((resolve) => set({ title, body, ok, resolve }));
+  return new Promise((resolve) => set({ title, body, ok, tone, resolve }));
 }
 
 export function ConfirmHost() {
@@ -53,7 +55,7 @@ export function ConfirmHost() {
             <button className="btn sm" onClick={() => answer(false)}>
               취소
             </button>
-            <button className="btn sm danger" onClick={() => answer(true)} autoFocus>
+            <button className={`btn sm ${ask.tone === 'danger' ? 'danger' : 'primary'}`} onClick={() => answer(true)} autoFocus>
               {ask.ok}
             </button>
           </div>

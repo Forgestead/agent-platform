@@ -3,11 +3,12 @@ import { type ItemKey, type OutputStatus, STAGE_LABELS, type StageName } from '@
 import type { StageView, VersionView } from '@api/types.ts';
 import { useState } from 'react';
 
-import { api, fileUrl } from '../lib/api.ts';
+import { api } from '../lib/api.ts';
 import { ago } from '../lib/format.ts';
 import { go } from '../lib/router.ts';
-import { Check, Doc } from '../ui/icons.tsx';
+import { Check } from '../ui/icons.tsx';
 import { toast, toastError } from '../ui/toast.tsx';
+import { DocMenu } from './DocMenu.tsx';
 import { drafts, feedbackDrafts, useDrafts, useFeedbackDraft } from './review-context.tsx';
 
 export const STATUS_VIEW: Readonly<Record<OutputStatus, { readonly cls: string; readonly label: string }>> = {
@@ -26,7 +27,7 @@ function removedLabel(key: ItemKey): string {
 }
 
 /**
- * 검토 막대(단계 화면 공통, 위에 붙어 있다): 판 고르기, 상태, 앞 판과 바뀐 항목 수, 단계 문서,
+ * 검토 막대(단계 화면 공통, 위에 붙어 있다): 판 고르기, 상태, 앞 판과 바뀐 항목 수, 「문서」 메뉴(보기와 내보내기),
  * 전체 피드백 글 + 항목 코멘트 수, 「피드백 보내기」(새 판), 「승인」(다음 단계 시작).
  */
 export function ReviewBar(props: {
@@ -42,6 +43,8 @@ export function ReviewBar(props: {
   // 전체 피드백 초안. 기획 화면의 「지금 설정에 맞춰 다시 하기」도 보내고 비우므로 저장소 하나를 함께 본다
   const text = useFeedbackDraft(version.id);
   const [busy, setBusy] = useState(false);
+  /** 사람이 피드백 칸을 접거나 편 것(null 이면 아직 손대지 않음: 초안이 있을 때만 편다). */
+  const [opened, setOpened] = useState<boolean | null>(null);
   const label = `${STAGE_LABELS[stage]} ${version.version}판`;
   const st = STATUS_VIEW[version.status];
   const d = version.diff;
@@ -66,6 +69,7 @@ export function ReviewBar(props: {
       await api.feedback(view.projectId, stage, version.id, text, drafts.list(version.id));
       drafts.clear(version.id);
       feedbackDrafts.set(version.id, '');
+      setOpened(null);
       toast(`피드백을 보냈습니다. ${STAGE_LABELS[stage]} 새 판을 만드는 중입니다.`, 'ok');
     } catch (e) {
       toastError(e);
@@ -74,12 +78,17 @@ export function ReviewBar(props: {
     }
   };
   const empty = text.trim() === '' && comments.size === 0;
+  // 피드백 칸은 접어 둔다(막대가 화면을 덜 가린다). 쓰던 글이나 항목 코멘트가 있으면 편 채로 두고, 사람이 접고 편 것이 우선이다
+  const hasDraft = !empty;
+  const draftCount = comments.size + (text.trim() === '' ? 0 : 1);
+  const fbOpen = opened ?? hasDraft;
+  const fbId = `fb-${version.id}`;
 
   return (
     <div className="card rbar" aria-label="검토 막대">
       <div className="rl">
-        <b>{STAGE_LABELS[stage]}</b>
-        <select className="in" value={version.id} onChange={(e) => props.onSelect(Number(e.target.value))} aria-label="판 고르기">
+        {/* 단계 이름은 위 탭과 화면 제목이 이미 말한다 — 여기서는 판부터 */}
+        <select className="in" value={version.id} onChange={(e) => props.onSelect(Number(e.target.value))} aria-label={`${STAGE_LABELS[stage]} 판 고르기`}>
           {view.versions.map((v) => (
             <option key={v.id} value={v.id}>
               {v.version}판 · {STATUS_VIEW[v.status].label}
@@ -101,9 +110,19 @@ export function ReviewBar(props: {
         </span>
         <span className="hint">{ago(version.createdAt)}</span>
         <span className="sp" />
-        <a className="btn sm" href={fileUrl(view.projectId, version.markdownPath)} target="_blank" rel="noreferrer" title={version.markdownPath}>
-          <Doc /> 문서
-        </a>
+        {canFeedback && (
+          <button
+            type="button"
+            className="btn sm"
+            onClick={() => setOpened(!fbOpen)}
+            aria-expanded={fbOpen}
+            aria-controls={fbId}
+            title={fbOpen ? '피드백 칸을 접습니다(쓴 글은 남습니다)' : `${label}에 피드백을 써서 새 판을 만듭니다`}
+          >
+            {fbOpen ? '피드백 접기' : hasDraft ? `피드백 쓰기 (${draftCount})` : '피드백 쓰기'}
+          </button>
+        )}
+        <DocMenu projectId={view.projectId} stage={stage} version={version} />
         {isCurrent && (
           <button
             className="btn primary"
@@ -136,11 +155,12 @@ export function ReviewBar(props: {
       {isCurrent && version.status !== 'STALE' && view.actions.approve !== null && view.actions.feedback !== null && (
         <div className="why">{view.actions.approve}</div>
       )}
-      {canFeedback && (
-        <div className="fb">
+      {canFeedback && fbOpen && (
+        <div className="fb" id={fbId}>
           <div className="field">
             <textarea
               className="in"
+              autoFocus={opened === true}
               value={text}
               onChange={(e) => feedbackDrafts.set(version.id, e.target.value)}
               placeholder={`${label} 전체에 대한 피드백(예: 더 짧게, 도입에 질문을 던지며 시작). 카드마다 「코멘트」로 항목별 의견도 남길 수 있습니다.`}

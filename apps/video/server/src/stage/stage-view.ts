@@ -1,10 +1,9 @@
-import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 import type { JobStore } from '@forgestead/agent-core/jobs/store.ts';
 
 import type { StageName } from '../api/stage-data.ts';
 import type { QuestionView, StageView, VersionView } from '../api/types.ts';
 import type { QuestionRow, StageOutputRow } from '../db/schema.ts';
-import { jobView, scopeOf } from '../jobs/views.ts';
+import { jobView, scopeOf, stageOf } from '../jobs/views.ts';
 import { diffVersions } from './diff.ts';
 import { decideApprove, decideFeedback, decideRun } from './machine.ts';
 import { stageFileName } from './markdown.ts';
@@ -46,17 +45,6 @@ export function stageView(stages: StageService, jobs: JobStore, projectId: numbe
 /** 기획을 시작할 수 없으면 이유. */
 export function planBlocked(stages: StageService, projectId: number): string | null {
   return reason(() => decideRun(stages.snapshot(projectId), 'PLAN'));
-}
-
-/** 작업이 다루는 단계(자료 분석이면 null). */
-export function stageOf(job: Job): StageName | null {
-  if (job.kind === 'PLAN' || job.kind === 'SCRIPT' || job.kind === 'SCENES') {
-    return job.kind;
-  }
-  if (job.kind === 'REVISE') {
-    return (job.input as { stage: StageName }).stage;
-  }
-  return null;
 }
 
 export function questionView(q: QuestionRow): QuestionView {

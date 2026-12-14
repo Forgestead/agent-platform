@@ -2,7 +2,7 @@ import type { QueueStatus } from '@forgestead/agent-core/jobs/events.ts';
 import type { Job, JobEventRow } from '@forgestead/agent-core/jobs/schema.ts';
 import type { JobStore } from '@forgestead/agent-core/jobs/store.ts';
 
-import type { JobKind } from '../api/stage-data.ts';
+import { type JobKind, STAGES, type StageName } from '../api/stage-data.ts';
 import type { JobEventView, JobStatusName, JobView, QueueView } from '../api/types.ts';
 
 /** 작업 줄의 묶음(`job.scope`)은 프로젝트 id 다. */
@@ -10,11 +10,24 @@ export function scopeOf(projectId: number): string {
   return String(projectId);
 }
 
+/** 작업이 다루는 단계(자료 분석이면 null). 다시 하기는 입력(`StageJobInput.stage`)에 고치는 단계가 있다. */
+export function stageOf(job: Job): StageName | null {
+  if (job.kind === 'PLAN' || job.kind === 'SCRIPT' || job.kind === 'SCENES') {
+    return job.kind;
+  }
+  if (job.kind === 'REVISE') {
+    const stage = (job.input as { stage?: unknown } | null)?.stage;
+    return (STAGES as readonly unknown[]).includes(stage) ? (stage as StageName) : null;
+  }
+  return null;
+}
+
 export function jobView(job: Job): JobView {
   return {
     id: job.id,
     projectId: Number(job.scope),
     kind: job.kind as JobKind,
+    stage: stageOf(job),
     title: job.title,
     status: job.status as JobStatusName,
     error: job.error,

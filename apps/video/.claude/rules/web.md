@@ -24,6 +24,10 @@ description: >-
 - 실시간 연결은 `src/lib/events.ts` 의 하나만 쓴다. 새 `EventSource` 를 만들지 않는다.
 - API 호출은 `src/lib/api.ts` 의 `api` 로만 한다. 실패는 `toastError` 로 서버의 `result` 글을 보여 준다.
 - 브라우저 저장소는 `src/lib/storage.ts` 의 `readText`, `writeText` 로만 쓰고, 열쇠는 그 파일의 `KEYS` 에 둔다.
+- 작업 끝 알림(토스트, 탭 제목의 `(N)`)은 `src/shell/JobAlerts.tsx` 한 곳이 낸다(판단은 `src/lib/job-done.ts`).
+  화면마다 작업 끝 토스트를 따로 띄우지 않는다.
+- 클립보드는 `src/lib/clipboard.ts` 의 `copyText` 로 쓴다. 단계 문서는 `MdView` 로 그리고 HTML 로 넣지 않는다.
+- 상단바, 화면, 활동 서랍은 `src/ui/Guard.tsx` 로 따로 감싼다. 새 큰 영역도 감싸 한 곳의 오류가 앱을 내리지 않게 한다.
 
 ## 검토 막대
 

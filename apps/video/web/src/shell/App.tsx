@@ -1,4 +1,4 @@
-import { PROJECT_SCREENS } from '@api/screens.ts';
+import { PROJECT_SCREENS, screenPath } from '@api/screens.ts';
 import type { ProjectDetail } from '@api/types.ts';
 import { useEffect } from 'react';
 
@@ -7,6 +7,7 @@ import { go, onLink, useRoute } from '../lib/router.ts';
 import { toggleTheme } from '../lib/theme.ts';
 import { aboutProject, useLoad } from '../lib/use-load.ts';
 import { ConfirmHost } from '../ui/confirm.tsx';
+import { Guard } from '../ui/Guard.tsx';
 import { Alert } from '../ui/icons.tsx';
 import { TipHost } from '../ui/tip.tsx';
 import { Toasts } from '../ui/toast.tsx';
@@ -14,12 +15,13 @@ import { Board } from '../screens/board/Board.tsx';
 import { Materials } from '../screens/materials/Materials.tsx';
 import { StageScreen } from '../review/StageScreen.tsx';
 import { drawer } from './drawer-store.ts';
+import { JobAlerts, useHeldAlerts } from './JobAlerts.tsx';
 import { JobDrawer } from './JobDrawer.tsx';
 import { ProjectDialogHost } from './ProjectDialog.tsx';
 import { altShortcutKey } from './shortcuts.ts';
 import { TopBar } from './TopBar.tsx';
 
-/** 셸: 상단바 + 줄 멈춤 띠 + 화면 + 활동 서랍. 프로젝트 화면이면 프로젝트(자료·설명 포함)를 여기서 한 번 읽어 화면에 넘긴다. */
+/** 셸: 상단바 + 줄 멈춤 띠 + 화면 + 활동 서랍 + 작업 끝 알림. 프로젝트 화면이면 프로젝트(자료·설명 포함)를 여기서 한 번 읽어 화면에 넘긴다. */
 export function App() {
   const route = useRoute();
   const projectId = route.screen === 'board' ? null : route.projectId;
@@ -57,37 +59,48 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [projectId]);
 
+  // 탭 제목: 프로젝트 이름. 탭이 가려진 동안 끝난 작업이 있으면 앞에 그 수를 단다(`(2) 이름 - Video Agent`)
+  const heldAlerts = useHeldAlerts();
   useEffect(() => {
     const name = project.data?.project.name;
-    document.title = name === undefined ? 'Video Agent' : `${name} - Video Agent`;
-  }, [project.data?.project.name]);
+    const title = name === undefined ? 'Video Agent' : `${name} - Video Agent`;
+    document.title = heldAlerts > 0 ? `(${heldAlerts}) ${title}` : title;
+  }, [project.data?.project.name, heldAlerts]);
 
+  // 그리기 오류는 상단바, 화면, 서랍을 따로 막는다. 화면 울타리는 주소가 바뀌면 다시 그린다
   return (
     <div className="app">
-      <TopBar route={route} project={project.data?.project ?? null} />
-      <PauseBanner />
+      <Guard name="상단바">
+        <TopBar route={route} project={project.data?.project ?? null} />
+        <PauseBanner />
+      </Guard>
       <main className="wrap">
-        {route.screen === 'board' ? (
-          <Board />
-        ) : project.error !== null && project.data === null ? (
-          <div className="card empty">
-            <b>프로젝트를 열지 못했습니다</b>
-            <span>{project.error}</span>
-            <a className="btn" href="/" onClick={onLink}>
-              보드로
-            </a>
-          </div>
-        ) : project.data === null ? (
-          <div className="card">
-            <div className="skel" style={{ width: '40%' }} />
-          </div>
-        ) : route.screen === 'materials' ? (
-          <Materials detail={project.data} />
-        ) : (
-          <StageScreen key={`${route.projectId}:${route.screen}`} detail={project.data} screen={route.screen} />
-        )}
+        <Guard key={screenPath(route)} name="화면">
+          {route.screen === 'board' ? (
+            <Board />
+          ) : project.error !== null && project.data === null ? (
+            <div className="card empty">
+              <b>프로젝트를 열지 못했습니다</b>
+              <span>{project.error}</span>
+              <a className="btn" href="/" onClick={onLink}>
+                보드로
+              </a>
+            </div>
+          ) : project.data === null ? (
+            <div className="card">
+              <div className="skel" style={{ width: '40%' }} />
+            </div>
+          ) : route.screen === 'materials' ? (
+            <Materials detail={project.data} />
+          ) : (
+            <StageScreen key={`${route.projectId}:${route.screen}`} detail={project.data} screen={route.screen} />
+          )}
+        </Guard>
       </main>
-      <JobDrawer projectId={projectId} />
+      <Guard name="작업과 활동 서랍">
+        <JobDrawer projectId={projectId} />
+      </Guard>
+      <JobAlerts route={route} />
       <Toasts />
       <ConfirmHost />
       <ProjectDialogHost />

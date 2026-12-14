@@ -60,6 +60,11 @@ cd web && bun run typecheck && bun run test && bun run build   # 화면 앱(빌�
   `src/api/limits.ts` 의 상수와 함수를 서버와 화면이 함께 쓴다(같은 값을 따로 두지 않는다).
 - 기획 판에는 서버가 만들 때의 설정을 찍는다(`PlanData.madeWith`, Claude 입력이 아니다). 설정이 바뀌어도 판을 낡게
   하지 않는다. 화면이 어긋남을 알리고(`web/src/screens/plan/settings-notice.ts`) 이미 있는 피드백 흐름으로 다시 한다.
+- 타임코드(`0:25~0:40`, 누적 시작)는 `src/api/timecode.ts` 한 곳에서 만든다. 화면과 장면표 CSV 가 같은 누적
+  규칙(`spans`)을 쓰고, CSV 의 시작과 끝 칸만 늘 `h:mm:ss`(`clockTime`)다. 스프레드시트가 `0:53` 을 53분으로 읽는다.
+- 내보내기(장면표 CSV, 낭독 글, 단계 문서)는 `src/stage/export.ts` 가 기록에서 그때 만든다. `stageMarkdown` 은
+  프롬프트에도 실리므로 내보내기 모양을 바꾸려고 고치지 않는다. CSV 칸은 `csvCell` 로 수식 시작을 막는다(앞 공백 뒤의
+  `= + - @` 와 전각, 탭, CR, LF).
 - 화면과 함께 쓰는 응답 타입은 `src/api/` 에 둔다. 이 폴더는 `stage-data.ts` 말고는 아무것도 가져오지 않는다
   (`web/` 이 경로 별칭 `@api` 로 직접 읽는다).
 - 화면 주소는 `src/api/screens.ts` 한 곳에서 정한다. 서버(`src/http/app.ts`)와 화면 개발 서버(`web/vite.config.ts`)가
@@ -69,8 +74,10 @@ cd web && bun run typecheck && bun run test && bun run build   # 화면 앱(빌�
 - HTTP 오류는 `src/http/respond.ts` 가 바꾼다: 입력 400, 없음 404, 단계 전이 409, 크기 413, 그 밖 500(로그).
   본문은 `{ ok: false, result: '이유' }` 다.
 - 설정 키는 `src/config/config.ts` 의 `ENV_KEYS` 한 곳에서 정하고, 제품 키는 `VIDEO_AGENT_*` 로 짓는다. 키 이름을
-  바꾸면 옛 이름을 `RENAMED_KEYS` 에 남긴다(0.3.x 까지 새 키가 비면 옛 키를 읽고 경고, 0.4.0 에서 뺀다). 경고에
-  설정 값을 찍지 않는다. 루트 `.env.example` 은 `src/boot/env.template` 과 글자까지 같게 둔다(`test/config.test.ts`).
+  바꾸면 한 판(minor) 동안은 새 키가 비었을 때 옛 키를 읽고 경고하고, 그다음 판에서 읽기를 뺀다. 읽기를 뺀 옛 키는
+  `RETIRED_KEYS` 에 남겨 값이 있으면 경고만 한다(지금은 0.2.0 에서 바꾼 `VIDEO_PORT`, `VIDEO_MODEL`, `VIDEO_EFFORT`).
+  경고에 설정 값을 찍지 않는다. 루트 `.env.example` 은 `src/boot/env.template` 과 글자까지 같게 둔다
+  (`test/config.test.ts`).
 - 자료 최대 크기는 `src/api/limits.ts` 의 `MATERIAL_MAX_BYTES`(127MB) 하나다. 검사, HTTP 상한, 화면 안내와 올리기
   전 검사가 이 상수를 쓴다(화면은 `@api/limits.ts` 로 직접). core `listen` 에 본문 상한 옵션이 없어 Bun 기본값(128MB)에서
   multipart 몫을 뺐다. 설계는 200MB 다.

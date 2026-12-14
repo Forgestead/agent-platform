@@ -25,13 +25,16 @@
 @keyframes vspin { to { transform: rotate(360deg); } }
 .link-btn { border: 0; background: none; color: var(--accent); padding: 0; font: inherit; cursor: pointer; }
 .link-btn:hover { text-decoration: underline; }
+/* 토스트의 「보기」: --accent 는 토스트 바탕(--raised) 위에서 어두운 4.47:1 이라 본문색에 밑줄로(.acmt 와 같다) */
+.toast .link-btn { color: var(--text); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 
 /* ---------- 상단바: 프로젝트 탭의 단계 점 ---------- */
 .nav a .st { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); opacity: .6; flex: none; }
 .nav a .st.ok { background: var(--ok); opacity: 1; } .nav a .st.wait { background: var(--warn); opacity: 1; }
 .nav a .st.run { background: var(--run); opacity: 1; animation: blink 1.2s infinite; } .nav a .st.err { background: var(--err); opacity: 1; }
 .nav a.on .st { box-shadow: 0 0 0 2px var(--accent-ink); }
-.top .pname { font-weight: 700; font-size: 13.5px; max-width: 220px; min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+/* 한 줄 위 막대에서 이름은 120px 아래로 눌리지 않는다(넘치면 말줄임). 그 자리는 아래 폭별 규칙이 다른 부품을 빼서 만든다 */
+.top .pname { font-weight: 700; font-size: 13.5px; max-width: 220px; min-width: 120px; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
 /* 탭은 줄어들지 않고 글자가 줄바꿈되지 않는다(좁으면 「보/드」처럼 한 글자씩 꺾였다) — 줄어드는 것은 프로젝트 이름 */
 .nav { flex: none; }
 .nav a { flex: none; white-space: nowrap; }
@@ -51,7 +54,7 @@
 @media (max-width: 860px) {
   .brand .t { display: none; }
   .top { flex-wrap: wrap; row-gap: 8px; }
-  .top .pname { flex: 1 1 0; max-width: none; }
+  .top .pname { flex: 1 1 0; max-width: none; min-width: 0; }
   .nav { order: 5; flex: 1 0 100%; display: flex; }
   .nav a { flex: 1; justify-content: center; padding: 0 8px; }
 }
@@ -59,10 +62,28 @@
    (작업 줄 단추는 수만 — 글은 aria-label 에. 연결 상태는 점만 보이고 글은 .sr-only 처럼 화면 읽기에 남긴다) */
 @media (max-width: 480px) {
   .nav a { gap: 4px; padding: 0 4px; }
-  .top .live > span:last-child { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
   .qbtn { padding: 0 10px; }
+}
+/* 한 줄 위 막대가 빠듯한 폭(861~1040px): 프로젝트 화면에서 탭 다섯 개와 오른쪽 단추가 한 줄에 안 들어 49~88px 넘쳤고,
+   프로젝트 이름은 0px 로 눌렸다. 이 폭과 폰 폭에서는 작업 줄 단추의 글과 연결 상태 글을 먼저 뺀다(수와 점은 남는다) */
+@media (max-width: 480px), (min-width: 861px) and (max-width: 1040px) {
+  .top .live > span:last-child { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
   .qbtn .ql { display: none; }
 }
+@media (min-width: 861px) and (max-width: 1040px) {
+  .top { gap: 12px; }
+  .nav a { padding: 0 11px; }
+}
+/* 프로젝트 화면(이름이 있는 위 막대)은 이름이 120px 를 지키게 부품을 더 일찍 뺀다. 기준은 작업 줄이 멈춰 단추 글이
+   가장 긴 때(「멈춤 13:07 까지 | 13 대기」)다. 잰 폭: 단축키 표시 약 230px, 버전 59px, 단추 글과 연결 글 약 115px,
+   「Video Agent」 96px. 빼기 전에는 1041px 에서 이름이 27px, 1101px 에서 28px, 1361px 에서 57px 로 눌렸다 */
+@media (max-width: 1440px) { .top:has(.pname) .nav a .k { display: none; } }
+@media (max-width: 1200px) { .top:has(.pname) .ver { display: none; } }
+@media (min-width: 861px) and (max-width: 1200px) {
+  .top:has(.pname) .live > span:last-child { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .top:has(.pname) .qbtn .ql { display: none; }
+}
+@media (min-width: 861px) and (max-width: 960px) { .top:has(.pname) .brand .t { display: none; } }
 
 /* ---------- 빈 화면 안내 ---------- */
 .empty { text-align: center; padding: 40px 20px; color: var(--text2); display: flex; flex-direction: column; align-items: center; gap: 12px; line-height: 1.7; }
@@ -151,7 +172,9 @@ dialog.confirm.pdlg .fld .custom { align-items: center; justify-content: flex-st
 .fld:disabled .opt, .fld:disabled .opt input { cursor: not-allowed; }
 
 /* ---------- 검토 막대(기획·대본·장면 공통) ---------- */
+/* 위 막대 바로 아래에 붙는다. 위 막대가 두 줄인 폭(860px 아래)에서는 그 높이만큼 내린다(안 그러면 막대 윗부분이 가린다) */
 .rbar { position: sticky; top: 61px; z-index: 10; display: flex; flex-direction: column; gap: 10px; padding: 12px 16px; }
+@media (max-width: 860px) { .rbar { top: 105px; } }
 .rbar .rl { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .rbar .rl .sp { flex: 1; }
 .rbar select.in { width: auto; height: 34px; min-width: 150px; }
@@ -159,6 +182,34 @@ dialog.confirm.pdlg .fld .custom { align-items: center; justify-content: flex-st
 .rbar .fb { display: flex; gap: 8px; align-items: flex-end; }
 .rbar .fb textarea.in { min-height: 54px; }
 .rbar .why { font-size: 12px; color: var(--muted); }
+/* 작은 메뉴(검토 막대의 「문서」): 단추 아래로 펴진다. 모양은 dev 의 펼친 목록(.selpop)과 같은 값 */
+.menu { position: relative; display: inline-flex; }
+.menu .chev { margin-left: 0; }
+.menu-pop { position: absolute; top: calc(100% + 6px); z-index: 30; min-width: 230px; max-width: min(320px, calc(100vw - 24px)); padding: 5px; border-radius: 12px; border: 1px solid var(--line2);
+  background: var(--raised); color: var(--text); box-shadow: 0 14px 36px rgba(0,0,0,.32); display: flex; flex-direction: column; gap: 2px; animation: fade .12s ease-out; }
+.menu-pop.right { right: 0; } .menu-pop.left { left: 0; }
+.menu-item { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; padding: 7px 10px; border: 0; border-radius: 8px; background: none; color: var(--text);
+  font-size: 13px; font-weight: 600; text-align: left; text-decoration: none !important; }
+.menu-item:hover, .menu-item:focus-visible { background: color-mix(in srgb, var(--text) 7%, transparent); }
+/* 떠 있는 메뉴 바탕(--raised) 위의 작은 글: --muted 는 어두운 테마에서 4.15:1 이라 --text2 */
+.menu-item .hint { font-size: 11.5px; font-weight: 400; line-height: 1.4; word-break: break-all; color: var(--text2); }
+/* 단계 문서를 앱 안에서 보는 창: 확인 창(dialog.confirm)과 같은 꼴에 폭만 넓힌다 */
+dialog.confirm.docdlg { width: min(860px, calc(100vw - 32px)); max-height: calc(100vh - 32px); }
+dialog.confirm.docdlg[open] { display: flex; flex-direction: column; gap: 12px; }
+.docdlg .dochead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.docdlg .dochead .sp { flex: 1; }
+.docdlg .docbody { flex: 1; min-height: 0; overflow: auto; padding: 4px 18px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg2); color: var(--text); }
+/* 그린 단계 문서(MdView): 제목, 목록, 표, 내레이션 인용 */
+.mdv { font-size: 13.5px; line-height: 1.7; color: var(--text2); }
+.mdv h3, .mdv h4, .mdv h5 { color: var(--text); margin: 16px 0 6px; letter-spacing: -.01em; }
+.mdv h3 { font-size: 17px; } .mdv h4 { font-size: 14.5px; } .mdv h5 { font-size: 13.5px; }
+.mdv p, .mdv blockquote { margin: 6px 0; white-space: pre-wrap; word-break: break-word; }
+.mdv ul, .mdv ol { margin: 6px 0; padding-left: 22px; }
+.mdv blockquote { padding: 6px 12px; border-left: 3px solid var(--line2); color: var(--text); background: var(--surface2); border-radius: 0 8px 8px 0; }
+.mdv .mdv-table { overflow-x: auto; margin: 8px 0; }
+.mdv table { border-collapse: collapse; font-size: 12.5px; min-width: 100%; }
+.mdv th, .mdv td { border: 1px solid var(--line); padding: 5px 8px; text-align: left; vertical-align: top; }
+.mdv th { background: var(--surface2); color: var(--text); font-weight: 600; white-space: nowrap; }
 .qlist { display: flex; flex-direction: column; gap: 10px; }
 .q { border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); background: var(--warnbg); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
 .q.done { border-color: var(--line); background: var(--surface2); }
@@ -213,6 +264,9 @@ dialog.confirm.pdlg .fld .custom { align-items: center; justify-content: flex-st
 .meter .mv { text-align: right; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .meter .mv .ov { color: var(--err); font-weight: 600; }
 .over-note { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--err); }
+/* 여유(읽는 시간이 배정의 절반 아래)는 상태가 아니라 참고라 회색 글로만 적는다 */
+/* 회색이되 작은 글이라 --muted 로는 대비 4.5:1 에 못 미친다(밝은 4.41, 어두운 4.46) */
+.slack-note { font-size: 12px; color: var(--text2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .narr { font-size: 14px; line-height: 1.75; color: var(--text); white-space: pre-wrap; word-break: break-word; border-left: 3px solid var(--line2); padding-left: 12px; }
 .ost { font-size: 12.5px; color: var(--text2); }
 /* 대본: 구성마다 한 줄인 표. 검토 항목 카드(.itm)의 머리(.ih)를 풀어 칸으로 늘어놓는다 */
@@ -241,11 +295,18 @@ dialog.confirm.pdlg .fld .custom { align-items: center; justify-content: flex-st
 /* ---------- ⑤ 장면: 스토리보드 ---------- */
 .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--text2); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
+/* 구성별 맞춤(장면 합 / 대본): 배지 줄. 어긋난 구성만 주의색 */
+.fits { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.fits .hint:last-child { flex-basis: 100%; }
 .sb { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
 .sb .itm { gap: 8px; }
 .sb .frame { border-radius: 10px; background: var(--bg2); border: 1px solid var(--line); padding: 12px; min-height: 92px; font-size: 13.5px; line-height: 1.6; color: var(--text); display: flex; gap: 8px; }
 .sb .frame .swatch { margin-top: 5px; }
-.sb .no { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+/* 좁은 카드에서 머리(장면 번호, 타임코드, 바뀜, 코멘트)가 넘치면 글자를 자르지 않고 다음 줄로 넘긴다 */
+.sb .itm .ih { flex-wrap: wrap; row-gap: 4px; }
+.sb .itm .ih b { white-space: nowrap; }
+/* 타임코드(영상 안의 시작~끝 시각): 숫자 폭을 맞춘 고정폭 글 */
+.tc { font-family: var(--mono); font-size: 12px; color: var(--text2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* ---------- 작업 서랍(실시간 활동) ---------- */
 .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 100vw); z-index: 40; background: var(--surface); border-left: 1px solid var(--line2); box-shadow: -24px 0 60px -30px rgba(0,0,0,.6); display: flex; flex-direction: column; animation: slidein .16s ease-out; }
@@ -254,7 +315,10 @@ dialog.confirm.pdlg .fld .custom { align-items: center; justify-content: flex-st
 .drawer .dh b { font-size: 14.5px; }
 .drawer .dh .sp { flex: 1; }
 .drawer .dlist { max-height: 38%; overflow: auto; border-bottom: 1px solid var(--line); flex: none; }
-.drawer .jrow { display: flex; gap: 10px; align-items: center; padding: 9px 14px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 13px; }
+/* 작업 줄은 단추다(Tab 으로 가서 Enter, Space 로 고른다): 단추의 기본 모양을 지우고 줄 모양으로 */
+.drawer .jrow { display: flex; gap: 10px; align-items: center; width: 100%; padding: 9px 14px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; color: var(--text);
+  font: inherit; font-size: 13px; text-align: left; cursor: pointer; flex: none; }
+.drawer .jrow:focus-visible { outline-offset: -2px; }
 .drawer .jrow:hover { background: var(--surface2); }
 .drawer .jrow.sel { background: color-mix(in srgb, var(--accent) 9%, transparent); }
 .drawer .jrow .jt { flex: 1; min-width: 0; display: flex; flex-direction: column; }

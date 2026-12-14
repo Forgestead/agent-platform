@@ -82,7 +82,13 @@ export function JobDrawer({ projectId }: { readonly projectId: number | null }) 
         <div className="dlist">
           {list.length === 0 && <div className="nempty hint" style={{ padding: 20, textAlign: 'center' }}>아직 작업이 없습니다.</div>}
           {list.map((j) => (
-            <div key={j.id} className={`jrow ${j.id === selectedId ? 'sel' : ''}`} onClick={() => drawer.select(j.id)}>
+            <button
+              key={j.id}
+              type="button"
+              className={`jrow ${j.id === selectedId ? 'sel' : ''}`}
+              onClick={() => drawer.select(j.id)}
+              aria-pressed={j.id === selectedId}
+            >
               <span className={`badge ${JOB_STATUS_CLASS[j.status]}`}>
                 {j.status === 'RUNNING' && <span className="spin" />}
                 {JOB_STATUS_LABELS[j.status]}
@@ -92,7 +98,7 @@ export function JobDrawer({ projectId }: { readonly projectId: number | null }) 
                 <span className={`jp${j.projectId === projectId ? ' here' : ''}`}>{nameOf(j.projectId)}</span>
               </span>
               <span className="jm">{ago(j.createdAt)}</span>
-            </div>
+            </button>
           ))}
         </div>
         {selectedId !== null && (
