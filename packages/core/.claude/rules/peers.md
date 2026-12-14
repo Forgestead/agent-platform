@@ -2,6 +2,7 @@
 paths:
   - "src/platform/peers.ts"
   - "src/platform/peer-file.ts"
+  - "src/platform/peer-proof.ts"
   - "src/platform/loopback-http.ts"
   - "src/http/peer-routes.ts"
   - "src/api/peers.ts"
@@ -9,6 +10,8 @@ paths:
   - "test/peers-list.test.ts"
   - "test/peer-file.test.ts"
   - "test/peer-routes.test.ts"
+  - "test/peer-proof.test.ts"
+  - "test/support/fake-peer.ts"
   - "test/loopback-http.test.ts"
 ---
 
@@ -50,14 +53,28 @@ paths:
 
 ## 찾기
 
-떠 있다고 보는 조건은 셋이다. 알림 파일이 있다. 그 pid 가 살아 있다(`pidAlive`).
-그 포트의 `GET /api/platforms/self` 가 200 이고 응답의 `id` 가 그 제품이다.
+떠 있다고 보는 조건은 넷이다. 알림 파일이 있다. 그 pid 가 살아 있다(`pidAlive`).
+그 포트의 `GET /api/platforms/self?nonce=<새 nonce>` 가 200 이고 응답의 `id` 가 그 제품이다.
+알림에 증명 표시(`proof` 칸)가 있으면 응답의 `proof` 가 알림의 토큰으로 맞는다.
 
 - pid 가 죽은 알림은 부르지 않는다. 죽은 제품의 포트를 차지한 프로세스가 그 제품 행세를 하는 길을 좁힌다.
-- 남은 위험: pid 가 다시 쓰여 살아 있는 것으로 보이면 그 포트의 프로세스가 id 를 맞춰 행세할 수 있다.
-  여러 사용자가 쓰는 PC 에서 다른 사용자도 할 수 있다. 응답의 토큰을 알림과 대조하지 않는다.
+- pid 가 다시 쓰여 살아 있는 것으로 보여도, 그 포트의 프로그램은 토큰을 몰라 증명을 만들지 못한다(0.1.2 의 남은 위험).
+  토큰은 0600 파일, 내 것인 0700 폴더에만 있다. 같은 사용자의 프로세스는 읽을 수 있다. 보안 경계는 사용자다.
+- 증명 표시가 있는데 토큰이 없거나 꼴이 틀리면 부르지 않고 꺼짐이다. 표시 없는 옛 알림처럼 다루면 행세를 막지 못한다.
+- 증명 표시가 없는 알림(0.1.2 제품이 쓴 것)은 예전처럼 `id` 만 본다. 판이 섞여도 옛 제품이 꺼짐으로 보이지 않게 한다.
+  그 알림에는 0.1.2 의 남은 위험이 그대로 남는다. 세 제품이 0.1.3 으로 올라가면 사라진다.
 - pid 이름 공간이 다른 컨테이너가 폴더를 함께 쓰면 서로의 pid 를 죽은 것으로 본다.
 - `timeoutMs` 가 양의 유한한 수가 아니면 기본값 700ms 를 쓴다.
+
+## 증명 (`src/platform/peer-proof.ts`)
+
+- nonce 는 확인 호출마다 `newNonce()`(16진수 소문자 32자)로 만든다. 받는 쪽은 `isNonce` 로 꼴만 받는다.
+- 증명은 HMAC-SHA256 이다. 열쇠는 알림 토큰 글, 글은 `forgestead-peer-v1`, id, 포트, nonce 를 줄바꿈으로 이은 것이다.
+  포트가 들어 있어 행세하는 프로그램이 진짜 제품에 물어 받은 증명을 옮겨 써도 맞지 않는다.
+- 이 글의 꼴은 판이 다른 제품 사이의 약속이다. 바꾸면 섞인 판에서 서로 꺼짐으로 본다.
+  `test/peer-proof.test.ts` 가 Python `hmac` 으로 구한 값을 박아 둔다.
+- 비교는 `proofMatches` 의 `timingSafeEqual` 로 한다. 받은 값의 꼴(16진수 소문자 64자)을 먼저 본다.
+- 토큰은 로그, 응답, 오류 글에 넣지 않는다. 목록을 둘지 정하는 알림 상태 글(`peer-routes.ts`)에도 들지만 비교에만 쓴다.
 
 ## 확인 호출 (`src/platform/loopback-http.ts`)
 
@@ -75,9 +92,16 @@ paths:
 
 - dev 에 연동 상태를 주는 `GET /api/platform` 이 있다. 그 경로와 `platformRoutes` 라는 이름은 쓰지 않는다.
 - 자기 소개는 id, 이름, 버전만 준다. 포트, pid, 경로를 더하지 않는다.
+- `nonce` 가 하나 오면 `selfIdentity` 가 증명을 더한다. 자기가 쓴 알림(파일의 pid 가 이 프로세스, 포트가 `self.port`)의
+  토큰으로만 만든다. 알림을 쓰지 않은 인스턴스는 증명 없이 답한다.
+- `nonce` 가 없으면 예전 모양으로 답한다(0.1.2 가 묻는 호출). 꼴이 틀리거나 둘 이상이면 400 이고 계산하지 않는다.
+- 응답은 제품이 라우터 앞에 둔 접근 보호(Host 확인) 뒤에서 나간다. core 라우트가 따로 확인하지 않는다.
 - 꺼 둔 인스턴스(`enabled: false`)에는 자기 소개를 달지 않는다(404).
   데모나 e2e 가 남은 알림의 포트에 떠서 진짜 제품으로 보이지 않게 하려는 것이다.
+- 목록 응답에 `discovery`(찾기가 켜졌는지)를 싣는다. 화면이 찾기를 꺼 둔 것과 다른 제품이 꺼진 것을 구별한다.
 - 목록은 2초 동안 두고, 진행 중인 조회는 함께 쓴다. 다른 사이트도 이 GET 을 일으킬 수 있다(응답은 못 읽는다).
+  그동안 다른 제품의 알림 상태(파일 유무, pid, 포트, 토큰, 증명 표시, pid 생존)가 바뀌면 둔 목록을 쓰지 않는다.
+  꺼진 제품이 2초 동안 링크로 남았다(dev #44 검수에서 재현).
 - `url` 은 서버가 도는 PC 의 `http://127.0.0.1:<port>/` 다. 화면은 `location.hostname` 이 `127.0.0.1` 또는
   `localhost` 일 때만 전환을 켠다. 그 밖(허용 호스트, 터널)에서는 다른 플랫폼을 비활성으로 둔다.
   `localhost` 로 열었으면 `http://localhost:<port>/` 로 옮겨도 된다.
@@ -86,8 +110,10 @@ paths:
 
 시험은 `runDir` 을 임시 폴더로 주거나 `enabled: false` 로 끈다. 실제 `~/.forgestead` 에 쓰지 않는다.
 
-- 고친 뒤 `bun test test/peers.test.ts test/peers-list.test.ts test/peer-file.test.ts test/peer-routes.test.ts` 를 돌린다.
+- 고친 뒤 `bun test peer` 를 돌린다(이름에 `peer` 가 든 시험 다섯: peers, peers-list, peer-file, peer-routes, peer-proof).
   확인 호출을 고쳤으면 `bun test test/loopback-http.test.ts` 도 돌린다.
+- 진짜 제품처럼 증명을 붙여 답하는 가짜 확인 호출은 `test/support/fake-peer.ts` 의 `provingPeer` 다.
+  증명 없이 답하는 가짜는 0.1.2 제품이나 행세하는 프로그램 역할이다.
 - 시험의 알림 폴더는 `mkdirSync(dir, { mode: 0o700 })` 로 만든다. umask 가 002 인 곳에서 폴더 확인에 걸리지 않게 한다.
 - 심는 알림의 pid 는 `process.pid`(살아 있음)나 `0x7fffffff`(어떤 OS 에서도 없음)를 쓴다.
 - 링크, 이름 붙은 파이프, 권한 시험은 `process.platform !== 'win32'` 일 때만 돌린다.
