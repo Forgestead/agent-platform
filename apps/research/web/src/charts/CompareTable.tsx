@@ -64,6 +64,8 @@ export function CompareTable({
                   {units[i] === null || units[i] === undefined ? null : <span className="cmpt-unit"> ({units[i]})</span>}
                 </th>
               ))}
+              {/* 남는 폭을 가져가는 빈 칸(표가 넘치면 폭 0) */}
+              <th className="cmpt-fill" aria-hidden="true" />
             </tr>
           </thead>
           <tbody>
@@ -111,6 +113,7 @@ export function CompareTable({
                     </td>
                   );
                 })}
+                <td className="cmpt-fill" aria-hidden="true" />
               </tr>
             ))}
           </tbody>

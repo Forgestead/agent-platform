@@ -55,6 +55,9 @@ select.in.mp-sel { width: auto; min-width: 160px; max-width: 280px; }
 .cmpt-base { flex: none; }
 .cmpt-tbl tr.base td, .cmpt-tbl tr.base .cmpt-exp { background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
 .cmpt-st { color: var(--text2); }
+/* 표가 화면보다 좁을 때 남는 폭(min-width: 100%)은 맨 끝의 빈 칸이 가져간다: 상태와 지표 칸은 글 폭만 써서 값이 실험 이름 가까이 모인다 */
+.cmpt-tbl th.num, .cmpt-tbl td.num { padding-left: 22px; }
+.cmpt-tbl .cmpt-fill { width: 100%; padding: 0; }
 @media (max-width: 640px) { .cmpt-tbl .cmpt-exp { width: 140px; max-width: 140px; } .cmpt-expin { flex-wrap: wrap; gap: 2px 6px; } }
 
 @media (forced-colors: active) { .mc-bar, .mc-dot, .tmeter > span, .relv-fill { fill: CanvasText; background: CanvasText; }
