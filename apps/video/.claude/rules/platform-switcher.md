@@ -27,7 +27,9 @@ description: >-
   자기 소개의 포트는 `config.port` 다. `main.ts` 가 그 값을 실제로 연 포트로 바꿔 넘긴다.
 - `src/main.ts` 는 `listener.serve` 뒤에 `announcePlatform` 을 부른다. 알림을 쓰는 곳은 여기 하나다.
 - 알림 파일을 지우는 곳은 둘이다. 정리 단계의 첫 항목 「플랫폼 알림」과 `process.on('exit')` 다.
-  - 정리 단계는 SIGINT, SIGTERM, SIGHUP(터미널 창 닫기)에서 돈다.
+  - 정리 단계는 SIGINT, SIGTERM 에서 돈다.
+  - SIGHUP 처리기는 달지 않는다. 달면 nohup 의 SIGHUP 무시를 덮어써, nohup 으로 띄운 서버가 터미널을 닫을 때 꺼진다.
+    터미널 창을 닫아 끝나면 알림이 남는다. 다른 제품은 죽은 pid 로 꺼짐으로 보고 다음 기동이 덮어쓴다.
   - 처리되지 않은 예외는 `fatal` 의 `process.exit(1)` 뒤 `exit` 처리기가 지운다.
 
 ## 찾기를 끈 인스턴스
@@ -64,7 +66,8 @@ description: >-
 ## 시험과 화면 확인
 
 - `web/test/platform-switch.test.ts`: `switchView`, `isLocalPage`, `pageAddress`, `switchHref`, `isPlatformsResponse`.
-- `server/test/peers.test.ts`: 설정 키, 시연의 끔, 라우트, 실제 기동의 알림 쓰기와 SIGTERM, SIGHUP, 예외 때 지우기.
+- `server/test/peers.test.ts`: 설정 키, 시연의 끔, 라우트, 실제 기동의 알림 쓰기와 SIGTERM, 예외 때 지우기.
+  nohup 으로 띄운 서버가 SIGHUP 뒤에도 살아 있고 알림이 남는지도 본다(Windows 는 건너뜀).
   - 예외 시험은 `test/support/throw-after-announce.ts` 를 미리 싣는다. `--preload` 는 `bun run` 뒤에 둔다.
     `run` 앞에 두면 Bun 1.3.14 는 도움말만 찍고 0 으로 끝난다(실측).
 - 떠 있는 제품을 화면에서 볼 때는 `VIDEO_AGENT_DEMO_RUN_DIR` 로 시연을 띄우고 가짜 제품을 함께 띄운다.

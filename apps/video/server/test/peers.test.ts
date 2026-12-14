@@ -140,7 +140,8 @@ describe('플랫폼 라우트', () => {
 });
 
 /**
- * 실제 기동(main.ts): 요청을 받기 시작한 뒤 알림 파일을 쓰고, 끝날 때(SIGTERM, SIGHUP, 처리되지 않은 예외) 지운다.
+ * 실제 기동(main.ts): 요청을 받기 시작한 뒤 알림 파일을 쓰고, 끝날 때(SIGTERM, 처리되지 않은 예외) 지운다.
+ * SIGHUP 처리기는 없다(nohup 으로 띄운 서버가 SIGHUP 뒤에도 살아 있다).
  * 셸의 앱 설정은 빼고 임시 홈, 임시 HOME, 임시 알림 폴더로 띄운다. Claude 는 부르지 않는다(작업을 접수하지 않는다).
  */
 describe('기동과 종료의 알림 파일', () => {
@@ -156,15 +157,18 @@ describe('기동과 종료의 알림 파일', () => {
     return port;
   }
 
-  /** main.ts 를 자식으로 띄운다. 셸의 `VIDEO_AGENT_*`, `FORGESTEAD_*` 등은 지우고 `extra` 만 준다. */
-  async function startMain(extra: Record<string, string>, preload: readonly string[] = []) {
+  /**
+   * main.ts 를 자식으로 띄운다. 셸의 `VIDEO_AGENT_*`, `FORGESTEAD_*` 등은 지우고 `extra` 만 준다.
+   * `wrap` 은 앞에 붙일 명령(`nohup`)이다. nohup 은 자기 pid 그대로 bun 을 실행한다.
+   */
+  async function startMain(extra: Record<string, string>, preload: readonly string[] = [], wrap: readonly string[] = []) {
     const home = join(root, `main-home-${++homes}`);
     mkdirSync(join(home, 'user'), { recursive: true });
     const port = await freePort();
     const shell = Object.fromEntries(Object.entries(cleanEnv()).filter(([k]) => !/^(ACCESS_|CLAUDE_|VIDEO_|FORGESTEAD_)/i.test(k)));
     const env = { ...shell, HOME: join(home, 'user'), USERPROFILE: join(home, 'user'), VIDEO_AGENT_PORT: String(port), ...extra };
     // `--preload` 는 `run` 뒤에 둔다(앞에 두면 Bun 1.3.14 는 도움말만 찍고 0 으로 끝난다)
-    const args = [process.execPath, '--no-env-file', 'run', ...preload.flatMap((p) => ['--preload', p]), MAIN];
+    const args = [...wrap, process.execPath, '--no-env-file', 'run', ...preload.flatMap((p) => ['--preload', p]), MAIN];
     const app = Bun.spawn(args, { cwd: home, env, stdout: 'ignore', stderr: 'ignore' });
     return { app, home, port };
   }
@@ -216,14 +220,22 @@ describe('기동과 종료의 알림 파일', () => {
     }
   }, 60_000);
 
-  // 터미널 창을 닫으면 SIGHUP 이 온다. 처리기가 없으면 정리 없이 끝나 알림이 남는다(Windows 는 이 신호를 보낼 수 없다)
-  test.skipIf(process.platform === 'win32')('SIGHUP 으로 끝나도 정상 종료(0)로 video.json 을 지운다', async () => {
+  // SIGHUP 처리기를 달면 nohup 의 무시 설정을 덮어써, nohup 으로 띄운 서버가 터미널을 닫을 때(SIGHUP) 꺼진다.
+  // 처리기가 없으면 살아 있고 알림도 그대로다(Windows 는 nohup 과 이 신호가 없다)
+  test.skipIf(process.platform === 'win32')('nohup 으로 띄우면 SIGHUP 뒤에도 살아 있고 video.json 이 남는다', async () => {
     const dir = runDir();
-    const { app, home } = await startMain({ FORGESTEAD_RUN_DIR: dir });
+    const { app, home, port } = await startMain({ FORGESTEAD_RUN_DIR: dir }, [], ['nohup']);
     const file = join(dir, 'video.json');
     try {
       await waitAnnounced(file, home);
       app.kill('SIGHUP');
+      // 처리기가 있으면 정리 단계가 돌아 1초 안에 끝난다. 3초 기다려도 끝나지 않아야 한다
+      const after = await Promise.race([app.exited.then((code) => `끝남(${code})`), Bun.sleep(3000).then(() => '살아 있음')]);
+      expect(after, logOf(home)).toBe('살아 있음');
+      expect(existsSync(file)).toBe(true);
+      expect(await (await fetch(`http://127.0.0.1:${port}/api/platforms/self`)).json()).toEqual({ id: 'video', name: 'Video Agent', version: pkg.version });
+
+      app.kill('SIGTERM');
       expect(await app.exited).toBe(0);
       expect(existsSync(file)).toBe(false);
     } finally {
