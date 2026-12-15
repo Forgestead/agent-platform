@@ -4,7 +4,9 @@
  *
  * - 알림 파일: `<runDir>/<id>.json`(`platform/peer-file.ts`). 포트는 제품마다 `.env` 로 바꿀 수 있어 기본 포트로는 찾지 못한다.
  *   파일이 없으면 떠 있지 않은 것으로 본다(기본 포트를 추측해 부르지 않는다 — 그 포트의 무관한 서버를 부르게 된다).
- * - 떠 있다고 보는 조건: 알림의 pid 가 살아 있고, 그 포트의 `GET /api/platforms/self` 가 200 이고 `id` 가 그 제품이다.
+ * - 떠 있다고 보는 조건: 알림의 pid 가 살아 있고, 그 포트의 `GET /api/platforms/self?nonce=…` 가 200 이고 `id` 가 그 제품이다.
+ *   알림에 증명 표시(`proof`)가 있으면 답의 증명이 알림의 토큰으로 맞아야 한다(`platform/peer-proof.ts`).
+ *   표시가 없는 알림(0.1.2 제품이 쓴 것)은 예전처럼 id 만 본다. 섞인 판에서 옛 제품이 꺼짐으로 보이지 않게 하려는 것이다.
  * - 잘못된 `self`(표에 없는 id, 범위 밖 포트)는 던진다. 파일과 네트워크의 실패는 던지지 않는다.
  * - 환경은 직접 읽지 않는다. 옵션은 {@link peerOptionsFromEnv} 로 만들어 넘긴다.
  */
@@ -12,12 +14,13 @@ import { mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 
-import { PLATFORMS, PLATFORM_SELF_PATH, type PlatformId, type PlatformIdentity, type PlatformStatus } from '../api/peers.ts';
+import { PLATFORMS, type PlatformId, type PlatformIdentity, type PlatformStatus } from '../api/peers.ts';
 import { type EnvMap, isBlank } from '../config/env.ts';
 import { log } from '../log.ts';
 import { withDeadline } from './deadline.ts';
 import { type LoopbackResponse, loopbackGet } from './loopback-http.ts';
 import {
+  type Announcement,
   announcementFile,
   discard,
   knownPlatform,
@@ -28,6 +31,7 @@ import {
   versionOf,
   writeFileAtomic,
 } from './peer-file.ts';
+import { PROOF_SCHEME, newNonce, proofMatches, proofOf, selfProbePath } from './peer-proof.ts';
 
 export { PLATFORMS, PLATFORMS_PATH, PLATFORM_SELF_PATH } from '../api/peers.ts';
 export type { KnownPlatform, PlatformId, PlatformIdentity, PlatformStatus, PlatformsResponse } from '../api/peers.ts';
@@ -122,6 +126,28 @@ export function platformIdentity(self: PlatformSelf): PlatformIdentity {
 }
 
 /**
+ * 확인 호출(`GET /api/platforms/self?nonce=…`)에 돌려줄 자기 소개. `http/peer-routes.ts` 가 쓴다.
+ *
+ * - `nonce` 가 없으면 {@link platformIdentity} 그대로다(0.1.2 가 묻는 호출).
+ * - 있으면 이 프로세스가 쓴 알림(파일의 pid 가 이 프로세스이고 포트가 `self.port`)의 토큰으로 증명을 `proof` 에 더한다.
+ *   알림을 쓰지 않았으면(꺼짐, 먼저 뜬 같은 제품이 있음, 아직 쓰기 전, 끝남) 증명 없이 준다. 찾는 쪽은 그 답을 받지 않는다.
+ * - `nonce` 의 꼴은 부르는 쪽이 `isNonce` 로 먼저 거른다. 틀린 꼴이면 던진다. 토큰은 돌려주지 않는다.
+ */
+export function selfIdentity(self: PlatformSelf, opts: PeerOptions, nonce?: string): PlatformIdentity {
+  const identity = platformIdentity(self);
+  if (nonce === undefined) {
+    return identity;
+  }
+  // 알림이 없어도 틀린 nonce 는 던진다(라우트가 거르지 못한 것을 감추지 않게)
+  selfProbePath(nonce);
+  const mine = opts.enabled ? readAnnouncement(self.id, opts.runDir) : null;
+  if (mine === null || mine.pid !== process.pid || mine.port !== self.port || mine.token === null) {
+    return identity;
+  }
+  return { ...identity, proof: proofOf(mine.token, self.id, self.port, nonce) };
+}
+
+/**
  * 이 제품이 떴다고 알린다. `listen` 으로 포트를 잡은 뒤에 부르고, 끝날 때 `close()` 를 부른다.
  * 바로 돌아오고 쓰기는 뒤에서 한다(`written` 으로 결과를 안다).
  *
@@ -159,7 +185,7 @@ export function announcePlatform(self: PlatformSelf, opts: PeerOptions): Announc
       return false;
     }
     const other = readAnnouncement(self.id, opts.runDir);
-    if (other !== null && other.port !== self.port && pidAlive(other.pid) && (await probe(self.id, other.port, opts)) !== null) {
+    if (other !== null && other.port !== self.port && pidAlive(other.pid) && (await probe(other, opts)) !== null) {
       log.warn(`${known.name} 이 이미 떠 있어(${other.url}) 이 인스턴스(${url})는 알리지 않습니다. 다른 플랫폼의 전환 메뉴에는 먼저 뜬 것이 보입니다.`);
       return false;
     }
@@ -167,7 +193,8 @@ export function announcePlatform(self: PlatformSelf, opts: PeerOptions): Announc
       return false;
     }
     const mine = newToken();
-    const body = { id: self.id, name: known.name, version: self.version, url, pid: process.pid, startedAt: new Date().toISOString(), token: mine };
+    // proof: 확인 호출에 이 토큰으로 만든 증명을 붙여 답한다는 표시(찾는 쪽은 증명 없는 답을 받지 않는다)
+    const body = { id: self.id, name: known.name, version: self.version, url, pid: process.pid, startedAt: new Date().toISOString(), token: mine, proof: PROOF_SCHEME };
     await writeFileAtomic(file, `${JSON.stringify(body)}\n`);
     token = mine;
     if (closed) {
@@ -193,8 +220,10 @@ export function announcePlatform(self: PlatformSelf, opts: PeerOptions): Announc
  * 표의 모든 플랫폼의 상태를 돌려준다(표의 순서). 잘못된 `self` 는 거부된다. 파일과 네트워크의 실패로는 거부되지 않는다.
  *
  * - 자기 자신은 확인 호출 없이 `current: true, running: true`.
- * - 다른 제품은 알림 파일이 있고 그 pid 가 살아 있을 때만 그 포트로 `GET /api/platforms/self` 를 부르고,
+ * - 다른 제품은 알림 파일이 있고 그 pid 가 살아 있을 때만 그 포트로 `GET /api/platforms/self?nonce=…` 를 부르고,
  *   응답의 `id` 가 그 제품일 때만 `running: true`. 죽은 제품이 남긴 파일의 포트에 다른 것이 떠 있어도 떠 있지 않은 것으로 본다.
+ * - 알림에 증명 표시가 있으면 응답의 `proof` 가 알림의 토큰으로 맞아야 한다. pid 가 다른 프로세스로 다시 쓰여 살아 있어
+ *   보여도, 그 포트에서 id 만 맞춰 답하는 프로그램은 떠 있지 않은 것으로 본다. 표시가 있는데 토큰이 없으면 부르지 않는다.
  * - 확인 호출은 동시에 한다. 가장 느린 것도 제한 시간 안에 끝난다.
  */
 export async function listPlatforms(self: PlatformSelf, opts: PeerOptions): Promise<PlatformStatus[]> {
@@ -213,7 +242,7 @@ export async function listPlatforms(self: PlatformSelf, opts: PeerOptions): Prom
       if (announced === null || !pidAlive(announced.pid)) {
         return down;
       }
-      const identity = await probe(p.id, announced.port, opts);
+      const identity = await probe(announced, opts);
       return identity === null
         ? down
         : { ...base, current: false, running: true, url: announced.url, port: announced.port, version: identity.version };
@@ -225,21 +254,36 @@ interface Probed {
   readonly version: string | null;
 }
 
-/** 그 포트에 그 제품이 떠 있으면 버전을, 아니면 null 을 돌려준다. 던지지 않고, 제한 시간 안에 끝난다. */
-async function probe(id: PlatformId, port: number, opts: PeerOptions): Promise<Probed | null> {
+/**
+ * 알림의 포트에 그 제품이 떠 있으면 버전을, 아니면 null 을 돌려준다. 던지지 않고, 제한 시간 안에 끝난다.
+ * 알림에 증명 표시가 있으면 이번 nonce 로 만든 증명이 알림의 토큰으로 맞을 때만 떠 있다고 본다(시간 상수 비교).
+ */
+async function probe(note: Announcement, opts: PeerOptions): Promise<Probed | null> {
+  if (note.proof && note.token === null) {
+    // 증명을 확인할 열쇠가 없다. 부르지 않는다(표시 없는 옛 알림처럼 다루면 행세를 막지 못한다)
+    return null;
+  }
   const get = opts.get ?? loopbackGet;
   const timeoutMs = opts.timeoutMs !== undefined && Number.isFinite(opts.timeoutMs) && opts.timeoutMs > 0 ? opts.timeoutMs : PROBE_TIMEOUT_MS;
+  const nonce = newNonce();
   const ask = async (signal: AbortSignal): Promise<Probed | null> => {
-    const res = await get(port, PLATFORM_SELF_PATH, signal);
+    const res = await get(note.port, selfProbePath(nonce), signal);
     // 리다이렉트(3xx)는 따르지 않으므로 여기서 걸린다
     if (res.status !== 200) {
       return null;
     }
     const data: unknown = JSON.parse(res.body);
-    if (typeof data !== 'object' || data === null || (data as Record<string, unknown>).id !== id) {
+    if (typeof data !== 'object' || data === null) {
       return null;
     }
-    return { version: versionOf((data as Record<string, unknown>).version) };
+    const answer = data as Record<string, unknown>;
+    if (answer.id !== note.id) {
+      return null;
+    }
+    if (note.proof && !proofMatches(note.token!, note.id, note.port, nonce, answer.proof)) {
+      return null;
+    }
+    return { version: versionOf(answer.version) };
   };
   try {
     return await withDeadline(

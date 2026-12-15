@@ -119,7 +119,8 @@ describe('기본 금지', () => {
       expect(deny).toContain(`Bash(${command} *.env)`);
       expect(deny).toContain(`Bash(${command} *.env *)`);
     }
-    expect(SECRET_READS).toHaveLength(8);
+    // 홈의 비밀 자리 열두 곳(샌드박스 HOME_SECRET_PATHS 와 같은 자리, test/path-rules.test.ts)
+    expect(SECRET_READS).toHaveLength(12);
     expect(deny).toEqual(expect.arrayContaining([...SECRET_READS, ...OUT_OF_SCOPE_TOOLS, ...AGENT_TOOLS]));
     expect(AGENT_TOOLS).toEqual(['Agent', 'Task', 'Workflow', 'SendMessage', 'TeamCreate', 'TeamDelete']);
     expect(OUT_OF_SCOPE_TOOLS).toContain('AskUserQuestion');

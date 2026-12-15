@@ -37,7 +37,8 @@ dev-agent `agent/claude/sdk-agent.ts` 의 실행부에서 단계, 리뷰, 확인
 요청의 `disallowedTools` 는 여기에 더한다. 금지가 허용보다 우선한다.
 
 - `PowerShell`: Bash 권한 패턴을 우회한다.
-- `.env` 읽기(`Read` 와 `cat`, `grep` 같은 셸 명령), 홈의 비밀 자리 여덟 곳의 `Read`.
+- `.env` 읽기(`Read` 와 `cat`, `grep` 같은 셸 명령), 홈의 비밀 자리 열두 곳의 `Read`(`SECRET_READS`).
+  샌드박스 읽기 금지 `HOME_SECRET_PATHS` 와 같은 자리를 같은 차례로 덮는다. 한쪽에 더하면 다른 쪽에도 더한다.
 - `Bash(sudo:*)`, `Bash(git push:*)`.
 - `OUT_OF_SCOPE_TOOLS`: 예약, 원격 실행, 알림, 게시, worktree 이동, `AskUserQuestion`.
   Claude Code 에 새 도구가 생기면 이 목록을 본다.

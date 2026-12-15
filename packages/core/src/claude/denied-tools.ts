@@ -20,8 +20,10 @@ export const ENV_FILE_RULES: readonly string[] = [
 ];
 
 /**
- * 홈의 흔한 비밀 자리(dev `REVIEW_SECRET_READS` — `~/` 는 Claude Code 권한 규칙에서 홈 기준 경로다).
- * 목록에 없는 자리는 그대로 읽힌다.
+ * 홈의 흔한 비밀 자리의 `Read` 금지(`~/` 는 Claude Code 권한 규칙에서 홈 기준 경로다). 폴더는 `/**` 로 안의 파일까지 막는다.
+ * 샌드박스 읽기 금지 자리 `HOME_SECRET_PATHS`(`path-rules.ts`)와 같은 자리를 같은 차례로 덮는다(`test/path-rules.test.ts`).
+ * 한쪽에 더하면 다른 쪽에도 더한다. 처음 여덟은 dev `REVIEW_SECRET_READS` 에서 왔다.
+ * 목록에 없는 자리는 그대로 읽힌다. `FORGESTEAD_RUN_DIR` 로 옮긴 알림 폴더도 막지 않는다.
  */
 export const SECRET_READS: readonly string[] = [
   'Read(~/.ssh/**)',
@@ -32,6 +34,12 @@ export const SECRET_READS: readonly string[] = [
   'Read(~/.claude/.credentials.json)',
   'Read(~/.npmrc)',
   'Read(~/.docker/config.json)',
+  'Read(~/.gnupg/**)',
+  'Read(~/.pypirc)',
+  // git 의 XDG 자격 증명 저장 자리(`git credential-store` 가 `~/.git-credentials` 와 함께 읽는다)
+  'Read(~/.config/git/credentials)',
+  // 세 제품의 플랫폼 알림 폴더. 알림의 토큰이 확인 호출 증명의 열쇠다(`platform/peer-proof.ts`)
+  'Read(~/.forgestead/**)',
 ];
 
 /**

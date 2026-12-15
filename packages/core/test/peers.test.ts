@@ -13,6 +13,7 @@ import {
   platformIdentity,
   readAnnouncement,
 } from '../src/platform/peers.ts';
+import { provingPeer } from './support/fake-peer.ts';
 
 // 실제 `~/.forgestead` 는 건드리지 않는다. 시험마다 임시 폴더 아래의 새 폴더를 쓴다.
 const root = mkdtempSync(join(tmpdir(), 'agent-core-peers-'));
@@ -134,8 +135,10 @@ describe('알리기', () => {
         url: 'http://127.0.0.1:18780/',
         pid: process.pid,
       });
-      expect(Object.keys(written).sort()).toEqual(['id', 'name', 'pid', 'startedAt', 'token', 'url', 'version']);
+      expect(Object.keys(written).sort()).toEqual(['id', 'name', 'pid', 'proof', 'startedAt', 'token', 'url', 'version']);
       expect(written.token).toMatch(/^[0-9a-f]{32}$/);
+      // 이 제품은 확인 호출에 증명을 붙여 답한다는 표시(0.1.3 부터)
+      expect(written.proof).toBe('hmac-sha256');
       const startedAt = Date.parse(written.startedAt as string);
       expect(startedAt).toBeGreaterThanOrEqual(before);
       expect(startedAt).toBeLessThanOrEqual(Date.now());
@@ -146,6 +149,7 @@ describe('알리기', () => {
         pid: process.pid,
         startedAt: written.startedAt,
         token: written.token,
+        proof: true,
       });
     } finally {
       handle.close();
@@ -256,15 +260,40 @@ describe('알림 폴더를 믿을 수 없을 때', () => {
 });
 
 describe('이미 있는 알림', () => {
-  /** 같은 제품의 다른 인스턴스가 남긴 알림을 심는다. */
-  function plantDev(opts: PeerOptions, port: number, pid: number): Record<string, unknown> {
+  /** 같은 제품의 다른 인스턴스가 남긴 알림을 심는다. 기본은 0.1.2 꼴(증명 표시 없음)이다. */
+  function plantDev(opts: PeerOptions, port: number, pid: number, extra: Record<string, unknown> = {}): Record<string, unknown> {
     mkdirSync(opts.runDir, { recursive: true, mode: 0o700 });
-    const body = { id: 'dev', name: 'Dev Agent', version: '3.7.3', url: `http://127.0.0.1:${port}/`, pid, startedAt: '2026-12-13T00:00:00.000Z', token: 'f'.repeat(32) };
+    const body = { id: 'dev', name: 'Dev Agent', version: '3.7.3', url: `http://127.0.0.1:${port}/`, pid, startedAt: '2026-12-13T00:00:00.000Z', token: 'f'.repeat(32), ...extra };
     writeFileSync(fileOf(opts, 'dev'), JSON.stringify(body), 'utf8');
     return body;
   }
 
-  test('같은 제품이 살아서 답하면 덮어쓰지 않는다(먼저 뜬 것이 남는다). close 도 그 알림을 지우지 않는다', async () => {
+  test('증명 표시가 있는 알림: 맞는 증명으로 답하면 덮어쓰지 않는다', async () => {
+    const base = options();
+    const peer = provingPeer(base.runDir, { 18777: 'dev' });
+    const opts = { ...base, get: peer.get };
+    const first = plantDev(opts, 18777, process.pid, { proof: 'hmac-sha256' });
+    const second = announcePlatform({ id: 'dev', version: '3.8.0', port: 18778 }, opts);
+    expect(await second.written).toBe(false);
+    expect(peer.calls).toEqual([18777]);
+    expect(readJson(fileOf(opts, 'dev'))).toEqual(first);
+  });
+
+  test('증명 표시가 있는 알림: 같은 id 로 답해도 증명이 없으면 덮어쓴다(pid 를 다시 쓴 다른 프로그램이 그 포트에 있다)', async () => {
+    const peer = answering({ 18777: 'dev' });
+    const opts = options({ get: peer.get });
+    plantDev(opts, 18777, process.pid, { proof: 'hmac-sha256' });
+    const handle = announcePlatform({ id: 'dev', version: '3.8.0', port: 18778 }, opts);
+    try {
+      expect(await handle.written).toBe(true);
+      expect(peer.calls).toEqual([18777]);
+      expect(readAnnouncement('dev', opts.runDir)).toMatchObject({ port: 18778, proof: true });
+    } finally {
+      handle.close();
+    }
+  });
+
+  test('0.1.2 가 쓴 알림(증명 표시 없음): 같은 제품이 살아서 id 로 답하면 덮어쓰지 않는다. close 도 그 알림을 지우지 않는다', async () => {
     const peer = answering({ 18777: 'dev' });
     const opts = options({ get: peer.get });
     const first = plantDev(opts, 18777, process.pid);
@@ -278,8 +307,9 @@ describe('이미 있는 알림', () => {
   });
 
   test('진짜 알림 둘: 먼저 뜬 것이 답하는 동안 나중 것은 알리지 않고, 나중 것이 끝나도 먼저 것이 남는다', async () => {
-    const peer = answering({ 18777: 'dev' });
-    const opts = options({ get: peer.get });
+    const base = options();
+    const peer = provingPeer(base.runDir, { 18777: 'dev' });
+    const opts = { ...base, get: peer.get };
     const first = announcePlatform({ id: 'dev', version: '3.8.0', port: 18777 }, opts);
     expect(await first.written).toBe(true);
     const second = announcePlatform({ id: 'dev', version: '3.8.0', port: 18778 }, opts);

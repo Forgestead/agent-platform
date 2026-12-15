@@ -27,6 +27,12 @@ export interface PlatformIdentity {
   readonly id: PlatformId;
   readonly name: string;
   readonly version: string;
+  /**
+   * 증명 값: 확인 호출이 nonce 를 주었고 이 인스턴스가 알림 파일을 썼을 때만 있다. 알림 토큰으로 만든
+   * HMAC-SHA256(16진수 소문자 64자)이다. 묻는 쪽이 알림 파일의 토큰으로 맞춰 본다(`platform/peer-proof.ts`). 0.1.3 에서 더했다.
+   * 알림 파일의 `proof` 칸(방식 이름)이나 `Announcement.proof`(그 칸이 있는가)와 이름만 같고 뜻이 다르다.
+   */
+  readonly proof?: string;
 }
 
 /** 전환 메뉴의 한 줄. 표의 모든 플랫폼이 한 줄씩 나온다. */
@@ -54,6 +60,13 @@ export interface PlatformStatus {
 /** `GET /api/platforms` */
 export interface PlatformsResponse {
   readonly platforms: readonly PlatformStatus[];
+  /**
+   * 이 인스턴스가 다른 플랫폼을 찾는가(`FORGESTEAD_PEERS` 가 꺼짐이 아니다). false 면 다른 제품은 떠 있어도 늘 꺼짐으로 나온다.
+   * 화면은 이 값으로 「다른 플랫폼 찾기를 꺼 두었습니다」와 「다른 플랫폼이 꺼져 있습니다」를 구별한다.
+   * 0.1.3 에서 더한 선택 칸이다. 0.1.3 서버는 늘 보내지만 0.1.2 서버의 응답에는 없다.
+   * 그래서 `discovery === false` 일 때만 꺼진 것으로 보고, 없으면 켜짐으로 본다(`!discovery` 로 보지 않는다).
+   */
+  readonly discovery?: boolean;
 }
 
 /** 자기 소개 경로 */

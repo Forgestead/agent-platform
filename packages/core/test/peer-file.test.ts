@@ -89,7 +89,15 @@ describe('알림 파일 읽기', () => {
   });
 
   test('온전한 파일은 읽는다(포트는 주소에서 꺼낸다)', () => {
-    expect(readAnnouncement('research', planted(JSON.stringify(good)))).toEqual({ ...good, port: 18780 });
+    expect(readAnnouncement('research', planted(JSON.stringify({ ...good, proof: 'hmac-sha256' })))).toEqual({ ...good, port: 18780, proof: true });
+  });
+
+  test('증명 표시: proof 칸이 있으면 값과 무관하게 true, 없으면 false(0.1.2 가 쓴 파일)', () => {
+    // 모르는 값이어도 true 다. 찾는 쪽이 증명 없는 답을 받지 않는 쪽으로 기운다
+    for (const proof of ['hmac-sha256', 'hmac-sha512', '', null, 1, {}]) {
+      expect(readAnnouncement('research', planted(JSON.stringify({ ...good, proof })))?.proof, JSON.stringify(proof)).toBe(true);
+    }
+    expect(readAnnouncement('research', planted(JSON.stringify(good)))?.proof).toBe(false);
   });
 
   test('표에 없는 id 는 던진다', () => {
@@ -132,7 +140,7 @@ describe('알림 파일 읽기', () => {
   test('꼴이 맞지 않는 이름, 버전, 시각, 토큰은 내보내지 않는다(심은 글이 화면에 나가지 않게)', () => {
     const bad = '<img src=x onerror=alert(1)>';
     const read = readAnnouncement('research', planted(JSON.stringify({ ...good, name: bad, version: 'v'.repeat(200), startedAt: bad, token: bad })));
-    expect(read).toEqual({ ...good, port: 18780, name: 'Research Agent', version: null, startedAt: null, token: null });
+    expect(read).toEqual({ ...good, port: 18780, name: 'Research Agent', version: null, startedAt: null, token: null, proof: false });
     const other = readAnnouncement('research', planted(JSON.stringify({ ...good, startedAt: '2026-12-13 00:00', token: 'ABCDEF' })));
     expect(other).toMatchObject({ startedAt: null, token: null });
   });

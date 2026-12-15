@@ -2,6 +2,123 @@
 
 0.x 동안은 minor 가 호환을 깰 수 있습니다. 깨는 버전에는 「올릴 때 고칠 것」을 적습니다.
 
+## 0.1.3 (2026-12-15)
+
+내보내는 이름을 옮기거나 지우지 않았고, 제품이 부르는 `announcePlatform`, `peerRoutes`, `peerOptionsFromEnv`,
+`AnnounceHandle` 은 그대로입니다. 제품 코드는 태그만 올리면 돕니다. 다만 응답과 알림 파일에 칸이 더해져 제품 시험 몇 개가
+깨집니다. 아래 「제품이 할 일」을 봅니다.
+
+### 1. 떠 있는 플랫폼 확인에 증명 더하기(nonce + HMAC)
+
+0.1.2 의 남은 위험: 알림 파일의 pid 가 다른 프로세스로 다시 쓰이면, 그 포트에서 `{ id: 'research' }` 로 답하는 아무 프로그램이나
+「떠 있음」이 되었습니다(dev #44 검수에서 재현). 이제 확인 호출이 알림 토큰을 아는지 봅니다.
+
+- 묻는 쪽은 `GET /api/platforms/self?nonce=<16진수 소문자 32자>` 로 부릅니다. nonce 는 부를 때마다 새로 만듭니다.
+- 답하는 쪽은 자기가 쓴 알림(파일의 pid 가 자기이고 포트가 자기 포트)의 토큰으로
+  `HMAC-SHA256(토큰, "forgestead-peer-v1\n<id>\n<포트>\n<nonce>")` 을 16진수로 `proof` 에 더합니다. 토큰은 0600 알림 파일
+  (내 것인 0700 폴더)에만 있어 다른 사용자는 모릅니다. 포트가 글에 들어 있어 진짜 제품에 물어 받은 증명을 다른 포트에서
+  옮겨 써도 맞지 않습니다.
+- 알림 파일에 `"proof": "hmac-sha256"` 칸을 더합니다(증명 표시). 이 칸이 있는 알림은 맞는 증명이 온 답만 「떠 있음」입니다.
+  비교는 시간 상수(`timingSafeEqual`)입니다. 칸이 있는데 토큰이 없거나 꼴이 틀리면 부르지 않고 꺼짐입니다.
+- nonce 꼴이 틀리거나 둘 이상이면 400 이고 계산하지 않습니다. nonce 가 없으면 예전 모양(`{ id, name, version }`)으로 답합니다.
+- 응답은 예전처럼 제품이 라우터 앞에 둔 접근 보호(Host 확인) 뒤에서 나갑니다. 토큰은 로그, 응답, 오류 글에 나오지 않습니다.
+- 같은 제품이 이미 떠 있는지 보는 `announcePlatform` 의 확인에도 같은 규칙을 씁니다.
+
+새로 내보내는 것
+
+- `platform/peer-proof.ts`: `PROOF_SCHEME`(`'hmac-sha256'`), `NONCE_PARAM`(`'nonce'`), `newNonce()`, `isNonce(raw)`,
+  `selfProbePath(nonce)`, `proofOf(token, id, port, nonce)`, `proofMatches(token, id, port, nonce, got)`.
+  증명하는 글은 판이 다른 제품 사이의 약속이라 `test/peer-proof.test.ts` 가 값을 박아 둡니다(Python `hmac` 으로 구한 값).
+- `platform/peers.ts`: `selfIdentity(self, opts, nonce?)`. 자기 소개에 증명을 더한 것입니다. `peerRoutes` 가 씁니다.
+- `platform/peer-file.ts`: `isToken(raw)`. `Announcement` 에 `proof: boolean`(파일에 `proof` 칸이 있는가, 값과 무관)을 더했습니다.
+- `api/peers.ts`: `PlatformIdentity` 에 `proof?: string` 을 더했습니다(선택 칸).
+
+섞인 판의 동작(세 제품은 함께 올리지만 한 제품만 먼저 올릴 수 있습니다)
+
+| 묻는 쪽 | 답하는 쪽(알림을 쓴 제품) | 결과 |
+|---|---|---|
+| 0.1.3 | 0.1.3(알림에 `proof` 칸 있음) | 증명이 맞아야 떠 있음. pid 재사용 행세는 꺼짐 |
+| 0.1.3 | 0.1.2(알림에 `proof` 칸 없음) | 예전처럼 `id` 만 보고 떠 있음. 검증 없음(0.1.2 의 남은 위험이 그 알림에만 남는다) |
+| 0.1.2 | 0.1.3 | nonce 없이 부르므로 예전 모양으로 답하고 떠 있음. 검증 없음(묻는 쪽이 0.1.2 라 증명을 보지 않는다. 그 제품의 메뉴에는 pid 재사용 행세 위험이 그대로) |
+| 0.1.2 | 0.1.2 | 예전 그대로(검증 없음) |
+
+옛 판 알림을 꺼짐으로 보지 않은 까닭: 한 제품만 먼저 올렸을 때 떠 있는 옛 제품이 메뉴에서 사라지면 기능이 줄어듭니다.
+위험은 0.1.2 와 같은 크기로 옛 판이 낀 쪽(옛 판이 쓴 알림, 옛 판이 묻는 메뉴)에만 남고, 세 제품이 0.1.3 으로 올라가면 사라집니다.
+
+### 2. 찾기를 끈 인스턴스: 목록 응답에 `discovery`
+
+`GET /api/platforms` 의 응답이 `{ platforms, discovery }` 가 됩니다. `discovery` 는 이 인스턴스가 다른 플랫폼을 찾는가
+(`FORGESTEAD_PEERS` 가 꺼짐이 아님)입니다. 칸을 더하기만 했습니다(`PlatformsResponse.discovery?: boolean`).
+0.1.3 서버는 늘 보내지만 0.1.2 서버의 응답에는 없으므로 타입은 선택 칸입니다. 없으면 켜짐으로 봅니다.
+화면 문구는 각 제품이 넣습니다(아래 「제품이 할 일」).
+
+### 3. 꺼진 직후 2초 동안 링크로 남던 것
+
+목록을 2초 동안 두는 동안(`PLATFORMS_CACHE_MS`) 꺼진 제품이 메뉴에 링크로 남았습니다(재현). 이제 둔 목록을 쓰기 전에
+다른 제품의 알림 상태(파일 유무, pid, 포트, 토큰, 증명 표시, pid 생존)를 다시 재고, 둔 때와 다르면 다시 확인합니다.
+새로 뜬 제품(새 알림)도 2초를 기다리지 않고 보입니다. 파일 읽기와 pid 확인이라 쌉니다.
+
+### 4. dev 이전에서 나온 것
+
+- `platform/running-build.ts`: `thisProgram(sourceDir: string | readonly string[])`. 폴더를 여럿 주면 그중 가장 늦게 고친
+  시각을 봅니다(못 읽는 폴더는 건너뜀). 제품 `src` 와 core `src` 를 함께 넘기면 core 판만 바뀐 것도 「재시작 필요」로 잡습니다.
+  한 폴더를 넘기는 기존 호출은 그대로 돕니다.
+- `package.json`: `@modelcontextprotocol/sdk` peer 를 `peerDependenciesMeta` 로 선택으로 둡니다. core 에서 쓰는 곳은
+  `testing/fake-claude.ts` 하나이고, `test/imports.test.ts` 가 `src/testing/` 밖에서 가져오지 않는지 지킵니다.
+  Agent SDK 0.3.336 이 이 패키지를 peer 로 요구하므로 제품은 그대로 둡니다.
+- `api/*.ts` 는 같은 폴더 파일만 가져온다는 규칙을 `.claude/rules/api.md` 에 적고, `test/imports.test.ts` 가 소스 글로 지킵니다.
+  화면 묶음이 이 파일을 가져가므로 서버 코드가 딸려 가지 않게 하려는 것입니다.
+
+### 5. 홈 비밀 자리
+
+세션이 git 자격 증명과 알림 토큰을 읽지 못하게 합니다. 두 목록을 함께 고쳤습니다.
+
+- `claude/path-rules.ts` 의 `HOME_SECRET_PATHS`(샌드박스 `denyRead` 꼴)에 `~/.config/git/credentials`(git XDG 자격 증명)와
+  `~/.forgestead`(세 제품의 플랫폼 알림 폴더, 1 로 토큰이 증명의 열쇠가 됨)를 더했습니다. 10곳에서 12곳이 됩니다.
+- `claude/denied-tools.ts` 의 `SECRET_READS`(실행기가 모든 실행에 거는 `Read` 도구 금지, 기본 금지 목록의 일부)를
+  `HOME_SECRET_PATHS` 와 같은 열두 자리로 맞췄습니다. 8곳에서 12곳이 됩니다. 새로 막는 것은 `Read(~/.gnupg/**)`,
+  `Read(~/.pypirc)`, `Read(~/.config/git/credentials)`, `Read(~/.forgestead/**)` 입니다. 앞의 둘은 샌드박스 목록에만 있던 것입니다.
+- 두 목록이 같은 자리를 같은 차례로 덮는지 `test/path-rules.test.ts` 가 봅니다. 한쪽에 더하면 다른 쪽에도 더합니다.
+- `FORGESTEAD_RUN_DIR` 로 홈 밖에 옮긴 알림 폴더는 어느 목록에도 들지 않습니다.
+
+제품에 미치는 영향
+
+- research, video: core 실행기(`runClaude`)로 도는 모든 세션의 `Read` 도구가 새 네 자리를 읽지 못합니다(기본 금지는 허용보다
+  우선입니다). research, video 의 서버 시험을 이 판(네 자리 포함)으로 돌려 이것으로 새로 깨지는 시험이 없음을 확인했습니다.
+  깨지는 것은 아래 「제품이 할 일」의 `discovery` 와 research 의 `denyRead` 목록뿐입니다.
+- research: 셸 샌드박스 금지 `SHELL_SECRET_PATHS` 가 `HOME_SECRET_PATHS` 를 가져다 씁니다. 두 자리는 `SHELL_EXTRA_SECRETS` 에
+  이미 있어 그대로 올리면 `SANDBOX_DENY_READ` 에 두 번 듭니다(막는 범위는 같음).
+- dev: core 실행기와 이 두 목록을 쓰지 않습니다(자기 `agent/claude/tools.ts` 의 `REVIEW_SECRET_READS`). 이 판으로 막히는 dev
+  세션은 없습니다. 아래 「제품이 할 일」의 dev 항목을 봅니다.
+
+### 제품이 할 일
+
+모든 제품
+
+- `package.json` 의 core 태그를 `#v0.1.3` 으로 올립니다. 1 과 3 은 코드 변경 없이 동작합니다.
+- `peerRoutes` 와 `announcePlatform` 에 같은 `self`(실제로 연 포트)와 같은 `opts` 를 계속 넘깁니다. 지금 세 제품 모두 그렇습니다.
+  0.1.3 부터는 포트나 알림 폴더가 다르면 자기 소개에 증명이 붙지 않아 다른 제품에 꺼짐으로 보입니다(0.1.2 에서는 표시만 어긋났다).
+- 시험: `GET /api/platforms` 응답을 `toEqual({ platforms: [...] })` 로 보는 시험에 `discovery: true` 를 더합니다
+  (dev, research, video 의 `server/test/peers.test.ts`).
+- 시험: 손으로 심은 알림(`proof` 칸 없음)과 증명 없이 답하는 가짜 서버로 「떠 있음」을 보는 시험은 옛 판 알림으로 다뤄져 그대로
+  통과합니다. 진짜 `announcePlatform` 으로 알린 가짜 서버라면 core `peerRoutes` 를 달거나 `selfIdentity` 로 답해야 떠 있음입니다.
+- 화면: `discovery === false` 이면 다른 플랫폼 줄 대신(또는 함께) 「다른 플랫폼 찾기를 꺼 두었습니다(FORGESTEAD_PEERS=off)」를
+  보입니다. `discovery` 가 없는 응답(0.1.2 서버)은 켜진 것으로 봅니다. `!res.discovery` 로 보면 칸이 없는 응답을 꺼짐으로
+  잘못 봅니다. `isPlatformsResponse` 는 칸이 더해져도 통과합니다. 꼴을 확인하려면 「없거나 boolean」으로 봅니다.
+
+research
+
+- `jobs/shell-reads.ts` 의 `SHELL_EXTRA_SECRETS` 에서 `~/.config/git/credentials`, `~/.forgestead` 를 뺍니다.
+  `test/job-kinds.test.ts` 의 `denyRead` 기대 목록에서 두 줄을 core 몫(`~/.pypirc` 다음)으로 옮깁니다.
+
+dev
+
+- core 실행기를 쓰지 않으므로 `SECRET_READS` 가 dev 세션을 막아 주지 않습니다. 같은 자리를 막으려면 dev 의 금지 목록
+  (`agent/claude/tools.ts` 의 `REVIEW_SECRET_READS`, 리뷰 밖 세션의 금지)에 `Read(~/.gnupg/**)`, `Read(~/.pypirc)`,
+  `Read(~/.config/git/credentials)`, `Read(~/.forgestead/**)` 를 더합니다. 3.8.2 의 읽기 범위 좁히기와 함께 봅니다.
+- (선택) `maintain/program.ts` 의 `devProgram` 이 직접 하던 두 폴더 보기를 `thisProgram([DEV_SOURCE_DIR, coreSourceDir()])`
+  로 줄일 수 있습니다.
+
 ## 0.1.2 (2026-12-13)
 
 호환을 깨지 않습니다. 새 파일만 더했습니다. 제품은 태그를 올리고, 전환 메뉴를 쓸 제품만 아래를 붙입니다.

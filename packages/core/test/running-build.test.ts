@@ -49,6 +49,28 @@ test('소스 실행에서 볼 폴더를 주면 그 폴더의 시각을 본다(�
   expect(thisProgram(join(root, 'empty-src')).builtAt()).toBeNull();
 });
 
+test('소스 폴더를 여럿 주면 그중 가장 늦게 고친 시각을 본다(제품 src 와 core src — core 판만 바뀌어도 재시작 필요)', () => {
+  const product = join(root, 'many-product');
+  const core = join(root, 'many-core');
+  mkdirSync(product, { recursive: true });
+  mkdirSync(core, { recursive: true });
+  writeFileSync(join(product, 'main.ts'), '');
+  utimesSync(join(product, 'main.ts'), 7_000, 7_000);
+  writeFileSync(join(core, 'log.ts'), '');
+  utimesSync(join(core, 'log.ts'), 8_000, 8_000);
+  expect(thisProgram([product, core]).builtAt()).toBe(8_000_000);
+  // 한 폴더만 넘긴 것과 같은 결과(차례 무관), 못 읽는 폴더는 건너뛴다
+  expect(thisProgram([core, product]).builtAt()).toBe(8_000_000);
+  expect(thisProgram([join(root, 'nope'), product]).builtAt()).toBe(7_000_000);
+  expect(thisProgram([join(root, 'nope')]).builtAt()).toBeNull();
+  expect(thisProgram([]).builtAt()).toBeNull();
+  // core 쪽 파일이 띄운 뒤에 바뀌면 바뀐 것이다
+  const later = Date.now() / 1000 + 60;
+  utimesSync(join(core, 'log.ts'), later, later);
+  expect(thisProgram([product, core]).changed()).toBe(true);
+  expect(thisProgram(product).changed()).toBe(false);
+});
+
 test('실행 파일이 바뀌었는지는 시각이 아니라 파일로 본다 — 옛 시각으로 바꿔 넣은 새 파일도 알아본다', () => {
   const exe = join(root, 'app');
   writeFileSync(exe, 'v1');
