@@ -83,7 +83,8 @@
 제품에 미치는 영향
 
 - research, video: core 실행기(`runClaude`)로 도는 모든 세션의 `Read` 도구가 새 네 자리를 읽지 못합니다(기본 금지는 허용보다
-  우선입니다). 세 제품의 시험을 이 판에 맞춰 돌려 새로 깨지는 것이 없음을 리뷰에서 확인했습니다.
+  우선입니다). research, video 의 서버 시험을 이 판(네 자리 포함)으로 돌려 이것으로 새로 깨지는 시험이 없음을 확인했습니다.
+  깨지는 것은 아래 「제품이 할 일」의 `discovery` 와 research 의 `denyRead` 목록뿐입니다.
 - research: 셸 샌드박스 금지 `SHELL_SECRET_PATHS` 가 `HOME_SECRET_PATHS` 를 가져다 씁니다. 두 자리는 `SHELL_EXTRA_SECRETS` 에
   이미 있어 그대로 올리면 `SANDBOX_DENY_READ` 에 두 번 듭니다(막는 범위는 같음).
 - dev: core 실행기와 이 두 목록을 쓰지 않습니다(자기 `agent/claude/tools.ts` 의 `REVIEW_SECRET_READS`). 이 판으로 막히는 dev
