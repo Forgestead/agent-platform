@@ -24,9 +24,15 @@ import { type PeerOptions, type PlatformSelf, listPlatforms, platformIdentity, s
 export const PLATFORMS_CACHE_MS = 2000;
 
 export interface PeerRoutesDeps {
-  /** 이 제품. `port` 는 실제로 연 포트다. */
+  /**
+   * 이 제품. `port` 는 실제로 연 포트다. `announcePlatform` 에 넘긴 것과 같은 것을 준다.
+   * 포트가 다르면 자기 알림을 알아보지 못해 증명 없이 답하고, 다른 제품에 꺼짐으로 보인다(0.1.3 부터).
+   */
   readonly self: PlatformSelf;
-  /** `peerOptionsFromEnv` 로 만든 옵션. `announcePlatform` 에 넘긴 것과 같은 것을 준다. */
+  /**
+   * `peerOptionsFromEnv` 로 만든 옵션. `announcePlatform` 에 넘긴 것과 같은 것을 준다.
+   * 알림 폴더(`runDir`)가 다르면 자기 알림을 찾지 못해 위와 같이 꺼짐으로 보인다.
+   */
   readonly opts: PeerOptions;
   /** 목록 응답을 두는 시간. 0 이상의 유한한 수가 아니면 기본값({@link PLATFORMS_CACHE_MS})을 쓴다. 0 이면 두지 않는다. */
   readonly cacheMs?: number;

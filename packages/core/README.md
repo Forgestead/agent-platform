@@ -204,6 +204,10 @@ const announced = announcePlatform(self, peers); // 요청을 받기 시작한 �
 // 알림이 적혔는지 알아야 하면: await announced.written (true 면 적혔다)
 ```
 
+`peerRoutes` 와 `announcePlatform` 에는 같은 `self`(실제로 연 포트)와 같은 `opts` 를 줍니다. 자기 소개의 증명은 자기가 쓴
+알림(포트와 알림 폴더가 같은 것)의 토큰으로 만들기 때문입니다. 포트나 알림 폴더가 다르면 증명 없이 답해 다른 제품에 꺼짐으로
+보입니다(0.1.3 부터. 0.1.2 에서는 표시만 어긋났습니다).
+
 화면은 `GET /api/platforms` 의 `{ platforms, discovery }`(`api/peers.ts` 의 `PlatformsResponse`)를 받아 줄마다 그립니다.
 
 - `current` 면 지금 제품, `running` 이 false 면 고르지 못하게 둡니다. 고르면 `url` 로 옮깁니다.

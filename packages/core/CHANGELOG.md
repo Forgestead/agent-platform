@@ -96,6 +96,8 @@
 모든 제품
 
 - `package.json` 의 core 태그를 `#v0.1.3` 으로 올립니다. 1 과 3 은 코드 변경 없이 동작합니다.
+- `peerRoutes` 와 `announcePlatform` 에 같은 `self`(실제로 연 포트)와 같은 `opts` 를 계속 넘깁니다. 지금 세 제품 모두 그렇습니다.
+  0.1.3 부터는 포트나 알림 폴더가 다르면 자기 소개에 증명이 붙지 않아 다른 제품에 꺼짐으로 보입니다(0.1.2 에서는 표시만 어긋났다).
 - 시험: `GET /api/platforms` 응답을 `toEqual({ platforms: [...] })` 로 보는 시험에 `discovery: true` 를 더합니다
   (dev, research, video 의 `server/test/peers.test.ts`).
 - 시험: 손으로 심은 알림(`proof` 칸 없음)과 증명 없이 답하는 가짜 서버로 「떠 있음」을 보는 시험은 옛 판 알림으로 다뤄져 그대로

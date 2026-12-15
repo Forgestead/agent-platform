@@ -90,6 +90,8 @@ paths:
 ## 라우트 (`src/http/peer-routes.ts`)
 
 `peerRoutes` 가 `GET /api/platforms`, `GET /api/platforms/self` 를 단다.
+제품은 `peerRoutes` 와 `announcePlatform` 에 같은 `self`(실제로 연 포트)와 같은 `opts` 를 넘긴다.
+포트나 알림 폴더가 다르면 자기 알림을 알아보지 못해 증명 없이 답하고, 다른 제품에 꺼짐으로 보인다.
 
 - dev 에 연동 상태를 주는 `GET /api/platform` 이 있다. 그 경로와 `platformRoutes` 라는 이름은 쓰지 않는다.
 - 자기 소개는 id, 이름, 버전만 준다. 포트, pid, 경로를 더하지 않는다.
