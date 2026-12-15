@@ -122,6 +122,15 @@ describe('플랫폼 라우트', () => {
     // 화면은 이 값으로 「다른 플랫폼 찾기를 꺼 두었습니다」를 보인다(다른 제품이 꺼진 것과 구별한다)
     expect(discovery).toBe(false);
   });
+
+  test('discovery 는 선택 칸이다: 0.1.2 서버의 응답(칸 없음)도 PlatformsResponse 이고, 없으면 켜짐으로 본다', () => {
+    // 타입 검사(bun run typecheck)가 이 대입을 지킨다. 필수 칸으로 바꾸면 여기서 깨진다
+    const old: PlatformsResponse = { platforms: [] };
+    const off = (res: PlatformsResponse): boolean => res.discovery === false;
+    expect(off(old)).toBe(false);
+    expect(off({ platforms: [], discovery: true })).toBe(false);
+    expect(off({ platforms: [], discovery: false })).toBe(true);
+  });
 });
 
 describe('자기 소개의 증명', () => {

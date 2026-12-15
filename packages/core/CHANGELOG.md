@@ -48,7 +48,8 @@
 ### 2. 찾기를 끈 인스턴스: 목록 응답에 `discovery`
 
 `GET /api/platforms` 의 응답이 `{ platforms, discovery }` 가 됩니다. `discovery` 는 이 인스턴스가 다른 플랫폼을 찾는가
-(`FORGESTEAD_PEERS` 가 꺼짐이 아님)입니다. 칸을 더하기만 했습니다(`PlatformsResponse.discovery: boolean`).
+(`FORGESTEAD_PEERS` 가 꺼짐이 아님)입니다. 칸을 더하기만 했습니다(`PlatformsResponse.discovery?: boolean`).
+0.1.3 서버는 늘 보내지만 0.1.2 서버의 응답에는 없으므로 타입은 선택 칸입니다. 없으면 켜짐으로 봅니다.
 화면 문구는 각 제품이 넣습니다(아래 「제품이 할 일」).
 
 ### 3. 꺼진 직후 2초 동안 링크로 남던 것
@@ -100,7 +101,8 @@
 - 시험: 손으로 심은 알림(`proof` 칸 없음)과 증명 없이 답하는 가짜 서버로 「떠 있음」을 보는 시험은 옛 판 알림으로 다뤄져 그대로
   통과합니다. 진짜 `announcePlatform` 으로 알린 가짜 서버라면 core `peerRoutes` 를 달거나 `selfIdentity` 로 답해야 떠 있음입니다.
 - 화면: `discovery === false` 이면 다른 플랫폼 줄 대신(또는 함께) 「다른 플랫폼 찾기를 꺼 두었습니다(FORGESTEAD_PEERS=off)」를
-  보입니다. `discovery` 가 없는 응답(0.1.2 서버)은 켜진 것으로 봅니다. `isPlatformsResponse` 는 칸이 더해져도 통과합니다.
+  보입니다. `discovery` 가 없는 응답(0.1.2 서버)은 켜진 것으로 봅니다. `!res.discovery` 로 보면 칸이 없는 응답을 꺼짐으로
+  잘못 봅니다. `isPlatformsResponse` 는 칸이 더해져도 통과합니다. 꼴을 확인하려면 「없거나 boolean」으로 봅니다.
 
 research
 
