@@ -29,7 +29,7 @@ cd web && bun run typecheck && bun run test && bun run build
 
 ## 공통 코어
 
-- `@forgestead/agent-core` 는 태그(`github:Forgestead/agent-core#v0.1.2`)로만 받는다. 브랜치, 커밋 해시, 로컬 링크로
+- `@forgestead/agent-core` 는 태그(`github:Forgestead/agent-core#v0.1.3`)로만 받는다. 브랜치, 커밋 해시, 로컬 링크로
   바꾸지 않는다. 설치되면 `server/node_modules/@forgestead/agent-core/` 에 있다.
 - core 를 이 저장소에서 고치지 않는다. 결함이나 부족한 API 는 core 저장소 이슈로 남기고, 제품에서 얇게 감싼다.
 - core 함정을 따른다.

@@ -6,7 +6,7 @@
 원칙은 **글보다 기록**입니다. Claude 는 긴 글 대신 맞춤 도구(`mcp__research__*`)로 구조화된 기록(논문 분석, 비교,
 후보, 실험 결과, 발견, 할 일)을 남기고, 화면은 그 기록을 표, 카드, 차트, 타임라인으로 보여 줍니다.
 
-공통 기능(Claude 실행기, 작업 줄, HTTP, DB)은 [agent-core](https://github.com/Forgestead/agent-core) `v0.1.2` 를 씁니다.
+공통 기능(Claude 실행기, 작업 줄, HTTP, DB)은 [agent-core](https://github.com/Forgestead/agent-core) `v0.1.3` 를 씁니다.
 
 ## 화면 미리 보기
 
@@ -139,6 +139,8 @@ Agent(영상) 세 줄이 나옵니다. 이 PC 에 떠 있는 다른 제품은 �
   정말 그 제품으로 답할 때만 떠 있는 것으로 봅니다. 그래서 포트를 바꿔 띄워도 찾고, 비정상 종료(터미널 창 닫기 포함)로
   남은 기록은 꺼짐으로 보입니다.
 - 같은 제품을 둘 띄우면 먼저 뜬 것이 메뉴에 남습니다.
+- `FORGESTEAD_PEERS=off` 로 띄운 인스턴스는 다른 제품을 찾지 않습니다. 메뉴에 「다른 플랫폼 찾기를 꺼 두었습니다
+  (FORGESTEAD_PEERS=off)」가 뜨고, 다른 제품 줄은 「찾지 않음 · 상태를 알 수 없음」으로 흐리게 보입니다.
 - 화면을 이 PC 가 아닌 주소(다른 기기에서 `tailscale serve` 등)로 열었거나, `localhost` 여도 이 제품의 포트가 아닌
   포트(SSH 포트 포워딩, 화면 개발 서버)로 열었으면 다른 제품으로 옮겨 갈 수 없습니다. 메뉴의 주소가 서버 PC 의
   `127.0.0.1` 이기 때문입니다(메뉴에 안내가 뜹니다).
@@ -342,12 +344,13 @@ Claude 가 하는 일은 모두 core 작업 줄의 작업입니다. 작업마다
     - `denyRead`(`SANDBOX_DENY_READ`): 홈 전체 `~/`, 홈의 비밀 자리, Claude Code 공용 임시 폴더 `/tmp/claude-<uid>`,
       `/private/tmp/claude-<uid>`(다른 세션의 작업 출력, scratchpad). 비밀 자리는 core `HOME_SECRET_PATHS`(`~/.ssh`,
       `~/.config/gh`, `~/.git-credentials`, `~/.netrc`, `~/.aws`, `~/.claude/.credentials.json`, `~/.npmrc`,
-      `~/.docker/config.json`, `~/.gnupg`, `~/.pypirc`)와 `SHELL_EXTRA_SECRETS` 입니다:
+      `~/.docker/config.json`, `~/.gnupg`, `~/.pypirc`, git 의 XDG 자격 증명 `~/.config/git/credentials`, 세 제품의 플랫폼
+      알림 폴더 기본 자리 `~/.forgestead`(알림에 확인 호출 증명의 열쇠인 토큰이 든다))와 `SHELL_EXTRA_SECRETS` 입니다.
+      core 0.1.3 부터 모든 작업의 `Read` 도구도 core `HOME_SECRET_PATHS` 의 자리를 읽지 못합니다(core 기본 금지 `SECRET_READS`).
 
       | `SHELL_EXTRA_SECRETS` | 무엇 |
       |------|---------|
       | `~/.claude`, `~/.claude.json` | 다른 Claude Code 세션의 대화 기록, 계정 정보 |
-      | `~/.config/git/credentials` | git 의 XDG 자격 증명 저장 자리 |
       | `~/Library/Keychains`, `~/.local/share/keyrings` | 키체인, 키링 |
       | `~/.cache/huggingface/token`, `~/.huggingface/token` | Hugging Face 토큰 |
       | `~/.cargo/credentials`, `~/.cargo/credentials.toml` | crates.io 토큰 |
@@ -356,7 +359,6 @@ Claude 가 하는 일은 모두 core 작업 줄의 작업입니다. 작업마다
       | `~/.kube`, `~/.config/gcloud`, `~/.azure` | 클라우드 자격 증명 |
       | `~/.m2/settings.xml`, `~/.gradle/gradle.properties`, `~/.terraform.d/credentials.tfrc.json` | 빌드, 배포 도구 토큰 |
       | `~/.pgpass`, `~/.my.cnf` | 데이터베이스 비밀번호 |
-      | `~/.forgestead` | 세 제품의 플랫폼 알림 폴더 기본 자리(알림에 「내 알림인지」 확인하는 토큰이 든다) |
 
       설정한 플랫폼 알림 폴더(`FORGESTEAD_RUN_DIR`)도 읽기와 쓰기를 함께 막습니다(홈 밖에 두어도).
 

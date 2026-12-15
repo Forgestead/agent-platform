@@ -23,8 +23,7 @@ export const SHELL_EXTRA_SECRETS: readonly string[] = [
   // Claude Code: 다른 세션의 대화 기록, 계정 정보
   '~/.claude',
   '~/.claude.json',
-  // git: XDG 자격 증명 저장 자리(`git credential-store` 가 `~/.git-credentials` 와 함께 읽는다)
-  '~/.config/git/credentials',
+  // git XDG 자격 증명(`~/.config/git/credentials`)과 플랫폼 알림 폴더(`~/.forgestead`)는 core 0.1.3 의 HOME_SECRET_PATHS 에 있다
   // 키체인, 키링
   '~/Library/Keychains',
   '~/.local/share/keyrings',
@@ -46,8 +45,6 @@ export const SHELL_EXTRA_SECRETS: readonly string[] = [
   '~/.terraform.d/credentials.tfrc.json',
   '~/.pgpass',
   '~/.my.cnf',
-  // 세 제품(Dev, Research, Video Agent)의 플랫폼 알림 폴더 기본 자리. 알림에는 「내 알림인지」 확인하는 토큰이 든다
-  '~/.forgestead',
 ];
 
 /** 홈의 비밀 자리 전부(core 의 것과 위의 것). 셸 읽기 경로를 검사할 때 쓴다. */

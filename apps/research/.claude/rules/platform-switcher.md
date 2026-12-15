@@ -51,6 +51,10 @@ paths:
 - 고를 수 없는 줄은 점과 이름만 흐리게 한다. 상태 글은 muted 그대로다(대비 4.5:1 이상).
 - 줄의 초점은 투명 윤곽선(`outline-offset: -2px`)과 안쪽 그림자로 그린다. 고대비에서 윤곽선이 보인다.
 - 응답은 `isPlatformsResponse` 로 모양을 본 뒤 그린다. 모양이 다르면 불러오기 실패로 본다.
+  `discovery` 는 없거나(core 0.1.2 서버) boolean 이어야 한다.
+- 응답의 `discovery` 가 `false` 면(서버가 `FORGESTEAD_PEERS=off`) `psnote warn` 안내 `DISCOVERY_OFF_NOTE` 를 보이고,
+  다른 줄은 `unknown`, 점 `off`, 상태 글 `DISCOVERY_OFF_TEXT` 로 그린다. 꺼짐 글(`OFF_TEXT`)은 「실행하면 옮겨 갈 수
+  있다」고 잘못 안내하므로 쓰지 않는다. 칸이 없으면 켜짐으로 본다(`=== false` 로만 본다).
 - 떠 있는 다른 제품만 `href` 가 있는 보통 링크다. 화면 안 이동(`navigate`)을 거치지 않는다.
 - 이 PC 에서 연 화면일 때만 링크를 켠다(`isLocalPage`).
   - 호스트 이름이 `127.0.0.1` 또는 `localhost` 여야 한다.

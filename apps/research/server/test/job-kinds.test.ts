@@ -308,10 +308,12 @@ test('샌드박스 작업은 샌드박스(허용 도메인, 홈 읽기 금지와
     '~/.docker/config.json',
     '~/.gnupg',
     '~/.pypirc',
+    // git XDG 자격 증명과 세 제품의 플랫폼 알림 폴더 기본 자리(알림에 토큰이 든다). core 0.1.3 부터 core 목록에 있다
+    '~/.config/git/credentials',
+    '~/.forgestead',
     // SHELL_EXTRA_SECRETS: core 에 없는 비밀 자리(넓은 allowRead 안에서도 막히고, 프로젝트의 셸 읽기 경로 검사에 쓴다)
     '~/.claude',
     '~/.claude.json',
-    '~/.config/git/credentials',
     '~/Library/Keychains',
     '~/.local/share/keyrings',
     '~/.cache/huggingface/token',
@@ -330,8 +332,6 @@ test('샌드박스 작업은 샌드박스(허용 도메인, 홈 읽기 금지와
     '~/.terraform.d/credentials.tfrc.json',
     '~/.pgpass',
     '~/.my.cnf',
-    // 세 제품의 플랫폼 알림 폴더 기본 자리(알림에 토큰이 든다)
-    '~/.forgestead',
     ...(uid === undefined ? [] : [`/tmp/claude-${uid}`, `/private/tmp/claude-${uid}`]),
   ];
   expect(SANDBOX_DENY_READ).toEqual(denyRead);
