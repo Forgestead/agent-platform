@@ -30,7 +30,7 @@ describe('inWorkDir', () => {
 });
 
 describe('HOME_SECRET_PATHS', () => {
-  test('권한 규칙 SECRET_READS 의 자리를 모두 샌드박스 꼴(~/)로 담고 .gnupg, .pypirc, git XDG 자격 증명, 플랫폼 알림 폴더를 더한다', () => {
+  test('홈의 비밀 자리 열두 곳(샌드박스 꼴 ~/)', () => {
     // research-agent 의 셸 금지(SHELL_SECRET_PATHS)가 이 목록을 가져다 쓴다. 바꾸면 이 시험과 제품의 목록을 함께 본다
     expect(HOME_SECRET_PATHS).toEqual([
       '~/.ssh',
@@ -46,13 +46,18 @@ describe('HOME_SECRET_PATHS', () => {
       '~/.config/git/credentials',
       '~/.forgestead',
     ]);
-    // 권한 규칙 `Read(~/x/**)`, `Read(~/x)` -> 샌드박스 경로 `~/x`
-    const fromRules = SECRET_READS.map((rule) => /^Read\((~\/[^*()]+?)(?:\/\*\*)?\)$/.exec(rule)?.[1]);
-    expect(fromRules).not.toContain(undefined);
-    for (const path of fromRules) {
-      expect(HOME_SECRET_PATHS).toContain(path!);
-    }
     expect(new Set(HOME_SECRET_PATHS).size).toBe(HOME_SECRET_PATHS.length);
+  });
+
+  test('Read 도구 금지 SECRET_READS 는 HOME_SECRET_PATHS 와 같은 자리를 같은 차례로 덮는다(두 목록이 다시 어긋나지 않게)', () => {
+    // 셸(샌드박스 denyRead)만 막고 Read 도구는 열어 두면 세션이 그 자리를 읽는다. 한쪽에 더하면 다른 쪽에도 더한다.
+    // 권한 규칙 `Read(~/x/**)`(폴더), `Read(~/x)`(파일) -> 샌드박스 경로 `~/x`
+    const fromRules = SECRET_READS.map((rule) => /^Read\((~\/[^*()]+?)(?:\/\*\*)?\)$/.exec(rule)?.[1]);
+    expect(fromRules).toEqual([...HOME_SECRET_PATHS]);
+    // 폴더는 안의 파일까지 막는 꼴로 적는다
+    for (const dir of ['~/.ssh', '~/.config/gh', '~/.aws', '~/.gnupg', '~/.forgestead']) {
+      expect(SECRET_READS).toContain(`Read(${dir}/**)`);
+    }
   });
 
   test('실행기는 denyRead 를 샌드박스 설정 그대로 SDK 에 넘긴다(enabled, failIfUnavailable 만 채운다)', async () => {

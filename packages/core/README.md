@@ -103,7 +103,8 @@ const run = await runClaude({
 받지만 밖 편집은 따로 재지 않았습니다. 이 다섯(`WORK_DIR_TOOLS`) 밖의 이름을 주면 던집니다.
 
 셸을 여는 실행은 샌드박스와 함께 씁니다. 샌드박스는 기본으로 작업 폴더 밖 읽기를 막지 않으므로(research smoke 실측),
-홈의 비밀 자리는 `filesystem.denyRead` 에 `HOME_SECRET_PATHS` 를 넣어 막습니다. 금지 목록의 `Read(~/...)` 규칙이 denyRead
+홈의 비밀 자리는 `filesystem.denyRead` 에 `HOME_SECRET_PATHS` 를 넣어 막습니다. `Read` 도구는 실행기의 기본 금지
+(`SECRET_READS`)가 같은 자리를 이미 막습니다. 금지 목록의 `Read(~/...)` 규칙이 denyRead
 로 합쳐지는지는 재지 않았습니다. 경로 꼴은 샌드박스의 것입니다(`~/` 는 홈 기준, `/` 는 절대 경로 — 권한 규칙의 `//` 와
 다릅니다). 목록에 없는 자리는 그대로 읽히니 제품이 더할 자리는 뒤에 붙입니다.
 

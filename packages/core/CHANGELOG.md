@@ -70,16 +70,24 @@
 
 ### 5. 홈 비밀 자리
 
-`claude/path-rules.ts` 의 `HOME_SECRET_PATHS` 에 `~/.config/git/credentials`(git XDG 자격 증명)와 `~/.forgestead`(세 제품의
-플랫폼 알림 폴더, 1 로 토큰이 증명의 열쇠가 됨)를 더했습니다. 10곳에서 12곳이 됩니다.
-권한 규칙 `SECRET_READS`(기본 금지 목록)는 바꾸지 않았습니다.
+세션이 git 자격 증명과 알림 토큰을 읽지 못하게 합니다. 두 목록을 함께 고쳤습니다.
 
-이 목록을 쓰는 제품에 미치는 영향
+- `claude/path-rules.ts` 의 `HOME_SECRET_PATHS`(샌드박스 `denyRead` 꼴)에 `~/.config/git/credentials`(git XDG 자격 증명)와
+  `~/.forgestead`(세 제품의 플랫폼 알림 폴더, 1 로 토큰이 증명의 열쇠가 됨)를 더했습니다. 10곳에서 12곳이 됩니다.
+- `claude/denied-tools.ts` 의 `SECRET_READS`(실행기가 모든 실행에 거는 `Read` 도구 금지, 기본 금지 목록의 일부)를
+  `HOME_SECRET_PATHS` 와 같은 열두 자리로 맞췄습니다. 8곳에서 12곳이 됩니다. 새로 막는 것은 `Read(~/.gnupg/**)`,
+  `Read(~/.pypirc)`, `Read(~/.config/git/credentials)`, `Read(~/.forgestead/**)` 입니다. 앞의 둘은 샌드박스 목록에만 있던 것입니다.
+- 두 목록이 같은 자리를 같은 차례로 덮는지 `test/path-rules.test.ts` 가 봅니다. 한쪽에 더하면 다른 쪽에도 더합니다.
+- `FORGESTEAD_RUN_DIR` 로 홈 밖에 옮긴 알림 폴더는 어느 목록에도 들지 않습니다.
 
-- research: `jobs/shell-reads.ts` 의 `SHELL_SECRET_PATHS`(셸 샌드박스 `denyRead`, 셸 읽기 경로 검사)가 이 목록을 가져다 씁니다.
-  두 자리는 `SHELL_EXTRA_SECRETS` 에 이미 있어 그대로 올리면 `SANDBOX_DENY_READ` 에 두 번 듭니다(막는 범위는 같음).
-- dev: 이 목록을 쓰지 않습니다(자기 `agent/claude/tools.ts` 의 `REVIEW_SECRET_READS`). 영향이 없습니다.
-- video: 이 목록을 쓰지 않습니다(`inWorkDir` 만 씀). 영향이 없습니다.
+제품에 미치는 영향
+
+- research, video: core 실행기(`runClaude`)로 도는 모든 세션의 `Read` 도구가 새 네 자리를 읽지 못합니다(기본 금지는 허용보다
+  우선입니다). 세 제품의 시험을 이 판에 맞춰 돌려 새로 깨지는 것이 없음을 리뷰에서 확인했습니다.
+- research: 셸 샌드박스 금지 `SHELL_SECRET_PATHS` 가 `HOME_SECRET_PATHS` 를 가져다 씁니다. 두 자리는 `SHELL_EXTRA_SECRETS` 에
+  이미 있어 그대로 올리면 `SANDBOX_DENY_READ` 에 두 번 듭니다(막는 범위는 같음).
+- dev: core 실행기와 이 두 목록을 쓰지 않습니다(자기 `agent/claude/tools.ts` 의 `REVIEW_SECRET_READS`). 이 판으로 막히는 dev
+  세션은 없습니다. 아래 「제품이 할 일」의 dev 항목을 봅니다.
 
 ### 제품이 할 일
 
@@ -98,11 +106,13 @@ research
 - `jobs/shell-reads.ts` 의 `SHELL_EXTRA_SECRETS` 에서 `~/.config/git/credentials`, `~/.forgestead` 를 뺍니다.
   `test/job-kinds.test.ts` 의 `denyRead` 기대 목록에서 두 줄을 core 몫(`~/.pypirc` 다음)으로 옮깁니다.
 
-dev(선택)
+dev
 
-- `maintain/program.ts` 의 `devProgram` 이 직접 하던 두 폴더 보기를 `thisProgram([DEV_SOURCE_DIR, coreSourceDir()])` 로
-  줄일 수 있습니다.
-- `REVIEW_SECRET_READS` 에 같은 두 자리(`Read(~/.config/git/credentials)`, `Read(~/.forgestead/**)`)를 더할지 정합니다.
+- core 실행기를 쓰지 않으므로 `SECRET_READS` 가 dev 세션을 막아 주지 않습니다. 같은 자리를 막으려면 dev 의 금지 목록
+  (`agent/claude/tools.ts` 의 `REVIEW_SECRET_READS`, 리뷰 밖 세션의 금지)에 `Read(~/.gnupg/**)`, `Read(~/.pypirc)`,
+  `Read(~/.config/git/credentials)`, `Read(~/.forgestead/**)` 를 더합니다. 3.8.2 의 읽기 범위 좁히기와 함께 봅니다.
+- (선택) `maintain/program.ts` 의 `devProgram` 이 직접 하던 두 폴더 보기를 `thisProgram([DEV_SOURCE_DIR, coreSourceDir()])`
+  로 줄일 수 있습니다.
 
 ## 0.1.2 (2026-12-13)
 
