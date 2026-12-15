@@ -56,6 +56,10 @@ description: >-
 - 작업과 활동 서랍이 열리거나 화면을 옮기면(`screenKey`) 메뉴를 닫는다. 메뉴를 열면 서랍을 닫는다.
   서랍(z-index 40)이 위 막대보다 위라 좁은 화면에서 메뉴를 덮기 때문이다.
 - 응답은 `isPlatformsResponse` 로 모양을 본 뒤 그린다. 모양이 다르면 불러오기 실패로 본다.
+  `discovery` 는 없거나(core 0.1.2 서버) boolean 이어야 한다.
+- 응답의 `discovery` 가 `false` 면(서버가 `FORGESTEAD_PEERS=off`) `psnote warn` 안내 `DISCOVERY_OFF_NOTE` 를 보이고,
+  다른 줄은 `unknown`, 점 `off`, 상태 글 `DISCOVERY_OFF_TEXT` 로 그린다. 꺼짐 글(`OFF_TEXT`)은 「실행하면 옮겨 갈 수
+  있다」고 잘못 안내하므로 쓰지 않는다. 칸이 없으면 켜짐으로 본다(`=== false` 로만 본다).
 - 떠 있는 다른 제품만 `href` 가 있는 보통 링크다. 화면 안 이동(`onLink`)을 거치지 않는다.
 - 이 PC 에서 연 화면인지는 `isLocalPage` 가 정한다.
   - 호스트가 `127.0.0.1` 또는 `localhost` 이고, 응답의 `current` 줄 `port` 가 화면 포트와 같아야 한다.

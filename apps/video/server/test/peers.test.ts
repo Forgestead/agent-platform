@@ -106,6 +106,8 @@ describe('플랫폼 라우트', () => {
         { id: 'research', name: 'Research Agent', label: '연구', current: false, running: false, url: null, port: null, version: null },
         { id: 'video', name: 'Video Agent', label: '영상', current: true, running: true, url: `${BASE}/`, port: DEFAULT_PORT, version: pkg.version },
       ],
+      // 찾기가 켜졌는가(core 0.1.3). 화면이 「찾기를 꺼 두었습니다」를 가른다
+      discovery: true,
     });
     expect(await (await c.get('/api/platforms/self')).json()).toEqual({ id: 'video', name: 'Video Agent', version: pkg.version });
   });
@@ -119,18 +121,20 @@ describe('플랫폼 라우트', () => {
     expect(platforms[1]).toMatchObject({ id: 'research', running: false });
   });
 
-  test('꺼 두면(FORGESTEAD_PEERS=off) 자기 소개를 달지 않고(404) 다른 제품은 떠 있어도 꺼짐으로 본다', async () => {
+  test('꺼 두면(FORGESTEAD_PEERS=off) 자기 소개를 달지 않고(404) 다른 제품은 떠 있어도 꺼짐으로 본다. discovery 는 false', async () => {
     const dir = runDir();
     dev(dir);
     h = harness({ peers: { runDir: dir, enabled: false } });
     const c = client(h);
     expect((await c.get('/api/platforms/self')).status).toBe(404);
-    const { platforms } = (await (await c.get('/api/platforms')).json()) as { platforms: { id: string; running: boolean }[] };
+    const { platforms, discovery } = (await (await c.get('/api/platforms')).json()) as { platforms: { id: string; running: boolean }[]; discovery: boolean };
     expect(platforms.map((p) => [p.id, p.running])).toEqual([
       ['dev', false],
       ['research', false],
       ['video', true],
     ]);
+    // 화면은 이 값으로 다른 줄을 「꺼짐」이 아니라 「찾지 않음」으로 그린다
+    expect(discovery).toBe(false);
   });
 
   test('시험 기본값은 끔이다(사용자의 알림 폴더를 읽지 않는다)', async () => {

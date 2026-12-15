@@ -7,7 +7,7 @@
 - Claude 는 글 파일을 쓰지 않습니다. 맞춤 도구 다섯 개로 **기록**을 남기고, 화면은 그 기록을 칩, 카드, 길이 띠,
   읽는 시간 미터, 스토리보드 격자로 보여 줍니다. 단계 문서(md)는 서버가 기록에서 만듭니다.
 - 이 PC 에 설치된 Claude Code 의 로그인(구독)으로 돕니다. API 키를 넣지 않습니다.
-- 공통 기능(실행기, 작업 줄, HTTP 바탕)은 [agent-core](https://github.com/Forgestead/agent-core) v0.1.2 태그를 씁니다.
+- 공통 기능(실행기, 작업 줄, HTTP 바탕)은 [agent-core](https://github.com/Forgestead/agent-core) v0.1.3 태그를 씁니다.
 
 ## 화면
 
@@ -150,7 +150,8 @@ cd server && bun run demo      # 임시 홈, Claude 자리는 가짜(끝나면 �
     서버 PC 의 `127.0.0.1` 이기 때문입니다. 같은 포트 번호로 SSH 포워딩해 연 화면은 가려내지 못하므로, 다른 제품의
     포트도 같은 번호로 포워딩해야 옮겨 갑니다.
   - 알림 폴더는 `FORGESTEAD_RUN_DIR`(세 제품에 같은 값), 끄려면 `FORGESTEAD_PEERS=off`. API 는 `GET /api/platforms`
-    입니다.
+    입니다. 끈 인스턴스의 메뉴에는 「다른 플랫폼 찾기를 꺼 두었습니다(FORGESTEAD_PEERS=off)」가 뜨고, 다른 제품 줄은
+    「찾지 않음 · 상태를 알 수 없음」으로 흐리게 보입니다(0.5.1).
   - 메뉴를 열면 작업과 활동 서랍을 닫고, 서랍을 열거나 화면을 옮기면 메뉴를 닫습니다.
 - 단축키: Alt+1~5 화면(탭), Alt+J 작업과 활동 서랍, Alt+T 밝은/어두운 테마. macOS 는 Option 입니다. 입력 칸 안에서는
   글자 입력이 우선이라, Option+글쇠가 글자(독일어 자판의 `@` 등)를 치면 단축키로 쓰지 않습니다. Dvorak 같은 배열에서는
