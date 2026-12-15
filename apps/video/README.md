@@ -7,7 +7,7 @@
 - Claude 는 글 파일을 쓰지 않습니다. 맞춤 도구 다섯 개로 **기록**을 남기고, 화면은 그 기록을 칩, 카드, 길이 띠,
   읽는 시간 미터, 스토리보드 격자로 보여 줍니다. 단계 문서(md)는 서버가 기록에서 만듭니다.
 - 이 PC 에 설치된 Claude Code 의 로그인(구독)으로 돕니다. API 키를 넣지 않습니다.
-- 공통 기능(실행기, 작업 줄, HTTP 바탕)은 [agent-core](https://github.com/Forgestead/agent-core) v0.1.2 태그를 씁니다.
+- 공통 기능(실행기, 작업 줄, HTTP 바탕)은 [agent-core](https://github.com/Forgestead/agent-core) v0.1.3 태그를 씁니다.
 
 ## 화면
 
