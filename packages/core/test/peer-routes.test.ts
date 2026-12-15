@@ -189,6 +189,25 @@ describe('자기 소개의 증명', () => {
     mine.close();
     expect(await ask()).toEqual(IDENTITY);
   });
+
+  test('같은 포트를 가리켜도 다른 프로세스가 쓴 알림이면 그 토큰으로 증명하지 않는다(pid 를 본다)', async () => {
+    const opts = provingOptions();
+    const app = appOf(RESEARCH, opts);
+    // 살아 있는 다른 프로세스의 pid 로, 이 인스턴스의 포트를 가리키는 알림을 심는다. 끌 때는 그 pid 로만 끈다
+    const child = Bun.spawn([process.execPath, '--no-env-file', '-e', 'setInterval(() => {}, 1000)'], { cwd: root, stdout: 'ignore', stderr: 'ignore' });
+    try {
+      writeFileSync(
+        join(opts.runDir, 'research.json'),
+        JSON.stringify({ id: 'research', url: 'http://127.0.0.1:18780/', pid: child.pid, token: '0123456789abcdef0123456789abcdef', proof: 'hmac-sha256' }),
+        { encoding: 'utf8', mode: 0o600 },
+      );
+      expect(readAnnouncement('research', opts.runDir)).toMatchObject({ pid: child.pid, port: 18780, proof: true });
+      expect(await (await app.request(`/api/platforms/self?nonce=${newNonce()}`)).json()).toEqual(IDENTITY);
+    } finally {
+      child.kill();
+      await child.exited;
+    }
+  });
 });
 
 describe('목록을 함께 쓰고 잠깐 두기', () => {

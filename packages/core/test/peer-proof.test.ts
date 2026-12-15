@@ -82,6 +82,10 @@ describe('증명', () => {
       right.slice(1),
       `${right}0`,
       `${right.slice(1)}g`,
+      // 한 글자만 다른 것: 앞 절반만 비교하는 구현을 잡는다(끝 글자, 첫 글자, 가운데 뒤쪽)
+      `${right.slice(0, 63)}${right[63] === '0' ? '1' : '0'}`,
+      `${right[0] === '0' ? '1' : '0'}${right.slice(1)}`,
+      `${right.slice(0, 40)}${right[40] === '0' ? '1' : '0'}${right.slice(41)}`,
       'f'.repeat(64),
       proofOf(TOKEN, 'research', 18781, NONCE),
       proofOf(TOKEN, 'video', 18780, NONCE),
