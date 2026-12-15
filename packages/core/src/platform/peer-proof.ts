@@ -8,6 +8,11 @@
  * - 증명하는 글: `forgestead-peer-v1`, id, 포트, nonce 를 줄바꿈으로 잇는다. 포트를 넣어 다른 포트의 답을 옮겨 쓰지 못하게 한다.
  *   판이 다른 제품끼리도 같아야 하므로 바꾸지 않는다(`test/peer-proof.test.ts` 가 값을 박아 둔다).
  * - 토큰은 로그, 응답, 오류 글에 넣지 않는다.
+ *
+ * `proof` 라는 이름은 세 곳에서 뜻이 다르다(파일과 응답의 칸 이름은 판 사이의 약속이라 바꾸지 않는다).
+ * - 알림 파일의 `proof` 칸: 방식 이름 글({@link PROOF_SCHEME}, `"hmac-sha256"`). 이 제품이 증명을 붙여 답한다는 표시다.
+ * - `Announcement.proof`(`peer-file.ts`): boolean. 읽은 알림 파일에 그 칸이 있는가(값과 무관).
+ * - `PlatformIdentity.proof`(`api/peers.ts`, 자기 소개 응답의 칸): 이번 nonce 로 만든 HMAC, 16진수 소문자 64자.
  */
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 

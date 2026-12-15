@@ -45,7 +45,8 @@ export interface Announcement {
   /** 쓴 프로세스가 자기 알림을 알아보는 값. 확인 호출 증명의 열쇠이기도 하다(`platform/peer-proof.ts`). */
   readonly token: string | null;
   /**
-   * 파일에 `proof` 칸이 있다(값과 무관). 0.1.3 부터 쓰는 제품은 이 칸을 적고, 확인 호출에 증명을 붙여 답한다.
+   * 증명 표시: 파일에 `proof` 칸이 있다(값과 무관, 이 칸은 boolean 이다). 0.1.3 부터 쓰는 제품은 그 칸에 방식 이름
+   * (`PROOF_SCHEME`)을 적고, 확인 호출에 증명을 붙여 답한다. 응답의 `proof`(HMAC 16진수)와 다른 것이다(`peer-proof.ts` 머리 주석).
    * true 면 찾는 쪽은 맞는 증명이 온 답만 받는다. false 면 0.1.2 가 쓴 파일로 보고 예전처럼 id 만 본다.
    */
   readonly proof: boolean;

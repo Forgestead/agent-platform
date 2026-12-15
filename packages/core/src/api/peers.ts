@@ -28,8 +28,9 @@ export interface PlatformIdentity {
   readonly name: string;
   readonly version: string;
   /**
-   * 확인 호출이 nonce 를 주었고 이 인스턴스가 알림 파일을 썼을 때만 있다. 알림 토큰으로 만든 HMAC-SHA256(16진수 64자)이다.
-   * 묻는 쪽이 알림 파일의 토큰으로 맞춰 본다(`platform/peer-proof.ts`). 0.1.3 에서 더했다.
+   * 증명 값: 확인 호출이 nonce 를 주었고 이 인스턴스가 알림 파일을 썼을 때만 있다. 알림 토큰으로 만든
+   * HMAC-SHA256(16진수 소문자 64자)이다. 묻는 쪽이 알림 파일의 토큰으로 맞춰 본다(`platform/peer-proof.ts`). 0.1.3 에서 더했다.
+   * 알림 파일의 `proof` 칸(방식 이름)이나 `Announcement.proof`(그 칸이 있는가)와 이름만 같고 뜻이 다르다.
    */
   readonly proof?: string;
 }
