@@ -14,8 +14,12 @@ paths:
 # Claude 실행기 (`src/claude/runner.ts`)
 
 `runClaude(request, deps?)` 는 이 PC 에 설치된 Claude Code 를 Claude Agent SDK 로 한 번 돌린다.
-dev-agent `agent/claude/sdk-agent.ts` 의 실행부에서 단계, 리뷰, 확인 후 실행, 사용량 기록을 뺀 것이다.
-아래 계약은 SDK 0.3.336, Claude Code 2.1.336 에서 실측한 것이다(smoke 는 2.1.346). 공식 문서에 없다.
+세 제품이 쓴다. 단계, PR 리뷰의 차례, 사용량 기록은 제품에 남는다.
+옵션 만들기와 두 문(범위 지킴 `guard`, 확인 후 실행 `ask`)은 `runner-options.ts`, 요청과 결과 타입은 `runner-types.ts` 다.
+
+- `runClaudeOnce` 는 모델 대체, 한도 판정 없이 한 번 돌고 오류 결과, 한도, 끼어들기 중단을 던지지 않는다(dev 엔진이 쓴다).
+- dev 용 옵션은 주지 않으면 연구, 영상의 동작 그대로다(`test/runner-once.test.ts`). `guard` 와 `ask` 는 함께 주면 던진다.
+  `ask` 는 허용 목록을 비우고 훅이 「묻기」를 돌려준다. 이름만 적은 허용 항목과 읽기 전용 셸 명령이 묻지 않고 돌기 때문이다.
 
 ## SDK 버전
 

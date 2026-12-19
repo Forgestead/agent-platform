@@ -1,19 +1,16 @@
-import { type McpServerConfig, type Options, query as sdkQuery, type SandboxSettings } from '@anthropic-ai/claude-agent-sdk';
+import { type Options, query as sdkQuery } from '@anthropic-ai/claude-agent-sdk';
 import { randomUUID } from 'node:crypto';
 import { basename } from 'node:path';
 
 import type { EnvMap } from '../config/env.ts';
 import { log } from '../log.ts';
-import { cleanEnv } from '../platform/child-env.ts';
-import { blockCredentials, emptyGhConfigDir } from '../platform/credential-block.ts';
 import { killOrphansOf, killTree } from '../platform/process-tree.ts';
 import { isLimitText, parseReset } from '../usage/limit-text.ts';
 import { type ChildState, defaultSpawn, exitOf, failure, newChildState, type SpawnFn, track } from './child.ts';
-import { mergeDisallowed } from './denied-tools.ts';
-import { findClaude } from './locator.ts';
-import { BASH_MAX_MS, sessionEnv } from './session-env.ts';
+import { blank, buildOptions, gateWithAsk } from './runner-options.ts';
+import type { ClaudeAttempt, ClaudeAttemptTarget, ClaudeRunRequest } from './runner-types.ts';
 import { errorsOf, resumeTargetMissing, sandboxFailedBeforeStart, sandboxOf, sandboxUnavailable } from './startup-failure.ts';
-import { abbreviate, parseResult, type RateLimitInfo, RunStream, type StreamMessage } from './stream.ts';
+import { abbreviate, parseResult, RunStream, type StreamMessage } from './stream.ts';
 import {
   AgentError,
   type AgentErrorOptions,
@@ -26,50 +23,15 @@ import {
 } from './types.ts';
 
 /**
- * Claude 실행기: Claude Agent SDK 로 이 PC 에 설치된 Claude Code 를 한 번 돌린다. 연구·영상 플랫폼이 쓰고, dev 는 나중에 옮긴다.
- * dev `agent/claude/sdk-agent.ts` 의 `#runOnce` 에서 단계·리뷰·확인 후 실행·사용량 기록을 뺀 것이다 — 규칙은 `.claude/rules/claude-runner.md`.
+ * Claude 실행기: Claude Agent SDK 로 이 PC 에 설치된 Claude Code 를 한 번 돌린다. 세 제품(연구·영상·dev)이 쓴다.
+ * 단계, PR 리뷰의 차례, 사용량 기록은 제품에 남는다 — 규칙은 `.claude/rules/claude-runner.md`.
+ * 자식 환경은 `runner-options.ts` 가 `cleanEnv` 로 만든다.
  */
 
 export type { SpawnFn } from './child.ts';
+export type { AskGate, RunnerPermissionMode, ToolGuard } from './runner-options.ts';
 export type { ClaudeRunResult, ClaudeRunUsage } from './types.ts';
-
-export interface ClaudeRunRequest {
-  /** 작업 디렉터리(절대 경로). */
-  readonly cwd: string;
-  readonly prompt: string;
-  /** 이어 쓸 세션. 없으면 새 세션(id 는 실행기가 만든다). */
-  readonly resumeSessionId?: string | null;
-  /** 없으면 Claude Code 기본. */
-  readonly model?: string | null;
-  readonly effort?: string | null;
-  /** 읽기 전용은 `dontAsk`(허용 목록 밖은 모두 거부), 편집은 `acceptEdits`(편집과 작업 폴더 안의 파일 명령은 그냥 돈다). */
-  readonly permissionMode: 'dontAsk' | 'acceptEdits';
-  /** 허용 도구(Claude Code 표기). 맞춤 도구는 `mcp__<서버>__<도구>` 또는 `mcp__<서버>`. */
-  readonly allowedTools: readonly string[];
-  /** 기본 금지 목록(`denied-tools.ts`)에 더한다. */
-  readonly disallowedTools?: readonly string[];
-  readonly appendSystemPrompt?: string | null;
-  /** 실을 MCP 서버(앱 안 서버는 `createSdkMcpServer` 결과 — 실행마다 새로 만든다). */
-  readonly mcpServers?: Record<string, McpServerConfig>;
-  /** 셸을 여는 실행만. 주면 `enabled`, `failIfUnavailable` 이 비어 있을 때(없음·undefined) true 로 채운다(준 값이 이긴다). */
-  readonly sandbox?: SandboxSettings | null;
-  /** `cleanEnv()` + 세션 값 위에 얹는다(자격 차단은 그 뒤에 건다). */
-  readonly extraEnv?: Readonly<Record<string, string>>;
-  /** 전체 상한. 0 이하면 끔. */
-  readonly timeoutMs: number;
-  /**
-   * 무응답 상한(마지막 메시지 뒤 — 어떤 메시지든 시계를 되돌린다). 0 이하면 끔. 출력 없는 긴 Bash 동안에도 SDK 가 약 30초마다
-   * `tool_progress` 를 보내므로(2.1.346 실측) 30초보다 넉넉히(45초 이상) 둔다.
-   */
-  readonly idleTimeoutMs: number;
-  readonly maxTurns?: number;
-  /** 중단. 먼저 부드럽게 멈추고(interrupt), 제때 안 멈추면 프로세스 트리를 죽인다. */
-  readonly signal?: AbortSignal;
-  /** 활동 이벤트(dev `stream.ts` 의 글 형식 — 화면 계약). TOOL 의 `detail` 에 도구 id·전체 입력 JSON, `meta.toolUseId` 가 온다. */
-  readonly onActivity?: Listener;
-  /** 실행마다 오는 구독 한도 정보(사용률·리셋 시각). */
-  readonly onRateLimit?: (info: RateLimitInfo) => void;
-}
+export type { ClaudeAttempt, ClaudeAttemptTarget, ClaudeRunRequest, LimitSeen } from './runner-types.ts';
 
 /**
  * 오류로 끝난 결과(턴 상한 등) 또는 결과가 온 뒤의 중단. 그때까지의 토큰·세션이 `run` 에 있다 — 작업 줄은 이것으로 토큰을 남긴다.
@@ -140,15 +102,15 @@ export interface RunnerDeps {
  */
 export async function runClaude(request: ClaudeRunRequest, deps: RunnerDeps = {}): Promise<ClaudeRunResult> {
   const resumeId = blank(request.resumeSessionId) ? null : request.resumeSessionId.trim();
-  const sessionId = resumeId ?? (deps.newId ?? randomUUID)();
+  const sessionId = resumeId ?? (blank(request.sessionId) ? (deps.newId ?? randomUUID)() : request.sessionId.trim());
   const model = blank(request.model) ? null : request.model.trim();
 
-  let outcome = await runOnce(request, deps, { sessionId, resume: resumeId !== null, model });
+  let outcome = await runChecked(request, deps, { sessionId, resume: resumeId !== null, model });
   const refused = outcome.result.error && (outcome.modelMissing || isModelUnavailable(outcome.result.text));
   if (refused && model?.toLowerCase() !== FALLBACK_MODEL) {
     emit(request.onActivity, 'ERROR', `⚠ 모델 '${model ?? '기본'}' 사용 불가(권한 없음 또는 미지원) → '${FALLBACK_MODEL}' 로 대체 실행`, outcome.result.text);
     // 거부된 실행도 세션 파일은 만든다. 같은 id 로 새로 시작하면 "already in use" 로 거부되므로 이어서 실행한다(dev 실측)
-    outcome = await runOnce(request, deps, { sessionId, resume: true, model: FALLBACK_MODEL });
+    outcome = await runChecked(request, deps, { sessionId, resume: true, model: FALLBACK_MODEL });
   }
   if (outcome.result.error) {
     throw new ClaudeRunError(`claude(agent) 오류로 끝남: ${abbreviate(outcome.result.text, 800)}`, outcome.run, outcome.subtype);
@@ -161,22 +123,39 @@ export function isModelUnavailable(text: string): boolean {
   return text.includes('issue with the selected model') || text.includes('unrecognized_model');
 }
 
-interface Once {
-  readonly sessionId: string;
-  readonly resume: boolean;
-  readonly model: string | null;
+/** 한 번 돌리고, 결과가 온 뒤의 중단과 답 없이 끝난 한도를 던진다(`runClaude` 의 한 차례). */
+async function runChecked(request: ClaudeRunRequest, deps: RunnerDeps, once: ClaudeAttemptTarget): Promise<ClaudeAttempt> {
+  const attempt = await runClaudeOnce(request, deps, once);
+  const { result, run, limit } = attempt;
+  if (attempt.aborted) {
+    throw new ClaudeRunError(`claude(agent) 중단됨 (도구 호출 ${result.toolCalls}회 후)`, run, attempt.subtype, { aborted: true });
+  }
+  // 답 없이 끝난 실행(오류·빈 글·0턴)인가 — 한도 신호를 봤어도 답이 왔으면 결과를 쓴다
+  if (unanswered(result) && (limit.seen || isLimitText(result.text))) {
+    const now = deps.now ?? Date.now;
+    const text = limit.text ?? (result.text.trim() !== '' ? result.text : 'Claude 구독 사용량 한도');
+    // 한도로 끝난 실행도 토큰을 썼다 — 작업 줄이 `run` 으로 기록한다
+    throw new UsageLimitError(text, resetAt(limit.until ?? parseReset(text, new Date(now())), now()), result.toolCalls, run);
+  }
+  return attempt;
 }
 
-interface OnceOutcome {
-  readonly result: RunResult;
-  readonly run: ClaudeRunResult;
-  readonly subtype: string | null;
-  readonly modelMissing: boolean;
+/** 답 없이 끝난 실행인가(오류·빈 글·0턴). 한도 신호를 본 실행을 한도로 볼지 가를 때 쓴다. */
+export function unanswered(result: RunResult): boolean {
+  return result.error || result.text.trim() === '' || result.turns === 0;
 }
 
 type Stopped = { readonly kind: 'timeout' } | { readonly kind: 'idle'; readonly idleMs: number };
 
-async function runOnce(request: ClaudeRunRequest, deps: RunnerDeps, once: Once): Promise<OnceOutcome> {
+/**
+ * Claude Code 를 정확히 한 번 돌린다(모델 대체, 한도 판정 없음). dev 엔진처럼 차례마다 사용량을 적거나 PR 리뷰처럼 한도를
+ * 던지지 않고 다뤄야 하는 쪽이 쓴다. 보통은 {@link runClaude} 를 쓴다.
+ *
+ * result 가 오면 오류 결과, 한도 신호, 결과 뒤의 중단도 던지지 않고 {@link ClaudeAttempt} 로 돌려준다.
+ * result 없이 끝나면 `runClaude` 와 같이 던진다: 상한 {@link AgentTimeoutError}, 샌드박스 {@link SandboxUnavailableError},
+ * 이어 쓸 세션 없음과 그 밖의 실패 `AgentError`(중단이면 `aborted: true`).
+ */
+export async function runClaudeOnce(request: ClaudeRunRequest, deps: RunnerDeps, once: ClaudeAttemptTarget): Promise<ClaudeAttempt> {
   const signal = request.signal;
   if (signal?.aborted === true) {
     throw new AgentError('claude(agent) 실패 (exit=중단): 시작하기 전에 중단을 요청받았습니다.', { aborted: true });
@@ -189,12 +168,15 @@ async function runOnce(request: ClaudeRunRequest, deps: RunnerDeps, once: Once):
   const sandbox = sandboxOf(request.sandbox);
 
   const started = now();
-  const stream = new RunStream(request.cwd, request.onActivity ?? null, now, (info) => request.onRateLimit?.(info), { toolDetail: true });
+  const stream = new RunStream(request.cwd, request.onActivity ?? null, now, (info) => request.onRateLimit?.(info), { toolDetail: request.toolDetail !== false });
   const controller = new AbortController();
   const child: ChildState = newChildState();
   const options = buildOptions(request, deps, once, sandbox);
   options.abortController = controller;
   options.spawnClaudeCodeProcess = (spawnOptions) => track(child, Date.now(), spawn(spawnOptions));
+  if (request.ask != null) {
+    gateWithAsk(options, request.ask, stream);
+  }
 
   // ── 멈추기: 상한 초과는 프로세스 트리를 죽이고, 중단은 먼저 부드럽게 멈춘다
   let stopped: Stopped | null = null;
@@ -253,8 +235,7 @@ async function runOnce(request: ClaudeRunRequest, deps: RunnerDeps, once: Once):
     if (at >= deadline) {
       stopped = { kind: 'timeout' };
     } else if (request.idleTimeoutMs > 0 && stream.waiting === 0 && idle >= request.idleTimeoutMs) {
-      // `stream.waiting` 은 dev 「확인 후 실행」(`canUseTool` 이 사람의 답을 기다리는 동안 올린다)의 것이다. core 실행기는
-      // `canUseTool` 을 두지 않아 오르지 않으므로 `waiting === 0` 은 늘 참이고, 무응답 시계는 늘 센다(dev 엔진과 같은 꼴로 남겼다).
+      // `stream.waiting` 은 확인 후 실행(`ask`)이 사람의 답을 기다리는 동안 올린다 — 그동안은 출력이 없는 것이 정상이다.
       // 출력 없는 긴 Bash 도 SDK 가 약 30초마다 `tool_progress` 를 보낸다(2.1.346 실측) — 메시지는 모두 시계를 되돌리므로
       // 무응답 상한을 30초보다 넉넉히(45초 이상) 두면 도는 도구를 끊지 않는다
       stopped = { kind: 'idle', idleMs: idle };
@@ -270,6 +251,7 @@ async function runOnce(request: ClaudeRunRequest, deps: RunnerDeps, once: Once):
       try {
         handle = query({ prompt: request.prompt, options });
         for await (const message of handle) {
+          observe(request.onMessage, message as StreamMessage);
           stream.handle(message as StreamMessage);
         }
       } catch (e) {
@@ -332,69 +314,27 @@ async function runOnce(request: ClaudeRunRequest, deps: RunnerDeps, once: Once):
     `claude(agent) 완료 cwd=${basename(request.cwd)} resume=${once.resume} model=${once.model ?? '기본'} turns=${result.turns} tools=${result.toolCalls} ` +
       `토큰 in=${run.usage.input + run.usage.cacheRead + run.usage.cacheCreate} out=${run.usage.output} ${elapsed}ms error=${result.error} aborted=${aborted}`,
   );
-  if (aborted) {
-    throw new ClaudeRunError(`claude(agent) 중단됨 (도구 호출 ${stream.toolCalls}회 후)`, run, subtype, { aborted: true });
-  }
-  // 답 없이 끝난 실행(오류·빈 글·0턴)인가 — 한도 신호를 봤어도 답이 왔으면 결과를 쓴다
-  const unanswered = result.error || result.text.trim() === '' || result.turns === 0;
-  if (unanswered && (stream.sawLimit || isLimitText(result.text))) {
-    const text = stream.limitText ?? (result.text.trim() !== '' ? result.text : 'Claude 구독 사용량 한도');
-    // 한도로 끝난 실행도 토큰을 썼다 — 작업 줄이 `run` 으로 기록한다
-    throw new UsageLimitError(text, resetAt(stream.limitUntil ?? parseReset(text, new Date(now())), now()), stream.toolCalls, run);
-  }
-  return { result, run, subtype, modelMissing: stream.modelMissing };
-}
-
-function buildOptions(request: ClaudeRunRequest, deps: RunnerDeps, once: Once, sandbox: SandboxSettings | null): Options {
-  // 비밀 변수를 지운 환경에 세션 값과 제품이 주는 값을 얹고, 자격 차단을 마지막에 건다(그 값으로 차단을 풀 수 없게).
-  // `env` 를 주지 않으면 SDK 가 process.env 를 통째로 넘긴다
-  // 전체 상한을 끄면(0 이하) Bash 도구 상한은 최대(50분)로 — 그대로 넘기면 세션 환경이 가장 짧은 10분으로 둔다
-  const timeoutMs = request.timeoutMs > 0 ? request.timeoutMs : BASH_MAX_MS + 60_000;
-  const base = sessionEnv(cleanEnv(deps.osEnv ?? process.env), { teams: false, timeoutMs });
-  const env: Record<string, string> = { ...base, ...request.extraEnv };
-  if (sandbox !== null) {
-    // 샌드박스를 띄울 수 없을 때 stderr 만 남기지 않고 이유가 든 결과(startup_failure_reason)를 내게 한다(SDK 문서)
-    env.CLAUDE_CODE_STARTUP_FAILURE_RESULTS = '1';
-  }
-  const append = (request.appendSystemPrompt ?? '').trim();
-  const options: Options = {
-    cwd: request.cwd,
-    pathToClaudeCodeExecutable: executableOf(deps),
-    env: blockCredentials(env, emptyGhConfigDir(deps.ghConfigPrefix ?? 'agent-core-gh-')),
-    // 사용자·프로젝트의 settings.json(훅·allow 규칙·플러그인)과 CLAUDE.md 를 싣지 않는다. `['user']` 만 줘도 사용자 allow 규칙이
-    // `dontAsk` 에서 통했다(dev 실측). 자동 메모리도 읽고 쓰지 않는다
-    settingSources: [],
-    settings: { autoMemoryEnabled: false },
-    // 사용자·프로젝트의 MCP 설정과 claude.ai 커넥터를 싣지 않는다(주는 서버만)
-    strictMcpConfig: true,
-    // 네이티브 스킬·슬래시 명령을 끈다
-    extraArgs: { 'disable-slash-commands': null },
-    disallowedTools: mergeDisallowed(request.disallowedTools),
-    allowedTools: [...request.allowedTools],
-    permissionMode: request.permissionMode,
-    // snapshot: false — 이어 쓴 세션에도 지금의 덧붙임이 반영된다. 기본값이면 처음 것을 계속 쓴다(dev 실측)
-    systemPrompt: { type: 'preset', preset: 'claude_code', snapshot: false, ...(append === '' ? {} : { append }) },
-    ...(once.resume ? { resume: once.sessionId } : { sessionId: once.sessionId }),
+  return {
+    result,
+    raw,
+    run,
+    subtype,
+    modelMissing: stream.modelMissing,
+    aborted,
+    cliVersion: stream.cliVersion,
+    limit: { seen: stream.sawLimit, signal: stream.sawLimitSignal, text: stream.limitText, until: stream.limitUntil },
   };
-  if (once.model !== null) {
-    options.model = once.model;
-  }
-  if (!blank(request.effort)) {
-    options.effort = request.effort.trim() as Options['effort'];
-  }
-  if (request.maxTurns !== undefined && request.maxTurns > 0) {
-    options.maxTurns = request.maxTurns;
-  }
-  if (request.mcpServers !== undefined) {
-    options.mcpServers = request.mcpServers;
-  }
-  if (sandbox !== null) {
-    options.sandbox = sandbox;
-  }
-  return options;
 }
 
-function toRunResult(result: RunResult, raw: StreamMessage, once: Once): ClaudeRunResult {
+function observe(onMessage: ((message: StreamMessage) => void) | undefined, message: StreamMessage): void {
+  try {
+    onMessage?.(message);
+  } catch {
+    // 받는 쪽의 예외는 스트림 읽기를 멈추지 않는다
+  }
+}
+
+function toRunResult(result: RunResult, raw: StreamMessage, once: ClaudeAttemptTarget): ClaudeRunResult {
   return {
     sessionId: result.sessionId ?? once.sessionId,
     text: result.text,
@@ -417,19 +357,10 @@ function resetAt(until: Date | null, now: number): Date {
   return until !== null && until.getTime() > now ? until : new Date(now + UNKNOWN_RESET_MS);
 }
 
-function executableOf(deps: RunnerDeps): string {
-  const given = typeof deps.executable === 'function' ? deps.executable() : deps.executable;
-  return given ?? findClaude('claude');
-}
-
 function emit(listener: Listener | null | undefined, kind: Parameters<Listener>[0], message: string, detail: string | null): void {
   try {
     listener?.(kind, message, detail);
   } catch {
     // 받는 쪽의 예외는 실행을 멈추지 않는다
   }
-}
-
-function blank(s: string | null | undefined): s is null | undefined | '' {
-  return s == null || s.trim() === '';
 }
