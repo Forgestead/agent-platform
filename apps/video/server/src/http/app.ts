@@ -63,7 +63,10 @@ function createApp(s: Services): Hono {
         const index = staticDir === null ? null : await serveStatic(staticDir, APP_INDEX, c.req.raw);
         return (
           index ??
-          new Response(MISSING_APP_HTML, { status: 503, headers: { 'Content-Type': 'text/html;charset=utf-8', 'Cache-Control': 'no-cache' } })
+          new Response(MISSING_APP_HTML, {
+            status: 503,
+            headers: { 'Content-Type': 'text/html;charset=utf-8', 'Cache-Control': 'no-cache' },
+          })
         );
       }
       const res = staticDir === null ? null : await serveStatic(staticDir, path, c.req.raw);

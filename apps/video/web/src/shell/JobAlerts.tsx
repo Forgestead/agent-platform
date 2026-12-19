@@ -3,7 +3,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 
 import { api } from '../lib/api.ts';
 import { useServerEvents } from '../lib/events.ts';
-import { type JobDone, JobWatch, isOnScreen } from '../lib/job-done.ts';
+import { isOnScreen, type JobDone, JobWatch } from '../lib/job-done.ts';
 import { go } from '../lib/router.ts';
 import { useLoad } from '../lib/use-load.ts';
 import { toast } from '../ui/toast.tsx';
@@ -38,7 +38,11 @@ export function JobAlerts({ route }: { readonly route: ScreenRoute }) {
   watch.current ??= new JobWatch();
   const routeRef = useRef(route);
   routeRef.current = route;
-  const names = useLoad('project-names', () => api.projects(), (e) => e.type === 'record' && e.change.what === 'project');
+  const names = useLoad(
+    'project-names',
+    () => api.projects(),
+    (e) => e.type === 'record' && e.change.what === 'project',
+  );
   const namesRef = useRef(names.data);
   namesRef.current = names.data;
 
@@ -55,7 +59,9 @@ export function JobAlerts({ route }: { readonly route: ScreenRoute }) {
     );
   };
   const notify = (done: JobDone | null) => {
-    if (done === null) return;
+    if (done === null) {
+      return;
+    }
     if (document.visibilityState !== 'visible') {
       setHeld([...held, done]);
     } else if (!isOnScreen(routeRef.current, done)) {
@@ -72,7 +78,9 @@ export function JobAlerts({ route }: { readonly route: ScreenRoute }) {
     let alive = true;
     api.jobs({ active: true, limit: 200 }).then(
       (jobs) => {
-        if (alive) jobs.forEach((job) => notifyRef.current(watch.current!.see(job)));
+        if (alive) {
+          jobs.forEach((job) => notifyRef.current(watch.current!.see(job)));
+        }
       },
       () => undefined,
     );
@@ -98,7 +106,9 @@ export function JobAlerts({ route }: { readonly route: ScreenRoute }) {
   // 탭이 다시 보이면 쥐고 있던 알림을 띄운다
   useEffect(() => {
     const onVisible = () => {
-      if (document.visibilityState !== 'visible' || held.length === 0) return;
+      if (document.visibilityState !== 'visible' || held.length === 0) {
+        return;
+      }
       const list = held;
       setHeld([]);
       list.forEach((done) => showRef.current(done));

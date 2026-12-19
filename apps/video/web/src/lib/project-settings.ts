@@ -1,5 +1,5 @@
 import { TARGET_MAX_SEC, TARGET_MIN_SEC, TARGET_PRESET_MINUTES } from '@api/limits.ts';
-import { CATEGORY_LABELS, type Category } from '@api/stage-data.ts';
+import { type Category, CATEGORY_LABELS } from '@api/stage-data.ts';
 
 import { seconds } from './format.ts';
 

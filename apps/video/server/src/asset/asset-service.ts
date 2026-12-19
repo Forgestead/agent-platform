@@ -6,11 +6,11 @@ import { log } from '@forgestead/agent-core/log.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { and, asc, eq } from 'drizzle-orm';
 
-import { COMMENT_MAX_CHARS, cleanComment, commentLength } from '../api/limits.ts';
+import { cleanComment, COMMENT_MAX_CHARS, commentLength } from '../api/limits.ts';
 import type { MaterialNotes } from '../api/stage-data.ts';
 import type { AssetView, BriefView } from '../api/types.ts';
 import type { VideoDatabase } from '../db/open.ts';
-import { type AssetRow, asset } from '../db/schema.ts';
+import { asset, type AssetRow } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';
 import type { ProjectService } from '../project/project-service.ts';

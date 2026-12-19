@@ -1,8 +1,7 @@
+import type { JobView } from '@api/types.ts';
 import { describe, expect, test } from 'bun:test';
 
-import type { JobView } from '@api/types.ts';
-
-import { JobWatch, isOnScreen, jobDone } from '../src/lib/job-done.ts';
+import { isOnScreen, jobDone, JobWatch } from '../src/lib/job-done.ts';
 
 const job = (over: Partial<JobView> = {}): JobView => ({
   id: 9,
@@ -33,7 +32,9 @@ describe('끝난 작업의 알림', () => {
   });
 
   test('다시 하기는 고친 단계의 화면으로 간다', () => {
-    const done = jobDone(job({ kind: 'REVISE', stage: 'SCENES', title: '다시 하기: 장면 1판 피드백', result: { saved: true, version: 2 } }));
+    const done = jobDone(
+      job({ kind: 'REVISE', stage: 'SCENES', title: '다시 하기: 장면 1판 피드백', result: { saved: true, version: 2 } }),
+    );
     expect(done).toMatchObject({ screen: 'scenes', text: '장면 2판이 나왔습니다.' });
   });
 
@@ -96,7 +97,10 @@ describe('작업 지켜보기', () => {
     watch.see(job({ id: 2, status: 'RUNNING' }));
     expect(watch.watching()).toEqual([1, 2]);
     // 끊긴 동안 1번이 끝났다: 다시 읽은 상태를 넣으면 알린다
-    expect(watch.see(job({ id: 1, status: 'DONE', result: { saved: true, version: 3 } }))).toMatchObject({ jobId: 1, text: '기획 3판이 나왔습니다.' });
+    expect(watch.see(job({ id: 1, status: 'DONE', result: { saved: true, version: 3 } }))).toMatchObject({
+      jobId: 1,
+      text: '기획 3판이 나왔습니다.',
+    });
     expect(watch.watching()).toEqual([2]);
     // 중단은 알리지 않지만 더 지켜보지도 않는다
     expect(watch.see(job({ id: 2, status: 'ABORTED' }))).toBeNull();

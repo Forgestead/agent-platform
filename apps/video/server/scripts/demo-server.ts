@@ -1,11 +1,12 @@
-import { listen } from '@forgestead/agent-core/http/listen.ts';
-import { log } from '@forgestead/agent-core/log.ts';
-import { fakeRunner } from '@forgestead/agent-core/testing/fake-claude.ts';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { type Services, createServices } from '../src/boot/services.ts';
+import { listen } from '@forgestead/agent-core/http/listen.ts';
+import { log } from '@forgestead/agent-core/log.ts';
+import { fakeRunner } from '@forgestead/agent-core/testing/fake-claude.ts';
+
+import { createServices, type Services } from '../src/boot/services.ts';
 import { loadConfig } from '../src/config/config.ts';
 import { openVideoDatabase } from '../src/db/open.ts';
 import { createHandler } from '../src/http/app.ts';

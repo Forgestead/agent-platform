@@ -62,7 +62,13 @@ describe('판 비교', () => {
   test('장면: 장면 번호로 짝짓는다', () => {
     const scene = { no: 1, seconds: 5, visual: '화면', narration: '말', sources: [], shot: 'SHOOT' as const, note: '', sectionId: null };
     const a: ScenesData = { scenes: [scene], totalSec: 5 };
-    const b: ScenesData = { scenes: [{ ...scene, visual: '다른 화면' }, { ...scene, no: 2 }], totalSec: 10 };
+    const b: ScenesData = {
+      scenes: [
+        { ...scene, visual: '다른 화면' },
+        { ...scene, no: 2 },
+      ],
+      totalSec: 10,
+    };
     expect(diffVersions('SCENES', a, b, 3)).toMatchObject({ fromVersion: 3, added: 1, changed: 1, removed: 0 });
   });
 

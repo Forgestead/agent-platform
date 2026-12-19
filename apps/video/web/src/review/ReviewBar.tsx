@@ -30,11 +30,7 @@ function removedLabel(key: ItemKey): string {
  * 검토 막대(단계 화면 공통, 위에 붙어 있다): 판 고르기, 상태, 앞 판과 바뀐 항목 수, 「문서」 메뉴(보기와 내보내기),
  * 전체 피드백 글 + 항목 코멘트 수, 「피드백 보내기」(새 판), 「승인」(다음 단계 시작).
  */
-export function ReviewBar(props: {
-  readonly view: StageView;
-  readonly version: VersionView;
-  readonly onSelect: (id: number) => void;
-}) {
+export function ReviewBar(props: { readonly view: StageView; readonly version: VersionView; readonly onSelect: (id: number) => void }) {
   const { view, version } = props;
   const stage = view.stage;
   const isCurrent = version.id === view.currentId;
@@ -48,15 +44,22 @@ export function ReviewBar(props: {
   const label = `${STAGE_LABELS[stage]} ${version.version}판`;
   const st = STATUS_VIEW[version.status];
   const d = version.diff;
-  const removed = Object.entries(d.items).filter(([, s]) => s === 'removed').map(([k]) => removedLabel(k));
+  const removed = Object.entries(d.items)
+    .filter(([, s]) => s === 'removed')
+    .map(([k]) => removedLabel(k));
 
   const approve = async () => {
     setBusy(true);
     try {
       const r = await api.approve(view.projectId, stage, version.id);
       const next = NEXT_SCREEN[stage];
-      toast(r.next === null ? `${label}을 승인했습니다. 영상 기획이 끝났습니다.` : `${label}을 승인했습니다. ${r.next.title}를 시작합니다.`, 'ok');
-      if (next !== null) go({ screen: next, projectId: view.projectId });
+      toast(
+        r.next === null ? `${label}을 승인했습니다. 영상 기획이 끝났습니다.` : `${label}을 승인했습니다. ${r.next.title}를 시작합니다.`,
+        'ok',
+      );
+      if (next !== null) {
+        go({ screen: next, projectId: view.projectId });
+      }
     } catch (e) {
       toastError(e);
     } finally {
@@ -88,7 +91,12 @@ export function ReviewBar(props: {
     <div className="card rbar" aria-label="검토 막대">
       <div className="rl">
         {/* 단계 이름은 위 탭과 화면 제목이 이미 말한다 — 여기서는 판부터 */}
-        <select className="in" value={version.id} onChange={(e) => props.onSelect(Number(e.target.value))} aria-label={`${STAGE_LABELS[stage]} 판 고르기`}>
+        <select
+          className="in"
+          value={version.id}
+          onChange={(e) => props.onSelect(Number(e.target.value))}
+          aria-label={`${STAGE_LABELS[stage]} 판 고르기`}
+        >
           {view.versions.map((v) => (
             <option key={v.id} value={v.id}>
               {v.version}판 · {STATUS_VIEW[v.status].label}
@@ -169,7 +177,12 @@ export function ReviewBar(props: {
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'stretch' }}>
             <span className="hint nowrap">항목 코멘트 {comments.size}개</span>
-            <button className="btn" onClick={send} disabled={busy || empty} title={empty ? '피드백 글이나 항목 코멘트를 남기세요' : '피드백으로 새 판을 만듭니다'}>
+            <button
+              className="btn"
+              onClick={send}
+              disabled={busy || empty}
+              title={empty ? '피드백 글이나 항목 코멘트를 남기세요' : '피드백으로 새 판을 만듭니다'}
+            >
               피드백 보내기
             </button>
           </div>

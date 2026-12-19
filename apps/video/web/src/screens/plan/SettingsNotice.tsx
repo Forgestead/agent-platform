@@ -23,7 +23,9 @@ export function SettingsNotice(props: { readonly project: ProjectSummary; readon
   const redo = async () => {
     // 뒤 단계(대본, 장면)에 판이 있으면 새 기획 판이 그것들을 낡게 한다. 한 번 묻는다
     const warning = staleWarning(project.stages);
-    if (warning !== null && !(await confirmAsk('지금 설정에 맞춰 다시 하기', warning, '다시 하기'))) return;
+    if (warning !== null && !(await confirmAsk('지금 설정에 맞춰 다시 하기', warning, '다시 하기'))) {
+      return;
+    }
     // 검토 막대에 써 둔 초안(전체 글, 항목 코멘트)도 함께 보내고 비운다(검토 막대의 「피드백 보내기」와 같다)
     const { text, comments } = redoFeedback(notice, feedbackDrafts.get(version.id), drafts.list(version.id));
     setBusy(true);

@@ -24,7 +24,9 @@ export function AssetComment({ a }: { readonly a: AssetView }) {
   const wasEditing = useRef(false);
   // 편집을 마치면 초점을 편집을 연 단추로 돌려준다
   useEffect(() => {
-    if (wasEditing.current && !editing) trigger.current?.focus();
+    if (wasEditing.current && !editing) {
+      trigger.current?.focus();
+    }
     wasEditing.current = editing;
   }, [editing]);
 
@@ -35,11 +37,16 @@ export function AssetComment({ a }: { readonly a: AssetView }) {
   const count = commentLength(text);
   const over = count > COMMENT_MAX_CHARS;
   const save = async () => {
-    if (over || busy) return;
+    if (over || busy) {
+      return;
+    }
     setBusy(true);
     try {
       const saved = await api.setComment(a.id, text);
-      toast(saved.comment === null ? `${a.file} 의 코멘트를 지웠습니다.` : `${a.file} 에 코멘트를 붙였습니다. 다음 실행부터 반영됩니다.`, 'ok');
+      toast(
+        saved.comment === null ? `${a.file} 의 코멘트를 지웠습니다.` : `${a.file} 에 코멘트를 붙였습니다. 다음 실행부터 반영됩니다.`,
+        'ok',
+      );
       setEditing(false);
     } catch (e) {
       toastError(e);
@@ -114,7 +121,12 @@ export function AssetComment({ a }: { readonly a: AssetView }) {
         <button className="btn sm" onClick={() => setEditing(false)} disabled={busy}>
           취소
         </button>
-        <button className="btn sm primary" onClick={() => void save()} disabled={busy || over} title={over ? `코멘트는 ${COMMENT_MAX_CHARS}자까지입니다` : 'Enter'}>
+        <button
+          className="btn sm primary"
+          onClick={() => void save()}
+          disabled={busy || over}
+          title={over ? `코멘트는 ${COMMENT_MAX_CHARS}자까지입니다` : 'Enter'}
+        >
           저장
         </button>
       </div>

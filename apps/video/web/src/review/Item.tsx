@@ -49,8 +49,11 @@ function useOpen(id: string): [boolean, (v: boolean) => void] {
     () => openKeys.has(id),
   );
   const set = (v: boolean) => {
-    if (v) openKeys.add(id);
-    else openKeys.delete(id);
+    if (v) {
+      openKeys.add(id);
+    } else {
+      openKeys.delete(id);
+    }
     openListeners.forEach((fn) => fn());
   };
   return [open, set];
@@ -60,9 +63,16 @@ function CommentToggle({ itemKey }: { readonly itemKey: ItemKey }) {
   const review = useReview();
   const draft = useDrafts(review.version.id).get(itemKey);
   const [open, setOpen] = useOpen(`${review.version.id}:${itemKey}`);
-  if (!review.editable) return null;
+  if (!review.editable) {
+    return null;
+  }
   return (
-    <button className={`cmt-btn ${draft !== undefined || open ? 'on' : ''}`} onClick={() => setOpen(!open)} aria-expanded={open} title="이 항목에 코멘트">
+    <button
+      className={`cmt-btn ${draft !== undefined || open ? 'on' : ''}`}
+      onClick={() => setOpen(!open)}
+      aria-expanded={open}
+      title="이 항목에 코멘트"
+    >
       <Comment /> {draft !== undefined ? '코멘트 1' : '코멘트'}
     </button>
   );
@@ -74,7 +84,11 @@ function CommentBox({ itemKey }: { readonly itemKey: ItemKey }) {
   const [open, setOpen] = useOpen(`${review.version.id}:${itemKey}`);
   const saved = review.version.feedback?.comments.find((c) => c.item === itemKey);
   if (!review.editable) {
-    return saved === undefined ? null : <div className="cmt"><div className="saved">내 코멘트: {saved.text}</div></div>;
+    return saved === undefined ? null : (
+      <div className="cmt">
+        <div className="saved">내 코멘트: {saved.text}</div>
+      </div>
+    );
   }
   if (!open) {
     return draft === '' ? null : (

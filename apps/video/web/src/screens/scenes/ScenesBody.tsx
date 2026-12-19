@@ -1,5 +1,5 @@
-import { SHOT_LABELS, SHOT_TYPES, type ScenesData, type ScriptData, type ShotType } from '@api/stage-data.ts';
-import { spans, timeRange, timecode } from '@api/timecode.ts';
+import { type ScenesData, type ScriptData, SHOT_LABELS, SHOT_TYPES, type ShotType } from '@api/stage-data.ts';
+import { spans, timecode, timeRange } from '@api/timecode.ts';
 
 import { seconds } from '../../lib/format.ts';
 import { SCENE_FIT_PERCENT, type ScenesFit, scenesFit } from '../../lib/time-fit.ts';
@@ -82,7 +82,9 @@ export function ScenesBody({ data, script }: { readonly data: ScenesData; readon
           <span className="sp" />
           <span
             className={`badge num ${fit?.total.off === true ? 'wait' : ''}`}
-            title={fit?.total.off === true ? `장면 합이 대본보다 ${diffText(fit.total.diffSec)}(${SCENE_FIT_PERCENT}% 넘게 다름).` : undefined}
+            title={
+              fit?.total.off === true ? `장면 합이 대본보다 ${diffText(fit.total.diffSec)}(${SCENE_FIT_PERCENT}% 넘게 다름).` : undefined
+            }
           >
             {fit?.total.off === true && <Alert />}
             모두 {seconds(data.totalSec)}
@@ -149,7 +151,11 @@ export function ScenesBody({ data, script }: { readonly data: ScenesData; readon
               </span>
               {sectionName(s.sectionId) !== null && <span className="badge gray">구성: {sectionName(s.sectionId)}</span>}
             </div>
-            {s.narration !== '' && <div className="narr" style={{ fontSize: 13 }}>{s.narration}</div>}
+            {s.narration !== '' && (
+              <div className="narr" style={{ fontSize: 13 }}>
+                {s.narration}
+              </div>
+            )}
             <Refs refs={s.sources} />
             {s.note !== '' && <div className="hint">메모: {s.note}</div>}
           </Item>

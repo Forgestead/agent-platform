@@ -1,6 +1,5 @@
-import { describe, expect, test } from 'bun:test';
-
 import { TARGET_PRESET_MINUTES } from '@api/limits.ts';
+import { describe, expect, test } from 'bun:test';
 
 import {
   categoryLabel,

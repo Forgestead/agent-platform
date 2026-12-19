@@ -16,7 +16,9 @@ export function stageView(stages: StageService, jobs: JobStore, projectId: numbe
   const current = stages.current(projectId, stage);
   const snap = stages.snapshot(projectId);
   // 새 작업부터(core `list` 는 id 내림차순)
-  const stageJobs = jobs.list({ scope: scopeOf(projectId), kinds: ['PLAN', 'SCRIPT', 'SCENES', 'REVISE'] }).filter((j) => stageOf(j) === stage);
+  const stageJobs = jobs
+    .list({ scope: scopeOf(projectId), kinds: ['PLAN', 'SCRIPT', 'SCENES', 'REVISE'] })
+    .filter((j) => stageOf(j) === stage);
   const active = stageJobs.filter((j) => j.status === 'QUEUED' || j.status === 'RUNNING').at(-1) ?? null;
   return {
     projectId,

@@ -1,12 +1,11 @@
-import { afterEach, describe, expect, test } from 'bun:test';
-
 import { UsageLimitError } from '@forgestead/agent-core/claude/types.ts';
 import { job } from '@forgestead/agent-core/jobs/schema.ts';
 import type { FakeTools } from '@forgestead/agent-core/testing/fake-claude.ts';
+import { afterEach, describe, expect, test } from 'bun:test';
 import { eq } from 'drizzle-orm';
 
-import { type Harness, harness } from './support/harness.ts';
 import { tinyPdf } from './support/fixtures.ts';
+import { type Harness, harness } from './support/harness.ts';
 
 let h: Harness;
 

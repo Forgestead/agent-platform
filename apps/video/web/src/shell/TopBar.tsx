@@ -1,4 +1,4 @@
-import { PROJECT_SCREENS, PROJECT_SCREEN_LABELS, type ProjectScreen, type ScreenRoute, screenPath } from '@api/screens.ts';
+import { PROJECT_SCREEN_LABELS, PROJECT_SCREENS, type ProjectScreen, screenPath, type ScreenRoute } from '@api/screens.ts';
 import type { StageName } from '@api/stage-data.ts';
 import type { ProjectSummary, SystemStatus } from '@api/types.ts';
 import { useEffect, useState } from 'react';
@@ -54,7 +54,11 @@ export function TopBar({ route, project }: { readonly route: ScreenRoute; readon
             </a>
           ))}
       </nav>
-      {project !== null && <span className="pname" title={project.name}>{project.name}</span>}
+      {project !== null && (
+        <span className="pname" title={project.name}>
+          {project.name}
+        </span>
+      )}
       <div className="right">
         <LiveChip />
         <Version />
@@ -67,17 +71,27 @@ export function TopBar({ route, project }: { readonly route: ScreenRoute; readon
 
 /** 탭의 단계 점: 끝(ok) · 검토 대기(wait) · 도는 중(run) · 낡음/실패(err). */
 function dotOf(screen: ProjectScreen, p: ProjectSummary | null): string {
-  if (p === null) return '';
+  if (p === null) {
+    return '';
+  }
   if (screen === 'materials') {
     const m = p.materials;
-    if (m.analyzing > 0) return 'run';
-    if (m.failed > 0) return 'err';
+    if (m.analyzing > 0) {
+      return 'run';
+    }
+    if (m.failed > 0) {
+      return 'err';
+    }
     return m.total > 0 && m.done === m.total ? 'ok' : '';
   }
   const stage = SCREEN_STAGE[screen]!;
-  if (p.activeJob !== null && p.activeJob.kind === stage) return 'run';
+  if (p.activeJob !== null && p.activeJob.kind === stage) {
+    return 'run';
+  }
   const s = p.stages[stage];
-  if (s === null) return '';
+  if (s === null) {
+    return '';
+  }
   return s.status === 'APPROVED' ? 'ok' : s.status === 'DRAFT' ? 'wait' : s.status === 'STALE' ? 'err' : '';
 }
 
@@ -87,8 +101,16 @@ function dotOf(screen: ProjectScreen, p: ProjectSummary | null): string {
  * 좁은 폭에서는 글을 빼고 수만 남긴다.
  */
 function QueueButton({ projectId }: { readonly projectId: number | null }) {
-  const jobs = useLoad('active-jobs', () => api.jobs({ active: true, limit: 200 }), (e) => e.type === 'job');
-  const status = useLoad('status', () => api.status(), (e) => e.type === 'queue');
+  const jobs = useLoad(
+    'active-jobs',
+    () => api.jobs({ active: true, limit: 200 }),
+    (e) => e.type === 'job',
+  );
+  const status = useLoad(
+    'status',
+    () => api.status(),
+    (e) => e.type === 'queue',
+  );
   const d = useDrawer();
   const list = jobs.data ?? [];
   const runningJob = runningJobFor(list, projectId);
@@ -153,7 +175,9 @@ function Version() {
   useEffect(() => {
     api.status().then(setStatus, () => setStatus(null));
   }, []);
-  if (status === null) return null;
+  if (status === null) {
+    return null;
+  }
   const model = status.model ?? 'Claude Code 기본 모델';
   return (
     <span className="ver" title={`Video Agent ${status.version} · 모델: ${model} · 홈: ${status.home}`}>

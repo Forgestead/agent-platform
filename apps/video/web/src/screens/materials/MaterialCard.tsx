@@ -2,15 +2,21 @@ import type { AssetView } from '@api/types.ts';
 
 import { api, fileUrl } from '../../lib/api.ts';
 import { bytes } from '../../lib/format.ts';
-import { confirmAsk } from '../../ui/confirm.tsx';
 import { drawer } from '../../shell/drawer-store.ts';
+import { confirmAsk } from '../../ui/confirm.tsx';
 import { toast, toastError } from '../../ui/toast.tsx';
 import { AssetComment } from './AssetComment.tsx';
 
 export function typeOf(a: AssetView): { readonly cls: string; readonly label: string } {
-  if (a.mime === 'application/pdf') return { cls: 'pdf', label: 'PDF' };
-  if (a.mime.startsWith('image/')) return { cls: 'img', label: 'IMG' };
-  if (a.kind === 'BRIEF') return { cls: 'txt', label: a.file.toLowerCase().endsWith('.md') ? 'MD' : 'TXT' };
+  if (a.mime === 'application/pdf') {
+    return { cls: 'pdf', label: 'PDF' };
+  }
+  if (a.mime.startsWith('image/')) {
+    return { cls: 'img', label: 'IMG' };
+  }
+  if (a.kind === 'BRIEF') {
+    return { cls: 'txt', label: a.file.toLowerCase().endsWith('.md') ? 'MD' : 'TXT' };
+  }
   return { cls: 'pptx', label: 'PPT' };
 }
 
@@ -35,7 +41,9 @@ export function MaterialCard({ a }: { readonly a: AssetView }) {
     }
   };
   const remove = async () => {
-    if (!(await confirmAsk(`${a.file} 지우기`, '파일과 분석 기록을 지웁니다. 분석 중이면 멈춥니다.'))) return;
+    if (!(await confirmAsk(`${a.file} 지우기`, '파일과 분석 기록을 지웁니다. 분석 중이면 멈춥니다.'))) {
+      return;
+    }
     try {
       await api.deleteAsset(a.id);
     } catch (e) {
@@ -88,7 +96,13 @@ export function MaterialCard({ a }: { readonly a: AssetView }) {
           열기
         </a>
         {a.extractedFile !== null && (
-          <a className="btn sm" href={fileUrl(a.projectId, a.extractedFile)} target="_blank" rel="noreferrer" title="서버가 뽑은 슬라이드 글과 발표자 노트">
+          <a
+            className="btn sm"
+            href={fileUrl(a.projectId, a.extractedFile)}
+            target="_blank"
+            rel="noreferrer"
+            title="서버가 뽑은 슬라이드 글과 발표자 노트"
+          >
             뽑은 글
           </a>
         )}

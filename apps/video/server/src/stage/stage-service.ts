@@ -6,19 +6,13 @@ import type { JobStore } from '@forgestead/agent-core/jobs/store.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 
-import {
-  type FeedbackComment,
-  type JobKind,
-  STAGE_LABELS,
-  type StageData,
-  type StageName,
-} from '../api/stage-data.ts';
+import { type FeedbackComment, type JobKind, STAGE_LABELS, type StageData, type StageName } from '../api/stage-data.ts';
+import type { AssetService } from '../asset/asset-service.ts';
 import type { VideoDatabase } from '../db/open.ts';
-import { type QuestionRow, type StageOutputRow, question, stageOutput } from '../db/schema.ts';
+import { question, type QuestionRow, stageOutput, type StageOutputRow } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';
 import type { ProjectService } from '../project/project-service.ts';
-import type { AssetService } from '../asset/asset-service.ts';
 import { itemsOf } from './diff.ts';
 import { decideApprove, decideFeedback, decideRun, decideSave } from './machine.ts';
 import { stageFileName, stageMarkdown } from './markdown.ts';
@@ -72,16 +66,18 @@ export class StageService {
         return tx.update(stageOutput).set({ data }).where(eq(stageOutput.id, decision.id)).returning().get();
       }
       if (decision.supersede.length > 0) {
-        tx.update(stageOutput).set({ status: 'SUPERSEDED' }).where(inArray(stageOutput.id, [...decision.supersede])).run();
+        tx.update(stageOutput)
+          .set({ status: 'SUPERSEDED' })
+          .where(inArray(stageOutput.id, [...decision.supersede]))
+          .run();
       }
       if (decision.stale.length > 0) {
-        tx.update(stageOutput).set({ status: 'STALE' }).where(inArray(stageOutput.id, [...decision.stale])).run();
+        tx.update(stageOutput)
+          .set({ status: 'STALE' })
+          .where(inArray(stageOutput.id, [...decision.stale]))
+          .run();
       }
-      return tx
-        .insert(stageOutput)
-        .values({ projectId, stage, version: decision.version, data, status: 'DRAFT', jobId })
-        .returning()
-        .get();
+      return tx.insert(stageOutput).values({ projectId, stage, version: decision.version, data, status: 'DRAFT', jobId }).returning().get();
     });
     this.writeMarkdown(row);
     this.changed(projectId, stage, row.id);
@@ -110,9 +106,7 @@ export class StageService {
     const decision = decideFeedback(this.snapshot(projectId), stage, versionId);
     const row = this.version(versionId);
     const known = itemsOf(stage, row.data);
-    const comments = input.comments
-      .map((c) => ({ item: c.item.trim(), text: c.text.trim() }))
-      .filter((c) => c.text !== '');
+    const comments = input.comments.map((c) => ({ item: c.item.trim(), text: c.text.trim() })).filter((c) => c.text !== '');
     for (const c of comments) {
       if (!known.has(c.item)) {
         throw new InputError(`이 판에 없는 항목에 단 코멘트입니다(${c.item}).`);
@@ -194,7 +188,11 @@ export class StageService {
 
   /** 현재 판(SUPERSEDED 가 아닌 가장 높은 판). */
   current(projectId: number, stage: StageName): StageOutputRow | null {
-    return this.versions(projectId, stage).filter((v) => v.status !== 'SUPERSEDED').at(-1) ?? null;
+    return (
+      this.versions(projectId, stage)
+        .filter((v) => v.status !== 'SUPERSEDED')
+        .at(-1) ?? null
+    );
   }
 
   /** 승인된 현재 판. */

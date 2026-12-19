@@ -5,10 +5,18 @@ import type { JobEventView } from '@api/types.ts';
  * 받으므로, 읽은 기록으로 목록을 덮지 않고 이것으로 합친다. 같은 id 면 먼저 온 쪽(`a`)을 둔다.
  */
 export function mergeEvents(a: readonly JobEventView[], b: readonly JobEventView[]): readonly JobEventView[] {
-  if (b.length === 0) return a;
-  if (a.length === 0) return b;
+  if (b.length === 0) {
+    return a;
+  }
+  if (a.length === 0) {
+    return b;
+  }
   const byId = new Map<number, JobEventView>();
-  for (const e of b) byId.set(e.id, e);
-  for (const e of a) byId.set(e.id, e);
+  for (const e of b) {
+    byId.set(e.id, e);
+  }
+  for (const e of a) {
+    byId.set(e.id, e);
+  }
   return [...byId.values()].sort((x, y) => x.id - y.id);
 }

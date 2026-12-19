@@ -2,10 +2,10 @@ import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 
 import {
   type PageRef,
-  SHOT_LABELS,
-  STAGE_LABELS,
   type ScenesData,
   type ScriptData,
+  SHOT_LABELS,
+  STAGE_LABELS,
   type StageData,
   type StageName,
 } from '../api/stage-data.ts';

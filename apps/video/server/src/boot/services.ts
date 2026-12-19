@@ -84,7 +84,11 @@ export function createServices(options: ServicesOptions): Services {
         log.warn(`재시작으로 끊긴 작업 ${interrupted.length}개를 실패로 닫았습니다: ${interrupted.map((j) => `#${j.id}`).join(', ')}`);
       }
       // 앞 프로세스에서 끝난 자료 분석의 자료 상태가 남아 있으면 맞춘다(끊김, 줄에서 중단)
-      for (const row of db.select().from(asset).where(inArray(asset.status, ['NEW', 'ANALYZING'])).all()) {
+      for (const row of db
+        .select()
+        .from(asset)
+        .where(inArray(asset.status, ['NEW', 'ANALYZING']))
+        .all()) {
         const job = row.jobId === null ? null : jobs.find(row.jobId);
         if (job !== null && isFinished(job.status)) {
           assets.finishFromJob(job);

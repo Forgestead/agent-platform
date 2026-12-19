@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, test } from 'bun:test';
 import { rmSync } from 'node:fs';
 
-import type { SystemStatus } from '../src/api/types.ts';
+import { afterEach, describe, expect, test } from 'bun:test';
+
 import { parseScreen, screenPath } from '../src/api/screens.ts';
+import type { SystemStatus } from '../src/api/types.ts';
 import { BRIEF_MAX_BYTES, MATERIAL_MAX_BYTES } from '../src/upload/check.ts';
 import { type Harness, harness } from './support/harness.ts';
 import { BASE, client, staticDir } from './support/http.ts';

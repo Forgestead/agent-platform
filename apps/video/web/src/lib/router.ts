@@ -1,4 +1,4 @@
-import { type ScreenRoute, parseScreen, screenPath } from '@api/screens.ts';
+import { parseScreen, screenPath, type ScreenRoute } from '@api/screens.ts';
 import { type MouseEvent, useSyncExternalStore } from 'react';
 
 /** 주소 기반 화면 전환(새로 고침 없이). 화면 주소는 서버와 같은 표(`api/screens.ts`)를 쓴다. */

@@ -1,13 +1,6 @@
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 
-import {
-  type AssetStatus,
-  type JobKind,
-  type OutputStatus,
-  type ProjectStage,
-  STAGE_LABELS,
-  type StageName,
-} from '../api/stage-data.ts';
+import { type AssetStatus, type JobKind, type OutputStatus, type ProjectStage, STAGE_LABELS, type StageName } from '../api/stage-data.ts';
 
 /**
  * 단계 전이 상태 기계(설계 6.4). 판단만 하는 순수 함수들이고, 적용(DB 쓰기, 작업 접수)은 `stage-service.ts` 가 한다.
@@ -201,7 +194,9 @@ function requireIdle(s: Snapshot): void {
 function requireUpstreamApproved(s: Snapshot, stage: StageName, verb: string): void {
   const prev = PREV_STAGE[stage];
   if (prev !== null && currentVersion(s, prev)?.status !== 'APPROVED') {
-    throw new TransitionError(`앞 단계(${STAGE_LABELS[prev]})가 승인되지 않아 ${STAGE_LABELS[stage]}을 ${verb} 수 없습니다. ${STAGE_LABELS[prev]}부터 승인하세요.`);
+    throw new TransitionError(
+      `앞 단계(${STAGE_LABELS[prev]})가 승인되지 않아 ${STAGE_LABELS[stage]}을 ${verb} 수 없습니다. ${STAGE_LABELS[prev]}부터 승인하세요.`,
+    );
   }
 }
 
@@ -211,10 +206,14 @@ function requireMaterialsDone(s: Snapshot): void {
   }
   const pending = s.materials.filter((m) => m.status === 'NEW' || m.status === 'ANALYZING');
   if (pending.length > 0) {
-    throw new TransitionError(`자료 분석이 끝나지 않았습니다: ${pending.map((m) => m.file).join(', ')}. 분석이 모두 끝난 뒤 기획을 시작하세요.`);
+    throw new TransitionError(
+      `자료 분석이 끝나지 않았습니다: ${pending.map((m) => m.file).join(', ')}. 분석이 모두 끝난 뒤 기획을 시작하세요.`,
+    );
   }
   const failed = s.materials.filter((m) => m.status === 'FAILED');
   if (failed.length > 0) {
-    throw new TransitionError(`분석에 실패한 자료가 있습니다: ${failed.map((m) => m.file).join(', ')}. 「다시 분석」하거나 지운 뒤 기획을 시작하세요.`);
+    throw new TransitionError(
+      `분석에 실패한 자료가 있습니다: ${failed.map((m) => m.file).join(', ')}. 「다시 분석」하거나 지운 뒤 기획을 시작하세요.`,
+    );
   }
 }

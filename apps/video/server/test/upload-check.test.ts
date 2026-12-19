@@ -1,20 +1,19 @@
-import { describe, expect, test } from 'bun:test';
-
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
+import { describe, expect, test } from 'bun:test';
 
 import {
   BRIEF_MAX_BYTES,
+  checkBrief,
+  checkMaterial,
+  checkSize,
   MATERIAL_MAX_BYTES,
   MULTIPART_MARGIN_BYTES,
   OLD_PPT_MESSAGE,
   PPTX_MIME,
   REQUEST_BODY_MAX_BYTES,
-  checkBrief,
-  checkMaterial,
-  checkSize,
 } from '../src/upload/check.ts';
 import { pdfPageCount } from '../src/upload/pdf-pages.ts';
-import { JPG_BYTES, OLD_PPT_BYTES, PNG_BYTES, WEBP_BYTES, buildPptx, tinyPdf, undercountedPdf, utf8 } from './support/fixtures.ts';
+import { buildPptx, JPG_BYTES, OLD_PPT_BYTES, PNG_BYTES, tinyPdf, undercountedPdf, utf8, WEBP_BYTES } from './support/fixtures.ts';
 
 function rejection(work: () => unknown): string {
   try {

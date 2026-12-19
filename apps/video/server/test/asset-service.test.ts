@@ -1,14 +1,14 @@
-import { afterEach, describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
+import { afterEach, describe, expect, test } from 'bun:test';
 
 import { COMMENT_MAX_CHARS } from '../src/api/limits.ts';
 import type { RecordChange } from '../src/api/types.ts';
 import { NO_NOTES_MESSAGE } from '../src/asset/asset-service.ts';
+import { buildPptx, PNG_BYTES, tinyPdf, utf8 } from './support/fixtures.ts';
 import { type Harness, harness } from './support/harness.ts';
-import { PNG_BYTES, buildPptx, tinyPdf, utf8 } from './support/fixtures.ts';
 
 let h: Harness;
 
@@ -35,7 +35,11 @@ describe('자료 올리기', () => {
   test('PPTX 는 슬라이드 글을 <파일>.pptx.md 로 함께 두고 슬라이드 수를 쪽 수로', () => {
     h = harness();
     const p = h.projects.create('PPTX');
-    const row = h.assets.addMaterial(p.id, 'deck.pptx', buildPptx([{ paragraphs: [['첫 장']], notes: ['노트'] }, { paragraphs: [['둘']] }]));
+    const row = h.assets.addMaterial(
+      p.id,
+      'deck.pptx',
+      buildPptx([{ paragraphs: [['첫 장']], notes: ['노트'] }, { paragraphs: [['둘']] }]),
+    );
     expect(row.pages).toBe(2);
     expect(row.extractedFile).toBe('materials/deck.pptx.md');
     const md = readFileSync(join(projectDir(p.id), 'materials', 'deck.pptx.md'), 'utf8');

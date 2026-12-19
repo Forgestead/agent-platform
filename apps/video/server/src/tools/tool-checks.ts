@@ -18,10 +18,14 @@ export function checkTarget(targetSec: number | null, durationSec: number, secti
   const target = `목표 길이는 ${formatSeconds(targetSec)}(${targetSec}초)입니다`;
   const owner = '목표 길이는 사람이 프로젝트 설정에서 바꿉니다.';
   if (!withinTarget(durationSec, targetSec)) {
-    throw new ToolInputError(`${target}. durationSec 를 ${min}~${max}초 안으로 주고 구성의 초도 거기에 맞추세요(받은 값 ${durationSec}초). ${owner}`);
+    throw new ToolInputError(
+      `${target}. durationSec 를 ${min}~${max}초 안으로 주고 구성의 초도 거기에 맞추세요(받은 값 ${durationSec}초). ${owner}`,
+    );
   }
   if (!withinTarget(sectionsTotal, targetSec)) {
-    throw new ToolInputError(`구성 초의 합계가 ${sectionsTotal}초입니다. ${target}. 구성의 초를 고쳐 합계를 ${min}~${max}초 안으로 맞추세요. ${owner}`);
+    throw new ToolInputError(
+      `구성 초의 합계가 ${sectionsTotal}초입니다. ${target}. 구성의 초를 고쳐 합계를 ${min}~${max}초 안으로 맞추세요. ${owner}`,
+    );
   }
 }
 

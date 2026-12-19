@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { ENV_TEMPLATE, ensureEnvFile } from '../src/boot/env-template.ts';
-import { DEFAULT_PORT, ENV_KEYS, RETIRED_KEYS, loadConfig, retiredKeyUses, retiredKeyWarnings } from '../src/config/config.ts';
+import { afterEach, describe, expect, test } from 'bun:test';
+
+import { ensureEnvFile, ENV_TEMPLATE } from '../src/boot/env-template.ts';
+import { DEFAULT_PORT, ENV_KEYS, loadConfig, RETIRED_KEYS, retiredKeyUses, retiredKeyWarnings } from '../src/config/config.ts';
 
 const homes: string[] = [];
 

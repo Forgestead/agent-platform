@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { MAX_NAME_LENGTH, cleanFileName, uniqueFileName } from '../src/upload/file-names.ts';
+import { afterEach, describe, expect, test } from 'bun:test';
+
+import { cleanFileName, MAX_NAME_LENGTH, uniqueFileName } from '../src/upload/file-names.ts';
 
 const dirs: string[] = [];
 

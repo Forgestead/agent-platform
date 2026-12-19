@@ -28,7 +28,9 @@ export function DropZone(props: {
         e.preventDefault();
         setOver(false);
         const files = [...e.dataTransfer.files];
-        if (files.length > 0) props.onFiles(files);
+        if (files.length > 0) {
+          props.onFiles(files);
+        }
       }}
     >
       <div className="row" style={{ justifyContent: 'center' }}>
@@ -45,7 +47,9 @@ export function DropZone(props: {
         onChange={(e) => {
           const files = [...(e.target.files ?? [])];
           e.target.value = '';
-          if (files.length > 0) props.onFiles(files);
+          if (files.length > 0) {
+            props.onFiles(files);
+          }
         }}
       />
     </div>

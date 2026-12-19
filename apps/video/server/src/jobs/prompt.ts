@@ -1,5 +1,5 @@
 import { targetRange } from '../api/limits.ts';
-import { CATEGORY_LABELS, type Category, type PlanData, STAGE_LABELS, type StageName } from '../api/stage-data.ts';
+import { type Category, CATEGORY_LABELS, type PlanData, STAGE_LABELS, type StageName } from '../api/stage-data.ts';
 import type { AssetService } from '../asset/asset-service.ts';
 import type { AssetRow, ProjectRow, QuestionRow, StageOutputRow } from '../db/schema.ts';
 import type { ProjectService } from '../project/project-service.ts';
@@ -98,7 +98,12 @@ export function systemAppend(ctx: PromptContext): string {
   const parts: string[] = [...RULES, ...(commented ? [COMMENT_RULE] : []), '', `## 프로젝트: ${ctx.project.name}`, ''];
   parts.push(...settingsBlock(ctx), ...briefsBlock(ctx), '', ...materialsBlock(ctx));
   for (const row of ctx.upstream) {
-    parts.push('', `## 승인된 ${STAGE_LABELS[row.stage]}(${row.version}판)`, '', stageMarkdown(row.stage, row.version, row.data, ctx.assetNames));
+    parts.push(
+      '',
+      `## 승인된 ${STAGE_LABELS[row.stage]}(${row.version}판)`,
+      '',
+      stageMarkdown(row.stage, row.version, row.data, ctx.assetNames),
+    );
   }
   parts.push(...questionsBlock(ctx));
   if (ctx.revise !== null) {
@@ -240,7 +245,9 @@ function materialsBlock(ctx: PromptContext): string[] {
     if (a.analysis !== null) {
       out.push(`  - 요약: ${a.analysis.summary.replace(/\s*\n\s*/g, ' ')}`, `  - 핵심: ${a.analysis.keyPoints.join(' / ')}`);
       if (a.analysis.usefulSpots.length > 0) {
-        out.push(`  - 쓸 만한 곳: ${a.analysis.usefulSpots.map((s) => `${s.page === null ? '전체' : `p.${s.page}`} ${s.note}`).join('; ')}`);
+        out.push(
+          `  - 쓸 만한 곳: ${a.analysis.usefulSpots.map((s) => `${s.page === null ? '전체' : `p.${s.page}`} ${s.note}`).join('; ')}`,
+        );
       }
     }
   }

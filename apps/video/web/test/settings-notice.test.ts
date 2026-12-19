@@ -1,7 +1,6 @@
-import { describe, expect, test } from 'bun:test';
-
 import type { PlanData, ProjectSettings } from '@api/stage-data.ts';
 import type { JobView, StageView, VersionView } from '@api/types.ts';
+import { describe, expect, test } from 'bun:test';
 
 import { redoFeedback, settingsNoticeOf, staleWarning } from '../src/screens/plan/settings-notice.ts';
 
@@ -119,7 +118,12 @@ describe('「지금 설정에 맞춰 다시 하기」가 보내는 것', () => {
 
 describe('뒤 단계가 낡게 되는 것을 묻는 글', () => {
   type Stages = Parameters<typeof staleWarning>[0];
-  const stages = (over: Partial<Stages> = {}): Stages => ({ PLAN: { version: 1, status: 'APPROVED' }, SCRIPT: null, SCENES: null, ...over });
+  const stages = (over: Partial<Stages> = {}): Stages => ({
+    PLAN: { version: 1, status: 'APPROVED' },
+    SCRIPT: null,
+    SCENES: null,
+    ...over,
+  });
 
   test('뒤 단계에 판이 없거나 이미 낡았으면 묻지 않는다', () => {
     expect(staleWarning(stages())).toBeNull();

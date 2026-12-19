@@ -1,8 +1,7 @@
+import { BRIEF_MAX_BYTES, MATERIAL_MAX_BYTES } from '@api/limits.ts';
 import { describe, expect, test } from 'bun:test';
 
-import { BRIEF_MAX_BYTES, MATERIAL_MAX_BYTES } from '@api/limits.ts';
-
-import { UPLOAD_HINTS, oversizeReason } from '../src/screens/materials/upload-limits.ts';
+import { oversizeReason, UPLOAD_HINTS } from '../src/screens/materials/upload-limits.ts';
 
 const MB = 1024 * 1024;
 

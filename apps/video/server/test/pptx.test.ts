@@ -1,6 +1,5 @@
-import { describe, expect, test } from 'bun:test';
-
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
+import { describe, expect, test } from 'bun:test';
 import { strToU8, zipSync } from 'fflate';
 
 import { ENTRY_MAX_BYTES, extractPptx, pptxMarkdown } from '../src/upload/pptx.ts';
@@ -8,10 +7,7 @@ import { buildPptx, tinyPdf } from './support/fixtures.ts';
 
 describe('PPTX 글 뽑기', () => {
   test('슬라이드마다 문단 글을 뽑는다(문단 안의 조각은 한 줄로)', () => {
-    const pptx = buildPptx([
-      { paragraphs: [['영상 ', '기획서'], ['대상: 개발자']] },
-      { paragraphs: [['두 번째']] },
-    ]);
+    const pptx = buildPptx([{ paragraphs: [['영상 ', '기획서'], ['대상: 개발자']] }, { paragraphs: [['두 번째']] }]);
     expect(extractPptx(pptx).slides).toEqual([
       { no: 1, texts: ['영상 기획서', '대상: 개발자'], notes: [] },
       { no: 2, texts: ['두 번째'], notes: [] },
@@ -28,10 +24,10 @@ describe('PPTX 글 뽑기', () => {
   });
 
   test('발표 목록에 없는 슬라이드는 숫자 순으로 뒤에 붙인다(글을 잃지 않는다)', () => {
-    const pptx = buildPptx(
-      [{ paragraphs: [['하나']] }, { paragraphs: [['둘']] }, { paragraphs: [['셋']] }, { paragraphs: [['열']] }],
-      { numbers: [1, 2, 3, 10], order: [2, 1, 99] },
-    );
+    const pptx = buildPptx([{ paragraphs: [['하나']] }, { paragraphs: [['둘']] }, { paragraphs: [['셋']] }, { paragraphs: [['열']] }], {
+      numbers: [1, 2, 3, 10],
+      order: [2, 1, 99],
+    });
     expect(extractPptx(pptx).slides.map((s) => s.no)).toEqual([2, 1, 3, 10]);
   });
 
@@ -44,10 +40,7 @@ describe('PPTX 글 뽑기', () => {
   });
 
   test('발표 목록이 없으면 파일 이름의 숫자 순이다(slide10 이 slide2 뒤)', () => {
-    const pptx = buildPptx(
-      [{ paragraphs: [['열']] }, { paragraphs: [['하나']] }, { paragraphs: [['둘']] }],
-      { numbers: [10, 1, 2] },
-    );
+    const pptx = buildPptx([{ paragraphs: [['열']] }, { paragraphs: [['하나']] }, { paragraphs: [['둘']] }], { numbers: [10, 1, 2] });
     const slides = extractPptx(pptx).slides;
     expect(slides.map((s) => s.no)).toEqual([1, 2, 10]);
     expect(slides.map((s) => s.texts[0])).toEqual(['하나', '둘', '열']);
@@ -127,7 +120,9 @@ describe('PPTX 글 뽑기', () => {
         'ppt/notesSlides/notesSlide1.xml': '<p:sp><p:ph type="b'.repeat(MB / 20),
       }),
     ).toBeLessThan(1000);
-    expect(timed({ 'ppt/slides/slide1.xml': slide, 'ppt/notesSlides/notesSlide1.xml': '<a:fld id="1">'.repeat(MB / 14) })).toBeLessThan(1000);
+    expect(timed({ 'ppt/slides/slide1.xml': slide, 'ppt/notesSlides/notesSlide1.xml': '<a:fld id="1">'.repeat(MB / 14) })).toBeLessThan(
+      1000,
+    );
   }, 5000);
 
   test('너무 큰 슬라이드 항목은 거부한다(압축 폭탄)', () => {

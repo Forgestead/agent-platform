@@ -2,7 +2,7 @@ import type { QueueStatus } from '@forgestead/agent-core/jobs/events.ts';
 import type { Job, JobEventRow } from '@forgestead/agent-core/jobs/schema.ts';
 import type { JobStore } from '@forgestead/agent-core/jobs/store.ts';
 
-import { type JobKind, STAGES, type StageName } from '../api/stage-data.ts';
+import { type JobKind, type StageName, STAGES } from '../api/stage-data.ts';
 import type { JobEventView, JobStatusName, JobView, QueueView } from '../api/types.ts';
 
 /** 작업 줄의 묶음(`job.scope`)은 프로젝트 id 다. */

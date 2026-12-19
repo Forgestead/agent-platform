@@ -30,7 +30,8 @@ export function jobDone(job: JobView): JobDone | null {
   const base = { jobId: job.id, projectId: job.projectId, screen: job.stage === null ? ('materials' as const) : STAGE_SCREEN[job.stage] };
   if (job.status === 'FAILED') {
     const error = (job.error ?? '').replace(/\s+/g, ' ').trim();
-    const why = error === '' ? '.' : `: ${[...error].length > ERROR_MAX_CHARS ? `${[...error].slice(0, ERROR_MAX_CHARS).join('')}…` : error}`;
+    const why =
+      error === '' ? '.' : `: ${[...error].length > ERROR_MAX_CHARS ? `${[...error].slice(0, ERROR_MAX_CHARS).join('')}…` : error}`;
     return { ...base, kind: 'err', text: `${job.title} 작업이 실패했습니다${why}` };
   }
   if (job.stage === null) {
@@ -38,7 +39,11 @@ export function jobDone(job: JobView): JobDone | null {
     return { ...base, kind: 'ok', text: file === null ? `${job.title} 작업이 끝났습니다.` : `자료 분석이 끝났습니다: ${file}` };
   }
   const label = STAGE_LABELS[job.stage];
-  const result = (typeof job.result === 'object' && job.result !== null ? job.result : {}) as { saved?: unknown; version?: unknown; questions?: unknown };
+  const result = (typeof job.result === 'object' && job.result !== null ? job.result : {}) as {
+    saved?: unknown;
+    version?: unknown;
+    questions?: unknown;
+  };
   if (result.saved === true && typeof result.version === 'number') {
     return { ...base, kind: 'ok', text: `${label} ${result.version}판이 나왔습니다.` };
   }

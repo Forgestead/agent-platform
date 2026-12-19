@@ -1,4 +1,4 @@
-import { ENV_PEERS, ENV_RUN_DIR, type PeerOptions, type PlatformSelf, peerOptionsFromEnv } from '@forgestead/agent-core/platform/peers.ts';
+import { ENV_PEERS, ENV_RUN_DIR, type PeerOptions, peerOptionsFromEnv, type PlatformSelf } from '@forgestead/agent-core/platform/peers.ts';
 
 /**
  * 떠 있는 플랫폼 찾기(위 막대 「플랫폼 전환」 메뉴)의 설정. 키 둘은 세 제품(Dev, Research, Video Agent)이 같이 쓴다.

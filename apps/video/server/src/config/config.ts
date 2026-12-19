@@ -1,8 +1,8 @@
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-import { type AccessConfig, accessConfig } from '@forgestead/agent-core/http/access-control.ts';
 import { type EnvMap, envValue, isBlank } from '@forgestead/agent-core/config/env.ts';
+import { type AccessConfig, accessConfig } from '@forgestead/agent-core/http/access-control.ts';
 import { log } from '@forgestead/agent-core/log.ts';
 import type { PeerOptions } from '@forgestead/agent-core/platform/peers.ts';
 

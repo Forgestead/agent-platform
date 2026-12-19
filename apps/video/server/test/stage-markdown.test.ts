@@ -26,7 +26,16 @@ describe('단계 문서', () => {
       keyMessages: ['빠르다', '하나로 된다'],
       sections: [
         { id: 'intro', name: '도입', seconds: 30, summary: '왜 | 필요한가', materials: [{ assetId: 1, page: 2 }] },
-        { id: 'demo', name: '시연', seconds: 60, summary: '설치\n실행', materials: [{ assetId: 2, page: null }, { assetId: 9, page: 1 }] },
+        {
+          id: 'demo',
+          name: '시연',
+          seconds: 60,
+          summary: '설치\n실행',
+          materials: [
+            { assetId: 2, page: null },
+            { assetId: 9, page: 1 },
+          ],
+        },
       ],
     };
     expect(stageMarkdown('PLAN', 1, plan, assets)).toBe(
@@ -67,7 +76,18 @@ describe('단계 문서', () => {
 
   test('장면: 장면 표(종류 이름, 자료 출처)', () => {
     const scenes: ScenesData = {
-      scenes: [{ no: 1, seconds: 5, visual: '로고', narration: '안녕', sources: [{ assetId: 2, page: 3 }], shot: 'GRAPHIC', note: '', sectionId: 'intro' }],
+      scenes: [
+        {
+          no: 1,
+          seconds: 5,
+          visual: '로고',
+          narration: '안녕',
+          sources: [{ assetId: 2, page: 3 }],
+          shot: 'GRAPHIC',
+          note: '',
+          sectionId: 'intro',
+        },
+      ],
       totalSec: 5,
     };
     const md = stageMarkdown('SCENES', 1, scenes, assets);

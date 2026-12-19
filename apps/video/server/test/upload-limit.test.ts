@@ -1,6 +1,5 @@
+import { listen, type Listener } from '@forgestead/agent-core/http/listen.ts';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-
-import { type Listener, listen } from '@forgestead/agent-core/http/listen.ts';
 
 import { MATERIAL_MAX_BYTES, REQUEST_BODY_MAX_BYTES } from '../src/upload/check.ts';
 

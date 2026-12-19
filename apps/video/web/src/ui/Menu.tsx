@@ -17,7 +17,12 @@ export interface MenuItem {
  * 키보드: 단추에서 Enter, Space, 아래 화살표로 열면 첫 항목에 초점이 가고, 항목 사이는 위아래 화살표와 Home, End 로
  * 옮긴다. 항목은 Enter 와 Space 로 고른다.
  */
-export function Menu(props: { readonly label: ReactNode; readonly title?: string; readonly className?: string; readonly items: readonly MenuItem[] }) {
+export function Menu(props: {
+  readonly label: ReactNode;
+  readonly title?: string;
+  readonly className?: string;
+  readonly items: readonly MenuItem[];
+}) {
   const [open, setOpen] = useState(false);
   // 단추가 화면 왼쪽에 붙어 있으면(좁은 화면에서 줄이 바뀐 때) 왼쪽에 맞춰 편다
   const [side, setSide] = useState<'left' | 'right'>('right');
@@ -27,13 +32,17 @@ export function Menu(props: { readonly label: ReactNode; readonly title?: string
   const id = useId();
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      return;
+    }
     if (focusFirst.current) {
       focusFirst.current = false;
       items()[0]?.focus();
     }
     const onDown = (e: PointerEvent) => {
-      if (root.current !== null && !root.current.contains(e.target as Node)) setOpen(false);
+      if (root.current !== null && !root.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
     };
     window.addEventListener('pointerdown', onDown);
     return () => window.removeEventListener('pointerdown', onDown);
@@ -48,7 +57,9 @@ export function Menu(props: { readonly label: ReactNode; readonly title?: string
   };
   const close = (refocus: boolean) => {
     setOpen(false);
-    if (refocus) button.current?.focus();
+    if (refocus) {
+      button.current?.focus();
+    }
   };
   const onKey = (e: KeyboardEvent<HTMLSpanElement>) => {
     if (!open) {
@@ -103,7 +114,14 @@ export function Menu(props: { readonly label: ReactNode; readonly title?: string
         <div className={`menu-pop ${side}`} id={id} role="menu">
           {props.items.map((item) =>
             item.href !== undefined ? (
-              <a key={item.key} role="menuitem" className="menu-item" href={item.href} download={item.download === true ? '' : undefined} onClick={() => close(true)}>
+              <a
+                key={item.key}
+                role="menuitem"
+                className="menu-item"
+                href={item.href}
+                download={item.download === true ? '' : undefined}
+                onClick={() => close(true)}
+              >
                 {item.label}
                 {item.hint !== undefined && <span className="hint">{item.hint}</span>}
               </a>

@@ -7,12 +7,12 @@ import { z } from 'zod';
 import type { ProjectSettings } from '../api/stage-data.ts';
 import type { ProjectDetail, UploadResult } from '../api/types.ts';
 import { rejectionText } from '../api/upload-text.ts';
-import type { AssetRow } from '../db/schema.ts';
 import type { Services } from '../boot/services.ts';
+import type { AssetRow } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
 import { PROJECT_FOLDERS, type ProjectPatch } from '../project/project-service.ts';
 import { planBlocked } from '../stage/stage-view.ts';
-import { BRIEF_MAX_BYTES, EMPTY_FILE, MATERIAL_MAX_BYTES, MULTIPART_MARGIN_BYTES, megabytes } from '../upload/check.ts';
+import { BRIEF_MAX_BYTES, EMPTY_FILE, MATERIAL_MAX_BYTES, megabytes, MULTIPART_MARGIN_BYTES } from '../upload/check.ts';
 import { checkContentLength, jsonBody } from './respond.ts';
 
 // 분류 이름과 길이의 범위는 서비스가 본다(이유를 한국어로 돌려준다). 여기서는 모양만 본다
@@ -143,7 +143,9 @@ async function upload(req: Request, add: (name: string, bytes: Uint8Array) => As
     throw new InputError('올린 파일을 읽지 못했습니다(multipart 본문이 아닙니다).');
   }
   // Bun 의 FormData 타입이 DOM·undici 두 정의 사이에서 갈려, 쓰는 것(이름·바이트)만 좁혀 본다
-  const files = (form.getAll('file') as unknown[]).filter((v): v is UploadedFile => typeof v === 'object' && v !== null && 'arrayBuffer' in v);
+  const files = (form.getAll('file') as unknown[]).filter(
+    (v): v is UploadedFile => typeof v === 'object' && v !== null && 'arrayBuffer' in v,
+  );
   if (files.length === 0) {
     throw new InputError('올릴 파일이 없습니다.');
   }

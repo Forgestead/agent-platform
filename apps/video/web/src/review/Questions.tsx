@@ -8,7 +8,9 @@ import { toast, toastError } from '../ui/toast.tsx';
 
 /** 「확인할 것」: Claude 가 남긴 질문과 묻는 이유, 답 칸. 답은 다음 실행(피드백·다시 만들기)의 시스템 프롬프트에 실린다. */
 export function Questions({ projectId, questions }: { readonly projectId: number; readonly questions: readonly QuestionView[] }) {
-  if (questions.length === 0) return null;
+  if (questions.length === 0) {
+    return null;
+  }
   const open = questions.filter((q) => q.status === 'OPEN').length;
   return (
     <section className="card">
@@ -16,8 +18,7 @@ export function Questions({ projectId, questions }: { readonly projectId: number
         <span className="ic">
           <Question />
         </span>
-        확인할 것
-        {open > 0 && <span className="badge wait">답 대기 {open}</span>}
+        확인할 것{open > 0 && <span className="badge wait">답 대기 {open}</span>}
         <span className="sp" />
         <span className="hint" style={{ fontWeight: 400 }}>
           답은 다음 판을 만들 때 Claude 에게 함께 갑니다.

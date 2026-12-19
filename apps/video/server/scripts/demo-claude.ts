@@ -104,9 +104,15 @@ export function demoResponder(services: () => Services) {
       const total = targetSec ?? BASE_SEC;
       if (!revise && s.stages.questions(projectId).length === 0) {
         if (targetSec === null) {
-          await tools.call('mcp__video__ask_question', { question: '영상 길이는 3분이 맞나요?', why: '설명에는 3분, 자료의 발표 시간은 5분이라 구성 길이가 달라집니다.' });
+          await tools.call('mcp__video__ask_question', {
+            question: '영상 길이는 3분이 맞나요?',
+            why: '설명에는 3분, 자료의 발표 시간은 5분이라 구성 길이가 달라집니다.',
+          });
         }
-        await tools.call('mcp__video__ask_question', { question: '채널 이름을 도입 인사에 넣을까요?', why: '도입 5초의 첫 문장이 달라집니다.' });
+        await tools.call('mcp__video__ask_question', {
+          question: '채널 이름을 도입 인사에 넣을까요?',
+          why: '도입 5초의 첫 문장이 달라집니다.',
+        });
       }
       const look = LOOKS[category ?? 'NONE'];
       const length = formatSeconds(total);
@@ -119,10 +125,34 @@ export function demoResponder(services: () => Services) {
         tone: look.tone,
         keyMessages: ['설치는 명령 한 줄', '기존 도구보다 3배 빠르다', revise ? '팀 요금제는 마지막에 짧게' : '팀이 함께 쓰기 쉽다'],
         sections: [
-          { id: 'intro', name: look.names[0], seconds: seconds[0]!, summary: '오늘 보여 줄 것과 결과 화면을 먼저 보여 준다.', materials: ref(0, 1) },
-          { id: 'problem', name: look.names[1], seconds: seconds[1]!, summary: '느린 빌드로 기다리는 시간을 숫자로 보여 준다.', materials: ref(0, 2) },
-          { id: 'install', name: look.names[2], seconds: seconds[2]!, summary: '명령 한 줄 설치와 첫 실행을 화면 녹화로.', materials: ref(1, 3) },
-          { id: 'demo', name: look.names[3], seconds: seconds[3]!, summary: '실제 프로젝트에서 속도 차이를 나란히 비교한다.', materials: [...ref(0, 2), ...ref(1, 1)] },
+          {
+            id: 'intro',
+            name: look.names[0],
+            seconds: seconds[0]!,
+            summary: '오늘 보여 줄 것과 결과 화면을 먼저 보여 준다.',
+            materials: ref(0, 1),
+          },
+          {
+            id: 'problem',
+            name: look.names[1],
+            seconds: seconds[1]!,
+            summary: '느린 빌드로 기다리는 시간을 숫자로 보여 준다.',
+            materials: ref(0, 2),
+          },
+          {
+            id: 'install',
+            name: look.names[2],
+            seconds: seconds[2]!,
+            summary: '명령 한 줄 설치와 첫 실행을 화면 녹화로.',
+            materials: ref(1, 3),
+          },
+          {
+            id: 'demo',
+            name: look.names[3],
+            seconds: seconds[3]!,
+            summary: '실제 프로젝트에서 속도 차이를 나란히 비교한다.',
+            materials: [...ref(0, 2), ...ref(1, 1)],
+          },
           { id: 'outro', name: look.names[4], seconds: seconds[4]!, summary: '핵심 세 가지를 다시 말하고 구독을 권한다.', materials: [] },
         ],
       } satisfies PlanData;
@@ -141,8 +171,8 @@ export function demoResponder(services: () => Services) {
           i === 0
             ? '안녕하세요. 오늘은 새로 나온 빌드 도구를 설치하고 첫 결과를 보기까지 딱 3분 안에 끝내 보겠습니다. 먼저 완성된 결과 화면부터 보여 드릴게요. 이렇게 빨라집니다. 끝까지 보시면 팀에서 쓰는 방법도 알려 드립니다.'
             : i === 2 && !revise
-            ? '이제 설치해 보겠습니다. 터미널을 열고 명령 한 줄을 붙여 넣으면 필요한 것을 모두 내려받고 설정까지 마칩니다. 설치가 끝나면 버전을 확인하고, 예제 프로젝트를 만들어 바로 실행해 봅니다. 처음 실행할 때 나오는 안내 문구도 함께 읽어 보겠습니다. 어떤 설정을 바꿀 수 있는지, 어디에 파일이 생기는지, 그리고 문제가 생겼을 때 어디를 보면 되는지까지 차근차근 짚어 보겠습니다. 여기까지 따라오셨다면 이미 준비는 끝났습니다. 이제 실제 프로젝트에서 얼마나 빨라지는지 보겠습니다.'
-            : `${p.summary} 이 부분은 화면과 함께 천천히 설명합니다.`,
+              ? '이제 설치해 보겠습니다. 터미널을 열고 명령 한 줄을 붙여 넣으면 필요한 것을 모두 내려받고 설정까지 마칩니다. 설치가 끝나면 버전을 확인하고, 예제 프로젝트를 만들어 바로 실행해 봅니다. 처음 실행할 때 나오는 안내 문구도 함께 읽어 보겠습니다. 어떤 설정을 바꿀 수 있는지, 어디에 파일이 생기는지, 그리고 문제가 생겼을 때 어디를 보면 되는지까지 차근차근 짚어 보겠습니다. 여기까지 따라오셨다면 이미 준비는 끝났습니다. 이제 실제 프로젝트에서 얼마나 빨라지는지 보겠습니다.'
+              : `${p.summary} 이 부분은 화면과 함께 천천히 설명합니다.`,
         onScreenText: i === 0 ? '설치부터 첫 실행까지 3분' : i === 1 ? '빌드 대기 12분 -> 4분' : '',
       }));
       await tools.call('mcp__video__save_script', { sections });

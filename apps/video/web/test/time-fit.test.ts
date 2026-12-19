@@ -1,6 +1,5 @@
-import { describe, expect, test } from 'bun:test';
-
 import type { Scene, ScenesData, ScriptData, ScriptSection } from '@api/stage-data.ts';
+import { describe, expect, test } from 'bun:test';
 
 import { scenesFit, silentSeconds, slackSeconds } from '../src/lib/time-fit.ts';
 
