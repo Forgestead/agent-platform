@@ -6,7 +6,10 @@ import { strFromU8, unzipSync } from 'fflate';
  * `<파일>.pptx.md` 로 함께 둔다.
  *
  * - zip 은 `fflate` 의 `unzipSync` 로 푼다. 필요한 항목(슬라이드, 슬라이드 rels, 노트)만 푼다.
- * - 슬라이드 순서는 파일 이름의 숫자 순이다(`slide10` 이 `slide2` 뒤). 마크다운의 슬라이드 번호는 그 차례(1부터)다.
+ * - 슬라이드 순서는 발표 순서다: `ppt/presentation.xml` 의 `<p:sldIdLst>` 차례를 `ppt/_rels/presentation.xml.rels` 로
+ *   파일에 잇는다. PowerPoint 에서 슬라이드를 옮기면 파일 이름은 그대로이고 이 목록만 바뀐다. 목록이 없거나 하나도 잇지
+ *   못하면 파일 이름의 숫자 순(`slide10` 이 `slide2` 뒤)이고, 목록에 없는 슬라이드는 숫자 순으로 뒤에 붙인다(글을 잃지
+ *   않게). 마크다운의 슬라이드 번호는 그 차례(1부터)다.
  * - 발표자 노트는 슬라이드 rels 의 notesSlide 관계로 짝짓는다(없으면 같은 번호). 노트의 본문 자리 글만 뽑는다
  *   (그림 자리와 쪽 번호 자리는 뺀다).
  * - 깨진 zip, 슬라이드 없는 zip, 너무 큰 항목은 거부한다(`InputError`).
@@ -33,19 +36,24 @@ export interface PptxText {
 const SLIDE = /^ppt\/slides\/slide(\d+)\.xml$/;
 const SLIDE_RELS = /^ppt\/slides\/_rels\/slide(\d+)\.xml\.rels$/;
 const NOTES = /^ppt\/notesSlides\/notesSlide(\d+)\.xml$/;
+const PRESENTATION = 'ppt/presentation.xml';
+const PRESENTATION_RELS = 'ppt/_rels/presentation.xml.rels';
+const SLIDE_FILE = /^slide(\d+)\.xml$/;
 
 const BROKEN = 'PPTX 파일을 열 수 없습니다(깨진 파일이거나 PPTX 가 아닙니다). PowerPoint 에서 다시 저장해 올려 주세요.';
 
 export function extractPptx(bytes: Uint8Array): PptxText {
   const files = unzip(bytes);
-  const slideNumbers = Object.keys(files)
+  const byNumber = Object.keys(files)
     .map((name) => SLIDE.exec(name)?.[1])
     .filter((n): n is string => n !== undefined)
     .map(Number)
     .sort((a, b) => a - b);
-  if (slideNumbers.length === 0) {
+  if (byNumber.length === 0) {
     throw new InputError('PPTX 에 슬라이드가 없습니다(ppt/slides/ 의 slide 파일이 없음).');
   }
+  const listed = presentationOrder(files).filter((no) => byNumber.includes(no));
+  const slideNumbers = [...listed, ...byNumber.filter((no) => !listed.includes(no))];
   return {
     slides: slideNumbers.map((no) => {
       const notesXml = files[notesPath(files, no)];
@@ -83,7 +91,13 @@ function unzip(bytes: Uint8Array): Record<string, Uint8Array> {
   try {
     files = unzipSync(bytes, {
       filter: (file) => {
-        if (!SLIDE.test(file.name) && !SLIDE_RELS.test(file.name) && !NOTES.test(file.name)) {
+        const wanted =
+          SLIDE.test(file.name) ||
+          SLIDE_RELS.test(file.name) ||
+          NOTES.test(file.name) ||
+          file.name === PRESENTATION ||
+          file.name === PRESENTATION_RELS;
+        if (!wanted) {
           return false;
         }
         total += file.originalSize;
@@ -173,6 +187,31 @@ function attr(tag: string, name: string): string | null {
     i = tag.indexOf(key, i + key.length);
   }
   return null;
+}
+
+/**
+ * 발표 순서의 슬라이드 파일 번호. `<p:sldId r:id>` 를 presentation rels 의 slide 관계로 파일(`slides/slide<N>.xml`)에
+ * 잇는다. 잇지 못한 것과 겹치는 번호는 뺀다. 목록이 없으면 빈 배열.
+ */
+function presentationOrder(files: Record<string, Uint8Array>): number[] {
+  const targets = new Map<string, number>();
+  for (const { open } of elements(text(files[PRESENTATION_RELS]), 'Relationship')) {
+    const id = attr(open, 'Id');
+    const type = attr(open, 'Type');
+    const target = attr(open, 'Target');
+    const no = SLIDE_FILE.exec(target?.split('/').pop() ?? '')?.[1];
+    if (id !== null && type?.endsWith('/slide') && no !== undefined) {
+      targets.set(id, Number(no));
+    }
+  }
+  const out: number[] = [];
+  for (const { open } of elements(text(files[PRESENTATION]), 'p:sldId')) {
+    const no = targets.get(attr(open, 'r:id') ?? '');
+    if (no !== undefined && !out.includes(no)) {
+      out.push(no);
+    }
+  }
+  return out;
 }
 
 /** 슬라이드 rels 의 notesSlide 관계가 가리키는 노트 항목(없으면 같은 번호). */

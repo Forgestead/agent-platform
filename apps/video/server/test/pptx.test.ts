@@ -18,7 +18,32 @@ describe('PPTX 글 뽑기', () => {
     ]);
   });
 
-  test('슬라이드 순서는 파일 이름의 숫자 순이다(slide10 이 slide2 뒤)', () => {
+  test('슬라이드 순서는 presentation.xml 의 발표 순서다(옮긴 슬라이드는 파일 번호와 다르다)', () => {
+    // slide3 을 맨 앞으로 옮긴 파일: 파일 이름은 그대로, sldIdLst 만 3, 1, 2
+    const pptx = buildPptx([{ paragraphs: [['하나']] }, { paragraphs: [['둘']] }, { paragraphs: [['셋']] }], { order: [3, 1, 2] });
+    const slides = extractPptx(pptx).slides;
+    expect(slides.map((s) => s.no)).toEqual([3, 1, 2]);
+    expect(slides.map((s) => s.texts[0])).toEqual(['셋', '하나', '둘']);
+    expect(pptxMarkdown('d.pptx', extractPptx(pptx))).toContain('## 슬라이드 1\n\n- 셋');
+  });
+
+  test('발표 목록에 없는 슬라이드는 숫자 순으로 뒤에 붙인다(글을 잃지 않는다)', () => {
+    const pptx = buildPptx(
+      [{ paragraphs: [['하나']] }, { paragraphs: [['둘']] }, { paragraphs: [['셋']] }, { paragraphs: [['열']] }],
+      { numbers: [1, 2, 3, 10], order: [2, 1, 99] },
+    );
+    expect(extractPptx(pptx).slides.map((s) => s.no)).toEqual([2, 1, 3, 10]);
+  });
+
+  test('발표 목록이 있어도 rels 가 없으면 숫자 순이다', () => {
+    const pptx = buildPptx([{ paragraphs: [['하나']] }, { paragraphs: [['둘']] }], {
+      order: [2, 1],
+      extra: { 'ppt/_rels/presentation.xml.rels': strToU8('<Relationships/>') },
+    });
+    expect(extractPptx(pptx).slides.map((s) => s.no)).toEqual([1, 2]);
+  });
+
+  test('발표 목록이 없으면 파일 이름의 숫자 순이다(slide10 이 slide2 뒤)', () => {
     const pptx = buildPptx(
       [{ paragraphs: [['열']] }, { paragraphs: [['하나']] }, { paragraphs: [['둘']] }],
       { numbers: [10, 1, 2] },

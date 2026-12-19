@@ -66,6 +66,11 @@ export interface PptxOptions {
   readonly numbers?: readonly number[];
   /** 노트 파일 번호(기본은 슬라이드 번호와 같다). rels 로 짝짓는지 시험할 때 다르게 준다. */
   readonly noteNumbers?: readonly number[];
+  /**
+   * 발표 순서(슬라이드 파일 번호). 주면 `presentation.xml` 의 `<p:sldIdLst>` 와 presentation rels 를 쓴다.
+   * PowerPoint 에서 슬라이드를 옮긴 파일처럼 파일 번호와 다른 순서를 줄 수 있다. 없으면 목록 없이 둔다.
+   */
+  readonly order?: readonly number[];
   /** 더할 항목(깨진 구조 시험). */
   readonly extra?: Zippable;
 }
@@ -99,6 +104,26 @@ export function buildPptx(slides: readonly SlideSpec[], options: PptxOptions = {
     ),
     'ppt/presentation.xml': strToU8(`<?xml version="1.0" encoding="UTF-8"?><p:presentation ${P_NS} ${R_NS}/>`),
   };
+  if (options.order !== undefined) {
+    // rId 는 파일 번호와 일부러 다르게 매긴다(PowerPoint 도 옮긴 뒤 둘이 어긋난다)
+    const ids = options.order.map((n, i) => `<p:sldId id="${256 + i}" r:id="rId${100 + n}"/>`).join('');
+    files['ppt/presentation.xml'] = strToU8(
+      `<?xml version="1.0" encoding="UTF-8"?><p:presentation ${P_NS} ${R_NS}>` +
+        '<p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>' +
+        `<p:sldIdLst>${ids}</p:sldIdLst></p:presentation>`,
+    );
+    const rels = options.order
+      .map(
+        (n) =>
+          `<Relationship Id="rId${100 + n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide${n}.xml"/>`,
+      )
+      .join('');
+    files['ppt/_rels/presentation.xml.rels'] = strToU8(
+      '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/>' +
+        `${rels}</Relationships>`,
+    );
+  }
   slides.forEach((slide, i) => {
     const n = numbers[i]!;
     const body = slide.paragraphs.map(paragraph).join('');
