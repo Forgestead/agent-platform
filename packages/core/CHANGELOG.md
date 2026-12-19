@@ -2,6 +2,82 @@
 
 0.x 동안은 minor 가 호환을 깰 수 있습니다. 깨는 버전에는 「올릴 때 고칠 것」을 적습니다.
 
+## 0.2.0 (2026-12-19)
+
+제품들이 기다리던 core 항목을 묶은 판입니다. 내보내는 이름을 옮기거나 지우지 않았고 기본 동작도 그대로입니다. 다만 작업 줄에
+표가 하나 더해져 작업 줄을 쓰는 제품(research, video)은 마이그레이션을 만들어야 합니다. 아래 「올릴 때 고칠 것」을 봅니다.
+
+### 1. `listen` 에 요청 본문 상한 옵션
+
+`listen(port, initial?, options?)` 의 셋째 인자 `{ maxRequestBodySize }` 로 Bun 의 요청 본문 상한을 바꿉니다. 주지 않으면
+지금처럼 Bun 기본값(128MB)입니다. 넘는 요청은 처리기에 오지 않고 413 이고, 양의 정수가 아니면 포트를 잡기 전에 `RangeError` 입니다.
+`ListenOptions` 타입을 새로 내보냅니다. video 의 자료 200MB(설계 6.4)가 이것을 씁니다.
+
+### 2. 아주 긴 Bash 명령의 도구 상세가 지나치게 줄던 것
+
+따옴표가 많은 17,000자 명령이 상세에 1,648자만 남았고, 20,000자 명령은 미리보기로 넘어가 명령이 빠졌습니다(agent-core PR #1 3차
+검수의 보류 1건). 넘친 길이(이스케이프한 JSON 글자 수)를 원래 글자 수에서 빼던 탓입니다. 남길 길이를 이분 탐색으로 정해
+상한(18,000자)을 거의 다 씁니다. 상한과 「온전한 JSON」 계약은 그대로입니다(`test/tool-detail.test.ts`).
+
+### 3. 사용량 한도 멈춤을 재시작 뒤에도 유지
+
+`JobQueue` 의 멈춤이 메모리에만 있어, 서버를 다시 띄우면 풀리고 리셋 전의 다음 작업이 한도에 한 번 더 걸려 FAILED 됐습니다.
+이제 멈춤을 새 표 `job_queue_pause`(행 하나)에 남깁니다.
+
+- `pause` 가 쓰고, `resume`(손으로, 리셋 시각에)이 지웁니다.
+- `start()` 가 리셋 전이면 되살리고(`queue` 메시지도 냅니다) 지났으면 지웁니다. `start()` 전에 건 `pause` 가 있으면 그것을 둡니다.
+- 남기거나 읽거나 지우지 못해도(표가 없음, DB 잠김) 로그만 남기고 메모리의 멈춤으로 돕니다. 마이그레이션 전에도 줄은 돕니다.
+- 새로 내보내는 것: `jobs/schema.ts` 의 `jobQueuePause`, `JobStore` 의 `savePause`, `loadPause`, `clearPause`.
+
+### 4. `coreSourceDir()`
+
+`platform/running-build.ts` 의 `coreSourceDir()` 가 core 의 소스 폴더(`src`, 링크를 푼 실제 경로)를 돌려줍니다. 소스로 돌 때
+core 판만 바뀐 것도 「재시작 필요」로 잡으려면 `thisProgram([제품 src, coreSourceDir()])` 로 넘깁니다. dev 의
+`maintain/program.ts` 에 있던 모듈 해석 찾기를 옮겼습니다.
+
+### 5. 제품 기동 공통 코드
+
+세 제품의 `main.ts`, `boot/`, `http/respond.ts` 에 복사돼 있던 코드를 옮겼습니다. 동작은 dev 의 것과 같습니다.
+
+- `boot/startup.ts`: `fatal`, `exitOnUnhandled`(처리되지 않은 예외와 거부를 로그에 남기고 1 로 끝냄), `listenOrExit`(이미 쓰는
+  포트면 안내를 남기고 1 로 끝냄, `inUseHint`, `maxRequestBodySize`), `openOrExit`. 끝내는 함수는 시험이 바꿉니다(`Exit`).
+- `boot/shutdown.ts`: dev 의 `makeShutdown`, `SHUTDOWN_DEADLINE_MS`, `ShutdownStep`. 단계 하나가 실패해도 다음 단계를 돌리고,
+  15초 안에 끝나지 않아도 요청한 코드로 끝냅니다. 여러 번 불려도 한 번만 돕니다.
+- `boot/env-file.ts`: `ENV_FILE`, `ensureEnvFile(home, template, fileName?)`(없으면 틀로 만들고 600, 실패해도 던지지 않음).
+- `http/respond.ts`: `errorResponse(err, method, path, { classify?, serverErrorText? })`(400 `InputError`, `ParamError`, 404
+  `NotFoundError`, 409 `ConflictError`, 413 `PayloadTooLargeError`, 그 밖 500 고정 글과 로그), `errorBody`, `checkContentLength`,
+  `SERVER_ERROR_TEXT`. 제품 오류는 `classify` 가 먼저 고릅니다(video 의 단계 전이 오류는 `InputError` 를 물려받고 409 입니다).
+  500 이상을 고르면 글을 숨깁니다.
+- `api/errors.ts`: 오류 응답 본문 타입 `ErrorBody`(`{ ok: false, result }`). 아무것도 가져오지 않습니다.
+
+### 6. 비밀 경로 항목(정리만)
+
+개발 보드의 「HOME_SECRET_PATHS 에 git XDG 자격 증명, 셸 읽기 좁히기, pip 함정 기록」 중 git XDG 자격 증명은 0.1.3 에서 했고,
+pip 함정(`--use-deprecated=legacy-certs`)은 이미 `.claude/rules/claude-runner.md` 「샌드박스」에 있습니다. 셸 읽기 좁히기
+(`denyRead ~/` + `allowRead`)를 core 로 올리는 것은 셸을 쓰는 제품이 research 하나뿐이라 이번에 하지 않았습니다. 둘째 제품이
+생길 때 research `jobs/shell-reads.ts` 를 옮깁니다. 코드 변경은 없습니다.
+
+### 올릴 때 고칠 것
+
+모든 제품
+
+- `package.json` 의 태그를 `#v0.2.0` 으로 바꾸고 `bun install` 로 잠금 파일을 새로 만듭니다.
+- (선택) 진입점의 `fatal`, `listenOrExit`, `openOrExit`, 끄기, `.env` 틀을 `boot/*` 로 바꿉니다. 안 바꿔도 돕니다.
+
+research, video(작업 줄)
+
+- `db/schema.ts` 의 다시 내보내기에 `jobQueuePause` 를 더하고 `bun run db:generate job_queue_pause` 로 마이그레이션을 만듭니다.
+  안 만들어도 줄은 돌지만, 멈춤을 남기지 못한다는 경고가 로그에 남고 재시작으로 멈춤이 풀립니다.
+- 표 목록을 박아 둔 시험(`test/db.test.ts`)에 `job_queue_pause` 를 더합니다.
+
+video
+
+- `REQUEST_BODY_MAX_BYTES` 를 `listenOrExit` 의 `maxRequestBodySize` 로 넘기면 자료 상한을 설계값 200MB 로 올릴 수 있습니다.
+
+dev
+
+- `boot/shutdown.ts` 와 그 시험은 core 로 옮겼으니 지웁니다. `maintain/program.ts` 의 `coreSourceDir` 는 core 것을 씁니다.
+
 ## 0.1.3 (2026-12-15)
 
 내보내는 이름을 옮기거나 지우지 않았고, 제품이 부르는 `announcePlatform`, `peerRoutes`, `peerOptionsFromEnv`,

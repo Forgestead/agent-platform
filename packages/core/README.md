@@ -49,21 +49,26 @@ import { cleanEnv, registerSecretKeys } from '@forgestead/agent-core/platform/ch
 | `claude/tool-detail.ts` | 도구 상세 JSON(18,000자 이하로 줄여도 온전한 JSON, Bash 명령은 상한 안이면 전체) |
 | `claude/session-env.ts` | 세션 환경 값(Gradle 데몬 끄기, Bash 도구 상한, 팀 기능 끄기) |
 | `claude/locator.ts`, `claude/probe.ts` | Claude Code 찾기, 버전 확인 |
-| `jobs/schema.ts` | `job`, `job_event` 테이블(제품 스키마가 다시 내보냄) |
+| `jobs/schema.ts` | `job`, `job_event`, `job_queue_pause` 테이블(제품 스키마가 다시 내보냄) |
 | `jobs/store.ts`, `jobs/events.ts`, `jobs/queue.ts` | 작업 저장, 구독, 동시 1 작업 줄 |
 | `testing/fake-claude.ts`, `testing/messages.ts` | 가짜 SDK, 가짜 실행기, 스트림 메시지 만들기 |
 | `platform/*` | 자식 환경(`cleanEnv`), 자격 차단, 프로세스 트리, OS 차이, 같은 경로, 타이머, 주기 작업 등 |
-| `platform/running-build.ts` | 띄운 뒤 프로그램이 바뀌었는지(`thisProgram(소스 폴더 또는 폴더 목록)`). 실행 파일이면 파일, 소스면 폴더들의 가장 늦은 고친 시각 |
+| `platform/running-build.ts` | 띄운 뒤 프로그램이 바뀌었는지(`thisProgram(소스 폴더 또는 폴더 목록)`). 실행 파일이면 파일, 소스면 폴더들의 가장 늦은 고친 시각. core 의 소스 폴더 `coreSourceDir()` |
 | `platform/peers.ts` | 떠 있는 플랫폼 찾기: 알리기 `announcePlatform`, 상태 `listPlatforms`, 자기 소개 `platformIdentity`, `selfIdentity`(증명 포함), 옵션 `peerOptionsFromEnv` |
 | `platform/peer-file.ts` | 알림 파일: 읽기 `readAnnouncement`, 주소 검사 `peerUrl`, 폴더 확인 `runDirUsable`, `pidAlive`, 임시 파일로 쓰기 `writeFileAtomic` |
 | `platform/peer-proof.ts` | 확인 호출의 증명: `newNonce`, `isNonce`, `proofOf`(HMAC-SHA256), `proofMatches`(시간 상수 비교) |
 | `platform/loopback-http.ts` | `loopbackGet(port, path, signal)`: 127.0.0.1 의 포트에 보내는 작은 GET(프록시 환경변수를 타지 않는다) |
 | `log.ts`, `config/env.ts` | 로그(파일 돌려 쓰기), `.env` 읽기 |
 | `db/database.ts`, `db/migrate.ts` | SQLite 열기(문장 관리), 마이그레이션 적용, 사본 |
-| `http/*` | `listen`, 접근 보호, 요청 값, SSE, 정적 파일, 실행 파일에 넣은 화면 |
+| `http/*` | `listen`(요청 본문 상한 선택), 접근 보호, 요청 값, SSE, 정적 파일, 실행 파일에 넣은 화면 |
+| `http/respond.ts` | 오류 → 응답 `errorResponse`(400, 404, 409, 413, 500), `NotFoundError`, `ConflictError`, `PayloadTooLargeError`, `errorBody`, `checkContentLength` |
+| `boot/startup.ts` | 진입점 부품: `fatal`, `exitOnUnhandled`, `listenOrExit`, `openOrExit` |
+| `boot/shutdown.ts` | `makeShutdown(steps, exit)`: 끄는 단계를 돌린 뒤 반드시 요청한 코드로 끝낸다(15초 상한) |
+| `boot/env-file.ts` | `ensureEnvFile(home, template)`: 첫 기동의 `.env` 틀(600) |
 | `http/peer-routes.ts` | `peerRoutes(app, { self, opts })`: `GET /api/platforms`, `GET /api/platforms/self` 를 Hono 앱에 단다 |
 | `usage/limit-text.ts` | 한도 안내 문구 판별과 리셋 시각 읽기 |
 | `api/platform.ts` | 연동 상태 타입 |
+| `api/errors.ts` | 오류 응답 본문 타입 `ErrorBody`(`{ ok: false, result }`) |
 | `api/peers.ts` | 플랫폼 표 `PLATFORMS`, 화면과 함께 쓰는 타입 `PlatformStatus`, `PlatformsResponse`, `PlatformIdentity`. `api/` 는 같은 폴더 밖을 가져오지 않는다 |
 
 ## 쓰는 법
@@ -135,7 +140,7 @@ const run = await runClaude({
 
 ```ts
 // 제품의 db/schema.ts
-export { job, jobEvent } from '@forgestead/agent-core/jobs/schema.ts';
+export { job, jobEvent, jobQueuePause } from '@forgestead/agent-core/jobs/schema.ts';
 
 // 조립
 const store = new JobStore(database.db);
@@ -152,9 +157,8 @@ queue.submit('ANALYZE', 'p1', '논문 분석', { paperId: 7 });
 ```
 
 한도(`UsageLimitError`)에 걸리면 그 작업을 FAILED 로 닫고 리셋 시각까지 줄을 멈춥니다. `queue.resume()` 은 바로 다시 돌리고,
-`queue.pause(until, reason)` 은 같은 멈춤을 밖에서 겁니다(`start()` 전에 부르면 멈춘 채 시작합니다). 멈춤은 메모리에만
-있어 프로세스를 다시 띄우면 풀리고, 리셋 전의 다음 작업이 한도로 한 번 더 FAILED 됩니다. 막으려면 제품이 `queue` 메시지의
-`pausedUntil`, `pauseReason` 을 남겨 두고 기동 때 `start()` 전에 `pause` 를 부릅니다.
+`queue.pause(until, reason)` 은 같은 멈춤을 밖에서 겁니다(`start()` 전에 부르면 멈춘 채 시작합니다). 멈춤은
+`job_queue_pause` 표에 남아, 다시 띄운 프로세스의 `start()` 가 리셋 시각까지 멈춘 채로 시작합니다(0.2.0).
 
 SSE 라우트는 `sseResponse((channel) => events.subscribe((m) => channel.send(m.type, JSON.stringify(m))))` 처럼 씁니다.
 
@@ -239,6 +243,43 @@ const announced = announcePlatform(self, peers); // 요청을 받기 시작한 �
   제품의 시험과 e2e, 데모 인스턴스는 이것(또는 `enabled: false`, 임시 폴더)으로 띄웁니다.
 - 잘못된 `self`(표에 없는 id, 1~65535 밖의 포트)는 `peerRoutes`, `announcePlatform`, `listPlatforms` 가 던집니다.
   파일과 네트워크의 실패는 던지지 않습니다.
+
+### 제품 진입점
+
+세 제품의 `main.ts` 에 복사돼 있던 기동 코드입니다(0.2.0). 순서는 그대로 둡니다: 파일 로그 → `.env` 틀 → 설정 → 포트 → DB →
+서비스 → 요청 받기 → 알리기.
+
+```ts
+import { ENV_FILE, ensureEnvFile } from '@forgestead/agent-core/boot/env-file.ts';
+import { makeShutdown } from '@forgestead/agent-core/boot/shutdown.ts';
+import { exitOnUnhandled, listenOrExit, openOrExit } from '@forgestead/agent-core/boot/startup.ts';
+import TEMPLATE from './boot/env.template' with { type: 'text' };
+
+startFileLog(home, { file: LOG_FILE });
+exitOnUnhandled(); // 처리되지 않은 예외와 거부: 스택을 로그에 남기고 1 로 끝낸다
+ensureEnvFile(home, TEMPLATE);
+const config = loadConfig(process.env, readEnvFile(join(home, ENV_FILE)), home);
+const listener = listenOrExit(config.port, {
+  inUseHint: `실행 중인 ${APP_NAME} 를 끄거나 .env 의 ${ENV_KEYS.port} 를 바꾸세요.`,
+  maxRequestBodySize: 200 * 1024 * 1024, // 선택. 없으면 Bun 기본값(128MB)
+});
+const database = openOrExit(() => openAppDatabase(home));
+// ...
+const shutdown = makeShutdown(
+  [
+    { name: '플랫폼 알림', run: () => announced.close() },
+    { name: '작업 줄', run: () => services.stop() },
+    { name: '서버', run: () => listener.server.stop(true) },
+    { name: 'DB', run: () => database.close() },
+  ],
+  (code) => process.exit(code),
+);
+process.on('SIGINT', () => void shutdown(0));
+process.on('SIGTERM', () => void shutdown(0));
+```
+
+라우트의 오류는 `http/respond.ts` 의 오류를 던지고, 앱의 오류 처리기에서 `errorResponse(err, method, path, { classify })` 로
+바꿉니다. 제품만의 오류(예: 단계 전이 409)는 `classify` 가 상태를 고릅니다. 500 은 고정 글을 보내고 원문은 로그에만 남깁니다.
 
 ## 함께 고치기(`bun link`)
 

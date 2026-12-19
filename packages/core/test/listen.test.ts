@@ -42,6 +42,55 @@ describe('포트 잡기', () => {
     }
   });
 
+  test('요청 본문 상한을 주면 넘는 요청은 처리기에 오지 않고 413', async () => {
+    let seen = 0;
+    const listener = listen(
+      0,
+      async (req) => {
+        seen += 1;
+        return new Response(String((await req.arrayBuffer()).byteLength));
+      },
+      { maxRequestBodySize: 1024 },
+    );
+    try {
+      const url = `http://127.0.0.1:${listener.port}/up`;
+      const small = await fetch(url, { method: 'POST', body: new Uint8Array(1000) });
+      expect(await small.text()).toBe('1000');
+      const big = await fetch(url, { method: 'POST', body: new Uint8Array(4096) });
+      expect(big.status).toBe(413);
+      expect(seen).toBe(1);
+    } finally {
+      await listener.server.stop(true);
+    }
+  });
+
+  test('상한을 주지 않으면 지금 동작(Bun 기본값) 그대로 받는다', async () => {
+    const listener = listen(0, async (req) => new Response(String((await req.arrayBuffer()).byteLength)));
+    try {
+      const res = await fetch(`http://127.0.0.1:${listener.port}/`, { method: 'POST', body: new Uint8Array(4096) });
+      expect(await res.text()).toBe('4096');
+    } finally {
+      await listener.server.stop(true);
+    }
+  });
+
+  test('처리기를 나중에 붙여도 상한이 듣는다', async () => {
+    const listener = listen(0, undefined, { maxRequestBodySize: 1024 });
+    try {
+      listener.serve(async () => new Response('ok'));
+      const big = await fetch(`http://127.0.0.1:${listener.port}/`, { method: 'POST', body: new Uint8Array(4096) });
+      expect(big.status).toBe(413);
+    } finally {
+      await listener.server.stop(true);
+    }
+  });
+
+  test('상한이 양의 정수가 아니면 포트를 잡기 전에 RangeError', () => {
+    for (const bad of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => listen(0, undefined, { maxRequestBodySize: bad })).toThrow(RangeError);
+    }
+  });
+
   test('서버는 listen 으로만 띄운다(Bun.serve 를 직접 부르는 곳이 없다)', () => {
     const server = join(import.meta.dir, '..');
     const files = ['src', 'scripts'].flatMap((dir) =>

@@ -65,19 +65,33 @@ function shrunk(id: string, name: string, input: Record<string, unknown>, keep: 
   });
 }
 
-/** 지킬 칸을 남은 자리만큼 줄여 상한 안에 넣는다. 자리가 거의 없으면 null. */
+/**
+ * 지킬 칸을 남은 자리만큼 줄여 상한 안에 넣는다. 가장 짧게(`SMALLEST_KEEP`) 남겨도 넘으면 null.
+ *
+ * 남길 길이는 이분 탐색으로 정한다. 넘친 길이를 그대로 빼면 안 된다: 넘친 것은 이스케이프한 JSON 의 글자 수이고 남길
+ * 길이는 원래 글의 글자 수라, 따옴표가 많은 명령은 이스케이프로 두 배가 되어 필요한 것의 두 배를 덜어 냈다
+ * (17,000자 명령이 1,648자만 남았다). 횟수를 정해 두고 빼던 때는 20,000자 명령이 그 안에 들지 못해 미리보기로 넘어갔다.
+ * 남길 길이가 늘면 결과도 길어지므로(줄임 표시의 숫자 자릿수 차이뿐) 들어가는 가장 큰 길이를 찾는다. 많아야 15번쯤 직렬화한다.
+ */
 function fitWhole(id: string, name: string, input: Record<string, unknown>, whole: string, value: string): string | null {
-  const rest = shrunk(id, name, input, SMALLEST_KEEP, whole, '').length;
-  let keep = TOOL_DETAIL_MAX - rest - 100; // 줄임 표시 자리
-  // JSON 이스케이프(따옴표·줄바꿈 등)로 길어지면 넘친 만큼 더 줄여 다시 해 본다
-  for (let i = 0; i < 4 && keep >= SMALLEST_KEEP; i++) {
-    const out = shrunk(id, name, input, SMALLEST_KEEP, whole, cutString(value, keep));
-    if (out.length <= TOOL_DETAIL_MAX) {
-      return out;
-    }
-    keep -= out.length - TOOL_DETAIL_MAX + 100;
+  const attempt = (keep: number): string => shrunk(id, name, input, SMALLEST_KEEP, whole, cutString(value, keep));
+  let best = attempt(SMALLEST_KEEP);
+  if (best.length > TOOL_DETAIL_MAX) {
+    return null;
   }
-  return null;
+  let lo = SMALLEST_KEEP; // 들어가는 것을 안다
+  let hi = Math.min(value.length, TOOL_DETAIL_MAX); // 이보다 크면 들어갈 수 없다(이스케이프로 줄지는 않는다)
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    const out = attempt(mid);
+    if (out.length <= TOOL_DETAIL_MAX) {
+      lo = mid;
+      best = out;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return best;
 }
 
 /** 글의 앞과 끝을 `keep` 자만큼(절반씩) 남기고 가운데를 줄인다. 줄인 자리에 원래 길이를 적는다. */

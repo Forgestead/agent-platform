@@ -1,5 +1,7 @@
 import { readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+
+import { realPathOr } from './real-path.ts';
 
 /** 지금 도는 프로그램(다시 띄워야 반영되는 새 빌드가 있는지 볼 때 쓴다). */
 export interface RunningProgram {
@@ -28,7 +30,7 @@ export const SOURCE_EXTENSIONS: readonly string[] = ['.ts', '.sql', '.template',
  * `sourceDir` 은 소스 실행에서 볼 폴더로, 제품의 `server/src` 를 넘긴다(필수 — core 안의 기본값으로는 제품 소스의 변경을
  * 볼 수 없다). 예: `server/src/maintain/service.ts` 에서 부르면 `thisProgram(resolve(import.meta.dir, '..'))`.
  * 폴더를 여럿 주면 그중 가장 늦게 고친 시각을 본다. 소스로 돌 때 core 도 소스(`node_modules` 안의 `src`)로 읽으므로
- * core 판만 바뀐 것도 잡으려면 제품의 `src` 와 core 의 `src` 를 함께 넘긴다. 못 읽는 폴더는 건너뛴다.
+ * core 판만 바뀐 것도 잡으려면 제품의 `src` 와 core 의 `src`(`coreSourceDir()`)를 함께 넘긴다. 못 읽는 폴더는 건너뛴다.
  */
 export function thisProgram(sourceDir: string | readonly string[]): RunningProgram {
   const startedAt = Math.round(performance.timeOrigin);
@@ -50,6 +52,15 @@ export function thisProgram(sourceDir: string | readonly string[]): RunningProgr
     builtAt: built,
     changed: () => (built() ?? 0) > startedAt,
   };
+}
+
+/**
+ * 공통 코어의 소스 폴더(`src`, 이 파일의 한 단계 위). 링크를 푼 실제 경로다(`bun link` 로 core 저장소를 링크했으면 그 저장소의 `src`).
+ * 소스로 돌 때 core 판만 바뀐 것도 「재시작 필요」로 잡으려면 `thisProgram([제품 src, coreSourceDir()])` 로 넘긴다.
+ * 실행 파일 안에서는 가상 폴더라 읽히지 않지만, 그때 `thisProgram` 은 폴더를 보지 않는다.
+ */
+export function coreSourceDir(): string {
+  return realPathOr(resolve(import.meta.dir, '..'));
 }
 
 /** 폴더들 중 가장 늦게 고친 소스 파일의 시각. 하나도 못 읽으면 null. */

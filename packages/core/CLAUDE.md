@@ -29,6 +29,7 @@ bun run smoke                # 실제 Claude Code(haiku). 토큰을 쓴다
 | `src/jobs/` | 작업 줄(테이블, 저장, 구독, 큐) |
 | `src/testing/` | 제품 시험이 가져다 쓰는 가짜 SDK. 제품 코드가 쓰는 공개 모듈이다 |
 | `src/platform/`, `src/http/`, `src/db/`, `src/log.ts`, `src/config/` | dev-agent 에서 옮긴 부품 |
+| `src/boot/` | 제품 진입점이 함께 쓰는 기동 부품(`.env` 틀, 포트와 DB 열기, 끄기) |
 | `test/support/` | 이 저장소 시험만 쓰는 도구 |
 | `scripts/runner-smoke.ts` | 실제 Claude 확인 |
 

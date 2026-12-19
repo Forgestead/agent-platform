@@ -3,7 +3,8 @@ import { mkdirSync, mkdtempSync, renameSync, rmSync, utimesSync, writeFileSync }
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { fileId, isCompiled, newestMtime, SOURCE_EXTENSIONS, thisProgram } from '../src/platform/running-build.ts';
+import { realPath, sameFile } from '../src/platform/real-path.ts';
+import { coreSourceDir, fileId, isCompiled, newestMtime, SOURCE_EXTENSIONS, thisProgram } from '../src/platform/running-build.ts';
 
 const root = mkdtempSync(join(tmpdir(), 'agent-core-build-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -82,4 +83,13 @@ test('실행 파일이 바뀌었는지는 시각이 아니라 파일로 본다 �
   renameSync(join(root, 'app.new'), exe);
   expect(fileId(exe)).not.toBe(before);
   expect(fileId(join(root, 'nope'))).toBeNull();
+});
+
+test('core 의 소스 폴더는 이 저장소의 src 이고, thisProgram 에 제품 src 와 함께 넘길 수 있다', () => {
+  const dir = coreSourceDir();
+  expect(sameFile(dir, join(import.meta.dir, '..', 'src'))).toBe(true);
+  expect(dir).toBe(realPath(dir));
+  expect(newestMtime(dir, SOURCE_EXTENSIONS)).not.toBeNull();
+  const program = thisProgram([join(import.meta.dir, 'no-such-dir'), coreSourceDir()]);
+  expect(program.builtAt()).toBe(newestMtime(dir, SOURCE_EXTENSIONS));
 });
