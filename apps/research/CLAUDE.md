@@ -39,7 +39,7 @@ cd web && bun run typecheck && bun run test && bun run build
   - `.ts` 를 실행하는 명령은 모두 `bun --no-env-file` 로 돌린다. 앱이 `.env` 를 직접 읽고 OS 환경변수를 먼저 쓰는데,
     Bun 이 `.env` 를 자동으로 읽으면 그 순서가 깨진다. `package.json` 스크립트에는 이미 붙어 있다.
   - 경로 비교는 글자로 하지 않고 core `sameFile`, `realPath` 를 쓴다.
-- core 의 작업 기록 스키마(`job`, `job_event`)는 `server/src/db/schema.ts` 가 다시 내보낸다.
+- core 의 작업 기록 스키마(`job`, `job_event`, `job_queue_pause`)는 `server/src/db/schema.ts` 가 다시 내보낸다.
 
 ## 작업과 권한
 
