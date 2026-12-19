@@ -10,8 +10,8 @@ import type { ResearchDb } from '../db/open.ts';
 import { experiment, type ExperimentRow } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';
-import { relativeInside } from '../project/paths.ts';
 import { missingSandboxTools, SANDBOX_INSTALL_HINT } from '../jobs/sandbox-deps.ts';
+import { relativeInside } from '../project/paths.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import { writeInside } from '../project/safe-write.ts';
 import { experimentDir, experimentSlug, renderPlan } from './plan-md.ts';
@@ -110,12 +110,22 @@ export class ExperimentService {
     if (current !== null) {
       this.#transition(current, 'PLANNED');
     }
-    const no = current?.no ?? (this.#db.select({ n: max(experiment.no) }).from(experiment).where(eq(experiment.projectId, projectId)).get()?.n ?? 0) + 1;
+    const no =
+      current?.no ??
+      (this.#db
+        .select({ n: max(experiment.no) })
+        .from(experiment)
+        .where(eq(experiment.projectId, projectId))
+        .get()?.n ?? 0) + 1;
     const slug = current?.slug ?? experimentSlug(input.title);
     writeInside(root, `${experimentDir({ no, slug })}/plan.md`, renderPlan({ no, title: input.title, hypothesis: input.hypothesis, plan }));
     let row: ExperimentRow;
     if (current !== null) {
-      this.#db.update(experiment).set({ title: input.title, hypothesis: input.hypothesis, plan, jobId }).where(eq(experiment.id, current.id)).run();
+      this.#db
+        .update(experiment)
+        .set({ title: input.title, hypothesis: input.hypothesis, plan, jobId })
+        .where(eq(experiment.id, current.id))
+        .run();
       row = this.get(current.id);
     } else {
       row = this.#db
@@ -216,13 +226,17 @@ export class ExperimentService {
     const dir = experimentDir(row);
     const artifacts = input.artifacts.map((p) => artifactPath(root, dir, p));
     const status: ExperimentStatus = input.status === 'SUCCESS' ? 'DONE' : 'FAILED';
-    const out = this.#set(row, {
-      status,
-      metrics: input.metrics.map((m) => ({ name: m.name.trim(), value: m.value, unit: m.unit?.trim() || null })),
-      artifacts: [...new Set(artifacts)],
-      conclusion: input.conclusion.trim(),
-      finishedAt: new Date(),
-    }, jobId);
+    const out = this.#set(
+      row,
+      {
+        status,
+        metrics: input.metrics.map((m) => ({ name: m.name.trim(), value: m.value, unit: m.unit?.trim() || null })),
+        artifacts: [...new Set(artifacts)],
+        conclusion: input.conclusion.trim(),
+        finishedAt: new Date(),
+      },
+      jobId,
+    );
     return out;
   }
 

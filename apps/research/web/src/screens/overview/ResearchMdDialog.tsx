@@ -66,7 +66,15 @@ export function ResearchMdDialog({ project }: { readonly project: ProjectView })
   const dirty = editing && doc !== null && draft !== (doc.exists ? doc.text : TEMPLATE);
 
   const close = async () => {
-    if (dirty && !(await confirmAsk({ title: '고친 내용 버리기', body: <p>저장하지 않은 고친 내용이 있습니다. 버리고 닫을까요?</p>, ok: '버리고 닫기', danger: true }))) {
+    if (
+      dirty &&
+      !(await confirmAsk({
+        title: '고친 내용 버리기',
+        body: <p>저장하지 않은 고친 내용이 있습니다. 버리고 닫을까요?</p>,
+        ok: '버리고 닫기',
+        danger: true,
+      }))
+    ) {
       return;
     }
     closeDialog();
@@ -107,9 +115,7 @@ export function ResearchMdDialog({ project }: { readonly project: ProjectView })
   const drafting = overviewJobs.length > 0;
   const footer = editing ? (
     <>
-      <span className="hint left">
-        「## 연구 질문」 절 아래 첫 줄이 현황의 연구 질문이 됩니다.
-      </span>
+      <span className="hint left">「## 연구 질문」 절 아래 첫 줄이 현황의 연구 질문이 됩니다.</span>
       <button type="button" className="btn" onClick={() => setEditing(false)} disabled={busy}>
         취소
       </button>
@@ -140,7 +146,14 @@ export function ResearchMdDialog({ project }: { readonly project: ProjectView })
           <label className="sr-only" htmlFor="rmd-text">
             RESEARCH.md 내용
           </label>
-          <textarea id="rmd-text" className="in mono" value={draft} onChange={(e) => setDraft(e.target.value)} spellCheck={false} data-autofocus />
+          <textarea
+            id="rmd-text"
+            className="in mono"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            spellCheck={false}
+            data-autofocus
+          />
         </div>
       ) : doc.exists ? (
         doc.text.trim() === '' ? (
@@ -155,7 +168,8 @@ export function ResearchMdDialog({ project }: { readonly project: ProjectView })
           </div>
           <b>아직 RESEARCH.md 가 없습니다</b>
           <p>
-            연구 개요(질문, 방법, 기여)는 문헌 비교와 검색의 기준입니다. Claude 가 폴더의 글과 코드를 읽고 초안을 쓰게 하거나, 직접 쓸 수 있습니다.
+            연구 개요(질문, 방법, 기여)는 문헌 비교와 검색의 기준입니다. Claude 가 폴더의 글과 코드를 읽고 초안을 쓰게 하거나, 직접 쓸 수
+            있습니다.
           </p>
           <div className="row wraps" style={{ justifyContent: 'center' }}>
             <button type="button" className="btn primary" onClick={() => void draftByClaude()} disabled={busy || drafting} data-autofocus>

@@ -25,7 +25,10 @@ export function experimentSlug(title: string): string {
  * 실행 직전에 기록에서 다시 쓴다.
  */
 export function renderPlan(exp: Pick<ExperimentRow, 'no' | 'title' | 'hypothesis' | 'plan'>): string {
-  return ['<!-- 서버가 실험 기록에서 만든 사본입니다. 실행은 이 파일이 아니라 승인한 기록을 따르고, 실행 전에 다시 쓰입니다. -->', planBody(exp)].join('\n');
+  return [
+    '<!-- 서버가 실험 기록에서 만든 사본입니다. 실행은 이 파일이 아니라 승인한 기록을 따르고, 실행 전에 다시 쓰입니다. -->',
+    planBody(exp),
+  ].join('\n');
 }
 
 /** 계획 본문(제목, 가설, 방법, 돌릴 명령, 볼 지표, 예상 시간): `plan.md` 와 실행 프롬프트가 함께 쓴다. */

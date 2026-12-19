@@ -1,6 +1,6 @@
 import { api } from '../../lib/api.ts';
-import { queryId, useRoute } from '../../lib/router.ts';
 import { useResource } from '../../lib/resource.ts';
+import { queryId, useRoute } from '../../lib/router.ts';
 import { ExperimentDetail } from './ExperimentDetail.tsx';
 import { ExperimentList } from './ExperimentList.tsx';
 import { newExperimentOf } from './next-idea.ts';

@@ -1,7 +1,7 @@
-import { useActiveOf, useProject } from '../../lib/store.ts';
 import { api } from '../../lib/api.ts';
-import { queryId, setQuery, useRoute } from '../../lib/router.ts';
 import { useResource } from '../../lib/resource.ts';
+import { queryId, setQuery, useRoute } from '../../lib/router.ts';
+import { useActiveOf, useProject } from '../../lib/store.ts';
 import { Compare } from './Compare.tsx';
 import { Library } from './Library.tsx';
 import { Search } from './Search.tsx';

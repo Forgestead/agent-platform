@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { chmodSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+
+import { afterEach, beforeEach, expect, test } from 'bun:test';
 
 import { contentTypeOf, csvPreview, fileKind, listExperimentFiles, parseCsv, projectFile } from '../src/experiment/files.ts';
 import { type Fixture, fixture } from './support/fixture.ts';
@@ -94,6 +95,12 @@ test('CSV 미리보기는 앞 50행, 따옴표 칸과 CRLF 를 안다', () => {
   expect(preview.rows[0]).toEqual(['step', 'loss', 'note, quoted']);
   expect(preview.rows[1]).toEqual(['0', '1.000', 'say "hi"']);
   writeFileSync(file, 'a,b\n1,2');
-  expect(csvPreview(file)).toEqual({ rows: [['a', 'b'], ['1', '2']], truncated: false });
+  expect(csvPreview(file)).toEqual({
+    rows: [
+      ['a', 'b'],
+      ['1', '2'],
+    ],
+    truncated: false,
+  });
   expect(parseCsv('x\n"multi\nline",2\n', 10)).toEqual([['x'], ['multi\nline', '2']]);
 });

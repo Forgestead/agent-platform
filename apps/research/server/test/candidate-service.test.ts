@@ -1,12 +1,12 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { eq } from 'drizzle-orm';
 
 import { tinyPdf } from '../scripts/tiny-pdf.ts';
 import { candidate, type ReferenceRow } from '../src/db/schema.ts';
-import { CandidateService, type CandidateInput } from '../src/reference/candidate-service.ts';
+import { type CandidateInput, CandidateService } from '../src/reference/candidate-service.ts';
 import { type Downloaded, DownloadError } from '../src/reference/download.ts';
 import { ReferenceService } from '../src/reference/reference-service.ts';
 import { type Fixture, fixture } from './support/fixture.ts';
@@ -68,7 +68,13 @@ test('「추가」: PDF 주소가 있으면 받아서 참고 문헌으로 넣고
   const result = await candidates.accept(c.id);
   expect(downloads).toEqual(['https://arxiv.org/pdf/2005.11401']);
   expect(result.linkOnly).toBe(false);
-  expect(result.reference).toMatchObject({ status: 'NEW', addedBy: 'SEARCH', title: 'Retrieval-Augmented Generation', file: 'references/paper.pdf', key: 'lewis2020' });
+  expect(result.reference).toMatchObject({
+    status: 'NEW',
+    addedBy: 'SEARCH',
+    title: 'Retrieval-Augmented Generation',
+    file: 'references/paper.pdf',
+    key: 'lewis2020',
+  });
   expect(analyzed.map((r) => r.id)).toEqual([result.reference.id]);
   expect(existsSync(join(p.root, 'references/paper.pdf'))).toBe(true);
   expect(candidates.get(c.id)).toMatchObject({ state: 'ADDED', referenceId: result.reference.id });
@@ -80,7 +86,12 @@ test('PDF 주소가 없으면 링크만 넣고 이유를 남긴다', async () =>
   const c = candidates.record(p.id, input({ pdfUrl: null })).row;
   const result = await candidates.accept(c.id);
   expect(result).toMatchObject({ linkOnly: true, reason: 'PDF 주소가 없습니다.' });
-  expect(result.reference).toMatchObject({ status: 'LINK_ONLY', file: null, url: 'https://arxiv.org/abs/2005.11401', note: 'PDF 주소가 없어 링크만 넣었습니다.' });
+  expect(result.reference).toMatchObject({
+    status: 'LINK_ONLY',
+    file: null,
+    url: 'https://arxiv.org/abs/2005.11401',
+    note: 'PDF 주소가 없어 링크만 넣었습니다.',
+  });
   expect(analyzed).toEqual([]);
 });
 

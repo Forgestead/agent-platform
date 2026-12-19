@@ -1,5 +1,5 @@
-import { expect, test } from 'bun:test';
 import { SandboxUnavailableError } from '@forgestead/agent-core/claude/types.ts';
+import { expect, test } from 'bun:test';
 
 import { missingSandboxTools, sandboxFailureHint } from '../src/jobs/sandbox-deps.ts';
 

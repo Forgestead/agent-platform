@@ -68,7 +68,10 @@ export const reference = sqliteTable(
     /** 프로젝트 폴더 기준 PDF 경로(`references/…`). 링크만이면 null. */
     file: text('file'),
     title: text('title').notNull(),
-    authors: text('authors', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
+    authors: text('authors', { mode: 'json' })
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'`),
     year: integer('year'),
     venue: text('venue'),
     url: text('url'),
@@ -89,7 +92,10 @@ export const candidate = sqliteTable(
     id: integer('id').primaryKey({ autoIncrement: true }),
     projectId: projectRef(),
     title: text('title').notNull(),
-    authors: text('authors', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
+    authors: text('authors', { mode: 'json' })
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'`),
     year: integer('year'),
     venue: text('venue'),
     url: text('url').notNull(),

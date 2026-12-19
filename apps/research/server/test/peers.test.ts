@@ -1,10 +1,11 @@
-import { type Listener, listen } from '@forgestead/agent-core/http/listen.ts';
-import { cleanEnv } from '@forgestead/agent-core/platform/child-env.ts';
-import { defaultRunDir } from '@forgestead/agent-core/platform/peers.ts';
-import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+import { listen, type Listener } from '@forgestead/agent-core/http/listen.ts';
+import { cleanEnv } from '@forgestead/agent-core/platform/child-env.ts';
+import { defaultRunDir } from '@forgestead/agent-core/platform/peers.ts';
+import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 
 import { APP_VERSION } from '../src/app-info.ts';
 import { loadConfig } from '../src/config/config.ts';
@@ -84,13 +85,26 @@ describe('플랫폼 라우트', () => {
     expect(await rig.json<object>('GET', '/api/platforms', undefined, 200)).toEqual({
       platforms: [
         { id: 'dev', name: 'Dev Agent', label: '개발', current: false, running: false, url: null, port: null, version: null },
-        { id: 'research', name: 'Research Agent', label: '연구', current: true, running: true, url: `${BASE}/`, port: PORT, version: APP_VERSION },
+        {
+          id: 'research',
+          name: 'Research Agent',
+          label: '연구',
+          current: true,
+          running: true,
+          url: `${BASE}/`,
+          port: PORT,
+          version: APP_VERSION,
+        },
         { id: 'video', name: 'Video Agent', label: '영상', current: false, running: false, url: null, port: null, version: null },
       ],
       // 찾기가 켜졌는가(core 0.1.3). 화면이 「찾기를 꺼 두었습니다」를 가른다
       discovery: true,
     });
-    expect(await rig.json<object>('GET', '/api/platforms/self', undefined, 200)).toEqual({ id: 'research', name: 'Research Agent', version: APP_VERSION });
+    expect(await rig.json<object>('GET', '/api/platforms/self', undefined, 200)).toEqual({
+      id: 'research',
+      name: 'Research Agent',
+      version: APP_VERSION,
+    });
   });
 
   test('알림 파일이 있고 그 포트가 dev 로 답하면 떠 있음(주소, 버전)', async () => {
@@ -116,7 +130,12 @@ describe('플랫폼 라우트', () => {
     dev(dir);
     rig = httpRig({ peers: { runDir: dir, enabled: false } });
     expect((await rig.call('GET', '/api/platforms/self')).status).toBe(404);
-    const { platforms, discovery } = await rig.json<{ platforms: { id: string; running: boolean }[]; discovery: boolean }>('GET', '/api/platforms', undefined, 200);
+    const { platforms, discovery } = await rig.json<{ platforms: { id: string; running: boolean }[]; discovery: boolean }>(
+      'GET',
+      '/api/platforms',
+      undefined,
+      200,
+    );
     expect(platforms.map((p) => [p.id, p.running])).toEqual([
       ['dev', false],
       ['research', true],
@@ -142,7 +161,9 @@ describe('기동과 종료의 알림 파일', () => {
    * `wrap` 은 앞에 붙일 명령이다(`['nohup']`: SIGHUP 을 무시하게 해 두고 exec 하므로 pid 는 그대로다).
    */
   function spawnApp(home: string, port: number, extra: Record<string, string>, preload?: string, wrap: readonly string[] = []) {
-    const shell = Object.fromEntries(Object.entries(cleanEnv()).filter(([k]) => !/^(ACCESS_|CLAUDE_|RESEARCH_AGENT_|FORGESTEAD_)/i.test(k)));
+    const shell = Object.fromEntries(
+      Object.entries(cleanEnv()).filter(([k]) => !/^(ACCESS_|CLAUDE_|RESEARCH_AGENT_|FORGESTEAD_)/i.test(k)),
+    );
     mkdirSync(join(home, 'user'), { recursive: true });
     const env = { ...shell, HOME: join(home, 'user'), USERPROFILE: join(home, 'user'), RESEARCH_AGENT_PORT: String(port), ...extra };
     const pre = preload === undefined ? [] : ['--preload', preload];
@@ -196,7 +217,13 @@ describe('기동과 종료의 알림 파일', () => {
     const file = join(dir, 'research.json');
     try {
       await waitAnnounced(file, home);
-      expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ id: 'research', name: 'Research Agent', version: APP_VERSION, url: `http://127.0.0.1:${port}/`, pid: app.pid });
+      expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({
+        id: 'research',
+        name: 'Research Agent',
+        version: APP_VERSION,
+        url: `http://127.0.0.1:${port}/`,
+        pid: app.pid,
+      });
       // 알린 때는 이미 요청을 받는다(다른 플랫폼이 곧바로 확인 호출을 한다)
       const self = await fetch(`http://127.0.0.1:${port}/api/platforms/self`);
       expect(await self.json()).toEqual({ id: 'research', name: 'Research Agent', version: APP_VERSION });
@@ -212,36 +239,45 @@ describe('기동과 종료의 알림 파일', () => {
 
   // SIGHUP 처리기를 달지 않는다. 달면 nohup 이 맡겨 둔 무시 설정을 덮어써, nohup 으로 띄운 서버가 터미널을 닫을 때 꺼진다.
   // nohup 으로 띄워 SIGHUP 을 보내도 살아 있고 알림도 그대로인지 본다. Windows 는 이 신호가 없다
-  test.skipIf(process.platform === 'win32')('nohup 으로 띄우면 SIGHUP 뒤에도 살아 있고 research.json 이 남는다', async () => {
-    const home = join(root, 'hup-home');
-    const dir = runDir();
-    const port = await freePort();
-    const app = spawnApp(home, port, { FORGESTEAD_RUN_DIR: dir }, undefined, ['nohup']);
-    const file = join(dir, 'research.json');
-    try {
-      await waitAnnounced(file, home);
-      app.kill('SIGHUP');
-      // 처리기가 있으면 곧 정리하고 끝난다(0). 2초 안에 끝나지 않으면 무시된 것으로 본다
-      const ended = await Promise.race([app.exited, Bun.sleep(2_000).then(() => null)]);
-      expect(ended, `SIGHUP 뒤에 끝났습니다(종료 코드 ${ended})\n${logOf(home)}`).toBeNull();
-      expect(existsSync(file)).toBe(true);
-      expect((await fetch(`http://127.0.0.1:${port}/api/platforms/self`)).status).toBe(200);
-      // 끄는 길(SIGTERM)은 그대로 알림을 지운다
-      app.kill('SIGTERM');
-      expect(await app.exited).toBe(0);
-      expect(existsSync(file)).toBe(false);
-    } finally {
-      app.kill();
-      await app.exited;
-    }
-  }, 60_000);
+  test.skipIf(process.platform === 'win32')(
+    'nohup 으로 띄우면 SIGHUP 뒤에도 살아 있고 research.json 이 남는다',
+    async () => {
+      const home = join(root, 'hup-home');
+      const dir = runDir();
+      const port = await freePort();
+      const app = spawnApp(home, port, { FORGESTEAD_RUN_DIR: dir }, undefined, ['nohup']);
+      const file = join(dir, 'research.json');
+      try {
+        await waitAnnounced(file, home);
+        app.kill('SIGHUP');
+        // 처리기가 있으면 곧 정리하고 끝난다(0). 2초 안에 끝나지 않으면 무시된 것으로 본다
+        const ended = await Promise.race([app.exited, Bun.sleep(2_000).then(() => null)]);
+        expect(ended, `SIGHUP 뒤에 끝났습니다(종료 코드 ${ended})\n${logOf(home)}`).toBeNull();
+        expect(existsSync(file)).toBe(true);
+        expect((await fetch(`http://127.0.0.1:${port}/api/platforms/self`)).status).toBe(200);
+        // 끄는 길(SIGTERM)은 그대로 알림을 지운다
+        app.kill('SIGTERM');
+        expect(await app.exited).toBe(0);
+        expect(existsSync(file)).toBe(false);
+      } finally {
+        app.kill();
+        await app.exited;
+      }
+    },
+    60_000,
+  );
 
   // 처리되지 않은 예외는 정리 단계 없이 process.exit(1) 로 끝난다. 그때 지우는 것은 process.on('exit') 처리기 하나다
   test('처리되지 않은 예외로 끝나도(종료 코드 1) exit 처리기가 research.json 을 지운다', async () => {
     const home = join(root, 'crash-home');
     const dir = runDir();
     const trigger = join(root, 'crash-now');
-    const app = spawnApp(home, await freePort(), { FORGESTEAD_RUN_DIR: dir, RA_TEST_THROW_FILE: trigger }, join(import.meta.dir, 'support/throw-later.ts'));
+    const app = spawnApp(
+      home,
+      await freePort(),
+      { FORGESTEAD_RUN_DIR: dir, RA_TEST_THROW_FILE: trigger },
+      join(import.meta.dir, 'support/throw-later.ts'),
+    );
     const file = join(dir, 'research.json');
     try {
       await waitAnnounced(file, home);

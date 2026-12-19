@@ -173,7 +173,10 @@ export class JobService {
       throw new ConflictError('이 실험의 재계획이 아직 끝나지 않았습니다. 새 계획이 나온 뒤 승인하세요.');
     }
     const exp = this.#s.experiments.approve(experimentId);
-    const job = this.#submit('EXP_RUN', exp.projectId, `실험 ${pad(exp.no)} 실행: ${exp.title}`, { projectId: exp.projectId, experimentId: exp.id });
+    const job = this.#submit('EXP_RUN', exp.projectId, `실험 ${pad(exp.no)} 실행: ${exp.title}`, {
+      projectId: exp.projectId,
+      experimentId: exp.id,
+    });
     this.#s.experiments.noteRunJob(exp.id, job.id);
     return job;
   }
@@ -278,7 +281,11 @@ export class JobService {
         }
       } else if (job.kind === 'EXP_RUN') {
         const { experimentId } = job.input as JobInputs['EXP_RUN'];
-        this.#s.experiments.closeRun(experimentId, job.status === 'ABORTED' ? 'ABORTED' : 'FAILED', job.status === 'DONE' ? NO_RESULT : `실행하지 못했습니다: ${reason}`);
+        this.#s.experiments.closeRun(
+          experimentId,
+          job.status === 'ABORTED' ? 'ABORTED' : 'FAILED',
+          job.status === 'DONE' ? NO_RESULT : `실행하지 못했습니다: ${reason}`,
+        );
       }
     } catch (e) {
       if (!(e instanceof NotFoundError)) {

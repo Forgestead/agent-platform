@@ -3,7 +3,18 @@ import type { ReactNode } from 'react';
 /** 선 아이콘(24 격자, 굵기 2). 장식이라 스크린 리더에는 숨긴다. */
 function Svg({ size = 16, sw = 2, children }: { readonly size?: number; readonly sw?: number; readonly children: ReactNode }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={sw}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
       {children}
     </svg>
   );

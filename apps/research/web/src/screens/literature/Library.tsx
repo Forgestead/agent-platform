@@ -138,13 +138,24 @@ export function Library({
             void upload(files);
           }}
         />
-        <button type="button" className="btn sm" onClick={() => void scan()} disabled={scanning || busy} title="references/ 폴더에 직접 넣은 PDF 를 찾아 등록합니다">
+        <button
+          type="button"
+          className="btn sm"
+          onClick={() => void scan()}
+          disabled={scanning || busy}
+          title="references/ 폴더에 직접 넣은 PDF 를 찾아 등록합니다"
+        >
           {scanning ? <span className="spin" aria-hidden="true" /> : <Folder size={14} />} 폴더 훑기
         </button>
         <span className="hint">PDF 를 이 칸에 끌어 놓아도 됩니다.</span>
         <span className="sp" />
         {list.length > 0 ? (
-          <a className="btn sm" href={api.bibUrl(projectId)} download title={`참고 문헌 ${list.length}편의 BibTeX 를 <프로젝트 이름>.bib 파일로 받습니다`}>
+          <a
+            className="btn sm"
+            href={api.bibUrl(projectId)}
+            download
+            title={`참고 문헌 ${list.length}편의 BibTeX 를 <프로젝트 이름>.bib 파일로 받습니다`}
+          >
             <Download size={14} /> .bib 내려받기
           </a>
         ) : null}
@@ -182,7 +193,9 @@ export function Library({
         )
       ) : list.length === 0 ? (
         <Empty icon={<Book size={22} />} title="아직 참고 문헌이 없습니다">
-          <p>읽어야 할 논문 PDF 를 넣으면 Claude 가 한 편씩 읽고 문제·방법·데이터·결과·한계를 표로 정리하고, 논문 노트와 BibTeX 를 만듭니다.</p>
+          <p>
+            읽어야 할 논문 PDF 를 넣으면 Claude 가 한 편씩 읽고 문제·방법·데이터·결과·한계를 표로 정리하고, 논문 노트와 BibTeX 를 만듭니다.
+          </p>
           <ol>
             <li>
               위 <b>PDF 올리기</b>를 누르거나 PDF 를 이 칸에 끌어 놓습니다(여러 개 가능, 한 개 100MB 까지).

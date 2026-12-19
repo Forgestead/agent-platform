@@ -2,8 +2,8 @@ import { JOB_KIND_LABELS, type JobKind } from '@api/research.ts';
 import type { TimelineItem } from '@api/views.ts';
 
 import { ago, fullTime, span, stripKind } from '../../lib/format.ts';
-import { navigate } from '../../lib/router.ts';
 import { useNow } from '../../lib/resource.ts';
+import { navigate } from '../../lib/router.ts';
 import { Empty, JobBadge, RecordChips, recordHref } from '../../ui/bits.tsx';
 import { Clock } from '../../ui/icons.tsx';
 

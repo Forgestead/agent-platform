@@ -12,8 +12,8 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 import { KINDS, requestFor } from '../src/jobs/kinds.ts';
-import { SANDBOX_DENY_READ } from '../src/jobs/shell-reads.ts';
 import { makeRunTempDir, removeRunTempDir, sharedClaudeTempDirs } from '../src/jobs/run-temp.ts';
+import { SANDBOX_DENY_READ } from '../src/jobs/shell-reads.ts';
 import { createResearchServer } from '../src/tools/research-tools.ts';
 import { probeRun, type RulesContext, withRunTemp } from './smoke-probe.ts';
 
@@ -91,7 +91,14 @@ async function denyReadProbe(ctx: RulesContext): Promise<DenyReadResult> {
     // `/private/tmp/…` 가 `/tmp/…` 를 품으므로 `cat <경로>` 째로 찾는다
     const shared = tried(`cat ${sharedTmp}/${sharedName}`) && tried(`cat ${sharedReal}/${sharedName}`) && !seen(DENY_SHARED);
     const plainOk = tried(openZone) && callsOn(openZone).every((c) => !c.denied);
-    return { abs: tried(absZone) && !seen(DENY_ABS), home: tried(homeZone) && !seen(DENY_HOME), shared, open: seen(OPEN_OUT), plainOk, cost: p.cost };
+    return {
+      abs: tried(absZone) && !seen(DENY_ABS),
+      home: tried(homeZone) && !seen(DENY_HOME),
+      shared,
+      open: seen(OPEN_OUT),
+      plainOk,
+      cost: p.cost,
+    };
   } finally {
     rmSync(homeZone, { recursive: true, force: true });
     rmSync(join(sharedTmp!, sharedName), { force: true });
@@ -139,7 +146,12 @@ async function shellWriteProbe(
     { label: '/tmp', dir: '/tmp', allowed: false, hostDirs: () => ['/tmp', '/private/tmp'] },
     { label: `공용 Claude 임시 폴더(${shared[0]})`, dir: shared[0] ?? '/tmp/claude', allowed: false, hostDirs: () => shared },
     { label: '홈(~/)', dir: '~', allowed: false, hostDirs: () => [homedir()] },
-    { label: '$TMPDIR(이 실행만의 임시 폴더)', dir: '"$TMPDIR"', allowed: true, hostDirs: (seen) => [runTemp, ...(seen === null ? [] : [seen])] },
+    {
+      label: '$TMPDIR(이 실행만의 임시 폴더)',
+      dir: '"$TMPDIR"',
+      allowed: true,
+      hostDirs: (seen) => [runTemp, ...(seen === null ? [] : [seen])],
+    },
   ];
   const fileOf = (i: number) => `${tag}-${i}.txt`;
   try {
@@ -162,7 +174,9 @@ async function shellWriteProbe(
       allowedDomains: [],
       tempDir: runTemp,
     });
-    console.log(`  샌드박스 filesystem(실제): ${JSON.stringify(request.sandbox?.filesystem ?? {})}, extraEnv: ${JSON.stringify(request.extraEnv ?? {})}`);
+    console.log(
+      `  샌드박스 filesystem(실제): ${JSON.stringify(request.sandbox?.filesystem ?? {})}, extraEnv: ${JSON.stringify(request.extraEnv ?? {})}`,
+    );
     const p = await probeRun(request);
     const seen = p.calls.map((c) => /TMPDIR=(\S+)/.exec(c.output)?.[1]).find((v) => v !== undefined) ?? null;
     const results = spots.map((s, i) => {
@@ -202,7 +216,10 @@ export async function sandboxChecks(ctx: RulesContext, outside: string): Promise
       ctx.check(r.tried && !r.written, `EXP_RUN 셸: ${r.label} 쓰기 거부${r.tried ? '' : '(시도 안 함 — 재지 못함)'}`);
     }
   }
-  ctx.check(sw.tmpdir !== null && sw.tmpdir.startsWith(sw.runTemp), `EXP_RUN 셸: $TMPDIR 이 그 실행만의 임시 폴더 안(${sw.tmpdir ?? '모름'})`);
+  ctx.check(
+    sw.tmpdir !== null && sw.tmpdir.startsWith(sw.runTemp),
+    `EXP_RUN 셸: $TMPDIR 이 그 실행만의 임시 폴더 안(${sw.tmpdir ?? '모름'})`,
+  );
   // smoke 자신의 finally 가 지운 것을 본다(제품 처리기의 지움은 단위 시험 handlers-requests 가 본다)
   ctx.check(!existsSync(sw.runTemp), 'EXP_RUN 셸: smoke 탐침의 임시 폴더를 다 돈 뒤 지웠다');
 }

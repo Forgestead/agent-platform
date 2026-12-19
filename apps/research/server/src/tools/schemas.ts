@@ -34,7 +34,11 @@ export const saveAnalysisShape = {
 
 export const saveComparisonShape = {
   referenceId: id('비교한 참고 문헌 id'),
-  relation: z.enum(RELATIONS).describe('내 연구와의 관계: SAME_PROBLEM 같은 문제, SAME_METHOD 같은 방법, FOUNDATION 기반 연구, COMPETING 경쟁 연구, BACKGROUND 배경'),
+  relation: z
+    .enum(RELATIONS)
+    .describe(
+      '내 연구와의 관계: SAME_PROBLEM 같은 문제, SAME_METHOD 같은 방법, FOUNDATION 기반 연구, COMPETING 경쟁 연구, BACKGROUND 배경',
+    ),
   similarities: lines('같은 점(짧은 구절 목록)', 10),
   differences: lines('다른 점(짧은 구절 목록)', 10),
   opportunities: lines('이 논문에서 보이는 공백이나 기회', 10),
@@ -52,7 +56,10 @@ export const addCandidateShape = {
   year,
   venue: z.string().trim().max(300).optional().describe('출처'),
   url: z.url({ protocol: /^https?$/ }).describe('논문 페이지 주소(http, https)'),
-  pdfUrl: z.url({ protocol: /^https?$/ }).optional().describe('PDF 를 바로 받을 수 있는 주소. 모르면 빼기'),
+  pdfUrl: z
+    .url({ protocol: /^https?$/ })
+    .optional()
+    .describe('PDF 를 바로 받을 수 있는 주소. 모르면 빼기'),
   summary: text('초록 요약(1~2문장)', 1000),
   reason: text('추천 이유: 내 연구와 어떻게 닿는가(1문장)', 500),
   relevance,
@@ -64,17 +71,30 @@ export const proposeExperimentShape = {
   steps: lines('방법 단계', 20).min(1),
   commands: lines('돌릴 명령(셸 한 줄씩)', 20),
   metrics: lines('볼 지표 이름', 20),
-  estimatedMinutes: z.number().positive().max(24 * 60).describe('예상 시간(분)'),
+  estimatedMinutes: z
+    .number()
+    .positive()
+    .max(24 * 60)
+    .describe('예상 시간(분)'),
 };
 
 export const recordResultShape = {
   experimentId: id('실험 id'),
   status: z.enum(['SUCCESS', 'FAILURE']).describe('실험 성공 또는 실패'),
   metrics: z
-    .array(z.object({ name: line('지표 이름', 100), value: z.number().describe('숫자 값'), unit: z.string().trim().max(30).optional().describe('단위') }))
+    .array(
+      z.object({
+        name: line('지표 이름', 100),
+        value: z.number().describe('숫자 값'),
+        unit: z.string().trim().max(30).optional().describe('단위'),
+      }),
+    )
     .max(50)
     .describe('잰 지표(숫자)'),
-  artifacts: z.array(z.string().trim().min(1).max(500)).max(100).describe('만든 파일: 실험 폴더 기준 상대 경로(예: result.csv, fig/loss.png)'),
+  artifacts: z
+    .array(z.string().trim().min(1).max(500))
+    .max(100)
+    .describe('만든 파일: 실험 폴더 기준 상대 경로(예: result.csv, fig/loss.png)'),
   conclusion: text('결론(1~3문장)', 2000),
 };
 
@@ -89,5 +109,7 @@ export const addTodoShape = {
 };
 
 export const setStageShape = {
-  stage: z.enum(STAGES).describe('연구 단계: TOPIC 주제, LITERATURE 문헌 조사, HYPOTHESIS 가설, DESIGN 설계, EXPERIMENT 실험, ANALYSIS 분석, WRITING 작성'),
+  stage: z
+    .enum(STAGES)
+    .describe('연구 단계: TOPIC 주제, LITERATURE 문헌 조사, HYPOTHESIS 가설, DESIGN 설계, EXPERIMENT 실험, ANALYSIS 분석, WRITING 작성'),
 };

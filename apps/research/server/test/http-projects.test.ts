@@ -1,7 +1,8 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+
+import { afterEach, beforeEach, expect, test } from 'bun:test';
 
 import { tinyPdf } from '../scripts/tiny-pdf.ts';
 import { CHAT_RUN_WINDOWS_REASON } from '../src/api/research.ts';
@@ -40,7 +41,12 @@ test('등록하며 개요 초안을 고르면 OVERVIEW 작업을 접수하고, �
   rig.respond((req) => {
     writeFileSync(join(req.cwd, 'RESEARCH.md'), '# 연구\n\n## 연구 질문\n작은 모델로 긴 문맥을 다룰 수 있는가\n');
   });
-  const created = await rig.json<{ project: ProjectView; job: { kind: string } }>('POST', '/api/projects', { path: dir, name: '긴 문맥', overview: true }, 201);
+  const created = await rig.json<{ project: ProjectView; job: { kind: string } }>(
+    'POST',
+    '/api/projects',
+    { path: dir, name: '긴 문맥', overview: true },
+    201,
+  );
   expect(created.job.kind).toBe('OVERVIEW');
   await rig.idle();
   const overview = await rig.json<OverviewView>('GET', `/api/projects/${created.project.id}/overview`);
@@ -50,7 +56,12 @@ test('등록하며 개요 초안을 고르면 OVERVIEW 작업을 접수하고, �
 
 test('이름과 허용 도메인 고치기, 잘못된 도메인 거부, 등록 지우기', async () => {
   const p = await rig.project();
-  const renamed = await rig.json<ProjectView>('PATCH', `/api/projects/${p.id}`, { name: '새 이름', allowedDomains: ['Example.org', 'example.org', 'pypi.org'] }, 200);
+  const renamed = await rig.json<ProjectView>(
+    'PATCH',
+    `/api/projects/${p.id}`,
+    { name: '새 이름', allowedDomains: ['Example.org', 'example.org', 'pypi.org'] },
+    200,
+  );
   expect(renamed).toMatchObject({ name: '새 이름', allowedDomains: ['example.org', 'pypi.org'] });
   const bad = await rig.call('PATCH', `/api/projects/${p.id}`, { allowedDomains: ['http://x.org'] });
   expect(bad.status).toBe(400);
@@ -63,7 +74,12 @@ test('셸이 더 읽을 홈 경로: 처음엔 비었고, ~/ 꼴로 다듬어 저
   const p = await rig.project();
   const [fresh] = await rig.json<ProjectView[]>('GET', '/api/projects');
   expect(fresh?.shellReadPaths).toEqual([]);
-  const saved = await rig.json<ProjectView>('PATCH', `/api/projects/${p.id}`, { shellReadPaths: ['~/datasets/', `${homedir()}/models`, '~/datasets'] }, 200);
+  const saved = await rig.json<ProjectView>(
+    'PATCH',
+    `/api/projects/${p.id}`,
+    { shellReadPaths: ['~/datasets/', `${homedir()}/models`, '~/datasets'] },
+    200,
+  );
   expect(saved.shellReadPaths).toEqual(['~/datasets', '~/models']);
   for (const bad of [['~/.ssh'], ['~/.config'], ['/opt/data'], ['~/'], 'x']) {
     expect((await rig.call('PATCH', `/api/projects/${p.id}`, { shellReadPaths: bad })).status, JSON.stringify(bad)).toBe(400);
@@ -109,7 +125,17 @@ test('현황의 「내 차례」: 승인을 기다리는 실험, 대기 후보 �
   expect(empty.waiting).toEqual({ experiments: [], candidates: 0, failedReferences: [] });
 
   const plan = (title: string) => ({ title, hypothesis: 'h', steps: ['s'], commands: [], metrics: ['acc'], estimatedMinutes: 3 });
-  const candidate = (title: string, url: string) => ({ title, authors: [], year: null, venue: null, url, pdfUrl: null, summary: 's', reason: 'r', relevance: 3 });
+  const candidate = (title: string, url: string) => ({
+    title,
+    authors: [],
+    year: null,
+    venue: null,
+    url,
+    pdfUrl: null,
+    summary: 's',
+    reason: 'r',
+    relevance: 3,
+  });
   const second = rig.s.experiments.propose(p.id, plan('Second'));
   const first = rig.s.experiments.propose(p.id, plan('Third'));
   const approved = rig.s.experiments.propose(p.id, plan('Approved'));
@@ -133,8 +159,22 @@ test('현황의 「내 차례」: 승인을 기다리는 실험, 대기 후보 �
 
 test('「내 차례」: 재계획이 줄에 있거나 도는 실험은 승인 대기에서 뺀다(끝나면 다시 센다)', async () => {
   const p = await rig.project();
-  const exp = rig.s.experiments.propose(p.id, { title: 'Replan', hypothesis: 'h', steps: ['s'], commands: [], metrics: ['acc'], estimatedMinutes: 3 });
-  const other = rig.s.experiments.propose(p.id, { title: 'Other', hypothesis: 'h', steps: ['s'], commands: [], metrics: ['acc'], estimatedMinutes: 3 });
+  const exp = rig.s.experiments.propose(p.id, {
+    title: 'Replan',
+    hypothesis: 'h',
+    steps: ['s'],
+    commands: [],
+    metrics: ['acc'],
+    estimatedMinutes: 3,
+  });
+  const other = rig.s.experiments.propose(p.id, {
+    title: 'Other',
+    hypothesis: 'h',
+    steps: ['s'],
+    commands: [],
+    metrics: ['acc'],
+    estimatedMinutes: 3,
+  });
   let release = () => {};
   const gate = new Promise<void>((resolve) => {
     release = resolve;
@@ -156,25 +196,64 @@ test('현황: 숫자 타일, 발견(출처 이름), 지표 시리즈, 활동의 
   rig.respond(async (_req, tools) => {
     await tools.call('mcp__research__record_finding', { text: '긴 문맥에서 정확도가 떨어진다', sourceKind: 'CHAT' });
     await tools.call('mcp__research__add_todo', { text: '기준선 실험' });
-    await tools.call('mcp__research__propose_experiment', { title: 'Base', hypothesis: 'h', steps: ['s'], commands: [], metrics: ['acc'], estimatedMinutes: 3 });
+    await tools.call('mcp__research__propose_experiment', {
+      title: 'Base',
+      hypothesis: 'h',
+      steps: ['s'],
+      commands: [],
+      metrics: ['acc'],
+      estimatedMinutes: 3,
+    });
   });
   const turn = await rig.json<{ jobId: number }>('POST', `/api/projects/${p.id}/chat`, { message: '정리해 줘' }, 202);
   await rig.idle();
   const exp = rig.s.experiments.list(p.id)[0]!;
   rig.respond(async (_req, tools) => {
-    await tools.call('mcp__research__record_experiment_result', { experimentId: exp.id, status: 'SUCCESS', metrics: [{ name: 'acc', value: 0.81, unit: '%' }, { name: 'loss', value: 0.4 }], artifacts: [], conclusion: '좋다' });
+    await tools.call('mcp__research__record_experiment_result', {
+      experimentId: exp.id,
+      status: 'SUCCESS',
+      metrics: [
+        { name: 'acc', value: 0.81, unit: '%' },
+        { name: 'loss', value: 0.4 },
+      ],
+      artifacts: [],
+      conclusion: '좋다',
+    });
     await tools.call('mcp__research__record_finding', { text: '기준선이 0.81', sourceKind: 'EXPERIMENT', sourceId: String(exp.id) });
   });
   await rig.json('POST', `/api/experiments/${exp.id}/approve`, undefined, 202);
   await rig.idle();
   const o = await rig.json<OverviewView>('GET', `/api/projects/${p.id}/overview`);
-  expect(o.counts).toEqual({ referencesDone: 0, referencesTotal: 0, candidatesPending: 0, experimentsDone: 1, experimentsFailed: 0, experimentsActive: 0, findings: 2 });
+  expect(o.counts).toEqual({
+    referencesDone: 0,
+    referencesTotal: 0,
+    candidatesPending: 0,
+    experimentsDone: 1,
+    experimentsFailed: 0,
+    experimentsActive: 0,
+    findings: 2,
+  });
   // 화면은 「대화 · 정리해 줘」, 「실험 · 001 Base」처럼 출처 종류를 앞에 붙인다: 이름에는 종류를 다시 넣지 않는다
   const byText = (text: string) => o.findings.find((x) => x.text === text);
-  expect(byText('긴 문맥에서 정확도가 떨어진다')).toMatchObject({ sourceKind: 'CHAT', sourceId: String(turn.jobId), sourceLabel: '정리해 줘' });
+  expect(byText('긴 문맥에서 정확도가 떨어진다')).toMatchObject({
+    sourceKind: 'CHAT',
+    sourceId: String(turn.jobId),
+    sourceLabel: '정리해 줘',
+  });
   expect(byText('기준선이 0.81')).toMatchObject({ sourceKind: 'EXPERIMENT', sourceLabel: '001 Base' });
   expect(o.metrics.names).toEqual(['acc', 'loss']);
-  expect(o.metrics.experiments).toEqual([{ id: exp.id, no: 1, title: 'Base', status: 'DONE', metrics: [{ name: 'acc', value: 0.81, unit: '%' }, { name: 'loss', value: 0.4, unit: null }] }]);
+  expect(o.metrics.experiments).toEqual([
+    {
+      id: exp.id,
+      no: 1,
+      title: 'Base',
+      status: 'DONE',
+      metrics: [
+        { name: 'acc', value: 0.81, unit: '%' },
+        { name: 'loss', value: 0.4, unit: null },
+      ],
+    },
+  ]);
   expect(o.timeline.map((t) => [t.kind, t.records])).toEqual([
     ['EXP_RUN', { record_experiment_result: 1, record_finding: 1 }],
     ['CHAT_RUN', { record_finding: 1, add_todo: 1, propose_experiment: 1 }],
@@ -182,7 +261,13 @@ test('현황: 숫자 타일, 발견(출처 이름), 지표 시리즈, 활동의 
 });
 
 test('시스템: 이름, 버전, 실험 실행과 대화 「실행」 가능 여부(Windows, 샌드박스 도구 없음이면 이유)', async () => {
-  expect(await rig.json<SystemView>('GET', '/api/system/status')).toMatchObject({ name: 'Research Agent', version: '0.5.5', expRunBlocked: null, chatRunBlocked: null, model: 'haiku' });
+  expect(await rig.json<SystemView>('GET', '/api/system/status')).toMatchObject({
+    name: 'Research Agent',
+    version: '0.5.5',
+    expRunBlocked: null,
+    chatRunBlocked: null,
+    model: 'haiku',
+  });
   await rig.close();
   rig = httpRig({ windows: true });
   const win = await rig.json<SystemView>('GET', '/api/system/status');
@@ -192,7 +277,9 @@ test('시스템: 이름, 버전, 실험 실행과 대화 「실행」 가능 여
   // Linux 에 bubblewrap, socat 이 없으면: 둘 다 막고 무엇을 설치할지 보인다
   rig = httpRig({ sandboxMissing: ['bwrap', 'socat'] });
   const linux = await rig.json<SystemView>('GET', '/api/system/status');
-  expect(linux.expRunBlocked).toBe('실험을 실행할 수 없습니다: 이 PC 에 샌드박스 도구(bwrap, socat)가 없어 셸 명령을 가둘 수 없습니다. 설치한 뒤 다시 하세요(sudo apt-get install bubblewrap socat).');
+  expect(linux.expRunBlocked).toBe(
+    '실험을 실행할 수 없습니다: 이 PC 에 샌드박스 도구(bwrap, socat)가 없어 셸 명령을 가둘 수 없습니다. 설치한 뒤 다시 하세요(sudo apt-get install bubblewrap socat).',
+  );
   expect(linux.chatRunBlocked).toBe(
     '대화의 「실행」을 쓸 수 없습니다: 이 PC 에 샌드박스 도구(bwrap, socat)가 없어 셸 명령을 가둘 수 없습니다. 설치한 뒤 다시 하세요(sudo apt-get install bubblewrap socat). 「웹」은 됩니다.',
   );

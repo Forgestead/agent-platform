@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
-import { clock } from '../lib/format.ts';
 import { useLiveState } from '../lib/events.ts';
+import { clock } from '../lib/format.ts';
 import { runningText } from '../lib/job-notice.ts';
 import { navigate, type TabId, TABS } from '../lib/router.ts';
 import { app, useApp } from '../lib/store.ts';
@@ -152,7 +152,13 @@ function QueueButton() {
 function ThemeButton() {
   const theme = useTheme();
   return (
-    <button type="button" className="icon-btn" onClick={toggleTheme} aria-label={theme === 'dark' ? '밝은 테마로' : '어두운 테마로'} title="테마 전환 (Alt+T)">
+    <button
+      type="button"
+      className="icon-btn"
+      onClick={toggleTheme}
+      aria-label={theme === 'dark' ? '밝은 테마로' : '어두운 테마로'}
+      title="테마 전환 (Alt+T)"
+    >
       {theme === 'dark' ? <Sun /> : <Moon />}
     </button>
   );

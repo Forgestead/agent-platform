@@ -7,7 +7,7 @@ import { fileLogPath, log, startFileLog } from '@forgestead/agent-core/log.ts';
 import { announcePlatform } from '@forgestead/agent-core/platform/peers.ts';
 
 import { APP_NAME, DEFAULT_PORT, LOG_FILE } from './app-info.ts';
-import { ENV_FILE, ensureEnvFile } from './boot/env-template.ts';
+import { ensureEnvFile, ENV_FILE } from './boot/env-template.ts';
 import { createServices } from './boot/services.ts';
 import { ENV_KEYS, loadConfig } from './config/config.ts';
 import { researchSelf } from './config/peers.ts';
@@ -92,7 +92,9 @@ function main(): void {
   // 터미널을 닫아 끝나면 알림(research.json)이 남지만, 다른 제품은 죽은 pid 로 꺼짐 처리하고 다음 기동이 덮어쓴다
 
   const logFile = fileLogPath();
-  log.info(`${APP_NAME} ${config.version}: http://127.0.0.1:${listener.port}/ (홈: ${home}${logFile === null ? '' : `, 로그: ${logFile}`})`);
+  log.info(
+    `${APP_NAME} ${config.version}: http://127.0.0.1:${listener.port}/ (홈: ${home}${logFile === null ? '' : `, 로그: ${logFile}`})`,
+  );
   if (config.staticDir === null) {
     log.warn('화면 파일 폴더를 찾지 못했습니다. API 만 동작합니다.');
   }

@@ -56,10 +56,9 @@ export function commandTimeline(events: readonly JobEventRow[]): CommandRun[] {
     }
     const id = e.toolUseId ?? detail.toolUseId ?? `event-${e.id}`;
     const command =
-      typeof detail.input?.command === 'string'
-        ? detail.input.command
-        : (detail.inputPreview ?? e.message.replace(/^Bash\s+/, ''));
-    const description = typeof detail.input?.description === 'string' && detail.input.description.trim() !== '' ? detail.input.description : null;
+      typeof detail.input?.command === 'string' ? detail.input.command : (detail.inputPreview ?? e.message.replace(/^Bash\s+/, ''));
+    const description =
+      typeof detail.input?.description === 'string' && detail.input.description.trim() !== '' ? detail.input.description : null;
     const result = results.get(id);
     const { tail, more } = tailLines(result?.detail ?? '', OUTPUT_TAIL_LINES);
     out.push({

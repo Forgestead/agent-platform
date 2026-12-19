@@ -10,7 +10,11 @@ beforeEach(() => {
 afterEach(() => rig.close());
 
 /** SSE 응답을 읽어 `event:` 이름과 data JSON 을 모은다. */
-function collect(res: Response): { readonly messages: { event: string; data: LiveMessage }[]; until(pred: (m: LiveMessage[]) => boolean): Promise<void>; close(): Promise<void> } {
+function collect(res: Response): {
+  readonly messages: { event: string; data: LiveMessage }[];
+  until(pred: (m: LiveMessage[]) => boolean): Promise<void>;
+  close(): Promise<void>;
+} {
   const reader = res.body!.getReader();
   const decoder = new TextDecoder();
   const messages: { event: string; data: LiveMessage }[] = [];
@@ -61,7 +65,10 @@ test('SSE 하나로 줄 상태, 작업 상태, 활동, 기록 변경을 보내�
   expect(res.headers.get('content-type')).toContain('text/event-stream');
   const stream = collect(res);
   await stream.until((m) => m.length >= 1);
-  expect(stream.messages[0]).toEqual({ event: 'queue', data: { type: 'queue', status: { running: null, queued: 0, pausedUntil: null, pauseReason: null } } });
+  expect(stream.messages[0]).toEqual({
+    event: 'queue',
+    data: { type: 'queue', status: { running: null, queued: 0, pausedUntil: null, pauseReason: null } },
+  });
   expect(rig.s.jobs.events.size).toBeGreaterThan(1);
   expect(rig.s.recordEvents.size).toBe(1);
 

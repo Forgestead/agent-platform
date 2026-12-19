@@ -94,7 +94,8 @@ function DrawerBody() {
               <Warn />
             </span>
             <span>
-              <b>사용량 한도로 작업 줄이 멈췄습니다.</b> {clock(queue.pausedUntil ?? now)} 쯤 다시 돕니다(약 {span(now, queue.pausedUntil)} 뒤). 줄 선 작업은 그대로 기다립니다.
+              <b>사용량 한도로 작업 줄이 멈췄습니다.</b> {clock(queue.pausedUntil ?? now)} 쯤 다시 돕니다(약 {span(now, queue.pausedUntil)}{' '}
+              뒤). 줄 선 작업은 그대로 기다립니다.
               {queue.pauseReason === null ? null : <span className="dr-reason">{queue.pauseReason}</span>}
             </span>
           </div>
@@ -167,12 +168,22 @@ function JobRow({
   return (
     <div className={`jrow ${job.status.toLowerCase()}`}>
       <div className="jr-top">
-        {order === undefined ? null : <span className="jr-ord" aria-label={`${order}번째`}>{order}</span>}
+        {order === undefined ? null : (
+          <span className="jr-ord" aria-label={`${order}번째`}>
+            {order}
+          </span>
+        )}
         <span className="chip sm">{label}</span>
         <JobBadge status={job.status} />
         <span className="sp" />
         {active ? (
-          <button type="button" className="btn xs danger" disabled={busy} onClick={() => void abort()} aria-label={`${stripKind(job.title, label)} 작업 중단`}>
+          <button
+            type="button"
+            className="btn xs danger"
+            disabled={busy}
+            onClick={() => void abort()}
+            aria-label={`${stripKind(job.title, label)} 작업 중단`}
+          >
             <Stop size={11} /> 중단
           </button>
         ) : null}
@@ -185,7 +196,9 @@ function JobRow({
         <span title={fullTime(job.createdAt)}>
           <Clock size={12} /> {job.status === 'QUEUED' ? `${ago(job.createdAt, now)} 접수` : ago(job.startedAt ?? job.createdAt, now)}
         </span>
-        {job.startedAt === null ? null : <span>{job.status === 'RUNNING' ? `${span(job.startedAt, null, now)}째` : span(job.startedAt, job.finishedAt, now)}</span>}
+        {job.startedAt === null ? null : (
+          <span>{job.status === 'RUNNING' ? `${span(job.startedAt, null, now)}째` : span(job.startedAt, job.finishedAt, now)}</span>
+        )}
         {job.costUsd === null || job.costUsd === 0 ? null : <span>${job.costUsd.toFixed(2)}</span>}
       </div>
       {job.status === 'FAILED' || (job.status === 'ABORTED' && job.error !== null) ? (

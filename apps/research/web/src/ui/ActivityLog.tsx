@@ -2,8 +2,8 @@ import type { EventKind, JobEventView } from '@api/views.ts';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { api, errorText, isAbort } from '../lib/api.ts';
-import { clockSec } from '../lib/format.ts';
 import { useLiveMessage, useReconnect } from '../lib/events.ts';
+import { clockSec } from '../lib/format.ts';
 
 /**
  * 작업 하나의 실시간 활동: 처음에 `/api/jobs/:id/events` 로 지난 것을 읽고, 그 뒤는 SSE `activity` 로 붙인다.
@@ -118,7 +118,13 @@ export function ActivityLog({ jobId, maxHeight = 280 }: { readonly jobId: number
         const shown = open.has(e.id);
         return (
           <div key={e.id} className={`aline ${k.cls}`}>
-            <button type="button" className="ahead" onClick={() => void toggle(e)} aria-expanded={hasMore ? shown : undefined} disabled={!hasMore}>
+            <button
+              type="button"
+              className="ahead"
+              onClick={() => void toggle(e)}
+              aria-expanded={hasMore ? shown : undefined}
+              disabled={!hasMore}
+            >
               <span className="at">{clockSec(e.at)}</span>
               <span className="ak">{k.label}</span>
               <span className="am">{e.message}</span>

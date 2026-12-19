@@ -176,7 +176,8 @@ export const api = {
   },
 
   /** 프로젝트 폴더 안 파일 주소(그림 `<img src>`, PDF 열기, 내려받기). */
-  fileUrl: (projectId: number, path: string, download = false) => `/api/projects/${projectId}/file?path=${enc(path)}${download ? '&download=1' : ''}`,
+  fileUrl: (projectId: number, path: string, download = false) =>
+    `/api/projects/${projectId}/file?path=${enc(path)}${download ? '&download=1' : ''}`,
   csv: (projectId: number, path: string) => get<CsvView>(`/api/projects/${projectId}/csv?path=${enc(path)}`),
 
   jobs: {
@@ -184,7 +185,8 @@ export const api = {
     ofProject: (projectId: number, kinds: readonly JobKind[] = [], limit = 30, signal?: AbortSignal) =>
       get<JobView[]>(`/api/projects/${projectId}/jobs?${kinds.length > 0 ? `kind=${kinds.join(',')}&` : ''}limit=${limit}`, signal),
     get: (id: number) => get<JobView>(`/api/jobs/${id}`),
-    events: (id: number, after = 0, signal?: AbortSignal) => get<JobEventView[]>(`/api/jobs/${id}/events${after > 0 ? `?after=${after}` : ''}`, signal),
+    events: (id: number, after = 0, signal?: AbortSignal) =>
+      get<JobEventView[]>(`/api/jobs/${id}/events${after > 0 ? `?after=${after}` : ''}`, signal),
     abort: (id: number) => post<{ aborted: boolean }>(`/api/jobs/${id}/abort`),
   },
 

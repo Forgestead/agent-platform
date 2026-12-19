@@ -1,10 +1,10 @@
 import { type ComponentType, useEffect, useState } from 'react';
 
-import { flash } from '../lib/flash.ts';
 import { onLive, onReconnect, startLive } from '../lib/events.ts';
+import { flash } from '../lib/flash.ts';
 import { titleWithUnseen } from '../lib/job-notice.ts';
-import { navigate, type TabId, TABS, useRoute } from '../lib/router.ts';
 import { VisibleContext } from '../lib/resource.ts';
+import { navigate, type TabId, TABS, useRoute } from '../lib/router.ts';
 import { app, useApp, useProject } from '../lib/store.ts';
 import { toggleTheme } from '../lib/theme.ts';
 import { Chat } from '../screens/chat/Chat.tsx';
@@ -176,12 +176,13 @@ function NoProject() {
         </div>
         <h1>연구 폴더를 등록하세요</h1>
         <p>
-          Research Agent 는 연구 폴더 하나를 <b>프로젝트</b>로 삼아 참고 문헌을 분석하고, 내 연구와 비교하고, 문헌을 찾아 주고, 실험을 계획·실행해 결과를
-          기록합니다. 기록은 표·카드·차트로 한눈에 보입니다.
+          Research Agent 는 연구 폴더 하나를 <b>프로젝트</b>로 삼아 참고 문헌을 분석하고, 내 연구와 비교하고, 문헌을 찾아 주고, 실험을
+          계획·실행해 결과를 기록합니다. 기록은 표·카드·차트로 한눈에 보입니다.
         </p>
         <ol className="welcome-steps">
           <li>
-            <b>폴더 등록</b> 이 PC 의 연구 폴더 경로를 적습니다. Claude 가 폴더를 읽고 연구 개요(<code>RESEARCH.md</code>) 초안을 쓰게 할 수 있습니다.
+            <b>폴더 등록</b> 이 PC 의 연구 폴더 경로를 적습니다. Claude 가 폴더를 읽고 연구 개요(<code>RESEARCH.md</code>) 초안을 쓰게 할 수
+            있습니다.
           </li>
           <li>
             <b>참고 문헌 넣기</b> PDF 를 올리거나 <code>references/</code> 폴더에 넣으면 논문마다 분석해 서재 표에 채웁니다.
@@ -204,8 +205,8 @@ function MissingBanner({ root }: { readonly root: string }) {
     <div className="missing-band" role="alert">
       <Folder size={15} />
       <span>
-        <b>프로젝트 폴더를 찾을 수 없습니다:</b> <code>{root}</code>. 폴더를 옮기거나 지웠다면 PDF 올리기, 실험, 대화 같은 작업이 실패합니다. 원래 자리로
-        되돌리거나, 등록을 지우고 새 경로로 다시 등록하세요.
+        <b>프로젝트 폴더를 찾을 수 없습니다:</b> <code>{root}</code>. 폴더를 옮기거나 지웠다면 PDF 올리기, 실험, 대화 같은 작업이
+        실패합니다. 원래 자리로 되돌리거나, 등록을 지우고 새 경로로 다시 등록하세요.
       </span>
       <button type="button" className="btn xs" onClick={() => openDialog('project-settings')}>
         프로젝트 설정

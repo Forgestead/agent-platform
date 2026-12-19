@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+
+import { afterEach, beforeEach, expect, test } from 'bun:test';
 
 import { type Fixture, fixture } from './support/fixture.ts';
 import { callTool, services, type TestServices } from './support/services.ts';
@@ -45,7 +46,10 @@ test('propose_experiment: 재계획(EXP_PLAN + 실험 id)은 같은 실험의 �
   const p = f.project();
   await callTool(s, { projectId: p.id, kind: 'EXP_PLAN' }, 'propose_experiment', plan());
   const [exp] = s.experiments.list(p.id);
-  const out = await callTool(s, { projectId: p.id, kind: 'EXP_PLAN', experimentId: exp!.id, jobId: 8 }, 'propose_experiment', { ...plan(), steps: ['고친 단계'] });
+  const out = await callTool(s, { projectId: p.id, kind: 'EXP_PLAN', experimentId: exp!.id, jobId: 8 }, 'propose_experiment', {
+    ...plan(),
+    steps: ['고친 단계'],
+  });
   expect(out.isError).toBe(false);
   const all = s.experiments.list(p.id);
   expect(all.length).toBe(1);
@@ -78,14 +82,20 @@ test('record_experiment_result: 지표, 만든 파일(프로젝트 기준 경로
   const out = await callTool(s, { projectId: p.id, kind: 'EXP_RUN', experimentId: exp.id, jobId: 77 }, 'record_experiment_result', {
     experimentId: exp.id,
     status: 'SUCCESS',
-    metrics: [{ name: 'sum', value: 385 }, { name: 'time', value: 0.02, unit: 's' }],
+    metrics: [
+      { name: 'sum', value: 385 },
+      { name: 'time', value: 0.02, unit: 's' },
+    ],
     artifacts: ['result.csv', `${exp.dir}/fig/plot.png`, join(p.root, exp.dir, 'result.csv')],
     conclusion: '가설이 맞다',
   });
   expect(out).toMatchObject({ isError: false, text: '실험 1 결과를 기록했습니다: DONE' });
   expect(s.experiments.get(exp.id)).toMatchObject({
     status: 'DONE',
-    metrics: [{ name: 'sum', value: 385, unit: null }, { name: 'time', value: 0.02, unit: 's' }],
+    metrics: [
+      { name: 'sum', value: 385, unit: null },
+      { name: 'time', value: 0.02, unit: 's' },
+    ],
     artifacts: [`${exp.dir}/result.csv`, `${exp.dir}/fig/plot.png`],
     conclusion: '가설이 맞다',
   });
@@ -94,7 +104,13 @@ test('record_experiment_result: 지표, 만든 파일(프로젝트 기준 경로
 test('record_experiment_result: FAILURE 는 FAILED', async () => {
   const p = f.project();
   const exp = await running(p.id);
-  await callTool(s, { projectId: p.id, kind: 'EXP_RUN', experimentId: exp.id }, 'record_experiment_result', { experimentId: exp.id, status: 'FAILURE', metrics: [], artifacts: [], conclusion: '설치 실패' });
+  await callTool(s, { projectId: p.id, kind: 'EXP_RUN', experimentId: exp.id }, 'record_experiment_result', {
+    experimentId: exp.id,
+    status: 'FAILURE',
+    metrics: [],
+    artifacts: [],
+    conclusion: '설치 실패',
+  });
   expect(s.experiments.get(exp.id).status).toBe('FAILED');
 });
 
@@ -108,7 +124,9 @@ test('record_experiment_result: 폴더 밖 경로, 밖을 가리키는 링크, �
   const base = { experimentId: exp.id, status: 'SUCCESS', metrics: [], conclusion: 'c' };
   const outsideOut = await callTool(s, ctx, 'record_experiment_result', { ...base, artifacts: ['../../../x.csv'] });
   expect(outsideOut.text).toContain('프로젝트 폴더 안에 있어야 합니다');
-  expect((await callTool(s, ctx, 'record_experiment_result', { ...base, artifacts: [join(outside, 'x.csv')] })).text).toContain('프로젝트 폴더 안에');
+  expect((await callTool(s, ctx, 'record_experiment_result', { ...base, artifacts: [join(outside, 'x.csv')] })).text).toContain(
+    '프로젝트 폴더 안에',
+  );
   expect((await callTool(s, ctx, 'record_experiment_result', { ...base, artifacts: ['link.csv'] })).text).toContain('프로젝트 폴더 안에');
   expect((await callTool(s, ctx, 'record_experiment_result', { ...base, artifacts: ['nope.csv'] })).text).toContain('만든 파일이 없습니다');
   expect(s.experiments.get(exp.id).status).toBe('RUNNING');
@@ -120,7 +138,24 @@ test('record_experiment_result: 다른 실험 id, 실행 중이 아닌 실험, �
   await callTool(s, { projectId: p.id, kind: 'EXP_PLAN' }, 'propose_experiment', plan('other'));
   const other = s.experiments.list(p.id).find((e) => e.id !== exp.id)!;
   const base = { status: 'SUCCESS', metrics: [], artifacts: [], conclusion: 'c' };
-  expect((await callTool(s, { projectId: p.id, kind: 'EXP_RUN', experimentId: exp.id }, 'record_experiment_result', { ...base, experimentId: other.id })).text).toContain(`이 실행의 실험은 id ${exp.id}`);
-  expect((await callTool(s, { projectId: p.id, kind: 'CHAT' }, 'record_experiment_result', { ...base, experimentId: other.id })).text).toContain('실행 중(RUNNING)인 실험에만');
-  expect((await callTool(s, { projectId: p.id, kind: 'EXP_RUN', experimentId: exp.id }, 'record_experiment_result', { ...base, experimentId: exp.id, metrics: [{ name: 'a', value: 'high' }] })).isError).toBe(true);
+  expect(
+    (
+      await callTool(s, { projectId: p.id, kind: 'EXP_RUN', experimentId: exp.id }, 'record_experiment_result', {
+        ...base,
+        experimentId: other.id,
+      })
+    ).text,
+  ).toContain(`이 실행의 실험은 id ${exp.id}`);
+  expect(
+    (await callTool(s, { projectId: p.id, kind: 'CHAT' }, 'record_experiment_result', { ...base, experimentId: other.id })).text,
+  ).toContain('실행 중(RUNNING)인 실험에만');
+  expect(
+    (
+      await callTool(s, { projectId: p.id, kind: 'EXP_RUN', experimentId: exp.id }, 'record_experiment_result', {
+        ...base,
+        experimentId: exp.id,
+        metrics: [{ name: 'a', value: 'high' }],
+      })
+    ).isError,
+  ).toBe(true);
 });

@@ -50,7 +50,14 @@ test('덧붙임: 개요 요약, 참고 문헌(키, 제목, 분석 여부), 최�
   );
 });
 
-const plan = (title: string, hypothesis: string) => ({ title, hypothesis, steps: ['돌린다'], commands: [], metrics: ['val_acc'], estimatedMinutes: 5 });
+const plan = (title: string, hypothesis: string) => ({
+  title,
+  hypothesis,
+  steps: ['돌린다'],
+  commands: [],
+  metrics: ['val_acc'],
+  estimatedMinutes: 5,
+});
 
 /** 실험 하나를 끝까지: 계획 -> 승인 -> 실행 -> 결과. */
 function finished(
@@ -116,11 +123,18 @@ test('결론의 마크다운 기호(줄 앞 #, -, > 와 **)는 떼고 싣는다'
 
 test('실패한 실험도 결론을 싣고, 계획뿐인 실험은 가설만 싣는다', () => {
   const p = f.project();
-  finished(p.id, 'Batch 64', '배치 64 가 더 낫다', { status: 'FAILURE', metrics: [], conclusion: '메모리 부족으로 실패. 배치 32 로 다시 해야 한다.' });
+  finished(p.id, 'Batch 64', '배치 64 가 더 낫다', {
+    status: 'FAILURE',
+    metrics: [],
+    conclusion: '메모리 부족으로 실패. 배치 32 로 다시 해야 한다.',
+  });
   s.experiments.propose(p.id, plan('Batch 32', '배치 32 는 돈다'));
   const lines = experimentSection(promptOf(p.id)).split('\n');
   const failed = lines.findIndex((l) => l.includes('Batch 64: FAILED'));
-  expect(lines.slice(failed + 1, failed + 3)).toEqual(['  - 가설: 배치 64 가 더 낫다', '  - 결론: 메모리 부족으로 실패. 배치 32 로 다시 해야 한다.']);
+  expect(lines.slice(failed + 1, failed + 3)).toEqual([
+    '  - 가설: 배치 64 가 더 낫다',
+    '  - 결론: 메모리 부족으로 실패. 배치 32 로 다시 해야 한다.',
+  ]);
   const planned = lines.findIndex((l) => l.includes('Batch 32: PLANNED'));
   expect(lines[planned + 1]).toBe('  - 가설: 배치 32 는 돈다');
   expect(lines[planned + 2]?.startsWith('  - ')).toBe(false);
@@ -132,7 +146,11 @@ test('실험은 최근 15개까지, 줄마다 길이 상한이 있어 문맥이 
   for (let i = 1; i <= 18; i++) {
     finished(p.id, `Run ${i} ${'t'.repeat(100)}`, long, {
       status: 'SUCCESS',
-      metrics: Array.from({ length: 6 }, (_, k) => ({ name: `metric-${k}-${'n'.repeat(90)}`, value: 123456.789 + k, unit: 'u'.repeat(30) })),
+      metrics: Array.from({ length: 6 }, (_, k) => ({
+        name: `metric-${k}-${'n'.repeat(90)}`,
+        value: 123456.789 + k,
+        unit: 'u'.repeat(30),
+      })),
       conclusion: long,
     });
   }

@@ -9,11 +9,20 @@ import { Download, External, Folder, Image, Table } from '../../ui/icons.tsx';
  * 만든 파일 미리보기: 그림은 이미지로, csv 는 펼치면 앞 50행 표로, 그 밖은 이름·크기·내려받기.
  * Claude 가 결과로 꼽은 파일(`artifacts`)은 「결과」 표시를 붙인다.
  */
-export function Files({ projectId, files, artifacts }: { readonly projectId: number; readonly files: readonly FileView[]; readonly artifacts: readonly string[] }) {
+export function Files({
+  projectId,
+  files,
+  artifacts,
+}: {
+  readonly projectId: number;
+  readonly files: readonly FileView[];
+  readonly artifacts: readonly string[];
+}) {
   const images = files.filter((f) => f.kind === 'image');
   const csvs = files.filter((f) => f.kind === 'csv');
   const others = files.filter((f) => f.kind === 'other');
-  const isArtifact = (f: FileView) => artifacts.some((a) => a === f.path || f.path.endsWith(`/${a}`) || a.endsWith(`/${f.name}`) || a === f.name);
+  const isArtifact = (f: FileView) =>
+    artifacts.some((a) => a === f.path || f.path.endsWith(`/${a}`) || a.endsWith(`/${f.name}`) || a === f.name);
   return (
     <section className="card" aria-labelledby="ed-files-h">
       <h2 className="card-h" id="ed-files-h">
@@ -76,7 +85,13 @@ export function Files({ projectId, files, artifacts }: { readonly projectId: num
                     {ago(f.modifiedAt)}
                   </td>
                   <td className="f-act">
-                    <a className="icon-btn sm bare" href={api.fileUrl(projectId, f.path, true)} download={f.name} aria-label={`${f.name} 내려받기`} title="내려받기">
+                    <a
+                      className="icon-btn sm bare"
+                      href={api.fileUrl(projectId, f.path, true)}
+                      download={f.name}
+                      aria-label={`${f.name} 내려받기`}
+                      title="내려받기"
+                    >
                       <Download />
                     </a>
                   </td>

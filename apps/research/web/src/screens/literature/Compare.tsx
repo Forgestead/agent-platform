@@ -1,4 +1,4 @@
-import { RELATION_LABELS, RELATIONS, type Relation } from '@api/research.ts';
+import { type Relation, RELATION_LABELS, RELATIONS } from '@api/research.ts';
 import type { ComparisonsView, ComparisonView } from '@api/views.ts';
 import { type ReactNode, useState } from 'react';
 
@@ -45,7 +45,11 @@ export function Compare({ projectId, comps }: { readonly projectId: number; read
   };
 
   if (comps.data === null) {
-    return <div className="card">{comps.error === null ? <Skeleton lines={5} /> : <div className="callout err">비교 기록을 읽지 못했습니다: {comps.error}</div>}</div>;
+    return (
+      <div className="card">
+        {comps.error === null ? <Skeleton lines={5} /> : <div className="callout err">비교 기록을 읽지 못했습니다: {comps.error}</div>}
+      </div>
+    );
   }
   const d = comps.data;
   const running = jobs.find((j) => j.status === 'RUNNING') ?? jobs[0];
@@ -87,8 +91,21 @@ export function Compare({ projectId, comps }: { readonly projectId: number; read
       </div>
 
       <div className={`pos-grid${posFlash ? ' flash' : ''}`}>
-        <PosCard title="차별점" sub="내 연구만의 것" icon={<Target size={14} />} items={d.positioning?.differentiators ?? null} empty="비교가 끝나면 내 연구의 차별점이 여기에 정리됩니다." />
-        <PosCard title="공백·기회" sub="문헌이 다루지 않은 것" icon={<Warn size={14} />} items={d.positioning?.gaps ?? null} empty="문헌들이 다루지 않은 공백과 기회가 여기에 정리됩니다." toExperiment />
+        <PosCard
+          title="차별점"
+          sub="내 연구만의 것"
+          icon={<Target size={14} />}
+          items={d.positioning?.differentiators ?? null}
+          empty="비교가 끝나면 내 연구의 차별점이 여기에 정리됩니다."
+        />
+        <PosCard
+          title="공백·기회"
+          sub="문헌이 다루지 않은 것"
+          icon={<Warn size={14} />}
+          items={d.positioning?.gaps ?? null}
+          empty="문헌들이 다루지 않은 공백과 기회가 여기에 정리됩니다."
+          toExperiment
+        />
       </div>
 
       <section className="card" aria-labelledby="cmp-list-h">
@@ -102,11 +119,22 @@ export function Compare({ projectId, comps }: { readonly projectId: number; read
         </h2>
         {d.items.length > 0 ? (
           <div className="chips rel-filter" role="group" aria-label="관계로 거르기">
-            <button type="button" className={`chip${rel === null ? ' accent' : ''}`} aria-pressed={rel === null} onClick={() => setRel(null)}>
+            <button
+              type="button"
+              className={`chip${rel === null ? ' accent' : ''}`}
+              aria-pressed={rel === null}
+              onClick={() => setRel(null)}
+            >
               전체 {d.items.length}
             </button>
             {RELATIONS.filter((r) => counts.has(r)).map((r) => (
-              <button key={r} type="button" className={`chip${rel === r ? ' accent' : ''}`} aria-pressed={rel === r} onClick={() => setRel(rel === r ? null : r)}>
+              <button
+                key={r}
+                type="button"
+                className={`chip${rel === r ? ' accent' : ''}`}
+                aria-pressed={rel === r}
+                onClick={() => setRel(rel === r ? null : r)}
+              >
                 {RELATION_LABELS[r]} {counts.get(r)}
               </button>
             ))}
@@ -114,7 +142,11 @@ export function Compare({ projectId, comps }: { readonly projectId: number; read
         ) : null}
         {d.items.length === 0 ? (
           <Empty small title="아직 비교 기록이 없습니다">
-            <p>{d.comparable === 0 ? '먼저 「서재」에 논문 PDF 를 넣어 분석하세요.' : '위 「비교하기」를 누르면 문헌마다 내 연구와의 관계를 기록합니다.'}</p>
+            <p>
+              {d.comparable === 0
+                ? '먼저 「서재」에 논문 PDF 를 넣어 분석하세요.'
+                : '위 「비교하기」를 누르면 문헌마다 내 연구와의 관계를 기록합니다.'}
+            </p>
           </Empty>
         ) : (
           <div className="cmp-list">

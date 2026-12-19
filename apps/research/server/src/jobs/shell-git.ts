@@ -56,7 +56,10 @@ export function renderGitConfig(identity: GitIdentity, tempDir: string): string 
 
 /** git 설정 값 따옴표: 줄바꿈은 빈칸으로, `\` 와 `"` 는 이스케이프. */
 function quote(value: string): string {
-  return `"${value.replace(/[\r\n]+/g, ' ').replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+  return `"${value
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')}"`;
 }
 
 /** 그 실행의 임시 폴더에 설정 파일을 쓴다. */

@@ -1,6 +1,5 @@
-import { expect, test } from 'bun:test';
-
 import { REFERENCE_STATUS_LABELS } from '@api/research.ts';
+import { expect, test } from 'bun:test';
 
 import { waitingItems } from '../src/screens/overview/waiting.ts';
 

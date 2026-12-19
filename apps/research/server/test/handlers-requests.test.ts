@@ -1,7 +1,8 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+import { afterEach, beforeEach, expect, test } from 'bun:test';
 
 import { tinyPdf } from '../scripts/tiny-pdf.ts';
 import { experimentDir, renderPlan } from '../src/experiment/plan-md.ts';
@@ -34,7 +35,17 @@ test('9종을 접수하면 표의 요청(작업 폴더, 허용 목록, 권한, �
     () => ({ text: 'overview' }),
     async (_req, tools) => {
       await tools.call('mcp__research__save_paper_analysis', {
-        referenceId: ref.id, title: 'T', authors: ['A B'], problem: 'p', method: 'm', data: 'd', results: 'r', metrics: [], limitations: 'l', keywords: ['k'], bibtex: '@misc{x, title={T}}',
+        referenceId: ref.id,
+        title: 'T',
+        authors: ['A B'],
+        problem: 'p',
+        method: 'm',
+        data: 'd',
+        results: 'r',
+        metrics: [],
+        limitations: 'l',
+        keywords: ['k'],
+        bibtex: '@misc{x, title={T}}',
       });
     },
     () => ({}),
@@ -47,7 +58,13 @@ test('9종을 접수하면 표의 요청(작업 폴더, 허용 목록, 권한, �
     },
     async (_req, tools) => {
       const [exp] = rig.s.experiments.list(p.id);
-      await tools.call('mcp__research__record_experiment_result', { experimentId: exp!.id, status: 'SUCCESS', metrics: [{ name: 'sum', value: 385 }], artifacts: [], conclusion: 'ok' });
+      await tools.call('mcp__research__record_experiment_result', {
+        experimentId: exp!.id,
+        status: 'SUCCESS',
+        metrics: [{ name: 'sum', value: 385 }],
+        artifacts: [],
+        conclusion: 'ok',
+      });
       return { sessionId: 'EXP-1' };
     },
     () => ({}),
@@ -96,7 +113,9 @@ test('9종을 접수하면 표의 요청(작업 폴더, 허용 목록, 권한, �
   expect(web).toContain('.envrc, .git/, .venv/bin/)도 고칠 수 없다');
   const run = rig.requests[5]?.appendSystemPrompt ?? '';
   expect(run).toContain('「실행」 모드');
-  expect(run).toContain('(.git/hooks, .git/config, 서브모듈과 작업 트리의 git 폴더(.git/modules, .git/worktrees), .claude/, .vscode/, .idea/, .envrc)도 고칠 수 없다');
+  expect(run).toContain(
+    '(.git/hooks, .git/config, 서브모듈과 작업 트리의 git 폴더(.git/modules, .git/worktrees), .claude/, .vscode/, .idea/, .envrc)도 고칠 수 없다',
+  );
   expect(run).toContain('셸(Bash)로 명령을 돌릴 수 있다');
   expect(run).toContain('웹 검색, 웹 읽기, 후보 논문 기록(add_candidate)이 없다');
   expect(run).toContain('propose_experiment 로 실험을 제안한다');
@@ -146,7 +165,13 @@ test('실험 실행은 기록의 승인한 계획을 프롬프트로 받고, 바
   let seen = '';
   rig.respond(async (req, tools) => {
     seen = readFileSync(planMd, 'utf8');
-    await tools.call('mcp__research__record_experiment_result', { experimentId: exp!.id, status: 'SUCCESS', metrics: [], artifacts: [], conclusion: 'ok' });
+    await tools.call('mcp__research__record_experiment_result', {
+      experimentId: exp!.id,
+      status: 'SUCCESS',
+      metrics: [],
+      artifacts: [],
+      conclusion: 'ok',
+    });
   });
   rig.jobs.approve(exp!.id);
   await rig.idle();
@@ -216,7 +241,12 @@ test('실행의 임시 폴더는 실행 중에만 있고, 실패해도 중단해
     expect(t.git).toBe(`${t.dir}/gitconfig`);
     expect(t.gitText).toStartWith('[user]\n\tname = "Rig \\"Tester\\""\n\temail = "rig@example.invalid"\n[core]\n');
   }
-  expect(rig.jobs.list(p.id, { kinds: ['EXP_RUN'] }).map((j) => j.status).sort()).toEqual(['ABORTED', 'FAILED']);
+  expect(
+    rig.jobs
+      .list(p.id, { kinds: ['EXP_RUN'] })
+      .map((j) => j.status)
+      .sort(),
+  ).toEqual(['ABORTED', 'FAILED']);
 });
 
 test('작업은 그 작업의 맞춤 도구만 쓴다: 다른 기록 도구는 권한에서 막힌다', async () => {
@@ -224,7 +254,18 @@ test('작업은 그 작업의 맞춤 도구만 쓴다: 다른 기록 도구는 �
   const outcomes: boolean[] = [];
   rig.respond(async (_req, tools) => {
     outcomes.push((await tools.call('mcp__research__add_todo', { text: '할 일' })).allowed);
-    outcomes.push((await tools.call('mcp__research__add_candidate', { title: 't', authors: [], url: 'https://x.org', summary: 's', reason: 'r', relevance: 3 })).allowed);
+    outcomes.push(
+      (
+        await tools.call('mcp__research__add_candidate', {
+          title: 't',
+          authors: [],
+          url: 'https://x.org',
+          summary: 's',
+          reason: 'r',
+          relevance: 3,
+        })
+      ).allowed,
+    );
   });
   rig.jobs.status(p.id);
   await rig.idle();

@@ -6,10 +6,10 @@ import { ExperimentService } from '../experiment/experiment-service.ts';
 import type { RunFn } from '../jobs/handlers.ts';
 import { JobService } from '../jobs/job-service.ts';
 import { ProjectService } from '../project/project-service.ts';
+import { RecordService } from '../record/record-service.ts';
 import { CandidateService } from '../reference/candidate-service.ts';
 import { type Downloaded, downloadPdf } from '../reference/download.ts';
 import { ReferenceService } from '../reference/reference-service.ts';
-import { RecordService } from '../record/record-service.ts';
 import type { ToolServices } from '../tools/research-tools.ts';
 
 export interface AppServices extends ToolServices {

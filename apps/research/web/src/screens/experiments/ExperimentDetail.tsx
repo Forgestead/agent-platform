@@ -14,9 +14,9 @@ import { Back, Check, Flask, Play, Plus, Stop, Table, Terminal, Trash, Warn } fr
 import { confirmAsk } from '../../ui/Modal.tsx';
 import { toast } from '../../ui/toast.tsx';
 import { Commands } from './Commands.tsx';
+import { Files } from './Files.tsx';
 import { canContinue, continueIdea, newExperimentHref } from './next-idea.ts';
 import { PlanCard } from './PlanCard.tsx';
-import { Files } from './Files.tsx';
 
 /**
  * 실험 상세: 계획(가설·단계·돌릴 명령·볼 지표·예상 시간), 승인·피드백(계획일 때, Windows 면 승인 비활성과 이유), 계획 버리기,
@@ -108,7 +108,11 @@ function DetailBody({ projectId, d }: { readonly projectId: number; readonly d: 
   const discard = async () => {
     const yes = await confirmAsk({
       title: '계획 버리기',
-      body: <p>실험 {pad3(e.no)} 「{e.title}」 의 계획을 버립니다. 실행하지 않고 「중단」 상태로 남습니다.</p>,
+      body: (
+        <p>
+          실험 {pad3(e.no)} 「{e.title}」 의 계획을 버립니다. 실행하지 않고 「중단」 상태로 남습니다.
+        </p>
+      ),
       ok: '계획 버리기',
       danger: true,
     });
@@ -130,7 +134,12 @@ function DetailBody({ projectId, d }: { readonly projectId: number; readonly d: 
     if (e.runJobId === null) {
       return;
     }
-    const yes = await confirmAsk({ title: '실험 중단', body: <p>도는 실험을 멈춥니다. 그때까지 만든 파일은 폴더에 남습니다.</p>, ok: '중단', danger: true });
+    const yes = await confirmAsk({
+      title: '실험 중단',
+      body: <p>도는 실험을 멈춥니다. 그때까지 만든 파일은 폴더에 남습니다.</p>,
+      ok: '중단',
+      danger: true,
+    });
     if (!yes) {
       return;
     }
@@ -171,7 +180,11 @@ function DetailBody({ projectId, d }: { readonly projectId: number; readonly d: 
           </span>
           <span title={fullTime(e.createdAt)}>계획 {shortDate(e.createdAt, now, true)}</span>
           {e.startedAt === null ? null : <span title={fullTime(e.startedAt)}>시작 {shortDate(e.startedAt, now, true)}</span>}
-          {took === '' ? <span>예상 {e.plan.estimatedMinutes}분</span> : <span>{e.status === 'RUNNING' ? `${took}째 (예상 ${e.plan.estimatedMinutes}분)` : `걸린 시간 ${took}`}</span>}
+          {took === '' ? (
+            <span>예상 {e.plan.estimatedMinutes}분</span>
+          ) : (
+            <span>{e.status === 'RUNNING' ? `${took}째 (예상 ${e.plan.estimatedMinutes}분)` : `걸린 시간 ${took}`}</span>
+          )}
         </div>
       </section>
 
@@ -233,7 +246,9 @@ function DetailBody({ projectId, d }: { readonly projectId: number; readonly d: 
                   <Trash /> 계획 버리기
                 </button>
               </div>
-              <div className="hint">실행은 샌드박스에서 돕니다: 파일 쓰기는 프로젝트 폴더 안, 네트워크는 프로젝트 설정의 허용 도메인만.</div>
+              <div className="hint">
+                실행은 샌드박스에서 돕니다: 파일 쓰기는 프로젝트 폴더 안, 네트워크는 프로젝트 설정의 허용 도메인만.
+              </div>
               <form className="fb" onSubmit={(ev) => void sendFeedback(ev)}>
                 <label className="lb" htmlFor={`fb-${e.id}`}>
                   피드백(계획 다시 세우기)
@@ -264,11 +279,20 @@ function DetailBody({ projectId, d }: { readonly projectId: number; readonly d: 
                 </span>
                 {e.status === 'RUNNING' ? '실행 중' : '실행 줄에서 기다리는 중'}
                 <span className="sp" />
-                <button type="button" className="btn sm danger" onClick={() => void abort()} disabled={busy !== null || e.runJobId === null}>
+                <button
+                  type="button"
+                  className="btn sm danger"
+                  onClick={() => void abort()}
+                  disabled={busy !== null || e.runJobId === null}
+                >
                   <Stop size={11} /> 중단
                 </button>
               </h2>
-              {e.runJobId === null ? <div className="hint">실행 작업을 준비하고 있습니다.</div> : <ActivityLog jobId={e.runJobId} maxHeight={320} />}
+              {e.runJobId === null ? (
+                <div className="hint">실행 작업을 준비하고 있습니다.</div>
+              ) : (
+                <ActivityLog jobId={e.runJobId} maxHeight={320} />
+              )}
             </section>
           ) : null}
 
@@ -293,9 +317,14 @@ function DetailBody({ projectId, d }: { readonly projectId: number; readonly d: 
               결론
             </h2>
             {e.conclusion === null || e.conclusion.trim() === '' ? (
-              <div className="hint">{e.status === 'DONE' || e.status === 'FAILED' ? '결론이 남지 않았습니다.' : '실행이 끝나면 Claude 가 결론을 남깁니다.'}</div>
+              <div className="hint">
+                {e.status === 'DONE' || e.status === 'FAILED' ? '결론이 남지 않았습니다.' : '실행이 끝나면 Claude 가 결론을 남깁니다.'}
+              </div>
             ) : (
-              <div className={`md conclusion ${e.status === 'FAILED' ? 'bad' : ''}`} dangerouslySetInnerHTML={{ __html: mdLite(e.conclusion) }} />
+              <div
+                className={`md conclusion ${e.status === 'FAILED' ? 'bad' : ''}`}
+                dangerouslySetInnerHTML={{ __html: mdLite(e.conclusion) }}
+              />
             )}
           </section>
 
@@ -314,7 +343,9 @@ function DetailBody({ projectId, d }: { readonly projectId: number; readonly d: 
               ) : null}
             </h2>
             {e.metrics.length === 0 ? (
-              <div className="hint">{e.status === 'PLANNED' ? `실행하면 잴 지표: ${e.plan.metrics.join(', ') || '–'}` : '기록된 지표가 없습니다.'}</div>
+              <div className="hint">
+                {e.status === 'PLANNED' ? `실행하면 잴 지표: ${e.plan.metrics.join(', ') || '–'}` : '기록된 지표가 없습니다.'}
+              </div>
             ) : (
               <table className="tbl">
                 <thead>

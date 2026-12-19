@@ -27,7 +27,10 @@ export function CandidateCard({ c, onChanged }: { readonly c: CandidateView; rea
         setLinkOnly(why);
         toast(`「${c.title}」는 링크만 넣었습니다${inParens(why)}. 원문에서 PDF 를 내려받아 서재에 올리면 분석합니다.`, 'warn');
       } else if (r.analyzeError !== null) {
-        toast(`「${c.title}」 PDF 는 서재에 넣었지만 분석을 접수하지 못했습니다${inParens(r.analyzeError)}. 서재에서 「다시 분석」을 누르세요.`, 'warn');
+        toast(
+          `「${c.title}」 PDF 는 서재에 넣었지만 분석을 접수하지 못했습니다${inParens(r.analyzeError)}. 서재에서 「다시 분석」을 누르세요.`,
+          'warn',
+        );
       } else {
         toast(`「${c.title}」 PDF 를 받아 서재에 넣었습니다. Claude 가 분석합니다.`, 'ok');
         void app.loadActive();
@@ -52,7 +55,9 @@ export function CandidateCard({ c, onChanged }: { readonly c: CandidateView; rea
     }
   };
 
-  const meta = [c.year === null ? null : String(c.year), c.venue, authorsText(c.authors, 3) || null].filter((x): x is string => x !== null && x !== '');
+  const meta = [c.year === null ? null : String(c.year), c.venue, authorsText(c.authors, 3) || null].filter(
+    (x): x is string => x !== null && x !== '',
+  );
   return (
     <article className={`cand${flashOn ? ' flash' : ''}${busy === 'accept' ? ' busy' : ''}`} aria-labelledby={`cand-${c.id}`}>
       <div className="cand-top">
@@ -86,11 +91,23 @@ export function CandidateCard({ c, onChanged }: { readonly c: CandidateView; rea
       <div className="cand-actions">
         {c.state === 'PENDING' ? (
           <>
-            <button type="button" className="btn sm primary" onClick={() => void accept()} disabled={busy !== null} aria-label={`${c.title} 서재에 추가`}>
+            <button
+              type="button"
+              className="btn sm primary"
+              onClick={() => void accept()}
+              disabled={busy !== null}
+              aria-label={`${c.title} 서재에 추가`}
+            >
               {busy === 'accept' ? <span className="spin" aria-hidden="true" /> : <Plus size={13} />}
               {busy === 'accept' ? (c.pdfUrl === null ? '넣는 중…' : 'PDF 받는 중…(최대 1분)') : '추가'}
             </button>
-            <button type="button" className="btn sm ghost" onClick={() => void dismiss()} disabled={busy !== null} aria-label={`${c.title} 무시`}>
+            <button
+              type="button"
+              className="btn sm ghost"
+              onClick={() => void dismiss()}
+              disabled={busy !== null}
+              aria-label={`${c.title} 무시`}
+            >
               {busy === 'dismiss' ? <span className="spin" aria-hidden="true" /> : <X size={13} />} 무시
             </button>
           </>

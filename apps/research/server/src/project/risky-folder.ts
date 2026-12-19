@@ -36,7 +36,21 @@ const POSIX_SYSTEM = [
 ];
 
 /** 여러 사람, 프로그램이 함께 쓰는 폴더(통째로만 막고 그 아래 연구 폴더는 된다). */
-const POSIX_SHARED = ['/Users', '/home', '/var', '/private', '/private/var', '/tmp', '/private/tmp', '/opt', '/Volumes', '/mnt', '/media', '/srv', '/Network'];
+const POSIX_SHARED = [
+  '/Users',
+  '/home',
+  '/var',
+  '/private',
+  '/private/var',
+  '/tmp',
+  '/private/tmp',
+  '/opt',
+  '/Volumes',
+  '/mnt',
+  '/media',
+  '/srv',
+  '/Network',
+];
 
 /** 홈 바로 아래의 설정 폴더(점으로 시작하는 폴더도 모두). */
 const HOME_SETTINGS = ['library', 'appdata'];
@@ -52,7 +66,8 @@ export function riskyFolderReason(path: string, options: RiskyOptions = { home: 
     const resolved = p.resolve(s);
     return options.windows ? resolved.toLowerCase() : resolved;
   };
-  const inside = (parent: string, child: string) => child === parent || child.startsWith(parent.endsWith(p.sep) ? parent : `${parent}${p.sep}`);
+  const inside = (parent: string, child: string) =>
+    child === parent || child.startsWith(parent.endsWith(p.sep) ? parent : `${parent}${p.sep}`);
   const target = norm(path);
   const home = norm(options.home);
 

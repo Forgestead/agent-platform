@@ -6,7 +6,7 @@ import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { realPath, sameFile } from '@forgestead/agent-core/platform/real-path.ts';
 import { and, eq, sql } from 'drizzle-orm';
 
-import { DEFAULT_ALLOWED_DOMAINS, type Positioning, STAGES, type Stage } from '../api/research.ts';
+import { DEFAULT_ALLOWED_DOMAINS, type Positioning, type Stage, STAGES } from '../api/research.ts';
 import type { ProjectView } from '../api/views.ts';
 import type { ResearchDb } from '../db/open.ts';
 import { project, type ProjectRow } from '../db/schema.ts';

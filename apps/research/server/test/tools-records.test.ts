@@ -14,7 +14,10 @@ afterEach(() => f.cleanup());
 
 test('record_finding: 한 줄로 남기고, 대화의 발견은 출처가 그 작업', async () => {
   const p = f.project();
-  const out = await callTool(s, { projectId: p.id, jobId: 12, kind: 'CHAT' }, 'record_finding', { text: '작은 모델도\n충분하다', sourceKind: 'CHAT' });
+  const out = await callTool(s, { projectId: p.id, jobId: 12, kind: 'CHAT' }, 'record_finding', {
+    text: '작은 모델도\n충분하다',
+    sourceKind: 'CHAT',
+  });
   expect(out.isError).toBe(false);
   expect(s.records.findings(p.id)[0]).toMatchObject({ text: '작은 모델도 충분하다', sourceKind: 'CHAT', sourceId: '12', jobId: 12 });
 });
@@ -22,10 +25,19 @@ test('record_finding: 한 줄로 남기고, 대화의 발견은 출처가 그 �
 test('record_finding: 논문, 실험 출처 id 는 그 프로젝트에 있어야 한다', async () => {
   const p = f.project();
   const ref = s.references.addPdf(p.id, 'a.pdf', tinyPdf(['x']));
-  expect((await callTool(s, { projectId: p.id }, 'record_finding', { text: '논문 발견', sourceKind: 'PAPER', sourceId: String(ref.id) })).isError).toBe(false);
-  expect((await callTool(s, { projectId: p.id }, 'record_finding', { text: 'x', sourceKind: 'PAPER', sourceId: '999' })).text).toContain('참고 문헌 id 999');
-  expect((await callTool(s, { projectId: p.id }, 'record_finding', { text: 'x', sourceKind: 'EXPERIMENT', sourceId: '5' })).text).toContain('실험 id 5');
-  expect((await callTool(s, { projectId: p.id }, 'record_finding', { text: 'x', sourceKind: 'PAPER', sourceId: 'abc' })).text).toContain('숫자여야');
+  expect(
+    (await callTool(s, { projectId: p.id }, 'record_finding', { text: '논문 발견', sourceKind: 'PAPER', sourceId: String(ref.id) }))
+      .isError,
+  ).toBe(false);
+  expect((await callTool(s, { projectId: p.id }, 'record_finding', { text: 'x', sourceKind: 'PAPER', sourceId: '999' })).text).toContain(
+    '참고 문헌 id 999',
+  );
+  expect((await callTool(s, { projectId: p.id }, 'record_finding', { text: 'x', sourceKind: 'EXPERIMENT', sourceId: '5' })).text).toContain(
+    '실험 id 5',
+  );
+  expect((await callTool(s, { projectId: p.id }, 'record_finding', { text: 'x', sourceKind: 'PAPER', sourceId: 'abc' })).text).toContain(
+    '숫자여야',
+  );
   expect((await callTool(s, { projectId: p.id }, 'record_finding', { text: 'x', sourceKind: 'BLOG' })).isError).toBe(true);
   expect((await callTool(s, { projectId: p.id }, 'record_finding', { text: '', sourceKind: 'CHAT' })).isError).toBe(true);
   expect(s.records.findings(p.id).map((r) => r.text)).toEqual(['논문 발견']);

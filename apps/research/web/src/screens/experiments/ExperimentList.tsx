@@ -69,13 +69,16 @@ export function ExperimentList({
       )}
 
       {list.data === null ? (
-        <div className="card">{list.error === null ? <Skeleton lines={4} /> : <div className="callout err">실험 목록을 읽지 못했습니다: {list.error}</div>}</div>
+        <div className="card">
+          {list.error === null ? <Skeleton lines={4} /> : <div className="callout err">실험 목록을 읽지 못했습니다: {list.error}</div>}
+        </div>
       ) : exps.length === 0 && planning.length === 0 ? (
         <div className="card">
           <Empty icon={<Flask size={22} />} title="아직 실험이 없습니다">
             <p>
-              「새 실험」에 확인하고 싶은 아이디어를 적으면 Claude 가 가설·단계·돌릴 명령·볼 지표를 담은 계획을 세웁니다. 계획을 보고 승인하면 실행하고,
-              결과(지표, 그림, 결론)를 이 화면에 기록합니다. 실험마다 연구 폴더의 <code>experiments/001-이름/</code> 에 파일이 남습니다.
+              「새 실험」에 확인하고 싶은 아이디어를 적으면 Claude 가 가설·단계·돌릴 명령·볼 지표를 담은 계획을 세웁니다. 계획을 보고
+              승인하면 실행하고, 결과(지표, 그림, 결론)를 이 화면에 기록합니다. 실험마다 연구 폴더의 <code>experiments/001-이름/</code> 에
+              파일이 남습니다.
             </p>
             <button type="button" className="btn primary" onClick={openNew}>
               <Plus size={14} /> 새 실험
@@ -162,7 +165,11 @@ function ExpCard({ e }: { readonly e: ExperimentView }) {
           </span>
         )}
         <span className="sp" />
-        {took === '' ? <span className="muted">예상 {e.plan.estimatedMinutes}분</span> : <span>{e.status === 'RUNNING' ? `${took}째` : took}</span>}
+        {took === '' ? (
+          <span className="muted">예상 {e.plan.estimatedMinutes}분</span>
+        ) : (
+          <span>{e.status === 'RUNNING' ? `${took}째` : took}</span>
+        )}
       </div>
     </a>
   );

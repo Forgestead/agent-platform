@@ -1,6 +1,19 @@
 import { describe, expect, test } from 'bun:test';
 
-import { ago, authorsText, duration, fileSize, inParens, looksAbsolute, looksDomain, metricValue, pad3, span, stripKind, urlHost } from '../src/lib/format.ts';
+import {
+  ago,
+  authorsText,
+  duration,
+  fileSize,
+  inParens,
+  looksAbsolute,
+  looksDomain,
+  metricValue,
+  pad3,
+  span,
+  stripKind,
+  urlHost,
+} from '../src/lib/format.ts';
 
 describe('format', () => {
   test('실험 번호는 3자리', () => {

@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { ClaudeRunRequest } from '@forgestead/agent-core/claude/runner.ts';
+import { afterEach, beforeEach, expect, test } from 'bun:test';
 
 import type { CsvView, ErrorBody, ExperimentDetailView, ExperimentView, JobView } from '../src/api/views.ts';
 import { type HttpRig, httpRig } from './support/http.ts';
@@ -13,11 +13,20 @@ beforeEach(() => {
 });
 afterEach(() => rig.close());
 
-const plan = { title: 'Squares', hypothesis: '1..10 제곱합은 385', steps: ['계산', 'CSV 저장'], commands: ['python3 sum.py'], metrics: ['sum'], estimatedMinutes: 1 };
+const plan = {
+  title: 'Squares',
+  hypothesis: '1..10 제곱합은 385',
+  steps: ['계산', 'CSV 저장'],
+  commands: ['python3 sum.py'],
+  metrics: ['sum'],
+  estimatedMinutes: 1,
+};
 
 /** 실행기가 남기는 꼴 그대로 Bash 호출과 결과를 낸다. */
 function bash(req: ClaudeRunRequest, id: string, command: string, output: string, ok = true): void {
-  req.onActivity?.('TOOL', `Bash ${command}`, JSON.stringify({ toolUseId: id, name: 'Bash', input: { command, description: '계산' } }), { toolUseId: id });
+  req.onActivity?.('TOOL', `Bash ${command}`, JSON.stringify({ toolUseId: id, name: 'Bash', input: { command, description: '계산' } }), {
+    toolUseId: id,
+  });
   req.onActivity?.('TOOL_RESULT', ok ? `↳ ${output.split('\n')[0]}` : `⚠ Bash 오류: ${output}`, output, { toolUseId: id });
 }
 
@@ -36,14 +45,21 @@ test('새 실험 -> 계획(plan.md) -> 피드백 재계획 -> 승인 -> 실행: 
   const p = await rig.project();
   expect((await rig.call('POST', `/api/projects/${p.id}/experiments`, { idea: ' ' })).status).toBe(400);
   const exp = await planned(p.id);
-  expect(exp).toMatchObject({ no: 1, dir: 'experiments/001-squares', status: 'PLANNED', plan: { steps: ['계산', 'CSV 저장'], estimatedMinutes: 1 } });
+  expect(exp).toMatchObject({
+    no: 1,
+    dir: 'experiments/001-squares',
+    status: 'PLANNED',
+    plan: { steps: ['계산', 'CSV 저장'], estimatedMinutes: 1 },
+  });
 
   rig.respond(async (_req, tools) => {
     await tools.call('mcp__research__propose_experiment', { ...plan, steps: ['계산과 저장을 한 줄로'] });
   });
   expect((await rig.json<JobView>('POST', `/api/experiments/${exp.id}/feedback`, { text: '한 줄로 줄여 줘' }, 202)).kind).toBe('EXP_PLAN');
   await rig.idle();
-  expect((await rig.json<ExperimentDetailView>('GET', `/api/experiments/${exp.id}`)).experiment.plan.steps).toEqual(['계산과 저장을 한 줄로']);
+  expect((await rig.json<ExperimentDetailView>('GET', `/api/experiments/${exp.id}`)).experiment.plan.steps).toEqual([
+    '계산과 저장을 한 줄로',
+  ]);
 
   rig.respond(async (req, tools) => {
     const dir = join(req.cwd, 'experiments/001-squares');
@@ -51,14 +67,25 @@ test('새 실험 -> 계획(plan.md) -> 피드백 재계획 -> 승인 -> 실행: 
     writeFileSync(join(dir, 'result.csv'), 'sum\n385\n');
     writeFileSync(join(dir, 'chart.svg'), '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
     bash(req, 'b2', 'cat missing.txt', 'cat: missing.txt: No such file', false);
-    await tools.call('mcp__research__record_experiment_result', { experimentId: exp.id, status: 'SUCCESS', metrics: [{ name: 'sum', value: 385 }], artifacts: ['result.csv', 'chart.svg'], conclusion: '가설대로 385' });
+    await tools.call('mcp__research__record_experiment_result', {
+      experimentId: exp.id,
+      status: 'SUCCESS',
+      metrics: [{ name: 'sum', value: 385 }],
+      artifacts: ['result.csv', 'chart.svg'],
+      conclusion: '가설대로 385',
+    });
   });
   const run = await rig.json<JobView>('POST', `/api/experiments/${exp.id}/approve`, undefined, 202);
   expect(run.kind).toBe('EXP_RUN');
   await rig.idle();
 
   const detail = await rig.json<ExperimentDetailView>('GET', `/api/experiments/${exp.id}`);
-  expect(detail.experiment).toMatchObject({ status: 'DONE', runJobId: run.id, metrics: [{ name: 'sum', value: 385, unit: null }], conclusion: '가설대로 385' });
+  expect(detail.experiment).toMatchObject({
+    status: 'DONE',
+    runJobId: run.id,
+    metrics: [{ name: 'sum', value: 385, unit: null }],
+    conclusion: '가설대로 385',
+  });
   expect(detail.experiment.artifacts).toEqual(['experiments/001-squares/result.csv', 'experiments/001-squares/chart.svg']);
   expect(detail.commands.map((c) => [c.command.slice(0, 9), c.ok, c.description])).toEqual([
     ['python3 -', true, '계산'],

@@ -1,6 +1,5 @@
-import { expect, test } from 'bun:test';
-
 import type { JobEventRow } from '@forgestead/agent-core/jobs/schema.ts';
+import { expect, test } from 'bun:test';
 
 import { editedFiles, recordCounts } from '../src/jobs/job-records.ts';
 

@@ -1,6 +1,5 @@
-import { expect, test } from 'bun:test';
-
 import type { JobEventRow } from '@forgestead/agent-core/jobs/schema.ts';
+import { expect, test } from 'bun:test';
 
 import { commandTimeline, tailLines } from '../src/experiment/commands.ts';
 
@@ -37,7 +36,13 @@ test('종료 코드: 오류 아닌 결과는 0, 오류는 본문 머리의 Exit 
     tool('b', 'Bash', { command: 'pytest' }, 20),
     ev('TOOL_RESULT', 30, '⚠ Bash 오류: Exit code 2 | collected 0 items', 'Exit code 2\ncollected 0 items', 'b'),
     tool('c', 'Bash', { command: 'echo x > ../out.txt' }, 40),
-    ev('TOOL_RESULT', 50, '⚠ Bash 오류: Exit code 1 | operation not permitted', 'Exit code 1\n(eval):1: operation not permitted: ../out.txt', 'c'),
+    ev(
+      'TOOL_RESULT',
+      50,
+      '⚠ Bash 오류: Exit code 1 | operation not permitted',
+      'Exit code 1\n(eval):1: operation not permitted: ../out.txt',
+      'c',
+    ),
     tool('d', 'Bash', { command: 'rm -rf /' }, 60),
     ev('TOOL_RESULT', 70, '⚠ Bash 오류: Permission to use Bash has been denied.', 'Permission to use Bash has been denied.', 'd'),
     tool('e', 'Bash', { command: 'sleep 100' }, 80),
@@ -60,7 +65,13 @@ test('출력은 끝 20줄만, 남은 줄 수를 알려 준다', () => {
 });
 
 test('입력이 너무 길어 줄인 상세(inputPreview)와 깨진 상세도 다룬다', () => {
-  const truncated = ev('TOOL', 0, 'Bash python3 -c ...', JSON.stringify({ toolUseId: 'b', name: 'Bash', truncated: true, inputChars: 50000, inputPreview: '{"command":"python3 -c ...' }), 'b');
+  const truncated = ev(
+    'TOOL',
+    0,
+    'Bash python3 -c ...',
+    JSON.stringify({ toolUseId: 'b', name: 'Bash', truncated: true, inputChars: 50000, inputPreview: '{"command":"python3 -c ...' }),
+    'b',
+  );
   const broken = ev('TOOL', 5, 'Bash x', '{not json', 'c');
   const runs = commandTimeline([truncated, broken]);
   expect(runs.length).toBe(1);

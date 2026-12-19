@@ -163,7 +163,9 @@ export function renderNote(ref: ReferenceRow): string {
   const meta = [
     `- 키: \`${ref.key}\``,
     ref.authors.length > 0 ? `- 저자: ${ref.authors.join(', ')}` : null,
-    ref.year !== null || ref.venue !== null ? `- 연도, 출처: ${[ref.year, ref.venue].filter((x) => x !== null && x !== '').join(', ')}` : null,
+    ref.year !== null || ref.venue !== null
+      ? `- 연도, 출처: ${[ref.year, ref.venue].filter((x) => x !== null && x !== '').join(', ')}`
+      : null,
     ref.url !== null ? `- 주소: ${ref.url}` : null,
     ref.file !== null ? `- 파일: \`${ref.file}\`` : null,
   ].filter((x): x is string => x !== null);

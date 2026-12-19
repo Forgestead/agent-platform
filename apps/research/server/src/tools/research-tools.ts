@@ -6,9 +6,9 @@ import type { JobKind } from '../api/research.ts';
 import { NotFoundError } from '../errors.ts';
 import type { ExperimentService } from '../experiment/experiment-service.ts';
 import type { ProjectService } from '../project/project-service.ts';
+import type { RecordService } from '../record/record-service.ts';
 import type { CandidateService } from '../reference/candidate-service.ts';
 import type { ReferenceService } from '../reference/reference-service.ts';
-import type { RecordService } from '../record/record-service.ts';
 import {
   addCandidateShape,
   addTodoShape,
