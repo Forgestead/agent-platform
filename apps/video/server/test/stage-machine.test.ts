@@ -1,12 +1,8 @@
-import { describe, expect, test } from 'bun:test';
-
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
+import { describe, expect, test } from 'bun:test';
 
 import type { OutputStatus, StageName } from '../src/api/stage-data.ts';
 import {
-  type Snapshot,
-  TransitionError,
-  type VersionRow,
   currentVersion,
   decideApprove,
   decideFeedback,
@@ -15,6 +11,9 @@ import {
   decideSettings,
   projectStage,
   reviewPending,
+  type Snapshot,
+  TransitionError,
+  type VersionRow,
 } from '../src/stage/machine.ts';
 
 let nextId = 1;
@@ -221,7 +220,9 @@ describe('피드백', () => {
 
   test('단계 작업이 도는 동안에는 피드백을 받지 않는다', () => {
     const plan = v('PLAN', 1, 'DRAFT');
-    expect(refusal(() => decideFeedback(snap({ versions: [plan], activeJobs: [{ id: 2, kind: 'PLAN' }] }), 'PLAN', plan.id))).toContain('#2');
+    expect(refusal(() => decideFeedback(snap({ versions: [plan], activeJobs: [{ id: 2, kind: 'PLAN' }] }), 'PLAN', plan.id))).toContain(
+      '#2',
+    );
   });
 });
 
@@ -251,9 +252,9 @@ describe('프로젝트 단계와 검토 대기', () => {
   test('승인한 만큼 다음 단계, 장면까지 승인하면 완료', () => {
     expect(projectStage(snap({ versions: [v('PLAN', 1, 'APPROVED')] }))).toBe('SCRIPT');
     expect(projectStage(snap({ versions: [v('PLAN', 1, 'APPROVED'), v('SCRIPT', 1, 'APPROVED')] }))).toBe('SCENES');
-    expect(
-      projectStage(snap({ versions: [v('PLAN', 1, 'APPROVED'), v('SCRIPT', 1, 'APPROVED'), v('SCENES', 1, 'APPROVED')] })),
-    ).toBe('DONE');
+    expect(projectStage(snap({ versions: [v('PLAN', 1, 'APPROVED'), v('SCRIPT', 1, 'APPROVED'), v('SCENES', 1, 'APPROVED')] }))).toBe(
+      'DONE',
+    );
   });
 
   test('기획을 다시 고치면 기획 단계로 돌아간다', () => {

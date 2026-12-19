@@ -1,6 +1,6 @@
 import { PROJECT_NAME_MAX_CHARS } from '@api/limits.ts';
 import { type ProjectScreen, screenPath } from '@api/screens.ts';
-import { JOB_KIND_LABELS, PROJECT_STAGE_LABELS, STAGES, STAGE_LABELS, type ProjectStage } from '@api/stage-data.ts';
+import { JOB_KIND_LABELS, PROJECT_STAGE_LABELS, type ProjectStage, STAGE_LABELS, STAGES } from '@api/stage-data.ts';
 import type { ProjectSummary } from '@api/types.ts';
 import { useState } from 'react';
 
@@ -25,7 +25,11 @@ const ENTRY: Readonly<Record<ProjectStage, ProjectScreen>> = {
 
 /** ① 프로젝트 보드: 새 프로젝트, 프로젝트 카드(단계 진행, 분류와 목표 길이, 자료 수, 검토 대기, 확인할 것, 도는 작업). */
 export function Board() {
-  const projects = useLoad('projects', () => api.projects(), (e) => e.type === 'record' || e.type === 'job');
+  const projects = useLoad(
+    'projects',
+    () => api.projects(),
+    (e) => e.type === 'record' || e.type === 'job',
+  );
   const list = projects.data ?? [];
   return (
     <>
@@ -99,8 +103,13 @@ function ProjectCard({ p }: { readonly p: ProjectSummary }) {
     }
   };
   const remove = async () => {
-    const yes = await confirmAsk(`「${p.name}」 지우기`, '프로젝트 폴더(자료, 설명, 단계 문서)와 기록을 모두 지웁니다. 되돌릴 수 없습니다.');
-    if (!yes) return;
+    const yes = await confirmAsk(
+      `「${p.name}」 지우기`,
+      '프로젝트 폴더(자료, 설명, 단계 문서)와 기록을 모두 지웁니다. 되돌릴 수 없습니다.',
+    );
+    if (!yes) {
+      return;
+    }
     try {
       await api.deleteProject(p.id);
       toast(`「${p.name}」 을 지웠습니다.`, 'ok');
@@ -121,7 +130,9 @@ function ProjectCard({ p }: { readonly p: ProjectSummary }) {
             onChange={(e) => setName(e.target.value)}
             onBlur={rename}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') void rename();
+              if (e.key === 'Enter') {
+                void rename();
+              }
               if (e.key === 'Escape') {
                 setName(p.name);
                 setRenaming(false);
@@ -131,7 +142,11 @@ function ProjectCard({ p }: { readonly p: ProjectSummary }) {
             aria-label="프로젝트 이름"
           />
         ) : (
-          <a href={href} onClick={(e) => (e.stopPropagation(), onLink(e))} style={{ color: 'inherit', minWidth: 0, flex: 1, overflow: 'hidden' }}>
+          <a
+            href={href}
+            onClick={(e) => (e.stopPropagation(), onLink(e))}
+            style={{ color: 'inherit', minWidth: 0, flex: 1, overflow: 'hidden' }}
+          >
             <b title={p.name}>{p.name}</b>
           </a>
         )}
@@ -217,9 +232,22 @@ function Stepper({ p }: { readonly p: ProjectSummary }) {
     ...STAGES.map((stage) => {
       const s = p.stages[stage];
       const cls =
-        s?.status === 'APPROVED' ? 'done' : s?.status === 'DRAFT' ? 'wait' : s?.status === 'STALE' ? 'stale' : p.stage === stage ? 'cur' : '';
-      const state = s === null ? '아직 없음' : `${s.version}판 ${s.status === 'APPROVED' ? '승인' : s.status === 'DRAFT' ? '검토 대기' : '낡음'}`;
-      return { label: s === null ? STAGE_LABELS[stage] : `${STAGE_LABELS[stage]} ${s.version}판`, cls, title: `${STAGE_LABELS[stage]}: ${state}` };
+        s?.status === 'APPROVED'
+          ? 'done'
+          : s?.status === 'DRAFT'
+            ? 'wait'
+            : s?.status === 'STALE'
+              ? 'stale'
+              : p.stage === stage
+                ? 'cur'
+                : '';
+      const state =
+        s === null ? '아직 없음' : `${s.version}판 ${s.status === 'APPROVED' ? '승인' : s.status === 'DRAFT' ? '검토 대기' : '낡음'}`;
+      return {
+        label: s === null ? STAGE_LABELS[stage] : `${STAGE_LABELS[stage]} ${s.version}판`,
+        cls,
+        title: `${STAGE_LABELS[stage]}: ${state}`,
+      };
     }),
     { label: '완료', cls: p.stage === 'DONE' ? 'done' : '', title: '장면까지 승인하면 완료' },
   ];

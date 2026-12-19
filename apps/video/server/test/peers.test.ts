@@ -1,10 +1,11 @@
-import { type Listener, listen } from '@forgestead/agent-core/http/listen.ts';
-import { cleanEnv } from '@forgestead/agent-core/platform/child-env.ts';
-import { defaultRunDir } from '@forgestead/agent-core/platform/peers.ts';
-import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+import { listen, type Listener } from '@forgestead/agent-core/http/listen.ts';
+import { cleanEnv } from '@forgestead/agent-core/platform/child-env.ts';
+import { defaultRunDir } from '@forgestead/agent-core/platform/peers.ts';
+import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 
 import pkg from '../package.json' with { type: 'json' };
 import { demoPeers } from '../scripts/demo-peers.ts';
@@ -104,7 +105,16 @@ describe('플랫폼 라우트', () => {
       platforms: [
         { id: 'dev', name: 'Dev Agent', label: '개발', current: false, running: false, url: null, port: null, version: null },
         { id: 'research', name: 'Research Agent', label: '연구', current: false, running: false, url: null, port: null, version: null },
-        { id: 'video', name: 'Video Agent', label: '영상', current: true, running: true, url: `${BASE}/`, port: DEFAULT_PORT, version: pkg.version },
+        {
+          id: 'video',
+          name: 'Video Agent',
+          label: '영상',
+          current: true,
+          running: true,
+          url: `${BASE}/`,
+          port: DEFAULT_PORT,
+          version: pkg.version,
+        },
       ],
       // 찾기가 켜졌는가(core 0.1.3). 화면이 「찾기를 꺼 두었습니다」를 가른다
       discovery: true,
@@ -117,7 +127,16 @@ describe('플랫폼 라우트', () => {
     const port = dev(dir);
     h = harness({ peers: { runDir: dir, enabled: true } });
     const { platforms } = (await (await client(h).get('/api/platforms')).json()) as { platforms: unknown[] };
-    expect(platforms[0]).toEqual({ id: 'dev', name: 'Dev Agent', label: '개발', current: false, running: true, url: `http://127.0.0.1:${port}/`, port, version: '3.8.0' });
+    expect(platforms[0]).toEqual({
+      id: 'dev',
+      name: 'Dev Agent',
+      label: '개발',
+      current: false,
+      running: true,
+      url: `http://127.0.0.1:${port}/`,
+      port,
+      version: '3.8.0',
+    });
     expect(platforms[1]).toMatchObject({ id: 'research', running: false });
   });
 
@@ -127,7 +146,10 @@ describe('플랫폼 라우트', () => {
     h = harness({ peers: { runDir: dir, enabled: false } });
     const c = client(h);
     expect((await c.get('/api/platforms/self')).status).toBe(404);
-    const { platforms, discovery } = (await (await c.get('/api/platforms')).json()) as { platforms: { id: string; running: boolean }[]; discovery: boolean };
+    const { platforms, discovery } = (await (await c.get('/api/platforms')).json()) as {
+      platforms: { id: string; running: boolean }[];
+      discovery: boolean;
+    };
     expect(platforms.map((p) => [p.id, p.running])).toEqual([
       ['dev', false],
       ['research', false],
@@ -211,7 +233,13 @@ describe('기동과 종료의 알림 파일', () => {
     const file = join(dir, 'video.json');
     try {
       await waitAnnounced(file, home);
-      expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ id: 'video', name: 'Video Agent', version: pkg.version, url: `http://127.0.0.1:${port}/`, pid: app.pid });
+      expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({
+        id: 'video',
+        name: 'Video Agent',
+        version: pkg.version,
+        url: `http://127.0.0.1:${port}/`,
+        pid: app.pid,
+      });
       // 알린 때는 이미 요청을 받는다(다른 플랫폼이 곧바로 확인 호출을 한다)
       const self = await fetch(`http://127.0.0.1:${port}/api/platforms/self`);
       expect(await self.json()).toEqual({ id: 'video', name: 'Video Agent', version: pkg.version });
@@ -230,27 +258,35 @@ describe('기동과 종료의 알림 파일', () => {
 
   // SIGHUP 처리기를 달면 nohup 의 무시 설정을 덮어써, nohup 으로 띄운 서버가 터미널을 닫을 때(SIGHUP) 꺼진다.
   // 처리기가 없으면 살아 있고 알림도 그대로다(Windows 는 nohup 과 이 신호가 없다)
-  test.skipIf(process.platform === 'win32')('nohup 으로 띄우면 SIGHUP 뒤에도 살아 있고 video.json 이 남는다', async () => {
-    const dir = runDir();
-    const { app, home, port } = await startMain({ FORGESTEAD_RUN_DIR: dir }, [], ['nohup']);
-    const file = join(dir, 'video.json');
-    try {
-      await waitAnnounced(file, home);
-      app.kill('SIGHUP');
-      // 처리기가 있으면 정리 단계가 돌아 1초 안에 끝난다. 3초 기다려도 끝나지 않아야 한다
-      const after = await Promise.race([app.exited.then((code) => `끝남(${code})`), Bun.sleep(3000).then(() => '살아 있음')]);
-      expect(after, logOf(home)).toBe('살아 있음');
-      expect(existsSync(file)).toBe(true);
-      expect(await (await fetch(`http://127.0.0.1:${port}/api/platforms/self`)).json()).toEqual({ id: 'video', name: 'Video Agent', version: pkg.version });
+  test.skipIf(process.platform === 'win32')(
+    'nohup 으로 띄우면 SIGHUP 뒤에도 살아 있고 video.json 이 남는다',
+    async () => {
+      const dir = runDir();
+      const { app, home, port } = await startMain({ FORGESTEAD_RUN_DIR: dir }, [], ['nohup']);
+      const file = join(dir, 'video.json');
+      try {
+        await waitAnnounced(file, home);
+        app.kill('SIGHUP');
+        // 처리기가 있으면 정리 단계가 돌아 1초 안에 끝난다. 3초 기다려도 끝나지 않아야 한다
+        const after = await Promise.race([app.exited.then((code) => `끝남(${code})`), Bun.sleep(3000).then(() => '살아 있음')]);
+        expect(after, logOf(home)).toBe('살아 있음');
+        expect(existsSync(file)).toBe(true);
+        expect(await (await fetch(`http://127.0.0.1:${port}/api/platforms/self`)).json()).toEqual({
+          id: 'video',
+          name: 'Video Agent',
+          version: pkg.version,
+        });
 
-      app.kill('SIGTERM');
-      expect(await app.exited).toBe(0);
-      expect(existsSync(file)).toBe(false);
-    } finally {
-      app.kill();
-      await app.exited;
-    }
-  }, 60_000);
+        app.kill('SIGTERM');
+        expect(await app.exited).toBe(0);
+        expect(existsSync(file)).toBe(false);
+      } finally {
+        app.kill();
+        await app.exited;
+      }
+    },
+    60_000,
+  );
 
   // 정리 단계를 거치지 않는 길(처리되지 않은 예외 -> process.exit(1))은 process.on('exit') 가 지운다
   test('처리되지 않은 예외로 끝나도(1) video.json 을 지운다', async () => {
@@ -298,7 +334,9 @@ describe('시연과 스모크는 다른 플랫폼을 찾지 않는다', () => {
   /** 알림 폴더에 떠 있는 dev(살아 있는 pid, dev 로 답하는 포트)를 심는다. */
   function liveDev(dir: string): void {
     peer = listen(0, (req) =>
-      new URL(req.url).pathname === '/api/platforms/self' ? Response.json({ id: 'dev', name: 'Dev Agent', version: '3.8.0' }) : new Response('없음', { status: 404 }),
+      new URL(req.url).pathname === '/api/platforms/self'
+        ? Response.json({ id: 'dev', name: 'Dev Agent', version: '3.8.0' })
+        : new Response('없음', { status: 404 }),
     );
     const body = { id: 'dev', name: 'Dev Agent', version: '3.8.0', url: `http://127.0.0.1:${peer.port}/`, pid: process.pid };
     writeFileSync(join(dir, 'dev.json'), JSON.stringify(body), { mode: 0o600 });
@@ -311,19 +349,37 @@ describe('시연과 스모크는 다른 플랫폼을 찾지 않는다', () => {
     const port = probe.port;
     await probe.server.stop(true);
     const shell = Object.fromEntries(Object.entries(cleanEnv()).filter(([k]) => !/^(ACCESS_|CLAUDE_|VIDEO_|FORGESTEAD_)/i.test(k)));
-    const env = { ...shell, HOME: user, USERPROFILE: user, VIDEO_AGENT_PORT: String(port), VIDEO_AGENT_DEMO_SEED: '0', VIDEO_AGENT_DEMO_STEP_MS: '0', ...extra };
-    const app = Bun.spawn([process.execPath, '--no-env-file', 'run', join(import.meta.dir, '../scripts/demo-server.ts')], { cwd: user, env, stdout: 'ignore', stderr: 'ignore' });
+    const env = {
+      ...shell,
+      HOME: user,
+      USERPROFILE: user,
+      VIDEO_AGENT_PORT: String(port),
+      VIDEO_AGENT_DEMO_SEED: '0',
+      VIDEO_AGENT_DEMO_STEP_MS: '0',
+      ...extra,
+    };
+    const app = Bun.spawn([process.execPath, '--no-env-file', 'run', join(import.meta.dir, '../scripts/demo-server.ts')], {
+      cwd: user,
+      env,
+      stdout: 'ignore',
+      stderr: 'ignore',
+    });
     try {
       let up = false;
       for (let i = 0; i < 300 && !up; i++) {
-        up = await fetch(`http://127.0.0.1:${port}/api/system/status`).then((r) => r.ok, () => false);
+        up = await fetch(`http://127.0.0.1:${port}/api/system/status`).then(
+          (r) => r.ok,
+          () => false,
+        );
         if (!up) {
           await Bun.sleep(100);
         }
       }
       expect(up, '30초 안에 시연 서버가 뜨지 않았습니다').toBe(true);
       const self = (await fetch(`http://127.0.0.1:${port}/api/platforms/self`)).status;
-      const { platforms } = (await (await fetch(`http://127.0.0.1:${port}/api/platforms`)).json()) as { platforms: { id: string; running: boolean }[] };
+      const { platforms } = (await (await fetch(`http://127.0.0.1:${port}/api/platforms`)).json()) as {
+        platforms: { id: string; running: boolean }[];
+      };
       return { self, devRunning: platforms.find((p) => p.id === 'dev')!.running };
     } finally {
       app.kill('SIGTERM');

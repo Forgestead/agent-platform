@@ -40,14 +40,19 @@ function BriefCard({ b, onEdit }: { readonly b: AssetView; readonly onEdit: () =
   const [text, setText] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
-    api.brief(b.id).then((v) => alive && setText(v.text), () => alive && setText(''));
+    api.brief(b.id).then(
+      (v) => alive && setText(v.text),
+      () => alive && setText(''),
+    );
     return () => {
       alive = false;
     };
   }, [b.id, b.size]);
   const t = typeOf(b);
   const remove = async () => {
-    if (!(await confirmAsk(`${b.file} 지우기`, '설명 파일을 지웁니다.'))) return;
+    if (!(await confirmAsk(`${b.file} 지우기`, '설명 파일을 지웁니다.'))) {
+      return;
+    }
     try {
       await api.deleteAsset(b.id);
     } catch (e) {
@@ -81,7 +86,15 @@ function BriefCard({ b, onEdit }: { readonly b: AssetView; readonly onEdit: () =
   );
 }
 
-function BriefEditor({ projectId, brief, onDone }: { readonly projectId: number; readonly brief: AssetView | null; readonly onDone: () => void }) {
+function BriefEditor({
+  projectId,
+  brief,
+  onDone,
+}: {
+  readonly projectId: number;
+  readonly brief: AssetView | null;
+  readonly onDone: () => void;
+}) {
   const [name, setName] = useState('설명.md');
   const [text, setText] = useState('');
   const [loaded, setLoaded] = useState(brief === null);
@@ -90,7 +103,9 @@ function BriefEditor({ projectId, brief, onDone }: { readonly projectId: number;
   doneRef.current = onDone;
   const briefId = brief?.id ?? null;
   useEffect(() => {
-    if (briefId === null) return;
+    if (briefId === null) {
+      return;
+    }
     api.brief(briefId).then(
       (v: BriefView) => {
         setText(v.text);
@@ -122,7 +137,13 @@ function BriefEditor({ projectId, brief, onDone }: { readonly projectId: number;
   return (
     <div className="acard editor">
       {brief === null ? (
-        <input className="in" value={name} onChange={(e) => setName(e.target.value)} placeholder="파일 이름(.md 나 .txt)" aria-label="설명 파일 이름" />
+        <input
+          className="in"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="파일 이름(.md 나 .txt)"
+          aria-label="설명 파일 이름"
+        />
       ) : (
         <b style={{ fontSize: 13.5 }}>{brief.file}</b>
       )}
@@ -131,7 +152,9 @@ function BriefEditor({ projectId, brief, onDone }: { readonly projectId: number;
         value={text}
         disabled={!loaded}
         onChange={(e) => setText(e.target.value)}
-        placeholder={'예)\n대상: 개발을 막 시작한 주니어\n길이: 3분\n말투: 친근하지만 반말은 쓰지 않음\n꼭 넣을 것: 설치 데모, 속도 비교 표'}
+        placeholder={
+          '예)\n대상: 개발을 막 시작한 주니어\n길이: 3분\n말투: 친근하지만 반말은 쓰지 않음\n꼭 넣을 것: 설치 데모, 속도 비교 표'
+        }
         aria-label="설명 글"
       />
       <div className="acts">

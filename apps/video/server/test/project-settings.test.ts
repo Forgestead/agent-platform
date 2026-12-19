@@ -1,22 +1,21 @@
+import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
-
 import {
+  cleanComment,
   COMMENT_MAX_CHARS,
+  commentLength,
   TARGET_MAX_SEC,
   TARGET_MIN_SEC,
   TARGET_PRESET_MINUTES,
-  cleanComment,
-  commentLength,
   targetRange,
   withinTarget,
 } from '../src/api/limits.ts';
 import { CATEGORIES, CATEGORY_LABELS } from '../src/api/stage-data.ts';
 import type { RecordChange } from '../src/api/types.ts';
 import { TransitionError } from '../src/stage/machine.ts';
-import { type Harness, harness } from './support/harness.ts';
 import { tinyPdf, utf8 } from './support/fixtures.ts';
+import { type Harness, harness } from './support/harness.ts';
 
 let h: Harness;
 
@@ -119,7 +118,10 @@ describe('프로젝트의 분류와 목표 길이', () => {
     expect(() => h.projects.update(p.id, { targetSec: 600 })).toThrow(TransitionError);
     expect(() => h.projects.update(p.id, { category: 'TALK' })).toThrow(`작업 #${job.id}`);
     // 같은 값을 다시 보내는 것과 이름 바꾸기는 받는다
-    expect(h.projects.update(p.id, { name: '새 이름', category: 'LECTURE', targetSec: 300 })).toMatchObject({ name: '새 이름', targetSec: 300 });
+    expect(h.projects.update(p.id, { name: '새 이름', category: 'LECTURE', targetSec: 300 })).toMatchObject({
+      name: '새 이름',
+      targetSec: 300,
+    });
     h.jobs.finish(job.id, 'FAILED');
     expect(h.projects.update(p.id, { targetSec: 600 }).targetSec).toBe(600);
   });

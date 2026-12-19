@@ -11,6 +11,7 @@ Video Agent 는 유튜브 영상의 기획, 대본, 장면을 Claude 와 함께 
 cd server && bun run typecheck && bun run test    # 서버 타입 검사, 시험
 cd server && bun run test test/<파일>.test.ts     # 시험 파일 하나
 cd web && bun run typecheck && bun run test && bun run build   # 화면 앱(빌드 결과는 server/static/app)
+cd server && bun run lint && cd ../web && bun run lint  # 포맷, 린트(core lint/ 한 벌). 고치기는 bun run format
 ```
 
 - 화면 앱을 확인하기 전 순서(서버 의존 설치가 먼저)는 `.claude/rules/web.md` 에 있다.
@@ -30,7 +31,7 @@ cd web && bun run typecheck && bun run test && bun run build   # 화면 앱(빌�
 
 ## 공통 코어
 
-- `@forgestead/agent-core` 는 태그(`github:Forgestead/agent-core#v0.2.0`)로만 받는다. 브랜치, 커밋 해시, 로컬 링크로
+- `@forgestead/agent-core` 는 태그(`github:Forgestead/agent-core#v0.4.0`)로만 받는다. 브랜치, 커밋 해시, 로컬 링크로
   바꾸지 않는다.
 - core 를 고치지 않는다. 부족한 것은 제품에서 얇게 감싸고 PR 본문의 「주의, 남은 일」에 적는다.
 - core 함정을 따른다.

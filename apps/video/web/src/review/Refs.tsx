@@ -6,7 +6,9 @@ import { useReview } from './review-context.tsx';
 /** 자료 출처 칩(`a.pdf p.3`, `deck.pptx 슬라이드 2`). 누르면 새 탭에서 연다 — PDF 는 그 쪽으로, PPTX 는 서버가 뽑은 글로. */
 export function Refs({ refs }: { readonly refs: readonly PageRef[] }) {
   const review = useReview();
-  if (refs.length === 0) return null;
+  if (refs.length === 0) {
+    return null;
+  }
   return (
     <div className="refs">
       {refs.map((r, i) => {

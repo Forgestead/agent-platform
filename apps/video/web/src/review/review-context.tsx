@@ -13,11 +13,15 @@ const cache = new Map<number, ReadonlyMap<ItemKey, string>>();
 
 function read(versionId: number): ReadonlyMap<ItemKey, string> {
   const hit = cache.get(versionId);
-  if (hit !== undefined) return hit;
+  if (hit !== undefined) {
+    return hit;
+  }
   let map: ReadonlyMap<ItemKey, string> = new Map();
   const raw = readText(KEYS.reviewPrefix + versionId, 'session');
   try {
-    if (raw !== null) map = new Map(Object.entries(JSON.parse(raw) as Record<string, string>));
+    if (raw !== null) {
+      map = new Map(Object.entries(JSON.parse(raw) as Record<string, string>));
+    }
   } catch {
     // 깨진 초안은 버린다
   }
@@ -35,8 +39,11 @@ function write(versionId: number, map: ReadonlyMap<ItemKey, string>): void {
 export const drafts = {
   set(versionId: number, key: ItemKey, text: string): void {
     const next = new Map(read(versionId));
-    if (text.trim() === '') next.delete(key);
-    else next.set(key, text);
+    if (text.trim() === '') {
+      next.delete(key);
+    } else {
+      next.set(key, text);
+    }
     write(versionId, next);
   },
   clear(versionId: number): void {
@@ -55,7 +62,9 @@ const textCache = new Map<number, string>();
 
 function readTextDraft(versionId: number): string {
   const hit = textCache.get(versionId);
-  if (hit !== undefined) return hit;
+  if (hit !== undefined) {
+    return hit;
+  }
   const text = readText(KEYS.reviewTextPrefix + versionId, 'session') ?? '';
   textCache.set(versionId, text);
   return text;
@@ -106,6 +115,8 @@ export const ReviewContext = createContext<Review | null>(null);
 
 export function useReview(): Review {
   const r = useContext(ReviewContext);
-  if (r === null) throw new Error('ReviewContext 밖에서 썼습니다.');
+  if (r === null) {
+    throw new Error('ReviewContext 밖에서 썼습니다.');
+  }
   return r;
 }

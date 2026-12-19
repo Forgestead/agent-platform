@@ -42,8 +42,7 @@ export function cleanFileName(name: string): string {
  */
 export function uniqueFileName(dir: string, name: string, sidecars: readonly string[] = []): string {
   const taken = new Set(existsSync(dir) ? readdirSync(dir).map((f) => f.normalize('NFC').toLowerCase()) : []);
-  const free = (candidate: string) =>
-    [candidate, ...sidecars.map((s) => `${candidate}${s}`)].every((c) => !taken.has(c.toLowerCase()));
+  const free = (candidate: string) => [candidate, ...sidecars.map((s) => `${candidate}${s}`)].every((c) => !taken.has(c.toLowerCase()));
   if (free(name)) {
     return name;
   }

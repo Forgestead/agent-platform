@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { type Handler, createHandler } from '../../src/http/app.ts';
+import { createHandler, type Handler } from '../../src/http/app.ts';
 import type { Harness } from './harness.ts';
 
 export const BASE = 'http://127.0.0.1:8790';

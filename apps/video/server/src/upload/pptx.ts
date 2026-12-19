@@ -68,7 +68,12 @@ export function extractPptx(bytes: Uint8Array): PptxText {
 
 /** 뽑은 글의 마크다운(`## 슬라이드 N`). Claude 가 Read 로 읽는다. */
 export function pptxMarkdown(file: string, pptx: PptxText): string {
-  const lines = [`# ${file} 의 슬라이드 글`, '', `슬라이드 ${pptx.slides.length}장. 서버가 올릴 때 뽑은 글이다(슬라이드 글과 발표자 노트).`, ''];
+  const lines = [
+    `# ${file} 의 슬라이드 글`,
+    '',
+    `슬라이드 ${pptx.slides.length}장. 서버가 올릴 때 뽑은 글이다(슬라이드 글과 발표자 노트).`,
+    '',
+  ];
   // 번호는 차례(1..장 수)다. 파일 번호(slide10)를 쓰면 띄엄띄엄일 때 Claude 가 인용한 번호가 장 수보다 커진다
   for (const [i, slide] of pptx.slides.entries()) {
     lines.push(`## 슬라이드 ${i + 1}`, '');
@@ -142,9 +147,13 @@ function elements(xml: string, name: string): Tag[] {
   let from = 0;
   for (;;) {
     const start = openTagAt(xml, name, from);
-    if (start < 0) break;
+    if (start < 0) {
+      break;
+    }
     const end = xml.indexOf('>', start);
-    if (end < 0) break;
+    if (end < 0) {
+      break;
+    }
     const open = xml.slice(start, end + 1);
     if (open.endsWith('/>')) {
       out.push({ open, inner: '' });
@@ -153,7 +162,9 @@ function elements(xml: string, name: string): Tag[] {
     }
     const stop = xml.indexOf(close, end + 1);
     // 닫는 태그가 뒤에 없으면 뒤의 어느 여는 태그도 닫히지 않는다 — 더 볼 것이 없다
-    if (stop < 0) break;
+    if (stop < 0) {
+      break;
+    }
     out.push({ open, inner: xml.slice(end + 1, stop) });
     from = stop + close.length;
   }
@@ -260,9 +271,13 @@ function withoutElements(xml: string, name: string): string {
   let from = 0;
   for (;;) {
     const start = openTagAt(xml, name, from);
-    if (start < 0) break;
+    if (start < 0) {
+      break;
+    }
     const stop = xml.indexOf(close, start);
-    if (stop < 0) break;
+    if (stop < 0) {
+      break;
+    }
     out += xml.slice(from, start);
     from = stop + close.length;
   }

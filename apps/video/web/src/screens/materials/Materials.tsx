@@ -11,7 +11,7 @@ import { Files } from '../../ui/icons.tsx';
 import { toast, toastError } from '../../ui/toast.tsx';
 import { Briefs } from './Briefs.tsx';
 import { MaterialCard } from './MaterialCard.tsx';
-import { UPLOAD_HINTS, oversizeReason } from './upload-limits.ts';
+import { oversizeReason, UPLOAD_HINTS } from './upload-limits.ts';
 
 const MATERIAL_ACCEPT = '.pdf,.pptx,.png,.jpg,.jpeg,.webp';
 const BRIEF_ACCEPT = '.txt,.md';
@@ -44,9 +44,7 @@ export function Materials({ detail }: { readonly detail: ProjectDetail }) {
     const rejected = results.flatMap((r) => r.rejected);
     if (added.length > 0) {
       toast(
-        kind === 'materials'
-          ? `자료 ${added.length}개를 올렸습니다. 분석을 시작합니다.`
-          : `설명 ${added.length}개를 올렸습니다.`,
+        kind === 'materials' ? `자료 ${added.length}개를 올렸습니다. 분석을 시작합니다.` : `설명 ${added.length}개를 올렸습니다.`,
         'ok',
       );
     }
@@ -84,7 +82,9 @@ export function Materials({ detail }: { readonly detail: ProjectDetail }) {
             onFiles={(files) => void upload('materials', files)}
           />
           <div className="alist">
-            {detail.materials.length === 0 && <div className="hint">아직 자료가 없습니다. 제품 소개서, 발표 자료, 화면 캡처 등을 올리세요.</div>}
+            {detail.materials.length === 0 && (
+              <div className="hint">아직 자료가 없습니다. 제품 소개서, 발표 자료, 화면 캡처 등을 올리세요.</div>
+            )}
             {detail.materials.map((a) => (
               <MaterialCard key={a.id} a={a} />
             ))}
@@ -143,7 +143,7 @@ function PlanCta({ detail }: { readonly detail: ProjectDetail }) {
             ? `기획 ${plan.version}판이 있습니다(${plan.status === 'APPROVED' ? '승인됨' : plan.status === 'DRAFT' ? '검토 대기' : '앞 자료가 바뀜'}).`
             : running
               ? '기획을 만드는 중입니다.'
-              : detail.planBlocked ?? '자료 분석이 모두 끝났습니다. 설명과 자료 분석으로 기획을 짭니다.'}
+              : (detail.planBlocked ?? '자료 분석이 모두 끝났습니다. 설명과 자료 분석으로 기획을 짭니다.')}
         </div>
       </div>
       {analyzing && plan === null && (

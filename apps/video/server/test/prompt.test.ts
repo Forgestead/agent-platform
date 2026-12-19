@@ -2,8 +2,8 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import { BRIEFS_MAX_CHARS, buildContext, jobPrompt, systemAppend } from '../src/jobs/prompt.ts';
 import { timeScript } from '../src/stage/reading-time.ts';
-import { type Harness, harness } from './support/harness.ts';
 import { buildPptx, samplePlan, tinyPdf, utf8 } from './support/fixtures.ts';
+import { type Harness, harness } from './support/harness.ts';
 
 let h: Harness;
 
@@ -26,7 +26,11 @@ function project() {
   const p = h.projects.create('Bun 소개');
   const pdf = h.assets.addMaterial(p.id, '기획서.pdf', tinyPdf(['a', 'b']));
   const deck = h.assets.addMaterial(p.id, 'deck.pptx', buildPptx([{ paragraphs: [['장']] }]));
-  h.assets.saveNotes(pdf.id, { summary: 'Bun 의 속도를 다룬 자료', keyPoints: ['3배 빠름', '설치 하나'], usefulSpots: [{ page: 2, note: '벤치마크 표' }] });
+  h.assets.saveNotes(pdf.id, {
+    summary: 'Bun 의 속도를 다룬 자료',
+    keyPoints: ['3배 빠름', '설치 하나'],
+    usefulSpots: [{ page: 2, note: '벤치마크 표' }],
+  });
   h.assets.saveNotes(deck.id, { summary: '발표 자료', keyPoints: ['데모'], usefulSpots: [] });
   h.assets.addBrief(p.id, '요청.md', utf8('# 요청\n대상: 주니어 개발자\n길이: 3분'));
   h.assets.writeBrief(p.id, '말투.txt', '친근하게, 반말 금지');

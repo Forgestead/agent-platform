@@ -1,4 +1,4 @@
-import { strToU8, zipSync, type Zippable } from 'fflate';
+import { strToU8, type Zippable, zipSync } from 'fflate';
 
 /**
  * 시험·smoke 용 작은 파일들. 모두 코드로 만든다(저장소에 바이너리를 두지 않는다).

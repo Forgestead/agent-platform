@@ -1,6 +1,5 @@
-import { describe, expect, test } from 'bun:test';
-
 import type { JobEventView } from '@api/types.ts';
+import { describe, expect, test } from 'bun:test';
 
 import { mergeEvents } from '../src/lib/job-events.ts';
 

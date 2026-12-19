@@ -1,9 +1,9 @@
-import { Database } from 'bun:sqlite';
-import { describe, expect, test } from 'bun:test';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+import { Database } from 'bun:sqlite';
+import { describe, expect, test } from 'bun:test';
 import { type DrizzleSQLiteSnapshotJSON, generateSQLiteDrizzleJson, generateSQLiteMigration } from 'drizzle-kit/api';
 import { eq } from 'drizzle-orm';
 
@@ -30,7 +30,17 @@ describe('DB', () => {
       .sort();
     expect(tables).toEqual(['asset', 'job', 'job_event', 'job_queue_pause', 'project', 'question', 'setting', 'stage_output']);
     expect(columns(db, 'job_event')).toContain('tool_use_id');
-    expect(columns(db, 'stage_output')).toEqual(['id', 'project_id', 'stage', 'version', 'data', 'status', 'feedback', 'job_id', 'created_at']);
+    expect(columns(db, 'stage_output')).toEqual([
+      'id',
+      'project_id',
+      'stage',
+      'version',
+      'data',
+      'status',
+      'feedback',
+      'job_id',
+      'created_at',
+    ]);
     db.close();
   });
 
@@ -40,7 +50,11 @@ describe('DB', () => {
     expect(columns(db, 'asset')).toContain('comment');
     const p = db.db.insert(schema.project).values({ name: '옛 프로젝트', folder: 'projects/1' }).returning().get();
     expect(p).toMatchObject({ category: null, targetSec: null });
-    const a = db.db.insert(schema.asset).values({ projectId: p.id, kind: 'BRIEF', file: 'a.md', mime: 'text/markdown', status: 'DONE' }).returning().get();
+    const a = db.db
+      .insert(schema.asset)
+      .values({ projectId: p.id, kind: 'BRIEF', file: 'a.md', mime: 'text/markdown', status: 'DONE' })
+      .returning()
+      .get();
     expect(a.comment).toBeNull();
     db.close();
   });
@@ -63,7 +77,13 @@ describe('DB', () => {
   test('같은 단계의 같은 판 번호는 하나뿐이다', () => {
     const { db, close } = openVideoMemoryDatabase();
     const p = db.insert(schema.project).values({ name: '시험', folder: 'projects/1' }).returning().get();
-    const row = { projectId: p.id, stage: 'PLAN' as const, version: 1, data: { sections: [], totalSec: 0, readingTotalSec: 0 }, status: 'DRAFT' as const };
+    const row = {
+      projectId: p.id,
+      stage: 'PLAN' as const,
+      version: 1,
+      data: { sections: [], totalSec: 0, readingTotalSec: 0 },
+      status: 'DRAFT' as const,
+    };
     db.insert(schema.stageOutput).values(row).run();
     expect(() => db.insert(schema.stageOutput).values(row).run()).toThrow();
     close();
@@ -112,7 +132,16 @@ describe('DB', () => {
     const migrated = openVideoMemoryDatabase();
     try {
       const expected = shapeOf(fresh);
-      expect(Object.keys(expected)).toEqual(['asset', 'job', 'job_event', 'job_queue_pause', 'project', 'question', 'setting', 'stage_output']);
+      expect(Object.keys(expected)).toEqual([
+        'asset',
+        'job',
+        'job_event',
+        'job_queue_pause',
+        'project',
+        'question',
+        'setting',
+        'stage_output',
+      ]);
       expect(shapeOf(migrated.sqlite)).toEqual(expected);
     } finally {
       migrated.close();

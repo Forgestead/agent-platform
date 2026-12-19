@@ -26,10 +26,15 @@ function ChapterCopy({ sections }: { readonly sections: ScriptData['sections'] }
         '그래도 복사',
         'plain',
       );
-      if (!go) return;
+      if (!go) {
+        return;
+      }
     }
-    if (await copyText(c.text)) toast(`챕터 ${c.lines.length}줄을 복사했습니다. 유튜브 설명란에 붙이세요.`, 'ok');
-    else toast('복사하지 못했습니다. 브라우저의 클립보드 권한을 확인하세요.', 'err');
+    if (await copyText(c.text)) {
+      toast(`챕터 ${c.lines.length}줄을 복사했습니다. 유튜브 설명란에 붙이세요.`, 'ok');
+    } else {
+      toast('복사하지 못했습니다. 브라우저의 클립보드 권한을 확인하세요.', 'err');
+    }
   };
   return (
     <button
@@ -182,7 +187,10 @@ export function ScriptBody({ data, plan }: { readonly data: ScriptData; readonly
                     )}
                     {/* 읽는 시간이 배정의 절반 아래: 화면만 보여 주는 구간일 수 있어 오류색을 쓰지 않는다 */}
                     {slack !== null && (
-                      <span className="slack-note" title="읽는 시간이 배정한 초의 절반에 못 미칩니다. 화면만 보여 주는 구간이면 그대로 둡니다.">
+                      <span
+                        className="slack-note"
+                        title="읽는 시간이 배정한 초의 절반에 못 미칩니다. 화면만 보여 주는 구간이면 그대로 둡니다."
+                      >
                         여유 {seconds(slack)}
                       </span>
                     )}

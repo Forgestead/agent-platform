@@ -3,10 +3,10 @@ import {
   type PageRef,
   type PlanData,
   type ProjectSettings,
-  SHOT_LABELS,
-  STAGE_LABELS,
   type ScenesData,
   type ScriptData,
+  SHOT_LABELS,
+  STAGE_LABELS,
   type StageData,
   type StageName,
 } from '../api/stage-data.ts';
@@ -137,7 +137,10 @@ export function formatSeconds(sec: number): string {
 }
 
 function cell(text: string): string {
-  return text.replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ').trim();
+  return text
+    .replace(/\|/g, '\\|')
+    .replace(/\s*\n\s*/g, ' ')
+    .trim();
 }
 
 function quote(text: string): string[] {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { clockTime, spans, timeRange, timecode } from '../src/api/timecode.ts';
+import { clockTime, spans, timecode, timeRange } from '../src/api/timecode.ts';
 
 describe('타임코드', () => {
   test('1시간 아래는 m:ss, 1시간부터 h:mm:ss', () => {

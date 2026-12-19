@@ -1,12 +1,11 @@
-import { afterEach, describe, expect, spyOn, test } from 'bun:test';
-
 import { log } from '@forgestead/agent-core/log.ts';
 import { callSdkTool } from '@forgestead/agent-core/testing/fake-claude.ts';
+import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 
 import type { PlanData, ScenesData, ScriptData } from '../src/api/stage-data.ts';
-import { type ToolContext, type VideoToolName, VIDEO_SERVER, VIDEO_TOOLS, createVideoServer, toolName } from '../src/tools/video-tools.ts';
-import { type Harness, harness } from './support/harness.ts';
+import { createVideoServer, type ToolContext, toolName, VIDEO_SERVER, VIDEO_TOOLS, type VideoToolName } from '../src/tools/video-tools.ts';
 import { buildPptx, samplePlan, tinyPdf, undercountedPdf } from './support/fixtures.ts';
+import { type Harness, harness } from './support/harness.ts';
 
 let h: Harness;
 
@@ -94,7 +93,10 @@ describe('save_material_notes', () => {
     assetId,
     summary: '제품 소개 자료',
     keyPoints: ['빠름', '쉬움'],
-    usefulSpots: [{ page: 1, note: '표지 그림' }, { page: null, note: '전체 흐름' }],
+    usefulSpots: [
+      { page: 1, note: '표지 그림' },
+      { page: null, note: '전체 흐름' },
+    ],
   });
 
   test('서버 동작: 자료 분석을 저장한다', async () => {
@@ -105,7 +107,10 @@ describe('save_material_notes', () => {
     expect(h.assets.get(s.pdfId).analysis).toEqual({
       summary: '제품 소개 자료',
       keyPoints: ['빠름', '쉬움'],
-      usefulSpots: [{ page: 1, note: '표지 그림' }, { page: null, note: '전체 흐름' }],
+      usefulSpots: [
+        { page: 1, note: '표지 그림' },
+        { page: null, note: '전체 흐름' },
+      ],
     });
   });
 

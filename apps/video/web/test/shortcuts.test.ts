@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { type ShortcutEvent, altShortcutKey, isEditable } from '../src/shell/shortcuts.ts';
+import { altShortcutKey, isEditable, type ShortcutEvent } from '../src/shell/shortcuts.ts';
 
 /** 화면 없이 쓰는 가짜 초점 대상. */
 const OUTSIDE = { tagName: 'BODY' } as unknown as EventTarget;

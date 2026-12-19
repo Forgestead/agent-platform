@@ -35,9 +35,15 @@ export function ConfirmHost() {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
-    if (d === null) return;
-    if (ask !== null && !d.open) d.showModal();
-    if (ask === null && d.open) d.close();
+    if (d === null) {
+      return;
+    }
+    if (ask !== null && !d.open) {
+      d.showModal();
+    }
+    if (ask === null && d.open) {
+      d.close();
+    }
   }, [ask]);
   const answer = (yes: boolean) => {
     ask?.resolve(yes);

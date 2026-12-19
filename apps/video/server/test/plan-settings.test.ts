@@ -1,15 +1,14 @@
-import { afterEach, describe, expect, test } from 'bun:test';
-
 import type { ClaudeRunRequest } from '@forgestead/agent-core/claude/runner.ts';
-import { type FakeTools, callSdkTool } from '@forgestead/agent-core/testing/fake-claude.ts';
+import { callSdkTool, type FakeTools } from '@forgestead/agent-core/testing/fake-claude.ts';
+import { afterEach, describe, expect, test } from 'bun:test';
 
 import type { PlanData, ProjectSettings } from '../src/api/stage-data.ts';
 import type { StageView } from '../src/api/types.ts';
 import { stageMarkdown } from '../src/stage/markdown.ts';
 import { stageView } from '../src/stage/stage-view.ts';
-import { type ToolContext, VIDEO_SERVER, createVideoServer, toolName } from '../src/tools/video-tools.ts';
-import { type Harness, harness } from './support/harness.ts';
+import { createVideoServer, type ToolContext, toolName, VIDEO_SERVER } from '../src/tools/video-tools.ts';
 import { samplePlan, utf8 } from './support/fixtures.ts';
+import { type Harness, harness } from './support/harness.ts';
 
 let h: Harness;
 
@@ -77,14 +76,26 @@ describe('save_plan 의 목표 길이 검사', () => {
 
   test('목표가 있으면 구성 초의 합계도 목표의 ±10% 안이어야 한다', async () => {
     const c = planContext({ category: 'TALK', targetSec: 600 });
-    const short = { ...planOf(600), sections: [{ ...samplePlan().sections[0]!, seconds: 10 }, { ...samplePlan().sections[1]!, seconds: 30 }] };
+    const short = {
+      ...planOf(600),
+      sections: [
+        { ...samplePlan().sections[0]!, seconds: 10 },
+        { ...samplePlan().sections[1]!, seconds: 30 },
+      ],
+    };
     const r = await savePlan(c, short);
     expect(r.isError).toBe(true);
     expect(r.text).toContain('구성 초의 합계가 40초입니다');
     expect(r.text).toContain('540~660초');
     expect(h.stages.current(c.projectId, 'PLAN')).toBeNull();
     // durationSec 와 합계가 달라도 둘 다 폭 안이면 받는다
-    const near = { ...planOf(600), sections: [{ ...samplePlan().sections[0]!, seconds: 100 }, { ...samplePlan().sections[1]!, seconds: 450 }] };
+    const near = {
+      ...planOf(600),
+      sections: [
+        { ...samplePlan().sections[0]!, seconds: 100 },
+        { ...samplePlan().sections[1]!, seconds: 450 },
+      ],
+    };
     expect(await savePlan(c, near)).toMatchObject({ isError: false });
   });
 
@@ -145,7 +156,9 @@ describe('기획 작업 한 바퀴(가짜 Claude)', () => {
   test('프롬프트에 실린 설정으로 검사하고 찍는다: 범위 밖이면 이유를 받고, 맞춰 다시 저장한다', async () => {
     const replies: string[] = [];
     const respond = async (req: ClaudeRunRequest, tools: FakeTools) => {
-      if (!req.allowedTools.includes('mcp__video__save_plan')) return {};
+      if (!req.allowedTools.includes('mcp__video__save_plan')) {
+        return {};
+      }
       const first = await tools.call('mcp__video__save_plan', planOf(480));
       replies.push(`${first.isError ? '거부' : '저장'}: ${first.text}`);
       await tools.call('mcp__video__save_plan', planOf(590));

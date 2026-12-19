@@ -1,5 +1,6 @@
-import type { PeerOptions } from '@forgestead/agent-core/platform/peers.ts';
 import { isAbsolute, join } from 'node:path';
+
+import type { PeerOptions } from '@forgestead/agent-core/platform/peers.ts';
 
 /** 시연에서 전환 메뉴를 확인할 알림 폴더(절대 경로)를 주는 환경변수. */
 export const DEMO_RUN_DIR = 'VIDEO_AGENT_DEMO_RUN_DIR';

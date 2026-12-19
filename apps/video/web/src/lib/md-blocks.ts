@@ -34,7 +34,10 @@ function cells(line: string): string[] {
 }
 
 export function mdBlocks(md: string): MdBlock[] {
-  const lines = md.replace(/\r\n/g, '\n').split('\n').map((l) => l.trimEnd());
+  const lines = md
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((l) => l.trimEnd());
   const out: MdBlock[] = [];
   let i = 0;
   /** `test` 에 맞는 줄이 이어지는 동안 모은다. */
@@ -65,7 +68,9 @@ export function mdBlocks(md: string): MdBlock[] {
     } else {
       const para: string[] = [];
       for (; i < lines.length && lines[i] !== '' && !HEADING.test(lines[i]!) && !TABLE_ROW.test(lines[i]!) && !QUOTE.test(lines[i]!); i++) {
-        if (para.length > 0 && (BULLET.test(lines[i]!) || NUMBERED.test(lines[i]!))) break;
+        if (para.length > 0 && (BULLET.test(lines[i]!) || NUMBERED.test(lines[i]!))) {
+          break;
+        }
         para.push(lines[i]!);
       }
       if (para.length === 0) {

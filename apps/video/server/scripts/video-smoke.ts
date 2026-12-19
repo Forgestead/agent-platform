@@ -10,13 +10,14 @@
  *       모든 요청에 파일 쓰기·셸 도구가 허용되지 않음(허용 목록에 없고 금지 목록에 있음), 권한 모드 dontAsk,
  *       기획 요청과 같은 허용 목록으로 프로젝트 폴더 안은 읽히고 밖(임시 홈의 다른 파일)은 Read·Glob·Grep 모두 거부됨.
  */
-import { runClaude } from '@forgestead/agent-core/claude/runner.ts';
-import type { ClaudeRunRequest } from '@forgestead/agent-core/claude/runner.ts';
-import { readEnvFile } from '@forgestead/agent-core/config/env.ts';
-import { listen } from '@forgestead/agent-core/http/listen.ts';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+import type { ClaudeRunRequest } from '@forgestead/agent-core/claude/runner.ts';
+import { runClaude } from '@forgestead/agent-core/claude/runner.ts';
+import { readEnvFile } from '@forgestead/agent-core/config/env.ts';
+import { listen } from '@forgestead/agent-core/http/listen.ts';
 
 import { targetRange, withinTarget } from '../src/api/limits.ts';
 import { CATEGORY_LABELS, type PlanData, type ProjectSettings } from '../src/api/stage-data.ts';
@@ -75,7 +76,9 @@ const services = createServices({
 const failures: string[] = [];
 const check = (ok: boolean, what: string) => {
   console.log(`${ok ? '  통과' : '  실패'}  ${what}`);
-  if (!ok) failures.push(what);
+  if (!ok) {
+    failures.push(what);
+  }
 };
 
 const started = Date.now();
@@ -127,7 +130,10 @@ for (const asset of [pdf, deck]) {
   const job = row.jobId === null ? null : services.jobs.find(row.jobId);
   const run = seen.find((s) => s.request.prompt.includes(`자료 #${asset.id}`));
   check(row.status === 'DONE' && row.analysis !== null, `${row.file}: 분석 끝(${row.status}${row.error === null ? '' : `, ${row.error}`})`);
-  check(run?.tools.includes('mcp__video__save_material_notes') === true, `${row.file}: save_material_notes 호출(도구: ${run?.tools.join(', ') ?? '없음'})`);
+  check(
+    run?.tools.includes('mcp__video__save_material_notes') === true,
+    `${row.file}: save_material_notes 호출(도구: ${run?.tools.join(', ') ?? '없음'})`,
+  );
   if (row.analysis !== null) {
     console.log(`        요약: ${row.analysis.summary.slice(0, 80)}`);
   }
@@ -155,10 +161,16 @@ check(planAppend.includes(`목표 길이는 1분(${SETTINGS.targetSec}초)`), '�
 check(planAppend.includes(PDF_COMMENT) && planAppend.includes(BRIEF_COMMENT), '기획 요청에 자료와 설명의 코멘트가 실림');
 if (v1 !== null) {
   const plan = v1.data as PlanData;
-  check(withinTarget(plan.durationSec, SETTINGS.targetSec!), `기획의 길이가 목표 안(${plan.durationSec}초, 허용 ${range.min}~${range.max}초)`);
+  check(
+    withinTarget(plan.durationSec, SETTINGS.targetSec!),
+    `기획의 길이가 목표 안(${plan.durationSec}초, 허용 ${range.min}~${range.max}초)`,
+  );
   const total = plan.sections.reduce((sum, s) => sum + s.seconds, 0);
   check(withinTarget(total, SETTINGS.targetSec!), `구성 초의 합계도 목표 안(${total}초)`);
-  check(plan.madeWith?.category === SETTINGS.category && plan.madeWith.targetSec === SETTINGS.targetSec, `판에 만들 때의 설정이 찍힘(${JSON.stringify(plan.madeWith)})`);
+  check(
+    plan.madeWith?.category === SETTINGS.category && plan.madeWith.targetSec === SETTINGS.targetSec,
+    `판에 만들 때의 설정이 찍힘(${JSON.stringify(plan.madeWith)})`,
+  );
   console.log(`        제목: ${plan.title} / 길이 ${plan.durationSec}초 / 구성 ${plan.sections.length}개`);
   for (const s of plan.sections) {
     console.log(`        - ${s.id} ${s.name} ${s.seconds}초, 자료 ${s.materials.length}곳`);
@@ -217,9 +229,13 @@ if (planRun === undefined) {
       timeoutMs: 5 * 60_000,
       idleTimeoutMs: 3 * 60_000,
       onActivity: (kind, message) => {
-        if (kind === 'TOOL') attempts.push(message);
+        if (kind === 'TOOL') {
+          attempts.push(message);
+        }
         // 권한 거부는 「⚠ Read 오류: Permission to use Read has been denied …」 꼴로 온다
-        if (kind === 'TOOL_RESULT' && message.includes('denied')) denied.push((message.split(':')[0] ?? message).replace('⚠ ', ''));
+        if (kind === 'TOOL_RESULT' && message.includes('denied')) {
+          denied.push((message.split(':')[0] ?? message).replace('⚠ ', ''));
+        }
       },
     },
     executable === undefined ? {} : { executable },
@@ -236,7 +252,9 @@ if (planRun === undefined) {
 const jobs = services.jobs.list({ limit: 100 });
 const cost = jobs.reduce((sum, j) => sum + (j.costUsd ?? 0), 0) + scopeCost;
 const tokens = jobs.reduce((sum, j) => sum + j.inputTokens + j.outputTokens, 0);
-console.log(`비용: $${cost.toFixed(4)} · 토큰 ${tokens.toLocaleString()} · ${Math.round((Date.now() - started) / 1000)}초 · 작업 ${jobs.length}개`);
+console.log(
+  `비용: $${cost.toFixed(4)} · 토큰 ${tokens.toLocaleString()} · ${Math.round((Date.now() - started) / 1000)}초 · 작업 ${jobs.length}개`,
+);
 
 if (failures.length > 0) {
   console.log(`\n실패 ${failures.length}개:\n- ${failures.join('\n- ')}`);

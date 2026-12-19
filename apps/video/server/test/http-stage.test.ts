@@ -1,20 +1,20 @@
-import { afterEach, describe, expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { ClaudeRunRequest } from '@forgestead/agent-core/claude/runner.ts';
 import type { FakeTools } from '@forgestead/agent-core/testing/fake-claude.ts';
+import { afterEach, describe, expect, test } from 'bun:test';
 import { zipSync } from 'fflate';
 
 import type { PlanData } from '../src/api/stage-data.ts';
-import { rejectionText } from '../src/api/upload-text.ts';
 import type { AssetView, BriefView, JobDetail, JobView, ProjectDetail, ProjectSummary, StageView, UploadResult } from '../src/api/types.ts';
+import { rejectionText } from '../src/api/upload-text.ts';
 import { MATERIAL_TOO_LARGE } from '../src/http/project-routes.ts';
 import { checkContentLength } from '../src/http/respond.ts';
 import { REQUEST_BODY_MAX_BYTES } from '../src/upload/check.ts';
-import { type Harness, harness } from './support/harness.ts';
 import { buildPptx, OLD_PPT_BYTES, samplePlan, tinyPdf, utf8 } from './support/fixtures.ts';
-import { BASE, type Client, ORIGIN, client } from './support/http.ts';
+import { type Harness, harness } from './support/harness.ts';
+import { BASE, type Client, client, ORIGIN } from './support/http.ts';
 
 let h: Harness;
 
@@ -27,7 +27,12 @@ async function behave(req: ClaudeRunRequest, tools: FakeTools) {
   const allowed = new Set(req.allowedTools);
   if (allowed.has('mcp__video__save_material_notes')) {
     const assetId = Number(/자료 #(\d+)/.exec(req.prompt)?.[1]);
-    await tools.call('mcp__video__save_material_notes', { assetId, summary: '요약', keyPoints: ['핵심'], usefulSpots: [{ page: 1, note: '표지' }] });
+    await tools.call('mcp__video__save_material_notes', {
+      assetId,
+      summary: '요약',
+      keyPoints: ['핵심'],
+      usefulSpots: [{ page: 1, note: '표지' }],
+    });
   } else if (allowed.has('mcp__video__save_plan')) {
     await tools.call('mcp__video__ask_question', { question: '대상 나이는?', why: '말투' });
     const revise = req.prompt.includes('피드백');
@@ -151,7 +156,11 @@ describe('프로젝트·자료·설명 API', () => {
     const res = await c.handler(
       new Request(`${BASE}/api/projects/${id}/materials`, {
         method: 'POST',
-        headers: { Origin: ORIGIN, 'Content-Type': 'multipart/form-data; boundary=x', 'Content-Length': String(REQUEST_BODY_MAX_BYTES + 1) },
+        headers: {
+          Origin: ORIGIN,
+          'Content-Type': 'multipart/form-data; boundary=x',
+          'Content-Length': String(REQUEST_BODY_MAX_BYTES + 1),
+        },
         body: '--x--',
       }),
     );

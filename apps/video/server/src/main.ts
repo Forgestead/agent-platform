@@ -1,13 +1,14 @@
+import { join } from 'node:path';
+
 import { makeShutdown } from '@forgestead/agent-core/boot/shutdown.ts';
 import { exitOnUnhandled, listenOrExit, openOrExit } from '@forgestead/agent-core/boot/startup.ts';
 import { runClaude } from '@forgestead/agent-core/claude/runner.ts';
 import { readEnvFile } from '@forgestead/agent-core/config/env.ts';
 import { fileLogPath, log, startFileLog } from '@forgestead/agent-core/log.ts';
 import { announcePlatform } from '@forgestead/agent-core/platform/peers.ts';
-import { join } from 'node:path';
 
 import { REQUEST_BODY_MAX_BYTES } from './api/limits.ts';
-import { ENV_FILE, ensureEnvFile } from './boot/env-template.ts';
+import { ensureEnvFile, ENV_FILE } from './boot/env-template.ts';
 import { misplacedHomeWarning } from './boot/home-check.ts';
 import { createServices } from './boot/services.ts';
 import { ENV_KEYS, loadConfig } from './config/config.ts';
@@ -74,7 +75,9 @@ async function main(): Promise<void> {
   // 터미널 창을 닫아 끝나면 알림(video.json)이 남지만, 다른 제품은 죽은 pid 로 꺼짐으로 보고 다음 기동이 덮어쓴다
 
   const logFile = fileLogPath();
-  log.info(`Video Agent ${config.version} — http://127.0.0.1:${listener.port}/ (홈: ${home}${logFile === null ? '' : `, 로그: ${logFile}`})`);
+  log.info(
+    `Video Agent ${config.version} — http://127.0.0.1:${listener.port}/ (홈: ${home}${logFile === null ? '' : `, 로그: ${logFile}`})`,
+  );
   if (config.staticDir === null) {
     log.warn('화면 파일 폴더(server/static)를 찾지 못했습니다. API 만 동작합니다.');
   }

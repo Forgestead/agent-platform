@@ -13,7 +13,15 @@ import { MdView } from './MdView.tsx';
  * 검토 막대의 「문서」 메뉴: 단계 문서를 앱 안에서 보기, md 받기, 장면이면 장면표(CSV), 대본이면 낭독 글(txt).
  * 파일은 서버가 기록에서 그때 만든다(`/export?format=`). 지난 판도 내보낼 수 있다.
  */
-export function DocMenu({ projectId, stage, version }: { readonly projectId: number; readonly stage: StageName; readonly version: VersionView }) {
+export function DocMenu({
+  projectId,
+  stage,
+  version,
+}: {
+  readonly projectId: number;
+  readonly stage: StageName;
+  readonly version: VersionView;
+}) {
   const [doc, setDoc] = useState<string | null>(null);
   const label = `${STAGE_LABELS[stage]} ${version.version}판`;
   const url = (format: 'csv' | 'txt' | 'md') => exportUrl(projectId, stage, version.id, format);
@@ -28,9 +36,19 @@ export function DocMenu({ projectId, stage, version }: { readonly projectId: num
     { key: 'view', label: '문서 보기', hint: '이 화면에서 단계 문서를 읽습니다', onSelect: () => void view() },
     { key: 'md', label: '문서 받기 (.md)', hint: version.markdownPath, href: url('md'), download: true },
     ...(stage === 'SCENES'
-      ? [{ key: 'csv', label: '장면표 받기 (.csv)', hint: '번호, 시작, 끝, 초, 종류, 구성, 화면, 내레이션, 자료, 메모', href: url('csv'), download: true }]
+      ? [
+          {
+            key: 'csv',
+            label: '장면표 받기 (.csv)',
+            hint: '번호, 시작, 끝, 초, 종류, 구성, 화면, 내레이션, 자료, 메모',
+            href: url('csv'),
+            download: true,
+          },
+        ]
       : []),
-    ...(stage === 'SCRIPT' ? [{ key: 'txt', label: '낭독 글 받기 (.txt)', hint: '구성 제목과 내레이션만', href: url('txt'), download: true }] : []),
+    ...(stage === 'SCRIPT'
+      ? [{ key: 'txt', label: '낭독 글 받기 (.txt)', hint: '구성 제목과 내레이션만', href: url('txt'), download: true }]
+      : []),
   ];
   return (
     <>
@@ -61,8 +79,11 @@ function DocDialog(props: { readonly title: string; readonly text: string; reado
     }
   }, []);
   const copy = async () => {
-    if (await copyText(props.text)) toast('문서를 복사했습니다.', 'ok');
-    else toast('복사하지 못했습니다. 글을 직접 골라 복사하세요.', 'err');
+    if (await copyText(props.text)) {
+      toast('문서를 복사했습니다.', 'ok');
+    } else {
+      toast('복사하지 못했습니다. 글을 직접 골라 복사하세요.', 'err');
+    }
   };
   return (
     <dialog ref={ref} className="confirm docdlg" onClose={props.onClose} aria-label={props.title}>

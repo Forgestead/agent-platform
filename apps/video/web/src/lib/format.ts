@@ -28,10 +28,18 @@ export function bytes(n: number | null): string {
 /** 지난 시간(`방금`, `3분 전`, `어제`…). */
 export function ago(ms: number, now = Date.now()): string {
   const diff = Math.max(0, now - ms) / 1000;
-  if (diff < 45) return '방금';
-  if (diff < 3600) return `${Math.round(diff / 60)}분 전`;
-  if (diff < 86_400) return `${Math.round(diff / 3600)}시간 전`;
-  if (diff < 172_800) return '어제';
+  if (diff < 45) {
+    return '방금';
+  }
+  if (diff < 3600) {
+    return `${Math.round(diff / 60)}분 전`;
+  }
+  if (diff < 86_400) {
+    return `${Math.round(diff / 3600)}시간 전`;
+  }
+  if (diff < 172_800) {
+    return '어제';
+  }
   return new Date(ms).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' });
 }
 

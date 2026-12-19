@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { api } from '../lib/api.ts';
 import { useServerEvents } from '../lib/events.ts';
-import { JOB_STATUS_CLASS, JOB_STATUS_LABELS, ago, clock, elapsed, tokens } from '../lib/format.ts';
+import { ago, clock, elapsed, JOB_STATUS_CLASS, JOB_STATUS_LABELS, tokens } from '../lib/format.ts';
 import { mergeEvents } from '../lib/job-events.ts';
 import { useLoad } from '../lib/use-load.ts';
 import { Close } from '../ui/icons.tsx';
@@ -52,7 +52,11 @@ export function JobDrawer({ projectId }: { readonly projectId: number | null }) 
     () => Promise.all([api.jobs({ limit: 50 }), projectId === null ? [] : api.jobs({ projectId, limit: 30 })]),
     (e) => e.type === 'job',
   );
-  const names = useLoad('project-names', () => api.projects(), (e) => e.type === 'record' && e.change.what === 'project');
+  const names = useLoad(
+    'project-names',
+    () => api.projects(),
+    (e) => e.type === 'record' && e.change.what === 'project',
+  );
   const nameOf = (id: number) => names.data?.find((p) => p.id === id)?.name ?? `프로젝트 ${id}`;
   const list = drawerJobs(jobs.data ?? [], projectId);
   // 고른 작업이 없으면 도는 것(이 프로젝트 먼저), 없으면 맨 위 것
@@ -80,7 +84,11 @@ export function JobDrawer({ projectId }: { readonly projectId: number | null }) 
           </button>
         </div>
         <div className="dlist">
-          {list.length === 0 && <div className="nempty hint" style={{ padding: 20, textAlign: 'center' }}>아직 작업이 없습니다.</div>}
+          {list.length === 0 && (
+            <div className="nempty hint" style={{ padding: 20, textAlign: 'center' }}>
+              아직 작업이 없습니다.
+            </div>
+          )}
           {list.map((j) => (
             <button
               key={j.id}
@@ -128,7 +136,9 @@ function JobLog({
     let alive = true;
     api.job(jobId).then(
       (detail) => {
-        if (!alive) return;
+        if (!alive) {
+          return;
+        }
         setJob(detail.job);
         // 응답을 기다리는 동안 실시간으로 받은 활동을 지우지 않게 합친다
         setEvents((live) => mergeEvents(live, detail.events));
@@ -141,7 +151,9 @@ function JobLog({
   }, [jobId]);
 
   useEffect(() => {
-    if (listed !== null) setJob(listed);
+    if (listed !== null) {
+      setJob(listed);
+    }
   }, [listed]);
 
   useServerEvents((e) => {
@@ -153,14 +165,18 @@ function JobLog({
   });
 
   useEffect(() => {
-    if (job?.status !== 'RUNNING') return;
+    if (job?.status !== 'RUNNING') {
+      return;
+    }
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, [job?.status]);
 
   useEffect(() => {
     const el = logRef.current;
-    if (el !== null && stick.current) el.scrollTop = el.scrollHeight;
+    if (el !== null && stick.current) {
+      el.scrollTop = el.scrollHeight;
+    }
   }, [events]);
 
   const active = job?.status === 'RUNNING' || job?.status === 'QUEUED';
@@ -193,7 +209,11 @@ function JobLog({
             {` · 토큰 입력 ${tokens(job.tokens.input + job.tokens.cacheRead + job.tokens.cacheCreate)} / 출력 ${tokens(job.tokens.output)}`}
             {job.costUsd !== null && ` · $${job.costUsd.toFixed(4)}`}
           </div>
-          {job.error !== null && <div className="callout err" style={{ padding: '6px 10px' }}>{job.error}</div>}
+          {job.error !== null && (
+            <div className="callout err" style={{ padding: '6px 10px' }}>
+              {job.error}
+            </div>
+          )}
         </div>
       )}
       <div

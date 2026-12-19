@@ -1,5 +1,5 @@
 import { type ProjectScreen, screenPath } from '@api/screens.ts';
-import { type PlanData, STAGE_LABELS, type ScenesData, type ScriptData, type StageName } from '@api/stage-data.ts';
+import { type PlanData, type ScenesData, type ScriptData, STAGE_LABELS, type StageName } from '@api/stage-data.ts';
 import type { JobView, ProjectDetail, StageView, VersionView } from '@api/types.ts';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -17,8 +17,8 @@ import { SCREEN_ICONS } from '../ui/icons.tsx';
 import { toast, toastError } from '../ui/toast.tsx';
 import { jobNoticeOf } from './job-notice.ts';
 import { Questions } from './Questions.tsx';
-import { ReviewBar } from './ReviewBar.tsx';
 import { type Review, ReviewContext } from './review-context.tsx';
+import { ReviewBar } from './ReviewBar.tsx';
 
 const STAGE_OF: Readonly<Record<Exclude<ProjectScreen, 'materials'>, StageName>> = { plan: 'PLAN', script: 'SCRIPT', scenes: 'SCENES' };
 const UPSTREAM: Readonly<Record<StageName, ProjectScreen>> = { PLAN: 'materials', SCRIPT: 'plan', SCENES: 'script' };
@@ -38,7 +38,9 @@ export function StageScreen({ detail, screen }: { readonly detail: ProjectDetail
   const lastCurrent = useRef<number | null>(null);
   // 새 판이 나오면 현재 판을 보던 사람은 새 판으로 옮긴다(지난 판을 골라 보던 중이면 그대로)
   useEffect(() => {
-    if (v === null) return;
+    if (v === null) {
+      return;
+    }
     if (selected === null || selected === lastCurrent.current || !v.versions.some((x) => x.id === selected)) {
       setSelected(v.currentId);
     }
@@ -59,7 +61,13 @@ export function StageScreen({ detail, screen }: { readonly detail: ProjectDetail
     return (
       <>
         {head}
-        {view.error !== null ? <div className="callout err">{view.error}</div> : <div className="card"><div className="skel" style={{ width: '45%' }} /></div>}
+        {view.error !== null ? (
+          <div className="callout err">{view.error}</div>
+        ) : (
+          <div className="card">
+            <div className="skel" style={{ width: '45%' }} />
+          </div>
+        )}
       </>
     );
   }
@@ -90,8 +98,12 @@ function reviewOf(v: StageView, version: VersionView, assetNames: ReadonlyMap<nu
 }
 
 function Body({ stage, version, view }: { readonly stage: StageName; readonly version: VersionView; readonly view: StageView }) {
-  if (stage === 'PLAN') return <PlanBody data={version.data as PlanData} />;
-  if (stage === 'SCRIPT') return <ScriptBody data={version.data as ScriptData} plan={(view.upstream.plan?.data as PlanData | undefined) ?? null} />;
+  if (stage === 'PLAN') {
+    return <PlanBody data={version.data as PlanData} />;
+  }
+  if (stage === 'SCRIPT') {
+    return <ScriptBody data={version.data as ScriptData} plan={(view.upstream.plan?.data as PlanData | undefined) ?? null} />;
+  }
   return <ScenesBody data={version.data as ScenesData} script={(view.upstream.script?.data as ScriptData | undefined) ?? null} />;
 }
 
@@ -130,7 +142,11 @@ function EmptyStage({ view, icon }: { readonly view: StageView; readonly icon: R
         ) : view.actions.run === null ? (
           <>
             <b>{askedOnly ? '「확인할 것」에 답한 뒤 다시 만드세요' : `아직 ${label}이 없습니다`}</b>
-            <span className="hint">{askedOnly ? 'Claude 가 판을 저장하기 전에 확인할 것을 남겼습니다.' : `${label}을 만들면 판마다 검수하고 승인하거나 피드백을 줄 수 있습니다.`}</span>
+            <span className="hint">
+              {askedOnly
+                ? 'Claude 가 판을 저장하기 전에 확인할 것을 남겼습니다.'
+                : `${label}을 만들면 판마다 검수하고 승인하거나 피드백을 줄 수 있습니다.`}
+            </span>
             <button className="btn primary" onClick={run} disabled={busy}>
               {label} 만들기
             </button>
@@ -157,7 +173,9 @@ function RunningLine({ job }: { readonly job: JobView }) {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
-  return <span className="hint num">{job.status === 'QUEUED' ? '줄에서 차례를 기다립니다.' : `${elapsed(job.startedAt ?? now, now)} 째`}</span>;
+  return (
+    <span className="hint num">{job.status === 'QUEUED' ? '줄에서 차례를 기다립니다.' : `${elapsed(job.startedAt ?? now, now)} 째`}</span>
+  );
 }
 
 function FailedCallout({ job }: { readonly job: JobView }) {

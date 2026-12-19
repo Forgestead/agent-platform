@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import type { ScenesData, Scene } from '../src/api/stage-data.ts';
+import type { Scene, ScenesData } from '../src/api/stage-data.ts';
 import { attachmentDisposition, csvCell, exportFile, exportFormat, safeFileName, scenesCsv, scriptText } from '../src/stage/export.ts';
 import { stageMarkdown } from '../src/stage/markdown.ts';
 import { timeScript } from '../src/stage/reading-time.ts';
-import { type Harness, harness } from './support/harness.ts';
 import { samplePlan, tinyPdf } from './support/fixtures.ts';
+import { type Harness, harness } from './support/harness.ts';
 import { client } from './support/http.ts';
 
 const BOM = '\uFEFF';
@@ -110,7 +110,14 @@ describe('장면표 CSV', () => {
     const csv = scenesCsv(
       scenesOf(
         scene(1, 7.5, { shot: 'GRAPHIC', sectionId: 'intro', visual: '로고, 제목', note: '로고 2초' }),
-        scene(2, 45.5, { shot: 'SCREEN', sectionId: 'intro', sources: [{ assetId: 1, page: 2 }, { assetId: 9, page: null }] }),
+        scene(2, 45.5, {
+          shot: 'SCREEN',
+          sectionId: 'intro',
+          sources: [
+            { assetId: 1, page: 2 },
+            { assetId: 9, page: null },
+          ],
+        }),
         scene(3, 3600, { sectionId: 'gone', narration: '첫 줄\n"둘째" 줄' }),
       ),
       script,
@@ -139,7 +146,15 @@ describe('장면표 CSV', () => {
 
   test('PPTX 자료는 화면처럼 「슬라이드 N」으로 적는다', () => {
     const csv = scenesCsv(
-      scenesOf(scene(1, 5, { sources: [{ assetId: 4, page: 3 }, { assetId: 1, page: 1 }, { assetId: 4, page: null }] })),
+      scenesOf(
+        scene(1, 5, {
+          sources: [
+            { assetId: 4, page: 3 },
+            { assetId: 1, page: 1 },
+            { assetId: 4, page: null },
+          ],
+        }),
+      ),
       script,
       new Map([
         [1, '기획서.pdf'],
@@ -162,7 +177,9 @@ describe('장면표 CSV', () => {
 
 describe('낭독 글', () => {
   test('구성마다 번호와 제목, 그 아래 내레이션만(화면 글, 초, 읽는 시간 없음)', () => {
-    expect(scriptText(script)).toBe(['1. 도입', '', '안녕하세요.', '오늘은 설치를 해 봅니다.', '', '2. 본론', '', '본론입니다.', ''].join('\n'));
+    expect(scriptText(script)).toBe(
+      ['1. 도입', '', '안녕하세요.', '오늘은 설치를 해 봅니다.', '', '2. 본론', '', '본론입니다.', ''].join('\n'),
+    );
   });
 
   test('내레이션이 빈 구성은 비었다고 적는다', () => {
@@ -183,9 +200,17 @@ describe('내보낼 파일', () => {
   test('장면표는 장면 단계만, 낭독 글은 대본 단계만', () => {
     const scenes = scenesOf(scene(1, 5));
     const csv = exportFile('csv', { ...input, stage: 'SCENES', data: scenes });
-    expect(csv).toMatchObject({ name: '신제품_ 소개_3분 장면 2판.csv', asciiName: 'scenes.v2.csv', contentType: 'text/csv; charset=utf-8' });
+    expect(csv).toMatchObject({
+      name: '신제품_ 소개_3분 장면 2판.csv',
+      asciiName: 'scenes.v2.csv',
+      contentType: 'text/csv; charset=utf-8',
+    });
     const txt = exportFile('txt', { ...input, stage: 'SCRIPT', data: script });
-    expect(txt).toMatchObject({ name: '신제품_ 소개_3분 대본 2판 낭독.txt', asciiName: 'script.v2.txt', contentType: 'text/plain; charset=utf-8' });
+    expect(txt).toMatchObject({
+      name: '신제품_ 소개_3분 대본 2판 낭독.txt',
+      asciiName: 'script.v2.txt',
+      contentType: 'text/plain; charset=utf-8',
+    });
     expect(() => exportFile('csv', { ...input, stage: 'SCRIPT', data: script })).toThrow('장면 단계에서만');
     expect(() => exportFile('txt', { ...input, stage: 'SCENES', data: scenes })).toThrow('대본 단계에서만');
   });
@@ -193,7 +218,11 @@ describe('내보낼 파일', () => {
   test('md 는 모든 단계에서 폴더의 단계 문서와 같은 글이다', () => {
     const plan = { ...samplePlan(1), madeWith: { category: 'TALK', targetSec: 60 } } as const;
     const md = exportFile('md', { ...input, stage: 'PLAN', data: plan });
-    expect(md).toMatchObject({ name: '신제품_ 소개_3분 기획 2판.md', asciiName: 'plan.v2.md', contentType: 'text/markdown; charset=utf-8' });
+    expect(md).toMatchObject({
+      name: '신제품_ 소개_3분 기획 2판.md',
+      asciiName: 'plan.v2.md',
+      contentType: 'text/markdown; charset=utf-8',
+    });
     expect(md.body).toBe(stageMarkdown('PLAN', 2, plan, assets, { withSettings: true }));
     expect(md.body).toContain('만들 때 설정');
     expect(exportFile('md', { ...input, stage: 'SCRIPT', data: script }).body).toContain('# 대본 2판');
@@ -274,7 +303,10 @@ describe('내보내기 API', () => {
       p.id,
       'SCENES',
       scenesJob.id,
-      scenesOf(scene(1, 15, { sectionId: 'intro', sources: [{ assetId: a.id, page: 1 }] }), scene(2, 45, { sectionId: 'body', note: '=1+1' })),
+      scenesOf(
+        scene(1, 15, { sectionId: 'intro', sources: [{ assetId: a.id, page: 1 }] }),
+        scene(2, 45, { sectionId: 'body', note: '=1+1' }),
+      ),
     );
     finish();
     return { projectId: p.id, plan, script: scriptRow, scenes: scenesRow };

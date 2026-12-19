@@ -1,9 +1,8 @@
-import { expect, test } from 'bun:test';
-
 import { createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 import { SECRET_READS } from '@forgestead/agent-core/claude/denied-tools.ts';
 import { runClaude } from '@forgestead/agent-core/claude/runner.ts';
 import { fakeClaude, ok } from '@forgestead/agent-core/testing/fake-claude.ts';
+import { expect, test } from 'bun:test';
 
 import type { JobKind, StageName } from '../src/api/stage-data.ts';
 import { buildRequest, specFor } from '../src/jobs/requests.ts';

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import type { ServerEvent } from '../src/api/types.ts';
-import { type Harness, harness } from './support/harness.ts';
 import { tinyPdf } from './support/fixtures.ts';
+import { type Harness, harness } from './support/harness.ts';
 import { client } from './support/http.ts';
 
 let h: Harness;
@@ -60,8 +60,10 @@ describe('실시간 이벤트(/api/events)', () => {
     expect(res.headers.get('content-type')).toContain('text/event-stream');
     const p = h.projects.create('실시간');
     h.assets.addMaterial(p.id, 'a.pdf', tinyPdf());
-    const events = await readEvents(res, (list) =>
-      list.some((e) => e.type === 'job' && e.job.status === 'DONE') && list.some((e) => e.type === 'record' && e.change.what === 'asset'),
+    const events = await readEvents(
+      res,
+      (list) =>
+        list.some((e) => e.type === 'job' && e.job.status === 'DONE') && list.some((e) => e.type === 'record' && e.change.what === 'asset'),
     );
     expect(events).toContainEqual({ type: 'record', change: { projectId: p.id, what: 'project' } });
     expect(events.some((e) => e.type === 'job' && e.job.kind === 'MATERIAL' && e.job.projectId === p.id)).toBe(true);

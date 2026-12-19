@@ -10,8 +10,8 @@ import type { AppConfig } from '../config/config.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import type { StageJobInput, StageService } from '../stage/stage-service.ts';
 import { createVideoServer } from '../tools/video-tools.ts';
-import { type PromptContext, type PromptJob, buildContext, jobPrompt, systemAppend } from './prompt.ts';
-import { type JobSpec, buildRequest, specFor, stageSessionOf } from './requests.ts';
+import { buildContext, jobPrompt, type PromptContext, type PromptJob, systemAppend } from './prompt.ts';
+import { buildRequest, type JobSpec, specFor, stageSessionOf } from './requests.ts';
 
 export interface HandlerDeps {
   readonly config: AppConfig;

@@ -4,11 +4,11 @@ import { join } from 'node:path';
 
 import type { ClaudeRunRequest } from '@forgestead/agent-core/claude/runner.ts';
 import type { PeerOptions } from '@forgestead/agent-core/platform/peers.ts';
-import { type FakeReply, type FakeRunner, type FakeTools, fakeRunner } from '@forgestead/agent-core/testing/fake-claude.ts';
+import { type FakeReply, type FakeRunner, fakeRunner, type FakeTools } from '@forgestead/agent-core/testing/fake-claude.ts';
 
-import { type Services, createServices } from '../../src/boot/services.ts';
+import { createServices, type Services } from '../../src/boot/services.ts';
 import { loadConfig } from '../../src/config/config.ts';
-import { type VideoDatabase, openVideoMemoryDatabase } from '../../src/db/open.ts';
+import { openVideoMemoryDatabase, type VideoDatabase } from '../../src/db/open.ts';
 
 export type Respond = (request: ClaudeRunRequest, tools: FakeTools) => FakeReply | void | Promise<FakeReply | void>;
 
@@ -34,7 +34,10 @@ export function harness(options: HarnessOptions = {}): Harness {
   const home = mkdtempSync(join(tmpdir(), 'video-home-'));
   const database = openVideoMemoryDatabase();
   // 시험은 다른 제품을 찾지 않는다(사용자의 알림 폴더 ~/.forgestead/run 을 읽지도 쓰지도 않는다)
-  const config = { ...loadConfig(options.env ?? {}, new Map(), home), peers: options.peers ?? { runDir: join(home, 'run'), enabled: false } };
+  const config = {
+    ...loadConfig(options.env ?? {}, new Map(), home),
+    peers: options.peers ?? { runDir: join(home, 'run'), enabled: false },
+  };
   const runner = fakeRunner(options.respond);
   const services = createServices({ config, database, runClaude: runner.run });
   if (options.start === true) {

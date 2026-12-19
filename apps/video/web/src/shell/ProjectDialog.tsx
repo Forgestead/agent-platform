@@ -1,10 +1,10 @@
 import { PROJECT_NAME_MAX_CHARS, TARGET_MAX_SEC, TARGET_MIN_SEC, TARGET_PRESET_MINUTES, TARGET_TOLERANCE_PERCENT } from '@api/limits.ts';
-import { CATEGORIES, CATEGORY_HINTS, type Category } from '@api/stage-data.ts';
+import { CATEGORIES, type Category, CATEGORY_HINTS } from '@api/stage-data.ts';
 import type { ProjectSummary } from '@api/types.ts';
 import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { api } from '../lib/api.ts';
-import { AUTO_TARGET, type TargetChoice, categoryLabel, targetChoiceOf, targetMinutesText, targetToSave } from '../lib/project-settings.ts';
+import { AUTO_TARGET, categoryLabel, type TargetChoice, targetChoiceOf, targetMinutesText, targetToSave } from '../lib/project-settings.ts';
 import { go } from '../lib/router.ts';
 import { toast, toastError } from '../ui/toast.tsx';
 
@@ -45,12 +45,24 @@ export function ProjectDialogHost() {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
-    if (d === null) return;
-    if (ask !== null && !d.open) d.showModal();
-    if (ask === null && d.open) d.close();
+    if (d === null) {
+      return;
+    }
+    if (ask !== null && !d.open) {
+      d.showModal();
+    }
+    if (ask === null && d.open) {
+      d.close();
+    }
   }, [ask]);
   return (
-    <dialog ref={ref} className="confirm pdlg" aria-labelledby="pdlg-title" onCancel={() => set(null)} onClose={() => current !== null && set(null)}>
+    <dialog
+      ref={ref}
+      className="confirm pdlg"
+      aria-labelledby="pdlg-title"
+      onCancel={() => set(null)}
+      onClose={() => current !== null && set(null)}
+    >
       {ask !== null && <ProjectForm key={seq} ask={ask} onDone={() => set(null)} />}
     </dialog>
   );
@@ -97,7 +109,10 @@ function ProjectForm({ ask, onDone }: { readonly ask: Ask; readonly onDone: () =
       if (Object.keys(patch).length > 0) {
         await api.updateProject(before.id, patch);
         const hasPlan = before.stages.PLAN !== null;
-        toast(settingsChanged && hasPlan ? '설정을 저장했습니다. 기획 화면에서 지금 설정에 맞춰 다시 할 수 있습니다.' : '설정을 저장했습니다.', 'ok');
+        toast(
+          settingsChanged && hasPlan ? '설정을 저장했습니다. 기획 화면에서 지금 설정에 맞춰 다시 할 수 있습니다.' : '설정을 저장했습니다.',
+          'ok',
+        );
       }
       onDone();
     } catch (err) {

@@ -1,4 +1,4 @@
-import { type McpSdkServerConfigWithInstance, createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
+import { createSdkMcpServer, type McpSdkServerConfigWithInstance, tool } from '@anthropic-ai/claude-agent-sdk';
 import { log } from '@forgestead/agent-core/log.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { z } from 'zod';
@@ -7,9 +7,9 @@ import {
   type PageRef,
   type PlanData,
   type ProjectSettings,
+  type ScenesData,
   SHOT_TYPES,
   STAGE_LABELS,
-  type ScenesData,
   type StageName,
 } from '../api/stage-data.ts';
 import type { AssetService } from '../asset/asset-service.ts';
@@ -19,7 +19,7 @@ import { formatSeconds } from '../stage/markdown.ts';
 import { timeScript } from '../stage/reading-time.ts';
 import type { StageService } from '../stage/stage-service.ts';
 import { PPTX_MIME } from '../upload/check.ts';
-import { ToolInputError, checkTarget, scriptSectionsOf } from './tool-checks.ts';
+import { checkTarget, scriptSectionsOf, ToolInputError } from './tool-checks.ts';
 
 /**
  * 맞춤 도구 다섯(설계 6.2, 앱 안 MCP 서버 `video`). Claude 는 파일을 쓰지 않고 이 도구로 기록만 남긴다.
@@ -63,9 +63,7 @@ type ToolResult = { content: { type: 'text'; text: string }[]; isError?: boolean
 const text = (max: number) => z.string().trim().min(1).max(max);
 const page = z.number().int().min(1).nullable().describe('쪽(PDF)/슬라이드(PPTX) 번호, 1부터. 이미지나 자료 전체면 null');
 const pageRef = z.object({ assetId: z.number().int().describe('자료 id(시스템 프롬프트의 자료 목록)'), page });
-const sectionId = z
-  .string()
-  .regex(/^[a-z0-9][a-z0-9-]{0,31}$/, '구성 id 는 영문 소문자·숫자·- 로 32자까지(예: intro, demo-1)');
+const sectionId = z.string().regex(/^[a-z0-9][a-z0-9-]{0,31}$/, '구성 id 는 영문 소문자·숫자·- 로 32자까지(예: intro, demo-1)');
 
 export function createVideoServer(ctx: ToolContext, names: readonly VideoToolName[]): McpSdkServerConfigWithInstance {
   const all = {
@@ -102,12 +100,7 @@ export function createVideoServer(ctx: ToolContext, names: readonly VideoToolNam
         title: text(120),
         audience: text(300).describe('대상 시청자'),
         goal: text(500).describe('영상의 목표'),
-        durationSec: z
-          .number()
-          .int()
-          .min(10)
-          .max(7200)
-          .describe('영상 길이(초). 시스템 프롬프트에 목표 길이가 있으면 그 범위 안으로'),
+        durationSec: z.number().int().min(10).max(7200).describe('영상 길이(초). 시스템 프롬프트에 목표 길이가 있으면 그 범위 안으로'),
         tone: text(200).describe('말투'),
         keyMessages: z.array(text(300)).min(1).max(10).describe('핵심 메시지'),
         sections: z
@@ -160,7 +153,10 @@ export function createVideoServer(ctx: ToolContext, names: readonly VideoToolNam
         guard('save_script', () => {
           requireStage(ctx, 'SCRIPT');
           uniqueIds(args.sections.map((s) => s.id));
-          const { missing } = scriptSectionsOf(ctx, args.sections.map((s) => s.id));
+          const { missing } = scriptSectionsOf(
+            ctx,
+            args.sections.map((s) => s.id),
+          );
           const script = timeScript(args.sections);
           const row = ctx.stages.save(ctx.projectId, 'SCRIPT', ctx.jobId, script);
           const over = script.sections.filter((s) => s.overflow);
@@ -209,7 +205,9 @@ export function createVideoServer(ctx: ToolContext, names: readonly VideoToolNam
           for (const s of args.scenes) {
             checkRefs(ctx, s.sources);
             if (s.sectionId !== null && !known.has(s.sectionId)) {
-              throw new ToolInputError(`장면 ${s.no} 의 구성 id ${s.sectionId} 이(가) 승인된 대본에 없습니다. 있는 id: ${[...known].join(', ')}.`);
+              throw new ToolInputError(
+                `장면 ${s.no} 의 구성 id ${s.sectionId} 이(가) 승인된 대본에 없습니다. 있는 id: ${[...known].join(', ')}.`,
+              );
             }
           }
           const sorted = [...args.scenes].sort((a, b) => a.no - b.no);
@@ -278,7 +276,9 @@ async function guard(name: VideoToolName, work: () => string): Promise<ToolResul
 
 function requireStage(ctx: ToolContext, stage: StageName): void {
   if (ctx.stage !== stage) {
-    throw new ToolInputError(`이 작업은 ${ctx.stage === null ? '자료 분석' : STAGE_LABELS[ctx.stage]} 작업입니다. ${STAGE_LABELS[stage]}은 저장하지 않습니다.`);
+    throw new ToolInputError(
+      `이 작업은 ${ctx.stage === null ? '자료 분석' : STAGE_LABELS[ctx.stage]} 작업입니다. ${STAGE_LABELS[stage]}은 저장하지 않습니다.`,
+    );
   }
 }
 

@@ -4,5 +4,5 @@
  * 그 파일은 아무것도 가져오지 않는다. 그래서 화면 묶음에 서버 코드가 딸려 가지 않는다(`test/api-contract.test.ts`).
  * 화면이 이 파일을 읽으므로 화면의 빌드, 타입 검사, 시험은 `server/` 의 의존 설치(`bun install`)가 먼저다.
  */
+export type { PlatformId, PlatformsResponse, PlatformStatus } from '@forgestead/agent-core/api/peers.ts';
 export { PLATFORMS, PLATFORMS_PATH } from '@forgestead/agent-core/api/peers.ts';
-export type { PlatformId, PlatformStatus, PlatformsResponse } from '@forgestead/agent-core/api/peers.ts';

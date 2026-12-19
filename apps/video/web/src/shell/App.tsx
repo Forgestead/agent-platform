@@ -6,14 +6,14 @@ import { api } from '../lib/api.ts';
 import { go, onLink, useRoute } from '../lib/router.ts';
 import { toggleTheme } from '../lib/theme.ts';
 import { aboutProject, useLoad } from '../lib/use-load.ts';
+import { StageScreen } from '../review/StageScreen.tsx';
+import { Board } from '../screens/board/Board.tsx';
+import { Materials } from '../screens/materials/Materials.tsx';
 import { ConfirmHost } from '../ui/confirm.tsx';
 import { Guard } from '../ui/Guard.tsx';
 import { Alert } from '../ui/icons.tsx';
 import { TipHost } from '../ui/tip.tsx';
 import { Toasts } from '../ui/toast.tsx';
-import { Board } from '../screens/board/Board.tsx';
-import { Materials } from '../screens/materials/Materials.tsx';
-import { StageScreen } from '../review/StageScreen.tsx';
 import { drawer } from './drawer-store.ts';
 import { JobAlerts, useHeldAlerts } from './JobAlerts.tsx';
 import { JobDrawer } from './JobDrawer.tsx';
@@ -111,9 +111,15 @@ export function App() {
 
 /** 사용량 한도로 작업 줄이 멈췄으면 풀리는 시각과 함께 알린다. */
 function PauseBanner() {
-  const status = useLoad('status', () => api.status(), (e) => e.type === 'queue');
+  const status = useLoad(
+    'status',
+    () => api.status(),
+    (e) => e.type === 'queue',
+  );
   const q = status.data?.queue;
-  if (q === undefined || q.pausedUntil === null) return null;
+  if (q === undefined || q.pausedUntil === null) {
+    return null;
+  }
   return (
     <div className="pause">
       <Alert />

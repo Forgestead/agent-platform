@@ -1,15 +1,15 @@
-import { afterEach, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
 
+import { DEFAULT_DISALLOWED_TOOLS } from '@forgestead/agent-core/claude/denied-tools.ts';
 import type { ClaudeRunRequest } from '@forgestead/agent-core/claude/runner.ts';
 import { AgentError } from '@forgestead/agent-core/claude/types.ts';
-import { DEFAULT_DISALLOWED_TOOLS } from '@forgestead/agent-core/claude/denied-tools.ts';
 import type { FakeTools } from '@forgestead/agent-core/testing/fake-claude.ts';
+import { afterEach, describe, expect, test } from 'bun:test';
 
-import { IDLE_TIMEOUT_MS, READ_RULES, WEB_TOOLS, WRITE_TOOLS, specFor } from '../src/jobs/requests.ts';
+import { IDLE_TIMEOUT_MS, READ_RULES, specFor, WEB_TOOLS, WRITE_TOOLS } from '../src/jobs/requests.ts';
 import { stageView } from '../src/stage/stage-view.ts';
-import { type Harness, harness } from './support/harness.ts';
 import { buildPptx, samplePlan, tinyPdf, utf8 } from './support/fixtures.ts';
+import { type Harness, harness } from './support/harness.ts';
 
 let h: Harness;
 

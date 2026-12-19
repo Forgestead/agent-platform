@@ -1,11 +1,12 @@
-import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { afterEach, describe, expect, test } from 'bun:test';
+
 import { CATEGORIES, CATEGORY_LABELS, type ProjectSettings } from '../src/api/stage-data.ts';
-import { BRIEFS_MAX_CHARS, CATEGORY_GUIDES, buildContext, jobPrompt, systemAppend } from '../src/jobs/prompt.ts';
-import { type Harness, harness } from './support/harness.ts';
+import { BRIEFS_MAX_CHARS, buildContext, CATEGORY_GUIDES, jobPrompt, systemAppend } from '../src/jobs/prompt.ts';
 import { samplePlan, tinyPdf, utf8 } from './support/fixtures.ts';
+import { type Harness, harness } from './support/harness.ts';
 
 let h: Harness;
 
@@ -149,7 +150,9 @@ describe('목표 길이', () => {
       expect(text).toContain('- 길이: 10분');
     }
     // 폴더의 단계 문서에는 남는다
-    expect(readFileSync(join(h.projects.dirOf(projectId), 'outputs', 'plan.v1.md'), 'utf8')).toContain('- 만들 때 설정: 분류 발표, 목표 길이 10분');
+    expect(readFileSync(join(h.projects.dirOf(projectId), 'outputs', 'plan.v1.md'), 'utf8')).toContain(
+      '- 만들 때 설정: 분류 발표, 목표 길이 10분',
+    );
   });
 
   test('목표 길이를 지우면 기획 다시 하기에 「지금은 목표 길이가 없다」를 싣는다', () => {

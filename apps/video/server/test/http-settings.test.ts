@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import type { AssetView, BriefView, ProjectDetail, ProjectSummary } from '../src/api/types.ts';
-import { type Harness, harness } from './support/harness.ts';
 import { tinyPdf, utf8 } from './support/fixtures.ts';
+import { type Harness, harness } from './support/harness.ts';
 import { type Client, client } from './support/http.ts';
 
 let h: Harness;
@@ -102,7 +102,12 @@ describe('코멘트 API(자료와 설명)', () => {
 
     const first = await put(material.id, ' 3장 그래프를 꼭 써 줘 ');
     expect(first.status).toBe(200);
-    expect(await body<AssetView>(first)).toMatchObject({ id: material.id, kind: 'MATERIAL', comment: '3장 그래프를 꼭 써 줘', status: 'NEW' });
+    expect(await body<AssetView>(first)).toMatchObject({
+      id: material.id,
+      kind: 'MATERIAL',
+      comment: '3장 그래프를 꼭 써 줘',
+      status: 'NEW',
+    });
     // 설명은 편집기용 글과 함께 돌려준다
     expect(await body<BriefView>(await put(brief.id, '참고만'))).toMatchObject({ id: brief.id, comment: '참고만', text: '글' });
 

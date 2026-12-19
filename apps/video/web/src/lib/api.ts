@@ -127,9 +127,15 @@ export const api = {
 
   jobs: (query: { projectId?: number; active?: boolean; limit?: number } = {}) => {
     const q = new URLSearchParams();
-    if (query.projectId !== undefined) q.set('projectId', String(query.projectId));
-    if (query.active === true) q.set('active', '1');
-    if (query.limit !== undefined) q.set('limit', String(query.limit));
+    if (query.projectId !== undefined) {
+      q.set('projectId', String(query.projectId));
+    }
+    if (query.active === true) {
+      q.set('active', '1');
+    }
+    if (query.limit !== undefined) {
+      q.set('limit', String(query.limit));
+    }
     return call<JobView[]>('GET', `/api/jobs?${q}`);
   },
   job: (id: number) => call<JobDetail>('GET', `/api/jobs/${id}`),

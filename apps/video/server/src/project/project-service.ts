@@ -7,15 +7,15 @@ import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { and, desc, eq } from 'drizzle-orm';
 
 import { PROJECT_NAME_MAX_CHARS, TARGET_MAX_SEC, TARGET_MIN_SEC } from '../api/limits.ts';
-import { CATEGORIES, CATEGORY_LABELS, type Category, type JobKind, type ProjectSettings, STAGES } from '../api/stage-data.ts';
+import { CATEGORIES, type Category, CATEGORY_LABELS, type JobKind, type ProjectSettings, STAGES } from '../api/stage-data.ts';
 import type { ProjectSummary } from '../api/types.ts';
 import { PROJECTS_DIR } from '../config/config.ts';
 import type { VideoDatabase } from '../db/open.ts';
-import { type ProjectRow, project, question } from '../db/schema.ts';
+import { project, type ProjectRow, question } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';
 import { activeJobsOf } from '../jobs/views.ts';
-import { TransitionError, currentVersion, decideSettings, projectStage, reviewPending } from '../stage/machine.ts';
+import { currentVersion, decideSettings, projectStage, reviewPending, TransitionError } from '../stage/machine.ts';
 import { readSnapshot } from '../stage/snapshot.ts';
 
 /** 프로젝트 폴더 안의 세 폴더(설계 6.1). */

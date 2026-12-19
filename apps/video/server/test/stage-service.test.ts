@@ -1,13 +1,14 @@
-import { afterEach, describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+
+import { afterEach, describe, expect, test } from 'bun:test';
 
 import type { ScenesData } from '../src/api/stage-data.ts';
 import type { RecordChange } from '../src/api/types.ts';
 import { TransitionError } from '../src/stage/machine.ts';
 import { timeScript } from '../src/stage/reading-time.ts';
-import { type Harness, harness } from './support/harness.ts';
 import { samplePlan, tinyPdf } from './support/fixtures.ts';
+import { type Harness, harness } from './support/harness.ts';
 
 let h: Harness;
 
@@ -135,7 +136,10 @@ describe('피드백과 다시 하기', () => {
       ],
     });
     expect(job).toMatchObject({ kind: 'REVISE', title: '다시 하기: 기획 1판 피드백', input: { stage: 'PLAN', versionId: row.id } });
-    expect(h.stages.version(row.id).feedback).toMatchObject({ text: '더 짧게', comments: [{ item: 'section:intro', text: '도입을 5초로' }] });
+    expect(h.stages.version(row.id).feedback).toMatchObject({
+      text: '더 짧게',
+      comments: [{ item: 'section:intro', text: '도입을 5초로' }],
+    });
   });
 
   test('다시 하기가 저장하면 새 판 DRAFT, 앞 판 SUPERSEDED', () => {

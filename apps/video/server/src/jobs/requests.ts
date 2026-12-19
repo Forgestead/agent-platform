@@ -1,11 +1,11 @@
+import type { McpSdkServerConfigWithInstance } from '@anthropic-ai/claude-agent-sdk';
 import { inWorkDir } from '@forgestead/agent-core/claude/path-rules.ts';
 import type { ClaudeRunRequest } from '@forgestead/agent-core/claude/runner.ts';
 import type { Listener } from '@forgestead/agent-core/claude/types.ts';
 import type { JobStore } from '@forgestead/agent-core/jobs/store.ts';
-import type { McpSdkServerConfigWithInstance } from '@anthropic-ai/claude-agent-sdk';
 
 import type { JobKind, StageName } from '../api/stage-data.ts';
-import { VIDEO_SERVER, type VideoToolName, toolName } from '../tools/video-tools.ts';
+import { toolName, VIDEO_SERVER, type VideoToolName } from '../tools/video-tools.ts';
 import { scopeOf } from './views.ts';
 
 /**

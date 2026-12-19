@@ -2,7 +2,7 @@ import { ParamError, pathId } from '@forgestead/agent-core/http/params.ts';
 import type { Hono } from 'hono';
 import { z } from 'zod';
 
-import { STAGES, type ScriptData, type StageName } from '../api/stage-data.ts';
+import { type ScriptData, type StageName, STAGES } from '../api/stage-data.ts';
 import type { Services } from '../boot/services.ts';
 import { NotFoundError } from '../errors.ts';
 import { jobView } from '../jobs/views.ts';
@@ -12,7 +12,10 @@ import { jsonBody } from './respond.ts';
 
 const FEEDBACK = z.object({
   text: z.string().default(''),
-  comments: z.array(z.object({ item: z.string(), text: z.string() })).max(200).default([]),
+  comments: z
+    .array(z.object({ item: z.string(), text: z.string() }))
+    .max(200)
+    .default([]),
 });
 const ANSWER = z.object({ answer: z.string() });
 const TEXT = z.object({ text: z.string() });
@@ -58,7 +61,11 @@ export function stageRoutes(s: Services): (app: Hono) => void {
 
     // 승인: 다음 단계 작업을 접수한다
     app.post('/api/projects/:id/stages/:stage/versions/:vid/approve', (c) => {
-      const { version, next } = s.stages.approve(pathId(c.req.param('id')), stageParam(c.req.param('stage')), pathId(c.req.param('vid'), 'vid'));
+      const { version, next } = s.stages.approve(
+        pathId(c.req.param('id')),
+        stageParam(c.req.param('stage')),
+        pathId(c.req.param('vid'), 'vid'),
+      );
       return c.json({ versionId: version.id, next: next === null ? null : jobView(next) });
     });
 

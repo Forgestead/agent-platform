@@ -1,7 +1,6 @@
-import { describe, expect, test } from 'bun:test';
-
 import type { StageName } from '@api/stage-data.ts';
 import type { JobView, QuestionView, StageView, VersionView } from '@api/types.ts';
+import { describe, expect, test } from 'bun:test';
 
 import { jobNoticeOf } from '../src/review/job-notice.ts';
 

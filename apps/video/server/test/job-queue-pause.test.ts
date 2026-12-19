@@ -1,8 +1,7 @@
-import { expect, test } from 'bun:test';
-
 import { JobEvents } from '@forgestead/agent-core/jobs/events.ts';
 import { JobQueue } from '@forgestead/agent-core/jobs/queue.ts';
 import { JobStore } from '@forgestead/agent-core/jobs/store.ts';
+import { expect, test } from 'bun:test';
 
 import { openVideoMemoryDatabase } from '../src/db/open.ts';
 
