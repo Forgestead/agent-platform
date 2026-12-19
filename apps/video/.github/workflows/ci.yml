@@ -1,4 +1,4 @@
-# 서버(server/)와 화면 앱(web/)을 Ubuntu 에서 확인한다: 타입 검사, 시험, 화면 빌드.
+# 서버(server/)와 화면 앱(web/)을 Ubuntu 에서 확인한다: 포맷, 린트, 타입 검사, 시험, 화면 빌드.
 # 실제 Claude 를 부르는 확인(bun run video:smoke)은 토큰을 쓰므로 여기서 돌리지 않는다.
 # 제품은 Windows, macOS 도 지원하지만 Ubuntu 만 돌린다: 비공개 저장소는 GitHub Actions 러너 시간이 비용이고
 # Windows, macOS 러너는 Linux 보다 비싸게 계산되어 무료 한도를 빨리 쓴다. 운영체제마다 달라지는 바탕(실행기, 경로,
@@ -30,6 +30,8 @@ jobs:
       # 공통 코어(@forgestead/agent-core)는 공개 저장소의 태그로 받는다
       - name: 의존성 설치
         run: bun install --frozen-lockfile
+      - name: 포맷, 린트 검사
+        run: bun run lint
       - name: 타입 검사
         run: bun run typecheck
       - name: 시험
@@ -55,6 +57,8 @@ jobs:
         run: bun install --frozen-lockfile
       - name: 의존성 설치
         run: bun install --frozen-lockfile
+      - name: 포맷, 린트 검사
+        run: bun run lint
       - name: 타입 검사
         run: bun run typecheck
       - name: 시험
