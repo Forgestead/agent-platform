@@ -10,7 +10,7 @@ test('메모리 DB 를 열면 설계 5.6 의 표와 core 작업 표가 있다', 
       .all()
       .map((r) => r.name)
       .sort();
-    expect(tables).toEqual(['candidate', 'comparison', 'experiment', 'finding', 'job', 'job_event', 'project', 'reference', 'schema_migration', 'setting', 'todo']);
+    expect(tables).toEqual(['candidate', 'comparison', 'experiment', 'finding', 'job', 'job_event', 'job_queue_pause', 'project', 'reference', 'schema_migration', 'setting', 'todo']);
     const eventColumns = database.sqlite
       .query<{ name: string }, []>('pragma table_info(job_event)')
       .all()
