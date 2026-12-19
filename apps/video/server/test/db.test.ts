@@ -28,7 +28,7 @@ describe('DB', () => {
       // SQLite 내부 표와 마이그레이션 기록 표(core)는 뺀다
       .filter((name) => !name.startsWith('sqlite_') && name !== 'schema_migration')
       .sort();
-    expect(tables).toEqual(['asset', 'job', 'job_event', 'project', 'question', 'setting', 'stage_output']);
+    expect(tables).toEqual(['asset', 'job', 'job_event', 'job_queue_pause', 'project', 'question', 'setting', 'stage_output']);
     expect(columns(db, 'job_event')).toContain('tool_use_id');
     expect(columns(db, 'stage_output')).toEqual(['id', 'project_id', 'stage', 'version', 'data', 'status', 'feedback', 'job_id', 'created_at']);
     db.close();
@@ -112,7 +112,7 @@ describe('DB', () => {
     const migrated = openVideoMemoryDatabase();
     try {
       const expected = shapeOf(fresh);
-      expect(Object.keys(expected)).toEqual(['asset', 'job', 'job_event', 'project', 'question', 'setting', 'stage_output']);
+      expect(Object.keys(expected)).toEqual(['asset', 'job', 'job_event', 'job_queue_pause', 'project', 'question', 'setting', 'stage_output']);
       expect(shapeOf(migrated.sqlite)).toEqual(expected);
     } finally {
       migrated.close();

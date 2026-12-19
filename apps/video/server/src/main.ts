@@ -1,22 +1,22 @@
+import { makeShutdown } from '@forgestead/agent-core/boot/shutdown.ts';
+import { exitOnUnhandled, listenOrExit, openOrExit } from '@forgestead/agent-core/boot/startup.ts';
 import { runClaude } from '@forgestead/agent-core/claude/runner.ts';
 import { readEnvFile } from '@forgestead/agent-core/config/env.ts';
-import { type Listener, PortInUseError, listen } from '@forgestead/agent-core/http/listen.ts';
 import { fileLogPath, log, startFileLog } from '@forgestead/agent-core/log.ts';
 import { announcePlatform } from '@forgestead/agent-core/platform/peers.ts';
 import { join } from 'node:path';
 
+import { REQUEST_BODY_MAX_BYTES } from './api/limits.ts';
 import { ENV_FILE, ensureEnvFile } from './boot/env-template.ts';
 import { misplacedHomeWarning } from './boot/home-check.ts';
 import { createServices } from './boot/services.ts';
 import { ENV_KEYS, loadConfig } from './config/config.ts';
 import { videoSelf } from './config/peers.ts';
-import { type VideoDatabase, openVideoDatabase } from './db/open.ts';
+import { openVideoDatabase } from './db/open.ts';
 import { createHandler } from './http/app.ts';
 
 /** 로그 파일 이름(홈의 `logs/`). */
 export const LOG_FILE = 'video-agent.log';
-/** 정리가 이보다 오래 걸리면 기다리지 않고 끝낸다. */
-const SHUTDOWN_DEADLINE_MS = 15_000;
 
 /**
  * 진입점. 홈은 실행한 현재 폴더다(`bun run dev` 면 `server/`, 설계 7장). DB·로그·`.env`·프로젝트 폴더가 여기 놓인다.
@@ -28,8 +28,7 @@ const SHUTDOWN_DEADLINE_MS = 15_000;
 async function main(): Promise<void> {
   const home = process.cwd();
   startFileLog(home, { file: LOG_FILE });
-  process.on('uncaughtException', (e) => fatal('처리되지 않은 예외', e));
-  process.on('unhandledRejection', (reason) => fatal('처리되지 않은 거부', reason));
+  exitOnUnhandled();
 
   // 홈 규칙(현재 폴더)은 dev, research 와 같다. 쓰던 데이터가 소스 기준 폴더에 있는데 다른 곳에서 켰으면 알린다
   const misplaced = misplacedHomeWarning(home);
@@ -38,8 +37,12 @@ async function main(): Promise<void> {
   }
   ensureEnvFile(home);
   const config = loadConfig(process.env, readEnvFile(join(home, ENV_FILE)), home);
-  const listener = listenOrExit(config.port);
-  const database = openOrExit(home);
+  const listener = listenOrExit(config.port, {
+    inUseHint: `실행 중인 Video Agent 를 끄거나 .env 의 ${ENV_KEYS.port} 를 바꾸세요.`,
+    // 자료 최대 크기(200MB)의 파일 하나를 올린 요청이 들게 한다. 넘기지 않으면 Bun 기본값 128MB 다
+    maxRequestBodySize: REQUEST_BODY_MAX_BYTES,
+  });
+  const database = openOrExit(() => openVideoDatabase(home));
 
   const executable = config.claudeExecutable ?? undefined;
   const services = createServices({
@@ -54,32 +57,17 @@ async function main(): Promise<void> {
   // 정리 단계를 거치지 않고 끝나는 길(처리되지 않은 예외의 process.exit)에서도 알림 파일을 지운다
   process.on('exit', () => announced.close());
 
-  let stopping: Promise<void> | null = null;
-  const shutdown = (code: number): Promise<void> => {
-    stopping ??= (async () => {
-      // 보통 타이머(unref 하지 않는다 — 이 타이머가 끝내기를 맡는다)
-      const deadline = setTimeout(() => {
-        log.warn('정리가 늦어 그대로 끝냅니다.');
-        process.exit(code);
-      }, SHUTDOWN_DEADLINE_MS);
+  // 단계 하나가 실패해도 다음 단계를 돌리고, 15초 안에 끝나지 않아도 요청한 코드로 끝낸다(core makeShutdown)
+  const shutdown = makeShutdown(
+    [
       // 알림을 먼저 지운다: 정리하는 동안 다른 제품의 전환 메뉴에 떠 있는 것으로 보이지 않게
-      for (const [name, step] of [
-        ['플랫폼 알림', () => announced.close()],
-        ['작업 줄', () => services.stop()],
-        ['서버', () => listener.server.stop(true)],
-        ['DB', () => database.close()],
-      ] as const) {
-        try {
-          await step();
-        } catch (e) {
-          log.warn(`${name} 정리 실패: ${(e as Error).message}`);
-        }
-      }
-      clearTimeout(deadline);
-      process.exit(code);
-    })();
-    return stopping;
-  };
+      { name: '플랫폼 알림', run: () => announced.close() },
+      { name: '작업 줄', run: () => services.stop() },
+      { name: '서버', run: () => listener.server.stop(true) },
+      { name: 'DB', run: () => database.close() },
+    ],
+    (code) => process.exit(code),
+  );
   process.on('SIGINT', () => void shutdown(0));
   process.on('SIGTERM', () => void shutdown(0));
   // SIGHUP 처리기는 달지 않는다: 달면 nohup(SIGHUP 무시)을 덮어써 nohup 으로 띄운 서버가 터미널을 닫을 때 꺼진다.
@@ -89,37 +77,6 @@ async function main(): Promise<void> {
   log.info(`Video Agent ${config.version} — http://127.0.0.1:${listener.port}/ (홈: ${home}${logFile === null ? '' : `, 로그: ${logFile}`})`);
   if (config.staticDir === null) {
     log.warn('화면 파일 폴더(server/static)를 찾지 못했습니다. API 만 동작합니다.');
-  }
-}
-
-function fatal(kind: string, reason: unknown): never {
-  try {
-    const detail = reason instanceof Error ? (reason.stack ?? `${reason.name}: ${reason.message}`) : String(reason);
-    log.error(`${kind}로 끝냅니다: ${detail}`);
-  } catch {
-    // 끝내는 것이 먼저다
-  }
-  process.exit(1);
-}
-
-function openOrExit(home: string): VideoDatabase {
-  try {
-    return openVideoDatabase(home);
-  } catch (e) {
-    log.error(`DB 를 열지 못했습니다: ${(e as Error).message}`);
-    process.exit(1);
-  }
-}
-
-function listenOrExit(port: number): Listener {
-  try {
-    return listen(port);
-  } catch (e) {
-    if (e instanceof PortInUseError) {
-      log.error(`포트 ${port} 을 이미 쓰고 있습니다. 실행 중인 Video Agent 를 끄거나 .env 의 ${ENV_KEYS.port} 를 바꾸세요.`);
-      process.exit(1);
-    }
-    throw e;
   }
 }
 

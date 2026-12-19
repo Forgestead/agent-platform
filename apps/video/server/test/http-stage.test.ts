@@ -157,7 +157,7 @@ describe('프로젝트·자료·설명 API', () => {
     );
     // Bun 이 실제 길이로 Content-Length 를 고쳐 쓰는 경우를 대비해 검사 함수도 따로 본다
     if (res.status === 413) {
-      expect(((await res.json()) as { result: string }).result).toContain('127MB');
+      expect(((await res.json()) as { result: string }).result).toContain('200MB');
     } else {
       expect(res.status).toBe(400);
     }
@@ -165,7 +165,7 @@ describe('프로젝트·자료·설명 API', () => {
     expect(() => checkContentLength(ok, REQUEST_BODY_MAX_BYTES, '너무 큽니다')).not.toThrow();
     const big = new Request(`${BASE}/x`, { method: 'POST', headers: { 'content-length': String(REQUEST_BODY_MAX_BYTES + 1) } });
     expect(() => checkContentLength(big, REQUEST_BODY_MAX_BYTES, '너무 큽니다')).toThrow('너무 큽니다');
-    expect(MATERIAL_TOO_LARGE).toContain('127MB');
+    expect(MATERIAL_TOO_LARGE).toContain('200MB');
   });
 
   test('설명: 파일 올리기(.md·.txt, UTF-8), 편집기로 쓰기·고치기, 읽기', async () => {

@@ -30,7 +30,7 @@ cd web && bun run typecheck && bun run test && bun run build   # 화면 앱(빌�
 
 ## 공통 코어
 
-- `@forgestead/agent-core` 는 태그(`github:Forgestead/agent-core#v0.1.3`)로만 받는다. 브랜치, 커밋 해시, 로컬 링크로
+- `@forgestead/agent-core` 는 태그(`github:Forgestead/agent-core#v0.2.0`)로만 받는다. 브랜치, 커밋 해시, 로컬 링크로
   바꾸지 않는다.
 - core 를 고치지 않는다. 부족한 것은 제품에서 얇게 감싸고 PR 본문의 「주의, 남은 일」에 적는다.
 - core 함정을 따른다.
@@ -39,7 +39,7 @@ cd web && bun run typecheck && bun run test && bun run build   # 화면 앱(빌�
   - 기다리는 타이머에 `unref` 나 `AbortSignal.timeout()` 을 쓰지 않는다.
   - `.ts` 를 실행하는 스크립트는 모두 `bun --no-env-file` 로 돌린다(`.env` 가 Bun 에 먼저 읽히지 않게).
   - 경로 비교는 글자로 하지 않고 core `sameFile`, `realPath` 를 쓴다.
-- core 의 작업 기록 스키마(`job`, `job_event`)는 `src/db/schema.ts` 가 다시 내보낸다.
+- core 의 작업 기록 스키마(`job`, `job_event`, `job_queue_pause`)는 `src/db/schema.ts` 가 다시 내보낸다.
 
 ## 결정
 
@@ -80,9 +80,10 @@ cd web && bun run typecheck && bun run test && bun run build   # 화면 앱(빌�
   `RETIRED_KEYS` 에 남겨 값이 있으면 경고만 한다(지금은 0.2.0 에서 바꾼 `VIDEO_PORT`, `VIDEO_MODEL`, `VIDEO_EFFORT`).
   경고에 설정 값을 찍지 않는다. 루트 `.env.example` 은 `src/boot/env.template` 과 글자까지 같게 둔다
   (`test/config.test.ts`).
-- 자료 최대 크기는 `src/api/limits.ts` 의 `MATERIAL_MAX_BYTES`(127MB) 하나다. 검사, HTTP 상한, 화면 안내와 올리기
-  전 검사가 이 상수를 쓴다(화면은 `@api/limits.ts` 로 직접). core `listen` 에 본문 상한 옵션이 없어 Bun 기본값(128MB)에서
-  multipart 몫을 뺐다. 설계는 200MB 다.
+- 자료 최대 크기는 `src/api/limits.ts` 의 `MATERIAL_MAX_BYTES`(200MB) 하나다. 검사, HTTP 상한, 화면 안내와 올리기
+  전 검사가 이 상수를 쓴다(화면은 `@api/limits.ts` 로 직접). 요청 본문 상한은 여기에 multipart 몫을 더한
+  `REQUEST_BODY_MAX_BYTES` 이고 `main.ts` 가 core `listen` 의 `maxRequestBodySize` 로 넘긴다. 넘기지 않으면 Bun 기본값
+  128MB 라 큰 자료가 처리기에 오기 전에 413 이 된다.
 
 ## 시험
 

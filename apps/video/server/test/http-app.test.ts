@@ -77,7 +77,7 @@ describe('상태와 오류', () => {
     expect(body.queue).toEqual({ running: null, queued: 0, pausedUntil: null, pauseReason: null });
     // 화면 안내와 미리 막기는 검사 함수와 같은 상수를 쓴다
     expect(body.limits).toEqual({ materialMaxBytes: MATERIAL_MAX_BYTES, briefMaxBytes: BRIEF_MAX_BYTES });
-    expect(body.limits.materialMaxBytes).toBe(127 * 1024 * 1024);
+    expect(body.limits.materialMaxBytes).toBe(200 * 1024 * 1024);
   });
 
   test('잘못된 본문 400, 없는 것 404, 상태 전이 거부 409', async () => {

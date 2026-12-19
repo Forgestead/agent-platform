@@ -5,13 +5,13 @@ import { type Listener, listen } from '@forgestead/agent-core/http/listen.ts';
 import { MATERIAL_MAX_BYTES, REQUEST_BODY_MAX_BYTES } from '../src/upload/check.ts';
 
 /**
- * 실제 서버(core `listen`, Bun)로 본문 상한을 잰다. core `listen` 에 본문 상한 옵션이 없어 Bun 기본값을 따르므로,
- * Bun 이 기본값을 바꾸면 이 시험이 알려 준다. 큰 버퍼를 만들어 1~2초 걸린다.
+ * 실제 서버(core `listen`, Bun)로 본문 상한을 잰다. `main.ts` 처럼 `maxRequestBodySize` 로 본문 상한을 넘긴다
+ * (core 0.2.0). 큰 버퍼를 만들어 2~4초 걸린다.
  */
 let server: Listener;
 
 beforeAll(() => {
-  server = listen(0);
+  server = listen(0, undefined, { maxRequestBodySize: REQUEST_BODY_MAX_BYTES });
   server.serve(async (req) => {
     const file = (await req.formData()).get('file');
     return new Response(file instanceof Blob ? String(file.size) : 'none');
