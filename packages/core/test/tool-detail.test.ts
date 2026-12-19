@@ -105,6 +105,25 @@ describe('도구 상세의 상한', () => {
     expect(kept.length).toBeGreaterThan(15_000); // 남은 자리를 거의 다 쓴다
   });
 
+  // 연구 보드 보류 1건(agent-core PR #1 3차 검수): 따옴표가 많은 17,000자 명령은 1,648자만 남았고, 20,000자 명령은
+  // 미리보기로 넘어가 명령이 빠졌다. 넘친 길이(이스케이프한 글자)를 원래 글자 수에서 빼던 탓이다.
+  test('따옴표가 많은 아주 긴 Bash 명령도 남은 자리를 거의 다 쓴다(17,000자, 20,000자, 40,000자)', () => {
+    for (const size of [17_000, 20_000, 40_000]) {
+      const body = '"a"'.repeat(Math.ceil(size / 3)).slice(0, size - 'echo  end'.length);
+      const command = `echo ${body} end`;
+      const d = toolInputDetail('t7', 'Bash', { command });
+      expect(d.length, String(size)).toBeLessThanOrEqual(TOOL_DETAIL_MAX);
+      const parsed = parse(d);
+      expect(parsed.inputPreview, String(size)).toBeUndefined();
+      const kept = parsed.input!.command as string;
+      expect(kept, String(size)).toStartWith('echo "a"');
+      expect(kept, String(size)).toEndWith(' end');
+      // `"a"` 세 글자가 JSON 에서 다섯 글자이므로 원래 글로는 상한의 5분의 3 가까이(약 10,800자) 남는다
+      expect(kept.length, String(size)).toBeGreaterThan(10_500);
+      expect(d.length, String(size)).toBeGreaterThan(TOOL_DETAIL_MAX - 50);
+    }
+  });
+
   test('직렬화할 수 없는 입력도 이벤트를 남긴다', () => {
     const loop: Record<string, unknown> = { a: 1 };
     loop.self = loop;

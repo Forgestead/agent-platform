@@ -11,7 +11,7 @@ paths:
 
 ## 테이블
 
-- `jobs/schema.ts` 의 `job`, `job_event` 는 제품 스키마가 다시 내보낸다.
+- `jobs/schema.ts` 의 `job`, `job_event`, `job_queue_pause` 는 제품 스키마가 다시 내보낸다.
   그래야 제품의 `drizzle-kit generate` 가 마이그레이션에 넣는다.
 - 컬럼을 바꾸면 호환을 깬다. 제품이 새 마이그레이션을 만들어야 하므로 `CHANGELOG.md` 에 적는다.
 - 시험은 `test/support/jobs-db.ts` 가 drizzle-kit 으로 그 자리에서 만든 SQL 로 메모리 DB 를 연다.
@@ -31,9 +31,10 @@ paths:
 - `UsageLimitError`: 그 작업을 FAILED(한도 글과 리셋 시각)로 닫고 리셋 시각까지 줄을 멈춘다.
   도는 작업은 그대로 둔다. `resume()` 으로 바로 다시 돌린다.
 - `pause(until, reason)` 은 같은 멈춤을 밖에서 건다. `start()` 전에 부르면 멈춘 채 시작한다.
-- 멈춤은 메모리에만 있다. 프로세스를 다시 띄우면 풀려, 리셋 전의 다음 작업이 한도로 한 번 더 FAILED 된다.
-  core 는 멈춤을 되살리지 않는다. 막으려면 제품이 `queue` 메시지의 `pausedUntil`, `pauseReason` 을 남겨 두고
-  기동 때 `start()` 전에 `pause` 를 부른다.
+- 멈춤은 `job_queue_pause`(행 하나)에 남는다(0.2.0). `pause` 가 쓰고 `resume`(손으로, 리셋 시각에)이 지운다.
+  `start()` 가 리셋 전이면 되살리고 지났으면 지운다. `start()` 전에 건 `pause` 가 있으면 그것을 둔다.
+  되살리지 않으면 리셋 전의 다음 작업이 한도로 한 번 더 FAILED 된다.
+- 멈춤을 남기거나 읽거나 지우지 못해도(표가 없음, DB 잠김) 로그만 남기고 메모리의 멈춤으로 돈다.
 - 실행 결과 기록: 처리기는 성공한 실행만 `ctx.noteRun(run)` 으로 남긴다.
   `ClaudeRunError`, `UsageLimitError` 로 끝난 실행의 `run` 은 큐가 남긴다.
   같은 `run` 객체는 한 번만 더한다(`WeakSet`). 처리기가 기록하고 다시 던져도 두 번 더하지 않는다.

@@ -44,6 +44,7 @@ interface Running {
  * - 중단: 줄 선 작업은 바로 ABORTED, 도는 작업은 `signal` 로 알리고 처리기가 끝나면 ABORTED.
  * - 사용량 한도(`UsageLimitError`): 그 작업을 FAILED(한도 글·리셋 시각)로 닫고, 리셋 시각까지 줄을 멈춘 뒤 다시 돈다.
  * - 기동 정리: `start()` 가 앞 프로세스에서 RUNNING 으로 남은 작업을 FAILED(「재시작으로 끊김」)로 닫는다.
+ * - 멈춤 유지: 멈춤은 저장소(`job_queue_pause`)에 남고, `start()` 가 리셋 전이면 되살린다.
  */
 export class JobQueue {
   readonly #store: JobStore;
@@ -80,6 +81,7 @@ export class JobQueue {
     for (const job of closed) {
       this.#publishJob(job.id);
     }
+    this.#restorePause();
     this.#kick();
     return closed;
   }
@@ -118,10 +120,14 @@ export class JobQueue {
     };
   }
 
-  /** `until` 까지 줄을 멈춘다(도는 작업은 그대로 둔다). 기동 때 알고 있던 한도를 다시 걸 때도 쓴다. */
+  /**
+   * `until` 까지 줄을 멈춘다(도는 작업은 그대로 둔다). 멈춤은 저장소에 남아, 다시 띄운 프로세스의 `start()` 가
+   * 리셋 시각이 지나지 않았으면 되살린다.
+   */
   pause(until: Date, reason: string): void {
     this.#clearPauseTimer();
     this.#pause = { until, reason };
+    this.#savePause(this.#pause);
     this.#publishQueue();
     this.#armPauseTimer();
     this.#settle();
@@ -134,6 +140,7 @@ export class JobQueue {
     }
     this.#clearPauseTimer();
     this.#pause = null;
+    this.#savePause(null);
     this.#publishQueue();
     this.#kick();
   }
@@ -306,6 +313,47 @@ export class JobQueue {
     const job = this.#find(id);
     if (job !== null) {
       this.#events.publish({ type: 'job', job });
+    }
+  }
+
+  /**
+   * 기동 때 앞 프로세스가 남긴 멈춤을 되살린다. 리셋 시각이 지났으면 지운다.
+   * `start()` 전에 `pause` 로 건 멈춤이 있으면 그것을 둔다(이미 저장소에 남겼다). 읽지 못하면 로그만 남기고 멈추지 않는다.
+   */
+  #restorePause(): void {
+    if (this.#pause !== null) {
+      return;
+    }
+    let saved: { readonly until: Date; readonly reason: string } | null;
+    try {
+      saved = this.#store.loadPause();
+    } catch (e) {
+      log.warn(`작업 줄: 남겨 둔 멈춤을 읽지 못했습니다: ${messageOf(e)}`);
+      return;
+    }
+    if (saved === null) {
+      return;
+    }
+    if (saved.until.getTime() <= this.#now()) {
+      this.#savePause(null);
+      return;
+    }
+    log.info(`작업 줄: 앞 실행의 멈춤을 이어 갑니다(리셋 ${saved.until.toISOString()} 까지)`);
+    this.#pause = { until: saved.until, reason: saved.reason };
+    this.#publishQueue();
+    this.#armPauseTimer();
+  }
+
+  /** 멈춤을 저장소에 남기거나(null 이면) 지운다. 실패해도 메모리의 멈춤은 그대로 건다. */
+  #savePause(pause: { readonly until: Date; readonly reason: string } | null): void {
+    try {
+      if (pause === null) {
+        this.#store.clearPause();
+      } else {
+        this.#store.savePause(pause.until, pause.reason);
+      }
+    } catch (e) {
+      log.warn(`작업 줄: 멈춤을 ${pause === null ? '지우지' : '남기지'} 못했습니다: ${messageOf(e)}`);
     }
   }
 

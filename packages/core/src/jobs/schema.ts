@@ -4,7 +4,8 @@ import { index, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core
 import type { ActivityKind } from '../claude/types.ts';
 
 /**
- * 작업 줄의 테이블. 제품은 자기 스키마 모듈에서 다시 내보낸다(`export { job, jobEvent } from '@forgestead/agent-core/jobs/schema.ts'`) —
+ * 작업 줄의 테이블. 제품은 자기 스키마 모듈에서 다시 내보낸다
+ * (`export { job, jobEvent, jobQueuePause } from '@forgestead/agent-core/jobs/schema.ts'`) —
  * 그래야 `drizzle-kit generate` 가 제품의 마이그레이션에 이 테이블을 넣는다.
  *
  * 형식 규칙은 dev 스키마와 같다: 시각은 밀리초 정수(UTC), id 는 AUTOINCREMENT(지운 행의 번호를 다시 쓰지 않는다 — 화면이 번호로 가리킨다).
@@ -68,6 +69,20 @@ export const jobEvent = sqliteTable(
   },
   (t) => [index('idx_job_event_job').on(t.jobId, t.id)],
 );
+
+/**
+ * 사용량 한도 등으로 줄을 멈춘 것(0.2.0). 행은 많아야 하나(`id` 1)이고, 멈추면 쓰고 풀면 지운다.
+ * 다시 띄운 프로세스의 `JobQueue.start()` 가 읽어 리셋 시각까지 멈춘 채로 시작한다(전에는 메모리에만 있어 재시작으로 풀렸다).
+ */
+export const jobQueuePause = sqliteTable('job_queue_pause', {
+  id: integer('id').primaryKey(),
+  /** 풀리는 시각. */
+  until: time('until').notNull(),
+  /** 멈춘 까닭(한도 글). */
+  reason: text('reason').notNull(),
+  /** 멈춘 시각. */
+  at: time('at').notNull().default(NOW_MS),
+});
 
 export type Job = typeof job.$inferSelect;
 export type JobEventRow = typeof jobEvent.$inferSelect;

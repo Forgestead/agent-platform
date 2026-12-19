@@ -5,6 +5,7 @@ paths:
   - "test/access-control.test.ts"
   - "test/static.test.ts"
   - "test/sse.test.ts"
+  - "test/respond.test.ts"
 ---
 
 # HTTP (`src/http/`)
@@ -18,6 +19,14 @@ paths:
   SSE 연결과 오래 걸리는 요청이 끊기므로 `listen` 이 `idleTimeout: 0` 으로 끈다.
 - 이것을 잡는 시험은 `test/listen.test.ts` 이고 17초 걸린다. `SLOW_TESTS=1` 일 때만 돌고, CI 는 켠다.
 - 포트를 이미 쓰고 있으면 `PortInUseError` 를 던진다. 제품은 포트를 DB 보다 먼저 잡는다.
+- 셋째 인자 `{ maxRequestBodySize }` 로 요청 본문 상한을 바꾼다. 없으면 Bun 기본 128MB 이고, 넘으면 처리기에 오지 않고 413 이다.
+  양의 정수가 아니면 포트를 잡기 전에 `RangeError` 다. 제품 진입점은 `boot/startup.ts` 의 `listenOrExit` 로 부른다.
+
+## 오류 응답
+
+`http/respond.ts` 의 `errorResponse` 가 오류를 `{ ok: false, result }`(`api/errors.ts` 의 `ErrorBody`)로 바꾼다.
+400(`InputError`, `ParamError`), 404, 409, 413 은 글을 그대로, 그 밖은 500 고정 글이고 원문과 스택은 로그에만 남긴다.
+제품 오류는 `classify` 로 고르며, 500 이상을 고르면 글을 숨긴다.
 
 ## 접근 보호
 

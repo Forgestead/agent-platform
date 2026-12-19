@@ -221,6 +221,113 @@ describe('사용량 한도', () => {
   });
 });
 
+describe('멈춤 유지(다시 띄워도 리셋 시각까지 멈춘다)', () => {
+  /** 같은 DB 위에 새 줄을 만든다(프로세스를 다시 띄운 것). */
+  function restart(d: JobsDatabase) {
+    const store = new JobStore(d.db);
+    const events = new JobEvents();
+    const q = new JobQueue(store, events);
+    const got: JobEventMessage[] = [];
+    events.subscribe((m) => got.push(m));
+    opened.push({ d: { ...d, close: () => {} } as JobsDatabase, q });
+    return { store, q, got };
+  }
+
+  test('한도로 멈춘 줄은 다시 띄운 뒤에도 리셋 시각까지 멈추고, 지나면 돌린다', async () => {
+    const { d, q, store } = await setup();
+    const until = new Date(Date.now() + 150);
+    q.handle('A', async () => {
+      throw new UsageLimitError("You've hit your session limit", until, 2);
+    });
+    q.start();
+    q.submit('A', 'p1', '한도', null);
+    await wait(20);
+    expect(store.loadPause()).toEqual({ until, reason: expect.stringContaining('session limit') as unknown as string });
+    await q.close();
+
+    const next = restart(d);
+    const runs: string[] = [];
+    next.q.handle('A', async (job) => {
+      runs.push(job.title);
+      return 'ok';
+    });
+    const waiting = next.store.insert({ scope: 'p1', kind: 'A', title: '다음' });
+    next.q.start();
+    await wait(10);
+    expect(runs).toEqual([]);
+    expect(next.store.find(waiting.id)?.status).toBe('QUEUED');
+    expect(next.q.status()).toMatchObject({ pausedUntil: until });
+    expect(next.q.status().pauseReason).toContain('session limit');
+    expect(next.got.some((m) => m.type === 'queue' && m.status.pausedUntil?.getTime() === until.getTime())).toBe(true);
+    await wait(200);
+    await next.q.idle();
+    expect(runs).toEqual(['다음']);
+    expect(next.store.loadPause()).toBeNull();
+  });
+
+  test('리셋 시각이 지난 멈춤은 기동 때 지우고 바로 돌린다', async () => {
+    const { d, store } = await setup();
+    store.savePause(new Date(Date.now() - 1_000), '지난 한도');
+    const next = restart(d);
+    next.q.handle('A', async () => 'ok');
+    const j = next.store.insert({ scope: 'p1', kind: 'A', title: 't' });
+    next.q.start();
+    await next.q.idle();
+    expect(next.store.find(j.id)?.status).toBe('DONE');
+    expect(next.q.status().pausedUntil).toBeNull();
+    expect(next.store.loadPause()).toBeNull();
+  });
+
+  test('손으로 다시 돌리면 남긴 멈춤도 지운다(다시 띄워도 멈추지 않는다)', async () => {
+    const { d, q, store } = await setup();
+    q.pause(new Date(Date.now() + 60_000), '한도');
+    expect(store.loadPause()?.reason).toBe('한도');
+    q.resume();
+    expect(store.loadPause()).toBeNull();
+    await q.close();
+    const next = restart(d);
+    next.q.start();
+    expect(next.q.status().pausedUntil).toBeNull();
+  });
+
+  test('start() 전에 건 멈춤이 있으면 남긴 멈춤으로 덮지 않는다', async () => {
+    const { d, store } = await setup();
+    store.savePause(new Date(Date.now() + 60_000), '옛 한도');
+    const next = restart(d);
+    const mine = new Date(Date.now() + 120_000);
+    next.q.pause(mine, '새 한도');
+    next.q.start();
+    expect(next.q.status()).toMatchObject({ pausedUntil: mine, pauseReason: '새 한도' });
+    expect(next.store.loadPause()).toEqual({ until: mine, reason: '새 한도' });
+  });
+
+  test('멈춤을 남기거나 읽지 못해도 줄은 메모리의 멈춤으로 돈다', async () => {
+    const { d, store } = await setup();
+    const broken = Object.assign(new JobStore(d.db), {
+      savePause: () => {
+        throw new Error('잠김');
+      },
+      loadPause: () => {
+        throw new Error('잠김');
+      },
+      clearPause: () => {
+        throw new Error('잠김');
+      },
+    });
+    const q = new JobQueue(broken, new JobEvents());
+    opened.push({ d: { ...d, close: () => {} } as JobsDatabase, q });
+    q.handle('A', async () => 'ok');
+    q.start();
+    q.pause(new Date(Date.now() + 60_000), '한도');
+    const j = store.insert({ scope: 'p1', kind: 'A', title: 't' });
+    await wait(10);
+    expect(store.find(j.id)?.status).toBe('QUEUED');
+    q.resume();
+    await q.idle();
+    expect(store.find(j.id)?.status).toBe('DONE');
+  });
+});
+
 describe('기동 정리', () => {
   test('앞 프로세스가 돌리다 끊긴 작업은 FAILED 로 닫고, 줄 선 작업은 이어서 돌린다', async () => {
     const { q, store, got } = await setup();
