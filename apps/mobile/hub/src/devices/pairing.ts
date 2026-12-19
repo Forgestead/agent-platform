@@ -107,6 +107,10 @@ export class PairingService {
     if (d.status === 'active') {
       return d;
     }
+    // 대기 여러 대가 같은 때 코드를 썼으면 claim 의 검사를 함께 지났을 수 있다
+    if (this.#store.list().filter((x) => x.status === 'active').length >= MAX_ACTIVE) {
+      throw conflict(`기기는 ${MAX_ACTIVE}대까지 등록합니다. 쓰지 않는 기기를 먼저 해제하세요.`);
+    }
     const approved: Device = { ...d, status: 'active', approvedAt: this.#now() };
     this.#store.put(approved);
     log.info(`기기를 승인했습니다: ${id}`);

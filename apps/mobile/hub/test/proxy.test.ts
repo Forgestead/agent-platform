@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { loopbackGet } from '@forgestead/agent-core/platform/loopback-http.ts';
 import { blockedForDevice, validApiPath } from '../src/http/proxy.ts';
 import { FakeProduct } from './support/fake-product.ts';
 import { pairedDevice, testHub } from './support/hub.ts';
@@ -12,15 +13,22 @@ describe('중계 경로 검사', () => {
     }
   });
 
-  test('플랫폼 관리와 재시작, 종료는 GET 외에 막는다', () => {
-    expect(blockedForDevice('POST', '/api/maintain')).toBe(true);
-    expect(blockedForDevice('POST', '/api/maintain/push')).toBe(true);
-    expect(blockedForDevice('POST', '/api/MAINTAIN/1/abort')).toBe(true);
-    expect(blockedForDevice('POST', '/api/system/restart')).toBe(true);
-    expect(blockedForDevice('POST', '/api/system/shutdown/')).toBe(true);
-    expect(blockedForDevice('GET', '/api/maintain')).toBe(false);
-    expect(blockedForDevice('POST', '/api/maintainers')).toBe(false);
-    expect(blockedForDevice('POST', '/api/issues-merge')).toBe(false);
+  test('명령을 띄우게 되는 설정과 플랫폼 관리는 GET 외에 막는다', () => {
+    expect(blockedForDevice('dev', 'POST', '/api/maintain')).toBe(true);
+    expect(blockedForDevice('dev', 'POST', '/api/maintain/push')).toBe(true);
+    expect(blockedForDevice('dev', 'POST', '/api/MAINTAIN/1/abort')).toBe(true);
+    expect(blockedForDevice('dev', 'POST', '/api/system/restart')).toBe(true);
+    expect(blockedForDevice('dev', 'POST', '/api/system/shutdown/')).toBe(true);
+    expect(blockedForDevice('dev', 'PUT', '/api/mcp-servers/3')).toBe(true);
+    expect(blockedForDevice('dev', 'POST', '/api/workspaces/1/chat')).toBe(true);
+    expect(blockedForDevice('dev', 'GET', '/api/maintain')).toBe(false);
+    expect(blockedForDevice('dev', 'POST', '/api/maintainers')).toBe(false);
+    expect(blockedForDevice('dev', 'POST', '/api/issues-merge')).toBe(false);
+    expect(blockedForDevice('dev', 'POST', '/api/routines/1/run')).toBe(false);
+    expect(blockedForDevice('research', 'POST', '/api/projects')).toBe(true);
+    expect(blockedForDevice('research', 'PATCH', '/api/projects/7')).toBe(true);
+    expect(blockedForDevice('research', 'POST', '/api/projects/7/chat')).toBe(false);
+    expect(blockedForDevice('video', 'POST', '/api/projects')).toBe(false);
   });
 });
 
@@ -83,6 +91,31 @@ describe('제품으로 중계', () => {
     };
     expect(body.platforms.find((p) => p.id === 'dev')).toMatchObject({ running: true, version: '9.9.9' });
     expect(body.platforms.find((p) => p.id === 'video')).toMatchObject({ running: false });
+  });
+
+  test('제품을 찾는 사이에 기기를 지우면 중계를 열지 않는다', async () => {
+    let probing!: () => void;
+    const started = new Promise<void>((r) => (probing = r));
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const hub = testHub({
+      runDir: product.runDir,
+      probe: async (port, path, signal) => {
+        probing();
+        await gate;
+        return loopbackGet(port, path, signal);
+      },
+    });
+    const device = await pairedDevice(hub);
+    const pending = hub.device(device.request('GET', '/device/p/dev/api/events'));
+    // 서명 확인이 끝나고 제품 찾기(확인 호출)를 기다리는 동안 지운다
+    await started;
+    hub.pairing.remove(device.id);
+    release();
+    const res = await pending;
+    expect(res.status).toBe(502);
+    expect(product.seen).toHaveLength(0);
+    expect(hub.proxy.openCount(device.id)).toBe(0);
   });
 
   test('SSE 를 흘려보내고, 기기를 해제하면 열린 중계를 끊는다', async () => {

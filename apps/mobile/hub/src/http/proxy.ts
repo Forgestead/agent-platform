@@ -18,13 +18,46 @@ export const FORWARD_RESPONSE_HEADERS = ['content-type', 'cache-control'] as con
 const API_PATH = /^\/api(?:\/[A-Za-z0-9_.~-]+)*\/?$/;
 const QUERY = /^(?:\?[\x21-\x7e]*)?$/;
 
-/** 폰에서 막는 상태 변경(GET, HEAD 는 둔다) */
-export function blockedForDevice(method: string, apiPath: string): boolean {
+/**
+ * 폰에서 막는 상태 변경(GET, HEAD 는 둔다). PC 에서 명령을 띄우게 되는 설정과 폴더 등록, 플랫폼 자체를 다루는 것이다.
+ * 일(이슈 시작, 확인 답, 루틴, 질의, 대화)은 막지 않는다. 앞부분이 같고 뒤가 `/` 이거나 끝일 때 걸린다.
+ */
+export const DEVICE_BLOCKED: Readonly<Record<PlatformId, readonly string[]>> = {
+  dev: [
+    '/api/maintain', // 플랫폼 관리 세션(이 저장소를 고치고 명령 실행)
+    '/api/system', // 재시작, 종료
+    '/api/platform', // 연동 시험
+    '/api/mcp-servers', // MCP 서버 명령 등록
+    '/api/bundle', // 구성 가져오기
+    '/api/skills',
+    '/api/agent-models',
+    '/api/agent-subagents',
+    '/api/agent-teams',
+    '/api/project-settings', // 검사 명령 등
+    '/api/issue-automation', // 자동 병합
+    '/api/workspaces', // 폴더 등록, 명령을 실행하는 세션
+  ],
+  research: [],
+  video: [],
+};
+
+/** 앞부분만이 아니라 경로 전체가 같을 때만 막는 것(아래 조각은 일이다) */
+const DEVICE_BLOCKED_EXACT: Readonly<Record<PlatformId, readonly RegExp[]>> = {
+  dev: [],
+  // 프로젝트 등록(폴더)과 프로젝트 설정(셸 읽기 경로)
+  research: [/^\/api\/projects$/, /^\/api\/projects\/[^/]+$/],
+  video: [],
+};
+
+export function blockedForDevice(platform: PlatformId, method: string, apiPath: string): boolean {
   if (method === 'GET' || method === 'HEAD') {
     return false;
   }
   const path = apiPath.toLowerCase().replace(/\/$/, '');
-  return path === '/api/maintain' || path.startsWith('/api/maintain/') || path === '/api/system/restart' || path === '/api/system/shutdown';
+  return (
+    DEVICE_BLOCKED[platform].some((p) => path === p || path.startsWith(`${p}/`)) ||
+    DEVICE_BLOCKED_EXACT[platform].some((re) => re.test(path))
+  );
 }
 
 export function validApiPath(apiPath: string): boolean {
@@ -56,20 +89,10 @@ export class DeviceProxy {
     if (!validApiPath(p.apiPath) || !QUERY.test(p.query)) {
       throw badInput('중계할 수 없는 경로입니다(/api/… 만, 특수 글자 없이).');
     }
-    if (blockedForDevice(p.method, p.apiPath)) {
+    if (blockedForDevice(p.platform, p.method, p.apiPath)) {
       throw new HubError(403, '이 요청은 PC 화면에서만 할 수 있습니다.');
     }
-    const peer = await this.#peers.find(p.platform);
-    if (!peer.running || peer.port === null) {
-      throw new HubError(502, `${peer.label} 플랫폼이 떠 있지 않습니다.`);
-    }
-    const headers: Record<string, string> = { Origin: `http://127.0.0.1:${peer.port}` };
-    for (const name of FORWARD_REQUEST_HEADERS) {
-      const value = p.headers.get(name);
-      if (value !== null) {
-        headers[name] = value;
-      }
-    }
+    // 기다리기(제품 찾기) 전에 등록한다. 그 사이에 기기를 지워도 closeDevice 가 이 중계를 끊는다
     const controller = new AbortController();
     const stop = (): void => controller.abort();
     p.clientSignal.addEventListener('abort', stop, { once: true });
@@ -83,7 +106,23 @@ export class DeviceProxy {
         this.#open.delete(p.deviceId);
       }
     };
+    let label: string = p.platform;
     try {
+      const peer = await this.#peers.find(p.platform);
+      label = peer.label;
+      if (controller.signal.aborted) {
+        throw new HubError(502, '중계를 끊었습니다.');
+      }
+      if (!peer.running || peer.port === null) {
+        throw new HubError(502, `${peer.label} 플랫폼이 떠 있지 않습니다.`);
+      }
+      const headers: Record<string, string> = { Origin: `http://127.0.0.1:${peer.port}` };
+      for (const name of FORWARD_REQUEST_HEADERS) {
+        const value = p.headers.get(name);
+        if (value !== null) {
+          headers[name] = value;
+        }
+      }
       const res = await forward({
         port: peer.port,
         method: p.method,
@@ -102,11 +141,14 @@ export class DeviceProxy {
       return new Response(releaseOnEnd(res.body, release), { status: res.status, headers: out });
     } catch (e) {
       release();
+      if (e instanceof HubError) {
+        throw e;
+      }
       if (controller.signal.aborted) {
         throw new HubError(502, '중계를 끊었습니다.');
       }
       log.warn(`${p.platform} 중계 실패: ${p.method} ${p.apiPath}: ${e instanceof Error ? e.message : String(e)}`);
-      throw new HubError(502, `${peer.label} 플랫폼에 요청하지 못했습니다.`);
+      throw new HubError(502, `${label} 플랫폼에 요청하지 못했습니다.`);
     }
   }
 

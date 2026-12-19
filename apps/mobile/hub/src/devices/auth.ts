@@ -12,8 +12,11 @@ import {
   signedText,
 } from './signature.ts';
 
-/** nonce 를 기억하는 시간(시각 허용 폭의 두 배 — 허용 폭 안의 재전송을 모두 잡는다) */
-export const NONCE_TTL_MS = CLOCK_SKEW_MS * 2;
+/**
+ * nonce 를 기억하는 시간: 시각 허용 폭의 두 배에 1밀리초를 더한다. 허용 폭 끝(정확히 60초 차이)에서 받은 요청을
+ * 두 배 폭 끝에서 다시 보내도 잡히게(시각 검사는 차이가 폭과 같으면 통과시킨다).
+ */
+export const NONCE_TTL_MS = CLOCK_SKEW_MS * 2 + 1;
 /** 기기 하나가 기억하는 nonce 상한. 넘으면 새 요청을 거부한다(메모리를 지키려고). */
 export const NONCE_MAX_PER_DEVICE = 5000;
 

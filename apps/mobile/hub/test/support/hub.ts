@@ -1,4 +1,4 @@
-import { PeerFinder } from '../../src/peers.ts';
+import { PeerFinder, type PeerProbe } from '../../src/peers.ts';
 import { assembleHub, type Hub } from '../../src/services.ts';
 import { TestDevice, pairRequest } from './device-client.ts';
 
@@ -6,11 +6,15 @@ export const LOCAL_PORT = 8800;
 export const LOCAL_ORIGIN = `http://127.0.0.1:${LOCAL_PORT}`;
 
 /** 메모리 기기 목록으로 허브를 조립한다. 알림 폴더를 주지 않으면 제품 찾기를 끈다. */
-export function testHub(opts: { runDir?: string; now?: () => number; externalUrl?: string | null } = {}): Hub {
+export function testHub(opts: { runDir?: string; now?: () => number; externalUrl?: string | null; probe?: PeerProbe } = {}): Hub {
   return assembleHub({
     version: '0.0.0-test',
     dir: null,
-    peers: new PeerFinder({ runDir: opts.runDir ?? '/nonexistent', enabled: opts.runDir !== undefined }),
+    peers: new PeerFinder({
+      runDir: opts.runDir ?? '/nonexistent',
+      enabled: opts.runDir !== undefined,
+      ...(opts.probe === undefined ? {} : { probe: opts.probe }),
+    }),
     access: { allowedOrigins: [], allowedHosts: new Set(), port: LOCAL_PORT },
     externalUrl: opts.externalUrl === undefined ? 'http://100.64.0.1:8801' : opts.externalUrl,
     externalWarning: null,

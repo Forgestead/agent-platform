@@ -92,6 +92,17 @@ describe('페어링', () => {
     expect(statusOf(() => claimWith(other.pairing, other.pairing.start().code))).toBe(409);
   });
 
+  test('함께 대기하던 기기를 모두 승인해도 상한을 넘지 않는다', () => {
+    const { pairing } = rig();
+    for (let i = 0; i < MAX_ACTIVE - 1; i++) {
+      pairing.approve(claimWith(pairing, pairing.start().code).deviceId);
+    }
+    const a = claimWith(pairing, pairing.start().code);
+    const b = claimWith(pairing, pairing.start().code);
+    pairing.approve(a.deviceId);
+    expect(statusOf(() => pairing.approve(b.deviceId))).toBe(409);
+  });
+
   test('승인하면 active, 대기 시간이 지나면 사라진다', () => {
     const { pairing, store, advance } = rig();
     const a = claimWith(pairing, pairing.start().code);

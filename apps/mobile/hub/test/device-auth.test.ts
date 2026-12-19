@@ -48,6 +48,17 @@ describe('기기 인증', () => {
     expect((await hub.device(device.request('GET', '/device/platforms', { nonce }))).status).toBe(401);
   });
 
+  test('허용 폭 끝에서 받은 요청을 두 배 폭 끝에서 다시 보내도 거부한다', async () => {
+    let now = 1_000_000_000_000;
+    const hub = testHub({ now: () => now });
+    const device = await pairedDevice(hub);
+    const nonce = 'B'.repeat(22);
+    const sent = now + 60_000;
+    expect((await hub.device(device.request('GET', '/device/platforms', { nonce, time: sent }))).status).toBe(200);
+    now += 120_000;
+    expect((await hub.device(device.request('GET', '/device/platforms', { nonce, time: sent }))).status).toBe(401);
+  });
+
   test('시각이 60초 넘게 어긋나면 거부한다', async () => {
     const hub = testHub();
     const device = await pairedDevice(hub);

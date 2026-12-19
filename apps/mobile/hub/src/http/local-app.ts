@@ -20,8 +20,9 @@ export interface LocalAppDeps {
 
 /**
  * 로컬 리스너(127.0.0.1)의 처리기: 관리 화면과 관리 API.
- * 모든 요청에 core `checkAccess`(Host, Origin)를 라우터보다 먼저 건다. 상태를 바꾸는 관리 API 는 화면에서 온 요청
- * (core `fromPage`)만 받는다 — 에이전트 세션이 로컬 API 로 기기를 등록하거나 승인하지 못하게.
+ * 모든 요청에 core `checkAccess`(Host, Origin)를 라우터보다 먼저 건다. 상태를 바꾸는 관리 API 는 Origin 이 있는 요청
+ * (core `fromPage`)만 받는다. 다른 사이트의 브라우저와 Origin 을 붙이지 않는 도구(curl 기본)는 막지만, Origin 을 꾸며
+ * 붙이는 이 PC 의 프로그램은 막지 못한다(제품 화면과 같은 수준, 설계 문서 「위협과 범위 밖」).
  */
 export function localHandler(d: LocalAppDeps): (req: Request) => Response | Promise<Response> {
   const app = localApp(d);
