@@ -304,7 +304,8 @@ bun run smoke           # 실제 Claude Code(haiku). 토큰을 쓰므로 CI 에�
 ## 버전
 
 - 0.x 동안은 minor 가 호환을 깨도 됩니다. 깨면 `CHANGELOG.md` 에 「올릴 때 고칠 것」을 적습니다.
-- 태그는 `v<버전>` 이고 `package.json` 의 `version` 과 같습니다.
+- 태그는 `v<버전>` 이고 `package.json` 의 `version` 과 같습니다. 버전을 올린 PR 이 main 에 병합되어 CI 가 통과하면
+  `release` 워크플로가 그 커밋에 태그와 릴리스(글은 `CHANGELOG.md` 의 그 버전 절)를 만듭니다. 태그가 이미 있으면 건너뜁니다.
 
 ## 라이선스
 

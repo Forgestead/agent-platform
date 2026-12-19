@@ -1,0 +1,73 @@
+# main 의 CI 가 통과하면, package.json 의 버전에 맞는 태그(v<버전>)가 없을 때 그 커밋에 태그와 릴리스를 만든다.
+# 제품은 태그로만 core 를 받으므로 버전을 올린 PR 을 병합하면 릴리스까지 끝난다. 태그가 이미 있으면 아무것도 하지 않는다.
+# 손으로 다시 돌릴 때는 Actions 의 「release」에서 Run workflow(main 의 최신 커밋을 본다).
+name: release
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    # main 에 푸시해서 돈 CI 가 통과했을 때만(PR 의 CI 는 보지 않는다)
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && 'main' || github.event.workflow_run.head_sha }}
+      - name: 버전과 태그 확인
+        id: version
+        run: |
+          version=$(jq -r .version package.json)
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "package.json 의 version 이 major.minor.patch 꼴이 아닙니다: $version" >&2
+            exit 1
+          fi
+          tag="v$version"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
+            echo "태그 $tag 이 이미 있습니다. 만들지 않습니다."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: 릴리스 글 뽑기(CHANGELOG 의 그 버전 절)
+        if: steps.version.outputs.exists == 'false'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          awk -v v="$VERSION" '
+            index($0, "## " v " ") == 1 || $0 == "## " v { on = 1; next }
+            on && /^## / { exit }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "CHANGELOG.md 에 $VERSION 절이 없어 릴리스 글을 비워 둡니다." >&2
+            echo "변경 기록은 CHANGELOG.md 를 봅니다." > notes.md
+          fi
+      - name: 태그와 릴리스 만들기
+        if: steps.version.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          gh release create "$TAG" --target "$sha" --title "$TAG" --notes-file notes.md
+          echo "$TAG 을 $sha 에 만들었습니다."
