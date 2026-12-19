@@ -22,6 +22,8 @@ export interface Device {
   readonly createdAt: number;
   readonly approvedAt: number | null;
   readonly lastSeenAt: number | null;
+  /** 푸시 알림을 받을 Expo 푸시 토큰. 폰에서 알림을 켰을 때만 있다 */
+  readonly pushToken: string | null;
 }
 
 export const DEVICES_FILE = 'devices.json';
@@ -71,6 +73,19 @@ export class DeviceStore {
     return had;
   }
 
+  /** 푸시 토큰을 바꾼다(null 이면 지운다). 기기가 없으면 false. */
+  setPushToken(id: string, token: string | null): boolean {
+    const d = this.#devices.get(id);
+    if (d === undefined) {
+      return false;
+    }
+    if (d.pushToken !== token) {
+      this.#devices.set(id, { ...d, pushToken: token });
+      this.#save();
+    }
+    return true;
+  }
+
   /** 마지막 요청 시각. 1분보다 잦게는 파일에 쓰지 않는다. */
   touch(id: string, now: number): void {
     const d = this.#devices.get(id);
@@ -98,7 +113,8 @@ export class DeviceStore {
       const data = JSON.parse(readFileSync(file, 'utf8')) as Partial<FileShape>;
       for (const d of Array.isArray(data.devices) ? data.devices : []) {
         if (validDevice(d)) {
-          this.#devices.set(d.id, d);
+          // 푸시 토큰 칸은 0.2.0 에서 더했다. 앞 판의 파일에는 없다
+          this.#devices.set(d.id, { ...d, pushToken: isPushToken(d.pushToken) ? d.pushToken : null });
         }
       }
     } catch (e) {
@@ -121,7 +137,12 @@ export class DeviceStore {
   }
 }
 
-function validDevice(raw: unknown): raw is Device {
+/** Expo 푸시 토큰 꼴(`ExponentPushToken[…]`, `ExpoPushToken[…]`) */
+export function isPushToken(raw: unknown): raw is string {
+  return typeof raw === 'string' && /^Expo(?:nent)?PushToken\[[A-Za-z0-9_-]{8,200}\]$/.test(raw);
+}
+
+function validDevice(raw: unknown): raw is Omit<Device, 'pushToken'> & { readonly pushToken?: unknown } {
   if (typeof raw !== 'object' || raw === null) {
     return false;
   }

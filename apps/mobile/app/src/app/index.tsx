@@ -1,14 +1,20 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Button, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Button, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { appDeps } from '../lib/deps';
 import { HubClient, HubRequestError, type DevicePlatform } from '../lib/hub-client';
 import { clearIdentity, loadIdentity } from '../lib/identity-store';
+import { disablePush, enablePush } from '../lib/push';
 
 type State =
   | { readonly kind: 'loading' }
   | { readonly kind: 'pending' }
-  | { readonly kind: 'ready'; readonly platforms: readonly DevicePlatform[] }
+  | {
+      readonly kind: 'ready';
+      readonly client: HubClient;
+      readonly push: boolean;
+      readonly platforms: readonly DevicePlatform[];
+    }
   | { readonly kind: 'error'; readonly message: string; readonly revoked: boolean };
 
 /** 첫 화면: 페어링하지 않았으면 등록 화면으로, 했으면 떠 있는 플랫폼 목록 */
@@ -24,12 +30,16 @@ export default function Home() {
         return;
       }
       const client = new HubClient(identity, appDeps);
-      const { status } = await client.status();
+      const { status, push } = await client.status();
       if (status === 'pending') {
         setState({ kind: 'pending' });
         return;
       }
-      setState({ kind: 'ready', platforms: await client.platforms() });
+      setState({ kind: 'ready', client, push, platforms: await client.platforms() });
+      if (push) {
+        // 토큰은 바뀔 수 있다. 이미 허락했으면 말없이 다시 맡긴다
+        void enablePush(client, false).catch(() => undefined);
+      }
     } catch (e) {
       const revoked = e instanceof HubRequestError && e.status === 401;
       setState({
@@ -52,6 +62,23 @@ export default function Home() {
       await load();
     } finally {
       setRefreshing(false);
+    }
+  };
+
+  const togglePush = async (client: HubClient, on: boolean) => {
+    try {
+      if (on) {
+        const res = await enablePush(client, true);
+        if (!res.ok) {
+          Alert.alert('알림을 켜지 못했습니다', res.message);
+          return;
+        }
+      } else {
+        await disablePush(client);
+      }
+      await load();
+    } catch (e) {
+      Alert.alert('알림 설정 실패', e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -98,16 +125,33 @@ export default function Home() {
       data={state.platforms}
       keyExtractor={(p) => p.id}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
-      renderItem={({ item }) => (
-        <View style={styles.row}>
-          <Text style={styles.name}>{item.label}</Text>
-          <Text style={item.running ? styles.on : styles.muted}>
-            {item.running ? `켜짐${item.version === null ? '' : ` v${item.version}`}` : '꺼짐'}
-          </Text>
-        </View>
-      )}
+      renderItem={({ item }) => {
+        // 확인 대기에 답하는 화면은 지금 dev 만 있다
+        const opensConfirm = item.id === 'dev' && item.running;
+        return (
+          <Pressable
+            style={styles.row}
+            disabled={!opensConfirm}
+            accessibilityRole={opensConfirm ? 'button' : undefined}
+            onPress={() => router.push('/confirm')}
+          >
+            <View>
+              <Text style={styles.name}>{item.label}</Text>
+              {opensConfirm ? <Text style={styles.muted}>확인 대기 보기</Text> : null}
+            </View>
+            <Text style={item.running ? styles.on : styles.muted}>
+              {item.running ? `켜짐${item.version === null ? '' : ` v${item.version}`}` : '꺼짐'}
+            </Text>
+          </Pressable>
+        );
+      }}
       ListFooterComponent={
         <View style={styles.footer}>
+          <Text style={styles.muted}>{state.push ? '확인 대기 알림: 켜짐' : '확인 대기 알림: 꺼짐'}</Text>
+          <Button
+            title={state.push ? '알림 끄기' : '알림 켜기'}
+            onPress={() => void togglePush(state.client, !state.push)}
+          />
           <Button title="이 기기 등록 지우기" onPress={forget} />
         </View>
       }
@@ -120,7 +164,14 @@ const styles = StyleSheet.create({
   title: { fontSize: 18, fontWeight: '600', textAlign: 'center' },
   muted: { color: '#59636e', textAlign: 'center' },
   on: { color: '#1a7f37' },
-  row: { flexDirection: 'row', justifyContent: 'space-between', padding: 16, borderBottomWidth: 1, borderColor: '#d1d9e0' },
+  row: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 16,
+    borderBottomWidth: 1,
+    borderColor: '#d1d9e0',
+  },
   name: { fontSize: 16 },
-  footer: { padding: 24 },
+  footer: { padding: 24, gap: 12 },
 });

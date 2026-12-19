@@ -34,10 +34,10 @@ describe('기기 인증', () => {
     const hub = testHub();
     const device = await pairedDevice(hub, false);
     const status = await hub.device(device.request('GET', '/device/pair/status'));
-    expect(await status.json()).toEqual({ status: 'pending' });
+    expect(await status.json()).toEqual({ status: 'pending', push: false });
     expect((await hub.device(device.request('GET', '/device/platforms'))).status).toBe(401);
     hub.pairing.approve(device.id);
-    expect(await (await hub.device(device.request('GET', '/device/pair/status'))).json()).toEqual({ status: 'active' });
+    expect(await (await hub.device(device.request('GET', '/device/pair/status'))).json()).toEqual({ status: 'active', push: false });
   });
 
   test('같은 nonce 는 다시 받지 않는다', async () => {
@@ -130,6 +130,7 @@ describe('기기 목록 파일', () => {
       createdAt: 1,
       approvedAt: 2,
       lastSeenAt: null,
+      pushToken: null,
     });
     await store.flush();
     const file = join(dir, DEVICES_FILE);

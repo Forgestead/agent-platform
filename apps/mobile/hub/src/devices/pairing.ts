@@ -92,6 +92,7 @@ export class PairingService {
       createdAt: now,
       approvedAt: null,
       lastSeenAt: null,
+      pushToken: null,
     };
     this.#store.put(device);
     log.info(`기기가 페어링을 요청했습니다: ${device.id}(${device.os})`);

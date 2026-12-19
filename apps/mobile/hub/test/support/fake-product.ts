@@ -23,6 +23,8 @@ export class FakeProduct {
   readonly seen: Seen[] = [];
   readonly server: ReturnType<typeof Bun.serve>;
   readonly token = 'ab'.repeat(16);
+  /** `/api/agent/overview` 의 답(dev 현황). null 이면 다른 경로처럼 답한다 */
+  overview: unknown = null;
   /** SSE 를 끝내지 않고 열어 둔다 */
   sseOpen = 0;
 
@@ -74,6 +76,9 @@ export class FakeProduct {
         },
       });
       return new Response(stream, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' } });
+    }
+    if (url.pathname === '/api/agent/overview' && this.overview !== null) {
+      return Response.json(this.overview);
     }
     if (url.pathname === '/api/big') {
       return new Response('x'.repeat(200_000), { headers: { 'content-type': 'text/plain', 'set-cookie': 'a=b' } });

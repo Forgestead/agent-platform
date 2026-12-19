@@ -7,6 +7,8 @@ export interface PairResponse {
 }
 export interface PairStatus {
   readonly status: 'pending' | 'active';
+  /** 허브가 이 기기의 푸시 토큰을 갖고 있다 */
+  readonly push: boolean;
 }
 export interface DevicePlatform {
   readonly id: 'dev' | 'research' | 'video';
@@ -14,6 +16,16 @@ export interface DevicePlatform {
   readonly label: string;
   readonly running: boolean;
   readonly version: string | null;
+}
+
+/** `PUT`, `DELETE /device/push` 응답 */
+export interface PushState {
+  readonly enabled: boolean;
+}
+
+/** 푸시 알림의 `data`(허브 `PushData`) */
+export interface PushData {
+  readonly screen: 'confirm';
 }
 
 /** 페어링을 마친 이 기기 */
@@ -68,19 +80,45 @@ export class HubClient {
     return (await this.json<{ platforms: DevicePlatform[] }>('GET', '/device/platforms')).platforms;
   }
 
+  /** 이 기기의 Expo 푸시 토큰을 허브에 맡긴다. */
+  registerPush(token: string): Promise<PushState> {
+    return this.json<PushState>('PUT', '/device/push', { token });
+  }
+
+  unregisterPush(): Promise<PushState> {
+    return this.json<PushState>('DELETE', '/device/push');
+  }
+
   /** 제품 API 호출. `apiPath` 는 `/api/…` 다. */
   call<T>(platform: DevicePlatform['id'], method: string, apiPath: string, body?: unknown): Promise<T> {
     return this.json<T>(method, `/device/p/${platform}${apiPath}`, body);
+  }
+
+  /** 제품 API 에 폼 본문(`application/x-www-form-urlencoded`)으로 보낸다. dev 의 POST 는 폼만 읽는다. */
+  async form<T>(platform: DevicePlatform['id'], apiPath: string, fields: Readonly<Record<string, string | number>>): Promise<T> {
+    const form = new URLSearchParams();
+    for (const [k, v] of Object.entries(fields)) {
+      form.set(k, String(v));
+    }
+    const bytes = new TextEncoder().encode(form.toString());
+    return readJson<T>(await this.sendBytes('POST', `/device/p/${platform}${apiPath}`, bytes, 'application/x-www-form-urlencoded'));
   }
 
   async json<T>(method: string, pathWithQuery: string, body?: unknown): Promise<T> {
     return readJson<T>(await this.send(method, pathWithQuery, body));
   }
 
-  /** 서명해 보낸다. 허브가 받는 꼴(퍼센트 인코딩)로 먼저 바꾼 뒤 그 글로 서명하고 보낸다. */
+  /** JSON 본문으로 보낸다(본문이 없으면 본문 없이). */
   send(method: string, rawPathWithQuery: string, body?: unknown): Promise<Response> {
+    return body === undefined
+      ? this.sendBytes(method, rawPathWithQuery, null, null)
+      : this.sendBytes(method, rawPathWithQuery, new TextEncoder().encode(JSON.stringify(body)), 'application/json');
+  }
+
+  /** 서명해 보낸다. 허브가 받는 꼴(퍼센트 인코딩)로 먼저 바꾼 뒤 그 글로 서명하고 보낸다. */
+  sendBytes(method: string, rawPathWithQuery: string, body: Uint8Array<ArrayBuffer> | null, contentType: string | null): Promise<Response> {
     const pathWithQuery = wirePath(rawPathWithQuery);
-    const bytes = body === undefined ? new Uint8Array() : new TextEncoder().encode(JSON.stringify(body));
+    const bytes = body ?? new Uint8Array();
     const headers: Record<string, string> = signHeaders(
       this.identity.key,
       this.identity.deviceId,
@@ -88,13 +126,13 @@ export class HubClient {
       this.deps.now(),
       this.deps.random,
     );
-    if (body !== undefined) {
-      headers['Content-Type'] = 'application/json';
+    if (body !== null && contentType !== null) {
+      headers['Content-Type'] = contentType;
     }
     return this.deps.fetch(`${this.identity.hub}${pathWithQuery}`, {
       method,
       headers,
-      ...(body === undefined ? {} : { body: bytes }),
+      ...(body === null ? {} : { body: bytes }),
     });
   }
 }

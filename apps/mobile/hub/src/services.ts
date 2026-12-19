@@ -6,6 +6,9 @@ import { deviceApp } from './http/device-app.ts';
 import { localHandler } from './http/local-app.ts';
 import { DeviceProxy } from './http/proxy.ts';
 import { PeerFinder } from './peers.ts';
+import { DevWaitingSource } from './push/dev-source.ts';
+import { ExpoPushSender, type PushSender } from './push/expo-push.ts';
+import { PushWatcher, type WaitingSource } from './push/watcher.ts';
 
 export interface HubParts {
   readonly version: string;
@@ -15,6 +18,12 @@ export interface HubParts {
   readonly access: AccessRules;
   readonly externalUrl: string | null;
   readonly externalWarning: string | null;
+  /** 푸시 알림(기본 켬). 끄면 폰이 토큰을 맡기지 못하고 알림도 보내지 않는다 */
+  readonly pushEnabled?: boolean;
+  /** 푸시 보내기(시험은 가짜를 넣는다). 기본 Expo 푸시 서비스 */
+  readonly pushSender?: PushSender;
+  /** 확인 대기 읽기(시험은 가짜를 넣는다). 기본 dev 현황 */
+  readonly waitingSource?: WaitingSource;
   readonly now?: () => number;
 }
 
@@ -23,6 +32,8 @@ export interface Hub {
   readonly pairing: PairingService;
   readonly auth: DeviceAuth;
   readonly proxy: DeviceProxy;
+  /** 확인 대기 푸시. 푸시를 껐으면 null. `start()` 는 진입점이 부른다 */
+  readonly push: PushWatcher | null;
   /** 로컬 리스너 처리기 */
   readonly local: (req: Request) => Response | Promise<Response>;
   /** 밖 리스너 처리기 */
@@ -40,12 +51,17 @@ export function assembleHub(p: HubParts): Hub {
     auth.forget(id);
     proxy.closeDevice(id);
   });
-  const device = deviceApp({ pairing, auth, peers: p.peers, proxy });
+  const pushEnabled = p.pushEnabled ?? true;
+  const push = pushEnabled
+    ? new PushWatcher(store, p.waitingSource ?? new DevWaitingSource(p.peers), p.pushSender ?? new ExpoPushSender())
+    : null;
+  const device = deviceApp({ pairing, store, pushEnabled, auth, peers: p.peers, proxy });
   return {
     store,
     pairing,
     auth,
     proxy,
+    push,
     local: localHandler({
       version: p.version,
       store,
@@ -53,6 +69,7 @@ export function assembleHub(p: HubParts): Hub {
       access: p.access,
       externalUrl: p.externalUrl,
       externalWarning: p.externalWarning,
+      pushEnabled,
     }),
     device: (req) => device.fetch(req),
   };

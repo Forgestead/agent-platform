@@ -72,7 +72,8 @@ QR 을 어깨 너머로 본 사람이 먼저 코드를 써도, 폰은 「이미 
 | 경로 | 인증 | 하는 일 |
 |---|---|---|
 | `POST /device/pair` | 페어링 코드 | 대기 기기 등록 |
-| `GET /device/pair/status` | 서명(대기도 됨) | `pending` 또는 `active` |
+| `GET /device/pair/status` | 서명(대기도 됨) | `pending` 또는 `active`, 알림을 켰는지(`push`) |
+| `PUT`, `DELETE /device/push` | 서명(승인) | 푸시 토큰 맡기기, 지우기 |
 | `GET /device/platforms` | 서명(승인) | 떠 있는 제품 목록 |
 | `* /device/p/<dev\|research\|video>/api/…` | 서명(승인) | 그 제품의 `/api/…` 로 중계 |
 
@@ -120,7 +121,7 @@ QR 을 어깨 너머로 본 사람이 먼저 코드를 써도, 폰은 「이미 
 - 같은 사용자로 도는 PC 의 프로그램은 신뢰 경계 안이다. 그런 프로그램은 관리 API 를 Origin 을 꾸며 부를 수 있다
   (dev 의 `fromPage` 와 같은 수준). 제품 화면도 같은 가정이다.
 - 기기를 잃어버리면 PC 화면에서 해제한다. 원격 잠금, 열쇠 교체는 다음에 한다.
-- 푸시 알림, 생체 인증, Expo 앱은 「Expo 모바일 앱」 항목에서 한다.
+- 푸시 알림, 생체 인증, 평문 HTTP 연결은 `2026-12-19-mobile-confirm-push.md` 에 있다.
 
 ## core 에 없어 허브에서 감싼 것
 
