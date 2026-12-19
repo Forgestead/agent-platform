@@ -2,6 +2,44 @@
 
 0.x 동안은 minor 가 호환을 깰 수 있습니다. 깨는 버전에는 「올릴 때 고칠 것」을 적습니다.
 
+## 0.3.0 (2026-12-19)
+
+dev 엔진을 core 실행기로 옮기는 데 필요한 것을 더한 판입니다(개발 보드 「dev 엔진을 core 실행기(runClaude)로 옮기기」).
+내보내는 이름을 옮기거나 지우지 않았고, 새 옵션을 주지 않으면 `runClaude` 의 동작은 0.2.0 과 같습니다. 연구·영상은 고칠 것이 없습니다.
+
+### 1. 한 차례 실행 `runClaudeOnce`
+
+`runClaudeOnce(request, deps, { sessionId, resume, model })` 는 Claude Code 를 정확히 한 번 돌립니다. 모델 대체와 한도 판정을 하지
+않고, result 가 오면 오류 결과, 한도 신호(`limit`), 끼어들기 중단(`aborted`)도 던지지 않고 `ClaudeAttempt` 로 돌려줍니다(`raw`,
+`cliVersion`, `modelMissing` 포함). result 없이 끝난 실패(상한, 샌드박스, 이어 쓸 세션 없음, 그 밖)는 `runClaude` 와 같이 던집니다.
+`runClaude` 는 이것 위에서 돕니다. 답 없이 끝난 실행인지 보는 `unanswered(result)` 도 내보냅니다.
+
+### 2. 요청 옵션
+
+모두 선택이고 기본값은 0.2.0 의 동작입니다.
+
+| 옵션 | 하는 일 |
+|---|---|
+| `sessionId` | 새 세션의 id(없으면 실행기가 만든다). `resumeSessionId` 가 이긴다 |
+| `permissionMode` | `default`, `bypassPermissions` 를 더 받는다. `bypassPermissions` 면 `allowDangerouslySkipPermissions` 를 함께 준다 |
+| `defaultDisallowed: false` | 기본 금지 목록을 더하지 않고 요청의 `disallowedTools` 만 쓴다(금지 목록을 스스로 정하는 dev) |
+| `isolated: false` | `settingSources`, `settings.autoMemoryEnabled` 를 주지 않는다(SDK 기본, 사용자·프로젝트 설정을 싣는다) |
+| `skills` | 슬래시 명령을 끄지 않고 그 스킬만 연다(dev PR 리뷰의 `/code-review`) |
+| `teams` | 세션 환경의 팀 끄기를 넣지 않는다 |
+| `blockCredentials: false` | 사용자의 git·gh 인증을 끊지 않는다 |
+| `toolDetail: false` | 활동 이벤트의 도구 상세를 끈다(dev 화면 꼴) |
+| `guard` | 범위 지킴: PreToolUse 훅이 도구 호출마다 묻고, 글을 돌려주면 그 이유로 거부한다 |
+| `ask` | 확인 후 실행: 허용 목록을 비우고 훅과 `canUseTool` 로 묻는다. 답을 기다리는 동안 무응답 상한을 세지 않는다 |
+| `onMessage` | 스트림 메시지를 그대로 받는다 |
+
+`guard` 와 `ask` 를 함께 주면 띄우기 전에 `TypeError` 를 던집니다. 두 문은 dev `sdk-agent.ts` 의 `#guardScope`, `#gateWithAsk`
+를 옮긴 것입니다.
+
+### 3. 파일 나누기
+
+`claude/runner.ts`(435줄)를 셋으로 나눴습니다. 옵션 만들기와 두 문은 `claude/runner-options.ts`, 요청과 결과 타입은
+`claude/runner-types.ts` 에 있고 `runner.ts` 가 다시 내보냅니다. 가져오는 경로는 그대로 `runner.ts` 입니다.
+
 ## 0.2.0 (2026-12-19)
 
 제품들이 기다리던 core 항목을 묶은 판입니다. 내보내는 이름을 옮기거나 지우지 않았고 기본 동작도 그대로입니다. 다만 작업 줄에
