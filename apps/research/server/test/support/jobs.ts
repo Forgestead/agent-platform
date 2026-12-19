@@ -25,6 +25,8 @@ export function jobRig(
     readonly sandboxMissing?: readonly string[];
     readonly effort?: string;
     readonly shellDenyPaths?: readonly string[];
+    /** 대화 세션의 갈래 만들기(기본: 받은 id 뒤에 `-fork` 를 붙인 id). */
+    readonly forkSession?: (sessionId: string) => Promise<string>;
   } = {},
 ): JobRig {
   const s = services(f, options);
@@ -41,6 +43,7 @@ export function jobRig(
     effort: options.effort ?? null,
     gitIdentity: () => ({ name: 'Rig "Tester"', email: 'rig@example.invalid' }),
     ...(options.shellDenyPaths === undefined ? {} : { shellDenyPaths: options.shellDenyPaths }),
+    forkSession: options.forkSession ?? ((id) => Promise.resolve(`${id}-fork`)),
   });
   jobs.start();
   return {

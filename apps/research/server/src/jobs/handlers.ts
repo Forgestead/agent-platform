@@ -1,3 +1,4 @@
+import { forkSession } from '@anthropic-ai/claude-agent-sdk';
 import type { ClaudeRunRequest, ClaudeRunResult } from '@forgestead/agent-core/claude/runner.ts';
 import { isSessionMissing } from '@forgestead/agent-core/claude/types.ts';
 import type { JobContext } from '@forgestead/agent-core/jobs/queue.ts';
@@ -26,6 +27,12 @@ import { type GitIdentity, hostGitIdentity, writeRunGitConfig } from './shell-gi
 
 /** 실행기 하나(실제는 core `runClaude`, 시험은 core `fakeRunner().run`). */
 export type RunFn = (request: ClaudeRunRequest) => Promise<ClaudeRunResult>;
+
+/** 세션의 갈래(fork)를 만들고 새 세션 id 를 돌려준다(실제는 SDK `forkSession`, 시험은 가짜). */
+export type ForkSessionFn = (sessionId: string) => Promise<string>;
+
+/** SDK `forkSession`: 세션 기록 파일을 새 id 로 복사한다(Claude Code 를 띄우지 않는다). */
+const sdkForkSession: ForkSessionFn = async (sessionId) => (await forkSession(sessionId)).sessionId;
 
 /** 작업 종류마다 받는 입력(job.input). */
 export interface JobInputs {
@@ -56,6 +63,8 @@ export interface HandlerDeps {
   readonly gitIdentity?: () => GitIdentity;
   /** 샌드박스 셸이 읽지도 쓰지도 못하게 더 막는 절대 경로(`RequestArgs.shellDenyPaths`). */
   readonly shellDenyPaths?: readonly string[];
+  /** 대화가 제안한 실험에 대화 세션의 갈래를 줄 때 쓴다(기본: SDK `forkSession`). */
+  readonly forkSession?: ForkSessionFn;
 }
 
 /** 작업 종류마다 Claude 를 돌리는 처리기. 세션 규칙(설계 5.3)과 기록 상태 맞추기를 여기서 한다. */
@@ -120,13 +129,41 @@ export class Handlers {
       throw new Error(runBlocked);
     }
     const { chatSessionId, chatEpoch } = s.projects.get(projectId);
+    const proposed: number[] = [];
     try {
-      const result = await this.#resuming(job, ctx, kind, projectId, chatPrompt(message), chatSessionId, null);
+      const result = await this.#resuming(job, ctx, kind, projectId, chatPrompt(message), chatSessionId, null, proposed);
       // 도는 사이 「새 대화」를 눌렀으면(세대가 바뀌었으면) 이 대화의 세션을 저장하지 않는다
       this.#deps.services.projects.replaceChatSession(projectId, chatEpoch, result.sessionId);
+      await this.#forkChatInto(ctx, result.sessionId, proposed);
       return result;
     } finally {
       this.#deps.services.projects.refreshQuestion(projectId);
+    }
+  }
+
+  /**
+   * 대화가 제안한 실험마다 이 차례까지의 대화 세션 갈래(fork)를 실험 세션으로 적는다. 승인한 실행(EXP_RUN)과 피드백
+   * 재계획이 그 갈래를 이어 써서 대화 맥락을 안다. 대화 세션 자체를 이어 쓰면 실행 기록이 대화에 섞이므로 갈래로 한다.
+   * 실험마다 따로 만든다(실험마다 한 세션). 만들지 못하면 알리고 지금처럼 새 세션으로 돌게 둔다(대화는 성공).
+   */
+  async #forkChatInto(ctx: JobContext, sessionId: string, proposed: readonly number[]): Promise<void> {
+    const { experiments } = this.#deps.services;
+    const fork = this.#deps.forkSession ?? sdkForkSession;
+    let joined = 0;
+    for (const id of new Set(proposed)) {
+      if (experiments.get(id).sessionId !== null) {
+        continue;
+      }
+      try {
+        experiments.setSession(id, await fork(sessionId));
+        joined++;
+      } catch (e) {
+        const reason = e instanceof Error ? e.message : String(e);
+        ctx.emit('ERROR', `대화 맥락을 잇지 못해 실험 ${id} 은 새 세션으로 돕니다: ${reason}`);
+      }
+    }
+    if (joined > 0) {
+      ctx.emit('INFO', `대화 맥락을 실험 ${joined}개에 이었습니다(대화 세션의 갈래).`);
     }
   }
 

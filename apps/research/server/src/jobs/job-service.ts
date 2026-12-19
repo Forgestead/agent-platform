@@ -12,7 +12,7 @@ import type { ReferenceRow } from '../db/schema.ts';
 import { ConflictError, NotFoundError } from '../errors.ts';
 import { commandTimeline } from '../experiment/commands.ts';
 import type { ToolServices } from '../tools/research-tools.ts';
-import { Handlers, type JobInputs, type RunFn } from './handlers.ts';
+import { type ForkSessionFn, Handlers, type JobInputs, type RunFn } from './handlers.ts';
 import { editedFiles, recordCounts } from './job-records.ts';
 import type { GitIdentity } from './shell-git.ts';
 
@@ -25,6 +25,8 @@ export interface JobServiceDeps {
   readonly gitIdentity?: () => GitIdentity;
   /** 샌드박스 셸이 읽지도 쓰지도 못하게 더 막는 절대 경로(`RequestArgs.shellDenyPaths`). */
   readonly shellDenyPaths?: readonly string[];
+  /** 대화 세션의 갈래 만들기(`HandlerDeps.forkSession`). 시험이 바꾼다. */
+  readonly forkSession?: ForkSessionFn;
   readonly now?: () => number;
 }
 
@@ -65,6 +67,7 @@ export class JobService {
       effort: deps.effort ?? null,
       ...(deps.gitIdentity === undefined ? {} : { gitIdentity: deps.gitIdentity }),
       ...(deps.shellDenyPaths === undefined ? {} : { shellDenyPaths: deps.shellDenyPaths }),
+      ...(deps.forkSession === undefined ? {} : { forkSession: deps.forkSession }),
     });
     for (const kind of JOB_KINDS) {
       this.queue.handle(kind, (job, ctx) => handlers.handle(job, ctx));
