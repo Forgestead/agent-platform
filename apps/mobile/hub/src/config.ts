@@ -9,6 +9,7 @@ export const ENV_KEYS = {
   dir: 'MOBILE_HUB_DIR',
   tlsCert: 'MOBILE_HUB_TLS_CERT',
   tlsKey: 'MOBILE_HUB_TLS_KEY',
+  push: 'MOBILE_HUB_PUSH',
   allowedOrigins: 'ACCESS_ALLOWED_ORIGINS',
   allowedHosts: 'ACCESS_ALLOWED_HOSTS',
 } as const;
@@ -27,6 +28,8 @@ export interface HubConfig {
   /** 기기 목록을 두는 폴더(절대 경로) */
   readonly dir: string;
   readonly tls: { readonly cert: string; readonly key: string } | null;
+  /** 확인 대기 푸시 알림(기본 켬, `off` 로 끈다) */
+  readonly push: boolean;
   readonly allowedOrigins: string | undefined;
   readonly allowedHosts: string | undefined;
 }
@@ -52,6 +55,7 @@ export function loadConfig(osEnv: EnvMap, fileEnv: ReadonlyMap<string, string>, 
     listen: parseListen(get(ENV_KEYS.listen)),
     dir: dirOf(get(ENV_KEYS.dir), home),
     tls: cert !== undefined && key !== undefined ? { cert, key } : null,
+    push: pushOf(get(ENV_KEYS.push)),
     allowedOrigins: get(ENV_KEYS.allowedOrigins),
     allowedHosts: get(ENV_KEYS.allowedHosts),
   };
@@ -67,6 +71,16 @@ export function parseListen(raw: string | undefined): ExternalListen | null {
     throw new ConfigError(`${ENV_KEYS.listen} 는 "주소:포트" 꼴이어야 합니다(예 100.64.1.2:8801).`);
   }
   return { host: m[1] ?? m[2]!, port: portOf(m[3], ENV_KEYS.listen)! };
+}
+
+function pushOf(raw: string | undefined): boolean {
+  if (raw === undefined || ['on', 'true', '1'].includes(raw.toLowerCase())) {
+    return true;
+  }
+  if (['off', 'false', '0'].includes(raw.toLowerCase())) {
+    return false;
+  }
+  throw new ConfigError(`${ENV_KEYS.push} 는 on 또는 off 여야 합니다.`);
 }
 
 function portOf(raw: string | undefined, key: string): number | undefined {

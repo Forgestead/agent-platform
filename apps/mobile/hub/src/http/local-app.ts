@@ -16,6 +16,7 @@ export interface LocalAppDeps {
   /** 밖 리스너 주소. 꺼져 있으면 null */
   readonly externalUrl: string | null;
   readonly externalWarning: string | null;
+  readonly pushEnabled: boolean;
 }
 
 /**
@@ -46,6 +47,7 @@ export function localApp(d: LocalAppDeps): Hono {
       version: d.version,
       externalUrl: d.externalUrl,
       externalWarning: d.externalWarning,
+      pushEnabled: d.pushEnabled,
       devices: d.store.list().map(view),
     } satisfies HubStatus);
   });
@@ -84,5 +86,6 @@ function view(d: Device): DeviceView {
     createdAt: d.createdAt,
     approvedAt: d.approvedAt,
     lastSeenAt: d.lastSeenAt,
+    push: d.pushToken !== null,
   };
 }

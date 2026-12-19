@@ -2,12 +2,18 @@
   "expo": {
     "name": "Forgestead",
     "slug": "forgestead-mobile",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        },
+        "NSLocalNetworkUsageDescription": "같은 망이나 Tailscale 에 있는 PC 의 Forgestead 허브에 붙습니다."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -32,7 +38,28 @@
           "recordAudioAndroid": false
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "확인 대기에 답하기 전에 본인인지 확인합니다."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#0969da",
+          "defaultChannel": "confirm"
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ]
     ]
   }
 }

@@ -1,3 +1,5 @@
+import { cleartextAllowed } from './hub-address';
+
 /** PC 관리 화면의 QR 에 담긴 값(허브 `src/api/hub.ts` 의 `PairingQr`) */
 export interface PairingTarget {
   /** 허브 주소(끝의 / 없음) */
@@ -33,6 +35,13 @@ export function parsePairingQr(text: string): QrResult {
   const base = hubBase(hub);
   if (base === null) {
     return { ok: false, reason: 'QR 의 허브 주소가 잘못되었습니다.' };
+  }
+  const url = /^(https?):\/\/(\[[^\]]+\]|[^:/]+)/.exec(base)!;
+  if (url[1] === 'http' && !cleartextAllowed(url[2]!)) {
+    return {
+      ok: false,
+      reason: '암호화하지 않은(http) 허브 주소는 Tailscale, 사설망 주소만 받습니다. 허브를 Tailscale 주소에 붙이거나 TLS 인증서를 정하세요.',
+    };
   }
   return { ok: true, target: { hub: base, code } };
 }

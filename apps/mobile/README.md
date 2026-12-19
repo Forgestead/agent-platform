@@ -6,8 +6,9 @@ Forgestead 에이전트 플랫폼들(dev-agent, research-agent, video-agent)을 
 ## 상태
 
 - **허브(`hub/`)**: 기기 페어링, 기기 인증, 제품으로 중계가 있습니다.
-- **앱(`app/`)**: Expo 앱 뼈대입니다. QR 로 허브에 기기를 등록하고, 승인되면 떠 있는 플랫폼 목록을 봅니다.
-  확인 대기 답, 작업 시작, 알림은 다음 단계에서 붙입니다.
+- **앱(`app/`)**: QR 로 허브에 기기를 등록하고, 떠 있는 플랫폼 목록을 봅니다. dev 이슈 에이전트의 확인 대기(설계, 변경,
+  병합)에 본인 확인(Face ID, 지문, 기기 암호) 뒤 답하고, 새 확인 대기를 푸시 알림으로 받습니다.
+  작업 시작과 research, video 알림은 다음 단계입니다. 설계: [`docs/specs/2026-12-19-mobile-confirm-push.md`](docs/specs/2026-12-19-mobile-confirm-push.md)
 
 ## 앱 띄우기(개발)
 
@@ -17,9 +18,12 @@ npm ci
 npx expo start
 ```
 
-카메라(`expo-camera`)와 보안 저장소(`expo-secure-store`)를 쓰므로 개발 빌드(`npx expo run:ios`, `npx expo run:android`
-또는 EAS)가 필요할 수 있습니다. 허브의 밖 리스너가 평문 HTTP 면 iOS(ATS)와 Android(평문 차단)가 막으므로, 지금은
-TLS 를 켠 허브나 개발 빌드의 네트워크 설정이 필요합니다.
+카메라, 보안 저장소, 생체 인증, 푸시 알림을 쓰므로 개발 빌드(`npx expo run:ios`, `npx expo run:android` 또는
+`eas build --profile development`)로 띄웁니다. 푸시 알림은 Expo Go 에서 오지 않고, `eas init` 으로 만든 EAS 프로젝트
+id 가 빌드에 있어야 합니다(iOS 는 Apple Developer 계정의 푸시 키도).
+
+평문 HTTP 허브는 Tailscale, 사설망, 이 기기의 IP 와 `.local` 주소일 때만 붙습니다(Android 평문 허용, iOS
+`NSAllowsLocalNetworking`). 그 밖의 주소는 허브에 TLS 를 켜고 `https://` 로 붙습니다.
 
 ## 허브
 
@@ -61,4 +65,5 @@ PC 에서 명령을 띄우게 되는 설정(MCP 서버, 스킬, 에이전트 설
 | `MOBILE_HUB_LISTEN` | 밖 리스너 `주소:포트` | 꺼짐 |
 | `MOBILE_HUB_DIR` | 기기 목록 폴더 | `~/.forgestead/hub` |
 | `MOBILE_HUB_TLS_CERT`, `MOBILE_HUB_TLS_KEY` | 밖 리스너 HTTPS 인증서, 열쇠(PEM) | 없음 |
+| `MOBILE_HUB_PUSH` | 확인 대기 푸시 알림(`on`, `off`). 폰에서 알림을 켠 기기에만 Expo 푸시 서비스로 보낸다 | on |
 | `FORGESTEAD_RUN_DIR`, `FORGESTEAD_PEERS` | 플랫폼 찾기(제품과 같은 키) | `~/.forgestead/run`, 켬 |

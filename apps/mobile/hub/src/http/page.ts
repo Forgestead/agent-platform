@@ -35,7 +35,7 @@ const PAGE = `<!doctype html>
   <div id="qr"></div>
 </div>
 <table>
-  <thead><tr><th>기기</th><th>상태</th><th>확인 숫자</th><th>마지막 요청</th><th></th></tr></thead>
+  <thead><tr><th>기기</th><th>상태</th><th>확인 숫자</th><th>마지막 요청</th><th>푸시</th><th></th></tr></thead>
   <tbody id="devices"></tbody>
 </table>
 <p id="error" class="warn" hidden></p>
@@ -65,7 +65,7 @@ async function load() {
   rows.replaceChildren();
   for (const d of hub.devices) {
     const tr = document.createElement('tr');
-    const cells = [d.name + ' (' + d.os + ')', d.status === 'active' ? '승인됨' : '승인 대기', d.verifyCode, time(d.lastSeenAt)];
+    const cells = [d.name + ' (' + d.os + ')', d.status === 'active' ? '승인됨' : '승인 대기', d.verifyCode, time(d.lastSeenAt), d.push ? (hub.pushEnabled ? '켜짐' : '허브에서 끔') : '꺼짐'];
     for (const text of cells) { const td = document.createElement('td'); td.textContent = text; tr.append(td); }
     tr.children[2].className = 'code';
     const actions = document.createElement('td');

@@ -42,6 +42,7 @@ function main(): void {
     access: { ...accessConfig(config.allowedOrigins, config.allowedHosts), port: config.port },
     externalUrl: url,
     externalWarning: warning,
+    pushEnabled: config.push,
   });
   const local = listen(config.port, hub.local);
   log.info(`허브 관리 화면: http://127.0.0.1:${local.port}/ (기기 목록 ${config.dir})`);
@@ -54,7 +55,12 @@ function main(): void {
   } else {
     log.info('밖 리스너가 꺼져 있습니다(MOBILE_HUB_LISTEN 이 비어 있음). 폰은 아직 붙을 수 없습니다.');
   }
+  if (hub.push !== null) {
+    hub.push.start();
+    log.info('확인 대기 푸시 알림: 켬(알림을 켠 기기에 Expo 푸시 서비스로 보낸다, 끄려면 MOBILE_HUB_PUSH=off)');
+  }
   const stop = (): void => {
+    hub.push?.stop();
     void hub.store.flush().finally(() => process.exit(0));
   };
   process.on('SIGINT', stop);
