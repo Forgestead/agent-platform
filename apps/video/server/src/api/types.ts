@@ -33,7 +33,7 @@ export interface SystemStatus {
   readonly queue: QueueView;
   /** 올리기 상한(바이트). 화면이 올리기 전에 크기를 본다. */
   readonly limits: {
-    /** 자료 파일 하나(서버 검사, HTTP 상한과 같은 상수 — 지금은 127MB, 설계 6.4 는 200MB). */
+    /** 자료 파일 하나(서버 검사, HTTP 상한과 같은 상수 — 200MB, 설계 6.4). */
     readonly materialMaxBytes: number;
     /** 설명 파일 하나. */
     readonly briefMaxBytes: number;

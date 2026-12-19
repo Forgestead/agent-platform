@@ -67,15 +67,16 @@ describe('자료 올리기 검사', () => {
     expect(message).toContain('PPTX');
   });
 
-  test('빈 파일과 자료 최대 크기(127MB)를 넘는 파일은 거부한다', () => {
+  test('빈 파일과 자료 최대 크기(200MB)를 넘는 파일은 거부한다', () => {
     expect(rejection(() => checkMaterial('빈.pdf', new Uint8Array()))).toContain('빈 파일');
-    expect(MATERIAL_MAX_BYTES).toBe(127 * 1024 * 1024);
-    expect(rejection(() => checkSize(MATERIAL_MAX_BYTES + 1, MATERIAL_MAX_BYTES))).toContain('127MB');
+    expect(MATERIAL_MAX_BYTES).toBe(200 * 1024 * 1024);
+    expect(rejection(() => checkSize(MATERIAL_MAX_BYTES + 1, MATERIAL_MAX_BYTES))).toContain('200MB');
     expect(() => checkSize(MATERIAL_MAX_BYTES, MATERIAL_MAX_BYTES)).not.toThrow();
   });
 
-  test('자료 최대 크기는 요청 본문 상한(Bun 기본 128MB)에서 multipart 머리 몫을 뺀 값이다', async () => {
-    expect(REQUEST_BODY_MAX_BYTES).toBe(128 * 1024 * 1024);
+  test('요청 본문 상한은 자료 최대 크기에 multipart 머리 몫을 더한 값이다(Bun 기본 128MB 보다 크다)', async () => {
+    expect(REQUEST_BODY_MAX_BYTES).toBe(201 * 1024 * 1024);
+    expect(REQUEST_BODY_MAX_BYTES).toBeGreaterThan(128 * 1024 * 1024);
     expect(MATERIAL_MAX_BYTES + MULTIPART_MARGIN_BYTES).toBe(REQUEST_BODY_MAX_BYTES);
     // 파일 하나를 올린 요청에서 파일 말고 붙는 바이트(경계, 머리, 긴 한글 이름)가 그 몫 안이다
     const size = 1000;
