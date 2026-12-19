@@ -50,7 +50,10 @@ export function errorBody(message: string): ErrorBody {
 }
 
 export interface ErrorResponseOptions {
-  /** 제품의 오류를 상태 코드로 고른다(예: 단계 전이 오류 → 409). 고르지 않으면 undefined. 글은 오류의 `message` 다. */
+  /**
+   * 제품의 오류를 상태 코드로 고른다(예: 단계 전이 오류 → 409). 고르지 않으면 undefined. 글은 오류의 `message` 다.
+   * core 의 분류보다 먼저 본다.
+   */
   readonly classify?: (err: unknown) => number | undefined;
   /** 500 일 때 보일 글(기본 `SERVER_ERROR_TEXT`). */
   readonly serverErrorText?: string;
@@ -58,7 +61,8 @@ export interface ErrorResponseOptions {
 
 /** 오류 → 상태 코드와 응답. 사용자가 고칠 수 있는 오류는 글을 그대로, 그 밖은 고정 글(500)과 로그. */
 export function errorResponse(err: unknown, method: string, path: string, options: ErrorResponseOptions = {}): Response {
-  const status = statusOf(err) ?? options.classify?.(err);
+  // 제품의 분류가 먼저다: 제품 오류가 core 오류를 물려받을 수 있다(video 의 단계 전이 오류는 InputError 를 물려받고 409 다)
+  const status = options.classify?.(err) ?? statusOf(err);
   if (status !== undefined && status < 500 && err instanceof Error) {
     return Response.json(errorBody(err.message), { status });
   }

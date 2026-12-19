@@ -16,7 +16,7 @@ async function shape(res: Response): Promise<[number, unknown]> {
   return [res.status, await res.json()];
 }
 
-class TransitionError extends Error {}
+class TransitionError extends InputError {}
 
 describe('오류 응답', () => {
   test('사용자가 고칠 수 있는 오류는 글을 그대로, 상태는 종류대로', async () => {
@@ -41,7 +41,9 @@ describe('오류 응답', () => {
 
   test('제품 오류는 classify 로 상태를 고르고, 500 글도 바꿀 수 있다', async () => {
     const options = { classify: (e: unknown) => (e instanceof TransitionError ? 409 : undefined), serverErrorText: '서버 로그를 보세요.' };
+    // core 오류(InputError, 400)를 물려받은 제품 오류도 제품의 분류가 먼저다
     expect(await shape(errorResponse(new TransitionError('승인 전'), 'POST', '/', options))).toEqual([409, errorBody('승인 전')]);
+    expect(await shape(errorResponse(new InputError('빈 이름'), 'POST', '/', options))).toEqual([400, errorBody('빈 이름')]);
     expect(await shape(errorResponse(new Error('x'), 'POST', '/', options))).toEqual([500, errorBody('서버 로그를 보세요.')]);
     // 500 이상을 고르면 글을 숨긴다
     expect(await shape(errorResponse(new TransitionError('비밀'), 'GET', '/', { classify: () => 503 }))).toEqual([500, errorBody(SERVER_ERROR_TEXT)]);
