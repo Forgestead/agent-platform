@@ -30,6 +30,10 @@ jobs:
         run: bun install --frozen-lockfile
       - name: 타입 검사
         run: bun run typecheck
+      - name: 포맷, 린트
+        # 줄 끝(LF)이 체크아웃 설정에 따라 달라지지 않게 Linux 에서만 본다
+        if: matrix.os == 'ubuntu-latest'
+        run: bun run lint
       - name: 단위 테스트
         # 스크립트가 --no-env-file 을 붙인다
         run: bun run test

@@ -1,6 +1,7 @@
-import { expect, test } from 'bun:test';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
+
+import { expect, test } from 'bun:test';
 
 import { cleanEnv, isSecretKey, registerSecretKeys, SECRET_KEYS, secretKeys } from '../src/platform/child-env.ts';
 

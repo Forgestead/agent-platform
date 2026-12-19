@@ -1,10 +1,22 @@
-import { afterAll, describe, expect, test } from 'bun:test';
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { afterAll, describe, expect, test } from 'bun:test';
+
 import { cleanEnv } from '../src/platform/child-env.ts';
-import { RENAME_RETRIES, peerUrl, pidAlive, readAnnouncement, runDirUsable, writeFileAtomic } from '../src/platform/peer-file.ts';
+import { peerUrl, pidAlive, readAnnouncement, RENAME_RETRIES, runDirUsable, writeFileAtomic } from '../src/platform/peer-file.ts';
 
 // 실제 `~/.forgestead` 는 건드리지 않는다. 시험마다 임시 폴더 아래의 새 폴더를 쓴다.
 const root = mkdtempSync(join(tmpdir(), 'agent-core-peer-file-'));
@@ -89,7 +101,11 @@ describe('알림 파일 읽기', () => {
   });
 
   test('온전한 파일은 읽는다(포트는 주소에서 꺼낸다)', () => {
-    expect(readAnnouncement('research', planted(JSON.stringify({ ...good, proof: 'hmac-sha256' })))).toEqual({ ...good, port: 18780, proof: true });
+    expect(readAnnouncement('research', planted(JSON.stringify({ ...good, proof: 'hmac-sha256' })))).toEqual({
+      ...good,
+      port: 18780,
+      proof: true,
+    });
   });
 
   test('증명 표시: proof 칸이 있으면 값과 무관하게 true, 없으면 false(0.1.2 가 쓴 파일)', () => {
@@ -139,7 +155,10 @@ describe('알림 파일 읽기', () => {
 
   test('꼴이 맞지 않는 이름, 버전, 시각, 토큰은 내보내지 않는다(심은 글이 화면에 나가지 않게)', () => {
     const bad = '<img src=x onerror=alert(1)>';
-    const read = readAnnouncement('research', planted(JSON.stringify({ ...good, name: bad, version: 'v'.repeat(200), startedAt: bad, token: bad })));
+    const read = readAnnouncement(
+      'research',
+      planted(JSON.stringify({ ...good, name: bad, version: 'v'.repeat(200), startedAt: bad, token: bad })),
+    );
     expect(read).toEqual({ ...good, port: 18780, name: 'Research Agent', version: null, startedAt: null, token: null, proof: false });
     const other = readAnnouncement('research', planted(JSON.stringify({ ...good, startedAt: '2026-12-13 00:00', token: 'ABCDEF' })));
     expect(other).toMatchObject({ startedAt: null, token: null });

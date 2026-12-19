@@ -1,15 +1,15 @@
-import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { afterAll, describe, expect, test } from 'bun:test';
 import { Hono } from 'hono';
 
 import { PLATFORM_SELF_PATH, type PlatformId, type PlatformStatus } from '../src/api/peers.ts';
-import { type Listener, listen } from '../src/http/listen.ts';
+import { listen, type Listener } from '../src/http/listen.ts';
 import { peerRoutes } from '../src/http/peer-routes.ts';
 import { proofOf } from '../src/platform/peer-proof.ts';
-import { type PeerGet, type PeerOptions, type PlatformSelf, announcePlatform, listPlatforms } from '../src/platform/peers.ts';
+import { announcePlatform, listPlatforms, type PeerGet, type PeerOptions, type PlatformSelf } from '../src/platform/peers.ts';
 import { nonceOf } from './support/fake-peer.ts';
 
 // 실제 `~/.forgestead` 는 건드리지 않는다. 시험마다 임시 폴더 아래의 새 폴더를 쓴다.
@@ -40,7 +40,11 @@ function plant(opts: PeerOptions, id: PlatformId, port: number | string, extra: 
  * 부른 주소를 적어 두는 가짜 확인 호출. 답은 `Response` 로 적는다(받는 `url` 에는 질의가 붙어 있다).
  * `calls` 에는 질의를 뺀 주소를, `paths` 에는 질의까지 든 경로를 적는다.
  */
-function recording(answer: (url: string) => Response | Promise<Response>): { readonly get: PeerGet; readonly calls: string[]; readonly paths: string[] } {
+function recording(answer: (url: string) => Response | Promise<Response>): {
+  readonly get: PeerGet;
+  readonly calls: string[];
+  readonly paths: string[];
+} {
   const calls: string[] = [];
   const paths: string[] = [];
   return {
@@ -74,7 +78,16 @@ describe('떠 있는 플랫폼 찾기', () => {
     const fake = recording(() => Response.json({ id: 'research', version: '9' }));
     const list = await listPlatforms(DEV, options({ get: fake.get }));
     expect(list).toEqual([
-      { id: 'dev', name: 'Dev Agent', label: '개발', current: true, running: true, url: 'http://127.0.0.1:18777/', port: 18777, version: '3.8.0' },
+      {
+        id: 'dev',
+        name: 'Dev Agent',
+        label: '개발',
+        current: true,
+        running: true,
+        url: 'http://127.0.0.1:18777/',
+        port: 18777,
+        version: '3.8.0',
+      },
       { id: 'research', name: 'Research Agent', label: '연구', ...DOWN },
       { id: 'video', name: 'Video Agent', label: '영상', ...DOWN },
     ]);
@@ -129,7 +142,9 @@ describe('떠 있는 플랫폼 찾기', () => {
   });
 
   test('확인 호출은 알림 파일의 포트로 /api/platforms/self 를 부른다. 버전은 응답의 것을 쓴다', async () => {
-    const fake = recording((url) => Response.json({ id: url.includes(':18780/') ? 'research' : 'video', name: '<b>가짜</b>', version: '1.2.3' }));
+    const fake = recording((url) =>
+      Response.json({ id: url.includes(':18780/') ? 'research' : 'video', name: '<b>가짜</b>', version: '1.2.3' }),
+    );
     const opts = options({ get: fake.get });
     plant(opts, 'research', 18780);
     plant(opts, 'video', 18790);
@@ -155,7 +170,9 @@ describe('떠 있는 플랫폼 찾기', () => {
     const opts = options({
       get: (port) => {
         started.push(port);
-        return new Promise((resolve) => release.push(() => resolve({ status: 200, body: JSON.stringify({ id: port === 18780 ? 'research' : 'video' }) })));
+        return new Promise((resolve) =>
+          release.push(() => resolve({ status: 200, body: JSON.stringify({ id: port === 18780 ? 'research' : 'video' }) })),
+        );
       },
     });
     plant(opts, 'research', 18780);
@@ -323,7 +340,10 @@ describe('확인 실패', () => {
       followed += 1;
       return Response.json({ id: 'research', version: '1' });
     });
-    const redirecting = listen(0, () => new Response(null, { status: 302, headers: { location: `http://127.0.0.1:${target.port}${PLATFORM_SELF_PATH}` } }));
+    const redirecting = listen(
+      0,
+      () => new Response(null, { status: 302, headers: { location: `http://127.0.0.1:${target.port}${PLATFORM_SELF_PATH}` } }),
+    );
     try {
       const opts = options();
       plant(opts, 'research', redirecting.port);
@@ -372,7 +392,9 @@ describe('확인 호출의 증명(pid 를 다시 쓴 프로그램의 행세 막�
   });
 
   test('증명 표시가 있는 알림: 알림의 토큰으로 만든 맞는 증명이 오면 떠 있다', async () => {
-    const fake = recording((url) => Response.json({ id: 'research', version: '0.3.0', proof: proofOf(TOKEN, 'research', 18780, nonceOf(url)!) }));
+    const fake = recording((url) =>
+      Response.json({ id: 'research', version: '0.3.0', proof: proofOf(TOKEN, 'research', 18780, nonceOf(url)!) }),
+    );
     const opts = options({ get: fake.get });
     plantProven(opts);
     expect((await listPlatforms(DEV, opts))[1]).toMatchObject({ running: true, port: 18780, version: '0.3.0' });

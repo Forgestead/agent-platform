@@ -56,7 +56,10 @@ describe('샌드박스를 쓸 수 없다는 판정', () => {
     const fake = fakeClaude(async function* (call) {
       const child = call.spawn();
       yield init();
-      yield errorResult('error_during_execution', ['Sandbox is required but not available'], { num_turns: 0, startup_failure_reason: 'sandbox_required_unavailable' });
+      yield errorResult('error_during_execution', ['Sandbox is required but not available'], {
+        num_turns: 0,
+        startup_failure_reason: 'sandbox_required_unavailable',
+      });
       child.exit(1);
       throw new Error('Claude Code returned an error result');
     });
@@ -69,7 +72,10 @@ describe('이어 쓸 세션이 없다는 판정', () => {
   test('시작 실패 이유 resume_target_not_found 도 부르는 쪽이 알아보는 글(isSessionMissing)로 던진다', async () => {
     const fake = fakeClaude(async function* (call) {
       const child = call.spawn();
-      yield errorResult('error_during_execution', ['Could not resume: target session is gone'], { num_turns: 0, startup_failure_reason: 'resume_target_not_found' });
+      yield errorResult('error_during_execution', ['Could not resume: target session is gone'], {
+        num_turns: 0,
+        startup_failure_reason: 'resume_target_not_found',
+      });
       child.exit(1);
       throw new Error('Claude Code returned an error result');
     });
@@ -99,7 +105,9 @@ describe('도구 상세(실행기는 켠다)', () => {
   test('TOOL detail 에 도구 id·이름·전체 입력 JSON(Bash 는 전체 명령), TOOL·TOOL_RESULT 의 meta 에 같은 도구 id', async () => {
     const long = `python train.py ${'--flag value '.repeat(40)}`.trim();
     const events: [string, string, string | null, ActivityMeta | undefined][] = [];
-    const fake = fakeClaude(ok(toolUse('toolu_9', 'Bash', { command: long, timeout: 600_000 }), toolResult('toolu_9', 'epoch 1\nloss 0.1')));
+    const fake = fakeClaude(
+      ok(toolUse('toolu_9', 'Bash', { command: long, timeout: 600_000 }), toolResult('toolu_9', 'epoch 1\nloss 0.1')),
+    );
     await runClaude(request({ onActivity: (kind, message, detail, meta) => events.push([kind, message, detail, meta]) }), fake.deps);
     const [tool, done] = events;
     expect(tool![0]).toBe('TOOL');
@@ -112,7 +120,9 @@ describe('도구 상세(실행기는 켠다)', () => {
   test('도구 상세가 너무 길면 입력의 긴 글을 앞뒤만 남겨 줄인다(상한 안의 온전한 JSON — 여러 꼴은 tool-detail.test.ts)', async () => {
     const huge = `${'a'.repeat(15_000)}${'z'.repeat(15_000)}`;
     const events: (string | null)[] = [];
-    const fake = fakeClaude(ok(toolUse('toolu_w', 'Write', { file_path: '/work/research/p1/a.txt', content: huge }), toolResult('toolu_w', 'ok')));
+    const fake = fakeClaude(
+      ok(toolUse('toolu_w', 'Write', { file_path: '/work/research/p1/a.txt', content: huge }), toolResult('toolu_w', 'ok')),
+    );
     await runClaude(request({ onActivity: (kind, _m, detail) => kind === 'TOOL' && events.push(detail) }), fake.deps);
     const parsed = JSON.parse(events[0]!) as { truncated: boolean; input: { file_path: string; content: string } };
     expect(events[0]!.length).toBeLessThanOrEqual(18_000);

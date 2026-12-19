@@ -1,6 +1,7 @@
-import { describe, expect, test } from 'bun:test';
-import { type Server, type Socket, createServer } from 'node:net';
+import { createServer, type Server, type Socket } from 'node:net';
 import { join } from 'node:path';
+
+import { describe, expect, test } from 'bun:test';
 
 import { listen } from '../src/http/listen.ts';
 import { cleanEnv } from '../src/platform/child-env.ts';
@@ -73,7 +74,13 @@ describe('이 PC 의 포트에 GET', () => {
       expect(res.status).toBe(200);
       expect(JSON.parse(res.body)).toEqual({ id: 'research', 이름: '연구' });
       expect(seen).toEqual([
-        { method: 'GET', path: '/api/platforms/self?x=1', host: `127.0.0.1:${server.port}`, accept: 'application/json', connection: 'close' },
+        {
+          method: 'GET',
+          path: '/api/platforms/self?x=1',
+          host: `127.0.0.1:${server.port}`,
+          accept: 'application/json',
+          connection: 'close',
+        },
       ]);
     } finally {
       await server.server.stop(true);
@@ -112,15 +119,18 @@ describe('이 PC 의 포트에 GET', () => {
     const target = listen(0, () => new Response('바로 답함'));
     try {
       const address = `http://127.0.0.1:${proxy.port}`;
-      const child = Bun.spawn([process.execPath, '--no-env-file', join(import.meta.dir, 'support', 'loopback-proxy-child.ts'), String(target.port)], {
-        env: {
-          ...cleanEnv(process.env, ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY']),
-          HTTP_PROXY: address,
-          http_proxy: address,
+      const child = Bun.spawn(
+        [process.execPath, '--no-env-file', join(import.meta.dir, 'support', 'loopback-proxy-child.ts'), String(target.port)],
+        {
+          env: {
+            ...cleanEnv(process.env, ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY']),
+            HTTP_PROXY: address,
+            http_proxy: address,
+          },
+          stdout: 'pipe',
+          stderr: 'inherit',
         },
-        stdout: 'pipe',
-        stderr: 'inherit',
-      });
+      );
       const out = await new Response(child.stdout).text();
       expect(await child.exited).toBe(0);
       // fetch 쪽이 깨지면(Bun 이 127.0.0.1 을 바로 보내게 되면) 소켓을 직접 여는 이유가 없어진 것이다

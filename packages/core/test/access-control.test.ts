@@ -46,13 +46,7 @@ describe('Origin 확인', () => {
   });
 
   test('문자열 null, 포트가 다른 루프백, 비슷하게 생긴 Origin 은 거부', () => {
-    const lookalikes = [
-      'null',
-      'http://127.0.0.1:9999',
-      'http://localhost',
-      `${SERVE}/`,
-      'https://host.example.ts.net:8443.evil.com',
-    ];
+    const lookalikes = ['null', 'http://127.0.0.1:9999', 'http://localhost', `${SERVE}/`, 'https://host.example.ts.net:8443.evil.com'];
     for (const o of lookalikes) {
       expect(checkAccess(req('POST', '/api/skills', o), rules(SERVE))?.status, o).toBe(403);
     }

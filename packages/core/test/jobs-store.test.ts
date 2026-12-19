@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { getTableConfig } from 'drizzle-orm/sqlite-core';
 
-import { JobEvents, type JobEventMessage } from '../src/jobs/events.ts';
+import { type JobEventMessage, JobEvents } from '../src/jobs/events.ts';
 import { job, JOB_STATUSES, jobEvent } from '../src/jobs/schema.ts';
 import { INTERRUPTED_MESSAGE, JobStore, MAX_DETAIL, MAX_MESSAGE } from '../src/jobs/store.ts';
 import { type JobsDatabase, jobsMigrations, openJobsDatabase } from './support/jobs-db.ts';
@@ -51,8 +51,24 @@ describe('작업 저장', () => {
   test('넣으면 줄을 선다(입력은 JSON 으로 그대로 읽힌다)', async () => {
     const { s } = await store();
     const j = s.insert({ scope: 'p1', kind: 'ANALYZE', title: '논문 분석', input: { paperId: 7, tags: ['a'] } });
-    expect(j).toMatchObject({ id: 1, scope: 'p1', kind: 'ANALYZE', title: '논문 분석', status: 'QUEUED', input: { paperId: 7, tags: ['a'] } });
-    expect(j).toMatchObject({ result: null, error: null, sessionId: null, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreateTokens: 0, costUsd: null });
+    expect(j).toMatchObject({
+      id: 1,
+      scope: 'p1',
+      kind: 'ANALYZE',
+      title: '논문 분석',
+      status: 'QUEUED',
+      input: { paperId: 7, tags: ['a'] },
+    });
+    expect(j).toMatchObject({
+      result: null,
+      error: null,
+      sessionId: null,
+      inputTokens: 0,
+      outputTokens: 0,
+      cacheReadTokens: 0,
+      cacheCreateTokens: 0,
+      costUsd: null,
+    });
     expect(j.createdAt).toEqual(new Date(1_000));
     expect(j.startedAt).toBeNull();
     expect(s.find(1)).toEqual(j);
@@ -85,7 +101,14 @@ describe('작업 저장', () => {
     expect(s.find(1)).toMatchObject({ sessionId: 's1', inputTokens: 1, costUsd: null });
     s.noteRun(1, { sessionId: 's2', usage: { ...usage, costUsd: 0.5 } });
     s.noteRun(1, { sessionId: 's2', usage: { ...usage, costUsd: 0.25 } });
-    expect(s.find(1)).toMatchObject({ sessionId: 's2', inputTokens: 3, outputTokens: 6, cacheReadTokens: 9, cacheCreateTokens: 12, costUsd: 0.75 });
+    expect(s.find(1)).toMatchObject({
+      sessionId: 's2',
+      inputTokens: 3,
+      outputTokens: 6,
+      cacheReadTokens: 9,
+      cacheCreateTokens: 12,
+      costUsd: 0.75,
+    });
   });
 
   test('목록: 새것부터, 묶음·종류·상태로 거르고 개수를 자른다', async () => {

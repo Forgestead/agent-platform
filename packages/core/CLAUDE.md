@@ -14,12 +14,14 @@ bun install --frozen-lockfile
 bun test                     # 전체. 오래 걸리는 시험까지는 SLOW_TESTS=1 bun test
 bun test test/runner.test.ts # 파일 하나
 bun run typecheck
+bun run lint                 # ESLint, Prettier 검사. 고치기는 bun run format
 bun run smoke                # 실제 Claude Code(haiku). 토큰을 쓴다
 ```
 
 - `bun test` 는 `package.json` 의 스크립트로 돌린다. 스크립트가 `--no-env-file` 을 붙인다.
 - `bun run smoke` 는 SDK 나 Claude Code 를 올렸을 때, 실행기의 옵션을 바꿨을 때 한 번 돌린다. CI 에는 없다.
-- CI 는 Ubuntu, macOS, Windows 에서 `bun test`(`SLOW_TESTS=1`)와 `bun run typecheck` 를 돌린다.
+- CI 는 Ubuntu, macOS, Windows 에서 `bun test`(`SLOW_TESTS=1`)와 `bun run typecheck` 를, Ubuntu 에서 `bun run lint` 를 돌린다.
+- 포맷, 린트 설정은 `src/lint/` 한 곳이고 네 저장소(core, dev, research, video)가 함께 쓴다. 규칙을 바꾸면 판을 올린다.
 
 ## 경로
 

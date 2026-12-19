@@ -28,7 +28,11 @@ describe('앱 안 MCP 서버 부르기', () => {
     const servers = { notes: notesServer(notes, 5) };
     const results = await Promise.all(['a', 'b', 'c'].map((text) => callSdkTool(servers, 'mcp__notes__add', { text })));
     expect(notes).toEqual(['a', 'b', 'c']);
-    expect(results.map((r) => r.content)).toEqual([[{ type: 'text', text: '1번째' }], [{ type: 'text', text: '2번째' }], [{ type: 'text', text: '3번째' }]]);
+    expect(results.map((r) => r.content)).toEqual([
+      [{ type: 'text', text: '1번째' }],
+      [{ type: 'text', text: '2번째' }],
+      [{ type: 'text', text: '3번째' }],
+    ]);
     // 끝난 뒤에도 다시 부를 수 있다
     expect((await callSdkTool(servers, 'mcp__notes__add', { text: 'd' })).isError).not.toBe(true);
   });
@@ -93,7 +97,12 @@ describe('가짜 실행기', () => {
       return { text: '완료', usage: { input: 5 } };
     });
     const r = await runner.run(
-      request({ prompt: '메모', mcpServers: { notes: notesServer(notes) }, allowedTools: ['mcp__notes__add'], onActivity: (_k, m) => events.push(m) }),
+      request({
+        prompt: '메모',
+        mcpServers: { notes: notesServer(notes) },
+        allowedTools: ['mcp__notes__add'],
+        onActivity: (_k, m) => events.push(m),
+      }),
     );
     expect(notes).toEqual(['메모']);
     expect(r).toEqual({
@@ -131,8 +140,17 @@ describe('가짜 실행기', () => {
       await tools.call('mcp__notes__add', { text: '메모' });
       return {};
     });
-    await runner.run(request({ mcpServers: { notes: notesServer([]) }, allowedTools: ['mcp__notes__add'], onActivity: (...args) => events.push(args) }));
-    expect(events).toEqual([['TOOL', 'mcp__notes__add {"text":"메모"}', '{"toolUseId":"tool-1","name":"mcp__notes__add","input":{"text":"메모"}}', { toolUseId: 'tool-1' }]]);
+    await runner.run(
+      request({ mcpServers: { notes: notesServer([]) }, allowedTools: ['mcp__notes__add'], onActivity: (...args) => events.push(args) }),
+    );
+    expect(events).toEqual([
+      [
+        'TOOL',
+        'mcp__notes__add {"text":"메모"}',
+        '{"toolUseId":"tool-1","name":"mcp__notes__add","input":{"text":"메모"}}',
+        { toolUseId: 'tool-1' },
+      ],
+    ]);
   });
 
   test('도구 활동과 거부는 실행기(가짜 SDK 를 넣은 runClaude)와 같다: 성공, 입력 오류, 처리기 오류, 허용 밖, 기본 금지', async () => {
@@ -149,7 +167,10 @@ describe('가짜 실행기', () => {
 
     const viaRunner: unknown[][] = [];
     const fake = fakeClaude(callsTools(uses));
-    await runClaude(request({ mcpServers: { notes: failingNotesServer() }, allowedTools, onActivity: (...a) => viaRunner.push(a) }), fake.deps);
+    await runClaude(
+      request({ mcpServers: { notes: failingNotesServer() }, allowedTools, onActivity: (...a) => viaRunner.push(a) }),
+      fake.deps,
+    );
 
     const viaFake: unknown[][] = [];
     let outcomes: readonly unknown[] = [];
@@ -185,9 +206,16 @@ describe('가짜 실행기', () => {
       await Promise.all([tools.call('mcp__notes__fail', {}), tools.call('mcp__notes__add', { text: 'x' })]);
     });
     await runner.run(
-      request({ mcpServers: { notes: failingNotesServer() }, allowedTools: ['mcp__notes__fail', 'mcp__notes__add'], onActivity: (...a) => events.push(a) }),
+      request({
+        mcpServers: { notes: failingNotesServer() },
+        allowedTools: ['mcp__notes__fail', 'mcp__notes__add'],
+        onActivity: (...a) => events.push(a),
+      }),
     );
-    expect(events.filter(([kind]) => kind === 'TOOL').map(([, , , meta]) => meta)).toEqual([{ toolUseId: 'tool-1' }, { toolUseId: 'tool-2' }]);
+    expect(events.filter(([kind]) => kind === 'TOOL').map(([, , , meta]) => meta)).toEqual([
+      { toolUseId: 'tool-1' },
+      { toolUseId: 'tool-2' },
+    ]);
     const results = events.filter(([kind]) => kind === 'TOOL_RESULT');
     expect(results).toHaveLength(1);
     expect(results[0]![1]).toStartWith('⚠ mcp__notes__fail 오류: 첫 줄 | 둘째 줄');
@@ -209,11 +237,17 @@ describe('가짜 SDK 의 도구 id', () => {
       child.exit(0);
     });
     await runClaude(
-      request({ mcpServers: { notes: failingNotesServer() }, allowedTools: ['mcp__notes__fail', 'mcp__notes__add'], onActivity: (...a) => events.push(a) }),
+      request({
+        mcpServers: { notes: failingNotesServer() },
+        allowedTools: ['mcp__notes__fail', 'mcp__notes__add'],
+        onActivity: (...a) => events.push(a),
+      }),
       fake.deps,
     );
     expect(fake.calls[0]!.tools.map((t) => t.id)).toEqual(['tool-1', 'tool-2']);
-    expect(events.filter(([kind]) => kind === 'TOOL_RESULT').map(([, message]) => (message as string).split(':')[0])).toEqual(['⚠ mcp__notes__fail 오류']);
+    expect(events.filter(([kind]) => kind === 'TOOL_RESULT').map(([, message]) => (message as string).split(':')[0])).toEqual([
+      '⚠ mcp__notes__fail 오류',
+    ]);
   });
 });
 

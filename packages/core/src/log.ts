@@ -210,7 +210,9 @@ function messageOf(e: unknown): string {
 /** 파일 로그를 끄고 그 사실을 표준 출력에만 한 번 알린다(파일에 쓰려다 실패했으니 파일에는 쓰지 않는다). */
 function disable(path: string, e: unknown): void {
   file = null;
-  console.log(`${new Date().toISOString()} WARN 로그 파일(${path})에 쓰지 못해 파일 로그를 끕니다: ${messageOf(e)} — 표준 출력에는 계속 남깁니다.`);
+  console.log(
+    `${new Date().toISOString()} WARN 로그 파일(${path})에 쓰지 못해 파일 로그를 끕니다: ${messageOf(e)} — 표준 출력에는 계속 남깁니다.`,
+  );
 }
 
 export const log = {

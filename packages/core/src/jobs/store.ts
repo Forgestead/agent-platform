@@ -47,7 +47,14 @@ export class JobStore {
   insert(newJob: NewJob): Job {
     return this.#db
       .insert(job)
-      .values({ scope: newJob.scope, kind: newJob.kind, title: newJob.title, status: 'QUEUED', input: newJob.input ?? null, createdAt: this.#date() })
+      .values({
+        scope: newJob.scope,
+        kind: newJob.kind,
+        title: newJob.title,
+        status: 'QUEUED',
+        input: newJob.input ?? null,
+        createdAt: this.#date(),
+      })
       .returning()
       .get();
   }
@@ -87,7 +94,13 @@ export class JobStore {
 
   /** 줄 선 작업 수. */
   queuedCount(): number {
-    return this.#db.select({ n: sql<number>`count(*)` }).from(job).where(eq(job.status, 'QUEUED')).get()?.n ?? 0;
+    return (
+      this.#db
+        .select({ n: sql<number>`count(*)` })
+        .from(job)
+        .where(eq(job.status, 'QUEUED'))
+        .get()?.n ?? 0
+    );
   }
 
   /** QUEUED → RUNNING. */
@@ -102,7 +115,11 @@ export class JobStore {
   }
 
   /** 끝나지 않은(QUEUED·RUNNING) 작업을 닫는다. */
-  finish(id: number, status: Exclude<JobStatus, 'QUEUED' | 'RUNNING'>, outcome: { readonly result?: unknown; readonly error?: string | null } = {}): boolean {
+  finish(
+    id: number,
+    status: Exclude<JobStatus, 'QUEUED' | 'RUNNING'>,
+    outcome: { readonly result?: unknown; readonly error?: string | null } = {},
+  ): boolean {
     const changed = this.#db
       .update(job)
       .set({ status, result: outcome.result ?? null, error: outcome.error ?? null, finishedAt: this.#date() })

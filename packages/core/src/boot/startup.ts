@@ -1,4 +1,4 @@
-import { type Handler, listen, type ListenOptions, type Listener, PortInUseError } from '../http/listen.ts';
+import { type Handler, listen, type Listener, type ListenOptions, PortInUseError } from '../http/listen.ts';
 import { log } from '../log.ts';
 
 /**

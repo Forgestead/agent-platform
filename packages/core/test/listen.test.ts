@@ -1,9 +1,10 @@
-import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
-import { PortInUseError, listen } from '../src/http/listen.ts';
-import { sseResponse, type SseChannel } from '../src/http/sse.ts';
+import { describe, expect, test } from 'bun:test';
+
+import { listen, PortInUseError } from '../src/http/listen.ts';
+import { type SseChannel, sseResponse } from '../src/http/sse.ts';
 
 const QUIET_MS = 17_000;
 

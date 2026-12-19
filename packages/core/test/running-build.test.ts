@@ -1,7 +1,8 @@
-import { afterAll, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+import { afterAll, expect, test } from 'bun:test';
 
 import { realPath, sameFile } from '../src/platform/real-path.ts';
 import { coreSourceDir, fileId, isCompiled, newestMtime, SOURCE_EXTENSIONS, thisProgram } from '../src/platform/running-build.ts';

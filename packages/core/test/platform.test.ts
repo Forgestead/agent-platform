@@ -1,7 +1,8 @@
-import { describe, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+import { describe, expect, test } from 'bun:test';
 
 import { cleanEnv } from '../src/platform/child-env.ts';
 import { CallStats } from '../src/platform/port-health.ts';
@@ -49,7 +50,9 @@ describe('연동 상태 기록', () => {
 
 describe('프로세스 트리', () => {
   test('자손을 가까운 것부터 찾는다', () => {
-    const table = parseProcessTable('  PID  PPID\n    1     0\n  100     1\n  200   100\n  201   100\n  300   200\n  400     1\n\n잘못된 줄\n');
+    const table = parseProcessTable(
+      '  PID  PPID\n    1     0\n  100     1\n  200   100\n  201   100\n  300   200\n  400     1\n\n잘못된 줄\n',
+    );
     expect(table).toHaveLength(6);
     expect(descendantsOf(100, table)).toEqual([200, 201, 300]);
     expect(descendantsOf(300, table)).toEqual([]);
@@ -57,7 +60,12 @@ describe('프로세스 트리', () => {
   });
 
   test('부모 번호가 서로를 가리켜도 멈춘다', () => {
-    expect(descendantsOf(1, [{ pid: 2, ppid: 1 }, { pid: 1, ppid: 2 }])).toEqual([2]);
+    expect(
+      descendantsOf(1, [
+        { pid: 2, ppid: 1 },
+        { pid: 1, ppid: 2 },
+      ]),
+    ).toEqual([2]);
   });
 
   test('부모보다 먼저 만들어진 프로세스는 자손이 아니다(Windows 의 pid 재사용)', () => {
@@ -71,11 +79,19 @@ describe('프로세스 트리', () => {
     ];
     expect(descendantsOf(4321, table)).toEqual([600, 601]);
     // 만들어진 시각을 모르는 목록(유닉스)은 부모 번호만 본다
-    expect(descendantsOf(4321, table.map(({ pid, ppid }) => ({ pid, ppid })))).toEqual([500, 600, 501, 601]);
+    expect(
+      descendantsOf(
+        4321,
+        table.map(({ pid, ppid }) => ({ pid, ppid })),
+      ),
+    ).toEqual([500, 600, 501, 601]);
   });
 
   test('만들어진 시각이 붙은 목록을 읽는다(0 은 모름)', () => {
-    expect(parseProcessTable('4 0 0\r\n100 4 1764800000000\r\n')).toEqual([{ pid: 4, ppid: 0 }, { pid: 100, ppid: 4, startedAt: 1_764_800_000_000 }]);
+    expect(parseProcessTable('4 0 0\r\n100 4 1764800000000\r\n')).toEqual([
+      { pid: 4, ppid: 0 },
+      { pid: 100, ppid: 4, startedAt: 1_764_800_000_000 },
+    ]);
   });
 
   test('끝난 세션이 남긴 자손: 세션을 띄운 뒤에 만들어진 것만 고른다', () => {

@@ -1,6 +1,7 @@
-import { Database, type Statement } from 'bun:sqlite';
-import { drizzle, type BunSQLiteDatabase } from 'drizzle-orm/bun-sqlite';
 import { join } from 'node:path';
+
+import { Database, type Statement } from 'bun:sqlite';
+import { type BunSQLiteDatabase, drizzle } from 'drizzle-orm/bun-sqlite';
 
 import { log } from '../log.ts';
 import { migrate, type MigrateResult, type Migration } from './migrate.ts';

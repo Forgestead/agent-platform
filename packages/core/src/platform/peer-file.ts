@@ -10,7 +10,7 @@ import { randomBytes } from 'node:crypto';
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { PLATFORMS, type KnownPlatform, type PlatformId } from '../api/peers.ts';
+import { type KnownPlatform, type PlatformId, PLATFORMS } from '../api/peers.ts';
 import { log } from '../log.ts';
 import { sleep } from './sleep.ts';
 

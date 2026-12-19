@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { type AskGate, runClaude, runClaudeOnce, unanswered } from '../src/claude/runner.ts';
 import { AgentError } from '../src/claude/types.ts';
-import { FAST_TIMING, fakeClaude, ok } from '../src/testing/fake-claude.ts';
+import { fakeClaude, FAST_TIMING, ok } from '../src/testing/fake-claude.ts';
 import { CLI_VERSION, errorResult, init, rate, result, SESSION, text, toolUse, wait } from '../src/testing/messages.ts';
 import { request } from './support/runner-request.ts';
 
@@ -185,9 +185,18 @@ describe('확인 후 실행(ask)', () => {
     expect(await canUse('Grep', { pattern: 'x' }, ctx)).toEqual({ behavior: 'allow', updatedInput: { pattern: 'x' } });
     expect(calls).toBe(0);
     expect(await canUse('Bash', { command: 'ls' }, ctx)).toEqual({ behavior: 'allow', updatedInput: { command: 'ls' } });
-    expect(await canUse('Bash', { command: 'rm a' }, ctx)).toEqual({ behavior: 'deny', message: '사용자가 허용하지 않았습니다: 지우지 마세요' });
-    expect(await canUse('Bash', { command: 'rm b' }, ctx)).toEqual({ behavior: 'deny', message: '사용자가 이 작업을 허용하지 않았습니다.' });
-    expect(await canUse('Bash', { command: 'rm c' }, ctx)).toEqual({ behavior: 'deny', message: '확인을 받지 못해 실행하지 않았습니다: 창이 닫혔다' });
+    expect(await canUse('Bash', { command: 'rm a' }, ctx)).toEqual({
+      behavior: 'deny',
+      message: '사용자가 허용하지 않았습니다: 지우지 마세요',
+    });
+    expect(await canUse('Bash', { command: 'rm b' }, ctx)).toEqual({
+      behavior: 'deny',
+      message: '사용자가 이 작업을 허용하지 않았습니다.',
+    });
+    expect(await canUse('Bash', { command: 'rm c' }, ctx)).toEqual({
+      behavior: 'deny',
+      message: '확인을 받지 못해 실행하지 않았습니다: 창이 닫혔다',
+    });
   });
 
   test('답을 기다리는 동안은 무응답 상한을 세지 않는다', async () => {

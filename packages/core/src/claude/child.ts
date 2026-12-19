@@ -1,5 +1,6 @@
-import type { SpawnedProcess, SpawnOptions } from '@anthropic-ai/claude-agent-sdk';
 import { spawn as nodeSpawn } from 'node:child_process';
+
+import type { SpawnedProcess, SpawnOptions } from '@anthropic-ai/claude-agent-sdk';
 
 import { abbreviate } from './stream.ts';
 import { AgentError, type AgentErrorOptions } from './types.ts';
@@ -66,14 +67,21 @@ export function defaultSpawn(options: SpawnOptions): ReturnType<SpawnFn> {
 /**
  * 결과 없이 끝난 실행의 오류. 글의 틀(`claude(agent) 실패 (exit=N): <stderr> / 마지막 출력: …`)은 부르는 쪽이 본다.
  */
-export function failure(child: ChildState, streamError: unknown, lastMessage: string, resultErrors = '', options: AgentErrorOptions = {}): AgentError {
+export function failure(
+  child: ChildState,
+  streamError: unknown,
+  lastMessage: string,
+  resultErrors = '',
+  options: AgentErrorOptions = {},
+): AgentError {
   const reason = streamError instanceof Error ? streamError.message : streamError == null ? '' : String(streamError);
   if (child.pid === undefined) {
     return new AgentError(`claude(agent) 실행 실패: ${reason || 'Claude Code 를 띄우지 못했습니다.'}`, options);
   }
   const stderr = child.stderr.trim();
   // result 가 알려 준 오류가 먼저다. stderr 가 같은 글을 담고 있으면 한 번만 싣는다
-  const detail = resultErrors === '' ? stderr || reason : stderr === '' || stderr.includes(resultErrors) ? resultErrors : `${resultErrors} / ${stderr}`;
+  const detail =
+    resultErrors === '' ? stderr || reason : stderr === '' || stderr.includes(resultErrors) ? resultErrors : `${resultErrors} / ${stderr}`;
   const last = abbreviate(lastMessage, 400);
   if (child.exitCode === 0) {
     return new AgentError(`claude(agent) result 이벤트 없음: ${abbreviate(detail, 400)} / 마지막 출력: ${last}`, options);

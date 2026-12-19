@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { sseResponse, type SseChannel } from '../src/http/sse.ts';
+import { type SseChannel, sseResponse } from '../src/http/sse.ts';
 
 /** dev `test/issue-event-bus.test.ts` 의 「SSE 응답」 묶음을 옮긴 것. */
 describe('SSE 응답', () => {

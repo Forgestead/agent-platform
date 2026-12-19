@@ -1,16 +1,16 @@
-import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { afterAll, describe, expect, test } from 'bun:test';
 import { Hono } from 'hono';
 
-import { PLATFORM_SELF_PATH, type PlatformStatus, type PlatformsResponse } from '../src/api/peers.ts';
+import { PLATFORM_SELF_PATH, type PlatformsResponse, type PlatformStatus } from '../src/api/peers.ts';
 import { accessConfig, checkAccess } from '../src/http/access-control.ts';
-import { type Handler, type Listener, listen } from '../src/http/listen.ts';
-import { type PeerRoutesDeps, peerRoutes } from '../src/http/peer-routes.ts';
+import { type Handler, listen, type Listener } from '../src/http/listen.ts';
+import { peerRoutes, type PeerRoutesDeps } from '../src/http/peer-routes.ts';
 import { newNonce, proofOf } from '../src/platform/peer-proof.ts';
-import { type PeerGet, type PeerOptions, type PlatformSelf, announcePlatform, readAnnouncement } from '../src/platform/peers.ts';
+import { announcePlatform, type PeerGet, type PeerOptions, type PlatformSelf, readAnnouncement } from '../src/platform/peers.ts';
 import { nonceOf } from './support/fake-peer.ts';
 
 // 실제 `~/.forgestead` 는 건드리지 않는다
@@ -81,7 +81,16 @@ describe('플랫폼 라우트', () => {
       platforms: [
         { id: 'dev', name: 'Dev Agent', label: '개발', ...down },
         { id: 'research', name: 'Research Agent', label: '연구', ...down },
-        { id: 'video', name: 'Video Agent', label: '영상', current: true, running: true, url: 'http://127.0.0.1:18790/', port: 18790, version: '0.2.0' },
+        {
+          id: 'video',
+          name: 'Video Agent',
+          label: '영상',
+          current: true,
+          running: true,
+          url: 'http://127.0.0.1:18790/',
+          port: 18790,
+          version: '0.2.0',
+        },
       ],
       discovery: true,
     });
@@ -172,7 +181,15 @@ describe('자기 소개의 증명', () => {
     try {
       expect(await handle.written).toBe(true);
       const nonce = newNonce();
-      for (const query of ['nonce=', 'nonce=abc', `nonce=${nonce.toUpperCase()}`, `nonce=${nonce}0`, `nonce=${nonce.slice(1)}g`, `nonce=${nonce}&nonce=${newNonce()}`, `nonce=${'x'.repeat(5000)}`]) {
+      for (const query of [
+        'nonce=',
+        'nonce=abc',
+        `nonce=${nonce.toUpperCase()}`,
+        `nonce=${nonce}0`,
+        `nonce=${nonce.slice(1)}g`,
+        `nonce=${nonce}&nonce=${newNonce()}`,
+        `nonce=${'x'.repeat(5000)}`,
+      ]) {
         const res = await app.request(`/api/platforms/self?${query}`);
         expect(res.status, query.slice(0, 40)).toBe(400);
         expect(await res.text()).not.toContain('proof');
@@ -203,11 +220,21 @@ describe('자기 소개의 증명', () => {
     const opts = provingOptions();
     const app = appOf(RESEARCH, opts);
     // 살아 있는 다른 프로세스의 pid 로, 이 인스턴스의 포트를 가리키는 알림을 심는다. 끌 때는 그 pid 로만 끈다
-    const child = Bun.spawn([process.execPath, '--no-env-file', '-e', 'setInterval(() => {}, 1000)'], { cwd: root, stdout: 'ignore', stderr: 'ignore' });
+    const child = Bun.spawn([process.execPath, '--no-env-file', '-e', 'setInterval(() => {}, 1000)'], {
+      cwd: root,
+      stdout: 'ignore',
+      stderr: 'ignore',
+    });
     try {
       writeFileSync(
         join(opts.runDir, 'research.json'),
-        JSON.stringify({ id: 'research', url: 'http://127.0.0.1:18780/', pid: child.pid, token: '0123456789abcdef0123456789abcdef', proof: 'hmac-sha256' }),
+        JSON.stringify({
+          id: 'research',
+          url: 'http://127.0.0.1:18780/',
+          pid: child.pid,
+          token: '0123456789abcdef0123456789abcdef',
+          proof: 'hmac-sha256',
+        }),
         { encoding: 'utf8', mode: 0o600 },
       );
       expect(readAnnouncement('research', opts.runDir)).toMatchObject({ pid: child.pid, port: 18780, proof: true });
@@ -288,7 +315,11 @@ describe('목록을 함께 쓰고 잠깐 두기', () => {
   test('2초 안이어도 알림의 pid 가 죽었으면 두었던 목록을 쓰지 않는다(정리 없이 끝난 제품)', async () => {
     const clock = 1000;
     // 곧 끌 자식 프로세스의 pid 를 알림에 적는다. 끌 때는 그 pid 로만 끈다
-    const child = Bun.spawn([process.execPath, '--no-env-file', '-e', 'setInterval(() => {}, 1000)'], { cwd: root, stdout: 'ignore', stderr: 'ignore' });
+    const child = Bun.spawn([process.execPath, '--no-env-file', '-e', 'setInterval(() => {}, 1000)'], {
+      cwd: root,
+      stdout: 'ignore',
+      stderr: 'ignore',
+    });
     try {
       const { app, calls } = counted({ now: () => clock }, undefined, child.pid);
       expect(await researchOf(app)).toMatchObject({ running: true });
@@ -346,7 +377,16 @@ describe('진짜 서버 둘', () => {
       const devPort = dev.listener.port;
       const researchPort = research.listener.port;
       expect(await platformsOf(devPort)).toEqual([
-        { id: 'dev', name: 'Dev Agent', label: '개발', current: true, running: true, url: `http://127.0.0.1:${devPort}/`, port: devPort, version: '3.8.0' },
+        {
+          id: 'dev',
+          name: 'Dev Agent',
+          label: '개발',
+          current: true,
+          running: true,
+          url: `http://127.0.0.1:${devPort}/`,
+          port: devPort,
+          version: '3.8.0',
+        },
         {
           id: 'research',
           name: 'Research Agent',
@@ -398,7 +438,13 @@ describe('진짜 서버 둘', () => {
       // 연구의 알림이 영상의 포트를 가리킨다(pid 는 살아 있는 것)
       writeFileSync(
         join(opts.runDir, 'research.json'),
-        JSON.stringify({ id: 'research', name: 'Research Agent', version: '0.3.0', url: `http://127.0.0.1:${video.listener.port}/`, pid: process.pid }),
+        JSON.stringify({
+          id: 'research',
+          name: 'Research Agent',
+          version: '0.3.0',
+          url: `http://127.0.0.1:${video.listener.port}/`,
+          pid: process.pid,
+        }),
         'utf8',
       );
       expect((await platformsOf(dev.listener.port)).map((p) => [p.id, p.running])).toEqual([
@@ -484,7 +530,9 @@ describe('진짜 서버 둘', () => {
     const dev = await start('dev', '3.8.0', opts);
     // 0.1.2 의 연구: 자기 소개에 질의를 보지 않고 답하고, 알림에 proof 칸이 없다
     const legacy = listen(0, (req) =>
-      new URL(req.url).pathname === PLATFORM_SELF_PATH ? Response.json({ id: 'research', name: 'Research Agent', version: '0.2.0' }) : new Response(null, { status: 404 }),
+      new URL(req.url).pathname === PLATFORM_SELF_PATH
+        ? Response.json({ id: 'research', name: 'Research Agent', version: '0.2.0' })
+        : new Response(null, { status: 404 }),
     );
     try {
       writeFileSync(

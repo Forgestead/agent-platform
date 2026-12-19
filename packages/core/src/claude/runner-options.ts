@@ -83,7 +83,8 @@ export function buildOptions(request: OptionsRequest, deps: OptionsDeps, target:
     merged.CLAUDE_CODE_STARTUP_FAILURE_RESULTS = '1';
   }
   // 작업 공간·플랫폼 관리(dev)는 사용자의 git·gh 인증을 그대로 쓴다
-  const env = request.blockCredentials === false ? merged : blockCredentials(merged, emptyGhConfigDir(deps.ghConfigPrefix ?? 'agent-core-gh-'));
+  const env =
+    request.blockCredentials === false ? merged : blockCredentials(merged, emptyGhConfigDir(deps.ghConfigPrefix ?? 'agent-core-gh-'));
   const append = (request.appendSystemPrompt ?? '').trim();
   const skills = request.skills ?? null;
   const options: Options = {
@@ -135,7 +136,11 @@ function guardHooks(guard: ToolGuard): Partial<Record<HookEvent, HookCallbackMat
       {
         hooks: [
           async (input) => {
-            const { tool_name: tool, tool_input: args, session_id: sid } = input as { tool_name?: unknown; tool_input?: unknown; session_id?: unknown };
+            const {
+              tool_name: tool,
+              tool_input: args,
+              session_id: sid,
+            } = input as { tool_name?: unknown; tool_input?: unknown; session_id?: unknown };
             if (typeof tool !== 'string') {
               return {};
             }
@@ -168,7 +173,9 @@ export function gateWithAsk(options: Options, gate: AskGate, stream: RunStream):
             if (typeof tool === 'string' && (gate.isFree(tool, args) || internal.has(tool))) {
               return {};
             }
-            return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: '실행 전 확인' } };
+            return {
+              hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: '실행 전 확인' },
+            };
           },
         ],
       },
@@ -185,7 +192,9 @@ export function gateWithAsk(options: Options, gate: AskGate, stream: RunStream):
       if (decision.allow) {
         return { behavior: 'allow', updatedInput: input };
       }
-      const reason = blank(decision.message) ? '사용자가 이 작업을 허용하지 않았습니다.' : `사용자가 허용하지 않았습니다: ${decision.message}`;
+      const reason = blank(decision.message)
+        ? '사용자가 이 작업을 허용하지 않았습니다.'
+        : `사용자가 허용하지 않았습니다: ${decision.message}`;
       return { behavior: 'deny', message: reason };
     } catch (e) {
       // 확인을 받지 못하면 실행하지 않는다

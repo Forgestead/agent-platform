@@ -1,9 +1,10 @@
-import { Database } from 'bun:sqlite';
-import { afterAll, describe, expect, spyOn, test } from 'bun:test';
-import { eq, inArray } from 'drizzle-orm';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+import { Database } from 'bun:sqlite';
+import { afterAll, describe, expect, spyOn, test } from 'bun:test';
+import { eq, inArray } from 'drizzle-orm';
 
 import { DB_BACKUP_FILE, DB_FILE, open, openDatabase, openMemoryDatabase, STATEMENT_CACHE_SIZE } from '../src/db/database.ts';
 import { migrate, type Migration } from '../src/db/migrate.ts';
@@ -71,7 +72,13 @@ describe('닫기', () => {
     d.db.transaction((tx) => {
       tx.insert(note).values({ kind: 'system', title: 'c' }).run();
     });
-    expect(d.db.select().from(note).all().map((n) => n.title)).toEqual(['b', 'c']);
+    expect(
+      d.db
+        .select()
+        .from(note)
+        .all()
+        .map((n) => n.title),
+    ).toEqual(['b', 'c']);
     // 닫기는 엄격하게 닫아 보고(close(true)), 정리되지 않은 문장이 있으면 경고를 찍는다
     const warn = spyOn(log, 'warn');
     try {
@@ -95,7 +102,13 @@ describe('닫기', () => {
       expect(d.db.select().from(note).where(inArray(note.id, ids)).all()).toHaveLength(1);
     }
     // 밀려나 정리된 모양을 다시 써도 된다
-    expect(d.db.select().from(note).where(inArray(note.id, [1])).all()).toHaveLength(1);
+    expect(
+      d.db
+        .select()
+        .from(note)
+        .where(inArray(note.id, [1]))
+        .all(),
+    ).toHaveLength(1);
     const warn = spyOn(log, 'warn');
     try {
       d.close();
@@ -143,7 +156,10 @@ describe('마이그레이션', () => {
       sql: 'ALTER TABLE t ADD COLUMN ok INTEGER;\n--> statement-breakpoint\nALTER TABLE missing ADD COLUMN x INTEGER;',
     };
     expect(() => migrate(sqlite, [V1, broken])).toThrow('0001_broken');
-    const columns = sqlite.query<{ name: string }, []>('PRAGMA table_info(t)').all().map((c) => c.name);
+    const columns = sqlite
+      .query<{ name: string }, []>('PRAGMA table_info(t)')
+      .all()
+      .map((c) => c.name);
     expect(columns).toEqual(['id', 'v']);
     expect(sqlite.query('SELECT tag FROM schema_migration').all()).toEqual([{ tag: '0000_a' }]);
     sqlite.close();
@@ -155,7 +171,12 @@ describe('마이그레이션', () => {
     const broken: Migration = { tag: '0002_broken', sql: 'ALTER TABLE missing ADD COLUMN x INTEGER;' };
     expect(() => migrate(sqlite, [V1, V2, broken])).toThrow('0002_broken');
     expect(sqlite.query('SELECT tag FROM schema_migration').all()).toEqual([{ tag: '0000_a' }]);
-    expect(sqlite.query<{ name: string }, []>('PRAGMA table_info(t)').all().map((c) => c.name)).toEqual(['id', 'v']);
+    expect(
+      sqlite
+        .query<{ name: string }, []>('PRAGMA table_info(t)')
+        .all()
+        .map((c) => c.name),
+    ).toEqual(['id', 'v']);
     sqlite.close();
   });
 
@@ -258,7 +279,12 @@ describe('마이그레이션', () => {
     // 사본은 올리기 전 모습이다: 값은 있고 새 컬럼은 없다
     const old = new Database(backup, { readonly: true });
     expect(old.query<{ v: string }, []>('SELECT v FROM t').get()?.v).toBe('옛 값');
-    expect(old.query<{ name: string }, []>('PRAGMA table_info(t)').all().map((c) => c.name)).toEqual(['id', 'v']);
+    expect(
+      old
+        .query<{ name: string }, []>('PRAGMA table_info(t)')
+        .all()
+        .map((c) => c.name),
+    ).toEqual(['id', 'v']);
     old.close();
   });
 });

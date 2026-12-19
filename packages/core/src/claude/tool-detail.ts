@@ -52,7 +52,14 @@ export function toolInputDetail(id: string, name: string, input: Record<string, 
 }
 
 /** 입력의 `keep` 자보다 긴 글을 줄인 상세. `whole` 칸(입력 바로 아래)은 그대로 둔다. */
-function shrunk(id: string, name: string, input: Record<string, unknown>, keep: number, whole: string | undefined, override?: string): string {
+function shrunk(
+  id: string,
+  name: string,
+  input: Record<string, unknown>,
+  keep: number,
+  whole: string | undefined,
+  override?: string,
+): string {
   const wrapper = { toolUseId: id, name, truncated: true, input };
   return JSON.stringify(wrapper, function (this: unknown, key: string, value: unknown) {
     if (this === input && key === whole) {
