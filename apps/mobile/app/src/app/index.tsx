@@ -17,13 +17,13 @@ export default function Home() {
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
-    const identity = await loadIdentity();
-    if (identity === null) {
-      router.replace('/pair');
-      return;
-    }
-    const client = new HubClient(identity, appDeps);
     try {
+      const identity = await loadIdentity();
+      if (identity === null) {
+        router.replace('/pair');
+        return;
+      }
+      const client = new HubClient(identity, appDeps);
       const { status } = await client.status();
       if (status === 'pending') {
         setState({ kind: 'pending' });
@@ -48,8 +48,11 @@ export default function Home() {
 
   const refresh = async () => {
     setRefreshing(true);
-    await load();
-    setRefreshing(false);
+    try {
+      await load();
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   const forget = () => {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { createPublicKey, randomBytes, verify } from 'node:crypto';
-import { HubClient, HubRequestError, pair } from '../src/lib/hub-client';
+import { HubClient, HubRequestError, pair, wirePath } from '../src/lib/hub-client';
 import { parsePairingQr } from '../src/lib/qr';
 import {
   HEADER_DEVICE,
@@ -105,6 +105,15 @@ describe('허브 클라이언트', () => {
     expect((failed as HubRequestError).message).toBe('개발 플랫폼이 떠 있지 않습니다.');
     expect(seen[1]?.url).toBe('http://100.64.1.2:8801/device/p/dev/api/issues-start?x=1');
     expect(seen[1]?.headers['Content-Type']).toBe('application/json');
+  });
+
+  test('보낼 경로는 허브가 URL 로 읽는 꼴과 같다(한글, 공백 쿼리)', () => {
+    for (const raw of ['/device/p/research/api/search?q=한글 검색', '/device/p/dev/api/x?a="b"&c=<d>', '/device/p/dev/api/x?e=%2F&f=😀']) {
+      const u = new URL(`http://h:1${raw}`);
+      expect(wirePath(raw)).toBe(`${u.pathname}${u.search}`);
+    }
+    expect(() => wirePath('/device/p/dev/api/../x')).toThrow();
+    expect(() => wirePath('/device/p/dev/api/x#y')).toThrow();
   });
 
   test('페어링 요청은 서명 없이 JSON 으로 보낸다', async () => {

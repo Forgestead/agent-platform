@@ -3,8 +3,8 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Button, StyleSheet, Text, TextInput, View } from 'react-native';
 import { appDeps, deviceOs } from '../lib/deps';
-import { HubClient, pair, type Identity } from '../lib/hub-client';
-import { saveIdentity } from '../lib/identity-store';
+import { HubClient, HubRequestError, pair, type Identity } from '../lib/hub-client';
+import { clearIdentity, saveIdentity } from '../lib/identity-store';
 import { parsePairingQr, type PairingTarget } from '../lib/qr';
 import { newDeviceKey, verifyCodeOf } from '../lib/signing';
 
@@ -67,8 +67,16 @@ export default function Pair() {
           router.replace('/');
           return;
         }
-      } catch {
-        // 거부되었거나 대기 시간이 지나면 401 이 온다. 사람이 PC 화면을 보고 다시 등록한다
+      } catch (e) {
+        // 거부되었거나 대기 시간이 지나면 401 이 온다. 저장한 등록을 지우고 QR 읽기로 돌아간다
+        if (e instanceof HubRequestError && e.status === 401 && !stopped) {
+          stopped = true;
+          await clearIdentity().catch(() => undefined);
+          scanned.current = false;
+          setStep({ kind: 'scan', error: 'PC 에서 거부했거나 승인 시간(10분)이 지났습니다. 새 QR 로 다시 등록하세요.' });
+          return;
+        }
+        // 그 밖(네트워크 끊김 등)은 다시 묻는다
       }
       if (!stopped) {
         timer = setTimeout(() => void tick(), POLL_MS);

@@ -77,8 +77,9 @@ export class HubClient {
     return readJson<T>(await this.send(method, pathWithQuery, body));
   }
 
-  /** 서명해 보낸다. 서명한 경로와 보내는 경로가 같도록 경로를 그대로 붙인다. */
-  send(method: string, pathWithQuery: string, body?: unknown): Promise<Response> {
+  /** 서명해 보낸다. 허브가 받는 꼴(퍼센트 인코딩)로 먼저 바꾼 뒤 그 글로 서명하고 보낸다. */
+  send(method: string, rawPathWithQuery: string, body?: unknown): Promise<Response> {
+    const pathWithQuery = wirePath(rawPathWithQuery);
     const bytes = body === undefined ? new Uint8Array() : new TextEncoder().encode(JSON.stringify(body));
     const headers: Record<string, string> = signHeaders(
       this.identity.key,
@@ -96,6 +97,17 @@ export class HubClient {
       ...(body === undefined ? {} : { body: bytes }),
     });
   }
+}
+
+/**
+ * 보낼 그대로의 경로. fetch 가 URL 을 보낼 때 바꾸는 글자(ASCII 밖, 공백, `"<>` 등)를 미리 퍼센트 인코딩해,
+ * 서명한 글과 허브가 받는 경로가 같게 한다. `.`, `..` 조각은 URL 이 정리해 버리므로 받지 않는다.
+ */
+export function wirePath(raw: string): string {
+  if (!raw.startsWith('/') || /(^|\/)\.\.?(\/|\?|#|$)/.test(raw) || raw.includes('#')) {
+    throw new Error(`보낼 수 없는 경로입니다: ${raw}`);
+  }
+  return raw.replace(/[^\x21-\x7e]|["<>`{}]/gu, (ch) => encodeURIComponent(ch));
 }
 
 async function readJson<T>(res: Response): Promise<T> {
