@@ -29,7 +29,9 @@ describe('세션 환경', () => {
   });
 
   test('포트 변수 이름을 줄 수 있고, 포트가 없으면 넣지 않는다', () => {
-    expect(sessionEnv({}, { port: 9000, portEnv: 'RESEARCH_AGENT_PORT', teams: true, timeoutMs: 0 })).toMatchObject({ RESEARCH_AGENT_PORT: '9000' });
+    expect(sessionEnv({}, { port: 9000, portEnv: 'RESEARCH_AGENT_PORT', teams: true, timeoutMs: 0 })).toMatchObject({
+      RESEARCH_AGENT_PORT: '9000',
+    });
     expect(sessionEnv({}, { port: 9000, portEnv: 'RESEARCH_AGENT_PORT', teams: true, timeoutMs: 0 }).DEV_AGENT_PORT).toBeUndefined();
     const none = sessionEnv({}, { teams: true, timeoutMs: 0 });
     expect(Object.keys(none).some((k) => k.endsWith('_PORT'))).toBe(false);

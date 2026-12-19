@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test
 
 import { ClaudeRunError } from '../src/claude/runner.ts';
 import { type ClaudeRunResult, UsageLimitError } from '../src/claude/types.ts';
-import { JobEvents, type JobEventMessage } from '../src/jobs/events.ts';
+import { type JobEventMessage, JobEvents } from '../src/jobs/events.ts';
 import { JobQueue } from '../src/jobs/queue.ts';
 import type { Job, JobStatus } from '../src/jobs/schema.ts';
 import { JobStore } from '../src/jobs/store.ts';
@@ -46,7 +46,11 @@ class FlakyStore extends JobStore {
     return super.find(id);
   }
 
-  override finish(id: number, status: Exclude<JobStatus, 'QUEUED' | 'RUNNING'>, outcome: { readonly result?: unknown; readonly error?: string | null } = {}): boolean {
+  override finish(
+    id: number,
+    status: Exclude<JobStatus, 'QUEUED' | 'RUNNING'>,
+    outcome: { readonly result?: unknown; readonly error?: string | null } = {},
+  ): boolean {
     if (this.finishFailures > 0) {
       this.finishFailures--;
       throw new Error('finish 실패(시험)');
@@ -82,7 +86,15 @@ async function setup() {
 }
 
 function runOf(sessionId: string, input: number): ClaudeRunResult {
-  return { sessionId, text: '', turns: 1, toolCalls: 0, durationMs: 1, model: null, usage: { input, output: 1, cacheRead: 0, cacheCreate: 0, costUsd: 0.5 } };
+  return {
+    sessionId,
+    text: '',
+    turns: 1,
+    toolCalls: 0,
+    durationMs: 1,
+    model: null,
+    usage: { input, output: 1, cacheRead: 0, cacheCreate: 0, costUsd: 0.5 },
+  };
 }
 
 /** 이벤트 루프를 몇 번 돌려 처리되지 않은 거부가 알려지게 한다. */

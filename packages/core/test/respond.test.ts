@@ -46,7 +46,10 @@ describe('오류 응답', () => {
     expect(await shape(errorResponse(new InputError('빈 이름'), 'POST', '/', options))).toEqual([400, errorBody('빈 이름')]);
     expect(await shape(errorResponse(new Error('x'), 'POST', '/', options))).toEqual([500, errorBody('서버 로그를 보세요.')]);
     // 500 이상을 고르면 글을 숨긴다
-    expect(await shape(errorResponse(new TransitionError('비밀'), 'GET', '/', { classify: () => 503 }))).toEqual([500, errorBody(SERVER_ERROR_TEXT)]);
+    expect(await shape(errorResponse(new TransitionError('비밀'), 'GET', '/', { classify: () => 503 }))).toEqual([
+      500,
+      errorBody(SERVER_ERROR_TEXT),
+    ]);
   });
 
   test('응답은 JSON 이다', () => {
@@ -54,7 +57,8 @@ describe('오류 응답', () => {
   });
 
   test('본문 크기: Content-Length 가 상한을 넘으면 413 오류', () => {
-    const req = (n: string | null) => new Request('http://127.0.0.1/', { method: 'POST', headers: n === null ? {} : { 'content-length': n } });
+    const req = (n: string | null) =>
+      new Request('http://127.0.0.1/', { method: 'POST', headers: n === null ? {} : { 'content-length': n } });
     expect(() => checkContentLength(req('2000'), 1000, '1KB 까지')).toThrow(PayloadTooLargeError);
     expect(() => checkContentLength(req('1000'), 1000, '1KB 까지')).not.toThrow();
     expect(() => checkContentLength(req(null), 1000, '1KB 까지')).not.toThrow();

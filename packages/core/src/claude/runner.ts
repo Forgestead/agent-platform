@@ -1,6 +1,7 @@
-import { type Options, query as sdkQuery } from '@anthropic-ai/claude-agent-sdk';
 import { randomUUID } from 'node:crypto';
 import { basename } from 'node:path';
+
+import { type Options, query as sdkQuery } from '@anthropic-ai/claude-agent-sdk';
 
 import type { EnvMap } from '../config/env.ts';
 import { log } from '../log.ts';
@@ -30,8 +31,8 @@ import {
 
 export type { SpawnFn } from './child.ts';
 export type { AskGate, RunnerPermissionMode, ToolGuard } from './runner-options.ts';
-export type { ClaudeRunResult, ClaudeRunUsage } from './types.ts';
 export type { ClaudeAttempt, ClaudeAttemptTarget, ClaudeRunRequest, LimitSeen } from './runner-types.ts';
+export type { ClaudeRunResult, ClaudeRunUsage } from './types.ts';
 
 /**
  * 오류로 끝난 결과(턴 상한 등) 또는 결과가 온 뒤의 중단. 그때까지의 토큰·세션이 `run` 에 있다 — 작업 줄은 이것으로 토큰을 남긴다.
@@ -108,7 +109,12 @@ export async function runClaude(request: ClaudeRunRequest, deps: RunnerDeps = {}
   let outcome = await runChecked(request, deps, { sessionId, resume: resumeId !== null, model });
   const refused = outcome.result.error && (outcome.modelMissing || isModelUnavailable(outcome.result.text));
   if (refused && model?.toLowerCase() !== FALLBACK_MODEL) {
-    emit(request.onActivity, 'ERROR', `⚠ 모델 '${model ?? '기본'}' 사용 불가(권한 없음 또는 미지원) → '${FALLBACK_MODEL}' 로 대체 실행`, outcome.result.text);
+    emit(
+      request.onActivity,
+      'ERROR',
+      `⚠ 모델 '${model ?? '기본'}' 사용 불가(권한 없음 또는 미지원) → '${FALLBACK_MODEL}' 로 대체 실행`,
+      outcome.result.text,
+    );
     // 거부된 실행도 세션 파일은 만든다. 같은 id 로 새로 시작하면 "already in use" 로 거부되므로 이어서 실행한다(dev 실측)
     outcome = await runChecked(request, deps, { sessionId, resume: true, model: FALLBACK_MODEL });
   }
@@ -168,7 +174,9 @@ export async function runClaudeOnce(request: ClaudeRunRequest, deps: RunnerDeps,
   const sandbox = sandboxOf(request.sandbox);
 
   const started = now();
-  const stream = new RunStream(request.cwd, request.onActivity ?? null, now, (info) => request.onRateLimit?.(info), { toolDetail: request.toolDetail !== false });
+  const stream = new RunStream(request.cwd, request.onActivity ?? null, now, (info) => request.onRateLimit?.(info), {
+    toolDetail: request.toolDetail !== false,
+  });
   const controller = new AbortController();
   const child: ChildState = newChildState();
   const options = buildOptions(request, deps, once, sandbox);

@@ -1,5 +1,6 @@
-import type { Database } from 'bun:sqlite';
 import { existsSync, rmSync } from 'node:fs';
+
+import type { Database } from 'bun:sqlite';
 
 import { log } from '../log.ts';
 
@@ -36,9 +37,7 @@ export function migrate(
   backupFile?: string,
   appName: string = 'Dev Agent',
 ): MigrateResult {
-  sqlite.run(
-    'CREATE TABLE IF NOT EXISTS schema_migration (tag TEXT PRIMARY KEY NOT NULL, applied_at INTEGER NOT NULL)',
-  );
+  sqlite.run('CREATE TABLE IF NOT EXISTS schema_migration (tag TEXT PRIMARY KEY NOT NULL, applied_at INTEGER NOT NULL)');
   const done = new Set(
     sqlite
       .query<{ tag: string }, []>('SELECT tag FROM schema_migration')
@@ -88,9 +87,7 @@ export function migrate(
     applyAll();
   } catch (e) {
     const kept = backup === null ? '' : `, 올리기 전 사본: ${backup}`;
-    throw new Error(
-      `마이그레이션 ${current} 을 적용하지 못했습니다(DB 는 바뀌지 않았습니다${kept}): ${(e as Error).message}`,
-    );
+    throw new Error(`마이그레이션 ${current} 을 적용하지 못했습니다(DB 는 바뀌지 않았습니다${kept}): ${(e as Error).message}`);
   } finally {
     sqlite.run(`PRAGMA foreign_keys = ${foreignKeys ? 'ON' : 'OFF'}`);
   }

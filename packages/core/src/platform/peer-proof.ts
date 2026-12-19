@@ -68,7 +68,15 @@ export function proofOf(token: string, id: PlatformId, port: number, nonce: stri
  * 틀린 꼴이면 계산하지 않고 false 다. 던지지 않는다.
  */
 export function proofMatches(token: string, id: PlatformId, port: number, nonce: string, got: unknown): boolean {
-  if (typeof got !== 'string' || !PROOF.test(got) || !isToken(token) || !isNonce(nonce) || !Number.isInteger(port) || port < 1 || port > 65535) {
+  if (
+    typeof got !== 'string' ||
+    !PROOF.test(got) ||
+    !isToken(token) ||
+    !isNonce(nonce) ||
+    !Number.isInteger(port) ||
+    port < 1 ||
+    port > 65535
+  ) {
     return false;
   }
   return timingSafeEqual(Buffer.from(proofOf(token, id, port, nonce), 'hex'), Buffer.from(got, 'hex'));

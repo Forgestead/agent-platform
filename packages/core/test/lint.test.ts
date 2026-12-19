@@ -1,6 +1,7 @@
-import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+
+import { describe, expect, test } from 'bun:test';
 
 import { DEFAULT_IGNORES, forgesteadLint, LINT_RULES } from '../src/lint/eslint.ts';
 
@@ -32,7 +33,14 @@ describe('ESLint 설정', () => {
 describe('Prettier 설정', () => {
   test('작은따옴표, 2칸, 140자, 끝 쉼표, LF', () => {
     const config = JSON.parse(readFileSync(join(ROOT, 'src/lint/prettier.json'), 'utf8')) as Record<string, unknown>;
-    expect(config).toMatchObject({ singleQuote: true, tabWidth: 2, useTabs: false, printWidth: 140, trailingComma: 'all', endOfLine: 'lf' });
+    expect(config).toMatchObject({
+      singleQuote: true,
+      tabWidth: 2,
+      useTabs: false,
+      printWidth: 140,
+      trailingComma: 'all',
+      endOfLine: 'lf',
+    });
   });
 
   test('core 자신도 같은 설정을 쓴다', () => {

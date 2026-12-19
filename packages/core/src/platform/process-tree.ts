@@ -82,7 +82,8 @@ const WINDOWS_LIST =
 
 /** 지금 도는 프로세스의 pid·부모 pid(Windows 는 만들어진 시각도). 못 읽거나 상한을 넘기면 빈 목록. */
 export async function listProcesses(timeoutMs: number = LIST_TIMEOUT_MS, command?: readonly string[]): Promise<ProcessRow[]> {
-  const cmd = command ?? (isWindows() ? ['powershell', '-NoProfile', '-NonInteractive', '-Command', WINDOWS_LIST] : ['ps', '-A', '-o', 'pid=,ppid=']);
+  const cmd =
+    command ?? (isWindows() ? ['powershell', '-NoProfile', '-NonInteractive', '-Command', WINDOWS_LIST] : ['ps', '-A', '-o', 'pid=,ppid=']);
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const child = Bun.spawn([...cmd], { env: cleanEnv(), stdin: 'ignore', stdout: 'pipe', stderr: 'ignore' });

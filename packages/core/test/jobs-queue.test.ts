@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import { ClaudeRunError } from '../src/claude/runner.ts';
 import { AgentError, UsageLimitError } from '../src/claude/types.ts';
-import { JobEvents, type JobEventMessage } from '../src/jobs/events.ts';
+import { type JobEventMessage, JobEvents } from '../src/jobs/events.ts';
 import { JobQueue } from '../src/jobs/queue.ts';
 import type { Job } from '../src/jobs/schema.ts';
 import { JobStore } from '../src/jobs/store.ts';
@@ -131,7 +131,9 @@ describe('중단', () => {
     let seen: AbortSignal | null = null;
     q.handle('A', (_job, ctx) => {
       seen = ctx.signal;
-      return new Promise((_, reject) => ctx.signal.addEventListener('abort', () => reject(new AgentError('claude(agent) 중단됨', { aborted: true }))));
+      return new Promise((_, reject) =>
+        ctx.signal.addEventListener('abort', () => reject(new AgentError('claude(agent) 중단됨', { aborted: true }))),
+      );
     });
     q.handle('B', async () => 'b');
     q.start();
@@ -155,7 +157,12 @@ describe('중단', () => {
       return '그래도 끝남';
     });
     q.handle('B', async () => {
-      throw new ClaudeRunError('claude(agent) 중단됨', { sessionId: 's9', text: '', turns: 1, toolCalls: 0, durationMs: 1, model: null, usage }, null, { aborted: true });
+      throw new ClaudeRunError(
+        'claude(agent) 중단됨',
+        { sessionId: 's9', text: '', turns: 1, toolCalls: 0, durationMs: 1, model: null, usage },
+        null,
+        { aborted: true },
+      );
     });
     q.start();
     const a = q.submit('A', 'p1', 'a', null);
@@ -355,16 +362,38 @@ describe('이벤트', () => {
     q.start();
     const j = q.submit('A', 'p1', 't', { x: 1 });
     await q.idle();
-    const summary = got.map((m) => (m.type === 'job' ? `job:${m.job.status}` : m.type === 'activity' ? `activity:${m.event.message}` : `queue`));
-    expect(summary).toEqual(['job:QUEUED', 'job:RUNNING', 'activity:▶ 시작', 'activity:Bash ls', 'activity:↳ a', 'job:RUNNING', 'activity:■ 완료', 'job:DONE']);
-    expect(store.find(j.id)).toMatchObject({ status: 'DONE', sessionId: 's1', inputTokens: 3, cacheCreateTokens: 6, costUsd: 0.2, result: { saved: 1 } });
+    const summary = got.map((m) =>
+      m.type === 'job' ? `job:${m.job.status}` : m.type === 'activity' ? `activity:${m.event.message}` : `queue`,
+    );
+    expect(summary).toEqual([
+      'job:QUEUED',
+      'job:RUNNING',
+      'activity:▶ 시작',
+      'activity:Bash ls',
+      'activity:↳ a',
+      'job:RUNNING',
+      'activity:■ 완료',
+      'job:DONE',
+    ]);
+    expect(store.find(j.id)).toMatchObject({
+      status: 'DONE',
+      sessionId: 's1',
+      inputTokens: 3,
+      cacheCreateTokens: 6,
+      costUsd: 0.2,
+      result: { saved: 1 },
+    });
   });
 
   test('오류로 끝난 실행(ClaudeRunError)의 토큰도 남긴다', async () => {
     const { q, store } = await setup();
     const usage = { input: 9, output: 2, cacheRead: 0, cacheCreate: 0, costUsd: null };
     q.handle('A', async () => {
-      throw new ClaudeRunError('claude(agent) 오류로 끝남: (오류) error_max_turns', { sessionId: 's2', text: '', turns: 80, toolCalls: 3, durationMs: 5, model: null, usage }, 'error_max_turns');
+      throw new ClaudeRunError(
+        'claude(agent) 오류로 끝남: (오류) error_max_turns',
+        { sessionId: 's2', text: '', turns: 80, toolCalls: 3, durationMs: 5, model: null, usage },
+        'error_max_turns',
+      );
     });
     q.start();
     const j = q.submit('A', 'p1', 't', null);

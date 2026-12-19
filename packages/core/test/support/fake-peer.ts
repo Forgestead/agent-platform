@@ -1,6 +1,6 @@
 import type { PlatformId } from '../../src/api/peers.ts';
 import { readAnnouncement } from '../../src/platform/peer-file.ts';
-import { NONCE_PARAM, isNonce, proofOf } from '../../src/platform/peer-proof.ts';
+import { isNonce, NONCE_PARAM, proofOf } from '../../src/platform/peer-proof.ts';
 import type { PeerGet } from '../../src/platform/peers.ts';
 
 /** 확인 호출의 경로에서 nonce 를 꺼낸다. 없거나 꼴이 틀리면 null. */
@@ -25,7 +25,10 @@ export function provingPeer(runDir: string, ports: Record<number, PlatformId>): 
       }
       const nonce = nonceOf(path);
       const note = readAnnouncement(id, runDir);
-      const proof = nonce !== null && note !== null && note.pid === process.pid && note.port === port && note.token !== null ? proofOf(note.token, id, port, nonce) : undefined;
+      const proof =
+        nonce !== null && note !== null && note.pid === process.pid && note.port === port && note.token !== null
+          ? proofOf(note.token, id, port, nonce)
+          : undefined;
       return { status: 200, body: JSON.stringify({ id, version: '1.0.0', proof }) };
     },
   };

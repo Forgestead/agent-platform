@@ -15,10 +15,17 @@
  */
 import type { Env, Hono } from 'hono';
 
-import { PLATFORMS, PLATFORMS_PATH, PLATFORM_SELF_PATH, type PlatformIdentity, type PlatformStatus, type PlatformsResponse } from '../api/peers.ts';
+import {
+  PLATFORM_SELF_PATH,
+  type PlatformIdentity,
+  PLATFORMS,
+  PLATFORMS_PATH,
+  type PlatformsResponse,
+  type PlatformStatus,
+} from '../api/peers.ts';
 import { pidAlive, readAnnouncement } from '../platform/peer-file.ts';
-import { NONCE_PARAM, isNonce } from '../platform/peer-proof.ts';
-import { type PeerOptions, type PlatformSelf, listPlatforms, platformIdentity, selfIdentity } from '../platform/peers.ts';
+import { isNonce, NONCE_PARAM } from '../platform/peer-proof.ts';
+import { listPlatforms, type PeerOptions, platformIdentity, type PlatformSelf, selfIdentity } from '../platform/peers.ts';
 
 /** 목록 응답을 두는 시간 */
 export const PLATFORMS_CACHE_MS = 2000;

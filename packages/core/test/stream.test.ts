@@ -2,7 +2,18 @@ import { describe, expect, test } from 'bun:test';
 
 import { parseResult, type RateLimitInfo, RunStream, withModelUsage } from '../src/claude/stream.ts';
 import type { ActivityKind } from '../src/claude/types.ts';
-import { errorResult, init, inSubagent, type Message, rate, RESETS_AT, result, text, toolResult, toolUse } from '../src/testing/messages.ts';
+import {
+  errorResult,
+  init,
+  inSubagent,
+  type Message,
+  rate,
+  RESETS_AT,
+  result,
+  text,
+  toolResult,
+  toolUse,
+} from '../src/testing/messages.ts';
 
 /**
  * 스트림 해석(`claude/stream.ts`). dev `test/agent-engine.test.ts` 의 「활동 이벤트」·「사용량 한도」 확인을 엔진 없이
@@ -11,7 +22,12 @@ import { errorResult, init, inSubagent, type Message, rate, RESETS_AT, result, t
 function stream(messages: Message[], options: { cwd?: string; now?: () => number } = {}) {
   const events: [ActivityKind, string, string | null][] = [];
   const limits: RateLimitInfo[] = [];
-  const s = new RunStream(options.cwd ?? '/work/repos/shop', (kind, message, detail) => events.push([kind, message, detail]), options.now ?? Date.now, (info) => limits.push(info));
+  const s = new RunStream(
+    options.cwd ?? '/work/repos/shop',
+    (kind, message, detail) => events.push([kind, message, detail]),
+    options.now ?? Date.now,
+    (info) => limits.push(info),
+  );
   for (const m of messages) {
     s.handle(m);
   }
@@ -31,7 +47,15 @@ describe('활동 이벤트', () => {
       toolResult('t3', ''),
       toolUse('t4', 'Edit', { file_path: 'src/B.java' }),
       toolResult('t4', '첫 줄\n둘째 줄\n셋째 줄', true),
-      { type: 'assistant', message: { content: [{ type: 'thinking', thinking: '생각' }, { type: 'text', text: '   ' }] } },
+      {
+        type: 'assistant',
+        message: {
+          content: [
+            { type: 'thinking', thinking: '생각' },
+            { type: 'text', text: '   ' },
+          ],
+        },
+      },
       { type: 'system', subtype: 'thinking_tokens' },
     ]);
     expect(s.toolCalls).toBe(4);
@@ -63,13 +87,23 @@ describe('활동 이벤트', () => {
     s.handle(toolUse('a2', 'Task', { description: '빌드' }));
     now += 3_000;
     s.handle(toolResult('a2', '실패', true));
-    expect(events.map((e) => e[1])).toEqual(['Agent 테스트 찾기', '↳ Agent 완료 (테스트 찾기) · 12s', 'Task 빌드', '⚠ Task 완료 (빌드) · 3s · 오류']);
+    expect(events.map((e) => e[1])).toEqual([
+      'Agent 테스트 찾기',
+      '↳ Agent 완료 (테스트 찾기) · 12s',
+      'Task 빌드',
+      '⚠ Task 완료 (빌드) · 3s · 오류',
+    ]);
   });
 
   test('받는 쪽이 예외를 던져도 처리를 계속한다', () => {
-    const s = new RunStream('/w', () => {
-      throw new Error('화면이 닫혔다');
-    }, Date.now, () => {});
+    const s = new RunStream(
+      '/w',
+      () => {
+        throw new Error('화면이 닫혔다');
+      },
+      Date.now,
+      () => {},
+    );
     s.handle(text('하나'));
     s.handle(toolUse('t1', 'Bash', { command: 'ls' }));
     s.handle(result());
@@ -81,7 +115,12 @@ describe('활동 이벤트', () => {
     let now = 10;
     const { s } = stream([], { now: () => now });
     now = 50;
-    for (const m of [{ type: 'assistant' }, { type: 'user', message: { content: 'plain' } }, { nothing: true }, { type: 'assistant', message: { content: [null, 3] } }]) {
+    for (const m of [
+      { type: 'assistant' },
+      { type: 'user', message: { content: 'plain' } },
+      { nothing: true },
+      { type: 'assistant', message: { content: [null, 3] } },
+    ]) {
       s.handle(m);
     }
     expect(s.lastActivityAt).toBe(50);
@@ -100,11 +139,21 @@ describe('활동 이벤트', () => {
 });
 
 describe('도구 상세(toolDetail)', () => {
-  const messages = [toolUse('t1', 'Bash', { command: 'ls -la' }), toolResult('t1', 'a'), toolUse('t2', 'Read', { file_path: '/w/x.md' }), toolResult('t2', '본문', true)];
+  const messages = [
+    toolUse('t1', 'Bash', { command: 'ls -la' }),
+    toolResult('t1', 'a'),
+    toolUse('t2', 'Read', { file_path: '/w/x.md' }),
+    toolResult('t2', '본문', true),
+  ];
 
   test('기본은 끔: TOOL 의 detail 은 null, 받는 쪽을 인자 셋으로 부른다(dev 와 같은 동작)', () => {
     const calls: unknown[][] = [];
-    const s = new RunStream('/w', (...args: unknown[]) => calls.push(args), Date.now, () => {});
+    const s = new RunStream(
+      '/w',
+      (...args: unknown[]) => calls.push(args),
+      Date.now,
+      () => {},
+    );
     messages.forEach((m) => s.handle(m));
     expect(calls).toEqual([
       ['TOOL', 'Bash ls -la', null],
@@ -116,7 +165,13 @@ describe('도구 상세(toolDetail)', () => {
 
   test('켜면 TOOL detail 에 도구 id·이름·전체 입력 JSON, TOOL·TOOL_RESULT 에 짝지을 도구 id', () => {
     const calls: unknown[][] = [];
-    const s = new RunStream('/w', (...args: unknown[]) => calls.push(args), Date.now, () => {}, { toolDetail: true });
+    const s = new RunStream(
+      '/w',
+      (...args: unknown[]) => calls.push(args),
+      Date.now,
+      () => {},
+      { toolDetail: true },
+    );
     messages.forEach((m) => s.handle(m));
     expect(calls).toEqual([
       ['TOOL', 'Bash ls -la', '{"toolUseId":"t1","name":"Bash","input":{"command":"ls -la"}}', { toolUseId: 't1' }],
@@ -207,7 +262,12 @@ describe('결과', () => {
         b: { inputTokens: 10, outputTokens: 20, cacheReadInputTokens: 30, cacheCreationInputTokens: 40 },
       },
     });
-    expect(withModelUsage(parseResult(r, 0, 0), r)).toMatchObject({ inputTokens: 11, outputTokens: 22, cacheReadTokens: 33, cacheCreateTokens: 44 });
+    expect(withModelUsage(parseResult(r, 0, 0), r)).toMatchObject({
+      inputTokens: 11,
+      outputTokens: 22,
+      cacheReadTokens: 33,
+      cacheCreateTokens: 44,
+    });
     expect(withModelUsage(parseResult(result(), 0, 0), result())).toMatchObject({ inputTokens: 10 });
   });
 });

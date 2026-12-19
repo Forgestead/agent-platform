@@ -1,10 +1,11 @@
+import { EventEmitter } from 'node:events';
+import { PassThrough } from 'node:stream';
+
 import type { McpServerConfig, Options } from '@anthropic-ai/claude-agent-sdk';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import { EventEmitter } from 'node:events';
-import { PassThrough } from 'node:stream';
 
 import { mergeDisallowed } from '../claude/denied-tools.ts';
 import type { ClaudeRunRequest, ClaudeRunResult, RunnerDeps } from '../claude/runner.ts';
@@ -187,8 +188,7 @@ export function fakeClaude(scripts: Script | Script[], extra: Partial<RunnerDeps
 export const ABORTED = 'Claude Code process aborted by user';
 
 /** 정상 실행 대본: 프로세스를 띄우고, init → `messages` → 성공 result 를 내고, 0 으로 끝난다. */
-export const ok =
-  (...messages: Message[]): Script =>
+export const ok = (...messages: Message[]): Script =>
   async function* (call) {
     const child = call.spawn();
     yield init();
@@ -201,8 +201,7 @@ export const ok =
  * 맞춤 도구를 부르고 끝나는 대본: init → 도구 호출들(차례로) → 성공 result(글 `text`) → 0 으로 끝.
  * 예: `fakeClaude(callsTools([['mcp__research__add_todo', { text: '읽기' }]], '정리했습니다.'))`.
  */
-export const callsTools =
-  (uses: readonly (readonly [string, Record<string, unknown>])[], text = '끝났습니다.'): Script =>
+export const callsTools = (uses: readonly (readonly [string, Record<string, unknown>])[], text = '끝났습니다.'): Script =>
   async function* (call) {
     const child = call.spawn();
     yield init();
@@ -278,7 +277,9 @@ export async function callSdkTool(
 ): Promise<CallToolResult> {
   const found = findServer(servers, name);
   if (found === null) {
-    throw new Error(`fake-claude: '${name}' 을 처리할 앱 안 MCP 서버가 없습니다(mcpServers: ${Object.keys(servers ?? {}).join(', ') || '없음'}).`);
+    throw new Error(
+      `fake-claude: '${name}' 을 처리할 앱 안 MCP 서버가 없습니다(mcpServers: ${Object.keys(servers ?? {}).join(', ') || '없음'}).`,
+    );
   }
   const { instance, tool } = found;
   const previous = chains.get(instance) ?? Promise.resolve();
@@ -348,7 +349,9 @@ export interface FakeRunner {
  * 넣어 요청의 `onActivity` 로 낸다. 그래서 활동 이벤트가 실행기와 같다: TOOL 은 늘, TOOL_RESULT 는 오류일 때
  * (`⚠ <도구> 오류: <첫 두 줄>`)만 — 실행기는 성공한 맞춤 도구의 결과를 알리지 않는다.
  */
-export function fakeRunner(respond: (request: ClaudeRunRequest, tools: FakeTools) => FakeReply | void | Promise<FakeReply | void> = () => {}): FakeRunner {
+export function fakeRunner(
+  respond: (request: ClaudeRunRequest, tools: FakeTools) => FakeReply | void | Promise<FakeReply | void> = () => {},
+): FakeRunner {
   const requests: ClaudeRunRequest[] = [];
   return {
     requests,

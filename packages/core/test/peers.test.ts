@@ -1,14 +1,26 @@
-import { afterAll, describe, expect, test } from 'bun:test';
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+import { afterAll, describe, expect, test } from 'bun:test';
+
 import { PLATFORMS } from '../src/api/peers.ts';
 import {
-  type PeerGet,
-  type PeerOptions,
   announcePlatform,
   defaultRunDir,
+  type PeerGet,
+  type PeerOptions,
   peerOptionsFromEnv,
   platformIdentity,
   readAnnouncement,
@@ -99,7 +111,9 @@ describe('환경에서 옵션 만들기', () => {
   });
 
   test('앞의 ~/ 는 홈으로 푼다', () => {
-    expect(peerOptionsFromEnv({ FORGESTEAD_RUN_DIR: '~/.forgestead/demo' }, '/home/u').runDir).toBe(resolve('/home/u', '.forgestead', 'demo'));
+    expect(peerOptionsFromEnv({ FORGESTEAD_RUN_DIR: '~/.forgestead/demo' }, '/home/u').runDir).toBe(
+      resolve('/home/u', '.forgestead', 'demo'),
+    );
     expect(peerOptionsFromEnv({ FORGESTEAD_RUN_DIR: '~' }, '/home/u').runDir).toBe(resolve('/home/u'));
   });
 
@@ -200,7 +214,10 @@ describe('알리기', () => {
   test('쓰지 못해도 던지지 않는다(제품 기동을 막지 않는다)', async () => {
     const blocker = join(root, 'blocker');
     writeFileSync(blocker, '폴더가 아니다', 'utf8');
-    const handle = announcePlatform({ id: 'dev', version: '3.7.3', port: 18777 }, { runDir: join(blocker, 'run'), enabled: true, get: nobody });
+    const handle = announcePlatform(
+      { id: 'dev', version: '3.7.3', port: 18777 },
+      { runDir: join(blocker, 'run'), enabled: true, get: nobody },
+    );
     expect(await handle.written).toBe(false);
     handle.close();
     expect(readFileSync(blocker, 'utf8')).toBe('폴더가 아니다');
@@ -263,7 +280,16 @@ describe('이미 있는 알림', () => {
   /** 같은 제품의 다른 인스턴스가 남긴 알림을 심는다. 기본은 0.1.2 꼴(증명 표시 없음)이다. */
   function plantDev(opts: PeerOptions, port: number, pid: number, extra: Record<string, unknown> = {}): Record<string, unknown> {
     mkdirSync(opts.runDir, { recursive: true, mode: 0o700 });
-    const body = { id: 'dev', name: 'Dev Agent', version: '3.7.3', url: `http://127.0.0.1:${port}/`, pid, startedAt: '2026-12-13T00:00:00.000Z', token: 'f'.repeat(32), ...extra };
+    const body = {
+      id: 'dev',
+      name: 'Dev Agent',
+      version: '3.7.3',
+      url: `http://127.0.0.1:${port}/`,
+      pid,
+      startedAt: '2026-12-13T00:00:00.000Z',
+      token: 'f'.repeat(32),
+      ...extra,
+    };
     writeFileSync(fileOf(opts, 'dev'), JSON.stringify(body), 'utf8');
     return body;
   }

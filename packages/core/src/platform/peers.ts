@@ -14,11 +14,11 @@ import { mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 
-import { PLATFORMS, type PlatformId, type PlatformIdentity, type PlatformStatus } from '../api/peers.ts';
+import { type PlatformId, type PlatformIdentity, PLATFORMS, type PlatformStatus } from '../api/peers.ts';
 import { type EnvMap, isBlank } from '../config/env.ts';
 import { log } from '../log.ts';
 import { withDeadline } from './deadline.ts';
-import { type LoopbackResponse, loopbackGet } from './loopback-http.ts';
+import { loopbackGet, type LoopbackResponse } from './loopback-http.ts';
 import {
   type Announcement,
   announcementFile,
@@ -31,12 +31,12 @@ import {
   versionOf,
   writeFileAtomic,
 } from './peer-file.ts';
-import { PROOF_SCHEME, newNonce, proofMatches, proofOf, selfProbePath } from './peer-proof.ts';
+import { newNonce, PROOF_SCHEME, proofMatches, proofOf, selfProbePath } from './peer-proof.ts';
 
-export { PLATFORMS, PLATFORMS_PATH, PLATFORM_SELF_PATH } from '../api/peers.ts';
-export type { KnownPlatform, PlatformId, PlatformIdentity, PlatformStatus, PlatformsResponse } from '../api/peers.ts';
-export { peerUrl, readAnnouncement } from './peer-file.ts';
+export type { KnownPlatform, PlatformId, PlatformIdentity, PlatformsResponse, PlatformStatus } from '../api/peers.ts';
+export { PLATFORM_SELF_PATH, PLATFORMS, PLATFORMS_PATH } from '../api/peers.ts';
 export type { Announcement } from './peer-file.ts';
+export { peerUrl, readAnnouncement } from './peer-file.ts';
 
 /** 알림 파일을 두는 폴더를 바꾸는 환경변수(절대 경로, 앞의 `~/` 는 홈) */
 export const ENV_RUN_DIR = 'FORGESTEAD_RUN_DIR';
@@ -186,7 +186,9 @@ export function announcePlatform(self: PlatformSelf, opts: PeerOptions): Announc
     }
     const other = readAnnouncement(self.id, opts.runDir);
     if (other !== null && other.port !== self.port && pidAlive(other.pid) && (await probe(other, opts)) !== null) {
-      log.warn(`${known.name} 이 이미 떠 있어(${other.url}) 이 인스턴스(${url})는 알리지 않습니다. 다른 플랫폼의 전환 메뉴에는 먼저 뜬 것이 보입니다.`);
+      log.warn(
+        `${known.name} 이 이미 떠 있어(${other.url}) 이 인스턴스(${url})는 알리지 않습니다. 다른 플랫폼의 전환 메뉴에는 먼저 뜬 것이 보입니다.`,
+      );
       return false;
     }
     if (closed) {
@@ -194,7 +196,16 @@ export function announcePlatform(self: PlatformSelf, opts: PeerOptions): Announc
     }
     const mine = newToken();
     // proof: 확인 호출에 이 토큰으로 만든 증명을 붙여 답한다는 표시(찾는 쪽은 증명 없는 답을 받지 않는다)
-    const body = { id: self.id, name: known.name, version: self.version, url, pid: process.pid, startedAt: new Date().toISOString(), token: mine, proof: PROOF_SCHEME };
+    const body = {
+      id: self.id,
+      name: known.name,
+      version: self.version,
+      url,
+      pid: process.pid,
+      startedAt: new Date().toISOString(),
+      token: mine,
+      proof: PROOF_SCHEME,
+    };
     await writeFileAtomic(file, `${JSON.stringify(body)}\n`);
     token = mine;
     if (closed) {
@@ -206,7 +217,9 @@ export function announcePlatform(self: PlatformSelf, opts: PeerOptions): Announc
 
   return {
     written: write().catch((e: unknown) => {
-      log.warn(`플랫폼 알림 파일(${file})을 쓰지 못했습니다. 다른 플랫폼의 전환 메뉴에 보이지 않습니다: ${e instanceof Error ? e.message : String(e)}`);
+      log.warn(
+        `플랫폼 알림 파일(${file})을 쓰지 못했습니다. 다른 플랫폼의 전환 메뉴에 보이지 않습니다: ${e instanceof Error ? e.message : String(e)}`,
+      );
       return false;
     }),
     close: () => {
@@ -264,7 +277,8 @@ async function probe(note: Announcement, opts: PeerOptions): Promise<Probed | nu
     return null;
   }
   const get = opts.get ?? loopbackGet;
-  const timeoutMs = opts.timeoutMs !== undefined && Number.isFinite(opts.timeoutMs) && opts.timeoutMs > 0 ? opts.timeoutMs : PROBE_TIMEOUT_MS;
+  const timeoutMs =
+    opts.timeoutMs !== undefined && Number.isFinite(opts.timeoutMs) && opts.timeoutMs > 0 ? opts.timeoutMs : PROBE_TIMEOUT_MS;
   const nonce = newNonce();
   const ask = async (signal: AbortSignal): Promise<Probed | null> => {
     const res = await get(note.port, selfProbePath(nonce), signal);

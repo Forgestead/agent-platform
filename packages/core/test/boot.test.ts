@@ -1,9 +1,10 @@
-import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { ENV_FILE, ensureEnvFile } from '../src/boot/env-file.ts';
+import { afterAll, describe, expect, test } from 'bun:test';
+
+import { ensureEnvFile, ENV_FILE } from '../src/boot/env-file.ts';
 import { type Exit, fatal, listenOrExit, openOrExit } from '../src/boot/startup.ts';
 import { listen } from '../src/http/listen.ts';
 import { isWindows } from '../src/platform/os.ts';

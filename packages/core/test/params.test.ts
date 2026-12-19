@@ -30,7 +30,9 @@ describe('요청 파라미터', () => {
   });
 
   test('JSON 본문·GET 본문은 읽지 않는다', async () => {
-    const p = await Params.of(request('/x?a=1', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"a":2,"b":3}' }));
+    const p = await Params.of(
+      request('/x?a=1', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"a":2,"b":3}' }),
+    );
     expect(p.text('a')).toBe('1');
     expect(p.text('b')).toBeNull();
   });

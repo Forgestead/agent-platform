@@ -2,8 +2,20 @@ import { describe, expect, test } from 'bun:test';
 
 import { ClaudeRunError, FALLBACK_MODEL, isModelUnavailable, runClaude, UNKNOWN_RESET_MS } from '../src/claude/runner.ts';
 import { AgentError, AgentTimeoutError, UsageLimitError } from '../src/claude/types.ts';
-import { ABORTED, FAST_TIMING, fakeClaude, ok, type Script } from '../src/testing/fake-claude.ts';
-import { errorResult, init, inSubagent, rate, RESETS_AT, result, SESSION, text, toolResult, toolUse, wait } from '../src/testing/messages.ts';
+import { ABORTED, fakeClaude, FAST_TIMING, ok, type Script } from '../src/testing/fake-claude.ts';
+import {
+  errorResult,
+  init,
+  inSubagent,
+  rate,
+  RESETS_AT,
+  result,
+  SESSION,
+  text,
+  toolResult,
+  toolUse,
+  wait,
+} from '../src/testing/messages.ts';
 import { request } from './support/runner-request.ts';
 
 /** 실행기의 한도·상한·중단·모델 대체(dev `test/agent-engine.test.ts` 의 같은 묶음을 실행기에 맞춘 것). */
@@ -52,7 +64,9 @@ describe('사용량 한도', () => {
       child.exit(1);
       throw new Error('Claude Code returned an error result');
     });
-    const error = (await runClaude(request({ onRateLimit: (info) => infos.push(info) }), fake.deps).catch((x: unknown) => x)) as UsageLimitError;
+    const error = (await runClaude(request({ onRateLimit: (info) => infos.push(info) }), fake.deps).catch(
+      (x: unknown) => x,
+    )) as UsageLimitError;
     expect(error).toBeInstanceOf(UsageLimitError);
     expect(error.until.getTime()).toBe(resetsAt * 1000);
     expect(error.message).toContain('한도에 도달했습니다.');
@@ -318,7 +332,11 @@ describe('모델을 쓸 수 없을 때', () => {
     const events: [string, string, string | null][] = [];
     const fake = fakeClaude([refused, ok()]);
     const r = await runClaude(
-      request({ model: 'fable', effort: 'high', onActivity: (kind, message, detail) => kind === 'ERROR' && events.push([kind, message, detail]) }),
+      request({
+        model: 'fable',
+        effort: 'high',
+        onActivity: (kind, message, detail) => kind === 'ERROR' && events.push([kind, message, detail]),
+      }),
       fake.deps,
     );
     expect(r).toMatchObject({ text: '끝났습니다.', model: 'opus' });
@@ -347,9 +365,10 @@ describe('모델을 쓸 수 없을 때', () => {
   test('대체 실행 전에 끊으면 다시 띄우지 않는다', async () => {
     const controller = new AbortController();
     const fake = fakeClaude([refused, ok()]);
-    const error = (await runClaude(request({ model: 'fable', signal: controller.signal, onActivity: (kind) => kind === 'ERROR' && controller.abort() }), fake.deps).catch(
-      (x: unknown) => x,
-    )) as AgentError;
+    const error = (await runClaude(
+      request({ model: 'fable', signal: controller.signal, onActivity: (kind) => kind === 'ERROR' && controller.abort() }),
+      fake.deps,
+    ).catch((x: unknown) => x)) as AgentError;
     expect(error.aborted).toBe(true);
     expect(error.message).toContain('시작하기 전에 중단을 요청받았습니다');
     expect(fake.calls).toHaveLength(1);

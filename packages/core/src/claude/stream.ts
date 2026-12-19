@@ -1,7 +1,7 @@
 import { isAbsolute, relative, sep } from 'node:path';
 
-import { isLimitText } from '../usage/limit-text.ts';
 import { realPathOr } from '../platform/real-path.ts';
+import { isLimitText } from '../usage/limit-text.ts';
 import { toolInputDetail } from './tool-detail.ts';
 import type { ActivityMeta, Listener, RunResult } from './types.ts';
 

@@ -79,9 +79,7 @@ export function hostAllowed(host: string | null | undefined, extra: ReadonlySet<
 
 function isTrusted(origin: string, rules: AccessRules): boolean {
   return (
-    origin === `http://127.0.0.1:${rules.port}` ||
-    origin === `http://localhost:${rules.port}` ||
-    rules.allowedOrigins.includes(origin)
+    origin === `http://127.0.0.1:${rules.port}` || origin === `http://localhost:${rules.port}` || rules.allowedOrigins.includes(origin)
   );
 }
 

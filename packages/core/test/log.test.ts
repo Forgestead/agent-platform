@@ -1,9 +1,10 @@
-import { afterAll, afterEach, beforeEach, describe, expect, type Mock, spyOn, test } from 'bun:test';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 
-import { LOG_DIR, LOG_FILE, fileLogPath, log, startFileLog, stopFileLog } from '../src/log.ts';
+import { afterAll, afterEach, beforeEach, describe, expect, type Mock, spyOn, test } from 'bun:test';
+
+import { fileLogPath, log, LOG_DIR, LOG_FILE, startFileLog, stopFileLog } from '../src/log.ts';
 
 const root = mkdtempSync(join(tmpdir(), 'agent-core-log-'));
 let seq = 0;
@@ -17,7 +18,11 @@ function newHome(): string {
 }
 
 function read(path: string): string[] {
-  return existsSync(path) ? readFileSync(path, 'utf8').split('\n').filter((l) => l !== '') : [];
+  return existsSync(path)
+    ? readFileSync(path, 'utf8')
+        .split('\n')
+        .filter((l) => l !== '')
+    : [];
 }
 
 /** 표준 출력에 찍힌 줄(시험 중에는 화면에 내지 않는다). */

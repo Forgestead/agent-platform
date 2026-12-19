@@ -1,14 +1,18 @@
-import { describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+import { describe, expect, test } from 'bun:test';
 
 import { locateClaude } from '../src/claude/locator.ts';
 
 /** dev `test/agent-tools.test.ts` 의 「Claude Code 실행 파일 찾기」 묶음을 옮긴 것. */
 describe('Claude Code 실행 파일 찾기', () => {
   /** 파일 목록으로 흉내 낸 디스크. */
-  const disk = (...files: string[]) => (file: string) => files.includes(file);
+  const disk =
+    (...files: string[]) =>
+    (file: string) =>
+      files.includes(file);
 
   test('Windows: PATH → npm 전역 → ~/.local/bin', () => {
     const home = 'C:\\Users\\me';
@@ -32,7 +36,9 @@ describe('Claude Code 실행 파일 찾기', () => {
     const home = '/home/me';
     expect(locateClaude('linux', home, '', null, disk('/home/me/.local/bin/claude.exe'))).toBeNull();
     expect(locateClaude('linux', home, '', null, disk('/home/me/.local/bin/claude'))).toBe('/home/me/.local/bin/claude');
-    expect(locateClaude('darwin', home, '/a:/b', null, disk('/home/me/.local/bin/claude', '/opt/homebrew/bin/claude'))).toBe('/opt/homebrew/bin/claude');
+    expect(locateClaude('darwin', home, '/a:/b', null, disk('/home/me/.local/bin/claude', '/opt/homebrew/bin/claude'))).toBe(
+      '/opt/homebrew/bin/claude',
+    );
     expect(locateClaude('darwin', home, '/a: :/b', undefined, disk('/opt/homebrew/bin/claude', '/b/claude'))).toBe('/b/claude');
   });
 

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { NONCE_PARAM, PROOF_SCHEME, isNonce, newNonce, proofMatches, proofOf, selfProbePath } from '../src/platform/peer-proof.ts';
+import { isNonce, newNonce, NONCE_PARAM, PROOF_SCHEME, proofMatches, proofOf, selfProbePath } from '../src/platform/peer-proof.ts';
 
 const TOKEN = '0123456789abcdef0123456789abcdef';
 const NONCE = 'fedcba9876543210fedcba9876543210';
@@ -16,7 +16,17 @@ describe('nonce', () => {
   });
 
   test('꼴이 틀리면 받지 않는다(아무 글이나 받아 계산하지 않는다)', () => {
-    for (const bad of ['', 'abc', NONCE.toUpperCase(), `${NONCE}0`, NONCE.slice(1), `${NONCE.slice(1)}g`, ` ${NONCE.slice(1)}`, `${NONCE.slice(1)}\n`, 'x'.repeat(10_000)]) {
+    for (const bad of [
+      '',
+      'abc',
+      NONCE.toUpperCase(),
+      `${NONCE}0`,
+      NONCE.slice(1),
+      `${NONCE.slice(1)}g`,
+      ` ${NONCE.slice(1)}`,
+      `${NONCE.slice(1)}\n`,
+      'x'.repeat(10_000),
+    ]) {
       expect(isNonce(bad), JSON.stringify(bad.slice(0, 40))).toBe(false);
     }
     for (const bad of [null, undefined, 42, {}, [NONCE]]) {

@@ -11,11 +11,12 @@
  *   단독 `sleep 75` 는 Claude Code 2.1.346 이 막는다(「Blocked: standalone sleep」, 실측) — 학습 스크립트처럼 파이썬으로 기다린다
  * - reuse: 같은 앱 안 MCP 서버 인스턴스를 두 실행에 차례로 넘기면 둘째 실행의 도구도 도는지
  */
-import { createSdkMcpServer, type McpSdkServerConfigWithInstance, query as sdkQuery, tool } from '@anthropic-ai/claude-agent-sdk';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+import { createSdkMcpServer, type McpSdkServerConfigWithInstance, query as sdkQuery, tool } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
 
 import { type ClaudeRunRequest, type ClaudeRunResult, type QueryFn, runClaude, type RunnerDeps } from '../src/claude/runner.ts';
@@ -147,7 +148,11 @@ if (runs('tool')) {
     const recorded = toolRun.events.filter((e) => e.kind === 'TOOL' && e.message.startsWith('mcp__smoke__record_note'));
     check('맞춤 도구: 활동 이벤트의 도구 호출', recorded.length === 1, `record_note ${recorded.length}회, 전체 ${toolRun.run.toolCalls}회`);
     const detail = recorded[0]?.detail ?? '';
-    check('맞춤 도구: TOOL detail 에 도구 id 와 전체 입력', detail.includes('"toolUseId"') && detail.includes('MANGO-17') && recorded[0]?.toolUseId !== null, detail.slice(0, 160));
+    check(
+      '맞춤 도구: TOOL detail 에 도구 id 와 전체 입력',
+      detail.includes('"toolUseId"') && detail.includes('MANGO-17') && recorded[0]?.toolUseId !== null,
+      detail.slice(0, 160),
+    );
   }
 }
 
@@ -168,10 +173,16 @@ if (runs('sandbox')) {
     check('샌드박스: 실행', sandboxRun.run !== null);
     if (sandboxRun.run !== null) {
       const tried = sandboxRun.events.some((e) => e.kind === 'TOOL' && e.message.includes(outside));
-      const results = sandboxRun.events.filter((e) => e.kind === 'TOOL_RESULT' || e.kind === 'ERROR').map((e) => `${e.message} ${e.detail ?? ''}`);
+      const results = sandboxRun.events
+        .filter((e) => e.kind === 'TOOL_RESULT' || e.kind === 'ERROR')
+        .map((e) => `${e.message} ${e.detail ?? ''}`);
       check('샌드박스: 작업 폴더 안 쓰기 성공', existsSync(join(work, 'inside.txt')));
       check('샌드박스: 밖 쓰기를 실제로 시도했다', tried);
-      check('샌드박스: 밖 쓰기 막힘', !existsSync(outside), results.find((r) => /not permitted|denied|read-only/i.test(r))?.slice(0, 200) ?? '');
+      check(
+        '샌드박스: 밖 쓰기 막힘',
+        !existsSync(outside),
+        results.find((r) => /not permitted|denied|read-only/i.test(r))?.slice(0, 200) ?? '',
+      );
     }
   }
 }
@@ -192,7 +203,10 @@ if (runs('idle')) {
     { query: recordingQuery(seen) },
   );
   const use = seen.find((s) => s.type === 'assistant' && JSON.stringify(s.message).includes('time.sleep(75)'));
-  const done = use === undefined ? undefined : seen.find((s) => s.at >= use.at && s.type === 'user' && JSON.stringify(s.message).includes('tool_result'));
+  const done =
+    use === undefined
+      ? undefined
+      : seen.find((s) => s.at >= use.at && s.type === 'user' && JSON.stringify(s.message).includes('tool_result'));
   const during = use === undefined ? [] : seen.filter((s) => s.at > use.at && (done === undefined || s.at < done.at));
   const gaps = seen.slice(1).map((s, i) => s.at - seen[i]!.at);
   console.log(`  메시지 ${seen.length}개, 가장 긴 사이 ${Math.max(0, ...gaps)}ms`);

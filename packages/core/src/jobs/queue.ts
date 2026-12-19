@@ -263,7 +263,12 @@ export class JobQueue {
     this.#close(id, 'FAILED', { error: message }, ['ERROR', `✖ 실패: ${message}`]);
   }
 
-  #close(id: number, status: 'DONE' | 'FAILED' | 'ABORTED', outcome: { result?: unknown; error?: string }, event: [JobEventKind, string]): void {
+  #close(
+    id: number,
+    status: 'DONE' | 'FAILED' | 'ABORTED',
+    outcome: { result?: unknown; error?: string },
+    event: [JobEventKind, string],
+  ): void {
     try {
       this.#store.finish(id, status, outcome);
     } catch (e) {

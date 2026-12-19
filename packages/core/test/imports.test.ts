@@ -1,6 +1,7 @@
-import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+
+import { describe, expect, test } from 'bun:test';
 
 /** 가져오기 경계를 지키는지 소스 글로 본다. 경로 이름은 `/` 로 맞춘다(Windows 에서도 같게). */
 const SRC = join(import.meta.dir, '..', 'src');
@@ -45,7 +46,12 @@ describe('api/', () => {
   });
 
   test('api/ 밖을 가져오는 줄을 잡는다', () => {
-    const bad = ["import { log } from '../log.ts';", "import { readFileSync } from 'node:fs';", "export type { X } from './sub/x.ts';", "import type { Hono } from 'hono';"];
+    const bad = [
+      "import { log } from '../log.ts';",
+      "import { readFileSync } from 'node:fs';",
+      "export type { X } from './sub/x.ts';",
+      "import type { Hono } from 'hono';",
+    ];
     for (const line of bad) {
       expect(specifiersOf(line).filter(leavesApi), line).toHaveLength(1);
     }

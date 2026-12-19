@@ -53,7 +53,13 @@ describe('기본 구성', () => {
   test('모델·노력·턴 상한·덧붙일 시스템 프롬프트·편집 허용', async () => {
     const fake = fakeClaude(ok());
     const r = await runClaude(
-      request({ model: 'haiku', effort: 'low', maxTurns: 12, appendSystemPrompt: '  기록은 도구로 남기세요.\n', permissionMode: 'acceptEdits' }),
+      request({
+        model: 'haiku',
+        effort: 'low',
+        maxTurns: 12,
+        appendSystemPrompt: '  기록은 도구로 남기세요.\n',
+        permissionMode: 'acceptEdits',
+      }),
       fake.deps,
     );
     expect(fake.calls[0]!.options).toMatchObject({
@@ -135,10 +141,20 @@ describe('환경', () => {
   test('앱 비밀을 지우고 세션 값·extraEnv 를 얹은 뒤, 자격 차단을 마지막에 건다', async () => {
     registerSecretKeys('CORE_RUNNER_TEST_SECRET');
     const fake = fakeClaude(ok(), {
-      osEnv: { PATH: '/bin', GITHUB_TOKEN: 'secret', CORE_RUNNER_TEST_SECRET: 's', GRADLE_OPTS: '-Xmx1g', GH_TOKEN: 'gho_user', SSH_AUTH_SOCK: '/tmp/agent' },
+      osEnv: {
+        PATH: '/bin',
+        GITHUB_TOKEN: 'secret',
+        CORE_RUNNER_TEST_SECRET: 's',
+        GRADLE_OPTS: '-Xmx1g',
+        GH_TOKEN: 'gho_user',
+        SSH_AUTH_SOCK: '/tmp/agent',
+      },
     });
     await runClaude(
-      request({ timeoutMs: 30 * 60_000, extraEnv: { PAPER_DIR: '/papers', BASH_DEFAULT_TIMEOUT_MS: '120000', GH_TOKEN: 'gho_from_product' } }),
+      request({
+        timeoutMs: 30 * 60_000,
+        extraEnv: { PAPER_DIR: '/papers', BASH_DEFAULT_TIMEOUT_MS: '120000', GH_TOKEN: 'gho_from_product' },
+      }),
       fake.deps,
     );
     const env = fake.calls[0]!.options.env!;
@@ -180,10 +196,15 @@ describe('맞춤 도구', () => {
       name: 'research',
       version: '1.0.0',
       tools: [
-        tool('save_paper_analysis', '논문 분석을 저장한다', { paperId: z.string(), score: z.number().int().min(1).max(5) }, async (args) => {
-          saved.push(args);
-          return { content: [{ type: 'text', text: `저장함: ${args.paperId}` }] };
-        }),
+        tool(
+          'save_paper_analysis',
+          '논문 분석을 저장한다',
+          { paperId: z.string(), score: z.number().int().min(1).max(5) },
+          async (args) => {
+            saved.push(args);
+            return { content: [{ type: 'text', text: `저장함: ${args.paperId}` }] };
+          },
+        ),
         tool('fail', '언제나 실패', {}, async () => {
           throw new Error('DB 가 잠겨 있습니다');
         }),
@@ -228,7 +249,11 @@ describe('맞춤 도구', () => {
 
     const denied = fakeClaude(script);
     await runClaude(
-      request({ mcpServers: { research: researchServer(saved) }, allowedTools: ['mcp__research'], disallowedTools: ['mcp__research__save_paper_analysis'] }),
+      request({
+        mcpServers: { research: researchServer(saved) },
+        allowedTools: ['mcp__research'],
+        disallowedTools: ['mcp__research__save_paper_analysis'],
+      }),
       denied.deps,
     );
     expect(denied.calls[0]!.tools[0]!.allowed).toBe(false);
@@ -261,7 +286,11 @@ describe('맞춤 도구', () => {
 describe('샌드박스', () => {
   test('주면 켜고, 쓸 수 없을 때 실패하게(failIfUnavailable) 기본값을 둔다. 시작 실패를 결과로 받는다', async () => {
     const fake = fakeClaude(ok());
-    const sandbox = { network: { allowedDomains: ['pypi.org'] }, filesystem: { allowWrite: ['/work/research/p1'] }, autoAllowBashIfSandboxed: true };
+    const sandbox = {
+      network: { allowedDomains: ['pypi.org'] },
+      filesystem: { allowWrite: ['/work/research/p1'] },
+      autoAllowBashIfSandboxed: true,
+    };
     await runClaude(request({ permissionMode: 'acceptEdits', allowedTools: ['Bash'], sandbox }), fake.deps);
     const options = fake.calls[0]!.options;
     expect(options.sandbox).toEqual({ enabled: true, failIfUnavailable: true, ...sandbox });
@@ -316,7 +345,13 @@ describe('결과와 실패', () => {
   test('활동 이벤트를 받는 쪽에 넘기고 도구 호출을 센다', async () => {
     const events: [string, string][] = [];
     const fake = fakeClaude(
-      ok(text('파일을 봅니다.'), toolUse('t1', 'Read', { file_path: '/work/research/p1/notes.md' }), toolResult('t1', '내용'), toolUse('t2', 'Bash', { command: 'ls' }), toolResult('t2', 'a\nb')),
+      ok(
+        text('파일을 봅니다.'),
+        toolUse('t1', 'Read', { file_path: '/work/research/p1/notes.md' }),
+        toolResult('t1', '내용'),
+        toolUse('t2', 'Bash', { command: 'ls' }),
+        toolResult('t2', 'a\nb'),
+      ),
     );
     const r = await runClaude(request({ onActivity: (kind, message) => events.push([kind, message]) }), fake.deps);
     expect(r.toolCalls).toBe(2);
@@ -342,7 +377,11 @@ describe('결과와 실패', () => {
     expect(error.aborted).toBe(false);
     expect(error.subtype).toBe('error_max_turns');
     expect(error.message).toBe('claude(agent) 오류로 끝남: (오류) error_max_turns Reached maximum number of turns (80)');
-    expect(error.run).toMatchObject({ sessionId: SESSION, turns: 80, usage: { input: 10, output: 20, cacheRead: 30, cacheCreate: 40, costUsd: 0.01 } });
+    expect(error.run).toMatchObject({
+      sessionId: SESSION,
+      turns: 80,
+      usage: { input: 10, output: 20, cacheRead: 30, cacheCreate: 40, costUsd: 0.01 },
+    });
   });
 
   test('종료 코드와 stderr 를 오류 글에 싣는다', async () => {
