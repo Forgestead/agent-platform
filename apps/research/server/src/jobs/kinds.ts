@@ -169,6 +169,12 @@ export const KINDS: Readonly<Record<JobKind, KindSpec>> = {
   STATUS: spec('STATUS', READ, ['set_stage', 'add_todo', 'record_finding']),
 };
 
+/**
+ * 기동 때 치우는 실행 임시 폴더의 나이(`run-temp.ts` 의 `sweepStaleRunTempDirs`). 샌드박스 작업의 가장 긴 상한에 10분을
+ * 더한다: 그보다 오래된 폴더는 어느 인스턴스의 도는 실행 것도 아니다.
+ */
+export const STALE_RUN_TEMP_MS = Math.max(...SANDBOX_KINDS.map((k) => KINDS[k].timeoutMs)) + 10 * MINUTE;
+
 /** 표의 한 줄. 샌드박스 여부는 {@link SANDBOX_KINDS} 한 곳에서 정한다. */
 function spec(
   kind: JobKind,
@@ -266,6 +272,8 @@ export function requestFor<K extends JobKind>(kind: K, args: RequestArgsFor<K>):
   if (s.sandbox && tempDir === null) {
     throw new TypeError(`${kind} 는 샌드박스에서 돌아 그 실행만의 임시 폴더(tempDir)가 필요합니다.`);
   }
+  // 알림 폴더가 링크 아래(macOS 의 /var -> /private/var 등)여도 막히게 적은 경로와 실제 경로를 함께 넣는다
+  const denyPaths = (args.shellDenyPaths ?? []).flatMap((p) => projectRoots(p));
   return {
     cwd: args.cwd,
     prompt: args.prompt,
@@ -285,9 +293,9 @@ export function requestFor<K extends JobKind>(kind: K, args: RequestArgsFor<K>):
           allowUnsandboxedCommands: false,
           network: { allowedDomains: [...args.allowedDomains] },
           filesystem: {
-            denyRead: [...SANDBOX_DENY_READ, ...(args.shellDenyPaths ?? [])],
+            denyRead: [...SANDBOX_DENY_READ, ...denyPaths],
             allowRead: sandboxAllowRead(args.cwd, args.shellReads ?? []),
-            denyWrite: [...sandboxDenyWrite(args.cwd, s.shellDenyWrites), ...(args.shellDenyPaths ?? [])],
+            denyWrite: [...sandboxDenyWrite(args.cwd, s.shellDenyWrites), ...denyPaths],
           },
         }
       : null,

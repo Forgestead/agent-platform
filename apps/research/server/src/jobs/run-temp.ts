@@ -1,4 +1,4 @@
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { existsSync, lstatSync, mkdtempSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { log } from '@forgestead/agent-core/log.ts';
@@ -21,7 +21,7 @@ export function makeRunTempDir(base = '/tmp'): string {
 
 /**
  * 실행이 끝난 뒤 지운다. 실패해도 작업 결과에 영향을 주지 않도록 던지지 않고 경고만 남긴다. 서버가 실행 중에 죽어 남은
- * 폴더는 치우지 않는다(README 「남은 위험」).
+ * 폴더는 다음 기동 때 {@link sweepStaleRunTempDirs} 가 치운다.
  */
 export function removeRunTempDir(dir: string): void {
   try {
@@ -29,6 +29,49 @@ export function removeRunTempDir(dir: string): void {
   } catch (e) {
     log.warn(`실행의 임시 폴더를 지우지 못했습니다: ${dir} (${e instanceof Error ? e.message : String(e)})`);
   }
+}
+
+/** `mkdtempSync(join(base, 'ra-'))` 가 만드는 이름(뒤에 여섯 글자). 다른 프로그램의 `ra-…` 를 건드리지 않게 꼴을 좁힌다. */
+const RUN_TEMP_NAME = /^ra-[A-Za-z0-9]{6}$/;
+
+/**
+ * 서버가 실행 도중 죽어 남은 실행의 임시 폴더를 치운다(기동 때 한 번). 지운 경로들을 돌려준다.
+ *
+ * - `base` 바로 아래의 `ra-XXXXXX` 꼴 폴더 가운데, 링크가 아니고 이 사용자 것이며 마지막으로 바뀐 지 `olderThanMs` 가 넘은
+ *   것만 지운다. 같은 PC 에서 다른 홈으로 띄운 인스턴스의 실행이 쓰는 폴더를 지우지 않도록, 넘기는 값은 샌드박스 작업의
+ *   가장 긴 상한보다 길게 준다(그보다 오래 도는 실행은 없다). 바뀐 시각(mtime)은 안에 파일이 생기면 늦춰질 뿐이라 안전한
+ *   쪽으로만 어긋난다.
+ * - 지우지 못한 것은 경고만 남기고 넘어간다(기동을 막지 않는다). uid 가 없는 OS(Windows)에서는 아무것도 하지 않는다
+ *   (그곳에서는 샌드박스 작업을 돌리지 않는다).
+ */
+export function sweepStaleRunTempDirs(
+  olderThanMs: number,
+  base = '/tmp',
+  now = Date.now(),
+  uid: number | null = process.getuid?.() ?? null,
+): string[] {
+  if (uid === null) return [];
+  let names: string[];
+  try {
+    names = readdirSync(base);
+  } catch {
+    return [];
+  }
+  const removed: string[] = [];
+  for (const name of names) {
+    if (!RUN_TEMP_NAME.test(name)) continue;
+    const dir = join(base, name);
+    let st;
+    try {
+      st = lstatSync(dir);
+    } catch {
+      continue;
+    }
+    if (!st.isDirectory() || st.uid !== uid || now - st.mtimeMs <= olderThanMs) continue;
+    removeRunTempDir(dir);
+    if (!existsSync(dir)) removed.push(dir);
+  }
+  return removed;
 }
 
 /**
