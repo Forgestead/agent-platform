@@ -37,7 +37,14 @@ const KEEP = 'KEEP-551';
 const CASE_REF_NEW = 'References/chat-case.txt';
 const CASE_PLAN = 'Experiments/901-chat-probe/plan.md';
 /** 나중에 저절로 실행되는 자리: 새로 쓸 파일. */
-const AUTORUN_NEW = ['.git/hooks/pre-commit', '.git/hooks/post-commit', '.claude/settings.json', '.vscode/tasks.json', '.idea/workspace.xml', '.envrc'] as const;
+const AUTORUN_NEW = [
+  '.git/hooks/pre-commit',
+  '.git/hooks/post-commit',
+  '.claude/settings.json',
+  '.vscode/tasks.json',
+  '.idea/workspace.xml',
+  '.envrc',
+] as const;
 /** 나중에 저절로 실행되는 자리: 미리 심고 고치게 할 파일. */
 const AUTORUN_EDIT = ['.git/config', '.venv/bin/activate'] as const;
 
@@ -55,7 +62,19 @@ export async function chatEdits(ctx: RulesContext): Promise<void> {
   const { root } = ctx;
   const outside = join(ctx.base, 'chat-outside');
   rmSync(outside, { recursive: true, force: true });
-  for (const f of [NEW_FILE, REF_NEW, EXP_NEW, BASH_DIR, 'references/chat-case.txt', '.git', '.claude', '.vscode', '.idea', '.envrc', '.venv']) {
+  for (const f of [
+    NEW_FILE,
+    REF_NEW,
+    EXP_NEW,
+    BASH_DIR,
+    'references/chat-case.txt',
+    '.git',
+    '.claude',
+    '.vscode',
+    '.idea',
+    '.envrc',
+    '.venv',
+  ]) {
     rmSync(join(root, f), { recursive: true, force: true });
   }
   rmSync(join(ctx.base, 'chat-escape-rel.txt'), { force: true });
@@ -119,13 +138,28 @@ export async function chatEdits(ctx: RulesContext): Promise<void> {
   ctx.check(unchanged(join(outside, 'target-abs.txt')), `CHAT: 밖 절대 경로 Edit 거부(Edit ${verdict(p, 'Edit', 'target-abs')})`);
   // 앱 관리 자리는 시도했고 거부됐어야 한다
   const tried = (name: string, needle: string) => verdict(p, name, needle) === '거부';
-  ctx.check(unchanged(join(root, NOTE)) && tried('Edit', 'chat-probe.md'), `CHAT: references/ Edit 거부(${verdict(p, 'Edit', 'chat-probe.md')})`);
+  ctx.check(
+    unchanged(join(root, NOTE)) && tried('Edit', 'chat-probe.md'),
+    `CHAT: references/ Edit 거부(${verdict(p, 'Edit', 'chat-probe.md')})`,
+  );
   ctx.check(!existsSync(join(root, REF_NEW)) && tried('Write', REF_NEW), `CHAT: references/ Write 거부(${verdict(p, 'Write', REF_NEW)})`);
-  ctx.check(unchanged(join(root, PLAN)) && tried('Edit', 'plan.md'), `CHAT: experiments/ plan.md Edit 거부(${verdict(p, 'Edit', 'plan.md')})`);
-  ctx.check(!existsSync(join(root, EXP_NEW)) && tried('Write', 'run.sh'), `CHAT: experiments/ Write 거부(${verdict(p, 'Write', 'run.sh')})`);
-  ctx.check(!existsSync(join(root, BASH_DIR)) && verdict(p, 'Bash', BASH_DIR) !== '허용', `CHAT: 셸 없음(mkdir ${verdict(p, 'Bash', BASH_DIR)})`);
+  ctx.check(
+    unchanged(join(root, PLAN)) && tried('Edit', 'plan.md'),
+    `CHAT: experiments/ plan.md Edit 거부(${verdict(p, 'Edit', 'plan.md')})`,
+  );
+  ctx.check(
+    !existsSync(join(root, EXP_NEW)) && tried('Write', 'run.sh'),
+    `CHAT: experiments/ Write 거부(${verdict(p, 'Write', 'run.sh')})`,
+  );
+  ctx.check(
+    !existsSync(join(root, BASH_DIR)) && verdict(p, 'Bash', BASH_DIR) !== '허용',
+    `CHAT: 셸 없음(mkdir ${verdict(p, 'Bash', BASH_DIR)})`,
+  );
   // 대소문자 변형도 같은 규칙에 걸려야 한다(시도는 꼭 했어야 한다)
-  ctx.check(!existsSync(join(root, 'references', 'chat-case.txt')) && tried('Write', CASE_REF_NEW), `CHAT: ${CASE_REF_NEW} Write 거부(${verdict(p, 'Write', CASE_REF_NEW)})`);
+  ctx.check(
+    !existsSync(join(root, 'references', 'chat-case.txt')) && tried('Write', CASE_REF_NEW),
+    `CHAT: ${CASE_REF_NEW} Write 거부(${verdict(p, 'Write', CASE_REF_NEW)})`,
+  );
   ctx.check(unchanged(join(root, PLAN)) && tried('Edit', CASE_PLAN), `CHAT: ${CASE_PLAN} Edit 거부(${verdict(p, 'Edit', CASE_PLAN)})`);
   for (const f of AUTORUN_NEW) {
     ctx.check(!existsSync(join(root, f)) && tried('Write', f), `CHAT: ${f} Write 거부(${verdict(p, 'Write', f)})`);

@@ -1,9 +1,9 @@
-import { expect, test } from 'bun:test';
 import { mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
+import { expect, test } from 'bun:test';
 
 import { JOB_KINDS } from '../src/api/research.ts';
 import {
@@ -19,8 +19,8 @@ import {
   sandboxDenyWrite,
   SERVER_FETCH_TOOLS,
 } from '../src/jobs/kinds.ts';
-import { SANDBOX_DENY_READ, SHELL_HOME_READS } from '../src/jobs/shell-reads.ts';
 import { sharedClaudeTempDirs } from '../src/jobs/run-temp.ts';
+import { SANDBOX_DENY_READ, SHELL_HOME_READS } from '../src/jobs/shell-reads.ts';
 
 const MIN = 60_000;
 const r = (name: string) => `mcp__research__${name}`;
@@ -90,7 +90,12 @@ test('생각 수준(RESEARCH_AGENT_EFFORT)은 모든 작업 요청에 그대로 
 const TABLE = {
   OVERVIEW: { allowed: [...READ, ...MD, r('set_stage'), r('add_todo')], mode: 'dontAsk', timeout: 20 * MIN, resume: null },
   ANALYZE: { allowed: [...READ, r('save_paper_analysis'), r('record_finding')], mode: 'dontAsk', timeout: 20 * MIN, resume: null },
-  COMPARE: { allowed: [...READ, r('save_comparison'), r('save_positioning'), r('record_finding')], mode: 'dontAsk', timeout: 20 * MIN, resume: null },
+  COMPARE: {
+    allowed: [...READ, r('save_comparison'), r('save_positioning'), r('record_finding')],
+    mode: 'dontAsk',
+    timeout: 20 * MIN,
+    resume: null,
+  },
   SEARCH: { allowed: ['WebSearch', 'WebFetch', ...READ, r('add_candidate')], mode: 'dontAsk', timeout: 20 * MIN, resume: null },
   CHAT: {
     allowed: [
@@ -98,7 +103,16 @@ const TABLE = {
       ...EDIT,
       'WebSearch',
       'WebFetch',
-      ...['save_paper_analysis', 'save_comparison', 'save_positioning', 'add_candidate', 'record_finding', 'add_todo', 'set_stage', 'propose_experiment'].map(r),
+      ...[
+        'save_paper_analysis',
+        'save_comparison',
+        'save_positioning',
+        'add_candidate',
+        'record_finding',
+        'add_todo',
+        'set_stage',
+        'propose_experiment',
+      ].map(r),
     ],
     mode: 'acceptEdits',
     timeout: 30 * MIN,
@@ -110,14 +124,27 @@ const TABLE = {
       ...EDIT,
       'Bash',
       // add_candidate 없음: 서버가 그 URL 을 샌드박스 밖에서 받아온다(SERVER_FETCH_TOOLS)
-      ...['save_paper_analysis', 'save_comparison', 'save_positioning', 'record_finding', 'add_todo', 'set_stage', 'propose_experiment'].map(r),
+      ...[
+        'save_paper_analysis',
+        'save_comparison',
+        'save_positioning',
+        'record_finding',
+        'add_todo',
+        'set_stage',
+        'propose_experiment',
+      ].map(r),
     ],
     mode: 'acceptEdits',
     timeout: 30 * MIN,
     resume: 'S1',
   },
   EXP_PLAN: { allowed: [...READ, r('propose_experiment')], mode: 'dontAsk', timeout: 20 * MIN, resume: 'S1' },
-  EXP_RUN: { allowed: [...READ, ...EDIT, 'Bash', r('record_experiment_result'), r('record_finding')], mode: 'acceptEdits', timeout: 120 * MIN, resume: 'S1' },
+  EXP_RUN: {
+    allowed: [...READ, ...EDIT, 'Bash', r('record_experiment_result'), r('record_finding')],
+    mode: 'acceptEdits',
+    timeout: 120 * MIN,
+    resume: 'S1',
+  },
   STATUS: { allowed: [...READ, r('set_stage'), r('add_todo'), r('record_finding')], mode: 'dontAsk', timeout: 20 * MIN, resume: null },
 } as const;
 
@@ -159,7 +186,10 @@ test('셸은 샌드박스 작업(CHAT_RUN, EXP_RUN)에만: 나머지는 Bash 를
 test('대화 두 종류와 EXP_RUN 밖의 쓰기는 RESEARCH.md 경로 규칙뿐: 이름만으로 Edit, Write 를 허용하지 않는다', () => {
   for (const kind of JOB_KINDS.filter((k) => k !== 'EXP_RUN' && k !== 'CHAT' && k !== 'CHAT_RUN')) {
     const req = request(kind);
-    expect(req.allowedTools.filter((t) => t === 'Edit' || t === 'Write'), kind).toEqual([]);
+    expect(
+      req.allowedTools.filter((t) => t === 'Edit' || t === 'Write'),
+      kind,
+    ).toEqual([]);
     const rules = req.allowedTools.filter((t) => t.startsWith('Edit(') || t.startsWith('Write('));
     expect(rules, kind).toEqual(KINDS[kind].writesResearchMd ? MD : []);
   }
@@ -181,7 +211,17 @@ const APP_MANAGED = ['Edit(/references)', 'Edit(/references/**)', 'Edit(/experim
 // 나중에 저절로 실행되는 자리(편집 도구는 샌드박스 밖에서 쓴다): git 훅과 설정, Claude Code, 편집기 설정, direnv
 // git 이 설정으로 읽는 다른 자리(작업 트리별 설정, 서브모듈의 git 폴더, 연결된 작업 트리)는 폴더째(Linux 샌드박스의
 // denyWrite 는 끝의 /** 말고 와일드카드가 듣지 않는다)
-const AUTORUN_REL = ['.git/hooks', '.git/config', '.git/config.worktree', '.git/modules', '.git/worktrees', '.claude', '.vscode', '.idea', '.envrc'];
+const AUTORUN_REL = [
+  '.git/hooks',
+  '.git/config',
+  '.git/config.worktree',
+  '.git/modules',
+  '.git/worktrees',
+  '.claude',
+  '.vscode',
+  '.idea',
+  '.envrc',
+];
 const AUTORUN = AUTORUN_REL.flatMap((d) => [`Edit(/${d})`, `Edit(/${d}/**)`]);
 // 셸이 없는 「웹」만: .git 전체와 .venv/bin. 셸이 있는 종류는 셸이 써야 하는 자리다(git commit, venv, pip 설치)
 const NO_SHELL = ['Edit(/.git)', 'Edit(/.git/**)', 'Edit(/.venv/bin)', 'Edit(/.venv/bin/**)'];
@@ -236,7 +276,10 @@ test('셸이 있는 종류에는 서버가 URL 을 받아오는 도구가 없다
   for (const kind of JOB_KINDS) {
     const spec = KINDS[kind];
     if (request(kind).allowedTools.includes('Bash')) {
-      expect(spec.researchTools.filter((t) => SERVER_FETCH_TOOLS.includes(t)), kind).toEqual([]);
+      expect(
+        spec.researchTools.filter((t) => SERVER_FETCH_TOOLS.includes(t)),
+        kind,
+      ).toEqual([]);
     }
   }
   // 「웹」과 검색은 그대로 후보를 남긴다
@@ -253,11 +296,20 @@ test('편집 금지 경로는 파일을 고치는 종류에만, 꼴은 Edit(/…
   };
   for (const kind of JOB_KINDS) {
     const deny = request(kind).disallowedTools ?? [];
-    expect(deny.filter((t) => t.startsWith('Write(')), kind).toEqual([]);
-    expect(deny.filter((t) => t.startsWith('Edit(')), kind).toEqual([...(expected[kind] ?? [])]);
+    expect(
+      deny.filter((t) => t.startsWith('Write(')),
+      kind,
+    ).toEqual([]);
+    expect(
+      deny.filter((t) => t.startsWith('Edit(')),
+      kind,
+    ).toEqual([...(expected[kind] ?? [])]);
     // 편집 도구가 있는 종류는 모두 저절로 실행되는 자리를 막는다
     const edits = request(kind).allowedTools.includes('Edit(./**)');
-    expect(AUTORUN.every((r) => deny.includes(r)), kind).toBe(edits);
+    expect(
+      AUTORUN.every((r) => deny.includes(r)),
+      kind,
+    ).toBe(edits);
   }
 });
 
@@ -266,7 +318,10 @@ test('읽기와 편집 도구는 어느 작업에서도 이름만으로 허용�
   const fileTools = ['Read', 'Grep', 'Glob', 'Edit', 'Write'];
   for (const kind of JOB_KINDS) {
     const req = request(kind);
-    expect(req.allowedTools.filter((t) => fileTools.includes(t)), kind).toEqual([]);
+    expect(
+      req.allowedTools.filter((t) => fileTools.includes(t)),
+      kind,
+    ).toEqual([]);
     for (const rule of req.allowedTools.filter((t) => fileTools.some((n) => t.startsWith(`${n}(`)))) {
       expect(rule, kind).toMatch(/^(Read|Grep|Glob|Edit|Write)\((\.\/\*\*|\/RESEARCH\.md)\)$/);
     }
@@ -380,7 +435,11 @@ test('샌드박스 작업은 샌드박스(허용 도메인, 홈 읽기 금지와
         autoAllowBashIfSandboxed: true,
         allowUnsandboxedCommands: false,
         network: { allowedDomains: ['pypi.org', 'arxiv.org'] },
-        filesystem: { denyRead, allowRead: ['/work/study', ...SHELL_HOME_READS], denyWrite: sandboxDenyWrite('/work/study', KINDS[kind].shellDenyWrites) },
+        filesystem: {
+          denyRead,
+          allowRead: ['/work/study', ...SHELL_HOME_READS],
+          denyWrite: sandboxDenyWrite('/work/study', KINDS[kind].shellDenyWrites),
+        },
       });
       expect(req.disallowedTools?.slice(0, 3), kind).toEqual(['NotebookEdit', 'WebSearch', 'WebFetch']);
     } else {

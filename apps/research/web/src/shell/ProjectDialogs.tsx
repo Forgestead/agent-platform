@@ -5,9 +5,9 @@ import { type FormEvent, useState } from 'react';
 import { api, errorText } from '../lib/api.ts';
 import { looksAbsolute, looksDomain } from '../lib/format.ts';
 import { app, useProject } from '../lib/store.ts';
+import { X } from '../ui/icons.tsx';
 import { confirmAsk, Modal } from '../ui/Modal.tsx';
 import { toast } from '../ui/toast.tsx';
-import { X } from '../ui/icons.tsx';
 import { closeDialog, useDialog } from './dialogs.ts';
 
 /** 새 프로젝트 등록과 프로젝트 설정 창. 둘 다 앱 어디서나 연다(`openDialog`). */
@@ -51,7 +51,9 @@ function NewProjectForm() {
       void app.loadActive();
       closeDialog();
       toast(
-        r.job === null ? `「${r.project.name}」 프로젝트를 등록했습니다.` : `「${r.project.name}」 프로젝트를 등록했습니다. Claude 가 폴더를 읽고 연구 개요 초안(RESEARCH.md)을 씁니다.`,
+        r.job === null
+          ? `「${r.project.name}」 프로젝트를 등록했습니다.`
+          : `「${r.project.name}」 프로젝트를 등록했습니다. Claude 가 폴더를 읽고 연구 개요 초안(RESEARCH.md)을 씁니다.`,
         'ok',
       );
     } catch (e2) {
@@ -84,7 +86,14 @@ function NewProjectForm() {
         <label className="lb" htmlFor="np-name">
           이름 <span className="muted">(비우면 폴더 이름)</span>
         </label>
-        <input id="np-name" className="in" value={name} onChange={(e) => setName(e.target.value)} placeholder="예: 졸업 논문" autoComplete="off" />
+        <input
+          id="np-name"
+          className="in"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="예: 졸업 논문"
+          autoComplete="off"
+        />
       </div>
       <div className="field">
         <label className="check">
@@ -92,7 +101,9 @@ function NewProjectForm() {
           <span>
             <b>Claude 가 폴더를 읽고 개요 초안 쓰기</b>
             <br />
-            <span className="hint">폴더의 글과 코드를 읽고 연구 질문·방법·기여를 담은 RESEARCH.md 초안을 씁니다. 나중에 직접 고칠 수 있습니다.</span>
+            <span className="hint">
+              폴더의 글과 코드를 읽고 연구 질문·방법·기여를 담은 RESEARCH.md 초안을 씁니다. 나중에 직접 고칠 수 있습니다.
+            </span>
           </span>
         </label>
       </div>
@@ -217,10 +228,12 @@ function SettingsBody({ project }: { readonly project: ProjectView }) {
       body: (
         <>
           <p>
-            「<b>{project.name}</b>」 의 등록을 지웁니다. 이 앱에 남은 기록(문헌 분석, 비교, 후보, 실험, 발견, 할 일)도 함께 지워지고 대화와 작업 기록도 더는 보이지 않습니다.
+            「<b>{project.name}</b>」 의 등록을 지웁니다. 이 앱에 남은 기록(문헌 분석, 비교, 후보, 실험, 발견, 할 일)도 함께 지워지고 대화와
+            작업 기록도 더는 보이지 않습니다.
           </p>
           <p className="hint">
-            폴더 <code>{project.root}</code> 와 그 안의 파일(PDF, 노트, 실험 결과, RESEARCH.md)은 그대로 남습니다. 같은 폴더를 다시 등록할 수 있습니다.
+            폴더 <code>{project.root}</code> 와 그 안의 파일(PDF, 노트, 실험 결과, RESEARCH.md)은 그대로 남습니다. 같은 폴더를 다시 등록할
+            수 있습니다.
           </p>
         </>
       ),
@@ -258,7 +271,8 @@ function SettingsBody({ project }: { readonly project: ProjectView }) {
           실험 허용 도메인
         </label>
         <div className="hint">
-          실험 실행 때 네트워크는 이 도메인만 열립니다(샌드박스). 패키지 설치나 데이터 내려받기에 필요한 곳만 두세요. 비우면 네트워크를 모두 막습니다.
+          실험 실행 때 네트워크는 이 도메인만 열립니다(샌드박스). 패키지 설치나 데이터 내려받기에 필요한 곳만 두세요. 비우면 네트워크를 모두
+          막습니다.
         </div>
         <div className="chips domain-chips" aria-label="허용 도메인 목록">
           {domains.length === 0 ? <span className="hint">허용한 도메인이 없습니다(네트워크 막힘).</span> : null}
@@ -300,9 +314,9 @@ function SettingsBody({ project }: { readonly project: ProjectView }) {
           셸이 더 읽을 홈 경로
         </label>
         <div className="hint">
-          대화의 「실행」과 실험 실행의 셸은 홈을 읽지 못합니다(프로젝트 폴더와 파이썬, Node 같은 도구 자리만 엽니다). 데이터나 모델을 홈의 다른
-          곳에 두었으면 더하세요. 셸이 읽은 것은 다음 「웹」 차례가 볼 수 있으니 비밀이 없는 곳만 두세요. 비밀 자리(~/.ssh, ~/.aws 등)와 겹치면
-          저장되지 않습니다.
+          대화의 「실행」과 실험 실행의 셸은 홈을 읽지 못합니다(프로젝트 폴더와 파이썬, Node 같은 도구 자리만 엽니다). 데이터나 모델을 홈의
+          다른 곳에 두었으면 더하세요. 셸이 읽은 것은 다음 「웹」 차례가 볼 수 있으니 비밀이 없는 곳만 두세요. 비밀 자리(~/.ssh, ~/.aws
+          등)와 겹치면 저장되지 않습니다.
         </div>
         <div className="chips domain-chips" aria-label="셸이 더 읽을 홈 경로 목록">
           {reads.length === 0 ? <span className="hint">더한 경로가 없습니다(기본 도구 자리만).</span> : null}

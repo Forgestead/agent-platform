@@ -117,7 +117,10 @@ export const app = {
         set({ activeJobs: state.activeJobs.map((j) => (j.id === m.job.id ? m.job : j)) });
       }
       scheduleActive();
-    } else if (m.type === 'record' && (m.kind === 'project' || m.kind === 'stage' || m.kind === 'research-md' || m.kind === 'positioning')) {
+    } else if (
+      m.type === 'record' &&
+      (m.kind === 'project' || m.kind === 'stage' || m.kind === 'research-md' || m.kind === 'positioning')
+    ) {
       scheduleProjects();
     }
   },

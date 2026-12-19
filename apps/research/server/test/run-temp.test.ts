@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+import { afterEach, describe, expect, test } from 'bun:test';
 
 import { KINDS, SANDBOX_KINDS, STALE_RUN_TEMP_MS } from '../src/jobs/kinds.ts';
 import { sweepStaleRunTempDirs } from '../src/jobs/run-temp.ts';
@@ -11,7 +12,9 @@ const posix = process.platform !== 'win32';
 const bases: string[] = [];
 
 afterEach(() => {
-  for (const b of bases.splice(0)) rmSync(b, { recursive: true, force: true });
+  for (const b of bases.splice(0)) {
+    rmSync(b, { recursive: true, force: true });
+  }
 });
 
 function base(): string {

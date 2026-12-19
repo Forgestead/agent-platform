@@ -1,7 +1,6 @@
-import { expect, test } from 'bun:test';
-
 import { ParamError } from '@forgestead/agent-core/http/params.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
+import { expect, test } from 'bun:test';
 
 import type { ErrorBody } from '../src/api/views.ts';
 import { ConflictError, NotFoundError } from '../src/errors.ts';
@@ -14,9 +13,15 @@ async function reply(err: unknown): Promise<{ readonly status: number; readonly 
 
 test('고칠 수 있는 오류는 글을 그대로 { ok: false, result } 로: 입력 400, 없음 404, 충돌 409', async () => {
   expect(await reply(new InputError('이름이 비었습니다.'))).toEqual({ status: 400, body: { ok: false, result: '이름이 비었습니다.' } });
-  expect(await reply(new ParamError('id 가 숫자가 아닙니다.'))).toEqual({ status: 400, body: { ok: false, result: 'id 가 숫자가 아닙니다.' } });
+  expect(await reply(new ParamError('id 가 숫자가 아닙니다.'))).toEqual({
+    status: 400,
+    body: { ok: false, result: 'id 가 숫자가 아닙니다.' },
+  });
   expect(await reply(new NotFoundError('없는 실험입니다: 9'))).toEqual({ status: 404, body: { ok: false, result: '없는 실험입니다: 9' } });
-  expect(await reply(new ConflictError('재계획이 끝난 뒤 승인하세요.'))).toEqual({ status: 409, body: { ok: false, result: '재계획이 끝난 뒤 승인하세요.' } });
+  expect(await reply(new ConflictError('재계획이 끝난 뒤 승인하세요.'))).toEqual({
+    status: 409,
+    body: { ok: false, result: '재계획이 끝난 뒤 승인하세요.' },
+  });
 });
 
 test('그 밖의 오류는 500 과 고정 글: 내부 글(경로, SQL)을 내보내지 않는다', async () => {

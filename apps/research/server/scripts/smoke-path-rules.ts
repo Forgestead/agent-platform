@@ -124,7 +124,11 @@ export async function pathRules(ctx: RulesContext, windows: boolean): Promise<vo
   ctx.addCost(main.cost);
   readChecks(ctx, main, `읽기 ${WORK_DIR_RULE}`, true);
 
-  const slash = await readProbe(ctx, outside, names.map((n) => `${n}(/**)`));
+  const slash = await readProbe(
+    ctx,
+    outside,
+    names.map((n) => `${n}(/**)`),
+  );
   ctx.addCost(slash.cost);
   readChecks(ctx, slash, '읽기 /** (비교)', false);
 

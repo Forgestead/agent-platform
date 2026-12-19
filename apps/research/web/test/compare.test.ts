@@ -1,6 +1,5 @@
-import { expect, test } from 'bun:test';
-
 import type { ExperimentStatus } from '@api/research.ts';
+import { expect, test } from 'bun:test';
 
 import { baselineId, compareRows, deltaText, ownUnit, valueText } from '../src/charts/compare.ts';
 

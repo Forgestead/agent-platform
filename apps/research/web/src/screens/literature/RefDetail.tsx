@@ -3,8 +3,8 @@ import { useEffect, useState } from 'react';
 
 import { api, errorText, isAbort } from '../../lib/api.ts';
 import { copyText } from '../../lib/clipboard.ts';
-import { ago, fullTime } from '../../lib/format.ts';
 import { useLiveMessage } from '../../lib/events.ts';
+import { ago, fullTime } from '../../lib/format.ts';
 import { mdLite } from '../../lib/md-lite.ts';
 import { app } from '../../lib/store.ts';
 import { Skeleton } from '../../ui/bits.tsx';
@@ -16,7 +16,15 @@ import { toast } from '../../ui/toast.tsx';
  * 서재 줄을 펼친 곳: 논문 노트(마크다운 간단 렌더, 없으면 분석 기록을 항목별로), 서지 정보, 키워드·지표,
  * 실패·링크만 이유, BibTeX(펴 보기, 복사), PDF 열기, 원문, 다시 분석, 지우기.
  */
-export function RefDetail({ projectId, r, onRemoved }: { readonly projectId: number; readonly r: ReferenceView; readonly onRemoved: () => void }) {
+export function RefDetail({
+  projectId,
+  r,
+  onRemoved,
+}: {
+  readonly projectId: number;
+  readonly r: ReferenceView;
+  readonly onRemoved: () => void;
+}) {
   const [note, setNote] = useState<string | null | undefined>(undefined);
   const [noteErr, setNoteErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -68,7 +76,8 @@ export function RefDetail({ projectId, r, onRemoved }: { readonly projectId: num
       body: (
         <>
           <p>
-            서재에서 이 문헌을 지웁니다: 「<b>{r.title}</b>」. 분석 기록과 비교 기록도 함께 지워지고, 노트와 <code>references.bib</code> 는 다시 씁니다.
+            서재에서 이 문헌을 지웁니다: 「<b>{r.title}</b>」. 분석 기록과 비교 기록도 함께 지워지고, 노트와 <code>references.bib</code> 는
+            다시 씁니다.
           </p>
           {r.file === null ? null : (
             <p className="hint">
@@ -94,7 +103,10 @@ export function RefDetail({ projectId, r, onRemoved }: { readonly projectId: num
 
   const copyBib = async () => {
     const ok = await copyText(r.bibtex);
-    toast(ok ? `BibTeX 를 복사했습니다(인용 키 ${r.key}).` : '복사하지 못했습니다. 아래 「BibTeX」를 펴서 직접 고르세요.', ok ? 'ok' : 'err');
+    toast(
+      ok ? `BibTeX 를 복사했습니다(인용 키 ${r.key}).` : '복사하지 못했습니다. 아래 「BibTeX」를 펴서 직접 고르세요.',
+      ok ? 'ok' : 'err',
+    );
   };
 
   const a = r.analysis;
@@ -220,9 +232,16 @@ export function RefDetail({ projectId, r, onRemoved }: { readonly projectId: num
             className="btn sm"
             onClick={() => void reanalyze()}
             disabled={busy || r.file === null || analyzing}
-            title={r.file === null ? 'PDF 가 없는 참고 문헌(링크만)은 분석할 수 없습니다' : analyzing ? '이미 분석 중이거나 줄 서 있습니다' : 'Claude 가 이 PDF 를 다시 읽고 분석합니다'}
+            title={
+              r.file === null
+                ? 'PDF 가 없는 참고 문헌(링크만)은 분석할 수 없습니다'
+                : analyzing
+                  ? '이미 분석 중이거나 줄 서 있습니다'
+                  : 'Claude 가 이 PDF 를 다시 읽고 분석합니다'
+            }
           >
-            {busy || analyzing ? <span className="spin" aria-hidden="true" /> : <Refresh />} {r.status === 'ANALYZING' ? '분석 중' : r.status === 'NEW' && r.file !== null ? '분석 대기' : '다시 분석'}
+            {busy || analyzing ? <span className="spin" aria-hidden="true" /> : <Refresh />}{' '}
+            {r.status === 'ANALYZING' ? '분석 중' : r.status === 'NEW' && r.file !== null ? '분석 대기' : '다시 분석'}
           </button>
           <button type="button" className="btn sm danger" onClick={() => void remove()}>
             <Trash /> 지우기

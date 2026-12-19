@@ -140,7 +140,10 @@ export function contextPrompt(data: ContextData): string {
     '',
     ...(refs.length === 0
       ? ['(없음)']
-      : refs.map((r) => `- id ${r.id}, \`${r.key}\`, ${clip(r.title, REFERENCE_TITLE_CHARS)}${r.year === null ? '' : ` (${r.year})`}: ${STATUS_TEXT[r.status]}`)),
+      : refs.map(
+          (r) =>
+            `- id ${r.id}, \`${r.key}\`, ${clip(r.title, REFERENCE_TITLE_CHARS)}${r.year === null ? '' : ` (${r.year})`}: ${STATUS_TEXT[r.status]}`,
+        )),
     ...(data.references.length > refs.length ? [`- …그 밖 ${data.references.length - refs.length}개`] : []),
     '',
     '## 최근 발견 5개',

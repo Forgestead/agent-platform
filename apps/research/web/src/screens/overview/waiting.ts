@@ -38,7 +38,13 @@ export function waitingItems(w: OverviewView['waiting']): WaitingItem[] {
     });
   }
   if (w.candidates > 0) {
-    out.push({ key: 'candidates', label: '대기 후보', count: w.candidates, href: hrefOf('literature', { tab: 'search' }), hint: '검색 후보를 서재에 추가하거나 무시하세요' });
+    out.push({
+      key: 'candidates',
+      label: '대기 후보',
+      count: w.candidates,
+      href: hrefOf('literature', { tab: 'search' }),
+      hint: '검색 후보를 서재에 추가하거나 무시하세요',
+    });
   }
   const [ref] = w.failedReferences;
   if (ref !== undefined) {

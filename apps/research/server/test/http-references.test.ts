@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+
+import { afterEach, beforeEach, expect, test } from 'bun:test';
 
 import { tinyPdf } from '../scripts/tiny-pdf.ts';
 import type { AcceptView, CandidateView, ComparisonsView, ErrorBody, JobView, ReferenceView } from '../src/api/views.ts';
@@ -77,7 +78,13 @@ test('PDF 올리기: references/ 에 정리한 이름으로 저장, 참고 문�
 test('PDF 검사: 확장자, %PDF 머리, 빈 올리기, multipart 아님. 섞여 있으면 받은 것만 넣고 거부 이유를 준다', async () => {
   const p = await rig.project();
   rig.respond(() => ({}));
-  const mixed = (await (await rig.call('POST', `/api/projects/${p.id}/references`, form(['ok.pdf', tinyPdf(['x'])], ['notes.txt', 'hello'], ['fake.pdf', 'not a pdf']))).json()) as Upload;
+  const mixed = (await (
+    await rig.call(
+      'POST',
+      `/api/projects/${p.id}/references`,
+      form(['ok.pdf', tinyPdf(['x'])], ['notes.txt', 'hello'], ['fake.pdf', 'not a pdf']),
+    )
+  ).json()) as Upload;
   expect(mixed.added.map((r) => r.file)).toEqual(['references/ok.pdf']);
   expect(mixed.errors.map((e) => e.name)).toEqual(['notes.txt', 'fake.pdf']);
   expect(mixed.errors[0]?.error).toContain('.pdf');
@@ -143,7 +150,17 @@ test('검색: 키워드 검사, 후보 기록(같은 주소는 하나로), 무�
   const p = await rig.project();
   expect((await rig.call('POST', `/api/projects/${p.id}/jobs/search`, { keywords: [] })).status).toBe(400);
   expect((await rig.call('POST', `/api/projects/${p.id}/jobs/search`, { keywords: 'rag' })).status).toBe(400);
-  const cand = (title: string, url: string, pdfUrl?: string) => ({ title, authors: ['A Kim'], year: 2024, venue: 'arXiv', url, ...(pdfUrl ? { pdfUrl } : {}), summary: '요약', reason: '이유', relevance: 3 });
+  const cand = (title: string, url: string, pdfUrl?: string) => ({
+    title,
+    authors: ['A Kim'],
+    year: 2024,
+    venue: 'arXiv',
+    url,
+    ...(pdfUrl ? { pdfUrl } : {}),
+    summary: '요약',
+    reason: '이유',
+    relevance: 3,
+  });
   rig.respond(async (_req, tools) => {
     await tools.call('mcp__research__add_candidate', cand('With PDF', 'https://arxiv.org/abs/1', 'https://arxiv.org/pdf/1'));
     await tools.call('mcp__research__add_candidate', cand('With PDF again', 'https://arxiv.org/abs/1/'));
@@ -161,10 +178,19 @@ test('검색: 키워드 검사, 후보 기록(같은 주소는 하나로), 무�
 
   rig.respond(() => ({}));
   const withPdf = await rig.json<AcceptView>('POST', `/api/candidates/${byTitle('With PDF again').id}/accept`, undefined, 200);
-  expect(withPdf).toMatchObject({ linkOnly: false, reason: null, reference: { file: 'references/attention.pdf', addedBy: 'SEARCH', url: 'https://arxiv.org/abs/1/', key: 'kim2024' } });
+  expect(withPdf).toMatchObject({
+    linkOnly: false,
+    reason: null,
+    reference: { file: 'references/attention.pdf', addedBy: 'SEARCH', url: 'https://arxiv.org/abs/1/', key: 'kim2024' },
+  });
   expect(downloads).toEqual(['https://arxiv.org/pdf/1']);
   const link = await rig.json<AcceptView>('POST', `/api/candidates/${byTitle('Link Only').id}/accept`, undefined, 200);
-  expect(link).toMatchObject({ linkOnly: true, reason: 'PDF 주소가 없습니다.', analyzeError: null, reference: { status: 'LINK_ONLY', file: null } });
+  expect(link).toMatchObject({
+    linkOnly: true,
+    reason: 'PDF 주소가 없습니다.',
+    analyzeError: null,
+    reference: { status: 'LINK_ONLY', file: null },
+  });
   const broken = await rig.json<AcceptView>('POST', `/api/candidates/${byTitle('Broken').id}/accept`, undefined, 200);
   expect(broken.linkOnly).toBe(true);
   expect(broken.reason).toContain('%PDF');
@@ -186,7 +212,11 @@ test('bib 내려받기: 기록의 BibTeX 를 키 순서로 첨부 파일로 주�
   const empty = await rig.call('GET', `/api/projects/${p.id}/bib`);
   expect(empty.status).toBe(200);
   expect(await empty.text()).toBe('');
-  const zeta = rig.s.references.addLinkOnly(p.id, { title: 'Zeta {Paper}', authors: ['Kim, A.'], year: 2020, url: 'https://x.org/z' }, 'link');
+  const zeta = rig.s.references.addLinkOnly(
+    p.id,
+    { title: 'Zeta {Paper}', authors: ['Kim, A.'], year: 2020, url: 'https://x.org/z' },
+    'link',
+  );
   const alpha = rig.s.references.addPdf(p.id, 'alpha.pdf', tinyPdf(['a']));
   rig.s.references.saveAnalysis(p.id, analysis(alpha.id));
 
@@ -194,7 +224,9 @@ test('bib 내려받기: 기록의 BibTeX 를 키 순서로 첨부 파일로 주�
   expect(res.status).toBe(200);
   expect(res.headers.get('content-type')).toBe('application/x-bibtex; charset=utf-8');
   // 프로젝트 이름 「시험 연구」
-  expect(res.headers.get('content-disposition')).toBe(`attachment; filename="references.bib"; filename*=UTF-8''%EC%8B%9C%ED%97%98%20%EC%97%B0%EA%B5%AC.bib`);
+  expect(res.headers.get('content-disposition')).toBe(
+    `attachment; filename="references.bib"; filename*=UTF-8''%EC%8B%9C%ED%97%98%20%EC%97%B0%EA%B5%AC.bib`,
+  );
   expect(res.headers.get('cache-control')).toBe('no-store');
   expect(res.headers.get('x-content-type-options')).toBe('nosniff');
   const text = await res.text();
@@ -212,7 +244,7 @@ test('bib 내려받기: 기록의 BibTeX 를 키 순서로 첨부 파일로 주�
 });
 
 test('bib 내려받기의 파일 이름: ASCII 는 references.bib 그대로, filename* 에 프로젝트 이름(못 쓰는 글자는 _)', async () => {
-  const p = await rig.project("ViT 연구/1차: \"작은\" 데이터 (v2)*");
+  const p = await rig.project('ViT 연구/1차: "작은" 데이터 (v2)*');
   const res = await rig.call('GET', `/api/projects/${p.id}/bib`);
   expect(res.headers.get('content-disposition')).toBe(
     `attachment; filename="references.bib"; filename*=UTF-8''ViT%20%EC%97%B0%EA%B5%AC_1%EC%B0%A8_%20_%EC%9E%91%EC%9D%80_%20%EB%8D%B0%EC%9D%B4%ED%84%B0%20%28v2%29_.bib`,

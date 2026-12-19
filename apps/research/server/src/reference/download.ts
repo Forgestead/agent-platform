@@ -176,7 +176,11 @@ function fileNameOf(res: Response, url: URL): string {
     name = plain?.[1]?.trim() ?? '';
   }
   if (name === '') {
-    const last = url.pathname.split('/').filter((s) => s !== '').pop() ?? '';
+    const last =
+      url.pathname
+        .split('/')
+        .filter((s) => s !== '')
+        .pop() ?? '';
     try {
       name = decodeURIComponent(last);
     } catch {

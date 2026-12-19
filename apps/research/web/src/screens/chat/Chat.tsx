@@ -3,8 +3,8 @@ import type { ChatTurn } from '@api/views.ts';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 
 import { api, errorText } from '../../lib/api.ts';
-import { queryId, useRoute } from '../../lib/router.ts';
 import { useResource, useVisible } from '../../lib/resource.ts';
+import { queryId, useRoute } from '../../lib/router.ts';
 import { KEYS, readText, writeText } from '../../lib/storage.ts';
 import { app, useApp, useProject } from '../../lib/store.ts';
 import { Empty, Skeleton } from '../../ui/bits.tsx';
@@ -135,18 +135,29 @@ export function Chat({ projectId }: { readonly projectId: number }) {
           연구 폴더와 기록을 아는 Claude 와 이야기합니다. 「실행」은 명령을 돌리고(웹 없음), 「웹」은 웹을 찾습니다(명령 없음).
         </span>
         <span className="sp" />
-        <button type="button" className="btn sm" onClick={() => void reset()} disabled={turns.length === 0} title="다음 글부터 앞 대화의 맥락 없이 새로 시작합니다">
+        <button
+          type="button"
+          className="btn sm"
+          onClick={() => void reset()}
+          disabled={turns.length === 0}
+          title="다음 글부터 앞 대화의 맥락 없이 새로 시작합니다"
+        >
           <Plus size={13} /> 새 대화
         </button>
       </div>
 
       <div className="turns" aria-live="polite">
         {chat.data === null ? (
-          <div className="card">{chat.error === null ? <Skeleton lines={4} /> : <div className="callout err">대화를 읽지 못했습니다: {chat.error}</div>}</div>
+          <div className="card">
+            {chat.error === null ? <Skeleton lines={4} /> : <div className="callout err">대화를 읽지 못했습니다: {chat.error}</div>}
+          </div>
         ) : turns.length === 0 ? (
           <div className="card">
             <Empty icon={<ChatIcon size={22} />} title="대화를 시작해 보세요">
-              <p>RESEARCH.md, 서재의 논문 노트, 실험 기록을 바탕으로 답합니다. 답은 짧게 하고, 중요한 것은 발견·할 일·실험 계획 같은 기록으로 남깁니다.</p>
+              <p>
+                RESEARCH.md, 서재의 논문 노트, 실험 기록을 바탕으로 답합니다. 답은 짧게 하고, 중요한 것은 발견·할 일·실험 계획 같은 기록으로
+                남깁니다.
+              </p>
               <div className="chips" style={{ justifyContent: 'center' }}>
                 {EXAMPLES.map((x) => (
                   <button
@@ -220,7 +231,13 @@ export function Chat({ projectId }: { readonly projectId: number }) {
                 : `${mode === 'RUN' ? '명령도 돌립니다(웹 없음)' : '웹을 찾습니다(명령 없음)'} · Enter 보내기`
             }
           />
-          <button type="button" className="btn primary send" onClick={() => void send()} disabled={missing || sending || text.trim() === ''} aria-label="보내기">
+          <button
+            type="button"
+            className="btn primary send"
+            onClick={() => void send()}
+            disabled={missing || sending || text.trim() === ''}
+            aria-label="보내기"
+          >
             {sending ? <span className="spin" aria-hidden="true" /> : <Send />}
           </button>
         </div>

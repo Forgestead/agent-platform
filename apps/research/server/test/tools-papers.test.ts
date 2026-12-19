@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { readdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
+
+import { afterEach, beforeEach, expect, test } from 'bun:test';
 
 import { tinyPdf } from '../scripts/tiny-pdf.ts';
 import { type Fixture, fixture } from './support/fixture.ts';
@@ -102,9 +103,18 @@ test('save_paper_analysis: 다른 프로젝트의 참고 문헌 id 는 거부하
 test('save_comparison: 참고 문헌마다 하나, 다시 부르면 덮어쓴다', async () => {
   const p = f.project();
   const ref = s.references.addPdf(p.id, 'a.pdf', tinyPdf(['x']));
-  const input = { referenceId: ref.id, relation: 'SAME_PROBLEM', similarities: ['같은 데이터'], differences: ['다른 손실'], opportunities: ['작은 모델'], relevance: 4 };
+  const input = {
+    referenceId: ref.id,
+    relation: 'SAME_PROBLEM',
+    similarities: ['같은 데이터'],
+    differences: ['다른 손실'],
+    opportunities: ['작은 모델'],
+    relevance: 4,
+  };
   expect((await callTool(s, { projectId: p.id, jobId: 2 }, 'save_comparison', input)).isError).toBe(false);
-  expect((await callTool(s, { projectId: p.id, jobId: 3 }, 'save_comparison', { ...input, relation: 'COMPETING', relevance: 5 })).isError).toBe(false);
+  expect(
+    (await callTool(s, { projectId: p.id, jobId: 3 }, 'save_comparison', { ...input, relation: 'COMPETING', relevance: 5 })).isError,
+  ).toBe(false);
   const rows = s.records.comparisons(p.id);
   expect(rows.length).toBe(1);
   expect(rows[0]).toMatchObject({ relation: 'COMPETING', relevance: 5, jobId: 3, differences: ['다른 손실'] });
@@ -123,7 +133,10 @@ test('save_comparison: 관계와 관련도 범위, 다른 프로젝트의 id 를
 test('save_positioning: 차별점과 공백을 프로젝트에 남긴다(차별점은 하나 이상)', async () => {
   const p = f.project();
   expect((await callTool(s, { projectId: p.id }, 'save_positioning', { differentiators: [], gaps: ['x'] })).isError).toBe(true);
-  const out = await callTool(s, { projectId: p.id, jobId: 9 }, 'save_positioning', { differentiators: ['작은 모델로\n긴 문맥'], gaps: ['한국어 평가 없음'] });
+  const out = await callTool(s, { projectId: p.id, jobId: 9 }, 'save_positioning', {
+    differentiators: ['작은 모델로\n긴 문맥'],
+    gaps: ['한국어 평가 없음'],
+  });
   expect(out.isError).toBe(false);
   expect(s.projects.get(p.id).positioning).toEqual({ differentiators: ['작은 모델로 긴 문맥'], gaps: ['한국어 평가 없음'] });
   expect(f.changes.some((c) => c.kind === 'positioning' && c.jobId === 9)).toBe(true);
@@ -131,9 +144,22 @@ test('save_positioning: 차별점과 공백을 프로젝트에 남긴다(차별�
 
 test('add_candidate: 후보를 남기고 같은 주소는 합치며, http(s) 가 아닌 주소와 관련도 범위를 거부한다', async () => {
   const p = f.project();
-  const input = { title: 'BERT', authors: ['Jacob Devlin'], year: 2019, url: 'https://arxiv.org/abs/1810.04805', pdfUrl: 'https://arxiv.org/pdf/1810.04805', summary: '양방향 사전학습', reason: '기반 모델', relevance: 4 };
-  expect((await callTool(s, { projectId: p.id, jobId: 5, kind: 'SEARCH' }, 'add_candidate', input)).text).toMatch(/^후보 \d+ 를 기록했습니다/);
-  expect((await callTool(s, { projectId: p.id, kind: 'SEARCH' }, 'add_candidate', { ...input, reason: '다시' })).text).toContain('합쳤습니다');
+  const input = {
+    title: 'BERT',
+    authors: ['Jacob Devlin'],
+    year: 2019,
+    url: 'https://arxiv.org/abs/1810.04805',
+    pdfUrl: 'https://arxiv.org/pdf/1810.04805',
+    summary: '양방향 사전학습',
+    reason: '기반 모델',
+    relevance: 4,
+  };
+  expect((await callTool(s, { projectId: p.id, jobId: 5, kind: 'SEARCH' }, 'add_candidate', input)).text).toMatch(
+    /^후보 \d+ 를 기록했습니다/,
+  );
+  expect((await callTool(s, { projectId: p.id, kind: 'SEARCH' }, 'add_candidate', { ...input, reason: '다시' })).text).toContain(
+    '합쳤습니다',
+  );
   expect((await callTool(s, { projectId: p.id }, 'add_candidate', { ...input, url: 'file:///etc/passwd', title: 'X' })).isError).toBe(true);
   expect((await callTool(s, { projectId: p.id }, 'add_candidate', { ...input, relevance: 0, title: 'Y' })).isError).toBe(true);
   const rows = s.candidates.list(p.id);

@@ -1,16 +1,27 @@
 import type { ClaudeRunRequest, ClaudeRunResult } from '@forgestead/agent-core/claude/runner.ts';
 import { isSessionMissing } from '@forgestead/agent-core/claude/types.ts';
-import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 import type { JobContext } from '@forgestead/agent-core/jobs/queue.ts';
+import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 
 import { DEFAULT_ALLOWED_DOMAINS, type JobKind } from '../api/research.ts';
 import { ensureDirInside } from '../project/safe-write.ts';
 import { createResearchServer, type ToolContext, type ToolServices } from '../tools/research-tools.ts';
 import { contextPrompt } from './context-prompt.ts';
 import { APP_MANAGED_DIRS, KINDS, requestFor } from './kinds.ts';
-import { sandboxFailureHint } from './sandbox-deps.ts';
-import { analyzePrompt, chatGuide, chatPrompt, comparePrompt, overviewPrompt, planPrompt, replanPrompt, runPrompt, searchPrompt, statusPrompt } from './prompts.ts';
+import {
+  analyzePrompt,
+  chatGuide,
+  chatPrompt,
+  comparePrompt,
+  overviewPrompt,
+  planPrompt,
+  replanPrompt,
+  runPrompt,
+  searchPrompt,
+  statusPrompt,
+} from './prompts.ts';
 import { makeRunTempDir, removeRunTempDir } from './run-temp.ts';
+import { sandboxFailureHint } from './sandbox-deps.ts';
 import { type GitIdentity, hostGitIdentity, writeRunGitConfig } from './shell-git.ts';
 
 /** 실행기 하나(실제는 core `runClaude`, 시험은 core `fakeRunner().run`). */
@@ -125,7 +136,16 @@ export class Handlers {
     const target = input.experimentId === undefined ? null : experiments.inProject(input.projectId, input.experimentId);
     const prompt = target === null ? planPrompt(input.idea ?? '') : replanPrompt(target, input.feedback ?? '');
     const proposed: number[] = [];
-    const result = await this.#resuming(job, ctx, 'EXP_PLAN', input.projectId, prompt, target?.sessionId ?? null, target?.id ?? null, proposed);
+    const result = await this.#resuming(
+      job,
+      ctx,
+      'EXP_PLAN',
+      input.projectId,
+      prompt,
+      target?.sessionId ?? null,
+      target?.id ?? null,
+      proposed,
+    );
     // 계획 -> 실행 -> 재계획은 실험마다 한 세션을 이어 쓴다: 이번 실행이 계획을 남긴 실험에 세션을 적는다
     for (const id of new Set([...proposed, ...(target === null ? [] : [target.id])])) {
       experiments.setSession(id, result.sessionId);
@@ -149,7 +169,15 @@ export class Handlers {
   }
 
   /** 새 세션으로 한 번. */
-  #once(job: Job, ctx: JobContext, kind: JobKind, projectId: number, prompt: string, session: string | null, experimentId: number | null): Promise<JobResult> {
+  #once(
+    job: Job,
+    ctx: JobContext,
+    kind: JobKind,
+    projectId: number,
+    prompt: string,
+    session: string | null,
+    experimentId: number | null,
+  ): Promise<JobResult> {
     return this.#execute(job, ctx, kind, projectId, prompt, session, experimentId, []);
   }
 

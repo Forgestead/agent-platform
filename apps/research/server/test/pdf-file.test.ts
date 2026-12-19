@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+
+import { afterEach, beforeEach, expect, test } from 'bun:test';
 
 import { tinyPdf } from '../scripts/tiny-pdf.ts';
 import { checkPdf, isPdfHeader, referenceKey, sanitizePdfName, savePdf, uniqueName } from '../src/reference/pdf-file.ts';

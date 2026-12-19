@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { realPath } from '@forgestead/agent-core/platform/real-path.ts';
+import { afterEach, beforeEach, expect, test } from 'bun:test';
 
 import { insideRoot, relativeInside } from '../src/project/paths.ts';
 import { extractQuestion, summarize } from '../src/project/research-md.ts';

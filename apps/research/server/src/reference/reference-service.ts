@@ -84,7 +84,14 @@ export class ReferenceService {
     return added;
   }
 
-  #insert(projectId: number, file: string | null, addedBy: AddedBy, meta: ReferenceMeta, status: ReferenceStatus, note: string | null): ReferenceRow {
+  #insert(
+    projectId: number,
+    file: string | null,
+    addedBy: AddedBy,
+    meta: ReferenceMeta,
+    status: ReferenceStatus,
+    note: string | null,
+  ): ReferenceRow {
     const taken = new Set(this.list(projectId).map((r) => r.key));
     const stem = file === null ? '' : (file.split('/').pop() ?? '').replace(/\.pdf$/i, '');
     const title = meta.title?.trim() || stem || '제목 없음';

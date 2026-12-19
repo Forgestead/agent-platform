@@ -167,7 +167,9 @@ export function titleWithUnseen(title: string, unseen: number): string {
 
 /** 위 막대에 적을 「지금 도는 작업」: 종류와 제목(종류 이름뿐인 제목은 빈 글). 여럿이면 가장 먼저 시작한 것. 없으면 null. */
 export function runningText(jobs: readonly JobView[]): { readonly label: string; readonly title: string } | null {
-  const running = jobs.filter((j) => j.status === 'RUNNING').sort((a, b) => (a.startedAt ?? a.createdAt) - (b.startedAt ?? b.createdAt) || a.id - b.id)[0];
+  const running = jobs
+    .filter((j) => j.status === 'RUNNING')
+    .sort((a, b) => (a.startedAt ?? a.createdAt) - (b.startedAt ?? b.createdAt) || a.id - b.id)[0];
   if (running === undefined) {
     return null;
   }

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { openResearchMemoryDatabase, type ResearchDatabase } from '../../src/db/open.ts';
-import { RecordEvents, type RecordChange } from '../../src/events/record-events.ts';
+import { type RecordChange, RecordEvents } from '../../src/events/record-events.ts';
 import { ProjectService } from '../../src/project/project-service.ts';
 
 /** 시험마다 임시 폴더와 메모리 DB. `cleanup()` 을 afterEach 에서 부른다. */

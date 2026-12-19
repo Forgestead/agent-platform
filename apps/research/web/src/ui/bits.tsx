@@ -1,4 +1,10 @@
-import { EXPERIMENT_STATUS_LABELS, type ExperimentStatus, RECORD_LABELS, REFERENCE_STATUS_LABELS, type ReferenceStatus } from '@api/research.ts';
+import {
+  EXPERIMENT_STATUS_LABELS,
+  type ExperimentStatus,
+  RECORD_LABELS,
+  REFERENCE_STATUS_LABELS,
+  type ReferenceStatus,
+} from '@api/research.ts';
 import type { JobStatus } from '@api/views.ts';
 import { type CSSProperties, type MouseEvent, type ReactNode, useState } from 'react';
 
@@ -40,7 +46,14 @@ export function ReferenceBadge({ status }: { readonly status: ReferenceStatus })
   );
 }
 
-const EXP_CLS: Readonly<Record<ExperimentStatus, string>> = { PLANNED: 'wait', APPROVED: 'info', RUNNING: 'run', DONE: 'ok', FAILED: 'err', ABORTED: 'gray' };
+const EXP_CLS: Readonly<Record<ExperimentStatus, string>> = {
+  PLANNED: 'wait',
+  APPROVED: 'info',
+  RUNNING: 'run',
+  DONE: 'ok',
+  FAILED: 'err',
+  ABORTED: 'gray',
+};
 
 export function ExperimentBadge({ status }: { readonly status: ExperimentStatus }) {
   return (
@@ -56,7 +69,9 @@ export function ExperimentBadge({ status }: { readonly status: ExperimentStatus 
 const RECORD_ORDER = Object.keys(RECORD_LABELS);
 
 /** 기록 수(도구 이름 -> 수)를 칩 목록으로. 라벨 맵 순서대로, 모르는 도구는 뒤에 이름 그대로. */
-export function recordItems(records: Readonly<Record<string, number>>): { readonly tool: string; readonly label: string; readonly count: number }[] {
+export function recordItems(
+  records: Readonly<Record<string, number>>,
+): { readonly tool: string; readonly label: string; readonly count: number }[] {
   const tools = Object.keys(records).filter((t) => (records[t] ?? 0) > 0);
   tools.sort((a, b) => {
     const ia = RECORD_ORDER.indexOf(a);
@@ -88,7 +103,13 @@ export function RecordChips({
             {it.label} {it.count}
           </span>
         ) : (
-          <button key={it.tool} type="button" className="chip sm accent" onClick={() => onPick(it.tool)} title={`${it.label} 기록이 있는 곳으로`}>
+          <button
+            key={it.tool}
+            type="button"
+            className="chip sm accent"
+            onClick={() => onPick(it.tool)}
+            title={`${it.label} 기록이 있는 곳으로`}
+          >
             {it.label} {it.count}
           </button>
         ),
@@ -123,7 +144,17 @@ export function clampStyle(lines: number): CSSProperties {
 }
 
 /** 긴 글은 몇 줄만 보이고 「더 보기」로 편다. `md` 면 간단한 마크다운으로 그린다. */
-export function LongText({ text, md = false, lines = 4, className = '' }: { readonly text: string; readonly md?: boolean; readonly lines?: number; readonly className?: string }) {
+export function LongText({
+  text,
+  md = false,
+  lines = 4,
+  className = '',
+}: {
+  readonly text: string;
+  readonly md?: boolean;
+  readonly lines?: number;
+  readonly className?: string;
+}) {
   const [open, setOpen] = useState(false);
   const long = isLong(text, lines + 1, lines * 90);
   const style = !open && long ? ({ '--lines': lines } as CSSProperties) : undefined;
@@ -147,7 +178,17 @@ export function LongText({ text, md = false, lines = 4, className = '' }: { read
 
 /* ---------- 빈 상태 ---------- */
 
-export function Empty({ icon, title, children, small = false }: { readonly icon?: ReactNode; readonly title: ReactNode; readonly children?: ReactNode; readonly small?: boolean }) {
+export function Empty({
+  icon,
+  title,
+  children,
+  small = false,
+}: {
+  readonly icon?: ReactNode;
+  readonly title: ReactNode;
+  readonly children?: ReactNode;
+  readonly small?: boolean;
+}) {
   return (
     <div className={`empty${small ? ' sm' : ''}`}>
       {icon === undefined || small ? null : <div className="eic">{icon}</div>}
@@ -170,7 +211,17 @@ export function Skeleton({ lines = 3 }: { readonly lines?: number }) {
 
 /* ---------- 앱 안 링크(문서를 다시 읽지 않고 탭을 옮긴다) ---------- */
 
-export function AppLink({ href, children, className, title }: { readonly href: string; readonly children: ReactNode; readonly className?: string; readonly title?: string }) {
+export function AppLink({
+  href,
+  children,
+  className,
+  title,
+}: {
+  readonly href: string;
+  readonly children: ReactNode;
+  readonly className?: string;
+  readonly title?: string;
+}) {
   const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
       return;
@@ -191,7 +242,15 @@ export function AppLink({ href, children, className, title }: { readonly href: s
 export function Relevance({ value, compact = false }: { readonly value: number; readonly compact?: boolean }) {
   const v = Math.max(0, Math.min(5, Math.round(value)));
   return (
-    <span className={`relv${compact ? ' compact' : ''}`} role="meter" aria-valuemin={1} aria-valuemax={5} aria-valuenow={v} aria-label={`관련도 ${v}/5`} title={`관련도 ${v}/5`}>
+    <span
+      className={`relv${compact ? ' compact' : ''}`}
+      role="meter"
+      aria-valuemin={1}
+      aria-valuemax={5}
+      aria-valuenow={v}
+      aria-label={`관련도 ${v}/5`}
+      title={`관련도 ${v}/5`}
+    >
       {compact ? null : <span className="relv-l">관련도</span>}
       <span className="relv-track" aria-hidden="true">
         <span className="relv-fill" style={{ width: `${(v / 5) * 100}%` }} />

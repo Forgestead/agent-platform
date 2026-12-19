@@ -1,6 +1,5 @@
-import { describe, expect, test } from 'bun:test';
-
 import type { PlatformStatus } from '@api/peers.ts';
+import { describe, expect, test } from 'bun:test';
 
 import {
   DISCOVERY_OFF_NOTE,
@@ -18,7 +17,16 @@ import {
   switchView,
 } from '../src/shell/platform-switch.ts';
 
-const dev: PlatformStatus = { id: 'dev', name: 'Dev Agent', label: '개발', current: false, running: true, url: 'http://127.0.0.1:8777/', port: 8777, version: '3.8.0' };
+const dev: PlatformStatus = {
+  id: 'dev',
+  name: 'Dev Agent',
+  label: '개발',
+  current: false,
+  running: true,
+  url: 'http://127.0.0.1:8777/',
+  port: 8777,
+  version: '3.8.0',
+};
 const research: PlatformStatus = {
   id: 'research',
   name: 'Research Agent',
@@ -29,7 +37,16 @@ const research: PlatformStatus = {
   port: 8780,
   version: '0.5.0',
 };
-const video: PlatformStatus = { id: 'video', name: 'Video Agent', label: '영상', current: false, running: false, url: null, port: null, version: null };
+const video: PlatformStatus = {
+  id: 'video',
+  name: 'Video Agent',
+  label: '영상',
+  current: false,
+  running: false,
+  url: null,
+  port: null,
+  version: null,
+};
 const list = [dev, research, video];
 /** 화면을 연 주소. 포트는 지금 제품(research)의 포트가 기본이다. */
 const at = (hostname: string, port = 8780): PageAddress => ({ hostname, port });
@@ -51,7 +68,10 @@ describe('플랫폼 전환 메뉴', () => {
   });
 
   test('localhost 로 열면 같은 이름으로 옮겨 간다', () => {
-    expect(switchView({ kind: 'ok', platforms: list }, at('localhost')).rows[0]).toMatchObject({ kind: 'go', href: 'http://localhost:8777/' });
+    expect(switchView({ kind: 'ok', platforms: list }, at('localhost')).rows[0]).toMatchObject({
+      kind: 'go',
+      href: 'http://localhost:8777/',
+    });
   });
 
   test('이 PC 밖의 주소(허용 호스트, 터널)로 열면 다른 제품을 모두 비활성으로 두고 안내한다', () => {

@@ -1,6 +1,5 @@
-import { describe, expect, test } from 'bun:test';
-
 import type { ChatTurn, ReferenceView } from '@api/views.ts';
+import { describe, expect, test } from 'bun:test';
 
 import { hrefOf, queryId, tabOf, TABS } from '../src/lib/router.ts';
 import { dividerFlags } from '../src/screens/chat/Chat.tsx';
@@ -60,10 +59,29 @@ describe('검색 키워드 제안', () => {
 
 describe('대화 구분선', () => {
   const turn = (jobId: number, sessionId: string | null): ChatTurn =>
-    ({ jobId, mode: 'RUN', sessionId, message: '', status: 'DONE', answer: null, error: null, createdAt: 0, finishedAt: null, records: {}, files: [], commands: [] }) as ChatTurn;
+    ({
+      jobId,
+      mode: 'RUN',
+      sessionId,
+      message: '',
+      status: 'DONE',
+      answer: null,
+      error: null,
+      createdAt: 0,
+      finishedAt: null,
+      records: {},
+      files: [],
+      commands: [],
+    }) as ChatTurn;
 
   test('세션이 바뀐 곳에 긋는다', () => {
-    expect(dividerFlags([turn(1, 'a'), turn(2, 'a'), turn(3, 'b'), turn(4, null), turn(5, 'b')], null)).toEqual([false, false, true, false, false]);
+    expect(dividerFlags([turn(1, 'a'), turn(2, 'a'), turn(3, 'b'), turn(4, null), turn(5, 'b')], null)).toEqual([
+      false,
+      false,
+      true,
+      false,
+      false,
+    ]);
   });
 
   test('「새 대화」를 누른 바로 다음에도 긋는다', () => {

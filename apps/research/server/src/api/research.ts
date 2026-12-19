@@ -26,7 +26,8 @@ export type ChatMode = (typeof CHAT_MODES)[number];
 /** 모드 -> 작업 종류. */
 export const CHAT_MODE_KINDS: Readonly<Record<ChatMode, (typeof CHAT_KINDS)[number]>> = { RUN: 'CHAT_RUN', WEB: 'CHAT' };
 /** Windows 에서 대화의 「실행」을 받지 않는 이유(화면과 API 응답에 그대로 보인다). */
-export const CHAT_RUN_WINDOWS_REASON = 'Windows 에서는 대화의 「실행」을 쓸 수 없습니다. 셸 명령을 가둘 샌드박스가 없습니다. 「웹」은 됩니다.';
+export const CHAT_RUN_WINDOWS_REASON =
+  'Windows 에서는 대화의 「실행」을 쓸 수 없습니다. 셸 명령을 가둘 샌드박스가 없습니다. 「웹」은 됩니다.';
 export const JOB_KIND_LABELS: Readonly<Record<JobKind, string>> = {
   OVERVIEW: '개요 초안',
   ANALYZE: '논문 분석',

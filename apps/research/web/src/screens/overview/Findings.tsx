@@ -30,7 +30,14 @@ export function findingHref(f: FindingView): string | null {
 const SOURCE_ICON = { PAPER: Book, EXPERIMENT: Flask, CHAT: Chat } as const;
 
 /** 핵심 발견 카드(최근 8개): 한 줄 발견 + 출처 칩. 누르면 출처로 간다. */
-export function FindingsCard({ findings, total }: { readonly projectId: number; readonly findings: readonly FindingView[]; readonly total: number }) {
+export function FindingsCard({
+  findings,
+  total,
+}: {
+  readonly projectId: number;
+  readonly findings: readonly FindingView[];
+  readonly total: number;
+}) {
   const flashOn = useFlash(['finding']);
 
   const remove = async (f: FindingView) => {

@@ -317,7 +317,8 @@ export type LiveMessage =
   | {
       readonly type: 'record';
       readonly projectId: number;
-      readonly kind: 'project' | 'research-md' | 'stage' | 'positioning' | 'reference' | 'candidate' | 'comparison' | 'experiment' | 'finding' | 'todo';
+      readonly kind:
+        'project' | 'research-md' | 'stage' | 'positioning' | 'reference' | 'candidate' | 'comparison' | 'experiment' | 'finding' | 'todo';
       readonly id: number | null;
       readonly jobId: number | null;
     };

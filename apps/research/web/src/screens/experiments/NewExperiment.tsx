@@ -30,7 +30,15 @@ export function NewExperiment({
   );
 }
 
-function NewExperimentForm({ projectId, initial, onClose }: { readonly projectId: number; readonly initial: string; readonly onClose: () => void }) {
+function NewExperimentForm({
+  projectId,
+  initial,
+  onClose,
+}: {
+  readonly projectId: number;
+  readonly initial: string;
+  readonly onClose: () => void;
+}) {
   const [idea, setIdea] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -67,9 +75,14 @@ function NewExperimentForm({ projectId, initial, onClose }: { readonly projectId
         placeholder="예: 학습률을 1e-3 에서 3e-4 로 낮추면 검증 정확도가 오르는지, 작은 데이터 일부로 빠르게 확인"
         data-autofocus
       />
-      {initial === '' ? null : <div className="hint idea-from">주소로 받아 미리 채운 글입니다. 내용을 확인하고, 다음에 무엇을 확인할지 덧붙이거나 고친 뒤 계획을 세우세요.</div>}
+      {initial === '' ? null : (
+        <div className="hint idea-from">
+          주소로 받아 미리 채운 글입니다. 내용을 확인하고, 다음에 무엇을 확인할지 덧붙이거나 고친 뒤 계획을 세우세요.
+        </div>
+      )}
       <div className="hint">
-        Claude 가 작고 빨리 끝나는 실험 하나로 계획을 세웁니다(아직 실행하지 않습니다). 계획을 보고 승인하거나 피드백으로 고치게 할 수 있습니다.
+        Claude 가 작고 빨리 끝나는 실험 하나로 계획을 세웁니다(아직 실행하지 않습니다). 계획을 보고 승인하거나 피드백으로 고치게 할 수
+        있습니다.
       </div>
       {err === '' ? null : (
         <div className="form-err" role="alert">

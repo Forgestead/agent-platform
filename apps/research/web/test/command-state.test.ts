@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { commandLabel, commandState, commandsLive, commandTook } from '../src/screens/experiments/command-state.ts';
+import { commandLabel, commandsLive, commandState, commandTook } from '../src/screens/experiments/command-state.ts';
 
 const HOUR = 3_600_000;
 

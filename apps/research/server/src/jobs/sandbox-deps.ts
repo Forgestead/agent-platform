@@ -30,7 +30,8 @@ export function missingSandboxTools(platform: string = process.platform, which: 
  * Claude Code 가 샌드박스를 띄우지 못했을 때 내는 말(`sandbox required but unavailable: …`, `… dependencies are missing`)과
  * core 가 까닭을 못 받았을 때 쓰는 이름(`sandbox_required_unavailable`). core 는 이때 `SandboxUnavailableError` 를 던진다.
  */
-const UNAVAILABLE = /sandbox[ _]required[ _]but[ _]unavailable|sandbox_required_unavailable|sandbox is enabled but (?:dependencies are missing|cannot start here|has to be set up again)/i;
+const UNAVAILABLE =
+  /sandbox[ _]required[ _]but[ _]unavailable|sandbox_required_unavailable|sandbox is enabled but (?:dependencies are missing|cannot start here|has to be set up again)/i;
 
 /**
  * 샌드박스 작업이 샌드박스를 띄우지 못해 실패했으면 사람이 할 일을 붙인 오류, 아니면 null. 원래 말도 끝에 남긴다.

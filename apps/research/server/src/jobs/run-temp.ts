@@ -50,7 +50,9 @@ export function sweepStaleRunTempDirs(
   now = Date.now(),
   uid: number | null = process.getuid?.() ?? null,
 ): string[] {
-  if (uid === null) return [];
+  if (uid === null) {
+    return [];
+  }
   let names: string[];
   try {
     names = readdirSync(base);
@@ -59,7 +61,9 @@ export function sweepStaleRunTempDirs(
   }
   const removed: string[] = [];
   for (const name of names) {
-    if (!RUN_TEMP_NAME.test(name)) continue;
+    if (!RUN_TEMP_NAME.test(name)) {
+      continue;
+    }
     const dir = join(base, name);
     let st;
     try {
@@ -67,9 +71,13 @@ export function sweepStaleRunTempDirs(
     } catch {
       continue;
     }
-    if (!st.isDirectory() || st.uid !== uid || now - st.mtimeMs <= olderThanMs) continue;
+    if (!st.isDirectory() || st.uid !== uid || now - st.mtimeMs <= olderThanMs) {
+      continue;
+    }
     removeRunTempDir(dir);
-    if (!existsSync(dir)) removed.push(dir);
+    if (!existsSync(dir)) {
+      removed.push(dir);
+    }
   }
   return removed;
 }

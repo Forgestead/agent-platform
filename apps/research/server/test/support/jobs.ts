@@ -1,5 +1,5 @@
 import type { ClaudeRunRequest } from '@forgestead/agent-core/claude/runner.ts';
-import { type FakeReply, type FakeTools, fakeRunner } from '@forgestead/agent-core/testing/fake-claude.ts';
+import { type FakeReply, fakeRunner, type FakeTools } from '@forgestead/agent-core/testing/fake-claude.ts';
 
 import { JobService } from '../../src/jobs/job-service.ts';
 import type { Fixture } from './fixture.ts';
@@ -20,7 +20,12 @@ export interface JobRig {
 /** 가짜 실행기(core fakeRunner)를 끼운 작업 서비스. 줄은 돌려 둔다. */
 export function jobRig(
   f: Fixture,
-  options: { readonly windows?: boolean; readonly sandboxMissing?: readonly string[]; readonly effort?: string; readonly shellDenyPaths?: readonly string[] } = {},
+  options: {
+    readonly windows?: boolean;
+    readonly sandboxMissing?: readonly string[];
+    readonly effort?: string;
+    readonly shellDenyPaths?: readonly string[];
+  } = {},
 ): JobRig {
   const s = services(f, options);
   let replies: Respond[] = [];

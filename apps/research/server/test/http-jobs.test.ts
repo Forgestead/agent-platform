@@ -1,6 +1,5 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test';
-
 import { AgentError } from '@forgestead/agent-core/claude/types.ts';
+import { afterEach, beforeEach, expect, test } from 'bun:test';
 
 import { CHAT_RUN_WINDOWS_REASON } from '../src/api/research.ts';
 import type { ActiveJobsView, ChatTurn, ErrorBody, JobEventView, JobView } from '../src/api/views.ts';
@@ -22,7 +21,12 @@ test('대화: 보내기, 목록(오래된 것부터), 답, 이번에 남긴 기�
       await tools.call('mcp__research__add_todo', { text: '할 일' });
       // 실행기가 내는 꼴의 편집 이벤트: 성공한 것만 「고친 파일」에 들고, 거부(⚠ 결과)는 빠진다
       const edit = (id: string, path: string) =>
-        req.onActivity?.('TOOL', `Edit ${path}`, JSON.stringify({ toolUseId: id, name: 'Edit', input: { file_path: `${req.cwd}/${path}` } }), { toolUseId: id });
+        req.onActivity?.(
+          'TOOL',
+          `Edit ${path}`,
+          JSON.stringify({ toolUseId: id, name: 'Edit', input: { file_path: `${req.cwd}/${path}` } }),
+          { toolUseId: id },
+        );
       edit('e1', 'notes/idea.md');
       edit('e2', 'references/paper.pdf');
       req.onActivity?.('TOOL_RESULT', '⚠ 거부', null, { toolUseId: 'e2' });
@@ -34,7 +38,9 @@ test('대화: 보내기, 목록(오래된 것부터), 답, 이번에 남긴 기�
       bash('b2', 'pytest -q');
       req.onActivity?.('TOOL_RESULT', '⚠ Bash 오류: Exit code 3', 'Exit code 3\nerror', { toolUseId: 'b2' });
       bash('b3', 'mv references x');
-      req.onActivity?.('TOOL_RESULT', '⚠ Bash 오류: Permission to use Bash with command mv references x has been denied.', null, { toolUseId: 'b3' });
+      req.onActivity?.('TOOL_RESULT', '⚠ Bash 오류: Permission to use Bash with command mv references x has been denied.', null, {
+        toolUseId: 'b3',
+      });
       bash('b4', 'python3 train.py');
       req.onActivity?.('TOOL_RESULT', '⚠ Bash 오류: Command timed out after 2m 0s', 'Command timed out after 2m 0s', { toolUseId: 'b4' });
     }
@@ -74,9 +80,16 @@ test('긴 「실행」 차례: 이벤트가 2000개를 넘어도 뒤쪽 명령�
     for (let i = 0; i < 2100; i++) {
       req.onActivity?.('TEXT', `진행 ${i}`, null);
     }
-    req.onActivity?.('TOOL', 'Bash pytest -q', JSON.stringify({ toolUseId: 'late', name: 'Bash', input: { command: 'pytest -q' } }), { toolUseId: 'late' });
+    req.onActivity?.('TOOL', 'Bash pytest -q', JSON.stringify({ toolUseId: 'late', name: 'Bash', input: { command: 'pytest -q' } }), {
+      toolUseId: 'late',
+    });
     req.onActivity?.('TOOL_RESULT', '↳ ok', 'ok\n', { toolUseId: 'late' });
-    req.onActivity?.('TOOL', 'Write late.md', JSON.stringify({ toolUseId: 'w', name: 'Write', input: { file_path: 'late.md', content: '' } }), { toolUseId: 'w' });
+    req.onActivity?.(
+      'TOOL',
+      'Write late.md',
+      JSON.stringify({ toolUseId: 'w', name: 'Write', input: { file_path: 'late.md', content: '' } }),
+      { toolUseId: 'w' },
+    );
     return { text: '끝', sessionId: 'S1' };
   });
   await rig.json('POST', `/api/projects/${p.id}/chat`, { message: '오래 돌려 줘' }, 202);

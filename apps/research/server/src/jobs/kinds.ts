@@ -100,7 +100,17 @@ export const APP_MANAGED_EDITS: readonly string[] = folderEdits(...APP_MANAGED_D
  * 셸이 있는 종류는 같은 자리를 denyWrite 에도 직접 넣는다(`shellDenyWrites`, 까닭은 {@link APP_MANAGED_EDITS}).
  * Claude Code 가 스스로 막는 자리(문서: 작업 폴더 `.git` 바로 안의 `hooks`, `config`)와 겹쳐도 그대로 둔다.
  */
-export const AUTORUN_PATHS: readonly string[] = ['.git/hooks', '.git/config', '.git/config.worktree', '.git/modules', '.git/worktrees', '.claude', '.vscode', '.idea', '.envrc'];
+export const AUTORUN_PATHS: readonly string[] = [
+  '.git/hooks',
+  '.git/config',
+  '.git/config.worktree',
+  '.git/modules',
+  '.git/worktrees',
+  '.claude',
+  '.vscode',
+  '.idea',
+  '.envrc',
+];
 export const AUTORUN_EDITS: readonly string[] = folderEdits(...AUTORUN_PATHS);
 
 /**
@@ -255,7 +265,8 @@ export interface RequestArgs {
  * `CLAUDE_CODE_TMPDIR` 로 넘긴다. 다른 종류는 받지 않는다. 종류가 합집합(`JobKind`)이면 타입이 가리지 못하므로
  * `requestFor` 가 실행 때 한 번 더 본다.
  */
-export type RequestArgsFor<K extends JobKind> = RequestArgs & (K extends SandboxKind ? { readonly tempDir: string } : { readonly tempDir?: null });
+export type RequestArgsFor<K extends JobKind> = RequestArgs &
+  (K extends SandboxKind ? { readonly tempDir: string } : { readonly tempDir?: null });
 
 /**
  * 셸 쓰기 금지의 절대 경로: 프로젝트 폴더의 등록한 경로와 실제 경로(다르면) 각각에 그 자리를 붙인다. 폴더 경로는 그 안

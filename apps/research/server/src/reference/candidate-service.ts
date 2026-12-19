@@ -1,5 +1,5 @@
-import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { log } from '@forgestead/agent-core/log.ts';
+import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { and, desc, eq } from 'drizzle-orm';
 
 import type { CandidateState } from '../api/research.ts';
@@ -91,7 +91,8 @@ export class CandidateService {
   }
 
   list(projectId: number, state?: CandidateState): CandidateRow[] {
-    const where = state === undefined ? eq(candidate.projectId, projectId) : and(eq(candidate.projectId, projectId), eq(candidate.state, state));
+    const where =
+      state === undefined ? eq(candidate.projectId, projectId) : and(eq(candidate.projectId, projectId), eq(candidate.state, state));
     return this.#db.select().from(candidate).where(where).orderBy(desc(candidate.relevance), desc(candidate.id)).all();
   }
 
@@ -130,14 +131,20 @@ export class CandidateService {
 
   /** 앞 실행이 「추가」 도중 끝나 `ADDING` 에 멈춘 후보를 대기로 되돌린다(기동 때). 되돌린 수. */
   releaseStale(): number {
-    return this.#db.update(candidate).set({ state: 'PENDING' }).where(eq(candidate.state, 'ADDING')).returning({ id: candidate.id }).all().length;
+    return this.#db.update(candidate).set({ state: 'PENDING' }).where(eq(candidate.state, 'ADDING')).returning({ id: candidate.id }).all()
+      .length;
   }
 
   async #add(row: CandidateRow): Promise<AcceptResult> {
     const meta = { title: row.title, authors: row.authors, year: row.year, venue: row.venue, url: row.url };
     if (row.pdfUrl === null || row.pdfUrl.trim() === '') {
       const reason = 'PDF 주소가 없습니다.';
-      return { reference: this.#references.addLinkOnly(row.projectId, meta, 'PDF 주소가 없어 링크만 넣었습니다.'), linkOnly: true, reason, analyzeError: null };
+      return {
+        reference: this.#references.addLinkOnly(row.projectId, meta, 'PDF 주소가 없어 링크만 넣었습니다.'),
+        linkOnly: true,
+        reason,
+        analyzeError: null,
+      };
     }
     let ref: ReferenceRow;
     try {
@@ -148,7 +155,12 @@ export class CandidateService {
         log.warn(`후보 PDF 를 받다가 예상하지 못한 오류: ${(e as Error).message}`);
       }
       const reason = (e as Error).message;
-      return { reference: this.#references.addLinkOnly(row.projectId, meta, `PDF 를 받지 못해 링크만 넣었습니다: ${reason}`), linkOnly: true, reason, analyzeError: null };
+      return {
+        reference: this.#references.addLinkOnly(row.projectId, meta, `PDF 를 받지 못해 링크만 넣었습니다: ${reason}`),
+        linkOnly: true,
+        reason,
+        analyzeError: null,
+      };
     }
     // PDF 는 이미 서재에 있다: 분석 접수가 실패해도 링크만 참고 문헌을 더 넣지 않고, 서재의 「다시 분석」으로 잇게 알린다
     try {
@@ -190,7 +202,13 @@ export class CandidateService {
 }
 
 function sameUrl(a: string, b: string): boolean {
-  const norm = (u: string) => u.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/+$/, '');
+  const norm = (u: string) =>
+    u
+      .trim()
+      .toLowerCase()
+      .replace(/^https?:\/\//, '')
+      .replace(/^www\./, '')
+      .replace(/\/+$/, '');
   return norm(a) !== '' && norm(a) === norm(b);
 }
 

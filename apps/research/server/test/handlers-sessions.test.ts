@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { AgentError } from '@forgestead/agent-core/claude/types.ts';
+import { afterEach, beforeEach, expect, test } from 'bun:test';
 
 import { tinyPdf } from '../scripts/tiny-pdf.ts';
 import { NO_ANALYSIS, NO_RESULT } from '../src/jobs/job-service.ts';
@@ -20,7 +20,14 @@ afterEach(async () => {
   f.cleanup();
 });
 
-const plan = (title = 'Squares') => ({ title, hypothesis: 'h', steps: ['s'], commands: ['python3 x.py'], metrics: ['sum'], estimatedMinutes: 1 });
+const plan = (title = 'Squares') => ({
+  title,
+  hypothesis: 'h',
+  steps: ['s'],
+  commands: ['python3 x.py'],
+  metrics: ['sum'],
+  estimatedMinutes: 1,
+});
 
 test('대화는 프로젝트마다 한 세션을 이어 쓰고, 새 대화면 새 세션', async () => {
   const p = f.project();
@@ -110,7 +117,13 @@ test('실험 실행이 이어 쓸 세션이 없어 새 세션으로 다시 돌�
     },
     async (req, tools) => {
       seenTemp(req.extraEnv?.CLAUDE_CODE_TMPDIR);
-      await tools.call('mcp__research__record_experiment_result', { experimentId: exp!.id, status: 'SUCCESS', metrics: [], artifacts: [], conclusion: '맞다' });
+      await tools.call('mcp__research__record_experiment_result', {
+        experimentId: exp!.id,
+        status: 'SUCCESS',
+        metrics: [],
+        artifacts: [],
+        conclusion: '맞다',
+      });
       return { sessionId: 'NEW' };
     },
   );
@@ -153,12 +166,22 @@ test('실험은 계획 -> 실행 -> 재계획이 한 세션을 이어 쓰고, �
 
   rig.respond(async (_req, tools) => {
     writeFileSync(join(p.root, 'experiments/001-squares/out.csv'), 'a\n1\n');
-    await tools.call('mcp__research__record_experiment_result', { experimentId: exp!.id, status: 'SUCCESS', metrics: [{ name: 'sum', value: 385 }], artifacts: ['out.csv'], conclusion: '맞다' });
+    await tools.call('mcp__research__record_experiment_result', {
+      experimentId: exp!.id,
+      status: 'SUCCESS',
+      metrics: [{ name: 'sum', value: 385 }],
+      artifacts: ['out.csv'],
+      conclusion: '맞다',
+    });
   });
   const run = rig.jobs.approve(exp!.id);
   await rig.idle();
   expect(rig.requests[2]?.resumeSessionId).toBe('EXP-S');
-  expect(rig.s.experiments.get(exp!.id)).toMatchObject({ status: 'DONE', runJobId: run.id, artifacts: ['experiments/001-squares/out.csv'] });
+  expect(rig.s.experiments.get(exp!.id)).toMatchObject({
+    status: 'DONE',
+    runJobId: run.id,
+    artifacts: ['experiments/001-squares/out.csv'],
+  });
 
   rig.respond(() => ({ sessionId: 'X' }));
   rig.jobs.status(p.id);

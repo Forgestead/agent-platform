@@ -73,8 +73,7 @@ export function TodosCard({
         <span className="ic">
           <ListCheck size={14} />
         </span>
-        다음 할 일
-        <span className="n">{open.length}</span>
+        다음 할 일<span className="n">{open.length}</span>
       </h2>
       <form className="todo-add" onSubmit={(e) => void add(e)}>
         <label className="sr-only" htmlFor={`todo-in-${projectId}`}>

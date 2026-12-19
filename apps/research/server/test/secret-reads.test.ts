@@ -1,10 +1,9 @@
-import { expect, test } from 'bun:test';
-
 import { createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 import { SECRET_READS } from '@forgestead/agent-core/claude/denied-tools.ts';
 import { HOME_SECRET_PATHS } from '@forgestead/agent-core/claude/path-rules.ts';
 import { runClaude } from '@forgestead/agent-core/claude/runner.ts';
 import { fakeClaude, ok } from '@forgestead/agent-core/testing/fake-claude.ts';
+import { expect, test } from 'bun:test';
 
 import { JOB_KINDS } from '../src/api/research.ts';
 import { KINDS, requestFor } from '../src/jobs/kinds.ts';
@@ -63,7 +62,10 @@ test('파일 도구의 허용 규칙은 모두 작업 폴더(프로젝트 폴더
 
 test('셸 금지(denyRead)에는 core 의 홈 비밀 자리가 한 번씩 든다(core 0.1.3 으로 옮겨 온 두 자리가 두 번 들지 않게)', () => {
   for (const path of HOME_SECRET_PATHS) {
-    expect(SANDBOX_DENY_READ.filter((p) => p === path), path).toHaveLength(1);
+    expect(
+      SANDBOX_DENY_READ.filter((p) => p === path),
+      path,
+    ).toHaveLength(1);
   }
   expect(new Set(SANDBOX_DENY_READ).size).toBe(SANDBOX_DENY_READ.length);
 });

@@ -38,7 +38,15 @@ export function suggestKeywords(refs: readonly ReferenceView[], picked: readonly
  * 「검색」: 키워드(여러 개, 칩) -> Claude 가 웹에서 문헌을 찾아 후보를 남긴다. 후보 카드(관련도순)에서 「추가」·「무시」.
  * 추가·무시한 후보도 전환해서 볼 수 있다.
  */
-export function Search({ projectId, cands, refs }: { readonly projectId: number; readonly cands: Resource<CandidateView[]>; readonly refs: readonly ReferenceView[] }) {
+export function Search({
+  projectId,
+  cands,
+  refs,
+}: {
+  readonly projectId: number;
+  readonly cands: Resource<CandidateView[]>;
+  readonly refs: readonly ReferenceView[];
+}) {
   const [keywords, setKeywords] = useState<readonly string[]>([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -123,7 +131,12 @@ export function Search({ projectId, cands, refs }: { readonly projectId: number;
           {keywords.map((k) => (
             <span key={k} className="chip">
               <span>{k}</span>
-              <button type="button" className="x" aria-label={`키워드 ${k} 빼기`} onClick={() => setKeywords(keywords.filter((x) => x !== k))}>
+              <button
+                type="button"
+                className="x"
+                aria-label={`키워드 ${k} 빼기`}
+                onClick={() => setKeywords(keywords.filter((x) => x !== k))}
+              >
                 <X size={11} />
               </button>
             </span>
@@ -146,13 +159,22 @@ export function Search({ projectId, cands, refs }: { readonly projectId: number;
           <div className="kw-sug">
             <span className="hint">서재의 키워드:</span>
             {suggestions.map((s) => (
-              <button key={s} type="button" className="chip sm" onClick={() => setKeywords([...keywords, s])} aria-label={`키워드 ${s} 더하기`}>
+              <button
+                key={s}
+                type="button"
+                className="chip sm"
+                onClick={() => setKeywords([...keywords, s])}
+                aria-label={`키워드 ${s} 더하기`}
+              >
                 + {s}
               </button>
             ))}
           </div>
         ) : null}
-        <div className="hint">Claude 가 웹에서 논문을 찾아 RESEARCH.md 와 견주어 추천 이유와 관련도(1~5)를 붙인 후보로 남깁니다. 서재에 이미 있는 것은 빼고 찾습니다.</div>
+        <div className="hint">
+          Claude 가 웹에서 논문을 찾아 RESEARCH.md 와 견주어 추천 이유와 관련도(1~5)를 붙인 후보로 남깁니다. 서재에 이미 있는 것은 빼고
+          찾습니다.
+        </div>
         {jobs.map((j) => (
           <div key={j.id} className="callout info srch-job" role="status">
             <span className="spin" aria-hidden="true" />
@@ -188,8 +210,17 @@ export function Search({ projectId, cands, refs }: { readonly projectId: number;
             <div className="callout err">후보를 읽지 못했습니다: {cands.error}</div>
           )
         ) : shown.length === 0 ? (
-          <Empty small title={state === 'PENDING' ? '기다리는 후보가 없습니다' : state === 'ADDED' ? '추가한 후보가 없습니다' : '무시한 후보가 없습니다'}>
-            <p>{state === 'PENDING' ? '위에 키워드를 넣고 검색하면 Claude 가 찾은 논문이 후보 카드로 나타납니다.' : '대기 중인 후보에서 「추가」나 「무시」를 누르면 여기로 옮겨집니다.'}</p>
+          <Empty
+            small
+            title={
+              state === 'PENDING' ? '기다리는 후보가 없습니다' : state === 'ADDED' ? '추가한 후보가 없습니다' : '무시한 후보가 없습니다'
+            }
+          >
+            <p>
+              {state === 'PENDING'
+                ? '위에 키워드를 넣고 검색하면 Claude 가 찾은 논문이 후보 카드로 나타납니다.'
+                : '대기 중인 후보에서 「추가」나 「무시」를 누르면 여기로 옮겨집니다.'}
+            </p>
           </Empty>
         ) : (
           <div className="cand-grid">

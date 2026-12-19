@@ -1,6 +1,6 @@
 import { pathId } from '@forgestead/agent-core/http/params.ts';
-import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
+import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import type { Hono } from 'hono';
 
 import { CHAT_KINDS, CHAT_MODES, type ChatMode, JOB_KINDS, type JobKind } from '../api/research.ts';
@@ -36,7 +36,9 @@ export function jobRoutes(app: Hono, s: AppServices): void {
   /** 활동(긴 본문 포함). `after` 뒤의 것만. */
   app.get('/api/jobs/:id/events', (c) => {
     const after = Number(c.req.query('after') ?? 0);
-    return c.json(s.jobs.activity(pathId(c.req.param('id')), Number.isSafeInteger(after) && after > 0 ? after : 0).map((e) => eventView(e, true)));
+    return c.json(
+      s.jobs.activity(pathId(c.req.param('id')), Number.isSafeInteger(after) && after > 0 ? after : 0).map((e) => eventView(e, true)),
+    );
   });
 
   app.post('/api/jobs/:id/abort', (c) => c.json({ aborted: s.jobs.abort(pathId(c.req.param('id'))) }));

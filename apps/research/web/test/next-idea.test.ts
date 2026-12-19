@@ -25,12 +25,18 @@ test('긴 결론은 앞 600자만 싣는다(주소에 실리는 글)', () => {
 });
 
 test('끝난 실험(완료, 실패, 중단)에서만 잇는다', () => {
-  expect((['PLANNED', 'APPROVED', 'RUNNING', 'DONE', 'FAILED', 'ABORTED'] as const).filter(canContinue)).toEqual(['DONE', 'FAILED', 'ABORTED']);
+  expect((['PLANNED', 'APPROVED', 'RUNNING', 'DONE', 'FAILED', 'ABORTED'] as const).filter(canContinue)).toEqual([
+    'DONE',
+    'FAILED',
+    'ABORTED',
+  ]);
 });
 
 test('공백에서 실험으로: 어느 문헌의 공백인지 함께 적는다', () => {
   expect(gapIdea('의료 영상에서 정규화 조합 비교가 없다')).toBe('문헌의 공백에서: 의료 영상에서 정규화 조합 비교가 없다');
-  expect(gapIdea(' 도메인 이동을\n다루지 않음 ', 'How to train your ViT?')).toBe('문헌 「How to train your ViT?」의 공백에서: 도메인 이동을 다루지 않음');
+  expect(gapIdea(' 도메인 이동을\n다루지 않음 ', 'How to train your ViT?')).toBe(
+    '문헌 「How to train your ViT?」의 공백에서: 도메인 이동을 다루지 않음',
+  );
 });
 
 test('새 실험 창의 주소: /experiments?new=1, 미리 채울 글은 idea 에', () => {

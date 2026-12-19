@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { homedir } from 'node:os';
 import { dirname } from 'node:path';
+
+import { afterEach, beforeEach, expect, test } from 'bun:test';
 
 import { riskyFolderReason } from '../src/project/risky-folder.ts';
 import { type Fixture, fixture } from './support/fixture.ts';
@@ -18,7 +19,16 @@ test('맨 위, 홈 전체와 그것을 품은 폴더, 시스템 폴더, 홈의 �
   expect(posix('/')).toContain('맨 위');
   expect(posix(HOME)).toContain('홈 폴더 전체');
   expect(posix('/Users')).toContain('홈 폴더를 품은');
-  for (const system of ['/usr', '/usr/local/lib', '/etc', '/System/Library', '/bin', '/Library/Preferences', '/Applications', '/private/etc']) {
+  for (const system of [
+    '/usr',
+    '/usr/local/lib',
+    '/etc',
+    '/System/Library',
+    '/bin',
+    '/Library/Preferences',
+    '/Applications',
+    '/private/etc',
+  ]) {
     expect(posix(system), system).toContain('시스템 폴더');
   }
   for (const shared of ['/var', '/private', '/tmp', '/opt', '/Volumes', '/home', '/private/var']) {
@@ -27,7 +37,14 @@ test('맨 위, 홈 전체와 그것을 품은 폴더, 시스템 폴더, 홈의 �
   for (const config of [`${HOME}/.ssh`, `${HOME}/.claude/projects`, `${HOME}/Library`, `${HOME}/Library/Keychains`]) {
     expect(posix(config), config).toContain('설정');
   }
-  for (const ok of [`${HOME}/research/vit`, `${HOME}/Documents/thesis`, '/private/var/folders/x/T/study', '/tmp/study', '/opt/data/study', '/Volumes/disk/study']) {
+  for (const ok of [
+    `${HOME}/research/vit`,
+    `${HOME}/Documents/thesis`,
+    '/private/var/folders/x/T/study',
+    '/tmp/study',
+    '/opt/data/study',
+    '/Volumes/disk/study',
+  ]) {
     expect(posix(ok), ok).toBeNull();
   }
   // macOS 의 iCloud Drive, Dropbox 같은 동기화 폴더는 Library 아래에 있다: 그 안의 연구 폴더는 된다(동기화 폴더 통째는 안 된다)

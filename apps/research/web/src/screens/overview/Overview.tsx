@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { MetricPanel } from '../../charts/MetricPanel.tsx';
 import { api, errorText } from '../../lib/api.ts';
 import { useFlash } from '../../lib/flash.ts';
-import { navigate } from '../../lib/router.ts';
 import { type RecordKind, useResource } from '../../lib/resource.ts';
+import { navigate } from '../../lib/router.ts';
 import { app, useActiveOf } from '../../lib/store.ts';
 import { openDialog } from '../../shell/dialogs.ts';
 import { Skeleton } from '../../ui/bits.tsx';
@@ -18,7 +18,18 @@ import { TimelineCard } from './Timeline.tsx';
 import { TodosCard } from './Todos.tsx';
 import { WaitingBand } from './WaitingBand.tsx';
 
-const ALL_RECORDS: readonly RecordKind[] = ['project', 'research-md', 'stage', 'positioning', 'reference', 'candidate', 'comparison', 'experiment', 'finding', 'todo'];
+const ALL_RECORDS: readonly RecordKind[] = [
+  'project',
+  'research-md',
+  'stage',
+  'positioning',
+  'reference',
+  'candidate',
+  'comparison',
+  'experiment',
+  'finding',
+  'todo',
+];
 
 /**
  * ① 현황: 「내 차례」 띠(승인 대기 실험, 대기 후보, 분석 실패가 있을 때만), 연구 질문 한 줄과 「개요」, 단계 진행 바, 숫자 타일, 핵심 발견, 다음 할 일, 실험 지표 차트, 최근 활동, 「현황 정리」.

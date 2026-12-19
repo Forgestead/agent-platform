@@ -3,13 +3,13 @@ import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { isWindows } from '@forgestead/agent-core/platform/os.ts';
 import type { Hono } from 'hono';
 
-import { APP_NAME } from '../app-info.ts';
-import { STAGES, type Stage } from '../api/research.ts';
+import { type Stage, STAGES } from '../api/research.ts';
 import type { ResearchMdView, SystemView } from '../api/views.ts';
+import { APP_NAME } from '../app-info.ts';
 import type { AppServices } from '../boot/services.ts';
 import { buildOverview, labeledFinding } from '../project/overview.ts';
-import { bool, jsonBody, optionalText, text, texts } from './body.ts';
 import type { HttpOptions } from './app.ts';
+import { bool, jsonBody, optionalText, text, texts } from './body.ts';
 import { jobView, todoView } from './views.ts';
 
 const MAX_TODO = 200;
@@ -96,7 +96,9 @@ export function projectRoutes(app: Hono, s: AppServices, options: HttpOptions): 
     return c.json(todoView(s.records.addTodo(id, value, 'USER')), 201);
   });
 
-  app.patch('/api/todos/:id', async (c) => c.json(todoView(s.records.setTodoDone(pathId(c.req.param('id')), bool(await jsonBody(c), 'done')))));
+  app.patch('/api/todos/:id', async (c) =>
+    c.json(todoView(s.records.setTodoDone(pathId(c.req.param('id')), bool(await jsonBody(c), 'done')))),
+  );
 
   app.delete('/api/todos/:id', (c) => {
     s.records.removeTodo(pathId(c.req.param('id')));

@@ -91,7 +91,12 @@ export function MetricChart({
 
   return (
     <div className="mchart" ref={box} onMouseLeave={() => setHover(null)}>
-      <svg width={width} height={H} role="img" aria-label={`실험별 ${metric} ${mode === 'bar' ? '막대' : '선'} 차트, 실험 ${n}개. 표 보기로 값을 모두 읽을 수 있습니다.`}>
+      <svg
+        width={width}
+        height={H}
+        role="img"
+        aria-label={`실험별 ${metric} ${mode === 'bar' ? '막대' : '선'} 차트, 실험 ${n}개. 표 보기로 값을 모두 읽을 수 있습니다.`}
+      >
         {/* 격자와 눈금 */}
         {t.ticks.map((v, i) => (
           <g key={v}>

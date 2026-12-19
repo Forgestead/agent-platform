@@ -77,7 +77,11 @@ export class RecordService {
 
   addTodo(projectId: number, text: string, origin: TodoOrigin, jobId: number | null = null): TodoRow {
     this.#projects.get(projectId);
-    const row = this.#db.insert(todo).values({ projectId, text: oneLine(text), origin, jobId }).returning().get();
+    const row = this.#db
+      .insert(todo)
+      .values({ projectId, text: oneLine(text), origin, jobId })
+      .returning()
+      .get();
     this.#events.publish(projectId, 'todo', row.id, jobId);
     return row;
   }
@@ -137,11 +141,20 @@ export class RecordService {
   }
 
   comparisons(projectId: number): ComparisonRow[] {
-    return this.#db.select().from(comparison).where(eq(comparison.projectId, projectId)).orderBy(desc(comparison.relevance), comparison.id).all();
+    return this.#db
+      .select()
+      .from(comparison)
+      .where(eq(comparison.projectId, projectId))
+      .orderBy(desc(comparison.relevance), comparison.id)
+      .all();
   }
 
   savePositioning(projectId: number, positioning: Positioning, jobId: number | null = null): void {
-    this.#projects.setPositioning(projectId, { differentiators: positioning.differentiators.map(oneLine), gaps: positioning.gaps.map(oneLine) }, jobId);
+    this.#projects.setPositioning(
+      projectId,
+      { differentiators: positioning.differentiators.map(oneLine), gaps: positioning.gaps.map(oneLine) },
+      jobId,
+    );
   }
 }
 

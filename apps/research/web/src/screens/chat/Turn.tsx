@@ -53,7 +53,9 @@ export function Turn({ t, projectId, highlight }: { readonly t: ChatTurn; readon
           </div>
         ) : null}
         {t.answer === null || t.answer.trim() === '' ? null : <LongText text={t.answer} md lines={10} className="a-text" />}
-        {t.status === 'DONE' && (t.answer === null || t.answer.trim() === '') ? <div className="hint">글로 된 답 없이 기록만 남겼습니다.</div> : null}
+        {t.status === 'DONE' && (t.answer === null || t.answer.trim() === '') ? (
+          <div className="hint">글로 된 답 없이 기록만 남겼습니다.</div>
+        ) : null}
         {t.status === 'FAILED' ? (
           <div className="a-err" role="note">
             <b>답하지 못했습니다.</b> {t.error ?? '이유가 남지 않았습니다.'}
@@ -67,7 +69,13 @@ export function Turn({ t, projectId, highlight }: { readonly t: ChatTurn; readon
             {MODE_LABELS[t.mode]}
           </span>
           <span title={fullTime(t.createdAt)}>{ago(t.createdAt, now)}</span>
-          {t.finishedAt === null ? active && t.status === 'RUNNING' ? <span>{span(t.createdAt, null, now)}째</span> : null : <span>{span(t.createdAt, t.finishedAt, now)}</span>}
+          {t.finishedAt === null ? (
+            active && t.status === 'RUNNING' ? (
+              <span>{span(t.createdAt, null, now)}째</span>
+            ) : null
+          ) : (
+            <span>{span(t.createdAt, t.finishedAt, now)}</span>
+          )}
           <span className="sp" />
           {active ? (
             <button type="button" className="btn xs danger" onClick={() => void abort()} disabled={busy}>

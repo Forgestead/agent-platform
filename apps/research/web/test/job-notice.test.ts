@@ -1,9 +1,17 @@
-import { expect, test } from 'bun:test';
-
 import type { JobKind } from '@api/research.ts';
 import type { JobStatus, JobView } from '@api/views.ts';
+import { expect, test } from 'bun:test';
 
-import { HeldNotices, isViewing, jobHref, jobNotice, JobWatch, quietOnScreen, runningText, titleWithUnseen } from '../src/lib/job-notice.ts';
+import {
+  HeldNotices,
+  isViewing,
+  jobHref,
+  jobNotice,
+  JobWatch,
+  quietOnScreen,
+  runningText,
+  titleWithUnseen,
+} from '../src/lib/job-notice.ts';
 
 const job = (id: number, kind: JobKind, status: JobStatus, extra: Partial<JobView> = {}): JobView => ({
   id,
@@ -78,7 +86,13 @@ test('탭이 가려진 사이 끝난 알림은 쥐었다가 돌아오면 내놓�
   const held = new HeldNotices<{ readonly id: number; readonly err: boolean }>((n) => n.err, 3);
   expect(held.size).toBe(0);
   expect(held.release()).toEqual({ shown: [], more: 0 });
-  for (const [id, err] of [[1, false], [2, true], [3, false], [4, false], [5, true]] as const) {
+  for (const [id, err] of [
+    [1, false],
+    [2, true],
+    [3, false],
+    [4, false],
+    [5, true],
+  ] as const) {
     held.hold({ id, err });
   }
   expect(held.size).toBe(5);
@@ -145,7 +159,10 @@ test('알림 글: 종류, 결과, 제목(제목 앞의 종류 머리는 뗀다).
     kind: 'ok',
     href: '/literature?tab=library&ref=2',
   });
-  const failed = jobNotice(job(2, 'EXP_RUN', 'FAILED', { title: '실험 실행: Batch 64', experimentId: 3, error: `메모리 부족\n${'x'.repeat(300)}` }), null);
+  const failed = jobNotice(
+    job(2, 'EXP_RUN', 'FAILED', { title: '실험 실행: Batch 64', experimentId: 3, error: `메모리 부족\n${'x'.repeat(300)}` }),
+    null,
+  );
   expect(failed.kind).toBe('err');
   expect(failed.text).toBe('실험 실행 실패: Batch 64\n메모리 부족');
   const aborted = jobNotice(job(3, 'CHAT_RUN', 'ABORTED', { title: '대화(실행): 표를 다시 그려 줘' }), '다른 연구');
@@ -174,5 +191,7 @@ test('위 막대의 도는 작업: 종류와 제목, 여럿이면 가장 먼저 
 test('제목이 종류 이름과 같은 작업(현황 정리)은 같은 글을 두 번 적지 않는다', () => {
   expect(runningText([job(1, 'STATUS', 'RUNNING', { title: '현황 정리' })])).toEqual({ label: '현황 정리', title: '' });
   expect(jobNotice(job(1, 'STATUS', 'DONE', { title: '현황 정리' }), null).text).toBe('현황 정리 완료');
-  expect(jobNotice(job(1, 'STATUS', 'FAILED', { title: '현황 정리', error: '한도' }), '다른 연구').text).toBe('현황 정리 실패 · 다른 연구\n한도');
+  expect(jobNotice(job(1, 'STATUS', 'FAILED', { title: '현황 정리', error: '한도' }), '다른 연구').text).toBe(
+    '현황 정리 실패 · 다른 연구\n한도',
+  );
 });

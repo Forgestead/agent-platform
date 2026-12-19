@@ -129,7 +129,10 @@ export function metricValue(v: number): string {
 
 /** 문장 안 괄호에 넣을 이유: 끝 마침표를 떼고 괄호로 감싼다(빈 글이면 빈 글). `…했습니다(이유).` 꼴로 쓴다. */
 export function inParens(text: string): string {
-  const t = text.trim().replace(/[.。]+$/, '').trim();
+  const t = text
+    .trim()
+    .replace(/[.。]+$/, '')
+    .trim();
   return t === '' ? '' : `(${t})`;
 }
 

@@ -3,11 +3,18 @@ import { callSdkTool } from '@forgestead/agent-core/testing/fake-claude.ts';
 import type { JobKind } from '../../src/api/research.ts';
 import type { ReferenceRow } from '../../src/db/schema.ts';
 import { ExperimentService } from '../../src/experiment/experiment-service.ts';
+import { RecordService } from '../../src/record/record-service.ts';
 import { CandidateService } from '../../src/reference/candidate-service.ts';
 import { type Downloaded, DownloadError } from '../../src/reference/download.ts';
 import { ReferenceService } from '../../src/reference/reference-service.ts';
-import { RecordService } from '../../src/record/record-service.ts';
-import { createResearchServer, RESEARCH_SERVER, type ResearchToolName, TOOL_NAMES, type ToolContext, type ToolServices } from '../../src/tools/research-tools.ts';
+import {
+  createResearchServer,
+  RESEARCH_SERVER,
+  type ResearchToolName,
+  TOOL_NAMES,
+  type ToolContext,
+  type ToolServices,
+} from '../../src/tools/research-tools.ts';
 import type { Fixture } from './fixture.ts';
 
 export interface TestServices extends ToolServices {
@@ -17,7 +24,11 @@ export interface TestServices extends ToolServices {
 /** 시험용 서비스 묶음. 내려받기는 기본으로 거부하고, 분석 접수는 기록만 한다. */
 export function services(
   f: Fixture,
-  options: { readonly windows?: boolean; readonly sandboxMissing?: readonly string[]; readonly download?: (url: string) => Promise<Downloaded> } = {},
+  options: {
+    readonly windows?: boolean;
+    readonly sandboxMissing?: readonly string[];
+    readonly download?: (url: string) => Promise<Downloaded>;
+  } = {},
 ): TestServices {
   const analyzed: ReferenceRow[] = [];
   const references = new ReferenceService(f.database.db, f.events, f.projects);

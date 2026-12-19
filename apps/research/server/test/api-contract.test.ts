@@ -1,6 +1,7 @@
-import { expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+
+import { expect, test } from 'bun:test';
 
 /**
  * 화면과 함께 쓰는 폴더(`src/api`)의 약속. 화면 빌드(web/)가 이 폴더의 파일을 그대로 묶으므로, 서버 모듈(Bun, DB, Hono)을

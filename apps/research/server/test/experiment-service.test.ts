@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+
+import { afterEach, beforeEach, expect, test } from 'bun:test';
 
 import { EXPERIMENT_STATUSES } from '../src/api/research.ts';
 import { canTransition } from '../src/experiment/experiment-service.ts';
@@ -19,7 +20,9 @@ afterEach(() => f.cleanup());
 const plan = { title: 'Learning-Rate Sweep (v2)', hypothesis: 'h', steps: ['a'], commands: [], metrics: ['acc'], estimatedMinutes: 5 };
 
 test('상태 전이 표: PLANNED -> APPROVED -> RUNNING -> DONE/FAILED, 중단은 ABORTED, 끝난 것은 그대로', () => {
-  const allowed = EXPERIMENT_STATUSES.flatMap((from) => EXPERIMENT_STATUSES.filter((to) => canTransition(from, to)).map((to) => `${from}->${to}`));
+  const allowed = EXPERIMENT_STATUSES.flatMap((from) =>
+    EXPERIMENT_STATUSES.filter((to) => canTransition(from, to)).map((to) => `${from}->${to}`),
+  );
   expect(allowed.sort()).toEqual(
     [
       'PLANNED->PLANNED',
