@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { tinyPdf } from '../scripts/tiny-pdf.ts';
@@ -246,6 +247,27 @@ test('설정된 플랫폼 알림 폴더는 샌드박스 셸의 읽기 금지와 
   rig.jobs.chat(p.id, '찾아 줘', 'WEB');
   await rig.idle();
   expect(rig.requests[1]?.sandbox).toBeNull();
+});
+
+test.if(process.platform !== 'win32')('링크 아래의 알림 폴더는 적은 경로와 실제 경로를 함께 막는다', async () => {
+  const real = mkdtempSync(join(tmpdir(), 'ra-rundir-real-'));
+  const linkParent = mkdtempSync(join(tmpdir(), 'ra-rundir-link-'));
+  const link = join(linkParent, 'run');
+  symlinkSync(real, link);
+  try {
+    await rig.jobs.close();
+    rig = jobRig(f, { shellDenyPaths: [link] });
+    const p = f.project();
+    rig.respond(() => ({ text: '답' }));
+    rig.jobs.chat(p.id, '돌려 줘', 'RUN');
+    await rig.idle();
+    const fs = rig.requests[0]?.sandbox?.filesystem;
+    expect(fs?.denyRead?.slice(-2)).toEqual([link, realpathSync(real)]);
+    expect(fs?.denyWrite?.slice(-2)).toEqual([link, realpathSync(real)]);
+  } finally {
+    rmSync(linkParent, { recursive: true, force: true });
+    rmSync(real, { recursive: true, force: true });
+  }
 });
 
 test('「실행」 앞에 앱 관리 폴더를 만든다(Linux 샌드박스의 쓰기 금지는 시작할 때 있는 자리만 막는다), 셸 쓰기 금지에 절대 경로로 넣는다', async () => {

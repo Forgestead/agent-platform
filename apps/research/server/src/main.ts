@@ -13,6 +13,8 @@ import { ENV_KEYS, loadConfig } from './config/config.ts';
 import { researchSelf } from './config/peers.ts';
 import { openResearchDatabase } from './db/open.ts';
 import { createHandler } from './http/app.ts';
+import { STALE_RUN_TEMP_MS } from './jobs/kinds.ts';
+import { sweepStaleRunTempDirs } from './jobs/run-temp.ts';
 
 /**
  * 진입점. 홈은 실행한 현재 디렉터리(`bun run dev` 면 `server/`)다. 로그는 표준 출력과 홈의 `logs/research-agent.log`.
@@ -48,6 +50,11 @@ function main(): void {
   const runBlocked = services.experiments.runBlockedReason();
   if (runBlocked !== null) {
     log.warn(runBlocked);
+  }
+  // 앞 프로세스가 실행 도중 죽어 남긴 실행의 임시 폴더(/tmp/ra-XXXXXX)를 치운다. 도는 실행의 폴더는 상한보다 젊다
+  const swept = sweepStaleRunTempDirs(STALE_RUN_TEMP_MS);
+  if (swept.length > 0) {
+    log.info(`남은 실행 임시 폴더 ${swept.length}개를 지웠습니다.`);
   }
   listener.serve(
     createHandler(services, {
