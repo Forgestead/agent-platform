@@ -18,10 +18,10 @@ import type {
 
 /**
  * DB 스키마(설계 5.6). 시각은 밀리초 정수(UTC), id 는 AUTOINCREMENT(지운 행의 번호를 다시 쓰지 않는다 — 화면이 번호로 가리킨다).
- * 작업 줄의 표(`job`, `job_event`)는 core 것을 다시 내보낸다 — 그래야 `bun run db:generate` 가 마이그레이션에 넣는다.
+ * 작업 줄의 표(`job`, `job_event`, `job_queue_pause`)는 core 것을 다시 내보낸다 — 그래야 `bun run db:generate` 가 마이그레이션에 넣는다.
  * 고친 뒤에는 `bun run db:generate <이름>` 으로 마이그레이션을 만든다.
  */
-export { job, jobEvent } from '@forgestead/agent-core/jobs/schema.ts';
+export { job, jobEvent, jobQueuePause } from '@forgestead/agent-core/jobs/schema.ts';
 
 /** 지금 시각(밀리초). `unixepoch('subsec')` 는 macOS 의 옛 SQLite(3.39)에 없어 `julianday` 로 잰다(core 와 같다). */
 const NOW_MS = sql`(cast(round((julianday('now') - 2440587.5) * 86400000) as integer))`;

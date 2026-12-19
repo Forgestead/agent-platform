@@ -29,7 +29,7 @@ cd web && bun run typecheck && bun run test && bun run build
 
 ## 공통 코어
 
-- `@forgestead/agent-core` 는 태그(`github:Forgestead/agent-core#v0.1.3`)로만 받는다. 브랜치, 커밋 해시, 로컬 링크로
+- `@forgestead/agent-core` 는 태그(`github:Forgestead/agent-core#v0.2.0`)로만 받는다. 브랜치, 커밋 해시, 로컬 링크로
   바꾸지 않는다. 설치되면 `server/node_modules/@forgestead/agent-core/` 에 있다.
 - core 를 이 저장소에서 고치지 않는다. 결함이나 부족한 API 는 core 저장소 이슈로 남기고, 제품에서 얇게 감싼다.
 - core 함정을 따른다.
@@ -39,7 +39,7 @@ cd web && bun run typecheck && bun run test && bun run build
   - `.ts` 를 실행하는 명령은 모두 `bun --no-env-file` 로 돌린다. 앱이 `.env` 를 직접 읽고 OS 환경변수를 먼저 쓰는데,
     Bun 이 `.env` 를 자동으로 읽으면 그 순서가 깨진다. `package.json` 스크립트에는 이미 붙어 있다.
   - 경로 비교는 글자로 하지 않고 core `sameFile`, `realPath` 를 쓴다.
-- core 의 작업 기록 스키마(`job`, `job_event`)는 `server/src/db/schema.ts` 가 다시 내보낸다.
+- core 의 작업 기록 스키마(`job`, `job_event`, `job_queue_pause`)는 `server/src/db/schema.ts` 가 다시 내보낸다.
 
 ## 작업과 권한
 
