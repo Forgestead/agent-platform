@@ -70,6 +70,7 @@ import { cleanEnv, registerSecretKeys } from '@forgestead/agent-core/platform/ch
 | `usage/limit-text.ts` | 한도 안내 문구 판별과 리셋 시각 읽기 |
 | `api/platform.ts` | 연동 상태 타입 |
 | `api/errors.ts` | 오류 응답 본문 타입 `ErrorBody`(`{ ok: false, result }`) |
+| `lint/eslint.ts`, `lint/prettier.json` | 네 저장소가 함께 쓰는 포맷, 린트 설정 한 벌. `forgesteadLint({ parser, simpleImportSort }, { ignores })`(ESLint flat config, 규칙: `curly: all`, 가져오기 차례), Prettier 는 `package.json` 의 `"prettier": "@forgestead/agent-core/lint/prettier.json"` |
 | `api/peers.ts` | 플랫폼 표 `PLATFORMS`, 화면과 함께 쓰는 타입 `PlatformStatus`, `PlatformsResponse`, `PlatformIdentity`. `api/` 는 같은 폴더 밖을 가져오지 않는다 |
 
 ## 쓰는 법

@@ -2,6 +2,24 @@
 
 0.x 동안은 minor 가 호환을 깰 수 있습니다. 깨는 버전에는 「올릴 때 고칠 것」을 적습니다.
 
+## 0.4.0 (2026-12-19)
+
+포맷, 린트 한 벌을 더한 판입니다(개발 보드 「포맷·린트 한 벌(Prettier+ESLint)을 네 저장소에」). 기존 모듈은 바꾸지 않았습니다
+(core 소스의 포맷만 바뀌었습니다). 쓰지 않는 제품은 고칠 것이 없습니다.
+
+### 1. `lint/eslint.ts`, `lint/prettier.json`
+
+- `forgesteadLint({ parser, simpleImportSort }, { ignores })` 는 ESLint flat config 배열을 돌려줍니다. 규칙은 `curly: all`,
+  `simple-import-sort/imports`, `simple-import-sort/exports` 셋입니다. 이 파일은 아무것도 가져오지 않습니다 — ESLint,
+  `typescript-eslint`, `eslint-plugin-simple-import-sort` 는 쓰는 저장소가 devDependencies 로 받아 넘깁니다.
+- Prettier 는 `package.json` 에 `"prettier": "@forgestead/agent-core/lint/prettier.json"` 으로 겁니다. 작은따옴표, 2칸, 140자,
+  끝 쉼표 `all`, LF 입니다.
+- 설정 파일은 `eslint.config.ts` 로 두고 `bun --bun eslint .` 로 돌립니다(TS 설정을 Bun 이 읽습니다).
+
+### 2. core 의 포맷
+
+core 도 같은 설정을 쓰고 CI(Ubuntu)가 `bun run lint` 를 돌립니다. 처음 적용한 포맷 변경은 따로 한 커밋입니다.
+
 ## 0.3.0 (2026-12-19)
 
 dev 엔진을 core 실행기로 옮기는 데 필요한 것을 더한 판입니다(개발 보드 「dev 엔진을 core 실행기(runClaude)로 옮기기」).
