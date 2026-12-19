@@ -1,4 +1,4 @@
-# 허브(hub/)를 Ubuntu 에서 확인한다: 타입 검사, 시험.
+# 허브(hub/)와 앱(app/)을 Ubuntu 에서 확인한다: 타입 검사, 시험.
 # 운영체제마다 달라지는 바탕(경로, 서버 띄우기)은 공개 저장소인 agent-core 의 CI 가 세 운영체제에서 확인한다.
 name: ci
 
@@ -31,4 +31,28 @@ jobs:
         run: bun run typecheck
       - name: 시험
         run: bun run test
+        timeout-minutes: 10
+
+  app:
+    name: app
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # 앱 시험(bun test)은 허브와 같은 Bun 판으로 돌린다
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: hub/.bun-version
+      - name: 의존성 설치
+        run: npm ci
+      - name: 타입 검사
+        run: npm run typecheck
+      - name: 시험
+        run: bun test
         timeout-minutes: 10

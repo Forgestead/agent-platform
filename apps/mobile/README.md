@@ -6,7 +6,20 @@ Forgestead 에이전트 플랫폼들(dev-agent, research-agent, video-agent)을 
 ## 상태
 
 - **허브(`hub/`)**: 기기 페어링, 기기 인증, 제품으로 중계가 있습니다.
-- **앱**: 아직 없습니다. 조직 프로젝트 「모바일」 보드의 「Expo 모바일 앱」 항목에서 만듭니다.
+- **앱(`app/`)**: Expo 앱 뼈대입니다. QR 로 허브에 기기를 등록하고, 승인되면 떠 있는 플랫폼 목록을 봅니다.
+  확인 대기 답, 작업 시작, 알림은 다음 단계에서 붙입니다.
+
+## 앱 띄우기(개발)
+
+```bash
+cd app
+npm ci
+npx expo start
+```
+
+카메라(`expo-camera`)와 보안 저장소(`expo-secure-store`)를 쓰므로 개발 빌드(`npx expo run:ios`, `npx expo run:android`
+또는 EAS)가 필요할 수 있습니다. 허브의 밖 리스너가 평문 HTTP 면 iOS(ATS)와 Android(평문 차단)가 막으므로, 지금은
+TLS 를 켠 허브나 개발 빌드의 네트워크 설정이 필요합니다.
 
 ## 허브
 

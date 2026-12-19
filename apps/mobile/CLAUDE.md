@@ -7,17 +7,20 @@ agent-mobile 은 Forgestead 플랫폼들(dev, research, video)을 폰에서 보�
 
 - `hub/`: PC 에서 도는 허브(Bun, Hono). 기기 페어링, 서명 확인, 제품으로 중계. 설계는
   `docs/specs/2026-12-19-device-pairing.md` 에 있다.
-- 앱(Expo)은 아직 없다. 모바일 보드 「Expo 모바일 앱」 항목에서 만든다.
+- `app/`: Expo 앱(Expo Router, 화면은 `src/app/`, 화면이 아닌 코드는 `src/lib/`). Expo 쪽 지침은 `app/AGENTS.md`.
 
 ## 확인 명령
 
 ```bash
 cd hub && bun install --frozen-lockfile && bun run typecheck && bun run test
 cd hub && bun run test test/<파일>.test.ts
+cd app && npm ci && npm run typecheck && bun test
 ```
 
-- 시험은 `bun run test`(`bun test --no-env-file`)로 돌린다. 맨 `bun test` 는 `.env` 를 먼저 읽는다.
-- Bun 은 `hub/.bun-version`(1.3.14)과 맞춘다. CI 도 그 판으로 돈다.
+- 앱의 패키지는 npm(`package-lock.json`)으로 받는다. Expo 패키지는 `npx expo install` 로 SDK 에 맞는 판을 고른다.
+- 앱 시험은 `src/lib/` 의 순수 코드만 `bun test` 로 본다. 화면은 기기나 에뮬레이터에서 본다.
+- 허브 시험은 `bun run test`(`bun test --no-env-file`)로 돌린다. 맨 `bun test` 는 `.env` 를 먼저 읽는다.
+- Bun 은 `hub/.bun-version`(1.3.14)과 맞춘다. CI 는 허브와 앱 시험 모두 그 판으로 돈다.
 
 ## 공통 코어
 
@@ -33,13 +36,17 @@ cd hub && bun run test test/<파일>.test.ts
   밖 리스너가 `Bun.serve` 를 직접 부르는 유일한 곳이다. 관리 API 를 밖 리스너에 붙이지 않는다.
 - 이 PC 와 밖은 머리글이 아니라 어느 리스너로 들어왔는지로 나눈다.
 - 관리 API 의 상태 변경은 core `checkAccess` 뒤에 `fromPage` 까지 본다(`src/http/local-app.ts`).
-- 기기는 Ed25519 공개 키만 맡긴다. 허브는 비밀을 저장하지 않는다. 서명 글과 머리글은 `src/devices/signature.ts`
-  한 곳에서 정한다. 바꾸면 앱도 바꿔야 하므로 `FSH1` 의 판을 올린다.
+- 기기는 Ed25519 공개 키만 맡긴다. 허브는 비밀을 저장하지 않는다. 서명 글과 머리글은 허브
+  `hub/src/devices/signature.ts` 와 앱 `app/src/lib/signing.ts` 둘이 글자까지 같아야 한다. 바꾸면 둘 다 고치고
+  `FSH1` 의 판을 올린다. `app/test/signing.test.ts` 가 허브로 만든 값과 맞춰 본다.
+- 앱의 비밀 열쇠는 `expo-secure-store`(`WHEN_UNLOCKED_THIS_DEVICE_ONLY`)에만 둔다. 무작위 바이트는 `expo-crypto` 로
+  만든다(React Native 에는 안전한 `getRandomValues` 가 없다).
 - 제품으로 가는 요청은 `src/http/loopback-forward.ts` 의 소켓 클라이언트로만 보낸다. Bun 의 `fetch`, `node:http` 는
   `HTTP_PROXY` 가 있으면 127.0.0.1 로 가는 요청도 프록시로 보낸다(core `loopback-http.ts` 실측).
 - 폰에서 막는 경로(`blockedForDevice`)와 넘기는 머리글 목록은 `src/http/proxy.ts` 한 곳이다.
 - 설정 키는 `src/config.ts` 의 `ENV_KEYS` 한 곳이다. `hub/.env.example` 을 함께 고친다.
-- 앱과 함께 쓰는 응답 모양은 `src/api/hub.ts` 에 둔다. 이 파일은 아무것도 가져오지 않는다.
+- 허브 응답 모양은 `hub/src/api/hub.ts` 에 둔다. 앱은 `app/src/lib/hub-client.ts` 에 같은 모양을 따로 적는다
+  (앱 묶음이 허브 폴더를 읽지 않게). 하나를 바꾸면 다른 하나도 고친다.
 
 ## 시험
 
