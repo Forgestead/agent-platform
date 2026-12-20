@@ -2,6 +2,20 @@
 
 0.x 동안은 minor 가 호환을 깰 수 있습니다. 깨는 버전에는 「올릴 때 고칠 것」을 적습니다.
 
+## 0.5.0 (2026-12-20)
+
+제품 틀과 점검 스크립트를 더한 판입니다(개발 보드 「core: 제품 틀, 점검 스크립트」). 기존 모듈은 바꾸지 않아 호환을 깨지
+않습니다. 쓰지 않는 제품은 고칠 것이 없습니다.
+
+- `product/template/`: 세 제품이 같게 두는 `.gitignore` 필수 줄, `.gitattributes`, PR 틀, `ci.yml`, `claude-md-rules.md`
+  (core 자신의 파일과 같음을 시험이 본다), CLAUDE.md 뼈대, 화면 공통 토큰 `tokens.css`.
+- `product/product-check.ts`: 제품 CI 에서 `bun run product:check` 로 돌리는 점검 13가지(README 「제품 틀과 점검」).
+  `--skip`, `--allow-env-prefix`, `--root`, `--product` 를 받는다.
+- `product/tokens.ts`: CSS 토큰 블록 읽기, WCAG 대비 계산. 토큰 틀의 `--text`, `--text2`, `--muted`, `--ok` 는 모든 면에서
+  4.5:1 이상이다(밝은 `--ok` 는 research, video 의 `#047857`).
+- 2026-12-20 의 세 제품 main 에 돌린 결과: research, video 는 `product:check` CI 단계만 더하면 통과한다. dev 는 설정 키 접두어
+  (옛 키), `.env.example` 과 틀이 다름(의도), 밝은 `--ok`(`#059669`, 3.3:1), 작업 공간 오류 본문 `{ error }` 하나가 걸린다.
+
 ## 0.4.1 (2026-12-20)
 
 `thisProgram` 이 폴더 함수도 받는 판입니다(개발 보드 「[core] thisProgram 이 폴더 함수도 받기(늦은 풀기)」). 호환을 깨지 않습니다.

@@ -72,6 +72,7 @@ import { cleanEnv, registerSecretKeys } from '@forgestead/agent-core/platform/ch
 | `api/errors.ts` | 오류 응답 본문 타입 `ErrorBody`(`{ ok: false, result }`) |
 | `lint/eslint.ts`, `lint/prettier.json` | 네 저장소가 함께 쓰는 포맷, 린트 설정 한 벌. `forgesteadLint({ parser, simpleImportSort }, { ignores })`(ESLint flat config, 규칙: `curly: all`, 가져오기 차례), Prettier 는 `package.json` 의 `"prettier": "@forgestead/agent-core/lint/prettier.json"` |
 | `api/peers.ts` | 플랫폼 표 `PLATFORMS`, 화면과 함께 쓰는 타입 `PlatformStatus`, `PlatformsResponse`, `PlatformIdentity`. `api/` 는 같은 폴더 밖을 가져오지 않는다 |
+| `product/product-check.ts`, `product/template/` | 제품 틀(세 제품이 같게 두는 `.gitignore`, `.gitattributes`, PR 틀, `ci.yml`, `claude-md-rules.md`, CLAUDE.md 뼈대, 화면 토큰)과 제품 CI 에서 돌리는 점검 `product:check`. 아래 「제품 틀과 점검」 |
 
 ## 쓰는 법
 
@@ -282,6 +283,38 @@ process.on('SIGTERM', () => void shutdown(0));
 
 라우트의 오류는 `http/respond.ts` 의 오류를 던지고, 앱의 오류 처리기에서 `errorResponse(err, method, path, { classify })` 로
 바꿉니다. 제품만의 오류(예: 단계 전이 409)는 `classify` 가 상태를 고릅니다. 500 은 고정 글을 보내고 원문은 로그에만 남깁니다.
+
+### 제품 틀과 점검
+
+세 제품(dev, research, video)이 같게 두기로 한 파일은 `product/template/` 에 있습니다(0.5.0).
+
+| 틀 | 제품의 자리 | 점검 |
+|---|---|---|
+| `gitignore.txt`, `gitattributes.txt` | `.gitignore`, `.gitattributes` | 틀의 줄이 모두 있다(제품 줄은 더해도 된다) |
+| `pull_request_template.md` | `.github/pull_request_template.md` | `##` 절 이름과 순서(구두점은 보지 않는다) |
+| `ci.yml` | `.github/workflows/ci.yml` | 핵심 단계(`.bun-version`, frozen 설치, `product:check`, lint, typecheck, test, build)가 있다 |
+| `claude-md-rules.md` | `.claude/rules/claude-md-rules.md` | 글자까지 같다 |
+| `CLAUDE.skeleton.md` | `CLAUDE.md` | 뼈대는 점검하지 않는다. `CLAUDE.md` 는 200줄 미만, 120자, 금지 글자를 본다 |
+| `tokens.css` | `web/src/styles/ui.css` 맨 앞 두 블록 | 틀의 변수가 모두 같은 값이다(제품 변수는 더해도 된다) |
+
+그 밖의 점검: 필수 파일, core 의존이 태그 꼴이고 설치본과 같은 판, `server/.bun-version` 과 `@types/bun` 이 core 와 같은 번호,
+설정 키가 `<제품>_AGENT_*` 나 공통 키(`ACCESS_ALLOWED_*`, `CLAUDE_EXE_COMMAND`, `FORGESTEAD_*`, `ANTHROPIC_API_KEY`),
+`.env.example` 과 `server/src/boot/env.template` 이 같음, `server/src/http/` 에서 4xx, 5xx 로 보내는 JSON 객체 글자에 `result`.
+
+제품 `server/package.json` 에 스크립트를 두고 CI 의 server 작업에서 돌립니다.
+
+```json
+{
+  "scripts": {
+    "product:check": "bun --no-env-file node_modules/@forgestead/agent-core/src/product/product-check.ts"
+  }
+}
+```
+
+- 저장소 루트는 지금 폴더에서 위로 찾고(`--root` 로 줄 수 있다), 제품 이름은 `server/package.json` 의 `<제품>-agent-server`
+  에서 뽑습니다(`--product`).
+- 아직 맞추지 못한 검사는 `--skip env-template,tokens` 처럼 빼고, 옛 설정 키 접두어는 `--allow-env-prefix ISSUE_,MAINTAIN_`
+  처럼 받습니다. 문제가 있으면 줄마다 `[검사] 내용` 을 적고 1 로 끝납니다.
 
 ## 함께 고치기(`bun link`)
 

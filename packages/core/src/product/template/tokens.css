@@ -1,0 +1,30 @@
+/* Forgestead 제품 화면의 공통 토큰(web/src/styles/ui.css 의 맨 앞 두 블록). core product-check 의 tokens 검사가
+   제품 블록에 아래 변수가 모두 같은 값으로 있는지 본다. 제품은 변수를 더할 수 있다(차트 색 등).
+   글자색 --text, --text2, --muted 와 --ok 는 모든 면(--bg, --bg2, --surface, --surface2, --raised)에서 4.5:1 이상이다
+   (core test/product-tokens.test.ts). 밝은 테마의 --warn, --err, --accent 는 --bg2 에서 4.5:1 아래다(작은 글자에는 모자란다). */
+:root {
+  --font: "Pretendard Variable", Pretendard, Inter, -apple-system, "Segoe UI", Roboto, "Malgun Gothic", sans-serif;
+  --mono: "JetBrains Mono", "Cascadia Code", "D2Coding", ui-monospace, Consolas, monospace;
+  --bg: #0a0d14; --bg2: #0f131c; --surface: #141925; --surface2: #1a2030; --raised: #1f2637;
+  --line: rgba(255,255,255,.07); --line2: rgba(255,255,255,.12);
+  --text: #e6e9f0; --text2: #aab2c5; --muted: #868ea4;
+  --accent: #7c7ff5; --accent2: #a78bfa; --accent-ink: #fff;
+  --ok: #34d399; --okbg: rgba(52,211,153,.12);
+  --warn: #fbbf24; --warnbg: rgba(251,191,36,.12);
+  --err: #f87171; --errbg: rgba(248,113,113,.12);
+  --info: #60a5fa; --infobg: rgba(96,165,250,.12);
+  --run: #a78bfa; --runbg: rgba(167,139,250,.14);
+  --term: #0b0e15; --term-text: #d7dce6;
+  --shadow: 0 1px 0 rgba(255,255,255,.03) inset, 0 10px 30px -12px rgba(0,0,0,.6);
+  --r: 14px; --r2: 10px;
+}
+:root[data-theme="light"] {
+  --bg: #f4f5f9; --bg2: #eef0f5; --surface: #ffffff; --surface2: #f7f8fb; --raised: #ffffff;
+  --line: #e6e8ef; --line2: #d7dbe6;
+  --text: #0f1422; --text2: #3f4759; --muted: #646c80;
+  --accent: #5b5fe8; --accent2: #7c3aed; --accent-ink: #fff;
+  --ok: #047857; --okbg: #ecfdf5; --warn: #b45309; --warnbg: #fffbeb; --err: #dc2626; --errbg: #fef2f2;
+  --info: #2563eb; --infobg: #eff6ff; --run: #6d28d9; --runbg: #f3f0ff;
+  --term: #0f172a; --term-text: #e2e8f0;
+  --shadow: 0 1px 2px rgba(16,24,40,.06), 0 8px 24px -16px rgba(16,24,40,.18);
+}
