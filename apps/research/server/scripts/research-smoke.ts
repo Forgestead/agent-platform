@@ -17,7 +17,8 @@
  * `--baseline` 을 주면 경로 규칙 단계가 옛 규칙(도구 이름만)도 재서 차이를 보인다.
  *
  * 다 통과하면 0, 아니면 1 로 끝난다. 모델이 하지 않아 판정 못 한 검사는 실패와 따로 「미시도」로 세고, 통과로 치지 않는다
- * (미시도가 있으면 그 단계는 통과가 아니고 1 로 끝난다). 통과가 아니면 임시 폴더를 남긴다(경로를 찍는다).
+ * (미시도가 있으면 그 단계는 통과가 아니고 1 로 끝난다). 예외로 멈춘 단계는 「멈춤」으로 찍는다.
+ * 통과가 아니면 임시 폴더를 남긴다(경로를 찍는다).
  */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -53,6 +54,8 @@ interface Step {
   ok: boolean;
   /** 모델이 하지 않아 판정 못 한 검사 수(0 이 아니면 그 단계는 통과가 아니다). */
   untried: number;
+  /** 단계 도중 예외로 멈췄다(검사를 다 하지 못했다). */
+  stopped: boolean;
   readonly notes: string[];
   costUsd: number;
 }
@@ -72,7 +75,7 @@ s.jobs.events.subscribe((m) => {
 });
 
 function step(name: string): Step {
-  const st: Step = { name, ok: true, untried: 0, notes: [], costUsd: 0 };
+  const st: Step = { name, ok: true, untried: 0, stopped: false, notes: [], costUsd: 0 };
   steps.push(st);
   console.log(`\n== ${name}`);
   return st;
@@ -92,8 +95,11 @@ function untried(st: Step, what: string): void {
   st.untried += 1;
 }
 
-/** 실패가 앞서고, 실패가 없어도 미시도가 있으면 통과가 아니다. */
+/** 예외로 멈춘 단계는 「멈춤」, 그다음 실패가 앞서고, 실패가 없어도 미시도가 있으면 통과가 아니다. */
 function verdictOf(st: Step): string {
+  if (st.stopped) {
+    return '멈춤';
+  }
   if (!st.ok) {
     return st.untried === 0 ? '실패' : `실패(미시도 ${st.untried})`;
   }
@@ -298,6 +304,13 @@ try {
   }
 } catch (e) {
   failed = true;
+  // 예외가 난 단계(마지막으로 시작한 단계)를 통과로 찍지 않는다
+  const current = steps.at(-1);
+  if (current !== undefined) {
+    current.ok = false;
+    current.stopped = true;
+    current.notes.push(`멈춤: 예외 (${(e as Error).message ?? String(e)})`);
+  }
   console.error(`\n스모크가 예외로 멈췄습니다: ${(e as Error).stack ?? String(e)}`);
 } finally {
   await s.jobs.close();
