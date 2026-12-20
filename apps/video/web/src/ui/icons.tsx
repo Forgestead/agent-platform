@@ -137,4 +137,11 @@ export const Refresh = () => (
   </svg>
 );
 
-export const SCREEN_ICONS = { board: Board, materials: Files, plan: Plan, script: Script, scenes: Scenes } as const;
+/** 마무리(깃발). */
+export const Flag = () => (
+  <svg {...base}>
+    <path d="M5 21V4M5 4h11l-2 4 2 4H5" />
+  </svg>
+);
+
+export const SCREEN_ICONS = { board: Board, materials: Files, plan: Plan, script: Script, scenes: Scenes, finish: Flag } as const;

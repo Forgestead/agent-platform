@@ -11,12 +11,13 @@ import { Alert } from '../../ui/icons.tsx';
 import { seriesColor } from '../../ui/SegBar.tsx';
 import { tipHandlers } from '../../ui/tip.tsx';
 import { toast } from '../../ui/toast.tsx';
+import { PrompterButton } from '../prompter/Prompter.tsx';
 
 /**
  * 「챕터 복사」: 유튜브 설명란에 붙일 챕터 글(구성마다 `0:00 이름`)을 클립보드에 넣는다. 유튜브가 챕터로 보지 않을
  * 조건(구성 3개 미만, 10초 미만 구성)이면 복사 전에 알리고, 그래도 복사할 수 있다.
  */
-function ChapterCopy({ sections }: { readonly sections: ScriptData['sections'] }) {
+export function ChapterCopy({ sections }: { readonly sections: ScriptData['sections'] }) {
   const copy = async () => {
     const c = chapters(sections);
     if (c.warnings.length > 0) {
@@ -136,9 +137,10 @@ export function ScriptBody({ data, plan }: { readonly data: ScriptData; readonly
         </div>
       </section>
       <section className="card">
-        <h2>
+        <h2 className="wraph">
           구성별 대본 <span className="badge gray">{data.sections.length}개</span>
           <span className="sp" />
+          <PrompterButton title={plan?.title ?? '대본'} sections={data.sections} />
           <ChapterCopy sections={data.sections} />
           <span className="badge num">
             총 {seconds(data.totalSec)} · 읽는 시간 {seconds(data.readingTotalSec)}

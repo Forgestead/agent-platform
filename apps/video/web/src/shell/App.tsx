@@ -8,6 +8,7 @@ import { toggleTheme } from '../lib/theme.ts';
 import { aboutProject, useLoad } from '../lib/use-load.ts';
 import { StageScreen } from '../review/StageScreen.tsx';
 import { Board } from '../screens/board/Board.tsx';
+import { Finish } from '../screens/finish/Finish.tsx';
 import { Materials } from '../screens/materials/Materials.tsx';
 import { ConfirmHost } from '../ui/confirm.tsx';
 import { Guard } from '../ui/Guard.tsx';
@@ -31,13 +32,13 @@ export function App() {
     projectId === null ? () => false : aboutProject(projectId),
   );
 
-  // 단축키(research 와 같다): Alt+1~5 탭, Alt+J 작업과 활동 서랍, Alt+T 테마. macOS 는 Option.
+  // 단축키(research 와 같다): Alt+1~6 탭, Alt+J 작업과 활동 서랍, Alt+T 테마. macOS 는 Option.
   // 판별은 세 제품 공통 규칙(`altShortcutKey`)으로 하고, 단축키를 실제로 실행할 때만 기본 동작을 막는다
   // (입력 칸 안에서 Option+글쇠가 글자를 치면 단축키가 아니다).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const key = altShortcutKey(e);
-      // 창(설정, 확인)이 열려 있으면 뒤 화면을 바꾸는 단축키(Alt+1~5, Alt+J)는 넘긴다. 테마는 창 안에서도 바꾼다
+      // 창(설정, 확인)이 열려 있으면 뒤 화면을 바꾸는 단축키(Alt+1~6, Alt+J)는 넘긴다. 테마는 창 안에서도 바꾼다
       if (key !== null && key !== 't' && document.querySelector('dialog[open]') !== null) {
         return;
       }
@@ -50,7 +51,7 @@ export function App() {
       } else if (key === '1') {
         e.preventDefault();
         go({ screen: 'board' });
-      } else if (projectId !== null && key !== null && key >= '2' && key <= '5') {
+      } else if (projectId !== null && key !== null && key >= '2' && key <= String(PROJECT_SCREENS.length + 1)) {
         e.preventDefault();
         go({ screen: PROJECT_SCREENS[Number(key) - 2]!, projectId });
       }
@@ -92,6 +93,8 @@ export function App() {
             </div>
           ) : route.screen === 'materials' ? (
             <Materials detail={project.data} />
+          ) : route.screen === 'finish' ? (
+            <Finish detail={project.data} />
           ) : (
             <StageScreen key={`${route.projectId}:${route.screen}`} detail={project.data} screen={route.screen} />
           )}
