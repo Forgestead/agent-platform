@@ -55,7 +55,7 @@ export function WorkspaceDialog({
     try {
       d = await api.workspace.browse(dir);
     } catch {
-      d = { error: '폴더 목록을 읽지 못했습니다.' };
+      d = { ok: false, result: '폴더 목록을 읽지 못했습니다.' };
     }
     if (my === browseSeq.current) {
       setBrowse(d); // 더 나중에 누른 폴더의 응답이 이미 왔으면 버린다
@@ -98,7 +98,7 @@ export function WorkspaceDialog({
   }, [list, editId]);
 
   const pickDir = () => {
-    if (browse === null || 'error' in browse) {
+    if (browse === null || 'ok' in browse) {
       return;
     }
     setPath(browse.dir);
@@ -172,7 +172,7 @@ export function WorkspaceDialog({
     }
   };
 
-  const b = browse !== null && !('error' in browse) ? browse : null;
+  const b = browse !== null && !('ok' in browse) ? browse : null;
   const selectable = b !== null && browseSelectable(b.selectable, b.dir, editing?.path ?? null);
   return (
     <dialog className="wdlg" id="wsDlg" ref={dlg}>
@@ -254,8 +254,8 @@ export function WorkspaceDialog({
           <div className="bls">
             {browse === null ? (
               <div className="bnone">불러오는 중…</div>
-            ) : 'error' in browse ? (
-              <div className="bnone">{browse.error}</div>
+            ) : 'ok' in browse ? (
+              <div className="bnone">{browse.result}</div>
             ) : (
               <>
                 {browse.parent !== null ? (

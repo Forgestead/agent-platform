@@ -179,7 +179,8 @@ describe('작업 공간 화면 API', () => {
     expect((await get(`/api/workspaces/turns/${t.id}/diff?path=a.md`)).body).toMatchObject({ path: 'a.md', turn: t.id, kind: 'M' });
     const missing = await get(`/api/workspaces/turns/${t.id}/diff?path=nope.md`);
     expect(missing.status).toBe(400);
-    expect(typeof missing.body.error).toBe('string');
+    expect(missing.body.ok).toBe(false);
+    expect(typeof missing.body.result).toBe('string');
     expect((await get(`/api/workspaces/turns/${t.id}/diff`)).status).toBe(400);
 
     expect((await post(`/api/workspaces/turns/${t.id}/revert`)).body).toEqual({ ok: false, result: '이 화면에서만 요청할 수 있습니다.' });
@@ -209,7 +210,7 @@ describe('작업 공간 화면 API', () => {
     expect((await get('/api/workspaces/1/file?path=../../etc/passwd')).status).toBe(400);
     expect((await get('/api/workspaces/1/file')).status).toBe(400);
     expect((await get('/api/workspaces/1/names')).body.files).toEqual(expect.arrayContaining(['docs/a.md', 'fig.png']));
-    expect((await get('/api/workspaces/9/tree')).body).toEqual({ error: '작업 공간을 찾을 수 없습니다: #9' });
+    expect((await get('/api/workspaces/9/tree')).body).toEqual({ ok: false, result: '작업 공간을 찾을 수 없습니다: #9' });
 
     const raw = await handler(new Request(`${BASE}/api/workspaces/1/raw?path=fig.png`));
     expect(raw.status).toBe(200);

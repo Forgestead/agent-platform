@@ -37,13 +37,13 @@ async function action<T extends { readonly ok: true }>(c: Context, call: () => P
   }
 }
 
-/** 보기(폴더·파일·변경분): 받을 수 없는 입력은 400 `{error}`. */
+/** 보기(폴더·파일·변경분): 받을 수 없는 입력은 400 `{ ok: false, result }`. */
 async function view<T>(c: Context, call: () => Promise<T> | T): Promise<Response> {
   try {
     return c.json(await call());
   } catch (e) {
     if (e instanceof InputError) {
-      return c.json({ error: e.message } satisfies WorkspaceViewError, 400);
+      return c.json({ ok: false, result: e.message } satisfies WorkspaceViewError, 400);
     }
     throw e;
   }

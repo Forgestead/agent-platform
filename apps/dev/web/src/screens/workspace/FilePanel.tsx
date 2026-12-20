@@ -36,7 +36,7 @@ import {
 type Dir = TreeResult | WorkspaceViewError;
 type Loaded<T> = T | WorkspaceViewError;
 
-const isErr = (r: unknown): r is WorkspaceViewError => typeof (r as { error?: unknown } | null)?.error === 'string';
+const isErr = (r: unknown): r is WorkspaceViewError => (r as { ok?: unknown } | null)?.ok === false;
 
 export interface PanelState {
   readonly dirs: ReadonlyMap<string, Dir>;
@@ -117,7 +117,7 @@ export function useFilePanel(ws: number | null, open: boolean, live: boolean, ro
     try {
       d = await api.workspace.tree(w, dir);
     } catch {
-      d = { error: '조회 실패' };
+      d = { ok: false, result: '조회 실패' };
     }
     if (w !== wsRef.current || dirSeq.current.get(dir) !== my) {
       return;
@@ -146,7 +146,7 @@ export function useFilePanel(ws: number | null, open: boolean, live: boolean, ro
     try {
       d = await api.workspace.diff(w, path);
     } catch {
-      d = { error: '조회 실패' };
+      d = { ok: false, result: '조회 실패' };
     }
     if (w === wsRef.current && path === stRef.current.file && my === diffSeq.current) {
       update((s) => ({ ...s, diff: d }));
@@ -164,7 +164,7 @@ export function useFilePanel(ws: number | null, open: boolean, live: boolean, ro
     try {
       d = await api.workspace.turnDiff(turn, path);
     } catch {
-      d = { error: '조회 실패' };
+      d = { ok: false, result: '조회 실패' };
     }
     if (w === wsRef.current && path === stRef.current.file && turn === stRef.current.turn && my === tdiffSeq.current) {
       update((s) => ({ ...s, tdiff: d }));
@@ -198,7 +198,7 @@ export function useFilePanel(ws: number | null, open: boolean, live: boolean, ro
       return; // 그 사이 다른 파일을 열었거나 더 나중에 보낸 조회가 있다
     }
     if (isErr(d)) {
-      update((s) => ({ ...s, err: d.error, data: null }));
+      update((s) => ({ ...s, err: d.result, data: null }));
       return;
     }
     if (d.unchanged === true) {
@@ -407,7 +407,7 @@ function Tree({
       );
     }
     if (isErr(d)) {
-      return <div className="fnote">{d.error}</div>;
+      return <div className="fnote">{d.result}</div>;
     }
     if (d.items.length === 0) {
       return (
@@ -468,7 +468,7 @@ function DiffView({ d }: { readonly d: Loaded<GitDiffResult> | Loaded<TurnDiffRe
     return <Empty>불러오는 중…</Empty>;
   }
   if (isErr(d)) {
-    return <Empty>{d.error}</Empty>;
+    return <Empty>{d.result}</Empty>;
   }
   if (d.git !== true) {
     return (
