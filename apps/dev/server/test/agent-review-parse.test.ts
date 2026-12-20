@@ -86,6 +86,10 @@ describe('low: 줄 형식', () => {
       line: 3,
       summary: '밑줄 굵게',
     });
+    // 줄을 백틱으로 열고 닫지 않은 답(같은 smoke 의 다음 실행)
+    expect(parseFindings('`stats.js:9 — important — off-by-one in the new `mean`', CWD)?.[0]).toMatchObject({ file: 'stats.js', line: 9 });
+    // 경로 앞의 밑줄은 경로의 일부다
+    expect(parseFindings('__init__.py:3 — nit — 파이썬 패키지 파일', CWD)?.[0]).toMatchObject({ file: '__init__.py', line: 3 });
     // 설명만 굵게 끝나는 줄은 설명 안의 굵게로 보고 그대로 둔다
     expect(parseFindings('src/a.ts:3 — nit — 이건 **중요**', CWD)?.[0]).toMatchObject({ file: 'src/a.ts', summary: '이건 **중요**' });
   });

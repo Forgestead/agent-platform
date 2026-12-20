@@ -231,7 +231,7 @@ function lineFinding(line: string, roots: readonly string[]): ReviewFinding | nu
     if (severity === null) {
       continue;
     }
-    const head = unwrap(line.slice(0, seps[i]!.start).trim());
+    const head = stripMarks(unwrap(line.slice(0, seps[i]!.start).trim()));
     const summary = line.slice(seps[i + 1]!.end).trim();
     if (head === '' || summary === '') {
       return null;
@@ -261,6 +261,17 @@ function unwrapBold(line: string): string {
     }
   }
   return line;
+}
+
+/**
+ * 위치(`경로:줄`) 앞뒤에 짝 없이 남은 백틱·별표를 뗀다. haiku 가 줄을 백틱으로 열고 닫지 않았다(Claude Code 2.1.353, engine smoke).
+ * 경로에 백틱·별표가 들 일은 없다고 본다.
+ */
+function stripMarks(head: string): string {
+  return head
+    .replace(/^[`*]+/, '')
+    .replace(/[`*]+$/, '')
+    .trim();
 }
 
 /** 감싼 백틱·굵게 표시를 뗀다. */
