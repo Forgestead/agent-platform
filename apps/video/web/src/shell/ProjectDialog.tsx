@@ -1,10 +1,30 @@
-import { PROJECT_NAME_MAX_CHARS, TARGET_MAX_SEC, TARGET_MIN_SEC, TARGET_PRESET_MINUTES, TARGET_TOLERANCE_PERCENT } from '@api/limits.ts';
+import {
+  PROJECT_NAME_MAX_CHARS,
+  SPEECH_RATE_MAX,
+  SPEECH_RATE_MIN,
+  SPEECH_RATE_PRESETS,
+  TARGET_MAX_SEC,
+  TARGET_MIN_SEC,
+  TARGET_PRESET_MINUTES,
+  TARGET_TOLERANCE_PERCENT,
+} from '@api/limits.ts';
+import { CHARS_PER_SECOND } from '@api/reading.ts';
 import { CATEGORIES, type Category, CATEGORY_HINTS } from '@api/stage-data.ts';
 import type { ProjectSummary } from '@api/types.ts';
 import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { api } from '../lib/api.ts';
-import { AUTO_TARGET, categoryLabel, type TargetChoice, targetChoiceOf, targetMinutesText, targetToSave } from '../lib/project-settings.ts';
+import {
+  AUTO_TARGET,
+  categoryLabel,
+  type SpeechChoice,
+  speechChoiceOf,
+  speechOf,
+  type TargetChoice,
+  targetChoiceOf,
+  targetMinutesText,
+  targetToSave,
+} from '../lib/project-settings.ts';
 import { go } from '../lib/router.ts';
 import { toast, toastError } from '../ui/toast.tsx';
 
@@ -32,6 +52,21 @@ export const projectDialog = {
 const CATEGORY_OPTIONS: readonly (Category | null)[] = [...CATEGORIES, null];
 const TARGET_OPTIONS: readonly TargetChoice[] = ['auto', ...TARGET_PRESET_MINUTES, 'custom'];
 const NO_CATEGORY_HINT = '분류 지침 없이 설명과 자료만 보고 짭니다.';
+const SPEECH_OPTIONS: readonly SpeechChoice[] = [
+  'default',
+  ...SPEECH_RATE_PRESETS.filter((p) => p.rate !== CHARS_PER_SECOND).map((p) => p.rate),
+  'custom',
+];
+
+function speechOptionLabel(c: SpeechChoice): string {
+  if (c === 'default') {
+    return `보통(초당 ${CHARS_PER_SECOND}자)`;
+  }
+  if (c === 'custom') {
+    return '직접 입력';
+  }
+  return `${SPEECH_RATE_PRESETS.find((p) => p.rate === c)?.label ?? ''}(${c}자)`;
+}
 
 export function ProjectDialogHost() {
   const ask = useSyncExternalStore(
@@ -80,8 +115,12 @@ function ProjectForm({ ask, onDone }: { readonly ask: Ask; readonly onDone: () =
   const [targetError, setTargetError] = useState<string | null>(null);
   // 목표 칸(고르기, 직접 입력)을 건드렸는가. 안 건드렸으면 저장된 값을 그대로 쓴다(`targetToSave`)
   const [touched, setTouched] = useState(false);
+  const [speech, setSpeech] = useState<SpeechChoice>(speechChoiceOf(before?.speechRate ?? null));
+  const [speechCustom, setSpeechCustom] = useState(speech === 'custom' ? String(before?.speechRate ?? '') : '');
+  const [speechError, setSpeechError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const customRef = useRef<HTMLInputElement>(null);
+  const speechRef = useRef<HTMLInputElement>(null);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -91,10 +130,16 @@ function ProjectForm({ ask, onDone }: { readonly ask: Ask; readonly onDone: () =
       customRef.current?.focus();
       return;
     }
+    const rate = speechOf(speech, speechCustom);
+    if (!rate.ok) {
+      setSpeechError(rate.reason);
+      speechRef.current?.focus();
+      return;
+    }
     setBusy(true);
     try {
       if (before === null) {
-        const d = await api.createProject(name, { category, targetSec: target.targetSec });
+        const d = await api.createProject(name, { category, targetSec: target.targetSec, speechRate: rate.speechRate });
         toast(`「${d.project.name}」 프로젝트를 만들었습니다. 자료와 설명을 올리세요.`, 'ok');
         onDone();
         go({ screen: 'materials', projectId: d.project.id });
@@ -105,6 +150,7 @@ function ProjectForm({ ask, onDone }: { readonly ask: Ask; readonly onDone: () =
         ...(name.trim() !== before.name ? { name } : {}),
         ...(category !== before.category ? { category } : {}),
         ...(target.targetSec !== before.targetSec ? { targetSec: target.targetSec } : {}),
+        ...(rate.speechRate !== before.speechRate ? { speechRate: rate.speechRate } : {}),
       };
       if (Object.keys(patch).length > 0) {
         await api.updateProject(before.id, patch);
@@ -203,6 +249,52 @@ function ProjectForm({ ask, onDone }: { readonly ask: Ask; readonly onDone: () =
         )}
         <p id="pdlg-target-hint" className={targetError === null ? 'hint' : 'hint bad'} role={targetError === null ? undefined : 'alert'}>
           {targetError ?? targetHint}
+        </p>
+      </fieldset>
+      <fieldset className="fld" disabled={blocked !== null}>
+        <legend className="lab">말하기 속도</legend>
+        <div className="seg">
+          {SPEECH_OPTIONS.map((c) => (
+            <label key={c} className="tab opt">
+              <input
+                type="radio"
+                name="pdlg-speech"
+                checked={speech === c}
+                onChange={() => {
+                  setSpeech(c);
+                  setSpeechError(null);
+                }}
+              />
+              {speechOptionLabel(c)}
+            </label>
+          ))}
+        </div>
+        {speech === 'custom' && (
+          <label className="row custom">
+            <span>초당</span>
+            <input
+              ref={speechRef}
+              className="in"
+              inputMode="decimal"
+              value={speechCustom}
+              onChange={(e) => {
+                setSpeechCustom(e.target.value);
+                setSpeechError(null);
+              }}
+              placeholder="예: 7.5"
+              aria-label={`말하기 속도(초당 글자, ${SPEECH_RATE_MIN}~${SPEECH_RATE_MAX})`}
+              aria-invalid={speechError !== null}
+              aria-describedby="pdlg-speech-hint"
+            />
+            <span>자</span>
+            <span className="hint">
+              {SPEECH_RATE_MIN}~{SPEECH_RATE_MAX}, 0.5 단위
+            </span>
+          </label>
+        )}
+        <p id="pdlg-speech-hint" className={speechError === null ? 'hint' : 'hint bad'} role={speechError === null ? undefined : 'alert'}>
+          {speechError ??
+            '내가 읽는 빠르기(공백 뺀 글자). 대본의 읽는 시간과 넘침, 프롬프터가 이 빠르기를 씁니다. 바꾸면 있는 대본도 다시 잽니다.'}
         </p>
       </fieldset>
       <div className="row">

@@ -97,10 +97,11 @@ export const api = {
 
   projects: () => call<ProjectSummary[]>('GET', '/api/projects'),
   project: (id: number) => call<ProjectDetail>('GET', `/api/projects/${id}`),
-  createProject: (name: string, settings: ProjectSettings) => call<ProjectDetail>('POST', '/api/projects', { name, ...settings }),
+  createProject: (name: string, settings: ProjectSettings & { readonly speechRate?: number | null }) =>
+    call<ProjectDetail>('POST', '/api/projects', { name, ...settings }),
   renameProject: (id: number, name: string) => call<ProjectDetail>('PATCH', `/api/projects/${id}`, { name }),
-  /** 준 칸만 고친다. 분류와 목표 길이는 null 로 지운다. 단계 작업이 도는 중이면 409. */
-  updateProject: (id: number, patch: Partial<ProjectSettings> & { readonly name?: string }) =>
+  /** 준 칸만 고친다. 분류, 목표 길이, 말하기 속도는 null 로 지운다. 단계 작업이 도는 중이면 409. */
+  updateProject: (id: number, patch: Partial<ProjectSettings> & { readonly name?: string; readonly speechRate?: number | null }) =>
     call<ProjectDetail>('PATCH', `/api/projects/${id}`, patch),
   deleteProject: (id: number) => call<{ ok: true }>('DELETE', `/api/projects/${id}`),
 

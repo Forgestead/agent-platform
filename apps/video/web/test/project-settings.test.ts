@@ -3,7 +3,11 @@ import { describe, expect, test } from 'bun:test';
 
 import {
   categoryLabel,
+  parseSpeechRate,
   parseTargetMinutes,
+  speechChoiceOf,
+  speechLabel,
+  speechOf,
   targetChoiceOf,
   targetLabel,
   targetMinutesText,
@@ -85,5 +89,34 @@ describe('목표 길이 입력(프리셋 + 직접 입력)', () => {
     expect(targetToSave({ before: 100, touched: true, choice: 5, custom: '' })).toEqual({ ok: true, targetSec: 300 });
     // 새 프로젝트(before 없음)는 늘 칸의 값을 쓴다
     expect(targetToSave({ before: undefined, touched: false, choice: 10, custom: '' })).toEqual({ ok: true, targetSec: 600 });
+  });
+});
+
+describe('말하기 속도 입력(프리셋 + 직접 입력)', () => {
+  test('칩 글: 없으면 기본 초당 7자', () => {
+    expect(speechLabel(null)).toBe('초당 7자');
+    expect(speechLabel(8.5)).toBe('초당 8.5자');
+  });
+
+  test('저장된 값에서 고른 칸: 없음은 기본, 프리셋, 그 밖은 직접 입력', () => {
+    expect(speechChoiceOf(null)).toBe('default');
+    expect(speechChoiceOf(7)).toBe('default');
+    expect(speechChoiceOf(6)).toBe(6);
+    expect(speechChoiceOf(8.5)).toBe(8.5);
+    expect(speechChoiceOf(9)).toBe('custom');
+  });
+
+  test('직접 입력은 초당 4~12자, 0.5자 단위(서버와 같은 검사)', () => {
+    expect(parseSpeechRate(' 6.5 ')).toEqual({ ok: true, speechRate: 6.5 });
+    expect(parseSpeechRate('3').ok).toBe(false);
+    expect(parseSpeechRate('6.3').ok).toBe(false);
+    expect(parseSpeechRate('0x8').ok).toBe(false);
+    expect(parseSpeechRate('').ok).toBe(false);
+  });
+
+  test('보낼 값: 기본은 null, 프리셋은 그 값, 직접 입력은 읽은 값', () => {
+    expect(speechOf('default', '')).toEqual({ ok: true, speechRate: null });
+    expect(speechOf(6, '')).toEqual({ ok: true, speechRate: 6 });
+    expect(speechOf('custom', '9.5')).toEqual({ ok: true, speechRate: 9.5 });
   });
 });

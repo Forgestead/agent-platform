@@ -209,7 +209,7 @@ function Exports(props: {
         ))}
       </div>
       <div className="row" style={{ gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-        <PrompterButton className="btn" title={(plan.data as PlanData).title} sections={sc.sections} />
+        <PrompterButton className="btn" title={(plan.data as PlanData).title} sections={sc.sections} charsPerSec={sc.charsPerSec} />
         <ChapterCopy sections={sc.sections} />
       </div>
     </section>

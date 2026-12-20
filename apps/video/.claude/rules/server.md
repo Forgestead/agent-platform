@@ -35,7 +35,9 @@ description: >-
 - 판은 단계마다 1부터 센다. 판 번호와 판 id 를 섞어 쓰지 않는다(API 주소의 `versions/:vid` 는 id).
 - 앞 판 대비 바뀐 항목은 `src/stage/diff.ts` 가 항목 키로 센다. 키는 `meta:<필드>`, `message:<번호>`,
   `section:<id>`, `scene:<번호>` 이고, 화면의 코멘트 키와 같아야 한다.
-- 대본 읽는 시간은 공백을 뺀 글자 수 / 7 이다(`src/stage/reading-time.ts`). 배정 초보다 길면 `overflow`.
+- 대본 읽는 시간은 공백을 뺀 글자 수 / 프로젝트의 말하기 속도(`project.speech_rate`, 비우면 7)다
+  (`src/stage/reading-time.ts`, 글자 세기는 `src/api/reading.ts`). 배정 초보다 길면 `overflow`. 잰 속도는 판의
+  `charsPerSec` 에 찍고, 속도를 바꾸면 `retimeScripts` 가 그 프로젝트의 모든 대본 판을 다시 잰다.
 - 판을 저장하면 `outputs/<단계>.v<판>.md` 를 다시 쓴다.
 
 ## 올리기

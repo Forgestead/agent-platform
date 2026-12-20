@@ -33,7 +33,7 @@ function planContext(settings: ProjectSettings): ToolContext {
   const p = h.projects.create('목표 길이', settings);
   h.assets.addBrief(p.id, '요청.md', utf8('# 요청'));
   const job = h.stages.run(p.id, 'PLAN');
-  return { projectId: p.id, jobId: job.id, stage: 'PLAN', assetId: null, assets: h.assets, stages: h.stages, settings };
+  return { projectId: p.id, jobId: job.id, stage: 'PLAN', assetId: null, assets: h.assets, stages: h.stages, settings, charsPerSec: 7 };
 }
 
 async function savePlan(context: ToolContext, input: Record<string, unknown>) {
