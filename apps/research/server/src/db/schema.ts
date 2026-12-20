@@ -85,6 +85,8 @@ export const reference = sqliteTable(
     addedBy: text('added_by').$type<AddedBy>().notNull(),
     /** 화면에 보일 이유(링크만으로 넣은 까닭, 분석 실패). */
     note: text('note'),
+    /** 내 메모(사람이 서재에서 적는다, 0.8.0). */
+    memo: text('memo'),
     createdAt: created(),
   },
   (t) => [uniqueIndex('ux_reference_key').on(t.projectId, t.key)],
@@ -158,6 +160,8 @@ export const experiment = sqliteTable(
     reproduction: text('reproduction', { mode: 'json' }).$type<Reproduction>(),
     /** 서버가 실행을 시작할 때 잰 git 커밋과 OS. */
     runInfo: text('run_info', { mode: 'json' }).$type<RunInfo>(),
+    /** 내 메모(사람이 실험 상세에서 적는다, 0.8.0). */
+    memo: text('memo'),
     /** 계획을 남긴 작업, 실행한 작업. */
     jobId: jobRef(),
     runJobId: integer('run_job_id'),

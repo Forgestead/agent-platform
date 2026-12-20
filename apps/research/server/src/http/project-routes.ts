@@ -3,13 +3,15 @@ import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { isWindows } from '@forgestead/agent-core/platform/os.ts';
 import type { Hono } from 'hono';
 
-import { type Stage, STAGES } from '../api/research.ts';
+import { FINDING_MAX, type Stage, STAGES } from '../api/research.ts';
 import type { ResearchMdView, SystemView } from '../api/views.ts';
 import { APP_NAME } from '../app-info.ts';
 import type { AppServices } from '../boot/services.ts';
 import { buildOverview, labeledFinding } from '../project/overview.ts';
+import { renderReport, reportStem } from '../project/report.ts';
 import type { HttpOptions } from './app.ts';
 import { bool, jsonBody, optionalText, text, texts } from './body.ts';
+import { rfc5987, safeFileStem } from './download-name.ts';
 import { jobView, todoView } from './views.ts';
 
 const MAX_TODO = 200;
@@ -82,6 +84,31 @@ export function projectRoutes(app: Hono, s: AppServices, options: HttpOptions): 
   app.post('/api/projects/:id/jobs/overview', (c) => c.json(jobView(s.jobs.overview(pathId(c.req.param('id')))), 202));
   app.post('/api/projects/:id/jobs/status', (c) => c.json(jobView(s.jobs.status(pathId(c.req.param('id')))), 202));
 
+  /** 보고서(Markdown) 내보내기: Claude 호출 없이 기록에서 만든다(`project/report.ts`). */
+  app.get('/api/projects/:id/report', (c) => {
+    const id = pathId(c.req.param('id'));
+    const project = s.projects.get(id);
+    const now = new Date();
+    const body = renderReport({
+      project,
+      references: s.references.list(id),
+      comparisons: s.records.comparisons(id),
+      experiments: s.experiments.list(id),
+      findings: s.records.findings(id),
+      todos: s.records.todos(id),
+      now,
+    });
+    const name = `${safeFileStem(reportStem(project.name, now), 'report')}.md`;
+    return new Response(body, {
+      headers: {
+        'Content-Type': 'text/markdown; charset=utf-8',
+        'Content-Disposition': `attachment; filename="report.md"; filename*=UTF-8''${rfc5987(name)}`,
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      },
+    });
+  });
+
   app.get('/api/projects/:id/todos', (c) => c.json(s.records.todos(pathId(c.req.param('id'))).map(todoView)));
 
   app.post('/api/projects/:id/todos', async (c) => {
@@ -108,6 +135,22 @@ export function projectRoutes(app: Hono, s: AppServices, options: HttpOptions): 
   app.get('/api/projects/:id/findings', (c) => {
     const id = pathId(c.req.param('id'));
     return c.json(s.records.findings(id).map((f) => labeledFinding(s, s.jobs, f)));
+  });
+
+  /** 내 발견: 사람이 직접 적는 한 줄(출처 「직접」). */
+  app.post('/api/projects/:id/findings', async (c) => {
+    const id = pathId(c.req.param('id'));
+    const value = text(await jsonBody(c), 'text')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (value === '') {
+      throw new InputError('발견을 적어 주세요.');
+    }
+    if ([...value].length > FINDING_MAX) {
+      throw new InputError(`발견은 ${FINDING_MAX}자까지입니다.`);
+    }
+    const row = s.records.addFinding(id, { text: value, sourceKind: 'USER', sourceId: null });
+    return c.json(labeledFinding(s, s.jobs, row), 201);
   });
 
   app.delete('/api/findings/:id', (c) => {

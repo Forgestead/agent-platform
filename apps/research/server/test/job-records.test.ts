@@ -1,7 +1,7 @@
 import type { JobEventRow } from '@forgestead/agent-core/jobs/schema.ts';
 import { expect, test } from 'bun:test';
 
-import { editedFiles, recordCounts } from '../src/jobs/job-records.ts';
+import { editedFiles, fileEdits, recordCounts } from '../src/jobs/job-records.ts';
 
 const ROOT = '/work/study';
 let nextId = 1;
@@ -64,4 +64,47 @@ test('기록 수는 그대로: 성공한 맞춤 도구만, 내장 도구는 세�
     tool('r3', 'Edit', { file_path: `${ROOT}/a.md` }),
   ];
   expect(recordCounts(events)).toEqual({ record_finding: 1 });
+});
+
+test('바뀐 내용: Edit, MultiEdit 는 앞뒤 조각, Write 는 쓴 내용. 실패, 폴더 밖, 읽기는 빼고 줄인 입력은 표시한다', () => {
+  const events = [
+    tool('w', 'Write', { file_path: `${ROOT}/notes/idea.md`, content: '# 생각\n' }),
+    tool('r', 'Read', { file_path: `${ROOT}/src/model.py` }),
+    tool('e', 'Edit', { file_path: `${ROOT}/src/model.py`, old_string: 'lr = 1e-3', new_string: 'lr = 3e-4' }),
+    tool('m', 'MultiEdit', {
+      file_path: `${ROOT}/RESEARCH.md`,
+      edits: [
+        { old_string: 'a', new_string: 'b' },
+        { old_string: 'c', new_string: 'd' },
+      ],
+    }),
+    tool('x', 'Edit', { file_path: `${ROOT}/references/p.md`, old_string: 'x', new_string: 'y' }),
+    failed('x'),
+    tool('o', 'Write', { file_path: '/etc/hosts', content: 'bad' }),
+    row(
+      'TOOL',
+      'Edit …',
+      JSON.stringify({
+        toolUseId: 't',
+        name: 'Edit',
+        truncated: true,
+        input: { file_path: `${ROOT}/big.txt`, old_string: 'a…b', new_string: 'c' },
+      }),
+      't',
+    ),
+  ];
+  expect(fileEdits(events, ROOT)).toEqual([
+    { path: 'notes/idea.md', kind: 'write', hunks: [{ before: '', after: '# 생각\n' }], truncated: false },
+    { path: 'src/model.py', kind: 'edit', hunks: [{ before: 'lr = 1e-3', after: 'lr = 3e-4' }], truncated: false },
+    {
+      path: 'RESEARCH.md',
+      kind: 'edit',
+      hunks: [
+        { before: 'a', after: 'b' },
+        { before: 'c', after: 'd' },
+      ],
+      truncated: false,
+    },
+    { path: 'big.txt', kind: 'edit', hunks: [{ before: 'a…b', after: 'c' }], truncated: true },
+  ]);
 });

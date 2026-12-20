@@ -56,6 +56,12 @@ export function experimentRoutes(app: Hono, s: AppServices): void {
     return c.json(experimentView(s.experiments.setVerdict(id, verdict as Verdict)));
   });
 
+  /** 내 메모: 빈 글이면 지운다. */
+  app.put('/api/experiments/:id/memo', async (c) => {
+    const id = pathId(c.req.param('id'));
+    return c.json(experimentView(s.experiments.setMemo(id, text(await jsonBody(c), 'memo'))));
+  });
+
   app.post('/api/experiments/:id/discard', (c) => c.json(experimentView(s.experiments.discard(pathId(c.req.param('id'))))));
 
   /**

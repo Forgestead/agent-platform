@@ -4,6 +4,7 @@ import type {
   AcceptView,
   ActiveJobsView,
   CandidateView,
+  ChatChanges,
   ChatTurn,
   ComparisonsView,
   CsvView,
@@ -126,10 +127,14 @@ export const api = {
   findings: {
     list: (projectId: number, signal?: AbortSignal) => get<FindingView[]>(`/api/projects/${projectId}/findings`, signal),
     remove: (id: number) => call<{ ok: boolean }>('DELETE', `/api/findings/${id}`),
+    add: (projectId: number, text: string) => post<FindingView>(`/api/projects/${projectId}/findings`, { text }),
   },
 
   references: {
     list: (projectId: number, signal?: AbortSignal) => get<ReferenceView[]>(`/api/projects/${projectId}/references`, signal),
+    /** 주소(arXiv 번호, DOI)로 문헌 추가. */
+    memo: (id: number, memo: string) => call<ReferenceView>('PUT', `/api/references/${id}/memo`, { memo }),
+    byAddress: (projectId: number, address: string) => post<AcceptView>(`/api/projects/${projectId}/references/by-address`, { address }),
     /**
      * PDF 한 개 올리기. 하나도 못 넣으면 서버가 400 이지만 본문에 올리기 결과(`errors` 에 이유)도 함께 있어(오류 모양
      * `ok: false`, `result` 와 같이 온다) 그대로 돌려준다.
@@ -156,6 +161,8 @@ export const api = {
 
   /** 참고 문헌 전부의 BibTeX 내려받기 주소(첨부 파일 `references.bib`). */
   bibUrl: (projectId: number) => `/api/projects/${projectId}/bib`,
+  /** 보고서(Markdown) 내려받기 주소. */
+  reportUrl: (projectId: number) => `/api/projects/${projectId}/report`,
 
   comparisons: (projectId: number, signal?: AbortSignal) => get<ComparisonsView>(`/api/projects/${projectId}/comparisons`, signal),
 
@@ -173,6 +180,7 @@ export const api = {
     approve: (id: number) => post<JobView>(`/api/experiments/${id}/approve`),
     feedback: (id: number, text: string) => post<JobView>(`/api/experiments/${id}/feedback`, { text }),
     discard: (id: number) => post<ExperimentView>(`/api/experiments/${id}/discard`),
+    memo: (id: number, memo: string) => call<ExperimentView>('PUT', `/api/experiments/${id}/memo`, { memo }),
     verdict: (id: number, verdict: Verdict) => post<ExperimentView>(`/api/experiments/${id}/verdict`, { verdict }),
   },
 
@@ -189,6 +197,7 @@ export const api = {
     events: (id: number, after = 0, signal?: AbortSignal) =>
       get<JobEventView[]>(`/api/jobs/${id}/events${after > 0 ? `?after=${after}` : ''}`, signal),
     abort: (id: number) => post<{ aborted: boolean }>(`/api/jobs/${id}/abort`),
+    changes: (id: number) => get<ChatChanges>(`/api/jobs/${id}/changes`),
   },
 
   chat: {

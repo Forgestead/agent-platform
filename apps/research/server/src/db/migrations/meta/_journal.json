@@ -36,6 +36,13 @@
       "when": 1797731866054,
       "tag": "0004_experiment_verdict",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797740558774,
+      "tag": "0005_memos",
+      "breakpoints": true
     }
   ]
 }

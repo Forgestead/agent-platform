@@ -12,6 +12,7 @@ import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';
 import { insideRoot } from '../project/paths.ts';
 import type { ProjectService } from '../project/project-service.ts';
+import { cleanMemo } from '../record/memo.ts';
 import { NOTES_DIR, withCitationKey, writeBibAndNotes } from './bib.ts';
 import { checkPdf, hasPdfExtension, referenceKey, REFERENCES_DIR, savePdf } from './pdf-file.ts';
 
@@ -55,9 +56,9 @@ export class ReferenceService {
   }
 
   /** PDF 없이 서지 정보만 넣는다(후보에 PDF 주소가 없거나 받지 못했을 때). 이유는 화면에 보인다. */
-  addLinkOnly(projectId: number, meta: ReferenceMeta, note: string): ReferenceRow {
+  addLinkOnly(projectId: number, meta: ReferenceMeta, note: string, addedBy: AddedBy = 'SEARCH'): ReferenceRow {
     this.#projects.requireFolder(projectId);
-    return this.#insert(projectId, null, 'SEARCH', meta, 'LINK_ONLY', note);
+    return this.#insert(projectId, null, addedBy, meta, 'LINK_ONLY', note);
   }
 
   /** `references/` 에 사람이 직접 넣은 PDF 중 아직 등록하지 않은 것을 등록한다. */
@@ -148,6 +149,18 @@ export class ReferenceService {
     const row = this.get(id);
     this.#db.update(reference).set({ status, note }).where(eq(reference.id, id)).run();
     this.#events.publish(row.projectId, 'reference', id);
+  }
+
+  /** 내 메모(사람이 서재에서 적는다). 빈 글이면 지운다. */
+  setMemo(id: number, memo: string): ReferenceRow {
+    const row = this.get(id);
+    this.#db
+      .update(reference)
+      .set({ memo: cleanMemo(memo) })
+      .where(eq(reference.id, id))
+      .run();
+    this.#events.publish(row.projectId, 'reference', id);
+    return this.get(id);
   }
 
   /** 분석 기록(`save_paper_analysis`): 서지와 분석을 갱신하고 `DONE`, 노트와 bib 를 다시 쓴다. */

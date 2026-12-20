@@ -9,7 +9,7 @@ import { navigate } from '../../lib/router.ts';
 import { app, useActiveOf } from '../../lib/store.ts';
 import { openDialog } from '../../shell/dialogs.ts';
 import { Skeleton } from '../../ui/bits.tsx';
-import { Chart, Doc, Refresh, Target, Warn } from '../../ui/icons.tsx';
+import { Chart, Doc, Download, Refresh, Target, Warn } from '../../ui/icons.tsx';
 import { toast } from '../../ui/toast.tsx';
 import { FindingsCard } from './Findings.tsx';
 import { StageBar } from './StageBar.tsx';
@@ -106,6 +106,14 @@ export function Overview({ projectId }: { readonly projectId: number }) {
           <button type="button" className="btn" onClick={() => openDialog('research-md')} aria-label="연구 개요(RESEARCH.md) 보기·고치기">
             <Doc size={14} /> 개요
           </button>
+          <a
+            className="btn"
+            href={api.reportUrl(projectId)}
+            download
+            title="연구 질문, 최근 7일, 실험과 가설 판정, 발견, 참고 문헌, 할 일을 Markdown 파일로 받습니다(Claude 를 부르지 않습니다)"
+          >
+            <Download size={14} /> 보고서
+          </a>
           <button
             type="button"
             className="btn primary"

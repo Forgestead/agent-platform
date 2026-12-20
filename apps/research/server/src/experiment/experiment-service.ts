@@ -22,6 +22,7 @@ import { missingSandboxTools, SANDBOX_INSTALL_HINT } from '../jobs/sandbox-deps.
 import { relativeInside } from '../project/paths.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import { writeInside } from '../project/safe-write.ts';
+import { cleanMemo } from '../record/memo.ts';
 import { experimentDir, experimentSlug, renderPlan } from './plan-md.ts';
 import { renderResult, resultMdPath } from './result-md.ts';
 import { captureRunInfo } from './run-info.ts';
@@ -284,6 +285,11 @@ export class ExperimentService {
     const out = this.#set(row, { verdict, verdictBy: 'USER' });
     this.#writeResult(out);
     return out;
+  }
+
+  /** 내 메모(사람이 실험 상세에서 적는다). 빈 글이면 지운다. 어느 상태에서든 적을 수 있다. */
+  setMemo(id: number, memo: string): ExperimentRow {
+    return this.#set(this.get(id), { memo: cleanMemo(memo) });
   }
 
   /** 끝난 실험의 `result.md` 를 기록에서 쓴다. 못 쓰면(폴더가 없거나 경로에 링크) 이유를 돌려주고 로그에 남긴다. */

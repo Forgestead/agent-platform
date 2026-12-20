@@ -38,6 +38,8 @@ const REFERENCE_TITLE_CHARS = 300;
 const FINDING_CHARS = 300;
 const TODO_CHARS = 200;
 const PROJECT_NAME_CHARS = 200;
+/** 참고 문헌, 실험 아래에 싣는 내 메모의 길이. */
+const MEMO_CHARS = 160;
 
 /**
  * 기록 절 앞의 경계(모든 작업 종류의 문맥에 들어간다, 시험: handlers-requests). 아래 절의 글은 논문(비교, 분석), 웹(검색, 웹 대화),
@@ -91,7 +93,14 @@ function experimentLines(e: ExperimentRow): string[] {
   if (conclusion !== '') {
     out.push(`  - 결론: ${conclusion}`);
   }
+  out.push(...memoLine(e.memo));
   return out;
+}
+
+/** 사람이 적은 메모 한 줄(앞 {@link MEMO_CHARS}자). 없으면 빈 목록. */
+function memoLine(memo: string | null): string[] {
+  const text = clip(memo ?? '', MEMO_CHARS);
+  return text === '' ? [] : [`  - 내 메모(사람): ${text}`];
 }
 
 /** 「차별점과 공백」 절(`save_positioning` 기록). 새 실험과 대화가 내 연구가 어디에 서 있는지 알고 시작하게 한다. */
@@ -140,15 +149,17 @@ export function contextPrompt(data: ContextData): string {
     '',
     ...(refs.length === 0
       ? ['(없음)']
-      : refs.map(
-          (r) =>
-            `- id ${r.id}, \`${r.key}\`, ${clip(r.title, REFERENCE_TITLE_CHARS)}${r.year === null ? '' : ` (${r.year})`}: ${STATUS_TEXT[r.status]}`,
-        )),
+      : refs.flatMap((r) => [
+          `- id ${r.id}, \`${r.key}\`, ${clip(r.title, REFERENCE_TITLE_CHARS)}${r.year === null ? '' : ` (${r.year})`}: ${STATUS_TEXT[r.status]}`,
+          ...memoLine(r.memo),
+        ])),
     ...(data.references.length > refs.length ? [`- …그 밖 ${data.references.length - refs.length}개`] : []),
     '',
     '## 최근 발견 5개',
     '',
-    ...(data.findings.length === 0 ? ['(없음)'] : data.findings.slice(0, 5).map((f) => `- ${clip(f.text, FINDING_CHARS)}`)),
+    ...(data.findings.length === 0
+      ? ['(없음)']
+      : data.findings.slice(0, 5).map((f) => `- ${f.sourceKind === 'USER' ? '(사람이 직접) ' : ''}${clip(f.text, FINDING_CHARS)}`)),
     '',
     '## 열린 할 일',
     '',

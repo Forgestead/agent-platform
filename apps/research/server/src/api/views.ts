@@ -177,6 +177,8 @@ export interface ReferenceView {
   readonly status: ReferenceStatus;
   readonly addedBy: AddedBy;
   readonly note: string | null;
+  /** 내 메모(사람이 적은 것). 없으면 null. */
+  readonly memo: string | null;
   readonly createdAt: number;
 }
 
@@ -242,6 +244,8 @@ export interface ExperimentView {
   readonly verdictBy: VerdictBy | null;
   readonly reproduction: Reproduction | null;
   readonly runInfo: RunInfo | null;
+  /** 내 메모(사람이 적은 것). 없으면 null. */
+  readonly memo: string | null;
   readonly runJobId: number | null;
   readonly createdAt: number;
   readonly startedAt: number | null;
@@ -292,6 +296,23 @@ export interface ChatCommand {
   readonly exitCode: number | null;
   /** 돌지 않고 권한 규칙에 거부됐다. 코드 없는 다른 오류(시간 초과, 중단)와 가른다. */
   readonly denied: boolean;
+}
+
+/** 대화가 고친 자리 하나(Edit 는 바꾼 앞뒤 조각, Write 는 쓴 내용). */
+export interface FileEdit {
+  /** 프로젝트 폴더 기준 상대 경로. */
+  readonly path: string;
+  readonly kind: 'edit' | 'write';
+  /** 바꾼 조각들. Write 는 앞이 빈 글인 하나. */
+  readonly hunks: readonly { readonly before: string; readonly after: string }[];
+  /** 기록할 때 입력이 길어 가운데를 줄였다. */
+  readonly truncated: boolean;
+}
+
+/** 대화 한 차례의 「바뀐 내용」(펼칠 때 읽는다): 고친 자리와 돌린 명령의 출력 끝. */
+export interface ChatChanges {
+  readonly edits: readonly FileEdit[];
+  readonly commands: readonly CommandView[];
 }
 
 export interface ChatTurn {

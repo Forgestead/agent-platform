@@ -1,9 +1,11 @@
+import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { callSdkTool } from '@forgestead/agent-core/testing/fake-claude.ts';
 
 import type { JobKind } from '../../src/api/research.ts';
 import type { ReferenceRow } from '../../src/db/schema.ts';
 import { ExperimentService } from '../../src/experiment/experiment-service.ts';
 import { RecordService } from '../../src/record/record-service.ts';
+import type { Address, Work } from '../../src/reference/address.ts';
 import { CandidateService } from '../../src/reference/candidate-service.ts';
 import { type Downloaded, DownloadError } from '../../src/reference/download.ts';
 import { ReferenceService } from '../../src/reference/reference-service.ts';
@@ -28,6 +30,7 @@ export function services(
     readonly windows?: boolean;
     readonly sandboxMissing?: readonly string[];
     readonly download?: (url: string) => Promise<Downloaded>;
+    readonly lookup?: (address: Address) => Promise<Work>;
   } = {},
 ): TestServices {
   const analyzed: ReferenceRow[] = [];
@@ -37,6 +40,12 @@ export function services(
       options.download ??
       (async () => {
         throw new DownloadError('시험: 내려받기 없음');
+      }),
+    // 시험은 밖에 묻지 않는다
+    lookup:
+      options.lookup ??
+      (async () => {
+        throw new InputError('시험: 서지 정보 묻기 없음');
       }),
     analyze: (ref) => analyzed.push(ref),
   });

@@ -1,12 +1,13 @@
-import { FINDING_SOURCE_LABELS } from '@api/research.ts';
+import { FINDING_MAX, FINDING_SOURCE_LABELS } from '@api/research.ts';
 import type { FindingView } from '@api/views.ts';
+import { type FormEvent, useState } from 'react';
 
 import { api, errorText } from '../../lib/api.ts';
 import { useFlash } from '../../lib/flash.ts';
 import { ago, fullTime } from '../../lib/format.ts';
 import { navigate } from '../../lib/router.ts';
 import { Empty } from '../../ui/bits.tsx';
-import { Book, Bulb, Chat, Flask, Trash } from '../../ui/icons.tsx';
+import { Book, Bulb, Chat, Edit, Flask, Plus, Trash } from '../../ui/icons.tsx';
 import { confirmAsk } from '../../ui/Modal.tsx';
 import { toast } from '../../ui/toast.tsx';
 
@@ -24,13 +25,16 @@ export function findingHref(f: FindingView): string | null {
       return `/experiments?id=${id}`;
     case 'CHAT':
       return `/chat?job=${id}`;
+    case 'USER':
+      return null;
   }
 }
 
-const SOURCE_ICON = { PAPER: Book, EXPERIMENT: Flask, CHAT: Chat } as const;
+const SOURCE_ICON = { PAPER: Book, EXPERIMENT: Flask, CHAT: Chat, USER: Edit } as const;
 
-/** 핵심 발견 카드(최근 8개): 한 줄 발견 + 출처 칩. 누르면 출처로 간다. */
+/** 핵심 발견 카드(최근 8개): 한 줄 발견 + 출처 칩. 누르면 출처로 간다. 면담이나 직접 읽고 얻은 결론은 직접 적는다(출처 「직접」). */
 export function FindingsCard({
+  projectId,
   findings,
   total,
 }: {
@@ -39,6 +43,26 @@ export function FindingsCard({
   readonly total: number;
 }) {
   const flashOn = useFlash(['finding']);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const add = async (e: FormEvent) => {
+    e.preventDefault();
+    const v = text.trim();
+    if (v === '') {
+      return;
+    }
+    setBusy(true);
+    try {
+      // 카드는 기록 알림으로 다시 읽는다
+      await api.findings.add(projectId, v);
+      setText('');
+    } catch (e2) {
+      toast(errorText(e2), 'err');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const remove = async (f: FindingView) => {
     const yes = await confirmAsk({ title: '발견 지우기', body: <p>이 발견을 지웁니다: 「{f.text}」</p>, ok: '지우기', danger: true });
@@ -63,9 +87,26 @@ export function FindingsCard({
         <span className="n">{total}</span>
         {total > findings.length ? <span className="sub">최근 {findings.length}개</span> : null}
       </h2>
+      <form className="todo-add" onSubmit={(e) => void add(e)}>
+        <label className="sr-only" htmlFor={`find-in-${projectId}`}>
+          내 발견 직접 적기
+        </label>
+        <input
+          id={`find-in-${projectId}`}
+          className="in sm"
+          value={text}
+          maxLength={FINDING_MAX}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="내 발견 직접 적기(면담, 직접 읽은 것. Enter)"
+          autoComplete="off"
+        />
+        <button type="submit" className="btn sm" disabled={busy || text.trim() === ''} aria-label="내 발견 추가">
+          <Plus size={13} /> 추가
+        </button>
+      </form>
       {findings.length === 0 ? (
         <Empty small title="아직 발견이 없습니다">
-          <p>논문 분석, 실험, 대화에서 Claude 가 한 줄 발견을 남기면 여기에 쌓입니다.</p>
+          <p>논문 분석, 실험, 대화에서 Claude 가 한 줄 발견을 남기거나, 위에 직접 적으면 여기에 쌓입니다.</p>
         </Empty>
       ) : (
         <ul className="finds">

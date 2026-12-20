@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import type { PeerOptions } from '@forgestead/agent-core/platform/peers.ts';
 import { fakeRunner } from '@forgestead/agent-core/testing/fake-claude.ts';
 
@@ -9,6 +10,7 @@ import { APP_VERSION } from '../../src/app-info.ts';
 import { type AppServices, createServices } from '../../src/boot/services.ts';
 import { openResearchMemoryDatabase } from '../../src/db/open.ts';
 import { createHandler } from '../../src/http/app.ts';
+import type { Address, Work } from '../../src/reference/address.ts';
 import { type Downloaded, DownloadError } from '../../src/reference/download.ts';
 import type { Respond } from './jobs.ts';
 
@@ -36,6 +38,7 @@ export function httpRig(
     readonly windows?: boolean;
     readonly sandboxMissing?: readonly string[];
     readonly download?: (url: string) => Promise<Downloaded>;
+    readonly lookup?: (address: Address) => Promise<Work>;
     /** 떠 있는 플랫폼 찾기. 주지 않으면 끈다. 켜는 시험은 임시 알림 폴더를 준다. */
     readonly peers?: PeerOptions;
   } = {},
@@ -58,6 +61,12 @@ export function httpRig(
       options.download ??
       (async () => {
         throw new DownloadError('시험: 내려받기 없음');
+      }),
+    // 시험은 밖에 묻지 않는다
+    lookup:
+      options.lookup ??
+      (async () => {
+        throw new InputError('시험: 서지 정보 묻기 없음');
       }),
   });
   s.jobs.start();

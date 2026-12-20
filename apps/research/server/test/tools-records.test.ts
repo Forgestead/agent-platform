@@ -71,3 +71,10 @@ test('할 일: 열린 것 먼저, 끝낸 것은 뒤로', () => {
   s.records.removeTodo(a.id);
   expect(s.records.todos(p.id).length).toBe(1);
 });
+
+test('record_finding: 출처 「직접」(USER)은 사람만 적는다', async () => {
+  const p = f.project();
+  const out = await callTool(s, { projectId: p.id, kind: 'CHAT' }, 'record_finding', { text: '흉내', sourceKind: 'USER' });
+  expect(out.isError).toBe(true);
+  expect(s.records.findings(p.id)).toEqual([]);
+});
