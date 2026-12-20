@@ -19,7 +19,7 @@ export const STATUS_VIEW: Readonly<Record<OutputStatus, { readonly cls: string; 
   STALE: { cls: 'err', label: '낡음(앞 단계 바뀜)' },
 };
 
-const NEXT_SCREEN: Readonly<Record<StageName, ProjectScreen | null>> = { PLAN: 'script', SCRIPT: 'scenes', SCENES: null };
+const NEXT_SCREEN: Readonly<Record<StageName, ProjectScreen | null>> = { PLAN: 'script', SCRIPT: 'scenes', SCENES: 'finish' };
 
 /** 빠진 항목은 지금 판에 없으니 열쇠로 이름을 만든다. */
 function removedLabel(key: ItemKey): string {

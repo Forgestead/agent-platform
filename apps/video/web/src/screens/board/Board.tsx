@@ -20,7 +20,7 @@ const ENTRY: Readonly<Record<ProjectStage, ProjectScreen>> = {
   PLAN: 'plan',
   SCRIPT: 'script',
   SCENES: 'scenes',
-  DONE: 'scenes',
+  DONE: 'finish',
 };
 
 /** ① 프로젝트 보드: 새 프로젝트, 프로젝트 카드(단계 진행, 분류와 목표 길이, 자료 수, 검토 대기, 확인할 것, 도는 작업). */

@@ -384,3 +384,45 @@ dialog.confirm .row { justify-content: flex-end; margin-top: 14px; }
 .sb .frame.has-img { flex-direction: column; padding: 8px; }
 .sb .frame .thumb { aspect-ratio: 16 / 9; width: 100%; }
 .sb .frame .fv { display: flex; gap: 8px; }
+
+/* ---------- 프롬프터(screens/prompter) ---------- */
+dialog.prompter { width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #07090e; color: #f4f5f9; }
+dialog.prompter[open] { display: flex; flex-direction: column; }
+dialog.prompter::backdrop { background: #000; }
+.prompter .pbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid #1f2637; background: #0f131c; }
+.prompter .pbar .sp { flex: 1; }
+.prompter .pbar .hint { color: #a9b0c2; }
+.prompter .pgrp { display: inline-flex; align-items: center; gap: 4px; }
+.prompter .pval { min-width: 44px; text-align: center; font-size: 13px; }
+.prompter .pwrap { position: relative; flex: 1; min-height: 0; display: flex; }
+.prompter .pscroll { flex: 1; overflow-y: auto; scroll-behavior: auto; }
+.prompter .ptext { max-width: 1100px; margin: 0 auto; padding: 35vh 6vw 65vh; line-height: 1.5; }
+.prompter .ptext.mirror { transform: scaleX(-1); }
+.prompter section { margin-bottom: 1.4em; opacity: .55; transition: opacity .2s; }
+.prompter section.now { opacity: 1; }
+.prompter h3 { font-size: 15px; font-weight: 600; color: #a9b0c2; margin: 0 0 .4em; letter-spacing: .02em; }
+.prompter h3 .num { font-weight: 400; margin-left: 6px; }
+.prompter p { margin: 0; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }
+.prompter .post { font-size: 14px; color: #a9b0c2; margin-top: .5em; }
+.prompter .muted { color: #8a93a8; font-size: .6em; }
+.prompter .pend { text-align: center; font-size: 16px; color: #8a93a8; }
+.prompter .pline { position: absolute; left: 0; right: 0; height: 0; border-top: 2px solid color-mix(in srgb, var(--accent) 70%, transparent); pointer-events: none; z-index: 1; }
+
+/* ---------- 마무리(screens/finish) ---------- */
+.card.fin { display: flex; flex-direction: column; gap: 10px; }
+.card.fin h2 { gap: 10px; }
+.card.fin .ftitle { font-size: 18px; font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+.exps { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.exp { display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--surface2); color: var(--text); text-decoration: none; }
+.exp:hover, .exp:focus-visible { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.prep { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 12px; align-items: start; }
+.prep .pg { display: flex; flex-direction: column; gap: 6px; }
+.prep .pgh { display: flex; align-items: center; gap: 8px; }
+.prep .pi { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--surface2); cursor: pointer; }
+.prep .pi input { margin-top: 3px; flex: none; width: 16px; height: 16px; accent-color: var(--accent); }
+.prep .pi.on { opacity: .6; }
+.prep .pi.on .pvis { text-decoration: line-through; }
+.prep .pt { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 13px; line-height: 1.55; }
+.prep .pvis { overflow-wrap: anywhere; }
+/* 단추가 여럿인 카드 머리: 좁으면 다음 줄로 꺾는다(대본의 프롬프터, 챕터 복사, 합계) */
+.card > h2.wraph { flex-wrap: wrap; row-gap: 6px; }

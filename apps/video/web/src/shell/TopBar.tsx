@@ -1,4 +1,4 @@
-import { PROJECT_SCREEN_LABELS, PROJECT_SCREENS, type ProjectScreen, screenPath, type ScreenRoute } from '@api/screens.ts';
+import { PROJECT_SCREEN_LABELS, type ProjectScreen, screenPath, type ScreenRoute, TAB_SCREENS } from '@api/screens.ts';
 import type { StageName } from '@api/stage-data.ts';
 import type { ProjectSummary, SystemStatus } from '@api/types.ts';
 import { useEffect, useState } from 'react';
@@ -39,7 +39,7 @@ export function TopBar({ route, project }: { readonly route: ScreenRoute; readon
           <span className="nl">보드</span> <span className="k">Alt+1</span>
         </a>
         {projectId !== null &&
-          PROJECT_SCREENS.map((screen, i) => (
+          TAB_SCREENS.map((screen, i) => (
             <a
               key={screen}
               href={screenPath({ screen, projectId })}

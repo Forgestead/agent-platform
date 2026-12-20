@@ -22,7 +22,11 @@ import { Questions } from './Questions.tsx';
 import { type Review, ReviewContext } from './review-context.tsx';
 import { ReviewBar } from './ReviewBar.tsx';
 
-const STAGE_OF: Readonly<Record<Exclude<ProjectScreen, 'materials'>, StageName>> = { plan: 'PLAN', script: 'SCRIPT', scenes: 'SCENES' };
+const STAGE_OF: Readonly<Record<Exclude<ProjectScreen, 'materials' | 'finish'>, StageName>> = {
+  plan: 'PLAN',
+  script: 'SCRIPT',
+  scenes: 'SCENES',
+};
 const UPSTREAM: Readonly<Record<StageName, ProjectScreen>> = { PLAN: 'materials', SCRIPT: 'plan', SCENES: 'script' };
 const SUBTITLES: Readonly<Record<StageName, string>> = {
   PLAN: '제목, 대상, 목표, 길이, 말투, 핵심 메시지, 구성(초와 쓸 자료)',
@@ -31,7 +35,13 @@ const SUBTITLES: Readonly<Record<StageName, string>> = {
 };
 
 /** ③ 기획 ④ 대본 ⑤ 장면 공통: 검토 막대 + 「확인할 것」 + 단계 본문. 판이 없으면 만들기 안내. */
-export function StageScreen({ detail, screen }: { readonly detail: ProjectDetail; readonly screen: Exclude<ProjectScreen, 'materials'> }) {
+export function StageScreen({
+  detail,
+  screen,
+}: {
+  readonly detail: ProjectDetail;
+  readonly screen: Exclude<ProjectScreen, 'materials' | 'finish'>;
+}) {
   const stage = STAGE_OF[screen];
   const projectId = detail.project.id;
   const view = useLoad(`stage:${projectId}:${stage}`, () => api.stage(projectId, stage), aboutProject(projectId));
@@ -84,6 +94,14 @@ export function StageScreen({ detail, screen }: { readonly detail: ProjectDetail
         <>
           <ReviewBar key={version.id} view={v} version={version} onSelect={setSelected} />
           <JobNotice view={v} version={version} />
+          {stage === 'SCENES' && version.id === v.currentId && version.status === 'APPROVED' && (
+            <div className="callout info">
+              <span style={{ flex: 1 }}>장면을 승인했습니다. 마무리 화면에 요약과 내보내기, 촬영 준비 목록이 있습니다.</span>
+              <a className="btn sm primary" href={screenPath({ screen: 'finish', projectId })} onClick={onLink}>
+                마무리 보기
+              </a>
+            </div>
+          )}
           <SettingsNotice project={detail.project} view={v} version={version} />
           <Questions projectId={projectId} questions={v.questions} />
           <ReviewContext.Provider value={review}>

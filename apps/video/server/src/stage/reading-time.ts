@@ -1,3 +1,4 @@
+import { CHARS_PER_SECOND, countChars } from '../api/reading.ts';
 import type { ScriptData, ScriptSection } from '../api/stage-data.ts';
 
 /**
@@ -5,11 +6,7 @@ import type { ScriptData, ScriptSection } from '../api/stage-data.ts';
  * 셈: 공백(띄어쓰기·줄바꿈·탭)은 빼고, 문장부호는 센다. 이모지 같은 서로게이트 쌍은 한 글자다. 결과는 0.1초 단위로 반올림한다.
  * 구성에 배정한 초보다 길면 넘침(`overflow`)이다.
  */
-export const CHARS_PER_SECOND = 7;
-
-export function countChars(text: string): number {
-  return [...text.replace(/\s/g, '')].length;
-}
+export { CHARS_PER_SECOND, countChars };
 
 export function readingSeconds(text: string): number {
   return round1(countChars(text) / CHARS_PER_SECOND);

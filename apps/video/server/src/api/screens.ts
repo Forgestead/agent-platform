@@ -8,10 +8,17 @@
  * | `/projects/<id>/plan` | ③ 기획 |
  * | `/projects/<id>/script` | ④ 대본 |
  * | `/projects/<id>/scenes` | ⑤ 장면 |
+ * | `/projects/<id>/finish` | ⑥ 마무리(완료 요약, 내보내기 모음, 준비 목록) |
  */
 
-export const PROJECT_SCREENS = ['materials', 'plan', 'script', 'scenes'] as const;
+export const PROJECT_SCREENS = ['materials', 'plan', 'script', 'scenes', 'finish'] as const;
 export type ProjectScreen = (typeof PROJECT_SCREENS)[number];
+
+/**
+ * 위 막대 탭의 화면(Alt+2~5). 마무리는 탭이 아니다: 위 막대는 폭별 규칙이 탭 다섯 개에 맞춰져 있어, 장면을 승인하면 옮겨
+ * 가고 장면 화면과 보드 카드에서 들어간다(Alt+6).
+ */
+export const TAB_SCREENS = ['materials', 'plan', 'script', 'scenes'] as const satisfies readonly ProjectScreen[];
 
 export type ScreenRoute = { readonly screen: 'board' } | { readonly screen: ProjectScreen; readonly projectId: number };
 
@@ -20,6 +27,7 @@ export const PROJECT_SCREEN_LABELS: Readonly<Record<ProjectScreen, string>> = {
   plan: '기획',
   script: '대본',
   scenes: '장면',
+  finish: '마무리',
 };
 
 export function screenPath(route: ScreenRoute): string {
