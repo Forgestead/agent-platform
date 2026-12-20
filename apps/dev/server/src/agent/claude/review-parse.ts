@@ -196,7 +196,7 @@ function fromLines(text: string, roots: readonly string[]): ReviewFinding[] | nu
   const out: ReviewFinding[] = [];
   let none = false;
   for (const rawLine of text.split(/\r?\n/)) {
-    const line = stripBullet(rawLine.trim());
+    const line = unwrapBold(stripBullet(rawLine.trim()));
     if (line === '') {
       continue;
     }
@@ -231,7 +231,7 @@ function lineFinding(line: string, roots: readonly string[]): ReviewFinding | nu
     if (severity === null) {
       continue;
     }
-    const head = unwrap(line.slice(0, seps[i]!.start).trim());
+    const head = stripMarks(unwrap(line.slice(0, seps[i]!.start).trim()));
     const summary = line.slice(seps[i + 1]!.end).trim();
     if (head === '' || summary === '') {
       return null;
@@ -248,6 +248,30 @@ function lineFinding(line: string, roots: readonly string[]): ReviewFinding | nu
 function stripBullet(line: string): string {
   const m = /^(?:[-*•]|\d{1,3}[.)])\s+/.exec(line);
   return m === null ? line : line.slice(m[0].length);
+}
+
+/**
+ * 줄 전체를 감싼 굵게(`**…**`, `__…__`)를 뗀다. haiku 가 low 지적 줄을 통째로 굵게 답했다(Claude Code 2.1.353, engine smoke).
+ * 그대로 두면 경로가 `**stats.js` 로 읽힌다. 설명 안의 굵게(`이건 **중요**`)는 줄이 `**` 로 시작하지 않아 그대로다.
+ */
+function unwrapBold(line: string): string {
+  for (const mark of ['**', '__']) {
+    if (line.length > mark.length * 2 && line.startsWith(mark) && line.endsWith(mark)) {
+      return line.slice(mark.length, -mark.length).trim();
+    }
+  }
+  return line;
+}
+
+/**
+ * 위치(`경로:줄`) 앞뒤에 짝 없이 남은 백틱·별표를 뗀다. haiku 가 줄을 백틱으로 열고 닫지 않았다(Claude Code 2.1.353, engine smoke).
+ * 경로에 백틱·별표가 들 일은 없다고 본다.
+ */
+function stripMarks(head: string): string {
+  return head
+    .replace(/^[`*]+/, '')
+    .replace(/[`*]+$/, '')
+    .trim();
 }
 
 /** 감싼 백틱·굵게 표시를 뗀다. */
