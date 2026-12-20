@@ -8,6 +8,7 @@ import { ago } from '../lib/format.ts';
 import { go } from '../lib/router.ts';
 import { Check } from '../ui/icons.tsx';
 import { toast, toastError } from '../ui/toast.tsx';
+import { compareMode, useCompareMode } from './Compare.tsx';
 import { DocMenu } from './DocMenu.tsx';
 import { drafts, feedbackDrafts, useDrafts, useFeedbackDraft } from './review-context.tsx';
 
@@ -39,11 +40,13 @@ export function ReviewBar(props: { readonly view: StageView; readonly version: V
   // 전체 피드백 초안. 기획 화면의 「지금 설정에 맞춰 다시 하기」도 보내고 비우므로 저장소 하나를 함께 본다
   const text = useFeedbackDraft(version.id);
   const [busy, setBusy] = useState(false);
+  const compare = useCompareMode();
   /** 사람이 피드백 칸을 접거나 편 것(null 이면 아직 손대지 않음: 초안이 있을 때만 편다). */
   const [opened, setOpened] = useState<boolean | null>(null);
   const label = `${STAGE_LABELS[stage]} ${version.version}판`;
   const st = STATUS_VIEW[version.status];
   const d = version.diff;
+  const canCompare = d.fromVersion !== null && d.changed + d.removed > 0;
   const removed = Object.entries(d.items)
     .filter(([, s]) => s === 'removed')
     .map(([k]) => removedLabel(k));
@@ -116,6 +119,21 @@ export function ReviewBar(props: { readonly view: StageView; readonly version: V
             </>
           )}
         </span>
+        {canCompare && (
+          <button
+            type="button"
+            className={`btn sm ${compare ? 'on' : ''}`}
+            onClick={() => compareMode.set(!compare)}
+            aria-pressed={compare}
+            title={
+              compare
+                ? '바뀐 칸의 앞 판 값을 숨깁니다'
+                : `바뀐 항목마다 ${d.fromVersion}판 값과 이 판 값을 나란히 보입니다(빠진 항목은 맨 아래)`
+            }
+          >
+            앞 판 나란히
+          </button>
+        )}
         <span className="hint">{ago(version.createdAt)}</span>
         <span className="sp" />
         {canFeedback && (

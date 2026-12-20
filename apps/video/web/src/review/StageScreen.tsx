@@ -1,3 +1,4 @@
+import { itemFields } from '@api/item-fields.ts';
 import { type ProjectScreen, screenPath } from '@api/screens.ts';
 import { type PlanData, type ScenesData, type ScriptData, STAGE_LABELS, type StageName } from '@api/stage-data.ts';
 import type { JobView, ProjectDetail, StageView, VersionView } from '@api/types.ts';
@@ -15,6 +16,7 @@ import { drawer } from '../shell/drawer-store.ts';
 import { ProjectSettingsBar } from '../shell/ProjectSettings.tsx';
 import { SCREEN_ICONS } from '../ui/icons.tsx';
 import { toast, toastError } from '../ui/toast.tsx';
+import { RemovedItems } from './Compare.tsx';
 import { jobNoticeOf } from './job-notice.ts';
 import { Questions } from './Questions.tsx';
 import { type Review, ReviewContext } from './review-context.tsx';
@@ -72,6 +74,7 @@ export function StageScreen({ detail, screen }: { readonly detail: ProjectDetail
     );
   }
   const version = v.versions.find((x) => x.id === selected) ?? v.versions.find((x) => x.id === v.currentId) ?? null;
+  const review = version === null ? null : reviewOf(v, version, assetNames);
   return (
     <>
       {head}
@@ -83,8 +86,9 @@ export function StageScreen({ detail, screen }: { readonly detail: ProjectDetail
           <JobNotice view={v} version={version} />
           <SettingsNotice project={detail.project} view={v} version={version} />
           <Questions projectId={projectId} questions={v.questions} />
-          <ReviewContext.Provider value={reviewOf(v, version, assetNames)}>
+          <ReviewContext.Provider value={review}>
             <Body stage={stage} version={version} view={v} />
+            <RemovedItems />
           </ReviewContext.Provider>
         </>
       )}
@@ -94,7 +98,17 @@ export function StageScreen({ detail, screen }: { readonly detail: ProjectDetail
 
 function reviewOf(v: StageView, version: VersionView, assetNames: ReadonlyMap<number, string>): Review {
   const editable = version.id === v.currentId && v.actions.feedback === null;
-  return { projectId: v.projectId, version, editable, diff: version.diff, assetNames };
+  // 비교하는 앞 판은 검토 막대의 「N판 대비」와 같다(판 번호로 찾는다)
+  const before = version.diff.fromVersion === null ? undefined : v.versions.find((x) => x.version === version.diff.fromVersion);
+  return {
+    projectId: v.projectId,
+    version,
+    editable,
+    diff: version.diff,
+    assetNames,
+    fields: itemFields(v.stage, version.data),
+    beforeFields: before === undefined ? null : itemFields(v.stage, before.data),
+  };
 }
 
 function Body({ stage, version, view }: { readonly stage: StageName; readonly version: VersionView; readonly view: StageView }) {

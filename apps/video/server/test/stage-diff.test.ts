@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
+import { changedFields, itemFields } from '../src/api/item-fields.ts';
 import type { PlanData, ScenesData, ScriptData } from '../src/api/stage-data.ts';
 import { diffVersions, itemLabel } from '../src/stage/diff.ts';
 
@@ -78,5 +79,64 @@ describe('판 비교', () => {
     expect(itemLabel('PLAN', plan, 'meta:tone')).toBe('말투');
     expect(itemLabel('SCENES', { scenes: [], totalSec: 0 }, 'scene:4')).toBe('장면 4');
     expect(itemLabel('PLAN', plan, 'section:gone')).toBe('구성 gone');
+  });
+});
+
+describe('항목 칸(앞 판 나란히)', () => {
+  test('기획: 머리 칸, 핵심 메시지, 구성의 칸을 화면 순서로', () => {
+    const fields = itemFields('PLAN', plan);
+    expect([...fields.keys()]).toEqual([
+      'meta:title',
+      'meta:audience',
+      'meta:goal',
+      'meta:durationSec',
+      'meta:tone',
+      'message:1',
+      'message:2',
+      'section:intro',
+      'section:body',
+    ]);
+    expect(fields.get('meta:durationSec')).toEqual([{ name: '길이', value: 60 }]);
+    expect(fields.get('section:body')).toEqual([
+      { name: '이름', value: '본론' },
+      { name: '초', value: 50 },
+      { name: '요약', value: '설명' },
+      { name: '쓸 자료', value: [{ assetId: 1, page: 2 }] },
+    ]);
+  });
+
+  test('서버가 찍은 설정(madeWith)과 계산한 값은 칸에 없다', () => {
+    const made: PlanData = { ...plan, madeWith: { category: 'TALK', targetSec: 60 } };
+    expect(itemFields('PLAN', made)).toEqual(itemFields('PLAN', plan));
+    const script: ScriptData = {
+      sections: [{ id: 'a', name: '도입', seconds: 10, narration: '안녕', onScreenText: '', readingSec: 0.3, overflow: false }],
+      totalSec: 10,
+      readingTotalSec: 0.3,
+    };
+    expect(
+      itemFields('SCRIPT', script)
+        .get('section:a')!
+        .map((f) => f.name),
+    ).toEqual(['이름', '초', '내레이션', '화면 글']);
+  });
+
+  test('장면: 종류는 라벨로, 구성 없음은 빈 글로', () => {
+    const scene = { no: 3, seconds: 5, visual: '화면', narration: '', sources: [], shot: 'SCREEN' as const, note: '', sectionId: null };
+    const f = itemFields('SCENES', { scenes: [scene], totalSec: 5 }).get('scene:3')!;
+    expect(f.find((x) => x.name === '종류')?.value).toBe('화면 녹화');
+    expect(f.find((x) => x.name === '구성')?.value).toBe('');
+  });
+
+  test('바뀐 칸만 앞 값과 함께 돌려준다', () => {
+    const before = itemFields('PLAN', plan).get('section:body')!;
+    const after = itemFields('PLAN', {
+      ...plan,
+      sections: [plan.sections[0]!, { ...plan.sections[1]!, seconds: 40, materials: [{ assetId: 1, page: 3 }] }],
+    }).get('section:body')!;
+    expect(changedFields(before, after)).toEqual([
+      { name: '초', before: 50, after: 40 },
+      { name: '쓸 자료', before: [{ assetId: 1, page: 2 }], after: [{ assetId: 1, page: 3 }] },
+    ]);
+    expect(changedFields(before, before)).toEqual([]);
   });
 });

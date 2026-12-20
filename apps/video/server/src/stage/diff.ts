@@ -1,4 +1,5 @@
-import type { ItemKey, PlanData, ScenesData, ScriptData, StageData, StageName, VersionDiff } from '../api/stage-data.ts';
+import { itemFields, PLAN_META_LABELS } from '../api/item-fields.ts';
+import type { ItemKey, PlanData, ScriptData, StageData, StageName, VersionDiff } from '../api/stage-data.ts';
 
 /**
  * 판 사이 바뀐 항목(설계 6.5 검토 막대). 항목마다 열쇠를 정해 앞 판과 비교한다.
@@ -6,34 +7,11 @@ import type { ItemKey, PlanData, ScenesData, ScriptData, StageData, StageName, V
  * 대본의 읽는 시간·넘침, 합계처럼 서버가 계산한 값은 비교하지 않는다.
  */
 
-const META_LABELS: Readonly<Record<string, string>> = {
-  title: '제목',
-  audience: '대상 시청자',
-  goal: '목표',
-  durationSec: '길이',
-  tone: '말투',
-};
-
-/** 항목 열쇠 -> 비교할 내용(JSON). 순서는 화면에 보이는 순서. */
+/** 항목 열쇠 -> 비교할 내용(칸 값의 JSON). 칸은 화면의 「앞 판 나란히」와 같은 `itemFields` 다. */
 export function itemsOf(stage: StageName, data: StageData): Map<ItemKey, string> {
   const items = new Map<ItemKey, string>();
-  if (stage === 'PLAN') {
-    const plan = data as PlanData;
-    for (const field of Object.keys(META_LABELS)) {
-      items.set(`meta:${field}`, JSON.stringify(plan[field as keyof PlanData]));
-    }
-    plan.keyMessages.forEach((m, i) => items.set(`message:${i + 1}`, JSON.stringify(m)));
-    for (const s of plan.sections) {
-      items.set(`section:${s.id}`, JSON.stringify([s.name, s.seconds, s.summary, s.materials]));
-    }
-  } else if (stage === 'SCRIPT') {
-    for (const s of (data as ScriptData).sections) {
-      items.set(`section:${s.id}`, JSON.stringify([s.name, s.seconds, s.narration, s.onScreenText]));
-    }
-  } else {
-    for (const s of (data as ScenesData).scenes) {
-      items.set(`scene:${s.no}`, JSON.stringify([s.seconds, s.visual, s.narration, s.sources, s.shot, s.note, s.sectionId]));
-    }
+  for (const [key, fields] of itemFields(stage, data)) {
+    items.set(key, JSON.stringify(fields.map((f) => f.value)));
   }
   return items;
 }
@@ -71,7 +49,7 @@ export function diffVersions(stage: StageName, before: StageData | null, after: 
 export function itemLabel(stage: StageName, data: StageData, key: ItemKey): string {
   const [kind, id = ''] = splitKey(key);
   if (kind === 'meta') {
-    return META_LABELS[id] ?? id;
+    return PLAN_META_LABELS[id as keyof typeof PLAN_META_LABELS] ?? id;
   }
   if (kind === 'message' && stage === 'PLAN') {
     const text = (data as PlanData).keyMessages[Number(id) - 1];

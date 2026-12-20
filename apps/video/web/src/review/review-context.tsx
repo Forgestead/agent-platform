@@ -1,3 +1,4 @@
+import type { ItemField } from '@api/item-fields.ts';
 import type { FeedbackComment, ItemKey, VersionDiff } from '@api/stage-data.ts';
 import type { VersionView } from '@api/types.ts';
 import { createContext, useContext, useSyncExternalStore } from 'react';
@@ -109,6 +110,10 @@ export interface Review {
   readonly editable: boolean;
   readonly diff: VersionDiff;
   readonly assetNames: ReadonlyMap<number, string>;
+  /** 이 판의 항목 칸(`itemFields`). */
+  readonly fields: ReadonlyMap<ItemKey, readonly ItemField[]>;
+  /** 비교하는 앞 판(`diff.fromVersion`)의 항목 칸. 첫 판이거나 앞 판을 찾지 못하면 null. */
+  readonly beforeFields: ReadonlyMap<ItemKey, readonly ItemField[]> | null;
 }
 
 export const ReviewContext = createContext<Review | null>(null);

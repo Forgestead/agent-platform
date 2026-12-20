@@ -1,10 +1,13 @@
-import { type ScenesData, type ScriptData, SHOT_LABELS, SHOT_TYPES, type ShotType } from '@api/stage-data.ts';
+import { type Scene, type ScenesData, type ScriptData, SHOT_LABELS, SHOT_TYPES, type ShotType } from '@api/stage-data.ts';
 import { spans, timecode, timeRange } from '@api/timecode.ts';
 
+import { fileUrl } from '../../lib/api.ts';
 import { seconds } from '../../lib/format.ts';
+import { imageRefs } from '../../lib/image-refs.ts';
 import { SCENE_FIT_PERCENT, type ScenesFit, scenesFit } from '../../lib/time-fit.ts';
 import { Item } from '../../review/Item.tsx';
 import { Refs } from '../../review/Refs.tsx';
+import { useReview } from '../../review/review-context.tsx';
 import { Alert } from '../../ui/icons.tsx';
 import { SegBar } from '../../ui/SegBar.tsx';
 
@@ -62,6 +65,36 @@ function SectionFits({ fit }: { readonly fit: ScenesFit }) {
           장면 합이 대본과 {SCENE_FIT_PERCENT}% 넘게 다른 구성이 {off.length}개 있습니다. 편집에서 맞추거나 피드백으로 고칩니다.
         </span>
       )}
+    </div>
+  );
+}
+
+/** 장면 프레임: 화면 설명. 출처에 이미지 자료가 있으면 첫 이미지를 썸네일로 함께 보인다(누르면 새 탭에서 크게). */
+function SceneFrame({ scene, color }: { readonly scene: Scene; readonly color: string }) {
+  const review = useReview();
+  const image = imageRefs(scene.sources, review.assetNames)[0];
+  return (
+    <div className={`frame ${image === undefined ? '' : 'has-img'}`}>
+      {image !== undefined && (
+        <a
+          className="thumb"
+          href={fileUrl(review.projectId, `materials/${image}`)}
+          target="_blank"
+          rel="noreferrer"
+          title={`${image} 크게 보기`}
+        >
+          <img
+            src={fileUrl(review.projectId, `materials/${image}`)}
+            alt={`장면 ${scene.no} 이미지: ${image}`}
+            loading="lazy"
+            decoding="async"
+          />
+        </a>
+      )}
+      <span className="fv">
+        <span className="swatch" style={{ background: color }} />
+        <span>{scene.visual}</span>
+      </span>
     </div>
   );
 }
@@ -139,10 +172,7 @@ export function ScenesBody({ data, script }: { readonly data: ScenesData; readon
               </>
             }
           >
-            <div className="frame">
-              <span className="swatch" style={{ background: shotColor(s.shot) }} />
-              <span>{s.visual}</span>
-            </div>
+            <SceneFrame scene={s} color={shotColor(s.shot)} />
             <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
               <span className="badge num">{seconds(s.seconds)}</span>
               <span className="badge">
