@@ -1,6 +1,6 @@
 {
   "name": "forgestead-mobile",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "main": "expo-router/entry",
   "dependencies": {
     "@noble/ed25519": "^3.3.0",

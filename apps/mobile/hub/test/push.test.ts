@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test';
+import type { PlatformId } from '@forgestead/agent-core/api/peers.ts';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -6,7 +7,17 @@ import { DEVICES_FILE, DeviceStore, isPushToken } from '../src/devices/store.ts'
 import { PeerFinder } from '../src/peers.ts';
 import { DevWaitingSource, waitingFromOverview } from '../src/push/dev-source.ts';
 import { EXPO_PUSH_URL, ExpoPushSender, type PushMessage, type PushResult, type PushSender } from '../src/push/expo-push.ts';
-import { PushWatcher, pushText, type WaitingItem, type WaitingSource } from '../src/push/watcher.ts';
+import {
+  PLAN_READY,
+  RESEARCH_JOBS_PER_PROJECT,
+  REVIEW_READY,
+  ResearchJobSource,
+  VIDEO_JOBS_PATH,
+  VideoJobSource,
+  researchItems,
+  videoItems,
+} from '../src/push/job-sources.ts';
+import { PushWatcher, pushData, pushText, type WaitingItem, type WaitingSource } from '../src/push/watcher.ts';
 import { FakeProduct } from './support/fake-product.ts';
 import { pageRequest, pairedDevice, testHub } from './support/hub.ts';
 
@@ -22,6 +33,7 @@ class RecordingSender implements PushSender {
 }
 
 class ListSource implements WaitingSource {
+  constructor(readonly platform: PlatformId = 'dev') {}
   items: WaitingItem[] | null = [];
   calls = 0;
   waiting(): Promise<readonly WaitingItem[] | null> {
@@ -108,7 +120,7 @@ describe('확인 대기 알림', () => {
   async function setup(): Promise<{ hub: ReturnType<typeof testHub>; source: ListSource; sender: RecordingSender; deviceId: string }> {
     const source = new ListSource();
     const sender = new RecordingSender();
-    const hub = testHub({ waitingSource: source, pushSender: sender });
+    const hub = testHub({ waitingSources: [source], pushSender: sender });
     const device = await pairedDevice(hub);
     hub.store.setPushToken(device.id, TOKEN);
     return { hub, source, sender, deviceId: device.id };
@@ -148,7 +160,7 @@ describe('확인 대기 알림', () => {
 
   test('알림을 켠 승인 기기가 없으면 제품을 묻지 않는다', async () => {
     const source = new ListSource();
-    const hub = testHub({ waitingSource: source, pushSender: new RecordingSender() });
+    const hub = testHub({ waitingSources: [source], pushSender: new RecordingSender() });
     await pairedDevice(hub);
     expect(await hub.push!.tick()).toBe(0);
     expect(source.calls).toBe(0);
@@ -164,7 +176,7 @@ describe('확인 대기 알림', () => {
   });
 
   test('알림 글은 단계별 건수만 적는다', () => {
-    expect(pushText([wait(1, 'DESIGN_WAIT'), wait(2, 'DESIGN_WAIT'), wait(3, 'MERGE_WAIT'), wait(4, 'X')]).body).toBe(
+    expect(pushText('dev', [wait(1, 'DESIGN_WAIT'), wait(2, 'DESIGN_WAIT'), wait(3, 'MERGE_WAIT'), wait(4, 'X')]).body).toBe(
       '확인할 일이 생겼습니다(설계 2건, 병합 1건, 확인 1건).',
     );
   });
@@ -220,5 +232,97 @@ describe('dev 확인 대기 읽기', () => {
     expect(product.seen.at(-1)!.path).toBe('/api/agent/overview?limit=50');
     const off = new DevWaitingSource(new PeerFinder({ runDir: '/nonexistent', enabled: true }));
     expect(await off.waiting()).toBeNull();
+  });
+});
+
+describe('research, video 작업 알림', () => {
+  let products: FakeProduct[] = [];
+  afterEach(async () => {
+    await Promise.all(products.map((p) => p.stop()));
+    products = [];
+  });
+
+  test('끝난 작업만, 승인 대기를 따로 표시한다(중단, 도는 작업, research 대화는 빼고)', () => {
+    expect(
+      researchItems([
+        { id: 1, kind: 'EXP_PLAN', status: 'DONE' },
+        { id: 2, kind: 'EXP_PLAN', status: 'FAILED' },
+        { id: 3, kind: 'ANALYZE', status: 'DONE' },
+        { id: 4, kind: 'EXP_RUN', status: 'RUNNING' },
+        { id: 5, kind: 'CHAT_RUN', status: 'DONE' },
+        { id: 6, kind: 'SEARCH', status: 'ABORTED' },
+        { id: '7', kind: 'SEARCH', status: 'DONE' },
+      ]),
+    ).toEqual([
+      { platform: 'research', id: 1, state: PLAN_READY },
+      { platform: 'research', id: 2, state: 'FAILED' },
+      { platform: 'research', id: 3, state: 'DONE' },
+    ]);
+    expect(
+      videoItems([
+        { id: 1, kind: 'PLAN', status: 'DONE' },
+        { id: 2, kind: 'REVISE', status: 'DONE' },
+        { id: 3, kind: 'MATERIAL', status: 'DONE' },
+        { id: 4, kind: 'SCENES', status: 'FAILED' },
+        { id: 5, kind: 'SCRIPT', status: 'QUEUED' },
+      ]),
+    ).toEqual([
+      { platform: 'video', id: 1, state: REVIEW_READY },
+      { platform: 'video', id: 2, state: REVIEW_READY },
+      { platform: 'video', id: 3, state: 'DONE' },
+      { platform: 'video', id: 4, state: 'FAILED' },
+    ]);
+  });
+
+  test('알림 글: 확인할 것과 끝난 작업을 나눠 건수만', () => {
+    const r = (id: number, state: string): WaitingItem => ({ platform: 'research', id, state });
+    expect(pushText('research', [r(1, PLAN_READY), r(2, 'DONE'), r(3, 'DONE'), r(4, 'FAILED')])).toEqual({
+      title: 'Research Agent',
+      body: '확인할 일이 생겼습니다(실험 계획 승인 1건). 작업이 끝났습니다(완료 2건, 실패 1건).',
+    });
+    expect(pushText('video', [{ platform: 'video', id: 1, state: 'DONE' }]).body).toBe('작업이 끝났습니다(완료 1건).');
+    expect(pushData('dev')).toEqual({ screen: 'confirm' });
+    expect(pushData('video')).toEqual({ screen: 'activity', platform: 'video' });
+  });
+
+  test('제품마다 따로 기억한다: 한 제품이 처음 뜨면 그 제품만 기준으로 삼는다', async () => {
+    const dev = new ListSource('dev');
+    const video = new ListSource('video');
+    const sender = new RecordingSender();
+    const hub = testHub({ waitingSources: [dev, video], pushSender: sender });
+    const device = await pairedDevice(hub);
+    hub.store.setPushToken(device.id, TOKEN);
+    video.items = null;
+    await hub.push!.tick();
+    dev.items = [wait(1, 'DESIGN_WAIT')];
+    // video 가 뜨며 처음 본 목록은 알리지 않는다
+    video.items = [{ platform: 'video', id: 9, state: 'DONE' }];
+    expect(await hub.push!.tick()).toBe(1);
+    expect(sender.sent[0]!.map((m) => m.title)).toEqual(['Dev Agent 확인 대기']);
+    video.items = [{ platform: 'video', id: 10, state: REVIEW_READY }, { platform: 'video', id: 9, state: 'DONE' }];
+    expect(await hub.push!.tick()).toBe(1);
+    expect(sender.sent[1]).toEqual([
+      { to: TOKEN, title: 'Video Agent', body: '확인할 일이 생겼습니다(판 승인 1건).', data: { screen: 'activity', platform: 'video' } },
+    ]);
+  });
+
+  test('떠 있는 research 의 프로젝트마다 작업을 읽고, video 는 작업 목록 하나를 읽는다', async () => {
+    const research = new FakeProduct('research');
+    products.push(research);
+    research.answers.set('/api/projects', [{ id: 1 }, { id: 2 }]);
+    research.answers.set(`/api/projects/1/jobs?limit=${RESEARCH_JOBS_PER_PROJECT}`, [{ id: 11, kind: 'ANALYZE', status: 'DONE' }]);
+    research.answers.set(`/api/projects/2/jobs?limit=${RESEARCH_JOBS_PER_PROJECT}`, [{ id: 21, kind: 'EXP_PLAN', status: 'DONE' }]);
+    const rs = new ResearchJobSource(new PeerFinder({ runDir: research.runDir, enabled: true }));
+    expect(await rs.waiting()).toEqual([
+      { platform: 'research', id: 21, state: PLAN_READY },
+      { platform: 'research', id: 11, state: 'DONE' },
+    ]);
+
+    const video = new FakeProduct('video');
+    products.push(video);
+    video.answers.set(VIDEO_JOBS_PATH, [{ id: 5, kind: 'SCRIPT', status: 'DONE' }]);
+    const vs = new VideoJobSource(new PeerFinder({ runDir: video.runDir, enabled: true }));
+    expect(await vs.waiting()).toEqual([{ platform: 'video', id: 5, state: REVIEW_READY }]);
+    expect(await new VideoJobSource(new PeerFinder({ runDir: '/nonexistent', enabled: true })).waiting()).toBeNull();
   });
 });

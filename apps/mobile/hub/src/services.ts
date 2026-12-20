@@ -7,6 +7,7 @@ import { localHandler } from './http/local-app.ts';
 import { DeviceProxy } from './http/proxy.ts';
 import { PeerFinder } from './peers.ts';
 import { DevWaitingSource } from './push/dev-source.ts';
+import { ResearchJobSource, VideoJobSource } from './push/job-sources.ts';
 import { ExpoPushSender, type PushSender } from './push/expo-push.ts';
 import { PushWatcher, type WaitingSource } from './push/watcher.ts';
 
@@ -22,8 +23,8 @@ export interface HubParts {
   readonly pushEnabled?: boolean;
   /** 푸시 보내기(시험은 가짜를 넣는다). 기본 Expo 푸시 서비스 */
   readonly pushSender?: PushSender;
-  /** 확인 대기 읽기(시험은 가짜를 넣는다). 기본 dev 현황 */
-  readonly waitingSource?: WaitingSource;
+  /** 알릴 거리 읽기(시험은 가짜를 넣는다). 기본 dev 확인 대기, research, video 의 끝난 작업 */
+  readonly waitingSources?: readonly WaitingSource[];
   readonly now?: () => number;
 }
 
@@ -32,7 +33,7 @@ export interface Hub {
   readonly pairing: PairingService;
   readonly auth: DeviceAuth;
   readonly proxy: DeviceProxy;
-  /** 확인 대기 푸시. 푸시를 껐으면 null. `start()` 는 진입점이 부른다 */
+  /** 확인, 작업 푸시. 푸시를 껐으면 null. `start()` 는 진입점이 부른다 */
   readonly push: PushWatcher | null;
   /** 로컬 리스너 처리기 */
   readonly local: (req: Request) => Response | Promise<Response>;
@@ -53,7 +54,11 @@ export function assembleHub(p: HubParts): Hub {
   });
   const pushEnabled = p.pushEnabled ?? true;
   const push = pushEnabled
-    ? new PushWatcher(store, p.waitingSource ?? new DevWaitingSource(p.peers), p.pushSender ?? new ExpoPushSender())
+    ? new PushWatcher(
+        store,
+        p.waitingSources ?? [new DevWaitingSource(p.peers), new ResearchJobSource(p.peers), new VideoJobSource(p.peers)],
+        p.pushSender ?? new ExpoPushSender(),
+      )
     : null;
   const device = deviceApp({ pairing, store, pushEnabled, auth, peers: p.peers, proxy });
   return {

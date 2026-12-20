@@ -67,4 +67,4 @@
   키로 보내므로 허브에 비밀이 없다.
 - 원격 푸시는 Expo Go 에서 오지 않는다. 개발 빌드나 EAS 빌드가 필요하고, `eas init` 으로 만든 프로젝트 id
   (`extra.eas.projectId`)가 빌드에 있어야 한다. iOS 는 유료 Apple Developer 계정의 푸시 키가 필요하다.
-- 지금은 dev 이슈 확인만 본다. research, video 의 알림과 작업 시작은 다음 단계다.
+- research, video 의 알림과 작업 시작은 `2026-12-20-mobile-start-activity.md` 에 있다.

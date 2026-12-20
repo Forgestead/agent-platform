@@ -6,8 +6,8 @@ import type { HubClient } from './hub-client';
 import { PUSH_CHANNEL_ID, easProjectId } from './push-route';
 
 /**
- * 확인 대기 푸시 알림. 토큰은 Expo 푸시 서비스의 것(`ExponentPushToken[…]`)이고 허브에 맡긴다.
- * 허브가 확인 대기를 보면 Expo 로 보내고, Expo 가 APNs, FCM 으로 넘긴다. 알림 글에는 건수만 있다.
+ * 확인, 작업 푸시 알림(dev 확인 대기, research 와 video 의 끝난 작업). 토큰은 Expo 푸시 서비스의 것(`ExponentPushToken[…]`)이고 허브에 맡긴다.
+ * 허브가 새 알림 거리를 보면 Expo 로 보내고, Expo 가 APNs, FCM 으로 넘긴다. 알림 글에는 건수만 있다.
  * Expo Go 에서는 원격 푸시가 오지 않는다. 개발 빌드나 EAS 빌드에서 쓴다.
  */
 
@@ -35,7 +35,7 @@ export async function enablePush(client: HubClient, ask: boolean): Promise<PushO
   }
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync(PUSH_CHANNEL_ID, {
-      name: '확인 대기',
+      name: '확인과 작업',
       importance: Notifications.AndroidImportance.HIGH,
     });
   }

@@ -17,6 +17,19 @@ type State =
     }
   | { readonly kind: 'error'; readonly message: string; readonly revoked: boolean };
 
+type PlatformLink = { readonly label: string; readonly href: '/confirm' | '/start' | '/activity?platform=research' | '/activity?platform=video' };
+
+/** 떠 있는 플랫폼마다 여는 화면 */
+function platformLinks(id: DevicePlatform['id']): readonly PlatformLink[] {
+  if (id === 'dev') {
+    return [
+      { label: '확인 대기', href: '/confirm' },
+      { label: '작업 시작', href: '/start' },
+    ];
+  }
+  return [{ label: '작업 보기', href: `/activity?platform=${id}` }];
+}
+
 /** 첫 화면: 페어링하지 않았으면 등록 화면으로, 했으면 떠 있는 플랫폼 목록 */
 export default function Home() {
   const [state, setState] = useState<State>({ kind: 'loading' });
@@ -125,29 +138,28 @@ export default function Home() {
       data={state.platforms}
       keyExtractor={(p) => p.id}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
-      renderItem={({ item }) => {
-        // 확인 대기에 답하는 화면은 지금 dev 만 있다
-        const opensConfirm = item.id === 'dev' && item.running;
-        return (
-          <Pressable
-            style={styles.row}
-            disabled={!opensConfirm}
-            accessibilityRole={opensConfirm ? 'button' : undefined}
-            onPress={() => router.push('/confirm')}
-          >
-            <View>
-              <Text style={styles.name}>{item.label}</Text>
-              {opensConfirm ? <Text style={styles.muted}>확인 대기 보기</Text> : null}
-            </View>
+      renderItem={({ item }) => (
+        <View style={styles.row}>
+          <View style={styles.rowHead}>
+            <Text style={styles.name}>{item.label}</Text>
             <Text style={item.running ? styles.on : styles.muted}>
               {item.running ? `켜짐${item.version === null ? '' : ` v${item.version}`}` : '꺼짐'}
             </Text>
-          </Pressable>
-        );
-      }}
+          </View>
+          {item.running ? (
+            <View style={styles.links}>
+              {platformLinks(item.id).map((l) => (
+                <Pressable key={l.label} accessibilityRole="button" onPress={() => router.push(l.href)}>
+                  <Text style={styles.link}>{l.label}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+        </View>
+      )}
       ListFooterComponent={
         <View style={styles.footer}>
-          <Text style={styles.muted}>{state.push ? '확인 대기 알림: 켜짐' : '확인 대기 알림: 꺼짐'}</Text>
+          <Text style={styles.muted}>{state.push ? '확인, 작업 알림: 켜짐' : '확인, 작업 알림: 꺼짐'}</Text>
           <Button
             title={state.push ? '알림 끄기' : '알림 켜기'}
             onPress={() => void togglePush(state.client, !state.push)}
@@ -164,14 +176,10 @@ const styles = StyleSheet.create({
   title: { fontSize: 18, fontWeight: '600', textAlign: 'center' },
   muted: { color: '#59636e', textAlign: 'center' },
   on: { color: '#1a7f37' },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: 16,
-    borderBottomWidth: 1,
-    borderColor: '#d1d9e0',
-  },
+  row: { padding: 16, gap: 10, borderBottomWidth: 1, borderColor: '#d1d9e0' },
+  rowHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  links: { flexDirection: 'row', gap: 20 },
+  link: { color: '#0969da', fontSize: 15 },
   name: { fontSize: 16 },
   footer: { padding: 24, gap: 12 },
 });
