@@ -218,6 +218,8 @@ test('현황: 숫자 타일, 발견(출처 이름), 지표 시리즈, 활동의 
       ],
       artifacts: [],
       conclusion: '좋다',
+      verdict: 'SUPPORTED',
+      reproduction: { commands: [], environment: [] },
     });
     await tools.call('mcp__research__record_finding', { text: '기준선이 0.81', sourceKind: 'EXPERIMENT', sourceId: String(exp.id) });
   });
@@ -263,7 +265,7 @@ test('현황: 숫자 타일, 발견(출처 이름), 지표 시리즈, 활동의 
 test('시스템: 이름, 버전, 실험 실행과 대화 「실행」 가능 여부(Windows, 샌드박스 도구 없음이면 이유)', async () => {
   expect(await rig.json<SystemView>('GET', '/api/system/status')).toMatchObject({
     name: 'Research Agent',
-    version: '0.6.0',
+    version: '0.7.0',
     expRunBlocked: null,
     chatRunBlocked: null,
     model: 'haiku',

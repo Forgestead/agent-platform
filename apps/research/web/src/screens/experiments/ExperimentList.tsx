@@ -8,7 +8,7 @@ import type { Resource } from '../../lib/resource.ts';
 import { useNow } from '../../lib/resource.ts';
 import { navigate, setQuery } from '../../lib/router.ts';
 import { app, useActiveOf, useApp } from '../../lib/store.ts';
-import { clampStyle, Empty, ExperimentBadge, Skeleton } from '../../ui/bits.tsx';
+import { clampStyle, Empty, ExperimentBadge, Skeleton, VerdictBadge } from '../../ui/bits.tsx';
 import { Chart, Flask, Plus, Stop, Warn } from '../../ui/icons.tsx';
 import { toast } from '../../ui/toast.tsx';
 import { NewExperiment } from './NewExperiment.tsx';
@@ -144,6 +144,7 @@ function ExpCard({ e }: { readonly e: ExperimentView }) {
       <div className="ec-top">
         <span className="ec-no mono">#{pad3(e.no)}</span>
         <ExperimentBadge status={e.status} />
+        {e.verdict === null ? null : <VerdictBadge verdict={e.verdict} by={e.verdictBy} />}
         <span className="sp" />
         <span className="ec-time" title={fullTime(e.createdAt)}>
           {ago(e.createdAt)}

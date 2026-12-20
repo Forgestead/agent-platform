@@ -14,8 +14,12 @@ import type {
   Positioning,
   ReferenceStatus,
   Relation,
+  Reproduction,
+  RunInfo,
   Stage,
   TodoOrigin,
+  Verdict,
+  VerdictBy,
 } from './research.ts';
 
 export type JobStatus = 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED' | 'ABORTED';
@@ -233,6 +237,11 @@ export interface ExperimentView {
   readonly metrics: readonly MetricValue[];
   readonly artifacts: readonly string[];
   readonly conclusion: string | null;
+  /** 가설 판정(0.7.0). 기록 전이거나 그 전에 끝난 실험은 null. */
+  readonly verdict: Verdict | null;
+  readonly verdictBy: VerdictBy | null;
+  readonly reproduction: Reproduction | null;
+  readonly runInfo: RunInfo | null;
   readonly runJobId: number | null;
   readonly createdAt: number;
   readonly startedAt: number | null;

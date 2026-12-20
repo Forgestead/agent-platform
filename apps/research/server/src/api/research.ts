@@ -77,6 +77,38 @@ export const EXPERIMENT_STATUS_LABELS: Readonly<Record<ExperimentStatus, string>
   ABORTED: '중단',
 };
 
+/** 가설 판정(0.7.0): 끝난 실험이 가설을 지지했나, 반박했나, 불확실한가. 실행 성공(SUCCESS/FAILURE)과 따로 본다. */
+export const VERDICTS = ['SUPPORTED', 'REFUTED', 'INCONCLUSIVE'] as const;
+export type Verdict = (typeof VERDICTS)[number];
+export const VERDICT_LABELS: Readonly<Record<Verdict, string>> = {
+  SUPPORTED: '지지',
+  REFUTED: '반박',
+  INCONCLUSIVE: '불확실',
+};
+
+/** 판정을 누가 남겼나: Claude(결과 기록) 또는 사람(실험 상세에서 고침). */
+export type VerdictBy = 'CLAUDE' | 'USER';
+
+/** 결과를 다시 내는 데 필요한 것(`record_experiment_result` 의 Claude 입력). */
+export interface Reproduction {
+  /** 결과를 처음부터 다시 내는 명령(실험 폴더에서 차례로). */
+  readonly commands: readonly string[];
+  /** 언어, 패키지, 데이터의 판(예: `python 3.11.6`, `numpy 1.26.4`). */
+  readonly environment: readonly string[];
+  /** 난수 시드. 없으면 null. */
+  readonly seed: string | null;
+}
+
+/** 서버가 실행을 시작할 때 잰 실행 환경(Claude 입력이 아니다). */
+export interface RunInfo {
+  /** 프로젝트 폴더의 git 커밋(짧은 꼴 아님). git 저장소가 아니거나 못 읽으면 null. */
+  readonly gitCommit: string | null;
+  /** 추적하는 파일에 커밋하지 않은 변경이 있었나. 모르면 null. */
+  readonly gitDirty: boolean | null;
+  /** 운영체제와 CPU(예: `darwin arm64`). */
+  readonly platform: string;
+}
+
 /** 발견의 출처 종류(설계 5.2 `record_finding`): 논문, 실험, 대화. */
 export const FINDING_SOURCES = ['PAPER', 'EXPERIMENT', 'CHAT'] as const;
 export type FindingSource = (typeof FINDING_SOURCES)[number];

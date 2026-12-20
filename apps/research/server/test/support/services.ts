@@ -45,6 +45,8 @@ export function services(
   const experiments = new ExperimentService(f.database.db, f.events, f.projects, {
     windows: () => options.windows === true,
     sandboxMissing: () => options.sandboxMissing ?? [],
+    // 실행 환경은 고정 값(실제 git 은 run-info.test.ts 가 본다)
+    runInfo: () => ({ gitCommit: 'a'.repeat(40), gitDirty: false, platform: 'test x64' }),
   });
   return { projects: f.projects, references, candidates, records, experiments, analyzed };
 }

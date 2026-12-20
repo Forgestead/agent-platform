@@ -5,6 +5,7 @@ import m0 from './0000_init.sql' with { type: 'text' };
 import m1 from './0001_chat_epoch.sql' with { type: 'text' };
 import m2 from './0002_shell_read_paths.sql' with { type: 'text' };
 import m3 from './0003_job_queue_pause.sql' with { type: 'text' };
+import m4 from './0004_experiment_verdict.sql' with { type: 'text' };
 
 /** 적용 순서대로. 이미 배포한 항목은 고치거나 지우지 않는다. */
 export const MIGRATIONS: readonly Migration[] = [
@@ -12,4 +13,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { tag: '0001_chat_epoch', sql: m1 },
   { tag: '0002_shell_read_paths', sql: m2 },
   { tag: '0003_job_queue_pause', sql: m3 },
+  { tag: '0004_experiment_verdict', sql: m4 },
 ];

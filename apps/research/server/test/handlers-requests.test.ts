@@ -64,6 +64,8 @@ test('9종을 접수하면 표의 요청(작업 폴더, 허용 목록, 권한, �
         metrics: [{ name: 'sum', value: 385 }],
         artifacts: [],
         conclusion: 'ok',
+        verdict: 'SUPPORTED',
+        reproduction: { commands: [], environment: [] },
       });
       return { sessionId: 'EXP-1' };
     },
@@ -171,6 +173,8 @@ test('실험 실행은 기록의 승인한 계획을 프롬프트로 받고, 바
       metrics: [],
       artifacts: [],
       conclusion: 'ok',
+      verdict: 'SUPPORTED',
+      reproduction: { commands: [], environment: [] },
     });
   });
   rig.jobs.approve(exp!.id);

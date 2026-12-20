@@ -347,3 +347,11 @@ details.csv > summary { font-weight: 500; }
 .composer .send { height: 52px; width: 52px; padding: 0; flex: none; border-radius: 12px; }
 .composer .chat-mode { flex: none; flex-wrap: nowrap; align-self: center; }
 .chat-run-note { margin: 6px 0 8px; }
+
+/* 결론 카드의 가설 판정 고치기, 재현 정보 카드(0.7.0) */
+.verdict-pick { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 12px; font-size: 12.5px; }
+.verdict-pick .btn.on { border-color: var(--accent); color: var(--accent); }
+.repro-kv { display: grid; gap: 6px; margin: 4px 0 0; font-size: 13px; }
+.repro-kv > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px; }
+.repro-kv dt { color: var(--muted); }
+.repro-kv dd { margin: 0; overflow-wrap: anywhere; }

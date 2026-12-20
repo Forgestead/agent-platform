@@ -141,8 +141,9 @@ export function createResearchServer(ctx: ToolContext, names: readonly ResearchT
       '실험을 마치고 결과를 기록한다: 성공/실패, 잰 지표(숫자), 만든 파일(실험 폴더 기준 상대 경로), 결론.',
       recordResultShape,
       handle('record_experiment_result', (a) => {
-        const row = s.experiments.recordResult(projectId, a, jobId, ctx.kind === 'EXP_RUN' ? ctx.experimentId : null);
-        return `실험 ${row.no} 결과를 기록했습니다: ${row.status}`;
+        const { row, fileError } = s.experiments.recordResult(projectId, a, jobId, ctx.kind === 'EXP_RUN' ? ctx.experimentId : null);
+        // result.md 를 못 썼으면 결과에 붙여 작업 활동에도 남긴다(기록은 남았다)
+        return `실험 ${row.no} 결과를 기록했습니다: ${row.status}, 판정 ${row.verdict}${fileError === null ? '' : `. 단, ${fileError}`}`;
       }),
     ),
     record_finding: tool(

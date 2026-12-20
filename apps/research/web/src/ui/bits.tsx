@@ -4,6 +4,9 @@ import {
   RECORD_LABELS,
   REFERENCE_STATUS_LABELS,
   type ReferenceStatus,
+  type Verdict,
+  VERDICT_LABELS,
+  type VerdictBy,
 } from '@api/research.ts';
 import type { JobStatus } from '@api/views.ts';
 import { type CSSProperties, type MouseEvent, type ReactNode, useState } from 'react';
@@ -60,6 +63,17 @@ export function ExperimentBadge({ status }: { readonly status: ExperimentStatus 
     <span className={`badge ${EXP_CLS[status]}`}>
       {status === 'RUNNING' ? <span className="spin" aria-hidden="true" /> : null}
       {status === 'PLANNED' ? '계획 · 승인 대기' : EXPERIMENT_STATUS_LABELS[status]}
+    </span>
+  );
+}
+
+const VERDICT_CLS: Readonly<Record<Verdict, string>> = { SUPPORTED: 'ok', REFUTED: 'err', INCONCLUSIVE: 'gray' };
+
+/** 가설 판정 배지(실행 상태와 따로). 사람이 고친 판정은 제목에 적는다. */
+export function VerdictBadge({ verdict, by }: { readonly verdict: Verdict; readonly by?: VerdictBy | null }) {
+  return (
+    <span className={`badge ${VERDICT_CLS[verdict]}`} title={by === 'USER' ? '가설 판정(사람이 고침)' : '가설 판정'}>
+      가설 {VERDICT_LABELS[verdict]}
     </span>
   );
 }

@@ -12,8 +12,12 @@ import type {
   Positioning,
   ReferenceStatus,
   Relation,
+  Reproduction,
+  RunInfo,
   Stage,
   TodoOrigin,
+  Verdict,
+  VerdictBy,
 } from '../api/research.ts';
 
 /**
@@ -147,6 +151,13 @@ export const experiment = sqliteTable(
     /** 프로젝트 폴더 기준 상대 경로(예: `experiments/001-x/fig.png`). */
     artifacts: text('artifacts', { mode: 'json' }).$type<string[]>(),
     conclusion: text('conclusion'),
+    /** 가설 판정(0.7.0). 결과 기록 전이거나 0.7.0 전에 끝난 실험은 null. */
+    verdict: text('verdict').$type<Verdict>(),
+    verdictBy: text('verdict_by').$type<VerdictBy>(),
+    /** 재현 정보(Claude 가 결과와 함께 남긴 명령, 환경, 시드). */
+    reproduction: text('reproduction', { mode: 'json' }).$type<Reproduction>(),
+    /** 서버가 실행을 시작할 때 잰 git 커밋과 OS. */
+    runInfo: text('run_info', { mode: 'json' }).$type<RunInfo>(),
     /** 계획을 남긴 작업, 실행한 작업. */
     jobId: jobRef(),
     runJobId: integer('run_job_id'),

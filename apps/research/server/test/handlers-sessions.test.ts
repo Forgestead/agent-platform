@@ -123,6 +123,8 @@ test('실험 실행이 이어 쓸 세션이 없어 새 세션으로 다시 돌�
         metrics: [],
         artifacts: [],
         conclusion: '맞다',
+        verdict: 'SUPPORTED',
+        reproduction: { commands: [], environment: [] },
       });
       return { sessionId: 'NEW' };
     },
@@ -172,6 +174,8 @@ test('실험은 계획 -> 실행 -> 재계획이 한 세션을 이어 쓰고, �
       metrics: [{ name: 'sum', value: 385 }],
       artifacts: ['out.csv'],
       conclusion: '맞다',
+      verdict: 'SUPPORTED',
+      reproduction: { commands: [], environment: [] },
     });
   });
   const run = rig.jobs.approve(exp!.id);
