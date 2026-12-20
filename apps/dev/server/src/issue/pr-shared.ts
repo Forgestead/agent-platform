@@ -25,6 +25,8 @@ export type PrOutcome =
   | { readonly kind: 'botHead'; readonly head: string; readonly detail: CiDetail }
   | { readonly kind: 'wait'; readonly reason: string; readonly ciState: string; readonly detail: CiDetail | null }
   | { readonly kind: 'fix'; readonly ciState: 'failure' | 'local_failure'; readonly detail: CiDetail }
+  /** 충돌(DIRTY)이고 봇이 기준 브랜치를 합칠 수 있다(3.9.0) — 칸이 있으면 바로 합치기(PR_FIXING)로, 없으면 다음 확인에서 다시. */
+  | { readonly kind: 'sync'; readonly ciState: string; readonly detail: CiDetail | null }
   /** CI(또는 검사 명령)가 통과했고 리뷰할 차례다 — CI_WAIT 에 통과 상태로 머물며 칸을 기다린다(`#startNextIfIdle` 이 집는다). */
   | { readonly kind: 'review'; readonly ciState: 'success' | 'local_success'; readonly detail: CiDetail }
   | {

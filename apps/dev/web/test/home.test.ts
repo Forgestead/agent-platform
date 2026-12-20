@@ -34,6 +34,7 @@ const session = (id: number, state: string, over: Partial<IssueSessionView> = {}
   ciDetail: null,
   ciFixRounds: 0,
   reviewFixRounds: 0,
+  syncRounds: 0,
   mergeManual: false,
   waitReason: null,
   mergedAt: null,

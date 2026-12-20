@@ -390,16 +390,17 @@ describe('PR 확인(S9)', () => {
     expect(h2.session(1)).toMatchObject({ state: 'MERGE_WAIT', waitReason: 'CI 실패 — 자동 수정 0회를 다 씀' });
   });
 
-  test('충돌(DIRTY)은 CI 보다 먼저 사람에게, 규칙이 막으면(BLOCKED) 병합 버튼 없음', async () => {
+  test('충돌(DIRTY)은 CI 보다 먼저 — 합치기 상한 0 이면 사람에게, 규칙이 막으면(BLOCKED) 병합 버튼 없음', async () => {
     const h = setup();
+    h.automation.setSyncMax(0);
     await toCiWait(h);
     h.github.setPr(1, { mergeStateStatus: 'DIRTY', checks: [ciRun('test', null)] });
     await check(h);
     expect(h.session(1)).toMatchObject({
       state: 'MERGE_WAIT',
-      waitReason: '충돌 — 기준 브랜치와 겹칩니다. GitHub 에서 풀어 주세요(봇의 충돌 해결은 다음 판)',
+      waitReason: '충돌 — 기준 브랜치와 겹칩니다(봇의 기준 브랜치 합치기 꺼짐) — GitHub 에서 풀어 주세요',
     });
-    expect(lastSent(h)).toContain('봇이 기준 브랜치를 합쳐 주지 않습니다');
+    expect(lastSent(h)).toContain('봇의 기준 브랜치 합치기를 다 썼거나 꺼져 있습니다');
 
     const h2 = setup();
     await toCiWait(h2);
@@ -565,6 +566,7 @@ describe('PR 확인(S9)', () => {
 
   test('CI 에서 나오지 않은 까닭(충돌 등)은 CI 가 바뀌어도 그대로 — 표시만 고치고 알리지 않는다', async () => {
     const h = setup();
+    h.automation.setSyncMax(0);
     await toCiWait(h);
     h.github.setPr(1, { mergeStateStatus: 'DIRTY', checks: [ciRun('test', null)] });
     await check(h);
@@ -1132,20 +1134,22 @@ describe('CI 가 없을 때 로컬 검사(S10)', () => {
     expect(JSON.parse(h.session(1).ciDetail!)).toMatchObject({ headSha: next, local: { ok: true } });
   });
 
-  test('기준 브랜치와 충돌하면 명령을 돌리지 않고 사람에게', async () => {
+  test('기준 브랜치와 충돌하면 명령을 돌리지 않는다 — 합치기 상한 0 이면 사람에게', async () => {
     const h = setup();
+    h.automation.setSyncMax(0);
     h.verifier.command = 'npm test';
     h.git.conflicts = true;
     await toCiWait(h);
     await noCiCheck(h);
     expect(h.session(1)).toMatchObject({
       state: 'MERGE_WAIT',
-      waitReason: '충돌 — 기준 브랜치와 겹칩니다. GitHub 에서 풀어 주세요(봇의 충돌 해결은 다음 판)',
+      waitReason: '충돌 — 기준 브랜치와 겹칩니다(봇의 기준 브랜치 합치기 꺼짐) — GitHub 에서 풀어 주세요',
     });
     expect(h.verifier.commandRuns).toHaveLength(0);
 
     // 옛 git(merge-tree 판정 불가)이면 임시 작업트리의 합치기로 본다
     const h2 = setup();
+    h2.automation.setSyncMax(0);
     h2.verifier.command = 'npm test';
     h2.git.conflicts = null;
     h2.git.checkConflicted = true;
@@ -1153,7 +1157,7 @@ describe('CI 가 없을 때 로컬 검사(S10)', () => {
     await noCiCheck(h2);
     expect(h2.session(1)).toMatchObject({
       state: 'MERGE_WAIT',
-      waitReason: '충돌 — 기준 브랜치와 겹칩니다. GitHub 에서 풀어 주세요(봇의 충돌 해결은 다음 판)',
+      waitReason: '충돌 — 기준 브랜치와 겹칩니다(봇의 기준 브랜치 합치기 꺼짐) — GitHub 에서 풀어 주세요',
     });
     expect(h2.verifier.commandRuns).toHaveLength(0);
     expect(h2.git.calls).toContain('disposeCheck');

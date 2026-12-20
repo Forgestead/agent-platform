@@ -9,6 +9,7 @@ import { PrJudge } from './pr-judge.ts';
 import { PrMerge } from './pr-merge.ts';
 import { PrPolicy } from './pr-policy.ts';
 import { PrReviewRun } from './pr-review-run.ts';
+import { PrSync } from './pr-sync.ts';
 import { PrWait } from './pr-wait.ts';
 import type { IssueSession } from './session.ts';
 import type { WorkQueue } from './work-queue.ts';
@@ -46,6 +47,8 @@ export interface PrHost {
     fixStage: boolean,
   ): Promise<RunResult>;
   abort(id: number, reason: string): Promise<void>;
+  /** 지금 Claude 를 쓰는 작업을 새로 시작할 수 있는가(빈 칸이 있고 사용량 한도가 아니다) — 충돌 해결을 칸 고르기 밖에서 집을 때 본다. */
+  canStartAgent(): boolean;
 }
 
 /** PR 단계 부품을 만드는 데 드는 것. */
@@ -109,6 +112,7 @@ export class PrContext {
   readonly review: PrReviewRun;
   readonly gate: MergeGateRun;
   readonly fix: PrFix;
+  readonly sync: PrSync;
 
   constructor(init: PrContextInit) {
     this.d = init.deps;
@@ -126,5 +130,6 @@ export class PrContext {
     this.review = new PrReviewRun(this);
     this.gate = new MergeGateRun(this);
     this.fix = new PrFix(this);
+    this.sync = new PrSync(this);
   }
 }

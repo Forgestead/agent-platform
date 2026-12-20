@@ -28,12 +28,13 @@ paths:
 | `issue_ci_timeout_min` |   60 | 5~1440 |                              |
 | `issue_ci_fix_max`     |    2 | 0~10   | 0 이면 CI 실패는 늘 사람에게 |
 | `issue_delete_branch`  |   켬 |        | 값 `false` 만 꺼짐           |
+| `issue_sync_max`       |    2 | 0~5    | 기준 브랜치 합치기, 3.9.0    |
 
 - `.env` 키는 없다. 구성 묶음에도 넣지 않는다.
 - 화면은 「설정 -> 이슈 자동화」다.
 - API 는 `POST /api/issue-automation` 이다.
   - `which=pr|deleteBranch` 에는 `on` 을 준다.
-  - `which=ciTimeoutMin|ciFixMax` 에는 `value` 를 준다.
+  - `which=ciTimeoutMin|ciFixMax|syncMax` 에는 `value` 를 준다.
   - 정수가 아니면 400 이다.
   - 범위 밖이면 저장하지 않고 `ok:false` 를 돌려준다.
 
@@ -58,6 +59,8 @@ paths:
   - `merge_gate`, `merge_attempt_kind`, `pr_opened_at`
   - `pr_review.denials`
   - 자세한 것은 `.claude/rules/issue-auto-merge.md` 에 있다.
+- `0005_sync_rounds`
+  - `sync_rounds`: 기준 브랜치 합치기 회차(3.9.0). 아래 「기준 브랜치 합치기」.
 
 열의 값은 아래와 같다.
 
@@ -357,7 +360,7 @@ head 마다 답을 얻을 때까지 묻고, 답은 `ci_detail.presence` 에 적�
 
 | 판정                                   | 행선지                | 까닭              |
 |----------------------------------------|-----------------------|-------------------|
-| DIRTY                                  | MERGE_WAIT            | `REASON_DIRTY`    |
+| DIRTY                                  | 기준 브랜치 합치기    |                   |
 | failure                                | 로그를 받고 수정 차례 |                   |
 | failure 가 모두 취소/낡음              | MERGE_WAIT            | `reasonCancelled` |
 | success                                | 리뷰 차례             |                   |
@@ -369,8 +372,45 @@ head 마다 답을 얻을 때까지 묻고, 답은 `ci_detail.presence` 에 적�
 
 ### DIRTY
 
-- 봇의 충돌 해결은 3.8.0 의 4b 몫이다.
-- 글은 「…(봇의 충돌 해결은 다음 판)」이다.
+- 합칠 수 있으면 `{kind:'sync'}` 판정이다. 아래 「기준 브랜치 합치기」.
+- 합칠 수 없으면 MERGE_WAIT 로 간다. 까닭은 `PrSync.refusal` 이 정한다.
+  - 자동화 꺼짐, 병합을 시도한 head: `REASON_DIRTY`
+  - 회차를 다 씀: `reasonSyncMax`
+- 검사 명령 경로의 충돌(`mergeTreeConflicts`, `checkTree`)도 같다.
+
+## 기준 브랜치 합치기
+
+3.9.0 에서 더했다. 코드는 `issue/pr-sync.ts` 의 `PrSync` 다.
+PR 작업트리에서 `merge --no-ff origin/<기준>` 을 하고 병합 커밋을 같은 PR 브랜치에 올린다.
+GitHub 의 update-branch API, rebase, 강제 푸시는 쓰지 않는다.
+
+### 여는 곳
+
+| 까닭           | 여는 곳                                    | 모드     |
+|----------------|--------------------------------------------|----------|
+| 충돌(DIRTY)    | CI 판정(`PrJudge`), 관문(`MergeGateRun`)    | 모두     |
+| 뒤처짐(BEHIND) | 관문, 「병합 가능 상태」 하나만 걸림       | on 만    |
+
+- CI 판정의 충돌은 칸이 있을 때만 바로 연다(`PrHost.canStartAgent`). 없으면 다음 확인에서 다시 본다.
+- 관문에서 여는 것은 PR_REVIEWING 의 칸을 그대로 쓴다. `merge_gate` 는 함께 적는다.
+- 회차 `sync_rounds` 는 충돌과 뒤처짐을 함께 센다. 상한은 `issue_sync_max` 다.
+
+### 순서
+
+1. 작업트리를 준비하고 원격과 ff 로 맞춘다. 남의 커밋이면 MERGE_WAIT.
+2. `fetchBase` 뒤 `GitRunner.mergeBaseInto(dir, base, message, keepConflicts=true)`.
+   - `upToDate`: 합칠 것이 없다. 헛돌지 않게 MERGE_WAIT `reasonMergeBaseFailed`.
+   - `merged`: 병합 커밋이 생겼다.
+   - `conflict`: 같은 수정 세션이 표시를 푼다(실행 이름 「충돌 해결 N회차」, 프롬프트 `conflictPrompt`).
+3. 충돌이면 `conflictMarkers` 로 표시를 본다.
+   - 남으면 올리지 않고 합치기 상태를 작업트리에 둔 채 MERGE_WAIT `reasonConflictLeft`.
+   - 세션이 바꾸지 않고 `## 반박` 을 적었으면 `reasonConflictRebuttal`.
+   - 봇 검사를 돌리고 `commitFollowUp` 으로 병합 커밋을 만든다.
+4. C7(가): SHA 를 `pushed_shas` 에 먼저 적고 `pushFollowUp(dir, branch, 'hard')`.
+   - 푸시가 실패하면 병합 커밋째 버린다(`reasonSyncPushFailed`). 풀면 기준 브랜치의 변경이 안 올린 변경으로 남는다.
+5. 새 head 로 CI_WAIT. 리뷰는 patch-id 가 같으면 앞 결과를 쓴다(`.claude/rules/issue-pr-review.md`).
+
+커밋 메시지는 `merge: <기준> 을 합침 (#이슈)` 다.
 
 ### failure
 

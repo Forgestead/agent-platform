@@ -28,7 +28,8 @@ paths:
   - `afterReviewPass`
   - `#mergeGate`
   - `#autoMerge`
-- `issue/pr-merge.ts`(`PrMerge`): `mergeCore`
+- `issue/pr-merge.ts`(`PrMerge`): `mergeCore`, `#baseRewound`
+- `issue/pr-sync.ts`(`PrSync`): 뒤처짐, 충돌의 기준 브랜치 합치기(3.9.0)
 - `issue/automation.ts`: 설정.
 - `issue/stats.ts`: 통계.
 
@@ -355,6 +356,9 @@ detail 에는 고정 문구와 아래 값만 싣는다.
 - 이 head 의 리뷰 행이 pass 다.
 - 응답이 OPEN 이고 병합되지 않았다.
 - 응답의 head 가 head 와 같다.
+- 리뷰 행에 `patch_id` 가 있으면 지금 범위의 patch-id 와 같다(3.9.0).
+  - 관문 1단계가 `GitRunner.patchId(dir, mb)` 로 읽는다. 읽지 못하면 걸린다.
+  - patch-id 로 앞 리뷰를 옮겨 적은 행도 여기서 다시 본다.
 
 ### ③ `ci` 「CI 통과」
 
@@ -402,8 +406,10 @@ detail 에는 고정 문구와 아래 값만 싣는다.
 - `mergeStateStatus` 가 CLEAN/HAS_HOOKS 일 때만 통과한다.
   - 코드: `MERGEABLE_STATES`.
 - BEHIND/BLOCKED/DIRTY/UNSTABLE/UNKNOWN/null 은 걸린다.
-- BEHIND 따라잡기와 DIRTY 충돌 해결은 4b 에서 한다.
-  - 버전: 3.8.0.
+- 걸려도 병합 대기 대신 기준 브랜치 합치기로 가는 경우가 있다(3.9.0, `#syncInstead`).
+  - DIRTY: 모드와 무관하게.
+  - BEHIND: on 이고 이 항목 하나만 걸렸을 때.
+  - 회차와 자동화는 `PrSync.refusal` 이 본다. 자세한 것은 `.claude/rules/issue-pr-automation.md` 의 「기준 브랜치 합치기」.
 
 ### ⑦ `brake` 「브레이크」
 
@@ -517,8 +523,11 @@ detail 에는 고정 문구와 아래 값만 싣는다.
 3. 자동이면 요청 바로 앞에서 모드 on, PR 뒤 자동화, 멈춤을 한 번 더 본다.
    - 코드: `#autoMergeWithdrawn`.
    - 바뀌었으면 시도 기록을 지우고 `reasonGateHeld(['설정이 바뀜'])` 로 보류한다.
-4. `mergePullRequest(sha, method)` 를 부른다.
-5. 병합됐으면 `#afterMerge(kind 'auto')` 로 간다.
+4. 자동이면 기준 브랜치 되감기를 본다(3.9.0, `#baseRewound`).
+   - 이 head 의 리뷰 행 `base_sha` 가 받은 `origin/<기준>` 의 조상인지 `isAncestor` 로 본다.
+   - 아니거나 확인하지 못하면 시도 기록을 지우고 `reasonGateHeld(['기준 브랜치가 되감김'])` 등으로 보류한다.
+5. `mergePullRequest(sha, method)` 를 부른다.
+6. 병합됐으면 `#afterMerge(kind 'auto')` 로 간다.
 
 실패하면 PR 을 다시 읽는다.
 병합돼 있으면 `#mergeKindOf` 로 종류를 정한다.
@@ -753,7 +762,10 @@ C7(가)는 `.claude/rules/issue-pr-automation.md` 의 PR_FIXING/head 비교에 �
 
 관문은 리뷰 전 확인이 고정한 merge-base 로 위험과 크기를 본다.
 그 뒤 기준 브랜치가 강제 푸시로 되감기면, GitHub 의 병합에는 관문이 보지 않은 커밋이 함께 들어간다.
-드물다. 출처는 PR #33 리뷰다.
+출처는 PR #33 리뷰다.
+
+- 3.9.0 부터 자동 병합 요청 바로 앞에서 다시 본다(`#baseRewound`).
+- 그 확인과 요청 사이의 되감기는 여전히 남는다. 사람 병합은 보지 않는다.
 
 ### ⑬ 시험 경로
 

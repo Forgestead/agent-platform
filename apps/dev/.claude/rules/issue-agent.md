@@ -90,6 +90,7 @@ PR 단계(CI_WAIT 부터 병합까지)는 서비스에서 떼어 부품 파일�
 | `pr-review-run.ts`  | `PrReviewRun`  | PR 리뷰                                             |
 | `merge-gate-run.ts` | `MergeGateRun` | 자동 병합 관문 평가와 자동 병합                     |
 | `pr-fix.ts`         | `PrFix`        | PR 수정                                             |
+| `pr-sync.ts`        | `PrSync`       | 기준 브랜치 합치기(뒤처짐, 충돌)                    |
 
 - 규칙 문서의 `#이름` 은 옛 비공개 메서드 이름이다. 부품에서 밖에서 부르는 것은 `#` 없는 같은 이름이다.
   - 예: `#toMergeWait` 는 `PrWait.toMergeWait`, `#mergeGate` 는 `MergeGateRun` 의 `#mergeGate`.
@@ -175,6 +176,7 @@ DB 연산은 `bun:sqlite` 로 하고, 동기다.
   - `prepareFromBranch`, `commitFollowUp`, `pushFollowUp`
   - `syncToRemote`, `fetchBase`
   - `checkTree`, `rangeShape`
+  - `mergeBaseInto`, `abortMerge`, `isAncestor`(3.9.0)
 
 실측에서, 처음 준비가 겹치면 clone 이 같은 폴더에 두 번 돌아 실패했다.
 
@@ -901,6 +903,7 @@ PR 코멘트와 알림은 아래처럼 쓴다.
 | PR 수정 프롬프트                              | `issue-prompts`                                             |
 | GitHub 호출                                   | `github-client`                                             |
 | 자동 병합, 3.7.0                              | `issue-auto-merge`                                          |
+| 기준 브랜치 합치기, patch-id 재사용, 3.9.0    | `issue-sync`                                                |
 | 관문의 순수 함수                              | `issue-merge-gate`                                          |
 | 통계                                          | `issue-stats`                                               |
 | 설정 쓰기                                     | `issue-automation-settings`, `issue-settings-routes`        |

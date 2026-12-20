@@ -208,18 +208,31 @@ export class PrReviewRun {
       }
     }
 
-    // 3) 리뷰 세션(온전하지 않으면 한 번 더)
-    const rules = this.#c.d.reviewRules?.() ?? null;
+    // 3) 같은 변경(patch-id)을 이 세션이 이미 통과시켰으면 다시 리뷰하지 않는다(3.9.0 — 기준 브랜치를 합친 병합 커밋 등).
+    //    앞 행을 이 head 로 옮겨 적고(엔진·수준·거부 수 그대로) 관문으로 간다. 앞 리뷰의 수준이 이번 수준보다 낮으면 다시 리뷰한다
     const round = reviews.countFor(id) + 1;
+    const patchId = await git.patchId(dir, base).catch(() => null);
+    s = this.stillReviewing(id);
+    if (s === null || s.headSha !== head) {
+      return;
+    }
+    const prior = patchId === null ? null : reviews.reusePass({ sessionId: id, round, headSha: head, baseSha: base, patchId, level });
+    if (prior !== null) {
+      events.emit(id, INFO, `PR 리뷰 ${round}회차: ${prior.round}회차에 통과한 변경과 같음(patch-id) — 다시 리뷰하지 않습니다`);
+      await this.#c.gate.afterReviewPass(id, head, dir, base, files, local);
+      return;
+    }
+
+    // 4) 리뷰 세션(온전하지 않으면 한 번 더)
+    const rules = this.#c.d.reviewRules?.() ?? null;
     const passes = await this.#runReview(id, dir, base, level, rules, round);
     if (passes === null) {
       return;
     }
 
-    // 4) 판정과 기록 — 여기부터 행을 쓰기까지 await 는 patch-id 하나다
+    // 5) 판정과 기록 — 여기부터 행을 쓰기까지 await 가 없다
     const judged = judgeReview(passes, files, { rulesExpected: rules !== null });
     const why = [levelNote, judged.why].filter((x): x is string => x !== null && x !== '').join(' · ') || null;
-    const patchId = await git.patchId(dir, base).catch(() => null);
     s = this.stillReviewing(id);
     if (s === null || s.headSha !== head) {
       return; // 중단·끝맺음·남의 커밋 — 끝난 PR 에 리뷰 기록·코멘트를 남기지 않는다
@@ -247,7 +260,7 @@ export class PrReviewRun {
           : `판정 없음 — ${why ?? '온전하지 않음'}`;
     events.emit(id, judged.verdict === 'none' ? ERROR : INFO, `PR 리뷰 ${round}회차 판정: ${outcome}`, judged.raw);
 
-    // 5) PR 코멘트(회차마다 하나) — 실패해도 리뷰 결과는 그대로 쓴다
+    // 6) PR 코멘트(회차마다 하나) — 실패해도 리뷰 결과는 그대로 쓴다
     if (s.prNumber !== null) {
       const body = reviewCommentBody({
         round,
@@ -268,7 +281,7 @@ export class PrReviewRun {
       }
     }
 
-    // 6) 전이 — 다시 읽어 PR_REVIEWING·head 그대로일 때만
+    // 7) 전이 — 다시 읽어 PR_REVIEWING·head 그대로일 때만
     s = this.stillReviewing(id);
     if (s === null || s.headSha !== head) {
       return;

@@ -246,7 +246,7 @@ export const api = {
    * 자동 병합(3.7.0)의 하루 상한 0~100건 · 줄 수 상한 1~20000 · 파일 수 상한 1~500. 범위 밖이면 `ok:false`.
    */
   setIssueAutomationValue: (
-    which: 'ciTimeoutMin' | 'ciFixMax' | 'reviewFixMax' | 'mergeDailyCap' | 'maxDiffLines' | 'maxDiffFiles',
+    which: 'ciTimeoutMin' | 'ciFixMax' | 'reviewFixMax' | 'syncMax' | 'mergeDailyCap' | 'maxDiffLines' | 'maxDiffFiles',
     value: number,
   ) => postForm<ActionResult>('/api/issue-automation', { which, value }),
   /** PR 리뷰 수준(3.6.0): `which=reviewLevel` + `value=off|low|medium` */

@@ -210,6 +210,11 @@ export interface IssueAgentDeps {
     | 'rangeStat'
     | 'patchId'
     | 'rangeShape'
+    | 'mergeBaseInto'
+    | 'mergeInProgress'
+    | 'abortMerge'
+    | 'conflictMarkers'
+    | 'isAncestor'
   >;
   readonly agent: CodingAgent;
   readonly sessions: IssueSessionStore;
@@ -238,6 +243,7 @@ export interface IssueAgentDeps {
     | 'deleteBranch'
     | 'reviewLevel'
     | 'reviewFixMax'
+    | 'syncMax'
     | 'autoMerge'
     | 'mergeDailyCap'
     | 'maxDiffLines'
@@ -346,6 +352,7 @@ export class IssueAgentService {
       handleReply: (...args) => this.#handleReply(...args),
       runAgent: (...args) => this.#runAgent(...args),
       abort: (id, reason) => this.#abort(id, reason),
+      canStartAgent: () => !this.#d.usage.isLimited() && this.#concurrency - this.#activeCount() > 0,
     };
     this.#pr = new PrContext({ deps, queue: this.#queue, now: this.#now, newId: this.#newId, sleep: deps.sleep ?? sleep, host });
   }

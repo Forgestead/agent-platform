@@ -84,6 +84,12 @@ export type SyncResult =
   | { readonly result: 'ff' | 'reset' | 'failed'; readonly local: readonly string[] }
   | { readonly result: 'foreign'; readonly local: readonly string[]; readonly remote: string };
 
+/** `mergeBaseInto` 의 결과(3.9.0): 이미 들어 있음, 합친 병합 커밋, 충돌한 경로. */
+export type MergeIntoResult =
+  | { readonly kind: 'upToDate' }
+  | { readonly kind: 'merged'; readonly sha: string }
+  | { readonly kind: 'conflict'; readonly paths: readonly string[] };
+
 /** 로컬 검사용 임시 작업트리(§2-3): PR head 에 기준 브랜치를 커밋 없이 합쳐 둔 곳. `dispose` 가 지운다. */
 export interface CheckTree {
   readonly dir: string;
@@ -407,15 +413,16 @@ export class GitRunner {
   /**
    * `commitFollowUp` 이 만든 커밋(작업트리 HEAD)을 PR 브랜치로 푸시한다. 강제 푸시 없음. 실패하면 그 커밋을 풀어 변경을 작업트리에
    * 돌려놓고 던진다(`#commitAndPush` 와 같은 까닭: 커밋이 남으면 작업트리가 깨끗해 보여 다시 시도할 수 없다).
+   * `undo` 가 `hard` 면 커밋째 버린다 — 기준 브랜치를 합친 병합 커밋(3.9.0)은 풀면 기준 브랜치의 변경이 안 올린 변경으로 남는다.
    */
-  async pushFollowUp(dir: string, branch: string): Promise<void> {
+  async pushFollowUp(dir: string, branch: string, undo: 'mixed' | 'hard' = 'mixed'): Promise<void> {
     return this.#serial(queueKey(dir), async () => {
       this.verifyWorktree(dir);
       try {
         this.#requirePushable(branch); // 올릴 수 없는 브랜치도 푸시 실패와 같게 커밋을 푼다
         await this.#runRemote(dir, 'push', '--quiet', 'origin', `HEAD:refs/heads/${branch}`);
       } catch (e) {
-        await this.#run(dir, 'reset', '--quiet', '--mixed', 'HEAD~1').catch((undo: unknown) => {
+        await this.#run(dir, 'reset', '--quiet', `--${undo}`, 'HEAD~1').catch((undo: unknown) => {
           log.warn(`푸시 실패 뒤 커밋 되돌리기 실패 ${dir}: ${(undo as Error).message}`);
         });
         throw e;
@@ -561,6 +568,112 @@ export class GitRunner {
       }
       const id = out.trim().split(/\s+/)[0] ?? '';
       return /^[0-9a-f]{40,64}$/.test(id) ? id : null;
+    });
+  }
+
+  // ---- 기준 브랜치 합치기(3.9.0 — BEHIND 따라잡기·충돌 해결). PR 작업트리에서 `merge --no-ff origin/<base>` 를 한다.
+  // GitHub 의 update-branch API·rebase·강제 푸시는 쓰지 않는다. 받기(`fetchBase`)는 부르는 쪽이 먼저 한다.
+
+  /**
+   * PR 작업트리에 `origin/<base>` 를 합친다(커밋 `message`). 이미 들어 있으면 `upToDate`(아무것도 바꾸지 않는다).
+   * 충돌이면 `conflict` 와 합치지 못한 경로 — `keepConflicts` 가 거짓이면 합치기를 물러(`merge --abort`) 작업트리를 그대로 두고,
+   * 참이면 충돌 표시가 남은 합치기 상태로 둔다(수정 세션이 풀고 `commitFollowUp` 이 병합 커밋을 만든다).
+   * 충돌이 아닌 실패(없는 ref·잠금)는 합치기를 물리고 예외.
+   */
+  async mergeBaseInto(dir: string, base: string, message: string, keepConflicts: boolean): Promise<MergeIntoResult> {
+    requireNoDotSegments(base, '브랜치 이름');
+    return this.#serial(queueKey(dir), async () => {
+      this.verifyWorktree(dir);
+      const ref = `refs/remotes/origin/${base}`;
+      const inside = await this.#execCode(dir, ['merge-base', '--is-ancestor', ref, 'HEAD']);
+      if (inside.code === 0) {
+        return { kind: 'upToDate' };
+      }
+      const args = [
+        '-c',
+        `user.name=${orDefault(this.#issue.gitUserName, 'dev-agent')}`,
+        '-c',
+        `user.email=${orDefault(this.#issue.gitUserEmail, 'dev-agent@localhost')}`,
+        'merge',
+        '--no-ff',
+        '--no-edit',
+        '--quiet',
+        '-m',
+        message,
+        ref,
+      ];
+      const merged = await this.#spawn(dir, false, args);
+      if (merged.code === 0) {
+        const sha = (await this.#run(dir, 'rev-parse', 'HEAD')).trim();
+        requireSha(sha);
+        return { kind: 'merged', sha };
+      }
+      const unmerged =
+        merged.code === 1
+          ? (await this.#run(dir, 'diff', ...DIFF_SAFE, '--name-only', '-z', '--diff-filter=U')).split('\0').filter((p) => p !== '')
+          : [];
+      if (unmerged.length === 0 || !keepConflicts) {
+        await this.#run(dir, 'merge', '--abort').catch(() => undefined);
+      }
+      if (unmerged.length === 0) {
+        throw new Error(`git ${redact(args).join(' ')} 실패(exit=${merged.code}): ${merged.err.trim()}`);
+      }
+      return { kind: 'conflict', paths: unmerged };
+    });
+  }
+
+  /** 합치기 중인가(`MERGE_HEAD` 가 있다 — 충돌을 풀고 아직 커밋하지 않았다). */
+  async mergeInProgress(dir: string): Promise<boolean> {
+    this.verifyWorktree(dir);
+    return (await this.#execCode(dir, ['rev-parse', '-q', '--verify', 'MERGE_HEAD'])).code === 0;
+  }
+
+  /** 합치기를 물린다(작업트리를 합치기 전 HEAD 로). 합치기 중이 아니면 아무 일도 없다. */
+  abortMerge(dir: string): Promise<void> {
+    return this.#serial(queueKey(dir), async () => {
+      this.verifyWorktree(dir);
+      if ((await this.#execCode(dir, ['rev-parse', '-q', '--verify', 'MERGE_HEAD'])).code === 0) {
+        await this.#run(dir, 'merge', '--abort');
+      }
+    });
+  }
+
+  /**
+   * 충돌 표시(`<<<<<<< `·`>>>>>>> ` 로 시작하는 줄)가 남은 파일(저장소 기준 상대 경로). `=======` 는 보지 않는다(마크다운 제목 밑줄과 겹친다).
+   * 없는 파일(충돌 해결로 지움)은 건너뛴다. 작업트리 밖으로 나가는 경로는 받지 않는다.
+   */
+  async conflictMarkers(dir: string, paths: readonly string[]): Promise<string[]> {
+    this.verifyWorktree(dir);
+    const found: string[] = [];
+    for (const p of paths) {
+      if (isAbsolute(p) || p.split(/[/\\]/).includes('..')) {
+        continue;
+      }
+      const full = join(dir, p);
+      if (!existsSync(full) || !statSync(full).isFile()) {
+        continue;
+      }
+      if (/^(<{7}|>{7})( |$)/m.test(readFileSync(full, 'latin1'))) {
+        found.push(p);
+      }
+    }
+    return found;
+  }
+
+  /** `sha` 가 `ref` 의 조상인가(같으면 참). 기준 브랜치가 되감겼는지 보는 데 쓴다 — 관문이 본 merge-base 가 지금 기준 브랜치에 없으면 거짓. */
+  async isAncestor(dir: string, sha: string, ref: string): Promise<boolean> {
+    requireSha(sha);
+    requireNoDotSegments(ref, '브랜치 이름');
+    if (ref.startsWith('-')) {
+      throw new Error(`ref 가 아닙니다: ${ref}`);
+    }
+    return this.#serial(queueKey(dir), async () => {
+      this.verifyWorktree(dir);
+      const r = await this.#execCode(dir, ['merge-base', '--is-ancestor', sha, ref]);
+      if (r.code !== 0 && r.code !== 1) {
+        throw new Error(`git merge-base --is-ancestor 실패(exit=${r.code})`);
+      }
+      return r.code === 0;
     });
   }
 

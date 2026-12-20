@@ -404,9 +404,10 @@ describe('자동 병합 관문: GitHub 의 병합 가능 상태', () => {
     expect(itemOf(h, 'state').detail).toBe('UNKNOWN(3번 읽음)');
   });
 
-  test('BLOCKED·BEHIND 는 보류', async () => {
+  test('BLOCKED 는 보류 — BEHIND·DIRTY 도 합치기 상한 0 이면 보류', async () => {
     for (const st of ['BLOCKED', 'BEHIND', 'DIRTY']) {
       const h = setup('on');
+      h.automation.setSyncMax(0);
       await reviewAndGate(h, () => h.github.setPr(1, { mergeStateStatus: st }));
       expect([st, h.session(1).waitReason]).toEqual([st, reasonGateHeld(['병합 가능 상태'])]);
       expect(itemOf(h, 'state').detail).toBe(st);

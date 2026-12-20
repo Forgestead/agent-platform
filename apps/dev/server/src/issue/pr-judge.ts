@@ -109,7 +109,7 @@ export class PrJudge {
       return this.#mergeWaitCi(s, st, detail); // 사람을 기다린다 — 체크·mergeState 와 CI 표시만 새로 쓴다(I2)
     }
     if (st.mergeStateStatus === 'DIRTY') {
-      return { kind: 'wait', reason: REASON_DIRTY, ciState: s.ciState ?? 'pending', detail };
+      return this.#dirty(s, s.ciState ?? 'pending', detail);
     }
     return this.#judgeCi(s, st, detail);
   }
@@ -187,6 +187,12 @@ export class PrJudge {
    * 병합 대기 중에 같은 head 의 CI 가 통과로 읽혔을 때의 까닭. 리뷰는 다시 돌리지 않으므로, 이 head 를 리뷰했으면 그 판정의 까닭
    * (「CI·리뷰 통과」·「리뷰 지적 n건 — 이미 리뷰한 커밋」 …)을, 리뷰한 적이 없으면 그렇다고 적은 「CI 통과(늦게 끝남) — 리뷰 안 함」을 쓴다.
    */
+  /** 충돌(DIRTY): 봇이 기준 브랜치를 합칠 수 있으면 합치기(3.9.0), 아니면(자동화 꺼짐·상한·병합을 시도한 head) 사람에게. */
+  #dirty(s: IssueSession, ciState: string, detail: CiDetail | null): PrOutcome {
+    const refusal = this.#c.sync.refusal(s, 'dirty');
+    return refusal === null ? { kind: 'sync', ciState, detail } : { kind: 'wait', reason: refusal, ciState, detail };
+  }
+
   #latePassReason(s: IssueSession): string {
     return this.#c.policy.reviewedReason(s, false) ?? REASON_CI_PASSED;
   }
@@ -210,7 +216,7 @@ export class PrJudge {
       return { kind: 'stay', ciState: s.ciState, detail: null };
     }
     if (st.mergeStateStatus === 'DIRTY') {
-      return { kind: 'wait', reason: REASON_DIRTY, ciState: s.ciState ?? 'pending', detail: null };
+      return this.#dirty(s, s.ciState ?? 'pending', null);
     }
     return now - since > NO_RUN_MS
       ? { kind: 'wait', reason: reasonChecksUnreadable(msg), ciState: s.ciState ?? 'pending', detail: null }
@@ -315,12 +321,12 @@ export class PrJudge {
     const dir = await this.#c.policy.prWorktree(s);
     await this.#c.policy.fetchBase(dir, base);
     if ((await git.mergeTreeConflicts(dir, base)) === true) {
-      return { kind: 'wait', reason: REASON_DIRTY, ciState: 'none', detail }; // 명령을 돌리지 않는다. null(옛 git)이면 임시 작업트리로 본다
+      return this.#dirty(s, 'none', detail); // 명령을 돌리지 않는다. null(옛 git)이면 임시 작업트리로 본다
     }
     const tree = await git.checkTree(dir, base);
     try {
       if (tree.conflicted) {
-        return { kind: 'wait', reason: REASON_DIRTY, ciState: 'none', detail };
+        return this.#dirty(s, 'none', detail);
       }
       events.emit(s.id, INFO, `CI 없음 — 검사 명령으로 확인합니다: ${command}`);
       const c = await verifier.runCommand(tree.dir, s.projectPath, stale);

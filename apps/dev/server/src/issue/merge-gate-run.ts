@@ -1,3 +1,4 @@
+import type { MergeGateView } from '../api/agent.ts';
 import { errorText } from '../ops/alerts.ts';
 import { parseCiDetail } from './ci.ts';
 import { ERROR, INFO, REMOTE } from './event-bus.ts';
@@ -5,6 +6,7 @@ import { isClosed, type MergeMethod, pickMethod } from './github-client.ts';
 import { gateLines, type GateReadError, gateWaitReason, heldNames, judgeGate, parseMergeGate, type RangeShape } from './merge-gate.ts';
 import type { PrContext } from './pr-context.ts';
 import { messageOf, pushedOf } from './pr-shared.ts';
+import type { SyncWhy } from './pr-sync.ts';
 import { sameProject } from './project-settings.ts';
 import { DONE, type IssueSession, MERGE_WAIT, MERGING, PR_REVIEWING, PR_STATES } from './session.ts';
 import {
@@ -100,6 +102,10 @@ export class MergeGateRun {
     if (!this.#stillGating(id, head)) {
       return;
     }
+    const patchId: string | null | GateReadError = await git.patchId(dir, base).catch(readError);
+    if (!this.#stillGating(id, head)) {
+      return;
+    }
     const basis = await projects.branchBasis(project).catch(readError);
     if (!this.#stillGating(id, head)) {
       return;
@@ -183,7 +189,9 @@ export class MergeGateRun {
       autoMergeDeploy: projects.autoMergeDeploy(project),
       targetProject: projects.projects().some((p) => sameProject(p, project)),
       issue,
-      review: row === null ? null : { verdict: row.verdict, engine: row.engine, level: row.level, denials: row.denials },
+      review:
+        row === null ? null : { verdict: row.verdict, engine: row.engine, level: row.level, denials: row.denials, patchId: row.patchId },
+      patchId,
       rangeFiles: files,
       shape,
       riskPatterns: automation.riskPatterns(),
@@ -213,7 +221,27 @@ export class MergeGateRun {
       await this.#autoMerge(id, head, method, local);
       return;
     }
+    const sync = this.#syncInstead(cur, view, st.mergeStateStatus);
+    if (sync !== null) {
+      events.emit(id, INFO, sync === 'behind' ? '기준 브랜치보다 뒤처짐 — 봇이 합쳐 따라잡습니다' : '충돌 — 기준 브랜치를 합쳐 풉니다');
+      this.#c.sync.start(cur, sync); // PR_FIXING — `merge_gate` 는 함께 쓴다(전이가 저장한다)
+      return;
+    }
     this.#c.wait.toMergeWait(cur, gateWaitReason(view, local));
+  }
+
+  /**
+   * 병합 대기 대신 기준 브랜치 합치기로 갈 까닭(3.9.0). 충돌(DIRTY)은 모드와 무관하게(CI 확인의 충돌과 같다), 뒤처짐(BEHIND)은 on 이고
+   * 「병합 가능 상태」 하나만 걸렸을 때만 — 다른 항목이 걸린 PR 을 따라잡게 해도 병합하지 않는다. 회차·자동화는 `refusal` 이 본다.
+   */
+  #syncInstead(s: IssueSession, view: MergeGateView, state: string | null): SyncWhy | null {
+    const why: SyncWhy | null =
+      state === 'DIRTY'
+        ? 'dirty'
+        : state === 'BEHIND' && view.mode === 'on' && view.items.every((i) => i.ok || i.key === 'state')
+          ? 'behind'
+          : null;
+    return why !== null && this.#c.sync.refusal(s, why) === null ? why : null;
   }
 
   /**

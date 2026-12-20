@@ -144,6 +144,34 @@ export class IssuePrompts {
   }
 
   /** PR 수정 뒤 봇 검사가 실패했을 때 같은 세션에 한 번 더. */
+  /**
+   * 충돌 해결(PR_FIXING, 같은 수정 세션을 잇는다 — 3.9.0). 봇이 작업트리에 `origin/<기준>` 을 합쳐 충돌 표시를 남겨 두었다.
+   * 세션은 표시를 풀기만 한다 — 병합 커밋은 봇이 만든다. 풀 수 없으면 바꾸지 말고 `## 반박` 에 적는다.
+   */
+  conflictPrompt(
+    s: Pick<IssueSession, 'prNumber' | 'branchName' | 'baseBranch' | 'defaultBranch'>,
+    paths: readonly string[],
+    round: number,
+    max: number,
+  ): string {
+    const base = s.baseBranch ?? s.defaultBranch;
+    const list = paths.slice(0, 30).map((p) => `- ${p}`);
+    if (paths.length > 30) {
+      list.push(`- … 외 ${paths.length - 30}개`);
+    }
+    return (
+      `PR #${s.prNumber}(${s.branchName} → ${base})가 기준 브랜치와 충돌합니다. 기준 브랜치 합치기 ${round}/${max}회차입니다.\n` +
+      `봇이 작업트리에 origin/${base} 를 합쳐 두었고, 아래 파일에 충돌 표시(<<<<<<< ======= >>>>>>>)가 남아 있습니다.\n` +
+      list.join('\n') +
+      '\n\n' +
+      '- 두 쪽의 의도를 모두 살려 충돌 표시를 풀고, 표시 줄을 하나도 남기지 마세요.\n' +
+      '- 충돌과 무관한 코드는 고치지 마세요. 기준 브랜치에서 온 변경을 되돌리지 마세요.\n' +
+      '- 어느 쪽을 살려야 할지 판단할 수 없으면 파일을 바꾸지 말고 `## 반박` 절에 까닭을 적으세요.\n' +
+      '- git 으로 커밋/merge/rebase/브랜치/푸시를 하지 마세요. 병합 커밋은 봇이 만듭니다.\n\n' +
+      PR_FIX_FORMAT
+    );
+  }
+
   prChecksPrompt(report: string): string {
     return `방금 고친 코드로 봇 검사를 돌렸더니 실패했습니다. 아래 결과를 보고 고치세요.\n\n${report}\n\n- git 으로 커밋/브랜치/푸시를 하지 마세요.\n\n${PR_FIX_FORMAT}`;
   }

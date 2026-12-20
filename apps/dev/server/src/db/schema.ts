@@ -93,6 +93,8 @@ export const issueSession = sqliteTable(
     ciFixRounds: integer('ci_fix_rounds').notNull().default(0),
     /** 자동 리뷰 지적 수정 회차(사람 피드백 회차는 세지 않는다, 3.6.0) */
     reviewFixRounds: integer('review_fix_rounds').notNull().default(0),
+    /** 봇이 기준 브랜치를 합친 회차(BEHIND 따라잡기·충돌 해결, 3.9.0) */
+    syncRounds: integer('sync_rounds').notNull().default(0),
     /** 사람이 한 번 불려 왔다(MERGE_WAIT 를 거침) — 4단계 자동 병합 관문 1 이 읽는다 */
     mergeManual: bool('merge_manual').notNull().default(false),
     /** MERGE_WAIT 의 까닭(화면·재촉) */

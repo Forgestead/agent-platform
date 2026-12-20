@@ -243,6 +243,8 @@ export interface IssueAutomationView {
   readonly reviewLevel: 'off' | 'low' | 'medium';
   /** 리뷰 지적 수정 반복 상한(회, `issue_review_fix_max`, 0~5, 기본 2). 저장: `which=reviewFixMax` + `value` */
   readonly reviewFixMax: number;
+  /** 기준 브랜치 합치기 상한(회, `issue_sync_max`, 0~5, 기본 2 — BEHIND 따라잡기·충돌 해결, 3.9.0). 저장: `which=syncMax` + `value` */
+  readonly syncMax: number;
   // ---- 자동 병합 관문(3.7.0). 화면에서만 바꾼다(`fromPage`), 구성 묶음에 넣지 않는다
   /** 자동 병합 모드(`issue_auto_merge`, 기본 observe). 저장: `which=autoMerge` + `value` */
   readonly autoMerge: AutoMergeMode;

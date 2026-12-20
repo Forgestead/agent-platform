@@ -582,6 +582,7 @@ test('TC-049 이슈 자동화: PR 뒤 자동화·숫자 칸(범위 밖은 거부
     deleteBranch: true,
     reviewLevel: 'low',
     reviewFixMax: 2,
+    syncMax: 2,
     autoMerge: 'observe',
     mergeDailyCap: 10,
     maxDiffLines: 500,
@@ -598,7 +599,14 @@ test('TC-049 이슈 자동화: PR 뒤 자동화·숫자 칸(범위 밖은 거부
     saved.push(form);
     if (form.which === 'reviewLevel') auto.reviewLevel = form.value ?? '';
     if (form.which === 'reviewFixMax') auto.reviewFixMax = Number(form.value);
-    return json(route, { ok: true, result: form.which === 'reviewLevel' ? `리뷰 수준 ${form.value}` : `리뷰 수정 반복 상한 ${form.value}회` });
+    if (form.which === 'syncMax') auto.syncMax = Number(form.value);
+    const result =
+      form.which === 'reviewLevel'
+        ? `리뷰 수준 ${form.value}`
+        : form.which === 'syncMax'
+          ? `기준 브랜치 합치기 상한 ${form.value}회`
+          : `리뷰 수정 반복 상한 ${form.value}회`;
+    return json(route, { ok: true, result });
   });
   ui = await reloadScreen(page);
   const level = ui.locator('#autoReviewLevel');
@@ -626,9 +634,16 @@ test('TC-049 이슈 자동화: PR 뒤 자동화·숫자 칸(범위 밖은 거부
   expect(saved[1]).toEqual({ which: 'reviewFixMax', value: '0' });
   await expect(page.locator('.toast.ok', { hasText: '리뷰 수정 반복 상한 0회' })).toBeVisible();
   await expect(ui.locator('#autoReviewFixMax')).toHaveValue('0');
-  await level.selectOption('off');
+  // Base-branch merge limit (3.9.0): the fourth number, sent alone when only it changed.
+  await expect(ui.locator('#autoSyncMax')).toHaveValue('2');
+  await ui.locator('#autoSyncMax').fill('1');
+  await ui.locator('#autoSyncMax').press('Enter');
   await expect.poll(() => saved.length).toBe(3);
-  expect(saved[2]).toEqual({ which: 'reviewLevel', value: 'off' });
+  expect(saved[2]).toEqual({ which: 'syncMax', value: '1' });
+  await expect(page.locator('.toast.ok', { hasText: '기준 브랜치 합치기 상한 1회' })).toBeVisible();
+  await level.selectOption('off');
+  await expect.poll(() => saved.length).toBe(4);
+  expect(saved[3]).toEqual({ which: 'reviewLevel', value: 'off' });
   await expect(ui.locator('#autoReviewLevelNote')).toContainText('리뷰 없이 병합 대기');
   await shot(page, testInfo, 'review-settings');
   await page.setViewportSize({ width: 390, height: 844 });

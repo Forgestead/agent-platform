@@ -31,6 +31,7 @@ test('TC-052 이슈 자동화의 자동 병합 절: 모드(켬은 확인)·숫�
     deleteBranch: true,
     reviewLevel: 'low',
     reviewFixMax: 2,
+    syncMax: 2,
     autoMerge: 'observe',
     mergeDailyCap: 10,
     maxDiffLines: 500,
