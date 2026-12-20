@@ -73,6 +73,40 @@ test('소스 폴더를 여럿 주면 그중 가장 늦게 고친 시각을 본�
   expect(thisProgram(product).changed()).toBe(false);
 });
 
+test('폴더 함수를 주면 볼 때마다 불러 그때의 폴더를 본다', () => {
+  const first = join(root, 'late-first');
+  const second = join(root, 'late-second');
+  mkdirSync(first, { recursive: true });
+  mkdirSync(second, { recursive: true });
+  writeFileSync(join(first, 'a.ts'), '');
+  utimesSync(join(first, 'a.ts'), 5_000, 5_000);
+  writeFileSync(join(second, 'b.ts'), '');
+  utimesSync(join(second, 'b.ts'), 6_000, 6_000);
+  let dirs: string[] = [first];
+  let calls = 0;
+  const p = thisProgram(() => {
+    calls += 1;
+    return dirs;
+  });
+  expect(calls).toBe(0);
+  expect(p.builtAt()).toBe(5_000_000);
+  // 만든 뒤 폴더가 바뀌면 다음 차례에 새 폴더를 본다
+  dirs = [second];
+  expect(p.builtAt()).toBe(6_000_000);
+  expect(calls).toBe(2);
+  const later = Date.now() / 1000 + 60;
+  utimesSync(join(second, 'b.ts'), later, later);
+  expect(p.changed()).toBe(true);
+});
+
+test('폴더 함수가 던지면 그 차례는 읽은 폴더가 없는 것으로 본다', () => {
+  const p = thisProgram(() => {
+    throw new Error('core 를 못 풀었다');
+  });
+  expect(p.builtAt()).toBeNull();
+  expect(p.changed()).toBe(false);
+});
+
 test('실행 파일이 바뀌었는지는 시각이 아니라 파일로 본다 — 옛 시각으로 바꿔 넣은 새 파일도 알아본다', () => {
   const exe = join(root, 'app');
   writeFileSync(exe, 'v1');

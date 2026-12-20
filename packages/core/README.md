@@ -54,7 +54,7 @@ import { cleanEnv, registerSecretKeys } from '@forgestead/agent-core/platform/ch
 | `jobs/store.ts`, `jobs/events.ts`, `jobs/queue.ts` | 작업 저장, 구독, 동시 1 작업 줄 |
 | `testing/fake-claude.ts`, `testing/messages.ts` | 가짜 SDK, 가짜 실행기, 스트림 메시지 만들기 |
 | `platform/*` | 자식 환경(`cleanEnv`), 자격 차단, 프로세스 트리, OS 차이, 같은 경로, 타이머, 주기 작업 등 |
-| `platform/running-build.ts` | 띄운 뒤 프로그램이 바뀌었는지(`thisProgram(소스 폴더 또는 폴더 목록)`). 실행 파일이면 파일, 소스면 폴더들의 가장 늦은 고친 시각. core 의 소스 폴더 `coreSourceDir()` |
+| `platform/running-build.ts` | 띄운 뒤 프로그램이 바뀌었는지(`thisProgram(소스 폴더, 폴더 목록 또는 볼 때마다 부르는 폴더 함수)`). 실행 파일이면 파일, 소스면 폴더들의 가장 늦은 고친 시각. core 의 소스 폴더 `coreSourceDir()` |
 | `platform/peers.ts` | 떠 있는 플랫폼 찾기: 알리기 `announcePlatform`, 상태 `listPlatforms`, 자기 소개 `platformIdentity`, `selfIdentity`(증명 포함), 옵션 `peerOptionsFromEnv` |
 | `platform/peer-file.ts` | 알림 파일: 읽기 `readAnnouncement`, 주소 검사 `peerUrl`, 폴더 확인 `runDirUsable`, `pidAlive`, 임시 파일로 쓰기 `writeFileAtomic` |
 | `platform/peer-proof.ts` | 확인 호출의 증명: `newNonce`, `isNonce`, `proofOf`(HMAC-SHA256), `proofMatches`(시간 상수 비교) |
