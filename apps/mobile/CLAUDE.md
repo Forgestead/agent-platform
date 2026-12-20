@@ -44,7 +44,8 @@ cd app && npm ci && npm run typecheck && bun test
 - 제품으로 가는 요청은 `src/http/loopback-forward.ts` 의 소켓 클라이언트로만 보낸다. Bun 의 `fetch`, `node:http` 는
   `HTTP_PROXY` 가 있으면 127.0.0.1 로 가는 요청도 프록시로 보낸다(core `loopback-http.ts` 실측).
 - 폰에서 막는 경로(`blockedForDevice`)와 넘기는 머리글 목록은 `src/http/proxy.ts` 한 곳이다.
-- 확인 답은 본인 확인(`app/src/lib/biometric.ts`) 뒤에만 보낸다. 푸시 글에는 건수만 넣는다(Expo, Apple, Google 을 지난다).
+- 확인 답, 작업 시작, 실험 승인, 작업 멈추기는 본인 확인(`app/src/lib/biometric.ts`) 뒤에만 보낸다.
+  푸시 글에는 건수만 넣는다(Expo, Apple, Google 을 지난다). 알림 거리와 작업 시작: `docs/specs/2026-12-20-mobile-start-activity.md`
   평문 HTTP 허브 주소는 앱의 `cleartextAllowed` 가 좁힌다. 설계: `docs/specs/2026-12-19-mobile-confirm-push.md`
 - 설정 키는 `src/config.ts` 의 `ENV_KEYS` 한 곳이다. `hub/.env.example` 을 함께 고친다.
 - 허브 응답 모양은 `hub/src/api/hub.ts` 에 둔다. 앱은 `app/src/lib/hub-client.ts` 에 같은 모양을 따로 적는다

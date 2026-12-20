@@ -90,7 +90,7 @@ export interface PushState {
   readonly enabled: boolean;
 }
 
-/** 푸시 알림의 `data`. 앱이 알림을 눌렀을 때 읽는다 */
-export interface PushData {
-  readonly screen: 'confirm';
-}
+/** 푸시 알림의 `data`. 앱이 알림을 눌렀을 때 읽는다. dev 는 확인 대기, research, video 는 작업 화면 */
+export type PushData =
+  | { readonly screen: 'confirm' }
+  | { readonly screen: 'activity'; readonly platform: 'research' | 'video' };

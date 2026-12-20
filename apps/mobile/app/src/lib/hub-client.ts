@@ -24,9 +24,9 @@ export interface PushState {
 }
 
 /** 푸시 알림의 `data`(허브 `PushData`) */
-export interface PushData {
-  readonly screen: 'confirm';
-}
+export type PushData =
+  | { readonly screen: 'confirm' }
+  | { readonly screen: 'activity'; readonly platform: 'research' | 'video' };
 
 /** 페어링을 마친 이 기기 */
 export interface Identity {

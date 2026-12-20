@@ -8,7 +8,9 @@ Forgestead 에이전트 플랫폼들(dev-agent, research-agent, video-agent)을 
 - **허브(`hub/`)**: 기기 페어링, 기기 인증, 제품으로 중계가 있습니다.
 - **앱(`app/`)**: QR 로 허브에 기기를 등록하고, 떠 있는 플랫폼 목록을 봅니다. dev 이슈 에이전트의 확인 대기(설계, 변경,
   병합)에 본인 확인(Face ID, 지문, 기기 암호) 뒤 답하고, 새 확인 대기를 푸시 알림으로 받습니다.
-  작업 시작과 research, video 알림은 다음 단계입니다. 설계: [`docs/specs/2026-12-19-mobile-confirm-push.md`](docs/specs/2026-12-19-mobile-confirm-push.md)
+  폰에서 dev 이슈를 시작하고 루틴을 바로 돌립니다. research, video 의 작업을 보고, 끝난 작업과 승인 대기를 알림으로
+  받습니다(research 실험 계획은 폰에서 승인, 도는 작업은 멈추기). 설계: [`docs/specs/2026-12-19-mobile-confirm-push.md`](docs/specs/2026-12-19-mobile-confirm-push.md),
+  [`docs/specs/2026-12-20-mobile-start-activity.md`](docs/specs/2026-12-20-mobile-start-activity.md)
 
 ## 앱 띄우기(개발)
 
@@ -65,5 +67,5 @@ PC 에서 명령을 띄우게 되는 설정(MCP 서버, 스킬, 에이전트 설
 | `MOBILE_HUB_LISTEN` | 밖 리스너 `주소:포트` | 꺼짐 |
 | `MOBILE_HUB_DIR` | 기기 목록 폴더 | `~/.forgestead/hub` |
 | `MOBILE_HUB_TLS_CERT`, `MOBILE_HUB_TLS_KEY` | 밖 리스너 HTTPS 인증서, 열쇠(PEM) | 없음 |
-| `MOBILE_HUB_PUSH` | 확인 대기 푸시 알림(`on`, `off`). 폰에서 알림을 켠 기기에만 Expo 푸시 서비스로 보낸다 | on |
+| `MOBILE_HUB_PUSH` | 확인, 작업 푸시 알림(`on`, `off`). 폰에서 알림을 켠 기기에만 Expo 푸시 서비스로 보낸다 | on |
 | `FORGESTEAD_RUN_DIR`, `FORGESTEAD_PEERS` | 플랫폼 찾기(제품과 같은 키) | `~/.forgestead/run`, 켬 |

@@ -16,7 +16,7 @@ export function testHub(
     probe?: PeerProbe;
     pushEnabled?: boolean;
     pushSender?: PushSender;
-    waitingSource?: WaitingSource;
+    waitingSources?: readonly WaitingSource[];
   } = {},
 ): Hub {
   return assembleHub({
@@ -33,7 +33,7 @@ export function testHub(
     pushEnabled: opts.pushEnabled ?? true,
     // 시험은 밖(Expo)으로 보내지 않는다. 넣지 않으면 늘 실패하는 가짜
     pushSender: opts.pushSender ?? { send: () => Promise.reject(new Error('시험에서 보내지 않습니다')) },
-    ...(opts.waitingSource === undefined ? {} : { waitingSource: opts.waitingSource }),
+    ...(opts.waitingSources === undefined ? {} : { waitingSources: opts.waitingSources }),
     ...(opts.now === undefined ? {} : { now: opts.now }),
   });
 }
