@@ -2,6 +2,7 @@ import { ParamError, pathId } from '@forgestead/agent-core/http/params.ts';
 import type { Hono } from 'hono';
 import { z } from 'zod';
 
+import { CHARS_PER_SECOND } from '../api/reading.ts';
 import { type ScriptData, type StageName, STAGES } from '../api/stage-data.ts';
 import type { Services } from '../boot/services.ts';
 import { NotFoundError } from '../errors.ts';
@@ -18,6 +19,12 @@ const FEEDBACK = z.object({
     .default([]),
 });
 const ANSWER = z.object({ answer: z.string() });
+const SCRIPT_EDIT = z.object({
+  sections: z
+    .array(z.object({ id: z.string(), narration: z.string(), onScreenText: z.string(), seconds: z.number() }))
+    .min(1)
+    .max(30),
+});
 const TEXT = z.object({ text: z.string() });
 const COMMENT = z.object({ comment: z.string() });
 
@@ -74,6 +81,18 @@ export function stageRoutes(s: Services): (app: Hono) => void {
       const body = await jsonBody(c.req.raw, FEEDBACK);
       const job = s.stages.feedback(pathId(c.req.param('id')), stageParam(c.req.param('stage')), pathId(c.req.param('vid'), 'vid'), body);
       return c.json(jobView(job), 202);
+    });
+
+    // 직접 고치기(대본만): 내레이션, 화면 글, 초를 고친 새 판을 만든다
+    app.post('/api/projects/:id/stages/:stage/versions/:vid/edit', async (c) => {
+      const id = pathId(c.req.param('id'));
+      if (stageParam(c.req.param('stage')) !== 'SCRIPT') {
+        throw new ParamError('직접 고치기는 대본에서만 합니다.');
+      }
+      const { sections } = await jsonBody(c.req.raw, SCRIPT_EDIT);
+      const rate = s.projects.get(id).speechRate ?? CHARS_PER_SECOND;
+      const row = s.stages.editScript(id, pathId(c.req.param('vid'), 'vid'), sections, rate);
+      return c.json({ versionId: row.id, version: row.version }, 201);
     });
 
     // 내보내기(첨부): 장면표 CSV, 낭독 글 txt, 단계 문서 md. 기록에서 그때 만든다

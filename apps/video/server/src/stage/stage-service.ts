@@ -14,9 +14,10 @@ import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import { itemsOf } from './diff.ts';
-import { decideApprove, decideFeedback, decideRun, decideSave } from './machine.ts';
+import { decideApprove, decideEdit, decideFeedback, decideRun, decideSave } from './machine.ts';
 import { stageFileName, stageMarkdown } from './markdown.ts';
 import { timeScript } from './reading-time.ts';
+import { applyScriptEdits, type ScriptSectionEdit } from './script-edit.ts';
 import { readSnapshot } from './snapshot.ts';
 
 /** 단계 작업의 입력(`job.input`). 다시 하기(REVISE)는 피드백을 남긴 판을 가리킨다. */
@@ -130,6 +131,38 @@ export class StageService {
     });
     this.changed(projectId, stage, row.id);
     return job;
+  }
+
+  /**
+   * 대본 직접 고치기: 현재 판의 내레이션, 화면 글, 초를 사람이 고쳐 새 판(DRAFT, 작업 없음 `jobId` null)으로 저장한다.
+   * 읽는 시간은 프로젝트의 말하기 속도로 다시 잰다. 앞 판은 SUPERSEDED, 장면의 현재 판은 STALE(저장과 같다).
+   */
+  editScript(projectId: number, versionId: number, edits: readonly ScriptSectionEdit[], charsPerSec: number): StageOutputRow {
+    const row = this.deps.db.transaction((tx) => {
+      const decision = decideEdit(readSnapshot(tx, this.deps.jobs, projectId), 'SCRIPT', versionId);
+      const current = this.version(versionId);
+      const data = timeScript(applyScriptEdits(current.data as ScriptData, edits), charsPerSec);
+      if (decision.supersede.length > 0) {
+        tx.update(stageOutput)
+          .set({ status: 'SUPERSEDED' })
+          .where(inArray(stageOutput.id, [...decision.supersede]))
+          .run();
+      }
+      if (decision.stale.length > 0) {
+        tx.update(stageOutput)
+          .set({ status: 'STALE' })
+          .where(inArray(stageOutput.id, [...decision.stale]))
+          .run();
+      }
+      return tx
+        .insert(stageOutput)
+        .values({ projectId, stage: 'SCRIPT', version: decision.version, data, status: 'DRAFT', jobId: null })
+        .returning()
+        .get();
+    });
+    this.writeMarkdown(row);
+    this.changed(projectId, 'SCRIPT', row.id);
+    return row;
   }
 
   /** `ask_question`: 「확인할 것」 질문. 그 단계에 같은 글의 질문이 있으면(열렸든 답했든) 그것을 돌려준다. */

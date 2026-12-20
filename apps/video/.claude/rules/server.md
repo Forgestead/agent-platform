@@ -39,6 +39,8 @@ description: >-
   (`src/stage/reading-time.ts`, 글자 세기는 `src/api/reading.ts`). 배정 초보다 길면 `overflow`. 잰 속도는 판의
   `charsPerSec` 에 찍고, 속도를 바꾸면 `retimeScripts` 가 그 프로젝트의 모든 대본 판을 다시 잰다.
 - 판을 저장하면 `outputs/<단계>.v<판>.md` 를 다시 쓴다.
+- 직접 고친 판(대본만)은 `jobId` 가 null 이다. 전이는 `decideEdit`(피드백과 같은 조건), 틀(구성 id, 차례) 검사와 상한은
+  `src/stage/script-edit.ts` 와 `SCRIPT_EDIT_LIMITS` 다. 다시 하기 프롬프트는 그 판이 사람이 고친 판임을 알린다.
 
 ## 올리기
 

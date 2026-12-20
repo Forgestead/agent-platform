@@ -3,6 +3,7 @@ import { log } from '@forgestead/agent-core/log.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { z } from 'zod';
 
+import { SCRIPT_EDIT_LIMITS } from '../api/limits.ts';
 import {
   type PageRef,
   type PlanData,
@@ -143,9 +144,9 @@ export function createVideoServer(ctx: ToolContext, names: readonly VideoToolNam
             z.object({
               id: sectionId.describe('승인된 기획의 구성 id'),
               name: text(80),
-              seconds: z.number().int().positive().max(3600),
-              narration: text(6000).describe('내레이션 전문'),
-              onScreenText: z.string().trim().max(600).describe('화면에 띄울 글(없으면 빈 글)'),
+              seconds: z.number().int().positive().max(SCRIPT_EDIT_LIMITS.secondsMax),
+              narration: text(SCRIPT_EDIT_LIMITS.narrationMax).describe('내레이션 전문'),
+              onScreenText: z.string().trim().max(SCRIPT_EDIT_LIMITS.onScreenTextMax).describe('화면에 띄울 글(없으면 빈 글)'),
             }),
           )
           .min(1)
