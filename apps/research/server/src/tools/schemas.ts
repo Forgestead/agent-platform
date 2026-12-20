@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { FINDING_SOURCES, RELATIONS, STAGES } from '../api/research.ts';
+import { FINDING_SOURCES, RELATIONS, STAGES, VERDICTS } from '../api/research.ts';
 
 /**
  * 맞춤 도구 9개의 입력 모양(zod). 잘못된 입력은 SDK 가 이유와 함께 오류 결과로 돌려주어 Claude 가 고쳐 다시 부른다.
@@ -80,7 +80,10 @@ export const proposeExperimentShape = {
 
 export const recordResultShape = {
   experimentId: id('실험 id'),
-  status: z.enum(['SUCCESS', 'FAILURE']).describe('실험 성공 또는 실패'),
+  status: z.enum(['SUCCESS', 'FAILURE']).describe('실행 성공 또는 실패(명령이 끝까지 돌아 지표를 냈나). 가설 판정과 따로 적는다'),
+  verdict: z
+    .enum(VERDICTS)
+    .describe('가설 판정: SUPPORTED 결과가 가설을 지지, REFUTED 결과가 가설을 반박, INCONCLUSIVE 불확실(실행 실패나 차이가 작음 포함)'),
   metrics: z
     .array(
       z.object({
@@ -96,6 +99,13 @@ export const recordResultShape = {
     .max(100)
     .describe('만든 파일: 실험 폴더 기준 상대 경로(예: result.csv, fig/loss.png)'),
   conclusion: text('결론(1~3문장)', 2000),
+  reproduction: z
+    .object({
+      commands: lines('결과를 처음부터 다시 내는 명령(실험 폴더에서 차례로, 셸 한 줄씩)', 30),
+      environment: lines('언어와 주요 패키지의 판(예: python 3.11.6, numpy 1.26.4). 셸로 확인한 값', 30),
+      seed: z.string().trim().max(100).optional().describe('난수 시드. 없으면 빼기'),
+    })
+    .describe('재현 정보. 커밋과 OS 는 서버가 적는다'),
 };
 
 export const recordFindingShape = {

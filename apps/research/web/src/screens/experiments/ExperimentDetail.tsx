@@ -4,7 +4,6 @@ import { type FormEvent, useState } from 'react';
 import { api, errorText } from '../../lib/api.ts';
 import { useFlash } from '../../lib/flash.ts';
 import { fullTime, metricValue, pad3, shortDate, span } from '../../lib/format.ts';
-import { mdLite } from '../../lib/md-lite.ts';
 import { useNow, useResource } from '../../lib/resource.ts';
 import { navigate } from '../../lib/router.ts';
 import { app, useActiveOf } from '../../lib/store.ts';
@@ -17,10 +16,12 @@ import { Commands } from './Commands.tsx';
 import { Files } from './Files.tsx';
 import { canContinue, continueIdea, newExperimentHref } from './next-idea.ts';
 import { PlanCard } from './PlanCard.tsx';
+import { ReproCard } from './ReproCard.tsx';
+import { ResultCard } from './ResultCard.tsx';
 
 /**
  * 실험 상세: 계획(가설·단계·돌릴 명령·볼 지표·예상 시간), 승인·피드백(계획일 때, Windows 면 승인 비활성과 이유), 계획 버리기,
- * 실행 중이면 중단과 실시간 진행, 실행한 명령 타임라인, 만든 파일 미리보기, 지표 표, 결론.
+ * 실행 중이면 중단과 실시간 진행, 실행한 명령 타임라인, 만든 파일 미리보기, 지표 표, 결론과 가설 판정, 재현 정보.
  * 끝난 실험(완료, 실패, 중단)은 「이어서 새 실험」으로 결론을 새 실험 창에 미리 채워 다음 실험으로 잇는다.
  */
 export function ExperimentDetail({ projectId, id }: { readonly projectId: number; readonly id: number }) {
@@ -309,24 +310,7 @@ function DetailBody({ projectId, d }: { readonly projectId: number; readonly d: 
         </div>
 
         <div className="col">
-          <section className="card" aria-labelledby="ed-con-h">
-            <h2 className="card-h" id="ed-con-h">
-              <span className="ic">
-                <Check size={14} />
-              </span>
-              결론
-            </h2>
-            {e.conclusion === null || e.conclusion.trim() === '' ? (
-              <div className="hint">
-                {e.status === 'DONE' || e.status === 'FAILED' ? '결론이 남지 않았습니다.' : '실행이 끝나면 Claude 가 결론을 남깁니다.'}
-              </div>
-            ) : (
-              <div
-                className={`md conclusion ${e.status === 'FAILED' ? 'bad' : ''}`}
-                dangerouslySetInnerHTML={{ __html: mdLite(e.conclusion) }}
-              />
-            )}
-          </section>
+          <ResultCard e={e} />
 
           <section className="card" aria-labelledby="ed-met-h">
             <h2 className="card-h" id="ed-met-h">
@@ -371,6 +355,8 @@ function DetailBody({ projectId, d }: { readonly projectId: number; readonly d: 
           </section>
 
           <Files projectId={projectId} files={d.files} artifacts={e.artifacts} />
+
+          {e.status === 'PLANNED' ? null : <ReproCard e={e} />}
         </div>
       </div>
     </div>

@@ -73,6 +73,8 @@ test('새 실험 -> 계획(plan.md) -> 피드백 재계획 -> 승인 -> 실행: 
       metrics: [{ name: 'sum', value: 385 }],
       artifacts: ['result.csv', 'chart.svg'],
       conclusion: '가설대로 385',
+      verdict: 'SUPPORTED',
+      reproduction: { commands: [], environment: [] },
     });
   });
   const run = await rig.json<JobView>('POST', `/api/experiments/${exp.id}/approve`, undefined, 202);
@@ -96,6 +98,7 @@ test('새 실험 -> 계획(plan.md) -> 피드백 재계획 -> 승인 -> 실행: 
     ['chart.svg', 'image'],
     ['plan.md', 'other'],
     ['result.csv', 'csv'],
+    ['result.md', 'other'],
   ]);
   expect(detail.runJob?.status).toBe('DONE');
   expect(detail.runBlocked).toBeNull();
@@ -106,6 +109,15 @@ test('새 실험 -> 계획(plan.md) -> 피드백 재계획 -> 승인 -> 실행: 
   expect(svg.headers.get('content-type')).toBe('image/svg+xml');
   expect(svg.headers.get('content-security-policy')).toContain('sandbox');
   expect(svg.headers.get('x-content-type-options')).toBe('nosniff');
+
+  // 판정: Claude 가 남긴 것을 사람이 고친다. 모르는 값은 400
+  expect(detail.experiment).toMatchObject({ verdict: 'SUPPORTED', verdictBy: 'CLAUDE' });
+  expect(detail.experiment.runInfo?.platform).toBeString();
+  const fixed = await rig.json<ExperimentDetailView['experiment']>('POST', `/api/experiments/${exp.id}/verdict`, {
+    verdict: 'REFUTED',
+  });
+  expect(fixed).toMatchObject({ verdict: 'REFUTED', verdictBy: 'USER' });
+  expect((await rig.call('POST', `/api/experiments/${exp.id}/verdict`, { verdict: 'MAYBE' })).status).toBe(400);
 
   // 끝난 실험은 다시 승인, 피드백하지 않는다
   expect((await rig.call('POST', `/api/experiments/${exp.id}/approve`)).status).toBe(400);

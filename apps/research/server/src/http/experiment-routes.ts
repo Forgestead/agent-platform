@@ -5,6 +5,7 @@ import { pathId } from '@forgestead/agent-core/http/params.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import type { Hono } from 'hono';
 
+import { type Verdict, VERDICTS } from '../api/research.ts';
 import type { CsvView, ExperimentDetailView } from '../api/views.ts';
 import type { AppServices } from '../boot/services.ts';
 import { commandTimeline } from '../experiment/commands.ts';
@@ -13,7 +14,7 @@ import { experimentDir } from '../experiment/plan-md.ts';
 import { jsonBody, text } from './body.ts';
 import { experimentView, jobView } from './views.ts';
 
-/** 실험(목록, 상세, 새 실험, 승인, 피드백, 버리기)과 프로젝트 파일 내려주기, CSV 미리보기. */
+/** 실험(목록, 상세, 새 실험, 승인, 피드백, 판정, 버리기)과 프로젝트 파일 내려주기, CSV 미리보기. */
 export function experimentRoutes(app: Hono, s: AppServices): void {
   app.get('/api/projects/:id/experiments', (c) => c.json(s.experiments.list(pathId(c.req.param('id'))).map(experimentView)));
 
@@ -43,6 +44,16 @@ export function experimentRoutes(app: Hono, s: AppServices): void {
   app.post('/api/experiments/:id/feedback', async (c) => {
     const id = pathId(c.req.param('id'));
     return c.json(jobView(s.jobs.replan(id, text(await jsonBody(c), 'text'))), 202);
+  });
+
+  /** 사람이 가설 판정을 고친다(끝난 실험만). `result.md` 도 다시 쓴다. */
+  app.post('/api/experiments/:id/verdict', async (c) => {
+    const id = pathId(c.req.param('id'));
+    const verdict = text(await jsonBody(c), 'verdict');
+    if (!(VERDICTS as readonly string[]).includes(verdict)) {
+      throw new InputError(`판정은 ${VERDICTS.join(', ')} 중 하나입니다.`);
+    }
+    return c.json(experimentView(s.experiments.setVerdict(id, verdict as Verdict)));
   });
 
   app.post('/api/experiments/:id/discard', (c) => c.json(experimentView(s.experiments.discard(pathId(c.req.param('id'))))));

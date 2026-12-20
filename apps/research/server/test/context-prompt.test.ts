@@ -69,7 +69,14 @@ function finished(
   const e = s.experiments.propose(projectId, plan(title, hypothesis));
   s.experiments.approve(e.id);
   s.experiments.markRunning(e.id, 1);
-  return s.experiments.recordResult(projectId, { experimentId: e.id, artifacts: [], ...result });
+  const reproduction = { commands: [], environment: [] };
+  return s.experiments.recordResult(projectId, {
+    experimentId: e.id,
+    artifacts: [],
+    verdict: result.status === 'SUCCESS' ? 'SUPPORTED' : 'INCONCLUSIVE',
+    reproduction,
+    ...result,
+  }).row;
 }
 
 function promptOf(projectId: number): string {
@@ -104,7 +111,7 @@ test('끝난 실험: 가설 한 줄, 지표 앞 3개, 결론 앞 120자를 실�
   });
   const text = experimentSection(promptOf(p.id));
   expect(text).toContain(`- id ${done.id}, experiments/001-baseline, Baseline: DONE`);
-  expect(text).toContain('  - 가설: 기준선은 0.8 을 넘는다.');
+  expect(text).toContain('  - 가설: 기준선은 0.8 을 넘는다. (판정: SUPPORTED)');
   expect(text).not.toContain('둘째 줄');
   expect(text).toContain('  - 지표: val_acc 0.8123, f1 0.79, time 312 s (그 밖 1개)');
   expect(text).not.toContain('loss');
@@ -132,7 +139,7 @@ test('실패한 실험도 결론을 싣고, 계획뿐인 실험은 가설만 싣
   const lines = experimentSection(promptOf(p.id)).split('\n');
   const failed = lines.findIndex((l) => l.includes('Batch 64: FAILED'));
   expect(lines.slice(failed + 1, failed + 3)).toEqual([
-    '  - 가설: 배치 64 가 더 낫다',
+    '  - 가설: 배치 64 가 더 낫다 (판정: INCONCLUSIVE)',
     '  - 결론: 메모리 부족으로 실패. 배치 32 로 다시 해야 한다.',
   ]);
   const planned = lines.findIndex((l) => l.includes('Batch 32: PLANNED'));
@@ -212,7 +219,7 @@ test('기록에서 온 글(실험 제목, 결론, 참고 문헌 제목, 발견, 
     '## 참고 문헌 (1개: id, 키, 제목, 분석 여부)',
     '## 최근 발견 5개',
     '## 열린 할 일',
-    '## 실험 (1개, 최근 것부터: id, 폴더, 제목, 상태와 그 가설, 지표, 결론)',
+    '## 실험 (1개, 최근 것부터: id, 폴더, 제목, 상태와 그 가설, 판정, 지표, 결론)',
   ]);
   expect(lines.some((l) => /^\s*- 지시/.test(l))).toBe(false);
   // 글은 한 줄로 접혀 남는다(지우지 않는다)

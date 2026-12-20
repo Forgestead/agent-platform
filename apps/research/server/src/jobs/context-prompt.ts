@@ -73,14 +73,14 @@ function metricText(m: MetricValue): string {
 }
 
 /**
- * 실험 하나: 머리 줄(id, 폴더, 제목, 상태) 아래에 가설 한 줄, 잰 지표 앞 {@link MAX_METRICS}개, 결론 앞 {@link CONCLUSION_CHARS}자.
+ * 실험 하나: 머리 줄(id, 폴더, 제목, 상태) 아래에 가설 한 줄과 판정, 잰 지표 앞 {@link MAX_METRICS}개, 결론 앞 {@link CONCLUSION_CHARS}자.
  * 다음 계획, 현황 정리, 새 대화가 앞 실험에서 무엇이 나왔는지 알고 시작하게 한다. 지표와 결론은 기록에 있을 때만 싣는다.
  */
 function experimentLines(e: ExperimentRow): string[] {
   const out = [`- id ${e.id}, ${experimentDir(e)}, ${clip(e.title, TITLE_CHARS)}: ${e.status}`];
   const hypothesis = clip(firstLine(e.hypothesis), HYPOTHESIS_CHARS);
   if (hypothesis !== '') {
-    out.push(`  - 가설: ${hypothesis}`);
+    out.push(`  - 가설: ${hypothesis}${e.verdict === null ? '' : ` (판정: ${e.verdict})`}`);
   }
   const metrics = e.metrics ?? [];
   if (metrics.length > 0) {
@@ -119,7 +119,7 @@ export function contextPrompt(data: ContextData): string {
     '',
     `이 작업은 연구 프로젝트 「${clip(project.name, PROJECT_NAME_CHARS)}」의 폴더에서 돈다(지금 단계: ${STAGE_LABELS[project.stage]}).`,
     '폴더 규칙: RESEARCH.md = 연구 개요, references/ = 참고 문헌 PDF, references/notes/<키>.md = 논문 노트(서버가 만든다),',
-    'experiments/<번호>-<이름>/ = 실험마다 한 폴더(plan.md 는 서버가 만든다).',
+    'experiments/<번호>-<이름>/ = 실험마다 한 폴더(plan.md, result.md 는 서버가 기록에서 만든다).',
     '',
     '## 기록 원칙',
     '',
@@ -154,7 +154,7 @@ export function contextPrompt(data: ContextData): string {
     '',
     ...(data.todos.length === 0 ? ['(없음)'] : data.todos.slice(0, MAX_TODOS).map((t) => `- ${clip(t.text, TODO_CHARS)}`)),
     '',
-    `## 실험 (${data.experiments.length}개, 최근 것부터: id, 폴더, 제목, 상태와 그 가설, 지표, 결론)`,
+    `## 실험 (${data.experiments.length}개, 최근 것부터: id, 폴더, 제목, 상태와 그 가설, 판정, 지표, 결론)`,
     '',
     ...(data.experiments.length === 0 ? ['(없음)'] : exps.flatMap(experimentLines)),
     ...(data.experiments.length > exps.length ? [`- …그 밖 ${data.experiments.length - exps.length}개`] : []),

@@ -88,8 +88,10 @@ test('record_experiment_result: 지표, 만든 파일(프로젝트 기준 경로
     ],
     artifacts: ['result.csv', `${exp.dir}/fig/plot.png`, join(p.root, exp.dir, 'result.csv')],
     conclusion: '가설이 맞다',
+    verdict: 'SUPPORTED',
+    reproduction: { commands: [], environment: [] },
   });
-  expect(out).toMatchObject({ isError: false, text: '실험 1 결과를 기록했습니다: DONE' });
+  expect(out).toMatchObject({ isError: false, text: '실험 1 결과를 기록했습니다: DONE, 판정 SUPPORTED' });
   expect(s.experiments.get(exp.id)).toMatchObject({
     status: 'DONE',
     metrics: [
@@ -110,6 +112,8 @@ test('record_experiment_result: FAILURE 는 FAILED', async () => {
     metrics: [],
     artifacts: [],
     conclusion: '설치 실패',
+    verdict: 'SUPPORTED',
+    reproduction: { commands: [], environment: [] },
   });
   expect(s.experiments.get(exp.id).status).toBe('FAILED');
 });
@@ -121,7 +125,14 @@ test('record_experiment_result: 폴더 밖 경로, 밖을 가리키는 링크, �
   writeFileSync(join(outside, 'x.csv'), '1');
   symlinkSync(join(outside, 'x.csv'), join(p.root, exp.dir, 'link.csv'));
   const ctx = { projectId: p.id, kind: 'EXP_RUN' as const, experimentId: exp.id };
-  const base = { experimentId: exp.id, status: 'SUCCESS', metrics: [], conclusion: 'c' };
+  const base = {
+    experimentId: exp.id,
+    status: 'SUCCESS',
+    metrics: [],
+    conclusion: 'c',
+    verdict: 'SUPPORTED',
+    reproduction: { commands: [], environment: [] },
+  };
   const outsideOut = await callTool(s, ctx, 'record_experiment_result', { ...base, artifacts: ['../../../x.csv'] });
   expect(outsideOut.text).toContain('프로젝트 폴더 안에 있어야 합니다');
   expect((await callTool(s, ctx, 'record_experiment_result', { ...base, artifacts: [join(outside, 'x.csv')] })).text).toContain(
@@ -137,7 +148,14 @@ test('record_experiment_result: 다른 실험 id, 실행 중이 아닌 실험, �
   const exp = await running(p.id);
   await callTool(s, { projectId: p.id, kind: 'EXP_PLAN' }, 'propose_experiment', plan('other'));
   const other = s.experiments.list(p.id).find((e) => e.id !== exp.id)!;
-  const base = { status: 'SUCCESS', metrics: [], artifacts: [], conclusion: 'c' };
+  const base = {
+    status: 'SUCCESS',
+    metrics: [],
+    artifacts: [],
+    conclusion: 'c',
+    verdict: 'SUPPORTED',
+    reproduction: { commands: [], environment: [] },
+  };
   expect(
     (
       await callTool(s, { projectId: p.id, kind: 'EXP_RUN', experimentId: exp.id }, 'record_experiment_result', {

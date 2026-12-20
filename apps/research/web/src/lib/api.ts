@@ -1,5 +1,5 @@
 import { PLATFORMS_PATH } from '@api/peers.ts';
-import type { CandidateState, ChatMode, JobKind, Stage } from '@api/research.ts';
+import type { CandidateState, ChatMode, JobKind, Stage, Verdict } from '@api/research.ts';
 import type {
   AcceptView,
   ActiveJobsView,
@@ -173,6 +173,7 @@ export const api = {
     approve: (id: number) => post<JobView>(`/api/experiments/${id}/approve`),
     feedback: (id: number, text: string) => post<JobView>(`/api/experiments/${id}/feedback`, { text }),
     discard: (id: number) => post<ExperimentView>(`/api/experiments/${id}/discard`),
+    verdict: (id: number, verdict: Verdict) => post<ExperimentView>(`/api/experiments/${id}/verdict`, { verdict }),
   },
 
   /** 프로젝트 폴더 안 파일 주소(그림 `<img src>`, PDF 열기, 내려받기). */

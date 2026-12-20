@@ -1,11 +1,19 @@
 import { existsSync, statSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 
+import { log } from '@forgestead/agent-core/log.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { isWindows } from '@forgestead/agent-core/platform/os.ts';
 import { and, desc, eq, max } from 'drizzle-orm';
 
-import { CHAT_RUN_WINDOWS_REASON, type ExperimentPlan, type ExperimentStatus } from '../api/research.ts';
+import {
+  CHAT_RUN_WINDOWS_REASON,
+  type ExperimentPlan,
+  type ExperimentStatus,
+  type Reproduction,
+  type RunInfo,
+  type Verdict,
+} from '../api/research.ts';
 import type { ResearchDb } from '../db/open.ts';
 import { experiment, type ExperimentRow } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
@@ -15,6 +23,8 @@ import { relativeInside } from '../project/paths.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import { writeInside } from '../project/safe-write.ts';
 import { experimentDir, experimentSlug, renderPlan } from './plan-md.ts';
+import { renderResult, resultMdPath } from './result-md.ts';
+import { captureRunInfo } from './run-info.ts';
 
 /** `propose_experiment` 의 입력. */
 export interface ProposeInput extends ExperimentPlan {
@@ -30,6 +40,20 @@ export interface ResultInput {
   /** 실험 폴더 기준 상대 경로(프로젝트 폴더 기준이나 폴더 안 절대 경로도 받는다). */
   readonly artifacts: readonly string[];
   readonly conclusion: string;
+  /** 가설 판정(실행 성공과 따로). */
+  readonly verdict: Verdict;
+  /** 재현 정보. 시드가 없으면 null 이나 뺀다. */
+  readonly reproduction: {
+    readonly commands: readonly string[];
+    readonly environment: readonly string[];
+    readonly seed?: string | null;
+  };
+}
+
+/** 결과 기록의 답: 남긴 기록과, `result.md` 를 못 썼으면 그 이유(기록은 그대로 남는다). */
+export interface RecordedResult {
+  readonly row: ExperimentRow;
+  readonly fileError: string | null;
 }
 
 /** 실험 상태 전이(설계 5.4). 계획을 고치는 것(PLANNED -> PLANNED)은 피드백 재계획이다. */
@@ -58,6 +82,8 @@ export interface ExperimentDeps {
   readonly windows?: () => boolean;
   /** 이 PC 에 없는 샌드박스 도구(시험이 바꾼다). 없으면 `missingSandboxTools`(Linux 의 bwrap, socat). */
   readonly sandboxMissing?: () => readonly string[];
+  /** 실행을 시작할 때의 git 커밋과 OS(시험이 바꾼다). 없으면 `captureRunInfo`. */
+  readonly runInfo?: (root: string) => RunInfo;
 }
 
 /** 실험: 계획 기록, 승인, 실행 상태, 결과 기록. 작업 접수는 작업 서비스가 한다. */
@@ -67,6 +93,7 @@ export class ExperimentService {
   readonly #projects: ProjectService;
   readonly #windows: () => boolean;
   readonly #sandboxMissing: () => readonly string[];
+  readonly #runInfo: (root: string) => RunInfo;
 
   constructor(db: ResearchDb, events: RecordEvents, projects: ProjectService, deps: ExperimentDeps = {}) {
     this.#db = db;
@@ -74,6 +101,7 @@ export class ExperimentService {
     this.#projects = projects;
     this.#windows = deps.windows ?? isWindows;
     this.#sandboxMissing = deps.sandboxMissing ?? (() => missingSandboxTools());
+    this.#runInfo = deps.runInfo ?? captureRunInfo;
   }
 
   /** 이 PC 에서 실험을 실행할 수 있는가(Windows 가 아니고 샌드박스 도구가 있다). 못 하면 이유. */
@@ -194,11 +222,12 @@ export class ExperimentService {
     return row;
   }
 
-  /** 실행 시작: `APPROVED` -> `RUNNING`. */
+  /** 실행 시작: `APPROVED` -> `RUNNING`. 이때의 git 커밋과 OS 를 재현 정보로 적는다. */
   markRunning(id: number, runJobId: number): ExperimentRow {
     const row = this.get(id);
     this.#transition(row, 'RUNNING');
-    return this.#set(row, { status: 'RUNNING', runJobId, startedAt: new Date(), finishedAt: null });
+    const runInfo = this.#runInfo(this.#projects.requireFolder(row.projectId).root);
+    return this.#set(row, { status: 'RUNNING', runJobId, runInfo, startedAt: new Date(), finishedAt: null });
   }
 
   /** 실행 작업을 접수했다(줄 선 동안의 중단도 실험에 반영하려고 작업 id 를 먼저 적는다). */
@@ -212,9 +241,9 @@ export class ExperimentService {
 
   /**
    * 결과 기록(`record_experiment_result`): `RUNNING` 실험만. 만든 파일은 실제 경로가 프로젝트 폴더 안에 있고 있는 파일이어야 한다.
-   * 저장은 프로젝트 폴더 기준 경로로 한다.
+   * 저장은 프로젝트 폴더 기준 경로로 한다. 기록을 남긴 뒤 실험 폴더에 `result.md` 를 쓴다(못 쓰면 이유를 돌려준다).
    */
-  recordResult(projectId: number, input: ResultInput, jobId: number | null = null, expected: number | null = null): ExperimentRow {
+  recordResult(projectId: number, input: ResultInput, jobId: number | null = null, expected: number | null = null): RecordedResult {
     if (expected !== null && input.experimentId !== expected) {
       throw new InputError(`이 실행의 실험은 id ${expected} 입니다(받은 id ${input.experimentId}).`);
     }
@@ -233,11 +262,40 @@ export class ExperimentService {
         metrics: input.metrics.map((m) => ({ name: m.name.trim(), value: m.value, unit: m.unit?.trim() || null })),
         artifacts: [...new Set(artifacts)],
         conclusion: input.conclusion.trim(),
+        verdict: input.verdict,
+        verdictBy: 'CLAUDE',
+        reproduction: cleanReproduction(input.reproduction),
         finishedAt: new Date(),
       },
       jobId,
     );
+    return { row: out, fileError: this.#writeResult(out) };
+  }
+
+  /**
+   * 사람이 판정을 고친다(실험 상세). 끝난 실험(`DONE`, `FAILED`)만. `result.md` 도 다시 쓴다.
+   * 파일을 못 쓰면 기록은 고친 채로 두고 로그에 남긴다.
+   */
+  setVerdict(id: number, verdict: Verdict): ExperimentRow {
+    const row = this.get(id);
+    if (row.status !== 'DONE' && row.status !== 'FAILED') {
+      throw new InputError(`끝난 실험(완료, 실패)에만 판정을 적습니다. 지금: ${row.status}`);
+    }
+    const out = this.#set(row, { verdict, verdictBy: 'USER' });
+    this.#writeResult(out);
     return out;
+  }
+
+  /** 끝난 실험의 `result.md` 를 기록에서 쓴다. 못 쓰면(폴더가 없거나 경로에 링크) 이유를 돌려주고 로그에 남긴다. */
+  #writeResult(row: ExperimentRow): string | null {
+    try {
+      writeInside(this.#projects.requireFolder(row.projectId).root, resultMdPath(row), renderResult(row));
+      return null;
+    } catch (e) {
+      const reason = `${resultMdPath(row)} 를 쓰지 못했습니다: ${(e as Error).message}`;
+      log.warn(`실험 ${row.id}: ${reason}`);
+      return reason;
+    }
   }
 
   /**
@@ -248,7 +306,12 @@ export class ExperimentService {
     if (!canTransition(row.status, status)) {
       return row;
     }
-    return this.#set(row, { status, conclusion: row.conclusion ?? reason, finishedAt: new Date() });
+    const out = this.#set(row, { status, conclusion: row.conclusion ?? reason, finishedAt: new Date() });
+    // 실행을 시작한 실험만 결과 파일을 남긴다(승인만 하고 줄에서 중단된 실험은 폴더에 남길 것이 없다)
+    if (row.status === 'RUNNING') {
+      this.#writeResult(out);
+    }
+    return out;
   }
 
   /** 계획 단계 실험을 버린다(실행하지 않을 계획). */
@@ -271,6 +334,13 @@ export class ExperimentService {
     this.#events.publish(row.projectId, 'experiment', row.id, jobId);
     return this.get(row.id);
   }
+}
+
+/** 재현 정보를 다듬는다: 빈 줄을 빼고 시드는 비면 null. */
+function cleanReproduction(r: ResultInput['reproduction']): Reproduction {
+  const keep = (items: readonly string[]) => items.map((s) => s.trim()).filter((s) => s !== '');
+  const seed = r.seed?.trim() ?? '';
+  return { commands: keep(r.commands), environment: keep(r.environment), seed: seed === '' ? null : seed };
 }
 
 /** 만든 파일 하나: 실험 폴더 기준(또는 프로젝트 기준, 절대) 경로를 프로젝트 기준 경로로. 밖이거나 없으면 이유를 담은 오류. */
