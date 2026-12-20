@@ -410,6 +410,37 @@ describe('PR 확인(S9)', () => {
     expect(lastSent(h2)).toContain('GitHub 에서 직접 병합하세요');
   });
 
+  test('CI 통과인데 병합 가능 상태가 UNKNOWN 이면 3분까지 기다린다 — 그사이 충돌이 읽히면 리뷰 없이 충돌로(3.9.2, 실측)', async () => {
+    const h = setup();
+    h.automation.setSyncMax(0);
+    await toCiWait(h);
+    h.github.setPr(1, { mergeStateStatus: 'UNKNOWN', checks: [ciRun('test', 'SUCCESS')] });
+    await check(h);
+    expect(h.session(1)).toMatchObject({ state: 'CI_WAIT', ciState: 'pending' });
+    expect(
+      h
+        .eventsOf(1)
+        .map((e) => e.message ?? '')
+        .join('\n'),
+    ).toContain('병합 가능 상태를 아직 계산 중(UNKNOWN)');
+    h.clock.now += 60_000;
+    await check(h);
+    expect(h.session(1)).toMatchObject({ state: 'CI_WAIT', ciState: 'pending' });
+    h.github.setPr(1, { mergeStateStatus: 'DIRTY', checks: [ciRun('test', 'SUCCESS')] });
+    await check(h);
+    expect(h.session(1).waitReason).toContain('충돌');
+
+    // 3분이 지나도 UNKNOWN 이면 그대로 넘긴다(관문이 다시 읽는다)
+    const h2 = setup();
+    await toCiWait(h2);
+    h2.github.setPr(1, { mergeStateStatus: 'UNKNOWN', checks: [ciRun('test', 'SUCCESS')] });
+    await check(h2);
+    expect(h2.session(1).state).toBe('CI_WAIT');
+    h2.clock.now += 3 * 60_000 + 1;
+    await check(h2);
+    expect(h2.session(1)).toMatchObject({ state: 'MERGE_WAIT', ciState: 'success', waitReason: 'CI 통과 — 리뷰 꺼짐, 사람 확인' });
+  });
+
   test('다른 사람의 커밋: head 를 그 SHA 로 바꾸고 병합 대기, 푸시 목록에는 넣지 않는다 — CI 기록은 새 head 의 것(I2)', async () => {
     const h = setup();
     await toCiWait(h);

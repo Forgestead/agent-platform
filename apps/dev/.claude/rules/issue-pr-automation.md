@@ -434,6 +434,10 @@ GitHub 의 update-branch API, rebase, 강제 푸시는 쓰지 않는다.
 ### success
 
 - 통과 상태로 CI_WAIT 에 머물다 칸이 나면 PR_REVIEWING 으로 간다.
+- 다만 mergeState 가 UNKNOWN 이고 같은 head 의 앞 값도 없으면 3분까지 넘기지 않는다(3.9.2, `#holdForMergeState`).
+  - 그동안 `ci_state` 는 pending 이다. 통과 상태면 빈 칸이 리뷰로 집기 때문이다.
+  - 그사이 DIRTY 가 읽히면 리뷰 없이 기준 브랜치 합치기로 간다. 3분이 지나면 그대로 넘기고 관문이 다시 읽는다.
+  - 2026-12-20 실측: 푸시 46초 뒤에도 UNKNOWN 이라 리뷰가 먼저 돌고 관문에서야 충돌을 잡았다.
   - 리뷰는 `.claude/rules/issue-pr-review.md` 에 있다.
 - 리뷰 수준이 off 면 MERGE_WAIT `REASON_REVIEW_OFF` 「CI 통과 - 리뷰 꺼짐, 사람 확인」으로 간다.
 
