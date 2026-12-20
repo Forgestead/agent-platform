@@ -289,6 +289,7 @@ export class PrCheck {
     this.#c.readFailingSince.delete(id);
     this.#c.readFailTold.delete(id);
     this.#c.checksUnreadableSince.delete(id);
+    this.#c.mergeStateUnknownSince.delete(id);
     this.#c.rerunAfterPass.delete(id);
   }
 }

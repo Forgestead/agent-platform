@@ -94,6 +94,11 @@ export class PrContext {
   readonly readFailTold = new Set<number>();
   /** 체크만 읽지 못하는 응답을 처음 본 시각(세션 id → 그 head 와 ms). head 가 바뀌거나 읽히면 새로 잰다. */
   readonly checksUnreadableSince = new Map<number, { readonly head: string | null; readonly since: number }>();
+  /**
+   * CI 는 통과했는데 GitHub 이 병합 가능 상태를 아직 계산 중(UNKNOWN)인 것을 처음 본 시각(세션 id -> 그 head 와 ms, 3.9.2).
+   * 그동안은 리뷰·병합 대기로 넘기지 않고 기다린다 — 충돌(DIRTY)을 리뷰 뒤 관문에서야 잡아 리뷰 한 번을 버리지 않게.
+   */
+  readonly mergeStateUnknownSince = new Map<number, { readonly head: string | null; readonly since: number }>();
   /** CI 유무 확인이 마지막으로 실패한 까닭(세션 id → 글) — 같은 오류를 확인마다 남기지 않게. 성공하면 지운다. */
   readonly lastPresenceError = new Map<number, string>();
   /**

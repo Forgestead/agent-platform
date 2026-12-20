@@ -84,6 +84,7 @@ PR 단계(CI_WAIT 부터 병합까지)는 서비스에서 떼어 부품 파일�
 | `pr-shared.ts`      |                | 함께 쓰는 형(`PrOutcome`, `PrFixJob`)과 도우미      |
 | `pr-check.ts`       | `PrCheck`      | 1분 확인, 판정 결과 쓰기(`apply`)                   |
 | `pr-judge.ts`       | `PrJudge`      | 판정(`evaluate`), CI, 검사 명령                     |
+| `pr-judge-merge-wait.ts` | `mergeWaitCi` | 병합 대기의 CI 다시 보기(3.9.2 에 떼어 냄)     |
 | `pr-policy.ts`      | `PrPolicy`     | 리뷰하지 않을 까닭, 병합 시도, PR 작업트리, CI 유무 |
 | `pr-wait.ts`        | `PrWait`       | 병합 대기, GitHub 쪽 끝맺음, 사람의 답, PR 중단     |
 | `pr-merge.ts`       | `PrMerge`      | 병합 몸통, 병합 뒤 끝맺음                           |
@@ -210,6 +211,7 @@ DB 연산은 `bun:sqlite` 로 하고, 동기다.
 | 돌고 있는 PR 리뷰 세션의 id                           | `#reviewSessions`  |
 | 병합 대기에서 통과였다가 다시 돌기 시작한 head        | `#rerunAfterPass`  |
 | 자동 병합 관문이 UNKNOWN 을 다시 읽으려고 기다리는 것 | `#gateWaits`       |
+| CI 통과 뒤 mergeState UNKNOWN 을 처음 본 시각(3.9.2)  | `mergeStateUnknownSince` |
 
 몇 가지는 덧붙일 것이 있다.
 
@@ -425,6 +427,7 @@ PR 종류는 PR 뒤 자동화에 따라 다르다.
 ### 독립 리뷰어
 
 - 독립 리뷰어는 새 Claude 세션이고, 읽기 전용이다. PASS/FAIL 을 낸다.
+- 기본 도구(`ISSUE_VERIFY_TOOLS`)에 시험, 빌드 명령이 없다. 프롬프트가 돌리지 말고 봇 검사 결과를 쓰라고 적는다(3.9.2).
 - FAIL 이면 같은 수정 세션에 자동 재수정을 시킨다. 최대 2회다(`ISSUE_VERIFY_MAX_RETRIES`).
 - 그래도 FAIL 이면 실패 내역과 함께 REVIEW_WAIT 로 간다.
 - 결과는 `issue_session.verify_result` 에 적는다. 에이전트 화면 검증 탭에 보인다.
@@ -1151,7 +1154,9 @@ CI 통과가 곧 병합 대기다.
 
 - 푸시 46초 뒤에도 GitHub 의 `mergeStateStatus` 가 `UNKNOWN` 이었다.
   그래서 DIRTY 를 CI_WAIT 가 아니라 리뷰 한 번 뒤의 관문에서 잡기도 했다.
+  3.9.2 부터 CI 통과 뒤 UNKNOWN 이면 3분까지 기다린다(`.claude/rules/issue-pr-automation.md` 의 success).
 - VERIFYING 리뷰어의 `npm test` 는 `dontAsk` 에 거부됐다.
+  리뷰어는 읽기 전용이 맞다. 3.9.2 부터 리뷰어 프롬프트가 시험 명령을 돌리지 말고 봇 검사 결과를 쓰라고 적는다.
 - 이 실측이 찾은 것: 루트 `test.js` 를 low 리뷰가 건너뛰었는데 관문이 통과시켰다(3.9.1).
   `.claude/rules/issue-auto-merge.md` 의 ⑬ 에 있다.
 
