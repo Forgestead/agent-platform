@@ -2,13 +2,14 @@
  * 작업 공간 화면이 부르는 API 의 모양 — 서버(`http/workspace-routes.ts`·`workspace/`)와 화면이 함께 쓴다.
  * 작업 공간 목록(`WorkspaceOverview`)·대화 목록 한 줄(`WorkspaceThreadRow`)은 홈도 부르므로 `lists.ts` 에 있다.
  *
- * 폴더·파일 보기(`browse`·`tree`·`file`·`diff`·`names`·차례의 변경분)는 받을 수 없는 입력이면 400 `{error}`({@link WorkspaceViewError}).
+ * 폴더·파일 보기(`browse`·`tree`·`file`·`diff`·`names`·차례의 변경분)는 받을 수 없는 입력이면 400 `{ ok: false, result }`({@link WorkspaceViewError}).
  */
 import type { IssueEventView } from './common.ts';
 
-/** 받을 수 없는 입력(폴더 밖 경로·없는 파일 …) — 보기 API 의 400 응답. */
+/** 받을 수 없는 입력(폴더 밖 경로·없는 파일 …) — 보기 API 의 400 응답. 다른 오류 본문과 같은 `{ ok: false, result }`. */
 export interface WorkspaceViewError {
-  readonly error: string;
+  readonly ok: false;
+  readonly result: string;
 }
 
 // ---------------------------------------------------------------- 대화
