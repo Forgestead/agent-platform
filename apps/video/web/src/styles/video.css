@@ -358,3 +358,29 @@ dialog.confirm.docdlg[open] { display: flex; flex-direction: column; gap: 12px; 
 dialog.confirm { border: 1px solid var(--line2); border-radius: 14px; background: var(--surface); color: var(--text); padding: 18px 20px; width: min(420px, calc(100vw - 32px)); }
 dialog.confirm::backdrop { background: rgba(0,0,0,.5); }
 dialog.confirm .row { justify-content: flex-end; margin-top: 14px; }
+
+/* ---------- 앞 판 나란히(review/Compare.tsx) ---------- */
+.btn.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.prev { display: flex; flex-direction: column; gap: 8px; border-top: 1px dashed var(--line); padding-top: 8px; }
+.itm.srow > .prev { grid-column: 1 / -1; }
+.pf { display: grid; grid-template-columns: 72px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: start; font-size: 13px; line-height: 1.6; }
+.pf.one { grid-template-columns: 72px minmax(0, 1fr); }
+.pf .pn { font-size: 11.5px; color: var(--muted); font-weight: 600; padding-top: 2px; }
+.pf .ps { display: flex; flex-direction: column; gap: 2px; min-width: 0; border-radius: 8px; padding: 6px 8px; background: var(--bg2); }
+.pf .pl { font-size: 11px; color: var(--muted); }
+.pf .pv { white-space: pre-wrap; word-break: break-word; color: var(--text); }
+.pf del { text-decoration: line-through; background: color-mix(in srgb, var(--err) 16%, transparent); color: var(--text); border-radius: 3px; }
+.pf ins { text-decoration: underline; text-decoration-color: var(--ok); background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--text); border-radius: 3px; }
+.card.removed { display: flex; flex-direction: column; gap: 8px; }
+.itm.removed { border-style: dashed; border-color: color-mix(in srgb, var(--err) 45%, transparent); }
+@media (max-width: 720px) {
+  .pf { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------- 자료 미리보기(자료 카드 썸네일, 장면 프레임) ---------- */
+.thumb { display: block; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: var(--bg2); }
+.thumb img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.acard .thumb { height: 160px; }
+.sb .frame.has-img { flex-direction: column; padding: 8px; }
+.sb .frame .thumb { aspect-ratio: 16 / 9; width: 100%; }
+.sb .frame .fv { display: flex; gap: 8px; }

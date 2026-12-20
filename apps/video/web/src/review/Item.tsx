@@ -2,6 +2,7 @@ import type { ItemKey } from '@api/stage-data.ts';
 import { type ReactNode, useSyncExternalStore } from 'react';
 
 import { Comment } from '../ui/icons.tsx';
+import { PrevFields } from './Compare.tsx';
 import { drafts, useDrafts, useReview } from './review-context.tsx';
 
 const DIFF_LABELS = { added: '새로', changed: '바뀜', removed: '빠짐' } as const;
@@ -30,6 +31,7 @@ export function Item(props: {
         <CommentToggle itemKey={props.itemKey} />
       </div>
       {props.children}
+      {state === 'changed' && <PrevFields itemKey={props.itemKey} />}
       <CommentBox itemKey={props.itemKey} />
     </div>
   );

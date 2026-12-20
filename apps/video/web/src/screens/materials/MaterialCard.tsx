@@ -67,6 +67,11 @@ export function MaterialCard({ a }: { readonly a: AssetView }) {
           {st.label}
         </span>
       </div>
+      {t.cls === 'img' && (
+        <a className="thumb" href={fileUrl(a.projectId, a.path)} target="_blank" rel="noreferrer" title={`${a.file} 크게 보기`}>
+          <img src={fileUrl(a.projectId, a.path)} alt={a.analysis?.summary ?? a.file} loading="lazy" decoding="async" />
+        </a>
+      )}
       {a.analysis !== null && (
         <>
           <div className="sum">{a.analysis.summary}</div>

@@ -9,6 +9,8 @@ export const KEYS = {
   reviewPrefix: 'va-review:',
   /** 검토 중인 판의 전체 피드백 초안(sessionStorage, 뒤에 판 id). */
   reviewTextPrefix: 'va-review-text:',
+  /** 검토 막대의 「앞 판 나란히」를 켰는가(localStorage, `1` 이면 켬). */
+  compare: 'va-compare',
 } as const;
 
 /** 저장소 종류: 브라우저에 남는 것(local), 이 탭이 닫힐 때까지(session). */
