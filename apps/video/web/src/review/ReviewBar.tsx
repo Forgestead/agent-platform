@@ -103,10 +103,16 @@ export function ReviewBar(props: { readonly view: StageView; readonly version: V
           {view.versions.map((v) => (
             <option key={v.id} value={v.id}>
               {v.version}판 · {STATUS_VIEW[v.status].label}
+              {v.jobId === null ? ' · 직접 고침' : ''}
             </option>
           ))}
         </select>
         <span className={`badge ${st.cls}`}>{st.label}</span>
+        {version.jobId === null && (
+          <span className="badge gray" title="사람이 화면에서 직접 고친 판입니다(Claude 가 만들지 않았습니다)">
+            직접 고침
+          </span>
+        )}
         <span className="diffs">
           {d.fromVersion === null ? (
             <span className="badge gray">첫 판</span>

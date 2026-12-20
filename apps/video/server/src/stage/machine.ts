@@ -9,6 +9,8 @@ import { type AssetStatus, type JobKind, type OutputStatus, type ProjectStage, S
  * - 저장: 새 판 DRAFT, 그 단계의 앞 판 SUPERSEDED, 뒤 단계의 현재 판(DRAFT·APPROVED) STALE. 같은 작업의 두 번째 저장은 그 판을 고친다.
  * - 승인: 현재 판이 DRAFT 일 때만. 다음 단계 작업을 접수한다(장면 승인은 완료).
  * - 피드백: 현재 판(DRAFT·APPROVED·STALE)에 남기고 다시 하기를 접수한다.
+ * - 직접 고치기: 피드백을 받을 수 있는 현재 판을 사람이 고쳐 새 판(DRAFT, 작업 없음)으로 저장한다. 저장과 같이 앞 판은
+ *   SUPERSEDED, 뒤 단계의 현재 판은 STALE 이 된다.
  * - 실행(기획 시작, 다시 만들기): 기획은 자료 분석이 모두 끝나야, 뒤 단계는 앞 단계가 승인돼야. 현재 판이 없거나 STALE 일 때만.
  * - 단계 작업(PLAN·SCRIPT·SCENES·REVISE)이 줄에 있거나 도는 동안에는 승인·피드백·실행을 받지 않는다.
  * - 프로젝트 설정(분류, 목표 길이)도 그동안에는 바꾸지 못한다(`decideSettings`).
@@ -90,6 +92,11 @@ export function decideSave(s: Snapshot, stage: StageName, jobId: number): SaveDe
   if (mine !== undefined) {
     return { kind: 'update', id: mine.id };
   }
+  return insertDecision(s, stage);
+}
+
+/** 새 판을 넣을 때: 다음 판 번호, 내려놓을 같은 단계 판, 낡게 할 뒤 단계 판. */
+function insertDecision(s: Snapshot, stage: StageName): Extract<SaveDecision, { kind: 'insert' }> {
   const own = s.versions.filter((row) => row.stage === stage);
   const version = own.reduce((max, row) => Math.max(max, row.version), 0) + 1;
   const supersede = own.filter((row) => row.status !== 'SUPERSEDED').map((row) => row.id);
@@ -98,6 +105,15 @@ export function decideSave(s: Snapshot, stage: StageName, jobId: number): SaveDe
     .filter((row): row is VersionRow => row !== null && (row.status === 'DRAFT' || row.status === 'APPROVED'))
     .map((row) => row.id);
   return { kind: 'insert', version, supersede, stale };
+}
+
+/**
+ * 직접 고치기: 사람이 현재 판을 고쳐 새 판으로 저장한다. 피드백과 같은 조건(단계 작업이 없고, 현재 판이고, 앞 단계가
+ * 승인됨)에서만 받고, 넣는 것은 저장과 같다(작업이 없으니 같은 작업의 판 고치기는 없다).
+ */
+export function decideEdit(s: Snapshot, stage: StageName, versionId: number): Extract<SaveDecision, { kind: 'insert' }> {
+  decideFeedback(s, stage, versionId);
+  return insertDecision(s, stage);
 }
 
 export function decideApprove(s: Snapshot, stage: StageName, versionId: number): ApproveDecision {

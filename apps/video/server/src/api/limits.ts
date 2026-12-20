@@ -91,3 +91,9 @@ export function checkSpeechRate(
   }
   return { ok: true, rate };
 }
+
+/**
+ * 대본 구성 하나의 상한: `save_script` 도구의 입력 검사, 사람의 직접 고치기(`stage/script-edit.ts`), 화면 편집 칸이
+ * 함께 쓴다.
+ */
+export const SCRIPT_EDIT_LIMITS = { secondsMax: 3600, narrationMax: 6000, onScreenTextMax: 600 } as const;

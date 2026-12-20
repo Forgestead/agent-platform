@@ -426,3 +426,13 @@ dialog.prompter::backdrop { background: #000; }
 .prep .pvis { overflow-wrap: anywhere; }
 /* 단추가 여럿인 카드 머리: 좁으면 다음 줄로 꺾는다(대본의 프롬프터, 챕터 복사, 합계) */
 .card > h2.wraph { flex-wrap: wrap; row-gap: 6px; }
+
+/* 대본 직접 고치기 */
+.sedit { display: grid; gap: 12px; }
+.sedit .secard { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px 14px; margin: 0; display: grid; gap: 10px; min-width: 0; }
+.sedit .secard.changed { border-color: var(--accent); }
+.sedit .secard legend { padding: 0 6px; font-weight: 600; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.sedit .secs { gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+.sedit .secs .field { width: 120px; }
+.sedit .ov { color: var(--err); }
+.sedit .sebar { gap: 8px; flex-wrap: wrap; position: sticky; bottom: 0; background: var(--surface); padding: 10px 0; }

@@ -13,6 +13,8 @@ import type {
   UploadResult,
 } from '@api/types.ts';
 
+import type { EditPayload } from './script-edit.ts';
+
 /** 서버가 `{ ok: false, result }` 로 답한 실패. 글은 그대로 화면에 보인다. 인자 순서는 dev, research 와 같다. */
 export class ApiError extends Error {
   constructor(
@@ -121,6 +123,9 @@ export const api = {
     call<{ versionId: number; next: JobView | null }>('POST', `${stagePath(id, stage)}/versions/${versionId}/approve`),
   feedback: (id: number, stage: StageName, versionId: number, text: string, comments: readonly FeedbackComment[]) =>
     call<JobView>('POST', `${stagePath(id, stage)}/versions/${versionId}/feedback`, { text, comments }),
+  /** 대본 직접 고치기: 구성마다 내레이션, 화면 글, 초를 고친 새 판(검토 대기)을 만든다. */
+  editScript: (id: number, versionId: number, sections: readonly EditPayload[]) =>
+    call<{ versionId: number; version: number }>('POST', `${stagePath(id, 'SCRIPT')}/versions/${versionId}/edit`, { sections }),
   /** 내보내는 글을 그대로 읽는다(단계 문서를 앱 안에서 볼 때). */
   exportText: (id: number, stage: StageName, versionId: number, format: ExportFormat) => text(exportUrl(id, stage, versionId, format)),
   answer: (id: number, questionId: number, answer: string) =>

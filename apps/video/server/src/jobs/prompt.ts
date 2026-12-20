@@ -290,7 +290,15 @@ function reviseBlock(ctx: PromptContext, row: StageOutputRow): string[] {
       out.push('', '항목별:', ...fb.comments.map((c) => `- ${itemLabel(row.stage, row.data, c.item)}: ${c.text}`));
     }
   }
-  out.push('', `## 고칠 판(${label})`, '', stageMarkdown(row.stage, row.version, row.data, ctx.assetNames));
+  out.push('', `## 고칠 판(${label})`, '');
+  if (row.jobId === null) {
+    // 이어 쓰는 세션은 사람이 고치기 전의 판을 기억한다 — 아래 문서가 기준임을 알린다
+    out.push(
+      '이 판은 사람이 화면에서 직접 고친 판이다(이 대화에서 네가 저장한 판과 다를 수 있다). 아래 문서를 기준으로, 사람이 고친 글은 피드백이 바꾸라고 한 곳이 아니면 그대로 둔다.',
+      '',
+    );
+  }
+  out.push(stageMarkdown(row.stage, row.version, row.data, ctx.assetNames));
   return out;
 }
 
