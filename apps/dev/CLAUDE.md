@@ -13,6 +13,7 @@ cd server && bun install --frozen-lockfile && bun run typecheck && bun run test
 cd server && bun run test test/<파일>.test.ts
 cd web && bun install --frozen-lockfile && bun run typecheck && bun run test && bun run build
 cd server && bun run lint && cd ../web && bun run lint   # 포맷, 린트 검사. 고치기는 bun run format
+cd server && bun run product:check                       # 제품 틀 점검(core product-check, 옛 설정 키는 허용 목록)
 ```
 
 - 시험은 `bun run test`(`bun test --no-env-file`)로 돌린다. 맨 `bun test` 는 `.env` 를 먼저 읽는다.
