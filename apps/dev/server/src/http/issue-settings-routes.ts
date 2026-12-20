@@ -17,6 +17,7 @@ import {
   REVIEW_FIX_MAX,
   REVIEW_LEVELS,
   type ReviewLevelSetting,
+  SYNC_MAX,
 } from '../issue/automation.ts';
 import { parseRiskLines, RISK_PATHS_BUILTIN } from '../issue/merge-gate.ts';
 import { sameProject } from '../issue/project-settings.ts';
@@ -102,7 +103,7 @@ type LimitKey = keyof typeof LIMITS;
 const isLimitKey = (which: string): which is LimitKey => Object.hasOwn(LIMITS, which);
 
 const WHICH_LIST =
-  'design·review·pr·deleteBranch·ciTimeoutMin·ciFixMax·reviewLevel·reviewFixMax·autoMerge·mergeDailyCap·maxDiffLines·maxDiffFiles·riskPaths·mergeResume';
+  'design·review·pr·deleteBranch·ciTimeoutMin·ciFixMax·reviewLevel·reviewFixMax·syncMax·autoMerge·mergeDailyCap·maxDiffLines·maxDiffFiles·riskPaths·mergeResume';
 
 /**
  * 설정 탭의 프로젝트 설정 칸(대상 프로젝트 구획 `#s=projects&p=…`)과 「이슈 자동화」 구획 API.
@@ -163,6 +164,7 @@ export function issueSettingsRoutes(d: IssueSettingsDeps): (app: Hono) => void {
         deleteBranch: d.automation.deleteBranch(),
         reviewLevel: d.automation.reviewLevel(),
         reviewFixMax: d.automation.reviewFixMax(),
+        syncMax: d.automation.syncMax(),
         autoMerge: d.automation.autoMerge(),
         mergeDailyCap: d.automation.mergeDailyCap(),
         maxDiffLines: d.automation.maxDiffLines(),
@@ -234,6 +236,19 @@ export function issueSettingsRoutes(d: IssueSettingsDeps): (app: Hono) => void {
         return c.json({
           ok: true,
           result: `리뷰 수정 반복 상한 ${value}회${value === 0 ? '(리뷰가 지적하면 늘 사람에게)' : ''}`,
+        } satisfies ActionResult);
+      }
+      if (which === 'syncMax') {
+        const value = params.requiredInt('value');
+        if (!d.automation.setSyncMax(value)) {
+          return c.json({
+            ok: false,
+            result: `기준 브랜치 합치기 상한은 ${SYNC_MAX.min}~${SYNC_MAX.max}회입니다.`,
+          } satisfies ActionResult);
+        }
+        return c.json({
+          ok: true,
+          result: `기준 브랜치 합치기 상한 ${value}회${value === 0 ? '(뒤처짐·충돌은 늘 사람에게)' : ''}`,
         } satisfies ActionResult);
       }
 

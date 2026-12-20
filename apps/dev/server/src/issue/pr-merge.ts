@@ -1,3 +1,6 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { errorText } from '../ops/alerts.ts';
 import { ERROR, INFO, REMOTE } from './event-bus.ts';
 import { type MergeMethod, pickMethod } from './github-client.ts';
@@ -249,6 +252,21 @@ export class PrMerge {
         return;
       }
     }
+    if (auto) {
+      // 기준 브랜치 되감기(남는 위험 ⑫, 3.9.0): 관문은 리뷰가 고정한 merge-base 로 위험·크기를 봤다. 그 커밋이 지금 기준 브랜치에 없으면
+      // (강제 푸시로 되감김) GitHub 의 병합에 관문이 보지 않은 커밋이 들어가니 보내지 않는다. 확인하지 못해도 보내지 않는다
+      const rewound = await this.#baseRewound(cur, sha, base);
+      cur = sessions.find(id);
+      if (cur === null || cur.state !== MERGING) {
+        return;
+      }
+      if (rewound !== null) {
+        events.emit(id, INFO, `자동 병합 요청을 보내지 않음 — ${rewound}`);
+        clearAttempt(cur);
+        this.#c.wait.toMergeWait(cur, reasonGateHeld([rewound], req.local === true));
+        return;
+      }
+    }
     if (this.#c.abortRequested.delete(id)) {
       // 병합 방식을 읽는 사이 온 중단(I3): 병합 요청을 보내기 전이니 병합하지 않고 닫는다
       events.emit(id, INFO, '중단 요청 — 병합 요청을 보내기 전이라 병합하지 않습니다');
@@ -336,6 +354,22 @@ export class PrMerge {
    * 자동 병합 요청을 보내기 바로 앞에서 다시 보는 것(Q5-6): 모드가 on 이 아니게 됐다 · PR 뒤 자동화를 껐다(설정·세션) · 이 저장소를 멈췄다
    * (멈춘 목록이 깨졌으면 멈춘 것으로 본다). 그대로면 null, 아니면 무엇이 바뀌었는지 한 줄.
    */
+  /** 관문이 본 merge-base(이 head 의 리뷰 행 `base_sha`)가 지금 `origin/<기준>` 의 조상이 아니면 그 까닭, 맞으면 null. 확인하지 못해도 까닭. */
+  async #baseRewound(s: IssueSession, head: string, base: string): Promise<string | null> {
+    const { git, reviews } = this.#c.d;
+    const row = reviews.latestForHead(s.id, head);
+    const dir = git.sessionDir(s.projectPath, s.issueNumber);
+    if (row === null || base === '' || !existsSync(join(dir, '.git'))) {
+      return '기준 브랜치를 확인하지 못함';
+    }
+    try {
+      await git.fetchBase(dir, base);
+      return (await git.isAncestor(dir, row.baseSha, `origin/${base}`)) ? null : '기준 브랜치가 되감김';
+    } catch {
+      return '기준 브랜치를 확인하지 못함';
+    }
+  }
+
   #autoMergeWithdrawn(s: IssueSession): string | null {
     const { automation } = this.#c.d;
     if (automation.autoMerge() !== 'on') {

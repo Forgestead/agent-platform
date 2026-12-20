@@ -223,7 +223,7 @@ GitHub 이 늦게 병합을 끝냈다면 병합된 브랜치에 커밋을 올리
 회차마다 `pr_review` 에 한 행을 적는다.
 
 - `round`, `head_sha`, `base_sha`
-- `patch_id`: 기록만 한다. patch-id 로 리뷰를 재사용하는 것은 3.8.0 의 4b 몫이다.
+- `patch_id`: 범위 `<merge-base>...HEAD` 의 `git patch-id --stable`. 아래 「같은 변경의 리뷰 재사용」.
 - `engine`, `level`, `ran_ok`, `why`, `raw`
 - `findings`: JSON
 - `verdict`, `rebuttal`, `denials`
@@ -243,6 +243,19 @@ GitHub 이 늦게 병합을 끝냈다면 병합된 브랜치에 커밋을 올리
     git 의 `Unimplemented pathspec magic '_'` 로 끝나고, 다른 꼴로 다시 읽었다.
 - 도구 오류는 열 없이 `why` 의 「도구 오류 n건」에만 남는다.
 - 3.7.0 이 적은 행은 도구 오류도 센 값이다.
+
+### 같은 변경의 리뷰 재사용
+
+3.9.0 에서 더했다. 코드는 `PrReviewStore.reusePass` 다.
+
+- 리뷰 전 확인을 지난 뒤 patch-id 를 읽는다.
+- 이 세션의 다른 head 에 같은 patch-id 로 pass 한 행이 있으면 리뷰 세션을 띄우지 않는다.
+  - 앞 리뷰의 수준이 이번 수준보다 낮으면(low 로 통과, 지금 medium) 다시 리뷰한다.
+- 앞 행을 이 head 의 새 행으로 옮겨 적는다. 엔진, 수준, 거부 수, 지적은 그대로, 원문은 싣지 않는다.
+  - `why` 는 「같은 변경(patch-id) - N회차 리뷰 결과를 씀」으로 시작한다.
+- PR 코멘트를 달지 않고 관문(`afterReviewPass`)으로 간다.
+- 주로 기준 브랜치를 합친 병합 커밋이다. 충돌을 풀며 변경이 달라지면 patch-id 가 달라 다시 리뷰한다.
+- 남는 위험: 그 사이 리뷰 규칙이나 모델이 바뀌어도 앞 결과를 쓴다.
 
 ## PR 코멘트
 

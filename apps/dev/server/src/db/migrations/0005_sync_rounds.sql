@@ -1,0 +1,1 @@
+ALTER TABLE `issue_session` ADD `sync_rounds` integer DEFAULT 0 NOT NULL;

@@ -69,6 +69,39 @@ export class PrReviewStore {
     return this.#db.select().from(prReview).where(eq(prReview.sessionId, sessionId)).orderBy(desc(prReview.id)).limit(limit).all();
   }
 
+  /**
+   * 같은 변경의 리뷰 재사용(3.9.0): 이 세션의 다른 head 에 같은 patch-id 로 통과한 행이 있으면 그 결과를 이 head 의 새 행으로 옮겨 적고
+   * 앞 행을 돌려준다(없으면 null, 아무것도 쓰지 않는다). 엔진·수준·거부 수·지적은 앞 행 그대로, 원문은 싣지 않는다.
+   * 앞 리뷰가 이번 수준(`level`)보다 낮으면(low 로 통과했는데 지금은 medium) 쓰지 않는다.
+   */
+  reusePass(r: {
+    readonly sessionId: number;
+    readonly round: number;
+    readonly headSha: string;
+    readonly baseSha: string;
+    readonly patchId: string;
+    readonly level: string;
+  }): PrReviewRow | null {
+    const prior = this.listFor(r.sessionId).find(
+      (p) => p.verdict === 'pass' && p.patchId === r.patchId && p.headSha !== r.headSha && (p.level === r.level || p.level === 'medium'),
+    );
+    if (prior === undefined) {
+      return null;
+    }
+    this.insert({
+      ...r,
+      engine: ENGINES.includes(prior.engine) ? (prior.engine as ReviewEngine) : 'builtin',
+      level: prior.level,
+      ranOk: prior.ranOk,
+      why: `같은 변경(patch-id) — ${prior.round}회차 리뷰 결과를 씀${prior.why === null || prior.why === '' ? '' : ` · ${prior.why}`}`,
+      raw: null,
+      findings: findingsOf(prior),
+      verdict: 'pass',
+      denials: prior.denials,
+    });
+    return prior;
+  }
+
   /** 이 세션이 이 head 를 리뷰한 마지막 행(없으면 null) — 같은 head 를 다시 리뷰하지 않는 근거. */
   latestForHead(sessionId: number, headSha: string): PrReviewRow | null {
     return (

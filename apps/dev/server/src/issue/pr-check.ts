@@ -196,6 +196,21 @@ export class PrCheck {
         this.#c.host.startNextIfIdle();
         return;
       }
+      case 'sync': {
+        // 충돌: 칸이 있으면 바로 기준 브랜치 합치기로(PR_FIXING). 없으면 그대로 두고 다음 확인에서 다시 본다(바뀐 것만 쓴다)
+        const changed = s.ciState !== o.ciState;
+        s.ciState = o.ciState;
+        const detailChanged = o.detail !== null && this.#setDetail(s, o.detail);
+        if (!this.#c.host.canStartAgent()) {
+          if (detailChanged || changed) {
+            sessions.update(s);
+          }
+          return;
+        }
+        events.emit(id, INFO, '충돌 — 기준 브랜치를 합쳐 풉니다');
+        this.#c.sync.start(s, 'dirty');
+        return;
+      }
       case 'review': {
         // `fix` 와 같은 틀: 통과 상태로 CI_WAIT 에 머물고(바뀐 것이 있을 때만 쓴다) 칸이 나면 `#startNextIfIdle` 이 리뷰로 집는다
         const changed = s.ciState !== o.ciState;

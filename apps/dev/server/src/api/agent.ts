@@ -40,6 +40,8 @@ export interface IssueSessionView {
   readonly ciFixRounds: number;
   /** 자동 리뷰 지적 수정 회차(3.6.0) */
   readonly reviewFixRounds: number;
+  /** 봇이 기준 브랜치를 합친 회차(BEHIND 따라잡기·충돌 해결, 3.9.0) */
+  readonly syncRounds: number;
   readonly mergeManual: boolean;
   /** MERGE_WAIT 의 까닭 */
   readonly waitReason: string | null;

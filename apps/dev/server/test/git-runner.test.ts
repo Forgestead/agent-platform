@@ -770,6 +770,93 @@ describe('실제 git 으로', () => {
   );
 
   test(
+    '기준 브랜치 합치기(3.9.0): 충돌 없으면 병합 커밋 · patch-id 그대로 · 이미 들어 있으면 upToDate · 되감기는 isAncestor 로',
+    async () => {
+      const bare = origin();
+      const seed = join(tmp, 'seed');
+      const base = sh(seed, 'git', 'rev-parse', 'HEAD').trim();
+      const dir = await git.prepare('own/repo', bare, 'main', 12);
+      writeFileSync(join(dir, 'c.txt'), 'c\n');
+      const head = await git.commitAndPush(dir, 'fix/12', 'fix: c');
+      const before = await git.patchId(dir, base);
+
+      writeFileSync(join(seed, 'later.txt'), 'later\n');
+      sh(seed, 'git', 'add', '-A');
+      sh(seed, 'git', '-c', 'user.name=t', '-c', 'user.email=t@x', 'commit', '-qm', 'main 앞서감');
+      sh(seed, 'git', 'push', '-q', 'origin', 'HEAD:main');
+      const later = sh(seed, 'git', 'rev-parse', 'HEAD').trim();
+      await git.fetchBase(dir, 'main');
+      expect(await git.isAncestor(dir, base, 'origin/main')).toBe(true);
+
+      const r = await git.mergeBaseInto(dir, 'main', 'merge: main 을 합침 (#12)', true);
+      expect(r.kind).toBe('merged');
+      const sha = r.kind === 'merged' ? r.sha : '';
+      expect(sh(dir, 'git', 'rev-list', '--parents', '-n', '1', sha).trim().split(' ')).toEqual([sha, head, later]);
+      expect(sh(dir, 'git', 'log', '-1', '--format=%s%n%an', sha).trim()).toBe('merge: main 을 합침 (#12)\nbot');
+      const mb = await git.mergeBase(dir, 'origin/main');
+      expect(mb).toBe(later);
+      expect(await git.patchId(dir, mb)).toBe(before); // 기준을 합쳐도 PR 의 변경은 같다
+      await git.pushFollowUp(dir, 'fix/12', 'hard');
+      expect(sh(tmp, 'git', '--git-dir', bare, 'rev-parse', 'fix/12').trim()).toBe(sha);
+      expect(await git.mergeBaseInto(dir, 'main', 'x', true)).toEqual({ kind: 'upToDate' });
+
+      // 기준 브랜치를 강제로 되감으면 관문이 본 merge-base 가 조상이 아니다
+      sh(seed, 'git', 'push', '-q', '-f', 'origin', `${base}:refs/heads/main`);
+      await git.fetchBase(dir, 'main');
+      expect(await git.isAncestor(dir, later, 'origin/main')).toBe(false);
+      await expect(git.isAncestor(dir, 'main', 'origin/main')).rejects.toThrow('전체 SHA 가 아닙니다');
+      await expect(git.isAncestor(dir, later, '--all')).rejects.toThrow('ref 가 아닙니다');
+    },
+    REAL_GIT_MS,
+  );
+
+  test(
+    '기준 브랜치 합치기의 충돌: 표시를 남기거나 물리고, 풀면 병합 커밋 · 올리지 못하면 병합 커밋째 버림',
+    async () => {
+      const bare = origin();
+      const seed = join(tmp, 'seed');
+      const dir = await git.prepare('own/repo', bare, 'main', 12);
+      writeFileSync(join(dir, 'a.txt'), 'pr\n');
+      writeFileSync(join(dir, 'notes.md'), '제목\n=======\n');
+      const head = await git.commitAndPush(dir, 'fix/12', 'fix: a');
+      writeFileSync(join(seed, 'a.txt'), 'main\n');
+      sh(seed, 'git', 'add', '-A');
+      sh(seed, 'git', '-c', 'user.name=t', '-c', 'user.email=t@x', 'commit', '-qm', 'main 의 a');
+      sh(seed, 'git', 'push', '-q', 'origin', 'HEAD:main');
+      await git.fetchBase(dir, 'main');
+
+      // 물리기: 작업트리는 합치기 전 그대로
+      expect(await git.mergeBaseInto(dir, 'main', 'm', false)).toEqual({ kind: 'conflict', paths: ['a.txt'] });
+      expect(await git.mergeInProgress(dir)).toBe(false);
+      expect(await git.hasChanges(dir)).toBe(false);
+
+      // 남기기: 표시가 남은 합치기 상태
+      expect(await git.mergeBaseInto(dir, 'main', 'merge: main 을 합침 (#12)', true)).toEqual({ kind: 'conflict', paths: ['a.txt'] });
+      expect(await git.mergeInProgress(dir)).toBe(true);
+      expect(await git.conflictMarkers(dir, ['a.txt', 'notes.md', 'gone.txt', '../x'])).toEqual(['a.txt']);
+      writeFileSync(join(dir, 'a.txt'), 'pr + main\n');
+      expect(await git.conflictMarkers(dir, ['a.txt'])).toEqual([]);
+      const sha = await git.commitFollowUp(dir, 'merge: main 을 합침 (#12)');
+      expect(await git.mergeInProgress(dir)).toBe(false);
+      expect(sh(dir, 'git', 'rev-list', '--parents', '-n', '1', sha).trim().split(' ')).toHaveLength(3);
+
+      // 올릴 수 없으면 병합 커밋째 버린다 — 기준 브랜치의 변경이 안 올린 변경으로 남지 않는다
+      await expect(git.pushFollowUp(dir, 'main', 'hard')).rejects.toThrow('허용되지 않은 브랜치');
+      expect(await git.headSha(dir)).toBe(head);
+      expect(await git.hasChanges(dir)).toBe(false);
+
+      // abortMerge: 합치기 중이 아니면 아무 일도 없다, 중이면 물린다
+      await git.abortMerge(dir);
+      await git.mergeBaseInto(dir, 'main', 'm', true);
+      await git.abortMerge(dir);
+      expect(await git.mergeInProgress(dir)).toBe(false);
+      expect(await git.headSha(dir)).toBe(head);
+      await expect(git.mergeBaseInto(dir, 'a/../b', 'm', true)).rejects.toThrow();
+    },
+    REAL_GIT_MS,
+  );
+
+  test(
     'patch-id 는 같은 변경이면 커밋이 달라도 같다',
     async () => {
       const bare = origin();

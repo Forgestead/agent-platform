@@ -308,14 +308,14 @@ export interface StepModel {
 
 /**
  * 「▶ <작업> 시작 (model/effort, …)」 의 작업 이름으로 단계를 정한다(분석·선분석·재설계 → 분석, 수정 → 코드 수정, 리뷰 → 검증,
- * PR 리뷰(「PR 리뷰 n회차」) → 리뷰, PR 수정(CI 수정·리뷰 지적 반영·PR 피드백·PR 검사) → CI).
+ * PR 리뷰(「PR 리뷰 n회차」) → 리뷰, PR 수정(CI 수정·리뷰 지적 반영·PR 피드백·PR 검사·충돌 해결) → CI).
  * PR 단계의 이름은 앞머리로만 본다(뒤의 회차·덧붙임 글자가 달라져도 같은 칸) — 「리뷰」·「수정」 낱말 규칙보다 먼저.
  */
 export function stepOfLabel(label: string): string | null {
   if (/^PR 리뷰/.test(label)) {
     return 'PR_REVIEWING'; // 「리뷰」 글자에 끌려 검증 칸(독립 리뷰어)으로 가지 않게
   }
-  if (/^(CI 수정|리뷰 지적|PR 피드백|PR 검사)/.test(label)) {
+  if (/^(CI 수정|리뷰 지적|PR 피드백|PR 검사|충돌 해결)/.test(label)) {
     return 'CI_WAIT'; // PR 수정(S11 의 이름) — 「수정」·「리뷰」 글자에 끌려 코드 수정·검증 칸으로 가지 않게 맨 앞에서
   }
   if (/^설계 수정/.test(label)) {
@@ -759,7 +759,13 @@ export function prView(s: IssueSessionView, now: number): PrView | null {
     url: httpUrl(s.prUrl),
     title: `PR #${s.prNumber ?? '?'} · ${s.branchName ?? '?'} → ${s.baseBranch ?? s.defaultBranch ?? '?'}`,
     head: sha7(s.headSha),
-    ci: s.prAutomation && s.ciFixRounds > 0 ? `${ci} · CI 수정 ${s.ciFixRounds}회` : ci,
+    ci: [
+      ci,
+      s.prAutomation && s.ciFixRounds > 0 ? `CI 수정 ${s.ciFixRounds}회` : null,
+      s.prAutomation && (s.syncRounds ?? 0) > 0 ? `기준 브랜치 합치기 ${s.syncRounds}회` : null,
+    ]
+      .filter((x) => x !== null)
+      .join(' · '),
     ciCls,
     since: s.prAutomation && s.ciSince ? `${fmt(s.ciSince)} (${ago(s.ciSince, now)})` : null,
     presence: d?.presence

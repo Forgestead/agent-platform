@@ -492,7 +492,9 @@ describe('PR 뒤 답변·까닭', () => {
     expect(t).not.toContain('GitHub 규칙');
     const blocked = mergeWaitText({ ...base, mergeState: 'BLOCKED' });
     expect(blocked).toContain('GitHub 규칙이 병합을 막고 있습니다(승인 필요 등) — GitHub 에서 직접 병합하세요');
-    expect(mergeWaitText({ ...base, mergeState: 'DIRTY', reason: REASON_DIRTY })).toContain('봇이 기준 브랜치를 합쳐 주지 않습니다');
+    expect(mergeWaitText({ ...base, mergeState: 'DIRTY', reason: REASON_DIRTY })).toContain(
+      '봇의 기준 브랜치 합치기를 다 썼거나 꺼져 있습니다',
+    );
     const bare = mergeWaitText({ ...base, title: null, prUrl: null, headSha: null, base: null, mergeState: null });
     expect(bare.split('\n')).toHaveLength(2); // 첫 줄 + 답변
     // CI 줄(I2): 보여 주는 head 의 체크만 센다

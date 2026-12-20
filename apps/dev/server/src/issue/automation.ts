@@ -26,6 +26,7 @@ export const KEY_CI_FIX_MAX = 'issue_ci_fix_max';
 export const KEY_DELETE_BRANCH = 'issue_delete_branch';
 export const KEY_REVIEW_LEVEL = 'issue_review_level';
 export const KEY_REVIEW_FIX_MAX = 'issue_review_fix_max';
+export const KEY_SYNC_MAX = 'issue_sync_max';
 export const KEY_AUTO_MERGE = 'issue_auto_merge';
 export const KEY_MERGE_DAILY_CAP = 'issue_merge_daily_cap';
 export const KEY_MAX_DIFF_LINES = 'issue_max_diff_lines';
@@ -41,6 +42,8 @@ export const CI_TIMEOUT_MIN = { def: 60, min: 5, max: 1440 } as const;
 export const CI_FIX_MAX = { def: 2, min: 0, max: 10 } as const;
 /** 리뷰 지적 수정 반복 상한(회): 0 이면 리뷰 지적은 늘 사람에게 간다. */
 export const REVIEW_FIX_MAX = { def: 2, min: 0, max: 5 } as const;
+/** 기준 브랜치 합치기 상한(회 — BEHIND 따라잡기·충돌 해결, 3.9.0): 0 이면 늘 사람에게 간다. */
+export const SYNC_MAX = { def: 2, min: 0, max: 5 } as const;
 /** 하루 자동 병합 상한(건): 0 이면 자동 병합 없음. */
 export const MERGE_DAILY_CAP = { def: 10, min: 0, max: 100 } as const;
 /** 자동 병합할 변경의 줄 수 상한(더한 줄 + 지운 줄). */
@@ -188,6 +191,10 @@ export interface IssueAutomation {
   reviewFixMax(): number;
   /** 범위 밖·정수가 아니면 저장하지 않고 false. */
   setReviewFixMax(n: number): boolean;
+  /** 기준 브랜치 합치기 상한(회, 0~5, 기본 2 — BEHIND 따라잡기·충돌 해결을 함께 센다, 3.9.0). */
+  syncMax(): number;
+  /** 범위 밖·정수가 아니면 저장하지 않고 false. */
+  setSyncMax(n: number): boolean;
   // ---- 자동 병합 관문(3.7.0). 쓰기는 화면에서만(라우트가 `fromPage` 를 본다). 관문을 약하게 만드는 쓰기 뒤에는 부르는 쪽이
   // `touchPolicy` 와 알림을 한다(`mergePolicyLog`) — 쓰기 메서드는 스스로 부르지 않는다
   /** 자동 병합 모드(off·observe·on, 기본 observe — 모르는 글은 기본값). */
@@ -308,6 +315,8 @@ export function issueAutomation(settings: Pick<Settings, 'get' | 'set'>): IssueA
     },
     reviewFixMax: () => num(KEY_REVIEW_FIX_MAX, REVIEW_FIX_MAX),
     setReviewFixMax: (n) => setNum(KEY_REVIEW_FIX_MAX, REVIEW_FIX_MAX, n),
+    syncMax: () => num(KEY_SYNC_MAX, SYNC_MAX),
+    setSyncMax: (n) => setNum(KEY_SYNC_MAX, SYNC_MAX, n),
     autoMerge: () => parseAutoMergeMode(raw(KEY_AUTO_MERGE)) ?? AUTO_MERGE_DEFAULT,
     setAutoMerge: (v) => {
       const mode = parseAutoMergeMode(v);

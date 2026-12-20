@@ -399,7 +399,16 @@ export interface GateFacts {
   readonly targetProject: boolean;
   readonly issue: { readonly open: boolean } | GateReadError;
   /** 이 head 의 마지막 리뷰 행(없으면 null) */
-  readonly review: { readonly verdict: string; readonly engine: string; readonly level: string; readonly denials: number } | null;
+  readonly review: {
+    readonly verdict: string;
+    readonly engine: string;
+    readonly level: string;
+    readonly denials: number;
+    /** 그 리뷰가 본 범위의 patch-id(3.9.0, 없으면 null — 옛 행·읽지 못함) */
+    readonly patchId?: string | null;
+  } | null;
+  /** 지금 범위(`<merge-base>...HEAD`)의 patch-id(3.9.0). 리뷰 행에 patch-id 가 있으면 같아야 한다. 빠지면(옛 호출) 보지 않는다 */
+  readonly patchId?: string | null | GateReadError;
   /** 리뷰 전 확인이 구한 범위 파일(이름 바꾸기를 찾지 않은 목록) */
   readonly rangeFiles: readonly string[];
   readonly shape: RangeShape | GateReadError;
@@ -493,6 +502,13 @@ function sameItem(f: GateFacts): MergeGateItemView {
   }
   if (f.review === null || f.review.verdict !== 'pass') {
     fails.push('이 커밋의 리뷰 통과 기록 없음');
+  } else if (f.review.patchId != null && f.patchId !== undefined) {
+    // 리뷰가 본 변경과 지금 범위가 같은가(patch-id — 기준 브랜치를 합친 뒤 앞 리뷰를 쓴 커밋도 여기서 다시 본다). 읽지 못하면 걸림
+    if (f.patchId === null || typeof f.patchId !== 'string') {
+      fails.push('patch-id 를 읽지 못함');
+    } else if (f.patchId !== f.review.patchId) {
+      fails.push('리뷰한 변경과 다름(patch-id)');
+    }
   }
   const st = f.status;
   if (st.merged || st.state !== 'OPEN') {

@@ -10,7 +10,7 @@ import { IssueAgentService } from '../../src/issue/agent-service.ts';
 import { type IssueAutomation, issueAutomation, KEY_AUTO_MERGE } from '../../src/issue/automation.ts';
 import type { PullStatus, RollupCheck } from '../../src/issue/ci.ts';
 import { IssueEventBus, type IssueEventView } from '../../src/issue/event-bus.ts';
-import type { CheckTree, SyncResult } from '../../src/issue/git-runner.ts';
+import type { CheckTree, MergeIntoResult, SyncResult } from '../../src/issue/git-runner.ts';
 import {
   GitHubError,
   type Issue,
@@ -501,6 +501,7 @@ export class FakeGit {
   /** 뒤따르는 커밋(C7): SHA 를 정하고 작업트리 HEAD 를 옮긴다 — 가짜 GitHub 에는 푸시할 때 알린다. */
   async commitFollowUp(_dir: string, message: string): Promise<string> {
     await this.#enter('commitFollowUp', '');
+    this.merging = false;
     const sha = fakeSha(++this.#pushes);
     this.#unpushed = { sha, message, lastSha: this.lastSha, work: this.work, changed: [...this.changed], stat: this.stat };
     this.lastSha = sha;
@@ -510,7 +511,7 @@ export class FakeGit {
     return sha;
   }
 
-  async pushFollowUp(_dir: string, branch: string): Promise<void> {
+  async pushFollowUp(_dir: string, branch: string, _undo: 'mixed' | 'hard' = 'mixed'): Promise<void> {
     const unpushed = this.#unpushed;
     this.#unpushed = null;
     try {
@@ -599,6 +600,51 @@ export class FakeGit {
       modeChanged: false,
     }));
     return { files, bytes: this.rangeLines * 40 };
+  }
+
+  // ---- 기준 브랜치 합치기(3.9.0)
+  /** `mergeBaseInto` 의 결과 꼴. merged 면 병합 커밋을 안 올린 뒤따르는 커밋으로 만든다(푸시는 `pushFollowUp`). */
+  mergeOutcome: 'upToDate' | 'merged' | 'conflict' = 'merged';
+  conflictPaths: string[] = ['A.java'];
+  /** 수정 세션 뒤에도 충돌 표시가 남은 파일. */
+  markersLeft: string[] = [];
+  /** 합치기 중(충돌을 남긴 채)인가. */
+  merging = false;
+  /** `isAncestor` 의 답 — 거짓이면 기준 브랜치가 되감긴 것으로 본다. */
+  ancestor = true;
+
+  async mergeBaseInto(_dir: string, base: string, message: string, keepConflicts: boolean): Promise<MergeIntoResult> {
+    await this.#enter('mergeBaseInto', `${base}${keepConflicts ? ' keep' : ''}`);
+    if (this.mergeOutcome === 'upToDate') {
+      return { kind: 'upToDate' };
+    }
+    if (this.mergeOutcome === 'conflict') {
+      this.merging = keepConflicts;
+      return { kind: 'conflict', paths: [...this.conflictPaths] };
+    }
+    const sha = fakeSha(++this.#pushes);
+    this.#unpushed = { sha, message, lastSha: this.lastSha, work: this.work, changed: [...this.changed], stat: this.stat };
+    this.lastSha = sha;
+    return { kind: 'merged', sha };
+  }
+
+  async mergeInProgress(_dir: string): Promise<boolean> {
+    return this.merging;
+  }
+
+  async abortMerge(_dir: string): Promise<void> {
+    await this.#enter('abortMerge', '');
+    this.merging = false;
+  }
+
+  async conflictMarkers(_dir: string, paths: readonly string[]): Promise<string[]> {
+    await this.#enter('conflictMarkers', paths.join(','));
+    return this.markersLeft.filter((p) => paths.includes(p));
+  }
+
+  async isAncestor(_dir: string, sha: string, ref: string): Promise<boolean> {
+    await this.#enter('isAncestor', `${sha.slice(0, 7)} ${ref}`);
+    return this.ancestor;
   }
 
   async patchId(_dir: string, base: string): Promise<string | null> {

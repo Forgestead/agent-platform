@@ -499,7 +499,37 @@ export function rebuttalOf(text: string | null | undefined): string | null {
 export const REASON_REVIEW_OFF = 'CI 통과 — 리뷰 꺼짐, 사람 확인';
 export const REASON_NO_CHECKS = '기계로 확인할 수 없음(CI 도 검사 명령도 없음)';
 export const REASON_NO_RUN = 'CI 가 돌지 않음(10분 안에 체크가 생기지 않음)';
-export const REASON_DIRTY = '충돌 — 기준 브랜치와 겹칩니다. GitHub 에서 풀어 주세요(봇의 충돌 해결은 다음 판)';
+export const REASON_DIRTY = '충돌 — 기준 브랜치와 겹칩니다. GitHub 에서 풀어 주세요';
+
+// ---- 기준 브랜치 합치기(3.9.0 — BEHIND 따라잡기·충돌 해결)
+
+/** 합치기 상한을 다 썼다(0 이면 꺼짐). `behind` 면 뒤처짐, 아니면 충돌. */
+export function reasonSyncMax(max: number, behind: boolean): string {
+  const what = behind ? '기준 브랜치보다 뒤처짐' : '충돌 — 기준 브랜치와 겹칩니다';
+  return max === 0
+    ? `${what}(봇의 기준 브랜치 합치기 꺼짐) — GitHub 에서 풀어 주세요`
+    : `${what}(기준 브랜치 합치기 ${max}회를 다 씀) — GitHub 에서 풀어 주세요`;
+}
+
+/** 수정 세션이 충돌을 풀었는데 표시가 남았다 — 합치기 상태와 변경을 작업트리에 둔다. */
+export function reasonConflictLeft(paths: readonly string[]): string {
+  return `충돌 표시가 남음(${listUpTo5(paths)}) — 변경은 작업트리에 남김, 사람 확인`;
+}
+
+/** 수정 세션이 충돌을 풀지 않고 까닭을 적었다. */
+export function reasonConflictRebuttal(why: string): string {
+  return `충돌을 풀지 못함: ${abbreviate(why.replace(/\s+/g, ' ').trim(), 200)} — 사람 확인`;
+}
+
+/** 병합 커밋을 올리지 못했다 — 병합 커밋은 버린다(풀면 기준 브랜치의 변경이 안 올린 변경으로 남는다). */
+export function reasonSyncPushFailed(message: string): string {
+  return `푸시 실패: ${abbreviate(message, 200)} — 기준 브랜치를 합친 커밋은 버림`;
+}
+
+/** 기준 브랜치를 합치는 git 이 충돌이 아닌 까닭으로 멈췄다. */
+export function reasonMergeBaseFailed(message: string): string {
+  return `기준 브랜치를 합치지 못함: ${abbreviate(message, 200)} — 사람 확인`;
+}
 export const REASON_AUTOMATION_OFF = 'PR 뒤 자동화 꺼짐';
 export const REASON_LOCAL_REVIEW_OFF = '검사 명령 통과(CI 없음) — 리뷰 꺼짐, 사람 확인';
 /** CI 와 리뷰가 모두 통과했는데 자동 병합 모드가 꺼져 있다(설정 → 이슈 자동화) — 병합은 사람이 한다. */
@@ -851,7 +881,7 @@ export function ciLine(detail: Pick<CiDetail, 'headSha' | 'checks' | 'local'> | 
 
 /**
  * 병합 대기 알림. 첫 줄 `병합 대기 <ref>: <까닭>`(알림함 수준 wait — `issueLevel` 이 맨 앞에서 가른다).
- * 보호 규칙이 막으면(BLOCKED) GitHub 에서 직접 병합하라고, 충돌(DIRTY)이면 봇이 기준 브랜치를 합쳐 주지 않는다고 적는다(정한 것 (d)·(bi)).
+ * 보호 규칙이 막으면(BLOCKED) GitHub 에서 직접 병합하라고, 충돌(DIRTY)이 남았으면 봇의 합치기를 다 썼다고 적는다(정한 것 (d)·(bi)).
  */
 export function mergeWaitText(i: MergeWaitInfo): string {
   const lines = [`병합 대기 ${i.ref}: ${i.reason}`];
@@ -873,7 +903,9 @@ export function mergeWaitText(i: MergeWaitInfo): string {
   if (i.mergeState === 'BLOCKED') {
     lines.push('GitHub 규칙이 병합을 막고 있습니다(승인 필요 등) — GitHub 에서 직접 병합하세요. 병합되면 확인이 알아채고 정리합니다.');
   } else if (i.mergeState === 'DIRTY') {
-    lines.push('「피드백」으로 수정을 시킬 수는 있지만 봇이 기준 브랜치를 합쳐 주지 않습니다 — 충돌은 GitHub 에서 풀어 주세요.');
+    lines.push(
+      '봇의 기준 브랜치 합치기를 다 썼거나 꺼져 있습니다 — 충돌은 GitHub 에서 풀어 주세요(「피드백」으로 수정을 시킬 수는 있습니다).',
+    );
   }
   // 세 답 모두 대상을 붙여 안내한다: 다른 대기가 함께 있으면 대상 없는 답은 받지 않는다(엉뚱한 세션이 중단·수정되지 않게)
   lines.push(

@@ -63,8 +63,14 @@ export function AutomationCard({ reload }: { readonly reload: number }) {
   const [timeout, setTimeoutText] = useState('');
   const [fixMax, setFixMax] = useState('');
   const [reviewMax, setReviewMax] = useState('');
+  const [syncMax, setSyncMax] = useState('');
   /** 입력칸에 마지막으로 채운 서버 값 — 사람이 고치지 않은 칸만 새 값으로 바꾼다 */
-  const filled = useRef<{ readonly timeout: string; readonly fixMax: string; readonly reviewMax: string } | null>(null);
+  const filled = useRef<{
+    readonly timeout: string;
+    readonly fixMax: string;
+    readonly reviewMax: string;
+    readonly syncMax: string;
+  } | null>(null);
   const seq = useRef(0);
   // 마지막 요청의 응답만 반영한다 — 다시 보일 때의 조회와 바꾼 뒤의 조회가 겹쳐도 늦게 온 옛 응답이 방금 바꾼 상태를 덮지 않게
   // 숫자 칸은 고치지 않았을 때만 서버 값으로 채운다(켜고 끈 뒤·다시 보일 때의 조회가 쓰던 숫자를 지우지 않게). `force` 는 숫자 저장 뒤.
@@ -78,12 +84,18 @@ export function AutomationCard({ reload }: { readonly reload: number }) {
     }
     if (my === seq.current) {
       const prev = filled.current;
-      const next = { timeout: String(v.ciTimeoutMin), fixMax: String(v.ciFixMax), reviewMax: String(v.reviewFixMax) };
+      const next = {
+        timeout: String(v.ciTimeoutMin),
+        fixMax: String(v.ciFixMax),
+        reviewMax: String(v.reviewFixMax),
+        syncMax: String(v.syncMax),
+      };
       filled.current = next;
       setInfo(v);
       setTimeoutText((t) => (force || prev === null || t === prev.timeout ? next.timeout : t));
       setFixMax((t) => (force || prev === null || t === prev.fixMax ? next.fixMax : t));
       setReviewMax((t) => (force || prev === null || t === prev.reviewMax ? next.reviewMax : t));
+      setSyncMax((t) => (force || prev === null || t === prev.syncMax ? next.syncMax : t));
     }
   }, []);
   useEffect(() => {
@@ -126,7 +138,7 @@ export function AutomationCard({ reload }: { readonly reload: number }) {
     void load();
   };
 
-  /** 숫자 셋을 저장한다. 바뀐 것만 보낸다. 범위 밖이면 보내지 않고 알린다. */
+  /** 숫자 넷을 저장한다. 바뀐 것만 보낸다. 범위 밖이면 보내지 않고 알린다. */
   const saveNumbers = async () => {
     if (busy || info === null) {
       return;
@@ -134,13 +146,16 @@ export function AutomationCard({ reload }: { readonly reload: number }) {
     const t = rangeValue(timeout, 5, 1440);
     const f = rangeValue(fixMax, 0, 10);
     const rv = rangeValue(reviewMax, 0, 5);
-    if (t === null || f === null || rv === null) {
+    const sm = rangeValue(syncMax, 0, 5);
+    if (t === null || f === null || rv === null || sm === null) {
       toast(
         t === null
           ? 'CI 대기 상한은 5~1440분입니다.'
           : f === null
             ? 'CI 수정 반복 상한은 0~10회입니다.'
-            : '리뷰 수정 반복 상한은 0~5회입니다.',
+            : rv === null
+              ? '리뷰 수정 반복 상한은 0~5회입니다.'
+              : '기준 브랜치 합치기 상한은 0~5회입니다.',
         'err',
       );
       return;
@@ -153,6 +168,7 @@ export function AutomationCard({ reload }: { readonly reload: number }) {
         ['ciTimeoutMin', t, info.ciTimeoutMin],
         ['ciFixMax', f, info.ciFixMax],
         ['reviewFixMax', rv, info.reviewFixMax],
+        ['syncMax', sm, info.syncMax],
       ] as const) {
         if (value !== old) {
           sent += 1;
@@ -313,6 +329,21 @@ export function AutomationCard({ reload }: { readonly reload: number }) {
           onKeyDown={onNumKey}
         />
         <span className="hint">회(0~5) · 0 이면 리뷰 지적이 있을 때 늘 사람에게</span>
+        <label htmlFor="autoSyncMax">기준 브랜치 합치기 상한</label>
+        <input
+          id="autoSyncMax"
+          className="in"
+          inputMode="numeric"
+          autoComplete="off"
+          value={syncMax}
+          disabled={info === null || busy}
+          onChange={(e) => setSyncMax(e.target.value)}
+          onKeyDown={onNumKey}
+        />
+        <span className="hint">
+          회(0~5) · 충돌이나 뒤처짐(자동 병합 직전)이면 봇이 기준 브랜치를 합쳐 올립니다 — 충돌은 같은 수정 세션이 풉니다. 0 이면 늘
+          사람에게
+        </span>
       </div>
       <div className="row" style={{ justifyContent: 'flex-end' }}>
         <button type="button" className="btn" id="autoNumSave" disabled={info === null || busy} onClick={() => void saveNumbers()}>

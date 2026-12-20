@@ -94,6 +94,7 @@ function session(over: Partial<IssueSessionView> = {}): IssueSessionView {
     ciDetail: null,
     ciFixRounds: 0,
     reviewFixRounds: 0,
+    syncRounds: 0,
     mergeManual: false,
     waitReason: null,
     mergedAt: null,
@@ -924,6 +925,7 @@ describe('PR 뒤 자동화(3.5.0)', () => {
   test('활동 줄의 단계: PR 수정은 CI 칸(코드 수정·검증으로 가지 않는다), 아바타도 CI 칸', () => {
     expect(stepOfLabel('CI 수정 1회차')).toBe('CI_WAIT');
     expect(stepOfLabel('PR 피드백 반영')).toBe('CI_WAIT');
+    expect(stepOfLabel('충돌 해결 1회차')).toBe('CI_WAIT');
     expect(stepOfLabel('PR 검사 반영')).toBe('CI_WAIT');
     expect(stepOfLabel('코드 수정')).toBe('FIXING');
     expect(stepOfLabel('검증 반영 수정 1')).toBe('FIXING');
