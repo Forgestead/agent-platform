@@ -21,6 +21,24 @@ export function isCompiled(dir: string = import.meta.dir): boolean {
 /** 소스 실행에서 볼 파일: 코드와 코드가 글로 불러오는 파일(`with { type: 'text' }` — 마이그레이션 SQL·설정 틀). */
 export const SOURCE_EXTENSIONS: readonly string[] = ['.ts', '.sql', '.template', '.json'];
 
+/** {@link thisProgram} 이 소스 실행에서 볼 폴더: 폴더 하나, 폴더 목록, 또는 볼 때마다 부르는 함수. */
+export type SourceDirs = string | readonly string[] | (() => readonly string[]);
+
+/** 볼 때마다 폴더 목록을 돌려주는 함수로 바꾼다. 함수가 던지면 빈 목록이다. */
+function sourceDirsOf(sourceDir: SourceDirs): () => readonly string[] {
+  if (typeof sourceDir === 'function') {
+    return () => {
+      try {
+        return sourceDir();
+      } catch {
+        return [];
+      }
+    };
+  }
+  const fixed = typeof sourceDir === 'string' ? [sourceDir] : [...sourceDir];
+  return () => fixed;
+}
+
 /**
  * 이 프로세스. 플랫폼 관리 창의 「재시작 적용」이 쓴다(Java 는 `build/libs/dev-agent.jar` 가 JVM 시작보다 나중인지 봤다).
  * - 실행 파일로 돌면 그 파일이 띄울 때와 같은지(파일 번호·크기·고친 시각) 본다 — 시각만 보면 `mv`·`cp -p` 로 바꿔 넣은
@@ -31,8 +49,10 @@ export const SOURCE_EXTENSIONS: readonly string[] = ['.ts', '.sql', '.template',
  * 볼 수 없다). 예: `server/src/maintain/service.ts` 에서 부르면 `thisProgram(resolve(import.meta.dir, '..'))`.
  * 폴더를 여럿 주면 그중 가장 늦게 고친 시각을 본다. 소스로 돌 때 core 도 소스(`node_modules` 안의 `src`)로 읽으므로
  * core 판만 바뀐 것도 잡으려면 제품의 `src` 와 core 의 `src`(`coreSourceDir()`)를 함께 넘긴다. 못 읽는 폴더는 건너뛴다.
+ * 폴더 목록 대신 함수를 주면 볼 때마다 불러 그때의 폴더를 본다(늦은 풀기: `bun link` 를 되돌려 core 자리가 바뀌어도 따라간다).
+ * 함수가 던지면 그 차례는 읽은 폴더가 없는 것으로 본다(`builtAt` 은 null, `changed` 는 false).
  */
-export function thisProgram(sourceDir: string | readonly string[]): RunningProgram {
+export function thisProgram(sourceDir: SourceDirs): RunningProgram {
   const startedAt = Math.round(performance.timeOrigin);
   if (isCompiled()) {
     const first = fileId(process.execPath);
@@ -45,8 +65,8 @@ export function thisProgram(sourceDir: string | readonly string[]): RunningProgr
       },
     };
   }
-  const dirs = typeof sourceDir === 'string' ? [sourceDir] : [...sourceDir];
-  const built = (): number | null => newestOf(dirs);
+  const dirs = sourceDirsOf(sourceDir);
+  const built = (): number | null => newestOf(dirs());
   return {
     startedAt,
     builtAt: built,
