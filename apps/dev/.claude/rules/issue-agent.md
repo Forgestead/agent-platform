@@ -618,7 +618,7 @@ PR 종류는 PR 뒤 자동화에 따라 다르다.
 화면의 병합 대기 피드백도 `/api/issues-reply` 로 보낸다.
 
 - 화면은 답의 「전달했습니다」로 성공을 판단한다.
-  - 코드: `web/src/screens/agent/view.ts` 의 `replyDelivered`
+  - 코드: `web/src/screens/agent/view-steps.ts` 의 `replyDelivered`
 - `replyDelivered` 는 에이전트 화면과 홈 카드가 함께 쓴다.
 - 「전달했습니다」가 없으면 오류 토스트를 띄우고 입력을 남긴다.
 - 이 문구를 바꾸면 화면도 함께 바꾼다.
