@@ -550,6 +550,14 @@ describe('PR 리뷰의 글(3.6.0)', () => {
       'src/__snapshots__/a.tsx.snap',
       'ui/Button.snap',
       'src/__fixtures__/a.json',
+      // 3.9.1: 이름만으로 시험 파일인 것(루트 test.js 를 low 리뷰가 건너뛰고 관문이 통과시켰다, 실측)
+      'test.js',
+      'Tests.py',
+      'src/test.js',
+      'src/spec.ts',
+      'specs.rb',
+      'test_stats.py',
+      'pkg/test_a.go',
     ]) {
       expect([p, isTestPath(p)]).toEqual([p, true]);
     }
@@ -558,9 +566,12 @@ describe('PR 리뷰의 글(3.6.0)', () => {
       'src/testing.js',
       'latest/a.js',
       'contest/a.js',
-      'src/test.js',
-      'src/spec.ts',
       'docs/test',
+      'testing.ts',
+      'test_',
+      'contest.js',
+      'tests',
+      'test.',
       'src/attest.go',
       'fixtures',
       '',

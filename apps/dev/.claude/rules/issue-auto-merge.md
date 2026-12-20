@@ -775,3 +775,7 @@ C7(가)는 `.claude/rules/issue-pr-automation.md` 의 PR_FIXING/head 비교에 �
 - `/code-review` low 가 실제로 빼는 목록을 몰라 넓게 잡았다.
   - `__mocks__`, `__snapshots__`, `*.snap` 까지 든다.
 - 그래도 low 가 빼는 파일이 목록 밖이면 관문은 low 가 그 파일을 읽었다고 본다.
+- 2026-12-20 실측에서 실제로 일어났다. low 리뷰가 루트 `test.js` 를 시험 파일로 보고 건너뛰었는데,
+  `isTestPath` 는 그 이름을 몰라 관문이 「리뷰 통과」로 지나갔다.
+  - 3.9.1 부터 이름만으로도 잡는다: `test.*`, `tests.*`, `spec.*`, `specs.*`, `test_*.*`.
+  - 넓게 잡아도 더 넓게 보는 수준(medium)으로 돌 뿐이라 안전한 쪽이다.
