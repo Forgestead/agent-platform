@@ -73,6 +73,29 @@ PR_REVIEWING, PR_FIXING, MERGING 은 칸을 쥔다.
 
 `github-client.ts`, `git-runner.ts`, `prompts.ts` 도 협력 객체다.
 
+### PR 단계 부품
+
+PR 단계(CI_WAIT 부터 병합까지)는 서비스에서 떼어 부품 파일에 둔다(3.9.0).
+서비스가 `pr-context.ts` 의 `PrContext` 를 하나 만들고, 부품은 이것을 거쳐 서로를 부른다.
+
+| 파일                | 부품           | 맡은 일                                             |
+|---------------------|----------------|-----------------------------------------------------|
+| `pr-context.ts`     | `PrContext`    | 부품 묶음, 함께 쓰는 메모리 상태, `PrHost`          |
+| `pr-shared.ts`      |                | 함께 쓰는 형(`PrOutcome`, `PrFixJob`)과 도우미      |
+| `pr-check.ts`       | `PrCheck`      | 1분 확인, 판정 결과 쓰기(`apply`)                   |
+| `pr-judge.ts`       | `PrJudge`      | 판정(`evaluate`), CI, 검사 명령                     |
+| `pr-policy.ts`      | `PrPolicy`     | 리뷰하지 않을 까닭, 병합 시도, PR 작업트리, CI 유무 |
+| `pr-wait.ts`        | `PrWait`       | 병합 대기, GitHub 쪽 끝맺음, 사람의 답, PR 중단     |
+| `pr-merge.ts`       | `PrMerge`      | 병합 몸통, 병합 뒤 끝맺음                           |
+| `pr-review-run.ts`  | `PrReviewRun`  | PR 리뷰                                             |
+| `merge-gate-run.ts` | `MergeGateRun` | 자동 병합 관문 평가와 자동 병합                     |
+| `pr-fix.ts`         | `PrFix`        | PR 수정                                             |
+
+- 규칙 문서의 `#이름` 은 옛 비공개 메서드 이름이다. 부품에서 밖에서 부르는 것은 `#` 없는 같은 이름이다.
+  - 예: `#toMergeWait` 는 `PrWait.toMergeWait`, `#mergeGate` 는 `MergeGateRun` 의 `#mergeGate`.
+- 상태 전이, 칸 고르기, 대기 알림은 서비스에 남고 부품은 `PrHost` 로 부른다.
+- 중단 표시(`abortRequested`)와 PR 확인의 메모리 상태는 `PrContext` 에 있다. 서비스의 앞 단계도 함께 쓴다.
+
 ### 순수 함수 파일
 
 아래 네 파일은 순수 함수만 둔다.

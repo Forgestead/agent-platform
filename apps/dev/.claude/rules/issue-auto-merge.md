@@ -16,7 +16,7 @@ paths:
 
 ## 코드 위치
 
-자동 병합 코드는 네 곳에 있다.
+자동 병합 코드는 다섯 곳에 있다.
 
 - `issue/merge-gate.ts`: 순수 함수.
   - 위험 경로
@@ -24,11 +24,11 @@ paths:
   - 관문 판정
   - 까닭
   - 알림 줄
-- `agent-service.ts`: 아래 메서드.
-  - `#afterReviewPass`
+- `issue/merge-gate-run.ts`(`MergeGateRun`): 아래 메서드.
+  - `afterReviewPass`
   - `#mergeGate`
   - `#autoMerge`
-  - `#mergeCore`
+- `issue/pr-merge.ts`(`PrMerge`): `mergeCore`
 - `issue/automation.ts`: 설정.
 - `issue/stats.ts`: 통계.
 
