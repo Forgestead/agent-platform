@@ -982,7 +982,8 @@ function pathParts(path: string): string[] {
 
 /**
  * low 수준의 리뷰가 읽지 않는 경로인가(시험 파일): `test/`·`tests/`·`spec/`·`__tests__/`·`fixtures/`·`testdata/` 아래,
- * 또는 이름이 `*_test.*`·`*.test.*`·`*.spec.*`. 범위 파일이 모두 이런 경로면 low 는 아무것도 보지 않으니 medium 으로 올려 돌린다.
+ * 또는 이름이 `*_test.*`·`*.test.*`·`*.spec.*`·`test.*`·`tests.*`·`spec.*`·`specs.*`·`test_*.*`(3.9.1: 루트 `test.js` 를
+ * low 리뷰는 건너뛰는데 여기서 빠져 관문이 통과시켰다, 실측). 범위 파일이 모두 이런 경로면 low 는 아무것도 보지 않으니 medium 으로 올려 돌린다.
  * 대소문자는 가리지 않는다(넓게 잡는 쪽이 안전하다 — 잘못 잡아도 더 넓게 보는 수준으로 돌 뿐이다).
  */
 export function isTestPath(path: string): boolean {
@@ -991,7 +992,13 @@ export function isTestPath(path: string): boolean {
   if (name === undefined) {
     return false;
   }
-  return parts.some((p) => TEST_DIRS.has(p)) || /(_test|\.test|\.spec)\.[^.]/.test(name) || name.endsWith('.snap');
+  return (
+    parts.some((p) => TEST_DIRS.has(p)) ||
+    /(_test|\.test|\.spec)\.[^.]/.test(name) ||
+    /^(tests?|specs?)\.[^.]/.test(name) ||
+    /^test_[^.]+\.[^.]/.test(name) ||
+    name.endsWith('.snap')
+  );
 }
 
 const REVIEW_CONFIG_NAMES: ReadonlySet<string> = new Set(['claude.md', 'claude.local.md', 'agents.md', 'review.md', '.gitattributes']);
