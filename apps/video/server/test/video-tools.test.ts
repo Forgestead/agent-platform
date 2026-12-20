@@ -40,7 +40,17 @@ function finishMaterials(s: Setup): void {
 
 function ctx(s: Setup, partial: Partial<ToolContext>): ToolContext {
   const settings = { category: null, targetSec: null };
-  return { projectId: s.projectId, jobId: 0, stage: null, assetId: null, settings, assets: h.assets, stages: h.stages, ...partial };
+  return {
+    projectId: s.projectId,
+    jobId: 0,
+    stage: null,
+    assetId: null,
+    settings,
+    charsPerSec: 7,
+    assets: h.assets,
+    stages: h.stages,
+    ...partial,
+  };
 }
 
 async function call(context: ToolContext, tool: VideoToolName, input: Record<string, unknown>) {

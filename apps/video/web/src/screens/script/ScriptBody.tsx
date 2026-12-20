@@ -1,3 +1,4 @@
+import { CHARS_PER_SECOND } from '@api/reading.ts';
 import type { PlanData, ScriptData } from '@api/stage-data.ts';
 import { spans, timeRange } from '@api/timecode.ts';
 
@@ -68,7 +69,7 @@ export function ScriptBody({ data, plan }: { readonly data: ScriptData; readonly
           읽는 시간
           <span className="sp" />
           <span className="hint" style={{ fontWeight: 400 }}>
-            한국어 초당 7자(공백 제외) · 눈금은 배정한 초
+            한국어 초당 {data.charsPerSec ?? CHARS_PER_SECOND}자(공백 제외) · 눈금은 배정한 초
           </span>
         </h2>
         <div className="stats" style={{ marginBottom: 14 }}>
@@ -140,7 +141,7 @@ export function ScriptBody({ data, plan }: { readonly data: ScriptData; readonly
         <h2 className="wraph">
           구성별 대본 <span className="badge gray">{data.sections.length}개</span>
           <span className="sp" />
-          <PrompterButton title={plan?.title ?? '대본'} sections={data.sections} />
+          <PrompterButton title={plan?.title ?? '대본'} sections={data.sections} charsPerSec={data.charsPerSec} />
           <ChapterCopy sections={data.sections} />
           <span className="badge num">
             총 {seconds(data.totalSec)} · 읽는 시간 {seconds(data.readingTotalSec)}

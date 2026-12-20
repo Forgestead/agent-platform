@@ -3,6 +3,7 @@ import type { JobContext, JobQueue } from '@forgestead/agent-core/jobs/queue.ts'
 import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 import type { JobStore } from '@forgestead/agent-core/jobs/store.ts';
 
+import { CHARS_PER_SECOND } from '../api/reading.ts';
 import { type JobKind, type ProjectSettings, STAGE_LABELS, type StageName } from '../api/stage-data.ts';
 import { type AssetService, NO_NOTES_MESSAGE } from '../asset/asset-service.ts';
 import type { RunClaude } from '../boot/services.ts';
@@ -124,6 +125,7 @@ function runOnce(deps: HandlerDeps, job: Job, ctx: JobContext, spec: JobSpec, pa
       stage: parts.stage,
       assetId: parts.assetId,
       settings: parts.settings,
+      charsPerSec: deps.projects.get(projectId).speechRate ?? CHARS_PER_SECOND,
       assets: deps.assets,
       stages: deps.stages,
       asked: parts.asked,

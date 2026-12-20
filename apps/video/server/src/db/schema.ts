@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 import type {
   AssetKind,
@@ -39,6 +39,8 @@ export const project = sqliteTable('project', {
   category: text('category').$type<Category>(),
   /** 목표 길이(초). null 이면 Claude 가 정한다. */
   targetSec: integer('target_sec'),
+  /** 말하기 속도(초당 글자, 공백 제외). null 이면 기본(초당 7자). 0.8.0 에서 더했다. */
+  speechRate: real('speech_rate'),
 });
 
 export const asset = sqliteTable(

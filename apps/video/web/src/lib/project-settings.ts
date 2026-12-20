@@ -1,9 +1,18 @@
-import { TARGET_MAX_SEC, TARGET_MIN_SEC, TARGET_PRESET_MINUTES } from '@api/limits.ts';
+import {
+  checkSpeechRate,
+  SPEECH_RATE_MAX,
+  SPEECH_RATE_MIN,
+  SPEECH_RATE_PRESETS,
+  TARGET_MAX_SEC,
+  TARGET_MIN_SEC,
+  TARGET_PRESET_MINUTES,
+} from '@api/limits.ts';
+import { CHARS_PER_SECOND } from '@api/reading.ts';
 import { type Category, CATEGORY_LABELS } from '@api/stage-data.ts';
 
 import { seconds } from './format.ts';
 
-/** 프로젝트 설정(분류, 목표 길이)을 화면에 적는 말과, 목표 길이 입력 칸(프리셋 + 직접 입력)의 계산. */
+/** 프로젝트 설정(분류, 목표 길이, 말하기 속도)을 화면에 적는 말과, 목표 길이 입력 칸(프리셋 + 직접 입력)의 계산. */
 
 export const NO_CATEGORY = '분류 없음';
 export const AUTO_TARGET = 'Claude 가 정함';
@@ -78,4 +87,40 @@ export function targetToSave(input: {
     return { ok: true, targetSec: input.before };
   }
   return targetOf(input.choice, input.custom);
+}
+
+/** 말하기 속도 칸에서 고른 것: 기본(초당 7자), 프리셋(초당 글자), 직접 입력. */
+export type SpeechChoice = 'default' | 'custom' | (typeof SPEECH_RATE_PRESETS)[number]['rate'];
+
+/** 칩과 설정 창에 적는 말하기 속도(`초당 6자`). null 이면 기본. */
+export function speechLabel(rate: number | null): string {
+  return `초당 ${rate ?? CHARS_PER_SECOND}자`;
+}
+
+/** 저장된 값에서 고른 칸. 기본과 같은 값(7)은 기본 칸이다(설정 창에 「보통」 프리셋을 따로 두지 않는다). */
+export function speechChoiceOf(rate: number | null): SpeechChoice {
+  if (rate === null || rate === CHARS_PER_SECOND) {
+    return 'default';
+  }
+  return SPEECH_RATE_PRESETS.find((p) => p.rate === rate)?.rate ?? 'custom';
+}
+
+export type SpeechResult = { readonly ok: true; readonly speechRate: number | null } | { readonly ok: false; readonly reason: string };
+
+/** 직접 입력한 초당 글자를 읽는다. 범위와 단위는 서버와 같은 검사(`checkSpeechRate`)를 쓴다. */
+export function parseSpeechRate(text: string): SpeechResult {
+  const trimmed = text.trim();
+  if (!MINUTES.test(trimmed)) {
+    return { ok: false, reason: `말하기 속도를 초당 글자 수로 넣으세요(${SPEECH_RATE_MIN}~${SPEECH_RATE_MAX}).` };
+  }
+  const checked = checkSpeechRate(Number(trimmed));
+  return checked.ok ? { ok: true, speechRate: checked.rate } : checked;
+}
+
+/** 고른 칸과 직접 입력 글에서 서버에 보낼 말하기 속도. 기본은 null 로 보낸다(이제까지와 같은 초당 7자). */
+export function speechOf(choice: SpeechChoice, custom: string): SpeechResult {
+  if (choice === 'default') {
+    return { ok: true, speechRate: null };
+  }
+  return choice === 'custom' ? parseSpeechRate(custom) : { ok: true, speechRate: choice };
 }

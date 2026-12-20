@@ -64,3 +64,30 @@ export function withinTarget(durationSec: number, targetSec: number): boolean {
   const { min, max } = targetRange(targetSec);
   return durationSec >= min && durationSec <= max;
 }
+
+/**
+ * 말하기 속도(초당 글자, 공백 제외)의 범위와 단위. 프로젝트마다 정하고(비우면 기본 `CHARS_PER_SECOND` = 7), 대본의 읽는
+ * 시간, 넘침, 프롬프터의 빠르기가 이 값을 쓴다. 서버 검사와 화면 설정 창이 함께 쓴다.
+ */
+export const SPEECH_RATE_MIN = 4;
+export const SPEECH_RATE_MAX = 12;
+export const SPEECH_RATE_STEP = 0.5;
+/** 설정 창이 바로 고르게 보이는 말하기 속도(초당 글자). 그 밖은 직접 입력한다. 7 은 기본값과 같다. */
+export const SPEECH_RATE_PRESETS = [
+  { label: '느리게', rate: 6 },
+  { label: '보통', rate: 7 },
+  { label: '빠르게', rate: 8.5 },
+] as const;
+
+/** 말하기 속도가 범위 안이고 단위(0.5)로 떨어지면 그 값, 아니면 한국어 이유. */
+export function checkSpeechRate(
+  rate: number,
+): { readonly ok: true; readonly rate: number } | { readonly ok: false; readonly reason: string } {
+  if (!Number.isFinite(rate) || rate < SPEECH_RATE_MIN || rate > SPEECH_RATE_MAX) {
+    return { ok: false, reason: `말하기 속도는 초당 ${SPEECH_RATE_MIN}~${SPEECH_RATE_MAX}자입니다.` };
+  }
+  if (Math.abs(rate / SPEECH_RATE_STEP - Math.round(rate / SPEECH_RATE_STEP)) > 1e-9) {
+    return { ok: false, reason: `말하기 속도는 ${SPEECH_RATE_STEP}자 단위로 넣으세요(예: 6.5).` };
+  }
+  return { ok: true, rate };
+}

@@ -1,3 +1,4 @@
+import { CHARS_PER_SECOND } from '../api/reading.ts';
 import {
   CATEGORY_LABELS,
   type PageRef,
@@ -87,7 +88,7 @@ function scriptMarkdown(head: string, script: ScriptData): string {
   const out = [
     head,
     '',
-    `배정 ${formatSeconds(script.totalSec)}, 읽는 시간 ${formatSeconds(script.readingTotalSec)}(한국어 초당 7자, 공백 제외).`,
+    `배정 ${formatSeconds(script.totalSec)}, 읽는 시간 ${formatSeconds(script.readingTotalSec)}(한국어 초당 ${script.charsPerSec ?? CHARS_PER_SECOND}자, 공백 제외).`,
     '',
   ];
   script.sections.forEach((s, i) => {

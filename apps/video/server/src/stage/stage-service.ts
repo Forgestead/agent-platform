@@ -6,7 +6,7 @@ import type { JobStore } from '@forgestead/agent-core/jobs/store.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 
-import { type FeedbackComment, type JobKind, STAGE_LABELS, type StageData, type StageName } from '../api/stage-data.ts';
+import { type FeedbackComment, type JobKind, type ScriptData, STAGE_LABELS, type StageData, type StageName } from '../api/stage-data.ts';
 import type { AssetService } from '../asset/asset-service.ts';
 import type { VideoDatabase } from '../db/open.ts';
 import { question, type QuestionRow, stageOutput, type StageOutputRow } from '../db/schema.ts';
@@ -16,6 +16,7 @@ import type { ProjectService } from '../project/project-service.ts';
 import { itemsOf } from './diff.ts';
 import { decideApprove, decideFeedback, decideRun, decideSave } from './machine.ts';
 import { stageFileName, stageMarkdown } from './markdown.ts';
+import { timeScript } from './reading-time.ts';
 import { readSnapshot } from './snapshot.ts';
 
 /** 단계 작업의 입력(`job.input`). 다시 하기(REVISE)는 피드백을 남긴 판을 가리킨다. */
@@ -212,6 +213,23 @@ export class StageService {
   /** 이 작업이 남긴 판(없으면 null). */
   versionOfJob(jobId: number): StageOutputRow | null {
     return this.deps.db.select().from(stageOutput).where(eq(stageOutput.jobId, jobId)).get() ?? null;
+  }
+
+  /**
+   * 말하기 속도를 바꾼 뒤: 그 프로젝트의 모든 대본 판의 읽는 시간과 넘침을 새 속도로 다시 재고 단계 문서를 다시 쓴다.
+   * 내레이션과 초는 그대로라 판 비교(`diff.ts`)에는 바뀐 항목이 없다. 설정을 바꿀 수 있을 때만(단계 작업이 없을 때) 부른다.
+   */
+  retimeScripts(projectId: number, charsPerSec: number): number {
+    const rows = this.versions(projectId, 'SCRIPT');
+    for (const row of rows) {
+      const data = timeScript((row.data as ScriptData).sections, charsPerSec);
+      const updated = this.deps.db.update(stageOutput).set({ data }).where(eq(stageOutput.id, row.id)).returning().get();
+      this.writeMarkdown(updated);
+    }
+    if (rows.length > 0) {
+      this.deps.records.publish({ projectId, what: 'stage', stage: 'SCRIPT' });
+    }
+    return rows.length;
   }
 
   snapshot(projectId: number) {

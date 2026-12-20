@@ -46,10 +46,11 @@ describe('DB', () => {
 
   test('0.3.0: 프로젝트의 분류와 목표 길이, 자료의 코멘트 칸(모두 비울 수 있다)', () => {
     const db = openVideoMemoryDatabase();
-    expect(columns(db, 'project')).toEqual(['id', 'name', 'folder', 'stage', 'created_at', 'category', 'target_sec']);
+    expect(columns(db, 'project')).toEqual(['id', 'name', 'folder', 'stage', 'created_at', 'category', 'target_sec', 'speech_rate']);
     expect(columns(db, 'asset')).toContain('comment');
     const p = db.db.insert(schema.project).values({ name: '옛 프로젝트', folder: 'projects/1' }).returning().get();
-    expect(p).toMatchObject({ category: null, targetSec: null });
+    // 0.8.0 의 말하기 속도도 비울 수 있다(비우면 초당 7자)
+    expect(p).toMatchObject({ category: null, targetSec: null, speechRate: null });
     const a = db.db
       .insert(schema.asset)
       .values({ projectId: p.id, kind: 'BRIEF', file: 'a.md', mime: 'text/markdown', status: 'DONE' })

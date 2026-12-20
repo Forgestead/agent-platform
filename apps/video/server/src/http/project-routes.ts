@@ -4,6 +4,7 @@ import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import type { Hono } from 'hono';
 import { z } from 'zod';
 
+import { CHARS_PER_SECOND } from '../api/reading.ts';
 import type { ProjectSettings } from '../api/stage-data.ts';
 import type { ProjectDetail, UploadResult } from '../api/types.ts';
 import { rejectionText } from '../api/upload-text.ts';
@@ -16,7 +17,11 @@ import { BRIEF_MAX_BYTES, EMPTY_FILE, MATERIAL_MAX_BYTES, megabytes, MULTIPART_M
 import { checkContentLength, jsonBody } from './respond.ts';
 
 // 분류 이름과 길이의 범위는 서비스가 본다(이유를 한국어로 돌려준다). 여기서는 모양만 본다
-const SETTINGS = { category: z.string().nullable().optional(), targetSec: z.number().nullable().optional() };
+const SETTINGS = {
+  category: z.string().nullable().optional(),
+  targetSec: z.number().nullable().optional(),
+  speechRate: z.number().nullable().optional(),
+};
 const CREATE = z.object({ name: z.string(), ...SETTINGS });
 const PATCH = z.object({ name: z.string().optional(), ...SETTINGS });
 const BRIEF_TEXT = z.object({ name: z.string().default(''), text: z.string() });
@@ -35,7 +40,7 @@ export function projectRoutes(s: Services): (app: Hono) => void {
 
     app.post('/api/projects', async (c) => {
       const { name, ...settings } = await jsonBody(c.req.raw, CREATE);
-      const row = s.projects.create(name, settings as Partial<ProjectSettings>);
+      const row = s.projects.create(name, settings as Partial<ProjectSettings> & { speechRate?: number | null });
       return c.json(projectDetail(s, row.id), 201);
     });
 
@@ -45,10 +50,15 @@ export function projectRoutes(s: Services): (app: Hono) => void {
       const id = pathId(c.req.param('id'));
       // 준 칸만 고친다(이름, 분류, 목표 길이). 분류와 목표 길이는 null 로 지운다
       const patch = await jsonBody(c.req.raw, PATCH);
-      if (patch.name === undefined && patch.category === undefined && patch.targetSec === undefined) {
-        throw new ParamError('고칠 것이 없습니다. name, category, targetSec 중 하나를 주세요.');
+      if (patch.name === undefined && patch.category === undefined && patch.targetSec === undefined && patch.speechRate === undefined) {
+        throw new ParamError('고칠 것이 없습니다. name, category, targetSec, speechRate 중 하나를 주세요.');
       }
-      s.projects.update(id, patch as ProjectPatch);
+      const before = s.projects.get(id).speechRate;
+      const after = s.projects.update(id, patch as ProjectPatch).speechRate;
+      // 말하기 속도가 바뀌면 대본 판의 읽는 시간을 새 속도로 다시 잰다
+      if (after !== before) {
+        s.stages.retimeScripts(id, after ?? CHARS_PER_SECOND);
+      }
       return c.json(projectDetail(s, id));
     });
 

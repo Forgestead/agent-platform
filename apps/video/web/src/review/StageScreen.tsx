@@ -30,7 +30,7 @@ const STAGE_OF: Readonly<Record<Exclude<ProjectScreen, 'materials' | 'finish'>, 
 const UPSTREAM: Readonly<Record<StageName, ProjectScreen>> = { PLAN: 'materials', SCRIPT: 'plan', SCENES: 'script' };
 const SUBTITLES: Readonly<Record<StageName, string>> = {
   PLAN: '제목, 대상, 목표, 길이, 말투, 핵심 메시지, 구성(초와 쓸 자료)',
-  SCRIPT: '구성마다 내레이션과 화면 글, 읽는 시간(한국어 초당 7자)',
+  SCRIPT: '구성마다 내레이션과 화면 글, 읽는 시간(프로젝트의 말하기 속도)',
   SCENES: '장면마다 화면 설명, 내레이션, 자료 출처, 촬영/화면 종류',
 };
 

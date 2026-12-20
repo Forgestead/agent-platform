@@ -49,6 +49,8 @@ export interface ToolContext {
    * 단계 작업이 도는 동안에는 설정을 바꿀 수 없다(`machine.ts` 의 `decideSettings`).
    */
   readonly settings: ProjectSettings;
+  /** 작업을 시작할 때의 말하기 속도(초당 글자). `save_script` 가 읽는 시간을 이 속도로 잰다. */
+  readonly charsPerSec: number;
   readonly assets: AssetService;
   readonly stages: StageService;
   /**
@@ -134,7 +136,7 @@ export function createVideoServer(ctx: ToolContext, names: readonly VideoToolNam
     ),
     save_script: tool(
       'save_script',
-      '대본을 새 판으로 기록한다. 승인된 기획의 구성마다 id·이름·초·내레이션·화면 글. 읽는 시간은 서버가 한국어 초당 7자로 계산해 넘침을 알려 준다.',
+      `대본을 새 판으로 기록한다. 승인된 기획의 구성마다 id·이름·초·내레이션·화면 글. 읽는 시간은 서버가 한국어 초당 ${ctx.charsPerSec}자로 계산해 넘침을 알려 준다.`,
       {
         sections: z
           .array(
@@ -157,7 +159,7 @@ export function createVideoServer(ctx: ToolContext, names: readonly VideoToolNam
             ctx,
             args.sections.map((s) => s.id),
           );
-          const script = timeScript(args.sections);
+          const script = timeScript(args.sections, ctx.charsPerSec);
           const row = ctx.stages.save(ctx.projectId, 'SCRIPT', ctx.jobId, script);
           const over = script.sections.filter((s) => s.overflow);
           return [

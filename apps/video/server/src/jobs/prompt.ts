@@ -1,4 +1,5 @@
 import { targetRange } from '../api/limits.ts';
+import { CHARS_PER_SECOND } from '../api/reading.ts';
 import { type Category, CATEGORY_LABELS, type PlanData, STAGE_LABELS, type StageName } from '../api/stage-data.ts';
 import type { AssetService } from '../asset/asset-service.ts';
 import type { AssetRow, ProjectRow, QuestionRow, StageOutputRow } from '../db/schema.ts';
@@ -67,8 +68,12 @@ const RULES = [
   '- 자료는 materials/ 에 있다. PDF 와 이미지는 Read 로 직접 읽는다. PPTX 는 서버가 뽑은 글(materials/<파일>.pptx.md)을 읽는다.',
   '- 설명(사람이 쓴 요청)은 briefs/ 에 있고 아래에 전문을 싣는다.',
   '- 자료를 가리킬 때는 자료 id 와 쪽(PDF)/슬라이드(PPTX) 번호를 쓴다.',
-  '- 대본의 읽는 시간은 서버가 한국어 초당 7자(공백 제외)로 계산한다.',
 ];
+
+/** 읽는 시간 규칙: 프로젝트의 말하기 속도(비우면 초당 7자). 내레이션 길이를 구성 초에 맞추는 기준이다. */
+function readingRule(ctx: PromptContext): string {
+  return `- 대본의 읽는 시간은 서버가 한국어 초당 ${ctx.project.speechRate ?? CHARS_PER_SECOND}자(공백 제외)로 계산한다.`;
+}
 
 /** 코멘트 줄의 머리. 자료 목록, 설명 전문, 자료 분석 작업 글이 같은 말을 쓴다. */
 const COMMENT_HEAD = '사람의 코멘트';
@@ -95,7 +100,7 @@ export const CATEGORY_GUIDES: Readonly<Record<Category, readonly string[]>> = {
 
 export function systemAppend(ctx: PromptContext): string {
   const commented = [...ctx.materials, ...ctx.briefs.map((b) => b.row)].some((a) => a.comment !== null);
-  const parts: string[] = [...RULES, ...(commented ? [COMMENT_RULE] : []), '', `## 프로젝트: ${ctx.project.name}`, ''];
+  const parts: string[] = [...RULES, readingRule(ctx), ...(commented ? [COMMENT_RULE] : []), '', `## 프로젝트: ${ctx.project.name}`, ''];
   parts.push(...settingsBlock(ctx), ...briefsBlock(ctx), '', ...materialsBlock(ctx));
   for (const row of ctx.upstream) {
     parts.push(

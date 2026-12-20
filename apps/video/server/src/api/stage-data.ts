@@ -130,6 +130,11 @@ export interface ScriptData {
   readonly totalSec: number;
   /** 읽는 시간의 합. */
   readonly readingTotalSec: number;
+  /**
+   * 읽는 시간을 잰 말하기 속도(초당 글자). 서버가 찍는다(Claude 입력에는 없다). 0.8.0 앞에 만든 판에는 없다(초당 7자).
+   * 프로젝트의 말하기 속도를 바꾸면 그 프로젝트의 모든 대본 판을 새 속도로 다시 잰다.
+   */
+  readonly charsPerSec?: number;
 }
 
 /** 장면의 촬영/화면 종류. */
