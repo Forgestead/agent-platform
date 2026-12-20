@@ -81,7 +81,11 @@ describe('low: 줄 형식', () => {
     expect(parseFindings('**stats.js:10 — important — `mean` 이 끝을 하나 넘어 읽는다**', CWD)).toEqual([
       { file: 'stats.js', line: 10, severity: 'important', summary: '`mean` 이 끝을 하나 넘어 읽는다', scenario: null },
     ]);
-    expect(parseFindings('- __src/a.ts:3 — nit — 밑줄 굵게__', CWD)?.[0]).toMatchObject({ file: 'src/a.ts', line: 3, summary: '밑줄 굵게' });
+    expect(parseFindings('- __src/a.ts:3 — nit — 밑줄 굵게__', CWD)?.[0]).toMatchObject({
+      file: 'src/a.ts',
+      line: 3,
+      summary: '밑줄 굵게',
+    });
     // 설명만 굵게 끝나는 줄은 설명 안의 굵게로 보고 그대로 둔다
     expect(parseFindings('src/a.ts:3 — nit — 이건 **중요**', CWD)?.[0]).toMatchObject({ file: 'src/a.ts', summary: '이건 **중요**' });
   });
