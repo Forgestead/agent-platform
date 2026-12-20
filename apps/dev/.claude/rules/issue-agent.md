@@ -110,15 +110,20 @@ PR 단계(CI_WAIT 부터 병합까지)는 서비스에서 떼어 부품 파일�
 - 워크플로 판정
 - CI 기록: `CiDetail`
 
-#### `texts.ts`
+#### `texts.ts` 와 나눈 글 파일
 
-- 답변 해석
-- 작업 유형
-- 커밋 제목
-- 절 추출
-- 병합 대기 까닭과 알림 글
-- 리뷰의 경로 판정
-- PR 코멘트에 싣는 글
+3.9.2 에 한 파일(1,177줄)을 주제별로 나눴다. `texts.ts` 가 나머지를 다시 내보내서 가져오는 곳은 그대로다.
+
+| 파일                 | 내용                                       |
+|----------------------|--------------------------------------------|
+| `texts.ts`           | 답변 해석(`parseSelfReply`, `MERGE` …)     |
+| `text-util.ts`       | 확인 안내, 절 추출(`section`), 줄임        |
+| `work-texts.ts`      | 작업 유형, 브랜치, 커밋 제목, 참고 저장소  |
+| `pr-reasons.ts`      | 병합 대기 까닭과 그 판별(`isPassedReason`) |
+| `merge-wait-text.ts` | 병합 대기 알림 글                          |
+| `review-texts.ts`    | 리뷰 까닭, 경로 판정, PR 코멘트에 싣는 글  |
+
+- 나눈 파일끼리는 `texts.ts` 를 거치지 않고 서로 바로 가져온다. 다시 내보내는 파일과 돌고 도는 가져오기를 만들지 않는다.
 
 #### `review.ts`
 
@@ -135,7 +140,7 @@ PR 단계(CI_WAIT 부터 병합까지)는 서비스에서 떼어 부품 파일�
 
 ### 코드를 둘 곳
 
-- 새 순수 함수: `texts.ts`
+- 새 순수 함수: 주제가 맞는 글 파일(위 표). 새 파일이면 `texts.ts` 에서 다시 내보낸다.
 - 상태 전이: 서비스
 - 화면 API: `http/issue-routes.ts`
 - 조립: `boot/services.ts`
@@ -322,7 +327,7 @@ DB 연산은 `bun:sqlite` 로 하고, 동기다.
 다른 서비스 코드를 참고하는 마이그레이션 이슈용이다.
 
 1. 이슈 본문의 `## 참고 저장소` 절에서 `owner/repo` 를 뽑는다.
-   - 코드: `texts.ts` 의 `parseReferenceRepos`
+   - 코드: `work-texts.ts` 의 `parseReferenceRepos`
    - 브랜치는 `@branch`, `**branch**`, `branch 브랜치` 꼴로 붙일 수 있다.
 2. 분석이나 수정을 시작할 때 `references.ts` 의 `ensureReferences` 가 worktree 를 만든다.
    - `GitRunner.prepareReference` 로 만드는 detached worktree 다.
@@ -447,7 +452,7 @@ PR 종류는 PR 뒤 자동화에 따라 다르다.
 
 설계안에 `## 확인 필요` 절이 **있고**, 그 절이 비었거나 「없음」일 때만 자동으로 넘긴다.
 
-- 판정은 `texts.ts` 의 `designNeedsNoConfirm` 이 한다.
+- 판정은 `text-util.ts` 의 `designNeedsNoConfirm` 이 한다.
 - `section()` 은 쓰지 않는다. 절이 없으면 글 전체를 주기 때문이다.
 - hotfix 와 재설계(`#reviseDesign`)는 제외한다.
 - 분석과 선분석 제시에만 적용한다.
@@ -613,7 +618,7 @@ PR 종류는 PR 뒤 자동화에 따라 다르다.
 화면의 병합 대기 피드백도 `/api/issues-reply` 로 보낸다.
 
 - 화면은 답의 「전달했습니다」로 성공을 판단한다.
-  - 코드: `web/src/screens/agent/view.ts` 의 `replyDelivered`
+  - 코드: `web/src/screens/agent/view-steps.ts` 의 `replyDelivered`
 - `replyDelivered` 는 에이전트 화면과 홈 카드가 함께 쓴다.
 - 「전달했습니다」가 없으면 오류 토스트를 띄우고 입력을 남긴다.
 - 이 문구를 바꾸면 화면도 함께 바꾼다.

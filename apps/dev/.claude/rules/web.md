@@ -501,6 +501,14 @@ PR 리뷰 칸(3.6.0)은 아래와 같다.
 - `IssueList.tsx`, `NewIssue.tsx`
 - 순수 함수 `view.ts`, `md.ts`, `diff.ts`.
   시험은 `web/test/agent.test.ts`.
+- `view.ts` 는 3.9.2 에 주제별로 나눴다. `view.ts` 가 나머지를 다시 내보내 가져오는 곳은 그대로다.
+  - `view.ts`: 주소, 목록 거르기, 세션 상세와 이벤트 합치기
+  - `view-base.ts`: 단계 표와 작은 도우미
+  - `view-steps.ts`: 스테퍼, 모델 아바타, 머리, 확인 카드
+  - `view-pr.ts`: PR 탭, 병합 관문 절
+  - `view-review.ts`: 리뷰 절, 병합 카드, Diff 머리
+  - `view-extra.ts`: 서브 에이전트, 작업 공간으로, 이슈 목록 창, 보기 설정
+  - 나눈 파일끼리는 `view.ts` 를 거치지 않고 서로 바로 가져온다.
 
 활동 로그는 리서치의 `ActivityLog` 를 함께 쓴다.
 

@@ -201,7 +201,7 @@ MERGE_WAIT 세션의 확인은 `#mergeWaitCi` 가 맡는다.
 ### 통과로 알린 까닭
 
 **통과로 알린 까닭**도 CI 까닭이다.
-코드는 `texts.ts` 의 `PASSED_REASONS`, `isPassedReason` 이다.
+코드는 `pr-reasons.ts` 의 `PASSED_REASONS`, `isPassedReason` 이다.
 
 - 「CI, 리뷰 통과」
 - 「리뷰 꺼짐」

@@ -139,7 +139,7 @@ GitHub 이 늦게 병합을 끝냈다면 병합된 브랜치에 커밋을 올리
 
 ### 리뷰 설정 파일 가드
 
-- `texts.ts` 의 `isReviewConfigPath` 가 본다. 어느 깊이든 보고, 대소문자는 무시한다.
+- `review-texts.ts` 의 `isReviewConfigPath` 가 본다. 어느 깊이든 보고, 대소문자는 무시한다.
 - 걸리는 경로는 아래와 같다.
   - `.claude` 조각이 든 경로
   - `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `REVIEW.md`, `.gitattributes`
