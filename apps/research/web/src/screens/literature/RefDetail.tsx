@@ -9,6 +9,7 @@ import { mdLite } from '../../lib/md-lite.ts';
 import { app } from '../../lib/store.ts';
 import { Skeleton } from '../../ui/bits.tsx';
 import { Doc, External, Link, Refresh, Trash, Warn } from '../../ui/icons.tsx';
+import { MemoBox } from '../../ui/MemoBox.tsx';
 import { confirmAsk } from '../../ui/Modal.tsx';
 import { toast } from '../../ui/toast.tsx';
 
@@ -213,6 +214,7 @@ export function RefDetail({
             {r.bibtex}
           </pre>
         </details>
+        <MemoBox id={`ref-memo-${r.id}`} memo={r.memo} onSave={(memo) => api.references.memo(r.id, memo)} />
         <div className="refd-actions">
           <button type="button" className="btn sm" onClick={() => void copyBib()} title="이 문헌의 BibTeX 항목을 클립보드에 복사합니다">
             <Doc /> BibTeX 복사

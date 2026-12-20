@@ -2,12 +2,13 @@ import { log } from '@forgestead/agent-core/log.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { and, desc, eq } from 'drizzle-orm';
 
-import type { CandidateState } from '../api/research.ts';
+import type { AddedBy, CandidateState } from '../api/research.ts';
 import type { ResearchDb } from '../db/open.ts';
 import { candidate, type CandidateRow, type ReferenceRow } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';
 import type { ProjectService } from '../project/project-service.ts';
+import { type Address, lookupWork, parseAddress, type Work } from './address.ts';
 import { type Downloaded, DownloadError } from './download.ts';
 import type { ReferenceService } from './reference-service.ts';
 
@@ -38,6 +39,8 @@ export interface CandidateDeps {
   readonly download: (url: string) => Promise<Downloaded>;
   /** PDF 를 받아 만든 참고 문헌의 분석을 접수한다. */
   readonly analyze: (ref: ReferenceRow) => void;
+  /** 주소(arXiv, DOI)의 서지 정보를 묻는다. 없으면 `lookupWork`(arXiv API, Crossref). */
+  readonly lookup?: (address: Address) => Promise<Work>;
 }
 
 /** 검색 후보: 기록(합치기), 「추가」(내려받기 또는 링크만), 「무시」. */
@@ -135,12 +138,37 @@ export class CandidateService {
       .length;
   }
 
-  async #add(row: CandidateRow): Promise<AcceptResult> {
-    const meta = { title: row.title, authors: row.authors, year: row.year, venue: row.venue, url: row.url };
+  /**
+   * 주소로 문헌 추가(arXiv, DOI): 찾은 서지 정보로 「추가」와 같은 흐름을 탄다(PDF 를 받아 분석, 못 받으면 링크만).
+   * 서재에 같은 주소나 같은 제목이 있으면 거부한다.
+   */
+  async addWork(projectId: number, work: Work): Promise<AcceptResult> {
+    this.#projects.requireFolder(projectId);
+    const same = this.#references
+      .list(projectId)
+      .find((r) => (r.url !== null && sameUrl(r.url, work.url)) || sameTitle(r.title, work.title));
+    if (same !== undefined) {
+      throw new InputError(`이미 서재에 있습니다: ${same.title}`);
+    }
+    return this.#add({ projectId, ...work, authors: [...work.authors] }, 'USER');
+  }
+
+  /** 사람이 적은 주소(arXiv 번호, DOI)로 문헌을 더한다. 주소를 읽지 못하거나 찾지 못하면 이유를 담아 던진다. */
+  async addByAddress(projectId: number, given: string): Promise<AcceptResult> {
+    this.#projects.requireFolder(projectId);
+    const work = await (this.#deps.lookup ?? lookupWork)(parseAddress(given));
+    return this.addWork(projectId, work);
+  }
+
+  async #add(
+    row: Pick<CandidateRow, 'projectId' | 'title' | 'authors' | 'year' | 'venue' | 'url' | 'pdfUrl'>,
+    addedBy: AddedBy = 'SEARCH',
+  ): Promise<AcceptResult> {
+    const meta = { title: row.title, authors: [...row.authors], year: row.year, venue: row.venue, url: row.url };
     if (row.pdfUrl === null || row.pdfUrl.trim() === '') {
       const reason = 'PDF 주소가 없습니다.';
       return {
-        reference: this.#references.addLinkOnly(row.projectId, meta, 'PDF 주소가 없어 링크만 넣었습니다.'),
+        reference: this.#references.addLinkOnly(row.projectId, meta, 'PDF 주소가 없어 링크만 넣었습니다.', addedBy),
         linkOnly: true,
         reason,
         analyzeError: null,
@@ -149,14 +177,14 @@ export class CandidateService {
     let ref: ReferenceRow;
     try {
       const got = await this.#deps.download(row.pdfUrl);
-      ref = this.#references.addPdf(row.projectId, got.fileName, got.bytes, 'SEARCH', meta);
+      ref = this.#references.addPdf(row.projectId, got.fileName, got.bytes, addedBy, meta);
     } catch (e) {
       if (!(e instanceof DownloadError) && !(e instanceof InputError)) {
         log.warn(`후보 PDF 를 받다가 예상하지 못한 오류: ${(e as Error).message}`);
       }
       const reason = (e as Error).message;
       return {
-        reference: this.#references.addLinkOnly(row.projectId, meta, `PDF 를 받지 못해 링크만 넣었습니다: ${reason}`),
+        reference: this.#references.addLinkOnly(row.projectId, meta, `PDF 를 받지 못해 링크만 넣었습니다: ${reason}`, addedBy),
         linkOnly: true,
         reason,
         analyzeError: null,

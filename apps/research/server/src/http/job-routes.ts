@@ -4,8 +4,10 @@ import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import type { Hono } from 'hono';
 
 import { CHAT_KINDS, CHAT_MODES, type ChatMode, JOB_KINDS, type JobKind } from '../api/research.ts';
-import type { ActiveJobsView, ChatTurn } from '../api/views.ts';
+import type { ActiveJobsView, ChatChanges, ChatTurn } from '../api/views.ts';
 import type { AppServices } from '../boot/services.ts';
+import { commandTimeline } from '../experiment/commands.ts';
+import { fileEdits } from '../jobs/job-records.ts';
 import { jsonBody, optionalText, text } from './body.ts';
 import { eventView, jobView, queueView } from './views.ts';
 
@@ -39,6 +41,20 @@ export function jobRoutes(app: Hono, s: AppServices): void {
     return c.json(
       s.jobs.activity(pathId(c.req.param('id')), Number.isSafeInteger(after) && after > 0 ? after : 0).map((e) => eventView(e, true)),
     );
+  });
+
+  /**
+   * 한 작업의 「바뀐 내용」: 고친 자리(Edit 앞뒤 조각, Write 내용)와 돌린 명령의 출력 끝. 대화 답의 「바뀐 내용 보기」가
+   * 펼칠 때 읽는다(대화 목록 응답을 무겁게 하지 않게 따로 둔다).
+   */
+  app.get('/api/jobs/:id/changes', (c) => {
+    const job = s.jobs.find(pathId(c.req.param('id')));
+    const projectId = Number(job.scope);
+    if (!Number.isInteger(projectId)) {
+      throw new InputError(`작업 ${job.id} 은 프로젝트 작업이 아닙니다.`);
+    }
+    const events = s.jobs.allEvents(job.id);
+    return c.json<ChatChanges>({ edits: fileEdits(events, s.projects.get(projectId).root), commands: commandTimeline(events) });
   });
 
   app.post('/api/jobs/:id/abort', (c) => c.json({ aborted: s.jobs.abort(pathId(c.req.param('id'))) }));

@@ -10,6 +10,7 @@ import { app } from '../../lib/store.ts';
 import { clampStyle, Empty, ReferenceBadge, Skeleton } from '../../ui/bits.tsx';
 import { Book, ChevronRight, Download, Folder, Upload } from '../../ui/icons.tsx';
 import { toast } from '../../ui/toast.tsx';
+import { AddByAddress } from './AddByAddress.tsx';
 import { RefDetail } from './RefDetail.tsx';
 import { droppedFiles, useUploader } from './upload.ts';
 
@@ -147,7 +148,7 @@ export function Library({
         >
           {scanning ? <span className="spin" aria-hidden="true" /> : <Folder size={14} />} 폴더 훑기
         </button>
-        <span className="hint">PDF 를 이 칸에 끌어 놓아도 됩니다.</span>
+        <AddByAddress projectId={projectId} onAdded={refs.reload} />
         <span className="sp" />
         {list.length > 0 ? (
           <a
@@ -211,6 +212,9 @@ export function Library({
             </li>
             <li>
               「검색」 탭에서 키워드로 찾은 후보를 <b>추가</b>해도 서재에 들어옵니다.
+            </li>
+            <li>
+              위 칸에 arXiv 번호나 DOI 를 적고 <b>주소로 추가</b>를 누르면 서지 정보를 찾아 PDF 를 받아 넣습니다.
             </li>
           </ol>
         </Empty>

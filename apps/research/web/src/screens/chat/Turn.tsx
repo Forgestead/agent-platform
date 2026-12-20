@@ -10,11 +10,12 @@ import { ActivityLog } from '../../ui/ActivityLog.tsx';
 import { JobBadge, LongText, RecordChips, recordHref } from '../../ui/bits.tsx';
 import { Stop } from '../../ui/icons.tsx';
 import { toast } from '../../ui/toast.tsx';
+import { Changes } from './Changes.tsx';
 import { MODE_HINTS, MODE_LABELS } from './mode.ts';
 
 /**
- * 대화 한 번: 내 글, 답(길면 접기), 모드·상태·시각·걸린 시간, 실패 이유, 「이번에 남긴 기록」 칩(기록, 고친 파일, 돌린
- * 명령), 도는 동안 실시간 활동(접기).
+ * 대화 한 번: 내 글, 답(길면 접기), 모드·상태·시각·걸린 시간, 실패 이유, 「이번에 남긴 기록」 칩(기록, 고친 파일과 바뀐
+ * 내용, 돌린 명령과 출력), 도는 동안 실시간 활동(접기).
  */
 export function Turn({ t, projectId, highlight }: { readonly t: ChatTurn; readonly projectId: number; readonly highlight: boolean }) {
   const active = t.status === 'RUNNING' || t.status === 'QUEUED';
@@ -22,6 +23,9 @@ export function Turn({ t, projectId, highlight }: { readonly t: ChatTurn; readon
   const [showLog, setShowLog] = useState(false);
   const [showFiles, setShowFiles] = useState(false);
   const [showCmds, setShowCmds] = useState(false);
+  const [showOut, setShowOut] = useState(false);
+  // 도는 사이 고친 파일이나 명령이 늘면 펼친 「바뀐 내용」을 다시 읽는다
+  const version = `${t.status}:${t.files.length}:${t.commands.length}`;
   const [busy, setBusy] = useState(false);
 
   const abort = async () => {
@@ -95,7 +99,7 @@ export function Turn({ t, projectId, highlight }: { readonly t: ChatTurn; readon
                 aria-expanded={showFiles}
                 aria-controls={`turn-files-${t.jobId}`}
                 onClick={() => setShowFiles(!showFiles)}
-                title={showFiles ? '고친 파일 목록 접기' : '이 대화가 고친 파일 보기'}
+                title={showFiles ? '바뀐 내용 접기' : '이 대화가 고친 파일과 바뀐 내용 보기'}
               >
                 파일 {t.files.length}
               </button>
@@ -113,15 +117,9 @@ export function Turn({ t, projectId, highlight }: { readonly t: ChatTurn; readon
               </button>
             ) : null}
             {showFiles && t.files.length > 0 ? (
-              <ul className="a-files" id={`turn-files-${t.jobId}`} aria-label="이 대화가 고친 파일">
-                {t.files.map((path) => (
-                  <li key={path}>
-                    <a href={api.fileUrl(projectId, path)} target="_blank" rel="noopener noreferrer" title="파일 열기(새 탭)">
-                      {path}
-                    </a>
-                  </li>
-                ))}
-              </ul>
+              <div className="a-files" id={`turn-files-${t.jobId}`}>
+                <Changes jobId={t.jobId} projectId={projectId} view="files" version={version} />
+              </div>
             ) : null}
             {showCmds && t.commands.length > 0 ? (
               <ol className="a-cmds" id={`turn-cmds-${t.jobId}`} aria-label="이 대화가 돌린 명령">
@@ -131,6 +129,16 @@ export function Turn({ t, projectId, highlight }: { readonly t: ChatTurn; readon
                     <ExitTag c={c} />
                   </li>
                 ))}
+                <li>
+                  <button type="button" className="more-btn" aria-expanded={showOut} onClick={() => setShowOut(!showOut)}>
+                    {showOut ? '출력 접기' : '명령 출력 보기'}
+                  </button>
+                </li>
+                {showOut ? (
+                  <li className="a-out">
+                    <Changes jobId={t.jobId} projectId={projectId} view="cmds" version={version} />
+                  </li>
+                ) : null}
               </ol>
             ) : null}
           </div>

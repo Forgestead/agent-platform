@@ -89,7 +89,7 @@ export function Tiles({ counts }: { readonly counts: OverviewView['counts'] }) {
           {counts.findings}
           <small>개</small>
         </span>
-        <span className="tsub">논문, 실험, 대화에서</span>
+        <span className="tsub">논문, 실험, 대화, 직접 적은 것</span>
       </button>
     </div>
   );

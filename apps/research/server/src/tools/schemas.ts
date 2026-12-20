@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { FINDING_SOURCES, RELATIONS, STAGES, VERDICTS } from '../api/research.ts';
+import { CLAUDE_FINDING_SOURCES, RELATIONS, STAGES, VERDICTS } from '../api/research.ts';
 
 /**
  * 맞춤 도구 9개의 입력 모양(zod). 잘못된 입력은 SDK 가 이유와 함께 오류 결과로 돌려주어 Claude 가 고쳐 다시 부른다.
@@ -110,7 +110,7 @@ export const recordResultShape = {
 
 export const recordFindingShape = {
   text: line('발견 한 줄'),
-  sourceKind: z.enum(FINDING_SOURCES).describe('출처 종류: PAPER 논문, EXPERIMENT 실험, CHAT 대화'),
+  sourceKind: z.enum(CLAUDE_FINDING_SOURCES).describe('출처 종류: PAPER 논문, EXPERIMENT 실험, CHAT 대화'),
   sourceId: z.string().trim().max(40).optional().describe('출처 id(논문이면 참고 문헌 id, 실험이면 실험 id). 모르면 빼기'),
 };
 

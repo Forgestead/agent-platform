@@ -6,27 +6,18 @@ import { CANDIDATE_STATES, type CandidateState } from '../api/research.ts';
 import type { AcceptView, ComparisonsView, ErrorBody, JobView, ReferenceView } from '../api/views.ts';
 import type { AppServices } from '../boot/services.ts';
 import { renderBibEntries } from '../reference/bib.ts';
-import { jsonBody, texts } from './body.ts';
+import { jsonBody, text, texts } from './body.ts';
+import { rfc5987, safeFileStem } from './download-name.ts';
 import { errorBody } from './respond.ts';
 import { candidateView, comparisonView, jobView, referenceView } from './views.ts';
 
 /** 「.bib 내려받기」가 주는 파일 이름(ASCII 만 받는 옛 브라우저용). 새 브라우저는 `filename*` 의 프로젝트 이름을 쓴다. */
 const BIB_DOWNLOAD_NAME = 'references.bib';
-/** 파일 이름으로 쓰는 프로젝트 이름의 상한(글자). */
-const FILE_NAME_CHARS = 80;
-
 /**
- * 내려받는 bib 의 이름: `<프로젝트 이름>.bib`. 파일 이름에 못 쓰는 글자(`\ / : * ? " < > |` 와 제어 문자)는 `_` 로 바꾸고,
- * 앞뒤의 빈칸과 점은 뗀다. 남는 것이 없으면 `references.bib`.
+ * 내려받는 bib 의 이름: `<프로젝트 이름>.bib`(`safeFileStem`). 남는 것이 없으면 `references.bib`.
  */
 function bibFileName(projectName: string): string {
-  const safe = [...projectName.replace(/[\\/:*?"<>|\p{Cc}]/gu, '_').replace(/^[\s.]+|[\s.]+$/g, '')].slice(0, FILE_NAME_CHARS).join('');
-  return `${safe === '' ? 'references' : safe}.bib`;
-}
-
-/** `filename*` 값(RFC 5987): `encodeURIComponent` 가 두는 `' ( ) *` 도 막는다. */
-function rfc5987(value: string): string {
-  return encodeURIComponent(value).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `${safeFileStem(projectName, 'references')}.bib`;
 }
 
 /** 한 요청에 올릴 수 있는 PDF 수(화면은 한 파일씩 보낸다). */
@@ -38,7 +29,7 @@ interface UploadResult {
   readonly errors: readonly { readonly name: string; readonly error: string }[];
 }
 
-/** 참고 문헌(올리기, 폴더 훑기, 노트, 다시 분석, 지우기), 비교, 검색 후보. */
+/** 참고 문헌(올리기, 주소로 추가, 폴더 훑기, 노트, 다시 분석, 지우기), 비교, 검색 후보. */
 export function referenceRoutes(app: Hono, s: AppServices): void {
   app.get('/api/projects/:id/references', (c) => c.json(s.references.list(pathId(c.req.param('id'))).map(referenceView)));
 
@@ -147,6 +138,27 @@ export function referenceRoutes(app: Hono, s: AppServices): void {
       reason: result.reason,
       analyzeError: result.analyzeError,
     });
+  });
+
+  /** 주소로 문헌 추가: arXiv 번호나 DOI 의 서지 정보를 찾아 「추가」와 같은 흐름(PDF 를 받아 분석, 못 받으면 링크만). */
+  app.post('/api/projects/:id/references/by-address', async (c) => {
+    const id = pathId(c.req.param('id'));
+    const result = await s.candidates.addByAddress(id, text(await jsonBody(c), 'address'));
+    return c.json<AcceptView>(
+      {
+        reference: referenceView(result.reference),
+        linkOnly: result.linkOnly,
+        reason: result.reason,
+        analyzeError: result.analyzeError,
+      },
+      201,
+    );
+  });
+
+  /** 내 메모: 빈 글이면 지운다. */
+  app.put('/api/references/:id/memo', async (c) => {
+    const id = pathId(c.req.param('id'));
+    return c.json(referenceView(s.references.setMemo(id, text(await jsonBody(c), 'memo'))));
   });
 
   app.post('/api/candidates/:id/dismiss', (c) => {

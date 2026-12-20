@@ -10,6 +10,7 @@ import { app, useActiveOf } from '../../lib/store.ts';
 import { ActivityLog } from '../../ui/ActivityLog.tsx';
 import { AppLink, ExperimentBadge, Skeleton } from '../../ui/bits.tsx';
 import { Back, Check, Flask, Play, Plus, Stop, Table, Terminal, Trash, Warn } from '../../ui/icons.tsx';
+import { MemoBox } from '../../ui/MemoBox.tsx';
 import { confirmAsk } from '../../ui/Modal.tsx';
 import { toast } from '../../ui/toast.tsx';
 import { Commands } from './Commands.tsx';
@@ -306,6 +307,10 @@ function DetailBody({ projectId, d }: { readonly projectId: number; readonly d: 
               <span className="n">{d.commands.length}</span>
             </h2>
             <Commands commands={d.commands} status={e.status} runJob={job === null ? null : job.status} now={now} />
+          </section>
+
+          <section className="card" aria-label="내 메모">
+            <MemoBox id={`exp-memo-${e.id}`} memo={e.memo} onSave={(memo) => api.experiments.memo(e.id, memo)} />
           </section>
         </div>
 

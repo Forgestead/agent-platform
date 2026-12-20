@@ -7,6 +7,7 @@ import type { RunFn } from '../jobs/handlers.ts';
 import { JobService } from '../jobs/job-service.ts';
 import { ProjectService } from '../project/project-service.ts';
 import { RecordService } from '../record/record-service.ts';
+import type { Address, Work } from '../reference/address.ts';
 import { CandidateService } from '../reference/candidate-service.ts';
 import { type Downloaded, downloadPdf } from '../reference/download.ts';
 import { ReferenceService } from '../reference/reference-service.ts';
@@ -26,6 +27,8 @@ export interface ServiceDeps {
   /** 기본 실행기가 쓸 Claude Code 실행 파일(`CLAUDE_EXE_COMMAND`). 없거나 null 이면 core 가 찾는다. */
   readonly executable?: string | null;
   readonly download?: (url: string) => Promise<Downloaded>;
+  /** 주소(arXiv, DOI)의 서지 정보 묻기(시험이 바꾼다). 없으면 arXiv API, Crossref. */
+  readonly lookup?: (address: Address) => Promise<Work>;
   readonly windows?: () => boolean;
   /** 이 PC 에 없는 샌드박스 도구(시험이 바꾼다). 없으면 PATH 를 본다. */
   readonly sandboxMissing?: () => readonly string[];
@@ -47,6 +50,7 @@ export function createServices(db: ResearchDb, deps: ServiceDeps): AppServices {
   let jobs: JobService | null = null;
   const candidates = new CandidateService(db, recordEvents, projects, references, {
     download: deps.download ?? ((url) => downloadPdf(url)),
+    ...(deps.lookup === undefined ? {} : { lookup: deps.lookup }),
     analyze: (ref) => {
       jobs?.analyze(ref);
     },

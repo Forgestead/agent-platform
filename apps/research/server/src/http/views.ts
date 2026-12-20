@@ -74,6 +74,7 @@ export function referenceView(r: ReferenceRow): ReferenceView {
     status: r.status,
     addedBy: r.addedBy,
     note: r.note,
+    memo: r.memo,
     createdAt: r.createdAt.getTime(),
   };
 }
@@ -128,6 +129,7 @@ export function experimentView(e: ExperimentRow): ExperimentView {
     verdictBy: e.verdictBy,
     reproduction: e.reproduction,
     runInfo: e.runInfo,
+    memo: e.memo,
     runJobId: e.runJobId,
     createdAt: e.createdAt.getTime(),
     startedAt: ms(e.startedAt),

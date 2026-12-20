@@ -109,10 +109,21 @@ export interface RunInfo {
   readonly platform: string;
 }
 
-/** 발견의 출처 종류(설계 5.2 `record_finding`): 논문, 실험, 대화. */
-export const FINDING_SOURCES = ['PAPER', 'EXPERIMENT', 'CHAT'] as const;
+/** 발견의 출처 종류: 논문, 실험, 대화(Claude 가 `record_finding` 으로), 직접(사람이 현황에서 적은 것, 0.8.0). */
+export const FINDING_SOURCES = ['PAPER', 'EXPERIMENT', 'CHAT', 'USER'] as const;
 export type FindingSource = (typeof FINDING_SOURCES)[number];
-export const FINDING_SOURCE_LABELS: Readonly<Record<FindingSource, string>> = { PAPER: '논문', EXPERIMENT: '실험', CHAT: '대화' };
+export const FINDING_SOURCE_LABELS: Readonly<Record<FindingSource, string>> = {
+  PAPER: '논문',
+  EXPERIMENT: '실험',
+  CHAT: '대화',
+  USER: '직접',
+};
+/** Claude 가 `record_finding` 으로 고를 수 있는 출처(직접은 사람만 적는다). */
+export const CLAUDE_FINDING_SOURCES = ['PAPER', 'EXPERIMENT', 'CHAT'] as const satisfies readonly FindingSource[];
+
+/** 사람이 직접 적는 발견 한 줄과 메모(참고 문헌, 실험)의 최대 글자 수. 서버와 화면이 함께 쓴다. */
+export const FINDING_MAX = 300;
+export const MEMO_MAX = 4000;
 
 export type TodoOrigin = 'CLAUDE' | 'USER';
 
