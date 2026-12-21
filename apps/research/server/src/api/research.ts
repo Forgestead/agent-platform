@@ -40,6 +40,13 @@ export const JOB_KIND_LABELS: Readonly<Record<JobKind, string>> = {
   STATUS: '현황 정리',
 };
 
+/** 작업 종류 라벨. 연구 작업 9종 밖(하네스 작업 등)은 그대로 보인다. */
+export function jobKindLabel(kind: string): string {
+  return (JOB_KIND_LABELS as Readonly<Record<string, string>>)[kind] ?? HARNESS_KIND_LABELS[kind] ?? kind;
+}
+/** 하네스 작업 라벨(`api/harness.ts` 의 HARNESS_JOB_LABELS 와 같다. 이 파일은 아무것도 가져오지 않는다). */
+const HARNESS_KIND_LABELS: Readonly<Record<string, string>> = { H_MANAGER: 'Manager', H_WORK: '연구 작업', H_VERIFY: '검증' };
+
 export const REFERENCE_STATUSES = ['NEW', 'ANALYZING', 'DONE', 'FAILED', 'LINK_ONLY'] as const;
 export type ReferenceStatus = (typeof REFERENCE_STATUSES)[number];
 export const REFERENCE_STATUS_LABELS: Readonly<Record<ReferenceStatus, string>> = {

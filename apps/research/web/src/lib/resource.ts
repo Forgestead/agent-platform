@@ -137,7 +137,7 @@ export function useResource<T>(key: string | null, load: (signal: AbortSignal) =
     }
     if (m.type === 'record' && m.projectId === o.projectId && o.kinds?.includes(m.kind)) {
       schedule();
-    } else if (m.type === 'job' && m.job.projectId === o.projectId && o.jobKinds?.includes(m.job.kind)) {
+    } else if (m.type === 'job' && m.job.projectId === o.projectId && (o.jobKinds as readonly string[] | undefined)?.includes(m.job.kind)) {
       schedule();
     } else if (o.match?.(m)) {
       schedule();

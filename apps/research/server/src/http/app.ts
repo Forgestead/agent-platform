@@ -11,6 +11,7 @@ import type { AppServices } from '../boot/services.ts';
 import { researchSelf } from '../config/peers.ts';
 import { eventsRoute } from './events-route.ts';
 import { experimentRoutes } from './experiment-routes.ts';
+import { harnessRoutes } from './harness-routes.ts';
 import { jobRoutes } from './job-routes.ts';
 import { projectRoutes } from './project-routes.ts';
 import { referenceRoutes } from './reference-routes.ts';
@@ -36,6 +37,7 @@ export function createApi(s: AppServices, options: HttpOptions): Hono {
   referenceRoutes(app, s);
   experimentRoutes(app, s);
   jobRoutes(app, s);
+  harnessRoutes(app, s);
   // 상단바 「플랫폼 전환」 메뉴: GET /api/platforms, 다른 제품의 확인 호출 GET /api/platforms/self
   peerRoutes(app, { self: researchSelf(options.version, options.port), opts: options.peers });
   return app;

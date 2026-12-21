@@ -21,8 +21,8 @@ describe('router', () => {
     expect(hrefOf('experiments', { id: null })).toBe('/experiments');
   });
 
-  test('Alt+숫자는 1~4', () => {
-    expect(TABS.map((t) => t.key)).toEqual([1, 2, 3, 4]);
+  test('Alt+숫자는 1~5', () => {
+    expect(TABS.map((t) => t.key)).toEqual([1, 2, 3, 4, 5]);
   });
 
   test('쿼리의 양의 정수', () => {

@@ -2,7 +2,24 @@ import { log } from '@forgestead/agent-core/log.ts';
 
 /** 기록 종류. 화면은 이 이름으로 다시 읽을 곳과 잠깐 표시할 카드를 고른다. */
 export type RecordKind =
-  'project' | 'research-md' | 'stage' | 'positioning' | 'reference' | 'candidate' | 'comparison' | 'experiment' | 'finding' | 'todo';
+  | 'project'
+  | 'research-md'
+  | 'stage'
+  | 'positioning'
+  | 'reference'
+  | 'candidate'
+  | 'comparison'
+  | 'experiment'
+  | 'finding'
+  | 'todo'
+  // 연구 하네스(작업, 검증 보고서, 승인, 실험 실행, Manager 대화, 후속 후보, 설정)
+  | 'h-task'
+  | 'h-report'
+  | 'h-approval'
+  | 'h-run'
+  | 'h-message'
+  | 'h-followup'
+  | 'h-project';
 
 export interface RecordChange {
   readonly type: 'record';

@@ -1,4 +1,4 @@
-import { JOB_KIND_LABELS, type JobKind } from '@api/research.ts';
+import { jobKindLabel } from '@api/research.ts';
 import type { TimelineItem } from '@api/views.ts';
 
 import { ago, fullTime, span, stripKind } from '../../lib/format.ts';
@@ -8,7 +8,7 @@ import { Empty, JobBadge, RecordChips, recordHref } from '../../ui/bits.tsx';
 import { Clock } from '../../ui/icons.tsx';
 
 /** 작업 종류 -> 그 작업의 결과가 보이는 곳. */
-function kindHref(kind: JobKind, jobId: number): string {
+function kindHref(kind: string, jobId: number): string {
   switch (kind) {
     case 'ANALYZE':
       return '/literature?tab=library';
@@ -22,6 +22,10 @@ function kindHref(kind: JobKind, jobId: number): string {
     case 'EXP_PLAN':
     case 'EXP_RUN':
       return '/experiments';
+    case 'H_MANAGER':
+    case 'H_WORK':
+    case 'H_VERIFY':
+      return '/lab';
     default:
       return '/';
   }
@@ -47,7 +51,7 @@ export function TimelineCard({ timeline }: { readonly timeline: readonly Timelin
       ) : (
         <ol className="tline">
           {timeline.map((t) => {
-            const label = JOB_KIND_LABELS[t.kind];
+            const label = jobKindLabel(t.kind);
             const href = kindHref(t.kind, t.id);
             return (
               <li key={t.id} className={`tl-row st-${t.status.toLowerCase()}`}>

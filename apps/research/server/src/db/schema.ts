@@ -26,6 +26,8 @@ import type {
  * 고친 뒤에는 `bun run db:generate <이름>` 으로 마이그레이션을 만든다.
  */
 export { job, jobEvent, jobQueuePause } from '@forgestead/agent-core/jobs/schema.ts';
+// 연구 하네스의 표(harness-schema.ts)
+export * from './harness-schema.ts';
 
 /** 지금 시각(밀리초). `unixepoch('subsec')` 는 macOS 의 옛 SQLite(3.39)에 없어 `julianday` 로 잰다(core 와 같다). */
 const NOW_MS = sql`(cast(round((julianday('now') - 2440587.5) * 86400000) as integer))`;

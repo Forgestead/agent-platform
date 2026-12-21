@@ -1,10 +1,10 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * 탭 주소: `/`(현황), `/literature`, `/experiments`, `/chat`. 탭 안의 고른 것은 쿼리로 둔다
+ * 탭 주소: `/`(현황), `/literature`, `/experiments`, `/chat`, `/lab`(연구실). 탭 안의 고른 것은 쿼리로 둔다
  * (`/literature?tab=library&ref=3`, `/experiments?id=5`, `/chat?job=12`). 서버는 점이 없는 주소를 모두 index.html 로 돌려준다.
  */
-export type TabId = 'overview' | 'literature' | 'experiments' | 'chat';
+export type TabId = 'overview' | 'literature' | 'experiments' | 'chat' | 'lab';
 
 export interface TabDef {
   readonly id: TabId;
@@ -19,6 +19,8 @@ export const TABS: readonly TabDef[] = [
   { id: 'literature', path: '/literature', label: '문헌', key: 2 },
   { id: 'experiments', path: '/experiments', label: '실험', key: 3 },
   { id: 'chat', path: '/chat', label: '대화', key: 4 },
+  // 연구 하네스: 파일 목록, Manager 대화, 작업과 검증, 실험 그래프를 한 화면에(`/lab?task=3`, `/lab?run=2`, `/lab?file=...`)
+  { id: 'lab', path: '/lab', label: '연구실', key: 5 },
 ];
 
 export interface Route {

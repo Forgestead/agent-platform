@@ -7,6 +7,7 @@ import m2 from './0002_shell_read_paths.sql' with { type: 'text' };
 import m3 from './0003_job_queue_pause.sql' with { type: 'text' };
 import m4 from './0004_experiment_verdict.sql' with { type: 'text' };
 import m5 from './0005_memos.sql' with { type: 'text' };
+import m6 from './0006_harness.sql' with { type: 'text' };
 
 /** 적용 순서대로. 이미 배포한 항목은 고치거나 지우지 않는다. */
 export const MIGRATIONS: readonly Migration[] = [
@@ -16,4 +17,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { tag: '0003_job_queue_pause', sql: m3 },
   { tag: '0004_experiment_verdict', sql: m4 },
   { tag: '0005_memos', sql: m5 },
+  { tag: '0006_harness', sql: m6 },
 ];
