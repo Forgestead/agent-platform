@@ -75,7 +75,8 @@ cd server && bun run lint && cd ../web && bun run lint   # 포맷, 린트(core l
     `os.rename`, `tar -x -C` 는 써졌다). 셸이 있는 종류는 `KindSpec.shellDenyWrites`(「실행」은 `APP_MANAGED_DIRS` 와
     `AUTORUN_PATHS`, `EXP_RUN` 은 `AUTORUN_PATHS`)를 `sandboxDenyWrite` 가 절대 경로(등록한 경로와 실제 경로)로 바꿔
     `sandbox.filesystem.denyWrite` 에 넣는다. Linux 는 시작할 때 있는 자리만 막아서 처리기가 「실행」 앞에 앱 관리 폴더를
-    만든다. 넣은 뒤 smoke `chatrun`(macOS)에서 python `open()`, `os.rename`, `tar -x -C` 가 모두 OS 층에서 막혔다.
+    만든다(2.1.353 Linux 는 없는 자리도 막았다). 넣은 뒤 smoke `chatrun`(macOS, Linux)에서 python `open()`, `os.rename`,
+    `tar -x -C` 가 모두 OS 층에서 막혔다.
     smoke 는 모델이 하지 않은 단계를 「미시도」로 따로 세고 통과로 치지 않는다.
   - 권한 규칙 비교는 대소문자를 가리지 않는다(Claude Code 가 `ignorecase` 로 맞춘다, smoke `chat` 실측). 막는 자리를
     바꾸면 `bun run research:smoke -- chat chatrun` 으로 다시 잰다.
