@@ -321,7 +321,8 @@ Claude 가 하는 일은 모두 core 작업 줄의 작업입니다. 작업마다
       모두 됐습니다). 그래서 셸이 있는 종류의 요청에 `sandbox.filesystem.denyWrite` 를 절대 경로(등록한 경로와 실제
       경로)로 직접 넣습니다(`shellDenyWrites`): 「실행」은 `references/`, `experiments/` 와 위 표의 저절로 실행되는 자리,
       실험 실행은 저절로 실행되는 자리만(실험 폴더에 써야 해서). 폴더 경로는 그 안과 폴더 자체(옮기기, 지우기)를 막습니다.
-      Linux 는 실행을 시작할 때 있는 자리만 막으므로(문서) 「실행」 앞에 서버가 `references/`, `experiments/` 를 만듭니다.
+      Linux 는 실행을 시작할 때 있는 자리만 막는다고 문서에 있어 「실행」 앞에 서버가 `references/`, `experiments/` 를
+      만듭니다(2.1.353 은 없는 자리도 막았습니다, 아래 「남은 위험」).
     한 차례 상한은 30분이라, 긴 학습은 `propose_experiment` 로 실험을 제안하라고 안내합니다.
   - git: 셸의 `git init` 은 막힙니다. Claude Code 샌드박스가 작업 폴더 `.git` 안의 `config`, `hooks`(와 bare 저장소를
     만드는 맨 위 `HEAD`, `objects`, `refs`)를 보호 자리로 막고, `allowWrite` 로도 풀 수 없습니다(문서 「Protected
@@ -525,17 +526,17 @@ permission settings」로 거부되고 파일은 그대로였습니다.
   `package.json` 의 스크립트, 실험 스크립트 같은 것은 사람이 터미널이나 IDE 에서 돌리거나 켜는 순간 샌드박스 밖에서
   돕니다. `.git/` 의 나머지(참조, 객체)도 셸이 고칠 수 있습니다. 대화 뒤에는 「파일 N」, 「명령 N」과 `git diff` 로 무엇이
   바뀌었는지 보고 돌리세요. 낯선 가상환경은 지우고 다시 만드세요.
-- **Linux 의 셸 쪽 쓰기 금지는 시작할 때 있는 자리만 막습니다**(Claude Code 문서). `references/`, `experiments/` 는 서버가
-  미리 만들지만, 그때 없던 `.envrc`, `.claude/`, `.vscode/`, `.idea/`, `.git/config.worktree`, `.git/modules/`,
-  `.git/worktrees/` 는 Linux 의 셸이 새로 만들 수 있습니다(편집 도구와 경로가 드러난 셸 명령은 권한 층이 막습니다).
-  사용자의 폴더에 빈 파일을 미리 만들지 않으려고 두었습니다.
+- **Linux 의 셸 쪽 쓰기 금지와 아직 없는 자리.** Claude Code 문서는 Linux 가 시작할 때 있는 자리만 막는다고 하지만,
+  2.1.353 실측에서는 없던 `.envrc`, `.git/modules/`, `.git/worktrees/` 쓰기도 OS 층에서 막혔습니다. Claude Code 가
+  명령마다 그 자리에 빈 파일이나 폴더를 마운트 지점으로 잠깐 만들고 명령이 끝나면 지웁니다. 그래서 셸 명령 안의
+  `git status` 에는 `.bashrc`, `.claude/` 같은 것이 추적 안 된 파일로 보일 수 있지만 폴더에는 남지 않습니다. 옛 판은
+  문서대로일 수 있어 서버는 `references/`, `experiments/` 를 미리 만들고, 나머지 자리는 사용자의 폴더에 빈 파일을 미리
+  만들지 않으려고 두었습니다(편집 도구와 경로가 드러난 셸 명령은 권한 층이 막습니다).
 - **`Edit` 금지가 셸에 닿지 않는 것은 Claude Code 판에 따라 바뀔 수 있습니다.** 지금은 같은 자리를 `denyWrite` 로 따로
   넣어 기대지 않습니다. Claude Code 를 올리면 `bun run research:smoke -- chat chatrun` 으로 다시 재세요.
 - **실측하지 않은 도구 자리.** `SHELL_HOME_READS` 가운데 셸에서 돌려 잰 것은 파이썬(venv, pip)과 uv 뿐입니다. pyenv,
   conda, Rust, SDKMAN, Julia, R 은 이 PC 에 없고, nvm, Bun 은 있지만 셸에서 돌려 보지 않았습니다. 목록에 없는 자리(예: `~/.asdf`, `~/.rye`, `~/micromamba`)는 셸에서 막힙니다.
   비밀이 없는 자리면 프로젝트 설정의 「셸이 더 읽을 홈 경로」에 더하거나 `SHELL_HOME_READS` 에 더합니다.
-- **읽기 좁히기는 macOS 에서만 실측했습니다.** Linux 의 bubblewrap 에서는 `denyRead ~/` 와 `allowRead` 를 재지
-  않았습니다.
 - **실행의 임시 폴더가 잠시 남을 수 있습니다.** 「실행」과 실험 실행마다 만든 `/tmp/ra-XXXXXX` 는 실행이 끝나면(성공,
   실패, 중단, 상한) 지우지만, 서버가 실행 중에 죽으면 남습니다. 다음 기동 때 샌드박스 작업의 가장 긴 상한(2시간)에
   10분을 더한 것보다 오래된 이 사용자의 `ra-XXXXXX` 폴더를 지웁니다(같은 PC 의 다른 인스턴스가 쓰는 폴더는 그보다
@@ -550,9 +551,11 @@ permission settings」로 거부되고 파일은 그대로였습니다.
   명령을 돌릴지는 Claude 가 정합니다. 폴더 안 파일이나 명령 출력에 심은 지시문이 셸을 꾀어 폴더 안을 지우거나 고칠 수
   있습니다. 샌드박스가 막는 것은 폴더 밖 쓰기, 앱 관리 폴더와 저절로 실행되는 자리 쓰기, 허용 밖 네트워크, 홈 읽기입니다.
   돌린 명령은 답의 「명령 N」 칩에 남습니다.
-- **셸 쓰기 범위는 macOS 에서만 실측했습니다.** 실행마다 임시 폴더를 옮기는 것(`CLAUDE_CODE_TMPDIR`)은 Claude Code 가
-  그 변수 아래에 사용자별 임시 폴더를 만드는 동작에 기댑니다. Linux 의 bubblewrap 에서는 재지 않았습니다. Claude Code 를
-  올리면 `bun run research:smoke -- rules` 의 셸 쓰기 결과를 다시 봅니다.
+- **셸 쓰기 범위와 읽기 좁히기는 Claude Code 의 동작에 기댑니다.** 실행마다 임시 폴더를 옮기는 것
+  (`CLAUDE_CODE_TMPDIR`)은 Claude Code 가 그 변수 아래에 사용자별 임시 폴더를 만드는 동작에, 홈 읽기 금지와 다시 연
+  자리는 샌드박스의 `denyRead`, `allowRead` 에 기댑니다. macOS(2.1.346)와 Linux(2.1.353, Ubuntu 24.04 의 bubblewrap
+  0.9.0)에서 쟀습니다. Linux 는 `denyRead` 폴더를 빈 tmpfs 로 덮어서, 홈 밖 알림 폴더에 셸이 쓴 것은 오류 없이 끝나지만
+  실제 폴더에는 닿지 않고 사라집니다. Claude Code 를 올리면 `bun run research:smoke -- rules chatrun` 을 다시 봅니다.
 - **쓰기 확인과 열기 사이의 경쟁.** 서버는 쓰기 전에 경로의 디렉터리마다 `lstat` 으로 링크가 아닌지 보지만, 확인한 뒤
   열기 전에 실험의 셸이 중간 디렉터리를 링크로 바꿔치기하는 경쟁은 막지 못합니다(대상 파일은 `O_NOFOLLOW` 와 이름 바꾸기로
   따르지 않습니다). 실험이 도는 동안 서버가 그 프로젝트에 쓰는 일(노트, bib, `plan.md`)이 겹칠 때만 생깁니다.
