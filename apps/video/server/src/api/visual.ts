@@ -1,0 +1,135 @@
+/**
+ * 강의 영상 한 편의 화면 설계(장면, 도식, 박자). Claude 가 맞춤 도구로 남기고 서버가 검사, 렌더링한다.
+ * 화면(`web/`)도 미리보기에 같은 타입을 읽으므로 이 파일은 같은 폴더의 파일만 가져온다(`test/api-contract.test.ts`).
+ *
+ * 화면 좌표는 16 x 9 칸이다(1칸 = 1920x1080 에서 120px). 위 1칸은 장면 제목 띠, 아래 0.5칸은 여백으로 둔다.
+ * 장면은 박자(beat)의 줄이고, 박자 하나는 내레이션 한 덩이와 그때 나타나거나(show) 강조되거나(focus) 사라지는(hide)
+ * 요소다. 박자의 길이는 음성의 실제 길이로 정해져서 화면과 말이 어긋나지 않는다.
+ */
+
+export const STAGE_COLS = 16;
+export const STAGE_ROWS = 9;
+/** 장면 제목 띠가 쓰는 위 칸(요소는 이 아래에 둔다, 제목이 없는 장면은 0 부터). */
+export const HEADING_ROWS = 1;
+
+export const TONES = ['blue', 'green', 'orange', 'red', 'purple', 'teal', 'gray'] as const;
+export type Tone = (typeof TONES)[number];
+
+export const TEXT_STYLES = ['title', 'heading', 'body', 'caption', 'note'] as const;
+export type TextStyle = (typeof TEXT_STYLES)[number];
+
+export const BOX_SHAPES = ['rect', 'round', 'cylinder', 'circle'] as const;
+export type BoxShape = (typeof BOX_SHAPES)[number];
+
+export const CHART_KINDS = ['bar', 'line'] as const;
+export type ChartKind = (typeof CHART_KINDS)[number];
+
+/** 위치와 크기(칸). x 는 0~16, y 는 0~9. */
+export type Cell = readonly [number, number];
+
+interface Placed {
+  readonly id: string;
+  readonly at: Cell;
+  readonly size: Cell;
+}
+
+/** 글. `**굵게**` 와 `` `코드` `` 만 꾸밈으로 읽는다. */
+export interface TextElement extends Placed {
+  readonly kind: 'text';
+  readonly text: string;
+  readonly style: TextStyle;
+  readonly align: 'left' | 'center';
+}
+
+/** 글머리 목록. 항목 하나는 `<id>.<번호>`(1부터)로 따로 나타내거나 강조한다. */
+export interface BulletsElement extends Placed {
+  readonly kind: 'bullets';
+  readonly items: readonly string[];
+}
+
+/** 상자(개념, 장치, 디스크). `sub` 는 상자 안 작은 둘째 줄. */
+export interface BoxElement extends Placed {
+  readonly kind: 'box';
+  readonly label: string;
+  readonly sub: string | null;
+  readonly tone: Tone;
+  readonly shape: BoxShape;
+}
+
+/** 두 요소(또는 격자 칸 같은 부분)를 잇는 화살표. 나타날 때 선이 그려진다. */
+export interface ArrowElement {
+  readonly id: string;
+  readonly kind: 'arrow';
+  readonly from: string;
+  readonly to: string;
+  readonly label: string | null;
+  readonly tone: Tone;
+  readonly dashed: boolean;
+}
+
+/**
+ * 칸 격자(배열, 디스크 줄무늬, 메모리 블록). 부분은 `<id>.r<줄>`, `<id>.c<칸>`, `<id>.r<줄>c<칸>`(1부터)이다.
+ * `tones` 는 칸마다 색(null 은 기본), `rows` 와 같은 모양이어야 한다.
+ */
+export interface GridElement extends Placed {
+  readonly kind: 'grid';
+  readonly rows: readonly (readonly string[])[];
+  readonly tones: readonly (readonly (Tone | null)[])[] | null;
+  readonly colLabels: readonly string[] | null;
+  readonly rowLabels: readonly string[] | null;
+}
+
+/** 표. 줄 하나는 `<id>.r<번호>`(머리 줄 다음부터 1). */
+export interface TableElement extends Placed {
+  readonly kind: 'table';
+  readonly header: readonly string[];
+  readonly rows: readonly (readonly string[])[];
+}
+
+/** 수식(KaTeX 문법). */
+export interface FormulaElement extends Placed {
+  readonly kind: 'formula';
+  readonly tex: string;
+}
+
+/** 막대, 꺾은선 그래프. 계열 하나는 `<id>.s<번호>`(1부터). */
+export interface ChartElement extends Placed {
+  readonly kind: 'chart';
+  readonly chart: ChartKind;
+  readonly labels: readonly string[];
+  readonly series: readonly { readonly name: string; readonly values: readonly number[]; readonly tone: Tone }[];
+  readonly unit: string | null;
+}
+
+/** 코드 조각(고정폭). */
+export interface CodeElement extends Placed {
+  readonly kind: 'code';
+  readonly code: string;
+}
+
+export type VisualElement =
+  TextElement | BulletsElement | BoxElement | ArrowElement | GridElement | TableElement | FormulaElement | ChartElement | CodeElement;
+
+export type ElementKind = VisualElement['kind'];
+
+/** 박자: 내레이션 한 덩이와 그때 바뀌는 요소(요소 id 나 부분 id). */
+export interface Beat {
+  readonly say: string;
+  readonly show: readonly string[];
+  readonly focus: readonly string[];
+  readonly hide: readonly string[];
+}
+
+export interface VisualScene {
+  readonly id: string;
+  /** 위 띠에 적는 장면 제목. 유튜브 챕터 이름도 된다. null 이면 띠 없이 화면 전체를 쓴다. */
+  readonly heading: string | null;
+  readonly elements: readonly VisualElement[];
+  readonly beats: readonly Beat[];
+}
+
+/** 영상 한 편. 첫 장면 앞에 제목 화면을 서버가 붙인다(제목, 과목, 편 번호). */
+export interface EpisodeVisual {
+  readonly title: string;
+  readonly scenes: readonly VisualScene[];
+}

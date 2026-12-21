@@ -1,0 +1,128 @@
+import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+import type { EpisodeVisual } from '../api/visual.ts';
+import { arrowsSvg, elementHtml, escapeHtml, inline } from './element-html.ts';
+import { stageRuntime } from './page-runtime.ts';
+import { BACKGROUND, CELL_PX, CODE_FONT_CELLS, HEIGHT, INK, INK_DIM, ITEM_FONT_CELLS, PANEL, TONE_COLORS, WIDTH } from './theme.ts';
+import type { Timeline } from './timeline.ts';
+
+/**
+ * 영상 한 편의 장면 쪽(HTML 한 장). 모든 장면이 한 쪽에 있고, `window.__seek(t)` 가 시각 t 의 장면만 보인다.
+ * 글꼴(Pretendard)과 수식(KaTeX)은 설치된 패키지의 파일을 `file://` 로 읽으므로 쪽도 파일로 써서 연다(`frames.ts`).
+ */
+
+/** 제목 화면에 적는 것. */
+export interface CoverInfo {
+  readonly title: string;
+  /** 위 작은 줄(예: 과목 이름과 주차). */
+  readonly series: string | null;
+  /** 편 표시(예: 3편 중 1편). */
+  readonly part: string | null;
+}
+
+function assetUrl(specifier: string): string {
+  return pathToFileURL(Bun.resolveSync(specifier, import.meta.dir)).href;
+}
+
+function fontFaces(): string {
+  const dir = dirname(Bun.resolveSync('pretendard/dist/web/static/woff2/Pretendard-Regular.woff2', import.meta.dir));
+  const faces = [
+    ['Regular', 400],
+    ['SemiBold', 600],
+    ['Bold', 700],
+    ['ExtraBold', 800],
+  ] as const;
+  return faces
+    .map(
+      ([name, weight]) =>
+        `@font-face{font-family:Pretendard;font-weight:${weight};src:url("${pathToFileURL(join(dir, `Pretendard-${name}.woff2`)).href}") format("woff2")}`,
+    )
+    .join('\n');
+}
+
+const CSS = `
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:${WIDTH}px;height:${HEIGHT}px;overflow:hidden;background:${BACKGROUND}}
+body{font-family:Pretendard,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;color:${INK};-webkit-font-smoothing:antialiased;word-break:keep-all;overflow-wrap:anywhere}
+section.scene{position:absolute;inset:0;background:${BACKGROUND};display:none}
+section.scene::before{content:'';position:absolute;inset:0;background:radial-gradient(1200px 700px at 85% -10%,rgba(96,165,250,.10),transparent 60%),radial-gradient(900px 600px at -10% 110%,rgba(192,132,252,.08),transparent 60%)}
+header.heading{position:absolute;left:${CELL_PX * 0.5}px;top:${CELL_PX * 0.28}px;right:${CELL_PX * 0.5}px;height:${CELL_PX * 0.6}px;display:flex;align-items:center;gap:20px;font-size:${CELL_PX * 0.4}px;font-weight:700}
+header.heading::before{content:'';width:10px;height:${CELL_PX * 0.42}px;border-radius:5px;background:${TONE_COLORS.blue}}
+.el{position:absolute;opacity:0;transform:translateY(calc(var(--enter,0)*24px))}
+.fit{width:100%;max-height:100%;overflow:hidden}
+.t-title{font-weight:800;line-height:1.25}
+.t-heading{font-weight:700;line-height:1.3}
+.t-body{line-height:1.45}
+.t-caption{line-height:1.45;color:${INK_DIM}}
+.t-note{line-height:1.45;color:${INK_DIM};font-style:italic}
+.el b{color:#fde68a;font-weight:700}
+.el code{font-family:'JetBrains Mono',Menlo,Consolas,monospace;background:rgba(148,163,184,.18);padding:0 .25em;border-radius:6px;font-size:.92em}
+.k-bullets ul{list-style:none;font-size:${CELL_PX * ITEM_FONT_CELLS}px;line-height:1.45;display:flex;flex-direction:column;gap:.35em}
+.k-bullets li{position:relative;padding-left:1.1em;transform:translateY(calc(var(--enter,0)*16px));border-radius:10px;background:rgba(253,224,71,calc(var(--f,0)*.14))}
+.k-bullets li::before{content:'';position:absolute;left:.15em;top:.55em;width:.42em;height:.42em;border-radius:50%;background:${TONE_COLORS.blue}}
+.box{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px 14px;border:3px solid var(--tone);background:color-mix(in srgb,var(--tone) 14%,${PANEL});border-radius:18px;box-shadow:0 0 calc(var(--f,0)*36px) color-mix(in srgb,var(--tone) 80%,transparent);transform:scale(calc(1 + var(--f,0)*.05))}
+.box .fit{font-size:${CELL_PX * ITEM_FONT_CELLS}px}
+.box .label{font-weight:700;line-height:1.25}
+.box .sub{font-size:.74em;color:${INK_DIM};margin-top:.25em;line-height:1.3}
+.s-rect{border-radius:6px}
+.s-circle{border-radius:50%}
+.s-cylinder{border-radius:50%/14%}
+.gcell{position:absolute;display:flex;align-items:center;justify-content:center;border:2px solid ${BACKGROUND};background:color-mix(in srgb,var(--tone,#475569) 32%,${PANEL});font-size:${CELL_PX * 0.27}px;font-weight:600;transform:translateY(calc(var(--enter,0)*14px)) scale(calc(1 + var(--f,0)*.08));box-shadow:inset 0 0 0 calc(var(--f,0)*4px) #fde047;border-radius:8px;z-index:calc(1 + var(--f,0))}
+.glabel{position:absolute;display:flex;align-items:center;justify-content:center;font-size:${CELL_PX * 0.24}px;color:${INK_DIM};font-weight:600}
+.glabel.row{justify-content:flex-end;padding-right:14px}
+.k-table table{width:100%;height:100%;border-collapse:collapse;font-size:${CELL_PX * 0.28}px;table-layout:fixed}
+.k-table th{background:rgba(96,165,250,.22);font-weight:700;padding:6px 10px;text-align:left}
+.k-table td{padding:6px 10px;border-top:1px solid rgba(148,163,184,.25);background:rgba(253,224,71,calc(var(--f,0)*.16))}
+.k-table tr{transform:translateY(calc(var(--enter,0)*12px))}
+.formula{display:flex;align-items:center;justify-content:center;height:100%;font-size:${CELL_PX * 0.46}px}
+.formula .katex-display{margin:0}
+.k-code pre{font-family:'JetBrains Mono',Menlo,Consolas,monospace;font-size:${CELL_PX * CODE_FONT_CELLS}px;line-height:1.5;background:#0b1220;border:1px solid rgba(148,163,184,.25);border-radius:14px;padding:18px 22px;height:100%;white-space:pre-wrap}
+.k-chart .axis{stroke:${INK_DIM};stroke-width:2}
+.k-chart .tick{fill:${INK_DIM};font-size:${CELL_PX * 0.22}px;font-family:inherit}
+.k-chart g{transform:translateY(calc(var(--enter,0)*20px))}
+svg.arrows{position:absolute;inset:0;width:${WIDTH}px;height:${HEIGHT}px;pointer-events:none;overflow:visible}
+.arrow{opacity:0}
+.arrow path{fill:none;stroke:var(--tone);stroke-width:5;stroke-dasharray:1;stroke-dashoffset:1;stroke-linecap:round}
+.arrow path.dashed{stroke-width:4}
+.arrow text{fill:${INK};font-size:${CELL_PX * 0.24}px;font-family:inherit;font-weight:600;paint-order:stroke;stroke:${BACKGROUND};stroke-width:8px}
+.cover{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:0 ${CELL_PX * 1.4}px}
+.cover .series{font-size:${CELL_PX * 0.32}px;color:${TONE_COLORS.blue};font-weight:700;letter-spacing:.04em}
+.cover h1{font-size:${CELL_PX * 0.9}px;font-weight:800;line-height:1.2;margin-top:24px;max-width:${CELL_PX * 13}px}
+.cover .part{font-size:${CELL_PX * 0.3}px;color:${INK_DIM};margin-top:30px}
+.cover .bar{width:${CELL_PX * 1.6}px;height:10px;border-radius:5px;background:linear-gradient(90deg,${TONE_COLORS.blue},${TONE_COLORS.purple});margin-top:40px}
+`;
+
+export function coverHtml(cover: CoverInfo, end: number): string {
+  return (
+    `<section class="scene" data-scene="__cover" data-start="0" data-end="${end}"><div class="cover">` +
+    (cover.series === null ? '' : `<div class="series">${escapeHtml(cover.series)}</div>`) +
+    `<h1>${inline(cover.title)}</h1><div class="bar"></div>` +
+    (cover.part === null ? '' : `<div class="part">${escapeHtml(cover.part)}</div>`) +
+    '</div></section>'
+  );
+}
+
+export function buildPage(visual: EpisodeVisual, timeline: Timeline, cover: CoverInfo): string {
+  const cues: Record<string, Record<string, { a: number; d: number | null; f: (readonly [number, number])[] }>> = {};
+  const sections = visual.scenes.map((scene, i) => {
+    const time = timeline.scenes[i]!;
+    cues[scene.id] = Object.fromEntries(
+      [...time.cues.entries()].map(([ref, c]) => [ref, { a: c.appear, d: c.disappear, f: [...c.focus] }]),
+    );
+    return (
+      `<section class="scene" data-scene="${scene.id}" data-start="${time.start}" data-end="${time.end}">` +
+      (scene.heading === null ? '' : `<header class="heading">${inline(scene.heading)}</header>`) +
+      scene.elements.map(elementHtml).join('') +
+      arrowsSvg(scene) +
+      '</section>'
+    );
+  });
+  return `<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<link rel="stylesheet" href="${assetUrl('katex/dist/katex.min.css')}">
+<style>${fontFaces()}\n${CSS}</style></head><body>
+${coverHtml(cover, timeline.cover.end)}
+${sections.join('\n')}
+<script>window.__CUES=${JSON.stringify(cues)};(${stageRuntime.toString()})();</script>
+</body></html>`;
+}

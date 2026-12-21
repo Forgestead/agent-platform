@@ -1,6 +1,6 @@
 {
   "name": "video-agent-server",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "db:generate": "bun --no-env-file scripts/db-generate.ts",
     "video:smoke": "bun --no-env-file scripts/video-smoke.ts",
+    "render:sample": "bun --no-env-file scripts/render-sample.ts",
     "lint": "bun --bun eslint . && bun --bun prettier --check .",
     "format": "bun --bun eslint --fix . && bun --bun prettier --write ."
   },
@@ -21,6 +22,9 @@
     "drizzle-orm": "0.45.4",
     "fflate": "^0.8.2",
     "hono": "^4.10.0",
+    "katex": "0.19.1",
+    "playwright-core": "1.63.0",
+    "pretendard": "1.3.9",
     "zod": "^4.0.0"
   },
   "devDependencies": {
