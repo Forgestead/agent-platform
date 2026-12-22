@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import { AgentTimeoutError, type RunRequest, type RunResult, UsageLimitError } from '../src/agent/coding-agent.ts';
-import { parseIssueSpec } from '../src/issue/agent-service.ts';
+import { parseIssueSpec } from '../src/issue/agent-intake.ts';
 import { DESIGN, type Harness, harness, type HarnessOptions, issue, result, SHA1, SUMMARY } from './support/issue-harness.ts';
 
 const PASS = result('## 판정\nPASS\n## 근거\n- 요구 사항을 충족한다');

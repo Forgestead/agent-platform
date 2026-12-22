@@ -1,6 +1,6 @@
 import type { RunResult } from '../agent/coding-agent.ts';
 import type { IssueConfig } from '../config/issue.ts';
-import type { IssueAgentDeps } from './agent-service.ts';
+import type { IssueAgentDeps } from './agent-deps.ts';
 import { MergeGateRun } from './merge-gate-run.ts';
 import type { WaitTarget } from './notifier.ts';
 import { PrCheck } from './pr-check.ts';

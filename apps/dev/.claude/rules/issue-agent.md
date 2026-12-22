@@ -52,9 +52,31 @@ PR_REVIEWING, PR_FIXING, MERGING 은 칸을 쥔다.
 
 ## 구성
 
-상태 기계는 `agent-service.ts` 의 `IssueAgentService` 다.
+상태 기계는 `agent-service.ts` 의 `IssueAgentService` 와 그 단계별 부품(`agent-*.ts`)이다.
 상태, 전이, 문구, 대화를 처리한다.
 나머지는 협력 객체다.
+
+### 서비스와 단계별 부품
+
+`IssueAgentService` 는 바깥(화면, 메신저, 스케줄러)이 부르는 문이다. 일은 부품이 한다(3.10.1 뒤에 나눔).
+서비스가 `agent-context.ts` 의 `AgentContext` 를 하나 만들고, 부품은 이것을 거쳐 서로를 부른다.
+
+| 파일                | 부품            | 맡은 일                                                    |
+|---------------------|-----------------|------------------------------------------------------------|
+| `agent-deps.ts`     |                 | 의존(`IssueAgentDeps`)과 함께 쓰는 형                      |
+| `agent-context.ts`  | `AgentContext`  | 함께 쓰는 메모리 상태, 상태 전이(`transition`), Claude 실행 |
+| `agent-intake.ts`   | `AgentIntake`   | 라벨 스캔, 이슈 목록, 수동 시작, 이슈 등록                 |
+| `agent-schedule.ts` | `AgentSchedule` | 기동 정리, 칸 고르기, 선분석 걸기, 한도 뒤 잇기            |
+| `agent-analyze.ts`  | `AgentAnalyze`  | 분석, 선분석, 설계안, 다시 설계                            |
+| `agent-fix.ts`      | `AgentFix`      | 코드 수정, 자동 재수정, 리뷰 대기 보고                     |
+| `agent-verify.ts`   | `AgentVerify`   | 검사와 독립 리뷰어, 리뷰 확인 자동                         |
+| `agent-push.ts`     | `AgentPush`     | 커밋, 푸시, PR 만들기                                      |
+| `agent-reply.ts`    | `AgentReply`    | 확인 답변 받기와 처리                                      |
+| `agent-command.ts`  | `AgentCommand`  | `이슈 ...` 명령, 상태 글, 확인 재촉                        |
+| `agent-abort.ts`    | `AgentAbort`    | 중단, 실패 처리                                            |
+| `agent-view.ts`     | `AgentView`     | 화면 조회, 변경 내용(diff)                                 |
+
+### 협력 객체
 
 | 파일               | 맡은 일                          |
 |--------------------|----------------------------------|
@@ -97,7 +119,8 @@ PR 단계(CI_WAIT 부터 병합까지)는 서비스에서 떼어 부품 파일�
 
 - 규칙 문서의 `#이름` 은 옛 비공개 메서드 이름이다. 부품에서 밖에서 부르는 것은 `#` 없는 같은 이름이다.
   - 예: `#toMergeWait` 는 `PrWait.toMergeWait`, `#mergeGate` 는 `MergeGateRun` 의 `#mergeGate`.
-- 상태 전이, 칸 고르기, 대기 알림은 서비스에 남고 부품은 `PrHost` 로 부른다.
+  - 단계별 부품도 같다. 예: `#startNextIfIdle` 은 `AgentSchedule.startNextIfIdle`.
+- 상태 전이, 칸 고르기, 대기 알림은 단계별 부품에 있고 PR 단계 부품은 `PrHost` 로 부른다.
 - 중단 표시(`abortRequested`)와 PR 확인의 메모리 상태는 `PrContext` 에 있다. 서비스의 앞 단계도 함께 쓴다.
 
 ### 순수 함수 파일

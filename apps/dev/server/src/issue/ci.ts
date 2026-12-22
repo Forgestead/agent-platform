@@ -3,7 +3,7 @@ import type { CiCheckView, CiDetail } from '../api/agent.ts';
 /**
  * CI 판정의 순수 부분(설계서 §2): GraphQL `statusCheckRollup` 응답 읽기·쪽 합치기, rollup 판정, 워크플로 YAML 이
  * 이 PR 에서 도는지 맞추기, GHES GraphQL 주소, 로그 끝 자르기, 화면·프롬프트용 글.
- * 바깥 호출(GitHub API·git)은 `github-client.ts`·`git-runner.ts` 가 하고, 상태 전이는 `agent-service.ts` 가 한다.
+ * 바깥 호출(GitHub API·git)은 `github-client.ts`·`git-runner.ts` 가 하고, 상태 전이는 `agent-context.ts` 가 한다.
  */
 
 /** CheckRun·StatusContext 를 한 모양으로 읽은 체크 한 줄. */

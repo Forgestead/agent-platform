@@ -296,7 +296,7 @@ macOS 에서는 `bun:sqlite` 가 OS 의 SQLite 를 쓴다. macOS 13 은 3.39 다
 
 ### 상태 전이와 스키마
 
-- 상태 전이는 반드시 `IssueAgentService` 의 `#transition` 을 거친다.
+- 상태 전이는 반드시 `AgentContext` 의 `transition` 을 거친다.
   이 함수가 이벤트를 기록하고 확인 대기 세대를 올린다.
 - DB 스키마 변경은 `db/schema.ts` 를 고치고 `bun run db:generate` 를 돌린다.
   자세한 것은 이 문서의 DB 절에 있다.
