@@ -6,10 +6,13 @@ import { api } from '../../lib/api.ts';
 import { useEvery } from '../../lib/awake.tsx';
 import { KEYS, readText, writeJson } from '../../lib/storage.ts';
 import { toast } from '../../ui/toast.tsx';
-import { FilePanel, useFilePanel } from './FilePanel.tsx';
+import { FilePanel } from './FilePanel.tsx';
 import { Finder } from './Finder.tsx';
 import { SelAsk } from './SelAsk.tsx';
-import { changedMap, type ChangeKind, followThread, isLiveTurn, parseHash, readPopOpen } from './view.ts';
+import { useFilePanel } from './use-file-panel.ts';
+import { followThread, isLiveTurn, parseHash } from './view.ts';
+import { changedMap, type ChangeKind } from './view-files.ts';
+import { readPopOpen } from './view-input.ts';
 
 const NO_CHANGES: ReadonlyMap<string, ChangeKind> = new Map();
 /** 대화 상세를 활동 로그 없이 받는다(차례만 본다 — afterId 가 마지막 이벤트보다 크면 로그가 비어 온다) */

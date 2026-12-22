@@ -5,7 +5,8 @@ import { memo, useMemo } from 'react';
 import { useNow } from '../../lib/awake.tsx';
 import { dur, fmt } from '../../lib/format.ts';
 import { mdLite } from '../../lib/md-lite.ts';
-import { changedFiles, liveLog, STATE_KO } from './view.ts';
+import { liveLog, STATE_KO } from './view.ts';
+import { changedFiles } from './view-files.ts';
 
 /**
  * 대화의 차례(요청 말풍선 + 답). 진행 중이면 걸린 시간·모델·중단 버튼·활동 로그 마지막 줄들, 끝났으면 답변(작은 마크다운 `mdLite` —

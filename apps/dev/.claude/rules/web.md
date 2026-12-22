@@ -872,8 +872,8 @@ highlight.js 11.12.0 공식 배포본을 `static/vendor/highlight/` 에 고정�
    - 에이전트: `agent/Agent.tsx` 의 `toWorkspace`.
      글은 `view.ts` 의 `workspaceDraft` 가 만든다.
 2. `shell.go('/workspace')` 로 옮긴다.
-3. 작업 공간의 `takeDraft` 가 입력칸에 넣는다. 파일은 `workspace/Workspace.tsx` 다.
-   - 해석은 `view.ts` 의 `readDraft` 가 한다.
+3. 작업 공간의 `takeDraft` 가 입력칸에 넣는다. 파일은 `workspace/use-follow.ts` 다.
+   - 해석은 `view-input.ts` 의 `readDraft` 가 한다.
    - `(여기에 할 일을 적으세요)` 를 고른 채 넣는다.
    - 10분 지난 것은 버린다.
    - 보내는 것은 사용자다.
@@ -894,17 +894,26 @@ highlight.js 11.12.0 공식 배포본을 `static/vendor/highlight/` 에 고정�
 
 ### 파일
 
-- `Workspace.tsx`: 목록, 고른 대화, 입력칸, 배치, 단축키.
-- `FilePanel.tsx`: `useFilePanel` 상태, 트리, 보기.
+- `Workspace.tsx`: 훅을 엮고 화면을 짠다. 그리기는 `WorkspaceList.tsx`(목록), `WorkspaceHead.tsx`(머리줄), `ChatView.tsx`(대화 영역).
+- 훅은 상태를 주고받으므로 부르는 순서를 지킨다. 효과가 도는 순서도 그 순서다.
+  - `use-input-text.ts`: 입력칸의 글과 모델
+  - `use-layout.ts`: 배치, 대화 | 파일 경계
+  - `use-conversation.ts`: 목록, 고른 대화, 조회
+  - `use-composer.ts`: 보내기, 인용과 경로 넣기
+  - `use-follow.ts`: 처음 읽기, 주기 조회, 바뀐 주소, 넘겨받은 글
+  - `use-turns.ts`: 중단, 되돌리기, 확인
+  - `use-files.ts`: 파일 열기, 별도 창
+  - `use-shortcuts.ts`: 단축키
+- `use-file-panel.ts`: 파일 패널의 상태와 조회. `FilePanel.tsx`: 머리, 트리. `FileView.tsx`: 보기.
 - `Turns.tsx`: 차례.
 - `Asks.tsx`: 확인 카드.
-- `WorkspaceDialog.tsx`: 등록, 설정, 폴더 찾아보기.
+- `WorkspaceDialog.tsx`: 등록, 설정. `FolderBrowse.tsx`: 폴더 찾아보기.
 - `RegisterIssue.tsx`
 - `Finder.tsx`: Ctrl+P.
 - `SelAsk.tsx`: 긁어서 질문.
 - `Pop.tsx`: 별도 창.
 
-순수 함수는 `view.ts`, `md-doc.ts` 다. 시험은 `web/test/workspace.test.ts` 다.
+순수 함수는 `view.ts`(주소, 대화, 목록), `view-files.ts`(파일 패널, 파일 찾기), `view-input.ts`(입력칸, 인용), `md-doc.ts` 다. 시험은 `web/test/workspace.test.ts` 다.
 
 ### 폴링
 
@@ -1085,7 +1094,7 @@ SSE 없이 폴링한다.
 - `GET …/:id/names` 를 한 번 받아 30초 기억하고 화면에서 거른다.
 - 타자마다 서버를 부르지 않는다.
 - 순위: 이름에 포함, 경로에 포함, 글자 순서만 맞음 순.
-  - 코드: `view.ts` 의 `qoScore`, `finderList`.
+  - 코드: `view-files.ts` 의 `qoScore`, `finderList`.
 - 빈 찾기는 최근, 바뀐 파일, 앞쪽 순.
 
 ### 긁어서 질문
