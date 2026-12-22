@@ -1,4 +1,13 @@
-import type { AgentDiff, AgentOverview, AgentSessionDetail, CreateIssueResult, OpenIssueList, StartIssueResult } from '@api/agent.ts';
+import type {
+  AgentDiff,
+  AgentOverview,
+  AgentSessionDetail,
+  CreateIssueResult,
+  OpenIssueList,
+  SendMessageResult,
+  SessionChat,
+  StartIssueResult,
+} from '@api/agent.ts';
 import type { ActionResult, IssueEventView, MessengerNotify, NotificationList, SystemStatus } from '@api/common.ts';
 import type { ResearchOverview, RoutineList, WorkspaceOverview, WorkspaceThreadRow } from '@api/lists.ts';
 import type { MaintainOverview, MaintainStatus, MaintainSubmit, MaintainThread } from '@api/maintain.ts';
@@ -124,6 +133,10 @@ export const api = {
     session: (id: number, afterId: number, limit: number) =>
       getJson<AgentSessionDetail>(`/api/agent/sessions/${id}?afterId=${afterId}&limit=${limit}`),
     diff: (id: number) => getJson<AgentDiff>(`/api/agent/sessions/${id}/diff`),
+    /** 작업 중 대화. 없는 세션이면 null. */
+    chat: (id: number) => getJson<SessionChat | null>(`/api/agent/sessions/${id}/chat`),
+    /** 작업 중에 말을 보낸다(질문·지시 — 승인·병합·중단은 받지 않는다). */
+    message: (id: number, text: string) => postForm<SendMessageResult>(`/api/agent/sessions/${id}/message`, { text }),
   },
   issues: {
     /** 확인 대기 세션에 답한다(진행·피드백 — 자기방 답과 같은 길). `note` 는 「진행」과 함께 보내는 글. */
