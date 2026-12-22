@@ -30,6 +30,7 @@ import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 import { isWindows } from '@forgestead/agent-core/platform/os.ts';
 
 import { createServices } from '../src/boot/services.ts';
+import { loadConfig } from '../src/config/config.ts';
 import { openResearchMemoryDatabase } from '../src/db/open.ts';
 import { commandTimeline } from '../src/experiment/commands.ts';
 import { experimentDir, renderPlan } from '../src/experiment/plan-md.ts';
@@ -68,7 +69,7 @@ mkdirSync(join(base, 'study'));
 // macOS 의 임시 폴더는 링크(/var -> /private/var)라 실제 경로로 쓴다(프로젝트도 실제 경로로 저장한다)
 const root = realpathSync(join(base, 'study'));
 const database = openResearchMemoryDatabase();
-const s = createServices(database.db, { model: MODEL });
+const s = createServices({ ...loadConfig({}, new Map(), process.cwd()), model: MODEL }, database);
 s.jobs.start();
 s.jobs.events.subscribe((m) => {
   if (m.type === 'activity' && m.event.kind !== 'TEXT') {

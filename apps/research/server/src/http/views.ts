@@ -1,4 +1,3 @@
-import type { QueueStatus } from '@forgestead/agent-core/jobs/events.ts';
 import type { Job, JobEventRow } from '@forgestead/agent-core/jobs/schema.ts';
 
 import type { HarnessJobKind } from '../api/harness.ts';
@@ -10,7 +9,6 @@ import type {
   FindingView,
   JobEventView,
   JobView,
-  QueueView,
   ReferenceView,
   TodoView,
 } from '../api/views.ts';
@@ -54,10 +52,6 @@ export function eventView(e: JobEventRow, withDetail: boolean): JobEventView {
     message: e.message,
     ...(withDetail ? { detail: e.detail } : {}),
   };
-}
-
-export function queueView(s: QueueStatus): QueueView {
-  return { running: s.running, queued: s.queued, pausedUntil: ms(s.pausedUntil), pauseReason: s.pauseReason };
 }
 
 export function referenceView(r: ReferenceRow): ReferenceView {

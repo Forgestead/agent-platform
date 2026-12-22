@@ -1,34 +1,20 @@
+import { contentDisposition, safeFileStem } from '@forgestead/agent-core/http/download-name.ts';
 import { pathId } from '@forgestead/agent-core/http/params.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
-import { isWindows } from '@forgestead/agent-core/platform/os.ts';
 import type { Hono } from 'hono';
 
 import { FINDING_MAX, type Stage, STAGES } from '../api/research.ts';
-import type { ResearchMdView, SystemView } from '../api/views.ts';
-import { APP_NAME } from '../app-info.ts';
-import type { AppServices } from '../boot/services.ts';
+import type { ResearchMdView } from '../api/views.ts';
+import type { Services } from '../boot/services.ts';
 import { buildOverview, labeledFinding } from '../project/overview.ts';
 import { renderReport, reportStem } from '../project/report.ts';
-import type { HttpOptions } from './app.ts';
 import { bool, jsonBody, optionalText, text, texts } from './body.ts';
-import { rfc5987, safeFileStem } from './download-name.ts';
 import { jobView, todoView } from './views.ts';
 
 const MAX_TODO = 200;
 
-/** 시스템, 프로젝트, 현황, RESEARCH.md, 단계, 허용 도메인, 할 일, 발견. */
-export function projectRoutes(app: Hono, s: AppServices, options: HttpOptions): void {
-  app.get('/api/system/status', (c) =>
-    c.json<SystemView>({
-      name: APP_NAME,
-      version: options.version,
-      os: isWindows() ? 'windows' : process.platform,
-      expRunBlocked: s.experiments.runBlockedReason(),
-      chatRunBlocked: s.experiments.chatRunBlockedReason(),
-      model: options.model,
-    }),
-  );
-
+/** 프로젝트, 현황, RESEARCH.md, 단계, 허용 도메인, 할 일, 발견. */
+export function projectRoutes(app: Hono, s: Services): void {
   app.get('/api/projects', (c) => c.json(s.projects.list()));
 
   /** 등록. `overview: true` 면 Claude 가 폴더를 읽고 RESEARCH.md 초안을 쓰는 작업을 바로 접수한다. */
@@ -102,7 +88,7 @@ export function projectRoutes(app: Hono, s: AppServices, options: HttpOptions): 
     return new Response(body, {
       headers: {
         'Content-Type': 'text/markdown; charset=utf-8',
-        'Content-Disposition': `attachment; filename="report.md"; filename*=UTF-8''${rfc5987(name)}`,
+        'Content-Disposition': contentDisposition(name, { ascii: 'report.md' }),
         'Cache-Control': 'no-store',
         'X-Content-Type-Options': 'nosniff',
       },

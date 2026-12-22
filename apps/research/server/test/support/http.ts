@@ -6,8 +6,8 @@ import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import type { PeerOptions } from '@forgestead/agent-core/platform/peers.ts';
 import { fakeRunner } from '@forgestead/agent-core/testing/fake-claude.ts';
 
-import { APP_VERSION } from '../../src/app-info.ts';
-import { type AppServices, createServices, type ServiceDeps } from '../../src/boot/services.ts';
+import { createServices, type Services, type ServicesOptions } from '../../src/boot/services.ts';
+import { type AppConfig, loadConfig } from '../../src/config/config.ts';
 import { openResearchMemoryDatabase } from '../../src/db/open.ts';
 import { createHandler } from '../../src/http/app.ts';
 import type { Address, Work } from '../../src/reference/address.ts';
@@ -18,7 +18,7 @@ export const PORT = 8780;
 export const BASE = `http://127.0.0.1:${PORT}`;
 
 export interface HttpRig {
-  readonly s: AppServices;
+  readonly s: Services;
   /** 요청 하나. body 가 FormData 면 multipart, 객체면 JSON. */
   call(method: string, path: string, body?: unknown, headers?: Record<string, string>): Promise<Response>;
   /** JSON 응답을 읽는다(상태 코드 확인 포함). */
@@ -42,7 +42,7 @@ export function httpRig(
     /** 떠 있는 플랫폼 찾기. 주지 않으면 끈다. 켜는 시험은 임시 알림 폴더를 준다. */
     readonly peers?: PeerOptions;
     /** 하네스의 git, GitHub, 실행 위치, CI 기다림 간격(시험이 바꾼다). */
-    readonly harness?: Pick<ServiceDeps, 'git' | 'gitHost' | 'executor' | 'ciPollMs' | 'ciTimeoutMs'>;
+    readonly harness?: Pick<ServicesOptions, 'git' | 'gitHost' | 'executor' | 'ciPollMs' | 'ciTimeoutMs'>;
   } = {},
 ): HttpRig {
   const database = openResearchMemoryDatabase();
@@ -59,12 +59,19 @@ export function httpRig(
     dirs.push(dir);
     return dir;
   };
-  const s = createServices(database.db, {
-    ...options.harness,
-    // 하네스의 작업 트리와 실행 로그는 임시 홈에(현재 폴더에 쓰지 않는다)
-    home: temp('ra-home-'),
-    run: runner.run,
+  const staticDir = temp('ra-static-');
+  mkdirSync(join(staticDir, 'app'));
+  writeFileSync(join(staticDir, 'app', 'index.html'), '<!doctype html><title>Research Agent</title>');
+  // 하네스의 작업 트리와 실행 로그는 임시 홈에(현재 폴더에 쓰지 않는다)
+  const config: AppConfig = {
+    ...loadConfig({}, new Map(), temp('ra-home-'), staticDir),
     model: 'haiku',
+    // 시험은 다른 제품을 찾지 않는다(사용자의 알림 폴더 ~/.forgestead/run 을 읽지도 쓰지도 않는다)
+    peers: options.peers ?? { runDir: join(staticDir, 'run'), enabled: false },
+  };
+  const s = createServices(config, database, {
+    ...options.harness,
+    runClaude: runner.run,
     windows: () => options.windows === true,
     // 샌드박스 도구는 기본으로 있다고 본다(CI 의 Linux 에 bwrap 이 없어도 시험이 돌게)
     sandboxMissing: () => options.sandboxMissing ?? [],
@@ -81,18 +88,7 @@ export function httpRig(
       }),
   });
   s.jobs.start();
-  const staticDir = temp('ra-static-');
-  mkdirSync(join(staticDir, 'app'));
-  writeFileSync(join(staticDir, 'app', 'index.html'), '<!doctype html><title>Research Agent</title>');
-  const handler = createHandler(s, {
-    port: PORT,
-    access: { allowedOrigins: [], allowedHosts: new Set() },
-    staticDir,
-    version: APP_VERSION,
-    model: 'haiku',
-    // 시험은 다른 제품을 찾지 않는다(사용자의 알림 폴더 ~/.forgestead/run 을 읽지도 쓰지도 않는다)
-    peers: options.peers ?? { runDir: join(staticDir, 'run'), enabled: false },
-  });
+  const handler = createHandler(s);
   const call: HttpRig['call'] = (method, path, body, headers = {}) => {
     const init: RequestInit = { method, headers: { host: `127.0.0.1:${PORT}`, ...headers } };
     if (body instanceof FormData) {

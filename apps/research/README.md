@@ -6,7 +6,7 @@
 원칙은 **글보다 기록**입니다. Claude 는 긴 글 대신 맞춤 도구(`mcp__research__*`)로 구조화된 기록(논문 분석, 비교,
 후보, 실험 결과, 발견, 할 일)을 남기고, 화면은 그 기록을 표, 카드, 차트, 타임라인으로 보여 줍니다.
 
-공통 기능(Claude 실행기, 작업 줄, HTTP, DB)은 [agent-core](https://github.com/Forgestead/agent-core) `v0.4.0` 를 씁니다.
+공통 기능(Claude 실행기, 작업 줄, HTTP, DB)은 [agent-core](https://github.com/Forgestead/agent-core) `v0.6.0` 를 씁니다.
 
 ## 화면 미리 보기
 
