@@ -35,3 +35,6 @@ server/static/app/
 # Claude Code 서브 에이전트의 임시 작업트리, Playwright MCP 기록
 .claude/worktrees/
 .playwright-mcp/
+
+# 시료 렌더링 결과(bun run render:sample)
+.render-sample/

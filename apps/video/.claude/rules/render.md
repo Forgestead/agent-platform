@@ -1,0 +1,36 @@
+---
+paths:
+  - "server/src/render/**"
+  - "server/src/api/visual.ts"
+  - "server/scripts/render-sample.ts"
+  - "server/scripts/samples/**"
+name: render
+description: >-
+  강의 영상 렌더러(server/src/render/)와 화면 설계 형식(api/visual.ts)을 고칠 때 지키는 규칙.
+---
+
+# 렌더러 규칙
+
+설계는 `docs/specs/2026-12-21-lecture-video.md` 의 「화면 설계」, 「렌더러」에 있다.
+
+## 화면 설계
+
+- 모양은 `visual-schema.ts`(zod), 뜻은 `visual-check.ts` 한 곳에서 본다. 요소 종류나 부분 꼴을 더하면 둘과
+  `geometry.ts` 의 `partIndex`, `partRect`, `element-html.ts` 를 함께 고치고 `bun run render:sample` 로 본다.
+- 검사는 던지지 않고 이유 목록을 돌려준다(맞춤 도구가 `isError` 로 Claude 에게 돌려준다).
+- 글자 크기, 색은 `theme.ts` 한 곳이다. 넘침 어림과 장면 쪽이 같은 값을 쓴다.
+
+## 장면 쪽
+
+- 모습은 시각 t 의 순수 함수다(`page-runtime.ts` 의 `__seek`). 시계, 난수, CSS 전이(transition), 애니메이션을 쓰지
+  않는다. 쓰면 프레임마다 모습이 달라지고, 멈춘 구간을 다시 쓰는 최적화가 틀린다.
+- 움직임을 더하면 `timeline.ts` 의 `animationWindows` 에 그 구간을 넣는다. 빠뜨리면 그 움직임이 찍히지 않는다.
+- `page-runtime.ts` 는 `toString()` 으로 쪽에 실린다. 바깥 것을 가져오지 않고, DOM 타입은 파일 안에 좁게 적는다
+  (서버 타입 검사에 DOM 을 넣으면 Bun 타입과 부딪친다).
+- 글꼴과 KaTeX CSS 는 `file://` 이라 쪽을 파일로 써서 연다(`openPage`).
+
+## 바깥 프로그램
+
+- 브라우저와 ffmpeg 는 `tools-locate.ts` 로 찾고, 자식 환경은 core `cleanEnv()` 로 준다.
+- ffmpeg 가 먼저 끝나면 입력 관이 끊긴다(`EPIPE`, Bun 1.3.14). 쓰기 오류로 던지지 않고 종료 코드로 판단한다.
+- 실제 렌더 시험(`test/render-episode.test.ts`)은 브라우저나 ffmpeg 가 없으면 건너뛴다.
