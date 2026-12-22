@@ -139,6 +139,10 @@ async function renderJob(deps: LectureHandlerDeps, job: Job, ctx: JobContext): P
       }
     },
   });
+  if (ctx.signal.aborted) {
+    // 다 만든 순간에 멈춘 것: 채팅이 그사이 고친 편에 옛 영상을 붙이지 않는다
+    throw new Error('렌더링을 멈췄습니다.');
+  }
   if (result.overflow.length > 0) {
     ctx.emit('INFO', `글자를 줄여도 자리에 넘친 요소: ${result.overflow.join(', ')}`);
   }

@@ -27,6 +27,10 @@ export function jobDone(job: JobView): JobDone | null {
   if (job.status !== 'DONE' && job.status !== 'FAILED') {
     return null;
   }
+  // 채팅의 답은 채팅에서 본다
+  if (job.kind === 'CHAT') {
+    return null;
+  }
   const base = { jobId: job.id, projectId: job.projectId, screen: job.stage === null ? ('materials' as const) : STAGE_SCREEN[job.stage] };
   if (job.status === 'FAILED') {
     const error = (job.error ?? '').replace(/\s+/g, ' ').trim();

@@ -1,16 +1,13 @@
 import { createSdkMcpServer, type McpSdkServerConfigWithInstance, tool } from '@anthropic-ai/claude-agent-sdk';
-import { log } from '@forgestead/agent-core/log.ts';
-import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { z } from 'zod';
 
 import { EPISODE_MAX_SEC, EPISODE_MIN_SEC, EPISODES_MAX } from '../api/lecture.ts';
 import { countChars } from '../api/reading.ts';
-import { NotFoundError } from '../errors.ts';
 import type { EpisodeService } from '../lecture/episode-service.ts';
 import { checkVisual } from '../render/visual-check.ts';
 import { episodeVisualSchema } from '../render/visual-schema.ts';
 import { formatSeconds } from '../stage/markdown.ts';
-import { ToolInputError } from './tool-checks.ts';
+import { guard, ToolInputError } from './tool-checks.ts';
 
 /**
  * 강의 영상의 맞춤 도구 둘(앱 안 MCP 서버 `lecture`). 주제 나누기는 `save_topics`, 편 작업은 `save_episode_visual` 만 받는다.
@@ -38,8 +35,6 @@ export interface LectureToolContext {
   readonly episodes: EpisodeService;
 }
 
-type ToolResult = { content: { type: 'text'; text: string }[]; isError?: boolean };
-
 const line = (max: number) => z.string().trim().min(1).max(max);
 
 export function createLectureServer(ctx: LectureToolContext, names: readonly LectureToolName[]): McpSdkServerConfigWithInstance {
@@ -61,7 +56,7 @@ export function createLectureServer(ctx: LectureToolContext, names: readonly Lec
           .max(EPISODES_MAX),
       },
       (args) =>
-        guard('save_topics', () => {
+        guard('save_topics', SAVES.save_topics, () => {
           if (ctx.episodeId !== null) {
             throw new ToolInputError('이 작업은 편 작업입니다. 주제 목록은 저장하지 않습니다.');
           }
@@ -80,7 +75,7 @@ export function createLectureServer(ctx: LectureToolContext, names: readonly Lec
       '이 편의 대본과 화면 설계(장면, 요소, 박자)를 기록한다. 서버가 참조, 자리, 겹침, 글 넘침, 길이를 검사해 고칠 것을 돌려준다.',
       episodeVisualSchema.shape,
       (args) =>
-        guard('save_episode_visual', () => {
+        guard('save_episode_visual', SAVES.save_episode_visual, () => {
           if (ctx.episodeId === null) {
             throw new ToolInputError('이 작업은 주제 나누기입니다. 화면 설계는 편 작업에서 저장합니다.');
           }
@@ -110,17 +105,3 @@ export function createLectureServer(ctx: LectureToolContext, names: readonly Lec
 }
 
 const SAVES: Readonly<Record<LectureToolName, string>> = { save_topics: '주제 목록', save_episode_visual: '화면 설계' };
-
-/** `video-tools.ts` 의 `guard` 와 같은 규칙: 입력 오류는 이유를, 그 밖은 로그에 남기고 사람이 읽을 이유만 준다. */
-async function guard(name: LectureToolName, work: () => string): Promise<ToolResult> {
-  try {
-    return { content: [{ type: 'text', text: work() }] };
-  } catch (e) {
-    if (e instanceof ToolInputError || e instanceof InputError || e instanceof NotFoundError) {
-      return { content: [{ type: 'text', text: e.message }], isError: true };
-    }
-    log.error(`맞춤 도구 ${name} 처리 중 오류: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
-    const text = `서버가 ${SAVES[name]}을 저장하지 못했습니다(서버 오류, 자세한 것은 서버 로그). 같은 입력으로 다시 부르지 말고, 한 일을 짧게 답하고 끝내세요.`;
-    return { content: [{ type: 'text', text }], isError: true };
-  }
-}

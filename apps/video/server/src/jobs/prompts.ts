@@ -35,6 +35,8 @@ export interface PromptContext {
   readonly questions: readonly QuestionRow[];
   /** 다시 하기가 고칠 판(피드백이 달린 판). */
   readonly revise: StageOutputRow | null;
+  /** 고칠 판을 단계 세션 밖에서 고쳤으면 누가 고쳤나(단계 세션은 그 내용을 모른다). */
+  readonly revisedBy: 'chat' | 'person' | null;
   readonly assetNames: ReadonlyMap<number, string>;
 }
 
@@ -44,6 +46,8 @@ export function buildContext(deps: PromptDeps, projectId: number, stage: StageNa
   const briefs = deps.assets.list(projectId, 'BRIEF').map((row) => ({ row, text: deps.assets.briefText(row) }));
   const before: readonly StageName[] = stage === 'SCRIPT' ? ['PLAN'] : stage === 'SCENES' ? ['PLAN', 'SCRIPT'] : [];
   const upstream = before.map((s) => deps.stages.approved(projectId, s)).filter((v): v is StageOutputRow => v !== null);
+  const revise = reviseVersionId === null ? null : deps.stages.version(reviseVersionId);
+  const author = revise === null ? 'stage' : deps.stages.authorOf(revise);
   return {
     project,
     stage,
@@ -51,7 +55,8 @@ export function buildContext(deps: PromptDeps, projectId: number, stage: StageNa
     briefs,
     upstream,
     questions: deps.stages.questions(projectId),
-    revise: reviseVersionId === null ? null : deps.stages.version(reviseVersionId),
+    revise,
+    revisedBy: author === 'stage' ? null : author,
     assetNames: new Map(materials.map((m) => [m.id, m.file])),
   };
 }
@@ -291,7 +296,12 @@ function reviseBlock(ctx: PromptContext, row: StageOutputRow): string[] {
     }
   }
   out.push('', `## 고칠 판(${label})`, '');
-  if (row.jobId === null) {
+  if (ctx.revisedBy === 'chat') {
+    out.push(
+      '이 판은 사람이 채팅으로 시켜 일부를 고친 판이다(이 대화에서 네가 저장한 판과 다를 수 있다). 아래 문서를 기준으로, 피드백이 바꾸라고 한 곳이 아니면 그대로 둔다.',
+      '',
+    );
+  } else if (ctx.revisedBy === 'person') {
     // 이어 쓰는 세션은 사람이 고치기 전의 판을 기억한다 — 아래 문서가 기준임을 알린다
     out.push(
       '이 판은 사람이 화면에서 직접 고친 판이다(이 대화에서 네가 저장한 판과 다를 수 있다). 아래 문서를 기준으로, 사람이 고친 글은 피드백이 바꾸라고 한 곳이 아니면 그대로 둔다.',

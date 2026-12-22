@@ -35,7 +35,7 @@ export function jobRoutes(s: Services): (app: Hono) => void {
       if (s.jobs.find(id) === null) {
         throw new NotFoundError('작업을 찾을 수 없습니다.');
       }
-      return c.json({ ok: true, aborted: s.queue.abort(id) });
+      return c.json({ ok: true, aborted: s.abortJob(id) });
     });
   };
 }

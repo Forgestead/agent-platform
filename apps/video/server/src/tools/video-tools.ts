@@ -1,26 +1,13 @@
 import { createSdkMcpServer, type McpSdkServerConfigWithInstance, tool } from '@anthropic-ai/claude-agent-sdk';
-import { log } from '@forgestead/agent-core/log.ts';
-import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { z } from 'zod';
 
 import { SCRIPT_EDIT_LIMITS } from '../api/limits.ts';
-import {
-  type PageRef,
-  type PlanData,
-  type ProjectSettings,
-  type ScenesData,
-  SHOT_TYPES,
-  STAGE_LABELS,
-  type StageName,
-} from '../api/stage-data.ts';
+import { type PlanData, type ProjectSettings, type ScenesData, SHOT_TYPES, STAGE_LABELS, type StageName } from '../api/stage-data.ts';
 import type { AssetService } from '../asset/asset-service.ts';
-import type { AssetRow } from '../db/schema.ts';
-import { NotFoundError } from '../errors.ts';
 import { formatSeconds } from '../stage/markdown.ts';
 import { timeScript } from '../stage/reading-time.ts';
 import type { StageService } from '../stage/stage-service.ts';
-import { PPTX_MIME } from '../upload/check.ts';
-import { checkTarget, scriptSectionsOf, ToolInputError } from './tool-checks.ts';
+import { checkPage, checkRefs, checkTarget, guard, material, scriptSectionsOf, ToolInputError } from './tool-checks.ts';
 
 /**
  * 맞춤 도구 다섯(설계 6.2, 앱 안 MCP 서버 `video`). Claude 는 파일을 쓰지 않고 이 도구로 기록만 남긴다.
@@ -61,12 +48,36 @@ export interface ToolContext {
   readonly asked?: Set<number>;
 }
 
-type ToolResult = { content: { type: 'text'; text: string }[]; isError?: boolean };
-
-const text = (max: number) => z.string().trim().min(1).max(max);
+export const text = (max: number) => z.string().trim().min(1).max(max);
 const page = z.number().int().min(1).nullable().describe('쪽(PDF)/슬라이드(PPTX) 번호, 1부터. 이미지나 자료 전체면 null');
 const pageRef = z.object({ assetId: z.number().int().describe('자료 id(시스템 프롬프트의 자료 목록)'), page });
-const sectionId = z.string().regex(/^[a-z0-9][a-z0-9-]{0,31}$/, '구성 id 는 영문 소문자·숫자·- 로 32자까지(예: intro, demo-1)');
+export const sectionId = z.string().regex(/^[a-z0-9][a-z0-9-]{0,31}$/, '구성 id 는 영문 소문자·숫자·- 로 32자까지(예: intro, demo-1)');
+
+/** 구성과 장면 하나의 모양. 채팅의 부분 수정 도구(`chat-tools.ts`)가 같은 칸과 상한을 쓴다. */
+export const planSectionShape = z.object({
+  id: sectionId,
+  name: text(80),
+  seconds: z.number().int().positive().max(3600).describe('이 구성에 배정한 초'),
+  summary: text(600),
+  materials: z.array(pageRef).max(20).describe('이 구성에 쓸 자료'),
+});
+export const scriptSectionShape = z.object({
+  id: sectionId.describe('승인된 기획의 구성 id'),
+  name: text(80),
+  seconds: z.number().int().positive().max(SCRIPT_EDIT_LIMITS.secondsMax),
+  narration: text(SCRIPT_EDIT_LIMITS.narrationMax).describe('내레이션 전문'),
+  onScreenText: z.string().trim().max(SCRIPT_EDIT_LIMITS.onScreenTextMax).describe('화면에 띄울 글(없으면 빈 글)'),
+});
+export const sceneShape = z.object({
+  no: z.number().int().min(1).max(999).describe('장면 번호(1부터)'),
+  seconds: z.number().positive().max(600),
+  visual: text(600).describe('화면 설명'),
+  narration: z.string().trim().max(1000).describe('이 장면의 내레이션 발췌(없으면 빈 글)'),
+  sources: z.array(pageRef).max(10).describe('자료 출처'),
+  shot: z.enum(SHOT_TYPES).describe('SHOOT 촬영, SCREEN 화면 녹화, MATERIAL 자료 화면, GRAPHIC 그래픽·자막, STOCK 스톡·이미지, OTHER 기타'),
+  note: z.string().trim().max(500).describe('메모(없으면 빈 글)'),
+  sectionId: sectionId.nullable().describe('대본의 구성 id(없으면 null)'),
+});
 
 export function createVideoServer(ctx: ToolContext, names: readonly VideoToolName[]): McpSdkServerConfigWithInstance {
   const all = {
@@ -83,7 +94,7 @@ export function createVideoServer(ctx: ToolContext, names: readonly VideoToolNam
           .describe('영상에 쓸 만한 곳'),
       },
       (args) =>
-        guard('save_material_notes', () => {
+        guard('save_material_notes', SAVES.save_material_notes, () => {
           const row = material(ctx, args.assetId);
           if (ctx.assetId !== args.assetId) {
             throw new ToolInputError(`이 작업의 자료 id 는 ${ctx.assetId} 입니다(받은 값 ${args.assetId}).`);
@@ -106,22 +117,10 @@ export function createVideoServer(ctx: ToolContext, names: readonly VideoToolNam
         durationSec: z.number().int().min(10).max(7200).describe('영상 길이(초). 시스템 프롬프트에 목표 길이가 있으면 그 범위 안으로'),
         tone: text(200).describe('말투'),
         keyMessages: z.array(text(300)).min(1).max(10).describe('핵심 메시지'),
-        sections: z
-          .array(
-            z.object({
-              id: sectionId,
-              name: text(80),
-              seconds: z.number().int().positive().max(3600).describe('이 구성에 배정한 초'),
-              summary: text(600),
-              materials: z.array(pageRef).max(20).describe('이 구성에 쓸 자료'),
-            }),
-          )
-          .min(1)
-          .max(30)
-          .describe('구성(순서대로)'),
+        sections: z.array(planSectionShape).min(1).max(30).describe('구성(순서대로)'),
       },
       (args) =>
-        guard('save_plan', () => {
+        guard('save_plan', SAVES.save_plan, () => {
           requireStage(ctx, 'PLAN');
           uniqueIds(args.sections.map((s) => s.id));
           for (const s of args.sections) {
@@ -139,21 +138,10 @@ export function createVideoServer(ctx: ToolContext, names: readonly VideoToolNam
       'save_script',
       `대본을 새 판으로 기록한다. 승인된 기획의 구성마다 id·이름·초·내레이션·화면 글. 읽는 시간은 서버가 한국어 초당 ${ctx.charsPerSec}자로 계산해 넘침을 알려 준다.`,
       {
-        sections: z
-          .array(
-            z.object({
-              id: sectionId.describe('승인된 기획의 구성 id'),
-              name: text(80),
-              seconds: z.number().int().positive().max(SCRIPT_EDIT_LIMITS.secondsMax),
-              narration: text(SCRIPT_EDIT_LIMITS.narrationMax).describe('내레이션 전문'),
-              onScreenText: z.string().trim().max(SCRIPT_EDIT_LIMITS.onScreenTextMax).describe('화면에 띄울 글(없으면 빈 글)'),
-            }),
-          )
-          .min(1)
-          .max(30),
+        sections: z.array(scriptSectionShape).min(1).max(30),
       },
       (args) =>
-        guard('save_script', () => {
+        guard('save_script', SAVES.save_script, () => {
           requireStage(ctx, 'SCRIPT');
           uniqueIds(args.sections.map((s) => s.id));
           const { missing } = scriptSectionsOf(
@@ -178,26 +166,10 @@ export function createVideoServer(ctx: ToolContext, names: readonly VideoToolNam
       'save_scenes',
       '장면 목록(스토리보드)을 새 판으로 기록한다. 장면마다 번호·초·화면 설명·내레이션 발췌·자료 출처·촬영/화면 종류·메모·대본 구성 id.',
       {
-        scenes: z
-          .array(
-            z.object({
-              no: z.number().int().min(1).max(999).describe('장면 번호(1부터)'),
-              seconds: z.number().positive().max(600),
-              visual: text(600).describe('화면 설명'),
-              narration: z.string().trim().max(1000).describe('이 장면의 내레이션 발췌(없으면 빈 글)'),
-              sources: z.array(pageRef).max(10).describe('자료 출처'),
-              shot: z
-                .enum(SHOT_TYPES)
-                .describe('SHOOT 촬영, SCREEN 화면 녹화, MATERIAL 자료 화면, GRAPHIC 그래픽·자막, STOCK 스톡·이미지, OTHER 기타'),
-              note: z.string().trim().max(500).describe('메모(없으면 빈 글)'),
-              sectionId: sectionId.nullable().describe('대본의 구성 id(없으면 null)'),
-            }),
-          )
-          .min(1)
-          .max(200),
+        scenes: z.array(sceneShape).min(1).max(200),
       },
       (args) =>
-        guard('save_scenes', () => {
+        guard('save_scenes', SAVES.save_scenes, () => {
           requireStage(ctx, 'SCENES');
           const numbers = args.scenes.map((s) => s.no);
           const dup = numbers.find((n, i) => numbers.indexOf(n) !== i);
@@ -225,7 +197,7 @@ export function createVideoServer(ctx: ToolContext, names: readonly VideoToolNam
         '답을 기다리지 말고, 지금 아는 것으로 기록을 마저 남긴다.',
       { question: text(300), why: text(300).describe('묻는 이유') },
       (args) =>
-        guard('ask_question', () => {
+        guard('ask_question', SAVES.ask_question, () => {
           if (ctx.stage === null) {
             throw new ToolInputError('질문은 기획·대본·장면 작업에서만 남깁니다.');
           }
@@ -259,24 +231,6 @@ const SAVES: Readonly<Record<VideoToolName, string>> = {
   ask_question: '질문',
 };
 
-/**
- * 처리기를 돌려 도구 결과로 바꾼다. 입력 오류(검사에 걸림: `ToolInputError`, 서비스의 `InputError`·`NotFoundError`)는
- * 그 이유를 Claude 에게 준다. 그 밖(DB 제약 등 서버 오류)은 원문을 로그에 남기고 사람이 읽을 이유만 준다 — 원문
- * (예: `FOREIGN KEY constraint failed`)은 Claude 가 고칠 수 있는 것이 아니고 내부를 드러낸다.
- */
-async function guard(name: VideoToolName, work: () => string): Promise<ToolResult> {
-  try {
-    return { content: [{ type: 'text', text: work() }] };
-  } catch (e) {
-    if (e instanceof ToolInputError || e instanceof InputError || e instanceof NotFoundError) {
-      return { content: [{ type: 'text', text: e.message }], isError: true };
-    }
-    log.error(`맞춤 도구 ${name} 처리 중 오류: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
-    const text = `서버가 ${SAVES[name]}을 저장하지 못했습니다(서버 오류, 자세한 것은 서버 로그). 같은 입력으로 다시 부르지 말고, 한 일을 짧게 답하고 끝내세요.`;
-    return { content: [{ type: 'text', text }], isError: true };
-  }
-}
-
 function requireStage(ctx: ToolContext, stage: StageName): void {
   if (ctx.stage !== stage) {
     throw new ToolInputError(
@@ -289,34 +243,5 @@ function uniqueIds(ids: readonly string[]): void {
   const dup = ids.find((id, i) => ids.indexOf(id) !== i);
   if (dup !== undefined) {
     throw new ToolInputError(`구성 id ${dup} 이(가) 겹칩니다. 구성마다 다른 id 를 주세요.`);
-  }
-}
-
-/** 이 프로젝트의 자료(설명이 아닌)여야 한다. */
-function material(ctx: ToolContext, id: number): AssetRow {
-  const row = ctx.assets.list(ctx.projectId, 'MATERIAL').find((a) => a.id === id);
-  if (row === undefined) {
-    const ids = ctx.assets
-      .list(ctx.projectId, 'MATERIAL')
-      .map((a) => `${a.id}(${a.file})`)
-      .join(', ');
-    throw new ToolInputError(`자료 id ${id} 은(는) 이 프로젝트의 자료가 아닙니다. 있는 자료: ${ids === '' ? '없음' : ids}.`);
-  }
-  return row;
-}
-
-function checkRefs(ctx: ToolContext, refs: readonly PageRef[]): void {
-  for (const ref of refs) {
-    checkPage(material(ctx, ref.assetId), ref.page);
-  }
-}
-
-/**
- * 번호 상한은 PPTX 만 본다(슬라이드 수는 뽑은 글에서 센 정확한 수). PDF 쪽 수는 어림이라(`pdf-pages.ts`, 압축된 쪽 객체를
- * 못 세어 적게 셀 수 있다) 그보다 큰 쪽 번호도 받는다 — 맞는 쪽을 거부하는 것이 틀린 쪽을 받는 것보다 나쁘다.
- */
-function checkPage(row: AssetRow, page: number | null): void {
-  if (page !== null && row.mime === PPTX_MIME && row.pages !== null && page > row.pages) {
-    throw new ToolInputError(`${row.file} 은(는) 슬라이드 ${row.pages}장까지입니다(받은 번호 ${page}).`);
   }
 }

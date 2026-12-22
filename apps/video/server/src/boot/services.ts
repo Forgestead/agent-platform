@@ -1,6 +1,6 @@
 import type { RunClaude } from '@forgestead/agent-core/claude/runner.ts';
 import { JobEvents } from '@forgestead/agent-core/jobs/events.ts';
-import { JobQueue } from '@forgestead/agent-core/jobs/queue.ts';
+import type { JobQueue } from '@forgestead/agent-core/jobs/queue.ts';
 import { isFinished } from '@forgestead/agent-core/jobs/schema.ts';
 import { JobStore } from '@forgestead/agent-core/jobs/store.ts';
 import { log } from '@forgestead/agent-core/log.ts';
@@ -8,12 +8,15 @@ import { inArray } from 'drizzle-orm';
 
 import type { JobKind } from '../api/stage-data.ts';
 import { AssetService } from '../asset/asset-service.ts';
+import { registerChatHandler } from '../chat/chat-handler.ts';
+import { ChatService } from '../chat/chat-service.ts';
 import type { AppConfig } from '../config/config.ts';
 import { GoogleSettings } from '../config/google-settings.ts';
 import type { VideoDatabase } from '../db/open.ts';
 import { asset, episode } from '../db/schema.ts';
 import { RecordEvents } from '../events/record-events.ts';
 import { registerHandlers } from '../jobs/handlers.ts';
+import { createLanes } from '../jobs/lanes.ts';
 import { EpisodeService } from '../lecture/episode-service.ts';
 import { registerLectureHandlers, type RenderEpisode } from '../lecture/lecture-handlers.ts';
 import { ProjectService } from '../project/project-service.ts';
@@ -38,11 +41,16 @@ export interface Services {
   readonly jobs: JobStore;
   readonly jobEvents: JobEvents;
   readonly queue: JobQueue;
+  /** 채팅만 도는 줄(`jobs/lanes.ts`). 다른 작업이 도는 동안에도 답한다. */
+  readonly chatQueue: JobQueue;
+  /** 작업을 그 작업의 줄에서 중단한다. `queue.abort` 를 직접 부르지 않는다. */
+  readonly abortJob: (id: number) => boolean;
   readonly records: RecordEvents;
   readonly projects: ProjectService;
   readonly assets: AssetService;
   readonly stages: StageService;
   readonly episodes: EpisodeService;
+  readonly chat: ChatService;
   readonly youtube: YouTubeService;
   /** 목소리 키와 유튜브 OAuth 클라이언트(화면 설정이 먼저, 없으면 `.env`). */
   readonly google: GoogleSettings;
@@ -59,10 +67,9 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
   const db = database.db;
   const jobs = new JobStore(db);
   const jobEvents = new JobEvents();
-  const queue = new JobQueue(jobs, jobEvents);
+  const { queue, chatQueue, abort: abortJob } = createLanes(db, jobEvents);
   const records = new RecordEvents();
   const submit = <I>(kind: JobKind, scope: string, title: string, input: I) => queue.submit(kind, scope, title, input);
-  const abortJob = (id: number) => queue.abort(id);
 
   const projects = new ProjectService({ db, home: config.home, jobs, records, abortJob });
   const assets = new AssetService({ db, projects, records, submit, abortJob });
@@ -78,7 +85,16 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     assets,
     records,
     submit,
+    abortJob,
     youtubeReady: () => youtube.connected(),
+  });
+
+  const chat = new ChatService({
+    db,
+    jobs,
+    projects,
+    records,
+    submit: (kind, scope, title, input) => chatQueue.submit(kind, scope, title, input),
   });
 
   // 자료 분석이 어떻게 끝났든(완료·실패·중단, 줄에서 중단) 자료 상태를 맞춘다
@@ -89,6 +105,7 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     // 편 작업(대본, 화면과 렌더)이 실패하거나 멈추면 편 상태를 맞춘다
     if (message.type === 'job' && isFinished(message.job.status)) {
       episodes.finishFromJob(message.job);
+      chat.jobFinished(message.job);
     }
   });
 
@@ -102,6 +119,17 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     renderEpisode: options.renderEpisode ?? renderEpisode,
     tts: () => google.tts(),
   });
+  registerChatHandler(chatQueue, {
+    config,
+    jobs,
+    projects,
+    assets,
+    stages,
+    episodes,
+    chat,
+    runClaude: options.runClaude,
+    pauseAll: (until, reason) => queue.pause(until, reason),
+  });
   registerYouTubeHandlers(queue, { config, projects, episodes, youtube });
 
   let started = false;
@@ -110,11 +138,14 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     jobs,
     jobEvents,
     queue,
+    chatQueue,
+    abortJob,
     records,
     projects,
     assets,
     stages,
     episodes,
+    chat,
     youtube,
     google,
     fetch: fetcher,
@@ -149,9 +180,12 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
           episodes.finishFromJob(job);
         }
       }
+      chat.recover();
+      // 원래 줄이 끊긴 작업을 닫은 뒤에 시작한다
+      chatQueue.start();
     },
     async stop() {
-      await queue.close();
+      await Promise.all([queue.close(), chatQueue.close()]);
     },
   };
 }
