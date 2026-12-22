@@ -43,7 +43,9 @@ const result = await renderEpisode({
     }
   },
 });
-console.log(`영상: ${result.videoPath} (${result.seconds.toFixed(1)}초, 프레임 ${result.frames}개 중 ${result.captured}개 찍음)`);
+console.log(
+  `영상: ${result.videoPath} (${result.seconds.toFixed(1)}초, 프레임 ${result.frames}개 중 ${result.captured}개 찍음, 조각 ${result.segments.total}개 중 ${result.segments.made}개 새로 만듦)`,
+);
 console.log(`자막: ${result.captionsPath}, 썸네일 바탕: ${result.posterPath}`);
 if (result.overflow.length > 0) {
   console.log(`자리에 넘친 요소: ${result.overflow.join(', ')}`);

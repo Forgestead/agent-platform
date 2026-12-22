@@ -271,7 +271,7 @@ describe('강의 영상의 편', () => {
           first.resolve();
           await new Promise<void>((resolve) => o.signal.addEventListener('abort', () => resolve(), { once: true }));
         }
-        return { seconds: 180, overflow: [], frames: 1, captured: 1, chapters: [] } as never;
+        return { seconds: 180, overflow: [], frames: 1, captured: 1, segments: { made: 1, total: 2 }, chapters: [] } as never;
       },
       respond: async (req, tools) => {
         if (req.allowedTools.includes(lectureToolName('save_topics'))) {

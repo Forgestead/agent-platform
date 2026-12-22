@@ -143,6 +143,10 @@ async function renderJob(deps: LectureHandlerDeps, job: Job, ctx: JobContext): P
     // 다 만든 순간에 멈춘 것: 채팅이 그사이 고친 편에 옛 영상을 붙이지 않는다
     throw new Error('렌더링을 멈췄습니다.');
   }
+  const { made, total } = result.segments;
+  if (made < total) {
+    ctx.emit('INFO', `바뀐 곳만 다시 찍었습니다: ${total}조각 중 ${made}조각(제목 화면 포함)`);
+  }
   if (result.overflow.length > 0) {
     ctx.emit('INFO', `글자를 줄여도 자리에 넘친 요소: ${result.overflow.join(', ')}`);
   }

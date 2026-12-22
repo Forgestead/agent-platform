@@ -1,3 +1,4 @@
+import type { ChatTurn } from '@api/chat.ts';
 import type {
   EpisodeView,
   GoogleSettingsPatch,
@@ -16,6 +17,7 @@ import type {
   MaintainTurnView,
 } from '@api/maintain.ts';
 import { PLATFORMS_PATH } from '@api/peers.ts';
+import type { ProjectScreen } from '@api/screens.ts';
 import type { FeedbackComment, ProjectSettings, StageName } from '@api/stage-data.ts';
 import type {
   AssetView,
@@ -179,6 +181,13 @@ export const api = {
   },
   job: (id: number) => call<JobDetail>('GET', `/api/jobs/${id}`),
   abortJob: (id: number) => call<{ ok: true; aborted: boolean }>('POST', `/api/jobs/${id}/abort`),
+
+  // 채팅(답을 멈추는 것은 abortJob)
+  chat: (id: number) => call<ChatTurn[]>('GET', `/api/projects/${id}/chat`),
+  sendChat: (id: number, message: string, screen: ProjectScreen) => call<ChatTurn>('POST', `/api/projects/${id}/chat`, { message, screen }),
+  resetChat: (id: number) => call<{ ok: true }>('POST', `/api/projects/${id}/chat/reset`),
+  /** 「작업이 끝나면 이어서」를 그만둔다. */
+  cancelChatWait: (id: number, jobId: number) => call<{ ok: true }>('POST', `/api/projects/${id}/chat/${jobId}/cancel-wait`),
 
   // 강의 영상
   lecture: (id: number) => call<{ settings: LectureSettings; episodes: EpisodeView[] }>('GET', `/api/projects/${id}/lecture`),

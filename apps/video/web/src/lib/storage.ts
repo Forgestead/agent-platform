@@ -19,6 +19,10 @@ export const KEYS = {
   maintainThread: 'va-maintain-thread',
   maintainModel: 'va-maintain-model',
   maintainReopen: 'va-maintain-reopen',
+  /** 채팅 패널을 열어 두었는가(sessionStorage, `1` 이면 열림). */
+  chatOpen: 'va-chat-open',
+  /** 채팅에 쓰다 만 글(sessionStorage, 뒤에 프로젝트 id). */
+  chatDraftPrefix: 'va-chat-draft:',
 } as const;
 
 /** 저장소 종류: 브라우저에 남는 것(local), 이 탭이 닫힐 때까지(session). */
