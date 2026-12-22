@@ -5,12 +5,14 @@ import { ERROR, INFO, REMOTE } from './event-bus.ts';
 import type { MergeMethod } from './github-client.ts';
 import { isClosed } from './github-issues.ts';
 import { pickMethod } from './github-pulls.ts';
-import { gateLines, type GateReadError, gateWaitReason, heldNames, judgeGate, parseMergeGate, type RangeShape } from './merge-gate.ts';
+import { type GateReadError, judgeGate } from './merge-gate.ts';
+import { gateLines, gateWaitReason, heldNames, parseMergeGate } from './merge-gate-text.ts';
 import type { PrContext } from './pr-context.ts';
 import { messageOf, pushedOf } from './pr-shared.ts';
 import type { SyncWhy } from './pr-sync.ts';
 import { sameProject } from './project-settings.ts';
-import { DONE, type IssueSession, MERGE_WAIT, MERGING, PR_REVIEWING, PR_STATES } from './session.ts';
+import type { RangeShape } from './range-shape.ts';
+import { DONE, type IssueSession, MERGING, PR_REVIEWING, PR_STATES } from './session.ts';
 import {
   abbreviate,
   REASON_AUTOMATION_OFF,

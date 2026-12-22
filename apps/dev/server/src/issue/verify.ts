@@ -8,7 +8,7 @@ import { killTree } from '@forgestead/agent-core/platform/process-tree.ts';
 
 import type { VerifyConfig } from '../config/issue.ts';
 import { type IssueSession, sessionRef } from './session.ts';
-import { section } from './texts.ts';
+import { abbreviate, type Check, indent, isBlank, lines, report } from './verify-report.ts';
 
 /**
  * 검증 단계의 결정적 검사: 코드를 쓴 모델의 보고와 무관하게 플랫폼이 직접 돌린다.
@@ -24,20 +24,6 @@ import { section } from './texts.ts';
  * 에이전트 화면의 검증 탭이 이 틀로 배지를 그리고, 질의 검증도 `parseVerdict` 를 다시 쓴다.
  */
 
-/** 검사 1건의 결과. */
-export interface Check {
-  readonly name: string;
-  readonly ok: boolean;
-  readonly skipped: boolean;
-  readonly output: string;
-  readonly elapsedMs: number;
-}
-
-export type CheckStatus = 'OK' | 'SKIP' | 'FAIL';
-
-/** 리뷰어 판정. */
-export type Verdict = 'PASS' | 'FAIL' | 'UNKNOWN';
-
 export interface VerifyServiceOptions {
   /** 걸린 시간을 재는 시계(밀리초). */
   readonly now?: () => number;
@@ -52,15 +38,21 @@ export type ReviewedSession = Pick<IssueSession, 'projectPath' | 'issueNumber' |
 
 /** 검사 명령의 상한이 0 이하로 설정됐을 때 쓰는 값. */
 const DEFAULT_TIMEOUT_MS = 600_000;
+
 /** `setTimeout` 이 받는 가장 큰 지연. 넘으면 바로 울린다. */
 const MAX_TIMER_MS = 2_147_483_647;
+
 /** `node --check` 한 파일의 상한. */
 const JS_CHECK_TIMEOUT_MS = 60_000;
+
 /** 출력에서 남기는 마지막 줄 수. */
 const TAIL_LINES = 60;
+
 const ABORT_POLL_MS = 250;
+
 /** 명령이 끝난 뒤 남은 출력을 기다리는 상한(명령이 띄워 둔 프로세스가 출력 통로를 잡고 있으면 끝이 오지 않는다). */
 const DRAIN_MS = 5_000;
+
 /** 죽인 명령이 실제로 끝나기를 기다리는 상한. */
 const KILL_WAIT_MS = 5_000;
 
@@ -325,65 +317,6 @@ export class VerifyService {
   }
 }
 
-export function checkStatus(c: Pick<Check, 'ok' | 'skipped'>): CheckStatus {
-  return c.skipped ? 'SKIP' : c.ok ? 'OK' : 'FAIL';
-}
-
-export function allOk(checks: readonly Check[]): boolean {
-  return checks.every((c) => c.ok || c.skipped);
-}
-
-/** 실제로 돌아 통과한 검사가 하나라도 있는지(건너뜀·「실행 불가」는 돈 것이 아니다). 리뷰 확인 자동의 조건이다. */
-export function anyCheckPassed(checks: readonly Check[]): boolean {
-  return checks.some((c) => c.ok && !c.skipped);
-}
-
-/** 검사 결과를 마크다운(메신저·대시보드 공용)으로. */
-export function report(checks: readonly Check[]): string {
-  let sb = '';
-  for (const c of checks) {
-    sb += `- [${checkStatus(c)}] ${c.name}`;
-    if (!c.skipped) {
-      sb += ` (${Math.trunc(c.elapsedMs / 1000)}s)`;
-    }
-    if (c.skipped || !c.ok) {
-      sb += `\n${indent(c.output)}`;
-    }
-    sb += '\n';
-  }
-  return sb.trim();
-}
-
-/** `## 판정` 절의 첫 단어로 판정. 형식을 어겼으면 본문에서 PASS/FAIL 로 시작하는 줄을 찾고, 그래도 없으면 UNKNOWN. */
-export function parseVerdict(text: string | null | undefined): Verdict {
-  if (text == null || text.trim() === '') {
-    return 'UNKNOWN';
-  }
-  const sec = section(text, '판정');
-  const probe = sec === text.trim() ? '' : sec; // section 은 못 찾으면 전체를 돌려준다
-  for (const src of [probe, text]) {
-    for (const line of lines(src)) {
-      const u = line
-        .trim()
-        .toUpperCase()
-        .replace(/[^A-Z]/g, ' ')
-        .trim();
-      if (u.startsWith('PASS')) {
-        return 'PASS';
-      }
-      if (u.startsWith('FAIL')) {
-        return 'FAIL';
-      }
-    }
-    if (probe !== '') {
-      break; // 판정 절은 있는데 단어가 없음 → 전체에서 찾지 않는다
-    }
-  }
-  return 'UNKNOWN';
-}
-
-// ---------------------------------------------------------------- 유틸
-
 /** 여러 출력 통로를 받은 순서대로 한 글로 모은다(통로마다 따로 풀어 글자가 조각 경계에서 깨지지 않게). */
 function collect(streams: readonly ReadableStream<Uint8Array>[]): { text: () => string; finished: Promise<void>; cancel: () => void } {
   const parts: string[] = [];
@@ -452,15 +385,6 @@ function displayCmd(cmd: readonly string[]): string[] {
   return out;
 }
 
-function indent(s: string | null | undefined): string {
-  if (s == null || s.trim() === '') {
-    return '';
-  }
-  return lines(s.trim())
-    .map((l) => `    ${l}`)
-    .join('\n');
-}
-
 function tail(s: string | null | undefined, count: number): string {
   if (s == null) {
     return '';
@@ -468,28 +392,4 @@ function tail(s: string | null | undefined, count: number): string {
   const all = lines(s.trim());
   const from = Math.max(0, all.length - count);
   return (from > 0 ? `… (${from}줄 생략)\n` : '') + all.slice(from).join('\n');
-}
-
-/** 길면 앞부분만(잘랐다는 표시를 다음 줄에 단다). `texts.ts` 의 `abbreviate` 와 표시가 다르다. */
-function abbreviate(s: string | null | undefined, max: number): string {
-  if (s == null) {
-    return '';
-  }
-  return s.length <= max ? s : `${s.slice(0, max)}\n… (생략)`;
-}
-
-function isBlank(s: string | null | undefined): boolean {
-  return s == null || s.trim() === '';
-}
-
-/** 줄로 나눈다(`\n`·`\r\n`·`\r`). 끝의 줄바꿈 뒤에 빈 줄을 만들지 않고, 빈 글은 줄이 없다. */
-function lines(s: string): string[] {
-  if (s === '') {
-    return [];
-  }
-  const out = s.split(/\r\n|\r|\n/);
-  if (out[out.length - 1] === '') {
-    out.pop();
-  }
-  return out;
 }

@@ -2,13 +2,14 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { CiDetail, CiPresence } from '../api/agent.ts';
-import { LOG_TAIL_LINES, MAX_FAILURE_LOGS, OTHER_CI_FILES, type RollupCheck, workflowsApplying } from './ci.ts';
+import { LOG_TAIL_LINES, MAX_FAILURE_LOGS, OTHER_CI_FILES, type RollupCheck } from './ci.ts';
+import { workflowsApplying } from './ci-workflows.ts';
 import { ERROR, GIT } from './event-bus.ts';
-import { gateWaitReason, parseMergeGate } from './merge-gate.ts';
+import { gateWaitReason, parseMergeGate } from './merge-gate-text.ts';
 import type { PrContext } from './pr-context.ts';
 import { BaseFetchFailed, messageOf, prBaseOf, SessionLeftPrStage } from './pr-shared.ts';
 import { findingsOf } from './review-store.ts';
-import { CI_WAIT, type IssueSession, MERGE_WAIT, PR_FIXING, PR_POLL_STATES, PR_REVIEWING } from './session.ts';
+import { type IssueSession, PR_POLL_STATES } from './session.ts';
 import {
   abbreviate,
   REASON_AUTO_TRIED_PASSED,

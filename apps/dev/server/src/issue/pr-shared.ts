@@ -2,7 +2,7 @@
 
 import { type RunResult, tokensText } from '../agent/coding-agent.ts';
 import type { CiDetail } from '../api/agent.ts';
-import { CI_WAIT, type IssueSession, PR_FIXING } from './session.ts';
+import type { IssueSession } from './session.ts';
 
 /** 병합을 누가 했나(`issue_session.merge_kind`). auto = 자동 병합 관문을 지나 봇이 병합(3.7.0). */
 export const MERGE_KINDS = ['human_button', 'human_github', 'unexpected', 'auto'] as const;

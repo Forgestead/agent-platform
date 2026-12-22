@@ -3,7 +3,7 @@ import type { PullStatus } from './ci.ts';
 import { ERROR, INFO, REMOTE } from './event-bus.ts';
 import type { PrContext } from './pr-context.ts';
 import { messageOf, PFX, type PrOutcome, pushedOf, SessionLeftPrStage } from './pr-shared.ts';
-import { CI_WAIT, type IssueSession, MERGE_WAIT, MERGING, PR_FIXING, PR_POLL_STATES, PR_REVIEWING, sessionRef } from './session.ts';
+import { CI_WAIT, type IssueSession, MERGE_WAIT, PR_POLL_STATES, PR_REVIEWING, sessionRef } from './session.ts';
 import { abbreviate, reasonBotHeadMoved, reasonForeign, reasonReadFailed, shortSha } from './texts.ts';
 
 /** 병합 대기는 사람을 기다리므로 GitHub 을 10분마다만 읽는다(병합·닫힘·다른 커밋·체크 갱신을 알아채려고). */

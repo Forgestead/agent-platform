@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import type { ReviewPass, ReviewRequest, ReviewRun } from '../src/agent/coding-agent.ts';
 import type { AutoMergeMode } from '../src/api/agent.ts';
-import { parseMergeGate } from '../src/issue/merge-gate.ts';
+import { parseMergeGate } from '../src/issue/merge-gate-text.ts';
 import { type RawValues, writeProjectSettings } from '../src/issue/project-settings.ts';
 import {
   reasonConflictLeft,

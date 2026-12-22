@@ -6,12 +6,10 @@ import type { AutoMergeMode } from '../api/agent.ts';
 import type { ActionResult } from '../api/common.ts';
 import type { IssueAutomationStats, IssueAutomationView, ProjectSettingsView } from '../api/settings.ts';
 import {
-  autoMergeNote,
   type IssueAutomation,
   MAX_DIFF_FILES,
   MAX_DIFF_LINES,
   MERGE_DAILY_CAP,
-  type MergePolicyLog,
   parseAutoMergeMode,
   parseReviewLevel,
   REVIEW_FIX_MAX,
@@ -19,7 +17,8 @@ import {
   type ReviewLevelSetting,
   SYNC_MAX,
 } from '../issue/automation.ts';
-import { parseRiskLines, RISK_PATHS_BUILTIN } from '../issue/merge-gate.ts';
+import { autoMergeNote, type MergePolicyLog } from '../issue/automation-notes.ts';
+import { parseRiskLines, RISK_PATHS_BUILTIN } from '../issue/merge-risk.ts';
 import { sameProject } from '../issue/project-settings.ts';
 import type { IssueProjects } from '../issue/projects.ts';
 import { parseStatsDays } from '../issue/stats.ts';

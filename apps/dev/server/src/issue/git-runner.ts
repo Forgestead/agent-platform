@@ -2,7 +2,7 @@ import type { MergeIntoResult } from './git-commits.ts';
 import { GitExec, type GitRunnerOptions } from './git-exec.ts';
 import type { GitCommand } from './git-hardening.ts';
 import type { CheckTree, SyncResult } from './git-worktrees.ts';
-import type { RangeShape } from './merge-gate.ts';
+import type { RangeShape } from './range-shape.ts';
 
 /**
  * 저장소 git 조작. 인증 토큰은 `.git/config` 에 남기지 않도록 명령별 환경변수(`GIT_CONFIG_*`)로

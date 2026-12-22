@@ -2,24 +2,18 @@ import { describe, expect, test } from 'bun:test';
 
 import type { MergeGateView } from '../src/api/agent.ts';
 import type { PullStatus, RollupCheck } from '../src/issue/ci.ts';
+import { type GateFacts, judgeGate } from '../src/issue/merge-gate.ts';
+import { gateLines, gateWaitReason, heldNames, parseMergeGate } from '../src/issue/merge-gate-text.ts';
 import {
   builtinRiskGlobs,
-  type GateFacts,
-  gateLines,
-  gateWaitReason,
-  heldNames,
-  judgeGate,
   normalizeRiskPattern,
-  parseMergeGate,
-  parseRangeShape,
   parseRiskLines,
-  RANGE_BYTES_MAX,
-  type RangeShape,
   RISK_LINES_MAX,
   RISK_PATHS_BUILTIN,
   RISK_PATTERN_MAX_CHARS,
   riskHits,
-} from '../src/issue/merge-gate.ts';
+} from '../src/issue/merge-risk.ts';
+import { parseRangeShape, RANGE_BYTES_MAX, type RangeShape } from '../src/issue/range-shape.ts';
 import { REASON_AUTO_TRIED_PASSED, REASON_LOCAL_OBSERVE_WOULD_MERGE, REASON_OBSERVE_WOULD_MERGE } from '../src/issue/texts.ts';
 
 /** 한 줄을 정규화해 그 glob 하나로 경로들을 견준다 — 걸린 경로만. */

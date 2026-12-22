@@ -207,7 +207,7 @@ export class PrSync {
       return null;
     }
     // 실행 이름은 「충돌 해결」로 시작한다 — 화면 스테퍼가 CI 단계로 묶는다(화면 계약)
-    const r = await fix.agentStep(id, `충돌 해결 ${round}회차`, prompts.conflictPrompt(s, paths, round, max));
+    const r = await this.#c.fixAgent.agentStep(id, `충돌 해결 ${round}회차`, prompts.conflictPrompt(s, paths, round, max));
     if (r === null) {
       return null;
     }
@@ -227,16 +227,16 @@ export class PrSync {
       return null;
     }
     if (verifier.enabled()) {
-      let checked = await fix.checks(id, dir);
+      let checked = await this.#c.fixAgent.checks(id, dir);
       if (checked === null) {
         return null;
       }
       if (!checked.ok) {
         events.emit(id, ERROR, '봇 검사 실패 — 같은 세션에 한 번 더 고치게 합니다', checked.report);
-        if ((await fix.agentStep(id, 'PR 검사 반영', prompts.prChecksPrompt(checked.report))) === null) {
+        if ((await this.#c.fixAgent.agentStep(id, 'PR 검사 반영', prompts.prChecksPrompt(checked.report))) === null) {
           return null;
         }
-        checked = await fix.checks(id, dir);
+        checked = await this.#c.fixAgent.checks(id, dir);
         if (checked === null) {
           return null;
         }

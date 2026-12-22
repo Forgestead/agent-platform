@@ -6,16 +6,8 @@ import { isWindows, shellLine } from '@forgestead/agent-core/platform/os.ts';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
 import type { VerifyConfig } from '../src/config/issue.ts';
-import {
-  allOk,
-  anyCheckPassed,
-  type Check,
-  checkStatus,
-  parseVerdict,
-  report,
-  VerifyService,
-  type VerifyServiceOptions,
-} from '../src/issue/verify.ts';
+import { VerifyService, type VerifyServiceOptions } from '../src/issue/verify.ts';
+import { allOk, anyCheckPassed, type Check, checkStatus, parseVerdict, report } from '../src/issue/verify-report.ts';
 
 /**
  * 검증 단계의 판정 해석·빌드 명령 선택·보고서 글·리뷰어 프롬프트, 그리고 검사 명령 실행(성공·실패·상한·중단).

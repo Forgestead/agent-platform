@@ -21,7 +21,6 @@ import { CI_WAIT, type IssueSession, MERGE_WAIT, PR_FIXING, PR_REVIEWING, sessio
 import {
   abbreviate,
   REASON_AUTOMATION_OFF,
-  REASON_DIRTY,
   REASON_NO_CHECKS,
   REASON_NO_RUN,
   reasonCancelled,

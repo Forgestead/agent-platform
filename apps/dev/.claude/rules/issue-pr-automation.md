@@ -292,7 +292,7 @@ head 마다 답을 얻을 때까지 묻고, 답은 `ci_detail.presence` 에 적�
 아래 순서로 보고, 모두 없으면 「없음」이다.
 
 1. 필수 체크: `requiredChecks`
-2. 이 PR 에서 도는 워크플로: `ci.ts` 의 `workflowsApplying`
+2. 이 PR 에서 도는 워크플로: `ci-workflows.ts` 의 `workflowsApplying`
 3. 다른 CI 파일: `OTHER_CI_FILES`
    - Jenkinsfile, `.circleci/config.yml`, `.travis.yml`, `azure-pipelines.yml`
 

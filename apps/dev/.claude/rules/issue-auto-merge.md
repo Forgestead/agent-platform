@@ -18,12 +18,11 @@ paths:
 
 자동 병합 코드는 다섯 곳에 있다.
 
-- `issue/merge-gate.ts`: 순수 함수.
-  - 위험 경로
-  - 범위 모양
-  - 관문 판정
-  - 까닭
-  - 알림 줄
+- 순수 함수
+  - `issue/merge-gate.ts`: 관문 판정
+  - `issue/merge-risk.ts`: 위험 경로
+  - `issue/range-shape.ts`: 범위 모양
+  - `issue/merge-gate-text.ts`: 까닭, 알림 줄, 저장한 평가 읽기
 - `issue/merge-gate-run.ts`(`MergeGateRun`): 아래 메서드.
   - `afterReviewPass`
   - `#mergeGate`
@@ -31,6 +30,7 @@ paths:
 - `issue/pr-merge.ts`(`PrMerge`): `mergeCore`, `#baseRewound`
 - `issue/pr-sync.ts`(`PrSync`): 뒤처짐, 충돌의 기준 브랜치 합치기(3.9.0)
 - `issue/automation.ts`: 설정.
+- `issue/automation-notes.ts`: 설정의 안내 글, 멈춘 저장소, 정책 변경 기록.
 - `issue/stats.ts`: 통계.
 
 ## 설정
@@ -106,7 +106,7 @@ paths:
 - `autoMergeNote`
 
 `autoMergeNote` 는 자동 병합이 돌지 않거나 모든 PR 을 보류하는 까닭 한 줄이다.
-`automation.ts` 의 `autoMergeNote` 가 만든다.
+`automation-notes.ts` 의 `autoMergeNote` 가 만든다.
 모드가 off 면 null 이다.
 아래 순서로 먼저 걸리는 것을 적는다.
 

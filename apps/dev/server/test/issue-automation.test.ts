@@ -2,7 +2,8 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import { type RunRequest, UsageLimitError } from '../src/agent/coding-agent.ts';
 import { openMemoryDatabase } from '../src/db/open.ts';
-import { issueAutomation, KEY_AUTO_DESIGN, KEY_AUTO_REVIEW } from '../src/issue/automation.ts';
+import { issueAutomation } from '../src/issue/automation.ts';
+import { KEY_AUTO_DESIGN, KEY_AUTO_REVIEW } from '../src/issue/automation-keys.ts';
 import { Settings } from '../src/setting/settings.ts';
 import { DESIGN, type Harness, harness, type HarnessOptions, issue, result, SUMMARY } from './support/issue-harness.ts';
 
