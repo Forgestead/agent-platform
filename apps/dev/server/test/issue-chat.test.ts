@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import type { RunRequest } from '../src/agent/coding-agent.ts';
 import { UsageLimitError } from '../src/agent/coding-agent.ts';
-import { DESIGN, editing, type Harness, harness, type HarnessOptions, issue, result, SUMMARY } from './support/issue-harness.ts';
+import { ciRun, DESIGN, editing, type Harness, harness, type HarnessOptions, issue, result, SUMMARY } from './support/issue-harness.ts';
 
 /** 이슈 작업 중 대화(3.10.0): 단계마다 말이 어떻게 전해지고, 잃거나 보지 못한 결과를 승인하지 않는지. */
 
@@ -32,7 +32,12 @@ async function toDesignWait(h: Harness): Promise<void> {
   expect(h.session(1).state).toBe('DESIGN_WAIT');
 }
 
-const chat = (h: Harness) => h.service.chatOf(1)!.items.map((i) => [i.from, i.text, i.status]);
+/** 대화(버튼으로 보낸 「진행」은 뺀다). */
+const chat = (h: Harness) =>
+  h.service
+    .chatOf(1)!
+    .items.filter((i) => i.text !== '진행')
+    .map((i) => [i.from, i.text, i.status]);
 const states = (h: Harness) =>
   h
     .eventsOf(1)
@@ -49,7 +54,7 @@ describe('도는 중', () => {
       expect(chat(h)).toEqual([['user', '왜 A.java 인가요?', 'waiting']]);
       const told = h.agent.told[0]!;
       expect(told.text).toContain('왜 A.java 인가요?');
-      request.onTold!(told.id);
+      request.onTold!(told.id, true);
       request.listener!('TEXT', '## 답변 …', '## 답변\n널 확인이 거기 없어서입니다.');
       request.listener!('TEXT', '설계', DESIGN);
       h.agent.running.clear();
@@ -85,7 +90,7 @@ describe('도는 중', () => {
     h.agent.script.push((request: RunRequest) => {
       h.agent.running.set(request.sessionId, INFO);
       h.service.sendMessage(1, 'B 도 봐 주세요');
-      request.onTold!(h.agent.told[0]!.id);
+      request.onTold!(h.agent.told[0]!.id, true);
       h.agent.running.clear();
       h.usage.limited = true;
       throw new UsageLimitError('한도', new Date(h.clock.now + 1000), 0);
@@ -204,4 +209,136 @@ test('다시 띄우면 넣어 둔 채 끊긴 말을 줄로 되돌린다', async 
   await h.service.scan();
   await h.settle();
   expect(h.agent.requests[1]!.prompt).toContain('끊긴 말');
+});
+
+describe('전하다 실패했을 때', () => {
+  test('오류 결과로 끝난 실행에 실은 말은 줄로 되돌리고, 피드백까지 실패하면 저절로 되풀이하지 않는다', async () => {
+    const h = setup();
+    await toDesignWait(h);
+    let round = 0;
+    h.verifier.during = () => {
+      if (++round === 1) {
+        h.service.sendMessage(1, '이름을 바꿔 주세요');
+      }
+    };
+    const broken = result('', { error: true });
+    h.agent.script.push(editing(h.git, ['A.java'], result(SUMMARY)), result('## 판정\nFAIL\n## 근거\n- x'), broken, broken);
+    h.service.injectReply('진행', 1);
+    await h.settle();
+    // 자동 재수정(실패) → 리뷰 확인 → 피드백(실패) → 리뷰 확인에서 멈춘다
+    expect(h.agent.requests).toHaveLength(5);
+    expect(h.agent.requests[4]!.prompt.split('이름을 바꿔 주세요')).toHaveLength(2); // 한 번만 싣는다
+    expect(h.session(1).state).toBe('REVIEW_WAIT');
+    expect(chat(h)).toEqual([['user', '이름을 바꿔 주세요', 'waiting']]);
+    await h.service.scan();
+    await h.settle();
+    expect(h.agent.requests).toHaveLength(5);
+    // 다음 피드백 실행이 함께 싣는다
+    h.agent.script.push(result(SUMMARY), PASS);
+    h.service.injectReply('다시 해 주세요', 1);
+    await h.settle();
+    expect(h.agent.requests[5]!.prompt).toContain('이름을 바꿔 주세요');
+    expect(chat(h).find((c) => c[1] === '이름을 바꿔 주세요')).toEqual(['user', '이름을 바꿔 주세요', 'delivered']);
+  });
+
+  test('선분석 중 다시 띄우면 읽은 말도 다시 싣는다', async () => {
+    const h = setup();
+    await toDesignWait(h);
+    const row = h.messages.insert(1, 1, 'B 도 봐 주세요');
+    h.messages.mark([row.id], 'DELIVERED');
+    const s = h.session(1);
+    s.state = 'PREPARING';
+    h.sessions.update(s);
+    await h.service.start();
+    h.agent.script.push(result(DESIGN));
+    await h.service.scan();
+    await h.settle();
+    expect(h.agent.requests[1]!.prompt).toContain('B 도 봐 주세요');
+  });
+
+  test('자동으로 올리기 직전에 온 말도 먼저 반영한다', async () => {
+    const h = setup();
+    h.automation.setAutoReview(true);
+    await toDesignWait(h);
+    const original = h.git.hasChanges.bind(h.git);
+    let calls = 0;
+    h.git.hasChanges = async (dir) => {
+      const changed = await original(dir);
+      if (h.session(1).state === 'VERIFYING' && ++calls === 2) {
+        expect(h.service.sendMessage(1, '이름을 바꿔 주세요')).toMatchObject({ delivery: 'queued' });
+      }
+      return changed;
+    };
+    h.agent.script.push(editing(h.git, ['A.java'], result(SUMMARY)), PASS, result(SUMMARY), PASS);
+    h.service.injectReply('진행', 1);
+    await h.settle();
+    expect(calls).toBeGreaterThanOrEqual(2);
+    expect(states(h)).toContain('REVIEW_WAIT → FIXING');
+    expect(states(h).filter((x) => x === 'VERIFYING → PUSHING')).toHaveLength(1);
+    expect(chat(h)[0]).toEqual(['user', '이름을 바꿔 주세요', 'delivered']);
+  });
+});
+
+describe('PR 단계', () => {
+  async function toCiWait(): Promise<Harness> {
+    const h = setup();
+    h.automation.setPrAutomation(true);
+    h.automation.setReviewLevel('off');
+    await toDesignWait(h);
+    h.agent.script.push(result(SUMMARY), PASS);
+    h.service.injectReply('진행', 1);
+    await h.settle();
+    h.service.injectReply('진행', 1);
+    await h.settle();
+    expect(h.session(1).state).toBe('CI_WAIT');
+    return h;
+  }
+  async function check(h: Harness): Promise<void> {
+    h.clock.now += 11 * 60_000;
+    await h.service.checkPrs();
+    await h.settle();
+  }
+
+  test('질문의 답이 「## 반박」에만 있어도 대화에 보인다', async () => {
+    const h = await toCiWait();
+    expect(h.service.sendMessage(1, '왜 바꿨나요?')).toMatchObject({ delivery: 'queued' });
+    h.github.setPr(1, { checks: [ciRun('test', 'SUCCESS')] });
+    h.agent.script.push(result('## 변경 요약\n없음\n## 반박\n널 확인이 없어서입니다.'));
+    await check(h);
+    expect(h.agent.requests.at(-1)!.prompt).toContain("'## 답변'");
+    expect(chat(h)).toEqual([
+      ['user', '왜 바꿨나요?', 'delivered'],
+      ['agent', '널 확인이 없어서입니다.', null],
+    ]);
+  });
+
+  test('다른 사람의 커밋이 들어온 병합 대기에는 저절로 넘기지 않는다', async () => {
+    const h = await toCiWait();
+    h.service.sendMessage(1, '로그도 남겨 주세요');
+    const runs = h.agent.requests.length;
+    const other = 'b'.repeat(40);
+    h.github.setPr(1, { headRefOid: other });
+    await check(h);
+    await h.service.scan();
+    await h.settle();
+    expect(h.session(1)).toMatchObject({ state: 'MERGE_WAIT', headSha: other });
+    expect(JSON.parse(h.session(1).pushedShas)).not.toContain(other);
+    expect(h.agent.requests).toHaveLength(runs);
+    expect(chat(h)).toEqual([['user', '로그도 남겨 주세요', 'waiting']]);
+  });
+
+  test('작업트리를 준비하지 못해 실행이 시작하지 않으면 전함으로 적지 않고, 되풀이하지도 않는다', async () => {
+    const h = await toCiWait();
+    h.service.sendMessage(1, '로그도 남겨 주세요');
+    h.git.syncToRemote = async () => {
+      throw new Error('끊김');
+    };
+    h.github.setPr(1, { checks: [ciRun('test', 'SUCCESS')] });
+    await check(h);
+    await h.service.scan();
+    await h.settle();
+    expect(states(h).filter((x) => x === 'MERGE_WAIT → PR_FIXING')).toHaveLength(1);
+    expect(h.session(1).state).toBe('MERGE_WAIT');
+    expect(chat(h)).toEqual([['user', '로그도 남겨 주세요', 'waiting']]);
+  });
 });

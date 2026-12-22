@@ -445,6 +445,7 @@ export class IssueAgentService {
     if (preparing !== null) {
       await this.#cleanup(preparing);
       events.emit(preparing.id, INFO, '봇 재기동 — 선분석 중단, 큐로 복귀');
+      this.#chat.replay(preparing.id); // 새 에이전트 세션으로 다시 분석한다
       this.#transition(preparing, NEW);
     }
     log.info(
@@ -2112,8 +2113,7 @@ export class IssueAgentService {
       await this.#toReviewWait(s, `${verifyLine} — 올릴 변경이 없어 자동으로 올리지 않았습니다`);
       return;
     }
-    if (this.#chat.waiting(s.id)) {
-      await this.#toReviewWait(s, `${verifyLine} — 작업 중에 보낸 말을 먼저 반영합니다`);
+    if (await this.#holdForMessage(s, verifyLine)) {
       return;
     }
     events.emit(s.id, REPLY, '자동 진행: 리뷰 확인 — 봇 검사 통과 · 리뷰어 PASS(설정 → 이슈 자동화)');
@@ -2121,7 +2121,16 @@ export class IssueAgentService {
       `${PFX}수정 완료(자동 진행) ${sessionRef(s)}\n\n${s.changeSummary ?? ''}\n\n## 검증\n${verifyLine}` +
         `\n\n## git diff --stat\n${stat === '' ? '(변경 없음)' : stat}\n\n리뷰 확인 자동 — 바로 커밋·푸시하고 Draft PR 을 올립니다.`,
     );
-    await this.#push(s);
+    await this.#push(s, verifyLine);
+  }
+
+  /** 자동으로 올리기 전에 전하지 못한 말이 있으면 리뷰 확인으로 돌린다(그 말이 피드백으로 이어진다). */
+  async #holdForMessage(s: IssueSession, verifyLine: string): Promise<boolean> {
+    if (!this.#chat.waiting(s.id)) {
+      return false;
+    }
+    await this.#toReviewWait(s, `${verifyLine} — 작업 중에 보낸 말을 먼저 반영합니다`);
+    return true;
   }
 
   /** 리뷰 대기로 전이 + 보고(변경 요약 · 검증 결과 · diff stat). */
@@ -2146,13 +2155,16 @@ export class IssueAgentService {
     );
   }
 
-  async #push(s: IssueSession): Promise<void> {
+  async #push(s: IssueSession, autoVerifyLine: string | null = null): Promise<void> {
     const { git, projects, events, sessions, github, notifier } = this.#d;
     const dir = this.#dirOf(s);
     if (!(await git.hasChanges(dir))) {
       this.#toWait(s, REVIEW_WAIT);
       this.#notifyWait(s, `${PFX}작업트리에 변경이 없어 푸시할 내용이 없습니다. 피드백을 주시거나 '중단'해 주세요.`);
       return;
+    }
+    if (autoVerifyLine !== null && (await this.#holdForMessage(s, autoVerifyLine))) {
+      return; // 위의 기다림 사이에 온 말. 여기서 PUSHING 으로 바꿀 때까지는 기다림이 없다
     }
     // PR 뒤 자동화: PUSHING 에 들어가는 순간의 설정을 세션에 떠 둔다 — 진행 중 세션은 이 값을 따른다(§1-2)
     s.prAutomation = this.prAutomationOn();
@@ -2346,7 +2358,7 @@ export class IssueAgentService {
     if (FINISHED.includes(state)) {
       this.#chat.finish(s.id);
     } else {
-      this.#chat.pump(s); // 확인 대기에 들어갔으면 작업 중에 받아 둔 말을 피드백으로
+      this.#chat.entered(s);
     }
   }
 

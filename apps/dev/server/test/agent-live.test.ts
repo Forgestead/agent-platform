@@ -13,6 +13,7 @@ afterEach(closeEngines);
 const started = (uuid: string | undefined): Message => ({ type: 'command_lifecycle', state: 'started', command_uuid: uuid });
 const input = (call: Call): AsyncIterator<SDKUserMessage> =>
   (call.prompt as AsyncIterable<SDKUserMessage>)[Symbol.asyncIterator]() as AsyncIterator<SDKUserMessage>;
+const DESIGN = '## 작업 유형\nfix\n## 원인\n- a\n## 수정 설계\n- b';
 const REPORT = '## 변경 요약\n- 고침';
 
 async function until(ok: () => boolean): Promise<void> {
@@ -134,7 +135,55 @@ describe('도는 실행에 말 넣기', () => {
     e.agent.kill(SESSION);
     expect(e.agent.tell(SESSION, { id: 2, text: '또' })).toBe(false);
     await running;
-    expect(e.killed).toEqual([]);
+    // 읽히지 않은 말이 Claude Code 의 줄에 남아 새 차례를 시작할 수 있어 기다리지 않고 정리한다
+    expect(e.killed).toHaveLength(1);
+  });
+
+  test('붙든 뒤의 차례가 오류로 끝나면 앞 보고를 쓰고, 그 차례가 읽은 말은 다시 전하게 알린다', async () => {
+    let ready = false;
+    const e = engine(async function* (call) {
+      const child = call.spawn();
+      const messages = input(call);
+      await messages.next();
+      yield init();
+      ready = true;
+      const told = (await messages.next()).value as SDKUserMessage;
+      yield result({ result: REPORT });
+      yield started(told.uuid);
+      yield result({ subtype: 'error_max_turns', is_error: true, result: undefined });
+      child.exit(0);
+    });
+    const told: [number, boolean][] = [];
+    const running = e.agent.run(request({ onTold: (id, read) => told.push([id, read]) }));
+    await until(() => ready);
+    e.agent.tell(SESSION, { id: 3, text: '이름도' });
+    expect(await running).toMatchObject({ text: REPORT, error: false });
+    expect(told).toEqual([
+      [3, true],
+      [3, false],
+    ]);
+  });
+
+  test('오류 결과 뒤에 줄에 있던 말이 새 차례를 시작해도 그 결과로 덮지 않는다', async () => {
+    let ready = false;
+    const e = engine(async function* (call) {
+      call.spawn();
+      const messages = input(call);
+      await messages.next();
+      yield init();
+      ready = true;
+      const told = (await messages.next()).value as SDKUserMessage;
+      yield result({ subtype: 'error_during_execution', is_error: true, result: undefined });
+      yield started(told.uuid);
+      yield result({ result: '## 답변\n네.' });
+    });
+    const told: number[] = [];
+    const running = e.agent.run(request({ onTold: (id) => told.push(id) }));
+    await until(() => ready);
+    e.agent.tell(SESSION, { id: 4, text: '질문' });
+    expect((await running).error).toBe(true);
+    expect(told).toEqual([]);
+    expect(e.killed).toHaveLength(1);
   });
 
   test('말을 받지 않는 실행은 프롬프트를 글로 넘기고 tell 은 false', async () => {
@@ -156,6 +205,7 @@ describe('여러 차례의 결과', () => {
   test('보고가 있는 마지막 글을 고른다', () => {
     expect(reportOf([REPORT, '## 답변\n네.'])).toBe(REPORT);
     expect(reportOf([REPORT, '## 답변\n바꿨습니다.\n## 변경 요약\n- 둘 다'])).toContain('둘 다');
+    expect(reportOf([DESIGN, '## 답변\nA 라서입니다.\n## 원인\n- x'])).toBe(DESIGN);
     expect(reportOf(['그냥 글', '## 답변\n네.'])).toBe('그냥 글');
     expect(reportOf([])).toBeUndefined();
   });

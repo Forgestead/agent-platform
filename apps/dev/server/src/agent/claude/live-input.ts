@@ -33,14 +33,17 @@ export interface LiveMessage {
 }
 
 export class LiveInput {
-  readonly #onTold: (id: number) => void;
+  readonly #onTold: (id: number, read: boolean) => void;
   readonly #outbox: UserMessage[] = [];
   /** 넣었지만 아직 읽히지 않은 말(uuid → 번호). */
   readonly #unread = new Map<string, number>();
+  /** 지금 차례에서 읽힌 말. */
+  readonly #readThisTurn: number[] = [];
   #wake: (() => void) | null = null;
   #closed = false;
 
-  constructor(onTold: (id: number) => void) {
+  /** `onTold(id, true)`: 읽혔다. `onTold(id, false)`: 읽은 차례가 오류로 끝나 다시 전해야 한다. */
+  constructor(onTold: (id: number, read: boolean) => void) {
     this.#onTold = onTold;
   }
 
@@ -117,12 +120,20 @@ export class LiveInput {
           yield message;
           continue;
         }
+        if (held.length > 0 && !isGood(message)) {
+          this.#readThisTurn.forEach((id) => this.#onTold(id, false)); // 앞 차례의 결과를 쓴다 — 이 차례가 읽은 말은 반영되지 않았다
+        }
+        this.#readThisTurn.length = 0;
         held.push(message);
-        // 오류로 끝난 차례 뒤에는 이어 읽히지 않는다고 본다 — 읽히지 않은 말은 부르는 쪽이 다음 실행에 싣는다
-        if (this.#unread.size === 0 || message.is_error === true || killed()) {
+        if (this.#unread.size === 0 || !isGood(message) || killed()) {
           this.close();
           released = true;
           yield mergeResults(held);
+          if (this.#unread.size > 0) {
+            // 넣어 둔 말은 Claude Code 의 줄에 남아 새 차례를 시작할 수 있다. 여기서 끝내야 core 가 프로세스를 정리한다 —
+            // 읽히지 않은 말은 부르는 쪽이 다음 실행에 싣는다
+            return;
+          }
         }
       }
     } catch (e) {
@@ -148,7 +159,8 @@ export class LiveInput {
     const id = this.#unread.get(uuid);
     if (id !== undefined) {
       this.#unread.delete(uuid);
-      this.#onTold(id);
+      this.#readThisTurn.push(id);
+      this.#onTold(id, true);
     }
   }
 }
@@ -156,6 +168,8 @@ export class LiveInput {
 function userMessage(text: string): UserMessage {
   return { type: 'user', message: { role: 'user', content: text }, parent_tool_use_id: null };
 }
+
+const isGood = (r: StreamMessage): boolean => r.is_error !== true && (r.subtype ?? 'success') === 'success';
 
 const USAGE_KEYS = ['input_tokens', 'output_tokens', 'cache_read_input_tokens', 'cache_creation_input_tokens'] as const;
 
@@ -168,7 +182,7 @@ export function mergeResults(results: readonly StreamMessage[]): StreamMessage {
   if (results.length === 1) {
     return last;
   }
-  const good = results.filter((r) => r.is_error !== true && (r.subtype ?? 'success') === 'success');
+  const good = results.filter(isGood);
   const sum = (pick: (r: StreamMessage) => unknown): number =>
     results.reduce((total, r) => {
       const n = pick(r);
@@ -186,8 +200,18 @@ export function mergeResults(results: readonly StreamMessage[]): StreamMessage {
 }
 
 /**
- * 여러 차례의 글 가운데 보고로 쓸 것: 「## 답변」 말고 다른 절이 있는 마지막 글. 없으면 첫 글(답변만 한 뒤 차례가 보고를 밀어내지 않게).
+ * 여러 차례의 글 가운데 보고로 쓸 것. 첫 보고(「## 답변」 말고 다른 절이 있는 글)를 고르고, 뒤의 글은 그 절을 절반 넘게 다시 적었을 때만
+ * 고쳐 쓴 보고로 본다 — 절을 몇 개 붙인 답변이 설계나 변경 요약을 밀어내지 않게. 보고가 없으면 첫 글.
  */
 export function reportOf(texts: readonly string[]): string | undefined {
-  return texts.findLast((t) => /^## (?!답변\s*$)\S/m.test(t)) ?? texts.find((t) => t.trim() !== '');
+  const first = texts.findIndex((t) => headings(t).length > 0);
+  if (first < 0) {
+    return texts.find((t) => t.trim() !== '');
+  }
+  const wanted = headings(texts[first]!);
+  return texts.findLast((t, i) => i >= first && wanted.filter((h) => headings(t).includes(h)).length * 2 > wanted.length);
+}
+
+function headings(text: string): string[] {
+  return [...text.matchAll(/^## (.+?)\s*$/gm)].map((m) => m[1]!).filter((h) => h !== '답변');
 }

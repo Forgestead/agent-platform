@@ -82,8 +82,8 @@ export interface RunRequest {
   /** 기본 ANALYZE. */
   readonly stage?: Stage;
   readonly overrides?: Overrides | null;
-  /** 주면 도는 중에 {@link CodingAgent.tell} 로 말을 받는다. 넣은 말이 읽힐 때 그 번호로 부른다. */
-  readonly onTold?: ((messageId: number) => void) | null;
+  /** 주면 도는 중에 {@link CodingAgent.tell} 로 말을 받는다. 넣은 말이 읽히면 그 번호와 true 로, 읽은 차례가 오류로 끝나 다시 전해야 하면 false 로 부른다. */
+  readonly onTold?: ((messageId: number, read: boolean) => void) | null;
 }
 
 /** 완료 이벤트에 넣는 토큰 글. **대시보드가 파싱하는 고정 형식**이다. */

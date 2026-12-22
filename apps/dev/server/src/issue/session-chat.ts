@@ -1,13 +1,16 @@
-import type { CodingAgent, RunRequest } from '../agent/coding-agent.ts';
+import type { CodingAgent, RunRequest, RunResult } from '../agent/coding-agent.ts';
 import type { MessageDelivery, SendMessageResult, SessionChat as SessionChatView } from '../api/agent.ts';
 import { ANSWER, INFO, type IssueEventBus, REPLY } from './event-bus.ts';
 import { DELIVERED, DROPPED, type MessageRow, QUEUED, SENT, type SessionMessageStore } from './message-store.ts';
+import { rebuttalOf } from './pr-reasons.ts';
+import { pushedOf } from './pr-shared.ts';
 import {
   CI_WAIT,
   isActive,
   isPrStage,
   type IssueSession,
   isWaiting,
+  MERGE_WAIT,
   MERGING,
   NEW,
   PR_REVIEWING,
@@ -52,6 +55,10 @@ export interface SessionChatDeps {
 
 export class SessionChat {
   readonly #d: SessionChatDeps;
+  /** 피드백으로 넘겼지만 아직 그 실행이 시작하지 않은 말(세션 → 말 번호). 실행이 프롬프트에 두 번 싣지 않게 하고, 시작하지 못했으면 줄에 남긴다. */
+  readonly #feeding = new Map<number, ReadonlySet<number>>();
+  /** 피드백으로 넘겼다가 실패한 세션. 저절로 다시 넘기지 않는다 — 고장 난 채 끝없이 돌지 않게. 새 말이나 다음 실행이 싣는다. */
+  readonly #stalled = new Set<number>();
 
   constructor(deps: SessionChatDeps) {
     this.#d = deps;
@@ -77,7 +84,8 @@ export class SessionChat {
         delivery = 'queued';
       }
     } else if (delivery === 'feedback') {
-      this.pump(s);
+      this.#stalled.delete(id);
+      this.pump(s, true);
     }
     return { ok: true, result: `${sessionRef(s)}: ${this.#hint(s, delivery)}`, delivery };
   }
@@ -176,60 +184,94 @@ export class SessionChat {
 
   /**
    * 본 세션의 실행 하나를 감싼다: 줄에 있던 말을 프롬프트에 싣고, 도는 동안 말을 받고, 답을 대화에 남긴다.
-   * 실행이 던지면(한도·상한·중단) 읽었는지 알 수 없으니 실은 말을 줄로 되돌린다.
+   * 실행이 던지거나(한도·상한·중단) 오류 결과로 끝나면 읽었는지 알 수 없으니 실은 말을 줄로 되돌린다.
    */
-  async run<T>(id: number, request: RunRequest, start: (request: RunRequest) => Promise<T>): Promise<T> {
+  async run(id: number, request: RunRequest, start: (request: RunRequest) => Promise<RunResult>): Promise<RunResult> {
     const { messages } = this.#d;
+    const fed = this.#feeding.get(id) ?? new Set<number>();
+    this.#feeding.delete(id);
     const rows = messages.list(id, QUEUED);
     const ids = rows.map((m) => m.id);
+    const fresh = rows.filter((m) => !fed.has(m.id)); // 나머지는 피드백으로 프롬프트에 이미 있다
+    const added = fresh.length > 0 ? queuedPrompt(fresh) : ids.length > 0 ? `\n\n${HOW_TO_ANSWER}` : '';
+    let answered = false;
+    let done = false;
     messages.mark(ids, SENT);
     try {
       const result = await start({
         ...request,
-        prompt: request.prompt + queuedPrompt(rows),
+        prompt: request.prompt + added,
         listener: (kind, message, detail) => {
           request.listener?.(kind, message, detail);
-          if (kind === 'TEXT') {
-            this.#noteAnswer(id, detail);
+          if (kind === 'TEXT' && detail !== null) {
+            answered = this.#noteAnswer(id, sectionBody(detail, '답변')) || answered;
           }
         },
-        onTold: (messageId) => messages.mark([messageId], DELIVERED),
+        onTold: (messageId, read) => messages.mark([messageId], read ? DELIVERED : SENT),
       });
-      messages.mark(ids, DELIVERED);
+      if (!result.error) {
+        done = true;
+        messages.mark(ids, DELIVERED);
+        if (ids.length > 0 && !answered) {
+          this.#noteAnswer(id, rebuttalOf(result.text)); // PR 수정의 출력 틀은 답을 「## 반박」에 적게 한다
+        }
+      }
       return result;
     } finally {
+      if (done) {
+        this.#stalled.delete(id);
+      } else if (fed.size > 0 && !this.#d.usage.isLimited()) {
+        this.#stalled.add(id);
+      }
       messages.move(id, [SENT], QUEUED);
     }
   }
 
-  #noteAnswer(id: number, text: string | null): void {
-    const answer = text === null ? null : sectionBody(text, '답변');
-    if (answer !== null && answer !== '') {
-      this.#d.events.emit(id, ANSWER, abbreviate(answer.replaceAll('\n', ' '), 200), answer);
+  #noteAnswer(id: number, answer: string | null): boolean {
+    if (answer === null || answer === '') {
+      return false;
     }
+    this.#d.events.emit(id, ANSWER, abbreviate(answer.replaceAll('\n', ' '), 200), answer);
+    return true;
   }
 
-  /** 확인 대기에 들어간 세션의 줄에 있는 말을 피드백으로 처리한다. 한도 중이면 두고, 풀린 뒤 {@link pumpAll} 이 잇는다. */
-  pump(s: IssueSession): void {
+  /** 상태가 바뀌었다. 확인 대기에 들어갔으면 작업 중에 받아 둔 말을 피드백으로 잇는다. */
+  entered(s: IssueSession): void {
+    if (!isWaiting(s)) {
+      return;
+    }
+    if (this.#feeding.delete(s.id) && !this.#d.usage.isLimited()) {
+      this.#stalled.add(s.id); // 넘긴 피드백이 실행까지 가지 못하고 돌아왔다(작업트리 준비 실패 등)
+    }
+    this.pump(s);
+  }
+
+  /**
+   * 확인 대기 세션의 줄에 있는 말을 피드백으로 처리한다. 한도 중이면 두고, 풀린 뒤 {@link pumpAll} 이 잇는다.
+   * `asked`: 사용자가 이 대기 상태를 보고 지금 보냈다. 아니면 다른 사람의 커밋이 들어온 병합 대기에서는 넘기지 않는다 —
+   * 병합 대기의 피드백은 지금 head 를 받아들인다는 뜻이라, 보지 못한 커밋을 받아들이게 된다.
+   */
+  pump(s: IssueSession, asked = false): void {
     const id = s.id;
-    if (!isWaiting(s) || !this.waiting(id) || this.#d.usage.isLimited()) {
+    if (!isWaiting(s) || !this.waiting(id) || this.#d.usage.isLimited() || this.#stalled.has(id)) {
+      return;
+    }
+    const held = (cur: IssueSession): boolean => !asked && hasForeignHead(cur);
+    if (held(s)) {
       return;
     }
     this.#d.queue.submitFor(
       id,
       async () => {
         const cur = this.#d.sessions.find(id);
-        if (cur === null || !isWaiting(cur) || this.#d.abortRequested.has(id) || this.#d.usage.isLimited()) {
+        if (cur === null || !isWaiting(cur) || this.#d.abortRequested.has(id) || this.#d.usage.isLimited() || held(cur)) {
           return;
         }
         const rows = this.#d.messages.list(id, QUEUED);
         if (rows.length === 0) {
           return; // 앞 작업의 실행이 이미 실어 갔다
         }
-        this.#d.messages.mark(
-          rows.map((m) => m.id),
-          DELIVERED,
-        );
+        this.#feeding.set(id, new Set(rows.map((m) => m.id))); // 전함으로 적는 것은 실행이 끝난 뒤다(`run`)
         await this.#d.feedback(cur, `(작업 중에 보낸 말)\n${rows.map((m) => m.text).join('\n\n')}`);
       },
       { slot: !isPrStage(s) },
@@ -260,11 +302,18 @@ export class SessionChat {
 
   /** 작업이 끝났다: 전하지 못한 말을 접고 알린다. */
   finish(id: number): void {
+    this.#feeding.delete(id);
+    this.#stalled.delete(id);
     const dropped = this.#d.messages.move(id, [QUEUED, SENT], DROPPED);
     if (dropped.length > 0) {
       this.#d.events.emit(id, INFO, `전하지 못한 말 ${dropped.length}개 — 작업이 먼저 끝났습니다`, dropped.map((m) => m.text).join('\n\n'));
     }
   }
+}
+
+/** 병합 대기인데 PR head 가 봇이 올린 커밋이 아니다. */
+function hasForeignHead(s: IssueSession): boolean {
+  return s.state === MERGE_WAIT && s.headSha !== null && !pushedOf(s).includes(s.headSha);
 }
 
 function textRefusal(text: string): string | null {
@@ -286,7 +335,5 @@ function livePrompt(text: string): string {
 }
 
 function queuedPrompt(rows: readonly MessageRow[]): string {
-  return rows.length === 0
-    ? ''
-    : `\n\n작업 중에 사용자가 보낸 말(먼저 답하세요):\n${rows.map((m) => m.text).join('\n\n')}\n\n${HOW_TO_ANSWER}`;
+  return `\n\n작업 중에 사용자가 보낸 말(먼저 답하세요):\n${rows.map((m) => m.text).join('\n\n')}\n\n${HOW_TO_ANSWER}`;
 }
