@@ -102,7 +102,8 @@ export class ProjectService {
       .from(question)
       .where(and(eq(question.projectId, row.id), eq(question.status, 'OPEN')))
       .all().length;
-    const active = activeJobsOf(this.deps.jobs, row.id)[0];
+    // 채팅은 보드와 탭의 「도는 중」으로 치지 않는다
+    const active = activeJobsOf(this.deps.jobs, row.id).find((j) => j.kind !== 'CHAT');
     const stages = Object.fromEntries(
       STAGES.map((stage) => {
         const cur = currentVersion(s, stage);

@@ -186,7 +186,7 @@ export interface JobEventView {
   readonly toolUseId: string | null;
 }
 
-export type RecordWhat = 'project' | 'asset' | 'stage' | 'question' | 'episode';
+export type RecordWhat = 'project' | 'asset' | 'stage' | 'question' | 'episode' | 'chat';
 
 /** 기록 변경 알림(SSE `record`). */
 export interface RecordChange {

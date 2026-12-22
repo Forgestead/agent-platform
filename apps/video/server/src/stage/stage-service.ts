@@ -14,7 +14,7 @@ import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import { itemsOf } from './diff.ts';
-import { decideApprove, decideEdit, decideFeedback, decideRun, decideSave } from './machine.ts';
+import { decideApprove, decideChatEdit, decideEdit, decideFeedback, decideRun, decideSave } from './machine.ts';
 import { stageFileName, stageMarkdown } from './markdown.ts';
 import { timeScript } from './reading-time.ts';
 import { applyScriptEdits, type ScriptSectionEdit } from './script-edit.ts';
@@ -84,6 +84,12 @@ export class StageService {
     this.writeMarkdown(row);
     this.changed(projectId, stage, row.id);
     return row;
+  }
+
+  /** 채팅의 부분 수정: 현재 판을 고친 내용을 새 판으로(같은 차례면 그 판을 고쳐) 저장한다. */
+  saveFromChat(projectId: number, stage: StageName, jobId: number, data: StageData): StageOutputRow {
+    decideChatEdit(this.snapshot(projectId), stage, jobId);
+    return this.save(projectId, stage, jobId, data);
   }
 
   /** 승인: DRAFT -> APPROVED, 다음 단계 작업 접수(장면이면 완료). */
@@ -241,6 +247,14 @@ export class StageService {
       throw new NotFoundError(`판을 찾을 수 없습니다(#${id}).`);
     }
     return row;
+  }
+
+  /** 이 판을 누가 만들었나: 단계 작업, 채팅의 부분 수정, 사람(직접 고치기). */
+  authorOf(row: StageOutputRow): 'stage' | 'chat' | 'person' {
+    if (row.jobId === null) {
+      return 'person';
+    }
+    return this.deps.jobs.find(row.jobId)?.kind === 'CHAT' ? 'chat' : 'stage';
   }
 
   /** 이 작업이 남긴 판(없으면 null). */

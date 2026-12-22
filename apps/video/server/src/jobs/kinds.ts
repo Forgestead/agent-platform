@@ -5,6 +5,7 @@ import type { Listener } from '@forgestead/agent-core/claude/types.ts';
 import type { JobStore } from '@forgestead/agent-core/jobs/store.ts';
 
 import type { JobKind, StageName } from '../api/stage-data.ts';
+import { CHAT_SERVER, CHAT_TOOLS, chatToolName } from '../tools/chat-tools.ts';
 import { LECTURE_SERVER, type LectureToolName, lectureToolName } from '../tools/lecture-tools.ts';
 import { toolName, VIDEO_SERVER, type VideoToolName } from '../tools/video-tools.ts';
 import { scopeOf } from './views.ts';
@@ -64,8 +65,8 @@ export function specFor(kind: JobKind, stage: StageName | null): JobSpec {
   if (kind === 'MATERIAL') {
     return MATERIAL_SPEC;
   }
-  if (kind === 'TOPICS' || kind === 'EPISODE' || kind === 'RENDER' || kind === 'UPLOAD') {
-    throw new Error(`강의 작업(${kind})은 lectureRequest 로 만든다.`);
+  if (kind === 'TOPICS' || kind === 'EPISODE' || kind === 'RENDER' || kind === 'UPLOAD' || kind === 'CHAT') {
+    throw new Error(`${kind} 작업은 이 표에 없다(lectureRequest, chatRequest).`);
   }
   const s = kind === 'REVISE' ? stage : kind;
   if (s === null) {
@@ -144,6 +145,31 @@ export function lectureRequest(kind: keyof typeof LECTURE_SPECS, parts: Omit<Req
     appendSystemPrompt: parts.appendSystemPrompt,
     mcpServers: { [LECTURE_SERVER]: parts.server },
     timeoutMs: spec.timeoutMs,
+    idleTimeoutMs: IDLE_TIMEOUT_MS,
+    signal: parts.signal,
+    onActivity: parts.onActivity,
+  };
+}
+
+export const CHAT_TIMEOUT_MS = 20 * MINUTE;
+
+/**
+ * 프로젝트 채팅(`CHAT`): 채팅 세션을 이어 쓰고, 읽기와 채팅 도구(`chat-tools.ts`: 읽기 둘, 부분 수정 넷, 기다리기)만 쓴다.
+ * 웹은 주지 않는다. 승인, 영상 만들기, 유튜브 올리기, 중단은 도구가 없다(사람이 단추로 한다).
+ */
+export function chatRequest(parts: RequestParts): ClaudeRunRequest {
+  return {
+    cwd: parts.cwd,
+    prompt: parts.prompt,
+    resumeSessionId: parts.resumeSessionId,
+    model: parts.model,
+    effort: parts.effort,
+    permissionMode: 'dontAsk',
+    allowedTools: [...READ_RULES, ...CHAT_TOOLS.map(chatToolName)],
+    disallowedTools: [...WRITE_TOOLS],
+    appendSystemPrompt: parts.appendSystemPrompt,
+    mcpServers: { [CHAT_SERVER]: parts.server },
+    timeoutMs: CHAT_TIMEOUT_MS,
     idleTimeoutMs: IDLE_TIMEOUT_MS,
     signal: parts.signal,
     onActivity: parts.onActivity,

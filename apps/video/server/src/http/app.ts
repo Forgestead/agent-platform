@@ -6,6 +6,7 @@ import { Hono } from 'hono';
 import { parseScreen } from '../api/screens.ts';
 import type { Services } from '../boot/services.ts';
 import { videoSelf } from '../config/peers.ts';
+import { chatRoutes } from './chat-routes.ts';
 import { eventsRoute } from './events-route.ts';
 import { jobRoutes } from './job-routes.ts';
 import { lectureRoutes } from './lecture-routes.ts';
@@ -56,6 +57,7 @@ function createApp(s: Services): Hono {
     projectRoutes(s),
     stageRoutes(s),
     lectureRoutes(s),
+    chatRoutes(s),
     youtubeRoutes(s),
     settingsRoutes(s),
   ]) {

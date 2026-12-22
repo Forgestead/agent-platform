@@ -45,7 +45,7 @@ cd server && bun run lint && cd ../web && bun run lint  # 포맷, 린트(core li
 
 ## 결정
 
-- Claude 는 파일을 쓰지 않는다. 기록은 맞춤 도구 다섯 개(`src/tools/video-tools.ts`)로만 남기고, 단계 문서(md)는
+- Claude 는 파일을 쓰지 않는다. 기록은 맞춤 도구(`src/tools/`)로만 남기고, 단계 문서(md)는
   서버가 기록에서 만든다(`src/stage/markdown.ts`).
 - 작업 종류별 도구, 권한, 상한, 세션은 `src/jobs/kinds.ts` 한 곳에서 정한다. 금지 목록(Bash, Edit, Write,
   NotebookEdit, MultiEdit)과 `dontAsk` 를 빼지 않는다. `test/job-kinds.test.ts` 가 이를 확인한다.

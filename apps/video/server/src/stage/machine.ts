@@ -116,6 +116,24 @@ export function decideEdit(s: Snapshot, stage: StageName, versionId: number): Ex
   return insertDecision(s, stage);
 }
 
+/**
+ * 채팅의 부분 수정: 현재 판을 고쳐 저장한다. 직접 고치기와 같은 조건에서만 받는다. 같은 차례에 이미 저장했으면 그 판을
+ * 고치는데(`decideSave`), 그사이 사람이 승인했거나 새 판이 나왔으면 받지 않는다(승인한 판을 몰래 바꾸지 않게).
+ */
+export function decideChatEdit(s: Snapshot, stage: StageName, jobId: number): void {
+  const current = currentVersion(s, stage);
+  if (current === null) {
+    throw new TransitionError(`아직 ${STAGE_LABELS[stage]} 판이 없습니다. 고칠 것이 없습니다.`);
+  }
+  decideFeedback(s, stage, current.id);
+  const mine = s.versions.find((row) => row.stage === stage && row.jobId === jobId);
+  if (mine !== undefined && (mine.id !== current.id || mine.status !== 'DRAFT')) {
+    throw new TransitionError(
+      `이 채팅이 저장한 ${STAGE_LABELS[stage]} ${mine.version}판을 그사이 사람이 승인했거나 고쳤습니다. 더 고치려면 새 메시지로 말해 달라고 하세요.`,
+    );
+  }
+}
+
 export function decideApprove(s: Snapshot, stage: StageName, versionId: number): ApproveDecision {
   requireIdle(s);
   const row = currentOf(s, stage, versionId);

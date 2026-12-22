@@ -35,6 +35,8 @@ export interface EpisodeDeps {
   readonly assets: AssetService;
   readonly records: RecordEvents;
   readonly submit: (kind: JobKind, scope: string, title: string, input: unknown) => Job;
+  /** 도는 작업을 중단한다(채팅이 만드는 중인 편을 고칠 때 옛 화면의 렌더). */
+  readonly abortJob: (id: number) => boolean;
   /** 유튜브를 연결했는가(영상이 나온 뒤 자동 올리기). 없으면 자동으로 올리지 않는다. */
   readonly youtubeReady?: () => boolean;
 }
@@ -164,6 +166,38 @@ export class EpisodeService {
   saveVisual(id: number, visual: EpisodeVisual): void {
     const row = this.get(id);
     this.update(row, { visual, status: 'WRITTEN', error: null, videoSec: null });
+  }
+
+  /**
+   * 채팅의 부분 수정을 저장한다. 영상을 만드는 중이면 그 작업을 멈춘다(옛 화면이다). 다시 만들기는 `afterChatEdit` 이 한다.
+   * 쓰는 중이거나 올리는 중이면 받지 않는다.
+   */
+  editVisual(id: number, visual: EpisodeVisual): void {
+    const row = this.editable(id);
+    // 상태를 먼저 바꾼다: 멈춘 렌더 작업의 끝(`finishFromJob`)이 이 편을 실패로 돌리지 않게 작업 번호를 뗀다
+    this.update(row, { visual, status: 'WRITTEN', error: null, videoSec: null, jobId: null });
+    if (row.status === 'RENDERING' && row.jobId !== null) {
+      this.deps.abortJob(row.jobId);
+    }
+  }
+
+  /** 채팅이 지금 고칠 수 있는 편. 아니면 이유를 던진다. */
+  editable(id: number): EpisodeRow & { visual: EpisodeVisual } {
+    const row = this.get(id);
+    if (row.status === 'WRITING' || row.status === 'UPLOADING') {
+      throw new TransitionError(`${row.number}편 작업(#${row.jobId})이 아직 돌고 있습니다.`);
+    }
+    if (row.visual === null) {
+      throw new TransitionError(`${row.number}편은 아직 대본, 화면이 없습니다.`);
+    }
+    return row as EpisodeRow & { visual: EpisodeVisual };
+  }
+
+  /** 채팅 차례가 끝났다: 고친 편을 다시 만든다(대본 승인을 켰으면 기다린다). 그사이 사람이 만들기를 눌렀으면 그대로 둔다. */
+  afterChatEdit(id: number): void {
+    if (this.get(id).status === 'WRITTEN') {
+      this.afterWrite(id);
+    }
   }
 
   /** 대본, 화면 작업이 끝났다. 대본 승인을 켜지 않았으면 렌더 작업을 넣는다. */
