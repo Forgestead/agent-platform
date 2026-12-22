@@ -7,7 +7,7 @@ import { log } from '@forgestead/agent-core/log.ts';
 import type { PeerOptions } from '@forgestead/agent-core/platform/peers.ts';
 import { detectRunMode, type RunMode } from '@forgestead/agent-core/platform/run-mode.ts';
 
-import pkg from '../../package.json' with { type: 'json' };
+import { APP_VERSION, DEFAULT_PORT } from '../app-info.ts';
 import { type GitHubConfig, githubConfig } from './github.ts';
 import { type IssueConfig, issueConfig, parseBool, parseCount } from './issue.ts';
 import { type MaintainConfig, maintainConfig } from './maintain.ts';
@@ -18,8 +18,6 @@ import { type ResearchConfig, researchConfig } from './research.ts';
 import { type TelegramConfig, telegramConfig } from './telegram.ts';
 import { type UsageConfig, usageConfig } from './usage.ts';
 import { type WorkspaceConfig, workspaceConfig } from './workspace.ts';
-
-export const DEFAULT_PORT = 8777;
 
 export interface AppConfig {
   /** 작업 디렉터리(홈): `.env`·DB·로그가 놓이는 곳. 실행한 현재 디렉터리다. */
@@ -82,7 +80,7 @@ export function loadConfig(osEnv: EnvMap, fileEnv: ReadonlyMap<string, string>, 
   const get = (key: string) => envValue(osEnv, fileEnv, key);
   return {
     home,
-    version: pkg.version,
+    version: APP_VERSION,
     port: parsePort(get('ADMIN_PORT')),
     access: accessConfig(get('ACCESS_ALLOWED_ORIGINS'), get('ACCESS_ALLOWED_HOSTS')),
     runMode: detectRunMode(osEnv),

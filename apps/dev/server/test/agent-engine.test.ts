@@ -856,14 +856,15 @@ describe('실행 시간·무응답 상한', () => {
     const e = engine(
       async function* (call) {
         const child = call.spawn();
+        // 합(480ms)은 상한(400ms)을 넘고 간격(60ms)은 훨씬 짧다. 느린 CI 에서 한 번 늦어도 무응답으로 보지 않게 여유를 둔다
         for (let i = 0; i < 8; i++) {
-          await wait(12);
+          await wait(60);
           yield { type: 'system', subtype: 'thinking_tokens' };
         }
         yield result();
         child.exit(0);
       },
-      { config: { ...CONFIG, idleTimeoutMs: 40 } },
+      { config: { ...CONFIG, idleTimeoutMs: 400 } },
     );
     expect((await e.agent.run(request())).error).toBe(false);
   });

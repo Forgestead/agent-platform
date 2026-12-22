@@ -1,3 +1,4 @@
+import { ChangeFeed } from '@forgestead/agent-core/events/change-feed.ts';
 import { log } from '@forgestead/agent-core/log.ts';
 import { and, asc, desc, eq, gt, inArray, isNotNull, sql } from 'drizzle-orm';
 
@@ -43,7 +44,7 @@ const MAX_EVENTS_MULTI = 4000;
 export class IssueEventBus {
   readonly #db: Db;
   readonly #now: () => number;
-  readonly #listeners = new Set<EventListener>();
+  readonly #feed = new ChangeFeed<IssueEventView>('활동 로그');
 
   constructor(db: Db, now: () => number = Date.now) {
     this.#db = db;
@@ -69,7 +70,7 @@ export class IssueEventBus {
       hasDetail: hasText(row.detail),
       createdAt: at.toISOString(),
     };
-    this.#broadcast(view);
+    this.#feed.publish(view);
     return view;
   }
 
@@ -129,14 +130,11 @@ export class IssueEventBus {
 
   /** 새 이벤트를 듣는다. 돌려주는 함수를 부르면 그만 듣는다. */
   subscribe(listener: EventListener): () => void {
-    this.#listeners.add(listener);
-    return () => {
-      this.#listeners.delete(listener);
-    };
+    return this.#feed.subscribe(listener);
   }
 
   subscribers(): number {
-    return this.#listeners.size;
+    return this.#feed.size;
   }
 
   #light(where: ReturnType<typeof and>, limit: number): IssueEventView[] {
@@ -155,17 +153,6 @@ export class IssueEventBus {
       .limit(limit)
       .all();
     return rows.map((r) => ({ ...r, detail: null, hasDetail: Boolean(r.hasDetail), createdAt: r.createdAt.toISOString() }));
-  }
-
-  #broadcast(view: IssueEventView): void {
-    for (const listener of [...this.#listeners]) {
-      try {
-        listener(view);
-      } catch {
-        // 듣는 쪽의 오류(끊긴 연결)가 기록하는 쪽을 막지 않게
-        this.#listeners.delete(listener);
-      }
-    }
   }
 }
 

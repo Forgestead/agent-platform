@@ -7,8 +7,9 @@ import { Hono } from 'hono';
 
 import { HOME_PATH } from '../api/screens.ts';
 import type { AppConfig } from '../config/config.ts';
-import { NO_SOURCES, type StatusSources, systemStatus } from '../system/status.ts';
+import { NO_SOURCES, type StatusSources } from '../system/status.ts';
 import { screenRoute, serveAppIndex } from './screens.ts';
+import { statusRoute } from './system-routes.ts';
 
 export interface AppDeps {
   status?: StatusSources;
@@ -43,7 +44,7 @@ function createApp(config: AppConfig, deps: AppDeps): Hono {
   app.get('/index.html', (c) => c.redirect('/messenger'));
   app.get('/admin.html', (c) => c.redirect('/messenger'));
 
-  app.get('/api/system/status', (c) => c.json(systemStatus(config, status)));
+  statusRoute(app, config, status);
   for (const register of deps.routes ?? []) {
     register(app);
   }

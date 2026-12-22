@@ -12,6 +12,7 @@ paths:
 `server/` 에서 `bun install` 뒤 `bun run dev` 로 띄운다.
 
 - 포트는 `ADMIN_PORT` 이고 기본값은 8777 이다.
+  - 앱 이름, 버전, 기본 포트, DB 와 로그 파일 이름은 `app-info.ts` 한 곳에 둔다.
 - 127.0.0.1 에만 붙는다.
   - 코드: core `http/listen.ts`
 - 홈은 실행한 현재 디렉터리다. `bun run dev` 면 `server/` 다.
@@ -388,7 +389,7 @@ macOS 에서는 `bun:sqlite` 가 OS 의 SQLite 를 쓴다. macOS 13 은 3.39 다
 
 ### 상태 API
 
-코드: `boot/services.ts` 의 `StatusSources`
+코드: `http/system-routes.ts` 의 `statusRoute`, `boot/services.ts` 의 `StatusSources`
 
 `/api/system/status` 의 `busy`, `setup`, `db` 는 `boot/services.ts` 가 채운다.
 

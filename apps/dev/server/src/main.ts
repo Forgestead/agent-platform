@@ -10,6 +10,7 @@ import { fileLogPath, log, startFileLog, stopFileLog } from '@forgestead/agent-c
 import { type AnnounceHandle, announcePlatform } from '@forgestead/agent-core/platform/peers.ts';
 import { supervised } from '@forgestead/agent-core/platform/run-mode.ts';
 
+import { APP_NAME, LOG_FILE } from './app-info.ts';
 import { ensureEnvFile, ENV_FILE } from './boot/env-template.ts';
 import { findLegacyKeys, legacyHints } from './boot/legacy-env.ts';
 import { createServices } from './boot/services.ts';
@@ -46,7 +47,7 @@ async function main(): Promise<void> {
     });
   }
   // 홈이 정해졌으니 파일 로그를 켠다(실패하면 경고만 내고 표준 출력으로 계속 간다)
-  startFileLog(home);
+  startFileLog(home, { file: LOG_FILE });
   // 처리되지 않은 오류도 스택을 로그 파일에 남긴다. 전처럼 1 로 끝낸다(처리기가 없을 때 Bun 도 1 로 끝낸다 — 실측).
   exitOnUnhandled();
 
@@ -59,7 +60,7 @@ async function main(): Promise<void> {
 
   // 포트를 먼저 잡고 나서 DB 를 연다. 같은 홈에서 이미 도는 인스턴스가 있으면 포트에서 멈추므로,
   // 그 인스턴스가 쓰는 DB 를 새 버전이 먼저 올려 버리는 일이 없다.
-  const listener = listenOrExit(checkOnly ? 0 : config.port, { inUseHint: '실행 중인 Dev Agent 를 끄거나 ADMIN_PORT 를 바꾸세요.' });
+  const listener = listenOrExit(checkOnly ? 0 : config.port, { inUseHint: `실행 중인 ${APP_NAME} 를 끄거나 ADMIN_PORT 를 바꾸세요.` });
   const database = openOrExit(() => openDatabase(home));
 
   // 접근 보호가 믿는 Origin 은 실제로 연 포트로 정한다(`--check` 는 빈 포트를 받는다).
@@ -106,7 +107,9 @@ async function main(): Promise<void> {
   process.on('SIGTERM', () => void shutdown(0));
 
   const logFile = fileLogPath();
-  log.info(`Dev Agent ${config.version} — http://127.0.0.1:${listener.port}/ (홈: ${home}${logFile === null ? '' : `, 로그: ${logFile}`})`);
+  log.info(
+    `${APP_NAME} ${config.version} — http://127.0.0.1:${listener.port}/ (홈: ${home}${logFile === null ? '' : `, 로그: ${logFile}`})`,
+  );
   if (config.staticDir === null && embeddedStatic() === null) {
     log.warn('화면 파일 폴더를 찾지 못했습니다. API 만 동작합니다.');
   }
