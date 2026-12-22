@@ -30,3 +30,6 @@ paths:
   태그에서 `release` 를 `native` 로 돌려 확인한다.
 - 렌더러가 읽는 글꼴과 수식 파일은 `src/render/assets.ts` 로만 찾는다. 실행 파일에는 `node_modules` 가 없어 넣어 둔 파일을 임시
   폴더에 풀어 쓴다. 렌더러에 새 파일이 필요하면 `renderAssetFiles()` 에 더한다.
+- `server/patches/` 의 playwright-core 패치는 지우지 않는다. 원본은 `package.json`, `browsers.json` 을 `__dirname` 에서 만든 경로로
+  읽는데, Bun 이 그 값을 빌드한 PC 의 절대 경로로 굳혀 다른 PC 에서 기동하자마자 죽었다(0.19.0). playwright-core 를 올리면
+  `bun patch` 로 다시 만들고, `node_modules` 를 치운 채 실행 파일의 `--check` 와 렌더를 확인한다.

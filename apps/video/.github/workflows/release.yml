@@ -19,6 +19,7 @@ on:
       - 'server/src/main.ts'
       - 'server/package.json'
       - 'server/bun.lock'
+      - 'server/patches/**'
       - 'server/.bun-version'
 
 permissions:
@@ -71,8 +72,13 @@ jobs:
           build bun-darwin-arm64 macos-arm64
           build bun-darwin-x64 macos-x64
           build bun-windows-x64-baseline windows-x64.exe
+      # 의존 폴더를 치우고 띄운다: 빌드한 PC 의 절대 경로가 굳어 있으면 여기서는 되고 다른 PC 에서만 죽는다
+      # (video 0.19.0 의 playwright-core)
       - name: 실행 파일 기동 확인
-        run: ./dist/video-agent-linux-x64 --check
+        run: |
+          mv node_modules "$RUNNER_TEMP/node_modules"
+          ./dist/video-agent-linux-x64 --check
+          mv "$RUNNER_TEMP/node_modules" node_modules
       - name: systemd 유닛 확인(기동, 재시작, 종료)
         run: >-
           bash node_modules/@forgestead/agent-core/src/product/check-systemd.sh
