@@ -330,6 +330,7 @@ describe('데이터 이전 — 옮기기', () => {
       ['issue_session', 1],
       ['issue_event', 3],
       ['pr_review', 0],
+      ['issue_message', 0],
       ['claude_usage', 1],
       ['research_job', 0],
       ['maintain_turn', 0],
@@ -340,7 +341,13 @@ describe('데이터 이전 — 옮기기', () => {
       ['routine', 0],
       ['notification', 1],
     ]);
-    expect(report.tables.filter((t) => !t.present).map((t) => t.table)).toEqual(['pr_review', 'research_job', 'maintain_turn', 'routine']);
+    expect(report.tables.filter((t) => !t.present).map((t) => t.table)).toEqual([
+      'pr_review',
+      'issue_message',
+      'research_job',
+      'maintain_turn',
+      'routine',
+    ]);
     expect(report.ignoredTables).toEqual(['chat_message']);
     expect(report.backup).toBeNull();
 

@@ -5,7 +5,15 @@ import { log } from '@forgestead/agent-core/log.ts';
 import { sleep } from '@forgestead/agent-core/platform/sleep.ts';
 
 import { AgentTimeoutError, type CodingAgent, type RunInfo, type RunResult, UsageLimitError } from '../agent/coding-agent.ts';
-import type { CreateIssueResult, OpenIssueItem, OpenIssueList, PrReviewView, StartIssueResult } from '../api/agent.ts';
+import type {
+  CreateIssueResult,
+  OpenIssueItem,
+  OpenIssueList,
+  PrReviewView,
+  SendMessageResult,
+  SessionChat as SessionChatView,
+  StartIssueResult,
+} from '../api/agent.ts';
 import type { ActionResult } from '../api/common.ts';
 import type { IssueConfig } from '../config/issue.ts';
 import { type Alerts, errorText } from '../ops/alerts.ts';
@@ -14,6 +22,7 @@ import type { IssueAutomation } from './automation.ts';
 import { CLAUDE, ERROR, GIT, INFO, type IssueEventBus, type IssueEventView, REMOTE, REPLY, STATE } from './event-bus.ts';
 import type { GitRunner } from './git-runner.ts';
 import { type GitHubClient, isClosed, type Issue, isTrustedAssociation, ownerRepo, type Project } from './github-client.ts';
+import type { SessionMessageStore } from './message-store.ts';
 import type { IssueNotifier, WaitTarget } from './notifier.ts';
 import { PrContext, type PrHost } from './pr-context.ts';
 import { doneLine, messageOf, PFX } from './pr-shared.ts';
@@ -28,6 +37,7 @@ import {
   DESIGN_WAIT,
   DONE,
   FAILED,
+  FINISHED,
   FIXING,
   holdsSlot,
   isActive,
@@ -48,6 +58,7 @@ import {
   WAITING,
   waitsOnPr,
 } from './session.ts';
+import { SessionChat } from './session-chat.ts';
 import type { IssueSessionStore } from './session-store.ts';
 import {
   abbreviate,
@@ -220,6 +231,8 @@ export interface IssueAgentDeps {
   readonly sessions: IssueSessionStore;
   /** PR 리뷰 기록(`pr_review`). */
   readonly reviews: PrReviewStore;
+  /** 작업 중에 사용자가 보낸 말(`issue_message`). */
+  readonly messages: SessionMessageStore;
   readonly events: IssueEventBus;
   readonly verifier: IssueVerifier;
   readonly refs: IssueReferences;
@@ -308,6 +321,8 @@ export class IssueAgentService {
   readonly #newId: () => string;
   /** PR 단계(CI_WAIT 부터 병합까지)의 부품과 그들이 함께 쓰는 메모리 상태(중단 표시 포함). */
   readonly #pr: PrContext;
+  /** 작업 중 대화(3.10.0). */
+  readonly #chat: SessionChat;
 
   /** 세션의 본 에이전트 세션과 따로 도는 보조 세션(검증의 리뷰어, 푸시 전 요약 생성)의 id. 중단 때 함께 끝낸다. */
   readonly #reviewerSessions = new Map<number, string>();
@@ -352,9 +367,21 @@ export class IssueAgentService {
       handleReply: (...args) => this.#handleReply(...args),
       runAgent: (...args) => this.#runAgent(...args),
       abort: (id, reason) => this.#abort(id, reason),
+      hasUnreadMessage: (id) => this.#chat.waiting(id),
       canStartAgent: () => !this.#d.usage.isLimited() && this.#concurrency - this.#activeCount() > 0,
     };
     this.#pr = new PrContext({ deps, queue: this.#queue, now: this.#now, newId: this.#newId, sleep: deps.sleep ?? sleep, host });
+    this.#chat = new SessionChat({
+      enabled: deps.config.enabled,
+      messages: deps.messages,
+      sessions: deps.sessions,
+      events: deps.events,
+      agent: deps.agent,
+      queue: this.#queue,
+      usage: deps.usage,
+      abortRequested: this.#pr.abortRequested,
+      feedback: (s, text) => this.#handleReply(s.id, text, s.state, this.#waitGeneration(s.id), null, true),
+    });
   }
 
   /**
@@ -371,6 +398,7 @@ export class IssueAgentService {
       log.info('GitHub 이슈 에이전트 비활성(ISSUE_ENABLED=false)');
       return;
     }
+    this.#chat.recover();
     for (const active of sessions.findActiveAll()) {
       if (active.state === CI_WAIT || active.state === MERGE_WAIT) {
         events.emit(active.id, INFO, '봇 재기동 — PR 확인·병합 대기를 이어 갑니다');
@@ -701,6 +729,16 @@ export class IssueAgentService {
         (next !== null ? ` 뒤에 ${sessionRef(next)} 이(가) 대기 중입니다.` : '') +
         `\n답변: 진행 / 중단 / 피드백: …  (대시보드 :${this.#d.port}/agent#s=${s.id})`,
     );
+  }
+
+  /** 작업 중 대화: 어느 단계에서든 말을 받는다(`session-chat.ts`). */
+  sendMessage(id: number, text: string | null): SendMessageResult {
+    return this.#chat.send(id, text);
+  }
+
+  /** 대화 보기. 없는 세션이면 null. */
+  chatOf(id: number): SessionChatView | null {
+    return this.#chat.view(id);
   }
 
   /**
@@ -1138,6 +1176,7 @@ export class IssueAgentService {
       return; // 리셋 뒤 스캔 주기에서 다시 시도한다
     }
     this.#resumeAfterLimit(); // 한도로 멈춰 둔 세션부터 잇는다(자리를 세기 전에 — 다시 이은 세션도 활성 건이다)
+    this.#chat.pumpAll(); // 한도 동안 받아 둔 말
     let slots = this.#concurrency - this.#activeCount();
     // 확인 중(#checking)인 세션도 집는다: 확인의 #apply('fix') 가 바로 여기를 부른다(확인 표시는 그 직후 지워진다)
     for (const s of sessions.findInStates([CI_WAIT])) {
@@ -1250,6 +1289,7 @@ export class IssueAgentService {
         // 한도: 실패가 아니라 큐로 되돌려 리셋 뒤 다시 분석한다
         notifier.notifyLimit(e);
         events.emit(id, ERROR, `${e.message} — 큐(NEW)로 되돌립니다. 리셋 후 자동 재시작`, errorText(e));
+        this.#chat.replay(id);
         this.#transition(s, NEW);
         return;
       }
@@ -1328,6 +1368,7 @@ export class IssueAgentService {
       if (e instanceof UsageLimitError) {
         notifier.notifyLimit(e);
         if (sessions.claimState(id, PREPARING, NEW)) {
+          this.#chat.replay(id);
           events.emit(id, STATE, `${PREPARING} → ${NEW} (사용량 한도, 리셋 후 재시도)`, NEW);
         }
         return false;
@@ -1590,6 +1631,7 @@ export class IssueAgentService {
       return false;
     }
     events.emit(id, STATE, `${from} → ${ABORTED}`, ABORTED);
+    this.#chat.finish(id);
     const cur = sessions.find(id);
     if (cur === null) {
       log.warn(`이슈 세션 ${id} 중단 직후 조회 실패 — 정리·알림 생략`);
@@ -2070,6 +2112,10 @@ export class IssueAgentService {
       await this.#toReviewWait(s, `${verifyLine} — 올릴 변경이 없어 자동으로 올리지 않았습니다`);
       return;
     }
+    if (this.#chat.waiting(s.id)) {
+      await this.#toReviewWait(s, `${verifyLine} — 작업 중에 보낸 말을 먼저 반영합니다`);
+      return;
+    }
     events.emit(s.id, REPLY, '자동 진행: 리뷰 확인 — 봇 검사 통과 · 리뷰어 PASS(설정 → 이슈 자동화)');
     notifier.sendSelf(
       `${PFX}수정 완료(자동 진행) ${sessionRef(s)}\n\n${s.changeSummary ?? ''}\n\n## 검증\n${verifyLine}` +
@@ -2297,6 +2343,11 @@ export class IssueAgentService {
     s.state = state;
     this.#d.sessions.update(s);
     this.#d.events.emit(s.id, STATE, `${from} → ${state}`, state);
+    if (FINISHED.includes(state)) {
+      this.#chat.finish(s.id);
+    } else {
+      this.#chat.pump(s); // 확인 대기에 들어갔으면 작업 중에 받아 둔 말을 피드백으로
+    }
   }
 
   /** 에이전트 실행을 감싸 시작·종료·도구 활동을 이벤트로 남긴다. */
@@ -2319,21 +2370,25 @@ export class IssueAgentService {
     events.emit(id, CLAUDE, `▶ ${label} 시작 (${modelLabel}${resume ? ', 세션 이어서' : ', 새 세션'})`, prompt);
     let r: RunResult;
     try {
-      r = await agent.run({
-        cwd: this.#dirOf(s),
-        sessionId,
-        resume,
-        allowedTools: tools,
-        // 작업 디렉터리 밖에서 읽을 수 있는 곳은 참고 저장소뿐이다(3.8.2)
-        readDirs: refs.referenceDirs(id),
-        systemAppend: prompts.systemPrompt(s),
-        prompt,
-        listener: (kind, message, detail) => {
-          events.emit(id, kind, message, detail);
-          this.#killIfAbortRequested(id, sessionId);
+      r = await this.#chat.run(
+        id,
+        {
+          cwd: this.#dirOf(s),
+          sessionId,
+          resume,
+          allowedTools: tools,
+          // 작업 디렉터리 밖에서 읽을 수 있는 곳은 참고 저장소뿐이다(3.8.2)
+          readDirs: refs.referenceDirs(id),
+          systemAppend: prompts.systemPrompt(s),
+          prompt,
+          listener: (kind, message, detail) => {
+            events.emit(id, kind, message, detail);
+            this.#killIfAbortRequested(id, sessionId);
+          },
+          stage: fixStage ? 'FIX' : 'ANALYZE',
         },
-        stage: fixStage ? 'FIX' : 'ANALYZE',
-      });
+        (request) => agent.run(request),
+      );
     } finally {
       await refs.guardReferences(id); // 상한·실패로 끝나도 참고 저장소는 되돌린다
     }

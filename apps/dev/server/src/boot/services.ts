@@ -34,6 +34,7 @@ import { issueAutomation, mergePolicyLog, prReviewWanted } from '../issue/automa
 import { IssueEventBus } from '../issue/event-bus.ts';
 import { GitRunner } from '../issue/git-runner.ts';
 import { GitHubClient } from '../issue/github-client.ts';
+import { SessionMessageStore } from '../issue/message-store.ts';
 import { IssueNotifier } from '../issue/notifier.ts';
 import { IssueProjects } from '../issue/projects.ts';
 import { IssuePrompts } from '../issue/prompts.ts';
@@ -135,6 +136,7 @@ export function createServices(config: AppConfig, database: AppDatabase, options
   const sessions = new IssueSessionStore(db);
   // PR 리뷰 기록(pr_review): 리뷰 회차마다 한 행 — 세션 상세의 리뷰 절, 「이미 리뷰한 head」 판정
   const reviews = new PrReviewStore(db);
+  const messages = new SessionMessageStore(db);
   const events = new IssueEventBus(db);
   const projects = new IssueProjects(config.issue, github, settings, sessions);
   const refs = new IssueReferences({ github, git, events, projects });
@@ -162,6 +164,7 @@ export function createServices(config: AppConfig, database: AppDatabase, options
     agent,
     sessions,
     reviews,
+    messages,
     events,
     verifier,
     refs,

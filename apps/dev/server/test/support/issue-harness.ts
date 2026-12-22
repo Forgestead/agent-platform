@@ -21,6 +21,7 @@ import {
   type RepoList,
 } from '../../src/issue/github-client.ts';
 import type { RangeShape } from '../../src/issue/merge-gate.ts';
+import { SessionMessageStore } from '../../src/issue/message-store.ts';
 import { IssueNotifier, type WaitTarget } from '../../src/issue/notifier.ts';
 import { IssueProjects } from '../../src/issue/projects.ts';
 import { IssuePrompts } from '../../src/issue/prompts.ts';
@@ -744,6 +745,17 @@ export class FakeAgent implements CodingAgent {
     return this.killable.has(sessionId);
   }
 
+  /** 도는 실행에 넣은 말. `running` 에 있는 세션만 받는다. */
+  readonly told: { sessionId: string; id: number; text: string }[] = [];
+
+  tell(sessionId: string, message: { readonly id: number; readonly text: string }): boolean {
+    if (!this.running.has(sessionId)) {
+      return false;
+    }
+    this.told.push({ sessionId, ...message });
+    return true;
+  }
+
   runInfo(sessionId: string | null): RunInfo | null {
     return sessionId === null ? null : (this.running.get(sessionId) ?? null);
   }
@@ -855,6 +867,8 @@ export interface Harness {
   automation: IssueAutomation;
   /** PR 리뷰 기록(진짜 — pr_review). */
   reviews: PrReviewStore;
+  /** 작업 중에 보낸 말(진짜 — issue_message). */
+  messages: SessionMessageStore;
   /** PR 리뷰의 맞춤 규칙(서비스가 리뷰마다 읽는다). null 이면 규칙 없음. */
   rules: { text: string | null };
   /** 메신저로 나간 글. */
@@ -895,6 +909,7 @@ export function harness(options: HarnessOptions = {}): Harness {
   const settings = new Settings(database.db);
   const sessions = new IssueSessionStore(database.db, now);
   const reviews = new PrReviewStore(database.db, now);
+  const messages = new SessionMessageStore(database.db, now);
   const rules = { text: null as string | null };
   const events = new IssueEventBus(database.db, now);
   const notifications = new Notifications(database.db, now);
@@ -928,6 +943,7 @@ export function harness(options: HarnessOptions = {}): Harness {
     agent,
     sessions,
     reviews,
+    messages,
     events,
     verifier,
     refs,
@@ -970,6 +986,7 @@ export function harness(options: HarnessOptions = {}): Harness {
     settings,
     automation,
     reviews,
+    messages,
     rules,
     sent,
     alerts,

@@ -24,6 +24,8 @@ const MAINTAIN_DENIED_APIS: readonly string[] = [
   'api/issues-reply',
   'api/issues-create',
   'api/issues-command',
+  // 작업 중 대화(3.10.0). 같은 폴더의 조회(`/chat`, 세션 상세)는 막지 않는다
+  'api/agent/sessions/*/message',
   // 다음 세션의 권한·대상을 넓히는 호출
   'api/mcp-servers',
   'api/agent-subagents',

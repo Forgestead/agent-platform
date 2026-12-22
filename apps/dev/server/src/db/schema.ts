@@ -172,7 +172,7 @@ export const issueEvent = sqliteTable(
   {
     id: id(),
     sessionId: integer('session_id').notNull(),
-    /** STATE|INFO|REPLY|CLAUDE|TOOL|TOOL_RESULT|TEXT|GIT|REMOTE|ERROR */
+    /** STATE|INFO|REPLY|ANSWER|CLAUDE|TOOL|TOOL_RESULT|TEXT|GIT|REMOTE|ERROR */
     kind: text('kind').notNull(),
     /** 한 줄 요약 */
     message: text('message'),
@@ -181,6 +181,25 @@ export const issueEvent = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [index('idx_issue_event_session').on(t.sessionId, t.id)],
+);
+
+/**
+ * 이슈 작업 중에 사용자가 보낸 말(3.10.0). 대화의 글은 활동 로그(REPLY·ANSWER)에 있고, 여기는 아직 전하지 못한 말을 잃지 않기 위한 줄이다.
+ * 끝난 세션을 다시 시작하면 그 세션의 행을 지운다.
+ */
+export const issueMessage = sqliteTable(
+  'issue_message',
+  {
+    id: id(),
+    sessionId: integer('session_id').notNull(),
+    /** 활동 로그에 남긴 줄(`issue_event.id`) — 대화 보기가 전달 상태를 붙인다 */
+    eventId: integer('event_id').notNull(),
+    text: text('text').notNull(),
+    /** QUEUED(차례를 기다림) · SENT(도는 세션에 넣음, 아직 읽지 않음) · DELIVERED(읽음) · DROPPED(전하지 못하고 세션이 끝남) */
+    status: text('status').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('idx_issue_message_session').on(t.sessionId, t.id)],
 );
 
 /** 에이전트 호출별 토큰 사용량. limit_hit: 사용량 한도 안내를 본 호출 */

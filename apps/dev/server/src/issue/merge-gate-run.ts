@@ -13,6 +13,7 @@ import {
   abbreviate,
   REASON_AUTOMATION_OFF,
   REASON_LOCAL_REVIEW_PASSED,
+  REASON_MESSAGE,
   REASON_REVIEW_PASSED,
   reasonAutoMergeError,
   reasonGateHeld,
@@ -211,6 +212,10 @@ export class MergeGateRun {
       view.wouldMerge ? `${gateLines(view)[0]}` : `${gateLines(view)[0]} — ${heldNames(view).join(', ')}`,
       gateLines(view).join('\n'),
     );
+    if (view.mode === 'on' && view.wouldMerge && this.#c.host.hasUnreadMessage(id)) {
+      this.#c.wait.toMergeWait(cur, REASON_MESSAGE);
+      return;
+    }
     if (view.mode === 'on' && view.wouldMerge) {
       // 시도 기록을 전이와 함께 쓴다 — 응답을 못 받거나 재기동해도 그 head 로 병합된 것을 보면 자동 병합으로 적고, 다른 세션의 하루 상한이 센다
       cur.mergeAttemptSha = head;

@@ -36,6 +36,7 @@ const ORDER: readonly SQLiteTable[] = [
   schema.issueSession,
   schema.issueEvent,
   schema.prReview,
+  schema.issueMessage,
   schema.claudeUsage,
   schema.researchJob,
   schema.maintainTurn,

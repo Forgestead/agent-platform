@@ -68,6 +68,8 @@ PR_REVIEWING, PR_FIXING, MERGING 은 칸을 쥔다.
 | `verify.ts`        | 검사 명령, 리뷰어 프롬프트, 판정 |
 | `automation.ts`    | 이슈 자동화 설정                 |
 | `review-store.ts`  | `pr_review`                      |
+| `session-chat.ts`  | 작업 중 대화                     |
+| `message-store.ts` | `issue_message`                  |
 | `stats.ts`         | 이슈 자동화 통계, 읽기 전용 질의 |
 | `scheduler.ts`     | 스캔, 확인 재촉, PR 확인         |
 
@@ -233,6 +235,7 @@ DB 연산은 `bun:sqlite` 로 하고, 동기다.
 - 관문 평가: `merge_gate`
 - PR 을 올린 시각: `pr_opened_at`
 - 병합 대기에 들어간 시각: `merge_wait_since`
+- 작업 중에 보낸 말과 그 전달 상태: `issue_message`(마이그레이션 0006)
 
 ## 대상과 시작
 
@@ -623,6 +626,33 @@ PR 종류는 PR 뒤 자동화에 따라 다르다.
 - 「전달했습니다」가 없으면 오류 토스트를 띄우고 입력을 남긴다.
 - 이 문구를 바꾸면 화면도 함께 바꾼다.
 
+## 작업 중 대화 (3.10.0)
+
+확인을 기다리는 때가 아니어도 사용자가 묻고 지시한다. 코드는 `session-chat.ts` 의 `SessionChat` 이다.
+
+- API: `POST /api/agent/sessions/:id/message`(`text`), `GET /api/agent/sessions/:id/chat`
+- 메신저로는 아직 받지 않는다. 화면과 API 만 받는다.
+- 보내기는 플랫폼 관리 세션이 부르지 못한다(`MAINTAIN_DENIED_APIS`).
+
+보낸 말은 그때의 상태에 따라 전한다.
+
+| 상태                               | 전하는 때 (`delivery`)                                      |
+|------------------------------------|-------------------------------------------------------------|
+| 본 세션이 도는 중                  | 바로 그 실행에 넣는다(`live`)                               |
+| 확인 대기                          | 피드백으로 바로 처리한다(`feedback`)                        |
+| NEW, READY, VERIFYING, 한도 중     | 본 세션의 다음 실행이나 다음 확인 대기(`queued`)            |
+| CI_WAIT, PR_REVIEWING              | 다음 PR_FIXING 이나 MERGE_WAIT(`queued`)                    |
+| MERGING, 자동화 없는 PUSHING, 끝남 | 받지 않는다                                                 |
+
+- 본 세션의 실행은 모두 `#runAgent` 를 지나고, 그 안의 `SessionChat.run` 이 줄에 있던 말을 프롬프트 끝에 싣는다.
+- 확인 대기에 들어가는 전이(`#transition`)가 `pump` 로 남은 말을 피드백으로 처리한다. 작업 줄에 넣으므로 지금 작업 뒤에 돈다.
+- 전하지 못한 말이 있으면 리뷰 확인 자동(`#autoPush`)과 자동 병합 관문이 사람 확인 쪽으로 넘긴다.
+  사용자의 말을 무시한 채 올리거나 병합하지 않기 위해서다. 새 자동 통과를 더하면 `waiting` 을 함께 본다.
+- 승인, 병합, 중단, 검증, diff, 상태 낱말은 받지 않는다. 보지 못한 새 결과를 승인하지 않게 하려는 것이다.
+- 피드백으로 넘길 때 앞에 `(작업 중에 보낸 말)` 줄을 붙인다. 「이슈 ...」로 시작하는 말이 `#handleReply` 에서 명령으로 읽히지 않는다.
+- 실행이 예외로 끝나면 실은 말을 줄로 되돌린다. 분석이 한도로 NEW 로 돌아가면 읽은 말도 되돌린다. 새 에이전트 세션이라 앞 대화를 모른다.
+- 에이전트의 답은 글의 `## 답변` 절이다. TEXT 이벤트에서 뽑아 ANSWER 이벤트로 남긴다.
+
 ## 화면에서 등록과 시작
 
 ### 「새 이슈」
@@ -905,6 +935,7 @@ PR 코멘트와 알림은 아래처럼 쓴다.
 |-----------------------------------------------|-------------------------------------------------------------|
 | 중단, 시작, 답변 전달                         | `issue-abort-queued`, `issue-start`, `issue-reply-delivery` |
 | PR 리뷰                                       | `issue-pr-review`                                           |
+| 작업 중 대화, 3.10.0                          | `issue-chat`                                                |
 | 리뷰의 순수 함수                              | `issue-review`, `issue-review-store`                        |
 | PR 뒤 흐름                                    | `issue-pr-flow`                                             |
 | CI 판정의 순수 함수                           | `issue-ci`                                                  |

@@ -82,6 +82,8 @@ export interface RunRequest {
   /** 기본 ANALYZE. */
   readonly stage?: Stage;
   readonly overrides?: Overrides | null;
+  /** 주면 도는 중에 {@link CodingAgent.tell} 로 말을 받는다. 넣은 말이 읽힐 때 그 번호로 부른다. */
+  readonly onTold?: ((messageId: number) => void) | null;
 }
 
 /** 완료 이벤트에 넣는 토큰 글. **대시보드가 파싱하는 고정 형식**이다. */
@@ -161,6 +163,11 @@ export interface CodingAgent {
   run(request: RunRequest): Promise<RunResult>;
   /** 그 세션의 실행을 끊는다. 실행이 접수돼 있지 않으면 false. */
   kill(sessionId: string): boolean;
+  /**
+   * 도는 실행에 말을 넣는다. 하던 일의 다음 틈에 읽히고, 읽히면 요청의 `onTold` 가 불린다. 끝날 때까지 `onTold` 가 불리지 않은 말은 읽히지 않은 것이다.
+   * 그 세션이 돌고 있지 않거나 말을 받지 않는 실행이면 false.
+   */
+  tell(sessionId: string, message: { readonly id: number; readonly text: string }): boolean;
   /** 지금 실행 중이면 그 정보, 아니면 null. */
   runInfo(sessionId: string | null): RunInfo | null;
   /**

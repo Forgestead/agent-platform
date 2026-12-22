@@ -66,6 +66,8 @@ interface RunOptions {
   readDirs?: readonly string[];
   writeDirs?: readonly string[];
   access?: Access;
+  /** 도는 중에 말을 받는다(`tell`). */
+  onTold?: (id: number) => void;
   model?: string;
   maxTurns?: number;
   /** 돌릴 엔진(기본은 공용 엔진). */
@@ -83,6 +85,7 @@ function run(prompt: string, o: RunOptions = {}): Promise<RunResult> {
     writeDirs: o.writeDirs ?? null,
     prompt: `${prompt}\n거부되거나 실패한 것은 다시 시도하지 말고 다음으로 넘어가라. 답은 짧게.`,
     stage: o.stage ?? 'ANALYZE',
+    onTold: o.onTold ?? null,
     listener: (kind, message, detail) => {
       console.log(`    · ${kind} ${message.slice(0, 110)}`);
       o.onActivity?.(kind, message, detail);
@@ -267,6 +270,42 @@ const tests: Record<string, () => Promise<void>> = {
     check('중단: 세션이 띄운 명령이 남지 않는다', !ps.includes('ping -c 100 127.0.0.1'));
     check('중단: 연동의 실패로 세지 않는다', agent.health().status === 'ok', agent.health().summary);
     check('프로세스 목록을 읽는다', (await listProcesses()).length > 0);
+  },
+
+  async tell() {
+    const sessionId = randomUUID();
+    const told: number[] = [];
+    const texts: string[] = [];
+    let accepted = false;
+    const r = await run(
+      'Bash 로 `sleep 3; echo ONE` 과 `sleep 3; echo TWO` 를 따로따로 차례로 실행하고, "## 보고" 로 시작하는 글에 두 출력을 적어 끝내라.',
+      {
+        sessionId,
+        stage: 'FIX',
+        source: 'workspace',
+        access: { permission: { mode: 'bypass' } },
+        onTold: (id) => told.push(id),
+        onActivity: (kind, _message, detail) => {
+          if (kind === 'TOOL' && !accepted) {
+            accepted = agent.tell(sessionId, {
+              id: 7,
+              text: "작업 중 질문: note.txt 에 적힌 낱말은? '## 답변' 으로 시작하는 글로 답하고, 하던 일을 마저 해서 보고로 끝내라.",
+            });
+          }
+          if (kind === 'TEXT') {
+            texts.push(detail ?? '');
+          }
+        },
+      },
+    );
+    check('도는 중에 말하기: 받아서 읽었다', accepted && told.join() === '7', `받음=${accepted} 읽음=${told.join()}`);
+    check(
+      '도는 중에 말하기: 답한다',
+      texts.some((t) => t.includes('## 답변') && t.includes('MANGO')),
+      texts.join(' | ').slice(0, 200),
+    );
+    check('도는 중에 말하기: 하던 일을 마치고 보고로 끝난다', /## 보고[\s\S]*ONE[\s\S]*TWO/.test(r.text), r.text.slice(0, 160));
+    check('도는 중에 말하기: 끝난 뒤에는 받지 않는다', !agent.tell(sessionId, { id: 8, text: '늦음' }));
   },
 
   async missing() {

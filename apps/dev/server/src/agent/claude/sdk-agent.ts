@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { homedir, tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 
-import { type McpServerConfig, type Options, query as sdkQuery } from '@anthropic-ai/claude-agent-sdk';
+import { type McpServerConfig, type Options, query as sdkQuery, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { type ChildState, defaultSpawn, newChildState, type SpawnFn, track } from '@forgestead/agent-core/claude/child.ts';
 import { findClaude } from '@forgestead/agent-core/claude/locator.ts';
 import { parseVersion, probeVersion } from '@forgestead/agent-core/claude/probe.ts';
@@ -46,6 +46,7 @@ import {
   type Stage,
   UsageLimitError,
 } from '../coding-agent.ts';
+import { LiveInput, type LiveMessage } from './live-input.ts';
 import { type LimitSignal, type PassRun, runReview } from './review.ts';
 import {
   allowList,
@@ -110,8 +111,8 @@ export interface QueryHandle extends AsyncIterable<unknown> {
   /** 이 세션에서 쓸 수 있는 슬래시 명령(`reviewSupport` 가 묻는다). `builtin` 은 Claude Code 자신의 명령일 때만 true. */
   supportedCommands?: () => Promise<readonly { readonly name: string; readonly builtin?: boolean }[]>;
 }
-/** `prompt` 가 글이면 그 한 번의 실행, 스트림이면 입력을 기다리는 세션(`reviewSupport` 는 아무것도 보내지 않는 스트림을 준다). */
-export type QueryFn = (params: { prompt: string | AsyncIterable<never>; options: Options }) => QueryHandle;
+/** `prompt` 가 글이면 그 한 번의 실행, 스트림이면 입력을 기다리는 세션(`reviewSupport` 는 아무것도 보내지 않는 스트림, 도는 중에 말을 받는 실행은 `LiveInput`). */
+export type QueryFn = (params: { prompt: string | AsyncIterable<SDKUserMessage>; options: Options }) => QueryHandle;
 export type { SpawnFn, Timing };
 
 /** `/code-review` 가 있는지 묻는 상한(실측: 0.4초에 답한다). 넘으면 모르는 것으로 본다. */
@@ -152,6 +153,8 @@ interface ActiveRun {
   info: RunInfo | null;
   /** 지금 도는 프로세스를 멈춘다. 프로세스가 없을 때는 null. */
   stop: (() => void) | null;
+  /** 도는 중에 말을 받는 실행의 입력(`onTold` 를 준 요청만). 받지 않거나 프로세스가 없을 때는 null. */
+  live: LiveInput | null;
 }
 
 /** `#runOnce` 한 번. */
@@ -241,6 +244,11 @@ export class ClaudeSdkAgent implements CodingAgent {
     return true;
   }
 
+  tell(sessionId: string, message: LiveMessage): boolean {
+    const run = this.#active.get(sessionId);
+    return run !== undefined && !run.killed && run.live?.tell(message) === true;
+  }
+
   runInfo(sessionId: string | null): RunInfo | null {
     return sessionId === null ? null : (this.#active.get(sessionId)?.info ?? null);
   }
@@ -256,7 +264,7 @@ export class ClaudeSdkAgent implements CodingAgent {
     const started = this.#now();
     const reviewModel = this.#stageModel('REVIEW');
     // 차례 사이에도 실행 중으로 보이게 처음부터 정보를 둔다(차례가 돌 때는 그 차례의 모델로 바뀐다)
-    const run: ActiveRun = { killed: false, info: { ...reviewModel, stage: 'REVIEW', startedAt: started }, stop: null };
+    const run: ActiveRun = { killed: false, info: { ...reviewModel, stage: 'REVIEW', startedAt: started }, stop: null, live: null };
     this.#active.set(request.sessionId, run);
     try {
       const reviewed = await runReview(
@@ -393,7 +401,7 @@ export class ClaudeSdkAgent implements CodingAgent {
     if (this.#active.has(request.sessionId)) {
       throw new AgentError('claude(agent) 실행 실패: 같은 세션의 실행이 아직 끝나지 않았습니다.');
     }
-    const run: ActiveRun = { killed: false, info: null, stop: null };
+    const run: ActiveRun = { killed: false, info: null, stop: null, live: null };
     this.#active.set(request.sessionId, run);
     const started = this.#now();
     try {
@@ -527,6 +535,8 @@ export class ClaudeSdkAgent implements CodingAgent {
     const bypass = permission?.mode === 'bypass';
 
     const controller = new AbortController();
+    const live = request.onTold == null ? null : new LiveInput(request.onTold);
+    run.live = live;
     run.stop = () => controller.abort();
     // 리뷰는 요청 전체(여러 차례)의 정보를 이미 두었다 — 차례가 끝나면 그것으로 되돌린다
     const outerInfo = run.info;
@@ -569,11 +579,13 @@ export class ClaudeSdkAgent implements CodingAgent {
           ...(once.review === undefined ? {} : { onMessage: (m: StreamMessage) => once.review!.messages.push(m) }),
           ...(resume ? { resumeSessionId: request.sessionId } : { sessionId: request.sessionId }),
         },
-        this.#runnerDeps(),
+        live === null ? this.#runnerDeps() : { ...this.#runnerDeps(), query: live.wrap(this.#query, () => run.killed) },
         { sessionId: request.sessionId, resume, model: blank(model) ? null : model },
       );
     } finally {
       run.stop = null;
+      run.live = null;
+      live?.close();
       run.info = outerInfo;
     }
     if (attempt.cliVersion !== null) {

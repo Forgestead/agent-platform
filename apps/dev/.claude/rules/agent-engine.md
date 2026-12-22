@@ -14,7 +14,7 @@ paths:
 
 도메인 코어는 포트 `agent/coding-agent.ts` 의 `CodingAgent` 만 의존한다.
 
-- 메서드: `run`, `kill`, `runInfo`, `health`, `selfTest`
+- 메서드: `run`, `kill`, `tell`, `runInfo`, `health`, `selfTest`
 - PR 리뷰용 메서드: `review`, `reviewSupport`
 
 구현체는 `agent/claude/` 에만 있다.
@@ -24,6 +24,7 @@ paths:
 |---------------------|-----------------------------------------------|
 | `sdk-agent.ts`      | `ClaudeSdkAgent`, provider `claude-agent-sdk` |
 | `tools.ts`          | 도구 허용/금지, 권한 방식                     |
+| `live-input.ts`     | 도는 실행에 말 넣기                           |
 | `review.ts`         | PR 리뷰: 차례 잇기                            |
 | `review-detect.ts`  | PR 리뷰: 온전히 돌았는지 가리기               |
 | `review-parse.ts`   | PR 리뷰: 원문 풀기                            |
@@ -393,6 +394,28 @@ OS 마다 다른 점(유닉스는 죽이기 전에 목록, Windows 는 `Creation
 - 프로세스가 늦게 끝나도 결과와 토큰 기록을 살린다.
 - 30초 안에 끝나지 않으면 정리만 한다.
 - 사용자가 중단한 실행과 사용량 한도는 연동의 실패로 세지 않는다.
+
+## 도는 실행에 말 넣기 (3.10.0)
+
+`RunRequest.onTold` 를 준 실행만 도는 중에 `tell(sessionId, {id, text})` 로 말을 받는다. 지금은 이슈의 본 세션뿐이다.
+
+- 코드: `live-input.ts` 의 `LiveInput`. core 는 프롬프트를 글로만 넘기므로 SDK `query` 를 감싸 입력 스트림으로 바꾼다.
+- 넣은 말은 `client_composed: true` 로 보낸다. `@경로` 를 파일로 펼치지 않고 `/명령` 으로 읽지 않는다.
+- 끝날 때까지 `onTold` 가 불리지 않은 말은 읽히지 않은 것이다. 부르는 쪽이 다음 실행에 싣는다.
+
+실측은 아래와 같다(2.1.353, SDK 0.3.336, haiku).
+
+| 넣은 때        | 읽히는 때                | result 수 |
+|----------------|--------------------------|-----------|
+| 도구가 도는 중 | 그 도구가 끝난 자리      | 1         |
+| 글을 쓰는 중   | 글이 끝난 뒤 새 차례     | 2         |
+| 끝난 직후      | 새 차례                  | 2         |
+
+- 읽힌 때는 `command_lifecycle` 의 `started`(`command_uuid`)나 `isReplay` 사용자 메시지로 안다.
+- 중간 답은 result 의 글에 없다. assistant 글(TEXT 이벤트)에서만 보인다.
+- `usage`, `num_turns` 는 차례마다의 값이라 더하고, `total_cost_usd`, `modelUsage` 는 누적이라 마지막 것을 쓴다.
+- core 는 첫 result 뒤 30초면 프로세스를 정리한다. 그래서 읽히지 않은 말이 있으면 result 를 붙들었다가 합쳐 하나만 넘긴다.
+- 시험: `agent-live`. 실제 확인: `bun run engine:smoke tell`
 
 ## 시스템 프롬프트
 

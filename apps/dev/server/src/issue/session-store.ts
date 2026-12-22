@@ -2,7 +2,7 @@ import { and, asc, desc, eq, inArray, notInArray } from 'drizzle-orm';
 
 import type { IssueSessionView } from '../api/agent.ts';
 import type { Db } from '../db/open.ts';
-import { issueSession, prReview } from '../db/schema.ts';
+import { issueMessage, issueSession, prReview } from '../db/schema.ts';
 import { FINISHED, isActive, isPending, type IssueSession, isWaiting, NEW, NOT_ACTIVE, PREPARING, READY, WAITING } from './session.ts';
 
 /**
@@ -145,6 +145,7 @@ export class IssueSessionStore {
     // 앞 실행의 PR 리뷰 기록도 지운다(같은 구간 — 사이에 다른 작업이 끼지 않는다). 남으면 새 실행의 리뷰 회차가 이어 세어지고
     // 앞 실행의 반박이 새 리뷰의 「같은 지적 반복」 판정에 걸린다
     this.#db.delete(prReview).where(eq(prReview.sessionId, id)).run();
+    this.#db.delete(issueMessage).where(eq(issueMessage.sessionId, id)).run();
     return true;
   }
 

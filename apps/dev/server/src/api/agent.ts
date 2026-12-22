@@ -185,6 +185,38 @@ export interface AgentSessionDetail {
   readonly reviews: readonly PrReviewView[];
 }
 
+// ---------------------------------------------------------------- 작업 중 대화(3.10.0)
+
+/** 보낸 말이 어떻게 전해지는가: live = 도는 작업에 바로 · feedback = 확인 대기의 피드백으로 바로 · queued = 지금 단계가 끝나면 */
+export type MessageDelivery = 'live' | 'feedback' | 'queued';
+
+/** `POST /api/agent/sessions/:id/message`(`text`)의 결과. 받지 않았으면 `ok` 가 false 이고 `delivery` 는 null. */
+export interface SendMessageResult {
+  readonly ok: boolean;
+  readonly result: string;
+  readonly delivery: MessageDelivery | null;
+}
+
+/** 대화의 한 줄: 사용자의 말·답변 또는 에이전트의 답. */
+export interface SessionChatItem {
+  /** 활동 로그의 이벤트 id */
+  readonly id: number;
+  readonly from: 'user' | 'agent';
+  readonly text: string;
+  readonly at: string;
+  /** 사용자가 작업 중에 보낸 말만: waiting = 아직 전하지 않음 · delivered = 전함 · dropped = 전하지 못하고 작업이 끝남. 그 밖에는 null */
+  readonly status: 'waiting' | 'delivered' | 'dropped' | null;
+}
+
+/** `GET /api/agent/sessions/:id/chat` — 대화(오래된 순, 최근 200줄)와 지금 말을 보내면 어떻게 전해지는지. */
+export interface SessionChat {
+  readonly items: readonly SessionChatItem[];
+  /** 지금 보낼 때의 전달 방법. null 이면 받지 않는다 */
+  readonly delivery: MessageDelivery | null;
+  /** 그 방법을 사람에게 알리는 한 줄 */
+  readonly hint: string;
+}
+
 // ---------------------------------------------------------------- PR 리뷰(3.6.0)
 
 /** 리뷰를 돌린 엔진: Claude Code 의 `/code-review` · 내장 리뷰어(그것을 쓸 수 없을 때) · 맞춤 규칙 검토. */

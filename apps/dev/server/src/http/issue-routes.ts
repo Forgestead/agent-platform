@@ -3,7 +3,16 @@ import { Params, pathId } from '@forgestead/agent-core/http/params.ts';
 import { sseResponse } from '@forgestead/agent-core/http/sse.ts';
 import type { Hono } from 'hono';
 
-import type { AgentDiff, AgentOverview, AgentSessionDetail, CreateIssueResult, OpenIssueList, StartIssueResult } from '../api/agent.ts';
+import type {
+  AgentDiff,
+  AgentOverview,
+  AgentSessionDetail,
+  CreateIssueResult,
+  OpenIssueList,
+  SendMessageResult,
+  SessionChat,
+  StartIssueResult,
+} from '../api/agent.ts';
 import type { ActionResult, IssueEventView } from '../api/common.ts';
 import type { ProjectList, RepoListResult, ResultText, SetProjectsResult } from '../api/settings.ts';
 import type { IssueAgentService } from '../issue/agent-service.ts';
@@ -94,6 +103,17 @@ export function issueRoutes(deps: IssueRouteDeps): (app: Hono) => void {
       const d = await service.diffFor(pathId(c.req.param('id')), clamp(maxChars, 1000, 2_000_000));
       return c.json({ available: d.diff !== null, diff: d.diff ?? '', head: d.head, missing: d.missing } satisfies AgentDiff);
     });
+
+    /** 작업 중 대화: 주고받은 말과, 지금 보내면 어떻게 전해지는지. 없는 세션이면 null. */
+    app.get('/api/agent/sessions/:id/chat', (c) => c.json(service.chatOf(pathId(c.req.param('id'))) satisfies SessionChat | null));
+
+    /**
+     * 작업 중에 말을 보낸다. 끝나지 않은 세션이면 어느 단계든 받는다 — 도는 중이면 바로, 확인 대기면 피드백으로, 그 밖에는 차례가 될 때.
+     * 승인·병합·중단은 받지 않는다(그것은 답변·병합·중단 API).
+     */
+    app.post('/api/agent/sessions/:id/message', async (c) =>
+      c.json(service.sendMessage(pathId(c.req.param('id')), (await Params.of(c.req.raw)).required('text')) satisfies SendMessageResult),
+    );
 
     /** 특정 세션 중단(선분석·대기열 포함). */
     app.post('/api/agent/sessions/:id/abort', async (c) =>

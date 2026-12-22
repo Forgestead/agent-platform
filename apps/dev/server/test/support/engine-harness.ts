@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 
-import type { Options } from '@anthropic-ai/claude-agent-sdk';
+import type { Options, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 
 import { type ClaudeAgentDeps, ClaudeSdkAgent } from '../../src/agent/claude/sdk-agent.ts';
 import type { RunRequest } from '../../src/agent/coding-agent.ts';
@@ -62,7 +62,7 @@ export class FakeChild extends EventEmitter {
 
 export interface Call {
   /** 글이면 실행 한 번, 스트림이면 입력을 기다리는 세션(`reviewSupport`). */
-  readonly prompt: string | AsyncIterable<never>;
+  readonly prompt: string | AsyncIterable<SDKUserMessage>;
   readonly options: Options;
   /** 프로세스를 띄운다(SDK 가 하는 일). */
   spawn(pid?: number | null): FakeChild;
