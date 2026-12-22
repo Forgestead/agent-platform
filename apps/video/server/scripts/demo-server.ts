@@ -11,6 +11,7 @@ import { loadConfig } from '../src/config/config.ts';
 import { openVideoDatabase } from '../src/db/open.ts';
 import { createHandler } from '../src/http/app.ts';
 import { demoResponder } from './demo-claude.ts';
+import { demoGoogle, demoLecture, seedLecture } from './demo-lecture.ts';
 import { demoPeers } from './demo-peers.ts';
 import { seedDemo } from './demo-seed.ts';
 
@@ -20,15 +21,23 @@ import { seedDemo } from './demo-seed.ts';
  * 포트는 `VIDEO_AGENT_PORT`(기본 8790) — 실제 서버와 같은 포트이니 함께 띄우지 않는다.
  */
 const home = mkdtempSync(join(tmpdir(), 'video-demo-'));
-const config = { ...loadConfig(process.env, new Map(), home), peers: demoPeers(process.env, home) };
+const loaded = loadConfig(process.env, new Map(), home);
+// 유튜브는 가짜 Google 이 받는다(실제 계정에 올리지 않는다)
+const config = {
+  ...loaded,
+  peers: demoPeers(process.env, home),
+  youtube: loaded.youtube ?? { clientId: 'demo.apps.googleusercontent.com', clientSecret: 'demo' },
+};
 const database = openVideoDatabase(home);
 let services: Services | null = null;
-const runner = fakeRunner(demoResponder(() => services!));
-services = createServices({ config, database, runClaude: runner.run });
+const talk = demoResponder(() => services!);
+const runner = fakeRunner(async (req, tools) => (await demoLecture(services!, req, tools)) ?? talk(req, tools));
+services = createServices({ config, database, runClaude: runner.run, fetch: demoGoogle().fetch });
 const listener = listen(config.port);
 // 작업 줄을 돌리기 전에 넣는다: 첫 자료 분석이 코멘트까지 보고 돈다
 if (process.env.VIDEO_AGENT_DEMO_SEED !== '0') {
   seedDemo(services);
+  await seedLecture(services);
 }
 services.start();
 listener.serve(createHandler({ ...services, config: { ...services.config, port: listener.port } }));

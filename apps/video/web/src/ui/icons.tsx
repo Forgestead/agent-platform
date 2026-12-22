@@ -144,4 +144,20 @@ export const Flag = () => (
   </svg>
 );
 
-export const SCREEN_ICONS = { board: Board, materials: Files, plan: Plan, script: Script, scenes: Scenes, finish: Flag } as const;
+/** 강의 영상(재생 단추가 든 화면). */
+export const Video = () => (
+  <svg {...base}>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="M10 9.5v5l4.5-2.5z" />
+  </svg>
+);
+
+export const SCREEN_ICONS = {
+  board: Board,
+  materials: Files,
+  plan: Plan,
+  script: Script,
+  scenes: Scenes,
+  finish: Flag,
+  lecture: Video,
+} as const;

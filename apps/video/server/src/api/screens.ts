@@ -9,9 +9,10 @@
  * | `/projects/<id>/script` | ④ 대본 |
  * | `/projects/<id>/scenes` | ⑤ 장면 |
  * | `/projects/<id>/finish` | ⑥ 마무리(완료 요약, 내보내기 모음, 준비 목록) |
+ * | `/projects/<id>/lecture` | 강의 영상(노트 -> 편 -> 영상 -> 유튜브, 올린 영상 관리) |
  */
 
-export const PROJECT_SCREENS = ['materials', 'plan', 'script', 'scenes', 'finish'] as const;
+export const PROJECT_SCREENS = ['materials', 'plan', 'script', 'scenes', 'finish', 'lecture'] as const;
 export type ProjectScreen = (typeof PROJECT_SCREENS)[number];
 
 /**
@@ -28,6 +29,7 @@ export const PROJECT_SCREEN_LABELS: Readonly<Record<ProjectScreen, string>> = {
   script: '대본',
   scenes: '장면',
   finish: '마무리',
+  lecture: '강의 영상',
 };
 
 export function screenPath(route: ScreenRoute): string {

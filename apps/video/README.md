@@ -44,20 +44,19 @@
 
 ## 상태
 
-0.13.0 입니다. 강의 영상 자동 제작(설계 `docs/specs/2026-12-21-lecture-video.md`)의 서버 쪽 네 단계가 들어왔습니다.
+0.14.0 입니다. 강의 영상 자동 제작(설계 `docs/specs/2026-12-21-lecture-video.md`)의 1~5단계가 들어왔습니다.
 
-- 렌더러: `cd server && bun run render:sample` 이 시료 화면 설계로 1080p mp4, 자막, 썸네일 바탕을 만듭니다(Chrome 이나
-  Chromium, ffmpeg 필요, 시료 음성은 정적).
-- 강의 작업(API 만, 화면은 다음 판): 분류가 강의인 프로젝트에 정리 노트(md)를 올리고 `POST /api/projects/:id/lecture/topics`
-  로 주제 나누기 -> 편마다 대본과 화면 설계 -> 영상 만들기가 자동으로 이어집니다. 승인 단계는
-  `PUT /api/projects/:id/lecture/settings` 로 켭니다.
+- 「강의 영상」 화면(`/projects/<id>/lecture`, 보드 카드와 자료 화면에서 들어감): 정리 노트(자료 화면의 「설명」)로
+  주제 나누기 -> 편마다 대본과 화면 -> AI 목소리 영상 -> 유튜브 비공개 올리기(자막, 썸네일, 과목 재생목록)가 자동으로
+  이어집니다. 주제 승인, 대본 승인, 자동 올리기는 화면의 진행 설정으로 켜고 끕니다.
+- 올린 영상 관리: 공개로 바꾸기, 제목과 설명 고치기, 썸네일 바꾸기, 조회수와 시청 시간.
+- 목소리: `.env` 의 `VIDEO_AGENT_GOOGLE_TTS_KEY`(Google Cloud Text-to-Speech, Chirp 3 HD 한국어). 없으면 소리 없는 영상.
+- 유튜브: `.env` 의 `VIDEO_AGENT_GOOGLE_CLIENT_ID`, `VIDEO_AGENT_GOOGLE_CLIENT_SECRET`(OAuth 클라이언트, 데스크톱 앱) 뒤
+  화면의 「유튜브 연결」.
+- 영상을 만들려면 Chrome(또는 Chromium)과 ffmpeg 가 있어야 합니다. `bun run demo` 는 가짜 Claude 와 가짜 유튜브로
+  강의 예시 프로젝트까지 띄웁니다.
 
-- 음성: `.env` 에 `VIDEO_AGENT_GOOGLE_TTS_KEY`(Google Cloud Text-to-Speech API 키)를 넣으면 영상 만들기가 Chirp 3 HD
-  한국어 목소리로 읽습니다. 없으면 정적입니다. 목소리와 속도는 `VIDEO_AGENT_TTS_VOICE`, `VIDEO_AGENT_TTS_RATE`.
-- 유튜브(API 만, 화면은 다음 판): `.env` 에 OAuth 클라이언트(`VIDEO_AGENT_GOOGLE_CLIENT_ID`,
-  `VIDEO_AGENT_GOOGLE_CLIENT_SECRET`, 종류 「데스크톱 앱」)를 넣고 `POST /api/youtube/connect` 가 주는 주소로 연결하면,
-  영상이 나올 때마다 비공개로 올리고 자막, 썸네일, 과목 재생목록까지 넣습니다. 공개는 `PUT /api/episodes/:id/privacy`. 계획은 조직 프로젝트 「영상」
-보드에 있습니다.
+계획은 조직 프로젝트 「영상」 보드에 있습니다.
 
 ## 준비
 
