@@ -1,7 +1,7 @@
 import type { GitExec } from './git-exec.ts';
 import { DIFF_SAFE } from './git-hardening.ts';
 import { queueKey, requireNoDotSegments, requireSha, truncate } from './git-shared.ts';
-import { parseRangeShape, RANGE_BYTES_MAX, type RangeShape } from './merge-gate.ts';
+import { parseRangeShape, RANGE_BYTES_MAX, type RangeShape } from './range-shape.ts';
 
 /** `filesAt` 이 읽는 파일 수·크기 상한(워크플로 YAML). 파일 수가 넘으면 일부만 읽지 않고 실패한다. */
 export const MAX_REF_FILES = 100;

@@ -2,9 +2,10 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import type { ReviewPass, ReviewRequest, ReviewRun } from '../src/agent/coding-agent.ts';
 import type { AutoMergeMode } from '../src/api/agent.ts';
-import { KEY_MERGE_DAILY_CAP, KEY_MERGE_POLICY_AT, KEY_RISK_PATHS } from '../src/issue/automation.ts';
-import { parseMergeGate, type RangeFile } from '../src/issue/merge-gate.ts';
+import { KEY_MERGE_DAILY_CAP, KEY_MERGE_POLICY_AT, KEY_RISK_PATHS } from '../src/issue/automation-keys.ts';
+import { parseMergeGate } from '../src/issue/merge-gate-text.ts';
 import { type RawValues, writeProjectSettings } from '../src/issue/project-settings.ts';
+import type { RangeFile } from '../src/issue/range-shape.ts';
 import {
   REASON_AUTO_MERGE_HEAD,
   REASON_AUTO_MERGE_UNKNOWN,

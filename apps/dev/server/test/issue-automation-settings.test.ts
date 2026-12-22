@@ -3,10 +3,20 @@ import { describe, expect, test } from 'bun:test';
 import { openMemoryDatabase } from '../src/db/open.ts';
 import {
   AUTO_MERGE_DEFAULT,
-  autoMergeNote,
   CI_FIX_MAX,
   CI_TIMEOUT_MIN,
   issueAutomation,
+  MAX_DIFF_FILES,
+  MAX_DIFF_LINES,
+  MERGE_DAILY_CAP,
+  parseAutoMergeMode,
+  parseReviewLevel,
+  prReviewWanted,
+  REVIEW_FIX_MAX,
+  REVIEW_LEVEL_DEFAULT,
+  riskPathsWeakening,
+} from '../src/issue/automation.ts';
+import {
   KEY_AUTO_MERGE,
   KEY_AUTO_MERGE_PAUSED,
   KEY_CI_FIX_MAX,
@@ -20,20 +30,9 @@ import {
   KEY_REVIEW_FIX_MAX,
   KEY_REVIEW_LEVEL,
   KEY_RISK_PATHS,
-  MAX_DIFF_FILES,
-  MAX_DIFF_LINES,
-  MERGE_DAILY_CAP,
-  mergePolicyLog,
-  parseAutoMergeMode,
-  parseMergePaused,
-  parseReviewLevel,
-  POLICY_CHANGED_NOTE,
-  prReviewWanted,
-  REVIEW_FIX_MAX,
-  REVIEW_LEVEL_DEFAULT,
-  riskPathsWeakening,
-} from '../src/issue/automation.ts';
-import { builtinRiskGlobs } from '../src/issue/merge-gate.ts';
+} from '../src/issue/automation-keys.ts';
+import { autoMergeNote, mergePolicyLog, parseMergePaused, POLICY_CHANGED_NOTE } from '../src/issue/automation-notes.ts';
+import { builtinRiskGlobs } from '../src/issue/merge-risk.ts';
 import { Settings } from '../src/setting/settings.ts';
 
 /** PR 뒤 자동화 설정(설계서 §6-3): `bot_setting` 의 키 넷 — 기본값·저장·범위·이상한 값. */

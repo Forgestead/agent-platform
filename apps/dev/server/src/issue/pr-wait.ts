@@ -3,10 +3,10 @@ import { log } from '@forgestead/agent-core/log.ts';
 import type { ActionResult } from '../api/common.ts';
 import { parseCiDetail } from './ci.ts';
 import { ERROR, INFO, REMOTE, REPLY } from './event-bus.ts';
-import { gateLines, parseMergeGate } from './merge-gate.ts';
+import { gateLines, parseMergeGate } from './merge-gate-text.ts';
 import type { PrContext } from './pr-context.ts';
 import { messageOf, PFX, prBaseOf, type PrOutcome } from './pr-shared.ts';
-import { ABORTED, CI_WAIT, DONE, type IssueSession, MERGE_WAIT, MERGING, PR_FIXING, PR_REVIEWING, sessionRef } from './session.ts';
+import { ABORTED, type IssueSession, MERGE_WAIT, MERGING, PR_FIXING, PR_REVIEWING, sessionRef } from './session.ts';
 import { abbreviate, ciLine, isApproveOrVerify, isPassedReason, MERGE, mergeWaitText, shortSha } from './texts.ts';
 
 /** 병합 대기 묶음 재촉 간격(정한 것 (m)) — 병합 대기는 세션마다 재촉하지 않는다. */

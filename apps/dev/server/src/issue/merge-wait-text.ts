@@ -22,7 +22,7 @@ export interface MergeWaitInfo {
   /** 첫 줄 바로 아래에 싣는 덧붙임(까닭은 그대로인데 다시 알리는 이유 — `ciTurnedFailedNote`). 없으면 싣지 않는다 */
   readonly note?: string | null;
   /**
-   * 자동 병합 관문의 줄(`merge-gate.ts` 의 `gateLines` — 이 head 의 평가일 때만). 덧붙임 다음에 싣는다 — 항목 이름·detail 을
+   * 자동 병합 관문의 줄(`merge-gate-text.ts` 의 `gateLines` — 이 head 의 평가일 때만). 덧붙임 다음에 싣는다 — 항목 이름·detail 을
    * 첫 줄에 넣지 않는다(첫 줄의 「실패」·「중단」 같은 낱말이 알림 수준을 바꾼다). 없으면 싣지 않는다
    */
   readonly gate?: readonly string[] | null;

@@ -8,7 +8,7 @@ import { pickMethod } from './github-pulls.ts';
 import type { PrContext } from './pr-context.ts';
 import { clearAttempt, MERGE_KINDS, type MergeKind, messageOf, PFX, prBaseOf } from './pr-shared.ts';
 import { sameProject } from './project-settings.ts';
-import { CI_WAIT, DONE, type IssueSession, MERGE_WAIT, MERGING, PR_FIXING, PR_REVIEWING, sessionRef } from './session.ts';
+import { CI_WAIT, DONE, type IssueSession, MERGE_WAIT, MERGING, PR_REVIEWING, sessionRef } from './session.ts';
 import {
   abbreviate,
   REASON_AUTO_MERGE_HEAD,

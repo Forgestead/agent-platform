@@ -1,104 +1,57 @@
-import { log } from '@forgestead/agent-core/log.ts';
-
 import type { AutoMergeMode } from '../api/agent.ts';
 import type { Settings } from '../setting/settings.ts';
-import { builtinRiskGlobs, parseRiskLines } from './merge-gate.ts';
+import {
+  KEY_AUTO_DESIGN,
+  KEY_AUTO_MERGE,
+  KEY_AUTO_MERGE_PAUSED,
+  KEY_AUTO_REVIEW,
+  KEY_CI_FIX_MAX,
+  KEY_CI_TIMEOUT_MIN,
+  KEY_DELETE_BRANCH,
+  KEY_MAX_DIFF_FILES,
+  KEY_MAX_DIFF_LINES,
+  KEY_MERGE_DAILY_CAP,
+  KEY_MERGE_POLICY_AT,
+  KEY_PR_AUTOMATION,
+  KEY_REVIEW_FIX_MAX,
+  KEY_REVIEW_LEVEL,
+  KEY_RISK_PATHS,
+  KEY_SYNC_MAX,
+} from './automation-keys.ts';
+import { type MergePaused, type MergePausedRead, parseMergePaused } from './automation-notes.ts';
+import { builtinRiskGlobs, parseRiskLines } from './merge-risk.ts';
 import { sameProject, trimProjectPath } from './project-settings.ts';
-import type { PolicyChangeVia, ProjectPolicyChange } from './projects-policy.ts';
-
-/**
- * 이슈 자동화(설정 → 이슈 자동화). `bot_setting` 에만 둔다 — `.env` 키는 없고 기본값은 이 파일에 있다(§6-3).
- * 판정할 때마다 읽는다(저장하면 다음 판정부터).
- *
- * - PR 전 두 확인의 자동 통과: 값이 'true' 일 때만 켜짐이다. 없거나 다른 글이면 꺼짐이라, 업그레이드한 설치는 지금처럼 매번 확인을 기다린다.
- * - PR 뒤 자동화(3.5.0): 켜면 PR 을 올린 뒤 끝내지 않고 CI 를 지켜본다(실패하면 고쳐 푸시, 통과하면 병합 대기). 기본 꺼짐이라
- *   업그레이드한 설치는 지금처럼 Draft PR 을 올리고 끝낸다. CI 대기 상한·CI 수정 반복 상한·병합 뒤 브랜치 지우기가 함께 있다.
- * - PR 리뷰(3.6.0): PR 뒤 자동화를 켠 세션은 CI 가 통과하면 리뷰를 돌린다. 수준(off·low·medium, 기본 low)과 리뷰 지적 수정 반복 상한.
- *   구성 묶음에는 넣지 않는다.
- * - 자동 병합 관문(3.7.0): 모드(off·observe·on, 기본 observe — 평가만 하고 병합하지 않는다)·하루 상한·변경 크기 상한·위험 경로·멈춘 저장소.
- *   화면에서만 바꾸고(`fromPage`) 구성 묶음에는 넣지 않는다.
- */
-export const KEY_AUTO_DESIGN = 'issue_auto_design';
-export const KEY_AUTO_REVIEW = 'issue_auto_review';
-export const KEY_PR_AUTOMATION = 'issue_pr_automation';
-export const KEY_CI_TIMEOUT_MIN = 'issue_ci_timeout_min';
-export const KEY_CI_FIX_MAX = 'issue_ci_fix_max';
-export const KEY_DELETE_BRANCH = 'issue_delete_branch';
-export const KEY_REVIEW_LEVEL = 'issue_review_level';
-export const KEY_REVIEW_FIX_MAX = 'issue_review_fix_max';
-export const KEY_SYNC_MAX = 'issue_sync_max';
-export const KEY_AUTO_MERGE = 'issue_auto_merge';
-export const KEY_MERGE_DAILY_CAP = 'issue_merge_daily_cap';
-export const KEY_MAX_DIFF_LINES = 'issue_max_diff_lines';
-export const KEY_MAX_DIFF_FILES = 'issue_max_diff_files';
-export const KEY_RISK_PATHS = 'issue_risk_paths';
-export const KEY_AUTO_MERGE_PAUSED = 'issue_auto_merge_paused';
-/** 자동 병합 관문을 약하게 만든 마지막 시각(밀리초 글). 그 전에 PR 을 올린 세션은 관문 1 에서 걸린다 */
-export const KEY_MERGE_POLICY_AT = 'issue_merge_policy_at';
 
 /** CI 대기 상한(분): 기본·최소·최대(정한 것 (ab)). */
 export const CI_TIMEOUT_MIN = { def: 60, min: 5, max: 1440 } as const;
+
 /** CI 수정 반복 상한(회): 0 이면 CI 실패는 늘 사람에게 간다. */
 export const CI_FIX_MAX = { def: 2, min: 0, max: 10 } as const;
+
 /** 리뷰 지적 수정 반복 상한(회): 0 이면 리뷰 지적은 늘 사람에게 간다. */
 export const REVIEW_FIX_MAX = { def: 2, min: 0, max: 5 } as const;
+
 /** 기준 브랜치 합치기 상한(회 — BEHIND 따라잡기·충돌 해결, 3.9.0): 0 이면 늘 사람에게 간다. */
 export const SYNC_MAX = { def: 2, min: 0, max: 5 } as const;
+
 /** 하루 자동 병합 상한(건): 0 이면 자동 병합 없음. */
 export const MERGE_DAILY_CAP = { def: 10, min: 0, max: 100 } as const;
+
 /** 자동 병합할 변경의 줄 수 상한(더한 줄 + 지운 줄). */
 export const MAX_DIFF_LINES = { def: 500, min: 1, max: 20000 } as const;
+
 /** 자동 병합할 변경의 파일 수 상한. */
 export const MAX_DIFF_FILES = { def: 30, min: 1, max: 500 } as const;
 
 /** 자동 병합 모드(설정값). 기본 observe — 관문을 평가해 「자동이었다면」만 남기고 병합하지 않는다. */
 export const AUTO_MERGE_MODES = ['off', 'observe', 'on'] as const satisfies readonly AutoMergeMode[];
+
 export const AUTO_MERGE_DEFAULT: AutoMergeMode = 'observe';
 
 /** 자동 병합 모드로 받는 글인가(off·observe·on, 앞뒤 공백·대소문자 무시). 아니면 null. */
 export function parseAutoMergeMode(value: string | null | undefined): AutoMergeMode | null {
   const v = (value ?? '').trim().toLowerCase();
   return AUTO_MERGE_MODES.find((m) => m === v) ?? null;
-}
-
-/** 「예상하지 못한 병합」으로 자동 병합을 멈춘 저장소 하나(`issue_auto_merge_paused` 의 항목 — `api/settings.ts` 의 `mergePaused`). */
-export interface MergePaused {
-  readonly project: string;
-  /** ISO */
-  readonly at: string;
-  readonly reason: string;
-}
-
-/** 멈춘 저장소 목록 읽기: 읽음(`list`) 또는 깨짐 — 관문은 깨진 값을 「걸림」으로 읽는다(어느 저장소가 멈췄는지 모른다). */
-export type MergePausedRead = { readonly ok: true; readonly list: MergePaused[] } | { readonly ok: false };
-
-/**
- * `issue_auto_merge_paused`(JSON 배열)를 읽는다. 빈 값이면 빈 목록. JSON 이 깨졌거나 배열이 아니거나 모양이 틀린 항목이
- * 하나라도 있으면 깨짐이다 — 이 키는 `pauseMerge`·`resumeMerge` 만 쓰므로 틀린 모양은 손으로 고친 값이다.
- */
-export function parseMergePaused(text: string | null | undefined): MergePausedRead {
-  const v = (text ?? '').trim();
-  if (v === '') {
-    return { ok: true, list: [] };
-  }
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(v);
-  } catch {
-    return { ok: false };
-  }
-  if (!Array.isArray(parsed)) {
-    return { ok: false };
-  }
-  const list: MergePaused[] = [];
-  for (const item of parsed as unknown[]) {
-    const r = typeof item === 'object' && item !== null ? (item as Record<string, unknown>) : null;
-    if (r === null || typeof r.project !== 'string' || typeof r.at !== 'string' || typeof r.reason !== 'string') {
-      return { ok: false };
-    }
-    list.push({ project: r.project, at: r.at, reason: r.reason });
-  }
-  return { ok: true, list };
 }
 
 /** 사용자 위험 경로 저장 결과(`setRiskPaths`). */
@@ -147,7 +100,9 @@ function bareNameCount(text: string): number {
 
 /** PR 리뷰 수준(설정값). off = CI 통과 뒤 리뷰 없이 병합 대기. `high` 는 내지 않는다(실측 — 범위 diff 를 읽지 않고 끝난 적이 있다). */
 export const REVIEW_LEVELS = ['off', 'low', 'medium'] as const;
+
 export type ReviewLevelSetting = (typeof REVIEW_LEVELS)[number];
+
 export const REVIEW_LEVEL_DEFAULT: ReviewLevelSetting = 'low';
 
 /** 리뷰 수준으로 받는 글인가(off·low·medium, 앞뒤 공백·대소문자 무시). 아니면 null. */
@@ -382,120 +337,6 @@ export function issueAutomation(settings: Pick<Settings, 'get' | 'set'>): IssueA
     riskPatterns: () => {
       const user = parseRiskLines(settings.get(KEY_RISK_PATHS) ?? '');
       return user.ok ? { ok: true, patterns: [...builtinRiskGlobs(), ...user.patterns] } : { ok: false };
-    },
-  };
-}
-
-// ---------------------------------------------------------------- 자동 병합이 돌지 않는 까닭(화면 안내)
-
-/**
- * 자동 병합(관찰 포함)이 지금 돌지 않거나 모든 PR 을 보류하는 까닭 한 줄(`IssueAutomationView.autoMergeNote`). 모드가 off 면 null(끈 것이 까닭이다),
- * 돌 수 있으면 null. 관문은 리뷰가 방금 통과시킨 PR 에서만 열리므로 이슈 에이전트·PR 만들기·PR 뒤 자동화·리뷰 중 하나라도 꺼져 있으면 돌지 않는다.
- * 관문이 「걸림」으로 읽는 손상된 값(위험 경로·멈춘 저장소·정책 시각)도 알린다 — 켜 놓고 아무 일도 일어나지 않는 까닭이 화면에 보이게.
- */
-export function autoMergeNote(
-  config: { readonly enabled: boolean; readonly createPr: boolean },
-  automation: Pick<
-    IssueAutomation,
-    'autoMerge' | 'prAutomation' | 'reviewLevel' | 'mergeDailyCap' | 'riskPatterns' | 'mergePausedRead' | 'policyAt'
-  >,
-): string | null {
-  const mode = automation.autoMerge();
-  if (mode === 'off') {
-    return null;
-  }
-  if (!config.enabled) {
-    return '이슈 에이전트가 꺼져 있습니다(ISSUE_ENABLED) — 자동 병합 관문이 돌지 않습니다';
-  }
-  if (!config.createPr) {
-    return 'PR 을 만들지 않는 설치입니다(ISSUE_CREATE_PR=false) — 자동 병합 관문이 돌지 않습니다';
-  }
-  if (!automation.prAutomation()) {
-    return 'PR 뒤 자동화가 꺼져 있습니다 — 자동 병합 관문이 돌지 않습니다';
-  }
-  if (automation.reviewLevel() === 'off') {
-    return 'PR 리뷰가 꺼져 있습니다 — 관문은 리뷰를 통과한 PR 에서만 열리므로 돌지 않습니다';
-  }
-  if (!automation.riskPatterns().ok) {
-    return '저장된 위험 경로에 받을 수 없는 줄이 있습니다 — 관문이 모든 PR 을 보류합니다(위험 경로를 다시 저장하세요)';
-  }
-  if (!automation.mergePausedRead().ok) {
-    return `멈춘 저장소 목록(${KEY_AUTO_MERGE_PAUSED})이 손상됐습니다 — 관문이 모든 PR 을 보류합니다`;
-  }
-  if (automation.policyAt() === Number.POSITIVE_INFINITY) {
-    return `정책 시각(${KEY_MERGE_POLICY_AT})이 손상됐습니다 — 관문이 모든 PR 을 보류합니다`;
-  }
-  if (mode === 'on' && automation.mergeDailyCap() === 0) {
-    return '하루 자동 병합 상한이 0 입니다 — 관문은 평가하지만 병합하지 않습니다';
-  }
-  return null;
-}
-
-// ---------------------------------------------------------------- 관문을 약하게 만든 변경의 기록
-
-/** 알림함·메신저 글의 머리(「자동 병합 설정이 바뀜: 무엇 → 무엇」). */
-export const POLICY_CHANGED_HEAD = '자동 병합 설정이 바뀜';
-/** 알림 본문 — 정책 시각을 올린 뜻. */
-export const POLICY_CHANGED_NOTE = '이 시각 전에 PR 을 올린 세션은 자동 병합하지 않고 사람에게 넘깁니다.';
-/** 메신저 글에 싣는 「무엇」의 길이 상한(구성 묶음은 여러 프로젝트를 한 줄에 잇는다). */
-const POLICY_TEXT_MAX = 600;
-
-/**
- * 관문을 약하게 만든 변경의 기록(9-4): 정책 시각을 올리고(`touchPolicy` — 그 전에 PR 을 올린 세션은 관문 1 에서 걸린다)
- * 알림함(system, warn) + 메신저(시스템 알림 — 끌 수 있다)로 「자동 병합 설정이 바뀜: 무엇 → 무엇」을 남긴다.
- * 쓰기가 끝난 **뒤에, 같은 동기 구간에서** 부른다(관문의 동기 구간과 끼어들지 않게). 알림 글에 토큰·파일 경로를 싣지 않는다 —
- * 「무엇」은 고정 문구 + 값(모드·수·저장소 이름·브랜치 이름)만.
- */
-export interface MergePolicyLog {
-  /** 관문을 약하게 만든 변경: 정책 시각을 올리고 알린다. `link` 는 알림함 항목의 링크(없으면 이슈 자동화 구획). */
-  weakened(what: string, link?: string): void;
-  /**
-   * 프로젝트 설정의 변경(`IssueProjects.setOnPolicyChange`). 개발 브랜치 자동 감지(`detect`)는 정책 시각만 올린다 — 프로젝트를 더하는
-   * 응답이 감지한 브랜치를 이미 알린다. 그 밖(화면 저장·구성 묶음)은 `weakened` 와 같다.
-   */
-  projectsChanged(changes: readonly ProjectPolicyChange[], via: PolicyChangeVia): void;
-}
-
-export interface MergePolicyLogDeps {
-  readonly automation: Pick<IssueAutomation, 'touchPolicy'>;
-  readonly notifications: { add(kind: string, level: string, title: string, body?: string | null, link?: string | null): void };
-  /** 메신저 자기 대화(조립이 `command/channels.ts` 의 `systemSender` — 시스템 알림 유형을 따르고 보낼 수 없으면 보내지 않는다). 없으면 알림함만 */
-  readonly sendSelf?: ((text: string) => void) | null;
-  readonly now?: () => Date;
-}
-
-export function mergePolicyLog(d: MergePolicyLogDeps): MergePolicyLog {
-  const now = d.now ?? (() => new Date());
-  const weakened = (what: string, link?: string): void => {
-    // 정책 시각이 먼저다(던지면 그대로 올린다 — 알림이 실패해도 시각은 올라가야 한다)
-    d.automation.touchPolicy(now());
-    log.info(`${POLICY_CHANGED_HEAD}: ${what}`);
-    d.notifications.add('system', 'warn', `${POLICY_CHANGED_HEAD}: ${what}`, POLICY_CHANGED_NOTE, link ?? '/settings#s=automation');
-    if (d.sendSelf == null) {
-      return;
-    }
-    try {
-      const text = what.length > POLICY_TEXT_MAX ? `${what.slice(0, POLICY_TEXT_MAX)}…` : what;
-      d.sendSelf(`[봇] ${POLICY_CHANGED_HEAD}: ${text}\n${POLICY_CHANGED_NOTE}`);
-    } catch (e) {
-      log.warn(`자동 병합 설정 변경 알림 전달 실패(무시): ${e instanceof Error ? e.name : typeof e}`);
-    }
-  };
-  return {
-    weakened,
-    projectsChanged(changes, via) {
-      const real = changes.filter((c) => c.changes.length > 0);
-      if (real.length === 0) {
-        return;
-      }
-      const what = real.map((c) => `${c.project} ${c.changes.join(' · ')}`).join(' / ');
-      if (via === 'detect') {
-        d.automation.touchPolicy(now());
-        log.info(`${POLICY_CHANGED_HEAD}(알림 없음 — 개발 브랜치 자동 감지): ${what}`);
-        return;
-      }
-      const link = real.length === 1 ? `/settings#s=projects&p=${encodeURIComponent(real[0]!.project)}` : '/settings#s=projects';
-      weakened(via === 'bundle' ? `구성 묶음 가져오기 — ${what}` : what, link);
     },
   };
 }

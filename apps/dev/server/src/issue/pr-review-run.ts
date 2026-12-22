@@ -1,17 +1,11 @@
-import { homedir } from 'node:os';
-import { dirname } from 'node:path';
-
-import { realPathOr } from '@forgestead/agent-core/platform/real-path.ts';
-
-import { type ReviewPass, type ReviewRun, UsageLimitError } from '../agent/coding-agent.ts';
 import type { PrReviewView, ReviewLevel } from '../api/agent.ts';
 import { errorText } from '../ops/alerts.ts';
-import { CLAUDE, ERROR, INFO, REMOTE } from './event-bus.ts';
+import { ERROR, INFO, REMOTE } from './event-bus.ts';
 import type { PrContext } from './pr-context.ts';
-import { doneLine, messageOf, prBaseOf, SessionLeftPrStage } from './pr-shared.ts';
+import { messageOf, prBaseOf, SessionLeftPrStage } from './pr-shared.ts';
 import { judgeReview, markDisposition, repeatsRebutted, REVIEW_MAX_LINES, reviewCommentBody } from './review.ts';
 import { findingsOf, type PrReviewRow, reviewView } from './review-store.ts';
-import { CI_WAIT, type IssueSession, MERGE_WAIT, PR_FIXING, PR_REVIEWING } from './session.ts';
+import { type IssueSession, PR_FIXING, PR_REVIEWING } from './session.ts';
 import {
   abbreviate,
   isReviewConfigPath,
@@ -29,7 +23,7 @@ import {
 } from './texts.ts';
 
 /** 한 번의 리뷰 요청에서 재시도까지의 횟수(주 차례가 온전하지 않으면 한 번 더). */
-const REVIEW_ATTEMPTS = 2;
+export const REVIEW_ATTEMPTS = 2;
 
 /** PR 리뷰(PR_REVIEWING — CI 통과 뒤, 3.6.0): 범위·가드 → 리뷰 세션 → 판정·기록 → 전이. */
 export class PrReviewRun {
@@ -70,7 +64,7 @@ export class PrReviewRun {
   }
 
   /** PR_REVIEWING 이 그대로일 때만 사람에게(MERGE_WAIT). */
-  #reviewToWait(id: number, reason: string): void {
+  reviewToWait(id: number, reason: string): void {
     const s = this.stillReviewing(id);
     if (s === null) {
       return;
@@ -100,7 +94,7 @@ export class PrReviewRun {
     } catch (e) {
       if (this.stillReviewing(id) !== null) {
         this.#c.d.events.emit(id, ERROR, `PR 리뷰 중 오류: ${abbreviate(messageOf(e), 300)}`, errorText(e));
-        this.#reviewToWait(id, reasonReviewBroken(messageOf(e)));
+        this.reviewToWait(id, reasonReviewBroken(messageOf(e)));
       }
     } finally {
       this.#c.reviewSessions.delete(id);
@@ -124,7 +118,7 @@ export class PrReviewRun {
     const head = s.headSha;
     const baseBranch = prBaseOf(s);
     if (head === null || baseBranch === '') {
-      this.#reviewToWait(id, reasonReviewBroken('PR 의 head·기준 브랜치를 모릅니다'));
+      this.reviewToWait(id, reasonReviewBroken('PR 의 head·기준 브랜치를 모릅니다'));
       return;
     }
     const local = s.ciState === 'local_success';
@@ -137,7 +131,7 @@ export class PrReviewRun {
     } catch (e) {
       if (!(e instanceof SessionLeftPrStage) && this.stillReviewing(id) !== null) {
         events.emit(id, ERROR, `작업트리 준비 실패: ${abbreviate(messageOf(e), 300)}`, errorText(e));
-        this.#reviewToWait(id, reasonWorktree(messageOf(e)));
+        this.reviewToWait(id, reasonWorktree(messageOf(e)));
       }
       return;
     }
@@ -148,12 +142,12 @@ export class PrReviewRun {
     }
     if (treeHead !== head) {
       events.emit(id, ERROR, `리뷰하지 않음 — 작업트리 HEAD(${shortSha(treeHead) || '없음'})가 PR head(${shortSha(head)})와 다름`);
-      this.#reviewToWait(id, reasonReviewTree(null));
+      this.reviewToWait(id, reasonReviewTree(null));
       return;
     }
     if (dirty.length > 0) {
       events.emit(id, ERROR, '리뷰하지 않음 — 작업트리에 안 올린 변경이 남아 있음', dirty.join('\n'));
-      this.#reviewToWait(id, reasonReviewTree(dirty));
+      this.reviewToWait(id, reasonReviewTree(dirty));
       return;
     }
 
@@ -165,14 +159,14 @@ export class PrReviewRun {
       return;
     }
     if (files.length === 0) {
-      this.#reviewToWait(id, REASON_REVIEW_EMPTY);
+      this.reviewToWait(id, REASON_REVIEW_EMPTY);
       return;
     }
     const config = files.filter(isReviewConfigPath);
     if (config.length > 0) {
       // 리뷰 세션이 읽는 지침·설정을 이 PR 이 바꿨다 — 리뷰어가 그 PR 이 쓴 지침을 따르게 되므로 띄우지 않는다
       events.emit(id, INFO, '리뷰 설정 파일이 바뀐 PR — 자동 리뷰를 건너뜁니다', config.join('\n'));
-      this.#reviewToWait(id, reasonReviewConfig(config));
+      this.reviewToWait(id, reasonReviewConfig(config));
       return;
     }
     const lines = await git.rangeStat(dir, base);
@@ -182,13 +176,13 @@ export class PrReviewRun {
     }
     if (lines > REVIEW_MAX_LINES) {
       events.emit(id, INFO, `변경이 커서(${lines}줄) 리뷰하지 않습니다 — 상한 ${REVIEW_MAX_LINES}줄`);
-      this.#reviewToWait(id, reasonReviewTooBig(lines, REVIEW_MAX_LINES));
+      this.reviewToWait(id, reasonReviewTooBig(lines, REVIEW_MAX_LINES));
       return;
     }
     // 준비하는 사이 자동화·리뷰를 껐으면 띄우지 않는다
     const settled = this.#c.policy.passWithoutReview(s, s.ciState);
     if (settled !== null) {
-      this.#reviewToWait(id, settled);
+      this.reviewToWait(id, settled);
       return;
     }
     let level: ReviewLevel = automation.reviewLevel() === 'medium' ? 'medium' : 'low';
@@ -225,7 +219,7 @@ export class PrReviewRun {
 
     // 4) 리뷰 세션(온전하지 않으면 한 번 더)
     const rules = this.#c.d.reviewRules?.() ?? null;
-    const passes = await this.#runReview(id, dir, base, level, rules, round);
+    const passes = await this.#c.reviewAgent.runReview(id, dir, base, level, rules, round);
     if (passes === null) {
       return;
     }
@@ -271,7 +265,7 @@ export class PrReviewRun {
         why,
         findings: judged.findings,
         agentName: this.#c.host.agentName(),
-        roots: this.#privateRoots(s, dir),
+        roots: this.#c.reviewAgent.privateRoots(s, dir),
       });
       try {
         await github.comment(s.projectPath, s.prNumber, body);
@@ -319,96 +313,6 @@ export class PrReviewRun {
     const reviewId = row.id;
     // 같은 세션 줄에 잇는다(이 리뷰 작업이 끝난 뒤 돈다). 칸은 다시 받는다
     this.#c.queue.submitFor(id, () => this.#c.fix.prFix(id, { kind: 'review', reviewId }));
-  }
-
-  /**
-   * 리뷰 세션을 돌린다. 주 차례가 온전하지 않으면(`ran=false`·지적을 읽지 못함) 한 번 더 — 앞에서 온전했던 규칙 차례는 다시 돌리지 않는다.
-   * 돌려주는 값: 판정에 쓸 차례들(두 번 다 온전하지 않으면 마지막 것 — 판정이 「없음」이 된다).
-   * null = 물러났거나(중단·끝맺음이 세션을 끝냄) 여기서 이미 처리했다: 사용량 한도 → CI_WAIT(통과 상태 그대로 — 한도가 풀리면 다시 집힌다),
-   * 시간 초과·오류 → 병합 대기.
-   */
-  async #runReview(
-    id: number,
-    dir: string,
-    base: string,
-    level: ReviewLevel,
-    rules: string | null,
-    round: number,
-  ): Promise<readonly ReviewPass[] | null> {
-    const { events, agent, notifier } = this.#c.d;
-    const models = this.#c.d.models();
-    const label = `PR 리뷰 ${round}회차`;
-    let keptRules: ReviewPass | null = null;
-    let last: readonly ReviewPass[] = [];
-    for (let attempt = 1; attempt <= REVIEW_ATTEMPTS; attempt++) {
-      if (this.stillReviewing(id) === null) {
-        return null; // 끊긴 리뷰의 결과로 다시 돌리지 않는다(중단 뒤에 리뷰 세션이 하나 더 뜨지 않게)
-      }
-      const reviewSession = this.#c.newId();
-      this.#c.reviewSessions.set(id, reviewSession);
-      // 실행 이름은 「PR 리뷰」로 시작한다 — 화면 스테퍼가 리뷰 칸으로 묶는다(화면 계약)
-      events.emit(
-        id,
-        CLAUDE,
-        `▶ ${label} 시작 (${models.reviewModel}/${models.reviewEffort}, 새 세션, 수준 ${level}${attempt > 1 ? ', 다시' : ''})`,
-        `리뷰 범위: ${base}...HEAD${rules === null ? '' : `\n\n--- 맞춤 규칙 ---\n${rules}`}`,
-      );
-      let run: ReviewRun;
-      try {
-        run = await agent.review({
-          cwd: dir,
-          sessionId: reviewSession,
-          base,
-          level,
-          rules: keptRules === null ? rules : null,
-          listener: (kind, message, detail) => {
-            events.emit(id, kind, message, detail);
-            if (this.stillReviewing(id) === null && agent.kill(reviewSession)) {
-              events.emit(id, INFO, '리뷰할 세션이 아니게 됨 — 뒤늦게 뜬 리뷰 세션 종료'); // 프로세스가 뜨기 전에 온 중단·끝맺음
-            }
-          },
-        });
-      } catch (e) {
-        if (this.stillReviewing(id) === null) {
-          return null; // 중단·GitHub 쪽 끝맺음·남의 커밋이 리뷰 세션을 끝냈다
-        }
-        if (e instanceof UsageLimitError) {
-          notifier.notifyLimit(e);
-          events.emit(id, ERROR, `${e.message} — CI 확인으로 되돌립니다(한도가 풀리면 다시 리뷰)`, errorText(e));
-          const cur = this.stillReviewing(id);
-          if (cur !== null) {
-            cur.waitReason = null;
-            this.#c.host.transition(cur, CI_WAIT); // CI 표시는 통과 그대로 둔다. 한도 동안에는 `#startNextIfIdle` 이 집지 않는다
-          }
-          return null;
-        }
-        events.emit(id, ERROR, `PR 리뷰 실패: ${abbreviate(messageOf(e), 300)}`, errorText(e));
-        this.#reviewToWait(id, reasonReviewBroken(messageOf(e)));
-        return null;
-      } finally {
-        this.#c.reviewSessions.delete(id);
-      }
-      events.emit(id, CLAUDE, doneLine(label, run.result, true), run.result.text);
-      const main = run.passes.find((p) => p.engine !== 'rules') ?? null;
-      const rulesPass: ReviewPass | null = run.passes.find((p) => p.engine === 'rules') ?? keptRules;
-      last = [...(main === null ? [] : [main]), ...(rulesPass === null ? [] : [rulesPass])];
-      if (main !== null && main.ran && main.findings !== null) {
-        return this.stillReviewing(id) === null ? null : last;
-      }
-      if (rulesPass !== null && rulesPass.ran && rulesPass.findings !== null) {
-        keptRules = rulesPass;
-      }
-      if (attempt < REVIEW_ATTEMPTS) {
-        events.emit(id, ERROR, `리뷰가 온전하지 않음(${abbreviate(main?.why ?? '결과 없음', 200)}) — 한 번 더 돌립니다`);
-      }
-    }
-    return this.stillReviewing(id) === null ? null : last;
-  }
-
-  /** PR 코멘트에 싣는 글에서 지울 이 PC 의 절대 경로: 작업트리·작업 디렉터리(각각 링크를 푼 표기도)·사용자 홈. */
-  #privateRoots(s: IssueSession, dir: string): string[] {
-    const workDir = dirname(this.#c.d.git.repoDir(s.projectPath));
-    return [...new Set([dir, realPathOr(dir), workDir, realPathOr(workDir), homedir()])];
   }
 
   /**

@@ -1,4 +1,4 @@
-import { abbreviate, norm, sectionBody } from './text-util.ts';
+import { abbreviate, sectionBody } from './text-util.ts';
 
 /** PR 뒤 자동화(3.5.0~)의 순수 함수: 병합 대기 까닭과 그 판별. */
 

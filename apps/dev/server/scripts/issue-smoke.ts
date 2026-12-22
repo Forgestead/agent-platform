@@ -40,7 +40,7 @@ import { createServices } from '../src/boot/services.ts';
 import { loadConfig } from '../src/config/config.ts';
 import { openDatabase } from '../src/db/open.ts';
 import { createHandler } from '../src/http/app.ts';
-import { parseMergeGate } from '../src/issue/merge-gate.ts';
+import { parseMergeGate } from '../src/issue/merge-gate-text.ts';
 
 const REPO = 'acme/demo';
 const MODEL = 'haiku';

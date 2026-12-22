@@ -1,17 +1,15 @@
-import { isSessionMissing, type RunResult, UsageLimitError } from '../agent/coding-agent.ts';
 import { errorText } from '../ops/alerts.ts';
 import { ciFailureText, parseCiDetail } from './ci.ts';
 import { ERROR, GIT, INFO, REMOTE } from './event-bus.ts';
 import type { PrContext } from './pr-context.ts';
-import { messageOf, PFX, prBaseOf, type PrFixJob, pushedOf } from './pr-shared.ts';
+import { messageOf, PFX, type PrFixJob, pushedOf } from './pr-shared.ts';
 import { findingsOf } from './review-store.ts';
-import { CI_WAIT, type IssueSession, MERGE_WAIT, PR_FIXING, sessionRef } from './session.ts';
+import { type IssueSession, PR_FIXING, sessionRef } from './session.ts';
 import {
   abbreviate,
   leftoverNote,
   REASON_AUTOMATION_OFF,
   REASON_CHECKS_FAILED,
-  REASON_LIMIT,
   REASON_NOTHING,
   reasonCommitFailed,
   reasonFixFailed,
@@ -27,7 +25,6 @@ import {
   rebuttalOf,
   shortSha,
 } from './texts.ts';
-import { allOk, checkStatus, report as checkReport } from './verify.ts';
 
 /** PR 수정 회차 앞뒤의 작업트리 diff 를 견줄 때의 상한(글자) — 잘리면 뒤쪽 변경을 놓치니 넉넉히. */
 const ROUND_DIFF_MAX = 50_000_000;
@@ -251,7 +248,7 @@ export class PrFix {
           : prompts.ciFixPrompt(s, detail === null ? '' : ciFailureText(detail), round, max)) + tail;
     // 실행 이름은 「CI 수정」·「리뷰 지적 반영」·「PR 피드백」·「PR 검사」로 시작한다 — 화면 스테퍼가 CI 단계로 묶는다(화면 계약)
     const label = human ? 'PR 피드백 반영' : reviewRow !== null ? `리뷰 지적 반영 ${round}회차` : `CI 수정 ${round}회차`;
-    const r = await this.agentStep(id, label, prompt);
+    const r = await this.#c.fixAgent.agentStep(id, label, prompt);
     if (r === null) {
       return;
     }
@@ -292,16 +289,16 @@ export class PrFix {
 
     // 4) 봇 검사 — 실패하면 같은 세션에 한 번 더, 그래도 실패면 사람에게
     if (verifier.enabled()) {
-      let checked = await this.checks(id, dir);
+      let checked = await this.#c.fixAgent.checks(id, dir);
       if (checked === null) {
         return;
       }
       if (!checked.ok) {
         events.emit(id, ERROR, '봇 검사 실패 — 같은 세션에 한 번 더 고치게 합니다', checked.report);
-        if ((await this.agentStep(id, 'PR 검사 반영', prompts.prChecksPrompt(checked.report))) === null) {
+        if ((await this.#c.fixAgent.agentStep(id, 'PR 검사 반영', prompts.prChecksPrompt(checked.report))) === null) {
           return;
         }
-        checked = await this.checks(id, dir);
+        checked = await this.#c.fixAgent.checks(id, dir);
         if (checked === null) {
           return;
         }
@@ -366,91 +363,5 @@ export class PrFix {
         : `${PFX}CI 수정 푸시 ${sessionRef(live)} (${round}회차)`;
     notifier.sendSelf(`${pushed} — head ${shortSha(sha)}\nPR: ${live.prUrl ?? ''}\nCI 를 다시 지켜봅니다.`);
     this.#c.host.startNextIfIdle();
-  }
-
-  /** PR 수정 세션 하나. 멈췄거나 사람에게 넘겼으면 null(부르는 쪽은 그대로 끝낸다). */
-  async agentStep(id: number, label: string, prompt: string): Promise<RunResult | null> {
-    const { events, notifier } = this.#c.d;
-    try {
-      const r = await this.#runPrAgent(id, label, prompt);
-      if (this.stillFixing(id) === null) {
-        return null;
-      }
-      if (r.error) {
-        this.toWait(id, reasonFixFailed(r.text));
-        return null;
-      }
-      return r;
-    } catch (e) {
-      if (this.stillFixing(id) === null) {
-        return null; // 중단·GitHub 쪽 끝맺음이 프로세스를 끝냈다
-      }
-      if (e instanceof UsageLimitError) {
-        notifier.notifyLimit(e);
-        events.emit(id, ERROR, `${e.message} — 병합 대기로 넘깁니다(리셋 뒤 「피드백: 이어서 진행」)`, errorText(e));
-        this.toWait(id, REASON_LIMIT);
-        return null;
-      }
-      events.emit(id, ERROR, `PR 수정 세션 실패: ${abbreviate(messageOf(e), 300)}`, errorText(e));
-      this.toWait(id, reasonFixFailed(messageOf(e)));
-      return null;
-    }
-  }
-
-  /**
-   * 같은 수정 세션을 잇는다. 이어 쓸 세션이 없으면(세션 기록이 지워짐) 새 세션 id 로 PR 맥락(범위 diff)을 앞에 붙여 처음부터
-   * — 판별은 포트의 `isSessionMissing`(어댑터를 가져오지 않는다).
-   */
-  async #runPrAgent(id: number, label: string, prompt: string): Promise<RunResult> {
-    const { git, events, sessions, prompts } = this.#c.d;
-    const s = this.stillFixing(id);
-    if (s === null) {
-      throw new Error('PR 수정이 멈춤');
-    }
-    if (s.claudeSessionId !== null) {
-      try {
-        return await this.#c.host.runAgent(s, label, true, this.#c.config.fixTools, prompt, true);
-      } catch (e) {
-        if (!isSessionMissing(e)) {
-          throw e;
-        }
-      }
-    }
-    const base = prBaseOf(s);
-    const diff =
-      s.headSha === null || base === ''
-        ? '(없음)'
-        : await git.rangeDiff(git.repoDir(s.projectPath), base, s.headSha, 20_000).catch(() => '(PR 변경을 읽지 못함)');
-    const cur = this.stillFixing(id);
-    if (cur === null) {
-      throw new Error('PR 수정이 멈춤');
-    }
-    cur.claudeSessionId = this.#c.newId();
-    sessions.update(cur);
-    events.emit(id, INFO, `이어 쓸 수정 세션이 없어 새 세션(${cur.claudeSessionId})에 PR 맥락을 넣어 다시 시작합니다`);
-    return this.#c.host.runAgent(cur, label, false, this.#c.config.fixTools, `${prompts.prFreshPrompt(cur, diff)}\n${prompt}`, true);
-  }
-
-  /** PR 수정 뒤 봇 검사(바뀐 파일 기준). 멈췄으면 null. */
-  async checks(id: number, dir: string): Promise<{ readonly ok: boolean; readonly report: string } | null> {
-    const { git, verifier, events } = this.#c.d;
-    const s = this.stillFixing(id);
-    if (s === null) {
-      return null;
-    }
-    const changed = await git.changedFiles(dir);
-    const checks = await verifier.runChecks(dir, s.projectPath, changed, () => this.stillFixing(id) === null);
-    if (this.stillFixing(id) === null) {
-      return null; // 멈춘 검사의 결과는 남기지 않는다
-    }
-    for (const c of checks) {
-      events.emit(
-        id,
-        c.ok || c.skipped ? INFO : ERROR,
-        `[${checkStatus(c)}] ${c.name}${c.skipped ? '' : ` (${Math.floor(c.elapsedMs / 1000)}s)`}`,
-        c.output,
-      );
-    }
-    return { ok: allOk(checks), report: checkReport(checks) };
   }
 }

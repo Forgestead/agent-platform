@@ -5,7 +5,7 @@ import { CLAUDE, ERROR, INFO, REPLY } from './event-bus.ts';
 import { doneLine, messageOf, PFX } from './pr-shared.ts';
 import { type IssueSession, sessionRef, VERIFYING } from './session.ts';
 import { abbreviate } from './texts.ts';
-import { allOk, anyCheckPassed, checkStatus, parseVerdict, report as checkReport, type Verdict } from './verify.ts';
+import { allOk, anyCheckPassed, checkStatus, parseVerdict, report as checkReport, type Verdict } from './verify-report.ts';
 
 /** 검증: 플랫폼 검사와 독립 리뷰어, 통과했을 때의 자동 올리기. */
 export class AgentVerify {

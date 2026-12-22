@@ -20,7 +20,7 @@ import { CLAUDE, ERROR, GIT, INFO, type IssueEventBus, STATE } from '../issue/ev
 import type { GitRunner } from '../issue/git-runner.ts';
 import type { GitHubClient } from '../issue/github-client.ts';
 import type { Project } from '../issue/github-repos.ts';
-import { parseVerdict } from '../issue/verify.ts';
+import { parseVerdict } from '../issue/verify-report.ts';
 import type { Notifications } from '../notify/notifications.ts';
 import type { AgentModels } from '../setting/agent-settings.ts';
 import type { ResearchAttachments } from './attachments.ts';

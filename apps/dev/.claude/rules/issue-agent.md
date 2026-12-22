@@ -87,7 +87,8 @@ PR_REVIEWING, PR_FIXING, MERGING 은 칸을 쥔다.
 | `projects.ts`      | 대상 프로젝트                    |
 | `references.ts`    | 참고 저장소                      |
 | `notifier.ts`      | 자기방, 알림함                   |
-| `verify.ts`        | 검사 명령, 리뷰어 프롬프트, 판정 |
+| `verify.ts`        | 검사 명령, 리뷰어 프롬프트       |
+| `verify-report.ts` | 검사 결과의 글, 리뷰어 판정      |
 | `automation.ts`    | 이슈 자동화 설정                 |
 | `review-store.ts`  | `pr_review`                      |
 | `session-chat.ts`  | 작업 중 대화                     |
@@ -121,8 +122,10 @@ PR 단계(CI_WAIT 부터 병합까지)는 서비스에서 떼어 부품 파일�
 | `pr-wait.ts`        | `PrWait`       | 병합 대기, GitHub 쪽 끝맺음, 사람의 답, PR 중단     |
 | `pr-merge.ts`       | `PrMerge`      | 병합 몸통, 병합 뒤 끝맺음                           |
 | `pr-review-run.ts`  | `PrReviewRun`  | PR 리뷰                                             |
+| `pr-review-agent.ts` | `PrReviewAgent` | 리뷰 세션 한 번(`#runReview`)                     |
 | `merge-gate-run.ts` | `MergeGateRun` | 자동 병합 관문 평가와 자동 병합                     |
 | `pr-fix.ts`         | `PrFix`        | PR 수정                                             |
+| `pr-fix-agent.ts`   | `PrFixAgent`   | PR 수정의 에이전트 차례, 수정 뒤 검사               |
 | `pr-sync.ts`        | `PrSync`       | 기준 브랜치 합치기(뒤처짐, 충돌)                    |
 
 - 규칙 문서의 `#이름` 은 옛 비공개 메서드 이름이다. 부품에서 밖에서 부르는 것은 `#` 없는 같은 이름이다.
@@ -140,8 +143,8 @@ PR 단계(CI_WAIT 부터 병합까지)는 서비스에서 떼어 부품 파일�
 - PR 상태 GraphQL 질의
 - 응답 풀기
 - rollup 판정
-- 워크플로 판정
 - CI 기록: `CiDetail`
+- 워크플로 판정은 `ci-workflows.ts` 에 있다.
 
 #### `texts.ts` 와 나눈 글 파일
 
@@ -167,9 +170,8 @@ PR 단계(CI_WAIT 부터 병합까지)는 서비스에서 떼어 부품 파일�
 #### `merge-gate.ts`
 
 - 자동 병합 관문 판정: `judgeGate`
-- 위험 경로: `normalizeRiskPattern`
-- 범위 모양: `parseRangeShape`
-- 관문 까닭과 알림 줄
+- 위험 경로(`normalizeRiskPattern`)는 `merge-risk.ts`, 범위 모양(`parseRangeShape`)은 `range-shape.ts` 에 있다.
+- 관문 까닭과 알림 줄은 `merge-gate-text.ts` 에 있다.
 
 ### 코드를 둘 곳
 
@@ -511,7 +513,7 @@ PR 종류는 PR 뒤 자동화에 따라 다르다.
 `#verify` 에서 아래 셋이 모두 맞을 때만 `#autoPush` 로 올린다.
 
 1. 봇 검사가 OK 다.
-2. 실제로 돌아 통과한 검사가 하나 이상이다(`verify.ts` 의 `anyCheckPassed`).
+2. 실제로 돌아 통과한 검사가 하나 이상이다(`verify-report.ts` 의 `anyCheckPassed`).
    - 건너뜀과 「실행 불가」는 세지 않는다.
    - `node` 가 없어 JS 검사를 못 돌리면 그 검사도 건너뜀이다.
 3. 리뷰어가 `PASS` 다.

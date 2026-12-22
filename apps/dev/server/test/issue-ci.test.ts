@@ -5,7 +5,6 @@ import {
   ciFailureText,
   graphqlUrl,
   jobIdOf,
-  matchList,
   mergePages,
   parseCiDetail,
   parsePullStatusPage,
@@ -14,9 +13,8 @@ import {
   rollupVerdict,
   tailLines,
   toCheckViews,
-  workflowApplies,
-  workflowsApplying,
 } from '../src/issue/ci.ts';
+import { matchList, workflowApplies, workflowsApplying } from '../src/issue/ci-workflows.ts';
 
 const HEAD = 'a'.repeat(40);
 const run = (name: string, status: string, conclusion: string | null, extra: Partial<RollupCheck> = {}): RollupCheck => ({

@@ -5,9 +5,11 @@ import { MergeGateRun } from './merge-gate-run.ts';
 import type { WaitTarget } from './notifier.ts';
 import { PrCheck } from './pr-check.ts';
 import { PrFix } from './pr-fix.ts';
+import { PrFixAgent } from './pr-fix-agent.ts';
 import { PrJudge } from './pr-judge.ts';
 import { PrMerge } from './pr-merge.ts';
 import { PrPolicy } from './pr-policy.ts';
+import { PrReviewAgent } from './pr-review-agent.ts';
 import { PrReviewRun } from './pr-review-run.ts';
 import { PrSync } from './pr-sync.ts';
 import { PrWait } from './pr-wait.ts';
@@ -117,8 +119,10 @@ export class PrContext {
   readonly wait: PrWait;
   readonly merge: PrMerge;
   readonly review: PrReviewRun;
+  readonly reviewAgent: PrReviewAgent;
   readonly gate: MergeGateRun;
   readonly fix: PrFix;
+  readonly fixAgent: PrFixAgent;
   readonly sync: PrSync;
 
   constructor(init: PrContextInit) {
@@ -135,8 +139,10 @@ export class PrContext {
     this.wait = new PrWait(this);
     this.merge = new PrMerge(this);
     this.review = new PrReviewRun(this);
+    this.reviewAgent = new PrReviewAgent(this);
     this.gate = new MergeGateRun(this);
     this.fix = new PrFix(this);
+    this.fixAgent = new PrFixAgent(this);
     this.sync = new PrSync(this);
   }
 }
