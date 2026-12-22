@@ -63,6 +63,12 @@ describe('서드파티 목록', () => {
     expect(b).toEqual({ name: 'b', version: '2.0.0', license: 'Apache-2.0', homepage: 'https://b.dev', text: null });
   });
 
+  test('라이선스 파일이 dist 폴더에 있는 패키지도 읽는다', () => {
+    const dir = pkg(join(root, 'f'), { name: 'f', version: '1.0.0', license: 'OFL-1.1' });
+    pkg(join(dir, 'dist'), {}, { 'LICENSE.txt': 'OFL 글' });
+    expect(packageNotice(dir, join(root, 'none')).text).toBe('OFL 글');
+  });
+
   test('라이선스 파일이 없는 패키지는 넣어 둔 글(product/licenses)을 쓰고, 그것도 없으면 목록을 만들지 않는다', () => {
     const overrides = join(root, 'licenses');
     mkdirSync(overrides, { recursive: true });

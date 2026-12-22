@@ -52,8 +52,9 @@ function fileText(dir: string, pattern: RegExp): string | null {
   return file === undefined ? null : readFileSync(join(dir, file), 'utf8').trim();
 }
 
+/** 패키지 맨 위, 없으면 `dist/`(pretendard 가 여기 싣는다). */
 function licenseText(dir: string): string | null {
-  return fileText(dir, LICENSE_FILE);
+  return fileText(dir, LICENSE_FILE) ?? fileText(join(dir, 'dist'), LICENSE_FILE);
 }
 
 /**

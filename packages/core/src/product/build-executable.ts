@@ -23,6 +23,8 @@ export interface BuildOptions {
   readonly appDir?: string;
   /** 화면 말고 더 넣을 파일: 이름 → 절대 경로. 앱은 `platform/embedded-files.ts` 로 읽는다. */
   readonly files?: Readonly<Record<string, string>>;
+  /** 묶지 않을 모듈: 깔지 않은 선택 의존을 `require` 하는 패키지가 있을 때(예: playwright-core 의 `chromium-bidi`). */
+  readonly external?: readonly string[];
   /** `--target`, `--outfile` 을 읽을 인자. */
   readonly argv?: readonly string[];
 }
@@ -99,6 +101,7 @@ export async function buildExecutable(o: BuildOptions): Promise<void> {
   const result = await Bun.build({
     entrypoints: [join(buildDir, 'entry.ts')],
     metafile: true,
+    external: [...(o.external ?? [])],
     compile: {
       ...(target === undefined ? {} : { target: target as Bun.Build.CompileTarget }),
       outfile,
