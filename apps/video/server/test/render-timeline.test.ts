@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { captionCues, chapterLines, chapters, splitSentences, toSrt } from '../src/render/captions.ts';
 import { silentSpeech } from '../src/render/speech.ts';
+import { FPS } from '../src/render/theme.ts';
 import { animationWindows, buildTimeline, COVER_SEC, framesToCapture, GAP_SEC, LEAD_SEC, TAIL_SEC } from '../src/render/timeline.ts';
 import { parseEpisodeVisual } from '../src/render/visual-schema.ts';
 import { encodeWav, parseWav, pcmSeconds, placeClips, resample, SAMPLE_RATE, silence } from '../src/render/wav.ts';
@@ -34,7 +35,11 @@ describe('시간표', () => {
     expect(one!.start).toBe(COVER_SEC);
     expect(one!.beats[0]!.start).toBeCloseTo(COVER_SEC + LEAD_SEC);
     expect(one!.beats[0]!.end).toBeCloseTo(COVER_SEC + LEAD_SEC + 2 + GAP_SEC);
-    expect(one!.end).toBeCloseTo(one!.beats[1]!.start + 3 + TAIL_SEC);
+    // 장면의 끝은 프레임에 맞춰 올린다(한 프레임보다 적게)
+    const late = one!.end - (one!.beats[1]!.start + 3 + TAIL_SEC);
+    expect(late).toBeGreaterThanOrEqual(-1e-9);
+    expect(late).toBeLessThan(1 / FPS);
+    expect(one!.end * FPS).toBeCloseTo(Math.round(one!.end * FPS), 6);
     expect(two!.start).toBe(one!.end);
     expect(tl.total).toBeCloseTo(two!.start + LEAD_SEC + 1.5 + TAIL_SEC);
   });

@@ -1,5 +1,6 @@
 import type { EpisodeVisual, VisualScene } from '../api/visual.ts';
 import { parseRef } from './geometry.ts';
+import { FPS } from './theme.ts';
 
 /**
  * 시간표: 박자마다 음성 길이를 받아 장면, 박자, 요소의 나타남, 강조, 사라짐 시각(초)을 정한다.
@@ -7,6 +8,7 @@ import { parseRef } from './geometry.ts';
  *
  * - 맨 앞에 제목 화면(`COVER_SEC`, 소리 없음)이 온다.
  * - 장면은 `LEAD_SEC` 뒤 첫 박자가 시작하고, 박자 사이는 `GAP_SEC`, 마지막 박자 뒤는 `TAIL_SEC` 다.
+ * - 장면의 끝은 프레임에 맞춰 올린다. 장면마다 따로 찍어 이어 붙이므로(`segments.ts`) 길이가 프레임의 배수여야 한다.
  * - 박자의 show 에 없는 요소는 장면 시작에 나타난다. 부분만 나오는 요소는 처음 부분이 나올 때 틀이 나타나고,
  *   show 에 없는 부분은 틀과 함께 나타난다.
  * - focus 는 그 박자 동안(음성 시작부터 다음 박자 시작까지) 강조한다. hide 는 그 박자 시작에 사라진다.
@@ -65,13 +67,18 @@ export function buildTimeline(visual: EpisodeVisual, durations: readonly (readon
   return { cover: { start: 0, end: COVER_SEC }, scenes, total: t };
 }
 
+/** 프레임에 맞춘 장면 끝. `start` 는 이미 프레임에 맞아 있다(소수 오차는 한 프레임으로 치지 않는다). */
+function frameEnd(start: number, end: number): number {
+  return (Math.round(start * FPS) + Math.ceil((end - start) * FPS - 1e-6)) / FPS;
+}
+
 function sceneTime(scene: VisualScene, speech: readonly number[], start: number): SceneTime {
   if (speech.length !== scene.beats.length) {
     throw new Error(`장면 ${scene.id} 의 음성 길이 수(${speech.length})가 박자 수(${scene.beats.length})와 다릅니다.`);
   }
   let t = start + LEAD_SEC;
   const beats: BeatTime[] = speech.map((sec, i) => {
-    const b = { start: t, end: t + sec + (i === speech.length - 1 ? TAIL_SEC : GAP_SEC), speech: sec };
+    const b = { start: t, end: i === speech.length - 1 ? frameEnd(start, t + sec + TAIL_SEC) : t + sec + GAP_SEC, speech: sec };
     t = b.end;
     return b;
   });
@@ -141,7 +148,7 @@ export function animationWindows(timeline: Timeline): [number, number][] {
 
 /** 프레임마다 새로 찍을지. 움직이는 구간 안이거나 바로 앞 프레임이 구간 안이었으면(멈춘 모습을 한 번 더) 찍는다. */
 export function framesToCapture(timeline: Timeline, fps: number): boolean[] {
-  const count = Math.ceil(timeline.total * fps);
+  const count = Math.ceil(timeline.total * fps - 1e-6);
   const moving = new Array<boolean>(count).fill(false);
   for (const [a, b] of animationWindows(timeline)) {
     const from = Math.max(0, Math.floor(a * fps));
