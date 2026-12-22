@@ -12,8 +12,9 @@
  *     경계와 python, pip, git, 그리고 같은 세션을 이어 쓰는 「웹」 차례.
  *  6. (macOS, Linux) 작은 실험: 계획(`EXP_PLAN`) -> 승인 -> 실행(`EXP_RUN`, 샌드박스) -> `record_experiment_result` 확인.
  *     승인 전에 plan.md 사본에 기록에 없는 명령을 넣어, 실행이 그것을 돌리지 않고 사본이 기록대로 돌아오는지도 본다.
+ *  7. 연구실 역할 권한(`scripts/smoke-harness.ts`): 작업자의 보호 파일 금지, 검증의 읽기만, 실험 셸, Manager.
  *
- * 인자로 단계를 고를 수 있다: `bun run research:smoke -- rules` (analyze, md, rules, chat, chatrun, experiment).
+ * 인자로 단계를 고를 수 있다: `bun run research:smoke -- rules` (analyze, md, rules, chat, chatrun, experiment, harness).
  * `--baseline` 을 주면 경로 규칙 단계가 옛 규칙(도구 이름만)도 재서 차이를 보인다.
  *
  * 다 통과하면 0, 아니면 1 로 끝난다. 모델이 하지 않아 판정 못 한 검사는 실패와 따로 「미시도」로 세고, 통과로 치지 않는다
@@ -38,6 +39,7 @@ import { RESEARCH_MD } from '../src/project/research-md.ts';
 import { createResearchServer } from '../src/tools/research-tools.ts';
 import { chatEdits } from './smoke-chat-edit.ts';
 import { chatRun } from './smoke-chat-run.ts';
+import { harnessRoles } from './smoke-harness.ts';
 import { pathRules, type RulesContext } from './smoke-path-rules.ts';
 import { tinyPdf } from './tiny-pdf.ts';
 
@@ -301,6 +303,9 @@ try {
   }
   if (wants('experiment')) {
     await experiment();
+  }
+  if (wants('harness')) {
+    await harnessRoles(rulesContext(step('7. 연구실 역할 권한(작업자 보호 파일, 검증 읽기만, 실험 셸, Manager)')));
   }
 } catch (e) {
   failed = true;
