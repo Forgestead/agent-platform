@@ -1,34 +1,27 @@
-import { readFileSync, statSync } from 'node:fs';
-import { copyFile, lstat, mkdir, readdir, readFile, rename, rm, stat, unlink, utimes, writeFile } from 'node:fs/promises';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { mkdir, readdir, rename, rm, stat, unlink, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
 
 import { log } from '@forgestead/agent-core/log.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 
-import { resolveInside, type Snapshot, snapshot, stampOf } from './files.ts';
-
-/**
- * 차례별 되돌리기 지점: 요청 한 건이 바꾼 파일의 "요청 전 내용"과 "요청 후 내용"을 플랫폼 작업 디렉터리에 따로 보관한다.
- * git 저장소가 아닌 폴더(논문·문서·실험)에서도 그 차례의 변경분을 보고, 그 차례만 되돌릴 수 있게 하려는 것이다.
- * ```
- *   <base>/<작업 공간 id>/mirror/…          폴더의 사본(마지막으로 맞춘 상태). 요청 직전에 지금 폴더와 맞춘다(달라진 파일만 복사)
- *   <base>/<작업 공간 id>/t<차례 id>/before/…  그 차례가 고치거나 지운 파일의 요청 전 내용
- *   <base>/<작업 공간 id>/t<차례 id>/after/…   그 차례가 만들거나 고친 파일의 요청 후 내용(이후에 또 바뀌었는지 확인·변경분 비교용)
- *   <base>/<작업 공간 id>/t<차례 id>/manifest   줄마다 "A|M|D 경로"(잘리지 않은 전체 목록)
- * ```
- * 사본을 통째로 다시 뜨지 않는 이유: 요청마다 수천 개 파일을 복사하면 시작이 늦어진다. 사본은 한 번 만들고 달라진 것만 따라간다.
- * 사본의 파일에는 원본의 수정 시각(스냅샷과 같은 ms 정수)을 달아 두고, 다음 맞춤 때 스냅샷과 비교한다.
- * 큰 폴더는 다루지 않는다({@link MAX_FILES}·{@link MAX_TOTAL_BYTES} 초과면 되돌리기 지점 없이 진행) — 큰 파일({@link MAX_FILE_BYTES} 초과)은
- * 보관하지 않고 되돌릴 때 건너뛴다. 의존성·빌드 폴더는 스냅샷과 같은 기준으로 보지 않는다.
- *
- * 같은 작업 공간의 맞춤·떼어 두기·되돌리기·지우기는 이 객체 안에서 차례로 돈다(사본이 섞이지 않게). 되돌리는 동안 그 작업 공간의
- * 새 요청을 시작하지 않는 것은 부르는 쪽(서비스)이 지킨다. Java `WorkspaceCheckpoints` 를 옮긴 것이다.
- */
-export const MAX_FILE_BYTES = 2_000_000;
-export const MAX_FILES = 8_000;
-export const MAX_TOTAL_BYTES = 300_000_000;
-/** 작업 공간마다 남겨 두는 되돌리기 지점 수(오래된 것부터 지운다). */
-export const KEEP_TURNS = 30;
+import {
+  CAPTURE_ORDER,
+  copyKeepingTime,
+  exists,
+  inOrder,
+  isFile,
+  isFileSync,
+  parse,
+  removeTree,
+  restore,
+  REVERT_ORDER,
+  same,
+  under,
+  userPath,
+} from './checkpoint-files.ts';
+import { KEEP_TURNS, MAX_FILE_BYTES, MAX_FILES, MAX_TOTAL_BYTES } from './checkpoint-limits.ts';
+import { type Snapshot, snapshot } from './files-snapshot.ts';
 
 export type ChangeKind = 'A' | 'M' | 'D';
 
@@ -353,124 +346,4 @@ export class WorkspaceCheckpoints {
     });
     return result;
   }
-}
-
-// ---------------------------------------------------------------- 처리 순서
-
-/**
- * 떼어 두기는 지운 것·고친 것을 새 파일보다 먼저: 대소문자만 바꾼 이름(`a.md` → `A.md`, "A A.md" 가 "D a.md" 보다 앞에 온다)을
- * 대소문자를 가리지 않는 파일 시스템(macOS·Windows)에서 새 파일부터 처리하면, 사본의 옛 내용을 새 내용으로 덮은 뒤 그것을 「요청 전」으로 옮긴다.
- */
-const CAPTURE_ORDER: Record<ChangeKind, number> = { D: 0, M: 1, A: 2 };
-/** 되돌리기는 반대로 새 파일을 먼저 지운다: 같은 경우에 옛 이름을 먼저 되살리면 그것을 「다시 생긴 새 파일」로 보고 지운다. */
-const REVERT_ORDER: Record<ChangeKind, number> = { A: 0, M: 1, D: 2 };
-
-function inOrder(items: readonly ChangeItem[], order: Record<ChangeKind, number>): ChangeItem[] {
-  return [...items].sort((a, b) => order[a.kind] - order[b.kind]); // 같은 종류 안에서는 목록 순서(안정 정렬)
-}
-
-/** "A|M|D 경로" 줄들 → 변경 목록. 형식이 맞지 않는 줄(「… 그 밖에 더 있음」 등)은 버리고, 같은 경로는 처음 것만. */
-function parse(lines: readonly string[]): ChangeItem[] {
-  const out: ChangeItem[] = [];
-  const seen = new Set<string>();
-  for (const l of lines) {
-    const kind = l[0];
-    if (l.length > 2 && l[1] === ' ' && (kind === 'A' || kind === 'M' || kind === 'D')) {
-      const path = l.slice(2);
-      if (!seen.has(path)) {
-        seen.add(path);
-        out.push({ kind, path });
-      }
-    }
-  }
-  return out;
-}
-
-// ---------------------------------------------------------------- 경로
-
-/**
- * 보관 폴더(플랫폼 것) 안의 경로. 벗어나거나 그 폴더 자신이면 null. 목록의 경로는 플랫폼의 스냅샷에서 나온 것이고
- * 보관 폴더에는 플랫폼만 쓰므로 글자로만 본다(링크는 없다).
- */
-function under(base: string, rel: string): string | null {
-  const p = resolve(base, rel);
-  const r = relative(base, p);
-  return r !== '' && r !== '..' && !r.startsWith(`..${sep}`) && !isAbsolute(r) ? p : null;
-}
-
-/**
- * 작업 공간 폴더(세션이 쓰는 곳) 안의 경로. 실제 경로로 확인한다 — 세션이 폴더 자리에 바깥을 가리키는 링크를 두었으면,
- * 되돌리기가 그 링크를 따라 작업 공간 밖에 파일을 쓰거나 지울 수 있다. 벗어나거나 루트 자신이면 null.
- */
-function userPath(root: string, rel: string): string | null {
-  try {
-    const p = resolveInside(root, rel);
-    return p === root ? null : p;
-  } catch {
-    return null;
-  }
-}
-
-// ---------------------------------------------------------------- 파일
-
-/**
- * 보관 폴더 안으로 복사하고 원본의 수정 시각(스냅샷과 같은 ms 정수)을 단다 — 다음 맞춤 때 바뀌지 않은 파일을 다시 복사하지 않게.
- * Bun 의 copyFile 은 시각을 옮기지 않는다(실측). 시각은 복사 전에 읽는다: 복사 중에 원본이 바뀌면 사본이 옛 시각을 달아 다음 맞춤 때 다시 복사된다.
- * 대상 자리에 있던 것(옛 사본·파일이 폴더로 바뀐 자리의 빈 폴더)은 먼저 지운다 — 보관 폴더 안이라 안전하고, 읽기 전용 사본도 덮을 수 있다.
- */
-async function copyKeepingTime(from: string, to: string): Promise<void> {
-  const st = await stat(from);
-  await mkdir(dirname(to), { recursive: true });
-  await rm(to, { recursive: true, force: true, maxRetries: 3 });
-  await copyFile(from, to);
-  const mtime = new Date(stampOf(st).mtime);
-  await utimes(to, mtime, mtime);
-}
-
-/**
- * 사용자 폴더로 되돌려 놓는다. 수정 시각은 옮기지 않고 지금 시각을 단다 — 옛 시각이 붙으면 그 사이에 만든 빌드 산출물보다 오래돼
- * make 같은 도구가 다시 빌드하지 않는다(Windows 의 복사는 시각까지 옮기므로 직접 단다).
- * 그 자리가 링크면(깨진 링크 포함) 링크를 지우고 일반 파일로 쓴다 — 링크를 따라 다른 곳에 쓰지 않게(Java 의 REPLACE_EXISTING 과 같다).
- */
-async function restore(from: string, to: string): Promise<void> {
-  await mkdir(dirname(to), { recursive: true });
-  const l = await lstat(to).catch(() => null);
-  if (l?.isSymbolicLink()) {
-    await unlink(to);
-  }
-  await copyFile(from, to);
-  const now = new Date();
-  await utimes(to, now, now);
-}
-
-/** 내용이 같은가(크기를 먼저 본다 — 보관본은 {@link MAX_FILE_BYTES} 이하라 다 읽어도 된다). */
-async function same(a: string, b: string): Promise<boolean> {
-  const [sa, sb] = await Promise.all([stat(a), stat(b)]);
-  if (sa.size !== sb.size) {
-    return false;
-  }
-  const [da, db] = await Promise.all([readFile(a), readFile(b)]);
-  return da.equals(db);
-}
-
-/** 링크를 따라가서 있는가(Java `Files.exists`). */
-async function exists(p: string): Promise<boolean> {
-  return (await stat(p).catch(() => null)) !== null;
-}
-
-async function isFile(p: string): Promise<boolean> {
-  return (await stat(p).catch(() => null))?.isFile() ?? false;
-}
-
-function isFileSync(p: string): boolean {
-  try {
-    return statSync(p).isFile();
-  } catch {
-    return false;
-  }
-}
-
-/** 폴더째 지운다. 실패하면 그대로 둔다(남은 것은 다음 정리 때 지운다). */
-async function removeTree(dir: string): Promise<void> {
-  await rm(dir, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined);
 }

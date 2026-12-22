@@ -168,7 +168,7 @@ export interface IssueAutomation {
   maxDiffFiles(): number;
   /** 범위 밖·정수가 아니면 저장하지 않고 false. */
   setMaxDiffFiles(n: number): boolean;
-  /** 사용자가 더한 위험 경로(줄마다 glob 하나, 기본 빈 글) — 저장된 글 그대로. 고정 목록은 `merge-gate.ts` 의 `RISK_PATHS_BUILTIN` */
+  /** 사용자가 더한 위험 경로(줄마다 glob 하나, 기본 빈 글) — 저장된 글 그대로. 고정 목록은 `merge-risk.ts` 의 `RISK_PATHS_BUILTIN` */
   riskPaths(): string;
   /**
    * 사용자 위험 경로(글 전체)를 저장한다. 한 줄이라도 받을 수 없으면(`parseRiskLines`) 저장하지 않고 그 줄 번호·까닭.

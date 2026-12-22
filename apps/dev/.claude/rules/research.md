@@ -18,7 +18,11 @@ paths:
 
 | 파일                  | 맡은 일                     |
 |-----------------------|-----------------------------|
-| `research/service.ts` | `ResearchService`           |
+| `research/service.ts` | `ResearchService`(바깥이 부르는 문) |
+| `service-context.ts`  | 부품이 함께 쓰는 의존과 메모리 상태 |
+| `queue.ts`            | 접수, 하나씩 돌리기, 중단   |
+| `run.ts`              | 질의 하나의 실행, 2차 검증  |
+| `view.ts`             | 조회, 고를 것, 첨부 정리    |
 | `job-store.ts`        | `research_job` 테이블       |
 | `job.ts`              | 상태, 화면용 모양 `jobView` |
 | `attachments.ts`      | 첨부 이미지                 |
@@ -26,7 +30,7 @@ paths:
 | `texts.ts`            | 순수 함수                   |
 | `scheduler.ts`        | 주기 작업                   |
 
-`ResearchService` 가 맡는 일:
+`ResearchService` 와 그 부품이 맡는 일:
 
 - 접수, 실행, 2차 검증.
 - 중단, 첨부 정리, 조회.

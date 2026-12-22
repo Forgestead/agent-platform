@@ -5,7 +5,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import { AgentError, type RunRequest, type RunResult, UsageLimitError } from '../src/agent/coding-agent.ts';
 import { ABORTED, DONE, FAILED, NEW, RUNNING } from '../src/research/job.ts';
-import { MAX_QUESTION } from '../src/research/service.ts';
+import { MAX_QUESTION } from '../src/research/queue.ts';
 import { result } from './support/issue-harness.ts';
 import { DOC, FAIL, PASS, png, type ResearchHarness, researchHarness } from './support/research-harness.ts';
 

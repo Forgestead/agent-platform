@@ -19,8 +19,9 @@ import { dirname, join } from 'node:path';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
-import { KEEP_TURNS, MAX_FILE_BYTES, MAX_FILES, WorkspaceCheckpoints } from '../src/workspace/checkpoints.ts';
-import { changes, type Snapshot, snapshot } from '../src/workspace/files.ts';
+import { KEEP_TURNS, MAX_FILE_BYTES, MAX_FILES } from '../src/workspace/checkpoint-limits.ts';
+import { WorkspaceCheckpoints } from '../src/workspace/checkpoints.ts';
+import { changes, type Snapshot, snapshot } from '../src/workspace/files-snapshot.ts';
 
 /** Java `WorkspaceCheckpointsTest` 를 옮긴 것 + 큰 파일·지점 정리·사본 맞춤·대소문자만 바꾼 이름·링크. */
 let tmp: string;

@@ -36,7 +36,7 @@ paths:
 알림함에 남기는 곳은 아래와 같다.
 
 - 이슈 안내문: `issue/notifier.ts` 에서 `addIssue` 를 부른다. 아래 "이슈 안내문" 절을 본다.
-- 질의 끝: `research/service.ts`.
+- 질의 끝: `research/service-context.ts` 의 `finish`.
 - 작업 공간/플랫폼 관리의 끝/확인 대기
 - 루틴 접수 실패
 - 시작/오류: `ops/alerts.ts` 의 `AlertService`
