@@ -1,3 +1,5 @@
+import { statSync } from 'node:fs';
+
 import type { CodingAgent } from '../agent/coding-agent.ts';
 import type { IssueConfig } from '../config/issue.ts';
 import type { Alerts } from '../ops/alerts.ts';
@@ -153,4 +155,12 @@ export interface SessionDiff {
   readonly diff: string | null;
   readonly head: string | null;
   readonly missing: boolean;
+}
+
+export function isDirectory(path: string): boolean {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
 }

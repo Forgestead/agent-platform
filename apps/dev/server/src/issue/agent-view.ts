@@ -3,8 +3,7 @@ import { join } from 'node:path';
 
 import type { RunInfo } from '../agent/coding-agent.ts';
 import type { AgentContext } from './agent-context.ts';
-import { isDirectory } from './agent-context.ts';
-import type { SessionDiff } from './agent-deps.ts';
+import { isDirectory, type SessionDiff } from './agent-deps.ts';
 import { messageOf } from './pr-shared.ts';
 import { FIXING, holdsSlot, isPrStage, type IssueSession, isWaiting, PUSHING, REVIEW_WAIT, waitsOnPr } from './session.ts';
 import { shortSha } from './texts.ts';

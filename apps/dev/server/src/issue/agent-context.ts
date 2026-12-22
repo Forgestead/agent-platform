@@ -1,4 +1,4 @@
-import { existsSync, statSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { log } from '@forgestead/agent-core/log.ts';
@@ -10,7 +10,7 @@ import { errorText } from '../ops/alerts.ts';
 import { AgentAbort } from './agent-abort.ts';
 import { AgentAnalyze } from './agent-analyze.ts';
 import { AgentCommand } from './agent-command.ts';
-import type { IssueAgentDeps } from './agent-deps.ts';
+import { isDirectory, type IssueAgentDeps } from './agent-deps.ts';
 import { AgentFix } from './agent-fix.ts';
 import { AgentIntake } from './agent-intake.ts';
 import { AgentPush } from './agent-push.ts';
@@ -287,13 +287,5 @@ export class AgentContext {
   /** PR 뒤 자동화가 지금 적용되는가(설정 + `ISSUE_CREATE_PR`). */
   prAutomationOn(): boolean {
     return this.config.createPr && this.d.automation.prAutomation();
-  }
-}
-
-export function isDirectory(path: string): boolean {
-  try {
-    return statSync(path).isDirectory();
-  } catch {
-    return false;
   }
 }
