@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AUTH_FAILED } from '../src/errors.ts';
 import { DEVICES_FILE, DeviceStore } from '../src/devices/store.ts';
-import { pairedDevice, testHub } from './support/hub.ts';
+import { PUBLIC_URL, pairedDevice, testHub } from './support/hub.ts';
 import { TestDevice, pairRequest } from './support/device-client.ts';
 
 describe('기기 인증', () => {
@@ -34,10 +34,10 @@ describe('기기 인증', () => {
     const hub = testHub();
     const device = await pairedDevice(hub, false);
     const status = await hub.device(device.request('GET', '/device/pair/status'));
-    expect(await status.json()).toEqual({ status: 'pending', push: false });
+    expect(await status.json()).toMatchObject({ status: 'pending', name: '내 폰', push: false, passkey: false });
     expect((await hub.device(device.request('GET', '/device/platforms'))).status).toBe(401);
     hub.pairing.approve(device.id);
-    expect(await (await hub.device(device.request('GET', '/device/pair/status'))).json()).toEqual({ status: 'active', push: false });
+    expect(await (await hub.device(device.request('GET', '/device/pair/status'))).json()).toMatchObject({ status: 'active', push: false });
   });
 
   test('같은 nonce 는 다시 받지 않는다', async () => {
@@ -82,16 +82,21 @@ describe('기기 인증', () => {
     expect((await hub.device(device.request('GET', '/device/platforms'))).status).toBe(401);
   });
 
-  test('브라우저(Origin 있음)의 요청은 403 이다', async () => {
+  test('Origin 은 웹앱 주소와 같을 때만 받는다', async () => {
     const hub = testHub();
-    const res = await hub.device(pairRequest({ code: 'x' }, { origin: 'https://evil.example' }));
-    expect(res.status).toBe(403);
+    const from = async (origin: string): Promise<number> => (await hub.device(pairRequest({ code: 'x' }, { origin }))).status;
+    expect(await from('https://evil.example')).toBe(403);
+    expect(await from('null')).toBe(403);
+    expect(await from(PUBLIC_URL)).toBe(400);
+    const device = await pairedDevice(hub);
+    expect((await hub.device(device.request('GET', '/device/platforms', { headers: { origin: PUBLIC_URL } }))).status).toBe(200);
+    hub.settings.update({ publicUrl: null });
+    expect(await from(PUBLIC_URL)).toBe(403);
   });
 
   test('밖 리스너에는 관리 API 가 없다', async () => {
     const hub = testHub();
     for (const [method, path] of [
-      ['GET', '/'],
       ['GET', '/api/hub'],
       ['POST', '/api/pairings'],
       ['POST', '/api/devices/x/approve'],
@@ -130,7 +135,8 @@ describe('기기 목록 파일', () => {
       createdAt: 1,
       approvedAt: 2,
       lastSeenAt: null,
-      pushToken: null,
+      push: null,
+      passkey: null,
     });
     await store.flush();
     const file = join(dir, DEVICES_FILE);

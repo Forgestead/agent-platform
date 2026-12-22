@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { MAX_ACTIVE, MAX_PENDING, PAIRING_CODE_TTL_MS, PENDING_TTL_MS, PairingService } from '../src/devices/pairing.ts';
+import { MAX_ACTIVE, MAX_PENDING, MAX_WRONG_CODES, PAIRING_CODE_TTL_MS, PENDING_TTL_MS, PairingService } from '../src/devices/pairing.ts';
 import { verifyCodeOf } from '../src/devices/signature.ts';
 import { DeviceStore } from '../src/devices/store.ts';
 import { HubError } from '../src/errors.ts';
@@ -44,6 +44,25 @@ describe('페어링', () => {
     const { code } = pairing.start();
     claimWith(pairing, code);
     expect(statusOf(() => claimWith(pairing, code))).toBe(400);
+  });
+
+  test('손으로 친 코드는 소문자, 빈칸, - 를 다듬어 받는다', () => {
+    const { pairing } = rig();
+    const { code } = pairing.start();
+    expect(code).toMatch(/^[2-9A-HJ-NP-Z]{8}$/);
+    const device = new TestDevice();
+    const typed = ` ${code.slice(0, 4)}-${code.slice(4)} `.toLowerCase();
+    expect(claimWith(pairing, typed, device).verifyCode).toBe(verifyCodeOf(code, device.publicKey));
+  });
+
+  test('틀린 코드가 많이 오면 열린 코드를 버린다', () => {
+    const { pairing } = rig();
+    const { code } = pairing.start();
+    for (let i = 0; i < MAX_WRONG_CODES; i++) {
+      expect(statusOf(() => claimWith(pairing, 'AAAAAAAA'))).toBe(400);
+    }
+    expect(statusOf(() => claimWith(pairing, code))).toBe(400);
+    expect(claimWith(pairing, pairing.start().code).deviceId).toBeTruthy();
   });
 
   test('만료된 코드와 모르는 코드는 거부한다', () => {

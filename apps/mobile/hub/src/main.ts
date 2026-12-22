@@ -10,10 +10,13 @@ import { ConfigError, externalUrl, externalWarning, loadConfig } from './config.
 import { listenExternal } from './http/external-listen.ts';
 import { PeerFinder } from './peers.ts';
 import { assembleHub } from './services.ts';
+import { connectTailscale, findTailscale } from './tailscale.ts';
+import { appBuilt } from './http/web-app.ts';
 
 /**
  * 허브 진입점. 홈은 띄운 폴더(`process.cwd()`)이고, 그 폴더의 `.env` 를 읽는다(OS 환경이 먼저).
- * 로컬 리스너는 core `listen`(127.0.0.1), 밖 리스너는 `MOBILE_HUB_LISTEN` 을 줄 때만 연다.
+ * 로컬 리스너는 core `listen`(127.0.0.1), 밖 리스너(웹앱, 기기 API)는 기본으로 127.0.0.1:8801 이고
+ * `tailscale serve` 가 HTTPS 로 거기에 잇는다.
  */
 function main(): void {
   const home = process.cwd();
@@ -33,6 +36,7 @@ function main(): void {
   const merged = { ...Object.fromEntries(fileEnv), ...process.env };
   const peerOpts = peerOptionsFromEnv(merged);
   const tls = config.tls !== null;
+  const { listen: at } = config;
   const url = externalUrl(config.listen, tls);
   const warning = externalWarning(config.listen, tls);
   const hub = assembleHub({
@@ -40,8 +44,9 @@ function main(): void {
     dir: config.dir,
     peers: new PeerFinder({ runDir: peerOpts.runDir, enabled: peerOpts.enabled }),
     access: { ...accessConfig(config.allowedOrigins, config.allowedHosts), port: config.port },
-    externalUrl: url,
-    externalWarning: warning,
+    listenUrl: url,
+    listenWarning: warning,
+    connectTailscale: () => connectTailscale(findTailscale(), at),
     pushEnabled: config.push,
   });
   const local = listen(config.port, hub.local);
@@ -53,15 +58,18 @@ function main(): void {
       log.warn(warning);
     }
   } else {
-    log.info('밖 리스너가 꺼져 있습니다(MOBILE_HUB_LISTEN 이 비어 있음). 폰은 아직 붙을 수 없습니다.');
+    log.info('밖 리스너가 꺼져 있습니다(MOBILE_HUB_LISTEN=off). 폰은 붙을 수 없습니다.');
+  }
+  if (!appBuilt()) {
+    log.warn('웹앱을 아직 빌드하지 않았습니다. `bun run start` 로 띄우면 빌드까지 합니다.');
   }
   if (hub.push !== null) {
     hub.push.start();
-    log.info('확인 대기 푸시 알림: 켬(알림을 켠 기기에 Expo 푸시 서비스로 보낸다, 끄려면 MOBILE_HUB_PUSH=off)');
+    log.info('폰 알림: 켬(알림을 켠 폰에 웹 푸시로 보낸다, 끄려면 MOBILE_HUB_PUSH=off)');
   }
   const stop = (): void => {
     hub.push?.stop();
-    void hub.store.flush().finally(() => process.exit(0));
+    void Promise.all([hub.store.flush(), hub.settings.flush()]).finally(() => process.exit(0));
   };
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);

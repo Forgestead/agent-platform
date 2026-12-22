@@ -1,7 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { log } from '@forgestead/agent-core/log.ts';
-import { writeFileAtomic } from '@forgestead/agent-core/platform/peer-file.ts';
+import { JsonFile } from '../json-file.ts';
 import { isPublicKeyText } from './signature.ts';
 
 /** 기기 상태: 페어링 코드를 썼지만 PC 에서 아직 승인하지 않음(`pending`), 승인됨(`active`). */
@@ -22,8 +19,27 @@ export interface Device {
   readonly createdAt: number;
   readonly approvedAt: number | null;
   readonly lastSeenAt: number | null;
-  /** 푸시 알림을 받을 Expo 푸시 토큰. 폰에서 알림을 켰을 때만 있다 */
-  readonly pushToken: string | null;
+  /** 웹 푸시 구독. 폰에서 알림을 켰을 때만 있다 */
+  readonly push: PushSubscription | null;
+  /** 본인 확인용 패스키(공개 키). 폰에서 등록했을 때만 있다 */
+  readonly passkey: Passkey | null;
+}
+
+/** 브라우저가 준 웹 푸시 구독 */
+export interface PushSubscription {
+  readonly endpoint: string;
+  readonly keys: { readonly p256dh: string; readonly auth: string };
+}
+
+/** 패스키의 공개 정보 */
+export interface Passkey {
+  readonly id: string;
+  /** COSE 공개 키의 base64url */
+  readonly publicKey: string;
+  readonly counter: number;
+  readonly transports: readonly string[];
+  /** 등록할 때의 웹앱 이름(호스트). 주소가 바뀌면 이 패스키는 쓸 수 없다 */
+  readonly rpId: string;
 }
 
 export const DEVICES_FILE = 'devices.json';
@@ -36,20 +52,16 @@ interface FileShape {
 /**
  * 기기 목록(`<dir>/devices.json`). 메모리의 표가 원본이고, 바뀔 때마다 파일로 쓴다(쓰기는 차례로).
  * 폴더는 0700, 파일은 0600 이다. 파일을 읽지 못하면 빈 목록으로 시작하고 경고한다(덮어쓰기 전에 사람이 볼 수 있게
- * 깨진 파일은 그대로 둔다 — 다음 쓰기가 덮는다).
+ * 깨진 파일은 그대로 둔다. 다음 쓰기가 덮는다).
  */
 export class DeviceStore {
-  readonly #file: string | null;
+  readonly #file: JsonFile;
   readonly #devices = new Map<string, Device>();
-  #writing: Promise<void> = Promise.resolve();
 
   /** `dir` 이 null 이면 메모리에만 둔다(시험). */
   constructor(dir: string | null) {
-    this.#file = dir === null ? null : join(dir, DEVICES_FILE);
-    if (dir !== null) {
-      mkdirSync(dir, { recursive: true, mode: 0o700 });
-      this.#load();
-    }
+    this.#file = new JsonFile(dir, DEVICES_FILE);
+    this.#load();
   }
 
   list(): Device[] {
@@ -73,17 +85,13 @@ export class DeviceStore {
     return had;
   }
 
-  /** 푸시 토큰을 바꾼다(null 이면 지운다). 기기가 없으면 false. */
-  setPushToken(id: string, token: string | null): boolean {
-    const d = this.#devices.get(id);
-    if (d === undefined) {
-      return false;
-    }
-    if (d.pushToken !== token) {
-      this.#devices.set(id, { ...d, pushToken: token });
-      this.#save();
-    }
-    return true;
+  /** 푸시 구독을 바꾼다(null 이면 지운다). 기기가 없으면 false. */
+  setPush(id: string, push: PushSubscription | null): boolean {
+    return this.#patch(id, { push });
+  }
+
+  setPasskey(id: string, passkey: Passkey | null): boolean {
+    return this.#patch(id, { passkey });
   }
 
   /** 마지막 요청 시각. 1분보다 잦게는 파일에 쓰지 않는다. */
@@ -101,48 +109,74 @@ export class DeviceStore {
 
   /** 밀린 쓰기가 끝날 때까지 기다린다(끄기, 시험). */
   flush(): Promise<void> {
-    return this.#writing;
+    return this.#file.flush();
+  }
+
+  #patch(id: string, patch: Partial<Pick<Device, 'push' | 'passkey'>>): boolean {
+    const d = this.#devices.get(id);
+    if (d === undefined) {
+      return false;
+    }
+    this.#devices.set(id, { ...d, ...patch });
+    this.#save();
+    return true;
   }
 
   #load(): void {
-    const file = this.#file!;
-    if (!existsSync(file)) {
-      return;
-    }
-    try {
-      const data = JSON.parse(readFileSync(file, 'utf8')) as Partial<FileShape>;
-      for (const d of Array.isArray(data.devices) ? data.devices : []) {
-        if (validDevice(d)) {
-          // 푸시 토큰 칸은 0.2.0 에서 더했다. 앞 판의 파일에는 없다
-          this.#devices.set(d.id, { ...d, pushToken: isPushToken(d.pushToken) ? d.pushToken : null });
-        }
+    const data = this.#file.read() as Partial<FileShape> | null;
+    for (const d of Array.isArray(data?.devices) ? data.devices : []) {
+      if (validDevice(d)) {
+        const { pushToken: _expo, ...rest } = d;
+        // 0.4.0 전 파일의 Expo 토큰(pushToken)은 버린다. 구독과 패스키는 그 판부터 있다
+        this.#devices.set(d.id, { ...rest, push: subscriptionOf(d.push), passkey: passkeyOf(d.passkey) });
       }
-    } catch (e) {
-      log.warn(`기기 목록 파일을 읽지 못해 빈 목록으로 시작합니다(${file}): ${e instanceof Error ? e.message : String(e)}`);
     }
   }
 
   #save(): void {
-    const file = this.#file;
-    if (file === null) {
-      return;
-    }
-    const text = `${JSON.stringify({ version: 1, devices: this.list() } satisfies FileShape, null, 2)}\n`;
-    this.#writing = this.#writing
-      .then(async () => {
-        await writeFileAtomic(file, text);
-        chmodSync(file, 0o600);
-      })
-      .catch((e: unknown) => log.error(`기기 목록을 쓰지 못했습니다(${file}): ${e instanceof Error ? e.message : String(e)}`));
+    this.#file.write({ version: 1, devices: this.list() } satisfies FileShape);
   }
 }
 
-/** Expo 푸시 토큰 꼴(`ExponentPushToken[…]`, `ExpoPushToken[…]`) */
-export function isPushToken(raw: unknown): raw is string {
-  return typeof raw === 'string' && /^Expo(?:nent)?PushToken\[[A-Za-z0-9_-]{8,200}\]$/.test(raw);
+/** 구독을 받는 브라우저 푸시 서비스. 허브가 아무 주소로나 요청을 보내게 하지 못하도록 여기 적힌 곳만 받는다. */
+const PUSH_HOSTS = [/^([a-z0-9-]+\.)*push\.apple\.com$/, /^fcm\.googleapis\.com$/, /^([a-z0-9-]+\.)*push\.services\.mozilla\.com$/, /^([a-z0-9-]+\.)*notify\.windows\.com$/];
+const B64URL = /^[A-Za-z0-9_-]+={0,2}$/;
+
+/** 받을 수 있는 구독이면 쓰는 칸만 골라 돌려주고, 아니면 null. */
+export function subscriptionOf(raw: unknown): PushSubscription | null {
+  const r = raw as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } } | null | undefined;
+  const { endpoint, keys } = r ?? {};
+  if (typeof endpoint !== 'string' || endpoint.length > 2048 || typeof keys?.p256dh !== 'string' || typeof keys.auth !== 'string') {
+    return null;
+  }
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' || url.port !== '' || url.username !== '' || !PUSH_HOSTS.some((h) => h.test(url.hostname))) {
+    return null;
+  }
+  const size = (text: string): number => (B64URL.test(text) ? Buffer.from(text, 'base64url').length : 0);
+  if (size(keys.p256dh) !== 65 || size(keys.auth) !== 16) {
+    return null;
+  }
+  return { endpoint: url.href, keys: { p256dh: keys.p256dh, auth: keys.auth } };
 }
 
-function validDevice(raw: unknown): raw is Omit<Device, 'pushToken'> & { readonly pushToken?: unknown } {
+function passkeyOf(raw: unknown): Passkey | null {
+  const r = raw as Partial<Passkey> | null | undefined;
+  return typeof r?.id === 'string' &&
+    typeof r.publicKey === 'string' &&
+    typeof r.counter === 'number' &&
+    typeof r.rpId === 'string' &&
+    Array.isArray(r.transports)
+    ? { id: r.id, publicKey: r.publicKey, counter: r.counter, rpId: r.rpId, transports: r.transports.filter((t) => typeof t === 'string') }
+    : null;
+}
+
+function validDevice(raw: unknown): raw is Omit<Device, 'push' | 'passkey'> & { readonly push?: unknown; readonly passkey?: unknown; readonly pushToken?: unknown } {
   if (typeof raw !== 'object' || raw === null) {
     return false;
   }

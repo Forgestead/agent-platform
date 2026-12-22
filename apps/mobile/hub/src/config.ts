@@ -15,6 +15,8 @@ export const ENV_KEYS = {
 } as const;
 
 export const DEFAULT_PORT = 8800;
+/** 밖 리스너의 기본: 이 PC 에만 붙고, `tailscale serve` 가 HTTPS 로 여기에 잇는다 */
+export const DEFAULT_LISTEN: ExternalListen = { host: '127.0.0.1', port: 8801 };
 
 export interface ExternalListen {
   readonly host: string;
@@ -23,12 +25,12 @@ export interface ExternalListen {
 
 export interface HubConfig {
   readonly port: number;
-  /** 밖 리스너. null 이면 열지 않는다. */
+  /** 밖 리스너(웹앱과 기기 API). null 이면 열지 않는다. */
   readonly listen: ExternalListen | null;
   /** 기기 목록을 두는 폴더(절대 경로) */
   readonly dir: string;
   readonly tls: { readonly cert: string; readonly key: string } | null;
-  /** 확인 대기 푸시 알림(기본 켬, `off` 로 끈다) */
+  /** 폰 알림(기본 켬, `off` 로 끈다) */
   readonly push: boolean;
   readonly allowedOrigins: string | undefined;
   readonly allowedHosts: string | undefined;
@@ -61,9 +63,12 @@ export function loadConfig(osEnv: EnvMap, fileEnv: ReadonlyMap<string, string>, 
   };
 }
 
-/** `호스트:포트` 또는 `[IPv6]:포트`. 비면 null. */
+/** `호스트:포트` 또는 `[IPv6]:포트`. 비면 기본값, `off` 면 null. */
 export function parseListen(raw: string | undefined): ExternalListen | null {
   if (raw === undefined) {
+    return DEFAULT_LISTEN;
+  }
+  if (raw.toLowerCase() === 'off') {
     return null;
   }
   const m = /^(?:\[([0-9A-Fa-f:.]+)\]|([^:\s[\]]+)):(\d{1,5})$/.exec(raw);
@@ -113,10 +118,14 @@ export function externalWarning(listen: ExternalListen | null, tls: boolean): st
   if (listen === null || tls) {
     return null;
   }
-  if (isTailscale(listen.host) || ['127.0.0.1', '::1', 'localhost'].includes(listen.host)) {
+  if (isTailscale(listen.host) || isLoopback(listen.host)) {
     return null;
   }
-  return '밖 리스너가 암호화 없이(HTTP) 열려 있습니다. 같은 망의 다른 기기가 응답 내용을 볼 수 있습니다. Tailscale 주소(100.x)에 붙이거나 TLS 인증서를 정하세요.';
+  return '밖 리스너가 암호화 없이(HTTP) 열려 있습니다. 같은 망의 다른 기기가 응답 내용을 볼 수 있습니다. MOBILE_HUB_LISTEN 을 비워 이 PC 에만 붙이고 Tailscale 로 연결하거나, TLS 인증서를 정하세요.';
+}
+
+export function isLoopback(host: string): boolean {
+  return ['127.0.0.1', '::1', 'localhost'].includes(host);
 }
 
 export function isTailscale(host: string): boolean {
@@ -128,7 +137,7 @@ export function isTailscale(host: string): boolean {
   return second >= 64 && second <= 127 && Number(m[2]) <= 255 && Number(m[3]) <= 255;
 }
 
-/** 폰이 붙을 주소 */
+/** 밖 리스너가 붙은 주소 */
 export function externalUrl(listen: ExternalListen | null, tls: boolean): string | null {
   if (listen === null) {
     return null;

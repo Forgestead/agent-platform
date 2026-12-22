@@ -13,6 +13,7 @@
 
 <!-- 돌린 것과 결과. 실패가 있으면 무엇인지, main 에서도 실패하는지 -->
 - [ ] `hub/`: `bun run typecheck`·`bun run test`:
+- [ ] `web/`: `bun run typecheck`·`bun run test`·`bun run build`:
 - [ ] 문서: 바꾼 이름·동작에 맞춰 `CLAUDE.md`·README·설계 문서를 고쳤다(해당 없음이면 그렇게 적는다)
 - 직접 확인한 것:
 

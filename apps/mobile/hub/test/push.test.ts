@@ -1,12 +1,20 @@
 import { afterEach, describe, expect, test } from 'bun:test';
+import { createECDH } from 'node:crypto';
 import type { PlatformId } from '@forgestead/agent-core/api/peers.ts';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DEVICES_FILE, DeviceStore, isPushToken } from '../src/devices/store.ts';
+import { DEVICES_FILE, DeviceStore, subscriptionOf, type PushSubscription } from '../src/devices/store.ts';
 import { PeerFinder } from '../src/peers.ts';
-import { DevWaitingSource, waitingFromOverview } from '../src/push/dev-source.ts';
-import { EXPO_PUSH_URL, ExpoPushSender, type PushMessage, type PushResult, type PushSender } from '../src/push/expo-push.ts';
+import { DevWaitingSource, finishedAsks, waitingFromOverview, waitingWorkspaces } from '../src/push/dev-source.ts';
+import {
+  VAPID_FILE,
+  WebPushSender,
+  loadVapidKeys,
+  type PushMessage,
+  type PushResult,
+  type PushSender,
+} from '../src/push/web-push.ts';
 import {
   PLAN_READY,
   RESEARCH_JOBS_PER_PROJECT,
@@ -14,16 +22,25 @@ import {
   ResearchJobSource,
   VIDEO_JOBS_PATH,
   VideoJobSource,
+  labItems,
   researchItems,
   videoItems,
 } from '../src/push/job-sources.ts';
-import { PushWatcher, pushData, pushText, type WaitingItem, type WaitingSource } from '../src/push/watcher.ts';
+import { PushWatcher, pushPayload, pushText, type WaitingItem, type WaitingSource } from '../src/push/watcher.ts';
 import { FakeProduct } from './support/fake-product.ts';
 import { pageRequest, pairedDevice, testHub } from './support/hub.ts';
 
-const TOKEN = 'ExponentPushToken[abcdefghijklmnop12345]';
+function subscription(name = 'phone'): PushSubscription {
+  const ecdh = createECDH('prime256v1');
+  return {
+    endpoint: `https://web.push.apple.com/${name}`,
+    keys: { p256dh: ecdh.generateKeys().toString('base64url'), auth: Buffer.alloc(16, 7).toString('base64url') },
+  };
+}
+const SUB = subscription();
 
 class RecordingSender implements PushSender {
+  readonly publicKey = 'test-key';
   readonly sent: PushMessage[][] = [];
   gone: string[] = [];
   send(messages: readonly PushMessage[]): Promise<PushResult> {
@@ -44,51 +61,51 @@ class ListSource implements WaitingSource {
 
 const wait = (id: number, state: string): WaitingItem => ({ platform: 'dev', id, state });
 
-describe('푸시 토큰 맡기기', () => {
-  test('승인한 기기는 토큰을 맡기고 지운다. 관리 화면에 켜짐이 보인다', async () => {
+describe('알림 구독 맡기기', () => {
+  test('승인한 기기는 구독을 맡기고 지운다. 관리 화면에 켜짐이 보인다', async () => {
     const hub = testHub();
     const device = await pairedDevice(hub);
-    const put = await hub.device(device.request('PUT', '/device/push', { body: JSON.stringify({ token: TOKEN }) }));
+    const put = await hub.device(device.request('PUT', '/device/push', { body: JSON.stringify(SUB) }));
     expect(put.status).toBe(200);
     expect(await put.json()).toEqual({ enabled: true });
-    expect(hub.store.get(device.id)!.pushToken).toBe(TOKEN);
+    expect(hub.store.get(device.id)!.push).toEqual(SUB);
     const page = (await (await hub.local(pageRequest('GET', '/api/hub'))).json()) as { pushEnabled: boolean; devices: { push: boolean }[] };
     expect(page.pushEnabled).toBe(true);
     expect(page.devices[0]!.push).toBe(true);
 
     const del = await hub.device(device.request('DELETE', '/device/push'));
     expect(await del.json()).toEqual({ enabled: false });
-    expect(hub.store.get(device.id)!.pushToken).toBeNull();
+    expect(hub.store.get(device.id)!.push).toBeNull();
   });
 
-  test('승인 전 기기, 토큰이 아닌 글, 서명 없는 요청은 받지 않는다', async () => {
+  test('승인 전 기기, 모르는 주소의 구독, 서명 없는 요청은 받지 않는다', async () => {
     const hub = testHub();
     const pending = await pairedDevice(hub, false);
-    expect((await hub.device(pending.request('PUT', '/device/push', { body: JSON.stringify({ token: TOKEN }) }))).status).toBe(401);
+    expect((await hub.device(pending.request('PUT', '/device/push', { body: JSON.stringify(SUB) }))).status).toBe(401);
     const device = await pairedDevice(hub);
-    for (const token of ['x', 'ExponentPushToken[a b]', 'https://evil.test', 42]) {
-      const res = await hub.device(device.request('PUT', '/device/push', { body: JSON.stringify({ token }) }));
+    for (const bad of ['x', { ...SUB, endpoint: 'https://evil.test/x' }, { ...SUB, endpoint: 'http://web.push.apple.com/x' }, { endpoint: SUB.endpoint }]) {
+      const res = await hub.device(device.request('PUT', '/device/push', { body: JSON.stringify(bad) }));
       expect(res.status).toBe(400);
     }
-    const unsigned = new Request('http://hub.test/device/push', { method: 'PUT', body: JSON.stringify({ token: TOKEN }) });
+    const unsigned = new Request('http://hub.test/device/push', { method: 'PUT', body: JSON.stringify(SUB) });
     expect((await hub.device(unsigned)).status).toBe(401);
-    expect(hub.store.get(device.id)!.pushToken).toBeNull();
+    expect(hub.store.get(device.id)!.push).toBeNull();
   });
 
   test('허브에서 푸시를 껐으면 409', async () => {
     const hub = testHub({ pushEnabled: false });
     const device = await pairedDevice(hub);
-    const res = await hub.device(device.request('PUT', '/device/push', { body: JSON.stringify({ token: TOKEN }) }));
+    const res = await hub.device(device.request('PUT', '/device/push', { body: JSON.stringify(SUB) }));
     expect(res.status).toBe(409);
     expect(hub.push).toBeNull();
   });
 
-  test('토큰 꼴', () => {
-    expect(isPushToken(TOKEN)).toBe(true);
-    expect(isPushToken('ExpoPushToken[abcdefgh-_12]')).toBe(true);
-    expect(isPushToken('ExponentPushToken[]')).toBe(false);
-    expect(isPushToken('ExponentPushToken[abc]x')).toBe(false);
-    expect(isPushToken(null)).toBe(false);
+  test('구독은 아는 푸시 서비스의 것만, 쓰는 칸만 남긴다', () => {
+    expect(subscriptionOf({ ...SUB, extra: 1 })).toEqual(SUB);
+    expect(subscriptionOf({ ...SUB, endpoint: 'https://fcm.googleapis.com/fcm/send/x' })).not.toBeNull();
+    expect(subscriptionOf({ ...SUB, endpoint: 'https://push.apple.com.evil.test/x' })).toBeNull();
+    expect(subscriptionOf({ ...SUB, endpoint: 'https://web.push.apple.com:8443/x' })).toBeNull();
+    expect(subscriptionOf(null)).toBeNull();
   });
 });
 
@@ -96,7 +113,7 @@ describe('기기 목록 파일의 푸시 칸', () => {
   let dir = '';
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-  test('앞 판(푸시 칸 없음)의 파일을 읽으면 토큰 없음으로 둔다', () => {
+  test('앞 판의 파일을 읽으면 Expo 토큰을 버리고 구독 없음으로 둔다', () => {
     dir = mkdtempSync(join(tmpdir(), 'hub-push-'));
     const old = {
       id: 'd1',
@@ -109,10 +126,11 @@ describe('기기 목록 파일의 푸시 칸', () => {
       approvedAt: 2,
       lastSeenAt: null,
     };
-    writeFileSync(join(dir, DEVICES_FILE), JSON.stringify({ version: 1, devices: [old, { ...old, id: 'd2', publicKey: 'B'.repeat(43), pushToken: TOKEN }] }));
+    writeFileSync(join(dir, DEVICES_FILE), JSON.stringify({ version: 1, devices: [old, { ...old, id: 'd2', publicKey: 'B'.repeat(43), pushToken: 'ExponentPushToken[abcdefghijklmnop]' }] }));
     const store = new DeviceStore(dir);
-    expect(store.get('d1')!.pushToken).toBeNull();
-    expect(store.get('d2')!.pushToken).toBe(TOKEN);
+    expect(store.get('d1')!.push).toBeNull();
+    expect(store.get('d2')!.push).toBeNull();
+    expect(JSON.stringify(store.list())).not.toContain('ExponentPushToken');
   });
 });
 
@@ -122,7 +140,7 @@ describe('확인 대기 알림', () => {
     const sender = new RecordingSender();
     const hub = testHub({ waitingSources: [source], pushSender: sender });
     const device = await pairedDevice(hub);
-    hub.store.setPushToken(device.id, TOKEN);
+    hub.store.setPush(device.id, SUB);
     return { hub, source, sender, deviceId: device.id };
   }
 
@@ -136,7 +154,7 @@ describe('확인 대기 알림', () => {
     source.items = [wait(1, 'DESIGN_WAIT'), wait(2, 'MERGE_WAIT')];
     expect(await watcher.tick()).toBe(1);
     expect(sender.sent[0]).toEqual([
-      { to: TOKEN, title: 'Dev Agent 확인 대기', body: '확인할 일이 생겼습니다(병합 1건).', data: { screen: 'confirm' } },
+      { to: SUB, payload: { title: 'Dev Agent', body: '확인할 일이 생겼습니다(병합 1건).', url: '/#/', tag: 'dev-confirm' } },
     ]);
 
     // 그대로면 다시 알리지 않는다
@@ -144,7 +162,7 @@ describe('확인 대기 알림', () => {
     // 설계 -> 변경
     source.items = [wait(1, 'REVIEW_WAIT'), wait(2, 'MERGE_WAIT')];
     expect(await watcher.tick()).toBe(1);
-    expect(sender.sent[1]![0]!.body).toBe('확인할 일이 생겼습니다(변경 1건).');
+    expect(sender.sent[1]![0]!.payload.body).toBe('확인할 일이 생겼습니다(변경 1건).');
   });
 
   test('제품이 꺼져 읽지 못하면(null) 기억한 대기를 지키고, 다시 뜨면 이어서 비교한다', async () => {
@@ -166,13 +184,13 @@ describe('확인 대기 알림', () => {
     expect(source.calls).toBe(0);
   });
 
-  test('Expo 가 없는 기기라고 답한 토큰은 지운다', async () => {
+  test('푸시 서비스가 없다고 답한 구독은 지운다', async () => {
     const { hub, source, sender, deviceId } = await setup();
     await hub.push!.tick();
-    sender.gone = [TOKEN];
+    sender.gone = [SUB.endpoint];
     source.items = [wait(5, 'REVIEW_WAIT')];
     expect(await hub.push!.tick()).toBe(0);
-    expect(hub.store.get(deviceId)!.pushToken).toBeNull();
+    expect(hub.store.get(deviceId)!.push).toBeNull();
   });
 
   test('알림 글은 단계별 건수만 적는다', () => {
@@ -182,25 +200,38 @@ describe('확인 대기 알림', () => {
   });
 });
 
-describe('Expo 푸시 보내기', () => {
-  test('묶어 보내고, 표의 ok 와 DeviceNotRegistered 를 센다', async () => {
-    const calls: { url: string; body: unknown }[] = [];
-    const sender = new ExpoPushSender((url, init) => {
-      calls.push({ url, body: JSON.parse(String(init.body)) });
-      return Promise.resolve(
-        Response.json({ data: [{ status: 'ok', id: 'a' }, { status: 'error', details: { error: 'DeviceNotRegistered' } }, { status: 'error' }] }),
-      );
+describe('웹 푸시 보내기', () => {
+  test('암호화해 보내고, 410 은 없는 구독으로, 다른 실패는 건너뛴다', async () => {
+    const calls: { url: string; init: RequestInit }[] = [];
+    const answers = [201, 410, 500];
+    const sender = new WebPushSender(loadVapidKeys(null), (url, init) => {
+      calls.push({ url, init });
+      return Promise.resolve(new Response(null, { status: answers[calls.length - 1]! }));
     });
-    const msg = (to: string): PushMessage => ({ to, title: 't', body: 'b', data: { screen: 'confirm' } });
-    const result = await sender.send([msg('A'), msg('B'), msg('C')]);
-    expect(result).toEqual({ sent: 1, gone: ['B'] });
-    expect(calls[0]!.url).toBe(EXPO_PUSH_URL);
-    expect((calls[0]!.body as { channelId: string }[])[0]!.channelId).toBe('confirm');
+    const payload = { title: '비밀 제목', body: 'b', url: '/#/', tag: 't' };
+    const subs = [subscription('a'), subscription('b'), subscription('c')];
+    expect(await sender.send(subs.map((to) => ({ to, payload })))).toEqual({ sent: 1, gone: [subs[1]!.endpoint] });
+    expect(calls[0]!.url).toBe(subs[0]!.endpoint);
+    const headers = calls[0]!.init.headers as Record<string, string>;
+    expect(headers['Content-Encoding']).toBe('aes128gcm');
+    expect(headers.Authorization).toStartWith('vapid t=');
+    expect(new TextDecoder().decode(calls[0]!.init.body as Uint8Array)).not.toContain('비밀');
   });
 
-  test('Expo 가 오류로 답하면 던진다(감시가 받아 로그만 남긴다)', async () => {
-    const sender = new ExpoPushSender(() => Promise.resolve(new Response('x', { status: 503 })));
-    await expect(sender.send([{ to: 'A', title: 't', body: 'b', data: {} }])).rejects.toThrow('503');
+  test('VAPID 열쇠는 한 번 만들어 0600 으로 두고 다시 쓴다', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'hub-vapid-'));
+    try {
+      const first = loadVapidKeys(dir);
+      for (let i = 0; i < 100 && !existsSync(join(dir, VAPID_FILE)); i++) {
+        await Bun.sleep(10);
+      }
+      expect(loadVapidKeys(dir)).toEqual(first);
+      if (process.platform !== 'win32') {
+        expect(statSync(join(dir, VAPID_FILE)).mode & 0o777).toBe(0o600);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
@@ -229,9 +260,32 @@ describe('dev 확인 대기 읽기', () => {
     product.overview = { sessions: [{ id: 7, state: 'REVIEW_WAIT', waiting: true }] };
     const source = new DevWaitingSource(new PeerFinder({ runDir: product.runDir, enabled: true }));
     expect(await source.waiting()).toEqual([wait(7, 'REVIEW_WAIT')]);
-    expect(product.seen.at(-1)!.path).toBe('/api/agent/overview?limit=50');
+    expect(product.seen.map((s) => s.path)).toEqual(['/api/agent/overview?limit=50', '/api/research?limit=20', '/api/workspaces']);
     const off = new DevWaitingSource(new PeerFinder({ runDir: '/nonexistent', enabled: true }));
     expect(await off.waiting()).toBeNull();
+  });
+});
+
+describe('새로 알리는 것', () => {
+  test('dev: 끝난 질의(후속도 새로)와 작업 공간의 실행 확인', () => {
+    expect(
+      finishedAsks({
+        threads: [
+          { id: 3, state: 'DONE', followups: 2 },
+          { id: 4, state: 'RUNNING', followups: 0 },
+          { id: 5, state: 'FAILED', followups: 0 },
+        ],
+      }),
+    ).toEqual([wait(3002, 'ASK_DONE'), wait(5000, 'ASK_FAILED')]);
+    expect(waitingWorkspaces({ workspaces: [{ id: 1, waiting: 0 }, { id: 2, waiting: 1 }] })).toEqual([wait(2, 'WORKSPACE_WAIT')]);
+  });
+
+  test('research: 연구실 작업의 끝과 승인 요청', () => {
+    expect(labItems([{ id: 1, state: 'MERGED' }, { id: 2, state: 'CANCELLED' }, { id: 3, state: 'ESCALATED' }], [{ id: 1, state: 'PENDING' }])).toEqual([
+      { platform: 'research', id: 1, state: 'LAB_DONE' },
+      { platform: 'research', id: 3, state: 'LAB_ESCALATED' },
+      { platform: 'research', id: 1, state: 'LAB_APPROVAL' },
+    ]);
   });
 });
 
@@ -250,6 +304,7 @@ describe('research, video 작업 알림', () => {
         { id: 3, kind: 'ANALYZE', status: 'DONE' },
         { id: 4, kind: 'EXP_RUN', status: 'RUNNING' },
         { id: 5, kind: 'CHAT_RUN', status: 'DONE' },
+        { id: 8, kind: 'H_WORK', status: 'DONE' },
         { id: 6, kind: 'SEARCH', status: 'ABORTED' },
         { id: '7', kind: 'SEARCH', status: 'DONE' },
       ]),
@@ -281,8 +336,8 @@ describe('research, video 작업 알림', () => {
       body: '확인할 일이 생겼습니다(실험 계획 승인 1건). 작업이 끝났습니다(완료 2건, 실패 1건).',
     });
     expect(pushText('video', [{ platform: 'video', id: 1, state: 'DONE' }]).body).toBe('작업이 끝났습니다(완료 1건).');
-    expect(pushData('dev')).toEqual({ screen: 'confirm' });
-    expect(pushData('video')).toEqual({ screen: 'activity', platform: 'video' });
+    expect(pushPayload('dev', [wait(1, 'MERGE_WAIT')])).toMatchObject({ url: '/#/', tag: 'dev-confirm' });
+    expect(pushPayload('video', [{ platform: 'video', id: 1, state: 'DONE' }])).toMatchObject({ url: '/#/video', tag: 'video-done' });
   });
 
   test('제품마다 따로 기억한다: 한 제품이 처음 뜨면 그 제품만 기준으로 삼는다', async () => {
@@ -291,18 +346,18 @@ describe('research, video 작업 알림', () => {
     const sender = new RecordingSender();
     const hub = testHub({ waitingSources: [dev, video], pushSender: sender });
     const device = await pairedDevice(hub);
-    hub.store.setPushToken(device.id, TOKEN);
+    hub.store.setPush(device.id, SUB);
     video.items = null;
     await hub.push!.tick();
     dev.items = [wait(1, 'DESIGN_WAIT')];
     // video 가 뜨며 처음 본 목록은 알리지 않는다
     video.items = [{ platform: 'video', id: 9, state: 'DONE' }];
     expect(await hub.push!.tick()).toBe(1);
-    expect(sender.sent[0]!.map((m) => m.title)).toEqual(['Dev Agent 확인 대기']);
+    expect(sender.sent[0]!.map((m) => m.payload.title)).toEqual(['Dev Agent']);
     video.items = [{ platform: 'video', id: 10, state: REVIEW_READY }, { platform: 'video', id: 9, state: 'DONE' }];
     expect(await hub.push!.tick()).toBe(1);
     expect(sender.sent[1]).toEqual([
-      { to: TOKEN, title: 'Video Agent', body: '확인할 일이 생겼습니다(판 승인 1건).', data: { screen: 'activity', platform: 'video' } },
+      { to: SUB, payload: { title: 'Video Agent', body: '확인할 일이 생겼습니다(판 승인 1건).', url: '/#/', tag: 'video-confirm' } },
     ]);
   });
 

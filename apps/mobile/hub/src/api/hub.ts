@@ -1,19 +1,17 @@
 /**
- * 허브 API 의 응답 모양. 관리 화면과 앞으로의 모바일 앱이 함께 쓴다. 이 파일은 아무것도 가져오지 않는다.
+ * 허브 API 의 요청과 응답 모양. 관리 화면과 폰 웹앱(`web/`)이 함께 쓴다. 이 파일은 아무것도 가져오지 않는다.
  */
 
-/** QR 에 담는 값 */
-export interface PairingQr {
-  readonly v: 1;
-  /** 폰이 붙을 허브 주소(밖 리스너). 밖 리스너가 꺼져 있으면 null */
-  readonly hub: string | null;
-  readonly code: string;
-}
+export type HubPlatformId = 'dev' | 'research' | 'video';
+export type DeviceOs = 'ios' | 'android' | 'other';
 
 /** `POST /api/pairings` */
 export interface PairingStarted {
-  readonly qr: PairingQr;
-  /** QR 그림(SVG). 밖 리스너가 꺼져 있으면 null */
+  /** 폰에 치는 코드(8자) */
+  readonly code: string;
+  /** 폰이 여는 주소(코드가 `#pair=` 로 붙어 있다). 웹앱 주소를 정하지 않았으면 null */
+  readonly url: string | null;
+  /** 그 주소의 QR 그림(SVG) */
   readonly svg: string | null;
   readonly expiresAt: number;
 }
@@ -22,33 +20,54 @@ export interface PairingStarted {
 export interface DeviceView {
   readonly id: string;
   readonly name: string;
-  readonly os: 'ios' | 'android' | 'other';
+  readonly os: DeviceOs;
   readonly status: 'pending' | 'active';
   readonly verifyCode: string;
   readonly createdAt: number;
   readonly approvedAt: number | null;
   readonly lastSeenAt: number | null;
-  /** 폰에서 푸시 알림을 켰다 */
+  /** 폰에서 알림을 켰다 */
   readonly push: boolean;
+  /** 폰에서 본인 확인(패스키)을 등록했다 */
+  readonly passkey: boolean;
 }
 
-/** `GET /api/hub` */
+/** `GET /api/hub`(관리 화면) */
 export interface HubStatus {
   readonly version: string;
-  /** 밖 리스너 주소(`http://…` 또는 `https://…`). 꺼져 있으면 null */
-  readonly externalUrl: string | null;
-  /** 밖 리스너에 대한 경고(평문 HTTP 를 사설망에 열었음 등). 없으면 null */
-  readonly externalWarning: string | null;
-  /** 허브 설정에서 푸시 알림을 켰다(`MOBILE_HUB_PUSH`) */
+  /** 폰이 여는 웹앱 주소. 정하지 않았으면 null */
+  readonly publicUrl: string | null;
+  /** 밖 리스너가 붙은 주소(`http://127.0.0.1:8801`). 꺼져 있으면 null */
+  readonly listenUrl: string | null;
+  /** 밖 리스너에 대한 경고(암호화 없이 사설망에 열었음 등). 없으면 null */
+  readonly listenWarning: string | null;
+  readonly confirmRequired: boolean;
+  /** 허브 설정에서 알림을 켰다(`MOBILE_HUB_PUSH`) */
   readonly pushEnabled: boolean;
+  /** 웹앱 빌드가 있다(없으면 폰에서 열리지 않는다) */
+  readonly appBuilt: boolean;
+  /** 폰에 보이는 플랫폼(이 PC 에서 한 번이라도 뜬 것) */
+  readonly platforms: readonly DevicePlatform[];
   readonly devices: readonly DeviceView[];
 }
+
+/** `PATCH /api/settings`(관리 화면). 준 칸만 바꾼다 */
+export interface SettingsPatch {
+  readonly publicUrl?: string | null;
+  readonly confirmRequired?: boolean;
+}
+
+/** `POST /api/tailscale`(관리 화면의 「Tailscale 로 연결」) */
+export type TailscaleResult =
+  | { readonly ok: true; readonly publicUrl: string; readonly result: string }
+  /** `link` 가 있으면 사람이 그 주소를 열어 허락한 뒤 다시 누른다 */
+  | { readonly ok: false; readonly result: string; readonly link?: string };
 
 /** `POST /device/pair` 요청 */
 export interface PairRequest {
   readonly code: string;
   readonly name: string;
-  readonly os: 'ios' | 'android' | 'other';
+  readonly os: DeviceOs;
   /** Ed25519 공개 키 32바이트의 base64url */
   readonly publicKey: string;
 }
@@ -62,13 +81,18 @@ export interface PairResponse {
 /** `GET /device/pair/status` */
 export interface PairStatus {
   readonly status: 'pending' | 'active';
-  /** 이 기기의 푸시 토큰을 허브가 갖고 있다(알림이 켜져 있다) */
+  readonly name: string;
   readonly push: boolean;
+  readonly passkey: boolean;
+  /** 상태를 바꾸는 요청에 본인 확인이 필요하다 */
+  readonly confirmRequired: boolean;
+  /** 웹 푸시 구독에 쓰는 공개 키. 허브에서 알림을 껐으면 null */
+  readonly pushKey: string | null;
 }
 
 /** `GET /device/platforms` 의 한 줄 */
 export interface DevicePlatform {
-  readonly id: 'dev' | 'research' | 'video';
+  readonly id: HubPlatformId;
   readonly name: string;
   readonly label: string;
   readonly running: boolean;
@@ -76,13 +100,14 @@ export interface DevicePlatform {
 }
 
 export interface DevicePlatforms {
+  /** 이 PC 에서 한 번이라도 뜬 플랫폼만. 지금 꺼져 있으면 `running` 이 false */
   readonly platforms: readonly DevicePlatform[];
 }
 
-/** `PUT /device/push` 요청 */
+/** `PUT /device/push` 요청(브라우저 `PushSubscription.toJSON()` 에서 쓰는 칸) */
 export interface PushRegister {
-  /** Expo 푸시 토큰(`ExponentPushToken[…]`) */
-  readonly token: string;
+  readonly endpoint: string;
+  readonly keys: { readonly p256dh: string; readonly auth: string };
 }
 
 /** `PUT`, `DELETE /device/push` 응답 */
@@ -90,7 +115,12 @@ export interface PushState {
   readonly enabled: boolean;
 }
 
-/** 푸시 알림의 `data`. 앱이 알림을 눌렀을 때 읽는다. dev 는 확인 대기, research, video 는 작업 화면 */
-export type PushData =
-  | { readonly screen: 'confirm' }
-  | { readonly screen: 'activity'; readonly platform: 'research' | 'video' };
+/** 푸시 알림의 내용. 웹앱의 서비스 워커(`web/public/sw.js`)가 읽는다 */
+export interface PushPayload {
+  readonly title: string;
+  readonly body: string;
+  /** 알림을 눌렀을 때 열 웹앱 안의 주소(`/#/…`) */
+  readonly url: string;
+  /** 같은 이름의 앞 알림을 갈아 끼운다 */
+  readonly tag: string;
+}

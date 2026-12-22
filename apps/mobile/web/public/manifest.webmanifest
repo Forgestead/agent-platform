@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "Forgestead",
+  "short_name": "Forgestead",
+  "description": "PC 의 개발, 연구, 영상 플랫폼을 폰에서 본다",
+  "lang": "ko",
+  "start_url": "/#/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#101218",
+  "theme_color": "#6d5dfc",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
