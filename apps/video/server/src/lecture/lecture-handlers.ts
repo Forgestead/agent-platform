@@ -10,7 +10,7 @@ import type { AppConfig } from '../config/config.ts';
 import { lectureRequest } from '../jobs/requests.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import type { RenderOptions, RenderResult } from '../render/render-episode.ts';
-import { silentSpeech } from '../render/speech.ts';
+import { speechFor } from '../render/speech.ts';
 import { BROWSER_MISSING, FFMPEG_MISSING, findBrowser, findFfmpeg } from '../render/tools-locate.ts';
 import { createLectureServer, type LectureToolName } from '../tools/lecture-tools.ts';
 import { episodeDir, type EpisodeJobInput, type EpisodeService } from './episode-service.ts';
@@ -124,8 +124,7 @@ async function renderJob(deps: LectureHandlerDeps, job: Job, ctx: JobContext): P
   const result = await deps.renderEpisode({
     visual: row.visual,
     cover: { title: row.visual.title, series: project.name, part: `${row.number}편` },
-    // 음성 엔진은 3단계에서 설정으로 고른다. 지금은 읽는 시간만큼의 정적
-    speech: silentSpeech(project.speechRate ?? CHARS_PER_SECOND),
+    speech: speechFor(deps.config.tts, project.speechRate ?? CHARS_PER_SECOND),
     outDir: join(deps.projects.dirOf(row.projectId), episodeDir(row.number)),
     browserPath,
     ffmpegPath,

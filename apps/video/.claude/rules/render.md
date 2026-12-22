@@ -44,3 +44,10 @@ description: >-
   돌고 있는 작업으로 치지 않는다(`topicsJobId`, 빠뜨리면 편 작업이 409 로 막혔다).
 - 시험의 렌더는 `harness({ renderEpisode })` 로 가짜를 넘기고, 바깥 프로그램 찾기는 `VIDEO_AGENT_BROWSER`,
   `VIDEO_AGENT_FFMPEG` 에 있는 파일(`process.execPath`)을 준다.
+
+## 음성
+
+- 엔진 고르기는 `speech.ts` 의 `speechFor` 한 곳이다(키가 있으면 Google, 없으면 정적). 처리기에서 따로 고르지 않는다.
+- Google 키(`VIDEO_AGENT_GOOGLE_TTS_KEY`)는 비밀 키로 등록되어 자식 환경에 가지 않는다. 오류 글과 로그에 키를 찍지 않는다.
+- 음성 캐시 키는 `voiceKey`(엔진, 목소리, 속도)와 글이다. 목소리나 속도를 바꾸면 새로 읽는다.
+- 시험은 `googleSpeech({ fetch })` 로 가짜 응답을 준다. 실제 API 를 부르지 않는다.
