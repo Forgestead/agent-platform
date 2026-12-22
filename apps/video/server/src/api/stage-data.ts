@@ -58,7 +58,8 @@ export const QUESTION_STATUSES = ['OPEN', 'ANSWERED'] as const;
 export type QuestionStatus = (typeof QUESTION_STATUSES)[number];
 
 /** 작업 종류(core 작업 줄의 `job.kind`). */
-export const JOB_KINDS = ['MATERIAL', 'PLAN', 'SCRIPT', 'SCENES', 'REVISE'] as const;
+/** 작업 종류. 뒤 셋은 강의 영상(`lecture.ts`): 주제 나누기, 편의 대본과 화면 설계, 영상 만들기(서버만, Claude 없음). */
+export const JOB_KINDS = ['MATERIAL', 'PLAN', 'SCRIPT', 'SCENES', 'REVISE', 'TOPICS', 'EPISODE', 'RENDER'] as const;
 export type JobKind = (typeof JOB_KINDS)[number];
 
 export const JOB_KIND_LABELS: Readonly<Record<JobKind, string>> = {
@@ -67,6 +68,9 @@ export const JOB_KIND_LABELS: Readonly<Record<JobKind, string>> = {
   SCRIPT: '대본',
   SCENES: '장면',
   REVISE: '다시 하기',
+  TOPICS: '주제 나누기',
+  EPISODE: '편 대본, 화면',
+  RENDER: '영상 만들기',
 };
 
 /** 자료의 한 자리: 자료 id 와 쪽/슬라이드 번호(이미지나 자료 전체면 null). */

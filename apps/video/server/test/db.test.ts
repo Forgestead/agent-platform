@@ -28,7 +28,7 @@ describe('DB', () => {
       // SQLite 내부 표와 마이그레이션 기록 표(core)는 뺀다
       .filter((name) => !name.startsWith('sqlite_') && name !== 'schema_migration')
       .sort();
-    expect(tables).toEqual(['asset', 'job', 'job_event', 'job_queue_pause', 'project', 'question', 'setting', 'stage_output']);
+    expect(tables).toEqual(['asset', 'episode', 'job', 'job_event', 'job_queue_pause', 'project', 'question', 'setting', 'stage_output']);
     expect(columns(db, 'job_event')).toContain('tool_use_id');
     expect(columns(db, 'stage_output')).toEqual([
       'id',
@@ -46,7 +46,18 @@ describe('DB', () => {
 
   test('0.3.0: 프로젝트의 분류와 목표 길이, 자료의 코멘트 칸(모두 비울 수 있다)', () => {
     const db = openVideoMemoryDatabase();
-    expect(columns(db, 'project')).toEqual(['id', 'name', 'folder', 'stage', 'created_at', 'category', 'target_sec', 'speech_rate']);
+    expect(columns(db, 'project')).toEqual([
+      'id',
+      'name',
+      'folder',
+      'stage',
+      'created_at',
+      'category',
+      'target_sec',
+      'speech_rate',
+      'approve_topics',
+      'approve_scripts',
+    ]);
     expect(columns(db, 'asset')).toContain('comment');
     const p = db.db.insert(schema.project).values({ name: '옛 프로젝트', folder: 'projects/1' }).returning().get();
     // 0.8.0 의 말하기 속도도 비울 수 있다(비우면 초당 7자)
@@ -135,6 +146,7 @@ describe('DB', () => {
       const expected = shapeOf(fresh);
       expect(Object.keys(expected)).toEqual([
         'asset',
+        'episode',
         'job',
         'job_event',
         'job_queue_pause',

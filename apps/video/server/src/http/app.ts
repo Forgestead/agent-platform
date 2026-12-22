@@ -7,6 +7,7 @@ import { parseScreen } from '../api/screens.ts';
 import type { Services } from '../boot/services.ts';
 import { videoSelf } from '../config/peers.ts';
 import { jobRoutes } from './job-routes.ts';
+import { lectureRoutes } from './lecture-routes.ts';
 import { projectRoutes } from './project-routes.ts';
 import { errorBody, errorResponse } from './respond.ts';
 import { stageRoutes } from './stage-routes.ts';
@@ -44,7 +45,7 @@ export function createHandler(s: Services): Handler {
 
 function createApp(s: Services): Hono {
   const app = new Hono();
-  for (const register of [jobRoutes(s), projectRoutes(s), stageRoutes(s)]) {
+  for (const register of [jobRoutes(s), projectRoutes(s), stageRoutes(s), lectureRoutes(s)]) {
     register(app);
   }
   // 위 막대 「플랫폼 전환」 메뉴: GET /api/platforms, 다른 제품의 확인 호출 GET /api/platforms/self(찾기를 끄면 없음).

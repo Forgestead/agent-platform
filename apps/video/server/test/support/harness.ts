@@ -9,6 +9,7 @@ import { type FakeReply, type FakeRunner, fakeRunner, type FakeTools } from '@fo
 import { createServices, type Services } from '../../src/boot/services.ts';
 import { loadConfig } from '../../src/config/config.ts';
 import { openVideoMemoryDatabase, type VideoDatabase } from '../../src/db/open.ts';
+import type { RenderEpisode } from '../../src/lecture/lecture-handlers.ts';
 
 export type Respond = (request: ClaudeRunRequest, tools: FakeTools) => FakeReply | void | Promise<FakeReply | void>;
 
@@ -27,6 +28,8 @@ export interface HarnessOptions {
   readonly env?: Record<string, string>;
   /** 떠 있는 플랫폼 찾기. 주지 않으면 끈다. 켜는 시험은 0700 임시 알림 폴더를 준다. */
   readonly peers?: PeerOptions;
+  /** 강의 영상 렌더링. 주지 않으면 렌더 작업이 브라우저를 띄우지 않고 실패한다(시험은 가짜를 넘긴다). */
+  readonly renderEpisode?: RenderEpisode;
 }
 
 /** 메모리 DB + 임시 홈 + core 가짜 실행기로 조립한 서비스. */
@@ -39,7 +42,9 @@ export function harness(options: HarnessOptions = {}): Harness {
     peers: options.peers ?? { runDir: join(home, 'run'), enabled: false },
   };
   const runner = fakeRunner(options.respond);
-  const services = createServices({ config, database, runClaude: runner.run });
+  const renderEpisode: RenderEpisode =
+    options.renderEpisode ?? (() => Promise.reject(new Error('시험에는 렌더러가 없습니다(harness 의 renderEpisode).')));
+  const services = createServices({ config, database, runClaude: runner.run, renderEpisode });
   if (options.start === true) {
     services.start();
   }
