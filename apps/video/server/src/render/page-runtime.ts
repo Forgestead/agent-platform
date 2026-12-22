@@ -3,7 +3,8 @@
  * 가져오지 않고, 쪽에 실린 `window.__CUES`(장면 id -> 참조 -> 시각)만 읽는다.
  *
  * `window.__seek(t)` 는 시각 t(초)의 모습을 그린다. 같은 t 면 언제나 같은 모습이다(시계, 난수를 쓰지 않는다).
- * `window.__fit()` 은 글꼴이 실린 뒤 한 번 불러, 자리에 넘치는 글을 줄이고 그래도 넘치는 요소 id 를 돌려준다.
+ * `window.__fit(장면 id)` 는 글꼴이 실린 뒤 한 번 불러, 모든 장면의 자리에 넘치는 글을 줄이고 그 장면에서 그래도 넘치는
+ * 요소 id 를 돌려준다. 숨긴 장면은 크기가 0 이라 재는 동안만 보인다.
  *
  * 서버 타입 검사에는 DOM 타입이 없어서(Bun 타입과 부딪친다) 쓰는 만큼만 아래에 좁게 적는다.
  */
@@ -43,7 +44,7 @@ interface Node {
 interface Page {
   __CUES: Record<string, Record<string, CueData>>;
   __seek: (t: number) => void;
-  __fit: () => string[];
+  __fit: (sceneId: string | null) => string[];
   document: { querySelectorAll(selector: string): ArrayLike<Node> };
   getComputedStyle(node: Node): { fontSize: string };
 }
@@ -128,8 +129,9 @@ export function stageRuntime(): void {
     }
   };
 
-  w.__fit = () => {
+  w.__fit = (sceneId) => {
     const over: string[] = [];
+    nodes.forEach((n) => (n.section.style.display = 'block'));
     for (const box of Array.from(w.document.querySelectorAll('.fit'))) {
       const host = box.closest('.el');
       if (host === null) {
@@ -142,10 +144,11 @@ export function stageRuntime(): void {
         size *= 0.94;
         box.style.fontSize = `${size}px`;
       }
-      if (!fits()) {
+      if (!fits() && host.closest('section.scene')?.dataset['scene'] === sceneId) {
         over.push(host.dataset['id'] ?? '?');
       }
     }
+    nodes.forEach((n) => (n.section.style.display = 'none'));
     return over;
   };
 }

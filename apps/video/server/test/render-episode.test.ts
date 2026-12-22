@@ -4,8 +4,12 @@ import { join } from 'node:path';
 
 import { afterAll, describe, expect, test } from 'bun:test';
 
+import { StageBrowser } from '../src/render/frames.ts';
+import { buildPage } from '../src/render/page.ts';
 import { renderEpisode, VisualProblemError } from '../src/render/render-episode.ts';
 import { silentSpeech } from '../src/render/speech.ts';
+import { CELL_PX, ITEM_FONT_CELLS } from '../src/render/theme.ts';
+import { buildTimeline } from '../src/render/timeline.ts';
 import { findBrowser, findFfmpeg } from '../src/render/tools-locate.ts';
 import { parseEpisodeVisual } from '../src/render/visual-schema.ts';
 
@@ -46,7 +50,7 @@ describe('영상 한 편 만들기', () => {
     async () => {
       const outDir = mkdtempSync(join(tmpdir(), 'va-render-'));
       dirs.push(outDir);
-      const result = await renderEpisode({
+      const options = {
         visual,
         cover: { title: visual.title, series: '시험 과목', part: null },
         speech: silentSpeech(7),
@@ -54,7 +58,8 @@ describe('영상 한 편 만들기', () => {
         browserPath: browserPath!,
         ffmpegPath: ffmpegPath!,
         signal: new AbortController().signal,
-      });
+      };
+      const result = await renderEpisode(options);
       // 제목 3 + 앞 여유 0.6 + 음성 1 + 끝 여유 0.9
       expect(result.seconds).toBeCloseTo(5.5);
       expect(result.overflow).toEqual([]);
@@ -66,9 +71,58 @@ describe('영상 한 편 만들기', () => {
       const info = probe.stderr.toString();
       expect(info).toContain('1920x1080');
       expect(info).toMatch(/Duration: 00:00:05\.[4-6]/);
+      expect(result.segments).toEqual({ made: 2, total: 2 });
+
+      // 뒤에 장면을 더하면 앞의 조각은 다시 쓴다.
+      const added = {
+        ...visual.scenes[0]!,
+        id: 'two',
+        elements: [
+          {
+            id: 'long',
+            kind: 'box' as const,
+            at: [2, 2] as const,
+            size: [2, 1] as const,
+            label: '상자',
+          },
+        ],
+        beats: [{ ...visual.scenes[0]!.beats[0]!, show: ['long'], focus: [] }],
+      };
+      const longer = await renderEpisode({
+        ...options,
+        visual: parseEpisodeVisual({ ...visual, scenes: [...visual.scenes, added] }),
+      });
+      expect(longer.segments).toEqual({ made: 1, total: 3 });
+      const again = await renderEpisode({ ...options, visual });
+      expect([again.segments, again.captured]).toEqual([{ made: 0, total: 2 }, 0]);
+      expect(Bun.spawnSync([ffmpegPath!, '-hide_banner', '-i', again.videoPath], { stderr: 'pipe' }).stderr.toString()).toMatch(
+        /Duration: 00:00:05\.[4-6]/,
+      );
     },
     60_000,
   );
+
+  test.skipIf(!ready)('넘치는 글자는 줄이고, 그래도 넘치면 그 장면의 요소만 알린다', async () => {
+    const box = (id: string, label: string) => ({
+      id,
+      heading: null,
+      elements: [{ id: `${id}-box`, kind: 'box', at: [2, 2], size: [2, 1], label }],
+      beats: [{ say: '말', show: [] }],
+    });
+    const long = '아주 긴 이름의 상자가 여기에 들어가서 넘치는지 봅니다 정말로 깁니다';
+    const spec = parseEpisodeVisual({ title: 't', scenes: [box('one', long), box('two', '조금 긴 상자의 이름')] });
+    const html = buildPage(spec, buildTimeline(spec, [[1], [1]]), { title: 't', series: null, part: null });
+    const browser = new StageBrowser(browserPath!);
+    try {
+      expect((await browser.load(html, 'one')).overflow).toEqual(['one-box']);
+      const { page, overflow } = await browser.load(html, 'two');
+      expect(overflow).toEqual([]);
+      const size = await page.locator('[data-scene=two] .fit').evaluate((el) => (el as { style: { fontSize: string } }).style.fontSize);
+      expect(parseFloat(size)).toBeLessThan(CELL_PX * ITEM_FONT_CELLS);
+    } finally {
+      await browser.close();
+    }
+  });
 
   test('설계에 고칠 것이 있으면 브라우저를 열기 전에 이유를 모아 던진다', async () => {
     const bad = parseEpisodeVisual({

@@ -57,7 +57,7 @@ function rendered(): { calls: RenderOptions[]; fn: (o: RenderOptions) => Promise
     calls,
     fn: (o) => {
       calls.push(o);
-      return Promise.resolve({ seconds: 181.5, overflow: [], frames: 10, captured: 5 } as never);
+      return Promise.resolve({ seconds: 181.5, overflow: [], frames: 10, captured: 5, segments: { made: 1, total: 2 } } as never);
     },
   };
 }
