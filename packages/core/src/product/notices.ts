@@ -26,7 +26,10 @@ export interface PackageNotice {
 export function bundledPackages(inputs: readonly string[], cwd: string): string[] {
   const out = new Set<string>();
   for (const input of inputs) {
-    const path = resolve(cwd, input).split('\\').join('/');
+    // Windows 에서 다른 드라이브의 파일은 메타 정보에 `../../C:/…` 꼴로 적힌다. 드라이브부터가 절대 경로다
+    const path = resolve(cwd, input.replace(/^.*[\\/](?=[A-Za-z]:[\\/])/, ''))
+      .split('\\')
+      .join('/');
     const at = path.lastIndexOf('/node_modules/');
     if (at < 0) {
       continue;

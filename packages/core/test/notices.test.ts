@@ -32,6 +32,10 @@ describe('서드파티 목록', () => {
       ],
       '/work/server',
     );
+    // 다른 드라이브(`..\\..\\C:\\…`)는 드라이브부터 읽는다
+    expect(bundledPackages(['..\\..\\C:\\t\\node_modules\\x\\i.js'], '/work')).toEqual(
+      bundledPackages(['C:\\t\\node_modules\\x\\i.js'], '/work'),
+    );
     // 폴더는 실행한 OS 의 절대 경로(/ 구분 — Windows 면 드라이브 글자가 붙는다)
     const abs = (rel: string) => resolve('/work/server', rel).split('\\').join('/');
     expect(got.filter((d) => !d.includes('drizzle-orm'))).toEqual([
