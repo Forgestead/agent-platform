@@ -13,13 +13,14 @@ import { type AccessTokens, YouTubeApiError, YouTubeClient } from './youtube-cli
 export const CONNECT_TTL_MS = 10 * 60 * 1000;
 
 /** `.env` 에 OAuth 클라이언트가 없을 때의 안내. */
-export const YOUTUBE_NOT_CONFIGURED =
-  '유튜브 OAuth 클라이언트가 없습니다. .env 에 VIDEO_AGENT_GOOGLE_CLIENT_ID, VIDEO_AGENT_GOOGLE_CLIENT_SECRET 를 넣고 다시 시작하세요.';
+export const YOUTUBE_NOT_CONFIGURED = '유튜브 OAuth 클라이언트가 없습니다. 설정 화면에 OAuth 클라이언트 ID 와 보안 비밀을 넣으세요.';
 export const YOUTUBE_NOT_CONNECTED = '유튜브를 아직 연결하지 않았습니다. 화면에서 「유튜브 연결」을 누르세요.';
 
 export interface YouTubeDeps {
   readonly db: VideoDatabase['db'];
   readonly config: AppConfig;
+  /** 지금 OAuth 클라이언트(화면 설정이 먼저, 없으면 `.env`). */
+  readonly client: () => YouTubeConfig | null;
   readonly fetch: FetchLike;
 }
 
@@ -46,7 +47,7 @@ export class YouTubeService {
   status(): YouTubeStatus {
     const row = this.account();
     return {
-      configured: this.deps.config.youtube !== null,
+      configured: this.deps.client() !== null,
       connected: row !== null,
       channelId: row?.channelId ?? null,
       channelTitle: row?.channelTitle ?? null,
@@ -54,7 +55,7 @@ export class YouTubeService {
   }
 
   connected(): boolean {
-    return this.deps.config.youtube !== null && this.account() !== null;
+    return this.deps.client() !== null && this.account() !== null;
   }
 
   /** 연결을 시작한다: Google 동의 화면 주소. */
@@ -113,9 +114,16 @@ export class YouTubeService {
     }
   }
 
+  /** OAuth 클라이언트가 바뀌었다: 옛 클라이언트로 받은 연결은 쓸 수 없어 지운다. */
+  forgetAccount(): void {
+    this.deps.db.delete(youtubeAccount).run();
+    this.access = null;
+    this.pending.clear();
+  }
+
   /** API 호출기. 연결하지 않았으면 409. */
   api(): YouTubeClient {
-    if (this.deps.config.youtube === null) {
+    if (this.deps.client() === null) {
       throw new TransitionError(YOUTUBE_NOT_CONFIGURED);
     }
     if (this.account() === null) {
@@ -188,7 +196,7 @@ export class YouTubeService {
   }
 
   private client_(): YouTubeConfig {
-    const client = this.deps.config.youtube;
+    const client = this.deps.client();
     if (client === null) {
       throw new TransitionError(YOUTUBE_NOT_CONFIGURED);
     }

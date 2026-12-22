@@ -86,7 +86,7 @@ describe('유튜브 연결', () => {
     h = harness({ fetch: fakeGoogle().fetch });
     const connect = await client(h).json('POST', '/api/youtube/connect');
     expect(connect.status).toBe(409);
-    expect(((await connect.json()) as { result: string }).result).toContain('VIDEO_AGENT_GOOGLE_CLIENT_ID');
+    expect(((await connect.json()) as { result: string }).result).toContain('설정 화면');
   });
 
   test('새로 고침 토큰이 취소되었으면 연결을 지운다', async () => {

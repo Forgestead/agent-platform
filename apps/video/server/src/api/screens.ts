@@ -4,6 +4,7 @@
  * | 주소 | 화면 |
  * |---|---|
  * | `/` | ① 프로젝트 보드 |
+ * | `/settings` | 설정(Google 목소리 키, 유튜브 연결) |
  * | `/projects/<id>/materials` | ② 자료 |
  * | `/projects/<id>/plan` | ③ 기획 |
  * | `/projects/<id>/script` | ④ 대본 |
@@ -21,7 +22,8 @@ export type ProjectScreen = (typeof PROJECT_SCREENS)[number];
  */
 export const TAB_SCREENS = ['materials', 'plan', 'script', 'scenes'] as const satisfies readonly ProjectScreen[];
 
-export type ScreenRoute = { readonly screen: 'board' } | { readonly screen: ProjectScreen; readonly projectId: number };
+export type ScreenRoute =
+  { readonly screen: 'board' } | { readonly screen: 'settings' } | { readonly screen: ProjectScreen; readonly projectId: number };
 
 export const PROJECT_SCREEN_LABELS: Readonly<Record<ProjectScreen, string>> = {
   materials: '자료',
@@ -32,14 +34,28 @@ export const PROJECT_SCREEN_LABELS: Readonly<Record<ProjectScreen, string>> = {
   lecture: '강의 영상',
 };
 
+/** 프로젝트 화면이면 그 프로젝트 id, 보드와 설정이면 null. */
+export function projectIdOf(route: ScreenRoute): number | null {
+  return 'projectId' in route ? route.projectId : null;
+}
+
 export function screenPath(route: ScreenRoute): string {
-  return route.screen === 'board' ? '/' : `/projects/${route.projectId}/${route.screen}`;
+  if (route.screen === 'board') {
+    return '/';
+  }
+  if (route.screen === 'settings') {
+    return '/settings';
+  }
+  return `/projects/${route.projectId}/${route.screen}`;
 }
 
 /** 주소의 경로가 화면이면 그 화면, 아니면 null. */
 export function parseScreen(pathname: string): ScreenRoute | null {
   if (pathname === '/' || pathname === '') {
     return { screen: 'board' };
+  }
+  if (pathname === '/settings' || pathname === '/settings/') {
+    return { screen: 'settings' };
   }
   const m = /^\/projects\/(\d{1,9})\/([a-z]+)\/?$/.exec(pathname);
   if (m === null) {

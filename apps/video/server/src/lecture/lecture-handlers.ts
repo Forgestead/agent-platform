@@ -6,7 +6,7 @@ import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 import { CHARS_PER_SECOND } from '../api/reading.ts';
 import type { AssetService } from '../asset/asset-service.ts';
 import type { RunClaude } from '../boot/services.ts';
-import type { AppConfig } from '../config/config.ts';
+import type { AppConfig, TtsConfig } from '../config/config.ts';
 import { lectureRequest } from '../jobs/requests.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import type { RenderOptions, RenderResult } from '../render/render-episode.ts';
@@ -26,6 +26,8 @@ export interface LectureHandlerDeps {
   readonly episodes: EpisodeService;
   readonly runClaude: RunClaude;
   readonly renderEpisode: RenderEpisode;
+  /** 지금 목소리 설정(화면에서 넣은 키가 먼저). */
+  readonly tts: () => TtsConfig;
 }
 
 /**
@@ -124,7 +126,7 @@ async function renderJob(deps: LectureHandlerDeps, job: Job, ctx: JobContext): P
   const result = await deps.renderEpisode({
     visual: row.visual,
     cover: { title: row.visual.title, series: project.name, part: `${row.number}편` },
-    speech: speechFor(deps.config.tts, project.speechRate ?? CHARS_PER_SECOND),
+    speech: speechFor(deps.tts(), project.speechRate ?? CHARS_PER_SECOND),
     outDir: join(deps.projects.dirOf(row.projectId), episodeDir(row.number)),
     browserPath,
     ffmpegPath,

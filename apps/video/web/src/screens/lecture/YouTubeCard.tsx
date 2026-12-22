@@ -2,13 +2,23 @@ import type { YouTubeStatus } from '@api/lecture.ts';
 import { useEffect } from 'react';
 
 import { api } from '../../lib/api.ts';
+import { onLink } from '../../lib/router.ts';
 import { confirmAsk } from '../../ui/confirm.tsx';
 import { toast, toastError } from '../../ui/toast.tsx';
 
 /**
  * 유튜브 연결 카드. 연결은 새 창의 Google 동의 화면에서 끝나므로, 이 창으로 돌아오면(창 초점) 상태를 다시 읽는다.
  */
-export function YouTubeCard({ status, reload }: { readonly status: YouTubeStatus | null; readonly reload: () => void }) {
+export function YouTubeCard({
+  status,
+  reload,
+  inSettings = false,
+}: {
+  readonly status: YouTubeStatus | null;
+  readonly reload: () => void;
+  /** 설정 화면 안이면 「설정」 길잡이를 보이지 않는다. */
+  readonly inSettings?: boolean;
+}) {
   useEffect(() => {
     window.addEventListener('focus', reload);
     return () => window.removeEventListener('focus', reload);
@@ -71,6 +81,11 @@ export function YouTubeCard({ status, reload }: { readonly status: YouTubeStatus
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
           <span className="hint">연결하면 영상이 나올 때마다 비공개로 올리고, 확인한 뒤 공개로 바꿉니다.</span>
           <span className="sp" />
+          {!inSettings && (
+            <a className="btn sm" href="/settings" onClick={onLink}>
+              설정
+            </a>
+          )}
           <button className="btn primary sm" onClick={() => void connect()}>
             유튜브 연결
           </button>

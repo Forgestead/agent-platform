@@ -1,4 +1,4 @@
-import type { EpisodeView, VideoStats } from '@api/lecture.ts';
+import type { EpisodeView, SettingSource, VideoStats } from '@api/lecture.ts';
 
 /**
  * 강의 영상 화면의 판단(순수 함수, `test/lecture.test.ts`). 서버가 같은 조건을 409 로 막으므로 여기서는 보일 단추만 고른다.
@@ -102,4 +102,9 @@ export function statsLine(s: VideoStats | undefined): string {
 /** 과목 이름 칸의 자리 표시: 비우면 프로젝트 이름. */
 export function courseOf(course: string | null, projectName: string): string {
   return course ?? projectName;
+}
+
+/** 설정 값의 출처 글(설정 화면의 배지). */
+export function sourceLabel(source: SettingSource): string {
+  return source === 'screen' ? '저장됨' : source === 'env' ? '.env 값 사용 중' : '없음';
 }

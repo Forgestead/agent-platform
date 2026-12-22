@@ -9,6 +9,7 @@ import { inArray } from 'drizzle-orm';
 import type { JobKind } from '../api/stage-data.ts';
 import { AssetService } from '../asset/asset-service.ts';
 import type { AppConfig } from '../config/config.ts';
+import { GoogleSettings } from '../config/google-settings.ts';
 import type { VideoDatabase } from '../db/open.ts';
 import { asset, episode } from '../db/schema.ts';
 import { RecordEvents } from '../events/record-events.ts';
@@ -46,6 +47,10 @@ export interface Services {
   readonly stages: StageService;
   readonly episodes: EpisodeService;
   readonly youtube: YouTubeService;
+  /** 목소리 키와 유튜브 OAuth 클라이언트(화면 설정이 먼저, 없으면 `.env`). */
+  readonly google: GoogleSettings;
+  /** Google API 호출(유튜브, 목소리 시험). */
+  readonly fetch: FetchLike;
   /** 끊긴 작업을 닫고 자료 상태를 맞춘 뒤 작업 줄을 돌린다. */
   start(): void;
   /** 도는 작업을 중단하고 기다린다(줄 선 작업은 다음 기동에 돈다). */
@@ -66,7 +71,10 @@ export function createServices(options: ServicesOptions): Services {
   const projects = new ProjectService({ db, home: config.home, jobs, records, abortJob });
   const assets = new AssetService({ db, projects, records, submit, abortJob });
   const stages = new StageService({ db, jobs, projects, assets, records, submit });
-  const youtube = new YouTubeService({ db, config, fetch: options.fetch ?? ((input, init) => fetch(input, init)) });
+  const fetcher: FetchLike = options.fetch ?? ((input, init) => fetch(input, init));
+  // 클라이언트가 바뀌면 옛 클라이언트로 받은 유튜브 연결을 지운다(youtube 는 아래에서 만든다)
+  const google = new GoogleSettings({ db, config, onClientChanged: () => youtube.forgetAccount() });
+  const youtube = new YouTubeService({ db, config, fetch: fetcher, client: () => google.youtube() });
   const episodes = new EpisodeService({
     db,
     jobs,
@@ -96,6 +104,7 @@ export function createServices(options: ServicesOptions): Services {
     episodes,
     runClaude: options.runClaude,
     renderEpisode: options.renderEpisode ?? renderEpisode,
+    tts: () => google.tts(),
   });
   registerYouTubeHandlers(queue, { config, projects, episodes, youtube });
 
@@ -111,6 +120,8 @@ export function createServices(options: ServicesOptions): Services {
     stages,
     episodes,
     youtube,
+    google,
+    fetch: fetcher,
     start() {
       if (started) {
         return;
