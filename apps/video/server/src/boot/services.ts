@@ -4,13 +4,17 @@ import type { JobQueue } from '@forgestead/agent-core/jobs/queue.ts';
 import { isFinished } from '@forgestead/agent-core/jobs/schema.ts';
 import { JobStore } from '@forgestead/agent-core/jobs/store.ts';
 import { log } from '@forgestead/agent-core/log.ts';
+import { MaintainService } from '@forgestead/agent-core/maintain/service.ts';
+import { supervised } from '@forgestead/agent-core/platform/run-mode.ts';
+import type { RunningProgram } from '@forgestead/agent-core/platform/running-build.ts';
 import { inArray } from 'drizzle-orm';
 
 import type { JobKind } from '../api/stage-data.ts';
+import { APP_NAME, SERVER_PACKAGE } from '../app-info.ts';
 import { AssetService } from '../asset/asset-service.ts';
 import { registerChatHandler } from '../chat/chat-handler.ts';
 import { ChatService } from '../chat/chat-service.ts';
-import type { AppConfig } from '../config/config.ts';
+import { type AppConfig, ENV_KEYS } from '../config/config.ts';
 import { GoogleSettings } from '../config/google-settings.ts';
 import type { VideoDatabase } from '../db/open.ts';
 import { asset, episode } from '../db/schema.ts';
@@ -25,6 +29,7 @@ import { StageService } from '../stage/stage-service.ts';
 import type { FetchLike } from '../youtube/google-oauth.ts';
 import { registerYouTubeHandlers } from '../youtube/youtube-handlers.ts';
 import { YouTubeService } from '../youtube/youtube-service.ts';
+import { appProgram } from './program.ts';
 
 /** 조립할 때 밖에서 넘기는 것. */
 export interface ServicesOptions {
@@ -34,6 +39,8 @@ export interface ServicesOptions {
   readonly renderEpisode?: RenderEpisode;
   /** Google API 호출(유튜브). 주지 않으면 전역 `fetch`. 시험은 가짜를 넘긴다. */
   readonly fetch?: FetchLike;
+  /** 지금 도는 프로그램(「재시작 적용」 판정). `main.ts` 가 가장 먼저 잡아 넘긴다. */
+  readonly program?: RunningProgram;
 }
 
 export interface Services {
@@ -56,6 +63,11 @@ export interface Services {
   readonly google: GoogleSettings;
   /** Google API 호출(유튜브, 목소리 시험). */
   readonly fetch: FetchLike;
+  /** 위 막대 렌치 단추의 「플랫폼 관리」. */
+  readonly maintain: MaintainService;
+  readonly program: RunningProgram;
+  /** 재시작하면 끊기는 것의 수: 도는 작업, 도는 채팅, 플랫폼 관리 요청. 줄 선 작업은 다시 뜬 뒤 돈다. */
+  busy(): number;
   /** 끊긴 작업을 닫고 자료 상태를 맞춘 뒤 작업 줄을 돌린다. */
   start(): void;
   /** 도는 작업을 중단하고 기다린다(줄 선 작업은 다음 기동에 돈다). */
@@ -132,6 +144,25 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
   });
   registerYouTubeHandlers(queue, { config, projects, episodes, youtube });
 
+  const program = options.program ?? appProgram();
+  const maintain = new MaintainService({
+    db,
+    run: options.runClaude,
+    appName: APP_NAME,
+    serverPackage: SERVER_PACKAGE,
+    home: config.home,
+    repoDir: config.maintainRepoDir,
+    repoEnvKey: ENV_KEYS.maintainRepoDir,
+    port: config.port,
+    model: config.model,
+    effort: config.effort,
+    program,
+    supervised: supervised(config.runMode),
+    denyReadDirs: [config.peers.runDir],
+    limitedUntil: () => queue.status().pausedUntil,
+    onLimit: (until, reason) => queue.pause(until, reason),
+  });
+
   let started = false;
   return {
     config,
@@ -149,11 +180,15 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     youtube,
     google,
     fetch: fetcher,
+    maintain,
+    program,
+    busy: () => [queue, chatQueue].filter((q) => q.status().running !== null).length + (maintain.busy() ? 1 : 0),
     start() {
       if (started) {
         return;
       }
       started = true;
+      maintain.start();
       const interrupted = queue.start();
       if (interrupted.length > 0) {
         log.warn(`재시작으로 끊긴 작업 ${interrupted.length}개를 실패로 닫았습니다: ${interrupted.map((j) => `#${j.id}`).join(', ')}`);
@@ -185,7 +220,7 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
       chatQueue.start();
     },
     async stop() {
-      await Promise.all([queue.close(), chatQueue.close()]);
+      await Promise.all([queue.close(), chatQueue.close(), maintain.close()]);
     },
   };
 }

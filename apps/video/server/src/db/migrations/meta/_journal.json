@@ -43,6 +43,13 @@
       "when": 1797927437557,
       "tag": "0005_add_youtube",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797946814784,
+      "tag": "0006_maintain",
+      "breakpoints": true
     }
   ]
 }

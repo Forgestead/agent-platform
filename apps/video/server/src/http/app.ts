@@ -1,6 +1,10 @@
 import { checkAccess } from '@forgestead/agent-core/http/access-control.ts';
+import { embeddedStatic, serveEmbedded } from '@forgestead/agent-core/http/embedded-static.ts';
+import { maintainRoutes } from '@forgestead/agent-core/http/maintain-routes.ts';
 import { peerRoutes } from '@forgestead/agent-core/http/peer-routes.ts';
 import { serveStatic } from '@forgestead/agent-core/http/static.ts';
+import { systemControlRoutes } from '@forgestead/agent-core/http/system-control.ts';
+import { supervised } from '@forgestead/agent-core/platform/run-mode.ts';
 import { Hono } from 'hono';
 
 import { parseScreen } from '../api/screens.ts';
@@ -35,9 +39,10 @@ bun run build</pre>
 /**
  * 요청 처리기. 접근 보호(core `checkAccess`)를 라우터 **앞**에 둔다 — 모든 요청이 지나간다.
  * 화면 주소(`/`, `/projects/<id>/<화면>`)는 화면 앱의 첫 문서, 그 밖의 GET 은 정적 파일(`static/`)이다.
+ * `exit` 는 재시작, 종료 요청이 부른다(`main.ts` 의 정리 뒤 종료).
  */
-export function createHandler(s: Services): Handler {
-  const app = createApp(s);
+export function createHandler(s: Services, exit: (code: number) => void): Handler {
+  const app = createApp(s, exit);
   const rules = { ...s.config.access, port: s.config.port };
   return async (req) => {
     const rejected = checkAccess(req, rules);
@@ -48,7 +53,7 @@ export function createHandler(s: Services): Handler {
   };
 }
 
-function createApp(s: Services): Hono {
+function createApp(s: Services, exit: (code: number) => void): Hono {
   const app = new Hono();
   for (const register of [
     systemRoutes(s),
@@ -63,6 +68,9 @@ function createApp(s: Services): Hono {
   ]) {
     register(app);
   }
+  // 위 막대 렌치 단추: 「플랫폼 관리」 창과, 고친 것을 반영하는 재시작
+  maintainRoutes(app, s.maintain);
+  systemControlRoutes(app, { supervised: supervised(s.config.runMode), busy: () => s.busy(), exit });
   // 위 막대 「플랫폼 전환」 메뉴: GET /api/platforms, 다른 제품의 확인 호출 GET /api/platforms/self(찾기를 끄면 없음).
   // 자기 소개의 포트는 실제로 연 포트다(main.ts 가 `config.port` 를 그 값으로 바꿔 넘긴다)
   peerRoutes(app, { self: videoSelf(s.config.version, s.config.port), opts: s.config.peers });
@@ -74,9 +82,8 @@ function createApp(s: Services): Hono {
     const lower = path.toLowerCase();
     const isApi = lower === '/api' || lower.startsWith('/api/');
     if ((method === 'GET' || method === 'HEAD') && !isApi) {
-      const staticDir = s.config.staticDir;
       if (parseScreen(path) !== null) {
-        const index = staticDir === null ? null : await serveStatic(staticDir, APP_INDEX, c.req.raw);
+        const index = await staticFile(s.config.staticDir, APP_INDEX, c.req.raw);
         return (
           index ??
           new Response(MISSING_APP_HTML, {
@@ -85,7 +92,7 @@ function createApp(s: Services): Hono {
           })
         );
       }
-      const res = staticDir === null ? null : await serveStatic(staticDir, path, c.req.raw);
+      const res = await staticFile(s.config.staticDir, path, c.req.raw);
       if (res !== null) {
         return res;
       }
@@ -95,4 +102,13 @@ function createApp(s: Services): Hono {
 
   app.onError((err, c) => errorResponse(err, c.req.method, c.req.path));
   return app;
+}
+
+/** 정적 파일: 실행 파일이면 안에 넣은 것, 소스로 돌면 `static/`. 없으면 null. */
+async function staticFile(staticDir: string | null, path: string, req: Request): Promise<Response | null> {
+  const embedded = embeddedStatic();
+  if (embedded !== null) {
+    return serveEmbedded(embedded, path, req);
+  }
+  return staticDir === null ? null : serveStatic(staticDir, path, req);
 }

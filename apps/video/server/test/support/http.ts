@@ -25,8 +25,8 @@ export interface Client {
 }
 
 /** 화면(같은 Origin)처럼 부르는 시험 클라이언트. */
-export function client(h: Harness, staticRoot: string | null = null): Client {
-  const handler = createHandler({ ...h, config: { ...h.config, staticDir: staticRoot } });
+export function client(h: Harness, staticRoot: string | null = null, exit: (code: number) => void = () => {}): Client {
+  const handler = createHandler({ ...h, config: { ...h.config, staticDir: staticRoot } }, exit);
   return {
     handler,
     get: (path, headers = {}) => handler(new Request(`${BASE}${path}`, { headers })),

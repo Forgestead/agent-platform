@@ -32,7 +32,7 @@ cd server && bun run lint && cd ../web && bun run lint  # 포맷, 린트(core li
 
 ## 공통 코어
 
-- `@forgestead/agent-core` 는 태그(`github:Forgestead/agent-core#v0.6.0`)로만 받는다. 브랜치, 커밋 해시, 로컬 링크로
+- `@forgestead/agent-core` 는 태그(`github:Forgestead/agent-core#v0.7.0`)로만 받는다. 브랜치, 커밋 해시, 로컬 링크로
   바꾸지 않는다.
 - core 를 고치지 않는다. 부족한 것은 제품에서 얇게 감싸고 PR 본문의 「주의, 남은 일」에 적는다.
 - core 함정을 따른다.
@@ -73,6 +73,8 @@ cd server && bun run lint && cd ../web && bun run lint  # 포맷, 린트(core li
 - 화면 주소는 `src/api/screens.ts` 한 곳에서 정한다. 서버(`src/http/app.ts`)와 화면 개발 서버(`web/vite.config.ts`)가
   함께 쓴다.
 - 위 막대 「플랫폼 전환」 메뉴는 dev, research 와 같은 모양과 동작이다. 상세: `.claude/rules/platform-switcher.md`
+- 「플랫폼 관리」(렌치, Alt+M)와 재시작은 core `maintain/` 을 조립만 한다. 실행 파일 배포와 함께 상세:
+  `.claude/rules/operations.md`
 - 실시간 알림은 연결 하나(`GET /api/events`)로 보낸다. 기록이 바뀌면 `src/events/record-events.ts` 로 알리고, 화면은
   그 알림으로 다시 읽는다. 화면에서 주기적으로 묻지 않는다.
 - HTTP 오류는 `src/http/respond.ts` 가 바꾼다: 입력 400, 없음 404, 단계 전이 409, 크기 413, 그 밖 500(로그).

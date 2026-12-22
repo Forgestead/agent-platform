@@ -6,6 +6,7 @@ import { type AccessConfig, accessConfig } from '@forgestead/agent-core/http/acc
 import { log } from '@forgestead/agent-core/log.ts';
 import { registerSecretKeys } from '@forgestead/agent-core/platform/child-env.ts';
 import type { PeerOptions } from '@forgestead/agent-core/platform/peers.ts';
+import { detectRunMode, type RunMode } from '@forgestead/agent-core/platform/run-mode.ts';
 
 import { APP_VERSION, DEFAULT_PORT } from '../app-info.ts';
 import { DEFAULT_GOOGLE_VOICE } from '../render/google-tts.ts';
@@ -23,6 +24,7 @@ export const ENV_KEYS = {
   model: 'VIDEO_AGENT_MODEL',
   effort: 'VIDEO_AGENT_EFFORT',
   claudeExecutable: 'CLAUDE_EXE_COMMAND',
+  maintainRepoDir: 'VIDEO_AGENT_MAINTAIN_REPO_DIR',
   browser: 'VIDEO_AGENT_BROWSER',
   ffmpeg: 'VIDEO_AGENT_FFMPEG',
   googleTtsKey: 'VIDEO_AGENT_GOOGLE_TTS_KEY',
@@ -34,6 +36,9 @@ export const ENV_KEYS = {
   hosts: 'ACCESS_ALLOWED_HOSTS',
   ...PEER_ENV_KEYS,
 } as const;
+
+/** 실행 방식 키. systemd 유닛이 주는 OS 환경변수로만 읽는다(`.env` 에 적어 켜지면 다시 띄울 감시자 없이 꺼진다). */
+export const RUN_MODE_KEY = 'VIDEO_AGENT_RUN_MODE';
 
 /**
  * 0.2.0 에서 이름을 바꾼 옛 키 -> 지금 키. 0.3.x 까지는 지금 키가 비었으면 옛 키 값을 읽었고, 0.4.0 부터는 읽지 않는다.
@@ -74,6 +79,10 @@ export interface AppConfig {
   readonly access: AccessConfig;
   /** 떠 있는 플랫폼 찾기(알림 폴더, 켬/끔). 위 막대 「플랫폼 전환」 메뉴가 쓴다. */
   readonly peers: PeerOptions;
+  /** 「플랫폼 관리」 창이 고칠 소스 저장소. null 이면 홈과 그 위 폴더에서 찾는다. */
+  readonly maintainRepoDir: string | null;
+  /** 실행 방식. `systemd` 면 화면의 「재시작」을 받는다(종료 코드 10 이면 다시 띄운다). */
+  readonly runMode: RunMode;
   /** 화면 빌드가 놓인 정적 파일 폴더(`server/static`). 없으면 null(API 만 돈다). */
   readonly staticDir: string | null;
   readonly version: string;
@@ -105,6 +114,8 @@ export function loadConfig(osEnv: EnvMap, fileEnv: ReadonlyMap<string, string>, 
     youtube: youtubeConfig(get),
     access: accessConfig(get(ENV_KEYS.origins) ?? undefined, get(ENV_KEYS.hosts) ?? undefined),
     peers: peersConfig(get),
+    maintainRepoDir: get(ENV_KEYS.maintainRepoDir),
+    runMode: detectRunMode(osEnv, RUN_MODE_KEY),
     staticDir: findStaticDir(),
     version: APP_VERSION,
   };

@@ -8,6 +8,14 @@ import type {
   VideoStats,
   YouTubeStatus,
 } from '@api/lecture.ts';
+import type {
+  ActionResult,
+  MaintainOverview,
+  MaintainStatus,
+  MaintainSubmitBody,
+  MaintainThread,
+  MaintainTurnView,
+} from '@api/maintain.ts';
 import { PLATFORMS_PATH } from '@api/peers.ts';
 import type { ProjectScreen } from '@api/screens.ts';
 import type { FeedbackComment, ProjectSettings, StageName } from '@api/stage-data.ts';
@@ -111,6 +119,18 @@ export const api = {
   status: () => call<SystemStatus>('GET', '/api/system/status'),
   /** 위 막대 「플랫폼 전환」 메뉴의 목록. 모양은 받는 쪽이 확인한다(`isPlatformsResponse`). */
   platforms: () => call<unknown>('GET', PLATFORMS_PATH),
+
+  /** 재시작 요청. 할 수 없으면 `ok: false` 와 이유가 온다(감시자 없음, 도는 작업). */
+  restart: () => call<ActionResult>('POST', '/api/system/restart'),
+  /** 「플랫폼 관리」 창. 활동은 실시간 이벤트(`maintain`)로 온다. */
+  maintain: {
+    info: () => call<MaintainOverview>('GET', '/api/maintain'),
+    status: () => call<MaintainStatus>('GET', '/api/maintain/status'),
+    thread: (id: number) => call<MaintainThread>('GET', `/api/maintain/threads/${id}`),
+    submit: (body: MaintainSubmitBody) => call<MaintainTurnView>('POST', '/api/maintain', body),
+    abort: (id: number) => call<ActionResult>('POST', `/api/maintain/${id}/abort`),
+    push: () => call<ActionResult>('POST', '/api/maintain/push'),
+  },
 
   projects: () => call<ProjectSummary[]>('GET', '/api/projects'),
   project: (id: number) => call<ProjectDetail>('GET', `/api/projects/${id}`),

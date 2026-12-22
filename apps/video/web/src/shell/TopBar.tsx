@@ -11,13 +11,14 @@ import { useLoad } from '../lib/use-load.ts';
 import { Clock, Logo, Moon, Queue, SCREEN_ICONS, Sun } from '../ui/icons.tsx';
 import { runningJobFor } from './drawer-jobs.ts';
 import { drawer, useDrawer } from './drawer-store.ts';
+import { MaintainButton } from './MaintainButton.tsx';
 import { PlatformSwitcher } from './PlatformSwitcher.tsx';
 
 const SCREEN_STAGE: Readonly<Partial<Record<ProjectScreen, StageName>>> = { plan: 'PLAN', script: 'SCRIPT', scenes: 'SCENES' };
 
 /**
  * 상단바(dev-agent 상단바의 모양을 옮겼다): 브랜드 · 플랫폼 전환 · 탭(보드, 프로젝트 안이면 자료·기획·대본·장면과 단계 점) ·
- * 실시간 연결 · 버전 · 작업 줄 단추(도는 수, 대기 수, 누르면 활동 서랍) · 테마. 단축키는 App 이 받는다.
+ * 실시간 연결 · 버전 · 작업 줄 단추(도는 수, 대기 수, 누르면 활동 서랍) · 플랫폼 관리 · 테마. 단축키는 App 이 받는다.
  */
 export function TopBar({ route, project }: { readonly route: ScreenRoute; readonly project: ProjectSummary | null }) {
   const projectId = projectIdOf(route);
@@ -63,6 +64,7 @@ export function TopBar({ route, project }: { readonly route: ScreenRoute; readon
         <LiveChip />
         <Version />
         <QueueButton projectId={projectId} />
+        <MaintainButton />
         <ThemeButton />
       </div>
     </header>

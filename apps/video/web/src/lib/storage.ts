@@ -15,6 +15,10 @@ export const KEYS = {
   prompter: 'va-prompter',
   /** 마무리 화면 준비 목록의 체크(localStorage, 뒤에 장면 판 id, 장면 번호 JSON 배열). */
   prepPrefix: 'va-prep:',
+  /** 플랫폼 관리: 마지막으로 본 대화, 고른 모델, 「재시작 적용」 뒤 창을 다시 열 표시(localStorage). */
+  maintainThread: 'va-maintain-thread',
+  maintainModel: 'va-maintain-model',
+  maintainReopen: 'va-maintain-reopen',
   /** 채팅 패널을 열어 두었는가(sessionStorage, `1` 이면 열림). */
   chatOpen: 'va-chat-open',
   /** 채팅에 쓰다 만 글(sessionStorage, 뒤에 프로젝트 id). */

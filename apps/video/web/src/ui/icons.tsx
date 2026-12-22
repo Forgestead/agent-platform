@@ -62,6 +62,25 @@ export const Clock = () => (
     <path d="M12 7v5l3 2" />
   </svg>
 );
+/** 플랫폼 관리(렌치). dev, research 와 같은 그림이다. */
+export const Tool = () => (
+  <svg {...base}>
+    <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+  </svg>
+);
+export const Branch = () => (
+  <svg {...base} width={13} height={13}>
+    <circle cx="6" cy="5" r="2.5" />
+    <circle cx="6" cy="19" r="2.5" />
+    <circle cx="18" cy="8" r="2.5" />
+    <path d="M6 7.5v9M18 10.5c0 3-3 4-6 4.5-2 .3-3.5 1-3.5 2.5" />
+  </svg>
+);
+export const Send = () => (
+  <svg {...base}>
+    <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" />
+  </svg>
+);
 export const Sun = () => (
   <svg {...base}>
     <circle cx="12" cy="12" r="4" />

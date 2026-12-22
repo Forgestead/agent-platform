@@ -9,7 +9,7 @@ export type LiveState = 'connecting' | 'open' | 'closed';
 
 type Listener = (event: ServerEvent | { readonly type: 'reconnect' }) => void;
 
-const TYPES = ['job', 'activity', 'queue', 'record'] as const;
+const TYPES = ['job', 'activity', 'queue', 'record', 'maintain'] as const;
 const listeners = new Set<Listener>();
 const stateListeners = new Set<() => void>();
 let source: EventSource | null = null;
@@ -57,17 +57,19 @@ export function startEvents(): void {
   }
 }
 
+/** 컴포넌트 밖에서 이벤트를 받는다. 돌려준 함수로 끊는다. */
+export function onServerEvent(fn: Listener): () => void {
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
+}
+
 /** 이벤트를 받는다. 처리기는 매번 바뀌어도 된다(마지막 것을 부른다). */
 export function useServerEvents(handler: Listener): void {
   const ref = useRef(handler);
   ref.current = handler;
-  useEffect(() => {
-    const fn: Listener = (e) => ref.current(e);
-    listeners.add(fn);
-    return () => {
-      listeners.delete(fn);
-    };
-  }, []);
+  useEffect(() => onServerEvent((e) => ref.current(e)), []);
 }
 
 export function useLiveState(): LiveState {
