@@ -44,6 +44,21 @@ export interface VideoJobDetail {
   readonly job: VideoJob;
   readonly events: readonly RawEvent[];
 }
+/** 채팅 한 차례(`GET /api/projects/:id/chat`, video 0.16.0 부터). 모양은 video `server/src/api/chat.ts` */
+export interface VideoChatTurn {
+  readonly jobId: number;
+  readonly message: string;
+  readonly status: string;
+  readonly answer: string | null;
+  readonly error: string | null;
+  readonly createdAt: number;
+  /** 이 차례에 고친 것 */
+  readonly changes: readonly { readonly label: string; readonly items: readonly string[]; readonly screen: string }[];
+  /** 이 작업이 끝나면 이어서 한다 */
+  readonly waitingFor: { readonly jobId: number; readonly title: string } | null;
+  /** 기다리던 작업이 끝나 저절로 이어진 차례면 처음 차례 */
+  readonly resumeOf: number | null;
+}
 export interface Episode {
   readonly id: number;
   readonly number: number;
@@ -87,6 +102,7 @@ const JOB_KINDS: Readonly<Record<string, string>> = {
   EPISODE: '편 대본, 화면',
   RENDER: '영상 만들기',
   UPLOAD: '유튜브 올리기',
+  CHAT: '채팅',
 };
 const EPISODES: Readonly<Record<string, { readonly label: string; readonly tone: Tone }>> = {
   PLANNED: { label: '주제 정함', tone: 'muted' },
@@ -113,6 +129,20 @@ export const PRIVACY: Readonly<Record<Privacy, string>> = { private: '비공개'
 
 export const videoJobKind = (k: string): string => JOB_KINDS[k] ?? k;
 export const episodeStatus = (s: string): { readonly label: string; readonly tone: Tone } => EPISODES[s] ?? { label: s, tone: 'muted' };
+
+/** 폰에서 프로젝트 안을 가르는 보기. 이름은 video 화면 이름(`server/src/api/screens.ts`)과 같다 */
+export const VIEWS = ['lecture', 'plan', 'script', 'scenes'] as const;
+export type VideoView = (typeof VIEWS)[number];
+export const viewOf = (s: string | null | undefined): VideoView | null => VIEWS.find((v) => v === s) ?? null;
+/** 단계와 보기는 이름이 같고 대소문자만 다르다 */
+export const viewOfStage = (s: StageName): VideoView => s.toLowerCase() as VideoView;
+export const stageOfView = (v: VideoView): StageName | null => STAGES.find((s) => viewOfStage(s.name) === v)?.name ?? null;
+
+/** 채팅이 고친 것을 보고 승인하는 폰 화면. 폰에 따로 없는 화면(자료, 마무리)이면 프로젝트 첫 화면 */
+export function changeHref(project: number, screen: string): string {
+  const view = viewOf(screen);
+  return view === null ? href('video', project) : href('video', project, view);
+}
 
 export type EpisodeAction = 'render' | 'rerender' | 'upload' | 'reupload' | 'write' | 'publish' | 'unpublish';
 export const EPISODE_ACTIONS: Readonly<Record<EpisodeAction, string>> = {
@@ -223,7 +253,8 @@ export async function loadVideoHome(get: Get): Promise<HomeView> {
     title: clip(j.title, 80) || videoJobKind(j.kind),
     meta: `${names.get(j.projectId) ?? '영상'}, ${videoJobKind(j.kind)}`,
     ...jobStatus(j.status),
-    href: href('video', 'job', j.id),
+    // 채팅의 답은 채팅에서 본다
+    href: j.kind === 'CHAT' ? href('video', j.projectId, 'chat') : href('video', 'job', j.id),
     at: j.finishedAt ?? j.createdAt,
   });
   return { todo, live: jobs.filter((j) => isLive(j.status)).map(item), recent: jobs.filter((j) => !isLive(j.status)).map(item) };

@@ -18,7 +18,7 @@ export function VideoScreens({ path }: { readonly path: readonly string[] }) {
     return <NewLecture />;
   }
   const id = idOf(a);
-  return id === null ? <Projects /> : <VideoProjectScreen key={id} id={id} />;
+  return id === null ? <Projects /> : <VideoProjectScreen key={id} id={id} tab={b ?? null} />;
 }
 
 function labelOf(p: VideoProject): { readonly label: string; readonly tone: 'run' | 'wait' } | Record<string, never> {
