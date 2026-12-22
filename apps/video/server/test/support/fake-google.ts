@@ -53,7 +53,7 @@ export function fakeGoogle(routes: GoogleRoute[] = []) {
       return new Response('{}');
     }
     if (url.includes('/youtube/v3/channels')) {
-      return Response.json({ items: [{ id: 'UC123', snippet: { title: '내 강의' } }] });
+      return Response.json({ items: [{ id: 'UC123', snippet: { title: '강의 채널' } }] });
     }
     if (url.includes('/upload/youtube/v3/videos') && method === 'POST') {
       return new Response('', { status: 200, headers: { Location: 'https://upload.example/session-1' } });

@@ -65,14 +65,14 @@ describe('유튜브 연결', () => {
 
     const res = await client(h).get(`/api/youtube/callback?code=c1&state=${url.searchParams.get('state')}`);
     expect(res.status).toBe(200);
-    expect(await res.text()).toContain('내 강의');
+    expect(await res.text()).toContain('강의 채널');
     const token = google.find((c) => c.url.includes('/token'))[0]!;
     const form = new URLSearchParams(token.body!);
     expect(form.get('code_verifier')?.length).toBeGreaterThanOrEqual(43);
     expect(form.get('grant_type')).toBe('authorization_code');
 
     const status = (await (await client(h).get('/api/youtube')).json()) as YouTubeStatus;
-    expect(status).toEqual({ configured: true, connected: true, channelId: 'UC123', channelTitle: '내 강의' });
+    expect(status).toEqual({ configured: true, connected: true, channelId: 'UC123', channelTitle: '강의 채널' });
     expect(JSON.stringify(status)).not.toContain('refresh');
   });
 
@@ -205,6 +205,8 @@ describe('올린 영상 관리', () => {
   test('제목, 설명 고치기는 분류와 태그를 지키고, 통계는 조회수와 시청 시간을 합친다', async () => {
     const { google, episodeId, projectId } = await uploaded();
     const c = client(h);
+    const current = await c.get(`/api/episodes/${episodeId}/youtube-text`);
+    expect(await current.json()).toEqual({ title: '옛 제목', description: '' });
     const res = await c.json('PUT', `/api/episodes/${episodeId}/youtube-text`, { title: '새 제목 <1>', description: '설명' });
     expect(await res.json()).toEqual({ title: '새 제목 ‹1›', description: '설명' });
     const put = google.find((x) => x.method === 'PUT' && x.url.endsWith('/videos?part=snippet'))[0]!;

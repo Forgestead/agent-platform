@@ -22,7 +22,7 @@ import { Questions } from './Questions.tsx';
 import { type Review, ReviewContext } from './review-context.tsx';
 import { ReviewBar } from './ReviewBar.tsx';
 
-const STAGE_OF: Readonly<Record<Exclude<ProjectScreen, 'materials' | 'finish'>, StageName>> = {
+const STAGE_OF: Readonly<Record<Exclude<ProjectScreen, 'materials' | 'finish' | 'lecture'>, StageName>> = {
   plan: 'PLAN',
   script: 'SCRIPT',
   scenes: 'SCENES',
@@ -40,7 +40,7 @@ export function StageScreen({
   screen,
 }: {
   readonly detail: ProjectDetail;
-  readonly screen: Exclude<ProjectScreen, 'materials' | 'finish'>;
+  readonly screen: Exclude<ProjectScreen, 'materials' | 'finish' | 'lecture'>;
 }) {
   const stage = STAGE_OF[screen];
   const projectId = detail.project.id;

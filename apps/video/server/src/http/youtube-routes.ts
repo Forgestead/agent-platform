@@ -59,6 +59,10 @@ export function youtubeRoutes(s: Services): (app: Hono) => void {
       await setEpisodePrivacy(deps, id, privacy);
       return c.json(s.episodes.view(s.episodes.get(id)));
     });
+    app.get('/api/episodes/:id/youtube-text', async (c) => {
+      const row = s.episodes.uploadedRow(pathId(c.req.param('id')));
+      return c.json(await s.youtube.api().snippetOf(row.youtubeId));
+    });
     app.put('/api/episodes/:id/youtube-text', async (c) => {
       pageOnly(c.req.raw);
       const { title, description } = await jsonBody(c.req.raw, TEXT);

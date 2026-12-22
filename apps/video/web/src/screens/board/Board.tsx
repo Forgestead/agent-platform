@@ -186,6 +186,18 @@ function ProjectCard({ p }: { readonly p: ProjectSummary }) {
       <div className="pf">
         <span>{ago(p.createdAt)} 만듦</span>
         <span style={{ flex: 1 }} />
+        {p.category === 'LECTURE' && (
+          <button
+            className="link-btn"
+            title="정리 노트로 주제별 강의 영상을 만들고 유튜브에 올립니다"
+            onClick={(e) => {
+              e.stopPropagation();
+              go({ screen: 'lecture', projectId: p.id });
+            }}
+          >
+            강의 영상
+          </button>
+        )}
         <button
           className="link-btn"
           onClick={(e) => {

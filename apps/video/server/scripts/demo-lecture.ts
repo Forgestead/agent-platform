@@ -1,0 +1,57 @@
+import { readFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+
+import type { ClaudeRunRequest } from '@forgestead/agent-core/claude/runner.ts';
+import type { FakeReply, FakeTools } from '@forgestead/agent-core/testing/fake-claude.ts';
+
+import type { EpisodeVisual } from '../src/api/visual.ts';
+import type { Services } from '../src/boot/services.ts';
+import { lectureToolName } from '../src/tools/lecture-tools.ts';
+import { fakeGoogle } from '../test/support/fake-google.ts';
+
+/**
+ * 시연 서버의 강의 영상 부분. 가짜 Claude 는 주제 나누기와 편 작업에 시료 화면 설계(`samples/raid-0.json`)를 남기고,
+ * 렌더는 실제 렌더러(브라우저, ffmpeg 가 있으면)가 돈다. 유튜브는 가짜 Google 에 미리 연결해 둔다
+ * (`VIDEO_AGENT_DEMO_YOUTUBE=0` 이면 연결하지 않는다).
+ */
+const SAMPLE = JSON.parse(readFileSync(join(import.meta.dir, 'samples', 'raid-0.json'), 'utf8')) as EpisodeVisual;
+
+/** 강의 작업이면 답하고, 아니면 null(다른 가짜가 답한다). */
+export async function demoLecture(s: Services, req: ClaudeRunRequest, tools: FakeTools): Promise<FakeReply | null> {
+  const allowed = new Set(req.allowedTools);
+  if (allowed.has(lectureToolName('save_topics'))) {
+    req.onActivity?.('TEXT', '정리 노트를 읽고 주제별로 나눕니다.', null);
+    await Bun.sleep(600);
+    await tools.call(lectureToolName('save_topics'), {
+      episodes: [
+        { title: 'RAID 의 큰 그림과 RAID-0', goal: '디스크를 묶는 까닭과 줄무늬 배치를 안다.', covers: ['RAID-0'], targetSec: 180 },
+        { title: 'RAID-0 의 주소 계산', goal: '논리 블록이 어느 디스크 어디로 가는지 계산한다.', covers: ['RAID-0'], targetSec: 180 },
+      ],
+    });
+    return { sessionId: `demo-topics-${basename(req.cwd)}`, text: '편 둘로 나눴습니다.' };
+  }
+  if (allowed.has(lectureToolName('save_episode_visual'))) {
+    const title = /「(.+?)」/.exec(req.prompt)?.[1] ?? SAMPLE.title;
+    req.onActivity?.('TEXT', `「${title}」 대본과 화면을 씁니다.`, null);
+    await Bun.sleep(600);
+    const out = await tools.call(lectureToolName('save_episode_visual'), { ...SAMPLE, title });
+    return { sessionId: `demo-episode-${basename(req.cwd)}`, text: out.isError ? JSON.stringify(out) : '화면 설계를 남겼습니다.' };
+  }
+  return null;
+}
+
+/** 시연용 가짜 Google(`createServices` 의 fetch). */
+export function demoGoogle() {
+  return fakeGoogle();
+}
+
+/** 강의 예시 프로젝트와 가짜 유튜브 연결. 말하기 속도 5 는 시료 설계(712자)가 목표 3분에 들게 하려는 것이다. */
+export async function seedLecture(s: Services): Promise<void> {
+  const p = s.projects.create('예시: AI 데이터 시스템 3주차 RAID', { category: 'LECTURE', speechRate: 5 });
+  s.projects.setLectureSettings(p.id, { course: 'AI 데이터 시스템 인프라' });
+  s.assets.writeBrief(p.id, '03-raid.md', '# RAID\n\n## RAID-0\n\n디스크 여러 개를 줄무늬로 묶어 하나처럼 쓴다.');
+  if (process.env.VIDEO_AGENT_DEMO_YOUTUBE !== '0' && s.config.youtube !== null) {
+    const state = new URL(s.youtube.startConnect()).searchParams.get('state')!;
+    await s.youtube.finishConnect('demo-code', state);
+  }
+}

@@ -1,3 +1,4 @@
+import { screenPath } from '@api/screens.ts';
 import type { ProjectDetail, UploadResult } from '@api/types.ts';
 import { rejectionText } from '@api/upload-text.ts';
 import { useState } from 'react';
@@ -62,6 +63,14 @@ export function Materials({ detail }: { readonly detail: ProjectDetail }) {
         <ProjectSettingsBar project={p} />
       </div>
       <PlanCta detail={detail} />
+      {p.category === 'LECTURE' && (
+        <div className="callout info lec-cta">
+          <span>강의 정리 노트를 「설명」에 올리면 주제별 강의 영상(AI 목소리, 도식 애니메이션)으로 만들어 유튜브에 올릴 수 있습니다.</span>
+          <a className="btn sm primary" href={screenPath({ screen: 'lecture', projectId: p.id })} onClick={onLink}>
+            강의 영상으로
+          </a>
+        </div>
+      )}
       <div className="cols2">
         <section className="card">
           <h2>

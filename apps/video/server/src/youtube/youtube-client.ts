@@ -176,6 +176,12 @@ export class YouTubeClient {
     });
   }
 
+  /** 지금 제목과 설명(고치기 칸을 채운다). */
+  async snippetOf(videoId: string): Promise<{ title: string; description: string }> {
+    const s = (await this.video(videoId, 'snippet')).snippet ?? {};
+    return { title: String(s['title'] ?? ''), description: String(s['description'] ?? '') };
+  }
+
   /** 제목, 설명을 고친다. `snippet` 도 통째로 보내야 해서 지금 값(분류, 태그, 언어)을 읽어 둔다. */
   async updateSnippet(videoId: string, title: string, description: string): Promise<void> {
     const video = await this.video(videoId, 'snippet');

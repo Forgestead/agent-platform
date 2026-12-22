@@ -436,3 +436,24 @@ dialog.prompter::backdrop { background: #000; }
 .sedit .secs .field { width: 120px; }
 .sedit .ov { color: var(--err); }
 .sedit .sebar { gap: 8px; flex-wrap: wrap; position: sticky; bottom: 0; background: var(--surface); padding: 10px 0; }
+
+/* 강의 영상(screens/lecture/) */
+.lec-cta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.lec-cta span { flex: 1; min-width: 220px; }
+.lec-yt, .lec-settings, .lec-steps { margin-bottom: 12px; }
+.lec-yt h2, .lec-settings h2, .lec-steps h2 { margin: 0 0 8px; font-size: 15px; }
+.lec-steps h2 { margin: 0; }
+.lec-settings { display: flex; flex-direction: column; gap: 10px; }
+.lec-toggle { gap: 10px; align-items: flex-start; cursor: pointer; }
+.lec-ep { margin-bottom: 10px; display: flex; flex-direction: column; gap: 8px; }
+.lec-ep-head { gap: 8px; flex-wrap: wrap; align-items: center; }
+.lec-no { font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lec-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.lec-ep .hint { margin: 0; }
+.lec-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--muted); }
+.lec-yt-line { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; font-size: 13px; }
+.lec-actions { gap: 6px; flex-wrap: wrap; align-items: center; }
+.lec-detail { display: flex; flex-direction: column; gap: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.lec-video { width: 100%; max-width: 720px; aspect-ratio: 16 / 9; background: #000; border-radius: 10px; }
+.lec-edit { display: flex; flex-direction: column; gap: 10px; max-width: 720px; }
+.lec-narr { margin: 8px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.6; }

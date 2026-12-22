@@ -1,3 +1,4 @@
+import type { EpisodeView, LectureSettings, Privacy, VideoStats, YouTubeStatus } from '@api/lecture.ts';
 import { PLATFORMS_PATH } from '@api/peers.ts';
 import type { FeedbackComment, ProjectSettings, StageName } from '@api/stage-data.ts';
 import type {
@@ -30,7 +31,11 @@ export class ApiError extends Error {
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const init: RequestInit = { method, headers: {} };
-  if (body instanceof FormData) {
+  if (body instanceof File) {
+    // 그림 하나를 그대로 보낸다(썸네일). 형식은 파일의 종류로
+    init.body = body;
+    init.headers = { 'Content-Type': body.type };
+  } else if (body instanceof FormData) {
     init.body = body;
   } else if (body !== undefined) {
     init.body = JSON.stringify(body);
@@ -146,6 +151,28 @@ export const api = {
   },
   job: (id: number) => call<JobDetail>('GET', `/api/jobs/${id}`),
   abortJob: (id: number) => call<{ ok: true; aborted: boolean }>('POST', `/api/jobs/${id}/abort`),
+
+  // 강의 영상
+  lecture: (id: number) => call<{ settings: LectureSettings; episodes: EpisodeView[] }>('GET', `/api/projects/${id}/lecture`),
+  lectureSettings: (id: number, patch: Partial<LectureSettings>) =>
+    call<LectureSettings>('PUT', `/api/projects/${id}/lecture/settings`, patch),
+  splitTopics: (id: number) => call<JobView>('POST', `/api/projects/${id}/lecture/topics`),
+  writeAll: (id: number) => call<JobView[]>('POST', `/api/projects/${id}/lecture/write`),
+  writeEpisode: (episodeId: number) => call<JobView>('POST', `/api/episodes/${episodeId}/write`),
+  renderEpisode: (episodeId: number) => call<JobView>('POST', `/api/episodes/${episodeId}/render`),
+  uploadEpisode: (episodeId: number) => call<JobView>('POST', `/api/episodes/${episodeId}/upload`),
+  setPrivacy: (episodeId: number, privacy: Privacy) => call<EpisodeView>('PUT', `/api/episodes/${episodeId}/privacy`, { privacy }),
+  youtubeText: (episodeId: number) => call<{ title: string; description: string }>('GET', `/api/episodes/${episodeId}/youtube-text`),
+  setYouTubeText: (episodeId: number, title: string, description: string) =>
+    call<{ title: string; description: string }>('PUT', `/api/episodes/${episodeId}/youtube-text`, { title, description }),
+  setThumbnail: (episodeId: number, image: File) =>
+    call<{ error: string | null; episode: EpisodeView }>('PUT', `/api/episodes/${episodeId}/thumbnail`, image),
+  youtubeStats: (id: number) => call<VideoStats[]>('GET', `/api/projects/${id}/youtube/stats`),
+
+  // 유튜브 연결
+  youtube: () => call<YouTubeStatus>('GET', '/api/youtube'),
+  connectYouTube: () => call<{ url: string }>('POST', '/api/youtube/connect'),
+  disconnectYouTube: () => call<YouTubeStatus>('DELETE', '/api/youtube'),
 };
 
 /** 프로젝트 폴더의 파일 주소(자료 열기, PPTX 뽑은 글, 단계 문서). */
