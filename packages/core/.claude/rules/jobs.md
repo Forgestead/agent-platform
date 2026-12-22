@@ -49,4 +49,5 @@ paths:
 ## 구독 (`JobEvents`)
 
 - 메시지는 `job`(상태, 토큰), `activity`(이벤트), `queue`(멈춤, 재개) 셋이다.
-- 구독자가 던지면 그 구독자만 뺀다.
+- 구독자가 던지면 그 구독자만 뺀다(`events/change-feed.ts` 의 `ChangeFeed`). 제품의 기록 변경 알림도 이것으로 만든다.
+- 끝난 상태인지는 `jobs/schema.ts` 의 `isFinished`, 줄 상태의 응답 모양은 `jobs/views.ts` 의 `queueView` 를 쓴다.

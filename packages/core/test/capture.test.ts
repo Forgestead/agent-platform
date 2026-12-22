@@ -1,3 +1,7 @@
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { describe, expect, test } from 'bun:test';
 
 import { capture } from '../src/platform/capture.ts';
@@ -11,6 +15,17 @@ describe('짧은 명령 실행(capture)', () => {
     if (r.kind === 'done') {
       expect(r.out.trim()).toBe('out');
       expect(r.err.trim()).toBe('err');
+    }
+  });
+
+  test('cwd 를 주면 그 폴더에서 돈다', async () => {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), 'capture-')));
+    try {
+      const r = await capture([BUN, '--no-env-file', '-e', 'console.log(process.cwd())'], 10_000, { cwd: dir });
+      expect(r).toMatchObject({ kind: 'done', code: 0 });
+      expect(r.kind === 'done' && realpathSync(r.out.trim())).toBe(dir);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 

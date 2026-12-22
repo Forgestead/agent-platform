@@ -8,6 +8,11 @@ export type Captured =
   /** 띄우지 못했다(실행 파일이 없다 등) */
   | { readonly kind: 'failed'; readonly error: Error };
 
+export interface CaptureOptions {
+  /** 명령을 돌릴 폴더(없으면 지금 폴더). 없는 폴더면 `failed`. */
+  readonly cwd?: string;
+}
+
 /**
  * 짧은 명령(도구 버전 확인 등)을 돌려 표준 출력·오류를 모은다. 환경은 비밀 변수를 뺀 것(`cleanEnv`). 예외를 던지지 않는다.
  *
@@ -18,10 +23,10 @@ export type Captured =
  *
  * 상한은 보통 타이머로 건다(`AbortSignal.timeout` 이나 unref 한 타이머는 Windows 에서 기다림을 풀지 않았다).
  */
-export async function capture(cmd: readonly string[], timeoutMs: number): Promise<Captured> {
+export async function capture(cmd: readonly string[], timeoutMs: number, options: CaptureOptions = {}): Promise<Captured> {
   let child: Bun.Subprocess<'ignore', 'pipe', 'pipe'>;
   try {
-    child = Bun.spawn([...cmd], { env: cleanEnv(), stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' });
+    child = Bun.spawn([...cmd], { ...options, env: cleanEnv(), stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' });
   } catch (e) {
     return { kind: 'failed', error: e instanceof Error ? e : new Error(String(e)) };
   }

@@ -1,4 +1,4 @@
-import { log } from '../log.ts';
+import { ChangeFeed } from '../events/change-feed.ts';
 import type { Job, JobEventRow } from './schema.ts';
 
 /** 줄의 상태(`JobQueue.status()`). */
@@ -29,32 +29,10 @@ export type JobEventListener = (message: JobEventMessage) => void;
 /**
  * 작업 상태 변화와 활동 이벤트의 구독. 제품의 SSE 라우트가 `http/sse.ts` 와 함께 쓴다:
  * `sseResponse((channel) => events.subscribe((m) => channel.send(m.type, JSON.stringify(m))))`.
- * 구독자가 던지면 그 구독자만 뺀다(다른 구독자와 작업 줄을 멈추지 않는다).
+ * 구독자가 던지면 그 구독자만 뺀다(다른 구독자와 작업 줄을 멈추지 않는다, `events/change-feed.ts`).
  */
-export class JobEvents {
-  readonly #listeners = new Set<JobEventListener>();
-
-  /** 구독한다. 돌려준 함수를 부르면 그만 받는다. */
-  subscribe(listener: JobEventListener): () => void {
-    this.#listeners.add(listener);
-    return () => {
-      this.#listeners.delete(listener);
-    };
-  }
-
-  publish(message: JobEventMessage): void {
-    for (const listener of [...this.#listeners]) {
-      try {
-        listener(message);
-      } catch (e) {
-        this.#listeners.delete(listener);
-        log.warn(`작업 이벤트 구독자를 뺐습니다(받다가 실패): ${(e as Error).message}`);
-      }
-    }
-  }
-
-  /** 지금 구독자 수. */
-  get size(): number {
-    return this.#listeners.size;
+export class JobEvents extends ChangeFeed<JobEventMessage> {
+  constructor() {
+    super('작업 이벤트');
   }
 }
