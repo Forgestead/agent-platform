@@ -15,6 +15,7 @@ export function systemRoutes(app: Hono, s: Services): void {
       expRunBlocked: s.experiments.runBlockedReason(),
       chatRunBlocked: s.experiments.chatRunBlockedReason(),
       model: s.config.model,
+      startedAt: s.program.startedAt,
     }),
   );
 }

@@ -40,6 +40,11 @@ export class RunService {
     this.#d = deps;
   }
 
+  /** 지금 도는 실행 수. */
+  get activeCount(): number {
+    return this.#active.size;
+  }
+
   /** 앞 프로세스에서 돌던 실행은 끊긴 것으로 닫는다. */
   closeStale(): void {
     for (const run of this.#d.store.activeRuns()) {

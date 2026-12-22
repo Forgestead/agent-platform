@@ -2,8 +2,12 @@ import { join } from 'node:path';
 
 import { type RunClaude, runClaude } from '@forgestead/agent-core/claude/runner.ts';
 import { log } from '@forgestead/agent-core/log.ts';
+import { MaintainService } from '@forgestead/agent-core/maintain/service.ts';
+import { supervised } from '@forgestead/agent-core/platform/run-mode.ts';
+import type { RunningProgram } from '@forgestead/agent-core/platform/running-build.ts';
 
-import type { AppConfig } from '../config/config.ts';
+import { APP_NAME, SERVER_PACKAGE } from '../app-info.ts';
+import { type AppConfig, ENV_KEYS } from '../config/config.ts';
 import type { ResearchDatabase } from '../db/open.ts';
 import { RecordEvents } from '../events/record-events.ts';
 import { ExperimentService } from '../experiment/experiment-service.ts';
@@ -22,6 +26,7 @@ import { CandidateService } from '../reference/candidate-service.ts';
 import { type Downloaded, downloadPdf } from '../reference/download.ts';
 import { ReferenceService } from '../reference/reference-service.ts';
 import type { ToolServices } from '../tools/research-tools.ts';
+import { appProgram } from './program.ts';
 
 /** 기동 때 한 번 조립하는 서비스 묶음. HTTP 라우트는 `http/app.ts` 가 이것으로 만든다. */
 export interface Services extends ToolServices {
@@ -31,6 +36,11 @@ export interface Services extends ToolServices {
   readonly harness: HarnessService;
   readonly harnessStore: HarnessStore;
   readonly runs: RunService;
+  /** 상단바 렌치 버튼의 「플랫폼 관리」. */
+  readonly maintain: MaintainService;
+  readonly program: RunningProgram;
+  /** 재시작하면 끊기는 것의 수: 도는 작업, 도는 실험, 플랫폼 관리 요청. 줄 선 작업은 다시 뜬 뒤 돈다. */
+  busy(): number;
   /** 앞 프로세스에서 끊긴 작업과 하네스 실행을 정리하고 작업 줄을 돌린다. */
   start(): void;
   /** 도는 작업을 중단하고 기다린다(줄 선 작업은 다음 기동에 돈다). */
@@ -54,6 +64,8 @@ export interface ServicesOptions {
   /** PR 검사를 다시 보는 간격과 상한(시험이 줄인다). */
   readonly ciPollMs?: number;
   readonly ciTimeoutMs?: number;
+  /** 지금 도는 프로그램(「재시작 적용」 판정). `main.ts` 가 가장 먼저 잡아 넘긴다. */
+  readonly program?: RunningProgram;
 }
 
 /** 조립 한 곳: 서비스를 만들고 서로 잇는다. `config.port` 는 실제로 연 포트여야 한다. */
@@ -120,10 +132,31 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
     ciPollMs: options.ciPollMs ?? 30_000,
     ciTimeoutMs: options.ciTimeoutMs ?? 30 * 60_000,
   });
-  const services = { ...tools, config, recordEvents, jobs, harness, harnessStore, runs };
+  const { queue } = jobs;
+  const program = options.program ?? appProgram();
+  const maintain = new MaintainService({
+    db,
+    run,
+    appName: APP_NAME,
+    serverPackage: SERVER_PACKAGE,
+    home,
+    repoDir: config.maintainRepoDir,
+    repoEnvKey: ENV_KEYS.maintainRepoDir,
+    port: config.port,
+    model: config.model,
+    effort: config.effort,
+    program,
+    supervised: supervised(config.runMode),
+    denyReadDirs: shellDenyPaths,
+    limitedUntil: () => queue.status().pausedUntil,
+    onLimit: (until, reason) => queue.pause(until, reason),
+  });
+  const services = { ...tools, config, recordEvents, jobs, harness, harnessStore, runs, maintain, program };
   return {
     ...services,
+    busy: () => (queue.status().running === null ? 0 : 1) + runs.activeCount + (maintain.busy() ? 1 : 0),
     start() {
+      services.maintain.start();
       // 끊긴 작업은 닫고(기록 상태도 맞춘다) 줄을 돌린다
       const closed = services.jobs.start();
       // 연구 하네스: 끊긴 작업과 실험 실행을 정리하고, PR 을 올린 작업은 병합 기다리기를 다시 한다
@@ -132,6 +165,8 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
         log.warn(`앞 실행에서 끝나지 않은 작업 ${closed.length}개를 닫았습니다.`);
       }
     },
-    stop: () => services.jobs.close(),
+    async stop() {
+      await Promise.all([services.jobs.close(), services.maintain.close()]);
+    },
   };
 }

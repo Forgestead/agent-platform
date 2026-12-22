@@ -12,6 +12,10 @@ export const KEYS = {
   baselinePrefix: 'ra-baseline.',
   /** 대화 입력의 마지막 모드(뒤에 프로젝트 id): RUN(「실행」) 또는 WEB(「웹」) */
   chatModePrefix: 'ra-chat-mode.',
+  /** 플랫폼 관리: 마지막으로 본 대화, 고른 모델, 「재시작 적용」 뒤 창을 다시 열 표시 */
+  maintainThread: 'ra-maintain-thread',
+  maintainModel: 'ra-maintain-model',
+  maintainReopen: 'ra-maintain-reopen',
 } as const;
 
 function store(): Storage | null {
