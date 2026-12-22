@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-import { DB_FILE } from '../db/open.ts';
+import { DB_FILE } from '../app-info.ts';
 
 /** 소스 기준 폴더(`server/`). `bun run dev` 는 여기서 돌아 보통 홈과 같다. */
 export const SOURCE_HOME = resolve(import.meta.dir, '../..');

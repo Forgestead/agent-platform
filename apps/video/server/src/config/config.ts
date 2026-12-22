@@ -7,12 +7,9 @@ import { log } from '@forgestead/agent-core/log.ts';
 import { registerSecretKeys } from '@forgestead/agent-core/platform/child-env.ts';
 import type { PeerOptions } from '@forgestead/agent-core/platform/peers.ts';
 
-import pkg from '../../package.json' with { type: 'json' };
+import { APP_VERSION, DEFAULT_PORT } from '../app-info.ts';
 import { DEFAULT_GOOGLE_VOICE } from '../render/google-tts.ts';
 import { PEER_ENV_KEYS, peersConfig } from './peers.ts';
-
-/** 화면·API 포트(설계 2장). 연구는 8780, dev 는 8777 을 쓴다. */
-export const DEFAULT_PORT = 8790;
 
 /** 프로젝트 폴더들이 놓이는 곳(홈 기준). */
 export const PROJECTS_DIR = 'projects';
@@ -109,7 +106,7 @@ export function loadConfig(osEnv: EnvMap, fileEnv: ReadonlyMap<string, string>, 
     access: accessConfig(get(ENV_KEYS.origins) ?? undefined, get(ENV_KEYS.hosts) ?? undefined),
     peers: peersConfig(get),
     staticDir: findStaticDir(),
-    version: pkg.version,
+    version: APP_VERSION,
   };
 }
 

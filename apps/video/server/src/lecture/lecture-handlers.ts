@@ -1,13 +1,13 @@
 import { join } from 'node:path';
 
+import type { RunClaude } from '@forgestead/agent-core/claude/runner.ts';
 import type { JobContext, JobQueue } from '@forgestead/agent-core/jobs/queue.ts';
 import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 
 import { CHARS_PER_SECOND } from '../api/reading.ts';
 import type { AssetService } from '../asset/asset-service.ts';
-import type { RunClaude } from '../boot/services.ts';
 import type { AppConfig, TtsConfig } from '../config/config.ts';
-import { lectureRequest } from '../jobs/requests.ts';
+import { lectureRequest } from '../jobs/kinds.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import type { RenderOptions, RenderResult } from '../render/render-episode.ts';
 import { speechFor } from '../render/speech.ts';

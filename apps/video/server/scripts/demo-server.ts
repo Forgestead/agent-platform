@@ -32,7 +32,7 @@ const database = openVideoDatabase(home);
 let services: Services | null = null;
 const talk = demoResponder(() => services!);
 const runner = fakeRunner(async (req, tools) => (await demoLecture(services!, req, tools)) ?? talk(req, tools));
-services = createServices({ config, database, runClaude: runner.run, fetch: demoGoogle().fetch });
+services = createServices(config, database, { runClaude: runner.run, fetch: demoGoogle().fetch });
 const listener = listen(config.port);
 // 작업 줄을 돌리기 전에 넣는다: 첫 자료 분석이 코멘트까지 보고 돈다
 if (process.env.VIDEO_AGENT_DEMO_SEED !== '0') {

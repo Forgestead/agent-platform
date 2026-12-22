@@ -4,8 +4,9 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, test } from 'bun:test';
 
+import { DEFAULT_PORT } from '../src/app-info.ts';
 import { ensureEnvFile, ENV_TEMPLATE } from '../src/boot/env-template.ts';
-import { DEFAULT_PORT, ENV_KEYS, loadConfig, RETIRED_KEYS, retiredKeyUses, retiredKeyWarnings } from '../src/config/config.ts';
+import { ENV_KEYS, loadConfig, RETIRED_KEYS, retiredKeyUses, retiredKeyWarnings } from '../src/config/config.ts';
 
 const homes: string[] = [];
 

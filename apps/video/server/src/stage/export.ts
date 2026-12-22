@@ -206,14 +206,3 @@ function cutBytes(text: string, max: number): string {
   const cut = out.replace(/[. ]+$/, '');
   return cut === '' ? '영상' : cut;
 }
-
-/**
- * 첨부로 내려받게 하는 `Content-Disposition` 값. 한글 이름은 `filename*`(RFC 5987, UTF-8 퍼센트 인코딩)로,
- * 그것을 모르는 클라이언트에는 ASCII 이름을 준다.
- */
-export function attachmentDisposition(file: Pick<ExportFile, 'name' | 'asciiName'>): string {
-  const ascii = file.asciiName.replace(/[^\x20-\x7e]|["\\]/g, '_');
-  // encodeURIComponent 가 남기는 ' ( ) * 도 RFC 5987 의 attr-char 가 아니라 인코딩한다
-  const encoded = encodeURIComponent(file.name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
-  return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
-}

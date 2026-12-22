@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import type { Scene, ScenesData } from '../src/api/stage-data.ts';
-import { attachmentDisposition, csvCell, exportFile, exportFormat, safeFileName, scenesCsv, scriptText } from '../src/stage/export.ts';
+import { csvCell, exportFile, exportFormat, safeFileName, scenesCsv, scriptText } from '../src/stage/export.ts';
 import { stageMarkdown } from '../src/stage/markdown.ts';
 import { timeScript } from '../src/stage/reading-time.ts';
 import { samplePlan, tinyPdf } from './support/fixtures.ts';
@@ -262,14 +262,6 @@ describe('내보낼 파일', () => {
     expect(accents.split(' ')[0]!.length % 2).toBe(0);
     // 짧은 이름은 그대로
     expect(exportFile('md', { ...input, stage: 'PLAN', data: samplePlan(1) }).name).toBe('신제품_ 소개_3분 기획 2판.md');
-  });
-
-  test('첨부 머리: ASCII 이름과 한글 이름(filename*)', () => {
-    const value = attachmentDisposition({ name: "신제품 (1)'s 장면 1판.csv", asciiName: 'scenes.v1.csv' });
-    expect(value).toStartWith('attachment; filename="scenes.v1.csv"; filename*=UTF-8\'\'');
-    const encoded = value.slice(value.indexOf("''") + 2);
-    expect(encoded).toMatch(/^[A-Za-z0-9%._~!#$&+^`|-]+$/);
-    expect(decodeURIComponent(encoded)).toBe("신제품 (1)'s 장면 1판.csv");
   });
 });
 

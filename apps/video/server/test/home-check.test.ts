@@ -4,8 +4,8 @@ import { join, resolve } from 'node:path';
 
 import { afterEach, describe, expect, test } from 'bun:test';
 
+import { DB_FILE } from '../src/app-info.ts';
 import { misplacedHomeWarning, SOURCE_HOME } from '../src/boot/home-check.ts';
-import { DB_FILE } from '../src/db/open.ts';
 
 const dirs: string[] = [];
 

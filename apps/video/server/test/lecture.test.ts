@@ -2,7 +2,7 @@ import type { ClaudeRunRequest } from '@forgestead/agent-core/claude/runner.ts';
 import type { FakeTools } from '@forgestead/agent-core/testing/fake-claude.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { READ_RULES, WRITE_TOOLS } from '../src/jobs/requests.ts';
+import { READ_RULES, WRITE_TOOLS } from '../src/jobs/kinds.ts';
 import type { RenderOptions } from '../src/render/render-episode.ts';
 import { lectureToolName } from '../src/tools/lecture-tools.ts';
 import { type Harness, harness } from './support/harness.ts';

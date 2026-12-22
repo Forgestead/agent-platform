@@ -1,4 +1,6 @@
-import { type ClaudeRunResult, isSessionMissing } from '@forgestead/agent-core/claude/types.ts';
+import { resumeOrRestart } from '@forgestead/agent-core/claude/resume.ts';
+import type { RunClaude } from '@forgestead/agent-core/claude/runner.ts';
+import type { ClaudeRunResult } from '@forgestead/agent-core/claude/types.ts';
 import type { JobContext, JobQueue } from '@forgestead/agent-core/jobs/queue.ts';
 import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 import type { JobStore } from '@forgestead/agent-core/jobs/store.ts';
@@ -6,13 +8,12 @@ import type { JobStore } from '@forgestead/agent-core/jobs/store.ts';
 import { CHARS_PER_SECOND } from '../api/reading.ts';
 import { type JobKind, type ProjectSettings, STAGE_LABELS, type StageName } from '../api/stage-data.ts';
 import { type AssetService, NO_NOTES_MESSAGE } from '../asset/asset-service.ts';
-import type { RunClaude } from '../boot/services.ts';
 import type { AppConfig } from '../config/config.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import type { StageJobInput, StageService } from '../stage/stage-service.ts';
 import { createVideoServer } from '../tools/video-tools.ts';
-import { buildContext, jobPrompt, type PromptContext, type PromptJob, systemAppend } from './prompt.ts';
-import { buildRequest, type JobSpec, specFor, stageSessionOf } from './requests.ts';
+import { buildRequest, type JobSpec, specFor, stageSessionOf } from './kinds.ts';
+import { buildContext, jobPrompt, type PromptContext, type PromptJob, systemAppend } from './prompts.ts';
 
 export interface HandlerDeps {
   readonly config: AppConfig;
@@ -24,7 +25,7 @@ export interface HandlerDeps {
 }
 
 /**
- * 작업 줄 처리기(core `JobQueue.handle`). 작업마다 맞춤 도구 서버를 새로 만들고, 표(`requests.ts`)대로 실행기에 요청한다.
+ * 작업 줄 처리기(core `JobQueue.handle`). 작업마다 맞춤 도구 서버를 새로 만들고, 표(`kinds.ts`)대로 실행기에 요청한다.
  * 성공한 실행만 `ctx.noteRun` 으로 남긴다(실패한 실행의 토큰은 core 큐가 남긴다).
  */
 export function registerHandlers(queue: JobQueue, deps: HandlerDeps): void {
@@ -78,17 +79,11 @@ async function stageJob(deps: HandlerDeps, job: Job, ctx: JobContext): Promise<u
     append: systemAppend(context),
   };
   const resume = stageSessionOf(deps.jobs, projectId, job.id);
-  let run: ClaudeRunResult;
-  try {
-    run = await runOnce(deps, job, ctx, spec, { ...parts, resume });
-  } catch (e) {
-    // 이어 쓸 세션이 지워졌으면(Claude Code 의 세션 파일 정리 등) 새 세션으로 한 번 더 돈다
-    if (resume === null || !isSessionMissing(e)) {
-      throw e;
-    }
-    ctx.emit('INFO', '이어 쓸 단계 세션이 없어 새 세션으로 시작합니다.');
-    run = await runOnce(deps, job, ctx, spec, { ...parts, resume: null });
-  }
+  // 이어 쓸 세션이 지워졌으면(Claude Code 의 세션 파일 정리 등) 새 세션으로 한 번 더 돈다
+  const run = await resumeOrRestart(resume, (session) => runOnce(deps, job, ctx, spec, { ...parts, resume: session }), {
+    signal: ctx.signal,
+    onRestart: () => ctx.emit('INFO', '이어 쓸 단계 세션이 없어 새 세션으로 시작합니다.'),
+  });
   ctx.noteRun(run);
   const saved = deps.stages.versionOfJob(job.id);
   if (saved !== null) {

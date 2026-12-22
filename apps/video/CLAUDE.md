@@ -11,6 +11,7 @@ Video Agent 는 유튜브 영상의 기획, 대본, 장면을 Claude 와 함께 
 cd server && bun run typecheck && bun run test    # 서버 타입 검사, 시험
 cd server && bun run test test/<파일>.test.ts     # 시험 파일 하나
 cd web && bun run typecheck && bun run test && bun run build   # 화면 앱(빌드 결과는 server/static/app)
+cd server && bun run product:check                 # 제품 틀 점검(core product-check, CI 도 돌린다)
 cd server && bun run lint && cd ../web && bun run lint  # 포맷, 린트(core lint/ 한 벌). 고치기는 bun run format
 ```
 
@@ -31,7 +32,7 @@ cd server && bun run lint && cd ../web && bun run lint  # 포맷, 린트(core li
 
 ## 공통 코어
 
-- `@forgestead/agent-core` 는 태그(`github:Forgestead/agent-core#v0.4.0`)로만 받는다. 브랜치, 커밋 해시, 로컬 링크로
+- `@forgestead/agent-core` 는 태그(`github:Forgestead/agent-core#v0.6.0`)로만 받는다. 브랜치, 커밋 해시, 로컬 링크로
   바꾸지 않는다.
 - core 를 고치지 않는다. 부족한 것은 제품에서 얇게 감싸고 PR 본문의 「주의, 남은 일」에 적는다.
 - core 함정을 따른다.
@@ -46,8 +47,8 @@ cd server && bun run lint && cd ../web && bun run lint  # 포맷, 린트(core li
 
 - Claude 는 파일을 쓰지 않는다. 기록은 맞춤 도구 다섯 개(`src/tools/video-tools.ts`)로만 남기고, 단계 문서(md)는
   서버가 기록에서 만든다(`src/stage/markdown.ts`).
-- 작업 종류별 도구, 권한, 상한, 세션은 `src/jobs/requests.ts` 한 곳에서 정한다. 금지 목록(Bash, Edit, Write,
-  NotebookEdit, MultiEdit)과 `dontAsk` 를 빼지 않는다. `test/job-requests.test.ts` 가 이를 확인한다.
+- 작업 종류별 도구, 권한, 상한, 세션은 `src/jobs/kinds.ts` 한 곳에서 정한다. 금지 목록(Bash, Edit, Write,
+  NotebookEdit, MultiEdit)과 `dontAsk` 를 빼지 않는다. `test/job-kinds.test.ts` 가 이를 확인한다.
 - 읽기 도구는 이름(`Read`)이 아니라 경로 규칙(`READ_RULES` = core `inWorkDir('Read', 'Glob', 'Grep')`, `Read(./**)` 꼴)으로
   허용한다. 이름만 주면 `dontAsk` 에서도 프로젝트 폴더 밖이 읽힌다(Claude Code 2.1.346 실측). 규칙을 바꾸면
   `bun run video:smoke` 의 「읽기 범위」를 본다.
@@ -57,7 +58,7 @@ cd server && bun run lint && cd ../web && bun run lint  # 포맷, 린트(core li
 - 단계 전이(실행, 승인, 피드백, 낡음)는 `src/stage/machine.ts` 의 순수 함수가 정한다. 서비스와 화면은 그 결과
   (`StageView.actions` 의 거절 이유)를 그대로 쓰고 같은 판단을 다시 하지 않는다.
 - 프로젝트 설정(분류, 목표 길이)을 바꿀 수 있는지도 `machine.ts` 의 `decideSettings` 가 정한다(단계 작업이 줄에 있거나
-  돌면 409). 분류는 `src/api/stage-data.ts` 의 `CATEGORIES` 와 라벨 표, Claude 에게 가는 지침은 `src/jobs/prompt.ts` 의
+  돌면 409). 분류는 `src/api/stage-data.ts` 의 `CATEGORIES` 와 라벨 표, Claude 에게 가는 지침은 `src/jobs/prompts.ts` 의
   `CATEGORY_GUIDES` 에 더한다. 프로젝트 이름과 코멘트의 길이, 목표 길이의 범위와 허용 폭, 코멘트 다듬기는
   `src/api/limits.ts` 의 상수와 함수를 서버와 화면이 함께 쓴다(같은 값을 따로 두지 않는다).
 - 기획 판에는 서버가 만들 때의 설정을 찍는다(`PlanData.madeWith`, Claude 입력이 아니다). 설정이 바뀌어도 판을 낡게
