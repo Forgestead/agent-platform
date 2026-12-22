@@ -6,6 +6,7 @@ import { log } from '@forgestead/agent-core/log.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { and, desc, eq } from 'drizzle-orm';
 
+import type { LectureSettings } from '../api/lecture.ts';
 import { checkSpeechRate, PROJECT_NAME_MAX_CHARS, TARGET_MAX_SEC, TARGET_MIN_SEC } from '../api/limits.ts';
 import { CATEGORIES, type Category, CATEGORY_LABELS, type JobKind, type ProjectSettings, STAGES } from '../api/stage-data.ts';
 import type { ProjectSummary } from '../api/types.ts';
@@ -156,6 +157,19 @@ export class ProjectService {
       return row;
     }
     const updated = this.deps.db.update(project).set({ name, category, targetSec, speechRate }).where(eq(project.id, id)).returning().get();
+    this.deps.records.publish({ projectId: id, what: 'project' });
+    return updated;
+  }
+
+  /** 강의 영상의 자동 진행 설정(주제 승인, 대본 승인)을 고친다. 주지 않은 것은 그대로 둔다. 이미 넣은 작업에는 닿지 않는다. */
+  setLectureSettings(id: number, patch: Partial<LectureSettings>): ProjectRow {
+    const row = this.get(id);
+    const updated = this.deps.db
+      .update(project)
+      .set({ approveTopics: patch.approveTopics ?? row.approveTopics, approveScripts: patch.approveScripts ?? row.approveScripts })
+      .where(eq(project.id, id))
+      .returning()
+      .get();
     this.deps.records.publish({ projectId: id, what: 'project' });
     return updated;
   }

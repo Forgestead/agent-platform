@@ -44,9 +44,15 @@
 
 ## 상태
 
-0.10.0 입니다. 강의 영상 자동 제작(설계 `docs/specs/2026-12-21-lecture-video.md`)의 첫 부품인 렌더러가 들어왔습니다:
-`cd server && bun run render:sample` 이 시료 화면 설계로 1080p mp4, 자막, 썸네일 바탕을 만듭니다(Chrome 이나 Chromium,
-ffmpeg 필요, 음성은 아직 정적). 음성, 업로드는 아직 없습니다. 계획은 조직 프로젝트 「영상」
+0.11.0 입니다. 강의 영상 자동 제작(설계 `docs/specs/2026-12-21-lecture-video.md`)의 서버 쪽 두 단계가 들어왔습니다.
+
+- 렌더러: `cd server && bun run render:sample` 이 시료 화면 설계로 1080p mp4, 자막, 썸네일 바탕을 만듭니다(Chrome 이나
+  Chromium, ffmpeg 필요, 음성은 아직 정적).
+- 강의 작업(API 만, 화면은 다음 판): 분류가 강의인 프로젝트에 정리 노트(md)를 올리고 `POST /api/projects/:id/lecture/topics`
+  로 주제 나누기 -> 편마다 대본과 화면 설계 -> 영상 만들기가 자동으로 이어집니다. 승인 단계는
+  `PUT /api/projects/:id/lecture/settings` 로 켭니다.
+
+음성, 업로드는 아직 없습니다. 계획은 조직 프로젝트 「영상」
 보드에 있습니다.
 
 ## 준비

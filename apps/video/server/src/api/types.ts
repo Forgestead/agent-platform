@@ -188,7 +188,7 @@ export interface QueueView {
   readonly pauseReason: string | null;
 }
 
-export type RecordWhat = 'project' | 'asset' | 'stage' | 'question';
+export type RecordWhat = 'project' | 'asset' | 'stage' | 'question' | 'episode';
 
 /** 기록 변경 알림(SSE `record`). */
 export interface RecordChange {

@@ -10,10 +10,13 @@ import type { JobKind } from '../api/stage-data.ts';
 import { AssetService } from '../asset/asset-service.ts';
 import type { AppConfig } from '../config/config.ts';
 import type { VideoDatabase } from '../db/open.ts';
-import { asset } from '../db/schema.ts';
+import { asset, episode } from '../db/schema.ts';
 import { RecordEvents } from '../events/record-events.ts';
 import { registerHandlers } from '../jobs/handlers.ts';
+import { EpisodeService } from '../lecture/episode-service.ts';
+import { registerLectureHandlers, type RenderEpisode } from '../lecture/lecture-handlers.ts';
 import { ProjectService } from '../project/project-service.ts';
+import { renderEpisode } from '../render/render-episode.ts';
 import { StageService } from '../stage/stage-service.ts';
 
 /** 실행기(core `runClaude`). 시험은 core `fakeRunner().run` 을 넘긴다. */
@@ -23,6 +26,8 @@ export interface ServicesOptions {
   readonly config: AppConfig;
   readonly database: VideoDatabase;
   readonly runClaude: RunClaude;
+  /** 강의 영상 렌더링. 주지 않으면 실제 렌더러(브라우저, ffmpeg). 시험은 가짜를 넘긴다. */
+  readonly renderEpisode?: RenderEpisode;
 }
 
 export interface Services {
@@ -34,6 +39,7 @@ export interface Services {
   readonly projects: ProjectService;
   readonly assets: AssetService;
   readonly stages: StageService;
+  readonly episodes: EpisodeService;
   /** 끊긴 작업을 닫고 자료 상태를 맞춘 뒤 작업 줄을 돌린다. */
   start(): void;
   /** 도는 작업을 중단하고 기다린다(줄 선 작업은 다음 기동에 돈다). */
@@ -54,15 +60,28 @@ export function createServices(options: ServicesOptions): Services {
   const projects = new ProjectService({ db, home: config.home, jobs, records, abortJob });
   const assets = new AssetService({ db, projects, records, submit, abortJob });
   const stages = new StageService({ db, jobs, projects, assets, records, submit });
+  const episodes = new EpisodeService({ db, jobs, projects, assets, records, submit });
 
   // 자료 분석이 어떻게 끝났든(완료·실패·중단, 줄에서 중단) 자료 상태를 맞춘다
   jobEvents.subscribe((message) => {
     if (message.type === 'job' && message.job.kind === 'MATERIAL' && isFinished(message.job.status)) {
       assets.finishFromJob(message.job);
     }
+    // 편 작업(대본, 화면과 렌더)이 실패하거나 멈추면 편 상태를 맞춘다
+    if (message.type === 'job' && isFinished(message.job.status)) {
+      episodes.finishFromJob(message.job);
+    }
   });
 
   registerHandlers(queue, { config, jobs, projects, assets, stages, runClaude: options.runClaude });
+  registerLectureHandlers(queue, {
+    config,
+    projects,
+    assets,
+    episodes,
+    runClaude: options.runClaude,
+    renderEpisode: options.renderEpisode ?? renderEpisode,
+  });
 
   let started = false;
   return {
@@ -74,6 +93,7 @@ export function createServices(options: ServicesOptions): Services {
     projects,
     assets,
     stages,
+    episodes,
     start() {
       if (started) {
         return;
@@ -92,6 +112,17 @@ export function createServices(options: ServicesOptions): Services {
         const job = row.jobId === null ? null : jobs.find(row.jobId);
         if (job !== null && isFinished(job.status)) {
           assets.finishFromJob(job);
+        }
+      }
+      // 편도 같다: 쓰는 중, 만드는 중에 끊긴 편을 실패로 맞춘다
+      for (const row of db
+        .select()
+        .from(episode)
+        .where(inArray(episode.status, ['WRITING', 'RENDERING']))
+        .all()) {
+        const job = row.jobId === null ? null : jobs.find(row.jobId);
+        if (job !== null && isFinished(job.status)) {
+          episodes.finishFromJob(job);
         }
       }
     },

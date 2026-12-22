@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
+import type { EpisodeStatus } from '../api/lecture.ts';
 import type {
   AssetKind,
   AssetStatus,
@@ -13,6 +14,7 @@ import type {
   StageData,
   StageName,
 } from '../api/stage-data.ts';
+import type { EpisodeVisual } from '../api/visual.ts';
 
 /**
  * 영상 제품의 테이블(설계 6.6). 작업 줄의 `job`·`job_event`·`job_queue_pause` 는 core 것을 다시 내보낸다 — 그래야
@@ -41,6 +43,10 @@ export const project = sqliteTable('project', {
   targetSec: integer('target_sec'),
   /** 말하기 속도(초당 글자, 공백 제외). null 이면 기본(초당 7자). 0.8.0 에서 더했다. */
   speechRate: real('speech_rate'),
+  /** 강의 영상: 주제 나누기 뒤 사람 승인을 기다린다. 0.11.0 에서 더했다. */
+  approveTopics: integer('approve_topics', { mode: 'boolean' }).notNull().default(false),
+  /** 강의 영상: 편의 화면 설계 뒤 사람 승인을 기다린다. */
+  approveScripts: integer('approve_scripts', { mode: 'boolean' }).notNull().default(false),
 });
 
 export const asset = sqliteTable(
@@ -111,6 +117,32 @@ export const question = sqliteTable(
   (t) => [index('idx_question_project').on(t.projectId, t.id)],
 );
 
+/** 강의 영상의 편(설계 `docs/specs/2026-12-21-lecture-video.md`). 주제 나누기가 만들고 편 작업이 화면 설계를 채운다. */
+export const episode = sqliteTable(
+  'episode',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    projectId: integer('project_id')
+      .notNull()
+      .references(() => project.id, { onDelete: 'cascade' }),
+    /** 편 번호(1부터, 프로젝트 안에서). */
+    number: integer('number').notNull(),
+    title: text('title').notNull(),
+    goal: text('goal').notNull(),
+    covers: text('covers', { mode: 'json' }).$type<string[]>().notNull(),
+    targetSec: integer('target_sec').notNull(),
+    status: text('status').$type<EpisodeStatus>().notNull(),
+    visual: text('visual', { mode: 'json' }).$type<EpisodeVisual>(),
+    /** 마지막 작업(화면 설계나 렌더). */
+    jobId: integer('job_id'),
+    error: text('error'),
+    /** 렌더링한 영상의 길이(초). */
+    videoSec: real('video_sec'),
+    createdAt: time('created_at').notNull().default(NOW_MS),
+  },
+  (t) => [uniqueIndex('uq_episode_number').on(t.projectId, t.number)],
+);
+
 /** 키-값 설정(화면에서 바꾸는 값). */
 export const setting = sqliteTable('setting', {
   key: text('key').primaryKey(),
@@ -121,3 +153,4 @@ export type ProjectRow = typeof project.$inferSelect;
 export type AssetRow = typeof asset.$inferSelect;
 export type StageOutputRow = typeof stageOutput.$inferSelect;
 export type QuestionRow = typeof question.$inferSelect;
+export type EpisodeRow = typeof episode.$inferSelect;

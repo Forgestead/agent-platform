@@ -4,6 +4,8 @@ paths:
   - "server/src/api/visual.ts"
   - "server/scripts/render-sample.ts"
   - "server/scripts/samples/**"
+  - "server/src/lecture/**"
+  - "server/src/tools/lecture-tools.ts"
 name: render
 description: >-
   강의 영상 렌더러(server/src/render/)와 화면 설계 형식(api/visual.ts)을 고칠 때 지키는 규칙.
@@ -34,3 +36,11 @@ description: >-
 - 브라우저와 ffmpeg 는 `tools-locate.ts` 로 찾고, 자식 환경은 core `cleanEnv()` 로 준다.
 - ffmpeg 가 먼저 끝나면 입력 관이 끊긴다(`EPIPE`, Bun 1.3.14). 쓰기 오류로 던지지 않고 종료 코드로 판단한다.
 - 실제 렌더 시험(`test/render-episode.test.ts`)은 브라우저나 ffmpeg 가 없으면 건너뛴다.
+
+## 강의 작업
+
+- 편 상태는 `src/lecture/episode-service.ts` 만 바꾼다. 실패와 멈춤은 `finishFromJob`(작업 알림)이 맞춘다.
+- 자동 이음은 처리기 끝에서 `afterTopics`, `afterWrite` 로 한다. 자동 이음에서 지금 끝나 가는 주제 나누기 작업은
+  돌고 있는 작업으로 치지 않는다(`topicsJobId`, 빠뜨리면 편 작업이 409 로 막혔다).
+- 시험의 렌더는 `harness({ renderEpisode })` 로 가짜를 넘기고, 바깥 프로그램 찾기는 `VIDEO_AGENT_BROWSER`,
+  `VIDEO_AGENT_FFMPEG` 에 있는 파일(`process.execPath`)을 준다.

@@ -1,0 +1,219 @@
+import { join } from 'node:path';
+
+import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
+import type { JobStore } from '@forgestead/agent-core/jobs/store.ts';
+import { and, asc, eq } from 'drizzle-orm';
+
+import type { EpisodeTopic, EpisodeView } from '../api/lecture.ts';
+import { countChars } from '../api/reading.ts';
+import type { JobKind } from '../api/stage-data.ts';
+import type { EpisodeVisual } from '../api/visual.ts';
+import type { AssetService } from '../asset/asset-service.ts';
+import type { VideoDatabase } from '../db/open.ts';
+import { episode, type EpisodeRow } from '../db/schema.ts';
+import { NotFoundError } from '../errors.ts';
+import type { RecordEvents } from '../events/record-events.ts';
+import { activeJobsOf } from '../jobs/views.ts';
+import type { ProjectService } from '../project/project-service.ts';
+import { TransitionError } from '../stage/machine.ts';
+
+/** 편 작업의 입력. 주제 나누기는 입력이 없다. */
+export interface EpisodeJobInput {
+  readonly episodeId: number;
+}
+
+/** 편의 렌더 결과가 놓이는 폴더(프로젝트 폴더 기준). */
+export function episodeDir(number: number): string {
+  return join('outputs', 'episodes', String(number));
+}
+
+export interface EpisodeDeps {
+  readonly db: VideoDatabase['db'];
+  readonly jobs: JobStore;
+  readonly projects: ProjectService;
+  readonly assets: AssetService;
+  readonly records: RecordEvents;
+  readonly submit: (kind: JobKind, scope: string, title: string, input: unknown) => Job;
+}
+
+const LECTURE_KINDS: readonly string[] = ['TOPICS', 'EPISODE', 'RENDER'];
+
+/**
+ * 강의 영상의 편(설계 `docs/specs/2026-12-21-lecture-video.md`). 노트 -> 주제 나누기 -> 편마다 화면 설계 -> 렌더.
+ * 자동 진행 설정(`project.approveTopics`, `approveScripts`)이 꺼져 있으면 앞 작업이 끝날 때 다음 작업을 넣는다
+ * (`afterTopics`, `afterWrite`, 처리기가 부른다).
+ */
+export class EpisodeService {
+  constructor(private readonly deps: EpisodeDeps) {}
+
+  list(projectId: number): EpisodeRow[] {
+    return this.deps.db.select().from(episode).where(eq(episode.projectId, projectId)).orderBy(asc(episode.number)).all();
+  }
+
+  get(id: number): EpisodeRow {
+    const row = this.deps.db.select().from(episode).where(eq(episode.id, id)).get();
+    if (row === undefined) {
+      throw new NotFoundError(`편을 찾을 수 없습니다(#${id}).`);
+    }
+    return row;
+  }
+
+  view(row: EpisodeRow): EpisodeView {
+    const narration = row.visual?.scenes.flatMap((s) => s.beats.map((b) => b.say)).join('') ?? '';
+    return {
+      id: row.id,
+      projectId: row.projectId,
+      number: row.number,
+      title: row.title,
+      goal: row.goal,
+      covers: row.covers,
+      targetSec: row.targetSec,
+      status: row.status,
+      error: row.error,
+      visual: row.visual ?? null,
+      narrationChars: countChars(narration),
+      videoSec: row.videoSec,
+      videoUrl: row.videoSec === null ? null : `/api/projects/${row.projectId}/files/${episodeDir(row.number)}/episode.mp4`,
+      createdAt: row.createdAt.getTime(),
+    };
+  }
+
+  /** 주제 나누기를 시작한다. 정리 노트(설명 md, txt)가 하나는 있어야 하고, 강의 작업이 돌고 있으면 안 된다. */
+  startTopics(projectId: number): Job {
+    this.deps.projects.get(projectId);
+    if (this.deps.assets.list(projectId, 'BRIEF').length === 0) {
+      throw new TransitionError('정리 노트(md, txt)를 먼저 올리세요.');
+    }
+    this.assertIdle(projectId);
+    if (this.list(projectId).some((e) => e.visual !== null)) {
+      throw new TransitionError('대본, 화면을 쓴 편이 있어 주제를 다시 나눌 수 없습니다.');
+    }
+    return this.deps.submit('TOPICS', String(projectId), '주제 나누기', {});
+  }
+
+  /** 주제 나누기 결과로 편 목록을 바꾼다(맞춤 도구 `save_topics`). 화면 설계가 있는 편이 있으면 거절한다. */
+  replaceTopics(projectId: number, topics: readonly EpisodeTopic[]): EpisodeRow[] {
+    const rows = this.deps.db.transaction((tx) => {
+      const current = tx.select().from(episode).where(eq(episode.projectId, projectId)).all();
+      if (current.some((e) => e.visual !== null)) {
+        throw new TransitionError('대본, 화면을 쓴 편이 있어 주제를 다시 나눌 수 없습니다.');
+      }
+      tx.delete(episode).where(eq(episode.projectId, projectId)).run();
+      return topics.map((t, i) =>
+        tx
+          .insert(episode)
+          .values({ projectId, number: i + 1, ...t, covers: [...t.covers], status: 'PLANNED' })
+          .returning()
+          .get(),
+      );
+    });
+    this.deps.records.publish({ projectId, what: 'episode' });
+    return rows;
+  }
+
+  /** 주제 나누기가 끝났다. 주제 승인을 켜지 않았으면 모든 편의 대본, 화면 작업을 넣는다. */
+  afterTopics(projectId: number, topicsJobId: number): void {
+    if (!this.deps.projects.get(projectId).approveTopics) {
+      this.writeAll(projectId, topicsJobId);
+    }
+  }
+
+  /**
+   * 주제를 승인했다(또는 자동): 아직 쓰지 않은 편 모두의 대본, 화면 작업을 넣는다.
+   * `topicsJobId` 는 자동 이음에서 지금 끝나 가는 주제 나누기 작업이다(돌고 있는 작업으로 치지 않는다).
+   */
+  writeAll(projectId: number, topicsJobId: number | null = null): Job[] {
+    const todo = this.list(projectId).filter((e) => e.status === 'PLANNED' || (e.status === 'FAILED' && e.visual === null));
+    if (todo.length === 0) {
+      throw new TransitionError('대본, 화면을 쓸 편이 없습니다. 주제를 먼저 나누세요.');
+    }
+    return todo.map((e) => this.write(e.id, topicsJobId));
+  }
+
+  /** 편 하나의 대본, 화면 작업을 넣는다(다시 쓰기도 같다). */
+  write(id: number, topicsJobId: number | null = null): Job {
+    const row = this.get(id);
+    this.assertNotBusy(row, topicsJobId);
+    const job = this.deps.submit('EPISODE', String(row.projectId), `${row.number}편 대본, 화면: ${row.title}`, {
+      episodeId: id,
+    } satisfies EpisodeJobInput);
+    this.update(row, { status: 'WRITING', jobId: job.id, error: null });
+    return job;
+  }
+
+  /** 화면 설계를 저장한다(맞춤 도구 `save_episode_visual`). */
+  saveVisual(id: number, visual: EpisodeVisual): void {
+    const row = this.get(id);
+    this.update(row, { visual, status: 'WRITTEN', error: null, videoSec: null });
+  }
+
+  /** 대본, 화면 작업이 끝났다. 대본 승인을 켜지 않았으면 렌더 작업을 넣는다. */
+  afterWrite(id: number): void {
+    const row = this.get(id);
+    if (!this.deps.projects.get(row.projectId).approveScripts && row.visual !== null) {
+      this.render(id);
+    }
+  }
+
+  /** 렌더 작업을 넣는다(대본 승인도 이것이다). */
+  render(id: number): Job {
+    const row = this.get(id);
+    if (row.visual === null) {
+      throw new TransitionError(`${row.number}편은 아직 대본, 화면이 없습니다.`);
+    }
+    this.assertNotBusy(row);
+    const job = this.deps.submit('RENDER', String(row.projectId), `${row.number}편 영상 만들기: ${row.title}`, {
+      episodeId: id,
+    } satisfies EpisodeJobInput);
+    this.update(row, { status: 'RENDERING', jobId: job.id, error: null });
+    return job;
+  }
+
+  /** 렌더가 끝났다. */
+  rendered(id: number, seconds: number): void {
+    this.update(this.get(id), { status: 'RENDERED', videoSec: seconds, error: null });
+  }
+
+  /**
+   * 편 작업이 어떻게 끝났든(실패, 중단, 줄에서 중단) 편 상태를 맞춘다. 완료는 처리기가 이미 맞췄다.
+   * 실패하면 화면 설계가 있으면 `WRITTEN` 으로 돌리지 않고 `FAILED` 와 이유를 남긴다(다시 하기 단추가 보인다).
+   */
+  finishFromJob(job: Job): void {
+    if ((job.kind !== 'EPISODE' && job.kind !== 'RENDER') || job.status === 'DONE') {
+      return;
+    }
+    const id = (job.input as Partial<EpisodeJobInput> | null)?.episodeId;
+    const row = id === undefined ? undefined : this.deps.db.select().from(episode).where(eq(episode.id, id)).get();
+    if (row === undefined || row.jobId !== job.id) {
+      return;
+    }
+    const reason = job.status === 'ABORTED' ? '멈췄습니다.' : (job.error ?? '실패했습니다.');
+    this.update(row, { status: 'FAILED', error: reason });
+  }
+
+  /** 강의 작업(주제 나누기, 편 작업)이 줄에 있거나 돈다면 409. */
+  private assertIdle(projectId: number): void {
+    if (activeJobsOf(this.deps.jobs, projectId).some((j) => LECTURE_KINDS.includes(j.kind))) {
+      throw new TransitionError('강의 작업이 아직 돌고 있습니다. 끝난 뒤 다시 하세요.');
+    }
+  }
+
+  private assertNotBusy(row: EpisodeRow, topicsJobId: number | null = null): void {
+    if (row.status === 'WRITING' || row.status === 'RENDERING') {
+      throw new TransitionError(`${row.number}편 작업이 아직 돌고 있습니다.`);
+    }
+    const splitting = activeJobsOf(this.deps.jobs, row.projectId).some((j) => j.kind === 'TOPICS' && j.id !== topicsJobId);
+    if (splitting) {
+      throw new TransitionError('주제 나누기가 돌고 있습니다. 끝난 뒤 다시 하세요.');
+    }
+  }
+
+  private update(row: EpisodeRow, patch: Partial<Omit<EpisodeRow, 'id' | 'projectId'>>): void {
+    this.deps.db
+      .update(episode)
+      .set(patch)
+      .where(and(eq(episode.id, row.id), eq(episode.projectId, row.projectId)))
+      .run();
+    this.deps.records.publish({ projectId: row.projectId, what: 'episode', id: row.id });
+  }
+}

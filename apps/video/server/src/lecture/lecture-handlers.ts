@@ -1,0 +1,146 @@
+import { join } from 'node:path';
+
+import type { JobContext, JobQueue } from '@forgestead/agent-core/jobs/queue.ts';
+import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
+
+import { CHARS_PER_SECOND } from '../api/reading.ts';
+import type { AssetService } from '../asset/asset-service.ts';
+import type { RunClaude } from '../boot/services.ts';
+import type { AppConfig } from '../config/config.ts';
+import { lectureRequest } from '../jobs/requests.ts';
+import type { ProjectService } from '../project/project-service.ts';
+import type { RenderOptions, RenderResult } from '../render/render-episode.ts';
+import { silentSpeech } from '../render/speech.ts';
+import { BROWSER_MISSING, FFMPEG_MISSING, findBrowser, findFfmpeg } from '../render/tools-locate.ts';
+import { createLectureServer, type LectureToolName } from '../tools/lecture-tools.ts';
+import { episodeDir, type EpisodeJobInput, type EpisodeService } from './episode-service.ts';
+import { episodePrompt, type LecturePromptContext, lectureSystemAppend, topicsPrompt } from './lecture-prompt.ts';
+
+/** 렌더링(시험은 가짜를 넘긴다: 브라우저와 ffmpeg 를 띄우지 않게). */
+export type RenderEpisode = (options: RenderOptions) => Promise<RenderResult>;
+
+export interface LectureHandlerDeps {
+  readonly config: AppConfig;
+  readonly projects: ProjectService;
+  readonly assets: AssetService;
+  readonly episodes: EpisodeService;
+  readonly runClaude: RunClaude;
+  readonly renderEpisode: RenderEpisode;
+}
+
+/**
+ * 강의 영상 작업 처리기. 주제 나누기와 편 작업은 Claude 를 부르고, 렌더는 서버만 돈다.
+ * 성공하면 자동 진행 설정에 따라 다음 작업을 넣는다(`afterTopics`, `afterWrite`).
+ */
+export function registerLectureHandlers(queue: JobQueue, deps: LectureHandlerDeps): void {
+  queue.handle('TOPICS', (job, ctx) => topicsJob(deps, job, ctx));
+  queue.handle('EPISODE', (job, ctx) => episodeJob(deps, job, ctx));
+  queue.handle('RENDER', (job, ctx) => renderJob(deps, job, ctx));
+}
+
+function promptContext(deps: LectureHandlerDeps, projectId: number): LecturePromptContext {
+  const project = deps.projects.get(projectId);
+  return {
+    project,
+    notes: deps.assets.list(projectId, 'BRIEF').map((row) => ({ row, text: deps.assets.briefText(row) })),
+    materials: deps.assets.list(projectId, 'MATERIAL'),
+    episodes: deps.episodes.list(projectId),
+    charsPerSec: project.speechRate ?? CHARS_PER_SECOND,
+  };
+}
+
+async function runLecture(
+  deps: LectureHandlerDeps,
+  job: Job,
+  ctx: JobContext,
+  kind: 'TOPICS' | 'EPISODE',
+  episodeId: number | null,
+  prompt: string,
+): Promise<string> {
+  const projectId = Number(job.scope);
+  const context = promptContext(deps, projectId);
+  const tool: LectureToolName = kind === 'TOPICS' ? 'save_topics' : 'save_episode_visual';
+  const server = createLectureServer({ projectId, jobId: job.id, episodeId, charsPerSec: context.charsPerSec, episodes: deps.episodes }, [
+    tool,
+  ]);
+  const run = await deps.runClaude(
+    lectureRequest(kind, {
+      cwd: deps.projects.dirOf(projectId),
+      prompt,
+      appendSystemPrompt: lectureSystemAppend(context, kind === 'EPISODE'),
+      model: deps.config.model,
+      effort: deps.config.effort,
+      server,
+      signal: ctx.signal,
+      onActivity: ctx.emit,
+    }),
+  );
+  ctx.noteRun(run);
+  return run.text;
+}
+
+async function topicsJob(deps: LectureHandlerDeps, job: Job, ctx: JobContext): Promise<unknown> {
+  const projectId = Number(job.scope);
+  const before = deps.episodes.list(projectId).map((e) => e.id);
+  const text = await runLecture(deps, job, ctx, 'TOPICS', null, topicsPrompt());
+  const after = deps.episodes.list(projectId);
+  // 새 행(id)이 생겼으면 저장한 것이다(같은 목록이라도 다시 저장하면 행이 바뀐다)
+  if (after.length === 0 || after.every((e) => before.includes(e.id))) {
+    throw new Error('Claude 가 save_topics 로 편 목록을 남기지 않고 끝났습니다.');
+  }
+  deps.episodes.afterTopics(projectId, job.id);
+  return { episodes: after.length, text };
+}
+
+async function episodeJob(deps: LectureHandlerDeps, job: Job, ctx: JobContext): Promise<unknown> {
+  const { episodeId } = job.input as EpisodeJobInput;
+  const row = deps.episodes.get(episodeId);
+  const before = row.visual;
+  const text = await runLecture(deps, job, ctx, 'EPISODE', episodeId, episodePrompt(row));
+  const saved = deps.episodes.get(episodeId);
+  if (saved.visual === null || saved.visual === before || saved.status !== 'WRITTEN') {
+    throw new Error('Claude 가 save_episode_visual 로 화면 설계를 남기지 않고 끝났습니다.');
+  }
+  deps.episodes.afterWrite(episodeId);
+  return { episodeId, text };
+}
+
+async function renderJob(deps: LectureHandlerDeps, job: Job, ctx: JobContext): Promise<unknown> {
+  const { episodeId } = job.input as EpisodeJobInput;
+  const row = deps.episodes.get(episodeId);
+  if (row.visual === null) {
+    throw new Error(`${row.number}편은 화면 설계가 없습니다.`);
+  }
+  const browserPath = findBrowser(deps.config.browser);
+  const ffmpegPath = findFfmpeg(deps.config.ffmpeg);
+  if (browserPath === null) {
+    throw new Error(BROWSER_MISSING);
+  }
+  if (ffmpegPath === null) {
+    throw new Error(FFMPEG_MISSING);
+  }
+  const project = deps.projects.get(row.projectId);
+  let lastTenth = -1;
+  const result = await deps.renderEpisode({
+    visual: row.visual,
+    cover: { title: row.visual.title, series: project.name, part: `${row.number}편` },
+    // 음성 엔진은 3단계에서 설정으로 고른다. 지금은 읽는 시간만큼의 정적
+    speech: silentSpeech(project.speechRate ?? CHARS_PER_SECOND),
+    outDir: join(deps.projects.dirOf(row.projectId), episodeDir(row.number)),
+    browserPath,
+    ffmpegPath,
+    signal: ctx.signal,
+    onProgress: (step, ratio) => {
+      const tenth = Math.floor(ratio * 10);
+      if (step === 'frames' && tenth !== lastTenth) {
+        lastTenth = tenth;
+        ctx.emit('INFO', `프레임 ${tenth * 10}%`);
+      }
+    },
+  });
+  if (result.overflow.length > 0) {
+    ctx.emit('INFO', `글자를 줄여도 자리에 넘친 요소: ${result.overflow.join(', ')}`);
+  }
+  deps.episodes.rendered(episodeId, result.seconds);
+  return { episodeId, seconds: result.seconds, frames: result.frames, captured: result.captured };
+}

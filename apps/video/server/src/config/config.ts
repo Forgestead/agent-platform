@@ -24,6 +24,8 @@ export const ENV_KEYS = {
   model: 'VIDEO_AGENT_MODEL',
   effort: 'VIDEO_AGENT_EFFORT',
   claudeExecutable: 'CLAUDE_EXE_COMMAND',
+  browser: 'VIDEO_AGENT_BROWSER',
+  ffmpeg: 'VIDEO_AGENT_FFMPEG',
   origins: 'ACCESS_ALLOWED_ORIGINS',
   hosts: 'ACCESS_ALLOWED_HOSTS',
   ...PEER_ENV_KEYS,
@@ -57,6 +59,10 @@ export interface AppConfig {
   readonly effort: string | null;
   /** Claude Code 실행 파일. null 이면 core 가 찾는다. */
   readonly claudeExecutable: string | null;
+  /** 강의 영상 렌더링의 브라우저(Chrome) 실행 파일. null 이면 스스로 찾는다(`render/tools-locate.ts`). */
+  readonly browser: string | null;
+  /** 강의 영상 렌더링의 ffmpeg. null 이면 PATH 에서 찾는다. */
+  readonly ffmpeg: string | null;
   readonly access: AccessConfig;
   /** 떠 있는 플랫폼 찾기(알림 폴더, 켬/끔). 위 막대 「플랫폼 전환」 메뉴가 쓴다. */
   readonly peers: PeerOptions;
@@ -85,6 +91,8 @@ export function loadConfig(osEnv: EnvMap, fileEnv: ReadonlyMap<string, string>, 
     model: get(ENV_KEYS.model),
     effort: get(ENV_KEYS.effort),
     claudeExecutable: get(ENV_KEYS.claudeExecutable),
+    browser: get(ENV_KEYS.browser),
+    ffmpeg: get(ENV_KEYS.ffmpeg),
     access: accessConfig(get(ENV_KEYS.origins) ?? undefined, get(ENV_KEYS.hosts) ?? undefined),
     peers: peersConfig(get),
     staticDir: findStaticDir(),

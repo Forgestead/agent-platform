@@ -5,6 +5,7 @@ import type { Listener } from '@forgestead/agent-core/claude/types.ts';
 import type { JobStore } from '@forgestead/agent-core/jobs/store.ts';
 
 import type { JobKind, StageName } from '../api/stage-data.ts';
+import { LECTURE_SERVER, type LectureToolName, lectureToolName } from '../tools/lecture-tools.ts';
 import { toolName, VIDEO_SERVER, type VideoToolName } from '../tools/video-tools.ts';
 import { scopeOf } from './views.ts';
 
@@ -63,6 +64,9 @@ export function specFor(kind: JobKind, stage: StageName | null): JobSpec {
   if (kind === 'MATERIAL') {
     return MATERIAL_SPEC;
   }
+  if (kind === 'TOPICS' || kind === 'EPISODE' || kind === 'RENDER') {
+    throw new Error(`강의 작업(${kind})은 lectureRequest 로 만든다.`);
+  }
   const s = kind === 'REVISE' ? stage : kind;
   if (s === null) {
     throw new Error('다시 하기 작업에 단계가 없습니다.');
@@ -111,4 +115,37 @@ const STAGE_KINDS: readonly JobKind[] = ['PLAN', 'SCRIPT', 'SCENES', 'REVISE'];
 export function stageSessionOf(jobs: JobStore, projectId: number, exceptJobId: number): string | null {
   const found = jobs.list({ scope: scopeOf(projectId), kinds: STAGE_KINDS }).find((j) => j.id !== exceptJobId && j.sessionId !== null);
   return found?.sessionId ?? null;
+}
+
+/**
+ * 강의 영상 작업(설계 `docs/specs/2026-12-21-lecture-video.md`). 둘 다 새 세션, 읽기와 그 작업의 저장 도구 하나만 쓴다.
+ *
+ * | 작업 | 도구 | 상한 |
+ * |---|---|---|
+ * | TOPICS 주제 나누기 | 읽기, save_topics | 30분 |
+ * | EPISODE 편 대본, 화면 | 읽기, save_episode_visual | 40분 |
+ */
+export const LECTURE_SPECS = {
+  TOPICS: { tool: 'save_topics', timeoutMs: STAGE_TIMEOUT_MS },
+  EPISODE: { tool: 'save_episode_visual', timeoutMs: 40 * MINUTE },
+} as const satisfies Record<string, { tool: LectureToolName; timeoutMs: number }>;
+
+export function lectureRequest(kind: keyof typeof LECTURE_SPECS, parts: Omit<RequestParts, 'resumeSessionId'>): ClaudeRunRequest {
+  const spec = LECTURE_SPECS[kind];
+  return {
+    cwd: parts.cwd,
+    prompt: parts.prompt,
+    resumeSessionId: null,
+    model: parts.model,
+    effort: parts.effort,
+    permissionMode: 'dontAsk',
+    allowedTools: [...READ_RULES, lectureToolName(spec.tool)],
+    disallowedTools: [...WRITE_TOOLS],
+    appendSystemPrompt: parts.appendSystemPrompt,
+    mcpServers: { [LECTURE_SERVER]: parts.server },
+    timeoutMs: spec.timeoutMs,
+    idleTimeoutMs: IDLE_TIMEOUT_MS,
+    signal: parts.signal,
+    onActivity: parts.onActivity,
+  };
 }
