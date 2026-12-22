@@ -33,22 +33,8 @@ function main(): void {
   });
   const database = openOrExit(() => openResearchDatabase(home));
 
-  const services = createServices(database.db, {
-    model: config.model,
-    effort: config.effort,
-    executable: config.claudeExecutable,
-    // 샌드박스 셸이 플랫폼 알림 폴더(토큰이 든 세 제품의 알림)를 읽거나 고치지 못하게. 기본 자리(~/.forgestead)는
-    // 비밀 자리 목록에도 있다. 홈 밖으로 바꿨을 때도 막으려고 설정값을 넣는다
-    shellDenyPaths: [config.peers.runDir],
-    home,
-  });
-  // 앞 프로세스에서 끊긴 작업은 닫고(기록 상태도 맞춘다) 줄을 돌린다
-  const closed = services.jobs.start();
-  // 연구 하네스: 끊긴 작업과 실험 실행을 정리하고, PR 을 올린 작업은 병합 기다리기를 다시 한다
-  services.harness.recover();
-  if (closed.length > 0) {
-    log.warn(`앞 실행에서 끝나지 않은 작업 ${closed.length}개를 닫았습니다.`);
-  }
+  const services = createServices({ ...config, port: listener.port }, database);
+  services.start();
   // 샌드박스를 띄울 수 없는 PC(Windows, Linux 에 bubblewrap·socat 없음)면 「실행」과 실험 실행이 꺼진 까닭을 남긴다
   const runBlocked = services.experiments.runBlockedReason();
   if (runBlocked !== null) {
@@ -59,16 +45,7 @@ function main(): void {
   if (swept.length > 0) {
     log.info(`남은 실행 임시 폴더 ${swept.length}개를 지웠습니다.`);
   }
-  listener.serve(
-    createHandler(services, {
-      port: listener.port,
-      access: config.access,
-      staticDir: config.staticDir,
-      version: config.version,
-      model: config.model,
-      peers: config.peers,
-    }),
-  );
+  listener.serve(createHandler(services));
   // 요청을 받기 시작한 뒤에 알린다(다른 제품이 알림을 보자마자 확인 호출을 한다). 알림에는 실제로 연 포트를 적는다
   const announced = announcePlatform(researchSelf(config.version, listener.port), config.peers);
   // 정리 단계를 거치지 않고 끝나는 길(처리되지 않은 예외의 process.exit)에서도 알림 파일을 지운다
@@ -79,7 +56,7 @@ function main(): void {
     [
       // 먼저 알림을 지운다: 정리하는 동안 다른 제품의 전환 메뉴에 떠 있는 것으로 보이지 않게
       { name: '플랫폼 알림', run: () => announced.close() },
-      { name: '작업 줄', run: () => services.jobs.close() },
+      { name: '작업 줄', run: () => services.stop() },
       { name: '서버', run: () => listener.server.stop(true) },
       { name: 'DB', run: () => database.close() },
     ],

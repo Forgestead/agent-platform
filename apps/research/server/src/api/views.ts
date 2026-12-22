@@ -1,6 +1,9 @@
 /**
- * API 응답 모양(서버와 화면이 함께 쓴다). 시각은 모두 밀리초 정수(UTC). 이 파일은 같은 폴더의 `research.ts`, `harness.ts` 만 가져온다.
+ * API 응답 모양(서버와 화면이 함께 쓴다). 시각은 모두 밀리초 정수(UTC). 이 파일은 같은 폴더의
+ * `research.ts`, `harness.ts` 와 core `api/jobs.ts` 만 가져온다.
  */
+import type { QueueView } from '@forgestead/agent-core/api/jobs.ts';
+
 import type { HarnessJobKind } from './harness.ts';
 import type {
   AddedBy,
@@ -107,12 +110,8 @@ export interface JobEventView {
   readonly detail?: string | null;
 }
 
-export interface QueueView {
-  readonly running: number | null;
-  readonly queued: number;
-  readonly pausedUntil: number | null;
-  readonly pauseReason: string | null;
-}
+/** 작업 줄의 상태(core `api/jobs.ts`). */
+export type { QueueView };
 
 export interface ActiveJobsView {
   readonly queue: QueueView;

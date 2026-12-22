@@ -3,7 +3,7 @@ import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import type { Hono } from 'hono';
 
 import type { HarnessTaskDetail } from '../api/harness.ts';
-import type { AppServices } from '../boot/services.ts';
+import type { Services } from '../boot/services.ts';
 import { approvalView, reportView, runView, taskView } from '../harness/store.ts';
 import { bool, jsonBody, optionalText, text } from './body.ts';
 
@@ -11,7 +11,7 @@ import { bool, jsonBody, optionalText, text } from './body.ts';
  * 연구 하네스: Manager 대화, 작업, 검증 보고서, 승인, 실험 실행과 그래프, 기준 문서, 연구 폴더 파일 보기.
  * 상태를 바꾸는 요청은 core 접근 보호(같은 출처, 허용 Host)를 지난 화면 요청뿐이다. 승인 결정은 이 길로만 한다(R2).
  */
-export function harnessRoutes(app: Hono, s: AppServices): void {
+export function harnessRoutes(app: Hono, s: Services): void {
   const h = s.harness;
   const pid = (raw: string | undefined) => pathId(raw);
   const inProject = <T extends { projectId: number }>(projectId: number, row: T, what: string): T => {

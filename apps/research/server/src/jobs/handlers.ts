@@ -1,6 +1,6 @@
 import { forkSession } from '@anthropic-ai/claude-agent-sdk';
-import type { ClaudeRunRequest, ClaudeRunResult } from '@forgestead/agent-core/claude/runner.ts';
-import { isSessionMissing } from '@forgestead/agent-core/claude/types.ts';
+import { resumeOrRestart, SESSION_RESTARTED } from '@forgestead/agent-core/claude/resume.ts';
+import type { RunClaude } from '@forgestead/agent-core/claude/runner.ts';
 import type { JobContext } from '@forgestead/agent-core/jobs/queue.ts';
 import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 
@@ -24,9 +24,6 @@ import {
 import { makeRunTempDir, removeRunTempDir } from './run-temp.ts';
 import { sandboxFailureHint } from './sandbox-deps.ts';
 import { type GitIdentity, hostGitIdentity, writeRunGitConfig } from './shell-git.ts';
-
-/** 실행기 하나(실제는 core `runClaude`, 시험은 core `fakeRunner().run`). */
-export type RunFn = (request: ClaudeRunRequest) => Promise<ClaudeRunResult>;
 
 /** 세션의 갈래(fork)를 만들고 새 세션 id 를 돌려준다(실제는 SDK `forkSession`, 시험은 가짜). */
 export type ForkSessionFn = (sessionId: string) => Promise<string>;
@@ -56,7 +53,8 @@ export interface JobResult {
 
 export interface HandlerDeps {
   readonly services: ToolServices;
-  readonly run: RunFn;
+  /** 실행기(실제는 core `runClaude`, 시험은 core `fakeRunner().run`). */
+  readonly run: RunClaude;
   readonly model: string | null;
   readonly effort: string | null;
   /** 샌드박스 셸의 git 사용자(기본: 호스트의 git 전역 설정에서 이름과 메일만). */
@@ -229,15 +227,10 @@ export class Handlers {
     experimentId: number | null,
     proposed: number[] = [],
   ): Promise<JobResult> {
-    try {
-      return await this.#execute(job, ctx, kind, projectId, prompt, session, experimentId, proposed);
-    } catch (e) {
-      if (session === null || !isSessionMissing(e) || ctx.signal.aborted) {
-        throw e;
-      }
-      ctx.emit('INFO', '이어 쓸 세션이 없어 새 세션으로 시작합니다.');
-      return this.#execute(job, ctx, kind, projectId, prompt, null, experimentId, proposed);
-    }
+    return resumeOrRestart(session, (s) => this.#execute(job, ctx, kind, projectId, prompt, s, experimentId, proposed), {
+      signal: ctx.signal,
+      onRestart: () => ctx.emit('INFO', SESSION_RESTARTED),
+    });
   }
 
   async #execute(

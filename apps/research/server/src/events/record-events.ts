@@ -1,4 +1,4 @@
-import { log } from '@forgestead/agent-core/log.ts';
+import { ChangeFeed } from '@forgestead/agent-core/events/change-feed.ts';
 
 /** 기록 종류. 화면은 이 이름으로 다시 읽을 곳과 잠깐 표시할 카드를 고른다. */
 export type RecordKind =
@@ -32,30 +32,19 @@ export interface RecordChange {
 
 export type RecordListener = (change: RecordChange) => void;
 
-/** 기록 변경 알림. `/api/events` 가 구독해 화면에 보낸다. 던지는 구독자만 빼고 계속한다. */
+/** 기록 변경 알림. `/api/events` 가 구독해 화면에 보낸다. 던지는 구독자만 빼고 계속한다(core `ChangeFeed`). */
 export class RecordEvents {
-  readonly #listeners = new Set<RecordListener>();
+  readonly #feed = new ChangeFeed<RecordChange>('기록 알림');
 
   subscribe(listener: RecordListener): () => void {
-    this.#listeners.add(listener);
-    return () => {
-      this.#listeners.delete(listener);
-    };
+    return this.#feed.subscribe(listener);
   }
 
   publish(projectId: number, kind: RecordKind, id: number | null = null, jobId: number | null = null): void {
-    const change: RecordChange = { type: 'record', projectId, kind, id, jobId };
-    for (const listener of [...this.#listeners]) {
-      try {
-        listener(change);
-      } catch (e) {
-        this.#listeners.delete(listener);
-        log.warn(`기록 알림 구독자를 뺍니다: ${(e as Error).message}`);
-      }
-    }
+    this.#feed.publish({ type: 'record', projectId, kind, id, jobId });
   }
 
   get size(): number {
-    return this.#listeners.size;
+    return this.#feed.size;
   }
 }

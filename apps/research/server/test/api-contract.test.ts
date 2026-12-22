@@ -43,7 +43,7 @@ test('가져오는 공통 코어의 응답 파일은 아무것도 가져오지 �
       }
     }
   }
-  expect([...core]).toEqual(['@forgestead/agent-core/api/peers.ts']);
+  expect([...core].sort()).toEqual(['@forgestead/agent-core/api/jobs.ts', '@forgestead/agent-core/api/peers.ts']);
   const bad: string[] = [];
   for (const spec of core) {
     const imports = specsOf(readFileSync(Bun.resolveSync(spec, API_DIR), 'utf8'));

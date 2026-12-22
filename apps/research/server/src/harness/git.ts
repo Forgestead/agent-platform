@@ -1,8 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { cleanEnv } from '@forgestead/agent-core/platform/child-env.ts';
-import { killTree } from '@forgestead/agent-core/platform/process-tree.ts';
+import { capture } from '@forgestead/agent-core/platform/capture.ts';
 
 /** 명령 하나의 결과. */
 export interface ShResult {
@@ -12,30 +11,18 @@ export interface ShResult {
 }
 
 /**
- * 명령을 돌려 출력을 모은다(셸을 거치지 않는 argv). 환경은 비밀을 뺀 것(core `cleanEnv`): git 은 자격 증명 도우미(키체인)로,
- * gh 는 자기 설정으로 인증한다. 상한이 지나면 자손까지 죽인다. 상한 타이머는 unref 하지 않는다(Windows 의 Bun 함정).
+ * 명령을 돌려 출력을 모은다(core `capture`: 셸을 거치지 않는 argv, 상한이 지나면 자손까지 죽인다). 환경은 비밀을 뺀 것이라
+ * git 은 자격 증명 도우미(키체인)로, gh 는 자기 설정으로 인증한다. 띄우지 못하면 127, 상한을 넘기면 124 로 돌려준다.
  */
 export async function sh(cmd: readonly string[], cwd: string, timeoutMs = 120_000): Promise<ShResult> {
-  let child: Bun.Subprocess<'ignore', 'pipe', 'pipe'>;
-  try {
-    child = Bun.spawn([...cmd], { cwd, env: cleanEnv(), stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' });
-  } catch (e) {
-    return { code: 127, out: '', err: e instanceof Error ? e.message : String(e) };
-  }
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const expired = new Promise<ShResult>((resolve) => {
-    timer = setTimeout(() => {
-      void killTree(child.pid);
-      resolve({ code: 124, out: '', err: `${cmd[0]} 이 ${Math.round(timeoutMs / 1000)}초 안에 끝나지 않았습니다.` });
-    }, timeoutMs);
-  });
-  const finished = Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]).then(
-    ([out, err, code]) => ({ code, out, err }),
-  );
-  try {
-    return await Promise.race([finished, expired]);
-  } finally {
-    clearTimeout(timer);
+  const r = await capture(cmd, timeoutMs, { cwd });
+  switch (r.kind) {
+    case 'done':
+      return { code: r.code, out: r.out, err: r.err };
+    case 'failed':
+      return { code: 127, out: '', err: r.error.message };
+    case 'timeout':
+      return { code: 124, out: '', err: `${cmd[0]} 이 ${Math.round(timeoutMs / 1000)}초 안에 끝나지 않았습니다.` };
   }
 }
 

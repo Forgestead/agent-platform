@@ -1,20 +1,21 @@
 import { pathId } from '@forgestead/agent-core/http/params.ts';
 import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
+import { queueView } from '@forgestead/agent-core/jobs/views.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import type { Hono } from 'hono';
 
 import { CHAT_KINDS, CHAT_MODES, type ChatMode, JOB_KINDS, type JobKind } from '../api/research.ts';
 import type { ActiveJobsView, ChatChanges, ChatTurn } from '../api/views.ts';
-import type { AppServices } from '../boot/services.ts';
+import type { Services } from '../boot/services.ts';
 import { commandTimeline } from '../experiment/commands.ts';
 import { fileEdits } from '../jobs/job-records.ts';
 import { jsonBody, optionalText, text } from './body.ts';
-import { eventView, jobView, queueView } from './views.ts';
+import { eventView, jobView } from './views.ts';
 
 const CHAT_TURNS = 200;
 
 /** 작업 줄(도는 것, 줄 선 것), 작업 목록과 활동, 중단, 대화. */
-export function jobRoutes(app: Hono, s: AppServices): void {
+export function jobRoutes(app: Hono, s: Services): void {
   app.get('/api/jobs/active', (c) =>
     c.json<ActiveJobsView>({ queue: queueView(s.jobs.queue.status()), jobs: s.jobs.active().map(jobView) }),
   );
@@ -97,7 +98,7 @@ function chatMode(given: string | null): ChatMode {
 }
 
 /** 대화 한 번. `root` 는 프로젝트 폴더(고친 파일을 그 기준 상대 경로로 보인다). */
-function chatTurn(s: AppServices, job: Job, root: string): ChatTurn {
+function chatTurn(s: Services, job: Job, root: string): ChatTurn {
   const input = job.input as { message?: unknown };
   const result = job.result as { text?: unknown; sessionId?: unknown } | null;
   const outcome = job.status === 'QUEUED' ? { records: {}, files: [], commands: [] } : s.jobs.outcome(job.id, root);

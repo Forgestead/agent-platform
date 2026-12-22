@@ -5,7 +5,7 @@
 import { type ClaudeRunRequest, runClaude } from '@forgestead/agent-core/claude/runner.ts';
 import type { JobEventRow } from '@forgestead/agent-core/jobs/schema.ts';
 
-import type { AppServices } from '../src/boot/services.ts';
+import type { Services } from '../src/boot/services.ts';
 import { makeRunTempDir, removeRunTempDir } from '../src/jobs/run-temp.ts';
 
 /** 도구 호출 하나와 거부(오류) 여부, 결과 글. */
@@ -28,7 +28,7 @@ export interface Probe {
 
 /** 경로 규칙 단계가 쓰는 것(smoke 본문이 넘긴다). */
 export interface RulesContext {
-  readonly s: AppServices;
+  readonly s: Services;
   readonly root: string;
   readonly base: string;
   readonly model: string;

@@ -1,13 +1,12 @@
 import { join } from 'node:path';
 
-import { type AccessConfig, checkAccess } from '@forgestead/agent-core/http/access-control.ts';
+import { checkAccess } from '@forgestead/agent-core/http/access-control.ts';
 import { peerRoutes } from '@forgestead/agent-core/http/peer-routes.ts';
 import { serveStatic } from '@forgestead/agent-core/http/static.ts';
-import type { PeerOptions } from '@forgestead/agent-core/platform/peers.ts';
 import { Hono } from 'hono';
 
 import { APP_DIR } from '../app-info.ts';
-import type { AppServices } from '../boot/services.ts';
+import type { Services } from '../boot/services.ts';
 import { researchSelf } from '../config/peers.ts';
 import { eventsRoute } from './events-route.ts';
 import { experimentRoutes } from './experiment-routes.ts';
@@ -16,40 +15,33 @@ import { jobRoutes } from './job-routes.ts';
 import { projectRoutes } from './project-routes.ts';
 import { referenceRoutes } from './reference-routes.ts';
 import { errorBody, errorResponse } from './respond.ts';
-
-export interface HttpOptions {
-  readonly port: number;
-  readonly access: AccessConfig;
-  readonly staticDir: string | null;
-  readonly version: string;
-  readonly model: string | null;
-  /** 떠 있는 플랫폼 찾기. `announcePlatform` 에 넘기는 것과 같은 것을 준다. */
-  readonly peers: PeerOptions;
-}
+import { systemRoutes } from './system-routes.ts';
 
 /** API 라우트를 모은 Hono 앱. 오류는 `{ ok: false, result }`(`respond.ts`): 입력 400, 없음 404, 충돌 409, 그 밖 500. */
-export function createApi(s: AppServices, options: HttpOptions): Hono {
+export function createApi(s: Services): Hono {
   const app = new Hono();
   app.onError((e, c) => errorResponse(e, c.req.method, c.req.path));
   app.notFound((c) => c.json(errorBody(`없는 API 입니다: ${c.req.method} ${c.req.path}`), 404));
+  systemRoutes(app, s);
   eventsRoute(app, s);
-  projectRoutes(app, s, options);
+  projectRoutes(app, s);
   referenceRoutes(app, s);
   experimentRoutes(app, s);
   jobRoutes(app, s);
   harnessRoutes(app, s);
   // 상단바 「플랫폼 전환」 메뉴: GET /api/platforms, 다른 제품의 확인 호출 GET /api/platforms/self
-  peerRoutes(app, { self: researchSelf(options.version, options.port), opts: options.peers });
+  peerRoutes(app, { self: researchSelf(s.config.version, s.config.port), opts: s.config.peers });
   return app;
 }
 
 /**
  * 요청 처리기: 접근 보호(모든 요청, 경로 무관) -> `/api/*` 는 Hono, 그 밖은 화면 앱 정적 파일(없는 경로는 index.html).
+ * `config.port` 는 실제로 연 포트여야 한다(접근 보호와 자기 소개가 쓴다).
  */
-export function createHandler(s: AppServices, options: HttpOptions): (req: Request) => Promise<Response> {
-  const api = createApi(s, options);
-  const appDir = options.staticDir === null ? null : join(options.staticDir, APP_DIR);
-  const rules = { ...options.access, port: options.port };
+export function createHandler(s: Services): (req: Request) => Promise<Response> {
+  const api = createApi(s);
+  const appDir = s.config.staticDir === null ? null : join(s.config.staticDir, APP_DIR);
+  const rules = { ...s.config.access, port: s.config.port };
   return async (req) => {
     const rejected = checkAccess(req, rules);
     if (rejected !== null) {

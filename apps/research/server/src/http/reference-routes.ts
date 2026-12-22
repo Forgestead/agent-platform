@@ -1,13 +1,13 @@
+import { contentDisposition, safeFileStem } from '@forgestead/agent-core/http/download-name.ts';
 import { pathId } from '@forgestead/agent-core/http/params.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import type { Context, Hono } from 'hono';
 
 import { CANDIDATE_STATES, type CandidateState } from '../api/research.ts';
 import type { AcceptView, ComparisonsView, ErrorBody, JobView, ReferenceView } from '../api/views.ts';
-import type { AppServices } from '../boot/services.ts';
+import type { Services } from '../boot/services.ts';
 import { renderBibEntries } from '../reference/bib.ts';
 import { jsonBody, text, texts } from './body.ts';
-import { rfc5987, safeFileStem } from './download-name.ts';
 import { errorBody } from './respond.ts';
 import { candidateView, comparisonView, jobView, referenceView } from './views.ts';
 
@@ -30,7 +30,7 @@ interface UploadResult {
 }
 
 /** 참고 문헌(올리기, 주소로 추가, 폴더 훑기, 노트, 다시 분석, 지우기), 비교, 검색 후보. */
-export function referenceRoutes(app: Hono, s: AppServices): void {
+export function referenceRoutes(app: Hono, s: Services): void {
   app.get('/api/projects/:id/references', (c) => c.json(s.references.list(pathId(c.req.param('id'))).map(referenceView)));
 
   /** PDF 올리기(multipart, 칸 이름 `file`, 여럿 가능): 검사 -> `references/` 저장 -> 참고 문헌 -> 분석 접수. */
@@ -79,7 +79,7 @@ export function referenceRoutes(app: Hono, s: AppServices): void {
     return new Response(renderBibEntries(s.references.list(id)), {
       headers: {
         'Content-Type': 'application/x-bibtex; charset=utf-8',
-        'Content-Disposition': `attachment; filename="${BIB_DOWNLOAD_NAME}"; filename*=UTF-8''${rfc5987(bibFileName(project.name))}`,
+        'Content-Disposition': contentDisposition(bibFileName(project.name), { ascii: BIB_DOWNLOAD_NAME }),
         'Cache-Control': 'no-store',
         'X-Content-Type-Options': 'nosniff',
       },

@@ -1,14 +1,14 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { isSessionMissing } from '@forgestead/agent-core/claude/types.ts';
+import { resumeOrRestart, SESSION_RESTARTED } from '@forgestead/agent-core/claude/resume.ts';
+import type { RunClaude } from '@forgestead/agent-core/claude/runner.ts';
 import type { JobContext } from '@forgestead/agent-core/jobs/queue.ts';
 import type { JobQueue } from '@forgestead/agent-core/jobs/queue.ts';
 import type { JobStore } from '@forgestead/agent-core/jobs/store.ts';
 
 import type { Role } from '../api/harness.ts';
 import { DEFAULT_ALLOWED_DOMAINS } from '../api/research.ts';
-import type { RunFn } from '../jobs/handlers.ts';
 import { makeRunTempDir, removeRunTempDir } from '../jobs/run-temp.ts';
 import { sandboxFailureHint } from '../jobs/sandbox-deps.ts';
 import { type GitIdentity, writeRunGitConfig } from '../jobs/shell-git.ts';
@@ -30,7 +30,7 @@ export interface HarnessContext {
   readonly runs: RunService;
   readonly git: GitOps;
   readonly host: GitHost;
-  readonly run: RunFn;
+  readonly run: RunClaude;
   readonly effort: string | null;
   /** 역할별 모델(없으면 역할 기본: Manager, Verification 은 opus, 나머지 sonnet). */
   readonly models: Partial<Record<Role, string>>;
@@ -105,15 +105,10 @@ export async function runAgent(
       }
     }
   };
-  try {
-    return await once(input.session);
-  } catch (e) {
-    if (input.session === null || !isSessionMissing(e) || ctx.signal.aborted) {
-      throw e;
-    }
-    ctx.emit('INFO', '이어 쓸 세션이 없어 새 세션으로 시작합니다.');
-    return once(null);
-  }
+  return resumeOrRestart(input.session, once, {
+    signal: ctx.signal,
+    onRestart: () => ctx.emit('INFO', SESSION_RESTARTED),
+  });
 }
 
 /** 연구 저장소 main 의 기준 문서(없으면 작업 폴더의 파일). */

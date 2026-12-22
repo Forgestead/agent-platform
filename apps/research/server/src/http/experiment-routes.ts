@@ -1,13 +1,14 @@
 import { statSync } from 'node:fs';
 import { basename, extname } from 'node:path';
 
+import { contentDisposition } from '@forgestead/agent-core/http/download-name.ts';
 import { pathId } from '@forgestead/agent-core/http/params.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import type { Hono } from 'hono';
 
 import { type Verdict, VERDICTS } from '../api/research.ts';
 import type { CsvView, ExperimentDetailView } from '../api/views.ts';
-import type { AppServices } from '../boot/services.ts';
+import type { Services } from '../boot/services.ts';
 import { commandTimeline } from '../experiment/commands.ts';
 import { contentTypeOf, csvPreview, listExperimentFiles, projectFile } from '../experiment/files.ts';
 import { experimentDir } from '../experiment/plan-md.ts';
@@ -15,7 +16,7 @@ import { jsonBody, text } from './body.ts';
 import { experimentView, jobView } from './views.ts';
 
 /** 실험(목록, 상세, 새 실험, 승인, 피드백, 판정, 버리기)과 프로젝트 파일 내려주기, CSV 미리보기. */
-export function experimentRoutes(app: Hono, s: AppServices): void {
+export function experimentRoutes(app: Hono, s: Services): void {
   app.get('/api/projects/:id/experiments', (c) => c.json(s.experiments.list(pathId(c.req.param('id'))).map(experimentView)));
 
   /** 「새 실험」: 아이디어로 계획 작업(`EXP_PLAN`)을 접수한다. */
@@ -78,7 +79,7 @@ export function experimentRoutes(app: Hono, s: AppServices): void {
       'Content-Length': String(statSync(file).size),
       'Cache-Control': 'no-cache',
       'X-Content-Type-Options': 'nosniff',
-      'Content-Disposition': `${download ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(basename(file))}`,
+      'Content-Disposition': contentDisposition(basename(file), { type: download ? 'attachment' : 'inline' }),
     });
     if (extname(file).toLowerCase() === '.svg') {
       headers.set('Content-Security-Policy', "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:");

@@ -1,6 +1,8 @@
+import type { RunClaude } from '@forgestead/agent-core/claude/runner.ts';
 import { JobEvents } from '@forgestead/agent-core/jobs/events.ts';
 import { JobQueue } from '@forgestead/agent-core/jobs/queue.ts';
 import type { Job, JobEventRow } from '@forgestead/agent-core/jobs/schema.ts';
+import { isFinished } from '@forgestead/agent-core/jobs/schema.ts';
 import { JobStore } from '@forgestead/agent-core/jobs/store.ts';
 import { log } from '@forgestead/agent-core/log.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
@@ -12,12 +14,12 @@ import type { ReferenceRow } from '../db/schema.ts';
 import { ConflictError, NotFoundError } from '../errors.ts';
 import { commandTimeline } from '../experiment/commands.ts';
 import type { ToolServices } from '../tools/research-tools.ts';
-import { type ForkSessionFn, Handlers, type JobInputs, type RunFn } from './handlers.ts';
+import { type ForkSessionFn, Handlers, type JobInputs } from './handlers.ts';
 import { editedFiles, recordCounts } from './job-records.ts';
 import type { GitIdentity } from './shell-git.ts';
 
 export interface JobServiceDeps {
-  readonly run: RunFn;
+  readonly run: RunClaude;
   readonly model: string | null;
   /** 생각 수준. 없거나 null 이면 Claude Code 기본. */
   readonly effort?: string | null;
@@ -74,7 +76,7 @@ export class JobService {
     }
     // 끝난 작업(줄 선 채 중단된 것 포함)에 맞춰 참고 문헌과 실험의 상태를 맞춘다
     this.events.subscribe((m) => {
-      if (m.type === 'job' && (m.job.status === 'DONE' || m.job.status === 'FAILED' || m.job.status === 'ABORTED')) {
+      if (m.type === 'job' && isFinished(m.job.status)) {
         this.#reconcile(m.job);
       }
     });
