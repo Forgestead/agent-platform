@@ -1,10 +1,10 @@
 import { Hono } from 'hono';
-import type { DevicePlatforms, PairResponse, PairStatus, PushState } from '../api/hub.ts';
+import type { DevicePlatforms, PairResponse, PairStatus, PushMuted, PushState } from '../api/hub.ts';
 import type { DeviceAuth } from '../devices/auth.ts';
 import type { ConfirmService } from '../devices/confirm.ts';
 import type { PairingService } from '../devices/pairing.ts';
 import { HEADER_DEVICE } from '../devices/signature.ts';
-import { subscriptionOf, type DeviceStore } from '../devices/store.ts';
+import { mutedOf, subscriptionOf, type DeviceStore } from '../devices/store.ts';
 import { HubError, badInput, notFound } from '../errors.ts';
 import { isPlatformId, type PeerFinder } from '../peers.ts';
 import { knownPlatforms } from '../platforms.ts';
@@ -77,6 +77,7 @@ export function deviceApp(d: DeviceAppDeps): Hono {
       passkey: d.confirm.registered(device),
       confirmRequired: d.settings.get().confirmRequired,
       pushKey: d.pushKey,
+      pushMuted: device.pushMuted,
     } satisfies PairStatus);
   });
 
@@ -105,6 +106,18 @@ export function deviceApp(d: DeviceAppDeps): Hono {
     const device = d.auth.verify(await signed(c.req.raw));
     d.store.setPush(device.id, null);
     return c.json({ enabled: false } satisfies PushState);
+  });
+
+  /** 이 폰에서 끌 알림 종류 */
+  app.put('/device/push/muted', async (c) => {
+    const req = await signed(c.req.raw, PUSH_BODY_MAX);
+    const device = d.auth.verify(req);
+    const muted = mutedOf((jsonOf(req.body) as { muted?: unknown } | null)?.muted);
+    if (muted === null) {
+      throw badInput('모르는 알림 종류입니다.');
+    }
+    d.store.setPushMuted(device.id, muted);
+    return c.json({ muted } satisfies PushMuted);
   });
 
   // 본인 확인(패스키): 물음을 받고(options), 폰이 서명한 답을 보낸다

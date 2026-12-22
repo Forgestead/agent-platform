@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DEVICES_FILE, DeviceStore, subscriptionOf, type PushSubscription } from '../src/devices/store.ts';
 import { PeerFinder } from '../src/peers.ts';
-import { DevWaitingSource, finishedAsks, waitingFromOverview, waitingWorkspaces } from '../src/push/dev-source.ts';
+import { DevWaitingSource, finishedAsks, noticeItems, waitingFromOverview, waitingWorkspaces } from '../src/push/dev-source.ts';
 import {
   VAPID_FILE,
   WebPushSender,
@@ -260,7 +260,7 @@ describe('dev 확인 대기 읽기', () => {
     product.overview = { sessions: [{ id: 7, state: 'REVIEW_WAIT', waiting: true }] };
     const source = new DevWaitingSource(new PeerFinder({ runDir: product.runDir, enabled: true }));
     expect(await source.waiting()).toEqual([wait(7, 'REVIEW_WAIT')]);
-    expect(product.seen.map((s) => s.path)).toEqual(['/api/agent/overview?limit=50', '/api/research?limit=20', '/api/workspaces']);
+    expect(product.seen.map((s) => s.path)).toEqual(['/api/agent/overview?limit=50', '/api/research?limit=20', '/api/workspaces', '/api/notifications']);
     const off = new DevWaitingSource(new PeerFinder({ runDir: '/nonexistent', enabled: true }));
     expect(await off.waiting()).toBeNull();
   });
@@ -278,6 +278,80 @@ describe('새로 알리는 것', () => {
       }),
     ).toEqual([wait(3002, 'ASK_DONE'), wait(5000, 'ASK_FAILED')]);
     expect(waitingWorkspaces({ workspaces: [{ id: 1, waiting: 0 }, { id: 2, waiting: 1 }] })).toEqual([wait(2, 'WORKSPACE_WAIT')]);
+  });
+
+  test('dev 알림함: 끝, 실패, 오류, 안내만 고르고 진행 안내와 겹치는 것은 뺀다', () => {
+    const states = (rows: readonly (readonly [string, string, string])[]) =>
+      noticeItems({ items: rows.map(([kind, level, title], i) => ({ id: i, kind, level, title })) }).map((w) => w.state);
+    expect(
+      states([
+        ['issue', 'ok', '완료 acme/shop#1'],
+        ['issue', 'err', '실패 acme/shop#2 (분석)'],
+        ['issue', 'info', 'PR 올림 acme/shop#3'],
+        ['issue', 'wait', '⏰ acme/shop#4 설계안 확인을 4시간째 기다리고 있습니다.'],
+        ['issue', 'warn', '⚠ Claude 사용량 한도에 도달했습니다'],
+        ['issue', 'warn', '중단됨 acme/shop#5 (PR 이 병합 없이 닫힘).'],
+        ['workspace', 'ok', '집 완료: 정리'],
+        ['workspace', 'err', '집 실패: 정리'],
+        ['research', 'err', "루틴 '아침' 접수 실패"],
+        ['system', 'err', '오류: DB'],
+        ['system', 'warn', '자동 병합 설정이 바뀜: x'],
+      ]),
+    ).toEqual([
+      'ISSUE_DONE',
+      'ISSUE_FAILED',
+      'PR_OPENED',
+      'WAIT_REMIND',
+      'USAGE_LIMIT',
+      'ISSUE_NOTE',
+      'WORKSPACE_DONE',
+      'WORKSPACE_FAILED',
+      'ROUTINE_FAILED',
+      'SYSTEM_ERROR',
+      'SETTING_CHANGED',
+    ]);
+    expect(
+      states([
+        ['issue', 'wait', '설계안 acme/shop#1'],
+        ['issue', 'info', '분석 시작: acme/shop#1'],
+        ['issue', 'err', '검증 실패 → 자동 재수정 1/2 (shop#1)'],
+        ['issue', 'warn', '중단됨 shop#1 (사용자 요청).'],
+        ['issue', 'info', '사용량 한도가 풀려 shop#1 을(를) 자동으로 이어갑니다'],
+        ['workspace', 'warn', '집 확인 필요: Bash'],
+        ['research', 'ok', '리서치 #1 완료: x'],
+        ['system', 'info', 'Dev Agent 시작됨'],
+        ['system', 'err', '오류: 이슈 에이전트 shop#2 분석'],
+      ]),
+    ).toEqual([]);
+  });
+
+  test('폰에서 끈 종류는 그 폰에 보내지 않는다', async () => {
+    const hub = testHub();
+    const a = await pairedDevice(hub);
+    const b = await pairedDevice(hub);
+    hub.store.setPush(a.id, subscription('a'));
+    hub.store.setPush(b.id, subscription('b'));
+    const muted = (body: unknown) => hub.device(a.request('PUT', '/device/push/muted', { body: JSON.stringify(body) }));
+    expect((await muted({ muted: ['x'] })).status).toBe(400);
+    expect(await (await muted({ muted: ['done', 'note'] })).json()).toEqual({ muted: ['done', 'note'] });
+    let items: readonly WaitingItem[] = [];
+    const sent: PushMessage[] = [];
+    const watcher = new PushWatcher(hub.store, [{ platform: 'dev', waiting: () => Promise.resolve(items) }], {
+      publicKey: 'k',
+      send: (m) => {
+        sent.push(...m);
+        return Promise.resolve({ sent: m.length, gone: [] });
+      },
+    });
+    await watcher.tick();
+    items = [wait(1, 'ISSUE_DONE'), wait(2, 'SYSTEM_ERROR')];
+    await watcher.tick();
+    expect(sent.map((m) => [m.to.endpoint.at(-1), m.payload.url, m.payload.body])).toEqual([
+      ['b', '/#/dev/notices', '작업이 끝났습니다(이슈 완료 1건). 알림이 있습니다(플랫폼 오류 1건).'],
+    ]);
+    items = [...items, wait(3, 'DESIGN_WAIT')];
+    await watcher.tick();
+    expect(sent.slice(1).map((m) => m.to.endpoint.at(-1))).toEqual(['a', 'b']);
   });
 
   test('research: 연구실 작업의 끝과 승인 요청', () => {

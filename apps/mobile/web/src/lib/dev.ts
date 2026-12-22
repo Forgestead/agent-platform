@@ -146,6 +146,23 @@ export type OpenIssues =
   | { readonly ok: false; readonly result: string }
   | { readonly ok: true; readonly target: boolean; readonly archived: boolean; readonly label: string; readonly issues: readonly OpenIssue[] };
 
+/** 대상으로 고를 수 있는 내 GitHub 저장소(`GET /api/issues-repos`) */
+export type RepoList =
+  | { readonly ok: false; readonly reason: string }
+  | { readonly ok: true; readonly repos: readonly { readonly path: string; readonly archived: boolean; readonly selected: boolean }[] };
+
+/** 알림함(`GET /api/notifications`) 한 건 */
+export interface Notice {
+  readonly id: number;
+  readonly kind: string;
+  readonly level: string;
+  readonly title: string;
+  readonly body: string | null;
+  /** dev 화면의 주소 */
+  readonly link: string | null;
+  readonly at: number;
+}
+
 const STATES: Readonly<Record<string, string>> = {
   NEW: '대기열',
   PREPARING: '선분석 중',
@@ -235,6 +252,28 @@ export function issueAction(
   }
   return issue.blocked !== undefined ? { kind: 'none', why: issue.blocked } : { kind: 'start', again: issue.sessionId !== undefined };
 }
+
+/** 알림의 dev 화면 주소를 폰 화면으로 바꾼다. 폰에 없는 화면이면 null */
+export function noticeHref(link: string | null, sessions: readonly Pick<DevSession, 'id' | 'projectPath' | 'issueNumber'>[]): string | null {
+  const [page, hash = ''] = (link ?? '').split('#');
+  const q = new URLSearchParams(hash);
+  const num = (key: string): string | null => (/^\d+$/.test(q.get(key) ?? '') ? q.get(key) : null);
+  switch (page?.replace(/\.html$/, '')) {
+    case '/agent': {
+      const ref = q.get('ref');
+      const id = num('s') ?? sessions.find((s) => `${s.projectPath}#${s.issueNumber}` === ref || `${repoName(s.projectPath)}#${s.issueNumber}` === ref)?.id;
+      return id === undefined ? null : href('dev', 'session', id);
+    }
+    case '/research':
+      return num('r') === null ? '#/dev/asks' : href('dev', 'ask', num('r')!);
+    case '/workspace':
+      return num('w') === null || num('t') === null ? '#/dev/spaces' : href('dev', 'space', num('w')!, num('t')!);
+    default:
+      return null;
+  }
+}
+
+export const noticeTone = (level: string): Tone => (level === 'err' ? 'fail' : level === 'warn' || level === 'wait' ? 'wait' : level === 'ok' ? 'done' : 'muted');
 
 export const OVERVIEW_PATH = '/api/agent/overview?limit=50';
 export const ASKS_PATH = '/api/research?limit=30';

@@ -104,6 +104,11 @@ export function SessionScreen({ id }: { readonly id: number }) {
                           진행
                         </Act>
                       )}
+                      {d.session.state === 'REVIEW_WAIT' && (
+                        <Act disabled={busy} ask="코드는 그대로 두고 검증만 다시 할까요?" run={() => reply('검증')}>
+                          검증만 다시
+                        </Act>
+                      )}
                     </div>
                     {d.session.state === 'REVIEW_WAIT' && <Diff id={id} />}
                   </Section>

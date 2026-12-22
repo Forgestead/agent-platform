@@ -1,8 +1,15 @@
+import type { PushKind } from '@hub/hub.ts';
 import { count } from '../lib/format.ts';
 import { usePoll } from '../lib/poll.ts';
 import { disablePush, enablePush, pushBlocked } from '../lib/push.ts';
 import { useApp, useHub } from '../ui/hub-context.tsx';
 import { Act, Head, Loaded, Note, Section } from '../ui/parts.tsx';
+
+const PUSH_KINDS: readonly { readonly kind: PushKind; readonly name: string; readonly what: string }[] = [
+  { kind: 'confirm', name: '확인할 일', what: '승인, 병합, 실행 확인을 기다릴 때' },
+  { kind: 'done', name: '끝난 작업', what: '이슈, 질의, 작업 공간, 연구, 영상이 끝나거나 실패했을 때' },
+  { kind: 'note', name: '오류와 안내', what: '플랫폼 오류, Claude 사용량 한도, 설정 변경' },
+];
 
 export function Settings() {
   const { hub, status, platforms, reload, forget } = useApp();
@@ -14,7 +21,26 @@ export function Settings() {
         <Section title="알림">
           {status === null ? null : status.push ? (
             <>
-              <p>이 폰으로 확인할 일과 끝난 작업을 알립니다. 잠금 화면에는 건수만 보입니다.</p>
+              <p>이 폰으로 알립니다. 잠금 화면에는 건수만 보입니다.</p>
+              {PUSH_KINDS.map(({ kind, name, what }) => {
+                const off = status.pushMuted.includes(kind);
+                return (
+                  <div className="setting" key={kind}>
+                    <span>
+                      {name}
+                      <span className="muted">{what}</span>
+                    </span>
+                    <Act
+                      run={async () => {
+                        await hub.setPushMuted(off ? status.pushMuted.filter((k) => k !== kind) : [...status.pushMuted, kind]);
+                        await reload();
+                      }}
+                    >
+                      {off ? '켜기' : '끄기'}
+                    </Act>
+                  </div>
+                );
+              })}
               <Act
                 run={async () => {
                   await disablePush(hub);
@@ -22,7 +48,7 @@ export function Settings() {
                   return '알림을 껐습니다.';
                 }}
               >
-                알림 끄기
+                알림 모두 끄기
               </Act>
             </>
           ) : status.pushKey === null ? (

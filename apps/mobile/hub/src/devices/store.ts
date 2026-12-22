@@ -1,3 +1,4 @@
+import type { PushKind } from '../api/hub.ts';
 import { JsonFile } from '../json-file.ts';
 import { isPublicKeyText } from './signature.ts';
 
@@ -21,6 +22,8 @@ export interface Device {
   readonly lastSeenAt: number | null;
   /** 웹 푸시 구독. 폰에서 알림을 켰을 때만 있다 */
   readonly push: PushSubscription | null;
+  /** 폰에서 끈 알림 종류 */
+  readonly pushMuted: readonly PushKind[];
   /** 본인 확인용 패스키(공개 키). 폰에서 등록했을 때만 있다 */
   readonly passkey: Passkey | null;
 }
@@ -90,6 +93,10 @@ export class DeviceStore {
     return this.#patch(id, { push });
   }
 
+  setPushMuted(id: string, pushMuted: readonly PushKind[]): boolean {
+    return this.#patch(id, { pushMuted });
+  }
+
   setPasskey(id: string, passkey: Passkey | null): boolean {
     return this.#patch(id, { passkey });
   }
@@ -112,7 +119,7 @@ export class DeviceStore {
     return this.#file.flush();
   }
 
-  #patch(id: string, patch: Partial<Pick<Device, 'push' | 'passkey'>>): boolean {
+  #patch(id: string, patch: Partial<Pick<Device, 'push' | 'pushMuted' | 'passkey'>>): boolean {
     const d = this.#devices.get(id);
     if (d === undefined) {
       return false;
@@ -128,7 +135,7 @@ export class DeviceStore {
       if (validDevice(d)) {
         const { pushToken: _expo, ...rest } = d;
         // 0.4.0 전 파일의 Expo 토큰(pushToken)은 버린다. 구독과 패스키는 그 판부터 있다
-        this.#devices.set(d.id, { ...rest, push: subscriptionOf(d.push), passkey: passkeyOf(d.passkey) });
+        this.#devices.set(d.id, { ...rest, push: subscriptionOf(d.push), pushMuted: mutedOf(d.pushMuted) ?? [], passkey: passkeyOf(d.passkey) });
       }
     }
   }
@@ -165,6 +172,13 @@ export function subscriptionOf(raw: unknown): PushSubscription | null {
   return { endpoint: url.href, keys: { p256dh: keys.p256dh, auth: keys.auth } };
 }
 
+const PUSH_KINDS: readonly PushKind[] = ['confirm', 'done', 'note'];
+
+/** 알림 종류의 목록이면 겹치지 않게 골라 돌려주고, 모르는 것이 있으면 null */
+export function mutedOf(raw: unknown): readonly PushKind[] | null {
+  return Array.isArray(raw) && raw.every((k) => PUSH_KINDS.includes(k as PushKind)) ? PUSH_KINDS.filter((k) => raw.includes(k)) : null;
+}
+
 function passkeyOf(raw: unknown): Passkey | null {
   const r = raw as Partial<Passkey> | null | undefined;
   return typeof r?.id === 'string' &&
@@ -176,7 +190,7 @@ function passkeyOf(raw: unknown): Passkey | null {
     : null;
 }
 
-function validDevice(raw: unknown): raw is Omit<Device, 'push' | 'passkey'> & { readonly push?: unknown; readonly passkey?: unknown; readonly pushToken?: unknown } {
+function validDevice(raw: unknown): raw is Omit<Device, 'push' | 'pushMuted' | 'passkey'> & { readonly push?: unknown; readonly pushMuted?: unknown; readonly passkey?: unknown; readonly pushToken?: unknown } {
   if (typeof raw !== 'object' || raw === null) {
     return false;
   }

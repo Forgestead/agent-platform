@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { confirmOf, devHomeView, issueAction, loadDevHome, replyDelivered, schedule, type DevSession } from '../src/lib/dev.ts';
+import { confirmOf, devHomeView, issueAction, loadDevHome, noticeHref, replyDelivered, schedule, type DevSession } from '../src/lib/dev.ts';
 import type { Get } from '../src/lib/home.ts';
 import { jobTitle, loadResearchHome } from '../src/lib/research.ts';
 import { changeHref, episodeActions, lectureTodo, loadVideoHome, splitBlocked, stageOfView, viewOf, type Episode, type Lecture } from '../src/lib/video.ts';
@@ -182,4 +182,13 @@ describe('영상', () => {
     const v = await loadVideoHome(table({ '/api/projects': [], '/api/jobs?limit=30': [job] }).get);
     expect(v.live.map((i) => i.href)).toEqual(['#/video/3/chat']);
   });
+});
+
+test('개발 알림의 주소를 폰 화면으로 바꾼다', () => {
+  const list = [session({ id: 5 })];
+  expect(noticeHref('/agent#ref=acme%2Fshop%237', list)).toBe('#/dev/session/5');
+  expect(noticeHref('/agent#ref=acme%2Fshop%238', list)).toBeNull();
+  expect(noticeHref('/research#r=3', list)).toBe('#/dev/ask/3');
+  expect(noticeHref('/workspace#w=2&t=9', list)).toBe('#/dev/space/2/9');
+  expect([noticeHref('/settings#s=system', list), noticeHref('#maintain', list), noticeHref(null, list)]).toEqual([null, null, null]);
 });

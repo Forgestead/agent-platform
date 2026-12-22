@@ -105,6 +105,7 @@ export class PairingService {
       approvedAt: null,
       lastSeenAt: null,
       push: null,
+      pushMuted: [],
       passkey: null,
     };
     this.#store.put(device);
