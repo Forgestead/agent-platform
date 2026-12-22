@@ -2,6 +2,21 @@
 
 0.x 동안은 minor 가 호환을 깰 수 있습니다. 깨는 버전에는 「올릴 때 고칠 것」을 적습니다.
 
+## 0.6.0 (2026-12-22)
+
+연구실(research)과 강의 영상(video)에서 겹치던 코드를 옮긴 판입니다(개발 보드 「core: 연구실, 강의 영상 코드에서 겹치는 부분을
+core 로 옮기기」). 더하기만 해 호환을 깨지 않습니다. 쓰지 않는 제품은 고칠 것이 없습니다.
+
+- `events/change-feed.ts` 의 `ChangeFeed<T>`: 알림 하나를 여러 구독자에게 보내고 던지는 구독자만 뺍니다. `JobEvents` 가 이것을
+  물려받습니다(동작과 로그 글은 같습니다). research, video 의 `RecordEvents` 를 바꿀 수 있습니다.
+- `claude/resume.ts` 의 `resumeOrRestart`: 이어 쓸 세션이 없어졌으면 새 세션으로 한 번 더 돌립니다. research 의 작업 처리기와
+  연구실, video 의 단계 작업에 있던 같은 코드입니다.
+- `http/download-name.ts` 의 `contentDisposition`, `safeFileStem`, `rfc5987`: 내려받는 파일의 한글 이름.
+- `platform/capture.ts` 의 `capture` 가 셋째 인자 `{ cwd }` 를 받습니다.
+- `jobs/schema.ts` 의 `isFinished`, `jobs/views.ts` 의 `queueView`, `api/jobs.ts` 의 `QueueView`.
+- `claude/runner.ts` 의 타입 `RunClaude`(실행기 하나의 모양).
+- README 「서버 모듈 이름」: 세 제품의 서버에서 같은 일을 하는 파일과 함수의 이름.
+
 ## 0.5.0 (2026-12-20)
 
 제품 틀과 점검 스크립트를 더한 판입니다(개발 보드 「core: 제품 틀, 점검 스크립트」). 기존 모듈은 바꾸지 않아 호환을 깨지

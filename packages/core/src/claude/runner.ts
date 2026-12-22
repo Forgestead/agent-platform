@@ -94,6 +94,9 @@ export interface RunnerDeps {
   readonly ghConfigPrefix?: string;
 }
 
+/** 실행기 하나의 모양. 제품은 이것으로 받아 실제는 {@link runClaude}, 시험은 `fakeRunner().run` 을 넘긴다. */
+export type RunClaude = (request: ClaudeRunRequest) => Promise<ClaudeRunResult>;
+
 /**
  * Claude Code 를 한 번 돌린다. 고른 모델을 쓸 수 없으면 같은 세션을 이어 {@link FALLBACK_MODEL} 로 한 번 더 돈다.
  *

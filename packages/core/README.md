@@ -46,12 +46,15 @@ import { cleanEnv, registerSecretKeys } from '@forgestead/agent-core/platform/ch
 | `claude/path-rules.ts` | 파일 도구를 작업 폴더 안으로 묶는 허용 규칙 `inWorkDir`, 샌드박스 읽기 금지 자리 `HOME_SECRET_PATHS` |
 | `claude/startup-failure.ts` | 샌드박스 기본값, 시작 실패 판정(샌드박스를 쓸 수 없음, 이어 쓸 세션 없음) |
 | `claude/types.ts` | 활동 이벤트 타입(`Listener`, `ActivityMeta`), 실행 결과 `ClaudeRunResult`, `AgentError`, `AgentTimeoutError`, `UsageLimitError`, `SandboxUnavailableError` |
+| `claude/resume.ts` | `resumeOrRestart(session, run, { signal, onRestart })`: 세션을 이어 돌리고, 이어 쓸 세션이 없어졌으면 새 세션으로 한 번 더 |
 | `claude/stream.ts` | SDK 스트림 해석(활동 글, 한도 신호, 결과). `toolDetail` 을 켜면 도구 id·입력을 싣는다 |
 | `claude/tool-detail.ts` | 도구 상세 JSON(18,000자 이하로 줄여도 온전한 JSON, Bash 명령은 상한 안이면 전체) |
 | `claude/session-env.ts` | 세션 환경 값(Gradle 데몬 끄기, Bash 도구 상한, 팀 기능 끄기) |
 | `claude/locator.ts`, `claude/probe.ts` | Claude Code 찾기, 버전 확인 |
 | `jobs/schema.ts` | `job`, `job_event`, `job_queue_pause` 테이블(제품 스키마가 다시 내보냄) |
 | `jobs/store.ts`, `jobs/events.ts`, `jobs/queue.ts` | 작업 저장, 구독, 동시 1 작업 줄 |
+| `jobs/views.ts`, `api/jobs.ts` | 줄 상태의 응답 모양 `queueView`, `QueueView` |
+| `events/change-feed.ts` | `ChangeFeed<T>`: 알림 하나를 여러 구독자에게(던지는 구독자만 뺀다). `JobEvents` 와 제품의 기록 변경 알림이 쓴다 |
 | `testing/fake-claude.ts`, `testing/messages.ts` | 가짜 SDK, 가짜 실행기, 스트림 메시지 만들기 |
 | `platform/*` | 자식 환경(`cleanEnv`), 자격 차단, 프로세스 트리, OS 차이, 같은 경로, 타이머, 주기 작업 등 |
 | `platform/running-build.ts` | 띄운 뒤 프로그램이 바뀌었는지(`thisProgram(소스 폴더, 폴더 목록 또는 볼 때마다 부르는 폴더 함수)`). 실행 파일이면 파일, 소스면 폴더들의 가장 늦은 고친 시각. core 의 소스 폴더 `coreSourceDir()` |
@@ -63,6 +66,7 @@ import { cleanEnv, registerSecretKeys } from '@forgestead/agent-core/platform/ch
 | `db/database.ts`, `db/migrate.ts` | SQLite 열기(문장 관리), 마이그레이션 적용, 사본 |
 | `http/*` | `listen`(요청 본문 상한 선택), 접근 보호, 요청 값, SSE, 정적 파일, 실행 파일에 넣은 화면 |
 | `http/respond.ts` | 오류 → 응답 `errorResponse`(400, 404, 409, 413, 500), `NotFoundError`, `ConflictError`, `PayloadTooLargeError`, `errorBody`, `checkContentLength` |
+| `http/download-name.ts` | 내려받는 파일 이름: `contentDisposition(이름, { type, ascii })`, `safeFileStem`, `rfc5987` |
 | `boot/startup.ts` | 진입점 부품: `fatal`, `exitOnUnhandled`, `listenOrExit`, `openOrExit` |
 | `boot/shutdown.ts` | `makeShutdown(steps, exit)`: 끄는 단계를 돌린 뒤 반드시 요청한 코드로 끝낸다(15초 상한) |
 | `boot/env-file.ts` | `ensureEnvFile(home, template)`: 첫 기동의 `.env` 틀(600) |
@@ -315,6 +319,21 @@ process.on('SIGTERM', () => void shutdown(0));
   에서 뽑습니다(`--product`).
 - 아직 맞추지 못한 검사는 `--skip env-template,tokens` 처럼 빼고, 옛 설정 키 접두어는 `--allow-env-prefix ISSUE_,MAINTAIN_`
   처럼 받습니다. 문제가 있으면 줄마다 `[검사] 내용` 을 적고 1 로 끝납니다.
+
+### 서버 모듈 이름
+
+제품의 `server/` 에서 같은 일을 하는 파일과 함수는 같은 이름을 씁니다. 새로 만들거나 나눌 때 이 이름을 따릅니다.
+
+| 하는 일 | 이름 |
+|---|---|
+| 앱 이름, 버전, 기본 포트, DB와 로그 파일 이름 | `src/app-info.ts` 의 `APP_NAME`, `APP_VERSION`, `DEFAULT_PORT`, `DB_FILE`, `LOG_FILE` |
+| 조립 | `src/boot/services.ts` 의 `createServices(config, database, options)`, 타입 `Services`, `ServicesOptions`. `start()`, `stop()` 을 가진다 |
+| 작업 종류의 도구, 권한, 상한 표 | `src/jobs/kinds.ts`(시험 `test/job-kinds.test.ts`) |
+| 프롬프트 | `src/jobs/prompts.ts` |
+| 상태 API, 실시간 이벤트(SSE) | `src/http/system-routes.ts`, `src/http/events-route.ts` |
+| 기록 변경 알림 | `src/events/record-events.ts` 의 `RecordEvents` |
+
+작업 줄(`jobs/`)을 쓰지 않는 제품(dev)에는 그 줄이 해당하지 않습니다.
 
 ## 함께 고치기(`bun link`)
 

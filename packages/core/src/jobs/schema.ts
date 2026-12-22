@@ -19,6 +19,11 @@ const time = (name: string) => integer(name, { mode: 'timestamp_ms' });
 export const JOB_STATUSES = ['QUEUED', 'RUNNING', 'DONE', 'FAILED', 'ABORTED'] as const;
 export type JobStatus = (typeof JOB_STATUSES)[number];
 
+/** 끝난 작업인가(DONE, FAILED, ABORTED). 끝난 작업의 상태는 다시 바뀌지 않는다. */
+export function isFinished(status: JobStatus): boolean {
+  return status === 'DONE' || status === 'FAILED' || status === 'ABORTED';
+}
+
 /** 작업 이벤트 종류: 실행기의 활동(`ActivityKind`) + 작업 줄이 남기는 안내(`INFO`). */
 export type JobEventKind = ActivityKind | 'INFO';
 
