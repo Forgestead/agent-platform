@@ -22,17 +22,25 @@ paths:
 
 | 파일             | 맡은 일                              |
 |------------------|--------------------------------------|
-| `service.ts`     | `WorkspaceService`                   |
+| `service.ts`     | `WorkspaceService`(바깥이 부르는 문) |
+| `service-context.ts` | 부품이 함께 쓰는 의존과 메모리 상태 |
+| `turns.ts`       | 접수, 줄 세우기, 중단                |
+| `turn-run.ts`    | 턴 하나의 실행, 확인 후 실행, 끝맺음 |
+| `folders.ts`     | 작업 공간 등록, 폴더 고르기, 파일 보기 |
+| `history.ts`     | 지난 턴 보기, 되돌리기               |
 | `store.ts`       | `workspace`, `workspace_turn` 테이블 |
 | `workspace.ts`   | 상태, 경로 확인                      |
 | `approvals.ts`   | 확인 대기열                          |
-| `files.ts`       | 폴더 보기, 스냅샷, 변경분            |
-| `checkpoints.ts` | 요청별 되돌리기 지점                 |
+| `files.ts`       | 폴더 보기(목록, 파일 내용)           |
+| `files-browse.ts` | 등록 창의 폴더 고르기               |
+| `files-snapshot.ts` | 요청 앞뒤 스냅샷과 그 차이        |
+| `files-diff.ts`  | 변경분                               |
+| `checkpoints.ts` | 요청별 되돌리기 지점(파일 다루기는 `checkpoint-files.ts`) |
 | `prompts.ts`     | 프롬프트                             |
 
 표의 세부:
 
-- `WorkspaceService` 가 맡는 일:
+- `WorkspaceService` 와 그 부품이 맡는 일:
   - 등록, 접수, 실행.
   - 확인 후 실행, 중단, 되돌리기.
   - 조회.
@@ -190,7 +198,7 @@ MCP 는 **작업 공간에서 고른 서버만** 싣는다.
 **git 이 아니라 실행 전후 폴더 스냅샷 비교**다.
 git 저장소가 아닌 논문 폴더나 셸로 바꾼 파일도 잡으려는 것이다.
 
-- 코드: `files.ts` 의 `snapshot`, `changes`.
+- 코드: `files-snapshot.ts` 의 `snapshot`, `changes`.
 - 의존성과 빌드 폴더는 보지 않는다. 코드: `SNAPSHOT_SKIP`.
 - 파일이 3만 개를 넘으면 생략한다. 이때 값은 null 이다.
 
@@ -240,7 +248,7 @@ git 저장소가 아닌 논문 폴더나 셸로 바꾼 파일도 잡으려는 �
 
 - 차례에는 `checkpoint` 와 `reverted_at` 이 있다. `checkpoint` 는 조회 때 채운다.
 - 작업 공간의 폴더를 바꾸면 그 작업 공간의 지점을 모두 버린다. 코드: `drop`.
-- 요청별 변경분은 `files.ts` 의 `fileDiff` 가 만든다.
+- 요청별 변경분은 `files-diff.ts` 의 `fileDiff` 가 만든다.
   `git diff --no-index` 라 저장소가 없어도 된다.
 - **머리줄에 보관 폴더의 절대 경로가 들어 있어 첫 `@@` 부터만 내보낸다.**
 

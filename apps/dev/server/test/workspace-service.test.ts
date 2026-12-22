@@ -12,7 +12,7 @@ import {
   UsageLimitError,
 } from '../src/agent/coding-agent.ts';
 import type { WorkspaceOverview } from '../src/api/lists.ts';
-import { READ_TOOLS } from '../src/workspace/service.ts';
+import { READ_TOOLS } from '../src/workspace/turn-run.ts';
 import { ABORTED, ASK, DONE, FAILED, NEW, RUNNING } from '../src/workspace/workspace.ts';
 import { result } from './support/issue-harness.ts';
 import { type WorkspaceHarness, workspaceHarness } from './support/workspace-harness.ts';

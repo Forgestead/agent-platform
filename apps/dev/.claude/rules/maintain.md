@@ -16,6 +16,13 @@ paths:
 세션은 수정 단계, 출처 `maintain` 이다.
 그래서 이 저장소의 CLAUDE.md 가 그 세션에도 읽힌다.
 
+`service.ts` 의 `MaintainService` 는 바깥이 부르는 문이다. 부품은 아래와 같다.
+
+- `turns.ts`: 접수, 실행, 중단
+- `repo.ts`: 저장소 상태, 푸시
+- `commands.ts`: 저장소 찾기, git 실행
+- `service-context.ts`: 함께 쓰는 의존과 메모리 상태
+
 - worktree 가 없다. 그래서 한 번에 한 요청만 돈다.
 - 대화마다 세션 하나를 이어 쓴다. 대화는 `maintain_turn.thread_id` 다.
 - 이벤트 버스를 함께 쓴다. 세션 id 는 20억 + 차례 id 다.

@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { AgentError, isSessionMissing } from '../src/agent/coding-agent.ts';
 import { MAX_PENDING_PER_TURN, WorkspaceApprovals } from '../src/workspace/approvals.ts';
 import { bashLimitMinutes, systemPrompt } from '../src/workspace/prompts.ts';
-import { READ_TOOLS } from '../src/workspace/service.ts';
+import { READ_TOOLS } from '../src/workspace/turn-run.ts';
 import {
   ASK,
   BYPASS,

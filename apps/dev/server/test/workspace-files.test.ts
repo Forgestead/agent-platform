@@ -7,22 +7,10 @@ import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { realPath } from '@forgestead/agent-core/platform/real-path.ts';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
-import {
-  browse,
-  changes,
-  fileDiff,
-  gitDiff,
-  imageFile,
-  imageType,
-  isBinary,
-  list,
-  MAX_TEXT_BYTES,
-  names,
-  read,
-  relPath,
-  resolveInside,
-  snapshot,
-} from '../src/workspace/files.ts';
+import { imageFile, imageType, isBinary, list, MAX_TEXT_BYTES, names, read, relPath, resolveInside } from '../src/workspace/files.ts';
+import { browse } from '../src/workspace/files-browse.ts';
+import { fileDiff, gitDiff } from '../src/workspace/files-diff.ts';
+import { changes, snapshot } from '../src/workspace/files-snapshot.ts';
 
 /** Java `WorkspaceFilesTest` 와 `WorkspaceCheckpointsTest` 의 이름 목록·두 파일 차이를 옮긴 것 + 링크·git 저장소·상한. */
 let tmp: string;

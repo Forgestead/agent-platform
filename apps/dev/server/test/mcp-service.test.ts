@@ -7,7 +7,7 @@ import { type AppDatabase, openMemoryDatabase } from '../src/db/open.ts';
 import type { McpServerInput, McpServerValues } from '../src/mcp/mcp-server.ts';
 import { McpService } from '../src/mcp/mcp-service.ts';
 import { McpServerStore } from '../src/mcp/mcp-store.ts';
-import type { WorkspaceCatalog } from '../src/workspace/service.ts';
+import type { WorkspaceCatalog } from '../src/workspace/service-context.ts';
 
 /** Java `McpCustomOnlyTest`·`McpSessionSelectionTest`·`McpPlaceholderSecurityTest`(값 넘기기)를 옮긴 것 + 저장·삭제·「env 없음」. */
 
