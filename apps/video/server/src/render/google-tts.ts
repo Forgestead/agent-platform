@@ -92,7 +92,7 @@ export function googleSpeech(options: GoogleSpeechOptions): SpeechEngine {
       }
       if (res.status === 401 || res.status === 403) {
         throw new SpeechError(
-          `Google TTS 가 거절했습니다(${res.status}). 키(VIDEO_AGENT_GOOGLE_TTS_KEY)와 Cloud Text-to-Speech API 사용 설정을 확인하세요. ${detail}`,
+          `Google TTS 가 거절했습니다(${res.status}). 설정 화면의 목소리 키와 Cloud Text-to-Speech API 사용 설정을 확인하세요. ${detail}`,
         );
       }
       throw new SpeechError(`Google TTS 오류(${res.status}): ${detail}`);

@@ -58,7 +58,7 @@ describe('Google TTS 엔진', () => {
       speakingRate: 1,
       fetch: (() => Promise.resolve(Response.json({ error: { message: 'API disabled' } }, { status: 403 }))) as unknown as typeof fetch,
     });
-    expect(denied.synthesize('말', signal)).rejects.toThrow('VIDEO_AGENT_GOOGLE_TTS_KEY');
+    expect(denied.synthesize('말', signal)).rejects.toThrow('설정 화면의 목소리 키');
   });
 
   test('긴 글은 문장 경계에서 바이트 상한 아래로 나눠 부르고 이어 붙인다', async () => {

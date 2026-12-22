@@ -1,4 +1,12 @@
-import type { EpisodeView, LectureSettings, Privacy, VideoStats, YouTubeStatus } from '@api/lecture.ts';
+import type {
+  EpisodeView,
+  GoogleSettingsPatch,
+  GoogleSettingsView,
+  LectureSettings,
+  Privacy,
+  VideoStats,
+  YouTubeStatus,
+} from '@api/lecture.ts';
 import { PLATFORMS_PATH } from '@api/peers.ts';
 import type { FeedbackComment, ProjectSettings, StageName } from '@api/stage-data.ts';
 import type {
@@ -168,6 +176,11 @@ export const api = {
   setThumbnail: (episodeId: number, image: File) =>
     call<{ error: string | null; episode: EpisodeView }>('PUT', `/api/episodes/${episodeId}/thumbnail`, image),
   youtubeStats: (id: number) => call<VideoStats[]>('GET', `/api/projects/${id}/youtube/stats`),
+
+  // 설정 화면: Google 값(비밀 값은 돌려받지 않는다)
+  googleSettings: () => call<GoogleSettingsView>('GET', '/api/settings/google'),
+  updateGoogleSettings: (patch: GoogleSettingsPatch) => call<GoogleSettingsView>('PUT', '/api/settings/google', patch),
+  testTts: () => call<{ ok: true; voice: string; seconds: number }>('POST', '/api/settings/google/test-tts'),
 
   // 유튜브 연결
   youtube: () => call<YouTubeStatus>('GET', '/api/youtube'),

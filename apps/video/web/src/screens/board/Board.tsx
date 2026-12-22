@@ -37,6 +37,9 @@ export function Board() {
         <h1>프로젝트</h1>
         <span className="sub">{list.length > 0 ? `${list.length}개` : ''}</span>
         <span className="sp" />
+        <a className="btn" href="/settings" onClick={onLink} title="AI 목소리 키와 유튜브 연결">
+          설정
+        </a>
         {/* 이름, 분류, 목표 길이를 한 창에서 정한다(`shell/ProjectDialog.tsx`) */}
         <button className="btn primary" onClick={projectDialog.create}>
           <Plus /> 새 프로젝트

@@ -44,15 +44,15 @@
 
 ## 상태
 
-0.14.0 입니다. 강의 영상 자동 제작(설계 `docs/specs/2026-12-21-lecture-video.md`)의 1~5단계가 들어왔습니다.
+0.15.0 입니다. 강의 영상 자동 제작(설계 `docs/specs/2026-12-21-lecture-video.md`)의 1~5단계가 들어왔습니다.
 
 - 「강의 영상」 화면(`/projects/<id>/lecture`, 보드 카드와 자료 화면에서 들어감): 정리 노트(자료 화면의 「설명」)로
   주제 나누기 -> 편마다 대본과 화면 -> AI 목소리 영상 -> 유튜브 비공개 올리기(자막, 썸네일, 과목 재생목록)가 자동으로
   이어집니다. 주제 승인, 대본 승인, 자동 올리기는 화면의 진행 설정으로 켜고 끕니다.
 - 올린 영상 관리: 공개로 바꾸기, 제목과 설명 고치기, 썸네일 바꾸기, 조회수와 시청 시간.
-- 목소리: `.env` 의 `VIDEO_AGENT_GOOGLE_TTS_KEY`(Google Cloud Text-to-Speech, Chirp 3 HD 한국어). 없으면 소리 없는 영상.
-- 유튜브: `.env` 의 `VIDEO_AGENT_GOOGLE_CLIENT_ID`, `VIDEO_AGENT_GOOGLE_CLIENT_SECRET`(OAuth 클라이언트, 데스크톱 앱) 뒤
-  화면의 「유튜브 연결」.
+- 「설정」 화면(`/settings`, 보드의 「설정」 단추): AI 목소리 키(Google Cloud Text-to-Speech, Chirp 3 HD 한국어)와 키 시험,
+  유튜브 OAuth 클라이언트(데스크톱 앱) ID 와 보안 비밀, 「유튜브 연결」. 화면 값이 `.env` 값보다 먼저고, 비밀 값은 다시
+  보이지 않습니다. 목소리 키가 없으면 소리 없는 영상을 만듭니다.
 - 영상을 만들려면 Chrome(또는 Chromium)과 ffmpeg 가 있어야 합니다. `bun run demo` 는 가짜 Claude 와 가짜 유튜브로
   강의 예시 프로젝트까지 띄웁니다.
 

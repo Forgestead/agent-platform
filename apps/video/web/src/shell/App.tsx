@@ -1,4 +1,4 @@
-import { PROJECT_SCREENS, screenPath } from '@api/screens.ts';
+import { PROJECT_SCREENS, projectIdOf, screenPath } from '@api/screens.ts';
 import type { ProjectDetail } from '@api/types.ts';
 import { useEffect } from 'react';
 
@@ -11,6 +11,7 @@ import { Board } from '../screens/board/Board.tsx';
 import { Finish } from '../screens/finish/Finish.tsx';
 import { Lecture } from '../screens/lecture/Lecture.tsx';
 import { Materials } from '../screens/materials/Materials.tsx';
+import { Settings } from '../screens/settings/Settings.tsx';
 import { ConfirmHost } from '../ui/confirm.tsx';
 import { Guard } from '../ui/Guard.tsx';
 import { Alert } from '../ui/icons.tsx';
@@ -26,7 +27,7 @@ import { TopBar } from './TopBar.tsx';
 /** 셸: 상단바 + 줄 멈춤 띠 + 화면 + 활동 서랍 + 작업 끝 알림. 프로젝트 화면이면 프로젝트(자료·설명 포함)를 여기서 한 번 읽어 화면에 넘긴다. */
 export function App() {
   const route = useRoute();
-  const projectId = route.screen === 'board' ? null : route.projectId;
+  const projectId = projectIdOf(route);
   const project = useLoad<ProjectDetail | null>(
     `project:${projectId ?? 'none'}`,
     () => (projectId === null ? Promise.resolve(null) : api.project(projectId)),
@@ -80,6 +81,8 @@ export function App() {
         <Guard key={screenPath(route)} name="화면">
           {route.screen === 'board' ? (
             <Board />
+          ) : route.screen === 'settings' ? (
+            <Settings />
           ) : project.error !== null && project.data === null ? (
             <div className="card empty">
               <b>프로젝트를 열지 못했습니다</b>
@@ -98,9 +101,9 @@ export function App() {
             <Finish detail={project.data} />
           ) : route.screen === 'lecture' ? (
             <Lecture detail={project.data} />
-          ) : (
+          ) : route.screen === 'plan' || route.screen === 'script' || route.screen === 'scenes' ? (
             <StageScreen key={`${route.projectId}:${route.screen}`} detail={project.data} screen={route.screen} />
-          )}
+          ) : null}
         </Guard>
       </main>
       <Guard name="작업과 활동 서랍">

@@ -26,6 +26,8 @@ describe('화면 주소', () => {
     expect(parseScreen('/projects/3/plan')).toEqual({ screen: 'plan', projectId: 3 });
     expect(parseScreen('/projects/3/scenes/')).toEqual({ screen: 'scenes', projectId: 3 });
     expect(parseScreen('/projects/3/finish')).toEqual({ screen: 'finish', projectId: 3 });
+    expect(parseScreen('/settings')).toEqual({ screen: 'settings' });
+    expect(screenPath({ screen: 'settings' })).toBe('/settings');
     expect(parseScreen('/projects/3/nope')).toBeNull();
     expect(parseScreen('/projects/x/plan')).toBeNull();
     expect(screenPath({ screen: 'materials', projectId: 7 })).toBe('/projects/7/materials');
@@ -42,6 +44,8 @@ describe('화면 주소', () => {
       '/projects/1/script',
       '/projects/1/scenes',
       '/projects/1/finish',
+      '/projects/1/lecture',
+      '/settings',
     ]) {
       const res = await c.get(path);
       expect(res.status).toBe(200);

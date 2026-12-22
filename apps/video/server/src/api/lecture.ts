@@ -122,3 +122,22 @@ export const YT_TITLE_MAX = 100;
 export const YT_DESCRIPTION_MAX_BYTES = 5000;
 /** 유튜브 썸네일 한계(2MB). */
 export const THUMBNAIL_MAX_BYTES = 2 * 1024 * 1024;
+
+/** 설정 값이 어디서 왔나: 화면에서 넣음, `.env`, 없음. */
+export type SettingSource = 'screen' | 'env' | null;
+
+/** Google 설정(목소리 키, 유튜브 OAuth 클라이언트). 비밀 값은 싣지 않고 출처만 알린다. */
+export interface GoogleSettingsView {
+  readonly ttsKey: SettingSource;
+  /** 클라이언트 ID 는 비밀이 아니라 그대로 보인다. */
+  readonly clientId: string | null;
+  readonly clientIdSource: SettingSource;
+  readonly clientSecret: SettingSource;
+}
+
+/** 바꿀 칸만. 빈 글이나 null 은 화면에서 넣은 값을 지운다. */
+export interface GoogleSettingsPatch {
+  readonly ttsKey?: string | null;
+  readonly clientId?: string | null;
+  readonly clientSecret?: string | null;
+}

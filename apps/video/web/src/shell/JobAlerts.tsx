@@ -1,4 +1,4 @@
-import type { ScreenRoute } from '@api/screens.ts';
+import { projectIdOf, type ScreenRoute } from '@api/screens.ts';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 
 import { api } from '../lib/api.ts';
@@ -50,7 +50,7 @@ export function JobAlerts({ route }: { readonly route: ScreenRoute }) {
     const here = routeRef.current;
     const onScreen = isOnScreen(here, done);
     // 다른 프로젝트의 작업이면 어느 프로젝트인지 앞에 적는다
-    const other = here.screen === 'board' || here.projectId !== done.projectId;
+    const other = projectIdOf(here) !== done.projectId;
     const name = namesRef.current?.find((p) => p.id === done.projectId)?.name ?? `프로젝트 ${done.projectId}`;
     toast(
       other ? `${name}: ${done.text}` : done.text,

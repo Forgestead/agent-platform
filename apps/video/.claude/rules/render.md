@@ -67,3 +67,9 @@ description: >-
 - 편 카드의 단추 고르기는 `web/src/lib/lecture.ts` 의 `episodeActions` 한 곳이다. 서버가 같은 조건을 409 로 막는다.
 - 유튜브 제목, 설명 고치기 칸은 유튜브의 지금 값을 읽은 뒤에만 저장을 켠다(빈 설명으로 덮지 않게).
 - 시연(`bun run demo`)은 강의 예시 프로젝트를 넣고 가짜 Google 에 미리 연결한다(`VIDEO_AGENT_DEMO_YOUTUBE=0` 이면 안 함).
+
+## 설정
+
+- Google 값(목소리 키, OAuth 클라이언트 ID 와 보안 비밀)은 `src/config/google-settings.ts` 한 곳에서 읽는다. 화면 값(DB
+  `setting`)이 먼저고 없으면 `.env` 다. `config.tts.googleKey`, `config.youtube` 를 직접 읽지 않는다.
+- 비밀 값은 응답에 싣지 않고 출처(`screen`, `env`, null)만 준다. 클라이언트가 바뀌면 유튜브 연결을 지운다.

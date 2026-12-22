@@ -1,4 +1,4 @@
-import type { ProjectScreen, ScreenRoute } from '@api/screens.ts';
+import { projectIdOf, type ProjectScreen, type ScreenRoute } from '@api/screens.ts';
 import { STAGE_LABELS, type StageName } from '@api/stage-data.ts';
 import type { JobView } from '@api/types.ts';
 
@@ -55,7 +55,7 @@ export function jobDone(job: JobView): JobDone | null {
 
 /** 지금 보는 화면이 그 알림의 화면인가(같은 프로젝트의 같은 화면). */
 export function isOnScreen(route: ScreenRoute, done: Pick<JobDone, 'projectId' | 'screen'>): boolean {
-  return route.screen !== 'board' && route.projectId === done.projectId && route.screen === done.screen;
+  return projectIdOf(route) === done.projectId && route.screen === done.screen;
 }
 
 /**

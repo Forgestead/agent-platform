@@ -1,7 +1,7 @@
 import type { EpisodeView } from '@api/lecture.ts';
 import { describe, expect, test } from 'bun:test';
 
-import { episodeActions, lectureSummary, statsLine, waitingTopicApproval } from '../src/lib/lecture.ts';
+import { episodeActions, lectureSummary, sourceLabel, statsLine, waitingTopicApproval } from '../src/lib/lecture.ts';
 
 const VISUAL = { title: 'T', scenes: [] };
 
@@ -85,4 +85,8 @@ describe('요약과 통계', () => {
     );
     expect(statsLine({ ...base, watchMinutes: 40.4, avgViewSec: 95 })).toBe('조회 1,234, 좋아요 5, 시청 40분, 평균 1분 35초');
   });
+});
+
+test('설정 값의 출처 글', () => {
+  expect([sourceLabel('screen'), sourceLabel('env'), sourceLabel(null)]).toEqual(['저장됨', '.env 값 사용 중', '없음']);
 });

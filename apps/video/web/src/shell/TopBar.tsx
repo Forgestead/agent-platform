@@ -1,4 +1,4 @@
-import { PROJECT_SCREEN_LABELS, type ProjectScreen, screenPath, type ScreenRoute, TAB_SCREENS } from '@api/screens.ts';
+import { PROJECT_SCREEN_LABELS, projectIdOf, type ProjectScreen, screenPath, type ScreenRoute, TAB_SCREENS } from '@api/screens.ts';
 import type { StageName } from '@api/stage-data.ts';
 import type { ProjectSummary, SystemStatus } from '@api/types.ts';
 import { useEffect, useState } from 'react';
@@ -20,7 +20,7 @@ const SCREEN_STAGE: Readonly<Partial<Record<ProjectScreen, StageName>>> = { plan
  * 실시간 연결 · 버전 · 작업 줄 단추(도는 수, 대기 수, 누르면 활동 서랍) · 테마. 단축키는 App 이 받는다.
  */
 export function TopBar({ route, project }: { readonly route: ScreenRoute; readonly project: ProjectSummary | null }) {
-  const projectId = route.screen === 'board' ? null : route.projectId;
+  const projectId = projectIdOf(route);
   return (
     <header className="top">
       <a className="brand" href="/" onClick={onLink} title="Video Agent — 프로젝트 보드">
