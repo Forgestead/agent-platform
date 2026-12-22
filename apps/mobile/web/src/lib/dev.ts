@@ -46,7 +46,8 @@ export interface SessionChat {
   }[];
   /** 지금 말하면 어떻게 전해지는가. null 이면 받지 않는다 */
   readonly delivery: 'live' | 'feedback' | 'queued' | null;
-  readonly hint: string | null;
+  /** 지금 말하면 어떻게 되는지 알리는 한 줄 */
+  readonly hint: string;
 }
 
 export interface AskRow {
