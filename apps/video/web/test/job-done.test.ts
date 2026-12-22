@@ -31,6 +31,10 @@ describe('끝난 작업의 알림', () => {
     });
   });
 
+  test('채팅의 답은 채팅 패널에서 본다', () => {
+    expect(jobDone(job({ kind: 'CHAT', stage: null }))).toMatchObject({ chat: true, text: '채팅에 답이 왔습니다.' });
+  });
+
   test('다시 하기는 고친 단계의 화면으로 간다', () => {
     const done = jobDone(
       job({ kind: 'REVISE', stage: 'SCENES', title: '다시 하기: 장면 1판 피드백', result: { saved: true, version: 2 } }),

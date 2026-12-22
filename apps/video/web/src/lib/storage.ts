@@ -15,6 +15,10 @@ export const KEYS = {
   prompter: 'va-prompter',
   /** 마무리 화면 준비 목록의 체크(localStorage, 뒤에 장면 판 id, 장면 번호 JSON 배열). */
   prepPrefix: 'va-prep:',
+  /** 채팅 패널을 열어 두었는가(sessionStorage, `1` 이면 열림). */
+  chatOpen: 'va-chat-open',
+  /** 채팅에 쓰다 만 글(sessionStorage, 뒤에 프로젝트 id). */
+  chatDraftPrefix: 'va-chat-draft:',
 } as const;
 
 /** 저장소 종류: 브라우저에 남는 것(local), 이 탭이 닫힐 때까지(session). */
