@@ -1,8 +1,11 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 
 import type { OpenIssueList, StartIssueResult } from '../src/issue/agent-service.ts';
-import { GitHubError, type Issue, type Project, type Repo } from '../src/issue/github-client.ts';
-import { MAX_PROJECTS, REPO_FAILURE_CACHE_MS } from '../src/issue/projects.ts';
+import type { Issue } from '../src/issue/github-issues.ts';
+import type { Project, Repo } from '../src/issue/github-repos.ts';
+import { GitHubError } from '../src/issue/github-shared.ts';
+import { MAX_PROJECTS } from '../src/issue/projects-list.ts';
+import { REPO_FAILURE_CACHE_MS } from '../src/issue/projects-repos.ts';
 import { isActive, type IssueSession } from '../src/issue/session.ts';
 import { DESIGN, type Harness, harness, issue, result } from './support/issue-harness.ts';
 

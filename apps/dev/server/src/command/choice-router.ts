@@ -2,7 +2,7 @@ import { log } from '@forgestead/agent-core/log.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 
 import type { IssueAgentService } from '../issue/agent-service.ts';
-import type { Issue } from '../issue/github-client.ts';
+import type { Issue } from '../issue/github-issues.ts';
 import { shortSha } from '../issue/texts.ts';
 import {
   ARG_BASE,

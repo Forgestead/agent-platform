@@ -8,7 +8,7 @@ import { CommandRouter, MessengerMenus } from '../../src/command/command-router.
 import { type AppDatabase, openMemoryDatabase } from '../../src/db/open.ts';
 import type { ReplyOutcome } from '../../src/issue/agent-deps.ts';
 import type { IssueAgentService } from '../../src/issue/agent-service.ts';
-import type { Issue } from '../../src/issue/github-client.ts';
+import type { Issue } from '../../src/issue/github-issues.ts';
 import { IssueNotifier, type WaitTarget } from '../../src/issue/notifier.ts';
 import { ChoiceRegistry } from '../../src/messenger/choices.ts';
 import { MessengerService } from '../../src/messenger/messenger-service.ts';

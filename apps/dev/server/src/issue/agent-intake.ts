@@ -6,9 +6,12 @@ import { HELP } from './agent-command.ts';
 import type { AgentContext } from './agent-context.ts';
 import { DISABLED } from './agent-deps.ts';
 import { INFO, STATE } from './event-bus.ts';
-import { isClosed, type Issue, ownerRepo, type Project } from './github-client.ts';
+import { isClosed, type Issue } from './github-issues.ts';
+import type { Project } from './github-repos.ts';
+import { ownerRepo } from './github-shared.ts';
 import { messageOf, PFX } from './pr-shared.ts';
-import type { AddResult, OwnRepo } from './projects.ts';
+import type { AddResult } from './projects-list.ts';
+import type { OwnRepo } from './projects-repos.ts';
 import { isActive, NEW, sessionRef } from './session.ts';
 import { hasScanLabel } from './texts.ts';
 

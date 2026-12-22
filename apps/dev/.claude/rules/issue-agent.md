@@ -97,6 +97,14 @@ PR_REVIEWING, PR_FIXING, MERGING 은 칸을 쥔다.
 
 `github-client.ts`, `git-runner.ts`, `prompts.ts` 도 협력 객체다.
 
+아래 셋은 바깥이 부르는 문이고, 일은 옆의 부품 파일이 한다. 부품은 함께 쓰는 문맥을 거쳐 서로를 부른다.
+
+| 문                 | 문맥                                                | 부품                                                                                                |
+|--------------------|-----------------------------------------------------|-----------------------------------------------------------------------------------------------------|
+| `git-runner.ts`    | `git-exec.ts`(실행, 차례, 무결성), `git-hardening.ts` | `git-worktrees.ts`, `git-commits.ts`, `git-reads.ts`                                                |
+| `github-client.ts` | `github-http.ts`(요청 한 번, 오류 분류)             | `github-repos.ts`, `github-issues.ts`, `github-pulls.ts`                                            |
+| `projects.ts`      | `projects-context.ts`(캐시, 저장소 조회)            | `projects-list.ts`, `projects-repos.ts`, `projects-branches.ts`, `projects-policy.ts`(프로젝트 설정) |
+
 ### PR 단계 부품
 
 PR 단계(CI_WAIT 부터 병합까지)는 서비스에서 떼어 부품 파일에 둔다(3.9.0).

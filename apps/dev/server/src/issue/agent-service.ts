@@ -11,7 +11,7 @@ import type { ActionResult } from '../api/common.ts';
 import { AgentContext } from './agent-context.ts';
 import type { IssueAgentDeps, ReplyOutcome, SessionDiff } from './agent-deps.ts';
 import type { IssueEventView } from './event-bus.ts';
-import type { Issue } from './github-client.ts';
+import type { Issue } from './github-issues.ts';
 import type { IssueProjects } from './projects.ts';
 import type { IssueSession } from './session.ts';
 

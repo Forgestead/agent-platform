@@ -2,7 +2,8 @@ import { resolve } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
 
-import type { Issue, Project } from '../src/issue/github-client.ts';
+import type { Issue } from '../src/issue/github-issues.ts';
+import type { Project } from '../src/issue/github-repos.ts';
 import { IssuePrompts } from '../src/issue/prompts.ts';
 import { IssueReferences, isTarget } from '../src/issue/references.ts';
 

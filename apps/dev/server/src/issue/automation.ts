@@ -4,7 +4,7 @@ import type { AutoMergeMode } from '../api/agent.ts';
 import type { Settings } from '../setting/settings.ts';
 import { builtinRiskGlobs, parseRiskLines } from './merge-gate.ts';
 import { sameProject, trimProjectPath } from './project-settings.ts';
-import type { PolicyChangeVia, ProjectPolicyChange } from './projects.ts';
+import type { PolicyChangeVia, ProjectPolicyChange } from './projects-policy.ts';
 
 /**
  * 이슈 자동화(설정 → 이슈 자동화). `bot_setting` 에만 둔다 — `.env` 키는 없고 기본값은 이 파일에 있다(§6-3).

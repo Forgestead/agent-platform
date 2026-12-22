@@ -4,18 +4,12 @@ import { githubConfig } from '../src/config/github.ts';
 import { type AppDatabase, openMemoryDatabase } from '../src/db/open.ts';
 import { GitHubClient } from '../src/issue/github-client.ts';
 import { projectSettingsOf, readProjectSettings, writeProjectSettings } from '../src/issue/project-settings.ts';
-import {
-  IssueProjects,
-  MAX_PROJECTS,
-  MAX_REQUEST_PATHS,
-  PROJECT_CACHE_MS,
-  projectPolicyChanges,
-  type ProjectsGitHub,
-  readIssueProjects,
-  REPO_FAILURE_CACHE_MS,
-  type RepoListResult,
-  writeIssueProjects,
-} from '../src/issue/projects.ts';
+import { IssueProjects, type RepoListResult } from '../src/issue/projects.ts';
+import type { ProjectsGitHub } from '../src/issue/projects-context.ts';
+import { MAX_PROJECTS, MAX_REQUEST_PATHS } from '../src/issue/projects-list.ts';
+import { projectPolicyChanges } from '../src/issue/projects-policy.ts';
+import { REPO_FAILURE_CACHE_MS } from '../src/issue/projects-repos.ts';
+import { PROJECT_CACHE_MS, readIssueProjects, writeIssueProjects } from '../src/issue/projects-store.ts';
 import { DONE, FIXING, REVIEW_WAIT } from '../src/issue/session.ts';
 import { IssueSessionStore } from '../src/issue/session-store.ts';
 import { Settings } from '../src/setting/settings.ts';

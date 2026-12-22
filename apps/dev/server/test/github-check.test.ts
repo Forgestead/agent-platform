@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 
 import { githubConfig } from '../src/config/github.ts';
-import { EXPIRATION_HEADER, GitHubClient, type Probe } from '../src/issue/github-client.ts';
+import { GitHubClient } from '../src/issue/github-client.ts';
+import type { Probe } from '../src/issue/github-repos.ts';
+import { EXPIRATION_HEADER } from '../src/issue/github-shared.ts';
 import type { Check } from '../src/ops/check.ts';
 import { githubCheck, type GitHubProbe, parseExpiry, TOKEN_EXPIRY_WARN_DAYS } from '../src/ops/github-check.ts';
 

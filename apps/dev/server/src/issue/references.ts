@@ -4,7 +4,8 @@ import { log } from '@forgestead/agent-core/log.ts';
 
 import { ERROR, GIT, INFO, type IssueEventBus } from './event-bus.ts';
 import type { GitRunner } from './git-runner.ts';
-import type { GitHubClient, Project } from './github-client.ts';
+import type { GitHubClient } from './github-client.ts';
+import type { Project } from './github-repos.ts';
 import type { IssueSession } from './session.ts';
 import { abbreviate, parseReferenceRepos } from './texts.ts';
 

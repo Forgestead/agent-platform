@@ -171,7 +171,7 @@ paths:
 ### 프로젝트 설정 변경
 
 프로젝트 설정에서는 아래 변경이 관문을 약하게 만든다.
-코드: `projects.ts` 의 `projectPolicyChanges`.
+코드: `projects-policy.ts` 의 `projectPolicyChanges`.
 
 - 개발/배포 브랜치 변경.
 - **검사 명령 정함/바꿈/지움.**
