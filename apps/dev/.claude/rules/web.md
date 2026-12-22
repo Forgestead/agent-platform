@@ -283,6 +283,7 @@ id 와 클래스는 옛 화면과 같게 둔다. e2e 가 같은 선택자로 보
 ## 플랫폼 관리 창
 
 **플랫폼 관리 창**은 `web/src/ui/Maintain.tsx` 의 `dialog.maint` 다.
+머리줄, 차례, 저장소 줄은 옆의 `Maintain*.tsx`, 대화 합치기는 `maintain-thread.ts` 다.
 
 - **SSE 를 쓰지 않고** 창이 열린 동안만 폴링한다.
   - 진행 중은 2초, 저장소 상태는 10초마다.
@@ -494,12 +495,13 @@ PR 리뷰 칸(3.6.0)은 아래와 같다.
 
 ### 파일
 
-- `Agent.tsx`: 세션 목록, 고른 세션, 실시간 이벤트, 보기 설정.
-- `Detail.tsx`: 머리, 진행 단계, 모델 아바타, 확인 카드, 탭.
+- `Agent.tsx`: 세션 목록, 보기 설정. 목록의 한 줄은 `SessionItem.tsx`.
+- `use-agent-sessions.ts`: 목록과 고른 세션의 상태, 조회, 실시간 이벤트.
+- `Detail.tsx`: 탭. `Hero.tsx`: 머리. `Flow.tsx`: 진행 단계, 모델 아바타. `ActionCard.tsx`: 확인 카드.
 - `Chat.tsx`: 「대화」 탭(3.10.0). 확인 대기가 아닐 때는 확인 카드의 「말 걸기」가 이 탭을 연다.
 - `Diff.tsx`
 - `Timeline.tsx`: 타임라인, 서브 에이전트.
-- `IssueList.tsx`, `NewIssue.tsx`
+- `IssueList.tsx`(줄은 `IssueListRows.tsx`), `NewIssue.tsx`
 - 순수 함수 `view.ts`, `md.ts`, `diff.ts`.
   시험은 `web/test/agent.test.ts`.
 - `view.ts` 는 3.9.2 에 주제별로 나눴다. `view.ts` 가 나머지를 다시 내보내 가져오는 곳은 그대로다.
@@ -1116,7 +1118,7 @@ SSE 없이 폴링한다.
 - `ask-state.ts`: 새 질문 폼 상태. 루틴 「수정」이 폼을 채우므로 화면이 갖는다.
 - `AskForm.tsx`
 - `Lists.tsx`: 루틴, 스레드.
-- `Detail.tsx`: 머리, 결과, 이어서 질문.
+- `Detail.tsx`: 머리, 이어서 질문. `Item.tsx`: 질의 하나의 결과.
 - `ActivityLog.tsx`, `IssueDialog.tsx`, `attachments.tsx`
 - 순수 함수 `view.ts`, `md.ts`.
   시험은 `web/test/research.test.ts`.

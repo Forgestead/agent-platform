@@ -1,67 +1,24 @@
-import type { IssueEventView } from '@api/common.ts';
-import type { MaintainStatus, MaintainThread, MaintainTurnView } from '@api/maintain.ts';
+import type { MaintainStatus, MaintainThread } from '@api/maintain.ts';
 import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { api, errorText } from '../lib/api.ts';
 import { useEvery, useNow } from '../lib/awake.tsx';
-import { ago, dur, fmt } from '../lib/format.ts';
-import { mdLite } from '../lib/md-lite.ts';
+import { ago } from '../lib/format.ts';
 import { notices } from '../lib/notices.ts';
 import { KEYS, readText, writeText } from '../lib/storage.ts';
-import { Branch, Plus, Refresh, Send, Tool, X } from './icons.tsx';
+import { Plus, Refresh, Send, Tool, X } from './icons.tsx';
 import { maintainDialog, useMaintain } from './maintain-store.ts';
+import { type Conversation, EMPTY, isLive, mergeThread } from './maintain-thread.ts';
+import { MaintainEmpty } from './MaintainEmpty.tsx';
+import { MaintainHead } from './MaintainHead.tsx';
+import { RepoLine } from './MaintainRepo.tsx';
+import { TurnView } from './MaintainTurn.tsx';
 
-/**
- * 플랫폼 관리 창: 플랫폼 소스 저장소에서 도는 Claude 세션과의 대화(버그 확인·수정·빌드·커밋·스킬 등록).
- * 푸시와 재시작은 세션이 아니라 창 아래 버튼이 한다. 창이 열려 있는 동안만 조회한다(진행 중 2초, 저장소 상태 10초) —
- * 실시간 이벤트(SSE)를 쓰지 않는다 — 브라우저 탭마다 연결을 하나 더 열면 호스트당 연결 수 제한(6)에 닿는다.
- * 창이 떠 있으면 토스트가 가려지므로 안내는 창 안의 한 줄(`.mnote`)로 보인다(알림함에도 남는다).
- */
-const STATE_NAMES: Readonly<Record<string, string>> = { DONE: '완료', FAILED: '실패', ABORTED: '중단됨' };
-const HINTS = [
-  '최근 로그에서 오류를 찾아 원인을 알려 줘',
-  '지금 저장소에 남아 있는 변경을 요약해 줘',
-  '테스트와 빌드가 통과하는지 확인해 줘',
-];
-const MAX_EVENTS = 300;
 const TICK_MS = 2000;
-
-const isLive = (t: MaintainTurnView | undefined) => t !== undefined && (t.state === 'NEW' || t.state === 'RUNNING');
-const cut = (s: string) => {
-  const t = s.replace(/\s+/g, ' ').trim();
-  return t.length > 42 ? `${t.slice(0, 42)}…` : t;
-};
 
 interface Note {
   readonly m: string;
   readonly k: string;
-}
-
-interface Conversation {
-  readonly thread: number | null;
-  readonly turns: readonly MaintainTurnView[];
-  readonly events: readonly IssueEventView[];
-  readonly lastEv: number;
-  readonly liveId: number;
-  readonly running: MaintainThread['running'] | null;
-}
-
-const EMPTY: Conversation = { thread: null, turns: [], events: [], lastEv: 0, liveId: 0, running: null };
-
-/** 대화 상세를 받아 앞 상태에 합친다(증분이면 새 이벤트만 더한다). */
-export function mergeThread(prev: Conversation, d: MaintainThread, inc: boolean): Conversation {
-  let events = !inc || d.liveId !== prev.liveId ? [] : [...prev.events];
-  let lastEv = inc ? prev.lastEv : 0;
-  for (const e of d.events) {
-    if (!inc || e.id > lastEv) {
-      events.push(e);
-      lastEv = Math.max(lastEv, e.id);
-    }
-  }
-  if (events.length > MAX_EVENTS) {
-    events = events.slice(-MAX_EVENTS);
-  }
-  return { thread: prev.thread, turns: d.turns, events, lastEv, liveId: d.liveId, running: d.running ?? null };
 }
 
 export function Maintain() {
@@ -314,11 +271,7 @@ export function Maintain() {
     }
   };
 
-  const threads = info?.enabled === true ? info.threads : [];
-  const models = info?.enabled === true ? info.models : [];
-  const defaultModel = info?.enabled === true ? info.defaultModel : '';
   const busy = live || s?.busy === true;
-  const shownModel = models.includes(model) ? model : '';
   const log = useMemo(() => conv.events.filter((e) => e.kind !== 'STATE').slice(-10), [conv.events]);
 
   return (
@@ -337,96 +290,31 @@ export function Maintain() {
         }
       }}
     >
-      <div className="mhead">
-        <span className="mic">
-          <Tool />
-        </span>
-        <b>플랫폼 관리</b>
-        <select
-          className="in"
-          id="mtThread"
-          title="대화 선택"
-          value={String(conv.thread ?? '')}
-          onChange={(e) => select(Number(e.target.value) || null)}
-        >
-          <option value="">새 대화</option>
-          {threads.map((t) => (
-            <option key={t.id} value={String(t.id)}>
-              {t.state === 'RUNNING' || t.state === 'NEW' ? '● ' : ''}
-              {cut(t.title)} · {ago(t.updatedAt)}
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          className="btn sm"
-          id="mtNew"
-          title="새 대화(새 Claude 세션)"
-          onClick={() => {
-            select(null);
-            input.current?.focus();
-          }}
-        >
-          <Plus />새 대화
-        </button>
-        <span className="sp" />
-        <select
-          className="in"
-          id="mtModel"
-          title="이 요청에 쓸 모델"
-          value={shownModel}
-          onChange={(e) => {
-            setModel(e.target.value);
-            writeText(KEYS.maintModel, e.target.value || null);
-          }}
-        >
-          <option value="">기본 ({defaultModel})</option>
-          {models.map((m) => (
-            <option key={m} value={m}>
-              {m}
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          className="icon-btn"
-          id="mtClose"
-          title="닫기 (Esc) — 닫아도 작업은 계속됩니다"
-          onClick={() => dlg.current?.close()}
-        >
-          <X />
-        </button>
-      </div>
+      <MaintainHead
+        info={info}
+        thread={conv.thread}
+        model={model}
+        onThread={select}
+        onNew={() => {
+          select(null);
+          input.current?.focus();
+        }}
+        onModel={(m) => {
+          setModel(m);
+          writeText(KEYS.maintModel, m || null);
+        }}
+        onClose={() => dlg.current?.close()}
+      />
       <div className="mbody" id="mtBody" ref={body} onScroll={onScroll}>
         {conv.turns.length === 0 ? (
-          <div className="mempty">
-            <div className="mic">
-              <Tool />
-            </div>
-            <b>플랫폼 관리</b>
-            <div>
-              이 플랫폼의 소스 저장소에서 Claude 세션이 버그를 확인·수정하고, 테스트·빌드·커밋과 스킬 등록까지 처리합니다.
-              <br />
-              푸시와 재시작은 세션이 하지 않습니다 — 끝나면 아래에 나타나는 <b>푸시</b> · <b>재시작 적용</b> 버튼으로 직접 반영하세요.
-            </div>
-            <div className="mhints">
-              {HINTS.map((h) => (
-                <button
-                  type="button"
-                  key={h}
-                  className="chip"
-                  onClick={() => {
-                    if (input.current !== null) {
-                      input.current.value = h;
-                      input.current.focus();
-                    }
-                  }}
-                >
-                  {h}
-                </button>
-              ))}
-            </div>
-          </div>
+          <MaintainEmpty
+            onHint={(h) => {
+              if (input.current !== null) {
+                input.current.value = h;
+                input.current.focus();
+              }
+            }}
+          />
         ) : null}
         {conv.turns.map((t) => (
           <TurnView key={t.id} turn={t} log={log} running={conv.running} now={now} onAbort={abort} />
@@ -485,105 +373,5 @@ export function Maintain() {
         </button>
       </div>
     </dialog>
-  );
-}
-
-function TurnView({
-  turn: t,
-  log,
-  running,
-  now,
-  onAbort,
-}: {
-  readonly turn: MaintainTurnView;
-  readonly log: readonly IssueEventView[];
-  readonly running: MaintainThread['running'] | null;
-  readonly now: number;
-  readonly onAbort: (id: number) => void;
-}) {
-  const answer = useMemo(() => (t.answerMd ? mdLite(t.answerMd) : ''), [t.answerMd]);
-  const question = (
-    <div className="mq">
-      <div className="bub">{t.question}</div>
-    </div>
-  );
-  if (isLive(t)) {
-    const since = t.startedAt ? dur(now - new Date(t.startedAt).getTime()) : '';
-    return (
-      <>
-        {question}
-        <div className="ma live">
-          <div className="mlh">
-            <span className="mspin" />
-            <b>{t.state === 'NEW' ? '시작하는 중…' : '작업 중'}</b>
-            <span className="mm">
-              {since}
-              {running ? ` · ${running.model}` : ''}
-            </span>
-            <span className="sp" />
-            <button type="button" className="btn sm danger" onClick={() => onAbort(t.id)}>
-              중단
-            </button>
-          </div>
-          <div className="mlog">
-            {log.map((e) => (
-              <div key={e.id} className={e.kind === 'ERROR' ? 'e' : e.kind === 'TEXT' ? 't' : ''}>
-                {e.kind === 'TOOL' ? '▸ ' : ''}
-                {e.message ?? ''}
-              </div>
-            ))}
-          </div>
-        </div>
-      </>
-    );
-  }
-  const bad = t.state !== 'DONE';
-  return (
-    <>
-      {question}
-      <div className={`ma ${bad ? 'bad' : ''}`}>
-        {answer !== '' ? <div className="md" dangerouslySetInnerHTML={{ __html: answer }} /> : null}
-        {t.lastError ? <div className="merr">{t.lastError}</div> : null}
-        <div className="mmeta">
-          {bad ? (
-            <>
-              <span className={`badge ${t.state === 'ABORTED' ? 'wait' : 'err'}`}>{STATE_NAMES[t.state] ?? t.state}</span>{' '}
-            </>
-          ) : null}
-          {t.turns ? `${t.turns}턴 · ` : ''}
-          {t.elapsedMs ? `${dur(t.elapsedMs)} · ` : ''}
-          {fmt(t.finishedAt ?? t.createdAt)}
-        </div>
-      </div>
-    </>
-  );
-}
-
-function RepoLine({ status }: { readonly status: MaintainStatus | null }) {
-  if (status === null || !status.enabled) {
-    return <span className="mrepo">저장소 상태 확인 중…</span>;
-  }
-  const s = status;
-  if (s.error) {
-    return <span className="mrepo err">저장소 상태를 읽지 못했습니다: {s.error}</span>;
-  }
-  if (s.branch === undefined) {
-    return <span className="mrepo">저장소 상태 확인 중…</span>;
-  }
-  const files = s.files ?? [];
-  const unpushed = s.unpushed ?? [];
-  const tip =
-    (s.head ? `최근 커밋: ${s.head}\n` : '') +
-    (unpushed.length ? `\n올리지 않은 커밋\n${unpushed.join('\n')}\n` : '') +
-    (files.length ? `\n변경 파일\n${files.join('\n')}${(s.dirty ?? 0) > files.length ? '\n…' : ''}` : '');
-  return (
-    <span className="mrepo" title={tip}>
-      <Branch />
-      <b>{s.branch}</b>
-      {s.dirty ? ` · 변경 ${s.dirty}개` : ''}
-      {s.ahead ? ` · 올리지 않은 커밋 ${s.ahead}건` : ''}
-      {s.behind ? ` · 원격보다 ${s.behind}건 뒤` : ''}
-      {!s.dirty && !s.ahead ? ' · 변경 없음' : ''}
-    </span>
   );
 }
