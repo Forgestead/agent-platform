@@ -55,6 +55,10 @@ import { cleanEnv, registerSecretKeys } from '@forgestead/agent-core/platform/ch
 | `jobs/store.ts`, `jobs/events.ts`, `jobs/queue.ts` | 작업 저장, 구독, 동시 1 작업 줄 |
 | `jobs/views.ts`, `api/jobs.ts` | 줄 상태의 응답 모양 `queueView`, `QueueView` |
 | `events/change-feed.ts` | `ChangeFeed<T>`: 알림 하나를 여러 구독자에게(던지는 구독자만 뺀다). `JobEvents` 와 제품의 기록 변경 알림이 쓴다 |
+| `maintain/service.ts`, `maintain/schema.ts` | 「플랫폼 관리」: 제품의 소스 저장소를 작업 폴더로 한 Claude 세션이 요청을 처리한다(`MaintainService`, 테이블 `maintainTurn`) |
+| `maintain/repo.ts`, `maintain/session.ts` | 소스 저장소 찾기, 상태 읽기, 푸시. 세션의 도구 권한과 프롬프트 |
+| `http/maintain-routes.ts`, `api/maintain.ts` | `/api/maintain*` 라우트와 응답 모양. 화면이 쓰는 순수 함수 `applyMaintainChange`, `repoSummary` |
+| `http/system-control.ts` | 화면의 「재시작」, 「끄기」: `systemControlRoutes(app, control)`, 종료 코드 `EXIT_RESTART`(10) |
 | `testing/fake-claude.ts`, `testing/messages.ts` | 가짜 SDK, 가짜 실행기, 스트림 메시지 만들기 |
 | `platform/*` | 자식 환경(`cleanEnv`), 자격 차단, 프로세스 트리, OS 차이, 같은 경로, 타이머, 주기 작업 등 |
 | `platform/running-build.ts` | 띄운 뒤 프로그램이 바뀌었는지(`thisProgram(소스 폴더, 폴더 목록 또는 볼 때마다 부르는 폴더 함수)`). 실행 파일이면 파일, 소스면 폴더들의 가장 늦은 고친 시각. core 의 소스 폴더 `coreSourceDir()` |
@@ -69,6 +73,8 @@ import { cleanEnv, registerSecretKeys } from '@forgestead/agent-core/platform/ch
 | `http/download-name.ts` | 내려받는 파일 이름: `contentDisposition(이름, { type, ascii })`, `safeFileStem`, `rfc5987` |
 | `boot/startup.ts` | 진입점 부품: `fatal`, `exitOnUnhandled`, `listenOrExit`, `openOrExit` |
 | `boot/shutdown.ts` | `makeShutdown(steps, exit)`: 끄는 단계를 돌린 뒤 반드시 요청한 코드로 끝낸다(15초 상한) |
+| `boot/self-check.ts` | 실행 파일의 `--check`: `checkHome`, `selfCheck(port)` |
+| `platform/embedded-files.ts` | 실행 파일에 넣은, 화면이 아닌 파일: `embeddedFiles()` |
 | `boot/env-file.ts` | `ensureEnvFile(home, template)`: 첫 기동의 `.env` 틀(600) |
 | `http/peer-routes.ts` | `peerRoutes(app, { self, opts })`: `GET /api/platforms`, `GET /api/platforms/self` 를 Hono 앱에 단다 |
 | `usage/limit-text.ts` | 한도 안내 문구 판별과 리셋 시각 읽기 |
@@ -76,6 +82,7 @@ import { cleanEnv, registerSecretKeys } from '@forgestead/agent-core/platform/ch
 | `api/errors.ts` | 오류 응답 본문 타입 `ErrorBody`(`{ ok: false, result }`) |
 | `lint/eslint.ts`, `lint/prettier.json` | 네 저장소가 함께 쓰는 포맷, 린트 설정 한 벌. `forgesteadLint({ parser, simpleImportSort }, { ignores })`(ESLint flat config, 규칙: `curly: all`, 가져오기 차례), Prettier 는 `package.json` 의 `"prettier": "@forgestead/agent-core/lint/prettier.json"` |
 | `api/peers.ts` | 플랫폼 표 `PLATFORMS`, 화면과 함께 쓰는 타입 `PlatformStatus`, `PlatformsResponse`, `PlatformIdentity`. `api/` 는 같은 폴더 밖을 가져오지 않는다 |
+| `product/build-executable.ts`, `product/notices.ts`, `product/check-systemd.sh` | 제품을 실행 파일 하나로 묶기, 서드파티 목록, 만든 실행 파일이 systemd 유닛으로 뜨고 다시 뜨는지 보기 |
 | `product/product-check.ts`, `product/template/` | 제품 틀(세 제품이 같게 두는 `.gitignore`, `.gitattributes`, PR 틀, `ci.yml`, `claude-md-rules.md`, CLAUDE.md 뼈대, 화면 토큰)과 제품 CI 에서 돌리는 점검 `product:check`. 아래 「제품 틀과 점검」 |
 
 ## 쓰는 법
@@ -287,6 +294,33 @@ process.on('SIGTERM', () => void shutdown(0));
 
 라우트의 오류는 `http/respond.ts` 의 오류를 던지고, 앱의 오류 처리기에서 `errorResponse(err, method, path, { classify })` 로
 바꿉니다. 제품만의 오류(예: 단계 전이 409)는 `classify` 가 상태를 고릅니다. 500 은 고정 글을 보내고 원문은 로그에만 남깁니다.
+
+### 운영 기능: 플랫폼 관리, 재시작, 실행 파일
+
+research, video 가 함께 쓰는 기능입니다(0.7.0). 세 조각을 제품에 답니다.
+
+```ts
+// db/schema.ts: 테이블을 다시 내보내고 db:generate 로 마이그레이션을 만든다
+export { maintainTurn } from '@forgestead/agent-core/maintain/schema.ts';
+
+// main.ts 의 맨 앞(파일이 바뀌었는지의 기준이라 다른 초기화보다 먼저)
+const program = thisProgram(sourceDir, dirs);
+
+// 조립: supervised 는 감시자(systemd 유닛)가 <접두어>_RUN_MODE 로 알려 준다(platform/run-mode.ts)
+const maintain = new MaintainService({ db, run, appName, serverPackage, home, repoDir, repoEnvKey, port, model, effort,
+  program, supervised, limitedUntil: () => queue.pausedUntil, onLimit: (until, reason) => queue.pause(until, reason) });
+maintain.start(); // 끌 때 await maintain.close()
+
+// 라우트(접근 보호 뒤에)
+maintainRoutes(app, maintain);
+systemControlRoutes(app, { supervised, busy: () => services.busy(), exit: (code) => void shutdown(code) });
+```
+
+요청의 상태와 활동은 `maintain.changes.subscribe(…)` 로 받아 제품의 SSE 로 보냅니다. 화면은 `applyMaintainChange` 로 반영합니다.
+
+실행 파일은 제품의 `scripts/build.ts` 가 `buildExecutable({ serverDir, name, appName, files, argv })` 를 불러 만듭니다. 화면 앱을 먼저
+빌드해야 하고, Vite 에 `build.license: { fileName: '.vite/license.json' }` 이 있어야 합니다. 만든 파일은 `<실행 파일> --check` 로
+뜨는지 봅니다.
 
 ### 제품 틀과 점검
 

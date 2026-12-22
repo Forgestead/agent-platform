@@ -29,11 +29,12 @@ bun run smoke                # 실제 Claude Code(haiku). 토큰을 쓴다
 |---|---|
 | `src/claude/` | 실행기 `runner.ts` 와 그 부품(스트림, 세션 환경, 기본 금지, 경로 규칙, 자식 추적) |
 | `src/jobs/` | 작업 줄(테이블, 저장, 구독, 큐) |
+| `src/maintain/` | 「플랫폼 관리」: 소스 저장소를 고치는 Claude 세션(테이블, 저장소 상태, 세션 권한) |
 | `src/events/` | 구독자 여럿에게 알리기(`ChangeFeed`) |
 | `src/testing/` | 제품 시험이 가져다 쓰는 가짜 SDK. 제품 코드가 쓰는 공개 모듈이다 |
 | `src/platform/`, `src/http/`, `src/db/`, `src/log.ts`, `src/config/` | dev-agent 에서 옮긴 부품 |
-| `src/boot/` | 제품 진입점이 함께 쓰는 기동 부품(`.env` 틀, 포트와 DB 열기, 끄기) |
-| `src/product/` | 제품 틀(`template/`)과 제품 CI 가 돌리는 점검 `product-check.ts` |
+| `src/boot/` | 제품 진입점이 함께 쓰는 기동 부품(`.env` 틀, 포트와 DB 열기, 끄기, `--check`) |
+| `src/product/` | 제품 틀(`template/`), 제품 CI 가 돌리는 점검 `product-check.ts`, 실행 파일 빌드 `build-executable.ts` |
 | `test/support/` | 이 저장소 시험만 쓰는 도구 |
 | `scripts/runner-smoke.ts` | 실제 Claude 확인 |
 
@@ -99,6 +100,7 @@ Bash 의 heredoc 이나 sed 로 소스의 문자열 리터럴에 `\n`, `\\` 를 
 | `claude-runner.md` | 실행기 규칙, 샌드박스 실측, 스트림과 한도 판별 |
 | `fake-sdk.md` | 제품 시험이 쓰는 가짜 SDK(`src/testing/`) |
 | `jobs.md` | 작업 줄 규칙 |
+| `maintain.md` | 플랫폼 관리 세션의 권한, 재시작, 실행 파일 빌드 |
 | `peers.md` | 떠 있는 플랫폼 찾기: 알림 파일, 주소 검사, 확인 호출 |
 | `api.md` | 화면과 함께 쓰는 응답 모양 파일(`src/api/`)의 가져오기 규칙 |
 | `claude-md-rules.md` | 이 파일과 규칙 파일의 작성 규칙. 고치면 `src/product/template/` 의 같은 파일도 고친다 |

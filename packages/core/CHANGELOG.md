@@ -2,6 +2,19 @@
 
 0.x 동안은 minor 가 호환을 깰 수 있습니다. 깨는 버전에는 「올릴 때 고칠 것」을 적습니다.
 
+## 0.7.0 (2026-12-22)
+
+research, video 의 운영 기능(연구 보드, 영상 보드의 「운영 기능」)에 쓰는 부품을 더한 판입니다. dev-agent 에서 옮겼고 dev 의 코드는
+그대로 둡니다. 더하기만 해 호환을 깨지 않습니다. 쓰지 않는 제품은 고칠 것이 없습니다.
+
+- `maintain/*`, `http/maintain-routes.ts`, `api/maintain.ts`: 「플랫폼 관리」. 소스 저장소를 작업 폴더로 한 Claude 세션이 플랫폼
+  자체를 고칩니다. 쓰려면 `maintain/schema.ts` 의 `maintainTurn` 을 제품 스키마가 다시 내보내고 마이그레이션을 만듭니다.
+- `http/system-control.ts`: 화면의 「재시작」(종료 코드 10), 「끄기」.
+- `boot/self-check.ts`: 실행 파일의 `--check`.
+- `product/build-executable.ts`, `product/notices.ts`, `product/check-systemd.sh`, `platform/embedded-files.ts`: 제품을 실행 파일
+  하나로 묶기.
+- 사용법은 README 「운영 기능」, 규칙은 `.claude/rules/maintain.md` 에 있습니다.
+
 ## 0.6.0 (2026-12-22)
 
 연구실(research)과 강의 영상(video)에서 겹치던 코드를 옮긴 판입니다(개발 보드 「core: 연구실, 강의 영상 코드에서 겹치는 부분을
