@@ -42,6 +42,9 @@ export function httpRig(
     /** 떠 있는 플랫폼 찾기. 주지 않으면 끈다. 켜는 시험은 임시 알림 폴더를 준다. */
     readonly peers?: PeerOptions;
     /** 하네스의 git, GitHub, 실행 위치, CI 기다림 간격(시험이 바꾼다). */
+    readonly exit?: (code: number) => void;
+    /** 설정 일부를 바꾼다(예: `runMode`, `maintainRepoDir`). */
+    readonly config?: Partial<AppConfig>;
     readonly harness?: Pick<ServicesOptions, 'git' | 'gitHost' | 'executor' | 'ciPollMs' | 'ciTimeoutMs'>;
   } = {},
 ): HttpRig {
@@ -68,6 +71,7 @@ export function httpRig(
     model: 'haiku',
     // 시험은 다른 제품을 찾지 않는다(사용자의 알림 폴더 ~/.forgestead/run 을 읽지도 쓰지도 않는다)
     peers: options.peers ?? { runDir: join(staticDir, 'run'), enabled: false },
+    ...options.config,
   };
   const s = createServices(config, database, {
     ...options.harness,
@@ -88,7 +92,7 @@ export function httpRig(
       }),
   });
   s.jobs.start();
-  const handler = createHandler(s);
+  const handler = createHandler(s, options.exit ?? (() => {}));
   const call: HttpRig['call'] = (method, path, body, headers = {}) => {
     const init: RequestInit = { method, headers: { host: `127.0.0.1:${PORT}`, ...headers } };
     if (body instanceof FormData) {

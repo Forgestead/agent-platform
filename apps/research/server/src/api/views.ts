@@ -5,6 +5,7 @@
 import type { QueueView } from '@forgestead/agent-core/api/jobs.ts';
 
 import type { HarnessJobKind } from './harness.ts';
+import type { MaintainChange } from './maintain.ts';
 import type {
   AddedBy,
   CandidateState,
@@ -44,6 +45,8 @@ export interface SystemView {
   /** 대화의 「실행」을 못 쓰는 이유(Windows, 샌드박스 도구 없음). 쓸 수 있으면 null. */
   readonly chatRunBlocked: string | null;
   readonly model: string | null;
+  /** 이 프로세스를 띄운 시각(밀리초). 화면이 「재시작」 뒤 새 프로세스를 알아본다. */
+  readonly startedAt: number;
 }
 
 export interface ProjectView {
@@ -345,6 +348,7 @@ export type LiveMessage =
   | { readonly type: 'job'; readonly job: JobView }
   | { readonly type: 'activity'; readonly event: JobEventView }
   | { readonly type: 'queue'; readonly status: QueueView }
+  | { readonly type: 'maintain'; readonly change: MaintainChange }
   | {
       readonly type: 'record';
       readonly projectId: number;

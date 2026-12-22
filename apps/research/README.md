@@ -6,7 +6,7 @@
 원칙은 **글보다 기록**입니다. Claude 는 긴 글 대신 맞춤 도구(`mcp__research__*`)로 구조화된 기록(논문 분석, 비교,
 후보, 실험 결과, 발견, 할 일)을 남기고, 화면은 그 기록을 표, 카드, 차트, 타임라인으로 보여 줍니다.
 
-공통 기능(Claude 실행기, 작업 줄, HTTP, DB)은 [agent-core](https://github.com/Forgestead/agent-core) `v0.6.0` 를 씁니다.
+공통 기능(Claude 실행기, 작업 줄, HTTP, DB)은 [agent-core](https://github.com/Forgestead/agent-core) `v0.7.0` 를 씁니다.
 
 ## 화면 미리 보기
 
@@ -75,6 +75,12 @@ cd ../server && bun run dev                  # http://127.0.0.1:8780/
 - 화면 개발 서버: `server` 에서 `bun install` 을 먼저 한 뒤 `cd web && bun run dev`(http://127.0.0.1:5180, `/api` 는
   8780 으로 넘김). 화면에서 POST 를 보내려면 `server/.env` 에 `ACCESS_ALLOWED_ORIGINS=http://127.0.0.1:5180` 을 넣습니다.
 
+### 실행 파일로 돌리기
+
+버전마다 [릴리스](https://github.com/Forgestead/research-agent/releases)에 macOS, Windows, Linux 용 실행 파일이 붙습니다. Bun 없이 파일
+하나로 돌고, Linux 서비스로 띄우는 systemd 유닛도 함께 있습니다. 받는 법은 `server/release/INSTALL.md` 에 있습니다.
+직접 만들려면 화면을 빌드한 뒤 `cd server && bun run build` 를 돌립니다(결과는 `server/dist/`).
+
 ### 설정
 
 홈의 `.env` 나 OS 환경변수로 줍니다(OS 환경변수가 먼저). 비워 두면 기본값으로 돕니다.
@@ -85,10 +91,14 @@ cd ../server && bun run dev                  # http://127.0.0.1:8780/
 | `RESEARCH_AGENT_MODEL`   | Claude Code 기본    | Claude 모델. 예: `sonnet`, `opus`, `haiku`                   |
 | `RESEARCH_AGENT_EFFORT`  | Claude Code 기본    | 생각 수준. 예: `low`, `medium`, `high`                       |
 | `CLAUDE_EXE_COMMAND`     | 자동                | Claude Code 실행 파일 경로. 비우면 PATH 와 흔한 설치 자리에서 찾음 |
+| `RESEARCH_AGENT_MAINTAIN_REPO_DIR` | 자동      | 「플랫폼 관리」가 고칠 소스 저장소. 비우면 홈과 그 위 폴더에서 찾음 |
 | `ACCESS_ALLOWED_ORIGINS` | 없음                | 루프백 밖에서 상태 변경 요청을 허용할 Origin(쉼표, 정확히 일치) |
 | `ACCESS_ALLOWED_HOSTS`   | 이 PC              | 화면, API 를 받아 줄 추가 호스트 이름(쉼표, 포트 제외)       |
 | `FORGESTEAD_RUN_DIR`     | `~/.forgestead/run` | 「플랫폼 전환」이 쓰는 알림 폴더(절대 경로). 세 제품(Dev, Research, Video Agent)에 같은 값을 줘야 서로 찾음 |
 | `FORGESTEAD_PEERS`       | 켬                  | `off` 면 알리지도 찾지도 않음(시험, 화면 확인 인스턴스). 세 제품이 같이 쓰는 키 |
+
+감시자(systemd 유닛 등)는 OS 환경변수 `RESEARCH_AGENT_RUN_MODE=systemd` 를 주고, 종료 코드 10 을 받으면 다시 띄웁니다. `.env` 에
+적은 값은 보지 않습니다.
 
 ## 연구 폴더 규칙
 
@@ -148,7 +158,7 @@ Agent(영상) 세 줄이 나옵니다. 이 PC 에 떠 있는 다른 제품은 �
   가려내지 못합니다).
 - 폴더는 `FORGESTEAD_RUN_DIR`(세 제품에 같은 값), 끄려면 `FORGESTEAD_PEERS=off`. API 는 `GET /api/platforms` 입니다.
 
-단축키는 Alt+1~4(탭), Alt+J(작업 줄), Alt+T(테마)입니다. macOS 는 Option 이고, 입력 칸 안에서는 글자 입력이
+단축키는 Alt+1~4(탭), Alt+J(작업 줄), Alt+M(플랫폼 관리), Alt+T(테마)입니다. macOS 는 Option 이고, 입력 칸 안에서는 글자 입력이
 우선이라 Option+글쇠가 단축키로 먹지 않습니다(입력 칸 밖에서 누르세요). Windows, Linux 의 Alt 는 입력 칸 안에서도
 먹습니다. 글자 단축키는 자판 배열(Dvorak, AZERTY 등)의 글자를 따릅니다.
 
@@ -257,6 +267,19 @@ Markdown 은 읽기 모양과 원문), 가운데는 작업, 실험 그래프, �
   가져옵니다). 진행은 원장의 칸 수, 그래프는 프로필의 시계열 파일(노드마다 선)입니다.
 - Manager 는 작업 결과와 승인 결정을 알림으로 받아 이어 판단합니다. 사람 글 없이 이어 가는 차례는 8번까지이고 사람이
   글을 쓰거나 결정하면 다시 찹니다.
+
+## 플랫폼 관리 (0.10.0)
+
+상단바의 렌치 단추(Alt+M)를 누르면, 이 플랫폼의 **소스 저장소**에서 도는 Claude 세션과 대화합니다. 버그 확인과 수정,
+테스트, 빌드, 커밋까지 맡길 수 있습니다. 연구 프로젝트의 작업 줄과는 따로 돌고, 한 번에 한 요청만 처리합니다.
+
+- **푸시**와 **재시작**은 세션이 하지 않습니다. 끝나면 창 아래에 단추가 나타나고 사람이 누릅니다.
+- 고친 소스는 다시 띄워야 반영됩니다. 바뀐 것이 있으면 창 아래에 알립니다. 감시자(systemd 등)가 띄웠으면
+  「재시작 적용」 단추가 나오고, `bun run dev` 로 직접 띄웠으면 껐다 켜라는 안내가 나옵니다.
+- 저장소는 홈(`server/`)의 위 폴더에서 찾습니다. 다른 곳에 있으면 `RESEARCH_AGENT_MAINTAIN_REPO_DIR` 에 적습니다.
+  찾지 못하면 단추를 숨깁니다.
+- 세션은 저장소의 파일을 바로 고칩니다. 웹 도구와 `git push` 는 막혀 있습니다. 셸은 샌드박스 없이 돌므로 연구 폴더의
+  「실행」과 달리 이 PC 에서 사람이 치는 명령과 같은 권한입니다(허용한 명령 꼴만 돕니다).
 
 ## Claude 작업과 권한
 

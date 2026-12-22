@@ -10,6 +10,14 @@ import type {
   SeriesLine,
   TaskView,
 } from '@api/harness.ts';
+import type {
+  ActionResult,
+  MaintainOverview,
+  MaintainStatus,
+  MaintainSubmitBody,
+  MaintainThread,
+  MaintainTurnView,
+} from '@api/maintain.ts';
 import { PLATFORMS_PATH } from '@api/peers.ts';
 import type { CandidateState, ChatMode, JobKind, Stage, Verdict } from '@api/research.ts';
 import type {
@@ -108,6 +116,18 @@ export const api = {
   system: () => get<SystemView>('/api/system/status'),
   /** 플랫폼 전환 메뉴의 목록. 모양은 받는 쪽이 확인한다(`isPlatformsResponse`). */
   platforms: () => get<unknown>(PLATFORMS_PATH),
+
+  /** 재시작 요청. 할 수 없으면 `ok: false` 와 이유가 온다(감시자 없음, 도는 작업). */
+  restart: () => post<ActionResult>('/api/system/restart'),
+  /** 「플랫폼 관리」 창. 활동은 실시간 알림(`maintain`)으로 온다. */
+  maintain: {
+    info: () => get<MaintainOverview>('/api/maintain'),
+    status: () => get<MaintainStatus>('/api/maintain/status'),
+    thread: (id: number) => get<MaintainThread>(`/api/maintain/threads/${id}`),
+    submit: (body: MaintainSubmitBody) => post<MaintainTurnView>('/api/maintain', body),
+    abort: (id: number) => post<ActionResult>(`/api/maintain/${id}/abort`),
+    push: () => post<ActionResult>('/api/maintain/push'),
+  },
 
   projects: {
     list: () => get<ProjectView[]>('/api/projects'),

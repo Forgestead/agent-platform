@@ -20,6 +20,8 @@ import { Toasts } from '../ui/toast.tsx';
 import { openDialog } from './dialogs.ts';
 import { alertOnLive, startAlerts, syncAlerts, useUnseen } from './job-alerts.ts';
 import { JobDrawer } from './JobDrawer.tsx';
+import { MaintainDialog } from './Maintain.tsx';
+import { maintainDialog, startMaintain } from './maintain-store.ts';
 import { ProjectDialogs } from './ProjectDialogs.tsx';
 import { altShortcutKey } from './shortcuts.ts';
 import { TopBar } from './TopBar.tsx';
@@ -37,7 +39,7 @@ const SCREENS: Readonly<Record<TabId, ComponentType<ScreenProps>>> = {
 };
 
 /**
- * 단축키: Alt+1~5 탭, Alt+T 테마, Alt+J 작업 줄. macOS 는 Option. 판별은 세 제품 공통 규칙(`altShortcutKey`)으로 하고,
+ * 단축키: Alt+1~5 탭, Alt+T 테마, Alt+J 작업 줄, Alt+M 플랫폼 관리. macOS 는 Option. 판별은 세 제품 공통 규칙(`altShortcutKey`)으로 하고,
  * 단축키를 실제로 실행할 때만 기본 동작을 막는다(입력 칸 안에서 Option+글쇠가 글자를 치면 단축키가 아니다).
  */
 function onKeyDown(e: KeyboardEvent): void {
@@ -57,6 +59,9 @@ function onKeyDown(e: KeyboardEvent): void {
   } else if (key === 'j') {
     e.preventDefault();
     app.setDrawer(!app.snapshot().drawerOpen);
+  } else if (key === 'm') {
+    e.preventDefault();
+    maintainDialog.toggle();
   }
 }
 
@@ -94,9 +99,11 @@ export function App() {
     const timer = setInterval(() => void app.loadActive(), 30_000);
     document.addEventListener('keydown', onKeyDown);
     const stopAlerts = startAlerts();
+    const stopMaintain = startMaintain();
     return () => {
       stop();
       stopAlerts();
+      stopMaintain();
       offLive();
       offReconnect();
       clearInterval(timer);
@@ -162,6 +169,7 @@ export function App() {
       <JobDrawer />
       <ProjectDialogs />
       {project === null ? null : <ResearchMdDialog project={project} />}
+      <MaintainDialog />
       <ConfirmHost />
       <Toasts />
     </>

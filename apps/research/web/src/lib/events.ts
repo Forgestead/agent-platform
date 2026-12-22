@@ -2,7 +2,7 @@ import type { LiveMessage } from '@api/views.ts';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 
 /**
- * 실시간 알림 하나(`/api/events`, SSE). 이벤트 이름이 메시지 `type`(job, activity, queue, record)이다.
+ * 실시간 알림 하나(`/api/events`, SSE). 이벤트 이름이 메시지 `type`(job, activity, queue, record, maintain)이다.
  * 끊기면 브라우저가 다시 붙는다(EventSource 기본 동작). 서버가 거절해 아주 닫힌 연결은 직접 다시 붙는다(2초에서 두 배씩, 30초까지).
  * 다시 붙으면 `onReconnect` 구독자에게 알린다: 끊긴 동안 놓친 변경을 화면이 새로 읽는다.
  */
@@ -12,7 +12,7 @@ type Listener = (m: LiveMessage) => void;
 
 const RETRY_MS = 2000;
 const RETRY_MAX_MS = 30_000;
-const TYPES = ['job', 'activity', 'queue', 'record'] as const;
+const TYPES = ['job', 'activity', 'queue', 'record', 'maintain'] as const;
 
 const messageListeners = new Set<Listener>();
 const reconnectListeners = new Set<() => void>();

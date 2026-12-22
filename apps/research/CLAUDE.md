@@ -11,6 +11,7 @@ Research Agent 는 연구 폴더 하나를 프로젝트로 등록해, Claude 가
 - 화면은 응답 타입을 `@api/*` 로 `server/src/api/` 에서 가져온다. `server/src/api/` 의 파일은 같은 폴더의 파일과
   core `api/` 의 응답 파일만 가져온다(`server/test/api-contract.test.ts`). 그래서 화면 빌드에 서버 코드가 딸려 가지 않는다.
 - 화면의 타입 검사, 시험, 빌드는 core 를 `server/node_modules` 에서 읽는다. `server` 에서 `bun install` 을 먼저 한다.
+- 「플랫폼 관리」(렌치, Alt+M)와 재시작은 core `maintain/` 을 조립만 한다. 상세: `.claude/rules/operations.md`
 - 상단바의 「플랫폼 전환」 메뉴는 dev, video 와 같은 모양과 동작이다. 상세: `.claude/rules/platform-switcher.md`
 
 ## 확인 명령
@@ -31,7 +32,7 @@ cd server && bun run lint && cd ../web && bun run lint   # 포맷, 린트(core l
 
 ## 공통 코어
 
-- `@forgestead/agent-core` 는 태그(`github:Forgestead/agent-core#v0.6.0`)로만 받는다. 브랜치, 커밋 해시, 로컬 링크로
+- `@forgestead/agent-core` 는 태그(`github:Forgestead/agent-core#v0.7.0`)로만 받는다. 브랜치, 커밋 해시, 로컬 링크로
   바꾸지 않는다. 설치되면 `server/node_modules/@forgestead/agent-core/` 에 있다.
 - core 를 이 저장소에서 고치지 않는다. 결함이나 부족한 API 는 core 저장소 이슈로 남기고, 제품에서 얇게 감싼다.
 - core 함정을 따른다.

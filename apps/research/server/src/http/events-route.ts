@@ -7,7 +7,8 @@ import type { Services } from '../boot/services.ts';
 import { eventView, jobView } from './views.ts';
 
 /**
- * 실시간 알림 하나(`/api/events`, SSE): 작업 상태(`job`), 활동(`activity`), 줄(`queue`), 기록 변경(`record`).
+ * 실시간 알림 하나(`/api/events`, SSE): 작업 상태(`job`), 활동(`activity`), 줄(`queue`), 기록 변경(`record`),
+ * 플랫폼 관리(`maintain`).
  * 이벤트 이름이 메시지의 `type` 이고 data 는 메시지 JSON 이다. 연결하자마자 줄 상태를 한 번 보낸다.
  */
 export function eventsRoute(app: Hono, s: Services): void {
@@ -25,9 +26,11 @@ export function eventsRoute(app: Hono, s: Services): void {
         }
       });
       const offRecords = s.recordEvents.subscribe((change) => send(change));
+      const offMaintain = s.maintain.changes.subscribe((change) => send({ type: 'maintain', change }));
       return () => {
         offJobs();
         offRecords();
+        offMaintain();
       };
     }),
   );

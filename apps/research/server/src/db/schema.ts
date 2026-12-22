@@ -26,6 +26,8 @@ import type {
  * 고친 뒤에는 `bun run db:generate <이름>` 으로 마이그레이션을 만든다.
  */
 export { job, jobEvent, jobQueuePause } from '@forgestead/agent-core/jobs/schema.ts';
+// 「플랫폼 관리」 창의 요청(core)
+export { maintainTurn } from '@forgestead/agent-core/maintain/schema.ts';
 // 연구 하네스의 표(harness-schema.ts)
 export * from './harness-schema.ts';
 

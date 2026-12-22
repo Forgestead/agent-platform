@@ -43,6 +43,7 @@ test('키 이름: 제품 키는 RESEARCH_AGENT_*, 실행 파일과 플랫폼 찾
     model: 'RESEARCH_AGENT_MODEL',
     effort: 'RESEARCH_AGENT_EFFORT',
     claudeExecutable: 'CLAUDE_EXE_COMMAND',
+    maintainRepoDir: 'RESEARCH_AGENT_MAINTAIN_REPO_DIR',
     origins: 'ACCESS_ALLOWED_ORIGINS',
     hosts: 'ACCESS_ALLOWED_HOSTS',
     runDir: 'FORGESTEAD_RUN_DIR',
