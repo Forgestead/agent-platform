@@ -4,7 +4,8 @@ import { join } from 'node:path';
 
 import { afterAll, describe, expect, test } from 'bun:test';
 
-import { DEFAULT_PORT, loadConfig } from '../src/config/config.ts';
+import { DEFAULT_PORT } from '../src/app-info.ts';
+import { loadConfig } from '../src/config/config.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'dev-agent-config-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));

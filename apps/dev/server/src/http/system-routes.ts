@@ -2,10 +2,18 @@ import { Params } from '@forgestead/agent-core/http/params.ts';
 import { log } from '@forgestead/agent-core/log.ts';
 import type { Hono } from 'hono';
 
+import type { AppConfig } from '../config/config.ts';
+import { type StatusSources, systemStatus } from '../system/status.ts';
+
 /** 감시자(systemd `Restart=on-failure`)가 다시 띄우는 종료 코드. 0 이면 다시 뜨지 않는다. */
 export const EXIT_RESTART = 10;
 /** 응답이 나간 뒤에 끝내려고 잠깐 기다린다. */
 export const EXIT_DELAY_MS = 400;
+
+/** 상태 API. 재시작·종료(`systemRoutes`)와 달리 `main` 의 정리 함수가 필요 없어 `createHandler` 가 늘 붙인다. */
+export function statusRoute(app: Hono, config: AppConfig, sources: StatusSources): void {
+  app.get('/api/system/status', (c) => c.json(systemStatus(config, sources)));
+}
 
 export interface SystemControl {
   /** 종료 코드 10 으로 끝나면 다시 띄워 주는 감시자가 있는가(`DEV_AGENT_RUN_MODE=systemd`). */

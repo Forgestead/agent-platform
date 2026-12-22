@@ -2,6 +2,7 @@ import { osName } from '@forgestead/agent-core/platform/os.ts';
 import { supervised } from '@forgestead/agent-core/platform/run-mode.ts';
 
 import type { SystemStatus } from '../api/common.ts';
+import { APP_NAME } from '../app-info.ts';
 import type { AppConfig } from '../config/config.ts';
 
 /**
@@ -25,7 +26,7 @@ export const NO_SOURCES: StatusSources = {
 
 export function systemStatus(config: AppConfig, sources: StatusSources): SystemStatus {
   return {
-    name: 'Dev Agent',
+    name: APP_NAME,
     version: config.version,
     os: osName(),
     home: config.home,

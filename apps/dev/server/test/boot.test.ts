@@ -7,9 +7,10 @@ import { isSecretKey } from '@forgestead/agent-core/platform/child-env.ts';
 import { isWindows } from '@forgestead/agent-core/platform/os.ts';
 import { afterAll, describe, expect, test } from 'bun:test';
 
+import { DEFAULT_PORT } from '../src/app-info.ts';
 import { ensureEnvFile, ENV_FILE, ENV_TEMPLATE } from '../src/boot/env-template.ts';
 import { findLegacyKeys, legacyHints } from '../src/boot/legacy-env.ts';
-import { DEFAULT_PORT, loadConfig } from '../src/config/config.ts';
+import { loadConfig } from '../src/config/config.ts';
 import { openMemoryDatabase } from '../src/db/open.ts';
 import { Settings } from '../src/setting/settings.ts';
 
