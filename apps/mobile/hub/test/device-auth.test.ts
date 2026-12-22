@@ -136,6 +136,7 @@ describe('기기 목록 파일', () => {
       approvedAt: 2,
       lastSeenAt: null,
       push: null,
+      pushMuted: [],
       passkey: null,
     });
     await store.flush();

@@ -310,6 +310,14 @@ a.row:active {
 .setting .muted {
   display: block;
 }
+.setting span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.setting .btn {
+  flex: none;
+  white-space: nowrap;
+}
 
 /* 단추와 입력 */
 .actions {
@@ -754,4 +762,9 @@ summary {
 }
 .turn > .btn {
   margin: 6px 0 10px;
+}
+
+.notice-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

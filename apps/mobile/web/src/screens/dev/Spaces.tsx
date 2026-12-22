@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { askState, type WorkspaceList, type WorkspaceThread, type WorkspaceThreadRow } from '../../lib/dev.ts';
 import { clip } from '../../lib/format.ts';
 import { okOrThrow } from '../../lib/hub.ts';
@@ -113,8 +114,8 @@ function SpaceTalk({ id, threadId, ask }: { readonly id: number; readonly thread
   const pending = poll.data?.pending ?? [];
   useStickToEnd(last === undefined ? null : `${last.id}:${last.state}:${pending.length}`);
   const liveGroup = events.lines.at(-1)?.group;
-  const decide = async (approval: number, allow: boolean): Promise<string> => {
-    const res = okOrThrow(await hub.form<{ ok: boolean; result: string }>('dev', `/api/workspaces/approvals/${approval}`, { allow }));
+  const decide = async (approval: number, allow: boolean, message: string | null): Promise<string> => {
+    const res = okOrThrow(await hub.form<{ ok: boolean; result: string }>('dev', `/api/workspaces/approvals/${approval}`, { allow, message }));
     await poll.reload();
     return res.result;
   };
@@ -138,19 +139,7 @@ function SpaceTalk({ id, threadId, ask }: { readonly id: number; readonly thread
                 </Turn>
               ))}
               {pending.map((p) => (
-                <div className="card wait" key={p.id}>
-                  <p className="card-title">실행해도 될까요? {p.tool}</p>
-                  <p>{p.summary}</p>
-                  {p.detail.trim() !== '' && p.detail !== p.summary && <pre>{p.detail}</pre>}
-                  <div className="actions">
-                    <Act kind="main" run={() => decide(p.id, true)}>
-                      허용
-                    </Act>
-                    <Act kind="danger" run={() => decide(p.id, false)}>
-                      거부
-                    </Act>
-                  </div>
-                </div>
+                <Pending key={p.id} p={p} decide={(allow, message) => decide(p.id, allow, message)} />
               ))}
             </>
           )}
@@ -165,5 +154,29 @@ function SpaceTalk({ id, threadId, ask }: { readonly id: number; readonly thread
         }}
       />
     </>
+  );
+}
+
+/** 실행 전 확인 하나. 거부할 때 적은 이유는 Claude 에게 전해진다 */
+function Pending({ p, decide }: { readonly p: WorkspaceThread['pending'][number]; readonly decide: (allow: boolean, message: string | null) => Promise<string> }) {
+  const [why, setWhy] = useState('');
+  return (
+    <div className="card wait">
+      <p className="card-title">실행해도 될까요? {p.tool}</p>
+      <p>{p.summary}</p>
+      {p.detail.trim() !== '' && p.detail !== p.summary && <pre>{p.detail}</pre>}
+      <label className="field">
+        거부하는 이유(없어도 됩니다)
+        <input value={why} maxLength={500} onChange={(e) => setWhy(e.target.value)} />
+      </label>
+      <div className="actions">
+        <Act kind="main" run={() => decide(true, null)}>
+          허용
+        </Act>
+        <Act kind="danger" run={() => decide(false, why.trim() === '' ? null : why.trim())}>
+          거부
+        </Act>
+      </div>
+    </div>
   );
 }

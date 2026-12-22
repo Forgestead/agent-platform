@@ -78,6 +78,9 @@ export interface PairResponse {
   readonly verifyCode: string;
 }
 
+/** 푸시 알림의 종류: 확인할 일, 끝난 작업, 오류와 안내 */
+export type PushKind = 'confirm' | 'done' | 'note';
+
 /** `GET /device/pair/status` */
 export interface PairStatus {
   readonly status: 'pending' | 'active';
@@ -88,6 +91,8 @@ export interface PairStatus {
   readonly confirmRequired: boolean;
   /** 웹 푸시 구독에 쓰는 공개 키. 허브에서 알림을 껐으면 null */
   readonly pushKey: string | null;
+  /** 이 폰에서 끈 알림 종류 */
+  readonly pushMuted: readonly PushKind[];
 }
 
 /** `GET /device/platforms` 의 한 줄 */
@@ -108,6 +113,11 @@ export interface DevicePlatforms {
 export interface PushRegister {
   readonly endpoint: string;
   readonly keys: { readonly p256dh: string; readonly auth: string };
+}
+
+/** `PUT /device/push/muted` 요청과 응답: 이 폰에서 끌 알림 종류 전체 */
+export interface PushMuted {
+  readonly muted: readonly PushKind[];
 }
 
 /** `PUT`, `DELETE /device/push` 응답 */

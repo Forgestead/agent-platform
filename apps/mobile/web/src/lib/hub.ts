@@ -1,4 +1,4 @@
-import type { DevicePlatform, DevicePlatforms, HubPlatformId, PairRequest, PairResponse, PairStatus, PushState } from '@hub/hub.ts';
+import type { DevicePlatform, DevicePlatforms, HubPlatformId, PairRequest, PairResponse, PairStatus, PushKind, PushMuted, PushState } from '@hub/hub.ts';
 import type { Identity } from './identity.ts';
 import { signHeaders } from './signing.ts';
 
@@ -58,6 +58,10 @@ export class HubClient {
 
   clearPush(): Promise<PushState> {
     return this.json<PushState>('DELETE', '/device/push');
+  }
+
+  setPushMuted(muted: readonly PushKind[]): Promise<PushMuted> {
+    return this.json<PushMuted>('PUT', '/device/push/muted', { muted });
   }
 
   /** 제품 읽기. `apiPath` 는 `/api/…` 다. */

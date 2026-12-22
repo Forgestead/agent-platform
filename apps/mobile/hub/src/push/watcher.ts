@@ -1,12 +1,12 @@
 import type { PlatformId } from '@forgestead/agent-core/api/peers.ts';
 import { log } from '@forgestead/agent-core/log.ts';
-import type { PushPayload } from '../api/hub.ts';
+import type { PushKind, PushPayload } from '../api/hub.ts';
 import type { DeviceStore } from '../devices/store.ts';
 import type { PushMessage, PushSender } from './web-push.ts';
 
 /**
  * 확인, 작업 알림. 제품에서 사람의 확인을 기다리는 일이나 끝난 작업이 새로 생기면, 알림을 켠 승인 기기에 푸시를 보낸다.
- * dev 는 이슈 확인 대기(설계, 변경, 병합), 끝난 질의, 작업 공간의 확인 대기, research 와 video 는 끝난 작업(그중 승인을
+ * dev 는 이슈 확인 대기(설계, 변경, 병합), 끝난 질의, 작업 공간의 확인 대기와 알림함의 끝, 실패, 오류, 안내, research 와 video 는 끝난 작업(그중 승인을
  * 기다리게 되는 것은 따로 센다)이다.
  *
  * - 제품마다 따로 기억한다. 허브가 켜진 뒤(또는 알림을 켠 기기가 생긴 뒤) 제품마다 처음 읽은 목록은 알리지 않는다
@@ -46,6 +46,7 @@ const CONFIRM_LABELS: Readonly<Record<string, string>> = {
   WORKSPACE_WAIT: '작업 공간 실행',
   LAB_APPROVAL: '연구실 승인',
   LAB_ESCALATED: '연구실 판단',
+  WAIT_REMIND: '오래 기다린 확인',
 };
 
 /** 끝난 작업 상태의 라벨 */
@@ -54,40 +55,48 @@ const DONE_LABELS: Readonly<Record<string, string>> = {
   FAILED: '실패',
   ASK_DONE: '질의 완료',
   ASK_FAILED: '질의 실패',
+  ISSUE_DONE: '이슈 완료',
+  ISSUE_FAILED: '이슈 실패',
+  PR_OPENED: 'PR 올림',
+  WORKSPACE_DONE: '작업 공간 답',
+  WORKSPACE_FAILED: '작업 공간 실패',
   LAB_DONE: '연구실 작업 완료',
   LAB_FAILED: '연구실 작업 실패',
 };
+
+/** 오류와 안내의 라벨. 확인이나 끝난 작업이 아니라 알아 두면 되는 것이다 */
+const NOTE_LABELS: Readonly<Record<string, string>> = {
+  SYSTEM_ERROR: '플랫폼 오류',
+  USAGE_LIMIT: 'Claude 사용량 한도',
+  SETTING_CHANGED: '설정 변경',
+  ISSUE_NOTE: '이슈 안내',
+  ROUTINE_FAILED: '루틴 접수 실패',
+};
+
+export const pushKindOf = (state: string): PushKind => (state in DONE_LABELS ? 'done' : state in NOTE_LABELS ? 'note' : 'confirm');
 
 const keyOf = (w: WaitingItem): string => `${w.id}:${w.state}`;
 
 /** 새로 생긴 알릴 거리들에 대한 알림 글. 종류별 건수만 적는다(확인할 것을 먼저). */
 export function pushText(platform: PlatformId, fresh: readonly WaitingItem[]): { title: string; body: string } {
-  const confirm = new Map<string, number>();
-  const done = new Map<string, number>();
+  const counts: Readonly<Record<PushKind, Map<string, number>>> = { confirm: new Map(), done: new Map(), note: new Map() };
   for (const w of fresh) {
-    const doneLabel = DONE_LABELS[w.state];
-    if (doneLabel !== undefined) {
-      done.set(doneLabel, (done.get(doneLabel) ?? 0) + 1);
-    } else {
-      const label = CONFIRM_LABELS[w.state] ?? '확인';
-      confirm.set(label, (confirm.get(label) ?? 0) + 1);
-    }
+    const m = counts[pushKindOf(w.state)];
+    const label = CONFIRM_LABELS[w.state] ?? DONE_LABELS[w.state] ?? NOTE_LABELS[w.state] ?? '확인';
+    m.set(label, (m.get(label) ?? 0) + 1);
   }
-  const parts = (m: Map<string, number>): string => [...m].map(([label, n]) => `${label} ${n}건`).join(', ');
-  const lines: string[] = [];
-  if (confirm.size > 0) {
-    lines.push(`확인할 일이 생겼습니다(${parts(confirm)}).`);
-  }
-  if (done.size > 0) {
-    lines.push(`작업이 끝났습니다(${parts(done)}).`);
-  }
+  const line = (kind: PushKind, head: string): string[] =>
+    counts[kind].size === 0 ? [] : [`${head}(${[...counts[kind]].map(([label, n]) => `${label} ${n}건`).join(', ')}).`];
+  const lines = [...line('confirm', '확인할 일이 생겼습니다'), ...line('done', '작업이 끝났습니다'), ...line('note', '알림이 있습니다')];
   return { title: TITLES[platform], body: lines.join(' ') };
 }
 
-/** 알림 한 통. 확인할 일이면 홈의 「확인할 일」을, 끝난 작업이면 그 플랫폼 화면을 연다. */
+/** 알림 한 통. 확인할 일이면 홈의 「확인할 일」을, 끝난 작업이면 그 플랫폼 화면을, 오류와 안내면 개발의 알림 목록을 연다. */
 export function pushPayload(platform: PlatformId, fresh: readonly WaitingItem[]): PushPayload {
-  const confirm = fresh.some((w) => DONE_LABELS[w.state] === undefined);
-  return { ...pushText(platform, fresh), url: confirm ? '/#/' : `/#/${platform}`, tag: `${platform}-${confirm ? 'confirm' : 'done'}` };
+  const kinds = new Set(fresh.map((w) => pushKindOf(w.state)));
+  const kind: PushKind = kinds.has('confirm') ? 'confirm' : kinds.has('note') ? 'note' : 'done';
+  const url = kind === 'confirm' ? '/#/' : kind === 'note' && platform === 'dev' ? '/#/dev/notices' : `/#/${platform}`;
+  return { ...pushText(platform, fresh), url, tag: `${platform}-${kind}` };
 }
 
 export class PushWatcher {
@@ -119,9 +128,11 @@ export class PushWatcher {
       if (fresh.length === 0) {
         continue;
       }
-      const payload = pushPayload(source.platform, fresh);
       for (const d of targets) {
-        messages.push({ to: d.push!, payload });
+        const wanted = fresh.filter((w) => !d.pushMuted.includes(pushKindOf(w.state)));
+        if (wanted.length > 0) {
+          messages.push({ to: d.push!, payload: pushPayload(source.platform, wanted) });
+        }
       }
     }
     if (messages.length === 0) {

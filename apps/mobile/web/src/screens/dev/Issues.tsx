@@ -33,6 +33,15 @@ export function Issues() {
         <a className="btn plain" href="#/dev/new">
           새 이슈 쓰기
         </a>
+        <Act
+          run={async () => {
+            const res = await hub.form<{ result: string }>('dev', '/api/issues-command', { cmd: '스캔' });
+            await ov.reload();
+            return res.result;
+          }}
+        >
+          이슈 스캔
+        </Act>
       </div>
       <Loaded from={ov}>
         {(d) => {
@@ -59,7 +68,20 @@ export function StartIssue({ project }: { readonly project: string | null }) {
   return (
     <>
       <Head title={project === null ? '저장소 고르기' : repoName(project)} back={project === null ? '#/dev' : '#/dev/start'} />
-      <main>{project === null ? <Projects get={() => hub.get('dev', '/api/issues-projects')} /> : <OpenIssuesList project={project} />}</main>
+      <main>
+        {project === null ? (
+          <>
+            <Projects get={() => hub.get('dev', '/api/issues-projects')} />
+            <div className="actions">
+              <a className="btn plain" href="#/dev/repos">
+                대상 저장소 바꾸기
+              </a>
+            </div>
+          </>
+        ) : (
+          <OpenIssuesList project={project} />
+        )}
+      </main>
     </>
   );
 }
@@ -70,7 +92,7 @@ function Projects({ get }: { readonly get: () => Promise<IssueProjects> }) {
     <Loaded from={list}>
       {(d) =>
         d.projects.length === 0 ? (
-          <Empty>대상 저장소가 없습니다. PC 의 설정에서 더하세요.</Empty>
+          <Empty>대상 저장소가 없습니다. 「이슈 맡기기」의 「대상 저장소 바꾸기」에서 더하세요.</Empty>
         ) : (
           d.projects.map((p) => <Row key={p.path} href={href('dev', 'start', p.path)} title={p.path} {...(p.error === undefined ? {} : { meta: p.error })} />)
         )
@@ -141,7 +163,7 @@ export function NewIssue() {
         <Loaded from={projects}>
           {(d) => {
             if (d.projects.length === 0) {
-              return <Empty>대상 저장소가 없습니다. PC 의 설정에서 더하세요.</Empty>;
+              return <Empty>대상 저장소가 없습니다. 「이슈 맡기기」의 「대상 저장소 바꾸기」에서 더하세요.</Empty>;
             }
             const project = picked ?? d.projects[0]!.path;
             return (
