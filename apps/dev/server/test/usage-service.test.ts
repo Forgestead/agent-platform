@@ -7,7 +7,6 @@ import { afterAll, afterEach, describe, expect, spyOn, test } from 'bun:test';
 import type { UsageConfig } from '../src/config/usage.ts';
 import { type AppDatabase, openMemoryDatabase } from '../src/db/open.ts';
 import { Settings } from '../src/setting/settings.ts';
-import { type UsageEntry, UsageLog } from '../src/usage/usage-log.ts';
 import {
   credentialsError,
   parseUsageBody,
@@ -17,8 +16,9 @@ import {
   planFromSdk,
   readAccessToken,
   retryDelayMs,
-  UsageService,
-} from '../src/usage/usage-service.ts';
+} from '../src/usage/plan-usage.ts';
+import { type UsageEntry, UsageLog } from '../src/usage/usage-log.ts';
+import { UsageService } from '../src/usage/usage-service.ts';
 
 /** 가짜 토큰 — 진짜처럼 보이는 값을 쓰지 않는다. 응답·오류 글·로그에 이 글이 나오면 안 된다. */
 const TOKEN = 'fake-access-token-for-test';

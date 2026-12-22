@@ -1,5 +1,6 @@
-import { sql } from 'drizzle-orm';
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+
+import { bool, createdAt, id, NOW_MS, time, updatedAt } from './columns.ts';
 
 /**
  * DB 스키마(SQLite). 테이블과 컬럼 이름은 Java 판(PostgreSQL)과 같다 — 기존 설치의 데이터를 그대로 옮기기 위해서다.
@@ -12,24 +13,6 @@ import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqli
  * - 글: 길이 제한을 DB 에 두지 않는다(요청을 받을 때 확인한다).
  * - id: AUTOINCREMENT — 지운 행의 번호를 다시 쓰지 않는다(이벤트·화면이 번호로 가리킨다).
  */
-
-/**
- * 지금 시각(밀리초). 넣을 때 값을 주지 않으면 DB 가 채운다.
- * `unixepoch('subsec')` 를 쓰지 않는 이유: macOS 에서는 Bun 이 OS 의 SQLite 를 쓰는데(실측), 그 함수는 3.42 부터 있다
- * (macOS 13 은 3.39). `julianday` 는 어느 버전에나 있다.
- */
-const NOW_MS = sql`(cast(round((julianday('now') - 2440587.5) * 86400000) as integer))`;
-
-const id = () => integer('id').primaryKey({ autoIncrement: true });
-const time = (name: string) => integer(name, { mode: 'timestamp_ms' });
-const bool = (name: string) => integer(name, { mode: 'boolean' });
-const createdAt = () => time('created_at').notNull().default(NOW_MS);
-/** 고친 시각. Drizzle 로 고치면 자동으로 지금 시각이 들어간다. */
-const updatedAt = () =>
-  time('updated_at')
-    .notNull()
-    .default(NOW_MS)
-    .$onUpdate(() => new Date());
 
 /** 런타임 설정(화면에서 바꾸면 재시작 없이 반영). 예: projects, agent_dev_model */
 export const botSetting = sqliteTable('bot_setting', {

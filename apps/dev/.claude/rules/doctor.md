@@ -11,7 +11,8 @@ paths:
 설치 점검은 설치 상태를 항목별로 재서 알려 준다.
 코드는 아래 파일에 있다.
 
-- `ops/doctor.ts`
+- `ops/doctor.ts`: 재기, 캐시
+- `ops/doctor-checks.ts`: 항목 판정
 - `ops/github-check.ts`
 - `http/doctor-routes.ts`
 

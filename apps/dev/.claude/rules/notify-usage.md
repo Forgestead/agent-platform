@@ -66,7 +66,7 @@ paths:
 
 **사용량**은 Claude 호출의 사용량과 구독 사용률을 보여 준다.
 
-- 코드는 `usage/usage-service.ts`, API 는 `GET /api/usage` 다.
+- 코드는 `usage/usage-service.ts`, 구독 한도 읽기는 `usage/plan-usage.ts`, API 는 `GET /api/usage` 다.
 - 응답의 `plan.source` 는 `api`, `sdk` 다.
 - 요약은 10초 캐시한다.
 

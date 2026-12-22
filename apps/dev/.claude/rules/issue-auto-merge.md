@@ -747,7 +747,7 @@ C7(가)는 `.claude/rules/issue-pr-automation.md` 의 PR_FIXING/head 비교에 �
 
 리뷰 행의 `denials` 는 권한 거부와 **도구 오류**를 함께 센다.
 `ReportFindings` 거부만 뺀다.
-코드: `review-detect.ts` 의 `countDenials`.
+코드: `review-messages.ts` 의 `countDenials`.
 
 - 실측: `engine:smoke review`, 2026-12-07.
   - low `/code-review` 가 시험 파일을 빼려고 pathspec `':!__tests__'` 를 썼다.
