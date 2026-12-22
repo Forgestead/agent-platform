@@ -40,6 +40,7 @@ const TABLES = [
   'bot_setting',
   'claude_usage',
   'issue_event',
+  'issue_message',
   'issue_session',
   'maintain_turn',
   'mcp_server',
@@ -52,7 +53,7 @@ const TABLES = [
 ];
 
 describe('스키마', () => {
-  test('빈 DB 에 테이블 13개를 만든다', () => {
+  test('빈 DB 에 테이블 14개를 만든다', () => {
     const d = openMemoryDatabase();
     const names = d.sqlite
       .query<{ name: string }, []>(

@@ -300,6 +300,7 @@ describe('금지 목록', () => {
       'api/issues-reply',
       'api/issues-create',
       'api/issues-command',
+      'api/agent/sessions/*/message',
     ]) {
       expect(d).toContain(`Bash(curl *${api}*)`);
     }

@@ -358,3 +358,17 @@
 .scr-agent .pgitems tr.held td:first-child { font-weight: 600; }
 /* 병합 대기 카드의 관문 한 줄 */
 .scr-agent .act .q .agate { display: block; margin-top: 4px; font-size: 12.5px; color: var(--text2); overflow-wrap: anywhere; }
+
+/* ---------- 대화 탭(작업 중 대화, 3.10.0). pane 은 --pz 로 zoom 된다 — vh 는 나눠 쓴다 ---------- */
+.scr-agent .talk { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; max-width: 900px; }
+.scr-agent .talk-list { display: flex; flex-direction: column; gap: 14px; max-height: calc(52vh / var(--pz, 1)); overflow: auto; }
+.scr-agent .talk-line { max-width: 85%; align-self: flex-start; }
+.scr-agent .talk-line.user { align-self: flex-end; }
+.scr-agent .talk-text { padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface2); overflow-wrap: anywhere; }
+.scr-agent .talk-line.user .talk-text { white-space: pre-wrap; background: var(--raised); }
+.scr-agent .talk-text.md > :first-child { margin-top: 0; } .scr-agent .talk-text.md > :last-child { margin-bottom: 0; }
+.scr-agent .talk-meta { margin-top: 4px; font-size: 11.5px; color: var(--muted); }
+.scr-agent .talk-line.user .talk-meta { text-align: right; }
+.scr-agent .talk-in { display: flex; gap: 8px; align-items: flex-end; }
+.scr-agent .talk-in textarea { flex: 1; min-width: 0; }
+.scr-agent .talk-hint { font-size: 12.5px; color: var(--muted); }

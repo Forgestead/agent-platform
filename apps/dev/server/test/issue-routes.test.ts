@@ -62,6 +62,22 @@ async function toDesignWait(h: Harness): Promise<void> {
 }
 
 describe('에이전트 화면 API', () => {
+  test('작업 중 대화: 말을 보내고 대화를 읽는다', async () => {
+    const { h, handler } = setup();
+    await toDesignWait(h);
+    h.agent.script.push(result(DESIGN));
+    const sent = await post(handler, '/api/agent/sessions/1/message', { text: '로그도 남겨 주세요' });
+    expect(sent.body).toMatchObject({ ok: true, delivery: 'feedback' });
+    expect((await post(handler, '/api/agent/sessions/1/message', { text: '진행' })).body).toMatchObject({ ok: false, delivery: null });
+    await h.settle();
+    const { body } = await get(handler, '/api/agent/sessions/1/chat');
+    expect(body.items).toEqual([
+      { id: expect.any(Number), from: 'user', text: '로그도 남겨 주세요', at: expect.any(String), status: 'delivered' },
+    ]);
+    expect(body.delivery).toBe('feedback');
+    expect((await get(handler, '/api/agent/sessions/99/chat')).body).toBeNull();
+  });
+
   test('현황: 화면이 쓰는 항목을 모두 돌려준다', async () => {
     const { h, handler } = setup();
     await toDesignWait(h);

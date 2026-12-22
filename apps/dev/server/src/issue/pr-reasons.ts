@@ -126,6 +126,8 @@ export const REASON_LOCAL_TRIED_PASSED = '검사 명령 통과(CI 없음) — �
 export const REASON_REVIEW_EMPTY = '리뷰할 변경이 없음';
 export const REASON_REVIEW_REPEAT = '같은 리뷰 지적에 앞서 반박함 — 사람 판단';
 export const REASON_LIMIT = '사용량 한도로 멈춤';
+/** 작업 중에 보낸 말(3.10.0)을 전하지 않은 채 자동 병합하지 않는다 — 병합 대기에 들어가면 피드백으로 처리된다. */
+export const REASON_MESSAGE = '사용자가 보낸 말을 먼저 반영함';
 export const REASON_NOTHING = '고칠 것을 찾지 못함';
 export const REASON_CHECKS_FAILED = '봇 검사 실패(한 번 더 고쳐도) — 변경은 작업트리에 남김';
 export const REASON_MERGE_UNKNOWN = '재시작으로 병합 결과를 모름 — 다음 확인이 병합 여부를 봅니다';

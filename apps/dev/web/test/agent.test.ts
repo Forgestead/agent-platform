@@ -25,6 +25,7 @@ import {
   addLiveEvent,
   branchUrl,
   byId,
+  chatVersion,
   diffHeadView,
   filterChoices,
   fontIndex,
@@ -1508,5 +1509,18 @@ describe('PR 뒤 자동화(3.5.0)', () => {
       expect(prView(pr({ ...tried, state: 'MERGING' }), T0)?.autoAttempt).toBeNull(); // 병합 중은 따로 보인다
       expect(prView(pr({ ...tried, state: 'DONE' }), T0)?.autoAttempt).toBeNull();
     });
+  });
+});
+
+describe('대화 탭', () => {
+  const events = [
+    { id: 1, kind: 'REPLY' },
+    { id: 2, kind: 'ANSWER' },
+    { id: 3, kind: 'TOOL' },
+  ];
+  test('대화를 바꿀 수 있는 이벤트가 올 때만 다시 읽고, 기다리는 말이 있으면 모든 이벤트로 다시 읽는다', () => {
+    expect(chatVersion(events, false)).toBe(2);
+    expect(chatVersion(events, true)).toBe(3);
+    expect(chatVersion([], true)).toBe(0);
   });
 });

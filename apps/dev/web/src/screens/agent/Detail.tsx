@@ -9,6 +9,7 @@ import { Branch, Check, Ext, Info, Refresh, Send, Terminal, Warn, X } from '../.
 import { toast } from '../../ui/toast.tsx';
 import { ActivityLog } from '../research/ActivityLog.tsx';
 import { type LogFilter, logVisible } from '../research/view.ts';
+import { ChatPane } from './Chat.tsx';
 import { DiffPane } from './Diff.tsx';
 import { mdCached, verifyMdCached } from './md.ts';
 import { PrPane } from './PrPane.tsx';
@@ -36,11 +37,11 @@ import {
 
 /**
  * 오른쪽 본문: 고른 세션의 머리(프로젝트·상태·제목·링크·합계) · 진행 단계(스테퍼 + 모델 아바타) · 확인 카드(진행·피드백·중단) ·
- * 탭(활동 로그·설계안·변경 요약·검증·PR(CI·리뷰 기록)·Diff·서브 에이전트·타임라인)과 보기 도구(글자 크기·집중 보기).
+ * 탭(활동 로그·대화·설계안·변경 요약·검증·PR(CI·리뷰 기록)·Diff·서브 에이전트·타임라인)과 보기 도구(글자 크기·집중 보기).
  * 고른 탭·로그 거르기는 세션을 바꿔도 그대로 둔다(옛 화면과 같다). 확인 카드의 입력칸은 세션마다 새로.
  * 「PR」 탭은 PR 뒤 자동화 세션(`prAutomation`)에만 있다 — 그 탭을 고른 채 다른 세션으로 옮기면 활동 로그를 보인다.
  */
-export type Tab = 'log' | 'design' | 'summary' | 'verify' | 'pr' | 'diff' | 'sub' | 'tl';
+export type Tab = 'log' | 'chat' | 'design' | 'summary' | 'verify' | 'pr' | 'diff' | 'sub' | 'tl';
 
 export interface DetailActions {
   /** 목록을 다시 읽는다(답변·중단 뒤) */
@@ -116,10 +117,11 @@ export function Detail({
           <span>{s.lastError}</span>
         </div>
       ) : null}
-      <ActionCard key={s.id} s={s} overview={overview} ready={ready} actions={actions} />
+      <ActionCard key={s.id} s={s} overview={overview} ready={ready} actions={actions} onTalk={() => setTab('chat')} />
       <div className="tabrow">
         <div className="seg tabs" role="tablist">
           {tabBtn('log', '활동 로그', { id: 'cntLog', n: logCount })}
+          {tabBtn('chat', '대화')}
           {tabBtn('design', '설계안')}
           {tabBtn('summary', '변경 요약')}
           {tabBtn('verify', '검증', { id: 'cntVerify', n: s.verifyRounds ? `${s.verifyRounds}회` : null })}
@@ -173,6 +175,9 @@ export function Detail({
           emptyText="아직 활동이 없습니다. 에이전트가 움직이면 여기에 실시간으로 표시됩니다."
           scrollKey={`${focus}:${fz}`}
         />
+      </div>
+      <div className={`pane ${shown === 'chat' ? 'sel' : ''}`} data-pane="chat">
+        <ChatPane key={s.id} s={s} events={events} shown={shown === 'chat'} ready={ready} />
       </div>
       <div className={`pane ${shown === 'design' ? 'sel' : ''}`} data-pane="design">
         <Doc
@@ -474,11 +479,14 @@ function ActionCard({
   overview,
   ready,
   actions,
+  onTalk,
 }: {
   readonly s: IssueSessionView;
   readonly overview: AgentOverview | null;
   readonly ready: boolean;
   readonly actions: DetailActions;
+  /** 「대화」 탭을 연다 */
+  readonly onTalk: () => void;
 }) {
   const [note, setNote] = useState('');
   /** 답변을 보내고 목록을 다시 읽기까지(연타·한글 Enter 두 번 막기) */
@@ -710,7 +718,11 @@ function ActionCard({
                 피드백 보내기 <span className="kbd">⏎</span>
               </button>
             </>
-          ) : null}
+          ) : (
+            <button type="button" className="btn" id="btnTalkOpen" onClick={onTalk}>
+              <Send />말 걸기
+            </button>
+          )}
           <button type="button" className="btn danger" id="btnAbort" disabled={aborting || !ready} onClick={() => void abort()}>
             <X />
             중단

@@ -63,6 +63,7 @@ export const ICON: Readonly<Record<string, string>> = {
   STATE: '⇢',
   INFO: 'ℹ',
   REPLY: '💬',
+  ANSWER: '✎',
   CLAUDE: '✦',
   TOOL: '›',
   TOOL_RESULT: '↳',
@@ -75,6 +76,23 @@ export const ICON: Readonly<Record<string, string>> = {
 export const HIDDEN_TL: ReadonlySet<string> = new Set(['TOOL', 'TOOL_RESULT', 'TEXT']);
 /** 이슈 세션 이벤트의 세션 id 는 이보다 작다(리서치·플랫폼 관리·작업 공간은 10억 이상) */
 export const ISSUE_EVENT_MAX = RESEARCH_EVENT_BASE;
+
+/** 대화에서 사용자의 말 옆에 붙는 전달 상태 */
+export const CHAT_STATUS: Readonly<Record<'waiting' | 'delivered' | 'dropped', string>> = {
+  waiting: '전달 대기',
+  delivered: '전함',
+  dropped: '전하지 못함(작업이 먼저 끝남)',
+};
+/** 대화를 바꿀 수 있는 이벤트 */
+const CHAT_KINDS: ReadonlySet<string> = new Set(['REPLY', 'ANSWER', 'STATE', 'CLAUDE']);
+
+/**
+ * 대화를 다시 읽을 때를 가리는 값: 대화를 바꿀 수 있는 마지막 이벤트 id. 전달을 기다리는 말이 있으면 모든 이벤트로 본다 —
+ * 읽혔다는 신호는 이벤트로 오지 않는다.
+ */
+export function chatVersion(events: readonly { readonly id: number; readonly kind: string }[], waiting: boolean): number {
+  return events.filter((e) => waiting || CHAT_KINDS.has(e.kind)).at(-1)?.id ?? 0;
+}
 
 export const isActive = (st: string | null | undefined): boolean => !(st === 'DONE' || st === 'FAILED' || st === 'ABORTED');
 export const isWaiting = (st: string | null | undefined): boolean => st === 'DESIGN_WAIT' || st === 'REVIEW_WAIT' || st === 'MERGE_WAIT';

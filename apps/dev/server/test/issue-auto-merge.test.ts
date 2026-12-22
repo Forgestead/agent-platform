@@ -168,6 +168,19 @@ async function reviewAndGate(
 }
 
 describe('자동 병합 관문: 모드', () => {
+  test('on · 모두 통과여도 전하지 못한 말이 있으면 병합하지 않고 그 말부터 반영한다', async () => {
+    const h = setup('on');
+    await toCiWait(h);
+    h.agent.reviewScript.push(clean());
+    h.agent.script.push(FIXED, PASS);
+    expect(h.service.sendMessage(1, '로그도 남겨 주세요')).toMatchObject({ ok: true, delivery: 'queued' });
+    await passCi(h);
+    expect(h.github.merges).toEqual([]);
+    expect(states(h)).toContain('PR_REVIEWING → MERGE_WAIT');
+    expect(states(h)).toContain('MERGE_WAIT → PR_FIXING');
+    expect(h.agent.requests.some((r) => r.prompt.includes('로그도 남겨 주세요'))).toBe(true);
+  });
+
   test('on · 모두 통과 → 보여 준 head 로 자동 병합 → DONE(auto) · 이슈 닫기 · 브랜치 지우기', async () => {
     const h = setup('on');
     await reviewAndGate(h);

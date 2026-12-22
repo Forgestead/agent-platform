@@ -1,5 +1,5 @@
 import { log } from '@forgestead/agent-core/log.ts';
-import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNotNull, sql } from 'drizzle-orm';
 
 import type { IssueEventView } from '../api/common.ts';
 import type { Db } from '../db/open.ts';
@@ -17,6 +17,8 @@ export const STATE = 'STATE';
 export const INFO = 'INFO';
 /** 사용자 답변 */
 export const REPLY = 'REPLY';
+/** 사용자의 말에 대한 에이전트의 답(「## 답변」 절) */
+export const ANSWER = 'ANSWER';
 /** 에이전트 실행 시작·종료 */
 export const CLAUDE = 'CLAUDE';
 export const TOOL = 'TOOL';
@@ -91,6 +93,19 @@ export class IssueEventBus {
       return null;
     }
     return { ...row, hasDetail: hasText(row.detail), createdAt: row.createdAt.toISOString() };
+  }
+
+  /** 고른 종류 가운데 본문이 있는 최근 이벤트(본문 포함, 오래된 순). */
+  lastWithDetail(sessionId: number, kinds: readonly string[], limit: number): IssueEventView[] {
+    return this.#db
+      .select()
+      .from(issueEvent)
+      .where(and(eq(issueEvent.sessionId, sessionId), inArray(issueEvent.kind, [...kinds]), isNotNull(issueEvent.detail)))
+      .orderBy(desc(issueEvent.id))
+      .limit(limit)
+      .all()
+      .reverse()
+      .map((row) => ({ ...row, hasDetail: hasText(row.detail), createdAt: row.createdAt.toISOString() }));
   }
 
   /** 세션의 마지막 이벤트 id(없으면 0). */

@@ -47,6 +47,8 @@ export interface PrHost {
     fixStage: boolean,
   ): Promise<RunResult>;
   abort(id: number, reason: string): Promise<void>;
+  /** 사용자가 작업 중에 보낸 말 가운데 아직 전하지 못한 것이 있는가 — 있으면 자동 병합하지 않는다. */
+  hasUnreadMessage(id: number): boolean;
   /** 지금 Claude 를 쓰는 작업을 새로 시작할 수 있는가(빈 칸이 있고 사용량 한도가 아니다) — 충돌 해결을 칸 고르기 밖에서 집을 때 본다. */
   canStartAgent(): boolean;
 }
