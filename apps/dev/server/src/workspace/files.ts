@@ -17,7 +17,7 @@ import type {
   TreeItem as ListItem,
   TreeResult as ListResult,
 } from '../api/workspace.ts';
-import { DIFF_SAFE, HARDENING } from '../issue/git-runner.ts';
+import { DIFF_SAFE, HARDENING } from '../issue/git-hardening.ts';
 
 /** 응답 모양은 화면과 함께 쓰는 `api/workspace.ts` 에 있다. */
 export type { BrowseItem, BrowseResult, Crumb, FileDiffResult, FileResult, GitDiffResult, ListItem, ListResult };

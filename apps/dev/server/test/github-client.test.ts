@@ -1,19 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
 import { githubConfig } from '../src/config/github.ts';
-import {
-  classify,
-  EXPIRATION_HEADER,
-  GitHubClient,
-  GitHubError,
-  isSuccess,
-  isTrustedAssociation,
-  MAX_LOG_BYTES,
-  MAX_RESPONSE_BYTES,
-  ownerRepo,
-  pickMethod,
-  readTail,
-} from '../src/issue/github-client.ts';
+import { GitHubClient } from '../src/issue/github-client.ts';
+import { MAX_RESPONSE_BYTES } from '../src/issue/github-http.ts';
+import { isTrustedAssociation } from '../src/issue/github-issues.ts';
+import { MAX_LOG_BYTES, pickMethod, readTail } from '../src/issue/github-pulls.ts';
+import { classify, EXPIRATION_HEADER, GitHubError, isSuccess, ownerRepo } from '../src/issue/github-shared.ts';
 import { FakeGitHubServer, json } from './support/fake-github.ts';
 
 /** 가짜 HTTP 서버만 쓴다(실제 GitHub 호출 없음). */

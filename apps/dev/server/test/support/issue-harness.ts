@@ -10,16 +10,12 @@ import { IssueAgentService } from '../../src/issue/agent-service.ts';
 import { type IssueAutomation, issueAutomation, KEY_AUTO_MERGE } from '../../src/issue/automation.ts';
 import type { PullStatus, RollupCheck } from '../../src/issue/ci.ts';
 import { IssueEventBus, type IssueEventView } from '../../src/issue/event-bus.ts';
-import type { CheckTree, MergeIntoResult, SyncResult } from '../../src/issue/git-runner.ts';
-import {
-  GitHubError,
-  type Issue,
-  type MergeOptions,
-  type MergeOutcome,
-  type Project,
-  type PullRequestRef,
-  type RepoList,
-} from '../../src/issue/github-client.ts';
+import type { MergeIntoResult } from '../../src/issue/git-commits.ts';
+import type { CheckTree, SyncResult } from '../../src/issue/git-worktrees.ts';
+import type { Issue } from '../../src/issue/github-issues.ts';
+import type { MergeOptions, MergeOutcome, PullRequestRef } from '../../src/issue/github-pulls.ts';
+import type { Project, RepoList } from '../../src/issue/github-repos.ts';
+import { GitHubError } from '../../src/issue/github-shared.ts';
 import type { RangeShape } from '../../src/issue/merge-gate.ts';
 import { SessionMessageStore } from '../../src/issue/message-store.ts';
 import { IssueNotifier, type WaitTarget } from '../../src/issue/notifier.ts';

@@ -235,7 +235,7 @@ macOS 에서는 `bun:sqlite` 가 OS 의 SQLite 를 쓴다. macOS 13 은 3.39 다
 - 이 저장소만 `bot_setting` 에 쓴다.
 - 그래서 `bot_setting` 을 다른 곳에서 직접 고치지 말 것.
 - 키별 읽기/쓰기는 그 기능 쪽에 둔다.
-  - 예: `issue/projects.ts` 의 `readIssueProjects`, `writeIssueProjects`
+  - 예: `issue/projects-store.ts` 의 `readIssueProjects`, `writeIssueProjects`
   - 예: `setting/agent-settings.ts`
 
 ## 첫 기동

@@ -19,7 +19,7 @@ import { AgentSchedule } from './agent-schedule.ts';
 import { AgentVerify } from './agent-verify.ts';
 import { AgentView } from './agent-view.ts';
 import { CLAUDE, INFO, STATE } from './event-bus.ts';
-import { type Issue, isTrustedAssociation } from './github-client.ts';
+import { type Issue, isTrustedAssociation } from './github-issues.ts';
 import type { WaitTarget } from './notifier.ts';
 import { PrContext, type PrHost } from './pr-context.ts';
 import { doneLine } from './pr-shared.ts';

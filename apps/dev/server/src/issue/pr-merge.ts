@@ -3,7 +3,8 @@ import { join } from 'node:path';
 
 import { errorText } from '../ops/alerts.ts';
 import { ERROR, INFO, REMOTE } from './event-bus.ts';
-import { type MergeMethod, pickMethod } from './github-client.ts';
+import type { MergeMethod } from './github-client.ts';
+import { pickMethod } from './github-pulls.ts';
 import type { PrContext } from './pr-context.ts';
 import { clearAttempt, MERGE_KINDS, type MergeKind, messageOf, PFX, prBaseOf } from './pr-shared.ts';
 import { sameProject } from './project-settings.ts';

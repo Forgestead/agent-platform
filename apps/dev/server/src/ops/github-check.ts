@@ -1,6 +1,7 @@
 import { apiUrlPolicy, type GitHubConfig } from '../config/github.ts';
 import type { IssueConfig } from '../config/issue.ts';
-import type { GitHubClient, Probe } from '../issue/github-client.ts';
+import type { GitHubClient } from '../issue/github-client.ts';
+import type { Probe } from '../issue/github-repos.ts';
 import { type Check, check, Severity } from './check.ts';
 
 /**

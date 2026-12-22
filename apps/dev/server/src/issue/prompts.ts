@@ -1,6 +1,6 @@
 import type { PrReviewFindingView } from '../api/agent.ts';
 import type { IssueConfig } from '../config/issue.ts';
-import type { Issue } from './github-client.ts';
+import type { Issue } from './github-issues.ts';
 import type { IssueSession } from './session.ts';
 import { abbreviate, commitTypeFor } from './texts.ts';
 
