@@ -36,6 +36,13 @@
       "when": 1797834510679,
       "tag": "0004_add_lecture_episode",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797927437557,
+      "tag": "0005_add_youtube",
+      "breakpoints": true
     }
   ]
 }

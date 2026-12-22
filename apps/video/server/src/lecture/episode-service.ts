@@ -4,7 +4,7 @@ import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 import type { JobStore } from '@forgestead/agent-core/jobs/store.ts';
 import { and, asc, eq } from 'drizzle-orm';
 
-import type { EpisodeTopic, EpisodeView } from '../api/lecture.ts';
+import type { EpisodeTopic, EpisodeView, Privacy } from '../api/lecture.ts';
 import { countChars } from '../api/reading.ts';
 import type { JobKind } from '../api/stage-data.ts';
 import type { EpisodeVisual } from '../api/visual.ts';
@@ -15,6 +15,7 @@ import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';
 import { activeJobsOf } from '../jobs/views.ts';
 import type { ProjectService } from '../project/project-service.ts';
+import type { Chapter } from '../render/captions.ts';
 import { TransitionError } from '../stage/machine.ts';
 
 /** 편 작업의 입력. 주제 나누기는 입력이 없다. */
@@ -34,9 +35,17 @@ export interface EpisodeDeps {
   readonly assets: AssetService;
   readonly records: RecordEvents;
   readonly submit: (kind: JobKind, scope: string, title: string, input: unknown) => Job;
+  /** 유튜브를 연결했는가(영상이 나온 뒤 자동 올리기). 없으면 자동으로 올리지 않는다. */
+  readonly youtubeReady?: () => boolean;
 }
 
-const LECTURE_KINDS: readonly string[] = ['TOPICS', 'EPISODE', 'RENDER'];
+const LECTURE_KINDS: readonly string[] = ['TOPICS', 'EPISODE', 'RENDER', 'UPLOAD'];
+const EPISODE_JOB_KINDS: readonly string[] = ['EPISODE', 'RENDER', 'UPLOAD'];
+
+/** 유튜브 영상 주소. */
+export function youtubeUrl(videoId: string): string {
+  return `https://youtu.be/${videoId}`;
+}
 
 /**
  * 강의 영상의 편(설계 `docs/specs/2026-12-21-lecture-video.md`). 노트 -> 주제 나누기 -> 편마다 화면 설계 -> 렌더.
@@ -74,6 +83,16 @@ export class EpisodeService {
       narrationChars: countChars(narration),
       videoSec: row.videoSec,
       videoUrl: row.videoSec === null ? null : `/api/projects/${row.projectId}/files/${episodeDir(row.number)}/episode.mp4`,
+      youtube:
+        row.youtubeId === null
+          ? null
+          : {
+              videoId: row.youtubeId,
+              url: youtubeUrl(row.youtubeId),
+              privacy: row.youtubePrivacy ?? 'private',
+              uploadedAt: (row.uploadedAt ?? row.createdAt).getTime(),
+              thumbnailError: row.thumbnailError,
+            },
       createdAt: row.createdAt.getTime(),
     };
   }
@@ -169,9 +188,64 @@ export class EpisodeService {
     return job;
   }
 
-  /** 렌더가 끝났다. */
-  rendered(id: number, seconds: number): void {
-    this.update(this.get(id), { status: 'RENDERED', videoSec: seconds, error: null });
+  /**
+   * 렌더가 끝났다. 이미 올린 편이면 유튜브 기록은 남기고 상태만 「영상 완료」로 둔다(다시 올릴지는 사람이 정한다).
+   * 아직 올리지 않았고 자동 올리기가 켜져 있으며 유튜브를 연결했으면 올리기 작업을 넣는다.
+   */
+  rendered(id: number, seconds: number, chapters: readonly Chapter[] = []): void {
+    const row = this.get(id);
+    this.update(row, { status: 'RENDERED', videoSec: seconds, chapters: [...chapters], error: null });
+    const auto = this.deps.projects.get(row.projectId).autoUpload && (this.deps.youtubeReady?.() ?? false);
+    if (auto && row.youtubeId === null) {
+      this.upload(id, row.jobId);
+    }
+  }
+
+  /** 유튜브 올리기 작업을 넣는다(다시 올리기도 같다: 새 영상이 생긴다). `renderJobId` 는 자동 이음의 렌더 작업. */
+  upload(id: number, renderJobId: number | null = null): Job {
+    const row = this.get(id);
+    if (row.videoSec === null) {
+      throw new TransitionError(`${row.number}편은 아직 영상이 없습니다.`);
+    }
+    if (row.status === 'WRITING' || row.status === 'UPLOADING' || (row.status === 'RENDERING' && row.jobId !== renderJobId)) {
+      throw new TransitionError(`${row.number}편 작업이 아직 돌고 있습니다.`);
+    }
+    const job = this.deps.submit('UPLOAD', String(row.projectId), `${row.number}편 유튜브 올리기: ${row.title}`, {
+      episodeId: id,
+    } satisfies EpisodeJobInput);
+    this.update(row, { status: 'UPLOADING', jobId: job.id, error: null });
+    return job;
+  }
+
+  /** 올리기가 끝났다(비공개). */
+  uploaded(id: number, videoId: string, thumbnailError: string | null): void {
+    this.update(this.get(id), {
+      status: 'UPLOADED',
+      youtubeId: videoId,
+      youtubePrivacy: 'private',
+      uploadedAt: new Date(),
+      thumbnailError,
+      error: null,
+    });
+  }
+
+  /** 유튜브에서 공개 범위를 바꾼 뒤 기록한다. */
+  privacyChanged(id: number, privacy: Privacy): void {
+    this.update(this.get(id), { youtubePrivacy: privacy });
+  }
+
+  /** 썸네일을 다시 넣었다(또는 실패 이유). */
+  thumbnailSet(id: number, error: string | null): void {
+    this.update(this.get(id), { thumbnailError: error });
+  }
+
+  /** 올린 편: 공개 범위나 제목을 고칠 수 있는가. */
+  uploadedRow(id: number): EpisodeRow & { youtubeId: string } {
+    const row = this.get(id);
+    if (row.youtubeId === null) {
+      throw new TransitionError(`${row.number}편은 아직 유튜브에 올리지 않았습니다.`);
+    }
+    return row as EpisodeRow & { youtubeId: string };
   }
 
   /**
@@ -179,7 +253,7 @@ export class EpisodeService {
    * 실패하면 화면 설계가 있으면 `WRITTEN` 으로 돌리지 않고 `FAILED` 와 이유를 남긴다(다시 하기 단추가 보인다).
    */
   finishFromJob(job: Job): void {
-    if ((job.kind !== 'EPISODE' && job.kind !== 'RENDER') || job.status === 'DONE') {
+    if (!EPISODE_JOB_KINDS.includes(job.kind) || job.status === 'DONE') {
       return;
     }
     const id = (job.input as Partial<EpisodeJobInput> | null)?.episodeId;
@@ -199,7 +273,7 @@ export class EpisodeService {
   }
 
   private assertNotBusy(row: EpisodeRow, topicsJobId: number | null = null): void {
-    if (row.status === 'WRITING' || row.status === 'RENDERING') {
+    if (row.status === 'WRITING' || row.status === 'RENDERING' || row.status === 'UPLOADING') {
       throw new TransitionError(`${row.number}편 작업이 아직 돌고 있습니다.`);
     }
     const splitting = activeJobsOf(this.deps.jobs, row.projectId).some((j) => j.kind === 'TOPICS' && j.id !== topicsJobId);

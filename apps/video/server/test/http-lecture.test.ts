@@ -29,8 +29,13 @@ describe('강의 영상 HTTP', () => {
     expect(noNotes.status).toBe(409);
     expect(((await noNotes.json()) as { result: string }).result).toContain('정리 노트');
 
-    const set = await c.json('PUT', `/api/projects/${p.id}/lecture/settings`, { approveTopics: true });
-    expect((await set.json()) as LectureSettings).toEqual({ approveTopics: true, approveScripts: false });
+    const set = await c.json('PUT', `/api/projects/${p.id}/lecture/settings`, { approveTopics: true, course: ' 운영체제 ' });
+    expect((await set.json()) as LectureSettings).toEqual({
+      approveTopics: true,
+      approveScripts: false,
+      autoUpload: true,
+      course: '운영체제',
+    });
 
     h.assets.writeBrief(p.id, 'notes.md', '# 노트');
     const started = await c.json('POST', `/api/projects/${p.id}/lecture/topics`);

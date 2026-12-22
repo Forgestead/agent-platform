@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
-import type { EpisodeStatus } from '../api/lecture.ts';
+import type { EpisodeStatus, Privacy } from '../api/lecture.ts';
 import type {
   AssetKind,
   AssetStatus,
@@ -15,6 +15,7 @@ import type {
   StageName,
 } from '../api/stage-data.ts';
 import type { EpisodeVisual } from '../api/visual.ts';
+import type { Chapter } from '../render/captions.ts';
 
 /**
  * 영상 제품의 테이블(설계 6.6). 작업 줄의 `job`·`job_event`·`job_queue_pause` 는 core 것을 다시 내보낸다 — 그래야
@@ -47,6 +48,10 @@ export const project = sqliteTable('project', {
   approveTopics: integer('approve_topics', { mode: 'boolean' }).notNull().default(false),
   /** 강의 영상: 편의 화면 설계 뒤 사람 승인을 기다린다. */
   approveScripts: integer('approve_scripts', { mode: 'boolean' }).notNull().default(false),
+  /** 강의 영상: 영상이 나오면 유튜브에 비공개로 올린다(연결했을 때만). 0.13.0 에서 더했다. */
+  autoUpload: integer('auto_upload', { mode: 'boolean' }).notNull().default(true),
+  /** 강의 영상: 과목 이름(유튜브 재생목록). null 이면 프로젝트 이름. */
+  course: text('course'),
 });
 
 export const asset = sqliteTable(
@@ -138,10 +143,35 @@ export const episode = sqliteTable(
     error: text('error'),
     /** 렌더링한 영상의 길이(초). */
     videoSec: real('video_sec'),
+    /** 렌더할 때 나온 유튜브 챕터(설명란에 붙인다). */
+    chapters: text('chapters', { mode: 'json' }).$type<Chapter[]>(),
+    /** 유튜브 영상 id. 올리지 않았으면 null. */
+    youtubeId: text('youtube_id'),
+    youtubePrivacy: text('youtube_privacy').$type<Privacy>(),
+    uploadedAt: time('uploaded_at'),
+    /** 썸네일을 넣지 못한 이유(채널 인증 전 등). */
+    thumbnailError: text('thumbnail_error'),
     createdAt: time('created_at').notNull().default(NOW_MS),
   },
   (t) => [uniqueIndex('uq_episode_number').on(t.projectId, t.number)],
 );
+
+/**
+ * 연결한 유튜브 계정(한 행, id 1). 새로 고침 토큰은 이 PC 의 DB 에만 두고 API 응답에 싣지 않는다.
+ */
+export const youtubeAccount = sqliteTable('youtube_account', {
+  id: integer('id').primaryKey(),
+  channelId: text('channel_id').notNull(),
+  channelTitle: text('channel_title').notNull(),
+  refreshToken: text('refresh_token').notNull(),
+  connectedAt: time('connected_at').notNull().default(NOW_MS),
+});
+
+/** 과목 이름마다 만든 유튜브 재생목록. */
+export const youtubePlaylist = sqliteTable('youtube_playlist', {
+  course: text('course').primaryKey(),
+  playlistId: text('playlist_id').notNull(),
+});
 
 /** 키-값 설정(화면에서 바꾸는 값). */
 export const setting = sqliteTable('setting', {
@@ -154,3 +184,4 @@ export type AssetRow = typeof asset.$inferSelect;
 export type StageOutputRow = typeof stageOutput.$inferSelect;
 export type QuestionRow = typeof question.$inferSelect;
 export type EpisodeRow = typeof episode.$inferSelect;
+export type YouTubeAccountRow = typeof youtubeAccount.$inferSelect;

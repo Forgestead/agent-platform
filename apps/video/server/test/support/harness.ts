@@ -10,6 +10,7 @@ import { createServices, type Services } from '../../src/boot/services.ts';
 import { loadConfig } from '../../src/config/config.ts';
 import { openVideoMemoryDatabase, type VideoDatabase } from '../../src/db/open.ts';
 import type { RenderEpisode } from '../../src/lecture/lecture-handlers.ts';
+import type { FetchLike } from '../../src/youtube/google-oauth.ts';
 
 export type Respond = (request: ClaudeRunRequest, tools: FakeTools) => FakeReply | void | Promise<FakeReply | void>;
 
@@ -30,6 +31,8 @@ export interface HarnessOptions {
   readonly peers?: PeerOptions;
   /** 강의 영상 렌더링. 주지 않으면 렌더 작업이 브라우저를 띄우지 않고 실패한다(시험은 가짜를 넘긴다). */
   readonly renderEpisode?: RenderEpisode;
+  /** Google API(유튜브) 가짜. 주지 않으면 부를 때 실패한다(시험은 실제 Google 을 부르지 않는다). */
+  readonly fetch?: FetchLike;
 }
 
 /** 메모리 DB + 임시 홈 + core 가짜 실행기로 조립한 서비스. */
@@ -44,7 +47,8 @@ export function harness(options: HarnessOptions = {}): Harness {
   const runner = fakeRunner(options.respond);
   const renderEpisode: RenderEpisode =
     options.renderEpisode ?? (() => Promise.reject(new Error('시험에는 렌더러가 없습니다(harness 의 renderEpisode).')));
-  const services = createServices({ config, database, runClaude: runner.run, renderEpisode });
+  const fetcher: FetchLike = options.fetch ?? ((url) => Promise.reject(new Error(`시험에서 바깥 주소를 부르지 않습니다: ${url}`)));
+  const services = createServices({ config, database, runClaude: runner.run, renderEpisode, fetch: fetcher });
   if (options.start === true) {
     services.start();
   }

@@ -51,3 +51,12 @@ description: >-
 - Google 키(`VIDEO_AGENT_GOOGLE_TTS_KEY`)는 비밀 키로 등록되어 자식 환경에 가지 않는다. 오류 글과 로그에 키를 찍지 않는다.
 - 음성 캐시 키는 `voiceKey`(엔진, 목소리, 속도)와 글이다. 목소리나 속도를 바꾸면 새로 읽는다.
 - 시험은 `googleSpeech({ fetch })` 로 가짜 응답을 준다. 실제 API 를 부르지 않는다.
+
+## 유튜브
+
+- Google 호출은 `src/youtube/` 만 한다. 서비스는 `fetch` 를 주입받고(`ServicesOptions.fetch`), 시험은
+  `test/support/fake-google.ts` 를 넘긴다. 시험에서 실제 Google 을 부르지 않는다.
+- OAuth 보안 비밀(`VIDEO_AGENT_GOOGLE_CLIENT_SECRET`)과 새로 고침 토큰은 응답, 로그, 오류 글에 싣지 않는다.
+- 영상이 올라간 뒤의 단계(자막, 썸네일, 재생목록)는 실패해도 작업을 실패로 끝내지 않는다. 다시 올리면 새 영상이 생긴다.
+- `videos.update` 는 보낸 부분(`status`, `snippet`)을 통째로 바꾼다. 지금 값을 읽어 고친 뒤 보낸다.
+- 공개 범위, 제목과 설명, 썸네일 고치기는 화면에서 보낸 요청만 받는다(core `fromPage`).

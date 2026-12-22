@@ -28,7 +28,19 @@ describe('DB', () => {
       // SQLite 내부 표와 마이그레이션 기록 표(core)는 뺀다
       .filter((name) => !name.startsWith('sqlite_') && name !== 'schema_migration')
       .sort();
-    expect(tables).toEqual(['asset', 'episode', 'job', 'job_event', 'job_queue_pause', 'project', 'question', 'setting', 'stage_output']);
+    expect(tables).toEqual([
+      'asset',
+      'episode',
+      'job',
+      'job_event',
+      'job_queue_pause',
+      'project',
+      'question',
+      'setting',
+      'stage_output',
+      'youtube_account',
+      'youtube_playlist',
+    ]);
     expect(columns(db, 'job_event')).toContain('tool_use_id');
     expect(columns(db, 'stage_output')).toEqual([
       'id',
@@ -57,6 +69,8 @@ describe('DB', () => {
       'speech_rate',
       'approve_topics',
       'approve_scripts',
+      'auto_upload',
+      'course',
     ]);
     expect(columns(db, 'asset')).toContain('comment');
     const p = db.db.insert(schema.project).values({ name: '옛 프로젝트', folder: 'projects/1' }).returning().get();
@@ -154,6 +168,8 @@ describe('DB', () => {
         'question',
         'setting',
         'stage_output',
+        'youtube_account',
+        'youtube_playlist',
       ]);
       expect(shapeOf(migrated.sqlite)).toEqual(expected);
     } finally {
