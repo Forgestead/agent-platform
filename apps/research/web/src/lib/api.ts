@@ -1,3 +1,15 @@
+import type {
+  ApprovalView,
+  FileNode,
+  FollowupView,
+  GovernanceView,
+  HarnessStatusView,
+  HarnessTaskDetail,
+  ManagerMessageView,
+  RunView,
+  SeriesLine,
+  TaskView,
+} from '@api/harness.ts';
 import { PLATFORMS_PATH } from '@api/peers.ts';
 import type { CandidateState, ChatMode, JobKind, Stage, Verdict } from '@api/research.ts';
 import type {
@@ -204,6 +216,39 @@ export const api = {
     list: (projectId: number, signal?: AbortSignal) => get<ChatTurn[]>(`/api/projects/${projectId}/chat`, signal),
     send: (projectId: number, message: string, mode: ChatMode) => post<ChatTurn>(`/api/projects/${projectId}/chat`, { message, mode }),
     reset: (projectId: number) => post<{ ok: boolean }>(`/api/projects/${projectId}/chat/reset`),
+  },
+
+  /** 연구실(하네스): Manager 대화, 작업, 승인, 실험 실행, 기준 문서, 연구 폴더 파일(읽기만). */
+  harness: {
+    status: (projectId: number, signal?: AbortSignal) => get<HarnessStatusView>(`/api/projects/${projectId}/harness`, signal),
+    settings: (projectId: number, patch: { autoMerge?: boolean; executor?: string }) =>
+      call<HarnessStatusView>('PATCH', `/api/projects/${projectId}/harness`, patch),
+    governance: (projectId: number, signal?: AbortSignal) => get<GovernanceView>(`/api/projects/${projectId}/harness/governance`, signal),
+    messages: (projectId: number, signal?: AbortSignal) => get<ManagerMessageView[]>(`/api/projects/${projectId}/harness/messages`, signal),
+    say: (projectId: number, text: string) =>
+      post<{ message: ManagerMessageView; jobId: number }>(`/api/projects/${projectId}/harness/messages`, { text }),
+    reset: (projectId: number) => post<{ ok: boolean }>(`/api/projects/${projectId}/harness/reset`),
+    tasks: (projectId: number, signal?: AbortSignal) => get<TaskView[]>(`/api/projects/${projectId}/harness/tasks`, signal),
+    task: (projectId: number, taskId: number, signal?: AbortSignal) =>
+      get<HarnessTaskDetail>(`/api/projects/${projectId}/harness/tasks/${taskId}`, signal),
+    cancelTask: (projectId: number, taskId: number) => post<{ ok: boolean }>(`/api/projects/${projectId}/harness/tasks/${taskId}/cancel`),
+    approvals: (projectId: number, signal?: AbortSignal) => get<ApprovalView[]>(`/api/projects/${projectId}/harness/approvals`, signal),
+    decide: (projectId: number, approvalId: number, approved: boolean, comment: string) =>
+      post<ApprovalView>(`/api/projects/${projectId}/harness/approvals/${approvalId}`, { approved, ...(comment ? { comment } : {}) }),
+    followups: (projectId: number, signal?: AbortSignal) => get<FollowupView[]>(`/api/projects/${projectId}/harness/followups`, signal),
+    runs: (projectId: number, signal?: AbortSignal) => get<RunView[]>(`/api/projects/${projectId}/harness/runs`, signal),
+    series: (projectId: number, runId: number, signal?: AbortSignal) =>
+      get<SeriesLine[]>(`/api/projects/${projectId}/harness/runs/${runId}/series`, signal),
+    log: (projectId: number, runId: number, signal?: AbortSignal) =>
+      get<{ text: string }>(`/api/projects/${projectId}/harness/runs/${runId}/log`, signal),
+    stopRun: (projectId: number, runId: number) => post<{ stopped: boolean }>(`/api/projects/${projectId}/harness/runs/${runId}/stop`),
+    files: (projectId: number, dir: string, signal?: AbortSignal) =>
+      get<FileNode[]>(`/api/projects/${projectId}/harness/files?dir=${enc(dir)}`, signal),
+    text: (projectId: number, path: string, signal?: AbortSignal) =>
+      get<{ path: string; text: string | null; size: number; binary: boolean }>(
+        `/api/projects/${projectId}/harness/text?path=${enc(path)}`,
+        signal,
+      ),
   },
 };
 

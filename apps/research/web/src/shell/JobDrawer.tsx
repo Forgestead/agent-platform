@@ -1,4 +1,4 @@
-import { JOB_KIND_LABELS, JOB_KINDS } from '@api/research.ts';
+import { JOB_KINDS, jobKindLabel } from '@api/research.ts';
 import type { JobView } from '@api/views.ts';
 import { useEffect, useRef, useState } from 'react';
 
@@ -151,7 +151,7 @@ function JobRow({
 }) {
   const [busy, setBusy] = useState(false);
   const [showLog, setShowLog] = useState(live);
-  const label = JOB_KIND_LABELS[job.kind];
+  const label = jobKindLabel(job.kind);
   const active = job.status === 'RUNNING' || job.status === 'QUEUED';
   const abort = async () => {
     setBusy(true);

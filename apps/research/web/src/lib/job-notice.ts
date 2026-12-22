@@ -2,7 +2,7 @@
  * 작업이 끝났을 때의 알림(토스트, 탭 제목 표시)과 위 막대의 「지금 도는 작업」 글. 모두 순수 계산이다(시험: test/job-notice.test.ts).
  * 긴 작업(분석, 실험)이 다른 탭을 보는 사이 끝나도 알 수 있게 한다.
  */
-import { JOB_KIND_LABELS } from '@api/research.ts';
+import { jobKindLabel } from '@api/research.ts';
 import type { JobStatus, JobView } from '@api/views.ts';
 
 import { stripKind } from './format.ts';
@@ -98,6 +98,10 @@ export function jobHref(job: JobView): string {
     case 'EXP_PLAN':
     case 'EXP_RUN':
       return hrefOf('experiments', { id: job.experimentId });
+    case 'H_MANAGER':
+    case 'H_WORK':
+    case 'H_VERIFY':
+      return hrefOf('lab');
   }
 }
 
@@ -118,7 +122,7 @@ const RESULT: Readonly<Record<'DONE' | 'FAILED' | 'ABORTED', { readonly word: st
  * 지금 보는 프로젝트가 아닌 작업이면 `otherProject`(그 프로젝트 이름)를 뒤에 붙인다.
  */
 export function jobNotice(job: JobView, otherProject: string | null): JobNotice {
-  const label = JOB_KIND_LABELS[job.kind];
+  const label = jobKindLabel(job.kind);
   const r = RESULT[job.status === 'FAILED' || job.status === 'ABORTED' ? job.status : 'DONE'];
   const subject = subjectOf(job.title, label);
   const head = `${label} ${r.word}${subject === '' ? '' : `: ${subject}`}${otherProject === null ? '' : ` · ${otherProject}`}`;
@@ -173,6 +177,6 @@ export function runningText(jobs: readonly JobView[]): { readonly label: string;
   if (running === undefined) {
     return null;
   }
-  const label = JOB_KIND_LABELS[running.kind];
+  const label = jobKindLabel(running.kind);
   return { label, title: subjectOf(running.title, label) };
 }

@@ -7,7 +7,7 @@ import type { PeerOptions } from '@forgestead/agent-core/platform/peers.ts';
 import { fakeRunner } from '@forgestead/agent-core/testing/fake-claude.ts';
 
 import { APP_VERSION } from '../../src/app-info.ts';
-import { type AppServices, createServices } from '../../src/boot/services.ts';
+import { type AppServices, createServices, type ServiceDeps } from '../../src/boot/services.ts';
 import { openResearchMemoryDatabase } from '../../src/db/open.ts';
 import { createHandler } from '../../src/http/app.ts';
 import type { Address, Work } from '../../src/reference/address.ts';
@@ -41,6 +41,8 @@ export function httpRig(
     readonly lookup?: (address: Address) => Promise<Work>;
     /** 떠 있는 플랫폼 찾기. 주지 않으면 끈다. 켜는 시험은 임시 알림 폴더를 준다. */
     readonly peers?: PeerOptions;
+    /** 하네스의 git, GitHub, 실행 위치, CI 기다림 간격(시험이 바꾼다). */
+    readonly harness?: Pick<ServiceDeps, 'git' | 'gitHost' | 'executor' | 'ciPollMs' | 'ciTimeoutMs'>;
   } = {},
 ): HttpRig {
   const database = openResearchMemoryDatabase();
@@ -51,7 +53,16 @@ export function httpRig(
     used++;
     return reply === undefined ? undefined : reply(request, tools);
   });
+  const dirs: string[] = [];
+  const temp = (prefix: string) => {
+    const dir = mkdtempSync(join(tmpdir(), prefix));
+    dirs.push(dir);
+    return dir;
+  };
   const s = createServices(database.db, {
+    ...options.harness,
+    // 하네스의 작업 트리와 실행 로그는 임시 홈에(현재 폴더에 쓰지 않는다)
+    home: temp('ra-home-'),
     run: runner.run,
     model: 'haiku',
     windows: () => options.windows === true,
@@ -70,12 +81,6 @@ export function httpRig(
       }),
   });
   s.jobs.start();
-  const dirs: string[] = [];
-  const temp = (prefix: string) => {
-    const dir = mkdtempSync(join(tmpdir(), prefix));
-    dirs.push(dir);
-    return dir;
-  };
   const staticDir = temp('ra-static-');
   mkdirSync(join(staticDir, 'app'));
   writeFileSync(join(staticDir, 'app', 'index.html'), '<!doctype html><title>Research Agent</title>');

@@ -1,6 +1,7 @@
 /**
- * API 응답 모양(서버와 화면이 함께 쓴다). 시각은 모두 밀리초 정수(UTC). 이 파일은 같은 폴더의 `research.ts` 만 가져온다.
+ * API 응답 모양(서버와 화면이 함께 쓴다). 시각은 모두 밀리초 정수(UTC). 이 파일은 같은 폴더의 `research.ts`, `harness.ts` 만 가져온다.
  */
+import type { HarnessJobKind } from './harness.ts';
 import type {
   AddedBy,
   CandidateState,
@@ -78,7 +79,8 @@ export interface TodoView {
 export interface JobView {
   readonly id: number;
   readonly projectId: number | null;
-  readonly kind: JobKind;
+  /** 연구 작업 9종이나 하네스 작업(`H_*`). 라벨은 `jobKindLabel`. */
+  readonly kind: JobKind | HarnessJobKind;
   readonly title: string;
   /** 작업 대상(분석하는 참고 문헌, 계획·실행하는 실험). 새 실험 계획은 null. */
   readonly referenceId: number | null;
@@ -348,7 +350,23 @@ export type LiveMessage =
       readonly type: 'record';
       readonly projectId: number;
       readonly kind:
-        'project' | 'research-md' | 'stage' | 'positioning' | 'reference' | 'candidate' | 'comparison' | 'experiment' | 'finding' | 'todo';
+        | 'project'
+        | 'research-md'
+        | 'stage'
+        | 'positioning'
+        | 'reference'
+        | 'candidate'
+        | 'comparison'
+        | 'experiment'
+        | 'finding'
+        | 'todo'
+        | 'h-task'
+        | 'h-report'
+        | 'h-approval'
+        | 'h-run'
+        | 'h-message'
+        | 'h-followup'
+        | 'h-project';
       readonly id: number | null;
       readonly jobId: number | null;
     };

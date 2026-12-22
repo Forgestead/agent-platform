@@ -1,0 +1,162 @@
+import { createSdkMcpServer, type McpSdkServerConfigWithInstance, tool } from '@anthropic-ai/claude-agent-sdk';
+import { log } from '@forgestead/agent-core/log.ts';
+import { z } from 'zod';
+
+import {
+  APPROVAL_KINDS,
+  type ApprovalKind,
+  type RecheckItem,
+  type ReportIssue,
+  type Submission,
+  WORKER_ROLES,
+  type WorkerRole,
+} from '../api/harness.ts';
+
+/** 하네스 앱 안 MCP 서버 이름. 도구 이름은 `mcp__harness__<도구>`. */
+export const HARNESS_SERVER = 'harness';
+
+export const HARNESS_TOOL_NAMES = [
+  'assign_task',
+  'request_approval',
+  'note_followup',
+  'submit_work',
+  'start_run',
+  'run_status',
+  'file_report',
+] as const;
+export type HarnessToolName = (typeof HARNESS_TOOL_NAMES)[number];
+
+export function harnessToolId(name: HarnessToolName): string {
+  return `mcp__${HARNESS_SERVER}__${name}`;
+}
+
+/** 도구가 부르는 쪽(하네스 서비스). 입력이 규칙에 어긋나면 `Error` 를 던지고, 그 글이 Claude 에게 돌아간다. */
+export interface HarnessToolHost {
+  assignTask(input: {
+    role: WorkerRole;
+    title: string;
+    goal: string;
+    claims: string[];
+    acceptance: string;
+    approvalId: number | null;
+  }): string;
+  requestApproval(input: { kind: ApprovalKind; title: string; reason: string; proposal: string }): string;
+  noteFollowup(input: { title: string; reason: string }): string;
+  submitWork(input: Submission): string;
+  startRun(input: { profile: string; params: Record<string, string> }): Promise<string>;
+  runStatus(input: { runId: number }): string;
+  fileReport(input: { verdict: 'pass' | 'fail'; summary: string; issues: ReportIssue[]; rechecks: RecheckItem[] }): string;
+}
+
+type Result = { content: { type: 'text'; text: string }[]; isError?: boolean };
+
+function wrap<A>(name: HarnessToolName, work: (args: A) => string | Promise<string>): (args: A) => Promise<Result> {
+  return async (args) => {
+    try {
+      return { content: [{ type: 'text', text: await work(args) }] };
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      if (!(e instanceof Error) || e.constructor !== Error) {
+        log.warn(`하네스 도구 ${name}: ${message}`);
+      }
+      return { content: [{ type: 'text', text: `처리하지 못했습니다: ${message}` }], isError: true };
+    }
+  };
+}
+
+const text = (max: number) => z.string().trim().min(1).max(max);
+const ids = z.array(z.string().trim().min(1).max(20)).max(20);
+
+const issueShape = z.object({
+  id: text(20).describe('문제 번호. 예: V1'),
+  file: z.string().max(300).describe('파일 경로(작업 폴더 기준)'),
+  location: z.string().max(200).describe('줄, 절, 표 등 위치'),
+  type: text(60).describe('유형. 예: 수치 불일치, 근거 없음, 판정 기준 위반, 범위 이탈, 구현 오류'),
+  observed: text(2000).describe('발견한 현상'),
+  rule: z.string().max(300).describe('관련 규칙과 근거. 예: R6, EC-H2, E5'),
+  reason: text(1000).describe('고쳐야 하는 이유'),
+  owner: text(40).describe('담당 역할'),
+  request: text(2000).describe('수정 요청'),
+});
+
+/** 그 역할이 쓰는 도구만 담은 서버를 실행마다 새로 만든다. */
+export function createHarnessServer(host: HarnessToolHost, names: readonly HarnessToolName[]): McpSdkServerConfigWithInstance {
+  const all = {
+    assign_task: tool(
+      'assign_task',
+      '작업 하나를 작업자 역할에게 맡긴다. 작업 하나는 작업 브랜치 하나와 PR 하나가 된다. 결과는 검증을 거쳐 알려 준다.',
+      {
+        role: z.enum(WORKER_ROLES).describe('맡길 역할'),
+        title: text(80).describe('PR 제목이 될 짧은 제목'),
+        goal: text(4000).describe('무엇을 왜 하는가. 작업자가 이것만 보고 시작할 수 있게'),
+        claims: ids.min(1).describe('잇는 하위 주장(H)이나 범위 항목(SC) ID. R1'),
+        acceptance: text(2000).describe('완료 조건. 검증 에이전트가 이것을 기준으로 본다'),
+        approvalId: z.number().int().positive().optional().describe('보호 파일을 고쳐야 하는 작업이면 승인된 요청 번호'),
+      },
+      wrap('assign_task', (a) => host.assignTask({ ...a, approvalId: a.approvalId ?? null })),
+    ),
+    request_approval: tool(
+      'request_approval',
+      '연구자(사람)에게 승인을 요청한다. 핵심 주장, 판정 기준, 규칙, 에이전트 지침을 바꾸거나 범위를 바꾸는 큰 결정에 쓴다.',
+      {
+        kind: z.enum(APPROVAL_KINDS.filter((k) => k !== 'protected-change') as [ApprovalKind, ...ApprovalKind[]]),
+        title: text(120),
+        reason: text(2000).describe('왜 필요한가'),
+        proposal: text(8000).describe('바꿀 내용(제안 문장이나 고칠 문단)'),
+      },
+      wrap('request_approval', (a) => host.requestApproval(a)),
+    ),
+    note_followup: tool(
+      'note_followup',
+      '지금 범위 밖이라 하지 않을 아이디어를 후속 후보로 남긴다(R7).',
+      { title: text(120), reason: text(1000) },
+      wrap('note_followup', (a) => host.noteFollowup(a)),
+    ),
+    submit_work: tool(
+      'submit_work',
+      '맡은 작업을 마치고 낸다. 플랫폼이 바뀐 파일을 커밋하고 검증에 넘긴다. 실험을 기다려야 하면 awaitRuns 에 실행 번호를 적는다.',
+      {
+        summary: text(4000).describe('무엇을 했고 무엇이 바뀌었는가'),
+        claims: ids.describe('잇는 H, SC'),
+        evidence: ids.describe('더하거나 고친 근거 행렬 항목(E)'),
+        files: z.array(z.string().max(300)).max(100).describe('바꾼 파일'),
+        notes: z.string().max(4000).describe('검증자와 Manager 가 알아야 할 것. 승인이 필요한 변경 제안도 여기에'),
+        followups: z.array(z.string().max(300)).max(20).describe('후속 후보(R7)'),
+        awaitRuns: z.array(z.number().int().positive()).max(10).describe('끝나기를 기다릴 실험 실행 번호'),
+        responses: z
+          .array(z.object({ id: text(20), answer: text(2000) }))
+          .max(50)
+          .describe('수정 차례면 요청 번호마다 무엇을 고쳤는가'),
+      },
+      wrap('submit_work', (a) => host.submitWork(a)),
+    ),
+    start_run: tool(
+      'start_run',
+      '실험 실행 프로필(governance/experiments.json) 하나를 이 작업의 코드로 실행한다. 바로 실행 번호를 돌려주고 뒤에서 돈다.',
+      {
+        profile: text(60),
+        params: z.record(z.string().max(40), z.string().max(200)).describe('프로필 인자. 없으면 기본값'),
+      },
+      wrap('start_run', (a) => host.startRun({ profile: a.profile, params: a.params })),
+    ),
+    run_status: tool(
+      'run_status',
+      '실험 실행의 상태, 진행 칸 수, 로그 끝을 본다.',
+      { runId: z.number().int().positive() },
+      wrap('run_status', (a) => host.runStatus(a)),
+    ),
+    file_report: tool(
+      'file_report',
+      '검증 보고서를 낸다. 문제가 하나라도 고쳐야 하면 fail. 재검증이면 앞 문제 번호마다 해소 여부를 rechecks 에 적는다.',
+      {
+        verdict: z.enum(['pass', 'fail']),
+        summary: text(4000),
+        issues: z.array(issueShape).max(50),
+        rechecks: z.array(z.object({ id: text(20), resolved: z.boolean(), note: z.string().max(1000) })).max(50),
+      },
+      wrap('file_report', (a) => host.fileReport(a)),
+    ),
+  };
+  // 도구 정의를 미뤄 싣지 않는다(ToolSearch 를 거치지 않고 바로 보이게)
+  return createSdkMcpServer({ name: HARNESS_SERVER, version: '1.0.0', alwaysLoad: true, tools: names.map((n) => all[n]) });
+}

@@ -1,0 +1,131 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { isSessionMissing } from '@forgestead/agent-core/claude/types.ts';
+import type { JobContext } from '@forgestead/agent-core/jobs/queue.ts';
+import type { JobQueue } from '@forgestead/agent-core/jobs/queue.ts';
+import type { JobStore } from '@forgestead/agent-core/jobs/store.ts';
+
+import type { Role } from '../api/harness.ts';
+import { DEFAULT_ALLOWED_DOMAINS } from '../api/research.ts';
+import type { RunFn } from '../jobs/handlers.ts';
+import { makeRunTempDir, removeRunTempDir } from '../jobs/run-temp.ts';
+import { sandboxFailureHint } from '../jobs/sandbox-deps.ts';
+import { type GitIdentity, writeRunGitConfig } from '../jobs/shell-git.ts';
+import type { ProjectService } from '../project/project-service.ts';
+import type { GitOps } from './git.ts';
+import type { GitHost } from './github.ts';
+import { createHarnessServer, type HarnessToolHost } from './harness-tools.ts';
+import { requestForRole, ROLE_SPECS } from './roles.ts';
+import type { RunService } from './runs.ts';
+import { type GovernanceSnapshot, readSnapshot } from './snapshot.ts';
+import type { HarnessStore } from './store.ts';
+
+/** 하네스 부품이 함께 쓰는 것. */
+export interface HarnessContext {
+  readonly store: HarnessStore;
+  readonly projects: ProjectService;
+  readonly queue: JobQueue;
+  readonly jobStore: JobStore;
+  readonly runs: RunService;
+  readonly git: GitOps;
+  readonly host: GitHost;
+  readonly run: RunFn;
+  readonly effort: string | null;
+  /** 역할별 모델(없으면 역할 기본: Manager, Verification 은 opus, 나머지 sonnet). */
+  readonly models: Partial<Record<Role, string>>;
+  /** 작업 트리와 실행 로그를 둘 앱 홈. */
+  readonly home: string;
+  readonly shellDenyPaths: readonly string[];
+  readonly gitIdentity: () => GitIdentity;
+  /** 샌드박스를 쓸 수 없는 이유(Windows, Linux 도구 없음). 없으면 null. */
+  readonly sandboxBlocked: () => string | null;
+  /** PR 검사를 다시 보는 간격과 상한. */
+  readonly ciPollMs: number;
+  readonly ciTimeoutMs: number;
+}
+
+export interface AgentRunResult {
+  readonly text: string;
+  readonly sessionId: string;
+}
+
+/** 역할 하나를 한 번 돌린다. 이어 쓸 세션이 없어졌으면 새 세션으로 한 번 더. */
+export async function runAgent(
+  c: HarnessContext,
+  ctx: JobContext,
+  input: {
+    readonly role: Role;
+    readonly projectId: number;
+    readonly cwd: string;
+    readonly prompt: string;
+    readonly appendSystemPrompt: string;
+    readonly host: HarnessToolHost;
+    readonly session: string | null;
+    readonly allowProtected: boolean;
+  },
+): Promise<AgentRunResult> {
+  const spec = ROLE_SPECS[input.role];
+  const blocked = spec.sandbox ? c.sandboxBlocked() : null;
+  if (blocked !== null) {
+    throw new Error(blocked);
+  }
+  const project = c.projects.requireFolder(input.projectId);
+  const once = async (session: string | null): Promise<AgentRunResult> => {
+    const tempDir = spec.sandbox ? makeRunTempDir() : null;
+    try {
+      if (tempDir !== null) {
+        writeRunGitConfig(tempDir, c.gitIdentity());
+      }
+      const request = requestForRole({
+        role: input.role,
+        cwd: input.cwd,
+        projectRoot: project.root,
+        prompt: input.prompt,
+        appendSystemPrompt: input.appendSystemPrompt,
+        server: createHarnessServer(input.host, spec.tools),
+        resumeSessionId: session,
+        model: c.models[input.role] ?? null,
+        effort: c.effort,
+        allowedDomains: project.allowedDomains ?? DEFAULT_ALLOWED_DOMAINS,
+        allowProtected: input.allowProtected,
+        tempDir,
+        shellDenyPaths: c.shellDenyPaths,
+        signal: ctx.signal,
+        onActivity: ctx.emit,
+      });
+      const run = await c.run(request).catch((e: unknown) => {
+        throw (spec.sandbox ? sandboxFailureHint(e, false) : null) ?? e;
+      });
+      ctx.noteRun(run);
+      return { text: run.text, sessionId: run.sessionId };
+    } finally {
+      if (tempDir !== null) {
+        removeRunTempDir(tempDir);
+      }
+    }
+  };
+  try {
+    return await once(input.session);
+  } catch (e) {
+    if (input.session === null || !isSessionMissing(e) || ctx.signal.aborted) {
+      throw e;
+    }
+    ctx.emit('INFO', '이어 쓸 세션이 없어 새 세션으로 시작합니다.');
+    return once(null);
+  }
+}
+
+/** 연구 저장소 main 의 기준 문서(없으면 작업 폴더의 파일). */
+export async function mainSnapshot(c: HarnessContext, root: string): Promise<GovernanceSnapshot> {
+  return readSnapshot(async (path) => (await c.git.show(root, 'origin/main', path)) ?? readIfExists(join(root, path)));
+}
+
+/** 역할 지침: 연구 저장소 main 의 `governance/agents/<역할>.md`. */
+export async function agentGuide(c: HarnessContext, root: string, role: Role): Promise<string | null> {
+  return c.git.show(root, 'origin/main', `governance/agents/${role}.md`);
+}
+
+function readIfExists(path: string): string | null {
+  return existsSync(path) ? readFileSync(path, 'utf8') : null;
+}

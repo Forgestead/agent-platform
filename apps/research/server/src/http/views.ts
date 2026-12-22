@@ -1,6 +1,7 @@
 import type { QueueStatus } from '@forgestead/agent-core/jobs/events.ts';
 import type { Job, JobEventRow } from '@forgestead/agent-core/jobs/schema.ts';
 
+import type { HarnessJobKind } from '../api/harness.ts';
 import type { JobKind } from '../api/research.ts';
 import type {
   CandidateView,
@@ -28,7 +29,7 @@ export function jobView(job: Job): JobView {
   return {
     id: job.id,
     projectId: Number.isInteger(projectId) ? projectId : null,
-    kind: job.kind as JobKind,
+    kind: job.kind as JobKind | HarnessJobKind,
     title: job.title,
     referenceId: typeof input.referenceId === 'number' ? input.referenceId : null,
     experimentId: typeof input.experimentId === 'number' ? input.experimentId : null,

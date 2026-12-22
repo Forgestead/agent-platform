@@ -9,6 +9,7 @@ import { app, useApp, useProject } from '../lib/store.ts';
 import { toggleTheme } from '../lib/theme.ts';
 import { Chat } from '../screens/chat/Chat.tsx';
 import { Experiments } from '../screens/experiments/Experiments.tsx';
+import { Lab } from '../screens/lab/Lab.tsx';
 import { Literature } from '../screens/literature/Literature.tsx';
 import { Overview } from '../screens/overview/Overview.tsx';
 import { ResearchMdDialog } from '../screens/overview/ResearchMdDialog.tsx';
@@ -32,10 +33,11 @@ const SCREENS: Readonly<Record<TabId, ComponentType<ScreenProps>>> = {
   literature: Literature,
   experiments: Experiments,
   chat: Chat,
+  lab: Lab,
 };
 
 /**
- * 단축키: Alt+1~4 탭, Alt+T 테마, Alt+J 작업 줄. macOS 는 Option. 판별은 세 제품 공통 규칙(`altShortcutKey`)으로 하고,
+ * 단축키: Alt+1~5 탭, Alt+T 테마, Alt+J 작업 줄. macOS 는 Option. 판별은 세 제품 공통 규칙(`altShortcutKey`)으로 하고,
  * 단축키를 실제로 실행할 때만 기본 동작을 막는다(입력 칸 안에서 Option+글쇠가 글자를 치면 단축키가 아니다).
  */
 function onKeyDown(e: KeyboardEvent): void {

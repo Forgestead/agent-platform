@@ -163,5 +163,5 @@ export function useProject(): ProjectView | null {
 /** 고른 프로젝트의 도는/줄 선 작업 중 그 종류의 것들. */
 export function useActiveOf(projectId: number | null, kinds: readonly JobKind[]): readonly JobView[] {
   const jobs = useApp((s) => s.activeJobs);
-  return projectId === null ? [] : jobs.filter((j) => j.projectId === projectId && kinds.includes(j.kind));
+  return projectId === null ? [] : jobs.filter((j) => j.projectId === projectId && (kinds as readonly string[]).includes(j.kind));
 }
