@@ -5,6 +5,7 @@
  */
 import type { QueueView } from '@forgestead/agent-core/api/jobs.ts';
 
+import type { MaintainChange } from './maintain.ts';
 import type {
   AssetKind,
   AssetStatus,
@@ -36,6 +37,8 @@ export interface SystemStatus {
   readonly model: string | null;
   readonly effort: string | null;
   readonly queue: QueueView;
+  /** 이 프로세스를 띄운 시각(밀리초). 화면이 「재시작」 뒤 새 프로세스를 알아본다. */
+  readonly startedAt: number;
   /** 올리기 상한(바이트). 화면이 올리기 전에 크기를 본다. */
   readonly limits: {
     /** 자료 파일 하나(서버 검사, HTTP 상한과 같은 상수 — 200MB, 설계 6.4). */
@@ -203,12 +206,14 @@ export interface RecordChange {
  * - `activity`: 작업 활동 이벤트 하나
  * - `queue`: 줄 상태(멈춤·재개)
  * - `record`: 기록이 바뀌었다
+ * - `maintain`: 「플랫폼 관리」 요청의 상태나 활동
  */
 export type ServerEvent =
   | { readonly type: 'job'; readonly job: JobView }
   | { readonly type: 'activity'; readonly event: JobEventView }
   | { readonly type: 'queue'; readonly status: QueueView }
-  | { readonly type: 'record'; readonly change: RecordChange };
+  | { readonly type: 'record'; readonly change: RecordChange }
+  | { readonly type: 'maintain'; readonly change: MaintainChange };
 
 /** 올리기에서 거부한 파일. 이유에는 파일 이름이 없다 — 보일 때 `rejectionText`(./upload-text.ts)로 붙인다. */
 export interface Rejection {

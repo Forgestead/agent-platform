@@ -1,0 +1,114 @@
+# 실행 파일 릴리스. 버전을 올린 PR 을 병합하면 tag.yml 이 태그와 릴리스를 만들고 이 워크플로를 그 태그로 부른다.
+# 다섯 가지 실행 파일을 Ubuntu 하나에서 교차 빌드한다: 비공개 저장소라 macOS, Windows 러너는 비싸게 매겨진다.
+# 여기서는 linux-x64 만 실제로 띄워 본다. 다른 OS 는 Actions 의 「release」에서 태그를 고르고 native 를 켜 손으로 확인한다
+# (릴리스에 올린 파일을 그 OS 의 러너에서 `--check` 로 띄운다).
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      native:
+        description: '빌드하지 않고, 이 태그의 릴리스 파일을 macOS, Windows, Linux ARM64 에서 띄워 본다'
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
+      - 'server/scripts/build.ts'
+      - 'server/release/**'
+      - 'server/src/main.ts'
+      - 'server/package.json'
+      - 'server/bun.lock'
+      - 'server/.bun-version'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: 실행 파일
+    if: github.event_name == 'pull_request' || !inputs.native
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      # 태그로 돌 때 릴리스에 파일을 올린다
+      contents: write
+    defaults:
+      run:
+        working-directory: server
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: server/.bun-version
+      - name: 태그와 버전이 같은지
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          version=$(jq -r .version package.json)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "태그($GITHUB_REF_NAME)가 server/package.json 의 버전(v$version)과 다릅니다." >&2
+            exit 1
+          fi
+      - name: 의존성 설치
+        run: bun install --frozen-lockfile
+      # 결과(server/static/app)를 실행 파일이 넣는다. 화면은 서버의 core 설치본을 읽어 서버 의존을 먼저 받는다
+      - name: 화면 앱 빌드
+        working-directory: web
+        run: |
+          bun install --frozen-lockfile
+          bun run build
+      # x64 는 baseline(AVX2 없는 오래된 CPU 에서도 돈다)
+      - name: 실행 파일 빌드
+        run: |
+          build() { bun run build --target="$1" --outfile="dist/video-agent-$2"; }
+          build bun-linux-x64-baseline linux-x64
+          build bun-linux-arm64 linux-arm64
+          build bun-darwin-arm64 macos-arm64
+          build bun-darwin-x64 macos-x64
+          build bun-windows-x64-baseline windows-x64.exe
+      - name: 실행 파일 기동 확인
+        run: ./dist/video-agent-linux-x64 --check
+      - name: systemd 유닛 확인(기동, 재시작, 종료)
+        run: >-
+          bash node_modules/@forgestead/agent-core/src/product/check-systemd.sh
+          dist/video-agent-linux-x64 release/video-agent.service video-agent VIDEO_AGENT_PORT
+      - name: 릴리스에 올리기
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp release/INSTALL.md release/video-agent.service dist/
+          cd dist
+          sha256sum video-agent-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          gh release upload "$GITHUB_REF_NAME" video-agent-* video-agent.service INSTALL.md THIRD_PARTY_NOTICES.md SHA256SUMS.txt --clobber
+
+  native:
+    name: 기동 확인 ${{ matrix.asset }}
+    if: github.event_name == 'workflow_dispatch' && inputs.native && startsWith(github.ref, 'refs/tags/')
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-latest, asset: video-agent-macos-arm64 }
+          - { runner: macos-15-intel, asset: video-agent-macos-x64 }
+          - { runner: windows-latest, asset: video-agent-windows-x64.exe }
+          - { runner: ubuntu-24.04-arm, asset: video-agent-linux-arm64 }
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: 받아서 띄우기
+        run: |
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern '${{ matrix.asset }}'
+          chmod +x '${{ matrix.asset }}'
+          './${{ matrix.asset }}' --check

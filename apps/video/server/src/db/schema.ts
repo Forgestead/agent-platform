@@ -25,6 +25,8 @@ import type { Chapter } from '../render/captions.ts';
  * 바꾼 뒤에는 `bun run db:generate <이름>` 으로 마이그레이션을 만든다(이미 낸 마이그레이션은 고치지 않는다).
  */
 export { job, jobEvent, jobQueuePause } from '@forgestead/agent-core/jobs/schema.ts';
+// 「플랫폼 관리」 창의 요청(core)
+export { maintainTurn } from '@forgestead/agent-core/maintain/schema.ts';
 
 /** 지금 시각(밀리초). `unixepoch('subsec')` 는 macOS 의 옛 SQLite(3.39)에 없어 `julianday` 로 잰다(core 와 같다). */
 const NOW_MS = sql`(cast(round((julianday('now') - 2440587.5) * 86400000) as integer))`;

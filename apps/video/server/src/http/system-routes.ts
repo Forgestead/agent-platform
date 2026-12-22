@@ -15,6 +15,7 @@ export function systemRoutes(s: Services): (app: Hono) => void {
         model: s.config.model,
         effort: s.config.effort,
         queue: queueView(s.queue.status()),
+        startedAt: s.program.startedAt,
         limits: { materialMaxBytes: MATERIAL_MAX_BYTES, briefMaxBytes: BRIEF_MAX_BYTES },
       };
       return c.json(body);

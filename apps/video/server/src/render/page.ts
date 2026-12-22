@@ -1,7 +1,5 @@
-import { dirname, join } from 'node:path';
-import { pathToFileURL } from 'node:url';
-
 import type { EpisodeVisual } from '../api/visual.ts';
+import { assetUrl, FONT_WEIGHTS, fontAsset, KATEX_CSS } from './assets.ts';
 import { arrowsSvg, elementHtml, escapeHtml, inline } from './element-html.ts';
 import { stageRuntime } from './page-runtime.ts';
 import { BACKGROUND, CELL_PX, CODE_FONT_CELLS, HEIGHT, INK, INK_DIM, ITEM_FONT_CELLS, PANEL, TONE_COLORS, WIDTH } from './theme.ts';
@@ -9,7 +7,7 @@ import type { Timeline } from './timeline.ts';
 
 /**
  * 영상 한 편의 장면 쪽(HTML 한 장). 모든 장면이 한 쪽에 있고, `window.__seek(t)` 가 시각 t 의 장면만 보인다.
- * 글꼴(Pretendard)과 수식(KaTeX)은 설치된 패키지의 파일을 `file://` 로 읽으므로 쪽도 파일로 써서 연다(`frames.ts`).
+ * 글꼴(Pretendard)과 수식(KaTeX)은 `assets.ts` 가 주는 파일을 `file://` 로 읽으므로 쪽도 파일로 써서 연다(`frames.ts`).
  */
 
 /** 제목 화면에 적는 것. */
@@ -21,22 +19,11 @@ export interface CoverInfo {
   readonly part: string | null;
 }
 
-function assetUrl(specifier: string): string {
-  return pathToFileURL(Bun.resolveSync(specifier, import.meta.dir)).href;
-}
-
 function fontFaces(): string {
-  const dir = dirname(Bun.resolveSync('pretendard/dist/web/static/woff2/Pretendard-Regular.woff2', import.meta.dir));
-  const faces = [
-    ['Regular', 400],
-    ['SemiBold', 600],
-    ['Bold', 700],
-    ['ExtraBold', 800],
-  ] as const;
-  return faces
+  return Object.entries(FONT_WEIGHTS)
     .map(
       ([name, weight]) =>
-        `@font-face{font-family:Pretendard;font-weight:${weight};src:url("${pathToFileURL(join(dir, `Pretendard-${name}.woff2`)).href}") format("woff2")}`,
+        `@font-face{font-family:Pretendard;font-weight:${weight};src:url("${assetUrl(fontAsset(name))}") format("woff2")}`,
     )
     .join('\n');
 }
@@ -119,7 +106,7 @@ export function buildPage(visual: EpisodeVisual, timeline: Timeline, cover: Cove
     );
   });
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8">
-<link rel="stylesheet" href="${assetUrl('katex/dist/katex.min.css')}">
+<link rel="stylesheet" href="${assetUrl(KATEX_CSS)}">
 <style>${fontFaces()}\n${CSS}</style></head><body>
 ${coverHtml(cover, timeline.cover.end)}
 ${sections.join('\n')}

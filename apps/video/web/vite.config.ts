@@ -44,6 +44,8 @@ export default defineConfig({
     outDir: `${SERVER_DIR}/static/app`,
     emptyOutDir: true,
     target: 'es2022',
+    // 묶인 패키지의 라이선스 목록. 실행 파일 빌드가 서드파티 목록에 쓴다(server/scripts/build.ts)
+    license: { fileName: '.vite/license.json' },
   },
   server: {
     host: '127.0.0.1',

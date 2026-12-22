@@ -262,7 +262,7 @@ if (failures.length > 0) {
 
 if (SERVE && failures.length === 0) {
   const listener = listen(config.port);
-  listener.serve(createHandler({ ...services, config: { ...config, port: listener.port } }));
+  listener.serve(createHandler({ ...services, config: { ...config, port: listener.port } }, () => {}));
   console.log(`결과 화면: http://127.0.0.1:${listener.port}/projects/${project.id}/plan  (Ctrl+C 로 끝)`);
   const stop = async () => {
     await services.stop();

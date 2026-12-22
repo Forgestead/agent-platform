@@ -40,7 +40,7 @@ if (process.env.VIDEO_AGENT_DEMO_SEED !== '0') {
   await seedLecture(services);
 }
 services.start();
-listener.serve(createHandler({ ...services, config: { ...services.config, port: listener.port } }));
+listener.serve(createHandler({ ...services, config: { ...services.config, port: listener.port } }, () => void stop()));
 log.info(`시연 서버(가짜 Claude): http://127.0.0.1:${listener.port}/ (임시 홈 ${home})`);
 
 const stop = async () => {

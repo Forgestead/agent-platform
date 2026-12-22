@@ -15,6 +15,10 @@ export const KEYS = {
   prompter: 'va-prompter',
   /** 마무리 화면 준비 목록의 체크(localStorage, 뒤에 장면 판 id, 장면 번호 JSON 배열). */
   prepPrefix: 'va-prep:',
+  /** 플랫폼 관리: 마지막으로 본 대화, 고른 모델, 「재시작 적용」 뒤 창을 다시 열 표시(localStorage). */
+  maintainThread: 'va-maintain-thread',
+  maintainModel: 'va-maintain-model',
+  maintainReopen: 'va-maintain-reopen',
 } as const;
 
 /** 저장소 종류: 브라우저에 남는 것(local), 이 탭이 닫힐 때까지(session). */
