@@ -30,6 +30,9 @@ jobs:
       # 공통 코어(@forgestead/agent-core)는 공개 저장소의 태그로 받는다
       - name: 의존성 설치
         run: bun install --frozen-lockfile
+      # 세 제품이 같게 두는 파일, 판, 토큰, 오류 본문(core src/product/product-check.ts)
+      - name: 제품 틀 점검
+        run: bun run product:check
       - name: 포맷, 린트 검사
         run: bun run lint
       - name: 타입 검사

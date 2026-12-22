@@ -44,7 +44,7 @@ description: >-
   그때 시연은 그 폴더를 읽고 자기 소개에 답한다. 알림은 쓰지 않는다.
 - `video:smoke` 는 `scripts/smoke-config.ts` 의 `smokeConfig` 로 끈다. `--serve` 로 띄워도 같다.
 - `test/peers.test.ts` 는 `main.ts` 를 셸의 `FORGESTEAD_*` 를 지운 환경, 임시 HOME, 임시 알림 폴더로 띄운다.
-- Claude 작업의 도구는 셸이 없고 프로젝트 폴더 안만 읽는다(`src/jobs/requests.ts`). 알림 폴더에 닿지 않는다.
+- Claude 작업의 도구는 셸이 없고 프로젝트 폴더 안만 읽는다(`src/jobs/kinds.ts`). 알림 폴더에 닿지 않는다.
 
 ## 화면
 

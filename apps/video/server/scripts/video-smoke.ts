@@ -26,7 +26,7 @@ import { createServices } from '../src/boot/services.ts';
 import { loadConfig } from '../src/config/config.ts';
 import { openVideoDatabase } from '../src/db/open.ts';
 import { createHandler } from '../src/http/app.ts';
-import { WRITE_TOOLS } from '../src/jobs/requests.ts';
+import { WRITE_TOOLS } from '../src/jobs/kinds.ts';
 import { buildPptx, tinyPdf, utf8 } from '../test/support/fixtures.ts';
 import { smokeConfig } from './smoke-config.ts';
 
@@ -52,9 +52,7 @@ interface Seen {
 }
 const seen: Seen[] = [];
 const executable = config.claudeExecutable ?? undefined;
-const services = createServices({
-  config,
-  database,
+const services = createServices(config, database, {
   runClaude: (request) => {
     const entry: Seen = { request, tools: [] };
     seen.push(entry);

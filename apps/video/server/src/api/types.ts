@@ -3,6 +3,8 @@
  * 가져온다(`test/api-contract.test.ts`).
  * 시각은 모두 밀리초(UTC) 숫자다.
  */
+import type { QueueView } from '@forgestead/agent-core/api/jobs.ts';
+
 import type {
   AssetKind,
   AssetStatus,
@@ -17,6 +19,9 @@ import type {
   StageName,
   VersionDiff,
 } from './stage-data.ts';
+
+/** 작업 줄의 상태(core `api/jobs.ts`). */
+export type { QueueView };
 
 /** 실패 응답: `{ ok: false, result: '이유' }`(HTTP 400·403·404·409·413·500). */
 export interface ErrorBody {
@@ -179,13 +184,6 @@ export interface JobEventView {
   readonly message: string;
   readonly detail: string | null;
   readonly toolUseId: string | null;
-}
-
-export interface QueueView {
-  readonly running: number | null;
-  readonly queued: number;
-  readonly pausedUntil: number | null;
-  readonly pauseReason: string | null;
 }
 
 export type RecordWhat = 'project' | 'asset' | 'stage' | 'question' | 'episode';

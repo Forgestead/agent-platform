@@ -1,7 +1,7 @@
 import { EPISODE_MAX_SEC, EPISODE_MIN_SEC, EPISODES_MAX } from '../api/lecture.ts';
 import { BOX_SHAPES, CHART_KINDS, STAGE_COLS, STAGE_ROWS, TEXT_STYLES, TONES } from '../api/visual.ts';
 import type { AssetRow, EpisodeRow, ProjectRow } from '../db/schema.ts';
-import { BRIEFS_MAX_CHARS } from '../jobs/prompt.ts';
+import { BRIEFS_MAX_CHARS } from '../jobs/prompts.ts';
 import { formatSeconds } from '../stage/markdown.ts';
 
 /**

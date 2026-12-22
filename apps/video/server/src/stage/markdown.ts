@@ -29,7 +29,7 @@ export type AssetNames = ReadonlyMap<number, string>;
 
 /**
  * 단계 문서 한 판. `withSettings` 는 기획을 만들 때의 프로젝트 설정 줄(`- 만들 때 설정: …`)을 넣을지다:
- * 폴더에 쓰는 문서(`StageService.writeMarkdown`)만 넣는다. 프롬프트에 싣는 문서(`jobs/prompt.ts`)는 넣지 않는다 —
+ * 폴더에 쓰는 문서(`StageService.writeMarkdown`)만 넣는다. 프롬프트에 싣는 문서(`jobs/prompts.ts`)는 넣지 않는다 —
  * 옛 설정이 지금 설정(「영상 설정」)과 함께 가거나, 대본과 장면에 목표 길이가 실리지 않게.
  */
 export function stageMarkdown(

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { BRIEFS_MAX_CHARS, buildContext, jobPrompt, systemAppend } from '../src/jobs/prompt.ts';
+import { BRIEFS_MAX_CHARS, buildContext, jobPrompt, systemAppend } from '../src/jobs/prompts.ts';
 import { timeScript } from '../src/stage/reading-time.ts';
 import { buildPptx, samplePlan, tinyPdf, utf8 } from './support/fixtures.ts';
 import { type Harness, harness } from './support/harness.ts';

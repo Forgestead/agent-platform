@@ -8,6 +8,7 @@ import { fileLogPath, log, startFileLog } from '@forgestead/agent-core/log.ts';
 import { announcePlatform } from '@forgestead/agent-core/platform/peers.ts';
 
 import { REQUEST_BODY_MAX_BYTES } from './api/limits.ts';
+import { APP_NAME, LOG_FILE } from './app-info.ts';
 import { ensureEnvFile, ENV_FILE } from './boot/env-template.ts';
 import { misplacedHomeWarning } from './boot/home-check.ts';
 import { createServices } from './boot/services.ts';
@@ -15,9 +16,6 @@ import { ENV_KEYS, loadConfig } from './config/config.ts';
 import { videoSelf } from './config/peers.ts';
 import { openVideoDatabase } from './db/open.ts';
 import { createHandler } from './http/app.ts';
-
-/** 로그 파일 이름(홈의 `logs/`). */
-export const LOG_FILE = 'video-agent.log';
 
 /**
  * 진입점. 홈은 실행한 현재 폴더다(`bun run dev` 면 `server/`, 설계 7장). DB·로그·`.env`·프로젝트 폴더가 여기 놓인다.
@@ -39,16 +37,14 @@ async function main(): Promise<void> {
   ensureEnvFile(home);
   const config = loadConfig(process.env, readEnvFile(join(home, ENV_FILE)), home);
   const listener = listenOrExit(config.port, {
-    inUseHint: `실행 중인 Video Agent 를 끄거나 .env 의 ${ENV_KEYS.port} 를 바꾸세요.`,
+    inUseHint: `실행 중인 ${APP_NAME} 를 끄거나 .env 의 ${ENV_KEYS.port} 를 바꾸세요.`,
     // 자료 최대 크기(200MB)의 파일 하나를 올린 요청이 들게 한다. 넘기지 않으면 Bun 기본값 128MB 다
     maxRequestBodySize: REQUEST_BODY_MAX_BYTES,
   });
   const database = openOrExit(() => openVideoDatabase(home));
 
   const executable = config.claudeExecutable ?? undefined;
-  const services = createServices({
-    config: { ...config, port: listener.port },
-    database,
+  const services = createServices({ ...config, port: listener.port }, database, {
     runClaude: (request) => runClaude(request, executable === undefined ? {} : { executable }),
   });
   services.start();
@@ -76,7 +72,7 @@ async function main(): Promise<void> {
 
   const logFile = fileLogPath();
   log.info(
-    `Video Agent ${config.version} — http://127.0.0.1:${listener.port}/ (홈: ${home}${logFile === null ? '' : `, 로그: ${logFile}`})`,
+    `${APP_NAME} ${config.version} — http://127.0.0.1:${listener.port}/ (홈: ${home}${logFile === null ? '' : `, 로그: ${logFile}`})`,
   );
   if (config.staticDir === null) {
     log.warn('화면 파일 폴더(server/static)를 찾지 못했습니다. API 만 동작합니다.');

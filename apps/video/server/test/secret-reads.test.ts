@@ -5,7 +5,7 @@ import { fakeClaude, ok } from '@forgestead/agent-core/testing/fake-claude.ts';
 import { expect, test } from 'bun:test';
 
 import type { JobKind, StageName } from '../src/api/stage-data.ts';
-import { buildRequest, specFor } from '../src/jobs/requests.ts';
+import { buildRequest, specFor } from '../src/jobs/kinds.ts';
 
 /**
  * core 0.1.3 은 실행기의 기본 금지(`SECRET_READS`)에 홈 비밀 자리 넷을 더했다(`~/.gnupg`, `~/.pypirc`, git XDG 자격 증명,

@@ -1,9 +1,8 @@
-import type { QueueStatus } from '@forgestead/agent-core/jobs/events.ts';
 import type { Job, JobEventRow } from '@forgestead/agent-core/jobs/schema.ts';
 import type { JobStore } from '@forgestead/agent-core/jobs/store.ts';
 
 import { type JobKind, type StageName, STAGES } from '../api/stage-data.ts';
-import type { JobEventView, JobStatusName, JobView, QueueView } from '../api/types.ts';
+import type { JobEventView, JobStatusName, JobView } from '../api/types.ts';
 
 /** 작업 줄의 묶음(`job.scope`)은 프로젝트 id 다. */
 export function scopeOf(projectId: number): string {
@@ -54,15 +53,6 @@ export function eventView(row: JobEventRow): JobEventView {
     message: row.message,
     detail: row.detail,
     toolUseId: row.toolUseId,
-  };
-}
-
-export function queueView(status: QueueStatus): QueueView {
-  return {
-    running: status.running,
-    queued: status.queued,
-    pausedUntil: status.pausedUntil?.getTime() ?? null,
-    pauseReason: status.pauseReason,
   };
 }
 

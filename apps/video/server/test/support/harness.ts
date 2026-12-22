@@ -48,7 +48,7 @@ export function harness(options: HarnessOptions = {}): Harness {
   const renderEpisode: RenderEpisode =
     options.renderEpisode ?? (() => Promise.reject(new Error('시험에는 렌더러가 없습니다(harness 의 renderEpisode).')));
   const fetcher: FetchLike = options.fetch ?? ((url) => Promise.reject(new Error(`시험에서 바깥 주소를 부르지 않습니다: ${url}`)));
-  const services = createServices({ config, database, runClaude: runner.run, renderEpisode, fetch: fetcher });
+  const services = createServices(config, database, { runClaude: runner.run, renderEpisode, fetch: fetcher });
   if (options.start === true) {
     services.start();
   }

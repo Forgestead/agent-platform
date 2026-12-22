@@ -1,7 +1,7 @@
-import type { ClaudeRunRequest } from '@forgestead/agent-core/claude/runner.ts';
-import type { ClaudeRunResult } from '@forgestead/agent-core/claude/types.ts';
+import type { RunClaude } from '@forgestead/agent-core/claude/runner.ts';
 import { JobEvents } from '@forgestead/agent-core/jobs/events.ts';
 import { JobQueue } from '@forgestead/agent-core/jobs/queue.ts';
+import { isFinished } from '@forgestead/agent-core/jobs/schema.ts';
 import { JobStore } from '@forgestead/agent-core/jobs/store.ts';
 import { log } from '@forgestead/agent-core/log.ts';
 import { inArray } from 'drizzle-orm';
@@ -23,12 +23,9 @@ import type { FetchLike } from '../youtube/google-oauth.ts';
 import { registerYouTubeHandlers } from '../youtube/youtube-handlers.ts';
 import { YouTubeService } from '../youtube/youtube-service.ts';
 
-/** 실행기(core `runClaude`). 시험은 core `fakeRunner().run` 을 넘긴다. */
-export type RunClaude = (request: ClaudeRunRequest) => Promise<ClaudeRunResult>;
-
+/** 조립할 때 밖에서 넘기는 것. */
 export interface ServicesOptions {
-  readonly config: AppConfig;
-  readonly database: VideoDatabase;
+  /** 실행기(core `runClaude`). 시험은 core `fakeRunner().run` 을 넘긴다. */
   readonly runClaude: RunClaude;
   /** 강의 영상 렌더링. 주지 않으면 실제 렌더러(브라우저, ffmpeg). 시험은 가짜를 넘긴다. */
   readonly renderEpisode?: RenderEpisode;
@@ -58,8 +55,7 @@ export interface Services {
 }
 
 /** 조립: 저장소, 작업 줄, 서비스, 작업 처리기. HTTP 라우트는 `http/app.ts` 가 이 서비스들로 만든다. */
-export function createServices(options: ServicesOptions): Services {
-  const { config, database } = options;
+export function createServices(config: AppConfig, database: VideoDatabase, options: ServicesOptions): Services {
   const db = database.db;
   const jobs = new JobStore(db);
   const jobEvents = new JobEvents();
@@ -158,8 +154,4 @@ export function createServices(options: ServicesOptions): Services {
       await queue.close();
     },
   };
-}
-
-function isFinished(status: string): boolean {
-  return status === 'DONE' || status === 'FAILED' || status === 'ABORTED';
 }

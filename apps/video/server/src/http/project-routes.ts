@@ -1,3 +1,4 @@
+import { contentDisposition } from '@forgestead/agent-core/http/download-name.ts';
 import { ParamError, pathId } from '@forgestead/agent-core/http/params.ts';
 import { serveStatic } from '@forgestead/agent-core/http/static.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
@@ -107,8 +108,8 @@ export function projectRoutes(s: Services): (app: Hono) => void {
       }
       res.headers.set('X-Content-Type-Options', 'nosniff');
       const name = decodeSafe(rel).split('/').at(-1) ?? 'file';
-      const disposition = c.req.query('download') === '1' ? 'attachment' : 'inline';
-      res.headers.set('Content-Disposition', `${disposition}; filename*=UTF-8''${encodeURIComponent(name)}`);
+      const type = c.req.query('download') === '1' ? 'attachment' : 'inline';
+      res.headers.set('Content-Disposition', contentDisposition(name, { type }));
       if (name.endsWith('.md') || name.endsWith('.txt')) {
         res.headers.set('Content-Type', `${name.endsWith('.md') ? 'text/markdown' : 'text/plain'}; charset=utf-8`);
       }

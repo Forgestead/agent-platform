@@ -1,3 +1,4 @@
+import { contentDisposition } from '@forgestead/agent-core/http/download-name.ts';
 import { ParamError, pathId } from '@forgestead/agent-core/http/params.ts';
 import type { Hono } from 'hono';
 import { z } from 'zod';
@@ -7,7 +8,7 @@ import { type ScriptData, type StageName, STAGES } from '../api/stage-data.ts';
 import type { Services } from '../boot/services.ts';
 import { NotFoundError } from '../errors.ts';
 import { jobView } from '../jobs/views.ts';
-import { attachmentDisposition, exportFile, exportFormat } from '../stage/export.ts';
+import { exportFile, exportFormat } from '../stage/export.ts';
 import { questionView, stageView } from '../stage/stage-view.ts';
 import { jsonBody } from './respond.ts';
 
@@ -117,7 +118,7 @@ export function stageRoutes(s: Services): (app: Hono) => void {
       });
       return c.body(file.body, 200, {
         'Content-Type': file.contentType,
-        'Content-Disposition': attachmentDisposition(file),
+        'Content-Disposition': contentDisposition(file.name, { ascii: file.asciiName }),
         'X-Content-Type-Options': 'nosniff',
         'Cache-Control': 'no-store',
       });
