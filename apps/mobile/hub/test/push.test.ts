@@ -320,12 +320,17 @@ describe('research, video 작업 알림', () => {
         { id: 3, kind: 'MATERIAL', status: 'DONE' },
         { id: 4, kind: 'SCENES', status: 'FAILED' },
         { id: 5, kind: 'SCRIPT', status: 'QUEUED' },
+        // 채팅은 고친 판이 승인을 기다릴 때만
+        { id: 6, kind: 'CHAT', status: 'DONE', result: { text: '답', changes: [] } },
+        { id: 7, kind: 'CHAT', status: 'FAILED', result: null },
+        { id: 8, kind: 'CHAT', status: 'DONE', result: { text: '답', changes: [{ label: '대본 3판', items: [], screen: 'script' }] } },
       ]),
     ).toEqual([
       { platform: 'video', id: 1, state: REVIEW_READY },
       { platform: 'video', id: 2, state: REVIEW_READY },
       { platform: 'video', id: 3, state: 'DONE' },
       { platform: 'video', id: 4, state: 'FAILED' },
+      { platform: 'video', id: 8, state: REVIEW_READY },
     ]);
   });
 

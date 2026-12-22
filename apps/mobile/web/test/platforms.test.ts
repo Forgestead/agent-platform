@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { confirmOf, devHomeView, issueAction, loadDevHome, replyDelivered, schedule, type DevSession } from '../src/lib/dev.ts';
 import type { Get } from '../src/lib/home.ts';
 import { jobTitle, loadResearchHome } from '../src/lib/research.ts';
-import { episodeActions, lectureTodo, loadVideoHome, splitBlocked, type Episode, type Lecture } from '../src/lib/video.ts';
+import { changeHref, episodeActions, lectureTodo, loadVideoHome, splitBlocked, stageOfView, viewOf, type Episode, type Lecture } from '../src/lib/video.ts';
 
 /** 경로마다 정한 답. 없는 경로는 404 처럼 던진다 */
 function table(replies: Readonly<Record<string, unknown>>): { readonly get: Get; readonly asked: string[] } {
@@ -168,5 +168,18 @@ describe('영상', () => {
     expect(v.todo.map((i) => i.label)).toEqual(['판 승인']);
     expect(v.live).toHaveLength(1);
     expect(asked).toContain('/api/projects/2/lecture');
+  });
+
+  test('채팅: 고친 것은 그 보기로, 폰에 없는 화면이면 프로젝트로 간다', () => {
+    expect(changeHref(3, 'scenes')).toBe('#/video/3/scenes');
+    expect(changeHref(3, 'lecture')).toBe('#/video/3/lecture');
+    expect(changeHref(3, 'finish')).toBe('#/video/3');
+    expect([viewOf('chat'), stageOfView('lecture'), stageOfView('script')]).toEqual([null, null, 'SCRIPT']);
+  });
+
+  test('홈: 도는 채팅을 누르면 채팅으로 간다', async () => {
+    const job = { id: 9, projectId: 3, kind: 'CHAT', title: '채팅: 몇 편이야?', status: 'RUNNING', createdAt: 1, finishedAt: null };
+    const v = await loadVideoHome(table({ '/api/projects': [], '/api/jobs?limit=30': [job] }).get);
+    expect(v.live.map((i) => i.href)).toEqual(['#/video/3/chat']);
   });
 });

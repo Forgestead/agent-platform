@@ -7,7 +7,7 @@ import type { WaitingItem, WaitingSource } from './watcher.ts';
  * 작업 목록을 그대로 돌려준다. 사람의 확인을 기다리게 되는 작업(research 실험 계획, video 단계 판)은 따로 표시한다.
  *
  * - 중단(`ABORTED`)은 사람이 한 일이라 알리지 않는다. 줄에 있거나 도는 작업도 아직 알리지 않는다.
- * - research 의 대화(`CHAT`, `CHAT_RUN`)와 연구실 Manager 는 화면에서 주고받는 일이라 알리지 않는다. 연구실의 역할 작업
+ * - research 의 대화(`CHAT`, `CHAT_RUN`), video 의 채팅(고친 것이 없을 때), 연구실 Manager 는 화면에서 주고받는 일이라 알리지 않는다. 연구실의 역할 작업
  *   (`H_*`)은 차례가 많아 하나하나 알리지 않고, 연구실 작업의 끝과 승인 요청만 알린다({@link labItems}).
  */
 
@@ -16,6 +16,8 @@ export interface JobShape {
   readonly id?: unknown;
   readonly kind?: unknown;
   readonly status?: unknown;
+  /** video 채팅이면 `changes` 에 고친 것이 있다 */
+  readonly result?: unknown;
 }
 
 /** 실험 계획이 나와 승인을 기다린다(research) */
@@ -73,13 +75,22 @@ export function labItems(tasks: readonly LabRow[], approvals: readonly LabRow[])
   return out;
 }
 
+function hasChanges(result: unknown): boolean {
+  const changes = (result as { readonly changes?: unknown } | null | undefined)?.changes;
+  return Array.isArray(changes) && changes.length > 0;
+}
+
 export function videoItems(jobs: readonly JobShape[]): WaitingItem[] {
   const out: WaitingItem[] = [];
   for (const j of jobs) {
     if (typeof j.id !== 'number' || typeof j.kind !== 'string' || typeof j.status !== 'string' || !FINISHED.has(j.status)) {
       continue;
     }
-    const state = VIDEO_STAGE_KINDS.has(j.kind) && j.status === 'DONE' ? REVIEW_READY : j.status;
+    // 채팅의 답은 알리지 않고, 채팅이 고친 판이 승인을 기다릴 때만 알린다
+    if (j.kind === 'CHAT' && !(j.status === 'DONE' && hasChanges(j.result))) {
+      continue;
+    }
+    const state = (j.kind === 'CHAT' || VIDEO_STAGE_KINDS.has(j.kind)) && j.status === 'DONE' ? REVIEW_READY : j.status;
     out.push({ platform: 'video', id: j.id, state });
   }
   return out;

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { usePoll } from '../../lib/poll.ts';
 import { STAGES, VERSION_STATUS, type StageName, type StageView, type VideoProject } from '../../lib/video.ts';
 import { useHub } from '../../ui/hub-context.tsx';
@@ -10,8 +10,9 @@ function latestStage(p: VideoProject): StageName {
   return [...STAGES].reverse().find((s) => p.stages[s.name] !== null)?.name ?? 'PLAN';
 }
 
-export function Stages({ project }: { readonly project: VideoProject }) {
-  const [stage, setStage] = useState<StageName>(() => latestStage(project));
+export function Stages({ project, first, onStage }: { readonly project: VideoProject; readonly first: StageName | null; readonly onStage: (s: StageName) => void }) {
+  const [stage, setStage] = useState<StageName>(() => first ?? latestStage(project));
+  useEffect(() => onStage(stage), [stage, onStage]);
   return (
     <>
       <div className="segments" role="radiogroup" aria-label="단계">
