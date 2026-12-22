@@ -44,15 +44,18 @@
 
 ## 상태
 
-0.11.0 입니다. 강의 영상 자동 제작(설계 `docs/specs/2026-12-21-lecture-video.md`)의 서버 쪽 두 단계가 들어왔습니다.
+0.12.0 입니다. 강의 영상 자동 제작(설계 `docs/specs/2026-12-21-lecture-video.md`)의 서버 쪽 세 단계가 들어왔습니다.
 
 - 렌더러: `cd server && bun run render:sample` 이 시료 화면 설계로 1080p mp4, 자막, 썸네일 바탕을 만듭니다(Chrome 이나
-  Chromium, ffmpeg 필요, 음성은 아직 정적).
+  Chromium, ffmpeg 필요, 시료 음성은 정적).
 - 강의 작업(API 만, 화면은 다음 판): 분류가 강의인 프로젝트에 정리 노트(md)를 올리고 `POST /api/projects/:id/lecture/topics`
   로 주제 나누기 -> 편마다 대본과 화면 설계 -> 영상 만들기가 자동으로 이어집니다. 승인 단계는
   `PUT /api/projects/:id/lecture/settings` 로 켭니다.
 
-음성, 업로드는 아직 없습니다. 계획은 조직 프로젝트 「영상」
+- 음성: `.env` 에 `VIDEO_AGENT_GOOGLE_TTS_KEY`(Google Cloud Text-to-Speech API 키)를 넣으면 영상 만들기가 Chirp 3 HD
+  한국어 목소리로 읽습니다. 없으면 정적입니다. 목소리와 속도는 `VIDEO_AGENT_TTS_VOICE`, `VIDEO_AGENT_TTS_RATE`.
+
+유튜브 업로드는 아직 없습니다. 계획은 조직 프로젝트 「영상」
 보드에 있습니다.
 
 ## 준비

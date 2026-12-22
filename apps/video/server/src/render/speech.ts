@@ -1,4 +1,6 @@
 import { CHARS_PER_SECOND, countChars } from '../api/reading.ts';
+import type { TtsConfig } from '../config/config.ts';
+import { googleSpeech } from './google-tts.ts';
 import { type Pcm, SAMPLE_RATE, silence } from './wav.ts';
 
 /**
@@ -19,4 +21,11 @@ export function silentSpeech(charsPerSec: number = CHARS_PER_SECOND): SpeechEngi
       return Promise.resolve(silence(Math.max(0.8, countChars(text) / charsPerSec), SAMPLE_RATE));
     },
   };
+}
+
+/** 설정으로 고른 음성 엔진: Google 키가 있으면 Google TTS, 없으면 소리 없는 엔진. */
+export function speechFor(tts: TtsConfig, charsPerSec: number): SpeechEngine {
+  return tts.googleKey === null
+    ? silentSpeech(charsPerSec)
+    : googleSpeech({ apiKey: tts.googleKey, voice: tts.voice, speakingRate: tts.rate });
 }

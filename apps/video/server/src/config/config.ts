@@ -4,9 +4,11 @@ import { join, resolve } from 'node:path';
 import { type EnvMap, envValue, isBlank } from '@forgestead/agent-core/config/env.ts';
 import { type AccessConfig, accessConfig } from '@forgestead/agent-core/http/access-control.ts';
 import { log } from '@forgestead/agent-core/log.ts';
+import { registerSecretKeys } from '@forgestead/agent-core/platform/child-env.ts';
 import type { PeerOptions } from '@forgestead/agent-core/platform/peers.ts';
 
 import pkg from '../../package.json' with { type: 'json' };
+import { DEFAULT_GOOGLE_VOICE } from '../render/google-tts.ts';
 import { PEER_ENV_KEYS, peersConfig } from './peers.ts';
 
 /** 화면·API 포트(설계 2장). 연구는 8780, dev 는 8777 을 쓴다. */
@@ -26,6 +28,9 @@ export const ENV_KEYS = {
   claudeExecutable: 'CLAUDE_EXE_COMMAND',
   browser: 'VIDEO_AGENT_BROWSER',
   ffmpeg: 'VIDEO_AGENT_FFMPEG',
+  googleTtsKey: 'VIDEO_AGENT_GOOGLE_TTS_KEY',
+  ttsVoice: 'VIDEO_AGENT_TTS_VOICE',
+  ttsRate: 'VIDEO_AGENT_TTS_RATE',
   origins: 'ACCESS_ALLOWED_ORIGINS',
   hosts: 'ACCESS_ALLOWED_HOSTS',
   ...PEER_ENV_KEYS,
@@ -63,6 +68,8 @@ export interface AppConfig {
   readonly browser: string | null;
   /** 강의 영상 렌더링의 ffmpeg. null 이면 PATH 에서 찾는다. */
   readonly ffmpeg: string | null;
+  /** 강의 영상 음성. 키가 없으면 소리 없는 영상(읽는 시간만큼의 정적)을 만든다. */
+  readonly tts: TtsConfig;
   readonly access: AccessConfig;
   /** 떠 있는 플랫폼 찾기(알림 폴더, 켬/끔). 위 막대 「플랫폼 전환」 메뉴가 쓴다. */
   readonly peers: PeerOptions;
@@ -93,6 +100,7 @@ export function loadConfig(osEnv: EnvMap, fileEnv: ReadonlyMap<string, string>, 
     claudeExecutable: get(ENV_KEYS.claudeExecutable),
     browser: get(ENV_KEYS.browser),
     ffmpeg: get(ENV_KEYS.ffmpeg),
+    tts: ttsConfig(get),
     access: accessConfig(get(ENV_KEYS.origins) ?? undefined, get(ENV_KEYS.hosts) ?? undefined),
     peers: peersConfig(get),
     staticDir: findStaticDir(),
@@ -116,6 +124,29 @@ export function retiredKeyWarnings(uses: readonly RetiredKeyUse[]): string[] {
       ? `옛 설정 키 ${u.old} 는 0.4.0 부터 읽지 않습니다. ${u.now} 에 값이 있으니 옛 줄을 지우세요(OS 환경변수면 그 변수).`
       : `옛 설정 키 ${u.old} 는 0.4.0 부터 읽지 않습니다. ${u.now} 로 바꾸세요(지금은 기본값으로 돕니다).`,
   );
+}
+
+/** 음성 설정. 키는 비밀이라 자식 프로세스 환경에서 뺀다(core `registerSecretKeys`). */
+export interface TtsConfig {
+  readonly googleKey: string | null;
+  readonly voice: string;
+  readonly rate: number;
+}
+
+registerSecretKeys(ENV_KEYS.googleTtsKey);
+
+function ttsConfig(get: (key: string) => string | null): TtsConfig {
+  const raw = get(ENV_KEYS.ttsRate);
+  let rate = 1;
+  if (raw !== null) {
+    const n = Number(raw);
+    if (Number.isFinite(n) && n >= 0.25 && n <= 4) {
+      rate = n;
+    } else {
+      log.warn(`${ENV_KEYS.ttsRate} 값(${raw})이 0.25~4 가 아니어서 1 을 씁니다.`);
+    }
+  }
+  return { googleKey: get(ENV_KEYS.googleTtsKey), voice: get(ENV_KEYS.ttsVoice) ?? DEFAULT_GOOGLE_VOICE, rate };
 }
 
 function portOf(raw: string | null, key: string): number {
