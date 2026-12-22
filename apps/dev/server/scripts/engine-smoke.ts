@@ -13,7 +13,8 @@ import { query as sdkQuery } from '@anthropic-ai/claude-agent-sdk';
 import { cleanEnv } from '@forgestead/agent-core/platform/child-env.ts';
 import { listProcesses } from '@forgestead/agent-core/platform/process-tree.ts';
 
-import { ClaudeSdkAgent, type QueryFn } from '../src/agent/claude/sdk-agent.ts';
+import type { QueryFn } from '../src/agent/claude/review-support.ts';
+import { ClaudeSdkAgent } from '../src/agent/claude/sdk-agent.ts';
 import { disallowedTools } from '../src/agent/claude/tools.ts';
 import { type Access, AgentError, type ReviewRun, type RunRequest, type RunResult, type Stage } from '../src/agent/coding-agent.ts';
 import { loadConfig } from '../src/config/config.ts';

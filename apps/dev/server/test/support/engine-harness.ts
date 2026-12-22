@@ -3,7 +3,8 @@ import { PassThrough } from 'node:stream';
 
 import type { Options, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 
-import { type ClaudeAgentDeps, ClaudeSdkAgent } from '../../src/agent/claude/sdk-agent.ts';
+import { ClaudeSdkAgent } from '../../src/agent/claude/sdk-agent.ts';
+import type { ClaudeAgentDeps } from '../../src/agent/claude/sdk-context.ts';
 import type { RunRequest } from '../../src/agent/coding-agent.ts';
 import type { AgentConfig } from '../../src/config/config.ts';
 import { type AppDatabase, openMemoryDatabase } from '../../src/db/open.ts';

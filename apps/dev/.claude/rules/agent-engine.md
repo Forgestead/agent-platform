@@ -20,18 +20,24 @@ paths:
 구현체는 `agent/claude/` 에만 있다.
 도메인 코어에서 `agent/claude/*` 를 직접 가져오지 말 것.
 
-| 파일                | 맡은 일                                       |
-|---------------------|-----------------------------------------------|
-| `sdk-agent.ts`      | `ClaudeSdkAgent`, provider `claude-agent-sdk` |
-| `tools.ts`          | 도구 허용/금지, 권한 방식                     |
-| `live-input.ts`     | 도는 실행에 말 넣기                           |
-| `review.ts`         | PR 리뷰: 차례 잇기                            |
-| `review-detect.ts`  | PR 리뷰: 온전히 돌았는지 가리기               |
-| `review-parse.ts`   | PR 리뷰: 원문 풀기                            |
-| `review-prompts.ts` | PR 리뷰: 프롬프트                             |
+| 파일                 | 맡은 일                                       |
+|----------------------|-----------------------------------------------|
+| `sdk-agent.ts`       | `ClaudeSdkAgent`, provider `claude-agent-sdk` |
+| `sdk-context.ts`     | 엔진 부품이 함께 쓰는 의존과 메모리 상태      |
+| `sdk-run.ts`         | 한 번의 실행, 모델 대체, 범위 지킴            |
+| `tools.ts`           | 도구 허용/금지, 권한 방식                     |
+| `path-rules.ts`      | 폴더 경로를 파일 도구 권한 규칙으로 바꾸기    |
+| `scope-guard.ts`     | 파일 도구 호출이 폴더 안인지 판정             |
+| `live-input.ts`      | 도는 실행에 말 넣기                           |
+| `review.ts`          | PR 리뷰: 차례 잇기                            |
+| `review-support.ts`  | PR 리뷰: `/code-review` 확인, 세션 격리       |
+| `review-detect.ts`   | PR 리뷰: 온전히 돌았는지 가리기               |
+| `review-messages.ts` | PR 리뷰: SDK 메시지 읽기                      |
+| `review-parse.ts`    | PR 리뷰: 원문 풀기                            |
+| `review-prompts.ts`  | PR 리뷰: 프롬프트                             |
 
 한 번 실행하는 부분(SDK 호출, 상한, 중단, 프로세스 정리, 두 문의 훅)은 core 실행기의 `runClaudeOnce`(core 0.3.0)다.
-`sdk-agent.ts` 의 `#runOnce` 는 단계 정책으로 요청을 만들고, 결과로 사용량을 적고 한도를 가린다.
+`sdk-run.ts` 의 `#runOnce` 는 단계 정책으로 요청을 만들고, 결과로 사용량을 적고 한도를 가린다.
 모델 대체(`#withFallback`), PR 리뷰의 차례(`review.ts`), `kill(sessionId)` 레지스트리, `/code-review` 확인은 dev 에 남는다.
 
 - 금지 목록은 `tools.ts` 한 곳이다. 실행기에 `defaultDisallowed: false` 로 넘겨 core 기본 금지를 더하지 않는다.
@@ -152,7 +158,7 @@ Claude Code 경로는 박아 두지 않는다.
       2.1.347 에서 두 꼴이 각각 Read 와 `cat` 을 막았다(readscope, 알림 폴더 `run [1] (shared)`). 판이 바뀌어도 막히게 둘 다 둔다.
     - 만들 수 없는 꼴(네트워크 경로)이면 기동 때 경고한다. `~/.forgestead/**` 금지는 남는다. PR #46 리뷰에서 고쳤다.
     - 홈, 작업 디렉터리, 플랫폼 관리 저장소, 작업 공간 폴더가 이 폴더 안이면 세션이 자기 작업 폴더를 못 읽는다.
-      기동 때 경고하고, 설치 점검의 「세션 읽기 범위」 항목이 알린다. 코드: `ops/doctor.ts` 의 `readScopeOverlaps`.
+      기동 때 경고하고, 설치 점검의 「세션 읽기 범위」 항목이 알린다. 코드: `ops/doctor-checks.ts` 의 `readScopeOverlaps`.
   - 허용한 읽기 전용 git 으로 밖의 파일을 읽거나 쓰는 꼴. 코드: `GIT_FILE_ESCAPES`.
     - `git diff --no-index`. 3.6.0 에는 PR 리뷰에만 걸었다.
     - `git diff <파일> /dev/null`. 한쪽이 작업트리 밖이면 git 이 스스로 no-index 로 돌아 `.env` 내용이 나온다.
@@ -186,7 +192,7 @@ PR 리뷰(REVIEW)는 여기에 아래를 더 금지한다.
 
 ### 묶는 곳
 
-`tools.ts` 의 `scopeFileTools` 한 곳이 묶는다. 엔진이 PR 리뷰 밖의 모든 실행에 부른다.
+`path-rules.ts` 의 `scopeFileTools` 한 곳이 묶는다. 엔진이 PR 리뷰 밖의 모든 실행에 부른다.
 
 - 이름만 적은 파일 도구를 `Tool(./**)` 로 바꾼다.
   - 읽기: `READ_FILE_TOOLS` 는 Read, Grep, Glob, LS 다.
@@ -207,7 +213,7 @@ PR #46 검수에서 더했다. 경로 규칙만으로는 설정이 다시 연다
 
 - 허용 목록을 쓰는 세션(분석, 수정, 검증 리뷰어, 질의, 플랫폼 관리)은 사용자와 대상 저장소의 Claude Code 설정을 싣는다.
   - 그 설정의 이름만 적은 `Read` 허용이나 `additionalDirectories` 가 `scopeFileTools` 의 경로 규칙과 합쳐진다.
-- 그래서 그 세션들에 PreToolUse 훅을 건다. 코드: `sdk-agent.ts` 의 `#scopeGuard`(core 실행기의 `guard`), `tools.ts` 의 `scopeGuardDecision`.
+- 그래서 그 세션들에 PreToolUse 훅을 건다. 코드: `sdk-run.ts` 의 `#scopeGuard`(core 실행기의 `guard`), `scope-guard.ts` 의 `scopeGuardDecision`.
   - 파일 도구 호출이 작업 폴더와 연 자리 밖이면 `deny` 를 돌려준다. 훅의 거부는 설정의 허용보다 앞선다.
   - 설정(`*_TOOLS`)에 일부러 적은 경로 규칙의 고정된 앞부분은 연다. 코드: `explicitRuleRoots`.
   - 같은 세션의 넘친 출력 파일은 연다. 훅 입력의 `session_id`(포크)도 주인으로 본다.
@@ -518,7 +524,7 @@ gh 토큰은 앱 비밀이 아니다.
 - 그래서 아래는 토큰을 그대로 쓴다.
   - 작업 공간 세션, 플랫폼 관리 세션. 이 둘에는 차단을 걸지 않는다.
   - 플랫폼 관리의 「푸시」
-- 차단을 걸지 고르는 곳은 `sdk-agent.ts` 의 `blockCredentials:` 인자다.
+- 차단을 걸지 고르는 곳은 `sdk-run.ts` 의 `blockCredentials:` 인자다.
 - 봇의 git 은 영향이 없다.
   - 코드: `GitRunner`
 - 그래서 `GH_TOKEN`/ssh-agent 가 있어야 하는 빌드는 검증 단계에서 실패한다.
@@ -608,7 +614,7 @@ ReviewPass{engine, ran, why, raw, findings, capped, denials, toolErrors}
   `File is in a directory that is denied by your permission settings.`
 - 포크 안의 규칙 거부가 바깥 result 에 오는지는 재지 않았다.
   그래서 글로도 알아본다.
-  - 코드: `review-detect.ts` 의 `DENIED_TEXT`, 닫힌 쪽
+  - 코드: `review-messages.ts` 의 `DENIED_TEXT`, 닫힌 쪽
 
 ### 부르는 길
 
@@ -629,7 +635,7 @@ ReviewPass{engine, ran, why, raw, findings, capped, denials, toolErrors}
 
 ### 격리
 
-격리는 `sdk-agent.ts` 의 `#reviewIsolation` 이 건다.
+격리는 `review-support.ts` 의 `reviewIsolation` 이 건다.
 REVIEW 단계의 모든 세션에 건다.
 
 - `settingSources: []`

@@ -1,7 +1,7 @@
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import type { ClaudeAgentDeps } from '../src/agent/claude/sdk-agent.ts';
+import type { ClaudeAgentDeps } from '../src/agent/claude/sdk-context.ts';
 import { type McpConfig, mcpConfig } from '../src/config/mcp.ts';
 import { type AppDatabase, openMemoryDatabase } from '../src/db/open.ts';
 import type { McpServerInput, McpServerValues } from '../src/mcp/mcp-server.ts';

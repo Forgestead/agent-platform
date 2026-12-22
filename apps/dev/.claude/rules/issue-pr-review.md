@@ -233,7 +233,7 @@ GitHub 이 늦게 병합을 끝냈다면 병합된 브랜치에 커밋을 올리
 `denials` 는 그 회차의 권한 거부 수다(3.7.0).
 
 - 어댑터는 `ReportFindings` 거부를 세지 않는다.
-  - 코드: `review-detect.ts` 의 `UNCOUNTED_DENIALS`
+  - 코드: `review-messages.ts` 의 `UNCOUNTED_DENIALS`
   - 허용 목록 밖이라 늘 거부되고, 글로 답하므로 판정과 무관하다.
 - 관문의 「리뷰 통과」는 0 을 요구한다.
 - **3.7.1 부터 거부만 센다.**

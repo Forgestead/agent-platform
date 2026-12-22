@@ -8,12 +8,10 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { githubConfig } from '../src/config/github.ts';
 import { type AppDatabase, openMemoryDatabase } from '../src/db/open.ts';
 import { botSetting } from '../src/db/schema.ts';
+import { Doctor, DOCTOR_TTL_MS, type DoctorDeps, summarize } from '../src/ops/doctor.ts';
 import {
   blockedReadRoots,
   databaseCheck,
-  Doctor,
-  DOCTOR_TTL_MS,
-  type DoctorDeps,
   firstLine,
   gitBashCheck,
   legacyEnvCheck,
@@ -21,10 +19,9 @@ import {
   readScopeCheck,
   readScopeOverlaps,
   reviewCheck,
-  summarize,
   toolCheck,
   workDirCheck,
-} from '../src/ops/doctor.ts';
+} from '../src/ops/doctor-checks.ts';
 import type { GitHubProbe } from '../src/ops/github-check.ts';
 
 const health = (provider: string, status: PortHealth['status'], summary: string, details: Record<string, unknown> = {}): PortHealth => ({

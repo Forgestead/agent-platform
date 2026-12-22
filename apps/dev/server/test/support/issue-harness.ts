@@ -869,7 +869,7 @@ export interface Harness {
   messages: SessionMessageStore;
   /** PR 리뷰의 맞춤 규칙(서비스가 리뷰마다 읽는다). null 이면 규칙 없음. */
   rules: { text: string | null };
-  /** 메신저로 나간 글. */
+  /** 알림으로 나간 글. */
   sent: Sent[];
   alerts: string[];
   usage: { limited: boolean; untilText: string | null };

@@ -261,7 +261,7 @@ macOS 에서는 `bun:sqlite` 가 OS 의 SQLite 를 쓴다. macOS 13 은 3.39 다
 - `DB_*` 등을 `.env` 에서만 보는 이유가 있다.
   `DB_URL` 같은 이름은 다른 프로젝트가 셸에 흔히 내보내 둔다.
 - 설치 점검의 옛 설정 키 항목도 같은 목록을 보여 준다.
-  - 코드: `ops/doctor.ts` 의 `legacyEnvCheck`
+  - 코드: `ops/doctor-checks.ts` 의 `legacyEnvCheck`
 
 ## 코드 작업 규칙
 

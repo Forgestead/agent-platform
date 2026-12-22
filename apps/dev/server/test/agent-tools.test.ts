@@ -6,30 +6,27 @@ import { SECRET_READS as CORE_SECRET_READS } from '@forgestead/agent-core/claude
 import { describeTool, firstLines, parseResult, resultText } from '@forgestead/agent-core/claude/stream.ts';
 import { describe, expect, test } from 'bun:test';
 
+import { denyDirRules, dirRules, EDIT_TOOLS, READ_FILE_TOOLS, scopeFileTools, WRITE_FILE_TOOLS } from '../src/agent/claude/path-rules.ts';
+import {
+  explicitRuleRoots,
+  fileCallInScope,
+  fileToolPaths,
+  insideDirs,
+  ownToolResult,
+  scopeGuardDecision,
+} from '../src/agent/claude/scope-guard.ts';
 import {
   allowList,
   askFreeFileTools,
   askFreeNames,
-  denyDirRules,
-  dirRules,
   disallowedTools,
-  EDIT_TOOLS,
-  explicitRuleRoots,
-  fileCallInScope,
-  fileToolPaths,
   FORGESTEAD_HOME_READ,
   forgesteadReads,
   HOME_SECRET_READS,
-  insideDirs,
-  ownToolResult,
   permissionMode,
-  READ_FILE_TOOLS,
   REVIEW_TOOLS,
-  scopeFileTools,
-  scopeGuardDecision,
   skillStageKey,
   stageNote,
-  WRITE_FILE_TOOLS,
 } from '../src/agent/claude/tools.ts';
 import type { Stage } from '../src/agent/coding-agent.ts';
 

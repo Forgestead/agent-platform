@@ -4,8 +4,10 @@ import { join } from 'node:path';
 import type { Options } from '@anthropic-ai/claude-agent-sdk';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { expectedClaudeCodeVersion, isModelUnavailable, type McpSelection, SDK_VERSION } from '../src/agent/claude/sdk-agent.ts';
-import { dirRules } from '../src/agent/claude/tools.ts';
+import { dirRules } from '../src/agent/claude/path-rules.ts';
+import { isModelUnavailable } from '../src/agent/claude/sdk-agent.ts';
+import type { McpSelection } from '../src/agent/claude/sdk-context.ts';
+import { expectedClaudeCodeVersion, SDK_VERSION } from '../src/agent/claude/sdk-run.ts';
 import { AgentError, AgentTimeoutError, UsageLimitError } from '../src/agent/coding-agent.ts';
 import type { AgentConfig } from '../src/config/config.ts';
 import {
