@@ -148,7 +148,10 @@ export function SessionScreen({ id }: { readonly id: number }) {
       </main>
       {s?.active === true &&
         (chat.data !== null ? (
-          <Composer placeholder="에이전트에게 말하기" blocked={chat.data.delivery === null ? (chat.data.hint ?? '지금은 말을 받지 않습니다.') : null} send={say} />
+          <Composer placeholder="에이전트에게 말하기" blocked={chat.data.delivery === null ? chat.data.hint : null} send={say}>
+            {/* 지금 보내면 어떻게 전해지는지(서버가 준 글) */}
+            {chat.data.delivery !== null && <p className="blocked">{chat.data.hint}</p>}
+          </Composer>
         ) : (
           <Composer
             placeholder={confirm === null ? '확인 대기 때 답할 수 있습니다' : '고칠 점을 적어 보내기'}
