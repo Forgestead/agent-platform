@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import type { EpisodeView, LectureSettings } from '../src/api/lecture.ts';
 import { lectureToolName } from '../src/tools/lecture-tools.ts';
-import { harness, type Harness } from './support/harness.ts';
+import { type Harness, harness } from './support/harness.ts';
 import { client } from './support/http.ts';
 
 let h: Harness;
