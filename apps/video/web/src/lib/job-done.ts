@@ -20,6 +20,8 @@ export interface JobDone {
   readonly text: string;
   /** 토스트 종류: 새 판과 분석 끝은 ok, 실패는 err, 질문만 남긴 것은 ''. */
   readonly kind: 'ok' | 'err' | '';
+  /** 채팅의 답이면 true: 화면이 아니라 채팅 패널에서 본다. */
+  readonly chat?: true;
 }
 
 /** 끝난 작업의 알림. 알릴 것이 아니면 null(아직 도는 작업, 사람이 중단한 작업). */
@@ -27,9 +29,10 @@ export function jobDone(job: JobView): JobDone | null {
   if (job.status !== 'DONE' && job.status !== 'FAILED') {
     return null;
   }
-  // 채팅의 답은 채팅에서 본다
   if (job.kind === 'CHAT') {
-    return null;
+    const failed = job.status === 'FAILED';
+    const text = failed ? '채팅이 답하지 못했습니다.' : '채팅에 답이 왔습니다.';
+    return { jobId: job.id, projectId: job.projectId, screen: 'materials', kind: failed ? 'err' : 'ok', text, chat: true };
   }
   const base = { jobId: job.id, projectId: job.projectId, screen: job.stage === null ? ('materials' as const) : STAGE_SCREEN[job.stage] };
   if (job.status === 'FAILED') {

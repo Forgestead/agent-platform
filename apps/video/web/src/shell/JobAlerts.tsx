@@ -1,12 +1,28 @@
 import { projectIdOf, type ScreenRoute } from '@api/screens.ts';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 
+import { chatPanel } from '../chat/chat-store.ts';
 import { api } from '../lib/api.ts';
 import { useServerEvents } from '../lib/events.ts';
 import { isOnScreen, type JobDone, JobWatch } from '../lib/job-done.ts';
 import { go } from '../lib/router.ts';
 import { useLoad } from '../lib/use-load.ts';
 import { toast } from '../ui/toast.tsx';
+
+/** 그 알림의 결과를 지금 보고 있는가: 채팅 답이면 그 프로젝트의 채팅 패널이 열려 있는가. */
+function isSeen(route: ScreenRoute, done: JobDone): boolean {
+  return done.chat === true ? chatPanel.isOpen() && projectIdOf(route) === done.projectId : isOnScreen(route, done);
+}
+
+/** 알림의 「보기」. 채팅 답은 같은 프로젝트면 화면을 옮기지 않고 채팅만 연다. */
+function openResult(route: ScreenRoute, done: JobDone): void {
+  if (done.chat !== true || projectIdOf(route) !== done.projectId) {
+    go({ screen: done.screen, projectId: done.projectId });
+  }
+  if (done.chat === true) {
+    chatPanel.open();
+  }
+}
 
 /** 탭이 가려진 동안 쥐고 있는 알림 수(탭 제목의 `(N)`). */
 const listeners = new Set<() => void>();
@@ -48,14 +64,14 @@ export function JobAlerts({ route }: { readonly route: ScreenRoute }) {
 
   const show = (done: JobDone) => {
     const here = routeRef.current;
-    const onScreen = isOnScreen(here, done);
+    const onScreen = isSeen(here, done);
     // 다른 프로젝트의 작업이면 어느 프로젝트인지 앞에 적는다
     const other = projectIdOf(here) !== done.projectId;
     const name = namesRef.current?.find((p) => p.id === done.projectId)?.name ?? `프로젝트 ${done.projectId}`;
     toast(
       other ? `${name}: ${done.text}` : done.text,
       done.kind,
-      onScreen ? null : { label: '보기', run: () => go({ screen: done.screen, projectId: done.projectId }) },
+      onScreen ? null : { label: '보기', run: () => openResult(routeRef.current, done) },
     );
   };
   const notify = (done: JobDone | null) => {
@@ -64,7 +80,7 @@ export function JobAlerts({ route }: { readonly route: ScreenRoute }) {
     }
     if (document.visibilityState !== 'visible') {
       setHeld([...held, done]);
-    } else if (!isOnScreen(routeRef.current, done)) {
+    } else if (!isSeen(routeRef.current, done)) {
       show(done);
     }
   };

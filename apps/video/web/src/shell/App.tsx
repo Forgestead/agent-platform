@@ -2,6 +2,8 @@ import { PROJECT_SCREENS, projectIdOf, screenPath } from '@api/screens.ts';
 import type { ProjectDetail } from '@api/types.ts';
 import { useEffect } from 'react';
 
+import { chatPanel, useChatOpen } from '../chat/chat-store.ts';
+import { ChatDock } from '../chat/ChatPanel.tsx';
 import { api } from '../lib/api.ts';
 import { go, onLink, useRoute } from '../lib/router.ts';
 import { toggleTheme } from '../lib/theme.ts';
@@ -34,19 +36,22 @@ export function App() {
     projectId === null ? () => false : aboutProject(projectId),
   );
 
-  // 단축키(research 와 같다): Alt+1~7 화면, Alt+J 작업과 활동 서랍, Alt+T 테마. macOS 는 Option.
+  // 단축키(research 와 같다): Alt+1~7 화면, Alt+J 작업과 활동 서랍, Alt+C 채팅, Alt+T 테마. macOS 는 Option.
   // 판별은 세 제품 공통 규칙(`altShortcutKey`)으로 하고, 단축키를 실제로 실행할 때만 기본 동작을 막는다
   // (입력 칸 안에서 Option+글쇠가 글자를 치면 단축키가 아니다).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const key = altShortcutKey(e);
-      // 창(설정, 확인)이 열려 있으면 뒤 화면을 바꾸는 단축키(Alt+1~7, Alt+J)는 넘긴다. 테마는 창 안에서도 바꾼다
+      // 창(설정, 확인)이 열려 있으면 뒤 화면을 바꾸는 단축키(Alt+1~7, Alt+J, Alt+C)는 넘긴다. 테마는 창 안에서도 바꾼다
       if (key !== null && key !== 't' && document.querySelector('dialog[open]') !== null) {
         return;
       }
       if (key === 'j') {
         e.preventDefault();
         drawer.toggle();
+      } else if (key === 'c' && projectId !== null) {
+        e.preventDefault();
+        chatPanel.toggle();
       } else if (key === 't') {
         e.preventDefault();
         toggleTheme();
@@ -62,6 +67,8 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [projectId]);
 
+  const chatOpen = useChatOpen() && projectId !== null;
+
   // 탭 제목: 프로젝트 이름. 탭이 가려진 동안 끝난 작업이 있으면 앞에 그 수를 단다(`(2) 이름 - Video Agent`)
   const heldAlerts = useHeldAlerts();
   useEffect(() => {
@@ -72,7 +79,7 @@ export function App() {
 
   // 그리기 오류는 상단바, 화면, 서랍을 따로 막는다. 화면 울타리는 주소가 바뀌면 다시 그린다
   return (
-    <div className="app">
+    <div className={`app${projectId === null ? '' : chatOpen ? ' chat-on' : ' chat-off'}`}>
       <Guard name="상단바">
         <TopBar route={route} project={project.data?.project ?? null} />
         <PauseBanner />
@@ -106,6 +113,11 @@ export function App() {
           ) : null}
         </Guard>
       </main>
+      {'projectId' in route && project.data !== null && (
+        <Guard name="채팅">
+          <ChatDock projectId={route.projectId} screen={route.screen} />
+        </Guard>
+      )}
       <Guard name="작업과 활동 서랍">
         <JobDrawer projectId={projectId} />
       </Guard>
