@@ -6,10 +6,13 @@
  * - `DB_*`·`SPRING_DATASOURCE_*`: DB 가 홈 폴더의 파일(SQLite)이 되면서 없어졌다(3.0.0).
  *   **`.env` 에서만** 찾는다 — `DB_URL` 같은 이름은 다른 프로젝트·도구가 셸에 흔히 내보내 두므로,
  *   OS 환경변수까지 보면 이 앱과 무관한 값 때문에 기동마다 경고가 뜬다.
+ * - 메신저(`PLATFORM_MESSENGER`·`TELEGRAM_*`): 기능을 뺐다(3.11.0). `.env` 에서만, **값이 있을 때만** 찾는다 —
+ *   예전 `.env` 틀이 빈 `TELEGRAM_*` 줄을 넣어 두었다.
  */
 export interface LegacyKeys {
   readonly gitlab: readonly string[];
   readonly db: readonly string[];
+  readonly messenger: readonly string[];
 }
 
 const GITLAB_PREFIX = 'GITLAB_';
@@ -22,16 +25,24 @@ const DB_KEYS = new Set([
   'SPRING_DATASOURCE_USERNAME',
   'SPRING_DATASOURCE_PASSWORD',
 ]);
+const MESSENGER_KEYS = new Set(['PLATFORM_MESSENGER', 'TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID']);
 
-/** `.env` 의 키 이름과 OS 환경변수 이름에서 옛 키를 모아 정렬·중복 제거해 돌려준다. */
-export function findLegacyKeys(fileKeys: Iterable<string>, osKeys: Iterable<string> = []): LegacyKeys {
+/** `.env` 의 키 이름과 OS 환경변수 이름에서 옛 키를 모아 정렬·중복 제거해 돌려준다. `filled` 는 `.env` 의 그 키에 값이 있는가. */
+export function findLegacyKeys(
+  fileKeys: Iterable<string>,
+  osKeys: Iterable<string> = [],
+  filled: (key: string) => boolean = () => true,
+): LegacyKeys {
   const gitlab = new Set<string>();
   const db = new Set<string>();
+  const messenger = new Set<string>();
   for (const name of fileKeys) {
     if (name.startsWith(GITLAB_PREFIX)) {
       gitlab.add(name);
     } else if (DB_KEYS.has(name)) {
       db.add(name);
+    } else if (MESSENGER_KEYS.has(name) && filled(name)) {
+      messenger.add(name);
     }
   }
   for (const name of osKeys) {
@@ -39,7 +50,7 @@ export function findLegacyKeys(fileKeys: Iterable<string>, osKeys: Iterable<stri
       gitlab.add(name);
     }
   }
-  return { gitlab: [...gitlab].sort(), db: [...db].sort() };
+  return { gitlab: [...gitlab].sort(), db: [...db].sort(), messenger: [...messenger].sort() };
 }
 
 /** 고치는 방법(종류마다 한 줄, 키 이름만). 옛 키가 없으면 빈 목록. */
@@ -54,6 +65,11 @@ export function legacyHints(keys: LegacyKeys): string[] {
   if (keys.db.length > 0) {
     out.push(
       `.env 의 옛 키(${keys.db.join(', ')})는 더 읽히지 않습니다. 데이터는 홈 폴더의 dev-agent.db 파일에 있습니다 — 옛 판의 DB 를 아직 옮기지 않았으면 앱을 끄고 dev-agent --import <옛 홈 폴더> 로 옮기고, 옮겼으면 이 줄들을 지우세요.`,
+    );
+  }
+  if (keys.messenger.length > 0) {
+    out.push(
+      `메신저(텔레그램) 연결은 3.11.0 에서 뺐습니다. .env 의 옛 키(${keys.messenger.join(', ')})는 더 읽히지 않으니 지우세요 — 밖에서는 폰 웹앱(agent-mobile)으로 확인합니다.`,
     );
   }
   return out;

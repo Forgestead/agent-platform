@@ -52,7 +52,7 @@ import {
   verifierPrompt,
   verifierSystem,
 } from './prompts.ts';
-import { abbreviate, parseMessengerCommand, plain, section, splitEntry } from './texts.ts';
+import { abbreviate, section, splitEntry } from './texts.ts';
 
 /**
  * 질의(리서치) 워크플로우: 「Batch job 목록 정리해줘」 같은 질문을 받아 대상 프로젝트의 읽기 전용 worktree 에서
@@ -67,19 +67,7 @@ import { abbreviate, parseMessengerCommand, plain, section, splitEntry } from '.
  * 대기열의 질의만 중단이 직접 닫는다(실행은 집자마자 `await` 없이 RUNNING 으로 바꾸므로 그 사이에 끼어들 수 없다).
  */
 
-const PFX = '[질의] ';
 export const MAX_QUESTION = 4000;
-
-/** 메신저의 자기 대화. 메신저를 옮길 때 구현을 끼운다(질의 알림을 껐으면 `enabled` 가 false). */
-export interface ResearchChannel {
-  enabled(): boolean;
-  send(text: string): void | Promise<void>;
-}
-
-export const NO_RESEARCH_CHANNEL: ResearchChannel = {
-  enabled: () => false,
-  send: () => {},
-};
 
 /** 질문 접수 값. */
 export interface SubmitInput {
@@ -90,9 +78,7 @@ export interface SubmitInput {
   readonly effort?: string | null;
   /** 있으면 그 스레드의 후속 질문(프로젝트·모델·노력은 첫 질문의 값). */
   readonly parentId?: number | null;
-  /** 끝나면 메신저로 알릴지. */
-  readonly notify?: boolean;
-  /** 접수 경로(dashboard / messenger / routine). */
+  /** 접수 경로(dashboard / routine). 옛 기록에는 messenger 도 있다. */
   readonly requester?: string | null;
   /** 2차 검증. 없으면 새 질의는 설정 기본값, 후속 질문은 첫 질문의 값. */
   readonly verify?: boolean | null;
@@ -105,8 +91,6 @@ export interface SubmitInput {
 export interface ResearchServiceDeps {
   readonly config: ResearchConfig;
   readonly issue: Pick<IssueConfig, 'enabled' | 'analyzeTools'>;
-  /** 화면 포트(알림 글의 주소에 쓴다). */
-  readonly port: number;
   readonly jobs: ResearchJobStore;
   readonly agent: Pick<CodingAgent, 'run' | 'kill' | 'runInfo'>;
   readonly git: Pick<GitRunner, 'prepareReference' | 'referenceChanges' | 'resetReference'>;
@@ -118,14 +102,12 @@ export interface ResearchServiceDeps {
   readonly usage: { isLimited(): boolean; limitUntilText(): string | null };
   readonly notifications: Pick<Notifications, 'add'>;
   readonly attachments: ResearchAttachments;
-  readonly channel?: ResearchChannel;
   readonly newId?: () => string;
   readonly now?: () => number;
 }
 
 export class ResearchService {
   readonly #d: ResearchServiceDeps;
-  readonly #channel: ResearchChannel;
   readonly #newId: () => string;
   readonly #now: () => number;
 
@@ -138,7 +120,6 @@ export class ResearchService {
 
   constructor(deps: ResearchServiceDeps) {
     this.#d = deps;
-    this.#channel = deps.channel ?? NO_RESEARCH_CHANNEL;
     this.#newId = deps.newId ?? (() => crypto.randomUUID());
     this.#now = deps.now ?? Date.now;
   }
@@ -198,7 +179,6 @@ export class ResearchService {
     const parentId = input.parentId ?? null;
     const base = {
       question: q,
-      notify: input.notify ?? false,
       requester: input.requester ?? null,
       kind: input.kind === null || input.kind === undefined || input.kind.trim() === '' ? 'doc' : input.kind.trim(),
     };
@@ -675,28 +655,6 @@ export class ResearchService {
       error,
       `/research#r=${j.rootId}`,
     );
-    if (j.notify) {
-      this.#notifySelf(j);
-    }
-  }
-
-  /** 메신저로 접수한 질문의 끝을 자기 대화로 알린다. 알림함에는 `#finish` 가 이미 남겼다. */
-  #notifySelf(j: ResearchJob): void {
-    if (!this.#channel.enabled()) {
-      return;
-    }
-    const link = `http://localhost:${this.#d.port}/research#r=${j.rootId}`;
-    let text: string;
-    if (j.state === DONE) {
-      const summary = section(j.resultMd, '요약');
-      text = `${PFX}#${j.id} 완료: ${abbreviate(j.question, 80)}\n${plain(summary.trim() === '' ? abbreviate(j.resultMd, 600) : summary)}\n전체 문서: ${link}`;
-    } else {
-      text = `${PFX}#${j.id} ${j.state === ABORTED ? '중단' : '실패'}: ${abbreviate(j.question, 80)}${j.lastError === null ? '' : `\n${j.lastError}`}\n${link}`;
-    }
-    void Promise.resolve()
-      .then(() => this.#channel.send(text))
-      // 오류 이름만: 메신저 어댑터의 오류 글에는 자격 증명이 든 주소가 있을 수 있다
-      .catch((e: unknown) => log.warn(`질의 알림 전송 실패(무시): ${e instanceof Error ? e.name : typeof e}`));
   }
 
   /**
@@ -883,26 +841,6 @@ export class ResearchService {
       maxTurns: config.maxTurns,
       defaultVerify: config.verify,
     };
-  }
-
-  // ---------------------------------------------------------------- 메신저
-
-  /** 메신저의 `질문 …` 명령: 접수하고 한 줄 안내를 돌려준다. 읽지 못하면 사용법. */
-  async submitFromMessenger(text: string | null | undefined): Promise<string> {
-    const allowed = this.#d.projects.projects();
-    const parsed = parseMessengerCommand(text, allowed);
-    if (parsed === null) {
-      return (
-        '사용법: 질문 <프로젝트[@브랜치][,프로젝트…]>: <질문>  예) 질문 batch: 스케줄 job 목록을 표로 정리해줘 / 질문 batch@develop: …' +
-        (allowed.length === 1 ? "  (대상 프로젝트가 1개면 '프로젝트:' 생략 가능)" : '') +
-        `\n대상 프로젝트: [${allowed.join(', ')}]`
-      );
-    }
-    const j = await this.submit({ question: parsed.question, projects: parsed.projects, notify: true, requester: 'messenger' });
-    return (
-      `#${j.id} 접수 (${projectList(j.projects).join(', ')} · ${j.model}/${j.effort}). ` +
-      `소스를 훑어 문서로 정리한 뒤 알려드립니다(보통 5~20분). 진행: http://localhost:${this.#d.port}/research#r=${j.id}`
-    );
   }
 }
 

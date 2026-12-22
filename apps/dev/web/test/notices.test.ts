@@ -32,14 +32,14 @@ describe('알림함', () => {
         seen: 0,
         cleared: 15,
         items: [
-          { t: 30, m: '저장했습니다', k: 'ok', p: 'messenger' },
+          { t: 30, m: '저장했습니다', k: 'ok', p: 'research' },
           { t: 5, m: '옛 화면', k: '', p: 'nope' },
         ],
       },
       [srv(10), srv(20, { kind: 'maintain', level: 'err', body: '본문', link: '#maintain' })],
     );
     expect(all.map((n) => [n.t, n.m, n.k, n.src, n.link])).toEqual([
-      [30, '저장했습니다', 'ok', '메신저 화면', null],
+      [30, '저장했습니다', 'ok', '리서치 화면', null],
       [20, '서버 20', 'err', '플랫폼 관리', '#maintain'],
       [5, '옛 화면', '', 'nope 화면', null],
     ]);

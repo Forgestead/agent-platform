@@ -8,8 +8,7 @@ import { Branch } from '../../ui/icons.tsx';
 import { toast } from '../../ui/toast.tsx';
 
 /**
- * 연동 카드: 포트 구현체(메신저·코딩 에이전트)의 상태(`health()` — 호출 없음, 20초마다)와 연결 시험(버튼 — 실제 호출).
- * 구현체 전환은 화면에서 하지 않는다(`.env` 의 `PLATFORM_*` + 재시작).
+ * 연동 카드: 포트 구현체(코딩 에이전트)의 상태(`health()` — 호출 없음, 20초마다)와 연결 시험(버튼 — 실제 호출).
  */
 const BADGES: Readonly<Record<string, readonly [string, string]>> = { ok: ['ok', '정상'], warn: ['wait', '주의'], down: ['err', '실패'] };
 /** 부가 정보 중 화면에 보이는 키와 그 이름(넣은 순서대로) */
@@ -162,8 +161,7 @@ export function PortsCard({ reload }: { readonly reload: number }) {
         )}
       </div>
       <div className="hint" style={{ marginTop: 8 }}>
-        메신저와 LLM 은 포트(인터페이스) 뒤의 구현체로 연결됩니다. 구현체 전환은 <code>.env</code> 의 <code>PLATFORM_*</code> 값을 바꾸고
-        재시작합니다. 테스트 버튼은 실제 호출로 연결을 확인합니다.
+        테스트 버튼은 실제 호출로 연결을 확인합니다.
       </div>
     </section>
   );

@@ -13,7 +13,7 @@ import {
 } from '../src/agent/coding-agent.ts';
 import type { WorkspaceOverview } from '../src/api/lists.ts';
 import { READ_TOOLS } from '../src/workspace/service.ts';
-import { ABORTED, ASK, DONE, FAILED, NEW, ORIGIN_MESSENGER, RUNNING } from '../src/workspace/workspace.ts';
+import { ABORTED, ASK, DONE, FAILED, NEW, RUNNING } from '../src/workspace/workspace.ts';
 import { result } from './support/issue-harness.ts';
 import { type WorkspaceHarness, workspaceHarness } from './support/workspace-harness.ts';
 
@@ -183,7 +183,6 @@ describe('등록', () => {
     h = workspaceHarness({ env: { WORKSPACE_ENABLED: 'false' } });
     await expect(h.service.save(null, { path: h.folder('x') })).rejects.toThrow('작업 공간이 꺼져 있습니다(WORKSPACE_ENABLED=false).');
     expect(h.service.overview()).toEqual({ enabled: false, reason: '꺼져 있습니다(WORKSPACE_ENABLED=false).' });
-    expect(h.service.messengerCommand('목록', false)).toBe('작업 공간이 꺼져 있습니다.');
   });
 });
 
@@ -283,7 +282,6 @@ describe('실행', () => {
     ]);
     const n = h.notifications.recent()[0]!;
     expect([n.kind, n.level, n.title, n.link]).toEqual(['workspace', 'ok', 'paper 완료: 고쳐 줘', `/workspace#w=${w.id}&t=${t.id}`]);
-    expect(h.sent).toEqual([]); // 화면에서 시킨 일은 메신저로 알리지 않는다
   });
 
   test('이어지는 요청은 같은 세션을 잇는다(실행되지 않은 앞 차례의 세션은 쓰지 않는다)', async () => {
@@ -297,7 +295,6 @@ describe('실행', () => {
     await h.settle();
     expect([h.agent.requests[1]!.sessionId, h.agent.requests[1]!.resume]).toEqual(['sid-1', true]);
     expect(h.log(second.id)).toContain('CLAUDE ▶ 작업 공간 「paper」 세션 이어서 시작 (상한 120분/300턴)');
-    expect(h.store.lastThread(w.id)).toBe(first.id);
   });
 
   test('이어 쓸 세션이 없으면 새 세션으로 한 번 더', async () => {
@@ -727,165 +724,5 @@ describe('조회', () => {
       selectable: false,
       reason: '사용자 홈 폴더 전체는 등록할 수 없습니다. 그 안의 작업 폴더를 지정하세요.',
     });
-  });
-});
-
-describe('메신저 명령', () => {
-  test('아무것도 묻지 않으면 목록과 사용법', async () => {
-    h = workspaceHarness();
-    await h.register('paper');
-    await h.register('infra');
-    const r = h.service.messengerCommand('', false);
-    expect(r).toStartWith('작업 공간: infra, paper\n사용법');
-    expect(r).toContain('작업 <작업 공간>: <요청>');
-    expect(h.service.messengerCommand('상태', false)).toBe('진행 중인 요청이 없습니다.');
-    expect(h.service.messengerCommand('허용', false)).toBe('기다리는 실행 전 확인이 없습니다.');
-    expect(h.service.messengerCommand('중단', false)).toBe('진행 중인 요청이 없습니다.');
-  });
-
-  test('이름을 적은 요청은 그 작업 공간의 마지막 대화에 이어서, 「새작업」은 새 대화로', async () => {
-    h = workspaceHarness();
-    const paper = await h.register('paper');
-    const infra = await h.register('infra');
-    h.agent.script.push(result('하나'), result('둘'), result('셋'));
-    const first = h.service.submit(paper.id, '첫 요청', null, null);
-    await h.settle();
-
-    const r = h.service.messengerCommand('paper: 3장 표를 최신 로그로 채워 줘', false);
-    expect(r).toStartWith('「paper」 접수 (이어서 · 바로 실행). 끝나면 알려 드립니다.\n진행: http://localhost:8777/workspace#w=');
-    await h.settle();
-    const turn = h.store.findThread(first.id).at(-1)!;
-    expect([turn.workspaceId, turn.threadId, turn.question, turn.origin]).toEqual([
-      paper.id,
-      first.id,
-      '3장 표를 최신 로그로 채워 줘',
-      ORIGIN_MESSENGER,
-    ]);
-
-    expect(h.service.messengerCommand('inf: 디스크 사용량 확인', true)).toContain('「infra」 접수 (새 대화');
-    await h.settle();
-    expect(h.store.lastThread(infra.id)).not.toBeNull();
-    expect(h.service.messengerCommand('없는곳: 뭐든', false)).toStartWith('작업 공간을 찾을 수 없습니다: 없는곳\n작업 공간: infra, paper');
-    // 작업 공간이 둘인데 이름이 없으면 고르지 않는다(엉뚱한 폴더에서 일하지 않게)
-    expect(h.service.messengerCommand('테스트 돌려 줘', false)).toStartWith('어느 작업 공간인지 적어 주세요');
-  });
-
-  test('작업 공간이 하나면 이름 없이, 요청 안의 콜론은 이름으로 읽지 않는다', async () => {
-    h = workspaceHarness();
-    const w = await h.register('paper');
-    h.agent.script.push(result('하나'), result('둘'));
-    expect(h.service.messengerCommand('테스트 돌려 줘', false)).toContain('「paper」 접수 (새 대화');
-    await h.settle();
-    h.service.messengerCommand('시간: 3시까지 끝내 줘', false);
-    await h.settle();
-    expect(h.store.findThread(h.store.lastThread(w.id)!).at(-1)!.question).toBe('시간: 3시까지 끝내 줘');
-    // 진행 중이면 접수의 거부 글을 그대로
-    const run = held();
-    h.agent.script.push(run.step, result('x'));
-    h.service.messengerCommand('하나 더', false);
-    await run.started;
-    expect(h.service.messengerCommand('또', false)).toStartWith('이 작업 공간에서 앞선 요청을 처리하는 중입니다');
-    expect(h.service.messengerCommand('상태', false)).toBe('· paper — 작업 중: 하나 더');
-    expect(h.service.messengerCommand('중단', false)).toBe('중단을 요청했습니다. 그때까지 고친 내용은 폴더에 남습니다.');
-    run.finish(result('끝'));
-    await h.settle();
-  });
-
-  test('「허용」은 메신저로 시킨 차례의 확인에만 답한다(화면에서 시작한 요청의 확인이 더 오래됐어도)', async () => {
-    h = workspaceHarness();
-    const screenWs = await h.register('screen', { mode: ASK });
-    const chatWs = await h.register('chat', { mode: ASK });
-    const answers: Record<string, AskDecision> = {};
-    h.agent.script.push(
-      async (req) => {
-        answers.screen = await ask(req, 'Bash', { command: 'rm -rf build/' });
-        return result('화면 끝');
-      },
-      async (req) => {
-        answers.chat = await ask(req, 'Edit', { file_path: 'notes.md' });
-        return result('메신저 끝');
-      },
-    );
-    const screen = h.service.submit(screenWs.id, '정리해 줘', null, null);
-    await until(() => h.approvals.pending(screen.id).length === 1, '화면 확인');
-    h.service.messengerCommand('chat: 메모 고쳐 줘', false);
-    await until(
-      () =>
-        h.approvals.oldestIn(new Set(h.store.findActive().map((t) => t.id))) !== null &&
-        h.store.findActive().length === 2 &&
-        h.approvals.waitingTurns().size === 2,
-      '메신저 확인',
-    );
-    // 메신저로 시킨 일은 확인도 메신저로 묻는다
-    expect(h.sent).toEqual(['[작업] chat 실행 전 확인: Edit\nnotes.md\n→ 작업 허용  /  작업 거부 <이유>  (40분 안에 답이 없으면 거부)']);
-    expect(h.service.messengerCommand('상태', false)).toContain('   확인 대기 Edit: notes.md');
-
-    expect(h.service.messengerCommand('허용', false)).toBe('허용했습니다 — Edit: notes.md');
-    await until(() => answers.chat !== undefined, '메신저 답');
-    expect(answers.chat).toEqual({ allow: true, message: null });
-    expect(h.approvals.pending(screen.id)).toHaveLength(1); // 화면에서 시작한 요청의 확인은 그대로 기다린다
-    expect(h.service.messengerCommand('거부', false)).toBe(
-      '기다리는 실행 전 확인이 없습니다.\n화면에서 시작한 요청의 확인은 화면(작업 공간 탭)에서 답해 주세요.',
-    );
-    h.service.decide(h.approvals.pending(screen.id)[0]!.id, false, false, null);
-    await h.settle();
-    expect(answers.screen!.allow).toBe(false);
-    // 끝나면 결과도 메신저로
-    expect(h.sent.at(-1)).toStartWith('[작업] chat 완료 · 1분');
-  });
-
-  test('「거부 <이유>」는 이유를 세션에 전한다', async () => {
-    h = workspaceHarness();
-    const w = await h.register('chat', { mode: ASK });
-    let answer: AskDecision | null = null;
-    h.agent.script.push(async (req) => {
-      answer = await ask(req, 'Bash', { command: 'git push' });
-      return result('끝');
-    });
-    h.service.messengerCommand('chat: 올려 줘', false);
-    await until(() => h.approvals.oldest() !== null, '확인');
-    expect(h.service.messengerCommand('거부 아직 올리지 마', false)).toBe('거부했습니다 — Bash: git push');
-    await h.settle();
-    expect(answer as AskDecision | null).toEqual({ allow: false, message: '아직 올리지 마' });
-    expect(h.turn(h.store.lastThread(w.id)!).state).toBe(DONE);
-  });
-
-  test('「중단 …」의 이름을 못 찾으면 요청을 보내는 방법을 알린다', async () => {
-    h = workspaceHarness();
-    await h.register('paper');
-    await h.register('infra');
-    const r = h.service.messengerCommand('중단 버튼이 안 눌리는 버그 고쳐 줘', false);
-    expect(r).toContain('작업 공간을 찾을 수 없습니다: 버튼이 안 눌리는 버그 고쳐 줘');
-    expect(r).toContain('「작업 <작업 공간>: <요청>」');
-  });
-
-  test('결과 글: 상태 한 줄 + 답 앞부분 + 화면 주소', async () => {
-    h = workspaceHarness();
-    const w = await h.register('paper');
-    const t = h.store.insert({ workspaceId: w.id, threadId: 5, question: 'q', model: null, origin: ORIGIN_MESSENGER });
-    t.state = DONE;
-    t.elapsedMs = 125_000;
-    t.answerMd = '표를 다시 채웠습니다. '.repeat(300);
-    const m = h.service.messengerResult(t, w, 2);
-    expect(m).toStartWith('[작업] paper 완료 · 2분 · 바뀐 파일 2\n\n표를 다시 채웠습니다.');
-    expect(m).toEndWith(`\n\n전체: http://localhost:8777/workspace#w=${w.id}&t=5`);
-    expect(m.length).toBeLessThan(2100); // 길면 앞부분만
-    t.state = FAILED;
-    t.elapsedMs = 0;
-    t.answerMd = null;
-    t.lastError = '끊김';
-    expect(h.service.messengerResult(t, null, 0)).toBe(
-      `[작업] 작업 공간 실패\n끊김\n\n전체: http://localhost:8777/workspace#w=${w.id}&t=5`,
-    );
-  });
-
-  test('메신저 알림을 껐으면 결과를 보내지 않는다(알림함에는 남는다)', async () => {
-    h = workspaceHarness({ channelOn: false });
-    await h.register('paper');
-    h.agent.script.push(result('끝'));
-    h.service.messengerCommand('paper: 봐 줘', false);
-    await h.settle();
-    expect(h.sent).toEqual([]);
-    expect(h.notifications.recent()[0]!.title).toBe('paper 완료: 봐 줘');
   });
 });

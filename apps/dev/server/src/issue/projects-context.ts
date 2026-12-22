@@ -132,7 +132,7 @@ export class ProjectsContext {
     this.projectCache.set(path, { at: this.now(), project: p });
   }
 
-  /** 대상 프로젝트 목록(저장된 값 우선, 없으면 `ISSUE_PROJECTS`). 화면·메신저 명령으로 추가·삭제되며 다음 스캔부터 반영된다. */
+  /** 대상 프로젝트 목록(저장된 값 우선, 없으면 `ISSUE_PROJECTS`). 화면에서 추가·삭제되며 다음 스캔부터 반영된다. */
   projects(): string[] {
     return readIssueProjects(this.settings, this.config.projects);
   }

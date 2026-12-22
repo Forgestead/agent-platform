@@ -97,11 +97,6 @@ export const Terminal = ({ size = 16 }: P) => (
     <line x1="12" y1="19" x2="20" y2="19" />
   </Svg>
 );
-export const Rooms = ({ size = 14 }: P) => (
-  <Svg size={size}>
-    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-  </Svg>
-);
 export const Bell = ({ size = 16 }: P) => (
   <Svg size={size}>
     <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
@@ -207,6 +202,5 @@ export const TAB_ICONS: Readonly<Record<string, () => ReactNode>> = {
   agent: () => <Agent />,
   research: () => <Search />,
   workspace: () => <Terminal size={14} />,
-  messenger: () => <Rooms />,
   settings: () => <Branch />,
 };

@@ -14,7 +14,7 @@ export const MAX_PENDING_PER_TURN = 4;
 
 /**
  * 「확인 후 실행」 작업 공간의 확인 대기열(메모리). 세션이 파일 수정·명령 실행을 하려 하면 엔진이 차례의 `decide` 를 부르고,
- * 그 호출은 여기서 사용자가 화면(또는 메신저)에서 허용/거부할 때까지 기다린다.
+ * 그 호출은 여기서 사용자가 화면(폰 포함)에서 허용/거부할 때까지 기다린다.
  * - 차례마다 창구를 연다(`open`). 끝나면 `close` — 남은 대기는 거부로 풀린다.
  * - 「이번 요청 동안 계속 허용」은 도구 이름 단위로 그 차례가 끝날 때까지만 기억한다.
  * - 다시 띄우면 대기 중이던 확인은 사라진다(세션도 함께 끊기므로 문제없다).
@@ -118,16 +118,6 @@ export class WorkspaceApprovals {
   /** 이 차례에서 답을 기다리는 항목(오래된 것부터). */
   pending(turnId: number): Pending[] {
     return this.#all().filter((p) => p.turnId === turnId);
-  }
-
-  /** 가장 오래 기다린 확인. 없으면 null. */
-  oldest(): Pending | null {
-    return this.#all()[0] ?? null;
-  }
-
-  /** 주어진 차례들 가운데 가장 오래 기다린 확인(메신저의 「허용/거부」가 답할 대상 — 메신저로 시킨 차례만). 없으면 null. */
-  oldestIn(turnIds: ReadonlySet<number>): Pending | null {
-    return this.#all().find((p) => turnIds.has(p.turnId)) ?? null;
   }
 
   /** 답을 기다리는 차례 → 대기 수. */

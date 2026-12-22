@@ -14,7 +14,6 @@ export interface NewJob {
   readonly model: string | null;
   readonly effort: string | null;
   readonly claudeSessionId: string | null;
-  readonly notify: boolean;
   readonly requester: string | null;
   readonly verify: boolean;
   readonly kind: string;

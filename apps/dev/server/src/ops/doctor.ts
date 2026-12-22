@@ -2,11 +2,10 @@ import { existsSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
-import { type EnvMap, readEnvFile } from '@forgestead/agent-core/config/env.ts';
+import { type EnvMap, isBlank, readEnvFile } from '@forgestead/agent-core/config/env.ts';
 import { log } from '@forgestead/agent-core/log.ts';
 import { capture } from '@forgestead/agent-core/platform/capture.ts';
 import { osName } from '@forgestead/agent-core/platform/os.ts';
-import type { PortHealth } from '@forgestead/agent-core/platform/port-health.ts';
 import { realPathOr } from '@forgestead/agent-core/platform/real-path.ts';
 import { sql } from 'drizzle-orm';
 
@@ -32,7 +31,6 @@ import { githubCheck, type GitHubProbe } from './github-check.ts';
  * - 항목을 차례로가 아니라 함께 잰다(프로세스·GitHub 호출을 기다리는 시간이 겹친다). 응답의 항목 순서는 그대로다.
  * - 재는 중에 들어온 요청은 같은 결과를 기다린다(Java 는 동시에 「다시 점검」하면 두 번 쟀다).
  * - 작업 디렉터리: 홈 기준으로 풀고, 그 폴더 자신의 CLAUDE.md 도 본다(세션은 그 아래 폴더에서 돈다 — Java 는 상위만 봤다).
- * - 메신저: 어댑터가 요약 끝에 고치는 방법을 붙여 주면(Telegram 페어링 안내) 설명에서는 떼어 고치는 방법에만 싣는다.
  * - Git 설치 안내를 OS 마다(macOS 에 apt 를 안내하지 않는다). Git Bash 는 Claude Code 가 보는 `CLAUDE_CODE_GIT_BASH_PATH` 도 본다.
  * - PR 리뷰(3.6.0): 리뷰가 켜져 있을 때만 `/code-review` 를 쓸 수 있는지 묻는다(GitHub 항목 다음).
  */
@@ -68,8 +66,6 @@ export interface DoctorDeps {
    * 그때는 `reviewSupport()` 를 부르지 않는다(Claude Code 를 한 번 띄운다).
    */
   readonly reviewWanted?: () => boolean;
-  /** 메신저 상태(`MessengerService`). 즉시 답하는 `health()` 만 부른다. */
-  readonly messenger: { health(): PortHealth };
   readonly database: Pick<AppDatabase, 'db' | 'file'>;
   /** Claude Code 로그인 파일(`USAGE_CREDENTIALS_FILE` — 사용량 화면과 같은 파일). 없으면 `~/.claude/.credentials.json`. */
   readonly credentialsFile?: string | null;
@@ -140,14 +136,14 @@ export class Doctor {
       this.#safe('agent', '코딩 에이전트', () => agentCheck(agent)),
       this.#safe('login', 'Claude 로그인', () => this.#login()),
       this.#safe('git', 'Git', () => toolCheck(this.#run, 'git', 'Git', ['git', '--version'], 'fail', gitHint(this.#os))),
-      this.#safe('messenger', '메신저', () => messengerCheck(d.messenger.health())),
       this.#safe('github', 'GitHub', () =>
         githubCheck(d.issue, d.github, d.githubClient, d.projects(), new Date(this.#now()), { prAutomation: d.prAutomation() }),
       ),
       this.#safe('review', 'PR 리뷰', () => reviewCheck(d.agent, d.reviewWanted?.() ?? false, () => agent.selfTest())),
-      this.#safe('legacyEnv', '옛 설정 키', () =>
-        legacyEnvCheck(findLegacyKeys(readEnvFile(join(d.home, ENV_FILE)).keys(), Object.keys(env))),
-      ),
+      this.#safe('legacyEnv', '옛 설정 키', () => {
+        const fileEnv = readEnvFile(join(d.home, ENV_FILE));
+        return legacyEnvCheck(findLegacyKeys(fileEnv.keys(), Object.keys(env), (key) => !isBlank(fileEnv.get(key))));
+      }),
       this.#safe('workdir', '작업 디렉터리', () => workDirCheck(resolve(d.home, d.issue.workDir || 'work'), this.#isFile)),
       ...(d.workPlaces === undefined
         ? []
@@ -353,34 +349,10 @@ export function loginCheck(exists: boolean, os: string, file: string, custom = f
   return check('login', 'Claude 로그인', 'fail', '로그인 정보가 없습니다', '터미널에서 claude 를 실행해 로그인하세요(구독 계정).');
 }
 
-/**
- * 메신저. 어댑터가 details 에 `fix` 를 주면 그 글이 고치는 방법이다(어댑터 클래스를 참조하지 않고 포트 상태만 본다).
- * 요약 끝에 같은 글이 붙어 있으면(연동 카드용 — Telegram 페어링 안내) 설명에서는 뗀다(한 화면에 두 번 나오지 않게).
- */
-export function messengerCheck(h: PortHealth): Check {
-  if (h.provider === 'none') {
-    return check(
-      'messenger',
-      '메신저',
-      'warn',
-      '연결 안 함 — 화면에서만 확인·알림',
-      '.env 의 PLATFORM_MESSENGER=telegram 과 TELEGRAM_BOT_TOKEN·TELEGRAM_CHAT_ID 를 넣고 재시작하면 이슈·질문 명령과 자기방 알림을 쓸 수 있습니다.',
-    );
-  }
-  const status: CheckStatus = h.status === 'ok' ? 'ok' : h.status === 'down' ? 'fail' : 'warn';
-  const fix = typeof h.details.fix === 'string' && h.details.fix.trim() !== '' ? h.details.fix : null;
-  let detail = h.summary;
-  if (fix !== null && detail.endsWith(fix) && detail.length > fix.length) {
-    detail = detail.slice(0, -fix.length).replace(/[\s—\-:·]+$/u, '');
-  }
-  const hint = status === 'ok' ? null : (fix ?? '메신저 계정·주소 설정과 네트워크를 확인하세요.');
-  return check('messenger', `메신저(${h.provider})`, status, detail, hint);
-}
-
 export function legacyEnvCheck(keys: LegacyKeys): Check {
-  const all = [...keys.gitlab, ...keys.db];
+  const all = [...keys.gitlab, ...keys.db, ...keys.messenger];
   if (all.length === 0) {
-    return check('legacyEnv', '옛 설정 키', 'ok', '옛 GITLAB_*·DB_* 키 없음');
+    return check('legacyEnv', '옛 설정 키', 'ok', '옛 GITLAB_*·DB_*·메신저 키 없음');
   }
   return check('legacyEnv', '옛 설정 키', 'warn', `읽히지 않는 옛 키: ${all.join(', ')}`, legacyHints(keys).join(' '));
 }

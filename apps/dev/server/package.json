@@ -1,6 +1,6 @@
 {
   "name": "dev-agent-server",
-  "version": "3.10.1",
+  "version": "3.11.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -15,7 +15,7 @@
     "research:smoke": "bun --no-env-file scripts/research-smoke.ts",
     "maintain:smoke": "bun --no-env-file scripts/maintain-smoke.ts",
     "workspace:smoke": "bun --no-env-file scripts/workspace-smoke.ts",
-    "product:check": "bun --no-env-file node_modules/@forgestead/agent-core/src/product/product-check.ts --skip env-template --allow-env-prefix ADMIN_,CLAUDE_CLI_,GITHUB_,ISSUE_,MAINTAIN_,MCP_,PLATFORM_,RESEARCH_,TELEGRAM_,USAGE_,WORKSPACE_",
+    "product:check": "bun --no-env-file node_modules/@forgestead/agent-core/src/product/product-check.ts --skip env-template --allow-env-prefix ADMIN_,CLAUDE_CLI_,GITHUB_,ISSUE_,MAINTAIN_,MCP_,RESEARCH_,USAGE_,WORKSPACE_",
     "lint": "bun --bun eslint . && bun --bun prettier --check .",
     "format": "bun --bun eslint --fix . && bun --bun prettier --write ."
   },

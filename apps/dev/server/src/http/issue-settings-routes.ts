@@ -32,7 +32,7 @@ export interface IssueSettingsDeps {
   readonly enabled: boolean;
   /** `.env` 의 `ISSUE_CREATE_PR` — 꺼져 있으면 PR 을 만들지 않아 PR 뒤 자동화가 적용되지 않는다(화면이 알린다). */
   readonly createPr: boolean;
-  /** 관문을 약하게 만든 변경의 기록(정책 시각·알림함·메신저 — `issue/automation.ts` 의 `mergePolicyLog`). */
+  /** 관문을 약하게 만든 변경의 기록(정책 시각·알림함 — `issue/automation.ts` 의 `mergePolicyLog`). */
   readonly policy: MergePolicyLog;
   /** 이슈 자동화 통계(`issue/stats.ts` 의 `automationStats` — 조립이 DB 와 지금 시각을 묶는다). */
   readonly stats: (days: number) => IssueAutomationStats;

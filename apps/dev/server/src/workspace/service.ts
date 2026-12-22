@@ -39,16 +39,12 @@ import {
   DONE,
   eventId,
   FAILED,
-  indexOfColon,
   isActive,
-  match,
   mcpList,
   MODELS,
   MODES,
   names,
   NEW,
-  ORIGIN_MESSENGER,
-  PFX,
   RUNNING,
   samePath,
   shortenPath,
@@ -71,27 +67,6 @@ export const MAX_WORKSPACES = 50;
 /** 작업 공간의 파일 작업(그동안 같은 작업 공간의 다른 일을 받지 않는다) — 안내 글에 「… 중입니다」로 들어간다. */
 const REVERTING = '파일을 되돌리는';
 const DROPPING = '되돌리기 지점을 지우는';
-const MESSENGER_ANSWER_CHARS = 1800;
-
-const USAGE = `사용법
-· 작업 <작업 공간>: <요청> — 그 작업 공간의 마지막 대화에 이어서 요청(작업 공간이 하나면 이름 생략 가능)
-· 새작업 <작업 공간>: <요청> — 새 대화로 요청
-· 작업 상태 — 진행 중인 요청과 실행 전 확인 대기
-· 작업 허용 / 작업 거부 <이유> — 메신저로 시킨 요청의 실행 전 확인 중 가장 오래 기다린 것에 답하기
-· 작업 중단 [작업 공간] — 진행 중인 요청 중단
-요청이 허용·거부·중단·상태·목록으로 시작하면 이름을 붙여 「작업 <작업 공간>: …」으로 보내세요(명령으로 읽힙니다).`;
-
-/** 메신저 자기 대화(작업 공간 알림). 메신저를 옮길 때 구현을 끼운다 — 그때까지 `NO_WORKSPACE_CHANNEL`. */
-export interface WorkspaceChannel {
-  /** 작업 공간 알림을 보내는가(메신저가 있고, 메신저 탭에서 이 유형을 끄지 않았다). */
-  enabled(): boolean;
-  send(text: string): void | Promise<void>;
-}
-
-export const NO_WORKSPACE_CHANNEL: WorkspaceChannel = {
-  enabled: () => false,
-  send: () => {},
-};
 
 export type { McpChoice, SkillChoice } from '../api/lists.ts';
 
@@ -115,8 +90,6 @@ export interface SaveInput {
 
 export interface WorkspaceServiceDeps {
   readonly config: WorkspaceConfig;
-  /** 메신저 글의 화면 주소에 쓰는 포트. */
-  readonly port: number;
   readonly store: WorkspaceStore;
   readonly agent: Pick<CodingAgent, 'run' | 'kill' | 'runInfo'>;
   readonly events: IssueEventBus;
@@ -128,7 +101,6 @@ export interface WorkspaceServiceDeps {
   readonly usage: { isLimited(): boolean; limitUntilText(): string | null };
   /** null 이면 MCP·스킬을 아직 옮기지 않았다: 고를 것이 없고, 저장할 때 기존 선택을 그대로 둔다. */
   readonly catalog?: WorkspaceCatalog | null;
-  readonly channel?: WorkspaceChannel;
   /** 사용자 홈(홈 자체를 등록하지 못하게·찾아보기의 시작). 기본 OS 의 홈. */
   readonly home?: string;
   readonly newId?: () => string;
@@ -155,7 +127,7 @@ function messageOf(e: unknown): string {
  * Java `WorkspaceService` 를 옮긴 것이다(글은 같다).
  * - 저장소: worktree 없이 등록한 폴더에서 직접 일한다. 같은 작업 공간은 한 번에 한 요청, 서로 다른 작업 공간은 `concurrency` 만큼 동시에.
  * - 세션: 대화(스레드)마다 세션 하나, 이어지는 요청은 그 세션을 잇는다.
- * - 권한: bypass(묻지 않고 실행) / ask(읽기·검색 밖의 도구는 실행 전에 화면·메신저에서 확인 — 엔진의 `decide` 콜백 → {@link WorkspaceApprovals}).
+ * - 권한: bypass(묻지 않고 실행) / ask(읽기·검색 밖의 도구는 실행 전에 화면에서 확인 — 엔진의 `decide` 콜백 → {@link WorkspaceApprovals}).
  * - 이벤트: 이슈 이벤트 버스를 쓰되 세션 id 공간을 30억 띄운다(`EVENT_BASE`).
  *
  * 겹침: DB 연산은 동기라 `await` 없는 구간은 끼어들 수 없다. 접수(`submit`)는 동기다. 비동기 구간 — 실행, 되돌리기(`revert`),
@@ -164,7 +136,6 @@ function messageOf(e: unknown): string {
 export class WorkspaceService {
   readonly #d: WorkspaceServiceDeps;
   readonly #queue: WorkQueue;
-  readonly #channel: WorkspaceChannel;
   readonly #home: string;
   readonly #newId: () => string;
   readonly #now: () => number;
@@ -186,7 +157,6 @@ export class WorkspaceService {
   constructor(deps: WorkspaceServiceDeps) {
     this.#d = deps;
     this.#queue = new WorkQueue(deps.config.concurrency);
-    this.#channel = deps.channel ?? NO_WORKSPACE_CHANNEL;
     this.#home = deps.home ?? homedir();
     this.#newId = deps.newId ?? (() => crypto.randomUUID());
     this.#now = deps.now ?? Date.now;
@@ -256,12 +226,6 @@ export class WorkspaceService {
           `${ws.name} 확인 필요: ${tool}${sum === '' ? '' : ` ${abbreviate(sum, 60)}`}`,
           '실행 전 확인을 기다리고 있습니다. 답이 없으면 40분 뒤 거부로 처리됩니다.',
           `/workspace#w=${ws.id}&t=${turn.threadId}`,
-        );
-      }
-      // 메신저로 시킨 일이면 확인도 메신저로 묻는다(확인마다 — 답해야 다음으로 넘어간다)
-      if (turn.origin === ORIGIN_MESSENGER) {
-        this.#notifySelf(
-          `${PFX}${ws.name} 실행 전 확인: ${tool}${sum === '' ? '' : `\n${abbreviate(sum, 400)}`}\n→ 작업 허용  /  작업 거부 <이유>  (40분 안에 답이 없으면 거부)`,
         );
       }
     }
@@ -451,16 +415,10 @@ export class WorkspaceService {
 
   /**
    * 요청 접수. `threadId` 가 있으면 그 대화에 이어 붙인다(같은 세션). 폴더를 직접 고치므로 작업 공간마다 한 번에 한 요청.
-   * `origin` 이 `messenger` 면 끝났을 때·확인이 필요할 때 메신저로 알린다(화면은 null). 받을 수 없는 입력은 {@link InputError}.
+   * 받을 수 없는 입력은 {@link InputError}.
    * `await` 가 없다: 확인(앞선 요청이 끝났는가)과 넣기 사이에 다른 접수가 끼어들지 못한다.
    */
-  submit(
-    workspaceId: number,
-    question: string | null | undefined,
-    threadId: number | null,
-    model: string | null,
-    origin: string | null = null,
-  ): WorkspaceTurn {
+  submit(workspaceId: number, question: string | null | undefined, threadId: number | null, model: string | null): WorkspaceTurn {
     this.#requireEnabled();
     const { store, events, usage } = this.#d;
     const w = store.findWorkspace(workspaceId);
@@ -495,7 +453,7 @@ export class WorkspaceService {
       }
       thread = first.threadId;
     }
-    const t = store.insert({ workspaceId, threadId: thread, question: q, model: this.normalizeModel(model), origin });
+    const t = store.insert({ workspaceId, threadId: thread, question: q, model: this.normalizeModel(model), origin: null });
     events.emit(eventId(t.id), STATE, '작업 공간 요청 접수 → NEW', NEW);
     log.info(`작업 공간 요청 #${t.id} ws=${workspaceId} thread=${t.threadId} model=${t.model ?? '(기본)'}`);
     this.#busy.add(t.id);
@@ -727,13 +685,11 @@ export class WorkspaceService {
     // 이번 차례에 바뀐 파일: 실행 직전 스냅샷과 지금을 비교(셸로 바꾼 것도 잡힌다). 실패·중단이어도 남긴다
     const before = this.#snapshots.get(t.id);
     this.#snapshots.delete(t.id);
-    let changedCount = 0;
     if (before !== undefined && w !== null) {
       try {
         const after = await files.snapshot(w.path);
         const ch = files.changes(before, after);
         t.changed = ch.length === 0 ? null : ch.join('\n');
-        changedCount = ch.length;
         if (ch.length > 0 && this.#checkpointed.delete(t.id)) {
           // 바뀐 파일의 요청 전·후 내용을 떼어 둔다(그 차례의 변경분 보기·되돌리기). 목록은 잘리지 않은 전체로
           await checkpoints.capture(w.id, t.id, w.path, files.changes(before, after, Number.MAX_SAFE_INTEGER));
@@ -750,7 +706,7 @@ export class WorkspaceService {
     events.emit(eid, STATE, `→ ${state}`, state);
     const done = state === DONE;
     const aborted = state === ABORTED;
-    // 메신저와 무관하게 알림함에 남긴다(다른 탭을 보며 기다리는 경우). 링크는 그 대화로
+    // 알림함에 남긴다(다른 탭을 보며 기다리는 경우). 링크는 그 대화로
     notifications.add(
       SOURCE,
       done ? 'ok' : aborted ? 'warn' : 'err',
@@ -758,165 +714,6 @@ export class WorkspaceService {
       error,
       `/workspace#w=${t.workspaceId}&t=${t.threadId}`,
     );
-    // 메신저로 들어온 요청은 답도 메신저로(자리를 비운 채 시킨 일의 결과). 길면 앞부분만 — 전체는 화면에
-    if (t.origin === ORIGIN_MESSENGER) {
-      this.#notifySelf(this.messengerResult(t, w, changedCount));
-    }
-  }
-
-  /** 메신저로 보내는 결과 글: 상태 한 줄 + 답변 앞부분 + 화면 주소. */
-  messengerResult(t: WorkspaceTurn, w: Pick<Workspace, 'name'> | null, changedCount: number): string {
-    const state = t.state === DONE ? '완료' : t.state === ABORTED ? '중단' : '실패';
-    let s = `${PFX}${w === null ? '작업 공간' : w.name} ${state}`;
-    if (t.elapsedMs > 0) {
-      s += ` · ${Math.max(1, Math.floor(t.elapsedMs / 60_000))}분`;
-    }
-    if (changedCount > 0) {
-      s += ` · 바뀐 파일 ${changedCount}`;
-    }
-    if (t.lastError !== null && t.lastError.trim() !== '') {
-      s += `\n${abbreviate(t.lastError, 300)}`;
-    }
-    if (t.answerMd !== null && t.answerMd.trim() !== '') {
-      s += `\n\n${abbreviate(t.answerMd, MESSENGER_ANSWER_CHARS)}`;
-    }
-    return `${s}\n\n전체: ${this.#link(t.workspaceId, t.threadId)}`;
-  }
-
-  #link(workspaceId: number, threadId: number): string {
-    return `http://localhost:${this.#d.port}/workspace#w=${workspaceId}&t=${threadId}`;
-  }
-
-  #notifySelf(text: string): void {
-    try {
-      if (!this.#channel.enabled()) {
-        return;
-      }
-      // 오류 이름만: 메신저 어댑터의 오류 글에는 자격 증명이 든 주소가 있을 수 있다
-      void Promise.resolve(this.#channel.send(text)).catch((e: unknown) =>
-        log.warn(`작업 공간 메신저 알림 실패: ${e instanceof Error ? e.name : typeof e}`),
-      );
-    } catch (e) {
-      log.warn(`작업 공간 메신저 알림 실패: ${e instanceof Error ? e.name : typeof e}`);
-    }
-  }
-
-  // ---- 메신저 명령(작업 …): 자리를 비운 채 작업 공간에 일을 시킨다
-
-  /**
-   * 메신저 명령 처리(자기 대화에서만 불린다). `text` 는 「작업」·「새작업」 뒤의 글, `fresh` 는 새 대화로 시작할지.
-   * 돌려주는 글을 그대로 자기 대화에 답한다.
-   */
-  messengerCommand(text: string | null | undefined, fresh: boolean): string {
-    if (!this.enabled) {
-      return '작업 공간이 꺼져 있습니다.';
-    }
-    const { store, approvals } = this.#d;
-    const t = (text ?? '').trim();
-    const all = store.workspaces();
-    const nameList = () => all.map((w) => w.name).join(', ');
-    if (t === '' || t === '목록' || t === '도움말') {
-      return `${all.length === 0 ? '등록된 작업 공간이 없습니다. 화면의 「작업 공간」 탭에서 폴더를 등록하세요.' : `작업 공간: ${nameList()}`}\n${USAGE}`;
-    }
-    if (t === '상태') {
-      return this.#messengerStatus();
-    }
-    if (t === '허용' || t === '거부' || t.startsWith('거부 ')) {
-      const allow = t === '허용';
-      // 메신저로 시킨 차례의 확인에만 답한다 — 메신저가 물은 것은 그것뿐이고, 화면에서 시작한 요청의 확인을 대신 허용하면 안 된다
-      const fromMessenger = new Set(
-        store
-          .findActive()
-          .filter((x) => x.origin === ORIGIN_MESSENGER)
-          .map((x) => x.id),
-      );
-      const p = approvals.oldestIn(fromMessenger);
-      if (p === null) {
-        return `기다리는 실행 전 확인이 없습니다.${approvals.oldest() === null ? '' : '\n화면에서 시작한 요청의 확인은 화면(작업 공간 탭)에서 답해 주세요.'}`;
-      }
-      approvals.decide(p.id, allow, false, allow ? null : t.slice(2).trim());
-      let left = 0;
-      for (const [turnId, n] of approvals.waitingTurns()) {
-        if (fromMessenger.has(turnId)) {
-          left += n;
-        }
-      }
-      return `${allow ? '허용했습니다 — ' : '거부했습니다 — '}${p.tool}${p.summary === '' ? '' : `: ${abbreviate(p.summary, 120)}`}${left > 0 ? `\n아직 ${left}건이 더 기다립니다(작업 상태).` : ''}`;
-    }
-    if (t === '중단' || t.startsWith('중단 ')) {
-      let active = store.findActive();
-      const name = t.slice(2).trim();
-      if (name !== '') {
-        const w = match(all, name);
-        if (w === null) {
-          // 「중단 버튼이 …」처럼 이 낱말로 시작하는 요청일 수 있다 — 조용히 "없음"으로 답하지 않고 보내는 방법을 알린다
-          return `작업 공간을 찾을 수 없습니다: ${name}\n이 낱말로 시작하는 요청이라면 「작업 <작업 공간>: <요청>」으로 보내 주세요.\n작업 공간: ${nameList()}`;
-        }
-        active = active.filter((x) => x.workspaceId === w.id);
-      }
-      if (active.length === 0) {
-        return '진행 중인 요청이 없습니다.';
-      }
-      if (active.length > 1) {
-        return `진행 중인 요청이 ${active.length}건입니다. 작업 공간을 적어 주세요: 작업 중단 <작업 공간>`;
-      }
-      return this.abort(active[0]!.id);
-    }
-    const colon = indexOfColon(t);
-    let w: Workspace | null;
-    let q: string;
-    if (colon < 0) {
-      if (all.length !== 1) {
-        return `어느 작업 공간인지 적어 주세요: 작업 <작업 공간>: <요청>\n작업 공간: ${nameList()}`;
-      }
-      w = all[0]!;
-      q = t;
-    } else {
-      const name = t.slice(0, colon).trim();
-      q = t.slice(colon + 1).trim();
-      w = name === '' && all.length === 1 ? all[0]! : match(all, name);
-      if (w === null && all.length === 1) {
-        // 이름이 아니라 요청 글 안의 콜론이었다
-        w = all[0]!;
-        q = t;
-      }
-      if (w === null) {
-        return `작업 공간을 찾을 수 없습니다: ${name}\n작업 공간: ${nameList()}`;
-      }
-    }
-    if (q === '') {
-      return USAGE;
-    }
-    try {
-      const thread = fresh ? null : store.lastThread(w.id);
-      const turn = this.submit(w.id, q, thread, null, ORIGIN_MESSENGER);
-      return (
-        `「${w.name}」 접수 (${thread === null ? '새 대화' : '이어서'} · ${w.mode === ASK ? '확인 후 실행 — 실행 전 확인이 필요하면 여기로 묻습니다' : '바로 실행'}). 끝나면 알려 드립니다.\n` +
-        `진행: ${this.#link(w.id, turn.threadId)}`
-      );
-    } catch (e) {
-      if (e instanceof InputError) {
-        return e.message;
-      }
-      throw e;
-    }
-  }
-
-  #messengerStatus(): string {
-    const { store, approvals } = this.#d;
-    const active = store.findActive();
-    if (active.length === 0) {
-      return '진행 중인 요청이 없습니다.';
-    }
-    const lines: string[] = [];
-    for (const a of active) {
-      const w = store.findWorkspace(a.workspaceId);
-      lines.push(`· ${w === null ? `#${a.workspaceId}` : w.name} — ${a.state === NEW ? '대기' : '작업 중'}: ${abbreviate(a.question, 60)}`);
-      for (const p of approvals.pending(a.id)) {
-        lines.push(`   확인 대기 ${p.tool}${p.summary === '' ? '' : `: ${abbreviate(p.summary, 100)}`}`);
-      }
-    }
-    return lines.join('\n');
   }
 
   // ---- 차례별 되돌리기

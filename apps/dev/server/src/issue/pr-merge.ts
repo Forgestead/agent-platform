@@ -142,7 +142,7 @@ export class PrMerge {
     } catch {
       // 안내만 빠진다
     }
-    notifier.sendSelf(
+    notifier.send(
       kind === 'unexpected'
         ? `${PFX}예상하지 못한 병합 ${sessionRef(s)} — 봇이 부르지 않은 병합(${resumed !== undefined ? '재기동 전에 확인' : `${from} 중`}). 이슈·브랜치·작업트리를 정리했습니다. PR: ${s.prUrl ?? ''}${pauseNote}`
         : `${PFX}완료 ${sessionRef(s)} ${kind === 'auto' ? '자동 병합' : '병합'} → ${base} (${shortSha(mergeSha)}) — ${s.issueTitle}\nPR: ${s.prUrl ?? ''}${note}`,
@@ -211,7 +211,7 @@ export class PrMerge {
     if (s.headSha === null || sha !== s.headSha || s.prNumber === null) {
       const seen = shortSha(sha) || '없음';
       events.emit(id, INFO, `병합하지 않음 — 확인한 head(${seen})가 지금 head(${shortSha(s.headSha)})와 다름`);
-      notifier.sendSelf(
+      notifier.send(
         `${PFX}⚠️ 병합하지 않았습니다 ${sessionRef(s)} — 확인하신 head(${seen})가 지금 PR head(${shortSha(s.headSha)})와 다릅니다. ` +
           '최근 병합 대기 알림을 보고 다시 답해 주세요.',
       );
@@ -343,7 +343,7 @@ export class PrMerge {
       this.#c.host.transition(cur, CI_WAIT);
       const why =
         out.kind === 'HEAD_CHANGED' ? 'PR head 가 바뀌었습니다' : `결과를 알 수 없습니다${out.status > 0 ? `(${out.status})` : ''}`;
-      notifier.sendSelf(`${PFX}⚠️ 병합하지 못함 ${sessionRef(cur)} — ${why}. CI 를 다시 확인한 뒤 병합 대기로 알립니다.`);
+      notifier.send(`${PFX}⚠️ 병합하지 못함 ${sessionRef(cur)} — ${why}. CI 를 다시 확인한 뒤 병합 대기로 알립니다.`);
       this.#c.host.startNextIfIdle();
       return;
     }

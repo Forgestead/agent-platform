@@ -90,7 +90,6 @@ export class RoutineService {
       projects: projectList(r.projects),
       model: r.model,
       effort: r.effort,
-      notify: r.notify,
       requester: 'routine',
       verify: r.verify,
     });

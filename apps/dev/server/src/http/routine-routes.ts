@@ -29,7 +29,6 @@ export function routineRoutes(service: RoutineService, now: () => number = Date.
             verify: r.verify,
             days: dayList(r.days),
             runAt: r.runAt,
-            notify: r.notify,
             enabled: r.enabled,
             lastRunAt: r.lastRunAt?.toISOString() ?? null,
             lastJobId: r.lastJobId,
@@ -53,7 +52,6 @@ export function routineRoutes(service: RoutineService, now: () => number = Date.
         model: p.text('model'),
         effort: p.text('effort'),
         verify: verify === null || verify.trim() === '' ? null : p.bool('verify', false),
-        notify: p.bool('notify', false),
         enabled: p.bool('enabled', true),
       };
       try {

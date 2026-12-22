@@ -8,7 +8,7 @@ export type { HealthStatus, PortHealth, TestResult } from '@forgestead/agent-cor
 
 /** 연동 카드의 한 줄. */
 export interface PortEntry extends PortHealth {
-  /** messenger · agent */
+  /** agent */
   readonly port: string;
   readonly label: string;
   readonly role: string;
@@ -21,6 +21,5 @@ export interface PortEntry extends PortHealth {
 export interface PlatformInfo {
   readonly ports: readonly PortEntry[];
   /** 예전 형식(구현체 이름만) */
-  readonly messenger: string;
   readonly codingAgent: string;
 }

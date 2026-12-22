@@ -5,7 +5,7 @@ import { useSyncExternalStore } from 'react';
 import { KEYS, readJson, writeJson } from './storage.ts';
 
 /**
- * 알림함(상단 종 버튼). 두 가지를 시간순으로 합쳐 보인다(메신저와 무관한 플랫폼 자체 알림):
+ * 알림함(상단 종 버튼). 두 가지를 시간순으로 합쳐 보인다(플랫폼 자체 알림):
  *  ① 화면 알림 — 잠깐 떴다 사라지는 토스트(저장·실패 등). localStorage `da-notices` 에 최근 100건(다른 브라우저 탭·창과 함께 쓴다).
  *  ② 플랫폼 알림 — 이슈 에이전트·질의·시스템이 서버에 남긴 것(`GET /api/notifications`, 1분마다).
  * 읽음·비우기 시각도 브라우저가 기억한다(서버는 모른다). 저장소를 못 쓰면 이 화면의 메모리에만 남는다.

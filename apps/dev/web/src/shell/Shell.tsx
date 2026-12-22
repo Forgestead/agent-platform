@@ -31,7 +31,7 @@ function onDocumentClick(e: MouseEvent): void {
 }
 
 /**
- * 단축키: Alt+1~6 탭, Alt+T 테마, Alt+N 알림함, Alt+M 플랫폼 관리. 판별은 `shellShortcut`(글자 먼저, 아니면 자판 위치).
+ * 단축키: Alt+1~5 탭, Alt+T 테마, Alt+N 알림함, Alt+M 플랫폼 관리. 판별은 `shellShortcut`(글자 먼저, 아니면 자판 위치).
  * 단축키를 실행할 때만 기본 동작을 막는다. 입력 칸 안의 macOS Option 글자(`@`·`[`)는 단축키가 아니라 글자로 들어간다.
  */
 function onKeyDown(e: KeyboardEvent): void {

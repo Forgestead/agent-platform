@@ -239,8 +239,8 @@ MERGE_WAIT 세션의 확인은 `#mergeWaitCi` 가 맡는다.
 - 뒤집힘은 둘이다: 통과에서 실패, 통과에서 다시 도는 중을 거쳐 실패.
   - 뒤쪽의 기억 `#rerunAfterPass` 는 메모리에만 있다.
 - 알림 둘째 줄에 `ciTurnedFailedNote` 를 실어 한 번 다시 알린다.
-  - 「⚠️ 앞 알림 뒤 CI 가 실패로 바뀌었습니다: … - 앞 알림의 병합 버튼은 더 받지 않습니다.」
-  - 「CI: 통과」가 실린 앞 알림의 [병합] 버튼과 확인 카드가 실패한 PR 에 먹지 않게 한다.
+  - 「⚠️ 앞 알림 뒤 CI 가 실패로 바뀌었습니다: …」
+  - 「CI: 통과」가 실린 앞 알림만 보고 병합하지 않게 한다.
 
 아래는 표시만 조용히 고친다.
 
@@ -262,7 +262,7 @@ GitHub 의 head 를 `head_sha`, `pushed_shas` 와 견준다.
 
 - 까닭 `reasonForeign` 으로 MERGE_WAIT 에 간다.
 - `head_sha` 를 바꾸고 새 head 의 체크로 `ci_detail` 을 적은 뒤 MERGE_WAIT 로 간다.
-- MERGE_WAIT 였으면 같은 상태로 다시 들어간다. 대기 세대가 올라 앞 버튼은 먹지 않는다.
+- MERGE_WAIT 였으면 같은 상태로 다시 들어간다. 대기 세대가 올라 앞서 접수된 답은 먹지 않는다.
 
 ### 봇의 뒤따르는 커밋
 
@@ -586,10 +586,6 @@ GitHub 의 update-branch API, rebase, 강제 푸시는 쓰지 않는다.
 「병합」으로 읽는 글은 `병합`, `머지`, `merge` 다. 목록은 `texts.ts` 의 `MERGE` 다.
 **병합은 보여 준 head SHA 로만 한다.**
 
-- 메신저 글 「병합」은 바로 병합하지 않는다.
-  - `notifier.sendConfirm` 으로 지금 head 를 실은 확인 카드를 보낸다.
-  - 알림함에는 남기지 않는다.
-  - 카드의 [병합]이 그 SHA 를 실어 온다.
 - 화면은 `POST /api/issues-merge {sessionId, sha}` 를 부른다.
   - 코드: `mergeFromPage`
   - MERGE_WAIT 이고 SHA 가 지금 head 일 때만 병합한다. 아니면 `ok:false` 다.
@@ -605,9 +601,6 @@ GitHub 의 update-branch API, rebase, 강제 푸시는 쓰지 않는다.
 
 - 화면은 `MERGE_WAIT_INPUT_ONLY` 를 돌려준다.
   - 「전달했습니다」가 없어 화면이 오류로 보이고 입력을 남긴다.
-- 메신저는 받지 않는다. 값은 `IGNORED` 다.
-  - 메신저의 답 꼴과 화면 버튼을 함께 안내한다.
-  - 코드: `#refuseInMergeWait`
 
 ### 피드백
 

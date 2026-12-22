@@ -375,13 +375,13 @@ describe('진행 단계', () => {
       show: true,
       waiting: true,
       blocked: false,
-      note: '메신저 자기방에서는 「진행」「중단」「diff」「피드백: …」 만 인정됩니다',
+      note: '',
     });
     expect(actionView(session(), { activeIds: [1], busyIds: [1] })).toMatchObject({
       blocked: true,
       note: '이전 답변을 처리하는 중입니다…',
     });
-    expect(actionView(session(), { activeIds: [2, 1], busyIds: [] }).note).toContain('repo#1 진행');
+    expect(actionView(session(), { activeIds: [2, 1], busyIds: [] }).blocked).toBe(false);
     expect(actionView(session(), { activeIds: [2], busyIds: [] }).blocked).toBe(true);
     expect(actionView(session(), null).blocked).toBe(true);
     expect(actionView(session({ state: 'FIXING' }), ov)).toMatchObject({ show: true, waiting: false, note: '' });
@@ -1191,7 +1191,7 @@ describe('PR 뒤 자동화(3.5.0)', () => {
     expect(f.logs).toEqual([{ name: 'test', tail: 'Error: expected 1 got 2', url: JOB }]);
     expect(prView(pr({ state: 'DONE', mergeKind: 'human_button', mergeSha: 'f'.repeat(40), mergedAt: null }), T0)).toMatchObject({
       reason: null,
-      merged: '사람이 병합(병합 버튼·메신저) · fffffff',
+      merged: '사람이 병합(병합 버튼) · fffffff',
     });
     // CI 를 기다리는 중: 까닭은 병합 대기에서만
     const waitingCi = detail({
@@ -1351,9 +1351,8 @@ describe('PR 뒤 자동화(3.5.0)', () => {
       show: true,
       waiting: true,
       blocked: false,
-      note: '메신저 자기방에서는 「병합」「중단」「diff」「피드백: …」 만 인정됩니다(「진행」은 병합이 아닙니다)',
+      note: '병합은 「병합」 버튼으로만 합니다. 글로 적은 답은 피드백으로 전달됩니다.',
     });
-    expect(actionView(pr(), { activeIds: [2, 1], busyIds: [] }).note).toContain('병합 shop#12');
   });
 
   describe('PR 탭의 병합 관문 절(3.7.0)', () => {

@@ -2,7 +2,7 @@
  * 화면(탭) 목록 — 서버와 화면(`web/`)이 함께 쓴다. 이 폴더(`src/api`)의 파일은 아무것도 가져오지 않는다(화면 빌드가 그대로 묶는다).
  *
  * 화면 주소는 `/home`·`/agent` 처럼 확장자가 없다. 서버는 이 주소에 화면 앱(`static/app/index.html`)을 내주고, 화면 앱이 탭을 고른다.
- * 옛 주소(`pages` — 옛 화면 문서 `/agent.html#…` 와 이름이 바뀐 화면의 예전 주소 `/platform`, 알림·메신저 글의 링크와 즐겨찾기에 남아 있다)는
+ * 옛 주소(`pages` — 옛 화면 문서 `/agent.html#…` 와 이름이 바뀐 화면의 예전 주소 `/platform`, 알림 글의 링크와 즐겨찾기에 남아 있다)는
  * 서버가 화면 주소로 넘긴다.
  */
 export interface Screen {
@@ -23,9 +23,14 @@ export const SCREENS: readonly Screen[] = [
   { id: 'agent', path: '/agent', pages: ['/agent.html'], label: '에이전트', key: '2' },
   { id: 'research', path: '/research', pages: ['/research.html'], label: '리서치', key: '3' },
   { id: 'workspace', path: '/workspace', pages: ['/workspace.html'], label: '작업 공간', key: '4' },
-  { id: 'messenger', path: '/messenger', pages: ['/messenger.html'], label: '메신저', key: '5' },
-  // 3.3.0 에 「플랫폼」(/platform)에서 이름을 바꿨다 — 예전 알림 링크·즐겨찾기를 위해 옛 주소 둘을 받는다
-  { id: 'settings', path: '/settings', pages: ['/platform', '/platform.html'], label: '설정', key: '6' },
+  // 3.3.0 에 「플랫폼」(/platform)에서 이름을 바꿨고, 3.11.0 에 메신저 화면을 뺐다 — 즐겨찾기와 예전 알림 링크를 위해 옛 주소를 받는다
+  {
+    id: 'settings',
+    path: '/settings',
+    pages: ['/platform', '/platform.html', '/messenger', '/messenger.html'],
+    label: '설정',
+    key: '5',
+  },
 ];
 
 /** 첫 화면 */

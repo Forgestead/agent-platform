@@ -54,9 +54,9 @@ export interface ResearchJobView {
   readonly inputTokens: number;
   readonly outputTokens: number;
   readonly elapsedMs: number;
-  /** 끝나면 메신저로 알릴지 */
+  /** 쓰지 않는다(메신저로 알릴지 — 3.11.0 에 뺐다) */
   readonly notify: boolean;
-  /** dashboard · messenger · routine */
+  /** dashboard · routine(messenger 는 메신저로 받은 옛 기록) */
   readonly requester: string | null;
   /** 2차 검증을 하는지 */
   readonly verify: boolean;

@@ -30,11 +30,6 @@ export const ABORTED = 'ABORTED';
 export const EVENT_BASE = 3_000_000_000;
 /** 사용량 기록·엔진의 구분. */
 export const SOURCE = 'workspace';
-/** 메신저로 접수한 차례(끝나면 메신저로 답한다). 화면은 null. */
-export const ORIGIN_MESSENGER = 'messenger';
-/** 메신저로 보내는 글의 접두어. 어댑터가 자기가 보낸 글로 거른다(`MessengerPort.receiveSelf` 규약). */
-export const PFX = '[작업] ';
-
 export function eventId(turnId: number): number {
   return EVENT_BASE + turnId;
 }
@@ -179,45 +174,6 @@ export function detail(input: Record<string, unknown> | null | undefined): strin
     d = JSON.stringify(input, null, 2);
   }
   return d.length <= 6000 ? d : `${d.slice(0, 6000)}\n…(이하 생략)`;
-}
-
-/** 메신저 글에서 작업 공간 이름과 요청을 가르는 첫 콜론(반각·전각). 주소의 `://` 와 드라이브 문자(`C:\`)는 건너뛴다. 없으면 -1. */
-export function indexOfColon(t: string): number {
-  for (let i = 0; i < t.length; i++) {
-    const c = t[i];
-    if (c === '：') {
-      return i;
-    }
-    if (c === ':') {
-      const url = t.startsWith('://', i);
-      const drive = i === 1 && i + 1 < t.length && (t[2] === '\\' || t[2] === '/');
-      if (url) {
-        return -1; // 이름 자리에 주소가 왔다: 이름 지정이 없는 요청으로 본다
-      }
-      if (!drive) {
-        return i;
-      }
-    }
-  }
-  return -1;
-}
-
-/** 이름으로 작업 공간 찾기: 정확히 같은 이름 → 그 글자로 시작하는 유일한 것 → 그 글자를 포함하는 유일한 것. */
-export function match<T extends Pick<Workspace, 'name'>>(all: readonly T[], name: string | null | undefined): T | null {
-  const n = (name ?? '').trim().toLowerCase();
-  if (n === '') {
-    return null;
-  }
-  const exact = all.find((w) => w.name.toLowerCase() === n);
-  if (exact !== undefined) {
-    return exact;
-  }
-  const pre = all.filter((w) => w.name.toLowerCase().startsWith(n));
-  if (pre.length === 1) {
-    return pre[0]!;
-  }
-  const has = all.filter((w) => w.name.toLowerCase().includes(n));
-  return has.length === 1 ? has[0]! : null;
 }
 
 /** 화면에 보내는 차례(Java `WorkspaceTurn` 의 JSON 과 같은 이름 — 시각은 ISO 글). `checkpoint` 는 되돌리기 지점이 남아 있는가. */

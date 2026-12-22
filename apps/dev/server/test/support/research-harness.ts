@@ -40,8 +40,6 @@ export interface ResearchHarnessOptions {
   env?: Record<string, string>;
   /** 대상 프로젝트(기본 `acme/batch`). */
   projects?: string[];
-  /** 메신저 알림 유형이 켜져 있는가(기본 켜짐). */
-  channelOn?: boolean;
 }
 
 export interface ResearchHarness {
@@ -58,8 +56,6 @@ export interface ResearchHarness {
   /** 첨부 보관 폴더. */
   attachRoot: string;
   models: AgentModels;
-  /** 메신저로 나간 글. */
-  sent: string[];
   usage: { limited: boolean; untilText: string | null };
   clock: { now: number };
   /** 질의 한 건(없으면 오류). */
@@ -111,12 +107,10 @@ export function researchHarness(options: ResearchHarnessOptions = {}): ResearchH
     reviewEffort: 'low',
   };
   const usage = { limited: false, untilText: null as string | null };
-  const sent: string[] = [];
   let ids = 0;
   const service = new ResearchService({
     config,
     issue,
-    port: 8777,
     jobs,
     agent,
     git,
@@ -127,7 +121,6 @@ export function researchHarness(options: ResearchHarnessOptions = {}): ResearchH
     usage: { isLimited: () => usage.limited, limitUntilText: () => usage.untilText },
     notifications,
     attachments,
-    channel: { enabled: () => options.channelOn ?? true, send: (text) => void sent.push(text) },
     newId: () => `sid-${++ids}`,
     now,
   });
@@ -145,7 +138,6 @@ export function researchHarness(options: ResearchHarnessOptions = {}): ResearchH
     attachments,
     attachRoot,
     models,
-    sent,
     usage,
     clock,
     job(id) {

@@ -5,7 +5,7 @@ import { notices } from '../lib/notices.ts';
 import { screenById, type Target, targetOf, titleOf } from './routes.ts';
 
 /**
- * 탭 전환 셸. 이 앱이 한 창의 문서 하나다: 여섯 화면을 모두 이 문서 안에 그린다(한 번 연 화면은 가려 둘 뿐 지우지 않는다 —
+ * 탭 전환 셸. 이 앱이 한 창의 문서 하나다: 다섯 화면을 모두 이 문서 안에 그린다(한 번 연 화면은 가려 둘 뿐 지우지 않는다 —
  * 입력·스크롤이 남는다). 주소는 보이는 탭에 맞춘다(`/agent#ref=…`) — 새로고침·주소 복사·뒤로 가기가 그대로 된다.
  */
 

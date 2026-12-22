@@ -13,9 +13,7 @@ import { type IssueConfig, issueConfig, parseBool, parseCount } from './issue.ts
 import { type MaintainConfig, maintainConfig } from './maintain.ts';
 import { type McpConfig, mcpConfig } from './mcp.ts';
 import { peersConfig } from './peers.ts';
-import { type PlatformConfig, platformConfig } from './platform.ts';
 import { type ResearchConfig, researchConfig } from './research.ts';
-import { type TelegramConfig, telegramConfig } from './telegram.ts';
 import { type UsageConfig, usageConfig } from './usage.ts';
 import { type WorkspaceConfig, workspaceConfig } from './workspace.ts';
 
@@ -36,10 +34,6 @@ export interface AppConfig {
   readonly workspace: WorkspaceConfig;
   readonly maintain: MaintainConfig;
   readonly mcp: McpConfig;
-  /** Telegram 메신저 어댑터(`PLATFORM_MESSENGER=telegram` 일 때만 쓰인다). */
-  readonly telegram: TelegramConfig;
-  /** 포트 구현체 고르기(`PLATFORM_MESSENGER`). */
-  readonly platform: PlatformConfig;
   readonly usage: UsageConfig;
   /** 떠 있는 플랫폼 찾기(`FORGESTEAD_RUN_DIR`, `FORGESTEAD_PEERS` — research·video 와 같은 키). 상단바의 전환 메뉴가 쓴다. */
   readonly peers: PeerOptions;
@@ -96,8 +90,6 @@ export function loadConfig(osEnv: EnvMap, fileEnv: ReadonlyMap<string, string>, 
     workspace: workspaceConfig(get),
     maintain: maintainConfig(get),
     mcp: mcpConfig(get),
-    telegram: telegramConfig(get),
-    platform: platformConfig(get),
     usage: usageConfig(get),
     peers: peersConfig(get),
   };

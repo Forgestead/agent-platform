@@ -266,7 +266,7 @@ describe('에이전트 화면 API', () => {
     await toDesignWait(h);
     expect((await get(handler, '/api/agent/sessions/1/diff')).body).toEqual({ available: false, diff: '', head: null, missing: false });
     h.agent.script.push(result(SUMMARY), result('## 판정\nPASS'));
-    h.service.deliverReply('진행');
+    h.service.injectReply('진행');
     await h.settle();
     expect((await get(handler, '/api/agent/sessions/1/diff?maxChars=10')).body).toEqual({
       available: true,

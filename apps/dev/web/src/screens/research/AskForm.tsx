@@ -134,7 +134,6 @@ export function AskForm({
         model: ask.model,
         effort: ask.effort,
         verify: ask.verify,
-        notify: routine.notify,
         enabled: cur ? cur.enabled : true,
       });
       toast(r.result, r.ok ? 'ok' : 'err');
@@ -285,22 +284,7 @@ export function AskForm({
             ))}
           </div>
           <div className="foot">
-            <label
-              className="hint"
-              style={{ display: 'flex', gap: 6, alignItems: 'center', cursor: 'pointer', flex: 1 }}
-              title="완료되면 자기방에 [질의] 알림을 보냅니다(메신저 연결 시)"
-            >
-              <input
-                type="checkbox"
-                id="rfNotify"
-                checked={routine?.notify ?? false}
-                onChange={(e) => {
-                  const v = e.target.checked;
-                  ask.setRoutine((f) => (f === null ? f : { ...f, notify: v }));
-                }}
-              />{' '}
-              완료 알림
-            </label>
+            <span style={{ flex: 1 }} />
             <button type="button" className="btn sm" onClick={() => ask.setRoutine(null)}>
               취소
             </button>

@@ -23,7 +23,7 @@ export class AgentAnalyze {
       return; // 선점(NEW→ANALYZING) 뒤 그 사이에 중단됐다
     }
     events.emit(id, STATE, `${NEW} → ${ANALYZING}`, ANALYZING);
-    notifier.sendSelf(`${PFX}분석 시작: ${sessionRef(s)} — ${s.issueTitle}\n소스를 받아 원인/설계를 정리합니다. (수 분 소요)`);
+    notifier.send(`${PFX}분석 시작: ${sessionRef(s)} — ${s.issueTitle}\n소스를 받아 원인/설계를 정리합니다. (수 분 소요)`);
     // 설계 확인 자동일 때 보낼 안내(「바로 수정을 시작합니다」). 중단되지 않은 것을 확인한 뒤에 보낸다
     let autoText: string | null = null;
     try {
@@ -36,7 +36,7 @@ export class AgentAnalyze {
         autoText = await this.#designMessage(s, r.text, true);
       } else {
         this.#c.toWait(s, DESIGN_WAIT);
-        this.#c.notifyWait(s, await this.#designMessage(s, r.text));
+        this.#c.notifyWait(await this.#designMessage(s, r.text));
       }
     } catch (e) {
       if (e instanceof UsageLimitError) {
@@ -60,7 +60,7 @@ export class AgentAnalyze {
         await this.#c.abort.abort(id, '사용자 요청');
         return;
       }
-      notifier.sendSelf(autoText);
+      notifier.send(autoText);
       await this.#proceedDesignAuto(s);
     }
   }
@@ -109,7 +109,7 @@ export class AgentAnalyze {
         return true;
       }
       events.emit(id, STATE, `${PREPARING} → ${READY}`, READY);
-      notifier.sendSelf(`${PFX}다음 이슈 선분석 완료: ${sessionRef(s)} — ${s.issueTitle}\n현재 건이 끝나면 바로 설계안을 보여드립니다.`);
+      notifier.send(`${PFX}다음 이슈 선분석 완료: ${sessionRef(s)} — ${s.issueTitle}\n현재 건이 끝나면 바로 설계안을 보여드립니다.`);
     } catch (e) {
       const now = sessions.find(id);
       if (this.#c.pr.abortRequested.has(id) || now === null || now.state !== PREPARING) {
@@ -153,7 +153,7 @@ export class AgentAnalyze {
     s.state = READY; // 전이 기록의 from 상태
     this.#c.toWait(s, DESIGN_WAIT);
     events.emit(id, INFO, '선분석 결과 제시 — 사용자 확인 대기');
-    this.#c.notifyWait(s, await this.#designMessage(s, s.designText ?? ''));
+    this.#c.notifyWait(await this.#designMessage(s, s.designText ?? ''));
     this.#c.schedule.prefetchIfPossible();
   }
 
@@ -172,7 +172,7 @@ export class AgentAnalyze {
     }
     s.state = READY; // 전이 기록의 from 상태(fix 가 READY → FIXING 으로 남긴다)
     events.emit(id, INFO, '선분석 결과 — 확인할 점이 없어 바로 수정합니다');
-    notifier.sendSelf(text);
+    notifier.send(text);
     this.#c.schedule.prefetchIfPossible();
     await this.#proceedDesignAuto(s);
   }
@@ -275,7 +275,7 @@ export class AgentAnalyze {
     const { notifier, sessions } = this.#c.d;
     s.feedbackRounds += 1;
     this.#c.transition(s, ANALYZING);
-    notifier.sendSelf(`${PFX}피드백 반영해 설계를 다시 정리합니다…`);
+    notifier.send(`${PFX}피드백 반영해 설계를 다시 정리합니다…`);
     const r = await this.#c.runAgent(
       s,
       `설계 수정 ${s.feedbackRounds}`,
@@ -295,7 +295,6 @@ export class AgentAnalyze {
     sessions.update(s);
     this.#c.toWait(s, DESIGN_WAIT);
     this.#c.notifyWait(
-      s,
       `${PFX}설계안(수정 ${s.feedbackRounds}) ${sessionRef(s)}\n\n${r.text}\n\n${await this.#branchPlan(s)}\n\n${askDesign()}`,
     );
   }

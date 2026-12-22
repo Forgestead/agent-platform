@@ -97,7 +97,6 @@ export function exportBundle(d: BundleDeps): Record<string, unknown> {
       verify: r.verify,
       days: r.days,
       runAt: r.runAt,
-      notify: r.notify,
       enabled: r.enabled,
     })),
     settings: {
@@ -214,7 +213,6 @@ export async function importBundle(d: BundleDeps, b: unknown): Promise<ImportRes
         verify: n.verify === undefined || n.verify === null ? null : bool(n.verify, false),
         days: text(n, 'days'),
         runAt: text(n, 'runAt'),
-        notify: bool(n.notify, false),
         enabled: bool(n.enabled, true),
       });
       ids.set(saved.name, saved.id);

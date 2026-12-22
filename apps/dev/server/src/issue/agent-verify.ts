@@ -28,7 +28,7 @@ export class AgentVerify {
     sessions.update(s);
     const round = s.verifyRounds;
     const dir = this.#c.dirOf(s);
-    notifier.sendSelf(`${PFX}수정 완료 — 검증 ${round}회차 (${sessionRef(s)}): 빌드·정적검사 후 독립 리뷰어가 확인합니다. (수 분)`);
+    notifier.send(`${PFX}수정 완료 — 검증 ${round}회차 (${sessionRef(s)}): 빌드·정적검사 후 독립 리뷰어가 확인합니다. (수 분)`);
 
     // 1) 플랫폼 검사
     const changed = await git.changedFiles(dir);
@@ -168,7 +168,7 @@ export class AgentVerify {
       return;
     }
     events.emit(s.id, REPLY, '자동 진행: 리뷰 확인 — 봇 검사 통과 · 리뷰어 PASS(설정 → 이슈 자동화)');
-    notifier.sendSelf(
+    notifier.send(
       `${PFX}수정 완료(자동 진행) ${sessionRef(s)}\n\n${s.changeSummary ?? ''}\n\n## 검증\n${verifyLine}` +
         `\n\n## git diff --stat\n${stat === '' ? '(변경 없음)' : stat}\n\n리뷰 확인 자동 — 바로 커밋·푸시하고 Draft PR 을 올립니다.`,
     );

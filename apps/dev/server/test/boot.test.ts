@@ -46,7 +46,7 @@ describe('.env 틀', () => {
     expect(config.access.allowedOrigins).toEqual([]);
     // 틀에 값이 채워진 키는 꺼 두는 스위치 하나뿐이다(나머지는 빈 값이거나 주석)
     expect([...env].filter(([, v]) => v !== '')).toEqual([['ISSUE_ENABLED', 'false']]);
-    expect(findLegacyKeys(env.keys())).toEqual({ gitlab: [], db: [] });
+    expect(findLegacyKeys(env.keys())).toEqual({ gitlab: [], db: [], messenger: [] });
   });
 
   test('틀의 비밀 키는 자식 프로세스 환경에서 지우는 목록에 있다', () => {
@@ -66,7 +66,7 @@ describe('옛 설정 키', () => {
       ['ISSUE_ENABLED', 'true'],
     ]);
     const keys = findLegacyKeys(fileEnv.keys(), ['GITLAB_ENABLED', 'GITLAB_LABEL', 'PATH']);
-    expect(keys).toEqual({ gitlab: ['GITLAB_ENABLED', 'GITLAB_LABEL', 'GITLAB_TOKEN'], db: ['DB_URL'] });
+    expect(keys).toEqual({ gitlab: ['GITLAB_ENABLED', 'GITLAB_LABEL', 'GITLAB_TOKEN'], db: ['DB_URL'], messenger: [] });
 
     const hints = legacyHints(keys);
     expect(hints.length).toBe(2);
@@ -82,6 +82,19 @@ describe('옛 설정 키', () => {
     const os = ['DB_URL', 'DB_USERNAME', 'DB_PASSWORD', 'SPRING_DATASOURCE_URL'];
     expect(legacyHints(findLegacyKeys(['ISSUE_ENABLED'], os))).toEqual([]);
     expect(findLegacyKeys(['DB_PASSWORD'], os).db).toEqual(['DB_PASSWORD']);
+  });
+
+  test('뺀 메신저의 키는 .env 에 값이 있을 때만 알린다', () => {
+    const file = ['PLATFORM_MESSENGER', 'TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID'];
+    // 예전 틀이 넣어 둔 빈 줄이나 OS 환경변수로는 경고하지 않는다
+    expect(findLegacyKeys(file, [], () => false).messenger).toEqual([]);
+    expect(findLegacyKeys([], file).messenger).toEqual([]);
+    const keys = findLegacyKeys(file, [], (key) => key !== 'TELEGRAM_CHAT_ID');
+    expect(keys.messenger).toEqual(['PLATFORM_MESSENGER', 'TELEGRAM_BOT_TOKEN']);
+    const hints = legacyHints(keys);
+    expect(hints).toHaveLength(1);
+    expect(hints[0]).toContain('PLATFORM_MESSENGER, TELEGRAM_BOT_TOKEN');
+    expect(hints[0]).toContain('agent-mobile');
   });
 
   test('옛 키가 없으면 안내도 없다', () => {

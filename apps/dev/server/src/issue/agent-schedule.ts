@@ -218,7 +218,7 @@ export class AgentSchedule {
       this.#c.limitPaused.delete(id);
       const verify = kind === 'VERIFY';
       events.emit(id, REPLY, `자동 재개: 사용량 한도 리셋 → ${verify ? '검증 다시 실행' : '수정 이어서 진행'}`);
-      notifier.sendSelf(`${PFX}사용량 한도가 풀려 ${sessionRef(s)} 을(를) 자동으로 이어갑니다 (${verify ? '검증 재실행' : '수정 계속'}).`);
+      notifier.send(`${PFX}사용량 한도가 풀려 ${sessionRef(s)} 을(를) 자동으로 이어갑니다 (${verify ? '검증 재실행' : '수정 계속'}).`);
       this.#c.queue.submitFor(id, async () => {
         const cur = sessions.find(id);
         if (cur === null || cur.state !== REVIEW_WAIT) {

@@ -54,7 +54,6 @@ export function researchRoutes(service: ResearchService): (app: Hono) => void {
           model: params.text('model'),
           effort: params.text('effort'),
           parentId: params.optionalInt('parentId'),
-          notify: false,
           requester: 'dashboard',
           verify: verify === null || verify.trim() === '' ? null : params.bool('verify', false),
           kind: params.text('kind'),

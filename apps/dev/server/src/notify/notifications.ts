@@ -5,8 +5,7 @@ import type { Db } from '../db/open.ts';
 import { notification } from '../db/schema.ts';
 
 /**
- * 알림함 기록(`notification`). 사용자가 알아야 할 일은 메신저 전송과 별개로 여기에 남긴다
- * (메신저는 활용하되 의존하지 않는다). 읽음 여부는 서버가 모른다 — 브라우저가 기억한다.
+ * 알림함 기록(`notification`). 사용자가 알아야 할 일은 여기에 남긴다. 읽음 여부는 서버가 모른다 — 브라우저가 기억한다.
  *
  * 저장에 실패해도 예외를 던지지 않는다(알림 때문에 본 작업이 멈추면 안 된다).
  */
@@ -47,7 +46,7 @@ export class Notifications {
     this.#add({ kind, level, title, body, link });
   }
 
-  /** 이슈 에이전트의 안내문(첫 줄 = 제목)을 알림으로 남긴다. 명령에 대한 되받아치기 같은 것은 건너뛴다. */
+  /** 이슈 에이전트의 안내문(첫 줄 = 제목)을 알림으로 남긴다. */
   addIssue(text: string | null): void {
     this.#add(issueNotice(text));
   }
@@ -102,7 +101,7 @@ export class Notifications {
 
 // ---------------------------------------------------------------- 이슈 안내문 분류(순수 함수)
 
-/** 이슈 에이전트 안내문을 알림으로. 알림이 아닌 글(되받아치기·나눠 보낸 글의 이어지는 조각·빈 글)은 null. */
+/** 이슈 에이전트 안내문을 알림으로. 빈 글은 null. */
 export function issueNotice(text: string | null | undefined): NewNotice | null {
   if (text == null) {
     return null;
@@ -113,7 +112,7 @@ export function issueNotice(text: string | null | undefined): NewNotice | null {
   }
   const nl = rest.indexOf('\n');
   const title = (nl < 0 ? rest : rest.slice(0, nl)).trim();
-  if (title === '' || title.startsWith('(관리 페이지 답변)') || title.startsWith('(계속 ')) {
+  if (title === '') {
     return null;
   }
   return { kind: 'issue', level: issueLevel(title), title, body: nl < 0 ? null : rest.slice(nl + 1), link: issueLink(rest) };

@@ -371,22 +371,20 @@ describe('자동 병합이 돌지 않는 까닭(autoMergeNote)', () => {
 });
 
 describe('관문을 약하게 만든 변경의 기록(mergePolicyLog)', () => {
-  function logSetup(sendSelf: ((text: string) => void) | null = null) {
+  function logSetup() {
     const s = setup();
     const notices: { kind: string; level: string; title: string; body: string | null | undefined; link: string | null | undefined }[] = [];
-    const sent: string[] = [];
     const at = new Date(Date.UTC(2026, 11, 7, 5, 0, 0));
     const policy = mergePolicyLog({
       automation: s.a,
       notifications: { add: (kind, level, title, body, link) => notices.push({ kind, level, title, body, link }) },
-      sendSelf: sendSelf ?? ((t) => sent.push(t)),
       now: () => at,
     });
-    return { ...s, notices, sent, at, policy };
+    return { ...s, notices, at, policy };
   }
 
-  test('정책 시각을 올리고 알림함(system, warn)·메신저로 「자동 병합 설정이 바뀜: 무엇」', () => {
-    const { d, a, notices, sent, at, policy } = logSetup();
+  test('정책 시각을 올리고 알림함(system, warn)에 「자동 병합 설정이 바뀜: 무엇」', () => {
+    const { d, a, notices, at, policy } = logSetup();
     policy.weakened('자동 병합 모드 관찰 → 켬');
     expect(a.policyAt()).toBe(at.getTime());
     expect(notices).toEqual([
@@ -398,27 +396,16 @@ describe('관문을 약하게 만든 변경의 기록(mergePolicyLog)', () => {
         link: '/settings#s=automation',
       },
     ]);
-    expect(sent).toEqual([`[봇] 자동 병합 설정이 바뀜: 자동 병합 모드 관찰 → 켬\n${POLICY_CHANGED_NOTE}`]);
-    d.close();
-  });
-
-  test('메신저 전달이 실패해도 시각·알림함은 남고 던지지 않는다', () => {
-    const { d, a, notices, policy } = logSetup(() => {
-      throw new Error('down');
-    });
-    expect(() => policy.weakened('하루 자동 병합 상한 10 → 20건')).not.toThrow();
-    expect(a.policyAt()).not.toBeNull();
-    expect(notices).toHaveLength(1);
     d.close();
   });
 
   test('프로젝트 설정: 화면·묶음은 알리고(묶음은 머리를 단다), 개발 브랜치 자동 감지는 시각만 올린다, 빈 변경은 아무것도 하지 않는다', () => {
-    const { d, a, notices, sent, policy } = logSetup();
+    const { d, a, notices, policy } = logSetup();
     policy.projectsChanged([{ project: 'acme/shop', changes: [] }], 'settings');
     expect([a.policyAt(), notices.length]).toEqual([null, 0]);
     policy.projectsChanged([{ project: 'acme/shop', changes: ['개발 브랜치 (기본 브랜치) → develop'] }], 'detect');
     expect(a.policyAt()).not.toBeNull();
-    expect([notices.length, sent.length]).toEqual([0, 0]);
+    expect(notices).toEqual([]);
     policy.projectsChanged(
       [{ project: 'acme/shop', changes: ['개발 브랜치 develop → main', '배포 브랜치로도 자동 병합 꺼짐 → 켬'] }],
       'settings',
@@ -431,7 +418,6 @@ describe('관문을 약하게 만든 변경의 기록(mergePolicyLog)', () => {
       ],
       ['자동 병합 설정이 바뀜: 구성 묶음 가져오기 — me/lib 배포 브랜치 (자동) → release', '/settings#s=projects&p=me%2Flib'],
     ]);
-    expect(sent).toHaveLength(2);
     d.close();
   });
 });

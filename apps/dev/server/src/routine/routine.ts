@@ -5,7 +5,7 @@ import { EFFORTS, MODELS } from '../research/job.ts';
 
 /**
  * 루틴(예약 질의): 정해 둔 요일·시각마다 같은 질문을 질의 워크플로우에 접수한다.
- * 예) 매주 월요일 09:00 "지난주 변경된 배치 잡 정리". 결과는 질의 탭에 쌓이고, 알림을 켜면 메신저로도 간다.
+ * 예) 매주 월요일 09:00 "지난주 변경된 배치 잡 정리". 결과는 질의 탭에 쌓이고 알림함에 남는다.
  *
  * 시각은 **이 PC 의 시간대**로 읽는다(Java 판은 Asia/Seoul 고정이었다). 개인 설치형이라 PC 의 시계가 곧 사용자의 시계다.
  */
@@ -27,7 +27,6 @@ export interface RoutineInput {
   readonly effort?: string | null;
   /** null 이면 질의 기본값. */
   readonly verify?: boolean | null;
-  readonly notify?: boolean;
   readonly enabled?: boolean;
 }
 
@@ -42,7 +41,6 @@ export interface RoutineValues {
   readonly model: string | null;
   readonly effort: string | null;
   readonly verify: boolean | null;
-  readonly notify: boolean;
   readonly enabled: boolean;
 }
 
@@ -159,7 +157,6 @@ export function normalize(input: RoutineInput): RoutineValues {
     model,
     effort,
     verify: input.verify ?? null,
-    notify: input.notify ?? false,
     enabled: input.enabled ?? true,
   };
 }

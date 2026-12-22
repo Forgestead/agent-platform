@@ -37,7 +37,7 @@ const MERGE_STATE: Readonly<Record<string, string>> = {
   UNKNOWN: 'GitHub 이 계산 중',
 };
 const MERGE_KIND: Readonly<Record<string, string>> = {
-  human_button: '사람이 병합(병합 버튼·메신저)',
+  human_button: '사람이 병합(병합 버튼)',
   human_github: '사람이 GitHub 에서 병합',
   unexpected: '예상하지 못한 병합',
   auto: '자동 병합',

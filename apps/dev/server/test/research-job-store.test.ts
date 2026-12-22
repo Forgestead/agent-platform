@@ -29,7 +29,6 @@ const root = (question = '배치 잡 목록'): NewJob => ({
   model: 'opus',
   effort: 'high',
   claudeSessionId: null,
-  notify: false,
   requester: 'dashboard',
   verify: true,
   kind: 'doc',
