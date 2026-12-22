@@ -31,6 +31,8 @@ export const ENV_KEYS = {
   googleTtsKey: 'VIDEO_AGENT_GOOGLE_TTS_KEY',
   ttsVoice: 'VIDEO_AGENT_TTS_VOICE',
   ttsRate: 'VIDEO_AGENT_TTS_RATE',
+  googleClientId: 'VIDEO_AGENT_GOOGLE_CLIENT_ID',
+  googleClientSecret: 'VIDEO_AGENT_GOOGLE_CLIENT_SECRET',
   origins: 'ACCESS_ALLOWED_ORIGINS',
   hosts: 'ACCESS_ALLOWED_HOSTS',
   ...PEER_ENV_KEYS,
@@ -70,6 +72,8 @@ export interface AppConfig {
   readonly ffmpeg: string | null;
   /** 강의 영상 음성. 키가 없으면 소리 없는 영상(읽는 시간만큼의 정적)을 만든다. */
   readonly tts: TtsConfig;
+  /** 유튜브 올리기의 OAuth 클라이언트(데스크톱 앱). 둘 중 하나라도 없으면 null(연결 단추가 안내만 한다). */
+  readonly youtube: YouTubeConfig | null;
   readonly access: AccessConfig;
   /** 떠 있는 플랫폼 찾기(알림 폴더, 켬/끔). 위 막대 「플랫폼 전환」 메뉴가 쓴다. */
   readonly peers: PeerOptions;
@@ -101,6 +105,7 @@ export function loadConfig(osEnv: EnvMap, fileEnv: ReadonlyMap<string, string>, 
     browser: get(ENV_KEYS.browser),
     ffmpeg: get(ENV_KEYS.ffmpeg),
     tts: ttsConfig(get),
+    youtube: youtubeConfig(get),
     access: accessConfig(get(ENV_KEYS.origins) ?? undefined, get(ENV_KEYS.hosts) ?? undefined),
     peers: peersConfig(get),
     staticDir: findStaticDir(),
@@ -133,7 +138,19 @@ export interface TtsConfig {
   readonly rate: number;
 }
 
-registerSecretKeys(ENV_KEYS.googleTtsKey);
+/** 유튜브 OAuth 클라이언트(사용자 본인의 Google Cloud 프로젝트, 데스크톱 앱 종류). */
+export interface YouTubeConfig {
+  readonly clientId: string;
+  readonly clientSecret: string;
+}
+
+registerSecretKeys(ENV_KEYS.googleTtsKey, ENV_KEYS.googleClientSecret);
+
+function youtubeConfig(get: (key: string) => string | null): YouTubeConfig | null {
+  const clientId = get(ENV_KEYS.googleClientId);
+  const clientSecret = get(ENV_KEYS.googleClientSecret);
+  return clientId === null || clientSecret === null ? null : { clientId, clientSecret };
+}
 
 function ttsConfig(get: (key: string) => string | null): TtsConfig {
   const raw = get(ENV_KEYS.ttsRate);

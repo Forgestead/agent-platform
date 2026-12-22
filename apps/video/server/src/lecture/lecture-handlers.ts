@@ -140,6 +140,6 @@ async function renderJob(deps: LectureHandlerDeps, job: Job, ctx: JobContext): P
   if (result.overflow.length > 0) {
     ctx.emit('INFO', `글자를 줄여도 자리에 넘친 요소: ${result.overflow.join(', ')}`);
   }
-  deps.episodes.rendered(episodeId, result.seconds);
+  deps.episodes.rendered(episodeId, result.seconds, result.chapters);
   return { episodeId, seconds: result.seconds, frames: result.frames, captured: result.captured };
 }

@@ -166,7 +166,12 @@ export class ProjectService {
     const row = this.get(id);
     const updated = this.deps.db
       .update(project)
-      .set({ approveTopics: patch.approveTopics ?? row.approveTopics, approveScripts: patch.approveScripts ?? row.approveScripts })
+      .set({
+        approveTopics: patch.approveTopics ?? row.approveTopics,
+        approveScripts: patch.approveScripts ?? row.approveScripts,
+        autoUpload: patch.autoUpload ?? row.autoUpload,
+        course: patch.course === undefined ? row.course : patch.course,
+      })
       .where(eq(project.id, id))
       .returning()
       .get();

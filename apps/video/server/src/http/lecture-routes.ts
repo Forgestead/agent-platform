@@ -4,10 +4,31 @@ import { z } from 'zod';
 
 import type { LectureSettings } from '../api/lecture.ts';
 import type { Services } from '../boot/services.ts';
+import type { ProjectRow } from '../db/schema.ts';
 import { jobView } from '../jobs/views.ts';
 import { jsonBody } from './respond.ts';
 
-const SETTINGS = z.object({ approveTopics: z.boolean().optional(), approveScripts: z.boolean().optional() });
+const SETTINGS = z.object({
+  approveTopics: z.boolean().optional(),
+  approveScripts: z.boolean().optional(),
+  autoUpload: z.boolean().optional(),
+  // 빈 글이면 프로젝트 이름을 쓴다(null)
+  course: z
+    .string()
+    .max(100)
+    .nullable()
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v === null || v.trim() === '' ? null : v.trim())),
+});
+
+function settingsOf(row: ProjectRow): LectureSettings {
+  return {
+    approveTopics: row.approveTopics,
+    approveScripts: row.approveScripts,
+    autoUpload: row.autoUpload,
+    course: row.course,
+  };
+}
 
 /**
  * 강의 영상 라우트(설계 `docs/specs/2026-12-21-lecture-video.md`). 노트와 자료 올리기는 기존 자료 라우트를 쓴다.
@@ -18,15 +39,12 @@ export function lectureRoutes(s: Services): (app: Hono) => void {
     // 강의 화면: 자동 진행 설정과 편 목록
     app.get('/api/projects/:id/lecture', (c) => {
       const id = pathId(c.req.param('id'));
-      const row = s.projects.get(id);
-      const settings: LectureSettings = { approveTopics: row.approveTopics, approveScripts: row.approveScripts };
+      const settings = settingsOf(s.projects.get(id));
       return c.json({ settings, episodes: s.episodes.list(id).map((e) => s.episodes.view(e)) });
     });
     app.put('/api/projects/:id/lecture/settings', async (c) => {
       const patch = await jsonBody(c.req.raw, SETTINGS);
-      const row = s.projects.setLectureSettings(pathId(c.req.param('id')), patch);
-      const settings: LectureSettings = { approveTopics: row.approveTopics, approveScripts: row.approveScripts };
-      return c.json(settings);
+      return c.json(settingsOf(s.projects.setLectureSettings(pathId(c.req.param('id')), patch)));
     });
     // 주제 나누기 시작(다시 나누기도 같다)
     app.post('/api/projects/:id/lecture/topics', (c) => c.json(jobView(s.episodes.startTopics(pathId(c.req.param('id'))))));

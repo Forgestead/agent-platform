@@ -64,7 +64,7 @@ export function specFor(kind: JobKind, stage: StageName | null): JobSpec {
   if (kind === 'MATERIAL') {
     return MATERIAL_SPEC;
   }
-  if (kind === 'TOPICS' || kind === 'EPISODE' || kind === 'RENDER') {
+  if (kind === 'TOPICS' || kind === 'EPISODE' || kind === 'RENDER' || kind === 'UPLOAD') {
     throw new Error(`강의 작업(${kind})은 lectureRequest 로 만든다.`);
   }
   const s = kind === 'REVISE' ? stage : kind;

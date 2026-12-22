@@ -6,6 +6,7 @@ import m1 from './0001_add_category_target_comment.sql' with { type: 'text' };
 import m2 from './0002_job_queue_pause.sql' with { type: 'text' };
 import m3 from './0003_add_speech_rate.sql' with { type: 'text' };
 import m4 from './0004_add_lecture_episode.sql' with { type: 'text' };
+import m5 from './0005_add_youtube.sql' with { type: 'text' };
 
 /** 적용 순서대로. 이미 낸 항목은 고치거나 지우지 않는다. */
 export const MIGRATIONS: readonly Migration[] = [
@@ -14,4 +15,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { tag: '0002_job_queue_pause', sql: m2 },
   { tag: '0003_add_speech_rate', sql: m3 },
   { tag: '0004_add_lecture_episode', sql: m4 },
+  { tag: '0005_add_youtube', sql: m5 },
 ];

@@ -12,9 +12,11 @@ import type { EpisodeVisual } from './visual.ts';
  * - `WRITTEN`: 화면 설계가 있다(대본 승인을 켜면 승인을 기다린다).
  * - `RENDERING`: 렌더 작업이 줄에 있거나 돈다.
  * - `RENDERED`: 영상이 나왔다.
+ * - `UPLOADING`: 유튜브 올리기 작업이 줄에 있거나 돈다.
+ * - `UPLOADED`: 유튜브에 올렸다(공개 여부는 `youtube.privacy`).
  * - `FAILED`: 마지막 작업이 실패했다(`error`).
  */
-export const EPISODE_STATUSES = ['PLANNED', 'WRITING', 'WRITTEN', 'RENDERING', 'RENDERED', 'FAILED'] as const;
+export const EPISODE_STATUSES = ['PLANNED', 'WRITING', 'WRITTEN', 'RENDERING', 'RENDERED', 'UPLOADING', 'UPLOADED', 'FAILED'] as const;
 export type EpisodeStatus = (typeof EPISODE_STATUSES)[number];
 
 export const EPISODE_STATUS_LABELS: Readonly<Record<EpisodeStatus, string>> = {
@@ -23,6 +25,8 @@ export const EPISODE_STATUS_LABELS: Readonly<Record<EpisodeStatus, string>> = {
   WRITTEN: '대본, 화면 완료',
   RENDERING: '영상 만드는 중',
   RENDERED: '영상 완료',
+  UPLOADING: '유튜브에 올리는 중',
+  UPLOADED: '유튜브에 올림',
   FAILED: '실패',
 };
 
@@ -43,6 +47,30 @@ export interface LectureSettings {
   readonly approveTopics: boolean;
   /** 편의 화면 설계 뒤 사람이 승인해야 렌더링한다. */
   readonly approveScripts: boolean;
+  /** 영상이 나오면 유튜브에 비공개로 올린다(유튜브를 연결했을 때만). */
+  readonly autoUpload: boolean;
+  /** 과목 이름(유튜브 재생목록 이름). null 이면 프로젝트 이름. */
+  readonly course: string | null;
+}
+
+/** 유튜브 공개 범위. 올릴 때는 늘 `private` 이고, 사람이 확인한 뒤 `public` 으로 바꾼다. */
+export const PRIVACIES = ['private', 'unlisted', 'public'] as const;
+export type Privacy = (typeof PRIVACIES)[number];
+
+export const PRIVACY_LABELS: Readonly<Record<Privacy, string>> = {
+  private: '비공개',
+  unlisted: '일부 공개',
+  public: '공개',
+};
+
+/** 유튜브에 올린 편. */
+export interface EpisodeYouTube {
+  readonly videoId: string;
+  readonly url: string;
+  readonly privacy: Privacy;
+  readonly uploadedAt: number;
+  /** 썸네일을 넣지 못한 이유(채널 인증 전 등). 넣었으면 null. */
+  readonly thumbnailError: string | null;
 }
 
 export interface EpisodeView extends EpisodeTopic {
@@ -59,6 +87,8 @@ export interface EpisodeView extends EpisodeTopic {
   readonly videoSec: number | null;
   /** 영상 파일 주소(프로젝트 파일 주소). 없으면 null. */
   readonly videoUrl: string | null;
+  /** 유튜브에 올렸으면 그 정보. */
+  readonly youtube: EpisodeYouTube | null;
   readonly createdAt: number;
 }
 
@@ -67,3 +97,28 @@ export const EPISODES_MAX = 12;
 /** 편 목표 길이의 범위(초). 정한 방향은 10분 안팎. */
 export const EPISODE_MIN_SEC = 180;
 export const EPISODE_MAX_SEC = 900;
+
+/** 유튜브 연결 상태(화면의 연결 카드). */
+export interface YouTubeStatus {
+  /** `.env` 에 OAuth 클라이언트가 있다. */
+  readonly configured: boolean;
+  readonly connected: boolean;
+  readonly channelId: string | null;
+  readonly channelTitle: string | null;
+}
+
+/** 올린 영상 하나의 통계. 분석(시청 시간)은 하루 이틀 늦게 잡히고, 못 읽으면 null. */
+export interface VideoStats {
+  readonly episodeId: number;
+  readonly videoId: string;
+  readonly views: number;
+  readonly likes: number;
+  readonly watchMinutes: number | null;
+  readonly avgViewSec: number | null;
+}
+
+/** 유튜브 제목, 설명의 한계(YouTube Data API). */
+export const YT_TITLE_MAX = 100;
+export const YT_DESCRIPTION_MAX_BYTES = 5000;
+/** 유튜브 썸네일 한계(2MB). */
+export const THUMBNAIL_MAX_BYTES = 2 * 1024 * 1024;

@@ -82,6 +82,14 @@ YouTube Data API v3, 사용자 본인의 Google Cloud OAuth 클라이언트(데�
   번)으로 둔다.
 - 하는 일: 비공개 올리기(제목, 설명에 챕터, 태그), 자막(`captions.insert`), 썸네일(`thumbnails.set`), 과목 재생목록
   만들고 넣기, 공개로 바꾸기, 제목, 설명, 썸네일 고치기, 통계(Data API 조회수, Analytics API 시청 시간).
+- 구현(0.13.0, `src/youtube/`): PKCE S256 과 `state`, 받기 주소 `http://127.0.0.1:<포트>/api/youtube/callback`. 권한은
+  `youtube.force-ssl`(자막에 필요, 올리기와 고치기를 덮는다)과 `yt-analytics.readonly`. 새로 고침 토큰은 DB 한 행
+  (`youtube_account`)에만 두고 응답에 싣지 않는다. 취소된 토큰(`invalid_grant`)이면 그 행을 지운다.
+- 올리기 작업 `UPLOAD`(서버만): 재개 가능 올리기 -> 자막 -> 썸네일(poster 를 1280x720 JPEG 로) -> 과목 재생목록.
+  영상이 올라간 뒤의 단계 실패는 작업을 실패로 만들지 않는다(다시 하면 같은 영상이 또 올라간다). 분류는 교육(27),
+  AI 목소리라 `containsSyntheticMedia` 를 켠다. 렌더가 끝나면 자동 올리기(설정 `autoUpload`, 기본 켬, 연결했을 때만).
+  다시 만든 편은 이미 올렸으면 자동으로 다시 올리지 않는다.
+- 과목 이름은 강의 설정 `course`(비우면 프로젝트 이름)이고 재생목록은 과목마다 하나(`youtube_playlist`).
 
 ## 단계(PR)
 
@@ -89,7 +97,7 @@ YouTube Data API v3, 사용자 본인의 Google Cloud OAuth 클라이언트(데�
 2. 과목, 강의, 편 기록과 「강의」 작업: 노트 가져오기(올리기, GitHub 경로), 주제 나누기, 편 대본과 화면 설계, 자동 이음과
    승인 설정, 렌더 작업.
 3. Google TTS 엔진(0.12.0). 설정 화면은 5단계 화면과 함께.
-4. 유튜브 연결(OAuth), 비공개 올리기, 자막, 재생목록, 공개 단추.
+4. 유튜브 연결(OAuth), 비공개 올리기, 자막, 재생목록, 공개 단추(0.13.0, API). 화면은 5단계와 함께.
 5. 올린 영상 관리 화면: 통계, 제목, 설명, 썸네일 고치기.
 6. 분위기 이미지(이미지 생성 AI, 선택).
 

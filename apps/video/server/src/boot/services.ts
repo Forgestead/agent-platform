@@ -18,6 +18,9 @@ import { registerLectureHandlers, type RenderEpisode } from '../lecture/lecture-
 import { ProjectService } from '../project/project-service.ts';
 import { renderEpisode } from '../render/render-episode.ts';
 import { StageService } from '../stage/stage-service.ts';
+import type { FetchLike } from '../youtube/google-oauth.ts';
+import { registerYouTubeHandlers } from '../youtube/youtube-handlers.ts';
+import { YouTubeService } from '../youtube/youtube-service.ts';
 
 /** 실행기(core `runClaude`). 시험은 core `fakeRunner().run` 을 넘긴다. */
 export type RunClaude = (request: ClaudeRunRequest) => Promise<ClaudeRunResult>;
@@ -28,6 +31,8 @@ export interface ServicesOptions {
   readonly runClaude: RunClaude;
   /** 강의 영상 렌더링. 주지 않으면 실제 렌더러(브라우저, ffmpeg). 시험은 가짜를 넘긴다. */
   readonly renderEpisode?: RenderEpisode;
+  /** Google API 호출(유튜브). 주지 않으면 전역 `fetch`. 시험은 가짜를 넘긴다. */
+  readonly fetch?: FetchLike;
 }
 
 export interface Services {
@@ -40,6 +45,7 @@ export interface Services {
   readonly assets: AssetService;
   readonly stages: StageService;
   readonly episodes: EpisodeService;
+  readonly youtube: YouTubeService;
   /** 끊긴 작업을 닫고 자료 상태를 맞춘 뒤 작업 줄을 돌린다. */
   start(): void;
   /** 도는 작업을 중단하고 기다린다(줄 선 작업은 다음 기동에 돈다). */
@@ -60,7 +66,16 @@ export function createServices(options: ServicesOptions): Services {
   const projects = new ProjectService({ db, home: config.home, jobs, records, abortJob });
   const assets = new AssetService({ db, projects, records, submit, abortJob });
   const stages = new StageService({ db, jobs, projects, assets, records, submit });
-  const episodes = new EpisodeService({ db, jobs, projects, assets, records, submit });
+  const youtube = new YouTubeService({ db, config, fetch: options.fetch ?? ((input, init) => fetch(input, init)) });
+  const episodes = new EpisodeService({
+    db,
+    jobs,
+    projects,
+    assets,
+    records,
+    submit,
+    youtubeReady: () => youtube.connected(),
+  });
 
   // 자료 분석이 어떻게 끝났든(완료·실패·중단, 줄에서 중단) 자료 상태를 맞춘다
   jobEvents.subscribe((message) => {
@@ -82,6 +97,7 @@ export function createServices(options: ServicesOptions): Services {
     runClaude: options.runClaude,
     renderEpisode: options.renderEpisode ?? renderEpisode,
   });
+  registerYouTubeHandlers(queue, { config, projects, episodes, youtube });
 
   let started = false;
   return {
@@ -94,6 +110,7 @@ export function createServices(options: ServicesOptions): Services {
     assets,
     stages,
     episodes,
+    youtube,
     start() {
       if (started) {
         return;
@@ -114,11 +131,11 @@ export function createServices(options: ServicesOptions): Services {
           assets.finishFromJob(job);
         }
       }
-      // 편도 같다: 쓰는 중, 만드는 중에 끊긴 편을 실패로 맞춘다
+      // 편도 같다: 쓰는 중, 만드는 중, 올리는 중에 끊긴 편을 실패로 맞춘다
       for (const row of db
         .select()
         .from(episode)
-        .where(inArray(episode.status, ['WRITING', 'RENDERING']))
+        .where(inArray(episode.status, ['WRITING', 'RENDERING', 'UPLOADING']))
         .all()) {
         const job = row.jobId === null ? null : jobs.find(row.jobId);
         if (job !== null && isFinished(job.status)) {
