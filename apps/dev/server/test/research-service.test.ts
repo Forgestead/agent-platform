@@ -172,7 +172,6 @@ describe('질의 실행', () => {
       `리서치 #${j.id} 완료: Batch job 목록 정리해줘`,
       `/research#r=${j.id}`,
     ]);
-    expect(h.sent).toEqual([]); // 화면에서 올린 질문은 메신저로 알리지 않는다
     expect(h.service.busy()).toBe(false);
   });
 
@@ -600,7 +599,7 @@ describe('중단', () => {
     const run = held();
     h.agent.script.push(run.step, result('# 둘째'));
     h.agent.killable.add('sid-1');
-    const a = await h.service.submit({ question: '하나', projects: ['batch'], notify: true, requester: 'messenger' });
+    const a = await h.service.submit({ question: '하나', projects: ['batch'] });
     const b = await h.service.submit({ question: '둘', projects: ['batch'] });
     await run.started;
     expect(h.service.abort(a.id)).toBe(`#${a.id} 중단 요청을 접수했습니다. (실행 중이던 질의를 종료합니다)`);
@@ -610,7 +609,6 @@ describe('중단', () => {
     const done = h.job(a.id);
     expect([done.state, done.resultMd, done.lastError]).toEqual([ABORTED, null, '사용자 중단']);
     expect(h.log(a.id)).toContain('INFO 중단 요청 — 실행 중인 Claude 프로세스 종료');
-    expect(h.sent).toEqual([`[질의] #${a.id} 중단: 하나\n사용자 중단\nhttp://localhost:8777/research#r=${a.id}`]);
     expect(h.notifications.recent().find((n) => n.title.includes(`#${a.id}`))!.level).toBe('warn');
     // 다음 질의는 이어서 돈다
     expect(h.job(b.id).state).toBe(DONE);
@@ -655,7 +653,6 @@ describe('기동 정리', () => {
       model: 'opus',
       effort: 'high',
       claudeSessionId: 'old',
-      notify: false,
       requester: 'dashboard',
       verify: false,
       kind: 'doc',
@@ -670,7 +667,6 @@ describe('기동 정리', () => {
       model: 'opus',
       effort: 'high',
       claudeSessionId: null,
-      notify: false,
       requester: 'dashboard',
       verify: false,
       kind: 'doc',
@@ -695,7 +691,6 @@ describe('기동 정리', () => {
         model: 'opus',
         effort: 'high',
         claudeSessionId: null,
-        notify: false,
         requester: null,
         verify: false,
         kind: 'doc',
@@ -722,7 +717,6 @@ describe('기동 정리', () => {
       model: 'opus',
       effort: 'high',
       claudeSessionId: 'old',
-      notify: false,
       requester: null,
       verify: false,
       kind: 'doc',
@@ -732,56 +726,6 @@ describe('기동 정리', () => {
     expect(h.service.abort(stuck.id)).toBe(`#${stuck.id} 중단 요청을 접수했습니다.`);
     expect([h.job(stuck.id).state, h.job(stuck.id).lastError]).toEqual([ABORTED, '사용자 중단']);
     expect(h.log(stuck.id)).toContain('STATE RUNNING → ABORTED');
-  });
-});
-
-describe('메신저', () => {
-  test('`질문 …` 접수: 한 줄 안내, 끝나면 요약을 평문으로 알린다', async () => {
-    h = researchHarness();
-    h.agent.script.push(result(DOC));
-    const reply = await h.service.submitFromMessenger('batch: 스케줄 job 목록');
-    const [root] = h.jobs.findRoots(1);
-    expect(reply).toBe(
-      `#${root!.id} 접수 (acme/batch · opus/high). 소스를 훑어 문서로 정리한 뒤 알려드립니다(보통 5~20분). 진행: http://localhost:8777/research#r=${root!.id}`,
-    );
-    expect([root!.notify, root!.requester]).toEqual([true, 'messenger']);
-    await h.settle();
-    expect(h.sent).toEqual([
-      `[질의] #${root!.id} 완료: 스케줄 job 목록\n- 총 3개 job\n전체 문서: http://localhost:8777/research#r=${root!.id}`,
-    ]);
-  });
-
-  test('요약 절이 없으면 문서 앞부분을, 실패하면 이유를 알린다', async () => {
-    h = researchHarness();
-    h.agent.script.push(result('절 없는 답'), new AgentError('claude(agent) 실패 (exit=1): 끊김'));
-    await h.service.submitFromMessenger('batch: 하나');
-    await h.service.submitFromMessenger('batch: 둘');
-    await h.settle();
-    const [second, first] = h.jobs.findRoots(2);
-    expect(h.sent).toEqual([
-      `[질의] #${first!.id} 완료: 하나\n절 없는 답\n전체 문서: http://localhost:8777/research#r=${first!.id}`,
-      `[질의] #${second!.id} 실패: 둘\nclaude(agent) 실패 (exit=1): 끊김\nhttp://localhost:8777/research#r=${second!.id}`,
-    ]);
-  });
-
-  test('읽지 못한 명령에는 사용법을 돌려준다', async () => {
-    h = researchHarness({ projects: ['acme/batch', 'acme/api'] });
-    const usage = await h.service.submitFromMessenger('목록 정리해줘');
-    expect(usage).toStartWith('사용법: 질문 <프로젝트[@브랜치][,프로젝트…]>: <질문>');
-    expect(usage).toEndWith('\n대상 프로젝트: [acme/batch, acme/api]');
-    expect(usage).not.toContain('생략 가능');
-    h.close();
-    h = researchHarness();
-    expect(await h.service.submitFromMessenger('')).toContain("(대상 프로젝트가 1개면 '프로젝트:' 생략 가능)");
-  });
-
-  test('질의 알림을 껐으면 메신저로 보내지 않는다(알림함에는 남는다)', async () => {
-    h = researchHarness({ channelOn: false });
-    h.agent.script.push(result(DOC));
-    await h.service.submitFromMessenger('batch: 목록');
-    await h.settle();
-    expect(h.sent).toEqual([]);
-    expect(h.notifications.recent()).toHaveLength(1);
   });
 });
 

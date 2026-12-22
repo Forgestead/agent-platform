@@ -33,7 +33,7 @@ export interface WorkspaceTurnView {
   readonly elapsedMs: number;
   /** 이 차례에 바뀐 파일(줄마다 `A|M|D 경로` — 폴더 스냅샷 비교). 보지 못했으면 null */
   readonly changed: string | null;
-  /** 요청이 들어온 길(`messenger` 면 메신저) */
+  /** 요청이 들어온 길. 화면은 null, `messenger` 는 메신저로 받은 옛 기록 */
   readonly origin: string | null;
   /** 요청 전 상태로 되돌린 시각 */
   readonly revertedAt: string | null;

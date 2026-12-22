@@ -58,7 +58,7 @@ export function workspacesOf(d: HomeData): readonly WorkspaceRow[] {
 export function concurrencyHint(ov: Pick<AgentOverview, 'slotIds' | 'prIds' | 'concurrency'>): string {
   const slots = ov.slotIds.length;
   const prs = ov.prIds.length;
-  return `동시 ${slots}/${ov.concurrency || slots || 1}건 진행 중${prs ? ` · PR 진행 ${prs}건` : ''}. 자기방에서 답할 땐 「repo#1 진행」처럼 대상을 앞에 붙입니다.`;
+  return `동시 ${slots}/${ov.concurrency || slots || 1}건 진행 중${prs ? ` · PR 진행 ${prs}건` : ''}`;
 }
 
 export function kpis(d: HomeData): Kpi[] {
@@ -122,7 +122,7 @@ export function kpis(d: HomeData): Kpi[] {
       label: '연동',
       value: String(ports.length - badPorts.length),
       small: ` / ${ports.length} 정상`,
-      sub: badPorts.length ? `${badPorts.map((p) => p.label).join(', ')} 확인 필요` : '메신저 · 코딩 에이전트',
+      sub: badPorts.length ? `${badPorts.map((p) => p.label).join(', ')} 확인 필요` : '코딩 에이전트',
       href: '/settings#s=system',
       hot: badPorts.some((p) => p.status === 'down'),
     },

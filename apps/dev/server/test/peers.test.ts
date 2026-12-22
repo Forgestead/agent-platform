@@ -108,7 +108,7 @@ describe('기동 조립의 플랫폼 라우트', () => {
     expect((await get(h, '/api/platforms/self')).body).toEqual({ id: 'dev', name: 'Dev Agent', version: pkg.version });
     const platform = await get(h, '/api/platform');
     expect(platform.status).toBe(200);
-    expect(platform.body.ports.map((p: { port: string }) => p.port)).toEqual(['messenger', 'agent']);
+    expect(platform.body.ports.map((p: { port: string }) => p.port)).toEqual(['agent']);
   });
 
   test('알림 파일이 있고 그 포트가 research 로 답하면 떠 있음(주소·버전)', async () => {
@@ -147,7 +147,7 @@ describe('기동 조립의 플랫폼 라우트', () => {
 /**
  * 실제 기동(main.ts): 요청을 받기 시작한 뒤 알림 파일을 쓰고, 끝날 때(재시작, SIGTERM) 지운다. `--check` 는 알리지 않는다.
  * SIGHUP 에는 처리기를 달지 않는다 — nohup 으로 띄운 서버가 터미널을 닫아도 살아 있어야 한다.
- * 셸의 앱 설정은 빼고 임시 홈·임시 알림 폴더로 띄운다(이슈 에이전트·메신저·플랫폼 관리·구독 사용률은 끈다 — 밖을 부르지 않는다).
+ * 셸의 앱 설정은 빼고 임시 홈·임시 알림 폴더로 띄운다(이슈 에이전트·플랫폼 관리·구독 사용률은 끈다 — 밖을 부르지 않는다).
  */
 describe('기동과 종료의 알림 파일', () => {
   let homes = 0;

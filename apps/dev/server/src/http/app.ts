@@ -39,10 +39,10 @@ function createApp(config: AppConfig, deps: AppDeps): Hono {
   const app = new Hono();
   const status = deps.status ?? NO_SOURCES;
 
-  // 첫 화면은 홈. 예전 관리 화면 주소는 메신저 화면으로 보낸다.
+  // 첫 화면은 홈. 예전 관리 화면 주소는 설정으로 보낸다.
   app.get('/', (c) => c.redirect(HOME_PATH));
-  app.get('/index.html', (c) => c.redirect('/messenger'));
-  app.get('/admin.html', (c) => c.redirect('/messenger'));
+  app.get('/index.html', (c) => c.redirect('/settings'));
+  app.get('/admin.html', (c) => c.redirect('/settings'));
 
   statusRoute(app, config, status);
   for (const register of deps.routes ?? []) {

@@ -80,23 +80,16 @@ describe('입력 칸 판별', () => {
 });
 
 describe('셸 단축키', () => {
-  test('Alt+1~6 은 탭(Windows·Linux 꼴: key 가 숫자)', () => {
-    expect(['1', '2', '3', '4', '5', '6'].map((d) => screenOf(d, `Digit${d}`))).toEqual([
-      'home',
-      'agent',
-      'research',
-      'workspace',
-      'messenger',
-      'settings',
-    ]);
-    expect(screenOf('7', 'Digit7')).toBeNull();
+  test('Alt+1~5 는 탭(Windows·Linux 꼴: key 가 숫자)', () => {
+    expect(['1', '2', '3', '4', '5'].map((d) => screenOf(d, `Digit${d}`))).toEqual(['home', 'agent', 'research', 'workspace', 'settings']);
+    expect(screenOf('6', 'Digit6')).toBeNull();
     expect(screenOf('0', 'Digit0')).toBeNull();
   });
 
   test('macOS 의 Option+숫자·T·N·M 은 입력 칸 밖에서 탭·테마·알림함·플랫폼 관리', () => {
     expect(screenOf('¡', 'Digit1')).toBe('home');
     expect(screenOf('™', 'Digit2')).toBe('agent');
-    expect(screenOf('§', 'Digit6')).toBe('settings');
+    expect(screenOf('∞', 'Digit5')).toBe('settings');
     expect(screenOf('†', 'KeyT')).toBe('theme');
     expect(screenOf('Dead', 'KeyN')).toBe('notices');
     expect(screenOf('µ', 'KeyM')).toBe('maintain');

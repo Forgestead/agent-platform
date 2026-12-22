@@ -1,6 +1,6 @@
 # Dev Agent - Claude 작업 가이드
 
-Dev Agent 는 로컬에서 도는 에이전트 운용 플랫폼이다. GitHub 이슈 수정 에이전트, 메신저 봇(선택), 질의와 루틴,
+Dev Agent 는 로컬에서 도는 에이전트 운용 플랫폼이다. GitHub 이슈 수정 에이전트, 질의와 루틴,
 작업 공간, 플랫폼 관리를 한 프로그램(실행 파일 `dev-agent`)에 담았다. 제품 이름은 Dev Agent 하나만 쓴다.
 
 이 문서는 이 저장소에서 작업하는 Claude 와 사람이 먼저 알아야 할 것만 적는다.
@@ -59,15 +59,14 @@ LLM 호출은 전부 Claude Agent SDK 로 이 PC 에 설치된 Claude Code 를 �
 
 ## 포트와 어댑터
 
-- 도메인 코어(issue, research, workspace, maintain, command, http, `messenger/messenger-service.ts`)는 포트만 의존한다.
-  어댑터(`agent/claude/*`, 메신저 어댑터)를 직접 가져오지 않는다.
-- 구현체는 조립(`boot/services.ts`) 한 곳이 고른다. 포트, 메신저 id, 상태 확인의 규칙은 `.claude/rules/server.md` 에 있다.
+- 도메인 코어(issue, research, workspace, maintain, http)는 포트만 의존한다.
+  어댑터(`agent/claude/*`)를 직접 가져오지 않는다.
+- 구현체는 조립(`boot/services.ts`) 한 곳이 고른다. 포트와 상태 확인의 규칙은 `.claude/rules/server.md` 에 있다.
 
 ## 한눈에
 
 | 구성               | 위치                                                                                                               |
 |--------------------|--------------------------------------------------------------------------------------------------------------------|
-| 메신저 명령        | `messenger/` `command/`                                                                                            |
 | 이슈 에이전트      | `issue/`, `http/issue-routes.ts`                                                                                   |
 | 에이전트 대시보드  | `web/src/screens/agent/`, `http/issue-routes.ts`(`/api/agent/*`, `/api/issues-merge`)                              |
 | 질의(리서치)       | `research/`, `http/research-routes.ts`, `web/src/screens/research/`                                                |
@@ -81,7 +80,7 @@ LLM 호출은 전부 Claude Agent SDK 로 이 PC 에 설치된 Claude Code 를 �
 | 기동/운영          | `main.ts` `app-info.ts` `boot/` `ops/` `importer/`, `http/system-routes.ts`, `doctor-routes.ts`                    |
 | 공통               | `http/`(라우트), `config/`(설정 키), `db/`(스키마, `open.ts`), `setting/`(`bot_setting`). 나머지는 core        |
 | 화면 앱            | `web/`, `api/`(서버와 함께 쓰는 응답 타입/화면 목록), `http/screens.ts`                                            |
-| React 화면         | `web/src/screens/`(`home/`, `agent/`, `research/`, `workspace/`, `Messenger.tsx`, `settings/`)                     |
+| React 화면         | `web/src/screens/`(`home/`, `agent/`, `research/`, `workspace/`, `settings/`)                                      |
 
 ## Git
 

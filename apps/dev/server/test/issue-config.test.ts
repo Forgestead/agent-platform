@@ -63,7 +63,6 @@ describe('이슈 에이전트 설정', () => {
       waitRemindMs: 14_400_000,
       concurrency: 2,
       prefixes: ['feature', 'fix', 'refactor', 'doc', 'hotfix'],
-      maxMessageChars: 3_000,
     });
     expect(c.analyzeTools).toEqual(['Read', 'Grep', 'Glob', 'LS', 'Bash(git log:*)', 'Bash(git show:*)', 'Bash(git blame:*)']);
     expect(c.fixTools).toContain('Bash(node --check:*)');

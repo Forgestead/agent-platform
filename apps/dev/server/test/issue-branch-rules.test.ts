@@ -40,7 +40,7 @@ async function scanAndSettle(h: Harness): Promise<void> {
 }
 
 async function reply(h: Harness, text: string): Promise<void> {
-  expect(h.service.deliverReply(text)).toBe('DELIVERED');
+  expect(h.service.injectReply(text)).toContain('전달했습니다');
   await h.settle();
 }
 

@@ -18,7 +18,7 @@ import type { MergeOptions, MergeOutcome, PullRequestRef } from '../../src/issue
 import type { Project, RepoList } from '../../src/issue/github-repos.ts';
 import { GitHubError } from '../../src/issue/github-shared.ts';
 import { SessionMessageStore } from '../../src/issue/message-store.ts';
-import { IssueNotifier, type WaitTarget } from '../../src/issue/notifier.ts';
+import { IssueNotifier } from '../../src/issue/notifier.ts';
 import { IssueProjects } from '../../src/issue/projects.ts';
 import { IssuePrompts } from '../../src/issue/prompts.ts';
 import type { RangeShape } from '../../src/issue/range-shape.ts';
@@ -27,7 +27,7 @@ import { PrReviewStore } from '../../src/issue/review-store.ts';
 import type { IssueSession } from '../../src/issue/session.ts';
 import { IssueSessionStore } from '../../src/issue/session-store.ts';
 import type { Check } from '../../src/issue/verify-report.ts';
-import { Notifications } from '../../src/notify/notifications.ts';
+import { issueNotice, Notifications } from '../../src/notify/notifications.ts';
 import { Settings } from '../../src/setting/settings.ts';
 
 /**
@@ -831,9 +831,10 @@ export class FakeVerifier {
   }
 }
 
+/** 알림함에 남긴 글. `level` 이 `wait` 면 사용자의 확인을 기다리는 알림이다. */
 export interface Sent {
   text: string;
-  wait: WaitTarget | null;
+  level: string | null;
 }
 
 export interface HarnessOptions {
@@ -925,11 +926,15 @@ export function harness(options: HarnessOptions = {}): Harness {
   const usagePort = { isLimited: () => options.limited?.() ?? usage.limited, limitUntilText: () => usage.untilText };
   const alertPort = { alert: (context: string) => void alerts.push(context) };
   const notifier = new IssueNotifier({
-    issue: config,
-    notifications,
+    // 알림함에 남기는 글을 그대로 모은다(`sent`)
+    notifications: {
+      addIssue: (text) => {
+        sent.push({ text: text ?? '', level: issueNotice(text)?.level ?? null });
+        notifications.addIssue(text);
+      },
+    },
     alerts: alertPort,
     usage: usagePort,
-    channel: { enabled: () => true, send: (text, wait) => void sent.push({ text, wait }) },
   });
   let ids = 0;
   const service = new IssueAgentService({

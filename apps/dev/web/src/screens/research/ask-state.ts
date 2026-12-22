@@ -35,7 +35,6 @@ export interface RoutineForm {
   readonly time: string;
   /** MON … SUN(비우면 매일) */
   readonly days: readonly string[];
-  readonly notify: boolean;
   /** 열 때마다 바뀐다(이름 칸에 초점) */
   readonly nonce: number;
 }
@@ -183,7 +182,6 @@ export function useAsk() {
       name: r?.name ?? '',
       time: r?.runAt ?? '09:00',
       days: r ? [...r.days] : [...WEEKDAYS],
-      notify: r?.notify ?? false,
       nonce: Date.now() + Math.random(),
     });
     if (r !== null) {

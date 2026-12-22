@@ -93,7 +93,7 @@ export class AgentIntake {
           if (s !== null) {
             added++;
             events.emit(s.id, INFO, `라벨 '${label}' 스캔으로 큐 추가`);
-            notifier.sendSelf(`${PFX}큐 추가: ${sessionRef(s)} — ${is.title}\n${is.webUrl}`);
+            notifier.send(`${PFX}큐 추가: ${sessionRef(s)} — ${is.title}\n${is.webUrl}`);
           }
         }
       } catch (e) {
@@ -105,11 +105,6 @@ export class AgentIntake {
     }
     this.#c.schedule.startNextIfIdle();
     return added;
-  }
-
-  /** 메신저의 이슈 고르기: 대상 프로젝트의 열린 이슈 최근 `limit` 건. 대상 프로젝트가 아니면 빈 목록. 조회 실패는 예외. */
-  async openIssuesForPick(project: string, limit: number): Promise<Issue[]> {
-    return this.#c.d.projects.projects().includes(project) ? this.#c.d.github.recentOpenIssues(project, limit) : [];
   }
 
   /**
@@ -323,7 +318,7 @@ export class AgentIntake {
 
   /**
    * 이미 검사를 통과한 이슈를 큐에 넣는다. 끝난 세션이 있으면 처음부터 다시(NEW), 진행 중이면 거부, 없으면 새로 만든다.
-   * 메신저의 `이슈 owner/repo#n` 명령과 화면의 시작이 함께 쓴다.
+   * `이슈 owner/repo#n` 명령(`/api/issues-command`)과 화면의 시작이 함께 쓴다.
    */
   #enqueueManual(p: Project, is: Issue, spec: string): StartResult {
     const { sessions, events } = this.#c.d;

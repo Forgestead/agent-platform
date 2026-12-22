@@ -19,7 +19,7 @@ import {
 import { norm } from './text-util.ts';
 
 /**
- * 이슈 에이전트의 순수 함수 모음(상태·의존성 없음): 자기 대화 답변 해석, 작업 유형·커밋 제목 규칙,
+ * 이슈 에이전트의 순수 함수 모음(상태·의존성 없음): 답변 해석, 작업 유형·커밋 제목 규칙,
  * 보고서 절 추출, 참고 저장소 표기 해석, 글 도우미.
  */
 
@@ -92,7 +92,7 @@ export const STATUS: ReadonlySet<string> = new Set(['상태', 'status', '진행�
 export const DIFF: ReadonlySet<string> = new Set(['diff', '디프', '변경내용', '변경내용보여줘', '코드보여줘', 'diff보여줘']);
 /** 병합 대기에서만 먹는 낱말(정한 것 (k)). APPROVE(진행·네·확인)는 병합으로 읽지 않는다(§1-4). */
 export const MERGE: ReadonlySet<string> = new Set(['병합', '머지', 'merge']);
-/** 자기 대화에서 피드백 문장을 보낼 때 붙이는 접두어(대시보드 입력은 접두어 없이 전부 피드백). */
+/** 피드백이라고 밝혀 쓸 때 붙이는 접두어(「검증만 다시」 같은 글도 피드백으로 읽는다). */
 const FEEDBACK_PREFIX: readonly string[] = ['피드백:', '피드백 :', '피드백：', '피드백 ', 'fb:', 'fb ', 'feedback:', 'feedback '];
 
 /** 리뷰 대기에서 코드 수정 없이 검증(플랫폼 검사 + 독립 리뷰)만 다시 돌리는 명령. 「검증만 한번 더 부탁해」 같은 문장도 받는다. */
@@ -198,53 +198,6 @@ export function abortStateLabel(state: string | null | undefined): string {
 export function abortChooseText(targets: readonly Pick<IssueSession, 'projectPath' | 'issueNumber' | 'state'>[]): string {
   const list = targets.map((t) => `${sessionRef(t)} (${abortStateLabel(t.state)})`).join(', ');
   return `중단할 대상을 지정하세요(예: 이슈 중단 ${sessionRef(targets[0]!)}) — 대상 ${targets.length}건: ${list}`;
-}
-
-/**
- * 자기 대화의 글을 답변으로 읽는다. 받는 것: 명령 낱말(진행·승인·중단·diff·상태…), 「이슈 …」 명령, 「피드백: 문장」(접두어 뒤 문장이 피드백).
- * 그 밖(스티커·잡담·접두어 없는 문장)은 null — 부르는 쪽이 무시한다. 명령은 원문 그대로 돌려준다.
- */
-export function parseSelfReply(text: string | null | undefined): string | null {
-  const t = (text ?? '').trim();
-  if (t === '') {
-    return null;
-  }
-  const key = norm(t);
-  if (APPROVE.has(key) || ABORT.has(key) || STATUS.has(key) || DIFF.has(key) || MERGE.has(key)) {
-    return t;
-  }
-  if (t === '이슈' || t.startsWith('이슈 ')) {
-    return t;
-  }
-  if (isVerifyOnly(t)) {
-    return t; // 「검증」「재검증」「검증만 한번 더」 — 접두어 없이 명령으로 받는다
-  }
-  const lower = t.toLowerCase();
-  for (const prefix of FEEDBACK_PREFIX) {
-    if (lower.startsWith(prefix)) {
-      const body = t.slice(prefix.length).trim();
-      return body === '' ? null : body;
-    }
-  }
-  return null;
-}
-
-/** 스티커(`(충격_우람)`)나 짧은 추임새가 아니라 사람이 쓴 문장처럼 보이는지 — 무시했다는 안내를 보낼지 정한다. */
-export function looksLikeSentence(text: string | null | undefined): boolean {
-  const t = (text ?? '').trim();
-  if (t.length < 8) {
-    return false;
-  }
-  if (t.startsWith('(') && t.endsWith(')') && !t.includes(' ')) {
-    return false; // 메신저 스티커 표기
-  }
-  return (t.match(/[\p{L}\p{N}]/gu) ?? []).length >= 6;
-}
-
-/** `병합 shop#1`(병합 낱말 하나 + 참조 하나)을 `shop#1 병합` 으로 — `splitSessionRef` 는 참조가 앞에 있어야 읽는다. 그 밖은 그대로. */
-export function normalizeMergeReply(text: string): string {
-  const m = /^\s*(\S+)\s+([A-Za-z0-9_.\-/]*#\d+)\s*$/.exec(text);
-  return m !== null && MERGE.has(norm(m[1]!)) ? `${m[2]} ${m[1]}` : text;
 }
 
 // 나눈 파일의 이름도 이 파일에서 그대로 가져올 수 있게 다시 내보낸다(3.9.2 에 나눔).

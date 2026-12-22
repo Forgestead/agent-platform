@@ -12,7 +12,7 @@ export interface IssueConfig {
   /** 이 라벨이 붙은 열린 이슈만 자동 처리한다. 비면 자동 처리를 하지 않는다. */
   readonly label: string;
   readonly scanIntervalMs: number;
-  /** 자기 대화 답변 폴링 주기. */
+  /** 확인 대기 재촉을 살피는 주기. */
   readonly replyPollIntervalMs: number;
   /** 저장소 clone 루트(홈 기준 상대 경로 또는 절대 경로). */
   readonly workDir: string;
@@ -36,8 +36,6 @@ export interface IssueConfig {
   readonly fixTools: readonly string[];
   /** 프롬프트에 안내할 검증 명령 설명. */
   readonly testHint: string;
-  /** 메신저 글 하나의 길이 상한(넘으면 나눠 보낸다). */
-  readonly maxMessageChars: number;
   readonly verify: VerifyConfig;
 }
 
@@ -91,7 +89,6 @@ export function issueConfig(get: (key: string) => string | undefined): IssueConf
     analyzeTools: list('ISSUE_AGENT_ANALYZE_TOOLS', DEFAULT_ANALYZE_TOOLS),
     fixTools: list('ISSUE_AGENT_FIX_TOOLS', DEFAULT_FIX_TOOLS),
     testHint: text('ISSUE_AGENT_TEST_HINT', DEFAULT_TEST_HINT),
-    maxMessageChars: parseCount('ISSUE_AGENT_MAX_MESSAGE_CHARS', get('ISSUE_AGENT_MAX_MESSAGE_CHARS'), 3_000),
     verify: {
       enabled: parseBool('ISSUE_VERIFY_ENABLED', get('ISSUE_VERIFY_ENABLED'), true),
       maxRetries: parseCount('ISSUE_VERIFY_MAX_RETRIES', get('ISSUE_VERIFY_MAX_RETRIES'), 2),

@@ -56,8 +56,8 @@ describe('화면', () => {
   test('첫 화면과 예전 주소는 옮겨 보낸다', async () => {
     const moved = [
       ['/', '/home'],
-      ['/index.html', '/messenger'],
-      ['/admin.html', '/messenger'],
+      ['/index.html', '/settings'],
+      ['/admin.html', '/settings'],
       // 옛 화면 문서의 주소(알림 링크·즐겨찾기) — `#…` 는 브라우저가 이어 붙인다
       ...SCREENS.flatMap((s) => s.pages.map((p) => [p, s.path] as const)),
     ] as const;
@@ -112,7 +112,7 @@ describe('화면', () => {
     writeFileSync(join(dir, 'app', 'assets', 'main.js'), 'export {};', 'utf8');
     const withApp = createHandler(loadConfig({ DEV_AGENT_STATIC_DIR: dir }, new Map(), root));
     const get = (path: string) => withApp(new Request(BASE + path));
-    for (const path of ['/home', '/agent', '/research', '/workspace', '/messenger', '/settings']) {
+    for (const path of ['/home', '/agent', '/research', '/workspace', '/settings']) {
       const res = await get(path);
       expect(res.status, path).toBe(200);
       expect(res.headers.get('Cache-Control'), path).toBe('no-cache');

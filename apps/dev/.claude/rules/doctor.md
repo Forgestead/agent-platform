@@ -39,7 +39,7 @@ paths:
   - 고칠 것이 없으면 `hint` 키를 넣지 않는다.
   - 화면이 `hint` 키로 한 줄 접기를 정한다.
 
-항목 순서는 runtime/db/agent/login/git/messenger/github/review/legacyEnv/workdir/readScope/node 다.
+항목 순서는 runtime/db/agent/login/git/github/review/legacyEnv/workdir/readScope/node 다.
 Windows 는 bash 가 더 있다.
 
 ## 항목

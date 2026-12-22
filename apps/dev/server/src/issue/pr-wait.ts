@@ -7,7 +7,7 @@ import { gateLines, parseMergeGate } from './merge-gate-text.ts';
 import type { PrContext } from './pr-context.ts';
 import { messageOf, PFX, prBaseOf, type PrOutcome } from './pr-shared.ts';
 import { ABORTED, type IssueSession, MERGE_WAIT, MERGING, PR_FIXING, PR_REVIEWING, sessionRef } from './session.ts';
-import { abbreviate, ciLine, isApproveOrVerify, isPassedReason, MERGE, mergeWaitText, shortSha } from './texts.ts';
+import { abbreviate, ciLine, isApproveOrVerify, isPassedReason, MERGE, mergeWaitText, norm, shortSha } from './texts.ts';
 
 /** 병합 대기 묶음 재촉 간격(정한 것 (m)) — 병합 대기는 세션마다 재촉하지 않는다. */
 const MERGE_DIGEST_MS = 24 * 3_600_000;
@@ -48,7 +48,6 @@ export class PrWait {
     const evaluated = parseMergeGate(s.mergeGate);
     const gate = evaluated !== null && evaluated.headSha === s.headSha && isPassedReason(s.waitReason) ? evaluated : null;
     this.#c.host.notifyWait(
-      s,
       PFX +
         mergeWaitText({
           ref: sessionRef(s),
@@ -64,7 +63,6 @@ export class PrWait {
           port: this.#c.d.port,
           sessionId: s.id,
         }),
-      { sha: s.headSha, base: s.baseBranch, blocked: mergeState === 'BLOCKED' },
     );
   }
 
@@ -92,7 +90,7 @@ export class PrWait {
       this.#c.host.transition(s, ABORTED);
       settle(async () => {
         await this.#c.host.cleanup(s);
-        notifier.sendSelf(`${PFX}중단됨 ${sessionRef(s)} (PR 이 병합 없이 닫힘). 브랜치는 남겼습니다. 다시 시작: 이슈 ${sessionRef(s)}`);
+        notifier.send(`${PFX}중단됨 ${sessionRef(s)} (PR 이 병합 없이 닫힘). 브랜치는 남겼습니다. 다시 시작: 이슈 ${sessionRef(s)}`);
         this.#c.host.startNextIfIdle();
       });
       return;
@@ -105,23 +103,19 @@ export class PrWait {
 
   /**
    * 병합 대기의 답(§1-4). 상태·diff·중단은 `#handleReply` 가 앞에서 처리했다.
-   * - 「병합」: 글로 왔으면(`mergeSha` null) 지금 head 를 실은 확인 카드부터(N1), 확인 버튼·화면 버튼이면 실어 온 head 로 병합.
-   * - 「진행」·「검증」(`피드백:` 없이): 병합·검증으로 읽지 않고 안내만(정한 것 (ak) — 병합 대기의 CI 는 GitHub 이 돌린다).
+   * - 화면 「병합」 버튼(`mergeSha` 있음): 실어 온 head 로 병합(N1).
+   * - 글로 온 「병합」·「진행」·「검증」(`피드백:` 없이): 병합·검증으로 읽지 않고 안내만(정한 것 (ak) — 병합 대기의 CI 는 GitHub 이 돌린다).
    * - 그 밖: 피드백 → PR_FIXING(사람이 부른 수정 — 자동 회차를 세지 않는다). Claude 는 작업 줄 자리를 기다린다(정한 것 (g)).
    */
-  async mergeWaitReply(s: IssueSession, raw: string, key: string, feedback: boolean, mergeSha: string | null): Promise<void> {
+  async mergeWaitReply(s: IssueSession, raw: string, feedback: boolean, mergeSha: string | null): Promise<void> {
     const { events } = this.#c.d;
     const id = s.id;
-    if (!feedback && MERGE.has(key)) {
-      if (mergeSha === null) {
-        this.#askMergeConfirm(s);
-      } else {
-        await this.#c.merge.mergeGuarded(s, mergeSha);
-      }
+    if (mergeSha !== null) {
+      await this.#c.merge.mergeGuarded(s, mergeSha);
       return;
     }
-    if (!feedback && isApproveOrVerify(raw)) {
-      this.refuseInMergeWait(s, raw); // 받는 곳(`deliverReply`·`injectReply`)이 먼저 거른다 — 여기까지 온 것도 같은 안내로
+    if (!feedback && (MERGE.has(norm(raw)) || isApproveOrVerify(raw))) {
+      this.#refuseInMergeWait(s, raw); // 받는 곳(`injectReply`)이 먼저 거른다 — 여기까지 온 것도 같은 안내로
       return;
     }
     s.feedbackRounds += 1;
@@ -131,26 +125,13 @@ export class PrWait {
     this.#c.queue.submitFor(id, () => this.#c.fix.prFix(id, { kind: 'human', feedback: raw }));
   }
 
-  /**
-   * 병합 대기에 온 「진행」·「검증」(정한 것 (ak)): 병합·검증으로 읽지 않고 안내만 한다.
-   * 화면에서는 「병합」을 적어도 받지 않으니(버튼만) 메신저의 답 꼴과 화면의 버튼을 함께 적는다.
-   */
-  refuseInMergeWait(s: IssueSession, raw: string): void {
+  /** 병합 대기에 글로 온 「병합」·「진행」·「검증」(정한 것 (ak)): 병합·검증으로 읽지 않고 안내만 한다(병합은 버튼만). */
+  #refuseInMergeWait(s: IssueSession, raw: string): void {
     const ref = sessionRef(s);
     this.#c.d.events.emit(s.id, INFO, `병합 대기 답변 — 병합·피드백이 아니라 적용하지 않음: ${abbreviate(raw, 80)}`);
-    this.#c.d.notifier.sendSelf(
+    this.#c.d.notifier.send(
       `${PFX}${ref} 는 병합 대기입니다 — 「${abbreviate(raw, 20)}」은 병합으로 읽지 않습니다. ` +
-        `병합하려면 메신저에서 「병합 ${ref}」(화면에서는 「병합」 버튼), 고치게 하려면 「${ref} 피드백: …」.`,
-    );
-  }
-
-  /** 메신저 글 「병합」(N1): 바로 병합하지 않고 지금 head 를 실은 확인 카드를 보낸다 — 카드의 [병합]이 그 head 그대로일 때만 병합한다. */
-  #askMergeConfirm(s: IssueSession): void {
-    const base = prBaseOf(s);
-    this.#c.d.events.emit(s.id, INFO, `「병합」 — 확인 카드를 보냄(head ${shortSha(s.headSha)})`);
-    this.#c.d.notifier.sendConfirm(
-      `${PFX}「${sessionRef(s)}」 ${shortSha(s.headSha)} 를 ${base} 에 병합할까요?\n[병합]을 누르면 이 head 그대로일 때만 병합합니다. 화면: ${this.#c.host.dashboardUrl(s)}`,
-      { sessionId: s.id, ref: sessionRef(s), state: s.state, generation: this.#c.host.waitGeneration(s.id), sha: s.headSha, base },
+        `병합하려면 화면의 「병합」 버튼을 누르고, 고치게 하려면 내용을 답변으로 적어 주세요.`,
     );
   }
 
@@ -181,7 +162,7 @@ export class PrWait {
   }
 
   /**
-   * 병합 대기 묶음 재촉(정한 것 (m)): 마지막 묶음에서 24시간이 지났고 6시간 넘게 기다린 병합 대기가 있으면 버튼 없는 알림 하나.
+   * 병합 대기 묶음 재촉(정한 것 (m)): 마지막 묶음에서 24시간이 지났고 6시간 넘게 기다린 병합 대기가 있으면 알림 하나.
    * 기다린 시간은 병합 대기에 들어간 시각(`merge_wait_since`, N9)부터 잰다. 확인 대기 재촉을 껐으면(`ISSUE_WAIT_REMIND_MS=0`) 보내지 않는다.
    */
   mergeDigest(): void {
@@ -202,9 +183,9 @@ export class PrWait {
       .slice(0, 10)
       .map((s) => `• ${sessionRef(s)} (${Math.floor((now - since(s)) / 3_600_000)}시간) ${abbreviate(s.waitReason ?? '', 60)}`);
     // 첫 줄의 「기다리고」로 알림함 수준이 wait 다
-    this.#c.d.notifier.sendSelf(
+    this.#c.d.notifier.send(
       `${PFX}⏰ 병합 대기 ${old.length}건이 기다리고 있습니다(하루 한 번 알림)\n${lines.join('\n')}${old.length > 10 ? `\n…외 ${old.length - 10}건` : ''}` +
-        `\n답변: 「병합 <대상>」 / 「<대상> 피드백: …」 / 「<대상> 중단」  (화면 http://localhost:${this.#c.d.port}/agent)`,
+        `\n에이전트 화면에서 병합하거나 피드백을 보내 주세요: http://localhost:${this.#c.d.port}/agent`,
     );
   }
 
@@ -266,9 +247,7 @@ export class PrWait {
       }
     }
     await this.#c.host.cleanup(s);
-    notifier.sendSelf(
-      `${PFX}중단됨 ${sessionRef(s)} (${reason}). PR·브랜치는 남겼습니다: ${s.prUrl ?? ''}\n다시 시작: 이슈 ${sessionRef(s)}`,
-    );
+    notifier.send(`${PFX}중단됨 ${sessionRef(s)} (${reason}). PR·브랜치는 남겼습니다: ${s.prUrl ?? ''}\n다시 시작: 이슈 ${sessionRef(s)}`);
     this.#c.host.startNextIfIdle();
   }
 
@@ -276,7 +255,7 @@ export class PrWait {
   abortNotApplied(s: IssueSession): void {
     this.#c.abortRequested.delete(s.id);
     this.#c.d.events.emit(s.id, INFO, '중단 요청 적용 안 함 — 병합 결과를 알 수 없음(병합됐을 수 있음)');
-    this.#c.d.notifier.sendSelf(
+    this.#c.d.notifier.send(
       `${PFX}⚠️ ${sessionRef(s)} 중단 요청은 병합 결과를 알 수 없어 적용하지 않았습니다 — 병합됐는지 다음 확인이 본 뒤에 다시 중단해 주세요.`,
     );
   }

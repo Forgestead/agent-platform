@@ -216,7 +216,7 @@ describe('자동 병합 관문: 모드', () => {
     expect(h.log(1)).toContain('REMOTE 자동 병합 요청 PR #1 head abc1234 → develop (merge)');
     expect(lastSent(h)).toStartWith('[이슈] 완료 acme/shop#1 자동 병합 → develop (fffffff) — 이슈 1');
     // 병합 대기 알림은 없다(사람을 부르지 않았다)
-    expect(h.sent.filter((m) => m.wait?.state === 'MERGE_WAIT')).toEqual([]);
+    expect(h.sent.filter((m) => m.text.startsWith('[이슈] 병합 대기 '))).toEqual([]);
   });
 
   test('병합 방식은 저장소가 허용하는 것 중에서 고른다', async () => {
@@ -233,7 +233,7 @@ describe('자동 병합 관문: 모드', () => {
     expect(h.session(1)).toMatchObject({ state: 'MERGE_WAIT', waitReason: REASON_REVIEW_PASSED, mergeGate: null });
     expect(h.git.calls.some((c) => c.startsWith('rangeShape'))).toBe(false);
     expect(h.github.merges).toEqual([]);
-    const wait = h.sent.filter((m) => m.wait?.state === 'MERGE_WAIT').at(-1)!;
+    const wait = h.sent.filter((m) => m.text.startsWith('[이슈] 병합 대기 ')).at(-1)!;
     expect(wait.text).not.toContain('자동 병합 관문');
   });
 
@@ -248,9 +248,9 @@ describe('자동 병합 관문: 모드', () => {
     });
     expect(h.github.merges).toEqual([]);
     expect(gateOf(h)).toMatchObject({ headSha: SHA1, mode: 'observe', wouldMerge: true });
-    const wait = h.sent.filter((m) => m.wait?.state === 'MERGE_WAIT').at(-1)!;
+    const wait = h.sent.filter((m) => m.text.startsWith('[이슈] 병합 대기 ')).at(-1)!;
     expect(wait.text).toContain('자동 병합 관문(관찰 모드): 자동이었다면 병합');
-    expect(wait.wait).toMatchObject({ sha: SHA1 }); // 사람의 병합 버튼은 그대로
+    expect(wait.level).toBe('wait'); // 사람이 병합한다
     expect(h.log(1)).toContain('INFO 자동 병합 관문(관찰 모드): 자동이었다면 병합');
   });
 
@@ -268,7 +268,7 @@ describe('자동 병합 관문: 모드', () => {
     const gate = gateOf(h)!;
     expect(gate).toMatchObject({ headSha: fakeSha(2), wouldMerge: false, first: { headSha: SHA1, wouldMerge: true, at: first.at } });
     expect(itemOf(h, 'target').detail).toBe('병합 대기를 거친 세션');
-    const wait = h.sent.filter((m) => m.wait?.state === 'MERGE_WAIT').at(-1)!;
+    const wait = h.sent.filter((m) => m.text.startsWith('[이슈] 병합 대기 ')).at(-1)!;
     expect(wait.text).toContain('자동 병합 관문(관찰 모드): 자동이었다면 보류\n· 자동 병합 대상 — 병합 대기를 거친 세션');
   });
 
@@ -279,7 +279,7 @@ describe('자동 병합 관문: 모드', () => {
     expect(h.session(1)).toMatchObject({ state: 'MERGE_WAIT', waitReason: reasonGateHeld(['위험 규칙']), mergeAttemptSha: null });
     expect(h.github.merges).toEqual([]);
     expect(itemOf(h, 'risk')).toMatchObject({ ok: false, detail: '위험 경로: package.json' });
-    const wait = h.sent.filter((m) => m.wait?.state === 'MERGE_WAIT').at(-1)!;
+    const wait = h.sent.filter((m) => m.text.startsWith('[이슈] 병합 대기 ')).at(-1)!;
     expect(wait.text).toContain('자동 병합 관문: 보류\n· 위험 규칙 — 위험 경로: package.json');
     expect(h.log(1)).toContain('INFO 자동 병합 관문: 보류 — 위험 규칙');
   });
@@ -986,12 +986,12 @@ describe('병합 대기의 관문 까닭', () => {
     await reviewAndGate(h);
     expect(h.session(1).waitReason).toBe(REASON_OBSERVE_WOULD_MERGE);
     const gate = h.session(1).mergeGate;
-    const waits = h.sent.filter((m) => m.wait?.state === 'MERGE_WAIT').length;
+    const waits = h.sent.filter((m) => m.text.startsWith('[이슈] 병합 대기 ')).length;
     h.github.setPr(1, { checks: [ciRun('test', 'SUCCESS'), ciRun('late', 'FAILURE')] });
     h.clock.now += 11 * 60_000;
     await check(h);
     expect(h.session(1)).toMatchObject({ state: 'MERGE_WAIT', ciState: 'failure', waitReason: 'CI 결과가 바뀌었습니다 — 실패: late' });
-    const again = h.sent.filter((m) => m.wait?.state === 'MERGE_WAIT');
+    const again = h.sent.filter((m) => m.text.startsWith('[이슈] 병합 대기 '));
     expect(again).toHaveLength(waits + 1);
     expect(again.at(-1)!.text).not.toContain('자동 병합 관문'); // 실패로 바뀐 알림에 「자동이었다면 병합」을 싣지 않는다
     h.github.setPr(1, { checks: [ciRun('test', 'SUCCESS'), ciRun('late', 'SUCCESS')] });

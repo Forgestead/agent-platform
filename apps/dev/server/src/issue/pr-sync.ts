@@ -86,7 +86,7 @@ export class PrSync {
     const round = s.syncRounds;
     const max = automation.syncMax();
     const base = prBaseOf(s);
-    notifier.sendSelf(
+    notifier.send(
       `${PFX}기준 브랜치 합치기 시작 ${sessionRef(s)} (${round}/${max}회차)\n` +
         (why === 'behind'
           ? `${base} 보다 뒤처짐 — 봇이 합쳐 올리고 CI 를 다시 봅니다.`
@@ -188,7 +188,7 @@ export class PrSync {
     }
     events.emit(id, REMOTE, `PR 에 병합 커밋 더함 ${shortSha(sha)} → origin/${branch}`);
     this.#c.check.toCiWait(live, sha);
-    notifier.sendSelf(
+    notifier.send(
       `${PFX}기준 브랜치 합침 푸시 ${sessionRef(live)} (${round}회차) — head ${shortSha(sha)}\nPR: ${live.prUrl ?? ''}\nCI 를 다시 지켜봅니다.`,
     );
     this.#c.host.startNextIfIdle();

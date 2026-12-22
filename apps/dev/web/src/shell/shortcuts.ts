@@ -79,7 +79,7 @@ const LETTERS: Readonly<Record<string, ShellShortcut>> = {
   m: { kind: 'maintain' },
 };
 
-/** Alt+1~6 탭, Alt+T 테마, Alt+N 알림함, Alt+M 플랫폼 관리. 아니면 null. 글쇠는 `altShortcutKey` 로 판별한다. */
+/** Alt+1~5 탭, Alt+T 테마, Alt+N 알림함, Alt+M 플랫폼 관리. 아니면 null. 글쇠는 `altShortcutKey` 로 판별한다. */
 export function shellShortcut(e: ShortcutKey): ShellShortcut | null {
   const k = altShortcutKey(e);
   if (k === null) {

@@ -12,7 +12,7 @@ export const HELP = `이슈 에이전트 명령:
 • 이슈 스캔 — 라벨 이슈 즉시 스캔
 • 이슈 프로젝트 [추가|삭제 owner/repo] — 대상 프로젝트 보기/추가/삭제
 • 이슈 중단 [repo#n] — 진행 중·대기열 세션 중단
-확인 대기 중 자기방 답변: 진행 / 중단 / diff / 상태 / 피드백: (문장) — 그 외 메시지는 무시(대시보드에선 접두어 없이 피드백)`;
+확인 대기 중 답변: 진행 / 중단 / diff / 상태 / 검증 — 그 밖의 글은 피드백`;
 
 /** `이슈 …` 명령, 상태 글, 확인 대기 재촉. */
 export class AgentCommand {
@@ -166,10 +166,9 @@ export class AgentCommand {
     const what = s.state === DESIGN_WAIT ? '설계안 확인' : '변경 내용 리뷰';
     this.#c.d.events.emit(s.id, INFO, `확인 대기 ${hours}시간 경과 — 리마인더 발송`);
     this.#c.notifyWait(
-      s,
       `${PFX}⏰ ${sessionRef(s)} ${what}을 ${hours}시간째 기다리고 있습니다.` +
         (next !== null ? ` 뒤에 ${sessionRef(next)} 이(가) 대기 중입니다.` : '') +
-        `\n답변: 진행 / 중단 / 피드백: …  (대시보드 :${this.#c.d.port}/agent#s=${s.id})`,
+        `\n답변: 진행 / 중단 / 그 밖의 글은 피드백  (http://localhost:${this.#c.d.port}/agent#s=${s.id})`,
     );
   }
 }

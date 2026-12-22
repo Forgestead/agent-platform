@@ -268,8 +268,7 @@ export function AutomationCard({ reload }: { readonly reload: number }) {
         <small className="hint">
           켜면 PR 을 Draft 가 아닌 일반 PR 로 올리고(리뷰 요청·팀 알림이 바로 갑니다) CI 를 지켜봅니다 — 실패하면 같은 수정 세션이 고쳐
           커밋을 더하고, 통과하면 PR 을 리뷰한 뒤(아래 리뷰 수준이 「끔」이면 리뷰 없이) 병합 대기로 알립니다. 병합은 사람이 합니다(에이전트
-          화면의 「병합」 버튼·메신저 「병합」) — 아래 「자동 병합」을 켜면 조건을 모두 지난 PR 은 봇이 병합합니다. 다음에 PR 을 올리는
-          세션부터 적용
+          화면의 「병합」 버튼) — 아래 「자동 병합」을 켜면 조건을 모두 지난 PR 은 봇이 병합합니다. 다음에 PR 을 올리는 세션부터 적용
         </small>
       </label>
       {prNote === null ? null : (

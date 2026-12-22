@@ -878,7 +878,7 @@ try {
   }
 
   if (autoMerged && pr2 !== undefined) {
-    // 사람의 병합 요청 없이(화면·메신저 버튼 없음) 관문이 본 head 로 병합했다
+    // 사람의 병합 요청 없이(화면 버튼 없음) 관문이 본 head 로 병합했다
     check(
       '자동 병합: 관문이 본 head 로 병합했다(저장소 허용 방식 merge)',
       merges.length === 1 && merges[0]!.sha === t.headSha && merges[0]!.method === 'merge',

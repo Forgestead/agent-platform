@@ -89,18 +89,15 @@ export function autoMergeNote(
   return null;
 }
 
-/** 알림함·메신저 글의 머리(「자동 병합 설정이 바뀜: 무엇 → 무엇」). */
+/** 알림함 글의 머리(「자동 병합 설정이 바뀜: 무엇 → 무엇」). */
 export const POLICY_CHANGED_HEAD = '자동 병합 설정이 바뀜';
 
 /** 알림 본문 — 정책 시각을 올린 뜻. */
 export const POLICY_CHANGED_NOTE = '이 시각 전에 PR 을 올린 세션은 자동 병합하지 않고 사람에게 넘깁니다.';
 
-/** 메신저 글에 싣는 「무엇」의 길이 상한(구성 묶음은 여러 프로젝트를 한 줄에 잇는다). */
-const POLICY_TEXT_MAX = 600;
-
 /**
  * 관문을 약하게 만든 변경의 기록(9-4): 정책 시각을 올리고(`touchPolicy` — 그 전에 PR 을 올린 세션은 관문 1 에서 걸린다)
- * 알림함(system, warn) + 메신저(시스템 알림 — 끌 수 있다)로 「자동 병합 설정이 바뀜: 무엇 → 무엇」을 남긴다.
+ * 알림함(system, warn)에 「자동 병합 설정이 바뀜: 무엇 → 무엇」을 남긴다.
  * 쓰기가 끝난 **뒤에, 같은 동기 구간에서** 부른다(관문의 동기 구간과 끼어들지 않게). 알림 글에 토큰·파일 경로를 싣지 않는다 —
  * 「무엇」은 고정 문구 + 값(모드·수·저장소 이름·브랜치 이름)만.
  */
@@ -117,8 +114,6 @@ export interface MergePolicyLog {
 export interface MergePolicyLogDeps {
   readonly automation: Pick<IssueAutomation, 'touchPolicy'>;
   readonly notifications: { add(kind: string, level: string, title: string, body?: string | null, link?: string | null): void };
-  /** 메신저 자기 대화(조립이 `command/channels.ts` 의 `systemSender` — 시스템 알림 유형을 따르고 보낼 수 없으면 보내지 않는다). 없으면 알림함만 */
-  readonly sendSelf?: ((text: string) => void) | null;
   readonly now?: () => Date;
 }
 
@@ -129,15 +124,6 @@ export function mergePolicyLog(d: MergePolicyLogDeps): MergePolicyLog {
     d.automation.touchPolicy(now());
     log.info(`${POLICY_CHANGED_HEAD}: ${what}`);
     d.notifications.add('system', 'warn', `${POLICY_CHANGED_HEAD}: ${what}`, POLICY_CHANGED_NOTE, link ?? '/settings#s=automation');
-    if (d.sendSelf == null) {
-      return;
-    }
-    try {
-      const text = what.length > POLICY_TEXT_MAX ? `${what.slice(0, POLICY_TEXT_MAX)}…` : what;
-      d.sendSelf(`[봇] ${POLICY_CHANGED_HEAD}: ${text}\n${POLICY_CHANGED_NOTE}`);
-    } catch (e) {
-      log.warn(`자동 병합 설정 변경 알림 전달 실패(무시): ${e instanceof Error ? e.name : typeof e}`);
-    }
   };
   return {
     weakened,

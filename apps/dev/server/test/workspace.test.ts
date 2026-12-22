@@ -14,8 +14,6 @@ import {
   BYPASS,
   checkPath,
   detail,
-  indexOfColon,
-  match,
   mcpList,
   MODES,
   shortenPath,
@@ -101,7 +99,6 @@ describe('확인 대기열', () => {
     ap.close(7);
     expect(await h).toEqual({ allow: false, message: '요청이 끝났습니다.' });
     expect((await ap.wait(7, 'Edit', 'e.md', '…', 20)).allow).toBe(false); // 기억도 사라졌다
-    expect(ap.oldest()).toBeNull();
   });
 
   test('실행이 끝나거나 중단되면(signal) 거부로 풀린다', async () => {
@@ -132,7 +129,7 @@ describe('확인 대기열', () => {
     expect((await Promise.all([...waits, other])).every((d) => !d.allow)).toBe(true);
   });
 
-  test('id 는 추측할 수 없는 큰 수이고, 메신저용 고르기는 주어진 차례만 본다', async () => {
+  test('id 는 추측할 수 없는 큰 수이고', async () => {
     let t = 0;
     const ap = new WorkspaceApprovals(() => ++t);
     ap.open(11);
@@ -142,9 +139,6 @@ describe('확인 대기열', () => {
     const [p12] = ap.pending(12);
     expect(p12!.id).toBeGreaterThan(0);
     expect(p12!.id).toBeLessThan(2 ** 52);
-    expect(ap.oldest()!.turnId).toBe(12);
-    expect(ap.oldestIn(new Set([11]))!.tool).toBe('Edit');
-    expect(ap.oldestIn(new Set([99]))).toBeNull();
     ap.close(11);
     ap.close(12);
     await Promise.all([a, b]);
@@ -225,27 +219,5 @@ describe('세션·프롬프트', () => {
     expect(bashLimitMinutes(2 * 60 * 60_000)).toBe(50);
     expect(bashLimitMinutes(31 * 60_000)).toBe(30);
     expect(bashLimitMinutes(5 * 60_000)).toBe(10);
-  });
-});
-
-describe('메신저 글 해석', () => {
-  test('작업 공간 이름과 요청을 가르는 콜론', () => {
-    expect(indexOfColon('paper: 3장 표를 다시 채워 줘')).toBe(5);
-    expect(indexOfColon('논문： 서론 다듬어 줘')).toBe(2); // 전각 콜론
-    expect(indexOfColon('서버 상태 확인해 줘')).toBe(-1);
-    expect(indexOfColon('https://example.com 문서 읽고 정리해 줘')).toBe(-1); // 주소의 콜론은 이름 구분이 아니다
-    expect(indexOfColon('C:\\work\\a.md: 고쳐 줘')).toBe(12); // 드라이브 문자도
-  });
-
-  test('이름 찾기: 정확히 → 유일한 앞부분 → 유일한 포함. 둘에 걸리면 고르지 않는다', () => {
-    const paper = { name: 'paper-2026' };
-    const infra = { name: 'infra' };
-    const old = { name: 'paper-2025' };
-    const all = [paper, infra, old];
-    expect(match(all, 'INFRA')).toBe(infra);
-    expect(match(all, 'inf')).toBe(infra);
-    expect(match(all, '2026')).toBe(paper);
-    expect(match(all, 'paper')).toBeNull(); // 엉뚱한 폴더에서 일하지 않게
-    expect(match(all, '')).toBeNull();
   });
 });

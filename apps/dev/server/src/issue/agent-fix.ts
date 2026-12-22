@@ -29,7 +29,7 @@ export class AgentFix {
     const start = first
       ? `${auto ? '설계 확인 자동' : '설계 승인'} — 코드 수정을 시작합니다. (수 분 소요)`
       : '피드백 반영해 코드를 추가 수정합니다…';
-    notifier.sendSelf(PFX + start);
+    notifier.send(PFX + start);
     await refs.ensureReferences(s, null); // 다시 띄운 뒤의 피드백 회차여도 참고 저장소 worktree·안내를 되살린다
 
     let rebased: string | null = null;
@@ -77,7 +77,6 @@ export class AgentFix {
         }
         this.#c.toWait(s, DESIGN_WAIT);
         this.#c.notifyWait(
-          s,
           `${PFX}사용량 한도로 수정을 시작하지 못했습니다 ${sessionRef(s)}. 리셋(${usage.limitUntilText()}) 후 「진행」으로 다시 시작하세요.`,
         );
         return;
@@ -91,7 +90,7 @@ export class AgentFix {
   async fixAuto(s: IssueSession, failureReport: string): Promise<void> {
     const { notifier } = this.#c.d;
     this.#c.transition(s, FIXING);
-    notifier.sendSelf(`${PFX}검증 실패 → 자동 재수정 ${s.verifyRounds}/${this.#c.config.verify.maxRetries} (${sessionRef(s)})`);
+    notifier.send(`${PFX}검증 실패 → 자동 재수정 ${s.verifyRounds}/${this.#c.config.verify.maxRetries} (${sessionRef(s)})`);
     const prompt =
       `자동 검증에서 실패했습니다. 아래 검사 결과와 리뷰어의 수정 요청을 반영해 코드를 고치세요.\n\n${failureReport}` +
       '\n\n같은 출력 형식(## 변경 요약 / ## 검증 결과 / ## 커밋 메시지)으로 전체 변경 기준으로 다시 출력하세요. ' +
@@ -185,7 +184,6 @@ export class AgentFix {
         `\n자세한 검사 결과: ${this.#c.dashboardUrl(s)} (검증 탭)`;
     }
     this.#c.notifyWait(
-      s,
       `${PFX}수정 완료 ${sessionRef(s)}\n\n${s.changeSummary}${verifyBlock}` +
         `\n\n## git diff --stat\n${stat.trim() === '' ? '(변경 없음)' : stat.trim()}\n\n${askReview()}`,
     );

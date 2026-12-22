@@ -30,7 +30,7 @@ export class AgentPush {
     const dir = this.#c.dirOf(s);
     if (!(await git.hasChanges(dir))) {
       this.#c.toWait(s, REVIEW_WAIT);
-      this.#c.notifyWait(s, `${PFX}작업트리에 변경이 없어 푸시할 내용이 없습니다. 피드백을 주시거나 '중단'해 주세요.`);
+      this.#c.notifyWait(`${PFX}작업트리에 변경이 없어 푸시할 내용이 없습니다. 피드백을 주시거나 '중단'해 주세요.`);
       return;
     }
     if (autoVerifyLine !== null && (await this.#c.verify.holdForMessage(s, autoVerifyLine))) {
@@ -68,7 +68,6 @@ export class AgentPush {
       s.prAutomation = false; // PR 이 없는 리뷰 확인 대기다 — 켜 둔 채 남기면 화면이 PR 단계 세션으로 읽는다. 다시 올릴 때 그때의 설정을 뜬다
       this.#c.toWait(s, REVIEW_WAIT);
       this.#c.notifyWait(
-        s,
         `${PFX}⚠️ 푸시 실패 ${sessionRef(s)}\n${abbreviate(messageOf(e), 500)}\n변경은 보존되어 있습니다. 「진행」으로 다시 시도하거나 「중단」해 주세요.`,
       );
       return;
@@ -145,7 +144,7 @@ export class AgentPush {
         await this.#c.pr.wait.abortPr(s, '사용자 요청');
         return;
       }
-      notifier.sendSelf(
+      notifier.send(
         `${PFX}PR 올림 ${sessionRef(s)} — ${s.issueTitle}\nPR: ${prUrl} (head ${shortSha(sha)} → ${prBase})` +
           (autoMergeOn
             ? '\nCI·리뷰를 지켜보다가 자동 병합 조건을 모두 지나면 봇이 병합합니다(아니면 병합 대기로 알립니다).'
@@ -157,7 +156,7 @@ export class AgentPush {
     }
     this.#c.transition(s, DONE);
     await this.#c.cleanup(s);
-    notifier.sendSelf(
+    notifier.send(
       `${PFX}완료 ${sessionRef(s)} — ${s.issueTitle}\n브랜치: ${branch} (${shortSha(sha)})\n${branchUrl}${hasPr ? `\nPR: ${prUrl}` : ''}${extra}`,
     );
     this.#c.schedule.startNextIfIdle();

@@ -58,7 +58,7 @@ PR_REVIEWING, PR_FIXING, MERGING 은 칸을 쥔다.
 
 ### 서비스와 단계별 부품
 
-`IssueAgentService` 는 바깥(화면, 메신저, 스케줄러)이 부르는 문이다. 일은 부품이 한다(3.10.1 뒤에 나눔).
+`IssueAgentService` 는 바깥(화면, 스케줄러)이 부르는 문이다. 일은 부품이 한다(3.10.1 뒤에 나눔).
 서비스가 `agent-context.ts` 의 `AgentContext` 를 하나 만들고, 부품은 이것을 거쳐 서로를 부른다.
 
 | 파일                | 부품            | 맡은 일                                                    |
@@ -86,7 +86,7 @@ PR_REVIEWING, PR_FIXING, MERGING 은 칸을 쥔다.
 | `event-bus.ts`     | 활동 로그, 구독                  |
 | `projects.ts`      | 대상 프로젝트                    |
 | `references.ts`    | 참고 저장소                      |
-| `notifier.ts`      | 자기방, 알림함                   |
+| `notifier.ts`      | 알림함에 남기기                  |
 | `verify.ts`        | 검사 명령, 리뷰어 프롬프트       |
 | `verify-report.ts` | 검사 결과의 글, 리뷰어 판정      |
 | `automation.ts`    | 이슈 자동화 설정                 |
@@ -152,7 +152,7 @@ PR 단계(CI_WAIT 부터 병합까지)는 서비스에서 떼어 부품 파일�
 
 | 파일                 | 내용                                       |
 |----------------------|--------------------------------------------|
-| `texts.ts`           | 답변 해석(`parseSelfReply`, `MERGE` …)     |
+| `texts.ts`           | 답변 해석(`isVerifyOnly`, `MERGE` …)       |
 | `text-util.ts`       | 확인 안내, 절 추출(`section`), 줄임        |
 | `work-texts.ts`      | 작업 유형, 브랜치, 커밋 제목, 참고 저장소  |
 | `pr-reasons.ts`      | 병합 대기 까닭과 그 판별(`isPassedReason`) |
@@ -278,7 +278,7 @@ DB 연산은 `bun:sqlite` 로 하고, 동기다.
   - 스캔은 2분 주기다(`ISSUE_SCAN_INTERVAL_MS`).
   - `이슈 스캔` 명령은 즉시 스캔한다.
   - 에이전트 화면 「가져오기」도 즉시 스캔한다. API 는 `/api/issues-command?cmd=스캔` 이다.
-- 수동: 자기방에 `이슈 owner/repo#12` 또는 이슈 URL 을 보낸다.
+- 수동: 에이전트 화면 「이슈 목록」에서 시작하거나, `/api/issues-command` 로 `owner/repo#12` 또는 이슈 URL 을 보낸다.
 
 ### 대상 프로젝트 바꾸기
 
@@ -308,19 +308,9 @@ DB 연산은 `bun:sqlite` 로 하고, 동기다.
 
 ### 답변 대상
 
-확인 대기 세션이 2건 이상이면 자기방 답변 앞에 대상이 필수다.
-대상은 `shop#1`, `#7` 꼴이다.
-코드는 `splitSessionRef` 다.
-
-- 대기가 둘 이상인데 대상이 없는 답은 어느 세션에도 보내지 않고 대상을 요청한다(`deliverReply`).
-  - 진행, 중단, 피드백, 병합 모두 같다.
-  - 병합 대기 알림에 답한 「중단」이 함께 기다리던 설계/리뷰 확인 세션을 닫거나
-    재설계를 돌리지 않게 하려는 것이다.
-- 병합 대기 알림은 세 답 모두 대상을 붙여 안내한다(`mergeWaitText`).
-  「병합 shop#1」, 「shop#1 피드백: …」, 「shop#1 중단」 꼴이다.
-- 대기가 하나면 대상 없는 답을 그 세션으로 보낸다.
-- 참조가 있으면 대기가 하나여도 떼고 읽는다.
-  「병합 shop#1」 꼴은 `normalizeMergeReply` 가 「shop#1 병합」으로 돌린다.
+화면은 답을 보낼 세션 id 를 함께 보낸다.
+세션 id 없는 답은 확인 대기가 하나일 때만 그 세션으로 가고, 둘 이상이면 어느 세션에도 보내지 않는다.
+「중단」이 함께 기다리던 다른 세션을 닫지 않게 하려는 것이다.
 
 ### 에이전트 실행 상한
 
@@ -353,7 +343,7 @@ DB 연산은 `bun:sqlite` 로 하고, 동기다.
   변경이 있으면 리셋 뒤 자동으로 「이어서 진행」한다.
 - 리뷰어를 생략하면 판정 없이 리뷰 확인으로 가고, 리셋 뒤 검증을 다시 돌린다.
 - `#startNextIfIdle` 과 선분석은 `usage.isLimited()` 동안 보류한다.
-- 자기방 알림은 한 번만 보낸다(`notifier.ts` 의 `notifyLimit`).
+- 알림은 한 번만 남긴다(`notifier.ts` 의 `notifyLimit`).
 - `usage.isLimited()` 는 실행 중에 받은 한도 신호만 본다.
   구독 사용률은 화면 표시에만 쓴다.
   - 문서: `.claude/rules/notify-usage.md` 의 사용량 항목
@@ -497,9 +487,9 @@ PR 종류는 PR 뒤 자동화에 따라 다르다.
 
 **DESIGN_WAIT 를 거치지 않고** ANALYZING 이나 READY 에서 바로 FIXING 으로 간다.
 
-- DESIGN_WAIT 를 거치면 확인 대기 세대가 오르고, 답변 버튼이 달린 대기 알림이 남는다.
+- DESIGN_WAIT 를 거치면 확인 대기 세대가 오르고, 답을 기다리는 대기 알림이 남는다.
 - 거치지 않으므로 대기 세대가 오르지 않고, 그동안 답변을 받지 않는다.
-- 설계안은 버튼 없는 info 알림 「설계안(자동 진행) …」으로 알린다.
+- 설계안은 info 알림 「설계안(자동 진행) …」으로 알린다.
 - 수정 시작 알림은 「설계 승인 -」 대신 「설계 확인 자동 -」이다.
 
 중단과 겹칠 때는 아래처럼 한다.
@@ -628,11 +618,10 @@ PR 종류는 PR 뒤 자동화에 따라 다르다.
 
 ## 확인 대기 답변
 
-자기방 답변은 명령과 `피드백: …` 만 인정한다(`texts.ts` 의 `parseSelfReply`).
+답변은 화면(폰은 허브를 거쳐)에서만 온다. API 는 `/api/issues-reply` 이고 `injectReply` 가 받는다.
 
-- 명령은 진행, 승인, 중단, diff, 상태다.
-- 스티커, 잡담 같은 그 외의 글은 무시한다.
-- 화면 입력은 접두어 없이 전부 피드백이다.
+- 명령은 진행, 승인, 중단, diff, 상태, 검증이다.
+- 그 밖의 글은 접두어 없이 전부 피드백이다.
 
 ### 「진행」과 함께 보낸 글
 
@@ -645,9 +634,7 @@ PR 종류는 PR 뒤 자동화에 따라 다르다.
 | REVIEW_WAIT | **푸시하지 않고** 그 내용부터 고친다                          |
 
 - REVIEW_WAIT 에서 그렇게 하는 이유: 반영 안 된 요청을 둔 채 올리지 않기 위해서다.
-- 자기방 「진행」은 코멘트를 받지 않는다.
 - MERGE_WAIT 는 PR 뒤 자동화의 답 규칙을 따른다(`.claude/rules/issue-pr-automation.md`).
-  `parseSelfReply` 가 병합 낱말 `MERGE` 를 받는다.
 
 ### 화면의 병합 대기 피드백
 
@@ -664,7 +651,6 @@ PR 종류는 PR 뒤 자동화에 따라 다르다.
 확인을 기다리는 때가 아니어도 사용자가 묻고 지시한다. 코드는 `session-chat.ts` 의 `SessionChat` 이다.
 
 - API: `POST /api/agent/sessions/:id/message`(`text`), `GET /api/agent/sessions/:id/chat`
-- 메신저로는 아직 받지 않는다. 화면과 API 만 받는다.
 - 보내기는 플랫폼 관리 세션이 부르지 못한다(`MAINTAIN_DENIED_APIS`).
 
 보낸 말은 그때의 상태에 따라 전한다.
@@ -760,48 +746,6 @@ PR 종류는 PR 뒤 자동화에 따라 다르다.
 - 사용자 정의 MCP 도구
 
 git commit/push 는 Claude 가 아니라 봇이 한다.
-
-## 메신저
-
-자기방 보내기는 `notifier.ts` 의 `SelfChannel` 이다.
-확인 대기 알림에는 `WaitTarget{세션, 상태, 세대}` 가 실린다.
-
-- 조립이 `SelfChannel` 에 `command/channels.ts` 의 `issueChannel` 을 끼운다.
-  - `issueChannel` 은 유형 `issue` 끄기를 따른다.
-  - 확인 대기 알림의 마지막 조각에 답변 버튼을 붙인다.
-- 받은 글은 명령 라우터가 `deliverReply`, `command` 로 넘긴다.
-- 버튼은 선택지 라우터가 `replyFromChoice`, `staleWaitState`, `openIssuesForPick` 으로 넘긴다.
-  라우터는 `.claude/rules/messenger.md` 에 있다.
-
-### 병합 대기 알림
-
-병합 대기 알림의 `WaitTarget` 에는 아래가 더 실린다.
-
-- `sha`: 보여 준 head
-- `base`
-- `blocked`: mergeState 가 BLOCKED 인가
-
-버튼은 [병합], [피드백], [중단]이다.
-병합 대기에는 [진행] 을 등록하지 않는다.
-
-[병합] 을 누르면 확인 글을 띄운다.
-이 버튼의 코드는 `WAIT_MERGE` 다.
-
-- 확인 글은 「(대상) (SHA 7자) 를 (기준 브랜치) 에 병합할까요?」다.
-- 확인 글의 버튼은 [병합], [취소]다.
-  - [병합]: `WAIT_MERGE_CONFIRM`
-  - [취소]: `WAIT_MERGE_CANCEL`
-- 30분(`MENU_TTL_MS`) 동안 한 번만 받고, 먼저 누른 쪽만 받는다.
-- 확인은 `replyFromChoice(…, '병합', sha)` 로 넘긴다.
-  대기 세대와 SHA 가 그대로일 때만 병합한다.
-- 메신저 글 「병합」의 확인 카드 `WaitTarget.confirmMerge` 도 같은 [병합]/[취소] 짝이다.
-
-예외는 아래와 같다.
-
-- BLOCKED 면 [병합] 없이 [피드백], [중단]만 단다. 병합은 알림 글의 PR 링크로 GitHub 에서 한다.
-- 확인 카드도 이슈 알림이다. 그래서 유형 `issue` 를 끄면 가지 않는다.
-- 버튼을 못 다는 메신저면 카드 대신 「…화면의 「병합」 버튼으로 병합하세요」 안내를 보낸다.
-  확인 없이 병합하지 않는다.
 
 ## 지킬 동작
 
@@ -899,7 +843,7 @@ GitHub 와 git 결과를 읽을 때 지킬 것은 아래와 같다.
 - 「그대로 둔다」를 표시(`ci_state`)로 가르지 않는다.
   표시가 success 여도 까닭이 「읽지 못함」이면 통과로 고쳐 쓴다.
 - CI 에서 나오지 않은 까닭도 통과에서 실패로 뒤집히면 대기 세대를 올려 다시 알린다.
-  앞 알림의 병합 버튼이 실패한 PR 에 먹지 않게 하려는 것이다.
+  통과라고 적힌 앞 알림만 보고 병합하지 않게 하려는 것이다.
 
 리뷰 중 경합은 아래처럼 막는다.
 

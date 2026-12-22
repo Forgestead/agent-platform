@@ -8,7 +8,7 @@ import type {
   SessionChat,
   StartIssueResult,
 } from '@api/agent.ts';
-import type { ActionResult, IssueEventView, MessengerNotify, NotificationList, SystemStatus } from '@api/common.ts';
+import type { ActionResult, IssueEventView, NotificationList, SystemStatus } from '@api/common.ts';
 import type { ResearchOverview, RoutineList, WorkspaceOverview, WorkspaceThreadRow } from '@api/lists.ts';
 import type { MaintainOverview, MaintainStatus, MaintainSubmit, MaintainThread } from '@api/maintain.ts';
 import { PLATFORMS_PATH } from '@api/peers.ts';
@@ -139,12 +139,12 @@ export const api = {
     message: (id: number, text: string) => postForm<SendMessageResult>(`/api/agent/sessions/${id}/message`, { text }),
   },
   issues: {
-    /** 확인 대기 세션에 답한다(진행·피드백 — 자기방 답과 같은 길). `note` 는 「진행」과 함께 보내는 글. */
+    /** 확인 대기 세션에 답한다(진행·피드백). `note` 는 「진행」과 함께 보내는 글. */
     reply: (text: string, sessionId: number, note?: string) => postForm<ResultText>('/api/issues-reply', { text, sessionId, note }),
     abort: (sessionId: number) => postForm<ResultText>(`/api/agent/sessions/${sessionId}/abort`),
     /** 병합 대기의 「병합」 버튼: 화면이 보여 준 head SHA 그대로일 때만 병합한다(서버는 화면에서 온 요청만 받는다). */
     merge: (sessionId: number, sha: string) => postForm<ActionResult>('/api/issues-merge', { sessionId, sha }),
-    /** 수동 시작·스캔 등 메신저 `이슈 …` 명령과 같은 글 */
+    /** 수동 시작·스캔 등 `이슈 …` 명령 */
     command: (cmd: string) => postForm<ResultText>('/api/issues-command', { cmd }),
     /** 이슈 등록(`start` 면 스캔 라벨을 붙여 만들고 바로 시작) */
     create: (project: string, title: string, description: string, start: boolean) =>
@@ -313,8 +313,6 @@ export const api = {
     remove: (name: string) => postForm<ActionResult>('/api/mcp-servers/delete', { name }),
   },
   importBundle: (json: unknown) => postJson<BundleImportResult>('/api/bundle/import', json),
-  messengerNotify: () => getJson<MessengerNotify>('/api/messenger-notify'),
-  setMessengerNotify: (key: string, on: boolean) => postForm<ActionResult>('/api/messenger-notify', { key, on }),
   maintain: {
     info: (limit = 30) => getJson<MaintainOverview>(`/api/maintain?limit=${limit}`),
     status: () => getJson<MaintainStatus>('/api/maintain/status'),

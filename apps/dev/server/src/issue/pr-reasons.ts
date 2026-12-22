@@ -178,7 +178,7 @@ export function isTriedFailedReason(reason: string | null | undefined): boolean 
  * 앞 알림(CI 가 통과였을 때)의 병합 버튼·확인 카드는 더 먹지 않는다.
  */
 export function ciTurnedFailedNote(names: readonly string[], cancelled = false): string {
-  return `⚠️ 앞 알림 뒤 CI 가 ${cancelled ? '취소' : '실패'}로 바뀌었습니다: ${listUpTo5(names)} — 앞 알림의 병합 버튼은 더 받지 않습니다.`;
+  return `⚠️ 앞 알림 뒤 CI 가 ${cancelled ? '취소' : '실패'}로 바뀌었습니다: ${listUpTo5(names)}`;
 }
 
 /** 병합 대기 중에 같은 head 의 CI 가 다시 돌기 시작했다(통과·실패·시간 초과로 알린 뒤) — 끝나면 바뀐 결과를 알린다. */

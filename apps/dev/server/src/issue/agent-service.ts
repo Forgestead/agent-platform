@@ -9,9 +9,8 @@ import type {
 } from '../api/agent.ts';
 import type { ActionResult } from '../api/common.ts';
 import { AgentContext } from './agent-context.ts';
-import type { IssueAgentDeps, ReplyOutcome, SessionDiff } from './agent-deps.ts';
+import type { IssueAgentDeps, SessionDiff } from './agent-deps.ts';
 import type { IssueEventView } from './event-bus.ts';
-import type { Issue } from './github-issues.ts';
 import type { IssueProjects } from './projects.ts';
 import type { IssueSession } from './session.ts';
 
@@ -38,12 +37,12 @@ export const PR_CHECK_MS = 60_000;
  *
  * 긴 작업(분석·수정·검증·푸시)은 작업 줄(`WorkQueue`)에서 돈다: 같은 세션은 순서대로, 다른 세션끼리는 `concurrency` 건까지.
  * CI_WAIT·MERGE_WAIT 는 그 칸을 차지하지 않는다(`holdsSlot`) — 사람·CI 를 기다리는 동안 다음 이슈가 돈다.
- * 사용자 확인은 자기 대화와 에이전트 화면에서만 받는다. **상태 전이는 반드시 `AgentContext.transition` 을 거친다**(이벤트 기록).
+ * 사용자 확인은 화면(폰 포함)에서만 받는다. **상태 전이는 반드시 `AgentContext.transition` 을 거친다**(이벤트 기록).
  *
  * 다른 흐름과 겹칠 수 있는 자리(선분석 ↔ 중단, 스캔 ↔ 수동 시작)는 DB 의 조건부 쓰기(`claimState`·`updateIf`)로 한쪽만 이긴다.
  * `await` 사이에 다른 작업이 끼어들 수 있으니, 기다린 뒤에는 세션을 다시 읽거나 조건부로 쓴다.
  *
- * 이 클래스는 바깥(화면, 메신저, 스케줄러)이 부르는 문이다. 일은 단계별 부품(`agent-*.ts`)이 하고, 부품이 함께 쓰는 상태는 `AgentContext` 에 있다.
+ * 이 클래스는 바깥(화면, 스케줄러)이 부르는 문이다. 일은 단계별 부품(`agent-*.ts`)이 하고, 부품이 함께 쓰는 상태는 `AgentContext` 에 있다.
  */
 export class IssueAgentService {
   readonly #c: AgentContext;
@@ -64,38 +63,11 @@ export class IssueAgentService {
   /** 넣어 둔 작업이 모두 끝나기를 기다린다(테스트·종료용). */
   async idle(): Promise<void> {
     await this.#c.queue.idle();
-    await this.#c.d.notifier.flush();
   }
 
   /** 라벨 이슈 스캔 → NEW 세션 등록 → 자리가 있으면 다음 건 시작. 돌려주는 값: 새로 큐에 넣은 건수. */
   scan(): Promise<number> {
     return this.#c.intake.scan();
-  }
-
-  /** 메신저 명령 라우터가 넘긴 글을 확인 답변으로 전달한다(화면 입력과 같은 `handleReply` 로 간다). */
-  deliverReply(text: string | null): ReplyOutcome {
-    return this.#c.reply.deliverReply(text);
-  }
-
-  /** 메신저 버튼용: 세션이 버튼을 만든 때의 대기 상태·세대 그대로면 null, 아니면 지금 상태(지난 버튼 안내용). */
-  staleWaitState(sessionId: number, expectedState: string, expectedGeneration: number): string | null {
-    return this.#c.reply.staleWaitState(sessionId, expectedState, expectedGeneration);
-  }
-
-  /** 메신저 버튼·답장 입력이 만든 답변을 그 세션·그 대기 세대에 전달한다(대상 지정이 필요 없다). */
-  replyFromChoice(
-    sessionId: number,
-    expectedState: string,
-    expectedGeneration: number,
-    reply: string,
-    mergeSha: string | null = null,
-  ): string | null {
-    return this.#c.reply.replyFromChoice(sessionId, expectedState, expectedGeneration, reply, mergeSha);
-  }
-
-  /** 메신저의 이슈 고르기: 대상 프로젝트의 열린 이슈 최근 `limit` 건. 대상 프로젝트가 아니면 빈 목록. 조회 실패는 예외. */
-  openIssuesForPick(project: string, limit: number): Promise<Issue[]> {
-    return this.#c.intake.openIssuesForPick(project, limit);
   }
 
   /** 확인 대기가 길어진 세션을 다시 알린다(주기적으로 불린다). */
@@ -113,7 +85,7 @@ export class IssueAgentService {
     return this.#c.chat.view(id);
   }
 
-  /** 화면에서 넣는 답변 — 자기 대화의 글과 같게 처리한다(진행·중단·diff·피드백). */
+  /** 화면에서 넣는 답변(진행·중단·diff·피드백). */
   injectReply(text: string | null, sessionId: number | null = null, note: string | null = null): string {
     return this.#c.reply.injectReply(text, sessionId, note);
   }

@@ -26,8 +26,6 @@ export interface WorkspaceHarnessOptions {
   env?: Record<string, string>;
   /** MCP·스킬 선택지(없으면 그 기능을 옮기기 전과 같다). */
   catalog?: WorkspaceCatalog | null;
-  /** 메신저 알림 유형이 켜져 있는가(기본 켜짐). */
-  channelOn?: boolean;
 }
 
 export interface WorkspaceHarness {
@@ -45,8 +43,6 @@ export interface WorkspaceHarness {
   root: string;
   /** 사용자 홈으로 쓰는 폴더. */
   home: string;
-  /** 메신저로 나간 글. */
-  sent: string[];
   usage: { limited: boolean };
   /** 폴더를 만들고 실제 경로를 돌려준다. */
   folder(name: string): string;
@@ -86,11 +82,9 @@ export function workspaceHarness(options: WorkspaceHarnessOptions = {}): Workspa
     reviewEffort: 'low',
   };
   const usage = { limited: false };
-  const sent: string[] = [];
   let ids = 0;
   const service = new WorkspaceService({
     config,
-    port: 8777,
     store,
     agent,
     events,
@@ -100,7 +94,6 @@ export function workspaceHarness(options: WorkspaceHarnessOptions = {}): Workspa
     models: () => models,
     usage: { isLimited: () => usage.limited, limitUntilText: () => '14:20' },
     catalog: options.catalog ?? null,
-    channel: { enabled: () => options.channelOn ?? true, send: (text) => void sent.push(text) },
     home,
     newId: () => `sid-${++ids}`,
     now,
@@ -124,7 +117,6 @@ export function workspaceHarness(options: WorkspaceHarnessOptions = {}): Workspa
     models,
     root,
     home,
-    sent,
     usage,
     folder,
     register(name, input = {}) {

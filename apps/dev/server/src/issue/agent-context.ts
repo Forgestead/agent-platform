@@ -20,7 +20,6 @@ import { AgentVerify } from './agent-verify.ts';
 import { AgentView } from './agent-view.ts';
 import { CLAUDE, INFO, STATE } from './event-bus.ts';
 import { type Issue, isTrustedAssociation } from './github-issues.ts';
-import type { WaitTarget } from './notifier.ts';
 import { PrContext, type PrHost } from './pr-context.ts';
 import { doneLine } from './pr-shared.ts';
 import { FINISHED, holdsSlot, type IssueSession, sessionRef, WAITING } from './session.ts';
@@ -89,7 +88,7 @@ export class AgentContext {
       transition: (s, state) => this.transition(s, state),
       startNextIfIdle: () => this.schedule.startNextIfIdle(),
       cleanup: (s) => this.cleanup(s),
-      notifyWait: (s, text, extra) => this.notifyWait(s, text, extra),
+      notifyWait: (text) => this.notifyWait(text),
       waitGeneration: (id) => this.waitGeneration(id),
       dashboardUrl: (s) => this.dashboardUrl(s),
       agentName: () => this.agentName(),
@@ -131,24 +130,15 @@ export class AgentContext {
     }
   }
 
-  /** 대기 상태로 바꾼다. 답변은 도착하는 순간 `deliverReply`·`injectReply` 가 전달한다. */
+  /** 대기 상태로 바꾼다. 답변은 도착하는 순간 `injectReply` 가 전달한다. */
   toWait(s: IssueSession, state: string): void {
     this.transition(s, state);
     this.schedule.prefetchIfPossible(); // 사용자 확인을 기다리는 동안 다음 이슈를 미리 분석한다
   }
 
-  /**
-   * 확인 대기 알림: 지금 대기 상태·세대를 실어 보낸다(메신저가 버튼을 그릴 수 있으면 답변 버튼이 붙는다).
-   * `extra`: 병합 대기의 head·대상 브랜치·막힘(메신저 병합 확인 글·버튼).
-   */
-  notifyWait(s: IssueSession, text: string, extra: Pick<WaitTarget, 'sha' | 'base' | 'blocked'> = {}): void {
-    this.d.notifier.sendWait(text, {
-      sessionId: s.id,
-      ref: sessionRef(s),
-      state: s.state,
-      generation: this.waitGeneration(s.id),
-      ...extra,
-    });
+  /** 확인 대기 알림. 첫 줄이 알림함의 제목과 수준(`wait`)을 정한다. */
+  notifyWait(text: string): void {
+    this.d.notifier.send(text);
   }
 
   waitGeneration(id: number): number {

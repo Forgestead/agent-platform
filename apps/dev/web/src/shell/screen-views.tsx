@@ -2,7 +2,6 @@ import type { ComponentType } from 'react';
 
 import { Agent } from '../screens/agent/Agent.tsx';
 import { Home } from '../screens/home/Home.tsx';
-import { Messenger } from '../screens/Messenger.tsx';
 import { Research } from '../screens/research/Research.tsx';
 import { Settings } from '../screens/settings/Settings.tsx';
 import { Workspace } from '../screens/workspace/Workspace.tsx';
@@ -21,7 +20,6 @@ export const SCREEN_VIEWS: Readonly<Record<string, ComponentType<ScreenProps>>> 
   agent: Agent,
   research: Research,
   workspace: Workspace,
-  messenger: Messenger,
   settings: Settings,
 };
 
@@ -31,6 +29,5 @@ export const SUBTITLES: Readonly<Record<string, string>> = {
   agent: '에이전트 대시보드',
   research: '리서치 · 소스 조사 문서',
   workspace: '작업 공간',
-  messenger: '메신저',
   settings: '설정',
 };

@@ -46,8 +46,8 @@ if [ "${QA_SEED:-}" = "1" ]; then
 fi
 cd "$HOME_DIR"
 # Nothing from the developer's shell may reach the QA app: every setting the app reads is cleared first
-# (tokens, messenger, supervisor, credentials file, timeouts …), then only the QA values below are set.
-for v in $(compgen -e | grep -E '^(ADMIN_PORT|ACCESS_|CLAUDE_|DEV_AGENT_|GITHUB_|ISSUE_|MAINTAIN_|MCP_|PLATFORM_|RESEARCH_|TELEGRAM_|USAGE_|WORKSPACE_|ANTHROPIC_|FORGESTEAD_)'); do
+# (tokens, supervisor, credentials file, timeouts …), then only the QA values below are set.
+for v in $(compgen -e | grep -E '^(ADMIN_PORT|ACCESS_|CLAUDE_|DEV_AGENT_|GITHUB_|ISSUE_|MAINTAIN_|MCP_|RESEARCH_|USAGE_|WORKSPACE_|ANTHROPIC_|FORGESTEAD_)'); do
   unset "$v"
 done
 export ADMIN_PORT=$PORT MAINTAIN_ENABLED=false

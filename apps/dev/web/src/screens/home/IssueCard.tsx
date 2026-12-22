@@ -10,7 +10,7 @@ import { concurrencyHint } from './view.ts';
 
 /**
  * 홈의 이슈 에이전트 카드: 진행 중인 세션(단계 점·검토하러 가기·진행/중단·피드백), 수동 시작 입력, 최근 세션.
- * 확인 대기 세션의 「진행」·피드백은 자기방 답과 같은 길(`POST /api/issues-reply`)로 넘긴다.
+ * 확인 대기 세션의 「진행」·피드백은 `POST /api/issues-reply` 로 넘긴다.
  */
 /** 홈의 점은 일곱 칸 그대로 — PR 단계는 「푸시 · PR」 점에 둔다(긴 스테퍼는 에이전트 화면). */
 const ORDER: Readonly<Record<string, number>> = {

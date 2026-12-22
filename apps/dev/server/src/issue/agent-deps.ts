@@ -19,17 +19,6 @@ import type { VerifyService } from './verify.ts';
 
 export const DISABLED = '이슈 에이전트가 비활성 상태입니다 (ISSUE_ENABLED=false).';
 
-/** 메신저 명령 라우터가 넘긴 확인 답변 후보의 처리 결과. */
-export type ReplyOutcome =
-  /** 대기 세션에 전달했다(작업은 뒤에서 진행). */
-  | 'DELIVERED'
-  /** 답변 형식이 아니라 무시했다(대기 단계당 한 번 안내는 이미 보냈다). */
-  | 'IGNORED'
-  /** 대기 세션이 2건 이상인데 세션 참조(repo#n)가 없어 전달하지 않았다(안내는 이미 보냈다). */
-  | 'NEEDS_REF'
-  /** 답변을 기다리는 세션이 없다 — 부르는 쪽(라우터)이 명령 안내를 한다. */
-  | 'NO_WAITING';
-
 /** 검증(플랫폼 검사 + 리뷰어 프롬프트). */
 export type IssueVerifier = Pick<VerifyService, 'enabled' | 'runChecks' | 'reviewerPrompt' | 'runCommand' | 'configuredCommand'>;
 

@@ -106,7 +106,7 @@ export class AgentAbort {
     }
     await this.#c.cleanup(cur);
     events.emit(id, INFO, `중단 (${reason}) — 세션 작업트리 제거`);
-    notifier.sendSelf(`${PFX}중단됨 ${sessionRef(cur)} (${reason}). 작업트리를 정리했습니다. 다시 시작: 이슈 ${sessionRef(cur)}`);
+    notifier.send(`${PFX}중단됨 ${sessionRef(cur)} (${reason}). 작업트리를 정리했습니다. 다시 시작: 이슈 ${sessionRef(cur)}`);
     this.#c.schedule.startNextIfIdle();
     return true;
   }
@@ -136,7 +136,7 @@ export class AgentAbort {
     s.lastError = reason;
     events.emit(s.id, INFO, `중단 (${reason}) — 세션 작업트리 제거`);
     this.#c.transition(s, ABORTED);
-    notifier.sendSelf(`${PFX}중단됨 ${sessionRef(s)} (${reason}). 작업트리를 정리했습니다. 다시 시작: 이슈 ${sessionRef(s)}`);
+    notifier.send(`${PFX}중단됨 ${sessionRef(s)} (${reason}). 작업트리를 정리했습니다. 다시 시작: 이슈 ${sessionRef(s)}`);
     this.#c.schedule.startNextIfIdle();
   }
 
@@ -153,7 +153,7 @@ export class AgentAbort {
     events.emit(s.id, ERROR, `${stage} 실패: ${abbreviate(messageOf(e), 300)}`, errorText(e));
     this.#c.transition(s, FAILED);
     await this.#c.cleanup(s);
-    notifier.sendSelf(`${PFX}실패 ${sessionRef(s)} (${stage})\n${abbreviate(messageOf(e), 600)}\n다시 시작: 이슈 ${sessionRef(s)}`);
+    notifier.send(`${PFX}실패 ${sessionRef(s)} (${stage})\n${abbreviate(messageOf(e), 600)}\n다시 시작: 이슈 ${sessionRef(s)}`);
     alerts.alert(`이슈 에이전트 ${sessionRef(s)} ${stage}`, e);
     this.#c.schedule.startNextIfIdle();
   }

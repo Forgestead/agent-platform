@@ -109,7 +109,6 @@ describe('구성 묶음', () => {
       runAt: '09:00',
       days: 'MON,TUE',
       verify: false,
-      notify: true,
     });
     a.agent.setModels({
       designModel: 'opus',
@@ -127,9 +126,7 @@ describe('구성 묶음', () => {
       exportedAt: new Date(2026, 11, 4, 9, 30).toISOString(),
       skills: [{ name: 'commit-convention', description: '커밋할 때', body: '지침', stages: 'fix', enabled: true }],
       mcpServers: [{ name: 'db', type: 'http', headers: 'Authorization: Token ${DB_TOKEN}' }],
-      routines: [
-        { name: '아침 정리', question: '어제 바뀐 것', projects: 'me/a', verify: false, runAt: '09:00', notify: true, enabled: true },
-      ],
+      routines: [{ name: '아침 정리', question: '어제 바뀐 것', projects: 'me/a', verify: false, runAt: '09:00', enabled: true }],
       settings: {
         designModel: 'opus',
         devModel: 'sonnet',
@@ -461,7 +458,6 @@ describe('구성 묶음 — 자동 병합 설정(3.7.0)', () => {
     const policy = mergePolicyLog({
       automation,
       notifications: { add: (_k, _l, title) => titles.push(title) },
-      sendSelf: null,
       now: () => now,
     });
     projects.setOnPolicyChange((c, via) => policy.projectsChanged(c, via));

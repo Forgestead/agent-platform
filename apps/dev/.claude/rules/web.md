@@ -13,7 +13,7 @@ paths:
 - 상단바, 토스트, 탭 전환, 단축키를 맡는다.
   - 상단바에는 플랫폼 전환, 탭, 상태 칩, 버전, 사용량 배터리, 알림함, 플랫폼 관리 창, 테마가 있다.
   - 플랫폼 전환 메뉴는 `.claude/rules/platform-switcher.md` 에 있다.
-- 여섯 화면을 그린다: 홈, 에이전트, 리서치, 작업 공간, 메신저, 설정.
+- 다섯 화면을 그린다: 홈, 에이전트, 리서치, 작업 공간, 설정.
 - 빌드 결과는 `server/static/app` 에 둔다. 주소는 `/app/…` 이고 git 에서 제외한다.
 
 ### 스타일
@@ -188,8 +188,7 @@ id 와 클래스는 옛 화면과 같게 둔다. e2e 가 같은 선택자로 보
 | `/agent`     | Alt+2  | 에이전트 대시보드  |
 | `/research`  | Alt+3  | 탭 이름 「리서치」 |
 | `/workspace` | Alt+4  | 작업 공간          |
-| `/messenger` | Alt+5  | 메신저             |
-| `/settings`  | Alt+6  | 탭 이름 「설정」   |
+| `/settings`  | Alt+5  | 탭 이름 「설정」   |
 
 - 설정의 구획은 `#s=system|agent|projects|automation|skills|mcp` 로 고른다.
 - 프로젝트 설정은 `#s=projects&p=owner%2Frepo` 다.
@@ -212,13 +211,14 @@ id 와 클래스는 옛 화면과 같게 둔다. e2e 가 같은 선택자로 보
 
 - `SCREENS` 의 `pages`
   - `/home.html`, `/agent.html`, `/research.html`
-  - `/workspace.html`, `/messenger.html`
+  - `/workspace.html`
   - 「플랫폼」 탭의 `/platform`, `/platform.html`. 3.3.0 에 이름이 바뀌었다.
     `/settings` 로 넘긴다.
+  - 3.11.0 에 뺀 메신저 탭의 `/messenger`, `/messenger.html`. `/settings` 로 넘긴다.
 - `/index.html`, `/admin.html`
 
 `#…` 는 브라우저가 잇는다.
-그래서 3.1.6 전에 만든 알림, 메신저 글의 주소도 그대로 열린다. 예:
+그래서 3.1.6 전에 만든 알림의 주소도 그대로 열린다. 예:
 
 - `/agent.html#ref=…`, `/agent.html#s=…`
 - `/research.html#r=…`
@@ -236,7 +236,7 @@ id 와 클래스는 옛 화면과 같게 둔다. e2e 가 같은 선택자로 보
 - `<a href="/agent#…">` 링크로 옮긴다. 문서의 링크 클릭을 셸이 가로챈다.
 - 또는 `shell.go(url)`, `shell.open(target)` 를 쓴다.
 - `location.href` 로 옮기면 문서를 통째로 새로 읽는다.
-- 알림 링크, 메신저 글의 옛 주소 `/agent.html#…` 도 같은 화면으로 푼다.
+- 알림 링크의 옛 주소 `/agent.html#…` 도 같은 화면으로 푼다.
   - 코드: `routes.ts` 의 `targetOf`.
 
 ### 주소의 `#`
@@ -923,7 +923,7 @@ SSE 없이 폴링한다.
 ### 주소
 
 - 주소는 `#w=<작업 공간>&t=<대화>` 이고 `shell.setHash` 로 알린다.
-  - 알림함, 메신저 링크도 이 형식이다.
+  - 알림함 링크도 이 형식이다.
   - 옛 `/workspace.html#…` 는 서버가 넘긴다.
 - 처음에는 목록을 받은 뒤 주소, `ws.sel`, 맨 위 순서로 고른다. 코드는 `pickWorkspace` 다.
 - 주소의 작업 공간이 목록에 없으면 목록을 새로 받아 한 번 더 보고 알린다.

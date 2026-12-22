@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { makeShutdown } from '@forgestead/agent-core/boot/shutdown.ts';
 import { exitOnUnhandled, listenOrExit, openOrExit } from '@forgestead/agent-core/boot/startup.ts';
-import { readEnvFile } from '@forgestead/agent-core/config/env.ts';
+import { isBlank, readEnvFile } from '@forgestead/agent-core/config/env.ts';
 import { embeddedStatic } from '@forgestead/agent-core/http/embedded-static.ts';
 import { fileLogPath, log, startFileLog, stopFileLog } from '@forgestead/agent-core/log.ts';
 import { type AnnounceHandle, announcePlatform } from '@forgestead/agent-core/platform/peers.ts';
@@ -53,7 +53,7 @@ async function main(): Promise<void> {
 
   ensureEnvFile(home);
   const fileEnv = readEnvFile(join(home, ENV_FILE));
-  for (const hint of legacyHints(findLegacyKeys(fileEnv.keys(), Object.keys(process.env)))) {
+  for (const hint of legacyHints(findLegacyKeys(fileEnv.keys(), Object.keys(process.env), (key) => !isBlank(fileEnv.get(key))))) {
     log.warn(hint);
   }
   const config = loadConfig(process.env, fileEnv, home);
@@ -68,8 +68,7 @@ async function main(): Promise<void> {
   const live = { ...config, port: listener.port, peers: checkOnly ? { ...config.peers, enabled: false } : config.peers };
   const services = createServices(live, database, { program });
   // 기동 정리(작업 중이던 세션 닫기)를 끝낸 뒤에 요청을 받는다 — 그 전의 요청은 503
-  // --check 는 메신저를 받지도 보내지도 않는다(운영 중인 봇과 같은 토큰이 OS 환경에 있을 수 있다)
-  await services.start({ messenger: !checkOnly });
+  await services.start();
 
   // 다른 플랫폼에 떴다고 알린 것(요청을 받기 시작한 뒤에 쓴다). 끝날 때 이 프로세스가 쓴 알림만 지운다
   let announced: AnnounceHandle | null = null;

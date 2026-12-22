@@ -2,7 +2,7 @@ import type { AgentOverview, IssueSessionView, PrReviewView, RunningInfo } from 
 import type { IssueEventView } from '@api/common.ts';
 
 import { dur, kfmt } from '../../lib/format.ts';
-import { isActive, isWaiting, PR_STATES, PR_STEPS, repoName, stateName, STEP_OF_STATE, type StepSession, stepsFor } from './view-base.ts';
+import { isActive, isWaiting, PR_STATES, PR_STEPS, stateName, STEP_OF_STATE, type StepSession, stepsFor } from './view-base.ts';
 
 /** 에이전트 화면의 계산: 스테퍼 단계, 모델 아바타, 머리, 확인 카드(순수 함수, 시험한다). */
 
@@ -286,7 +286,6 @@ export function actionView(
   const waiting = isWaiting(s.state);
   const mine = ov !== null && ov.activeIds.includes(s.id);
   const busyMine = ov !== null && ov.busyIds.includes(s.id);
-  const multi = (ov?.activeIds.length ?? 0) > 1;
   return {
     show: isActive(s.state),
     waiting,
@@ -295,14 +294,8 @@ export function actionView(
       waiting && busyMine
         ? '이전 답변을 처리하는 중입니다…'
         : s.state === 'MERGE_WAIT'
-          ? multi
-            ? `동시 진행 중: 자기방에서는 「병합 ${repoName(s.projectPath)}#${s.issueNumber}」처럼 대상을 붙여 답합니다(병합 대기는 대상이 있어야 합니다)`
-            : '메신저 자기방에서는 「병합」「중단」「diff」「피드백: …」 만 인정됩니다(「진행」은 병합이 아닙니다)'
-          : waiting
-            ? multi
-              ? '동시 진행 중: 자기방에서는 「repo#1 진행」처럼 대상을 앞에 붙여 답합니다'
-              : '메신저 자기방에서는 「진행」「중단」「diff」「피드백: …」 만 인정됩니다'
-            : '',
+          ? '병합은 「병합」 버튼으로만 합니다. 글로 적은 답은 피드백으로 전달됩니다.'
+          : '',
   };
 }
 

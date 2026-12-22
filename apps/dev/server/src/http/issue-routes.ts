@@ -140,7 +140,7 @@ export function issueRoutes(deps: IssueRouteDeps): (app: Hono) => void {
       }),
     );
 
-    /** 이슈 에이전트 명령(메신저 `이슈 …` 와 같다). 예: cmd=상태 / cmd=owner/repo#12 / cmd=중단 */
+    /** 이슈 에이전트 명령. 예: cmd=상태 / cmd=owner/repo#12 / cmd=중단 */
     app.post('/api/issues-command', async (c) =>
       c.json({ result: await service.command((await Params.of(c.req.raw)).required('cmd')) } satisfies ResultText),
     );
@@ -169,7 +169,7 @@ export function issueRoutes(deps: IssueRouteDeps): (app: Hono) => void {
     );
 
     /**
-     * 확인 대기 중인 세션에 답변을 넣는다(자기 대화에 「진행」·「중단」·피드백을 쓰는 것과 같다).
+     * 확인 대기 중인 세션에 답변을 넣는다(「진행」·「중단」·피드백).
      * sessionId 가 있으면 그 세션이 대기 중일 때만 적용한다. note 는 「진행」과 함께 보낸 코멘트.
      */
     app.post('/api/issues-reply', async (c) => {

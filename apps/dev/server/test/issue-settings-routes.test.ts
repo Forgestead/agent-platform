@@ -36,11 +36,9 @@ function setup(opts: { createPr?: boolean; enabled?: boolean } = {}) {
   const automation = issueAutomation(settings);
   const verify = new VerifyService(config.issue.verify, { projectCommand: (p) => projects.verifyCommand(p) });
   const notices: { kind: string; level: string; title: string; body: string | null | undefined; link: string | null | undefined }[] = [];
-  const sent: string[] = [];
   const policy = mergePolicyLog({
     automation,
     notifications: { add: (kind, level, title, body, link) => notices.push({ kind, level, title, body, link }) },
-    sendSelf: (t) => sent.push(t),
     now: () => NOW,
   });
   projects.setOnPolicyChange((c, via) => policy.projectsChanged(c, via));
@@ -66,7 +64,7 @@ function setup(opts: { createPr?: boolean; enabled?: boolean } = {}) {
   };
   /** 화면에서 보낸 것처럼(Origin) */
   const page = (path: string, form: Record<string, string>) => call('POST', path, form, PAGE);
-  return { settings, projects, automation, call, page, notices, sent };
+  return { settings, projects, automation, call, page, notices };
 }
 
 describe('프로젝트 설정 API', () => {
@@ -338,7 +336,7 @@ describe('자동 병합 설정 API(3.7.0)', () => {
   });
 
   test('모드: 켬으로 바꿀 때만 정책 시각을 올리고 알린다(관찰·끔·켬 → 켬은 그대로)', async () => {
-    const { page, automation, notices, sent } = setup();
+    const { page, automation, notices } = setup();
     await page('/api/issue-automation', { which: 'pr', on: 'true' });
     expect((await page('/api/issue-automation', { which: 'autoMerge', value: 'off' })).body).toEqual({
       ok: true,
@@ -361,9 +359,6 @@ describe('자동 병합 설정 API(3.7.0)', () => {
         body: '이 시각 전에 PR 을 올린 세션은 자동 병합하지 않고 사람에게 넘깁니다.',
         link: '/settings#s=automation',
       },
-    ]);
-    expect(sent).toEqual([
-      '[봇] 자동 병합 설정이 바뀜: 자동 병합 모드 관찰 → 켬\n이 시각 전에 PR 을 올린 세션은 자동 병합하지 않고 사람에게 넘깁니다.',
     ]);
     // 이미 켬이면 다시 알리지 않는다
     expect((await page('/api/issue-automation', { which: 'autoMerge', value: 'on' })).body.result).toBe(
@@ -614,14 +609,14 @@ describe('프로젝트 설정 API — 배포 브랜치로도 자동 병합(3.7.0
   });
 
   test('브랜치·검사 명령을 바꾸면 어디서 오든(Origin 없음 포함) 정책 시각·알림 — 명령의 글은 싣지 않는다', async () => {
-    const { call, automation, notices, sent } = setup();
+    const { call, automation, notices } = setup();
     expect(
       (await call('POST', '/api/project-settings', { path: 'acme/shop', deployBranch: 'release', verifyCommand: 'TOKEN=abc ./check.sh' }))
         .body.ok,
     ).toBe(true);
     expect(automation.policyAt()).toBe(NOW.getTime());
     expect(notices.map((n) => n.title)).toEqual(['자동 병합 설정이 바뀜: acme/shop 배포 브랜치 (자동) → release · 검사 명령 정함']);
-    expect(sent.join('\n')).not.toContain('abc');
+    expect(JSON.stringify(notices)).not.toContain('abc');
     // 같은 값을 다시 보내면 알리지 않는다
     await call('POST', '/api/project-settings', { path: 'acme/shop', deployBranch: 'release', verifyCommand: 'TOKEN=abc ./check.sh' });
     expect(notices).toHaveLength(1);

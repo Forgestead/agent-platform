@@ -99,7 +99,6 @@ describe('입력 정리', () => {
       model: null,
       effort: null,
       verify: null,
-      notify: false,
       enabled: true,
     });
     expect(normalize({ ...base, days: 'MON,TUE,WED,THU,FRI,SAT,SUN' }).days).toBe(''); // 7일 모두는 매일과 같다
@@ -156,7 +155,6 @@ describe('루틴 실행기', () => {
     days: 'MON,WED',
     model: '',
     effort: '',
-    notify: 'true',
   };
 
   test('예약 시각이 되면 질의로 접수하고, 같은 날 다시 접수하지 않는다', async () => {
@@ -174,10 +172,9 @@ describe('루틴 실행기', () => {
     await service.tick();
     const jobs = h.jobs.findRoots(10);
     expect(jobs).toHaveLength(1);
-    expect([jobs[0]!.projects, jobs[0]!.requester, jobs[0]!.notify, jobs[0]!.model, jobs[0]!.verify]).toEqual([
+    expect([jobs[0]!.projects, jobs[0]!.requester, jobs[0]!.model, jobs[0]!.verify]).toEqual([
       'grp/batch,grp/api@develop',
       'routine',
-      true,
       'opus',
       false,
     ]);
@@ -185,7 +182,6 @@ describe('루틴 실행기', () => {
     expect([r.lastJobId, r.lastRunAt]).toEqual([jobs[0]!.id, at(16, 9, 0, 30)]);
     expect(r.updatedAt).toEqual(at(10, 8, 0)); // 실행 기록은 고친 시각을 바꾸지 않는다
     await h.settle();
-    expect(h.sent).toHaveLength(1); // 알림을 켠 루틴은 끝나면 메신저로
   });
 
   test('접수에 실패해도 오늘 치는 소진한다(1분마다 같은 오류를 되풀이하지 않게)', async () => {
@@ -231,7 +227,6 @@ describe('루틴 실행기', () => {
         verify: null,
         days: ['MON', 'WED'],
         runAt: '09:00',
-        notify: true,
         enabled: true,
         lastRunAt: null,
         lastJobId: null,

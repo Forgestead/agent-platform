@@ -41,7 +41,7 @@ async function scanAndSettle(h: Harness): Promise<void> {
 }
 
 async function reply(h: Harness, text: string): Promise<void> {
-  expect(h.service.deliverReply(text)).toBe('DELIVERED');
+  expect(h.service.injectReply(text)).toContain('전달했습니다');
   await h.settle();
 }
 
@@ -86,7 +86,7 @@ describe('설계 확인 자동', () => {
     expect(states(h)).toEqual(['NEW → ANALYZING', 'ANALYZING → FIXING', 'FIXING → VERIFYING', 'VERIFYING → REVIEW_WAIT']);
     const design = h.sent.find((m) => m.text.startsWith('[이슈] 설계안(자동 진행) acme/shop#1 — 이슈 1'))!;
     // 답변 버튼 없음 — 기다리지 않는다
-    expect(design.wait).toBeNull();
+    expect(design.level).not.toBe('wait');
     expect(design.text).toContain('## 브랜치 계획\nfix/1 ← develop 기준, PR → develop');
     expect(design.text).not.toContain("'작업 유형: refactor'");
     expect(design.text).toContain(
@@ -187,8 +187,8 @@ describe('설계 확인 자동', () => {
     await scanAndSettle(h);
     expect(h.session(1).state).toBe('DESIGN_WAIT');
     expect(states(h)).toEqual(['NEW → ANALYZING', 'ANALYZING → FIXING', 'FIXING → DESIGN_WAIT']);
-    // 기다리는 알림에는 답변 버튼(대기 대상)이 붙는다
-    expect(h.sent.at(-1)!.wait).toMatchObject({ sessionId: 1, state: 'DESIGN_WAIT' });
+    // 기다리는 알림은 다시 시작하는 법을 알린다
+    expect(h.sent.at(-1)!.text).toContain('「진행」으로 다시 시');
 
     h.git.stat = ' A.java | 2 +-\n 1 file changed, 1 insertion(+), 1 deletion(-)';
     h.agent.script.push(result(SUMMARY), PASS);
@@ -216,7 +216,7 @@ describe('리뷰 확인 자동', () => {
     expect(states(h).slice(-3)).toEqual(['FIXING → VERIFYING', 'VERIFYING → PUSHING', 'PUSHING → DONE']);
     expect(h.github.pulls).toHaveLength(1);
     const msg = h.sent.find((m) => m.text.startsWith('[이슈] 수정 완료(자동 진행) acme/shop#1'))!;
-    expect(msg.wait).toBeNull();
+    expect(msg.level).not.toBe('wait');
     expect(msg.text).toContain('## 검증\n✅ 검증 통과 (1회차)');
     expect(msg.text).toContain('## git diff --stat\nA.java | 2 +-');
     expect(h.log(1)).toContain('REPLY 자동 진행: 리뷰 확인 — 봇 검사 통과 · 리뷰어 PASS(설정 → 이슈 자동화)');
@@ -286,7 +286,7 @@ describe('리뷰 확인 자동', () => {
     expect(h.sent.some((m) => m.text.startsWith('[이슈] 수정 완료(자동 진행)'))).toBe(false);
     const last = h.sent.at(-1)!;
     expect(last.text).toContain('## 검증\n✅ 검증 통과 (1회차) — 봇 검사가 돌지 않아 자동으로 올리지 않았습니다');
-    expect(last.wait).toMatchObject({ sessionId: 1, state: 'REVIEW_WAIT' });
+    expect(last.level).toBe('wait');
     expect(h.log(1)).toContain('INFO 리뷰 확인 자동 건너뜀 — 봇 검사가 돌지 않음');
   });
 
@@ -426,7 +426,7 @@ describe('리뷰 확인 자동', () => {
     const last = h.sent.at(-1)!;
     expect(last.text).toStartWith('[이슈] 수정 완료 acme/shop#1');
     expect(last.text).toContain('## 검증\n✅ 검증 통과 (2회차) — 올릴 변경이 없어 자동으로 올리지 않았습니다');
-    expect(last.wait).toMatchObject({ sessionId: 1, state: 'REVIEW_WAIT' });
+    expect(last.level).toBe('wait');
     expect(h.log(1)).toContain('INFO 리뷰 확인 자동 건너뜀 — 올릴 변경이 없음');
     expect(h.git.calls.some((c) => c.startsWith('commitAndPush'))).toBe(false);
     expect(h.github.pulls).toHaveLength(0);
@@ -457,9 +457,9 @@ describe('리뷰 확인 자동', () => {
     h.agent.script.push(result(SUMMARY), PASS);
     await reply(h, '진행');
     expect(h.session(1).state).toBe('REVIEW_WAIT');
-    // 다시 시도할 수 있게 답변 버튼이 붙는다
+    // 다시 시도할 수 있게 리뷰 확인에서 기다린다
     expect(h.sent.at(-1)!.text).toStartWith('[이슈] ⚠️ 푸시 실패 acme/shop#1');
-    expect(h.sent.at(-1)!.wait).toMatchObject({ sessionId: 1, state: 'REVIEW_WAIT' });
+    expect(h.sent.at(-1)!.text).toContain('「진행」으로 다시 시');
 
     h.git.failing.delete('commitAndPush');
     await reply(h, '진행');

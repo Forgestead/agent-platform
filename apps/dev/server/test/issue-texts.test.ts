@@ -29,14 +29,11 @@ import {
   isTriedFailedReason,
   isVerifyOnly,
   lastLine,
-  looksLikeSentence,
   maskSecrets,
   MERGE,
   mergeWaitText,
   norm,
-  normalizeMergeReply,
   parseReferenceRepos,
-  parseSelfReply,
   parseWorkType,
   REASON_AUTO_MERGE_HEAD,
   REASON_AUTO_MERGE_UNKNOWN,
@@ -189,26 +186,7 @@ describe('작업 유형과 커밋 제목', () => {
   });
 });
 
-describe('자기 대화 답변', () => {
-  test('명령 낱말과 접두어가 붙은 피드백만 받는다', () => {
-    expect(parseSelfReply('진행')).toBe('진행');
-    expect(parseSelfReply('승인해줘')).toBe('승인해줘');
-    expect(parseSelfReply(' 중단 ')).toBe('중단');
-    expect(parseSelfReply('DIFF')).toBe('DIFF'); // 원문 그대로(정규화는 답변 처리에서 다시 한다)
-    expect(parseSelfReply('이슈 상태')).toBe('이슈 상태');
-    expect(parseSelfReply('이슈')).toBe('이슈');
-    expect(parseSelfReply('피드백: null 체크를 빼고 기본값으로')).toBe('null 체크를 빼고 기본값으로');
-    expect(parseSelfReply('FB: 두 줄\n피드백')).toBe('두 줄\n피드백');
-    expect(parseSelfReply('피드백:')).toBeNull();
-    expect(parseSelfReply('(충격_우람)')).toBeNull();
-    expect(parseSelfReply('ㅋㅋㅋ')).toBeNull();
-    expect(parseSelfReply('오늘 점심 뭐 먹지')).toBeNull();
-    expect(parseSelfReply('이 설계 괜찮아 보이는데 진행하자')).toBeNull(); // 문장 속 낱말은 받지 않는다
-    expect(parseSelfReply('이슈가 많네')).toBeNull();
-    expect(parseSelfReply('')).toBeNull();
-    expect(parseSelfReply(null)).toBeNull();
-  });
-
+describe('확인 답변', () => {
   test('검증만 다시: 짧고 수정을 뜻하는 말이 없을 때', () => {
     for (const text of ['검증', '재검증', '검증만 한번 더', '중요한 작업이니 검증만 한번 더 부탁해', '다시 검증 돌려줘', 'verify again']) {
       expect(isVerifyOnly(text)).toBe(true);
@@ -222,8 +200,6 @@ describe('자기 대화 답변', () => {
     ]) {
       expect(isVerifyOnly(text)).toBe(false);
     }
-    expect(parseSelfReply('검증만 한번 더')).toBe('검증만 한번 더');
-    expect(parseSelfReply('재검증')).toBe('재검증');
   });
 
   test('검증을 말해도 잘못을 짚는 글·「피드백:」 을 붙인 글은 검증 재실행이 아니다', () => {
@@ -242,17 +218,6 @@ describe('자기 대화 답변', () => {
     }
     expect(hasFeedbackPrefix('검증만 다시')).toBe(false);
     expect(hasFeedbackPrefix(null)).toBe(false);
-    // 접두어를 붙인 글은 접두어를 뗀 본문이 피드백으로 간다
-    expect(parseSelfReply('피드백: 검증 로직이 틀렸어요')).toBe('검증 로직이 틀렸어요');
-  });
-
-  test('스티커와 짧은 추임새는 문장으로 보지 않는다', () => {
-    expect(looksLikeSentence('(충격_우람)')).toBe(false);
-    expect(looksLikeSentence('ㅋㅋㅋ')).toBe(false);
-    expect(looksLikeSentence('ok')).toBe(false);
-    expect(looksLikeSentence('!!!!!!!!!!')).toBe(false);
-    expect(looksLikeSentence('이 설계 괜찮아 보이는데 진행하자')).toBe(true);
-    expect(looksLikeSentence('please change the default value')).toBe(true);
   });
 
   test('뜻 비교용 정규화', () => {
@@ -366,20 +331,6 @@ describe('PR 뒤 답변·까닭', () => {
   test('병합 낱말은 셋, 진행·네는 병합이 아니다', () => {
     expect(['병합', '머지', 'merge', 'Merge', ' 병합 '].every((w) => MERGE.has(norm(w)))).toBe(true);
     expect(['진행', '네', 'ok', '확인', '푸시'].some((w) => MERGE.has(norm(w)))).toBe(false);
-    expect(parseSelfReply('병합')).toBe('병합');
-    expect(parseSelfReply('머지')).toBe('머지');
-    expect(parseSelfReply('Merge')).toBe('Merge');
-    expect(parseSelfReply('병합해 주세요')).toBeNull(); // 낱말 하나만 받는다
-  });
-
-  test('「병합 shop#1」 을 대상 앞 꼴로 바꾼다', () => {
-    expect(normalizeMergeReply('병합 shop#1')).toBe('shop#1 병합');
-    expect(normalizeMergeReply('merge acme/shop#12')).toBe('acme/shop#12 merge');
-    expect(normalizeMergeReply('  머지   #3 ')).toBe('#3 머지');
-    expect(normalizeMergeReply('shop#1 병합')).toBe('shop#1 병합');
-    expect(normalizeMergeReply('병합')).toBe('병합');
-    expect(normalizeMergeReply('진행 shop#1')).toBe('진행 shop#1'); // 병합 낱말만
-    expect(normalizeMergeReply('병합해 주세요 shop#1 은')).toBe('병합해 주세요 shop#1 은'); // 낱말 하나 + 참조 하나일 때만
   });
 
   test('반박 절', () => {
@@ -487,8 +438,7 @@ describe('PR 뒤 답변·까닭', () => {
     expect(t.split('\n')[0]).toBe('병합 대기 acme/shop#1: CI 통과 — 리뷰 꺼짐, 사람 확인');
     expect(t).toContain('제목: 이슈 1');
     expect(t).toContain('PR: https://github.com/acme/shop/pull/3 (head ccccccc → develop)');
-    expect(t).toContain('답변: 「병합 acme/shop#1」 / 「acme/shop#1 피드백: …」 / 「acme/shop#1 중단」');
-    expect(t).toContain('http://localhost:8777/agent#s=1');
+    expect(t).toContain('👉 화면에서 「병합」 버튼 / 고칠 내용을 답변으로 / 「중단」: http://localhost:8777/agent#s=1');
     expect(t).not.toContain('GitHub 규칙');
     const blocked = mergeWaitText({ ...base, mergeState: 'BLOCKED' });
     expect(blocked).toContain('GitHub 규칙이 병합을 막고 있습니다(승인 필요 등) — GitHub 에서 직접 병합하세요');
@@ -501,12 +451,8 @@ describe('PR 뒤 답변·까닭', () => {
     const withCi = mergeWaitText({ ...base, ci: 'CI: 통과 2 · 실패 1' });
     expect(withCi.split('\n')[3]).toBe('CI: 통과 2 · 실패 1');
     // 덧붙임: 까닭은 그대로인데 다시 알리는 이유(늦은 CI 실패) — 첫 줄 바로 아래. 알림함 수준은 첫 줄이 정한다(wait)
-    expect(ciTurnedFailedNote(['test', 'e2e'])).toBe(
-      '⚠️ 앞 알림 뒤 CI 가 실패로 바뀌었습니다: test, e2e — 앞 알림의 병합 버튼은 더 받지 않습니다.',
-    );
-    expect(ciTurnedFailedNote(['test'], true)).toBe(
-      '⚠️ 앞 알림 뒤 CI 가 취소로 바뀌었습니다: test — 앞 알림의 병합 버튼은 더 받지 않습니다.',
-    );
+    expect(ciTurnedFailedNote(['test', 'e2e'])).toBe('⚠️ 앞 알림 뒤 CI 가 실패로 바뀌었습니다: test, e2e');
+    expect(ciTurnedFailedNote(['test'], true)).toBe('⚠️ 앞 알림 뒤 CI 가 취소로 바뀌었습니다: test');
     const noted = mergeWaitText({ ...base, reason: reasonRebuttal('의도된 동작'), note: ciTurnedFailedNote(['test']) }).split('\n');
     expect(noted.slice(0, 3)).toEqual([
       '병합 대기 acme/shop#1: 수정 세션이 고치지 않음(반박): 의도된 동작',

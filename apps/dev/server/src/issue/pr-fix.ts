@@ -126,7 +126,7 @@ export class PrFix {
     const findings = reviewRow === null ? [] : findingsOf(reviewRow);
     const counted = findings.filter((f) => f.inRange && f.severity === 'important').length;
     // 첫 줄에 「실패」·「중단」·「한도」를 넣지 않는다 — 알림함 수준이 오류·경고로 읽힌다
-    notifier.sendSelf(
+    notifier.send(
       human
         ? `${PFX}PR 피드백 반영 시작 ${sessionRef(s)} — 같은 수정 세션이 고쳐 PR 에 커밋을 더합니다.`
         : reviewRow !== null
@@ -361,7 +361,7 @@ export class PrFix {
       : reviewRow !== null
         ? `${PFX}리뷰 지적 반영 푸시 ${sessionRef(live)} (${round}회차)`
         : `${PFX}CI 수정 푸시 ${sessionRef(live)} (${round}회차)`;
-    notifier.sendSelf(`${pushed} — head ${shortSha(sha)}\nPR: ${live.prUrl ?? ''}\nCI 를 다시 지켜봅니다.`);
+    notifier.send(`${pushed} — head ${shortSha(sha)}\nPR: ${live.prUrl ?? ''}\nCI 를 다시 지켜봅니다.`);
     this.#c.host.startNextIfIdle();
   }
 }

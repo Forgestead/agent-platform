@@ -146,19 +146,6 @@ export class WorkspaceStore {
     this.#db.update(workspaceTurn).set({ revertedAt: at, updatedAt: at }).where(eq(workspaceTurn.id, id)).run();
   }
 
-  /** 작업 공간에서 가장 최근에 쓴 대화(메신저에서 「이어서」 보낼 때). 없으면 null. */
-  lastThread(workspaceId: number): number | null {
-    return (
-      this.#db
-        .select({ threadId: workspaceTurn.threadId })
-        .from(workspaceTurn)
-        .where(eq(workspaceTurn.workspaceId, workspaceId))
-        .orderBy(desc(workspaceTurn.id))
-        .limit(1)
-        .get()?.threadId ?? null
-    );
-  }
-
   find(id: number): WorkspaceTurn | null {
     return this.#db.select().from(workspaceTurn).where(eq(workspaceTurn.id, id)).get() ?? null;
   }

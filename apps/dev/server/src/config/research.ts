@@ -3,7 +3,7 @@ import { isBlank } from '@forgestead/agent-core/config/env.ts';
 import { parseBool, parseCount } from './issue.ts';
 
 /**
- * 질의(리서치) 설정(`RESEARCH_*`). 「리서치」 탭이나 자기 대화 `질문 …` 으로 들어온 질문을, 대상 프로젝트의 읽기 전용
+ * 질의(리서치) 설정(`RESEARCH_*`). 「리서치」 탭으로 들어온 질문을, 대상 프로젝트의 읽기 전용
  * worktree 에서 세션이 소스를 훑어 마크다운 문서로 답한다. 코드 수정·빌드 없음, 후속 질문은 같은 세션을 잇는다.
  */
 export interface ResearchConfig {

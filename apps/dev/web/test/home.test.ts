@@ -77,7 +77,7 @@ const overview = (sessions: IssueSessionView[], over: Partial<AgentOverview> = {
 
 const port = (name: string, status: 'ok' | 'warn' | 'down'): PortEntry => ({
   port: name,
-  label: name === 'messenger' ? '메신저' : '코딩 에이전트',
+  label: '코딩 에이전트',
   role: '',
   envKey: 'X',
   provider: 'none',
@@ -114,7 +114,7 @@ describe('홈 화면 숫자 칸', () => {
     const d: HomeData = {
       ...empty,
       overview: overview([session(7, 'DESIGN_WAIT'), session(8, 'FIXING')]),
-      platform: { ports: [port('messenger', 'down'), port('agent', 'ok')], messenger: 'none', codingAgent: 'x' },
+      platform: { ports: [port('agent', 'down')], codingAgent: 'x' },
       workspaces: {
         enabled: true,
         workspaces: [ws(3, { waiting: 2, runningThread: 11 })],
@@ -129,7 +129,7 @@ describe('홈 화면 숫자 칸', () => {
     const k = kpis(d);
     expect(k.find((x) => x.label === '확인 대기')).toMatchObject({ value: '2', sub: 'shop#7, ws3', href: '/agent#s=7', hot: true });
     expect(k.find((x) => x.label === '작업 공간')).toMatchObject({ value: '1', small: ' 작업 중', href: '/workspace#w=3&t=11' });
-    expect(k.find((x) => x.label === '연동')).toMatchObject({ value: '1', small: ' / 2 정상', sub: '메신저 확인 필요', hot: true });
+    expect(k.find((x) => x.label === '연동')).toMatchObject({ value: '0', small: ' / 1 정상', sub: '코딩 에이전트 확인 필요', hot: true });
     expect(k.find((x) => x.label === '진행 중 이슈')).toMatchObject({ value: '2', small: ' / 2', sub: '작업 중' });
   });
 
@@ -147,16 +147,14 @@ describe('홈 화면 숫자 칸', () => {
     expect(k.find((x) => x.label === '확인 대기')).toMatchObject({ value: '1', sub: 'shop#7', href: '/agent#s=7', hot: true });
     expect(alerts(d).map((a) => [a.kind, a.title, a.href, a.action])).toEqual([['warn', '병합 대기', '/agent#s=7', '병합 검토']]);
     // 이슈 카드 아래 한 줄도 칸을 쥔 세션만 「동시 N/M건」으로 센다(위 칸과 같은 수)
-    expect(concurrencyHint(d.overview!)).toBe(
-      '동시 1/2건 진행 중 · PR 진행 2건. 자기방에서 답할 땐 「repo#1 진행」처럼 대상을 앞에 붙입니다.',
-    );
+    expect(concurrencyHint(d.overview!)).toBe('동시 1/2건 진행 중 · PR 진행 2건');
     const five = overview(
       [session(1, 'MERGE_WAIT'), session(2, 'MERGE_WAIT'), session(3, 'MERGE_WAIT'), session(4, 'FIXING'), session(5, 'ANALYZING')],
       { slotIds: [4, 5], prIds: [1, 2, 3] },
     );
-    expect(concurrencyHint(five)).toStartWith('동시 2/2건 진행 중 · PR 진행 3건.'); // 「동시 5/2건」이 아니다
-    expect(concurrencyHint(overview([session(4, 'FIXING'), session(5, 'DESIGN_WAIT')]))).toStartWith('동시 2/2건 진행 중. ');
-    expect(concurrencyHint(overview([session(4, 'FIXING')], { concurrency: 0 }))).toStartWith('동시 1/1건 진행 중. ');
+    expect(concurrencyHint(five)).toBe('동시 2/2건 진행 중 · PR 진행 3건'); // 「동시 5/2건」이 아니다
+    expect(concurrencyHint(overview([session(4, 'FIXING'), session(5, 'DESIGN_WAIT')]))).toBe('동시 2/2건 진행 중');
+    expect(concurrencyHint(overview([session(4, 'FIXING')], { concurrency: 0 }))).toBe('동시 1/1건 진행 중');
     // 칸을 쥔 세션이 없어도 PR 단계가 있으면 함께 적는다
     expect(kpis({ ...empty, overview: overview([session(9, 'CI_WAIT')], { slotIds: [], prIds: [9] }) })[0]?.sub).toBe('유휴 · PR 진행 1');
   });
@@ -167,7 +165,7 @@ describe('홈 화면 주의할 것', () => {
     const d: HomeData = {
       ...empty,
       overview: overview([session(9, 'REVIEW_WAIT')]),
-      platform: { ports: [port('messenger', 'warn')], messenger: 'none', codingAgent: 'x' },
+      platform: { ports: [port('agent', 'warn')], codingAgent: 'x' },
       workspaces: {
         enabled: true,
         workspaces: [ws(4, { waiting: 1, runningThread: 12 })],
@@ -194,7 +192,7 @@ describe('홈 화면 주의할 것', () => {
       ['err', 'Claude 사용량 한도', null, ''],
       ['warn', '리뷰 확인 대기', '/agent#s=9', '변경 내용 검토'],
       ['warn', '실행 전 확인 대기', '/workspace#w=4&t=12', '확인하러 가기'],
-      ['warn', '메신저', '/settings#s=system', '연동 확인'],
+      ['warn', '코딩 에이전트', '/settings#s=system', '연동 확인'],
     ]);
   });
 

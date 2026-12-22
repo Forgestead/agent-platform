@@ -75,7 +75,6 @@ export function RoutineList({
         model: r.model ?? '',
         effort: r.effort ?? '',
         ...(r.verify === null ? {} : { verify: r.verify }),
-        notify: r.notify,
         enabled: on,
       }),
     );

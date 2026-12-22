@@ -96,7 +96,7 @@ export class PrCheck {
 
   /**
    * PR 상태 읽기가 CI 상한(`ciTimeoutMin`) 넘게 계속 실패한다(토큰 만료·회수, 저장소 이름 바뀜 …): 읽지 못하는 동안은 CI 상한도
-   * 병합·닫힘도 볼 수 없으니 조용히 두지 않는다. CI 확인 중이면 병합 대기로 넘기고, 병합 대기면 상태는 두고 한 번 알린다(알림함·메신저).
+   * 병합·닫힘도 볼 수 없으니 조용히 두지 않는다. CI 확인 중이면 병합 대기로 넘기고, 병합 대기면 상태는 두고 한 번 알린다(알림함).
    * PR 수정 중이면 그 수정이 끝난 뒤의 확인이 본다. 실패가 이어지는 동안 한 번만.
    */
   #readKeepsFailing(s: IssueSession, msg: string): void {
@@ -119,7 +119,7 @@ export class PrCheck {
     } else if (cur.state === MERGE_WAIT) {
       this.#c.readFailTold.add(id);
       events.emit(id, ERROR, `PR 상태를 ${min}분 넘게 읽지 못함 — 사람에게 알림: ${msg}`);
-      notifier.sendSelf(
+      notifier.send(
         `${PFX}⚠️ PR 상태를 읽지 못함 ${sessionRef(cur)} — ${min}분 넘게 GitHub 에서 읽지 못했습니다: ${msg}\n` +
           '그동안 GitHub 에서의 병합·닫힘·새 커밋을 알아채지 못합니다. 토큰과 저장소를 확인해 주세요(읽히면 저절로 이어 갑니다).',
       );

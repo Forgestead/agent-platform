@@ -11,60 +11,16 @@ import {
   verifierPrompt,
   verifierSystem,
 } from '../src/research/prompts.ts';
-import { abbreviate, parseMessengerCommand, plain, section, splitEntry } from '../src/research/texts.ts';
+import { abbreviate, section, splitEntry } from '../src/research/texts.ts';
 
 /** Java `ResearchServiceTest` 의 순수 함수 부분을 옮긴 것 + 프롬프트 틀. */
-describe('메신저 명령 읽기', () => {
-  test('프로젝트 접두어와 질문을 나눈다', () => {
-    const allowed = ['acme/shop/batch', 'acme/scheduler'];
-    expect(parseMessengerCommand('batch: 스케줄 job 목록 정리해줘', allowed)).toEqual({
-      projects: ['batch'],
-      question: '스케줄 job 목록 정리해줘',
-    });
-    expect(parseMessengerCommand('acme/shop/batch, scheduler : 두 프로젝트의 job 계약 비교', allowed)).toEqual({
-      projects: ['acme/shop/batch', 'scheduler'],
-      question: '두 프로젝트의 job 계약 비교',
-    });
-    // 전각 콜론도 받는다
-    expect(parseMessengerCommand('batch：목록', allowed)).toEqual({ projects: ['batch'], question: '목록' });
-  });
-
-  test('@브랜치 는 그대로 실려 가고, 항목은 첫 @ 에서 나뉜다', () => {
-    const p = parseMessengerCommand('batch@feature/123458, scheduler@develop: 브랜치 차이 정리', ['acme/shop/batch', 'acme/scheduler']);
-    expect(p).toEqual({ projects: ['batch@feature/123458', 'scheduler@develop'], question: '브랜치 차이 정리' });
-
+describe('프로젝트 항목 나누기', () => {
+  test('항목은 첫 @ 에서 경로와 브랜치로 나뉜다', () => {
     expect(splitEntry('acme/shop/batch@feature/123458')).toEqual({ path: 'acme/shop/batch', branch: 'feature/123458' });
     expect(splitEntry(' batch ')).toEqual({ path: 'batch', branch: null });
     expect(splitEntry('batch@')).toEqual({ path: 'batch', branch: null }); // 빈 브랜치는 기본 브랜치
     expect(splitEntry('a/b@release@2')).toEqual({ path: 'a/b', branch: 'release@2' });
     expect(splitEntry(null)).toEqual({ path: '', branch: null });
-  });
-
-  test('대상 프로젝트가 하나면 접두어를 생략할 수 있다', () => {
-    expect(parseMessengerCommand('Batch job 목록 정리해줘', ['acme/shop/batch'])).toEqual({
-      projects: ['acme/shop/batch'],
-      question: 'Batch job 목록 정리해줘',
-    });
-    // 프로젝트가 여럿인데 접두어가 없으면 사용법 안내(null)
-    expect(parseMessengerCommand('Batch job 목록 정리해줘', ['a/b', 'c/d'])).toBeNull();
-    expect(parseMessengerCommand('', ['a/b'])).toBeNull();
-    expect(parseMessengerCommand(null, ['a/b'])).toBeNull();
-  });
-
-  test('콜론 앞이 프로젝트처럼 생기지 않았으면 프로젝트 지정이 아니다', () => {
-    // 공백이 든 말은 프로젝트가 아니다 → 대상이 하나면 글 전체가 질문
-    expect(parseMessengerCommand('다음 내용 정리: 배치 목록', ['a/b'])).toEqual({
-      projects: ['a/b'],
-      question: '다음 내용 정리: 배치 목록',
-    });
-    expect(parseMessengerCommand('다음 내용 정리: 배치 목록', ['a/b', 'c/d'])).toBeNull();
-  });
-
-  test('여러 줄 질문도 통째로 받는다', () => {
-    expect(parseMessengerCommand('batch: 첫 줄\n둘째 줄', ['a/batch', 'a/api'])).toEqual({
-      projects: ['batch'],
-      question: '첫 줄\n둘째 줄',
-    });
   });
 });
 
@@ -79,14 +35,6 @@ describe('결과 문서 읽기', () => {
     // 절 제목의 특수 문자는 글자 그대로 본다
     expect(section('## 미확인·주의\n없음\n# 다음 문서', '미확인·주의')).toBe('없음');
     expect(section('## a.b\nx', 'aXb')).toBe('');
-  });
-
-  test('평문으로: 제목 표시·굵게·코드 표시·표 구분선을 뗀다', () => {
-    const text = plain(section(md, '요약'));
-    expect(text).toContain('총 55개 job');
-    expect(text).toContain('stat 계열');
-    expect(plain('|---|---|')).toBe('');
-    expect(plain('## 요약\n**결론**')).toBe('요약\n결론');
   });
 
   test('줄이기: 앞뒤 공백을 떼고 자른다', () => {

@@ -2,7 +2,6 @@ import type { RunResult } from '../agent/coding-agent.ts';
 import type { IssueConfig } from '../config/issue.ts';
 import type { IssueAgentDeps } from './agent-deps.ts';
 import { MergeGateRun } from './merge-gate-run.ts';
-import type { WaitTarget } from './notifier.ts';
 import { PrCheck } from './pr-check.ts';
 import { PrFix } from './pr-fix.ts';
 import { PrFixAgent } from './pr-fix-agent.ts';
@@ -25,7 +24,7 @@ export interface PrHost {
   transition(s: IssueSession, state: string): void;
   startNextIfIdle(): void;
   cleanup(s: Pick<IssueSession, 'projectPath' | 'issueNumber'>): Promise<void>;
-  notifyWait(s: IssueSession, text: string, extra?: Pick<WaitTarget, 'sha' | 'base' | 'blocked'>): void;
+  notifyWait(text: string): void;
   waitGeneration(id: number): number;
   dashboardUrl(s: IssueSession): string;
   agentName(): string;

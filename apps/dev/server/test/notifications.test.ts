@@ -66,9 +66,7 @@ describe('이슈 안내문 분류', () => {
     expect(issueLevel('완료 shop#12 — 로그인 오류')).toBe('ok');
   });
 
-  test('되받아치기와 나눠 보낸 글의 이어지는 조각은 알림이 아니다', () => {
-    expect(issueNotice('[이슈] (관리 페이지 답변) 진행')).toBeNull();
-    expect(issueNotice('[이슈] (계속 2/3)\n나머지')).toBeNull();
+  test('빈 글은 알림이 아니다', () => {
     expect(issueNotice('  ')).toBeNull();
     expect(issueNotice(null)).toBeNull();
   });
@@ -86,7 +84,6 @@ describe('알림함 기록', () => {
     const n = new Notifications(memory().db, () => Date.UTC(2026, 10, 17));
     n.add('system', 'info', '시작됨');
     n.addIssue('[이슈] 완료 acme/shop#3 — 제목\n브랜치: fix/3');
-    n.addIssue('[이슈] (관리 페이지 답변) 진행');
     const list = n.recent();
     expect(list.map((x) => x.title)).toEqual(['완료 acme/shop#3 — 제목', '시작됨']);
     expect(list[0]!.kind).toBe('issue');

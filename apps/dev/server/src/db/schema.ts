@@ -243,9 +243,9 @@ export const researchJob = sqliteTable(
     inputTokens: integer('input_tokens').notNull().default(0),
     outputTokens: integer('output_tokens').notNull().default(0),
     elapsedMs: integer('elapsed_ms').notNull().default(0),
-    /** 끝나면 메신저로 알릴지(메신저 접수) */
+    /** 쓰지 않는다(끝나면 메신저로 알릴지 — 메신저는 3.11.0 에 뺐다) */
     notify: bool('notify').notNull().default(false),
-    /** dashboard / messenger / routine */
+    /** dashboard / routine. messenger = 메신저로 받은 옛 기록 */
     requester: text('requester'),
     /** 2차 검증을 하는지 */
     verify: bool('verify').notNull().default(false),
@@ -332,7 +332,7 @@ export const workspaceTurn = sqliteTable(
     elapsedMs: integer('elapsed_ms').notNull().default(0),
     /** 이 차례에 바뀐 파일(줄마다 "A|M|D 상대경로", 요청 전후 스냅샷 비교) */
     changed: text('changed'),
-    /** 접수 경로: NULL = 화면, messenger = 메신저(끝나면 메신저로 답) */
+    /** 접수 경로: NULL = 화면. messenger = 메신저로 받은 옛 기록(3.11.0 에 뺐다) */
     origin: text('origin'),
     /** 화면에서 이 차례의 변경을 되돌린 시각 */
     revertedAt: time('reverted_at'),

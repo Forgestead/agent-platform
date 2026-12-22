@@ -11,12 +11,11 @@ const TABS = [
   { name: '에이전트', path: '/agent', marker: '세션을 선택하세요' },
   { name: '리서치', path: '/research', marker: '아직 스레드가 없습니다' },
   { name: '작업 공간', path: '/workspace', marker: WORKSPACE_MARKER },
-  { name: '메신저', path: '/messenger', marker: '메신저 알림' },
   { name: '설정', path: '/settings', marker: '설치 점검' },
 ] as const;
 
 // The web app is the window's document: one top bar, every screen drawn in the same document.
-test('TC-006 홈에서 여섯 탭을 차례로 이동한다', { tag: ['@core'] }, async ({ page }, testInfo) => {
+test('TC-006 홈에서 다섯 탭을 차례로 이동한다', { tag: ['@core'] }, async ({ page }, testInfo) => {
   const errors = collectConsoleErrors(page);
   let ui: Frame = await openScreen(page, '/home');
   await expect(ui.locator('#verTag')).toHaveText(/^v\d+\.\d+\.\d+/);
@@ -46,8 +45,6 @@ test('TC-006 홈에서 여섯 탭을 차례로 이동한다', { tag: ['@core'] }
   ui = await screenFrame(page);
   await expect(ui.getByText('설치 점검').filter({ visible: true }).first()).toBeVisible();
   await page.goBack();
-  await expect(page).toHaveURL(/\/messenger$/);
-  await page.goBack();
   await expect(page).toHaveURL(/\/workspace(#.*)?$/);
   // Every screen is drawn in the page itself — no frame is ever created.
   expect(await page.locator('iframe').count()).toBe(0);
@@ -71,9 +68,10 @@ test('TC-006 옛 화면 주소는 화면 앱의 같은 화면으로 열린다(# 
   await expect(page).toHaveURL(/\/workspace#w=1&t=2$/);
   await expect(page.getByText(WORKSPACE_MARKER).filter({ visible: true }).first()).toBeVisible();
   expect(await page.locator('iframe').count()).toBe(0);
+  // The removed messenger screen's addresses open the settings.
   await page.goto('/messenger.html');
-  await expect(page).toHaveURL(/\/messenger$/);
-  await expect(page.getByText('메신저 알림').filter({ visible: true }).first()).toBeVisible();
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page.getByText('설치 점검').filter({ visible: true }).first()).toBeVisible();
   // The first screen.
   await page.goto('/');
   await expect(page).toHaveURL(/\/home$/);
@@ -86,8 +84,8 @@ test('TC-006 작업 공간에서 단축키로 다른 화면에 오면 단축키�
   await expect(ws.getByText(WORKSPACE_MARKER).filter({ visible: true }).first()).toBeVisible();
   await ws.locator('body').click({ position: { x: 5, y: 200 } });
   await page.keyboard.press('Alt+5');
-  await expect(page).toHaveURL(/\/messenger$/);
-  await expect(page.getByText('메신저 알림').filter({ visible: true }).first()).toBeVisible();
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page.getByText('설치 점검').filter({ visible: true }).first()).toBeVisible();
   // The next shortcut reaches the top bar (the hidden workspace screen does not keep the keyboard).
   await page.keyboard.press('Alt+N');
   await expect(page.locator('#noticePanel')).toBeVisible();
@@ -101,8 +99,8 @@ test('TC-006 작업 공간에서 단축키로 다른 화면에 오면 단축키�
 // with its `text`, so a key that is not a shortcut types its character like on a Mac.
 test('TC-006 macOS 꼴 Alt 단축키(key 가 ¡·™·†·Dead)는 입력 칸 밖에서 탭·테마·알림함을 열고, 입력 칸 안에서는 글자를 친다', { tag: ['@core'] }, async ({ page }) => {
   const errors = collectConsoleErrors(page);
-  await openScreen(page, '/messenger');
-  await expect(page.getByText('메신저 알림').filter({ visible: true }).first()).toBeVisible();
+  await openScreen(page, '/settings');
+  await expect(page.getByText('설치 점검').filter({ visible: true }).first()).toBeVisible();
   await page.evaluate(() => {
     const seen: string[] = [];
     (window as unknown as { seenKeys: string[] }).seenKeys = seen;

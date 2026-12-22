@@ -52,9 +52,3 @@ export interface NotificationItem {
 export interface NotificationList {
   readonly items: readonly NotificationItem[];
 }
-
-/** `GET /api/messenger-notify` — 메신저 알림 유형별 켜짐 상태. */
-export interface MessengerNotify {
-  readonly connected: boolean;
-  readonly kinds: readonly { readonly key: string; readonly label: string; readonly hint: string; readonly on: boolean }[];
-}

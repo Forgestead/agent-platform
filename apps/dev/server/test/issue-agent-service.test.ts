@@ -46,7 +46,7 @@ async function toDesignWait(h: Harness): Promise<void> {
 async function toReviewWait(h: Harness): Promise<void> {
   await toDesignWait(h);
   h.agent.script.push(result(SUMMARY), PASS);
-  expect(h.service.deliverReply('진행')).toBe('DELIVERED');
+  expect(h.service.injectReply('진행')).toContain('전달했습니다');
   await h.settle();
   expect(h.session(1).state).toBe('REVIEW_WAIT');
 }
@@ -90,16 +90,16 @@ describe('이슈 에이전트: 처음부터 Draft PR 까지', () => {
     expect(s.baseBranch).toBe('develop');
     expect(s.claudeSessionId).toBe('agent-session-1');
 
-    // 설계안 알림: 확인 대기 대상(버튼용)이 실린다
+    // 설계안 알림: 사람을 기다리는 수준(wait)
     const design = h.sent.at(-1)!;
     expect(design.text).toContain('[이슈] 설계안 acme/shop#1 — 이슈 1');
     expect(design.text).toContain('## 브랜치 계획\nfix/1 ← develop 기준, PR → develop');
     expect(design.text).toContain('👉 답변: 「진행」(설계대로 수정)');
-    expect(design.wait).toEqual({ sessionId: 1, ref: 'acme/shop#1', state: 'DESIGN_WAIT', generation: 1 });
+    expect(design.level).toBe('wait');
 
     // 설계 승인 → 수정 → 검증 → 리뷰 확인
     h.agent.script.push(result(SUMMARY), PASS);
-    expect(h.service.deliverReply('진행')).toBe('DELIVERED');
+    expect(h.service.injectReply('진행')).toContain('전달했습니다');
     await h.settle();
 
     const fix = h.agent.requests[1]!;
@@ -128,10 +128,10 @@ describe('이슈 에이전트: 처음부터 Draft PR 까지', () => {
       '## 검증\n✅ 검증 통과 (1회차)\n리뷰어 근거: - 요구 사항을 충족한다\n자세한 검사 결과: http://localhost:8777/agent#s=1 (검증 탭)',
     );
     expect(reviewMsg.text).toContain('## git diff --stat\nA.java | 2 +-');
-    expect(reviewMsg.wait).toEqual({ sessionId: 1, ref: 'acme/shop#1', state: 'REVIEW_WAIT', generation: 2 });
+    expect(reviewMsg.level).toBe('wait');
 
     // 리뷰 승인 → 푸시 → Draft PR → 이슈 코멘트 → 완료
-    expect(h.service.deliverReply('진행')).toBe('DELIVERED');
+    expect(h.service.injectReply('진행')).toContain('전달했습니다');
     await h.settle();
 
     const done = h.session(1);
@@ -173,7 +173,7 @@ describe('이슈 에이전트: 처음부터 Draft PR 까지', () => {
     expect(log).toContain('CLAUDE ■ 코드 수정 완료 · 3턴 · 도구 5회 · 토큰 in=100 out=20 · 12s');
     expect(log).toContain('GIT 푸시 완료 abc1234 → origin/fix/1');
     expect(log).toContain('REMOTE Draft PR 생성: https://github.com/acme/shop/pull/1');
-    // 알림함에도 남는다(메신저와 독립)
+    // 알림함에 남는다
     expect(h.notifications.recent().some((n) => n.title.includes('완료 acme/shop#1'))).toBe(true);
   });
 
@@ -191,7 +191,6 @@ describe('이슈 에이전트: 처음부터 Draft PR 까지', () => {
     const h = setup({ env: { ISSUE_ENABLED: 'false' } });
     await h.service.start();
     expect(await h.service.scan()).toBe(0);
-    expect(h.service.deliverReply('진행')).toBe('NO_WAITING');
     expect(h.service.injectReply('진행')).toBe('이슈 에이전트가 비활성 상태입니다.');
     expect(await h.service.command('상태')).toBe('이슈 에이전트가 비활성 상태입니다 (ISSUE_ENABLED=false).');
     expect(h.service.activeSessions()).toEqual([]);
@@ -203,7 +202,7 @@ describe('이슈 에이전트: 처음부터 Draft PR 까지', () => {
     h.verifier.on = false;
     await toDesignWait(h);
     h.agent.script.push(result(SUMMARY));
-    h.service.deliverReply('진행');
+    h.service.injectReply('진행');
     await h.settle();
     expect(h.session(1).state).toBe('REVIEW_WAIT');
     expect(states(h).slice(-2)).toEqual(['DESIGN_WAIT → FIXING', 'FIXING → REVIEW_WAIT']);
@@ -215,7 +214,7 @@ describe('이슈 에이전트: 처음부터 Draft PR 까지', () => {
     await toReviewWait(h);
     h.github.failing.set('openPullRequest', new Error('GitHub API 422: 이미 있는 PR'));
     h.github.failing.set('comment', new Error('GitHub API 403'));
-    h.service.deliverReply('진행');
+    h.service.injectReply('진행');
     await h.settle();
     const s = h.session(1);
     expect(s.state).toBe('DONE');
@@ -227,7 +226,7 @@ describe('이슈 에이전트: 처음부터 Draft PR 까지', () => {
     const h = setup();
     await toReviewWait(h);
     h.git.remoteBranches.add('fix/1');
-    h.service.deliverReply('진행');
+    h.service.injectReply('진행');
     await h.settle();
     expect(h.session(1).branchName).toBe('fix/1-ai');
     expect(h.github.pulls[0]!.head).toBe('fix/1-ai');
@@ -239,7 +238,7 @@ describe('이슈 에이전트: 확인 답변', () => {
     const h = setup();
     await toDesignWait(h);
     h.agent.script.push(result(DESIGN.replace('fix 로그인 오류 수정', 'feature 새 기능')));
-    expect(h.service.deliverReply('피드백: 작업 유형: refactor 로 해 줘')).toBe('DELIVERED');
+    expect(h.service.injectReply('작업 유형: refactor 로 해 줘')).toContain('전달했습니다');
     await h.settle();
     const s = h.session(1);
     expect(s.state).toBe('DESIGN_WAIT');
@@ -251,14 +250,13 @@ describe('이슈 에이전트: 확인 답변', () => {
     expect(revise.prompt).toStartWith('사용자 피드백:\n');
     expect(lastSent(h)).toStartWith('[이슈] 설계안(수정 1) acme/shop#1\n\n');
     expect(lastSent(h)).toContain('refactor/1 ← develop 기준');
-    expect(h.sent.at(-1)!.wait?.generation).toBe(2);
   });
 
   test('리뷰 피드백 → 추가 수정 → 다시 리뷰 확인', async () => {
     const h = setup();
     await toReviewWait(h);
     h.agent.script.push(result(SUMMARY), PASS);
-    h.service.deliverReply('피드백: 테스트도 추가해 줘');
+    h.service.injectReply('테스트도 추가해 줘');
     await h.settle();
     const s = h.session(1);
     expect(s.state).toBe('REVIEW_WAIT');
@@ -303,28 +301,13 @@ describe('이슈 에이전트: 확인 답변', () => {
     expect(h.session(1).feedbackRounds).toBe(1);
   });
 
-  test('메신저 글: 명령·「피드백:」만 답변으로 인정하고 나머지는 무시한다(안내는 단계당 한 번)', async () => {
-    const h = setup();
-    expect(h.service.deliverReply('진행')).toBe('NO_WAITING');
-    await toDesignWait(h);
-    const before = h.sent.length;
-    expect(h.service.deliverReply('오늘 점심 뭐 먹을까요 다들')).toBe('IGNORED');
-    expect(h.service.deliverReply('저녁은 뭐 먹을까요 다들')).toBe('IGNORED');
-    expect(h.service.deliverReply('ㅋ')).toBe('IGNORED');
-    await h.settle();
-    expect(h.sent.length).toBe(before + 1);
-    expect(lastSent(h)).toContain('방금 메시지는 적용하지 않았습니다: 「오늘 점심 뭐 먹을까요 다들」');
-    expect(h.session(1).state).toBe('DESIGN_WAIT');
-    expect(h.agent.requests).toHaveLength(1);
-  });
-
   test('「상태」「diff」는 단계를 바꾸지 않는다', async () => {
     const h = setup();
     await toDesignWait(h);
-    h.service.deliverReply('상태');
+    h.service.injectReply('상태');
     await h.settle();
     expect(lastSent(h)).toStartWith('[이슈] 진행 중 1/1건\n• acme/shop#1 — 이슈 1\n  상태: DESIGN_WAIT');
-    h.service.deliverReply('diff');
+    h.service.injectReply('diff');
     await h.settle();
     expect(lastSent(h)).toBe('[이슈] acme/shop#1 diff\n(아직 수정 전입니다)');
     expect(h.session(1).state).toBe('DESIGN_WAIT');
@@ -334,7 +317,7 @@ describe('이슈 에이전트: 확인 답변', () => {
     const h = setup();
     await toReviewWait(h);
     h.agent.script.push(PASS);
-    h.service.deliverReply('검증');
+    h.service.injectReply('검증');
     await h.settle();
     const s = h.session(1);
     expect(s.state).toBe('REVIEW_WAIT');
@@ -349,8 +332,8 @@ describe('이슈 에이전트: 확인 답변', () => {
     await toReviewWait(h);
     // 잘못을 짚는 글, 「피드백:」 을 붙여 쓴 글(접두어를 떼면 명령처럼 읽혀도), 화면 입력 — 모두 추가 수정으로 간다
     const feedback: [() => unknown, string][] = [
-      [() => h.service.deliverReply('피드백: 검증 로직이 틀렸어요'), '검증 로직이 틀렸어요'],
-      [() => h.service.deliverReply('피드백: 검증 단계 설명을 README 에 써 줘'), '검증 단계 설명을 README 에 써 줘'],
+      [() => h.service.injectReply('피드백: 검증 로직이 틀렸어요'), '검증 로직이 틀렸어요'],
+      [() => h.service.injectReply('피드백: 검증 단계 설명을 README 에 써 줘'), '검증 단계 설명을 README 에 써 줘'],
       [() => h.service.injectReply('입력값 검증이 빠졌어요', 1), '입력값 검증이 빠졌어요'],
     ];
     let round = 0;
@@ -367,32 +350,12 @@ describe('이슈 에이전트: 확인 답변', () => {
     }
   });
 
-  test('낡은 버튼: 대기 상태·세대가 다르면 적용하지 않는다', async () => {
-    const h = setup();
-    await toDesignWait(h);
-    expect(h.service.staleWaitState(1, 'DESIGN_WAIT', 1)).toBeNull();
-    expect(h.service.staleWaitState(9, 'DESIGN_WAIT', 1)).toBe('없음');
-    // 피드백으로 새 설계안이 나온 뒤: 같은 상태지만 세대가 다르다
-    h.agent.script.push(result(DESIGN));
-    h.service.deliverReply('피드백: 다시');
-    await h.settle();
-    expect(h.service.replyFromChoice(1, 'DESIGN_WAIT', 1, '진행')).toBe('DESIGN_WAIT(새 결과)');
-    expect(h.service.staleWaitState(1, 'REVIEW_WAIT', 2)).toBe('DESIGN_WAIT');
-    await h.settle();
-    expect(h.session(1).state).toBe('DESIGN_WAIT');
-    // 지금 세대의 버튼은 적용된다
-    h.agent.script.push(result(SUMMARY), PASS);
-    expect(h.service.replyFromChoice(1, 'DESIGN_WAIT', 2, '진행')).toBeNull();
-    await h.settle();
-    expect(h.session(1).state).toBe('REVIEW_WAIT');
-  });
-
   test('피드백 처리 중에 들어온 「진행」은 새 결과에 적용하지 않는다', async () => {
     const h = setup();
     await toDesignWait(h);
     h.agent.script.push(result(DESIGN));
-    expect(h.service.deliverReply('피드백: 다시 봐 줘')).toBe('DELIVERED');
-    expect(h.service.deliverReply('진행')).toBe('DELIVERED'); // 같은 세대로 접수된다
+    expect(h.service.injectReply('다시 봐 줘')).toContain('전달했습니다');
+    expect(h.service.injectReply('진행')).toContain('전달했습니다'); // 같은 세대로 접수된다
     await h.settle();
     expect(h.session(1).state).toBe('DESIGN_WAIT');
     expect(h.agent.requests).toHaveLength(2);
@@ -405,31 +368,24 @@ describe('이슈 에이전트: 확인 답변', () => {
     const h = setup();
     await toDesignWait(h);
     h.agent.script.push(result(SUMMARY), PASS);
-    h.service.deliverReply('진행');
-    h.service.deliverReply('진행');
+    h.service.injectReply('진행');
+    h.service.injectReply('진행');
     await h.settle();
     expect(h.session(1).state).toBe('REVIEW_WAIT');
     expect(h.git.pushed).toEqual([]); // 둘째 「진행」이 리뷰를 승인하지 않았다
     expect(h.sent.some((m) => m.text.includes('앞선 답변으로 단계가 바뀌어 이 답변은 적용하지 않았습니다: 「진행」'))).toBe(true);
   });
 
-  test('대기 세션이 둘이면 답변 앞에 대상이 있어야 한다', async () => {
+  test('대기 세션이 둘이면 대상 세션을 지정해야 한다', async () => {
     const h = setup({ env: { ISSUE_CONCURRENCY: '2' } }, [issue(1), issue(7)]);
     h.agent.script.push(result(DESIGN), result(DESIGN));
     await h.service.scan();
     await h.settle();
     expect(h.sessions.findWaiting().map((s) => s.issueNumber)).toEqual([1, 7]);
-
-    expect(h.service.deliverReply('진행')).toBe('NEEDS_REF');
-    expect(h.service.deliverReply('진행')).toBe('NEEDS_REF'); // 안내는 한 번만
-    await h.settle();
-    expect(h.sent.filter((m) => m.text.includes('답변 앞에 대상을 붙여 주세요')).length).toBe(1);
-    expect(lastSent(h)).toContain('확인 대기 중인 이슈가 2건이라 답변 앞에 대상을 붙여 주세요.');
-    expect(lastSent(h)).toContain('(대기: #1(shop), #7(shop))');
     expect(h.service.injectReply('진행')).toBe('확인 대기 중인 세션이 2건입니다. 대상 세션을 지정해 주세요: acme/shop#1, acme/shop#7');
 
     h.agent.script.push(result(SUMMARY), PASS);
-    expect(h.service.deliverReply('#7 진행')).toBe('DELIVERED');
+    expect(h.service.injectReply('진행', 2)).toContain('전달했습니다');
     await h.settle();
     expect(h.session(1).state).toBe('DESIGN_WAIT');
     expect(h.session(2).state).toBe('REVIEW_WAIT');
@@ -448,7 +404,7 @@ describe('이슈 에이전트: 확인 답변', () => {
     await h.settle();
     expect(h.sent.length).toBe(before + 1);
     expect(lastSent(h)).toStartWith('[이슈] ⏰ acme/shop#1 설계안 확인을 2시간째 기다리고 있습니다.');
-    expect(h.sent.at(-1)!.wait).toEqual({ sessionId: 1, ref: 'acme/shop#1', state: 'DESIGN_WAIT', generation: 1 });
+    expect(h.sent.at(-1)!.level).toBe('wait');
   });
 });
 
@@ -457,7 +413,7 @@ describe('이슈 에이전트: 검증 실패', () => {
     const h = setup();
     await toDesignWait(h);
     h.agent.script.push(result(SUMMARY), FAIL, result(SUMMARY), PASS);
-    h.service.deliverReply('진행');
+    h.service.injectReply('진행');
     await h.settle();
     const s = h.session(1);
     expect(s.state).toBe('REVIEW_WAIT');
@@ -479,7 +435,7 @@ describe('이슈 에이전트: 검증 실패', () => {
     h.verifier.checks = [{ name: '빌드', ok: false, skipped: false, output: 'error: 컴파일 실패', elapsedMs: 4000 }];
     await toDesignWait(h);
     h.agent.script.push(result(SUMMARY), PASS, result(SUMMARY), PASS);
-    h.service.deliverReply('진행');
+    h.service.injectReply('진행');
     await h.settle();
     const s = h.session(1);
     expect(s.state).toBe('REVIEW_WAIT');
@@ -494,7 +450,7 @@ describe('이슈 에이전트: 검증 실패', () => {
     const h = setup();
     await toDesignWait(h);
     h.agent.script.push(result(SUMMARY), result('잘 모르겠습니다'));
-    h.service.deliverReply('진행');
+    h.service.injectReply('진행');
     await h.settle();
     expect(h.session(1).verifyResult).toContain('## 독립 리뷰 (판정 불명)\n잘 모르겠습니다');
     expect(lastSent(h)).toContain('✅ 검증 통과 (1회차) — 리뷰어 판정을 읽지 못해 봇 검사 결과만 반영');
@@ -505,7 +461,7 @@ describe('이슈 에이전트: 검증 실패', () => {
       const h = setup();
       await toDesignWait(h);
       h.agent.script.push(result(SUMMARY), failure);
-      h.service.deliverReply('진행');
+      h.service.injectReply('진행');
       await h.settle();
 
       const s = h.session(1);
@@ -523,7 +479,7 @@ describe('이슈 에이전트: 검증 실패', () => {
     const h = setup({ env: { ISSUE_VERIFY_REVIEWER: 'false' } });
     await toDesignWait(h);
     h.agent.script.push(result(SUMMARY));
-    h.service.deliverReply('진행');
+    h.service.injectReply('진행');
     await h.settle();
     expect(h.agent.requests).toHaveLength(2);
     expect(h.session(1).verifyResult).not.toContain('독립 리뷰');
@@ -535,7 +491,7 @@ describe('이슈 에이전트: 중단·실패', () => {
   test('확인 대기에서 「중단」 → ABORTED, 작업트리 정리', async () => {
     const h = setup();
     await toDesignWait(h);
-    h.service.deliverReply('중단');
+    h.service.injectReply('중단');
     await h.settle();
     const s = h.session(1);
     expect(s.state).toBe('ABORTED');
@@ -562,7 +518,7 @@ describe('이슈 에이전트: 중단·실패', () => {
         }),
     );
     h.agent.killable.add('agent-session-1');
-    h.service.deliverReply('진행');
+    h.service.injectReply('진행');
     await running;
     expect(h.session(1).state).toBe('FIXING');
     expect(h.service.busySessionIds()).toEqual([1]);
@@ -589,7 +545,7 @@ describe('이슈 에이전트: 중단·실패', () => {
       expect(h.session(1).state).toBe('PUSHING');
       expect(await h.service.abortSession(1)).toStartWith('acme/shop#1 중단 요청을 접수했습니다.');
     });
-    h.service.deliverReply('진행');
+    h.service.injectReply('진행');
     await h.settle();
 
     expect(h.session(1).state).toBe('ABORTED');
@@ -603,7 +559,7 @@ describe('이슈 에이전트: 중단·실패', () => {
     const h = setup();
     await toDesignWait(h);
     h.agent.script.push(new AgentTimeoutError(false, 1, 1, 1)); // 요약 없이 리뷰 확인으로
-    h.service.deliverReply('진행');
+    h.service.injectReply('진행');
     await h.settle();
     expect(h.session(1).state).toBe('REVIEW_WAIT');
 
@@ -613,7 +569,7 @@ describe('이슈 에이전트: 중단·실패', () => {
       expect(h.agent.killed).toContain(request.sessionId);
       throw new Error('claude(agent) 실패 (exit=143)');
     });
-    h.service.deliverReply('진행');
+    h.service.injectReply('진행');
     await h.settle();
 
     expect(h.session(1).state).toBe('ABORTED');
@@ -661,12 +617,12 @@ describe('이슈 에이전트: 중단·실패', () => {
     const h = setup();
     await toReviewWait(h);
     h.git.failing.set('commitAndPush', new Error('git push 실패: 권한 없음'));
-    h.service.deliverReply('진행');
+    h.service.injectReply('진행');
     await h.settle();
     expect(h.session(1).state).toBe('REVIEW_WAIT');
     expect(lastSent(h)).toStartWith('[이슈] ⚠️ 푸시 실패 acme/shop#1\ngit push 실패: 권한 없음\n변경은 보존되어 있습니다.');
     h.git.failing.clear();
-    h.service.deliverReply('진행');
+    h.service.injectReply('진행');
     await h.settle();
     expect(h.session(1).state).toBe('DONE');
   });
@@ -675,7 +631,7 @@ describe('이슈 에이전트: 중단·실패', () => {
     const h = setup();
     await toReviewWait(h);
     h.git.stat = '';
-    h.service.deliverReply('진행');
+    h.service.injectReply('진행');
     await h.settle();
     expect(h.session(1).state).toBe('REVIEW_WAIT');
     expect(lastSent(h)).toBe("[이슈] 작업트리에 변경이 없어 푸시할 내용이 없습니다. 피드백을 주시거나 '중단'해 주세요.");
@@ -748,7 +704,7 @@ describe('이슈 에이전트: 상한·사용량 한도', () => {
     const h = setup();
     await toDesignWait(h);
     h.agent.script.push(limit());
-    h.service.deliverReply('진행');
+    h.service.injectReply('진행');
     await h.settle();
     const paused = h.session(1);
     expect(paused.state).toBe('REVIEW_WAIT');
@@ -771,7 +727,7 @@ describe('이슈 에이전트: 상한·사용량 한도', () => {
     h.git.stat = '';
     h.usage.untilText = '14:20';
     h.agent.script.push(limit());
-    h.service.deliverReply('진행');
+    h.service.injectReply('진행');
     await h.settle();
     expect(h.session(1).state).toBe('DESIGN_WAIT');
     expect(lastSent(h)).toBe('[이슈] 사용량 한도로 수정을 시작하지 못했습니다 acme/shop#1. 리셋(14:20) 후 「진행」으로 다시 시작하세요.');
@@ -782,7 +738,7 @@ describe('이슈 에이전트: 상한·사용량 한도', () => {
     const h = setup();
     await toDesignWait(h);
     h.agent.script.push(result(SUMMARY), limit());
-    h.service.deliverReply('진행');
+    h.service.injectReply('진행');
     await h.settle();
     expect(h.session(1).state).toBe('REVIEW_WAIT');
     expect(h.session(1).verifyResult).toContain('(리뷰어 실행 불가 — 사용량 한도 도달, 판정 없음.');
@@ -799,14 +755,14 @@ describe('이슈 에이전트: 상한·사용량 한도', () => {
     const h = setup();
     await toDesignWait(h);
     h.agent.script.push(new AgentTimeoutError(false, 4 * 3_600_000, 120, 4 * 3_600_000));
-    h.service.deliverReply('진행');
+    h.service.injectReply('진행');
     await h.settle();
     expect(h.session(1).state).toBe('REVIEW_WAIT');
     expect(h.session(1).changeSummary).toContain('이어서 하려면 「피드백: 이어서 진행」');
     expect(h.alerts).toEqual([]);
 
     h.agent.script.push(result(SUMMARY));
-    h.service.deliverReply('진행');
+    h.service.injectReply('진행');
     await h.settle();
     const done = h.session(1);
     expect(done.state).toBe('DONE');
@@ -823,7 +779,7 @@ describe('이슈 에이전트: 상한·사용량 한도', () => {
     await toDesignWait(h);
     h.git.stat = '';
     h.agent.script.push(new AgentTimeoutError(true, 45 * 60_000, 2, 50 * 60_000));
-    h.service.deliverReply('진행');
+    h.service.injectReply('진행');
     await h.settle();
     expect(h.session(1).state).toBe('FAILED');
     expect(h.alerts).toEqual(['이슈 에이전트 acme/shop#1 FIXING 단계']);
@@ -833,10 +789,10 @@ describe('이슈 에이전트: 상한·사용량 한도', () => {
     const h = setup();
     await toDesignWait(h);
     h.agent.script.push(new AgentTimeoutError(false, 1, 1, 1));
-    h.service.deliverReply('진행');
+    h.service.injectReply('진행');
     await h.settle();
     h.agent.script.push(new Error('요약 세션 실패'));
-    h.service.deliverReply('진행');
+    h.service.injectReply('진행');
     await h.settle();
     expect(h.session(1).state).toBe('DONE');
     expect(h.git.pushed[0]!.message).toBe('fix: 이슈 1 (#1)\n\nResolves #1');
@@ -858,7 +814,7 @@ describe('이슈 에이전트: 큐와 선분석', () => {
     expect(h.service.activeSession()?.id).toBe(1);
 
     h.agent.script.push(result(DESIGN));
-    h.service.deliverReply('중단');
+    h.service.injectReply('중단');
     await h.settle();
     expect(h.session(2).state).toBe('DESIGN_WAIT');
   });
@@ -879,7 +835,7 @@ describe('이슈 에이전트: 큐와 선분석', () => {
     expect(h.sent.some((m) => m.text.startsWith('[이슈] 다음 이슈 선분석 완료: acme/shop#2'))).toBe(true);
     expect(h.service.statusText()).toEndWith('다음 대기: acme/shop#2 — 이슈 2 (설계 준비됨)');
 
-    h.service.deliverReply('중단');
+    h.service.injectReply('중단');
     await h.settle();
     expect(h.session(2).state).toBe('DESIGN_WAIT');
     expect(h.agent.requests).toHaveLength(2); // 다시 분석하지 않았다
@@ -997,13 +953,13 @@ describe('이슈 에이전트: 명령과 화면', () => {
     expect((await h.service.diffFor(1, 1000)).diff).toBeNull(); // 아직 수정 전
     expect(await h.service.diffFor(99, 1000)).toEqual({ diff: null, head: null, missing: false });
     h.agent.script.push(result(SUMMARY), PASS);
-    h.service.deliverReply('진행');
+    h.service.injectReply('진행');
     await h.settle();
     expect(await h.service.diffFor(1, 1000)).toEqual({ diff: h.git.diffText, head: null, missing: false });
-    h.service.deliverReply('diff');
+    h.service.injectReply('diff');
     await h.settle();
     expect(lastSent(h)).toBe(`[이슈] acme/shop#1 diff\n${h.git.diffText}`);
-    h.service.deliverReply('진행');
+    h.service.injectReply('진행');
     await h.settle();
     expect(await h.service.diffFor(1, 1000)).toEqual({ diff: `commit ${SHA1}\n${h.git.diffText}`, head: null, missing: false });
     expect(existsSync(join(h.git.repoDir('acme/shop'), '.git'))).toBe(true);
@@ -1049,7 +1005,7 @@ describe('이슈 에이전트: 명령과 화면', () => {
     s.changeSummary = null;
     h.sessions.update(s);
     h.agent.script.push(result(SUMMARY));
-    h.service.deliverReply('진행');
+    h.service.injectReply('진행');
     await h.settle();
     const regen = h.agent.requests.at(-1)!;
     expect(regen.prompt).toStartWith('작업트리의 변경을 보고 보고서를 작성하세요');

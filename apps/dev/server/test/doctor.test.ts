@@ -18,7 +18,6 @@ import {
   gitBashCheck,
   legacyEnvCheck,
   loginCheck,
-  messengerCheck,
   readScopeCheck,
   readScopeOverlaps,
   reviewCheck,
@@ -71,7 +70,6 @@ function deps(over: Partial<DoctorDeps> = {}): DoctorDeps {
     projects: () => [],
     prAutomation: () => false,
     agent: { provider: 'fake', selfTest: async () => ({ ok: true, message: 'Claude Code CLI 2.1.336 (Claude Code)', elapsedMs: 3 }) },
-    messenger: { health: () => health('none', 'warn', '메신저 미연결') },
     database,
     credentialsFile: join(root, 'credentials.json'),
     osEnv: {},
@@ -86,58 +84,30 @@ function deps(over: Partial<DoctorDeps> = {}): DoctorDeps {
 
 describe('설치 점검 — 항목', () => {
   test('옛 키가 있으면 warn + 키 이름만, 고치는 방법에 ISSUE_CREATE_PR (T-011)', () => {
-    const c = legacyEnvCheck({ gitlab: ['GITLAB_ENABLED'], db: [] });
+    const c = legacyEnvCheck({ gitlab: ['GITLAB_ENABLED'], db: [], messenger: [] });
     expect(c.status).toBe('warn');
     expect(c.detail).toContain('GITLAB_ENABLED');
     expect(c.hint).toContain('ISSUE_CREATE_PR');
   });
 
   test('옛 키가 없으면 ok 이고 hint 키가 없다 (T-011)', () => {
-    const c = legacyEnvCheck({ gitlab: [], db: [] });
+    const c = legacyEnvCheck({ gitlab: [], db: [], messenger: [] });
     expect(c.status).toBe('ok');
     expect('hint' in c).toBe(false);
   });
 
   test('옛 DB 키는 데이터가 dev-agent.db 에 있다고 알린다', () => {
-    const c = legacyEnvCheck({ gitlab: ['GITLAB_TOKEN'], db: ['DB_URL'] });
+    const c = legacyEnvCheck({ gitlab: ['GITLAB_TOKEN'], db: ['DB_URL'], messenger: [] });
     expect(c.detail).toBe('읽히지 않는 옛 키: GITLAB_TOKEN, DB_URL');
     expect(c.hint).toContain('ISSUE_*');
     expect(c.hint).toContain('dev-agent.db');
   });
 
-  test('메신저: 어댑터가 준 fix 가 고치는 방법이 된다', () => {
-    const c = messengerCheck(health('telegram', 'warn', '허용 대화 미설정', { fix: 'id 123 (Kim) — .env 에 넣으세요' }));
+  test('뺀 메신저의 키가 남아 있으면 지우라고 알린다', () => {
+    const c = legacyEnvCheck({ gitlab: [], db: [], messenger: ['TELEGRAM_BOT_TOKEN'] });
     expect(c.status).toBe('warn');
-    expect(c.hint).toBe('id 123 (Kim) — .env 에 넣으세요');
-  });
-
-  test('메신저: 요약 끝에 붙은 고치는 방법은 설명에서 뗀다(한 화면에 두 번 나오지 않게)', () => {
-    const fix = 'Telegram 에서 봇에게 1:1 로 코드 ABC123 를 보낸 뒤 이 카드를 새로 보세요';
-    const c = messengerCheck(health('telegram', 'warn', `허용 대화 미설정 — ${fix}`, { fix }));
-    expect(c.detail).toBe('허용 대화 미설정');
-    expect(c.hint).toBe(fix);
-  });
-
-  test('메신저: down 이고 fix 가 없으면 일반 안내', () => {
-    const c = messengerCheck(health('telegram', 'down', 'TELEGRAM_BOT_TOKEN 없음'));
-    expect(c.status).toBe('fail');
-    expect(c.detail).toBe('TELEGRAM_BOT_TOKEN 없음');
-    expect(c.hint).toContain('네트워크');
-  });
-
-  test('메신저: ok 면 hint 가 없다', () => {
-    const c = messengerCheck(health('telegram', 'ok', '정상', { fix: '쓰이지 않음' }));
-    expect(c.status).toBe('ok');
-    expect(c.name).toBe('메신저(telegram)');
-    expect('hint' in c).toBe(false);
-  });
-
-  test('메신저: 없음(none)의 안내는 Telegram 설정 기준', () => {
-    const c = messengerCheck(health('none', 'warn', 'x'));
-    expect(c.status).toBe('warn');
-    expect(c.hint).toContain('PLATFORM_MESSENGER=telegram');
-    expect(c.hint).toContain('TELEGRAM_BOT_TOKEN');
-    expect(c.hint).toContain('TELEGRAM_CHAT_ID');
+    expect(c.detail).toBe('읽히지 않는 옛 키: TELEGRAM_BOT_TOKEN');
+    expect(c.hint).toContain('3.11.0');
   });
 
   test('작업 디렉터리: 상위에 CLAUDE.md 가 있으면 warn + ISSUE_WORK_DIR 안내', () => {
@@ -387,7 +357,6 @@ describe('설치 점검 — 전체', () => {
       'agent',
       'login',
       'git',
-      'messenger',
       'github',
       'review',
       'legacyEnv',
@@ -406,7 +375,7 @@ describe('설치 점검 — 전체', () => {
     expect(by.legacyEnv!.detail).toContain('GITLAB_ENABLED');
     expect(by.workdir!.detail).toBe(join(root, 'work'));
     expect(by.node!.detail).toBe('v22.11.0');
-    expect(r).toMatchObject({ status: 'warn', fail: 0, total: 11 });
+    expect(r).toMatchObject({ status: 'warn', fail: 0, total: 10 });
     expect(r.warn).toBe(r.checks.filter((c) => c.status === 'warn').length);
     // 응답 어디에도 토큰 값이 없다(.env 의 값은 읽지 않고 키 이름만 본다)
     expect(JSON.stringify(r)).not.toContain('secret-token-value');
@@ -509,15 +478,9 @@ describe('설치 점검 — 전체', () => {
   });
 
   test('항목 하나가 예외를 던져도 나머지를 내고, 그 항목은 오류 이름만 싣는다', async () => {
-    const messenger = {
-      health: (): PortHealth => {
-        throw new Error('https://api.telegram.org/botSECRET/getMe 실패');
-      },
-    };
-    const agent = { provider: 'fake', selfTest: () => Promise.reject(new TypeError('boom')) };
-    const r = await new Doctor(deps({ messenger, agent })).report();
-    expect(r.total).toBe(11);
-    expect(r.checks.find((c) => c.key === 'messenger')).toMatchObject({ status: 'fail', detail: '점검 중 오류(Error)' });
+    const agent = { provider: 'fake', selfTest: () => Promise.reject(new TypeError('SECRET boom')) };
+    const r = await new Doctor(deps({ agent })).report();
+    expect(r.total).toBe(10);
     expect(r.checks.find((c) => c.key === 'agent')).toMatchObject({ status: 'fail', detail: '점검 중 오류(TypeError)' });
     expect(JSON.stringify(r)).not.toContain('SECRET');
   });

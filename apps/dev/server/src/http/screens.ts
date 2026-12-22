@@ -6,7 +6,7 @@ import { APP_DIR, type Screen, screenOf } from '../api/screens.ts';
 /**
  * 화면 주소 처리. 화면 앱(`web/` 의 빌드 결과 — 정적 파일 폴더의 `app/`)이 상단바와 탭을 맡는다:
  * - 화면 주소(`/home`·`/agent` …) → 화면 앱의 첫 문서(`app/index.html`). 화면 앱이 주소를 보고 탭을 고른다.
- * - 옛 주소(옛 화면 문서 `/messenger.html` 등, 이름이 바뀐 화면의 예전 주소 `/platform`) → 화면 주소로 넘긴다(알림 링크·즐겨찾기).
+ * - 옛 주소(옛 화면 문서 `/agent.html` 등, 이름이 바뀐 화면의 예전 주소 `/platform`) → 화면 주소로 넘긴다(알림 링크·즐겨찾기).
  *   `#…` 는 브라우저가 이어 붙인다.
  */
 export type ScreenRoute = { readonly kind: 'app'; readonly screen: Screen } | { readonly kind: 'moved'; readonly to: string } | null;

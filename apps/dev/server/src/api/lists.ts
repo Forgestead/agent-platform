@@ -55,7 +55,6 @@ export interface RoutineView {
   /** MON … SUN */
   readonly days: readonly string[];
   readonly runAt: string;
-  readonly notify: boolean;
   readonly enabled: boolean;
   readonly lastRunAt: string | null;
   readonly lastJobId: number | null;

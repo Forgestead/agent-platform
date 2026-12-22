@@ -29,7 +29,7 @@ export function anyCheckPassed(checks: readonly Check[]): boolean {
   return checks.some((c) => c.ok && !c.skipped);
 }
 
-/** 검사 결과를 마크다운(메신저·대시보드 공용)으로. */
+/** 검사 결과를 마크다운(알림함·대시보드 공용)으로. */
 export function report(checks: readonly Check[]): string {
   let sb = '';
   for (const c of checks) {
