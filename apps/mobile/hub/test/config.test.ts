@@ -2,10 +2,11 @@ import { describe, expect, test } from 'bun:test';
 import { ConfigError, DEFAULT_PORT, externalUrl, externalWarning, isTailscale, loadConfig, parseListen } from '../src/config.ts';
 
 describe('설정', () => {
-  test('기본값: 로컬 8800, 밖 리스너 꺼짐, 홈의 .forgestead/hub', () => {
+  test('기본값: 로컬 8800, 밖 리스너는 이 PC 의 8801, 홈의 .forgestead/hub', () => {
     const c = loadConfig({}, new Map(), '/home/u');
     expect(c.port).toBe(DEFAULT_PORT);
-    expect(c.listen).toBeNull();
+    expect(c.listen).toEqual({ host: '127.0.0.1', port: 8801 });
+    expect(loadConfig({ MOBILE_HUB_LISTEN: 'off' }, new Map(), '/home/u').listen).toBeNull();
     expect(c.dir).toBe('/home/u/.forgestead/hub');
     expect(c.tls).toBeNull();
   });
@@ -32,6 +33,7 @@ describe('설정', () => {
     expect(isTailscale('100.64.0.1')).toBe(true);
     expect(isTailscale('100.128.0.1')).toBe(false);
     expect(externalWarning({ host: '100.100.1.1', port: 1 }, false)).toBeNull();
+    expect(externalWarning({ host: '127.0.0.1', port: 1 }, false)).toBeNull();
     expect(externalWarning({ host: '192.168.0.10', port: 1 }, false)).not.toBeNull();
     expect(externalWarning({ host: '0.0.0.0', port: 1 }, false)).not.toBeNull();
     expect(externalWarning({ host: '192.168.0.10', port: 1 }, true)).toBeNull();

@@ -1,20 +1,21 @@
 import type { PlatformId } from '@forgestead/agent-core/api/peers.ts';
 import { log } from '@forgestead/agent-core/log.ts';
-import type { PushData } from '../api/hub.ts';
+import type { PushPayload } from '../api/hub.ts';
 import type { DeviceStore } from '../devices/store.ts';
-import type { PushMessage, PushSender } from './expo-push.ts';
+import type { PushMessage, PushSender } from './web-push.ts';
 
 /**
  * 확인, 작업 알림. 제품에서 사람의 확인을 기다리는 일이나 끝난 작업이 새로 생기면, 알림을 켠 승인 기기에 푸시를 보낸다.
- * dev 는 이슈 확인 대기(설계, 변경, 병합), research 와 video 는 끝난 작업(그중 승인을 기다리게 되는 것은 따로 센다)이다.
+ * dev 는 이슈 확인 대기(설계, 변경, 병합), 끝난 질의, 작업 공간의 확인 대기, research 와 video 는 끝난 작업(그중 승인을
+ * 기다리게 되는 것은 따로 센다)이다.
  *
  * - 제품마다 따로 기억한다. 허브가 켜진 뒤(또는 알림을 켠 기기가 생긴 뒤) 제품마다 처음 읽은 목록은 알리지 않는다
  *   (허브를 다시 띄울 때마다 같은 알림이 오지 않게).
  * - 같은 (id, 상태)가 다시 보이면 알리지 않는다. 상태가 바뀌면(설계 -> 변경) 새로 알린다.
- * - 알림 글에는 종류별 건수만 넣는다. 저장소 이름, 이슈와 작업 제목은 Expo, Apple, Google 을 지나므로 넣지 않는다.
+ * - 알림 글에는 종류별 건수만 넣는다. 저장소 이름, 이슈와 작업 제목은 잠금 화면에 보이므로 넣지 않는다.
  */
 
-/** 알릴 거리 하나(dev 는 세션 id 와 단계, research, video 는 작업 id 와 상태) */
+/** 알릴 거리 하나(id 와 상태). 종류가 다른 것은 상태 이름이 다르다(id 가 겹쳐도 섞이지 않게) */
 export interface WaitingItem {
   readonly platform: PlatformId;
   readonly id: number;
@@ -30,7 +31,7 @@ export interface WaitingSource {
 export const PUSH_INTERVAL_MS = 15_000;
 
 const TITLES: Readonly<Record<PlatformId, string>> = {
-  dev: 'Dev Agent 확인 대기',
+  dev: 'Dev Agent',
   research: 'Research Agent',
   video: 'Video Agent',
 };
@@ -42,12 +43,19 @@ const CONFIRM_LABELS: Readonly<Record<string, string>> = {
   MERGE_WAIT: '병합',
   PLAN_READY: '실험 계획 승인',
   REVIEW_READY: '판 승인',
+  WORKSPACE_WAIT: '작업 공간 실행',
+  LAB_APPROVAL: '연구실 승인',
+  LAB_ESCALATED: '연구실 판단',
 };
 
 /** 끝난 작업 상태의 라벨 */
 const DONE_LABELS: Readonly<Record<string, string>> = {
   DONE: '완료',
   FAILED: '실패',
+  ASK_DONE: '질의 완료',
+  ASK_FAILED: '질의 실패',
+  LAB_DONE: '연구실 작업 완료',
+  LAB_FAILED: '연구실 작업 실패',
 };
 
 const keyOf = (w: WaitingItem): string => `${w.id}:${w.state}`;
@@ -58,7 +66,7 @@ export function pushText(platform: PlatformId, fresh: readonly WaitingItem[]): {
   const done = new Map<string, number>();
   for (const w of fresh) {
     const doneLabel = DONE_LABELS[w.state];
-    if (doneLabel !== undefined && platform !== 'dev') {
+    if (doneLabel !== undefined) {
       done.set(doneLabel, (done.get(doneLabel) ?? 0) + 1);
     } else {
       const label = CONFIRM_LABELS[w.state] ?? '확인';
@@ -76,9 +84,10 @@ export function pushText(platform: PlatformId, fresh: readonly WaitingItem[]): {
   return { title: TITLES[platform], body: lines.join(' ') };
 }
 
-/** 알림을 눌렀을 때 앱이 열 화면 */
-export function pushData(platform: PlatformId): PushData {
-  return platform === 'dev' ? { screen: 'confirm' } : { screen: 'activity', platform };
+/** 알림 한 통. 확인할 일이면 홈의 「확인할 일」을, 끝난 작업이면 그 플랫폼 화면을 연다. */
+export function pushPayload(platform: PlatformId, fresh: readonly WaitingItem[]): PushPayload {
+  const confirm = fresh.some((w) => DONE_LABELS[w.state] === undefined);
+  return { ...pushText(platform, fresh), url: confirm ? '/#/' : `/#/${platform}`, tag: `${platform}-${confirm ? 'confirm' : 'done'}` };
 }
 
 export class PushWatcher {
@@ -98,7 +107,7 @@ export class PushWatcher {
 
   /** 한 번 본다. 보낸 알림 수를 돌려준다(시험). 던지지 않는다. */
   async tick(): Promise<number> {
-    const targets = this.#store.list().filter((d) => d.status === 'active' && d.pushToken !== null);
+    const targets = this.#store.list().filter((d) => d.status === 'active' && d.push !== null);
     if (targets.length === 0) {
       // 받을 기기가 없으면 제품을 묻지 않는다. 기기가 알림을 켠 뒤의 첫 읽기는 다시 기준이 된다
       this.#known.clear();
@@ -110,10 +119,9 @@ export class PushWatcher {
       if (fresh.length === 0) {
         continue;
       }
-      const { title, body } = pushText(source.platform, fresh);
-      const data = pushData(source.platform);
+      const payload = pushPayload(source.platform, fresh);
       for (const d of targets) {
-        messages.push({ to: d.pushToken!, title, body, data: { ...data } });
+        messages.push({ to: d.push!, payload });
       }
     }
     if (messages.length === 0) {
@@ -121,10 +129,10 @@ export class PushWatcher {
     }
     try {
       const result = await this.#sender.send(messages);
-      for (const token of new Set(result.gone)) {
-        for (const d of this.#store.list().filter((x) => x.pushToken === token)) {
-          this.#store.setPushToken(d.id, null);
-          log.info(`푸시 토큰이 더는 없는 기기라 지웠습니다: ${d.id}`);
+      for (const endpoint of new Set(result.gone)) {
+        for (const d of this.#store.list().filter((x) => x.push?.endpoint === endpoint)) {
+          this.#store.setPush(d.id, null);
+          log.info(`더는 없는 알림 구독이라 지웠습니다: ${d.id}`);
         }
       }
       return result.sent;

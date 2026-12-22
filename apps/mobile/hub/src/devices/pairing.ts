@@ -1,13 +1,18 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomInt } from 'node:crypto';
 import { log } from '@forgestead/agent-core/log.ts';
 import { badInput, conflict, notFound } from '../errors.ts';
 import { DEVICE_OS, type Device, type DeviceOs, type DeviceStore } from './store.ts';
 import { isPublicKeyText, sameSecret, verifyCodeOf } from './signature.ts';
 
 /** 페어링 코드가 살아 있는 시간 */
-export const PAIRING_CODE_TTL_MS = 5 * 60_000;
+export const PAIRING_CODE_TTL_MS = 10 * 60_000;
 /** 승인을 기다리는 기기가 남는 시간 */
 export const PENDING_TTL_MS = 10 * 60_000;
+/** 페어링 코드: 손으로 칠 수 있게 짧고, 헷갈리는 글자(0, 1, I, O)가 없다. 32글자 가운데 8자(40비트) */
+export const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+export const CODE_LENGTH = 8;
+/** 틀린 코드가 이만큼 오면 열린 코드를 모두 버린다(짧은 코드를 찍어 맞히지 못하게) */
+export const MAX_WRONG_CODES = 10;
 export const MAX_OPEN_CODES = 3;
 export const MAX_PENDING = 3;
 export const MAX_ACTIVE = 10;
@@ -40,6 +45,7 @@ export class PairingService {
   readonly #store: DeviceStore;
   readonly #now: Clock;
   #codes: PairingCode[] = [];
+  #wrong = 0;
   readonly #removed = new Set<(id: string) => void>();
 
   constructor(store: DeviceStore, now: Clock = Date.now) {
@@ -50,19 +56,25 @@ export class PairingService {
   start(): PairingCode {
     const now = this.#now();
     this.#codes = this.#codes.filter((c) => c.expiresAt > now);
-    const code: PairingCode = { code: randomBytes(32).toString('base64url'), expiresAt: now + PAIRING_CODE_TTL_MS };
-    // 오래된 것부터 버린다(화면에 마지막으로 보인 QR 이 늘 쓸 수 있게)
+    const code: PairingCode = { code: newCode(), expiresAt: now + PAIRING_CODE_TTL_MS };
+    // 오래된 것부터 버린다(화면에 마지막으로 보인 코드가 늘 쓸 수 있게)
     this.#codes = [...this.#codes, code].slice(-MAX_OPEN_CODES);
+    this.#wrong = 0;
     return code;
   }
 
   claim(input: ClaimInput): ClaimResult {
     const now = this.#now();
     this.sweep();
-    const code = typeof input.code === 'string' ? input.code : '';
+    const code = typeof input.code === 'string' ? normalizeCode(input.code) : '';
     const found = this.#codes.find((c) => sameSecret(c.code, code));
     if (found === undefined || found.expiresAt <= now) {
-      throw badInput('페어링 코드가 맞지 않거나 이미 썼거나 만료되었습니다. PC 화면에서 새 QR 을 만드세요.');
+      this.#wrong++;
+      if (this.#wrong >= MAX_WRONG_CODES && this.#codes.length > 0) {
+        this.#codes = [];
+        log.warn('틀린 페어링 코드가 많이 와서 열린 코드를 모두 버렸습니다.');
+      }
+      throw badInput('페어링 코드가 맞지 않거나 이미 썼거나 만료되었습니다. PC 화면에서 새 코드를 만드세요.');
     }
     const name = cleanName(input.name);
     const os = DEVICE_OS.includes(input.os as DeviceOs) ? (input.os as DeviceOs) : 'other';
@@ -80,7 +92,7 @@ export class PairingService {
     if (devices.filter((d) => d.status === 'active').length >= MAX_ACTIVE) {
       throw conflict(`기기는 ${MAX_ACTIVE}대까지 등록합니다. PC 화면에서 쓰지 않는 기기를 해제하세요.`);
     }
-    // 코드는 검사를 모두 지난 뒤에 쓴다(잘못 보낸 이름 하나로 QR 을 다시 만들지 않게)
+    // 코드는 검사를 모두 지난 뒤에 쓴다(잘못 보낸 이름 하나로 코드를 다시 만들지 않게)
     this.#codes = this.#codes.filter((c) => c !== found);
     const device: Device = {
       id: randomBytes(9).toString('base64url'),
@@ -92,7 +104,8 @@ export class PairingService {
       createdAt: now,
       approvedAt: null,
       lastSeenAt: null,
-      pushToken: null,
+      push: null,
+      passkey: null,
     };
     this.#store.put(device);
     log.info(`기기가 페어링을 요청했습니다: ${device.id}(${device.os})`);
@@ -143,6 +156,15 @@ export class PairingService {
       }
     }
   }
+}
+
+function newCode(): string {
+  return Array.from({ length: CODE_LENGTH }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]!).join('');
+}
+
+/** 사람이 친 코드를 다듬는다(소문자, 빈칸, `-`). 웹앱 `web/src/lib/signing.ts` 와 같아야 확인 숫자가 맞는다. */
+export function normalizeCode(raw: string): string {
+  return raw.toUpperCase().replace(/[^0-9A-Z]/g, '');
 }
 
 function cleanName(raw: unknown): string {

@@ -23,8 +23,13 @@ build/
 *.log
 logs/
 
-# 허브 기기 목록을 저장소 안에 둔 경우(기본은 ~/.forgestead/hub)
+# 허브의 기기 목록, 설정, 알림 열쇠를 저장소 안에 둔 경우(기본은 ~/.forgestead/hub)
 devices.json
+hub/**/settings.json
+vapid.json
+
+# 웹앱 빌드 결과
+hub/static/app/
 
 # Claude Code 서브 에이전트의 임시 작업트리, Playwright MCP 기록
 .claude/worktrees/

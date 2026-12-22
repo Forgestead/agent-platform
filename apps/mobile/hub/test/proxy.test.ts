@@ -21,6 +21,16 @@ describe('중계 경로 검사', () => {
     expect(blockedForDevice('dev', 'POST', '/api/system/shutdown/')).toBe(true);
     expect(blockedForDevice('dev', 'PUT', '/api/mcp-servers/3')).toBe(true);
     expect(blockedForDevice('dev', 'POST', '/api/workspaces/1/chat')).toBe(true);
+    expect(blockedForDevice('dev', 'POST', '/api/workspaces/1/ask')).toBe(false);
+    expect(blockedForDevice('dev', 'POST', '/api/workspaces/approvals/3')).toBe(false);
+    expect(blockedForDevice('dev', 'POST', '/api/workspaces/turns/3/abort')).toBe(false);
+    expect(blockedForDevice('dev', 'POST', '/api/workspaces')).toBe(true);
+    expect(blockedForDevice('dev', 'DELETE', '/api/workspaces/1')).toBe(true);
+    expect(blockedForDevice('research', 'PATCH', '/api/projects/7/harness')).toBe(true);
+    expect(blockedForDevice('research', 'POST', '/api/projects/7/harness/messages')).toBe(false);
+    expect(blockedForDevice('video', 'PUT', '/api/settings')).toBe(true);
+    expect(blockedForDevice('video', 'DELETE', '/api/projects/7')).toBe(true);
+    expect(blockedForDevice('video', 'POST', '/api/episodes/7/upload')).toBe(false);
     expect(blockedForDevice('dev', 'GET', '/api/maintain')).toBe(false);
     expect(blockedForDevice('dev', 'POST', '/api/maintainers')).toBe(false);
     expect(blockedForDevice('dev', 'POST', '/api/issues-merge')).toBe(false);
@@ -90,7 +100,8 @@ describe('제품으로 중계', () => {
       platforms: { id: string; running: boolean; version: string | null }[];
     };
     expect(body.platforms.find((p) => p.id === 'dev')).toMatchObject({ running: true, version: '9.9.9' });
-    expect(body.platforms.find((p) => p.id === 'video')).toMatchObject({ running: false });
+    // 한 번도 뜨지 않은 플랫폼은 나오지 않는다
+    expect(body.platforms.map((p) => p.id)).toEqual(['dev']);
   });
 
   test('제품을 찾는 사이에 기기를 지우면 중계를 열지 않는다', async () => {

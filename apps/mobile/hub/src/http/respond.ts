@@ -1,17 +1,22 @@
 import type { Context } from 'hono';
 import { log } from '@forgestead/agent-core/log.ts';
-import { AuthError, HubError } from '../errors.ts';
+import { AuthError, ConfirmNeededError, HubError } from '../errors.ts';
 
 /** 오류 응답 본문(제품과 같은 꼴) */
 export interface ErrorBody {
   readonly ok: false;
   readonly result: string;
+  /** 428 일 때: 패스키로 확인(`verify`)할지, 먼저 등록(`register`)할지 */
+  readonly confirm?: 'verify' | 'register';
 }
 
 /** 던진 오류를 응답으로 바꾼다. 허브 오류가 아니면 500 과 고정 글(원문은 로그에만). */
 export function errorResponse(e: unknown, c: Context): Response {
   if (e instanceof AuthError) {
     log.warn(`기기 인증 실패(${e.reason}): ${c.req.method} ${new URL(c.req.url).pathname}`);
+  }
+  if (e instanceof ConfirmNeededError) {
+    return c.json({ ok: false, result: e.message, confirm: e.passkey } satisfies ErrorBody, 428);
   }
   if (e instanceof HubError) {
     return c.json({ ok: false, result: e.message } satisfies ErrorBody, e.status);

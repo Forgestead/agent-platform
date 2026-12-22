@@ -1,7 +1,7 @@
 import { generateKeyPairSync, randomBytes, sign, type KeyObject } from 'node:crypto';
 import { HEADER_DEVICE, HEADER_NONCE, HEADER_SIGNATURE, HEADER_TIME, signedText } from '../../src/devices/signature.ts';
 
-/** 시험용 기기: Ed25519 열쇠를 만들고 요청에 서명한다(앱이 할 일과 같다). */
+/** 시험용 기기: Ed25519 열쇠를 만들고 요청에 서명한다(웹앱이 할 일과 같다). */
 export class TestDevice {
   readonly publicKey: string;
   readonly #privateKey: KeyObject;

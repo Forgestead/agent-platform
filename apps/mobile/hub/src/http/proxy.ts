@@ -35,8 +35,18 @@ export const DEVICE_BLOCKED: Readonly<Record<PlatformId, readonly string[]>> = {
     '/api/agent-teams',
     '/api/project-settings', // 검사 명령 등
     '/api/issue-automation', // 자동 병합
-    '/api/workspaces', // 폴더 등록, 명령을 실행하는 세션
+    '/api/workspaces', // 폴더 등록과 설정, 되돌리기, 지우기(대화는 아래 DEVICE_ALLOWED)
   ],
+  research: [],
+  video: [
+    '/api/settings', // Google 키
+    '/api/youtube', // 유튜브 연결과 끊기
+  ],
+};
+
+/** 막은 앞부분 안에서 폰에 여는 것: PC 에서 이미 등록한 작업 공간의 대화(요청, 도구 실행 허용과 거부, 멈추기) */
+const DEVICE_ALLOWED: Readonly<Record<PlatformId, readonly RegExp[]>> = {
+  dev: [/^\/api\/workspaces\/\d+\/ask$/, /^\/api\/workspaces\/approvals\/\d+$/, /^\/api\/workspaces\/turns\/\d+\/abort$/],
   research: [],
   video: [],
 };
@@ -44,9 +54,10 @@ export const DEVICE_BLOCKED: Readonly<Record<PlatformId, readonly string[]>> = {
 /** 앞부분만이 아니라 경로 전체가 같을 때만 막는 것(아래 조각은 일이다) */
 const DEVICE_BLOCKED_EXACT: Readonly<Record<PlatformId, readonly RegExp[]>> = {
   dev: [],
-  // 프로젝트 등록(폴더)과 프로젝트 설정(셸 읽기 경로)
-  research: [/^\/api\/projects$/, /^\/api\/projects\/[^/]+$/],
-  video: [],
+  // 프로젝트 등록(폴더)과 프로젝트 설정(셸 읽기 경로), 연구실 설정(자동 병합, 실행기)
+  research: [/^\/api\/projects$/, /^\/api\/projects\/[^/]+$/, /^\/api\/projects\/[^/]+\/harness$/],
+  // 프로젝트 지우기와 설정 고치기(만들기는 된다)
+  video: [/^\/api\/projects\/[^/]+$/],
 };
 
 export function blockedForDevice(platform: PlatformId, method: string, apiPath: string): boolean {
@@ -54,6 +65,9 @@ export function blockedForDevice(platform: PlatformId, method: string, apiPath: 
     return false;
   }
   const path = apiPath.toLowerCase().replace(/\/$/, '');
+  if (DEVICE_ALLOWED[platform].some((re) => re.test(path))) {
+    return false;
+  }
   return (
     DEVICE_BLOCKED[platform].some((p) => path === p || path.startsWith(`${p}/`)) ||
     DEVICE_BLOCKED_EXACT[platform].some((re) => re.test(path))
