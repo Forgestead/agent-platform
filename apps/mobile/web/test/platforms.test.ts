@@ -1,0 +1,172 @@
+import { describe, expect, test } from 'bun:test';
+import { confirmOf, devHomeView, issueAction, loadDevHome, replyDelivered, schedule, type DevSession } from '../src/lib/dev.ts';
+import type { Get } from '../src/lib/home.ts';
+import { jobTitle, loadResearchHome } from '../src/lib/research.ts';
+import { episodeActions, lectureTodo, loadVideoHome, splitBlocked, type Episode, type Lecture } from '../src/lib/video.ts';
+
+/** 경로마다 정한 답. 없는 경로는 404 처럼 던진다 */
+function table(replies: Readonly<Record<string, unknown>>): { readonly get: Get; readonly asked: string[] } {
+  const asked: string[] = [];
+  return {
+    asked,
+    get: <T>(path: string) => {
+      asked.push(path);
+      return path in replies ? Promise.resolve(replies[path] as T) : Promise.reject(new Error(`없음: ${path}`));
+    },
+  };
+}
+
+const session = (x: Partial<DevSession>): DevSession => ({
+  id: 1,
+  projectPath: 'acme/shop',
+  issueNumber: 7,
+  issueTitle: '제목',
+  issueUrl: null,
+  state: 'DESIGN_WAIT',
+  designText: '설계',
+  changeSummary: '요약',
+  prUrl: null,
+  headSha: null,
+  waitReason: '이유',
+  lastError: null,
+  updatedAt: '2026-12-22T00:00:00Z',
+  waiting: true,
+  active: true,
+  ...x,
+});
+
+describe('개발', () => {
+  test('확인 대기의 글과 단추. 병합은 온전한 head 가 있을 때만', () => {
+    expect(confirmOf(session({}))).toEqual({ text: '설계', action: 'proceed' });
+    expect(confirmOf(session({ state: 'REVIEW_WAIT' }))).toEqual({ text: '요약', action: 'proceed' });
+    expect(confirmOf(session({ state: 'MERGE_WAIT', headSha: 'a'.repeat(40) }))).toEqual({ text: '이유', action: 'merge' });
+    expect(confirmOf(session({ state: 'MERGE_WAIT', headSha: 'abc' }))?.action).toBeNull();
+    expect(confirmOf(session({ waiting: false }))).toBeNull();
+    expect(confirmOf(session({ state: 'FIXING' }))).toBeNull();
+  });
+
+  test('답이 전달됐는지는 dev 의 글로 가린다', () => {
+    expect(replyDelivered({ result: 'acme/shop#7 에 답변을 전달했습니다: 진행' }).ok).toBe(true);
+    expect(replyDelivered({ result: '기다리는 세션이 없습니다.' }).ok).toBe(false);
+    expect(replyDelivered(null).ok).toBe(false);
+  });
+
+  test('이슈에서 할 수 있는 것', () => {
+    const list = { ok: true, target: true, archived: false, label: 'ai-fix', issues: [] } as const;
+    const issue = { iid: 1, title: '', labels: [] };
+    expect(issueAction(list, issue)).toEqual({ kind: 'start', again: false });
+    expect(issueAction(list, { ...issue, sessionId: 3 })).toEqual({ kind: 'start', again: true });
+    expect(issueAction(list, { ...issue, sessionId: 3, active: true })).toEqual({ kind: 'open', sessionId: 3 });
+    expect(issueAction(list, { ...issue, blocked: '작성자' })).toEqual({ kind: 'none', why: '작성자' });
+    expect(issueAction({ ...list, archived: true }, issue).kind).toBe('none');
+    expect(issueAction({ ...list, target: false }, issue).kind).toBe('none');
+  });
+
+  test('루틴의 요일', () => {
+    expect(schedule({ enabled: true, days: ['MON', 'FRI'], runAt: '08:00' })).toBe('월, 금 08:00');
+    expect(schedule({ enabled: true, days: [], runAt: '08:00' })).toBe('매일 08:00');
+    expect(schedule({ enabled: false, days: [], runAt: '08:00' })).toBe('예약 꺼짐');
+  });
+
+  test('홈: 답을 처리하는 세션은 확인할 일이 아니고, 실행 확인을 기다리는 작업 공간은 확인할 일이다', () => {
+    const v = devHomeView(
+      { enabled: true, busyIds: [2], sessions: [session({}), session({ id: 2 }), session({ id: 3, state: 'DONE', waiting: false, active: false })] },
+      null,
+      {
+        enabled: true,
+        workspaces: [
+          { id: 1, name: 'app', path: '/a', mode: 'ask', exists: true, runningThread: 4, waiting: 1 },
+          { id: 2, name: '쉼', path: '/b', mode: 'ask', exists: true, runningThread: null, waiting: 0 },
+        ],
+      },
+    );
+    expect(v.todo.map((i) => i.href)).toEqual(['#/dev/session/1', '#/dev/space/1/4']);
+    expect(v.live.map((i) => i.key)).toEqual(['s2']);
+    expect(v.recent.map((i) => i.key)).toEqual(['s3']);
+  });
+
+  test('질의나 작업 공간을 읽지 못해도 이슈는 보인다', async () => {
+    const { get } = table({ '/api/agent/overview?limit=50': { enabled: true, busyIds: [], sessions: [session({})] } });
+    expect((await loadDevHome(get)).todo).toHaveLength(1);
+  });
+});
+
+describe('연구', () => {
+  const job = { id: 1, projectId: 1, experimentId: null, error: null, answer: null, createdAt: 1, finishedAt: null };
+  test('작업 이름에서 종류를 뺀다', () => {
+    expect(jobTitle({ kind: 'EXP_RUN', title: '실험 실행: 실험 001 실행' })).toBe('실험 001 실행');
+    expect(jobTitle({ kind: 'STATUS', title: '' })).toBe('현황 정리');
+  });
+  test('홈: 승인할 실험과 연구실 승인은 확인할 일, 대화는 끝난 작업에 없다', async () => {
+    const { get } = table({
+      '/api/projects': [{ id: 1, name: 'MSA', stage: 'TOPIC', question: null, missing: false }],
+      '/api/jobs/active': { jobs: [{ ...job, id: 9, kind: 'ANALYZE', title: '논문', status: 'RUNNING' }] },
+      '/api/projects/1/jobs?limit=8': [
+        { ...job, id: 2, kind: 'CHAT_RUN', title: '물음', status: 'DONE' },
+        { ...job, id: 3, kind: 'SEARCH', title: '찾기', status: 'FAILED' },
+      ],
+      '/api/projects/1/experiments': [
+        { id: 5, no: 1, title: 'ECE', status: 'PLANNED', createdAt: 3 },
+        { id: 6, no: 2, title: '끝', status: 'DONE', createdAt: 3 },
+      ],
+      '/api/projects/1/harness/approvals': [
+        { id: 1, title: '기준', kindLabel: '판정 기준', state: 'PENDING', createdAt: 4 },
+        { id: 2, title: '지난', kindLabel: '규칙', state: 'APPROVED', createdAt: 4 },
+      ],
+    });
+    const v = await loadResearchHome(get);
+    expect(v.todo.map((i) => [i.title, i.href])).toEqual([
+      ['실험 01: ECE', '#/research/1/experiments'],
+      ['기준', '#/research/1/lab'],
+    ]);
+    expect(v.live.map((i) => i.key)).toEqual(['j9']);
+    expect(v.recent.map((i) => i.key)).toEqual(['j3']);
+  });
+});
+
+describe('영상', () => {
+  const episode = (x: Partial<Episode>): Episode =>
+    ({ id: 1, number: 1, title: '큰 그림', goal: '', targetSec: 180, status: 'PLANNED', visual: null, videoSec: null, youtube: null, error: null, createdAt: 1, ...x }) as Episode;
+  const visual = { title: '', scenes: [] } as unknown as Episode['visual'];
+  const lecture = (episodes: readonly Episode[], approve = true): Lecture =>
+    ({ settings: { approveTopics: approve, approveScripts: approve, autoUpload: false }, episodes }) as Lecture;
+  const youtube = (privacy: string) => ({ url: 'https://youtu.be/x', privacy }) as unknown as Episode['youtube'];
+
+  test('편의 단추: 첫째가 다음에 할 일이다', () => {
+    expect(episodeActions(episode({}), true)).toEqual(['write']);
+    expect(episodeActions(episode({ status: 'WRITTEN', visual }), true)).toEqual(['render', 'write']);
+    expect(episodeActions(episode({ status: 'RENDERED', visual, videoSec: 170 }), true)[0]).toBe('upload');
+    expect(episodeActions(episode({ status: 'RENDERED', visual, videoSec: 170 }), false)).toEqual(['rerender', 'write']);
+    expect(episodeActions(episode({ status: 'UPLOADED', visual, videoSec: 170, youtube: youtube('private') }), true)[0]).toBe('publish');
+    expect(episodeActions(episode({ status: 'UPLOADED', visual, videoSec: 170, youtube: youtube('public') }), true)[0]).toBe('unpublish');
+    expect(episodeActions(episode({ status: 'RENDERING', visual }), true)).toEqual([]);
+  });
+
+  test('주제를 나눌 수 없는 이유', () => {
+    expect(splitBlocked(lecture([]), 0, false)).toContain('노트');
+    expect(splitBlocked(lecture([]), 1, true)).toContain('끝난 뒤');
+    expect(splitBlocked(lecture([]), 1, false)).toBeNull();
+    expect(splitBlocked(lecture([episode({ status: 'WRITTEN', visual })]), 1, false)).toContain('대본을 쓴');
+  });
+
+  test('자동으로 넘어가게 둔 것은 확인할 일이 아니다', () => {
+    const p = { id: 2, name: '운영체제' } as never;
+    const eps = [episode({}), episode({ id: 2, status: 'WRITTEN' }), episode({ id: 3, status: 'UPLOADED', youtube: youtube('private') })];
+    expect(lectureTodo(p, lecture(eps)).map((i) => i.label)).toEqual(['주제 승인', '대본 승인', '보고 공개']);
+    expect(lectureTodo(p, lecture(eps, false)).map((i) => i.label)).toEqual(['보고 공개']);
+  });
+
+  test('홈: 판 승인과 질문, 강의 하나를 못 읽어도 나머지는 보인다', async () => {
+    const { get, asked } = table({
+      '/api/projects': [
+        { id: 1, name: '발표', category: 'TALK', reviewPending: true, openQuestions: 0, createdAt: 1 },
+        { id: 2, name: '강의', category: 'LECTURE', reviewPending: false, openQuestions: 0, createdAt: 1 },
+      ],
+      '/api/jobs?limit=30': [{ id: 1, projectId: 1, kind: 'PLAN', title: '기획', status: 'QUEUED', createdAt: 1, finishedAt: null }],
+    });
+    const v = await loadVideoHome(get);
+    expect(v.todo.map((i) => i.label)).toEqual(['판 승인']);
+    expect(v.live).toHaveLength(1);
+    expect(asked).toContain('/api/projects/2/lecture');
+  });
+});
