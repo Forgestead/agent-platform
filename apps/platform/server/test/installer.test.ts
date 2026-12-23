@@ -64,6 +64,13 @@ afterEach(async () => {
   }
 });
 
+/** 알림에 남은 글, 남긴 순서대로 */
+const told = (r: ReturnType<typeof rig>): string[] =>
+  r.notices
+    .of('dev')
+    .map((n) => n.title)
+    .reverse();
+
 function setup() {
   const hub = github();
   const r = rig({ real: true, releases: new GitHubReleases({ api: hub.api, token: 'secret' }) });
@@ -110,6 +117,7 @@ describe.skipIf(isWindows())('설치와 업데이트', () => {
     expect(((await removed.json()) as UpdatesView).platforms[0]).toMatchObject({ installed: null });
     expect(r.supervisor.view('dev').state).toBe('missing');
     expect([existsSync(join(home, 'dev-agent')), existsSync(join(home, 'keep.txt'))]).toEqual([false, true]);
+    expect(told(r)).toEqual(['개발 플랫폼 설치 완료(1.0.0)', '개발 플랫폼 업데이트 완료(1.0.10)', '개발 플랫폼 제거됨']);
   });
 
   test('새 버전이 켜지지 않으면 이전 버전과 DB로 되돌려 다시 켠다', async () => {
@@ -125,6 +133,7 @@ describe.skipIf(isWindows())('설치와 업데이트', () => {
     expect(after).toMatchObject({ installed: '1.0.0', outdated: true });
     expect(after.error).toContain('이전 버전으로 되돌렸습니다');
     expect(after.error).toContain('포트가 잘못되었습니다');
+    expect(told(r).at(-1)).toStartWith('개발 플랫폼 업데이트 실패: 새 버전이 실행되지 않아');
     expect(r.supervisor.view('dev').state).toBe('running');
     expect(readFileSync(join(home, 'dev-agent.db'), 'utf8')).toBe('mine');
     expect(existsSync(join(home, '.previous'))).toBe(false);

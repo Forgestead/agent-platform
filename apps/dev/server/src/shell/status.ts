@@ -6,6 +6,7 @@ import type { ResearchThreadRow, WorkspaceRow, WorkspaceThreadRow } from '../api
 import type { MaintainOverview } from '../api/maintain.ts';
 import type { LimitInfo, PlanUsage } from '../api/usage.ts';
 import type { Notice as InboxNotice } from '../notify/notifications.ts';
+import { STARTED_TITLE } from '../ops/alerts.ts';
 
 /** 상태를 만드는 재료. 화면이 읽는 것과 같은 모양이다. */
 export interface StatusInput {
@@ -76,7 +77,7 @@ export function shellStatus(d: StatusInput, now: Date = new Date()): Status {
     },
     turns,
     jobs,
-    notices: d.inbox.map(notice),
+    notices: d.inbox.filter((n) => n.title !== STARTED_TITLE).map(notice),
     ...(d.plan === null ? {} : { usage: usageOf(d.plan) }),
   });
 }

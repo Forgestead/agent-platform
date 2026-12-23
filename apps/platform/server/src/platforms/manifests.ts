@@ -30,11 +30,6 @@ export class Manifests {
     this.#seen.set(id, { key, manifest });
     return manifest;
   }
-
-  /** 마지막으로 읽은 것(꺼진 뒤에도 남는다) */
-  last(id: PlatformId): Manifest | null {
-    return this.#seen.get(id)?.manifest ?? null;
-  }
 }
 
 export function valid<T>(parsed: Parsed<T>): T {

@@ -10,6 +10,7 @@ import { ENV_SHELL_RUN_MODE } from '@forgestead/agent-core/platform/run-mode.ts'
 import { sleep } from '@forgestead/agent-core/platform/sleep.ts';
 
 import type { PlatformView, RunState } from '../api/platforms.ts';
+import type { Notices } from '../notices.ts';
 import type { SettingsStore } from '../settings.ts';
 import { OutputTail } from './output-tail.ts';
 import type { FindProgram } from './programs.ts';
@@ -42,6 +43,7 @@ export interface SupervisorDeps {
   readonly find: FindProgram;
   readonly peers: PeerOptions;
   readonly settings: SettingsStore;
+  readonly notices: Notices;
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly timing?: Timing;
 }
@@ -145,13 +147,19 @@ export class Supervisor {
   }
 
   /** 활성화하면 지금 켜고 틀을 켤 때도 켠다. 비활성화하면 끄고, 다시 활성화할 때까지 켜지 않는다. */
-  setEnabled(id: PlatformId, on: boolean): Promise<PlatformView> {
+  async setEnabled(id: PlatformId, on: boolean): Promise<PlatformView> {
     const u = this.#unit(id);
     if (u.state === 'missing') {
       throw new NotFoundError(`${u.label} 플랫폼이 설치되어 있지 않습니다.`);
     }
+    const same = on === this.#enabled(id) && on === (u.state === 'running');
     this.#deps.settings.setEnabled(id, on);
-    return on ? this.start(id) : this.stop(id);
+    const view = await (on ? this.start(id) : this.stop(id));
+    // 켜지 못한 까닭은 #fail 이 남긴다
+    if (!same && view.state === (on ? 'running' : 'stopped')) {
+      this.#deps.notices.add(id, on ? 'ok' : 'info', on ? '활성화됨' : '비활성화됨');
+    }
+    return view;
   }
 
   start(id: PlatformId): Promise<PlatformView> {
@@ -343,6 +351,7 @@ export class Supervisor {
     }
     if (code === 0) {
       this.#set(u, 'stopped');
+      this.#note(u, 'info', '종료됨');
       return;
     }
     if (code === EXIT_RESTART) {
@@ -355,6 +364,7 @@ export class Supervisor {
     if (wait === undefined) {
       this.#fail(u, `반복해서 종료되어 중지했습니다(종료 코드 ${code}).`);
     } else {
+      this.#note(u, 'warn', '비정상 종료, 다시 시작하는 중');
       this.#relaunch(u, wait);
     }
   }
@@ -415,6 +425,14 @@ export class Supervisor {
     log.error(`${u.name}: ${message}`);
     this.#set(u, 'failed');
     u.error = message;
+    this.#note(u, 'error', `실행 실패: ${message}`);
+  }
+
+  /** 저절로 일어난 일을 알림에 남긴다. 틀을 끄면서 함께 꺼지는 것은 남기지 않는다. */
+  #note(u: Unit, level: 'info' | 'warn' | 'error', what: string): void {
+    if (!this.#closing.signal.aborted) {
+      this.#deps.notices.add(u.id, level, what);
+    }
   }
 
   #set(u: Unit, state: RunState): void {

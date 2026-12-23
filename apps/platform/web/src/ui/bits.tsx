@@ -13,13 +13,25 @@ export function Icon({ d, size = 18 }: { readonly d: string; readonly size?: num
 }
 
 /** 플랫폼의 포인트 색을 두 테마 모두 넘긴다. 고르는 것은 `shell.css` 의 `.tint` 다. */
-export function PlatformIcon({ p }: { readonly p: PlatformOverview | undefined }) {
+function tint(p: PlatformOverview | undefined): CSSProperties | undefined {
   const accent = p?.accent ?? null;
-  const style = accent === null ? undefined : ({ '--c-dark': accent.dark, '--c-light': accent.light } as CSSProperties);
+  return accent === null ? undefined : ({ '--c-dark': accent.dark, '--c-light': accent.light } as CSSProperties);
+}
+
+export function PlatformIcon({ p }: { readonly p: PlatformOverview | undefined }) {
   return (
-    <span className="tint" style={style}>
+    <span className="tint" style={tint(p)}>
       <Icon d={p?.icon ?? PLAIN_ICON} />
     </span>
+  );
+}
+
+/** 포인트 색으로 적은 플랫폼 이름 */
+export function PlatformName({ p }: { readonly p: PlatformOverview }) {
+  return (
+    <b className="tint" style={tint(p)}>
+      {p.label}
+    </b>
   );
 }
 

@@ -15,6 +15,7 @@ import { loadConfig } from '../src/config/config.ts';
 import { openMemoryDatabase } from '../src/db/open.ts';
 import { createHandler } from '../src/http/app.ts';
 import type { Notice } from '../src/notify/notifications.ts';
+import { STARTED_TITLE } from '../src/ops/alerts.ts';
 import { manifest } from '../src/shell/manifest.ts';
 import { phonePush, shellStatus, type StatusInput } from '../src/shell/status.ts';
 
@@ -142,7 +143,11 @@ describe('상태', () => {
   test('알림: 화면 주소가 아닌 링크는 첫 화면으로, 한도는 쉬는 중으로', () => {
     const got = build({
       limit: { ...EMPTY.limit, active: true, message: '5시간 한도' },
-      inbox: [inbox(1, { link: '#maintain', level: 'err' }), inbox(2, { link: '/agent#ref=a', level: 'wait' })],
+      inbox: [
+        inbox(1, { link: '#maintain', level: 'err' }),
+        inbox(2, { link: '/agent#ref=a', level: 'wait' }),
+        inbox(3, { title: STARTED_TITLE }),
+      ],
     });
     expect(got.health).toEqual({ state: 'limited', message: '5시간 한도' });
     expect(got.notices.map((n) => [n.href, n.level])).toEqual([

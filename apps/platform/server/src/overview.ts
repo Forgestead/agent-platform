@@ -7,17 +7,20 @@ import type { Status } from '@forgestead/contract/status.ts';
 
 import type { OverviewView, PlatformOverview } from './api/overview.ts';
 import type { PlatformView } from './api/platforms.ts';
+import type { Notices } from './notices.ts';
 import { type Manifests, type ReadJson, readJson, valid } from './platforms/manifests.ts';
 
 /** 켜진 플랫폼의 소개서와 상태를 모은다. 하나가 답하지 않아도 나머지는 보인다. */
 export class Overview {
   readonly #list: () => readonly PlatformView[];
   readonly #manifests: Manifests;
+  readonly #notices: Notices;
   readonly #read: ReadJson;
 
-  constructor(list: () => readonly PlatformView[], manifests: Manifests, read: ReadJson = readJson) {
+  constructor(list: () => readonly PlatformView[], manifests: Manifests, notices: Notices, read: ReadJson = readJson) {
     this.#list = list;
     this.#manifests = manifests;
+    this.#notices = notices;
     this.#read = read;
   }
 
@@ -27,8 +30,9 @@ export class Overview {
 
   async #one(p: PlatformView): Promise<PlatformOverview> {
     // 꺼진 뒤에도 켜져 있을 때 받은 아이콘과 색을 보인다
-    const last = this.#manifests.last(p.id);
-    const none = { ...p, icon: last?.icon ?? null, accent: last?.accent ?? null, home: `/${p.id}/`, status: null };
+    const last = this.#notices.seen(p.id);
+    const notices = this.#notices.of(p.id);
+    const none = { ...p, icon: last?.icon ?? null, accent: last?.accent ?? null, home: `/${p.id}/`, status: null, notices };
     if (p.state !== 'running' || p.port === null) {
       return { ...none, problem: null };
     }
@@ -43,7 +47,9 @@ export class Overview {
             fit === 'update-shell' ? 'Forgestead를 새 버전으로 업데이트해야 합니다.' : '이 플랫폼을 새 버전으로 업데이트해야 합니다.',
         };
       }
-      return { ...shown, status: placed(valid(parseStatus(await this.#read(p.port, STATUS_PATH))), p.id), problem: null };
+      const status = placed(valid(parseStatus(await this.#read(p.port, STATUS_PATH))), p.id);
+      this.#notices.remember(p.id, manifest, status);
+      return { ...shown, status, notices: this.#notices.of(p.id), problem: null };
     } catch (e) {
       log.warn(`${p.name}의 상태를 불러오지 못했습니다: ${e instanceof Error ? e.message : String(e)}`);
       return { ...none, problem: '상태를 불러오지 못했습니다. Forgestead보다 오래된 버전일 수 있습니다.' };

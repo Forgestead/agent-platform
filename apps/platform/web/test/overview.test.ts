@@ -21,6 +21,7 @@ const platform = (id: 'dev' | 'research' | 'video', over: Partial<PlatformOvervi
   accent: null,
   home: `/${id}/`,
   problem: null,
+  notices: [],
   status: { contract: 1, health: { state: 'ok', message: null }, turns: [], jobs: [], notices: [] },
   ...over,
 });
@@ -35,8 +36,8 @@ const view: OverviewView = {
           { ...item('q', 1), state: 'queued' },
           { ...item('r2', 9), state: 'running' },
         ],
-        notices: [{ ...item('n1', 1), level: 'ok', push: null }],
       },
+      notices: [{ ...item('n1', 1), level: 'ok', push: null }],
     }),
     platform('research', {
       status: {
@@ -44,10 +45,10 @@ const view: OverviewView = {
         health: { state: 'limited', message: null },
         turns: [{ ...item('r1', 2), ask: '승인' }],
         jobs: [{ ...item('r1', 3), state: 'running' }],
-        notices: [{ ...item('n2', 7), level: 'warn', push: null }],
       },
+      notices: [{ ...item('n2', 7), level: 'warn', push: null }],
     }),
-    platform('video', { state: 'missing', status: null, icon: null }),
+    platform('video', { state: 'missing', status: null, icon: null, notices: [{ ...item('n3', 3), level: 'info', push: null }] }),
   ],
 };
 
@@ -60,11 +61,12 @@ describe('활성화 스위치', () => {
 });
 
 describe('여러 플랫폼을 하나로', () => {
-  test('내 차례는 오래된 것부터, 작업은 도는 것부터, 알림은 새것부터', () => {
+  test('내 차례는 오래된 것부터, 작업은 도는 것부터, 알림은 꺼진 플랫폼의 것까지 새것부터', () => {
     expect(turnsOf(view).map((t) => t.id)).toEqual(['r1', 'd1']);
     expect(jobsOf(view).map((j) => j.id)).toEqual(['r1', 'r2', 'q']);
     expect(noticesOf(view).map((n) => [n.id, n.platform.id])).toEqual([
       ['n2', 'research'],
+      ['n3', 'video'],
       ['n1', 'dev'],
     ]);
   });
