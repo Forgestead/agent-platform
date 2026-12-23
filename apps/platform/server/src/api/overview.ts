@@ -1,5 +1,5 @@
 import type { Accent } from '@forgestead/contract/manifest.ts';
-import type { Status } from '@forgestead/contract/status.ts';
+import type { Notice, Status } from '@forgestead/contract/status.ts';
 
 import type { PlatformView } from './platforms.ts';
 
@@ -11,6 +11,8 @@ export interface PlatformOverview extends PlatformView {
   readonly accent: Accent | null;
   readonly home: string;
   readonly status: Status | null;
+  /** 플랫폼의 알림과 틀이 남긴 알림(활성화, 설치, 비정상 종료). 새것부터. 꺼져 있으면 마지막으로 받은 것까지 */
+  readonly notices: readonly Notice[];
   /** 켜져 있는데 상태를 보일 수 없는 까닭 */
   readonly problem: string | null;
 }

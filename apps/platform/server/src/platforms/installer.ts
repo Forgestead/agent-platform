@@ -13,6 +13,7 @@ import { sleep } from '@forgestead/agent-core/platform/sleep.ts';
 
 import type { InstallJob, UpdatesView } from '../api/updates.ts';
 import { ENV_KEYS } from '../config.ts';
+import type { Notices } from '../notices.ts';
 import { InstallFiles } from './install-files.ts';
 import { LIST_LIMIT_MS, newer, type ProductId, type Release, type Releases, REPO } from './releases.ts';
 import type { Supervisor } from './supervisor.ts';
@@ -26,6 +27,7 @@ export interface InstallerDeps {
   /** 플랫폼을 설치하는 폴더 */
   readonly dir: string;
   readonly supervisor: Supervisor;
+  readonly notices: Notices;
   /** 틀의 판 */
   readonly version: string;
   /** null 이면 소스에서 띄운 틀이다. 설치하지 않는다 */
@@ -121,13 +123,18 @@ export class Installer {
     if (this.#deps.supervisor.view(id).external) {
       throw new ConflictError('외부에서 실행한 플랫폼이 있습니다. 먼저 종료하세요.');
     }
+    const what = slot.installed === null ? '설치' : '업데이트';
     slot.error = null;
     slot.job = { phase: 'downloading', percent: 0 };
     this.#track(
       this.#install(id, slot, releases, release)
+        .then(() => this.#deps.notices.add(id, 'ok', `${what} 완료(${release.version})`))
         .catch((e: unknown) => {
           slot.error = messageOf(e);
           log.error(`${id} ${release.version} 설치 실패: ${slot.error}`);
+          if (!this.#closing.signal.aborted) {
+            this.#deps.notices.add(id, 'error', `${what} 실패: ${slot.error}`);
+          }
         })
         .finally(async () => {
           await slot.files.discard();
@@ -146,6 +153,7 @@ export class Installer {
     slot.error = null;
     await this.#deps.supervisor.replace(id, { apply: () => slot.files.remove(), undo: null, start: false });
     slot.installed = null;
+    this.#deps.notices.add(id, 'info', '제거됨');
   }
 
   async close(): Promise<void> {

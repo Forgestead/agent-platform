@@ -37,8 +37,10 @@ a.r:hover { text-decoration: none; background: color-mix(in srgb, var(--text) 4%
 .badge { flex: none; }
 .badge.warn { border-color: transparent; color: color-mix(in srgb, var(--warn) 85%, var(--text)); background: var(--warnbg); }
 .badge.err { color: color-mix(in srgb, var(--err) 75%, var(--text)); }
-.pt { flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--muted); }
-.pt.ok { background: var(--ok); } .pt.info { background: var(--info); } .pt.warn { background: var(--warn); } .pt.error { background: var(--err); }
+/* 알림의 아이콘: 바탕과 선은 플랫폼의 색, 모서리의 점은 주의와 오류에만 */
+.nic { position: relative; flex: none; } .nic .tint { width: 32px; height: 32px; place-items: center; border-radius: 10px; background: color-mix(in srgb, currentColor 13%, transparent); }
+.nic svg { width: 17px; height: 17px; } .nic.warn::after, .nic.error::after { content: ""; position: absolute; top: -2px; right: -2px; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--surface); box-sizing: content-box; background: var(--warn); } .nic.error::after { background: var(--err); }
+.m .tint { font-weight: 600; }
 
 .btn:disabled { opacity: .45; cursor: not-allowed; filter: none; transform: none; }
 

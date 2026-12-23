@@ -15,6 +15,7 @@ import { Claude, claudeDeps } from './claude.ts';
 import { ConfigError, ENV_KEYS, loadConfig } from './config.ts';
 import { createHandler } from './http/app.ts';
 import { startMobile } from './mobile/start.ts';
+import { Notices } from './notices.ts';
 import { Overview } from './overview.ts';
 import { Installer } from './platforms/installer.ts';
 import { Manifests } from './platforms/manifests.ts';
@@ -37,6 +38,7 @@ async function main(): Promise<void> {
   const loaded = loadConfig(process.env, peers.runDir);
   const config = checkOnly ? { ...loaded, home: checkHome('agent-platform'), port: 0, phonePort: 0 } : loaded;
   const settings = new SettingsStore(config.home);
+  const notices = new Notices(config.home);
   startFileLog(config.home, { file: 'agent-platform.log' });
   const listener = listenOrExit(config.port, {
     inUseHint: `이미 켜져 있으면 http://127.0.0.1:${config.port}/을 여세요. 다른 프로그램이 쓰는 포트면 환경변수 ${ENV_KEYS.port}로 바꾸세요.`,
@@ -48,12 +50,14 @@ async function main(): Promise<void> {
     find: findPrograms(config.platformsDir, sourceRoot),
     peers,
     settings,
+    notices,
     // 토큰은 플랫폼에 넘기지 않는다
     env: { ...process.env, [ENV_KEYS.token]: undefined },
   });
   const installer = new Installer({
     dir: config.platformsDir,
     supervisor,
+    notices,
     version: pkg.version,
     releases: sourceRoot === null ? new GitHubReleases({ token: config.token }) : null,
   });
@@ -72,7 +76,7 @@ async function main(): Promise<void> {
   listener.serve(
     createHandler({
       supervisor,
-      overview: new Overview(() => supervisor.list(), manifests),
+      overview: new Overview(() => supervisor.list(), manifests, notices),
       claude: new Claude(claudeDeps(config.claudeExecutable)),
       mobile: mobile.manage,
       installer,
@@ -85,6 +89,7 @@ async function main(): Promise<void> {
       { name: '설치', run: () => installer.close() },
       { name: '플랫폼', run: () => supervisor.close() },
       { name: '설정', run: () => settings.flush() },
+      { name: '알림', run: () => notices.flush() },
       { name: '서버', run: () => listener.server.stop(true) },
     ],
     (code) => process.exit(code),

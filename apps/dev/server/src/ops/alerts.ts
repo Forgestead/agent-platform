@@ -1,5 +1,8 @@
 import type { Notifications } from '../notify/notifications.ts';
 
+/** 기동할 때마다 남는 알림의 제목. 틀은 활성화를 스스로 남기므로 틀에 알리는 상태에서는 뺀다(`shell/status.ts`). */
+export const STARTED_TITLE = 'Dev Agent 시작됨';
+
 /**
  * 오류 알림. 기능 코드는 이 모양만 안다.
  * 전달에 실패해도 예외를 던지지 않는다.
@@ -31,7 +34,7 @@ export class AlertService implements Alerts {
 
   /** 기동이 끝났다: 알림함에 「Dev Agent 시작됨」. */
   ready(): void {
-    this.#notifications.add('system', 'info', 'Dev Agent 시작됨', null, '/settings#s=system');
+    this.#notifications.add('system', 'info', STARTED_TITLE, null, '/settings#s=system');
   }
 
   alert(context: string, error: unknown): void {

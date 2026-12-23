@@ -4,7 +4,7 @@ import type { Usage } from '@forgestead/contract/status.ts';
 import { api } from '../lib/api.ts';
 import { ago, claudeBadge, jobsOf, levelOf, noticesOf, troublesOf, turnsOf, until, usageOf, WINDOW_LABEL } from '../lib/overview.ts';
 import { usePolled } from '../lib/use-polled.ts';
-import { Empty, Head, Icon, Who } from '../ui/bits.tsx';
+import { Empty, Head, Icon, PlatformIcon, PlatformName, Who } from '../ui/bits.tsx';
 
 const RECENT = 5;
 
@@ -154,11 +154,13 @@ export function NoticeRows({ notices, now }: { readonly notices: ReturnType<type
       {notices.map((n) => (
         <li key={`${n.platform.id} ${n.id}`}>
           <a className="r" href={n.href}>
-            <span className={`pt ${n.level}`} />
+            <span className={`nic ${n.level}`}>
+              <PlatformIcon p={n.platform} />
+            </span>
             <span className="b">
               <span className="t">{n.title}</span>
               <span className="m">
-                {n.platform.label}, {ago(n.at, now)}
+                <PlatformName p={n.platform} />, {ago(n.at, now)}
               </span>
             </span>
           </a>

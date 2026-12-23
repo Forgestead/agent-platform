@@ -8,6 +8,7 @@ import { cleanEnv } from '@forgestead/agent-core/platform/child-env.ts';
 import type { RunState } from '../../src/api/platforms.ts';
 import { Claude } from '../../src/claude.ts';
 import { createHandler } from '../../src/http/app.ts';
+import { Notices } from '../../src/notices.ts';
 import { Overview } from '../../src/overview.ts';
 import { Installer } from '../../src/platforms/installer.ts';
 import { Manifests, type ReadJson } from '../../src/platforms/manifests.ts';
@@ -35,13 +36,14 @@ export function rig({ installed = ['dev'], env = {}, read, releases = null, real
   const home = mkdtempSync(join(tmpdir(), 'platform-'));
   const runDir = join(home, 'run');
   const settings = new SettingsStore(home);
+  const notices = new Notices(home);
   const childEnv = { ...cleanEnv(), FORGESTEAD_RUN_DIR: runDir, ...env };
   const command = (id: PlatformId): string[] => [process.execPath, '--no-env-file', SCRIPT, id];
   const find: FindProgram = real ? findPrograms(home, null) : (id) => (installed.includes(id) ? { command: command(id), cwd: home } : null);
   const timing = { ...TIMING, watchMs: 50, pollMs: 20, startLimitMs: 10_000, stopLimitMs: 5_000, backoffMs: [10, 10] };
-  const supervisor = new Supervisor({ find, peers: { runDir, enabled: true }, settings, env: childEnv, timing });
-  const overview = new Overview(() => supervisor.list(), new Manifests(read), read);
-  const installer = new Installer({ dir: home, supervisor, releases, version: '1.0.0' });
+  const supervisor = new Supervisor({ find, peers: { runDir, enabled: true }, settings, notices, env: childEnv, timing });
+  const overview = new Overview(() => supervisor.list(), new Manifests(read), notices, read);
+  const installer = new Installer({ dir: home, supervisor, notices, releases, version: '1.0.0' });
   const handler = createHandler({
     supervisor,
     overview,
@@ -60,6 +62,7 @@ export function rig({ installed = ['dev'], env = {}, read, releases = null, real
     home,
     handler,
     settings,
+    notices,
     supervisor,
     installer,
     call: (path: string, init: RequestInit = {}) => handler(new Request(`${ORIGIN}${path}`, init)),
@@ -85,6 +88,7 @@ export function rig({ installed = ['dev'], env = {}, read, releases = null, real
       outside.forEach((p) => p.kill());
       await Promise.all(outside.map((p) => p.exited));
       await settings.flush();
+      await notices.flush();
       rmSync(home, { recursive: true, force: true });
     },
   };

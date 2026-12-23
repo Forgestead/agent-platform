@@ -1,55 +1,34 @@
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { type PlatformId, PLATFORMS } from '@forgestead/agent-core/api/peers.ts';
-import { log } from '@forgestead/agent-core/log.ts';
-import { writeFileAtomic } from '@forgestead/agent-core/platform/peer-file.ts';
+
+import { JsonFile } from './json-file.ts';
 
 export interface Settings {
   /** 비활성화한 플랫폼. 틀을 켤 때 켜지 않는다. 설치하면 쓰는 것이 기본이라 끈 것만 적는다. */
   readonly manual: readonly PlatformId[];
 }
 
+const isSettings = (raw: unknown): raw is Settings => Array.isArray((raw as { manual?: unknown } | null)?.manual);
+
 /** 틀의 설정(`<home>/settings.json`). 바꾸면 바로 적용하고 차례로 쓴다. */
 export class SettingsStore {
-  readonly #file: string;
-  #value: Settings;
-  #writing: Promise<void> = Promise.resolve();
+  readonly #file: JsonFile<Settings>;
 
   constructor(home: string) {
-    mkdirSync(home, { recursive: true, mode: 0o700 });
-    this.#file = join(home, 'settings.json');
-    this.#value = read(this.#file);
+    this.#file = new JsonFile(home, 'settings.json', isSettings);
   }
 
   get(): Settings {
-    return this.#value;
+    const manual = this.#file.get()?.manual ?? [];
+    return { manual: PLATFORMS.map((p) => p.id).filter((id) => manual.includes(id)) };
   }
 
   setEnabled(id: PlatformId, on: boolean): void {
-    const others = this.#value.manual.filter((p) => p !== id);
-    this.#value = { ...this.#value, manual: on ? others : [...others, id] };
-    const text = `${JSON.stringify(this.#value, null, 2)}\n`;
-    this.#writing = this.#writing
-      .then(() => writeFileAtomic(this.#file, text))
-      .catch((e: unknown) => log.error(`설정을 쓰지 못했습니다(${this.#file}): ${String(e)}`));
+    const others = this.get().manual.filter((p) => p !== id);
+    this.#file.set({ manual: on ? others : [...others, id] });
   }
 
   /** 밀린 쓰기가 끝날 때까지 기다린다. */
   flush(): Promise<void> {
-    return this.#writing;
+    return this.#file.flush();
   }
-}
-
-function read(file: string): Settings {
-  let raw: unknown = null;
-  if (existsSync(file)) {
-    try {
-      raw = JSON.parse(readFileSync(file, 'utf8'));
-    } catch (e) {
-      log.warn(`설정 파일을 읽지 못해 기본값으로 시작합니다(${file}): ${String(e)}`);
-    }
-  }
-  const manual = (raw as { manual?: unknown } | null)?.manual;
-  return { manual: PLATFORMS.map((p) => p.id).filter((id) => Array.isArray(manual) && manual.includes(id)) };
 }
