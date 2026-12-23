@@ -1,0 +1,56 @@
+# secrets / local
+.env
+.env.local
+.env.*.local
+*.env
+
+# build / dependencies
+build/
+out/
+dist/
+target/
+.gradle/
+node_modules/
+venv/
+__pycache__/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# logs / scratch
+*.log
+logs/
+scratch/
+.cache/
+
+# issue agent work directory (cloned repositories, worktrees, attachments)
+work/
+
+# local tools directory (not tracked)
+tools/
+
+# old Java (2.x) install left in a home folder: embedded PostgreSQL data + extracted binaries
+# (kept ignored so `dev-agent --import .` can run from that folder without them showing up as changes)
+pgdata/
+pgdata-embedded/
+pg-bin/
+
+.taste-skill/
+
+# SQLite DB of the app (home folder = where it was started) and its upgrade/import copies
+dev-agent.db*
+
+# 화면 앱(web/) 빌드 결과 — 서버의 정적 파일 폴더 아래에 놓인다(web 에서 bun run build)
+server/static/app/
+
+# Claude Code 서브 에이전트의 임시 작업트리(`git add -A` 에 딸려 들어가지 않게)
+.claude/worktrees/
+
+# Claude Code 의 개인 설정·메모(사람마다 다르다)
+CLAUDE.local.md
+.claude/settings.local.json
+
+# Playwright MCP(브라우저 도구)가 화면을 확인할 때 남기는 스크린샷·콘솔 기록
+.playwright-mcp/

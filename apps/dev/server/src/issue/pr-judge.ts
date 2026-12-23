@@ -1,0 +1,330 @@
+import { log } from '@forgestead/agent-core/log.ts';
+
+import type { CiDetail, CiPresence } from '../api/agent.ts';
+import { errorText } from '../ops/alerts.ts';
+import {
+  cancelledOnly,
+  LOG_TAIL_LINES,
+  NO_CI_GRACE_MS,
+  NO_RUN_MS,
+  parseCiDetail,
+  type PullStatus,
+  rollupVerdict,
+  tailLines,
+  toCheckViews,
+} from './ci.ts';
+import { ERROR, INFO } from './event-bus.ts';
+import type { PrContext } from './pr-context.ts';
+import { mergeWaitCi } from './pr-judge-merge-wait.ts';
+import { BaseFetchFailed, messageOf, prBaseOf, type PrOutcome, pushedOf, SessionLeftPrStage } from './pr-shared.ts';
+import { CI_WAIT, type IssueSession, MERGE_WAIT, PR_FIXING, PR_REVIEWING, sessionRef } from './session.ts';
+import {
+  abbreviate,
+  REASON_AUTOMATION_OFF,
+  REASON_NO_CHECKS,
+  REASON_NO_RUN,
+  reasonCancelled,
+  reasonCheckError,
+  reasonChecksUnreadable,
+  reasonFixMax,
+  reasonHeadBehind,
+  reasonLocalNotRun,
+  reasonTimeout,
+  reasonTriedFailed,
+} from './texts.ts';
+
+/** CI 가 없을 때의 검사 명령 줄 — 한 번에 하나(N7: 빌드·시험이 Claude 세션들과 함께 여럿 돌지 않게). */
+const LOCAL_CHECK_LINE = 'pr-local-check';
+/** CI 통과 뒤 병합 가능 상태가 UNKNOWN 이면 기다리는 최대 시간(3.9.2, 1분 확인으로 두세 번). */
+const MERGE_STATE_WAIT_MS = 3 * 60_000;
+
+/** CI 유무를 확인하지 못한 판정에 쓰는 값 — 「있음」으로 본다. 기록(`ci_detail.presence`)에는 넣지 않는다. */
+const PRESENCE_UNKNOWN: CiPresence = { kind: 'other', names: ['(확인 실패)'] };
+
+/** PR 확인의 판정: 병합·닫힘·head 비교·CI(rollup)·검사 명령. 쓰지 않고 결과(`PrOutcome`)만 돌려준다. */
+export class PrJudge {
+  readonly #c: PrContext;
+
+  constructor(c: PrContext) {
+    this.#c = c;
+  }
+
+  /**
+   * 한 번의 판정: 병합 → 닫힘 → (PR_FIXING 은 여기까지) → head 비교 → (PR_REVIEWING 은 여기까지) → 체크를 읽지 못한 응답 → 병합 대기 → 충돌 → CI.
+   * `s` 는 확인을 시작할 때 읽은 것이다 — 결과는 `#apply` 가 다시 읽어 상태·head 가 그대로일 때만 쓴다.
+   */
+  async evaluate(s: IssueSession, st: PullStatus): Promise<PrOutcome> {
+    if (st.merged) {
+      return { kind: 'ended', merged: true, mergeSha: st.mergeCommitSha, head: st.headRefOid, mergedAt: st.mergedAt ?? null };
+    }
+    if (st.state === 'CLOSED') {
+      return { kind: 'ended', merged: false, mergeSha: null, head: st.headRefOid };
+    }
+    if (s.state === PR_FIXING) {
+      return { kind: 'stay', ciState: s.ciState, detail: null }; // 수정 중에는 병합·닫힘만 본다
+    }
+    const prev = parseCiDetail(s.ciDetail);
+    if (st.headRefOid !== s.headSha) {
+      if (st.headRefOid !== '' && !pushedOf(s).includes(st.headRefOid)) {
+        // 봇이 올리지 않은 커밋 — 기록은 새 head 의 체크로(I2)
+        return { kind: 'foreign', head: st.headRefOid, detail: this.#baseDetail(st, prev) };
+      }
+      const pushed = pushedOf(s);
+      const at = s.headSha === null ? -1 : pushed.indexOf(s.headSha);
+      if ((s.state === CI_WAIT || s.state === MERGE_WAIT) && at >= 0 && pushed.indexOf(st.headRefOid) > at) {
+        // 봇이 푸시 전에 적은 뒤따르는 커밋(C7): 푸시한 뒤 `head_sha` 를 옮기기 전에 끊겼다(재기동·응답만 잃은 푸시) — 그 head 를 이어 간다
+        return { kind: 'botHead', head: st.headRefOid, detail: this.#baseDetail(st, prev) };
+      }
+      // 빈 값이거나 봇이 앞에 올린 head: GitHub 이 새 푸시를 아직 반영하지 않았다(또는 누가 되돌렸다) — 판정하지 않는다(I1).
+      // 그 응답의 체크는 앞 커밋의 것이라 새 head 에 붙이지 않는다. 10분 넘게 이어지면 사람에게
+      const behind = s.state === CI_WAIT && this.#c.now() - (s.ciSince?.getTime() ?? this.#c.now()) > NO_RUN_MS;
+      return behind
+        ? { kind: 'wait', reason: reasonHeadBehind(st.headRefOid), ciState: s.ciState ?? 'pending', detail: null }
+        : { kind: 'stay', ciState: s.ciState, detail: null };
+    }
+    if (s.state === PR_REVIEWING) {
+      // 리뷰 중에는 병합·닫힘·남의 커밋만 본다(CI 는 통과한 뒤다 — 다시 판정하지 않는다). 남의 커밋은 위에서 `foreign` 으로 나갔다
+      return { kind: 'stay', ciState: s.ciState, detail: null };
+    }
+    // 여기부터는 GitHub 의 head 가 세션의 head 와 같다 — `#baseDetail`·`#judgeCi` 는 이때만 부른다(I1)
+    const unreadable = st.checksError ?? null;
+    if (unreadable !== null) {
+      return this.#checksUnreadable(s, st, unreadable);
+    }
+    this.#c.checksUnreadableSince.delete(s.id);
+    const detail = this.#baseDetail(st, prev);
+    if (s.state === MERGE_WAIT) {
+      return mergeWaitCi(this.#c, s, st, detail); // 사람을 기다린다 — 체크·mergeState 와 CI 표시만 새로 쓴다(I2)
+    }
+    if (st.mergeStateStatus === 'DIRTY') {
+      return this.#dirty(s, s.ciState ?? 'pending', detail);
+    }
+    return this.#judgeCi(s, st, detail);
+  }
+
+  /** 충돌(DIRTY): 봇이 기준 브랜치를 합칠 수 있으면 합치기(3.9.0), 아니면(자동화 꺼짐·상한·병합을 시도한 head) 사람에게. */
+  #dirty(s: IssueSession, ciState: string, detail: CiDetail | null): PrOutcome {
+    const refusal = this.#c.sync.refusal(s, 'dirty');
+    return refusal === null ? { kind: 'sync', ciState, detail } : { kind: 'wait', reason: refusal, ciState, detail };
+  }
+
+  /**
+   * PR 은 읽혔는데 체크만 읽지 못한 응답(`checksError` — GraphQL 의 부분 오류: 토큰이 체크를 못 읽는 경우 등). 병합·닫힘·head 는 앞에서
+   * 이미 봤다. 이 응답의 체크(비어 있다)로는 통과·실패·「체크 없음」을 판정하지 않고 CI 기록도 건드리지 않는다. CI 확인 중이면 기다리다가
+   * 10분(`NO_RUN_MS`) 넘게 이어지면 사람에게, 병합 대기면 그대로 둔다. 충돌(DIRTY)은 체크와 무관하게 읽히니 그대로 넘긴다.
+   */
+  #checksUnreadable(s: IssueSession, st: PullStatus, message: string): PrOutcome {
+    const msg = abbreviate(message, 200);
+    const now = this.#c.now();
+    const seen = this.#c.checksUnreadableSince.get(s.id);
+    const first = seen === undefined || seen.head !== s.headSha;
+    const since = first ? now : seen.since;
+    if (first) {
+      this.#c.checksUnreadableSince.set(s.id, { head: s.headSha, since });
+      this.#c.d.events.emit(s.id, ERROR, `CI 결과(체크)를 읽지 못함 — 이 응답으로는 판정하지 않습니다(다음 확인에서 다시): ${msg}`);
+    }
+    if (s.state !== CI_WAIT) {
+      return { kind: 'stay', ciState: s.ciState, detail: null };
+    }
+    if (st.mergeStateStatus === 'DIRTY') {
+      return this.#dirty(s, s.ciState ?? 'pending', null);
+    }
+    return now - since > NO_RUN_MS
+      ? { kind: 'wait', reason: reasonChecksUnreadable(msg), ciState: s.ciState ?? 'pending', detail: null }
+      : { kind: 'stay', ciState: s.ciState ?? 'pending', detail: null };
+  }
+
+  /**
+   * 이 응답의 체크로 만든 CI 기록. 같은 head 의 앞 기록에서 CI 유무·로컬 검사·실패 로그를 물려받는다(다른 head 면 비운다).
+   * GitHub 이 mergeState 를 잠깐 UNKNOWN 으로 주면(기준 브랜치에 푸시가 있은 직후) 같은 head 의 앞 값을 둔다 — 그것만으로 다시 쓰지 않게(N9).
+   */
+  #baseDetail(st: PullStatus, prev: CiDetail | null): CiDetail {
+    const same = prev !== null && prev.headSha === st.headRefOid ? prev : null;
+    return {
+      headSha: st.headRefOid,
+      mergeState: same !== null && st.mergeStateStatus === 'UNKNOWN' ? same.mergeState : st.mergeStateStatus,
+      presence: same?.presence ?? null,
+      checks: toCheckViews(st.checks),
+      local: same?.local ?? null,
+      failure: same?.failure ?? null,
+    };
+  }
+
+  /** rollup 판정(§2-2). `base` 는 이 head 의 기록(`#baseDetail`) — head 가 세션의 head 와 같을 때만 불린다. */
+  async #judgeCi(s: IssueSession, st: PullStatus, base: CiDetail): Promise<PrOutcome> {
+    // 확인이 실패했으면(null) 이번 판정만 「CI 있음」으로 보고 기록하지 않는다 — 다음 확인이 다시 묻는다(한 번의 502 가 그 head 내내 굳지 않게)
+    const known = base.presence ?? (await this.#c.policy.ciPresence(s));
+    const presence = known ?? PRESENCE_UNKNOWN;
+    const detail: CiDetail = { ...base, presence: known, failure: null };
+    const verdict = rollupVerdict(st.checks, presence.kind === 'required' ? presence.names : [], st.truncated);
+    const elapsed = this.#c.now() - (s.ciSince?.getTime() ?? this.#c.now());
+    switch (verdict.kind) {
+      case 'failure': {
+        const names = verdict.failed.map((c) => c.name);
+        if (cancelledOnly(verdict.failed)) {
+          // 취소·낡음뿐이면 고칠 코드가 없다(동시 실행 취소·사람이 멈춤) — 수정 회차를 쓰지 않고 사람에게
+          return { kind: 'wait', reason: reasonCancelled(names), ciState: 'failure', detail };
+        }
+        // 칸을 기다리는 동안(1분마다) 같은 head·같은 실패 체크면 앞에서 받은 로그를 그대로 쓴다 — 로그를 다시 받지 않는다
+        const kept = base.failure !== null && base.failure.names.join('\n') === names.join('\n') ? base.failure : null;
+        return this.#onFailure(s, { ...detail, failure: kept ?? (await this.#c.policy.failureInfo(s, verdict.failed)) }, 'failure');
+      }
+      case 'success':
+        return this.#holdForMergeState(s, detail) ?? this.#onPass(s, detail, 'success');
+      case 'pending': {
+        const min = this.#c.d.automation.ciTimeoutMin();
+        return elapsed > min * 60_000
+          ? { kind: 'wait', reason: reasonTimeout(min), ciState: 'timeout', detail }
+          : { kind: 'stay', ciState: 'pending', detail };
+      }
+      case 'none':
+        if (presence.kind !== 'none') {
+          // CI 가 있는데 체크가 아직 없다 — 10분 기다린다
+          return elapsed > NO_RUN_MS
+            ? { kind: 'wait', reason: REASON_NO_RUN, ciState: 'no_run', detail }
+            : { kind: 'stay', ciState: 'pending', detail };
+        }
+        if (detail.local !== null) {
+          // 이 head 로 이미 돌렸다(`#baseDetail` 은 같은 head 의 결과만 물려준다) — 다시 돌리지 않는다(실패한 채 칸을 기다리는 세션)
+          return detail.local.ok ? this.#onPass(s, detail, 'local_success') : this.#onFailure(s, detail, 'local_failure');
+        }
+        return elapsed < NO_CI_GRACE_MS ? { kind: 'stay', ciState: 'pending', detail } : this.#noChecks(s, detail);
+    }
+  }
+
+  /**
+   * CI 도 다른 CI 설정 파일도 없을 때(2분 유예 뒤, §2-3): 명시한 검사 명령 하나를 PR head 에 기준 브랜치를 합친 임시 작업트리에서 돌린다.
+   * 명령이 없으면 사람에게. 명령은 한 번에 하나(N7) — 줄을 기다리는 동안 이 세션의 확인 표시(`#checking`)는 그대로라 같은 세션의 확인이 겹치지 않는다.
+   */
+  async #noChecks(s: IssueSession, detail: CiDetail): Promise<PrOutcome> {
+    const command = this.#c.d.verifier.configuredCommand(s.projectPath);
+    if (command === null) {
+      return { kind: 'wait', reason: REASON_NO_CHECKS, ciState: 'none', detail };
+    }
+    return new Promise<PrOutcome>((resolve, reject) => {
+      this.#c.queue.submitSerial(LOCAL_CHECK_LINE, async () => {
+        try {
+          resolve(await this.#localCheck(s, detail, command));
+        } catch (e) {
+          reject(e);
+        }
+      });
+    });
+  }
+
+  /**
+   * 로컬 검사 한 번: 작업트리 → 기준 브랜치 받기(N6) → 충돌 확인 → 임시 작업트리 → 명령 → 지우기.
+   * 작업트리·임시 작업트리를 만들지 못하면 예외 — `judgeFailed` 가 한 번 남기고 사람에게 넘긴다(I4). 줄을 기다리거나 명령이 도는 사이
+   * 중단·새 푸시가 들어오면(DB 의 상태·head) 명령을 죽이고 결과 없이 물러난다.
+   */
+  async #localCheck(s: IssueSession, detail: CiDetail, command: string): Promise<PrOutcome> {
+    const { git, verifier, events, sessions } = this.#c.d;
+    const head = s.headSha;
+    // #abort 는 중단 표시를 일찍 지우므로 표시가 아니라 DB 의 상태를 본다
+    const stale = (): boolean => {
+      const cur = sessions.find(s.id);
+      return cur === null || cur.state !== CI_WAIT || cur.headSha !== head;
+    };
+    if (stale()) {
+      throw new SessionLeftPrStage();
+    }
+    const base = prBaseOf(s);
+    const dir = await this.#c.policy.prWorktree(s);
+    await this.#c.policy.fetchBase(dir, base);
+    if ((await git.mergeTreeConflicts(dir, base)) === true) {
+      return this.#dirty(s, 'none', detail); // 명령을 돌리지 않는다. null(옛 git)이면 임시 작업트리로 본다
+    }
+    const tree = await git.checkTree(dir, base);
+    try {
+      if (tree.conflicted) {
+        return this.#dirty(s, 'none', detail);
+      }
+      events.emit(s.id, INFO, `CI 없음 — 검사 명령으로 확인합니다: ${command}`);
+      const c = await verifier.runCommand(tree.dir, s.projectPath, stale);
+      if (stale()) {
+        throw new SessionLeftPrStage(); // 죽인 명령의 결과는 남기지 않는다
+      }
+      if (c === null) {
+        return { kind: 'wait', reason: REASON_NO_CHECKS, ciState: 'none', detail };
+      }
+      if (c.skipped) {
+        // 셸을 띄우지 못해 명령이 시작조차 못 했다 — 실패로 읽으면 돌지도 않은 명령을 고치라며 수정 회차를 쓴다
+        events.emit(s.id, ERROR, `검사 명령을 실행하지 못함 — 병합 대기로: ${abbreviate(c.output, 200)}`, c.output);
+        return { kind: 'wait', reason: reasonLocalNotRun(c.output), ciState: 'none', detail };
+      }
+      const local = { command, ok: c.ok, output: tailLines(c.output, LOG_TAIL_LINES), elapsedMs: c.elapsedMs };
+      const withLocal: CiDetail = { ...detail, local };
+      events.emit(s.id, INFO, `검사 명령 ${local.ok ? '통과' : '실패'} (${Math.round(c.elapsedMs / 1000)}s)`, local.output);
+      return local.ok ? this.#onPass(s, withLocal, 'local_success') : this.#onFailure(s, withLocal, 'local_failure');
+    } finally {
+      await tree.dispose().catch((e: unknown) => log.warn(`임시 검사 작업트리 지우기 실패 ${sessionRef(s)}: ${errorText(e)}`));
+    }
+  }
+
+  /**
+   * CI 통과인데 GitHub 이 병합 가능 상태를 아직 계산 중(UNKNOWN, 같은 head 의 앞 값도 없음)이면 최대 `MERGE_STATE_WAIT_MS` 동안 리뷰·병합 대기로
+   * 넘기지 않고 기다린다(3.9.2). 푸시 직후에는 46초 넘게 UNKNOWN 이었고(2026-12-20 실측), 그 사이 리뷰가 돈 뒤에야 관문이 충돌(DIRTY)을 잡아
+   * 리뷰 한 번이 버려졌다. 기다리는 동안 CI 표시는 pending(통과 표시면 빈 칸이 리뷰로 집는다). 넘기면 그대로 간다 — 관문이 다시 읽는다.
+   */
+  #holdForMergeState(s: IssueSession, detail: CiDetail): PrOutcome | null {
+    if (detail.mergeState !== 'UNKNOWN') {
+      this.#c.mergeStateUnknownSince.delete(s.id);
+      return null;
+    }
+    const now = this.#c.now();
+    const seen = this.#c.mergeStateUnknownSince.get(s.id);
+    if (seen === undefined || seen.head !== s.headSha) {
+      this.#c.mergeStateUnknownSince.set(s.id, { head: s.headSha, since: now });
+      this.#c.d.events.emit(s.id, INFO, 'CI 통과 — GitHub 이 병합 가능 상태를 아직 계산 중(UNKNOWN)이라 충돌 여부를 본 뒤 넘깁니다');
+      return { kind: 'stay', ciState: 'pending', detail };
+    }
+    return now - seen.since <= MERGE_STATE_WAIT_MS ? { kind: 'stay', ciState: 'pending', detail } : null;
+  }
+
+  /** CI(또는 로컬 검사) 실패의 행선지: 자동화 꺼짐·병합을 시도한 커밋·상한이면 사람에게, 아니면 수정 차례. */
+  #onFailure(s: IssueSession, detail: CiDetail, ciState: 'failure' | 'local_failure'): PrOutcome {
+    if (!this.#c.host.prAutomationOn()) {
+      return { kind: 'wait', reason: REASON_AUTOMATION_OFF, ciState, detail };
+    }
+    if (this.#c.policy.mergeTried(s)) {
+      return { kind: 'wait', reason: reasonTriedFailed(detail.failure?.names ?? [], ciState === 'local_failure'), ciState, detail };
+    }
+    const max = this.#c.d.automation.ciFixMax();
+    if (s.ciFixRounds >= max) {
+      return { kind: 'wait', reason: reasonFixMax(max), ciState, detail };
+    }
+    return { kind: 'fix', ciState, detail };
+  }
+
+  /** CI(또는 검사 명령) 통과의 행선지: 리뷰하지 않을 까닭이 있으면 사람에게, 아니면 리뷰 차례(통과 상태로 CI_WAIT 에 머문다). */
+  #onPass(s: IssueSession, detail: CiDetail, ciState: 'success' | 'local_success'): PrOutcome {
+    const settled = this.#c.policy.passWithoutReview(s, ciState);
+    return settled !== null ? { kind: 'wait', reason: settled, ciState, detail } : { kind: 'review', ciState, detail };
+  }
+
+  /**
+   * 판정이 예외로 끝났다(I4): 활동 로그에 한 번 남기고, CI_WAIT 면 사람에게 넘긴다 — 같은 오류로 1분마다 CI_WAIT 에 머물지 않게.
+   * 기준 브랜치 받기 실패(N6)만은 이번 판정을 건너뛰고 다음 확인에서 다시 하되, CI 상한을 넘게 이어지면 사람에게.
+   */
+  judgeFailed(s: IssueSession, e: unknown): PrOutcome {
+    const fetch = e instanceof BaseFetchFailed;
+    const msg = abbreviate(messageOf(e), 200);
+    if (this.#c.lastJudgeError.get(s.id) !== msg) {
+      this.#c.lastJudgeError.set(s.id, msg);
+      this.#c.d.events.emit(
+        s.id,
+        ERROR,
+        fetch ? `기준 브랜치를 받지 못해 이번 판정을 건너뜀(다음 확인에서 다시): ${msg}` : `PR 확인 중 오류: ${msg}`,
+        errorText(e),
+      );
+    }
+    const stay: PrOutcome = { kind: 'stay', ciState: s.ciState, detail: null };
+    if (s.state !== CI_WAIT) {
+      return stay;
+    }
+    if (fetch && this.#c.now() - (s.ciSince?.getTime() ?? this.#c.now()) <= this.#c.d.automation.ciTimeoutMin() * 60_000) {
+      return stay;
+    }
+    return { kind: 'wait', reason: reasonCheckError(msg), ciState: s.ciState ?? 'pending', detail: null };
+  }
+}
