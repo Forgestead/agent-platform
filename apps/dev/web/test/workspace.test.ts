@@ -4,35 +4,39 @@ import { describe, expect, test } from 'bun:test';
 import { isMarkdown, joinPath, mdDoc } from '../src/screens/workspace/md-doc.ts';
 import {
   answerIssue,
-  appendQuote,
   browseSelectable,
-  changedDirs,
-  changedFiles,
-  changedMap,
-  diffRows,
   emptyConv,
-  fileModes,
-  finderList,
-  folderMoved,
   followThread,
   hashOf,
-  initialMode,
-  insertPath,
-  isMention,
   liveLog,
   mergeConv,
   parseHash,
   pickWorkspace,
+  splitPct,
+} from '../src/screens/workspace/view.ts';
+import {
+  changedDirs,
+  changedFiles,
+  changedMap,
+  diffRows,
+  fileModes,
+  finderList,
+  folderMoved,
+  initialMode,
   pushRecent,
   qoScore,
+  revertWhat,
+} from '../src/screens/workspace/view-files.ts';
+import {
+  appendQuote,
+  insertPath,
+  isMention,
   quoteLines,
   quoteText,
   readDraft,
   readPopOpen,
   readQuote,
-  revertWhat,
-  splitPct,
-} from '../src/screens/workspace/view.ts';
+} from '../src/screens/workspace/view-input.ts';
 
 const raw = (p: string) => `/api/workspaces/7/raw?path=${encodeURIComponent(p)}`;
 const doc = (src: string, base = 'docs') => mdDoc(src, { base, raw });

@@ -2,7 +2,7 @@ import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from
 
 import { api } from '../../lib/api.ts';
 import { KEYS, readJson } from '../../lib/storage.ts';
-import { type ChangeKind, finderList, recentList, splitPath } from './view.ts';
+import { type ChangeKind, finderList, recentList, splitPath } from './view-files.ts';
 
 /**
  * 파일 찾기(Ctrl+P · 입력칸의 `@`): 폴더 전체의 파일 경로(`/names`)를 한 번 받아 30초 기억하고 화면에서 거른다(타자마다 서버를 부르지 않는다).
