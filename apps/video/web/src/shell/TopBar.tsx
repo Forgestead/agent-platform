@@ -2,6 +2,9 @@ import { PROJECT_SCREEN_LABELS, projectIdOf, type ProjectScreen, screenPath, typ
 import type { StageName } from '@api/stage-data.ts';
 import type { ProjectSummary, SystemStatus } from '@api/types.ts';
 import { appUrl, inShell } from '@forgestead/contract/base.ts';
+import { MaintainButton } from '@forgestead/ui/maintain/MaintainButton.tsx';
+import { useMaintain } from '@forgestead/ui/maintain/store.ts';
+import { PlatformSwitcher } from '@forgestead/ui/PlatformSwitcher.tsx';
 import { useEffect, useState } from 'react';
 
 import { api } from '../lib/api.ts';
@@ -12,8 +15,7 @@ import { useLoad } from '../lib/use-load.ts';
 import { Clock, Logo, Moon, Queue, SCREEN_ICONS, Sun } from '../ui/icons.tsx';
 import { runningJobFor } from './drawer-jobs.ts';
 import { drawer, useDrawer } from './drawer-store.ts';
-import { MaintainButton } from './MaintainButton.tsx';
-import { PlatformSwitcher } from './PlatformSwitcher.tsx';
+import { maintain } from './maintain.ts';
 
 const SCREEN_STAGE: Readonly<Partial<Record<ProjectScreen, StageName>>> = { plan: 'PLAN', script: 'SCRIPT', scenes: 'SCENES' };
 
@@ -34,7 +36,7 @@ export function TopBar({ route, project }: { readonly route: ScreenRoute; readon
           <div className="s">유튜브 영상 기획</div>
         </div>
       </a>
-      {inShell ? null : <PlatformSwitcher screenKey={screenPath(route)} />}
+      {inShell ? null : <Switcher page={screenPath(route)} />}
       <nav className="nav" aria-label="화면">
         <a href={appUrl('/')} onClick={onLink} className={route.screen === 'board' ? 'on' : ''} title="프로젝트 보드 (Alt+1)">
           {SCREEN_ICONS.board()}
@@ -65,11 +67,19 @@ export function TopBar({ route, project }: { readonly route: ScreenRoute; readon
         <LiveChip />
         <Version />
         <QueueButton projectId={projectId} />
-        <MaintainButton />
+        <MaintainButton maintain={maintain} />
         <ThemeButton />
       </div>
     </header>
   );
+}
+
+/** 플랫폼 전환. 작업과 활동 서랍이나 플랫폼 관리 창이 열리면 닫힌다. */
+function Switcher({ page }: { readonly page: string }) {
+  const drawerOpen = useDrawer().open;
+  const maintainOpen = useMaintain(maintain).open;
+  // 서랍은 좁은 화면에서 메뉴를 덮으므로 메뉴를 열 때 닫는다
+  return <PlatformSwitcher self="video" platforms={api.platforms} page={page} covered={drawerOpen || maintainOpen} onOpen={drawer.close} />;
 }
 
 /** 탭의 단계 점: 끝(ok) · 검토 대기(wait) · 도는 중(run) · 낡음/실패(err). */

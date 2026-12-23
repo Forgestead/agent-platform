@@ -62,25 +62,6 @@ export const Clock = () => (
     <path d="M12 7v5l3 2" />
   </svg>
 );
-/** 플랫폼 관리(렌치). dev, research 와 같은 그림이다. */
-export const Tool = () => (
-  <svg {...base}>
-    <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
-  </svg>
-);
-export const Branch = () => (
-  <svg {...base} width={13} height={13}>
-    <circle cx="6" cy="5" r="2.5" />
-    <circle cx="6" cy="19" r="2.5" />
-    <circle cx="18" cy="8" r="2.5" />
-    <path d="M6 7.5v9M18 10.5c0 3-3 4-6 4.5-2 .3-3.5 1-3.5 2.5" />
-  </svg>
-);
-export const Send = () => (
-  <svg {...base}>
-    <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" />
-  </svg>
-);
 export const Sun = () => (
   <svg {...base}>
     <circle cx="12" cy="12" r="4" />
@@ -138,26 +119,6 @@ export const Doc = () => (
   <svg {...base} width={14} height={14}>
     <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
     <path d="M14 3v6h6M8 13h8M8 17h5" />
-  </svg>
-);
-/** 플랫폼 전환 단추(같은 크기의 격자 넷). dev, research 와 같은 그림이다. */
-export const Apps = () => (
-  <svg {...base}>
-    <rect x="3" y="3" width="7" height="7" rx="1.5" />
-    <rect x="14" y="3" width="7" height="7" rx="1.5" />
-    <rect x="3" y="14" width="7" height="7" rx="1.5" />
-    <rect x="14" y="14" width="7" height="7" rx="1.5" />
-  </svg>
-);
-/** 옮겨 갈 수 있는 줄의 화살표. */
-export const Arrow = () => (
-  <svg {...base} width={13} height={13} strokeWidth={2.5}>
-    <path d="M5 12h14M12 5l7 7-7 7" />
-  </svg>
-);
-export const Refresh = () => (
-  <svg {...base} width={13} height={13}>
-    <path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" />
   </svg>
 );
 

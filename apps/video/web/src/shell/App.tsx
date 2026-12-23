@@ -1,6 +1,8 @@
 import { PROJECT_SCREENS, projectIdOf, screenPath } from '@api/screens.ts';
 import type { ProjectDetail } from '@api/types.ts';
 import { appUrl } from '@forgestead/contract/base.ts';
+import { MaintainDialog } from '@forgestead/ui/maintain/Maintain.tsx';
+import { altShortcutKey } from '@forgestead/ui/shortcuts.ts';
 import { useEffect } from 'react';
 
 import { chatPanel, useChatOpen } from '../chat/chat-store.ts';
@@ -23,10 +25,8 @@ import { Toasts } from '../ui/toast.tsx';
 import { drawer } from './drawer-store.ts';
 import { JobAlerts, useHeldAlerts } from './JobAlerts.tsx';
 import { JobDrawer } from './JobDrawer.tsx';
-import { MaintainDialog } from './Maintain.tsx';
-import { maintainDialog, startMaintain } from './maintain-store.ts';
+import { maintain } from './maintain.ts';
 import { ProjectDialogHost } from './ProjectDialog.tsx';
-import { altShortcutKey } from './shortcuts.ts';
 import { TopBar } from './TopBar.tsx';
 
 /** 셸: 상단바 + 줄 멈춤 띠 + 화면 + 활동 서랍 + 작업 끝 알림. 프로젝트 화면이면 프로젝트(자료·설명 포함)를 여기서 한 번 읽어 화면에 넘긴다. */
@@ -40,7 +40,7 @@ export function App() {
   );
 
   // 단축키(research 와 같다): Alt+1~7 화면, Alt+J 작업 서랍, Alt+C 채팅, Alt+M 플랫폼 관리, Alt+T 테마. macOS 는 Option.
-  // 판별은 세 제품 공통 규칙(`altShortcutKey`)으로 하고, 단축키를 실제로 실행할 때만 기본 동작을 막는다
+  // 판별은 함께 쓰는 규칙(`altShortcutKey`)으로 하고, 단축키를 실제로 실행할 때만 기본 동작을 막는다
   // (입력 칸 안에서 Option+글쇠가 글자를 치면 단축키가 아니다).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -54,7 +54,7 @@ export function App() {
         drawer.toggle();
       } else if (key === 'm') {
         e.preventDefault();
-        void maintainDialog.open();
+        void maintain.open();
       } else if (key === 'c' && projectId !== null) {
         e.preventDefault();
         chatPanel.toggle();
@@ -73,7 +73,7 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [projectId]);
 
-  useEffect(() => startMaintain(), []);
+  useEffect(() => maintain.start(), []);
   const chatOpen = useChatOpen() && projectId !== null;
 
   // 탭 제목: 프로젝트 이름. 탭이 가려진 동안 끝난 작업이 있으면 앞에 그 수를 단다(`(2) 이름 - Video Agent`)
@@ -130,7 +130,7 @@ export function App() {
       </Guard>
       <JobAlerts route={route} />
       <Toasts />
-      <MaintainDialog />
+      <MaintainDialog maintain={maintain} />
       <ConfirmHost />
       <ProjectDialogHost />
       <TipHost />

@@ -1,7 +1,7 @@
 import './styles/ui.css';
 import './styles/video.css';
-import './styles/platform-switch.css';
-import './styles/maintain.css';
+import '@forgestead/ui/styles/platform-switch.css';
+import '@forgestead/ui/styles/maintain.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

@@ -193,14 +193,14 @@ id 와 클래스는 옛 화면과 같게 둔다. e2e 가 같은 선택자로 보
 - 설정의 구획은 `#s=system|agent|projects|automation|skills|mcp` 로 고른다.
 - 프로젝트 설정은 `#s=projects&p=owner%2Frepo` 다.
 - 상단바 단축키: 알림함 Alt+N, 플랫폼 관리 Alt+M, 테마 Alt+T.
-- 셸 단축키의 글쇠는 `altShortcutKey` 가 판별한다. research, video 와 같은 규칙이다.
+- 셸 단축키의 글쇠는 `altShortcutKey` 가 판별한다. 세 플랫폼이 함께 쓴다.
   1. `e.key` 가 ASCII 영문, 숫자면 그것이다. 자판 배열(Dvorak, AZERTY)을 따른다.
   2. 아니면 자판 위치 `e.code`(`Digit1`, `KeyT`)다. macOS 의 Option+숫자는 `e.key` 가 `¡` 같은 다른 글자다.
   3. 그 글쇠가 글자를 치는 중이고 초점이 입력 칸이면 단축키가 아니다.
      글자 입력이 우선이다. 예: 독일어 Mac 의 Option+L `@`, Option+5 `[`.
   - 한글 조합 중, Ctrl/Cmd 가 함께 눌린 것(AltGr), 숫자 패드는 단축키가 아니다.
   - 단축키를 실행할 때만 `preventDefault` 한다.
-  - 코드: `web/src/shell/shortcuts.ts`. 시험은 `web/test/shortcuts.test.ts`.
+  - 코드: `packages/ui` 의 `shortcuts.ts`. 어느 글쇠가 무엇을 하는지는 `web/src/shell/shortcuts.ts` 가 정한다.
 
 ### 옛 주소
 

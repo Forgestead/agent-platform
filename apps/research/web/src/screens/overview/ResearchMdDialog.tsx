@@ -1,9 +1,9 @@
 import type { ProjectView, ResearchMdView } from '@api/views.ts';
+import { mdLite } from '@forgestead/ui/md-lite.ts';
 import { useEffect, useState } from 'react';
 
 import { api, errorText } from '../../lib/api.ts';
 import { useLiveMessage } from '../../lib/events.ts';
-import { mdLite } from '../../lib/md-lite.ts';
 import { app, useActiveOf } from '../../lib/store.ts';
 import { closeDialog, useDialog } from '../../shell/dialogs.ts';
 import { Skeleton } from '../../ui/bits.tsx';

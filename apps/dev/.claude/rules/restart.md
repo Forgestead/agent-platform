@@ -1,13 +1,13 @@
 ---
 paths:
-  - "server/src/http/system-routes.ts"
+  - "server/src/main.ts"
   - "server/release/dev-agent.service"
   - "server/test/system-routes.test.ts"
 ---
 
 # 재시작과 종료
 
-화면의 「재시작」과 「종료」는 `http/system-routes.ts` 가 처리한다.
+화면의 「재시작」과 「종료」는 core `http/system-control.ts` 가 처리한다.
 
 ## 종료 코드
 

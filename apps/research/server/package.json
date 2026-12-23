@@ -1,6 +1,6 @@
 {
   "name": "research-agent-server",
-  "version": "0.11.1",
+  "version": "0.11.2",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,7 +8,7 @@
     "dev": "bun --no-env-file run src/main.ts",
     "test": "bun test --no-env-file",
     "typecheck": "tsc --noEmit",
-    "db:generate": "bun --no-env-file scripts/db-generate.ts",
+    "db:generate": "bun --no-env-file node_modules/@forgestead/agent-core/src/product/db-generate.ts",
     "research:smoke": "bun --no-env-file scripts/research-smoke.ts",
     "product:check": "bun --no-env-file node_modules/@forgestead/agent-core/src/product/product-check.ts",
     "lint": "bun --bun eslint . && bun --bun prettier --check .",

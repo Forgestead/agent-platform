@@ -76,7 +76,7 @@ LLM 호출은 전부 Claude Agent SDK 로 이 PC 에 설치된 Claude Code 를 �
 | 스킬/MCP/구성 묶음 | `skill/` `mcp/` `bundle/`, `http/skill-routes.ts`, `mcp-routes.ts`, `bundle-routes.ts`, `agent-settings-routes.ts` |
 | 알림함             | `notify/`, `http/notification-routes.ts`, `web/src/lib/notices.ts`, `web/src/ui/TopBar.tsx`                        |
 | 사용량/연동 카드   | `usage/`, `http/usage-routes.ts`, `platform-routes.ts`                                                             |
-| 플랫폼 전환        | `config/peers.ts`, core `http/peer-routes.ts`, `web/src/ui/PlatformSwitcher.tsx`                                   |
+| 플랫폼 전환        | `config/peers.ts`, core `http/peer-routes.ts`, `packages/ui` 의 `PlatformSwitcher.tsx`                             |
 | 기동/운영          | `main.ts` `app-info.ts` `boot/` `ops/` `importer/`, `http/system-routes.ts`, `doctor-routes.ts`                    |
 | 공통               | `http/`(라우트), `config/`(설정 키), `db/`(스키마, `open.ts`), `setting/`(`bot_setting`). 나머지는 core        |
 | 화면 앱            | `web/`, `api/`(서버와 함께 쓰는 응답 타입/화면 목록), `http/screens.ts`                                            |

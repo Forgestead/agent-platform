@@ -12,7 +12,7 @@ Research Agent 는 연구 폴더 하나를 프로젝트로 등록해, Claude 가
   core `api/` 의 응답 파일만 가져온다(`server/test/api-contract.test.ts`). 그래서 화면 빌드에 서버 코드가 딸려 가지 않는다.
 - 화면의 타입 검사, 시험, 빌드는 core 를 `server/node_modules` 에서 읽는다. `server` 에서 `bun install` 을 먼저 한다.
 - 「플랫폼 관리」(렌치, Alt+M)와 재시작은 core `maintain/` 을 조립만 한다. 상세: `.claude/rules/operations.md`
-- 상단바의 「플랫폼 전환」 메뉴는 dev, video 와 같은 모양과 동작이다. 상세: `.claude/rules/platform-switcher.md`
+- 상단바의 「플랫폼 전환」 메뉴는 세 플랫폼이 함께 쓰는 부품(`packages/ui`)이다. 상세: `.claude/rules/platform-switcher.md`
 
 ## 확인 명령
 

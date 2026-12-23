@@ -6,15 +6,13 @@ paths:
   - "server/src/http/app.ts"
   - "server/test/peers.test.ts"
   - "server/test/support/http.ts"
-  - "web/src/shell/PlatformSwitcher.tsx"
-  - "web/src/shell/platform-switch.ts"
-  - "web/test/platform-switch.test.ts"
+  - "web/src/shell/TopBar.tsx"
 ---
 
 # 플랫폼 전환 메뉴
 
 상단바 브랜드 옆의 「플랫폼 전환」 단추다. 이 PC 에 떠 있는 Dev Agent, Video Agent 로 옮겨 간다.
-세 제품이 같은 모양, 같은 문구, 같은 키보드 동작의 메뉴를 쓴다. 바꾸면 dev, video 도 함께 바꾼다.
+메뉴는 세 플랫폼이 함께 쓰는 부품(`packages/ui`)이다.
 찾는 규칙(알림 파일, pid, 확인 호출)은 core 규칙 `peers.md` 에 있다.
 
 ## 서버
@@ -42,32 +40,12 @@ paths:
 
 ## 화면
 
-- `shell/PlatformSwitcher.tsx` 가 그린다. 줄의 모양은 `shell/platform-switch.ts` 의 `switchView` 가 정한다.
-  제품마다 다른 것은 `SELF_ID`(`research`) 하나다.
-- 목록은 메뉴를 열 때마다 한 번 부른다. 주기 조회는 없다. 서버가 응답을 2초 동안 둔다.
-  - 메뉴가 열린 동안 창이 다시 보이거나(`visibilitychange`) 초점을 얻으면(`focus`) 한 번 다시 부른다. 0.5초 안은 하나로.
-- 작업 줄 서랍, 창(새 프로젝트, 프로젝트 설정, 연구 개요)이 열리거나 화면(`active`)을 옮기면 닫는다.
-  초점이 메뉴 안이었으면 서랍이나 창이 열리기 전에 단추로 옮겨 둔다. 닫으면 브라우저가 단추로 돌려준다.
-- 고를 수 없는 줄은 점과 이름만 흐리게 한다. 상태 글은 muted 그대로다(대비 4.5:1 이상).
-- 줄의 초점은 투명 윤곽선(`outline-offset: -2px`)과 안쪽 그림자로 그린다. 고대비에서 윤곽선이 보인다.
-- 응답은 `isPlatformsResponse` 로 모양을 본 뒤 그린다. 모양이 다르면 불러오기 실패로 본다.
-  `discovery` 는 없거나(core 0.1.2 서버) boolean 이어야 한다.
-- 응답의 `discovery` 가 `false` 면(서버가 `FORGESTEAD_PEERS=off`) `psnote warn` 안내 `DISCOVERY_OFF_NOTE` 를 보이고,
-  다른 줄은 `unknown`, 점 `off`, 상태 글 `DISCOVERY_OFF_TEXT` 로 그린다. 꺼짐 글(`OFF_TEXT`)은 「실행하면 옮겨 갈 수
-  있다」고 잘못 안내하므로 쓰지 않는다. 칸이 없으면 켜짐으로 본다(`=== false` 로만 본다).
-- 떠 있는 다른 제품만 `href` 가 있는 보통 링크다. 화면 안 이동(`navigate`)을 거치지 않는다.
-- 이 PC 에서 연 화면일 때만 링크를 켠다(`isLocalPage`).
-  - 호스트 이름이 `127.0.0.1` 또는 `localhost` 여야 한다.
-  - 응답의 지금 줄 `port` 가 화면을 연 포트와 같아야 한다. SSH 포트 포워딩처럼 다른 기기에서 `localhost` 로 연 화면을
-    가려낸다. 화면 개발 서버(5180)도 포트가 달라 다른 제품을 고를 수 없다.
-  - 아니면 다른 제품을 모두 비활성으로 두고 안내한다.
-- 주소는 `switchHref` 가 정한다. `localhost` 로 열었으면 `http://localhost:<port>/`, `127.0.0.1` 이면 응답의 `url` 이다.
-- 비활성 줄은 `aria-disabled="true"` 이고 초점은 받는다. 화면 읽기에서 꺼진 제품도 들리게 하려는 것이다.
-- 600px 이하에서는 메뉴가 상단바 아래에 화면 폭으로 열린다. 프로젝트 고르기 메뉴도 같다.
+- 메뉴는 `packages/ui` 의 `PlatformSwitcher` 다. 모양, 문구, 키보드 동작, 이 PC 판정의 규칙은 그 폴더의 `CLAUDE.md` 에 있다.
+- `web/src/shell/TopBar.tsx` 의 `Switcher` 가 이 화면의 것을 넘긴다.
+- 작업 줄 서랍, 창(새 프로젝트, 프로젝트 설정, 연구 개요, 플랫폼 관리)이 열리거나 화면을 옮기면 닫는다.
 
 ## 시험과 화면 확인
 
-- `web/test/platform-switch.test.ts`: `switchView`, `switchHref`, `isLocalPage`, `pageAddress`, `isPlatformsResponse`.
 - `server/test/peers.test.ts`: 설정 키, 라우트, 끈 인스턴스, 실제 기동의 알림 쓰기와 지우기.
   - 지우기는 SIGTERM, 처리되지 않은 예외(`exit` 처리기만 지우는 길) 둘을 본다.
   - SIGHUP 은 POSIX 에서 nohup 으로 띄워 보내도 살아 있고 알림이 남는지 본다. 처리기를 다시 달면 실패한다.

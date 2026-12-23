@@ -1,4 +1,5 @@
 import './styles/ui.css';
+import '@forgestead/ui/styles/platform-switch.css';
 import './styles/screens.css';
 
 import { screenOf } from '@api/screens.ts';

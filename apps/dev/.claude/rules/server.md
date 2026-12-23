@@ -420,7 +420,7 @@ Bun 은 값 안의 `$이름` 을 환경변수로 풀어 버린다. 실측은 cor
 - `.ts` 를 실행하는 `package.json` 스크립트는 모두 `--no-env-file` 을 붙인다. 테스트가 확인한다.
 - 자식으로 Bun 을 띄울 때도 같다.
   `bunx` 대신 `process.execPath --no-env-file <파일>` 을 쓴다.
-  - 예: `scripts/db-generate.ts`
+  - 예: core `product/db-generate.ts`
 
 ## 포트-어댑터 구조
 
