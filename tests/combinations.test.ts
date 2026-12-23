@@ -74,12 +74,12 @@ test('모두 켠 뒤 하나를 꺼도 나머지는 그대로다', async () => {
   shell = await RunningShell.start(ids);
   await shell.ready(ids);
   for (const id of ids) {
-    expect(await shell.press(`/api/platforms/${id}/stop`)).toBe(200);
+    expect(await shell.setEnabled(id, false)).toBe(200);
     expect((await shell.rows()).get(id)?.state).toBe('stopped');
     for (const other of ids.filter((x) => x !== id)) {
       await checkPlatform(shell, other);
     }
-    expect(await shell.press(`/api/platforms/${id}/start`)).toBe(200);
+    expect(await shell.setEnabled(id, true)).toBe(200);
     await shell.ready(ids);
   }
 }, 180_000);
