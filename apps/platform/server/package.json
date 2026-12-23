@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "start": "cd ../web && bun run build && cd ../server && bun run dev",
     "dev": "bun --no-env-file run src/main.ts",
     "test": "bun test --no-env-file",
     "typecheck": "tsc --noEmit",

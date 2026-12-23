@@ -291,6 +291,8 @@ a.psitem.go:hover .psgo, a.psitem.go:focus .psgo { color: var(--accent); }
 }
 /* 넓은 화면부터 차례로 덜어 낸다: 단축키 표시 → 부제·탭 여백 → 버전·사용량 글자 → (태블릿) 로고 글자·상단 띠. 탭 이름은 601px 이상에서 늘 보인다 */
 @media (max-width: 1420px) { .nav a .k { display: none; } }
+/* 통합 틀 안에서는 왼쪽 메뉴(84px)만큼 좁다 */
+@media (max-width: 1504px) { [data-shell] .nav a .k { display: none; } }
 /* 601px 이상만 — 600px 이하(휴대폰)는 위의 두 줄 배치를 그대로 둔다(같은 우선순위라 뒤에 오는 규칙이 이긴다) */
 @media (max-width: 1280px) and (min-width: 601px) { .brand .s { display: none; } .nav a { padding: 0 11px; } .top { gap: 12px; } }
 @media (max-width: 1100px) and (min-width: 601px) { .top .ver, .battery .lbl { display: none; } }

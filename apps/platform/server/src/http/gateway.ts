@@ -3,7 +3,7 @@ import { forward } from '@forgestead/agent-core/http/loopback-forward.ts';
 import { log } from '@forgestead/agent-core/log.ts';
 
 import type { PlatformView } from '../api/platforms.ts';
-import { platformPage, unavailablePage } from './pages.ts';
+import { platformPage, shellPage } from './pages.ts';
 
 /**
  * `/<id>/…` 를 그 플랫폼으로 넘긴다. 플랫폼은 자기가 `/` 에 있는 줄 안다.
@@ -37,7 +37,7 @@ export async function gateway(req: Request, platform: PlatformView, path: string
   // API 답은 화면 문서로 보지 않는다(연구 폴더의 HTML 파일을 고쳐 쓰지 않게)
   const document = req.method === 'GET' && !path.startsWith('/api/') && (req.headers.get('accept') ?? '').includes('text/html');
   if (platform.state !== 'running' || port === null) {
-    return unavailable(platform, document);
+    return unavailable(platform, document ? req : null);
   }
   const headers: Record<string, string> = {};
   req.headers.forEach((value, name) => {
@@ -60,7 +60,7 @@ export async function gateway(req: Request, platform: PlatformView, path: string
     if (!req.signal.aborted) {
       log.warn(`${platform.name} 에 넘기지 못했습니다: ${req.method} ${path.split('?')[0]}: ${e instanceof Error ? e.message : String(e)}`);
     }
-    return unavailable(platform, document);
+    return unavailable(platform, document ? req : null);
   } finally {
     req.signal.removeEventListener('abort', leave);
   }
@@ -98,9 +98,12 @@ export function relocate(location: string, id: PlatformId, port: number): string
   return path.startsWith('/') && !path.startsWith('//') ? `/${id}${path}` : location;
 }
 
-function unavailable(platform: PlatformView, document: boolean): Response {
-  const headers = { 'Cache-Control': 'no-store', 'Retry-After': '2' };
-  return document
-    ? new Response(unavailablePage(platform), { status: 503, headers: { ...headers, 'Content-Type': 'text/html;charset=utf-8' } })
-    : Response.json({ ok: false, result: `${platform.label} 플랫폼이 켜져 있지 않습니다.` }, { status: 503, headers });
+/** 화면이면 그 자리에 틀의 문서(꺼짐 안내와 「켜기」)를, API 면 까닭을 준다. */
+function unavailable(platform: PlatformView, document: Request | null): Response | Promise<Response> {
+  return document !== null
+    ? shellPage(document, 503)
+    : Response.json(
+        { ok: false, result: `${platform.label} 플랫폼이 켜져 있지 않습니다.` },
+        { status: 503, headers: { 'Cache-Control': 'no-store' } },
+      );
 }

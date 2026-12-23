@@ -33,7 +33,8 @@ export class Overview {
   }
 
   async #one(p: PlatformView): Promise<PlatformOverview> {
-    const none = { ...p, icon: null, home: `/${p.id}/`, status: null };
+    // 꺼진 뒤에도 켜져 있을 때 받은 아이콘을 보인다
+    const none = { ...p, icon: this.#manifests.get(p.id)?.manifest.icon ?? null, home: `/${p.id}/`, status: null };
     if (p.state !== 'running' || p.port === null) {
       return { ...none, problem: null };
     }

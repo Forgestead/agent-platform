@@ -1,0 +1,7 @@
+node_modules/
+static/
+dist/
+bun.lock
+*.md
+src/db/migrations/
+projects/

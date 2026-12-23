@@ -86,7 +86,7 @@ describe('플랫폼으로 넘기기', () => {
 
   test('꺼져 있으면 화면에는 안내를, API 에는 503 을 준다', async () => {
     const page = await r.call('/research/', { headers: HTML });
-    expect([page.status, (await page.text()).includes('꺼져 있습니다')]).toEqual([503, true]);
+    expect([page.status, page.headers.get('content-type')]).toEqual([503, 'text/html;charset=utf-8']);
     expect(await (await r.call('/research/api/x')).json()).toEqual({ ok: false, result: '연구 플랫폼이 켜져 있지 않습니다.' });
   });
 
@@ -94,9 +94,9 @@ describe('플랫폼으로 넘기기', () => {
     expect(relocate('http://127.0.0.1:9/a?b', 'dev', 9)).toBe('/dev/a?b');
     expect(relocate('https://github.com/x', 'dev', 9)).toBe('https://github.com/x');
     expect(relocate('//github.com/x', 'dev', 9)).toBe('//github.com/x');
-    expect(platformPage('<head lang="ko"><link href="data:x"><a data-src="/q">', 'dev')).toBe(
-      '<head lang="ko">\n    <meta name="shell-base" content="/dev"><link href="data:x"><a data-src="/q">',
-    );
+    const page = platformPage('<head lang="ko"><link href="data:x"><a data-src="/q">', 'dev');
+    expect(page).toStartWith('<head lang="ko">\n    <meta name="shell-base" content="/dev">');
+    expect(page).toEndWith('<script type="module" src="/app/rail.js"></script><link href="data:x"><a data-src="/q">');
   });
 });
 

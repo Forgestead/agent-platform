@@ -30,7 +30,7 @@ const product = (name: string, allOs: Unit['allOs']): Unit => ({
 export const UNITS: readonly Unit[] = [
   { name: 'core', root: 'packages/core/', main: 'packages/core', web: '', exe: '', lint: true, allOs: 'always' },
   { name: 'contract', root: 'packages/contract/', main: 'packages/contract', web: '', exe: '', lint: true, allOs: 'never' },
-  { name: 'platform', root: 'apps/platform/', main: 'apps/platform/server', web: '', exe: '', lint: true, allOs: 'main' },
+  { name: 'platform', root: 'apps/platform/', main: 'apps/platform/server', web: 'apps/platform/web', exe: '', lint: true, allOs: 'main' },
   product('dev', 'main'),
   product('research', 'never'),
   product('video', 'never'),

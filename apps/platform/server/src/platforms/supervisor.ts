@@ -1,5 +1,4 @@
 import { type PlatformId, PLATFORMS } from '@forgestead/agent-core/api/peers.ts';
-import { ChangeFeed } from '@forgestead/agent-core/events/change-feed.ts';
 import { forward } from '@forgestead/agent-core/http/loopback-forward.ts';
 import { ConflictError, NotFoundError } from '@forgestead/agent-core/http/respond.ts';
 import { EXIT_RESTART } from '@forgestead/agent-core/http/system-control.ts';
@@ -75,7 +74,6 @@ interface Unit {
  * - 한 번도 다 뜨지 못하고 꺼지면 다시 띄우지 않는다. 설정 오류나 포트 충돌은 기다린다고 낫지 않는다.
  */
 export class Supervisor {
-  readonly changes = new ChangeFeed<PlatformId>('플랫폼 상태');
   readonly #units: ReadonlyMap<PlatformId, Unit>;
   readonly #deps: SupervisorDeps;
   readonly #timing: Timing;
@@ -139,7 +137,6 @@ export class Supervisor {
 
   setAutostart(id: PlatformId, on: boolean): PlatformView {
     this.#deps.settings.setAutostart(this.#unit(id).id, on);
-    this.changes.publish(id);
     return this.view(id);
   }
 
@@ -363,7 +360,6 @@ export class Supervisor {
       // 따로 띄운 것은 강제로 끄지 않는다
       this.#set(u, 'running');
       u.error = '따로 띄운 플랫폼이 꺼지지 않습니다. 띄운 터미널에서 꺼 주세요.';
-      this.changes.publish(u.id);
     }
   }
 
@@ -379,7 +375,6 @@ export class Supervisor {
     log.error(`${u.name}: ${message}`);
     this.#set(u, 'failed');
     u.error = message;
-    this.changes.publish(u.id);
   }
 
   #set(u: Unit, state: RunState): void {
@@ -388,7 +383,6 @@ export class Supervisor {
     if (state !== 'running' && state !== 'stopping') {
       u.running = null;
     }
-    this.changes.publish(u.id);
   }
 
   async #inTurn(u: Unit, work: () => Promise<void>): Promise<PlatformView> {

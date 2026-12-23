@@ -4,7 +4,7 @@ import type { PlatformView } from './platforms.ts';
 
 /** 홈과 왼쪽 메뉴가 그리는 플랫폼 하나. 주소(`home`, 상태의 `href`)는 모두 틀의 주소(`/dev/…`)다. */
 export interface PlatformOverview extends PlatformView {
-  /** SVG path 의 `d`. 켜져 있지 않으면 null. */
+  /** SVG path 의 `d`. 틀이 뜬 뒤로 한 번도 켜지지 않았으면 null. */
   readonly icon: string | null;
   readonly home: string;
   readonly status: Status | null;

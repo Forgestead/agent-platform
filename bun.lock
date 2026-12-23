@@ -98,6 +98,27 @@
         "typescript-eslint": "8.76.0",
       },
     },
+    "apps/platform/web": {
+      "name": "agent-platform-web",
+      "dependencies": {
+        "@forgestead/agent-core": "workspace:*",
+        "@forgestead/contract": "workspace:*",
+        "react": "19.3.1",
+        "react-dom": "19.3.1",
+      },
+      "devDependencies": {
+        "@types/bun": "1.3.14",
+        "@types/react": "19.3.3",
+        "@types/react-dom": "19.3.0",
+        "@vitejs/plugin-react": "6.3.1",
+        "eslint": "10.17.0",
+        "eslint-plugin-simple-import-sort": "14.0.0",
+        "prettier": "3.10.3",
+        "typescript": "5.9.3",
+        "typescript-eslint": "8.76.0",
+        "vite": "8.4.1",
+      },
+    },
     "apps/research/server": {
       "name": "research-agent-server",
       "version": "0.10.1",
@@ -534,6 +555,8 @@
     "agent-mobile-web": ["agent-mobile-web@workspace:apps/mobile/web"],
 
     "agent-platform-server": ["agent-platform-server@workspace:apps/platform/server"],
+
+    "agent-platform-web": ["agent-platform-web@workspace:apps/platform/web"],
 
     "ajv": ["ajv@8.20.0", "", { "dependencies": { "fast-deep-equal": "^3.1.3", "fast-uri": "^3.0.1", "json-schema-traverse": "^1.0.0", "require-from-string": "^2.0.2" } }, "sha512-Thbli+OlOj+iMPYFBVBfJ3OmCAnaSyNn4M1vz9T6Gka5Jt9ba/HIR56joy65tY6kx/FCF5VXNB819Y7/GUrBGA=="],
 

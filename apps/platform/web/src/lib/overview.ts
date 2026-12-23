@@ -1,0 +1,73 @@
+import type { OverviewView, PlatformOverview } from '@api/overview.ts';
+import type { RunState } from '@api/platforms.ts';
+import type { Job, Notice, Turn } from '@forgestead/contract/status.ts';
+
+/** 플랫폼들의 상태를 화면이 그릴 모양으로 바꾸는 계산. 왼쪽 메뉴와 틀의 화면이 함께 쓴다. */
+
+/** 어느 플랫폼의 것인지 붙인 항목 */
+export type From<T> = T & { readonly platform: PlatformOverview };
+
+function gather<T extends { readonly at: string }>(v: OverviewView, pick: (p: PlatformOverview) => readonly T[] | undefined): From<T>[] {
+  return v.platforms.flatMap((platform) => (pick(platform) ?? []).map((x) => ({ ...x, platform })));
+}
+
+const older = (a: { readonly at: string }, b: { readonly at: string }): number => Date.parse(a.at) - Date.parse(b.at);
+
+/** 내 차례: 오래 기다린 것부터 */
+export function turnsOf(v: OverviewView): From<Turn>[] {
+  return gather(v, (p) => p.status?.turns).sort(older);
+}
+
+/** 작업: 도는 것부터, 그 안에서는 먼저 시작한 것부터 */
+export function jobsOf(v: OverviewView): From<Job>[] {
+  return gather(v, (p) => p.status?.jobs).sort((a, b) => Number(a.state === 'queued') - Number(b.state === 'queued') || older(a, b));
+}
+
+/** 알림: 새것부터 */
+export function noticesOf(v: OverviewView): From<Notice>[] {
+  return gather(v, (p) => p.status?.notices).sort((a, b) => older(b, a));
+}
+
+/** 손봐야 할 플랫폼: 켜지 못했거나, 켜졌지만 일을 못 하거나, 한도로 쉬는 것 */
+export function troublesOf(
+  v: OverviewView,
+): { readonly platform: PlatformOverview; readonly text: string; readonly level: 'err' | 'warn' }[] {
+  return v.platforms.flatMap((platform) => {
+    if (platform.state === 'failed') {
+      return [{ platform, text: platform.error ?? '켜지 못했습니다.', level: 'err' as const }];
+    }
+    if (platform.problem !== null) {
+      return [{ platform, text: platform.problem, level: 'warn' as const }];
+    }
+    const health = platform.status?.health;
+    if (health === undefined || health.state === 'ok') {
+      return [];
+    }
+    const fallback = health.state === 'limited' ? 'Claude 사용량 한도에 닿아 쉬고 있습니다.' : '켜져 있지만 일을 하지 못합니다.';
+    return [{ platform, text: health.message ?? fallback, level: health.state === 'error' ? ('err' as const) : ('warn' as const) }];
+  });
+}
+
+export const STATE_LABEL: Readonly<Record<RunState, string>> = {
+  missing: '설치 안 됨',
+  stopped: '꺼짐',
+  starting: '켜는 중',
+  running: '켜짐',
+  stopping: '끄는 중',
+  failed: '켜지 못함',
+};
+
+/** 켜져 있지 않은 플랫폼의 아이콘. 소개서는 켜져 있을 때만 읽을 수 있다. */
+export const PLAIN_ICON = 'M4 5h16v14H4zM4 9h16';
+
+/** 얼마나 지났는지(`방금`, `12분 전`, `3시간 전`, `2일 전`) */
+export function ago(at: string, now: number): string {
+  const min = Math.floor((now - Date.parse(at)) / 60_000);
+  if (!Number.isFinite(min) || min < 1) {
+    return '방금';
+  }
+  if (min < 60) {
+    return `${min}분 전`;
+  }
+  return min < 1440 ? `${Math.floor(min / 60)}시간 전` : `${Math.floor(min / 1440)}일 전`;
+}

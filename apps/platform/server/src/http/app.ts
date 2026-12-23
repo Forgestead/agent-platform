@@ -1,7 +1,6 @@
 import { type PlatformId, PLATFORMS } from '@forgestead/agent-core/api/peers.ts';
 import { type AccessRules, checkAccess, fromPage } from '@forgestead/agent-core/http/access-control.ts';
 import { errorBody, errorResponse, NotFoundError } from '@forgestead/agent-core/http/respond.ts';
-import { sseResponse } from '@forgestead/agent-core/http/sse.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { Hono } from 'hono';
 
@@ -9,6 +8,7 @@ import type { PlatformsView, PlatformView } from '../api/platforms.ts';
 import type { Overview } from '../overview.ts';
 import type { Supervisor } from '../platforms/supervisor.ts';
 import { gateway } from './gateway.ts';
+import { shellFile, shellPage } from './pages.ts';
 
 export interface AppDeps {
   readonly supervisor: Supervisor;
@@ -64,10 +64,10 @@ function shellApi({ supervisor, overview }: AppDeps): Hono {
     }
     return c.json(supervisor.setAutostart(idOf(c.req.param('id')), body.autostart) satisfies PlatformView);
   });
-  // 플랫폼의 상태가 바뀔 때마다 그 플랫폼의 새 모습을 보낸다
-  app.get('/api/events', () =>
-    sseResponse((channel) => supervisor.changes.subscribe((id) => channel.send('platform', JSON.stringify(supervisor.view(id))))),
-  );
+  for (const path of ['/', '/notices', '/settings']) {
+    app.get(path, (c) => shellPage(c.req.raw));
+  }
+  app.get('/app/*', async (c) => (await shellFile(c.req.path, c.req.raw)) ?? c.notFound());
   app.notFound((c) => c.json(errorBody('없는 주소입니다.'), 404));
   app.onError((e, c) => errorResponse(e, c.req.method, c.req.path));
   return app;
