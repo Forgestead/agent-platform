@@ -7,7 +7,7 @@ import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { and, desc, eq } from 'drizzle-orm';
 
 import type { LectureSettings } from '../api/lecture.ts';
-import { checkSpeechRate, PROJECT_NAME_MAX_CHARS, TARGET_MAX_SEC, TARGET_MIN_SEC } from '../api/limits.ts';
+import { checkSpeechRate, cleanTags, PROJECT_NAME_MAX_CHARS, TARGET_MAX_SEC, TARGET_MIN_SEC } from '../api/limits.ts';
 import { CATEGORIES, type Category, CATEGORY_LABELS, type JobKind, type ProjectSettings, STAGES } from '../api/stage-data.ts';
 import type { ProjectSummary } from '../api/types.ts';
 import { PROJECTS_DIR } from '../config/config.ts';
@@ -29,6 +29,8 @@ export interface ProjectPatch extends Partial<ProjectSettings> {
   readonly name?: string;
   /** 말하기 속도(초당 글자, null 이면 기본). */
   readonly speechRate?: number | null;
+  /** 보드의 태그(통째로 바꾼다). */
+  readonly tags?: readonly string[];
 }
 
 export interface ProjectDeps {
@@ -47,13 +49,14 @@ export class ProjectService {
   constructor(private readonly deps: ProjectDeps) {}
 
   /** 분류와 목표 길이는 주지 않으면 비운다(분류 없음, Claude 가 정함). */
-  create(name: string, settings: Partial<ProjectSettings> & { readonly speechRate?: number | null } = {}): ProjectRow {
+  create(name: string, settings: Omit<ProjectPatch, 'name'> = {}): ProjectRow {
     const clean = cleanName(name);
     const category = cleanCategory(settings.category ?? null);
     const targetSec = cleanTarget(settings.targetSec ?? null);
     const speechRate = cleanSpeechRate(settings.speechRate ?? null);
+    const tags = checkTags(settings.tags ?? []);
     const row = this.deps.db.transaction((tx) => {
-      const inserted = tx.insert(project).values({ name: clean, folder: '', category, targetSec, speechRate }).returning().get();
+      const inserted = tx.insert(project).values({ name: clean, folder: '', category, targetSec, speechRate, tags }).returning().get();
       const folder = `${PROJECTS_DIR}/${inserted.id}`;
       return tx.update(project).set({ folder }).where(eq(project.id, inserted.id)).returning().get();
     });
@@ -126,6 +129,7 @@ export class ProjectService {
       category: row.category,
       targetSec: row.targetSec,
       speechRate: row.speechRate,
+      tags: row.tags,
       settingsBlocked: refusal(() => decideSettings(s)),
       reviewPending: reviewPending(s),
       openQuestions: open,
@@ -140,7 +144,7 @@ export class ProjectService {
   }
 
   /**
-   * 이름, 분류, 목표 길이를 고친다. 주지 않은 것은 그대로 두고, null 은 지운다(분류 없음, Claude 가 정함).
+   * 이름, 분류, 목표 길이, 태그를 고친다. 주지 않은 것은 그대로 두고, null 은 지운다(분류 없음, Claude 가 정함).
    * 분류나 목표 길이가 실제로 바뀔 때만 상태 기계에 묻는다(단계 작업이 줄에 있거나 돌면 거절).
    */
   update(id: number, patch: ProjectPatch): ProjectRow {
@@ -149,15 +153,21 @@ export class ProjectService {
     const category = patch.category === undefined ? row.category : cleanCategory(patch.category);
     const targetSec = patch.targetSec === undefined ? row.targetSec : cleanTarget(patch.targetSec);
     const speechRate = patch.speechRate === undefined ? row.speechRate : cleanSpeechRate(patch.speechRate);
+    const tags = patch.tags === undefined ? row.tags : checkTags(patch.tags);
     // 말하기 속도도 설정이다: 대본 작업이 도는 중에 바꾸면 저장하는 판과 화면의 속도가 어긋난다
     const settingsChanged = category !== row.category || targetSec !== row.targetSec || speechRate !== row.speechRate;
     if (settingsChanged) {
       decideSettings(readSnapshot(this.deps.db, this.deps.jobs, id));
     }
-    if (!settingsChanged && name === row.name) {
+    if (!settingsChanged && name === row.name && JSON.stringify(tags) === JSON.stringify(row.tags)) {
       return row;
     }
-    const updated = this.deps.db.update(project).set({ name, category, targetSec, speechRate }).where(eq(project.id, id)).returning().get();
+    const updated = this.deps.db
+      .update(project)
+      .set({ name, category, targetSec, speechRate, tags })
+      .where(eq(project.id, id))
+      .returning()
+      .get();
     this.deps.records.publish({ projectId: id, what: 'project' });
     return updated;
   }
@@ -244,6 +254,14 @@ function cleanSpeechRate(value: number | null): number | null {
     throw new InputError(checked.reason);
   }
   return checked.rate;
+}
+
+function checkTags(value: readonly string[]): readonly string[] {
+  const checked = cleanTags(value);
+  if (!checked.ok) {
+    throw new InputError(checked.reason);
+  }
+  return checked.tags;
 }
 
 function cleanName(name: string): string {

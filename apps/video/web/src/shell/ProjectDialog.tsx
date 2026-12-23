@@ -1,8 +1,11 @@
 import {
+  cleanTags,
   PROJECT_NAME_MAX_CHARS,
   SPEECH_RATE_MAX,
   SPEECH_RATE_MIN,
   SPEECH_RATE_PRESETS,
+  TAG_MAX_CHARS,
+  TAGS_MAX,
   TARGET_MAX_SEC,
   TARGET_MIN_SEC,
   TARGET_PRESET_MINUTES,
@@ -14,6 +17,7 @@ import type { ProjectSummary } from '@api/types.ts';
 import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { api } from '../lib/api.ts';
+import { allTags } from '../lib/board.ts';
 import {
   AUTO_TARGET,
   categoryLabel,
@@ -26,10 +30,11 @@ import {
   targetToSave,
 } from '../lib/project-settings.ts';
 import { go } from '../lib/router.ts';
+import { useLoad } from '../lib/use-load.ts';
 import { toast, toastError } from '../ui/toast.tsx';
 
 /**
- * 프로젝트 만들기와 설정 창(이름, 분류, 목표 길이). 확인 창(`ui/confirm.tsx`)과 같은 꼴의 dialog 하나를 셸에 두고,
+ * 프로젝트 만들기와 설정 창(이름, 태그, 분류, 목표 길이). 확인 창(`ui/confirm.tsx`)과 같은 꼴의 dialog 하나를 셸에 두고,
  * 보드의 「새 프로젝트」, 카드와 프로젝트 화면 머리의 「설정」이 연다.
  */
 type Ask = { readonly mode: 'create' } | { readonly mode: 'edit'; readonly project: ProjectSummary };
@@ -51,7 +56,7 @@ export const projectDialog = {
 
 const CATEGORY_OPTIONS: readonly (Category | null)[] = [...CATEGORIES, null];
 const TARGET_OPTIONS: readonly TargetChoice[] = ['auto', ...TARGET_PRESET_MINUTES, 'custom'];
-const NO_CATEGORY_HINT = '분류 지침 없이 설명과 자료만 보고 짭니다.';
+const NO_CATEGORY_HINT = '분류 지침 없이 설명과 자료만 보고 구성합니다.';
 const SPEECH_OPTIONS: readonly SpeechChoice[] = [
   'default',
   ...SPEECH_RATE_PRESETS.filter((p) => p.rate !== CHARS_PER_SECOND).map((p) => p.rate),
@@ -118,9 +123,19 @@ function ProjectForm({ ask, onDone }: { readonly ask: Ask; readonly onDone: () =
   const [speech, setSpeech] = useState<SpeechChoice>(speechChoiceOf(before?.speechRate ?? null));
   const [speechCustom, setSpeechCustom] = useState(speech === 'custom' ? String(before?.speechRate ?? '') : '');
   const [speechError, setSpeechError] = useState<string | null>(null);
+  const [tagText, setTagText] = useState((before?.tags ?? []).join(', '));
+  const [tagError, setTagError] = useState<string | null>(null);
+  const projects = useLoad(
+    'projects',
+    () => api.projects(),
+    () => false,
+  );
+  const typed = tagText.split(',');
+  const known = allTags(projects.data ?? []).filter((t) => !typed.some((x) => x.trim().toLowerCase() === t.toLowerCase()));
   const [busy, setBusy] = useState(false);
   const customRef = useRef<HTMLInputElement>(null);
   const speechRef = useRef<HTMLInputElement>(null);
+  const tagRef = useRef<HTMLInputElement>(null);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -136,10 +151,16 @@ function ProjectForm({ ask, onDone }: { readonly ask: Ask; readonly onDone: () =
       speechRef.current?.focus();
       return;
     }
+    const tags = cleanTags(typed);
+    if (!tags.ok) {
+      setTagError(tags.reason);
+      tagRef.current?.focus();
+      return;
+    }
     setBusy(true);
     try {
       if (before === null) {
-        const d = await api.createProject(name, { category, targetSec: target.targetSec, speechRate: rate.speechRate });
+        const d = await api.createProject(name, { category, targetSec: target.targetSec, speechRate: rate.speechRate, tags: tags.tags });
         toast(`「${d.project.name}」 프로젝트를 만들었습니다. 자료와 설명을 올리세요.`, 'ok');
         onDone();
         go({ screen: 'materials', projectId: d.project.id });
@@ -150,13 +171,14 @@ function ProjectForm({ ask, onDone }: { readonly ask: Ask; readonly onDone: () =
         ...(name.trim() !== before.name ? { name } : {}),
         ...(category !== before.category ? { category } : {}),
         ...(target.targetSec !== before.targetSec ? { targetSec: target.targetSec } : {}),
+        ...(tags.tags.join(',') !== before.tags.join(',') ? { tags: tags.tags } : {}),
         ...(rate.speechRate !== before.speechRate ? { speechRate: rate.speechRate } : {}),
       };
       if (Object.keys(patch).length > 0) {
         await api.updateProject(before.id, patch);
         const hasPlan = before.stages.PLAN !== null;
         toast(
-          settingsChanged && hasPlan ? '설정을 저장했습니다. 기획 화면에서 지금 설정에 맞춰 다시 할 수 있습니다.' : '설정을 저장했습니다.',
+          settingsChanged && hasPlan ? '설정을 저장했습니다. 기획 화면에서 바뀐 설정으로 다시 생성할 수 있습니다.' : '설정을 저장했습니다.',
           'ok',
         );
       }
@@ -171,7 +193,7 @@ function ProjectForm({ ask, onDone }: { readonly ask: Ask; readonly onDone: () =
   const range = `${TARGET_MIN_SEC / 60}~${TARGET_MAX_SEC / 60}분`;
   const targetHint =
     choice === 'auto'
-      ? '설명과 자료를 보고 Claude 가 길이를 정합니다.'
+      ? '설명과 자료를 보고 Claude가 길이를 정합니다.'
       : `기획의 길이와 구성 초의 합계를 목표의 ±${TARGET_TOLERANCE_PERCENT}% 안으로 맞춥니다.`;
   return (
     <form onSubmit={submit} noValidate>
@@ -190,6 +212,44 @@ function ProjectForm({ ask, onDone }: { readonly ask: Ask; readonly onDone: () =
           required
         />
       </label>
+      <div className="fld">
+        <label className="lab" htmlFor="pdlg-tags">
+          태그
+        </label>
+        <input
+          id="pdlg-tags"
+          ref={tagRef}
+          className="in"
+          value={tagText}
+          onChange={(e) => {
+            setTagText(e.target.value);
+            setTagError(null);
+          }}
+          placeholder="예: 운영체제, 2학기"
+          aria-invalid={tagError !== null}
+          aria-describedby="pdlg-tags-hint"
+        />
+        {known.length > 0 && (
+          <div className="tagrow" role="group" aria-label="쓰던 태그 추가">
+            {known.map((t) => (
+              <button
+                key={t}
+                type="button"
+                className="tagchip"
+                onClick={() => {
+                  setTagText([...typed.map((x) => x.trim()).filter((x) => x !== ''), t].join(', '));
+                  setTagError(null);
+                }}
+              >
+                + {t}
+              </button>
+            ))}
+          </div>
+        )}
+        <p id="pdlg-tags-hint" className={tagError === null ? 'hint' : 'hint bad'} role={tagError === null ? undefined : 'alert'}>
+          {tagError ?? `쉼표로 나눠 ${TAGS_MAX}개까지, 하나에 ${TAG_MAX_CHARS}자까지 적습니다. 보드에서 태그별로 모아 볼 수 있습니다.`}
+        </p>
+      </div>
       {blocked !== null && (
         <div className="callout warn" role="note">
           분류와 목표 길이는 지금 바꿀 수 없습니다. {blocked}
@@ -294,7 +354,7 @@ function ProjectForm({ ask, onDone }: { readonly ask: Ask; readonly onDone: () =
         )}
         <p id="pdlg-speech-hint" className={speechError === null ? 'hint' : 'hint bad'} role={speechError === null ? undefined : 'alert'}>
           {speechError ??
-            '내가 읽는 빠르기(공백 뺀 글자). 대본의 읽는 시간과 넘침, 프롬프터가 이 빠르기를 씁니다. 바꾸면 있는 대본도 다시 잽니다.'}
+            '내가 읽는 빠르기(공백 뺀 글자). 대본의 읽는 시간과 프롬프터에 적용됩니다. 바꾸면 기존 대본의 시간도 다시 계산합니다.'}
         </p>
       </fieldset>
       <div className="row">

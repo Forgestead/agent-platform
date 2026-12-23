@@ -44,7 +44,7 @@ export function Lecture({ detail }: { readonly detail: ProjectDetail }) {
   const head = (
     <div className="head">
       <h1>강의 영상</h1>
-      <span className="sub">정리 노트로 주제별 편을 나누고, 영상을 만들어 유튜브에 올립니다</span>
+      <span className="sub">정리 노트를 주제별 영상으로 만들어 유튜브에 업로드합니다</span>
       <span className="sp" />
       <ProjectSettingsBar project={detail.project} />
     </div>
@@ -71,7 +71,7 @@ export function Lecture({ detail }: { readonly detail: ProjectDetail }) {
   const anyWritten = list.some((e) => e.visual !== null);
 
   const split = async () => {
-    if (list.length > 0 && !(await confirmAsk('주제를 다시 나눌까요?', '지금 편 목록을 지우고 새로 나눕니다.', '다시 나누기', 'plain'))) {
+    if (list.length > 0 && !(await confirmAsk('주제를 다시 나눌까요?', '현재 편 목록을 삭제하고 새로 나눕니다.', '다시 나누기', 'plain'))) {
       return;
     }
     try {
@@ -92,23 +92,20 @@ export function Lecture({ detail }: { readonly detail: ProjectDetail }) {
     <>
       {head}
       {detail.project.category !== 'LECTURE' && (
-        <div className="callout info">이 프로젝트의 분류는 강의가 아닙니다. 강의 영상은 분류와 상관없이 만들 수 있습니다.</div>
+        <div className="callout info">분류가 강의가 아닌 프로젝트입니다. 그래도 강의 영상은 만들 수 있습니다.</div>
       )}
-      <YouTubeCard status={youtube.data} reload={youtube.reload} />
-      <SettingsCard projectId={projectId} projectName={detail.project.name} settings={data.settings} />
-
       <section className="card lec-steps">
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          <h2>편</h2>
+          <h2>영상 목록</h2>
           <span className="hint">
             {sum.episodes === 0
-              ? '아직 나누지 않았습니다'
-              : `${sum.episodes}편, 영상 ${sum.withVideo}편(${seconds(Math.round(sum.videoSec))}), 유튜브 ${sum.uploaded}편, 공개 ${sum.published}편`}
+              ? '아직 없습니다'
+              : `${sum.episodes}편, 완성 ${sum.withVideo}편(${seconds(Math.round(sum.videoSec))}), 업로드 ${sum.uploaded}편, 공개 ${sum.published}편`}
           </span>
           <span className="sp" />
           {waitingTopicApproval(data.settings.approveTopics, list) && (
             <button className="btn sm primary" onClick={() => void approveTopics()}>
-              주제 승인(대본 쓰기 시작)
+              주제 승인하고 대본 생성
             </button>
           )}
           <button
@@ -118,9 +115,9 @@ export function Lecture({ detail }: { readonly detail: ProjectDetail }) {
               notes === 0
                 ? '정리 노트(md, txt)를 먼저 올리세요'
                 : anyBusy
-                  ? '작업이 끝난 뒤 다시 하세요'
+                  ? '진행 중인 작업이 끝난 뒤 다시 시도하세요'
                   : anyWritten
-                    ? '대본을 쓴 편이 있어 다시 나눌 수 없습니다'
+                    ? '대본이 있는 편이 있어 다시 나눌 수 없습니다'
                     : undefined
             }
             onClick={() => void split()}
@@ -134,7 +131,7 @@ export function Lecture({ detail }: { readonly detail: ProjectDetail }) {
             <a href={appUrl(screenPath({ screen: 'materials', projectId }))} onClick={onLink}>
               자료 화면
             </a>
-            의 「설명」에 올리세요. 강의 자료(PDF, PPTX)는 참고로만 읽고 화면은 새로 그립니다.
+            의 「설명」에 먼저 올리세요. 강의 자료(PDF, PPTX)는 참고용으로만 씁니다.
           </p>
         )}
       </section>
@@ -147,14 +144,16 @@ export function Lecture({ detail }: { readonly detail: ProjectDetail }) {
           <b>정리 노트로 강의 영상을 만듭니다</b>
           <ol>
             <li>자료 화면의 「설명」에 강의 정리 노트를 올립니다.</li>
-            <li>「주제 나누기」를 누르면 Claude 가 10분 안팎의 편으로 나눕니다.</li>
-            <li>편마다 대본과 화면을 쓰고, AI 목소리로 영상을 만들어 유튜브에 비공개로 올립니다.</li>
-            <li>영상을 확인하고 「공개로 바꾸기」를 누릅니다.</li>
+            <li>「주제 나누기」를 누르면 Claude가 10분 안팎의 영상으로 나눕니다.</li>
+            <li>편마다 대본과 화면을 만들고, AI 목소리를 입혀 유튜브에 비공개로 업로드합니다.</li>
+            <li>영상을 확인하고 「공개로 전환」을 누릅니다.</li>
           </ol>
         </div>
       ) : (
         list.map((ep) => <EpisodeCard key={ep.id} ep={ep} connected={connected} stats={statsOf.get(ep.id)} />)
       )}
+      <YouTubeCard status={youtube.data} reload={youtube.reload} />
+      <SettingsCard projectId={projectId} projectName={detail.project.name} settings={data.settings} />
       {stats.error !== null && <div className="callout warn">유튜브 통계를 읽지 못했습니다: {stats.error}</div>}
     </>
   );
@@ -190,11 +189,13 @@ function SettingsCard({
     </label>
   );
   return (
-    <section className="card lec-settings">
-      <h2>진행 설정</h2>
-      {toggle('approveTopics', '주제 승인', '주제를 나눈 뒤 멈추고 기다립니다')}
-      {toggle('approveScripts', '대본 승인', '편마다 대본, 화면을 쓴 뒤 멈추고 기다립니다')}
-      {toggle('autoUpload', '자동 올리기', '영상이 나오면 유튜브에 비공개로 올립니다(연결했을 때)')}
+    <details className="card lec-settings">
+      <summary>
+        <b>진행 설정</b> <span className="hint">승인 단계, 자동 업로드, 과목 이름</span>
+      </summary>
+      {toggle('approveTopics', '주제 승인', '주제를 나눈 뒤 승인을 기다립니다')}
+      {toggle('approveScripts', '대본 승인', '편마다 대본을 만든 뒤 승인을 기다립니다')}
+      {toggle('autoUpload', '자동 업로드', '영상이 완성되면 유튜브에 비공개로 업로드합니다(연결했을 때)')}
       <label className="fld">
         <span>과목 이름(유튜브 재생목록)</span>
         <input
@@ -210,6 +211,6 @@ function SettingsCard({
           }}
         />
       </label>
-    </section>
+    </details>
   );
 }

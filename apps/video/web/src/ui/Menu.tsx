@@ -11,6 +11,8 @@ export interface MenuItem {
   /** 링크를 내려받기로 연다(`<a download>`). */
   readonly download?: boolean;
   readonly onSelect?: () => void;
+  /** 삭제처럼 되돌릴 수 없는 항목(빨간 글). */
+  readonly danger?: boolean;
 }
 
 /**
@@ -22,6 +24,8 @@ export function Menu(props: {
   readonly label: ReactNode;
   readonly title?: string;
   readonly className?: string;
+  /** 아이콘만 있는 단추: 아래 화살표를 빼고 `title` 을 이름으로 읽는다. */
+  readonly iconOnly?: boolean;
   readonly items: readonly MenuItem[];
 }) {
   const [open, setOpen] = useState(false);
@@ -103,13 +107,16 @@ export function Menu(props: {
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         title={props.title}
+        aria-label={props.iconOnly === true ? props.title : undefined}
         // Enter, Space 로 누른 것(detail 0)이면 첫 항목에 초점을 둔다. 마우스로 열면 단추에 둔다
         onClick={(e) => (open ? setOpen(false) : show(e.detail === 0))}
       >
         {props.label}
-        <span className="chev" aria-hidden>
-          ▾
-        </span>
+        {props.iconOnly !== true && (
+          <span className="chev" aria-hidden>
+            ▾
+          </span>
+        )}
       </button>
       {open && (
         <div className={`menu-pop ${side}`} id={id} role="menu">
@@ -131,7 +138,7 @@ export function Menu(props: {
                 key={item.key}
                 type="button"
                 role="menuitem"
-                className="menu-item"
+                className={`menu-item${item.danger === true ? ' danger' : ''}`}
                 onClick={() => {
                   close(true);
                   item.onSelect?.();

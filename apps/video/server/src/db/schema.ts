@@ -46,6 +46,8 @@ export const project = sqliteTable('project', {
   targetSec: integer('target_sec'),
   /** 말하기 속도(초당 글자, 공백 제외). null 이면 기본(초당 7자). 0.8.0 에서 더했다. */
   speechRate: real('speech_rate'),
+  /** 보드에서 프로젝트를 나누는 태그(사람이 붙인다). Claude 에게는 가지 않는다. */
+  tags: text('tags', { mode: 'json' }).$type<readonly string[]>().notNull().default([]),
   /** 강의 영상: 주제 나누기 뒤 사람 승인을 기다린다. 0.11.0 에서 더했다. */
   approveTopics: integer('approve_topics', { mode: 'boolean' }).notNull().default(false),
   /** 강의 영상: 편의 화면 설계 뒤 사람 승인을 기다린다. */

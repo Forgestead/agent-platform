@@ -15,7 +15,7 @@ import { seconds } from './format.ts';
 /** 프로젝트 설정(분류, 목표 길이, 말하기 속도)을 화면에 적는 말과, 목표 길이 입력 칸(프리셋 + 직접 입력)의 계산. */
 
 export const NO_CATEGORY = '분류 없음';
-export const AUTO_TARGET = 'Claude 가 정함';
+export const AUTO_TARGET = '자동';
 
 export function categoryLabel(category: Category | null): string {
   return category === null ? NO_CATEGORY : CATEGORY_LABELS[category];
@@ -23,7 +23,7 @@ export function categoryLabel(category: Category | null): string {
 
 /** 칩에 적는 목표 길이(`목표 10분`). */
 export function targetLabel(targetSec: number | null): string {
-  return targetSec === null ? `길이는 ${AUTO_TARGET}` : `목표 ${seconds(targetSec)}`;
+  return targetSec === null ? `길이 ${AUTO_TARGET}` : `목표 ${seconds(targetSec)}`;
 }
 
 /** 목표 길이 칸에서 고른 것: 정하지 않음, 프리셋(분), 직접 입력. */

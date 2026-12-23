@@ -36,21 +36,21 @@ export function EpisodeCard({
       if (a === 'publish' || a === 'unpublish') {
         const pub = a === 'publish';
         const ok = await confirmAsk(
-          pub ? '공개로 바꿀까요?' : '비공개로 되돌릴까요?',
-          pub ? '누구나 유튜브에서 이 영상을 볼 수 있게 됩니다.' : '이미 본 사람도 더는 볼 수 없게 됩니다.',
-          pub ? '공개' : '비공개로',
+          pub ? '공개로 전환할까요?' : '비공개로 전환할까요?',
+          pub ? '누구나 유튜브에서 이 영상을 볼 수 있습니다.' : '링크를 아는 사람도 더 이상 볼 수 없습니다.',
+          pub ? '공개' : '비공개',
           pub ? 'plain' : 'danger',
         );
         if (ok) {
           await api.setPrivacy(ep.id, pub ? 'public' : 'private');
-          toast(pub ? '공개로 바꿨습니다.' : '비공개로 되돌렸습니다.', 'ok');
+          toast(pub ? '공개로 전환했습니다.' : '비공개로 전환했습니다.', 'ok');
         }
       } else if (a === 'approve' || a === 'rerender') {
         await api.renderEpisode(ep.id);
       } else if (a === 'rewrite') {
         if (
           ep.visual === null ||
-          (await confirmAsk('대본, 화면을 다시 쓸까요?', '지금 대본과 화면 설계를 새로 씁니다.', '다시 쓰기', 'plain'))
+          (await confirmAsk('대본을 다시 생성할까요?', '현재 대본과 화면 구성을 새로 만든 것으로 바꿉니다.', '다시 생성', 'plain'))
         ) {
           await api.writeEpisode(ep.id);
         }
@@ -58,9 +58,9 @@ export function EpisodeCard({
         if (
           a === 'upload' ||
           (await confirmAsk(
-            '다시 올릴까요?',
-            '유튜브에 새 영상이 하나 더 생깁니다. 옛 영상은 유튜브에서 직접 지우세요.',
-            '올리기',
+            '다시 업로드할까요?',
+            '유튜브에 새 영상으로 올라갑니다. 이전 영상은 유튜브에서 직접 삭제하세요.',
+            '업로드',
             'plain',
           ))
         ) {
@@ -84,10 +84,10 @@ export function EpisodeCard({
         <span>목표 {seconds(ep.targetSec)}</span>
         {ep.narrationChars > 0 && <span>내레이션 {ep.narrationChars.toLocaleString('ko-KR')}자</span>}
         {ep.videoSec !== null && <span>영상 {seconds(Math.round(ep.videoSec))}</span>}
-        {ep.covers.length > 0 && <span>다루는 절: {ep.covers.join(', ')}</span>}
+        {ep.covers.length > 0 && <span>다루는 내용: {ep.covers.join(', ')}</span>}
       </div>
       {ep.error !== null && ep.status === 'FAILED' && <div className="callout err">{ep.error}</div>}
-      {ep.youtube?.thumbnailError != null && <div className="callout warn">썸네일을 넣지 못했습니다: {ep.youtube.thumbnailError}</div>}
+      {ep.youtube?.thumbnailError != null && <div className="callout warn">썸네일을 적용하지 못했습니다: {ep.youtube.thumbnailError}</div>}
       {ep.youtube !== null && (
         <div className="lec-yt-line">
           <a href={ep.youtube.url} target="_blank" rel="noreferrer">
@@ -102,7 +102,7 @@ export function EpisodeCard({
             {ACTION_LABELS[a]}
           </button>
         ))}
-        {isBusy(ep) && <span className="hint">작업 중입니다. 진행은 작업 서랍(Alt+J)에서 봅니다.</span>}
+        {isBusy(ep) && <span className="hint">진행 상황은 작업 목록(Alt+J)에서 볼 수 있습니다.</span>}
         <span className="sp" />
         {(ep.videoUrl !== null || ep.visual !== null) && (
           <button className="btn sm" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
@@ -125,7 +125,7 @@ function EpisodeDetail({ ep }: { readonly ep: EpisodeView }) {
         <video
           className="lec-video"
           src={appUrl(`${ep.videoUrl}?v=${ep.videoSec ?? 0}`)}
-          poster={`${ep.videoUrl.replace(/episode\.mp4$/, 'poster.png')}?v=${ep.videoSec ?? 0}`}
+          poster={appUrl(`${ep.videoUrl.replace(/episode\.mp4$/, 'poster.png')}?v=${ep.videoSec ?? 0}`)}
           controls
           preload="metadata"
         />
@@ -173,7 +173,7 @@ function YouTubeEdit({ ep }: { readonly ep: EpisodeView }) {
     try {
       const saved = await api.setYouTubeText(ep.id, title, description);
       setTitle(saved.title);
-      toast('유튜브의 제목과 설명을 고쳤습니다.', 'ok');
+      toast('유튜브의 제목과 설명을 수정했습니다.', 'ok');
     } catch (e) {
       toastError(e);
     } finally {
@@ -189,9 +189,9 @@ function YouTubeEdit({ ep }: { readonly ep: EpisodeView }) {
     try {
       const res = await api.setThumbnail(ep.id, file);
       if (res.error === null) {
-        toast('썸네일을 바꿨습니다.', 'ok');
+        toast('썸네일을 변경했습니다.', 'ok');
       } else {
-        toast(`썸네일을 넣지 못했습니다: ${res.error}`, 'err');
+        toast(`썸네일을 적용하지 못했습니다: ${res.error}`, 'err');
       }
     } catch (err) {
       toastError(err);
@@ -204,15 +204,15 @@ function YouTubeEdit({ ep }: { readonly ep: EpisodeView }) {
         <input className="in" value={title} maxLength={100} onChange={(e) => setTitle(e.target.value)} />
       </label>
       <label className="fld">
-        <span>유튜브 설명(챕터 줄 「0:00 제목」을 지우면 챕터도 사라집니다)</span>
+        <span>유튜브 설명(「0:00 제목」 줄을 지우면 챕터도 사라집니다)</span>
         <textarea className="in" rows={5} value={description} onChange={(e) => setDescription(e.target.value)} />
       </label>
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
         <button className="btn sm primary" disabled={busy || title.trim() === ''} onClick={() => void save()}>
-          제목, 설명 고치기
+          저장
         </button>
         <label className="btn sm">
-          썸네일 바꾸기(JPEG, PNG, 2MB)
+          썸네일 변경(JPEG, PNG, 2MB 이하)
           <input type="file" accept="image/jpeg,image/png" hidden onChange={(e) => void pick(e)} />
         </label>
       </div>

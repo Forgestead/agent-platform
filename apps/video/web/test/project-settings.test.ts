@@ -22,10 +22,10 @@ describe('분류와 목표 길이 표시', () => {
     expect(categoryLabel(null)).toBe('분류 없음');
   });
 
-  test('목표 길이는 분과 초로, 없으면 Claude 가 정한다고', () => {
+  test('목표 길이는 분과 초로, 없으면 자동이라고', () => {
     expect(targetLabel(600)).toBe('목표 10분');
     expect(targetLabel(90)).toBe('목표 1분 30초');
-    expect(targetLabel(null)).toBe('길이는 Claude 가 정함');
+    expect(targetLabel(null)).toBe('길이 자동');
   });
 });
 

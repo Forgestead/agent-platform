@@ -116,6 +116,12 @@ async function text(path: string): Promise<string> {
   return res.text();
 }
 
+/** 분류, 목표 길이 말고 프로젝트에 정하는 것. */
+interface ProjectExtras {
+  readonly speechRate?: number | null;
+  readonly tags?: readonly string[];
+}
+
 export const api = {
   status: () => call<SystemStatus>('GET', '/api/system/status'),
   /** 위 막대 「플랫폼 전환」 메뉴의 목록. 모양은 받는 쪽이 확인한다(`isPlatformsResponse`). */
@@ -135,11 +141,10 @@ export const api = {
 
   projects: () => call<ProjectSummary[]>('GET', '/api/projects'),
   project: (id: number) => call<ProjectDetail>('GET', `/api/projects/${id}`),
-  createProject: (name: string, settings: ProjectSettings & { readonly speechRate?: number | null }) =>
+  createProject: (name: string, settings: ProjectSettings & ProjectExtras) =>
     call<ProjectDetail>('POST', '/api/projects', { name, ...settings }),
-  renameProject: (id: number, name: string) => call<ProjectDetail>('PATCH', `/api/projects/${id}`, { name }),
   /** 준 칸만 고친다. 분류, 목표 길이, 말하기 속도는 null 로 지운다. 단계 작업이 도는 중이면 409. */
-  updateProject: (id: number, patch: Partial<ProjectSettings> & { readonly name?: string; readonly speechRate?: number | null }) =>
+  updateProject: (id: number, patch: Partial<ProjectSettings> & ProjectExtras & { readonly name?: string }) =>
     call<ProjectDetail>('PATCH', `/api/projects/${id}`, patch),
   deleteProject: (id: number) => call<{ ok: true }>('DELETE', `/api/projects/${id}`),
 

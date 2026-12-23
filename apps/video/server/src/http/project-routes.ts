@@ -6,7 +6,6 @@ import type { Hono } from 'hono';
 import { z } from 'zod';
 
 import { CHARS_PER_SECOND } from '../api/reading.ts';
-import type { ProjectSettings } from '../api/stage-data.ts';
 import type { ProjectDetail, UploadResult } from '../api/types.ts';
 import { rejectionText } from '../api/upload-text.ts';
 import type { Services } from '../boot/services.ts';
@@ -22,6 +21,7 @@ const SETTINGS = {
   category: z.string().nullable().optional(),
   targetSec: z.number().nullable().optional(),
   speechRate: z.number().nullable().optional(),
+  tags: z.array(z.string()).optional(),
 };
 const CREATE = z.object({ name: z.string(), ...SETTINGS });
 const PATCH = z.object({ name: z.string().optional(), ...SETTINGS });
@@ -41,7 +41,7 @@ export function projectRoutes(s: Services): (app: Hono) => void {
 
     app.post('/api/projects', async (c) => {
       const { name, ...settings } = await jsonBody(c.req.raw, CREATE);
-      const row = s.projects.create(name, settings as Partial<ProjectSettings> & { speechRate?: number | null });
+      const row = s.projects.create(name, settings as Omit<ProjectPatch, 'name'>);
       return c.json(projectDetail(s, row.id), 201);
     });
 
@@ -51,8 +51,8 @@ export function projectRoutes(s: Services): (app: Hono) => void {
       const id = pathId(c.req.param('id'));
       // 준 칸만 고친다(이름, 분류, 목표 길이). 분류와 목표 길이는 null 로 지운다
       const patch = await jsonBody(c.req.raw, PATCH);
-      if (patch.name === undefined && patch.category === undefined && patch.targetSec === undefined && patch.speechRate === undefined) {
-        throw new ParamError('고칠 것이 없습니다. name, category, targetSec, speechRate 중 하나를 주세요.');
+      if (Object.values(patch).every((v) => v === undefined)) {
+        throw new ParamError('고칠 것이 없습니다. name, category, targetSec, speechRate, tags 중 하나를 주세요.');
       }
       const before = s.projects.get(id).speechRate;
       const after = s.projects.update(id, patch as ProjectPatch).speechRate;
