@@ -143,7 +143,7 @@ jobs:
           "$file" --check
 
   # GitHub 의 arm64 macOS 러너는 자리가 없으면 15분 뒤 취소된다(2026-12-24 실측). 그때는 확인하지 못했다고 알리고
-  # 올린다. 띄워 보다가 실패한 것은 올리지 않는다
+  # 올린다(그때의 결과는 `abandoned`, 실측). 띄워 보다가 실패한 것은 올리지 않는다
   native-mac-arm:
     name: 기동 확인 macos-arm64
     needs: [pick, build]
@@ -166,7 +166,7 @@ jobs:
     if: >-
       !cancelled() && github.event_name != 'pull_request' &&
       needs.build.result == 'success' && needs.native.result == 'success' &&
-      (needs.native-mac-arm.result == 'success' || needs.native-mac-arm.result == 'cancelled')
+      (needs.native-mac-arm.result == 'success' || needs.native-mac-arm.result == 'abandoned')
     runs-on: ubuntu-latest
     permissions:
       contents: write
