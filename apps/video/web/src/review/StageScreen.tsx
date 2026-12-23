@@ -2,6 +2,7 @@ import { itemFields } from '@api/item-fields.ts';
 import { type ProjectScreen, screenPath } from '@api/screens.ts';
 import { type PlanData, type ScenesData, type ScriptData, STAGE_LABELS, type StageName } from '@api/stage-data.ts';
 import type { JobView, ProjectDetail, StageView, VersionView } from '@api/types.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 import { api } from '../lib/api.ts';
@@ -97,7 +98,7 @@ export function StageScreen({
           {stage === 'SCENES' && version.id === v.currentId && version.status === 'APPROVED' && (
             <div className="callout info">
               <span style={{ flex: 1 }}>장면을 승인했습니다. 마무리 화면에 요약과 내보내기, 촬영 준비 목록이 있습니다.</span>
-              <a className="btn sm primary" href={screenPath({ screen: 'finish', projectId })} onClick={onLink}>
+              <a className="btn sm primary" href={appUrl(screenPath({ screen: 'finish', projectId }))} onClick={onLink}>
                 마무리 보기
               </a>
             </div>
@@ -187,7 +188,7 @@ function EmptyStage({ view, icon }: { readonly view: StageView; readonly icon: R
           <>
             <b>아직 {label}을 만들 수 없습니다</b>
             <span className="hint">{view.actions.run}</span>
-            <a className="btn" href={screenPath({ screen: UPSTREAM[view.stage], projectId: view.projectId })} onClick={onLink}>
+            <a className="btn" href={appUrl(screenPath({ screen: UPSTREAM[view.stage], projectId: view.projectId }))} onClick={onLink}>
               앞 단계로
             </a>
           </>

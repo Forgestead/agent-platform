@@ -8,10 +8,12 @@ export interface Unit {
   readonly root: string;
   /** 시험을 돌릴 폴더. */
   readonly main: string;
-  /** 화면 앱 폴더. 없으면 빈 글. */
+  /** 화면 앱 폴더. 둘이면 빈칸으로 잇고, 없으면 빈 글. */
   readonly web: string;
   /** 실행 파일 이름. 없으면 빈 글. */
   readonly exe: string;
+  /** 제품 틀 점검(`product:check`)을 돌린다. */
+  readonly product: boolean;
   readonly lint: boolean;
   /** macOS, Windows 에서도 확인하는 때: 늘, main 에 병합했을 때만, 안 함. */
   readonly allOs: 'always' | 'main' | 'never';
@@ -23,19 +25,21 @@ const product = (name: string, allOs: Unit['allOs']): Unit => ({
   main: `apps/${name}/server`,
   web: `apps/${name}/web`,
   exe: `${name}-agent`,
+  product: true,
   lint: true,
   allOs,
 });
 
 export const UNITS: readonly Unit[] = [
-  { name: 'core', root: 'packages/core/', main: 'packages/core', web: '', exe: '', lint: true, allOs: 'always' },
+  { name: 'core', root: 'packages/core/', main: 'packages/core', web: '', exe: '', product: false, lint: true, allOs: 'always' },
+  { name: 'contract', root: 'packages/contract/', main: 'packages/contract', web: '', exe: '', product: false, lint: true, allOs: 'never' },
+  { name: 'platform', root: 'apps/platform/', main: 'apps/platform/server', web: 'apps/platform/web apps/platform/phone', exe: 'agent-platform', product: false, lint: true, allOs: 'main' },
   product('dev', 'main'),
   product('research', 'never'),
   product('video', 'never'),
-  { name: 'mobile', root: 'apps/mobile/', main: 'apps/mobile/hub', web: 'apps/mobile/web', exe: '', lint: false, allOs: 'never' },
 ];
 
-export interface Job extends Pick<Unit, 'name' | 'main' | 'web' | 'exe' | 'lint'> {
+export interface Job extends Pick<Unit, 'name' | 'main' | 'web' | 'exe' | 'product' | 'lint'> {
   readonly os: string;
 }
 
@@ -60,10 +64,10 @@ export function plan(files: readonly string[] | null, ctx: Context): { jobs: Job
   const all = code === null || code.some((f) => f.startsWith('packages/') || !f.startsWith('apps/'));
   const picked = UNITS.filter((u) => all || code.some((f) => f.startsWith(u.root)));
   const jobs = picked.flatMap((u) => {
-    const { name, main, web, exe, lint } = u;
+    const { name, main, web, exe, product, lint } = u;
     const wide = !ctx.privateRepo && (u.allOs === 'always' || (u.allOs === 'main' && ctx.main));
     const oses = wide ? ['ubuntu-latest', 'macos-latest', 'windows-latest'] : ['ubuntu-latest'];
-    return oses.map((os) => ({ name, main, web, exe, lint, os }));
+    return oses.map((os) => ({ name, main, web, exe, product, lint, os }));
   });
   return { jobs, e2e: picked.some((u) => u.name === 'dev') };
 }

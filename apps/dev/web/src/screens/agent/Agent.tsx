@@ -1,6 +1,7 @@
 import './agent.css';
 
 import type { IssueSessionView } from '@api/agent.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
@@ -41,7 +42,7 @@ function toWorkspace(s: IssueSessionView): void {
     toast('넘겨줄 글을 저장하지 못했습니다', 'err');
     return;
   }
-  shell.go('/workspace');
+  shell.go(appUrl('/workspace'));
 }
 
 export function Agent({ hash }: ScreenProps) {

@@ -1,0 +1,56 @@
+import type { PlatformId } from '@forgestead/agent-core/api/peers.ts';
+import { log } from '@forgestead/agent-core/log.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
+import { compatibility, STATUS_PATH } from '@forgestead/contract/manifest.ts';
+import { parseStatus } from '@forgestead/contract/parse.ts';
+import type { Status } from '@forgestead/contract/status.ts';
+
+import type { OverviewView, PlatformOverview } from './api/overview.ts';
+import type { PlatformView } from './api/platforms.ts';
+import { type Manifests, type ReadJson, readJson, valid } from './platforms/manifests.ts';
+
+/** 켜진 플랫폼의 소개서와 상태를 모은다. 하나가 답하지 않아도 나머지는 보인다. */
+export class Overview {
+  readonly #list: () => readonly PlatformView[];
+  readonly #manifests: Manifests;
+  readonly #read: ReadJson;
+
+  constructor(list: () => readonly PlatformView[], manifests: Manifests, read: ReadJson = readJson) {
+    this.#list = list;
+    this.#manifests = manifests;
+    this.#read = read;
+  }
+
+  async view(): Promise<OverviewView> {
+    return { platforms: await Promise.all(this.#list().map((p) => this.#one(p))) };
+  }
+
+  async #one(p: PlatformView): Promise<PlatformOverview> {
+    // 꺼진 뒤에도 켜져 있을 때 받은 아이콘을 보인다
+    const none = { ...p, icon: this.#manifests.last(p.id)?.icon ?? null, home: `/${p.id}/`, status: null };
+    if (p.state !== 'running' || p.port === null) {
+      return { ...none, problem: null };
+    }
+    try {
+      const manifest = await this.#manifests.of(p.id, p.port, p.version);
+      const fit = compatibility(manifest.contract);
+      const shown = { ...none, icon: manifest.icon, home: appUrl(manifest.home, `/${p.id}`) };
+      if (fit !== 'ok') {
+        return {
+          ...shown,
+          problem: fit === 'update-shell' ? '통합 틀을 새 판으로 올려야 합니다.' : '이 플랫폼을 새 판으로 올려야 합니다.',
+        };
+      }
+      return { ...shown, status: placed(valid(parseStatus(await this.#read(p.port, STATUS_PATH))), p.id), problem: null };
+    } catch (e) {
+      log.warn(`${p.name} 의 상태를 읽지 못했습니다: ${e instanceof Error ? e.message : String(e)}`);
+      return { ...none, problem: '상태를 읽지 못했습니다. 통합 틀보다 오래된 판일 수 있습니다.' };
+    }
+  }
+}
+
+/** 플랫폼 안의 경로를 틀의 주소로 */
+function placed(s: Status, id: PlatformId): Status {
+  const at = <T extends { readonly href: string }>(x: T): T => ({ ...x, href: appUrl(x.href, `/${id}`) });
+  return { ...s, turns: s.turns.map(at), jobs: s.jobs.map(at), notices: s.notices.map(at) };
+}

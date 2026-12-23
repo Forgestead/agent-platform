@@ -1,5 +1,6 @@
 import type { SystemStatus } from '@api/common.ts';
 import type { DoctorReport } from '@api/settings.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import { type ChangeEvent, useEffect, useRef, useState } from 'react';
 
 import { api } from '../../lib/api.ts';
@@ -12,7 +13,7 @@ import { BUNDLE_MAX_BYTES, BUNDLE_MAX_SHOWN, countsOf, parseBundle, stdioOf, vis
  * 시스템 카드: 실행 정보 · 설치 점검 · 구성 묶음 내보내기/가져오기 · 재시작. 상태는 처음에 한 번, 설치 점검은 처음과 「다시 점검」 때만
  * (서버가 60초 기억한다 — 외부 프로세스·네트워크를 부른다).
  */
-const RUN_MODE: Readonly<Record<string, string>> = { systemd: '서비스(systemd)', direct: '직접 실행' };
+const RUN_MODE: Readonly<Record<string, string>> = { systemd: '서비스(systemd)', shell: '통합 틀', direct: '직접 실행' };
 const DOC_BADGE: Readonly<Record<string, readonly [string, string]>> = {
   ok: ['ok', '정상'],
   warn: ['wait', '주의'],
@@ -218,7 +219,7 @@ export function SystemCard({ onImported }: { readonly onImported: () => void }) 
         <span>구성 묶음</span>
       </div>
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-        <a className="btn sm" href="/api/bundle/export" download>
+        <a className="btn sm" href={appUrl('/api/bundle/export')} download>
           내보내기
         </a>
         <button type="button" className="btn sm" onClick={() => file.current?.click()}>

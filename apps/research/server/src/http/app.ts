@@ -12,6 +12,7 @@ import { Hono } from 'hono';
 import { APP_DIR } from '../app-info.ts';
 import type { Services } from '../boot/services.ts';
 import { researchSelf } from '../config/peers.ts';
+import { shellStatus } from '../shell/status.ts';
 import { eventsRoute } from './events-route.ts';
 import { experimentRoutes } from './experiment-routes.ts';
 import { harnessRoutes } from './harness-routes.ts';
@@ -19,6 +20,7 @@ import { jobRoutes } from './job-routes.ts';
 import { projectRoutes } from './project-routes.ts';
 import { referenceRoutes } from './reference-routes.ts';
 import { errorBody, errorResponse } from './respond.ts';
+import { shellRoutes } from './shell-routes.ts';
 import { systemRoutes } from './system-routes.ts';
 
 /** API 라우트를 모은 Hono 앱. 오류는 `{ ok: false, result }`(`respond.ts`): 입력 400, 없음 404, 충돌 409, 그 밖 500. */
@@ -38,6 +40,8 @@ export function createApi(s: Services, exit: (code: number) => void): Hono {
   systemControlRoutes(app, { supervised: supervised(s.config.runMode), busy: () => s.busy(), exit });
   // 상단바 「플랫폼 전환」 메뉴: GET /api/platforms, 다른 제품의 확인 호출 GET /api/platforms/self
   peerRoutes(app, { self: researchSelf(s.config.version, s.config.port), opts: s.config.peers });
+  // 통합 틀이 읽는 소개서와 상태
+  shellRoutes(s.config.version, () => shellStatus(s))(app);
   return app;
 }
 

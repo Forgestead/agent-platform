@@ -1,4 +1,5 @@
 import { JOB_KINDS } from '@api/research.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import { useState } from 'react';
 
 import { MetricPanel } from '../../charts/MetricPanel.tsx';
@@ -108,7 +109,7 @@ export function Overview({ projectId }: { readonly projectId: number }) {
           </button>
           <a
             className="btn"
-            href={api.reportUrl(projectId)}
+            href={appUrl(api.reportUrl(projectId))}
             download
             title="연구 질문, 최근 7일, 실험과 가설 판정, 발견, 참고 문헌, 할 일을 Markdown 파일로 받습니다(Claude 를 부르지 않습니다)"
           >

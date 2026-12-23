@@ -1,4 +1,5 @@
 import type { AssetView } from '@api/types.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 
 import { api, fileUrl } from '../../lib/api.ts';
 import { bytes } from '../../lib/format.ts';
@@ -68,8 +69,8 @@ export function MaterialCard({ a }: { readonly a: AssetView }) {
         </span>
       </div>
       {t.cls === 'img' && (
-        <a className="thumb" href={fileUrl(a.projectId, a.path)} target="_blank" rel="noreferrer" title={`${a.file} 크게 보기`}>
-          <img src={fileUrl(a.projectId, a.path)} alt={a.analysis?.summary ?? a.file} loading="lazy" decoding="async" />
+        <a className="thumb" href={appUrl(fileUrl(a.projectId, a.path))} target="_blank" rel="noreferrer" title={`${a.file} 크게 보기`}>
+          <img src={appUrl(fileUrl(a.projectId, a.path))} alt={a.analysis?.summary ?? a.file} loading="lazy" decoding="async" />
         </a>
       )}
       {a.analysis !== null && (
@@ -97,13 +98,13 @@ export function MaterialCard({ a }: { readonly a: AssetView }) {
       {a.status === 'FAILED' && a.error !== null && <div className="err">{a.error}</div>}
       <AssetComment a={a} />
       <div className="acts">
-        <a className="btn sm" href={fileUrl(a.projectId, a.path)} target="_blank" rel="noreferrer">
+        <a className="btn sm" href={appUrl(fileUrl(a.projectId, a.path))} target="_blank" rel="noreferrer">
           열기
         </a>
         {a.extractedFile !== null && (
           <a
             className="btn sm"
-            href={fileUrl(a.projectId, a.extractedFile)}
+            href={appUrl(fileUrl(a.projectId, a.extractedFile))}
             target="_blank"
             rel="noreferrer"
             title="서버가 뽑은 슬라이드 글과 발표자 노트"

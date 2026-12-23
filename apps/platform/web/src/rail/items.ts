@@ -1,0 +1,61 @@
+import type { OverviewView } from '@api/overview.ts';
+
+import { PLAIN_ICON, STATE_LABEL } from '../lib/overview.ts';
+
+/** 왼쪽 메뉴의 한 칸 */
+export interface RailItem {
+  readonly id: string;
+  readonly label: string;
+  readonly icon: string;
+  readonly href: string;
+  readonly current: boolean;
+  /** 내 차례 수. 없으면 0. */
+  readonly count: number;
+  /** 켜져 있지 않은 플랫폼의 상태 */
+  readonly state: 'on' | 'off' | 'busy' | 'err';
+  readonly title: string;
+}
+
+const ICONS = {
+  home: 'M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z',
+  notices: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4',
+  mobile: 'M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 16 21H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3zM11 18h2',
+  settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
+} as const;
+
+/**
+ * 메뉴에 놓을 것: 홈, 설치된 플랫폼, 아래쪽에 틀의 화면. 설치하지 않은 플랫폼은 보이지 않는다.
+ * `last` 는 플랫폼마다 마지막에 보던 주소다. 다른 플랫폼에서 돌아오면 보던 자리로 가고, 그 플랫폼 안에서 누르면 첫 화면으로 간다.
+ */
+export function railItems(
+  view: OverviewView | null,
+  pathname: string,
+  last: (id: string) => string | null,
+): { readonly top: readonly RailItem[]; readonly bottom: readonly RailItem[] } {
+  const here = pathname.split('/')[1] ?? '';
+  const own = (id: keyof typeof ICONS, label: string, href: string, count = 0): RailItem => ({
+    id,
+    label,
+    icon: ICONS[id],
+    href,
+    current: here === href.slice(1),
+    count,
+    state: 'on',
+    title: count > 0 ? `${label}, 내 차례 ${count}건` : label,
+  });
+  const platforms = (view?.platforms ?? [])
+    .filter((p) => p.state !== 'missing')
+    .map((p): RailItem => {
+      const count = p.status?.turns.length ?? 0;
+      const state = p.state === 'running' ? 'on' : p.state === 'failed' ? 'err' : p.state === 'stopped' ? 'off' : 'busy';
+      const extra = p.state !== 'running' ? `, ${STATE_LABEL[p.state]}` : count > 0 ? `, 내 차례 ${count}건` : '';
+      const current = here === p.id;
+      const href = (current ? null : last(p.id)) ?? p.home;
+      return { id: p.id, label: p.label, icon: p.icon ?? PLAIN_ICON, href, current, count, state, title: `${p.name}${extra}` };
+    });
+  const turns = platforms.reduce((n, p) => n + p.count, 0);
+  return {
+    top: [own('home', '홈', '/', turns), ...platforms],
+    bottom: [own('notices', '알림', '/notices'), own('mobile', '모바일', '/mobile'), own('settings', '설정', '/settings')],
+  };
+}

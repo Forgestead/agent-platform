@@ -1,4 +1,5 @@
 import type { GitDiffResult, TurnDiffResult } from '@api/workspace.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import { type ReactNode, useMemo } from 'react';
 
 import { api } from '../../lib/api.ts';
@@ -124,7 +125,7 @@ export function View({ ws, st }: { readonly ws: number; readonly st: PanelState 
   if (d.image === true) {
     return (
       <div className="fimg">
-        <img src={api.workspace.rawUrl(ws, p, d.mtime)} alt={d.name} />
+        <img src={appUrl(api.workspace.rawUrl(ws, p, d.mtime))} alt={d.name} />
       </div>
     );
   }

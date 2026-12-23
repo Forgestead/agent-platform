@@ -1,6 +1,7 @@
 import type { AgentOverview } from '@api/agent.ts';
 import { SCREENS } from '@api/screens.ts';
 import type { UsageSummary } from '@api/usage.ts';
+import { appUrl, inShell } from '@forgestead/contract/base.ts';
 import { type MouseEvent as ReactMouseEvent, useEffect, useMemo, useState } from 'react';
 
 import { api } from '../lib/api.ts';
@@ -26,7 +27,7 @@ import { batteryView, type ChipView, chipView, isUsageSummary } from './views.ts
 export function TopBar({ active }: { readonly active: string }) {
   return (
     <header className="top" id="topbar">
-      <a className="brand" href="/home" title="Dev Agent">
+      <a className="brand" href={appUrl('/home')} title="Dev Agent">
         <div className="logo">
           <Logo />
         </div>
@@ -37,10 +38,10 @@ export function TopBar({ active }: { readonly active: string }) {
           </div>
         </div>
       </a>
-      <PlatformSwitcher active={active} />
+      {inShell ? null : <PlatformSwitcher active={active} />}
       <nav className="nav">
         {SCREENS.map((s) => (
-          <a key={s.id} href={s.path} title={s.label} aria-label={s.label} className={active === s.id ? 'on' : ''}>
+          <a key={s.id} href={appUrl(s.path)} title={s.label} aria-label={s.label} className={active === s.id ? 'on' : ''}>
             {TAB_ICONS[s.id]?.()}
             <span className="nl">{s.label}</span> <span className="k">Alt+{s.key}</span>
           </a>
@@ -82,7 +83,7 @@ function AgentChip() {
     }
   }, 30_000);
   return (
-    <a className={`chip ${view.cls}`} id="agentChip" href="/agent" title="에이전트 대시보드로 이동">
+    <a className={`chip ${view.cls}`} id="agentChip" href={appUrl('/agent')} title="에이전트 대시보드로 이동">
       <span className="dot" />
       <span>{view.text}</span>
       <span style={{ opacity: 0.6 }}>
@@ -119,7 +120,7 @@ function Version() {
       .catch(() => {});
   }, []);
   return (
-    <a className="ver" id="verTag" href="/settings#s=system" title="Dev Agent 버전 — 설정 > 시스템">
+    <a className="ver" id="verTag" href={appUrl('/settings#s=system')} title="Dev Agent 버전 — 설정 > 시스템">
       {v ? `v${v}` : ''}
     </a>
   );
@@ -145,7 +146,7 @@ function Battery() {
   }
   const b = batteryView(d);
   return (
-    <a id="usageBattery" className={`battery ${b.cls}`} href="/home" title={b.title}>
+    <a id="usageBattery" className={`battery ${b.cls}`} href={appUrl('/home')} title={b.title}>
       <span className="bat">
         <i style={{ width: `${b.width}%` }} />
       </span>
@@ -256,7 +257,7 @@ function Notices() {
                 </>
               );
               return n.link ? (
-                <a key={`${n.t}-${i}`} className={cls} href={n.link}>
+                <a key={`${n.t}-${i}`} className={cls} href={appUrl(n.link)}>
                   {inner}
                 </a>
               ) : (

@@ -1,5 +1,6 @@
 import { STAGE_LABELS, type StageName } from '@api/stage-data.ts';
 import type { VersionView } from '@api/types.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import { useEffect, useRef, useState } from 'react';
 
 import { api, exportUrl } from '../lib/api.ts';
@@ -93,7 +94,7 @@ function DocDialog(props: { readonly title: string; readonly text: string; reado
         <button className="btn sm" onClick={() => void copy()}>
           복사
         </button>
-        <a className="btn sm" href={props.downloadUrl} download="">
+        <a className="btn sm" href={appUrl(props.downloadUrl)} download="">
           받기 (.md)
         </a>
         <button ref={closeButton} className="btn sm primary" onClick={() => ref.current?.close()}>

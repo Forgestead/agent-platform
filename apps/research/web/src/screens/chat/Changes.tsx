@@ -1,4 +1,5 @@
 import type { ChatChanges, CommandView, FileEdit } from '@api/views.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import { useEffect, useState } from 'react';
 
 import { api, errorText } from '../../lib/api.ts';
@@ -60,7 +61,7 @@ function EditList({ edits, projectId }: { readonly edits: readonly FileEdit[]; r
         return (
           <details key={i} className="chg-file" open={edits.length <= 3}>
             <summary>
-              <a href={api.fileUrl(projectId, e.path)} target="_blank" rel="noopener noreferrer" title="파일 열기(새 탭)">
+              <a href={appUrl(api.fileUrl(projectId, e.path))} target="_blank" rel="noopener noreferrer" title="파일 열기(새 탭)">
                 {e.path}
               </a>
               <span className="muted">{e.kind === 'write' ? '새로 씀' : '고침'}</span>

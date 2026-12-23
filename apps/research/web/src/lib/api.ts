@@ -41,6 +41,7 @@ import type {
   SystemView,
   TodoView,
 } from '@api/views.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 
 /**
  * 서버 API 호출(경로 한 곳). 응답 모양은 서버와 함께 쓰는 `server/src/api/views.ts` 의 타입이다.
@@ -67,7 +68,7 @@ async function send(method: Method, url: string, body?: unknown, signal?: AbortS
     init.body = JSON.stringify(body);
   }
   try {
-    return await fetch(url, init);
+    return await fetch(appUrl(url), init);
   } catch (e) {
     if ((e as Error).name === 'AbortError') {
       throw e;

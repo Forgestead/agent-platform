@@ -1,6 +1,6 @@
 # 실행 파일 릴리스. 버전을 올린 PR 을 병합하면 tag.yml 이 태그(<플랫폼>-v<버전>)를 만들고 이 워크플로를 그 태그로 부른다.
 # 다섯 가지 실행 파일을 Ubuntu 하나에서 교차 빌드하고, 네 OS 에서 띄워 본 뒤 릴리스에 올린다.
-# 릴리스 파일을 바꾸는 PR 에서는 세 플랫폼 모두 빌드와 Linux 확인까지만 한다.
+# 릴리스 파일을 바꾸는 PR 에서는 플랫폼과 통합 틀 모두 빌드와 Linux 확인까지만 한다.
 name: release
 
 on:
@@ -26,18 +26,18 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       apps: ${{ steps.pick.outputs.apps }}
-      app: ${{ steps.pick.outputs.app }}
+      exe: ${{ steps.pick.outputs.exe }}
     steps:
       - uses: actions/checkout@v4
       - id: pick
         run: |
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            echo 'apps=["dev","research","video"]' >> "$GITHUB_OUTPUT"
+            echo 'apps=["dev","research","video","platform"]' >> "$GITHUB_OUTPUT"
             exit 0
           fi
           app=${GITHUB_REF_NAME%%-v*}
           case "$GITHUB_REF_TYPE:$app" in
-            tag:dev | tag:research | tag:video) ;;
+            tag:dev | tag:research | tag:video | tag:platform) ;;
             *) echo "플랫폼 태그(<플랫폼>-v<버전>)에서 돌립니다: $GITHUB_REF_NAME" >&2; exit 1 ;;
           esac
           version=$(jq -r .version "apps/$app/server/package.json")
@@ -45,7 +45,8 @@ jobs:
             echo "태그($GITHUB_REF_NAME)가 apps/$app/server/package.json 의 버전($version)과 다릅니다." >&2
             exit 1
           fi
-          echo "app=$app" >> "$GITHUB_OUTPUT"
+          if [ "$app" = platform ]; then exe=agent-platform; else exe=$app-agent; fi
+          echo "exe=$exe" >> "$GITHUB_OUTPUT"
           echo "apps=[\"$app\"]" >> "$GITHUB_OUTPUT"
 
   build:
@@ -59,6 +60,8 @@ jobs:
         app: ${{ fromJSON(needs.pick.outputs.apps) }}
     env:
       APP: ${{ matrix.app }}
+      # 실행 파일 이름. 통합 틀만 앞뒤가 다르다
+      EXE: ${{ matrix.app == 'platform' && 'agent-platform' || format('{0}-agent', matrix.app) }}
     defaults:
       run:
         working-directory: apps/${{ matrix.app }}/server
@@ -71,11 +74,11 @@ jobs:
       - name: 의존성 설치
         run: bun install --frozen-lockfile
       - name: 화면 앱 빌드
-        run: cd ../web && bun run build
+        run: for d in ../web ../phone; do if [ -d "$d" ]; then (cd "$d" && bun run build) || exit 1; fi; done
       # x64 는 baseline(AVX2 없는 오래된 CPU 에서도 돈다)
       - name: 실행 파일 빌드
         run: |
-          build() { bun run build --target="$1" --outfile="dist/$APP-agent-$2"; }
+          build() { bun run build --target="$1" --outfile="dist/$EXE-$2"; }
           build bun-linux-x64-baseline linux-x64
           build bun-linux-arm64 linux-arm64
           build bun-darwin-arm64 macos-arm64
@@ -85,25 +88,28 @@ jobs:
       - name: 실행 파일 기동 확인
         run: |
           mv "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/node_modules"
-          mkdir "$RUNNER_TEMP/run" && cp "dist/$APP-agent-linux-x64" "$RUNNER_TEMP/run/"
-          (cd "$RUNNER_TEMP/run" && "./$APP-agent-linux-x64" --check)
+          mkdir "$RUNNER_TEMP/run" && cp "dist/$EXE-linux-x64" "$RUNNER_TEMP/run/"
+          (cd "$RUNNER_TEMP/run" && "./$EXE-linux-x64" --check)
           mv "$RUNNER_TEMP/node_modules" "$GITHUB_WORKSPACE/node_modules"
       - name: systemd 유닛 확인(기동, 재시작, 종료)
         run: |
-          if [ -f release/check-systemd.sh ]; then
-            bash release/check-systemd.sh "dist/$APP-agent-linux-x64"
+          if [ ! -f "release/$EXE.service" ]; then
+            echo '유닛 파일을 내지 않습니다.'
+          elif [ -f release/check-systemd.sh ]; then
+            bash release/check-systemd.sh "dist/$EXE-linux-x64"
           else
             bash "$GITHUB_WORKSPACE/packages/core/src/product/check-systemd.sh" \
-              "dist/$APP-agent-linux-x64" "release/$APP-agent.service" "$APP-agent" "${APP^^}_AGENT_PORT"
+              "dist/$EXE-linux-x64" "release/$EXE.service" "$EXE" "${APP^^}_AGENT_PORT"
           fi
       - name: 올릴 파일 모으기
         run: |
           mkdir out
-          cp dist/"$APP"-agent-* dist/THIRD_PARTY_NOTICES.md release/INSTALL.md "release/$APP-agent.service" out/
+          cp dist/"$EXE"-* dist/THIRD_PARTY_NOTICES.md release/INSTALL.md out/
+          if [ -f "release/$EXE.service" ]; then cp "release/$EXE.service" out/; fi
           # Apache-2.0 은 배포할 때 라이선스와 NOTICE 를 함께 주어야 한다
           cp "$GITHUB_WORKSPACE/LICENSE" out/LICENSE.txt
           if [ -f ../NOTICE ]; then cp ../NOTICE out/NOTICE.txt; fi
-          (cd out && sha256sum "$APP"-agent-* > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          (cd out && sha256sum "$EXE"-* > SHA256SUMS.txt && cat SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'pull_request'
         with:
@@ -133,7 +139,7 @@ jobs:
       - name: 띄워 보기
         shell: bash
         run: |
-          file=./${{ needs.pick.outputs.app }}-agent-${{ matrix.asset }}
+          file=./${{ needs.pick.outputs.exe }}-${{ matrix.asset }}
           chmod +x "$file"
           "$file" --check
 

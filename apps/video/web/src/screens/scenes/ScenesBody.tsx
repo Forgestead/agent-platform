@@ -1,5 +1,6 @@
 import { type Scene, type ScenesData, type ScriptData, SHOT_LABELS, SHOT_TYPES, type ShotType } from '@api/stage-data.ts';
 import { spans, timecode, timeRange } from '@api/timecode.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 
 import { fileUrl } from '../../lib/api.ts';
 import { seconds } from '../../lib/format.ts';
@@ -78,13 +79,13 @@ function SceneFrame({ scene, color }: { readonly scene: Scene; readonly color: s
       {image !== undefined && (
         <a
           className="thumb"
-          href={fileUrl(review.projectId, `materials/${image}`)}
+          href={appUrl(fileUrl(review.projectId, `materials/${image}`))}
           target="_blank"
           rel="noreferrer"
           title={`${image} 크게 보기`}
         >
           <img
-            src={fileUrl(review.projectId, `materials/${image}`)}
+            src={appUrl(fileUrl(review.projectId, `materials/${image}`))}
             alt={`장면 ${scene.no} 이미지: ${image}`}
             loading="lazy"
             decoding="async"

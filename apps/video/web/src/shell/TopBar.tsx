@@ -1,6 +1,7 @@
 import { PROJECT_SCREEN_LABELS, projectIdOf, type ProjectScreen, screenPath, type ScreenRoute, TAB_SCREENS } from '@api/screens.ts';
 import type { StageName } from '@api/stage-data.ts';
 import type { ProjectSummary, SystemStatus } from '@api/types.ts';
+import { appUrl, inShell } from '@forgestead/contract/base.ts';
 import { useEffect, useState } from 'react';
 
 import { api } from '../lib/api.ts';
@@ -24,7 +25,7 @@ export function TopBar({ route, project }: { readonly route: ScreenRoute; readon
   const projectId = projectIdOf(route);
   return (
     <header className="top">
-      <a className="brand" href="/" onClick={onLink} title="Video Agent — 프로젝트 보드">
+      <a className="brand" href={appUrl('/')} onClick={onLink} title="Video Agent — 프로젝트 보드">
         <div className="logo">
           <Logo />
         </div>
@@ -33,9 +34,9 @@ export function TopBar({ route, project }: { readonly route: ScreenRoute; readon
           <div className="s">유튜브 영상 기획</div>
         </div>
       </a>
-      <PlatformSwitcher screenKey={screenPath(route)} />
+      {inShell ? null : <PlatformSwitcher screenKey={screenPath(route)} />}
       <nav className="nav" aria-label="화면">
-        <a href="/" onClick={onLink} className={route.screen === 'board' ? 'on' : ''} title="프로젝트 보드 (Alt+1)">
+        <a href={appUrl('/')} onClick={onLink} className={route.screen === 'board' ? 'on' : ''} title="프로젝트 보드 (Alt+1)">
           {SCREEN_ICONS.board()}
           <span className="nl">보드</span> <span className="k">Alt+1</span>
         </a>
@@ -43,7 +44,7 @@ export function TopBar({ route, project }: { readonly route: ScreenRoute; readon
           TAB_SCREENS.map((screen, i) => (
             <a
               key={screen}
-              href={screenPath({ screen, projectId })}
+              href={appUrl(screenPath({ screen, projectId }))}
               onClick={onLink}
               className={route.screen === screen ? 'on' : ''}
               title={`${PROJECT_SCREEN_LABELS[screen]} (Alt+${i + 2})`}

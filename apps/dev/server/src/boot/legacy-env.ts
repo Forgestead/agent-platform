@@ -69,7 +69,7 @@ export function legacyHints(keys: LegacyKeys): string[] {
   }
   if (keys.messenger.length > 0) {
     out.push(
-      `메신저(텔레그램) 연결은 3.11.0 에서 뺐습니다. .env 의 옛 키(${keys.messenger.join(', ')})는 더 읽히지 않으니 지우세요 — 밖에서는 폰 웹앱(agent-mobile)으로 확인합니다.`,
+      `메신저(텔레그램) 연결은 3.11.0 에서 뺐습니다. .env 의 옛 키(${keys.messenger.join(', ')})는 더 읽히지 않으니 지우세요 — 밖에서는 폰 웹앱(통합 틀의 「모바일 연동」)으로 확인합니다.`,
     );
   }
   return out;

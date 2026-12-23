@@ -1,4 +1,5 @@
 import type { ProjectSettingsView } from '@api/settings.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { api } from '../../lib/api.ts';
@@ -100,7 +101,7 @@ export function ProjectSettings({ path, reload }: { readonly path: string; reado
         </span>
         <span className="pst">{path} 설정</span>
         <span className="sp" />
-        <a className="more" href={`/settings${sectionHash('projects')}`}>
+        <a className="more" href={appUrl(`/settings${sectionHash('projects')}`)}>
           닫기
         </a>
       </h2>

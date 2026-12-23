@@ -60,6 +60,7 @@ function licenseText(dir: string): string | null {
 /**
  * 라이선스 파일을 싣지 않은 패키지의 라이선스 글(`product/licenses/<이름>.txt`, 범위 이름의 `/` 는 `__`).
  * 그 패키지 저장소의 같은 판 LICENSE 를 넣어 둔다 — 예: drizzle-orm(Apache-2.0 은 받는 사람에게 라이선스 글을 주어야 한다).
+ * 저장소의 그 폴더에도 LICENSE 가 없으면(proxy-agent-negotiate) 같은 저장소, 같은 저자의 옆 패키지 것을 넣는다.
  */
 export const LICENSE_OVERRIDES = resolve(import.meta.dir, 'licenses');
 

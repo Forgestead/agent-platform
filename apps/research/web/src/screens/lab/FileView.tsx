@@ -1,3 +1,4 @@
+import { appUrl } from '@forgestead/contract/base.ts';
 import { useState } from 'react';
 
 import { api } from '../../lib/api.ts';
@@ -42,7 +43,7 @@ export function FileView({
             {raw ? '읽기 모양' : '원문'}
           </button>
         ) : null}
-        <a className="btn sm" href={url} target="_blank" rel="noreferrer">
+        <a className="btn sm" href={appUrl(url)} target="_blank" rel="noreferrer">
           <External /> 새 창
         </a>
         <button type="button" className="icon-btn" onClick={onClose} aria-label="파일 닫기">
@@ -51,7 +52,7 @@ export function FileView({
       </div>
       <div className="lab-file-b">
         {image ? (
-          <img src={url} alt={path} className="lab-file-img" />
+          <img src={appUrl(url)} alt={path} className="lab-file-img" />
         ) : res.data === null ? (
           res.error === null ? (
             <Skeleton lines={6} />

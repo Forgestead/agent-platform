@@ -27,7 +27,7 @@
 /* 작업 목록 접기(.sideoff): 목록을 숨겨 본문을 넓히고, 머리줄의 이름을 누르면 목록이 위에 겹쳐 뜬다(.sidepop) */
 .body.scr-workspace.sideoff { grid-template-columns: minmax(0, 1fr); }
 .scr-workspace.sideoff .wside, .scr-workspace.sideoff .splitter { display: none; }
-.scr-workspace.sideoff.sidepop .wside { display: flex; position: fixed; left: 22px; top: 74px; width: min(360px, calc(100vw - 44px)); height: auto; max-height: calc(100vh - 110px); z-index: 40; box-shadow: 0 22px 50px -14px rgba(0,0,0,.6); border-color: var(--line2); animation: up .12s ease-out; }
+.scr-workspace.sideoff.sidepop .wside { display: flex; position: fixed; left: calc(22px + var(--shell-rail, 0px)); top: 74px; width: min(360px, calc(100vw - 44px)); height: auto; max-height: calc(100vh - 110px); z-index: 40; box-shadow: 0 22px 50px -14px rgba(0,0,0,.6); border-color: var(--line2); animation: up .12s ease-out; }
 .scr-workspace.sideoff .whead .wt { cursor: pointer; border-radius: 9px; padding: 3px 9px; margin: -3px -9px; }
 .scr-workspace.sideoff .whead .wt:hover, .scr-workspace.sidepop .whead .wt { background: var(--surface2); }
 .scr-workspace.sideoff .whead .wpath { font-family: var(--font); font-size: 12px; }

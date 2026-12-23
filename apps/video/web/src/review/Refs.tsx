@@ -1,4 +1,5 @@
 import type { PageRef } from '@api/stage-data.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 
 import { fileUrl } from '../lib/api.ts';
 import { useReview } from './review-context.tsx';
@@ -27,7 +28,7 @@ export function Refs({ refs }: { readonly refs: readonly PageRef[] }) {
           ? fileUrl(review.projectId, `materials/${file}.md`)
           : `${fileUrl(review.projectId, `materials/${file}`)}${lower.endsWith('.pdf') && r.page !== null ? `#page=${r.page}` : ''}`;
         return (
-          <a key={i} className="chip" href={href} target="_blank" rel="noreferrer" title={`${file}${where} 열기`}>
+          <a key={i} className="chip" href={appUrl(href)} target="_blank" rel="noreferrer" title={`${file}${where} 열기`}>
             {file}
             {where}
           </a>

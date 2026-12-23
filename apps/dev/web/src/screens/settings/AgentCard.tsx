@@ -1,4 +1,5 @@
 import type { AgentModels, AgentModelsInfo } from '@api/settings.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import { useCallback, useEffect, useState } from 'react';
 
 import { api } from '../../lib/api.ts';
@@ -61,7 +62,7 @@ export function AgentCard({ reload }: { readonly reload: number }) {
         </span>
         에이전트 설정
         <span className="sp" />
-        <a className="more" href="/agent">
+        <a className="more" href={appUrl('/agent')}>
           대시보드 열기 <Arrow />
         </a>
       </h2>

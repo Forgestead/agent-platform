@@ -1,3 +1,4 @@
+import { appUrl, inShell } from '@forgestead/contract/base.ts';
 import type { ReactNode } from 'react';
 
 import { useLiveState } from '../lib/events.ts';
@@ -33,14 +34,14 @@ export function TopBar({ active, hasProject }: { readonly active: TabId; readonl
           <span className="s">연구 자동화</span>
         </span>
       </AppLink>
-      <PlatformSwitcher active={active} />
+      {inShell ? null : <PlatformSwitcher active={active} />}
       <ProjectPicker />
       {hasProject ? (
         <nav className="nav" aria-label="화면">
           {TABS.map((t) => (
             <a
               key={t.id}
-              href={t.path}
+              href={appUrl(t.path)}
               aria-current={active === t.id ? 'page' : undefined}
               className={active === t.id ? 'on' : ''}
               title={`${t.label} (Alt+${t.key})`}

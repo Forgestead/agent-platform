@@ -49,6 +49,7 @@ import type {
   WorkspaceThread,
   WorkspaceViewError,
 } from '@api/workspace.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 
 /**
  * 서버 API 호출. 응답 모양은 서버와 함께 쓰는 `server/src/api` 의 타입이다 — 서버 라우트가 같은 타입을 `satisfies` 로 따른다.
@@ -67,7 +68,7 @@ export class ApiError extends Error {
 }
 
 export async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
-  const res = await fetch(url, { cache: 'no-store', signal });
+  const res = await fetch(appUrl(url), { cache: 'no-store', signal });
   if (!res.ok) {
     throw new ApiError(res.status, `${url} — HTTP ${res.status}`);
   }
@@ -79,7 +80,7 @@ export async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> 
  * JSON 이 아니면(서버가 내려가 있음 등) 오류.
  */
 export async function getView<T>(url: string): Promise<T | WorkspaceViewError> {
-  return readResult<T | WorkspaceViewError>(url, await fetch(url, { cache: 'no-store' }));
+  return readResult<T | WorkspaceViewError>(url, await fetch(appUrl(url), { cache: 'no-store' }));
 }
 
 type FormValue = string | number | boolean | null | undefined | readonly string[];
@@ -97,19 +98,19 @@ export async function postForm<T>(url: string, body: Readonly<Record<string, For
       form.set(k, String(v));
     }
   }
-  return readResult<T>(url, await fetch(url, { method: 'POST', body: form }));
+  return readResult<T>(url, await fetch(appUrl(url), { method: 'POST', body: form }));
 }
 
 /** POST(파일 바이트 그대로) — 리서치 첨부 이미지 올리기. */
 export async function postBytes<T>(url: string, body: Blob): Promise<T> {
-  return readResult<T>(url, await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body }));
+  return readResult<T>(url, await fetch(appUrl(url), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body }));
 }
 
 /** POST(JSON 본문) — 구성 묶음 가져오기. */
 export async function postJson<T>(url: string, body: unknown): Promise<T> {
   return readResult<T>(
     url,
-    await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+    await fetch(appUrl(url), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   );
 }
 

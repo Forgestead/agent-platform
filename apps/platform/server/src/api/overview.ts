@@ -1,0 +1,17 @@
+import type { Status } from '@forgestead/contract/status.ts';
+
+import type { PlatformView } from './platforms.ts';
+
+/** 홈과 왼쪽 메뉴가 그리는 플랫폼 하나. 주소(`home`, 상태의 `href`)는 모두 틀의 주소(`/dev/…`)다. */
+export interface PlatformOverview extends PlatformView {
+  /** SVG path 의 `d`. 틀이 뜬 뒤로 한 번도 켜지지 않았으면 null. */
+  readonly icon: string | null;
+  readonly home: string;
+  readonly status: Status | null;
+  /** 켜져 있는데 상태를 보일 수 없는 까닭 */
+  readonly problem: string | null;
+}
+
+export interface OverviewView {
+  readonly platforms: readonly PlatformOverview[];
+}

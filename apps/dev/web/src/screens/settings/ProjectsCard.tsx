@@ -1,4 +1,5 @@
 import type { ProjectListItem } from '@api/settings.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { api } from '../../lib/api.ts';
@@ -116,7 +117,7 @@ export function ProjectsCard({ reload }: { readonly reload: number }) {
                 )}
                 <a
                   className="gear"
-                  href={`/settings${projectHash(p.path)}`}
+                  href={appUrl(`/settings${projectHash(p.path)}`)}
                   title="프로젝트 설정(개발·배포 브랜치·검사 명령)"
                   aria-label={`${p.path} 설정`}
                 >

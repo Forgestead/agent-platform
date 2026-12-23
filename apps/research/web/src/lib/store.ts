@@ -3,6 +3,7 @@ import type { ActiveJobsView, JobView, LiveMessage, ProjectView, QueueView, Syst
 import { useSyncExternalStore } from 'react';
 
 import { api, errorText } from './api.ts';
+import { linkedProject } from './router.ts';
 import { KEYS, readText, writeText } from './storage.ts';
 
 /**
@@ -33,6 +34,9 @@ let state: AppState = {
 };
 
 function savedProject(): number | null {
+  if (linkedProject !== null) {
+    return linkedProject;
+  }
   const v = Number(readText(KEYS.project));
   return Number.isSafeInteger(v) && v > 0 ? v : null;
 }

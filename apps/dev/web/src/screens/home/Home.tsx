@@ -5,6 +5,7 @@ import type { SystemStatus } from '@api/common.ts';
 import type { ResearchOverview, RoutineList, WorkspaceOverview, WorkspaceThreadRow } from '@api/lists.ts';
 import type { PlatformInfo } from '@api/platform.ts';
 import type { UsageSummary } from '@api/usage.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import { useState } from 'react';
 
 import { api } from '../../lib/api.ts';
@@ -109,7 +110,7 @@ export function Home(_props: ScreenProps) {
                 </>
               );
               return k.href ? (
-                <a key={k.label} className={`stat ${k.hot ? 'hot' : ''}`} href={k.href}>
+                <a key={k.label} className={`stat ${k.hot ? 'hot' : ''}`} href={appUrl(k.href)}>
                   {inner}
                 </a>
               ) : (
@@ -125,7 +126,7 @@ export function Home(_props: ScreenProps) {
           <span>
             아직 설정하지 않은 항목이 있습니다: <b>{setup.join(' · ')}</b>
           </span>
-          <a className="btn sm" href="/settings#s=system">
+          <a className="btn sm" href={appUrl('/settings#s=system')}>
             설치 점검 열기
           </a>
         </div>
@@ -143,7 +144,7 @@ export function Home(_props: ScreenProps) {
                   {a.text}
                 </span>
                 {a.href ? (
-                  <a href={a.href}>
+                  <a href={appUrl(a.href)}>
                     {a.action} <Arrow />
                   </a>
                 ) : null}
@@ -179,7 +180,7 @@ function ResearchCard({ rest }: { readonly rest: Rest | null }) {
         </span>
         리서치
         <span className="sp" />
-        <a className="more" href="/research">
+        <a className="more" href={appUrl('/research')}>
           리서치로 가기 <Arrow />
         </a>
       </h2>
@@ -192,7 +193,7 @@ function ResearchCard({ rest }: { readonly rest: Rest | null }) {
               <div className="md-empty">아직 리서치가 없습니다. 소스를 훑어 정리해 달라는 질문을 올려 보세요.</div>
             ) : (
               threads.slice(0, 6).map((t) => (
-                <a key={t.id} className="rrow" href={`/research#r=${t.id}`}>
+                <a key={t.id} className="rrow" href={appUrl(`/research#r=${t.id}`)}>
                   <span className={`badge ${R_CLS[t.state] ?? 'gray'}`}>{R_KOR[t.state] ?? t.state}</span>
                   <span className="rp" title={t.projects.join(', ')}>
                     {t.projects.map(shortEntry).join(' + ')}
@@ -207,7 +208,7 @@ function ResearchCard({ rest }: { readonly rest: Rest | null }) {
             )}
             {first !== undefined ? (
               // 루틴(예약 질의): 켜진 것 중 가장 먼저 돌 것 한 줄
-              <a className="rrow" href="/research">
+              <a className="rrow" href={appUrl('/research')}>
                 <span className="badge info">루틴 {routines.length}</span>
                 <span className="rq" title={routines.map((r) => r.name).join(', ')}>
                   다음 실행: {first.name}
@@ -237,7 +238,7 @@ function WorkspaceCard({ rest, data }: { readonly rest: Rest | null; readonly da
         </span>
         작업 공간
         <span className="sp" />
-        <a className="more" href="/workspace">
+        <a className="more" href={appUrl('/workspace')}>
           작업 공간으로 가기 <Arrow />
         </a>
       </h2>
@@ -246,7 +247,7 @@ function WorkspaceCard({ rest, data }: { readonly rest: Rest | null; readonly da
           <div className="md-empty">아직 대화가 없습니다. 작업 공간에서 할 일을 적어 보내 보세요.</div>
         ) : (
           list.map((t) => (
-            <a key={t.id} className="rrow" href={`/workspace#w=${t.workspaceId}&t=${t.id}`}>
+            <a key={t.id} className="rrow" href={appUrl(`/workspace#w=${t.workspaceId}&t=${t.id}`)}>
               <span className={`badge ${R_CLS[t.state] ?? 'gray'}`}>{W_KOR[t.state] ?? t.state}</span>
               <span className="rp" title={t.workspace ?? ''}>
                 {t.workspace}
@@ -273,7 +274,7 @@ function PortsCard({ rest }: { readonly rest: Rest | null }) {
         </span>
         연동 상태
         <span className="sp" />
-        <a className="more" href="/settings#s=system">
+        <a className="more" href={appUrl('/settings#s=system')}>
           설정 열기 <Arrow />
         </a>
       </h2>

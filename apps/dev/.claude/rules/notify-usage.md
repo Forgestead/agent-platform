@@ -25,7 +25,7 @@ paths:
 
 사용자가 알아야 할 일은 모두 알림함에 남긴다. 알림이 가는 곳은 이 하나다.
 
-- 폰의 푸시(agent-mobile 허브)는 `/api/notifications` 를 읽고 종류, 수준, 제목 머리말로 무엇인지 가른다.
+- 폰의 푸시(통합 틀 `apps/platform/server/src/mobile/push/`)는 `/api/notifications` 를 읽고 종류, 수준, 제목 머리말로 무엇인지 가른다.
   **제목 머리말을 바꾸면 허브의 `noticeItems` 도 함께 바꾼다.** 보는 머리말은 아래와 같다.
   「PR 올림」, 「실패 」, 「⏰」, 「(사용자 요청)」, 「사용량 한도」, 「루틴 」, 「오류: 이슈 에이전트」
 - 남기는 함수는 `notify/notifications.ts` 의 `Notifications.add(kind, level, title, body, link)` 다.

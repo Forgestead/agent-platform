@@ -1,4 +1,5 @@
 import type { JobView, LiveMessage } from '@api/views.ts';
+import { here } from '@forgestead/contract/base.ts';
 import { useSyncExternalStore } from 'react';
 
 import { HeldNotices, type JobNotice, jobNotice, JobWatch, quietOnScreen } from '../lib/job-notice.ts';
@@ -61,7 +62,7 @@ export function alertOnLive(m: LiveMessage): void {
   if (hidden()) {
     held.hold(pending);
     setUnseen(held.size);
-  } else if (!quietOnScreen(pending.notice, sameProject, location.pathname + location.search)) {
+  } else if (!quietOnScreen(pending.notice, sameProject, here() + location.search)) {
     show(pending);
   }
 }

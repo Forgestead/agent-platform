@@ -6,7 +6,7 @@
     "packages/*",
     "apps/*/server",
     "apps/*/web",
-    "apps/mobile/hub"
+    "apps/platform/phone"
   ],
   "patchedDependencies": {
     "playwright-core@1.63.0": "apps/video/server/patches/playwright-core@1.63.0.patch"

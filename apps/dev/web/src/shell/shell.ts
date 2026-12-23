@@ -1,4 +1,5 @@
 import { HOME_PATH, screenOf } from '@api/screens.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import { useSyncExternalStore } from 'react';
 
 import { notices } from '../lib/notices.ts';
@@ -37,7 +38,7 @@ function open(t: Target, pop: boolean): void {
     // # 없는 주소(탭 링크·단축키)로 오면 그 화면이 고른 # 를 그대로 둔다
     set({ hashes: { ...state.hashes, [id]: t.hash } });
   }
-  const url = t.screen.path + (state.hashes[id] ?? '');
+  const url = appUrl(t.screen.path + (state.hashes[id] ?? ''));
   if (id === state.current) {
     history.replaceState(null, '', url);
     return;
@@ -70,7 +71,7 @@ export const shell = {
       open(t, true);
     }
   },
-  /** 탭 이동. 화면이 아닌 주소면 평소처럼 이동한다. */
+  /** 탭 이동(브라우저의 주소를 받는다). 화면이 아닌 주소면 평소처럼 이동한다. */
   go(url: string, opts: { readonly pop?: boolean } = {}): void {
     const t = targetOf(url, location.origin);
     if (t === null) {
@@ -93,7 +94,7 @@ export const shell = {
     }
     const s = screenById(id);
     if (s !== null && state.current === id) {
-      history.replaceState(null, '', s.path + hash);
+      history.replaceState(null, '', appUrl(s.path + hash));
     }
   },
   snapshot: (): ShellState => state,

@@ -1,4 +1,5 @@
 import type { ServerEvent } from '@api/types.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 
 /**
@@ -37,7 +38,7 @@ export function startEvents(): void {
   if (source !== null) {
     return;
   }
-  source = new EventSource('/api/events');
+  source = new EventSource(appUrl('/api/events'));
   source.onopen = () => {
     setState('open');
     if (opened) {
