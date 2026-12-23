@@ -1,12 +1,12 @@
 import type { ReferenceView } from '@api/views.ts';
 import { appUrl } from '@forgestead/contract/base.ts';
+import { mdLite } from '@forgestead/ui/md-lite.ts';
 import { useEffect, useState } from 'react';
 
 import { api, errorText, isAbort } from '../../lib/api.ts';
 import { copyText } from '../../lib/clipboard.ts';
 import { useLiveMessage } from '../../lib/events.ts';
 import { ago, fullTime } from '../../lib/format.ts';
-import { mdLite } from '../../lib/md-lite.ts';
 import { app } from '../../lib/store.ts';
 import { Skeleton } from '../../ui/bits.tsx';
 import { Doc, External, Link, Refresh, Trash, Warn } from '../../ui/icons.tsx';

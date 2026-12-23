@@ -1,6 +1,10 @@
 import { appUrl, inShell } from '@forgestead/contract/base.ts';
+import { MaintainButton } from '@forgestead/ui/maintain/MaintainButton.tsx';
+import { useMaintain } from '@forgestead/ui/maintain/store.ts';
+import { PlatformSwitcher } from '@forgestead/ui/PlatformSwitcher.tsx';
 import type { ReactNode } from 'react';
 
+import { api } from '../lib/api.ts';
 import { useLiveState } from '../lib/events.ts';
 import { clock } from '../lib/format.ts';
 import { runningText } from '../lib/job-notice.ts';
@@ -9,8 +13,8 @@ import { app, useApp } from '../lib/store.ts';
 import { toggleTheme, useTheme } from '../lib/theme.ts';
 import { AppLink } from '../ui/bits.tsx';
 import { Book, Chat, Clock, Flask, Gauge, Layers, Logo, Moon, Queue, Sun } from '../ui/icons.tsx';
-import { MaintainButton } from './MaintainButton.tsx';
-import { PlatformSwitcher } from './PlatformSwitcher.tsx';
+import { useDialog } from './dialogs.ts';
+import { maintain } from './maintain.ts';
 import { ProjectPicker } from './ProjectPicker.tsx';
 
 const TAB_ICONS: Readonly<Record<TabId, () => ReactNode>> = {
@@ -34,7 +38,7 @@ export function TopBar({ active, hasProject }: { readonly active: TabId; readonl
           <span className="s">연구 자동화</span>
         </span>
       </AppLink>
-      {inShell ? null : <PlatformSwitcher active={active} />}
+      {inShell ? null : <Switcher active={active} />}
       <ProjectPicker />
       {hasProject ? (
         <nav className="nav" aria-label="화면">
@@ -66,10 +70,20 @@ export function TopBar({ active, hasProject }: { readonly active: TabId; readonl
         <LiveChip />
         <Version />
         <QueueButton />
-        <MaintainButton />
+        <MaintainButton maintain={maintain} />
         <ThemeButton />
       </div>
     </header>
+  );
+}
+
+/** 플랫폼 전환. 작업 줄 서랍이나 창이 열리면 닫힌다. */
+function Switcher({ active }: { readonly active: TabId }) {
+  const drawerOpen = useApp((s) => s.drawerOpen);
+  const dialog = useDialog();
+  const maintainOpen = useMaintain(maintain).open;
+  return (
+    <PlatformSwitcher self="research" platforms={api.platforms} page={active} covered={drawerOpen || dialog !== null || maintainOpen} />
   );
 }
 

@@ -30,6 +30,7 @@
       "name": "dev-agent-web",
       "dependencies": {
         "@forgestead/contract": "workspace:*",
+        "@forgestead/ui": "workspace:*",
         "react": "19.3.1",
         "react-dom": "19.3.1",
       },
@@ -71,7 +72,7 @@
     },
     "apps/platform/server": {
       "name": "agent-platform-server",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "dependencies": {
         "@forgestead/agent-core": "workspace:*",
         "@forgestead/contract": "workspace:*",
@@ -114,7 +115,7 @@
     },
     "apps/research/server": {
       "name": "research-agent-server",
-      "version": "0.11.0",
+      "version": "0.11.1",
       "dependencies": {
         "@anthropic-ai/claude-agent-sdk": "0.3.336",
         "@forgestead/agent-core": "workspace:*",
@@ -138,6 +139,7 @@
       "name": "research-agent-web",
       "dependencies": {
         "@forgestead/contract": "workspace:*",
+        "@forgestead/ui": "workspace:*",
         "react": "19.3.1",
         "react-dom": "19.3.1",
       },
@@ -156,7 +158,7 @@
     },
     "apps/video/server": {
       "name": "video-agent-server",
-      "version": "0.20.0",
+      "version": "0.20.1",
       "dependencies": {
         "@anthropic-ai/claude-agent-sdk": "0.3.336",
         "@forgestead/agent-core": "workspace:*",
@@ -184,6 +186,7 @@
       "name": "video-agent-web",
       "dependencies": {
         "@forgestead/contract": "workspace:*",
+        "@forgestead/ui": "workspace:*",
         "react": "19.3.1",
         "react-dom": "19.3.1",
       },
@@ -239,6 +242,28 @@
       "optionalPeers": [
         "@modelcontextprotocol/sdk",
       ],
+    },
+    "packages/ui": {
+      "name": "@forgestead/ui",
+      "version": "1.0.0",
+      "dependencies": {
+        "@forgestead/agent-core": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "1.3.14",
+        "@types/react": "19.3.3",
+        "@types/react-dom": "19.3.0",
+        "eslint": "10.17.0",
+        "eslint-plugin-simple-import-sort": "14.0.0",
+        "prettier": "3.10.3",
+        "react": "19.3.1",
+        "react-dom": "19.3.1",
+        "typescript": "5.9.3",
+        "typescript-eslint": "8.76.0",
+      },
+      "peerDependencies": {
+        "react": "19.3.1",
+      },
     },
     "tests": {
       "name": "agent-platform-tests",
@@ -391,6 +416,8 @@
     "@forgestead/agent-core": ["@forgestead/agent-core@workspace:packages/core"],
 
     "@forgestead/contract": ["@forgestead/contract@workspace:packages/contract"],
+
+    "@forgestead/ui": ["@forgestead/ui@workspace:packages/ui"],
 
     "@hexagon/base64": ["@hexagon/base64@1.1.28", "", {}, "sha512-lhqDEAvWixy3bZ+UOYbPwUbBkwBq5C1LAJ/xPC8Oi+lL54oyakv/npbA0aU2hgCsx/1NUd4IBvV03+aUBWxerw=="],
 

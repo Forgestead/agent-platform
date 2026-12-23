@@ -28,34 +28,6 @@ export const Logo = ({ size = 20 }: P) => (
     <path d="M15 3v4h4M10 12h6M10 16h4" />
   </Svg>
 );
-/** 플랫폼 전환 단추(격자 넷). dev, video 와 같은 그림이다. */
-export const Apps = ({ size }: P) => (
-  <Svg size={size}>
-    <rect x="3" y="3" width="7" height="7" rx="1.5" />
-    <rect x="14" y="3" width="7" height="7" rx="1.5" />
-    <rect x="3" y="14" width="7" height="7" rx="1.5" />
-    <rect x="14" y="14" width="7" height="7" rx="1.5" />
-  </Svg>
-);
-export const Arrow = ({ size = 14 }: P) => (
-  <Svg size={size} sw={2.5}>
-    <path d="M5 12h14M12 5l7 7-7 7" />
-  </Svg>
-);
-/** 플랫폼 관리(렌치). dev, video 와 같은 그림이다. */
-export const Tool = ({ size }: P) => (
-  <Svg size={size}>
-    <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
-  </Svg>
-);
-export const Branch = ({ size = 13 }: P) => (
-  <Svg size={size}>
-    <circle cx="6" cy="5" r="2.5" />
-    <circle cx="6" cy="19" r="2.5" />
-    <circle cx="18" cy="8" r="2.5" />
-    <path d="M6 7.5v9M18 10.5c0 3-3 4-6 4.5-2 .3-3.5 1-3.5 2.5" />
-  </Svg>
-);
 export const Sun = ({ size }: P) => (
   <Svg size={size}>
     <circle cx="12" cy="12" r="4" />

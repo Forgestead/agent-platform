@@ -6,10 +6,7 @@ paths:
   - "server/src/http/app.ts"
   - "server/scripts/demo-peers.ts"
   - "server/test/peers.test.ts"
-  - "web/src/shell/PlatformSwitcher.tsx"
-  - "web/src/shell/platform-switch.ts"
-  - "web/src/styles/platform-switch.css"
-  - "web/test/platform-switch.test.ts"
+  - "web/src/shell/TopBar.tsx"
 name: platform-switcher
 description: >-
   위 막대 「플랫폼 전환」 메뉴(이 PC 에 떠 있는 Dev, Research Agent 로 옮겨 가기)의 서버와 화면을 고칠 때 지키는 규칙.
@@ -18,7 +15,7 @@ description: >-
 # 플랫폼 전환 메뉴
 
 위 막대 브랜드 옆의 「플랫폼 전환」 단추는 이 PC 에 떠 있는 Dev Agent, Research Agent 로 옮겨 간다.
-세 제품이 같은 모양, 문구, 키보드 동작, 이 PC 판정을 쓴다. 바꾸면 dev, research 도 함께 바꾼다.
+메뉴는 세 플랫폼이 함께 쓰는 부품(`packages/ui`)이다.
 찾는 규칙(알림 파일, pid, 확인 호출)은 core 규칙 `peers.md` 에 있다.
 
 ## 서버
@@ -48,34 +45,14 @@ description: >-
 
 ## 화면
 
-- `web/src/shell/PlatformSwitcher.tsx` 가 그린다. 줄의 모양은 `web/src/shell/platform-switch.ts` 의 `switchView` 가
-  정한다.
-  제품마다 다른 것은 `SELF_ID`(`video`) 하나다.
-- 목록은 메뉴를 열 때마다 한 번 부른다. 주기 조회는 없다. 서버가 응답을 2초 동안 둔다.
-  - 열린 동안 창이 다시 보이거나(`visibilitychange`) 초점을 얻으면(`focus`) 한 번 다시 부른다. 0.5초 안의 둘은 하나다.
-- 작업과 활동 서랍이 열리거나 화면을 옮기면(`screenKey`) 메뉴를 닫는다. 메뉴를 열면 서랍을 닫는다.
+- 메뉴는 `packages/ui` 의 `PlatformSwitcher` 다. 모양, 문구, 키보드 동작, 이 PC 판정의 규칙은 그 폴더의 `CLAUDE.md` 에 있다.
+- `web/src/shell/TopBar.tsx` 의 `Switcher` 가 이 화면의 것을 넘긴다.
+- 작업과 활동 서랍, 플랫폼 관리 창이 열리거나 화면을 옮기면 메뉴를 닫는다. 메뉴를 열면 서랍을 닫는다.
   서랍(z-index 40)이 위 막대보다 위라 좁은 화면에서 메뉴를 덮기 때문이다.
-- 응답은 `isPlatformsResponse` 로 모양을 본 뒤 그린다. 모양이 다르면 불러오기 실패로 본다.
-  `discovery` 는 없거나(core 0.1.2 서버) boolean 이어야 한다.
-- 응답의 `discovery` 가 `false` 면(서버가 `FORGESTEAD_PEERS=off`) `psnote warn` 안내 `DISCOVERY_OFF_NOTE` 를 보이고,
-  다른 줄은 `unknown`, 점 `off`, 상태 글 `DISCOVERY_OFF_TEXT` 로 그린다. 꺼짐 글(`OFF_TEXT`)은 「실행하면 옮겨 갈 수
-  있다」고 잘못 안내하므로 쓰지 않는다. 칸이 없으면 켜짐으로 본다(`=== false` 로만 본다).
-- 떠 있는 다른 제품만 `href` 가 있는 보통 링크다. 화면 안 이동(`onLink`)을 거치지 않는다.
-- 이 PC 에서 연 화면인지는 `isLocalPage` 가 정한다.
-  - 호스트가 `127.0.0.1` 또는 `localhost` 이고, 응답의 `current` 줄 `port` 가 화면 포트와 같아야 한다.
-  - 화면 포트는 `pageAddress` 가 `location.port` 에서 읽는다. 빈 글이면 https 는 443, 그 밖은 80 이다.
-  - `current` 줄이 없거나 `port` 가 null 이면 이 PC 가 아니라고 본다.
-  - 부르는 중이거나 실패했으면 호스트 이름만 본다. 어차피 다른 줄은 비활성이다.
-  - 아니면 다른 제품을 모두 비활성으로 두고 `REMOTE_NOTE` 를 보인다.
-- 화면 개발 서버(5190)로 연 화면은 포트가 달라 옮겨 가지 못한다. 의도한 동작이다.
-- 같은 포트 번호로 SSH 포워딩한 화면은 가려내지 못한다. 브라우저는 같은 PC 인지 물어볼 길이 없다.
-- 비활성 줄은 `aria-disabled="true"` 이고 초점은 받는다. 흐리게는 점과 이름에만 걸고 상태 글은 그대로 둔다.
-- 줄의 초점은 `outline: none` 대신 투명 윤곽선을 둔다. 고대비(forced-colors)에서 윤곽선이 보인다.
-- 모양은 `web/src/styles/platform-switch.css` 에 있다. 600px 이하에서는 메뉴가 위 막대 아래에 화면 폭으로 열린다.
+- 단추의 자리(여백)는 `web/src/styles/video.css` 에 있다.
 
 ## 시험과 화면 확인
 
-- `web/test/platform-switch.test.ts`: `switchView`, `isLocalPage`, `pageAddress`, `switchHref`, `isPlatformsResponse`.
 - `server/test/peers.test.ts`: 설정 키, 라우트, 실제 기동의 알림 쓰기와 SIGTERM, 예외 때 지우기.
   - 기동 시험은 빈 포트로 띄워 목록의 지금 줄 `port` 가 실제로 연 포트인지 본다.
   - nohup 으로 띄운 서버가 SIGHUP 뒤에도 살아 있고 알림이 남는지 본다(Windows 는 건너뜀).

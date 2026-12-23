@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { esc, inline, isLong, mdLite } from '../src/lib/md-lite.ts';
+import { esc, inline, isLong, mdLite } from '../src/md-lite.ts';
 
 describe('md-lite', () => {
   test('모든 글을 이스케이프한다', () => {

@@ -1,9 +1,9 @@
-import { Tool } from '../ui/icons.tsx';
-import { maintainDialog, useMaintain } from './maintain-store.ts';
+import { Tool } from '../icons.tsx';
+import { type Maintain, useMaintain } from './store.ts';
 
 /** 상단바의 렌치 단추. 쓸 수 없는 설치면 그리지 않는다. 처리 중이면 점이 깜빡인다. */
-export function MaintainButton() {
-  const { info } = useMaintain();
+export function MaintainButton({ maintain }: { readonly maintain: Maintain }) {
+  const { info } = useMaintain(maintain);
   if (info?.enabled !== true) {
     return null;
   }
@@ -14,7 +14,7 @@ export function MaintainButton() {
       type="button"
       id="maintBtn"
       className={`icon-btn${running ? ' run' : ''}`}
-      onClick={() => void maintainDialog.open()}
+      onClick={() => void maintain.open()}
       aria-label={label}
       title={`${label} (Alt+M)`}
     >

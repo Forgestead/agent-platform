@@ -10,9 +10,9 @@ import {
 } from '@api/research.ts';
 import type { JobStatus } from '@api/views.ts';
 import { appUrl } from '@forgestead/contract/base.ts';
+import { isLong, mdLite } from '@forgestead/ui/md-lite.ts';
 import { type CSSProperties, type MouseEvent, type ReactNode, useState } from 'react';
 
-import { isLong, mdLite } from '../lib/md-lite.ts';
 import { navigate } from '../lib/router.ts';
 
 /* ---------- 상태 배지(색 + 글, 색만으로 뜻을 전하지 않는다) ---------- */

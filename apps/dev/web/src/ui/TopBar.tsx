@@ -2,6 +2,7 @@ import type { AgentOverview } from '@api/agent.ts';
 import { SCREENS } from '@api/screens.ts';
 import type { UsageSummary } from '@api/usage.ts';
 import { appUrl, inShell } from '@forgestead/contract/base.ts';
+import { PlatformSwitcher } from '@forgestead/ui/PlatformSwitcher.tsx';
 import { type MouseEvent as ReactMouseEvent, useEffect, useMemo, useState } from 'react';
 
 import { api } from '../lib/api.ts';
@@ -16,7 +17,6 @@ import { SUBTITLES } from '../shell/screen-views.tsx';
 import { shell } from '../shell/shell.ts';
 import { Arrow, Bell, Logo, Moon, Sun, TAB_ICONS, Tool } from './icons.tsx';
 import { maintainDialog, useMaintain } from './maintain-store.ts';
-import { PlatformSwitcher } from './PlatformSwitcher.tsx';
 import { batteryView, type ChipView, chipView, isUsageSummary } from './views.ts';
 
 /**
@@ -38,7 +38,7 @@ export function TopBar({ active }: { readonly active: string }) {
           </div>
         </div>
       </a>
-      {inShell ? null : <PlatformSwitcher active={active} />}
+      {inShell ? null : <Switcher active={active} />}
       <nav className="nav">
         {SCREENS.map((s) => (
           <a key={s.id} href={appUrl(s.path)} title={s.label} aria-label={s.label} className={active === s.id ? 'on' : ''}>
@@ -59,6 +59,22 @@ export function TopBar({ active }: { readonly active: string }) {
         <ThemeButton />
       </div>
     </header>
+  );
+}
+
+/** 플랫폼 전환. 알림함이나 플랫폼 관리 창이 열리면 닫힌다. */
+function Switcher({ active }: { readonly active: string }) {
+  const noticesOpen = useNotices().open;
+  const maintainOpen = useMaintain().open;
+  // 390px 에서는 메뉴와 알림함이 둘 다 화면 폭이라 겹친다. 메뉴를 열 때 알림함을 닫는다
+  return (
+    <PlatformSwitcher
+      self="dev"
+      platforms={api.platforms}
+      page={active}
+      covered={noticesOpen || maintainOpen}
+      onOpen={() => notices.setOpen(false)}
+    />
   );
 }
 

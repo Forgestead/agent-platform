@@ -1,8 +1,8 @@
-import { isLiveTurn, type MaintainActivity, type MaintainTurnView } from '@api/maintain.ts';
+import { isLiveTurn, type MaintainActivity, type MaintainTurnView } from '@forgestead/agent-core/api/maintain.ts';
 import { useEffect, useMemo, useState } from 'react';
 
-import { ago, elapsed } from '../lib/format.ts';
-import { mdLite } from '../lib/md-lite.ts';
+import { ago, duration } from '../format.ts';
+import { mdLite } from '../md-lite.ts';
 
 /** 처리 중에 보이는 활동 줄 수. */
 const SHOWN = 10;
@@ -45,7 +45,7 @@ function Working({ turn, activity, onAbort }: Parameters<typeof MaintainTurn>[0]
         <span className="spin" aria-hidden="true" />
         <b>{turn.state === 'NEW' ? '시작하는 중…' : '작업 중'}</b>
         <span className="mm">
-          {turn.startedAt === null ? '' : elapsed(turn.startedAt, now)}
+          {turn.startedAt === null ? '' : duration(now - turn.startedAt)}
           {turn.model === null ? '' : ` · ${turn.model}`}
         </span>
         <span className="sp" />
@@ -70,7 +70,7 @@ function Finished({ turn }: { readonly turn: MaintainTurnView }) {
   const state = STATE_NAMES[turn.state];
   const meta = [
     turn.turns > 0 ? `${turn.turns}턴` : '',
-    turn.elapsedMs > 0 ? elapsed(0, turn.elapsedMs) : '',
+    turn.elapsedMs > 0 ? duration(turn.elapsedMs) : '',
     ago(turn.finishedAt ?? turn.createdAt),
   ];
   return (

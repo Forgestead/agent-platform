@@ -1,4 +1,4 @@
-import { Tool } from '../ui/icons.tsx';
+import { Tool } from '../icons.tsx';
 
 const HINTS = [
   '최근 로그에서 오류를 찾아 원인을 알려 줘',

@@ -1,6 +1,6 @@
-import { type MaintainStatus, repoDetail, repoSummary } from '@api/maintain.ts';
+import { type MaintainStatus, repoDetail, repoSummary } from '@forgestead/agent-core/api/maintain.ts';
 
-import { Branch, Refresh } from '../ui/icons.tsx';
+import { Branch, Refresh } from '../icons.tsx';
 
 /** 플랫폼 관리 창 아래 줄: 저장소 상태, 「푸시」, 「재시작 적용」. 감시자가 없이 띄웠으면 단추 대신 안내를 적는다. */
 export function MaintainStatusBar({

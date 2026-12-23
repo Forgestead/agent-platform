@@ -1,13 +1,9 @@
-import { type PlatformId, PLATFORMS, type PlatformsResponse, type PlatformStatus } from '@api/peers.ts';
+import { type PlatformId, PLATFORMS, type PlatformsResponse, type PlatformStatus } from '@forgestead/agent-core/api/peers.ts';
 
 /**
- * 위 막대 「플랫폼 전환」 메뉴의 보이는 모양(순수 함수, `web/test/platform-switch.test.ts` 가 본다). 그리기는
+ * 위 막대 「플랫폼 전환」 메뉴의 보이는 모양(순수 함수, `test/platform-switch.test.ts` 가 본다). 그리기는
  * `PlatformSwitcher.tsx`. 목록은 서버의 `GET /api/platforms`(core 의 떠 있는 플랫폼 찾기)가 준다. 메뉴를 열 때만 부른다.
- * 줄의 모양, 문구, 이 PC 판정은 세 제품(Dev, Research, Video Agent)이 같다. 제품마다 다른 것은 {@link SELF_ID} 하나다.
  */
-
-/** 이 화면의 제품. 목록을 아직 못 받았거나 못 불렀을 때도 「지금」 줄은 이것이다. */
-export const SELF_ID: PlatformId = 'video';
 
 /**
  * 목록 부르기의 상태. `discovery` 는 응답의 그 칸(이 서버가 다른 플랫폼을 찾는가)이다. `false` 일 때만 찾기를 꺼 둔 것이고,
@@ -83,7 +79,7 @@ export function pageAddress(loc: { readonly hostname: string; readonly port: str
 /**
  * 이 화면이 서버가 도는 PC 에서 열렸다고 볼 수 있는가. 호스트 이름이 이 PC(127.0.0.1, localhost)이고,
  * 목록을 받았으면 지금 제품의 포트가 화면을 연 포트와 같아야 한다. SSH 포트 포워딩처럼 다른 기기에서 `localhost` 로 연 화면은
- * 포트가 다르다(같은 포트로 넘기면 가려낼 수 없다). 화면 개발 서버(5190)로 연 화면도 포트가 달라 옮겨 가지 못한다.
+ * 포트가 다르다(같은 포트로 넘기면 가려낼 수 없다). 화면 개발 서버(5173, 5190)로 연 화면도 포트가 달라 옮겨 가지 못한다.
  * 지금 줄이 없거나 그 포트가 없는 응답은 확인할 수 없으므로 아니라고 본다.
  */
 export function isLocalPage(page: PageAddress, platforms: readonly PlatformStatus[] | null): boolean {
@@ -149,13 +145,13 @@ function versionText(version: string | null): string {
 }
 
 /**
- * 메뉴의 줄과 안내. 줄은 늘 플랫폼 표의 순서다(받은 목록이 있으면 그 순서).
+ * 메뉴의 줄과 안내. `self` 는 이 화면의 플랫폼이고, 목록을 못 받았을 때도 「지금」 줄이다. 줄은 늘 플랫폼 표의 순서다(받은 목록이 있으면 그 순서).
  * 이 PC 에서 연 화면이 아니면({@link isLocalPage}) 다른 제품을 모두 비활성으로 두고 안내한다.
  * 목록을 부르는 중이거나 못 불렀으면 호스트 이름만 본다(어차피 다른 줄은 비활성이다).
  * 이 서버가 찾기를 꺼 두었으면(`discovery: false`) 안내하고, 다른 제품은 꺼짐이 아니라 「찾지 않음」으로 비활성이다
  * (꺼짐으로 그리면 「실행하면 여기서 옮겨 갈 수 있다」고 잘못 안내한다).
  */
-export function switchView(load: SwitchLoad, page: PageAddress): SwitchView {
+export function switchView(self: PlatformId, load: SwitchLoad, page: PageAddress): SwitchView {
   const local = isLocalPage(page, load.kind === 'ok' ? load.platforms : null);
   const searching = load.kind !== 'ok' || load.discovery !== false;
   const notes: SwitchNote[] = [];
@@ -171,7 +167,7 @@ export function switchView(load: SwitchLoad, page: PageAddress): SwitchView {
   if (load.kind !== 'ok') {
     const rows = PLATFORMS.map((p): SwitchRow => {
       const base = { id: p.id, name: p.name, label: p.label, href: null };
-      if (p.id === SELF_ID) {
+      if (p.id === self) {
         return { ...base, kind: 'current', dot: 'on', status: '떠 있음' };
       }
       return load.kind === 'loading'

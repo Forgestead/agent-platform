@@ -1,9 +1,9 @@
 import { appUrl } from '@forgestead/contract/base.ts';
+import { mdLite } from '@forgestead/ui/md-lite.ts';
 import { useState } from 'react';
 
 import { api } from '../../lib/api.ts';
 import { fileSize } from '../../lib/format.ts';
-import { mdLite } from '../../lib/md-lite.ts';
 import { useResource } from '../../lib/resource.ts';
 import { Skeleton } from '../../ui/bits.tsx';
 import { External, X } from '../../ui/icons.tsx';

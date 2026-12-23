@@ -1,0 +1,71 @@
+import type { ReactNode } from 'react';
+
+/** 이 폴더의 부품이 쓰는 선 아이콘(24 격자). 장식이라 스크린 리더에는 숨긴다. */
+function Svg({ size = 16, sw = 2, children }: { readonly size?: number; readonly sw?: number; readonly children: ReactNode }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={sw}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {children}
+    </svg>
+  );
+}
+
+type P = { readonly size?: number };
+
+export const Apps = ({ size }: P) => (
+  <Svg size={size}>
+    <rect x="3" y="3" width="7" height="7" rx="1.5" />
+    <rect x="14" y="3" width="7" height="7" rx="1.5" />
+    <rect x="3" y="14" width="7" height="7" rx="1.5" />
+    <rect x="14" y="14" width="7" height="7" rx="1.5" />
+  </Svg>
+);
+export const Arrow = ({ size }: P) => (
+  <Svg size={size} sw={2.5}>
+    <path d="M5 12h14M12 5l7 7-7 7" />
+  </Svg>
+);
+export const Refresh = ({ size = 14 }: P) => (
+  <Svg size={size}>
+    <path d="M21 12a9 9 0 1 1-2.6-6.4" />
+    <path d="M21 3v6h-6" />
+  </Svg>
+);
+export const Tool = ({ size }: P) => (
+  <Svg size={size}>
+    <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+  </Svg>
+);
+export const Branch = ({ size = 13 }: P) => (
+  <Svg size={size}>
+    <circle cx="6" cy="5" r="2.5" />
+    <circle cx="6" cy="19" r="2.5" />
+    <circle cx="18" cy="8" r="2.5" />
+    <path d="M6 7.5v9M18 10.5c0 3-3 4-6 4.5-2 .3-3.5 1-3.5 2.5" />
+  </Svg>
+);
+export const Plus = ({ size }: P) => (
+  <Svg size={size}>
+    <path d="M12 5v14M5 12h14" />
+  </Svg>
+);
+export const Send = ({ size }: P) => (
+  <Svg size={size}>
+    <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" />
+  </Svg>
+);
+export const Close = ({ size }: P) => (
+  <Svg size={size}>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </Svg>
+);

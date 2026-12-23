@@ -1,9 +1,9 @@
 import { type Verdict, VERDICT_LABELS, VERDICTS } from '@api/research.ts';
 import type { ExperimentView } from '@api/views.ts';
+import { mdLite } from '@forgestead/ui/md-lite.ts';
 import { useState } from 'react';
 
 import { api, errorText } from '../../lib/api.ts';
-import { mdLite } from '../../lib/md-lite.ts';
 import { VerdictBadge } from '../../ui/bits.tsx';
 import { Check } from '../../ui/icons.tsx';
 import { toast } from '../../ui/toast.tsx';

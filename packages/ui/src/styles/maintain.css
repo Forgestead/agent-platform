@@ -1,4 +1,4 @@
-/* 플랫폼 관리(상단 렌치 단추, shell/Maintain.tsx). dev-agent 의 창과 같은 모양이다. 값을 바꾸면 세 제품을 함께 바꾼다 */
+/* 플랫폼 관리(위 막대의 렌치 단추, maintain/Maintain.tsx). 색은 쓰는 화면의 토큰(--accent, --run 등)을 따른다 */
 #maintBtn { position: relative; }
 #maintBtn.run { color: var(--run); border-color: color-mix(in srgb, var(--run) 40%, transparent); }
 #maintBtn.run::after { content: ""; position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; border-radius: 50%; background: var(--run); animation: blink 1.2s infinite; }
@@ -55,5 +55,3 @@ dialog.maint::backdrop { background: rgba(5,8,14,.55); }
   .maint .mhead > b, .maint .mhead .mic, .maint .mhead .ml, .maint .mhead .sp { display: none; }
   .maint .mhead select.mthread { flex: 1 1 0; }
 }
-/* 확인 창에 커밋 목록을 줄마다 적는다 */
-.confirm-body { white-space: pre-line; }
