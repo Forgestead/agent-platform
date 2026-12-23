@@ -1,0 +1,14 @@
+{
+  "name": "agent-platform",
+  "private": true,
+  "license": "Apache-2.0",
+  "workspaces": [
+    "packages/*",
+    "apps/*/server",
+    "apps/*/web",
+    "apps/mobile/hub"
+  ],
+  "patchedDependencies": {
+    "playwright-core@1.63.0": "apps/video/server/patches/playwright-core@1.63.0.patch"
+  }
+}
