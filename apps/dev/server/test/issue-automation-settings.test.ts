@@ -102,7 +102,7 @@ describe('PR 리뷰 설정(3.6.0)', () => {
     d.close();
   });
 
-  test('수준은 off·low·medium 만 저장한다 — high 는 내지 않는다', () => {
+  test('수준은 off·low·medium만 저장한다 — high는 내지 않는다', () => {
     const { d, settings, a } = setup();
     expect(a.setReviewLevel('medium')).toBe(true);
     expect(settings.get(KEY_REVIEW_LEVEL)).toBe('medium');
@@ -116,7 +116,7 @@ describe('PR 리뷰 설정(3.6.0)', () => {
     d.close();
   });
 
-  test('상한은 0~5 의 정수만, 손으로 고친 이상한 값은 기본값으로 읽는다', () => {
+  test('상한은 0~5의 정수만, 손으로 고친 이상한 값은 기본값으로 읽는다', () => {
     const { d, settings, a } = setup();
     expect([a.setReviewFixMax(0), a.reviewFixMax()]).toEqual([true, 0]);
     expect([a.setReviewFixMax(5), a.reviewFixMax()]).toEqual([true, 5]);
@@ -133,7 +133,7 @@ describe('PR 리뷰 설정(3.6.0)', () => {
     d.close();
   });
 
-  test('리뷰가 도는 설치인가(설치 점검의 PR 리뷰 항목): 이슈 에이전트·PR 만들기·PR 뒤 자동화가 모두 켜져 있고 수준이 off 가 아닐 때만', () => {
+  test('리뷰가 도는 설치인가(설치 점검의 PR 리뷰 항목): 이슈 에이전트·PR 만들기·PR 뒤 자동화가 모두 켜져 있고 수준이 off가 아닐 때만', () => {
     const { d, a } = setup();
     const on = { enabled: true, createPr: true };
     expect(prReviewWanted(on, a)).toBe(false); // PR 뒤 자동화는 기본 꺼짐
@@ -268,7 +268,7 @@ describe('자동 병합 관문 설정(3.7.0) — 읽기와 기본값', () => {
 });
 
 describe('자동 병합 관문 설정(3.7.0) — 쓰기', () => {
-  test('모드는 off·observe·on 만, 숫자 셋은 범위 안의 정수만 저장한다(아니면 그대로 두고 false)', () => {
+  test('모드는 off·observe·on만, 숫자 셋은 범위 안의 정수만 저장한다(아니면 그대로 두고 false)', () => {
     const { d, settings, a } = setup();
     expect(a.setAutoMerge(' ON ')).toBe(true);
     expect(settings.get(KEY_AUTO_MERGE)).toBe('on');
@@ -301,7 +301,7 @@ describe('자동 병합 관문 설정(3.7.0) — 쓰기', () => {
     expect(a.setRiskPaths('deploy/\n\n!docs/**')).toEqual({
       ok: false,
       line: 3,
-      why: '「!」로 빼는 줄은 쓸 수 없습니다 — 위험 경로는 더하기만 합니다',
+      why: '「!」로 빼는 줄은 쓸 수 없습니다 — 위험 경로는 추가만 할 수 있습니다',
     });
     expect(a.setRiskPaths('src/{a,b}/x')).toMatchObject({ ok: false, line: 1 });
     expect(a.setRiskPaths(Array.from({ length: 101 }, (_, i) => `p${i}/`).join('\n'))).toMatchObject({ ok: false, line: 101 });
@@ -333,7 +333,7 @@ describe('자동 병합이 돌지 않는 까닭(autoMergeNote)', () => {
     return s;
   }
 
-  test('모드 off 면 null, 돌 수 있으면 null', () => {
+  test('모드 off면 null, 돌 수 있으면 null', () => {
     const { d, a } = ready();
     expect(autoMergeNote(on, a)).toBeNull(); // observe · PR 뒤 자동화 켬 · 리뷰 low
     a.setAutoMerge('on');
@@ -346,7 +346,7 @@ describe('자동 병합이 돌지 않는 까닭(autoMergeNote)', () => {
   test('까닭의 차례: 이슈 에이전트 → PR 만들기 → PR 뒤 자동화 → 리뷰 → 손상된 값 → 하루 상한 0(켬일 때만)', () => {
     const { d, settings, a } = ready();
     expect(autoMergeNote({ enabled: false, createPr: false }, a)).toStartWith('이슈 에이전트가 꺼져 있습니다');
-    expect(autoMergeNote({ enabled: true, createPr: false }, a)).toStartWith('PR 을 만들지 않는 설치입니다(ISSUE_CREATE_PR=false)');
+    expect(autoMergeNote({ enabled: true, createPr: false }, a)).toStartWith('PR을 만들지 않는 설치입니다(ISSUE_CREATE_PR=false)');
     a.setPrAutomation(false);
     expect(autoMergeNote(on, a)).toBe('PR 뒤 자동화가 꺼져 있습니다 — 자동 병합 관문이 돌지 않습니다');
     a.setPrAutomation(true);
@@ -365,7 +365,7 @@ describe('자동 병합이 돌지 않는 까닭(autoMergeNote)', () => {
     a.setMergeDailyCap(0);
     expect(autoMergeNote(on, a)).toBeNull(); // 관찰은 병합하지 않으니 상한과 무관
     a.setAutoMerge('on');
-    expect(autoMergeNote(on, a)).toBe('하루 자동 병합 상한이 0 입니다 — 관문은 평가하지만 병합하지 않습니다');
+    expect(autoMergeNote(on, a)).toBe('하루 자동 병합 상한이 0입니다 — 관문은 평가하지만 병합하지 않습니다');
     d.close();
   });
 });

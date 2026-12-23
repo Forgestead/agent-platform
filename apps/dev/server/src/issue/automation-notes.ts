@@ -66,25 +66,25 @@ export function autoMergeNote(
     return '이슈 에이전트가 꺼져 있습니다(ISSUE_ENABLED) — 자동 병합 관문이 돌지 않습니다';
   }
   if (!config.createPr) {
-    return 'PR 을 만들지 않는 설치입니다(ISSUE_CREATE_PR=false) — 자동 병합 관문이 돌지 않습니다';
+    return 'PR을 만들지 않는 설치입니다(ISSUE_CREATE_PR=false) — 자동 병합 관문이 돌지 않습니다';
   }
   if (!automation.prAutomation()) {
     return 'PR 뒤 자동화가 꺼져 있습니다 — 자동 병합 관문이 돌지 않습니다';
   }
   if (automation.reviewLevel() === 'off') {
-    return 'PR 리뷰가 꺼져 있습니다 — 관문은 리뷰를 통과한 PR 에서만 열리므로 돌지 않습니다';
+    return 'PR 리뷰가 꺼져 있습니다 — 관문은 리뷰를 통과한 PR에서만 열리므로 돌지 않습니다';
   }
   if (!automation.riskPatterns().ok) {
-    return '저장된 위험 경로에 받을 수 없는 줄이 있습니다 — 관문이 모든 PR 을 보류합니다(위험 경로를 다시 저장하세요)';
+    return '저장된 위험 경로에 받을 수 없는 줄이 있습니다 — 관문이 모든 PR을 보류합니다(위험 경로를 다시 저장하세요)';
   }
   if (!automation.mergePausedRead().ok) {
-    return `멈춘 저장소 목록(${KEY_AUTO_MERGE_PAUSED})이 손상됐습니다 — 관문이 모든 PR 을 보류합니다`;
+    return `멈춘 저장소 목록(${KEY_AUTO_MERGE_PAUSED})이 손상됐습니다 — 관문이 모든 PR을 보류합니다`;
   }
   if (automation.policyAt() === Number.POSITIVE_INFINITY) {
-    return `정책 시각(${KEY_MERGE_POLICY_AT})이 손상됐습니다 — 관문이 모든 PR 을 보류합니다`;
+    return `정책 시각(${KEY_MERGE_POLICY_AT})이 손상됐습니다 — 관문이 모든 PR을 보류합니다`;
   }
   if (mode === 'on' && automation.mergeDailyCap() === 0) {
-    return '하루 자동 병합 상한이 0 입니다 — 관문은 평가하지만 병합하지 않습니다';
+    return '하루 자동 병합 상한이 0입니다 — 관문은 평가하지만 병합하지 않습니다';
   }
   return null;
 }
@@ -93,7 +93,7 @@ export function autoMergeNote(
 export const POLICY_CHANGED_HEAD = '자동 병합 설정이 바뀜';
 
 /** 알림 본문 — 정책 시각을 올린 뜻. */
-export const POLICY_CHANGED_NOTE = '이 시각 전에 PR 을 올린 세션은 자동 병합하지 않고 사람에게 넘깁니다.';
+export const POLICY_CHANGED_NOTE = '이 시각 전에 PR을 올린 세션은 자동 병합하지 않고 사람에게 넘깁니다.';
 
 /**
  * 관문을 약하게 만든 변경의 기록(9-4): 정책 시각을 올리고(`touchPolicy` — 그 전에 PR 을 올린 세션은 관문 1 에서 걸린다)

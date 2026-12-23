@@ -198,7 +198,7 @@ describe('에이전트 화면 API', () => {
       line: 10,
       severity: 'important' as const,
       summary: '널 확인 누락',
-      scenario: 'user 가 null',
+      scenario: 'user가 null',
       inRange: true,
       disposition: 'fix' as const,
     };
@@ -282,7 +282,7 @@ describe('에이전트 화면 API', () => {
     expect((await post(handler, '/api/agent/sessions/9/abort')).body).toEqual({ result: '세션을 찾을 수 없습니다.' });
   });
 
-  test('실시간 이벤트: hello 뒤에 이벤트가 id 와 함께 온다', async () => {
+  test('실시간 이벤트: hello 뒤에 이벤트가 id와 함께 온다', async () => {
     const { h, handler } = setup();
     const res = await handler(new Request(`${BASE}/api/agent/stream`));
     expect(res.headers.get('Content-Type')).toBe('text/event-stream; charset=utf-8');
@@ -325,20 +325,20 @@ describe('이슈 명령·답변 API', () => {
     // 긴 피드백은 폼 본문으로 온다
     h.agent.script.push(result(DESIGN));
     const reply = await post(handler, '/api/issues-reply', { text: '캐시도 고려해 줘', sessionId: '1' });
-    expect(reply.body).toEqual({ result: 'acme/shop#1 에 답변을 전달했습니다: 캐시도 고려해 줘' });
+    expect(reply.body).toEqual({ result: 'acme/shop#1에 답변을 전달했습니다: 캐시도 고려해 줘' });
     await h.settle();
     expect(h.session(1).feedbackRounds).toBe(1);
 
     // 「진행」+ 코멘트
     h.agent.script.push(result(SUMMARY), result('## 판정\nPASS'));
     expect((await post(handler, '/api/issues-reply', { text: '진행', sessionId: '1', note: '로그도' })).body.result).toBe(
-      'acme/shop#1 에 답변을 전달했습니다: 진행 + 코멘트: 로그도',
+      'acme/shop#1에 답변을 전달했습니다: 진행 + 코멘트: 로그도',
     );
     await h.settle();
     expect(h.session(1).state).toBe('REVIEW_WAIT');
 
     expect((await post(handler, '/api/issues-reply', { text: '진행', sessionId: '42' })).body.result).toBe(
-      '세션 42 은(는) 진행 중이 아닙니다. 화면을 새로고침해 주세요.',
+      '진행 중인 세션이 아닙니다(42). 화면을 새로고침해 주세요.',
     );
     expect((await post(handler, '/api/issues-reply', { sessionId: '1' })).body).toEqual({ ok: false, result: '필수 값이 없습니다: text' });
     expect((await post(handler, '/api/issues-reply', { text: '진행', sessionId: 'x' })).status).toBe(400);
@@ -400,7 +400,7 @@ describe('이슈 명령·답변 API', () => {
     expect(started).toEqual({
       ok: true,
       added: false,
-      result: 'acme/shop#1 (이슈 1) 를 큐에 넣었습니다. 곧 분석을 시작합니다.',
+      result: 'acme/shop#1 (이슈 1)를 큐에 넣었습니다. 곧 분석을 시작합니다.',
       ref: 'acme/shop#1',
     });
     await h.settle();
@@ -455,7 +455,7 @@ describe('이슈 명령·답변 API', () => {
     // 화면이 보여 준 head 가 지금 head 가 아니면 받지 않는다
     expect((await post(handler, '/api/issues-merge', { ...form, sha: 'd'.repeat(40) }, { Origin: BASE })).body).toEqual({
       ok: false,
-      result: 'PR head 가 바뀌었습니다(보신 것 ddddddd → 지금 abc1234). 화면을 새로고침해 바뀐 내용을 확인해 주세요.',
+      result: 'PR head가 바뀌었습니다(보신 것 ddddddd → 지금 abc1234). 화면을 새로고침해 바뀐 내용을 확인해 주세요.',
     });
     // 다른 사이트는 라우터 앞에서 막힌다
     expect((await post(handler, '/api/issues-merge', form, { Origin: 'https://evil.example' })).status).toBe(403);

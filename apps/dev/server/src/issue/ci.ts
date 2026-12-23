@@ -114,7 +114,7 @@ export function parsePullStatusPage(body: unknown): PullStatusPage {
     if (checksError !== null) {
       throw new Error(`GraphQL 오류: ${checksError}`);
     }
-    throw new Error(pr === null ? 'PR 을 찾지 못했습니다' : 'GraphQL 응답 모양이 다릅니다');
+    throw new Error(pr === null ? 'PR을 찾지 못했습니다' : 'GraphQL 응답 모양이 다릅니다');
   }
   const headRefOid = pr.headRefOid;
   const mergeCommit = isRecord(pr.mergeCommit) && typeof pr.mergeCommit.oid === 'string' ? pr.mergeCommit.oid : null;

@@ -21,9 +21,9 @@ export function rebuttalOf(text: string | null | undefined): string | null {
 // 병합 대기(MERGE_WAIT)의 까닭 — `issue_session.wait_reason` 에 저장하고 알림 첫 줄·화면·재촉이 다시 쓴다(정한 것 (a))
 /** CI 는 통과했고 리뷰 수준이 꺼져 있다(설정 → 이슈 자동화). */
 export const REASON_REVIEW_OFF = 'CI 통과 — 리뷰 꺼짐, 사람 확인';
-export const REASON_NO_CHECKS = '기계로 확인할 수 없음(CI 도 검사 명령도 없음)';
-export const REASON_NO_RUN = 'CI 가 돌지 않음(10분 안에 체크가 생기지 않음)';
-export const REASON_DIRTY = '충돌 — 기준 브랜치와 겹칩니다. GitHub 에서 풀어 주세요';
+export const REASON_NO_CHECKS = '기계로 확인할 수 없음(CI도 검사 명령도 없음)';
+export const REASON_NO_RUN = 'CI가 돌지 않음(10분 안에 체크가 생기지 않음)';
+export const REASON_DIRTY = '충돌 — 기준 브랜치와 겹칩니다. GitHub에서 해결해 주세요';
 
 // ---- 기준 브랜치 합치기(3.9.0 — BEHIND 따라잡기·충돌 해결)
 
@@ -31,8 +31,8 @@ export const REASON_DIRTY = '충돌 — 기준 브랜치와 겹칩니다. GitHub
 export function reasonSyncMax(max: number, behind: boolean): string {
   const what = behind ? '기준 브랜치보다 뒤처짐' : '충돌 — 기준 브랜치와 겹칩니다';
   return max === 0
-    ? `${what}(봇의 기준 브랜치 합치기 꺼짐) — GitHub 에서 풀어 주세요`
-    : `${what}(기준 브랜치 합치기 ${max}회를 다 씀) — GitHub 에서 풀어 주세요`;
+    ? `${what}(봇의 기준 브랜치 합치기 꺼짐) — GitHub에서 해결해 주세요`
+    : `${what}(기준 브랜치 합치기 ${max}회를 다 씀) — GitHub에서 해결해 주세요`;
 }
 
 /** 수정 세션이 충돌을 풀었는데 표시가 남았다 — 합치기 상태와 변경을 작업트리에 둔다. */
@@ -89,12 +89,12 @@ export const REASON_LOCAL_AUTO_TRIED_PASSED = `검사 명령 통과(CI 없음)${
 /** 자동 병합 요청의 응답을 받지 못했다(5xx·연결 끊김) — 시도 기록을 두고 사람에게, 병합됐는지는 다음 확인이 본다. */
 export const REASON_AUTO_MERGE_UNKNOWN = '자동 병합의 결과를 모름 — 사람 확인';
 /** 자동 병합 요청을 GitHub 이 409(head 가 바뀜)로 거부했다 — 다른 커밋이 들어왔으니 사람에게. */
-export const REASON_AUTO_MERGE_HEAD = '자동 병합 직전에 PR 이 바뀜 — 사람 확인';
+export const REASON_AUTO_MERGE_HEAD = '자동 병합 직전에 PR이 바뀜 — 사람 확인';
 
 /** 자동 병합 요청을 GitHub 이 거부했다(405·422·403 …). 다른 방식으로 다시 시도하지 않는다. */
 export function reasonAutoMergeFailed(status: number, message: string): string {
   const detail = message.trim() === '' ? '' : `: ${abbreviate(message, 200)}`;
-  return `자동 병합을 GitHub 이 거부함(${status}${detail}) — 사람 확인${status === 405 ? '(병합 방식·브랜치 보호·승인 조건)' : ''}`;
+  return `자동 병합을 GitHub이 거부함(${status}${detail}) — 사람 확인${status === 405 ? '(병합 방식·브랜치 보호·승인 조건)' : ''}`;
 }
 
 /** 자동 병합 처리 중 예상하지 못한 오류 — MERGING 에 갇히지 않게 병합 대기로. 요청이 나갔는지 모르니 다음 확인이 병합 여부를 본다. */
@@ -108,7 +108,7 @@ const BOT_HEAD_HEAD = '봇의 커밋(';
  * head 를 옮기고 그 커밋의 CI 를 처음부터 본다(CI 까닭 — 결과가 나오면 고쳐 쓴다).
  */
 export function reasonBotHeadMoved(sha: string): string {
-  return `${BOT_HEAD_HEAD}${shortSha(sha)})이 올라가 있음 — CI 를 다시 봅니다`;
+  return `${BOT_HEAD_HEAD}${shortSha(sha)})이 올라가 있음 — CI를 다시 봅니다`;
 }
 /**
  * 병합 대기 중에 같은 head 의 CI 가 통과로 읽혔다(실패·도는 중·시간 초과·읽지 못함으로 알린 뒤)인데 **이 head 를 리뷰한 적이 없다** —
@@ -140,7 +140,7 @@ export function listUpTo5(items: readonly string[]): string {
 const TIMEOUT_HEAD = 'CI 시간 초과(';
 const CANCELLED_HEAD = '체크가 취소되었습니다';
 const CI_CHANGED_HEAD = 'CI 결과가 바뀌었습니다';
-const READ_FAILED_HEAD = 'GitHub 에서 PR 상태를 읽지 못했습니다';
+const READ_FAILED_HEAD = 'GitHub에서 PR 상태를 읽지 못했습니다';
 const CHECKS_UNREADABLE_HEAD = 'CI 결과를 읽지 못했습니다';
 const TRIED_FAILED_TAIL = ' — 병합을 시도한 커밋이라 자동 수정 안 함, 사람 확인';
 
@@ -178,11 +178,11 @@ export function isTriedFailedReason(reason: string | null | undefined): boolean 
  * 앞 알림(CI 가 통과였을 때)의 병합 버튼·확인 카드는 더 먹지 않는다.
  */
 export function ciTurnedFailedNote(names: readonly string[], cancelled = false): string {
-  return `⚠️ 앞 알림 뒤 CI 가 ${cancelled ? '취소' : '실패'}로 바뀌었습니다: ${listUpTo5(names)}`;
+  return `⚠️ 앞 알림 뒤 CI가 ${cancelled ? '취소' : '실패'}로 바뀌었습니다: ${listUpTo5(names)}`;
 }
 
 /** 병합 대기 중에 같은 head 의 CI 가 다시 돌기 시작했다(통과·실패·시간 초과로 알린 뒤) — 끝나면 바뀐 결과를 알린다. */
-export const REASON_CI_RUNNING = 'CI 가 도는 중 — 끝나면 결과를 알립니다';
+export const REASON_CI_RUNNING = 'CI가 도는 중 — 끝나면 결과를 알립니다';
 
 /** 취소·낡음 때문에 넘긴 까닭인가(`reasonCancelled`). */
 export function isCancelledReason(reason: string | null | undefined): boolean {
@@ -230,7 +230,8 @@ export function isPassedReason(reason: string | null | undefined): boolean {
  * 부르는 쪽(`#mergeWaitCi`)이 까닭을 그대로 둔다(「CI·리뷰 통과」가 「CI 통과」로 덮이지 않게 — `isPassedReason`).
  */
 export function isCiReason(reason: string | null | undefined): boolean {
-  const r = reason ?? '';
+  // 3.14.0 전에 저장한 까닭은 조사를 띄어 썼다(「CI 가 도는 중」, 「GitHub 에서 …」)
+  const r = (reason ?? '').replace(/^(CI|GitHub) (가|에서) /, '$1$2 ');
   return (
     isPassedReason(r) ||
     r === REASON_NO_RUN ||
@@ -279,8 +280,8 @@ export function reasonRebuttalLeft(text: string, local: readonly string[]): stri
 export function leftoverNote(local: readonly string[]): string {
   return (
     `\n\n참고: 작업트리에 앞 회차에서 올리지 못한 변경(${listUpTo5(local)})이 남아 있습니다. ` +
-    '이번 요청이 그 변경을 이어서 마무리하거나 그대로 올리라는 것이면 `## 반박` 을 「없음」으로 두세요 — 봇이 남은 변경까지 커밋·푸시합니다. ' +
-    '질문에 답하기만 하거나 그 변경을 올리면 안 될 때만 `## 반박` 에 답·까닭을 적으세요 — 그러면 봇은 아무것도 올리지 않습니다.'
+    '이번 요청이 그 변경을 이어서 마무리하거나 그대로 올리라는 것이면 `## 반박`을 「없음」으로 두세요 — 봇이 남은 변경까지 커밋·푸시합니다. ' +
+    '질문에 답하기만 하거나 그 변경을 올리면 안 될 때만 `## 반박`에 답·까닭을 적으세요 — 그러면 봇은 아무것도 올리지 않습니다.'
   );
 }
 
@@ -311,8 +312,8 @@ export function reasonSyncFailed(local: readonly string[]): string {
  */
 export function reasonHeadBehind(sha: string): string {
   return sha === ''
-    ? 'PR head 를 읽지 못함 — GitHub 에서 PR 을 확인하세요'
-    : `PR head 가 봇의 앞 커밋(${shortSha(sha)})에 머묾 — 새 푸시가 반영되지 않았거나 되돌려졌는지 GitHub 에서 확인하세요`;
+    ? 'PR head를 읽지 못함 — GitHub에서 PR을 확인하세요'
+    : `PR head가 봇의 앞 커밋(${shortSha(sha)})에 머묾 — 새 푸시가 반영되지 않았거나 되돌려졌는지 GitHub에서 확인하세요`;
 }
 
 /** PR 확인(판정·로컬 검사 준비) 중 예외(I4) — CI_WAIT 에 머물지 않고 사람에게. 글은 오류 글 앞부분(토큰은 부르는 쪽이 이미 뺐다). */

@@ -70,7 +70,7 @@ const clip = (h: string, t: string | null, max: number): string => {
 /** 이슈 세션의 기록(설계·변경 요약·검증)을 작업 공간 입력칸에 넘겨줄 글(localStorage `ws.draft`). */
 export function workspaceDraft(s: IssueSessionView): { readonly text: string; readonly from: string } {
   const text =
-    `아래는 이슈 ${s.projectPath}#${s.issueNumber} 「${s.issueTitle ?? ''}」 의 에이전트 작업 기록입니다. 이것을 근거로 다음 일을 해 주세요:\n\n(여기에 할 일을 적으세요)\n\n---\n` +
+    `아래는 이슈 ${s.projectPath}#${s.issueNumber} 「${s.issueTitle ?? ''}」의 에이전트 작업 기록입니다. 이것을 근거로 다음 일을 해 주세요:\n\n(여기에 할 일을 입력하세요)\n\n---\n` +
     (s.issueUrl ? `이슈: ${s.issueUrl}\n` : '') +
     `상태: ${stateName(s.state)}` +
     (s.branchName ? `\n브랜치: ${s.branchName}` : '') +
@@ -172,12 +172,12 @@ export function startConfirm(
   const ref = `${d.project}#${it.iid}`;
   const parts: string[] = [];
   if (it.state) {
-    parts.push(`${ref} 를 처음부터 다시 시작할까요?\n이전 세션의 설계·활동 기록은 지워집니다.`);
+    parts.push(`${ref}를 처음부터 다시 시작할까요?\n이전 세션의 설계·활동 기록은 삭제됩니다.`);
   }
   if (!d.target) {
     const n = d.issues.filter((x) => x.labels.includes(d.label)).length;
     parts.push(
-      `${d.project} 를 대상 프로젝트에 추가하고 #${it.iid} 을 시작합니다. 대상이 되면 '${d.label}' 라벨 이슈(지금 목록에 ${n}건)도 자동으로 처리됩니다.`,
+      `${d.project}를 대상 프로젝트에 추가하고 #${it.iid}을 시작합니다. 대상이 되면 '${d.label}' 라벨 이슈(지금 목록에 ${n}건)도 자동으로 처리됩니다.`,
     );
   }
   return parts.join('\n\n');

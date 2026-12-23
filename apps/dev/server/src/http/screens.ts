@@ -30,7 +30,7 @@ export const MISSING_APP_HTML = `<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><title>Dev Agent</title></head>
 <body style="font-family:sans-serif;max-width:640px;margin:60px auto;line-height:1.6">
 <h1>화면 빌드가 없습니다</h1>
-<p>저장소의 <code>web/</code> 폴더에서 아래를 실행한 뒤 이 페이지를 새로 여세요(서버는 다시 띄우지 않아도 됩니다).</p>
+<p>저장소의 <code>web/</code> 폴더에서 아래를 실행한 뒤 이 페이지를 새로 여세요(서버는 다시 실행하지 않아도 됩니다).</p>
 <pre>bun install
 bun run build</pre>
 </body></html>

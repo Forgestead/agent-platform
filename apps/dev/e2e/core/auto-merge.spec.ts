@@ -62,7 +62,7 @@ test('TC-052 이슈 자동화의 자동 병합 절: 모드(켬은 확인)·숫�
         return json(route, { ok: true, result: '위험 경로를 저장했습니다.' });
       case 'mergeResume':
         auto.mergePaused = auto.mergePaused.filter((p) => p.project !== form.project);
-        return json(route, { ok: true, result: `${form.project} 의 자동 병합을 다시 켰습니다.` });
+        return json(route, { ok: true, result: `${form.project}의 자동 병합을 다시 켰습니다.` });
       default:
         return json(route, { ok: false, result: `모르는 항목 ${form.which}` });
     }
@@ -104,7 +104,7 @@ test('TC-052 이슈 자동화의 자동 병합 절: 모드(켬은 확인)·숫�
     void d.dismiss();
   });
   await mode.selectOption('on');
-  await expect.poll(() => asked).toContain('조건을 모두 통과한 PR 을 봇이 사람 확인 없이 병합합니다');
+  await expect.poll(() => asked).toContain('조건을 모두 통과한 PR을 봇이 사람 확인 없이 병합합니다');
   expect(asked).toContain(`자동 병합을 멈춘 저장소 1개`);
   expect(asked).toContain(`- ${PROJECT}: 예상하지 못한 병합 (#34, abc1234)`);
   await expect(mode).toHaveValue('observe');
@@ -153,7 +153,7 @@ test('TC-052 이슈 자동화의 자동 병합 절: 모드(켬은 확인)·숫�
   // Risk paths: the fixed list is folded and read-only; a refused text stays with the server's answer (line number) under it.
   await expect(sec.locator('#amRisk')).toContainText('?·+·[]·{}·\\ 는 쓸 수 없음');
   const builtin = sec.locator('#amRiskBuiltin');
-  await expect(builtin.locator('summary')).toHaveText('고정 목록 6줄 — 지울 수 없음');
+  await expect(builtin.locator('summary')).toHaveText('고정 목록 6줄 — 삭제할 수 없음');
   await expect(builtin.locator('pre')).toBeHidden();
   await builtin.locator('summary').click();
   await expect(builtin.locator('pre')).toContainText('/.github/');
@@ -185,8 +185,8 @@ test('TC-052 이슈 자동화의 자동 병합 절: 모드(켬은 확인)·숫�
   await paused.getByRole('button', { name: '다시 켜기' }).click();
   await expect.poll(() => saved.length).toBe(8);
   expect(saved[7]).toEqual({ which: 'mergeResume', project: PROJECT });
-  expect(asked).toContain(`${PROJECT} 의 자동 병합을 다시 켤까요?`);
-  expect(asked).toContain('멈춘 까닭: 예상하지 못한 병합');
+  expect(asked).toContain(`${PROJECT}의 자동 병합을 다시 켤까요?`);
+  expect(asked).toContain('멈춘 이유: 예상하지 못한 병합');
   await expect(sec.locator('#amPausedNone')).toBeVisible();
   await expect(paused).toHaveCount(0);
 
@@ -224,7 +224,7 @@ test('TC-052 이슈 자동화의 자동 병합 절: 모드(켬은 확인)·숫�
   await page.route(/\/api\/issue-automation\/stats(\?|$)/, (route) => route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"없음"}' }));
   ui = await reloadScreen(page);
   await ui.locator('#amStats > summary').click();
-  await expect(ui.locator('#amStatsErr')).toContainText('통계를 읽지 못했습니다');
+  await expect(ui.locator('#amStatsErr')).toContainText('통계를 불러오지 못했습니다');
   // The 404 above is the only console error expected (the browser logs failed requests).
   expect(errors.filter((e) => !e.includes('404'))).toEqual([]);
 });
@@ -287,7 +287,7 @@ test('TC-053 대상 프로젝트 설정의 「배포 브랜치로도 자동 병�
   await readBack(n);
 
   await box.check();
-  await expect(notes.nth(0)).toContainText('기본 브랜치(main)로 올린 PR 도 자동 병합합니다');
+  await expect(notes.nth(0)).toContainText('기본 브랜치(main)로 올린 PR도 자동 병합합니다');
   await noToasts();
   n = reads;
   await panel.locator('#psSave').click();

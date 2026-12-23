@@ -155,7 +155,7 @@ export class ResearchRun {
         j.lastError = e.message;
         j.startedAt = null;
         jobs.update(j);
-        events.emit(eid, STATE, `RUNNING → NEW (사용량 한도, 리셋 ${usage.limitUntilText()} 뒤 자동 재시작)`, NEW);
+        events.emit(eid, STATE, `RUNNING → NEW (사용량 한도, 초기화 ${usage.limitUntilText()} 뒤 자동 재시작)`, NEW);
         log.warn(`질의 #${j.id} 사용량 한도로 보류: ${e.message}`);
         return false;
       }

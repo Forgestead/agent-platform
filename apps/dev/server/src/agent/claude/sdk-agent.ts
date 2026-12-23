@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import type { SpawnFn } from '@forgestead/agent-core/claude/child.ts';
+import { readPlanLimits } from '@forgestead/agent-core/claude/plan-limits.ts';
 import { parseVersion, probeVersion } from '@forgestead/agent-core/claude/probe.ts';
 import { FALLBACK_MODEL, isModelUnavailable, type Timing } from '@forgestead/agent-core/claude/runner.ts';
 import type { StreamMessage } from '@forgestead/agent-core/claude/stream.ts';
@@ -17,10 +18,10 @@ import {
   UsageLimitError,
 } from '../coding-agent.ts';
 import type { LiveMessage } from './live-input.ts';
-import { readPlanLimits } from './plan-limits.ts';
 import { type PassRun, runReview } from './review.ts';
 import { type ActiveRun, type ClaudeAgentDeps, SdkContext } from './sdk-context.ts';
 import { expectedClaudeCodeVersion, PROVIDER, SDK_VERSION } from './sdk-run.ts';
+import { disallowedTools } from './tools.ts';
 
 export { FALLBACK_MODEL, isModelUnavailable };
 
@@ -151,7 +152,7 @@ export class ClaudeSdkAgent implements CodingAgent {
 
   /** 구독 사용률(`/usage`). 자세한 것은 `readPlanLimits` 에 있다. */
   planLimits(): Promise<unknown> {
-    return readPlanLimits(this.#c);
+    return readPlanLimits(this.#c.silentDeps(), disallowedTools('ANALYZE', false, false, false, { runDir: this.#c.deps.runDir }));
   }
 
   async run(request: RunRequest): Promise<RunResult> {

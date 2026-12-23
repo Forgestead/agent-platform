@@ -118,7 +118,7 @@ export class PrReviewRun {
     const head = s.headSha;
     const baseBranch = prBaseOf(s);
     if (head === null || baseBranch === '') {
-      this.reviewToWait(id, reasonReviewBroken('PR 의 head·기준 브랜치를 모릅니다'));
+      this.reviewToWait(id, reasonReviewBroken('PR의 head·기준 브랜치를 모릅니다'));
       return;
     }
     const local = s.ciState === 'local_success';
@@ -194,7 +194,7 @@ export class PrReviewRun {
       // low 는 시험 파일을 뺀 diff 만 읽는다 — 시험만 바꾼 PR 은 아무것도 보지 않게 된다
       level = 'medium';
       if (tests === files.length) {
-        levelNote = '시험 파일만 바뀌어 medium 으로';
+        levelNote = '시험 파일만 바뀌어 medium으로';
         events.emit(id, INFO, '바뀐 파일이 모두 시험 파일 — 이번 회차는 medium 수준으로 리뷰합니다');
       } else {
         levelNote = `시험 파일 ${tests}개가 있어 medium 으로(자동 병합 관문)`;
@@ -269,7 +269,7 @@ export class PrReviewRun {
       });
       try {
         await github.comment(s.projectPath, s.prNumber, body);
-        events.emit(id, REMOTE, `PR #${s.prNumber} 에 리뷰 ${round}회차 코멘트 남김`);
+        events.emit(id, REMOTE, `PR #${s.prNumber}에 리뷰 ${round}회차 코멘트 남김`);
       } catch (e) {
         events.emit(id, ERROR, `PR 리뷰 코멘트 실패(리뷰 결과는 그대로 씁니다): ${abbreviate(messageOf(e), 200)}`);
       }

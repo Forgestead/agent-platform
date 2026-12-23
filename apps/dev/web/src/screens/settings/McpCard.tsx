@@ -90,7 +90,7 @@ export function McpCard({ reload, onChanged }: { readonly reload: number; readon
     }
   };
   const remove = async (name: string) => {
-    if (!confirm(`MCP 서버 '${name}' 를 삭제할까요?`)) {
+    if (!confirm(`MCP 서버 '${name}'를 삭제할까요?`)) {
       return;
     }
     try {
@@ -133,7 +133,7 @@ export function McpCard({ reload, onChanged }: { readonly reload: number; readon
                 <b>{x.name}</b>
                 {x.enabled ? null : <span className="badge gray">사용 안 함</span>}
                 {x.missingEnv.length ? (
-                  <span className="badge err" title=".env 에 값이 없습니다">
+                  <span className="badge err" title=".env에 값이 없습니다">
                     env 없음: {x.missingEnv.join(', ')}
                   </span>
                 ) : null}
@@ -219,7 +219,7 @@ export function McpCard({ reload, onChanged }: { readonly reload: number; readon
             onChange={(e) => set('command', e.target.value)}
           />
           <label className="l" htmlFor="mfArgs" style={{ marginTop: 8, display: 'block' }}>
-            인자 (한 줄에 하나. Windows 의 npx 는 명령 cmd + /c, npx, …)
+            인자 (한 줄에 하나. Windows의 npx는 명령 cmd + /c, npx, …)
           </label>
           <textarea
             className="in"
@@ -231,7 +231,7 @@ export function McpCard({ reload, onChanged }: { readonly reload: number; readon
         </div>
         <div>
           <label className="l" htmlFor="mfTools">
-            허용 도구 (쉼표·줄바꿈 구분. 비우면 서버의 모든 도구 허용 — 변경 도구가 있는 서버는 조회 도구만 적으세요)
+            허용 도구 (쉼표·줄바꿈 구분. 비우면 서버의 모든 도구 허용 — 변경 도구가 있는 서버는 조회 도구만 입력하세요)
           </label>
           <input
             className="in"

@@ -61,7 +61,7 @@ async function main(): Promise<void> {
 
   // 포트를 먼저 잡고 나서 DB 를 연다. 같은 홈에서 이미 도는 인스턴스가 있으면 포트에서 멈추므로,
   // 그 인스턴스가 쓰는 DB 를 새 버전이 먼저 올려 버리는 일이 없다.
-  const listener = listenOrExit(checkOnly ? 0 : config.port, { inUseHint: `실행 중인 ${APP_NAME} 를 끄거나 ADMIN_PORT 를 바꾸세요.` });
+  const listener = listenOrExit(checkOnly ? 0 : config.port, { inUseHint: `실행 중인 ${APP_NAME}를 종료하거나 ADMIN_PORT를 바꾸세요.` });
   const database = openOrExit(() => openDatabase(home));
 
   // 접근 보호가 믿는 Origin 은 실제로 연 포트로 정한다(`--check` 는 빈 포트를 받는다).

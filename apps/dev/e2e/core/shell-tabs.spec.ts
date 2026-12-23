@@ -97,7 +97,7 @@ test('TC-006 작업 공간에서 단축키로 다른 화면에 오면 단축키�
 // macOS: Option+digit/letter types another character, so `key` is '¡' / '™' / '†' / 'Dead' while `code` keeps the key
 // position. Playwright's keyboard always sends the US `key`, so the mac form is sent as a trusted key event over CDP —
 // with its `text`, so a key that is not a shortcut types its character like on a Mac.
-test('TC-006 macOS 꼴 Alt 단축키(key 가 ¡·™·†·Dead)는 입력 칸 밖에서 탭·테마·알림함을 열고, 입력 칸 안에서는 글자를 친다', { tag: ['@core'] }, async ({ page }) => {
+test('TC-006 macOS 꼴 Alt 단축키(key가 ¡·™·†·Dead)는 입력 칸 밖에서 탭·테마·알림함을 열고, 입력 칸 안에서는 글자를 친다', { tag: ['@core'] }, async ({ page }) => {
   const errors = collectConsoleErrors(page);
   await openScreen(page, '/settings');
   await expect(page.getByText('설치 점검').filter({ visible: true }).first()).toBeVisible();

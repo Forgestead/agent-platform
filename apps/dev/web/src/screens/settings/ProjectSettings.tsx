@@ -121,7 +121,7 @@ export function ProjectSettings({ path, reload }: { readonly path: string; reado
           placeholder={`비우면 기본 브랜치${view?.defaultBranch ? `(${view.defaultBranch})` : ''}`}
           onChange={(e) => setDev(e.target.value)}
         />
-        <span className="hint">보통 작업이 갈라지고 Draft PR 을 올리는 곳 · 지금 {view?.devBranch ?? '—'}</span>
+        <span className="hint">보통 작업이 갈라지고 Draft PR을 올리는 곳 · 지금 {view?.devBranch ?? '—'}</span>
         <label htmlFor="psDeploy">배포 브랜치</label>
         <input
           id="psDeploy"
@@ -129,10 +129,10 @@ export function ProjectSettings({ path, reload }: { readonly path: string; reado
           autoComplete="off"
           spellCheck={false}
           value={deploy}
-          placeholder="비우면 자동(기본 브랜치가 main·master 면 그것, 아니면 main → master → 기본 브랜치)"
+          placeholder="비우면 자동(기본 브랜치가 main·master면 그것, 아니면 main → master → 기본 브랜치)"
           onChange={(e) => setDeploy(e.target.value)}
         />
-        <span className="hint">hotfix 가 갈라지고 PR 을 올리는 곳 · 지금 {view?.deployBranch ?? '—'}</span>
+        <span className="hint">hotfix가 갈라지고 PR을 올리는 곳 · 지금 {view?.deployBranch ?? '—'}</span>
         <label htmlFor="psVerify">검사 명령</label>
         <input
           id="psVerify"
@@ -143,7 +143,7 @@ export function ProjectSettings({ path, reload }: { readonly path: string; reado
           placeholder={
             view?.envVerifyCommand
               ? `비우면 .env: ${view.envVerifyCommand}`
-              : '비우면 .env 의 ISSUE_VERIFY_COMMANDS 또는 빌드 도구 자동 감지'
+              : '비우면 .env의 ISSUE_VERIFY_COMMANDS 또는 빌드 도구 자동 감지'
           }
           onChange={(e) => setCmd(e.target.value)}
         />
@@ -171,7 +171,7 @@ export function ProjectSettings({ path, reload }: { readonly path: string; reado
         </label>
         <span className="hint">
           켜면 개발 브랜치와 배포 브랜치가 같은(또는 개발 브랜치를 정하지 않은) 저장소에서도 자동 병합합니다(설정 → 이슈 자동화의 자동
-          병합이 「켬」일 때) · hotfix 는 자동 병합하지 않습니다 · 기본 꺼짐 · 구성 묶음에 싣지 않습니다
+          병합이 「켬」일 때) · hotfix는 자동 병합하지 않습니다 · 기본 꺼짐 · 구성 묶음에 싣지 않습니다
         </span>
       </div>
       {amNotes.length > 0 ? (
@@ -185,7 +185,7 @@ export function ProjectSettings({ path, reload }: { readonly path: string; reado
       ) : null}
       {suggest !== null ? (
         <div className="hint" id="psSuggest">
-          {suggest} 이 있습니다{' '}
+          {suggest} 브랜치가 있습니다{' '}
           <button type="button" className="btn sm" id="psUseDev" disabled={saving} onClick={() => void save({ devBranch: suggest })}>
             개발 브랜치로 쓰기
           </button>

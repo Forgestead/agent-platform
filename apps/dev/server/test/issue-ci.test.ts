@@ -76,7 +76,7 @@ function page(
 }
 
 describe('GraphQL 상태 읽기', () => {
-  test('CheckRun·StatusContext 를 한 모양으로 읽는다', () => {
+  test('CheckRun·StatusContext를 한 모양으로 읽는다', () => {
     const p = parsePullStatusPage(
       page(
         [
@@ -119,7 +119,7 @@ describe('GraphQL 상태 읽기', () => {
     ]);
   });
 
-  test('rollup 이 null 이면 체크 없음, 다른 커밋의 결과는 버린다(§2-2)', () => {
+  test('rollup이 null이면 체크 없음, 다른 커밋의 결과는 버린다(§2-2)', () => {
     expect(parsePullStatusPage(page([], { rollup: 'null' })).status.checks).toEqual([]);
     const stale = parsePullStatusPage(
       page(
@@ -141,13 +141,13 @@ describe('GraphQL 상태 읽기', () => {
     expect(stale.next).toBeNull();
   });
 
-  test('PR 의 기준 브랜치(baseRefName)를 읽고, 없거나 빈 글이면 null', () => {
+  test('PR의 기준 브랜치(baseRefName)를 읽고, 없거나 빈 글이면 null', () => {
     expect(parsePullStatusPage(page([], { base: 'main' })).status.baseRef).toBe('main');
     expect(parsePullStatusPage(page([], { base: null })).status.baseRef).toBeNull();
     expect(parsePullStatusPage(page([], { base: '' })).status.baseRef).toBeNull();
   });
 
-  test('병합 시각(mergedAt)을 Date 로 읽고, 없거나 읽지 못하면 null(PR #33 리뷰 — 응답 모른 자동 병합과 사람 병합을 가른다)', () => {
+  test('병합 시각(mergedAt)을 Date로 읽고, 없거나 읽지 못하면 null(PR #33 리뷰 — 응답 모른 자동 병합과 사람 병합을 가른다)', () => {
     const withAt = (v: unknown) => {
       const p = page([], { merged: true });
       (p.data.repository.pullRequest as Record<string, unknown>).mergedAt = v;
@@ -158,7 +158,7 @@ describe('GraphQL 상태 읽기', () => {
     expect(PULL_STATUS_QUERY).toContain(' mergedAt ');
   });
 
-  test('병합된 PR 은 병합 커밋을 돌려준다', () => {
+  test('병합된 PR은 병합 커밋을 돌려준다', () => {
     expect(parsePullStatusPage(page([], { merged: true })).status).toMatchObject({
       merged: true,
       state: 'MERGED',
@@ -166,15 +166,15 @@ describe('GraphQL 상태 읽기', () => {
     });
   });
 
-  test('HTTP 200 에 errors 가 있거나 모양이 틀리면 실패로 본다', () => {
+  test('HTTP 200에 errors가 있거나 모양이 틀리면 실패로 본다', () => {
     expect(() => parsePullStatusPage({ errors: [{ message: 'Field mergeStateStatus requires preview' }] })).toThrow(
       'GraphQL 오류: Field mergeStateStatus requires preview',
     );
-    expect(() => parsePullStatusPage({ data: { repository: { pullRequest: null } } })).toThrow('PR 을 찾지 못했습니다');
+    expect(() => parsePullStatusPage({ data: { repository: { pullRequest: null } } })).toThrow('PR을 찾지 못했습니다');
     expect(() => parsePullStatusPage('x')).toThrow();
   });
 
-  test('PR 은 읽혔는데 errors 가 섞인 응답(부분 오류)은 던지지 않고 체크 오류로 싣는다', () => {
+  test('PR은 읽혔는데 errors가 섞인 응답(부분 오류)은 던지지 않고 체크 오류로 싣는다', () => {
     const checkRun = {
       __typename: 'CheckRun',
       name: 'build',
@@ -211,7 +211,7 @@ describe('GraphQL 상태 읽기', () => {
     expect(parsePullStatusPage(page([checkRun])).status.checksError).toBeNull();
   });
 
-  test('errors 가 있어도 PR 자체를 못 읽었으면 던진다', () => {
+  test('errors가 있어도 PR 자체를 못 읽었으면 던진다', () => {
     const errors = [{ type: 'NOT_FOUND', message: 'Could not resolve to a PullRequest with the number of 8.' }];
     expect(() => parsePullStatusPage({ data: { repository: { pullRequest: null } }, errors })).toThrow(
       'GraphQL 오류: Could not resolve to a PullRequest',
@@ -221,13 +221,13 @@ describe('GraphQL 상태 읽기', () => {
     expect(() =>
       parsePullStatusPage({
         data: { repository: { pullRequest: { state: 'OPEN', headRefOid: null } } },
-        errors: [{ message: 'head 를 읽지 못함' }],
+        errors: [{ message: 'head를 읽지 못함' }],
       }),
-    ).toThrow('GraphQL 오류: head 를 읽지 못함');
+    ).toThrow('GraphQL 오류: head를 읽지 못함');
     expect(() => parsePullStatusPage({ data: { repository: { pullRequest: { state: 'OPEN' } } } })).toThrow('GraphQL 응답 모양이 다릅니다');
   });
 
-  test('작업 id 는 체크 주소에서 먼저 읽고 databaseId 는 그다음이다(32비트를 넘는 id)', () => {
+  test('작업 id는 체크 주소에서 먼저 읽고 databaseId는 그다음이다(32비트를 넘는 id)', () => {
     const node = (detailsUrl: string | null, databaseId: unknown) => ({
       __typename: 'CheckRun',
       name: 'test',
@@ -255,7 +255,7 @@ describe('GraphQL 상태 읽기', () => {
     expect(jobIdOf('https://github.com/o/r/actions/runs/9/job/12abc')).toBeNull();
   });
 
-  test('워크플로 실행이 끝나지 않은 체크를 표시한다 — 실행이 없는 suite·suite 가 없는 응답은 끝난 것으로', () => {
+  test('워크플로 실행이 끝나지 않은 체크를 표시한다 — 실행이 없는 suite·suite가 없는 응답은 끝난 것으로', () => {
     expect(PULL_STATUS_QUERY).toContain('checkSuite{status workflowRun{id}}');
     const node = (checkSuite: unknown) => ({
       __typename: 'CheckRun',
@@ -380,7 +380,7 @@ describe('rollup 판정', () => {
 
 describe('워크플로 파일(§2-1)', () => {
   const changed = ['src/a.ts', 'docs/readme.md'];
-  test('on 의 세 모양과 YAML 1.1 의 on → true', () => {
+  test('on의 세 모양과 YAML 1.1의 on → true', () => {
     expect(workflowApplies('on: pull_request\njobs: {}', 'pull_request', 'main', changed)).toBe(true);
     expect(workflowApplies('on: [push, pull_request]\njobs: {}', 'pull_request', 'main', changed)).toBe(true);
     expect(workflowApplies('on:\n  push:\n    branches: [main]\njobs: {}', 'pull_request', 'main', changed)).toBe(false);
@@ -388,7 +388,7 @@ describe('워크플로 파일(§2-1)', () => {
     expect(workflowApplies('jobs: {}', 'pull_request', 'main', changed)).toBe(false);
   });
 
-  test('branches·branches-ignore 는 PR 의 base 와 맞춘다(! 은 순서대로)', () => {
+  test('branches·branches-ignore는 PR의 base와 맞춘다(! 은 순서대로)', () => {
     const w = (f: string) => `on:\n  pull_request:\n${f}\njobs: {}`;
     expect(workflowApplies(w('    branches: [main]'), 'pull_request', 'develop', changed)).toBe(false);
     expect(workflowApplies(w('    branches: ["release/**", develop]'), 'pull_request', 'develop', changed)).toBe(true);
@@ -396,7 +396,7 @@ describe('워크플로 파일(§2-1)', () => {
     expect(workflowApplies(w('    branches-ignore: [develop]'), 'pull_request', 'develop', changed)).toBe(false);
   });
 
-  test('paths·paths-ignore 는 바꾼 파일과 맞춘다', () => {
+  test('paths·paths-ignore는 바꾼 파일과 맞춘다', () => {
     const w = (f: string) => `on:\n  pull_request:\n${f}\njobs: {}`;
     expect(workflowApplies(w('    paths: ["src/**"]'), 'pull_request', 'main', changed)).toBe(true);
     expect(workflowApplies(w('    paths: ["server/**"]'), 'pull_request', 'main', changed)).toBe(false);
@@ -404,7 +404,7 @@ describe('워크플로 파일(§2-1)', () => {
     expect(workflowApplies(w('    paths-ignore: ["docs/**"]'), 'pull_request', 'main', changed)).toBe(true);
   });
 
-  test('거르기 패턴: GitHub 문서의 예 — glob 과 뜻이 같은 것은 판정하고, 갈리는 것은 모름(null)', () => {
+  test('거르기 패턴: GitHub 문서의 예 — glob과 뜻이 같은 것은 판정하고, 갈리는 것은 모름(null)', () => {
     const cases: [string, string, boolean | null][] = [
       // 브랜치
       ['feature/*', 'feature/my-branch', true],
@@ -473,7 +473,7 @@ describe('워크플로 파일(§2-1)', () => {
     expect(matchList(['!!a'], 'a')).toBe(false); // 뺄 것이 없으면 그대로 안 맞음
   });
 
-  test('모르는 패턴은 워크플로가 도는 쪽으로 읽는다 — branches·paths 와 -ignore 모두', () => {
+  test('모르는 패턴은 워크플로가 도는 쪽으로 읽는다 — branches·paths와 -ignore 모두', () => {
     const w = (f: string, event = 'pull_request') => `on:\n  ${event}:\n${f}\njobs: {}`;
     // 그대로 glob 에 넘기면 「안 맞음」이던 것들(GitHub 에서는 돈다)
     expect(workflowApplies(w('    paths: ["**.ts"]'), 'pull_request', 'main', ['src/a.ts'])).toBe(true);
@@ -493,13 +493,13 @@ describe('워크플로 파일(§2-1)', () => {
     expect(workflowApplies(w('    paths: ["**.ts"]'), 'pull_request', 'main', [])).toBe(false); // 바꾼 파일이 없다
   });
 
-  test('types 에 opened·synchronize·reopened 가 없으면 돌지 않는다, 못 읽는 YAML 은 돈다고 본다', () => {
+  test('types에 opened·synchronize·reopened가 없으면 돌지 않는다, 못 읽는 YAML은 돈다고 본다', () => {
     expect(workflowApplies('on:\n  pull_request:\n    types: [labeled]\njobs: {}', 'pull_request', 'main', changed)).toBe(false);
     expect(workflowApplies('on:\n  pull_request:\n    types: [opened, synchronize]\njobs: {}', 'pull_request', 'main', changed)).toBe(true);
     expect(workflowApplies('on: [pull_request\n  ::: 깨진 글', 'pull_request', 'main', changed)).toBe(true);
   });
 
-  test('pull_request 는 PR head 의 파일, pull_request_target 은 base 의 파일, 꺼진 워크플로만 뺀다', () => {
+  test('pull_request는 PR head의 파일, pull_request_target은 base의 파일, 꺼진 워크플로만 뺀다', () => {
     const head = [
       { path: '.github/workflows/ci.yml', text: 'on: pull_request\njobs: {}' },
       { path: '.github/workflows/t.yml', text: 'on: pull_request_target\njobs: {}' },
@@ -522,7 +522,7 @@ describe('워크플로 파일(§2-1)', () => {
     ]);
   });
 
-  test('push 워크플로도 PR 브랜치 푸시에 돌면 친다 — branches 는 PR 브랜치로 보고, 태그만 거르면 돌지 않는다', () => {
+  test('push 워크플로도 PR 브랜치 푸시에 돌면 친다 — branches는 PR 브랜치로 보고, 태그만 거르면 돌지 않는다', () => {
     expect(workflowApplies('on: push\njobs: {}', 'push', 'fix/1', changed)).toBe(true);
     expect(workflowApplies('on: [push]\njobs: {}', 'push', 'fix/1', changed)).toBe(true);
     expect(workflowApplies('on:\n  push:\n    branches: [main]\njobs: {}', 'push', 'fix/1', changed)).toBe(false);
@@ -538,7 +538,7 @@ describe('워크플로 파일(§2-1)', () => {
 });
 
 describe('그 밖', () => {
-  test('GraphQL 주소: github.com 과 GHES', () => {
+  test('GraphQL 주소: github.com과 GHES', () => {
     expect(graphqlUrl('https://api.github.com')).toBe('https://api.github.com/graphql');
     expect(graphqlUrl('https://git.example.com/api/v3/')).toBe('https://git.example.com/api/graphql');
     expect(graphqlUrl('http://127.0.0.1:5000')).toBe('http://127.0.0.1:5000/graphql');

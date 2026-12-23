@@ -21,7 +21,7 @@ const VERDICT: Readonly<Record<string, readonly [string, string]>> = {
   fail: ['지적 있음', 'err'],
   none: ['판정 없음', 'wait'],
 };
-const DISPOSITION: Readonly<Record<string, readonly [string, string]>> = { fix: ['고침', 'ok'], rebutted: ['반박', 'wait'] };
+const DISPOSITION: Readonly<Record<string, readonly [string, string]>> = { fix: ['수정됨', 'ok'], rebutted: ['반박', 'wait'] };
 
 export interface ReviewFindingRow {
   readonly severity: string;
@@ -165,8 +165,8 @@ export function mergeConfirm(
   s: Pick<IssueSessionView, 'projectPath' | 'issueNumber' | 'prNumber' | 'headSha' | 'baseBranch' | 'defaultBranch'>,
 ): string {
   return (
-    `${s.projectPath}#${s.issueNumber} 의 PR #${s.prNumber ?? '?'} 를 ${s.baseBranch ?? s.defaultBranch ?? '기준 브랜치'} 에 병합할까요?\n` +
-    `head ${sha7(s.headSha)} — PR head 가 이 SHA 그대로일 때만 병합합니다. 병합하면 이슈를 닫고, 설정에 따라 브랜치를 지웁니다.`
+    `${s.projectPath}#${s.issueNumber}의 PR #${s.prNumber ?? '?'}를 ${s.baseBranch ?? s.defaultBranch ?? '기준 브랜치'}에 병합할까요?\n` +
+    `head ${sha7(s.headSha)} — PR head가 이 SHA 그대로일 때만 병합합니다. 병합하면 이슈를 닫고, 설정에 따라 브랜치를 삭제합니다.`
   );
 }
 
@@ -205,7 +205,7 @@ export function diffHeadView(
           sha7: '—',
           full: '',
           now: null,
-          text: '이 PC 에 PR head 의 변경이 없어 diff 를 보여 주지 못합니다. 병합하기 전에 GitHub 에서 변경 내용을 확인하세요.',
+          text: '이 PC에 PR head의 변경이 없어 diff를 보여 주지 못합니다. 병합하기 전에 GitHub에서 변경 내용을 확인하세요.',
           prUrl: httpUrl(s.prUrl),
         }
       : null;
@@ -216,7 +216,7 @@ export function diffHeadView(
       ...base,
       kind: 'mismatch',
       now: sha7(s.headSha),
-      text: `이 diff 는 head ${sha7(full)} 의 것인데 세션의 지금 head 는 ${sha7(s.headSha)} 입니다 — 「병합」 버튼의 커밋과 다릅니다. 탭을 다시 열어 새로 읽거나 GitHub 에서 확인하세요.`,
+      text: `이 diff는 head ${sha7(full)}의 것인데 세션의 지금 head는 ${sha7(s.headSha)}입니다 — 「병합」 버튼의 커밋과 다릅니다. 탭을 다시 열어 새로 읽거나 GitHub에서 확인하세요.`,
     };
   }
   if (missing) {
@@ -224,8 +224,8 @@ export function diffHeadView(
       ...base,
       kind: 'missing',
       now: null,
-      text: `이 PC 에 head ${sha7(full)} 의 변경이 없어 diff 를 보여 주지 못합니다(다른 커밋의 diff 로 대신하지 않습니다). 병합하기 전에 GitHub 에서 변경 내용을 확인하세요.`,
+      text: `이 PC에 head ${sha7(full)}의 변경이 없어 diff를 보여 주지 못합니다(다른 커밋의 diff로 대신하지 않습니다). 병합하기 전에 GitHub에서 변경 내용을 확인하세요.`,
     };
   }
-  return { ...base, kind: 'head', now: null, text: `PR 의 전체 변경(${s.baseBranch ?? s.defaultBranch ?? '기준 브랜치'} 와의 차이)` };
+  return { ...base, kind: 'head', now: null, text: `PR의 전체 변경(${s.baseBranch ?? s.defaultBranch ?? '기준 브랜치'} 와의 차이)` };
 }

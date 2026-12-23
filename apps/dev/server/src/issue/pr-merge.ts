@@ -101,7 +101,7 @@ export class PrMerge {
         await github.comment(
           s.projectPath,
           s.issueNumber,
-          `:robot: \`${base}\` 에 병합됨 (#${s.prNumber}, ${shortSha(mergeSha)})\n\n_${this.#c.host.agentName()} 이슈 에이전트_`,
+          `:robot: \`${base}\`에 병합됨 (#${s.prNumber}, ${shortSha(mergeSha)})\n\n_${this.#c.host.agentName()} 이슈 에이전트_`,
         );
       } catch (e) {
         events.emit(id, ERROR, `이슈 코멘트 실패: ${abbreviate(messageOf(e), 200)}`);
@@ -116,11 +116,11 @@ export class PrMerge {
     if (this.#c.d.automation.deleteBranch() && s.branchName !== null) {
       const opts = await github.mergeOptions(s.projectPath).catch(() => null);
       if (opts?.deleteBranchOnMerge === true) {
-        events.emit(id, INFO, `저장소 설정(병합 뒤 브랜치 자동 삭제)이 ${s.branchName} 을(를) 지웁니다`);
+        events.emit(id, INFO, `저장소 설정(병합 뒤 브랜치 자동 삭제)이 ${s.branchName} 브랜치를 삭제합니다`);
       } else {
         try {
           const gone = await github.deleteBranch(s.projectPath, s.branchName);
-          events.emit(id, REMOTE, gone ? `브랜치 ${s.branchName} 지움` : `브랜치 ${s.branchName} 이(가) 이미 없음`);
+          events.emit(id, REMOTE, gone ? `브랜치 ${s.branchName} 삭제` : `브랜치 ${s.branchName} 이미 없음`);
         } catch (e) {
           events.emit(id, ERROR, `브랜치 지우기 실패: ${abbreviate(messageOf(e), 200)}`);
         }
@@ -137,7 +137,7 @@ export class PrMerge {
     try {
       const dev = await projects.devBranch(s.projectPath);
       if (base !== dev) {
-        note = `\n${base} 에 들어간 수정입니다 — 개발 브랜치(${dev})에도 반영이 필요한지 확인하세요.`;
+        note = `\n${base}에 들어간 수정입니다 — 개발 브랜치(${dev})에도 반영이 필요한지 확인하세요.`;
       }
     } catch {
       // 안내만 빠진다
@@ -342,8 +342,8 @@ export class PrMerge {
       cur.waitReason = null;
       this.#c.host.transition(cur, CI_WAIT);
       const why =
-        out.kind === 'HEAD_CHANGED' ? 'PR head 가 바뀌었습니다' : `결과를 알 수 없습니다${out.status > 0 ? `(${out.status})` : ''}`;
-      notifier.send(`${PFX}⚠️ 병합하지 못함 ${sessionRef(cur)} — ${why}. CI 를 다시 확인한 뒤 병합 대기로 알립니다.`);
+        out.kind === 'HEAD_CHANGED' ? 'PR head가 바뀌었습니다' : `결과를 알 수 없습니다${out.status > 0 ? `(${out.status})` : ''}`;
+      notifier.send(`${PFX}⚠️ 병합하지 못함 ${sessionRef(cur)} — ${why}. CI를 다시 확인한 뒤 병합 대기로 알립니다.`);
       this.#c.host.startNextIfIdle();
       return;
     }
@@ -374,7 +374,7 @@ export class PrMerge {
   #autoMergeWithdrawn(s: IssueSession): string | null {
     const { automation } = this.#c.d;
     if (automation.autoMerge() !== 'on') {
-      return `자동 병합 모드가 ${automation.autoMerge()} 로 바뀜`;
+      return `자동 병합 모드가 ${automation.autoMerge()}로 바뀜`;
     }
     if (!this.#c.host.prAutomationOn() || !s.prAutomation) {
       return 'PR 뒤 자동화가 꺼짐';

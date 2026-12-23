@@ -68,7 +68,7 @@ describe('MCP 서버 화면 API', () => {
           }),
         )
       ).body,
-    ).toEqual({ ok: true, result: "MCP 서버 'jira' 저장 — 다음 실행부터 반영 (주의: .env 에 [JIRA_ORG] 가 없습니다. 추가 후 재시작)" });
+    ).toEqual({ ok: true, result: "MCP 서버 'jira' 저장 — 다음 실행부터 반영 (주의: .env에 [JIRA_ORG]가 없습니다. 추가 후 재시작)" });
     expect(
       (await post('/api/mcp-servers', form({ name: 'files', type: 'stdio', command: 'node', args: 'srv.js', enabled: 'false' }))).body,
     ).toEqual({
@@ -113,11 +113,11 @@ describe('MCP 서버 화면 API', () => {
     expect(JSON.stringify(body)).not.toContain('secret-value');
   });
 
-  test('받을 수 없는 입력은 ok=false 와 이유, 빠진 필수 값·잘못된 참거짓은 400', async () => {
+  test('받을 수 없는 입력은 ok=false와 이유, 빠진 필수 값·잘못된 참거짓은 400', async () => {
     setup();
     expect((await post('/api/mcp-servers', form({ url: 'https://x', headers: 'X-Api-Key: abc123' }))).body).toEqual({
       ok: false,
-      result: "헤더 'X-Api-Key' 의 값에는 비밀값을 직접 쓰지 말고 ${ENV_NAME} 자리표시자를 쓰세요(실제 값은 .env).",
+      result: "헤더 'X-Api-Key'의 값에는 비밀값을 직접 쓰지 말고 ${ENV_NAME} 자리표시자를 쓰세요(실제 값은 .env).",
     });
     expect((await post('/api/mcp-servers', form({ name: 'Bad_Name', url: 'https://x' }))).body.ok).toBe(false);
     expect((await post('/api/mcp-servers', { name: 'jira' })).status).toBe(400);

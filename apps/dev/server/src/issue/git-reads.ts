@@ -74,7 +74,7 @@ export class GitReads {
   async mergeBase(dir: string, ref: string): Promise<string> {
     requireNoDotSegments(ref, '브랜치 이름');
     if (ref.startsWith('-')) {
-      throw new Error(`ref 가 아닙니다: ${ref}`);
+      throw new Error(`ref가 아닙니다: ${ref}`);
     }
     return this.#c.serial(queueKey(dir), async () => {
       this.#c.verifyWorktree(dir);
@@ -137,7 +137,7 @@ export class GitReads {
     requireSha(sha);
     requireNoDotSegments(ref, '브랜치 이름');
     if (ref.startsWith('-')) {
-      throw new Error(`ref 가 아닙니다: ${ref}`);
+      throw new Error(`ref가 아닙니다: ${ref}`);
     }
     return this.#c.serial(queueKey(dir), async () => {
       this.#c.verifyWorktree(dir);
@@ -169,7 +169,7 @@ export class GitReads {
   /** 범위 diff(화면 Diff 탭·병합 대기의 diff, `origin/<base>...<head>`, 통계 포함). 기준 clone 에서 부른다. `head` 는 SHA 만 받는다(옵션으로 읽히지 않게). */
   async rangeDiff(dir: string, base: string, head: string, maxChars: number): Promise<string> {
     if (!/^[0-9a-f]{7,40}$/.test(head)) {
-      throw new Error(`SHA 가 아닙니다: ${head}`);
+      throw new Error(`SHA가 아닙니다: ${head}`);
     }
     return truncate(await this.#c.run(dir, 'diff', ...DIFF_SAFE, '--stat', '-p', `origin/${base}...${head}`, '--'), maxChars);
   }
@@ -199,7 +199,7 @@ export class GitReads {
     }
     if (found.length > MAX_REF_FILES) {
       // 앞의 것만 읽고 「전부」인 것처럼 돌려주지 않는다 — 읽지 않은 워크플로가 이 PR 에서 도는 것일 수 있다
-      throw new Error(`${folder} 의 YAML 이 ${found.length}개라 다 읽지 않습니다(상한 ${MAX_REF_FILES}개)`);
+      throw new Error(`${folder}의 YAML이 ${found.length}개라 다 읽지 않습니다(상한 ${MAX_REF_FILES}개)`);
     }
     const out: { path: string; text: string }[] = [];
     for (const f of found) {

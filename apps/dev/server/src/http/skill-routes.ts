@@ -37,7 +37,7 @@ export function skillRoutes(skills: SkillService): (app: Hono) => void {
       const n = skills.restoreDefaults();
       return c.json({
         ok: true,
-        result: n > 0 ? `기본 스킬 ${n}개를 다시 넣었습니다` : '기본 스킬이 이미 모두 있습니다(고친 내용은 그대로 둡니다)',
+        result: n > 0 ? `기본 스킬 ${n}개를 다시 넣었습니다` : '기본 스킬이 이미 모두 있습니다(수정한 내용은 그대로 둡니다)',
       } satisfies ActionResult);
     });
 

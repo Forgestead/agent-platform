@@ -100,12 +100,12 @@ export function closesIssue(message: string | null | undefined, iid: number): bo
   return new RegExp(`\\b(clos(e[sd]?|ing)|fix(e[sd]|ing)?|resolv(e[sd]?|ing)|implement(s|ed|ing)?):?\\s+#${iid}(?!\\d)`, 'i').test(message);
 }
 
-/** 피드백 문장에서 `작업 유형: xxx` / `유형: xxx` 부분만 뽑는다(없으면 빈 글). */
+/** 피드백 문장에서 `작업 유형: xxx` / `유형: xxx` 부분만 뽑는다(없으면 빈 글). 영문 유형에 붙은 조사(「hotfix로」)는 뗀다. */
 export function feedbackTypeLine(feedback: string | null | undefined): string {
   if (feedback == null) {
     return '';
   }
-  return /(?:작업\s*)?유형\s*[:：]\s*([A-Za-z가-힣]+)/.exec(feedback)?.[1] ?? '';
+  return /(?:작업\s*)?유형\s*[:：]\s*([A-Za-z]+|[가-힣]+)/.exec(feedback)?.[1] ?? '';
 }
 
 export function lastLine(s: string | null | undefined): string {

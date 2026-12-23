@@ -137,7 +137,7 @@ export class GitExec {
       throw tampered(dir, '확인 실패');
     }
     if (!insideBase) {
-      throw tampered(dir, 'gitdir 이 기준 clone 의 worktrees 밖');
+      throw tampered(dir, 'gitdir이 기준 clone의 worktrees 밖');
     }
     try {
       pointsBack = sameFile(dirname(readFileSync(join(adminDir, 'gitdir'), 'utf8').trim()), dir);
@@ -145,7 +145,7 @@ export class GitExec {
       throw tampered(dir, '확인 실패');
     }
     if (!pointsBack) {
-      throw tampered(dir, 'gitdir 이 다른 worktree 의 것');
+      throw tampered(dir, 'gitdir이 다른 worktree의 것');
     }
   }
 

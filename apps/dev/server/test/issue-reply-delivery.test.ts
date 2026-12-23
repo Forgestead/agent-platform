@@ -231,7 +231,7 @@ describe('확인 답변: 낡은 답변 버리기(TC-012 세대 검사)', () => {
 
     // 폰의 피드백이 접수됐지만 아직 돌기 전(작업 중 표시가 없다) — PC 화면의 「진행」이 같은 세대로 접수된다
     expect(h.service.injectReply('이름을 바꿔 주세요')).toContain('전달했습니다');
-    expect(h.service.injectReply('진행', 1)).toBe('acme/shop#7 에 답변을 전달했습니다: 진행');
+    expect(h.service.injectReply('진행', 1)).toBe('acme/shop#7에 답변을 전달했습니다: 진행');
     await h.settle();
 
     expect(sentContaining(h, STALE_NOTICE)).toBe(1);

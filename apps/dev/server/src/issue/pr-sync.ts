@@ -89,8 +89,8 @@ export class PrSync {
     notifier.send(
       `${PFX}기준 브랜치 합치기 시작 ${sessionRef(s)} (${round}/${max}회차)\n` +
         (why === 'behind'
-          ? `${base} 보다 뒤처짐 — 봇이 합쳐 올리고 CI 를 다시 봅니다.`
-          : `${base} 와 충돌 — 봇이 합치고 같은 수정 세션이 충돌을 풉니다.`),
+          ? `${base}보다 뒤처짐 — 봇이 합쳐 올리고 CI를 다시 봅니다.`
+          : `${base}와 충돌 — 봇이 합치고 같은 수정 세션이 충돌을 풉니다.`),
     );
     if (s.branchName === null || base === '') {
       fix.toWait(id, reasonWorktree('PR 브랜치나 기준 브랜치 이름이 없습니다'));
@@ -115,7 +115,7 @@ export class PrSync {
     const synced = await git.syncToRemote(dir, branch, false).catch(() => null);
     if (synced === null || synced.result !== 'ff') {
       if (fix.stillFixing(id) !== null) {
-        events.emit(id, ERROR, `원격 ${branch} 와 맞추지 못함 — 합치지 않음`);
+        events.emit(id, ERROR, `원격 ${branch}와 맞추지 못함 — 합치지 않음`);
         fix.toWait(id, reasonSyncFailed(synced?.local ?? []));
       }
       return;
@@ -126,7 +126,7 @@ export class PrSync {
       return;
     }
     if (head !== '' && head !== s.headSha && !pushedOf(s).includes(head)) {
-      events.emit(id, REMOTE, `다른 커밋이 PR 에 들어옴: ${shortSha(head)} — 합치지 않고 병합 대기로`);
+      events.emit(id, REMOTE, `다른 커밋이 PR에 들어옴: ${shortSha(head)} — 합치지 않고 병합 대기로`);
       s.headSha = head;
       s.ciState = null;
       this.#c.wait.toMergeWait(s, reasonForeign(head));
@@ -139,7 +139,7 @@ export class PrSync {
     if (s === null) {
       return;
     }
-    const message = `merge: ${base} 을 합침 (#${s.issueNumber})`;
+    const message = `merge: ${base}을 합침 (#${s.issueNumber})`;
     const merged = await git.mergeBaseInto(dir, base, message, true);
     if (fix.stillFixing(id) === null) {
       await git.abortMerge(dir).catch(() => undefined); // 중단·끝맺음이 상태를 가져갔다 — 합치기를 물려 둔다
@@ -148,15 +148,15 @@ export class PrSync {
     let sha: string;
     if (merged.kind === 'upToDate') {
       // GitHub 은 뒤처짐·충돌로 보는데 받은 기준 브랜치는 이미 들어 있다(GitHub 의 늦은 반영 등) — 헛돌지 않게 사람에게
-      events.emit(id, GIT, `origin/${base} 이(가) 이미 들어 있음 — 합칠 것 없음`);
+      events.emit(id, GIT, `origin/${base}이(가) 이미 들어 있음 — 합칠 것 없음`);
       fix.toWait(
         id,
-        reasonMergeBaseFailed(`origin/${base} 이(가) 이미 들어 있는데 GitHub 은 ${why === 'behind' ? '뒤처짐' : '충돌'}으로 봅니다`),
+        reasonMergeBaseFailed(`origin/${base}이(가) 이미 들어 있는데 GitHub은 ${why === 'behind' ? '뒤처짐으로' : '충돌로'} 봅니다`),
       );
       return;
     }
     if (merged.kind === 'merged') {
-      events.emit(id, GIT, `origin/${base} 을(를) 합침 — 충돌 없음 (${shortSha(merged.sha)})`);
+      events.emit(id, GIT, `origin/${base}을(를) 합침 — 충돌 없음 (${shortSha(merged.sha)})`);
       sha = merged.sha;
     } else {
       const resolved = await this.#resolve(id, dir, merged.paths, round, max, message);
@@ -169,7 +169,7 @@ export class PrSync {
     // 3) C7(가): 봇의 SHA 를 먼저 적고 푸시. 실패하면 병합 커밋째 버린다(풀면 기준 브랜치의 변경이 안 올린 변경으로 남는다)
     const recorded = fix.stillFixing(id);
     if (recorded === null) {
-      events.emit(id, INFO, `병합 커밋 ${shortSha(sha)} 은(는) 만들었지만 그 사이 중단·종료 — 올리지 않음`);
+      events.emit(id, INFO, `병합 커밋 ${shortSha(sha)}은(는) 만들었지만 그 사이 중단·종료 — 올리지 않음`);
       return;
     }
     recorded.pushedShas = JSON.stringify([...pushedOf(recorded), sha]);
@@ -183,13 +183,13 @@ export class PrSync {
     }
     const live = fix.stillFixing(id);
     if (live === null) {
-      events.emit(id, REMOTE, `PR 에 병합 커밋 더함 ${shortSha(sha)} (그 사이 중단·종료 — 상태는 바꾸지 않음)`);
+      events.emit(id, REMOTE, `PR에 병합 커밋 더함 ${shortSha(sha)} (그 사이 중단·종료 — 상태는 바꾸지 않음)`);
       return;
     }
-    events.emit(id, REMOTE, `PR 에 병합 커밋 더함 ${shortSha(sha)} → origin/${branch}`);
+    events.emit(id, REMOTE, `PR에 병합 커밋 더함 ${shortSha(sha)} → origin/${branch}`);
     this.#c.check.toCiWait(live, sha);
     notifier.send(
-      `${PFX}기준 브랜치 합침 푸시 ${sessionRef(live)} (${round}회차) — head ${shortSha(sha)}\nPR: ${live.prUrl ?? ''}\nCI 를 다시 지켜봅니다.`,
+      `${PFX}기준 브랜치 합침 푸시 ${sessionRef(live)} (${round}회차) — head ${shortSha(sha)}\nPR: ${live.prUrl ?? ''}\nCI를 다시 지켜봅니다.`,
     );
     this.#c.host.startNextIfIdle();
   }

@@ -182,7 +182,7 @@ describe('자동 병합 관문: 모드', () => {
     expect(h.agent.requests.some((r) => r.prompt.includes('로그도 남겨 주세요'))).toBe(true);
   });
 
-  test('on · 모두 통과 → 보여 준 head 로 자동 병합 → DONE(auto) · 이슈 닫기 · 브랜치 지우기', async () => {
+  test('on · 모두 통과 → 보여 준 head로 자동 병합 → DONE(auto) · 이슈 닫기 · 브랜치 지우기', async () => {
     const h = setup('on');
     await reviewAndGate(h);
     const s = h.session(1);
@@ -227,7 +227,7 @@ describe('자동 병합 관문: 모드', () => {
     expect(h.github.deletedBranches).toEqual([]); // 저장소가 지운다
   });
 
-  test('off 면 관문을 평가하지 않는다 — 지금과 같은 병합 대기', async () => {
+  test('off면 관문을 평가하지 않는다 — 지금과 같은 병합 대기', async () => {
     const h = setup('off');
     await reviewAndGate(h);
     expect(h.session(1)).toMatchObject({ state: 'MERGE_WAIT', waitReason: REASON_REVIEW_PASSED, mergeGate: null });
@@ -254,7 +254,7 @@ describe('자동 병합 관문: 모드', () => {
     expect(h.log(1)).toContain('INFO 자동 병합 관문(관찰 모드): 자동이었다면 병합');
   });
 
-  test('observe · 다시 평가하면 앞 평가를 first 로 잇는다(병합 대기를 거친 세션은 대상에서 걸린다)', async () => {
+  test('observe · 다시 평가하면 앞 평가를 first로 잇는다(병합 대기를 거친 세션은 대상에서 걸린다)', async () => {
     const h = setup('observe');
     await reviewAndGate(h);
     const first = gateOf(h)!;
@@ -284,19 +284,19 @@ describe('자동 병합 관문: 모드', () => {
     expect(h.log(1)).toContain('INFO 자동 병합 관문: 보류 — 위험 규칙');
   });
 
-  test('PR 본문·「PR 올림」 알림: on 이면 봇이 병합한다고, observe·off 면 사람이 병합한다고 적는다', async () => {
+  test('PR 본문·「PR 올림」 알림: on이면 봇이 병합한다고, observe·off면 사람이 병합한다고 적는다', async () => {
     for (const mode of ['on', 'observe', 'off'] as const) {
       const h = setup(mode);
       await toCiWait(h);
       const body = h.github.pulls[0]!.description;
       const sent = h.sent.find((m) => m.text.startsWith('[이슈] PR 올림'))!.text;
       if (mode === 'on') {
-        expect(body).toContain('CI 와 리뷰를 확인하고 조건을 모두 지나면 봇이 병합합니다(아니면 병합 대기로 알립니다).');
+        expect(body).toContain('CI와 리뷰를 확인하고 조건을 모두 지나면 봇이 병합합니다(아니면 병합 대기로 알립니다).');
         expect(body).not.toContain('병합은 사람이 합니다');
         expect(sent).toContain('\nCI·리뷰를 지켜보다가 자동 병합 조건을 모두 지나면 봇이 병합합니다(아니면 병합 대기로 알립니다).');
       } else {
-        expect(body).toContain('CI 를 확인한 뒤 병합 대기로 알립니다(병합은 사람이 합니다).');
-        expect(sent).toContain('\nCI 를 지켜보다가 통과하면 병합 대기로 알립니다.');
+        expect(body).toContain('CI를 확인한 뒤 병합 대기로 알립니다(병합은 사람이 합니다).');
+        expect(sent).toContain('\nCI를 지켜보다가 통과하면 병합 대기로 알립니다.');
       }
     }
   });
@@ -350,19 +350,19 @@ describe('자동 병합 관문: 평가하는 사이의 변화', () => {
     }
   });
 
-  test('PR 의 기준 브랜치가 세션 기준과 다르면 보류', async () => {
+  test('PR의 기준 브랜치가 세션 기준과 다르면 보류', async () => {
     const h = setup('on');
     await reviewAndGate(h, () => h.github.setPr(1, { baseRef: 'main' }));
     expect(h.session(1)).toMatchObject({ state: 'MERGE_WAIT', waitReason: reasonGateHeld(['자동 병합 대상']) });
     expect(itemOf(h, 'target').detail).toBe('PR 기준 브랜치(main)가 세션 기준(develop)과 다름');
   });
 
-  test('관문이 읽은 PR 이 이미 병합됐으면 병합 요청을 보내지 않고 끝맺는다 — 봇이 부르지 않은 병합이라 이 저장소를 멈춘다', async () => {
+  test('관문이 읽은 PR이 이미 병합됐으면 병합 요청을 보내지 않고 끝맺는다 — 봇이 부르지 않은 병합이라 이 저장소를 멈춘다', async () => {
     const h = setup('on');
     await reviewAndGate(h, () => h.github.setPr(1, { state: 'MERGED', merged: true, mergeCommitSha: 'e'.repeat(40) }));
     expect(h.session(1)).toMatchObject({ state: 'DONE', mergeKind: 'unexpected', mergeSha: 'e'.repeat(40), mergeGate: null });
     expect(h.github.merges).toEqual([]);
-    expect(h.log(1)).toContain('REMOTE 자동 병합 관문: PR 이 이미 병합됨 — 끝맺습니다');
+    expect(h.log(1)).toContain('REMOTE 자동 병합 관문: PR이 이미 병합됨 — 끝맺습니다');
     expect(h.automation.mergePaused()).toMatchObject([
       { project: 'acme/shop', reason: '예상하지 못한 병합 acme/shop#1 — 봇이 부르지 않았는데 병합됨' },
     ]);
@@ -370,7 +370,7 @@ describe('자동 병합 관문: 평가하는 사이의 변화', () => {
     expect(lastSent(h)).toContain('⚠️ 이 저장소의 자동 병합을 멈췄습니다');
   });
 
-  test('관문이 읽은 PR 이 닫혔으면 ABORTED', async () => {
+  test('관문이 읽은 PR이 닫혔으면 ABORTED', async () => {
     const h = setup('on');
     await reviewAndGate(h, () => h.github.setPr(1, { state: 'CLOSED' }));
     expect(h.session(1).state).toBe('ABORTED');
@@ -390,7 +390,7 @@ describe('자동 병합 관문: 평가하는 사이의 변화', () => {
     expect(h2.session(1)).toMatchObject({ state: 'MERGE_WAIT', waitReason: reasonObserveHold(['관문 평가 오류']) });
   });
 
-  test('사용량 한도여도 관문·자동 병합은 돈다(Claude 를 쓰지 않는다)', async () => {
+  test('사용량 한도여도 관문·자동 병합은 돈다(Claude를 쓰지 않는다)', async () => {
     const h = setup('on');
     await reviewAndGate(h, () => {
       h.usage.limited = true;
@@ -399,18 +399,18 @@ describe('자동 병합 관문: 평가하는 사이의 변화', () => {
   });
 });
 
-describe('자동 병합 관문: GitHub 의 병합 가능 상태', () => {
-  test('UNKNOWN 이면 10초 뒤 다시 읽고, CLEAN 이 되면 병합한다', async () => {
+describe('자동 병합 관문: GitHub의 병합 가능 상태', () => {
+  test('UNKNOWN이면 10초 뒤 다시 읽고, CLEAN이 되면 병합한다', async () => {
     const h = setup('on');
     h.sleeps.hook = () => h.github.setPr(1, { mergeStateStatus: 'CLEAN' });
     await reviewAndGate(h, () => h.github.setPr(1, { mergeStateStatus: 'UNKNOWN' }));
     expect(h.sleeps.calls).toEqual([10_000]);
     expect(h.session(1)).toMatchObject({ state: 'DONE', mergeKind: 'auto' });
     expect(itemOf(h, 'state').detail).toBe('CLEAN');
-    expect(h.log(1)).toContain('INFO 자동 병합 관문: 병합 가능 상태를 GitHub 이 아직 계산 중(UNKNOWN) — 10초 뒤 다시 읽습니다');
+    expect(h.log(1)).toContain('INFO 자동 병합 관문: 병합 가능 상태를 GitHub이 아직 계산 중(UNKNOWN) — 10초 뒤 다시 읽습니다');
   });
 
-  test('두 번 더 읽어도 UNKNOWN 이면 보류 — 판정은 마지막 응답 하나로', async () => {
+  test('두 번 더 읽어도 UNKNOWN이면 보류 — 판정은 마지막 응답 하나로', async () => {
     const h = setup('on');
     await reviewAndGate(h, () => h.github.setPr(1, { mergeStateStatus: 'UNKNOWN' }));
     expect(h.sleeps.calls).toEqual([10_000, 10_000]);
@@ -418,7 +418,7 @@ describe('자동 병합 관문: GitHub 의 병합 가능 상태', () => {
     expect(itemOf(h, 'state').detail).toBe('UNKNOWN(3번 읽음)');
   });
 
-  test('BLOCKED 는 보류 — BEHIND·DIRTY 도 합치기 상한 0 이면 보류', async () => {
+  test('BLOCKED는 보류 — BEHIND·DIRTY도 합치기 상한 0이면 보류', async () => {
     for (const st of ['BLOCKED', 'BEHIND', 'DIRTY']) {
       const h = setup('on');
       h.automation.setSyncMax(0);
@@ -428,7 +428,7 @@ describe('자동 병합 관문: GitHub 의 병합 가능 상태', () => {
     }
   });
 
-  test('UNKNOWN 을 기다리는 사이 중단하면 깨어나 물러난다 — 다시 읽지 않고 병합하지 않는다', async () => {
+  test('UNKNOWN을 기다리는 사이 중단하면 깨어나 물러난다 — 다시 읽지 않고 병합하지 않는다', async () => {
     const h = setup('on');
     const seen = { woke: null as boolean | null, reads: -1 };
     const reads = () => h.github.calls.filter((c) => c.startsWith('pullStatus')).length;
@@ -469,7 +469,7 @@ describe('자동 병합: 병합 요청의 결과', () => {
     expect(h.log(1)).toContain('ERROR 자동 병합 실패(409 HEAD_CHANGED): Head branch was modified');
   });
 
-  test('409 뒤 다시 읽으니 다른 head 로 병합돼 있으면 봇이 부르지 않은 병합 — 이 저장소의 자동 병합을 멈춘다', async () => {
+  test('409 뒤 다시 읽으니 다른 head로 병합돼 있으면 봇이 부르지 않은 병합 — 이 저장소의 자동 병합을 멈춘다', async () => {
     const h = setup('on');
     h.github.mergeResults.push({ merged: false, status: 409, kind: 'HEAD_CHANGED', message: 'Head branch was modified' });
     h.github.beforeMerge = () =>
@@ -480,7 +480,7 @@ describe('자동 병합: 병합 요청의 결과', () => {
     expect(lastSent(h)).toContain('⚠️ 이 저장소의 자동 병합을 멈췄습니다');
   });
 
-  test('응답을 못 받으면(UNKNOWN) 병합 대기 — 시도 기록을 두고, 다음 확인이 그 head 로 병합된 것을 보면 자동 병합으로 적는다', async () => {
+  test('응답을 못 받으면(UNKNOWN) 병합 대기 — 시도 기록을 두고, 다음 확인이 그 head로 병합된 것을 보면 자동 병합으로 적는다', async () => {
     const h = setup('on');
     h.github.mergeResults.push({ merged: false, status: 502, kind: 'UNKNOWN', message: 'Bad Gateway' });
     await reviewAndGate(h);
@@ -507,7 +507,7 @@ describe('자동 병합: 병합 요청의 결과', () => {
     expect(h.session(1)).toMatchObject({ state: 'DONE', mergeKind: 'human_button', mergeAttemptKind: 'human' });
   });
 
-  test('응답을 못 받은 자동 병합을 GitHub 이 늦게 끝냈는데 사람이 「병합」을 누르면, 요청을 보내지 않고 자동 병합으로 적는다(PR #33 리뷰)', async () => {
+  test('응답을 못 받은 자동 병합을 GitHub이 늦게 끝냈는데 사람이 「병합」을 누르면, 요청을 보내지 않고 자동 병합으로 적는다(PR #33 리뷰)', async () => {
     const h = setup('on');
     h.github.mergeResults.push({ merged: false, status: 502, kind: 'UNKNOWN', message: 'Bad Gateway' });
     await reviewAndGate(h);
@@ -520,7 +520,7 @@ describe('자동 병합: 병합 요청의 결과', () => {
     expect(h.log(1)).toContain('REMOTE 병합 요청 전에 읽어 보니 이미 병합됨 (eeeeeee) — 요청을 보내지 않습니다');
   });
 
-  test('응답을 못 받은 자동 병합의 head 를 한참 뒤 사람이 GitHub 에서 병합하면 사람의 GitHub 병합으로 적는다 — 시도 뒤 2분 안이면 자동 병합(PR #33 리뷰)', async () => {
+  test('응답을 못 받은 자동 병합의 head를 한참 뒤 사람이 GitHub에서 병합하면 사람의 GitHub 병합으로 적는다 — 시도 뒤 2분 안이면 자동 병합(PR #33 리뷰)', async () => {
     for (const [after, kind] of [
       [10 * 60_000, 'human_github'],
       [60_000, 'auto'],
@@ -546,7 +546,7 @@ describe('자동 병합: 병합 요청의 결과', () => {
       waitReason: reasonAutoMergeFailed(422, 'Base branch was modified'),
       mergeAttemptSha: null,
     });
-    expect(h.session(1).waitReason).toBe('자동 병합을 GitHub 이 거부함(422: Base branch was modified) — 사람 확인');
+    expect(h.session(1).waitReason).toBe('자동 병합을 GitHub이 거부함(422: Base branch was modified) — 사람 확인');
   });
 
   test('병합 몸통의 예외 → 병합 대기(시도 기록은 둔다 — 병합됐는지는 다음 확인이 본다)', async () => {
@@ -583,7 +583,7 @@ describe('자동 병합: 병합 요청의 결과', () => {
 });
 
 describe('자동 병합: 하루 상한', () => {
-  test('다른 세션이 자동 병합 중이면 그것도 센다 — 상한 1 이면 둘째는 보류', async () => {
+  test('다른 세션이 자동 병합 중이면 그것도 센다 — 상한 1이면 둘째는 보류', async () => {
     const h = setup('on', { env: { ISSUE_CONCURRENCY: '2' } }, [issue(1), issue(2)]);
     h.settings.set(KEY_MERGE_DAILY_CAP, '1');
     h.agent.script.push(result(DESIGN), result(DESIGN));
@@ -660,7 +660,7 @@ describe('자동 병합: 하루 상한', () => {
     }
   });
 
-  test('결과를 모르는 오늘의 자동 병합 시도(병합 대기에 남은 세션)도 센다 — GitHub 이 늦게 병합할 수 있다(PR #33 리뷰)', async () => {
+  test('결과를 모르는 오늘의 자동 병합 시도(병합 대기에 남은 세션)도 센다 — GitHub이 늦게 병합할 수 있다(PR #33 리뷰)', async () => {
     for (const yesterday of [true, false]) {
       const h = setup('on');
       h.settings.set(KEY_MERGE_DAILY_CAP, '1');
@@ -692,7 +692,7 @@ describe('자동 병합: 하루 상한', () => {
     }
   });
 
-  test('상한 0 이면 자동 병합하지 않는다', async () => {
+  test('상한 0이면 자동 병합하지 않는다', async () => {
     const h = setup('on');
     h.settings.set(KEY_MERGE_DAILY_CAP, '0');
     await reviewAndGate(h);
@@ -707,7 +707,7 @@ describe('자동 병합: 재기동과 옛 행', () => {
     h.sessions.update(s);
   }
 
-  test('자동 병합 중(MERGING)에 끊겼으면 병합 대기로 — 그 head 로 병합돼 있으면 다음 확인이 자동 병합으로 적는다', async () => {
+  test('자동 병합 중(MERGING)에 끊겼으면 병합 대기로 — 그 head로 병합돼 있으면 다음 확인이 자동 병합으로 적는다', async () => {
     const h = setup('on');
     await toCiWait(h);
     merging(h, 'auto');
@@ -720,7 +720,7 @@ describe('자동 병합: 재기동과 옛 행', () => {
     expect(lastSent(h)).toStartWith('[이슈] 완료 acme/shop#1 자동 병합 → develop');
   });
 
-  test('자동 병합 중에 끊겼고 병합되지 않았으면 병합 대기에 남는다 — CI 가 다시 통과해도 다시 리뷰·자동 병합하지 않는다', async () => {
+  test('자동 병합 중에 끊겼고 병합되지 않았으면 병합 대기에 남는다 — CI가 다시 통과해도 다시 리뷰·자동 병합하지 않는다', async () => {
     const h = setup('on');
     await toCiWait(h);
     h.github.setPr(1, { checks: [ciRun('test', 'SUCCESS')] });
@@ -735,7 +735,7 @@ describe('자동 병합: 재기동과 옛 행', () => {
     expect(h.github.merges).toEqual([]);
   });
 
-  test('옛 행(merge_attempt_kind 가 NULL)의 시도는 사람의 버튼으로 읽는다', async () => {
+  test('옛 행(merge_attempt_kind가 NULL)의 시도는 사람의 버튼으로 읽는다', async () => {
     const h = setup('on');
     await toCiWait(h);
     merging(h, null);
@@ -747,7 +747,7 @@ describe('자동 병합: 재기동과 옛 행', () => {
 });
 
 describe('봇이 부르지 않은 병합(CI 확인 중)', () => {
-  test('on 이면 이 저장소의 자동 병합을 멈추고, observe·off 면 멈추지 않는다', async () => {
+  test('on이면 이 저장소의 자동 병합을 멈추고, observe·off면 멈추지 않는다', async () => {
     for (const mode of ['on', 'observe', 'off'] as const) {
       const h = setup(mode);
       await toCiWait(h);
@@ -792,7 +792,7 @@ describe('봇이 부르지 않은 병합(CI 확인 중)', () => {
 });
 
 describe('자동 병합 관문: 항목', () => {
-  test('CI 없이 검사 명령으로 통과한 PR 은 체크가 없으면 지나고, 체크가 생겼으면 보류', async () => {
+  test('CI 없이 검사 명령으로 통과한 PR은 체크가 없으면 지나고, 체크가 생겼으면 보류', async () => {
     for (const appeared of [false, true]) {
       const h = setup('on');
       h.verifier.command = 'npm test';
@@ -815,7 +815,7 @@ describe('자동 병합 관문: 항목', () => {
     }
   });
 
-  test('리뷰: 관문을 지켜보면 low 리뷰에 시험 파일이 섞일 때 medium 으로 리뷰한다(off 면 그대로 low)', async () => {
+  test('리뷰: 관문을 지켜보면 low 리뷰에 시험 파일이 섞일 때 medium으로 리뷰한다(off면 그대로 low)', async () => {
     const h = setup('on');
     h.git.rangeFiles = ['A.java', 'test/ATest.java'];
     await reviewAndGate(h);
@@ -945,7 +945,7 @@ describe('자동 병합 관문: 항목', () => {
     expect(itemOf(failed, 'target').detail).toBe('이슈를 읽지 못함(RangeError)');
   });
 
-  test('대상: 정책 시각이 PR 을 올리기 전이면 지나고, 뒤거나 읽지 못하면 보류', async () => {
+  test('대상: 정책 시각이 PR을 올리기 전이면 지나고, 뒤거나 읽지 못하면 보류', async () => {
     const before = setup('on');
     before.settings.set(KEY_MERGE_POLICY_AT, String(before.clock.now - 60_000));
     await reviewAndGate(before);
@@ -959,10 +959,10 @@ describe('자동 병합 관문: 항목', () => {
 
     const after = setup('on');
     await reviewAndGate(after, () => after.automation.touchPolicy(new Date(after.clock.now)));
-    expect(itemOf(after, 'target').detail).toBe('PR 을 올린 뒤 자동 병합 설정이 바뀜');
+    expect(itemOf(after, 'target').detail).toBe('PR을 올린 뒤 자동 병합 설정이 바뀜');
   });
 
-  test('대상: hotfix 는 보류', async () => {
+  test('대상: hotfix는 보류', async () => {
     const h = setup('on');
     h.agent.script.push(result(DESIGN.replace('fix 로그인 오류 수정', 'hotfix 로그인 오류 수정')));
     await h.service.scan();
@@ -981,7 +981,7 @@ describe('자동 병합 관문: 항목', () => {
 });
 
 describe('병합 대기의 관문 까닭', () => {
-  test('통과 계열이다 — CI 가 늦게 실패하면 다시 알리고, 다시 통과하면 관문 까닭으로 돌아온다(다시 평가하지 않는다)', async () => {
+  test('통과 계열이다 — CI가 늦게 실패하면 다시 알리고, 다시 통과하면 관문 까닭으로 돌아온다(다시 평가하지 않는다)', async () => {
     const h = setup('observe');
     await reviewAndGate(h);
     expect(h.session(1).waitReason).toBe(REASON_OBSERVE_WOULD_MERGE);

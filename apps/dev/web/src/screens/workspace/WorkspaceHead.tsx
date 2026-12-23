@@ -77,7 +77,7 @@ export function WorkspaceHead({
             <Warn />
           </span>
           <span>
-            폴더가 없습니다: <b>{cur.path}</b> — 옮겼다면 설정(톱니바퀴)에서 경로를 고치세요.
+            폴더가 없습니다: <b>{cur.path}</b> — 옮겼다면 설정(톱니바퀴)에서 경로를 수정하세요.
           </span>
         </div>
       ) : cur !== null && info?.limited === true ? (
@@ -85,7 +85,9 @@ export function WorkspaceHead({
           <span className="ic">
             <Warn />
           </span>
-          <span>Claude 사용량 한도에 걸려 있습니다{info.limitUntil ? ` (리셋 ${info.limitUntil})` : ''}. 리셋 뒤에 보낼 수 있습니다.</span>
+          <span>
+            Claude 사용량 한도에 걸려 있습니다{info.limitUntil ? ` (초기화 ${info.limitUntil})` : ''}. 초기화 뒤에 보낼 수 있습니다.
+          </span>
         </div>
       ) : null}
     </>

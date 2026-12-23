@@ -54,7 +54,7 @@ export class ProjectsRepos {
     if (hit !== undefined) {
       return { found: true, path: hit.path, archived: hit.archived, failure: null };
     }
-    return { found: false, path: null, archived: false, failure: `'${path}' 는 대상 프로젝트도, 내 GitHub 저장소 목록에도 없습니다.` };
+    return { found: false, path: null, archived: false, failure: `'${path}'는 대상 프로젝트도, 내 GitHub 저장소 목록에도 없습니다.` };
   }
 
   /**
@@ -63,7 +63,7 @@ export class ProjectsRepos {
    */
   async repoList(refresh: boolean): Promise<RepoListResult> {
     if (!this.#c.github.hasToken()) {
-      return repoFailure('GitHub 토큰이 설정되지 않았습니다. 서버 .env 의 GITHUB_TOKEN 을 확인하세요.');
+      return repoFailure('GitHub 토큰이 설정되지 않았습니다. 서버 .env의 GITHUB_TOKEN을 확인하세요.');
     }
     let list: RepoList;
     try {

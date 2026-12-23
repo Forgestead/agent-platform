@@ -27,7 +27,7 @@ async function mockRepos(page: Page): Promise<void> {
   );
 }
 
-test('TC-042 저장소 고르기: 대상인 보관 저장소는 체크를 풀었다 다시 넣을 수 있다', { tag: ['@core'] }, async ({ page }, testInfo) => {
+test('TC-042 저장소 선택: 대상인 보관 저장소는 체크를 풀었다 다시 넣을 수 있다', { tag: ['@core'] }, async ({ page }, testInfo) => {
   const errors = collectConsoleErrors(page);
   await mockRepos(page);
   const ui = await openScreen(page, '/settings#s=projects');

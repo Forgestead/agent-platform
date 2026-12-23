@@ -65,7 +65,7 @@ export class GitHubIssues {
       throw new Error(`GitHub 이슈 조회 실패: ${repo}#${number}`);
     }
     if ('pull_request' in n) {
-      throw new Error(`${repo}#${number} 는 이슈가 아니라 풀 리퀘스트입니다.`);
+      throw new Error(`${repo}#${number}는 이슈가 아니라 풀 리퀘스트입니다.`);
     }
     return toIssue(n);
   }

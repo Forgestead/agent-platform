@@ -9,8 +9,8 @@ import { DESIGN, type Harness, harness, type HarnessOptions, issue, result, SUMM
 
 /** PR 전 두 확인의 자동 통과(설계서 1-1): 설정과 상태 기계에서의 동작. */
 const PASS = result('## 판정\nPASS\n## 근거\n- 요구 사항을 충족한다');
-const FAIL = result('## 판정\nFAIL\n## 근거\n- 널 처리가 빠졌다\n## 수정 요청\n- A.java 의 널 확인');
-const ASK = DESIGN.replace('## 확인 필요\n없음', '## 확인 필요\n- 기존 API 를 바꿔도 되는지');
+const FAIL = result('## 판정\nFAIL\n## 근거\n- 널 처리가 빠졌다\n## 수정 요청\n- A.java의 널 확인');
+const ASK = DESIGN.replace('## 확인 필요\n없음', '## 확인 필요\n- 기존 API를 바꿔도 되는지');
 const HOTFIX = DESIGN.replace('fix 로그인 오류 수정', 'hotfix 운영 장애');
 
 let open: Harness[] = [];
@@ -90,7 +90,7 @@ describe('설계 확인 자동', () => {
     expect(design.text).toContain('## 브랜치 계획\nfix/1 ← develop 기준, PR → develop');
     expect(design.text).not.toContain("'작업 유형: refactor'");
     expect(design.text).toContain(
-      '확인할 점이 없어 바로 수정을 시작합니다(설정 → 이슈 자동화). 멈추려면 http://localhost:8777/agent#s=1 에서 「중단」.',
+      '확인할 점이 없어 바로 수정을 시작합니다(설정 → 이슈 자동화). 멈추려면 http://localhost:8777/agent#s=1에서 「중단」.',
     );
     expect(h.sent.some((m) => m.text === '[이슈] 설계 확인 자동 — 코드 수정을 시작합니다. (수 분 소요)')).toBe(true);
     expect(h.log(1)).toContain('REPLY 자동 진행: 설계 확인 — 확인 필요 없음(설정 → 이슈 자동화)');
@@ -106,7 +106,7 @@ describe('설계 확인 자동', () => {
     expect(h.sent.at(-1)!.text).toStartWith('[이슈] 설계안 acme/shop#1');
   });
 
-  test('hotfix 는 켜도 묻는다', async () => {
+  test('hotfix는 켜도 묻는다', async () => {
     const h = setup();
     h.automation.setAutoDesign(true);
     h.agent.script.push(result(HOTFIX));
@@ -119,7 +119,7 @@ describe('설계 확인 자동', () => {
     h.automation.setAutoDesign(true);
     h.agent.script.push(result(ASK), result(DESIGN));
     await scanAndSettle(h);
-    await reply(h, '피드백: API 는 그대로 두세요');
+    await reply(h, '피드백: API는 그대로 두세요');
     expect(h.session(1).state).toBe('DESIGN_WAIT');
     expect(h.sent.at(-1)!.text).toStartWith('[이슈] 설계안(수정 1) acme/shop#1');
   });
@@ -233,7 +233,7 @@ describe('리뷰 확인 자동', () => {
     expect(h.github.pulls).toHaveLength(0);
   });
 
-  test('독립 리뷰어를 끈 설치에서는 PASS 가 없어 켜도 묻는다', async () => {
+  test('독립 리뷰어를 끈 설치에서는 PASS가 없어 켜도 묻는다', async () => {
     const h = setup({ env: { ISSUE_VERIFY_REVIEWER: 'false' } });
     h.automation.setAutoReview(true);
     await toDesignWait(h);
@@ -302,7 +302,7 @@ describe('리뷰 확인 자동', () => {
     expect(h.log(1)).toContain('INFO 리뷰 확인 자동 건너뜀 — 봇 검사가 돌지 않음');
   });
 
-  test('건너뛴 검사가 섞여 있어도 하나가 실제로 돌아 통과했으면 올린다', async () => {
+  test('건너뛴 검사가 섞여 있어도 하나가 실제로 실행되어 통과했으면 올린다', async () => {
     const h = setup();
     h.automation.setAutoReview(true);
     h.verifier.checks = [
@@ -316,7 +316,7 @@ describe('리뷰 확인 자동', () => {
     expect(h.github.pulls).toHaveLength(1);
   });
 
-  test('리뷰 확인의 「진행」+ 코멘트: 고친 뒤 통과·PASS 면 다시 묻지 않고 올린다고 알린다', async () => {
+  test('리뷰 확인의 「진행」+ 코멘트: 고친 뒤 통과·PASS면 다시 묻지 않고 올린다고 알린다', async () => {
     const h = setup();
     await toDesignWait(h);
     h.agent.script.push(result(SUMMARY), PASS);
@@ -328,7 +328,7 @@ describe('리뷰 확인 자동', () => {
     h.service.injectReply('진행', 1, '주석도 고쳐 줘');
     await h.settle();
     expect(h.log(1)).toContain(
-      'INFO 진행과 함께 온 코멘트 — 푸시 전에 반영합니다(수정·검증 뒤 통과·리뷰어 PASS 면 리뷰 확인 자동으로 바로 올림)',
+      'INFO 진행과 함께 온 코멘트 — 푸시 전에 반영합니다(수정·검증 뒤 통과·리뷰어 PASS면 리뷰 확인 자동으로 바로 올림)',
     );
     expect(h.session(1).state).toBe('DONE');
     expect(h.github.pulls).toHaveLength(1);
@@ -344,7 +344,7 @@ describe('리뷰 확인 자동', () => {
     expect(h.session(1).verifyRounds).toBe(2);
   });
 
-  test('둘 다 켜면 이슈 하나가 사람 확인 없이 Draft PR 까지', async () => {
+  test('둘 다 켜면 이슈 하나가 사람 확인 없이 Draft PR까지', async () => {
     const h = setup();
     h.automation.setAutoDesign(true);
     h.automation.setAutoReview(true);
@@ -354,7 +354,7 @@ describe('리뷰 확인 자동', () => {
     expect(h.github.pulls[0]).toMatchObject({ head: 'fix/1', base: 'develop' });
   });
 
-  test('독립 리뷰 중에 온 중단은 리뷰어가 PASS 를 내도 올리지 않는다', async () => {
+  test('독립 리뷰 중에 온 중단은 리뷰어가 PASS를 내도 올리지 않는다', async () => {
     const h = setup();
     h.automation.setAutoReview(true);
     await toDesignWait(h);
@@ -392,7 +392,7 @@ describe('리뷰 확인 자동', () => {
     expect(h.sent.some((m) => m.text.startsWith('[이슈] 수정 완료(자동 진행)'))).toBe(false);
   });
 
-  test('리뷰 확인 대기에서 시킨 「검증」도 통과·PASS 면 자동으로 올린다', async () => {
+  test('리뷰 확인 대기에서 시킨 「검증」도 통과·PASS면 자동으로 올린다', async () => {
     const h = setup();
     await toDesignWait(h);
     h.agent.script.push(result(SUMMARY), PASS);
@@ -432,7 +432,7 @@ describe('리뷰 확인 자동', () => {
     expect(h.github.pulls).toHaveLength(0);
   });
 
-  test('리뷰어가 한도로 생략되면 묻고, 한도가 풀려 자동으로 다시 돈 검증이 PASS 면 그때 올린다', async () => {
+  test('리뷰어가 한도로 생략되면 묻고, 한도가 풀려 자동으로 다시 돈 검증이 PASS면 그때 올린다', async () => {
     const h = setup();
     h.automation.setAutoReview(true);
     await toDesignWait(h);

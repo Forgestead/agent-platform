@@ -8,7 +8,7 @@ export function RepoLine({ status }: { readonly status: MaintainStatus | null })
   }
   const s = status;
   if (s.error) {
-    return <span className="mrepo err">저장소 상태를 읽지 못했습니다: {s.error}</span>;
+    return <span className="mrepo err">저장소 상태를 불러오지 못했습니다: {s.error}</span>;
   }
   if (s.branch === undefined) {
     return <span className="mrepo">저장소 상태 확인 중…</span>;

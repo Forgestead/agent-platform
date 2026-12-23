@@ -77,14 +77,14 @@ export async function runImport(argv: readonly string[], home: string, out: (lin
     } catch (e) {
       if (e instanceof PortInUseError) {
         throw new ImportError(
-          `포트 ${config.port} 을 쓰는 프로그램이 있습니다. 이 홈의 Dev Agent(또는 옛 Java 판)가 실행 중이면 끄고 다시 하세요.`,
+          `포트 ${config.port} 을 쓰는 프로그램이 있습니다. 이 홈의 Dev Agent(또는 옛 Java 판)가 실행 중이면 끄고 다시 시도하세요.`,
         );
       }
       throw e;
     }
     if (resolved.adminPort !== null && resolved.adminPort !== config.port && (await portOpen(resolved.adminPort))) {
       throw new ImportError(
-        `옛 Dev Agent 가 아직 실행 중입니다(포트 ${resolved.adminPort}). 끄고 다시 하세요 — 실행 중인 DB 를 옮기면 그 뒤의 기록이 빠집니다.`,
+        `옛 Dev Agent 가 아직 실행 중입니다(포트 ${resolved.adminPort}). 끄고 다시 시도하세요 — 실행 중인 DB 를 옮기면 그 뒤의 기록이 빠집니다.`,
       );
     }
 

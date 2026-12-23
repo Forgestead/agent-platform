@@ -170,7 +170,7 @@ describe('대상 프로젝트 — 내 저장소 목록(TC-026 ①)', () => {
     expect(res.truncated).toBe(false);
   });
 
-  test('60초 동안 캐시를 쓰고 refresh 는 캐시를 건너뛴다', async () => {
+  test('60초 동안 캐시를 쓰고 refresh는 캐시를 건너뛴다', async () => {
     server.on(`${PAGE_KEY}1`, json(200, page('a', 2)));
 
     await projects.repoList(false);
@@ -191,7 +191,7 @@ describe('대상 프로젝트 — 내 저장소 목록(TC-026 ①)', () => {
     expect(server.requests).toHaveLength(3);
   });
 
-  test('동시에 온 조회는 GitHub 를 한 번만 부른다', async () => {
+  test('동시에 온 조회는 GitHub를 한 번만 부른다', async () => {
     server.on(`${PAGE_KEY}1`, { ...json(200, page('a', 2)), delayMs: 30 });
 
     const [a, b] = await Promise.all([projects.repoList(false), projects.repoList(false)]);
@@ -203,7 +203,7 @@ describe('대상 프로젝트 — 내 저장소 목록(TC-026 ①)', () => {
 });
 
 describe('대상 프로젝트 — 목록 조회 오류(TC-026 ②)', () => {
-  test('토큰이 없으면 GitHub 를 부르지 않고 실패한다', async () => {
+  test('토큰이 없으면 GitHub를 부르지 않고 실패한다', async () => {
     const noToken = newProjects('');
 
     const res = await noToken.repoList(false);
@@ -215,7 +215,7 @@ describe('대상 프로젝트 — 목록 조회 오류(TC-026 ②)', () => {
     expect(Object.keys(res)).toEqual(['max', 'ok', 'reason', 'repos', 'truncated']);
   });
 
-  test('401 과 403 을 구분하고 토큰을 싣지 않는다', async () => {
+  test('401과 403을 구분하고 토큰을 싣지 않는다', async () => {
     server.on(`${PAGE_KEY}1`, json(401, JSON.stringify({ message: `Bad credentials ${TOKEN}` })));
     const r401 = await projects.repoList(true);
     expect(r401.ok).toBe(false);
@@ -241,7 +241,7 @@ describe('대상 프로젝트 — 목록 조회 오류(TC-026 ②)', () => {
     }
   });
 
-  test('GitHub 가 준 실패가 아니면 오류 글을 싣지 않는다', async () => {
+  test('GitHub가 준 실패가 아니면 오류 글을 싣지 않는다', async () => {
     const broken: ProjectsGitHub = {
       hasToken: () => true,
       project: () => Promise.reject(new Error(`내부 오류 ${TOKEN}`)),
@@ -254,7 +254,7 @@ describe('대상 프로젝트 — 목록 조회 오류(TC-026 ②)', () => {
     const set = await p.setProjects(['me/x']);
 
     expect(reason(res)).toBe('GitHub 저장소 목록을 가져오지 못했습니다.');
-    expect(set.rejected).toEqual([{ path: 'me/x', reason: 'GitHub 에서 찾지 못했습니다.' }]);
+    expect(set.rejected).toEqual([{ path: 'me/x', reason: 'GitHub에서 찾지 못했습니다.' }]);
   });
 
   test('실패는 잠깐만 기억하고 그 뒤에는 다시 시도한다', async () => {
@@ -291,7 +291,7 @@ describe('대상 프로젝트 — 일괄 저장(TC-026 ③)', () => {
     expect(Object.keys(res)).toEqual(['ok', 'result', 'added', 'removed', 'rejected']);
   });
 
-  test('상한을 넘으면 GitHub 를 부르지 않고 전부 거부한다', async () => {
+  test('상한을 넘으면 GitHub를 부르지 않고 전부 거부한다', async () => {
     store('me/keep');
     const wanted = range(MAX_PROJECTS + 1).map((i) => `me/r${i}`);
 
@@ -450,7 +450,7 @@ describe('대상 프로젝트 — 요청 크기(TC-026 R3)', () => {
 });
 
 describe('대상 프로젝트 — 새로고침 간격(TC-026 R4)', () => {
-  test('10초 안의 refresh 는 캐시를 돌려주고 호출하지 않는다', async () => {
+  test('10초 안의 refresh는 캐시를 돌려주고 호출하지 않는다', async () => {
     server.on(`${PAGE_KEY}1`, json(200, page('a', 2)));
     await projects.repoList(false);
     now += 5_000;
@@ -478,7 +478,7 @@ describe('대상 프로젝트 — 새로고침 간격(TC-026 R4)', () => {
 });
 
 describe('대상 프로젝트 — 저장 규칙(bot_setting.projects)', () => {
-  test('저장된 값이 ISSUE_PROJECTS 보다 먼저다', () => {
+  test('저장된 값이 ISSUE_PROJECTS보다 먼저다', () => {
     const p = newProjects(TOKEN, { projects: ['env/a', ' env/b ', 'env/a', ''], label: 'ai-fix' });
     expect(p.projects()).toEqual(['env/a', 'env/b']); // 저장된 값이 없으면 설정값(공백·빈 항목·중복 정리)
 
@@ -486,7 +486,7 @@ describe('대상 프로젝트 — 저장 규칙(bot_setting.projects)', () => {
     expect(p.projects()).toEqual(['db/x']);
   });
 
-  test('비운 목록은 ISSUE_PROJECTS 로 되살아나지 않는다', async () => {
+  test('비운 목록은 ISSUE_PROJECTS로 되살아나지 않는다', async () => {
     const p = newProjects(TOKEN, { projects: ['env/a'], label: 'ai-fix' });
 
     await p.setProjects([]);
@@ -502,7 +502,7 @@ describe('대상 프로젝트 — 저장 규칙(bot_setting.projects)', () => {
     expect(readIssueProjects(settings, [])).toEqual(['o/a', 'o/b']);
   });
 
-  test('돌려준 목록을 고쳐도 저장된 값은 그대로다', () => {
+  test('돌려준 목록을 수정해도 저장된 값은 그대로다', () => {
     store('o/a');
 
     projects.projects().push('o/b');
@@ -592,12 +592,12 @@ describe('대상 프로젝트 — 하나씩 추가·삭제·찾기', () => {
     expect(await projects.addProjectChecked('me/ghost', true)).toEqual({
       added: false,
       present: false,
-      message: "GitHub 에서 'me/ghost' 를 찾지 못했습니다: GitHub 404 접근 불가(저장소 없음 또는 토큰 범위 밖): Not Found",
+      message: "GitHub에서 'me/ghost'를 찾지 못했습니다: GitHub 404 접근 불가(저장소 없음 또는 토큰 범위 밖): Not Found",
     });
     expect(await projects.addProjectChecked('ME/OLD', true)).toEqual({
       added: false,
       present: true,
-      message: 'me/old 는 이미 대상 프로젝트입니다.',
+      message: 'me/old는 이미 대상 프로젝트입니다.',
     });
     expect(scans).toBe(0);
 
@@ -605,13 +605,13 @@ describe('대상 프로젝트 — 하나씩 추가·삭제·찾기', () => {
     expect(await projects.addProjectChecked('/Me/New/', true)).toEqual({
       added: true,
       present: true,
-      message: "Me/New 를 대상 프로젝트에 추가했습니다. 라벨 'ai-fix' 이슈를 바로 스캔합니다. (현재 2개)",
+      message: "Me/New를 대상 프로젝트에 추가했습니다. 라벨 'ai-fix' 이슈를 바로 스캔합니다. (현재 2개)",
     });
     expect(stored()).toEqual(['me/old', 'Me/New']);
     expect(scans).toBe(1);
   });
 
-  test('추가: scan=false 면 스캔을 걸지 않는다', async () => {
+  test('추가: scan=false면 스캔을 걸지 않는다', async () => {
     stubProject('me/new', 5);
 
     const res = await projects.addProjectChecked('me/new', false);
@@ -624,7 +624,7 @@ describe('대상 프로젝트 — 하나씩 추가·삭제·찾기', () => {
   test('삭제: 대상이 아니면 지금 목록을 알려 준다', async () => {
     store('me/a', 'me/b');
 
-    expect(await projects.removeProject('me/x')).toBe("'me/x' 는 대상 프로젝트가 아닙니다: [me/a, me/b]");
+    expect(await projects.removeProject('me/x')).toBe("'me/x'는 대상 프로젝트가 아닙니다: [me/a, me/b]");
     expect(stored()).toEqual(['me/a', 'me/b']);
   });
 
@@ -638,12 +638,12 @@ describe('대상 프로젝트 — 하나씩 추가·삭제·찾기', () => {
     session(6, FIXING, 'me/b');
 
     expect(await projects.removeProject(' /ME/A/ ')).toBe(
-      'me/a 를 대상 프로젝트에서 뺐습니다. (현재 1개) 진행 중인 me/a#3, me/a#5 는 끝까지 진행됩니다(필요하면 중단).',
+      'me/a를 대상 프로젝트에서 뺐습니다. (현재 1개) 진행 중인 me/a#3, me/a#5는 끝까지 진행됩니다(필요하면 중단).',
     );
     expect(stored()).toEqual(['me/b']);
 
     store('me/b', 'me/c');
-    expect(await projects.removeProject('me/c')).toBe('me/c 를 대상 프로젝트에서 뺐습니다. (현재 1개)');
+    expect(await projects.removeProject('me/c')).toBe('me/c를 대상 프로젝트에서 뺐습니다. (현재 1개)');
   });
 
   test('내 저장소 찾기: 정규 경로와 보관 여부, 없으면 사유', async () => {
@@ -654,7 +654,7 @@ describe('대상 프로젝트 — 하나씩 추가·삭제·찾기', () => {
       found: false,
       path: null,
       archived: false,
-      failure: "'other/repo' 는 대상 프로젝트도, 내 GitHub 저장소 목록에도 없습니다.",
+      failure: "'other/repo'는 대상 프로젝트도, 내 GitHub 저장소 목록에도 없습니다.",
     });
     expect(server.requests).toHaveLength(1); // 목록 캐시를 함께 쓴다
   });
@@ -672,7 +672,7 @@ describe('대상 프로젝트 — 하나씩 추가·삭제·찾기', () => {
 });
 
 describe('대상 프로젝트 — 겹친 변경', () => {
-  test('일괄 저장이 GitHub 를 기다리는 동안 온 추가·삭제는 그 뒤에 차례로 반영된다', async () => {
+  test('일괄 저장이 GitHub를 기다리는 동안 온 추가·삭제는 그 뒤에 차례로 반영된다', async () => {
     store('me/a', 'me/gone');
     stubProject('me/slow', 1, 'User', 40);
     stubProject('me/c', 2);
@@ -708,7 +708,7 @@ describe('대상 프로젝트 — 겹친 변경', () => {
     const second = projects.addProject('me/b');
 
     expect(await first).toBe('스캔 실패');
-    expect(await second).toContain('me/b 를 대상 프로젝트에 추가했습니다');
+    expect(await second).toContain('me/b를 대상 프로젝트에 추가했습니다');
     expect(stored()).toEqual(['me/a', 'me/b']);
   });
 });
@@ -733,14 +733,14 @@ describe('대상 프로젝트 — 개발·배포 브랜치(설계서 4절)', () 
     const res = await projects.addProjectChecked('me/new', true);
 
     expect(res.message).toBe(
-      "me/new 를 대상 프로젝트에 추가했습니다. 개발 브랜치 develop(자동 감지 — 설정에서 바꿀 수 있습니다). 라벨 'ai-fix' 이슈를 바로 스캔합니다. (현재 1개)",
+      "me/new를 대상 프로젝트에 추가했습니다. 개발 브랜치 develop(자동 감지 — 설정에서 바꿀 수 있습니다). 라벨 'ai-fix' 이슈를 바로 스캔합니다. (현재 1개)",
     );
     expect(projectSettingsOf(settings, 'me/new')).toEqual({ devBranch: 'develop' });
     expect(seenAtScan).toBe('develop');
     expect(await projects.devBranch('me/new')).toBe('develop');
   });
 
-  test('일괄 저장: dev 만 있으면 dev, 둘 다 없으면 적지 않는다(기본 브랜치)', async () => {
+  test('일괄 저장: dev만 있으면 dev, 둘 다 없으면 적지 않는다(기본 브랜치)', async () => {
     stubProject('me/a', 1);
     stubProject('me/b', 2);
     server.on('GET /repos/me/a/branches/dev', branchOk('dev'));
@@ -751,7 +751,7 @@ describe('대상 프로젝트 — 개발·배포 브랜치(설계서 4절)', () 
     expect(await projects.devBranch('me/b')).toBe('main');
   });
 
-  test('기본 브랜치가 develop 이면 찾지도 적지도 않는다', async () => {
+  test('기본 브랜치가 develop이면 찾지도 적지도 않는다', async () => {
     server.on('GET /repos/me/d', repoWithDefault('me/d', 9, 'develop'));
 
     await projects.addProjectChecked('me/d', false);
@@ -814,7 +814,7 @@ describe('대상 프로젝트 — 개발·배포 브랜치(설계서 4절)', () 
     expect(server.requests.some((r) => r.pathAndQuery.startsWith('/repos/me/m/branches/'))).toBe(false);
   });
 
-  test('배포 브랜치: 기본 브랜치가 master 면 남아 있는 옛 main 이 있어도 master', async () => {
+  test('배포 브랜치: 기본 브랜치가 master면 남아 있는 옛 main이 있어도 master', async () => {
     store('me/legacy');
     server.on('GET /repos/me/legacy', repoWithDefault('me/legacy', 4, 'master'));
     server.on('GET /repos/me/legacy/branches/main', branchOk('main'));
@@ -830,7 +830,7 @@ describe('대상 프로젝트 — 개발·배포 브랜치(설계서 4절)', () 
     expect(await projects.deployBranch('me/both')).toBe('main');
   });
 
-  test('저장소 정보는 10분 뒤 다시 읽고, 다시 읽기가 실패하면 지난 값을 쓴다', async () => {
+  test('저장소 정보는 10분 뒤 다시 읽고, 새로고침가 실패하면 지난 값을 쓴다', async () => {
     stubProject('me/ok', 7);
     await projects.project('me/ok');
     now += PROJECT_CACHE_MS - 1;
@@ -847,18 +847,18 @@ describe('대상 프로젝트 — 개발·배포 브랜치(설계서 4절)', () 
     expect((await projects.project('me/ok')).defaultBranch).toBe('trunk');
   });
 
-  test('설정 저장: 대상만, 있는 브랜치만, null 은 그대로·빈 글은 지움, 명령은 한 줄', async () => {
+  test('설정 저장: 대상만, 있는 브랜치만, null은 그대로·빈 글은 지움, 명령은 한 줄', async () => {
     store('me/app');
     stubProject('me/app', 1);
     server.on('GET /repos/me/app/branches/develop', branchOk('develop'));
 
     expect(await projects.saveSettings('other/x', { devBranch: 'develop' })).toEqual({
       ok: false,
-      result: "'other/x' 는 대상 프로젝트가 아닙니다.",
+      result: "'other/x'는 대상 프로젝트가 아닙니다.",
     });
     expect(await projects.saveSettings('me/app', { devBranch: 'nope' })).toEqual({
       ok: false,
-      result: "me/app 에 'nope' 브랜치가 없습니다.",
+      result: "me/app에 'nope' 브랜치가 없습니다.",
     });
     expect(await projects.saveSettings('me/app', { devBranch: 'a..b' })).toEqual({
       ok: false,
@@ -880,7 +880,7 @@ describe('대상 프로젝트 — 개발·배포 브랜치(설계서 4절)', () 
     expect(projects.verifyCommand('me/app')).toBeNull();
   });
 
-  test('설정 저장: 저장된 값과 같은 브랜치는 원격에 묻지 않는다(GitHub 가 안 돼도 검사 명령만 바꿀 수 있다)', async () => {
+  test('설정 저장: 저장된 값과 같은 브랜치는 원격에 묻지 않는다(GitHub가 안 돼도 검사 명령만 바꿀 수 있다)', async () => {
     store('me/app');
     writeProjectSettings(settings, 'me/app', { devBranch: 'develop', deployBranch: 'release' });
     server.on('GET /repos/me/app', json(500, '{"message":"down"}'));
@@ -929,7 +929,7 @@ describe('대상 프로젝트 — 개발·배포 브랜치(설계서 4절)', () 
     expect(await projects.mergeBranchSettings(['me/app'])).toBeNull();
   });
 
-  test('병합 방식: 저장·auto 로 비우기·틀린 값 거부, 묶음에 싣고 받을 때도 검사한다(§6-4)', async () => {
+  test('병합 방식: 저장·auto로 비우기·틀린 값 거부, 묶음에 싣고 받을 때도 검사한다(§6-4)', async () => {
     store('me/app');
     stubProject('me/app', 1);
     expect(projects.mergeMethod('me/app')).toBeNull();
@@ -974,7 +974,7 @@ describe('대상 프로젝트 — 개발·배포 브랜치(설계서 4절)', () 
     expect(projects.autoMergeDeploy('me/app')).toBe(false);
     expect(await projects.saveSettings('other/x', { autoMergeDeploy: true })).toEqual({
       ok: false,
-      result: "'other/x' 는 대상 프로젝트가 아닙니다.",
+      result: "'other/x'는 대상 프로젝트가 아닙니다.",
     });
     expect(await projects.saveSettings('me/app', { autoMergeDeploy: null })).toEqual({ ok: false, result: '바꿀 값이 없습니다.' });
 
@@ -989,7 +989,7 @@ describe('대상 프로젝트 — 개발·배포 브랜치(설계서 4절)', () 
     expect(projectSettingsOf(settings, 'me/app')).toEqual({ devBranch: 'develop', verifyCommand: 'make test' });
   });
 
-  test('묶음: autoMergeDeploy 는 내보내지 않고, 가져오기가 지우지도 켜지도 않는다', async () => {
+  test('묶음: autoMergeDeploy는 내보내지 않고, 가져오기가 삭제하지도 켜지도 않는다', async () => {
     store('me/app', 'me/lib');
     stubProject('me/app', 1);
     stubProject('me/lib', 2);
@@ -1008,7 +1008,7 @@ describe('대상 프로젝트 — 개발·배포 브랜치(설계서 4절)', () 
     expect(projects.autoMergeDeploy('me/lib')).toBe(false);
   });
 
-  test('브랜치 근거(branchBasis): 저장값이면 GitHub 를 부르지 않고, 아니면 devBranch·deployBranch 와 같은 값에 표시를 단다', async () => {
+  test('브랜치 근거(branchBasis): 저장값이면 GitHub를 부르지 않고, 아니면 devBranch·deployBranch와 같은 값에 표시를 단다', async () => {
     store('me/app', 'me/d');
     writeProjectSettings(settings, 'me/app', { devBranch: 'develop', deployBranch: 'release' });
     expect(await projects.branchBasis('Me/App')).toEqual({ dev: 'develop', devSaved: true, deploy: 'release', deployGuessed: false });
@@ -1038,7 +1038,7 @@ describe('대상 프로젝트 — 개발·배포 브랜치(설계서 4절)', () 
     await expect(projects.branchBasis('me/half')).rejects.toThrow();
   });
 
-  test('설정 조회(settingsView): autoMergeDeploy·devBranchSaved·deployGuessed 를 실제 값으로, 읽지 못해도 저장값에서', async () => {
+  test('설정 조회(settingsView): autoMergeDeploy·devBranchSaved·deployGuessed를 실제 값으로, 읽지 못해도 저장값에서', async () => {
     store('me/app', 'me/down');
     stubProject('me/app', 1);
     writeProjectSettings(settings, 'me/app', { devBranch: 'develop', autoMergeDeploy: true });
@@ -1063,7 +1063,7 @@ describe('대상 프로젝트 — 개발·배포 브랜치(설계서 4절)', () 
     server.on('GET /repos/me/down', json(500, '{"message":"down"}'));
     writeProjectSettings(settings, 'me/down', { devBranch: 'develop', autoMergeDeploy: true });
     const down = await projects.settingsView('me/down', () => null);
-    expect(down.error).toStartWith('GitHub 에서 저장소 정보를 읽지 못했습니다');
+    expect(down.error).toStartWith('GitHub에서 저장소 정보를 불러오지 못했습니다');
     expect({ a: down.autoMergeDeploy, d: down.devBranchSaved, g: down.deployGuessed }).toEqual({ a: true, d: true, g: true });
   });
 });
@@ -1151,7 +1151,7 @@ describe('대상 프로젝트 — 자동 병합 관문에 닿는 설정 변경(3
     expect(calls).toEqual([{ project: 'me/app', changes: ['배포 브랜치 (자동) → release'], via: 'bundle' }]);
   });
 
-  test('개발 브랜치 자동 감지: via=detect 로 부른다, 찾지 못하면 부르지 않는다', async () => {
+  test('개발 브랜치 자동 감지: via=detect로 부른다, 찾지 못하면 부르지 않는다', async () => {
     stubProject('me/new', 5);
     stubProject('me/plain', 6);
     server.on('GET /repos/me/new/branches/develop', branchOk('develop'));

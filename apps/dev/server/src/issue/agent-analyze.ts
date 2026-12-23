@@ -42,7 +42,7 @@ export class AgentAnalyze {
       if (e instanceof UsageLimitError) {
         // 한도: 실패가 아니라 큐로 되돌려 리셋 뒤 다시 분석한다
         notifier.notifyLimit(e);
-        events.emit(id, ERROR, `${e.message} — 큐(NEW)로 되돌립니다. 리셋 후 자동 재시작`, errorText(e));
+        events.emit(id, ERROR, `${e.message} — 큐(NEW)로 되돌립니다. 초기화 후 자동 재시작`, errorText(e));
         this.#c.chat.replay(id);
         this.#c.transition(s, NEW);
         return;
@@ -104,7 +104,7 @@ export class AgentAnalyze {
       s.state = READY;
       if (!sessions.updateIf(s, PREPARING)) {
         // 그 사이 중단됐으면(ABORTED) 덮어쓰지 않는다
-        log.info(`이슈 ${sessionRef(s)} 선분석 결과 폐기(상태가 PREPARING 이 아님)`);
+        log.info(`이슈 ${sessionRef(s)} 선분석 결과 폐기(상태가 PREPARING이 아님)`);
         await this.#c.cleanup(s);
         return true;
       }
@@ -123,7 +123,7 @@ export class AgentAnalyze {
         notifier.notifyLimit(e);
         if (sessions.claimState(id, PREPARING, NEW)) {
           this.#c.chat.replay(id);
-          events.emit(id, STATE, `${PREPARING} → ${NEW} (사용량 한도, 리셋 후 재시도)`, NEW);
+          events.emit(id, STATE, `${PREPARING} → ${NEW} (사용량 한도, 초기화 후 재시도)`, NEW);
         }
         return false;
       }
@@ -249,7 +249,7 @@ export class AgentAnalyze {
   async #designMessage(s: IssueSession, design: string, auto = false): Promise<string> {
     const head = `${PFX}${auto ? '설계안(자동 진행)' : '설계안'} ${sessionRef(s)} — ${s.issueTitle}\n${s.issueUrl}`;
     const tail = auto
-      ? `확인할 점이 없어 바로 수정을 시작합니다(설정 → 이슈 자동화). 멈추려면 ${this.#c.dashboardUrl(s)} 에서 「중단」.`
+      ? `확인할 점이 없어 바로 수정을 시작합니다(설정 → 이슈 자동화). 멈추려면 ${this.#c.dashboardUrl(s)}에서 「중단」.`
       : askDesign();
     return `${head}\n\n${design}\n\n${await this.#branchPlan(s, auto)}\n\n${tail}`;
   }
@@ -260,13 +260,13 @@ export class AgentAnalyze {
     const base = await this.#c.baseLabel(s);
     let out = `## 브랜치 계획\n${branch} ← ${base} 기준, PR → ${base}`;
     if (s.workType === 'hotfix') {
-      out += `\nhotfix 는 배포 브랜치(${base}) 기준으로 고칩니다.`;
+      out += `\nhotfix는 배포 브랜치(${base}) 기준으로 고칩니다.`;
       if (s.baseBranch !== null && s.baseBranch !== base) {
-        out += ` 분석은 ${s.baseBranch} 코드로 했으니 수정 전에 작업트리를 origin/${base} 로 다시 받습니다.`;
+        out += ` 분석은 ${s.baseBranch} 코드로 했으니 수정 전에 작업트리를 origin/${base}로 다시 받습니다.`;
       }
     }
     if (!auto) {
-      out += "\n유형을 바꾸려면 피드백으로 '작업 유형: refactor' 처럼 알려 주세요.";
+      out += "\n유형을 바꾸려면 피드백으로 '작업 유형: refactor'처럼 알려 주세요.";
     }
     return out;
   }

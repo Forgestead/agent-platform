@@ -105,7 +105,7 @@ export function IssueDialog({
         onChange={(e) => setTitle(e.target.value)}
       />
       <label className="l" htmlFor="riBody">
-        내용 (마크다운 — 등록 전에 고칠 수 있습니다)
+        내용 (마크다운 — 등록 전에 수정할 수 있습니다)
       </label>
       <textarea className="in" id="riBody" value={body} onChange={(e) => setBody(e.target.value)} />
       <label className="chk">

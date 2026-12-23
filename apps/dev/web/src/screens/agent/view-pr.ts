@@ -12,13 +12,13 @@ export const strOrNull = (v: unknown): string | null => (typeof v === 'string' &
 
 /** `ci_state` → [글, 색]. */
 const CI_STATE: Readonly<Record<string, readonly [string, string]>> = {
-  pending: ['CI 도는 중', 'run'],
+  pending: ['CI 실행 중', 'run'],
   success: ['CI 통과', 'ok'],
   failure: ['CI 실패', 'err'],
   local_success: ['CI 없음 · 검사 명령 통과', 'ok'],
   local_failure: ['CI 없음 · 검사 명령 실패', 'err'],
   timeout: ['CI 시간 초과', 'err'],
-  no_run: ['CI 가 돌지 않음', 'wait'],
+  no_run: ['CI가 실행되지 않음', 'wait'],
   none: ['CI 없음 · 기계로 확인할 수 없음', 'gray'],
 };
 const PRESENCE: Readonly<Record<string, string>> = {
@@ -34,11 +34,11 @@ const MERGE_STATE: Readonly<Record<string, string>> = {
   BEHIND: '기준 브랜치보다 뒤처짐',
   UNSTABLE: '필수가 아닌 체크 실패',
   HAS_HOOKS: '병합 훅 있음',
-  UNKNOWN: 'GitHub 이 계산 중',
+  UNKNOWN: 'GitHub이 계산 중',
 };
 const MERGE_KIND: Readonly<Record<string, string>> = {
   human_button: '사람이 병합(병합 버튼)',
-  human_github: '사람이 GitHub 에서 병합',
+  human_github: '사람이 GitHub에서 병합',
   unexpected: '예상하지 못한 병합',
   auto: '자동 병합',
 };
@@ -130,7 +130,7 @@ export function prView(s: IssueSessionView, now: number): PrView | null {
     return null;
   }
   const { fresh: d, stale } = ciOfHead(s);
-  const [ci, ciCls] = s.prAutomation ? ciLabel(s) : ['PR 뒤 자동화 꺼짐 — CI 를 보지 않습니다', 'gray'];
+  const [ci, ciCls] = s.prAutomation ? ciLabel(s) : ['PR 뒤 자동화 꺼짐 — CI를 보지 않습니다', 'gray'];
   return {
     url: httpUrl(s.prUrl),
     title: `PR #${s.prNumber ?? '?'} · ${s.branchName ?? '?'} → ${s.baseBranch ?? s.defaultBranch ?? '?'}`,
@@ -153,7 +153,7 @@ export function prView(s: IssueSessionView, now: number): PrView | null {
     logs: (d?.failure?.logs ?? []).map((l) => ({ name: l.name, tail: l.tail, url: httpUrl(l.url) })),
     stale:
       stale !== null
-        ? `head ${sha7(s.headSha)} 의 CI 결과가 아직 없습니다 — 저장된 체크는 앞 커밋(${sha7(stale.headSha)})의 것이라 보여 주지 않습니다.`
+        ? `head ${sha7(s.headSha)}의 CI 결과가 아직 없습니다 — 저장된 체크는 앞 커밋(${sha7(stale.headSha)})의 것이라 보여 주지 않습니다.`
         : null,
     reason: s.state === 'MERGE_WAIT' ? s.waitReason : null,
     merged:
@@ -179,7 +179,7 @@ function autoAttemptNote(
   ) {
     return null;
   }
-  return `자동 병합을 시도했으나 결과를 확인하지 못했습니다(head ${sha7(s.mergeAttemptSha)}${s.mergeAttemptAt ? ` · ${fmt(s.mergeAttemptAt)}` : ''}) — 다음 확인이 병합 여부를 맞춥니다. 병합하기 전에 GitHub 에서 PR 을 확인하세요.`;
+  return `자동 병합을 시도했으나 결과를 확인하지 못했습니다(head ${sha7(s.mergeAttemptSha)}${s.mergeAttemptAt ? ` · ${fmt(s.mergeAttemptAt)}` : ''}) — 다음 확인이 병합 여부를 맞춥니다. 병합하기 전에 GitHub에서 PR을 확인하세요.`;
 }
 
 // ---------------------------------------------------------------- PR 탭의 「병합 관문」 절(3.7.0)
@@ -299,9 +299,9 @@ export function mergeGateView(s: Pick<IssueSessionView, 'mergeGate' | 'headSha' 
   const verdict = gateVerdict(g.mode, g.wouldMerge);
   let note: string | null = null;
   if (!current) {
-    note = `이 평가는 앞 커밋(${sha7(g.headSha)})의 것입니다 — 지금 head ${sha7(s.headSha)} 는 관문을 지나지 않았습니다.`;
+    note = `이 평가는 앞 커밋(${sha7(g.headSha)})의 것입니다 — 지금 head ${sha7(s.headSha)}는 관문을 지나지 않았습니다.`;
   } else if (ciChanged) {
-    note = `평가한 뒤 CI 가 바뀌었습니다(지금: ${(s.ciState ? CI_STATE[s.ciState]?.[0] : undefined) ?? 'CI 확인 전'}) — 표의 CI 판정은 평가 때의 것입니다.`;
+    note = `평가한 뒤 CI가 바뀌었습니다(지금: ${(s.ciState ? CI_STATE[s.ciState]?.[0] : undefined) ?? 'CI 확인 전'}) — 표의 CI 판정은 평가 때의 것입니다.`;
   }
   return {
     title: s.mergeKind === 'auto' && g.mode === 'on' && g.wouldMerge ? `${verdict} · 자동 병합함` : verdict,

@@ -175,7 +175,7 @@ export function normalizeRiskPattern(line: string): RiskPatternResult {
     return { ok: false, why: `한 줄은 ${RISK_PATTERN_MAX_CHARS}자까지입니다` };
   }
   if (text.startsWith('!')) {
-    return { ok: false, why: '「!」로 빼는 줄은 쓸 수 없습니다 — 위험 경로는 더하기만 합니다' };
+    return { ok: false, why: '「!」로 빼는 줄은 쓸 수 없습니다 — 위험 경로는 추가만 할 수 있습니다' };
   }
   if (/[?+{}[\]\\]/.test(text)) {
     return { ok: false, why: '「?」·「+」·「{}」·「[]」·「\\」는 쓸 수 없습니다 — 「*」와 「**」만 씁니다' };

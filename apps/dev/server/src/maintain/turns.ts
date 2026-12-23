@@ -38,7 +38,7 @@ export class MaintainTurns {
       const started = t.state === RUNNING;
       t.state = FAILED;
       t.lastError = started
-        ? '플랫폼 재시작으로 중단되었습니다. 고치던 내용은 저장소에 남아 있으니 「이어서 진행해 줘」라고 보내면 같은 세션으로 계속합니다.'
+        ? '플랫폼 재시작으로 중단되었습니다. 변경하던 내용은 저장소에 남아 있으니 「이어서 진행해 줘」라고 보내면 같은 세션으로 계속합니다.'
         : '플랫폼 재시작으로 시작하지 못했습니다. 다시 보내 주세요.';
       t.finishedAt = new Date(this.#c.now());
       store.update(t);
@@ -68,14 +68,14 @@ export class MaintainTurns {
       throw new InputError(`요청이 너무 깁니다(${MAX_QUESTION}자 이내).`);
     }
     if (store.findActive().length > 0) {
-      throw new InputError('앞선 요청을 처리하는 중입니다. 끝난 뒤(또는 중단한 뒤) 보내 주세요.');
+      throw new InputError('이전 요청을 처리하는 중입니다. 끝난 뒤(또는 중단한 뒤) 보내 주세요.');
     }
     if (this.#c.pushing) {
       // 푸시가 도는 동안 세션이 같은 저장소에서 커밋·브랜치를 바꾸면 올린 상태와 안내가 어긋난다
       throw new InputError('저장소를 올리는 중입니다. 끝난 뒤 보내 주세요.');
     }
     if (usage.isLimited()) {
-      throw new InputError(`Claude 사용량 한도에 걸려 있습니다. 리셋(${usage.limitUntilText() ?? '시각 모름'}) 뒤에 보내 주세요.`);
+      throw new InputError(`Claude 사용량 한도에 걸려 있습니다. 초기화(${usage.limitUntilText() ?? '시각 모름'}) 뒤에 보내 주세요.`);
     }
     let thread = 0;
     if (threadId !== null) {
@@ -221,23 +221,23 @@ export class MaintainTurns {
           t,
           FAILED,
           text === '' ? null : text,
-          'Claude 가 오류로 끝났습니다(턴 상한일 수 있음). 「이어서 진행해 줘」로 계속할 수 있습니다.',
+          'Claude가 오류로 끝났습니다(턴 상한일 수 있음). 「이어서 진행해 줘」로 계속할 수 있습니다.',
         );
         return;
       }
       this.#finish(t, DONE, text, null);
     } catch (e) {
       if (aborted()) {
-        this.#finish(t, ABORTED, null, '사용자 중단 — 그때까지 고친 내용은 저장소에 남아 있습니다.');
+        this.#finish(t, ABORTED, null, '사용자 중단 — 그때까지 변경한 내용은 저장소에 남아 있습니다.');
       } else if (e instanceof UsageLimitError) {
         this.#finish(
           t,
           FAILED,
           null,
-          `Claude 사용량 한도에 걸렸습니다(리셋 ${this.#c.d.usage.limitUntilText() ?? '시각 모름'}). 고치던 내용은 저장소에 남아 있으니 리셋 뒤 「이어서 진행해 줘」라고 보내세요.`,
+          `Claude 사용량 한도에 걸렸습니다(초기화 ${this.#c.d.usage.limitUntilText() ?? '시각 모름'}). 변경하던 내용은 저장소에 남아 있으니 초기화 뒤 「이어서 진행해 줘」라고 보내세요.`,
         );
       } else if (e instanceof AgentTimeoutError) {
-        this.#finish(t, FAILED, null, `${e.message} — 고치던 내용은 저장소에 남아 있습니다. 「이어서 진행해 줘」로 계속할 수 있습니다.`);
+        this.#finish(t, FAILED, null, `${e.message} — 변경하던 내용은 저장소에 남아 있습니다. 「이어서 진행해 줘」로 계속할 수 있습니다.`);
       } else {
         log.warn(`플랫폼 관리 요청 #${t.id} 실패: ${String(e)}`);
         this.#finish(t, FAILED, null, abbreviate(messageOf(e), 500));
@@ -290,6 +290,6 @@ export class MaintainTurns {
     if (killed) {
       events.emit(eventId(id), INFO, '중단 요청 — 실행 중인 Claude 프로세스 종료');
     }
-    return `중단을 요청했습니다.${killed ? ' 그때까지 고친 내용은 저장소에 남습니다.' : ''}`;
+    return `중단을 요청했습니다.${killed ? ' 그때까지 변경한 내용은 저장소에 남습니다.' : ''}`;
   }
 }

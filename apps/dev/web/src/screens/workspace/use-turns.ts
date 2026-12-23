@@ -15,7 +15,7 @@ export function useTurns(conversation: Conversation, panelRef: RefObject<FilePan
   const { convRef, busyRef, decided, putConv, markBusy, loadThread, loadOverview } = conversation;
 
   const abortTurn = async (id: number) => {
-    if (busyRef.current.has(id) || !confirm('진행 중인 작업을 중단할까요?\n그때까지 고친 내용은 폴더에 그대로 남습니다.')) {
+    if (busyRef.current.has(id) || !confirm('진행 중인 작업을 중단할까요?\n그때까지 변경한 내용은 폴더에 그대로 남습니다.')) {
       return;
     }
     markBusy(id, true);
@@ -44,7 +44,7 @@ export function useTurns(conversation: Conversation, panelRef: RefObject<FilePan
     }
     if (
       !confirm(
-        `이 요청이 바꾼 ${revertWhat(t.changed)} 요청 전 상태로 되돌릴까요?\n\n· 새로 만든 파일은 지우고, 고치거나 지운 파일은 요청 전 내용으로 돌려놓습니다.\n· 이 요청 뒤에 다시 바뀐 파일은 건드리지 않고 건너뜁니다.\n· 셸 명령이 폴더 밖에 한 일(설치·서버 변경 등)은 되돌리지 못합니다.`,
+        `이 요청이 바꾼 ${revertWhat(t.changed)} 요청 전 상태로 되돌릴까요?\n\n· 새로 만든 파일은 삭제하고, 수정하거나 삭제한 파일은 요청 전 내용으로 되돌립니다.\n· 이 요청 뒤에 다시 바뀐 파일은 건드리지 않고 건너뜁니다.\n· 셸 명령이 폴더 밖에 한 일(설치·서버 변경 등)은 되돌리지 못합니다.`,
       )
     ) {
       return;

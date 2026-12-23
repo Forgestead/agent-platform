@@ -13,7 +13,7 @@ import { BUNDLE_MAX_BYTES, BUNDLE_MAX_SHOWN, countsOf, parseBundle, stdioOf, vis
  * 시스템 카드: 실행 정보 · 설치 점검 · 구성 묶음 내보내기/가져오기 · 재시작. 상태는 처음에 한 번, 설치 점검은 처음과 「다시 점검」 때만
  * (서버가 60초 기억한다 — 외부 프로세스·네트워크를 부른다).
  */
-const RUN_MODE: Readonly<Record<string, string>> = { systemd: '서비스(systemd)', shell: '통합 틀', direct: '직접 실행' };
+const RUN_MODE: Readonly<Record<string, string>> = { systemd: '서비스(systemd)', shell: 'Forgestead', direct: '직접 실행' };
 const DOC_BADGE: Readonly<Record<string, readonly [string, string]>> = {
   ok: ['ok', '정상'],
   warn: ['wait', '주의'],
@@ -64,7 +64,7 @@ export function SystemCard({ onImported }: { readonly onImported: () => void }) 
         return;
       }
       force = true;
-    } else if (!confirm('Dev Agent 를 재시작할까요? 10초쯤 걸립니다.')) {
+    } else if (!confirm('Dev Agent를 재시작할까요? 10초쯤 걸립니다.')) {
       return;
     }
     let r;
@@ -211,7 +211,7 @@ export function SystemCard({ onImported }: { readonly onImported: () => void }) 
       <div className="hint" id="envHint" style={{ marginTop: 8 }}>
         {doc !== null && doc !== 'failed' ? (
           <>
-            설정 파일: <code>{doc.envFile}</code> — 고친 뒤 재시작하면 반영됩니다. 계정·토큰은 화면에서 다루지 않습니다.
+            설정 파일: <code>{doc.envFile}</code> — 수정한 뒤 재시작하면 반영됩니다. 계정·토큰은 화면에서 다루지 않습니다.
           </>
         ) : null}
       </div>
@@ -239,7 +239,7 @@ export function SystemCard({ onImported }: { readonly onImported: () => void }) 
             type="button"
             className="btn sm"
             id="sysRestartBtn"
-            title={st.busy ? `작업 중인 세션 ${st.busy}건 — 끝난 뒤 재시작하세요` : '.env 를 고쳤거나 새 버전을 올렸을 때'}
+            title={st.busy ? `작업 중인 세션 ${st.busy}건 — 끝난 뒤 재시작하세요` : '.env를 수정했거나 새 버전을 설치했을 때'}
             onClick={() => void restart()}
           >
             재시작
@@ -248,7 +248,7 @@ export function SystemCard({ onImported }: { readonly onImported: () => void }) 
       </div>
       <div className="hint" style={{ marginTop: 8 }}>
         구성 묶음은 스킬 · 사용자 정의 MCP 서버 · 루틴 · 에이전트 설정 · 대상 프로젝트를 JSON 한 파일로 옮깁니다. 계정·토큰(
-        <code>.env</code>)은 들어가지 않습니다. 가져오기는 같은 이름을 덮어쓰고 지우지는 않습니다.
+        <code>.env</code>)은 들어가지 않습니다. 가져오기는 같은 이름을 덮어쓰고 삭제하지는 않습니다.
       </div>
       <BundleDialog
         bundle={bundle}
@@ -298,7 +298,9 @@ function BundleDialog({
       r = await api.importBundle(json);
     } catch (e) {
       toast(
-        e instanceof Error && /HTTP/.test(e.message) ? `서버 응답을 읽지 못했습니다 (${e.message.split('— ')[1] ?? ''})` : '가져오기 실패',
+        e instanceof Error && /HTTP/.test(e.message)
+          ? `서버 응답을 불러오지 못했습니다 (${e.message.split('— ')[1] ?? ''})`
+          : '가져오기 실패',
         'err',
       );
       return;
@@ -333,7 +335,7 @@ function BundleDialog({
             <div className="bc-nm">외 {stdio.length - BUNDLE_MAX_SHOWN}개 (모두 실행 명령으로 등록됩니다)</div>
           ) : null}
         </div>
-        <div className="hint">같은 이름은 덮어쓰고 지우지는 않습니다.</div>
+        <div className="hint">같은 이름은 덮어쓰고 삭제하지는 않습니다.</div>
       </div>
       <div className="bc-foot">
         <label className="bc-ack" id="bcAckRow" hidden={stdio.length === 0}>

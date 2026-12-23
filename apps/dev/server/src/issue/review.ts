@@ -205,9 +205,9 @@ export function reviewCommentBody(i: ReviewCommentInput): string {
   const counted = i.findings.filter((f) => f.inRange && f.severity === 'important').length;
   const verdict =
     i.verdict === 'pass'
-      ? '**판정: 통과** — 이 PR 이 바꾼 범위에서 병합을 막을 지적(important)이 없습니다.'
+      ? '**판정: 통과** — 이 PR이 바꾼 범위에서 병합을 막을 지적(important)이 없습니다.'
       : i.verdict === 'fail'
-        ? `**판정: 지적 ${counted}건** — 이 PR 이 바꾼 범위의 important 지적입니다.`
+        ? `**판정: 지적 ${counted}건** — 이 PR이 바꾼 범위의 important 지적입니다.`
         : `**판정 없음** — ${i.why === null ? '리뷰가 온전히 돌지 않았습니다' : commentSafe(i.why, i.roots, 300)}. 사람이 확인해 주세요.`;
   const head = `🤖 **Dev Agent 리뷰 ${i.round}회차** · \`${shortSha(i.headSha)}\` · ${i.engine}/${i.level}`;
   const note = i.verdict !== 'none' && i.why !== null ? `\n\n_${commentSafe(i.why, i.roots, 300)}_` : '';

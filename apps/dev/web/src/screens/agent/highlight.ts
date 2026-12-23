@@ -26,7 +26,7 @@ function script(src: string): Promise<void> {
     el.onload = () => resolve();
     el.onerror = () => {
       el.remove();
-      reject(new Error(`${src} 를 읽지 못했습니다`));
+      reject(new Error(`${src}를 불러오지 못했습니다`));
     };
     document.head.appendChild(el);
   });

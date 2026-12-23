@@ -168,7 +168,7 @@ function Models({ reload }: { readonly reload: number }) {
           <label
             className="hint"
             style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}
-            title="켜면 Claude 가 서브 에이전트(Agent/Task)를 병렬로 띄울 수 있습니다. 빠르지만 토큰을 몇 배로 씁니다. 끄면 도구를 금지."
+            title="켜면 Claude가 서브 에이전트(Agent/Task)를 병렬로 띄울 수 있습니다. 빠르지만 토큰을 몇 배로 씁니다. 끄면 도구를 금지."
           >
             <input
               type="checkbox"
@@ -181,7 +181,7 @@ function Models({ reload }: { readonly reload: number }) {
           <label
             className="hint"
             style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}
-            title="Claude Code 실험 기능(CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS). 켜면 팀원 세션을 만들어 메시지로 협업할 수 있습니다(토큰 급증). 끄면 자식 프로세스에서 플래그를 0 으로 덮고 팀 메시지 도구를 금지. 서브 에이전트와 별개."
+            title="Claude Code 실험 기능(CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS). 켜면 팀원 세션을 만들어 메시지로 협업할 수 있습니다(토큰 급증). 끄면 자식 프로세스에서 플래그를 0으로 덮고 팀 메시지 도구를 금지. 서브 에이전트와 별개."
           >
             <input type="checkbox" id="teamsChk" checked={info?.teams ?? false} onChange={(e) => void toggle('teams', e.target.checked)} />{' '}
             팀 에이전트 허용 <small>(토큰 多)</small>

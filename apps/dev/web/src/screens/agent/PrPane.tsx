@@ -18,7 +18,7 @@ export function PrPane({ s, reviews }: { readonly s: IssueSessionView; readonly 
   if (v === null) {
     return (
       <div className="md" id="prPane">
-        <div className="md-empty">아직 PR 이 없습니다. PR 을 올리면 여기에 CI 를 보여 줍니다.</div>
+        <div className="md-empty">아직 PR이 없습니다. PR을 올리면 여기에 CI를 보여 줍니다.</div>
       </div>
     );
   }
@@ -133,7 +133,7 @@ export function PrPane({ s, reviews }: { readonly s: IssueSessionView; readonly 
               </>
             ) : null}
           </summary>
-          <pre>{l.tail ?? '(로그를 읽지 못했습니다 — 링크에서 보세요)'}</pre>
+          <pre>{l.tail ?? '(로그를 불러오지 못했습니다 — 링크에서 보세요)'}</pre>
         </details>
       ))}
       <Reviews rounds={rounds} state={s.state} />
@@ -156,7 +156,7 @@ function Gate({ g }: { readonly g: MergeGatePane }) {
         </span>
         <code title={g.headSha}>{g.sha7}</code>
         {g.current ? null : <span className="pgmeta">앞 커밋</span>}
-        {g.ciChanged ? <span className="pgmeta">평가 뒤 CI 가 바뀜</span> : null}
+        {g.ciChanged ? <span className="pgmeta">평가 뒤 CI가 바뀜</span> : null}
         <span className="pgmeta">{g.at}</span>
       </div>
       {g.note !== null ? (
@@ -209,8 +209,8 @@ function Reviews({ rounds, state }: { readonly rounds: readonly ReviewRoundView[
           {state === 'PR_REVIEWING'
             ? '리뷰 중입니다 — 끝나면 여기에 판정과 지적을 보여 줍니다. 진행은 활동 로그에서 볼 수 있습니다.'
             : state === 'MERGE_WAIT' || state === 'MERGING'
-              ? '이 PR 은 리뷰하지 않았습니다 — 까닭은 위의 병합 대기 까닭을 보세요(CI 가 통과하지 않았거나, 리뷰 수준이 「끔」이거나, 리뷰하지 않는 변경입니다).'
-              : '아직 리뷰 기록이 없습니다. CI 가 통과하면 이 PR 의 변경을 리뷰합니다(설정 → 이슈 자동화의 리뷰 수준이 「끔」이면 리뷰하지 않습니다).'}
+              ? '이 PR은 리뷰하지 않았습니다 — 이유는 위의 병합 대기 이유를 보세요(CI가 통과하지 않았거나, 리뷰 수준이 「끔」이거나, 리뷰하지 않는 변경입니다).'
+              : '아직 리뷰 기록이 없습니다. CI가 통과하면 이 PR의 변경을 리뷰합니다(설정 → 이슈 자동화의 리뷰 수준이 「끔」이면 리뷰하지 않습니다).'}
         </div>
       </section>
     ) : null;
@@ -220,7 +220,7 @@ function Reviews({ rounds, state }: { readonly rounds: readonly ReviewRoundView[
       <h3>리뷰</h3>
       {state === 'PR_REVIEWING' ? (
         <div className="hint" id="prReviewRunning">
-          새 회차를 리뷰하는 중입니다 — 끝나면 맨 위에 더합니다. 아래는 앞 회차의 기록입니다.
+          새 회차를 리뷰하는 중입니다 — 끝나면 맨 위에 추가합니다. 아래는 앞 회차의 기록입니다.
         </div>
       ) : null}
       {rounds.map((r, i) => (

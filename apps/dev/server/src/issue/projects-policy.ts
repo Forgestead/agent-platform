@@ -118,7 +118,7 @@ export class ProjectsPolicy {
         deployBranch: saved.deployBranch ?? null,
         suggestDev: null,
         envVerifyCommand: env,
-        error: `GitHub 에서 저장소 정보를 읽지 못했습니다: ${e instanceof GitHubError ? e.message : '알 수 없는 오류'}`,
+        error: `GitHub에서 저장소 정보를 불러오지 못했습니다: ${e instanceof GitHubError ? e.message : '알 수 없는 오류'}`,
         mergeMethod: saved.mergeMethod ?? null,
         autoMergeDeploy: saved.autoMergeDeploy === true,
         devBranchSaved: saved.devBranch !== undefined,
@@ -137,7 +137,7 @@ export class ProjectsPolicy {
       const wanted = trimSlashes(path);
       const target = this.#c.projects().find((c) => same(c, wanted));
       if (target === undefined) {
-        return { ok: false, result: `'${wanted}' 는 대상 프로젝트가 아닙니다.` };
+        return { ok: false, result: `'${wanted}'는 대상 프로젝트가 아닙니다.` };
       }
       const changes: Partial<Record<'devBranch' | 'deployBranch' | 'verifyCommand' | 'mergeMethod', string | null>> = {};
       const saved = this.#c.settingsOf(target);

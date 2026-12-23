@@ -136,11 +136,11 @@ function targetItem(f: GateFacts): MergeGateItemView {
     fails.push('이슈가 닫힘');
   }
   if (f.prOpenedAt === null) {
-    fails.push('PR 을 올린 시각 기록이 없음');
+    fails.push('PR을 올린 시각 기록이 없음');
   } else if (f.policyAt === Infinity) {
     fails.push('자동 병합 정책 시각을 읽지 못함');
   } else if (f.policyAt !== null && f.policyAt >= f.prOpenedAt) {
-    fails.push('PR 을 올린 뒤 자동 병합 설정이 바뀜');
+    fails.push('PR을 올린 뒤 자동 병합 설정이 바뀜');
   }
   return item('target', fails, okDetail);
 }
@@ -160,17 +160,17 @@ function sameItem(f: GateFacts): MergeGateItemView {
   } else if (f.review.patchId != null && f.patchId !== undefined) {
     // 리뷰가 본 변경과 지금 범위가 같은가(patch-id — 기준 브랜치를 합친 뒤 앞 리뷰를 쓴 커밋도 여기서 다시 본다). 읽지 못하면 걸림
     if (f.patchId === null || typeof f.patchId !== 'string') {
-      fails.push('patch-id 를 읽지 못함');
+      fails.push('patch-id를 읽지 못함');
     } else if (f.patchId !== f.review.patchId) {
       fails.push('리뷰한 변경과 다름(patch-id)');
     }
   }
   const st = f.status;
   if (st.merged || st.state !== 'OPEN') {
-    fails.push(`PR 이 열려 있지 않음(${st.merged ? 'MERGED' : st.state})`);
+    fails.push(`PR이 열려 있지 않음(${st.merged ? 'MERGED' : st.state})`);
   }
   if (st.headRefOid !== f.head) {
-    fails.push(`PR head 가 바뀜(${shortSha(st.headRefOid)})`);
+    fails.push(`PR head가 바뀜(${shortSha(st.headRefOid)})`);
   }
   return item('same', fails, `head ${shortSha(f.head)}`);
 }
@@ -258,7 +258,7 @@ function riskItem(f: GateFacts): MergeGateItemView {
   }
   const maxBytes = f.maxDiffLines * BYTES_PER_LINE;
   if (shape.bytes === null) {
-    fails.push(`diff 가 ${RANGE_BYTES_MAX / 1024 / 1024}MB 를 넘음`);
+    fails.push(`diff가 ${RANGE_BYTES_MAX / 1024 / 1024}MB를 넘음`);
   } else if (shape.bytes > maxBytes) {
     fails.push(`diff ${shape.bytes}바이트(상한 ${maxBytes}바이트)`);
   }

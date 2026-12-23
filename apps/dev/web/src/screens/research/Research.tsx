@@ -48,7 +48,7 @@ function toWorkspace(j: ResearchJobView): void {
   try {
     localStorage.setItem(KEYS.wsDraft, JSON.stringify({ text: workspaceDraft(j), from: `리서치 #${j.id}`, at: Date.now() }));
   } catch {
-    toast('넘겨줄 글을 저장하지 못했습니다', 'err');
+    toast('전달할 내용을 저장하지 못했습니다', 'err');
     return;
   }
   shell.go(appUrl('/workspace'));
@@ -111,7 +111,7 @@ export function Research({ hash }: ScreenProps) {
         // 고른 스레드를 못 읽었다 — 앞 스레드가 남아 있으면 조작이 모두 막히므로 알린다(목록 조회가 다시 시도한다)
         if (failedId.current !== id) {
           failedId.current = id;
-          toast(`리서치 #${id} 를 불러오지 못했습니다. 잠시 뒤 다시 시도합니다.`, 'err');
+          toast(`리서치 #${id}를 불러오지 못했습니다. 잠시 뒤 다시 시도합니다.`, 'err');
         }
         // 처음 연 주소의 스레드가 없으면(지워진 스레드) 맨 위 스레드로
         const first = ovRef.current?.threads?.[0];
@@ -301,7 +301,7 @@ export function Research({ hash }: ScreenProps) {
         <AskForm
           ask={ask}
           routines={routines}
-          limitText={limited ? `⚠ Claude 사용량 한도 — 리셋(${overview?.limitUntil || '?'}) 뒤 대기열이 자동으로 시작됩니다.` : null}
+          limitText={limited ? `⚠ Claude 사용량 한도 — 초기화(${overview?.limitUntil || '?'}) 뒤 대기열이 자동으로 시작됩니다.` : null}
           onSubmitted={async (rootId) => {
             await loadOverview();
             selectThread(rootId);
@@ -328,8 +328,8 @@ export function Research({ hash }: ScreenProps) {
             </div>
             <h3>스레드를 선택하거나 새 질문을 올리세요</h3>
             <p>
-              왼쪽에서 질문을 쓰고 대상 프로젝트를 고르면, 에이전트가 소스를 훑어 마크다운 문서로 정리합니다. 결과 아래에서 이어서 질문할 수
-              있습니다(같은 세션 재사용).
+              왼쪽에서 질문을 쓰고 대상 프로젝트를 선택하면, 에이전트가 소스를 분석해 마크다운 문서로 정리합니다. 결과 아래에서 이어서
+              질문할 수 있습니다(같은 세션 재사용).
             </p>
           </div>
         ) : (

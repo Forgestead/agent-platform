@@ -66,7 +66,7 @@ paths:
 
 **사용량**은 Claude 호출의 사용량과 구독 사용률을 보여 준다.
 
-- 코드는 `usage/usage-service.ts`, 구독 한도 읽기는 `usage/plan-usage.ts`, API 는 `GET /api/usage` 다.
+- 코드는 `usage/usage-service.ts`, 구독 한도 읽기는 core `usage/plan-usage.ts`, API 는 `GET /api/usage` 다.
 - 응답의 `plan.source` 는 `api`, `sdk` 다.
 - 요약은 10초 캐시한다.
 
@@ -105,7 +105,7 @@ paths:
    - Claude Code `/usage` 와 같은 소스다.
    - 3분 캐시한다. 캐시 시간은 `PLAN_TTL_MS` 다.
 2. Claude Code 에게 묻기. 기본 위치의 인증 파일을 쓸 수 없을 때만 한다(macOS 는 토큰을 키체인에 둔다)
-   - `agent/claude/plan-limits.ts` 가 입력 없는 세션을 띄워 SDK 의 `/usage` 물음만 하고 끊는다. 토큰을 쓰지 않는다.
+   - core `claude/plan-limits.ts` 가 입력 없는 세션을 띄워 SDK 의 `/usage` 물음만 하고 끊는다. 토큰을 쓰지 않는다.
    - 앱이 키체인을 직접 읽지 않는다.
    - 모르거나 실패하면 10분 쉰다. 물을 때마다 프로세스를 띄운다.
    - SDK 메서드 이름에 `EXPERIMENTAL` 이 들어 있다. SDK 를 올리면 이름과 답의 모양을 다시 본다.
@@ -119,8 +119,8 @@ paths:
   재시작 직후 못 읽어도 이전 값을 쓴다.
 - 받은 지 3분이 넘으면 `stale` 이다. 화면에는 「이전 값」으로 보인다.
 - 아래 경우에는 버린다.
-  - 리셋 시각이 지났다.
-  - 리셋 시각을 모르는데 5시간이 넘었다.
+  - 초기화 시각이 지났다.
+  - 초기화 시각을 모르는데 5시간이 넘었다.
 
 ### SDK 값
 

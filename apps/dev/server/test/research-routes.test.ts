@@ -90,11 +90,11 @@ describe('질의 화면 API', () => {
     await h.settle();
   });
 
-  test('받을 수 없는 입력은 ok=false 와 이유, 빠진 필수 값·잘못된 숫자는 400', async () => {
+  test('받을 수 없는 입력은 ok=false와 이유, 빠진 필수 값·잘못된 숫자는 400', async () => {
     setup();
     expect((await post('/api/research', { question: '목록', projects: 'other/repo' })).body).toEqual({
       ok: false,
-      result: "'other/repo' 는 대상 프로젝트가 아닙니다. 관리 페이지 '대상 프로젝트' 에 먼저 등록하세요: [acme/batch]",
+      result: "'other/repo'는 대상 프로젝트가 아닙니다. 관리 페이지 '대상 프로젝트'에 먼저 등록하세요: [acme/batch]",
     });
     expect((await post('/api/research', { question: '목록', projects: 'batch', verify: 'maybe' })).status).toBe(400);
     expect((await post('/api/research', { projects: 'batch' })).status).toBe(400);
@@ -170,7 +170,7 @@ describe('질의 화면 API', () => {
     setup();
     h.usage.limited = true; // 대기열에 머물게
     await post('/api/research', { question: '목록', projects: 'batch' });
-    expect((await post('/api/research/1/abort')).body).toEqual({ result: '#1 중단 요청을 접수했습니다.' });
+    expect((await post('/api/research/1/abort')).body).toEqual({ result: '#1 중단을 요청했습니다.' });
     expect((await get('/api/research/1/download')).status).toBe(404); // 결과 없음
 
     h.usage.limited = false;

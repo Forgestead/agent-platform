@@ -52,7 +52,7 @@ export function mcpRoutes(mcp: McpService): (app: Hono) => void {
         const missing = mcp.missingEnv(saved);
         return c.json({
           ok: true,
-          result: `MCP 서버 '${saved.name}' 저장 — 다음 실행부터 반영${missing.length === 0 ? '' : ` (주의: .env 에 [${missing.join(', ')}] 가 없습니다. 추가 후 재시작)`}`,
+          result: `MCP 서버 '${saved.name}' 저장 — 다음 실행부터 반영${missing.length === 0 ? '' : ` (주의: .env에 [${missing.join(', ')}]가 없습니다. 추가 후 재시작)`}`,
         } satisfies ActionResult);
       } catch (e) {
         if (e instanceof InputError) {

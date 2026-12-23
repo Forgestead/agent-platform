@@ -1,3 +1,4 @@
+import { toggleInbox } from '@forgestead/ui/topbar/NoticeBell.tsx';
 import { type ReactNode, useEffect, useRef } from 'react';
 
 import { Shown } from '../lib/awake.tsx';
@@ -45,7 +46,7 @@ function onKeyDown(e: KeyboardEvent): void {
   } else if (s.kind === 'theme') {
     toggleTheme();
   } else if (s.kind === 'notices') {
-    notices.setOpen(!notices.snapshot().open);
+    toggleInbox(notices);
   } else {
     void maintainDialog.open();
   }

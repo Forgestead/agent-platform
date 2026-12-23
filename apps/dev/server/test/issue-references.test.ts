@@ -146,7 +146,7 @@ describe('참고 저장소', () => {
     await refs.guardReferences(5);
     expect(reset).toEqual([dir]);
     expect(events).toEqual([
-      { kind: 'ERROR', message: '⚠ 참고 저장소 own/lib 에 변경이 생겨 되돌렸습니다(읽기 전용)', detail: ' M src/a.ts\n' },
+      { kind: 'ERROR', message: '⚠ 참고 저장소 own/lib에 변경이 생겨 되돌렸습니다(읽기 전용)', detail: ' M src/a.ts\n' },
     ]);
   });
 });

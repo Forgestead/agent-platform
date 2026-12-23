@@ -25,7 +25,7 @@ export function reasonReviewBroken(why: string | null | undefined): string {
 /** 리뷰할 작업트리가 PR head 가 아니거나(`null`) 안 올린 변경이 남아 있다 — PR 에 없는 코드를 리뷰하지 않는다. */
 export function reasonReviewTree(local: readonly string[] | null): string {
   return local === null
-    ? '리뷰하지 않음 — 작업트리가 PR head 와 다름(「피드백」으로 다시 맞추거나 GitHub 에서 확인하세요)'
+    ? '리뷰하지 않음 — 작업트리가 PR head와 다름(「피드백」으로 다시 맞추거나 GitHub에서 확인하세요)'
     : `리뷰하지 않음 — 작업트리에 안 올린 변경이 남음: ${listUpTo5(local)}`;
 }
 

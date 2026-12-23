@@ -33,7 +33,7 @@ export class PrFixAgent {
       }
       if (e instanceof UsageLimitError) {
         notifier.notifyLimit(e);
-        events.emit(id, ERROR, `${e.message} — 병합 대기로 넘깁니다(리셋 뒤 「피드백: 이어서 진행」)`, errorText(e));
+        events.emit(id, ERROR, `${e.message} — 병합 대기로 넘깁니다(초기화 뒤 「피드백: 이어서 진행」)`, errorText(e));
         this.#c.fix.toWait(id, REASON_LIMIT);
         return null;
       }

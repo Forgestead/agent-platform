@@ -153,7 +153,7 @@ export function AttachBar({ id, atts, style }: { readonly id: string; readonly a
       {atts.list.map((a) => (
         <span key={a.key} className={`att ${a.name === null ? 'up' : ''}`} title={`${a.label}${a.name === null ? ' — 올리는 중' : ''}`}>
           <img src={a.url} alt="" />
-          <button type="button" className="x" title="빼기" onClick={() => atts.remove(a.key)}>
+          <button type="button" className="x" title="제거" onClick={() => atts.remove(a.key)}>
             ×
           </button>
         </span>

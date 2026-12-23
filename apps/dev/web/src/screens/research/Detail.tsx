@@ -233,7 +233,7 @@ export function Detail({
             <textarea
               className={`in ${fuAtts.dropping ? 'drop' : ''}`}
               id="fuIn"
-              placeholder="이어서 질문… 예) stat 계열만 cron 과 함께 표로. Enter 보내기 · Shift+Enter 줄바꿈 · 이미지는 붙여넣기나 끌어놓기"
+              placeholder="이어서 질문… 예) stat 계열만 cron과 함께 표로. Enter 보내기 · Shift+Enter 줄바꿈 · 이미지는 붙여넣기나 끌어놓기"
               value={fuText}
               disabled={active}
               onChange={(e) => setFuText(e.target.value)}

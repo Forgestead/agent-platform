@@ -5,10 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { query as sdkQuery } from '@anthropic-ai/claude-agent-sdk';
+import type { QueryFn } from '@forgestead/agent-core/claude/silent-session.ts';
 import { cleanEnv } from '@forgestead/agent-core/platform/child-env.ts';
 
 import { ClaudeSdkAgent } from '../../src/agent/claude/sdk-agent.ts';
-import type { QueryFn } from '../../src/agent/claude/silent-session.ts';
 import type { Access, RunRequest, RunResult, Stage } from '../../src/agent/coding-agent.ts';
 import { loadConfig } from '../../src/config/config.ts';
 import { openMemoryDatabase } from '../../src/db/open.ts';

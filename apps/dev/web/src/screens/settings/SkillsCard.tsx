@@ -128,7 +128,7 @@ export function SkillsCard({ reload }: { readonly reload: number }) {
     void load();
   };
   const remove = async (name: string) => {
-    if (!confirm(`스킬 '${name}' 를 삭제할까요?`)) {
+    if (!confirm(`스킬 '${name}'를 삭제할까요?`)) {
       return;
     }
     try {
@@ -152,7 +152,7 @@ export function SkillsCard({ reload }: { readonly reload: number }) {
         <button
           type="button"
           className="btn sm"
-          title="지워서 없는 기본 스킬만 다시 넣습니다. 있는 스킬은 그대로 둡니다."
+          title="삭제한 기본 스킬만 다시 넣습니다. 있는 스킬은 그대로 둡니다."
           onClick={() => void defaults()}
         >
           기본 스킬 다시 넣기
@@ -294,10 +294,10 @@ export function SkillsCard({ reload }: { readonly reload: number }) {
       </div>
       <div className="hint" style={{ marginTop: 8 }}>
         스킬은 이슈 에이전트·리서치·작업 공간·플랫폼 관리 세션의 시스템 프롬프트에 실리는 재사용 지침입니다(작업 공간은 등록 창에서 따로
-        고를 수도 있습니다). 저장하면 다음 실행부터 반영됩니다(재시작 불필요). 처음에 들어 있는 기본 스킬(<code>regression-test</code>,{' '}
-        <code>new-dependency</code>)도 팀 기준에 맞게 고치거나 꺼도 됩니다.
+        선택할 수도 있습니다). 저장하면 다음 실행부터 반영됩니다(재시작 불필요). 처음에 들어 있는 기본 스킬(<code>regression-test</code>,{' '}
+        <code>new-dependency</code>)도 팀 기준에 맞게 수정하거나 꺼도 됩니다.
         {stages.includes('review')
-          ? ' 「PR 리뷰 규칙」 단계를 켠 스킬은 프롬프트에 실리는 지침이 아니라, PR 뒤 자동화의 리뷰가 그 본문에 비추어 PR 의 변경을 한 번 더 보는 맞춤 규칙입니다(여럿이면 이어 붙여 6,000자까지).'
+          ? ' 「PR 리뷰 규칙」 단계를 켠 스킬은 프롬프트에 실리는 지침이 아니라, PR 뒤 자동화의 리뷰가 그 본문에 비추어 PR의 변경을 한 번 더 보는 맞춤 규칙입니다(여럿이면 이어 붙여 6,000자까지).'
           : ''}
       </div>
     </section>

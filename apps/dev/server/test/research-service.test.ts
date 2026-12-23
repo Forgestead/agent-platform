@@ -45,7 +45,7 @@ describe('질의 접수', () => {
   test('TC-026 대상 프로젝트가 아닌 저장소는 받지 않는다', async () => {
     h = researchHarness({ projects: ['acme/batch'] });
     await expect(h.service.submit({ question: '목록', projects: ['other/secret'] })).rejects.toThrow(
-      "'other/secret' 는 대상 프로젝트가 아닙니다",
+      "'other/secret'는 대상 프로젝트가 아닙니다",
     );
     await expect(h.service.normalizeProjects(['acme/batch', 'evil/repo'], false)).rejects.toThrow('대상 프로젝트가 아닙니다');
     expect(h.jobs.findRoots(10)).toHaveLength(0);
@@ -57,7 +57,7 @@ describe('질의 접수', () => {
     expect(await h.service.normalizeProjects(['Scheduler'], false)).toEqual(['acme/scheduler']);
     expect(await h.service.normalizeProjects(['ACME/shop/BATCH'], false)).toEqual(['acme/shop/batch']);
     await expect(h.service.normalizeProjects(['batch'], false)).rejects.toThrow(
-      "'batch' 에 해당하는 프로젝트가 여러 개입니다: [acme/shop/batch, other/batch]",
+      "'batch'에 해당하는 프로젝트가 여러 개입니다: [acme/shop/batch, other/batch]",
     );
     expect(await h.service.normalizeProjects(['scheduler', ' ', null, 'acme/scheduler'], false)).toEqual(['acme/scheduler']); // 같은 항목은 한 번
   });
@@ -71,7 +71,7 @@ describe('질의 접수', () => {
       'acme/batch',
       'acme/batch@feature/123',
     ]);
-    await expect(h.service.normalizeProjects(['batch@nope'], true)).rejects.toThrow("'acme/batch' 에 'nope' 브랜치가 없습니다.");
+    await expect(h.service.normalizeProjects(['batch@nope'], true)).rejects.toThrow("'acme/batch'에 'nope' 브랜치가 없습니다.");
     // 확인하지 않을 때는 GitHub 를 부르지 않고 표기 그대로
     h.github.calls.length = 0;
     expect(await h.service.normalizeProjects(['batch@nope'], false)).toEqual(['acme/batch@nope']);
@@ -84,7 +84,7 @@ describe('질의 접수', () => {
     await expect(h.service.submit({ question: 'x'.repeat(MAX_QUESTION + 1), projects: ['batch'] })).rejects.toThrow(
       '질문이 너무 깁니다(4000자 이내).',
     );
-    await expect(h.service.submit({ question: '목록', projects: [] })).rejects.toThrow('대상 프로젝트를 하나 이상 고르세요.');
+    await expect(h.service.submit({ question: '목록', projects: [] })).rejects.toThrow('대상 프로젝트를 하나 이상 선택하세요.');
     await expect(h.service.submit({ question: '목록', projects: ['batch'], model: 'gpt' })).rejects.toThrow('모델은 [');
     await expect(h.service.submit({ question: '목록', projects: ['batch'], effort: 'extreme' })).rejects.toThrow('노력 단계는 [');
     await expect(h.service.submit({ question: '목록', projects: ['batch'], attachments: ['없는-파일.png'] })).rejects.toThrow(
@@ -129,7 +129,7 @@ describe('질의 접수', () => {
 });
 
 describe('질의 실행', () => {
-  test('첫 질문: 읽기 전용 작업트리에서 새 세션으로 돌리고 문서를 남긴다', async () => {
+  test('첫 질문: 읽기 전용 작업트리에서 새 세션으로 실행하고 문서를 남긴다', async () => {
     h = researchHarness({ projects: ['acme/batch', 'acme/api'] });
     h.github.branchNames.set('acme/api', ['main', 'develop']);
     h.agent.script.push(result(`\n${DOC}\n`, { turns: 7, inputTokens: 100, cacheReadTokens: 50, outputTokens: 30, elapsedMs: 65_400 }));
@@ -235,11 +235,11 @@ describe('질의 실행', () => {
     // 실행되지 않고 닫힌 첫 질문(세션 없음)
     h.usage.limited = true;
     const queued = await h.service.submit({ question: '대기', projects: ['batch'] });
-    expect(h.service.abort(queued.id)).toBe(`#${queued.id} 중단 요청을 접수했습니다.`);
+    expect(h.service.abort(queued.id)).toBe(`#${queued.id} 중단을 요청했습니다.`);
     await expect(h.service.submit({ question: '이어서', parentId: queued.id })).rejects.toThrow('이 스레드는 이어갈 세션이 없습니다');
   });
 
-  test('첫 질문이 Claude 에 닿지 못한 스레드: 후속 질문은 새 세션으로 처음부터 묻고, 다음 질문은 그 세션을 잇는다', async () => {
+  test('첫 질문이 Claude에 닿지 못한 스레드: 후속 질문은 새 세션으로 처음부터 묻고, 다음 질문은 그 세션을 잇는다', async () => {
     h = researchHarness();
     h.git.failing.set('prepareReference', new Error('git fetch 실패'));
     const root = await h.service.submit({ question: '목록', projects: ['batch'] });
@@ -359,7 +359,7 @@ describe('질의 실행', () => {
     expect(h.agent.requests.map((r) => r.sessionId)).toEqual(['sid-1', 'sid-2']);
   });
 
-  test('오류로 끝난 결과·실행 실패는 FAILED 로 닫고 다음 질의로 넘어간다', async () => {
+  test('오류로 끝난 결과·실행 실패는 FAILED로 닫고 다음 질의로 넘어간다', async () => {
     h = researchHarness();
     h.agent.script.push(result('API Error: overloaded', { error: true }), new AgentError('claude(agent) 실패 (exit=1): 끊김'), result(DOC));
     const a = await h.service.submit({ question: '하나', projects: ['batch'] });
@@ -400,7 +400,7 @@ describe('질의 실행', () => {
     const j = await h.service.submit({ question: '목록', projects: ['batch'] });
     await h.settle();
     expect(h.git.refResets).toEqual([dir]);
-    expect(h.log(j.id)).toContain('ERROR ⚠ 저장소 acme/batch 에 변경이 생겨 되돌렸습니다(읽기 전용)');
+    expect(h.log(j.id)).toContain('ERROR ⚠ 저장소 acme/batch에 변경이 생겨 되돌렸습니다(읽기 전용)');
     expect(h.job(j.id).state).toBe(DONE);
   });
 });
@@ -416,7 +416,7 @@ describe('사용량 한도', () => {
     await h.settle();
     expect(h.job(j.id).state).toBe(NEW);
     expect(h.agent.requests).toHaveLength(0);
-    expect(h.log(j.id).filter((l) => l.includes('사용량 한도'))).toEqual(['INFO Claude 사용량 한도 — 리셋(14:20) 뒤 자동 시작']);
+    expect(h.log(j.id).filter((l) => l.includes('사용량 한도'))).toEqual(['INFO Claude 사용량 한도 — 초기화(14:20) 뒤 자동 시작']);
 
     h.usage.limited = false;
     h.agent.script.push(result(DOC));
@@ -425,7 +425,7 @@ describe('사용량 한도', () => {
     expect(h.job(j.id).state).toBe(DONE);
   });
 
-  test('실행 중에 한도에 닿으면 NEW 로 되돌리고 곧바로 다시 집지 않는다', async () => {
+  test('실행 중에 한도에 닿으면 NEW로 되돌리고 곧바로 다시 집지 않는다', async () => {
     h = researchHarness();
     h.usage.untilText = '14:20';
     // 실제로는 한도 신호를 받은 엔진이 사용량 기록에 한도를 남긴다 → 그 뒤의 접수·주기 작업이 같은 질의를 다시 집지 않는다
@@ -439,7 +439,7 @@ describe('사용량 한도', () => {
     const back = h.job(a.id);
     expect([back.state, back.startedAt, back.finishedAt]).toEqual([NEW, null, null]);
     expect(back.lastError).toStartWith('Claude 사용량 한도 도달');
-    expect(h.log(a.id)).toContain('STATE RUNNING → NEW (사용량 한도, 리셋 14:20 뒤 자동 재시작)');
+    expect(h.log(a.id)).toContain('STATE RUNNING → NEW (사용량 한도, 초기화 14:20 뒤 자동 재시작)');
     expect(h.job(b.id).state).toBe(NEW);
     expect(h.agent.requests).toHaveLength(1); // 같은 질의를 맴돌며 다시 돌리지 않는다
     expect(h.notifications.recent()).toHaveLength(0);
@@ -499,7 +499,7 @@ describe('2차 검증', () => {
     const fix = h.agent.requests[2]!;
     expect([fix.sessionId, fix.resume]).toEqual(['sid-1', true]);
     expect(fix.overrides!.model).toBe('opus');
-    expect(fix.prompt).toEndWith('--- 검증자 지적 ---\n- job 은 4개다(Jobs.java:40 의 d 가 빠졌다)');
+    expect(fix.prompt).toEndWith('--- 검증자 지적 ---\n- job은 4개다(Jobs.java:40의 d가 빠졌다)');
     expect(fix.prompt).toContain("'검증 반영:' 으로 시작하는 줄");
     expect(done.turns).toBe(9);
   });
@@ -519,13 +519,13 @@ describe('2차 검증', () => {
 
   test('이슈 초안의 지적 반영은 검증 메모가 섞이지 않는 틀을 쓴다', async () => {
     h = researchHarness(verifyOn);
-    h.agent.script.push(result('# 제목\n## 배경\n…'), result(FAIL), result('# 제목\n## 배경\n고침'));
+    h.agent.script.push(result('# 제목\n## 배경\n…'), result(FAIL), result('# 제목\n## 배경\n수정됨'));
     await h.service.submit({ question: '오류', projects: ['batch'], kind: 'issue' });
     await h.settle();
     expect(h.agent.requests[2]!.prompt).toContain('검증 과정에 대한 언급이나 앞뒤 설명 문장은 넣지 마세요.');
   });
 
-  test('지적 반영이 실패하거나 빈 글이면 원 문서를 주고 FAIL 로 남긴다', async () => {
+  test('지적 반영이 실패하거나 빈 글이면 원 문서를 주고 FAIL로 남긴다', async () => {
     h = researchHarness(verifyOn);
     h.agent.script.push(
       result(DOC),
@@ -543,7 +543,7 @@ describe('2차 검증', () => {
     expect([h.job(b.id).state, h.job(b.id).verifyState, h.job(b.id).resultMd]).toEqual([DONE, 'FAIL', DOC]);
   });
 
-  test('검증을 돌리지 못했거나 판정을 읽지 못하면 문서는 살리고 SKIPPED', async () => {
+  test('검증을 실행하지 못했거나 판정을 읽지 못하면 문서는 살리고 SKIPPED', async () => {
     h = researchHarness(verifyOn);
     h.agent.script.push(
       result(DOC),
@@ -583,18 +583,18 @@ describe('중단', () => {
     const a = await h.service.submit({ question: '하나', projects: ['batch'] });
     const b = await h.service.submit({ question: '둘', projects: ['batch'] });
     await run.started;
-    expect(h.service.abort(b.id)).toBe(`#${b.id} 중단 요청을 접수했습니다.`);
+    expect(h.service.abort(b.id)).toBe(`#${b.id} 중단을 요청했습니다.`);
     expect([h.job(b.id).state, h.job(b.id).lastError]).toEqual([ABORTED, '사용자 중단(대기열)']);
     expect(h.log(b.id)).toContain(`STATE NEW → ABORTED`);
     run.finish(result(DOC));
     await h.settle();
     expect(h.job(a.id).state).toBe(DONE);
     expect(h.agent.requests).toHaveLength(1);
-    expect(h.service.abort(b.id)).toBe(`#${b.id} 는 이미 종료된 질의입니다 (ABORTED).`);
+    expect(h.service.abort(b.id)).toBe(`#${b.id}는 이미 종료된 질의입니다 (ABORTED).`);
     expect(h.service.abort(999)).toBe('질의를 찾을 수 없습니다: #999');
   });
 
-  test('실행 중인 질의: 세션을 끝내고 ABORTED 로 닫는다(결과가 와도 버린다)', async () => {
+  test('실행 중인 질의: 세션을 끝내고 ABORTED로 닫는다(결과가 와도 버린다)', async () => {
     h = researchHarness();
     const run = held();
     h.agent.script.push(run.step, result('# 둘째'));
@@ -602,7 +602,7 @@ describe('중단', () => {
     const a = await h.service.submit({ question: '하나', projects: ['batch'] });
     const b = await h.service.submit({ question: '둘', projects: ['batch'] });
     await run.started;
-    expect(h.service.abort(a.id)).toBe(`#${a.id} 중단 요청을 접수했습니다. (실행 중이던 질의를 종료합니다)`);
+    expect(h.service.abort(a.id)).toBe(`#${a.id} 중단을 요청했습니다. (실행 중이던 질의를 종료합니다)`);
     expect(h.agent.killed).toEqual(['sid-1']);
     run.finish(result(DOC));
     await h.settle();
@@ -680,7 +680,7 @@ describe('기동 정리', () => {
     expect(h.job(waiting.id).state).toBe(DONE);
   });
 
-  test('꺼져 있으면 대기열을 돌리지 않는다. 실행 중이던 질의는 그래도 닫는다', async () => {
+  test('꺼져 있으면 대기열을 실행하지 않는다. 실행 중이던 질의는 그래도 닫는다', async () => {
     h = researchHarness({ env: { RESEARCH_ENABLED: 'false' } });
     const insert = (question: string) =>
       h.jobs.insert({
@@ -707,7 +707,7 @@ describe('기동 정리', () => {
     expect(h.agent.requests).toHaveLength(0);
   });
 
-  test('이 프로세스가 돌리지 않는 RUNNING 질의(기동 정리 전에 남은 것)도 중단하면 닫힌다', async () => {
+  test('이 프로세스가 실행하지 않는 RUNNING 질의(기동 정리 전에 남은 것)도 중단하면 닫힌다', async () => {
     h = researchHarness();
     const stuck = h.jobs.insert({
       parentId: null,
@@ -723,7 +723,7 @@ describe('기동 정리', () => {
     });
     stuck.state = RUNNING;
     h.jobs.update(stuck);
-    expect(h.service.abort(stuck.id)).toBe(`#${stuck.id} 중단 요청을 접수했습니다.`);
+    expect(h.service.abort(stuck.id)).toBe(`#${stuck.id} 중단을 요청했습니다.`);
     expect([h.job(stuck.id).state, h.job(stuck.id).lastError]).toEqual([ABORTED, '사용자 중단']);
     expect(h.log(stuck.id)).toContain('STATE RUNNING → ABORTED');
   });
@@ -863,7 +863,7 @@ describe('첨부 정리', () => {
     expect(h.service.sweepAttachments()).toBe(1);
   });
 
-  test('보관 기간이 0 이면 지우지 않는다', async () => {
+  test('보관 기간이 0이면 삭제하지 않는다', async () => {
     h = researchHarness({ env: { RESEARCH_ATTACHMENT_KEEP_DAYS: '0' } });
     h.agent.script.push(result(DOC));
     const j = await h.service.submit({ question: '질의', projects: ['batch'], attachments: [h.service.stageAttachment(png())] });

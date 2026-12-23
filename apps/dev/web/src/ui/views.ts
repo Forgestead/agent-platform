@@ -1,7 +1,6 @@
-import type { AgentOverview } from '@api/agent.ts';
 import type { UsageSummary } from '@api/usage.ts';
 
-import { kfmt, STATE_NAMES, stateClass } from '../lib/format.ts';
+import { kfmt } from '../lib/format.ts';
 
 /** 상단바 조각의 보이는 모양(순수 함수 — 시험한다). */
 
@@ -42,7 +41,7 @@ export interface BatteryView {
  */
 export function batteryView(d: UsageSummary | null): BatteryView {
   if (d === null) {
-    return { cls: 'err', width: 0, label: '사용량 조회 실패', title: '사용량 조회 실패\n클릭: 홈' };
+    return { cls: 'err', width: 0, label: '사용량 조회 실패', title: '사용량 조회 실패\n클릭하면 홈으로 이동' };
   }
   const bu = d.budget;
   const lim = d.limit;
@@ -53,45 +52,19 @@ export function batteryView(d: UsageSummary | null): BatteryView {
   const k = lim.active ? 'err' : rem <= 15 ? 'err' : rem <= 40 ? 'warn' : 'ok';
   const est = plan === null && !lim.active;
   const stale = plan?.stale === true;
-  const label = lim.active ? `한도 · 리셋 ${lim.untilText ?? ''}` : est ? `~${rem}% 추정` : `${rem}%${stale ? ' (이전 값)' : ''}`;
+  const label = lim.active ? `한도 · 초기화 ${lim.untilText ?? ''}` : est ? `~${rem}% 추정` : `${rem}%${stale ? ' (이전 값)' : ''}`;
   const fh = plan?.fiveHour ?? null;
   const sd = plan?.sevenDay ?? null;
   const title =
-    (lim.active ? `사용량 한도 도달 — 리셋 ${lim.untilText ?? ''}\n` : '') +
+    (lim.active ? `사용량 한도 도달 — 초기화 ${lim.untilText ?? ''}\n` : '') +
     (fh !== null
-      ? `구독 사용률(실제) · 5시간 창 ${Math.round(fh.percent)}% (리셋 ${fh.resetsAtText ?? ''})` +
-        (sd !== null ? ` · 7일 창 ${Math.round(sd.percent)}% (리셋 ${sd.resetsAtText ?? ''})` : '') +
+      ? `구독 사용률(실제) · 5시간 창 ${Math.round(fh.percent)}% (초기화 ${fh.resetsAtText ?? ''})` +
+        (sd !== null ? ` · 7일 창 ${Math.round(sd.percent)}% (초기화 ${sd.resetsAtText ?? ''})` : '') +
         '\n'
       : `추정치: 최근 5시간 ${kfmt(bu.used)} / 용량 ${kfmt(bu.capacity)} 토큰${bu.learned ? ' (한도 시점 학습)' : ' (설정 예산)'}` +
         (d.planError ? `\n구독 API 조회 실패: ${d.planError}` : '') +
         '\n') +
     `봇 호출 토큰 · 5시간 ↑${kfmt(w.in)} ↓${kfmt(w.out)} (${w.calls}회) · 24시간 ↑${kfmt(day.in)} ↓${kfmt(day.out)}` +
-    '\n클릭: 홈';
+    '\n클릭하면 홈으로 이동';
   return { cls: est ? 'ok' : k, width: rem, label, title };
-}
-
-export interface ChipView {
-  /** chip 다음에 붙는 색 클래스('' 이면 기본) */
-  readonly cls: string;
-  readonly text: string;
-}
-
-/** 에이전트 상태 칩. `ov` 가 null 이면 조회 실패. */
-export function chipView(ov: AgentOverview | null): ChipView {
-  if (ov === null) {
-    return { cls: 'err', text: '에이전트 상태 조회 실패' };
-  }
-  if (!ov.enabled) {
-    return { cls: 'err', text: '에이전트 비활성' };
-  }
-  if (ov.activeId === null) {
-    return { cls: '', text: ov.nextRef ? `에이전트 유휴 · 다음 ${ov.nextRef}` : '에이전트 유휴' };
-  }
-  const n = ov.activeIds.length || 1;
-  const busy = ov.busyIds.includes(ov.activeId);
-  const st = ov.activeState ?? '';
-  return {
-    cls: stateClass(st),
-    text: `${busy ? '작업 중 · ' : ''}${STATE_NAMES[st] ?? st}${ov.activeRef ? ` · ${ov.activeRef}` : ''}${n > 1 ? ` 외 ${n - 1}건` : ''}`,
-  };
 }

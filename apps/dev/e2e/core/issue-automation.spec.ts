@@ -79,7 +79,7 @@ test('TC-046 프로젝트 설정: 제안으로 개발 브랜치를 정하고 검
   const panel = ui.locator('#projSettings');
   await expect(panel).toBeVisible();
   await expect(page).toHaveURL(/#s=projects&p=demo-user%2Falpha$/);
-  await expect(panel.locator('#psSuggest')).toContainText('develop 이 있습니다');
+  await expect(panel.locator('#psSuggest')).toContainText('develop 브랜치가 있습니다');
   await shot(page, testInfo, 'suggest');
 
   // The rest runs at 390px: labels, inputs, hints and the suggestion wrap inside the width (no horizontal scroll).

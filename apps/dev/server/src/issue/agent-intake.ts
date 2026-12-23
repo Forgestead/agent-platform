@@ -85,7 +85,7 @@ export class AgentIntake {
             const key = `${p.path}#${is.iid}`;
             if (!this.#untrustedLogged.has(key)) {
               this.#untrustedLogged.add(key); // 스캔 주기마다 같은 줄이 반복되지 않게 이슈당 한 번
-              log.warn(`이슈 ${key} 는 처리하지 않습니다: ${why}`);
+              log.warn(`이슈 ${key}는 처리하지 않습니다: ${why}`);
             }
             continue;
           }
@@ -159,7 +159,7 @@ export class AgentIntake {
         path: null,
         target: false,
         archived: false,
-        failure: `대상 프로젝트에서 '${p}' 를 찾지 못했습니다. 저장소는 owner/repo 형식이어야 합니다.`,
+        failure: `대상 프로젝트에서 '${p}'를 찾지 못했습니다. 저장소는 owner/repo 형식이어야 합니다.`,
       };
     }
     const own: OwnRepo = await this.#c.d.projects.findOwnRepo(p);
@@ -193,7 +193,7 @@ export class AgentIntake {
       return loc.failure;
     }
     if (!loc.target && loc.archived) {
-      return `${loc.path} 는 보관(archived)된 저장소라 대상 프로젝트로 추가하지 않습니다.`;
+      return `${loc.path}는 보관(archived)된 저장소라 대상 프로젝트로 추가하지 않습니다.`;
     }
     const ref = `${loc.path}#${number}`;
     let is: Issue;
@@ -221,15 +221,15 @@ export class AgentIntake {
   /** ③의 이슈 단위 검사: 닫힘·신뢰 작성자·진행 중 세션. 통과하면 null. */
   #rejectionReason(path: string, ref: string, is: Issue): string | null {
     if (isClosed(is)) {
-      return `${ref} 는 닫힌 이슈입니다.`;
+      return `${ref}는 닫힌 이슈입니다.`;
     }
     const untrusted = this.#c.untrustedReason(is);
     if (untrusted !== null) {
-      return `${ref} 는 처리하지 않습니다: ${untrusted}`;
+      return `${ref}는 처리하지 않습니다: ${untrusted}`;
     }
     const existing = this.#c.d.sessions.findByIssue(path, is.iid);
     if (existing !== null && isActive(existing)) {
-      return `${sessionRef(existing)} 는 이미 진행 중입니다 (상태 ${existing.state}).`;
+      return `${sessionRef(existing)}는 이미 진행 중입니다 (상태 ${existing.state}).`;
     }
     return null;
   }
@@ -238,20 +238,20 @@ export class AgentIntake {
   async #startAfterAdd(path: string, is: Issue, ref: string, added: boolean, out: Writable<StartIssueResult>): Promise<string> {
     out.added = added;
     out.ref = ref;
-    const addedNote = added ? `${path} 를 대상 프로젝트에 추가했습니다. ` : '';
+    const addedNote = added ? `${path}를 대상 프로젝트에 추가했습니다. ` : '';
     try {
       const queued = this.#c.d.sessions.findByIssue(path, is.iid);
       if (queued !== null && queued.state === NEW) {
         // ④~⑤ 사이에 주기 스캔이 같은 이슈를 먼저 큐에 넣었다 — 뜻한 결과이므로 성공으로 알린다
         out.ok = true;
-        return `${addedNote}${ref} 는 이미 큐에 있습니다.`;
+        return `${addedNote}${ref}는 이미 큐에 있습니다.`;
       }
       const r = this.#enqueueManual(await this.#c.d.projects.project(path), is, ref);
       out.ok = r.ok;
       return addedNote + r.message;
     } catch (e) {
       log.warn(`이슈 시작 실패 ref=${ref}: ${errorText(e)}`);
-      return `${added ? `${path} 는 대상 프로젝트에 추가했지만 ` : ''}시작하지 못했습니다: ${messageOf(e)}`;
+      return `${added ? `${path}는 대상 프로젝트에 추가했지만 ` : ''}시작하지 못했습니다: ${messageOf(e)}`;
     } finally {
       if (added) {
         this.#c.queue.submit(() => this.scan().then(() => {}));
@@ -274,7 +274,7 @@ export class AgentIntake {
     const { projects, github } = this.#c.d;
     const resolved = projects.resolveProject((project ?? '').trim());
     if (resolved === null) {
-      return { ok: false, result: `대상 프로젝트에서 '${project}' 를 찾지 못했습니다: [${projects.projects().join(', ')}]` };
+      return { ok: false, result: `대상 프로젝트에서 '${project}'를 찾지 못했습니다: [${projects.projects().join(', ')}]` };
     }
     try {
       const p = await projects.project(resolved);
@@ -299,7 +299,7 @@ export class AgentIntake {
     const resolved = projects.resolveProject(parsed.path);
     if (resolved === null) {
       return (
-        `대상 프로젝트에서 '${parsed.path}' 를 찾지 못했습니다: [${projects.projects().join(', ')}]` +
+        `대상 프로젝트에서 '${parsed.path}'를 찾지 못했습니다: [${projects.projects().join(', ')}]` +
         '\n추가: 이슈 프로젝트 추가 owner/repo (또는 관리 페이지)'
       );
     }
@@ -308,7 +308,7 @@ export class AgentIntake {
       const is = await github.issue(p.path, parsed.number);
       const why = this.#c.untrustedReason(is);
       if (why !== null) {
-        return `${p.path}#${parsed.number} 는 처리하지 않습니다: ${why}`;
+        return `${p.path}#${parsed.number}는 처리하지 않습니다: ${why}`;
       }
       return this.#enqueueManual(p, is, spec.trim()).message;
     } catch (e) {
@@ -325,12 +325,12 @@ export class AgentIntake {
     const existing = sessions.findByIssue(p.path, is.iid);
     if (existing !== null) {
       if (isActive(existing)) {
-        return { ok: false, message: `${sessionRef(existing)} 는 이미 진행 중입니다 (상태 ${existing.state}).` };
+        return { ok: false, message: `${sessionRef(existing)}는 이미 진행 중입니다 (상태 ${existing.state}).` };
       }
       // 끝난 세션을 다시 시작: 끝난 상태일 때만 바꾸는 조건부 쓰기(겹친 요청·그 사이 시작된 세션을 덮어쓰지 않는다)
       const from = existing.state;
       if (!sessions.restartIfFinished(existing.id, is.title)) {
-        return { ok: false, message: `${sessionRef(existing)} 는 이미 진행 중입니다 (다른 요청이 먼저 시작했습니다).` };
+        return { ok: false, message: `${sessionRef(existing)}는 이미 진행 중입니다 (다른 요청이 먼저 시작했습니다).` };
       }
       events.clear(existing.id);
       events.emit(existing.id, INFO, `수동 재시작 (이슈 ${spec})`);
@@ -346,7 +346,7 @@ export class AgentIntake {
     return {
       ok: true,
       message:
-        `${p.path}#${is.iid} (${is.title}) 를 큐에 넣었습니다.` +
+        `${p.path}#${is.iid} (${is.title})를 큐에 넣었습니다.` +
         (active >= this.#c.concurrency
           ? ` 현재 ${active}건 진행 중(동시 ${this.#c.concurrency}건)이라 자리가 나면 시작합니다.`
           : ' 곧 분석을 시작합니다.'),

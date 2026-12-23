@@ -104,13 +104,13 @@ export function parseBundle(raw: string): { readonly ok: true; readonly json: Js
   try {
     json = JSON.parse(raw);
   } catch {
-    return { ok: false, reason: 'JSON 파일을 읽지 못했습니다' };
+    return { ok: false, reason: 'JSON 파일을 불러오지 못했습니다' };
   }
   if (json === null || typeof json !== 'object' || Array.isArray(json)) {
     return { ok: false, reason: '구성 묶음 파일이 아닙니다' };
   }
   if ((json as Json).format !== BUNDLE_FORMAT) {
-    return { ok: false, reason: `구성 묶음 파일이 아닙니다 (format 이 ${BUNDLE_FORMAT} 여야 합니다)` };
+    return { ok: false, reason: `구성 묶음 파일이 아닙니다 (format이 ${BUNDLE_FORMAT} 여야 합니다)` };
   }
   return { ok: true, json: json as Json };
 }

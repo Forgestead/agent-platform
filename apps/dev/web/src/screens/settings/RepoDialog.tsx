@@ -206,8 +206,8 @@ export function RepoDialog({ open, onClose }: { readonly open: boolean; readonly
   return (
     <dialog className="bundle-confirm repo-pick" id="repoDlg" aria-labelledby="rpTitle" ref={dlg} onClose={cancel}>
       <div className="bc-head">
-        <h3 id="rpTitle">GitHub에서 대상 프로젝트 고르기</h3>
-        <div className="hint">토큰의 Repository access가 &apos;All repositories&apos;가 아니면 고른 저장소만 보입니다.</div>
+        <h3 id="rpTitle">GitHub에서 대상 프로젝트 선택</h3>
+        <div className="hint">토큰의 Repository access가 &apos;All repositories&apos;가 아니면 선택한 저장소만 보입니다.</div>
         <div className="rp-tools">
           <input
             className="in"
@@ -248,7 +248,7 @@ export function RepoDialog({ open, onClose }: { readonly open: boolean; readonly
         </div>
         <div id="rpExtraBox" hidden={loaded === null || loaded.extra.length === 0}>
           <div className="rp-sub">
-            목록에 없는 대상 <small>체크를 풀어야 대상에서 빠집니다</small>
+            목록에 없는 대상 <small>체크를 해제해야 대상에서 빠집니다</small>
           </div>
           <div id="rpExtra" className="rp-list">
             {(loaded?.extra ?? []).map((p) => row(p, null))}

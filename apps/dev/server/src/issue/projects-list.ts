@@ -68,11 +68,11 @@ export class ProjectsList {
       try {
         gp = await this.#c.github.project(p);
       } catch (e) {
-        return { added: false, present: false, message: `GitHub 에서 '${p}' 를 찾지 못했습니다: ${messageOf(e)}` };
+        return { added: false, present: false, message: `GitHub에서 '${p}'를 찾지 못했습니다: ${messageOf(e)}` };
       }
       const cur = this.#c.projects();
       if (cur.some((c) => same(c, gp.path))) {
-        return { added: false, present: true, message: `${gp.path} 는 이미 대상 프로젝트입니다.` };
+        return { added: false, present: true, message: `${gp.path}는 이미 대상 프로젝트입니다.` };
       }
       if (!isUserOwned(gp)) {
         return { added: false, present: false, message: `${gp.path}: ${ORG_REJECTED}` };
@@ -93,7 +93,7 @@ export class ProjectsList {
       return {
         added: true,
         present: true,
-        message: `${gp.path} 를 대상 프로젝트에 추가했습니다.${devNote} 라벨 '${this.#c.config.label}' 이슈를 바로 스캔합니다. (현재 ${cur.length}개)`,
+        message: `${gp.path}를 대상 프로젝트에 추가했습니다.${devNote} 라벨 '${this.#c.config.label}' 이슈를 바로 스캔합니다. (현재 ${cur.length}개)`,
       };
     });
   }
@@ -108,7 +108,7 @@ export class ProjectsList {
       const cur = this.#c.projects();
       const hit = cur.find((c) => same(c, p));
       if (hit === undefined) {
-        return `'${p}' 는 대상 프로젝트가 아닙니다: [${cur.join(', ')}]`;
+        return `'${p}'는 대상 프로젝트가 아닙니다: [${cur.join(', ')}]`;
       }
       const rest = cur.filter((c) => c !== hit);
       writeIssueProjects(this.#c.settings, rest);
@@ -118,8 +118,8 @@ export class ProjectsList {
         .findActiveAll()
         .filter((a) => same(hit, a.projectPath))
         .map(sessionRef);
-      const note = refs.length === 0 ? '' : ` 진행 중인 ${refs.join(', ')} 는 끝까지 진행됩니다(필요하면 중단).`;
-      return `${hit} 를 대상 프로젝트에서 뺐습니다. (현재 ${rest.length}개)${note}`;
+      const note = refs.length === 0 ? '' : ` 진행 중인 ${refs.join(', ')}는 끝까지 진행됩니다(필요하면 중단).`;
+      return `${hit}를 대상 프로젝트에서 뺐습니다. (현재 ${rest.length}개)${note}`;
     });
   }
 
@@ -245,7 +245,7 @@ export class ProjectsList {
       }
     } catch (e) {
       // GitHub 가 준 실패만 문구를 싣는다(그 글에는 토큰이 없다). 그 밖의 오류는 종류를 알 수 없어 고정 문구
-      rejected.push({ path: p, reason: e instanceof GitHubError ? e.message : 'GitHub 에서 찾지 못했습니다.' });
+      rejected.push({ path: p, reason: e instanceof GitHubError ? e.message : 'GitHub에서 찾지 못했습니다.' });
     }
   }
 }

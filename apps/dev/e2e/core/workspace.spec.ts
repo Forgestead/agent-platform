@@ -75,7 +75,7 @@ function collectErrors(page: Page): string[] {
   return errors;
 }
 
-test('TC-044 작업 공간: 트리·문서 미리보기(스크립트 끼워 넣기 차단)·원문 전환·파일 찾기·목록 접기', { tag: ['@core'] }, async ({ page }, testInfo) => {
+test('TC-044 작업 공간: 트리·문서 미리보기(스크립트 끼워 넣기 차단)·원문 전환·파일 검색·목록 접기', { tag: ['@core'] }, async ({ page }, testInfo) => {
   const errors = collectErrors(page);
   const ui = await openScreen(page, `/workspace#w=${wsId}`);
   const root = ui.locator('.scr-workspace');
@@ -320,16 +320,16 @@ test('TC-044 작업 공간: 다른 화면이 넘겨준 글(ws.draft)을 같은 �
     page.evaluate(([t, f]) => localStorage.setItem('ws.draft', JSON.stringify({ text: t, from: f, at: Date.now() })), [text, from] as const);
   // Research (same document) writes the draft, then the workspace tab is opened for the first time
   await openScreen(page, '/research');
-  await draft('앞 글\n\n(여기에 할 일을 적으세요)\n\n---\n뒤 글', '리서치 #7');
+  await draft('앞 글\n\n(여기에 할 일을 입력하세요)\n\n---\n뒤 글', '리서치 #7');
   await page.keyboard.press('Alt+4');
   const input = page.locator('.scr-workspace #wsIn');
-  await expect(input).toHaveValue(/\(여기에 할 일을 적으세요\)/);
-  expect(await input.evaluate((el: HTMLTextAreaElement) => el.value.slice(el.selectionStart, el.selectionEnd))).toBe('(여기에 할 일을 적으세요)');
+  await expect(input).toHaveValue(/\(여기에 할 일을 입력하세요\)/);
+  expect(await input.evaluate((el: HTMLTextAreaElement) => el.value.slice(el.selectionStart, el.selectionEnd))).toBe('(여기에 할 일을 입력하세요)');
   await expect(page.locator('.toast', { hasText: '리서치 #7' })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('ws.draft'))).toBeNull();
   // Second time: the workspace screen is already drawn (hidden) — no storage event in the same document, it reads on show
   await page.keyboard.press('Alt+2');
-  await draft('에이전트 기록\n\n(여기에 할 일을 적으세요)', '이슈 qa#1');
+  await draft('에이전트 기록\n\n(여기에 할 일을 입력하세요)', '이슈 qa#1');
   await page.keyboard.press('Alt+4');
   await expect(input).toHaveValue(/^에이전트 기록/);
   // A stale draft (over 10 minutes) is ignored; the user still sends, nothing was posted
@@ -380,7 +380,7 @@ test('TC-044 작업 공간: 파일 보기를 별도 창으로 떼고 창 사이�
     await pop.locator('.selask').click();
   };
   await quoteFromPop();
-  await expect(root.locator('#wsIn')).toHaveValue('`src/app.ts` 2–3줄 의 이 부분:\n> line2\n> line3\n\n');
+  await expect(root.locator('#wsIn')).toHaveValue('`src/app.ts` 2–3줄의 이 부분:\n> line2\n> line3\n\n');
   // The chat window in "files only" (Alt+Shift+P): a quote from the pop-out brings the chat back so the input shows
   await page.bringToFront();
   await page.keyboard.press('Alt+Shift+P');
@@ -389,7 +389,7 @@ test('TC-044 작업 공간: 파일 보기를 별도 창으로 떼고 창 사이�
   await quoteFromPop();
   await expect(root.locator('.wmain')).not.toHaveClass(/fmax/);
   await expect(root.locator('#wsIn')).toBeVisible();
-  await expect(root.locator('#wsIn')).toHaveValue(/line3\n\n`src\/app\.ts` 2–3줄 의 이 부분:\n> line2\n> line3\n\n$/);
+  await expect(root.locator('#wsIn')).toHaveValue(/line3\n\n`src\/app\.ts` 2–3줄의 이 부분:\n> line2\n> line3\n\n$/);
   await shot(pop, testInfo, 'pop-out');
   await pop.close();
   expect(popErrors).toEqual([]);
@@ -454,7 +454,7 @@ test('TC-044 작업 공간: 처음 읽는 동안 바뀐 주소(알림 링크)는
   }
 });
 
-test('TC-044 작업 공간: 고른 작업 공간을 다른 창에서 해제하면 다른 것으로 옮기고 오류를 띄우지 않는다', { tag: ['@core'] }, async ({ page, request }) => {
+test('TC-044 작업 공간: 선택한 작업 공간을 다른 창에서 해제하면 다른 것으로 옮기고 오류를 띄우지 않는다', { tag: ['@core'] }, async ({ page, request }) => {
   const errors = collectErrors(page);
   const dirX = mkdtempSync(join(tmpdir(), 'qa-ws-x-'));
   const r = await request.post('/api/workspaces', { form: { path: dirX, name: 'qa-gone', mode: 'ask' } });

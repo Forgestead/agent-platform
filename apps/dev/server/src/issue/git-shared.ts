@@ -17,7 +17,7 @@ export function requireNoDotSegments(value: string | null | undefined, what: str
 /** 전체 SHA(40자, sha256 저장소면 64자)만 받는다 — 옵션·범위 표기로 읽히지 않게. */
 export function requireSha(value: string): void {
   if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(value)) {
-    throw new Error(`전체 SHA 가 아닙니다: ${value.slice(0, 80)}`);
+    throw new Error(`전체 SHA가 아닙니다: ${value.slice(0, 80)}`);
   }
 }
 

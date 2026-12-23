@@ -32,7 +32,7 @@ export function locateRepo(
     const dir = resolve(config.repoDir);
     return isSourceRepo(dir)
       ? { repo: dir, reason: null }
-      : { repo: null, reason: `MAINTAIN_REPO_DIR(${dir}) 가 플랫폼 소스 저장소가 아닙니다(.git · server/src/main.ts 필요).` };
+      : { repo: null, reason: `MAINTAIN_REPO_DIR(${dir})가 플랫폼 소스 저장소가 아닙니다(.git · server/src/main.ts 필요).` };
   }
   // `bun run dev` 는 server/ 에서 돈다 — 홈 그 자체와 그 위 폴더를 본다
   for (const dir of [resolve(home), dirname(resolve(home))]) {
@@ -42,7 +42,7 @@ export function locateRepo(
   }
   return {
     repo: null,
-    reason: '실행 위치에 플랫폼 소스 저장소가 없습니다. 소스를 받아 둔 경로를 .env 의 MAINTAIN_REPO_DIR 에 지정하면 켜집니다.',
+    reason: '실행 위치에 플랫폼 소스 저장소가 없습니다. 소스를 받아 둔 경로를 .env의 MAINTAIN_REPO_DIR에 지정하면 켜집니다.',
   };
 }
 

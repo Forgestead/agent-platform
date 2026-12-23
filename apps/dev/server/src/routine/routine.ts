@@ -133,7 +133,7 @@ export function normalize(input: RoutineInput): RoutineValues {
   }
   const projects = projectList(input.projects);
   if (projects.length === 0) {
-    throw new InputError('대상 프로젝트를 하나 이상 고르세요.');
+    throw new InputError('대상 프로젝트를 하나 이상 선택하세요.');
   }
   const runAt = (input.runAt ?? '').trim();
   if (!TIME.test(runAt)) {

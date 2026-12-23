@@ -91,12 +91,12 @@ async function fakeAgent(page: Page, state: string): Promise<string[]> {
   await page.route(new RegExp(`/api/agent/sessions/${ID}/chat(\\?|$)`), (route) =>
     json(route, {
       items: [
-        { id: 1, from: 'user', text: '왜 OrderList 를 고치나요?', at: NOW, status: 'delivered' },
+        { id: 1, from: 'user', text: '왜 OrderList를 고치나요?', at: NOW, status: 'delivered' },
         { id: 2, from: 'agent', text: '빈 목록 확인이 **거기에만** 없어서입니다. <img src=x onerror=alert(1)>', at: NOW, status: null },
         ...sent.map((text, i) => ({ id: 10 + i, from: 'user', text, at: NOW, status: 'waiting' })),
       ],
       delivery: active ? 'live' : null,
-      hint: active ? '작업 중인 Claude 에게 바로 전합니다. 하던 일의 다음 틈에 읽고 답합니다.' : '끝난 작업이라 말을 받지 않습니다.',
+      hint: active ? '작업 중인 Claude에게 바로 전합니다. 하던 일의 다음 틈에 읽고 답합니다.' : '끝난 작업이라 말을 받지 않습니다.',
     }),
   );
   await page.route(new RegExp(`/api/agent/sessions/${ID}/message(\\?|$)`), (route) => {
@@ -105,12 +105,12 @@ async function fakeAgent(page: Page, state: string): Promise<string[]> {
       return json(route, { ok: false, result: '승인은 화면의 버튼을 써 주세요.', delivery: null });
     }
     sent.push(text);
-    return json(route, { ok: true, result: `${PROJECT}#21: 작업 중인 Claude 에게 바로 전합니다.`, delivery: 'live' });
+    return json(route, { ok: true, result: `${PROJECT}#21: 작업 중인 Claude에게 바로 전합니다.`, delivery: 'live' });
   });
   return sent;
 }
 
-test('TC-056 작업 중 대화: 도는 중에 「말 걸기」로 묻고, 전달 상태와 답을 본다', { tag: ['@core'] }, async ({ page }, testInfo) => {
+test('TC-056 작업 중 대화: 실행 중에 「말 걸기」로 묻고, 전달 상태와 답을 본다', { tag: ['@core'] }, async ({ page }, testInfo) => {
   const errors = collectConsoleErrors(page);
   const sent = await fakeAgent(page, 'FIXING');
   await openScreen(page, `/agent#s=${ID}`);

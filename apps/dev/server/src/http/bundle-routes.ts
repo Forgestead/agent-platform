@@ -19,7 +19,7 @@ export function bundleRoutes(deps: BundleDeps): (app: Hono) => void {
         body = await c.req.json();
       } catch {
         return c.json(
-          { ok: false, result: '요청 본문을 읽지 못했습니다(JSON 이어야 합니다).', errors: [] } satisfies BundleImportResult,
+          { ok: false, result: '요청 본문을 불러오지 못했습니다(JSON 이어야 합니다).', errors: [] } satisfies BundleImportResult,
           400,
         );
       }

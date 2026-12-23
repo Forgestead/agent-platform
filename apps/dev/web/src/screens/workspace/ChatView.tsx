@@ -9,7 +9,7 @@ import type { WorkspaceLayout } from './use-layout.ts';
 import { isLiveTurn, MODE_KO } from './view.ts';
 import type { DialogOpen } from './WorkspaceDialog.tsx';
 
-const HINTS = ['이 폴더가 어떤 구조인지 훑어보고 요약해 줘', '최근에 바뀐 내용을 정리해 줘', 'README 를 읽고 실행 방법을 알려 줘'];
+const HINTS = ['이 폴더가 어떤 구조인지 살펴보고 요약해 줘', '최근에 바뀐 내용을 정리해 줘', 'README를 읽고 실행 방법을 알려 줘'];
 
 /** 대화 영역: 차례들, 또는 비었을 때의 안내. */
 export function ChatView({

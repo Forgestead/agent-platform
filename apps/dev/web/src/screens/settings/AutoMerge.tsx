@@ -199,7 +199,7 @@ export function AutoMergeSection({
         </div>
       ) : null}
       <div className="hint">
-        CI·리뷰를 통과한 PR 을 병합 관문(대상 · 같은 변경 · CI · 리뷰 · 위험 규칙 · 병합 가능 상태 · 브레이크)에 비춰 봅니다. 기본은 관찰 —
+        CI·리뷰를 통과한 PR을 병합 관문(대상 · 같은 변경 · CI · 리뷰 · 위험 규칙 · 병합 가능 상태 · 브레이크)에 비춰 봅니다. 기본은 관찰 —
         병합하지 않고 「자동이었다면」만 남깁니다. 이 설정은 화면에서만 바꾸고 구성 묶음에 싣지 않습니다.
       </div>
       <div className="autoNums">
@@ -211,7 +211,7 @@ export function AutoMergeSection({
             </option>
           ))}
         </select>
-        <span className="hint">고르면 바로 저장 · 켬은 확인을 거칩니다</span>
+        <span className="hint">선택하면 바로 저장 · 켬은 확인을 거칩니다</span>
         <label htmlFor="amDailyCap">하루 자동 병합 상한</label>
         <input
           id="amDailyCap"
@@ -223,7 +223,7 @@ export function AutoMergeSection({
           onChange={(e) => set('mergeDailyCap', e.target.value)}
           onKeyDown={onNumKey}
         />
-        <span className="hint">건(0~100) · 이 PC 시간대의 자정부터 · 0 이면 자동 병합하지 않음</span>
+        <span className="hint">건(0~100) · 이 PC 시간대의 자정부터 · 0이면 자동 병합하지 않음</span>
         <label htmlFor="amMaxLines">변경 줄 수 상한</label>
         <input
           id="amMaxLines"
@@ -235,7 +235,7 @@ export function AutoMergeSection({
           onChange={(e) => set('maxDiffLines', e.target.value)}
           onKeyDown={onNumKey}
         />
-        <span className="hint">줄(1~20000) · 더한 줄 + 지운 줄 · 넘으면 사람에게</span>
+        <span className="hint">줄(1~20000) · 추가한 줄 + 삭제한 줄 · 넘으면 사람에게</span>
         <label htmlFor="amMaxFiles">변경 파일 수 상한</label>
         <input
           id="amMaxFiles"
@@ -263,10 +263,10 @@ export function AutoMergeSection({
           위험 경로
         </label>
         <div className="hint">
-          이 경로를 바꾼 PR 은 자동 병합하지 않고 사람에게 넘깁니다. 아래 고정 목록에 더할 줄을 적으세요 — {RISK_GUIDE}
+          이 경로를 바꾼 PR은 자동 병합하지 않고 사람에게 넘깁니다. 아래 고정 목록에 추가할 줄을 입력하세요 — {RISK_GUIDE}
         </div>
         <details className="amBuiltin" id="amRiskBuiltin">
-          <summary>고정 목록 {builtin.length}줄 — 지울 수 없음</summary>
+          <summary>고정 목록 {builtin.length}줄 — 삭제할 수 없음</summary>
           <pre>{builtin.join('\n')}</pre>
         </details>
         <textarea
@@ -296,7 +296,7 @@ export function AutoMergeSection({
         <div className="amLbl">자동 병합을 멈춘 저장소</div>
         {paused.length === 0 ? (
           <div className="hint" id="amPausedNone">
-            없음 — 봇이 부르지 않았는데 PR 이 병합되면(예상하지 못한 병합) 그 저장소의 자동 병합을 멈추고 여기에 보입니다.
+            없음 — 봇이 부르지 않았는데 PR이 병합되면(예상하지 못한 병합) 그 저장소의 자동 병합을 멈추고 여기에 보입니다.
           </div>
         ) : (
           paused.map((p) => {
@@ -328,10 +328,10 @@ export function AutoMergeSection({
         }}
       >
         <summary>통계(최근 {STATS_DAYS}일) — 펼치면 읽습니다</summary>
-        {statsState === 'loading' && stats === null ? <div className="hint">읽는 중…</div> : null}
+        {statsState === 'loading' && stats === null ? <div className="hint">불러오는 중…</div> : null}
         {statsState === 'error' ? (
           <div className="amErr" id="amStatsErr">
-            통계를 읽지 못했습니다 — 접었다 다시 펼쳐 보세요.
+            통계를 불러오지 못했습니다 — 접었다 다시 펼쳐 보세요.
           </div>
         ) : null}
         {stats !== null ? <Stats v={stats} /> : null}
@@ -356,7 +356,7 @@ function Stats({ v }: { readonly v: StatsView }) {
             </tr>
           ))}
           <tr data-key="waiting">
-            <th>병합 대기 까닭</th>
+            <th>병합 대기 이유</th>
             <td>
               {v.waiting.length === 0 ? (
                 '지금 병합 대기 없음'
@@ -364,7 +364,7 @@ function Stats({ v }: { readonly v: StatsView }) {
                 <ul className="amWaiting">
                   {v.waiting.map((w, i) => (
                     <li key={`${i}:${w.reason}`}>
-                      <span className="amWhy">{w.reason || '(까닭 없음)'}</span> <b>{w.count}</b>
+                      <span className="amWhy">{w.reason || '(이유 없음)'}</span> <b>{w.count}</b>
                     </li>
                   ))}
                 </ul>

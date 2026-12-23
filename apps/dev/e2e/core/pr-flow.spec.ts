@@ -124,11 +124,11 @@ const REVIEWS = [
     why: null,
     verdict: 'fail',
     findings: [
-      { source: 'rules', file: 'docs/guide.md', line: null, severity: 'pre_existing', summary: '규칙 3: 공개 API 를 바꾸면 문서도', scenario: null, inRange: true, disposition: null },
+      { source: 'rules', file: 'docs/guide.md', line: null, severity: 'pre_existing', summary: '규칙 3: 공개 API를 바꾸면 문서도', scenario: null, inRange: true, disposition: null },
       { source: 'code-review', file: LONG_PATH, line: 128, severity: 'important', summary: `합계가 음수가 된다 ${XSS}`, scenario: `쿠폰이 금액보다 크면 ${XSS} ${'x'.repeat(90)}`, inRange: true, disposition: 'fix' },
-      { source: 'code-review', file: '"><svg onload="window.__pwned=1">.java', line: 7, severity: 'important', summary: 'null 을 확인하지 않는다', scenario: '주문이 비면 NPE', inRange: true, disposition: 'rebutted' },
+      { source: 'code-review', file: '"><svg onload="window.__pwned=1">.java', line: 7, severity: 'important', summary: 'null을 확인하지 않는다', scenario: '주문이 비면 NPE', inRange: true, disposition: 'rebutted' },
     ],
-    rebuttal: `## 반박\n- null 은 호출하는 쪽이 거른다 ${XSS}`,
+    rebuttal: `## 반박\n- null은 호출하는 쪽이 거른다 ${XSS}`,
     raw: `\`\`\`json\n[{"file":"A.java","summary":"${XSS.replaceAll('"', '\\"')}"}]\n\`\`\``,
     denials: 0,
     createdAt: new Date(STARTED + 1068 * 60_000).toISOString(),
@@ -140,7 +140,7 @@ const REVIEWS = [
     engine: 'builtin',
     level: 'low',
     ranOk: false,
-    why: `리뷰가 이 PR 범위의 diff 를 읽지 않았습니다 ${XSS}`,
+    why: `리뷰가 이 PR 범위의 diff를 읽지 않았습니다 ${XSS}`,
     verdict: 'none',
     findings: [],
     rebuttal: null,
@@ -175,7 +175,7 @@ function session(state: FakeState): Record<string, unknown> {
     claudeSessionId: 's-901',
     branchName: 'fix/12',
     designText: '## 수정 설계\n1. 고친다',
-    changeSummary: '## 변경 요약\n- A.java: 고침',
+    changeSummary: '## 변경 요약\n- A.java: 수정됨',
     commitSha: SHA,
     prUrl: PR_URL,
     lastError: null,
@@ -213,7 +213,7 @@ function session(state: FakeState): Record<string, unknown> {
   };
 }
 
-const MERGE_WAIT_GUIDE = '병합 대기에서는 「병합」 버튼 또는 피드백만 받습니다 — 고치게 하려면 내용을 적어 주세요.';
+const MERGE_WAIT_GUIDE = '병합 대기에서는 「병합」 버튼 또는 피드백만 받습니다 — 수정하게 하려면 내용을 입력해 주세요.';
 
 const json = (route: Route, body: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
 
@@ -270,12 +270,12 @@ async function fakeAgent(page: Page, state: FakeState) {
     const form = Object.fromEntries(new URLSearchParams(route.request().postData() ?? ''));
     replies.push(form);
     // Like the server: 「진행」 in merge wait is not applied — guidance without 「전달했습니다」.
-    return json(route, { result: form.text === '진행' ? MERGE_WAIT_GUIDE : `${PROJECT}#12 에 답변을 전달했습니다: ${form.text}` });
+    return json(route, { result: form.text === '진행' ? MERGE_WAIT_GUIDE : `${PROJECT}#12에 답변을 전달했습니다: ${form.text}` });
   });
   return { merges, replies };
 }
 
-test('TC-047 병합 대기: 긴 스테퍼·PR 탭(CI·리뷰 기록), 「병합」은 보여 준 head SHA 를 보낸다', { tag: ['@core'] }, async ({ page }, testInfo) => {
+test('TC-047 병합 대기: 긴 스테퍼·PR 탭(CI·리뷰 기록), 「병합」은 보여 준 head SHA를 보낸다', { tag: ['@core'] }, async ({ page }, testInfo) => {
   const errors = collectConsoleErrors(page);
   const { merges } = await fakeAgent(page, { mergeState: 'UNSTABLE', head: SHA, mergeReply: { ok: true, result: `${PROJECT}#12 병합을 시작합니다(abc1234 → develop).` } });
   const ui = await openScreen(page, `/agent#s=${ID}`);
@@ -346,7 +346,7 @@ test('TC-047 병합 대기: 긴 스테퍼·PR 탭(CI·리뷰 기록), 「병합�
   await expect(rows2).toHaveCount(3);
   await expect(rows2.nth(0).locator('.badge').first()).toHaveText('중요');
   await expect(rows2.nth(0).locator('.rvwhere')).toHaveText(`${LONG_PATH}:128`);
-  await expect(rows2.nth(0).locator('td').last()).toHaveText('고침');
+  await expect(rows2.nth(0).locator('td').last()).toHaveText('수정됨');
   await expect(rows2.nth(1).locator('td').last()).toHaveText('반박');
   await expect(rows2.nth(2).locator('.badge').first()).toHaveText('기존 버그');
   await expect(rows2.nth(2).locator('.rvwhere')).toHaveText('docs/guide.md'); // no line
@@ -355,7 +355,7 @@ test('TC-047 병합 대기: 긴 스테퍼·PR 탭(CI·리뷰 기록), 「병합�
   await expect(rows2.nth(0).locator('.rvsum')).toHaveText(`합계가 음수가 된다 ${XSS}`);
   await expect(rows2.nth(0).locator('.rvscn')).toContainText('<script>window.__pwned=1</script>');
   await expect(rows2.nth(1).locator('.rvwhere')).toHaveText('"><svg onload="window.__pwned=1">.java:7');
-  await expect(r2.locator('.rvrebut pre')).toContainText(`null 은 호출하는 쪽이 거른다 ${XSS}`);
+  await expect(r2.locator('.rvrebut pre')).toContainText(`null은 호출하는 쪽이 거른다 ${XSS}`);
   await r2.locator('.rvraw summary').click();
   await expect(r2.locator('.rvraw pre')).toContainText('<img src=x onerror=');
   await shot(page, testInfo, 'review-findings');
@@ -365,7 +365,7 @@ test('TC-047 병합 대기: 긴 스테퍼·PR 탭(CI·리뷰 기록), 「병합�
   await expect(r1.locator('summary .badge')).toHaveText('판정 없음');
   await expect(r1.locator('summary').first()).toContainText('내장 리뷰어 · low');
   await expect(r1.locator('.rvwhy')).toHaveClass(/callout warn/);
-  await expect(r1.locator('.rvwhy')).toContainText('온전히 돌지 못함 — 리뷰가 이 PR 범위의 diff 를 읽지 않았습니다');
+  await expect(r1.locator('.rvwhy')).toContainText('온전히 돌지 못함 — 리뷰가 이 PR 범위의 diff를 읽지 않았습니다');
   await expect(r1.locator('.rvfindings')).toHaveCount(0);
   await expect(ui.locator('#prReviews').locator('img, script, svg, a, iframe')).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as { __pwned?: unknown }).__pwned)).toBeUndefined();
@@ -397,18 +397,18 @@ test('TC-047 병합 대기: 긴 스테퍼·PR 탭(CI·리뷰 기록), 「병합�
   await ui.locator('#btnMerge').click();
   await expect.poll(() => merges.length).toBe(1);
   expect(merges[0]).toEqual({ sessionId: String(ID), sha: SHA });
-  expect(asked).toContain('develop 에 병합할까요?');
+  expect(asked).toContain('develop에 병합할까요?');
   expect(asked).toContain('head abc1234');
   await expect(page.locator('.toast', { hasText: '병합을 시작합니다' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test('TC-048 병합 대기: 보호 규칙에 막히면 GitHub 링크, head 가 바뀌었으면 거부 안내·앞 커밋의 CI 는 숨김, 피드백은 답변으로', { tag: ['@core'] }, async ({ page }, testInfo) => {
+test('TC-048 병합 대기: 보호 규칙에 막히면 GitHub 링크, head가 바뀌었으면 거부 안내·앞 커밋의 CI는 숨김, 피드백은 답변으로', { tag: ['@core'] }, async ({ page }, testInfo) => {
   const errors = collectConsoleErrors(page);
   const state: FakeState = {
     mergeState: 'BLOCKED',
     head: SHA,
-    mergeReply: { ok: false, result: 'PR head 가 바뀌었습니다(보신 것 abc1234 → 지금 ddddddd). 화면을 새로고침해 바뀐 내용을 확인해 주세요.' },
+    mergeReply: { ok: false, result: 'PR head가 바뀌었습니다(보신 것 abc1234 → 지금 ddddddd). 화면을 새로고침해 바뀐 내용을 확인해 주세요.' },
   };
   const { merges, replies } = await fakeAgent(page, state);
   let ui = await openScreen(page, `/agent#s=${ID}`);
@@ -422,7 +422,7 @@ test('TC-048 병합 대기: 보호 규칙에 막히면 GitHub 링크, head 가 �
   page.once('dialog', (d) => void d.accept());
   await ui.locator('#btnMerge').click();
   await expect.poll(() => merges.length).toBe(1);
-  await expect(page.locator('.toast.err', { hasText: 'PR head 가 바뀌었습니다' })).toBeVisible();
+  await expect(page.locator('.toast.err', { hasText: 'PR head가 바뀌었습니다' })).toBeVisible();
 
   // After the reload the session shows the new head; the stored checks belong to the previous commit and are not shown.
   state.head = NEXT_SHA;
@@ -442,7 +442,7 @@ test('TC-048 병합 대기: 보호 규칙에 막히면 GitHub 링크, head 가 �
 
   // This PC does not have the new head's changes: no other commit's diff in its place, a notice with the PR link instead.
   await ui.locator('.tab[data-p="diff"]').click();
-  await expect(ui.locator('#diffMissing')).toContainText('head ddddddd 의 변경이 없어');
+  await expect(ui.locator('#diffMissing')).toContainText('head ddddddd의 변경이 없어');
   await expect(ui.locator('#diffMissing a')).toHaveAttribute('href', PR_URL);
   await expect(ui.locator('#diff details.df')).toHaveCount(0);
   await expect(ui.locator('#diff .md-empty')).toHaveCount(0);
@@ -471,7 +471,7 @@ test('TC-048 병합 대기: 보호 규칙에 막히면 GitHub 링크, head 가 �
   expect(errors).toEqual([]);
 });
 
-test('TC-051 PR 리뷰 중: 리뷰 칸이 지금 칸(도는 회차·아바타), 「PR」 탭은 앞 회차 기록과 도는 중 안내', { tag: ['@core'] }, async ({ page }, testInfo) => {
+test('TC-051 PR 리뷰 중: 리뷰 칸이 지금 칸(도는 회차·아바타), 「PR」 탭은 앞 회차 기록과 실행 중 안내', { tag: ['@core'] }, async ({ page }, testInfo) => {
   const errors = collectConsoleErrors(page);
   await fakeAgent(page, { mergeState: 'UNSTABLE', head: SHA, mergeReply: { ok: false, result: '' }, reviewing: true });
   const ui = await openScreen(page, `/agent#s=${ID}`);
@@ -515,7 +515,7 @@ test('TC-051 PR 리뷰 중: 리뷰 칸이 지금 칸(도는 회차·아바타), 
     void d.dismiss();
   });
   await ui.locator('#btnAbort').click();
-  await expect.poll(() => asked).toContain('PR 과 브랜치는 그대로 남고');
+  await expect.poll(() => asked).toContain('PR과 브랜치는 그대로 남고');
   expect(errors).toEqual([]);
 });
 
@@ -696,7 +696,7 @@ test('TC-049 이슈 자동화: PR 뒤 자동화·숫자 칸(범위 밖은 거부
   expect(errors).toEqual([]);
 });
 
-test('TC-050 설정: 에이전트의 「리뷰」 모델 줄, 스킬의 「PR 리뷰 규칙」 단계는 고른 스킬만', { tag: ['@core'] }, async ({ page }, testInfo) => {
+test('TC-050 설정: 에이전트의 「리뷰」 모델 줄, 스킬의 「PR 리뷰 규칙」 단계는 선택한 스킬만', { tag: ['@core'] }, async ({ page }, testInfo) => {
   const errors = collectConsoleErrors(page);
   // Page-level fake APIs: what the screen shows and sends (the app's settings and skills never change).
   const models = { designModel: 'opus', designEffort: 'high', devModel: 'sonnet', devEffort: 'high', verifyModel: 'sonnet', verifyEffort: 'medium', reviewModel: 'sonnet', reviewEffort: 'medium' };
@@ -796,7 +796,7 @@ const gate = (over: Record<string, unknown> = {}) =>
     wouldMerge: false,
     at: new Date(STARTED + 1076 * 60_000).toISOString(),
     items: [
-      { key: 'target', name: '자동 병합 대상', ok: true, detail: 'develop 으로 올린 PR · 개발 브랜치는 프로젝트 설정에 있음' },
+      { key: 'target', name: '자동 병합 대상', ok: true, detail: 'develop으로 올린 PR · 개발 브랜치는 프로젝트 설정에 있음' },
       { key: 'same', name: '같은 변경', ok: true, detail: '리뷰한 head abc1234 그대로' },
       { key: 'ci', name: 'CI 통과', ok: true, detail: '필수 체크 1/1 통과' },
       { key: 'review', name: '리뷰 통과', ok: true, detail: '3회차 통과' },
@@ -861,8 +861,8 @@ test('TC-054 병합 관문: PR 탭의 관문 표(관찰·켬·보류), 앞 커�
   await expect(g).toHaveAttribute('data-mode', 'on');
   await expect(g.locator('#prGateVerdict')).toHaveText('자동 병합 조건 통과');
   await expect(g.locator('#prGateVerdict')).toHaveClass(/ok/);
-  await expect(g.locator('.pghead')).toContainText('평가 뒤 CI 가 바뀜');
-  await expect(g.locator('#prGateNote')).toContainText('평가한 뒤 CI 가 바뀌었습니다(지금: CI 실패)');
+  await expect(g.locator('.pghead')).toContainText('평가 뒤 CI가 바뀜');
+  await expect(g.locator('#prGateNote')).toContainText('평가한 뒤 CI가 바뀌었습니다(지금: CI 실패)');
   await expect(g.locator('#prGateItems tr.held')).toHaveCount(0);
   await expect(g.locator('#prGateFirst')).toHaveCount(0); // no `first`: this evaluation is the first
   await shot(page, testInfo, 'gate-on-ci-changed');
@@ -875,8 +875,8 @@ test('TC-054 병합 관문: PR 탭의 관문 표(관찰·켬·보류), 앞 커�
   await ui.locator('.tab[data-p="pr"]').click();
   await expect(g.locator('#prGateVerdict')).toHaveText('자동 병합 보류');
   await expect(g.locator('.pghead')).toContainText('앞 커밋');
-  await expect(g.locator('.pghead')).not.toContainText('평가 뒤 CI 가 바뀜');
-  await expect(g.locator('#prGateNote')).toContainText('이 평가는 앞 커밋(abc1234)의 것입니다 — 지금 head ddddddd 는 관문을 지나지 않았습니다.');
+  await expect(g.locator('.pghead')).not.toContainText('평가 뒤 CI가 바뀜');
+  await expect(g.locator('#prGateNote')).toContainText('이 평가는 앞 커밋(abc1234)의 것입니다 — 지금 head ddddddd는 관문을 지나지 않았습니다.');
   await shot(page, testInfo, 'gate-prev-commit');
 
   // The bot asked GitHub to merge and got no answer: the session waits, the person is told to look before merging.
@@ -891,7 +891,7 @@ test('TC-054 병합 관문: PR 탭의 관문 표(관찰·켬·보류), 앞 커�
   ui = await reloadScreen(page);
   await ui.locator('.tab[data-p="pr"]').click();
   await expect(ui.locator('#prAutoAttempt')).toContainText('자동 병합을 시도했으나 결과를 확인하지 못했습니다(head abc1234');
-  await expect(ui.locator('#prAutoAttempt')).toContainText('병합하기 전에 GitHub 에서 PR 을 확인하세요');
+  await expect(ui.locator('#prAutoAttempt')).toContainText('병합하기 전에 GitHub에서 PR을 확인하세요');
 
   // Merged by the bot: the merge record says 「자동 병합」 and the gate's head line says it merged.
   state.extra = {

@@ -128,10 +128,10 @@ export class PrFix {
     // 첫 줄에 「실패」·「중단」·「한도」를 넣지 않는다 — 알림함 수준이 오류·경고로 읽힌다
     notifier.send(
       human
-        ? `${PFX}PR 피드백 반영 시작 ${sessionRef(s)} — 같은 수정 세션이 고쳐 PR 에 커밋을 더합니다.`
+        ? `${PFX}PR 피드백 반영 시작 ${sessionRef(s)} — 같은 수정 세션이 고쳐 PR에 커밋을 더합니다.`
         : reviewRow !== null
-          ? `${PFX}리뷰 지적 반영 시작 ${sessionRef(s)} (${round}/${max}회차)\n지적 ${counted}건 — 같은 수정 세션이 고쳐 PR 에 커밋을 더합니다.`
-          : `${PFX}CI 수정 시작 ${sessionRef(s)} (${round}/${max}회차)\n체크: ${failed.join(', ') || '(이름 모름)'} — 같은 수정 세션이 고쳐 PR 에 커밋을 더합니다.`,
+          ? `${PFX}리뷰 지적 반영 시작 ${sessionRef(s)} (${round}/${max}회차)\n지적 ${counted}건 — 같은 수정 세션이 고쳐 PR에 커밋을 더합니다.`
+          : `${PFX}CI 수정 시작 ${sessionRef(s)} (${round}/${max}회차)\n체크: ${failed.join(', ') || '(이름 모름)'} — 같은 수정 세션이 고쳐 PR에 커밋을 더합니다.`,
     );
     if (s.branchName === null) {
       this.toWait(id, reasonWorktree('PR 브랜치 이름이 없습니다'));
@@ -170,7 +170,7 @@ export class PrFix {
             if (cur === null) {
               return;
             }
-            events.emit(id, REMOTE, `다른 커밋이 PR 에 또 들어옴: ${shortSha(r.remote)} — 원격에 맞추지 않고 병합 대기로`);
+            events.emit(id, REMOTE, `다른 커밋이 PR에 또 들어옴: ${shortSha(r.remote)} — 원격에 맞추지 않고 병합 대기로`);
             cur.headSha = r.remote; // 푸시 목록에는 넣지 않는다 — 봇이 올린 것만 적는다
             cur.ciState = null;
             this.#c.wait.toMergeWait(cur, reasonForeign(r.remote));
@@ -179,16 +179,16 @@ export class PrFix {
           events.emit(
             id,
             GIT,
-            `원격 ${branch} 에 맞춤(${r.result})${r.local.length > 0 ? ` — 안 올린 변경을 버림: ${r.local.join(', ')}` : ''}`,
+            `원격 ${branch}에 맞춤(${r.result})${r.local.length > 0 ? ` — 안 올린 변경을 버림: ${r.local.join(', ')}` : ''}`,
           );
           if (r.local.length > 0) {
-            note = `\n\n참고: 작업트리를 원격 ${branch} 에 맞추면서 앞 회차의 안 올린 변경(${r.local.join(', ')})을 버렸습니다. 필요하면 다시 반영하세요.`;
+            note = `\n\n참고: 작업트리를 원격 ${branch}에 맞추면서 앞 회차의 안 올린 변경(${r.local.join(', ')})을 버렸습니다. 필요하면 다시 반영하세요.`;
           }
         }
       } else {
         const r = await git.syncToRemote(dir, branch, false);
         if (r.result === 'failed') {
-          events.emit(id, ERROR, `원격 ${branch} 와 맞추지 못함 — 안 올린 변경: ${r.local.join(', ')}`);
+          events.emit(id, ERROR, `원격 ${branch}와 맞추지 못함 — 안 올린 변경: ${r.local.join(', ')}`);
           this.toWait(id, reasonSyncFailed(r.local));
           return;
         }
@@ -207,7 +207,7 @@ export class PrFix {
         // 사람의 피드백 = 지금 보이는 head 를 받아들임 — 이제 봇이 아는 head 다
         s.pushedShas = JSON.stringify([...pushedOf(s), s.headSha]);
         sessions.update(s);
-        events.emit(id, INFO, `다른 커밋 ${shortSha(s.headSha)} 을(를) 받아들임(사람의 피드백)`);
+        events.emit(id, INFO, `다른 커밋 ${shortSha(s.headSha)}을(를) 받아들임(사람의 피드백)`);
       }
     } else {
       const head = await git.headSha(dir);
@@ -217,7 +217,7 @@ export class PrFix {
       }
       if (head !== '' && head !== s.headSha && !pushedOf(s).includes(head)) {
         // 확인과 수정 사이에 다른 커밋이 들어왔다 — 그 위에 덮어 올리지 않고 사람에게
-        events.emit(id, REMOTE, `다른 커밋이 PR 에 들어옴: ${shortSha(head)} — 수정하지 않고 병합 대기로`);
+        events.emit(id, REMOTE, `다른 커밋이 PR에 들어옴: ${shortSha(head)} — 수정하지 않고 병합 대기로`);
         s.headSha = head;
         s.ciState = null;
         this.#c.wait.toMergeWait(s, reasonForeign(head));
@@ -331,7 +331,7 @@ export class PrFix {
     }
     const recorded = this.stillFixing(id); // 커밋을 기다리는 사이의 중단·끝맺음 — 옛 객체로 쓰면 그 전이를 되돌린다
     if (recorded === null) {
-      events.emit(id, INFO, `커밋 ${shortSha(sha)} 은(는) 만들었지만 그 사이 중단·종료 — 올리지 않음`);
+      events.emit(id, INFO, `커밋 ${shortSha(sha)}은(는) 만들었지만 그 사이 중단·종료 — 올리지 않음`);
       return;
     }
     recorded.pushedShas = JSON.stringify([...pushedOf(recorded), sha]);
@@ -351,17 +351,17 @@ export class PrFix {
     const live = this.stillFixing(id);
     if (live === null) {
       // 푸시한 뒤 중단·GitHub 쪽 끝맺음이 들어왔다: 상태는 그쪽이 맡는다. 봇이 올린 SHA 는 푸시 전에 적어 두었다(다른 사람 커밋으로 읽지 않게)
-      events.emit(id, REMOTE, `PR 에 커밋 더함 ${shortSha(sha)} (그 사이 중단·종료 — 상태는 바꾸지 않음)`);
+      events.emit(id, REMOTE, `PR에 커밋 더함 ${shortSha(sha)} (그 사이 중단·종료 — 상태는 바꾸지 않음)`);
       return;
     }
-    events.emit(id, REMOTE, `PR 에 커밋 더함 ${shortSha(sha)} → origin/${branch}`);
+    events.emit(id, REMOTE, `PR에 커밋 더함 ${shortSha(sha)} → origin/${branch}`);
     this.#c.check.toCiWait(live, sha);
     const pushed = human
       ? `${PFX}피드백 반영 푸시 ${sessionRef(live)}`
       : reviewRow !== null
         ? `${PFX}리뷰 지적 반영 푸시 ${sessionRef(live)} (${round}회차)`
         : `${PFX}CI 수정 푸시 ${sessionRef(live)} (${round}회차)`;
-    notifier.send(`${pushed} — head ${shortSha(sha)}\nPR: ${live.prUrl ?? ''}\nCI 를 다시 지켜봅니다.`);
+    notifier.send(`${pushed} — head ${shortSha(sha)}\nPR: ${live.prUrl ?? ''}\nCI를 다시 지켜봅니다.`);
     this.#c.host.startNextIfIdle();
   }
 }

@@ -55,7 +55,7 @@ const AskCard = memo(function AskCard({
           type="button"
           className="btn sm"
           data-act="always"
-          title={`이번 요청이 끝날 때까지 ${p.tool} 은(는) 다시 묻지 않습니다`}
+          title={`이번 요청이 끝날 때까지 ${p.tool} 사용을 다시 묻지 않습니다`}
           onClick={() => onDecide(p.id, 'always', '')}
         >
           이번 요청은 {p.tool} 계속 허용

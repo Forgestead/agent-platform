@@ -144,7 +144,7 @@ export class ProjectsBranches {
       return `브랜치 이름이 올바르지 않습니다: ${name}`;
     }
     try {
-      return (await this.#c.github.branchExists(path, name)) ? null : `${path} 에 '${name}' 브랜치가 없습니다.`;
+      return (await this.#c.github.branchExists(path, name)) ? null : `${path}에 '${name}' 브랜치가 없습니다.`;
     } catch (e) {
       return `브랜치를 확인하지 못했습니다: ${e instanceof GitHubError ? e.message : '알 수 없는 오류'}`;
     }

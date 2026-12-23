@@ -190,7 +190,7 @@ function ResearchCard({ rest }: { readonly rest: Rest | null }) {
         ) : (
           <>
             {threads.length === 0 ? (
-              <div className="md-empty">아직 리서치가 없습니다. 소스를 훑어 정리해 달라는 질문을 올려 보세요.</div>
+              <div className="md-empty">아직 리서치가 없습니다. 소스를 분석해 정리해 달라는 질문을 올려 보세요.</div>
             ) : (
               threads.slice(0, 6).map((t) => (
                 <a key={t.id} className="rrow" href={appUrl(`/research#r=${t.id}`)}>
@@ -244,7 +244,7 @@ function WorkspaceCard({ rest, data }: { readonly rest: Rest | null; readonly da
       </h2>
       <div id="homeWorkspace">
         {list.length === 0 ? (
-          <div className="md-empty">아직 대화가 없습니다. 작업 공간에서 할 일을 적어 보내 보세요.</div>
+          <div className="md-empty">아직 대화가 없습니다. 작업 공간에서 할 일을 입력해 보세요.</div>
         ) : (
           list.map((t) => (
             <a key={t.id} className="rrow" href={appUrl(`/workspace#w=${t.workspaceId}&t=${t.id}`)}>
@@ -351,11 +351,13 @@ function UsageCard({ rest }: { readonly rest: Rest | null }) {
         ) : (
           <>
             {plan?.fiveHour ? (
-              <Meter label="5시간 창" pct={plan.fiveHour.percent} sub={`리셋 ${plan.fiveHour.resetsAtText ?? ''}`} />
+              <Meter label="5시간 창" pct={plan.fiveHour.percent} sub={`초기화 ${plan.fiveHour.resetsAtText ?? ''}`} />
             ) : (
               <Meter label="5시간 창(추정)" pct={us.budget.usedPct} sub="" />
             )}
-            {plan?.sevenDay ? <Meter label="7일 창" pct={plan.sevenDay.percent} sub={`리셋 ${plan.sevenDay.resetsAtText ?? ''}`} /> : null}
+            {plan?.sevenDay ? (
+              <Meter label="7일 창" pct={plan.sevenDay.percent} sub={`초기화 ${plan.sevenDay.resetsAtText ?? ''}`} />
+            ) : null}
             <div className="hours" title="최근 24시간 시간대별 토큰">
               {hourly.map((v, i) => (
                 <i

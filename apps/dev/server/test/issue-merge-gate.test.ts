@@ -26,7 +26,7 @@ function hits(line: string, paths: readonly string[]): string[] {
 }
 
 describe('위험 경로 한 줄의 정규화(9-3)', () => {
-  test('빈 줄·공백 줄·주석 줄은 받되 glob 이 없다', () => {
+  test('빈 줄·공백 줄·주석 줄은 받되 glob이 없다', () => {
     for (const line of ['', '   ', '# 주석', '  # 들여쓴 주석']) {
       expect(normalizeRiskPattern(line)).toEqual({ ok: true, glob: null });
     }
@@ -82,14 +82,14 @@ describe('견주기(riskHits)', () => {
     expect(hits('Makefile', paths)).toEqual(['Makefile', 'tools/Makefile']);
   });
 
-  test('「**/」 로 시작하는 줄도 루트의 것에 맞는다(겹쳐 붙이지 않음)', () => {
+  test('「**/」로 시작하는 줄도 루트의 것에 맞는다(겹쳐 붙이지 않음)', () => {
     expect(hits('**/migrations/**', ['migrations/1.sql', 'db/migrations/001.sql', 'src/migrate.ts'])).toEqual([
       'migrations/1.sql',
       'db/migrations/001.sql',
     ]);
   });
 
-  test('「*」 는 점으로 시작하는 이름·폴더에도 맞는다(Bun.Glob 실측 — 따로 옵션을 주지 않는다)', () => {
+  test('「*」는 점으로 시작하는 이름·폴더에도 맞는다(Bun.Glob 실측 — 따로 옵션을 주지 않는다)', () => {
     expect(hits('k8s/', ['k8s/.secret.yaml', 'deploy/k8s/a/.b/c.yaml', 'k8s.md'])).toEqual(['k8s/.secret.yaml', 'deploy/k8s/a/.b/c.yaml']);
     expect(hits('*.pem', ['.ssh/key.pem', 'key.pem', 'pem.txt'])).toEqual(['.ssh/key.pem', 'key.pem']);
     expect(hits('.env*', ['.env', 'a/b/.env.local', 'env.ts'])).toEqual(['.env', 'a/b/.env.local']);
@@ -118,7 +118,7 @@ describe('견주기(riskHits)', () => {
 });
 
 describe('여러 줄(parseRiskLines)', () => {
-  test('줄마다 정규화하고 빈 줄·주석은 뺀다(\\r\\n 도)', () => {
+  test('줄마다 정규화하고 빈 줄·주석은 뺀다(\\r\\n도)', () => {
     expect(parseRiskLines('# 배포\r\ndeploy/\n\n  /Makefile  \n')).toEqual({ ok: true, patterns: ['**/deploy/**', 'makefile'] });
     expect(parseRiskLines('')).toEqual({ ok: true, patterns: [] });
   });
@@ -227,7 +227,7 @@ describe('고정 목록(RISK_PATHS_BUILTIN)', () => {
 
 describe('범위 모양(parseRangeShape)', () => {
   const Z = '\0';
-  test('모드로 종류·모드 변경을, numstat 으로 줄 수·이진을 읽는다', () => {
+  test('모드로 종류·모드 변경을, numstat으로 줄 수·이진을 읽는다', () => {
     const raw = [
       ':100644 100644 aaa bbb M',
       'src/a.ts',
@@ -364,7 +364,7 @@ function held(o: Partial<GateFacts>): Record<string, string | null> {
 }
 
 describe('관문 판정(judgeGate)', () => {
-  test('모두 지나면 wouldMerge — 일곱 항목이 순서대로, 통과 근거를 detail 에', () => {
+  test('모두 지나면 wouldMerge — 일곱 항목이 순서대로, 통과 근거를 detail에', () => {
     const view = judgeGate(facts());
     expect(view).toEqual({
       headSha: HEAD,
@@ -396,9 +396,9 @@ describe('관문 판정(judgeGate)', () => {
     expect(held({ mergeTried: true })).toEqual({ target: '병합을 시도한 커밋' });
     expect(held({ issue: { open: false } })).toEqual({ target: '이슈가 닫힘' });
     expect(held({ issue: { error: 'GitHubError' } })).toEqual({ target: '이슈를 읽지 못함(GitHubError)' });
-    expect(held({ prOpenedAt: null })).toEqual({ target: 'PR 을 올린 시각 기록이 없음' });
+    expect(held({ prOpenedAt: null })).toEqual({ target: 'PR을 올린 시각 기록이 없음' });
     expect(held({ policyAt: Infinity })).toEqual({ target: '자동 병합 정책 시각을 읽지 못함' });
-    expect(held({ policyAt: AT - 60_000 })).toEqual({ target: 'PR 을 올린 뒤 자동 병합 설정이 바뀜' });
+    expect(held({ policyAt: AT - 60_000 })).toEqual({ target: 'PR을 올린 뒤 자동 병합 설정이 바뀜' });
     expect(held({ policyAt: AT - 60_001 })).toEqual({});
     // 여러 까닭이면 모두
     expect(held({ workType: 'hotfix', mergeManual: true })).toEqual({ target: 'hotfix 작업 · 병합 대기를 거친 세션' });
@@ -406,7 +406,7 @@ describe('관문 판정(judgeGate)', () => {
     expect(held({ targetProject: false })).toEqual({ target: '대상 프로젝트에서 빠진 저장소' });
   });
 
-  test('target: 개발 브랜치를 저장하지 않았거나 배포 브랜치와 같으면 걸림 — autoMergeDeploy 면 지난다(추측한 배포 브랜치는 detail 에)', () => {
+  test('target: 개발 브랜치를 저장하지 않았거나 배포 브랜치와 같으면 걸림 — autoMergeDeploy면 지난다(추측한 배포 브랜치는 detail에)', () => {
     const unsaved = { dev: 'main', devSaved: false, deploy: 'main', deployGuessed: true };
     expect(held({ baseBranch: 'main', status: status({ baseRef: 'main' }), basis: unsaved })).toEqual({
       target: '개발 브랜치를 프로젝트 설정에 정하세요',
@@ -435,9 +435,9 @@ describe('관문 판정(judgeGate)', () => {
     });
     expect(held({ ciState: 'pending' })).toEqual({ same: 'CI 상태 pending' });
     expect(held({ review: null })).toEqual({ same: '이 커밋의 리뷰 통과 기록 없음', review: '이 커밋의 리뷰 기록 없음' });
-    expect(held({ status: status({ state: 'CLOSED' }) })).toEqual({ same: 'PR 이 열려 있지 않음(CLOSED)' });
-    expect(held({ status: status({ merged: true, state: 'MERGED' }) })).toEqual({ same: 'PR 이 열려 있지 않음(MERGED)' });
-    expect(held({ status: status({ headRefOid: OTHER }) })).toEqual({ same: 'PR head 가 바뀜(bbbbbbb)' });
+    expect(held({ status: status({ state: 'CLOSED' }) })).toEqual({ same: 'PR이 열려 있지 않음(CLOSED)' });
+    expect(held({ status: status({ merged: true, state: 'MERGED' }) })).toEqual({ same: 'PR이 열려 있지 않음(MERGED)' });
+    expect(held({ status: status({ headRefOid: OTHER }) })).toEqual({ same: 'PR head가 바뀜(bbbbbbb)' });
   });
 
   test('ci: 마지막 응답의 rollup — 필수 체크는 이 커밋의 CI 기록에서, 체크가 없을 때만 검사 명령 통과를 인정', () => {
@@ -471,7 +471,7 @@ describe('관문 판정(judgeGate)', () => {
     expect(held({ ...local, status: status({ checks: [], truncated: true }) })).toEqual({ ci: '체크를 다 읽지 못함' });
   });
 
-  test('review: code-review 의 통과·거부 0·low 면 범위에 시험 파일이 없을 때만', () => {
+  test('review: code-review의 통과·거부 0·low면 범위에 시험 파일이 없을 때만', () => {
     expect(held({ review: { verdict: 'pass', engine: 'builtin', level: 'medium', denials: 0 } })).toEqual({ review: '내장 리뷰어의 통과' });
     expect(held({ review: { verdict: 'pass', engine: 'code-review', level: 'medium', denials: 2 } })).toEqual({
       review: '거부 2건이 있는 통과',
@@ -510,7 +510,7 @@ describe('관문 판정(judgeGate)', () => {
     // 한 줄짜리 큰 파일: 줄 수는 적어도 바이트가 상한(줄 상한 × 200)을 넘는다
     expect(held({ shape: shape({ bytes: 100_001 }) })).toEqual({ risk: 'diff 100001바이트(상한 100000바이트)' });
     expect(held({ shape: shape({ bytes: 100_000 }) })).toEqual({});
-    expect(held({ shape: shape({ bytes: null }) })).toEqual({ risk: `diff 가 ${RANGE_BYTES_MAX / 1024 / 1024}MB 를 넘음` });
+    expect(held({ shape: shape({ bytes: null }) })).toEqual({ risk: `diff가 ${RANGE_BYTES_MAX / 1024 / 1024}MB를 넘음` });
     expect(held({ rangeFiles: ['src/app.ts', 'db/migrations/001.sql', 'Makefile'] })).toEqual({
       risk: '위험 경로: db/migrations/001.sql, Makefile',
     });
@@ -522,7 +522,7 @@ describe('관문 판정(judgeGate)', () => {
     });
   });
 
-  test('state: CLEAN·HAS_HOOKS 만 — UNKNOWN 을 다시 읽었으면 읽은 횟수를 적는다', () => {
+  test('state: CLEAN·HAS_HOOKS만 — UNKNOWN을 다시 읽었으면 읽은 횟수를 적는다', () => {
     expect(judgeGate(facts({ status: status({ mergeStateStatus: 'HAS_HOOKS' }) })).wouldMerge).toBe(true);
     for (const s of ['BEHIND', 'BLOCKED', 'DIRTY', 'UNSTABLE', 'DRAFT', 'UNKNOWN', 'SOMETHING']) {
       expect(held({ status: status({ mergeStateStatus: s }) })).toEqual({ state: s });
@@ -606,7 +606,7 @@ describe('관문 결과의 글', () => {
     }
   });
 
-  test('평가 결과(MergeGateView)는 JSON 으로 오가도 같다(화면·통계가 읽는 꼴)', () => {
+  test('평가 결과(MergeGateView)는 JSON으로 오가도 같다(화면·통계가 읽는 꼴)', () => {
     const v: MergeGateView = JSON.parse(JSON.stringify(onHeld));
     expect(v).toEqual(onHeld);
   });

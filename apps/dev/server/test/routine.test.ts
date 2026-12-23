@@ -39,7 +39,7 @@ function routine(days: string, runAt: string, overrides: Partial<Routine> = {}):
 
 /** Java `RoutineServiceTest` 를 옮긴 것(시각은 Asia/Seoul 고정 대신 이 PC 의 시간대). */
 describe('실행할 때', () => {
-  test('고른 요일의 예약 시각이 지난 뒤에만', () => {
+  test('선택한 요일의 예약 시각이 지난 뒤에만', () => {
     expect(dayKey(at(16, 12, 0))).toBe('MON');
     const r = routine('MON,WED', '09:00');
     expect(isDue(r, at(16, 8, 59))).toBe(false); // 예약 시각 전
@@ -49,7 +49,7 @@ describe('실행할 때', () => {
     expect(isDue(r, at(18, 9, 1))).toBe(true);
   });
 
-  test('하루에 두 번 돌지 않고, 고친 직후에도 돌지 않는다', () => {
+  test('하루에 두 번 돌지 않고, 수정한 직후에도 돌지 않는다', () => {
     const r = routine('', '09:00', { lastRunAt: at(16, 9, 0, 20) });
     expect(isDue(r, at(16, 9, 5))).toBe(false); // 오늘 이미 실행
     expect(isDue(r, at(17, 9, 0))).toBe(true); // 다음 날은 다시
@@ -106,7 +106,7 @@ describe('입력 정리', () => {
 
   test('받을 수 없는 값', () => {
     expect(() => normalize({ ...base, runAt: '25:00' })).toThrow('실행 시각은 HH:mm 형식(예: 09:00)으로 입력하세요.');
-    expect(() => normalize({ ...base, projects: ' ' })).toThrow('대상 프로젝트를 하나 이상 고르세요.');
+    expect(() => normalize({ ...base, projects: ' ' })).toThrow('대상 프로젝트를 하나 이상 선택하세요.');
     expect(() => normalize({ ...base, model: 'gpt' })).toThrow('모델은 [fable, opus, sonnet, haiku] 중 하나여야 합니다.');
     expect(() => normalize({ ...base, effort: 'max' })).toThrow('노력은 [low, medium, high] 중 하나여야 합니다.');
     expect(() => normalize({ ...base, name: ' ' })).toThrow('이름을 1~80자로 입력하세요.');
@@ -239,7 +239,7 @@ describe('루틴 실행기', () => {
     list = (await call('GET', '/api/routines')).body;
     expect(list.routines[0]).toMatchObject({ enabled: false, verify: true, nextRunAt: null });
 
-    expect((await call('POST', '/api/routines', { ...form, id: '9' })).body).toEqual({ ok: false, result: '루틴 #9 이 없습니다.' });
+    expect((await call('POST', '/api/routines', { ...form, id: '9' })).body).toEqual({ ok: false, result: '루틴 #9이 없습니다.' });
     expect((await call('POST', '/api/routines', { ...form, runAt: '9시' })).body).toEqual({
       ok: false,
       result: '실행 시각은 HH:mm 형식(예: 09:00)으로 입력하세요.',
@@ -247,7 +247,7 @@ describe('루틴 실행기', () => {
     expect((await call('POST', '/api/routines', { name: '이름만' })).status).toBe(400);
 
     expect((await call('POST', '/api/routines/delete', { id: '1' })).body).toEqual({ ok: true, result: '루틴을 삭제했습니다' });
-    expect((await call('POST', '/api/routines/delete', { id: '1' })).body).toEqual({ ok: false, result: '루틴 #1 이 없습니다' });
+    expect((await call('POST', '/api/routines/delete', { id: '1' })).body).toEqual({ ok: false, result: '루틴 #1이 없습니다' });
     expect((await call('GET', '/api/routines')).body.routines).toEqual([]);
   });
 
@@ -262,13 +262,13 @@ describe('루틴 실행기', () => {
     });
   });
 
-  test('지금 실행: 접수한 질의 id 를 돌려준다', async () => {
+  test('지금 실행: 접수한 질의 id를 돌려준다', async () => {
     setup();
     await call('POST', '/api/routines', { ...form, projects: 'batch' });
     h.agent.script.push(result(DOC));
-    expect((await call('POST', '/api/routines/run', { id: '1' })).body).toEqual({ ok: true, result: '질의 #1 로 접수했습니다', jobId: 1 });
+    expect((await call('POST', '/api/routines/run', { id: '1' })).body).toEqual({ ok: true, result: '질의 #1로 요청했습니다', jobId: 1 });
     expect(store.find(1)!.lastJobId).toBe(1);
-    expect((await call('POST', '/api/routines/run', { id: '7' })).body).toEqual({ ok: false, result: '루틴 #7 이 없습니다.' });
+    expect((await call('POST', '/api/routines/run', { id: '7' })).body).toEqual({ ok: false, result: '루틴 #7이 없습니다.' });
     await h.settle();
 
     // 대상 프로젝트에서 빠진 루틴은 이유를 알린다

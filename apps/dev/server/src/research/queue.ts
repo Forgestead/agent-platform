@@ -110,7 +110,7 @@ export class ResearchQueue {
       const effort = this.normalizeEffort(input.effort);
       const ps = await this.#c.view.normalizeProjects(input.projects ?? [], true);
       if (ps.length === 0) {
-        throw new InputError('대상 프로젝트를 하나 이상 고르세요.');
+        throw new InputError('대상 프로젝트를 하나 이상 선택하세요.');
       }
       // 브랜치를 확인하는 동안(`await`) 첨부 파일이 없어졌을 수 있다 → 넣기 직전에 다시 본다
       attachments.check(images);
@@ -171,7 +171,7 @@ export class ResearchQueue {
 
   /** 대기열을 본다. 이미 도는 중이면 그 실행이 끝난 뒤 이어서 본다. */
   kick(): void {
-    this.#c.pump = this.#c.pump.then(() => this.#drain()).catch((e: unknown) => log.error(`질의 실행 줄 오류: ${String(e)}`));
+    this.#c.pump = this.#c.pump.then(() => this.#drain()).catch((e: unknown) => log.error(`질의 실행 큐 오류: ${String(e)}`));
   }
 
   /** 주기 작업: 한도로 기다리는 대기열을 다시 본다(풀리면 자동으로 시작). */
@@ -191,7 +191,7 @@ export class ResearchQueue {
       if (usage.isLimited()) {
         if (!this.#c.limitLogged) {
           this.#c.limitLogged = true;
-          events.emit(eventId(next.id), INFO, `Claude 사용량 한도 — 리셋(${usage.limitUntilText()}) 뒤 자동 시작`);
+          events.emit(eventId(next.id), INFO, `Claude 사용량 한도 — 초기화(${usage.limitUntilText()}) 뒤 자동 시작`);
         }
         return;
       }
@@ -220,16 +220,16 @@ export class ResearchQueue {
       return `질의를 찾을 수 없습니다: #${id}`;
     }
     if (!isActive(j)) {
-      return `#${id} 는 이미 종료된 질의입니다 (${j.state}).`;
+      return `#${id}는 이미 종료된 질의입니다 (${j.state}).`;
     }
     if (j.state === NEW && this.#c.runningId !== id) {
       this.#c.finish(j, ABORTED, null, '사용자 중단(대기열)');
-      return `#${id} 중단 요청을 접수했습니다.`;
+      return `#${id} 중단을 요청했습니다.`;
     }
     if (this.#c.runningId !== id) {
       // RUNNING 인데 이 프로세스가 돌리고 있지 않다(기동 정리 전에 남은 것): 기다릴 실행이 없으니 바로 닫는다
       this.#c.finish(j, ABORTED, null, '사용자 중단');
-      return `#${id} 중단 요청을 접수했습니다.`;
+      return `#${id} 중단을 요청했습니다.`;
     }
     this.#c.abortRequested.add(id);
     let killed = j.claudeSessionId !== null && agent.kill(j.claudeSessionId);
@@ -240,6 +240,6 @@ export class ResearchQueue {
     if (killed) {
       events.emit(eventId(id), INFO, '중단 요청 — 실행 중인 Claude 프로세스 종료');
     }
-    return `#${id} 중단 요청을 접수했습니다.${killed ? ' (실행 중이던 질의를 종료합니다)' : ''}`;
+    return `#${id} 중단을 요청했습니다.${killed ? ' (실행 중이던 질의를 종료합니다)' : ''}`;
   }
 }

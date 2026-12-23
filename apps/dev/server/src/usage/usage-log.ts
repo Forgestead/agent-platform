@@ -94,7 +94,7 @@ export class UsageLog implements UsageSink {
     const at = until !== null && until.getTime() > now ? until : new Date(now + UNKNOWN_RESET_MS);
     const state = { until: at, hitAt: new Date(now), text };
     this.#limit = state;
-    log.warn(`Claude 사용량 한도에 걸렸습니다. ${at.toISOString()} 까지 새 실행을 미룹니다.`);
+    log.warn(`Claude 사용량 한도에 걸렸습니다. ${at.toISOString()}까지 새 실행을 미룹니다.`);
     for (const listener of this.#limitListeners) {
       try {
         listener(state);
