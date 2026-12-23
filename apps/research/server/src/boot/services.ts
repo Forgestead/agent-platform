@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 
+import type { PlanUsage } from '@forgestead/agent-core/api/usage.ts';
 import { type RunClaude, runClaude } from '@forgestead/agent-core/claude/runner.ts';
 import { log } from '@forgestead/agent-core/log.ts';
 import { MaintainService } from '@forgestead/agent-core/maintain/service.ts';
@@ -45,6 +46,8 @@ export interface Services extends ToolServices {
   start(): void;
   /** 도는 작업을 중단하고 기다린다(줄 선 작업은 다음 기동에 돈다). */
   stop(): Promise<void>;
+  /** 마지막에 알던 Claude 구독 사용률. 모르면 null. */
+  readonly plan: () => PlanUsage | null;
 }
 
 /** 조립할 때 밖에서 넘기는 것(모두 시험이 바꾼다). */
@@ -66,6 +69,8 @@ export interface ServicesOptions {
   readonly ciTimeoutMs?: number;
   /** 지금 도는 프로그램(「재시작 적용」 판정). `main.ts` 가 가장 먼저 잡아 넘긴다. */
   readonly program?: RunningProgram;
+  /** Claude 구독 사용률(기다리지 않는다). 없으면 모르는 것으로 본다. `main.ts` 가 core `knownPlan` 을 넘긴다. */
+  readonly plan?: () => PlanUsage | null;
 }
 
 /** 조립 한 곳: 서비스를 만들고 서로 잇는다. `config.port` 는 실제로 연 포트여야 한다. */
@@ -154,6 +159,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
   const services = { ...tools, config, recordEvents, jobs, harness, harnessStore, runs, maintain, program };
   return {
     ...services,
+    plan: options.plan ?? (() => null),
     busy: () => (queue.status().running === null ? 0 : 1) + runs.activeCount + (maintain.busy() ? 1 : 0),
     start() {
       services.maintain.start();

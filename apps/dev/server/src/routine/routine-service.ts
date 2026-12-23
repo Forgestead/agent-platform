@@ -44,7 +44,7 @@ export class RoutineService {
     }
     const saved = this.#store.update(id, values);
     if (saved === null) {
-      throw new InputError(`루틴 #${id} 이 없습니다.`);
+      throw new InputError(`루틴 #${id}이 없습니다.`);
     }
     return saved;
   }
@@ -57,7 +57,7 @@ export class RoutineService {
   async runNow(id: number): Promise<ResearchJob> {
     const r = this.#store.find(id);
     if (r === null) {
-      throw new InputError(`루틴 #${id} 이 없습니다.`);
+      throw new InputError(`루틴 #${id}이 없습니다.`);
     }
     return this.#submit(r);
   }

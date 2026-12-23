@@ -16,7 +16,7 @@ export function harnessRoutes(app: Hono, s: Services): void {
   const pid = (raw: string | undefined) => pathId(raw);
   const inProject = <T extends { projectId: number }>(projectId: number, row: T, what: string): T => {
     if (row.projectId !== projectId) {
-      throw new InputError(`이 프로젝트의 ${what} 이 아닙니다.`);
+      throw new InputError(`이 프로젝트의 ${what}이 아닙니다.`);
     }
     return row;
   };
@@ -101,7 +101,7 @@ export function harnessRoutes(app: Hono, s: Services): void {
   app.get('/api/projects/:id/harness/text', (c) => {
     const path = c.req.query('path');
     if (path === undefined || path === '') {
-      throw new InputError('path 를 주세요.');
+      throw new InputError('path를 주세요.');
     }
     return c.json(h.file(pid(c.req.param('id')), path));
   });

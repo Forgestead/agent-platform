@@ -72,13 +72,13 @@ export function riskyFolderReason(path: string, options: RiskyOptions = { home: 
   const home = norm(options.home);
 
   if (p.parse(target).root === target) {
-    return `파일 시스템 맨 위(${path})는 등록하지 않습니다. 연구 폴더 하나를 고르세요.`;
+    return `파일 시스템 맨 위(${path})는 등록하지 않습니다. 연구 폴더 하나를 선택하세요.`;
   }
   if (target === home) {
-    return `홈 폴더 전체(${path})는 등록하지 않습니다. 실험이 홈 전체에 쓸 수 있게 되기 때문입니다. 그 아래 연구 폴더를 고르세요.`;
+    return `홈 폴더 전체(${path})는 등록하지 않습니다. 실험이 홈 전체에 쓸 수 있게 되기 때문입니다. 그 아래 연구 폴더를 선택하세요.`;
   }
   if (inside(target, home)) {
-    return `홈 폴더를 품은 폴더(${path})는 등록하지 않습니다. 홈 아래 연구 폴더를 고르세요.`;
+    return `홈 폴더를 품은 폴더(${path})는 등록하지 않습니다. 홈 아래 연구 폴더를 선택하세요.`;
   }
   // 내 홈 아래는 홈의 설정 폴더만 본다: 홈이 시스템 폴더 자리(Linux root 의 `/root`)에 있어도 그 아래 연구 폴더는 된다.
   // 홈이 파일 시스템 맨 위(`/`, `C:\`)면 모든 경로가 「홈 아래」라 이 지름길을 쓰지 않는다
@@ -102,7 +102,7 @@ export function riskyFolderReason(path: string, options: RiskyOptions = { home: 
     return `시스템 폴더(${path})는 등록하지 않습니다.`;
   }
   if (!options.windows && POSIX_SHARED.map(norm).includes(target)) {
-    return `여러 프로그램이 함께 쓰는 폴더(${path})는 통째로 등록하지 않습니다. 그 아래 연구 폴더를 고르세요.`;
+    return `여러 프로그램이 함께 쓰는 폴더(${path})는 통째로 등록하지 않습니다. 그 아래 연구 폴더를 선택하세요.`;
   }
   return null;
 }

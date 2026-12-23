@@ -35,10 +35,10 @@ const MAX_TEXT = 8000;
 const MAX_ITEMS = 200;
 
 const HOW_TO_ANSWER =
-  "질문이면 '## 답변' 으로 시작하는 짧은 글로 답하고, 지시면 '## 답변' 에 어떻게 반영할지 한두 문장으로 알린 뒤 반영하세요. " +
+  "질문이면 '## 답변'으로 시작하는 짧은 글로 답하고, 지시면 '## 답변'에 어떻게 반영할지 한두 문장으로 알린 뒤 반영하세요. " +
   '지금 단계의 제한(코드 수정 여부, git 금지 등)은 그대로 지키세요.';
 
-const CONTROL_WORD = '승인·병합·중단·상태·diff 는 여기로 받지 않습니다. 화면의 버튼을 써 주세요(보신 결과에만 적용되게 하려는 것입니다).';
+const CONTROL_WORD = '승인·병합·중단·상태·diff는 여기로 받지 않습니다. 화면의 버튼을 써 주세요(보신 결과에만 적용되게 하려는 것입니다).';
 
 export interface SessionChatDeps {
   readonly enabled: boolean;
@@ -152,7 +152,7 @@ export class SessionChat {
 
   #hint(s: IssueSession, delivery: MessageDelivery): string {
     if (delivery === 'live') {
-      return '작업 중인 Claude 에게 바로 전합니다. 하던 일의 다음 틈에 읽고 답합니다.';
+      return '작업 중인 Claude에게 바로 전합니다. 하던 일의 다음 틈에 읽고 답합니다.';
     }
     if (delivery === 'feedback') {
       return '피드백으로 바로 전합니다. 반영한 새 결과로 다시 확인을 받습니다.';
@@ -171,7 +171,7 @@ export class SessionChat {
       case PR_REVIEWING:
         return 'CI 확인과 리뷰를 하는 중입니다. 끝나면 전하고, 그 전에는 자동으로 병합하지 않습니다.';
       default:
-        return 'Claude 가 다음 일을 시작할 때 전합니다.';
+        return 'Claude가 다음 일을 시작할 때 전합니다.';
     }
   }
 

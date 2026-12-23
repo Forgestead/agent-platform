@@ -15,8 +15,8 @@ import { drafts, feedbackDrafts, useDrafts, useFeedbackDraft } from './review-co
 export const STATUS_VIEW: Readonly<Record<OutputStatus, { readonly cls: string; readonly label: string }>> = {
   DRAFT: { cls: 'wait', label: '검토 대기' },
   APPROVED: { cls: 'ok', label: '승인됨' },
-  SUPERSEDED: { cls: 'gray', label: '지난 판' },
-  STALE: { cls: 'err', label: '낡음(앞 단계 바뀜)' },
+  SUPERSEDED: { cls: 'gray', label: '이전 버전' },
+  STALE: { cls: 'err', label: '업데이트 필요(이전 단계 바뀜)' },
 };
 
 const NEXT_SCREEN: Readonly<Record<StageName, ProjectScreen | null>> = { PLAN: 'script', SCRIPT: 'scenes', SCENES: 'finish' };
@@ -43,7 +43,7 @@ export function ReviewBar(props: { readonly view: StageView; readonly version: V
   const compare = useCompareMode();
   /** 사람이 피드백 칸을 접거나 편 것(null 이면 아직 손대지 않음: 초안이 있을 때만 편다). */
   const [opened, setOpened] = useState<boolean | null>(null);
-  const label = `${STAGE_LABELS[stage]} ${version.version}판`;
+  const label = `${STAGE_LABELS[stage]} v${version.version}`;
   const st = STATUS_VIEW[version.status];
   const d = version.diff;
   const canCompare = d.fromVersion !== null && d.changed + d.removed > 0;
@@ -76,7 +76,7 @@ export function ReviewBar(props: { readonly view: StageView; readonly version: V
       drafts.clear(version.id);
       feedbackDrafts.set(version.id, '');
       setOpened(null);
-      toast(`피드백을 보냈습니다. ${STAGE_LABELS[stage]} 새 판을 만드는 중입니다.`, 'ok');
+      toast(`피드백을 보냈습니다. ${STAGE_LABELS[stage]} 새 버전을 만드는 중입니다.`, 'ok');
     } catch (e) {
       toastError(e);
     } finally {
@@ -98,27 +98,27 @@ export function ReviewBar(props: { readonly view: StageView; readonly version: V
           className="in"
           value={version.id}
           onChange={(e) => props.onSelect(Number(e.target.value))}
-          aria-label={`${STAGE_LABELS[stage]} 판 고르기`}
+          aria-label={`${STAGE_LABELS[stage]} 버전 선택`}
         >
           {view.versions.map((v) => (
             <option key={v.id} value={v.id}>
-              {v.version}판 · {STATUS_VIEW[v.status].label}
-              {v.jobId === null ? ' · 직접 고침' : ''}
+              v{v.version} · {STATUS_VIEW[v.status].label}
+              {v.jobId === null ? ' · 직접 수정함' : ''}
             </option>
           ))}
         </select>
         <span className={`badge ${st.cls}`}>{st.label}</span>
         {version.jobId === null && (
-          <span className="badge gray" title="사람이 화면에서 직접 고친 판입니다(Claude 가 만들지 않았습니다)">
-            직접 고침
+          <span className="badge gray" title="사람이 화면에서 직접 수정한 버전입니다(Claude가 만들지 않았습니다)">
+            직접 수정함
           </span>
         )}
         <span className="diffs">
           {d.fromVersion === null ? (
-            <span className="badge gray">첫 판</span>
+            <span className="badge gray">첫 버전</span>
           ) : (
             <>
-              <span className="badge gray">{d.fromVersion}판 대비</span>
+              <span className="badge gray">v{d.fromVersion} 대비</span>
               <span className={`badge ${d.added > 0 ? 'ok' : 'gray'}`}>새로 {d.added}</span>
               <span className={`badge ${d.changed > 0 ? 'info' : 'gray'}`}>바뀜 {d.changed}</span>
               <span className={`badge ${d.removed > 0 ? 'err' : 'gray'}`}>빠짐 {d.removed}</span>
@@ -133,11 +133,11 @@ export function ReviewBar(props: { readonly view: StageView; readonly version: V
             aria-pressed={compare}
             title={
               compare
-                ? '바뀐 칸의 앞 판 값을 숨깁니다'
-                : `바뀐 항목마다 ${d.fromVersion}판 값과 이 판 값을 나란히 보입니다(빠진 항목은 맨 아래)`
+                ? '바뀐 칸의 이전 버전 값을 숨깁니다'
+                : `바뀐 항목마다 v${d.fromVersion}의 값과 이 버전의 값을 나란히 보여 줍니다(빠진 항목은 맨 아래)`
             }
           >
-            앞 판 나란히
+            이전 버전과 비교
           </button>
         )}
         <span className="hint">{ago(version.createdAt)}</span>
@@ -149,7 +149,7 @@ export function ReviewBar(props: { readonly view: StageView; readonly version: V
             onClick={() => setOpened(!fbOpen)}
             aria-expanded={fbOpen}
             aria-controls={fbId}
-            title={fbOpen ? '피드백 칸을 접습니다(쓴 글은 남습니다)' : `${label}에 피드백을 써서 새 판을 만듭니다`}
+            title={fbOpen ? '피드백 칸을 접습니다(입력한 내용은 유지됩니다)' : `${label}에 피드백을 써서 새 버전을 만듭니다`}
           >
             {fbOpen ? '피드백 접기' : hasDraft ? `피드백 쓰기 (${draftCount})` : '피드백 쓰기'}
           </button>
@@ -169,17 +169,17 @@ export function ReviewBar(props: { readonly view: StageView; readonly version: V
       {removed.length > 0 && <div className="why">빠진 항목: {removed.join(', ')}</div>}
       {!isCurrent && (
         <div className="why">
-          지난 판을 보고 있습니다. 승인과 피드백은 현재 판에서 합니다.{' '}
+          이전 버전을 보고 있습니다. 승인과 피드백은 현재 버전에서 합니다.{' '}
           {view.currentId !== null && (
             <button className="link-btn" onClick={() => props.onSelect(view.currentId!)}>
-              현재 판으로
+              현재 버전으로
             </button>
           )}
         </div>
       )}
       {version.feedback !== null && (
         <div className="oldfb">
-          이 판에 남긴 피드백{version.feedback.text !== '' ? `: ${version.feedback.text}` : ''}
+          이 버전에 남긴 피드백{version.feedback.text !== '' ? `: ${version.feedback.text}` : ''}
           {version.feedback.comments.length > 0 && ` (항목 코멘트 ${version.feedback.comments.length}개)`}
         </div>
       )}
@@ -205,7 +205,7 @@ export function ReviewBar(props: { readonly view: StageView; readonly version: V
               className="btn"
               onClick={send}
               disabled={busy || empty}
-              title={empty ? '피드백 글이나 항목 코멘트를 남기세요' : '피드백으로 새 판을 만듭니다'}
+              title={empty ? '피드백이나 항목 코멘트를 남기세요' : '피드백으로 새 버전을 만듭니다'}
             >
               피드백 보내기
             </button>

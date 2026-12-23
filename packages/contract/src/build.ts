@@ -4,7 +4,7 @@
  */
 import { CONTRACT_VERSION } from './manifest.ts';
 import { ASK_MAX, LIST_MAX, MESSAGE_MAX, PLACE_MAX, TITLE_MAX } from './parse.ts';
-import { type Job, type Notice, NOTICE_MAX, type Status, type Turn } from './status.ts';
+import { type Job, type Notice, NOTICE_MAX, type Status, type Turn, type Usage, type UsageWindow } from './status.ts';
 
 /** 줄바꿈과 겹친 공백을 한 칸으로 줄이고 `max` 자에서 자른다. 빈 글이면 `empty`. */
 export function clip(text: string, max: number, empty = '(제목 없음)'): string {
@@ -31,4 +31,18 @@ export function buildStatus(input: Omit<Status, 'contract'>): Status {
     notices: notices.sort((a, b) => byAt(b, a)).slice(0, NOTICE_MAX),
     ...(usage === undefined ? {} : { usage }),
   };
+}
+
+interface PlanWindow {
+  readonly percent: number;
+  readonly resetsAt: string | null;
+}
+
+/** 구독 사용률(core `api/usage.ts` 의 `PlanUsage`)을 약속의 모양으로. */
+export function usageOf(p: { readonly fetchedAt: string; readonly fiveHour: PlanWindow; readonly sevenDay: PlanWindow | null }): Usage {
+  const window = (id: UsageWindow['id'], w: PlanWindow): UsageWindow => {
+    const reset = Date.parse(w.resetsAt ?? '');
+    return { id, percent: Math.min(100, Math.max(0, w.percent)), resetsAt: Number.isNaN(reset) ? null : new Date(reset).toISOString() };
+  };
+  return { at: p.fetchedAt, windows: [window('5h', p.fiveHour), ...(p.sevenDay === null ? [] : [window('7d', p.sevenDay)])] };
 }

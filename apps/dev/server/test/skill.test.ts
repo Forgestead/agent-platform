@@ -74,7 +74,7 @@ describe('스킬', () => {
     const fix = svc.promptNote('fix');
     expect(fix).toContain('### 스킬: short-fix\n언제: 수정할 때\n짧은 지침');
     expect(fix).toContain(
-      `### 스킬: long-all\n언제: 항상\n지침 전문은 길어서 파일에 있습니다. 이 스킬이 필요하면 먼저 Read 로 읽으세요: ${svc.file('long-all').replaceAll('\\', '/')}`,
+      `### 스킬: long-all\n언제: 항상\n지침 전문은 길어서 파일에 있습니다. 이 스킬이 필요하면 먼저 Read로 읽으세요: ${svc.file('long-all').replaceAll('\\', '/')}`,
     );
     expect(fix).not.toContain('가'.repeat(50));
     expect(fix).not.toContain('스킬: off');
@@ -101,7 +101,7 @@ describe('스킬', () => {
     expect(note).toContain('a5\n언제: d\n지침 전문은 길어서 파일에 있습니다.');
   });
 
-  test('PR 리뷰 규칙(review)은 고른 스킬만이다: 단계를 비운 「전 단계」와 옛 행에는 들지 않는다', () => {
+  test('PR 리뷰 규칙(review)은 선택한 스킬만이다: 단계를 비운 「전 단계」와 옛 행에는 들지 않는다', () => {
     // 비우면 review 를 뺀 여섯
     expect(stageList('')).toEqual([...DEFAULT_STAGES]);
     expect(stageList(null)).toEqual(['analyze', 'fix', 'verify', 'research', 'maintain', 'workspace']);
@@ -125,7 +125,7 @@ describe('스킬', () => {
     expect(appliesTo({ ...on, stages: 'review' }, 'fix')).toBe(false);
   });
 
-  test('reviewRules: review 를 고른 켜진 스킬의 본문을 이름 아래에 잇는다. 없으면 null', () => {
+  test('reviewRules: review를 선택한 켜진 스킬의 본문을 이름 아래에 잇는다. 없으면 null', () => {
     const svc = bare();
     expect(svc.reviewRules()).toBeNull();
     svc.save({ name: 'all-stages', description: '항상', body: '일반 지침' });
@@ -133,10 +133,10 @@ describe('스킬', () => {
     // 일반 스킬만 있으면 리뷰 규칙이 없다
     expect(svc.reviewRules()).toBeNull();
 
-    svc.save({ name: 'no-nan', description: 'NaN 금지', body: '  내보내는 함수는 NaN 을 돌려주지 않는다.\n', stages: 'review' });
-    svc.save({ name: 'api-shape', description: '응답 모양', body: '응답에는 ok 가 있어야 한다.', stages: 'verify,review' });
+    svc.save({ name: 'no-nan', description: 'NaN 금지', body: '  내보내는 함수는 NaN을 돌려주지 않는다.\n', stages: 'review' });
+    svc.save({ name: 'api-shape', description: '응답 모양', body: '응답에는 ok가 있어야 한다.', stages: 'verify,review' });
     svc.save({ name: 'off-rule', description: '꺼짐', body: '꺼 둔 규칙', stages: 'review', enabled: false });
-    expect(svc.reviewRules()).toBe('## api-shape\n응답에는 ok 가 있어야 한다.\n\n## no-nan\n내보내는 함수는 NaN 을 돌려주지 않는다.');
+    expect(svc.reviewRules()).toBe('## api-shape\n응답에는 ok가 있어야 한다.\n\n## no-nan\n내보내는 함수는 NaN을 돌려주지 않는다.');
 
     // 리뷰 규칙은 리뷰 세션의 스킬 안내가 아니다 — 다른 단계의 프롬프트에도 고른 단계에만 실린다
     expect(svc.promptNote('fix')).not.toContain('no-nan');
@@ -147,24 +147,24 @@ describe('스킬', () => {
     expect(svc.reviewRules()).toBeNull();
   });
 
-  test('리뷰 규칙이 있던 것을 고치거나 끄거나 지우면 알린다(자동 병합 정책), 없다가 생기거나 다른 스킬이 바뀐 것은 아니다', () => {
+  test('리뷰 규칙이 있던 것을 수정하거나 끄거나 삭제하면 알린다(자동 병합 정책), 없다가 생기거나 다른 스킬이 바뀐 것은 아니다', () => {
     const svc = bare();
     const changed: string[] = [];
     svc.setOnReviewRulesChange((what) => changed.push(what));
-    svc.save({ name: 'no-nan', description: 'NaN 금지', body: 'NaN 을 돌려주지 않는다.', stages: 'review' });
+    svc.save({ name: 'no-nan', description: 'NaN 금지', body: 'NaN을 돌려주지 않는다.', stages: 'review' });
     svc.save({ name: 'commit-rule', description: '커밋', body: '커밋 규칙', stages: 'fix' });
-    svc.save({ name: 'no-nan', description: '설명만 바꿈', body: 'NaN 을 돌려주지 않는다.', stages: 'review' });
+    svc.save({ name: 'no-nan', description: '설명만 바꿈', body: 'NaN을 돌려주지 않는다.', stages: 'review' });
     svc.delete('commit-rule');
     expect(changed).toEqual([]);
 
-    svc.save({ name: 'no-nan', description: 'NaN 금지', body: 'NaN 을 돌려주지 않는다(느슨하게).', stages: 'review' });
-    svc.save({ name: 'no-nan', description: 'NaN 금지', body: 'NaN 을 돌려주지 않는다(느슨하게).', stages: 'review', enabled: false });
-    svc.save({ name: 'no-nan', description: 'NaN 금지', body: 'NaN 을 돌려주지 않는다.', stages: 'review' });
+    svc.save({ name: 'no-nan', description: 'NaN 금지', body: 'NaN을 돌려주지 않는다(느슨하게).', stages: 'review' });
+    svc.save({ name: 'no-nan', description: 'NaN 금지', body: 'NaN을 돌려주지 않는다(느슨하게).', stages: 'review', enabled: false });
+    svc.save({ name: 'no-nan', description: 'NaN 금지', body: 'NaN을 돌려주지 않는다.', stages: 'review' });
     svc.delete('no-nan');
     expect(changed).toEqual(["PR 리뷰 규칙 스킬 'no-nan' 저장", "PR 리뷰 규칙 스킬 'no-nan' 저장", "PR 리뷰 규칙 스킬 'no-nan' 삭제"]);
   });
 
-  test('리뷰 규칙을 하나 더 더한 것은 알리지 않는다 — 더한 규칙이 상한을 채워 앞의 규칙을 밀어내면 알린다(PR #33 리뷰)', () => {
+  test('리뷰 규칙을 하나 더 추가한 것은 알리지 않는다 — 추가한 규칙이 상한을 채워 앞의 규칙을 밀어내면 알린다(PR #33 리뷰)', () => {
     const svc = bare();
     const changed: string[] = [];
     svc.setOnReviewRulesChange((what) => changed.push(what));
@@ -206,7 +206,7 @@ describe('스킬', () => {
     expect(rules).not.toContain('r2');
   });
 
-  test('작업 공간에서 이름으로 고른 스킬도 꺼 두면 싣지 않는다(꺼짐은 단계 적용과 같은 규칙)', () => {
+  test('작업 공간에서 이름으로 선택한 스킬도 꺼 두면 싣지 않는다(꺼짐은 단계 적용과 같은 규칙)', () => {
     const svc = bare();
     svc.save({ name: 'commit-convention', description: '커밋할 때', body: '지침', stages: 'fix' });
     svc.save({ name: 'paper-style', description: '논문 쓸 때', body: '지침', stages: 'fix', enabled: false });
@@ -228,26 +228,26 @@ describe('스킬', () => {
     expect(total).toBeLessThanOrEqual(NOTE_MAX / 2);
   });
 
-  test('기본 스킬은 설치당 한 번만 심는다(지운 것을 되살리지 않고, 고친 것을 덮어쓰지 않는다)', () => {
+  test('기본 스킬은 설치당 한 번만 심는다(삭제한 것을 되살리지 않고, 수정한 것을 덮어쓰지 않는다)', () => {
     const first = service();
     expect(first.list().map((s) => s.name)).toEqual(['new-dependency', 'regression-test']);
     expect(settings.get(SEEDED_KEY)).toBe('1');
 
     first.delete('new-dependency');
-    first.save({ name: 'regression-test', description: '고친 설명', body: '고친 본문', stages: 'fix' });
+    first.save({ name: 'regression-test', description: '수정한 설명', body: '수정한 본문', stages: 'fix' });
     const again = service(); // 다음 기동
-    expect(again.list().map((s) => [s.name, s.description])).toEqual([['regression-test', '고친 설명']]);
+    expect(again.list().map((s) => [s.name, s.description])).toEqual([['regression-test', '수정한 설명']]);
 
     // 화면의 「기본 스킬 다시 넣기」는 표시와 무관하게 없는 것만
     expect(again.restoreDefaults()).toBe(1);
     expect(again.list().map((s) => [s.name, s.description])).toEqual([
       ['new-dependency', DEFAULT_SKILLS[1]!.description!],
-      ['regression-test', '고친 설명'],
+      ['regression-test', '수정한 설명'],
     ]);
     expect(again.restoreDefaults()).toBe(0);
   });
 
-  test('지운 스킬의 파일은 지운다(사용자가 둔 다른 파일이 있으면 폴더는 남긴다)', () => {
+  test('삭제한 스킬의 파일은 지운다(사용자가 둔 다른 파일이 있으면 폴더는 남긴다)', () => {
     const svc = bare();
     svc.save({ name: 'gone', description: 'd', body: 'b' });
     svc.save({ name: 'kept-dir', description: 'd', body: 'b' });
@@ -260,7 +260,7 @@ describe('스킬', () => {
     expect(existsSync(join(tmp, 'skills', 'kept-dir', 'notes.txt'))).toBe(true);
   });
 
-  test('다른 인스턴스(같은 작업 디렉터리를 쓰는 Java 앱·--check)의 스킬 파일은 지우지 않는다', () => {
+  test('다른 인스턴스(같은 작업 디렉터리를 쓰는 Java 앱·--check)의 스킬 파일은 삭제하지 않는다', () => {
     mkdirSync(join(tmp, 'skills', 'java-only'), { recursive: true });
     writeFileSync(join(tmp, 'skills', 'java-only', 'SKILL.md'), '다른 인스턴스의 긴 스킬');
     const svc = bare(); // 기동
@@ -294,7 +294,7 @@ describe('스킬 화면 API', () => {
   }
   let svc: SkillService;
 
-  test('목록·저장·삭제·기본 스킬 다시 넣기(Java 와 같은 응답)', async () => {
+  test('목록·저장·삭제·기본 스킬 다시 넣기(Java와 같은 응답)', async () => {
     svc = bare();
     expect(
       (await call('POST', '/api/skills', { name: ' my-skill ', description: '설명', body: '본문', stages: 'fix,verify', enabled: 'false' }))
@@ -325,7 +325,7 @@ describe('스킬 화면 API', () => {
     expect((await call('POST', '/api/skills/defaults')).body).toEqual({ ok: true, result: '기본 스킬 2개를 다시 넣었습니다' });
     expect((await call('POST', '/api/skills/defaults')).body).toEqual({
       ok: true,
-      result: '기본 스킬이 이미 모두 있습니다(고친 내용은 그대로 둡니다)',
+      result: '기본 스킬이 이미 모두 있습니다(수정한 내용은 그대로 둡니다)',
     });
     expect((await call('POST', '/api/skills/delete', { name: 'my-skill' })).body).toEqual({ ok: true, result: "스킬 'my-skill' 삭제" });
     expect((await call('POST', '/api/skills/delete', { name: 'my-skill' })).body).toEqual({

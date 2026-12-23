@@ -136,7 +136,7 @@ export class SkillService {
       if (s.body.length <= INLINE_MAX && out.length + s.body.length <= NOTE_MAX) {
         out += `\n${s.body}`;
       } else {
-        out += `\n지침 전문은 길어서 파일에 있습니다. 이 스킬이 필요하면 먼저 Read 로 읽으세요: ${this.file(s.name).replaceAll('\\', '/')}`;
+        out += `\n지침 전문은 길어서 파일에 있습니다. 이 스킬이 필요하면 먼저 Read로 읽으세요: ${this.file(s.name).replaceAll('\\', '/')}`;
       }
     }
     return out;

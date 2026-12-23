@@ -109,7 +109,7 @@ describe('요청과 대화', () => {
     const { service } = await rig({ respond: held().respond });
     const t = service.submit('오래 걸리는 일');
     expect(service.busy()).toBe(true);
-    expect(() => service.submit('둘째')).toThrow('앞선 요청을 처리하는 중입니다');
+    expect(() => service.submit('둘째')).toThrow('이전 요청을 처리하는 중입니다');
     expect(await service.push()).toMatchObject({ ok: false });
     expect(service.abort(t.id).ok).toBe(true);
     await service.idle();
@@ -169,7 +169,7 @@ describe('요청과 대화', () => {
     const t = service.submit('하나');
     await service.close();
     expect(service.thread(t.id).turns[0]!.error).toContain('플랫폼을 꺼서 중단했습니다');
-    expect(() => service.submit('둘')).toThrow('끄는 중');
+    expect(() => service.submit('둘')).toThrow('종료하는 중');
   });
 });
 

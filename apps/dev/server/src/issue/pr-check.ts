@@ -120,7 +120,7 @@ export class PrCheck {
       this.#c.readFailTold.add(id);
       events.emit(id, ERROR, `PR 상태를 ${min}분 넘게 읽지 못함 — 사람에게 알림: ${msg}`);
       notifier.send(
-        `${PFX}⚠️ PR 상태를 읽지 못함 ${sessionRef(cur)} — ${min}분 넘게 GitHub 에서 읽지 못했습니다: ${msg}\n` +
+        `${PFX}⚠️ PR 상태를 읽지 못함 ${sessionRef(cur)} — ${min}분 넘게 GitHub에서 읽지 못했습니다: ${msg}\n` +
           '그동안 GitHub 에서의 병합·닫힘·새 커밋을 알아채지 못합니다. 토큰과 저장소를 확인해 주세요(읽히면 저절로 이어 갑니다).',
       );
     }
@@ -139,7 +139,7 @@ export class PrCheck {
         this.#c.wait.githubEnded(s, o);
         return;
       case 'foreign':
-        events.emit(id, REMOTE, `다른 커밋이 PR 에 들어옴: ${shortSha(o.head)}`);
+        events.emit(id, REMOTE, `다른 커밋이 PR에 들어옴: ${shortSha(o.head)}`);
         if (s.state === PR_REVIEWING) {
           this.#c.review.killReview(id, '다른 커밋이 들어와'); // 앞 head 의 리뷰는 버린다 — `prReview` 가 상태를 보고 물러난다
         }
@@ -158,7 +158,7 @@ export class PrCheck {
         }
         return;
       case 'botHead':
-        events.emit(id, REMOTE, `봇이 올린 커밋 ${shortSha(o.head)} 이(가) PR head — head 를 옮기고 CI 를 처음부터 봅니다`);
+        events.emit(id, REMOTE, `봇이 올린 커밋 ${shortSha(o.head)}이(가) PR head — head를 옮기고 CI를 처음부터 봅니다`);
         this.#c.rerunAfterPass.delete(id);
         s.headSha = o.head;
         s.ciState = 'pending';
@@ -253,7 +253,7 @@ export class PrCheck {
           events.emit(
             id,
             REMOTE,
-            `병합 대기 중 CI 가 실패로 바뀜(${was ?? '없음'} → ${o.ciState ?? '없음'}) — 까닭은 그대로 두고 다시 알림: ${s.waitReason ?? ''}`,
+            `병합 대기 중 CI가 실패로 바뀜(${was ?? '없음'} → ${o.ciState ?? '없음'}) — 까닭은 그대로 두고 다시 알림: ${s.waitReason ?? ''}`,
           );
           this.#c.host.transition(s, MERGE_WAIT);
           this.#c.wait.announceMergeWait(s, o.alert);

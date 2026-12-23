@@ -80,9 +80,9 @@ export class AgentVerify {
       } catch (e) {
         if (e instanceof UsageLimitError) {
           notifier.notifyLimit(e); // 리뷰어는 생략하고(판정 없음) 플랫폼 검사 결과만으로 리뷰 대기로 올린다
-          events.emit(id, ERROR, `독립 리뷰 생략: ${e.message} — 리셋 뒤 검증을 자동으로 다시 돌립니다`, errorText(e));
+          events.emit(id, ERROR, `독립 리뷰 생략: ${e.message} — 초기화 뒤 검증을 자동으로 다시 돌립니다`, errorText(e));
           this.#c.limitPaused.set(id, 'VERIFY');
-          reviewText = `(리뷰어 실행 불가 — 사용량 한도 도달, 판정 없음. 리셋 ${usage.limitUntilText()})`;
+          reviewText = `(리뷰어 실행 불가 — 사용량 한도 도달, 판정 없음. 초기화 ${usage.limitUntilText()})`;
         } else if (this.#c.pr.abortRequested.has(id)) {
           throw e; // 사용자가 중단해 리뷰어가 끝난 것 → 부르는 쪽이 중단으로 처리한다
         } else {
@@ -170,7 +170,7 @@ export class AgentVerify {
     events.emit(s.id, REPLY, '자동 진행: 리뷰 확인 — 봇 검사 통과 · 리뷰어 PASS(설정 → 이슈 자동화)');
     notifier.send(
       `${PFX}수정 완료(자동 진행) ${sessionRef(s)}\n\n${s.changeSummary ?? ''}\n\n## 검증\n${verifyLine}` +
-        `\n\n## git diff --stat\n${stat === '' ? '(변경 없음)' : stat}\n\n리뷰 확인 자동 — 바로 커밋·푸시하고 Draft PR 을 올립니다.`,
+        `\n\n## git diff --stat\n${stat === '' ? '(변경 없음)' : stat}\n\n리뷰 확인 자동 — 바로 커밋·푸시하고 Draft PR을 올립니다.`,
     );
     await this.#c.push.push(s, verifyLine);
   }

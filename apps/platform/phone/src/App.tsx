@@ -69,9 +69,9 @@ function Paired({ identity, forget }: { readonly identity: Identity; readonly fo
   if (removed) {
     return (
       <Center title="등록이 풀렸습니다">
-        <p>PC 에서 이 폰을 해제했거나, 승인하지 않은 채 시간이 지났거나, 폰의 시각이 PC 와 1분 넘게 다릅니다.</p>
+        <p>PC에서 이 폰을 해제했거나, 승인하지 않은 채 시간이 지났거나, 폰의 시각이 PC와 1분 넘게 다릅니다.</p>
         <button className="btn main wide" onClick={() => window.location.reload()}>
-          다시 해 보기
+          다시 시도
         </button>
         <button className="btn plain wide" onClick={forget}>
           새로 등록하기
@@ -81,11 +81,11 @@ function Paired({ identity, forget }: { readonly identity: Identity; readonly fo
   }
   if (status.data?.status === 'pending') {
     return (
-      <Center title="PC 에서 승인하세요">
-        <p>PC 의 「모바일 연동」 화면에 뜬 숫자가 아래와 같으면 「승인」을 누릅니다.</p>
+      <Center title="PC에서 승인하세요">
+        <p>PC의 「모바일 연동」 화면에 뜬 숫자가 아래와 같으면 「승인」을 누릅니다.</p>
         <p className="big-code">{identity.verifyCode}</p>
         <button className="btn plain wide" onClick={forget}>
-          처음부터 다시 하기
+          처음부터 다시 시작
         </button>
       </Center>
     );
@@ -158,8 +158,8 @@ function Off({ name }: { readonly name: string }) {
     <>
       <Head title={name} />
       <main>
-        <Note tone="wait">PC 에서 {name} 가 꺼져 있습니다. PC 에서 켜면 여기에 바로 나옵니다.</Note>
-        <Empty>돌던 작업과 기록은 PC 에 그대로 있습니다.</Empty>
+        <Note tone="wait">PC에서 {name}가 꺼져 있습니다. PC에서 켜면 여기에 바로 나옵니다.</Note>
+        <Empty>실행하던 작업과 기록은 PC에 그대로 있습니다.</Empty>
       </main>
     </>
   );

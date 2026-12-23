@@ -1,8 +1,7 @@
 import { readFile } from 'node:fs/promises';
 
-import { withDeadline } from '@forgestead/agent-core/platform/deadline.ts';
-
 import type { PlanUsage, PlanWindow } from '../api/usage.ts';
+import { withDeadline } from '../platform/deadline.ts';
 
 /** 구독 한도(`/usage`) 읽기: 요청 한 번, 오류 글, 응답과 SDK 신호를 화면 모양으로 풀기. */
 

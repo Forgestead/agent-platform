@@ -33,7 +33,7 @@ export function JobDrawer() {
     <dialog
       ref={ref}
       className="drawer"
-      aria-label="작업 줄"
+      aria-label="작업 큐"
       onCancel={(e) => {
         e.preventDefault();
         app.setDrawer(false);
@@ -81,9 +81,9 @@ function DrawerBody() {
   return (
     <>
       <div className="dr-h">
-        <h2>작업 줄</h2>
+        <h2>작업 큐</h2>
         <span className="hint">Claude 작업은 한 번에 하나씩 돌고 나머지는 줄을 섭니다.</span>
-        <button type="button" className="icon-btn bare sm" aria-label="작업 줄 닫기" onClick={() => app.setDrawer(false)} data-autofocus>
+        <button type="button" className="icon-btn bare sm" aria-label="작업 큐 닫기" onClick={() => app.setDrawer(false)} data-autofocus>
           <X />
         </button>
       </div>
@@ -94,8 +94,8 @@ function DrawerBody() {
               <Warn />
             </span>
             <span>
-              <b>사용량 한도로 작업 줄이 멈췄습니다.</b> {clock(queue.pausedUntil ?? now)} 쯤 다시 돕니다(약 {span(now, queue.pausedUntil)}{' '}
-              뒤). 줄 선 작업은 그대로 기다립니다.
+              <b>사용량 한도로 작업 큐가 멈췄습니다.</b> {clock(queue.pausedUntil ?? now)} 쯤 다시 시작됩니다(약{' '}
+              {span(now, queue.pausedUntil)} 뒤). 대기 중인 작업은 그대로 기다립니다.
               {queue.pauseReason === null ? null : <span className="dr-reason">{queue.pauseReason}</span>}
             </span>
           </div>
@@ -103,9 +103,9 @@ function DrawerBody() {
 
         <section className="dr-sec" aria-labelledby="dr-run">
           <h3 id="dr-run">
-            도는 작업 <span className="n">{running.length}</span>
+            실행 중인 작업 <span className="n">{running.length}</span>
           </h3>
-          {running.length === 0 ? <div className="dr-empty">지금 도는 작업이 없습니다.</div> : null}
+          {running.length === 0 ? <div className="dr-empty">지금 실행 중인 작업이 없습니다.</div> : null}
           {running.map((j) => (
             <JobRow key={j.id} job={j} now={now} projectName={j.projectId === projectId ? null : projectName(j.projectId)} live />
           ))}
@@ -113,7 +113,7 @@ function DrawerBody() {
 
         <section className="dr-sec" aria-labelledby="dr-queue">
           <h3 id="dr-queue">
-            줄 선 작업 <span className="n">{queued.length}</span>
+            대기 중인 작업 <span className="n">{queued.length}</span>
           </h3>
           {queued.length === 0 ? <div className="dr-empty">기다리는 작업이 없습니다.</div> : null}
           {queued.map((j, i) => (
@@ -125,7 +125,7 @@ function DrawerBody() {
           <h3 id="dr-done">
             최근 끝난 작업 <span className="sub">{projectName(projectId) ?? ''}</span>
           </h3>
-          {recent.loading ? <div className="dr-empty">읽는 중…</div> : null}
+          {recent.loading ? <div className="dr-empty">불러오는 중…</div> : null}
           {!recent.loading && finished.length === 0 ? <div className="dr-empty">이 프로젝트에서 끝난 작업이 아직 없습니다.</div> : null}
           {finished.map((j) => (
             <JobRow key={j.id} job={j} now={now} projectName={null} />

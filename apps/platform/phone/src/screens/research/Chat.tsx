@@ -26,7 +26,7 @@ export function ResearchChat({ project }: { readonly project: number }) {
         <Loaded from={poll}>
           {(turns) => (
             <>
-              {turns.length === 0 && <Empty>이 연구에 대해 묻거나 시키세요. Claude 가 프로젝트 폴더를 읽고 답합니다.</Empty>}
+              {turns.length === 0 && <Empty>이 연구에 대해 묻거나 시키세요. Claude가 프로젝트 폴더를 읽고 답합니다.</Empty>}
               {turns.map((t) => (
                 <Turn
                   key={t.jobId}
@@ -54,10 +54,10 @@ export function ResearchChat({ project }: { readonly project: number }) {
               {turns.length > 0 && !turns.some((t) => isLive(t.status)) && (
                 <div className="actions end">
                   <Act
-                    ask="앞의 이야기를 잊고 새로 시작할까요? 지난 글은 남습니다."
+                    ask="지금까지의 대화를 잊고 새로 시작할까요? 이전 메시지는 남습니다."
                     run={async () => {
                       await hub.act('research', 'POST', `/api/projects/${project}/chat/reset`);
-                      return '다음 글부터 새 대화입니다.';
+                      return '다음 메시지부터 새 대화입니다.';
                     }}
                   >
                     새 대화 시작

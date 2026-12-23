@@ -18,7 +18,7 @@ const plan: PlanData = {
 };
 
 describe('판 비교', () => {
-  test('첫 판은 비교하지 않는다', () => {
+  test('첫 버전은 비교하지 않는다', () => {
     expect(diffVersions('PLAN', null, plan, null)).toEqual({ fromVersion: null, added: 0, removed: 0, changed: 0, items: {} });
   });
 
@@ -82,7 +82,7 @@ describe('판 비교', () => {
   });
 });
 
-describe('항목 칸(앞 판 나란히)', () => {
+describe('항목 칸(이전 버전 나란히)', () => {
   test('기획: 머리 칸, 핵심 메시지, 구성의 칸을 화면 순서로', () => {
     const fields = itemFields('PLAN', plan);
     expect([...fields.keys()]).toEqual([
@@ -117,7 +117,7 @@ describe('항목 칸(앞 판 나란히)', () => {
       itemFields('SCRIPT', script)
         .get('section:a')!
         .map((f) => f.name),
-    ).toEqual(['이름', '초', '내레이션', '화면 글']);
+    ).toEqual(['이름', '초', '내레이션', '화면 텍스트']);
   });
 
   test('장면: 종류는 라벨로, 구성 없음은 빈 글로', () => {

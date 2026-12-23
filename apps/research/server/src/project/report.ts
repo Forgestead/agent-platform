@@ -62,7 +62,7 @@ export function renderReport(d: ReportData): string {
   const out: string[] = [
     `# 연구 보고서: ${line(p.name)}`,
     '',
-    `- 만든 날: ${day(d.now)} (Research Agent 가 기록에서 만든 요약)`,
+    `- 만든 날: ${day(d.now)} (Research Agent가 기록에서 만든 요약)`,
     `- 연구 질문: ${p.question === null ? '(아직 없음)' : line(p.question)}`,
     `- 단계: ${STAGE_LABELS[p.stage]}`,
     `- 참고 문헌 ${d.references.length}편, 실험 ${exps.length}개, 발견 ${d.findings.length}개, 열린 할 일 ${open.length}개`,

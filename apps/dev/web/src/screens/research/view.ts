@@ -22,7 +22,7 @@ export const VERIFY: Readonly<Record<string, readonly [string, string, string]>>
   PASS: ['ok', '검증 통과', '독립 검증자가 소스와 대조해 문제를 찾지 못했습니다'],
   FIXED: ['info', '검증 후 수정됨', '검증자의 지적을 작성 세션이 다시 확인해 반영했습니다'],
   FAIL: ['err', '검증 실패(미수정)', '검증자가 문제를 지적했지만 수정하지 못했습니다. 검증 내역을 확인하세요'],
-  SKIPPED: ['gray', '검증 생략', '검증을 실행하지 못했거나 판정을 읽지 못했습니다'],
+  SKIPPED: ['gray', '검증 생략', '검증을 실행하지 못했거나 판정을 불러오지 못했습니다'],
 };
 /** 활동 로그 줄 머리의 기호 */
 export const ICON: Readonly<Record<string, string>> = {
@@ -183,7 +183,7 @@ export function workspaceDraft(j: Pick<ResearchJobView, 'id' | 'question' | 'res
   if (doc.length > WORKSPACE_DOC_MAX) {
     doc = `${doc.slice(0, WORKSPACE_DOC_MAX)}\n\n…(문서가 길어 여기까지만 붙였습니다 — 전체는 리서치 #${j.id})`;
   }
-  return `아래는 리서치 #${j.id} 의 조사 결과입니다. 이것을 근거로 다음 일을 해 주세요:\n\n(여기에 할 일을 적으세요)\n\n---\n질문: ${j.question || ''}\n\n${doc}`;
+  return `아래는 리서치 #${j.id}의 조사 결과입니다. 이것을 근거로 다음 일을 해 주세요:\n\n(여기에 할 일을 입력하세요)\n\n---\n질문: ${j.question || ''}\n\n${doc}`;
 }
 
 /** 등록한 이슈 기록(질의 id → 이슈 주소). 저장해 둔 값의 모양을 믿지 않는다. */

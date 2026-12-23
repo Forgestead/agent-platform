@@ -172,21 +172,21 @@ export class WorkspaceTurnRun {
           w,
           FAILED,
           text === '' ? null : text,
-          'Claude 가 오류로 끝났습니다(턴 상한일 수 있음). 「이어서 진행해 줘」로 계속할 수 있습니다.',
+          'Claude가 오류로 끝났습니다(턴 상한일 수 있음). 「이어서 진행해 줘」로 계속할 수 있습니다.',
         );
         return;
       }
       await this.finish(t, w, DONE, text, null);
     } catch (e) {
       if (aborted()) {
-        await this.finish(t, w, ABORTED, null, '사용자 중단 — 그때까지 고친 내용은 폴더에 남아 있습니다.');
+        await this.finish(t, w, ABORTED, null, '사용자 중단 — 그때까지 변경한 내용은 폴더에 남아 있습니다.');
       } else if (e instanceof UsageLimitError) {
         await this.finish(
           t,
           w,
           FAILED,
           null,
-          `Claude 사용량 한도에 걸렸습니다(리셋 ${this.#c.d.usage.limitUntilText() ?? '시각 모름'}). 그때까지 고친 내용은 폴더에 남아 있으니 리셋 뒤 「이어서 진행해 줘」라고 보내세요.`,
+          `Claude 사용량 한도에 걸렸습니다(초기화 ${this.#c.d.usage.limitUntilText() ?? '시각 모름'}). 그때까지 변경한 내용은 폴더에 남아 있으니 초기화 뒤 「이어서 진행해 줘」라고 보내세요.`,
         );
       } else if (e instanceof AgentTimeoutError) {
         await this.finish(
@@ -194,7 +194,7 @@ export class WorkspaceTurnRun {
           w,
           FAILED,
           null,
-          `${e.message} — 그때까지 고친 내용은 폴더에 남아 있습니다. 「이어서 진행해 줘」로 계속할 수 있습니다.`,
+          `${e.message} — 그때까지 변경한 내용은 폴더에 남아 있습니다. 「이어서 진행해 줘」로 계속할 수 있습니다.`,
         );
       } else {
         log.warn(`작업 공간 요청 #${t.id} 실패: ${String(e)}`);

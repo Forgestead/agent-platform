@@ -169,7 +169,7 @@ describe('save_plan', () => {
     const plan = samplePlan(s.pptxId);
     const r = await call(c, 'save_plan', plan as unknown as Record<string, unknown>);
     expect(r).toMatchObject({ isError: false });
-    expect(r.text).toContain('기획 1판');
+    expect(r.text).toContain('기획(v1)');
     expect(r.text).toContain('구성 2개');
     // 기획의 길이는 「길이」로 적는다(「목표」는 프로젝트 설정의 목표 길이에만 쓴다)
     expect(r.text).toContain('합계 1분 / 길이 1분');

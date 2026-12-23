@@ -79,10 +79,10 @@ export function mergeWaitText(i: MergeWaitInfo): string {
     lines.push(i.ci);
   }
   if (i.mergeState === 'BLOCKED') {
-    lines.push('GitHub 규칙이 병합을 막고 있습니다(승인 필요 등) — GitHub 에서 직접 병합하세요. 병합되면 확인이 알아채고 정리합니다.');
+    lines.push('GitHub 규칙이 병합을 막고 있습니다(승인 필요 등) — GitHub에서 직접 병합하세요. 병합되면 확인이 알아채고 정리합니다.');
   } else if (i.mergeState === 'DIRTY') {
     lines.push(
-      '봇의 기준 브랜치 합치기를 다 썼거나 꺼져 있습니다 — 충돌은 GitHub 에서 풀어 주세요(「피드백」으로 수정을 시킬 수는 있습니다).',
+      '봇의 기준 브랜치 합치기를 다 썼거나 꺼져 있습니다 — 충돌은 GitHub에서 풀어 주세요(「피드백」으로 수정을 시킬 수는 있습니다).',
     );
   }
   lines.push(`👉 화면에서 「병합」 버튼 / 고칠 내용을 답변으로 / 「중단」: http://localhost:${i.port}/agent#s=${i.sessionId}`);

@@ -59,7 +59,7 @@ describe('사용량 기록', () => {
     expect(() => usage.record(entry)).not.toThrow();
   });
 
-  test('한도: 리셋 시각까지 걸린 상태다', () => {
+  test('한도: 초기화 시각까지 걸린 상태다', () => {
     let now = 1_000_000;
     const usage = new UsageLog(memory().db, () => now);
     expect(usage.isLimited()).toBe(false);
@@ -72,7 +72,7 @@ describe('사용량 기록', () => {
     expect(usage.isLimited()).toBe(false);
   });
 
-  test('한도: 리셋 시각을 모르거나 이미 지난 값이면 30분 뒤', () => {
+  test('한도: 초기화 시각을 모르거나 이미 지난 값이면 30분 뒤', () => {
     const now = 1_000_000;
     const usage = new UsageLog(memory().db, () => now);
     expect(usage.noteLimit(null, 'x').getTime()).toBe(now + 30 * 60_000);

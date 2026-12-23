@@ -19,11 +19,11 @@ const NAME = 'GitHub';
 const DAY_MS = 86_400_000;
 
 const TOKEN_HOWTO =
-  'GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens 에서 발급하세요' +
+  'GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens에서 발급하세요' +
   '(저장소 선택은 "All repositories" — 개인 계정 저장소 전부, 조직 저장소는 대상이 아닙니다. 권한은 Contents·Issues·Pull requests 읽기/쓰기 + Metadata 읽기' +
   '(PR 뒤 자동화를 켜면 Actions·Commit statuses 읽기도 — 체크 실행을 읽는 Checks 권한은 fine-grained 토큰에 없습니다: 이 토큰으로 읽히는지는 설치 점검이 알려 줍니다), ' +
-  '만료 90일 안팎. 토큰이 새면 개인 저장소 전부가 노출되니 서버 .env(권한 600)에만 둡니다). 값은 서버 .env 의 GITHUB_TOKEN 에 넣고 재시작합니다.';
-const REISSUE = `토큰을 다시 발급해 .env 의 GITHUB_TOKEN 을 고치고 재시작하세요. ${TOKEN_HOWTO}`;
+  '만료 90일 안팎. 토큰이 새면 개인 저장소 전부가 노출되니 서버 .env(권한 600)에만 둡니다). 값은 서버 .env의 GITHUB_TOKEN에 넣고 재시작합니다.';
+const REISSUE = `토큰을 다시 발급해 .env의 GITHUB_TOKEN을 수정하고 재시작하세요. ${TOKEN_HOWTO}`;
 const REPO_HINT =
   '토큰의 저장소 선택이 "All repositories"인지, 대상 저장소가 개인 계정 소유인지 확인하세요(조직 저장소는 대상이 아닙니다).';
 
@@ -53,7 +53,7 @@ export async function githubCheck(
       NAME,
       'warn',
       '꺼짐 — 이슈 에이전트·질의를 쓸 수 없습니다',
-      `.env 에 ISSUE_ENABLED=true, GITHUB_TOKEN 을 넣고 재시작하세요. ${TOKEN_HOWTO}`,
+      `.env에 ISSUE_ENABLED=true, GITHUB_TOKEN을 넣고 재시작하세요. ${TOKEN_HOWTO}`,
     );
   }
   if (issue.label.trim() === '') {
@@ -62,7 +62,7 @@ export async function githubCheck(
       NAME,
       'fail',
       '처리할 이슈 라벨이 비어 있어 스캔하지 않습니다 (ISSUE_LABEL)',
-      '.env 의 ISSUE_LABEL 에 라벨 이름(예: ai-fix)을 넣고 재시작하세요. 라벨이 없으면 열린 이슈 전부가 대상이 되므로 에이전트는 아무것도 처리하지 않습니다.',
+      '.env의 ISSUE_LABEL에 라벨 이름(예: ai-fix)을 넣고 재시작하세요. 라벨이 없으면 열린 이슈 전부가 대상이 되므로 에이전트는 아무것도 처리하지 않습니다.',
     );
   }
   if (github.token === null) {
@@ -77,13 +77,13 @@ export async function githubCheck(
       KEY,
       NAME,
       'fail',
-      'GitHub API 주소가 https 가 아닙니다 (GITHUB_API_URL) — 토큰을 보내지 않습니다',
-      '.env 의 GITHUB_API_URL 을 https:// 주소로 고치거나(기본값은 비워 두기) 지운 뒤 재시작하세요.',
+      'GitHub API 주소가 https가 아닙니다 (GITHUB_API_URL) — 토큰을 보내지 않습니다',
+      '.env의 GITHUB_API_URL을 https:// 주소로 수정하거나(기본값은 비워 두기) 삭제한 뒤 재시작하세요.',
     );
   }
   if (policy === 'LOCAL_HTTP') {
     detail.push('API 주소가 로컬 http 입니다(시험용)');
-    hints.add('운영에서는 GITHUB_API_URL 을 https 주소로 두세요.');
+    hints.add('운영에서는 GITHUB_API_URL을 https 주소로 두세요.');
     sev.warn();
   }
 
@@ -95,13 +95,13 @@ export async function githubCheck(
     return check(KEY, NAME, 'warn', `응답 한도에 걸렸습니다 (${user.message})`, '잠시 뒤 다시 점검하세요(한도는 시간이 지나면 풀립니다).');
   }
   if (!user.ok && user.kind !== 'NOT_ACCESSIBLE') {
-    return check(KEY, NAME, 'fail', `GitHub 접속 실패: ${user.message}`, '네트워크와 .env 의 GITHUB_API_URL 을 확인하세요.');
+    return check(KEY, NAME, 'fail', `GitHub 접속 실패: ${user.message}`, '네트워크와 .env의 GITHUB_API_URL을 확인하세요.');
   }
   let expiry = user.ok ? user.tokenExpiration : null;
 
   if (projects.length === 0) {
     detail.push('대상 저장소 없음');
-    hints.add('설정 탭 「대상 프로젝트」에서 owner/repo 를 추가하세요.');
+    hints.add('설정 탭 「대상 프로젝트」에서 owner/repo를 추가하세요.');
     sev.warn();
   } else {
     const read = await probeRepos(client, projects, detail, hints, sev, expiry);
@@ -188,10 +188,10 @@ const CI_PROBES: readonly { readonly name: string; readonly grantable: boolean; 
 ];
 
 const CI_PERMISSION_HINT =
-  'PR 뒤 자동화는 CI 결과를 읽어야 합니다. 토큰 권한에 괄호 안의 권한(읽기)을 더하세요 — 없으면 CI 결과나 실패 로그를 읽지 못할 수 있습니다.';
+  'PR 뒤 자동화는 CI 결과를 읽어야 합니다. 토큰 권한에 괄호 안의 권한(읽기)을 추가하세요 — 없으면 CI 결과나 실패 로그를 읽지 못할 수 있습니다.';
 const CHECKS_HINT =
-  'fine-grained 토큰에는 Checks 권한이 없어 더할 수 없습니다(GitHub 문서 기준). 이런 토큰으로는 비공개 저장소의 체크 실행이 읽히지 않을 수 있고, ' +
-  '그러면 PR 의 CI 결과를 읽지 못한 것으로 보고 세션을 사람에게 넘깁니다. classic 토큰(repo 범위)은 체크 실행을 읽습니다.';
+  'fine-grained 토큰에는 Checks 권한이 없어 추가할 수 없습니다(GitHub 문서 기준). 이런 토큰으로는 비공개 저장소의 체크 실행이 읽히지 않을 수 있고, ' +
+  '그러면 PR의 CI 결과를 읽지 못한 것으로 보고 세션을 사람에게 넘깁니다. classic 토큰(repo 범위)은 체크 실행을 읽습니다.';
 
 /**
  * CI 읽기 권한: 403·404 면 읽지 못하는 것으로 본다(warn). 더할 수 있는 권한(Actions·Commit statuses)은
@@ -235,7 +235,7 @@ function expiryNote(header: string | null, now: Date, detail: string[], hints: H
   }
   const exp = parseExpiry(header);
   if (exp === null) {
-    detail.push('토큰 만료일을 읽지 못했습니다');
+    detail.push('토큰 만료일을 불러오지 못했습니다');
     hints.add('만료일 헤더 형식을 해석하지 못했습니다 — GitHub 토큰 설정 화면에서 만료일을 직접 확인하세요.');
     sev.warn();
     return;
@@ -245,12 +245,12 @@ function expiryNote(header: string | null, now: Date, detail: string[], hints: H
   const days = Math.trunc(left / DAY_MS);
   const date = exp.toISOString().slice(0, 10);
   if (left < 0) {
-    detail.push(`토큰 만료일 ${date} 이(가) 지났습니다`);
+    detail.push(`토큰이 만료되었습니다(만료일 ${date})`);
     hints.add(REISSUE);
     sev.fail();
   } else if (days <= TOKEN_EXPIRY_WARN_DAYS) {
     detail.push(`토큰 만료 임박: ${date} (남은 ${days}일)`);
-    hints.add(`만료 전에 토큰을 재발급해 .env 의 GITHUB_TOKEN 을 교체하고 재시작하세요. ${TOKEN_HOWTO}`);
+    hints.add(`만료 전에 토큰을 재발급해 .env의 GITHUB_TOKEN을 교체하고 재시작하세요. ${TOKEN_HOWTO}`);
     sev.warn();
   } else {
     detail.push(`토큰 만료일 ${date} (남은 ${days}일)`);

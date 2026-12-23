@@ -258,7 +258,7 @@ describe('단계 API(기획 -> 질문 답 -> 피드백 -> 새 판 -> 승인 -> �
     });
     expect(fb.status).toBe(202);
     // 다시 하기는 고치는 단계를 함께 알린다(화면이 작업의 화면을 찾는다)
-    expect(await body<JobView>(fb)).toMatchObject({ kind: 'REVISE', stage: 'PLAN', title: '다시 하기: 기획 1판 피드백' });
+    expect(await body<JobView>(fb)).toMatchObject({ kind: 'REVISE', stage: 'PLAN', title: '피드백 반영: 기획 v1 피드백' });
     // 다시 하기가 도는 동안 승인·피드백은 막힌다
     const during = await body<StageView>(await c.get(`/api/projects/${id}/stages/plan`));
     if (during.activeJob !== null) {
@@ -293,7 +293,7 @@ describe('단계 API(기획 -> 질문 답 -> 피드백 -> 새 판 -> 승인 -> �
 
     // 단계 문서 파일
     const md = await c.get(`/api/projects/${id}/files/outputs/plan.v2.md`);
-    expect(await md.text()).toContain('# 기획 2판: 고친 기획');
+    expect(await md.text()).toContain('# 기획 v2: 고친 기획');
 
     // 작업 목록·상세·중단
     const jobs = await body<JobView[]>(await c.get(`/api/jobs?projectId=${id}`));

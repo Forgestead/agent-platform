@@ -175,7 +175,7 @@ describe('장면표 CSV', () => {
   });
 });
 
-describe('낭독 글', () => {
+describe('낭독용 대본', () => {
   test('구성마다 번호와 제목, 그 아래 내레이션만(화면 글, 초, 읽는 시간 없음)', () => {
     expect(scriptText(script)).toBe(
       ['1. 도입', '', '안녕하세요.', '오늘은 설치를 해 봅니다.', '', '2. 본론', '', '본론입니다.', ''].join('\n'),
@@ -197,17 +197,17 @@ describe('내보낼 파일', () => {
     expect(() => exportFormat(undefined)).toThrow('내보내기 형식이 아닙니다');
   });
 
-  test('장면표는 장면 단계만, 낭독 글은 대본 단계만', () => {
+  test('장면표는 장면 단계만, 낭독용 대본은 대본 단계만', () => {
     const scenes = scenesOf(scene(1, 5));
     const csv = exportFile('csv', { ...input, stage: 'SCENES', data: scenes });
     expect(csv).toMatchObject({
-      name: '신제품_ 소개_3분 장면 2판.csv',
+      name: '신제품_ 소개_3분 장면 v2.csv',
       asciiName: 'scenes.v2.csv',
       contentType: 'text/csv; charset=utf-8',
     });
     const txt = exportFile('txt', { ...input, stage: 'SCRIPT', data: script });
     expect(txt).toMatchObject({
-      name: '신제품_ 소개_3분 대본 2판 낭독.txt',
+      name: '신제품_ 소개_3분 대본 v2 낭독.txt',
       asciiName: 'script.v2.txt',
       contentType: 'text/plain; charset=utf-8',
     });
@@ -219,13 +219,13 @@ describe('내보낼 파일', () => {
     const plan = { ...samplePlan(1), madeWith: { category: 'TALK', targetSec: 60 } } as const;
     const md = exportFile('md', { ...input, stage: 'PLAN', data: plan });
     expect(md).toMatchObject({
-      name: '신제품_ 소개_3분 기획 2판.md',
+      name: '신제품_ 소개_3분 기획 v2.md',
       asciiName: 'plan.v2.md',
       contentType: 'text/markdown; charset=utf-8',
     });
     expect(md.body).toBe(stageMarkdown('PLAN', 2, plan, assets, { withSettings: true }));
     expect(md.body).toContain('만들 때 설정');
-    expect(exportFile('md', { ...input, stage: 'SCRIPT', data: script }).body).toContain('# 대본 2판');
+    expect(exportFile('md', { ...input, stage: 'SCRIPT', data: script }).body).toContain('# 대본 v2');
   });
 
   test('파일 이름에 쓸 수 없는 글자는 _ 로, 빈 이름은 「영상」으로', () => {
@@ -244,16 +244,16 @@ describe('내보낼 파일', () => {
     // 이름 상한(80자) 한글이면 「… 장면 2판.csv」가 256바이트였다(리눅스 파일 이름 상한 255바이트를 넘는다)
     const korean = exportFile('csv', { ...input, projectName: '가'.repeat(80), stage: 'SCENES', data: scenesOf(scene(1, 5)) }).name;
     expect(bytes(korean)).toBeLessThanOrEqual(200);
-    expect(korean).toBe(`${'가'.repeat(61)} 장면 2판.csv`);
+    expect(korean).toBe(`${'가'.repeat(62)} 장면 v2.csv`);
     const txt = exportFile('txt', { ...input, projectName: '가'.repeat(80), stage: 'SCRIPT', data: script }).name;
     expect(bytes(txt)).toBeLessThanOrEqual(200);
-    expect(txt.endsWith(' 대본 2판 낭독.txt')).toBe(true);
+    expect(txt.endsWith(' 대본 v2 낭독.txt')).toBe(true);
     // 4바이트 글자(그림 문자)와 결합 글자도 반쪽이 남지 않는다
     const emoji = String.fromCodePoint(0x1f3ac);
     const name = exportFile('md', { ...input, projectName: `a${emoji.repeat(60)}`, stage: 'PLAN', data: samplePlan(1) }).name;
     expect(bytes(name)).toBeLessThanOrEqual(200);
     expect(Buffer.from(name, 'utf8').toString('utf8')).toBe(name);
-    expect(name).toMatch(/^a(\p{Extended_Pictographic})+ 기획 2판\.md$/u);
+    expect(name).toMatch(/^a(\p{Extended_Pictographic})+ 기획 v2\.md$/u);
     // q + 결합 악센트는 합친 글자가 없어 NFC 뒤에도 두 글자다
     const combined = `q${String.fromCharCode(0x301)}`;
     const accents = exportFile('md', { ...input, projectName: combined.repeat(70), stage: 'PLAN', data: samplePlan(1) }).name;
@@ -261,7 +261,7 @@ describe('내보낼 파일', () => {
     expect(accents.startsWith(combined)).toBe(true);
     expect(accents.split(' ')[0]!.length % 2).toBe(0);
     // 짧은 이름은 그대로
-    expect(exportFile('md', { ...input, stage: 'PLAN', data: samplePlan(1) }).name).toBe('신제품_ 소개_3분 기획 2판.md');
+    expect(exportFile('md', { ...input, stage: 'PLAN', data: samplePlan(1) }).name).toBe('신제품_ 소개_3분 기획 v2.md');
   });
 });
 
@@ -304,7 +304,7 @@ describe('내보내기 API', () => {
     return { projectId: p.id, plan, script: scriptRow, scenes: scenesRow };
   }
 
-  test('장면표 CSV, 낭독 글, 단계 문서를 첨부로 내려 준다(한글 파일 이름은 filename*)', async () => {
+  test('장면표 CSV, 낭독용 대본, 단계 문서를 첨부로 내려 준다(한글 파일 이름은 filename*)', async () => {
     h = harness();
     const c = client(h);
     const { projectId, plan, script: s, scenes } = throughScenes();
@@ -314,7 +314,7 @@ describe('내보내기 API', () => {
     expect(csv.headers.get('x-content-type-options')).toBe('nosniff');
     const disposition = csv.headers.get('content-disposition')!;
     expect(disposition).toStartWith('attachment; filename="scenes.v1.csv"; filename*=UTF-8\'\'');
-    expect(decodeURIComponent(disposition.slice(disposition.indexOf("''") + 2))).toBe('신제품 소개 장면 1판.csv');
+    expect(decodeURIComponent(disposition.slice(disposition.indexOf("''") + 2))).toBe('신제품 소개 장면 v1.csv');
     const bytes = new Uint8Array(await csv.arrayBuffer());
     expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     const rows = parseCsv(new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes).slice(1));
@@ -332,7 +332,7 @@ describe('내보내기 API', () => {
     expect(md.status).toBe(200);
     expect(md.headers.get('content-type')).toBe('text/markdown; charset=utf-8');
     expect(md.headers.get('content-disposition')).toContain('filename="plan.v1.md"');
-    expect(await md.text()).toContain('# 기획 1판: 영상 기획');
+    expect(await md.text()).toContain('# 기획 v1: 영상 기획');
   });
 
   test('없는 프로젝트, 없는 판, 다른 단계나 다른 프로젝트의 판은 404', async () => {
@@ -368,7 +368,7 @@ describe('내보내기 API', () => {
     ]);
     expect(await fail(`/api/projects/${projectId}/stages/scenes/versions/${scenes.id}/export?format=txt`)).toEqual([
       400,
-      '낭독 글(txt)은 대본 단계에서만 내보냅니다.',
+      '낭독용 대본(txt)은 대본 단계에서만 내보냅니다.',
     ]);
     expect((await fail(`/api/projects/${projectId}/stages/intro/versions/${scenes.id}/export?format=md`))[0]).toBe(400);
     expect((await fail(`/api/projects/${projectId}/stages/scenes/versions/abc/export?format=md`))[0]).toBe(400);

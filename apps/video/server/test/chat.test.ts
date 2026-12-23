@@ -89,7 +89,7 @@ describe('채팅으로 묻고 일부만 고치기', () => {
     expect([...first!.disallowedTools!]).toEqual([...WRITE_TOOLS]);
     expect(first!.permissionMode).toBe('dontAsk');
     expect(first!.prompt).toBe('장면 몇 개야?\n\n(사람이 보고 있는 화면: 장면)');
-    expect(first!.appendSystemPrompt).toContain('- 장면: 1판, 승인 대기');
+    expect(first!.appendSystemPrompt).toContain('- 장면: v1, 승인 대기');
     expect(first!.resumeSessionId ?? null).toBeNull();
     expect(second!.resumeSessionId).toBe('chat-1');
     const turns = h.chat.turns(id);
@@ -120,7 +120,7 @@ describe('채팅으로 묻고 일부만 고치기', () => {
     expect(now[2]).toEqual({ ...was[2]!, visual: '칠판 그림', note: '천천히' });
     expect([now[0], now[1], now[3]]).toEqual([was[0], was[1], was[3]]);
     expect(h.stages.authorOf(after)).toBe('chat');
-    expect(h.chat.turns(id)[0]!.changes).toEqual([{ label: '장면 2판', items: ['장면 3'], screen: 'scenes' }]);
+    expect(h.chat.turns(id)[0]!.changes).toEqual([{ label: '장면 v2', items: ['장면 3'], screen: 'scenes' }]);
   });
 
   test('장면을 빼고 넣으면 번호를 다시 매긴다. 없는 번호와 바뀐 것 없는 수정은 이유를 돌려준다', async () => {
@@ -183,7 +183,7 @@ describe('도는 작업과 함께', () => {
       const r = await call(tools, 'edit_scenes', { edit: [{ no: 1, visual: '이어서 고침' }] });
       if (r.isError) {
         const jobId = Number(/작업 #(\d+)/.exec(r.text)![1]);
-        expect(req.appendSystemPrompt).toContain(`- #${jobId} 다시 하기`);
+        expect(req.appendSystemPrompt).toContain(`- #${jobId} 피드백 반영`);
         expect((await call(tools, 'continue_after_job', { jobId })).isError).toBe(false);
         return { sessionId: 'chat', text: '끝나면 고칠게요.' };
       }

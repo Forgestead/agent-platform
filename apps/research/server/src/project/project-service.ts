@@ -79,7 +79,7 @@ export class ProjectService {
   get(id: number): ProjectRow {
     const row = this.#db.select().from(project).where(eq(project.id, id)).get();
     if (row === undefined) {
-      throw new NotFoundError(`프로젝트 ${id} 가 없습니다.`);
+      throw new NotFoundError(`프로젝트 ${id}가 없습니다.`);
     }
     return row;
   }

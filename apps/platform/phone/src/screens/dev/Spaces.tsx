@@ -97,7 +97,7 @@ export function SpaceThread({ id, threadId }: { readonly id: number; readonly th
       <>
         <Head title="새 대화" back={href('dev', 'space', id)} />
         <main>
-          <Empty>PC 의 이 폴더에서 Claude 에게 시킬 일을 적으세요. 확인이 필요한 명령은 여기서 허용하거나 거부합니다.</Empty>
+          <Empty>PC의 이 폴더에서 Claude에게 시킬 일을 입력하세요. 확인이 필요한 명령은 여기서 허용하거나 거부합니다.</Empty>
         </main>
         <Composer placeholder="시킬 일이나 물을 것" send={async (q) => go(href('dev', 'space', id, await ask(q)))} />
       </>

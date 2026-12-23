@@ -193,7 +193,7 @@ describe('영상', () => {
       '/api/jobs?limit=30': [{ id: 1, projectId: 1, kind: 'PLAN', title: '기획', status: 'QUEUED', createdAt: 1, finishedAt: null }],
     });
     const v = await loadVideoHome(get);
-    expect(v.todo.map((i) => i.label)).toEqual(['판 승인']);
+    expect(v.todo.map((i) => i.label)).toEqual(['버전 승인']);
     expect(v.live).toHaveLength(1);
     expect(asked).toContain('/api/projects/2/lecture');
   });

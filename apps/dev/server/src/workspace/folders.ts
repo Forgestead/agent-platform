@@ -148,7 +148,7 @@ export class WorkspaceFolders {
     if (w !== null && store.findActiveIn(w.id).length > 0) {
       const sameMcp = keep || names(mcp.mcpServers).join(',') === mcpList(w, catalog.mcpNames()).join(',');
       if (!samePath(w.path, real) || m !== w.mode || !sameMcp) {
-        throw new InputError('요청을 처리하는 중에는 폴더·권한·MCP 를 바꿀 수 없습니다. 끝난 뒤 바꾸세요.');
+        throw new InputError('요청을 처리하는 중에는 폴더·권한·MCP를 바꿀 수 없습니다. 끝난 뒤 바꾸세요.');
       }
     }
     const values = { name: n, path: real, mode: m, mcpServers: mcp.mcpServers, opsMcp: mcp.opsMcp, skills: skillCsv };
@@ -180,11 +180,11 @@ export class WorkspaceFolders {
       throw new InputError(`작업 공간을 찾을 수 없습니다: #${id}`);
     }
     if (store.findActiveIn(id).length > 0) {
-      throw new InputError('요청을 처리하는 중입니다. 끝난 뒤(또는 중단한 뒤) 지우세요.');
+      throw new InputError('요청을 처리하는 중입니다. 끝난 뒤(또는 중단한 뒤) 삭제하세요.');
     }
     const busy = this.#c.fileWork.get(id);
     if (busy !== undefined) {
-      throw new InputError(`${busy} 중입니다. 끝난 뒤 지우세요.`);
+      throw new InputError(`${busy} 중입니다. 끝난 뒤 삭제하세요.`);
     }
     // 대화 기록을 지운다고 안내하므로 활동 로그(요청·도구 상세·답변이 들어 있다)도 함께 지운다
     for (const turnId of store.deleteWorkspace(id)) {

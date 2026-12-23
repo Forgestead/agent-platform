@@ -13,7 +13,7 @@ export const BIB_FILE = `${REFERENCES_DIR}/references.bib`;
 /** 사람이 관리하는 `references.bib` 가 이미 있을 때 서버가 대신 쓰는 bib. */
 export const SERVER_BIB_FILE = `${REFERENCES_DIR}/research-agent.bib`;
 export const NOTES_DIR = `${REFERENCES_DIR}/notes`;
-const GENERATED = '서버가 기록에서 만든 파일입니다. 고쳐도 다음 기록 때 다시 쓰입니다.';
+const GENERATED = '서버가 기록에서 만든 파일입니다. 수정해도 다음 기록 때 다시 쓰입니다.';
 /** 서버가 만든 bib 와 노트의 첫 줄 표식. */
 export const BIB_MARK = `% ${GENERATED}`;
 export const NOTE_MARK = `<!-- ${GENERATED} -->`;

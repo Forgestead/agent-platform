@@ -39,10 +39,10 @@ export class AgentReply {
     if (sessionId !== null) {
       s = sessions.find(sessionId);
       if (s === null || !isActive(s)) {
-        return `세션 ${sessionId} 은(는) 진행 중이 아닙니다. 화면을 새로고침해 주세요.`;
+        return `진행 중인 세션이 아닙니다(${sessionId}). 화면을 새로고침해 주세요.`;
       }
       if (!isWaiting(s)) {
-        return `${sessionRef(s)} 는 지금 ${s.state} 단계라 답변을 받지 않습니다.`;
+        return `${sessionRef(s)}는 지금 ${s.state} 단계라 답변을 받지 않습니다.`;
       }
     } else if (waiting.length === 1) {
       s = waiting[0]!;
@@ -52,7 +52,7 @@ export class AgentReply {
       return `확인 대기 중인 세션이 ${waiting.length}건입니다. 대상 세션을 지정해 주세요: ${waiting.map(sessionRef).join(', ')}`;
     }
     if (this.#c.queue.isBusy(s.id)) {
-      return `${sessionRef(s)} 의 이전 답변을 처리하는 중입니다. 잠시 후 다시 시도하세요.`;
+      return `${sessionRef(s)}의 이전 답변을 처리하는 중입니다. 잠시 후 다시 시도하세요.`;
     }
     const id = s.id;
     const reply = (text ?? '').trim();
@@ -61,7 +61,7 @@ export class AgentReply {
     }
     if (s.state === MERGE_WAIT && MERGE.has(norm(reply))) {
       // 화면의 병합은 보여 준 head SHA 를 함께 보내는 「병합」 버튼(/api/issues-merge)으로만(정한 것 (ak))
-      return '병합은 화면의 「병합」 버튼으로 해 주세요(보신 head 를 확인하고 병합합니다).';
+      return '병합은 화면의 「병합」 버튼으로 해 주세요(보신 head를 확인하고 병합합니다).';
     }
     if (s.state === MERGE_WAIT && isApproveOrVerify(reply)) {
       // 병합 대기의 「진행」·「검증」은 아무 일도 하지 않는다 — 「전달했습니다」로 답하면 화면이 성공으로 읽고 입력을 지운다
@@ -75,7 +75,7 @@ export class AgentReply {
     log.info(`이슈 ${sessionRef(s)} 답변 주입(관리 API)`);
     events.emit(id, REPLY, `모니터 답변: ${abbreviate(shown, 200)}`, shown);
     this.#c.queue.submitFor(id, () => this.handleReply(id, reply, expected, generation, extra), this.#replySlot(s));
-    return `${sessionRef(s)} 에 답변을 전달했습니다: ${abbreviate(shown, 80)}`; // 화면이 「전달했습니다」로 성공을 가린다(화면 계약)
+    return `${sessionRef(s)}에 답변을 전달했습니다: ${abbreviate(shown, 80)}`; // 화면이 「전달했습니다」로 성공을 가린다(화면 계약)
   }
 
   /** `note`: 「진행」과 함께 온 코멘트(없으면 null) — `injectReply` 참고. */
@@ -97,7 +97,7 @@ export class AgentReply {
     }
     if (expectedState !== null && expectedState !== s.state) {
       // 같은 대기 단계에 답변이 두 번 들어왔다(두 번 누름, PC 화면과 폰에서 함께): 앞 답변으로 단계가 이미 바뀌었으므로 버린다
-      events.emit(id, INFO, `답변 무시 — 대상 단계(${expectedState})가 이미 ${s.state} 로 바뀜: ${abbreviate(reply, 80)}`);
+      events.emit(id, INFO, `답변 무시 — 대상 단계(${expectedState})가 이미 ${s.state}로 바뀜: ${abbreviate(reply, 80)}`);
       notifier.send(
         `${PFX}앞선 답변으로 단계가 바뀌어 이 답변은 적용하지 않았습니다: 「${abbreviate(reply, 60)}」\n현재 ${s.state} — 필요하면 다시 답해 주세요.`,
       );
@@ -147,7 +147,7 @@ export class AgentReply {
       // PR 전 대기로 온 「병합」: 피드백(설계 다시·추가 수정)으로 읽지 않는다
       events.emit(id, INFO, `PR 전 「병합」 답변 무시: ${abbreviate(raw, 80)}`);
       notifier.send(
-        `${PFX}${sessionRef(s)} 는 아직 PR 전(${s.state})이라 병합할 수 없습니다. 병합 대기가 되면 화면의 「병합」 버튼으로 병합합니다.`,
+        `${PFX}${sessionRef(s)}는 아직 PR 전(${s.state})이라 병합할 수 없습니다. 병합 대기가 되면 화면의 「병합」 버튼으로 병합합니다.`,
       );
       return;
     }
@@ -173,7 +173,7 @@ export class AgentReply {
         // 코멘트가 붙은 진행: 반영되지 않은 요청을 둔 채 푸시하지 않는다 → 추가 수정·검증 뒤 다시 리뷰 확인
         // (리뷰 확인 자동이 켜져 있으면 그 검증이 통과·PASS 일 때 묻지 않고 올린다 — 모든 검증 회차에 같다)
         const then = this.#c.d.automation.autoReview()
-          ? '수정·검증 뒤 통과·리뷰어 PASS 면 리뷰 확인 자동으로 바로 올림'
+          ? '수정·검증 뒤 통과·리뷰어 PASS면 리뷰 확인 자동으로 바로 올림'
           : '수정·검증 뒤 다시 리뷰 확인';
         events.emit(id, INFO, `진행과 함께 온 코멘트 — 푸시 전에 반영합니다(${then})`);
         await this.#c.fix.fix(s, note, null);

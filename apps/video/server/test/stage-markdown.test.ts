@@ -40,7 +40,7 @@ describe('단계 문서', () => {
     };
     expect(stageMarkdown('PLAN', 1, plan, assets)).toBe(
       [
-        '# 기획 1판: Bun 소개',
+        '# 기획 v1: Bun 소개',
         '',
         '- 대상 시청자: 웹 개발자',
         '- 목표: 써 보게 한다',
@@ -68,10 +68,10 @@ describe('단계 문서', () => {
   test('대본: 구성마다 내레이션 인용, 읽는 시간과 넘침', () => {
     const script = timeScript([{ id: 'intro', name: '도입', seconds: 1, narration: '안녕하세요 여러분\n반갑습니다', onScreenText: '' }]);
     const md = stageMarkdown('SCRIPT', 2, script, assets);
-    expect(md).toContain('# 대본 2판');
+    expect(md).toContain('# 대본 v2');
     expect(md).toContain('## 1. 도입 (intro): 1초, 읽는 시간 1.9초 (넘침)');
     expect(md).toContain('> 안녕하세요 여러분\n> 반갑습니다');
-    expect(md).toContain('화면 글: (없음)');
+    expect(md).toContain('화면 텍스트: (없음)');
   });
 
   test('장면: 장면 표(종류 이름, 자료 출처)', () => {

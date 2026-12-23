@@ -108,8 +108,8 @@ export function createVideoServer(ctx: ToolContext, names: readonly VideoToolNam
     ),
     save_plan: tool(
       'save_plan',
-      '영상 기획을 새 판으로 기록한다. 제목, 대상 시청자, 목표, 길이(초), 말투, 핵심 메시지, 구성(id·이름·초·요약·쓸 자료). ' +
-        '다시 하기에서 같은 구성은 앞 판과 같은 id 를 쓴다.',
+      '영상 기획을 새 버전으로 기록한다. 제목, 대상 시청자, 목표, 길이(초), 말투, 핵심 메시지, 구성(id·이름·초·요약·쓸 자료). ' +
+        '다시 하기에서 같은 구성은 이전 버전과 같은 id 를 쓴다.',
       {
         title: text(120),
         audience: text(300).describe('대상 시청자'),
@@ -131,12 +131,12 @@ export function createVideoServer(ctx: ToolContext, names: readonly VideoToolNam
           // 이 판을 만들 때의 설정은 서버가 찍는다(Claude 입력에는 없다)
           const plan: PlanData = { ...args, madeWith: ctx.settings };
           const row = ctx.stages.save(ctx.projectId, 'PLAN', ctx.jobId, plan);
-          return `기획 ${row.version}판을 저장했습니다(구성 ${plan.sections.length}개, 합계 ${formatSeconds(total)} / 길이 ${formatSeconds(plan.durationSec)}).`;
+          return `기획(v${row.version})을 저장했습니다(구성 ${plan.sections.length}개, 합계 ${formatSeconds(total)} / 길이 ${formatSeconds(plan.durationSec)}).`;
         }),
     ),
     save_script: tool(
       'save_script',
-      `대본을 새 판으로 기록한다. 승인된 기획의 구성마다 id·이름·초·내레이션·화면 글. 읽는 시간은 서버가 한국어 초당 ${ctx.charsPerSec}자로 계산해 넘침을 알려 준다.`,
+      `대본을 새 버전으로 기록한다. 승인된 기획의 구성마다 id·이름·초·내레이션·화면 텍스트. 읽는 시간은 서버가 한국어 초당 ${ctx.charsPerSec}자로 계산해 넘침을 알려 준다.`,
       {
         sections: z.array(scriptSectionShape).min(1).max(30),
       },
@@ -152,7 +152,7 @@ export function createVideoServer(ctx: ToolContext, names: readonly VideoToolNam
           const row = ctx.stages.save(ctx.projectId, 'SCRIPT', ctx.jobId, script);
           const over = script.sections.filter((s) => s.overflow);
           return [
-            `대본 ${row.version}판을 저장했습니다(구성 ${script.sections.length}개, 배정 ${formatSeconds(script.totalSec)}, 읽는 시간 ${formatSeconds(script.readingTotalSec)}).`,
+            `대본(v${row.version})을 저장했습니다(구성 ${script.sections.length}개, 배정 ${formatSeconds(script.totalSec)}, 읽는 시간 ${formatSeconds(script.readingTotalSec)}).`,
             over.length > 0
               ? `넘침 ${over.length}개: ${over.map((s) => `${s.id}(${s.readingSec}초 > ${s.seconds}초)`).join(', ')}. 줄이거나 초를 늘려 다시 저장해도 됩니다.`
               : '넘친 구성은 없습니다.',
@@ -164,7 +164,7 @@ export function createVideoServer(ctx: ToolContext, names: readonly VideoToolNam
     ),
     save_scenes: tool(
       'save_scenes',
-      '장면 목록(스토리보드)을 새 판으로 기록한다. 장면마다 번호·초·화면 설명·내레이션 발췌·자료 출처·촬영/화면 종류·메모·대본 구성 id.',
+      '장면 목록(스토리보드)을 새 버전으로 기록한다. 장면마다 번호·초·화면 설명·내레이션 발췌·자료 출처·촬영/화면 종류·메모·대본 구성 id.',
       {
         scenes: z.array(sceneShape).min(1).max(200),
       },
@@ -188,7 +188,7 @@ export function createVideoServer(ctx: ToolContext, names: readonly VideoToolNam
           const sorted = [...args.scenes].sort((a, b) => a.no - b.no);
           const data: ScenesData = { scenes: sorted, totalSec: Math.round(sorted.reduce((sum, s) => sum + s.seconds, 0) * 10) / 10 };
           const row = ctx.stages.save(ctx.projectId, 'SCENES', ctx.jobId, data);
-          return `장면 ${row.version}판을 저장했습니다(장면 ${sorted.length}개, 모두 ${formatSeconds(data.totalSec)}).`;
+          return `장면(v${row.version})을 저장했습니다(장면 ${sorted.length}개, 모두 ${formatSeconds(data.totalSec)}).`;
         }),
     ),
     ask_question: tool(

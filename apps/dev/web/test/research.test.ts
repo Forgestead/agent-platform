@@ -201,7 +201,7 @@ describe('리서치 화면 계산', () => {
 
   test('작업 공간으로 넘길 글: 질문과 문서, 길면 자른다', () => {
     const text = workspaceDraft({ id: 5, question: '목록', resultMd: '# 결과\r\n내용' });
-    expect(text).toContain('리서치 #5 의 조사 결과');
+    expect(text).toContain('리서치 #5의 조사 결과');
     expect(text).toContain('질문: 목록\n\n# 결과\n내용');
     const long = workspaceDraft({ id: 6, question: 'q', resultMd: 'x'.repeat(WORKSPACE_DOC_MAX + 10) });
     expect(long).toContain('…(문서가 길어 여기까지만 붙였습니다 — 전체는 리서치 #6)');

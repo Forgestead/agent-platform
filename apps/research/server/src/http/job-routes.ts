@@ -52,7 +52,7 @@ export function jobRoutes(app: Hono, s: Services): void {
     const job = s.jobs.find(pathId(c.req.param('id')));
     const projectId = Number(job.scope);
     if (!Number.isInteger(projectId)) {
-      throw new InputError(`작업 ${job.id} 은 프로젝트 작업이 아닙니다.`);
+      throw new InputError(`작업 ${job.id}은 프로젝트 작업이 아닙니다.`);
     }
     const events = s.jobs.allEvents(job.id);
     return c.json<ChatChanges>({ edits: fileEdits(events, s.projects.get(projectId).root), commands: commandTimeline(events) });

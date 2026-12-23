@@ -35,12 +35,12 @@ export function Changes({
   }, [jobId, version]);
 
   if (error !== null) {
-    return <div className="a-err">바뀐 내용을 읽지 못했습니다: {error}</div>;
+    return <div className="a-err">바뀐 내용을 불러오지 못했습니다: {error}</div>;
   }
   if (data === null) {
     return (
       <div className="hint">
-        <span className="spin" aria-hidden="true" /> 읽는 중…
+        <span className="spin" aria-hidden="true" /> 불러오는 중…
       </div>
     );
   }
@@ -49,10 +49,10 @@ export function Changes({
 
 function EditList({ edits, projectId }: { readonly edits: readonly FileEdit[]; readonly projectId: number }) {
   if (edits.length === 0) {
-    return <div className="hint">편집 도구로 고친 내용이 없습니다(셸이 고친 파일은 여기 보이지 않습니다).</div>;
+    return <div className="hint">편집 도구로 수정한 내용이 없습니다(셸이 수정한 파일은 여기 보이지 않습니다).</div>;
   }
   return (
-    <div className="chg-list" aria-label="이 대화가 고친 내용">
+    <div className="chg-list" aria-label="이 대화가 수정한 내용">
       {edits.map((e, i) => {
         const hunks = e.hunks.map((h) => lineDiff(h.before, h.after));
         const stat = diffStat(hunks.flat());
@@ -64,7 +64,7 @@ function EditList({ edits, projectId }: { readonly edits: readonly FileEdit[]; r
               <a href={appUrl(api.fileUrl(projectId, e.path))} target="_blank" rel="noopener noreferrer" title="파일 열기(새 탭)">
                 {e.path}
               </a>
-              <span className="muted">{e.kind === 'write' ? '새로 씀' : '고침'}</span>
+              <span className="muted">{e.kind === 'write' ? '새로 씀' : '수정됨'}</span>
               <span className="chg-add">+{stat.added}</span>
               <span className="chg-del">-{stat.removed}</span>
               {e.truncated ? <span className="muted">(길어서 가운데를 줄여 기록함)</span> : null}
@@ -86,17 +86,17 @@ function EditList({ edits, projectId }: { readonly edits: readonly FileEdit[]; r
 
 function CommandList({ commands }: { readonly commands: readonly CommandView[] }) {
   if (commands.length === 0) {
-    return <div className="hint">돌린 명령이 없습니다.</div>;
+    return <div className="hint">실행한 명령이 없습니다.</div>;
   }
   return (
-    <ol className="chg-list" aria-label="이 대화가 돌린 명령과 출력">
+    <ol className="chg-list" aria-label="이 대화가 실행한 명령과 출력">
       {commands.map((c) => (
         <li key={c.id} className="chg-cmd">
           <code className="chg-cmdline" title={c.description ?? undefined}>
             {c.command}
           </code>
           {c.outputTail === '' ? (
-            <div className="hint">{c.ok === null ? '도는 중' : '출력 없음'}</div>
+            <div className="hint">{c.ok === null ? '실행 중' : '출력 없음'}</div>
           ) : (
             <pre className="term chg-out">
               {c.moreLines > 0 ? `… 앞 ${c.moreLines}줄 생략\n` : ''}

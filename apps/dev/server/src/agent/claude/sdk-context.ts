@@ -1,6 +1,7 @@
 import { defaultSpawn, type SpawnFn } from '@forgestead/agent-core/claude/child.ts';
 import { findClaude } from '@forgestead/agent-core/claude/locator.ts';
 import { DEFAULT_TIMING, type RunnerDeps, type Timing } from '@forgestead/agent-core/claude/runner.ts';
+import { defaultQuery, type QueryFn, type SilentDeps } from '@forgestead/agent-core/claude/silent-session.ts';
 import type { EnvMap } from '@forgestead/agent-core/config/env.ts';
 import { CallStats } from '@forgestead/agent-core/platform/port-health.ts';
 import { parseReset } from '@forgestead/agent-core/usage/limit-text.ts';
@@ -13,8 +14,10 @@ import { LiveInput } from './live-input.ts';
 import type { LimitSignal } from './review.ts';
 import { ReviewSupport } from './review-support.ts';
 import { SdkRun } from './sdk-run.ts';
-import { defaultQuery, GH_CONFIG_PREFIX, type QueryFn } from './silent-session.ts';
 import { forgesteadReads } from './tools.ts';
+
+/** 이슈 에이전트·질의 세션의 빈 gh 설정 폴더 이름 접두어(자격 차단). */
+export const GH_CONFIG_PREFIX = 'dev-agent-gh-';
 
 /** 실을 사용자 정의 MCP 서버(MCP 기능을 옮길 때 채운다). */
 export interface McpSelection {
@@ -129,6 +132,21 @@ export class SdkContext {
       executable: () => this.executable(),
       timing: this.timing,
       ghConfigPrefix: GH_CONFIG_PREFIX,
+    };
+  }
+
+  /** 입력 없이 한 가지만 묻는 세션(core `askSilently`)에 넘길 것. */
+  silentDeps(): SilentDeps {
+    const { killTree } = this.deps;
+    return {
+      executable: () => this.executable(),
+      ghConfigPrefix: GH_CONFIG_PREFIX,
+      port: this.deps.port,
+      query: this.query,
+      spawn: this.spawn,
+      osEnv: this.osEnv(),
+      stopGraceMs: this.timing.stopGraceMs,
+      ...(killTree === undefined ? {} : { killTree }),
     };
   }
 

@@ -107,21 +107,21 @@ const JOB_KINDS: Readonly<Record<string, string>> = {
   PLAN: '기획',
   SCRIPT: '대본',
   SCENES: '장면',
-  REVISE: '다시 하기',
+  REVISE: '피드백 반영',
   TOPICS: '주제 나누기',
-  EPISODE: '편 대본, 화면',
-  RENDER: '영상 만들기',
-  UPLOAD: '유튜브 올리기',
+  EPISODE: '강의 대본',
+  RENDER: '영상 생성',
+  UPLOAD: '유튜브 업로드',
   CHAT: '채팅',
 };
 const EPISODES: Readonly<Record<string, { readonly label: string; readonly tone: Tone }>> = {
-  PLANNED: { label: '주제 정함', tone: 'muted' },
-  WRITING: { label: '대본, 화면 쓰는 중', tone: 'run' },
-  WRITTEN: { label: '대본, 화면 완료', tone: 'wait' },
-  RENDERING: { label: '영상 만드는 중', tone: 'run' },
+  PLANNED: { label: '주제 확정', tone: 'muted' },
+  WRITING: { label: '대본 작성 중', tone: 'run' },
+  WRITTEN: { label: '대본 완료', tone: 'wait' },
+  RENDERING: { label: '영상 생성 중', tone: 'run' },
   RENDERED: { label: '영상 완료', tone: 'wait' },
-  UPLOADING: { label: '유튜브에 올리는 중', tone: 'run' },
-  UPLOADED: { label: '유튜브에 올림', tone: 'done' },
+  UPLOADING: { label: '업로드 중', tone: 'run' },
+  UPLOADED: { label: '업로드 완료', tone: 'done' },
   FAILED: { label: '실패', tone: 'fail' },
 };
 export const STAGES: readonly { readonly name: StageName; readonly label: string }[] = [
@@ -132,8 +132,8 @@ export const STAGES: readonly { readonly name: StageName; readonly label: string
 export const VERSION_STATUS: Readonly<Record<string, { readonly label: string; readonly tone: Tone }>> = {
   DRAFT: { label: '승인 대기', tone: 'wait' },
   APPROVED: { label: '승인함', tone: 'done' },
-  SUPERSEDED: { label: '지난 판', tone: 'muted' },
-  STALE: { label: '앞 단계가 바뀜', tone: 'wait' },
+  SUPERSEDED: { label: '이전 버전', tone: 'muted' },
+  STALE: { label: '이전 단계가 바뀜', tone: 'wait' },
 };
 export const PRIVACY: Readonly<Record<Privacy, string>> = { private: '비공개', unlisted: '일부 공개', public: '공개' };
 
@@ -158,8 +158,8 @@ export type EpisodeAction = 'render' | 'rerender' | 'upload' | 'reupload' | 'wri
 export const EPISODE_ACTIONS: Readonly<Record<EpisodeAction, string>> = {
   render: '대본 승인하고 영상 만들기',
   rerender: '영상 다시 만들기',
-  upload: '유튜브에 올리기',
-  reupload: '유튜브에 다시 올리기',
+  upload: '유튜브에 업로드',
+  reupload: '다시 업로드',
   write: '대본, 화면 다시 쓰기',
   publish: '공개로 바꾸기',
   unpublish: '비공개로 되돌리기',
@@ -247,8 +247,8 @@ export async function loadVideoHome(get: Get): Promise<HomeView> {
         platform: 'video',
         key: `r${p.id}`,
         title: p.name,
-        meta: p.openQuestions > 0 ? `답할 질문 ${p.openQuestions}개` : '새 판이 나왔습니다',
-        label: p.reviewPending ? '판 승인' : '질문',
+        meta: p.openQuestions > 0 ? `답할 질문 ${p.openQuestions}개` : '새 버전이 나왔습니다',
+        label: p.reviewPending ? '버전 승인' : '질문',
         tone: 'wait',
         href: href('video', p.id),
         at: p.createdAt,

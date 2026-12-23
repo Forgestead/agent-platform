@@ -74,7 +74,7 @@ describe('저절로 꺼졌을 때', () => {
     }
     await r.post('/dev/crash');
     await r.until('dev', 'failed');
-    expect(r.supervisor.view('dev').error).toContain('거듭 꺼져서');
+    expect(r.supervisor.view('dev').error).toContain('반복해서 종료되어');
     expect((await r.supervisor.start('dev')).state).toBe('running');
   });
 

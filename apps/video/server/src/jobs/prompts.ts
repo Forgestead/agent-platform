@@ -110,7 +110,7 @@ export function systemAppend(ctx: PromptContext): string {
   for (const row of ctx.upstream) {
     parts.push(
       '',
-      `## 승인된 ${STAGE_LABELS[row.stage]}(${row.version}판)`,
+      `## 승인된 ${STAGE_LABELS[row.stage]}(v${row.version})`,
       '',
       stageMarkdown(row.stage, row.version, row.data, ctx.assetNames),
     );
@@ -155,7 +155,7 @@ export function jobPrompt(ctx: PromptContext, job: PromptJob): string {
       ].join('\n');
     case 'SCRIPT':
       return [
-        '승인된 기획(시스템 프롬프트)의 구성마다 내레이션과 화면 글을 써서 save_script 로 기록하라.',
+        '승인된 기획(시스템 프롬프트)의 구성마다 내레이션과 화면 텍스트을 써서 save_script 로 기록하라.',
         '구성 id 와 초는 기획을 따른다. 저장 결과에 넘침이 있으면 내레이션을 줄여 다시 저장하라.',
       ].join('\n');
     case 'SCENES':
@@ -166,7 +166,7 @@ export function jobPrompt(ctx: PromptContext, job: PromptJob): string {
       ].join('\n');
     default:
       return [
-        `${STAGE_LABELS[job.stage]} ${job.version}판에 대한 피드백(시스템 프롬프트의 「이번 피드백」)을 반영해 고친 새 판을 ${SAVE_TOOL[job.stage]} 로 기록하라.`,
+        `${STAGE_LABELS[job.stage]}(v${job.version})에 대한 피드백(시스템 프롬프트의 「이번 피드백」)을 반영해 고친 새 버전을 ${SAVE_TOOL[job.stage]} 로 기록하라.`,
         '피드백이 닿지 않은 항목은 그대로 두고, 같은 구성은 같은 id 를 쓴다.',
         ...(job.stage === 'PLAN' && target !== null ? [targetLine(target)] : []),
         ...(job.stage === 'PLAN' ? clearedLines(ctx) : []),
@@ -192,10 +192,10 @@ function clearedLines(ctx: PromptContext): string[] {
   }
   const out: string[] = [];
   if (made.category !== null && ctx.project.category === null) {
-    out.push(`지금은 분류가 없다(고칠 판을 만들 때의 분류: ${CATEGORY_LABELS[made.category]}). 앞의 분류 지침은 따르지 않는다.`);
+    out.push(`지금은 분류가 없다(고칠 버전을 만들 때의 분류: ${CATEGORY_LABELS[made.category]}). 앞의 분류 지침은 따르지 않는다.`);
   }
   if (made.targetSec !== null && ctx.project.targetSec === null) {
-    out.push(`지금은 목표 길이가 없다(고칠 판을 만들 때의 목표 길이: ${formatSeconds(made.targetSec)}). 앞의 길이 제한은 따르지 않는다.`);
+    out.push(`지금은 목표 길이가 없다(고칠 버전을 만들 때의 목표 길이: ${formatSeconds(made.targetSec)}). 앞의 길이 제한은 따르지 않는다.`);
   }
   return out;
 }
@@ -282,7 +282,7 @@ function questionsBlock(ctx: PromptContext): string[] {
 }
 
 function reviseBlock(ctx: PromptContext, row: StageOutputRow): string[] {
-  const label = `${STAGE_LABELS[row.stage]} ${row.version}판`;
+  const label = `${STAGE_LABELS[row.stage]} v${row.version}`;
   const out = ['', `## 이번 피드백(${label})`, ''];
   const fb = row.feedback;
   if (fb === null) {
@@ -295,16 +295,16 @@ function reviseBlock(ctx: PromptContext, row: StageOutputRow): string[] {
       out.push('', '항목별:', ...fb.comments.map((c) => `- ${itemLabel(row.stage, row.data, c.item)}: ${c.text}`));
     }
   }
-  out.push('', `## 고칠 판(${label})`, '');
+  out.push('', `## 고칠 버전(${label})`, '');
   if (ctx.revisedBy === 'chat') {
     out.push(
-      '이 판은 사람이 채팅으로 시켜 일부를 고친 판이다(이 대화에서 네가 저장한 판과 다를 수 있다). 아래 문서를 기준으로, 피드백이 바꾸라고 한 곳이 아니면 그대로 둔다.',
+      '이 버전은 사람이 채팅으로 시켜 일부를 고친 버전이다(이 대화에서 네가 저장한 버전과 다를 수 있다). 아래 문서를 기준으로, 피드백이 바꾸라고 한 곳이 아니면 그대로 둔다.',
       '',
     );
   } else if (ctx.revisedBy === 'person') {
     // 이어 쓰는 세션은 사람이 고치기 전의 판을 기억한다 — 아래 문서가 기준임을 알린다
     out.push(
-      '이 판은 사람이 화면에서 직접 고친 판이다(이 대화에서 네가 저장한 판과 다를 수 있다). 아래 문서를 기준으로, 사람이 고친 글은 피드백이 바꾸라고 한 곳이 아니면 그대로 둔다.',
+      '이 버전은 사람이 화면에서 직접 고친 버전이다(이 대화에서 네가 저장한 버전과 다를 수 있다). 아래 문서를 기준으로, 사람이 고친 글은 피드백이 바꾸라고 한 곳이 아니면 그대로 둔다.',
       '',
     );
   }

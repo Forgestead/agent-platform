@@ -77,7 +77,7 @@ export class AgentFix {
         }
         this.#c.toWait(s, DESIGN_WAIT);
         this.#c.notifyWait(
-          `${PFX}사용량 한도로 수정을 시작하지 못했습니다 ${sessionRef(s)}. 리셋(${usage.limitUntilText()}) 후 「진행」으로 다시 시작하세요.`,
+          `${PFX}사용량 한도로 수정을 시작하지 못했습니다 ${sessionRef(s)}. 초기화(${usage.limitUntilText()}) 후 「진행」으로 다시 시작하세요.`,
         );
         return;
       }
@@ -159,7 +159,7 @@ export class AgentFix {
     events.emit(s.id, ERROR, `수정 단계 중단: ${reason} — 작업트리 변경을 보존하고 리뷰 대기로 넘깁니다`, stat);
     // 앞 회차의 진짜 요약(## 변경 요약 / ## 커밋 메시지)이 있으면 지우지 않는다 — 안내문이 커밋 제목·PR 본문으로 올라간 일이 있었다
     const note =
-      `## 중단 안내\n⏱ ${reason}\n세션이 중간에 끊겨 이번 라운드의 보고가 없습니다. 아래 diff --stat 과 대시보드 diff 로 확인하세요.\n` +
+      `## 중단 안내\n⏱ ${reason}\n세션이 중간에 끊겨 이번 라운드의 보고가 없습니다. 아래 diff --stat과 대시보드 diff로 확인하세요.\n` +
       '이어서 하려면 「피드백: 이어서 진행」(같은 세션을 재개해 남은 작업을 계속), 이대로 올리려면 「진행」(푸시 전에 변경 요약을 다시 생성합니다).';
     const prev = s.changeSummary;
     s.changeSummary = prev !== null && hasRealSummary(prev) ? `${prev.trim()}\n\n${note}` : note;

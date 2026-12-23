@@ -27,10 +27,10 @@ export function PlatformOff({ p }: { readonly p: PlatformOverview }) {
       <p>
         {why ??
           (p.state === 'missing'
-            ? '이 PC 에 설치되어 있지 않습니다.'
+            ? '이 PC에 설치되어 있지 않습니다.'
             : waiting
-              ? '다 켜지면 저절로 열립니다.'
-              : '켜면 보던 화면이 바로 열립니다.')}
+              ? '준비되면 자동으로 열립니다.'
+              : '실행하면 이 화면이 열립니다.')}
       </p>
       {p.state === 'missing' ? null : (
         <button
@@ -39,7 +39,7 @@ export function PlatformOff({ p }: { readonly p: PlatformOverview }) {
           disabled={waiting || p.state === 'stopping'}
           onClick={() => run(() => api.enable(p.id, true))}
         >
-          {waiting ? '켜는 중' : '켜기'}
+          {waiting ? '시작 중' : '실행'}
         </button>
       )}
       {p.output.length === 0 ? null : <pre className="out">{p.output.join('\n')}</pre>}

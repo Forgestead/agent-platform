@@ -96,9 +96,9 @@ function RunDetail({ projectId, run }: { readonly projectId: number; readonly ru
   const stop = async () => {
     if (
       !(await confirmAsk({
-        title: '실험 멈추기',
+        title: '실험 중지',
         body: `실행 #${run.id}(${run.profile})을 멈춥니다. 그때까지의 결과 파일은 남습니다.`,
-        ok: '멈추기',
+        ok: '중지',
         danger: true,
       }))
     ) {
@@ -106,7 +106,7 @@ function RunDetail({ projectId, run }: { readonly projectId: number; readonly ru
     }
     try {
       await api.harness.stopRun(projectId, run.id);
-      toast('멈추기를 보냈습니다.', 'ok');
+      toast('중지를 요청했습니다.', 'ok');
     } catch (e) {
       toast(errorText(e), 'err');
     }

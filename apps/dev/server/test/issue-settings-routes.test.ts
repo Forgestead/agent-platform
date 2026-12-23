@@ -68,7 +68,7 @@ function setup(opts: { createPr?: boolean; enabled?: boolean } = {}) {
 }
 
 describe('프로젝트 설정 API', () => {
-  test('조회: 저장값·지금 쓰는 값·제안·.env 의 검사 명령, 대상이 아니면 error', async () => {
+  test('조회: 저장값·지금 쓰는 값·제안·.env의 검사 명령, 대상이 아니면 error', async () => {
     const { call } = setup();
     expect((await call('GET', '/api/project-settings?path=acme/shop')).body).toEqual({
       path: 'acme/shop',
@@ -92,7 +92,7 @@ describe('프로젝트 설정 API', () => {
     const { call, projects } = setup();
     expect((await call('POST', '/api/project-settings', { path: 'acme/shop', devBranch: 'nope' })).body).toEqual({
       ok: false,
-      result: "acme/shop 에 'nope' 브랜치가 없습니다.",
+      result: "acme/shop에 'nope' 브랜치가 없습니다.",
     });
     const saved = await call('POST', '/api/project-settings', {
       path: 'acme/shop',
@@ -148,16 +148,16 @@ describe('이슈 자동화 API', () => {
     expect((await call('POST', '/api/issue-automation', { which: 'design' })).status).toBe(400);
   });
 
-  test('PR 뒤 자동화·CI 항목·브랜치 지우기(§6-3)', async () => {
+  test('PR 뒤 자동화·CI 항목·브랜치 삭제(§6-3)', async () => {
     const { call, automation } = setup();
     const pr = await call('POST', '/api/issue-automation', { which: 'pr', on: 'true' });
     expect(pr.body.ok).toBe(true);
-    expect(pr.body.result).toStartWith('PR 뒤 자동화 켬 — 다음에 PR 을 올리는 세션부터');
+    expect(pr.body.result).toStartWith('PR 뒤 자동화 켬 — 다음에 PR을 올리는 세션부터');
     expect(automation.prAutomation()).toBe(true);
     expect((await call('POST', '/api/issue-automation', { which: 'pr', on: 'false' })).body.result).toStartWith('PR 뒤 자동화 끔');
     await call('POST', '/api/issue-automation', { which: 'pr', on: 'true' });
     expect((await call('POST', '/api/issue-automation', { which: 'deleteBranch', on: 'false' })).body.result).toStartWith(
-      '병합 뒤 브랜치 지우기 끔',
+      '병합 뒤 브랜치 삭제 끔',
     );
     expect((await call('POST', '/api/issue-automation', { which: 'ciTimeoutMin', value: '90' })).body).toEqual({
       ok: true,
@@ -165,7 +165,7 @@ describe('이슈 자동화 API', () => {
     });
     expect((await call('POST', '/api/issue-automation', { which: 'ciFixMax', value: '0' })).body).toEqual({
       ok: true,
-      result: 'CI 수정 반복 상한 0회(CI 가 실패하면 늘 사람에게)',
+      result: 'CI 수정 반복 상한 0회(CI가 실패하면 항상 사람에게)',
     });
     expect((await call('POST', '/api/issue-automation', { which: 'ciFixMax', value: '3' })).body).toEqual({
       ok: true,
@@ -193,7 +193,7 @@ describe('이슈 자동화 API', () => {
     const { call, automation } = setup();
     expect((await call('POST', '/api/issue-automation', { which: 'reviewLevel', value: 'medium' })).body).toEqual({
       ok: true,
-      result: 'PR 리뷰 수준 medium — CI 가 통과하면 버그와 CLAUDE.md 규칙을 봅니다(더 오래 걸림, 다음 리뷰부터)',
+      result: 'PR 리뷰 수준 medium — CI가 통과하면 버그와 CLAUDE.md 규칙을 봅니다(더 오래 걸림, 다음 리뷰부터)',
     });
     expect(automation.reviewLevel()).toBe('medium');
     expect((await call('POST', '/api/issue-automation', { which: 'reviewLevel', value: 'off' })).body.result).toStartWith('PR 리뷰 끔');
@@ -211,7 +211,7 @@ describe('이슈 자동화 API', () => {
     });
     expect((await call('POST', '/api/issue-automation', { which: 'reviewFixMax', value: '0' })).body).toEqual({
       ok: true,
-      result: '리뷰 수정 반복 상한 0회(리뷰가 지적하면 늘 사람에게)',
+      result: '리뷰 수정 반복 상한 0회(리뷰가 지적하면 항상 사람에게)',
     });
     expect((await call('POST', '/api/issue-automation', { which: 'reviewFixMax', value: '6' })).body).toEqual({
       ok: false,
@@ -233,7 +233,7 @@ describe('이슈 자동화 API', () => {
     });
     expect((await call('POST', '/api/issue-automation', { which: 'syncMax', value: '0' })).body).toEqual({
       ok: true,
-      result: '기준 브랜치 합치기 상한 0회(뒤처짐·충돌은 늘 사람에게)',
+      result: '기준 브랜치 합치기 상한 0회(뒤처짐·충돌은 항상 사람에게)',
     });
     expect((await call('POST', '/api/issue-automation', { which: 'syncMax', value: '6' })).body).toEqual({
       ok: false,
@@ -243,13 +243,13 @@ describe('이슈 자동화 API', () => {
     expect((await call('GET', '/api/issue-automation')).body.syncMax).toBe(0);
   });
 
-  test('ISSUE_CREATE_PR=false 면 켜도 적용되지 않는다고 알린다', async () => {
+  test('ISSUE_CREATE_PR=false면 켜도 적용되지 않는다고 알린다', async () => {
     const { call } = setup({ createPr: false });
     const post = await call('POST', '/api/issue-automation', { which: 'pr', on: 'true' });
-    expect(post.body.result).toBe('PR 뒤 자동화 켬 — 단, ISSUE_CREATE_PR=false 라 PR 을 만들지 않아 적용되지 않습니다');
+    expect(post.body.result).toBe('PR 뒤 자동화 켬 — 단, ISSUE_CREATE_PR=false라 PR을 만들지 않아 적용되지 않습니다');
     const view = (await call('GET', '/api/issue-automation')).body;
     expect([view.prAutomation, view.createPr]).toEqual([true, false]);
-    expect(view.autoMergeNote).toBe('PR 을 만들지 않는 설치입니다(ISSUE_CREATE_PR=false) — 자동 병합 관문이 돌지 않습니다');
+    expect(view.autoMergeNote).toBe('PR을 만들지 않는 설치입니다(ISSUE_CREATE_PR=false) — 자동 병합 관문이 돌지 않습니다');
   });
 });
 
@@ -291,7 +291,7 @@ describe('프로젝트 설정 API — 병합 방식(§6-4)', () => {
 });
 
 const PAGE_ONLY = { ok: false, result: '자동 병합 설정은 화면에서만 바꿉니다.' };
-const TOUCHED = ' — 이 시각 전에 PR 을 올린 세션은 자동 병합하지 않고 사람에게 넘깁니다';
+const TOUCHED = ' — 이 시각 전에 PR을 올린 세션은 자동 병합하지 않고 사람에게 넘깁니다';
 
 describe('자동 병합 설정 API(3.7.0)', () => {
   test('화면에서 온 요청만 받는다 — Origin 없는 호출은 200 ok:false, 아무것도 바꾸지 않는다', async () => {
@@ -318,7 +318,7 @@ describe('자동 병합 설정 API(3.7.0)', () => {
     expect((await call('POST', '/api/issue-automation', { which: 'design', on: 'true' })).body.ok).toBe(true);
   });
 
-  test('형이 틀린 입력은 Origin 과 무관하게 400(모르는 모드·정수가 아님·빠진 값)', async () => {
+  test('형이 틀린 입력은 Origin과 무관하게 400(모르는 모드·정수가 아님·빠진 값)', async () => {
     const { call } = setup();
     for (const headers of [{}, PAGE]) {
       for (const form of [
@@ -340,15 +340,15 @@ describe('자동 병합 설정 API(3.7.0)', () => {
     await page('/api/issue-automation', { which: 'pr', on: 'true' });
     expect((await page('/api/issue-automation', { which: 'autoMerge', value: 'off' })).body).toEqual({
       ok: true,
-      result: '자동 병합 끔 — 관문을 평가하지 않습니다(리뷰를 통과한 PR 은 지금처럼 병합 대기로 사람에게 넘깁니다)',
+      result: '자동 병합 끔 — 관문을 평가하지 않습니다(리뷰를 통과한 PR은 지금처럼 병합 대기로 사람에게 넘깁니다)',
     });
     expect((await page('/api/issue-automation', { which: 'autoMerge', value: ' OBSERVE ' })).body).toEqual({
       ok: true,
-      result: '자동 병합 관찰 — 리뷰를 통과한 PR 마다 관문을 평가해 「자동이었다면 병합했을까」만 기록합니다(병합은 사람이 합니다)',
+      result: '자동 병합 관찰 — 리뷰를 통과한 PR마다 관문을 평가해 「자동이었다면 병합했을까」만 기록합니다(병합은 사람이 합니다)',
     });
     expect(notices).toHaveLength(0);
     const on = await page('/api/issue-automation', { which: 'autoMerge', value: 'on' });
-    expect(on.body).toEqual({ ok: true, result: `자동 병합 켬 — 관문을 모두 통과한 PR 은 봇이 병합합니다(하루 10건까지)${TOUCHED}` });
+    expect(on.body).toEqual({ ok: true, result: `자동 병합 켬 — 관문을 모두 통과한 PR은 봇이 병합합니다(하루 10건까지)${TOUCHED}` });
     expect(automation.autoMerge()).toBe('on');
     expect(automation.policyAt()).toBe(NOW.getTime());
     expect(notices).toEqual([
@@ -356,13 +356,13 @@ describe('자동 병합 설정 API(3.7.0)', () => {
         kind: 'system',
         level: 'warn',
         title: '자동 병합 설정이 바뀜: 자동 병합 모드 관찰 → 켬',
-        body: '이 시각 전에 PR 을 올린 세션은 자동 병합하지 않고 사람에게 넘깁니다.',
+        body: '이 시각 전에 PR을 올린 세션은 자동 병합하지 않고 사람에게 넘깁니다.',
         link: '/settings#s=automation',
       },
     ]);
     // 이미 켬이면 다시 알리지 않는다
     expect((await page('/api/issue-automation', { which: 'autoMerge', value: 'on' })).body.result).toBe(
-      '자동 병합 켬 — 관문을 모두 통과한 PR 은 봇이 병합합니다(하루 10건까지)',
+      '자동 병합 켬 — 관문을 모두 통과한 PR은 봇이 병합합니다(하루 10건까지)',
     );
     await page('/api/issue-automation', { which: 'autoMerge', value: 'off' });
     await page('/api/issue-automation', { which: 'autoMerge', value: 'on' });
@@ -372,12 +372,12 @@ describe('자동 병합 설정 API(3.7.0)', () => {
     ]);
   });
 
-  test('모드 켬의 답: 멈춘 저장소와 돌지 않는 까닭을 함께 알린다', async () => {
+  test('모드 켬의 답: 멈춘 저장소와 돌지 않는 이유를 함께 알린다', async () => {
     const { page, automation } = setup();
     automation.pauseMerge('acme/shop', '예상하지 못한 병합', NOW);
     const on = await page('/api/issue-automation', { which: 'autoMerge', value: 'on' });
     expect(on.body.result).toBe(
-      `자동 병합 켬 — 관문을 모두 통과한 PR 은 봇이 병합합니다(하루 10건까지)${TOUCHED} · 자동 병합을 멈춘 저장소 1곳(acme/shop)은 재개해야 병합합니다 · 단, PR 뒤 자동화가 꺼져 있습니다 — 자동 병합 관문이 돌지 않습니다`,
+      `자동 병합 켬 — 관문을 모두 통과한 PR은 봇이 병합합니다(하루 10건까지)${TOUCHED} · 자동 병합을 멈춘 저장소 1곳(acme/shop)은 재개해야 병합합니다 · 단, PR 뒤 자동화가 꺼져 있습니다 — 자동 병합 관문이 돌지 않습니다`,
     );
     expect((await page('/api/issue-automation', { which: 'autoMerge', value: 'observe' })).body.result).toEndWith(
       ' · 단, PR 뒤 자동화가 꺼져 있습니다 — 자동 병합 관문이 돌지 않습니다',
@@ -433,7 +433,7 @@ describe('자동 병합 설정 API(3.7.0)', () => {
     ]);
   });
 
-  test('리뷰 수준: medium → low 와 off → low·medium 이 관문을 약하게 한다(정책 시각·알림), off 로 내리거나 low → medium 은 아니다', async () => {
+  test('리뷰 수준: medium → low와 off → low·medium이 관문을 약하게 한다(정책 시각·알림), off로 내리거나 low → medium은 아니다', async () => {
     const { call, automation, notices } = setup();
     await call('POST', '/api/issue-automation', { which: 'reviewLevel', value: 'medium' }); // low → medium: 강해짐
     await call('POST', '/api/issue-automation', { which: 'reviewLevel', value: 'off' }); // 관문이 돌지 않음
@@ -460,7 +460,7 @@ describe('자동 병합 설정 API(3.7.0)', () => {
     const { page, automation, notices } = setup();
     expect((await page('/api/issue-automation', { which: 'riskPaths', value: 'deploy/\r\n!docs/**' })).body).toEqual({
       ok: false,
-      result: '위험 경로를 저장하지 않았습니다(2번째 줄): 「!」로 빼는 줄은 쓸 수 없습니다 — 위험 경로는 더하기만 합니다',
+      result: '위험 경로를 저장하지 않았습니다(2번째 줄): 「!」로 빼는 줄은 쓸 수 없습니다 — 위험 경로는 추가만 할 수 있습니다',
     });
     expect(automation.riskPaths()).toBe('');
 
@@ -468,7 +468,7 @@ describe('자동 병합 설정 API(3.7.0)', () => {
     expect((await page('/api/issue-automation', { which: 'riskPaths', value: '# 배포\ndeploy/\nsecrets' })).body).toEqual({
       ok: true,
       result:
-        '위험 경로 저장 — 사용자 줄 2개(고정 목록과 함께 봅니다) · 끝에 「/」가 없는 줄 1개는 그 이름의 파일에만 맞습니다 — 폴더라면 「이름/」으로 적으세요',
+        '위험 경로 저장 — 사용자 줄 2개(고정 목록과 함께 봅니다) · 끝에 「/」가 없는 줄 1개는 그 이름의 파일에만 맞습니다 — 폴더라면 「이름/」으로 입력하세요',
     });
     expect(automation.riskPaths()).toBe('# 배포\ndeploy/\nsecrets');
     expect(notices).toHaveLength(0);
@@ -495,7 +495,7 @@ describe('자동 병합 설정 API(3.7.0)', () => {
     expect(notices.map((n) => n.title)).toEqual(['자동 병합 설정이 바뀜: 사용자 위험 경로 받을 수 없는 값 → 1줄']);
   });
 
-  test('재개: 멈춘 저장소만, 저장된 이름으로 알리고 정책 시각을 올린다, 목록이 손상됐으면 고치지 않는다', async () => {
+  test('재개: 멈춘 저장소만, 저장된 이름으로 알리고 정책 시각을 올린다, 목록이 손상됐으면 수정하지 않는다', async () => {
     const { page, automation, settings, notices } = setup();
     expect((await page('/api/issue-automation', { which: 'mergeResume', project: 'acme/shop' })).body).toEqual({
       ok: false,
@@ -515,7 +515,7 @@ describe('자동 병합 설정 API(3.7.0)', () => {
     settings.set('issue_auto_merge_paused', '{깨짐');
     expect((await page('/api/issue-automation', { which: 'mergeResume', project: 'acme/shop' })).body).toEqual({
       ok: false,
-      result: '멈춘 저장소 목록(issue_auto_merge_paused)이 손상돼 고치지 않았습니다 — 관문은 그동안 모든 PR 을 보류합니다.',
+      result: '멈춘 저장소 목록(issue_auto_merge_paused)이 손상돼 수정하지 않았습니다 — 관문은 그동안 모든 PR을 보류합니다.',
     });
     expect(settings.get('issue_auto_merge_paused')).toBe('{깨짐');
     expect(notices).toHaveLength(1);
@@ -524,26 +524,26 @@ describe('자동 병합 설정 API(3.7.0)', () => {
   test('PR 뒤 자동화·리뷰 수준의 답이 자동 병합 모드를 따른다', async () => {
     const { page } = setup();
     expect((await page('/api/issue-automation', { which: 'pr', on: 'true' })).body.result).toBe(
-      'PR 뒤 자동화 켬 — 다음에 PR 을 올리는 세션부터 일반 PR 로 올리고 CI 를 지켜봅니다(자동 병합은 관찰 — 관문을 평가해 기록만 하고 병합은 사람이 합니다)',
+      'PR 뒤 자동화 켬 — 다음에 PR을 올리는 세션부터 일반 PR로 올리고 CI를 지켜봅니다(자동 병합은 관찰 — 관문을 평가해 기록만 하고 병합은 사람이 합니다)',
     );
     expect((await page('/api/issue-automation', { which: 'reviewLevel', value: 'off' })).body.result).toBe(
-      'PR 리뷰 끔 — CI 가 통과하면 리뷰 없이 병합 대기로 알립니다 — 자동 병합 관문도 돌지 않습니다',
+      'PR 리뷰 끔 — CI가 통과하면 리뷰 없이 병합 대기로 알립니다 — 자동 병합 관문도 돌지 않습니다',
     );
     expect((await page('/api/issue-automation', { which: 'pr', on: 'false' })).body.result).toEndWith(
       '사람에게 넘깁니다) — 자동 병합 관문도 돌지 않습니다',
     );
     await page('/api/issue-automation', { which: 'autoMerge', value: 'on' });
     expect((await page('/api/issue-automation', { which: 'pr', on: 'true' })).body.result).toEndWith(
-      '(자동 병합 켬 — 관문을 모두 통과한 PR 은 봇이 병합합니다)',
+      '(자동 병합 켬 — 관문을 모두 통과한 PR은 봇이 병합합니다)',
     );
     await page('/api/issue-automation', { which: 'autoMerge', value: 'off' });
     expect((await page('/api/issue-automation', { which: 'pr', on: 'true' })).body.result).toEndWith('(병합은 사람이 합니다)');
     expect((await page('/api/issue-automation', { which: 'reviewLevel', value: 'off' })).body.result).toBe(
-      'PR 리뷰 끔 — CI 가 통과하면 리뷰 없이 병합 대기로 알립니다',
+      'PR 리뷰 끔 — CI가 통과하면 리뷰 없이 병합 대기로 알립니다',
     );
   });
 
-  test('조회의 autoMergeNote: 모드 끔이면 null, 돌 수 있으면 null, 아니면 까닭', async () => {
+  test('조회의 autoMergeNote: 모드 끔이면 null, 돌 수 있으면 null, 아니면 이유', async () => {
     const off = setup({ enabled: false });
     expect((await off.call('GET', '/api/issue-automation')).body.autoMergeNote).toStartWith('이슈 에이전트가 꺼져 있습니다(ISSUE_ENABLED)');
     database.close();
@@ -556,7 +556,7 @@ describe('자동 병합 설정 API(3.7.0)', () => {
     expect((await call('GET', '/api/issue-automation')).body.autoMergeNote).toBeNull();
   });
 
-  test('모르는 which 는 400', async () => {
+  test('모르는 which는 400', async () => {
     const { page } = setup();
     const res = await page('/api/issue-automation', { which: 'autoMergeX', value: 'on', on: 'true' });
     expect(res.status).toBe(400);
@@ -564,7 +564,7 @@ describe('자동 병합 설정 API(3.7.0)', () => {
 });
 
 describe('프로젝트 설정 API — 배포 브랜치로도 자동 병합(3.7.0)', () => {
-  test('autoMergeDeploy 는 화면에서만 — Origin 없으면 요청 전체를 받지 않는다, 틀린 값은 400', async () => {
+  test('autoMergeDeploy는 화면에서만 — Origin 없으면 요청 전체를 받지 않는다, 틀린 값은 400', async () => {
     const { call, projects } = setup();
     expect(
       (await call('POST', '/api/project-settings', { path: 'acme/shop', autoMergeDeploy: 'true', devBranch: 'develop' })).body,
@@ -583,7 +583,7 @@ describe('프로젝트 설정 API — 배포 브랜치로도 자동 병합(3.7.0
     const { page, projects, automation, notices } = setup();
     expect((await page('/api/project-settings', { path: 'other/x', autoMergeDeploy: 'true' })).body).toEqual({
       ok: false,
-      result: "'other/x' 는 대상 프로젝트가 아닙니다.",
+      result: "'other/x'는 대상 프로젝트가 아닙니다.",
     });
     expect((await page('/api/project-settings', { path: 'acme/shop', autoMergeDeploy: 'true' })).body.ok).toBe(true);
     expect(projects.autoMergeDeploy('acme/shop')).toBe(true);
@@ -593,7 +593,7 @@ describe('프로젝트 설정 API — 배포 브랜치로도 자동 병합(3.7.0
         kind: 'system',
         level: 'warn',
         title: '자동 병합 설정이 바뀜: acme/shop 배포 브랜치로도 자동 병합 꺼짐 → 켬',
-        body: '이 시각 전에 PR 을 올린 세션은 자동 병합하지 않고 사람에게 넘깁니다.',
+        body: '이 시각 전에 PR을 올린 세션은 자동 병합하지 않고 사람에게 넘깁니다.',
         link: '/settings#s=projects&p=acme%2Fshop',
       },
     ]);
@@ -624,7 +624,7 @@ describe('프로젝트 설정 API — 배포 브랜치로도 자동 병합(3.7.0
 });
 
 describe('이슈 자동화 통계 API', () => {
-  test('days 를 1~365 로 맞추고(숫자가 아니면 30) IssueAutomationStats 모양으로 답한다', async () => {
+  test('days를 1~365로 맞추고(숫자가 아니면 30) IssueAutomationStats 모양으로 답한다', async () => {
     const { call } = setup();
     const empty = {
       prs: 0,

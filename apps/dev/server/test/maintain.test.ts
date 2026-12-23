@@ -219,7 +219,7 @@ describe('플랫폼 관리: 순수 함수', () => {
     expect(locateRepo(off, repo)).toEqual({ repo: null, reason: '꺼져 있습니다(MAINTAIN_ENABLED=false).' });
     expect(locateRepo({ enabled: true, repoDir: repo }, base)).toEqual({ repo, reason: null });
     expect(locateRepo({ enabled: true, repoDir: base }, base).reason).toBe(
-      `MAINTAIN_REPO_DIR(${base}) 가 플랫폼 소스 저장소가 아닙니다(.git · server/src/main.ts 필요).`,
+      `MAINTAIN_REPO_DIR(${base})가 플랫폼 소스 저장소가 아닙니다(.git · server/src/main.ts 필요).`,
     );
     expect(locateRepo({ enabled: true, repoDir: null }, repo)).toEqual({ repo, reason: null });
     expect(locateRepo({ enabled: true, repoDir: null }, join(repo, 'server'))).toEqual({ repo, reason: null });
@@ -304,13 +304,13 @@ describe('플랫폼 관리: 접수·실행', () => {
     expect(() => h.service.submit('a', null, 'gpt')).toThrow('모델은 [fable, opus, sonnet, haiku] 중 하나여야 합니다: gpt');
     expect(() => h.service.submit('a', 99, null)).toThrow('이어갈 대화를 찾을 수 없습니다: #99');
     h.usage.limited = true;
-    expect(() => h.service.submit('a', null, null)).toThrow('Claude 사용량 한도에 걸려 있습니다. 리셋(14:20) 뒤에 보내 주세요.');
+    expect(() => h.service.submit('a', null, null)).toThrow('Claude 사용량 한도에 걸려 있습니다. 초기화(14:20) 뒤에 보내 주세요.');
     h.usage.limited = false;
     const run = held();
     h.agent.script.push(run.step);
     h.service.submit('하나', null, null);
     // 저장소를 직접 고치므로 한 번에 하나
-    expect(() => h.service.submit('둘', null, null)).toThrow('앞선 요청을 처리하는 중입니다. 끝난 뒤(또는 중단한 뒤) 보내 주세요.');
+    expect(() => h.service.submit('둘', null, null)).toThrow('이전 요청을 처리하는 중입니다. 끝난 뒤(또는 중단한 뒤) 보내 주세요.');
     await run.started;
     run.finish(result('끝'));
     await h.service.idle();
@@ -371,7 +371,7 @@ describe('플랫폼 관리: 중단·기동 정리', () => {
     const t = h.service.submit('길게', null, null);
     await run.started;
     h.agent.killable.add('sid-1');
-    expect(h.service.abort(t.id)).toBe('중단을 요청했습니다. 그때까지 고친 내용은 저장소에 남습니다.');
+    expect(h.service.abort(t.id)).toBe('중단을 요청했습니다. 그때까지 변경한 내용은 저장소에 남습니다.');
     expect(h.agent.killed).toEqual(['sid-1']);
     run.finish(result('여기까지'));
     await h.service.idle();
@@ -406,7 +406,7 @@ describe('플랫폼 관리: 중단·기동 정리', () => {
     h.service.start();
     expect([h.store.find(running.id)!.state, h.store.find(running.id)!.lastError]).toEqual([
       FAILED,
-      '플랫폼 재시작으로 중단되었습니다. 고치던 내용은 저장소에 남아 있으니 「이어서 진행해 줘」라고 보내면 같은 세션으로 계속합니다.',
+      '플랫폼 재시작으로 중단되었습니다. 변경하던 내용은 저장소에 남아 있으니 「이어서 진행해 줘」라고 보내면 같은 세션으로 계속합니다.',
     ]);
     expect(h.store.find(waiting.id)!.lastError).toBe('플랫폼 재시작으로 시작하지 못했습니다. 다시 보내 주세요.');
     expect(h.store.find(stale.id)!.state).toBe(ABORTED);

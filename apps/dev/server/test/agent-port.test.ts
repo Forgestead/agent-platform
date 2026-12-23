@@ -36,10 +36,10 @@ describe('포트의 결과·오류', () => {
     );
   });
 
-  test('한도 글: 리셋 시각은 이 PC 의 시간대로, 긴 안내는 줄인다', () => {
+  test('한도 글: 초기화 시각은 이 PC 의 시간대로, 긴 안내는 줄인다', () => {
     const until = new Date(2026, 10, 12, 14, 20, 0);
-    expect(new UsageLimitError('한도', until, 2).message).toBe('Claude 사용량 한도 도달 (리셋 14:20, 도구 호출 2회 후): 한도');
-    expect(new UsageLimitError('한도', new Date(2026, 10, 12, 9, 5, 37), 0).message).toContain('리셋 09:05:37,');
+    expect(new UsageLimitError('한도', until, 2).message).toBe('Claude 사용량 한도 도달 (초기화 14:20, 도구 호출 2회 후): 한도');
+    expect(new UsageLimitError('한도', new Date(2026, 10, 12, 9, 5, 37), 0).message).toContain('초기화 09:05:37,');
     const long = new UsageLimitError('가'.repeat(200), until, 0);
     expect(long.message.endsWith(`${'가'.repeat(120)}…`)).toBe(true);
     expect(long.until).toBe(until);

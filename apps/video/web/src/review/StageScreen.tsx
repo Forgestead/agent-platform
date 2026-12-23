@@ -31,7 +31,7 @@ const STAGE_OF: Readonly<Record<Exclude<ProjectScreen, 'materials' | 'finish' | 
 const UPSTREAM: Readonly<Record<StageName, ProjectScreen>> = { PLAN: 'materials', SCRIPT: 'plan', SCENES: 'script' };
 const SUBTITLES: Readonly<Record<StageName, string>> = {
   PLAN: '제목, 대상, 목표, 길이, 말투, 핵심 메시지, 구성(초와 쓸 자료)',
-  SCRIPT: '구성마다 내레이션과 화면 글, 읽는 시간(프로젝트의 말하기 속도)',
+  SCRIPT: '구성마다 내레이션과 화면 텍스트, 읽는 시간(프로젝트의 말하기 속도)',
   SCENES: '장면마다 화면 설명, 내레이션, 자료 출처, 촬영/화면 종류',
 };
 
@@ -167,7 +167,7 @@ function EmptyStage({ view, icon }: { readonly view: StageView; readonly icon: R
               {label}을 만드는 중입니다 <span className="spin" />
             </b>
             <RunningLine job={view.activeJob} />
-            <span className="hint">끝나면 이 화면에 {label} 1판이 나타납니다. 다른 화면을 봐도 됩니다.</span>
+            <span className="hint">끝나면 이 화면에 {label} v1이 나타납니다. 다른 화면을 봐도 됩니다.</span>
             <button className="btn" onClick={() => drawer.open(view.activeJob!.id)}>
               실시간 활동 보기
             </button>
@@ -177,8 +177,8 @@ function EmptyStage({ view, icon }: { readonly view: StageView; readonly icon: R
             <b>{askedOnly ? '「확인할 것」에 답한 뒤 다시 만드세요' : `아직 ${label}이 없습니다`}</b>
             <span className="hint">
               {askedOnly
-                ? 'Claude 가 판을 저장하기 전에 확인할 것을 남겼습니다.'
-                : `${label}을 만들면 판마다 검수하고 승인하거나 피드백을 줄 수 있습니다.`}
+                ? 'Claude가 버전을 저장하기 전에 확인할 것을 남겼습니다.'
+                : `${label}을 만들면 버전마다 검토하고 승인하거나 피드백을 줄 수 있습니다.`}
             </span>
             <button className="btn primary" onClick={run} disabled={busy}>
               {label} 만들기
@@ -189,7 +189,7 @@ function EmptyStage({ view, icon }: { readonly view: StageView; readonly icon: R
             <b>아직 {label}을 만들 수 없습니다</b>
             <span className="hint">{view.actions.run}</span>
             <a className="btn" href={appUrl(screenPath({ screen: UPSTREAM[view.stage], projectId: view.projectId }))} onClick={onLink}>
-              앞 단계로
+              이전 단계로
             </a>
           </>
         )}
@@ -206,16 +206,14 @@ function RunningLine({ job }: { readonly job: JobView }) {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
-  return (
-    <span className="hint num">{job.status === 'QUEUED' ? '줄에서 차례를 기다립니다.' : `${elapsed(job.startedAt ?? now, now)} 째`}</span>
-  );
+  return <span className="hint num">{job.status === 'QUEUED' ? '대기 중입니다.' : `${elapsed(job.startedAt ?? now, now)} 째`}</span>;
 }
 
 function FailedCallout({ job }: { readonly job: JobView }) {
   return (
     <div className="callout err">
       <span>
-        <b>{job.title}</b> 이(가) 실패했습니다: {job.error ?? '이유를 알 수 없습니다.'}{' '}
+        <b>{job.title}</b> 작업이 실패했습니다: {job.error ?? '이유를 알 수 없습니다.'}{' '}
         <button className="link-btn" onClick={() => drawer.open(job.id)}>
           활동 보기
         </button>
@@ -248,7 +246,7 @@ function JobNotice({ view, version }: { readonly view: StageView; readonly versi
         <div className="callout info">
           <span className="spin" />
           <span style={{ flex: 1 }}>
-            <b>{notice.job.title}</b> {notice.job.status === 'RUNNING' ? '도는 중' : '줄 서는 중'}입니다. 끝나면 새 판이 나타납니다.
+            <b>{notice.job.title}</b> {notice.job.status === 'RUNNING' ? '실행 중' : '대기 중'}입니다. 끝나면 새 버전이 나타납니다.
           </span>
           <button className="btn sm" onClick={() => drawer.open(notice.job.id)}>
             활동 보기

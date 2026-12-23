@@ -120,7 +120,7 @@ export const Subagents = memo(function Subagents({
   if (list.length === 0) {
     return (
       <div className="subs" id="subs">
-        <div className="md-empty">이 세션은 서브 에이전트를 띄우지 않았습니다.</div>
+        <div className="md-empty">이 세션은 서브 에이전트를 실행하지 않았습니다.</div>
       </div>
     );
   }
@@ -131,7 +131,7 @@ export const Subagents = memo(function Subagents({
     <div className="subs" id="subs">
       {list.map((x) => (
         <div key={x.id || `${x.at}:${x.desc}`} className="sub">
-          <div className={`si ${x.status}`} onClick={() => d.toggle(x.id)} title="클릭: 결과/프롬프트 보기">
+          <div className={`si ${x.status}`} onClick={() => d.toggle(x.id)} title="클릭하면 결과/프롬프트 보기">
             <span className="st" />
             <div className="d">
               {x.desc || '(설명 없음)'}
@@ -147,8 +147,8 @@ export const Subagents = memo(function Subagents({
         </div>
       ))}
       <div className="note">
-        서브 에이전트 {list.length}개{msgs ? ` · 팀 메시지 ${msgs}회` : ''}. 각 서브 에이전트는 자기 맥락으로 돌아 토큰을 병렬로 쓰며, 그
-        안의 도구 호출은 이 로그에 나오지 않습니다(부모가 받은 결과만 기록). 설정 탭 「에이전트」의 「서브 에이전트 허용」을 끄면 다음
+        서브 에이전트 {list.length}개{msgs ? ` · 팀 메시지 ${msgs}회` : ''}. 각 서브 에이전트는 별도 컨텍스트로 실행되어 토큰을 따로 쓰며,
+        그 안의 도구 호출은 이 로그에 나오지 않습니다(부모가 받은 결과만 기록). 설정 탭 「에이전트」의 「서브 에이전트 허용」을 끄면 다음
         실행부터 Agent/Task 도구가 금지됩니다.
       </div>
     </div>

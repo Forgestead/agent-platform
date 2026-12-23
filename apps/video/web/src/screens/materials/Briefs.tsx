@@ -51,7 +51,7 @@ function BriefCard({ b, onEdit }: { readonly b: AssetView; readonly onEdit: () =
   }, [b.id, b.size]);
   const t = typeOf(b);
   const remove = async () => {
-    if (!(await confirmAsk(`${b.file} 지우기`, '설명 파일을 지웁니다.'))) {
+    if (!(await confirmAsk(`${b.file} 삭제`, '설명 파일을 삭제합니다.'))) {
       return;
     }
     try {
@@ -73,14 +73,14 @@ function BriefCard({ b, onEdit }: { readonly b: AssetView; readonly onEdit: () =
       <AssetComment a={b} />
       <div className="acts">
         <button className="btn sm" onClick={onEdit}>
-          고치기
+          수정
         </button>
         <a className="btn sm" href={appUrl(fileUrl(b.projectId, b.path))} target="_blank" rel="noreferrer">
           원문
         </a>
         <span style={{ flex: 1 }} />
         <button className="btn sm danger" onClick={remove}>
-          지우기
+          삭제
         </button>
       </div>
     </div>
@@ -126,7 +126,7 @@ function BriefEditor({
         toast('설명을 저장했습니다.', 'ok');
       } else {
         await api.updateBrief(brief.id, text);
-        toast(`${brief.file} 을 고쳤습니다.`, 'ok');
+        toast(`${brief.file}을 수정했습니다.`, 'ok');
       }
       onDone();
     } catch (e) {
@@ -142,7 +142,7 @@ function BriefEditor({
           className="in"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="파일 이름(.md 나 .txt)"
+          placeholder="파일 이름(.md나 .txt)"
           aria-label="설명 파일 이름"
         />
       ) : (
@@ -156,7 +156,7 @@ function BriefEditor({
         placeholder={
           '예)\n대상: 개발을 막 시작한 주니어\n길이: 3분\n말투: 친근하지만 반말은 쓰지 않음\n꼭 넣을 것: 설치 데모, 속도 비교 표'
         }
-        aria-label="설명 글"
+        aria-label="설명 내용"
       />
       <div className="acts">
         <span className="hint">{[...text].length.toLocaleString()}자</span>

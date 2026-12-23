@@ -183,7 +183,7 @@ export class Supervisor {
     u.retry?.abort();
     return this.#inTurn(u, async () => {
       if (this.view(id).external) {
-        throw new ConflictError('따로 띄운 플랫폼이 켜져 있습니다. 먼저 끄세요.');
+        throw new ConflictError('외부에서 실행한 플랫폼이 있습니다. 먼저 종료하세요.');
       }
       const wasRunning = u.state === 'running';
       await this.#halt(u);
@@ -206,7 +206,7 @@ export class Supervisor {
       await again();
       const { state, error, output } = this.view(id);
       if (state === 'failed' && r.undo !== null) {
-        const why = [`새 판이 켜지지 않아 앞의 판으로 되돌렸습니다. ${error}`, output.at(-1)].filter(Boolean).join(' ');
+        const why = [`새 버전이 실행되지 않아 이전 버전으로 되돌렸습니다. ${error}`, output.at(-1)].filter(Boolean).join(' ');
         await r.undo();
         await again();
         throw new Error(why);
@@ -317,11 +317,11 @@ export class Supervisor {
     }
     if (child.exitCode !== null || child.signalCode !== null) {
       await u.output.settled();
-      this.#fail(u, `켜지 못하고 끝났습니다(종료 코드 ${child.exitCode ?? child.signalCode}).`);
+      this.#fail(u, `실행하지 못하고 종료되었습니다(종료 코드 ${child.exitCode ?? child.signalCode}).`);
     } else {
       u.child = null;
       await killTree(child.pid);
-      this.#fail(u, `${Math.round(this.#timing.startLimitMs / 1000)}초 안에 켜지지 않아 멈췄습니다.`);
+      this.#fail(u, `${Math.round(this.#timing.startLimitMs / 1000)}초 안에 시작되지 않아 중지했습니다.`);
     }
   }
 
@@ -351,9 +351,9 @@ export class Supervisor {
     }
     u.crashes = Date.now() - u.runningSince >= this.#timing.settledMs ? 1 : u.crashes + 1;
     const wait = this.#timing.backoffMs[u.crashes - 1];
-    log.warn(`${u.label} 플랫폼이 갑자기 꺼졌습니다(종료 코드 ${code}, ${u.crashes}번째)`);
+    log.warn(`${u.label} 플랫폼이 예기치 않게 종료되었습니다(종료 코드 ${code}, ${u.crashes}번째)`);
     if (wait === undefined) {
-      this.#fail(u, `거듭 꺼져서 멈췄습니다(종료 코드 ${code}).`);
+      this.#fail(u, `반복해서 종료되어 중지했습니다(종료 코드 ${code}).`);
     } else {
       this.#relaunch(u, wait);
     }
@@ -383,7 +383,7 @@ export class Supervisor {
       return;
     }
     this.#set(u, 'stopping');
-    await this.#askToStop(running.port).catch((e: unknown) => log.warn(`${u.name} 에 끄기를 보내지 못했습니다: ${String(e)}`));
+    await this.#askToStop(running.port).catch((e: unknown) => log.warn(`${u.name}에 끄기를 보내지 못했습니다: ${String(e)}`));
     const until = Date.now() + this.#timing.stopLimitMs;
     let gone = false;
     while (!gone && Date.now() < until) {
@@ -399,7 +399,7 @@ export class Supervisor {
     } else {
       // 따로 띄운 것은 강제로 끄지 않는다
       this.#set(u, 'running');
-      u.error = '따로 띄운 플랫폼이 꺼지지 않습니다. 띄운 터미널에서 꺼 주세요.';
+      u.error = '외부에서 실행한 플랫폼이 종료되지 않습니다. 실행한 터미널에서 종료하세요.';
     }
   }
 

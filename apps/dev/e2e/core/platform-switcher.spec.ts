@@ -29,7 +29,7 @@ const row = (page: Page, id: string) => page.locator(`#platformMenu [role="menui
 const settled = (page: Page) => page.waitForFunction(() => (document.querySelector('#platformPop')?.getAnimations().length ?? 0) === 0);
 const focused = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset?.platform ?? document.activeElement?.id ?? '');
 
-test('TC-055 플랫폼 전환: 열 때만 부르고, 지금 제품은 「지금」, 꺼진 제품은 비활성, 키보드로 오가고 Esc 로 닫는다', { tag: ['@core'] }, async ({ page }, testInfo) => {
+test('TC-055 플랫폼 전환: 열 때만 부르고, 지금 제품은 「지금」, 꺼진 제품은 비활성, 키보드로 오가고 Esc로 닫는다', { tag: ['@core'] }, async ({ page }, testInfo) => {
   const errors = collectConsoleErrors(page);
   let calls = 0;
   page.on('request', (r) => {
@@ -211,7 +211,7 @@ test('TC-055 플랫폼 전환: 알림함을 열거나 단축키로 화면을 옮
   expect(errors).toEqual([]);
 });
 
-test('TC-055 플랫폼 전환: 줄에 초점을 둔 채 Alt+M 으로 플랫폼 관리 창을 열고 닫으면 초점이 단추로 돌아온다', { tag: ['@core'] }, async ({ page }) => {
+test('TC-055 플랫폼 전환: 줄에 초점을 둔 채 Alt+M으로 플랫폼 관리 창을 열고 닫으면 초점이 단추로 돌아온다', { tag: ['@core'] }, async ({ page }) => {
   const errors = collectConsoleErrors(page);
   await page.route('**/api/platforms', (route) => route.fulfill({ json: stubbed(true) }));
   // The QA instance runs with MAINTAIN_ENABLED=false: stub the window's two reads so Alt+M opens it.

@@ -58,7 +58,7 @@ function origin(): string {
 }
 
 describe('git 인증 환경변수', () => {
-  test('헤더를 GitHub 호스트로 한정한다(전역 http.extraheader 가 아니다)', () => {
+  test('헤더를 GitHub 호스트로 한정한다(전역 http.extraheader가 아니다)', () => {
     const env = authEnv(githubConfig(TOKEN, undefined));
     expect(Object.keys(env).sort()).toEqual(['GIT_CONFIG_COUNT', 'GIT_CONFIG_KEY_0', 'GIT_CONFIG_VALUE_0']);
     expect(env.GIT_CONFIG_COUNT).toBe('1');
@@ -68,7 +68,7 @@ describe('git 인증 환경변수', () => {
     expect(Buffer.from(value.slice('Authorization: Basic '.length), 'base64').toString('utf8')).toBe(`x-access-token:${TOKEN}`);
   });
 
-  test('Enterprise 호스트를 따르고, 토큰이 없거나 https 가 아니면 비어 있다', () => {
+  test('Enterprise 호스트를 따르고, 토큰이 없거나 https가 아니면 비어 있다', () => {
     expect(authEnv(githubConfig(TOKEN, 'https://git.example.com/api/v3')).GIT_CONFIG_KEY_0).toBe(
       'http.https://git.example.com/.extraheader',
     );
@@ -89,7 +89,7 @@ describe('git 인증 환경변수', () => {
     expect(remote.env.GIT_TERMINAL_PROMPT).toBe('0');
   });
 
-  test('모든 호출에 훅·fsmonitor 를 끈다', () => {
+  test('모든 호출에 훅·fsmonitor를 끈다', () => {
     for (const remote of [false, true]) {
       const { cmd } = git.command(remote, ['add', '-A']);
       expect(cmd).toContain('core.hooksPath=/dev/null');
@@ -125,7 +125,7 @@ describe('브랜치 규칙', () => {
 });
 
 describe('경로', () => {
-  test('세션·참고 worktree 의 위치', () => {
+  test('세션·참고 worktree의 위치', () => {
     const base = join(tmp, 'work', 'own__repo');
     expect(git.repoDir('own/repo')).toBe(base);
     expect(git.sessionDir('own/repo', 12)).toBe(join(`${base}__wt`, 'issue-12'));
@@ -145,7 +145,7 @@ describe('경로', () => {
 /** 실제 git 을 여러 번 부르는 시험의 상한 — Windows 실행기에서는 git 호출마다 1초 안팎이라 기본 상한(5초)을 넘긴다(CI 실측). */
 const REAL_GIT_MS = 60_000;
 
-describe('실제 git 으로', () => {
+describe('실제 git으로', () => {
   test(
     '준비 → 변경 확인 → 커밋·푸시 → 정리',
     async () => {
@@ -181,7 +181,7 @@ describe('실제 git 으로', () => {
   );
 
   test(
-    '원격 브랜치 확인은 이름 전체로 본다 — 뒤쪽만 같은 브랜치(wip/fix/12)를 fix/12 로 읽지 않는다',
+    '원격 브랜치 확인은 이름 전체로 본다 — 뒤쪽만 같은 브랜치(wip/fix/12)를 fix/12로 읽지 않는다',
     async () => {
       const bare = origin();
       const seed = join(tmp, 'seed');
@@ -248,7 +248,7 @@ describe('실제 git 으로', () => {
   );
 
   test(
-    '참고 저장소: 브랜치의 worktree 를 만들고, 변경을 찾아 되돌린다',
+    '참고 저장소: 브랜치의 worktree를 만들고, 변경을 찾아 되돌린다',
     async () => {
       const bare = origin();
       const dir = await git.prepareReference('own/ref', bare, 'release/1.0');
@@ -268,7 +268,7 @@ describe('실제 git 으로', () => {
   );
 
   test(
-    '같은 저장소를 함께 준비해도 겹치지 않는다(이슈 세션 여럿·질의가 기준 clone 을 함께 쓴다)',
+    '같은 저장소를 함께 준비해도 겹치지 않는다(이슈 세션 여럿·질의가 기준 clone을 함께 쓴다)',
     async () => {
       const bare = origin();
       // 처음 준비: 겹치면 clone 이 같은 폴더에 두 번 돌아 뒤의 것이 실패한다
@@ -326,7 +326,7 @@ describe('실제 git 으로', () => {
   );
 
   test(
-    '손대지 않은 worktree 는 확인을 통과한다',
+    '손대지 않은 worktree는 확인을 통과한다',
     async () => {
       const dir = await git.prepare('own/repo', origin(), 'main', 12);
       expect(() => git.verifyWorktree(dir)).not.toThrow();
@@ -351,7 +351,7 @@ describe('실제 git 으로', () => {
   );
 
   test(
-    '.git 파일이 다른 worktree 의 것을 가리키면 거부한다',
+    '.git 파일이 다른 worktree의 것을 가리키면 거부한다',
     async () => {
       const bare = origin();
       const dir = await git.prepare('own/repo', bare, 'main', 12);
@@ -364,7 +364,7 @@ describe('실제 git 으로', () => {
   );
 
   test(
-    '.git 이 디렉터리로 바뀌면 거부한다',
+    '.git이 디렉터리로 바뀌면 거부한다',
     async () => {
       const dir = await git.prepare('own/repo', origin(), 'main', 12);
       rmSync(join(dir, '.git'));
@@ -413,7 +413,7 @@ describe('실제 git 으로', () => {
   );
 
   test(
-    '원격과 맞추기: 앞서간 원격은 ff, 안 올린 변경이 있으면 실패, hard 면 버리고 맞춘다',
+    '원격과 맞추기: 앞서간 원격은 ff, 안 올린 변경이 있으면 실패, hard면 버리고 맞춘다',
     async () => {
       const bare = origin();
       const dir = await git.prepare('own/repo', bare, 'main', 12);
@@ -451,7 +451,7 @@ describe('실제 git 으로', () => {
   );
 
   test(
-    '원격과 맞추기 전 낯선 커밋 확인: 원격 머리가 아는 SHA 가 아니면 작업트리를 건드리지 않는다(N8)',
+    '원격과 맞추기 전 낯선 커밋 확인: 원격 머리가 아는 SHA가 아니면 작업트리를 건드리지 않는다(N8)',
     async () => {
       const bare = origin();
       const dir = await git.prepare('own/repo', bare, 'main', 12);
@@ -494,8 +494,8 @@ describe('실제 git 으로', () => {
       expect(range).toContain('c.txt');
       expect(range).toContain('+c');
       expect(await git.rangeDiff(git.repoDir('own/repo'), 'main', sha, 10)).toEndWith('\n... (생략)');
-      await expect(git.rangeDiff(git.repoDir('own/repo'), 'main', 'not-a-sha', 100)).rejects.toThrow('SHA 가 아닙니다');
-      await expect(git.rangeDiff(git.repoDir('own/repo'), 'main', '--output=x', 100)).rejects.toThrow('SHA 가 아닙니다');
+      await expect(git.rangeDiff(git.repoDir('own/repo'), 'main', 'not-a-sha', 100)).rejects.toThrow('SHA가 아닙니다');
+      await expect(git.rangeDiff(git.repoDir('own/repo'), 'main', '--output=x', 100)).rejects.toThrow('SHA가 아닙니다');
       // 작업트리가 남아 있어도 다시 만든다(뒤따르는 커밋을 이어 갈 수 있다)
       writeFileSync(join(dir, 'd.txt'), 'd\n');
       dir = await git.prepareFromBranch('own/repo', bare, 'fix/12', 12);
@@ -509,7 +509,7 @@ describe('실제 git 으로', () => {
   );
 
   test(
-    '파일 읽기: 폴더의 YAML 과 있는 경로만',
+    '파일 읽기: 폴더의 YAML과 있는 경로만',
     async () => {
       const bare = origin();
       const dir = await git.prepare('own/repo', bare, 'main', 12);
@@ -534,7 +534,7 @@ describe('실제 git 으로', () => {
   );
 
   test(
-    '파일 읽기: YAML 이 많아도 상한까지는 전부 읽고, 넘으면 앞의 것만 주지 않고 실패한다',
+    '파일 읽기: YAML이 많아도 상한까지는 전부 읽고, 넘으면 앞의 것만 주지 않고 실패한다',
     async () => {
       const bare = origin();
       const dir = await git.prepare('own/repo', bare, 'main', 12);
@@ -556,13 +556,13 @@ describe('실제 git 으로', () => {
       }
       writeFileSync(join(folder, 'README.md'), 'x\n');
       await git.commitAndPushFollowUp(dir, 'fix/12', 'ci: 더 많이');
-      await expect(git.filesAt(dir, 'HEAD', '.github/workflows')).rejects.toThrow(`YAML 이 ${MAX_REF_FILES + 1}개라 다 읽지 않습니다`);
+      await expect(git.filesAt(dir, 'HEAD', '.github/workflows')).rejects.toThrow(`YAML이 ${MAX_REF_FILES + 1}개라 다 읽지 않습니다`);
     },
     REAL_GIT_MS,
   );
 
   test(
-    '임시 검사 작업트리: PR head 에 기준 브랜치를 합쳐 두고, 충돌을 알리고, 지운다',
+    '임시 검사 작업트리: PR head에 기준 브랜치를 합쳐 두고, 충돌을 알리고, 지운다',
     async () => {
       const bare = origin();
       const seed = join(tmp, 'seed');
@@ -613,7 +613,7 @@ describe('실제 git 으로', () => {
   );
 
   test(
-    '기준 브랜치 받기: 원격에서 앞서간 base 를 받아야 검사 작업트리·파일 읽기가 새 base 를 본다(N6)',
+    '기준 브랜치 받기: 원격에서 앞서간 base를 받아야 검사 작업트리·파일 읽기가 새 base를 본다(N6)',
     async () => {
       const bare = origin();
       const seed = join(tmp, 'seed');
@@ -695,10 +695,10 @@ describe('실제 git 으로', () => {
       expect(id).not.toBe(head);
 
       // SHA 가 아닌 기준·옵션으로 읽힐 ref 는 받지 않는다
-      await expect(git.changedSinceNoRenames(dir, 'main')).rejects.toThrow('전체 SHA 가 아닙니다');
-      await expect(git.rangeStat(dir, '--output=x')).rejects.toThrow('전체 SHA 가 아닙니다');
-      await expect(git.patchId(dir, base.slice(0, 12))).rejects.toThrow('전체 SHA 가 아닙니다');
-      await expect(git.mergeBase(dir, '--all')).rejects.toThrow('ref 가 아닙니다');
+      await expect(git.changedSinceNoRenames(dir, 'main')).rejects.toThrow('전체 SHA가 아닙니다');
+      await expect(git.rangeStat(dir, '--output=x')).rejects.toThrow('전체 SHA가 아닙니다');
+      await expect(git.patchId(dir, base.slice(0, 12))).rejects.toThrow('전체 SHA가 아닙니다');
+      await expect(git.mergeBase(dir, '--all')).rejects.toThrow('ref가 아닙니다');
       await expect(git.mergeBase(dir, 'origin/nope')).rejects.toThrow();
     },
     REAL_GIT_MS,
@@ -732,7 +732,7 @@ describe('실제 git 으로', () => {
   );
 
   test(
-    '범위 모양: 모드 변경·링크·서브모듈·이진·줄 수와 diff 바이트(2MB 를 넘으면 null)',
+    '범위 모양: 모드 변경·링크·서브모듈·이진·줄 수와 diff 바이트(2MB를 넘으면 null)',
     async () => {
       const bare = origin();
       const base = sh(join(tmp, 'seed'), 'git', 'rev-parse', 'HEAD').trim();
@@ -766,13 +766,13 @@ describe('실제 git 으로', () => {
       sh(dir, 'git', 'add', 'big.txt');
       sh(dir, 'git', '-c', 'user.name=t', '-c', 'user.email=t@x', 'commit', '-q', '-m', '큰 파일');
       expect((await git.rangeShape(dir, base)).bytes).toBeNull();
-      await expect(git.rangeShape(dir, 'main')).rejects.toThrow('전체 SHA 가 아닙니다');
+      await expect(git.rangeShape(dir, 'main')).rejects.toThrow('전체 SHA가 아닙니다');
     },
     REAL_GIT_MS,
   );
 
   test(
-    '기준 브랜치 합치기(3.9.0): 충돌 없으면 병합 커밋 · patch-id 그대로 · 이미 들어 있으면 upToDate · 되감기는 isAncestor 로',
+    '기준 브랜치 합치기(3.9.0): 충돌 없으면 병합 커밋 · patch-id 그대로 · 이미 들어 있으면 upToDate · 되감기는 isAncestor로',
     async () => {
       const bare = origin();
       const seed = join(tmp, 'seed');
@@ -790,11 +790,11 @@ describe('실제 git 으로', () => {
       await git.fetchBase(dir, 'main');
       expect(await git.isAncestor(dir, base, 'origin/main')).toBe(true);
 
-      const r = await git.mergeBaseInto(dir, 'main', 'merge: main 을 합침 (#12)', true);
+      const r = await git.mergeBaseInto(dir, 'main', 'merge: main을 합침 (#12)', true);
       expect(r.kind).toBe('merged');
       const sha = r.kind === 'merged' ? r.sha : '';
       expect(sh(dir, 'git', 'rev-list', '--parents', '-n', '1', sha).trim().split(' ')).toEqual([sha, head, later]);
-      expect(sh(dir, 'git', 'log', '-1', '--format=%s%n%an', sha).trim()).toBe('merge: main 을 합침 (#12)\nbot');
+      expect(sh(dir, 'git', 'log', '-1', '--format=%s%n%an', sha).trim()).toBe('merge: main을 합침 (#12)\nbot');
       const mb = await git.mergeBase(dir, 'origin/main');
       expect(mb).toBe(later);
       expect(await git.patchId(dir, mb)).toBe(before); // 기준을 합쳐도 PR 의 변경은 같다
@@ -806,8 +806,8 @@ describe('실제 git 으로', () => {
       sh(seed, 'git', 'push', '-q', '-f', 'origin', `${base}:refs/heads/main`);
       await git.fetchBase(dir, 'main');
       expect(await git.isAncestor(dir, later, 'origin/main')).toBe(false);
-      await expect(git.isAncestor(dir, 'main', 'origin/main')).rejects.toThrow('전체 SHA 가 아닙니다');
-      await expect(git.isAncestor(dir, later, '--all')).rejects.toThrow('ref 가 아닙니다');
+      await expect(git.isAncestor(dir, 'main', 'origin/main')).rejects.toThrow('전체 SHA가 아닙니다');
+      await expect(git.isAncestor(dir, later, '--all')).rejects.toThrow('ref가 아닙니다');
     },
     REAL_GIT_MS,
   );
@@ -823,7 +823,7 @@ describe('실제 git 으로', () => {
       const head = await git.commitAndPush(dir, 'fix/12', 'fix: a');
       writeFileSync(join(seed, 'a.txt'), 'main\n');
       sh(seed, 'git', 'add', '-A');
-      sh(seed, 'git', '-c', 'user.name=t', '-c', 'user.email=t@x', 'commit', '-qm', 'main 의 a');
+      sh(seed, 'git', '-c', 'user.name=t', '-c', 'user.email=t@x', 'commit', '-qm', 'main의 a');
       sh(seed, 'git', 'push', '-q', 'origin', 'HEAD:main');
       await git.fetchBase(dir, 'main');
 
@@ -833,12 +833,12 @@ describe('실제 git 으로', () => {
       expect(await git.hasChanges(dir)).toBe(false);
 
       // 남기기: 표시가 남은 합치기 상태
-      expect(await git.mergeBaseInto(dir, 'main', 'merge: main 을 합침 (#12)', true)).toEqual({ kind: 'conflict', paths: ['a.txt'] });
+      expect(await git.mergeBaseInto(dir, 'main', 'merge: main을 합침 (#12)', true)).toEqual({ kind: 'conflict', paths: ['a.txt'] });
       expect(await git.mergeInProgress(dir)).toBe(true);
       expect(await git.conflictMarkers(dir, ['a.txt', 'notes.md', 'gone.txt', '../x'])).toEqual(['a.txt']);
       writeFileSync(join(dir, 'a.txt'), 'pr + main\n');
       expect(await git.conflictMarkers(dir, ['a.txt'])).toEqual([]);
-      const sha = await git.commitFollowUp(dir, 'merge: main 을 합침 (#12)');
+      const sha = await git.commitFollowUp(dir, 'merge: main을 합침 (#12)');
       expect(await git.mergeInProgress(dir)).toBe(false);
       expect(sh(dir, 'git', 'rev-list', '--parents', '-n', '1', sha).trim().split(' ')).toHaveLength(3);
 
@@ -859,7 +859,7 @@ describe('실제 git 으로', () => {
   );
 
   test(
-    'patch-id 는 같은 변경이면 커밋이 달라도 같다',
+    'patch-id는 같은 변경이면 커밋이 달라도 같다',
     async () => {
       const bare = origin();
       const base = sh(join(tmp, 'seed'), 'git', 'rev-parse', 'HEAD').trim();

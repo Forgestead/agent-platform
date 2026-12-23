@@ -61,7 +61,7 @@ describe('이슈 안내문 분류', () => {
   test('실패·경고·완료 수준', () => {
     expect(issueLevel('실패 shop#12 (FIXING)')).toBe('err');
     expect(issueLevel('⚠️ 푸시 실패 shop#12')).toBe('err');
-    expect(issueLevel('⚠ Claude 사용량 한도에 도달했습니다 (리셋 14:20).')).toBe('warn');
+    expect(issueLevel('⚠ Claude 사용량 한도에 도달했습니다 (초기화 14:20).')).toBe('warn');
     expect(issueLevel('중단됨 shop#12 (사용자 요청).')).toBe('warn');
     expect(issueLevel('완료 shop#12 — 로그인 오류')).toBe('ok');
   });

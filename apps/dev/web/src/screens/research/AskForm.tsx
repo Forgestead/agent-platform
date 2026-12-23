@@ -12,7 +12,7 @@ import { branchChoices, DAY_KEYS, DAY_KO, entryStr, hasDuplicate, projectLabel }
  * 왼쪽 위 「새 리서치」 폼: 프로젝트·브랜치 칩 · 질문(+이미지) · 모델·노력 · 2차 검증 · 이슈 초안 · 보내기, 그리고 같은 내용을 루틴으로
  * 예약하는 폼(「예약」). 사용량 한도 중이면 맨 아래에 안내 한 줄.
  */
-const HINT_TITLE = '소스를 읽기 전용으로 훑어 문서로 정리합니다. 코드 수정·빌드는 하지 않습니다.';
+const HINT_TITLE = '소스를 읽기 전용으로 분석해 문서로 정리합니다. 코드 수정·빌드는 하지 않습니다.';
 
 export function AskForm({
   ask,
@@ -62,7 +62,7 @@ export function AskForm({
       return;
     }
     if (entries.length === 0) {
-      toast('대상 프로젝트를 고르세요', 'err');
+      toast('대상 프로젝트를 선택하세요', 'err');
       return;
     }
     if (hasDuplicate(entries)) {
@@ -115,7 +115,7 @@ export function AskForm({
       return;
     }
     if (entries.length === 0) {
-      toast('대상 프로젝트를 고르세요', 'err');
+      toast('대상 프로젝트를 선택하세요', 'err');
       return;
     }
     if (atts.list.length > 0) {
@@ -167,7 +167,7 @@ export function AskForm({
       <div className="askbody">
         <div
           className="lbl"
-          title="여러 개를 고를 수 있습니다(번호 1 이 작업 디렉터리). 「프로젝트 추가」로 고르고, 칩의 브랜치 칸을 눌러 브랜치를 바꾸고, × 로 뺍니다."
+          title="여러 개를 선택할 수 있습니다(번호 1이 작업 디렉터리). 「프로젝트 추가」로 선택하고, 칩의 브랜치 칸을 눌러 브랜치를 바꾸고, ×로 제거합니다."
         >
           프로젝트 · 브랜치
         </div>
@@ -176,7 +176,7 @@ export function AskForm({
           className={`in ${atts.dropping ? 'drop' : ''}`}
           id="qIn"
           ref={qRef}
-          placeholder={'예) 스케줄 Call 작업 목록을 유형별로 표로 정리해줘\nCtrl+Enter 로 보내기 · 이미지는 붙여넣기(Ctrl+V)나 끌어놓기'}
+          placeholder={'예) 스케줄 Call 작업 목록을 유형별로 표로 정리해줘\nCtrl+Enter로 보내기 · 이미지는 붙여넣기(Ctrl+V)나 끌어놓기'}
           value={ask.question}
           onChange={(e) => ask.setQuestion(e.target.value)}
           onKeyDown={onKey}
@@ -202,7 +202,7 @@ export function AskForm({
           </select>
           <label
             className="tg"
-            title="독립 검증자(테스트 모델, 새 세션)가 문서를 소스와 대조합니다. 틀린 곳이 있으면 작성 세션이 한 번 고쳐 씁니다. 토큰이 더 듭니다."
+            title="독립 검증자(테스트 모델, 새 세션)가 문서를 소스와 대조합니다. 틀린 곳이 있으면 작성 세션이 한 번 다시 씁니다. 토큰이 더 듭니다."
           >
             <input type="checkbox" id="vfy" checked={ask.verify} onChange={(e) => ask.setVerify(e.target.checked)} />
             <span>2차 검증</span>
@@ -293,7 +293,7 @@ export function AskForm({
             </button>
           </div>
           <div className="hint" style={{ fontSize: 11.5, color: 'var(--muted)' }}>
-            위의 질문·프로젝트·모델·검증 설정 그대로 예약합니다. 요일을 고르지 않으면 매일. 그 시각에 꺼져 있었다면 같은 날 켜질 때 한 번
+            위의 질문·프로젝트·모델·검증 설정 그대로 예약합니다. 요일을 선택하지 않으면 매일. 그 시각에 꺼져 있었다면 같은 날 켜질 때 한 번
             실행합니다.
           </div>
         </div>
@@ -341,7 +341,7 @@ function ProjectChips({ ask }: { readonly ask: Ask }) {
               <span className="o">{i + 1}</span>
               {name}
             </span>
-            <span className={`pb ${e.b ? 'set' : ''}`} title={`조사할 브랜치: ${bc.cur}${e.b ? '' : ' (기본)'} — 눌러서 바꾸기`}>
+            <span className={`pb ${e.b ? 'set' : ''}`} title={`조사할 브랜치: ${bc.cur}${e.b ? '' : ' (기본)'} — 클릭해서 변경`}>
               <span className="bt">{bc.cur}</span>
               <span className="cv">▾</span>
               <select aria-label={`${name} 브랜치`} value={e.b ?? ''} onChange={(ev) => ask.pickBranch(i, ev.target.value)}>
@@ -352,14 +352,14 @@ function ProjectChips({ ask }: { readonly ask: Ask }) {
                 ))}
               </select>
             </span>
-            <button type="button" className="px" onClick={() => ask.removeEntry(i)} title="빼기" aria-label={`${name} 빼기`}>
+            <button type="button" className="px" onClick={() => ask.removeEntry(i)} title="제거" aria-label={`${name} 제거`}>
               ×
             </button>
           </span>
         );
       })}
       {rest.length > 0 ? (
-        <span className="pc add" title="조사할 프로젝트를 고릅니다(여러 개 가능)">
+        <span className="pc add" title="조사할 프로젝트를 선택합니다(여러 개 가능)">
           <Plus />
           <span>{entries.length > 0 ? '프로젝트 추가' : '프로젝트 선택'}</span>
           <select aria-label="프로젝트 추가" value="" onChange={(ev) => ask.addProject(ev.target.value)}>

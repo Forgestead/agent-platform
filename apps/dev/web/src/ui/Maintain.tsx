@@ -175,7 +175,7 @@ export function Maintain() {
     try {
       const r = await api.maintain.submit(q, conv.thread, model);
       if (!r.ok) {
-        setNote(r.result || '요청을 접수하지 못했습니다.', 'err');
+        setNote(r.result || '요청을 보내지 못했습니다.', 'err');
         return;
       }
       if (input.current !== null) {
@@ -197,7 +197,7 @@ export function Maintain() {
   };
 
   const abort = async (id: number) => {
-    if (!confirm('진행 중인 작업을 중단할까요?\n그때까지 고친 내용은 저장소에 그대로 남습니다.')) {
+    if (!confirm('진행 중인 작업을 중단할까요?\n그때까지 변경한 내용은 저장소에 그대로 남습니다.')) {
       return;
     }
     try {
@@ -216,7 +216,7 @@ export function Maintain() {
     const list = st.unpushed ?? [];
     if (
       !confirm(
-        `${st.branch} 브랜치${st.ahead ? `의 커밋 ${st.ahead}건` : ''}을 origin 에 올릴까요?${list.length ? `\n\n${list.join('\n')}` : ''}`,
+        `${st.branch} 브랜치${st.ahead ? `의 커밋 ${st.ahead}건` : ''}을 origin에 올릴까요?${list.length ? `\n\n${list.join('\n')}` : ''}`,
       )
     ) {
       return;
@@ -261,7 +261,7 @@ export function Maintain() {
         down = true;
       }
     }
-    setNote('2분이 지나도 다시 연결되지 않습니다. logs/dev-agent.log 를 확인하세요.', 'err');
+    setNote('2분이 지나도 다시 연결되지 않습니다. logs/dev-agent.log를 확인하세요.', 'err');
   };
 
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -359,7 +359,7 @@ export function Maintain() {
           rows={2}
           ref={input}
           onKeyDown={onKey}
-          placeholder="플랫폼에 대해 물어보거나 고칠 것을 적으세요. 예) 리서치 탭에서 후속 질문이 안 보내져 — 원인 찾아서 고쳐 줘   (Enter 전송 · Shift+Enter 줄바꿈)"
+          placeholder="플랫폼에 대해 물어보거나 수정할 것을 입력하세요. 예) 리서치 탭에서 후속 질문이 안 보내져 — 원인 찾아서 수정해 줘   (Enter 전송 · Shift+Enter 줄바꿈)"
         />
         <button
           type="button"

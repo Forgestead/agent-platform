@@ -47,7 +47,7 @@ export function TimelineCard({ timeline }: { readonly timeline: readonly Timelin
       </h2>
       {timeline.length === 0 ? (
         <Empty small title="아직 활동이 없습니다">
-          <p>PDF 분석, 비교, 검색, 대화, 실험 같은 Claude 작업이 여기에 한 줄씩 쌓입니다.</p>
+          <p>PDF 분석, 비교, 검색, 대화, 실험 같은 Claude 작업이 여기에 표시됩니다.</p>
         </Empty>
       ) : (
         <ol className="tline">

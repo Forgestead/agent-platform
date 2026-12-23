@@ -27,7 +27,7 @@ export function ChapterCopy({ sections }: { readonly sections: ScriptData['secti
     if (c.warnings.length > 0) {
       const go = await confirmAsk(
         '유튜브가 챕터로 보지 않을 수 있습니다',
-        `${c.warnings.join('\n')}\n\n유튜브는 첫 줄이 0:00 이고, 시각이 3개 이상이며, 챕터마다 10초 이상일 때 챕터로 나눕니다. 그대로 복사할까요?`,
+        `${c.warnings.join('\n')}\n\n유튜브는 첫 줄이 0:00이고, 시각이 3개 이상이며, 챕터마다 10초 이상일 때 챕터로 나눕니다. 그대로 복사할까요?`,
         '그래도 복사',
         'plain',
       );
@@ -153,9 +153,9 @@ export function ScriptBody({ data, plan }: { readonly data: ScriptData; readonly
               type="button"
               className="btn sm"
               onClick={() => setEditingId(review.version.id)}
-              title="내레이션, 화면 글, 초를 직접 고쳐 새 판으로 저장합니다(구성의 틀은 그대로)"
+              title="내레이션, 화면 텍스트, 초를 직접 수정해 새 버전으로 저장합니다(구성의 틀은 그대로)"
             >
-              직접 고치기
+              직접 수정
             </button>
           )}
           <PrompterButton title={plan?.title ?? '대본'} sections={data.sections} charsPerSec={data.charsPerSec} />
@@ -172,7 +172,7 @@ export function ScriptBody({ data, plan }: { readonly data: ScriptData; readonly
             <div className="srow shead" role="row">
               <span className="c-name">구성</span>
               <span className="c-narr">내레이션</span>
-              <span className="c-ost">화면 글</span>
+              <span className="c-ost">화면 텍스트</span>
               <span className="c-time">읽는 시간 / 배정</span>
             </div>
             {data.sections.map((s, i) => {

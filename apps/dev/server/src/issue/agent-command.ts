@@ -167,7 +167,7 @@ export class AgentCommand {
     this.#c.d.events.emit(s.id, INFO, `확인 대기 ${hours}시간 경과 — 리마인더 발송`);
     this.#c.notifyWait(
       `${PFX}⏰ ${sessionRef(s)} ${what}을 ${hours}시간째 기다리고 있습니다.` +
-        (next !== null ? ` 뒤에 ${sessionRef(next)} 이(가) 대기 중입니다.` : '') +
+        (next !== null ? ` 다음 대기: ${sessionRef(next)}` : '') +
         `\n답변: 진행 / 중단 / 그 밖의 글은 피드백  (http://localhost:${this.#c.d.port}/agent#s=${s.id})`,
     );
   }

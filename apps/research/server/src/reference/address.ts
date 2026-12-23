@@ -33,7 +33,7 @@ const DOI = /^10\.\d{4,9}\/\S+$/;
 export function parseAddress(given: string): Address {
   let s = given.trim();
   if (s === '') {
-    throw new InputError('arXiv 번호나 DOI 를 적어 주세요.');
+    throw new InputError('arXiv 번호나 DOI를 입력해 주세요.');
   }
   s = s.replace(/^<|>$/g, '');
   const arxivUrl = /^(?:https?:\/\/)?(?:www\.|export\.)?arxiv\.org\/(?:abs|pdf|html)\/(.+?)(?:\.pdf)?\/?(?:[?#].*)?$/i.exec(s);
@@ -54,7 +54,7 @@ export function parseAddress(given: string): Address {
   if (ARXIV_ID.test(s)) {
     return arxiv(s, given);
   }
-  throw new InputError(`arXiv 번호나 DOI 로 읽을 수 없습니다: ${given.trim().slice(0, 200)}`);
+  throw new InputError(`arXiv 번호나 DOI로 읽을 수 없습니다: ${given.trim().slice(0, 200)}`);
 }
 
 function arxiv(id: string, given: string): Address {
@@ -101,14 +101,14 @@ async function arxivWork(id: string, fetchFn: FetchFn, signal: AbortSignal): Pro
     headers: { Accept: 'application/atom+xml' },
   });
   if (!res.ok) {
-    throw new InputError(`arXiv 가 답하지 않았습니다(HTTP ${res.status}).`);
+    throw new InputError(`arXiv가 답하지 않았습니다(HTTP ${res.status}).`);
   }
   const xml = await res.text();
   const entry = /<entry>([\s\S]*?)<\/entry>/.exec(xml)?.[1];
   const title = entry === undefined ? '' : clean(tag(entry, 'title'));
   // 없는 번호는 오류 항목(제목 Error)이나 빈 결과로 온다
   if (entry === undefined || title === '' || /<id>[^<]*api\/errors/.test(entry)) {
-    throw new InputError(`arXiv 에 ${id} 가 없습니다.`);
+    throw new InputError(`arXiv에 ${id}가 없습니다.`);
   }
   const authors = [...entry.matchAll(/<author>[\s\S]*?<name>([\s\S]*?)<\/name>[\s\S]*?<\/author>/g)].map((m) => clean(m[1] ?? ''));
   const year = Number(/^(\d{4})/.exec(clean(tag(entry, 'published')))?.[1]);
@@ -133,16 +133,16 @@ interface CrossrefMessage {
 async function crossrefWork(doi: string, fetchFn: FetchFn, signal: AbortSignal): Promise<Work> {
   const res = await fetchFn(`${CROSSREF_API}${encodeURIComponent(doi)}`, { signal, headers: { Accept: 'application/json' } });
   if (res.status === 404) {
-    throw new InputError(`Crossref 에 DOI ${doi} 가 없습니다.`);
+    throw new InputError(`Crossref에 DOI ${doi}가 없습니다.`);
   }
   if (!res.ok) {
-    throw new InputError(`Crossref 가 답하지 않았습니다(HTTP ${res.status}).`);
+    throw new InputError(`Crossref가 답하지 않았습니다(HTTP ${res.status}).`);
   }
   const body = (await res.json()) as { message?: CrossrefMessage };
   const m = body.message;
   const title = clean(m?.title?.[0] ?? '');
   if (m === undefined || title === '') {
-    throw new InputError(`DOI ${doi} 의 제목을 찾지 못했습니다.`);
+    throw new InputError(`DOI ${doi}의 제목을 찾지 못했습니다.`);
   }
   const authors = (m.author ?? []).map((a) => clean(a.name ?? [a.given, a.family].filter(Boolean).join(' '))).filter((a) => a !== '');
   const year = m.issued?.['date-parts']?.[0]?.[0] ?? null;

@@ -142,7 +142,7 @@ describe('주소의 세션', () => {
     expect(hashSession('#s=99', sessions)).toBe(99);
   });
 
-  test('처음 고를 세션: 주소(목록에 있을 때) → 대표 세션 → 맨 위, 지워진 세션은 빼고', () => {
+  test('처음 선택할 세션: 주소(목록에 있을 때) → 대표 세션 → 맨 위, 지워진 세션은 빼고', () => {
     const ov = { sessions, activeId: 7 };
     expect(initialSession('#s=3', ov)).toBe(3);
     expect(initialSession('#s=99', ov)).toBe(7);
@@ -155,8 +155,8 @@ describe('주소의 세션', () => {
   });
 });
 
-describe('세션 목록의 프로젝트 거르기', () => {
-  test('대상 프로젝트 + 세션의 프로젝트가 둘 이상일 때만, 고른 값이 없으면 전체', () => {
+describe('세션 목록의 프로젝트 필터', () => {
+  test('대상 프로젝트 + 세션의 프로젝트가 둘 이상일 때만, 선택한 값이 없으면 전체', () => {
     expect(filterChoices(['acme/shop'], [session()], 'acme/shop')).toEqual({ show: false, value: '', options: [] });
     const f = filterChoices(
       ['acme/shop', 'acme/api'],
@@ -251,7 +251,7 @@ describe('세션 상세와 실시간 이벤트 합치기', () => {
     expect(reloadNeed({ state: 'DONE', updatedAt: 'a' }, { state: 'NEW', updatedAt: 'b' })).toBe('full');
   });
 
-  test('증분 응답: 처음부터 읽는 중이면 버리고, 끝난 세션이 다시 시작됐으면 합치지 않고 처음부터', () => {
+  test('증분 응답: 처음부터 불러오는 중이면 버리고, 끝난 세션이 다시 시작됐으면 합치지 않고 처음부터', () => {
     expect(incrementalVerdict({ state: 'FIXING' }, { state: 'VERIFYING' }, false)).toBe('apply');
     expect(incrementalVerdict({ state: 'FIXING' }, { state: 'FAILED' }, false)).toBe('apply');
     expect(incrementalVerdict({ state: 'DONE' }, { state: 'DONE' }, false)).toBe('apply');
@@ -283,7 +283,7 @@ describe('진행 단계', () => {
     expect(done.progress).toBe(1);
   });
 
-  test('실패하면 마지막으로 들어간 단계에 !, 앞 단계는 완료', () => {
+  test('실패하면 마지막으로 들어간 단계에 !, 이전 단계는 완료', () => {
     const v = stepsView(
       { state: 'FAILED' },
       [...states('ANALYZING', 'DESIGN_WAIT', 'FIXING'), ev(9, 'STATE', '→ FAILED', { detail: 'FAILED' })],
@@ -301,7 +301,7 @@ describe('진행 단계', () => {
     const events = [
       ev(1, 'CLAUDE', '▶ 분석 시작 (sonnet/high, 새 세션)'),
       ev(2, 'CLAUDE', '▶ 코드 수정 시작 (fable/max, 세션 이어서)'),
-      ev(3, 'ERROR', "⚠ 모델 'fable' 사용 불가(권한 없음 또는 미지원) → 'opus' 로 대체 실행"),
+      ev(3, 'ERROR', "⚠ 모델 'fable' 사용 불가(권한 없음 또는 미지원) → 'opus'로 대체 실행"),
       ev(4, 'CLAUDE', '▶ 독립 리뷰 시작 (haiku/low, 새 세션)'),
       ev(5, 'CLAUDE', '▶ 코드 수정 시작 (opus/max, 세션 이어서)'),
       ev(6, 'CLAUDE', '▶ 알 수 없는 일 시작 (opus/max)'),
@@ -398,15 +398,15 @@ describe('진행 단계', () => {
 describe('서브 에이전트', () => {
   test('설명으로 시작·완료를 짝짓고(병렬), 결과가 없으면 작업 중이면 실행 중·아니면 결과 미기록', () => {
     const events = [
-      ev(1, 'TOOL', 'Agent 파일 찾기', { createdAt: iso(T0) }),
+      ev(1, 'TOOL', 'Agent 파일 검색', { createdAt: iso(T0) }),
       ev(2, 'TOOL', 'Task 테스트 실행', { createdAt: iso(T0 + 1000) }),
       ev(3, 'TOOL', 'Agent 문서 읽기', { createdAt: iso(T0 + 2000) }),
       ev(4, 'TOOL_RESULT', '↳ Agent 완료 (테스트 실행) · 30s', { detail: '결과   여러\n줄' }),
-      ev(5, 'TOOL_RESULT', '⚠ Agent 완료 (파일 찾기) · 12s · 오류'),
+      ev(5, 'TOOL_RESULT', '⚠ Agent 완료 (파일 검색) · 12s · 오류'),
     ];
     const list = subagentList(events, true, T0 + 60_000);
     expect(list.map((x) => [x.desc, x.status, x.sec, x.detailId])).toEqual([
-      ['파일 찾기', 'err', 12, 5],
+      ['파일 검색', 'err', 12, 5],
       ['테스트 실행', 'done', 30, 4],
       ['문서 읽기', 'run', 58, 3],
     ]);
@@ -416,7 +416,7 @@ describe('서브 에이전트', () => {
 });
 
 describe('작업 공간으로 넘겨줄 글', () => {
-  test('이슈·상태·브랜치·PR 과 기록(길면 잘라서)', () => {
+  test('이슈·상태·브랜치·PR과 기록(길면 잘라서)', () => {
     const d = workspaceDraft(
       session({
         state: 'REVIEW_WAIT',
@@ -428,7 +428,7 @@ describe('작업 공간으로 넘겨줄 글', () => {
       }),
     );
     expect(d.from).toBe('이슈 shop#12 기록');
-    expect(d.text).toStartWith('아래는 이슈 acme/shop#12 「로그인 오류」 의 에이전트 작업 기록입니다.');
+    expect(d.text).toStartWith('아래는 이슈 acme/shop#12 「로그인 오류」의 에이전트 작업 기록입니다.');
     expect(d.text).toContain('이슈: https://github.com/acme/shop/issues/12\n상태: 리뷰 확인 대기\n브랜치: fix/12\nPR: https://x/pr/1');
     expect(d.text).toContain(`## 설계안\n${'a'.repeat(7000)}\n…(이하 생략)`);
     expect(d.text).toContain('## 변경 요약\n변경\n요약');
@@ -458,7 +458,7 @@ describe('이슈 목록 창', () => {
     expect(repoEntryName(list[1]!)).toBe('other/x');
   });
 
-  test('처음 고를 저장소: 마지막으로 본 것 → 목록 거르기 → 첫 대상 → 맨 위', () => {
+  test('처음 선택할 저장소: 마지막으로 본 것 → 목록 필터 → 첫 대상 → 맨 위', () => {
     const list = repoEntries(['acme/shop'], repos);
     expect(initialRepo(list, 'ME/ALPHA', '')).toBe('me/alpha');
     expect(initialRepo(list, 'gone/x', 'me/old')).toBe('me/old');
@@ -495,7 +495,7 @@ describe('이슈 목록 창', () => {
     };
     expect(startConfirm({ iid: 5 }, { ...d, target: true })).toBe('');
     const both = startConfirm({ iid: 5, state: 'FAILED' }, d);
-    expect(both).toContain('me/alpha#5 를 처음부터 다시 시작할까요?');
+    expect(both).toContain('me/alpha#5를 처음부터 다시 시작할까요?');
     expect(both).toContain('지금 목록에 2건');
   });
 });
@@ -648,7 +648,7 @@ describe('Diff 줄 그리기 · 문법 강조', () => {
     expect(fileBodyHtml({ lines: [] }, null, true)).toContain('큰 파일 — 문법 강조 생략');
   });
 
-  test('강조 결과를 줄로 나눌 때 줄을 넘는 span 은 닫았다 다시 연다, 허용 밖 태그·짝 불일치는 거부', () => {
+  test('강조 결과를 줄로 나눌 때 줄을 넘는 span은 닫았다 다시 연다, 허용 밖 태그·짝 불일치는 거부', () => {
     expect(hlSplit('<span class="hljs-comment">/* a\nb */</span> x')).toEqual([
       '<span class="hljs-comment">/* a</span>',
       '<span class="hljs-comment">b */</span> x',
@@ -676,7 +676,7 @@ describe('Diff 줄 그리기 · 문법 강조', () => {
     }),
   });
 
-  test('hunk 마다 수정 전·후 쪽을 따로 칠해 줄에 붙인다(공통 줄은 수정 후 쪽)', () => {
+  test('hunk마다 수정 전·후 쪽을 따로 칠해 줄에 붙인다(공통 줄은 수정 후 쪽)', () => {
     const f = parseDiff('diff --git a/A.java b/A.java\n@@ -1,2 +1,2 @@\n ctx\n-old\n+new\n@@ -9 +9 @@\n+<t>').files[0]!;
     const calls: string[] = [];
     const rows = hlFile(
@@ -746,7 +746,7 @@ describe('Diff 줄 그리기 · 문법 강조', () => {
   };
   new Function('hljs', readFileSync(join(VENDOR, 'groovy.min.js'), 'utf8'))(real);
 
-  test('실제 highlight.js: 여러 줄 주석·JSX·script/style 이 줄로 나뉘고 줄마다 span 짝이 맞는다', () => {
+  test('실제 highlight.js: 여러 줄 주석·JSX·script/style이 줄로 나뉘고 줄마다 span 짝이 맞는다', () => {
     const cases: [string, string[]][] = [
       ['Demo.java', [' /* block', '  * middle */', '-int a = 1;', '+String s = "x";']],
       ['View.tsx', ['+return <section className="b"><span>{n}</span></section>;']],
@@ -979,8 +979,8 @@ describe('PR 뒤 자동화(3.5.0)', () => {
       file: 'src/stats.js',
       line: 12,
       severity: 'important',
-      summary: '빈 배열이면 0 으로 나눈다',
-      scenario: 'mean([]) 가 NaN 을 돌려준다',
+      summary: '빈 배열이면 0으로 나눈다',
+      scenario: 'mean([])가 NaN을 돌려준다',
       inRange: true,
       disposition: null,
       ...over,
@@ -996,13 +996,13 @@ describe('PR 뒤 자동화(3.5.0)', () => {
       verdict: 'fail',
       findings: [finding()],
       rebuttal: null,
-      raw: 'src/stats.js:12 — important — 빈 배열이면 0 으로 나눈다',
+      raw: 'src/stats.js:12 — important — 빈 배열이면 0으로 나눈다',
       denials: 0,
       createdAt: iso(T0),
       ...over,
     });
 
-    test('회차마다(최근 위) 엔진/수준·SHA·판정·지적 수, 지금 head 의 리뷰인지', () => {
+    test('회차마다(최근 위) 엔진/수준·SHA·판정·지적 수, 지금 head의 리뷰인지', () => {
       const NEXT = 'ddddddd' + '1'.repeat(33);
       const v = reviewsView(
         [
@@ -1021,8 +1021,8 @@ describe('PR 뒤 자동화(3.5.0)', () => {
           severity: '중요',
           severityCls: 'err',
           where: 'src/stats.js:12',
-          summary: '빈 배열이면 0 으로 나눈다',
-          scenario: 'mean([]) 가 NaN 을 돌려준다',
+          summary: '빈 배열이면 0으로 나눈다',
+          scenario: 'mean([])가 NaN을 돌려준다',
           source: null,
           outOfRange: false,
           disposition: null,
@@ -1031,7 +1031,7 @@ describe('PR 뒤 자동화(3.5.0)', () => {
       expect(reviewsView([], { headSha: SHA })).toEqual([]);
     });
 
-    test('지적: 범위 안을 심각도 순으로 먼저, 범위 밖은 뒤에 「세지 않음」, 처리(고침·반박), 맞춤 규칙의 지적은 이름표', () => {
+    test('지적: 범위 안을 심각도 순으로 먼저, 범위 밖은 뒤에 「세지 않음」, 처리(수정됨·반박), 맞춤 규칙의 지적은 이름표', () => {
       const v = reviewsView(
         [
           review({
@@ -1042,13 +1042,13 @@ describe('PR 뒤 자동화(3.5.0)', () => {
               finding({ severity: 'important', summary: 'a', disposition: 'fix' }),
               finding({ severity: 'important', summary: 'b', disposition: 'rebutted' }),
             ],
-            rebuttal: '## 반박\nb 는 호출하는 쪽이 빈 배열을 거른다',
+            rebuttal: '## 반박\nb는 호출하는 쪽이 빈 배열을 거른다',
           }),
         ],
         { headSha: SHA },
       )[0]!;
       expect(v.findings.map((f) => [f.summary, f.severity, f.outOfRange, f.disposition?.[0] ?? null, f.source])).toEqual([
-        ['a', '중요', false, '고침', null],
+        ['a', '중요', false, '수정됨', null],
         ['b', '중요', false, '반박', null],
         ['p', '기존 버그', false, null, '맞춤 규칙'],
         ['n', '사소', false, null, null],
@@ -1059,26 +1059,26 @@ describe('PR 뒤 자동화(3.5.0)', () => {
       expect(v.rebuttal).toContain('호출하는 쪽');
     });
 
-    test('온전히 돌지 못한 회차: 판정 없음 + 까닭, 덧붙임만 있는 회차는 온전한 것', () => {
+    test('온전히 돌지 못한 회차: 판정 없음 + 이유, 덧붙임만 있는 회차는 온전한 것', () => {
       const broken = reviewsView(
-        [review({ ranOk: false, verdict: 'none', why: '리뷰가 이 PR 범위의 diff 를 읽지 않았습니다', findings: [], raw: null })],
+        [review({ ranOk: false, verdict: 'none', why: '리뷰가 이 PR 범위의 diff를 읽지 않았습니다', findings: [], raw: null })],
         { headSha: SHA },
       )[0]!;
       expect(broken).toMatchObject({
         incomplete: true,
         verdict: '판정 없음',
         verdictCls: 'wait',
-        why: '리뷰가 이 PR 범위의 diff 를 읽지 않았습니다',
+        why: '리뷰가 이 PR 범위의 diff를 읽지 않았습니다',
         raw: null,
         counts: '지적 없음',
       });
-      const note = reviewsView([review({ verdict: 'pass', level: 'medium', why: '시험 파일만 바뀌어 medium 으로', findings: [] })], {
+      const note = reviewsView([review({ verdict: 'pass', level: 'medium', why: '테스트 파일만 바뀌어 medium으로', findings: [] })], {
         headSha: SHA,
       })[0]!;
-      expect(note).toMatchObject({ incomplete: false, why: '시험 파일만 바뀌어 medium 으로', engine: '/code-review · medium' });
+      expect(note).toMatchObject({ incomplete: false, why: '테스트 파일만 바뀌어 medium으로', engine: '/code-review · medium' });
     });
 
-    test('모델이 쓴 글은 글자 그대로 넘긴다(HTML 을 만들지 않는다) — 태그·속성을 끼워 넣지 못한다', () => {
+    test('모델이 쓴 글은 글자 그대로 넘긴다(HTML을 만들지 않는다) — 태그·속성을 끼워 넣지 못한다', () => {
       const xss = '<img src=x onerror="window.__pwned=1"><script>window.__pwned=1</script>';
       const v = reviewsView(
         [
@@ -1157,7 +1157,7 @@ describe('PR 뒤 자동화(3.5.0)', () => {
     });
   });
 
-  test('PR 탭: PR·head·CI 체크·실패 로그 끝, http(s) 가 아닌 주소는 링크로 만들지 않는다', () => {
+  test('PR 탭: PR·head·CI 체크·실패 로그 끝, http(s)가 아닌 주소는 링크로 만들지 않는다', () => {
     const v = prView(pr(), T0)!;
     expect(v).toMatchObject({
       url: 'https://github.com/acme/shop/pull/34',
@@ -1199,9 +1199,9 @@ describe('PR 뒤 자동화(3.5.0)', () => {
       checks: [{ name: 'test', outcome: 'pending', status: 'IN_PROGRESS', required: true, url: JOB }],
     });
     expect(prView(pr({ state: 'CI_WAIT', ciState: 'pending', ciDetail: waitingCi, waitReason: null }), T0)).toMatchObject({
-      ci: 'CI 도는 중',
+      ci: 'CI 실행 중',
       ciCls: 'run',
-      mergeState: 'GitHub 이 계산 중 (UNKNOWN)',
+      mergeState: 'GitHub이 계산 중 (UNKNOWN)',
       reason: null,
     });
     expect(prView(session(), T0)).toBeNull(); // PR 전
@@ -1211,7 +1211,7 @@ describe('PR 뒤 자동화(3.5.0)', () => {
     expect(prView(pr({ ciDetail: 'not json' }), T0)).toMatchObject({ checks: [], logs: [], presence: null, mergeState: null, stale: null });
   });
 
-  test('PR 탭(고침 I2): 저장된 체크가 지금 head 의 것이 아니면 보여 주지 않고 「이 커밋의 CI 결과 없음」', () => {
+  test('PR 탭(수정됨 I2): 저장된 체크가 지금 head의 것이 아니면 보여 주지 않고 「이 커밋의 CI 결과 없음」', () => {
     const NEXT = 'ddddddd' + '1'.repeat(33);
     const v = prView(pr({ headSha: NEXT, ciState: null, waitReason: '다른 커밋이 들어옴(ddddddd)' }), T0)!;
     expect(v).toMatchObject({
@@ -1223,7 +1223,7 @@ describe('PR 뒤 자동화(3.5.0)', () => {
       local: null,
       presence: null,
     });
-    expect(v.stale).toBe('head ddddddd 의 CI 결과가 아직 없습니다 — 저장된 체크는 앞 커밋(abc1234)의 것이라 보여 주지 않습니다.');
+    expect(v.stale).toBe('head ddddddd의 CI 결과가 아직 없습니다 — 저장된 체크는 앞 커밋(abc1234)의 것이라 보여 주지 않습니다.');
     expect(v.mergeState).toBeNull(); // 병합 상태도 앞 커밋 때 읽은 값이다 — 줄을 비운다
     // 로컬 검사 결과도 그 커밋의 것만
     const local = { command: './gradlew test', ok: true, output: 'BUILD SUCCESSFUL', elapsedMs: 42_000 };
@@ -1243,25 +1243,25 @@ describe('PR 뒤 자동화(3.5.0)', () => {
   });
 
   test('답변 결과: 「전달했습니다」가 있을 때만 성공 — 받지 않은 답의 안내는 오류로 보이고 입력을 남긴다', () => {
-    expect(replyDelivered('acme/shop#12 에 답변을 전달했습니다: 로그 메시지를 한국어로')).toBe(true);
+    expect(replyDelivered('acme/shop#12에 답변을 전달했습니다: 로그 메시지를 한국어로')).toBe(true);
     // 병합 대기의 입력칸: 「병합」은 버튼으로, 「진행」·「검증」은 병합이 아니다(서버가 적용하지 않고 안내만 돌려준다)
-    expect(replyDelivered('병합은 화면의 「병합」 버튼으로 해 주세요(보신 head 를 확인하고 병합합니다).')).toBe(false);
-    expect(replyDelivered('병합 대기에서는 「병합」 버튼 또는 피드백만 받습니다 — 고치게 하려면 내용을 적어 주세요.')).toBe(false);
-    expect(replyDelivered('acme/shop#12 는 지금 CI_WAIT 단계라 답변을 받지 않습니다.')).toBe(false);
-    expect(replyDelivered('acme/shop#12 의 이전 답변을 처리하는 중입니다. 잠시 후 다시 시도하세요.')).toBe(false);
+    expect(replyDelivered('병합은 화면의 「병합」 버튼으로 해 주세요(보신 head를 확인하고 병합합니다).')).toBe(false);
+    expect(replyDelivered('병합 대기에서는 「병합」 버튼 또는 피드백만 받습니다 — 수정하게 하려면 내용을 입력해 주세요.')).toBe(false);
+    expect(replyDelivered('acme/shop#12는 지금 CI_WAIT 단계라 답변을 받지 않습니다.')).toBe(false);
+    expect(replyDelivered('acme/shop#12의 이전 답변을 처리하는 중입니다. 잠시 후 다시 시도하세요.')).toBe(false);
     expect(replyDelivered('')).toBe(false);
     expect(replyDelivered(undefined)).toBe(false);
   });
 
-  test('중단 확인 글: PR 을 올린 뒤에는 PR·브랜치가 남고 세션만 닫는다고 말한다', () => {
+  test('중단 확인 글: PR을 올린 뒤에는 PR·브랜치가 남고 세션만 닫는다고 말한다', () => {
     const before = abortConfirm(session({ state: 'FIXING' }));
-    expect(before).toBe('acme/shop#12 를 중단할까요?\n작업트리의 변경은 버려집니다. 실행 중인 작업은 즉시 종료됩니다.');
+    expect(before).toBe('acme/shop#12를 중단할까요?\n작업트리의 변경은 버려집니다. 실행 중인 작업은 즉시 종료됩니다.');
     expect(abortConfirm(session({ state: 'REVIEW_WAIT' }))).toBe(before);
     expect(abortConfirm(session({ state: 'PUSHING' }))).toBe(before); // 푸시 전까지는 PR 이 없다
     for (const state of ['CI_WAIT', 'PR_FIXING', 'MERGE_WAIT', 'MERGING']) {
       const t = abortConfirm(pr({ state }));
-      expect(t).toStartWith('acme/shop#12 의 자동 처리를 중단할까요?\n');
-      expect(t).toContain('PR 과 브랜치는 그대로 남고 이 세션만 닫습니다');
+      expect(t).toStartWith('acme/shop#12의 자동 처리를 중단할까요?\n');
+      expect(t).toContain('PR과 브랜치는 그대로 남고 이 세션만 닫습니다');
       expect(t).not.toContain('작업트리의 변경은 버려집니다.');
       expect(t.includes('병합되지 않았을 때만 중단됩니다')).toBe(state === 'MERGING');
     }
@@ -1269,7 +1269,7 @@ describe('PR 뒤 자동화(3.5.0)', () => {
     expect(abortConfirm(null)).toStartWith('진행 중인 이슈를 중단할까요?');
   });
 
-  test('Diff 탭 머리: PR 단계의 diff 는 어느 커밋의 것인지, 이 PC 에 없으면 GitHub 에서 보라고, 세션의 head 와 다르면 묵은 응답', () => {
+  test('Diff 탭 머리: PR 단계의 diff는 어느 커밋의 것인지, 이 PC에 없으면 GitHub에서 보라고, 세션의 head와 다르면 묵은 응답', () => {
     const NEXT = 'ddddddd' + '1'.repeat(33);
     // 작업트리·커밋 diff(PR 단계가 아님)는 머리 없음
     expect(diffHeadView({ head: null, missing: false }, pr())).toBeNull();
@@ -1280,7 +1280,7 @@ describe('PR 뒤 자동화(3.5.0)', () => {
       sha7: 'abc1234',
       full: SHA,
       now: null,
-      text: 'PR 의 전체 변경(develop 와의 차이)',
+      text: 'PR의 전체 변경(develop 와의 차이)',
       prUrl: 'https://github.com/acme/shop/pull/34',
     });
     expect(mergeCardView(pr()).sha7).toBe('abc1234');
@@ -1288,20 +1288,20 @@ describe('PR 뒤 자동화(3.5.0)', () => {
     const other = pr({ headSha: NEXT, ciState: null, waitReason: '다른 커밋이 들어옴(ddddddd) — 받아들일지 정해 주세요' });
     const missing = diffHeadView({ head: NEXT, missing: true }, other)!;
     expect(missing).toMatchObject({ kind: 'missing', sha7: 'ddddddd', full: NEXT, prUrl: 'https://github.com/acme/shop/pull/34' });
-    expect(missing.text).toContain('head ddddddd 의 변경이 없어');
-    expect(missing.text).toContain('GitHub 에서 변경 내용을 확인하세요');
+    expect(missing.text).toContain('head ddddddd의 변경이 없어');
+    expect(missing.text).toContain('GitHub에서 변경 내용을 확인하세요');
     expect(diffHeadView({ head: NEXT, missing: true }, { ...other, prUrl: 'javascript:alert(1)' })?.prUrl).toBeNull(); // 링크는 http(s) 만
     expect(diffHeadView({ head: null, missing: true }, other)).toMatchObject({ kind: 'missing', sha7: 'ddddddd' }); // SHA 가 빠진 응답은 세션의 head 로
     // 받은 diff 가 세션의 지금 head 와 다른 커밋의 것(그 사이 head 가 바뀜) — 못 받은 것보다 먼저 알린다
     const stale = diffHeadView({ head: SHA, missing: false }, other)!;
     expect(stale).toMatchObject({ kind: 'mismatch', sha7: 'abc1234', now: 'ddddddd' });
-    expect(stale.text).toContain('head abc1234 의 것인데 세션의 지금 head 는 ddddddd');
+    expect(stale.text).toContain('head abc1234의 것인데 세션의 지금 head는 ddddddd');
     expect(diffHeadView({ head: SHA, missing: true }, other)?.kind).toBe('mismatch');
     // head 를 모르는 세션(옛 행)은 받은 것을 그대로 보인다
     expect(diffHeadView({ head: SHA, missing: false }, pr({ headSha: null }))?.kind).toBe('head');
   });
 
-  test('병합 카드: 보호 규칙에 막혔거나 충돌이면 알리고, 확인 글에 SHA·기준 브랜치, CI 줄은 지금 head 의 것만', () => {
+  test('병합 카드: 보호 규칙에 막혔거나 충돌이면 알리고, 확인 글에 SHA·기준 브랜치, CI 줄은 지금 head의 것만', () => {
     expect(mergeCardView(pr())).toEqual({
       sha7: 'abc1234',
       base: 'develop',
@@ -1344,7 +1344,7 @@ describe('PR 뒤 자동화(3.5.0)', () => {
     expect(mergeCardView(pr({ ciDetail: detail({ mergeState: 'BLOCKED' }) })).blocked).toBe(true);
     expect(mergeCardView(pr({ ciDetail: detail({ mergeState: 'DIRTY' }) })).dirty).toBe(true);
     expect(mergeConfirm(pr())).toBe(
-      'acme/shop#12 의 PR #34 를 develop 에 병합할까요?\nhead abc1234 — PR head 가 이 SHA 그대로일 때만 병합합니다. 병합하면 이슈를 닫고, 설정에 따라 브랜치를 지웁니다.',
+      'acme/shop#12의 PR #34를 develop에 병합할까요?\nhead abc1234 — PR head가 이 SHA 그대로일 때만 병합합니다. 병합하면 이슈를 닫고, 설정에 따라 브랜치를 삭제합니다.',
     );
     const ov = { activeIds: [1], busyIds: [] };
     expect(actionView(pr(), ov)).toEqual({
@@ -1432,15 +1432,15 @@ describe('PR 뒤 자동화(3.5.0)', () => {
       );
     });
 
-    test('앞 커밋의 평가, 평가 뒤 CI 가 바뀜, 첫 평가가 다르면 그 한 줄', () => {
+    test('앞 커밋의 평가, 평가 뒤 CI가 바뀜, 첫 평가가 다르면 그 한 줄', () => {
       // 평가 뒤 다른 커밋이 들어왔다: 지금 head 는 관문을 지나지 않았다
       const old = mergeGateView(pr({ headSha: NEXT, ciState: null, mergeGate: gate() }))!;
       expect(old).toMatchObject({ current: false, ciChanged: false, sha7: 'abc1234' });
-      expect(old.note).toBe('이 평가는 앞 커밋(abc1234)의 것입니다 — 지금 head ddddddd 는 관문을 지나지 않았습니다.');
+      expect(old.note).toBe('이 평가는 앞 커밋(abc1234)의 것입니다 — 지금 head ddddddd는 관문을 지나지 않았습니다.');
       // 같은 head 인데 CI 가 통과가 아니게 됐다(늦게 끝난 작업이 실패): 표의 CI 판정은 평가 때의 것
       const ci = mergeGateView(pr({ ciState: 'failure', ciDetail: failedDetail(), mergeGate: gate() }))!;
       expect(ci).toMatchObject({ current: true, ciChanged: true });
-      expect(ci.note).toBe('평가한 뒤 CI 가 바뀌었습니다(지금: CI 실패) — 표의 CI 판정은 평가 때의 것입니다.');
+      expect(ci.note).toBe('평가한 뒤 CI가 바뀌었습니다(지금: CI 실패) — 표의 CI 판정은 평가 때의 것입니다.');
       expect(mergeGateView(pr({ ciState: 'local_success', mergeGate: gate() }))?.ciChanged).toBe(false); // 검사 명령의 통과도 통과
       expect(mergeGateView(pr({ ciState: null, mergeGate: gate() }))?.note).toContain('지금: CI 확인 전');
       // 첫 평가: 같은 head·같은 결론이면 줄이 없다, 다르면 한 줄
@@ -1479,7 +1479,7 @@ describe('PR 뒤 자동화(3.5.0)', () => {
       expect(v).toMatchObject({ first: null, at: '' });
     });
 
-    test('근거는 서버가 만든 글 그대로(HTML 을 만들지 않는다) — 태그·속성을 끼워 넣지 못한다', () => {
+    test('근거는 서버가 만든 글 그대로(HTML을 만들지 않는다) — 태그·속성을 끼워 넣지 못한다', () => {
       const xss = '<img src=x onerror="window.__pwned=1"><script>window.__pwned=1</script>';
       const v = mergeGateView(pr({ mergeGate: held({ items: [item('risk', false, `위험 경로: ${xss}`, `위험 ${xss}`)] }) }))!;
       expect(v.rows[0]).toMatchObject({ name: `위험 ${xss}`, detail: `위험 경로: ${xss}` });

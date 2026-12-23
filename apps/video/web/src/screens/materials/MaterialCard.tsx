@@ -24,7 +24,7 @@ export function typeOf(a: AssetView): { readonly cls: string; readonly label: st
 const STATUS: Readonly<Record<AssetView['status'], { readonly cls: string; readonly label: string }>> = {
   NEW: { cls: 'wait', label: '분석 대기' },
   ANALYZING: { cls: 'run', label: '분석 중' },
-  DONE: { cls: 'ok', label: '분석 끝' },
+  DONE: { cls: 'ok', label: '분석 완료' },
   FAILED: { cls: 'err', label: '분석 실패' },
 };
 
@@ -36,13 +36,13 @@ export function MaterialCard({ a }: { readonly a: AssetView }) {
   const retry = async () => {
     try {
       await api.retryAsset(a.id);
-      toast(`${a.file} 을 다시 분석합니다.`, 'ok');
+      toast(`${a.file}을 다시 분석합니다.`, 'ok');
     } catch (e) {
       toastError(e);
     }
   };
   const remove = async () => {
-    if (!(await confirmAsk(`${a.file} 지우기`, '파일과 분석 기록을 지웁니다. 분석 중이면 멈춥니다.'))) {
+    if (!(await confirmAsk(`${a.file} 삭제`, '파일과 분석 기록을 삭제합니다. 분석 중이면 멈춥니다.'))) {
       return;
     }
     try {
@@ -109,7 +109,7 @@ export function MaterialCard({ a }: { readonly a: AssetView }) {
             rel="noreferrer"
             title="서버가 뽑은 슬라이드 글과 발표자 노트"
           >
-            뽑은 글
+            추출한 텍스트
           </a>
         )}
         {a.jobId !== null && (
@@ -124,7 +124,7 @@ export function MaterialCard({ a }: { readonly a: AssetView }) {
         )}
         <span style={{ flex: 1 }} />
         <button className="btn sm danger" onClick={remove}>
-          지우기
+          삭제
         </button>
       </div>
     </div>

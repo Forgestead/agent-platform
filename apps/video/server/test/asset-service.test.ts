@@ -92,7 +92,7 @@ describe('자료 올리기', () => {
     expect(h.assets.get(b.id)).toMatchObject({ status: 'FAILED', error: NO_NOTES_MESSAGE });
   });
 
-  test('지우면 파일과 뽑은 글을 지우고 분석 작업을 멈춘다', () => {
+  test('지우면 파일과 추출한 텍스트을 지우고 분석 작업을 멈춘다', () => {
     h = harness();
     const p = h.projects.create('지우기');
     const row = h.assets.addMaterial(p.id, 'deck.pptx', buildPptx([{ paragraphs: [['a']] }]));

@@ -97,7 +97,7 @@ function Changed({ t, reverting }: { readonly t: WorkspaceTurnView; readonly rev
       })}
       {files.length > 24 ? <span>외 {files.length - 24}개</span> : null}
       {t.revertedAt !== null ? (
-        <span className="badge wait rv" title={`${fmt(t.revertedAt)} 에 요청 전 상태로 되돌렸습니다`}>
+        <span className="badge wait rv" title={`${fmt(t.revertedAt)}에 요청 전 상태로 되돌렸습니다`}>
           되돌림
         </span>
       ) : ck ? (
@@ -157,7 +157,7 @@ export const DoneTurn = memo(function DoneTurn({
           <button
             type="button"
             className="btn sm ghost"
-            title="이 답변을 GitHub 이슈로 등록해 이슈 에이전트에게 넘깁니다(등록 전에 고칠 수 있음)"
+            title="이 답변을 GitHub 이슈로 등록해 이슈 에이전트에게 넘깁니다(등록 전에 수정할 수 있음)"
             onClick={() => actions.onRegister(t)}
           >
             이슈로 등록

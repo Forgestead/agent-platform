@@ -3,11 +3,13 @@ import type { ProjectDetail } from '@api/types.ts';
 import { appUrl } from '@forgestead/contract/base.ts';
 import { MaintainDialog } from '@forgestead/ui/maintain/Maintain.tsx';
 import { altShortcutKey } from '@forgestead/ui/shortcuts.ts';
+import { toggleInbox } from '@forgestead/ui/topbar/NoticeBell.tsx';
 import { useEffect } from 'react';
 
 import { chatPanel, useChatOpen } from '../chat/chat-store.ts';
 import { ChatDock } from '../chat/ChatPanel.tsx';
 import { api } from '../lib/api.ts';
+import { notices } from '../lib/notices.ts';
 import { go, onLink, useRoute } from '../lib/router.ts';
 import { toggleTheme } from '../lib/theme.ts';
 import { aboutProject, useLoad } from '../lib/use-load.ts';
@@ -39,7 +41,7 @@ export function App() {
     projectId === null ? () => false : aboutProject(projectId),
   );
 
-  // 단축키(research 와 같다): Alt+1~7 화면, Alt+J 작업 서랍, Alt+C 채팅, Alt+M 플랫폼 관리, Alt+T 테마. macOS 는 Option.
+  // 단축키(research 와 같다): Alt+1~7 화면, Alt+J 작업 서랍, Alt+C 채팅, Alt+N 알림, Alt+M 플랫폼 관리, Alt+T 테마. macOS 는 Option.
   // 판별은 함께 쓰는 규칙(`altShortcutKey`)으로 하고, 단축키를 실제로 실행할 때만 기본 동작을 막는다
   // (입력 칸 안에서 Option+글쇠가 글자를 치면 단축키가 아니다).
   useEffect(() => {
@@ -52,6 +54,9 @@ export function App() {
       if (key === 'j') {
         e.preventDefault();
         drawer.toggle();
+      } else if (key === 'n') {
+        e.preventDefault();
+        toggleInbox(notices);
       } else if (key === 'm') {
         e.preventDefault();
         void maintain.open();
@@ -153,7 +158,7 @@ function PauseBanner() {
     <div className="pause">
       <Alert />
       <span>
-        작업 줄이 멈췄습니다: {q.pauseReason ?? '사용량 한도'} · {new Date(q.pausedUntil).toLocaleString('ko-KR')} 에 다시 돕니다.
+        작업 큐가 멈췄습니다: {q.pauseReason ?? '사용량 한도'} · {new Date(q.pausedUntil).toLocaleString('ko-KR')}에 다시 시작됩니다.
       </span>
     </div>
   );

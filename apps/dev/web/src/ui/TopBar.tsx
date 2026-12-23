@@ -1,70 +1,58 @@
-import type { AgentOverview } from '@api/agent.ts';
 import { SCREENS } from '@api/screens.ts';
 import type { UsageSummary } from '@api/usage.ts';
-import { appUrl, inShell } from '@forgestead/contract/base.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import { PlatformSwitcher } from '@forgestead/ui/PlatformSwitcher.tsx';
-import { type MouseEvent as ReactMouseEvent, useEffect, useMemo, useState } from 'react';
+import { Battery } from '@forgestead/ui/topbar/Battery.tsx';
+import { NoticeBell } from '@forgestead/ui/topbar/NoticeBell.tsx';
+import { useNotices } from '@forgestead/ui/topbar/notices.ts';
+import { LiveAlert, TopBar as Bar } from '@forgestead/ui/topbar/TopBar.tsx';
+import { useEffect, useState } from 'react';
 
 import { api } from '../lib/api.ts';
 import { useEvery } from '../lib/awake.tsx';
-import { ago } from '../lib/format.ts';
-import { badgeOf, mergeNotices, notices, useNotices } from '../lib/notices.ts';
+import { noticeOf, notices, pageName } from '../lib/notices.ts';
 import { KEYS, readJson, readText, writeJson, writeText } from '../lib/storage.ts';
-import { liveView, useLive } from '../lib/stream.ts';
+import { useLive } from '../lib/stream.ts';
 import { toggleTheme, useTheme } from '../lib/theme.ts';
 import { linkTarget } from '../shell/routes.ts';
 import { SUBTITLES } from '../shell/screen-views.tsx';
 import { shell } from '../shell/shell.ts';
-import { Arrow, Bell, Logo, Moon, Sun, TAB_ICONS, Tool } from './icons.tsx';
+import { Logo, TAB_ICONS, Tool } from './icons.tsx';
 import { maintainDialog, useMaintain } from './maintain-store.ts';
-import { batteryView, type ChipView, chipView, isUsageSummary } from './views.ts';
+import { batteryView, isUsageSummary } from './views.ts';
 
-/**
- * 공통 상단바(`ui.css` 가 꾸민다): 브랜드 · 플랫폼 전환 · 탭 · 에이전트 상태 칩 ·
- * 버전 · 사용량 배터리 · 알림함 · 플랫폼 관리 · 테마. 단축키는 셸(`Shell.tsx`)이 받는다.
- * `active` 는 지금 화면 id.
- */
+const TABS = SCREENS.map((s) => ({ id: s.id, label: s.label, href: s.path, icon: TAB_ICONS[s.id]?.(), key: s.key }));
+
+/** 상단바. 뼈대는 세 플랫폼이 같다(packages/ui 의 `topbar/`). 단축키는 셸(`Shell.tsx`)이, 링크는 문서의 링크 처리기가 받는다. */
 export function TopBar({ active }: { readonly active: string }) {
+  const theme = useTheme();
   return (
-    <header className="top" id="topbar">
-      <a className="brand" href={appUrl('/home')} title="Dev Agent">
-        <div className="logo">
-          <Logo />
-        </div>
-        <div>
-          <div className="t">Dev Agent</div>
-          <div className="s" id="brandSub">
-            {SUBTITLES[active] ?? '에이전트 플랫폼'}
-          </div>
-        </div>
-      </a>
-      {inShell ? null : <Switcher active={active} />}
-      <nav className="nav">
-        {SCREENS.map((s) => (
-          <a key={s.id} href={appUrl(s.path)} title={s.label} aria-label={s.label} className={active === s.id ? 'on' : ''}>
-            {TAB_ICONS[s.id]?.()}
-            <span className="nl">{s.label}</span> <span className="k">Alt+{s.key}</span>
-          </a>
-        ))}
-      </nav>
-      <div className="strip" id="strip">
-        <AgentChip />
-        <LiveChip screen={active} />
-      </div>
-      <div className="right" id="topRight">
-        <Version />
-        <Battery />
-        <Notices />
-        <MaintainButton />
-        <ThemeButton />
-      </div>
-    </header>
+    <Bar
+      name="Dev Agent"
+      subtitle={SUBTITLES[active] ?? '에이전트 플랫폼'}
+      home="/home"
+      logo={<Logo />}
+      tabs={TABS}
+      active={active}
+      switcher={<Switcher active={active} />}
+      alert={<Live screen={active} />}
+      tools={
+        <>
+          <Version />
+          <Usage />
+          <Inbox />
+        </>
+      }
+      maintain={<MaintainButton />}
+      theme={theme}
+      onTheme={toggleTheme}
+    />
   );
 }
 
 /** 플랫폼 전환. 알림함이나 플랫폼 관리 창이 열리면 닫힌다. */
 function Switcher({ active }: { readonly active: string }) {
-  const noticesOpen = useNotices().open;
+  const noticesOpen = useNotices(notices).open;
   const maintainOpen = useMaintain().open;
   // 390px 에서는 메뉴와 알림함이 둘 다 화면 폭이라 겹친다. 메뉴를 열 때 알림함을 닫는다
   return (
@@ -78,50 +66,9 @@ function Switcher({ active }: { readonly active: string }) {
   );
 }
 
-function AgentChip() {
-  // 화면을 옮길 때 「확인 중…」 으로 깜빡이지 않게 직전 값을 먼저 그린다(곧 서버 값으로 갱신)
-  // 저장 형식은 옛 화면과 같다({k, text})
-  const [view, setView] = useState<ChipView>(() => {
-    const c = readJson<{ k?: string; text?: string }>(KEYS.chip, 'session');
-    return c?.text ? { cls: c.k ?? '', text: c.text } : { cls: '', text: '에이전트 상태 확인 중…' };
-  });
-  useEvery(async () => {
-    let ov: AgentOverview | null = null;
-    try {
-      ov = await api.agentOverview();
-    } catch {
-      ov = null;
-    }
-    const v = chipView(ov);
-    setView(v);
-    if (ov !== null) {
-      writeJson(KEYS.chip, { k: v.cls, text: v.text }, 'session');
-    }
-  }, 30_000);
-  return (
-    <a className={`chip ${view.cls}`} id="agentChip" href={appUrl('/agent')} title="에이전트 대시보드로 이동">
-      <span className="dot" />
-      <span>{view.text}</span>
-      <span style={{ opacity: 0.6 }}>
-        <Arrow />
-      </span>
-    </a>
-  );
-}
-
-/** 실시간 이벤트를 받는 화면(리서치)의 연결 상태 — 그 화면이 보일 때만 */
-function LiveChip({ screen }: { readonly screen: string }) {
-  const st = useLive(screen);
-  if (st === null) {
-    return null;
-  }
-  const v = liveView(st);
-  return (
-    <span className={v.cls} id="live">
-      <span className="dot" />
-      <span>{v.text}</span>
-    </span>
-  );
+/** 실시간 이벤트를 받는 화면(리서치)의 연결 상태. 그 화면이 보일 때만 */
+function Live({ screen }: { readonly screen: string }) {
+  return <LiveAlert state={useLive(screen) ?? 'on'} />;
 }
 
 function Version() {
@@ -142,7 +89,7 @@ function Version() {
   );
 }
 
-function Battery() {
+function Usage() {
   // 화면을 옮길 때 비었다 채워지지 않게 직전 값을 먼저(모양이 맞을 때만 — 옛 화면이 오류 응답을 저장했을 수 있다)
   const [d, setD] = useState<UsageSummary | null | undefined>(() => {
     const cached = readJson<unknown>(KEYS.usage, 'session');
@@ -160,132 +107,38 @@ function Battery() {
   if (d === undefined) {
     return null;
   }
-  const b = batteryView(d);
-  return (
-    <a id="usageBattery" className={`battery ${b.cls}`} href={appUrl('/home')} title={b.title}>
-      <span className="bat">
-        <i style={{ width: `${b.width}%` }} />
-      </span>
-      <span className="lbl">{b.label}</span>
-    </a>
-  );
+  return <Battery view={batteryView(d)} detail="/home" />;
 }
 
-function Notices() {
-  const st = useNotices();
-  const all = useMemo(() => mergeNotices(st.local, st.server), [st.local, st.server]);
-  const badge = badgeOf(all, st.local.seen);
+/** 알림의 링크(`/research#r=…` 등, 옛 기록의 `/research.html#…` 도)는 탭 이동으로, `#maintain` 은 플랫폼 관리 창으로 연다. */
+function openNotice(link: string): boolean {
+  if (link === '#maintain') {
+    void maintainDialog.open();
+    return true;
+  }
+  const t = linkTarget(appUrl(link), location.href, location.origin);
+  if (t === null) {
+    return false;
+  }
+  shell.open(t);
+  return true;
+}
+
+function Inbox() {
   useEvery(async () => {
     try {
-      notices.setServer((await api.notifications()).items);
+      notices.setServer((await api.notifications()).items.map(noticeOf));
     } catch {
       // 다음 조회에서 다시
     }
   }, 60_000);
-  // 바깥을 누르거나 Esc 면 닫는다
-  useEffect(() => {
-    if (!st.open) {
-      return;
-    }
-    const close = () => notices.setOpen(false);
-    const esc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        close();
-      }
-    };
-    document.addEventListener('click', close);
-    document.addEventListener('keydown', esc);
-    return () => {
-      document.removeEventListener('click', close);
-      document.removeEventListener('keydown', esc);
-    };
-  }, [st.open]);
-
-  const onPanelClick = (e: ReactMouseEvent) => {
-    e.stopPropagation();
-    // 알림의 링크(/research#r=… 등, 옛 기록의 /research.html#… 도)는 탭 이동으로, `#maintain` 은 플랫폼 관리 창으로.
-    // 위에서 전파를 막아 문서의 링크 가로채기가 못 보므로 여기서 직접 한다
-    const a = e.target instanceof Element ? e.target.closest('a[href]') : null;
-    if (a === null || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) {
-      return;
-    }
-    const href = a.getAttribute('href') ?? '';
-    if (href === '#maintain') {
-      e.preventDefault();
-      notices.setOpen(false);
-      void maintainDialog.open();
-      return;
-    }
-    const t = linkTarget(href, location.href, location.origin);
-    if (t !== null) {
-      e.preventDefault();
-      notices.setOpen(false);
-      shell.open(t);
-    }
-  };
-
   return (
-    <div className="notice-wrap">
-      <button
-        type="button"
-        className="icon-btn"
-        id="noticeBtn"
-        title={badge.count ? `새 알림 ${badge.count}건 (Alt+N)` : '알림 (Alt+N)'}
-        onClick={(e) => {
-          e.stopPropagation();
-          notices.setOpen(!st.open);
-        }}
-      >
-        <Bell />
-        {badge.count ? <span className={`nbadge${badge.hot ? ` ${badge.hot}` : ''}`}>{badge.count > 99 ? '99+' : badge.count}</span> : null}
-      </button>
-      <div className={`notice-panel${st.open ? ' open' : ''}`} id="noticePanel" onClick={onPanelClick}>
-        <div className="nhead">
-          <b>알림</b>
-          <span className="nc" id="noticeCount">
-            {all.length ? `${all.length}건` : ''}
-          </span>
-          <button type="button" className="btn sm" id="noticeClear" onClick={() => notices.clear()}>
-            비우기
-          </button>
-        </div>
-        <div className="nlist" id="noticeList">
-          {!st.open ? null : all.length === 0 ? (
-            <div className="nempty">
-              알림이 없습니다.
-              <br />
-              에이전트·리서치 진행 상황과 저장·재적재·실패 같은 화면 알림이 여기에 쌓입니다.
-            </div>
-          ) : (
-            all.map((n, i) => {
-              const cls = `nitem ${n.k}${n.t > st.seenAtOpen ? ' new' : ''}`;
-              const inner = (
-                <>
-                  <span className="nd" />
-                  <div className="nb">
-                    <div className="nm">{n.m}</div>
-                    {n.b ? <div className="nx">{n.b}</div> : null}
-                    <div className="nt" title={new Date(n.t).toLocaleString('ko-KR', { hour12: false })}>
-                      {ago(n.t)}
-                      {n.src ? ` · ${n.src}` : ''}
-                    </div>
-                  </div>
-                </>
-              );
-              return n.link ? (
-                <a key={`${n.t}-${i}`} className={cls} href={appUrl(n.link)}>
-                  {inner}
-                </a>
-              ) : (
-                <div key={`${n.t}-${i}`} className={cls}>
-                  {inner}
-                </div>
-              );
-            })
-          )}
-        </div>
-      </div>
-    </div>
+    <NoticeBell
+      notices={notices}
+      pageName={pageName}
+      hint="이슈와 질의의 진행 상황, 저장이나 실패 같은 화면 안내가 여기에 표시됩니다."
+      onOpen={openNotice}
+    />
   );
 }
 
@@ -306,20 +159,12 @@ function MaintainButton() {
       type="button"
       className={`icon-btn${running ? ' run' : ''}`}
       id="maintBtn"
-      title={`${running ? '플랫폼 관리 — 작업 중' : '플랫폼 관리'} (Alt+M)`}
+      title={`${running ? '플랫폼 관리: 작업 중' : '플랫폼 관리'} (Alt+M)`}
+      aria-label={running ? '플랫폼 관리: 작업 중' : '플랫폼 관리'}
       hidden={!enabled}
       onClick={() => void maintainDialog.open()}
     >
       <Tool />
-    </button>
-  );
-}
-
-function ThemeButton() {
-  const theme = useTheme();
-  return (
-    <button type="button" className="icon-btn" id="themeBtn" title="테마 전환 (Alt+T)" onClick={toggleTheme}>
-      {theme === 'dark' ? <Sun /> : <Moon />}
     </button>
   );
 }

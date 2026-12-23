@@ -155,7 +155,7 @@ export function validate(input: McpServerInput): McpServerValues {
   for (const p of placeholdersOf(v)) {
     if (!isAllowedPlaceholder(p)) {
       throw new InputError(
-        `자리표시자 '\${${p}}' 는 쓸 수 없습니다. 대문자·숫자·밑줄 이름의 환경변수만 쓸 수 있고, 앱 자신의 비밀(DB·GitHub 토큰 등)은 참조할 수 없습니다.`,
+        `자리표시자 '\${${p}}'는 쓸 수 없습니다. 대문자·숫자·밑줄 이름의 환경변수만 쓸 수 있고, 앱 자신의 비밀(DB·GitHub 토큰 등)은 참조할 수 없습니다.`,
       );
     }
   }
@@ -167,22 +167,22 @@ export function validate(input: McpServerInput): McpServerValues {
   }
   if (v.type === 'stdio') {
     if (v.command === null) {
-      throw new InputError('stdio 서버는 실행 명령이 필요합니다(Windows 의 npx 는 명령 cmd, 인자 /c npx … 로).');
+      throw new InputError('stdio 서버는 실행 명령이 필요합니다(Windows의 npx는 명령 cmd, 인자 /c npx … 로).');
     }
   } else if (!(v.url !== null && (v.url.startsWith('http://') || v.url.startsWith('https://')))) {
-    throw new InputError('URL 은 http:// 또는 https:// 로 시작해야 합니다.');
+    throw new InputError('URL은 http:// 또는 https://로 시작해야 합니다.');
   }
   // 헤더는 유형과 무관하게 본다(stdio 로 바꾼 서버에 남은 헤더도 저장되고 구성 묶음으로 나간다).
   // 값에 완성된 자리표시자가 있어야 한다 — Java 는 `${` 가 들었는지만 봐서 `abc123${` 같은 값이 통과한다
   for (const [key, value] of headerMap(v)) {
     const k = key.toLowerCase();
     if (SECRET_HEADER_WORDS.some((w) => k.includes(w)) && placeholderNames(value).length === 0) {
-      throw new InputError(`헤더 '${key}' 의 값에는 비밀값을 직접 쓰지 말고 \${ENV_NAME} 자리표시자를 쓰세요(실제 값은 .env).`);
+      throw new InputError(`헤더 '${key}'의 값에는 비밀값을 직접 쓰지 말고 \${ENV_NAME} 자리표시자를 쓰세요(실제 값은 .env).`);
     }
   }
   for (const t of toolList(v)) {
     if (!TOOL.test(t)) {
-      throw new InputError(`도구 이름 '${t}' 에 쓸 수 없는 문자가 있습니다.`);
+      throw new InputError(`도구 이름 '${t}'에 쓸 수 없는 문자가 있습니다.`);
     }
   }
   return v;
@@ -208,5 +208,5 @@ export function usageHint(servers: readonly Pick<McpServer, 'name' | 'descriptio
     const d = (s.description ?? '').trim();
     out += `- ${s.name}: ${d === '' ? '관리자가 등록한 MCP 서버' : d.replace(/\s+/g, ' ')}\n`;
   }
-  return `${out}도구 결과는 요약해서 전달하고, 조회에 실패하면 어떤 도구가 왜 실패했는지 한 줄로 적으세요.`;
+  return `${out}도구 결과는 요약해서 전달하고, 조회에 실패하면 어떤 도구가 왜 실패했는지 한 줄로 입력하세요.`;
 }

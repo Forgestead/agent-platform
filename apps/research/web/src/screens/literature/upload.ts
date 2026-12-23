@@ -22,7 +22,7 @@ export function precheck(file: File): string | null {
     return '빈 파일입니다.';
   }
   if (file.size > MAX_PDF_BYTES) {
-    return `100MB 를 넘습니다(${Math.round(file.size / 1024 / 1024)}MB).`;
+    return `100MB를 넘습니다(${Math.round(file.size / 1024 / 1024)}MB).`;
   }
   return null;
 }
@@ -68,7 +68,7 @@ export function useUploader(projectId: number, onDone: () => void) {
     onDone();
     void app.loadActive();
     if (added > 0) {
-      toast(`PDF ${added}개를 서재에 넣었습니다. Claude 가 하나씩 분석합니다${failed > 0 ? `(${failed}개는 넣지 못함)` : ''}.`, 'ok');
+      toast(`PDF ${added}개를 서재에 넣었습니다. Claude가 하나씩 분석합니다${failed > 0 ? `(${failed}개는 넣지 못함)` : ''}.`, 'ok');
     } else if (failed > 0 && files.length > 1) {
       toast(`PDF ${failed}개를 모두 넣지 못했습니다. 위 이유를 확인하세요.`, 'warn');
     }

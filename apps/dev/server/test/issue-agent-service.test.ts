@@ -8,7 +8,7 @@ import { parseIssueSpec } from '../src/issue/agent-intake.ts';
 import { DESIGN, type Harness, harness, type HarnessOptions, issue, result, SHA1, SUMMARY } from './support/issue-harness.ts';
 
 const PASS = result('## 판정\nPASS\n## 근거\n- 요구 사항을 충족한다');
-const FAIL = result('## 판정\nFAIL\n## 근거\n- 널 처리가 빠졌다\n## 수정 요청\n- A.java 의 널 확인');
+const FAIL = result('## 판정\nFAIL\n## 근거\n- 널 처리가 빠졌다\n## 수정 요청\n- A.java의 널 확인');
 
 let open: Harness[] = [];
 
@@ -68,7 +68,7 @@ describe('이슈 참조 읽기', () => {
   });
 });
 
-describe('이슈 에이전트: 처음부터 Draft PR 까지', () => {
+describe('이슈 에이전트: 처음부터 Draft PR까지', () => {
   test('스캔 → 분석 → 설계 확인 → 수정 → 검증 → 리뷰 확인 → 푸시 → 완료', async () => {
     const h = setup();
     await toDesignWait(h);
@@ -222,7 +222,7 @@ describe('이슈 에이전트: 처음부터 Draft PR 까지', () => {
     expect(lastSent(h)).toContain('\n⚠️ PR 생성 실패: GitHub API 422: 이미 있는 PR\n⚠️ 이슈 코멘트 실패: GitHub API 403');
   });
 
-  test('같은 이름의 원격 브랜치가 있으면 -ai 를 붙인다', async () => {
+  test('같은 이름의 원격 브랜치가 있으면 -ai를 붙인다', async () => {
     const h = setup();
     await toReviewWait(h);
     h.git.remoteBranches.add('fix/1');
@@ -238,7 +238,7 @@ describe('이슈 에이전트: 확인 답변', () => {
     const h = setup();
     await toDesignWait(h);
     h.agent.script.push(result(DESIGN.replace('fix 로그인 오류 수정', 'feature 새 기능')));
-    expect(h.service.injectReply('작업 유형: refactor 로 해 줘')).toContain('전달했습니다');
+    expect(h.service.injectReply('작업 유형: refactor로 해 줘')).toContain('전달했습니다');
     await h.settle();
     const s = h.session(1);
     expect(s.state).toBe('DESIGN_WAIT');
@@ -272,7 +272,7 @@ describe('이슈 에이전트: 확인 답변', () => {
     const h = setup();
     await toDesignWait(h);
     h.agent.script.push(result(SUMMARY), PASS);
-    expect(h.service.injectReply('진행', 1, '로그도 남겨 줘')).toBe('acme/shop#1 에 답변을 전달했습니다: 진행 + 코멘트: 로그도 남겨 줘');
+    expect(h.service.injectReply('진행', 1, '로그도 남겨 줘')).toBe('acme/shop#1에 답변을 전달했습니다: 진행 + 코멘트: 로그도 남겨 줘');
     await h.settle();
     expect(h.agent.requests[1]!.prompt).toEndWith(
       '사용자가 설계를 승인하면서 남긴 추가 지시(설계안과 어긋나면 이 지시가 우선):\n로그도 남겨 줘',
@@ -291,12 +291,12 @@ describe('이슈 에이전트: 확인 답변', () => {
   test('화면 답변: 대상 세션이 대기 중이 아니면 받지 않는다', async () => {
     const h = setup();
     expect(h.service.injectReply('진행')).toBe('확인을 기다리는 세션이 없습니다.');
-    expect(h.service.injectReply('진행', 9)).toBe('세션 9 은(는) 진행 중이 아닙니다. 화면을 새로고침해 주세요.');
+    expect(h.service.injectReply('진행', 9)).toBe('진행 중인 세션이 아닙니다(9). 화면을 새로고침해 주세요.');
     await toDesignWait(h);
     expect(h.service.injectReply('  ', 1)).toBe('답변 내용이 비어 있습니다.');
     // 접두어 없는 글도 화면에서는 피드백이다
     h.agent.script.push(result(DESIGN));
-    expect(h.service.injectReply('캐시도 고려해 줘', 1)).toBe('acme/shop#1 에 답변을 전달했습니다: 캐시도 고려해 줘');
+    expect(h.service.injectReply('캐시도 고려해 줘', 1)).toBe('acme/shop#1에 답변을 전달했습니다: 캐시도 고려해 줘');
     await h.settle();
     expect(h.session(1).feedbackRounds).toBe(1);
   });
@@ -333,7 +333,7 @@ describe('이슈 에이전트: 확인 답변', () => {
     // 잘못을 짚는 글, 「피드백:」 을 붙여 쓴 글(접두어를 떼면 명령처럼 읽혀도), 화면 입력 — 모두 추가 수정으로 간다
     const feedback: [() => unknown, string][] = [
       [() => h.service.injectReply('피드백: 검증 로직이 틀렸어요'), '검증 로직이 틀렸어요'],
-      [() => h.service.injectReply('피드백: 검증 단계 설명을 README 에 써 줘'), '검증 단계 설명을 README 에 써 줘'],
+      [() => h.service.injectReply('피드백: 검증 단계 설명을 README에 써 줘'), '검증 단계 설명을 README에 써 줘'],
       [() => h.service.injectReply('입력값 검증이 빠졌어요', 1), '입력값 검증이 빠졌어요'],
     ];
     let round = 0;
@@ -498,7 +498,7 @@ describe('이슈 에이전트: 중단·실패', () => {
     expect(s.lastError).toBe('사용자 요청');
     expect(h.git.calls).toContain('cleanup acme/shop#1');
     expect(lastSent(h)).toBe('[이슈] 중단됨 acme/shop#1 (사용자 요청). 작업트리를 정리했습니다. 다시 시작: 이슈 acme/shop#1');
-    expect(await h.service.abortSession(1)).toBe('acme/shop#1 는 이미 종료된 세션입니다 (ABORTED).');
+    expect(await h.service.abortSession(1)).toBe('acme/shop#1는 이미 종료된 세션입니다 (ABORTED).');
     expect(await h.service.abortSession(99)).toBe('세션을 찾을 수 없습니다.');
   });
 
@@ -522,7 +522,7 @@ describe('이슈 에이전트: 중단·실패', () => {
     await running;
     expect(h.session(1).state).toBe('FIXING');
     expect(h.service.busySessionIds()).toEqual([1]);
-    expect(h.service.injectReply('진행', 1)).toBe('acme/shop#1 는 지금 FIXING 단계라 답변을 받지 않습니다.');
+    expect(h.service.injectReply('진행', 1)).toBe('acme/shop#1는 지금 FIXING 단계라 답변을 받지 않습니다.');
 
     expect(await h.service.abortSession(1)).toBe('acme/shop#1 중단 요청을 접수했습니다. (실행 중이던 작업을 종료합니다)');
     expect(h.agent.killed).toEqual(['agent-session-1']);
@@ -671,7 +671,7 @@ describe('이슈 에이전트: 상한·사용량 한도', () => {
     await h.service.scan();
     await h.settle();
     expect(h.session(1).state).toBe('NEW');
-    expect(h.alerts).toEqual(['Claude 사용량 한도 (리셋 null)']); // 한도 알림 한 번뿐 — 실패로 알리지 않는다
+    expect(h.alerts).toEqual(['Claude 사용량 한도 (초기화 null)']); // 한도 알림 한 번뿐 — 실패로 알리지 않는다
     expect(states(h)).toEqual(['NEW → ANALYZING', 'ANALYZING → NEW']);
 
     h.usage.limited = true;
@@ -718,7 +718,7 @@ describe('이슈 에이전트: 상한·사용량 한도', () => {
     expect(resumed.state).toBe('REVIEW_WAIT');
     expect(resumed.changeSummary).toBe(SUMMARY);
     expect(h.agent.requests[2]!.prompt).toStartWith('사용자 피드백:\n이어서 진행 — 사용량 한도로 중단됐던 작업을');
-    expect(h.sent.some((m) => m.text === '[이슈] 사용량 한도가 풀려 acme/shop#1 을(를) 자동으로 이어갑니다 (수정 계속).')).toBe(true);
+    expect(h.sent.some((m) => m.text === '[이슈] 사용량 한도가 초기화되어 acme/shop#1 작업을 자동으로 이어갑니다 (수정 계속).')).toBe(true);
   });
 
   test('수정 중 한도 + 변경 없음 → 설계 확인으로 되돌린다', async () => {
@@ -730,8 +730,8 @@ describe('이슈 에이전트: 상한·사용량 한도', () => {
     h.service.injectReply('진행');
     await h.settle();
     expect(h.session(1).state).toBe('DESIGN_WAIT');
-    expect(lastSent(h)).toBe('[이슈] 사용량 한도로 수정을 시작하지 못했습니다 acme/shop#1. 리셋(14:20) 후 「진행」으로 다시 시작하세요.');
-    expect(h.alerts).toEqual(['Claude 사용량 한도 (리셋 14:20)']);
+    expect(lastSent(h)).toBe('[이슈] 사용량 한도로 수정을 시작하지 못했습니다 acme/shop#1. 초기화(14:20) 후 「진행」으로 다시 시작하세요.');
+    expect(h.alerts).toEqual(['Claude 사용량 한도 (초기화 14:20)']);
   });
 
   test('리뷰어가 한도에 걸리면 판정 없이 리뷰 확인으로 올리고, 풀리면 검증을 다시 돌린다', async () => {
@@ -860,14 +860,14 @@ describe('이슈 에이전트: 명령과 화면', () => {
     const h = setup({}, [issue(1, { labels: [] })]);
     expect(await h.service.command('')).toStartWith('이슈 에이전트 명령:');
     expect(await h.service.command('엉뚱한 글')).toStartWith('이슈를 인식하지 못했습니다. 형식: owner/repo#123 또는 이슈 URL\n');
-    expect(await h.service.command('other/repo#1')).toStartWith("대상 프로젝트에서 'other/repo' 를 찾지 못했습니다: [acme/shop]");
+    expect(await h.service.command('other/repo#1')).toStartWith("대상 프로젝트에서 'other/repo'를 찾지 못했습니다: [acme/shop]");
     expect(await h.service.command('shop#9')).toStartWith('이슈 조회 실패: ');
 
     h.agent.script.push(result(DESIGN));
-    expect(await h.service.command('shop#1')).toBe('acme/shop#1 (이슈 1) 를 큐에 넣었습니다. 곧 분석을 시작합니다.');
+    expect(await h.service.command('shop#1')).toBe('acme/shop#1 (이슈 1)를 큐에 넣었습니다. 곧 분석을 시작합니다.');
     await h.settle();
     expect(h.session(1).state).toBe('DESIGN_WAIT');
-    expect(await h.service.command('acme/shop#1')).toBe('acme/shop#1 는 이미 진행 중입니다 (상태 DESIGN_WAIT).');
+    expect(await h.service.command('acme/shop#1')).toBe('acme/shop#1는 이미 진행 중입니다 (상태 DESIGN_WAIT).');
 
     expect(await h.service.command('중단')).toBe('acme/shop#1 중단 요청을 접수했습니다.');
     await h.settle();
@@ -876,7 +876,7 @@ describe('이슈 에이전트: 명령과 화면', () => {
 
     h.agent.script.push(result(DESIGN));
     expect(await h.service.command('https://github.com/acme/shop/issues/1')).toBe(
-      'acme/shop#1 (이슈 1) 를 큐에 넣었습니다. 곧 분석을 시작합니다.',
+      'acme/shop#1 (이슈 1)를 큐에 넣었습니다. 곧 분석을 시작합니다.',
     );
     await h.settle();
     const again = h.session(1);
@@ -918,7 +918,7 @@ describe('이슈 에이전트: 명령과 화면', () => {
     h.agent.script.push(result(DESIGN));
     const started = await h.service.createIssue('acme/shop', '로그인 오류', '', true);
     expect(started.ok).toBe(true);
-    expect(started.result).toBe('이슈를 등록했습니다. acme/shop#101 (로그인 오류) 를 큐에 넣었습니다. 곧 분석을 시작합니다.');
+    expect(started.result).toBe('이슈를 등록했습니다. acme/shop#101 (로그인 오류)를 큐에 넣었습니다. 곧 분석을 시작합니다.');
     expect(h.github.created[1]!.labels).toBe('ai-fix');
     await h.settle();
     expect(h.sessions.findByIssue('acme/shop', 101)?.state).toBe('DESIGN_WAIT');
@@ -943,7 +943,7 @@ describe('이슈 에이전트: 명령과 화면', () => {
       state: 'DESIGN_WAIT',
       active: true,
     });
-    expect(list.issues[1]!.blocked).toContain('작성자 stranger 의 저장소 관계(NONE)');
+    expect(list.issues[1]!.blocked).toContain('작성자 stranger의 저장소 관계(NONE)');
     expect(list.issues[1]!.sessionId).toBeUndefined();
   });
 
@@ -965,7 +965,7 @@ describe('이슈 에이전트: 명령과 화면', () => {
     expect(existsSync(join(h.git.repoDir('acme/shop'), '.git'))).toBe(true);
   });
 
-  test('실행 정보: 도는 에이전트 세션(리뷰어 포함)을 세션 id 로 돌려준다', async () => {
+  test('실행 정보: 도는 에이전트 세션(리뷰어 포함)을 세션 id로 돌려준다', async () => {
     const h = setup();
     await toDesignWait(h);
     expect(h.service.runningInfo().size).toBe(0);

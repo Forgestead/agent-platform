@@ -133,7 +133,7 @@ export class GitWorktrees {
       const stale = `${dir}.stale-${Date.now()}`;
       try {
         renameSync(dir, stale);
-        log.warn(`세션 작업트리 삭제 불가(잠김) → ${basename(stale)} 로 이동. 나중에 직접 지우세요.`);
+        log.warn(`세션 작업트리 삭제 불가(잠김) → ${basename(stale)}로 이동. 나중에 직접 지우세요.`);
       } catch (e) {
         log.warn(`세션 작업트리 정리 실패 ${dir}: ${(e as Error).message}`);
       }

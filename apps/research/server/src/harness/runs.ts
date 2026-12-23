@@ -56,7 +56,7 @@ export class RunService {
   async profiles(worktree: string): Promise<{ profiles: ExperimentProfile[]; runRoot: string }> {
     const text = await this.#d.git.show(worktree, 'origin/main', EXPERIMENTS);
     if (text === null) {
-      throw new Error(`연구 저장소 main 에 ${EXPERIMENTS} 가 없습니다. 실험 프로필을 먼저 정해야 합니다.`);
+      throw new Error(`연구 저장소 main에 ${EXPERIMENTS}가 없습니다. 실험 프로필을 먼저 정해야 합니다.`);
     }
     const runRoot = (JSON.parse(text) as { runRoot?: unknown }).runRoot;
     return { profiles: parseProfiles(text), runRoot: typeof runRoot === 'string' ? runRoot : DEFAULT_RUN_ROOT };
@@ -76,7 +76,7 @@ export class RunService {
     const { profiles, runRoot } = await this.profiles(input.worktree);
     const profile = profiles.find((p) => p.id === input.profile);
     if (profile === undefined) {
-      throw new Error(`프로필 ${input.profile} 이 없습니다. 있는 프로필: ${profiles.map((p) => p.id).join(', ')}`);
+      throw new Error(`프로필 ${input.profile}이 없습니다. 있는 프로필: ${profiles.map((p) => p.id).join(', ')}`);
     }
     const stamp = new Date(this.#d.now?.() ?? Date.now()).toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
     const runDir = `${runRoot}/${stamp}-t${input.taskId ?? 0}-${profile.id}`;

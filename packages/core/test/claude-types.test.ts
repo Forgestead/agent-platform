@@ -34,12 +34,12 @@ describe('오류', () => {
     expect(new AgentTimeoutError(true, 1, 0, 0)).toBeInstanceOf(AgentError);
   });
 
-  test('한도 오류: 이 PC 시간대의 리셋 시각과 글 앞부분', () => {
+  test('한도 오류: 이 PC 시간대의 초기화 시각과 글 앞부분', () => {
     const until = new Date(2026, 11, 12, 14, 20, 0);
     const e = new UsageLimitError('x'.repeat(130), until, 3);
-    expect(e.message).toBe(`Claude 사용량 한도 도달 (리셋 14:20, 도구 호출 3회 후): ${'x'.repeat(120)}…`);
+    expect(e.message).toBe(`Claude 사용량 한도 도달 (초기화 14:20, 도구 호출 3회 후): ${'x'.repeat(120)}…`);
     expect(e.until).toBe(until);
-    expect(new UsageLimitError('한도', new Date(2026, 11, 12, 9, 5, 7), 0).message).toContain('리셋 09:05:07');
+    expect(new UsageLimitError('한도', new Date(2026, 11, 12, 9, 5, 7), 0).message).toContain('초기화 09:05:07');
   });
 
   test('샌드박스를 쓸 수 없음', () => {

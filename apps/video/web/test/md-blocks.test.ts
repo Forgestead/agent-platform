@@ -5,7 +5,7 @@ import { mdBlocks } from '../src/lib/md-blocks.ts';
 describe('단계 문서(md)를 덩어리로 읽기', () => {
   test('제목, 목록, 번호 목록, 문단', () => {
     const md = [
-      '# 기획 2판: 설치부터 첫 실행까지',
+      '# 기획 v2: 설치부터 첫 실행까지',
       '',
       '- 대상 시청자: 주니어',
       '- 길이: 3분',
@@ -18,7 +18,7 @@ describe('단계 문서(md)를 덩어리로 읽기', () => {
       '구성 합계 3분 / 길이 3분',
     ].join('\n');
     expect(mdBlocks(md)).toEqual([
-      { type: 'heading', level: 1, text: '기획 2판: 설치부터 첫 실행까지' },
+      { type: 'heading', level: 1, text: '기획 v2: 설치부터 첫 실행까지' },
       { type: 'list', ordered: false, items: ['대상 시청자: 주니어', '길이: 3분'] },
       { type: 'heading', level: 2, text: '핵심 메시지' },
       { type: 'list', ordered: true, items: ['설치는 한 줄', '3배 빠르다'] },

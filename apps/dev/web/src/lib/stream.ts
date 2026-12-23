@@ -9,7 +9,7 @@ import { useAsleep } from './awake.tsx';
  * 연결은 그 화면이 보이는 동안만 연다 — 가려진 화면은 쉬고(옛 `UI.every` 와 같은 규칙), 다시 보이면 새로 붙는다.
  * 그동안 놓친 이벤트는 화면이 다시 보일 때 조회로 채운다(`afterId`). 브라우저는 호스트당 연결을 6개까지만 연다.
  *
- * 연결 상태는 상단바의 「실시간」 칩(옛 화면이 상단바에 넣던 `#live`)이 보인다 — 화면 id 마다 하나.
+ * 연결 상태는 상단바의 연결 알림(`#live`, 끊겼을 때만)이 보인다 — 화면 id 마다 하나.
  */
 export type LiveState = 'connecting' | 'on' | 'retry';
 
@@ -47,14 +47,6 @@ const snapshot = () => live;
 export function useLive(screen: string): LiveState | null {
   const all = useSyncExternalStore(subscribe, snapshot, snapshot);
   return all[screen] ?? null;
-}
-
-/** 칩의 모양(옛 화면과 같은 글) */
-export function liveView(st: LiveState): { readonly cls: string; readonly text: string } {
-  if (st === 'on') {
-    return { cls: 'chip live on', text: '실시간 연결됨' };
-  }
-  return { cls: 'chip live', text: st === 'retry' ? '재연결 중…' : '연결 중' };
 }
 
 /** 받은 글을 이벤트로(모양이 아니면 null) */

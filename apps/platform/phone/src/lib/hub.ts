@@ -141,7 +141,7 @@ export class HubClient {
     try {
       return await this.#deps.fetch(pathWithQuery, { method, headers, cache: 'no-store', ...(body === null ? {} : { body }) });
     } catch {
-      throw new HubRequestError(0, 'PC 에 닿지 않습니다. PC 가 켜져 있는지, 폰의 Tailscale 이 켜져 있는지 보세요.');
+      throw new HubRequestError(0, 'PC에 연결할 수 없습니다. PC가 켜져 있는지, 폰의 Tailscale이 실행 중인지 확인하세요.');
     }
   }
 }

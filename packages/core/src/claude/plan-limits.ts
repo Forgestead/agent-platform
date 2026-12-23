@@ -1,6 +1,5 @@
-import type { SdkContext } from './sdk-context.ts';
-import { askSilently } from './silent-session.ts';
-import { disallowedTools } from './tools.ts';
+import { DEFAULT_DISALLOWED_TOOLS } from './denied-tools.ts';
+import { askSilently, type SilentDeps } from './silent-session.ts';
 
 /** 구독 사용률을 묻는 상한. Claude Code 가 구독 서버에 다녀오는 시간까지 든다. */
 const PLAN_LIMITS_TIMEOUT_MS = 20_000;
@@ -10,15 +9,19 @@ const PLAN_LIMITS_TIMEOUT_MS = 20_000;
  * 키체인에 든 때도 된다. 이 앱은 키체인을 읽지 않는다. 답은 구독 API 와 같은 이름의 칸(`five_hour`, `seven_day`)이다.
  * 구독 로그인이 아니거나(API 키) 모르면 null. 물음이 실패하면 던진다.
  */
-export async function readPlanLimits(c: SdkContext, timeoutMs: number = PLAN_LIMITS_TIMEOUT_MS): Promise<unknown> {
+export async function readPlanLimits(
+  deps: SilentDeps,
+  disallowedTools: readonly string[] = DEFAULT_DISALLOWED_TOOLS,
+  timeoutMs: number = PLAN_LIMITS_TIMEOUT_MS,
+): Promise<unknown> {
   const answer = await askSilently(
-    c,
+    deps,
     {
       settingSources: [],
       settings: { autoMemoryEnabled: false },
       extraArgs: { 'disable-slash-commands': null },
       persistSession: false,
-      disallowedTools: disallowedTools('ANALYZE', false, false, false, { runDir: c.deps.runDir }),
+      disallowedTools: [...disallowedTools],
       allowedTools: [],
       permissionMode: 'dontAsk',
     },

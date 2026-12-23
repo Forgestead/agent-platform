@@ -14,7 +14,7 @@ describe('PPTX 글 뽑기', () => {
     ]);
   });
 
-  test('슬라이드 순서는 presentation.xml 의 발표 순서다(옮긴 슬라이드는 파일 번호와 다르다)', () => {
+  test('슬라이드 순서는 presentation.xml의 발표 순서다(옮긴 슬라이드는 파일 번호와 다르다)', () => {
     // slide3 을 맨 앞으로 옮긴 파일: 파일 이름은 그대로, sldIdLst 만 3, 1, 2
     const pptx = buildPptx([{ paragraphs: [['하나']] }, { paragraphs: [['둘']] }, { paragraphs: [['셋']] }], { order: [3, 1, 2] });
     const slides = extractPptx(pptx).slides;
@@ -31,7 +31,7 @@ describe('PPTX 글 뽑기', () => {
     expect(extractPptx(pptx).slides.map((s) => s.no)).toEqual([2, 1, 3, 10]);
   });
 
-  test('발표 목록이 있어도 rels 가 없으면 숫자 순이다', () => {
+  test('발표 목록이 있어도 rels가 없으면 숫자 순이다', () => {
     const pptx = buildPptx([{ paragraphs: [['하나']] }, { paragraphs: [['둘']] }], {
       order: [2, 1],
       extra: { 'ppt/_rels/presentation.xml.rels': strToU8('<Relationships/>') },
@@ -39,7 +39,7 @@ describe('PPTX 글 뽑기', () => {
     expect(extractPptx(pptx).slides.map((s) => s.no)).toEqual([1, 2]);
   });
 
-  test('발표 목록이 없으면 파일 이름의 숫자 순이다(slide10 이 slide2 뒤)', () => {
+  test('발표 목록이 없으면 파일 이름의 숫자 순이다(slide10이 slide2 뒤)', () => {
     const pptx = buildPptx([{ paragraphs: [['열']] }, { paragraphs: [['하나']] }, { paragraphs: [['둘']] }], { numbers: [10, 1, 2] });
     const slides = extractPptx(pptx).slides;
     expect(slides.map((s) => s.no)).toEqual([1, 2, 10]);
@@ -50,7 +50,7 @@ describe('PPTX 글 뽑기', () => {
     expect(md).not.toContain('슬라이드 10');
   });
 
-  test('발표자 노트는 슬라이드 rels 로 짝짓고 본문 자리 글만 뽑는다(쪽 번호 빼기)', () => {
+  test('발표자 노트는 슬라이드 rels로 짝짓고 본문 자리 글만 뽑는다(쪽 번호 빼기)', () => {
     const pptx = buildPptx(
       [
         { paragraphs: [['첫 장']], notes: ['여기서 인사', '30초 안에'] },
@@ -78,13 +78,13 @@ describe('PPTX 글 뽑기', () => {
     expect(extractPptx(raw).slides).toEqual([{ no: 1, texts: [], notes: [] }]);
   });
 
-  test('깨진 zip 은 거부한다', () => {
+  test('깨진 zip은 거부한다', () => {
     const broken = buildPptx([{ paragraphs: [['a']] }]).slice(0, 60);
     expect(() => extractPptx(broken)).toThrow(InputError);
     expect(() => extractPptx(tinyPdf())).toThrow('PPTX 파일을 열 수 없습니다');
   });
 
-  test('슬라이드가 없는 zip 은 거부한다', () => {
+  test('슬라이드가 없는 zip은 거부한다', () => {
     const noSlides = zipSync({ 'word/document.xml': strToU8('<w:document/>') });
     expect(() => extractPptx(noSlides)).toThrow('슬라이드가 없습니다');
   });
@@ -106,12 +106,12 @@ describe('PPTX 글 뽑기', () => {
     return performance.now() - start;
   };
 
-  test('닫히지 않은 <a:p> 1MB 도 1초 안에 끝난다', () => {
+  test('닫히지 않은 <a:p> 1MB도 1초 안에 끝난다', () => {
     expect(timed({ 'ppt/slides/slide1.xml': '<a:p>'.repeat(MB / 5) })).toBeLessThan(1000);
     expect(timed({ 'ppt/slides/slide1.xml': '<a:p><a:t>'.repeat(MB / 10) + '</a:p>' })).toBeLessThan(1000);
   }, 5000);
 
-  test('노트와 rels 의 닫히지 않은 태그 1MB 도 1초 안에 끝난다', () => {
+  test('노트와 rels의 닫히지 않은 태그 1MB도 1초 안에 끝난다', () => {
     const slide = '<a:p><a:r><a:t>본문</a:t></a:r></a:p>';
     expect(
       timed({
@@ -132,7 +132,7 @@ describe('PPTX 글 뽑기', () => {
 });
 
 describe('PPTX 마크다운', () => {
-  test('## 슬라이드 N 마다 글 목록과 발표자 노트', () => {
+  test('## 슬라이드 N마다 글 목록과 발표자 노트', () => {
     const md = pptxMarkdown('발표.pptx', {
       slides: [
         { no: 1, texts: ['제목', '부제'], notes: ['인사'] },
@@ -141,7 +141,7 @@ describe('PPTX 마크다운', () => {
     });
     expect(md).toBe(
       [
-        '# 발표.pptx 의 슬라이드 글',
+        '# 발표.pptx의 슬라이드 글',
         '',
         '슬라이드 2장. 서버가 올릴 때 뽑은 글이다(슬라이드 글과 발표자 노트).',
         '',

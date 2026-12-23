@@ -62,7 +62,7 @@ export function openOrExit<T>(open: () => T, exit: Exit = processExit): T {
   try {
     return open();
   } catch (e) {
-    log.error(`DB 를 열지 못했습니다: ${(e as Error).message}`);
+    log.error(`DB를 열지 못했습니다: ${(e as Error).message}`);
     return exit(1);
   }
 }

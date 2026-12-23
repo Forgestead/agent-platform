@@ -137,7 +137,7 @@ export class PrPolicy {
       throw new Error('PR 브랜치 이름이 없습니다');
     }
     const p = await projects.project(live.projectPath);
-    events.emit(s.id, GIT, `작업트리가 없어 PR 브랜치 ${live.branchName} 에서 다시 만듭니다`);
+    events.emit(s.id, GIT, `작업트리가 없어 PR 브랜치 ${live.branchName}에서 다시 만듭니다`);
     const made = await git.prepareFromBranch(p.path, p.httpUrl, live.branchName, live.issueNumber);
     const after = sessions.find(s.id);
     if (after === null || !PR_POLL_STATES.includes(after.state)) {
@@ -158,7 +158,7 @@ export class PrPolicy {
     const base = prBaseOf(s);
     try {
       if (base === '') {
-        throw new Error('PR 의 기준 브랜치를 모릅니다');
+        throw new Error('PR의 기준 브랜치를 모릅니다');
       }
       const required = await github.requiredChecks(s.projectPath, base);
       if (required.length > 0) {
@@ -186,7 +186,7 @@ export class PrPolicy {
       const msg = abbreviate(messageOf(e), 200);
       if (this.#c.lastPresenceError.get(s.id) !== msg) {
         this.#c.lastPresenceError.set(s.id, msg);
-        events.emit(s.id, ERROR, `CI 설정 확인 실패 — CI 가 있다고 봅니다(다음 확인에서 다시): ${msg}`);
+        events.emit(s.id, ERROR, `CI 설정 확인 실패 — CI가 있다고 봅니다(다음 확인에서 다시): ${msg}`);
       }
       return null;
     }

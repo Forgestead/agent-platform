@@ -51,7 +51,7 @@ export function ExperimentList({
     <div className="wrap exps">
       <div className="screen-h">
         <h1>실험</h1>
-        <span className="hint">Claude 가 계획을 세우고, 내가 승인하면 샌드박스에서 실행해 명령·파일·지표·결론을 남깁니다.</span>
+        <span className="hint">Claude가 계획을 세우고, 내가 승인하면 샌드박스에서 실행해 명령·파일·지표·결론을 남깁니다.</span>
         <span className="sp" />
         <button type="button" className="btn primary" onClick={openNew}>
           <Plus size={14} /> 새 실험
@@ -64,21 +64,21 @@ export function ExperimentList({
             <Warn />
           </span>
           <span>
-            <b>이 PC 에서는 실험을 실행할 수 없습니다.</b> {blocked} 계획 세우기와 피드백은 됩니다.
+            <b>이 PC에서는 실험을 실행할 수 없습니다.</b> {blocked} 계획 세우기와 피드백은 됩니다.
           </span>
         </div>
       )}
 
       {list.data === null ? (
         <div className="card">
-          {list.error === null ? <Skeleton lines={4} /> : <div className="callout err">실험 목록을 읽지 못했습니다: {list.error}</div>}
+          {list.error === null ? <Skeleton lines={4} /> : <div className="callout err">실험 목록을 불러오지 못했습니다: {list.error}</div>}
         </div>
       ) : exps.length === 0 && planning.length === 0 ? (
         <div className="card">
           <Empty icon={<Flask size={22} />} title="아직 실험이 없습니다">
             <p>
-              「새 실험」에 확인하고 싶은 아이디어를 적으면 Claude 가 가설·단계·돌릴 명령·볼 지표를 담은 계획을 세웁니다. 계획을 보고
-              승인하면 실행하고, 결과(지표, 그림, 결론)를 이 화면에 기록합니다. 실험마다 연구 폴더의 <code>experiments/001-이름/</code> 에
+              「새 실험」에 확인하고 싶은 아이디어를 적으면 Claude가 가설·단계·실행할 명령·볼 지표를 담은 계획을 세웁니다. 계획을 보고
+              승인하면 실행하고, 결과(지표, 그림, 결론)를 이 화면에 기록합니다. 실험마다 연구 폴더의 <code>experiments/001-이름/</code>에
               파일이 남습니다.
             </p>
             <button type="button" className="btn primary" onClick={openNew}>
@@ -103,7 +103,7 @@ export function ExperimentList({
                 <div className="ec-top">
                   <span className="ec-no mono">#···</span>
                   <span className="badge run">
-                    <span className="spin" aria-hidden="true" /> {j.status === 'RUNNING' ? '계획 세우는 중' : '계획 줄 서는 중'}
+                    <span className="spin" aria-hidden="true" /> {j.status === 'RUNNING' ? '계획 세우는 중' : '계획 대기 중'}
                   </span>
                   <span className="sp" />
                   <button type="button" className="btn xs danger" onClick={() => void abort(j.id)} aria-label="계획 작업 중단">
@@ -111,7 +111,7 @@ export function ExperimentList({
                   </button>
                 </div>
                 <div className="ec-title">{stripKind(j.title, '실험 계획')}</div>
-                <div className="hint">Claude 가 계획을 세우면 이 자리에 실험 카드가 생깁니다.</div>
+                <div className="hint">Claude가 계획을 세우면 이 자리에 실험 카드가 생깁니다.</div>
               </div>
             ))}
             {exps.map((e) => (

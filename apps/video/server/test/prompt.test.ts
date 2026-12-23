@@ -74,7 +74,7 @@ describe('시스템 프롬프트 덧붙임(설계 6.3)', () => {
     expect(text.length).toBeLessThan(BRIEFS_MAX_CHARS + 5000);
   });
 
-  test('승인된 앞 단계 기록: 대본은 기획을, 장면은 기획과 대본을', () => {
+  test('승인된 이전 단계 기록: 대본은 기획을, 장면은 기획과 대본을', () => {
     const { projectId, pdfId } = project();
     const plan = h.stages.run(projectId, 'PLAN');
     const pv = h.stages.save(projectId, 'PLAN', plan.id, samplePlan(pdfId, '빠른 런타임'));
@@ -83,7 +83,7 @@ describe('시스템 프롬프트 덧붙임(설계 6.3)', () => {
     const deps = { projects: h.projects, assets: h.assets, stages: h.stages };
     const forScript = systemAppend(buildContext(deps, projectId, 'SCRIPT', null));
     expect(forScript).toContain('승인된 기획');
-    expect(forScript).toContain('# 기획 1판: 빠른 런타임');
+    expect(forScript).toContain('# 기획 v1: 빠른 런타임');
     expect(forScript).toContain('| 1 | 도입 (intro) | 15 |');
     const sv = h.stages.save(
       projectId,
@@ -94,8 +94,8 @@ describe('시스템 프롬프트 덧붙임(설계 6.3)', () => {
     finish(projectId);
     h.stages.approve(projectId, 'SCRIPT', sv.id);
     const forScenes = systemAppend(buildContext(deps, projectId, 'SCENES', null));
-    expect(forScenes).toContain('# 기획 1판');
-    expect(forScenes).toContain('# 대본 1판');
+    expect(forScenes).toContain('# 기획 v1');
+    expect(forScenes).toContain('# 대본 v1');
     expect(forScenes).toContain('> 안녕하세요 여러분');
   });
 
@@ -113,7 +113,7 @@ describe('시스템 프롬프트 덧붙임(설계 6.3)', () => {
     expect(text).toContain('채널 이름은?');
   });
 
-  test('다시 하기: 그 단계의 피드백(전체 글 + 항목별 코멘트를 이름으로)과 고칠 판', () => {
+  test('피드백 반영: 그 단계의 피드백(전체 글 + 항목별 코멘트를 이름으로)과 고칠 판', () => {
     const { projectId, pdfId } = project();
     const job = h.stages.run(projectId, 'PLAN');
     const v1 = h.stages.save(projectId, 'PLAN', job.id, samplePlan(pdfId));
@@ -126,17 +126,17 @@ describe('시스템 프롬프트 덧붙임(설계 6.3)', () => {
       ],
     });
     const text = systemAppend(buildContext({ projects: h.projects, assets: h.assets, stages: h.stages }, projectId, 'PLAN', v1.id));
-    expect(text).toContain('이번 피드백(기획 1판)');
+    expect(text).toContain('이번 피드백(기획 v1)');
     expect(text).toContain('전체적으로 더 짧게');
     expect(text).toContain('구성 「도입」(intro): 도입은 5초로');
     expect(text).toContain('핵심 메시지 2 「쉽다」: 이 메시지는 빼자');
-    expect(text).toContain('고칠 판');
-    expect(text).toContain('# 기획 1판: 영상 기획');
+    expect(text).toContain('고칠 버전');
+    expect(text).toContain('# 기획 v1: 영상 기획');
   });
 });
 
 describe('작업 글', () => {
-  test('자료 분석: 자료 id·경로, PPTX 는 뽑은 글을 읽으라고', () => {
+  test('자료 분석: 자료 id·경로, PPTX 는 추출한 텍스트을 읽으라고', () => {
     const { projectId, pdfId, deckId } = project();
     const deps = { projects: h.projects, assets: h.assets, stages: h.stages };
     const pdf = jobPrompt(buildContext(deps, projectId, null, null), { kind: 'MATERIAL', asset: h.assets.get(pdfId) });
@@ -155,7 +155,7 @@ describe('작업 글', () => {
     expect(jobPrompt(ctx, { kind: 'SCRIPT' })).toContain('save_script');
     expect(jobPrompt(ctx, { kind: 'SCENES' })).toContain('save_scenes');
     const revise = jobPrompt(ctx, { kind: 'REVISE', stage: 'SCRIPT', version: 2 });
-    expect(revise).toContain('대본 2판');
+    expect(revise).toContain('대본(v2)');
     expect(revise).toContain('피드백');
     expect(revise).toContain('save_script');
   });

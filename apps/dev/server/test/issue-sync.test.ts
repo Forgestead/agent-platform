@@ -23,7 +23,7 @@ import { ciRun, DESIGN, editing, fakeSha, type Harness, harness, issue, result, 
 const PASS = result('## 판정\nPASS\n## 근거\n- 요구 사항을 충족한다');
 const RESOLVED = result('## 변경 요약\n- A.java: 충돌 풂\n## 검증 결과\n- 없음\n## 반박\n없음');
 const BRANCHES: RawValues = { devBranch: 'develop', deployBranch: 'main' };
-const MERGE_MSG = 'merge: develop 을 합침 (#1)';
+const MERGE_MSG = 'merge: develop을 합침 (#1)';
 
 let open: Harness[] = [];
 
@@ -99,7 +99,7 @@ async function passCi(h: Harness, mergeState = 'CLEAN'): Promise<void> {
 }
 
 describe('충돌(DIRTY): 봇이 기준 브랜치를 합친다', () => {
-  test('충돌 없이 합쳐지면 병합 커밋을 먼저 적고 올려 새 head 로 CI 부터', async () => {
+  test('충돌 없이 합쳐지면 병합 커밋을 먼저 적고 올려 새 head로 CI부터', async () => {
     const h = setup('off');
     await toCiWait(h);
     const runs = h.agent.requests.length;
@@ -113,7 +113,7 @@ describe('충돌(DIRTY): 봇이 기준 브랜치를 합친다', () => {
     expect(h.git.calls).toContain('mergeBaseInto develop keep');
     expect(h.agent.requests).toHaveLength(runs); // 충돌이 없으면 에이전트를 부르지 않는다
     expect(h.sent.map((m) => m.text).join('\n')).toContain('기준 브랜치 합치기 시작 acme/shop#1 (1/2회차)');
-    expect(h.log(1).join('\n')).toContain('origin/develop 을(를) 합침 — 충돌 없음');
+    expect(h.log(1).join('\n')).toContain('origin/develop을(를) 합침 — 충돌 없음');
   });
 
   test('충돌이면 같은 수정 세션이 풀고, 표시가 없으면 병합 커밋으로 올린다', async () => {
@@ -179,10 +179,10 @@ describe('충돌(DIRTY): 봇이 기준 브랜치를 합친다', () => {
     h.github.setPr(1, { mergeStateStatus: 'DIRTY' });
     await check(h);
     expect(h.session(1).state).toBe('MERGE_WAIT');
-    expect(h.session(1).waitReason).toBe(reasonMergeBaseFailed('origin/develop 이(가) 이미 들어 있는데 GitHub 은 충돌으로 봅니다'));
+    expect(h.session(1).waitReason).toBe(reasonMergeBaseFailed('origin/develop이(가) 이미 들어 있는데 GitHub은 충돌로 봅니다'));
   });
 
-  test('푸시가 실패하면 병합 커밋을 버리고 사람에게 — 적은 SHA 는 둔다(C7)', async () => {
+  test('푸시가 실패하면 병합 커밋을 버리고 사람에게 — 적은 SHA는 둔다(C7)', async () => {
     const h = setup('off');
     await toCiWait(h);
     h.git.failing.set('pushFollowUp', new Error('rejected'));
@@ -224,7 +224,7 @@ describe('뒤처짐(BEHIND): 관문에서 봇이 따라잡는다', () => {
     expect(itemOf(h, 'same')).toMatchObject({ ok: true });
   });
 
-  test('patch-id 가 달라지면(충돌을 풀며 바뀜 등) 다시 리뷰한다', async () => {
+  test('patch-id가 달라지면(충돌을 풀며 바뀜 등) 다시 리뷰한다', async () => {
     const h = setup('on');
     await toCiWait(h);
     h.agent.reviewScript.push(clean(), clean());
@@ -235,7 +235,7 @@ describe('뒤처짐(BEHIND): 관문에서 봇이 따라잡는다', () => {
     expect(h.session(1)).toMatchObject({ state: 'DONE', mergeKind: 'auto' });
   });
 
-  test('observe 면 따라잡지 않고 보류만 적는다', async () => {
+  test('observe면 따라잡지 않고 보류만 적는다', async () => {
     const h = setup('observe');
     await toCiWait(h);
     h.agent.reviewScript.push(clean());
@@ -254,8 +254,8 @@ describe('뒤처짐(BEHIND): 관문에서 봇이 따라잡는다', () => {
   });
 });
 
-describe('관문의 patch-id 와 병합 직전 확인', () => {
-  test('리뷰가 본 변경과 지금 범위의 patch-id 가 다르면 「같은 변경」에 걸린다', async () => {
+describe('관문의 patch-id와 병합 직전 확인', () => {
+  test('리뷰가 본 변경과 지금 범위의 patch-id가 다르면 「같은 변경」에 걸린다', async () => {
     const h = setup('on');
     await toCiWait(h);
     h.agent.reviewScript.push(cleanAfter(() => (h.git.patch = 'beef'.padEnd(40, '0'))));

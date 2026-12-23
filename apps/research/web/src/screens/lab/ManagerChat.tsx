@@ -51,7 +51,7 @@ export function ManagerChat({ projectId, status }: { readonly projectId: number;
     if (
       !(await confirmAsk({
         title: 'Manager 새 대화',
-        body: '다음 글부터 Manager 가 앞 대화의 맥락 없이 시작합니다. 작업과 기록은 그대로입니다.',
+        body: '다음 메시지부터 Manager가 앞 대화의 맥락 없이 시작합니다. 작업과 기록은 그대로입니다.',
         ok: '새로 시작',
       }))
     ) {
@@ -59,7 +59,7 @@ export function ManagerChat({ projectId, status }: { readonly projectId: number;
     }
     try {
       await api.harness.reset(projectId);
-      toast('다음 글부터 새 대화로 시작합니다.', 'ok');
+      toast('다음 메시지부터 새 대화로 시작합니다.', 'ok');
     } catch (e) {
       toast(errorText(e), 'err');
     }
@@ -82,7 +82,7 @@ export function ManagerChat({ projectId, status }: { readonly projectId: number;
         ) : null}
         <span className="sp" />
         {status === null ? null : (
-          <span className="muted" title="사람 글 없이 Manager 가 스스로 이어 가는 남은 차례">
+          <span className="muted" title="사용자 메시지 없이 Manager가 스스로 진행할 수 있는 남은 횟수">
             자율 {status.budgetLeft}회
           </span>
         )}
@@ -96,7 +96,7 @@ export function ManagerChat({ projectId, status }: { readonly projectId: number;
           <Skeleton lines={3} />
         ) : msgs.length === 0 ? (
           <p className="muted lab-msgs-empty">
-            연구 목표나 다음에 할 일을 적으면 Manager 가 작업으로 나눠 에이전트에게 맡깁니다. 예: 「H3 근거를 보강할 실험을 계획하고 돌려
+            연구 목표나 다음에 할 일을 적으면 Manager가 작업으로 나눠 에이전트에게 맡깁니다. 예: 「H3 근거를 보강할 실험을 계획하고 실행해
             줘」
           </p>
         ) : (
@@ -119,9 +119,9 @@ export function ManagerChat({ projectId, status }: { readonly projectId: number;
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKey}
-          placeholder="Manager 에게 (Enter 보내기, Shift+Enter 줄바꿈)"
+          placeholder="Manager에게 (Enter 보내기, Shift+Enter 줄바꿈)"
           disabled={off}
-          aria-label="Manager 에게 보낼 글"
+          aria-label="Manager에게 보낼 메시지"
         />
         <button
           type="button"

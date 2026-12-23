@@ -1,6 +1,6 @@
 import type { OverviewView } from '@api/overview.ts';
 
-import { PLAIN_ICON, STATE_LABEL } from '../lib/overview.ts';
+import { levelOf, PLAIN_ICON, STATE_LABEL, usageOf, WINDOW_LABEL } from '../lib/overview.ts';
 
 /** 왼쪽 메뉴의 한 칸 */
 export interface RailItem {
@@ -22,7 +22,28 @@ const ICONS = {
   mobile: 'M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 16 21H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3zM11 18h2',
   platforms:
     'M5 4h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM15 4h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM5 14h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM17 14v6M14 17h6',
+  settings:
+    'M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM19.4 13.5a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1v.3a2 2 0 1 1-4 0v-.2a1.6 1.6 0 0 0-2.8-1l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0-1.1-2.7H3.2a2 2 0 1 1 0-4h.2a1.6 1.6 0 0 0 1-2.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5v-.2a2 2 0 1 1 4 0v.2a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1h.2a2 2 0 1 1 0 4h-.2a1.6 1.6 0 0 0-1.4 1z',
 } as const;
+
+/** 메뉴 아래쪽의 Claude 사용량. 누르면 자세한 값이 있는 홈으로 간다. */
+export interface RailUsage {
+  /** 5시간 한도(모르면 7일)에서 쓴 비율 */
+  readonly percent: number;
+  readonly level: '' | 'warn' | 'err';
+  readonly title: string;
+}
+
+export function railUsage(view: OverviewView | null, now: number): RailUsage | null {
+  const usage = view === null ? null : usageOf(view, now);
+  const main = usage?.windows[0];
+  if (usage === null || main === undefined) {
+    return null;
+  }
+  const percent = Math.round(main.percent);
+  const all = usage.windows.map((w) => `${WINDOW_LABEL[w.id]} ${Math.round(w.percent)}%`).join(', ');
+  return { percent, level: levelOf(percent), title: `Claude 사용량: ${all}` };
+}
 
 /**
  * 메뉴에 놓을 것: 홈, 설치된 플랫폼, 아래쪽에 틀의 화면. 설치하지 않은 플랫폼은 보이지 않는다.
@@ -42,14 +63,14 @@ export function railItems(
     current: here === href.slice(1),
     count,
     state: 'on',
-    title: count > 0 ? `${label}, 내 차례 ${count}건` : label,
+    title: count > 0 ? `${label}, 확인할 일 ${count}건` : label,
   });
   const platforms = (view?.platforms ?? [])
     .filter((p) => p.state !== 'missing')
     .map((p): RailItem => {
       const count = p.status?.turns.length ?? 0;
       const state = p.state === 'running' ? 'on' : p.state === 'failed' ? 'err' : p.state === 'stopped' ? 'off' : 'busy';
-      const extra = p.state !== 'running' ? `, ${STATE_LABEL[p.state]}` : count > 0 ? `, 내 차례 ${count}건` : '';
+      const extra = p.state !== 'running' ? `, ${STATE_LABEL[p.state]}` : count > 0 ? `, 확인할 일 ${count}건` : '';
       const current = here === p.id;
       const href = (current ? null : last(p.id)) ?? p.home;
       return { id: p.id, label: p.label, icon: p.icon ?? PLAIN_ICON, href, current, count, state, title: `${p.name}${extra}` };
@@ -57,6 +78,11 @@ export function railItems(
   const turns = platforms.reduce((n, p) => n + p.count, 0);
   return {
     top: [own('home', '홈', '/', turns), ...platforms],
-    bottom: [own('notices', '알림', '/notices'), own('mobile', '모바일', '/mobile'), own('platforms', '플랫폼', '/platforms')],
+    bottom: [
+      own('notices', '알림', '/notices'),
+      own('mobile', '모바일', '/mobile'),
+      own('platforms', '플랫폼', '/platforms'),
+      own('settings', '설정', '/settings'),
+    ],
   };
 }

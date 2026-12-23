@@ -126,7 +126,7 @@ export function Finder({
         />
         <div className="qlist" ref={list}>
           {names === null ? (
-            <div className="qnone">파일 목록을 읽는 중…</div>
+            <div className="qnone">파일 목록을 불러오는 중…</div>
           ) : shown.length === 0 ? (
             <div className="qnone">{names.files.length > 0 ? '맞는 파일이 없습니다.' : '파일이 없습니다.'}</div>
           ) : (

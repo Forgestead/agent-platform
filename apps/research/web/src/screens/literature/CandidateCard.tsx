@@ -25,14 +25,14 @@ export function CandidateCard({ c, onChanged }: { readonly c: CandidateView; rea
       if (r.linkOnly) {
         const why = r.reason ?? '이유를 알 수 없습니다.';
         setLinkOnly(why);
-        toast(`「${c.title}」는 링크만 넣었습니다${inParens(why)}. 원문에서 PDF 를 내려받아 서재에 올리면 분석합니다.`, 'warn');
+        toast(`「${c.title}」는 링크만 넣었습니다${inParens(why)}. 원문에서 PDF를 다운로드해 서재에 올리면 분석합니다.`, 'warn');
       } else if (r.analyzeError !== null) {
         toast(
-          `「${c.title}」 PDF 는 서재에 넣었지만 분석을 접수하지 못했습니다${inParens(r.analyzeError)}. 서재에서 「다시 분석」을 누르세요.`,
+          `「${c.title}」 PDF는 서재에 넣었지만 분석을 요청하지 못했습니다${inParens(r.analyzeError)}. 서재에서 「다시 분석」을 누르세요.`,
           'warn',
         );
       } else {
-        toast(`「${c.title}」 PDF 를 받아 서재에 넣었습니다. Claude 가 분석합니다.`, 'ok');
+        toast(`「${c.title}」 PDF를 받아 서재에 넣었습니다. Claude가 분석합니다.`, 'ok');
         void app.loadActive();
       }
       onChanged();

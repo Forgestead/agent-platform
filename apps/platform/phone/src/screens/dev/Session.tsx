@@ -87,7 +87,7 @@ export function SessionScreen({ id }: { readonly id: number }) {
                       {confirm.action === 'merge' && (
                         <Act
                           kind="main"
-                          ask="이 PR 을 병합할까요?"
+                          ask="이 PR을 병합할까요?"
                           disabled={busy}
                           run={async () => {
                             const res = okOrThrow(
@@ -163,7 +163,7 @@ export function SessionScreen({ id }: { readonly id: number }) {
           </Composer>
         ) : (
           <Composer
-            placeholder={confirm === null ? '확인 대기 때 답할 수 있습니다' : '고칠 점을 적어 보내기'}
+            placeholder={confirm === null ? '확인 대기 때 답할 수 있습니다' : '수정할 점을 입력해 보내기'}
             blocked={confirm === null ? '에이전트가 확인을 기다릴 때 글을 보낼 수 있습니다.' : busy ? '앞의 답을 처리하고 있습니다.' : null}
             send={(text) => reply(text)}
           />

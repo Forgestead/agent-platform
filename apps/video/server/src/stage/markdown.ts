@@ -39,7 +39,7 @@ export function stageMarkdown(
   assets: AssetNames,
   options: { readonly withSettings?: boolean } = {},
 ): string {
-  const head = `# ${STAGE_LABELS[stage]} ${version}판`;
+  const head = `# ${STAGE_LABELS[stage]} v${version}`;
   switch (stage) {
     case 'PLAN':
       return planMarkdown(head, data as PlanData, assets, options.withSettings === true);
@@ -99,7 +99,7 @@ function scriptMarkdown(head: string, script: ScriptData): string {
       '',
       ...quote(s.narration),
       '',
-      `화면 글: ${s.onScreenText.trim() === '' ? '(없음)' : s.onScreenText.replace(/\s*\n\s*/g, ' / ')}`,
+      `화면 텍스트: ${s.onScreenText.trim() === '' ? '(없음)' : s.onScreenText.replace(/\s*\n\s*/g, ' / ')}`,
       '',
     );
   });

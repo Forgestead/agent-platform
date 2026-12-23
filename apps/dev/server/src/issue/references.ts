@@ -105,7 +105,7 @@ export class IssueReferences {
     }
     let note =
       '\n\n참고 저장소(읽기 전용) — 이슈가 지정한 다른 프로젝트의 소스가 아래 경로에 있습니다. ' +
-      'Read/Grep/Glob 으로 읽어 참고하되 그 안의 파일은 절대 수정·생성하지 마세요(수정 대상은 현재 작업 디렉터리뿐). ' +
+      'Read/Grep/Glob으로 읽어 참고하되 그 안의 파일은 절대 수정·생성하지 마세요(수정 대상은 현재 작업 디렉터리뿐). ' +
       '그 저장소로 cd 하거나 빌드를 돌리지 마세요.';
     for (const r of refs) {
       note += `\n- ${r.path} (${r.branch} 브랜치): ${resolve(r.dir).replaceAll('\\', '/')}`;
@@ -132,7 +132,7 @@ export class IssueReferences {
         const changes = await this.#deps.git.referenceChanges(r.dir);
         if (changes.trim() !== '') {
           await this.#deps.git.resetReference(r.dir);
-          this.#deps.events.emit(sessionId, ERROR, `⚠ 참고 저장소 ${r.path} 에 변경이 생겨 되돌렸습니다(읽기 전용)`, changes);
+          this.#deps.events.emit(sessionId, ERROR, `⚠ 참고 저장소 ${r.path}에 변경이 생겨 되돌렸습니다(읽기 전용)`, changes);
         }
       } catch (e) {
         log.warn(`참고 저장소 ${r.path} 검사 실패: ${(e as Error).message}`);

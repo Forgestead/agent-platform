@@ -54,7 +54,7 @@ export class RecordService {
         .where(and(eq(experiment.id, id), eq(experiment.projectId, projectId)))
         .get();
       if (found === undefined) {
-        throw new InputError(`이 프로젝트에 실험 id ${id} 가 없습니다.`);
+        throw new InputError(`이 프로젝트에 실험 id ${id}가 없습니다.`);
       }
     }
     const row = this.#db.insert(finding).values({ projectId, text, sourceKind: input.sourceKind, sourceId, jobId }).returning().get();
@@ -69,7 +69,7 @@ export class RecordService {
   removeFinding(id: number): void {
     const row = this.#db.select().from(finding).where(eq(finding.id, id)).get();
     if (row === undefined) {
-      throw new NotFoundError(`발견 ${id} 가 없습니다.`);
+      throw new NotFoundError(`발견 ${id}가 없습니다.`);
     }
     this.#db.delete(finding).where(eq(finding.id, id)).run();
     this.#events.publish(row.projectId, 'finding', id);
@@ -114,7 +114,7 @@ export class RecordService {
   #todo(id: number): TodoRow {
     const row = this.#db.select().from(todo).where(eq(todo.id, id)).get();
     if (row === undefined) {
-      throw new NotFoundError(`할 일 ${id} 가 없습니다.`);
+      throw new NotFoundError(`할 일 ${id}가 없습니다.`);
     }
     return row;
   }
@@ -166,7 +166,7 @@ export function oneLine(text: string): string {
 function idOf(raw: string, what: string): number {
   const n = Number(raw);
   if (!Number.isInteger(n) || n <= 0) {
-    throw new InputError(`${what} 출처 id 는 숫자여야 합니다: ${raw}`);
+    throw new InputError(`${what} 출처 id는 숫자여야 합니다: ${raw}`);
   }
   return n;
 }

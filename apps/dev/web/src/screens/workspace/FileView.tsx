@@ -60,14 +60,14 @@ function DiffView({ d }: { readonly d: Loaded<GitDiffResult> | Loaded<TurnDiffRe
 
 function TurnDiffView({ d }: { readonly d: Loaded<TurnDiffResult> | null }) {
   if (d !== null && !isErr(d) && !d.diff?.trim()) {
-    return <Empty>내용은 그대로입니다(수정 시각만 바뀌었거나 글이 아닌 파일).</Empty>;
+    return <Empty>내용은 그대로입니다(수정 시각만 바뀌었거나 텍스트 파일이 아님).</Empty>;
   }
   const kind =
     d !== null && !isErr(d)
       ? d.kind === 'A'
         ? '이 요청에서 새로 만든 파일입니다.'
         : d.kind === 'D'
-          ? '이 요청에서 지운 파일입니다.'
+          ? '이 요청에서 삭제한 파일입니다.'
           : ''
       : '';
   return (
@@ -106,7 +106,7 @@ export function View({ ws, st }: { readonly ws: number; readonly st: PanelState 
     return (
       <div className="fempty" style={{ paddingLeft: 'min(340px, 50%)' }}>
         <div>
-          폴더 트리에서 파일을 고르거나 <b>Ctrl+P</b> 로 이름을 찾으세요.
+          폴더 트리에서 파일을 선택하거나 <b>Ctrl+P</b>로 이름을 찾으세요.
           <br />
           답변 아래의 「바뀐 파일」을 눌러도 여기에 열립니다.
         </div>
@@ -133,7 +133,7 @@ export function View({ ws, st }: { readonly ws: number; readonly st: PanelState 
     return <Empty>파일이 커서({(d.size / 1048576).toFixed(1)} MB) 여기서는 열지 않습니다.</Empty>;
   }
   if (d.binary === true || d.text === undefined) {
-    return <Empty>글이 아닌 파일이라 내용을 보여 주지 않습니다.</Empty>;
+    return <Empty>텍스트 파일이 아니어서 내용을 표시할 수 없습니다.</Empty>;
   }
   if (st.mode === 'diff') {
     return <DiffView d={st.diff} />;

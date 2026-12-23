@@ -25,7 +25,7 @@ export class AgentAbort {
       return '세션을 찾을 수 없습니다.';
     }
     if (!isActive(s)) {
-      return `${sessionRef(s)} 는 이미 종료된 세션입니다 (${s.state}).`;
+      return `${sessionRef(s)}는 이미 종료된 세션입니다 (${s.state}).`;
     }
     return this.requestAbort(id, '사용자 요청(대시보드)');
   }
@@ -101,7 +101,7 @@ export class AgentAbort {
     }
     cur.lastError = reason;
     if (!sessions.updateIf(cur, ABORTED)) {
-      log.warn(`이슈 세션 ${sessionRef(cur)} 중단 사유 저장 실패(상태가 ABORTED 가 아님)`);
+      log.warn(`이슈 세션 ${sessionRef(cur)} 중단 사유 저장 실패(상태가 ABORTED가 아님)`);
       events.emit(id, INFO, '중단 사유 저장 생략 — 상태가 그 사이 바뀜');
     }
     await this.#c.cleanup(cur);

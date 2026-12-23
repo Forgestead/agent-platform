@@ -77,6 +77,7 @@ import { cleanEnv, registerSecretKeys } from '@forgestead/agent-core/platform/ch
 | `platform/embedded-files.ts` | 실행 파일에 넣은, 화면이 아닌 파일: `embeddedFiles()` |
 | `boot/env-file.ts` | `ensureEnvFile(home, template)`: 첫 기동의 `.env` 틀(600) |
 | `http/peer-routes.ts` | `peerRoutes(app, { self, opts })`: `GET /api/platforms`, `GET /api/platforms/self` 를 Hono 앱에 단다 |
+| `usage/plan-reader.ts`, `usage/plan-usage.ts` | 구독 사용률(5시간, 7일) 읽기와 저장. 응답 모양은 `api/usage.ts` |
 | `usage/limit-text.ts` | 한도 안내 문구 판별과 리셋 시각 읽기 |
 | `api/platform.ts` | 연동 상태 타입 |
 | `api/errors.ts` | 오류 응답 본문 타입 `ErrorBody`(`{ ok: false, result }`) |

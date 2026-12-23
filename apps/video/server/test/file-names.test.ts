@@ -72,7 +72,7 @@ describe('겹침 번호', () => {
     expect(uniqueFileName(d, 'deck.pdf')).toBe('deck (2).pdf');
   });
 
-  test('뽑은 글 파일(<파일>.md)과도 겹치지 않게 한다', () => {
+  test('추출한 텍스트 파일(<파일>.md)과도 겹치지 않게 한다', () => {
     const d = dir();
     writeFileSync(join(d, 'a.pptx.md'), '');
     expect(uniqueFileName(d, 'a.pptx', ['.md'])).toBe('a (2).pptx');

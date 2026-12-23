@@ -84,7 +84,7 @@ export function Materials({ detail }: { readonly detail: ProjectDetail }) {
             accept={MATERIAL_ACCEPT}
             title={
               <>
-                <b>자료 파일</b>을 끌어 놓거나 눌러서 고르세요
+                <b>자료 파일</b>을 끌어 놓거나 클릭해 선택하세요
               </>
             }
             types={UPLOAD_HINTS.materials}
@@ -111,7 +111,7 @@ export function Materials({ detail }: { readonly detail: ProjectDetail }) {
             accept={BRIEF_ACCEPT}
             title={
               <>
-                <b>설명 파일</b>(txt, md)을 끌어 놓거나 눌러서 고르세요
+                <b>설명 파일</b>(txt, md)을 끌어 놓거나 클릭해 선택하세요
               </>
             }
             types={UPLOAD_HINTS.briefs}
@@ -150,10 +150,10 @@ function PlanCta({ detail }: { readonly detail: ProjectDetail }) {
         <b>다음: 기획</b>
         <div className="hint">
           {plan !== null
-            ? `기획 ${plan.version}판이 있습니다(${plan.status === 'APPROVED' ? '승인됨' : plan.status === 'DRAFT' ? '검토 대기' : '앞 자료가 바뀜'}).`
+            ? `기획(v${plan.version})이 있습니다(${plan.status === 'APPROVED' ? '승인됨' : plan.status === 'DRAFT' ? '검토 대기' : '앞 자료가 바뀜'}).`
             : running
               ? '기획을 만드는 중입니다.'
-              : (detail.planBlocked ?? '자료 분석이 모두 끝났습니다. 설명과 자료 분석으로 기획을 짭니다.')}
+              : (detail.planBlocked ?? '자료 분석이 모두 끝났습니다. 설명과 자료 분석으로 기획을 만듭니다.')}
         </div>
       </div>
       {analyzing && plan === null && (

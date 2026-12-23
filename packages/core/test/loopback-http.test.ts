@@ -212,7 +212,7 @@ describe('이 PC 의 포트에 GET', () => {
   test('상한을 넘는 응답은 던진다', async () => {
     const big = listen(0, () => new Response('x'.repeat(LOOPBACK_MAX_BYTES + 1)));
     try {
-      await expect(loopbackGet(big.port, '/', never)).rejects.toThrow('응답이 너무 큽니다');
+      await expect(loopbackGet(big.port, '/', never)).rejects.toThrow('응응답이 너무 큽니다');
     } finally {
       await big.server.stop(true);
     }

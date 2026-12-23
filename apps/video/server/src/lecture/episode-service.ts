@@ -155,7 +155,7 @@ export class EpisodeService {
   write(id: number, topicsJobId: number | null = null): Job {
     const row = this.get(id);
     this.assertNotBusy(row, topicsJobId);
-    const job = this.deps.submit('EPISODE', String(row.projectId), `${row.number}편 대본, 화면: ${row.title}`, {
+    const job = this.deps.submit('EPISODE', String(row.projectId), `${row.number}편 대본 작성: ${row.title}`, {
       episodeId: id,
     } satisfies EpisodeJobInput);
     this.update(row, { status: 'WRITING', jobId: job.id, error: null });
@@ -185,7 +185,7 @@ export class EpisodeService {
   editable(id: number): EpisodeRow & { visual: EpisodeVisual } {
     const row = this.get(id);
     if (row.status === 'WRITING' || row.status === 'UPLOADING') {
-      throw new TransitionError(`${row.number}편 작업(#${row.jobId})이 아직 돌고 있습니다.`);
+      throw new TransitionError(`${row.number}편 작업(#${row.jobId})이 아직 실행 중입니다.`);
     }
     if (row.visual === null) {
       throw new TransitionError(`${row.number}편은 아직 대본, 화면이 없습니다.`);
@@ -215,7 +215,7 @@ export class EpisodeService {
       throw new TransitionError(`${row.number}편은 아직 대본, 화면이 없습니다.`);
     }
     this.assertNotBusy(row);
-    const job = this.deps.submit('RENDER', String(row.projectId), `${row.number}편 영상 만들기: ${row.title}`, {
+    const job = this.deps.submit('RENDER', String(row.projectId), `${row.number}편 영상 생성: ${row.title}`, {
       episodeId: id,
     } satisfies EpisodeJobInput);
     this.update(row, { status: 'RENDERING', jobId: job.id, error: null });
@@ -242,9 +242,9 @@ export class EpisodeService {
       throw new TransitionError(`${row.number}편은 아직 영상이 없습니다.`);
     }
     if (row.status === 'WRITING' || row.status === 'UPLOADING' || (row.status === 'RENDERING' && row.jobId !== renderJobId)) {
-      throw new TransitionError(`${row.number}편 작업이 아직 돌고 있습니다.`);
+      throw new TransitionError(`${row.number}편 작업이 아직 실행 중입니다.`);
     }
-    const job = this.deps.submit('UPLOAD', String(row.projectId), `${row.number}편 유튜브 올리기: ${row.title}`, {
+    const job = this.deps.submit('UPLOAD', String(row.projectId), `${row.number}편 유튜브 업로드: ${row.title}`, {
       episodeId: id,
     } satisfies EpisodeJobInput);
     this.update(row, { status: 'UPLOADING', jobId: job.id, error: null });
@@ -302,17 +302,17 @@ export class EpisodeService {
   /** 강의 작업(주제 나누기, 편 작업)이 줄에 있거나 돈다면 409. */
   private assertIdle(projectId: number): void {
     if (activeJobsOf(this.deps.jobs, projectId).some((j) => LECTURE_KINDS.includes(j.kind))) {
-      throw new TransitionError('강의 작업이 아직 돌고 있습니다. 끝난 뒤 다시 하세요.');
+      throw new TransitionError('강의 작업이 아직 실행 중입니다. 끝난 뒤 다시 하세요.');
     }
   }
 
   private assertNotBusy(row: EpisodeRow, topicsJobId: number | null = null): void {
     if (row.status === 'WRITING' || row.status === 'RENDERING' || row.status === 'UPLOADING') {
-      throw new TransitionError(`${row.number}편 작업이 아직 돌고 있습니다.`);
+      throw new TransitionError(`${row.number}편 작업이 아직 실행 중입니다.`);
     }
     const splitting = activeJobsOf(this.deps.jobs, row.projectId).some((j) => j.kind === 'TOPICS' && j.id !== topicsJobId);
     if (splitting) {
-      throw new TransitionError('주제 나누기가 돌고 있습니다. 끝난 뒤 다시 하세요.');
+      throw new TransitionError('주제 나누기가 실행 중입니다. 끝난 뒤 다시 하세요.');
     }
   }
 

@@ -73,7 +73,7 @@ async function ticksStopped(): Promise<boolean> {
 }
 
 describe('판정 해석', () => {
-  test('## 판정 절의 첫 단어, 절이 없으면 PASS·FAIL 로 시작하는 줄', () => {
+  test('## 판정 절의 첫 단어, 절이 없으면 PASS·FAIL로 시작하는 줄', () => {
     expect(parseVerdict('## 판정\nPASS\n## 근거\n좋음\n## 수정 요청\n없음')).toBe('PASS');
     expect(parseVerdict('## 판정\n**FAIL** — 널 체크 누락\n## 근거\n…')).toBe('FAIL');
     expect(parseVerdict('## 판정\n판정: pass\n')).toBe('PASS');
@@ -83,8 +83,8 @@ describe('판정 해석', () => {
     expect(parseVerdict('검토했는데 문제를 발견하지 못했습니다.')).toBe('UNKNOWN'); // 단어 없음
   });
 
-  test('판정 절에 단어가 없으면 다른 절의 PASS·FAIL 을 판정으로 읽지 않는다', () => {
-    expect(parseVerdict('## 판정\n보류\n## 근거\nFAIL 로 볼 근거는 없음')).toBe('UNKNOWN');
+  test('판정 절에 단어가 없으면 다른 절의 PASS·FAIL을 판정으로 읽지 않는다', () => {
+    expect(parseVerdict('## 판정\n보류\n## 근거\nFAIL로 볼 근거는 없음')).toBe('UNKNOWN');
     expect(parseVerdict('## 판정\n\n## 근거\nPASS')).toBe('PASS'); // 판정 절이 비면 전체에서 찾는다
     expect(parseVerdict('## 판정\r\nFAIL\r\n## 근거\r\n…')).toBe('FAIL');
     expect(parseVerdict(null)).toBe('UNKNOWN');
@@ -109,7 +109,7 @@ describe('빌드 명령 선택', () => {
     expect(svc('x/y=cmd').configuredCommand('grp/repo')).toBeNull();
   });
 
-  test('gradle 은 래퍼가 먼저고, 없으면 PATH 의 gradle', () => {
+  test('gradle은 래퍼가 먼저고, 없으면 PATH의 gradle', () => {
     const v = svc('');
     writeFileSync(join(wt, 'build.gradle.kts'), '');
     const args = ['--no-daemon', '-q', 'compileJava'];
@@ -132,7 +132,7 @@ describe('빌드 명령 선택', () => {
     expect(svc('repo=a=b').configuredCommand('grp/repo')).toBe('a=b'); // 첫 = 에서만 나눈다
   });
 
-  test('프로젝트 설정의 검사 명령이 .env 보다 먼저다(빈 값이면 .env)', () => {
+  test('프로젝트 설정의 검사 명령이 .env보다 먼저다(빈 값이면 .env)', () => {
     const own = new Map([['grp/repo', 'npm test']]);
     const v = svc('grp/repo=npm run lint', {}, { projectCommand: (p) => own.get(p) ?? null });
     expect(v.configuredCommand('grp/repo')).toBe('npm test');
@@ -208,10 +208,10 @@ describe('리뷰어 프롬프트', () => {
   const tailText = [
     '',
     '검증 방법:',
-    '1) diff 를 이슈·설계와 대조해 (a) 이슈의 원인이 실제로 제거됐는지 (b) 설계와 다른 변경이 섞였는지 (c) 널/예외/기존 동작 회귀 가능성을 확인.',
-    '2) 필요한 파일은 Read/Grep 으로 직접 열어 보세요. 시험·빌드 명령(npm test 등)은 허용된 도구가 아니면 거부되니 돌리지 말고, 위 「봇이 직접 돌린 검사」의 결과를 쓰세요.',
+    '1) diff를 이슈·설계와 대조해 (a) 이슈의 원인이 실제로 제거됐는지 (b) 설계와 다른 변경이 섞였는지 (c) 널/예외/기존 동작 회귀 가능성을 확인.',
+    '2) 필요한 파일은 Read/Grep으로 직접 열어 보세요. 시험·빌드 명령(npm test 등)은 허용된 도구가 아니면 거부되니 돌리지 말고, 위 「봇이 직접 돌린 검사」의 결과를 쓰세요.',
     '3) 화면 동작은 코드로 판단하고 한계를 근거에 적으세요.',
-    '4) 봇 검사에 FAIL 이 있으면 반드시 FAIL 입니다.',
+    '4) 봇 검사에 FAIL이 있으면 반드시 FAIL입니다.',
     '',
     '출력은 다음 형식만(1200자 이내):',
     '## 판정',
@@ -219,16 +219,16 @@ describe('리뷰어 프롬프트', () => {
     '## 근거',
     '(확인한 것과 결과 3~6줄)',
     '## 수정 요청',
-    "(FAIL 일 때만: 수정 세션이 바로 고칠 수 있게 파일·위치·무엇을 어떻게. PASS 면 '없음')",
+    "(FAIL 일 때만: 수정 세션이 바로 고칠 수 있게 파일·위치·무엇을 어떻게. PASS면 '없음')",
   ].join('\n');
 
-  test('이슈·설계·수정 보고·검사 결과·diff 를 차례로 싣는다', () => {
+  test('이슈·설계·수정 보고·검사 결과·diff를 차례로 싣는다', () => {
     const checks: Check[] = [
       {
         name: '빌드',
         ok: true,
         skipped: true,
-        output: '빌드 명령을 정하지 못해 건너뜀(.env 의 ISSUE_VERIFY_COMMANDS 에 지정 가능)',
+        output: '빌드 명령을 정하지 못해 건너뜀(.env의 ISSUE_VERIFY_COMMANDS에 지정 가능)',
         elapsedMs: 0,
       },
     ];
@@ -250,7 +250,7 @@ describe('리뷰어 프롬프트', () => {
         '',
         '## 봇이 직접 돌린 검사',
         '- [SKIP] 빌드',
-        '    빌드 명령을 정하지 못해 건너뜀(.env 의 ISSUE_VERIFY_COMMANDS 에 지정 가능)',
+        '    빌드 명령을 정하지 못해 건너뜀(.env의 ISSUE_VERIFY_COMMANDS에 지정 가능)',
         '',
         '## git diff',
         'diff --git a/x b/x',
@@ -289,7 +289,7 @@ describe('리뷰어 프롬프트', () => {
 });
 
 describe('바뀐 파일에 따른 검사', () => {
-  test('JSP 는 건너뜀으로 적고, 지워진 파일·라이브러리·min 파일은 보지 않는다', async () => {
+  test('JSP는 건너뜀으로 적고, 지워진 파일·라이브러리·min 파일은 보지 않는다', async () => {
     mkdirSync(join(wt, 'web/lib'), { recursive: true });
     writeFileSync(join(wt, 'web/a.jsp'), '<% %>');
     writeFileSync(join(wt, 'web/B.JSP'), '<% %>');
@@ -310,19 +310,19 @@ describe('바뀐 파일에 따른 검사', () => {
         name: '빌드',
         ok: true,
         skipped: true,
-        output: '빌드 명령을 정하지 못해 건너뜀(설정 → 대상 프로젝트의 검사 명령 또는 .env 의 ISSUE_VERIFY_COMMANDS 에 지정 가능)',
+        output: '빌드 명령을 정하지 못해 건너뜀(설정 → 대상 프로젝트의 검사 명령 또는 .env의 ISSUE_VERIFY_COMMANDS에 지정 가능)',
         elapsedMs: 0,
       },
     ]);
     expect(allOk(checks)).toBe(true);
     expect(report(checks)).toBe(
-      '- [SKIP] JSP 컴파일 2개\n    JSP 컴파일 검사는 제공하지 않아 건너뜀 — 리뷰어가 코드로 확인\n- [SKIP] 빌드\n    빌드 명령을 정하지 못해 건너뜀(설정 → 대상 프로젝트의 검사 명령 또는 .env 의 ISSUE_VERIFY_COMMANDS 에 지정 가능)',
+      '- [SKIP] JSP 컴파일 2개\n    JSP 컴파일 검사는 제공하지 않아 건너뜀 — 리뷰어가 코드로 확인\n- [SKIP] 빌드\n    빌드 명령을 정하지 못해 건너뜀(설정 → 대상 프로젝트의 검사 명령 또는 .env의 ISSUE_VERIFY_COMMANDS에 지정 가능)',
     );
   });
 
   // node 가 없는 환경에서는 돌리지 않는다
   test.skipIf(Bun.which('node') === null)(
-    '깨진 JS 를 잡고, 빌드 도구가 없으면 빌드를 건너뛴다',
+    '깨진 JS를 잡고, 빌드 도구가 없으면 빌드를 건너뛴다',
     async () => {
       const dir = 'src/main/webapp/resources/js';
       mkdirSync(join(wt, dir), { recursive: true });
@@ -357,7 +357,7 @@ describe('바뀐 파일에 따른 검사', () => {
   );
 
   // PATH 를 비워 node 를 못 찾게 한다. Windows 는 환경변수 이름(Path)의 대소문자가 섞여 PATH 를 바꿔도 그대로 찾을 수 있어 뺀다
-  test.skipIf(isWindows())('node 를 실행할 수 없으면 JS 검사를 통과가 아니라 건너뜀으로 적는다', async () => {
+  test.skipIf(isWindows())('node를 실행할 수 없으면 JS 검사를 통과가 아니라 건너뜀으로 적는다', async () => {
     writeFileSync(join(wt, 'a.js'), 'const a = 1;\n');
     const saved = process.env.PATH;
     process.env.PATH = wt;
@@ -371,7 +371,7 @@ describe('바뀐 파일에 따른 검사', () => {
     }
   });
 
-  test('실제로 돌아 통과한 검사가 있는지(건너뜀·실패는 세지 않는다)', () => {
+  test('실제로 실행되어 통과한 검사가 있는지(건너뜀·실패는 세지 않는다)', () => {
     const check = (ok: boolean, skipped: boolean): Check => ({ name: 'x', ok, skipped, output: '', elapsedMs: 0 });
     expect(anyCheckPassed([])).toBe(false);
     expect(anyCheckPassed([check(true, true), check(true, true)])).toBe(false);
@@ -388,7 +388,7 @@ describe('바뀐 파일에 따른 검사', () => {
 });
 
 describe('검사 명령 실행', () => {
-  test('종료 코드 0 이면 통과, 표준 출력과 표준 오류를 함께 남긴다', async () => {
+  test('종료 코드 0이면 통과, 표준 출력과 표준 오류를 함께 남긴다', async () => {
     const line = script('ok.js', 'console.log("out-line"); console.error("err-line");');
     let clock = 1_000;
     const c = await build(line, {}, { now: () => (clock += 1_500) });
@@ -400,7 +400,7 @@ describe('검사 명령 실행', () => {
     expect(report([c])).toBe(`- [OK] ${c.name} (1s)`);
   }, 30_000);
 
-  test('종료 코드가 0 이 아니면 실패', async () => {
+  test('종료 코드가 0이 아니면 실패', async () => {
     const c = await build(script('fail.js', 'console.log("컴파일 오류: 가.java"); process.exit(3);'));
     expect(c).toMatchObject({ ok: false, skipped: false, output: '컴파일 오류: 가.java' });
     expect(allOk([c])).toBe(false);

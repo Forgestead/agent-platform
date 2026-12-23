@@ -183,7 +183,7 @@ describe('도구 상세(toolDetail)', () => {
 });
 
 describe('한도 판별', () => {
-  test('한도 이벤트의 거부: 리셋 시각(초)을 밀리초로 읽고, 받은 정보를 넘긴다', () => {
+  test('한도 이벤트의 거부: 초기화 시각(초)을 밀리초로 읽고, 받은 정보를 넘긴다', () => {
     const { s, limits } = stream([rate('rejected', RESETS_AT)]);
     expect(s.sawLimit).toBe(true);
     expect(s.sawLimitSignal).toBe(true);

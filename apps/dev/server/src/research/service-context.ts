@@ -113,7 +113,7 @@ export class ResearchContext {
         const changes = await this.d.git.referenceChanges(r.dir);
         if (changes.trim() !== '') {
           await this.d.git.resetReference(r.dir);
-          this.d.events.emit(eid, ERROR, `⚠ 저장소 ${r.path} 에 변경이 생겨 되돌렸습니다(읽기 전용)`, changes);
+          this.d.events.emit(eid, ERROR, `⚠ 저장소 ${r.path}에 변경이 생겨 되돌렸습니다(읽기 전용)`, changes);
         }
       } catch (e) {
         log.warn(`질의 참고 저장소 ${r.path} 검사 실패: ${String(e)}`);

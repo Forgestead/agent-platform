@@ -78,7 +78,7 @@ export function agentSettingsRoutes(agent: AgentSettings): (app: Hono) => void {
       });
       const now = agent.models();
       return c.json({
-        result: `저장했습니다: 기획 ${designModel}/${designEffort} · 개발 ${devModel}/${devEffort} · 테스트 ${verifyModel}/${verifyEffort} · 리뷰 ${now.reviewModel}/${now.reviewEffort} (다음 실행부터 적용, 사용 불가 모델은 ${FALLBACK_MODEL} 로 대체)`,
+        result: `저장했습니다: 기획 ${designModel}/${designEffort} · 개발 ${devModel}/${devEffort} · 테스트 ${verifyModel}/${verifyEffort} · 리뷰 ${now.reviewModel}/${now.reviewEffort} (다음 실행부터 적용, 사용 불가 모델은 ${FALLBACK_MODEL}로 대체)`,
       } satisfies ResultText);
     });
   };

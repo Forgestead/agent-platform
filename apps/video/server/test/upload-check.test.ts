@@ -88,7 +88,7 @@ describe('자료 올리기 검사', () => {
 });
 
 describe('설명 올리기 검사', () => {
-  test('.txt·.md 의 UTF-8 글을 돌려준다(BOM 은 뗀다)', () => {
+  test('.txt·.md 의 UTF-8 텍스트을 돌려준다(BOM 은 뗀다)', () => {
     expect(checkBrief('설명.md', utf8('# 영상 설명\n대상: 개발자'))).toBe('# 영상 설명\n대상: 개발자');
     expect(checkBrief('설명.TXT', utf8('﻿메모'))).toBe('메모');
   });

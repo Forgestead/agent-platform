@@ -175,7 +175,7 @@ export function Detail({
           html={s.verifyResult ? verifyMdCached(s.verifyResult) : null}
           empty={
             s.state === 'VERIFYING'
-              ? '검증 중입니다 — 봇이 빌드·정적검사를 돌리고 독립 리뷰어가 확인합니다. 활동 로그에서 진행을 볼 수 있습니다.'
+              ? '검증 중입니다 — 봇이 빌드·정적검사를 실행하고 독립 리뷰어가 확인합니다. 활동 로그에서 진행을 볼 수 있습니다.'
               : '아직 검증 결과가 없습니다. 코드 수정이 끝나면 봇 검사(빌드·JS/JSP 문법)와 독립 리뷰어 판정이 여기 표시됩니다.'
           }
         />

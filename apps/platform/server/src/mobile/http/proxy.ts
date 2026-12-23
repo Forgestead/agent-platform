@@ -74,7 +74,7 @@ export class DeviceProxy {
         throw new HubError(502, '중계를 끊었습니다.');
       }
       if (!peer.running || peer.port === null) {
-        throw new HubError(502, `${peer.label} 플랫폼이 떠 있지 않습니다.`);
+        throw new HubError(502, `${peer.label} 플랫폼이 실행 중이 아닙니다.`);
       }
       // 막을 것은 플랫폼이 소개서로 알린다. 소개서를 읽지 못하면 넘기지 않는다
       if (blockedOnPhone((await this.#manifests.of(peer.id, peer.port, peer.version)).phone, p.method, p.apiPath)) {

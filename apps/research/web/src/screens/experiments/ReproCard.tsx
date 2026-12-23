@@ -18,7 +18,7 @@ export function ReproCard({ e }: { readonly e: ExperimentView }) {
         <div className="plan-sec">
           <span className="plan-l">다시 내는 명령</span>
           {rep === null || rep.commands.length === 0 ? (
-            <div className="hint">{rep === null ? '결과를 기록하면 Claude 가 적습니다.' : '기록 없음'}</div>
+            <div className="hint">{rep === null ? '결과를 기록하면 Claude가 적습니다.' : '기록 없음'}</div>
           ) : (
             <pre className="term plan-cmds">{rep.commands.join('\n')}</pre>
           )}

@@ -89,7 +89,7 @@ export class JobQueue {
   /** 줄에 넣는다. */
   submit(kind: string, scope: string, title: string, input: unknown): Job {
     if (this.#closed) {
-      throw new Error('작업 줄을 닫았습니다.');
+      throw new Error('작업 큐를 닫았습니다.');
     }
     const job = this.#store.insert({ kind, scope, title, input });
     this.#events.publish({ type: 'job', job });
@@ -177,7 +177,7 @@ export class JobQueue {
         next = null;
       }
     } catch (e) {
-      log.error(`작업 줄: 다음 작업을 꺼내지 못했습니다: ${(e as Error).message}`);
+      log.error(`작업 큐: 다음 작업을 꺼내지 못했습니다: ${(e as Error).message}`);
       next = null;
     }
     if (next === null) {
@@ -191,7 +191,7 @@ export class JobQueue {
     void this.#run(job, controller)
       .catch((e) => {
         // #run 은 던지지 않게 짰다. 그래도 새면 로그만 남긴다(처리되지 않은 거부를 만들지 않는다)
-        log.error(`작업 ${job.id} 을 돌리다 처리하지 못한 오류: ${messageOf(e)}`);
+        log.error(`작업 ${job.id}을 돌리다 처리하지 못한 오류: ${messageOf(e)}`);
       })
       .finally(() => {
         this.#running = null;
@@ -200,7 +200,7 @@ export class JobQueue {
           this.#kick();
         } catch (e) {
           // #kick 도 던지지 않게 짰다. 그래도 새면 로그만 남긴다(.finally 의 예외는 처리되지 않은 거부가 된다)
-          log.error(`작업 줄: 다음 작업으로 넘어가지 못했습니다: ${messageOf(e)}`);
+          log.error(`작업 큐: 다음 작업으로 넘어가지 못했습니다: ${messageOf(e)}`);
         }
       });
   }
@@ -246,7 +246,7 @@ export class JobQueue {
         this.#store.noteRun(id, run);
         this.#noted.add(run);
       } catch (noteError) {
-        log.error(`작업 ${id} 의 실행 토큰을 남기지 못했습니다: ${messageOf(noteError)}`);
+        log.error(`작업 ${id}의 실행 토큰을 남기지 못했습니다: ${messageOf(noteError)}`);
       }
     }
     const message = e instanceof Error ? e.message : String(e);
@@ -256,7 +256,7 @@ export class JobQueue {
     }
     if (e instanceof UsageLimitError) {
       this.#close(id, 'FAILED', { error: message }, ['ERROR', `✖ 사용량 한도: ${message}`]);
-      this.#emit(id, 'INFO', `줄을 멈춥니다(리셋 ${e.until.toISOString()} 까지)`, null, null);
+      this.#emit(id, 'INFO', `작업 큐를 멈춥니다(초기화 ${e.until.toISOString()}까지)`, null, null);
       this.pause(e.until, message);
       return;
     }
@@ -273,12 +273,12 @@ export class JobQueue {
       this.#store.finish(id, status, outcome);
     } catch (e) {
       // 결과를 JSON 으로 담지 못하는 등 — 작업이 RUNNING 으로 남지 않게 오류로라도 닫는다
-      log.error(`작업 ${id} 을 닫지 못했습니다: ${messageOf(e)}`);
+      log.error(`작업 ${id}을 닫지 못했습니다: ${messageOf(e)}`);
       try {
         this.#store.finish(id, 'FAILED', { error: `결과를 저장하지 못했습니다: ${messageOf(e)}` });
       } catch (again) {
         // DB 가 잠긴 등 — 이 작업은 RUNNING 으로 남고 다음 기동이 「재시작으로 끊김」으로 닫는다
-        log.error(`작업 ${id} 을 오류로도 닫지 못했습니다: ${messageOf(again)}`);
+        log.error(`작업 ${id}을 오류로도 닫지 못했습니다: ${messageOf(again)}`);
       }
     }
     this.#emit(id, event[0], event[1], null, null);
@@ -300,7 +300,7 @@ export class JobQueue {
     try {
       return this.#store.find(id);
     } catch (e) {
-      log.warn(`작업 ${id} 을 읽지 못했습니다: ${messageOf(e)}`);
+      log.warn(`작업 ${id}을 불러오지 못했습니다: ${messageOf(e)}`);
       return null;
     }
   }
@@ -310,7 +310,7 @@ export class JobQueue {
     try {
       this.#events.publish({ type: 'queue', status: this.status() });
     } catch (e) {
-      log.warn(`작업 줄 상태를 알리지 못했습니다: ${messageOf(e)}`);
+      log.warn(`작업 큐 상태를 알리지 못했습니다: ${messageOf(e)}`);
     }
   }
 
@@ -333,7 +333,7 @@ export class JobQueue {
     try {
       saved = this.#store.loadPause();
     } catch (e) {
-      log.warn(`작업 줄: 남겨 둔 멈춤을 읽지 못했습니다: ${messageOf(e)}`);
+      log.warn(`작업 큐: 남겨 둔 멈춤을 불러오지 못했습니다: ${messageOf(e)}`);
       return;
     }
     if (saved === null) {
@@ -343,7 +343,7 @@ export class JobQueue {
       this.#savePause(null);
       return;
     }
-    log.info(`작업 줄: 앞 실행의 멈춤을 이어 갑니다(리셋 ${saved.until.toISOString()} 까지)`);
+    log.info(`작업 큐: 앞 실행의 멈춤을 이어 갑니다(초기화 ${saved.until.toISOString()}까지)`);
     this.#pause = { until: saved.until, reason: saved.reason };
     this.#publishQueue();
     this.#armPauseTimer();
@@ -358,7 +358,7 @@ export class JobQueue {
         this.#store.savePause(pause.until, pause.reason);
       }
     } catch (e) {
-      log.warn(`작업 줄: 멈춤을 ${pause === null ? '지우지' : '남기지'} 못했습니다: ${messageOf(e)}`);
+      log.warn(`작업 큐: 멈춤을 ${pause === null ? '삭제하지' : '남기지'} 못했습니다: ${messageOf(e)}`);
     }
   }
 
@@ -404,7 +404,7 @@ export class JobQueue {
     } catch (e) {
       // 줄 선 수를 읽지 못하면(DB 잠김 등) 더 돌릴 수 없으니 쉬는 것으로 본다 — 기다리는 쪽(종료 등)을 묶어 두지 않는다.
       // 줄 선 작업은 그대로 남아 다음에 줄을 돌릴 때(submit·resume·다음 기동) 돈다
-      log.warn(`작업 줄: 줄 선 작업 수를 읽지 못해 쉬는 것으로 봅니다: ${messageOf(e)}`);
+      log.warn(`작업 큐: 대기 중인 작업 수를 읽지 못해 쉬는 것으로 봅니다: ${messageOf(e)}`);
       return true;
     }
   }

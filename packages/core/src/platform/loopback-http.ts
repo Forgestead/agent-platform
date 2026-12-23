@@ -27,11 +27,11 @@ const PATH = /^\/[\x21\x22\x24-\x7e]*$/;
 export function loopbackGet(port: number, path: string, signal: AbortSignal): Promise<LoopbackResponse> {
   return new Promise<LoopbackResponse>((resolve, reject) => {
     if (!Number.isInteger(port) || port < 1 || port > 65535) {
-      reject(new RangeError(`포트는 1~65535 의 정수여야 합니다: ${port}`));
+      reject(new RangeError(`포트는 1~65535의 정수여야 합니다: ${port}`));
       return;
     }
     if (!PATH.test(path)) {
-      reject(new RangeError('경로는 / 로 시작하고 공백이 없어야 합니다.'));
+      reject(new RangeError('경로는 /로 시작하고 공백이 없어야 합니다.'));
       return;
     }
     if (signal.aborted) {
@@ -65,7 +65,7 @@ export function loopbackGet(port: number, path: string, signal: AbortSignal): Pr
     socket.on('data', (chunk: Buffer) => {
       size += chunk.length;
       if (size > LOOPBACK_MAX_BYTES) {
-        finish(new Error('응답이 너무 큽니다.'));
+        finish(new Error('응응답이 너무 큽니다.'));
         return;
       }
       chunks.push(chunk);
@@ -113,7 +113,7 @@ function parse(raw: Buffer, ended: boolean): LoopbackResponse | Error | null {
   const declared = headers.get('content-length');
   if (declared !== undefined) {
     if (!/^[0-9]{1,6}$/.test(declared)) {
-      return new Error('Content-Length 가 잘못됐습니다.');
+      return new Error('Content-Length가 잘못됐습니다.');
     }
     const length = Number(declared);
     if (body.length < length) {

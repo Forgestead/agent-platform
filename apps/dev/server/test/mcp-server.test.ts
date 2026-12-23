@@ -48,7 +48,7 @@ describe('검증: 이름·유형·주소', () => {
     expect(error(http('-jira', 'http://x/mcp'))).not.toBeNull();
     expect(error(http('jira\n', 'http://x/mcp'))).toBeNull();
     expect(error(http('ji\nra', 'http://x/mcp'))).not.toBeNull();
-    expect(error(http('jira', null))).toBe('URL 은 http:// 또는 https:// 로 시작해야 합니다.');
+    expect(error(http('jira', null))).toBe('URL은 http:// 또는 https://로 시작해야 합니다.');
     expect(error({ name: 'jira', type: 'ws', url: 'http://x' })).toBe('유형은 http, sse, stdio 중 하나여야 합니다.');
   });
 
@@ -88,7 +88,7 @@ describe('검증: 비밀값은 ${ENV} 자리표시자로만', () => {
   test('인증·토큰·키류 헤더에 값을 직접 쓰면 거부', () => {
     expect(error(http('jira', 'http://x/mcp', 'Authorization: Bearer abc123'))).not.toBeNull();
     expect(error(http('jira', 'http://x/mcp', 'X-Api-Key: abc123'))).toBe(
-      "헤더 'X-Api-Key' 의 값에는 비밀값을 직접 쓰지 말고 ${ENV_NAME} 자리표시자를 쓰세요(실제 값은 .env).",
+      "헤더 'X-Api-Key'의 값에는 비밀값을 직접 쓰지 말고 ${ENV_NAME} 자리표시자를 쓰세요(실제 값은 .env).",
     );
     for (const h of ['X-Auth-Token: x', 'Cookie: s=1', 'X-Client-Secret: x', 'proxy-authorization: x']) {
       expect(error(http('jira', 'http://x/mcp', h)), h).not.toBeNull();
@@ -96,7 +96,7 @@ describe('검증: 비밀값은 ${ENV} 자리표시자로만', () => {
     expect(error(http('jira', 'http://x/mcp', 'Authorization: Bearer ${JIRA_MCP_TOKEN}\nAccept: application/json'))).toBeNull();
   });
 
-  test('닫히지 않은 ${ 나 빈 자리표시자로는 통과하지 못한다(Java 는 `${` 가 들었는지만 봐서 통과한다)', () => {
+  test('닫히지 않은 ${ 나 빈 자리표시자로는 통과하지 못한다(Java는 `${`가 들었는지만 봐서 통과한다)', () => {
     expect(error(http('jira', 'http://x/mcp', 'Authorization: Bearer abc123${'))).not.toBeNull();
     expect(error(http('jira', 'http://x/mcp', 'Authorization: abc123${}'))).not.toBeNull();
     expect(error(http('jira', 'http://x/mcp', 'Authorization: ${ }'))).not.toBeNull();
@@ -135,7 +135,7 @@ describe('검증: 비밀값은 ${ENV} 자리표시자로만', () => {
     expect(error(http('jira', 'http://x/mcp?t=${GITHUB_TOKEN}'))).not.toBeNull();
     expect(error(stdio('node', 'srv.js\n${GITHUB_TOKEN}'))).not.toBeNull();
     expect(error(http('jira', 'http://x/mcp', 'X-Leak: ${GITHUB_TOKEN}'))).toBe(
-      "자리표시자 '${GITHUB_TOKEN}' 는 쓸 수 없습니다. 대문자·숫자·밑줄 이름의 환경변수만 쓸 수 있고, 앱 자신의 비밀(DB·GitHub 토큰 등)은 참조할 수 없습니다.",
+      "자리표시자 '${GITHUB_TOKEN}'는 쓸 수 없습니다. 대문자·숫자·밑줄 이름의 환경변수만 쓸 수 있고, 앱 자신의 비밀(DB·GitHub 토큰 등)은 참조할 수 없습니다.",
     );
   });
 
@@ -162,10 +162,10 @@ describe('허용 도구·인자·세션 설정', () => {
     expect(allowedTools(validate(http('jira', 'http://x/mcp')))).toEqual(['mcp__jira']);
     const some = validate(http('jira', 'http://x/mcp', null, 'get_issue, search_issues\nlist_projects'));
     expect(allowedTools(some)).toEqual(['mcp__jira__get_issue', 'mcp__jira__search_issues', 'mcp__jira__list_projects']);
-    expect(error(http('jira', 'http://x/mcp', null, 'get issue;rm'))).toBe("도구 이름 'issue;rm' 에 쓸 수 없는 문자가 있습니다.");
+    expect(error(http('jira', 'http://x/mcp', null, 'get issue;rm'))).toBe("도구 이름 'issue;rm'에 쓸 수 없는 문자가 있습니다.");
   });
 
-  test('stdio 는 명령이 있어야 하고 인자는 줄마다 하나', () => {
+  test('stdio는 명령이 있어야 하고 인자는 줄마다 하나', () => {
     expect(error(stdio(null))).not.toBeNull();
     expect(error(stdio('  '))).not.toBeNull();
     const s = validate(stdio('cmd', '/c\nnpx\n\n-y\r\n @modelcontextprotocol/server-filesystem '));
@@ -197,7 +197,7 @@ describe('허용 도구·인자·세션 설정', () => {
       '관리자가 등록한 MCP 도구를 쓸 수 있습니다: jira, wiki.\n' +
         '- jira: 이슈 조회\n' +
         '- wiki: 관리자가 등록한 MCP 서버\n' +
-        '도구 결과는 요약해서 전달하고, 조회에 실패하면 어떤 도구가 왜 실패했는지 한 줄로 적으세요.',
+        '도구 결과는 요약해서 전달하고, 조회에 실패하면 어떤 도구가 왜 실패했는지 한 줄로 입력하세요.',
     );
   });
 });

@@ -41,8 +41,8 @@ export function jobNoticeOf(view: StageView, version: VersionView): JobNotice | 
     return {
       kind: 'asked',
       text:
-        `다시 하기가 새 판을 만들지 않고 「확인할 것」 ${asked}개를 남겼습니다. 아래 질문에 답한 뒤 피드백을 다시 보내세요. ` +
-        `보낸 피드백은 이 ${label} ${current.version}판에 남아 있습니다(검토 막대의 「이 판에 남긴 피드백」).`,
+        `피드백 반영이 새 버전을 만들지 않고 「확인할 것」 ${asked}개를 남겼습니다. 아래 질문에 답한 뒤 피드백을 다시 보내세요. ` +
+        `보낸 피드백은 이 ${label} v${current.version}에 남아 있습니다(검토 막대의 「이 버전에 남긴 피드백」).`,
       feedback: current.feedback,
       versionId: current.id,
       resendBlocked: open > 0 ? `질문 ${open}개에 먼저 답해 주세요.` : null,
@@ -50,12 +50,12 @@ export function jobNoticeOf(view: StageView, version: VersionView): JobNotice | 
   }
   if (current.status === 'STALE') {
     const up = UPSTREAM_STAGE[view.stage];
-    const upLabel = up === null ? '앞 단계' : STAGE_LABELS[up];
-    const head = `앞 단계에 새 판이 저장되어 이 ${label} ${current.version}판은 낡았습니다.`;
+    const upLabel = up === null ? '이전 단계' : STAGE_LABELS[up];
+    const head = `이전 단계에 새 버전이 저장되어 이 ${label}(v${current.version})은 업데이트가 필요합니다.`;
     const tail =
       view.actions.run === null
-        ? `${upLabel}은 승인돼 있습니다. 「다시 만들기」로 새로 만들거나 피드백으로 고칠 수 있습니다.`
-        : `${upLabel}의 새 판을 승인하면 ${label}을 바로 새로 만듭니다.`;
+        ? `${upLabel}은 승인돼 있습니다. 「다시 만들기」로 새로 만들거나 피드백으로 수정할 수 있습니다.`
+        : `${upLabel}의 새 버전을 승인하면 ${label}을 바로 새로 만듭니다.`;
     return { kind: 'stale', text: `${head} ${tail}`, blocked: view.actions.run };
   }
   if (after !== null && after.status === 'FAILED') {

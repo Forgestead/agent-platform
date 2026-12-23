@@ -96,7 +96,7 @@ export class MergeGateRun {
     const { git, github, projects, events, automation, reviews } = this.#c.d;
     const s = this.#c.review.stillReviewing(id);
     if (s === null || s.headSha !== head || s.prNumber === null) {
-      throw new Error('관문을 평가할 PR 이 없습니다');
+      throw new Error('관문을 평가할 PR이 없습니다');
     }
     const project = s.projectPath;
     const number = s.prNumber;
@@ -136,7 +136,7 @@ export class MergeGateRun {
       events.emit(
         id,
         INFO,
-        `자동 병합 관문: 병합 가능 상태를 GitHub 이 아직 계산 중(UNKNOWN) — ${GATE_UNKNOWN_WAIT_MS / 1000}초 뒤 다시 읽습니다`,
+        `자동 병합 관문: 병합 가능 상태를 GitHub이 아직 계산 중(UNKNOWN) — ${GATE_UNKNOWN_WAIT_MS / 1000}초 뒤 다시 읽습니다`,
       );
       try {
         await this.#c.sleep(GATE_UNKNOWN_WAIT_MS, wake.signal);
@@ -159,7 +159,7 @@ export class MergeGateRun {
     }
     if (st.merged || st.state === 'CLOSED') {
       // 관문 전에 이미 끝났다(봇이 부르지 않은 병합·닫힘) — 확인과 같은 끝맺음
-      events.emit(id, REMOTE, `자동 병합 관문: PR 이 이미 ${st.merged ? '병합됨' : '닫힘'} — 끝맺습니다`);
+      events.emit(id, REMOTE, `자동 병합 관문: PR이 이미 ${st.merged ? '병합됨' : '닫힘'} — 끝맺습니다`);
       this.#c.wait.githubEnded(cur, {
         kind: 'ended',
         merged: st.merged,

@@ -1,18 +1,20 @@
-import { appUrl, inShell } from '@forgestead/contract/base.ts';
 import { MaintainButton } from '@forgestead/ui/maintain/MaintainButton.tsx';
 import { useMaintain } from '@forgestead/ui/maintain/store.ts';
 import { PlatformSwitcher } from '@forgestead/ui/PlatformSwitcher.tsx';
+import { useNotices } from '@forgestead/ui/topbar/notices.ts';
+import { StatusTools } from '@forgestead/ui/topbar/StatusTools.tsx';
+import { LiveAlert, TopBar as Bar } from '@forgestead/ui/topbar/TopBar.tsx';
 import type { ReactNode } from 'react';
 
 import { api } from '../lib/api.ts';
 import { useLiveState } from '../lib/events.ts';
 import { clock } from '../lib/format.ts';
 import { runningText } from '../lib/job-notice.ts';
-import { navigate, type TabId, TABS } from '../lib/router.ts';
-import { app, useApp } from '../lib/store.ts';
+import { notices } from '../lib/notices.ts';
+import { onLink, type TabId, TABS } from '../lib/router.ts';
+import { app, openLink, useApp } from '../lib/store.ts';
 import { toggleTheme, useTheme } from '../lib/theme.ts';
-import { AppLink } from '../ui/bits.tsx';
-import { Book, Chat, Clock, Flask, Gauge, Layers, Logo, Moon, Queue, Sun } from '../ui/icons.tsx';
+import { Book, Chat, Clock, Flask, Gauge, Layers, Logo, Queue } from '../ui/icons.tsx';
 import { useDialog } from './dialogs.ts';
 import { maintain } from './maintain.ts';
 import { ProjectPicker } from './ProjectPicker.tsx';
@@ -25,55 +27,34 @@ const TAB_ICONS: Readonly<Record<TabId, () => ReactNode>> = {
   lab: () => <Layers size={14} />,
 };
 
-/** 상단바: 앱 이름, 플랫폼 전환, 프로젝트 고르기, 탭 다섯 개, 연결 상태, 버전, 작업 줄 단추, 플랫폼 관리, 테마. 단축키는 App 이 받는다. */
+const TOP_TABS = TABS.map((t) => ({ id: t.id, label: t.label, href: t.path, icon: TAB_ICONS[t.id](), key: String(t.key) }));
+
+/** 상단바. 뼈대는 세 플랫폼이 같다(packages/ui 의 `topbar/`). 단축키는 App 이 받는다. */
 export function TopBar({ active, hasProject }: { readonly active: TabId; readonly hasProject: boolean }) {
+  const theme = useTheme();
   return (
-    <header className="top">
-      <AppLink href="/" className="brand" title="Research Agent: 현황으로">
-        <span className="logo">
-          <Logo />
-        </span>
-        <span className="brand-t">
-          <span className="t">Research Agent</span>
-          <span className="s">연구 자동화</span>
-        </span>
-      </AppLink>
-      {inShell ? null : <Switcher active={active} />}
-      <ProjectPicker />
-      {hasProject ? (
-        <nav className="nav" aria-label="화면">
-          {TABS.map((t) => (
-            <a
-              key={t.id}
-              href={appUrl(t.path)}
-              aria-current={active === t.id ? 'page' : undefined}
-              className={active === t.id ? 'on' : ''}
-              title={`${t.label} (Alt+${t.key})`}
-              onClick={(e) => {
-                if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) {
-                  return;
-                }
-                e.preventDefault();
-                navigate(t.path);
-              }}
-            >
-              {TAB_ICONS[t.id]()}
-              <span className="nl">{t.label}</span>
-              <span className="k" aria-hidden="true">
-                Alt+{t.key}
-              </span>
-            </a>
-          ))}
-        </nav>
-      ) : null}
-      <div className="right">
-        <LiveChip />
-        <Version />
-        <QueueButton />
-        <MaintainButton maintain={maintain} />
-        <ThemeButton />
-      </div>
-    </header>
+    <Bar
+      name="Research Agent"
+      subtitle="연구 자동화"
+      home="/"
+      logo={<Logo />}
+      tabs={hasProject ? TOP_TABS : []}
+      active={active}
+      onLink={onLink}
+      switcher={<Switcher active={active} />}
+      lead={<ProjectPicker />}
+      work={<QueueButton />}
+      alert={<LiveAlert state={useLiveState()} />}
+      tools={
+        <>
+          <Version />
+          <Inbox />
+        </>
+      }
+      maintain={<MaintainButton maintain={maintain} />}
+      theme={theme}
+      onTheme={toggleTheme}
+    />
   );
 }
 
@@ -82,8 +63,30 @@ function Switcher({ active }: { readonly active: TabId }) {
   const drawerOpen = useApp((s) => s.drawerOpen);
   const dialog = useDialog();
   const maintainOpen = useMaintain(maintain).open;
+  const noticesOpen = useNotices(notices).open;
   return (
-    <PlatformSwitcher self="research" platforms={api.platforms} page={active} covered={drawerOpen || dialog !== null || maintainOpen} />
+    <PlatformSwitcher
+      self="research"
+      platforms={api.platforms}
+      page={active}
+      covered={drawerOpen || dialog !== null || maintainOpen || noticesOpen}
+      onOpen={() => notices.setOpen(false)}
+    />
+  );
+}
+
+/** 혼자 띄웠을 때의 사용량과 알림 */
+function Inbox() {
+  return (
+    <StatusTools
+      notices={notices}
+      signal={useApp((s) => s.activeJobs)}
+      hint="완료된 작업과 실패한 요청이 여기에 표시됩니다."
+      onOpen={(link) => {
+        app.setDrawer(false);
+        openLink(link);
+      }}
+    />
   );
 }
 
@@ -97,20 +100,6 @@ function Version() {
   return (
     <span className="ver" title={`Research Agent ${system.version}, 모델: ${model}`}>
       v{system.version}
-    </span>
-  );
-}
-
-/** 실시간 연결이 끊겼을 때만 보인다. */
-function LiveChip() {
-  const st = useLiveState();
-  if (st === 'on') {
-    return null;
-  }
-  return (
-    <span className="chip warn live-chip" role="status" title="실시간 알림 연결 상태. 다시 붙으면 화면을 새로 읽습니다.">
-      <span className="dot pulse" />
-      <span>{st === 'retry' ? '다시 연결 중…' : '연결 중…'}</span>
     </span>
   );
 }
@@ -129,24 +118,26 @@ function QueueButton() {
   // 넓은 화면에서는 「1 도는 중」 대신 무엇이 도는지(종류와 제목)를 적는다
   const now = paused ? null : runningText(jobs);
   const label = paused
-    ? `작업 줄 멈춤(사용량 한도, ${until} 쯤 다시 돎), 대기 ${queued}개`
+    ? `작업 큐 일시 중지(사용량 한도, ${until} 쯤 다시 시작), 대기 ${queued}개`
     : running + queued === 0
-      ? '도는 작업 없음'
-      : `도는 작업 ${running}개${now === null ? '' : `(${now.title === '' ? now.label : `${now.label}: ${now.title}`})`}, 줄 선 작업 ${queued}개`;
+      ? '실행 중인 작업 없음'
+      : `실행 중인 작업 ${running}개${now === null ? '' : `(${now.title === '' ? now.label : `${now.label}: ${now.title}`})`}, 대기 중인 작업 ${queued}개`;
   return (
     <button
       type="button"
       className={`qbtn${running > 0 && !paused ? ' run' : ''}${paused ? ' paused' : ''}`}
       onClick={() => app.setDrawer(true)}
-      aria-label={`작업 줄 열기: ${label}`}
+      aria-label={`작업 큐 열기: ${label}`}
       title={`${label} (Alt+J)`}
     >
       {paused ? <Clock size={14} /> : running > 0 ? <span className="spin" aria-hidden="true" /> : <Queue size={14} />}
       {paused ? (
         <span className="qt">
-          <b>멈춤</b> {until} 까지
+          <b>멈춤</b>
+          <span className="ql">{until}까지</span>
           <span className="qsep" aria-hidden="true" />
-          <b>{queued}</b> 대기
+          <b>{queued}</b>
+          <span className="ql">대기</span>
         </span>
       ) : (
         <span className={`qt${now === null ? '' : ' has-now'}`}>
@@ -157,27 +148,13 @@ function QueueButton() {
             </span>
           )}
           <span className="qcount">
-            <b>{running}</b> 도는 중
+            <b>{running}</b> <span className="ql">실행 중</span>
           </span>
           <span className="qsep" aria-hidden="true" />
-          <b>{queued}</b> 대기
+          <b>{queued}</b>
+          <span className="ql">대기</span>
         </span>
       )}
-    </button>
-  );
-}
-
-function ThemeButton() {
-  const theme = useTheme();
-  return (
-    <button
-      type="button"
-      className="icon-btn"
-      onClick={toggleTheme}
-      aria-label={theme === 'dark' ? '밝은 테마로' : '어두운 테마로'}
-      title="테마 전환 (Alt+T)"
-    >
-      {theme === 'dark' ? <Sun /> : <Moon />}
     </button>
   );
 }

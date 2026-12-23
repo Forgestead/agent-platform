@@ -34,7 +34,7 @@ export function checkPdf(name: string, bytes: Uint8Array, maxBytes = MAX_PDF_BYT
     throw new InputError(`파일이 너무 큽니다(최대 ${Math.round(maxBytes / 1024 / 1024)}MB): ${name}`);
   }
   if (!isPdfHeader(bytes)) {
-    throw new InputError(`PDF 내용이 아닙니다(%PDF 로 시작하지 않음): ${name}`);
+    throw new InputError(`PDF 내용이 아닙니다(%PDF로 시작하지 않음): ${name}`);
   }
 }
 

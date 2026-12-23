@@ -316,11 +316,11 @@ export function abortConfirm(s: Pick<IssueSessionView, 'projectPath' | 'issueNum
   }
   const ref = `${s.projectPath}#${s.issueNumber}`;
   if (!PR_STATES.has(s.state)) {
-    return `${ref} 를 중단할까요?\n작업트리의 변경은 버려집니다. 실행 중인 작업은 즉시 종료됩니다.`;
+    return `${ref}를 중단할까요?\n작업트리의 변경은 버려집니다. 실행 중인 작업은 즉시 종료됩니다.`;
   }
   return (
-    `${ref} 의 자동 처리를 중단할까요?\n` +
-    'PR 과 브랜치는 그대로 남고 이 세션만 닫습니다(이슈도 닫지 않고, PR 에 중단했다는 코멘트를 남깁니다). 이 PC 의 작업트리는 지워져 아직 올리지 않은 변경은 버려집니다. 실행 중인 작업은 즉시 종료됩니다.' +
+    `${ref}의 자동 처리를 중단할까요?\n` +
+    'PR과 브랜치는 그대로 남고 이 세션만 닫습니다(이슈도 닫지 않고, PR에 중단했다는 코멘트를 남깁니다). 이 PC의 작업트리는 삭제되어 아직 올리지 않은 변경은 버려집니다. 실행 중인 작업은 즉시 종료됩니다.' +
     (s.state === 'MERGING' ? '\n병합 요청이 이미 나갔으면, 병합되지 않았을 때만 중단됩니다.' : '')
   );
 }

@@ -81,11 +81,11 @@ async function follow(start: string, deps: DownloadDeps, signal: AbortSignal): P
     }
     if (!res.ok) {
       await res.body?.cancel().catch(() => undefined);
-      throw new DownloadError(`서버가 ${res.status} 로 답했습니다.`);
+      throw new DownloadError(`서버가 ${res.status}로 답했습니다.`);
     }
     const bytes = await readLimited(res, deps.maxBytes ?? MAX_PDF_BYTES);
     if (!isPdfHeader(bytes)) {
-      throw new DownloadError('받은 내용이 PDF 가 아닙니다(%PDF 로 시작하지 않음).');
+      throw new DownloadError('받은 내용이 PDF가 아닙니다(%PDF로 시작하지 않음).');
     }
     return { bytes, fileName: fileNameOf(res, url), finalUrl: url.href };
   }
@@ -103,7 +103,7 @@ async function checkUrl(raw: string, lookup: (host: string) => Promise<readonly 
   }
   const host = url.hostname.replace(/^\[|\]$/g, '');
   if (host === '' || host.toLowerCase() === 'localhost' || host.toLowerCase().endsWith('.localhost')) {
-    throw new DownloadError(`이 PC 나 내부망 주소는 받지 않습니다: ${host}`);
+    throw new DownloadError(`이 PC나 내부망 주소는 받지 않습니다: ${host}`);
   }
   let addresses: readonly string[];
   if (isIP(host) !== 0) {
@@ -120,7 +120,7 @@ async function checkUrl(raw: string, lookup: (host: string) => Promise<readonly 
   }
   const blocked = addresses.find((a) => isBlockedAddress(a));
   if (blocked !== undefined) {
-    throw new DownloadError(`이 PC 나 내부망 주소는 받지 않습니다: ${host} -> ${blocked}`);
+    throw new DownloadError(`이 PC나 내부망 주소는 받지 않습니다: ${host} -> ${blocked}`);
   }
   return url;
 }

@@ -71,7 +71,7 @@ export function editCheck(sections: readonly ScriptSection[], drafts: Readonly<R
       } else if ([...narration].length > narrationMax) {
         reason = `${label} 구성의 내레이션은 ${narrationMax}자까지입니다.`;
       } else if ([...onScreenText].length > onScreenTextMax) {
-        reason = `${label} 구성의 화면 글은 ${onScreenTextMax}자까지입니다.`;
+        reason = `${label} 구성의 화면 텍스트는 ${onScreenTextMax}자까지입니다.`;
       }
     }
     out.push({ id: s.id, narration, onScreenText, seconds: p.seconds ?? 0 });

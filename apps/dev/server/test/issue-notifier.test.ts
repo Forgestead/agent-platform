@@ -38,14 +38,14 @@ describe('이슈 알림', () => {
     expect(notifications.recent()[0]).toMatchObject({ kind: 'issue', title: '분석 시작: acme/shop#3 — 제목', body: '소스를 받습니다.' });
   });
 
-  test('한도 알림은 같은 리셋 시각에 한 번만', () => {
+  test('한도 알림은 같은 초기화 시각에 한 번만', () => {
     const { notifier, notifications, alerts } = setup();
     const until = new Date(Date.UTC(2026, 10, 16, 5, 20));
     notifier.notifyLimit(new UsageLimitError('limit', until, 3));
     notifier.notifyLimit(new UsageLimitError('limit', new Date(until.getTime()), 5));
     expect(notifications.recent()).toHaveLength(1);
-    expect(notifications.recent()[0]!.title).toContain('⚠ Claude 사용량 한도에 도달했습니다 (리셋 14:20).');
-    expect(alerts).toEqual(['Claude 사용량 한도 (리셋 14:20)']);
+    expect(notifications.recent()[0]!.title).toContain('⚠ Claude 사용량 한도에 도달했습니다 (초기화 14:20).');
+    expect(alerts).toEqual(['Claude 사용량 한도 (초기화 14:20)']);
     // 다음 한도 창은 다시 알린다
     notifier.notifyLimit(new UsageLimitError('limit', new Date(until.getTime() + 5 * 3_600_000), 1));
     expect(notifications.recent()).toHaveLength(2);
@@ -80,7 +80,7 @@ describe('한도 표시', () => {
     expect(usage.limitInfo()).toEqual({ active: false, until: null, untilText: null, lastHitAt: null, message: null });
   });
 
-  test('리셋 시각을 이 PC 의 시간대로', () => {
+  test('초기화 시각을 이 PC 의 시간대로', () => {
     let now = new Date(2026, 10, 16, 12, 1, 0).getTime();
     const usage = new UsageLog(memory().db, () => now);
     const until = new Date(2026, 10, 16, 14, 5, 0);

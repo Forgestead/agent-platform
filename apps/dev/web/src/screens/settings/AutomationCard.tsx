@@ -24,7 +24,7 @@ export function reviewNote(info: IssueAutomationView): string | null {
 
 /** PR 뒤 자동화를 켰는데 PR 을 만들지 않는 설치(ISSUE_CREATE_PR=false)의 안내. 해당 없으면 null. */
 export function prAutomationNote(info: IssueAutomationView): string | null {
-  return info.prAutomation && !info.createPr ? 'ISSUE_CREATE_PR=false 라 PR 을 만들지 않아 PR 뒤 자동화가 적용되지 않습니다.' : null;
+  return info.prAutomation && !info.createPr ? 'ISSUE_CREATE_PR=false라 PR을 만들지 않아 PR 뒤 자동화가 적용되지 않습니다.' : null;
 }
 
 /** 리뷰 수준의 선택지(값 · 이름). */
@@ -37,12 +37,12 @@ export const REVIEW_LEVELS: readonly { readonly value: IssueAutomationView['revi
 /** 고른 리뷰 수준이 무엇을 보는지(선택 상자 아래 안내). 모르는 값이면 low 의 글. */
 export function reviewLevelNote(level: string): string {
   if (level === 'off') {
-    return '끔 — CI 가 통과하면 리뷰 없이 병합 대기로 알립니다.';
+    return '끔 — CI가 통과하면 리뷰 없이 병합 대기로 알립니다.';
   }
   if (level === 'medium') {
-    return 'medium — 바뀐 줄의 버그에 더해 대상 저장소의 CLAUDE.md 규칙 위반도 짚고 시험 파일도 봅니다. low 보다 오래 걸리고 토큰을 더 씁니다.';
+    return 'medium — 바뀐 줄의 버그에 더해 대상 저장소의 CLAUDE.md 규칙 위반도 짚고 테스트 파일도 봅니다. low보다 오래 걸리고 토큰을 더 씁니다.';
   }
-  return 'low — 바뀐 줄의 버그만 봅니다. 시험 파일과 CLAUDE.md 는 보지 않습니다(시험 파일만 바뀐 PR 은 그 회차만 medium 으로 돕니다).';
+  return 'low — 바뀐 줄의 버그만 봅니다. 테스트 파일과 CLAUDE.md는 보지 않습니다(테스트 파일만 바뀐 PR은 그 회차만 medium으로 실행됩니다).';
 }
 
 // 숫자 칸의 값 읽기는 자동 병합 절과 함께 쓴다(`auto-merge.ts` — 두 파일이 서로 가져오지 않게 그쪽에 둔다)
@@ -222,7 +222,7 @@ export function AutomationCard({ reload }: { readonly reload: number }) {
         <span className="sp" />
       </h2>
       <div className="hint">
-        Draft PR 을 올리기 전의 두 확인을 조건이 맞을 때 묻지 않고 넘깁니다. 기본은 둘 다 꺼짐 — 꺼 두면 지금처럼 매번 확인을 기다립니다.
+        Draft PR을 올리기 전의 두 확인을 조건이 맞을 때 묻지 않고 넘깁니다. 기본은 둘 다 꺼짐 — 꺼 두면 지금처럼 매번 확인을 기다립니다.
         저장하면 다음 판정부터 적용됩니다.
       </div>
       <label className="autoRow">
@@ -234,7 +234,7 @@ export function AutomationCard({ reload }: { readonly reload: number }) {
           onChange={(e) => void toggle('design', e.target.checked)}
         />
         설계 확인 자동
-        <small className="hint">설계안의 「## 확인 필요」가 「없음」일 때만 · hotfix 와 피드백으로 고친 설계는 늘 확인</small>
+        <small className="hint">설계안의 「## 확인 필요」가 「없음」일 때만 · hotfix와 피드백으로 수정한 설계는 항상 확인</small>
       </label>
       <label className="autoRow">
         <input
@@ -246,8 +246,8 @@ export function AutomationCard({ reload }: { readonly reload: number }) {
         />
         리뷰 확인 자동
         <small className="hint">
-          봇 검사가 하나라도 실제로 돌아 통과 + 독립 리뷰어 PASS 일 때만 커밋·푸시·Draft PR · 검사를 모두 건너뛰면 확인 — 빌드를 찾지 못하는
-          프로젝트는 대상 프로젝트의 「검사 명령」을 정해 두세요
+          봇 검사가 하나라도 실제로 실행되어 통과 + 독립 리뷰어 PASS 일 때만 커밋·푸시·Draft PR · 검사를 모두 건너뛰면 확인 — 빌드를 찾지
+          못하는 프로젝트는 대상 프로젝트의 「검사 명령」을 정해 두세요
         </small>
       </label>
       {note === null ? null : (
@@ -266,9 +266,9 @@ export function AutomationCard({ reload }: { readonly reload: number }) {
         />
         PR 뒤 자동화
         <small className="hint">
-          켜면 PR 을 Draft 가 아닌 일반 PR 로 올리고(리뷰 요청·팀 알림이 바로 갑니다) CI 를 지켜봅니다 — 실패하면 같은 수정 세션이 고쳐
-          커밋을 더하고, 통과하면 PR 을 리뷰한 뒤(아래 리뷰 수준이 「끔」이면 리뷰 없이) 병합 대기로 알립니다. 병합은 사람이 합니다(에이전트
-          화면의 「병합」 버튼) — 아래 「자동 병합」을 켜면 조건을 모두 지난 PR 은 봇이 병합합니다. 다음에 PR 을 올리는 세션부터 적용
+          켜면 PR을 Draft가 아닌 일반 PR로 올리고(리뷰 요청·팀 알림이 바로 갑니다) CI를 지켜봅니다 — 실패하면 같은 수정 세션이 수정해 커밋을
+          더하고, 통과하면 PR을 리뷰한 뒤(아래 리뷰 수준이 「끔」이면 리뷰 없이) 병합 대기로 알립니다. 병합은 사람이 합니다(에이전트 화면의
+          「병합」 버튼) — 아래 「자동 병합」을 켜면 조건을 모두 지난 PR은 봇이 병합합니다. 다음에 PR을 올리는 세션부터 적용
         </small>
       </label>
       {prNote === null ? null : (
@@ -288,7 +288,7 @@ export function AutomationCard({ reload }: { readonly reload: number }) {
           onChange={(e) => setTimeoutText(e.target.value)}
           onKeyDown={onNumKey}
         />
-        <span className="hint">분(5~1440) · CI 가 이만큼 끝나지 않으면 병합 대기로</span>
+        <span className="hint">분(5~1440) · CI가 이만큼 끝나지 않으면 병합 대기로</span>
         <label htmlFor="autoCiFixMax">CI 수정 반복 상한</label>
         <input
           id="autoCiFixMax"
@@ -300,7 +300,7 @@ export function AutomationCard({ reload }: { readonly reload: number }) {
           onChange={(e) => setFixMax(e.target.value)}
           onKeyDown={onNumKey}
         />
-        <span className="hint">회(0~10) · 0 이면 CI 가 실패할 때 늘 사람에게</span>
+        <span className="hint">회(0~10) · 0이면 CI가 실패할 때 항상 사람에게</span>
         <label htmlFor="autoReviewLevel">리뷰 수준</label>
         <select
           id="autoReviewLevel"
@@ -315,7 +315,7 @@ export function AutomationCard({ reload }: { readonly reload: number }) {
             </option>
           ))}
         </select>
-        <span className="hint">CI 가 통과한 PR 을 병합 대기 전에 리뷰 · 고르면 바로 저장</span>
+        <span className="hint">CI가 통과한 PR을 병합 대기 전에 리뷰 · 선택하면 바로 저장</span>
         <label htmlFor="autoReviewFixMax">리뷰 수정 반복 상한</label>
         <input
           id="autoReviewFixMax"
@@ -327,7 +327,7 @@ export function AutomationCard({ reload }: { readonly reload: number }) {
           onChange={(e) => setReviewMax(e.target.value)}
           onKeyDown={onNumKey}
         />
-        <span className="hint">회(0~5) · 0 이면 리뷰 지적이 있을 때 늘 사람에게</span>
+        <span className="hint">회(0~5) · 0이면 리뷰 지적이 있을 때 항상 사람에게</span>
         <label htmlFor="autoSyncMax">기준 브랜치 합치기 상한</label>
         <input
           id="autoSyncMax"
@@ -340,8 +340,7 @@ export function AutomationCard({ reload }: { readonly reload: number }) {
           onKeyDown={onNumKey}
         />
         <span className="hint">
-          회(0~5) · 충돌이나 뒤처짐(자동 병합 직전)이면 봇이 기준 브랜치를 합쳐 올립니다 — 충돌은 같은 수정 세션이 풉니다. 0 이면 늘
-          사람에게
+          회(0~5) · 충돌이나 뒤처짐(자동 병합 직전)이면 봇이 기준 브랜치를 합쳐 올립니다 — 충돌은 같은 수정 세션이 풉니다. 0이면 늘 사람에게
         </span>
       </div>
       <div className="row" style={{ justifyContent: 'flex-end' }}>
@@ -353,7 +352,7 @@ export function AutomationCard({ reload }: { readonly reload: number }) {
         리뷰 수준 {reviewLevelNote(info?.reviewLevel ?? 'low')}
       </div>
       <div className="hint">
-        리뷰에서 병합을 막는 지적이 나오면 같은 수정 세션이 고쳐 커밋을 더한 뒤 다시 CI·리뷰를 거칩니다(상한까지). 리뷰 기록은 에이전트
+        리뷰에서 병합을 막는 지적이 나오면 같은 수정 세션이 수정해 커밋을 추가한 뒤 다시 CI·리뷰를 거칩니다(상한까지). 리뷰 기록은 에이전트
         화면의 「PR」 탭과 PR 코멘트에 남습니다. PR 뒤 자동화가 꺼져 있으면 리뷰도 돌지 않습니다.
       </div>
       <label className="autoRow">
@@ -364,11 +363,11 @@ export function AutomationCard({ reload }: { readonly reload: number }) {
           disabled={info === null || busy}
           onChange={(e) => void toggle('deleteBranch', e.target.checked)}
         />
-        병합 뒤 브랜치 지우기
-        <small className="hint">저장소의 「병합 뒤 브랜치 자동 삭제」가 켜져 있으면 GitHub 이 지웁니다</small>
+        병합 뒤 브랜치 삭제
+        <small className="hint">저장소의 「병합 뒤 브랜치 자동 삭제」가 켜져 있으면 GitHub이 삭제합니다</small>
       </label>
       <div className="hint">
-        CI 를 읽으려면 GitHub 토큰에 Checks·Actions·Commit statuses 읽기 권한이 있어야 합니다 — 설정 → 시스템의 설치 점검(GitHub)이 알려
+        CI를 읽으려면 GitHub 토큰에 Checks·Actions·Commit statuses 읽기 권한이 있어야 합니다 — 설정 → 시스템의 설치 점검(GitHub)이 알려
         줍니다.
       </div>
       <AutoMergeSection info={info} busy={busy} act={act} />

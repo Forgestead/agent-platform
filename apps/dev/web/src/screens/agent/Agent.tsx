@@ -39,7 +39,7 @@ function toWorkspace(s: IssueSessionView): void {
   try {
     localStorage.setItem(KEYS.wsDraft, JSON.stringify({ text: d.text, from: d.from, at: Date.now() }));
   } catch {
-    toast('넘겨줄 글을 저장하지 못했습니다', 'err');
+    toast('전달할 내용을 저장하지 못했습니다', 'err');
     return;
   }
   shell.go(appUrl('/workspace'));
@@ -151,7 +151,7 @@ export function Agent({ hash }: ScreenProps) {
             className="btn sm"
             id="btnList"
             onClick={() => setIlOpen(true)}
-            title="GitHub 에 열려 있는 이슈를 보고 골라서 시작합니다(라벨이 없어도, 중단된 이슈 다시 시작도)"
+            title="GitHub에 열려 있는 이슈를 보고 골라서 시작합니다(라벨이 없어도, 중단된 이슈 다시 시작도)"
           >
             <Search />
             이슈 목록
@@ -179,7 +179,7 @@ export function Agent({ hash }: ScreenProps) {
             <select
               className={`in pfsel ${filter.value ? 'on' : ''}`}
               id="pfilter"
-              title="프로젝트로 거르기"
+              title="프로젝트로 필터"
               value={filter.value}
               onChange={(e) => setProjFilter(e.target.value)}
             >
@@ -226,7 +226,7 @@ export function Agent({ hash }: ScreenProps) {
               <Clock size={30} />
             </div>
             <h3>세션을 선택하세요</h3>
-            <p>왼쪽 목록에서 이슈를 고르면 진행 단계, 실시간 활동, 설계안과 변경 내용을 볼 수 있습니다.</p>
+            <p>왼쪽 목록에서 이슈를 선택하면 진행 단계, 실시간 활동, 설계안과 변경 내용을 볼 수 있습니다.</p>
           </div>
         ) : (
           <div className="detail" ref={detailRef}>

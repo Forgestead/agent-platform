@@ -54,7 +54,7 @@ export class GitHubReleases implements Releases {
       const res = await this.#get(`?per_page=${PER_PAGE}&page=${page}`, 'application/vnd.github+json', signal);
       const rows = (await res.json()) as unknown;
       if (!Array.isArray(rows)) {
-        throw new Error('릴리스 목록이 아닌 답을 받았습니다.');
+        throw new Error('릴리스 목록이 아닌 응답을 받았습니다.');
       }
       for (const id of PRODUCTS) {
         for (const r of rows.map((row) => releaseOf(row, id, this.#target))) {
@@ -74,7 +74,7 @@ export class GitHubReleases implements Releases {
   async download(r: Release, signal: AbortSignal): Promise<ReadableStream<Uint8Array>> {
     const res = await this.#get(`/assets/${r.assetId}`, 'application/octet-stream', signal);
     if (res.body === null) {
-      throw new Error('빈 답을 받았습니다.');
+      throw new Error('빈 응답을 받았습니다.');
     }
     return res.body;
   }
@@ -106,9 +106,9 @@ function reasonOf(status: number): string {
       return '릴리스를 볼 권한이 없습니다. 저장소가 비공개인 동안은 토큰이 필요합니다.';
     case 403:
     case 429:
-      return 'GitHub 의 요청 한도를 넘었습니다. 한 시간쯤 뒤에 다시 해 보세요.';
+      return 'GitHub의 요청 한도를 넘었습니다. 한 시간쯤 뒤에 다시 시도하세요.';
     default:
-      return `GitHub 가 ${status} 로 답했습니다.`;
+      return `GitHub가 ${status}로 답했습니다.`;
   }
 }
 

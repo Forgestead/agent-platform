@@ -34,7 +34,7 @@ export function StageBar({ project }: { readonly project: ProjectView }) {
       <div className="sb-h">
         <span>연구 단계</span>
         <span className="hint">
-          {cur + 1}/{STAGES.length} · 눌러서 바꾸기
+          {cur + 1}/{STAGES.length} · 클릭해서 변경
         </span>
       </div>
       <ol className="sb-list">

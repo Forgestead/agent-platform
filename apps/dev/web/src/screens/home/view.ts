@@ -131,8 +131,8 @@ export function kpis(d: HomeData): Kpi[] {
       value: plan?.fiveHour ? String(Math.round(plan.fiveHour.percent)) : d.usage?.budget ? String(d.usage.budget.usedPct) : '—',
       small: plan?.fiveHour ? ' %' : d.usage?.budget ? ' % 추정' : '',
       sub: plan?.fiveHour
-        ? `리셋 ${plan.fiveHour.resetsAtText ?? ''}${plan.stale ? ' · 이전 값' : ''}`
-        : '구독 API 를 못 읽어 토큰 합계로 추정',
+        ? `초기화 ${plan.fiveHour.resetsAtText ?? ''}${plan.stale ? ' · 이전 값' : ''}`
+        : '구독 API를 불러오지 못해 토큰 합계로 추정',
       href: null,
       hot: (plan?.fiveHour?.percent ?? 0) >= 90,
     },
@@ -155,7 +155,7 @@ export function alerts(d: HomeData): Alert[] {
     out.push({
       kind: 'err',
       title: 'Claude 사용량 한도',
-      text: ` — 리셋(${lim.untilText || '?'})까지 새 작업을 시작하지 않습니다. 대기열은 리셋 뒤 자동으로 이어집니다.`,
+      text: ` — 초기화(${lim.untilText || '?'})까지 새 작업을 시작하지 않습니다. 대기열은 초기화 뒤 자동으로 이어집니다.`,
       href: null,
       action: '',
     });

@@ -61,7 +61,7 @@ export function ProjectsCard({ reload }: { readonly reload: number }) {
     setAdding(false);
   };
   const remove = async (path: string) => {
-    if (!confirm(`${path} 를 대상 프로젝트에서 뺄까요? (진행 중인 세션은 유지됩니다)`)) {
+    if (!confirm(`${path}를 대상 프로젝트에서 제거할까요? (진행 중인 세션은 유지됩니다)`)) {
       return;
     }
     try {
@@ -93,10 +93,10 @@ export function ProjectsCard({ reload }: { readonly reload: number }) {
           type="button"
           className="btn sm"
           id="repoOpenBtn"
-          title="토큰이 접근할 수 있는 내 GitHub 저장소 목록에서 체크로 고릅니다"
+          title="토큰이 접근할 수 있는 내 GitHub 저장소 목록에서 체크로 선택합니다"
           onClick={() => setPicking(true)}
         >
-          GitHub에서 고르기
+          GitHub에서 선택
         </button>
       </h2>
       <div id="projList" className="chips" style={{ marginBottom: 8 }}>
@@ -123,7 +123,7 @@ export function ProjectsCard({ reload }: { readonly reload: number }) {
                 >
                   <Gear size={12} />
                 </a>
-                <button type="button" className="x" title="목록에서 빼기" onClick={() => void remove(p.path)}>
+                <button type="button" className="x" title="목록에서 제거" onClick={() => void remove(p.path)}>
                   <X />
                 </button>
               </span>

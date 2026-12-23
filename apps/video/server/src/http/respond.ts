@@ -21,7 +21,7 @@ export async function jsonBody<T>(req: Request, schema: z.ZodType<T>): Promise<T
   try {
     raw = await req.json();
   } catch {
-    throw new ParamError('요청 본문(JSON)을 읽지 못했습니다.');
+    throw new ParamError('요청 본문(JSON)을 불러오지 못했습니다.');
   }
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {

@@ -87,7 +87,7 @@ describe('플랫폼으로 넘기기', () => {
   test('꺼져 있으면 화면에는 안내를, API 에는 503 을 준다', async () => {
     const page = await r.call('/research/', { headers: HTML });
     expect([page.status, page.headers.get('content-type')]).toEqual([503, 'text/html;charset=utf-8']);
-    expect(await (await r.call('/research/api/x')).json()).toEqual({ ok: false, result: '연구 플랫폼이 켜져 있지 않습니다.' });
+    expect(await (await r.call('/research/api/x')).json()).toEqual({ ok: false, result: '연구 플랫폼이 실행 중이 아닙니다.' });
   });
 
   test('주소 바꾸기', () => {
@@ -135,8 +135,9 @@ describe('틀의 API', () => {
     expect(answers.map((a) => a.status)).toEqual([403, 403, 403, 403, 403, 201, 200]);
   });
 
-  test('옛 설정 주소는 플랫폼 화면으로 보낸다', async () => {
-    const res = await r.call('/settings');
-    expect([res.status, res.headers.get('Location')]).toEqual([302, '/platforms']);
+  test('Claude Code 연결: 누구나 읽고, 다시 확인은 화면에서만', async () => {
+    expect(await (await r.call('/api/claude')).json()).toMatchObject({ state: 'signed-out', version: '2.1.0' });
+    expect((await r.call('/api/claude/check', { method: 'POST' })).status).toBe(403);
+    expect((await r.post('/api/claude/check')).status).toBe(200);
   });
 });

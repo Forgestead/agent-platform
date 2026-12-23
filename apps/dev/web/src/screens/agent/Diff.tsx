@@ -147,16 +147,16 @@ export function DiffPane({
     <div id="diff">
       {head !== null ? <DiffHead v={head} /> : null}
       {st.status === 'loading' ? (
-        <div className="md-empty">{st.again ? 'PR head 가 바뀌어 다시 읽는 중…' : '불러오는 중…'}</div>
+        <div className="md-empty">{st.again ? 'PR head가 바뀌어 다시 불러오는 중…' : '불러오는 중…'}</div>
       ) : st.status === 'error' ? (
-        <div className="md-empty">diff 를 불러오지 못했습니다. 탭을 다시 열면 다시 시도합니다.</div>
+        <div className="md-empty">diff를 불러오지 못했습니다. 탭을 다시 열면 다시 시도합니다.</div>
       ) : st.status === 'empty' ? (
         // 이 PC 에 head 의 변경이 없을 때는 위 안내가 말한다 — 「diff 가 없다」로 읽히지 않게
         head?.kind === 'missing' ? null : (
           <div className="md-empty">
-            표시할 diff 가 없습니다.
+            표시할 diff가 없습니다.
             <br />
-            코드 수정 단계 이후엔 작업트리 diff, 푸시 후엔 커밋 diff 를 보여줍니다.
+            코드 수정 단계 이후엔 작업트리 diff, 푸시 후엔 커밋 diff를 보여줍니다.
           </div>
         )
       ) : (
@@ -173,7 +173,7 @@ function DiffHead({ v }: { readonly v: DiffHeadView }) {
       <>
         {' '}
         <a href={v.prUrl} target="_blank" rel="noreferrer">
-          GitHub 에서 PR 보기
+          GitHub에서 PR 보기
         </a>
       </>
     ) : null;
@@ -287,7 +287,7 @@ const DiffView = memo(function DiffView({ parsed, hl }: { readonly parsed: Parse
         <span className="d">−{totals.del}</span>
         <span className="sp" />
         {files.length >= FILTER_MIN_FILES ? (
-          <input className="in" placeholder="파일 이름으로 거르기" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="in" placeholder="파일 이름으로 필터" value={q} onChange={(e) => setQ(e.target.value)} />
         ) : null}
         <button type="button" className="btn sm" onClick={() => all(true)}>
           모두 펼치기

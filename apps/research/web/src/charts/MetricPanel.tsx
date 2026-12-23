@@ -64,7 +64,7 @@ export function MetricPanel({
         {view === 'all' ? null : (
           <>
             <label className="sr-only" htmlFor={`metric-${projectId}`}>
-              지표 고르기
+              지표 선택
             </label>
             <select
               id={`metric-${projectId}`}

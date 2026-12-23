@@ -110,7 +110,7 @@ export function ActivityLog({ jobId, maxHeight = 280 }: { readonly jobId: number
       aria-live="polite"
       aria-label="실시간 활동"
     >
-      {!loaded ? <div className="alog-empty">읽는 중…</div> : null}
+      {!loaded ? <div className="alog-empty">불러오는 중…</div> : null}
       {loaded && events.length === 0 ? <div className="alog-empty">{error ?? '아직 활동이 없습니다.'}</div> : null}
       {events.map((e) => {
         const k = KIND[e.kind];

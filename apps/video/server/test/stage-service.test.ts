@@ -78,7 +78,7 @@ describe('판 저장', () => {
     const { row } = planDraft(projectId, assetId);
     expect(row).toMatchObject({ stage: 'PLAN', version: 1, status: 'DRAFT' });
     const md = readFileSync(join(h.home, 'projects', String(projectId), 'outputs', 'plan.v1.md'), 'utf8');
-    expect(md).toContain('# 기획 1판: 영상 기획');
+    expect(md).toContain('# 기획 v1: 영상 기획');
     expect(md).toContain('a.pdf p.1');
     expect(changes).toContainEqual({ projectId, what: 'stage', stage: 'PLAN', id: row.id });
   });
@@ -135,7 +135,7 @@ describe('피드백과 다시 하기', () => {
         { item: 'meta:tone', text: '  ' },
       ],
     });
-    expect(job).toMatchObject({ kind: 'REVISE', title: '다시 하기: 기획 1판 피드백', input: { stage: 'PLAN', versionId: row.id } });
+    expect(job).toMatchObject({ kind: 'REVISE', title: '피드백 반영: 기획 v1 피드백', input: { stage: 'PLAN', versionId: row.id } });
     expect(h.stages.version(row.id).feedback).toMatchObject({
       text: '더 짧게',
       comments: [{ item: 'section:intro', text: '도입을 5초로' }],
@@ -153,7 +153,7 @@ describe('피드백과 다시 하기', () => {
     expect(h.stages.current(projectId, 'PLAN')!.id).toBe(v2.id);
   });
 
-  test('앞 단계를 다시 고치면 뒤 단계 판은 STALE, 앞 단계를 승인하면 뒤 단계를 다시 만든다', () => {
+  test('이전 단계를 다시 고치면 뒤 단계 판은 STALE, 이전 단계를 승인하면 뒤 단계를 다시 만든다', () => {
     h = harness();
     const { projectId, assetId } = readyProject();
     const { row } = planDraft(projectId, assetId);

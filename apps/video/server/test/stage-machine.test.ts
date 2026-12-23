@@ -75,18 +75,18 @@ describe('단계 실행(기획 시작, 다시 만들기)', () => {
     expect(() => decideRun(snap({ materials: [], briefs: 1 }), 'PLAN')).not.toThrow();
   });
 
-  test('앞 단계가 승인되지 않았으면 뒤 단계를 실행하지 않는다', () => {
+  test('이전 단계가 승인되지 않았으면 뒤 단계를 실행하지 않는다', () => {
     expect(refusal(() => decideRun(snap({ versions: [v('PLAN', 1, 'DRAFT')] }), 'SCRIPT'))).toContain('기획');
     expect(refusal(() => decideRun(snap(), 'SCENES'))).toContain('대본');
   });
 
-  test('앞 단계가 승인됐고 현재 판이 없거나 STALE 이면 다시 만든다', () => {
+  test('이전 단계가 승인됐고 현재 버전이 없거나 STALE이면 다시 만든다', () => {
     expect(() => decideRun(snap({ versions: [v('PLAN', 1, 'APPROVED')] }), 'SCRIPT')).not.toThrow();
     const stale = snap({ versions: [v('PLAN', 2, 'APPROVED'), v('SCRIPT', 1, 'STALE')] });
     expect(() => decideRun(stale, 'SCRIPT')).not.toThrow();
   });
 
-  test('이미 검토할 판이 있으면 실행 대신 피드백으로 고치게 한다', () => {
+  test('이미 검토할 판이 있으면 실행 대신 피드백으로 수정하게 한다', () => {
     const s = snap({ versions: [v('PLAN', 1, 'DRAFT')] });
     expect(refusal(() => decideRun(s, 'PLAN'))).toContain('피드백');
   });
@@ -107,7 +107,7 @@ describe('판 저장(도구가 부른다)', () => {
     expect(decideSave(snap(), 'PLAN', 5)).toEqual({ kind: 'insert', version: 1, supersede: [], stale: [] });
   });
 
-  test('새 판을 만들면 앞 판은 SUPERSEDED', () => {
+  test('새 버전을 만들면 이전 버전은 SUPERSEDED', () => {
     const old = [v('PLAN', 1, 'SUPERSEDED'), v('PLAN', 2, 'DRAFT')];
     expect(decideSave(snap({ versions: old }), 'PLAN', 7)).toEqual({
       kind: 'insert',
@@ -117,12 +117,12 @@ describe('판 저장(도구가 부른다)', () => {
     });
   });
 
-  test('같은 작업이 두 번 저장하면 새 판이 아니라 그 판을 고친다', () => {
+  test('같은 작업이 두 번 저장하면 새 버전이 아니라 그 판을 고친다', () => {
     const mine = v('PLAN', 2, 'DRAFT', 7);
     expect(decideSave(snap({ versions: [v('PLAN', 1, 'SUPERSEDED', 3), mine] }), 'PLAN', 7)).toEqual({ kind: 'update', id: mine.id });
   });
 
-  test('앞 단계를 다시 고치면 뒤 단계의 현재 판은 STALE', () => {
+  test('이전 단계를 다시 수정하면 뒤 단계의 현재 버전은 STALE', () => {
     const plan = v('PLAN', 1, 'APPROVED');
     const script = v('SCRIPT', 1, 'APPROVED');
     const oldScript = v('SCRIPT', 0, 'SUPERSEDED');
@@ -131,7 +131,7 @@ describe('판 저장(도구가 부른다)', () => {
     expect(decision).toEqual({ kind: 'insert', version: 2, supersede: [plan.id], stale: [script.id, scenes.id] });
   });
 
-  test('대본을 다시 고치면 장면만 STALE(기획은 그대로)', () => {
+  test('대본을 다시 수정하면 장면만 STALE(기획은 그대로)', () => {
     const plan = v('PLAN', 1, 'APPROVED');
     const script = v('SCRIPT', 1, 'DRAFT');
     const scenes = v('SCENES', 1, 'STALE');
@@ -140,13 +140,13 @@ describe('판 저장(도구가 부른다)', () => {
     expect(decision).toEqual({ kind: 'insert', version: 2, supersede: [script.id], stale: [] });
   });
 
-  test('앞 단계가 승인되지 않았으면 뒤 단계 판을 저장하지 않는다', () => {
+  test('이전 단계가 승인되지 않았으면 뒤 단계 판을 저장하지 않는다', () => {
     expect(refusal(() => decideSave(snap({ versions: [v('PLAN', 1, 'DRAFT')] }), 'SCRIPT', 4))).toContain('기획');
   });
 });
 
 describe('승인', () => {
-  test('DRAFT 를 승인하면 다음 단계를 접수한다', () => {
+  test('DRAFT를 승인하면 다음 단계를 접수한다', () => {
     const plan = v('PLAN', 1, 'DRAFT');
     expect(decideApprove(snap({ versions: [plan] }), 'PLAN', plan.id)).toEqual({ approve: plan.id, next: 'SCRIPT' });
     const script = v('SCRIPT', 1, 'DRAFT');
@@ -167,16 +167,16 @@ describe('승인', () => {
     const cur = v('PLAN', 2, 'APPROVED');
     const stale = v('SCRIPT', 1, 'STALE');
     const s = snap({ versions: [old, cur, stale] });
-    expect(refusal(() => decideApprove(s, 'PLAN', old.id))).toContain('지난 판');
+    expect(refusal(() => decideApprove(s, 'PLAN', old.id))).toContain('이전 버전');
     expect(refusal(() => decideApprove(s, 'PLAN', cur.id))).toContain('이미 승인');
-    expect(refusal(() => decideApprove(s, 'SCRIPT', stale.id))).toContain('앞 단계에 새 판이 저장되어');
+    expect(refusal(() => decideApprove(s, 'SCRIPT', stale.id))).toContain('이전 단계에 새 버전이 저장되어');
   });
 
-  test('낡은 판 승인 거절 글은 지금 할 수 있는 것을 말한다(앞 단계가 승인 전이면 그 승인, 승인됐으면 다시 만들기·피드백)', () => {
+  test('이전 버전 승인 거절 글은 지금 할 수 있는 것을 말한다(이전 단계가 승인 전이면 그 승인, 승인됐으면 다시 만들기·피드백)', () => {
     const stale = v('SCRIPT', 1, 'STALE');
     const draftPlan = snap({ versions: [v('PLAN', 1, 'SUPERSEDED'), v('PLAN', 2, 'DRAFT'), stale] });
     const blocked = refusal(() => decideApprove(draftPlan, 'SCRIPT', stale.id));
-    expect(blocked).toContain('기획의 새 판을 승인하면 대본을 새로 만듭니다');
+    expect(blocked).toContain('기획의 새 버전을 승인하면 대본을 새로 만듭니다');
     expect(blocked).not.toContain('다시 만들기');
     const approvedPlan = snap({ versions: [v('PLAN', 2, 'APPROVED'), stale] });
     expect(refusal(() => decideApprove(approvedPlan, 'SCRIPT', stale.id))).toContain('「다시 만들기」나 피드백');
@@ -196,7 +196,7 @@ describe('승인', () => {
 });
 
 describe('피드백', () => {
-  test('현재 판(DRAFT·APPROVED·STALE)에는 피드백을 남겨 다시 하기를 접수한다', () => {
+  test('현재 버전(DRAFT·APPROVED·STALE)에는 피드백을 남겨 다시 하기를 접수한다', () => {
     const plan = v('PLAN', 1, 'APPROVED');
     const script = v('SCRIPT', 2, 'STALE');
     const s = snap({ versions: [plan, script] });
@@ -206,13 +206,13 @@ describe('피드백', () => {
     expect(decideFeedback(snap({ versions: [draft] }), 'PLAN', draft.id)).toEqual({ versionId: draft.id });
   });
 
-  test('지난 판에는 피드백하지 않는다', () => {
+  test('이전 버전에는 피드백하지 않는다', () => {
     const old = v('PLAN', 1, 'SUPERSEDED');
     const s = snap({ versions: [old, v('PLAN', 2, 'DRAFT')] });
-    expect(refusal(() => decideFeedback(s, 'PLAN', old.id))).toContain('지난 판');
+    expect(refusal(() => decideFeedback(s, 'PLAN', old.id))).toContain('이전 버전');
   });
 
-  test('앞 단계가 승인되지 않은 뒤 단계 판에는 피드백하지 않는다', () => {
+  test('이전 단계가 승인되지 않은 뒤 단계 판에는 피드백하지 않는다', () => {
     const script = v('SCRIPT', 1, 'STALE');
     const s = snap({ versions: [v('PLAN', 2, 'DRAFT'), script] });
     expect(refusal(() => decideFeedback(s, 'SCRIPT', script.id))).toContain('기획');
@@ -257,19 +257,19 @@ describe('프로젝트 단계와 검토 대기', () => {
     );
   });
 
-  test('기획을 다시 고치면 기획 단계로 돌아간다', () => {
+  test('기획을 다시 수정하면 기획 단계로 돌아간다', () => {
     const s = snap({
       versions: [v('PLAN', 1, 'SUPERSEDED'), v('PLAN', 2, 'DRAFT'), v('SCRIPT', 1, 'STALE'), v('SCENES', 1, 'STALE')],
     });
     expect(projectStage(s)).toBe('PLAN');
   });
 
-  test('현재 판이 DRAFT 면 검토 대기', () => {
+  test('현재 버전이 DRAFT면 검토 대기', () => {
     expect(reviewPending(snap({ versions: [v('PLAN', 1, 'DRAFT')] }))).toBe(true);
     expect(reviewPending(snap({ versions: [v('PLAN', 1, 'APPROVED'), v('SCRIPT', 1, 'STALE')] }))).toBe(false);
   });
 
-  test('현재 판은 SUPERSEDED 가 아닌 가장 높은 판', () => {
+  test('현재 버전은 SUPERSEDED가 아닌 가장 높은 판', () => {
     const cur = v('PLAN', 3, 'DRAFT');
     expect(currentVersion(snap({ versions: [v('PLAN', 1, 'SUPERSEDED'), cur, v('PLAN', 2, 'SUPERSEDED')] }), 'PLAN')).toBe(cur);
     expect(currentVersion(snap(), 'SCENES')).toBeNull();

@@ -48,7 +48,7 @@ export function ExperimentDetail({ projectId, id }: { readonly projectId: number
             <Skeleton lines={6} />
           ) : (
             <div className="callout err" role="alert">
-              실험을 읽지 못했습니다: {det.error}
+              실험을 불러오지 못했습니다: {det.error}
             </div>
           )}
         </div>
@@ -81,7 +81,7 @@ function DetailBody({ projectId, d }: { readonly projectId: number; readonly d: 
     try {
       await api.experiments.approve(e.id);
       void app.loadActive();
-      toast(`실험 ${pad3(e.no)} 을 승인했습니다. 실행 줄에 올렸습니다.`, 'ok');
+      toast(`실험 ${pad3(e.no)}을 승인했습니다. 실행 큐에 올렸습니다.`, 'ok');
     } catch (err) {
       toast(errorText(err), 'err');
     } finally {
@@ -99,7 +99,7 @@ function DetailBody({ projectId, d }: { readonly projectId: number; readonly d: 
       await api.experiments.feedback(e.id, feedback.trim());
       void app.loadActive();
       setFeedback('');
-      toast('피드백을 보냈습니다. Claude 가 같은 대화에서 계획을 다시 세웁니다.', 'ok');
+      toast('피드백을 보냈습니다. Claude가 같은 대화에서 계획을 다시 세웁니다.', 'ok');
     } catch (err) {
       toast(errorText(err), 'err');
     } finally {
@@ -112,7 +112,7 @@ function DetailBody({ projectId, d }: { readonly projectId: number; readonly d: 
       title: '계획 버리기',
       body: (
         <p>
-          실험 {pad3(e.no)} 「{e.title}」 의 계획을 버립니다. 실행하지 않고 「중단」 상태로 남습니다.
+          실험 {pad3(e.no)} 「{e.title}」의 계획을 버립니다. 실행하지 않고 「중단」 상태로 남습니다.
         </p>
       ),
       ok: '계획 버리기',
@@ -138,7 +138,7 @@ function DetailBody({ projectId, d }: { readonly projectId: number; readonly d: 
     }
     const yes = await confirmAsk({
       title: '실험 중단',
-      body: <p>도는 실험을 멈춥니다. 그때까지 만든 파일은 폴더에 남습니다.</p>,
+      body: <p>실행 중인 실험을 멈춥니다. 그때까지 만든 파일은 폴더에 남습니다.</p>,
       ok: '중단',
       danger: true,
     });
@@ -203,7 +203,7 @@ function DetailBody({ projectId, d }: { readonly projectId: number; readonly d: 
             <Warn size={18} />
           </span>
           <span>
-            <b>이 PC 에서는 실험을 실행할 수 없어 승인이 막혀 있습니다.</b>
+            <b>이 PC에서는 실험을 실행할 수 없어 승인이 막혀 있습니다.</b>
             <br />
             {d.runBlocked}
           </span>
@@ -231,7 +231,7 @@ function DetailBody({ projectId, d }: { readonly projectId: number; readonly d: 
                 <span className="ic">
                   <Check size={14} />
                 </span>
-                승인하거나 고치기
+                승인하거나 수정
               </h2>
               <div className="row wraps">
                 <button
@@ -249,7 +249,7 @@ function DetailBody({ projectId, d }: { readonly projectId: number; readonly d: 
                 </button>
               </div>
               <div className="hint">
-                실행은 샌드박스에서 돕니다: 파일 쓰기는 프로젝트 폴더 안, 네트워크는 프로젝트 설정의 허용 도메인만.
+                명령은 샌드박스에서 실행됩니다: 파일 쓰기는 프로젝트 폴더 안, 네트워크는 프로젝트 설정의 허용 도메인만.
               </div>
               <form className="fb" onSubmit={(ev) => void sendFeedback(ev)}>
                 <label className="lb" htmlFor={`fb-${e.id}`}>
@@ -261,7 +261,7 @@ function DetailBody({ projectId, d }: { readonly projectId: number; readonly d: 
                   rows={3}
                   value={feedback}
                   onChange={(ev) => setFeedback(ev.target.value)}
-                  placeholder="예: 데이터는 10%만 써서 5분 안에 끝나게, 지표에 F1 도 넣어 줘"
+                  placeholder="예: 데이터는 10%만 써서 5분 안에 끝나게, 지표에 F1도 넣어 줘"
                 />
                 <div className="row">
                   <span className="sp" />
@@ -279,7 +279,7 @@ function DetailBody({ projectId, d }: { readonly projectId: number; readonly d: 
                 <span className="ic">
                   <Flask size={14} />
                 </span>
-                {e.status === 'RUNNING' ? '실행 중' : '실행 줄에서 기다리는 중'}
+                {e.status === 'RUNNING' ? '실행 중' : '실행 큐에서 기다리는 중'}
                 <span className="sp" />
                 <button
                   type="button"

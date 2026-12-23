@@ -126,7 +126,7 @@ export class ReferenceService {
   get(id: number): ReferenceRow {
     const row = this.#db.select().from(reference).where(eq(reference.id, id)).get();
     if (row === undefined) {
-      throw new NotFoundError(`참고 문헌 ${id} 이 없습니다.`);
+      throw new NotFoundError(`참고 문헌 ${id}이 없습니다.`);
     }
     return row;
   }
@@ -140,7 +140,7 @@ export class ReferenceService {
       .get();
     if (row === undefined) {
       const ids = this.list(projectId).map((r) => r.id);
-      throw new InputError(`이 프로젝트에 참고 문헌 id ${id} 가 없습니다. 있는 id: ${ids.join(', ') || '없음'}`);
+      throw new InputError(`이 프로젝트에 참고 문헌 id ${id}가 없습니다. 있는 id: ${ids.join(', ') || '없음'}`);
     }
     return row;
   }
@@ -168,7 +168,7 @@ export class ReferenceService {
     const ref = this.inProject(projectId, input.referenceId);
     const bibtex = withCitationKey(input.bibtex, ref.key);
     if (bibtex === null) {
-      throw new InputError('bibtex 는 `@article{키, title = {...}, ...}` 꼴의 BibTeX 항목 하나여야 합니다.');
+      throw new InputError('bibtex는 `@article{키, title = {...}, ...}` 꼴의 BibTeX 항목 하나여야 합니다.');
     }
     const analysis: PaperAnalysis = {
       problem: input.problem,
@@ -253,7 +253,7 @@ export class ReferenceService {
 }
 
 /** 노트와 bib 를 쓰지 못했을 때 참고 문헌 메모의 머리(다음에 제대로 쓰면 이 머리의 메모만 지운다). */
-const FILES_FAILED = '노트와 bib 를 쓰지 못했습니다';
+const FILES_FAILED = '노트와 bib를 쓰지 못했습니다';
 
 /** 키 재료: 첫 저자의 성 + 연도가 있으면 그것, 없으면 파일 이름이나 제목. */
 function keySource(meta: ReferenceMeta, fallback: string): string {

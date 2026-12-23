@@ -66,13 +66,13 @@ export function FindingsCard({
   };
 
   const remove = async (f: FindingView) => {
-    const yes = await confirmAsk({ title: '발견 지우기', body: <p>이 발견을 지웁니다: 「{f.text}」</p>, ok: '지우기', danger: true });
+    const yes = await confirmAsk({ title: '발견 삭제', body: <p>이 발견을 삭제합니다: 「{f.text}」</p>, ok: '삭제', danger: true });
     if (!yes) {
       return;
     }
     try {
       await api.findings.remove(f.id);
-      toast('발견을 지웠습니다.', 'ok');
+      toast('발견을 삭제했습니다.', 'ok');
     } catch (e) {
       toast(errorText(e), 'err');
     }
@@ -90,7 +90,7 @@ export function FindingsCard({
       </h2>
       <form className="todo-add" onSubmit={(e) => void add(e)}>
         <label className="sr-only" htmlFor={`find-in-${projectId}`}>
-          내 발견 직접 적기
+          발견 직접 입력
         </label>
         <input
           id={`find-in-${projectId}`}
@@ -98,7 +98,7 @@ export function FindingsCard({
           value={text}
           maxLength={FINDING_MAX}
           onChange={(e) => setText(e.target.value)}
-          placeholder="내 발견 직접 적기(면담, 직접 읽은 것. Enter)"
+          placeholder="발견 직접 입력 (Enter)"
           autoComplete="off"
         />
         <button type="submit" className="btn sm" disabled={busy || text.trim() === ''} aria-label="내 발견 추가">
@@ -107,7 +107,7 @@ export function FindingsCard({
       </form>
       {findings.length === 0 ? (
         <Empty small title="아직 발견이 없습니다">
-          <p>논문 분석, 실험, 대화에서 Claude 가 한 줄 발견을 남기거나, 위에 직접 적으면 여기에 쌓입니다.</p>
+          <p>논문 분석, 실험, 대화에서 Claude가 한 줄 발견을 남기거나, 위에 직접 입력하면 여기에 표시됩니다.</p>
         </Empty>
       ) : (
         <ul className="finds">
@@ -153,12 +153,12 @@ function FindingItem({ f, onRemove }: { readonly f: FindingView; readonly onRemo
               navigate(href);
             }
           }}
-          aria-label={`${f.text.replace(/[.。]\s*$/, '')}. 출처 ${source}(으)로 가기`}
+          aria-label={`${f.text.replace(/[.。]\s*$/, '')}. 출처 보기: ${source}`}
         >
           {body}
         </a>
       )}
-      <button type="button" className="icon-btn bare sm danger fd-x" aria-label={`발견 「${f.text}」 지우기`} onClick={onRemove}>
+      <button type="button" className="icon-btn bare sm danger fd-x" aria-label={`발견 「${f.text}」 삭제`} onClick={onRemove}>
         <Trash size={13} />
       </button>
     </li>

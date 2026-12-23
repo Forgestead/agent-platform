@@ -24,11 +24,11 @@ export function AddByAddress({ projectId, onAdded }: { readonly projectId: numbe
       const r = await api.references.byAddress(projectId, address.trim());
       const title = r.reference.title;
       if (r.linkOnly) {
-        toast(`「${title}」는 링크만 넣었습니다${inParens(r.reason ?? '이유를 알 수 없습니다.')}. 원문 PDF 를 올리면 분석합니다.`, 'warn');
+        toast(`「${title}」는 링크만 넣었습니다${inParens(r.reason ?? '이유를 알 수 없습니다.')}. 원문 PDF를 올리면 분석합니다.`, 'warn');
       } else if (r.analyzeError !== null) {
-        toast(`「${title}」 PDF 는 넣었지만 분석을 접수하지 못했습니다${inParens(r.analyzeError)}. 「다시 분석」을 누르세요.`, 'warn');
+        toast(`「${title}」 PDF는 넣었지만 분석을 요청하지 못했습니다${inParens(r.analyzeError)}. 「다시 분석」을 누르세요.`, 'warn');
       } else {
-        toast(`「${title}」 PDF 를 받아 서재에 넣었습니다. Claude 가 분석합니다.`, 'ok');
+        toast(`「${title}」 PDF를 받아 서재에 넣었습니다. Claude가 분석합니다.`, 'ok');
         void app.loadActive();
       }
       setAddress('');
@@ -54,7 +54,7 @@ export function AddByAddress({ projectId, onAdded }: { readonly projectId: numbe
         title="예: 1706.03762, arxiv.org/abs/…, 10.1038/nature14539, doi.org/…"
         disabled={busy}
       />
-      <button type="submit" className="btn sm" disabled={busy || address.trim() === ''} title="서지 정보를 찾아 PDF 를 받아 넣습니다">
+      <button type="submit" className="btn sm" disabled={busy || address.trim() === ''} title="서지 정보를 찾아 PDF를 받아 넣습니다">
         {busy ? <span className="spin" aria-hidden="true" /> : <Plus size={13} />} 주소로 추가
       </button>
     </form>

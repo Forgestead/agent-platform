@@ -71,10 +71,10 @@ function Stage({ project, stage }: { readonly project: number; readonly stage: S
               />
             ))}
           {current === null ? (
-            <Empty>아직 나온 판이 없습니다.</Empty>
+            <Empty>아직 만든 버전이 없습니다.</Empty>
           ) : (
             <Section
-              title={`${current.version}판`}
+              title={`v${current.version}`}
               aside={
                 <Badge tone={VERSION_STATUS[current.status]?.tone ?? 'muted'}>
                   {VERSION_STATUS[current.status]?.label ?? current.status}
@@ -93,7 +93,7 @@ function Stage({ project, stage }: { readonly project: number; readonly stage: S
             {current !== null && s.actions.approve === null && (
               <Act
                 kind="main"
-                ask="이 판을 승인하고 다음으로 넘어갈까요?"
+                ask="이 버전을 승인하고 다음으로 넘어갈까요?"
                 run={() => send(`${at}/versions/${current.id}/approve`, undefined, '승인했습니다.')}
               >
                 승인
@@ -103,7 +103,7 @@ function Stage({ project, stage }: { readonly project: number; readonly stage: S
           {current !== null && s.actions.feedback === null && (
             <>
               <label className="field">
-                고칠 점
+                수정할 점
                 <textarea rows={4} value={text} onChange={(e) => setText(e.target.value)} />
               </label>
               <Act
@@ -112,13 +112,13 @@ function Stage({ project, stage }: { readonly project: number; readonly stage: S
                   const done = await send(
                     `${at}/versions/${current.id}/feedback`,
                     { text: text.trim(), comments: [] },
-                    '고친 판을 만들기 시작했습니다.',
+                    '수정한 버전을 만들기 시작했습니다.',
                   );
                   setText('');
                   return done;
                 }}
               >
-                고쳐서 다시 만들기
+                수정해서 다시 만들기
               </Act>
             </>
           )}

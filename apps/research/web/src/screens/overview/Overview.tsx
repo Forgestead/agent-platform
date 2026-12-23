@@ -53,7 +53,7 @@ export function Overview({ projectId }: { readonly projectId: number }) {
     try {
       await api.submit.status(projectId);
       void app.loadActive();
-      toast('현황 정리를 접수했습니다. Claude 가 기록을 훑고 단계, 할 일, 발견을 정리합니다.', 'ok');
+      toast('현황 정리를 요청했습니다. Claude가 기록을 검토하고 단계, 할 일, 발견을 정리합니다.', 'ok');
     } catch (e) {
       toast(errorText(e), 'err');
     } finally {
@@ -74,9 +74,9 @@ export function Overview({ projectId }: { readonly projectId: number }) {
               <Warn />
             </span>
             <span>
-              현황을 읽지 못했습니다: {ov.error}{' '}
+              현황을 불러오지 못했습니다: {ov.error}{' '}
               <button type="button" className="btn xs" onClick={ov.reload}>
-                다시 읽기
+                새로고침
               </button>
             </span>
           </div>
@@ -97,21 +97,21 @@ export function Overview({ projectId }: { readonly projectId: number }) {
           </div>
           {d.project.question === null ? (
             <p className="ov-noq">
-              아직 연구 질문이 없습니다. 「개요」에서 RESEARCH.md 에 <b>## 연구 질문</b> 절을 적거나 Claude 에게 초안을 맡기세요.
+              아직 연구 질문이 없습니다. 「개요」에서 RESEARCH.md에 <b>## 연구 질문</b> 절을 적거나 Claude에게 초안을 맡기세요.
             </p>
           ) : (
             <h1 className="ov-question">{d.project.question}</h1>
           )}
         </div>
         <div className="ov-actions">
-          <button type="button" className="btn" onClick={() => openDialog('research-md')} aria-label="연구 개요(RESEARCH.md) 보기·고치기">
+          <button type="button" className="btn" onClick={() => openDialog('research-md')} aria-label="연구 개요(RESEARCH.md) 보기·수정">
             <Doc size={14} /> 개요
           </button>
           <a
             className="btn"
             href={appUrl(api.reportUrl(projectId))}
             download
-            title="연구 질문, 최근 7일, 실험과 가설 판정, 발견, 참고 문헌, 할 일을 Markdown 파일로 받습니다(Claude 를 부르지 않습니다)"
+            title="연구 질문, 최근 7일, 실험과 가설 판정, 발견, 참고 문헌, 할 일을 Markdown 파일로 받습니다(Claude를 부르지 않습니다)"
           >
             <Download size={14} /> 보고서
           </a>
@@ -122,8 +122,8 @@ export function Overview({ projectId }: { readonly projectId: number }) {
             disabled={submitting || statusBusy || d.project.missing}
             title={
               d.project.missing
-                ? '프로젝트 폴더를 찾을 수 없어 Claude 작업을 접수하지 않습니다'
-                : 'Claude 가 지금까지의 기록을 훑고 단계, 다음 할 일, 발견을 정리합니다'
+                ? '프로젝트 폴더를 찾을 수 없어 Claude 작업을 시작하지 않습니다'
+                : 'Claude가 지금까지의 기록을 검토하고 단계, 다음 할 일, 발견을 정리합니다'
             }
           >
             {statusBusy || submitting ? <span className="spin" aria-hidden="true" /> : <Refresh size={14} />}
@@ -154,7 +154,7 @@ export function Overview({ projectId }: { readonly projectId: number }) {
               experiments={d.metrics.experiments}
               names={d.metrics.names}
               onPick={(id) => navigate(`/experiments?id=${id}`)}
-              emptyHint="「실험」 탭에서 새 실험을 계획하고 승인해 실행하면, 기록된 지표를 실험끼리 비교해 그립니다."
+              emptyHint="「실험」 탭에서 새 실험을 계획하고 승인해 실행하면, 기록된 지표를 실험별로 비교해 보여 줍니다."
             />
           </section>
         </div>

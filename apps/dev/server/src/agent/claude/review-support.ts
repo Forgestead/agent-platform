@@ -1,7 +1,7 @@
+import { askSilently, type SilentOptions } from '@forgestead/agent-core/claude/silent-session.ts';
 import { log } from '@forgestead/agent-core/log.ts';
 
 import type { SdkContext } from './sdk-context.ts';
-import { askSilently, type SilentOptions } from './silent-session.ts';
 import { disallowedTools, permissionMode, REVIEW_TOOLS } from './tools.ts';
 
 /** `/code-review` 가 있는지 묻는 상한(실측: 0.4초에 답한다). 넘으면 모르는 것으로 본다. */
@@ -48,7 +48,7 @@ export class ReviewSupport {
       permissionMode: permissionMode(null, 'REVIEW', false),
     };
     try {
-      const commands = await askSilently(this.#c, options, this.#c.deps.supportTimeoutMs ?? SUPPORT_TIMEOUT_MS, (handle) =>
+      const commands = await askSilently(this.#c.silentDeps(), options, this.#c.deps.supportTimeoutMs ?? SUPPORT_TIMEOUT_MS, (handle) =>
         handle.supportedCommands?.(),
       );
       return commands === null ? null : commands.some((c) => c.name === REVIEW_COMMAND && c.builtin === true);

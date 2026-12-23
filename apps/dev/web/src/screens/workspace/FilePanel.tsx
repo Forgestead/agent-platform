@@ -157,7 +157,7 @@ export function FilePanel({
           type="button"
           className={`icon-btn${st.treePin || st.treeOpen ? ' on' : ''}`}
           onClick={() => panel.toggleTree()}
-          title="폴더 트리 — 파일을 고르면 닫힙니다(트리 안의 핀으로 옆에 고정)"
+          title="폴더 트리 — 파일을 선택하면 닫힙니다(트리 안의 핀으로 옆에 고정)"
         >
           <ListTree />
         </button>
@@ -196,7 +196,7 @@ export function FilePanel({
               type="button"
               className="icon-btn"
               onClick={onPop}
-              title="파일 보기를 별도 창으로 떼기(다른 모니터에 두고 대화와 나란히)"
+              title="파일 보기를 별도 창으로 열기(다른 모니터에 두고 대화와 나란히)"
             >
               <Ext size={15} />
             </button>
@@ -211,7 +211,7 @@ export function FilePanel({
           <div className="fth">
             <button type="button" className="fq" onClick={onFind} title="파일 이름으로 찾기">
               <Search size={14} />
-              <span>파일 찾기</span>
+              <span>파일 검색</span>
               <kbd>Ctrl+P</kbd>
             </button>
             <button type="button" className="icon-btn" onClick={panel.reload} title="새로 읽기">

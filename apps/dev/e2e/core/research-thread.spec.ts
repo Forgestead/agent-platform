@@ -71,7 +71,7 @@ async function fakeResearch(page: Page): Promise<string[]> {
   return calls;
 }
 
-test('TC-043 후속 항목 id 로 열면 그 스레드의 첫 질문으로, 이벤트 없는 스레드도 조회가 되풀이되지 않는다', { tag: ['@core'] }, async ({ page }) => {
+test('TC-043 후속 항목 id로 열면 그 스레드의 첫 질문으로, 이벤트 없는 스레드도 조회가 되풀이되지 않는다', { tag: ['@core'] }, async ({ page }) => {
   const errors = collectConsoleErrors(page);
   const calls = await fakeResearch(page);
   await page.goto('/research#r=12');

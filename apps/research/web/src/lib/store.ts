@@ -3,7 +3,7 @@ import type { ActiveJobsView, JobView, LiveMessage, ProjectView, QueueView, Syst
 import { useSyncExternalStore } from 'react';
 
 import { api, errorText } from './api.ts';
-import { linkedProject } from './router.ts';
+import { linkedProject, navigate, splitProject } from './router.ts';
 import { KEYS, readText, writeText } from './storage.ts';
 
 /**
@@ -168,4 +168,14 @@ export function useProject(): ProjectView | null {
 export function useActiveOf(projectId: number | null, kinds: readonly JobKind[]): readonly JobView[] {
   const jobs = useApp((s) => s.activeJobs);
   return projectId === null ? [] : jobs.filter((j) => j.projectId === projectId && (kinds as readonly string[]).includes(j.kind));
+}
+
+/** 알림처럼 프로젝트가 적힌 링크(`/experiments?project=2&id=5`)를 새로 고침 없이 연다. */
+export function openLink(href: string): void {
+  const [path = '/', query = ''] = href.split('?');
+  const { projectId, search } = splitProject(query === '' ? '' : `?${query}`);
+  if (projectId !== null) {
+    app.selectProject(projectId);
+  }
+  navigate(path + search);
 }

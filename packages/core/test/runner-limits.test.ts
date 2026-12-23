@@ -21,7 +21,7 @@ import { request } from './support/runner-request.ts';
 /** 실행기의 한도·상한·중단·모델 대체(dev `test/agent-engine.test.ts` 의 같은 묶음을 실행기에 맞춘 것). */
 
 describe('사용량 한도', () => {
-  test('한도 안내 글과 빈 결과: 리셋 시각을 글에서 읽어 한도 오류로 던진다', async () => {
+  test('한도 안내 글과 빈 결과: 초기화 시각을 글에서 읽어 한도 오류로 던진다', async () => {
     const fake = fakeClaude(async function* (call) {
       const child = call.spawn();
       yield text("You've hit your session limit · resets 2:20pm (Asia/Seoul)");
@@ -53,7 +53,7 @@ describe('사용량 한도', () => {
     expect(new UsageLimitError('한도', new Date(), 0).run).toBeNull();
   });
 
-  test('한도 이벤트의 거부: 이벤트가 알려 준 리셋 시각을 쓰고, 받은 정보를 넘긴다', async () => {
+  test('한도 이벤트의 거부: 이벤트가 알려 준 초기화 시각을 쓰고, 받은 정보를 넘긴다', async () => {
     const resetsAt = Math.floor(Date.now() / 1000) + 3600;
     const infos: unknown[] = [];
     const fake = fakeClaude(async function* (call) {
@@ -73,7 +73,7 @@ describe('사용량 한도', () => {
     expect(infos).toEqual([{ status: 'rejected', resetsAt, rateLimitType: 'five_hour' }]);
   });
 
-  test('어시스턴트 오류 rate_limit 만으로도 한도다. 리셋 시각을 알 수 없으면 30분 뒤', async () => {
+  test('어시스턴트 오류 rate_limit 만으로도 한도다. 초기화 시각을 알 수 없으면 30분 뒤', async () => {
     const now = Date.UTC(2026, 11, 12, 3, 0);
     const fake = fakeClaude(
       async function* (call) {
@@ -90,7 +90,7 @@ describe('사용량 한도', () => {
     expect(error.until.getTime()).toBe(now + 30 * 60_000);
   });
 
-  test('이미 지난 리셋 시각도 30분 뒤로 본다', async () => {
+  test('이미 지난 초기화 시각도 30분 뒤로 본다', async () => {
     const fake = fakeClaude(async function* (call) {
       const child = call.spawn();
       yield rate('rejected', 1_000_000_000);

@@ -2,6 +2,13 @@
 
 0.x 동안은 minor 가 호환을 깰 수 있습니다. 깨는 버전에는 「올릴 때 고칠 것」을 적습니다.
 
+## 0.10.0 (2026-12-23)
+
+- `usage/plan-reader.ts`, `usage/plan-usage.ts`, `usage/known-plan.ts`, `api/usage.ts`, `claude/plan-limits.ts`, `claude/silent-session.ts`: 구독
+  사용률 읽기를 dev-agent 에서 옮겼습니다. 이제 세 플랫폼이 같은 값을 보입니다.
+- 오류와 안내의 문구를 다듬었습니다(`packages/ui/WORDING.md`). 문구를 글자로 견주는 곳이 있으면 고칩니다. 한도 오류는
+  「리셋」 대신 「초기화」로 적습니다.
+
 ## 0.9.0 (2026-12-23)
 
 - `product/db-generate.ts`: 세 제품에 같은 것이 있던 마이그레이션 만들기 스크립트를 옮겼습니다. 더하기만 해 호환을 깨지 않습니다.

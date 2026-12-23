@@ -56,11 +56,11 @@ function ExperimentCard({ e, reload }: { readonly e: Experiment; readonly reload
           <div className="actions">
             <Act
               kind="main"
-              ask="PC 의 샌드박스에서 이 계획대로 실행할까요?"
+              ask="PC의 샌드박스에서 이 계획대로 실행할까요?"
               run={async () => {
                 await hub.act('research', 'POST', `/api/experiments/${e.id}/approve`);
                 await reload();
-                return '실험을 줄에 넣었습니다.';
+                return '실험을 큐에 넣었습니다.';
               }}
             >
               승인하고 실행
@@ -78,7 +78,7 @@ function ExperimentCard({ e, reload }: { readonly e: Experiment; readonly reload
             </Act>
           </div>
           <label className="field">
-            고칠 점
+            수정할 점
             <textarea rows={3} value={feedback} onChange={(x) => setFeedback(x.target.value)} />
           </label>
           <Act
@@ -90,7 +90,7 @@ function ExperimentCard({ e, reload }: { readonly e: Experiment; readonly reload
               return '계획을 다시 세웁니다.';
             }}
           >
-            고쳐서 다시 계획하기
+            수정해서 다시 계획하기
           </Act>
         </>
       ) : (

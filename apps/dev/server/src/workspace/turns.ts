@@ -32,7 +32,7 @@ export class WorkspaceTurns {
       const started = t.state === RUNNING;
       t.state = FAILED;
       t.lastError = started
-        ? '플랫폼 재시작으로 중단되었습니다. 그때까지 고친 내용은 폴더에 남아 있으니 「이어서 진행해 줘」라고 보내면 같은 세션으로 계속합니다.'
+        ? '플랫폼 재시작으로 중단되었습니다. 그때까지 변경한 내용은 폴더에 남아 있으니 「이어서 진행해 줘」라고 보내면 같은 세션으로 계속합니다.'
         : '플랫폼 재시작으로 시작하지 못했습니다. 다시 보내 주세요.';
       t.finishedAt = new Date(this.#c.now());
       store.update(t);
@@ -58,7 +58,7 @@ export class WorkspaceTurns {
       throw new InputError(`작업 공간을 찾을 수 없습니다: #${workspaceId}`);
     }
     if (!isDirectory(w.path)) {
-      throw new InputError(`폴더가 없습니다: ${w.path} — 옮겼다면 작업 공간 설정에서 경로를 고치세요.`);
+      throw new InputError(`폴더가 없습니다: ${w.path} — 옮겼다면 작업 공간 설정에서 경로를 수정하세요.`);
     }
     const q = (question ?? '').trim();
     if (q === '') {
@@ -68,14 +68,14 @@ export class WorkspaceTurns {
       throw new InputError(`요청이 너무 깁니다(${MAX_QUESTION}자 이내).`);
     }
     if (store.findActiveIn(workspaceId).length > 0) {
-      throw new InputError('이 작업 공간에서 앞선 요청을 처리하는 중입니다. 끝난 뒤(또는 중단한 뒤) 보내 주세요.');
+      throw new InputError('이 작업 공간에서 이전 요청을 처리하는 중입니다. 끝난 뒤(또는 중단한 뒤) 보내 주세요.');
     }
     const fileWork = this.#c.fileWork.get(workspaceId);
     if (fileWork !== undefined) {
       throw new InputError(`이 작업 공간의 ${fileWork} 중입니다. 끝난 뒤 보내 주세요.`);
     }
     if (usage.isLimited()) {
-      throw new InputError(`Claude 사용량 한도에 걸려 있습니다. 리셋(${usage.limitUntilText() ?? '시각 모름'}) 뒤에 보내 주세요.`);
+      throw new InputError(`Claude 사용량 한도에 걸려 있습니다. 초기화(${usage.limitUntilText() ?? '시각 모름'}) 뒤에 보내 주세요.`);
     }
     let thread = 0;
     if (threadId !== null) {
@@ -171,6 +171,6 @@ export class WorkspaceTurns {
     if (t.claudeSessionId !== null && agent.kill(t.claudeSessionId)) {
       events.emit(eventId(id), INFO, '중단 요청 — 실행 중인 Claude 프로세스 종료');
     }
-    return '중단을 요청했습니다. 그때까지 고친 내용은 폴더에 남습니다.';
+    return '중단을 요청했습니다. 그때까지 변경한 내용은 폴더에 남습니다.';
   }
 }

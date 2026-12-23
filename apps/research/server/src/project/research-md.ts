@@ -35,5 +35,5 @@ export function extractQuestion(markdown: string): string | null {
 /** 요약: 앞 {@link SUMMARY_CHARS}자. 넘치면 줄였다고 밝힌다. */
 export function summarize(markdown: string, max = SUMMARY_CHARS): string {
   const text = markdown.trim();
-  return text.length <= max ? text : `${text.slice(0, max)}\n…(뒤는 RESEARCH.md 를 읽는다)`;
+  return text.length <= max ? text : `${text.slice(0, max)}\n…(뒤는 RESEARCH.md를 읽는다)`;
 }

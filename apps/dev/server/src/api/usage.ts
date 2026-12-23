@@ -3,6 +3,10 @@
  * 키와 값 형식은 Java `UsageService.summary()` 와 같다.
  */
 
+import type { PlanUsage } from '@forgestead/agent-core/api/usage.ts';
+
+export type { PlanLimit, PlanUsage, PlanWindow } from '@forgestead/agent-core/api/usage.ts';
+
 /** 화면에 내려 주는 한도 상태. */
 export interface LimitInfo {
   readonly active: boolean;
@@ -10,39 +14,6 @@ export interface LimitInfo {
   readonly untilText: string | null;
   readonly lastHitAt: string | null;
   readonly message: string | null;
-}
-
-/** 구독 사용률 창 하나(5시간·7일). */
-export interface PlanWindow {
-  /** 쓴 비율(%). */
-  readonly percent: number;
-  /** 리셋 시각(ISO). 모르면 null. */
-  readonly resetsAt: string | null;
-  /** 리셋 시각을 이 PC 의 시간대로 `MM/dd HH:mm`(Java 는 Asia/Seoul 고정). */
-  readonly resetsAtText: string | null;
-}
-
-/** 구독 API 의 사용량 행(`limits[]`). 지금 화면은 쓰지 않는다 — Java 와 같은 모양으로 내려 준다. */
-export interface PlanLimit {
-  readonly kind: string;
-  readonly percent: number;
-  readonly severity: string;
-  readonly resetsAt: string | null;
-  readonly active: boolean;
-}
-
-/** 구독 사용률. 화면(상단바 배터리, 홈의 사용량 카드)이 `fiveHour`·`sevenDay`·`stale` 을 본다. */
-export interface PlanUsage {
-  readonly fiveHour: PlanWindow;
-  /** SDK 의 한도 이벤트로 만든 값에는 없다. */
-  readonly sevenDay: PlanWindow | null;
-  readonly limits: readonly PlanLimit[];
-  /** 값을 받은 시각(ISO). */
-  readonly fetchedAt: string;
-  /** api = 구독 사용률 API, sdk = 실행 중 받은 한도 이벤트(`rate_limit_event`). Java 에는 없는 키다. */
-  readonly source: 'api' | 'sdk';
-  /** 지금 값이 아닐 수 있다: 재시작 전에 받아 둔 값, 다시 읽기에 실패해 남은 앞 값, 실행이 끝난 뒤의 SDK 값. 화면이 「이전 값」으로 보인다. */
-  readonly stale?: boolean;
 }
 
 /** 호출 수와 토큰(입력은 캐시 읽기·쓰기 포함). */

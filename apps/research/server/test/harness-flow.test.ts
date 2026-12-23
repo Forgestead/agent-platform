@@ -129,13 +129,13 @@ async function merged(r: HttpRig, id: number): Promise<TaskView | undefined> {
   return (await tasksOf(r, id))[0];
 }
 
-test('Manager 가 맡긴 작업이 커밋, 검증 통과, PR, CI, 병합까지 간다', async () => {
+test('Manager가 맡긴 작업이 커밋, 검증 통과, PR, CI, 병합까지 간다', async () => {
   const { r, id, origin, host } = await setup();
   r.respond(roles({ manager: [assign], worker: [editNotes('H2 근거 한 줄')], verifier: [report('pass')] }));
   const sent = await r.json<{ message: ManagerMessageView }>(
     'POST',
     `/api/projects/${id}/harness/messages`,
-    { text: 'H2 를 보강해 줘' },
+    { text: 'H2를 보강해 줘' },
     201,
   );
   expect(sent.message.author).toBe('user');
@@ -182,7 +182,7 @@ test('검증이 수정 요청을 내면 작업자 세션을 이어 고치고, �
   expect(host.merged).toEqual([1]);
 });
 
-test('검증을 네 번 넘지 못하면 사람 판단으로 넘기고 PR 을 올리지 않는다', async () => {
+test('검증을 네 번 넘지 못하면 사람 판단으로 넘기고 PR을 올리지 않는다', async () => {
   const { r, id, host } = await setup();
   r.respond(roles({ manager: [assign], worker: Array(4).fill(editNotes('또')), verifier: Array(4).fill(report('fail')) }));
   await r.json('POST', `/api/projects/${id}/harness/messages`, { text: '해 줘' }, 201);
@@ -231,7 +231,7 @@ test('훅이 커밋을 막으면 훅 출력을 작업자에게 돌려 고치게 
   expect((fix?.input as { note?: string }).note).toContain('규칙 위반');
 });
 
-test('자동 병합을 끄면 PR 만 올리고 병합하지 않는다', async () => {
+test('자동 병합을 끄면 PR만 올리고 병합하지 않는다', async () => {
   const { r, id, host } = await setup({ autoMerge: false });
   r.respond(roles({ manager: [assign], worker: [editNotes('줄')], verifier: [report('pass')] }));
   await r.json('POST', `/api/projects/${id}/harness/messages`, { text: '해 줘' }, 201);
@@ -324,7 +324,7 @@ test('실험 작업자가 프로필로 실험을 돌리고, 끝나기를 기다�
   expect(log.text).toContain('done');
 });
 
-test('Manager 는 기준 문서에 없는 주장 ID 로 작업을 맡기지 못한다(R1)', async () => {
+test('Manager는 기준 문서에 없는 주장 ID로 작업을 맡기지 못한다(R1)', async () => {
   const { r, id } = await setup();
   let result = '';
   r.respond(

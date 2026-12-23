@@ -102,9 +102,9 @@ function Jobs({ project }: { readonly project: number }) {
           );
           return (
             <>
-              <Section title="도는 작업">{live.length === 0 ? <Empty>지금 도는 작업이 없습니다.</Empty> : live.map(row)}</Section>
+              <Section title="실행 중인 작업">{live.length === 0 ? <Empty>지금 실행 중인 작업이 없습니다.</Empty> : live.map(row)}</Section>
               {rest.length > 0 && <Section title="끝난 작업">{rest.map(row)}</Section>}
-              {d.length === 0 && <Note>「대화」에서 시키거나 「연구실」의 Manager 에게 맡기면 여기에 작업이 쌓입니다.</Note>}
+              {d.length === 0 && <Note>「대화」에서 시키거나 「연구실」의 Manager에게 맡기면 여기에 작업이 쌓입니다.</Note>}
             </>
           );
         }}

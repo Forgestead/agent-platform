@@ -54,7 +54,6 @@ export function writeJson(key: string, value: unknown, area: Area = 'local'): vo
 export const KEYS = {
   theme: 'mb-theme',
   notices: 'da-notices',
-  chip: 'da-chip',
   version: 'da-version',
   usage: 'da-usage',
   maintEnabled: 'da-maint',

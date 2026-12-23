@@ -83,7 +83,7 @@ function insert(h: Harness, path: string, number: number, state: string): IssueS
     state,
   });
   if (s === null) {
-    throw new Error(`세션 ${path}#${number} 을 넣지 못했다`);
+    throw new Error(`세션 ${path}#${number}을 넣지 못했다`);
   }
   return s;
 }
@@ -108,7 +108,7 @@ function expectRejected(h: Harness, res: StartIssueResult, messagePart: string, 
 
 describe('이슈 목록(TC-030 ①)', () => {
   // Java: tc030_1_listTargetRepoHasTargetTrueAndBlockedMarkOnlyOnUntrustedIssue
-  test('대상 저장소: target=true, 처리할 수 없는 이슈에만 blocked 를 단다', async () => {
+  test('대상 저장소: target=true, 처리할 수 없는 이슈에만 blocked를 단다', async () => {
     const h = setup(['me/mine']);
     // PR 은 클라이언트가 목록에서 뺀다(Java 사례의 3번) — 여기 가짜에는 이슈만 넣는다
     h.github.add('me/mine', [plain(1), plain(2, { authorAssociation: 'NONE' })], { defaultBranch: 'main' });
@@ -192,7 +192,7 @@ describe('이슈 시작(TC-030 ③)', () => {
     expect(res.ok).toBe(true);
     expect(res.added).toBe(true);
     expect(res.ref).toBe('me/other#5');
-    expect(res.result).toStartWith('me/other 를 대상 프로젝트에 추가했습니다. me/other#5 (제목 5) 를 큐에 넣었습니다.');
+    expect(res.result).toStartWith('me/other를 대상 프로젝트에 추가했습니다. me/other#5 (제목 5)를 큐에 넣었습니다.');
     expect(h.projects.projects()).toEqual(['me/other']);
     expect(allSessions(h)).toHaveLength(1);
     expect(h.sessions.findByIssue('me/other', 5)?.state).toBe('NEW');
@@ -236,7 +236,7 @@ describe('이슈 시작(TC-030 ③)', () => {
     const h = setup();
     ownRepos(h, repo('me/other'));
     // 진짜 클라이언트는 단건 조회의 답이 PR 이면 이 글로 던진다(github-client.ts 의 issue)
-    h.github.failing.set('issue', new Error('me/other#5 는 이슈가 아니라 풀 리퀘스트입니다.'));
+    h.github.failing.set('issue', new Error('me/other#5는 이슈가 아니라 풀 리퀘스트입니다.'));
 
     expectRejected(h, await h.service.startIssue('me/other', 5), '풀 리퀘스트');
   });
@@ -378,7 +378,7 @@ describe('이슈 시작: 스캔과 겹칠 때(TC-030 ⑤·R3)', () => {
 
     expect(res.ok).toBe(true);
     expect(res.added).toBe(true);
-    expect(res.result).toBe('me/other 를 대상 프로젝트에 추가했습니다. me/other#5 는 이미 큐에 있습니다.');
+    expect(res.result).toBe('me/other를 대상 프로젝트에 추가했습니다. me/other#5는 이미 큐에 있습니다.');
     // 세션을 새로 만들지 않았다: 끼어든 세션 하나뿐이고 「수동 시작」 기록도 없다
     expect(allSessions(h).map((s) => s.id)).toEqual([sneaked!.id]);
     expect(h.log(sneaked!.id)).toEqual([]);
@@ -435,7 +435,7 @@ describe('이슈 시작: 끝난 세션 다시 시작(TC-030 R1)', () => {
 
     expect(res.ok).toBe(false);
     expect(res.added).toBe(false);
-    expect(res.result).toBe('me/mine#7 는 이미 진행 중입니다 (상태 ANALYZING).');
+    expect(res.result).toBe('me/mine#7는 이미 진행 중입니다 (상태 ANALYZING).');
     expect(cleared).not.toHaveBeenCalled();
     expect(h.session(s.id).issueTitle).toBe('다른 요청이 넣은 제목');
   });
@@ -466,7 +466,7 @@ describe('이슈 시작: 끝난 세션 다시 시작(TC-030 R1)', () => {
 
 describe('이슈 목록: 내 저장소 목록 조회 실패(TC-030 R2)', () => {
   // Java: tc030_r2_repoListFailureIsCachedForThirtySeconds
-  test('실패도 30초 동안 기억해 GitHub 를 다시 부르지 않는다', async () => {
+  test('실패도 30초 동안 기억해 GitHub를 다시 부르지 않는다', async () => {
     const h = setup();
     h.github.failing.set('ownRepos', new GitHubError('OTHER', 500, 'GitHub API 500: boom'));
 

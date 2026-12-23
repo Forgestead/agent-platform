@@ -31,10 +31,10 @@ export class IssueNotifier {
     this.#limitNotified = e.until.getTime();
     const until = this.#deps.usage.limitUntilText();
     this.send(
-      `${PFX}⚠ Claude 사용량 한도에 도달했습니다 (리셋 ${until}). 그때까지 새 분석을 시작하지 않습니다. ` +
-        '진행 중이던 수정은 변경을 보존한 채 리뷰 대기로 넘깁니다(리셋 후 「이어서 진행해 줘」라고 답변). 큐의 이슈는 리셋 후 자동으로 이어집니다.',
+      `${PFX}⚠ Claude 사용량 한도에 도달했습니다 (초기화 ${until}). 그때까지 새 분석을 시작하지 않습니다. ` +
+        '진행 중이던 수정은 변경을 보존한 채 리뷰 대기로 넘깁니다(초기화 후 「이어서 진행해 줘」라고 답변). 큐의 이슈는 초기화 후 자동으로 이어집니다.',
     );
-    this.#deps.alerts.alert(`Claude 사용량 한도 (리셋 ${until})`, e);
+    this.#deps.alerts.alert(`Claude 사용량 한도 (초기화 ${until})`, e);
   }
 
   /** 알림함에 남긴다(첫 줄이 제목이고 수준을 정한다 — `notify/notifications.ts` 의 `issueNotice`). */

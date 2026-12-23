@@ -44,8 +44,8 @@ afterEach(() => {
 
 /** 가짜 GitHub: 불리면 시험이 실패한다(꺼진 이슈 에이전트는 GitHub 를 부르지 않는다). */
 const NO_GITHUB: GitHubProbe = {
-  probe: () => Promise.reject(new Error('GitHub 를 부르면 안 된다')),
-  probeRepo: () => Promise.reject(new Error('GitHub 를 부르면 안 된다')),
+  probe: () => Promise.reject(new Error('GitHub를 부르면 안 된다')),
+  probeRepo: () => Promise.reject(new Error('GitHub를 부르면 안 된다')),
 };
 
 /** 버전 확인 명령을 세고, 등록한 명령만 답하는 가짜 실행기. */
@@ -87,13 +87,13 @@ describe('설치 점검 — 항목', () => {
     expect(c.hint).toContain('ISSUE_CREATE_PR');
   });
 
-  test('옛 키가 없으면 ok 이고 hint 키가 없다 (T-011)', () => {
+  test('옛 키가 없으면 ok이고 hint 키가 없다 (T-011)', () => {
     const c = legacyEnvCheck({ gitlab: [], db: [], messenger: [] });
     expect(c.status).toBe('ok');
     expect('hint' in c).toBe(false);
   });
 
-  test('옛 DB 키는 데이터가 dev-agent.db 에 있다고 알린다', () => {
+  test('옛 DB 키는 데이터가 dev-agent.db에 있다고 알린다', () => {
     const c = legacyEnvCheck({ gitlab: ['GITLAB_TOKEN'], db: ['DB_URL'], messenger: [] });
     expect(c.detail).toBe('읽히지 않는 옛 키: GITLAB_TOKEN, DB_URL');
     expect(c.hint).toContain('ISSUE_*');
@@ -107,7 +107,7 @@ describe('설치 점검 — 항목', () => {
     expect(c.hint).toContain('3.11.0');
   });
 
-  test('작업 디렉터리: 상위에 CLAUDE.md 가 있으면 warn + ISSUE_WORK_DIR 안내', () => {
+  test('작업 디렉터리: 상위에 CLAUDE.md가 있으면 warn + ISSUE_WORK_DIR 안내', () => {
     writeFileSync(join(root, 'CLAUDE.md'), '# 다른 프로젝트');
     const dir = join(root, 'proj', 'work');
     const c = workDirCheck(dir);
@@ -116,7 +116,7 @@ describe('설치 점검 — 항목', () => {
     expect(c.hint).toContain('ISSUE_WORK_DIR');
   });
 
-  test('작업 디렉터리: 그 폴더 안의 CLAUDE.md 도 본다(세션은 그 아래에서 돈다)', () => {
+  test('작업 디렉터리: 그 폴더 안의 CLAUDE.md도 본다(세션은 그 아래에서 돈다)', () => {
     const dir = join(root, 'work');
     mkdirSync(dir);
     writeFileSync(join(dir, 'CLAUDE.md'), '#');
@@ -125,13 +125,13 @@ describe('설치 점검 — 항목', () => {
     expect(c.detail).toContain('폴더 안');
   });
 
-  test('작업 디렉터리: CLAUDE.md 가 없으면 ok 이고 경로를 보인다', () => {
+  test('작업 디렉터리: CLAUDE.md가 없으면 ok이고 경로를 보인다', () => {
     const dir = join(root, 'work');
     const c = workDirCheck(dir, (p) => p.startsWith(root) && existsSync(p));
     expect(c).toEqual({ key: 'workdir', name: '작업 디렉터리', status: 'ok', detail: dir });
   });
 
-  test('Claude 로그인: 파일이 있으면 ok, 없으면 macOS·Linux 는 warn, Windows 는 fail', () => {
+  test('Claude 로그인: 파일이 있으면 ok, 없으면 macOS·Linux는 warn, Windows는 fail', () => {
     expect(loginCheck(true, 'Windows', 'x').status).toBe('ok');
     expect(loginCheck(true, 'Linux', 'x', true).detail).toContain('USAGE_CREDENTIALS_FILE');
     const mac = loginCheck(false, 'macOS', '/u/.claude/.credentials.json');
@@ -144,7 +144,7 @@ describe('설치 점검 — 항목', () => {
     expect(loginCheck(false, 'Windows', 'x').status).toBe('fail');
   });
 
-  test('Claude 로그인: USAGE_CREDENTIALS_FILE 로 지정한 파일이 없으면 OS 와 무관하게 그 경로를 보여 준다', () => {
+  test('Claude 로그인: USAGE_CREDENTIALS_FILE로 지정한 파일이 없으면 OS와 무관하게 그 경로를 보여 준다', () => {
     for (const os of ['macOS', 'Linux', 'Windows']) {
       const c = loginCheck(false, os, '/Users/me/.claude/.credential.json', true);
       expect(c.status, os).toBe('warn');
@@ -154,7 +154,7 @@ describe('설치 점검 — 항목', () => {
     }
   });
 
-  test('Git Bash: CLAUDE_CODE_GIT_BASH_PATH 를 먼저, 없으면 기본 위치, 못 찾으면 warn', () => {
+  test('Git Bash: CLAUDE_CODE_GIT_BASH_PATH를 먼저, 없으면 기본 위치, 못 찾으면 warn', () => {
     const files = new Set(['D:/tools/bash.exe', 'C:/Program Files/Git/usr/bin/bash.exe']);
     const isFile = (p: string) => files.has(p);
     expect(gitBashCheck({ CLAUDE_CODE_GIT_BASH_PATH: 'D:/tools/bash.exe' }, 'C:/Users/me', isFile).detail).toBe('D:/tools/bash.exe');
@@ -184,7 +184,7 @@ describe('설치 점검 — 항목', () => {
     expect(calls).toEqual(['git --version', 'node --version']);
   });
 
-  test('데이터베이스: 내장 DB 를 읽어 SQLite 버전과 파일을 보이고, 읽지 못하면 fail', () => {
+  test('데이터베이스: 내장 DB를 읽어 SQLite 버전과 파일을 보이고, 읽지 못하면 fail', () => {
     const ok = databaseCheck(database);
     expect(ok.status).toBe('ok');
     expect(ok.detail).toMatch(/^내장 DB\(SQLite \d+\.\d+\.\d+\) · :memory:$/);
@@ -195,7 +195,7 @@ describe('설치 점검 — 항목', () => {
     expect(bad.hint).toContain('dev-agent.db');
   });
 
-  test('데이터베이스: 홈에 옛 판의 내장 DB 가 있는데 옮기지 않았으면 warn 과 옮기는 명령, 옮겼으면 ok', () => {
+  test('데이터베이스: 홈에 이전 버전의 내장 DB가 있는데 옮기지 않았으면 warn과 옮기는 명령, 옮겼으면 ok', () => {
     const home = mkdtempSync(join(tmpdir(), 'doctor-legacy-db-'));
     try {
       const d = openMemoryDatabase();
@@ -210,7 +210,7 @@ describe('설치 점검 — 항목', () => {
       d.db.insert(botSetting).values({ key: 'imported_from', value: '옛 내장 PostgreSQL(/old) · 2026-12-05T00:00:00.000Z' }).run();
       const done = databaseCheck(d, home);
       expect(done.status).toBe('ok');
-      expect(done.detail).toContain('옛 판에서 옮김(옛 내장 PostgreSQL(/old)');
+      expect(done.detail).toContain('이전 버전에서 옮김(옛 내장 PostgreSQL(/old)');
       d.close();
     } finally {
       rmSync(home, { recursive: true, force: true });
@@ -240,17 +240,17 @@ describe('설치 점검 — 항목', () => {
     const none = await reviewCheck({ reviewSupport: async () => false }, true);
     expect(none.status).toBe('warn');
     expect(none.detail).toBe('/code-review 없음 — 내장 리뷰어로 대신합니다');
-    expect(none.hint).toContain('Claude Code 를 올리세요');
+    expect(none.hint).toContain('Claude Code를 올리세요');
 
     const unknown = await reviewCheck({ reviewSupport: async () => null }, true);
     expect(unknown.status).toBe('warn');
-    expect(unknown.detail).toBe('/code-review 를 쓸 수 있는지 확인하지 못함');
+    expect(unknown.detail).toBe('/code-review를 쓸 수 있는지 확인하지 못함');
     expect(unknown.hint).toContain('코딩 에이전트 항목');
     // 그 확인을 내놓지 않는 구현체도 모르는 것으로 본다
-    expect((await reviewCheck({}, true)).detail).toBe('/code-review 를 쓸 수 있는지 확인하지 못함');
+    expect((await reviewCheck({}, true)).detail).toBe('/code-review를 쓸 수 있는지 확인하지 못함');
   });
 
-  test('PR 리뷰: 설치된 Claude Code 의 major·minor 가 감지기의 기준 버전과 다르면 설명에 알린다(patch 차이는 조용히)', async () => {
+  test('PR 리뷰: 설치된 Claude Code의 major·minor가 감지기의 기준 버전과 다르면 설명에 알린다(patch 차이는 조용히)', async () => {
     const agent = (cliVersion: string | undefined, expectedCliVersion: string | undefined) => ({
       reviewSupport: async () => true,
       health: () =>
@@ -306,7 +306,7 @@ describe('설치 점검 — 항목', () => {
 });
 
 describe('설치 점검 — 세션 읽기 범위(3.8.2, PR #46 검수)', () => {
-  test('막는 폴더: ~/.forgestead 와 설정한 알림 폴더(같으면 하나)', () => {
+  test('막는 폴더: ~/.forgestead와 설정한 알림 폴더(같으면 하나)', () => {
     // 이 OS 의 절대 경로 꼴(Windows 는 드라이브가 붙는다)
     const home = resolve('/u');
     expect(blockedReadRoots(null, home)).toEqual([resolve(home, '.forgestead')]);
@@ -344,7 +344,7 @@ describe('설치 점검 — 세션 읽기 범위(3.8.2, PR #46 검수)', () => {
 });
 
 describe('설치 점검 — 전체', () => {
-  test('항목 순서는 Java 와 같고(Windows 가 아니면 Git Bash 없음), 응답에 설정 파일 경로를 싣는다', async () => {
+  test('항목 순서는 Java와 같고(Windows가 아니면 Git Bash 없음), 응답에 설정 파일 경로를 싣는다', async () => {
     writeFileSync(join(root, '.env'), 'GITLAB_ENABLED=true\nGITHUB_TOKEN=secret-token-value\n');
     const r = await new Doctor(deps()).report();
     expect(Object.keys(r)).toEqual(['status', 'fail', 'warn', 'total', 'checks', 'envFile']);
@@ -378,7 +378,7 @@ describe('설치 점검 — 전체', () => {
     expect(JSON.stringify(r)).not.toContain('secret-token-value');
   });
 
-  test('PR 리뷰가 켜져 있으면 /code-review 를 확인하고, --version 은 한 번만 돌린다', async () => {
+  test('PR 리뷰가 켜져 있으면 /code-review를 확인하고, --version은 한 번만 돌린다', async () => {
     let versions = 0;
     let supports = 0;
     const agent = {
@@ -418,7 +418,7 @@ describe('설치 점검 — 전체', () => {
     expect(r.checks.find((c) => c.key === 'agent')!.status).toBe('ok');
   });
 
-  test('Windows 면 Git Bash 를 마지막에 더하고, Git 이 없으면 fail', async () => {
+  test('Windows면 Git Bash를 마지막에 더하고, Git이 없으면 fail', async () => {
     // 로그인 파일은 기본 위치(~/.claude)를 본다 — Windows 는 그 파일이 유일한 저장소라 없으면 fail
     const r = await new Doctor(
       deps({ os: 'Windows', credentialsFile: null, run: runner({}).run, osEnv: { CLAUDE_CODE_GIT_BASH_PATH: join(root, 'bash.exe') } }),
@@ -427,17 +427,17 @@ describe('설치 점검 — 전체', () => {
     expect(r.checks.find((c) => c.key === 'bash')!.status).toBe('warn');
     const git = r.checks.find((c) => c.key === 'git')!;
     expect(git.status).toBe('fail');
-    expect(git.hint).toContain('Git 을 설치하세요');
+    expect(git.hint).toContain('Git을 설치하세요');
     expect(r.checks.find((c) => c.key === 'login')!.status).toBe('fail');
     expect(r.status).toBe('fail');
   });
 
-  test('옛 키는 OS 환경변수에서도 찾는다(GITLAB_* 만)', async () => {
+  test('옛 키는 OS 환경변수에서도 찾는다(GITLAB_*만)', async () => {
     const r = await new Doctor(deps({ osEnv: { GITLAB_URL: 'x', DB_URL: 'y' } })).report();
     expect(r.checks.find((c) => c.key === 'legacyEnv')!.detail).toBe('읽히지 않는 옛 키: GITLAB_URL');
   });
 
-  test('60초 동안은 다시 재지 않고, refresh 면 다시 잰다', async () => {
+  test('60초 동안은 다시 재지 않고, refresh면 다시 잰다', async () => {
     let now = 1_000_000;
     const { run, calls } = runner({ git: 'git version 2', node: 'v22' });
     const doctor = new Doctor(deps({ run, now: () => now }));

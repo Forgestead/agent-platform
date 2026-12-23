@@ -42,7 +42,9 @@ export function Home({ error }: { readonly error: string | null }) {
     return (
       <>
         <Head title="Forgestead" />
-        <main>{error === null ? <div className="loading" role="status" aria-label="읽는 중" /> : <Note tone="fail">{error}</Note>}</main>
+        <main>
+          {error === null ? <div className="loading" role="status" aria-label="불러오는 중" /> : <Note tone="fail">{error}</Note>}
+        </main>
       </>
     );
   }
@@ -53,9 +55,9 @@ export function Home({ error }: { readonly error: string | null }) {
       <main>
         {error !== null && <Note tone="fail">{error}</Note>}
         {platforms.length === 0 && (
-          <Empty>아직 보일 플랫폼이 없습니다. PC 에서 개발, 연구, 영상 플랫폼 가운데 하나를 켜면 여기에 나옵니다.</Empty>
+          <Empty>아직 보일 플랫폼이 없습니다. PC에서 개발, 연구, 영상 플랫폼 가운데 하나를 켜면 여기에 나옵니다.</Empty>
         )}
-        {off.length > 0 && <Note>PC 에서 꺼져 있음: {off.map((p) => PLATFORM_NAMES[p.id]).join(', ')}</Note>}
+        {off.length > 0 && <Note>PC에서 꺼져 있음: {off.map((p) => PLATFORM_NAMES[p.id]).join(', ')}</Note>}
         {running.length > 0 && (
           <Loaded from={home}>
             {(d) => (
@@ -72,9 +74,9 @@ export function Home({ error }: { readonly error: string | null }) {
                     d.todo.map((i) => <HomeRow key={i.platform + i.key} item={i} />)
                   )}
                 </Section>
-                <Section title={`도는 작업 ${d.live.length}`}>
+                <Section title={`실행 중인 작업 ${d.live.length}`}>
                   {d.live.length === 0 ? (
-                    <Empty>지금 도는 작업이 없습니다.</Empty>
+                    <Empty>지금 실행 중인 작업이 없습니다.</Empty>
                   ) : (
                     d.live.map((i) => <HomeRow key={i.platform + i.key} item={i} />)
                   )}

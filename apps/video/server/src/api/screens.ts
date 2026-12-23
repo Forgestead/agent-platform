@@ -18,7 +18,7 @@ export type ProjectScreen = (typeof PROJECT_SCREENS)[number];
 
 /**
  * 위 막대 탭의 화면(Alt+2~5). 마무리는 탭이 아니다: 위 막대는 폭별 규칙이 탭 다섯 개에 맞춰져 있어, 장면을 승인하면 옮겨
- * 가고 장면 화면과 보드 카드에서 들어간다(Alt+6).
+ * 가고 장면 화면과 보드 카드에서 들어간다(Alt+6). 강의 영상(Alt+7)은 강의 프로젝트에만 탭으로 둔다(`web/src/shell/TopBar.tsx`).
  */
 export const TAB_SCREENS = ['materials', 'plan', 'script', 'scenes'] as const satisfies readonly ProjectScreen[];
 

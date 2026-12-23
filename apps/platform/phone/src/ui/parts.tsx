@@ -101,11 +101,11 @@ export function Loaded<T>({ from, children }: { readonly from: Polled<T>; readon
         <Note tone="fail">
           {from.error}{' '}
           <button className="link" onClick={() => void from.reload()}>
-            다시 읽기
+            새로고침
           </button>
         </Note>
       )}
-      {from.data !== null ? children(from.data) : from.error === null && <div className="loading" role="status" aria-label="읽는 중" />}
+      {from.data !== null ? children(from.data) : from.error === null && <div className="loading" role="status" aria-label="불러오는 중" />}
     </>
   );
 }

@@ -45,7 +45,7 @@ function NewExperimentForm({
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (idea.trim() === '') {
-      setErr('실험 아이디어를 적어 주세요.');
+      setErr('실험 아이디어를 입력해 주세요.');
       return;
     }
     setBusy(true);
@@ -54,7 +54,7 @@ function NewExperimentForm({
       await api.experiments.create(projectId, idea.trim());
       void app.loadActive();
       onClose();
-      toast('실험 계획을 접수했습니다. Claude 가 계획을 세우면 목록에 카드가 생깁니다. 계획을 보고 승인하세요.', 'ok');
+      toast('실험 계획을 요청했습니다. Claude가 계획을 세우면 목록에 카드가 생깁니다. 계획을 보고 승인하세요.', 'ok');
     } catch (e2) {
       setErr(errorText(e2));
     } finally {
@@ -72,16 +72,16 @@ function NewExperimentForm({
         rows={initial === '' ? 5 : 7}
         value={idea}
         onChange={(e) => setIdea(e.target.value)}
-        placeholder="예: 학습률을 1e-3 에서 3e-4 로 낮추면 검증 정확도가 오르는지, 작은 데이터 일부로 빠르게 확인"
+        placeholder="예: 학습률을 1e-3에서 3e-4로 낮추면 검증 정확도가 오르는지, 작은 데이터 일부로 빠르게 확인"
         data-autofocus
       />
       {initial === '' ? null : (
         <div className="hint idea-from">
-          주소로 받아 미리 채운 글입니다. 내용을 확인하고, 다음에 무엇을 확인할지 덧붙이거나 고친 뒤 계획을 세우세요.
+          주소로 받아 미리 채운 글입니다. 내용을 확인하고, 다음에 무엇을 확인할지 덧붙이거나 수정한 뒤 계획을 세우세요.
         </div>
       )}
       <div className="hint">
-        Claude 가 작고 빨리 끝나는 실험 하나로 계획을 세웁니다(아직 실행하지 않습니다). 계획을 보고 승인하거나 피드백으로 고치게 할 수
+        Claude가 작고 빨리 끝나는 실험 하나로 계획을 세웁니다(아직 실행하지 않습니다). 계획을 보고 승인하거나 피드백으로 수정하게 할 수
         있습니다.
       </div>
       {err === '' ? null : (

@@ -108,7 +108,7 @@ function Line({ line, detail }: { readonly line: EventLine; readonly detail?: (i
       ) : (
         <div className="line-head">{text}</div>
       )}
-      {open && <pre>{body ?? '읽는 중'}</pre>}
+      {open && <pre>{body ?? '불러오는 중'}</pre>}
     </li>
   );
 }

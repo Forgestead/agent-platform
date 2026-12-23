@@ -225,7 +225,7 @@ export class AgentContext {
       return null;
     }
     const association = is.authorAssociation.trim() === '' ? '알 수 없음' : is.authorAssociation;
-    return `작성자 ${is.author} 의 저장소 관계(${association})가 OWNER/MEMBER/COLLABORATOR 가 아닙니다(github.trusted-authors-only)`;
+    return `작성자 ${is.author}의 저장소 관계(${association})가 OWNER/MEMBER/COLLABORATOR가 아닙니다(github.trusted-authors-only)`;
   }
 
   /**

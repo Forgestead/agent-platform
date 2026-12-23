@@ -20,13 +20,13 @@ export function Mobile({ view, now }: { readonly view: OverviewView; readonly no
   const { value: status, error, reload } = usePolled(api.mobile.status, 2_000);
   return (
     <>
-      <Head title="모바일 연동" sub="폰에서 확인할 일에 답하고 작업을 시킵니다. 설치된 플랫폼만 폰에 나옵니다." />
+      <Head title="모바일 연동" sub="폰에서 작업을 승인하고 새 작업을 맡길 수 있습니다. 설치된 플랫폼만 폰에 표시됩니다." />
       {error === null ? null : <p className="callout err">{error}</p>}
       {status === null ? null : (
         <>
           {status.problem === null ? null : <p className="callout err">{status.problem}</p>}
           {status.appBuilt ? null : (
-            <p className="callout warn">폰 화면을 아직 빌드하지 않았습니다. 통합 틀을 `bun run start` 로 다시 켜세요.</p>
+            <p className="callout warn">폰 화면이 빌드되지 않았습니다. bun run start로 Forgestead를 다시 실행하세요.</p>
           )}
           <div className="cols">
             <div className="stack">
@@ -61,15 +61,15 @@ function Address({ status, reload }: PartProps) {
       <h2>연결</h2>
       {status.publicUrl === null ? (
         <p className="m">
-          PC 와 폰에 <a href="https://tailscale.com/download">Tailscale</a> 을 설치하고 같은 계정으로 로그인한 뒤 누르세요. 내 기기에서만
-          열리는 주소가 생깁니다.
+          PC와 폰에 <a href="https://tailscale.com/download">Tailscale</a>을 설치하고 같은 계정으로 로그인한 뒤 연결하세요. 내 기기에서만
+          열리는 주소가 만들어집니다.
         </p>
       ) : (
         <p className="addr">{status.publicUrl}</p>
       )}
       <div className="acts">
         <button type="button" className={`btn ${status.publicUrl === null ? 'primary' : ''}`} disabled={busy} onClick={() => run(connect)}>
-          {status.publicUrl === null ? 'Tailscale 로 연결' : '다시 연결'}
+          {status.publicUrl === null ? 'Tailscale로 연결' : '다시 연결'}
         </button>
       </div>
       {answer === null || answer.ok ? null : (
@@ -83,7 +83,7 @@ function Address({ status, reload }: PartProps) {
         </p>
       )}
       <details>
-        <summary>주소를 직접 적기</summary>
+        <summary>주소 직접 입력</summary>
         <form className="acts" onSubmit={save}>
           <input
             type="url"
@@ -128,7 +128,7 @@ function Phones({ status, reload, now }: PartProps & { readonly now: number }) {
       </h2>
       {pairing === null ? null : <Pairing p={pairing} />}
       {known.length === 0 && pairing === null ? (
-        <Empty>{ready ? '「폰 추가」를 누르면 폰으로 읽을 QR 이 나옵니다.' : '연결하면 폰을 등록할 수 있습니다.'}</Empty>
+        <Empty>{ready ? '「폰 추가」를 누르면 폰으로 스캔할 QR 코드가 표시됩니다.' : '연결하면 폰을 등록할 수 있습니다.'}</Empty>
       ) : (
         <ul className="rows">
           {status.devices.map((d) => (
@@ -148,10 +148,10 @@ function Pairing({ p }: { readonly p: PairingStarted }) {
       {/* 틀의 서버가 만든 SVG 다 */}
       {p.svg === null ? null : <div className="qr" role="img" aria-label="등록 QR" dangerouslySetInnerHTML={{ __html: p.svg }} />}
       <ol>
-        <li>폰 카메라로 QR 을 읽어 주소를 엽니다.</li>
+        <li>폰 카메라로 QR 코드를 스캔해 주소를 엽니다.</li>
         <li>공유 메뉴의 「홈 화면에 추가」를 누르고, 홈 화면의 아이콘으로 엽니다.</li>
         <li>
-          이 코드를 넣습니다. {until} 까지 한 번만 쓸 수 있습니다.
+          이 코드를 입력합니다. {until}까지 한 번만 쓸 수 있습니다.
           <b className="code">
             {p.code.slice(0, 4)}-{p.code.slice(4)}
           </b>
@@ -178,7 +178,7 @@ function Phone({ d, now, reload }: { readonly d: DeviceView; readonly now: numbe
           </span>
           <span className="b">
             <span className="t">{d.name}</span>
-            <span className="m">폰에 뜬 숫자와 같을 때만 승인하세요.</span>
+            <span className="m">폰에 표시된 숫자와 같을 때만 승인하세요.</span>
           </span>
           <b className="code">{d.verifyCode}</b>
           <span className="acts">
@@ -194,7 +194,7 @@ function Phone({ d, now, reload }: { readonly d: DeviceView; readonly now: numbe
       </li>
     );
   }
-  const seen = d.lastSeenAt === null ? '아직 접속하지 않음' : `${ago(new Date(d.lastSeenAt).toISOString(), now)} 접속`;
+  const seen = d.lastSeenAt === null ? '접속 기록 없음' : `${ago(new Date(d.lastSeenAt).toISOString(), now)} 접속`;
   return (
     <li className="plat">
       <div className="line">
@@ -204,7 +204,7 @@ function Phone({ d, now, reload }: { readonly d: DeviceView; readonly now: numbe
         <span className="b">
           <span className="t">{d.name}</span>
           <span className="m">
-            {[seen, d.push ? '알림 켬' : '알림 끔', d.passkey ? null : '본인 확인 등록 전'].filter(Boolean).join(', ')}
+            {[seen, d.push ? '알림 켜짐' : '알림 꺼짐', d.passkey ? null : '본인 확인 미등록'].filter(Boolean).join(', ')}
           </span>
         </span>
         <span className="acts">
@@ -222,7 +222,7 @@ function Phone({ d, now, reload }: { readonly d: DeviceView; readonly now: numbe
             type="button"
             className="btn"
             disabled={busy}
-            onClick={() => ask(`${d.name} 을(를) 해제할까요? 열린 연결이 바로 끊깁니다.`, () => api.mobile.remove(d.id))}
+            onClick={() => ask(`${d.name} 등록을 해제할까요? 연결이 바로 끊어집니다.`, () => api.mobile.remove(d.id))}
           >
             해제
           </button>
@@ -236,7 +236,7 @@ function Phone({ d, now, reload }: { readonly d: DeviceView; readonly now: numbe
 function OnPhone({ view, status }: { readonly view: OverviewView; readonly status: MobileStatus }) {
   return (
     <section className="card">
-      <h2>폰에 나오는 플랫폼</h2>
+      <h2>폰에 표시되는 플랫폼</h2>
       {status.platforms.length === 0 ? <Empty>설치된 플랫폼이 없습니다.</Empty> : null}
       <ul className="rows">
         {status.platforms.map((p) => (
@@ -246,7 +246,7 @@ function OnPhone({ view, status }: { readonly view: OverviewView; readonly statu
               {p.label}
             </span>
             <span className="b" />
-            <span className={`badge ${p.running ? 'ok' : ''}`}>{p.running ? '켜짐' : '꺼짐'}</span>
+            <span className={`badge ${p.running ? 'ok' : ''}`}>{p.running ? '실행 중' : '중지됨'}</span>
           </li>
         ))}
       </ul>
@@ -257,7 +257,7 @@ function OnPhone({ view, status }: { readonly view: OverviewView; readonly statu
 function Confirm({ status, reload }: PartProps) {
   const { busy, error, run } = useAction(reload);
   const change = (on: boolean): void => {
-    if (on || window.confirm('끄면 잠기지 않은 폰을 쥔 사람이 바로 승인하고 작업을 시킬 수 있습니다. 끌까요?')) {
+    if (on || window.confirm('끄면 잠금이 풀린 폰을 가진 사람이 확인 없이 승인하거나 작업을 실행할 수 있습니다. 끌까요?')) {
       run(() => api.mobile.settings({ confirmRequired: on }));
     }
   };
@@ -276,7 +276,7 @@ function Confirm({ status, reload }: PartProps) {
           <i />
         </span>
       </h2>
-      <p className="m">폰에서 승인하거나 일을 시킬 때 Face ID 나 지문을 묻습니다. 확인하면 10분 동안 다시 묻지 않습니다.</p>
+      <p className="m">폰에서 승인하거나 작업을 실행할 때 Face ID나 지문으로 확인합니다. 한 번 확인하면 10분 동안 유지됩니다.</p>
       {error === null ? null : <p className="err-text">{error}</p>}
     </section>
   );

@@ -98,7 +98,7 @@ export class JobService {
 
   analyze(ref: ReferenceRow): Job {
     if (ref.file === null) {
-      throw new InputError('PDF 가 없는 참고 문헌(링크만)은 분석할 수 없습니다. PDF 를 올려 주세요.');
+      throw new InputError('PDF가 없는 참고 문헌(링크만)은 분석할 수 없습니다. PDF를 올려 주세요.');
     }
     const active = this.store.list({ scope: String(ref.projectId), kinds: ['ANALYZE'], statuses: ['QUEUED', 'RUNNING'] });
     const same = active.find((j) => (j.input as JobInputs['ANALYZE']).referenceId === ref.id);
@@ -113,7 +113,7 @@ export class JobService {
     this.#s.projects.requireFolder(projectId);
     const done = this.#s.references.list(projectId).filter((r) => r.status === 'DONE');
     if (done.length === 0) {
-      throw new InputError('분석을 마친 참고 문헌이 없습니다. PDF 를 넣어 분석한 뒤 비교하세요.');
+      throw new InputError('분석을 마친 참고 문헌이 없습니다. PDF를 넣어 분석한 뒤 비교하세요.');
     }
     return this.#submit('COMPARE', projectId, `참고 문헌 ${done.length}개`, { projectId });
   }
@@ -135,7 +135,7 @@ export class JobService {
     this.#s.projects.requireFolder(projectId);
     const text = message.trim();
     if (text === '') {
-      throw new InputError('메시지를 적어 주세요.');
+      throw new InputError('메시지를 입력해 주세요.');
     }
     const runBlocked = mode === 'RUN' ? this.#s.experiments.chatRunBlockedReason() : null;
     if (runBlocked !== null) {
@@ -153,7 +153,7 @@ export class JobService {
     this.#s.projects.requireFolder(projectId);
     const text = idea.trim();
     if (text === '') {
-      throw new InputError('실험 아이디어를 적어 주세요.');
+      throw new InputError('실험 아이디어를 입력해 주세요.');
     }
     return this.#submit('EXP_PLAN', projectId, text, { projectId, idea: text });
   }
@@ -210,7 +210,7 @@ export class JobService {
   find(jobId: number): Job {
     const job = this.store.find(jobId);
     if (job === null) {
-      throw new NotFoundError(`작업 ${jobId} 이 없습니다.`);
+      throw new NotFoundError(`작업 ${jobId}이 없습니다.`);
     }
     return job;
   }

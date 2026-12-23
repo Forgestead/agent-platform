@@ -39,6 +39,7 @@ cd apps/dev/server && bun run typecheck && bun run test && bun run lint && bun r
 - 두 쪽을 함께 보는 시험은 `tests/` 에만 둔다. 여기만 여러 `apps/` 를 가져올 수 있다. 폰은 플랫폼의 응답에서 쓰는 칸을 스스로
   적으므로, 폰이 읽는 응답을 더하면 `tests/phone-responses.ts` 에 짝을 더한다.
 - 틀의 서버는 플랫폼의 안쪽 API 를 읽지 않는다. 필요한 것은 약속(`packages/contract`)에 칸을 더해 플랫폼이 주게 한다.
+- 화면의 문구와 용어는 `packages/ui/WORDING.md` 한 곳에서 정한다. 화면에 보이는 글을 더하거나 고칠 때 먼저 본다.
 - 쓰는 패키지는 그 폴더의 `package.json` 에 적는다. 루트에서 함께 받아 적지 않아도 돌아가므로 경계 확인이 본다.
 - core 는 `workspace:*` 로 받는다. 따로 태그를 달지 않는다. core 의 공개 API 를 바꾸면 쓰는 곳을 같은 PR 에서 고친다.
 - 버전은 플랫폼마다 `apps/<이름>/server/package.json` 에 있다. 올린 PR 을 병합하면 `tag.yml` 이 `<이름>-v<버전>` 태그와

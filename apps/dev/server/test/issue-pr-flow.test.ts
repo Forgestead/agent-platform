@@ -82,7 +82,7 @@ async function toCiWait(h: Harness, id = 1, next: readonly AgentStep[] = []): Pr
 }
 
 describe('PR 뒤 자동화: PR 올리기(S8)', () => {
-  test('켜면 일반 PR 을 올리고 작업트리를 남긴 채 CI_WAIT 로 간다', async () => {
+  test('켜면 일반 PR을 올리고 작업트리를 남긴 채 CI_WAIT로 간다', async () => {
     const h = setup();
     await toCiWait(h);
     const s = h.session(1);
@@ -99,7 +99,7 @@ describe('PR 뒤 자동화: PR 올리기(S8)', () => {
     expect(JSON.parse(s.pushedShas)).toEqual([SHA1]);
     expect(s.ciSince).not.toBeNull();
     expect(h.github.pulls[0]).toMatchObject({ head: 'fix/1', base: 'develop', title: 'fix: 로그인 오류 수정', draft: false });
-    expect(h.github.pulls[0]!.description).toContain('CI 를 확인한 뒤 병합 대기로 알립니다');
+    expect(h.github.pulls[0]!.description).toContain('CI를 확인한 뒤 병합 대기로 알립니다');
     expect(existsSync(h.git.sessionDir('acme/shop', 1))).toBe(true); // 작업트리를 DONE 까지 둔다
     expect(states(h).slice(-2)).toEqual(['REVIEW_WAIT → PUSHING', 'PUSHING → CI_WAIT']);
     expect(lastSent(h)).toStartWith(
@@ -111,7 +111,7 @@ describe('PR 뒤 자동화: PR 올리기(S8)', () => {
     expect(h.github.comments[0]!.body).toContain('`fix/1` (abc1234)');
   });
 
-  test('CI_WAIT 는 칸을 차지하지 않는다 — 동시 1건이어도 다음 이슈를 바로 시작한다', async () => {
+  test('CI_WAIT는 칸을 차지하지 않는다 — 동시 1건이어도 다음 이슈를 바로 시작한다', async () => {
     const h = setup({}, [issue(1), issue(2)]);
     h.agent.script.push(result(DESIGN));
     await h.service.scan();
@@ -144,7 +144,7 @@ describe('PR 뒤 자동화: PR 올리기(S8)', () => {
     expect(h.service.statusText()).toStartWith('진행 중인 이슈: 없음');
   });
 
-  test('ISSUE_CREATE_PR=false 면 설정이 켜져 있어도 적용하지 않는다', async () => {
+  test('ISSUE_CREATE_PR=false면 설정이 켜져 있어도 적용하지 않는다', async () => {
     const h = setup({ env: { ISSUE_CREATE_PR: 'false' } });
     await toReviewWait(h);
     h.service.injectReply('진행', 1);
@@ -177,7 +177,7 @@ describe('PR 뒤 자동화: PR 올리기(S8)', () => {
     expect(lastSent(h)).toContain('⚠️ PR 생성 실패: 422 A pull request already exists');
   });
 
-  test('Diff: PR 단계는 지금 head 의 범위 diff — 어느 커밋의 것인지 함께 준다', async () => {
+  test('Diff: PR 단계는 지금 head의 범위 diff — 어느 커밋의 것인지 함께 준다', async () => {
     const h = setup();
     await toCiWait(h);
     expect(await h.service.diffFor(1, 1000)).toEqual({ diff: `range develop...abc1234\n${h.git.diffText}`, head: SHA1, missing: false });
@@ -209,11 +209,11 @@ describe('PR 뒤 자동화: PR 올리기(S8)', () => {
     h.service.injectReply('diff');
     await h.settle();
     expect(lastSent(h)).toBe(
-      '[이슈] acme/shop#1 diff\n(지금 head bbbbbbb 의 변경을 이 PC 에 받지 못했습니다 — GitHub 에서 확인해 주세요: https://github.com/acme/shop/pull/1)',
+      '[이슈] acme/shop#1 diff\n(지금 head bbbbbbb의 변경을 이 PC에 받지 못했습니다 — GitHub에서 확인해 주세요: https://github.com/acme/shop/pull/1)',
     );
   });
 
-  test('Diff: 끝난 세션은 범위 diff 가 안 되면 첫 커밋으로 물러선다(받지 않는다)', async () => {
+  test('Diff: 끝난 세션은 범위 diff가 안 되면 첫 커밋으로 물러선다(받지 않는다)', async () => {
     const h = setup();
     await toCiWait(h);
     h.github.setPr(1, { state: 'MERGED', merged: true, mergeCommitSha: 'e'.repeat(40) });
@@ -235,7 +235,7 @@ describe('PR 전 대기의 「병합」(S8 — 병합 대기 처리가 생기기
     await h.settle();
     expect(h.agent.requests).toHaveLength(runs);
     expect(h.session(1)).toMatchObject({ state: 'REVIEW_WAIT', feedbackRounds: 0 });
-    expect(lastSent(h)).toContain('acme/shop#1 는 아직 PR 전(REVIEW_WAIT)이라 병합할 수 없습니다');
+    expect(lastSent(h)).toContain('acme/shop#1는 아직 PR 전(REVIEW_WAIT)이라 병합할 수 없습니다');
   });
 
   test('「merge」도 설계 확인에서 재설계로 읽지 않는다. 「피드백: 병합」은 피드백이다', async () => {
@@ -315,7 +315,7 @@ describe('PR 확인(S9)', () => {
     expect(h.session(1)).toMatchObject({ state: 'MERGE_WAIT', ciState: 'timeout', waitReason: 'CI 시간 초과(30분)' });
   });
 
-  test('필수 체크가 있으면 그것만 기다리고, 「CI 있음」 판정은 head 마다 한 번', async () => {
+  test('필수 체크가 있으면 그것만 기다리고, 「CI 있음」 판정은 head마다 한 번', async () => {
     const h = setup();
     h.github.required = ['build'];
     await toCiWait(h);
@@ -330,7 +330,7 @@ describe('PR 확인(S9)', () => {
     expect(h.session(1).state).toBe('MERGE_WAIT');
   });
 
-  test('CI 가 있는데(워크플로) 체크가 10분 안에 안 생기면 사람에게', async () => {
+  test('CI가 있는데(워크플로) 체크가 10분 안에 안 생기면 사람에게', async () => {
     const h = setup();
     h.git.workflowFiles = [{ path: '.github/workflows/ci.yml', text: 'on: pull_request\njobs: {}' }];
     await toCiWait(h);
@@ -342,11 +342,11 @@ describe('PR 확인(S9)', () => {
     expect(h.session(1)).toMatchObject({
       state: 'MERGE_WAIT',
       ciState: 'no_run',
-      waitReason: 'CI 가 돌지 않음(10분 안에 체크가 생기지 않음)',
+      waitReason: 'CI가 돌지 않음(10분 안에 체크가 생기지 않음)',
     });
   });
 
-  test('CI 가 없고 검사 명령도 없으면 2분 유예 뒤 「기계로 확인할 수 없음」', async () => {
+  test('CI가 없고 검사 명령도 없으면 2분 유예 뒤 「기계로 확인할 수 없음」', async () => {
     const h = setup();
     await toCiWait(h);
     await check(h);
@@ -356,11 +356,11 @@ describe('PR 확인(S9)', () => {
     expect(h.session(1)).toMatchObject({
       state: 'MERGE_WAIT',
       ciState: 'none',
-      waitReason: '기계로 확인할 수 없음(CI 도 검사 명령도 없음)',
+      waitReason: '기계로 확인할 수 없음(CI도 검사 명령도 없음)',
     });
   });
 
-  test('CI 실패: 로그 끝을 모아 두고 수정 차례를 기다린다, 상한이 0 이면 바로 사람에게', async () => {
+  test('CI 실패: 로그 끝을 모아 두고 수정 차례를 기다린다, 상한이 0이면 바로 사람에게', async () => {
     const h = setup();
     await toCiWait(h);
     h.github.logs.set(4, 'Error: expected 1 got 2');
@@ -387,7 +387,7 @@ describe('PR 확인(S9)', () => {
     expect(h2.session(1)).toMatchObject({ state: 'MERGE_WAIT', waitReason: 'CI 실패 — 자동 수정 0회를 다 씀' });
   });
 
-  test('충돌(DIRTY)은 CI 보다 먼저 — 합치기 상한 0 이면 사람에게, 규칙이 막으면(BLOCKED) 병합 버튼 없음', async () => {
+  test('충돌(DIRTY)은 CI보다 먼저 — 합치기 상한 0이면 사람에게, 규칙이 막으면(BLOCKED) 병합 버튼 없음', async () => {
     const h = setup();
     h.automation.setSyncMax(0);
     await toCiWait(h);
@@ -395,7 +395,7 @@ describe('PR 확인(S9)', () => {
     await check(h);
     expect(h.session(1)).toMatchObject({
       state: 'MERGE_WAIT',
-      waitReason: '충돌 — 기준 브랜치와 겹칩니다(봇의 기준 브랜치 합치기 꺼짐) — GitHub 에서 풀어 주세요',
+      waitReason: '충돌 — 기준 브랜치와 겹칩니다(봇의 기준 브랜치 합치기 꺼짐) — GitHub에서 해결해 주세요',
     });
     expect(lastSent(h)).toContain('봇의 기준 브랜치 합치기를 다 썼거나 꺼져 있습니다');
 
@@ -403,10 +403,10 @@ describe('PR 확인(S9)', () => {
     await toCiWait(h2);
     h2.github.setPr(1, { mergeStateStatus: 'BLOCKED', checks: [ciRun('test', 'SUCCESS')] });
     await check(h2);
-    expect(lastSent(h2)).toContain('GitHub 에서 직접 병합하세요');
+    expect(lastSent(h2)).toContain('GitHub에서 직접 병합하세요');
   });
 
-  test('CI 통과인데 병합 가능 상태가 UNKNOWN 이면 3분까지 기다린다 — 그사이 충돌이 읽히면 리뷰 없이 충돌로(3.9.2, 실측)', async () => {
+  test('CI 통과인데 병합 가능 상태가 UNKNOWN이면 3분까지 기다린다 — 그사이 충돌이 읽히면 리뷰 없이 충돌로(3.9.2, 실측)', async () => {
     const h = setup();
     h.automation.setSyncMax(0);
     await toCiWait(h);
@@ -437,7 +437,7 @@ describe('PR 확인(S9)', () => {
     expect(h2.session(1)).toMatchObject({ state: 'MERGE_WAIT', ciState: 'success', waitReason: 'CI 통과 — 리뷰 꺼짐, 사람 확인' });
   });
 
-  test('다른 사람의 커밋: head 를 그 SHA 로 바꾸고 병합 대기, 푸시 목록에는 넣지 않는다 — CI 기록은 새 head 의 것(I2)', async () => {
+  test('다른 사람의 커밋: head를 그 SHA로 바꾸고 병합 대기, 푸시 목록에는 넣지 않는다 — CI 기록은 새 head의 것(I2)', async () => {
     const h = setup();
     await toCiWait(h);
     const other = 'b'.repeat(40);
@@ -463,7 +463,7 @@ describe('PR 확인(S9)', () => {
     expect(h.sent.length).toBe(sent);
   });
 
-  test('병합 대기에 다른 커밋이 또 들어오면 같은 상태로 다시 들어가 세대를 올린다 — 앞 head 의 체크를 보이지 않는다(I2)', async () => {
+  test('병합 대기에 다른 커밋이 또 들어오면 같은 상태로 다시 들어가 세대를 올린다 — 앞 head의 체크를 보이지 않는다(I2)', async () => {
     const h = setup();
     await toCiWait(h);
     h.github.setPr(1, { checks: [ciRun('test', 'SUCCESS')] });
@@ -482,7 +482,7 @@ describe('PR 확인(S9)', () => {
     expect(lastSent(h)).toContain('CI: 진행 중 1');
   });
 
-  test('병합 대기의 10분 확인은 같은 head 의 체크를 새로 쓴다 — mergeState 가 UNKNOWN 이면 앞 값을 둔다(I2·N9)', async () => {
+  test('병합 대기의 10분 확인은 같은 head의 체크를 새로 쓴다 — mergeState가 UNKNOWN이면 앞 값을 둔다(I2·N9)', async () => {
     const h = setup();
     await toCiWait(h);
     h.github.setPr(1, { checks: [ciRun('test', 'SUCCESS')] });
@@ -511,7 +511,7 @@ describe('PR 확인(S9)', () => {
     expect(h.sent.length).toBe(sent);
   });
 
-  test('병합 대기 중 같은 head 의 CI 가 실패로 바뀌면 표시·까닭을 고치고 한 번 알린다 — 고치지도 떠나지도 않는다', async () => {
+  test('병합 대기 중 같은 head의 CI가 실패로 바뀌면 표시·까닭을 고치고 한 번 알린다 — 고치지도 떠나지도 않는다', async () => {
     const h = setup();
     await toCiWait(h);
     // 앞 작업만 끝난 틈에 「CI 통과」로 병합 대기에 갔다 — 뒤 작업의 체크는 그 뒤에 생겨 실패한다
@@ -548,7 +548,7 @@ describe('PR 확인(S9)', () => {
     h.github.setPr(1, { checks: [ciRun('build', 'SUCCESS'), ciRun('test', null), ciRun('e2e', 'SUCCESS')] });
     h.clock.now += 11 * 60_000;
     await check(h);
-    expect(h.session(1)).toMatchObject({ state: 'MERGE_WAIT', ciState: 'pending', waitReason: 'CI 가 도는 중 — 끝나면 결과를 알립니다' });
+    expect(h.session(1)).toMatchObject({ state: 'MERGE_WAIT', ciState: 'pending', waitReason: 'CI가 도는 중 — 끝나면 결과를 알립니다' });
     expect(h.sent.length).toBe(sent);
     h.github.setPr(1, { checks: [ciRun('build', 'SUCCESS'), ciRun('test', 'SUCCESS'), ciRun('e2e', 'SUCCESS')] });
     h.clock.now += 11 * 60_000;
@@ -584,7 +584,7 @@ describe('PR 확인(S9)', () => {
     expect(h.sent.length).toBe(sent + 1);
   });
 
-  test('CI 에서 나오지 않은 까닭(충돌 등)은 CI 가 바뀌어도 그대로 — 표시만 고치고 알리지 않는다', async () => {
+  test('CI에서 나오지 않은 까닭(충돌 등)은 CI가 바뀌어도 그대로 — 표시만 고치고 알리지 않는다', async () => {
     const h = setup();
     h.automation.setSyncMax(0);
     await toCiWait(h);
@@ -602,7 +602,7 @@ describe('PR 확인(S9)', () => {
     expect(h.log(1)).toContain('INFO 병합 대기의 CI 표시를 지금 체크로 고침: pending → failure');
   });
 
-  test('병합 대기는 10분마다만 GitHub 을 읽는다', async () => {
+  test('병합 대기는 10분마다만 GitHub을 읽는다', async () => {
     const h = setup();
     await toCiWait(h);
     h.github.setPr(1, { checks: [ciRun('test', 'SUCCESS')] });
@@ -656,7 +656,7 @@ describe('PR 확인(S9)', () => {
     expect(h.session(1)).toMatchObject({ state: 'MERGE_WAIT', waitReason: 'PR 뒤 자동화 꺼짐' });
   });
 
-  test('GitHub 이 아직 봇의 앞 head 를 돌려주면 판정하지 않는다 — 앞 커밋의 결과가 새 head 에 붙지 않는다(I1)', async () => {
+  test('GitHub이 아직 봇의 앞 head를 돌려주면 판정하지 않는다 — 앞 커밋의 결과가 새 head에 붙지 않는다(I1)', async () => {
     const h = setup();
     await toCiWait(h);
     // 봇이 뒤따르는 커밋을 올렸다고 치자(CI 수정 푸시) — GitHub 은 아직 앞 head(SHA1)와 그 체크를 돌려준다
@@ -700,7 +700,7 @@ describe('PR 확인(S9)', () => {
     expect(JSON.parse(h2.session(1).ciDetail!).headSha).toBe(next);
   });
 
-  test('판정 중 오류는 한 번 남기고 병합 대기로 — CI_WAIT 에 머물지 않는다(I4)', async () => {
+  test('판정 중 오류는 한 번 남기고 병합 대기로 — CI_WAIT에 머물지 않는다(I4)', async () => {
     const h = setup();
     await toCiWait(h);
     h.github.failing.set('jobLogTail', new Error('GitHub 502 Bad Gateway'));
@@ -748,7 +748,7 @@ describe('PR 확인(S9)', () => {
     expect(h3.session(1).waitReason).toStartWith('확인 중 오류: 기준 브랜치 develop 받기 실패: 연결 끊김');
   });
 
-  test('CI 유무: PR 이 처음 더한 워크플로·push 워크플로도 「있음」, 꺼진 것만 뺀다, 필수 체크를 못 읽으면 「있음」(N10)', async () => {
+  test('CI 유무: PR이 처음 더한 워크플로·push 워크플로도 「있음」, 꺼진 것만 뺀다, 필수 체크를 못 읽으면 「있음」(N10)', async () => {
     const h = setup();
     h.git.workflowFiles = [
       { path: '.github/workflows/new.yml', text: 'on: pull_request\njobs: {}' },
@@ -774,7 +774,7 @@ describe('PR 확인(S9)', () => {
     await toCiWait(h3);
     await check(h3);
     expect(JSON.parse(h3.session(1).ciDetail!).presence).toBeNull(); // 확인 실패는 기록하지 않는다
-    expect(h3.log(1).some((l) => l.startsWith('ERROR CI 설정 확인 실패 — CI 가 있다고 봅니다(다음 확인에서 다시): GitHub API 403'))).toBe(
+    expect(h3.log(1).some((l) => l.startsWith('ERROR CI 설정 확인 실패 — CI가 있다고 봅니다(다음 확인에서 다시): GitHub API 403'))).toBe(
       true,
     );
     // CI 가 있다고 보므로 2분 유예가 지나도 「기계로 확인할 수 없음」으로 가지 않는다
@@ -784,7 +784,7 @@ describe('PR 확인(S9)', () => {
     expect(h3.log(1).filter((l) => l.startsWith('ERROR CI 설정 확인 실패'))).toHaveLength(1); // 같은 오류는 한 번만
   });
 
-  test('CI 유무 확인이 한 번 실패해도 그 head 에 굳지 않는다 — 다음 확인이 다시 물어 로컬 검사로 간다', async () => {
+  test('CI 유무 확인이 한 번 실패해도 그 head에 굳지 않는다 — 다음 확인이 다시 물어 로컬 검사로 간다', async () => {
     const h = setup();
     h.verifier.command = 'npm test';
     h.github.failing.set('requiredChecks', new Error('GitHub API 502'));
@@ -836,12 +836,12 @@ describe('PR 확인(S9)', () => {
     await check(h3);
     expect(h3.git.calls).toContain('prepareFromBranch acme/shop#1 fix/1');
     expect(existsSync(h3.git.sessionDir('acme/shop', 1))).toBe(true);
-    expect(h3.log(1)).toContain('GIT 작업트리가 없어 PR 브랜치 fix/1 에서 다시 만듭니다');
+    expect(h3.log(1)).toContain('GIT 작업트리가 없어 PR 브랜치 fix/1에서 다시 만듭니다');
   });
 });
 
-describe('GitHub 에서 처리된 PR(S9)', () => {
-  test('병합 대기 중 GitHub 에서 병합 → human_github, 이슈 닫기·브랜치·작업트리 정리, DONE', async () => {
+describe('GitHub에서 처리된 PR(S9)', () => {
+  test('병합 대기 중 GitHub에서 병합 → human_github, 이슈 닫기·브랜치·작업트리 정리, DONE', async () => {
     const h = setup();
     await toCiWait(h);
     h.github.setPr(1, { checks: [ciRun('test', 'SUCCESS')] });
@@ -854,7 +854,7 @@ describe('GitHub 에서 처리된 PR(S9)', () => {
     expect(s.mergedAt).not.toBeNull();
     expect(states(h).slice(-2)).toEqual(['MERGE_WAIT → MERGING', 'MERGING → DONE']);
     expect(h.github.closed).toEqual([{ repo: 'acme/shop', number: 1 }]);
-    expect(h.github.comments.at(-1)!.body).toContain('`develop` 에 병합됨 (#1, ddddddd)');
+    expect(h.github.comments.at(-1)!.body).toContain('`develop`에 병합됨 (#1, ddddddd)');
     expect(h.github.deletedBranches).toEqual(['fix/1']);
     expect(existsSync(h.git.sessionDir('acme/shop', 1))).toBe(false);
     expect(lastSent(h)).toStartWith('[이슈] 완료 acme/shop#1 병합 → develop (ddddddd)');
@@ -895,7 +895,7 @@ describe('GitHub 에서 처리된 PR(S9)', () => {
     await toCiWait(h);
     h.github.setPr(1, { state: 'CLOSED' });
     await check(h);
-    expect(h.session(1)).toMatchObject({ state: 'ABORTED', lastError: 'PR 이 병합 없이 닫힘' });
+    expect(h.session(1)).toMatchObject({ state: 'ABORTED', lastError: 'PR이 병합 없이 닫힘' });
     expect(h.github.deletedBranches).toEqual([]);
     expect(h.github.closed).toEqual([]);
     expect(existsSync(h.git.sessionDir('acme/shop', 1))).toBe(false);
@@ -933,10 +933,10 @@ describe('GitHub 에서 처리된 PR(S9)', () => {
     await check(h);
     expect(h.session(1)).toMatchObject({
       state: 'MERGE_WAIT',
-      waitReason: 'GitHub 에서 PR 상태를 읽지 못했습니다: GitHub 401 Bad credentials',
+      waitReason: 'GitHub에서 PR 상태를 읽지 못했습니다: GitHub 401 Bad credentials',
       mergeManual: true,
     });
-    expect(lastSent(h)).toStartWith('[이슈] 병합 대기 acme/shop#1: GitHub 에서 PR 상태를 읽지 못했습니다: GitHub 401 Bad credentials');
+    expect(lastSent(h)).toStartWith('[이슈] 병합 대기 acme/shop#1: GitHub에서 PR 상태를 읽지 못했습니다: GitHub 401 Bad credentials');
     // 병합 대기에서 계속 실패해도 같은 일을 다시 알리지 않는다
     const sent = h.sent.length;
     h.clock.now += 40 * 60_000;
@@ -963,7 +963,7 @@ describe('GitHub 에서 처리된 PR(S9)', () => {
     await check(h);
     expect(h.sent.length).toBe(sent + 1);
     expect(lastSent(h)).toStartWith(
-      '[이슈] ⚠️ PR 상태를 읽지 못함 acme/shop#1 — 30분 넘게 GitHub 에서 읽지 못했습니다: GitHub 404 Not Found',
+      '[이슈] ⚠️ PR 상태를 읽지 못함 acme/shop#1 — 30분 넘게 GitHub에서 읽지 못했습니다: GitHub 404 Not Found',
     );
     expect(h.notifications.recent()[0]).toMatchObject({ level: 'warn' });
     expect(h.session(1)).toMatchObject({ state: 'MERGE_WAIT', waitReason: REASON_REVIEW_OFF });
@@ -1061,7 +1061,7 @@ describe('GitHub 에서 처리된 PR(S9)', () => {
   });
 });
 
-describe('CI 가 없을 때 로컬 검사(S10)', () => {
+describe('CI가 없을 때 로컬 검사(S10)', () => {
   /** 첫 확인(2분 유예) → 3분 뒤 확인. */
   async function noCiCheck(h: Harness): Promise<void> {
     await check(h);
@@ -1113,7 +1113,7 @@ describe('CI 가 없을 때 로컬 검사(S10)', () => {
     expect(h.verifier.commandRuns).toHaveLength(1);
   });
 
-  test('검사 명령이 실패하면 수정 차례, 같은 head 로는 다시 돌리지 않는다', async () => {
+  test('검사 명령이 실패하면 수정 차례, 같은 head로는 다시 돌리지 않는다', async () => {
     const h = setup();
     h.verifier.command = 'npm test';
     h.verifier.local = { name: '검사 명령: npm test', ok: false, skipped: false, output: 'FAIL a.test.js', elapsedMs: 900 };
@@ -1126,7 +1126,7 @@ describe('CI 가 없을 때 로컬 검사(S10)', () => {
     expect(h.verifier.commandRuns).toHaveLength(1);
   });
 
-  test('검사 결과는 그 head 에만 — 새 head 면 다시 돌리고, GitHub 이 아직 앞 head 를 주면 돌리지 않는다(I1)', async () => {
+  test('검사 결과는 그 head 에만 — 새 head면 다시 돌리고, GitHub이 아직 앞 head를 주면 돌리지 않는다(I1)', async () => {
     const h = setup();
     h.verifier.command = 'npm test';
     h.verifier.local = { name: '검사 명령: npm test', ok: false, skipped: false, output: 'FAIL', elapsedMs: 900 };
@@ -1154,7 +1154,7 @@ describe('CI 가 없을 때 로컬 검사(S10)', () => {
     expect(JSON.parse(h.session(1).ciDetail!)).toMatchObject({ headSha: next, local: { ok: true } });
   });
 
-  test('기준 브랜치와 충돌하면 명령을 돌리지 않는다 — 합치기 상한 0 이면 사람에게', async () => {
+  test('기준 브랜치와 충돌하면 명령을 돌리지 않는다 — 합치기 상한 0이면 사람에게', async () => {
     const h = setup();
     h.automation.setSyncMax(0);
     h.verifier.command = 'npm test';
@@ -1163,7 +1163,7 @@ describe('CI 가 없을 때 로컬 검사(S10)', () => {
     await noCiCheck(h);
     expect(h.session(1)).toMatchObject({
       state: 'MERGE_WAIT',
-      waitReason: '충돌 — 기준 브랜치와 겹칩니다(봇의 기준 브랜치 합치기 꺼짐) — GitHub 에서 풀어 주세요',
+      waitReason: '충돌 — 기준 브랜치와 겹칩니다(봇의 기준 브랜치 합치기 꺼짐) — GitHub에서 해결해 주세요',
     });
     expect(h.verifier.commandRuns).toHaveLength(0);
 
@@ -1177,7 +1177,7 @@ describe('CI 가 없을 때 로컬 검사(S10)', () => {
     await noCiCheck(h2);
     expect(h2.session(1)).toMatchObject({
       state: 'MERGE_WAIT',
-      waitReason: '충돌 — 기준 브랜치와 겹칩니다(봇의 기준 브랜치 합치기 꺼짐) — GitHub 에서 풀어 주세요',
+      waitReason: '충돌 — 기준 브랜치와 겹칩니다(봇의 기준 브랜치 합치기 꺼짐) — GitHub에서 해결해 주세요',
     });
     expect(h2.verifier.commandRuns).toHaveLength(0);
     expect(h2.git.calls).toContain('disposeCheck');
@@ -1194,7 +1194,7 @@ describe('CI 가 없을 때 로컬 검사(S10)', () => {
     expect(JSON.parse(h.session(1).ciDetail!).presence).toEqual({ kind: 'other', names: ['Jenkinsfile'] });
   });
 
-  test('검사 중에 상태가 바뀌면 검사를 멈추게 한다(aborted 가 DB 를 본다)', async () => {
+  test('검사 중에 상태가 바뀌면 검사를 멈추게 한다(aborted가 DB를 본다)', async () => {
     const h = setup();
     h.verifier.command = 'npm test';
     await toCiWait(h);
@@ -1291,7 +1291,7 @@ describe('PR 수정: CI 실패(S11)', () => {
     expect(h2.session(1)).toMatchObject({ state: 'CI_WAIT', ciFixRounds: 1 });
   });
 
-  test('같은 수정 세션이 고쳐 같은 브랜치에 커밋을 더하고, 새 head 로 CI_WAIT', async () => {
+  test('같은 수정 세션이 고쳐 같은 브랜치에 커밋을 더하고, 새 head로 CI_WAIT', async () => {
     const h = setup();
     await toCiWait(h);
     const runs = h.verifier.runs.length;
@@ -1558,7 +1558,7 @@ describe('PR 수정: CI 실패(S11)', () => {
     expect(h.session(1)).toMatchObject({ state: 'CI_WAIT', claudeSessionId: 'agent-session-3', headSha: fakeSha(2) });
   });
 
-  test('수정 중 GitHub 에서 병합되면 돌던 수정을 끝내고 정리(unexpected), 커밋을 더하지 않는다', async () => {
+  test('수정 중 GitHub에서 병합되면 돌던 수정을 끝내고 정리(unexpected), 커밋을 더하지 않는다', async () => {
     const h = setup();
     await toCiWait(h);
     h.agent.killable.add('agent-session-1');
@@ -1591,7 +1591,7 @@ async function mergeByPage(h: Harness): Promise<void> {
 }
 
 describe('병합 대기의 답과 사람 병합(S12)', () => {
-  test('화면의 「병합」 버튼: 보여 준 head 로 병합하고 이슈 닫기·브랜치·작업트리 정리, DONE(human_button)', async () => {
+  test('화면의 「병합」 버튼: 보여 준 head로 병합하고 이슈 닫기·브랜치·작업트리 정리, DONE(human_button)', async () => {
     const h = setup();
     await toMergeWait(h);
     await mergeByPage(h);
@@ -1655,7 +1655,7 @@ describe('병합 대기의 답과 사람 병합(S12)', () => {
   test('화면 입력칸의 「병합」은 버튼으로 보낸다', async () => {
     const h = setup();
     await toMergeWait(h);
-    expect(h.service.injectReply('병합', 1)).toBe('병합은 화면의 「병합」 버튼으로 해 주세요(보신 head 를 확인하고 병합합니다).');
+    expect(h.service.injectReply('병합', 1)).toBe('병합은 화면의 「병합」 버튼으로 해 주세요(보신 head를 확인하고 병합합니다).');
     await h.settle();
     expect(h.session(1).state).toBe('MERGE_WAIT');
     expect(h.github.merges).toEqual([]);
@@ -1682,7 +1682,7 @@ describe('병합 대기의 답과 사람 병합(S12)', () => {
     expect(h.session(1)).toMatchObject({ state: 'CI_WAIT', feedbackRounds: 1 });
   });
 
-  test('diff 는 범위 diff, 상태는 현황', async () => {
+  test('diff는 범위 diff, 상태는 현황', async () => {
     const h = setup();
     await toMergeWait(h);
     h.service.injectReply('diff');
@@ -1693,7 +1693,7 @@ describe('병합 대기의 답과 사람 병합(S12)', () => {
     expect(lastSent(h)).toContain('상태: MERGE_WAIT');
   });
 
-  test('피드백 → PR 에 커밋을 더한다(자동 회차는 세지 않는다, 원격 맞춤 없이 잇는다)', async () => {
+  test('피드백 → PR에 커밋을 더한다(자동 회차는 세지 않는다, 원격 맞춤 없이 잇는다)', async () => {
     const h = setup();
     await toMergeWait(h);
     h.agent.script.push(FIXED);
@@ -1790,7 +1790,7 @@ describe('병합 대기의 답과 사람 병합(S12)', () => {
     const h = setup();
     await toMergeWait(h);
     h.agent.script.push(FIXED);
-    expect(h.service.injectReply('로그 메시지를 한국어로', 1)).toStartWith('acme/shop#1 에 답변을 전달했습니다: 로그 메시지를 한국어로');
+    expect(h.service.injectReply('로그 메시지를 한국어로', 1)).toStartWith('acme/shop#1에 답변을 전달했습니다: 로그 메시지를 한국어로');
     await h.settle();
     expect(h.session(1)).toMatchObject({ state: 'CI_WAIT', feedbackRounds: 1, headSha: fakeSha(2) });
   });
@@ -1835,21 +1835,21 @@ describe('병합 대기의 답과 사람 병합(S12)', () => {
     expect(lastSent(h)).toContain('(head ccccccc → develop)');
   });
 
-  test('화면 병합: 지금 head 와 같은 SHA 일 때만, 병합 대기일 때만', async () => {
+  test('화면 병합: 지금 head와 같은 SHA 일 때만, 병합 대기일 때만', async () => {
     const h = setup();
     await toMergeWait(h);
     expect(h.service.mergeFromPage(1, 'c'.repeat(40))).toEqual({
       ok: false,
-      result: 'PR head 가 바뀌었습니다(보신 것 ccccccc → 지금 abc1234). 화면을 새로고침해 바뀐 내용을 확인해 주세요.',
+      result: 'PR head가 바뀌었습니다(보신 것 ccccccc → 지금 abc1234). 화면을 새로고침해 바뀐 내용을 확인해 주세요.',
     });
     expect(h.service.mergeFromPage(1, SHA1)).toEqual({ ok: true, result: 'acme/shop#1 병합을 시작합니다(abc1234 → develop).' });
     await h.settle();
     expect(h.session(1)).toMatchObject({ state: 'DONE', mergeKind: 'human_button' });
     expect(h.service.mergeFromPage(1, SHA1)).toEqual({
       ok: false,
-      result: 'acme/shop#1(지금 DONE) 는 병합 대기가 아닙니다. 화면을 새로고침해 주세요.',
+      result: 'acme/shop#1(지금 DONE)는 병합 대기가 아닙니다. 화면을 새로고침해 주세요.',
     });
-    expect(h.service.mergeFromPage(99, SHA1)).toEqual({ ok: false, result: '세션 99 는 병합 대기가 아닙니다. 화면을 새로고침해 주세요.' });
+    expect(h.service.mergeFromPage(99, SHA1)).toEqual({ ok: false, result: '세션 99는 병합 대기가 아닙니다. 화면을 새로고침해 주세요.' });
   });
 
   test('병합 방식: 프로젝트 설정이 먼저, 비우면 저장소가 허용하는 것 중 merge → squash → rebase', async () => {
@@ -1866,7 +1866,7 @@ describe('병합 대기의 답과 사람 병합(S12)', () => {
     expect(h2.github.merges[0]!.method).toBe('rebase');
   });
 
-  test('병합 실패: 405 는 병합 대기(방식·보호·승인 안내와 GitHub 문구, 새 세대), 409 는 CI 를 다시 본다 — 시도 기록은 지운다(N3·N2)', async () => {
+  test('병합 실패: 405는 병합 대기(방식·보호·승인 안내와 GitHub 문구, 새 세대), 409는 CI를 다시 본다 — 시도 기록은 지운다(N3·N2)', async () => {
     const h = setup();
     await toMergeWait(h);
     const sent = h.sent.length;
@@ -1890,11 +1890,11 @@ describe('병합 대기의 답과 사람 병합(S12)', () => {
     h.github.mergeResults.push({ merged: false, status: 409, kind: 'HEAD_CHANGED', message: 'Head branch was modified.' });
     await mergeByPage(h);
     expect(h.session(1)).toMatchObject({ state: 'CI_WAIT', ciState: 'pending', mergeAttemptSha: null });
-    expect(lastSent(h)).toStartWith('[이슈] ⚠️ 병합하지 못함 acme/shop#1 — PR head 가 바뀌었습니다');
+    expect(lastSent(h)).toStartWith('[이슈] ⚠️ 병합하지 못함 acme/shop#1 — PR head가 바뀌었습니다');
     expect(h.notifications.recent()[0]!.level).toBe('warn');
   });
 
-  test('병합 응답을 모르는데 GitHub 에서는 병합돼 있으면 정리한다', async () => {
+  test('병합 응답을 모르는데 GitHub에서는 병합돼 있으면 정리한다', async () => {
     const h = setup();
     await toMergeWait(h);
     h.github.mergeResults.push({ merged: false, status: 502, kind: 'UNKNOWN', message: 'Bad gateway' });
@@ -1903,7 +1903,7 @@ describe('병합 대기의 답과 사람 병합(S12)', () => {
     expect(h.session(1)).toMatchObject({ state: 'DONE', mergeKind: 'human_button', mergeSha: 'e'.repeat(40) });
   });
 
-  test('병합 응답을 모르고 아직 병합 전으로 보이면 CI 를 다시 본다 — 그 뒤 그 head 로 병합된 것을 보면 human_button(N2)', async () => {
+  test('병합 응답을 모르고 아직 병합 전으로 보이면 CI를 다시 본다 — 그 뒤 그 head로 병합된 것을 보면 human_button(N2)', async () => {
     const h = setup();
     await toMergeWait(h);
     h.github.mergeResults.push({ merged: false, status: -1, kind: 'UNKNOWN', message: 'GitHub 연결 실패' });
@@ -1917,7 +1917,7 @@ describe('병합 대기의 답과 사람 병합(S12)', () => {
     expect(lastSent(h)).toStartWith('[이슈] 완료 acme/shop#1 병합 → develop (eeeeeee)');
   });
 
-  test('병합이 거부됐는데 다른 head 로 병합돼 있으면 버튼의 병합으로 적지 않는다', async () => {
+  test('병합이 거부됐는데 다른 head로 병합돼 있으면 버튼의 병합으로 적지 않는다', async () => {
     const h = setup();
     await toMergeWait(h);
     // 사람이 본 head 뒤에 커밋이 들어왔고 그 커밋째 GitHub 에서 병합됐다 — 봇의 병합 호출은 409
@@ -1954,7 +1954,7 @@ describe('병합 대기의 답과 사람 병합(S12)', () => {
     await check(h);
     expect(h.service.mergeFromPage(1, SHA1)).toEqual({
       ok: false,
-      result: 'PR head 가 바뀌었습니다(보신 것 abc1234 → 지금 bbbbbbb). 화면을 새로고침해 바뀐 내용을 확인해 주세요.',
+      result: 'PR head가 바뀌었습니다(보신 것 abc1234 → 지금 bbbbbbb). 화면을 새로고침해 바뀐 내용을 확인해 주세요.',
     });
     await h.settle();
     expect(h.github.merges).toEqual([]);
@@ -1991,7 +1991,7 @@ describe('병합 대기의 답과 사람 병합(S12)', () => {
 describe('PR 단계의 중단·재기동·한도(S13)', () => {
   const tick = () => new Promise((r) => setTimeout(r, 10));
 
-  test('병합 대기에서 「중단」: PR 에 코멘트, PR·브랜치는 남기고 작업트리만 지운다', async () => {
+  test('병합 대기에서 「중단」: PR에 코멘트, PR·브랜치는 남기고 작업트리만 지운다', async () => {
     const h = setup();
     await toMergeWait(h);
     h.service.injectReply('중단');
@@ -2018,7 +2018,7 @@ describe('PR 단계의 중단·재기동·한도(S13)', () => {
     expect(h.session(1).state).toBe('ABORTED');
   });
 
-  test('PR 수정 중 중단: 돌던 Claude 를 끝내고, 커밋을 더하지 않고, 원격에 맞추지 않고 지운다(정한 것 (ai))', async () => {
+  test('PR 수정 중 중단: 돌던 Claude를 끝내고, 커밋을 더하지 않고, 원격에 맞추지 않고 지운다(정한 것 (ai))', async () => {
     const h = setup();
     await toCiWait(h);
     h.agent.killable.add('agent-session-1');
@@ -2068,7 +2068,7 @@ describe('PR 단계의 중단·재기동·한도(S13)', () => {
     await toMergeWait(h);
     h.github.mergeResults.push({ merged: false, status: 405, kind: 'NOT_MERGEABLE', message: 'not allowed' });
     h.github.beforeMerge = async () => {
-      expect(await h.service.abortSession(1)).toBe('acme/shop#1 는 병합 호출 중입니다. 호출이 끝나면 병합되지 않았을 때만 중단합니다.');
+      expect(await h.service.abortSession(1)).toBe('acme/shop#1는 병합 호출 중입니다. 호출이 끝나면 병합되지 않았을 때만 중단합니다.');
     };
     expect(h.service.mergeFromPage(1, SHA1).ok).toBe(true);
     await h.settle();
@@ -2087,7 +2087,7 @@ describe('PR 단계의 중단·재기동·한도(S13)', () => {
     expect(h2.log(1).some((l) => l.includes('중단 요청이 늦어 이미 병합됨'))).toBe(true);
   });
 
-  test('GitHub 에서 병합돼 정리하는 중(MERGING)에 온 중단은 적용할 것이 없다 — DONE 으로 끝나고 표시가 남지 않는다', async () => {
+  test('GitHub에서 병합돼 정리하는 중(MERGING)에 온 중단은 적용할 것이 없다 — DONE으로 끝나고 표시가 남지 않는다', async () => {
     const h = setup();
     await toMergeWait(h);
     let answer = '';
@@ -2098,7 +2098,7 @@ describe('PR 단계의 중단·재기동·한도(S13)', () => {
     h.github.setPr(1, { state: 'MERGED', merged: true, mergeCommitSha: 'e'.repeat(40) });
     h.clock.now += 11 * 60_000;
     await check(h);
-    expect(answer).toBe('acme/shop#1 는 병합 호출 중입니다. 호출이 끝나면 병합되지 않았을 때만 중단합니다.');
+    expect(answer).toBe('acme/shop#1는 병합 호출 중입니다. 호출이 끝나면 병합되지 않았을 때만 중단합니다.');
     expect(h.session(1)).toMatchObject({ state: 'DONE', mergeKind: 'human_github' });
     expect(h.log(1)).toContain('INFO 중단 요청이 늦어 이미 병합됨 — 병합 뒤 정리를 마쳤습니다');
   });
@@ -2108,7 +2108,7 @@ describe('PR 단계의 중단·재기동·한도(S13)', () => {
     await toMergeWait(h);
     h.github.beforeMergeOptions = async () => {
       expect(h.session(1).state).toBe('MERGING');
-      expect(await h.service.abortSession(1)).toBe('acme/shop#1 는 병합 호출 중입니다. 호출이 끝나면 병합되지 않았을 때만 중단합니다.');
+      expect(await h.service.abortSession(1)).toBe('acme/shop#1는 병합 호출 중입니다. 호출이 끝나면 병합되지 않았을 때만 중단합니다.');
     };
     expect(h.service.mergeFromPage(1, SHA1).ok).toBe(true);
     await h.settle();
@@ -2117,7 +2117,7 @@ describe('PR 단계의 중단·재기동·한도(S13)', () => {
     expect(h.github.comments.at(-1)!.body).toContain('자동 처리 중단');
   });
 
-  test('병합 결과를 모르면 중단을 적용하지 않는다 — 병합됐을 수 있으니 CI 를 다시 보고, 다시 중단하라고 알린다', async () => {
+  test('병합 결과를 모르면 중단을 적용하지 않는다 — 병합됐을 수 있으니 CI를 다시 보고, 다시 중단하라고 알린다', async () => {
     const h = setup();
     await toMergeWait(h);
     h.github.mergeResults.push({ merged: false, status: 0, kind: 'UNKNOWN', message: '연결 끊김' });
@@ -2156,7 +2156,7 @@ describe('PR 단계의 중단·재기동·한도(S13)', () => {
     expect(h.github.closed).toEqual([{ repo: 'acme/shop', number: 1 }]);
   });
 
-  test('푸시한 뒤 PR 을 올리는 사이 온 중단(N5): CI 확인으로 넘어간 바로 그 자리에서 PR 을 남긴 채 닫는다', async () => {
+  test('푸시한 뒤 PR을 올리는 사이 온 중단(N5): CI 확인으로 넘어간 바로 그 자리에서 PR을 남긴 채 닫는다', async () => {
     const h = setup();
     await toReviewWait(h);
     h.git.before.set('commitAndPush', async () => {
@@ -2167,7 +2167,7 @@ describe('PR 단계의 중단·재기동·한도(S13)', () => {
     await h.settle();
     expect(h.session(1)).toMatchObject({ state: 'ABORTED', prNumber: 1 });
     expect(states(h).slice(-2)).toEqual(['PUSHING → CI_WAIT', 'CI_WAIT → ABORTED']);
-    expect(h.log(1)).toContain('INFO 푸시 뒤에 온 중단 요청 — PR 을 남기고 닫습니다');
+    expect(h.log(1)).toContain('INFO 푸시 뒤에 온 중단 요청 — PR을 남기고 닫습니다');
     expect(h.sent.some((m) => m.text.startsWith('[이슈] PR 올림'))).toBe(false); // CI 를 지켜본다는 알림은 보내지 않는다
     expect(h.github.comments.at(-1)!.body).toContain('자동 처리 중단');
     expect(h.github.closed).toEqual([]);
@@ -2235,7 +2235,7 @@ describe('PR 단계의 중단·재기동·한도(S13)', () => {
     expect(h.session(tried.id)).toMatchObject({ state: 'DONE', mergeKind: 'human_button' });
   });
 
-  test('C7(가): 봇의 SHA 를 적고 푸시한 뒤 head 를 옮기기 전에 끊겼으면 다음 확인이 그 head 를 봇의 것으로 이어 간다', async () => {
+  test('C7(가): 봇의 SHA를 적고 푸시한 뒤 head를 옮기기 전에 끊겼으면 다음 확인이 그 head를 봇의 것으로 이어 간다', async () => {
     // 기록 뒤·푸시 뒤 재기동: PR_FIXING → 병합 대기(재시작) → 확인이 GitHub head X(봇이 적어 둔 것)를 보고 head 를 옮겨 다시 알린다
     const h = setup();
     await toCiWait(h);
@@ -2253,13 +2253,13 @@ describe('PR 단계의 중단·재기동·한도(S13)', () => {
       state: 'MERGE_WAIT',
       headSha: x,
       ciState: 'pending',
-      waitReason: '봇의 커밋(abc1235)이 올라가 있음 — CI 를 다시 봅니다',
+      waitReason: '봇의 커밋(abc1235)이 올라가 있음 — CI를 다시 봅니다',
     });
     expect(JSON.parse(h.session(1).pushedShas)).toEqual([SHA1, x]); // 다른 커밋으로 읽지 않았다
     const wait = h.sent.filter((m) => m.level === 'wait');
     expect(wait).toHaveLength(waits + 1); // 같은 상태로 다시 — 새 head 로 다시 알린다
     expect(wait.at(-1)!.text).toContain('(head abc1235 → develop)');
-    expect(h.log(1)).toContain('REMOTE 봇이 올린 커밋 abc1235 이(가) PR head — head 를 옮기고 CI 를 처음부터 봅니다');
+    expect(h.log(1)).toContain('REMOTE 봇이 올린 커밋 abc1235이(가) PR head — head를 옮기고 CI를 처음부터 봅니다');
 
     // 다음 확인(10분 뒤): 그 head 의 CI 가 통과하면 CI 까닭이라 통과로 고쳐 쓴다(리뷰는 다시 돌리지 않는다)
     h.github.setPr(1, { checks: [ciRun('test', 'SUCCESS')] });
@@ -2292,7 +2292,7 @@ describe('PR 단계의 중단·재기동·한도(S13)', () => {
     expect(h3.session(1)).toMatchObject({ state: 'CI_WAIT', headSha: x });
   });
 
-  test('C7(가): 봇의 SHA 를 적은 뒤 푸시 전에 끊겼으면 원격 head 는 그대로 — 적어 둔 SHA 는 해가 없다', async () => {
+  test('C7(가): 봇의 SHA를 적은 뒤 푸시 전에 끊겼으면 원격 head는 그대로 — 적어 둔 SHA는 해가 없다', async () => {
     const h = setup();
     await toCiWait(h);
     const s = h.session(1);
@@ -2306,7 +2306,7 @@ describe('PR 단계의 중단·재기동·한도(S13)', () => {
     expect(h.log(1).some((l) => l.includes('봇이 올린 커밋'))).toBe(false);
   });
 
-  test('C7(가): 커밋한 사이 중단되면 올리지 않는다 — 봇의 SHA 도 적지 않는다', async () => {
+  test('C7(가): 커밋한 사이 중단되면 올리지 않는다 — 봇의 SHA도 적지 않는다', async () => {
     const h = setup();
     await toCiWait(h);
     h.agent.script.push(editing(h.git, ['A.java'], result('## 변경 요약\n- 고침')));
@@ -2317,7 +2317,7 @@ describe('PR 단계의 중단·재기동·한도(S13)', () => {
     expect(h.session(1).state).toBe('ABORTED');
     expect(h.git.calls.some((c) => c.startsWith('pushFollowUp'))).toBe(false);
     expect(JSON.parse(h.session(1).pushedShas)).toEqual([SHA1]);
-    expect(h.log(1)).toContain('INFO 커밋 abc1235 은(는) 만들었지만 그 사이 중단·종료 — 올리지 않음');
+    expect(h.log(1)).toContain('INFO 커밋 abc1235은(는) 만들었지만 그 사이 중단·종료 — 올리지 않음');
   });
 
   test('병합 뒤 정리가 재기동으로 끊겼으면 적어 둔 판정을 두고 이슈 코멘트를 다시 달지 않는다', async () => {
@@ -2336,7 +2336,7 @@ describe('PR 단계의 중단·재기동·한도(S13)', () => {
     expect(h.github.comments.length).toBe(comments); // 「병합됨」 코멘트가 한 번 더 달리지 않는다
     expect(h.github.closed).toEqual([{ repo: 'acme/shop', number: 1 }]); // 닫기는 다시 한다
     expect(lastSent(h)).toStartWith('[이슈] 예상하지 못한 병합 acme/shop#1');
-    expect(h.log(1)).toContain('REMOTE GitHub 에서 병합됨 — 봇이 부르지 않은 병합 (eeeeeee)');
+    expect(h.log(1)).toContain('REMOTE GitHub에서 병합됨 — 봇이 부르지 않은 병합 (eeeeeee)');
   });
 
   test('사용량 한도여도 GitHub 읽기·병합은 돈다(정한 것 (u))', async () => {

@@ -29,7 +29,7 @@ export interface AssetDeps {
 }
 
 /** Claude 가 분석 기록을 남기지 않고 끝난 자료 분석의 실패 이유. */
-export const NO_NOTES_MESSAGE = 'Claude 가 save_material_notes 로 분석을 남기지 않고 끝났습니다.';
+export const NO_NOTES_MESSAGE = 'Claude가 save_material_notes로 분석을 남기지 않고 끝났습니다.';
 
 /**
  * 자료(`materials/`: PDF·PPTX·이미지)와 설명(`briefs/`: TXT·MD). 설계 6.1, 6.4.
@@ -79,7 +79,7 @@ export class AssetService {
   updateBrief(id: number, text: string): AssetRow {
     const row = this.get(id);
     if (row.kind !== 'BRIEF') {
-      throw new InputError('설명만 고칠 수 있습니다.');
+      throw new InputError('설명만 수정할 수 있습니다.');
     }
     const clean = checkBriefText(text);
     writeFileSync(this.pathOf(row), clean, 'utf8');
@@ -154,7 +154,7 @@ export class AssetService {
     try {
       return readFileSync(this.pathOf(row), 'utf8');
     } catch (e) {
-      log.warn(`설명 파일을 읽지 못했습니다(${row.file}): ${(e as Error).message}`);
+      log.warn(`설명 파일을 불러오지 못했습니다(${row.file}): ${(e as Error).message}`);
       return '';
     }
   }

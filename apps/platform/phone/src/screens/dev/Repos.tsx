@@ -24,7 +24,7 @@ export function Repos() {
           <Loaded from={now}>
             {(d) =>
               d.projects.length === 0 ? (
-                <Empty>대상 저장소가 없습니다. 아래에서 더하세요.</Empty>
+                <Empty>대상 저장소가 없습니다. 아래에서 추가하세요.</Empty>
               ) : (
                 d.projects.map((p) => (
                   <div className="setting" key={p.path}>
@@ -32,8 +32,8 @@ export function Repos() {
                       {p.path}
                       {p.error !== undefined && <span className="muted">{p.error}</span>}
                     </span>
-                    <Act kind="danger" ask={`${p.path} 를 대상에서 뺄까요?`} run={() => change('remove', p.path)}>
-                      빼기
+                    <Act kind="danger" ask={`${p.path}를 대상에서 제거할까요?`} run={() => change('remove', p.path)}>
+                      제거
                     </Act>
                   </div>
                 ))
@@ -41,7 +41,7 @@ export function Repos() {
             }
           </Loaded>
         </Section>
-        <Section title="더하기">
+        <Section title="추가">
           <Loaded from={mine}>
             {(d) => {
               if (!d.ok) {
@@ -55,11 +55,11 @@ export function Repos() {
                     이름으로 찾기
                     <input value={find} autoCapitalize="none" autoCorrect="off" onChange={(e) => setFind(e.target.value)} />
                   </label>
-                  {shown.length === 0 && <Empty>더할 저장소가 없습니다.</Empty>}
+                  {shown.length === 0 && <Empty>추가할 저장소가 없습니다.</Empty>}
                   {shown.slice(0, 30).map((r) => (
                     <div className="setting" key={r.path}>
                       <span>{r.path}</span>
-                      <Act run={() => change('add', r.path)}>더하기</Act>
+                      <Act run={() => change('add', r.path)}>추가</Act>
                     </div>
                   ))}
                   {shown.length > 30 && <p className="muted">{shown.length - 30}개가 더 있습니다. 이름으로 찾으세요.</p>}

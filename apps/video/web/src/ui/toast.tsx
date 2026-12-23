@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
+import { notices } from '../lib/notices.ts';
+
 /** 토스트 안의 동작 하나(「보기」처럼 그 일의 화면으로 가는 단추). */
 export interface ToastAction {
   readonly label: string;
@@ -35,6 +37,10 @@ function dismiss(id: number): void {
 export function toast(msg: string, kind = '', action: ToastAction | null = null): void {
   if (msg === '') {
     return;
+  }
+  // 사라진 뒤에도 다시 볼 수 있게. 끝난 작업(동작이 달린다)은 서버의 알림으로 이미 남는다
+  if ((kind === 'err' || kind === 'warn') && action === null) {
+    notices.add(msg, kind);
   }
   const id = ++seq;
   set([...items, { id, msg, kind, action, fading: false }]);

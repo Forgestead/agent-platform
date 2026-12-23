@@ -27,7 +27,7 @@ export function Compare({ projectId, comps }: { readonly projectId: number; read
     try {
       await api.submit.compare(projectId);
       void app.loadActive();
-      toast('비교를 접수했습니다. Claude 가 분석한 문헌을 RESEARCH.md 와 하나씩 비교합니다.', 'ok');
+      toast('비교를 요청했습니다. Claude가 분석한 문헌을 RESEARCH.md와 하나씩 비교합니다.', 'ok');
     } catch (e) {
       toast(errorText(e), 'err');
     } finally {
@@ -47,7 +47,7 @@ export function Compare({ projectId, comps }: { readonly projectId: number; read
   if (comps.data === null) {
     return (
       <div className="card">
-        {comps.error === null ? <Skeleton lines={5} /> : <div className="callout err">비교 기록을 읽지 못했습니다: {comps.error}</div>}
+        {comps.error === null ? <Skeleton lines={5} /> : <div className="callout err">비교 기록을 불러오지 못했습니다: {comps.error}</div>}
       </div>
     );
   }
@@ -65,13 +65,13 @@ export function Compare({ projectId, comps }: { readonly projectId: number; read
           <b>내 연구(RESEARCH.md)와 참고 문헌 비교</b>
           <span className="hint">
             {d.comparable === 0
-              ? '분석을 마친 참고 문헌이 없어 비교할 수 없습니다. 「서재」에 PDF 를 넣고 분석이 끝나면 비교하세요.'
+              ? '분석을 마친 참고 문헌이 없어 비교할 수 없습니다. 「서재」에 PDF를 넣고 분석이 끝나면 비교하세요.'
               : `분석을 마친 문헌 ${d.comparable}편을 연구 개요와 비교해 관계·관련도·같은 점·다른 점·공백을 기록하고, 차별점과 공백을 정리합니다.`}
           </span>
         </div>
         {running === undefined ? null : (
           <span className="chip run" role="status">
-            <span className="spin" aria-hidden="true" /> {running.status === 'RUNNING' ? '비교하는 중' : '줄 서서 기다리는 중'}
+            <span className="spin" aria-hidden="true" /> {running.status === 'RUNNING' ? '비교하는 중' : '대기 중'}
             <button type="button" className="x" aria-label="비교 작업 중단" onClick={() => void abort(running.id)}>
               <Stop size={10} />
             </button>
@@ -118,7 +118,7 @@ export function Compare({ projectId, comps }: { readonly projectId: number; read
           <span className="sub">관련도 높은 순</span>
         </h2>
         {d.items.length > 0 ? (
-          <div className="chips rel-filter" role="group" aria-label="관계로 거르기">
+          <div className="chips rel-filter" role="group" aria-label="관계로 필터">
             <button
               type="button"
               className={`chip${rel === null ? ' accent' : ''}`}
@@ -144,7 +144,7 @@ export function Compare({ projectId, comps }: { readonly projectId: number; read
           <Empty small title="아직 비교 기록이 없습니다">
             <p>
               {d.comparable === 0
-                ? '먼저 「서재」에 논문 PDF 를 넣어 분석하세요.'
+                ? '먼저 「서재」에 논문 PDF를 넣어 분석하세요.'
                 : '위 「비교하기」를 누르면 문헌마다 내 연구와의 관계를 기록합니다.'}
             </p>
           </Empty>

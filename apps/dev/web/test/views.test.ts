@@ -1,9 +1,8 @@
-import type { AgentOverview } from '@api/agent.ts';
 import type { UsageSummary } from '@api/usage.ts';
 import { describe, expect, test } from 'bun:test';
 
 import { mdLite } from '../src/lib/md-lite.ts';
-import { batteryView, chipView, isUsageSummary } from '../src/ui/views.ts';
+import { batteryView, isUsageSummary } from '../src/ui/views.ts';
 
 const totals = { calls: 3, in: 1500, out: 250 };
 function usage(over: Partial<UsageSummary> = {}): UsageSummary {
@@ -32,7 +31,7 @@ describe('사용량 배터리', () => {
     expect(b.title).toContain('24시간 ↑2.5M ↓120k');
   });
 
-  test('구독 사용률: 남은 비율로 색, 이전 값 표시, 창 두 개의 리셋 시각', () => {
+  test('구독 사용률: 남은 비율로 색, 이전 값 표시, 창 두 개의 초기화 시각', () => {
     const plan = {
       fiveHour: { percent: 70.4, resetsAt: null, resetsAtText: '12/05 14:00' },
       sevenDay: { percent: 12, resetsAt: null, resetsAtText: '12/09 09:00' },
@@ -43,7 +42,7 @@ describe('사용량 배터리', () => {
     };
     const b = batteryView(usage({ plan, budget: { source: 'plan', capacity: 0, used: 0, usedPct: 70, remainingPct: 30, learned: false } }));
     expect(b).toMatchObject({ cls: 'warn', width: 30, label: '30% (이전 값)' });
-    expect(b.title).toContain('5시간 창 70% (리셋 12/05 14:00) · 7일 창 12% (리셋 12/09 09:00)');
+    expect(b.title).toContain('5시간 창 70% (초기화 12/05 14:00) · 7일 창 12% (초기화 12/09 09:00)');
     expect(
       batteryView(usage({ plan, budget: { source: 'plan', capacity: 0, used: 0, usedPct: 90, remainingPct: 10, learned: false } })).cls,
     ).toBe('err');
@@ -57,63 +56,11 @@ describe('사용량 배터리', () => {
     expect(isUsageSummary('x')).toBe(false);
   });
 
-  test('한도에 걸렸으면 리셋 시각, 조회 실패면 빈 게이지', () => {
+  test('한도에 걸렸으면 초기화 시각, 조회 실패면 빈 게이지', () => {
     const b = batteryView(usage({ limit: { active: true, until: null, untilText: '14:20', lastHitAt: null, message: null } }));
-    expect(b).toMatchObject({ cls: 'err', label: '한도 · 리셋 14:20' });
-    expect(b.title.startsWith('사용량 한도 도달 — 리셋 14:20\n')).toBe(true);
+    expect(b).toMatchObject({ cls: 'err', label: '한도 · 초기화 14:20' });
+    expect(b.title.startsWith('사용량 한도 도달 — 초기화 14:20\n')).toBe(true);
     expect(batteryView(null)).toMatchObject({ cls: 'err', width: 0, label: '사용량 조회 실패' });
-  });
-});
-
-function overview(over: Partial<AgentOverview> = {}): AgentOverview {
-  return {
-    enabled: true,
-    busy: false,
-    busyIds: [],
-    concurrency: 2,
-    slotIds: [],
-    prIds: [],
-    prAutomation: false,
-    activeIds: [],
-    activeRefs: [],
-    running: {},
-    limit: { active: false, until: null, untilText: null, lastHitAt: null, message: null },
-    activeId: null,
-    activeState: null,
-    activeRef: null,
-    nextRef: null,
-    subscribers: 0,
-    sessions: [],
-    ...over,
-  };
-}
-
-describe('에이전트 상태 칩', () => {
-  test('조회 실패·꺼짐·유휴(다음 세션)', () => {
-    expect(chipView(null)).toEqual({ cls: 'err', text: '에이전트 상태 조회 실패' });
-    expect(chipView(overview({ enabled: false }))).toEqual({ cls: 'err', text: '에이전트 비활성' });
-    expect(chipView(overview())).toEqual({ cls: '', text: '에이전트 유휴' });
-    expect(chipView(overview({ nextRef: 'shop#3' })).text).toBe('에이전트 유휴 · 다음 shop#3');
-  });
-
-  test('대표 세션: 상태 이름·색, 작업 중, 외 N건', () => {
-    expect(chipView(overview({ activeId: 7, activeIds: [7, 9], busyIds: [7], activeState: 'FIXING', activeRef: 'shop#7' }))).toEqual({
-      cls: 'run',
-      text: '작업 중 · 수정 중 · shop#7 외 1건',
-    });
-    expect(chipView(overview({ activeId: 7, activeIds: [7], activeState: 'DESIGN_WAIT', activeRef: 'shop#7' }))).toEqual({
-      cls: 'wait',
-      text: '설계 확인 대기 · shop#7',
-    });
-  });
-
-  test('PR 단계 상태의 이름·색', () => {
-    const one = (st: string) => chipView(overview({ activeId: 3, activeState: st, activeRef: 'shop#3', activeIds: [3] }));
-    expect(one('MERGE_WAIT')).toEqual({ cls: 'wait', text: '병합 대기 · shop#3' });
-    expect(one('CI_WAIT')).toEqual({ cls: 'run', text: 'CI 확인 중 · shop#3' });
-    expect(one('PR_FIXING')).toEqual({ cls: 'run', text: 'PR 수정 중 · shop#3' });
-    expect(one('PR_REVIEWING')).toEqual({ cls: 'run', text: 'PR 리뷰 중 · shop#3' });
-    expect(one('MERGING')).toEqual({ cls: 'run', text: '병합 중 · shop#3' });
   });
 });
 

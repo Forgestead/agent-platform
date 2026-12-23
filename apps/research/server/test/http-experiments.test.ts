@@ -142,7 +142,7 @@ test('파일 내려주기: 폴더 밖(.., 절대 경로, 밖을 가리키는 링
   expect((await rig.call('GET', `/api/projects/${p.id}/csv?path=experiments/001-x/model.bin`)).status).toBe(400);
 });
 
-test('재계획이 줄에 있거나 도는 중이면 승인을 409 로 거부한다(재계획이 버려지고 옛 계획으로 돌지 않게)', async () => {
+test('재계획이 줄에 있거나 도는 중이면 승인을 409로 거부한다(재계획이 버려지고 옛 계획으로 돌지 않게)', async () => {
   const p = await rig.project();
   const exp = await planned(p.id);
   let release = () => {};
@@ -164,7 +164,7 @@ test('재계획이 줄에 있거나 도는 중이면 승인을 409 로 거부한
   expect((await rig.call('POST', `/api/experiments/${exp.id}/approve`)).status).toBe(202);
 });
 
-test('계획 버리기, Windows 면 승인 거부와 이유', async () => {
+test('계획 버리기, Windows면 승인 거부와 이유', async () => {
   const p = await rig.project();
   const exp = await planned(p.id);
   expect((await rig.json<ExperimentView>('POST', `/api/experiments/${exp.id}/discard`, undefined, 200)).status).toBe('ABORTED');
@@ -175,7 +175,7 @@ test('계획 버리기, Windows 면 승인 거부와 이유', async () => {
   const other = await planned(q.id);
   const res = await rig.call('POST', `/api/experiments/${other.id}/approve`);
   expect(res.status).toBe(400);
-  expect(((await res.json()) as ErrorBody).result).toContain('Windows 에서는 실험을 실행하지 않습니다');
+  expect(((await res.json()) as ErrorBody).result).toContain('Windows에서는 실험을 실행하지 않습니다');
   const detail = await rig.json<ExperimentDetailView>('GET', `/api/experiments/${other.id}`);
   expect(detail.runBlocked).toContain('샌드박스');
   expect(detail.experiment.status).toBe('PLANNED');

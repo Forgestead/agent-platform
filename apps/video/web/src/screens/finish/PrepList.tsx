@@ -46,7 +46,7 @@ export function PrepList({ versionId, scenes }: { readonly versionId: number; re
         <span className="sp" />
         {done > 0 && (
           <button type="button" className="btn sm" onClick={() => save(new Set())}>
-            체크 지우기
+            체크 초기화
           </button>
         )}
         <button type="button" className="btn sm" onClick={() => void copy()} title="종류별 체크 목록을 마크다운 글로 복사합니다">

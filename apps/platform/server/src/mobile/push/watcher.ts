@@ -107,7 +107,7 @@ export class PushWatcher {
       for (const endpoint of new Set(result.gone)) {
         for (const d of this.#store.list().filter((x) => x.push?.endpoint === endpoint)) {
           this.#store.setPush(d.id, null);
-          log.info(`더는 없는 알림 구독이라 지웠습니다: ${d.id}`);
+          log.info(`더는 없는 알림 구독이라 삭제했습니다: ${d.id}`);
         }
       }
       return result.sent;
@@ -126,7 +126,7 @@ export class PushWatcher {
       const why = e instanceof Error ? e.message : String(e);
       if (this.#failed.get(source.platform) !== why) {
         this.#failed.set(source.platform, why);
-        log.warn(`${nameOf(source.platform)} 의 알릴 거리를 읽지 못했습니다: ${why}`);
+        log.warn(`${nameOf(source.platform)}의 알릴 거리를 불러오지 못했습니다: ${why}`);
       }
       return [];
     }

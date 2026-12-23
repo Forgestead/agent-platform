@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 
+import type { QueryFn } from '@forgestead/agent-core/claude/silent-session.ts';
+
 import { ClaudeSdkAgent } from '../../src/agent/claude/sdk-agent.ts';
-import type { QueryFn } from '../../src/agent/claude/silent-session.ts';
 import { agentSettings } from '../../src/setting/agent-settings.ts';
 import { check, config, fileCalls, recording, run, settings, usage } from './harness.ts';
 import type { Persisted, Scope } from './scope-rig.ts';

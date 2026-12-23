@@ -34,15 +34,15 @@ export const AUTO_MERGE_RANGES = {
 
 /** 위험 경로 입력칸의 안내(서버의 `normalizeRiskPattern` 규칙). */
 export const RISK_GUIDE =
-  '한 줄에 하나 · / 로 시작하면 저장소 루트 기준(아니면 어느 깊이든) · 폴더째는 끝에 / · # 로 시작하는 줄은 주석 · 대소문자 무시 · 줄 머리의 !, 그리고 ?·+·[]·{}·\\ 는 쓸 수 없음 · ** 는 조각 하나를 통째로(a/**/b)';
+  '한 줄에 하나 · /로 시작하면 저장소 루트 기준(아니면 어느 깊이든) · 폴더째는 끝에 / · #로 시작하는 줄은 주석 · 대소문자 무시 · 줄 머리의 !, 그리고 ?·+·[]·{}·\\ 는 쓸 수 없음 · **는 조각 하나를 통째로(a/**/b)';
 
 /** 고른 모드가 무엇을 하는지(선택 상자 아래 안내). 모르는 값이면 관찰의 글. */
 export function autoMergeModeNote(mode: string): string {
   if (mode === 'off') {
-    return '끔 — 병합 관문을 평가하지 않습니다. CI·리뷰를 통과한 PR 은 병합 대기로 알리고 사람이 병합합니다.';
+    return '끔 — 병합 관문을 평가하지 않습니다. CI·리뷰를 통과한 PR은 병합 대기로 알리고 사람이 병합합니다.';
   }
   if (mode === 'on') {
-    return '켬 — 관문의 조건을 모두 지난 PR 은 봇이 사람 확인 없이 병합합니다. 하나라도 걸리면 병합 대기로 알립니다.';
+    return '켬 — 관문의 조건을 모두 지난 PR은 봇이 사람 확인 없이 병합합니다. 하나라도 걸리면 병합 대기로 알립니다.';
   }
   return '관찰 — 관문을 평가해 「자동이었다면 병합/보류」만 남기고 병합은 사람이 합니다(에이전트 화면의 「PR」 탭과 아래 통계에서 봅니다).';
 }
@@ -57,8 +57,8 @@ export function pausedList(info: Pick<IssueAutomationView, 'mergePaused'> | null
 export function autoMergeOnConfirm(paused: IssueAutomationView['mergePaused']): string {
   let t =
     '자동 병합을 켤까요?\n' +
-    '조건을 모두 통과한 PR 을 봇이 사람 확인 없이 병합합니다(하루 상한·위험 경로·크기 상한 안에서). ' +
-    '켜기 전에 PR 을 올린 세션은 관문에서 걸려 사람에게 갑니다.';
+    '조건을 모두 통과한 PR을 봇이 사람 확인 없이 병합합니다(하루 상한·위험 경로·크기 상한 안에서). ' +
+    '켜기 전에 PR을 올린 세션은 관문에서 걸려 사람에게 갑니다.';
   if (paused.length > 0) {
     t += `\n\n자동 병합을 멈춘 저장소 ${paused.length}개 — 켜도 「다시 켜기」 전까지는 병합하지 않습니다:\n${paused.map((p) => `- ${p.project}: ${p.reason}`).join('\n')}`;
   }
@@ -68,9 +68,9 @@ export function autoMergeOnConfirm(paused: IssueAutomationView['mergePaused']): 
 /** 멈춘 저장소 「다시 켜기」의 확인 글. */
 export function resumeConfirm(p: IssueAutomationView['mergePaused'][number]): string {
   return (
-    `${p.project} 의 자동 병합을 다시 켤까요?\n` +
-    `멈춘 까닭: ${p.reason}\n` +
-    '사람이 직접 병합한 것이면 다시 켜도 됩니다. 다시 켜기 전에 PR 을 올린 세션은 관문에서 걸려 사람에게 갑니다.'
+    `${p.project}의 자동 병합을 다시 켤까요?\n` +
+    `멈춘 이유: ${p.reason}\n` +
+    '사람이 직접 병합한 것이면 다시 켜도 됩니다. 다시 켜기 전에 PR을 올린 세션은 관문에서 걸려 사람에게 갑니다.'
   );
 }
 
@@ -113,7 +113,7 @@ export function statsView(st: IssueAutomationStats): StatsView {
   return {
     title: `최근 ${num(st.days) || 30}일 · PR ${num(st.prs)}개`,
     rows: [
-      { key: 'prs', label: 'PR', value: `${num(st.prs)}개(이 기간에 PR 을 올린 자동화 세션)` },
+      { key: 'prs', label: 'PR', value: `${num(st.prs)}개(이 기간에 PR을 올린 자동화 세션)` },
       {
         key: 'merged',
         label: '병합',
@@ -124,11 +124,11 @@ export function statsView(st: IssueAutomationStats): StatsView {
         label: '관찰',
         value: `자동이었다면 병합 ${num(obs.wouldMerge)}(그중 사람이 병합 ${num(obs.humanMerged)}) · 자동이었다면 보류 ${num(obs.wouldHold)}`,
       },
-      { key: 'held', label: '보류 까닭', value: held.length > 0 ? held.map((h) => `${h.name} ${h.count}`).join(' · ') : '없음' },
+      { key: 'held', label: '보류 이유', value: held.length > 0 ? held.map((h) => `${h.name} ${h.count}`).join(' · ') : '없음' },
       {
         key: 'reviews',
         label: '리뷰',
-        value: `${num(rv.rounds)}회차 · 병합을 막는 지적 ${num(rv.important)} · 그 밖의 지적 ${num(rv.other)} · 고침 ${num(rv.fixed)} · 반박 ${num(rv.rebutted)}`,
+        value: `${num(rv.rounds)}회차 · 병합을 막는 지적 ${num(rv.important)} · 그 밖의 지적 ${num(rv.other)} · 수정됨 ${num(rv.fixed)} · 반박 ${num(rv.rebutted)}`,
       },
     ],
     held,
@@ -150,8 +150,8 @@ export function autoMergeDeployNotes(
   if (v.devBranchSaved !== true) {
     notes.push(
       on
-        ? `개발 브랜치를 정하지 않았습니다 — 이 체크 상자가 켜져 있어 기본 브랜치${at(v.devBranch)}로 올린 PR 도 자동 병합합니다.`
-        : `개발 브랜치를 정하지 않아 기본 브랜치${at(v.devBranch)}로 PR 을 올립니다 — 자동 병합하려면 개발 브랜치를 정하세요(또는 이 체크 상자를 켜세요).`,
+        ? `개발 브랜치를 정하지 않았습니다 — 이 체크 상자가 켜져 있어 기본 브랜치${at(v.devBranch)}로 올린 PR도 자동 병합합니다.`
+        : `개발 브랜치를 정하지 않아 기본 브랜치${at(v.devBranch)}로 PR을 올립니다 — 자동 병합하려면 개발 브랜치를 정하세요(또는 이 체크 상자를 켜세요).`,
     );
   } else if (v.devBranch && v.deployBranch && v.devBranch === v.deployBranch) {
     notes.push(

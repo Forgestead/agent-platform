@@ -125,8 +125,8 @@ function Settings({
       <label className="check">
         <input type="checkbox" checked={status.autoMerge} onChange={(e) => void save({ autoMerge: e.target.checked })} />
         <span>
-          검증을 통과하고 CI 가 초록이면 PR 을 자동으로 병합
-          <span className="hint"> 끄면 PR 만 올리고 병합은 GitHub 에서 직접 합니다.</span>
+          검증을 통과하고 CI를 통과하면 PR을 자동으로 병합
+          <span className="hint"> 끄면 PR만 올리고 병합은 GitHub에서 직접 합니다.</span>
         </span>
       </label>
       <div className="field">
@@ -143,8 +143,8 @@ function Settings({
           </button>
         </div>
         <span className="hint">
-          local 은 이 PC 에서 돌립니다. 다른 PC 는 ssh:&lt;호스트&gt;:&lt;그 PC 의 저장소 경로&gt; 로 적습니다(예: ssh:lab-pc:~/MSA). 실행
-          중인 실험은 바뀌지 않습니다.
+          local은 이 PC에서 실행합니다. 다른 PC는 ssh:&lt;호스트&gt;:&lt;그 PC의 저장소 경로&gt;로 적습니다(예: ssh:lab-pc:~/MSA). 실행 중인
+          실험은 바뀌지 않습니다.
         </span>
       </div>
     </div>

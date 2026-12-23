@@ -119,7 +119,7 @@ export class PairingService {
     this.sweep();
     const d = this.#store.get(id);
     if (d === null) {
-      throw notFound('기기가 없습니다(대기 시간이 지났거나 이미 지웠습니다).');
+      throw notFound('기기가 없습니다(대기 시간이 지났거나 이미 삭제했습니다).');
     }
     if (d.status === 'active') {
       return d;
@@ -139,7 +139,7 @@ export class PairingService {
     if (!this.#store.remove(id)) {
       throw notFound('기기가 없습니다.');
     }
-    log.info(`기기를 지웠습니다: ${id}`);
+    log.info(`기기를 삭제했습니다: ${id}`);
     for (const listener of this.#removed) {
       listener(id);
     }
@@ -174,7 +174,7 @@ function cleanName(raw: unknown): string {
   // 제어 문자를 빼고 앞뒤 공백을 지운다(화면과 로그에 그대로 나오므로)
   const text = typeof raw === 'string' ? raw.replace(/[\u0000-\u001f\u007f]/g, '').trim() : '';
   if (text === '') {
-    throw badInput('기기 이름을 적어 주세요.');
+    throw badInput('기기 이름을 입력해 주세요.');
   }
   if ([...text].length > DEVICE_NAME_MAX) {
     throw badInput(`기기 이름은 ${DEVICE_NAME_MAX}자까지입니다.`);

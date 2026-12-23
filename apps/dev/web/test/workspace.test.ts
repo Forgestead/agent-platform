@@ -457,18 +457,18 @@ describe('입력칸·긁어서 질문', () => {
     expect(quoteLines('l1\nl2\nl', 'ine3\nline4')).toEqual([3, 4]);
     // 앞 줄 끝의 줄바꿈부터 긁었으면 다음 줄부터
     expect(quoteLines('l1', '\nl2\nl3  ')).toEqual([2, 3]);
-    expect(quoteText({ text: 'a\nb', path: 'x/y.md', lines: [3, 4] })).toBe('`x/y.md` 3–4줄 의 이 부분:\n> a\n> b\n\n');
-    expect(quoteText({ text: 'a', path: 'x.md', lines: [5, 5] })).toBe('`x.md` 5줄 의 이 부분:\n> a\n\n');
+    expect(quoteText({ text: 'a\nb', path: 'x/y.md', lines: [3, 4] })).toBe('`x/y.md` 3–4줄의 이 부분:\n> a\n> b\n\n');
+    expect(quoteText({ text: 'a', path: 'x.md', lines: [5, 5] })).toBe('`x.md` 5줄의 이 부분:\n> a\n\n');
     expect(quoteText({ text: 'a', path: null, lines: null })).toBe('위 답변의 이 부분:\n> a\n\n');
     expect(quoteText({ text: 'x'.repeat(3100), path: null, lines: null })).toContain('…(이하 생략)');
   });
 });
 
-describe('넘겨받은 글 · 창 사이 신호', () => {
+describe('전달받은 내용 · 창 사이 신호', () => {
   const now = 1_000_000_000;
   test('ws.draft: 10분 지난 것·모양이 다른 것은 버린다', () => {
     expect(readDraft({ text: '할 일', from: '리서치 #3', at: now - 1000 }, now)).toEqual({ text: '할 일', from: '리서치 #3' });
-    expect(readDraft({ text: '할 일', at: now }, now)).toEqual({ text: '할 일', from: '넘겨받은 글' });
+    expect(readDraft({ text: '할 일', at: now }, now)).toEqual({ text: '할 일', from: '전달받은 내용' });
     expect(readDraft({ text: '할 일', at: now - 11 * 60_000 }, now)).toBeNull();
     expect(readDraft({ text: '', at: now }, now)).toBeNull();
     expect(readDraft({ text: 3, at: now }, now)).toBeNull();

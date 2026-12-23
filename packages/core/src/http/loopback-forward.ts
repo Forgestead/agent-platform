@@ -41,7 +41,7 @@ const HEADER_VALUE = /^[\t\x20-\x7e]*$/;
 export function forward(req: ForwardRequest): Promise<ForwardResponse> {
   return new Promise<ForwardResponse>((resolve, reject) => {
     if (!Number.isInteger(req.port) || req.port < 1 || req.port > 65535) {
-      reject(new RangeError(`포트는 1~65535 의 정수여야 합니다: ${req.port}`));
+      reject(new RangeError(`포트는 1~65535의 정수여야 합니다: ${req.port}`));
       return;
     }
     if (!PATH.test(req.path) || !TOKEN.test(req.method)) {

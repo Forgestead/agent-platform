@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 
 import { waitingItems } from '../src/screens/overview/waiting.ts';
 
-test('내 차례가 없으면 띠를 보이지 않는다(빈 목록)', () => {
+test('확인할 일이 없으면 띠를 보이지 않는다(빈 목록)', () => {
   expect(waitingItems({ experiments: [], candidates: 0, failedReferences: [] })).toEqual([]);
 });
 
@@ -24,9 +24,9 @@ test('있는 것만, 승인 대기 실험 -> 대기 후보 -> 분석 실패 차�
   // 문헌 상태 이름은 서재 표와 같은 라벨을 쓴다
   expect(items[2]?.label).toBe(REFERENCE_STATUS_LABELS.FAILED);
   // 여러 개면 목록으로, 무엇인지는 풍선 글로
-  expect(items[0]).toMatchObject({ href: '/experiments', hint: '계획을 보고 승인하거나 고치세요: #004 Batch 32, #005 Label smoothing' });
+  expect(items[0]).toMatchObject({ href: '/experiments', hint: '계획을 보고 승인하거나 수정하세요: #004 Batch 32, #005 Label smoothing' });
   expect(items[1]).toMatchObject({ href: '/literature?tab=search', hint: '검색 후보를 서재에 추가하거나 무시하세요' });
-  expect(items[2]).toMatchObject({ href: '/literature?tab=library&ref=12', hint: '다시 분석하거나 지우세요: scanned-notes' });
+  expect(items[2]).toMatchObject({ href: '/literature?tab=library&ref=12', hint: '다시 분석하거나 삭제하세요: scanned-notes' });
 });
 
 test('승인 대기 실험이 하나면 그 실험으로 바로 간다', () => {
@@ -36,5 +36,5 @@ test('승인 대기 실험이 하나면 그 실험으로 바로 간다', () => {
 
 test('풍선 글의 이름은 앞 3개까지만 적는다', () => {
   const [refs] = waitingItems({ experiments: [], candidates: 0, failedReferences: [1, 2, 3, 4, 5].map((id) => ({ id, title: `p${id}` })) });
-  expect(refs?.hint).toBe('다시 분석하거나 지우세요: p1, p2, p3 외 2개');
+  expect(refs?.hint).toBe('다시 분석하거나 삭제하세요: p1, p2, p3 외 2개');
 });

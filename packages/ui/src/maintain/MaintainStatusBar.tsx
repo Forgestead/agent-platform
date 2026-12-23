@@ -32,7 +32,7 @@ export function MaintainStatusBar({
           <span className="mrs">{repoSummary(status)}</span>
         </span>
       ) : (
-        <span className="mrepo err">저장소 상태를 읽지 못했습니다: {status.error}</span>
+        <span className="mrepo err">저장소 상태를 불러오지 못했습니다: {status.error}</span>
       )}
       <span className="sp" />
       {status.restart === 'manual' ? <span className="mhint">소스가 바뀌었습니다. 플랫폼을 껐다 켜면 반영됩니다.</span> : null}

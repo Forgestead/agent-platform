@@ -93,7 +93,7 @@ export function Workspace({ hash }: ScreenProps) {
                   id="wsIn"
                   ref={input.inputRef}
                   rows={2}
-                  placeholder="이 폴더에서 할 일을 적으세요. 예) 3장 실험 결과 표를 최신 로그로 다시 채워 줘   (Enter 전송 · Shift+Enter 줄바꿈 · @ 파일 넣기)"
+                  placeholder="이 폴더에서 할 일을 입력하세요. 예) 3장 실험 결과 표를 최신 로그로 다시 채워 줘   (Enter 전송 · Shift+Enter 줄바꿈 · @ 파일 넣기)"
                   value={input.text}
                   onChange={composer.onInput}
                   onKeyDown={composer.onKeyInput}

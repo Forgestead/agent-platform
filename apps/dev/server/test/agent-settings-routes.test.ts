@@ -54,7 +54,7 @@ describe('에이전트 설정 화면 API', () => {
       (await call('POST', '/api/agent-models', { devModel: ' Opus ', devEffort: 'HIGH', verifyModel: 'haiku', verifyEffort: 'low' })).body,
     ).toEqual({
       result:
-        '저장했습니다: 기획  Opus /HIGH · 개발  Opus /HIGH · 테스트 haiku/low · 리뷰 haiku/low (다음 실행부터 적용, 사용 불가 모델은 opus 로 대체)',
+        '저장했습니다: 기획  Opus /HIGH · 개발  Opus /HIGH · 테스트 haiku/low · 리뷰 haiku/low (다음 실행부터 적용, 사용 불가 모델은 opus로 대체)',
     });
     // 리뷰 칸 없이 저장하면(옛 화면) 리뷰는 저장하지 않는다 — 계속 테스트 값을 따른다
     expect(agent.models()).toEqual({
@@ -94,7 +94,7 @@ describe('에이전트 설정 화면 API', () => {
     const six = { devModel: 'opus', devEffort: 'high', verifyModel: 'haiku', verifyEffort: 'low' };
     expect((await call('POST', '/api/agent-models', { ...six, reviewModel: ' Sonnet ', reviewEffort: 'MEDIUM' })).body).toEqual({
       result:
-        '저장했습니다: 기획 opus/high · 개발 opus/high · 테스트 haiku/low · 리뷰 sonnet/medium (다음 실행부터 적용, 사용 불가 모델은 opus 로 대체)',
+        '저장했습니다: 기획 opus/high · 개발 opus/high · 테스트 haiku/low · 리뷰 sonnet/medium (다음 실행부터 적용, 사용 불가 모델은 opus로 대체)',
     });
     expect(agent.models()).toMatchObject({ verifyModel: 'haiku', verifyEffort: 'low', reviewModel: 'sonnet', reviewEffort: 'medium' });
     expect([settings.get('agent_review_model'), settings.get('agent_review_effort')]).toEqual(['sonnet', 'medium']);
@@ -162,7 +162,7 @@ describe('에이전트 설정 화면 API', () => {
 });
 
 describe('PR 리뷰 모델이 약해짐(자동 병합 정책 — PR #33 리뷰)', () => {
-  test('reviewWeakened: 모델의 급이 내려가거나 노력이 낮아지면 참, fable·opus 는 같은 급, 모르는 모델로 바뀌면 참', () => {
+  test('reviewWeakened: 모델의 급이 내려가거나 노력이 낮아지면 참, fable·opus는 같은 급, 모르는 모델로 바뀌면 참', () => {
     const r = (model: string, effort: string) => ({ model, effort });
     expect(reviewWeakened(r('opus', 'high'), r('haiku', 'high'))).toBe(true);
     expect(reviewWeakened(r('opus', 'high'), r('opus', 'medium'))).toBe(true);

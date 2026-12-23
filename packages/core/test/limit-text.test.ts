@@ -14,7 +14,7 @@ describe('한도 안내 문구', () => {
     expect(isLimitText('RateLimiter 가 rate limited 응답(429)을 냅니다. rate limit 설정은 config 에 있습니다.')).toBe(false);
   });
 
-  test('리셋 시각: 오늘 또는 내일', () => {
+  test('초기화 시각: 오늘 또는 내일', () => {
     const seoul = (d: number, h: number, m: number) => new Date(Date.UTC(2026, 10, d, h - 9, m));
     const now = seoul(12, 12, 1);
     expect(parseReset("You've hit your session limit · resets 2:20pm (Asia/Seoul)", now)).toEqual(seoul(12, 14, 20));
@@ -28,7 +28,7 @@ describe('한도 안내 문구', () => {
     expect(parseReset(null, now)).toBeNull();
   });
 
-  test('리셋 시각: 다른 시간대, 모르는 시간대', () => {
+  test('초기화 시각: 다른 시간대, 모르는 시간대', () => {
     const now = new Date(Date.UTC(2026, 10, 12, 10, 0));
     // 뉴욕(11월, UTC-5) 오후 2:20 = UTC 19:20
     expect(parseReset('resets 2:20pm (America/New_York)', now)).toEqual(new Date(Date.UTC(2026, 10, 12, 19, 20)));

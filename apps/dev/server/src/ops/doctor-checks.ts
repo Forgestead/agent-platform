@@ -46,11 +46,11 @@ export function databaseCheck(database: Pick<AppDatabase, 'db' | 'file'>, home?:
           'db',
           '데이터베이스',
           'warn',
-          `${detail} — 이 홈에 옛 판(Java)의 데이터(${EMBEDDED_DATA_DIR})가 있지만 옮기지 않았습니다`,
-          '앱을 끄고 이 홈 폴더에서 dev-agent --import . --replace 를 실행하면 옛 데이터를 옮깁니다. 새 판이 한 번 뜨며 만든 데이터(기본 스킬·알림)는 사본(dev-agent.db.before-import-<시각>)을 떠 둔 뒤 바꿉니다.',
+          `${detail} — 이 홈에 이전 버전(Java)의 데이터(${EMBEDDED_DATA_DIR})가 있지만 옮기지 않았습니다`,
+          '앱을 끄고 이 홈 폴더에서 dev-agent --import . --replace를 실행하면 옛 데이터를 옮깁니다. 새 버전이 한 번 뜨며 만든 데이터(기본 스킬·알림)는 사본(dev-agent.db.before-import-<시각>)을 떠 둔 뒤 바꿉니다.',
         );
       }
-      return check('db', '데이터베이스', 'ok', `${detail} · 옛 판에서 옮김(${imported.value ?? '?'})`);
+      return check('db', '데이터베이스', 'ok', `${detail} · 이전 버전에서 옮김(${imported.value ?? '?'})`);
     }
     return check('db', '데이터베이스', 'ok', detail);
   } catch (e) {
@@ -58,7 +58,7 @@ export function databaseCheck(database: Pick<AppDatabase, 'db' | 'file'>, home?:
       'db',
       '데이터베이스',
       'fail',
-      `내장 DB 를 읽지 못했습니다: ${short(e)}`,
+      `내장 DB를 불러오지 못했습니다: ${short(e)}`,
       '홈 폴더의 dev-agent.db 파일과 그 폴더의 권한, 남은 디스크 공간을 확인한 뒤 재시작하세요.',
     );
   }
@@ -73,7 +73,7 @@ export async function agentCheck(agent: Pick<CodingAgent, 'provider' | 'selfTest
     r.message,
     r.ok
       ? null
-      : 'Claude Code 를 설치하세요(npm i -g @anthropic-ai/claude-code 또는 공식 설치 프로그램). 위치가 특이하면 .env 의 CLAUDE_EXE_COMMAND 에 실행 파일 경로를 적습니다.',
+      : 'Claude Code를 설치하세요(npm i -g @anthropic-ai/claude-code 또는 공식 설치 프로그램). 위치가 특이하면 .env의 CLAUDE_EXE_COMMAND에 실행 파일 경로를 적습니다.',
   );
 }
 
@@ -100,7 +100,7 @@ export async function reviewCheck(
       'PR 리뷰',
       'warn',
       '/code-review 없음 — 내장 리뷰어로 대신합니다',
-      'Claude Code 를 올리세요(claude update 또는 설치 프로그램). 올리면 PR 리뷰가 /code-review 로 돕니다.',
+      'Claude Code를 올리세요(claude update 또는 설치 프로그램). 올리면 PR 리뷰가 /code-review로 실행됩니다.',
     );
   }
   const details = agent.health?.().details ?? {};
@@ -117,8 +117,8 @@ export async function reviewCheck(
     'review',
     'PR 리뷰',
     'warn',
-    `/code-review 를 쓸 수 있는지 확인하지 못함${version}`,
-    'Claude Code 가 실행되는지(코딩 에이전트 항목) 확인한 뒤 다시 점검하세요. 확인하지 못해도 리뷰는 돌려 보고, 명령이 없으면 내장 리뷰어로 대신합니다.',
+    `/code-review를 쓸 수 있는지 확인하지 못함${version}`,
+    'Claude Code가 실행되는지(코딩 에이전트 항목) 확인한 뒤 다시 점검하세요. 확인하지 못해도 리뷰는 돌려 보고, 명령이 없으면 내장 리뷰어로 대신합니다.',
   );
 }
 
@@ -143,8 +143,8 @@ export function loginCheck(exists: boolean, os: string, file: string, custom = f
       'login',
       'Claude 로그인',
       'warn',
-      `USAGE_CREDENTIALS_FILE 로 지정한 파일이 없습니다(${file})`,
-      '.env 의 경로를 확인하거나, 그 줄을 지워 기본 위치(~/.claude/.credentials.json)를 쓰세요. 그 파일을 읽지 못하는 동안 구독 사용률 게이지는 추정치로 표시됩니다.',
+      `USAGE_CREDENTIALS_FILE로 지정한 파일이 없습니다(${file})`,
+      '.env의 경로를 확인하거나, 그 줄을 지워 기본 위치(~/.claude/.credentials.json)를 쓰세요. 그 파일을 읽지 못하는 동안 구독 사용률 게이지는 추정치로 표시됩니다.',
     );
   }
   if (os === 'macOS') {
@@ -152,8 +152,8 @@ export function loginCheck(exists: boolean, os: string, file: string, custom = f
       'login',
       'Claude 로그인',
       'warn',
-      '로그인 파일이 없습니다(macOS 는 키체인에 저장되므로 정상일 수 있음)',
-      '터미널에서 claude 를 한 번 실행해 로그인돼 있는지 확인하세요. 구독 사용률은 Claude Code 에게 물어서 표시합니다.',
+      '로그인 파일이 없습니다(macOS는 키체인에 저장되므로 정상일 수 있음)',
+      '터미널에서 claude를 한 번 실행해 로그인돼 있는지 확인하세요. 구독 사용률은 Claude Code에게 물어서 표시합니다.',
     );
   }
   if (os !== 'Windows') {
@@ -162,10 +162,10 @@ export function loginCheck(exists: boolean, os: string, file: string, custom = f
       'Claude 로그인',
       'warn',
       `로그인 파일이 없습니다(${file})`,
-      '이 앱을 실행하는 계정으로 터미널에서 claude 를 실행해 로그인하세요(서비스로 띄우면 그 계정의 홈을 봅니다). 구독 사용률은 Claude Code 에게 물어서 표시합니다.',
+      '이 앱을 실행하는 계정으로 터미널에서 claude를 실행해 로그인하세요(서비스로 띄우면 그 계정의 홈을 봅니다). 구독 사용률은 Claude Code에게 물어서 표시합니다.',
     );
   }
-  return check('login', 'Claude 로그인', 'fail', '로그인 정보가 없습니다', '터미널에서 claude 를 실행해 로그인하세요(구독 계정).');
+  return check('login', 'Claude 로그인', 'fail', '로그인 정보가 없습니다', '터미널에서 claude를 실행해 로그인하세요(구독 계정).');
 }
 
 export function legacyEnvCheck(keys: LegacyKeys): Check {
@@ -188,8 +188,8 @@ export function workDirCheck(dir: string, isFile: (path: string) => boolean = is
         'workdir',
         '작업 디렉터리',
         'warn',
-        `${dir} — ${where}에 CLAUDE.md 가 있습니다`,
-        'ISSUE_WORK_DIR 을 다른 프로젝트 밖의 경로로 옮기세요(에이전트 세션이 상위 CLAUDE.md 를 읽습니다).',
+        `${dir} — ${where}에 CLAUDE.md가 있습니다`,
+        'ISSUE_WORK_DIR을 다른 프로젝트 밖의 경로로 옮기세요(에이전트 세션이 상위 CLAUDE.md를 읽습니다).',
       );
     }
     if (dirname(p) === p) {
@@ -236,8 +236,8 @@ export function readScopeCheck(places: readonly WorkPlace[], blocked: readonly s
     'readScope',
     '세션 읽기 범위',
     'warn',
-    `${hits.map((h) => `${h.name}(${show(h.path)})`).join(', ')} 가 세션이 읽지 못하는 폴더 안입니다`,
-    'Claude 세션은 ~/.forgestead 와 FORGESTEAD_RUN_DIR 안을 읽지 못합니다(알림 토큰). 설치·작업 디렉터리·작업 공간을 그 밖으로 옮기거나 FORGESTEAD_RUN_DIR 를 바꾸세요.',
+    `${hits.map((h) => `${h.name}(${show(h.path)})`).join(', ')}가 세션이 읽지 못하는 폴더 안입니다`,
+    'Claude 세션은 ~/.forgestead와 FORGESTEAD_RUN_DIR 안을 읽지 못합니다(알림 토큰). 설치·작업 디렉터리·작업 공간을 그 밖으로 옮기거나 FORGESTEAD_RUN_DIR를 바꾸세요.',
   );
 }
 
@@ -266,7 +266,7 @@ export function gitBashCheck(env: EnvMap, userHome: string, isFile: (path: strin
     'Git Bash',
     'warn',
     configured ? `찾지 못했습니다(CLAUDE_CODE_GIT_BASH_PATH: ${configured})` : '찾지 못했습니다',
-    'Claude Code 의 Bash 도구가 Git Bash 를 씁니다. Git for Windows 를 설치하세요(다른 곳에 두었으면 CLAUDE_CODE_GIT_BASH_PATH 에 bash.exe 경로).',
+    'Claude Code의 Bash 도구가 Git Bash를 씁니다. Git for Windows를 설치하세요(다른 곳에 두었으면 CLAUDE_CODE_GIT_BASH_PATH에 bash.exe 경로).',
   );
 }
 
@@ -286,12 +286,12 @@ export async function toolCheck(
 export function gitHint(os: string): string {
   const head = '저장소 clone·worktree·푸시에 필요합니다. ';
   if (os === 'Windows') {
-    return `${head}Git 을 설치하세요.`;
+    return `${head}Git을 설치하세요.`;
   }
   if (os === 'macOS') {
-    return `${head}xcode-select --install 이나 Homebrew(brew install git)로 설치하세요.`;
+    return `${head}xcode-select --install이나 Homebrew(brew install git)로 설치하세요.`;
   }
-  return `${head}패키지 관리자로 git 을 설치하세요(예: apt install git).`;
+  return `${head}패키지 관리자로 git을 설치하세요(예: apt install git).`;
 }
 
 /**

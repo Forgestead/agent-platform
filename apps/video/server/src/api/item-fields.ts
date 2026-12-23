@@ -48,7 +48,7 @@ export function itemFields(stage: StageName, data: StageData): Map<ItemKey, read
         { name: '이름', value: s.name },
         { name: '초', value: s.seconds },
         { name: '내레이션', value: s.narration },
-        { name: '화면 글', value: s.onScreenText },
+        { name: '화면 텍스트', value: s.onScreenText },
       ]);
     }
   } else {

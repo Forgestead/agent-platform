@@ -96,10 +96,10 @@ export class AgentPush {
           (verify.trim() === '' || verify === changeSummary.trim() ? '' : `\n\n## 검증 결과\n${verify}`) +
           `\n\n---\n_${this.#c.agentName()} 이슈 에이전트가 생성한 PR입니다. ` +
           (autoMergeOn
-            ? 'CI 와 리뷰를 확인하고 조건을 모두 지나면 봇이 병합합니다(아니면 병합 대기로 알립니다)._'
+            ? 'CI와 리뷰를 확인하고 조건을 모두 지나면 봇이 병합합니다(아니면 병합 대기로 알립니다)._'
             : auto
-              ? 'CI 를 확인한 뒤 병합 대기로 알립니다(병합은 사람이 합니다)._'
-              : '리뷰 후 Draft 를 해제하세요._');
+              ? 'CI를 확인한 뒤 병합 대기로 알립니다(병합은 사람이 합니다)._'
+              : '리뷰 후 Draft를 해제하세요._');
         const pr = await github.openPullRequest(p.path, branch, prBase, title, desc, !auto);
         prUrl = pr.url;
         s.prUrl = pr.url;
@@ -128,7 +128,7 @@ export class AgentPush {
           (hasPr ? `\n\nPR: ${prUrl}` : `\n\n브랜치: ${branchUrl}`) +
           `\n\n_${this.#c.agentName()} 이슈 에이전트_`;
         await github.comment(p.path, s.issueNumber, body);
-        events.emit(s.id, REMOTE, `이슈 #${s.issueNumber} 에 코멘트 남김`);
+        events.emit(s.id, REMOTE, `이슈 #${s.issueNumber}에 코멘트 남김`);
       } catch (e) {
         events.emit(s.id, ERROR, `이슈 코멘트 실패: ${abbreviate(messageOf(e), 200)}`);
         log.warn(`이슈 코멘트 실패 ${sessionRef(s)}: ${errorText(e)}`);
@@ -140,7 +140,7 @@ export class AgentPush {
       this.#c.pr.check.toCiWait(s, sha);
       if (this.#c.pr.abortRequested.delete(s.id)) {
         // 푸시한 뒤(PR·코멘트를 만드는 사이)에 온 중단(N5): 줄 선 `abort` 가 자리를 기다리는 동안 CI 확인이 끼어들지 않게 여기서 닫는다
-        events.emit(s.id, INFO, '푸시 뒤에 온 중단 요청 — PR 을 남기고 닫습니다');
+        events.emit(s.id, INFO, '푸시 뒤에 온 중단 요청 — PR을 남기고 닫습니다');
         await this.#c.pr.wait.abortPr(s, '사용자 요청');
         return;
       }
@@ -148,7 +148,7 @@ export class AgentPush {
         `${PFX}PR 올림 ${sessionRef(s)} — ${s.issueTitle}\nPR: ${prUrl} (head ${shortSha(sha)} → ${prBase})` +
           (autoMergeOn
             ? '\nCI·리뷰를 지켜보다가 자동 병합 조건을 모두 지나면 봇이 병합합니다(아니면 병합 대기로 알립니다).'
-            : '\nCI 를 지켜보다가 통과하면 병합 대기로 알립니다.') +
+            : '\nCI를 지켜보다가 통과하면 병합 대기로 알립니다.') +
           extra,
       );
       this.#c.schedule.startNextIfIdle();
@@ -176,12 +176,12 @@ export class AgentPush {
     const stat = await git.diffStat(dir);
     const diff = await git.diff(dir, 60_000);
     const prompt =
-      `작업트리의 변경을 보고 보고서를 작성하세요(코드를 수정하지 마세요). 이 변경은 이슈 '${s.issueTitle}' 에 대한 것입니다.\n\n` +
+      `작업트리의 변경을 보고 보고서를 작성하세요(코드를 수정하지 마세요). 이 변경은 이슈 '${s.issueTitle}'에 대한 것입니다.\n\n` +
       `--- git diff --stat ---\n${stat}\n\n--- git diff (앞부분, 생략될 수 있음) ---\n${diff}` +
       '\n\n다음 형식으로만 출력하세요(전체 1500자 이내):\n## 변경 요약\n(모듈/파일 묶음별 한 줄씩, 무엇을 왜 바꿨는지)\n' +
       `## 커밋 메시지\n(첫 줄은 \`feat|fix|docs|style|refactor|test|chore: 제목\`(50자 이내, 이 작업은 ${commitTypeFor(s.workType)}` +
       ` 권장), 빈 줄, 본문 2~5줄. 마지막 줄에 'Resolves #${s.issueNumber}')`;
-    events.emit(id, INFO, '변경 요약이 없어 diff 로 다시 생성합니다(읽기 전용 세션)');
+    events.emit(id, INFO, '변경 요약이 없어 diff로 다시 생성합니다(읽기 전용 세션)');
     const summarySession = this.#c.newId();
     this.#c.reviewerSessions.set(id, summarySession); // 중단이 이 세션도 끝낼 수 있게
     try {

@@ -101,7 +101,7 @@ export function projectRoutes(app: Hono, s: Services): void {
     const id = pathId(c.req.param('id'));
     const value = text(await jsonBody(c), 'text').trim();
     if (value === '') {
-      throw new InputError('할 일을 적어 주세요.');
+      throw new InputError('할 일을 입력해 주세요.');
     }
     if (value.length > MAX_TODO) {
       throw new InputError(`할 일은 ${MAX_TODO}자까지입니다.`);
@@ -130,7 +130,7 @@ export function projectRoutes(app: Hono, s: Services): void {
       .replace(/\s+/g, ' ')
       .trim();
     if (value === '') {
-      throw new InputError('발견을 적어 주세요.');
+      throw new InputError('발견을 입력해 주세요.');
     }
     if ([...value].length > FINDING_MAX) {
       throw new InputError(`발견은 ${FINDING_MAX}자까지입니다.`);

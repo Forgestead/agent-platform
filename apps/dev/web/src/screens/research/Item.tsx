@@ -80,7 +80,7 @@ export function Runner({
           <div className="nm" style={{ textTransform: 'none' }}>
             대기열
           </div>
-          <div className="sub">{overview?.limited ? '사용량 한도 — 리셋 뒤 자동 시작' : '앞선 질의가 끝나면 시작합니다'}</div>
+          <div className="sub">{overview?.limited ? '사용량 한도 — 초기화 뒤 자동 시작' : '앞선 질의가 끝나면 시작합니다'}</div>
         </div>
       </div>
     );
@@ -130,7 +130,7 @@ export const Item = memo(function Item({
           type="button"
           className={`btn sm ${registered ? '' : 'primary'}`}
           onClick={() => h.register(j)}
-          title="이 초안을 GitHub 이슈로 등록합니다(등록 전에 고칠 수 있음)"
+          title="이 초안을 GitHub 이슈로 등록합니다(등록 전에 수정할 수 있음)"
         >
           이슈로 등록
         </button>
@@ -162,7 +162,7 @@ export const Item = memo(function Item({
               type="button"
               className={`badge ${v[0]}`}
               style={{ cursor: 'pointer' }}
-              title={`${v[2]} — 눌러서 검증 내역 보기`}
+              title={`${v[2]} — 클릭하면 검증 내역 표시`}
               onClick={() => h.toggleVerify(j.id)}
             >
               {v[1]}
@@ -177,14 +177,14 @@ export const Item = memo(function Item({
             type="button"
             className="btn sm"
             onClick={() => h.workspace(j)}
-            title="이 결과를 작업 공간의 입력칸에 넣습니다 — 작업 공간을 고르고 할 일을 덧붙여 보내면 그 폴더에서 바로 작업합니다"
+            title="이 결과를 작업 공간의 입력칸에 넣습니다 — 작업 공간을 선택하고 할 일을 덧붙여 보내면 그 폴더에서 바로 작업합니다"
           >
             작업 공간으로
           </button>
           <button type="button" className="btn sm" onClick={() => h.copy(j)} title="마크다운 원문 복사">
             복사
           </button>
-          <a className="btn sm" href={appUrl(`/api/research/${j.id}/download`)} title={`research-${j.id}.md 내려받기`}>
+          <a className="btn sm" href={appUrl(`/api/research/${j.id}/download`)} title={`research-${j.id}.md 다운로드`}>
             .md
           </a>
         </div>
@@ -208,7 +208,7 @@ export const Item = memo(function Item({
             <ClaudeIcon />
           </span>
           <span>
-            {j.state === 'NEW' ? '대기열에서 차례를 기다리는 중' : '소스를 훑어 문서를 작성하는 중'}
+            {j.state === 'NEW' ? '대기 중' : '소스를 분석해 문서를 작성하는 중'}
             <span className="dots">
               <i />
               <i />
@@ -239,7 +239,7 @@ export const Item = memo(function Item({
               {names.map((n) => {
                 const src = `/api/research/${j.id}/attach/${encodeURIComponent(n)}`;
                 return (
-                  <a key={n} href={appUrl(src)} target="_blank" rel="noopener" title="첨부 이미지 — 눌러서 크게 보기">
+                  <a key={n} href={appUrl(src)} target="_blank" rel="noopener" title="첨부 이미지 — 클릭하면 크게 보기">
                     <img loading="lazy" src={appUrl(src)} alt="첨부 이미지" />
                   </a>
                 );

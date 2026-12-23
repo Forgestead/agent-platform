@@ -32,7 +32,7 @@ describe('재시작·종료 API(Java SystemController 와 같은 글)', () => {
     const s = setup(false);
     expect(await s.post('/api/system/restart')).toEqual({
       ok: false,
-      result: '감시자 없이 실행 중이라 다시 띄울 수 없습니다. 직접 종료 후 시작하세요.',
+      result: '감시자 없이 실행 중이라 재시작할 수 없습니다. 직접 종료 후 시작하세요.',
     });
     expect(await s.post('/api/system/shutdown')).toEqual({ ok: true, result: '종료합니다.' });
     await Bun.sleep(EXIT_DELAY_MS + 100);

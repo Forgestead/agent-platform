@@ -29,7 +29,7 @@ export function Governance({ projectId }: { readonly projectId: number }) {
     return res.error === null ? <Skeleton lines={5} /> : <div className="form-err">{res.error}</div>;
   }
   if (!g.present) {
-    return <Empty title="기준 문서가 없습니다">연구 폴더의 main 에 governance/ 폴더가 있어야 연구실의 에이전트가 돕니다.</Empty>;
+    return <Empty title="기준 문서가 없습니다">연구 폴더의 main에 governance/ 폴더가 있어야 연구실의 에이전트가 실행됩니다.</Empty>;
   }
   return (
     <div className="lab-gov">

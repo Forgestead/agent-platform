@@ -104,7 +104,7 @@ function runDirOf(raw: string | undefined, home: string): string {
   const text = raw.trim();
   const expanded = text === '~' ? home : text.startsWith('~/') || text.startsWith('~\\') ? join(home, text.slice(2)) : text;
   if (!isAbsolute(expanded)) {
-    log.warn(`${ENV_RUN_DIR} 는 절대 경로여야 합니다(받은 값: ${text}). 기본 폴더 ${defaultRunDir(home)} 를 씁니다.`);
+    log.warn(`${ENV_RUN_DIR}는 절대 경로여야 합니다(받은 값: ${text}). 기본 폴더 ${defaultRunDir(home)}를 씁니다.`);
     return defaultRunDir(home);
   }
   return resolve(expanded);
@@ -114,7 +114,7 @@ function runDirOf(raw: string | undefined, home: string): string {
 function selfUrl(self: PlatformSelf): string {
   knownPlatform(self.id);
   if (!Number.isInteger(self.port) || self.port < 1 || self.port > 65535) {
-    throw new RangeError(`포트는 1~65535 의 정수여야 합니다: ${self.port}`);
+    throw new RangeError(`포트는 1~65535의 정수여야 합니다: ${self.port}`);
   }
   return `http://127.0.0.1:${self.port}/`;
 }
@@ -187,7 +187,7 @@ export function announcePlatform(self: PlatformSelf, opts: PeerOptions): Announc
     const other = readAnnouncement(self.id, opts.runDir);
     if (other !== null && other.port !== self.port && pidAlive(other.pid) && (await probe(other, opts)) !== null) {
       log.warn(
-        `${known.name} 이 이미 떠 있어(${other.url}) 이 인스턴스(${url})는 알리지 않습니다. 다른 플랫폼의 전환 메뉴에는 먼저 뜬 것이 보입니다.`,
+        `${known.name}이 이미 떠 있어(${other.url})이 인스턴스(${url})는 알리지 않습니다. 다른 플랫폼의 전환 메뉴에는 먼저 뜬 것이 보입니다.`,
       );
       return false;
     }

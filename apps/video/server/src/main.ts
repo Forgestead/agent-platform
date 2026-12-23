@@ -8,6 +8,7 @@ import { readEnvFile } from '@forgestead/agent-core/config/env.ts';
 import { embeddedStatic } from '@forgestead/agent-core/http/embedded-static.ts';
 import { fileLogPath, log, startFileLog } from '@forgestead/agent-core/log.ts';
 import { announcePlatform } from '@forgestead/agent-core/platform/peers.ts';
+import { knownPlan } from '@forgestead/agent-core/usage/known-plan.ts';
 
 import { REQUEST_BODY_MAX_BYTES } from './api/limits.ts';
 import { APP_NAME, LOG_FILE } from './app-info.ts';
@@ -46,7 +47,7 @@ async function main(): Promise<void> {
   // 확인용 인스턴스는 다른 플랫폼에 알리지도 찾지도 않는다
   const config = checkOnly ? { ...loaded, peers: { ...loaded.peers, enabled: false } } : loaded;
   const listener = listenOrExit(checkOnly ? 0 : config.port, {
-    inUseHint: `실행 중인 ${APP_NAME} 를 끄거나 .env 의 ${ENV_KEYS.port} 를 바꾸세요.`,
+    inUseHint: `실행 중인 ${APP_NAME}를 종료하거나 .env의 ${ENV_KEYS.port}를 바꾸세요.`,
     // 자료 최대 크기(200MB)의 파일 하나를 올린 요청이 들게 한다. 넘기지 않으면 Bun 기본값 128MB 다
     maxRequestBodySize: REQUEST_BODY_MAX_BYTES,
   });
@@ -55,6 +56,7 @@ async function main(): Promise<void> {
   const executable = config.claudeExecutable ?? undefined;
   const services = createServices({ ...config, port: listener.port }, database, {
     program,
+    plan: knownPlan({ executable: config.claudeExecutable, ghConfigPrefix: 'video-agent-gh-' }),
     runClaude: (request) => runClaude(request, executable === undefined ? {} : { executable }),
   });
   services.start();

@@ -34,7 +34,7 @@ const RELOAD_DELAY_MS = 500;
 
 /** 알림 링크(`#ref=`)의 이슈가 목록에 없다 — 아무 일도 없는 것처럼 보이지 않게 알린다(목록은 최근 세션만 받는다). */
 function refMissing(ref: string): void {
-  toast(`${ref} 의 세션이 최근 ${OVERVIEW_LIMIT}개 목록에 없습니다.`, 'err');
+  toast(`${ref}의 세션이 최근 ${OVERVIEW_LIMIT}개 목록에 없습니다.`, 'err');
 }
 
 /**
@@ -146,7 +146,7 @@ export function useAgentSessions(hash: string) {
       if (dataRef.current?.id !== id && failedId.current !== id) {
         // 고른 세션을 못 읽었다 — 앞 세션이 남아 있으면 조작이 모두 막히므로 알린다(목록 조회가 다시 시도한다)
         failedId.current = id;
-        toast(`세션 #${id} 를 불러오지 못했습니다. 잠시 뒤 다시 시도합니다.`, 'err');
+        toast(`세션 #${id}를 불러오지 못했습니다. 잠시 뒤 다시 시도합니다.`, 'err');
       }
       return;
     }

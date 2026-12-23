@@ -13,7 +13,7 @@ export async function probeVersion(executable: string, timeoutMs: number = VERSI
     return { ok: false, message: `실행 실패: ${r.error.message}`, elapsedMs: elapsed() };
   }
   if (r.kind === 'timeout') {
-    return { ok: false, message: `claude --version 이 ${Math.round(timeoutMs / 1000)}초 안에 끝나지 않음`, elapsedMs: elapsed() };
+    return { ok: false, message: `claude --version이 ${Math.round(timeoutMs / 1000)}초 안에 끝나지 않음`, elapsedMs: elapsed() };
   }
   const output = `${r.out}${r.err}`.trim();
   return r.code === 0 && output !== ''

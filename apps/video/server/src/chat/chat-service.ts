@@ -60,7 +60,7 @@ export class ChatService {
     this.deps.projects.get(projectId);
     const text = message.trim();
     if (text === '') {
-      throw new InputError('메시지를 적어 주세요.');
+      throw new InputError('메시지를 입력해 주세요.');
     }
     if ([...text].length > CHAT_MESSAGE_MAX_CHARS) {
       throw new InputError(`메시지는 ${CHAT_MESSAGE_MAX_CHARS}자까지입니다.`);
@@ -128,7 +128,7 @@ export class ChatService {
     if (target === undefined) {
       const list = active.map((j) => `#${j.id} ${j.title}`).join(', ');
       throw new InputError(
-        `작업 #${jobId} 은 지금 돌고 있지 않습니다. ${list === '' ? '도는 작업이 없으니 바로 고치세요.' : `도는 작업: ${list}.`}`,
+        `작업 #${jobId}은 지금 돌고 있지 않습니다. ${list === '' ? '실행 중인 작업이 없으니 바로 수정하세요.' : `실행 중인 작업: ${list}.`}`,
       );
     }
     this.setWaits(projectId, [...this.waits(projectId).filter((w) => w.chat !== chatJobId), { chat: chatJobId, job: jobId }]);

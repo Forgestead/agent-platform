@@ -22,7 +22,7 @@ import { formStages, generalStages, STAGE_NAMES, stageBadges } from '../src/scre
 import { upFmt } from '../src/screens/settings/SystemCard.tsx';
 
 describe('설정 화면의 글 만들기', () => {
-  test('연동 부가 정보: 시각은 「전」, 걸린 시간은 ms·s, CLI 는 파일 이름만, 참거짓은 예/아니오', () => {
+  test('연동 부가 정보: 시각은 「전」, 걸린 시간은 ms·s, CLI는 파일 이름만, 참거짓은 예/아니오', () => {
     expect(detailValue('lastElapsedMs', 420)).toBe('420ms');
     expect(detailValue('lastElapsedMs', 1530)).toBe('1.5s');
     expect(detailValue('cli', '/usr/local/bin/claude')).toBe('claude');
@@ -75,7 +75,7 @@ describe('설정 화면의 글 만들기', () => {
 });
 
 describe('설정 구획', () => {
-  test('주소의 #s= 로 구획을 고르고, 없거나 모르면 시스템', () => {
+  test('주소의 #s= 로 구획을 선택하고, 없거나 모르면 시스템', () => {
     expect(SECTIONS.map((s) => s.id)).toEqual(['system', 'agent', 'projects', 'automation', 'skills', 'mcp']);
     expect(sectionOf('')).toBe('system');
     expect(sectionOf('#s=mcp')).toBe('mcp');
@@ -120,11 +120,9 @@ describe('이슈 자동화: PR 뒤', () => {
     ...over,
   });
 
-  test('PR 을 만들지 않는 설치면 적용되지 않는다고 알린다', () => {
+  test('PR을 만들지 않는 설치면 적용되지 않는다고 알린다', () => {
     expect(prAutomationNote(info())).toBeNull();
-    expect(prAutomationNote(info({ createPr: false }))).toBe(
-      'ISSUE_CREATE_PR=false 라 PR 을 만들지 않아 PR 뒤 자동화가 적용되지 않습니다.',
-    );
+    expect(prAutomationNote(info({ createPr: false }))).toBe('ISSUE_CREATE_PR=false라 PR을 만들지 않아 PR 뒤 자동화가 적용되지 않습니다.');
     expect(prAutomationNote(info({ createPr: false, prAutomation: false }))).toBeNull();
   });
 
@@ -141,12 +139,12 @@ describe('이슈 자동화: PR 뒤', () => {
     expect(rangeValue('6', 0, 5)).toBeNull();
   });
 
-  test('리뷰 수준(3.6.0): 끔·low·medium 과 고른 수준의 안내', () => {
+  test('리뷰 수준(3.6.0): 끔·low·medium과 선택한 수준의 안내', () => {
     expect(REVIEW_LEVELS.map((x) => x.value)).toEqual(['off', 'low', 'medium']);
     expect(REVIEW_LEVELS[0]?.label).toBe('끔');
     expect(reviewLevelNote('off')).toContain('리뷰 없이 병합 대기');
     expect(reviewLevelNote('low')).toContain('바뀐 줄의 버그만');
-    expect(reviewLevelNote('low')).toContain('시험 파일과 CLAUDE.md 는 보지 않습니다');
+    expect(reviewLevelNote('low')).toContain('테스트 파일과 CLAUDE.md는 보지 않습니다');
     expect(reviewLevelNote('medium')).toContain('CLAUDE.md 규칙');
     expect(reviewLevelNote('medium')).toContain('오래 걸리고');
     expect(reviewLevelNote('high')).toBe(reviewLevelNote('low')); // 모르는 값(더 새 서버)은 기본 수준의 글
@@ -210,7 +208,7 @@ describe('에이전트 모델 저장: 리뷰 칸은 바꿨을 때만 보낸다',
   });
 });
 
-describe('스킬 단계: PR 리뷰 규칙은 고른 스킬만(3.6.0)', () => {
+describe('스킬 단계: PR 리뷰 규칙은 선택한 스킬만(3.6.0)', () => {
   const ALL = ['analyze', 'fix', 'verify', 'research', 'maintain', 'workspace', 'review'];
   const GENERAL = ALL.slice(0, 6);
 
@@ -228,7 +226,7 @@ describe('스킬 단계: PR 리뷰 규칙은 고른 스킬만(3.6.0)', () => {
     expect(stageBadges([], [])).toEqual({ everywhere: false, keys: [] });
   });
 
-  test('고치기 폼: 가진 단계를 그대로 켠다 — 전 단계 스킬에 리뷰 규칙 칸을 켜면 일곱이 된다(리뷰만 남지 않게)', () => {
+  test('수정 폼: 가진 단계를 그대로 켠다 — 전 단계 스킬에 리뷰 규칙 칸을 켜면 일곱이 된다(리뷰만 남지 않게)', () => {
     expect(formStages(GENERAL)).toEqual(GENERAL);
     // 전 단계 스킬을 열어 「PR 리뷰 규칙」 한 칸을 더 켜고 저장하면 일반 단계가 그대로 남는다
     expect([...formStages(GENERAL), 'review']).toEqual(ALL);
@@ -241,19 +239,19 @@ describe('스킬 단계: PR 리뷰 규칙은 고른 스킬만(3.6.0)', () => {
 describe('이슈 자동화의 자동 병합 절(3.7.0)', () => {
   const PAUSED = [{ project: 'acme/shop', at: '2026-12-07T01:00:00Z', reason: '예상하지 못한 병합 (#101, abc1234)' }];
 
-  test('켬으로 바꿀 때의 확인 글: 사람 확인 없이 병합한다고 알리고, 멈춘 저장소가 있으면 그 목록과 까닭', () => {
+  test('켬으로 바꿀 때의 확인 글: 사람 확인 없이 병합한다고 알리고, 멈춘 저장소가 있으면 그 목록과 이유', () => {
     const t = autoMergeOnConfirm([]);
-    expect(t).toContain('조건을 모두 통과한 PR 을 봇이 사람 확인 없이 병합합니다');
+    expect(t).toContain('조건을 모두 통과한 PR을 봇이 사람 확인 없이 병합합니다');
     expect(t).not.toContain('멈춘 저장소');
     const p = autoMergeOnConfirm(PAUSED);
     expect(p).toContain('자동 병합을 멈춘 저장소 1개');
     expect(p).toContain('- acme/shop: 예상하지 못한 병합 (#101, abc1234)');
   });
 
-  test('다시 켜기의 확인 글에 저장소와 멈춘 까닭이 실린다', () => {
+  test('다시 켜기의 확인 글에 저장소와 멈춘 이유이 실린다', () => {
     const t = resumeConfirm(PAUSED[0]!);
-    expect(t.startsWith('acme/shop 의 자동 병합을 다시 켤까요?')).toBe(true);
-    expect(t).toContain('멈춘 까닭: 예상하지 못한 병합 (#101, abc1234)');
+    expect(t.startsWith('acme/shop의 자동 병합을 다시 켤까요?')).toBe(true);
+    expect(t).toContain('멈춘 이유: 예상하지 못한 병합 (#101, abc1234)');
   });
 
   test('멈춘 저장소 목록: 모양이 다른 값은 빼고, 목록이 아니면 빈 목록', () => {
@@ -286,7 +284,7 @@ describe('이슈 자동화의 자동 병합 절(3.7.0)', () => {
 
   test('위험 경로 안내는 서버 규칙(루트 기준·폴더째·쓸 수 없는 글자)을 모두 말한다', () => {
     expect(RISK_GUIDE).toContain('한 줄에 하나');
-    expect(RISK_GUIDE).toContain('/ 로 시작하면 저장소 루트 기준');
+    expect(RISK_GUIDE).toContain('/로 시작하면 저장소 루트 기준');
     expect(RISK_GUIDE).toContain('폴더째는 끝에 /');
     expect(RISK_GUIDE).toContain('?·+·[]·{}·\\ 는 쓸 수 없음');
   });
@@ -312,7 +310,7 @@ describe('이슈 자동화의 자동 병합 절(3.7.0)', () => {
     },
   };
 
-  test('통계 표: PR 수·병합 종류별·관찰·보류 까닭(많은 순, 항목 이름)·리뷰', () => {
+  test('통계 표: PR 수·병합 종류별·관찰·보류 이유(많은 순, 항목 이름)·리뷰', () => {
     const v = statsView(STATS);
     expect(v.title).toBe('최근 30일 · PR 12개');
     const row = (k: string) => v.rows.find((r) => r.key === k)?.value;
@@ -324,7 +322,7 @@ describe('이슈 자동화의 자동 병합 절(3.7.0)', () => {
       { name: '위험 규칙', count: 1 },
     ]);
     expect(row('held')).toBe('CI 통과 4 · mystery 2 · 위험 규칙 1');
-    expect(row('reviews')).toBe('9회차 · 병합을 막는 지적 4 · 그 밖의 지적 7 · 고침 3 · 반박 1');
+    expect(row('reviews')).toBe('9회차 · 병합을 막는 지적 4 · 그 밖의 지적 7 · 수정됨 3 · 반박 1');
     // 까닭은 서버의 글 그대로(화면이 글 노드로 그린다)
     expect(v.waiting).toEqual(STATS.waiting);
   });
@@ -352,7 +350,7 @@ describe('이슈 자동화의 자동 병합 절(3.7.0)', () => {
     // 개발 브랜치를 정하지 않음 — 켜지 않았으면 정하라고, 켰으면 기본 브랜치로 올린 PR 도 병합한다고
     const unsaved = { ...base, devBranchSaved: false, devBranch: 'main' };
     expect(autoMergeDeployNotes(unsaved, false)[0]).toContain('자동 병합하려면 개발 브랜치를 정하세요');
-    expect(autoMergeDeployNotes(unsaved, true)[0]).toContain('기본 브랜치(main)로 올린 PR 도 자동 병합합니다');
+    expect(autoMergeDeployNotes(unsaved, true)[0]).toContain('기본 브랜치(main)로 올린 PR도 자동 병합합니다');
     // 개발 = 배포
     const same = { ...base, devBranch: 'main' };
     expect(autoMergeDeployNotes(same, false)).toEqual([

@@ -17,7 +17,7 @@ const env = { VIDEO_AGENT_BROWSER: process.execPath, VIDEO_AGENT_FFMPEG: process
 
 const TOPICS = {
   episodes: [
-    { title: 'RAID 의 큰 그림', goal: '왜 디스크를 묶는지 안다.', covers: ['0. 이번 주 큰 그림'], targetSec: 180 },
+    { title: 'RAID의 큰 그림', goal: '왜 디스크를 묶는지 안다.', covers: ['0. 이번 주 큰 그림'], targetSec: 180 },
     { title: 'RAID-0 Striping', goal: '줄무늬 배치와 주소 계산을 안다.', covers: ['4. RAID-0'], targetSec: 180 },
   ],
 };
@@ -77,12 +77,12 @@ describe('강의 영상: 노트에서 영상까지', () => {
     await h.queue.idle();
     const list = h.episodes.list(id);
     expect(list.map((e) => [e.number, e.title, e.status])).toEqual([
-      [1, 'RAID 의 큰 그림', 'RENDERED'],
+      [1, 'RAID의 큰 그림', 'RENDERED'],
       [2, 'RAID-0 Striping', 'RENDERED'],
     ]);
     expect(list[0]!.videoSec).toBe(181.5);
     expect(r.calls.map((c) => c.cover)).toEqual([
-      { title: 'RAID 의 큰 그림', series: 'AI 데이터 시스템 3주차', part: '1편' },
+      { title: 'RAID의 큰 그림', series: 'AI 데이터 시스템 3주차', part: '1편' },
       { title: 'RAID-0 Striping', series: 'AI 데이터 시스템 3주차', part: '2편' },
     ]);
     expect(r.calls[0]!.outDir).toEndWith('outputs/episodes/1');
@@ -128,7 +128,7 @@ describe('강의 영상: 노트에서 영상까지', () => {
     expect(episodes[0]!.timeoutMs).toBe(40 * 60_000);
   });
 
-  test('저장 도구가 고칠 것을 돌려준다: 없는 참조, 목표에서 크게 벗어난 길이', async () => {
+  test('저장 도구가 수정할 것을 돌려준다: 없는 참조, 목표에서 크게 벗어난 길이', async () => {
     let outcome: unknown = null;
     h = harness({
       start: true,
@@ -161,7 +161,7 @@ describe('강의 영상: 노트에서 영상까지', () => {
     expect(() => h.episodes.startTopics(empty.id)).toThrow('정리 노트');
     const id = lectureProject(h);
     h.episodes.startTopics(id);
-    expect(() => h.episodes.startTopics(id)).toThrow('돌고 있습니다');
+    expect(() => h.episodes.startTopics(id)).toThrow('실행 중입니다');
     await h.queue.idle();
     expect(() => h.episodes.startTopics(id)).toThrow('다시 나눌 수 없습니다');
   });
@@ -172,14 +172,14 @@ describe('강의 영상: 노트에서 영상까지', () => {
       start: true,
       respond: behave,
       env,
-      renderEpisode: () => (fail ? Promise.reject(new Error('ffmpeg 가 멈췄습니다')) : rendered().fn({} as RenderOptions)),
+      renderEpisode: () => (fail ? Promise.reject(new Error('ffmpeg가 멈췄습니다')) : rendered().fn({} as RenderOptions)),
     });
     const id = lectureProject(h);
     h.episodes.startTopics(id);
     await h.queue.idle();
     const first = h.episodes.list(id)[0]!;
     expect(first.status).toBe('FAILED');
-    expect(first.error).toContain('ffmpeg 가 멈췄습니다');
+    expect(first.error).toContain('ffmpeg가 멈췄습니다');
     expect(first.visual).not.toBeNull();
     fail = false;
     h.episodes.render(first.id);

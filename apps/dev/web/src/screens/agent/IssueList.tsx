@@ -15,7 +15,7 @@ import { findRepo, initialRepo, repoEntries, repoEntryName, repoStatus, startCon
  * 있으면 요청이 없다(닫으면 읽던 조회를 끊는다). 시작·다시 시작은 `POST /api/issues-start` — 대상이 아니면 서버가 검사 뒤 대상에
  * 추가하고, 그러면 다른 화면에 알린다(`changed('projects')`).
  */
-const NO_REPOS = '고를 저장소가 없습니다 — 설정 탭 「시스템」의 설치 점검(GitHub 항목)에서 GitHub 토큰을 확인하세요';
+const NO_REPOS = '선택할 저장소가 없습니다 — 설정 탭 「시스템」의 설치 점검(GitHub 항목)에서 GitHub 토큰을 확인하세요';
 
 /** 시작 뒤 이슈·목록을 다시 읽기까지(서버가 세션을 만들 틈) */
 const AFTER_START_MS = 700;
@@ -301,8 +301,8 @@ export function IssueListDialog({
               id="ilFilter"
               type="search"
               autoComplete="off"
-              placeholder="저장소 이름 거르기"
-              aria-label="저장소 이름 거르기"
+              placeholder="저장소 이름 필터"
+              aria-label="저장소 이름 필터"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
             />
@@ -311,7 +311,7 @@ export function IssueListDialog({
               id="ilReload"
               type="button"
               disabled={reloading}
-              title="GitHub 에서 저장소 목록을 다시 읽습니다"
+              title="GitHub에서 저장소 목록을 새로고침합니다"
               onClick={() => void reloadRepos()}
             >
               새로고침
@@ -367,7 +367,7 @@ export function IssueListDialog({
           <div className="ilist" id="ilist">
             {entry === undefined && issues.status === 'idle' ? (
               repos.loading ? null : (
-                <div className="md-empty">저장소를 고르세요.</div>
+                <div className="md-empty">저장소를 선택하세요.</div>
               )
             ) : issues.status === 'loading' || issues.status === 'idle' ? (
               <>

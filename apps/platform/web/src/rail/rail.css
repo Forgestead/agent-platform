@@ -15,8 +15,16 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .dot { position: absolute; top: 8px; right: 16px; width: 8px; height: 8px; border-radius: 50%; background: var(--surface); border: 1.5px solid var(--muted); }
 .err .dot { background: var(--err); border-color: var(--err); }
 .busy .dot { background: var(--run); border-color: var(--run); animation: blink 1.2s infinite; }
+.use { flex: none; display: flex; flex-direction: column; align-items: center; gap: 5px; margin-bottom: 4px; padding: 8px 10px; border-radius: 11px;
+       color: var(--text2); font-size: 12px; line-height: 1.3; text-decoration: none; font-variant-numeric: tabular-nums; transition: background .12s; }
+.use:hover { background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); }
+.use:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.use b { font-weight: 600; }
+.use .bar { width: 100%; height: 4px; border-radius: 999px; background: var(--line2); overflow: hidden; }
+.use .bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.use.warn .bar i { background: var(--warn); } .use.err .bar i { background: var(--err); } .use.err b { color: var(--err); }
 .lost { font-size: 11px; line-height: 1.35; text-align: center; color: var(--err); }
 .lost:empty { display: none; }
 @keyframes blink { 0%, 100% { opacity: .35 } 50% { opacity: 1 } }
-@media (max-width: 720px) { nav { padding: 10px 5px; } .l { display: none; } .it { padding: 11px 0; } .n { right: 1px; } .dot { right: 8px; } }
+@media (max-width: 720px) { .use { padding: 8px 4px; font-size: 11px; } nav { padding: 10px 5px; } .l { display: none; } .it { padding: 11px 0; } .n { right: 1px; } .dot { right: 8px; } }
 @media (prefers-reduced-motion: reduce) { .busy .dot { animation: none; } }

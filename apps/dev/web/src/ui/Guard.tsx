@@ -22,7 +22,7 @@ export class Guard extends Component<{ readonly name: string; readonly children:
     return (
       <div className="callout err" role="alert" style={{ margin: 12 }}>
         <span>
-          {this.props.name}을(를) 그리지 못했습니다: {this.state.error.message} — 새로고침해 보세요.
+          {this.props.name} 화면을 표시하지 못했습니다: {this.state.error.message} — 새로고침하세요.
         </span>
       </div>
     );

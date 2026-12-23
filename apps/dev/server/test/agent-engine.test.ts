@@ -1008,7 +1008,7 @@ describe('중단', () => {
 // ── 한도 ─────────────────────────────
 
 describe('사용량 한도', () => {
-  test('한도 안내 글과 빈 결과: 리셋 시각을 읽어 한도 오류로 던지고, 실패로 세지 않는다', async () => {
+  test('한도 안내 글과 빈 결과: 초기화 시각을 읽어 한도 오류로 던지고, 실패로 세지 않는다', async () => {
     const e = engine(async function* (call) {
       const child = call.spawn();
       yield text("You've hit your session limit · resets 2:20pm (Asia/Seoul)");
@@ -1028,7 +1028,7 @@ describe('사용량 한도', () => {
     expect(e.agent.health().status).toBe('ok');
   });
 
-  test('한도 이벤트의 거부: 이벤트가 알려 준 리셋 시각을 쓴다', async () => {
+  test('한도 이벤트의 거부: 이벤트가 알려 준 초기화 시각을 쓴다', async () => {
     const resetsAt = Math.floor(Date.now() / 1000) + 3600;
     const e = engine(async function* (call) {
       const child = call.spawn();
@@ -1044,7 +1044,7 @@ describe('사용량 한도', () => {
     expect(error.message).toContain('한도에 도달했습니다.');
   });
 
-  test('리셋 시각을 알 수 없으면 30분 뒤로 본다', async () => {
+  test('초기화 시각을 알 수 없으면 30분 뒤로 본다', async () => {
     const e = engine(async function* (call) {
       const child = call.spawn();
       yield text('막혔습니다', 'rate_limit');

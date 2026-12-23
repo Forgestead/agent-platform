@@ -64,7 +64,7 @@ const healthyUser = (gh: FakeFetch, expiry?: string) =>
 const healthyRepo = (gh: FakeFetch, repo = 'own/repo') => gh.on(`GET /repos/${repo}`, 200, '{"id": 1}');
 
 describe('설치 점검 — GitHub', () => {
-  test('라벨이 비면 fail + 고치는 방법, GitHub 를 부르지 않는다', async () => {
+  test('라벨이 비면 fail + 고치는 방법, GitHub를 부르지 않는다', async () => {
     const gh = new FakeFetch();
     const c = await run(gh, ['own/repo'], { label: '  ' });
     expect(c.status).toBe('fail');
@@ -73,7 +73,7 @@ describe('설치 점검 — GitHub', () => {
     expect(gh.requests).toEqual([]);
   });
 
-  test('로컬 http 주소는 warn 이고 https 를 안내한다', async () => {
+  test('로컬 http 주소는 warn이고 https를 안내한다', async () => {
     const gh = new FakeFetch();
     healthyUser(gh);
     healthyRepo(gh);
@@ -93,7 +93,7 @@ describe('설치 점검 — GitHub', () => {
     expect(gh.requests).toEqual([]);
   });
 
-  test('꺼져 있으면 warn 이고 GitHub 를 부르지 않는다', async () => {
+  test('꺼져 있으면 warn이고 GitHub를 부르지 않는다', async () => {
     const gh = new FakeFetch();
     const c = await run(gh, ['own/repo'], { enabled: false });
     expect(c.status).toBe('warn');
@@ -101,7 +101,7 @@ describe('설치 점검 — GitHub', () => {
     expect(gh.requests).toEqual([]);
   });
 
-  test('토큰이 없으면 fail + 발급 방법(권한·재시작), GitHub 를 부르지 않는다', async () => {
+  test('토큰이 없으면 fail + 발급 방법(권한·재시작), GitHub를 부르지 않는다', async () => {
     const gh = new FakeFetch();
     const c = await run(gh, ['own/repo'], { token: '' });
     expect(c.status).toBe('fail');
@@ -111,7 +111,7 @@ describe('설치 점검 — GitHub', () => {
     expect(gh.requests).toEqual([]);
   });
 
-  test('401 이면 fail + 다시 발급하라는 안내, 토큰은 싣지 않는다', async () => {
+  test('401이면 fail + 다시 발급하라는 안내, 토큰은 싣지 않는다', async () => {
     const gh = new FakeFetch().on('GET /user', 401, '{"message": "Bad credentials"}');
     const c = await run(gh, ['own/repo']);
     expect(c.status).toBe('fail');
@@ -121,7 +121,7 @@ describe('설치 점검 — GitHub', () => {
     expect(text(c)).not.toContain(TOKEN);
   });
 
-  test('저장소 404 는 fail 이고 그 저장소 이름과 조직 안내를 싣는다', async () => {
+  test('저장소 404는 fail이고 그 저장소 이름과 조직 안내를 싣는다', async () => {
     const gh = new FakeFetch().on('GET /repos/own/hidden', 404, '{"message": "Not Found"}');
     healthyUser(gh, header(60));
     healthyRepo(gh);
@@ -134,7 +134,7 @@ describe('설치 점검 — GitHub', () => {
     expect(c.hint).toContain('조직');
   });
 
-  test('저장소 조회가 한도에 걸리면 fail 이 아니라 warn', async () => {
+  test('저장소 조회가 한도에 걸리면 fail이 아니라 warn', async () => {
     const gh = new FakeFetch().on('GET /repos/own/repo', 403, '{"message": "API rate limit exceeded"}', { 'x-ratelimit-remaining': '0' });
     healthyUser(gh, header(60));
     const c = await run(gh, ['own/repo']);
@@ -150,7 +150,7 @@ describe('설치 점검 — GitHub', () => {
     expect(gh.requests.map((r) => r.path)).toEqual(['/user', '/repos/own/a']);
   });
 
-  test('/user 가 한도(429)면 warn', async () => {
+  test('/user가 한도(429)면 warn', async () => {
     const gh = new FakeFetch().on('GET /user', 429, '{"message": "slow down"}');
     const c = await run(gh, ['own/repo']);
     expect(c.status).toBe('warn');
@@ -168,7 +168,7 @@ describe('설치 점검 — GitHub', () => {
     expect(c.hint).toContain('재시작');
   });
 
-  test('만료까지 15일이면 ok 이고 날짜와 읽기 확인을 보인다(고칠 것이 없으면 hint 키가 없다)', async () => {
+  test('만료까지 15일이면 ok이고 날짜와 읽기 확인을 보인다(수정할 것이 없으면 hint 키가 없다)', async () => {
     const gh = new FakeFetch();
     healthyUser(gh, header(15));
     healthyRepo(gh);
@@ -189,7 +189,7 @@ describe('설치 점검 — GitHub', () => {
     expect(c.detail).toContain('만료일 없음');
   });
 
-  test('/user 에 만료 헤더가 없으면 저장소 응답의 헤더를 쓴다', async () => {
+  test('/user에 만료 헤더가 없으면 저장소 응답의 헤더를 쓴다', async () => {
     const gh = new FakeFetch().on('GET /repos/own/repo', 200, '{"id": 1}', { [EXPIRATION_HEADER]: header(3) });
     healthyUser(gh);
     const c = await run(gh, ['own/repo']);
@@ -203,7 +203,7 @@ describe('설치 점검 — GitHub', () => {
     healthyRepo(gh);
     const c = await run(gh, ['own/repo']);
     expect(c.status).toBe('warn');
-    expect(c.detail).toContain('읽지 못했습니다');
+    expect(c.detail).toContain('불러오지 못했습니다');
   });
 
   test('이미 지난 만료일은 fail', async () => {
@@ -212,7 +212,7 @@ describe('설치 점검 — GitHub', () => {
     healthyRepo(gh);
     const c = await run(gh, ['own/repo']);
     expect(c.status).toBe('fail');
-    expect(c.detail).toContain('지났습니다');
+    expect(c.detail).toContain('만료되었습니다');
   });
 
   test('대상 저장소가 없으면 warn + owner/repo 추가 안내', async () => {
@@ -248,7 +248,7 @@ describe('설치 점검 — GitHub', () => {
     expect(c.hint).toContain('네트워크');
   });
 
-  test('/user 가 접근 불가(403·404)여도 저장소 확인으로 넘어간다', async () => {
+  test('/user가 접근 불가(403·404)여도 저장소 확인으로 넘어간다', async () => {
     const gh = new FakeFetch().on('GET /user', 403, '{"message": "Resource not accessible by personal access token"}');
     healthyRepo(gh);
     const c = await run(gh, ['own/repo']);
@@ -256,7 +256,7 @@ describe('설치 점검 — GitHub', () => {
     expect(c.detail).toContain('대상 저장소 1/1개 읽기 가능');
   });
 
-  test('저장소가 401 이면 조회 실패로 싣고, 재발급 안내는 여러 저장소여도 한 번만', async () => {
+  test('저장소가 401이면 조회 실패로 싣고, 재발급 안내는 여러 저장소여도 한 번만', async () => {
     const gh = new FakeFetch()
       .on('GET /repos/own/a', 401, '{"message": "Bad credentials"}')
       .on('GET /repos/own/b', 401, '{"message": "Bad credentials"}');
@@ -375,7 +375,7 @@ describe('PR 뒤 자동화의 CI 읽기 권한', () => {
     expect(calls).toEqual(['/user', ...Object.keys(all)]);
   });
 
-  test('더할 수 있는 권한(Actions·Commit statuses)이 빠졌으면 머리글의 이름으로 알리고 warn', async () => {
+  test('추가할 수 있는 권한(Actions·Commit statuses)이 빠졌으면 머리글의 이름으로 알리고 warn', async () => {
     const c = await checkWith({
       prAutomation: true,
       probes: {
@@ -386,7 +386,7 @@ describe('PR 뒤 자동화의 CI 읽기 권한', () => {
     });
     expect(c.status).toBe('warn');
     expect(c.detail).toContain('CI 읽기 권한 부족: Actions(actions=read) · Commit statuses(statuses=read)');
-    expect(c.hint).toContain('토큰 권한에 괄호 안의 권한(읽기)을 더하세요');
+    expect(c.hint).toContain('토큰 권한에 괄호 안의 권한(읽기)을 추가하세요');
     // 체크 실행은 읽혔다 — Checks 안내는 없다
     expect(text(c)).not.toContain('Checks');
     expect(text(c)).not.toContain('체크 실행');
@@ -405,10 +405,10 @@ describe('PR 뒤 자동화의 CI 읽기 권한', () => {
     expect(c.detail).toContain('이 토큰으로 체크 실행을 읽지 못함(Checks)');
     expect(c.detail).not.toContain('CI 읽기 권한 부족');
     expect(c.detail).not.toContain('checks=read'); // 더할 수 없는 권한 이름을 내밀지 않는다
-    expect(c.hint).toContain('fine-grained 토큰에는 Checks 권한이 없어 더할 수 없습니다');
+    expect(c.hint).toContain('fine-grained 토큰에는 Checks 권한이 없어 추가할 수 없습니다');
     expect(c.hint).toContain('classic 토큰(repo 범위)');
     expect(c.hint).toContain('사람에게 넘깁니다');
-    expect(c.hint).not.toContain('더하세요');
+    expect(c.hint).not.toContain('추가하세요');
   });
 
   test('둘 다 빠졌으면 따로 알린다', async () => {
@@ -422,8 +422,8 @@ describe('PR 뒤 자동화의 CI 읽기 권한', () => {
     });
     expect(c.status).toBe('warn');
     expect(c.detail).toContain('CI 읽기 권한 부족: Actions(actions=read) · 이 토큰으로 체크 실행을 읽지 못함(Checks)');
-    expect(c.hint).toContain('토큰 권한에 괄호 안의 권한(읽기)을 더하세요');
-    expect(c.hint).toContain('fine-grained 토큰에는 Checks 권한이 없어 더할 수 없습니다');
+    expect(c.hint).toContain('토큰 권한에 괄호 안의 권한(읽기)을 추가하세요');
+    expect(c.hint).toContain('fine-grained 토큰에는 Checks 권한이 없어 추가할 수 없습니다');
   });
 
   test('토큰 발급 안내는 설치 점검이 실제로 하는 것만 말한다', async () => {
@@ -435,10 +435,10 @@ describe('PR 뒤 자동화의 CI 읽기 권한', () => {
       NOW,
     );
     expect(c.hint).toContain('Checks 권한은 fine-grained 토큰에 없습니다');
-    expect(c.hint).not.toContain('Actions 로 충분한지');
+    expect(c.hint).not.toContain('Actions로 충분한지');
   });
 
-  test('머리글이 없으면 이름만, 403·404 가 아닌 실패(한도·연결)는 부족으로 치지 않는다', async () => {
+  test('머리글이 없으면 이름만, 403·404가 아닌 실패(한도·연결)는 부족으로 치지 않는다', async () => {
     const limited: Probe = {
       ok: false,
       status: 429,

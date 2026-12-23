@@ -54,3 +54,12 @@ export function Head({ title, sub, children }: { readonly title: string; readonl
     </header>
   );
 }
+
+/** 다시 확인하는 아이콘 단추. 확인하는 동안 돈다. */
+export function RefreshButton({ label, busy, onClick }: { readonly label: string; readonly busy: boolean; readonly onClick: () => void }) {
+  return (
+    <button type="button" className={`icon-btn ${busy ? 'spin' : ''}`} title={label} aria-label={label} disabled={busy} onClick={onClick}>
+      <Icon d="M20 11a8 8 0 0 0-14.3-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14.3 4L20 15M20 20v-5h-5" size={17} />
+    </button>
+  );
+}

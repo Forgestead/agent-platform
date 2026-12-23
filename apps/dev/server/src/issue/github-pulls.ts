@@ -109,7 +109,7 @@ export class GitHubPulls {
         first = page.status;
       } else if (page.status.headRefOid !== first.headRefOid) {
         // 쪽을 넘기는 사이 푸시가 왔다 — 두 커밋의 체크를 섞어 판정하지 않는다(부르는 쪽이 다음 주기에 다시 읽는다)
-        throw new GitHubError('OTHER', 200, 'PR 상태를 읽는 사이 PR head 가 바뀌었습니다');
+        throw new GitHubError('OTHER', 200, 'PR 상태를 읽는 사이 PR head가 바뀌었습니다');
       } else {
         more.push(page.status);
       }

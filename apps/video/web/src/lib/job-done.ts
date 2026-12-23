@@ -52,10 +52,10 @@ export function jobDone(job: JobView): JobDone | null {
     questions?: unknown;
   };
   if (result.saved === true && typeof result.version === 'number') {
-    return { ...base, kind: 'ok', text: `${label} ${result.version}판이 나왔습니다.` };
+    return { ...base, kind: 'ok', text: `${label} 새 버전(v${result.version})을 만들었습니다.` };
   }
   if (result.saved === false && typeof result.questions === 'number' && result.questions > 0) {
-    return { ...base, kind: '', text: `${label} 작업이 새 판 없이 「확인할 것」 ${result.questions}개를 남겼습니다.` };
+    return { ...base, kind: '', text: `${label} 작업이 새 버전 없이 「확인할 것」 ${result.questions}개를 남겼습니다.` };
   }
   return { ...base, kind: 'ok', text: `${job.title} 작업이 끝났습니다.` };
 }

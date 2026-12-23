@@ -67,11 +67,11 @@ export const JOB_KIND_LABELS: Readonly<Record<JobKind, string>> = {
   PLAN: '기획',
   SCRIPT: '대본',
   SCENES: '장면',
-  REVISE: '다시 하기',
+  REVISE: '피드백 반영',
   TOPICS: '주제 나누기',
-  EPISODE: '편 대본, 화면',
-  RENDER: '영상 만들기',
-  UPLOAD: '유튜브 올리기',
+  EPISODE: '강의 대본',
+  RENDER: '영상 생성',
+  UPLOAD: '유튜브 업로드',
   CHAT: '채팅',
 };
 

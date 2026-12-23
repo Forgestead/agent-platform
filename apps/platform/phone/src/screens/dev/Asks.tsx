@@ -28,7 +28,7 @@ export function Asks() {
       <Loaded from={list}>
         {(d) =>
           d.threads.length === 0 ? (
-            <Empty>아직 질문이 없습니다. 코드에 대해 물으면 Claude 가 저장소를 읽고 답합니다.</Empty>
+            <Empty>아직 질문이 없습니다. 코드에 대해 물으면 Claude가 저장소를 읽고 답합니다.</Empty>
           ) : (
             d.threads.map((t) => (
               <Row
@@ -92,7 +92,7 @@ export function NewAsk() {
       </main>
       <Composer
         placeholder="무엇을 알아볼까요?"
-        blocked={projects.length === 0 && all.length > 0 ? '볼 저장소를 하나 이상 고르세요.' : null}
+        blocked={projects.length === 0 && all.length > 0 ? '볼 저장소를 하나 이상 선택하세요.' : null}
         send={async (question) => {
           const res = await hub.form<Submitted>('dev', '/api/research', {
             question,

@@ -77,26 +77,26 @@ export class PrWait {
     const from = s.state;
     this.#c.check.forgetPrChecks(id);
     if (from === PR_FIXING && s.claudeSessionId !== null && agent.kill(s.claudeSessionId)) {
-      events.emit(id, INFO, 'GitHub 에서 PR 이 끝나 돌던 수정 세션을 종료');
+      events.emit(id, INFO, 'GitHub에서 PR이 끝나 돌던 수정 세션을 종료');
     }
     if (from === PR_REVIEWING) {
-      this.#c.review.killReview(id, 'GitHub 에서 PR 이 끝나');
+      this.#c.review.killReview(id, 'GitHub에서 PR이 끝나');
     }
     const settle = (task: () => Promise<void>): void =>
       this.#c.queue.isBusy(id) ? this.#c.queue.submitFor(id, task, { slot: false }) : this.#c.queue.submit(task);
     if (!o.merged) {
-      s.lastError = 'PR 이 병합 없이 닫힘';
-      events.emit(id, REMOTE, 'PR 이 GitHub 에서 병합 없이 닫힘');
+      s.lastError = 'PR이 병합 없이 닫힘';
+      events.emit(id, REMOTE, 'PR이 GitHub에서 병합 없이 닫힘');
       this.#c.host.transition(s, ABORTED);
       settle(async () => {
         await this.#c.host.cleanup(s);
-        notifier.send(`${PFX}중단됨 ${sessionRef(s)} (PR 이 병합 없이 닫힘). 브랜치는 남겼습니다. 다시 시작: 이슈 ${sessionRef(s)}`);
+        notifier.send(`${PFX}중단됨 ${sessionRef(s)} (PR이 병합 없이 닫힘). 브랜치는 남겼습니다. 다시 시작: 이슈 ${sessionRef(s)}`);
         this.#c.host.startNextIfIdle();
       });
       return;
     }
     const kind = this.#c.merge.mergeKindOf(s, from, o.head, o.mergedAt ?? null);
-    events.emit(id, REMOTE, `GitHub 에서 병합됨${kind === 'unexpected' ? ' — 봇이 부르지 않은 병합' : ''} (${shortSha(o.mergeSha)})`);
+    events.emit(id, REMOTE, `GitHub에서 병합됨${kind === 'unexpected' ? ' — 봇이 부르지 않은 병합' : ''} (${shortSha(o.mergeSha)})`);
     this.#c.host.transition(s, MERGING);
     settle(() => this.#c.merge.afterMerge(id, o.mergeSha, kind, from));
   }
@@ -121,7 +121,7 @@ export class PrWait {
     s.feedbackRounds += 1;
     s.waitReason = null;
     this.#c.host.transition(s, PR_FIXING);
-    events.emit(id, INFO, '병합 대기 피드백 — 같은 수정 세션이 고쳐 PR 에 커밋을 더합니다(작업 줄 자리를 기다림)');
+    events.emit(id, INFO, '병합 대기 피드백 — 같은 수정 세션이 고쳐 PR에 커밋을 더합니다(작업 줄 자리를 기다림)');
     this.#c.queue.submitFor(id, () => this.#c.fix.prFix(id, { kind: 'human', feedback: raw }));
   }
 
@@ -130,7 +130,7 @@ export class PrWait {
     const ref = sessionRef(s);
     this.#c.d.events.emit(s.id, INFO, `병합 대기 답변 — 병합·피드백이 아니라 적용하지 않음: ${abbreviate(raw, 80)}`);
     this.#c.d.notifier.send(
-      `${PFX}${ref} 는 병합 대기입니다 — 「${abbreviate(raw, 20)}」은 병합으로 읽지 않습니다. ` +
+      `${PFX}${ref}는 병합 대기입니다 — 「${abbreviate(raw, 20)}」은 병합으로 읽지 않습니다. ` +
         `병합하려면 화면의 「병합」 버튼을 누르고, 고치게 하려면 내용을 답변으로 적어 주세요.`,
     );
   }
@@ -146,12 +146,12 @@ export class PrWait {
     const s = this.#c.d.sessions.find(id);
     if (s === null || s.state !== MERGE_WAIT) {
       const what = s === null ? `세션 ${id}` : `${sessionRef(s)}(지금 ${s.state})`;
-      return { ok: false, result: `${what} 는 병합 대기가 아닙니다. 화면을 새로고침해 주세요.` };
+      return { ok: false, result: `${what}는 병합 대기가 아닙니다. 화면을 새로고침해 주세요.` };
     }
     if (sha !== s.headSha) {
       return {
         ok: false,
-        result: `PR head 가 바뀌었습니다(보신 것 ${shortSha(sha)} → 지금 ${shortSha(s.headSha)}). 화면을 새로고침해 바뀐 내용을 확인해 주세요.`,
+        result: `PR head가 바뀌었습니다(보신 것 ${shortSha(sha)} → 지금 ${shortSha(s.headSha)}). 화면을 새로고침해 바뀐 내용을 확인해 주세요.`,
       };
     }
     const generation = this.#c.host.waitGeneration(id);
@@ -201,7 +201,7 @@ export class PrWait {
     if (s.state === MERGING) {
       this.#c.abortRequested.add(id); // #humanMerge·#afterMerge 가 결과를 보고 처리한다
       events.emit(id, INFO, '중단 요청 — 병합 호출이 끝난 뒤 결과를 보고 처리합니다');
-      return `${sessionRef(s)} 는 병합 호출 중입니다. 호출이 끝나면 병합되지 않았을 때만 중단합니다.`;
+      return `${sessionRef(s)}는 병합 호출 중입니다. 호출이 끝나면 병합되지 않았을 때만 중단합니다.`;
     }
     if (this.#c.queue.isBusy(id)) {
       this.#c.abortRequested.add(id);
@@ -241,7 +241,7 @@ export class PrWait {
           s.prNumber,
           `:robot: 자동 처리 중단 (${reason}) — PR·브랜치는 그대로 둡니다.\n\n_${this.#c.host.agentName()} 이슈 에이전트_`,
         );
-        events.emit(id, REMOTE, `PR #${s.prNumber} 에 중단 코멘트 남김`);
+        events.emit(id, REMOTE, `PR #${s.prNumber}에 중단 코멘트 남김`);
       } catch (e) {
         events.emit(id, ERROR, `PR 코멘트 실패: ${abbreviate(messageOf(e), 200)}`);
       }

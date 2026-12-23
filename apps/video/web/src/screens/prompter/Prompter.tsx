@@ -38,7 +38,7 @@ export function PrompterButton(props: {
         className={props.className ?? 'btn sm'}
         onClick={() => setOpen(true)}
         disabled={empty}
-        title={empty ? '읽을 내레이션이 없습니다' : '내레이션을 크게 띄워 읽는 속도로 흘립니다(녹음할 때)'}
+        title={empty ? '읽을 내레이션이 없습니다' : '내레이션을 크게 표시하고 읽는 속도에 맞춰 스크롤합니다(녹음할 때)'}
       >
         프롬프터
       </button>
@@ -294,7 +294,7 @@ function Prompter(props: {
                 >
                   {s.narration.trim() === '' ? <span className="muted">(내레이션 없음, {seconds(s.seconds)} 화면만)</span> : s.narration}
                 </p>
-                {s.onScreenText !== '' && <div className="post">화면 글: {s.onScreenText}</div>}
+                {s.onScreenText !== '' && <div className="post">화면 텍스트: {s.onScreenText}</div>}
               </section>
             ))}
             <div className="pend">끝</div>

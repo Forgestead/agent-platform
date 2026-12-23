@@ -32,16 +32,16 @@ export async function selfCheck(port: number): Promise<boolean> {
   try {
     const status = await get(port, '/api/system/status');
     if (status.status !== 200) {
-      log.error(`상태 API 가 ${status.status} 로 답했습니다.`);
+      log.error(`상태 API가 ${status.status}로 답했습니다.`);
       return false;
     }
     console.log(status.body);
     const page = await get(port, '/');
     if (page.status !== 200 || !page.body.includes('id="root"')) {
-      log.error(`첫 화면이 뜨지 않습니다(${page.status}). 화면 앱을 넣지 않은 빌드인지 보세요.`);
+      log.error(`첫 화면이 뜨지 않습니다(${page.status}). 화면 앱이 빠진 빌드인지 확인하세요.`);
       return false;
     }
-    log.info('기동 확인: 상태 API 와 첫 화면이 답했습니다.');
+    log.info('기동 확인: 상태 API와 첫 화면이 답했습니다.');
     const file = fileLogPath();
     if (file === null || !existsSync(file)) {
       log.error('로그 파일에 쓰지 못했습니다.');
@@ -57,7 +57,7 @@ export async function selfCheck(port: number): Promise<boolean> {
 async function get(port: number, path: string): Promise<LoopbackResponse> {
   const abort = new AbortController();
   const timer = setTimeout(
-    () => abort.abort(new Error(`${path} 가 ${CHECK_TIMEOUT_MS / 1000}초 안에 답하지 않았습니다.`)),
+    () => abort.abort(new Error(`${path}가 ${CHECK_TIMEOUT_MS / 1000}초 안에 답하지 않았습니다.`)),
     CHECK_TIMEOUT_MS,
   );
   try {

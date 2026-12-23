@@ -108,7 +108,7 @@ export class AgentView {
   async mergeWaitDiff(s: IssueSession): Promise<string> {
     const d = await this.diffFor(s.id, 6000);
     return d.missing
-      ? `(지금 head ${shortSha(d.head)} 의 변경을 이 PC 에 받지 못했습니다 — GitHub 에서 확인해 주세요: ${s.prUrl ?? ''})`
+      ? `(지금 head ${shortSha(d.head)}의 변경을 이 PC에 받지 못했습니다 — GitHub에서 확인해 주세요: ${s.prUrl ?? ''})`
       : (d.diff ?? '');
   }
 

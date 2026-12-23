@@ -57,7 +57,7 @@ export function referenceRoutes(app: Hono, s: Services): void {
       // 하나도 못 넣었으면 오류 응답 모양(`ok: false`, `result`)에 올리기 결과를 함께 싣는다(화면은 `errors` 를 보인다)
       const first = errors[0];
       const why = first === undefined ? '' : `: ${first.name} (${first.error})${errors.length > 1 ? ` 외 ${errors.length - 1}개` : ''}`;
-      return c.json<ErrorBody & UploadResult>({ ...errorBody(`넣은 PDF 가 없습니다${why}`), added, jobs, errors }, 400);
+      return c.json<ErrorBody & UploadResult>({ ...errorBody(`넣은 PDF가 없습니다${why}`), added, jobs, errors }, 400);
     }
     return c.json<UploadResult>({ added, jobs, errors }, 201);
   });
@@ -171,17 +171,17 @@ export function referenceRoutes(app: Hono, s: Services): void {
 async function uploadedFiles(c: Context): Promise<File[]> {
   const type = (c.req.header('content-type') ?? '').toLowerCase();
   if (!type.startsWith('multipart/form-data')) {
-    throw new InputError('PDF 는 multipart/form-data 의 file 칸으로 올려 주세요.');
+    throw new InputError('PDF는 multipart/form-data의 file 칸으로 올려 주세요.');
   }
   let form: FormData;
   try {
     form = await c.req.formData();
   } catch {
-    throw new InputError('올린 파일을 읽지 못했습니다.');
+    throw new InputError('올린 파일을 불러오지 못했습니다.');
   }
   const files = form.getAll('file').filter((v): v is File => typeof v !== 'string');
   if (files.length === 0) {
-    throw new InputError('올린 PDF 가 없습니다.');
+    throw new InputError('올린 PDF가 없습니다.');
   }
   if (files.length > MAX_FILES) {
     throw new InputError(`한 번에 ${MAX_FILES}개까지 올릴 수 있습니다.`);

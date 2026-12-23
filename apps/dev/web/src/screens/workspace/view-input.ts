@@ -3,7 +3,7 @@ import type { ViewMode } from './view-files.ts';
 /** 입력칸과 창 사이 신호의 순수 함수: 경로 넣기, 인용, 넘겨받은 글. */
 
 /** 넘겨받은 글 안에서 사용자가 채울 자리(리서치·에이전트의 `workspaceDraft` 가 넣는다) — 고른 상태로 둔다 */
-export const DRAFT_MARK = '(여기에 할 일을 적으세요)';
+export const DRAFT_MARK = '(여기에 할 일을 입력하세요)';
 
 /** 넘겨받은 글을 버리는 나이 */
 export const DRAFT_MAX_AGE_MS = 10 * 60_000;
@@ -68,7 +68,7 @@ export function quoteText(p: QuotePick): string {
   }
   const L = p.lines;
   const where = L === null ? '' : L[0] === L[1] ? ` ${L[0]}줄` : ` ${L[0]}–${L[1]}줄`;
-  const head = p.path !== null ? `\`${p.path}\`${where} 의 이 부분:` : '위 답변의 이 부분:';
+  const head = p.path !== null ? `\`${p.path}\`${where}의 이 부분:` : '위 답변의 이 부분:';
   return `${head}\n${t
     .split('\n')
     .map((l) => `> ${l}`)
@@ -88,7 +88,7 @@ export function readDraft(raw: unknown, now: number): { readonly text: string; r
   if (now - at > DRAFT_MAX_AGE_MS) {
     return null;
   }
-  return { text: d.text, from: typeof d.from === 'string' && d.from !== '' ? d.from : '넘겨받은 글' };
+  return { text: d.text, from: typeof d.from === 'string' && d.from !== '' ? d.from : '전달받은 내용' };
 }
 
 /** 대화 창 → 파일 창: 연 파일(`ws.popopen`) */

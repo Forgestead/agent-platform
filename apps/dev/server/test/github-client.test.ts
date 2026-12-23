@@ -31,7 +31,7 @@ async function failure(run: () => Promise<unknown>): Promise<GitHubError> {
 }
 
 describe('GitHub 클라이언트', () => {
-  test('저장소: 기본 브랜치와 주소를 읽고 토큰을 Bearer 로 보낸다', async () => {
+  test('저장소: 기본 브랜치와 주소를 읽고 토큰을 Bearer로 보낸다', async () => {
     server.on(
       'GET /repos/own/repo',
       json(
@@ -58,14 +58,14 @@ describe('GitHub 클라이언트', () => {
     expect(p.defaultBranch).toBe('main');
   });
 
-  test('열린 이슈: PR 을 빼고 라벨을 질의로 보낸다', async () => {
+  test('열린 이슈: PR을 빼고 라벨을 질의로 보낸다', async () => {
     server.on(
       'GET /repos/own/repo/issues',
       json(
         200,
         `[{"number": 1, "title": "이슈", "body": null, "html_url": "https://github.com/own/repo/issues/1",
            "labels": [{"name": "ai-fix"}, {"name": "bug"}], "user": {"login": "alice"}, "created_at": "2026-01-01T00:00:00Z"},
-          {"number": 2, "title": "PR 입니다", "html_url": "https://github.com/own/repo/pull/2",
+          {"number": 2, "title": "PR입니다", "html_url": "https://github.com/own/repo/pull/2",
            "pull_request": {"url": "x"}, "labels": [{"name": "ai-fix"}], "user": {"login": "bob"}},
           {"number": 3, "title": "다음 이슈", "body": "본문", "html_url": "https://github.com/own/repo/issues/3", "labels": [], "user": {"login": "carol"}}]`,
       ),
@@ -145,7 +145,7 @@ describe('GitHub 클라이언트', () => {
     expect(isSuccess(304) || isSuccess(199)).toBe(false);
   });
 
-  test('404·403 은 접근 불가, 한도는 따로', async () => {
+  test('404·403은 접근 불가, 한도는 따로', async () => {
     server
       .on('GET /repos/own/hidden', json(404, '{"message": "Not Found"}'))
       .on('GET /repos/own/limited', json(403, '{"message": "API rate limit exceeded"}', { 'x-ratelimit-remaining': '0' }))
@@ -169,7 +169,7 @@ describe('GitHub 클라이언트', () => {
     expect(classify(500, false, false, '')).toBe('OTHER');
   });
 
-  test('브랜치: 404 면 없음', async () => {
+  test('브랜치: 404면 없음', async () => {
     server.on('GET /repos/own/repo/branches/main', json(200, '{"name": "main"}'));
     expect(await client().branchExists('own/repo', 'main')).toBe(true);
     expect(await client().branchExists('own/repo', 'nope')).toBe(false);
@@ -206,14 +206,14 @@ describe('GitHub 클라이언트', () => {
     expect(JSON.parse(server.last.body)).toEqual({ body: '푸시했습니다' });
   });
 
-  test('PR 은 Draft 로, 받은 base 로 만든다', async () => {
+  test('PR은 Draft로, 받은 base로 만든다', async () => {
     server.on('POST /repos/own/repo/pulls', json(201, '{"number": 8, "html_url": "https://github.com/own/repo/pull/8"}'));
     const pr = await client().openPullRequest('own/repo', 'fix/12', 'trunk', 'Draft: fix: 제목', '본문', true);
     expect(pr.url).toBe('https://github.com/own/repo/pull/8');
     expect(JSON.parse(server.last.body)).toEqual({ title: 'Draft: fix: 제목', head: 'fix/12', base: 'trunk', body: '본문', draft: true });
   });
 
-  test('PR 만들기: 번호와 주소를 돌려주고 draft 를 인자로 받는다', async () => {
+  test('PR 만들기: 번호와 주소를 돌려주고 draft를 인자로 받는다', async () => {
     server.on('POST /repos/own/repo/pulls', json(201, '{"number": 8, "html_url": "https://github.com/own/repo/pull/8"}'));
     expect(await client().openPullRequest('own/repo', 'fix/12', 'develop', 'fix: 제목', '본문', false)).toEqual({
       url: 'https://github.com/own/repo/pull/8',
@@ -281,7 +281,7 @@ describe('GitHub 클라이언트', () => {
 });
 
 describe('GitHub 클라이언트의 보호', () => {
-  test('신뢰 작성자는 OWNER·MEMBER·COLLABORATOR 뿐', () => {
+  test('신뢰 작성자는 OWNER·MEMBER·COLLABORATOR뿐', () => {
     expect(isTrustedAssociation('OWNER')).toBe(true);
     expect(isTrustedAssociation('member')).toBe(true);
     expect(isTrustedAssociation('COLLABORATOR')).toBe(true);
@@ -321,7 +321,7 @@ describe('GitHub 클라이언트의 보호', () => {
     expect(ownerRepo(' own/repo.v2 ')).toEqual(['own', 'repo.v2']);
   });
 
-  test('점검: 형식이 틀린 저장소는 GitHub 를 부르지 않는다', async () => {
+  test('점검: 형식이 틀린 저장소는 GitHub를 부르지 않는다', async () => {
     const p = await client().probeRepo('own/repo/../../user');
     expect(p.ok).toBe(false);
     expect(p.kind).toBe('REJECTED');
@@ -349,7 +349,7 @@ describe('GitHub 클라이언트의 보호', () => {
     expect(server.requests).toHaveLength(0);
   });
 
-  test('https 가 아닌 주소로는 토큰도 요청도 보내지 않는다', async () => {
+  test('https가 아닌 주소로는 토큰도 요청도 보내지 않는다', async () => {
     let called = 0;
     const insecure = new GitHubClient(githubConfig(TOKEN, 'http://git.example.invalid'), {
       fetch: (async () => {
@@ -435,7 +435,7 @@ describe('PR 뒤 자동화 호출', () => {
       "nodes":[${nodes.join(',')}]}}}}]}}}}}`,
     );
 
-  test('PR 상태: GraphQL 을 쪽 넘겨 읽고 미리보기 머리글·변수를 보낸다', async () => {
+  test('PR 상태: GraphQL을 쪽 넘겨 읽고 미리보기 머리글·변수를 보낸다', async () => {
     server.queue('POST /graphql', gql([node('a', 'SUCCESS')], 'C1'), gql([node('b', 'FAILURE')], null));
     const st = await client().pullStatus('own/repo', 8);
     expect(st.checks.map((c) => c.name)).toEqual(['a', 'b']);
@@ -455,21 +455,21 @@ describe('PR 뒤 자동화 호출', () => {
     expect(st.truncated).toBe(true);
   });
 
-  test('PR 상태: 쪽을 넘기는 사이 head 가 바뀌면 두 커밋의 체크를 섞지 않고 실패한다', async () => {
+  test('PR 상태: 쪽을 넘기는 사이 head가 바뀌면 두 커밋의 체크를 섞지 않고 실패한다', async () => {
     const pushed = gql([node('b', 'SUCCESS')], null);
     server.queue('POST /graphql', gql([node('a', 'FAILURE')], 'C1'), { ...pushed, body: pushed.body.replaceAll(HEAD, 'b'.repeat(40)) });
     const e = await failure(() => client().pullStatus('own/repo', 8));
-    expect(e.message).toContain('PR head 가 바뀌었습니다');
+    expect(e.message).toContain('PR head가 바뀌었습니다');
     expect(server.requests).toHaveLength(2);
   });
 
-  test('PR 상태: 200 에 errors 가 있으면 실패', async () => {
+  test('PR 상태: 200에 errors가 있으면 실패', async () => {
     server.on('POST /graphql', json(200, '{"errors":[{"message":"Something went wrong"}]}'));
     const e = await failure(() => client().pullStatus('own/repo', 8));
     expect(e.message).toContain('GraphQL 오류: Something went wrong');
   });
 
-  test('PR 상태: PR 은 읽혔는데 errors 가 섞였으면(부분 오류) 실패가 아니라 체크 오류로 돌려준다 — 글에 토큰이 없다', async () => {
+  test('PR 상태: PR은 읽혔는데 errors가 섞였으면(부분 오류) 실패가 아니라 체크 오류로 돌려준다 — 글에 토큰이 없다', async () => {
     const partial = (errors: string, next: string | null) => {
       const body = JSON.parse(gql([node('a', 'SUCCESS')], next).body) as Record<string, unknown>;
       return json(200, JSON.stringify({ ...body, errors: JSON.parse(errors) }));
@@ -493,14 +493,14 @@ describe('PR 뒤 자동화 호출', () => {
     expect((await client().pullStatus('own/repo', 8)).checksError).toBeNull();
   });
 
-  test('PR 상태: 2xx 가 아니면 실패, 오류 글에 토큰이 없다', async () => {
+  test('PR 상태: 2xx가 아니면 실패, 오류 글에 토큰이 없다', async () => {
     server.on('POST /graphql', json(502, `{"message":"bad gateway ${TOKEN}"}`));
     const e = await failure(() => client().pullStatus('own/repo', 8));
     expect(e.status).toBe(502);
     expect(e.message).not.toContain(TOKEN);
   });
 
-  test('필수 체크: rulesets(쪽을 넘겨)와 고전 보호를 합친다, 규칙 API 가 없으면(404 — 옛 GHES) 고전 보호만', async () => {
+  test('필수 체크: rulesets(쪽을 넘겨)와 고전 보호를 합친다, 규칙 API가 없으면(404 — 옛 GHES) 고전 보호만', async () => {
     const rule = (context: string) =>
       `{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"${context}"}]}}`;
     const first = Array.from({ length: 100 }, (_, i) => (i === 0 ? rule('test') : '{"type":"deletion"}')).join(',');
@@ -548,7 +548,7 @@ describe('PR 뒤 자동화 호출', () => {
     expect((await failure(() => client().requiredChecks('own/repo', 'gone'))).status).toBe(404);
   });
 
-  test('브랜치 이름의 / 는 경로에 그대로 둔다(%2F 로 바꾸지 않는다) — 그 밖의 특수 문자는 조각마다 인코딩', async () => {
+  test('브랜치 이름의 /는 경로에 그대로 둔다(%2F로 바꾸지 않는다) — 그 밖의 특수 문자는 조각마다 인코딩', async () => {
     server
       .on('GET /repos/own/repo/rules/branches/release/1.0', json(200, '[]'))
       .on('GET /repos/own/repo/branches/release/1.0', json(200, '{"name":"release/1.0"}'));

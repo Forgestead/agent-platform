@@ -79,7 +79,7 @@ function Conversation({ maintain }: { readonly maintain: Maintain }) {
     (what: string, e: unknown) => setNote({ text: `${what}: ${e instanceof Error ? e.message : String(e)}`, kind: 'err' }),
     [],
   );
-  const { id, thread, select } = useMaintainThread(host, (e) => fail('대화를 읽지 못했습니다', e));
+  const { id, thread, select } = useMaintainThread(host, (e) => fail('대화를 불러오지 못했습니다', e));
   const live = isLiveTurn(thread?.turns.at(-1));
   const threads = info?.enabled === true ? info.threads : [];
 
@@ -145,7 +145,7 @@ function Conversation({ maintain }: { readonly maintain: Maintain }) {
     });
     const timer = setTimeout(() => {
       setRestarting(null);
-      setNote({ text: '2분이 지나도 다시 연결되지 않습니다. 홈 폴더의 logs/ 를 확인하세요.', kind: 'err' });
+      setNote({ text: '2분이 지나도 다시 연결되지 않습니다. 홈 폴더의 logs/를 확인하세요.', kind: 'err' });
     }, RESTART_WAIT_MS);
     return () => {
       stop();
@@ -181,7 +181,7 @@ function Conversation({ maintain }: { readonly maintain: Maintain }) {
   const abort = async (turnId: number) => {
     const yes = await host.confirm({
       title: '진행 중인 작업을 중단할까요?',
-      body: '그때까지 고친 내용은 저장소에 그대로 남습니다.',
+      body: '그때까지 변경한 내용은 저장소에 그대로 남습니다.',
       ok: '중단',
       danger: true,
     });
@@ -200,7 +200,7 @@ function Conversation({ maintain }: { readonly maintain: Maintain }) {
       return;
     }
     const yes = await host.confirm({
-      title: `${status.branch} 브랜치를 origin 에 올릴까요?`,
+      title: `${status.branch} 브랜치를 origin에 올릴까요?`,
       body: status.unpushed.length === 0 ? '아직 원격에 없는 브랜치를 올립니다.' : status.unpushed.join('\n'),
       ok: '푸시',
       danger: false,
@@ -256,7 +256,7 @@ function Conversation({ maintain }: { readonly maintain: Maintain }) {
         <b>플랫폼 관리</b>
         <select
           className="in mthread"
-          aria-label="대화 고르기"
+          aria-label="대화 선택"
           value={String(id ?? '')}
           onChange={(e) => pick(Number(e.target.value) || null)}
         >
@@ -348,7 +348,7 @@ function Conversation({ maintain }: { readonly maintain: Maintain }) {
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKey}
           aria-label="플랫폼에 할 요청"
-          placeholder="플랫폼에 대해 물어보거나 고칠 것을 적으세요 (Enter 보내기, Shift+Enter 줄바꿈)"
+          placeholder="플랫폼에 대해 물어보거나 수정할 것을 입력하세요 (Enter 보내기, Shift+Enter 줄바꿈)"
         />
         <button
           type="button"

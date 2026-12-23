@@ -32,7 +32,7 @@ export function MemoBox({
       await onSave(text);
       setBase(text.trim());
       setText(text.trim());
-      toast(text.trim() === '' ? '메모를 지웠습니다.' : '메모를 저장했습니다.', 'ok');
+      toast(text.trim() === '' ? '메모를 삭제했습니다.' : '메모를 저장했습니다.', 'ok');
     } catch (e) {
       toast(errorText(e), 'err');
     } finally {
@@ -52,7 +52,7 @@ export function MemoBox({
         maxLength={MEMO_MAX}
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder="직접 읽고 든 생각, 면담 내용, 다음에 볼 것. Claude 도 문맥으로 읽습니다"
+        placeholder="직접 읽고 든 생각, 면담 내용, 다음에 볼 것. Claude도 문맥으로 읽습니다"
       />
       <div className="row">
         <span className="muted">{dirty ? '저장하지 않은 변경이 있습니다' : ''}</span>

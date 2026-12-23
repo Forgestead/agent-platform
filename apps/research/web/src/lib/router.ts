@@ -1,5 +1,5 @@
-import { appUrl, here } from '@forgestead/contract/base.ts';
-import { useSyncExternalStore } from 'react';
+import { appUrl, here, localPath } from '@forgestead/contract/base.ts';
+import { type MouseEvent, useSyncExternalStore } from 'react';
 
 /**
  * 탭 주소: `/`(현황), `/literature`, `/experiments`, `/chat`, `/lab`(연구실). 탭 안의 고른 것은 쿼리로 둔다
@@ -148,4 +148,16 @@ export function useRoute(): Route {
 export function queryId(q: URLSearchParams, key: string): number | null {
   const v = Number(q.get(key));
   return Number.isSafeInteger(v) && v > 0 ? v : null;
+}
+
+/** `<a href>` 의 클릭을 새로 고침 없는 이동으로 바꾼다(가운데 클릭과 Ctrl 클릭은 그대로 새 탭). */
+export function onLink(e: MouseEvent<HTMLAnchorElement>): void {
+  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+    return;
+  }
+  const href = localPath(e.currentTarget.getAttribute('href') ?? '');
+  if (href !== null) {
+    e.preventDefault();
+    navigate(href);
+  }
 }

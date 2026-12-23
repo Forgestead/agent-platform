@@ -132,20 +132,18 @@ export class ResearchView {
         if (tails.length === 1) {
           hit = tails[0]!;
         } else if (tails.length > 1) {
-          throw new InputError(`'${key}' 에 해당하는 프로젝트가 여러 개입니다: [${tails.join(', ')}] — 전체 경로로 지정하세요.`);
+          throw new InputError(`'${key}'에 해당하는 프로젝트가 여러 개입니다: [${tails.join(', ')}] — 전체 경로로 지정하세요.`);
         }
       }
       if (hit === null) {
-        throw new InputError(
-          `'${key}' 는 대상 프로젝트가 아닙니다. 관리 페이지 '대상 프로젝트' 에 먼저 등록하세요: [${allowed.join(', ')}]`,
-        );
+        throw new InputError(`'${key}'는 대상 프로젝트가 아닙니다. 관리 페이지 '대상 프로젝트'에 먼저 등록하세요: [${allowed.join(', ')}]`);
       }
       if (branch !== null && checkBranch) {
         const p = await projects.project(hit);
         if (branch === p.defaultBranch) {
           branch = null; // 기본 브랜치는 표기를 생략해 하나로 맞춘다
         } else if (!(await github.branchExists(p.path, branch))) {
-          throw new InputError(`'${hit}' 에 '${branch}' 브랜치가 없습니다.`);
+          throw new InputError(`'${hit}'에 '${branch}' 브랜치가 없습니다.`);
         }
       }
       // 같은 프로젝트의 다른 브랜치를 함께 넣는 것은 허용한다(브랜치 간 비교 질의). 완전히 같은 항목만 한 번으로.

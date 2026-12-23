@@ -85,7 +85,7 @@ export function ProjectPicker() {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={menuId}
-        aria-label={`프로젝트 고르기: 지금 ${project?.name ?? '없음'}`}
+        aria-label={`프로젝트 선택: 지금 ${project?.name ?? '없음'}`}
         onClick={() => setOpen(!open)}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown' && !open) {
@@ -95,7 +95,7 @@ export function ProjectPicker() {
         }}
       >
         <Folder size={14} />
-        <span className="pn">{project?.name ?? '프로젝트 고르기'}</span>
+        <span className="pn">{project?.name ?? '프로젝트 선택'}</span>
         {project?.missing ? <span className="badge err">폴더 없음</span> : null}
         <Chevron size={13} />
       </button>

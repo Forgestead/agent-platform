@@ -15,7 +15,7 @@ export function MaintainWelcome({ onHint }: { readonly onHint: (hint: string) =>
       </span>
       <b>플랫폼 관리</b>
       <div>
-        이 플랫폼의 소스 저장소에서 Claude 세션이 버그를 확인하고 고치고, 테스트와 빌드, 커밋까지 합니다.
+        이 플랫폼의 소스 저장소에서 Claude 세션이 버그를 찾아 수정하고, 테스트와 빌드, 커밋까지 합니다.
         <br />
         푸시와 재시작은 세션이 하지 않습니다. 끝나면 아래에 나타나는 단추로 직접 반영하세요.
       </div>

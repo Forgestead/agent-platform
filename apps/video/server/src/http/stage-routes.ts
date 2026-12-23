@@ -88,7 +88,7 @@ export function stageRoutes(s: Services): (app: Hono) => void {
     app.post('/api/projects/:id/stages/:stage/versions/:vid/edit', async (c) => {
       const id = pathId(c.req.param('id'));
       if (stageParam(c.req.param('stage')) !== 'SCRIPT') {
-        throw new ParamError('직접 고치기는 대본에서만 합니다.');
+        throw new ParamError('직접 수정는 대본에서만 합니다.');
       }
       const { sections } = await jsonBody(c.req.raw, SCRIPT_EDIT);
       const rate = s.projects.get(id).speechRate ?? CHARS_PER_SECOND;

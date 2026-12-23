@@ -167,7 +167,7 @@ test('TC-032 ① 대상 0개로 에이전트·리서치를 띄운 뒤 설정에�
   expect(errors).toEqual([]);
 });
 
-test('TC-032 ② 모델·effort·질문·고른 칩은 유지하고 빠진 프로젝트의 칩만 뺀다', TAG, async ({ page, context }, testInfo) => {
+test('TC-032 ② 모델·effort·질문·선택한 칩은 유지하고 빠진 프로젝트의 칩만 뺀다', TAG, async ({ page, context }, testInfo) => {
   const errors = collectErrors(page);
   await maskSystemPaths(context);
   await mockTargets(context, FIVE.slice(0, 3));
@@ -227,7 +227,7 @@ test('TC-032 ③ 같은 컨텍스트의 두 번째 페이지가 신호로 반영
   expect(errors).toEqual([]);
 });
 
-test('TC-032 ④ 다시 읽기 응답이 500이면 이전 목록 유지(빈 문구·오류 토스트 없음)', TAG, async ({ page, context }, testInfo) => {
+test('TC-032 ④ 새로고침 응답이 500이면 이전 목록 유지(빈 문구·오류 토스트 없음)', TAG, async ({ page, context }, testInfo) => {
   const errors = collectErrors(page);
   await maskSystemPaths(context);
   const m = await mockTargets(context, FIVE.slice(0, 2));
@@ -260,7 +260,7 @@ test('TC-032 ④ 다시 읽기 응답이 500이면 이전 목록 유지(빈 문�
   expect(errors).toEqual([]);
 });
 
-test('TC-032 ⑧ 늦게 온 옛 목록 응답은 버린다(나중에 보낸 다시 읽기가 이긴다)', TAG, async ({ page, context }) => {
+test('TC-032 ⑧ 늦게 온 옛 목록 응답은 버린다(나중에 보낸 새로고침가 이긴다)', TAG, async ({ page, context }) => {
   const errors = collectErrors(page);
   await maskSystemPaths(context);
   const m = await mockTargets(context, FIVE.slice(0, 2));

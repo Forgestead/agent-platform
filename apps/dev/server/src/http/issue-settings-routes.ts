@@ -40,38 +40,38 @@ export interface IssueSettingsDeps {
 
 const DESIGN_ON = '설계 확인 자동 켬 — 「## 확인 필요」가 없음인 설계안은 묻지 않고 수정을 시작합니다(hotfix·재설계 제외, 다음 설계안부터)';
 const DESIGN_OFF = '설계 확인 자동 끔 — 설계안마다 확인을 기다립니다';
-const REVIEW_ON = '리뷰 확인 자동 켬 — 봇 검사 통과 + 리뷰어 PASS 면 묻지 않고 커밋·푸시·Draft PR 을 올립니다(다음 검증부터)';
+const REVIEW_ON = '리뷰 확인 자동 켬 — 봇 검사 통과 + 리뷰어 PASS면 묻지 않고 커밋·푸시·Draft PR을 올립니다(다음 검증부터)';
 const REVIEW_OFF = '리뷰 확인 자동 끔 — 검증이 끝나면 리뷰 확인을 기다립니다';
-const PR_ON = 'PR 뒤 자동화 켬 — 다음에 PR 을 올리는 세션부터 일반 PR 로 올리고 CI 를 지켜봅니다';
+const PR_ON = 'PR 뒤 자동화 켬 — 다음에 PR을 올리는 세션부터 일반 PR로 올리고 CI를 지켜봅니다';
 /** PR 뒤 자동화를 켰을 때 붙이는 병합 안내 — 자동 병합 모드에 따라. */
 const PR_ON_MERGE: Readonly<Record<AutoMergeMode, string>> = {
   off: '(병합은 사람이 합니다)',
   observe: '(자동 병합은 관찰 — 관문을 평가해 기록만 하고 병합은 사람이 합니다)',
-  on: '(자동 병합 켬 — 관문을 모두 통과한 PR 은 봇이 병합합니다)',
+  on: '(자동 병합 켬 — 관문을 모두 통과한 PR은 봇이 병합합니다)',
 };
-const PR_ON_NO_PR = 'PR 뒤 자동화 켬 — 단, ISSUE_CREATE_PR=false 라 PR 을 만들지 않아 적용되지 않습니다';
+const PR_ON_NO_PR = 'PR 뒤 자동화 켬 — 단, ISSUE_CREATE_PR=false라 PR을 만들지 않아 적용되지 않습니다';
 const PR_OFF =
-  'PR 뒤 자동화 끔 — 다음에 PR 을 올리는 세션부터 Draft PR 을 올리고 끝냅니다(이미 PR 을 올린 세션은 CI 결과가 나오면 고치지 않고 사람에게 넘깁니다)';
+  'PR 뒤 자동화 끔 — 다음에 PR을 올리는 세션부터 Draft PR을 올리고 끝냅니다(이미 PR을 올린 세션은 CI 결과가 나오면 수정하지 않고 사람에게 넘깁니다)';
 /** 자동 병합이 꺼지지 않은 채 PR 뒤 자동화·리뷰를 끄면 덧붙인다. */
 const GATE_STOPS = ' — 자동 병합 관문도 돌지 않습니다';
-const DELETE_ON = '병합 뒤 브랜치 지우기 켬';
-const DELETE_OFF = '병합 뒤 브랜치 지우기 끔 — 병합한 브랜치를 남깁니다';
+const DELETE_ON = '병합 뒤 브랜치 삭제 켬';
+const DELETE_OFF = '병합 뒤 브랜치 삭제 끔 — 병합한 브랜치를 남깁니다';
 const REVIEW_LEVEL_SAVED: Readonly<Record<ReviewLevelSetting, string>> = {
-  off: 'PR 리뷰 끔 — CI 가 통과하면 리뷰 없이 병합 대기로 알립니다',
-  low: 'PR 리뷰 수준 low — CI 가 통과하면 바뀐 줄의 버그를 봅니다(시험 파일·CLAUDE.md 는 보지 않음, 다음 리뷰부터)',
-  medium: 'PR 리뷰 수준 medium — CI 가 통과하면 버그와 CLAUDE.md 규칙을 봅니다(더 오래 걸림, 다음 리뷰부터)',
+  off: 'PR 리뷰 끔 — CI가 통과하면 리뷰 없이 병합 대기로 알립니다',
+  low: 'PR 리뷰 수준 low — CI가 통과하면 바뀐 줄의 버그를 봅니다(테스트 파일·CLAUDE.md는 보지 않음, 다음 리뷰부터)',
+  medium: 'PR 리뷰 수준 medium — CI가 통과하면 버그와 CLAUDE.md 규칙을 봅니다(더 오래 걸림, 다음 리뷰부터)',
 };
 
 /** 자동 병합 설정은 화면에서만 바꾼다(9-4) — Origin 없는 호출(세션이 돌리는 curl 등)의 답. */
 export const AUTO_MERGE_PAGE_ONLY = '자동 병합 설정은 화면에서만 바꿉니다.';
 /** 정책 시각을 올린 저장의 답에 붙이는 한 줄. */
-const POLICY_TOUCHED = ' — 이 시각 전에 PR 을 올린 세션은 자동 병합하지 않고 사람에게 넘깁니다';
+const POLICY_TOUCHED = ' — 이 시각 전에 PR을 올린 세션은 자동 병합하지 않고 사람에게 넘깁니다';
 /** 모드 이름(알림·답). */
 const MODE_NAME: Readonly<Record<AutoMergeMode, string>> = { off: '끔', observe: '관찰', on: '켬' };
 const AUTO_MERGE_SAVED: Readonly<Record<AutoMergeMode, string>> = {
-  off: '자동 병합 끔 — 관문을 평가하지 않습니다(리뷰를 통과한 PR 은 지금처럼 병합 대기로 사람에게 넘깁니다)',
-  observe: '자동 병합 관찰 — 리뷰를 통과한 PR 마다 관문을 평가해 「자동이었다면 병합했을까」만 기록합니다(병합은 사람이 합니다)',
-  on: '자동 병합 켬 — 관문을 모두 통과한 PR 은 봇이 병합합니다',
+  off: '자동 병합 끔 — 관문을 평가하지 않습니다(리뷰를 통과한 PR은 지금처럼 병합 대기로 사람에게 넘깁니다)',
+  observe: '자동 병합 관찰 — 리뷰를 통과한 PR마다 관문을 평가해 「자동이었다면 병합했을까」만 기록합니다(병합은 사람이 합니다)',
+  on: '자동 병합 켬 — 관문을 모두 통과한 PR은 봇이 병합합니다',
 };
 
 /** 자동 병합의 숫자 칸 셋(`which` → 이름·단위·범위·읽기·쓰기). 셋 다 올리면 관문이 약해진다. */
@@ -204,13 +204,13 @@ export function issueSettingsRoutes(d: IssueSettingsDeps): (app: Hono) => void {
           result:
             which === 'ciTimeoutMin'
               ? `CI 대기 상한 ${value}분`
-              : `CI 수정 반복 상한 ${value}회${value === 0 ? '(CI 가 실패하면 늘 사람에게)' : ''}`,
+              : `CI 수정 반복 상한 ${value}회${value === 0 ? '(CI가 실패하면 항상 사람에게)' : ''}`,
         } satisfies ActionResult);
       }
       if (which === 'reviewLevel') {
         const level = parseReviewLevel(params.required('value'));
         if (level === null) {
-          throw new ParamError(`value 는 ${REVIEW_LEVELS.join('·')} 중 하나여야 합니다`);
+          throw new ParamError(`value는 ${REVIEW_LEVELS.join('·')} 중 하나여야 합니다`);
         }
         const before = d.automation.reviewLevel();
         d.automation.setReviewLevel(level);
@@ -234,7 +234,7 @@ export function issueSettingsRoutes(d: IssueSettingsDeps): (app: Hono) => void {
         }
         return c.json({
           ok: true,
-          result: `리뷰 수정 반복 상한 ${value}회${value === 0 ? '(리뷰가 지적하면 늘 사람에게)' : ''}`,
+          result: `리뷰 수정 반복 상한 ${value}회${value === 0 ? '(리뷰가 지적하면 항상 사람에게)' : ''}`,
         } satisfies ActionResult);
       }
       if (which === 'syncMax') {
@@ -247,7 +247,7 @@ export function issueSettingsRoutes(d: IssueSettingsDeps): (app: Hono) => void {
         }
         return c.json({
           ok: true,
-          result: `기준 브랜치 합치기 상한 ${value}회${value === 0 ? '(뒤처짐·충돌은 늘 사람에게)' : ''}`,
+          result: `기준 브랜치 합치기 상한 ${value}회${value === 0 ? '(뒤처짐·충돌은 항상 사람에게)' : ''}`,
         } satisfies ActionResult);
       }
 
@@ -255,7 +255,7 @@ export function issueSettingsRoutes(d: IssueSettingsDeps): (app: Hono) => void {
       if (which === 'autoMerge') {
         const mode = parseAutoMergeMode(params.required('value'));
         if (mode === null) {
-          throw new ParamError('value 는 off·observe·on 중 하나여야 합니다');
+          throw new ParamError('value는 off·observe·on 중 하나여야 합니다');
         }
         if (!page) {
           return c.json(pageOnly() satisfies ActionResult);
@@ -316,7 +316,7 @@ export function issueSettingsRoutes(d: IssueSettingsDeps): (app: Hono) => void {
           result += POLICY_TOUCHED;
         }
         if (saved.bareNames > 0) {
-          result += ` · 끝에 「/」가 없는 줄 ${saved.bareNames}개는 그 이름의 파일에만 맞습니다 — 폴더라면 「이름/」으로 적으세요`;
+          result += ` · 끝에 「/」가 없는 줄 ${saved.bareNames}개는 그 이름의 파일에만 맞습니다 — 폴더라면 「이름/」으로 입력하세요`;
         }
         return c.json({ ok: true, result } satisfies ActionResult);
       }
@@ -329,7 +329,7 @@ export function issueSettingsRoutes(d: IssueSettingsDeps): (app: Hono) => void {
         if (!read.ok) {
           return c.json({
             ok: false,
-            result: '멈춘 저장소 목록(issue_auto_merge_paused)이 손상돼 고치지 않았습니다 — 관문은 그동안 모든 PR 을 보류합니다.',
+            result: '멈춘 저장소 목록(issue_auto_merge_paused)이 손상돼 수정하지 않았습니다 — 관문은 그동안 모든 PR을 보류합니다.',
           } satisfies ActionResult);
         }
         // 알림·답에는 저장된 이름을 싣는다(보낸 글을 그대로 싣지 않는다)
@@ -359,7 +359,7 @@ export function issueSettingsRoutes(d: IssueSettingsDeps): (app: Hono) => void {
         d.automation.setDeleteBranch(on);
         return c.json({ ok: true, result: on ? DELETE_ON : DELETE_OFF } satisfies ActionResult);
       }
-      throw new ParamError(`which 는 ${WHICH_LIST} 중 하나여야 합니다: ${which}`);
+      throw new ParamError(`which는 ${WHICH_LIST} 중 하나여야 합니다: ${which}`);
     });
   };
 }

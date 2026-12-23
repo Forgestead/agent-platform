@@ -150,7 +150,7 @@ export function useConversation({ hash, input, layout, panelRef }: ConversationD
       return; // 그 사이 다른 대화로 옮겼거나, 나중에 보낸 조회가 먼저 반영됐거나, 처음부터 읽는 중이다
     }
     if (d === null || d.workspaceId !== ws) {
-      toast(`대화 #${id} 를 찾을 수 없습니다 — 새 대화로 엽니다.`, 'err');
+      toast(`대화 #${id}를 찾을 수 없습니다 — 새 대화로 엽니다.`, 'err');
       selectThread(null);
       return;
     }
@@ -249,7 +249,7 @@ export function useConversation({ hash, input, layout, panelRef }: ConversationD
       const pick = pickWorkspace(all, h.w, Number(readText(KEYS.wsSel)) || null);
       if (pick.missing !== null && toldMissing.current !== pick.missing) {
         toldMissing.current = pick.missing;
-        toast(`작업 공간 #${pick.missing} 을(를) 찾을 수 없습니다.`, 'err');
+        toast(`작업 공간(#${pick.missing})을 찾을 수 없습니다.`, 'err');
       }
       if (pick.id !== null) {
         await selectWs(pick.id, pick.id === h.w && h.t !== null ? h.t : undefined);

@@ -45,7 +45,7 @@ async function reply(h: Harness, text: string): Promise<void> {
 }
 
 describe('브랜치 규칙', () => {
-  test('보통 작업: 설정의 개발 브랜치에서 갈라지고 그리로 PR 을 올린다', async () => {
+  test('보통 작업: 설정의 개발 브랜치에서 갈라지고 그리로 PR을 올린다', async () => {
     const h = setup(['main', 'develop']);
     writeProjectSettings(h.settings, 'acme/shop', { devBranch: 'develop' });
     h.agent.script.push(result(DESIGN), result(SUMMARY), PASS);
@@ -62,7 +62,7 @@ describe('브랜치 규칙', () => {
     expect(h.github.pulls[0]).toMatchObject({ head: 'fix/1', base: 'develop' });
   });
 
-  test('설정이 없으면 기본 브랜치 — develop 이 있어도 이미 있던 프로젝트는 바뀌지 않는다(업그레이드)', async () => {
+  test('설정이 없으면 기본 브랜치 — develop이 있어도 이미 있던 프로젝트는 바뀌지 않는다(업그레이드)', async () => {
     const h = setup(['main', 'develop']);
     h.agent.script.push(result(DESIGN), result(SUMMARY), PASS);
 
@@ -99,7 +99,7 @@ describe('브랜치 규칙', () => {
     expect(s.workType).toBe('hotfix');
     expect(s.baseBranch).toBe('develop');
     expect(h.sent.at(-1)!.text).toContain(
-      '## 브랜치 계획\nhotfix/1 ← main 기준, PR → main\nhotfix 는 배포 브랜치(main) 기준으로 고칩니다. 분석은 develop 코드로 했으니 수정 전에 작업트리를 origin/main 로 다시 받습니다.',
+      '## 브랜치 계획\nhotfix/1 ← main 기준, PR → main\nhotfix는 배포 브랜치(main) 기준으로 고칩니다. 분석은 develop 코드로 했으니 수정 전에 작업트리를 origin/main로 다시 받습니다.',
     );
 
     h.agent.script.push(result(SUMMARY), PASS);

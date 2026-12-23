@@ -71,12 +71,12 @@ export function chatSystemAppend(deps: ChatPromptDeps, projectId: number): strin
   return parts.join('\n');
 }
 
-const STATUS_LABELS = { DRAFT: '승인 대기', APPROVED: '승인함', STALE: '앞 단계가 바뀌어 낡음', SUPERSEDED: '지난 판' } as const;
+const STATUS_LABELS = { DRAFT: '승인 대기', APPROVED: '승인함', STALE: '앞 단계가 바뀌어 업데이트 필요', SUPERSEDED: '이전 버전' } as const;
 
 function stageLines(deps: ChatPromptDeps, projectId: number): string[] {
   return STAGES.map((stage) => {
     const row = deps.stages.current(projectId, stage);
-    return `- ${STAGE_LABELS[stage]}: ${row === null ? '아직 없음' : `${row.version}판, ${STATUS_LABELS[row.status]}`}`;
+    return `- ${STAGE_LABELS[stage]}: ${row === null ? '아직 없음' : `v${row.version}, ${STATUS_LABELS[row.status]}`}`;
   });
 }
 

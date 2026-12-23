@@ -4,13 +4,15 @@
  */
 const KEYS = ['forgestead-theme', 'mb-theme', 'ra-theme', 'va-theme'];
 
-const current = (): string => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
+export type Theme = 'light' | 'dark';
 
-export function toggleTheme(): void {
-  document.documentElement.dataset.theme = current() === 'dark' ? 'light' : 'dark';
+export const current = (): Theme => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
+
+export function setTheme(theme: Theme): void {
+  document.documentElement.dataset.theme = theme;
 }
 
-/** 이 문서의 테마가 바뀔 때마다(플랫폼의 단추로 바꿔도) 모든 키에 적는다. */
+/** 이 문서의 테마가 바뀔 때마다(플랫폼의 단축키로 바꿔도) 모든 키에 적는다. */
 export function shareTheme(): void {
   new MutationObserver(() => {
     try {

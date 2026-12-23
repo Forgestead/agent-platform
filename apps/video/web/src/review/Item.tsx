@@ -109,13 +109,13 @@ function CommentBox({ itemKey }: { readonly itemKey: ItemKey }) {
         value={draft}
         onChange={(e) => drafts.set(review.version.id, itemKey, e.target.value)}
         onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}
-        placeholder="이 항목을 어떻게 고치면 좋을지 적으세요. 검토 막대의 「피드백 보내기」로 함께 보냅니다."
+        placeholder="이 항목을 어떻게 수정하면 좋을지 입력하세요. 검토 막대의 「피드백 보내기」로 함께 보냅니다."
         aria-label="항목 코멘트"
       />
       <div className="row" style={{ justifyContent: 'flex-end' }}>
         {draft !== '' && (
           <button className="btn sm" onClick={() => drafts.set(review.version.id, itemKey, '')}>
-            지우기
+            삭제
           </button>
         )}
         <button className="btn sm" onClick={() => setOpen(false)}>

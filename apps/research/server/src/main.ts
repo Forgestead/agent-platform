@@ -7,6 +7,7 @@ import { readEnvFile } from '@forgestead/agent-core/config/env.ts';
 import { embeddedStatic } from '@forgestead/agent-core/http/embedded-static.ts';
 import { fileLogPath, log, startFileLog } from '@forgestead/agent-core/log.ts';
 import { announcePlatform } from '@forgestead/agent-core/platform/peers.ts';
+import { knownPlan } from '@forgestead/agent-core/usage/known-plan.ts';
 
 import { APP_NAME, DEFAULT_PORT, LOG_FILE } from './app-info.ts';
 import { ensureEnvFile, ENV_FILE } from './boot/env-template.ts';
@@ -38,11 +39,14 @@ async function main(): Promise<void> {
   // 확인용 인스턴스는 다른 플랫폼에 알리지도 찾지도 않는다
   const config = checkOnly ? { ...loaded, peers: { ...loaded.peers, enabled: false } } : loaded;
   const listener = listenOrExit(checkOnly ? 0 : config.port, {
-    inUseHint: `실행 중인 ${APP_NAME} 를 끄거나 .env 의 ${ENV_KEYS.port} 를 바꾸세요(기본 ${DEFAULT_PORT}).`,
+    inUseHint: `실행 중인 ${APP_NAME}를 종료하거나 .env의 ${ENV_KEYS.port}를 바꾸세요(기본 ${DEFAULT_PORT}).`,
   });
   const database = openOrExit(() => openResearchDatabase(home));
 
-  const services = createServices({ ...config, port: listener.port }, database, { program });
+  const services = createServices({ ...config, port: listener.port }, database, {
+    program,
+    plan: knownPlan({ executable: config.claudeExecutable, ghConfigPrefix: 'research-agent-gh-' }),
+  });
   services.start();
   // 샌드박스를 띄울 수 없는 PC(Windows, Linux 에 bubblewrap·socat 없음)면 「실행」과 실험 실행이 꺼진 까닭을 남긴다
   const runBlocked = services.experiments.runBlockedReason();

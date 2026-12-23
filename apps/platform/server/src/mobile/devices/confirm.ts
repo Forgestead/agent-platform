@@ -158,7 +158,7 @@ export class ConfirmService {
   #rp(): { readonly id: string; readonly origin: string } {
     const url = this.#settings.get().publicUrl;
     if (url === null) {
-      throw conflict('PC 관리 화면에서 웹앱 주소를 먼저 정하세요.');
+      throw conflict('PC 관리 화면에서 웹앱 주소를 먼저 입력하세요.');
     }
     return { id: new URL(url).hostname, origin: url };
   }
@@ -172,7 +172,7 @@ export class ConfirmService {
     const c = this.#challenges.get(id);
     this.#challenges.delete(id);
     if (c === undefined || c.kind !== kind || c.until <= this.#now()) {
-      throw badInput('본인 확인 시간이 지났습니다. 다시 하세요.');
+      throw badInput('본인 확인 시간이 지났습니다. 다시 시도하세요.');
     }
     return c.challenge;
   }

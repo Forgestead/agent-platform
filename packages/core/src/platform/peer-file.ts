@@ -132,7 +132,7 @@ export function runDirUsable(runDir: string): boolean {
       return refuse(runDir, '다른 사용자의 폴더입니다');
     }
     if ((stat.mode & 0o022) !== 0) {
-      return refuse(runDir, '그룹이나 다른 사용자가 쓸 수 있습니다(chmod 700 으로 고칩니다)');
+      return refuse(runDir, '그룹이나 다른 사용자가 쓸 수 있습니다(chmod 700으로 수정합니다)');
     }
   }
   return true;

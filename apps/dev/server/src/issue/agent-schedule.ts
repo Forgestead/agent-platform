@@ -53,7 +53,7 @@ export class AgentSchedule {
       if (active.state === PR_REVIEWING) {
         // 리뷰가 끊겼다: CI 확인으로 되돌리되 CI 표시는 pending 으로 — 첫 확인이 병합·닫힘·남의 커밋을 본 뒤에야 다시 리뷰 차례로 집힌다
         // (통과 표시를 두면 꺼져 있던 동안 바뀐 PR 을 스캔이 먼저 집어 리뷰한다). 판정을 이미 적은 head 는 다시 리뷰하지 않는다
-        events.emit(active.id, INFO, '봇 재기동 — PR 리뷰가 끊김: CI 를 다시 확인한 뒤 이어 갑니다');
+        events.emit(active.id, INFO, '봇 재기동 — PR 리뷰가 끊김: CI를 다시 확인한 뒤 이어 갑니다');
         active.ciState = 'pending';
         this.#c.transition(active, CI_WAIT);
         continue;
@@ -107,7 +107,7 @@ export class AgentSchedule {
   startNextIfIdle(): void {
     const { usage, sessions } = this.#c.d;
     if (usage.isLimited()) {
-      log.info(`Claude 사용량 한도(리셋 ${usage.limitUntilText()}) — 새 세션 시작 보류`);
+      log.info(`Claude 사용량 한도(초기화 ${usage.limitUntilText()}) — 새 세션 시작 보류`);
       return; // 리셋 뒤 스캔 주기에서 다시 시도한다
     }
     this.#resumeAfterLimit(); // 한도로 멈춰 둔 세션부터 잇는다(자리를 세기 전에 — 다시 이은 세션도 활성 건이다)
@@ -217,8 +217,10 @@ export class AgentSchedule {
       }
       this.#c.limitPaused.delete(id);
       const verify = kind === 'VERIFY';
-      events.emit(id, REPLY, `자동 재개: 사용량 한도 리셋 → ${verify ? '검증 다시 실행' : '수정 이어서 진행'}`);
-      notifier.send(`${PFX}사용량 한도가 풀려 ${sessionRef(s)} 을(를) 자동으로 이어갑니다 (${verify ? '검증 재실행' : '수정 계속'}).`);
+      events.emit(id, REPLY, `자동 재개: 사용량 한도 초기화 → ${verify ? '검증 다시 실행' : '수정 이어서 진행'}`);
+      notifier.send(
+        `${PFX}사용량 한도가 초기화되어 ${sessionRef(s)} 작업을 자동으로 이어갑니다 (${verify ? '검증 재실행' : '수정 계속'}).`,
+      );
       this.#c.queue.submitFor(id, async () => {
         const cur = sessions.find(id);
         if (cur === null || cur.state !== REVIEW_WAIT) {

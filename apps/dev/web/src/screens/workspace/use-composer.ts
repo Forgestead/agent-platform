@@ -84,11 +84,11 @@ export function useComposer(input: InputText, conversation: Conversation, layout
     try {
       const r = await api.workspace.ask(w.id, q, convRef.current.thread, model);
       if (!r.ok) {
-        toast(r.result || '요청을 접수하지 못했습니다.', 'err');
+        toast(r.result || '요청을 보내지 못했습니다.', 'err');
         return;
       }
       if (selRef.current !== w.id) {
-        toast(`「${w.name}」 에 요청을 보냈습니다.`, 'ok'); // 보내는 사이 다른 작업 공간으로 옮겼다
+        toast(`「${w.name}」에 요청을 보냈습니다.`, 'ok'); // 보내는 사이 다른 작업 공간으로 옮겼다
         void loadOverview();
         return;
       }

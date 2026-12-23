@@ -14,9 +14,9 @@ export function WaitingBand({ waiting }: { readonly waiting: OverviewView['waiti
     return null;
   }
   return (
-    <section className="myturn" aria-label="내 차례">
+    <section className="myturn" aria-label="확인할 일">
       <span className="myturn-l">
-        <ListCheck size={14} /> 내 차례
+        <ListCheck size={14} /> 확인할 일
       </span>
       <ul className="myturn-list">
         {items.map((i) => (

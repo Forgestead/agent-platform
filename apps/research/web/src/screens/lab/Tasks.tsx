@@ -19,7 +19,7 @@ export function Tasks({ projectId, onPick }: { readonly projectId: number; reado
   if (res.data.length === 0) {
     return (
       <Empty title="아직 작업이 없습니다">
-        Manager 에게 할 일을 적으면 작업으로 나눠 맡기고, 여기에서 검증과 병합까지 따라갈 수 있습니다.
+        Manager에게 할 일을 적으면 작업으로 나눠 맡기고, 여기에서 검증과 병합까지 따라갈 수 있습니다.
       </Empty>
     );
   }
@@ -96,7 +96,7 @@ export function TaskDetail({
     if (
       !(await confirmAsk({
         title: '작업 취소',
-        body: `작업 #${taskId} 를 멈추고 취소합니다. 브랜치와 기록은 남습니다.`,
+        body: `작업 #${taskId}를 멈추고 취소합니다. 브랜치와 기록은 남습니다.`,
         ok: '취소하기',
         danger: true,
       }))

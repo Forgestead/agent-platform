@@ -81,7 +81,7 @@ export function RoutineList({
     reload();
   };
   const remove = async (r: RoutineView) => {
-    if (!confirm(`루틴 '${r.name}' 을 삭제할까요? 이미 실행된 결과는 남습니다.`)) {
+    if (!confirm(`루틴 '${r.name}'을 삭제할까요? 이미 실행된 결과는 남습니다.`)) {
       return;
     }
     await post(() => api.routines.remove(r.id));

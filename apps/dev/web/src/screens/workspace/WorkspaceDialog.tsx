@@ -56,7 +56,7 @@ export function WorkspaceDialog({
     try {
       d = await api.workspace.browse(dir);
     } catch {
-      d = { ok: false, result: '폴더 목록을 읽지 못했습니다.' };
+      d = { ok: false, result: '폴더 목록을 불러오지 못했습니다.' };
     }
     if (my === browseSeq.current) {
       setBrowse(d); // 더 나중에 누른 폴더의 응답이 이미 왔으면 버린다
@@ -144,7 +144,7 @@ export function WorkspaceDialog({
     if (w === null || busyRef.current) {
       return;
     }
-    if (!confirm(`「${w.name}」 작업 공간의 등록을 해제할까요?\n이 작업 공간의 대화 기록이 지워집니다. 폴더와 파일은 그대로 남습니다.`)) {
+    if (!confirm(`「${w.name}」 작업 공간의 등록을 해제할까요?\n이 작업 공간의 대화 기록이 삭제됩니다. 폴더와 파일은 그대로 남습니다.`)) {
       return;
     }
     busyRef.current = true;
@@ -177,7 +177,7 @@ export function WorkspaceDialog({
     <dialog className="wdlg" id="wsDlg" ref={dlg}>
       <h3>{editId === null ? '작업 공간 추가' : '작업 공간 설정'}</h3>
       <p className="sub">
-        이 PC 의 폴더를 고르면, 그 폴더를 작업 디렉터리로 한 Claude 세션과 대화하며 일할 수 있습니다. 코드 저장소가 아니어도
+        이 PC의 폴더를 선택하면, 그 폴더를 작업 디렉터리로 한 Claude 세션과 대화하며 일할 수 있습니다. 코드 저장소가 아니어도
         됩니다(논문·문서·실험 폴더).
       </p>
       <label className="l" htmlFor="wsDlgPath">
@@ -189,7 +189,7 @@ export function WorkspaceDialog({
           id="wsDlgPath"
           autoComplete="off"
           spellCheck={false}
-          placeholder="아래에서 고르거나 경로를 붙여 넣으세요"
+          placeholder="아래에서 선택하거나 경로를 붙여 넣으세요"
           value={path}
           onChange={(e) => {
             setPath(e.target.value);
@@ -239,7 +239,7 @@ export function WorkspaceDialog({
           <input type="radio" name="wsDlgMode" value="bypass" checked={mode === 'bypass'} onChange={() => setMode('bypass')} />
           <div>
             <b>바로 실행</b>
-            <span>확인 없이 파일을 고치고 명령을 돌립니다. 대화가 끊기지 않습니다.</span>
+            <span>확인 없이 파일을 수정하고 명령을 실행합니다. 대화가 끊기지 않습니다.</span>
           </div>
         </label>
         <label>
@@ -256,7 +256,7 @@ export function WorkspaceDialog({
       <div className="wskills">
         {skills.length === 0 ? (
           <span className="none">
-            등록된 스킬이 없습니다. <a href={appUrl('/settings#s=skills')}>설정 탭</a>의 스킬 구획에서 등록하면 여기서 고를 수 있습니다.
+            등록된 스킬이 없습니다. <a href={appUrl('/settings#s=skills')}>설정 탭</a>의 스킬 구획에서 등록하면 여기서 선택할 수 있습니다.
           </span>
         ) : (
           skills.map((s) =>
@@ -285,7 +285,7 @@ export function WorkspaceDialog({
         <>
           <label className="l">
             MCP{' '}
-            <span style={{ fontWeight: 400 }}>— 이 작업 공간의 세션에 실을 MCP 서버(설정 탭에서 등록). 고르지 않으면 싣지 않습니다</span>
+            <span style={{ fontWeight: 400 }}>— 이 작업 공간의 세션에 실을 MCP 서버(설정 탭에서 등록). 선택하지 않으면 싣지 않습니다</span>
           </label>
           <div className="wskills">
             {mcpServers.map((m) => (

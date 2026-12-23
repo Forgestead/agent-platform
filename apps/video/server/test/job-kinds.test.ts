@@ -112,7 +112,7 @@ describe('작업 종류별 실행기 요청(설계 6.3 표)', () => {
     expect(h.stages.current(projectId, 'SCENES')).toMatchObject({ version: 1, status: 'DRAFT' });
   });
 
-  test('다시 하기: 그 단계와 같은 도구·권한, 단계 세션을 이어 쓴다', async () => {
+  test('피드백 반영: 그 단계와 같은 도구·권한, 단계 세션을 이어 쓴다', async () => {
     const projectId = await analyzed();
     h.stages.run(projectId, 'PLAN');
     await h.queue.idle();

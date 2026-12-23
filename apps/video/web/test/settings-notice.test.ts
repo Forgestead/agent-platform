@@ -66,7 +66,7 @@ describe('기획 화면의 설정 어긋남 알림', () => {
     expect(notice({ category: 'LECTURE', targetSec: 534 })?.lines).toHaveLength(1);
   });
 
-  test('목표를 지우면(Claude 가 정함) 길이는 어긋난 것이 아니다', () => {
+  test('목표를 삭제하면(Claude가 정함) 길이는 어긋난 것이 아니다', () => {
     expect(notice({ category: 'LECTURE', targetSec: null })).toBeNull();
   });
 
@@ -74,7 +74,7 @@ describe('기획 화면의 설정 어긋남 알림', () => {
     const n = notice({ category: 'TALK', targetSec: 480 });
     expect(n?.lines).toEqual(['분류가 발표로 바뀌었습니다(이 기획은 강의)']);
     expect(n?.feedback).toContain('분류: 발표');
-    expect(notice({ category: null, targetSec: 480 })?.lines).toEqual(['분류를 지웠습니다(이 기획은 강의)']);
+    expect(notice({ category: null, targetSec: 480 })?.lines).toEqual(['분류를 삭제했습니다(이 기획은 강의)']);
   });
 
   test('분류와 목표 길이가 함께 어긋나면 두 줄', () => {
@@ -83,14 +83,14 @@ describe('기획 화면의 설정 어긋남 알림', () => {
     expect(n?.feedback.split('\n').length).toBeGreaterThanOrEqual(3);
   });
 
-  test('설정이 찍히지 않은 옛 판은 분류 없이 만든 것으로 본다', () => {
+  test('설정이 찍히지 않은 이전 버전은 분류 없이 만든 것으로 본다', () => {
     const old = plan({ madeWith: undefined });
     expect(notice({ category: null, targetSec: null }, old)).toBeNull();
     expect(notice({ category: 'LECTURE', targetSec: null }, old)?.lines).toEqual(['분류가 강의로 바뀌었습니다(이 기획은 분류 없음)']);
     expect(notice({ category: null, targetSec: 600 }, old)?.lines).toEqual(['목표 길이 10분, 이 기획은 8분']);
   });
 
-  test('현재 판에서만, 이 단계 작업이 없을 때만 알린다(기획 화면만)', () => {
+  test('현재 버전에서만, 이 단계 작업이 없을 때만 알린다(기획 화면만)', () => {
     const now: ProjectSettings = { category: 'TALK', targetSec: 600 };
     const current = version(plan());
     const past = version(plan(), { id: 10, status: 'SUPERSEDED' });
@@ -130,12 +130,12 @@ describe('뒤 단계가 낡게 되는 것을 묻는 글', () => {
     expect(staleWarning(stages({ SCRIPT: { version: 2, status: 'STALE' } }))).toBeNull();
   });
 
-  test('대본, 장면의 현재 판이 있으면 그 판들이 낡은 판이 된다고 묻는다', () => {
+  test('대본, 장면의 현재 버전이 있으면 그것도 다시 만든다고 묻는다', () => {
     expect(staleWarning(stages({ SCRIPT: { version: 1, status: 'DRAFT' } }))).toBe(
-      '새 기획 판이 저장되면 대본 1판이 낡은 판이 됩니다(앞 단계가 바뀌어 다시 만들어야 합니다).',
+      '새 기획 버전을 저장하면 대본(v1)도 다시 만들어야 합니다.',
     );
     expect(staleWarning(stages({ SCRIPT: { version: 2, status: 'APPROVED' }, SCENES: { version: 1, status: 'DRAFT' } }))).toBe(
-      '새 기획 판이 저장되면 대본 2판, 장면 1판이 낡은 판이 됩니다(앞 단계가 바뀌어 다시 만들어야 합니다).',
+      '새 기획 버전을 저장하면 대본(v2), 장면(v1)도 다시 만들어야 합니다.',
     );
   });
 });

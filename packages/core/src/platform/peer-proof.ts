@@ -41,7 +41,7 @@ export function isNonce(raw: unknown): raw is string {
 /** 확인 호출의 경로: `/api/platforms/self?nonce=<nonce>`. 틀린 꼴의 nonce 는 던진다. */
 export function selfProbePath(nonce: string): string {
   if (!isNonce(nonce)) {
-    throw new TypeError('nonce 는 16진수 소문자 32자여야 합니다.');
+    throw new TypeError('nonce는 16진수 소문자 32자여야 합니다.');
   }
   return `${PLATFORM_SELF_PATH}?${NONCE_PARAM}=${nonce}`;
 }
@@ -55,10 +55,10 @@ export function proofOf(token: string, id: PlatformId, port: number, nonce: stri
     throw new TypeError('증명의 열쇠(알림 토큰)의 꼴이 틀렸습니다.');
   }
   if (!isNonce(nonce)) {
-    throw new TypeError('nonce 는 16진수 소문자 32자여야 합니다.');
+    throw new TypeError('nonce는 16진수 소문자 32자여야 합니다.');
   }
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new RangeError('포트는 1~65535 의 정수여야 합니다.');
+    throw new RangeError('포트는 1~65535의 정수여야 합니다.');
   }
   return createHmac('sha256', token).update(`${DOMAIN}\n${id}\n${port}\n${nonce}`).digest('hex');
 }

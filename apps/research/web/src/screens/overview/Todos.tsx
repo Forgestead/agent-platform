@@ -94,7 +94,7 @@ export function TodosCard({
       </form>
       {todos.length === 0 ? (
         <Empty small title="할 일이 없습니다">
-          <p>직접 적거나, 「현황 정리」를 누르면 Claude 가 다음 할 일을 제안합니다.</p>
+          <p>직접 적거나, 「현황 정리」를 누르면 Claude가 다음 할 일을 제안합니다.</p>
         </Empty>
       ) : (
         <>
@@ -140,7 +140,7 @@ function TodoItem({ t, onDone, onRemove }: { readonly t: TodoView; readonly onDo
         <span className="todo-t">{t.text}</span>
       </label>
       {t.origin === 'CLAUDE' ? (
-        <span className="chip sm accent" title="Claude 가 남긴 할 일">
+        <span className="chip sm accent" title="Claude가 남긴 할 일">
           <Sparkle size={11} /> Claude
         </span>
       ) : (
@@ -148,7 +148,7 @@ function TodoItem({ t, onDone, onRemove }: { readonly t: TodoView; readonly onDo
           나
         </span>
       )}
-      <button type="button" className="icon-btn bare sm danger" aria-label={`할 일 「${t.text}」 지우기`} onClick={onRemove}>
+      <button type="button" className="icon-btn bare sm danger" aria-label={`할 일 「${t.text}」 삭제`} onClick={onRemove}>
         <Trash size={13} />
       </button>
     </li>

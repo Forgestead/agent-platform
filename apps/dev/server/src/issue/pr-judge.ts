@@ -275,7 +275,7 @@ export class PrJudge {
     const seen = this.#c.mergeStateUnknownSince.get(s.id);
     if (seen === undefined || seen.head !== s.headSha) {
       this.#c.mergeStateUnknownSince.set(s.id, { head: s.headSha, since: now });
-      this.#c.d.events.emit(s.id, INFO, 'CI 통과 — GitHub 이 병합 가능 상태를 아직 계산 중(UNKNOWN)이라 충돌 여부를 본 뒤 넘깁니다');
+      this.#c.d.events.emit(s.id, INFO, 'CI 통과 — GitHub이 병합 가능 상태를 아직 계산 중(UNKNOWN)이라 충돌 여부를 본 뒤 넘깁니다');
       return { kind: 'stay', ciState: 'pending', detail };
     }
     return now - seen.since <= MERGE_STATE_WAIT_MS ? { kind: 'stay', ciState: 'pending', detail } : null;

@@ -60,7 +60,7 @@ export function LectureView({
           <Act
             kind={l.episodes.length === 0 ? 'main' : 'plain'}
             disabled={blocked !== null}
-            {...(l.episodes.length === 0 ? {} : { ask: '지금 편 목록을 지우고 새로 나눌까요?' })}
+            {...(l.episodes.length === 0 ? {} : { ask: '지금 편 목록을 삭제하고 새로 나눌까요?' })}
             run={() => start(`${at}/topics`, '주제를 나누기 시작했습니다.')}
           >
             {l.episodes.length === 0 ? '주제 나누기' : '주제 다시 나누기'}
@@ -89,7 +89,7 @@ export function LectureView({
               ))}
               {(l.episodes.length === 0 || blocked === null) && split}
             </Section>
-            {youtube.data?.connected === false && <Note>유튜브에 연결하지 않았습니다. 연결은 PC 의 영상 플랫폼 화면에서 합니다.</Note>}
+            {youtube.data?.connected === false && <Note>유튜브에 연결하지 않았습니다. 연결은 PC의 영상 플랫폼 화면에서 합니다.</Note>}
             <Auto settings={l.settings} path={`${at}/settings`} reload={poll.reload} />
           </>
         );

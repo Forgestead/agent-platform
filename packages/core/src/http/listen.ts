@@ -4,7 +4,7 @@ export type Handler = (req: Request) => Response | Promise<Response>;
 /** 포트를 이미 다른 프로세스가 쓰고 있다. */
 export class PortInUseError extends Error {
   constructor(readonly port: number) {
-    super(`포트 ${port} 을 이미 쓰고 있습니다.`);
+    super(`포트 ${port}번이 이미 사용 중입니다.`);
     this.name = 'PortInUseError';
   }
 }

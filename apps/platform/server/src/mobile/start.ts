@@ -36,7 +36,7 @@ export function startMobile(o: MobileOptions): { readonly manage: Hono; readonly
     if (!(e instanceof PortInUseError)) {
       throw e;
     }
-    problem = `폰이 붙는 포트 ${o.port} 를 다른 프로그램이 쓰고 있습니다. 그 프로그램을 끄거나 환경변수 ${ENV_KEYS.phonePort} 로 바꾼 뒤 통합 틀을 다시 켜세요.`;
+    problem = `폰이 붙는 포트 ${o.port}를 다른 프로그램이 쓰고 있습니다. 그 프로그램을 끄거나 환경변수 ${ENV_KEYS.phonePort}로 바꾼 뒤 Forgestead를 다시 실행하세요.`;
     log.warn(problem);
   }
   const hub = assembleHub({

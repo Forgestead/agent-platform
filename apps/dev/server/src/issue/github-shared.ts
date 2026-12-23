@@ -81,7 +81,7 @@ export function ownerRepo(repo: string | null | undefined): [string, string] {
   const [owner, name] = text.split('/') as [string, string];
   for (const part of [owner, name]) {
     if (part === '.' || part === '..') {
-      throw new Error(`저장소 이름에 '.'·'..' 은 쓸 수 없습니다: ${repo}`);
+      throw new Error(`저장소 이름에 '.'·'..'은 쓸 수 없습니다: ${repo}`);
     }
   }
   return [owner, name];

@@ -46,7 +46,7 @@ export function checkAccess(req: Request, rules: AccessRules): Response | null {
   if (isBlank(origin) || isTrusted(origin, rules)) {
     return null;
   }
-  log.warn(`신뢰하지 않는 Origin 의 상태 변경 요청을 거부했습니다: ${method} ${pathOf(req)}`);
+  log.warn(`신뢰하지 않는 Origin의 상태 변경 요청을 거부했습니다: ${method} ${pathOf(req)}`);
   return reject(REJECT_BODY);
 }
 

@@ -104,7 +104,7 @@ export function NewIssueDialog({
         ref={titleRef}
         maxLength={255}
         autoComplete="off"
-        placeholder="무엇을 고치거나 만들지 한 줄로"
+        placeholder="무엇을 수정하거나 만들지 한 줄로"
         value={title}
         onChange={(e) => setTitle(e.target.value)}
       />

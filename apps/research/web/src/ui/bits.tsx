@@ -18,7 +18,7 @@ import { navigate } from '../lib/router.ts';
 /* ---------- 상태 배지(색 + 글, 색만으로 뜻을 전하지 않는다) ---------- */
 
 const JOB_STATUS: Readonly<Record<JobStatus, { readonly cls: string; readonly label: string }>> = {
-  QUEUED: { cls: 'gray', label: '줄 서는 중' },
+  QUEUED: { cls: 'gray', label: '대기 중' },
   RUNNING: { cls: 'run', label: '진행 중' },
   DONE: { cls: 'ok', label: '완료' },
   FAILED: { cls: 'err', label: '실패' },
@@ -73,7 +73,7 @@ const VERDICT_CLS: Readonly<Record<Verdict, string>> = { SUPPORTED: 'ok', REFUTE
 /** 가설 판정 배지(실행 상태와 따로). 사람이 고친 판정은 제목에 적는다. */
 export function VerdictBadge({ verdict, by }: { readonly verdict: Verdict; readonly by?: VerdictBy | null }) {
   return (
-    <span className={`badge ${VERDICT_CLS[verdict]}`} title={by === 'USER' ? '가설 판정(사람이 고침)' : '가설 판정'}>
+    <span className={`badge ${VERDICT_CLS[verdict]}`} title={by === 'USER' ? '가설 판정(직접 수정함)' : '가설 판정'}>
       가설 {VERDICT_LABELS[verdict]}
     </span>
   );
@@ -216,7 +216,7 @@ export function Empty({
 /** 읽는 중 자리 표시(줄 몇 개). */
 export function Skeleton({ lines = 3 }: { readonly lines?: number }) {
   return (
-    <div aria-busy="true" aria-label="읽는 중">
+    <div aria-busy="true" aria-label="불러오는 중">
       {Array.from({ length: lines }, (_, i) => (
         <div key={i} className="skel" style={{ width: `${92 - i * 14}%` }} />
       ))}

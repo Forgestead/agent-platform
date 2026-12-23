@@ -21,7 +21,7 @@ const SECURITY_HEADERS = {
 
 const NOT_BUILT = `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Forgestead</title><body style="font-family:system-ui;padding:2rem"><h1>웹앱을 아직 빌드하지 않았습니다</h1>
-<p>PC 의 <code>apps/platform/server</code> 폴더에서 <code>bun run start</code> 로 통합 틀을 다시 띄우세요.</p></body></html>`;
+<p>PC의 <code>apps/platform/server</code> 폴더에서 <code>bun run start</code> 로 Forgestead를 다시 실행하세요.</p></body></html>`;
 
 /** 실행 파일에 넣은 웹앱. 소스에서 띄웠거나 다른 폴더를 보는 시험이면 null */
 function embedded(dir: string): ReadonlyMap<string, string> | null {

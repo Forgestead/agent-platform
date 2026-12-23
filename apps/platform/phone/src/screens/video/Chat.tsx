@@ -40,10 +40,10 @@ export function VideoChat({ project, seen }: { readonly project: number; readonl
         <Loaded from={poll}>
           {(d) =>
             d.turns === null ? (
-              <Empty>채팅은 PC 의 영상 플랫폼을 0.16.0 이상으로 올리면 쓸 수 있습니다.</Empty>
+              <Empty>채팅은 PC의 영상 플랫폼을 0.16.0 이상으로 업데이트하면 쓸 수 있습니다.</Empty>
             ) : (
               <>
-                {d.turns.length === 0 && <Empty>진행을 묻거나 「3번째 장면만 더 쉽게」처럼 일부만 고치라고 시키세요.</Empty>}
+                {d.turns.length === 0 && <Empty>진행을 묻거나 「3번째 장면만 더 쉽게」처럼 일부만 수정하라고 시키세요.</Empty>}
                 {d.turns.map((t) => (
                   <div className="turn" key={t.jobId}>
                     {t.resumeOf !== null && <p className="muted">기다리던 작업이 끝나 이어서 합니다.</p>}
@@ -65,7 +65,7 @@ export function VideoChat({ project, seen }: { readonly project: number; readonl
                       <Row
                         key={i}
                         href={changeHref(project, c.screen)}
-                        title={`${c.label} 고침`}
+                        title={`${c.label} 수정됨`}
                         meta={c.items.join(', ')}
                         label="확인하기"
                         tone="wait"
@@ -82,8 +82,8 @@ export function VideoChat({ project, seen }: { readonly project: number; readonl
                 {d.turns.length > 0 && !d.turns.some((t) => isLive(t.status)) && (
                   <div className="actions end">
                     <Act
-                      ask="앞의 이야기를 잊고 새로 시작할까요? 지난 글은 남습니다."
-                      run={() => post(`${at}/reset`, '다음 글부터 새 대화입니다.')}
+                      ask="지금까지의 대화를 잊고 새로 시작할까요? 이전 메시지는 남습니다."
+                      run={() => post(`${at}/reset`, '다음 메시지부터 새 대화입니다.')}
                     >
                       새 대화 시작
                     </Act>

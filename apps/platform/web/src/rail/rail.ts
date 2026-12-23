@@ -1,6 +1,6 @@
 import { snapshot, subscribe } from '../lib/store.ts';
 import { shareTheme } from '../lib/theme.ts';
-import { type RailItem, railItems } from './items.ts';
+import { type RailItem, railItems, type RailUsage, railUsage } from './items.ts';
 import css from './rail.css?inline';
 
 /**
@@ -42,6 +42,23 @@ function link(item: RailItem): HTMLElement {
   return a;
 }
 
+function gauge(u: RailUsage): HTMLElement {
+  const a = document.createElement('a');
+  a.href = '/';
+  a.title = u.title;
+  a.setAttribute('aria-label', u.title);
+  a.className = `use ${u.level}`;
+  const value = document.createElement('b');
+  value.textContent = `${u.percent}%`;
+  const bar = document.createElement('span');
+  bar.className = 'bar';
+  const fill = document.createElement('i');
+  fill.style.width = `${u.percent}%`;
+  bar.append(fill);
+  a.append(value, bar);
+  return a;
+}
+
 class Rail extends HTMLElement {
   #drawn = '';
   #nav!: HTMLElement;
@@ -69,7 +86,8 @@ class Rail extends HTMLElement {
     const { view, offline } = snapshot();
     const items = railItems(view, location.pathname, readLast);
     // 바뀐 것이 없으면 그대로 둔다(누르는 중이거나 초점이 있는 칸을 갈아 끼우지 않게)
-    const key = JSON.stringify([items, offline]);
+    const usage = railUsage(view, Date.now());
+    const key = JSON.stringify([items, usage, offline]);
     if (key === this.#drawn) {
       return;
     }
@@ -81,7 +99,7 @@ class Rail extends HTMLElement {
     lost.className = 'lost';
     lost.textContent = offline ? '연결 끊김' : '';
     lost.setAttribute('role', 'status');
-    this.#nav.replaceChildren(...items.top.map(link), gap, lost, ...items.bottom.map(link));
+    this.#nav.replaceChildren(...items.top.map(link), gap, lost, ...(usage === null ? [] : [gauge(usage)]), ...items.bottom.map(link));
     if (focused !== undefined) {
       [...this.#nav.querySelectorAll('a')].find((a) => a.title === focused)?.focus();
     }
