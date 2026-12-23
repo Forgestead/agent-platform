@@ -8,8 +8,8 @@ import { toast, toastError } from '../../ui/toast.tsx';
 
 /** 코멘트는 다시 분석을 부르지 않는다. 언제 Claude 에게 가는지를 편집 칸 아래에 한 줄로 알린다. */
 const WHEN: Readonly<Record<AssetView['kind'], string>> = {
-  MATERIAL: '다음 실행부터 Claude 에게 전해집니다. 끝난 분석에 반영하려면 「다시 분석」을 누르세요.',
-  BRIEF: '다음 실행(기획, 대본, 장면)부터 Claude 에게 전해집니다.',
+  MATERIAL: '다음 실행부터 Claude에게 전해집니다. 끝난 분석에 반영하려면 「다시 분석」을 누르세요.',
+  BRIEF: '다음 실행(기획, 대본, 장면)부터 Claude에게 전해집니다.',
 };
 
 /**
@@ -44,7 +44,7 @@ export function AssetComment({ a }: { readonly a: AssetView }) {
     try {
       const saved = await api.setComment(a.id, text);
       toast(
-        saved.comment === null ? `${a.file} 의 코멘트를 지웠습니다.` : `${a.file} 에 코멘트를 붙였습니다. 다음 실행부터 반영됩니다.`,
+        saved.comment === null ? `${a.file}의 코멘트를 삭제했습니다.` : `${a.file}에 코멘트를 붙였습니다. 다음 실행부터 반영됩니다.`,
         'ok',
       );
       setEditing(false);
@@ -76,11 +76,11 @@ export function AssetComment({ a }: { readonly a: AssetView }) {
           ref={trigger}
           className={has ? 'link-btn' : 'cmt-btn'}
           onClick={start}
-          aria-label={`${a.file} 코멘트 ${has ? '고치기' : '달기'}`}
-          title={has ? undefined : 'Claude 에게 전할 한두 줄을 붙입니다'}
+          aria-label={`${a.file} 코멘트 ${has ? '수정' : '달기'}`}
+          title={has ? undefined : 'Claude에게 전할 한두 줄을 붙입니다'}
         >
           {!has && <Comment />}
-          {has ? '코멘트 고치기' : '코멘트 달기'}
+          {has ? '코멘트 수정' : '코멘트 달기'}
         </button>
       </div>
     );
@@ -116,7 +116,7 @@ export function AssetComment({ a }: { readonly a: AssetView }) {
             {count}/{COMMENT_MAX_CHARS}자
           </span>
           {' · '}
-          {WHEN[a.kind]} 줄바꿈은 한 칸으로 모아 한 줄로 저장되고, 비우고 저장하면 지웁니다.
+          {WHEN[a.kind]} 줄바꿈은 한 칸으로 모아 한 줄로 저장되고, 비우고 저장하면 삭제됩니다.
         </span>
         <button className="btn sm" onClick={() => setEditing(false)} disabled={busy}>
           취소

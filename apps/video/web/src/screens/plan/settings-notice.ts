@@ -30,12 +30,12 @@ export function settingsNoticeOf(now: ProjectSettings, view: StageView, version:
   if (now.category !== made.category) {
     const before = categoryLabel(made.category);
     if (now.category === null) {
-      lines.push(`분류를 지웠습니다(이 기획은 ${before})`);
-      asks.push(`- 분류: 정하지 않음(이 기획은 ${before}). 분류 지침 없이 설명과 자료에 맞게 고칩니다.`);
+      lines.push(`분류를 삭제했습니다(이 기획은 ${before})`);
+      asks.push(`- 분류: 정하지 않음(이 기획은 ${before}). 분류 지침 없이 설명과 자료에 맞게 수정합니다.`);
     } else {
       const label = categoryLabel(now.category);
       lines.push(`분류가 ${label}${roParticle(label)} 바뀌었습니다(이 기획은 ${before})`);
-      asks.push(`- 분류: ${label}(이 기획은 ${before}). ${label}에 맞는 구성과 말투로 고칩니다.`);
+      asks.push(`- 분류: ${label}(이 기획은 ${before}). ${label}에 맞는 구성과 말투로 수정합니다.`);
     }
   }
   if (now.targetSec !== null && !withinTarget(plan.durationSec, now.targetSec)) {
@@ -45,7 +45,7 @@ export function settingsNoticeOf(now: ProjectSettings, view: StageView, version:
   if (lines.length === 0) {
     return null;
   }
-  return { lines, feedback: ['프로젝트 설정이 바뀌었습니다. 지금 설정에 맞춰 기획을 고쳐 주세요.', ...asks].join('\n') };
+  return { lines, feedback: ['프로젝트 설정이 바뀌었습니다. 지금 설정에 맞춰 기획을 수정해 주세요.', ...asks].join('\n') };
 }
 
 /**
@@ -69,8 +69,8 @@ export function staleWarning(stages: ProjectSummary['stages']): string | null {
   const after = (['SCRIPT', 'SCENES'] as const)
     .map((stage) => ({ stage, cur: stages[stage] }))
     .filter(({ cur }) => cur !== null && cur.status !== 'STALE' && cur.status !== 'SUPERSEDED')
-    .map(({ stage, cur }) => `${STAGE_LABELS[stage]} ${cur!.version}판`);
-  return after.length === 0 ? null : `새 기획 판이 저장되면 ${after.join(', ')}이 낡은 판이 됩니다(앞 단계가 바뀌어 다시 만들어야 합니다).`;
+    .map(({ stage, cur }) => `${STAGE_LABELS[stage]}(v${cur!.version})`);
+  return after.length === 0 ? null : `새 기획 버전을 저장하면 ${after.join(', ')}도 다시 만들어야 합니다.`;
 }
 
 /** 「(으)로」: 받침이 없거나 ㄹ 받침이면 「로」, 그 밖의 받침이면 「으로」. */

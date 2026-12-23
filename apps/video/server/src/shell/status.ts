@@ -1,5 +1,5 @@
 import type { Job as JobRow } from '@forgestead/agent-core/jobs/schema.ts';
-import { buildStatus } from '@forgestead/contract/build.ts';
+import { buildStatus, usageOf } from '@forgestead/contract/build.ts';
 import type { Job, Notice, Status, Turn } from '@forgestead/contract/status.ts';
 
 import { type ProjectScreen, screenPath } from '../api/screens.ts';
@@ -40,6 +40,7 @@ export function shellStatus(s: Services): Status {
     });
   }
   const paused = [s.queue, s.chatQueue].map((q) => q.status()).find((q) => q.pausedUntil !== null);
+  const plan = s.plan();
   return buildStatus({
     health: {
       state: paused === undefined ? 'ok' : 'limited',
@@ -48,6 +49,7 @@ export function shellStatus(s: Services): Status {
     turns: projects.flatMap((p) => [...stageTurns(s, p.id, p.name), ...lectureTurns(s, s.projects.get(p.id))]),
     jobs,
     notices: finished(s),
+    ...(plan === null ? {} : { usage: usageOf(plan) }),
   });
 }
 
@@ -60,7 +62,7 @@ function stageTurns(s: Services, projectId: number, place: string): Turn[] {
     if (version?.status === 'DRAFT') {
       turns.push({
         id: `version-${version.id}`,
-        title: `${place} ${STAGE_LABELS[stage]} ${version.version}판`,
+        title: `${place} ${STAGE_LABELS[stage]} v${version.version}`,
         href: href(stage),
         at: version.createdAt.toISOString(),
         ask: `${STAGE_LABELS[stage]} 승인`,

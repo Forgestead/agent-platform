@@ -1,9 +1,11 @@
+import type { PlanUsage } from '@forgestead/agent-core/api/usage.ts';
 import { parseManifest, parseStatus } from '@forgestead/contract/parse.ts';
 import { blockedOnPhone } from '@forgestead/contract/phone.ts';
 import type { Status } from '@forgestead/contract/status.ts';
 import { afterEach, expect, test } from 'bun:test';
 
 import { episode } from '../src/db/schema.ts';
+import { shellStatus } from '../src/shell/status.ts';
 import { samplePlan } from './support/fixtures.ts';
 import { type Harness, harness } from './support/harness.ts';
 import { client } from './support/http.ts';
@@ -54,7 +56,7 @@ test('상태: 줄 선 작업, 승인을 기다리는 판, 답할 질문', async 
   expect(found.jobs).toEqual([]);
   expect(found.turns.map((t) => [t.title, t.ask, t.href]).sort()).toEqual([
     ['대상 나이는?', '질문 답하기', `/projects/${p.id}/plan`],
-    ['신제품 소개 기획 1판', '기획 승인', `/projects/${p.id}/plan`],
+    ['신제품 소개 기획 v1', '기획 승인', `/projects/${p.id}/plan`],
   ]);
   // 판이 나온 것은 승인 차례로 알리므로 폰에 두 번 보내지 않는다
   expect(found.notices).toMatchObject([{ id: `job-${job.id}`, level: 'ok', push: null }]);
@@ -78,4 +80,13 @@ test('상태: 강의는 사람이 보기로 한 것만 내 차례', async () => 
   expect((await status()).turns).toMatchObject([{ title: '2편: 둘', ask: '영상 공개 확인', href: `/projects/${p.id}/lecture` }]);
   h.projects.setLectureSettings(p.id, { approveScripts: true });
   expect((await status()).turns.map((t) => t.ask).sort()).toEqual(['대본 승인', '영상 공개 확인']);
+});
+
+test('상태: 알고 있는 구독 사용률만 낸다', () => {
+  h = harness();
+  expect(shellStatus(h).usage).toBeUndefined();
+  const at = '2026-12-23T00:00:00.000Z';
+  const five = { percent: 30, resetsAt: at, resetsAtText: null };
+  const plan: PlanUsage = { fiveHour: five, sevenDay: null, limits: [], fetchedAt: at, source: 'api' };
+  expect(shellStatus({ ...h, plan: () => plan }).usage).toEqual({ at, windows: [{ id: '5h', percent: 30, resetsAt: at }] });
 });

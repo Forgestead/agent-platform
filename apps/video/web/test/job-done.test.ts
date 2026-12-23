@@ -21,13 +21,13 @@ const job = (over: Partial<JobView> = {}): JobView => ({
 });
 
 describe('끝난 작업의 알림', () => {
-  test('판을 남긴 단계 작업: 「기획 1판이 나왔습니다」와 그 단계 화면', () => {
+  test('판을 남긴 단계 작업: 「기획 새 버전(v1)을 만들었습니다」와 그 단계 화면', () => {
     expect(jobDone(job({ result: { saved: true, versionId: 4, version: 1, text: '' } }))).toEqual({
       jobId: 9,
       projectId: 1,
       screen: 'plan',
       kind: 'ok',
-      text: '기획 1판이 나왔습니다.',
+      text: '기획 새 버전(v1)을 만들었습니다.',
     });
   });
 
@@ -35,16 +35,16 @@ describe('끝난 작업의 알림', () => {
     expect(jobDone(job({ kind: 'CHAT', stage: null }))).toMatchObject({ chat: true, text: '채팅에 답이 왔습니다.' });
   });
 
-  test('다시 하기는 고친 단계의 화면으로 간다', () => {
+  test('다시 하기는 수정한 단계의 화면으로 간다', () => {
     const done = jobDone(
-      job({ kind: 'REVISE', stage: 'SCENES', title: '다시 하기: 장면 1판 피드백', result: { saved: true, version: 2 } }),
+      job({ kind: 'REVISE', stage: 'SCENES', title: '피드백 반영: 장면 v1 피드백', result: { saved: true, version: 2 } }),
     );
-    expect(done).toMatchObject({ screen: 'scenes', text: '장면 2판이 나왔습니다.' });
+    expect(done).toMatchObject({ screen: 'scenes', text: '장면 새 버전(v2)을 만들었습니다.' });
   });
 
   test('판 없이 질문만 남긴 작업은 그렇게 알린다', () => {
     const done = jobDone(job({ kind: 'REVISE', stage: 'SCRIPT', result: { saved: false, questions: 2 } }));
-    expect(done).toMatchObject({ screen: 'script', kind: '', text: '대본 작업이 새 판 없이 「확인할 것」 2개를 남겼습니다.' });
+    expect(done).toMatchObject({ screen: 'script', kind: '', text: '대본 작업이 새 버전 없이 「확인할 것」 2개를 남겼습니다.' });
   });
 
   test('자료 분석은 파일 이름과 자료 화면', () => {
@@ -64,7 +64,7 @@ describe('끝난 작업의 알림', () => {
     expect([...long].length).toBeLessThan(150);
   });
 
-  test('도는 작업과 사람이 중단한 작업은 알리지 않는다', () => {
+  test('실행 중인 작업과 사람이 중단한 작업은 알리지 않는다', () => {
     expect(jobDone(job({ status: 'RUNNING' }))).toBeNull();
     expect(jobDone(job({ status: 'QUEUED' }))).toBeNull();
     expect(jobDone(job({ status: 'ABORTED' }))).toBeNull();
@@ -86,7 +86,9 @@ describe('작업 지켜보기', () => {
     const watch = new JobWatch();
     expect(watch.see(job({ status: 'QUEUED' }))).toBeNull();
     expect(watch.see(job({ status: 'RUNNING' }))).toBeNull();
-    expect(watch.see(job({ status: 'DONE', result: { saved: true, version: 1 } }))).toMatchObject({ text: '기획 1판이 나왔습니다.' });
+    expect(watch.see(job({ status: 'DONE', result: { saved: true, version: 1 } }))).toMatchObject({
+      text: '기획 새 버전(v1)을 만들었습니다.',
+    });
     expect(watch.see(job({ status: 'DONE', result: { saved: true, version: 1 } }))).toBeNull();
   });
 
@@ -103,7 +105,7 @@ describe('작업 지켜보기', () => {
     // 끊긴 동안 1번이 끝났다: 다시 읽은 상태를 넣으면 알린다
     expect(watch.see(job({ id: 1, status: 'DONE', result: { saved: true, version: 3 } }))).toMatchObject({
       jobId: 1,
-      text: '기획 3판이 나왔습니다.',
+      text: '기획 새 버전(v3)을 만들었습니다.',
     });
     expect(watch.watching()).toEqual([2]);
     // 중단은 알리지 않지만 더 지켜보지도 않는다

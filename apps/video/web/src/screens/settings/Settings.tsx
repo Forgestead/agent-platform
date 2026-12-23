@@ -52,8 +52,8 @@ export function Settings() {
       )}
       <YouTubeCard status={youtube.data} reload={youtube.reload} inSettings />
       <p className="hint set-note">
-        넣은 값은 이 PC 의 Video Agent DB 에만 저장되고, Claude 와 다른 프로그램에 넘기지 않습니다. 저장한 비밀 값은 다시 보이지 않습니다.
-        바꾸려면 새 값을 넣고, 지우면 <code>.env</code> 값(있으면)으로 돌아갑니다.
+        넣은 값은 이 PC의 Video Agent DB에만 저장되고, Claude와 다른 프로그램에 넘기지 않습니다. 저장한 비밀 값은 다시 보이지 않습니다.
+        바꾸려면 새 값을 넣고, 삭제하면 <code>.env</code> 값(있으면)으로 돌아갑니다.
       </p>
     </>
   );
@@ -105,7 +105,7 @@ function SecretField({
         </button>
         {source === 'screen' && (
           <button className="btn sm danger" onClick={() => void onClear()}>
-            지우기
+            삭제
           </button>
         )}
       </div>
@@ -129,17 +129,17 @@ function TtsCard({ view, save }: { readonly view: GoogleSettingsView; readonly s
   return (
     <section className="card set-card">
       <h2>AI 목소리(Google Cloud Text-to-Speech)</h2>
-      <p className="hint">Google Cloud 콘솔에서 Cloud Text-to-Speech API 를 켜고 만든 API 키입니다. 없으면 소리 없는 영상을 만듭니다.</p>
+      <p className="hint">Google Cloud 콘솔에서 Cloud Text-to-Speech API를 켜고 만든 API 키입니다. 없으면 소리 없는 영상을 만듭니다.</p>
       <SecretField
         label="API 키"
         source={view.ttsKey}
-        placeholder="AIza 로 시작하는 키"
+        placeholder="AIza로 시작하는 키"
         onSave={(v) => save({ ttsKey: v }, '목소리 키를 저장했습니다.')}
-        onClear={() => save({ ttsKey: null }, '화면에서 넣은 목소리 키를 지웠습니다.')}
+        onClear={() => save({ ttsKey: null }, '화면에서 넣은 목소리 키를 삭제했습니다.')}
       />
       <div className="row">
         <button className="btn sm" disabled={view.ttsKey === null || testing} onClick={() => void test()}>
-          {testing ? '읽어 보는 중…' : '키 시험(짧은 글 읽기)'}
+          {testing ? '읽어 보는 중…' : '키 테스트'}
         </button>
       </div>
     </section>
@@ -165,7 +165,7 @@ function ClientCard({ view, save, connected }: { readonly view: GoogleSettingsVi
     <section className="card set-card">
       <h2>유튜브 OAuth 클라이언트</h2>
       <p className="hint">
-        Google 인증 플랫폼에서 만든 클라이언트(종류 「데스크톱 앱」)의 ID 와 보안 비밀입니다. 넣은 뒤 아래 「유튜브 연결」을 누르세요.
+        Google 인증 플랫폼에서 만든 클라이언트(종류 「데스크톱 앱」)의 ID와 보안 비밀입니다. 넣은 뒤 아래 「유튜브 연결」을 누르세요.
       </p>
       <div className="fld">
         <span className="row set-label">
@@ -185,16 +185,16 @@ function ClientCard({ view, save, connected }: { readonly view: GoogleSettingsVi
           <button
             className="btn sm primary"
             disabled={clientId.trim() === '' || clientId.trim() === (view.clientIdSource === 'screen' ? view.clientId : null)}
-            onClick={() => void guard({ clientId: clientId.trim() }, '클라이언트 ID 를 저장했습니다.')}
+            onClick={() => void guard({ clientId: clientId.trim() }, '클라이언트 ID를 저장했습니다.')}
           >
             저장
           </button>
           {view.clientIdSource === 'screen' && (
             <button
               className="btn sm danger"
-              onClick={() => void guard({ clientId: null }, '화면에서 넣은 클라이언트 ID 를 지웠습니다.').then(() => setClientId(''))}
+              onClick={() => void guard({ clientId: null }, '화면에서 넣은 클라이언트 ID를 삭제했습니다.').then(() => setClientId(''))}
             >
-              지우기
+              삭제
             </button>
           )}
         </div>
@@ -204,7 +204,7 @@ function ClientCard({ view, save, connected }: { readonly view: GoogleSettingsVi
         source={view.clientSecret}
         placeholder="GOCSPX- 로 시작하는 값"
         onSave={(v) => guard({ clientSecret: v }, '보안 비밀을 저장했습니다.')}
-        onClear={() => guard({ clientSecret: null }, '화면에서 넣은 보안 비밀을 지웠습니다.')}
+        onClear={() => guard({ clientSecret: null }, '화면에서 넣은 보안 비밀을 삭제했습니다.')}
       />
     </section>
   );

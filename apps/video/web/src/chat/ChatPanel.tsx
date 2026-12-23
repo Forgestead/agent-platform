@@ -25,7 +25,7 @@ export function ChatDock({ projectId, screen }: { readonly projectId: number; re
   return useChatOpen() ? (
     <ChatPanel key={projectId} projectId={projectId} screen={screen} />
   ) : (
-    <button type="button" className="btn primary chat-fab" onClick={chatPanel.open} title="채팅으로 묻고 고치기 (Alt+C)">
+    <button type="button" className="btn primary chat-fab" onClick={chatPanel.open} title="채팅으로 묻고 수정 (Alt+C)">
       <Chat />
       채팅
     </button>
@@ -102,10 +102,10 @@ function ChatPanel({ projectId, screen }: { readonly projectId: number; readonly
         <button
           className="btn sm"
           disabled={list.length === 0}
-          title="앞 이야기를 잊고 새로 시작합니다. 지난 글은 남습니다."
+          title="지금까지의 대화를 잊고 새로 시작합니다. 이전 메시지는 남습니다."
           onClick={() =>
             void attempt(() => api.resetChat(projectId)).then(
-              (ok) => ok && toast('새 대화를 시작합니다. 다음 글부터 앞 이야기를 잊습니다.'),
+              (ok) => ok && toast('새 대화를 시작합니다. 다음 메시지부터 이전 대화를 잊습니다.'),
             )
           }
         >
@@ -127,7 +127,7 @@ function ChatPanel({ projectId, screen }: { readonly projectId: number; readonly
         {turns.data === null && turns.error !== null && <div className="callout err">{turns.error}</div>}
         {turns.data !== null && list.length === 0 && (
           <div className="cempty">
-            <p>도는 작업과 결과물을 묻거나, 고칠 곳만 말해 주세요. 말하지 않은 곳은 그대로 둡니다.</p>
+            <p>실행 중인 작업과 결과물을 묻거나, 수정할 곳만 말해 주세요. 말하지 않은 곳은 그대로 둡니다.</p>
             {examples(screen).map((x) => (
               <button
                 key={x}
@@ -164,7 +164,7 @@ function ChatPanel({ projectId, screen }: { readonly projectId: number; readonly
           value={draft}
           maxLength={CHAT_MESSAGE_MAX_CHARS}
           placeholder="예: 3번째 장면만 이렇게 바꿔 줘"
-          aria-label="채팅에 쓸 글"
+          aria-label="채팅 메시지"
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={onKey}
         />
@@ -208,7 +208,7 @@ function Turn({
         {active && (
           <div className="cwork">
             <span className="spin" aria-hidden />
-            <span className="cact">{state === 'queued' ? '차례를 기다립니다' : (activity ?? '생각하는 중')}</span>
+            <span className="cact">{state === 'queued' ? '대기 중입니다' : (activity ?? '생각하는 중')}</span>
             <button className="btn sm" onClick={onStop}>
               멈추기
             </button>
@@ -216,10 +216,10 @@ function Turn({
         )}
         {t.answer !== null && t.answer !== '' && <MdView text={t.answer} />}
         {state === 'failed' && <div className="callout err">답하지 못했습니다: {t.error ?? '알 수 없는 오류'}</div>}
-        {state === 'stopped' && <span className="hint">멈췄습니다. 멈추기 전에 고친 것은 남아 있습니다.</span>}
+        {state === 'stopped' && <span className="hint">멈췄습니다. 멈추기 전에 수정한 것은 남아 있습니다.</span>}
         {t.changes.map((c) => (
           <a key={c.label} className="cchg" href={appUrl(screenPath({ screen: c.screen, projectId }))} onClick={onLink}>
-            <b>고침: {c.label}</b>
+            <b>수정됨: {c.label}</b>
             <span>{c.items.join(', ')}</span>
           </a>
         ))}

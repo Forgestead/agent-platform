@@ -99,13 +99,13 @@ function NotYet({ detail }: { readonly detail: ProjectDetail }) {
           return (
             <span key={s} className={`badge ${st?.status === 'APPROVED' ? 'ok' : st === null ? 'gray' : 'wait'}`}>
               {st?.status === 'APPROVED' && <Check />}
-              {STAGE_LABELS[s]} {st === null ? '없음' : `${st.version}판 ${st.status === 'APPROVED' ? '승인' : '검토 전'}`}
+              {STAGE_LABELS[s]} {st === null ? '없음' : `v${st.version} ${st.status === 'APPROVED' ? '승인' : '검토 전'}`}
             </span>
           );
         })}
       </div>
       <a className="btn primary" href={appUrl(screenPath({ screen: STAGE_SCREEN[next], projectId: p.id }))} onClick={onLink}>
-        {STAGE_LABELS[next]}(으)로
+        {STAGE_LABELS[next]} 단계로 이동
       </a>
     </div>
   );
@@ -152,7 +152,7 @@ function Summary({ plan, script, scenes }: { readonly plan: VersionView; readonl
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         {[plan, script, scenes].map((x) => (
           <span key={x.id} className="badge gray">
-            {STAGE_LABELS[x.stage]} {x.version}판
+            {STAGE_LABELS[x.stage]} v{x.version}
           </span>
         ))}
         <span className="sp" />
@@ -185,8 +185,8 @@ function Exports(props: {
   const { plan, script, scenes } = props;
   const rows: readonly ExportRow[] = [
     { stage: 'PLAN', version: plan, format: 'md', label: '기획 문서 (.md)', hint: '제목, 대상, 목표, 구성' },
-    { stage: 'SCRIPT', version: script, format: 'md', label: '대본 문서 (.md)', hint: '구성마다 내레이션과 화면 글' },
-    { stage: 'SCRIPT', version: script, format: 'txt', label: '낭독 글 (.txt)', hint: '녹음할 때 읽는 글(구성 제목과 내레이션)' },
+    { stage: 'SCRIPT', version: script, format: 'md', label: '대본 문서 (.md)', hint: '구성마다 내레이션과 화면 텍스트' },
+    { stage: 'SCRIPT', version: script, format: 'txt', label: '낭독용 대본 (.txt)', hint: '녹음할 때 읽는 글(구성 제목과 내레이션)' },
     { stage: 'SCENES', version: scenes, format: 'md', label: '장면 문서 (.md)', hint: '스토리보드' },
     { stage: 'SCENES', version: scenes, format: 'csv', label: '장면표 (.csv)', hint: '편집할 때 스프레드시트로(시작, 끝, 화면, 자료)' },
   ];
@@ -204,7 +204,7 @@ function Exports(props: {
           >
             <b>{r.label}</b>
             <span className="hint">
-              {STAGE_LABELS[r.stage]} {r.version.version}판 · {r.hint}
+              {STAGE_LABELS[r.stage]} v{r.version.version} · {r.hint}
             </span>
           </a>
         ))}

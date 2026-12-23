@@ -63,7 +63,7 @@ function SectionFits({ fit }: { readonly fit: ScenesFit }) {
       )}
       {off.length > 0 && (
         <span className="hint">
-          장면 합이 대본과 {SCENE_FIT_PERCENT}% 넘게 다른 구성이 {off.length}개 있습니다. 편집에서 맞추거나 피드백으로 고칩니다.
+          장면 합이 대본과 {SCENE_FIT_PERCENT}% 넘게 다른 구성이 {off.length}개 있습니다. 편집에서 맞추거나 피드백으로 수정합니다.
         </span>
       )}
     </div>

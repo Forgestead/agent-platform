@@ -123,13 +123,13 @@ export function decideEdit(s: Snapshot, stage: StageName, versionId: number): Ex
 export function decideChatEdit(s: Snapshot, stage: StageName, jobId: number): void {
   const current = currentVersion(s, stage);
   if (current === null) {
-    throw new TransitionError(`아직 ${STAGE_LABELS[stage]} 판이 없습니다. 고칠 것이 없습니다.`);
+    throw new TransitionError(`아직 ${STAGE_LABELS[stage]} 버전이 없습니다. 수정할 것이 없습니다.`);
   }
   decideFeedback(s, stage, current.id);
   const mine = s.versions.find((row) => row.stage === stage && row.jobId === jobId);
   if (mine !== undefined && (mine.id !== current.id || mine.status !== 'DRAFT')) {
     throw new TransitionError(
-      `이 채팅이 저장한 ${STAGE_LABELS[stage]} ${mine.version}판을 그사이 사람이 승인했거나 고쳤습니다. 더 고치려면 새 메시지로 말해 달라고 하세요.`,
+      `이 채팅이 저장한 ${STAGE_LABELS[stage]}(v${mine.version})을 그사이 사람이 승인했거나 수정했습니다. 더 수정하려면 새 메시지로 말해 달라고 하세요.`,
     );
   }
 }
@@ -139,15 +139,15 @@ export function decideApprove(s: Snapshot, stage: StageName, versionId: number):
   const row = currentOf(s, stage, versionId);
   switch (row.status) {
     case 'APPROVED':
-      throw new TransitionError(`이미 승인한 판입니다(${STAGE_LABELS[stage]} ${row.version}판).`);
+      throw new TransitionError(`이미 승인한 버전입니다(${STAGE_LABELS[stage]} v${row.version}).`);
     case 'STALE': {
       // 앞 단계가 승인 전이면 그 승인이 다음 할 일이다(승인하면 이 단계를 바로 새로 만든다). 승인됐으면 다시 만들기·피드백
       const prev = PREV_STAGE[stage];
-      const head = `앞 단계에 새 판이 저장되어 낡은 판입니다(${STAGE_LABELS[stage]} ${row.version}판).`;
+      const head = `이전 단계에 새 버전이 저장되어 업데이트가 필요합니다(${STAGE_LABELS[stage]} v${row.version}).`;
       throw new TransitionError(
         prev !== null && currentVersion(s, prev)?.status !== 'APPROVED'
-          ? `${head} ${STAGE_LABELS[prev]}의 새 판을 승인하면 ${STAGE_LABELS[stage]}을 새로 만듭니다.`
-          : `${head} 「다시 만들기」나 피드백으로 새 판을 만드세요.`,
+          ? `${head} ${STAGE_LABELS[prev]}의 새 버전을 승인하면 ${STAGE_LABELS[stage]}을 새로 만듭니다.`
+          : `${head} 「다시 만들기」나 피드백으로 새 버전을 만드세요.`,
       );
     }
     default:
@@ -174,13 +174,13 @@ export function decideRun(s: Snapshot, stage: StageName): void {
   const current = currentVersion(s, stage);
   if (current !== null && current.status !== 'STALE') {
     throw new TransitionError(
-      `이미 ${STAGE_LABELS[stage]} ${current.version}판이 있습니다. 고칠 것은 검토 막대의 「피드백」으로 남기세요.`,
+      `${STAGE_LABELS[stage]}(v${current.version})이 이미 있습니다. 수정할 것은 검토 막대의 「피드백」으로 남기세요.`,
     );
   }
 }
 
 /**
- * 분류와 목표 길이 바꾸기. 단계 작업이 줄에 있거나 도는 동안에는 받지 않는다: 그 작업의 프롬프트와 저장 검사가
+ * 분류와 목표 길이 바꾸기. 단계 작업이 대기 중이거나 도는 동안에는 받지 않는다: 그 작업의 프롬프트와 저장 검사가
  * 시작할 때의 설정으로 돌기 때문이다. 자료 분석 작업은 막지 않는다.
  */
 export function decideSettings(s: Snapshot): void {
@@ -210,10 +210,10 @@ export function reviewPending(s: Snapshot): boolean {
 function currentOf(s: Snapshot, stage: StageName, versionId: number): VersionRow {
   const row = s.versions.find((r) => r.id === versionId && r.stage === stage);
   if (row === undefined) {
-    throw new TransitionError(`${STAGE_LABELS[stage]} 판을 찾을 수 없습니다(#${versionId}).`);
+    throw new TransitionError(`${STAGE_LABELS[stage]} 버전을 찾을 수 없습니다(#${versionId}).`);
   }
   if (row.status === 'SUPERSEDED' || currentVersion(s, stage)?.id !== row.id) {
-    throw new TransitionError(`지난 판입니다(${STAGE_LABELS[stage]} ${row.version}판). 현재 판에서 검토하세요.`);
+    throw new TransitionError(`이전 버전입니다(${STAGE_LABELS[stage]} v${row.version}). 현재 버전에서 검토하세요.`);
   }
   return row;
 }
@@ -221,7 +221,7 @@ function currentOf(s: Snapshot, stage: StageName, versionId: number): VersionRow
 function requireIdle(s: Snapshot): void {
   const busy = s.activeJobs.find((j) => STAGE_JOB_KINDS.has(j.kind));
   if (busy !== undefined) {
-    throw new TransitionError(`단계 작업이 줄에 있거나 도는 중입니다(작업 #${busy.id}). 끝난 뒤에 다시 하세요.`);
+    throw new TransitionError(`단계 작업이 대기 중이거나 실행 중입니다(작업 #${busy.id}). 끝난 뒤에 다시 시도하세요.`);
   }
 }
 
@@ -229,7 +229,7 @@ function requireUpstreamApproved(s: Snapshot, stage: StageName, verb: string): v
   const prev = PREV_STAGE[stage];
   if (prev !== null && currentVersion(s, prev)?.status !== 'APPROVED') {
     throw new TransitionError(
-      `앞 단계(${STAGE_LABELS[prev]})가 승인되지 않아 ${STAGE_LABELS[stage]}을 ${verb} 수 없습니다. ${STAGE_LABELS[prev]}부터 승인하세요.`,
+      `이전 단계(${STAGE_LABELS[prev]})가 승인되지 않아 ${STAGE_LABELS[stage]}을 ${verb} 수 없습니다. ${STAGE_LABELS[prev]}부터 승인하세요.`,
     );
   }
 }
@@ -247,7 +247,7 @@ function requireMaterialsDone(s: Snapshot): void {
   const failed = s.materials.filter((m) => m.status === 'FAILED');
   if (failed.length > 0) {
     throw new TransitionError(
-      `분석에 실패한 자료가 있습니다: ${failed.map((m) => m.file).join(', ')}. 「다시 분석」하거나 지운 뒤 기획을 시작하세요.`,
+      `분석에 실패한 자료가 있습니다: ${failed.map((m) => m.file).join(', ')}. 「다시 분석」하거나 삭제한 뒤 기획을 시작하세요.`,
     );
   }
 }

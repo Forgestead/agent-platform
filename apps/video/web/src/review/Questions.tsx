@@ -21,7 +21,7 @@ export function Questions({ projectId, questions }: { readonly projectId: number
         확인할 것{open > 0 && <span className="badge wait">답 대기 {open}</span>}
         <span className="sp" />
         <span className="hint" style={{ fontWeight: 400 }}>
-          답은 다음 판을 만들 때 Claude 에게 함께 갑니다.
+          답변은 다음 버전을 만들 때 Claude에게 함께 전달됩니다.
         </span>
       </h2>
       <div className="qlist">
@@ -62,7 +62,7 @@ function QuestionCard({ projectId, q }: { readonly projectId: number; readonly q
               value={answer}
               onChange={(e) => setAnswer(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && answer.trim() !== '' && void save()}
-              placeholder="답을 적으세요"
+              placeholder="답을 입력하세요"
               aria-label={`답: ${q.text}`}
             />
           </div>
@@ -80,7 +80,7 @@ function QuestionCard({ projectId, q }: { readonly projectId: number; readonly q
           <span className="qa">답: {q.answer}</span>
           <span style={{ flex: 1 }} />
           <button className="link-btn" onClick={() => setEditing(true)}>
-            고치기
+            수정
           </button>
         </div>
       )}

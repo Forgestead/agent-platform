@@ -35,7 +35,7 @@ export async function updateEpisodeText(
   const row = deps.episodes.uploadedRow(id);
   const t = ytTitle(title);
   if (t === '') {
-    throw new ParamError('제목을 적으세요.');
+    throw new ParamError('제목을 입력하세요.');
   }
   const d = ytDescription(description);
   await deps.youtube.api().updateSnippet(row.youtubeId, t, d);
@@ -48,7 +48,7 @@ const IMAGE_TYPES: Readonly<Record<string, string>> = { 'image/jpeg': 'jpg', 'im
 export async function replaceThumbnail(deps: EpisodeActionDeps, id: number, bytes: Uint8Array, type: string): Promise<string | null> {
   const row = deps.episodes.uploadedRow(id);
   if (IMAGE_TYPES[type] === undefined) {
-    throw new ParamError('썸네일은 JPEG 나 PNG 만 됩니다.');
+    throw new ParamError('썸네일은 JPEG나 PNG만 됩니다.');
   }
   if (bytes.length === 0 || bytes.length > THUMBNAIL_MAX_BYTES) {
     throw new ParamError('썸네일은 2MB 까지입니다.');

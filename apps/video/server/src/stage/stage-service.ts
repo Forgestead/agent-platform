@@ -117,21 +117,21 @@ export class StageService {
     const comments = input.comments.map((c) => ({ item: c.item.trim(), text: c.text.trim() })).filter((c) => c.text !== '');
     for (const c of comments) {
       if (!known.has(c.item)) {
-        throw new InputError(`이 판에 없는 항목에 단 코멘트입니다(${c.item}).`);
+        throw new InputError(`이 버전에 없는 항목에 단 코멘트입니다(${c.item}).`);
       }
       checkLength('코멘트', c.text);
     }
     const text = input.text.trim();
     checkLength('피드백', text);
     if (text === '' && comments.length === 0) {
-      throw new InputError('피드백 글이나 항목 코멘트를 하나 이상 남기세요.');
+      throw new InputError('피드백이나 항목 코멘트를 하나 이상 남기세요.');
     }
     this.deps.db
       .update(stageOutput)
       .set({ feedback: { text, comments, at: Date.now() } })
       .where(eq(stageOutput.id, decision.versionId))
       .run();
-    const job = this.deps.submit('REVISE', String(projectId), `다시 하기: ${STAGE_LABELS[stage]} ${row.version}판 피드백`, {
+    const job = this.deps.submit('REVISE', String(projectId), `피드백 반영: ${STAGE_LABELS[stage]} v${row.version} 피드백`, {
       stage,
       versionId: decision.versionId,
     });
@@ -244,7 +244,7 @@ export class StageService {
   version(id: number): StageOutputRow {
     const row = this.deps.db.select().from(stageOutput).where(eq(stageOutput.id, id)).get();
     if (row === undefined) {
-      throw new NotFoundError(`판을 찾을 수 없습니다(#${id}).`);
+      throw new NotFoundError(`버전을 찾을 수 없습니다(#${id}).`);
     }
     return row;
   }

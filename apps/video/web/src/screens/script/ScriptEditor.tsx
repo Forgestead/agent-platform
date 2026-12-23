@@ -34,7 +34,7 @@ export function ScriptEditor(props: {
     setBusy(true);
     try {
       const r = await api.editScript(props.projectId, props.version.id, check.sections);
-      toast(`고친 대본을 ${r.version}판으로 저장했습니다. 검토한 뒤 승인하세요.`, 'ok');
+      toast(`수정한 대본을 새 버전(v${r.version})으로 저장했습니다. 검토한 뒤 승인하세요.`, 'ok');
       props.onDone();
     } catch (e) {
       toastError(e);
@@ -47,9 +47,9 @@ export function ScriptEditor(props: {
     <div className="sedit">
       <div className="callout info">
         <span style={{ flex: 1 }}>
-          구성의 틀(이름, 차례)은 그대로 두고 내레이션, 화면 글, 초만 고칩니다. 저장하면 {props.version.version + 1}판(검토 대기)이
+          구성의 틀(이름, 순서)은 그대로 두고 내레이션, 화면 텍스트, 초만 수정합니다. 저장하면 v{props.version.version + 1}(검토 대기)이
           생깁니다.
-          {props.version.status === 'APPROVED' && ' 승인한 판을 고치므로 장면 판은 낡음이 됩니다.'}
+          {props.version.status === 'APPROVED' && ' 승인한 버전을 수정하므로 장면도 업데이트가 필요해집니다.'}
         </span>
       </div>
       {data.sections.map((s, i) => {
@@ -59,7 +59,7 @@ export function ScriptEditor(props: {
           <fieldset key={s.id} className={`secard${p.changed ? ' changed' : ''}`}>
             <legend>
               {i + 1}. {s.name} <span className="badge gray">{s.id}</span>
-              {p.changed && <span className="badge info">고침</span>}
+              {p.changed && <span className="badge info">수정됨</span>}
             </legend>
             <label className="field">
               <span>내레이션</span>
@@ -72,7 +72,7 @@ export function ScriptEditor(props: {
               />
             </label>
             <label className="field">
-              <span>화면 글</span>
+              <span>화면 텍스트</span>
               <textarea
                 className="in"
                 rows={2}
@@ -121,9 +121,9 @@ export function ScriptEditor(props: {
           className="btn primary"
           onClick={() => void save()}
           disabled={busy || !check.ok}
-          title={check.ok ? '고친 대본을 새 판으로 저장합니다' : check.reason}
+          title={check.ok ? '수정한 대본을 새 버전으로 저장합니다' : check.reason}
         >
-          새 판으로 저장
+          새 버전으로 저장
         </button>
       </div>
     </div>

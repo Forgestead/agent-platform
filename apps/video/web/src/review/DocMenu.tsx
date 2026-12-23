@@ -24,7 +24,7 @@ export function DocMenu({
   readonly version: VersionView;
 }) {
   const [doc, setDoc] = useState<string | null>(null);
-  const label = `${STAGE_LABELS[stage]} ${version.version}판`;
+  const label = `${STAGE_LABELS[stage]} v${version.version}`;
   const url = (format: 'csv' | 'txt' | 'md') => exportUrl(projectId, stage, version.id, format);
   const view = async () => {
     try {
@@ -48,7 +48,7 @@ export function DocMenu({
         ]
       : []),
     ...(stage === 'SCRIPT'
-      ? [{ key: 'txt', label: '낭독 글 받기 (.txt)', hint: '구성 제목과 내레이션만', href: url('txt'), download: true }]
+      ? [{ key: 'txt', label: '낭독용 대본 다운로드 (.txt)', hint: '구성 제목과 내레이션만', href: url('txt'), download: true }]
       : []),
   ];
   return (
@@ -83,7 +83,7 @@ function DocDialog(props: { readonly title: string; readonly text: string; reado
     if (await copyText(props.text)) {
       toast('문서를 복사했습니다.', 'ok');
     } else {
-      toast('복사하지 못했습니다. 글을 직접 골라 복사하세요.', 'err');
+      toast('복사하지 못했습니다. 텍스트를 직접 선택해 복사하세요.', 'err');
     }
   };
   return (

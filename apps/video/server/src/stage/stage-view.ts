@@ -35,8 +35,8 @@ export function stageView(stages: StageService, jobs: JobStore, projectId: numbe
       script: stage === 'SCENES' ? approvedView(stages, projectId, 'SCRIPT') : null,
     },
     actions: {
-      approve: current === null ? '아직 판이 없습니다.' : reason(() => decideApprove(snap, stage, current.id)),
-      feedback: current === null ? '아직 판이 없습니다.' : reason(() => decideFeedback(snap, stage, current.id)),
+      approve: current === null ? '아직 버전이 없습니다.' : reason(() => decideApprove(snap, stage, current.id)),
+      feedback: current === null ? '아직 버전이 없습니다.' : reason(() => decideFeedback(snap, stage, current.id)),
       run: reason(() => decideRun(snap, stage)),
     },
     activeJob: active === null ? null : jobView(active),

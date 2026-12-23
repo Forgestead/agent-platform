@@ -18,7 +18,7 @@ function set(next: Ask | null): void {
   listeners.forEach((fn) => fn());
 }
 
-export function confirmAsk(title: string, body: string, ok = '지우기', tone: Ask['tone'] = 'danger'): Promise<boolean> {
+export function confirmAsk(title: string, body: string, ok = '삭제', tone: Ask['tone'] = 'danger'): Promise<boolean> {
   current?.resolve(false);
   return new Promise((resolve) => set({ title, body, ok, tone, resolve }));
 }

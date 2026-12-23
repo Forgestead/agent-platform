@@ -40,7 +40,7 @@ const PRESENTATION = 'ppt/presentation.xml';
 const PRESENTATION_RELS = 'ppt/_rels/presentation.xml.rels';
 const SLIDE_FILE = /^slide(\d+)\.xml$/;
 
-const BROKEN = 'PPTX 파일을 열 수 없습니다(깨진 파일이거나 PPTX 가 아닙니다). PowerPoint 에서 다시 저장해 올려 주세요.';
+const BROKEN = 'PPTX 파일을 열 수 없습니다(깨진 파일이거나 PPTX가 아닙니다). PowerPoint에서 다시 저장해 올려 주세요.';
 
 export function extractPptx(bytes: Uint8Array): PptxText {
   const files = unzip(bytes);
@@ -50,7 +50,7 @@ export function extractPptx(bytes: Uint8Array): PptxText {
     .map(Number)
     .sort((a, b) => a - b);
   if (byNumber.length === 0) {
-    throw new InputError('PPTX 에 슬라이드가 없습니다(ppt/slides/ 의 slide 파일이 없음).');
+    throw new InputError('PPTX에 슬라이드가 없습니다(ppt/slides/의 slide 파일이 없음).');
   }
   const listed = presentationOrder(files).filter((no) => byNumber.includes(no));
   const slideNumbers = [...listed, ...byNumber.filter((no) => !listed.includes(no))];
@@ -69,7 +69,7 @@ export function extractPptx(bytes: Uint8Array): PptxText {
 /** 뽑은 글의 마크다운(`## 슬라이드 N`). Claude 가 Read 로 읽는다. */
 export function pptxMarkdown(file: string, pptx: PptxText): string {
   const lines = [
-    `# ${file} 의 슬라이드 글`,
+    `# ${file}의 슬라이드 글`,
     '',
     `슬라이드 ${pptx.slides.length}장. 서버가 올릴 때 뽑은 글이다(슬라이드 글과 발표자 노트).`,
     '',
@@ -117,7 +117,7 @@ function unzip(bytes: Uint8Array): Record<string, Uint8Array> {
     throw new InputError(BROKEN);
   }
   if (oversize !== null) {
-    throw new InputError(`PPTX 의 항목이 너무 큽니다(${oversize}). 슬라이드 글을 뽑지 않았습니다.`);
+    throw new InputError(`PPTX의 항목이 너무 큽니다(${oversize}). 슬라이드 글을 뽑지 않았습니다.`);
   }
   return files;
 }

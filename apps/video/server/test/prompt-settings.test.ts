@@ -134,7 +134,7 @@ describe('목표 길이', () => {
     h.projects.update(projectId, { targetSec: 300 });
     h.stages.feedback(projectId, 'PLAN', v1.id, { text: '줄여 주세요', comments: [] });
     const revise = systemAppend(buildContext(deps(), projectId, 'PLAN', v1.id));
-    expect(revise).toContain('## 고칠 판(기획 1판)');
+    expect(revise).toContain('## 고칠 버전(기획 v1)');
     expect(revise).not.toContain('만들 때 설정');
     expect(revise).not.toContain('목표 길이 10분');
     expect(revise).toContain('목표 길이는 5분(300초)이다');
@@ -144,7 +144,7 @@ describe('목표 길이', () => {
     finish(projectId);
     for (const stage of ['SCRIPT', 'SCENES'] as const) {
       const text = append(projectId, stage);
-      expect(text).toContain('## 승인된 기획(1판)');
+      expect(text).toContain('## 승인된 기획(v1)');
       expect(text).not.toContain('만들 때 설정');
       expect(text).not.toContain('목표 길이');
       expect(text).toContain('- 길이: 10분');
@@ -163,7 +163,7 @@ describe('목표 길이', () => {
     h.projects.update(projectId, { targetSec: null });
     h.stages.feedback(projectId, 'PLAN', v1.id, { text: '자유롭게', comments: [] });
     const ctx = buildContext(deps(), projectId, 'PLAN', v1.id);
-    const cleared = '지금은 목표 길이가 없다(고칠 판을 만들 때의 목표 길이: 10분). 앞의 길이 제한은 따르지 않는다.';
+    const cleared = '지금은 목표 길이가 없다(고칠 버전을 만들 때의 목표 길이: 10분). 앞의 길이 제한은 따르지 않는다.';
     expect(systemAppend(ctx)).toContain(`- ${cleared}`);
     expect(jobPrompt(ctx, { kind: 'REVISE', stage: 'PLAN', version: 1 })).toContain(cleared);
     expect(systemAppend(ctx)).not.toContain('목표 길이는 10분');
@@ -178,7 +178,7 @@ describe('목표 길이', () => {
     h.stages.feedback(projectId, 'PLAN', v1.id, { text: '다시', comments: [] });
     const text = systemAppend(buildContext(deps(), projectId, 'PLAN', v1.id));
     expect(text).toContain('## 영상 설정');
-    expect(text).toContain('- 지금은 분류가 없다(고칠 판을 만들 때의 분류: 발표). 앞의 분류 지침은 따르지 않는다.');
+    expect(text).toContain('- 지금은 분류가 없다(고칠 버전을 만들 때의 분류: 발표). 앞의 분류 지침은 따르지 않는다.');
     expect(text).not.toContain('목표 길이');
   });
 

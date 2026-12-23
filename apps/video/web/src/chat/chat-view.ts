@@ -32,7 +32,7 @@ export function startsNewSession(turns: readonly ChatTurn[], index: number): boo
   return session !== null && before !== null && session !== before;
 }
 
-const COMMON = ['지금 무슨 작업이 돌고 있어?'];
+const COMMON = ['지금 무슨 작업이 실행 중이야?'];
 
 /** 빈 채팅에서 보이는 예시. 보는 화면에서 시킬 만한 것. */
 export function examples(screen: ProjectScreen): readonly string[] {

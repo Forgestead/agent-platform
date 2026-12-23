@@ -64,7 +64,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   try {
     res = await fetch(appUrl(path), init);
   } catch {
-    throw new ApiError(0, '서버에 연결하지 못했습니다. Video Agent 가 켜져 있는지 보세요.');
+    throw new ApiError(0, '서버에 연결하지 못했습니다. Video Agent가 실행 중인지 확인하세요.');
   }
   const data = (await res.json().catch(() => null)) as unknown;
   if (!res.ok) {
@@ -107,7 +107,7 @@ async function text(path: string): Promise<string> {
   try {
     res = await fetch(appUrl(path));
   } catch {
-    throw new ApiError(0, '서버에 연결하지 못했습니다. Video Agent 가 켜져 있는지 보세요.');
+    throw new ApiError(0, '서버에 연결하지 못했습니다. Video Agent가 실행 중인지 확인하세요.');
   }
   if (!res.ok) {
     const data = (await res.json().catch(() => null)) as { result?: unknown } | null;

@@ -125,7 +125,7 @@ describe('대본 고치기 전이(decideEdit)', () => {
     const old = snap({
       versions: [...snap().versions.slice(0, 2), { id: 4, stage: 'SCRIPT', version: 2, status: 'DRAFT', jobId: null }],
     });
-    expect(() => decideEdit(old, 'SCRIPT', 2)).toThrow('지난 판');
+    expect(() => decideEdit(old, 'SCRIPT', 2)).toThrow('이전 버전');
   });
 });
 
@@ -149,7 +149,7 @@ describe('대본 고치기 API', () => {
     // 고친 판에 피드백하면 프롬프트가 사람이 고친 판임을 알린다
     await c.json('POST', `/api/projects/${id}/stages/script/versions/${cur.id}/feedback`, { text: '짧게' });
     await h.queue.idle();
-    expect(prompts.at(-1)!.append).toContain('사람이 화면에서 직접 고친 판');
+    expect(prompts.at(-1)!.append).toContain('사람이 화면에서 직접 고친 버전');
   });
 
   test('승인한 대본을 고치면 장면 판이 낡는다. 지난 판, 다른 단계, 잘못된 값은 거절', async () => {

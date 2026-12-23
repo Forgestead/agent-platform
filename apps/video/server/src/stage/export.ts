@@ -60,7 +60,7 @@ export function exportFormat(value: string | undefined): ExportFormat {
 /** 판 하나를 내보낼 파일로. 그 단계에 없는 형식이면 400. */
 export function exportFile(format: ExportFormat, input: ExportInput): ExportFile {
   // 「<프로젝트> 장면 2판.csv」: 프로젝트 이름 부분만 줄여 전체가 FILE_NAME_MAX_BYTES 안에 들게 한다
-  const stagePart = ` ${STAGE_LABELS[input.stage]} ${input.version}판`;
+  const stagePart = ` ${STAGE_LABELS[input.stage]} v${input.version}`;
   const named = (tail: string) => fileName(input.projectName, `${stagePart}${tail}`);
   const base = stageFileName(input.stage, input.version).replace(/\.md$/, '');
   if (format === 'csv') {
@@ -76,7 +76,7 @@ export function exportFile(format: ExportFormat, input: ExportInput): ExportFile
   }
   if (format === 'txt') {
     if (input.stage !== 'SCRIPT') {
-      throw new InputError('낭독 글(txt)은 대본 단계에서만 내보냅니다.');
+      throw new InputError('낭독용 대본(txt)은 대본 단계에서만 내보냅니다.');
     }
     return {
       name: named(' 낭독.txt'),

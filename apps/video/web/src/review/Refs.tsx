@@ -16,7 +16,7 @@ export function Refs({ refs }: { readonly refs: readonly PageRef[] }) {
         const file = review.assetNames.get(r.assetId);
         if (file === undefined) {
           return (
-            <span key={i} className="chip" title="지운 자료">
+            <span key={i} className="chip" title="삭제한 자료">
               자료 #{r.assetId}
             </span>
           );

@@ -28,7 +28,7 @@ export function ProjectSettingsBar({ project }: { readonly project: ProjectSumma
   return (
     <div className="pset" role="group" aria-label="프로젝트 설정">
       <SettingsChips settings={project} />
-      <button className="btn sm" onClick={() => projectDialog.edit(project)} title="이름, 분류, 목표 길이, 말하기 속도를 고칩니다">
+      <button className="btn sm" onClick={() => projectDialog.edit(project)} title="이름, 분류, 목표 길이, 말하기 속도를 수정합니다">
         설정
       </button>
     </div>

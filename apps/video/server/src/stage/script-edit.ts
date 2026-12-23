@@ -18,7 +18,7 @@ export interface ScriptSectionEdit {
 export function applyScriptEdits(current: ScriptData, edits: readonly ScriptSectionEdit[]): ScriptSectionInput[] {
   const ids = current.sections.map((s) => s.id);
   if (edits.length !== ids.length || edits.some((e, i) => e.id !== ids[i])) {
-    throw new InputError('구성의 틀(구성 id 와 차례)은 바꿀 수 없습니다. 구성을 더하거나 빼려면 피드백으로 고치세요.');
+    throw new InputError('구성의 틀(구성 id와 차례)은 바꿀 수 없습니다. 구성을 더하거나 빼려면 피드백으로 수정하세요.');
   }
   const { secondsMax, narrationMax, onScreenTextMax } = SCRIPT_EDIT_LIMITS;
   const next = current.sections.map((s, i) => {
@@ -36,7 +36,7 @@ export function applyScriptEdits(current: ScriptData, edits: readonly ScriptSect
       throw new InputError(`${label} 구성의 내레이션은 ${narrationMax}자까지입니다.`);
     }
     if ([...onScreenText].length > onScreenTextMax) {
-      throw new InputError(`${label} 구성의 화면 글은 ${onScreenTextMax}자까지입니다.`);
+      throw new InputError(`${label} 구성의 화면 텍스트는 ${onScreenTextMax}자까지입니다.`);
     }
     return { id: s.id, name: s.name, seconds: e.seconds, narration, onScreenText };
   });

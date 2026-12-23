@@ -76,12 +76,12 @@ function stageTools(ctx: ChatToolContext) {
   return [
     tool(
       'read_stage',
-      '기획, 대본, 장면의 현재 판 전문(JSON)을 읽는다. 답하거나 고치기 전에 부른다(사람이 화면에서 고쳤을 수 있다).',
+      '기획, 대본, 장면의 현재 버전 전문(JSON)을 읽는다. 답하거나 고치기 전에 부른다(사람이 화면에서 고쳤을 수 있다).',
       { stage: z.enum(STAGES) },
       ({ stage }) =>
         guard('read_stage', '읽은 것', () => {
           const row = currentOf(ctx, stage);
-          return `${STAGE_LABELS[stage]} ${row.version}판(${row.status})\n${JSON.stringify(row.data)}`;
+          return `${STAGE_LABELS[stage]} v${row.version}(${row.status})\n${JSON.stringify(row.data)}`;
         }),
     ),
     tool(
@@ -136,7 +136,7 @@ function stageTools(ctx: ChatToolContext) {
     ),
     tool(
       'edit_scenes',
-      '장면 목록의 일부만 고친다: 고치기(edit), 빼기(remove), 넣기(insert). 번호는 모두 지금 판의 번호다. 빼거나 넣으면 서버가 번호를 다시 매긴다.',
+      '장면 목록의 일부만 고친다: 고치기(edit), 빼기(remove), 넣기(insert). 번호는 모두 현재 버전의 번호다. 빼거나 넣으면 서버가 번호를 다시 매긴다.',
       {
         edit: z
           .array(sceneShape.partial().extend({ no: z.number().int().describe('고칠 장면 번호') }))
@@ -236,20 +236,20 @@ function episodeTools(ctx: ChatToolContext) {
 function currentOf(ctx: ChatToolContext, stage: StageName): StageOutputRow {
   const row = ctx.stages.current(ctx.projectId, stage);
   if (row === null) {
-    throw new ToolInputError(`아직 ${STAGE_LABELS[stage]} 판이 없습니다.`);
+    throw new ToolInputError(`아직 ${STAGE_LABELS[stage]} 버전이 없습니다.`);
   }
   return row;
 }
 
 function saveStage(ctx: ChatToolContext, stage: StageName, { data, items }: Edited<StageData>): string {
   const row = ctx.stages.saveFromChat(ctx.projectId, stage, ctx.jobId, data);
-  ctx.onChange({ label: `${STAGE_LABELS[stage]} ${row.version}판`, items, screen: STAGE_SCREENS[stage] });
+  ctx.onChange({ label: `${STAGE_LABELS[stage]} v${row.version}`, items, screen: STAGE_SCREENS[stage] });
   const later = STAGES.slice(STAGES.indexOf(stage) + 1).filter((s) => ctx.stages.current(ctx.projectId, s) !== null);
   const stale =
     later.length === 0
       ? ''
       : ` 뒤 단계(${later.map((s) => STAGE_LABELS[s]).join(', ')})는 옛 내용이라, 승인하면 다음 단계를 새로 만듭니다.`;
-  return `${STAGE_LABELS[stage]} ${row.version}판으로 저장했습니다(${items.join(', ')}). 사람의 승인을 기다립니다.${stale}`;
+  return `${STAGE_LABELS[stage]}(v${row.version})으로 저장했습니다(${items.join(', ')}). 사람의 승인을 기다립니다.${stale}`;
 }
 
 function episodeOf(ctx: ChatToolContext, number: number): EpisodeRow {

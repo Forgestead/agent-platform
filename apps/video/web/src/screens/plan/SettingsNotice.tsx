@@ -9,7 +9,7 @@ import { redoFeedback, settingsNoticeOf, staleWarning } from './settings-notice.
 
 /**
  * 기획 화면의 알림 줄: 이 판을 만든 뒤 프로젝트의 분류나 목표 길이가 바뀌어 판과 어긋났다.
- * 「지금 설정에 맞춰 다시 하기」는 이미 있는 피드백 -> 다시 하기 흐름으로 미리 채운 글(과 검토 막대의 초안)을 보낸다.
+ * 「현재 설정으로 다시 만들기」는 이미 있는 피드백 -> 다시 하기 흐름으로 미리 채운 글(과 검토 막대의 초안)을 보낸다.
  * 대본, 장면에 판이 있으면 낡게 된다고 먼저 묻는다. 보낼 수 있는지는 검토 막대와 같이 `StageView.actions.feedback` 을 쓴다.
  */
 export function SettingsNotice(props: { readonly project: ProjectSummary; readonly view: StageView; readonly version: VersionView }) {
@@ -23,7 +23,7 @@ export function SettingsNotice(props: { readonly project: ProjectSummary; readon
   const redo = async () => {
     // 뒤 단계(대본, 장면)에 판이 있으면 새 기획 판이 그것들을 낡게 한다. 한 번 묻는다
     const warning = staleWarning(project.stages);
-    if (warning !== null && !(await confirmAsk('지금 설정에 맞춰 다시 하기', warning, '다시 하기'))) {
+    if (warning !== null && !(await confirmAsk('현재 설정으로 다시 만들기', warning, '다시 만들기'))) {
       return;
     }
     // 검토 막대에 써 둔 초안(전체 글, 항목 코멘트)도 함께 보내고 비운다(검토 막대의 「피드백 보내기」와 같다)
@@ -33,7 +33,7 @@ export function SettingsNotice(props: { readonly project: ProjectSummary; readon
       await api.feedback(view.projectId, view.stage, version.id, text, comments);
       drafts.clear(version.id);
       feedbackDrafts.set(version.id, '');
-      toast('지금 설정에 맞춰 기획 새 판을 만드는 중입니다.', 'ok');
+      toast('지금 설정에 맞춰 기획 새 버전을 만드는 중입니다.', 'ok');
     } catch (e) {
       toastError(e);
     } finally {
@@ -49,9 +49,9 @@ export function SettingsNotice(props: { readonly project: ProjectSummary; readon
         className="btn sm primary"
         onClick={redo}
         disabled={busy || blocked !== null}
-        title={blocked ?? '바뀐 설정을 피드백으로 보내 기획 새 판을 만듭니다'}
+        title={blocked ?? '바뀐 설정을 피드백으로 보내 기획 새 버전을 만듭니다'}
       >
-        지금 설정에 맞춰 다시 하기
+        현재 설정으로 다시 만들기
       </button>
     </div>
   );

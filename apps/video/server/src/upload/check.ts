@@ -14,7 +14,7 @@ export const MATERIAL_EXTENSIONS = ['.pdf', '.pptx', '.png', '.jpg', '.jpeg', '.
 export const BRIEF_EXTENSIONS = ['.txt', '.md'] as const;
 
 export const OLD_PPT_MESSAGE =
-  '옛 PowerPoint 형식(.ppt)은 받지 않습니다. PowerPoint 에서 「파일 > 다른 이름으로 저장 > PowerPoint 프레젠테이션(.pptx)」으로 저장한 뒤 올려 주세요.';
+  '옛 PowerPoint 형식(.ppt)은 받지 않습니다. PowerPoint에서 「파일 > 다른 이름으로 저장 > PowerPoint 프레젠테이션(.pptx)」으로 저장한 뒤 올려 주세요.';
 
 const MATERIAL_FORMATS = 'PDF, PPTX, PNG, JPG, WEBP';
 
@@ -37,7 +37,7 @@ export function extensionOf(name: string): string {
 /** 크기 상한. 본문을 다 읽기 전(Content-Length)에도 쓴다. */
 export function checkSize(size: number, max: number): void {
   if (size > max) {
-    throw new InputError(`파일이 너무 큽니다(${megabytes(size)}). 최대 ${megabytes(max)} 까지 받습니다.`);
+    throw new InputError(`파일이 너무 큽니다(${megabytes(size)}). 최대 ${megabytes(max)}까지 받습니다.`);
   }
 }
 
@@ -56,7 +56,7 @@ export function checkMaterial(name: string, bytes: Uint8Array): MaterialCheck {
     throw new InputError('설명(.txt, .md)은 「설명」 칸에 올려 주세요.');
   }
   if (!(MATERIAL_EXTENSIONS as readonly string[]).includes(ext)) {
-    throw new InputError(`받지 않는 형식입니다. 자료는 ${MATERIAL_FORMATS} 를 받습니다.`);
+    throw new InputError(`받지 않는 형식입니다. 자료는 ${MATERIAL_FORMATS}를 받습니다.`);
   }
   if (bytes.length === 0) {
     throw new InputError(EMPTY_FILE);
@@ -69,7 +69,7 @@ export function checkMaterial(name: string, bytes: Uint8Array): MaterialCheck {
     case '.pptx':
       expectHead(isZip(bytes), 'PPTX');
       if (!containsAscii(bytes, 'ppt/slides/')) {
-        throw new InputError('PowerPoint 슬라이드(ppt/slides/)가 없는 파일입니다. PowerPoint 로 저장한 .pptx 를 올려 주세요.');
+        throw new InputError('PowerPoint 슬라이드(ppt/slides/)가 없는 파일입니다. PowerPoint로 저장한 .pptx를 올려 주세요.');
       }
       return { type: 'pptx', mime: PPTX_MIME };
     case '.png':
@@ -120,7 +120,7 @@ function decodeUtf8(bytes: Uint8Array): string {
 
 function expectHead(ok: boolean, format: string): void {
   if (!ok) {
-    throw new InputError(`파일 내용이 ${format} 가 아닙니다(확장자와 내용이 다릅니다).`);
+    throw new InputError(`파일 내용이 ${format}가 아닙니다(확장자와 내용이 다릅니다).`);
   }
 }
 

@@ -12,8 +12,8 @@ export const UPLOAD_MAX_BYTES: Readonly<Record<UploadKind, number>> = { material
 
 /** 끌어 놓기 칸의 형식·크기 안내. */
 export const UPLOAD_HINTS: Readonly<Record<UploadKind, string>> = {
-  materials: `PDF, PPTX, PNG, JPG, WEBP · 파일 하나 ${bytes(MATERIAL_MAX_BYTES)} 까지 · 옛 .ppt 는 .pptx 로 저장해 올리세요`,
-  briefs: `UTF-8 글 · 파일 하나 ${bytes(BRIEF_MAX_BYTES)} 까지`,
+  materials: `PDF, PPTX, PNG, JPG, WEBP · 파일 하나 ${bytes(MATERIAL_MAX_BYTES)}까지 · 옛 .ppt는 .pptx로 저장해 올리세요`,
+  briefs: `UTF-8 텍스트 · 파일 하나 ${bytes(BRIEF_MAX_BYTES)}까지`,
 };
 
 /**
@@ -25,5 +25,5 @@ export function oversizeReason(kind: UploadKind, size: number): string | null {
     return '빈 파일입니다.';
   }
   const max = UPLOAD_MAX_BYTES[kind];
-  return size > max ? `${bytes(max)} 까지 올릴 수 있습니다(이 파일 ${bytes(size)}).` : null;
+  return size > max ? `${bytes(max)}까지 올릴 수 있습니다(이 파일 ${bytes(size)}).` : null;
 }

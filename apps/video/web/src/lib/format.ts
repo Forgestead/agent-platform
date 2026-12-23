@@ -54,8 +54,8 @@ export function clock(ms: number): string {
 }
 
 export const JOB_STATUS_LABELS: Readonly<Record<JobStatusName, string>> = {
-  QUEUED: '줄 서는 중',
-  RUNNING: '도는 중',
+  QUEUED: '대기 중',
+  RUNNING: '실행 중',
   DONE: '끝',
   FAILED: '실패',
   ABORTED: '중단',

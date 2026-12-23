@@ -49,12 +49,12 @@ export function PrevFields({ itemKey }: { readonly itemKey: ItemKey }) {
     return null;
   }
   return (
-    <div className="prev" aria-label={`${review.diff.fromVersion}판과 비교`}>
+    <div className="prev" aria-label={`이전 버전(v${review.diff.fromVersion})과 비교`}>
       {changed.map((f) => (
         <div key={f.name} className="pf">
           <span className="pn">{f.name}</span>
-          <Side label={`${review.diff.fromVersion}판`} value={f.before} other={f.after} side="before" />
-          <Side label="이 판" value={f.after} other={f.before} side="after" />
+          <Side label={`v${review.diff.fromVersion}`} value={f.before} other={f.after} side="before" />
+          <Side label="이 버전" value={f.after} other={f.before} side="after" />
         </div>
       ))}
     </div>
@@ -79,7 +79,7 @@ export function RemovedItems() {
         빠진 항목 <span className="badge err">{removed.length}개</span>
         <span className="sp" />
         <span className="hint" style={{ fontWeight: 400 }}>
-          {review.diff.fromVersion}판에 있던 값
+          v{review.diff.fromVersion}에 있던 값
         </span>
       </h2>
       {removed.map(([key]) => (

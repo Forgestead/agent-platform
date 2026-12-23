@@ -13,7 +13,7 @@ import { type AccessTokens, YouTubeApiError, YouTubeClient } from './youtube-cli
 export const CONNECT_TTL_MS = 10 * 60 * 1000;
 
 /** `.env` 에 OAuth 클라이언트가 없을 때의 안내. */
-export const YOUTUBE_NOT_CONFIGURED = '유튜브 OAuth 클라이언트가 없습니다. 설정 화면에 OAuth 클라이언트 ID 와 보안 비밀을 넣으세요.';
+export const YOUTUBE_NOT_CONFIGURED = '유튜브 OAuth 클라이언트가 없습니다. 설정 화면에 OAuth 클라이언트 ID와 보안 비밀을 넣으세요.';
 export const YOUTUBE_NOT_CONNECTED = '유튜브를 아직 연결하지 않았습니다. 화면에서 「유튜브 연결」을 누르세요.';
 
 export interface YouTubeDeps {
@@ -82,7 +82,7 @@ export class YouTubeService {
     }
     const tokens = await exchangeCode(client, code, p.verifier, this.redirectUri(), this.deps.fetch);
     if (tokens.refreshToken === null) {
-      throw new TransitionError('Google 이 새로 고침 토큰을 주지 않았습니다. Google 계정 설정에서 앱 권한을 지우고 다시 연결하세요.');
+      throw new TransitionError('Google이 새로 수정됨 토큰을 주지 않았습니다. Google 계정 설정에서 앱 권한을 삭제하고 다시 연결하세요.');
     }
     this.access = { token: tokens.accessToken, expiresAt: tokens.expiresAt };
     const channel = await new YouTubeClient(this.fixedToken(tokens.accessToken), this.deps.fetch).myChannel();
@@ -109,7 +109,7 @@ export class YouTubeService {
           body: new URLSearchParams({ token: row.refreshToken }).toString(),
         });
       } catch {
-        log.warn('Google 쪽 유튜브 권한 취소를 하지 못했습니다(이 PC 의 연결은 지웠습니다).');
+        log.warn('Google 쪽 유튜브 권한 취소를 하지 못했습니다(이 PC의 연결은 삭제했습니다).');
       }
     }
   }
@@ -175,7 +175,7 @@ export class YouTubeService {
       if (!(err instanceof YouTubeApiError)) {
         throw err;
       }
-      log.warn(`유튜브 분석을 읽지 못했습니다: ${err.message}`);
+      log.warn(`유튜브 분석을 불러오지 못했습니다: ${err.message}`);
     }
     return uploaded.map((r) => {
       const c = counts.get(r.youtubeId);

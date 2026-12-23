@@ -1,3 +1,4 @@
+import type { PlanUsage } from '@forgestead/agent-core/api/usage.ts';
 import type { RunClaude } from '@forgestead/agent-core/claude/runner.ts';
 import { JobEvents } from '@forgestead/agent-core/jobs/events.ts';
 import type { JobQueue } from '@forgestead/agent-core/jobs/queue.ts';
@@ -41,6 +42,8 @@ export interface ServicesOptions {
   readonly fetch?: FetchLike;
   /** 지금 도는 프로그램(「재시작 적용」 판정). `main.ts` 가 가장 먼저 잡아 넘긴다. */
   readonly program?: RunningProgram;
+  /** Claude 구독 사용률(기다리지 않는다). 없으면 모르는 것으로 본다. `main.ts` 가 core `knownPlan` 을 넘긴다. */
+  readonly plan?: () => PlanUsage | null;
 }
 
 export interface Services {
@@ -72,6 +75,8 @@ export interface Services {
   start(): void;
   /** 도는 작업을 중단하고 기다린다(줄 선 작업은 다음 기동에 돈다). */
   stop(): Promise<void>;
+  /** 마지막에 알던 Claude 구독 사용률. 모르면 null. */
+  readonly plan: () => PlanUsage | null;
 }
 
 /** 조립: 저장소, 작업 줄, 서비스, 작업 처리기. HTTP 라우트는 `http/app.ts` 가 이 서비스들로 만든다. */
@@ -182,6 +187,7 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     fetch: fetcher,
     maintain,
     program,
+    plan: options.plan ?? (() => null),
     busy: () => [queue, chatQueue].filter((q) => q.status().running !== null).length + (maintain.busy() ? 1 : 0),
     start() {
       if (started) {
