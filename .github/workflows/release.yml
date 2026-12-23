@@ -128,7 +128,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: macos-latest, asset: macos-arm64 }
           - { runner: macos-15-intel, asset: macos-x64 }
           - { runner: windows-latest, asset: windows-x64.exe }
           - { runner: ubuntu-24.04-arm, asset: linux-arm64 }
@@ -143,10 +142,31 @@ jobs:
           chmod +x "$file"
           "$file" --check
 
+  # GitHub 의 arm64 macOS 러너는 자리가 없으면 15분 뒤 취소된다(2026-12-24 실측). 그때는 확인하지 못했다고 알리고
+  # 올린다(그때의 결과는 `abandoned`, 실측). 띄워 보다가 실패한 것은 올리지 않는다
+  native-mac-arm:
+    name: 기동 확인 macos-arm64
+    needs: [pick, build]
+    if: github.event_name != 'pull_request'
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: files
+      - name: 띄워 보기
+        run: |
+          file=./${{ needs.pick.outputs.exe }}-macos-arm64
+          chmod +x "$file"
+          "$file" --check
+
   publish:
     name: 릴리스에 올리기
-    needs: [build, native]
-    if: github.event_name != 'pull_request'
+    needs: [build, native, native-mac-arm]
+    if: >-
+      !cancelled() && github.event_name != 'pull_request' &&
+      needs.build.result == 'success' && needs.native.result == 'success' &&
+      (needs.native-mac-arm.result == 'success' || needs.native-mac-arm.result == 'abandoned')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -155,7 +175,16 @@ jobs:
         with:
           name: files
           path: out
+      - name: arm64 Mac 에서 띄워 보지 못했으면 알리기
+        if: needs.native-mac-arm.result != 'success'
+        run: echo "::warning::arm64 macOS 러너를 받지 못해 macos-arm64 실행 파일을 띄워 보지 못했습니다. Mac 에서 받아 --check 로 확인합니다."
       - name: 올리기
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --clobber
+      # 한 저장소에 플랫폼 여럿의 릴리스가 있다. 처음 온 사람이 받을 통합 화면에만, 파일을 다 올린 뒤에 「최신」을 붙인다
+      - name: 최신 표시
+        if: startsWith(github.ref_name, 'platform-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --latest

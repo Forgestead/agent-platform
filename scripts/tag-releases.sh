@@ -44,10 +44,8 @@ for app in "$@"; do
     continue
   fi
   write_notes
-  # 한 저장소에 플랫폼 여럿의 릴리스가 있다. 처음 온 사람이 받을 통합 화면에만 「최신」 표시를 붙인다
-  latest=false
-  if [ "$app" = platform ]; then latest=true; fi
-  gh release create "$tag" --target "$sha" --title "$tag" --notes-file "$notes" --latest="$latest"
+  # 「최신」 표시는 파일을 올린 뒤에 release.yml 이 붙인다. 여기서 붙이면 파일 없는 릴리스를 받게 된다
+  gh release create "$tag" --target "$sha" --title "$tag" --notes-file "$notes" --latest=false
   gh workflow run release.yml --ref "$tag"
   echo "$tag: $sha 에 만들었습니다."
 done
