@@ -37,7 +37,7 @@ export function PlatformOff({ p }: { readonly p: PlatformOverview }) {
           type="button"
           className="btn primary"
           disabled={waiting || p.state === 'stopping'}
-          onClick={() => run(() => api.power(p.id, 'start'))}
+          onClick={() => run(() => api.enable(p.id, true))}
         >
           {waiting ? '켜는 중' : '켜기'}
         </button>

@@ -16,8 +16,8 @@ export interface PlatformView {
   readonly port: number | null;
   /** 틀이 아니라 사람이 따로 띄운 것이다. 틀을 꺼도 함께 꺼지지 않는다. */
   readonly external: boolean;
-  /** 틀을 켤 때 함께 켠다 */
-  readonly autostart: boolean;
+  /** 쓰기로 한 플랫폼이다. 지금 켜고, 틀을 켤 때도 켠다 */
+  readonly enabled: boolean;
   readonly error: string | null;
   /** 실패했을 때 마지막에 찍은 글 */
   readonly output: readonly string[];

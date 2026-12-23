@@ -113,12 +113,12 @@ export class Supervisor {
     );
   }
 
-  /** 떠 있는 것을 이어받고, 함께 켜기로 한 것을 켠다. 다 뜰 때까지 기다리지 않는다. */
+  /** 떠 있는 것을 이어받고, 활성화한 것을 켠다. 다 뜰 때까지 기다리지 않는다. */
   async open(): Promise<void> {
     await this.refresh();
     this.#watching = this.#watch();
     for (const u of this.#units.values()) {
-      if (u.state === 'stopped' && this.#autostart(u.id)) {
+      if (u.state === 'stopped' && this.#enabled(u.id)) {
         void this.start(u.id);
       }
     }
@@ -138,15 +138,20 @@ export class Supervisor {
       version: u.running?.version ?? null,
       port: u.running?.port ?? null,
       external: u.running !== null && u.child === null,
-      autostart: this.#autostart(id),
+      enabled: this.#enabled(id),
       error: u.error,
       output: u.state === 'failed' ? u.output.lines() : [],
     };
   }
 
-  setAutostart(id: PlatformId, on: boolean): PlatformView {
-    this.#deps.settings.setAutostart(this.#unit(id).id, on);
-    return this.view(id);
+  /** 활성화하면 지금 켜고 틀을 켤 때도 켠다. 비활성화하면 끄고, 다시 활성화할 때까지 켜지 않는다. */
+  setEnabled(id: PlatformId, on: boolean): Promise<PlatformView> {
+    const u = this.#unit(id);
+    if (u.state === 'missing') {
+      throw new NotFoundError(`${u.label} 플랫폼이 설치되어 있지 않습니다.`);
+    }
+    this.#deps.settings.setEnabled(id, on);
+    return on ? this.start(id) : this.stop(id);
   }
 
   start(id: PlatformId): Promise<PlatformView> {
@@ -167,20 +172,6 @@ export class Supervisor {
     const u = this.#unit(id);
     u.retry?.abort();
     return this.#inTurn(u, () => this.#halt(u));
-  }
-
-  restart(id: PlatformId): Promise<PlatformView> {
-    const u = this.#unit(id);
-    if (u.state !== 'running') {
-      throw new ConflictError(`${u.label} 플랫폼이 켜져 있지 않습니다.`);
-    }
-    return this.#inTurn(u, async () => {
-      await this.#halt(u);
-      if (u.state === 'stopped') {
-        u.crashes = 0;
-        await this.#launch(u);
-      }
-    });
   }
 
   /**
@@ -208,6 +199,9 @@ export class Supervisor {
       } catch (e) {
         await again();
         throw e;
+      }
+      if (r.start) {
+        this.#deps.settings.setEnabled(id, true); // 비활성화한 채 제거했던 것도 새로 설치하면 쓴다
       }
       await again();
       const { state, error, output } = this.view(id);
@@ -438,7 +432,7 @@ export class Supervisor {
     return this.view(u.id);
   }
 
-  #autostart(id: PlatformId): boolean {
+  #enabled(id: PlatformId): boolean {
     return !this.#deps.settings.get().manual.includes(id);
   }
 

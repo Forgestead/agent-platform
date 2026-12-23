@@ -18,18 +18,19 @@ describe('켜고 끄기', () => {
     const r = make();
     await r.supervisor.open();
     await r.until('dev', 'running');
-    expect(r.supervisor.view('dev')).toMatchObject({ version: '1.2.3', external: false, autostart: true, error: null });
+    expect(r.supervisor.view('dev')).toMatchObject({ version: '1.2.3', external: false, enabled: true, error: null });
     expect(r.supervisor.view('research').state).toBe('missing');
     expect((await r.supervisor.stop('dev')).state).toBe('stopped');
     await Bun.sleep(150);
     expect(r.supervisor.view('dev')).toMatchObject({ state: 'stopped', port: null });
   });
 
-  test('함께 켜지 않기로 한 것은 두고, 그 선택은 다시 켜도 남는다', async () => {
+  test('활성화하면 켜고, 비활성화하면 끈다. 틀을 다시 켜도 그대로다', async () => {
     const r = make();
-    r.supervisor.setAutostart('dev', false);
+    expect(await r.supervisor.setEnabled('dev', true)).toMatchObject({ state: 'running', enabled: true });
+    expect(await r.supervisor.setEnabled('dev', false)).toMatchObject({ state: 'stopped', enabled: false });
     await r.supervisor.open();
-    expect(r.supervisor.view('dev')).toMatchObject({ state: 'stopped', autostart: false });
+    expect(r.supervisor.view('dev')).toMatchObject({ state: 'stopped', enabled: false });
     await r.settings.flush();
     expect(new SettingsStore(r.home).get().manual).toEqual(['dev']);
   });
@@ -60,6 +61,7 @@ describe('저절로 꺼졌을 때', () => {
     expect(r.supervisor.view('dev').port).not.toBe(before);
     await r.post('/dev/api/system/shutdown');
     await r.until('dev', 'stopped');
+    expect(r.supervisor.view('dev').enabled).toBe(true);
   });
 
   test('갑자기 죽으면 다시 띄우다가, 거듭 죽으면 멈춘다', async () => {

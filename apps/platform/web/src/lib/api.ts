@@ -20,11 +20,8 @@ async function send<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path
   return data as T;
 }
 
-export type Power = 'start' | 'stop' | 'restart';
-
 export const api = {
-  power: (id: string, action: Power) => send<PlatformView>('POST', `/api/platforms/${id}/${action}`),
-  autostart: (id: string, on: boolean) => send<PlatformView>('PUT', `/api/platforms/${id}`, { autostart: on }),
+  enable: (id: string, enabled: boolean) => send<PlatformView>('PUT', `/api/platforms/${id}`, { enabled }),
   updates: {
     view: () => send<UpdatesView>('GET', '/api/updates'),
     check: () => send<UpdatesView>('POST', '/api/updates/check'),

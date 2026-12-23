@@ -116,7 +116,7 @@ export class Installer {
     const { slot, releases } = this.#free(id);
     const release = this.#latest.get(id);
     if (release === undefined) {
-      throw new NotFoundError('이 PC 에서 도는 릴리스를 찾지 못했습니다. 「새 판 확인」을 눌러 보세요.');
+      throw new NotFoundError('이 PC 에서 도는 릴리스를 찾지 못했습니다. 업데이트를 다시 확인해 보세요.');
     }
     if (this.#deps.supervisor.view(id).external) {
       throw new ConflictError('따로 띄운 플랫폼이 켜져 있습니다. 먼저 끄세요.');

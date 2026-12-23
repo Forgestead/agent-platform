@@ -6,7 +6,7 @@ import { Home } from './screens/Home.tsx';
 import { Mobile } from './screens/Mobile.tsx';
 import { Notices } from './screens/Notices.tsx';
 import { PlatformOff } from './screens/PlatformOff.tsx';
-import { Settings } from './screens/Settings.tsx';
+import { Platforms } from './screens/Platforms.tsx';
 import { Empty } from './ui/bits.tsx';
 
 /** 틀의 화면은 주소마다 문서를 새로 읽는다(플랫폼으로 오갈 때와 같게). 그래서 화면 전환 코드가 없다. */
@@ -26,7 +26,7 @@ function Screen({ view, path }: { readonly view: OverviewView; readonly path: st
   const now = useNow();
   const first = path.split('/')[1] ?? '';
   const platform = view.platforms.find((p) => p.id === first);
-  const title = platform?.name ?? { notices: '알림', mobile: '모바일 연동', settings: '설정' }[first] ?? '홈';
+  const title = platform?.name ?? { notices: '알림', mobile: '모바일 연동', platforms: '플랫폼' }[first] ?? '홈';
   useEffect(() => {
     document.title = `${title} · Forgestead`;
   }, [title]);
@@ -38,8 +38,8 @@ function Screen({ view, path }: { readonly view: OverviewView; readonly path: st
       return <Notices view={view} now={now} />;
     case 'mobile':
       return <Mobile view={view} now={now} />;
-    case 'settings':
-      return <Settings view={view} now={now} />;
+    case 'platforms':
+      return <Platforms view={view} now={now} />;
     default:
       return <Home view={view} now={now} />;
   }

@@ -67,6 +67,11 @@ export function troublesOf(
   });
 }
 
+/** 활성화 스위치가 켜진 모양인지. 켜지 못한 것은 쓰기로 했으면 켜진 채로 두고 까닭을 보인다. 자기 화면에서 끈 것은 꺼진 것이다. */
+export function isOn(p: PlatformOverview): boolean {
+  return p.state === 'running' || p.state === 'starting' || (p.state === 'failed' && p.enabled);
+}
+
 export const STATE_LABEL: Readonly<Record<RunState, string>> = {
   missing: '설치 안 됨',
   stopped: '꺼짐',

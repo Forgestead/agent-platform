@@ -92,9 +92,14 @@ export class RunningShell {
     return (await res.json()) as T;
   }
 
-  /** 화면의 단추처럼 부른다 */
-  async press(path: string): Promise<number> {
-    return (await fetch(`${this.url}${path}`, { method: 'POST', headers: { origin: this.url } })).status;
+  /** 화면의 활성화 스위치처럼 부른다 */
+  async setEnabled(id: PlatformId, enabled: boolean): Promise<number> {
+    const res = await fetch(`${this.url}/api/platforms/${id}`, {
+      method: 'PUT',
+      headers: { origin: this.url, 'content-type': 'application/json' },
+      body: JSON.stringify({ enabled }),
+    });
+    return res.status;
   }
 
   async rows(): Promise<ReadonlyMap<PlatformId, OverviewRow>> {
