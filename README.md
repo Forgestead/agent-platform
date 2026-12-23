@@ -33,7 +33,7 @@
 
 ## 시작하기
 
-필요한 것은 [Claude Code](https://code.claude.com/docs)(설치와 로그인)뿐입니다.
+먼저 [Claude Code](https://code.claude.com/docs) 를 설치하고 로그인해 둡니다. 플랫폼마다 더 필요한 것은 그 플랫폼의 README 에 있습니다.
 
 1. [릴리스](https://github.com/Forgestead/agent-platform/releases?q=platform-v)에서 내 PC 에 맞는 `agent-platform` 실행 파일을 받습니다.
 2. 실행하고 브라우저에서 http://127.0.0.1:8700/ 을 엽니다.
