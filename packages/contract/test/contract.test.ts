@@ -60,6 +60,17 @@ describe('상태', () => {
     expect(parseStatus(status)).toEqual({ ok: true, value: status });
   });
 
+  test('사용량은 없어도 되고, 있으면 모양을 본다', () => {
+    const at = '2026-12-23T00:00:00.000Z';
+    const window = { id: '5h', percent: 40, resetsAt: null };
+    expect(parseStatus({ ...status, usage: { at, windows: [window] } }).ok).toBe(true);
+    expect(problems(parseStatus({ ...status, usage: null }))).toEqual(['usage', 'usage.windows']);
+    expect(problems(parseStatus({ ...status, usage: { at, windows: [{ ...window, percent: 101 }] } }))).toEqual([
+      'usage.windows[0].percent',
+    ]);
+    expect(problems(parseStatus({ ...status, usage: { at, windows: [window, window] } }))).toEqual(['usage.windows']);
+  });
+
   test('경로가 밖을 가리키거나 시각, 갈래가 틀리면 받지 않는다', () => {
     const job = status.jobs[0]!;
     expect(problems(parseStatus({ ...status, jobs: [{ ...job, href: '/\\evil.example', at: '어제', state: 'done' }] }))).toEqual([

@@ -300,6 +300,7 @@ export function createServices(config: AppConfig, database: AppDatabase, options
           talks: workspaces.recent(50),
           maintain: maintain.overview(5),
           inbox: notifications.recent(),
+          plan: usageService.knownPlan(),
         });
       }),
     ],

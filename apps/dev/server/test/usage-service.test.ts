@@ -297,6 +297,25 @@ describe('구독 사용률 API', () => {
     });
   });
 
+  test('틀에 주는 값은 기다리지 않고, 값이 있으면 10분에 한 번만 다시 읽는다', async () => {
+    const h = harness();
+    expect(h.service.knownPlan()).toBeNull();
+    await h.service.planUsage();
+    await Bun.sleep(0);
+    expect(h.service.knownPlan()?.fiveHour.percent).toBe(42.5);
+    h.now += 10 * MIN - 1;
+    h.service.knownPlan();
+    expect(h.calls).toHaveLength(1);
+    h.now += 1;
+    h.service.knownPlan();
+    await h.service.planUsage();
+    expect(h.calls).toHaveLength(2);
+    // 5시간 창이 다시 찬 뒤에는 옛 값을 주지 않는다
+    h.reply = () => json({}, 500);
+    h.now = Date.parse(RESET_5H) + MIN;
+    expect(h.service.knownPlan()).toBeNull();
+  });
+
   test('3분 동안은 다시 부르지 않는다', async () => {
     const h = harness();
     await h.service.planUsage();

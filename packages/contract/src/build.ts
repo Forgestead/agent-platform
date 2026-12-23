@@ -19,7 +19,7 @@ const place = (text: string | null): string | null => (text === null || text.tri
 const byAt = (a: { readonly at: string }, b: { readonly at: string }): number => Date.parse(a.at) - Date.parse(b.at);
 
 export function buildStatus(input: Omit<Status, 'contract'>): Status {
-  const { health } = input;
+  const { health, usage } = input;
   const turns = input.turns.map((t): Turn => ({ ...t, title: clip(t.title, TITLE_MAX), ask: clip(t.ask, ASK_MAX), place: place(t.place) }));
   const jobs = input.jobs.map((j): Job => ({ ...j, title: clip(j.title, TITLE_MAX), place: place(j.place) }));
   const notices = input.notices.map((n): Notice => ({ ...n, title: clip(n.title, TITLE_MAX) }));
@@ -29,5 +29,6 @@ export function buildStatus(input: Omit<Status, 'contract'>): Status {
     turns: turns.sort(byAt).slice(0, LIST_MAX),
     jobs: jobs.sort((a, b) => Number(a.state === 'queued') - Number(b.state === 'queued') || byAt(a, b)).slice(0, LIST_MAX),
     notices: notices.sort((a, b) => byAt(b, a)).slice(0, NOTICE_MAX),
+    ...(usage === undefined ? {} : { usage }),
   };
 }

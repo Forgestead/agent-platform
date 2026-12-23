@@ -1,6 +1,7 @@
 import type { OverviewView } from '@api/overview.ts';
+import type { Usage } from '@forgestead/contract/status.ts';
 
-import { ago, jobsOf, noticesOf, troublesOf, turnsOf } from '../lib/overview.ts';
+import { ago, jobsOf, noticesOf, troublesOf, turnsOf, until, usageOf } from '../lib/overview.ts';
 import { Empty, Head, Icon, Who } from '../ui/bits.tsx';
 
 const RECENT = 5;
@@ -10,6 +11,7 @@ export function Home({ view, now }: { readonly view: OverviewView; readonly now:
   const turns = turnsOf(view);
   const jobs = jobsOf(view);
   const notices = noticesOf(view);
+  const usage = usageOf(view, now);
   const installed = view.platforms.some((p) => p.state !== 'missing');
   return (
     <>
@@ -86,6 +88,7 @@ export function Home({ view, now }: { readonly view: OverviewView; readonly now:
               </ul>
             )}
           </section>
+          {usage === null ? null : <UsageCard usage={usage} now={now} />}
           <section className="card">
             <h2>
               최근 알림
@@ -96,6 +99,42 @@ export function Home({ view, now }: { readonly view: OverviewView; readonly now:
         </div>
       </div>
     </>
+  );
+}
+
+const WINDOW_LABEL = { '5h': '5시간', '7d': '7일' } as const;
+/** 값이 이보다 오래되었으면 언제 것인지 알린다 */
+const OLD_MS = 15 * 60_000;
+
+/** Claude 구독 한도. 세 플랫폼이 계정 하나를 나눠 쓴다. */
+function UsageCard({ usage, now }: { readonly usage: Usage; readonly now: number }) {
+  return (
+    <section className="card">
+      <h2>
+        Claude 사용량
+        {now - Date.parse(usage.at) > OLD_MS ? <span className="when">{ago(usage.at, now)} 값</span> : null}
+      </h2>
+      {usage.windows.map((w) => {
+        const used = Math.round(w.percent);
+        return (
+          <div key={w.id} className={`meter ${used >= 90 ? 'err' : used >= 70 ? 'warn' : ''}`}>
+            <span>{WINDOW_LABEL[w.id]}</span>
+            <b>{used}%</b>
+            <span className="m">{w.resetsAt === null ? '' : `${until(w.resetsAt, now)} 다시 참`}</span>
+            <span
+              className="bar"
+              role="meter"
+              aria-label={`${WINDOW_LABEL[w.id]} 사용량`}
+              aria-valuenow={used}
+              aria-valuemin={0}
+              aria-valuemax={100}
+            >
+              <i style={{ width: `${used}%` }} />
+            </span>
+          </div>
+        );
+      })}
+    </section>
   );
 }
 

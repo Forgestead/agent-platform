@@ -12,6 +12,22 @@ export interface Status {
   readonly jobs: readonly Job[];
   /** 알림. 새것부터, 최근 {@link NOTICE_MAX}개까지. */
   readonly notices: readonly Notice[];
+  /** Claude 구독 한도를 얼마나 썼는지. 계정 하나의 것이라 어느 플랫폼이 알려 줘도 같은 값이다. 모르는 플랫폼은 내지 않는다. */
+  readonly usage?: Usage;
+}
+
+export interface Usage {
+  /** 이 값을 받은 때(ISO 8601). 틀은 여러 플랫폼의 것 가운데 가장 새것을 쓴다. */
+  readonly at: string;
+  readonly windows: readonly UsageWindow[];
+}
+
+export interface UsageWindow {
+  readonly id: '5h' | '7d';
+  /** 쓴 비율(0~100) */
+  readonly percent: number;
+  /** 다시 차는 때(ISO 8601). 모르면 null. */
+  readonly resetsAt: string | null;
 }
 
 export interface Health {
