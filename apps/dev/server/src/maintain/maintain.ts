@@ -1,5 +1,7 @@
-import { existsSync, statSync } from 'node:fs';
+import { statSync } from 'node:fs';
 import { join } from 'node:path';
+
+import { inSourceTree } from '@forgestead/agent-core/maintain/repo.ts';
 
 import type { MaintainTurnView } from '../api/maintain.ts';
 import type { maintainTurn } from '../db/schema.ts';
@@ -28,14 +30,14 @@ export function isActive(t: Pick<MaintainTurn, 'state'>): boolean {
 }
 
 /**
- * 플랫폼 소스 저장소인가: git 저장소이고 백엔드의 소스(`server/src/main.ts`)가 있다. 실행 파일만 받은 설치에는 없다.
+ * 플랫폼 소스 저장소인가: git 저장소(또는 합친 저장소의 `apps/dev`)이고 백엔드의 소스(`server/src/main.ts`)가 있다. 실행 파일만 받은 설치에는 없다.
  */
 export function isSourceRepo(dir: string | null | undefined): boolean {
   if (dir == null || dir === '') {
     return false;
   }
   try {
-    return existsSync(join(dir, '.git')) && statSync(join(dir, 'server', 'src', 'main.ts')).isFile();
+    return inSourceTree(dir) && statSync(join(dir, 'server', 'src', 'main.ts')).isFile();
   } catch {
     return false;
   }
