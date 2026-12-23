@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 
+import pkg from '../package.json' with { type: 'json' };
 import { tinyPdf } from '../scripts/tiny-pdf.ts';
 import { CHAT_RUN_WINDOWS_REASON } from '../src/api/research.ts';
 import type { ErrorBody, OverviewView, ProjectView, ResearchMdView, SystemView, TodoView } from '../src/api/views.ts';
@@ -265,7 +266,7 @@ test('현황: 숫자 타일, 발견(출처 이름), 지표 시리즈, 활동의 
 test('시스템: 이름, 버전, 실험 실행과 대화 「실행」 가능 여부(Windows, 샌드박스 도구 없음이면 이유)', async () => {
   expect(await rig.json<SystemView>('GET', '/api/system/status')).toMatchObject({
     name: 'Research Agent',
-    version: '0.11.2',
+    version: pkg.version,
     expRunBlocked: null,
     chatRunBlocked: null,
     model: 'haiku',
