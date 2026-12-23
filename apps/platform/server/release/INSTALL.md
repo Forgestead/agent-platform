@@ -18,7 +18,7 @@
 받을 판의 태그(`platform-v<버전>`)를 확인해 아래에 적습니다.
 
 ```sh
-gh release download platform-v0.1.1 --repo Forgestead/agent-platform --pattern agent-platform-macos-arm64 --pattern SHA256SUMS.txt
+gh release download platform-v0.2.0 --repo Forgestead/agent-platform --pattern agent-platform-macos-arm64 --pattern SHA256SUMS.txt
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 ```
 

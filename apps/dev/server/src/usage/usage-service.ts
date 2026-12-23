@@ -38,6 +38,9 @@ const REJECTION_MATCH_MS = 60_000;
 /** 화면 요약 캐시 시간: 상단 배터리·홈이 화면마다 따로 묻고, 한 번 계산에 7일치 행을 읽는다. */
 export const SUMMARY_TTL_MS = 10_000;
 
+/** `knownPlan` 이 구독 사용률을 다시 읽는 간격 */
+const KNOWN_TTL_MS = 600_000;
+
 const KEY_CAPACITY = 'usage_window_capacity';
 
 const KEY_PLAN_SNAPSHOT = 'usage_plan_snapshot';
@@ -85,6 +88,9 @@ export class UsageService {
 
   /** 구독 API 에서 받은 마지막 값(또는 재시작 전에 받아 둔 값). */
   #cache: PlanUsage | null = null;
+  /** `knownPlan` 이 마지막에 받은 값과 물은 때 */
+  #known: PlanUsage | null = null;
+  #knownAt = 0;
   #fetchedAt = 0;
   /** 조회 실패 뒤 다시 부를 시각. 앞 값이 없어도 실패를 매번 되풀이하지 않게(429 실측). */
   #retryAt = 0;
@@ -140,6 +146,22 @@ export class UsageService {
       return api ?? sdk;
     }
     return Date.parse(sdk.fetchedAt) > Date.parse(api.fetchedAt) ? sdk : api;
+  }
+
+  /**
+   * 마지막에 알던 구독 사용률. 통합 틀이 몇 초마다 묻는 상태에 쓴다. 기다리지 않고 주고, 새 값은 뒤에서 읽어 둔다.
+   * 화면을 보지 않을 때도 묻기 때문에 값이 있으면 `KNOWN_TTL_MS` 에 한 번만 다시 읽는다.
+   */
+  knownPlan(): PlanUsage | null {
+    const now = this.#now();
+    if (this.#known === null || windowPassed(this.#known, now) || now - this.#knownAt >= KNOWN_TTL_MS) {
+      this.#knownAt = now;
+      void this.planUsage().then(
+        (plan) => (this.#known = plan),
+        () => undefined,
+      );
+    }
+    return this.#known !== null && !windowPassed(this.#known, now) ? this.#known : null;
   }
 
   /** 구독 API 를 마지막으로 부른 결과가 실패였으면 그 까닭(경로·토큰 없음). */

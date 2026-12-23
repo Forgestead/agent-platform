@@ -100,5 +100,15 @@ export function parseStatus(v: unknown): Parsed<Status> {
     ...list(v.turns, 'turns', LIST_MAX, { ...ITEM, ask: text(ASK_MAX), place: orNull(text(PLACE_MAX)) }),
     ...list(v.jobs, 'jobs', LIST_MAX, { ...ITEM, state: oneOf('running', 'queued'), place: orNull(text(PLACE_MAX)) }),
     ...list(v.notices, 'notices', NOTICE_MAX, { ...ITEM, level: oneOf('ok', 'info', 'warn', 'error'), push: orNull(text(30)) }),
+    ...(v.usage === undefined
+      ? []
+      : [
+          ...fields(v.usage, 'usage', { at: time }),
+          ...list(isRec(v.usage) ? v.usage.windows : undefined, 'usage.windows', 2, {
+            id: oneOf('5h', '7d'),
+            percent: (n) => (typeof n === 'number' && n >= 0 && n <= 100 ? null : '0~100 의 수여야 합니다'),
+            resetsAt: orNull(time),
+          }),
+        ]),
   ]);
 }
