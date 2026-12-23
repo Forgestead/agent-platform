@@ -90,6 +90,7 @@ function Pairing({ p }: { readonly p: PairingStarted }) {
       {/* 틀의 서버가 만든 SVG 다 */}
       {p.svg === null ? null : <div className="qr" role="img" aria-label="등록 QR" dangerouslySetInnerHTML={{ __html: p.svg }} />}
       <ol>
+        <li>폰의 Tailscale 앱에서 이 PC와 같은 계정으로 로그인하고 연결을 켭니다. 꺼져 있으면 주소가 열리지 않습니다.</li>
         <li>폰 카메라로 QR 코드를 스캔해 주소를 엽니다.</li>
         <li>공유 메뉴의 「홈 화면에 추가」를 누르고, 홈 화면의 아이콘으로 엽니다.</li>
         <li>
