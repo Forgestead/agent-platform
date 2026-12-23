@@ -17,6 +17,11 @@ jobs:
         run: |
           set +e
           t() { n="$1"; shift; bun test --no-env-file test/app.test.ts test/mobile/proxy.test.ts "$@" > o.txt 2>&1; c=$?; echo "== $n exit=$c panic=$(grep -c 'panic' o.txt) step=$(grep -oE 'STEP [0-9]+' o.txt | tail -1)"; }
-          t base; t base
-          for f in defer order end none; do FWD_FIX=$f t $f; done
-          for k in '앞부분을 떼고' '다른 사이트의' '화면 문서는' '실시간 흐름은' '탭을 닫으면' '꺼져 있으면' '상태를 모아' '켜고 끄기는' '폰 등록과' 'Claude Code'; do t "$k" -t "SSE|$k"; t "$k (proxy 전체)" -t "제품으로 중계|$k"; done
+          sed -i 's/      tab.abort();/      tab.abort(); process.stderr.write("STEP 0\\n");/' test/app.test.ts
+          t base
+          sed "s#await shell.server.stop(true);#await shell.server.stop(false);#" -i test/app.test.ts; t nostop; git checkout test/app.test.ts
+      - name: script
+        run: |
+          set +e
+          for k in 1 2; do for c in fetch raw; do for v in relay direct; do for n in stop go; do
+            bun --no-env-file tmp-win/tab.ts $c $v $n > out.txt 2>&1; x=$?; echo "== $c $v $n exit=$x: $(grep '^\[' out.txt | tail -1)"; done; done; done; done
