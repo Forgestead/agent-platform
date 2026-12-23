@@ -109,5 +109,15 @@ export function parseStatus(v: unknown): Parsed<Status> {
       push: orNull(text(30)),
       pushKind: optional(oneOf('confirm', 'done', 'note')),
     }),
+    ...(v.usage === undefined
+      ? []
+      : [
+          ...fields(v.usage, 'usage', { at: time }),
+          ...list(isRec(v.usage) ? v.usage.windows : undefined, 'usage.windows', 2, {
+            id: oneOf('5h', '7d'),
+            percent: (n) => (typeof n === 'number' && n >= 0 && n <= 100 ? null : '0~100 의 수여야 합니다'),
+            resetsAt: orNull(time),
+          }),
+        ]),
   ]);
 }

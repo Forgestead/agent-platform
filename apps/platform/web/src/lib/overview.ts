@@ -1,6 +1,6 @@
 import type { OverviewView, PlatformOverview } from '@api/overview.ts';
 import type { RunState } from '@api/platforms.ts';
-import type { Job, Notice, Turn } from '@forgestead/contract/status.ts';
+import type { Job, Notice, Turn, Usage } from '@forgestead/contract/status.ts';
 
 /** 플랫폼들의 상태를 화면이 그릴 모양으로 바꾸는 계산. 왼쪽 메뉴와 틀의 화면이 함께 쓴다. */
 
@@ -26,6 +26,25 @@ export function jobsOf(v: OverviewView): From<Job>[] {
 /** 알림: 새것부터 */
 export function noticesOf(v: OverviewView): From<Notice>[] {
   return gather(v, (p) => p.status?.notices).sort((a, b) => older(b, a));
+}
+
+/** Claude 사용량: 플랫폼들이 알려 준 것 가운데 가장 새것. 이미 다시 찬 창은 뺀다. 아는 플랫폼이 없으면 null */
+export function usageOf(v: OverviewView, now: number): Usage | null {
+  const newest = v.platforms.flatMap((p) => p.status?.usage ?? []).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
+  const windows = newest?.windows.filter((w) => w.resetsAt === null || Date.parse(w.resetsAt) > now) ?? [];
+  return newest === undefined || windows.length === 0 ? null : { ...newest, windows };
+}
+
+/** 앞으로 얼마나 남았는지(`12분 뒤`, `1시간 30분 뒤`, `2일 뒤`) */
+export function until(at: string, now: number): string {
+  const min = Math.max(1, Math.ceil((Date.parse(at) - now) / 60_000));
+  if (min < 60) {
+    return `${min}분 뒤`;
+  }
+  if (min < 1440) {
+    return min % 60 === 0 ? `${min / 60}시간 뒤` : `${Math.floor(min / 60)}시간 ${min % 60}분 뒤`;
+  }
+  return `${Math.round(min / 1440)}일 뒤`;
 }
 
 /** 손봐야 할 플랫폼: 켜지 못했거나, 켜졌지만 일을 못 하거나, 한도로 쉬는 것 */

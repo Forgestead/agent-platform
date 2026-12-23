@@ -30,6 +30,7 @@ const EMPTY: StatusInput = {
   talks: [],
   maintain: { enabled: false, reason: '' },
   inbox: [],
+  plan: null,
 };
 const session = (id: number, state: string, flags: Partial<IssueSessionView>): IssueSessionView =>
   ({
@@ -171,4 +172,24 @@ describe('상태', () => {
       cases.map(([, , , push, pushKind]) => (push === null ? null : { push, pushKind: pushKind! })),
     );
   });
+});
+
+test('구독 사용률을 알면 낸다. 모르면 칸이 없다', () => {
+  expect(build({}).usage).toBeUndefined();
+  const fiveHour = { percent: 104, resetsAt: '2026-11-12T05:00:00.123456+00:00', resetsAtText: null };
+  const plan = {
+    fiveHour,
+    sevenDay: { percent: 10, resetsAt: null, resetsAtText: null },
+    limits: [],
+    fetchedAt: AT,
+    source: 'api' as const,
+  };
+  expect(build({ plan }).usage).toEqual({
+    at: AT,
+    windows: [
+      { id: '5h', percent: 100, resetsAt: '2026-11-12T05:00:00.123Z' },
+      { id: '7d', percent: 10, resetsAt: null },
+    ],
+  });
+  expect(build({ plan: { ...plan, sevenDay: null } }).usage?.windows).toHaveLength(1);
 });

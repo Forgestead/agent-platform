@@ -1,10 +1,10 @@
 import { buildStatus } from '@forgestead/contract/build.ts';
-import type { Job, Notice, PushKind, Status, Turn } from '@forgestead/contract/status.ts';
+import type { Job, Notice, PushKind, Status, Turn, Usage, UsageWindow } from '@forgestead/contract/status.ts';
 
 import type { IssueSessionView } from '../api/agent.ts';
 import type { ResearchThreadRow, WorkspaceRow, WorkspaceThreadRow } from '../api/lists.ts';
 import type { MaintainOverview } from '../api/maintain.ts';
-import type { LimitInfo } from '../api/usage.ts';
+import type { LimitInfo, PlanUsage, PlanWindow } from '../api/usage.ts';
 import type { Notice as InboxNotice } from '../notify/notifications.ts';
 
 /** 상태를 만드는 재료. 화면이 읽는 것과 같은 모양이다. */
@@ -20,6 +20,8 @@ export interface StatusInput {
   readonly talks: readonly WorkspaceThreadRow[];
   readonly maintain: MaintainOverview;
   readonly inbox: readonly InboxNotice[];
+  /** 구독 사용률. 아직 모르면 null */
+  readonly plan: PlanUsage | null;
 }
 
 const ASKS: Readonly<Record<string, string>> = { DESIGN_WAIT: '설계 확인', REVIEW_WAIT: '변경 확인', MERGE_WAIT: '병합 확인' };
@@ -75,7 +77,16 @@ export function shellStatus(d: StatusInput, now: Date = new Date()): Status {
     turns,
     jobs,
     notices: d.inbox.map(notice),
+    ...(d.plan === null ? {} : { usage: usageOf(d.plan) }),
   });
+}
+
+function usageOf(p: PlanUsage): Usage {
+  const window = (id: UsageWindow['id'], w: PlanWindow): UsageWindow => {
+    const reset = Date.parse(w.resetsAt ?? '');
+    return { id, percent: Math.min(100, Math.max(0, w.percent)), resetsAt: Number.isNaN(reset) ? null : new Date(reset).toISOString() };
+  };
+  return { at: p.fetchedAt, windows: [window('5h', p.fiveHour), ...(p.sevenDay === null ? [] : [window('7d', p.sevenDay)])] };
 }
 
 const LEVELS: Readonly<Record<string, Notice['level']>> = { ok: 'ok', warn: 'warn', err: 'error' };

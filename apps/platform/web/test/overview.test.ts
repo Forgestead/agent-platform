@@ -1,7 +1,7 @@
 import type { OverviewView, PlatformOverview } from '@api/overview.ts';
 import { describe, expect, test } from 'bun:test';
 
-import { ago, jobsOf, noticesOf, troublesOf, turnsOf } from '../src/lib/overview.ts';
+import { ago, jobsOf, noticesOf, troublesOf, turnsOf, until, usageOf } from '../src/lib/overview.ts';
 import { railItems } from '../src/rail/items.ts';
 
 const at = (min: number): string => new Date(Date.UTC(2026, 11, 23, 0, min)).toISOString();
@@ -64,6 +64,22 @@ describe('여러 플랫폼을 하나로', () => {
     expect(troublesOf(view).map((t) => [t.platform.id, t.level])).toEqual([['research', 'warn']]);
     const failed = { platforms: [platform('dev', { state: 'failed', status: null, error: '포트가 겹칩니다' })] };
     expect(troublesOf(failed)).toMatchObject([{ level: 'err', text: '포트가 겹칩니다' }]);
+  });
+
+  test('사용량은 가장 새것을 쓰고, 이미 다시 찬 창은 뺀다', () => {
+    const now = Date.parse(at(30));
+    const known = (minute: number, percent: number, resetsAt: string | null) =>
+      platform('dev', { status: { ...base, usage: { at: at(minute), windows: [{ id: '5h', percent, resetsAt }] } } });
+    expect(usageOf(view, now)).toBeNull();
+    expect(usageOf({ platforms: [known(1, 10, null), known(5, 20, at(40)), platform('video')] }, now)?.windows).toMatchObject([
+      { percent: 20 },
+    ]);
+    expect(usageOf({ platforms: [known(5, 20, at(29))] }, now)).toBeNull();
+    expect([
+      until(at(40), now),
+      until(new Date(now + 90 * 60_000).toISOString(), now),
+      until(new Date(now + 5 * 3_600_000).toISOString(), now),
+    ]).toEqual(['10분 뒤', '1시간 30분 뒤', '5시간 뒤']);
   });
 
   test('지난 시간', () => {
