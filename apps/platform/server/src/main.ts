@@ -10,7 +10,9 @@ import { peerOptionsFromEnv } from '@forgestead/agent-core/platform/peers.ts';
 import pkg from '../package.json' with { type: 'json' };
 import { ConfigError, ENV_KEYS, loadConfig } from './config.ts';
 import { createHandler } from './http/app.ts';
+import { startMobile } from './mobile/start.ts';
 import { Overview } from './overview.ts';
+import { Manifests } from './platforms/manifests.ts';
 import { findPrograms } from './platforms/programs.ts';
 import { Supervisor, TIMING } from './platforms/supervisor.ts';
 import { SettingsStore } from './settings.ts';
@@ -29,21 +31,36 @@ async function main(): Promise<void> {
     maxRequestBodySize: REQUEST_BODY_MAX_BYTES,
   });
   const apps = join(import.meta.dir, '..', '..', '..');
+  const peers = peerOptionsFromEnv(process.env);
   const supervisor = new Supervisor({
     find: findPrograms(config.home, existsSync(join(apps, 'platform', 'server')) ? apps : null),
-    peers: peerOptionsFromEnv(process.env),
+    peers,
     settings,
     env: process.env,
+  });
+  const manifests = new Manifests();
+  const mobile = startMobile({
+    home: config.home,
+    port: config.phonePort,
+    peers,
+    manifests,
+    installed: () =>
+      supervisor
+        .list()
+        .filter((p) => p.state !== 'missing')
+        .map((p) => p.id),
   });
   listener.serve(
     createHandler({
       supervisor,
-      overview: new Overview(() => supervisor.list()),
+      overview: new Overview(() => supervisor.list(), manifests),
+      mobile: mobile.manage,
       access: { ...accessConfig(undefined, undefined), port: listener.port },
     }),
   );
   const shutdown = makeShutdown(
     [
+      { name: '모바일 연동', run: () => mobile.close() },
       { name: '플랫폼', run: () => supervisor.close() },
       { name: '설정', run: () => settings.flush() },
       { name: '서버', run: () => listener.server.stop(true) },

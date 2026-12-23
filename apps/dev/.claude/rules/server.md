@@ -435,7 +435,7 @@ issue/research/workspace/maintain/http 같은 것이다.
 |-------------------------|---------------|
 | `agent/coding-agent.ts` | `CodingAgent` |
 
-메신저 포트와 텔레그램 어댑터는 3.11.0 에서 뺐다. 밖에서 쓰는 길은 agent-mobile(허브와 폰 웹앱) 하나다.
+메신저 포트와 텔레그램 어댑터는 3.11.0 에서 뺐다. 밖에서 쓰는 길은 통합 틀(`apps/platform`)의 폰 웹앱 하나다.
 메신저를 다시 넣지 않는다. 폰은 이 앱의 API 를 허브로 거쳐 부르고, 알림은 `/api/notifications` 를 읽는다.
 
 ### 구현체와 조립

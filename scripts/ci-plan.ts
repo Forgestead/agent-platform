@@ -8,7 +8,7 @@ export interface Unit {
   readonly root: string;
   /** 시험을 돌릴 폴더. */
   readonly main: string;
-  /** 화면 앱 폴더. 없으면 빈 글. */
+  /** 화면 앱 폴더. 둘이면 빈칸으로 잇고, 없으면 빈 글. */
   readonly web: string;
   /** 실행 파일 이름. 없으면 빈 글. */
   readonly exe: string;
@@ -30,11 +30,10 @@ const product = (name: string, allOs: Unit['allOs']): Unit => ({
 export const UNITS: readonly Unit[] = [
   { name: 'core', root: 'packages/core/', main: 'packages/core', web: '', exe: '', lint: true, allOs: 'always' },
   { name: 'contract', root: 'packages/contract/', main: 'packages/contract', web: '', exe: '', lint: true, allOs: 'never' },
-  { name: 'platform', root: 'apps/platform/', main: 'apps/platform/server', web: 'apps/platform/web', exe: '', lint: true, allOs: 'main' },
+  { name: 'platform', root: 'apps/platform/', main: 'apps/platform/server', web: 'apps/platform/web apps/platform/phone', exe: '', lint: true, allOs: 'main' },
   product('dev', 'main'),
   product('research', 'never'),
   product('video', 'never'),
-  { name: 'mobile', root: 'apps/mobile/', main: 'apps/mobile/hub', web: 'apps/mobile/web', exe: '', lint: false, allOs: 'never' },
 ];
 
 export interface Job extends Pick<Unit, 'name' | 'main' | 'web' | 'exe' | 'lint'> {

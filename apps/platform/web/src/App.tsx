@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 
 import { useOverview } from './lib/use-overview.ts';
 import { Home } from './screens/Home.tsx';
+import { Mobile } from './screens/Mobile.tsx';
 import { Notices } from './screens/Notices.tsx';
 import { PlatformOff } from './screens/PlatformOff.tsx';
 import { Settings } from './screens/Settings.tsx';
@@ -25,7 +26,7 @@ function Screen({ view, path }: { readonly view: OverviewView; readonly path: st
   const now = useNow();
   const first = path.split('/')[1] ?? '';
   const platform = view.platforms.find((p) => p.id === first);
-  const title = platform?.name ?? { notices: '알림', settings: '설정' }[first] ?? '홈';
+  const title = platform?.name ?? { notices: '알림', mobile: '모바일 연동', settings: '설정' }[first] ?? '홈';
   useEffect(() => {
     document.title = `${title} · Forgestead`;
   }, [title]);
@@ -35,6 +36,8 @@ function Screen({ view, path }: { readonly view: OverviewView; readonly path: st
   switch (first) {
     case 'notices':
       return <Notices view={view} now={now} />;
+    case 'mobile':
+      return <Mobile view={view} now={now} />;
     case 'settings':
       return <Settings view={view} />;
     default:

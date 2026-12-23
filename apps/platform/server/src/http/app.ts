@@ -13,6 +13,8 @@ import { shellFile, shellPage } from './pages.ts';
 export interface AppDeps {
   readonly supervisor: Supervisor;
   readonly overview: Overview;
+  /** 모바일 연동의 관리 API */
+  readonly mobile: Hono;
   readonly access: AccessRules;
 }
 
@@ -43,7 +45,7 @@ export function platformOf(pathname: string): PlatformId | null {
   return PLATFORMS.find((p) => p.id === first)?.id ?? null;
 }
 
-function shellApi({ supervisor, overview }: AppDeps): Hono {
+function shellApi({ supervisor, overview, mobile }: AppDeps): Hono {
   const app = new Hono();
   // 켜고 끄는 일은 화면에서만 한다. 플랫폼 안에서 도는 Claude 가 curl 로 다른 플랫폼을 끄지 못하게
   app.use('/api/*', async (c, next) => {
@@ -64,7 +66,8 @@ function shellApi({ supervisor, overview }: AppDeps): Hono {
     }
     return c.json(supervisor.setAutostart(idOf(c.req.param('id')), body.autostart) satisfies PlatformView);
   });
-  for (const path of ['/', '/notices', '/settings']) {
+  app.route('/api/mobile', mobile);
+  for (const path of ['/', '/notices', '/mobile', '/settings']) {
     app.get(path, (c) => shellPage(c.req.raw));
   }
   app.get('/app/*', async (c) => (await shellFile(c.req.path, c.req.raw)) ?? c.notFound());

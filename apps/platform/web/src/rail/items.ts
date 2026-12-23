@@ -19,6 +19,7 @@ export interface RailItem {
 const ICONS = {
   home: 'M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z',
   notices: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4',
+  mobile: 'M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 16 21H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3zM11 18h2',
   settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
 } as const;
 
@@ -55,6 +56,6 @@ export function railItems(
   const turns = platforms.reduce((n, p) => n + p.count, 0);
   return {
     top: [own('home', '홈', '/', turns), ...platforms],
-    bottom: [own('notices', '알림', '/notices'), own('settings', '설정', '/settings')],
+    bottom: [own('notices', '알림', '/notices'), own('mobile', '모바일', '/mobile'), own('settings', '설정', '/settings')],
   };
 }

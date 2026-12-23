@@ -121,6 +121,19 @@ describe('틀의 API', () => {
     expect((await r.post('/api/platforms/research/restart')).status).toBe(409);
   });
 
+  test('폰 등록과 승인도 화면에서만 한다. 상태를 바꾸지 않는 읽기는 받는다', async () => {
+    const answers = await Promise.all([
+      r.call('/api/mobile/pairings', { method: 'POST' }),
+      r.call('/api/mobile/devices/x/approve', { method: 'POST' }),
+      r.call('/api/mobile/devices/x', { method: 'DELETE' }),
+      r.call('/api/mobile/settings', { method: 'PATCH', body: '{"confirmRequired":false}' }),
+      r.call('/api/mobile/pairings', { method: 'POST', headers: { Origin: 'http://evil.example' } }),
+      r.post('/api/mobile/pairings'),
+      r.call('/api/mobile'),
+    ]);
+    expect(answers.map((a) => a.status)).toEqual([403, 403, 403, 403, 403, 201, 200]);
+  });
+
   test('함께 켜기를 바꾼다', async () => {
     const put = (body: unknown) =>
       r.call('/api/platforms/research', { method: 'PUT', headers: { Origin: ORIGIN }, body: JSON.stringify(body) });

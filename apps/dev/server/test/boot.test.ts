@@ -94,7 +94,7 @@ describe('옛 설정 키', () => {
     const hints = legacyHints(keys);
     expect(hints).toHaveLength(1);
     expect(hints[0]).toContain('PLATFORM_MESSENGER, TELEGRAM_BOT_TOKEN');
-    expect(hints[0]).toContain('agent-mobile');
+    expect(hints[0]).toContain('모바일 연동');
   });
 
   test('옛 키가 없으면 안내도 없다', () => {

@@ -1,7 +1,8 @@
+import type { MobileStatus, PairingStarted, SettingsPatch, TailscaleResult } from '@api/mobile.ts';
 import type { PlatformView } from '@api/platforms.ts';
 
 /** 틀의 API 를 부른다. 거절되면 서버가 준 까닭을 던진다. */
-async function send<T>(method: 'POST' | 'PUT', path: string, body?: unknown): Promise<T> {
+async function send<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
     res = await fetch(path, {
@@ -23,4 +24,13 @@ export type Power = 'start' | 'stop' | 'restart';
 export const api = {
   power: (id: string, action: Power) => send<PlatformView>('POST', `/api/platforms/${id}/${action}`),
   autostart: (id: string, on: boolean) => send<PlatformView>('PUT', `/api/platforms/${id}`, { autostart: on }),
+  mobile: {
+    status: () => send<MobileStatus>('GET', '/api/mobile'),
+    settings: (patch: SettingsPatch) => send('PATCH', '/api/mobile/settings', patch),
+    tailscale: () => send<TailscaleResult>('POST', '/api/mobile/tailscale'),
+    pair: () => send<PairingStarted>('POST', '/api/mobile/pairings'),
+    approve: (id: string) => send('POST', `/api/mobile/devices/${encodeURIComponent(id)}/approve`),
+    remove: (id: string) => send('DELETE', `/api/mobile/devices/${encodeURIComponent(id)}`),
+    resetPasskey: (id: string) => send('DELETE', `/api/mobile/devices/${encodeURIComponent(id)}/passkey`),
+  },
 };

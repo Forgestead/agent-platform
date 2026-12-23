@@ -92,7 +92,7 @@ describe('왼쪽 메뉴', () => {
   test('틀의 화면과, 아직 읽지 못했을 때', () => {
     const { top, bottom } = railItems(null, '/settings', last);
     expect(top).toMatchObject([{ id: 'home', current: false }]);
-    expect(bottom.map((i) => i.current)).toEqual([false, true]);
+    expect(bottom.map((i) => i.current)).toEqual([false, false, true]);
     expect(railItems(null, '/', last).top[0]!.current).toBe(true);
   });
 });
