@@ -53,9 +53,9 @@ LLM 호출은 전부 Claude Agent SDK 로 이 PC 에 설치된 Claude Code 를 �
 
 ## 공통 코어
 
-- 분야와 무관한 기반은 `@forgestead/agent-core` 다. `server/package.json` 에 태그(`github:Forgestead/agent-core#v<판>`)로만
-  받는다. 브랜치, 커밋 해시, 로컬 링크로 바꾸지 않는다. 설치본은 `server/node_modules/@forgestead/agent-core/` 다.
-- core 를 이 저장소에서 고치지 않는다. 모자란 것은 core 저장소에서 판을 올린다.
+- 분야와 무관한 기반은 core 다.
+- `@forgestead/agent-core` 는 이 저장소의 `packages/core/` 다(`workspace:*`). 함께 쓸 것은 core 에 더하고, 공개 API 를
+  바꾸면 쓰는 곳을 같은 PR 에서 고친다. 다른 플랫폼(`apps/`)의 코드는 가져오지 않는다.
 
 ## 포트와 어댑터
 

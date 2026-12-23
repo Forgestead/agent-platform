@@ -424,8 +424,8 @@ Bun 은 값 안의 `$이름` 을 환경변수로 풀어 버린다. 실측은 cor
 
 ## 포트-어댑터 구조
 
-분야와 무관한 기반은 공통 코어 `@forgestead/agent-core`(태그 의존)다.
-원본은 https://github.com/Forgestead/agent-core 이고, 설치본은 `server/node_modules/@forgestead/agent-core/` 다.
+분야와 무관한 기반은 공통 코어 `@forgestead/agent-core` 다.
+이 저장소의 `packages/core/` 이고, `server/node_modules/@forgestead/agent-core/` 는 그 폴더를 가리키는 링크다.
 
 이 저장소에서 어댑터와 조립이 아닌 코드는 **도메인 코어**라 부른다.
 issue/research/workspace/maintain/http 같은 것이다.

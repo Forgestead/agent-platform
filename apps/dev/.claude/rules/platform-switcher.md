@@ -35,7 +35,7 @@ paths:
 사용자의 알림 `~/.forgestead/run/dev.json` 을 덮어쓰지 않고, 다른 제품의 메뉴에 보이지 않게 하려는 것이다.
 
 - 넣은 곳은 아래와 같다.
-  - `e2e/scripts/start-app.sh`, `.github/workflows/e2e.yml`
+  - `e2e/scripts/start-app.sh`, 저장소 루트 `.github/workflows/ci.yml` 의 e2e 작업
   - `scripts/` 의 스모크 넷, `release/check-systemd.sh`
   - `createServices` 를 부르는 시험, 실행 파일을 띄우는 `test/embedded-static.test.ts`
 - 알림 파일을 보는 시험은 `FORGESTEAD_RUN_DIR` 를 0700 임시 폴더로 준다. 예: `test/peers.test.ts`.

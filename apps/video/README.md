@@ -7,7 +7,7 @@
 - Claude 는 글 파일을 쓰지 않습니다. 맞춤 도구 다섯 개로 **기록**을 남기고, 화면은 그 기록을 칩, 카드, 길이 띠,
   읽는 시간 미터, 스토리보드 격자로 보여 줍니다. 단계 문서(md)는 서버가 기록에서 만듭니다.
 - 이 PC 에 설치된 Claude Code 의 로그인(구독)으로 돕니다. API 키를 넣지 않습니다.
-- 공통 기능(실행기, 작업 줄, HTTP 바탕)은 [agent-core](https://github.com/Forgestead/agent-core) v0.7.0 태그를 씁니다.
+- 공통 기능(실행기, 작업 줄, HTTP 바탕)은 [공통 코어](../../packages/core/README.md)를 씁니다.
 
 ## 화면
 
@@ -44,7 +44,7 @@
 
 ## 상태
 
-0.19.1 입니다. 강의 영상 자동 제작(설계 `docs/specs/2026-12-21-lecture-video.md`)의 1~5단계가 들어왔습니다.
+0.19.2 입니다. 강의 영상 자동 제작(설계 `docs/specs/2026-12-21-lecture-video.md`)의 1~5단계가 들어왔습니다.
 
 - 「강의 영상」 화면(`/projects/<id>/lecture`, 보드 카드와 자료 화면에서 들어감): 정리 노트(자료 화면의 「설명」)로
   주제 나누기 -> 편마다 대본과 화면 -> AI 목소리 영상 -> 유튜브 비공개 올리기(자막, 썸네일, 과목 재생목록)가 자동으로
@@ -85,7 +85,7 @@ cd ../server && bun run dev                    # http://127.0.0.1:8790/
 
 ### 실행 파일로 돌리기
 
-버전마다 [릴리스](https://github.com/Forgestead/video-agent/releases)에 macOS, Windows, Linux 용 실행 파일이 붙습니다. Bun 없이 파일
+버전마다 [릴리스](https://github.com/Forgestead/agent-platform/releases?q=video-v)에 macOS, Windows, Linux 용 실행 파일이 붙습니다. Bun 없이 파일
 하나로 돌고, Linux 서비스로 띄우는 systemd 유닛도 함께 있습니다. 받는 법은 `server/release/INSTALL.md` 에 있습니다.
 직접 만들려면 화면을 빌드한 뒤 `cd server && bun run build` 를 돌립니다(결과는 `server/dist/`).
 
@@ -281,8 +281,7 @@ cd server && bun run video:smoke                 # 실제 Claude(haiku)로 자�
 - DB 스키마를 바꾸면 `cd server && bun run db:generate` 로 마이그레이션을 만듭니다. 0.2.0 의 DB 는 0.3.0 을 처음 켤 때
   저절로 옮겨집니다(프로젝트의 분류와 목표 길이, 자료의 코멘트 칸이 빈 채로 생깁니다). 0.4.0, 0.5.0 은 스키마를
   바꾸지 않았습니다.
-- CI(`.github/workflows/ci.yml`, Ubuntu)는 서버 타입 검사와 시험, 화면 타입 검사와 시험, 빌드를 돌립니다. 화면 작업도
-  서버 의존을 먼저 설치합니다.
+- CI(저장소 루트 `.github/workflows/ci.yml`, Ubuntu)는 서버 타입 검사와 시험, 화면 타입 검사와 시험, 빌드를 돌립니다.
 - 시험과 시연은 사용자의 알림 폴더(`~/.forgestead/run`)에 쓰지 않습니다. 앱을 띄우는 시험이나 스크립트를 새로 만들면
   `FORGESTEAD_PEERS=off` 나 임시 `FORGESTEAD_RUN_DIR` 를 줍니다.
 - 작업 규칙은 `CLAUDE.md` 에 있습니다.

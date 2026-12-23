@@ -12,12 +12,12 @@ Bun 위에서 도는 TypeScript 소스를 빌드 없이 그대로 내보냅니�
 
 ## 가져오기
 
-제품의 `package.json` 에 태그로 넣습니다. 브랜치로는 받지 않습니다.
+이 저장소의 플랫폼은 작업 공간 패키지로 받습니다. 따로 배포하지 않습니다.
 
 ```json
 {
   "dependencies": {
-    "@forgestead/agent-core": "github:Forgestead/agent-core#v0.1.3",
+    "@forgestead/agent-core": "workspace:*",
     "@anthropic-ai/claude-agent-sdk": "0.3.336",
     "@modelcontextprotocol/sdk": "^1.29.0",
     "drizzle-orm": "0.45.4",
@@ -335,7 +335,7 @@ systemControlRoutes(app, { supervised, busy: () => services.busy(), exit: (code)
 | `CLAUDE.skeleton.md` | `CLAUDE.md` | 뼈대는 점검하지 않는다. `CLAUDE.md` 는 200줄 미만, 120자, 금지 글자를 본다 |
 | `tokens.css` | `web/src/styles/ui.css` 맨 앞 두 블록 | 틀의 변수가 모두 같은 값이다(제품 변수는 더해도 된다) |
 
-그 밖의 점검: 필수 파일, core 의존이 태그 꼴이고 설치본과 같은 판, `server/.bun-version` 과 `@types/bun` 이 core 와 같은 번호,
+그 밖의 점검: 필수 파일, core 의존이 `workspace:*`(따로 있는 저장소에서는 설치본과 같은 판의 태그), `server/.bun-version` 과 `@types/bun` 이 core 와 같은 번호,
 설정 키가 `<제품>_AGENT_*` 나 공통 키(`ACCESS_ALLOWED_*`, `CLAUDE_EXE_COMMAND`, `FORGESTEAD_*`, `ANTHROPIC_API_KEY`),
 `.env.example` 과 `server/src/boot/env.template` 이 같음, `server/src/http/` 에서 4xx, 5xx 로 보내는 JSON 객체 글자에 `result`.
 
@@ -369,16 +369,9 @@ systemControlRoutes(app, { supervised, busy: () => services.busy(), exit: (code)
 
 작업 줄(`jobs/`)을 쓰지 않는 제품(dev)에는 그 줄이 해당하지 않습니다.
 
-## 함께 고치기(`bun link`)
+## 함께 고치기
 
-core 와 제품을 함께 고칠 때는 `bun link` 를 씁니다. 커밋하는 제품의 `package.json` 은 늘 태그를 가리킵니다.
-
-```bash
-cd ~/forgestead/agent-core && bun link
-cd ~/forgestead/research-agent/server && bun link @forgestead/agent-core
-# 끝나면 태그로 되돌린다
-bun install
-```
+core 와 플랫폼은 한 저장소에 있어 한 PR 에서 함께 고칩니다. core 를 고치면 CI 가 모든 플랫폼을 확인합니다.
 
 ## 확인
 
@@ -392,8 +385,7 @@ bun run smoke           # 실제 Claude Code(haiku). 토큰을 쓰므로 CI 에�
 ## 버전
 
 - 0.x 동안은 minor 가 호환을 깨도 됩니다. 깨면 `CHANGELOG.md` 에 「올릴 때 고칠 것」을 적습니다.
-- 태그는 `v<버전>` 이고 `package.json` 의 `version` 과 같습니다. 버전을 올린 PR 이 main 에 병합되어 CI 가 통과하면
-  `release` 워크플로가 그 커밋에 태그와 릴리스(글은 `CHANGELOG.md` 의 그 버전 절)를 만듭니다. 태그가 이미 있으면 건너뜁니다.
+- core 는 따로 태그와 릴리스를 만들지 않습니다. 옛 저장소의 태그는 `core-v<버전>` 으로 옮겨 두었습니다.
 
 ## 라이선스
 

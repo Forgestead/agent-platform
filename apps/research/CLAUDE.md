@@ -28,13 +28,12 @@ cd server && bun run lint && cd ../web && bun run lint   # 포맷, 린트(core l
   `RESEARCH.md` 경로 규칙, 대화의 편집 금지 자리, 샌드박스 설정을 바꾼 뒤에 한 번 돌린다. `chatrun` 은 홈에 가짜 git
   자격 증명 파일(없을 때만)과 macOS 키체인 가짜 항목(`.invalid` 호스트)을 심는다. 지우는 것은 `cleanZone` 한 곳이고
   끝, 실패, SIGINT, SIGTERM 에서 부른다. 진짜 자격 증명을 조회하는 검사는 넣지 않는다.
-- CI 는 `.github/workflows/ci.yml` 이다(Ubuntu, 위 명령과 같다).
+- CI 는 저장소 루트의 `.github/workflows/ci.yml` 이다(Ubuntu, 위 명령과 같다).
 
 ## 공통 코어
 
-- `@forgestead/agent-core` 는 태그(`github:Forgestead/agent-core#v0.7.0`)로만 받는다. 브랜치, 커밋 해시, 로컬 링크로
-  바꾸지 않는다. 설치되면 `server/node_modules/@forgestead/agent-core/` 에 있다.
-- core 를 이 저장소에서 고치지 않는다. 결함이나 부족한 API 는 core 저장소 이슈로 남기고, 제품에서 얇게 감싼다.
+- `@forgestead/agent-core` 는 이 저장소의 `packages/core/` 다(`workspace:*`). 함께 쓸 것은 core 에 더하고, 공개 API 를
+  바꾸면 쓰는 곳을 같은 PR 에서 고친다. 다른 플랫폼(`apps/`)의 코드는 가져오지 않는다.
 - core 함정을 따른다.
   - 서버는 core `listen` 으로만 띄운다(127.0.0.1, 유휴 끊기 없음). `Bun.serve` 를 직접 부르지 않는다.
   - 자식 프로세스 환경은 core `cleanEnv()` 로 만든다.

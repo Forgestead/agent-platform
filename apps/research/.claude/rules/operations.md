@@ -26,5 +26,5 @@ paths:
 - 재시작 뒤에는 실시간 연결이 다시 붙을 때 `SystemView.startedAt` 이 바뀌었는지 보고 화면을 새로 연다.
 - 창의 모양(`web/src/styles/maintain.css`, `Maintain*.tsx`)은 video 와 같은 파일이고 dev 와 같은 모양이다. 고치면 함께 고친다.
 - 실행 파일은 `server/scripts/build.ts` 가 core `product/build-executable.ts` 로 만든다. 릴리스는 `tag.yml` 이 main 의 CI 뒤에 태그를
-  만들고 `release.yml` 을 부른다. 손으로 태그를 만들지 않는다. macOS, Windows 는 교차 빌드라 자동으로 띄워 보지 않는다:
-  태그에서 `release` 를 `native` 로 돌려 확인한다.
+  만들고 `release.yml` 을 부른다. 손으로 태그를 만들지 않는다. 교차 빌드한 파일을 macOS, Windows,
+  Linux ARM64 러너에서 띄워 본 뒤에 릴리스에 올린다. 워크플로는 저장소 루트에 있다.
