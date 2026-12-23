@@ -1,4 +1,4 @@
-import type { OverviewView } from '@api/overview.ts';
+import type { OverviewView, PlatformOverview } from '@api/overview.ts';
 
 import { levelOf, PLAIN_ICON, STATE_LABEL, usageOf, WINDOW_LABEL } from '../lib/overview.ts';
 
@@ -7,6 +7,8 @@ export interface RailItem {
   readonly id: string;
   readonly label: string;
   readonly icon: string;
+  /** 플랫폼의 포인트 색. 틀의 화면이면 null(무채색으로 그린다). */
+  readonly accent: PlatformOverview['accent'];
   readonly href: string;
   readonly current: boolean;
   /** 내 차례 수. 없으면 0. */
@@ -59,6 +61,7 @@ export function railItems(
     id,
     label,
     icon: ICONS[id],
+    accent: null,
     href,
     current: here === href.slice(1),
     count,
@@ -73,7 +76,17 @@ export function railItems(
       const extra = p.state !== 'running' ? `, ${STATE_LABEL[p.state]}` : count > 0 ? `, 확인할 일 ${count}건` : '';
       const current = here === p.id;
       const href = (current ? null : last(p.id)) ?? p.home;
-      return { id: p.id, label: p.label, icon: p.icon ?? PLAIN_ICON, href, current, count, state, title: `${p.name}${extra}` };
+      return {
+        id: p.id,
+        label: p.label,
+        icon: p.icon ?? PLAIN_ICON,
+        accent: p.accent,
+        href,
+        current,
+        count,
+        state,
+        title: `${p.name}${extra}`,
+      };
     });
   const turns = platforms.reduce((n, p) => n + p.count, 0);
   return {

@@ -40,6 +40,9 @@ const time: Check = (v) =>
 const patterns: Check = (v) =>
   Array.isArray(v) && v.every((p) => typeof p === 'string' && validPattern(p)) ? null : '`/api/…` 꼴의 목록이어야 합니다';
 
+/** 화면의 style 에 그대로 넣으므로 `#rrggbb` 만 받는다 */
+const color: Check = (v) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? null : '`#rrggbb` 꼴이어야 합니다');
+
 function fields(v: unknown, at: string, checks: Readonly<Record<string, Check>>): string[] {
   if (!isRec(v)) {
     return [`${at || '응답'}: 객체여야 합니다`];
@@ -79,8 +82,9 @@ export function parseManifest(v: unknown): Parsed<Manifest> {
     icon: (d) => (typeof d === 'string' && /^[MmLlHhVvCcSsQqTtAaZz0-9eE.,\s+-]{1,2000}$/.test(d) ? null : 'SVG path 의 d 여야 합니다'),
     home: path,
   });
+  const accent = isRec(v) && v.accent !== undefined ? fields(v.accent, 'accent', { dark: color, light: color }) : [];
   const phone = isRec(v) ? fields(v.phone, 'phone', { block: patterns, allow: patterns }) : [];
-  return result(v, [...problems, ...phone]);
+  return result(v, [...problems, ...accent, ...phone]);
 }
 
 /** 상태의 목록이 이보다 길면 받지 않는다(틀의 화면과 폰이 느려지지 않게). */

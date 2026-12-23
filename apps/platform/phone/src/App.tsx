@@ -118,6 +118,10 @@ const SCREENS: Readonly<Record<HubPlatformId, (p: { readonly path: readonly stri
 function Shell({ error }: { readonly error: string | null }) {
   const [first, ...rest] = parseRoute(useHash());
   const app = AppContext;
+  // 플랫폼의 포인트 색(`styles.css`). 확인 창처럼 화면 밖에 뜨는 것도 같은 색이 되게 문서에 적는다
+  useEffect(() => {
+    document.documentElement.dataset.platform = first ?? '';
+  }, [first]);
   return (
     <app.Consumer>
       {(state) => {

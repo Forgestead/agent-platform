@@ -18,6 +18,7 @@ const platform = (id: 'dev' | 'research' | 'video', over: Partial<PlatformOvervi
   error: null,
   output: [],
   icon: 'M0 0',
+  accent: null,
   home: `/${id}/`,
   problem: null,
   status: { contract: 1, health: { state: 'ok', message: null }, turns: [], jobs: [], notices: [] },

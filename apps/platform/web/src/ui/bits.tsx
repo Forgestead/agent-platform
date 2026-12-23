@@ -1,6 +1,6 @@
 import type { PlatformOverview } from '@api/overview.ts';
 import type { RunState } from '@api/platforms.ts';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 import { PLAIN_ICON, STATE_LABEL } from '../lib/overview.ts';
 
@@ -12,10 +12,21 @@ export function Icon({ d, size = 18 }: { readonly d: string; readonly size?: num
   );
 }
 
+/** 플랫폼의 포인트 색을 두 테마 모두 넘긴다. 고르는 것은 `shell.css` 의 `.tint` 다. */
+export function PlatformIcon({ p }: { readonly p: PlatformOverview | undefined }) {
+  const accent = p?.accent ?? null;
+  const style = accent === null ? undefined : ({ '--c-dark': accent.dark, '--c-light': accent.light } as CSSProperties);
+  return (
+    <span className="tint" style={style}>
+      <Icon d={p?.icon ?? PLAIN_ICON} />
+    </span>
+  );
+}
+
 export function Who({ p }: { readonly p: PlatformOverview }) {
   return (
     <span className="who">
-      <Icon d={p.icon ?? PLAIN_ICON} />
+      <PlatformIcon p={p} />
       {p.label}
     </span>
   );
@@ -55,11 +66,13 @@ export function Head({ title, sub, children }: { readonly title: string; readonl
   );
 }
 
+export const REFRESH_ICON = 'M20 11a8 8 0 0 0-14.3-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14.3 4L20 15M20 20v-5h-5';
+
 /** 다시 확인하는 아이콘 단추. 확인하는 동안 돈다. */
 export function RefreshButton({ label, busy, onClick }: { readonly label: string; readonly busy: boolean; readonly onClick: () => void }) {
   return (
     <button type="button" className={`icon-btn ${busy ? 'spin' : ''}`} title={label} aria-label={label} disabled={busy} onClick={onClick}>
-      <Icon d="M20 11a8 8 0 0 0-14.3-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14.3 4L20 15M20 20v-5h-5" size={17} />
+      <Icon d={REFRESH_ICON} size={17} />
     </button>
   );
 }

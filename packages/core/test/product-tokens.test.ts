@@ -59,6 +59,14 @@ describe('토큰 읽기', () => {
     expect(tokenDiffs(want, have)).toEqual(['--b 가 없습니다(틀: 1px)']);
   });
 
+  test('포인트 색은 제품이 고른다. 없는 것만 알린다', () => {
+    const want = new Map([
+      ['--accent', '#7c7ff5'],
+      ['--accent2', '#a78bfa'],
+    ]);
+    expect(tokenDiffs(want, new Map([['--accent', '#1398ad']]))).toEqual(['--accent2 가 없습니다(틀: #a78bfa)']);
+  });
+
   test('대비 계산', () => {
     expect(contrast('#000', '#fff')).toBeCloseTo(21, 5);
     expect(contrast('#fff', '#fff')).toBeCloseTo(1, 5);

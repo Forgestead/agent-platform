@@ -26,15 +26,16 @@ export class Overview {
   }
 
   async #one(p: PlatformView): Promise<PlatformOverview> {
-    // 꺼진 뒤에도 켜져 있을 때 받은 아이콘을 보인다
-    const none = { ...p, icon: this.#manifests.last(p.id)?.icon ?? null, home: `/${p.id}/`, status: null };
+    // 꺼진 뒤에도 켜져 있을 때 받은 아이콘과 색을 보인다
+    const last = this.#manifests.last(p.id);
+    const none = { ...p, icon: last?.icon ?? null, accent: last?.accent ?? null, home: `/${p.id}/`, status: null };
     if (p.state !== 'running' || p.port === null) {
       return { ...none, problem: null };
     }
     try {
       const manifest = await this.#manifests.of(p.id, p.port, p.version);
       const fit = compatibility(manifest.contract);
-      const shown = { ...none, icon: manifest.icon, home: appUrl(manifest.home, `/${p.id}`) };
+      const shown = { ...none, icon: manifest.icon, accent: manifest.accent ?? null, home: appUrl(manifest.home, `/${p.id}`) };
       if (fit !== 'ok') {
         return {
           ...shown,

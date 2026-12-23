@@ -2,7 +2,7 @@
 @import '@forgestead/agent-core/product/template/tokens.css';
 
 body { word-break: keep-all; overflow-wrap: anywhere; }
-:root[data-theme="light"] body::before { background: radial-gradient(900px 500px at 15% -10%, rgba(91,95,232,.10), transparent 60%); }
+:root[data-theme="light"] body::before { background: radial-gradient(900px 500px at 15% -10%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 60%); }
 button { font: inherit; letter-spacing: inherit; cursor: pointer; }
 h1, h2, p, ul { margin: 0; } ul { padding: 0; list-style: none; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -25,6 +25,7 @@ a.r:hover { text-decoration: none; background: color-mix(in srgb, var(--text) 4%
 .side .r { padding: 10px 8px; margin: 0 -8px; gap: 12px; align-items: flex-start; }
 .who { flex: 0 0 60px; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--text2); white-space: nowrap; }
 .side .who { flex-basis: 54px; line-height: 20px; }
+.tint { display: inline-grid; flex: none; color: var(--c-dark, inherit); } :root[data-theme="light"] .tint { color: var(--c-light, inherit); }
 .who svg { width: 15px; height: 15px; flex: none; }
 .b { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .t { font-size: 14.5px; font-weight: 600; line-height: 1.45; }
@@ -52,13 +53,18 @@ a.r:hover { text-decoration: none; background: color-mix(in srgb, var(--text) 4%
 .sw input { inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; z-index: 1; }
 .sw input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+.onoff { display: inline-flex; align-items: center; gap: 9px; font-size: 12.5px; font-weight: 600; color: var(--text2); cursor: pointer; }
+.onoff > span:first-child { min-width: 62px; text-align: right; } .plat.idle .onoff { color: var(--muted); }
+.ctl { display: inline-flex; align-items: center; gap: 14px; }
+.trash { position: relative; margin-left: 11px; padding: 0 9px; background: transparent; border-color: transparent; color: var(--muted); }
+.trash::before { content: ""; position: absolute; left: -14px; top: 7px; bottom: 7px; width: 1px; background: var(--line2); }
+.trash:hover:not(:disabled) { color: var(--err); background: var(--errbg); } .trash:disabled { opacity: .45; cursor: not-allowed; }
 .plat { padding: 16px 12px; }
 .plat .line { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .plat .mark { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 11px; background: var(--surface2); border: 1px solid var(--line); color: var(--text2); }
 .plat .mark svg { width: 20px; height: 20px; }
 .plat .b { flex: 1 1 200px; }
 .plat .mark, .plat .t { transition: opacity .15s; } .plat.idle .mark, .plat.idle .t { opacity: .6; }
-.btn.quiet { background: transparent; border-color: transparent; color: var(--muted); } .btn.quiet:hover:enabled { color: var(--err); background: var(--errbg); }
 .checked { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); } .checked [role="status"] { display: inline-flex; align-items: center; gap: 7px; }
 .checked .err-text { margin: 0; }
 .tick { width: 18px; height: 18px; display: inline-grid; place-items: center; border-radius: 50%; color: var(--surface); background: var(--ok); } .tick svg { stroke-width: 3; }
@@ -77,9 +83,10 @@ input[type="url"] { flex: 1; min-width: 0; height: 34px; padding: 0 12px; border
 .qr { flex: none; width: 176px; height: 176px; padding: 6px; border-radius: 10px; background: #fff; } .qr svg { display: block; width: 100%; height: 100%; }
 .pair ol { flex: 1 1 260px; margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; } .pair .code { display: block; margin-top: 4px; }
 
-.card .when { margin-top: 10px; }
+.card .when { margin-top: 10px; } .checked .when { margin-top: 0; }
 .card > h2 .icon-btn .ic { width: auto; height: auto; border: 0; background: none; color: inherit; }
-.card h2 .checked { font-weight: 500; } .card h2 .checked .icon-btn { margin-left: 0; } .card h2 .badge { font-weight: 600; }
+.card > h2 .checked .ic { width: 15px; height: 15px; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; } .card > h2 .checked .tick .ic { width: 13px; height: 13px; }
+.card h2 .checked { font-weight: 500; } .card h2 .checked .btn { margin-left: 0; } .checked b { color: var(--text2); font-weight: 600; } .checked .when { font-size: 12.5px; } .card h2 .badge { font-weight: 600; }
 .badge.ok { color: color-mix(in srgb, var(--ok) 80%, var(--text)); }
 .tab.sel { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
 .narrow { max-width: 760px; } .narrow .card { padding: 18px 20px; }
@@ -104,5 +111,5 @@ input[type="url"] { flex: 1; min-width: 0; height: 34px; padding: 0 12px; border
 .off h1 { font-size: 18px; } .off p { color: var(--muted); margin: 6px 0 18px; } .off .out { text-align: left; }
 
 @media (max-width: 1080px) { .cols { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 720px) { main { padding: 18px 14px 40px; } .head { flex-wrap: wrap; } .head > div { flex-basis: 100%; } .plat .line { justify-content: flex-end; } .plat .b { flex-basis: 130px; } .r { flex-wrap: wrap; } .who { flex-basis: auto; } .b { flex-basis: 60%; } .go { display: none; } .r > .badge { margin-left: auto; } .side .r { flex-wrap: nowrap; } }
+@media (max-width: 720px) { .card h2 .when { display: none; } .card h2 { flex-wrap: wrap; white-space: nowrap; } .facts { grid-template-columns: 112px minmax(0, 1fr); } main { padding: 18px 14px 40px; } .head { flex-wrap: wrap; } .head > div { flex-basis: 100%; } .plat .line { justify-content: flex-end; } .plat .b { flex-basis: 130px; } .r { flex-wrap: wrap; } .who { flex-basis: auto; } .b { flex-basis: 60%; } .go { display: none; } .r > .badge { margin-left: auto; } .side .r { flex-wrap: nowrap; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } .spin svg { animation: none; } }

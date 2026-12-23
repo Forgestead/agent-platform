@@ -25,6 +25,8 @@ export function manifest(version: string): Manifest {
     label: '연구',
     version,
     icon: 'M9 3h6M10 3v6l-5.5 9.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7.5 15h9',
+    // web/src/styles/ui.css 의 --accent 와 같은 값(test/shell.test.ts)
+    accent: { dark: '#1398ad', light: '#0b7a8f' },
     home: '/',
     phone: PHONE,
   };

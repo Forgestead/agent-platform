@@ -1,7 +1,8 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { contrast, readTokenBlocks } from '@forgestead/agent-core/product/tokens.ts';
 import { parseManifest, parseStatus } from '@forgestead/contract/parse.ts';
 import { blockedOnPhone } from '@forgestead/contract/phone.ts';
 import type { PushKind } from '@forgestead/contract/status.ts';
@@ -192,4 +193,14 @@ test('구독 사용률을 알면 낸다. 모르면 칸이 없다', () => {
     ],
   });
   expect(build({ plan: { ...plan, sevenDay: null } }).usage?.windows).toHaveLength(1);
+});
+
+test('소개서의 포인트 색은 화면의 --accent 와 같고, 글자와 단추로 읽을 수 있다', () => {
+  const blocks = readTokenBlocks(readFileSync(join(import.meta.dir, '../../web/src/styles/ui.css'), 'utf8'));
+  for (const theme of ['dark', 'light'] as const) {
+    const token = (name: string): string => blocks[theme].get(name) ?? '';
+    expect(manifest('1.0.0').accent?.[theme]).toBe(token('--accent'));
+    expect(contrast(token('--accent'), token('--surface'))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(token('--accent'), token('--accent-ink'))).toBeGreaterThanOrEqual(theme === 'light' ? 4.5 : 3);
+  }
 });

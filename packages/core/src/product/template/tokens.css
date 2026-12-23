@@ -2,6 +2,7 @@
    제품 블록에 아래 변수가 모두 같은 값으로 있는지 본다. 제품은 변수를 더할 수 있다(차트 색 등).
    글자색 --text, --text2, --muted 와 --ok 는 모든 면(--bg, --bg2, --surface, --surface2, --raised)에서 4.5:1 이상이다
    (core test/product-tokens.test.ts). 밝은 테마의 --warn, --err, --accent 는 --bg2 에서 4.5:1 아래다(작은 글자에는 모자란다). */
+/* 포인트 색(--accent, --accent2)은 제품마다 고른다. 상태 색과 헷갈리지 않게 초록, 노랑, 빨강, 파랑은 피한다. 나머지는 같은 값이다. */
 :root {
   --font: "Pretendard Variable", Pretendard, Inter, -apple-system, "Segoe UI", Roboto, "Malgun Gothic", sans-serif;
   --mono: "JetBrains Mono", "Cascadia Code", "D2Coding", ui-monospace, Consolas, monospace;

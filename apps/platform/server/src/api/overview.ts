@@ -1,3 +1,4 @@
+import type { Accent } from '@forgestead/contract/manifest.ts';
 import type { Status } from '@forgestead/contract/status.ts';
 
 import type { PlatformView } from './platforms.ts';
@@ -6,6 +7,8 @@ import type { PlatformView } from './platforms.ts';
 export interface PlatformOverview extends PlatformView {
   /** SVG path 의 `d`. 틀이 뜬 뒤로 한 번도 켜지지 않았으면 null. */
   readonly icon: string | null;
+  /** 포인트 색. 알려 주지 않는 플랫폼이면 null. */
+  readonly accent: Accent | null;
   readonly home: string;
   readonly status: Status | null;
   /** 켜져 있는데 상태를 보일 수 없는 까닭 */

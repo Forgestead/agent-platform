@@ -7,7 +7,7 @@
   --bg: #0a0d14; --bg2: #0f131c; --surface: #141925; --surface2: #1a2030; --raised: #1f2637;
   --line: rgba(255,255,255,.07); --line2: rgba(255,255,255,.12);
   --text: #e6e9f0; --text2: #aab2c5; --muted: #868ea4;
-  --accent: #7c7ff5; --accent2: #a78bfa; --accent-ink: #fff;
+  --accent: #1398ad; --accent2: #25b0c4; --accent-ink: #fff;
   --ok: #34d399; --okbg: rgba(52,211,153,.12);
   --warn: #fbbf24; --warnbg: rgba(251,191,36,.12);
   --err: #f87171; --errbg: rgba(248,113,113,.12);
@@ -24,7 +24,7 @@
   --bg: #f4f5f9; --bg2: #eef0f5; --surface: #ffffff; --surface2: #f7f8fb; --raised: #ffffff;
   --line: #e6e8ef; --line2: #d7dbe6;
   --text: #0f1422; --text2: #3f4759; --muted: #646c80;
-  --accent: #5b5fe8; --accent2: #7c3aed; --accent-ink: #fff;
+  --accent: #0b7a8f; --accent2: #0e6b8a; --accent-ink: #fff;
   --ok: #047857; --okbg: #ecfdf5; --warn: #b45309; --warnbg: #fffbeb; --err: #dc2626; --errbg: #fef2f2;
   --info: #2563eb; --infobg: #eff6ff; --run: #6d28d9; --runbg: #f3f0ff;
   --term: #0f172a; --term-text: #e2e8f0;
@@ -33,7 +33,7 @@
   --series-1: #257de0; --meter-track: #cce3fd;
   --grid: #e7e7ec; --axis: #c2c5ce;
 }
-:root[data-theme="light"] body::before { background: radial-gradient(900px 500px at 15% -10%, rgba(91,95,232,.10), transparent 60%); }
+:root[data-theme="light"] body::before { background: radial-gradient(900px 500px at 15% -10%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 60%); }
 button { font: inherit; letter-spacing: inherit; cursor: pointer; color: inherit; }
 code, kbd, .mono { font-family: var(--mono); }
 /* 키보드 초점 고리와 화면 읽기 전용 글(.sr-only)은 research 가 기준이다: 마우스 없이도 어디에 있는지 보이게 */

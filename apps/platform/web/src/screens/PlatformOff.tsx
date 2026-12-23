@@ -2,8 +2,8 @@ import type { PlatformOverview } from '@api/overview.ts';
 import { useEffect } from 'react';
 
 import { api } from '../lib/api.ts';
-import { PLAIN_ICON, STATE_LABEL } from '../lib/overview.ts';
-import { Icon } from '../ui/bits.tsx';
+import { STATE_LABEL } from '../lib/overview.ts';
+import { PlatformIcon } from '../ui/bits.tsx';
 import { useAction } from '../ui/use-action.ts';
 
 /** 꺼져 있는 플랫폼의 주소를 열었을 때 그 자리에 보인다. 켜지면 같은 주소를 다시 읽어 플랫폼의 화면이 뜬다. */
@@ -19,7 +19,7 @@ export function PlatformOff({ p }: { readonly p: PlatformOverview }) {
   return (
     <section className="card off">
       <div className="mark">
-        <Icon d={p.icon ?? PLAIN_ICON} />
+        <PlatformIcon p={p} />
       </div>
       <h1>
         {p.label} 플랫폼 {STATE_LABEL[p.state]}

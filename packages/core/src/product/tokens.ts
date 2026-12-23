@@ -54,13 +54,16 @@ function readVars(body: string): Map<string, string> {
 }
 
 /** 틀에 있는 변수 가운데 제품에 없거나 값이 다른 것. 제품만의 변수는 보지 않는다. */
+/** 제품이 저마다 고르는 포인트 색. 있는지만 보고 값은 견주지 않는다. */
+const OWN_TOKENS: ReadonlySet<string> = new Set(['--accent', '--accent2']);
+
 export function tokenDiffs(template: ReadonlyMap<string, string>, product: ReadonlyMap<string, string>): string[] {
   const out: string[] = [];
   for (const [name, want] of template) {
     const got = product.get(name);
     if (got === undefined) {
       out.push(`${name} 가 없습니다(틀: ${want})`);
-    } else if (got.toLowerCase() !== want.toLowerCase()) {
+    } else if (!OWN_TOKENS.has(name) && got.toLowerCase() !== want.toLowerCase()) {
       out.push(`${name} 가 ${got} 입니다(틀: ${want})`);
     }
   }
