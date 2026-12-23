@@ -19,6 +19,7 @@ describe('돌릴 것 정하기', () => {
       'core:macos',
       'core:windows',
       'contract:ubuntu',
+      'platform:ubuntu',
       'dev:ubuntu',
       'research:ubuntu',
       'video:ubuntu',
@@ -37,7 +38,7 @@ describe('돌릴 것 정하기', () => {
   test('문서만 바뀌면 돌지 않는다. 점검이 보는 지침과 틀은 문서가 아니다', () => {
     expect(names(['README.md', 'apps/dev/README.md', 'apps/dev/docs/a/b.png'])).toEqual([]);
     expect(names(['apps/dev/CLAUDE.md'])).toEqual(['dev:ubuntu']);
-    expect(names(['packages/core/src/product/template/CLAUDE.skeleton.md'])).toHaveLength(8);
+    expect(names(['packages/core/src/product/template/CLAUDE.skeleton.md'])).toHaveLength(9);
   });
 });
 

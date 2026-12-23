@@ -1,0 +1,82 @@
+import { type PlatformId, PLATFORMS } from '@forgestead/agent-core/api/peers.ts';
+import { type AccessRules, checkAccess, fromPage } from '@forgestead/agent-core/http/access-control.ts';
+import { errorBody, errorResponse, NotFoundError } from '@forgestead/agent-core/http/respond.ts';
+import { sseResponse } from '@forgestead/agent-core/http/sse.ts';
+import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
+import { Hono } from 'hono';
+
+import type { PlatformsView, PlatformView } from '../api/platforms.ts';
+import type { Overview } from '../overview.ts';
+import type { Supervisor } from '../platforms/supervisor.ts';
+import { gateway } from './gateway.ts';
+
+export interface AppDeps {
+  readonly supervisor: Supervisor;
+  readonly overview: Overview;
+  readonly access: AccessRules;
+}
+
+/** 틀의 요청 처리기: 접근 확인, 플랫폼으로 넘기기, 틀의 API 순서로 본다. */
+export function createHandler(deps: AppDeps): (req: Request) => Promise<Response> {
+  const api = shellApi(deps);
+  return async (req) => {
+    const denied = checkAccess(req, deps.access);
+    if (denied !== null) {
+      return denied;
+    }
+    const url = new URL(req.url);
+    const id = platformOf(url.pathname);
+    if (id === null) {
+      return api.fetch(req);
+    }
+    const path = url.pathname.slice(id.length + 1);
+    if (path === '') {
+      return new Response(null, { status: 308, headers: { Location: `/${id}/${url.search}` } });
+    }
+    return gateway(req, deps.supervisor.view(id), path + url.search);
+  };
+}
+
+/** 주소의 첫 조각이 플랫폼이면 그 id */
+export function platformOf(pathname: string): PlatformId | null {
+  const first = pathname.split('/')[1];
+  return PLATFORMS.find((p) => p.id === first)?.id ?? null;
+}
+
+function shellApi({ supervisor, overview }: AppDeps): Hono {
+  const app = new Hono();
+  // 켜고 끄는 일은 화면에서만 한다. 플랫폼 안에서 도는 Claude 가 curl 로 다른 플랫폼을 끄지 못하게
+  app.use('/api/*', async (c, next) => {
+    if (c.req.method !== 'GET' && !fromPage(c.req.raw)) {
+      return c.json(errorBody('이 화면에서만 요청할 수 있습니다.'), 403);
+    }
+    return next();
+  });
+  app.get('/api/platforms', (c) => c.json({ platforms: supervisor.list() } satisfies PlatformsView));
+  app.get('/api/overview', async (c) => c.json(await overview.view()));
+  app.post('/api/platforms/:id/start', async (c) => c.json(await supervisor.start(idOf(c.req.param('id')))));
+  app.post('/api/platforms/:id/stop', async (c) => c.json(await supervisor.stop(idOf(c.req.param('id')))));
+  app.post('/api/platforms/:id/restart', async (c) => c.json(await supervisor.restart(idOf(c.req.param('id')))));
+  app.put('/api/platforms/:id', async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { autostart?: unknown } | null;
+    if (typeof body?.autostart !== 'boolean') {
+      throw new InputError('autostart 는 true 또는 false 여야 합니다.');
+    }
+    return c.json(supervisor.setAutostart(idOf(c.req.param('id')), body.autostart) satisfies PlatformView);
+  });
+  // 플랫폼의 상태가 바뀔 때마다 그 플랫폼의 새 모습을 보낸다
+  app.get('/api/events', () =>
+    sseResponse((channel) => supervisor.changes.subscribe((id) => channel.send('platform', JSON.stringify(supervisor.view(id))))),
+  );
+  app.notFound((c) => c.json(errorBody('없는 주소입니다.'), 404));
+  app.onError((e, c) => errorResponse(e, c.req.method, c.req.path));
+  return app;
+}
+
+function idOf(raw: string): PlatformId {
+  const found = PLATFORMS.find((p) => p.id === raw);
+  if (found === undefined) {
+    throw new NotFoundError('없는 플랫폼입니다.');
+  }
+  return found.id;
+}

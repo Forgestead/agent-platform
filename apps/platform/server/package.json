@@ -1,0 +1,27 @@
+{
+  "name": "agent-platform-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --no-env-file run src/main.ts",
+    "test": "bun test --no-env-file",
+    "typecheck": "tsc --noEmit",
+    "lint": "bun --bun eslint . && bun --bun prettier --check .",
+    "format": "bun --bun eslint --fix . && bun --bun prettier --write ."
+  },
+  "prettier": "@forgestead/agent-core/lint/prettier.json",
+  "dependencies": {
+    "@forgestead/agent-core": "workspace:*",
+    "@forgestead/contract": "workspace:*",
+    "hono": "^4.10.0"
+  },
+  "devDependencies": {
+    "@types/bun": "1.3.14",
+    "eslint": "10.17.0",
+    "eslint-plugin-simple-import-sort": "14.0.0",
+    "prettier": "3.10.3",
+    "typescript": "^5.9.0",
+    "typescript-eslint": "8.76.0"
+  }
+}

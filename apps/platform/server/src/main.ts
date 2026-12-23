@@ -1,0 +1,69 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { makeShutdown } from '@forgestead/agent-core/boot/shutdown.ts';
+import { exitOnUnhandled, listenOrExit } from '@forgestead/agent-core/boot/startup.ts';
+import { accessConfig } from '@forgestead/agent-core/http/access-control.ts';
+import { log, startFileLog } from '@forgestead/agent-core/log.ts';
+import { peerOptionsFromEnv } from '@forgestead/agent-core/platform/peers.ts';
+
+import pkg from '../package.json' with { type: 'json' };
+import { ConfigError, ENV_KEYS, loadConfig } from './config.ts';
+import { createHandler } from './http/app.ts';
+import { Overview } from './overview.ts';
+import { findPrograms } from './platforms/programs.ts';
+import { Supervisor, TIMING } from './platforms/supervisor.ts';
+import { SettingsStore } from './settings.ts';
+
+/** 틀은 크기를 가리지 않고 흘려 보내고, 올릴 수 있는 크기는 플랫폼이 정한다. Bun 의 기본값(128MB)이 먼저 막지 않게만 한다. */
+const REQUEST_BODY_MAX_BYTES = 2 * 1024 * 1024 * 1024;
+
+/** 통합 틀의 진입점. 플랫폼을 켜고 지켜보며, 주소 하나(`/dev/`, `/research/`, `/video/`)로 이어 준다. */
+async function main(): Promise<void> {
+  exitOnUnhandled();
+  const config = loadConfig(process.env);
+  const settings = new SettingsStore(config.home);
+  startFileLog(config.home, { file: 'agent-platform.log' });
+  const listener = listenOrExit(config.port, {
+    inUseHint: `이미 켜져 있으면 http://127.0.0.1:${config.port}/ 을 여세요. 다른 프로그램이 쓰는 포트면 환경변수 ${ENV_KEYS.port} 로 바꾸세요.`,
+    maxRequestBodySize: REQUEST_BODY_MAX_BYTES,
+  });
+  const apps = join(import.meta.dir, '..', '..', '..');
+  const supervisor = new Supervisor({
+    find: findPrograms(config.home, existsSync(join(apps, 'platform', 'server')) ? apps : null),
+    peers: peerOptionsFromEnv(process.env),
+    settings,
+    env: process.env,
+  });
+  listener.serve(
+    createHandler({
+      supervisor,
+      overview: new Overview(() => supervisor.list()),
+      access: { ...accessConfig(undefined, undefined), port: listener.port },
+    }),
+  );
+  const shutdown = makeShutdown(
+    [
+      { name: '플랫폼', run: () => supervisor.close() },
+      { name: '설정', run: () => settings.flush() },
+      { name: '서버', run: () => listener.server.stop(true) },
+    ],
+    (code) => process.exit(code),
+    // 플랫폼마다 정리하고 끝날 때까지 기다린다
+    2 * TIMING.stopLimitMs,
+  );
+  process.on('SIGINT', () => void shutdown(0));
+  process.on('SIGTERM', () => void shutdown(0));
+  log.info(`통합 틀 ${pkg.version}: http://127.0.0.1:${listener.port}/ (홈: ${config.home})`);
+  await supervisor.open();
+}
+
+try {
+  await main();
+} catch (e) {
+  if (e instanceof ConfigError) {
+    log.error(`설정 오류: ${e.message}`);
+    process.exit(1);
+  }
+  throw e;
+}
