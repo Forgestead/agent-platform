@@ -30,7 +30,13 @@ export interface LintOptions {
 }
 
 /** 늘 빼는 것: 의존 폴더, 빌드 결과, 서브 에이전트의 작업트리. */
-export const DEFAULT_IGNORES: readonly string[] = ['**/node_modules/**', '**/dist/**', '**/build/**', '.claude/worktrees/**'];
+export const DEFAULT_IGNORES: readonly string[] = [
+  '**/node_modules/**',
+  '**/dist/**',
+  '**/build/**',
+  '**/.build/**',
+  '.claude/worktrees/**',
+];
 
 /** 검사하는 파일. */
 export const LINT_FILES: readonly string[] = ['**/*.ts', '**/*.tsx'];

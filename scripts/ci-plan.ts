@@ -17,6 +17,8 @@ export interface Unit {
   readonly lint: boolean;
   /** macOS, Windows 에서도 확인하는 때: 늘, main 에 병합했을 때만, 안 함. */
   readonly allOs: 'always' | 'main' | 'never';
+  /** 코드가 무엇이든 바뀌면 돌린다. */
+  readonly always?: boolean;
 }
 
 const product = (name: string, allOs: Unit['allOs']): Unit => ({
@@ -37,6 +39,8 @@ export const UNITS: readonly Unit[] = [
   product('dev', 'main'),
   product('research', 'never'),
   product('video', 'never'),
+  // 플랫폼을 골라 함께 띄워 보고, 폰이 읽는 모양을 맞춰 본다. 어느 쪽을 고쳐도 깨질 수 있어 늘 돌린다
+  { name: 'together', root: 'tests/', main: 'tests', web: '', exe: '', product: false, lint: true, allOs: 'never', always: true },
 ];
 
 export interface Job extends Pick<Unit, 'name' | 'main' | 'web' | 'exe' | 'product' | 'lint'> {
@@ -61,8 +65,8 @@ function isDoc(file: string): boolean {
 export function plan(files: readonly string[] | null, ctx: Context): { jobs: Job[]; e2e: boolean } {
   const code = files?.filter((f) => !isDoc(f)) ?? null;
   // core 와 루트 파일(잠금 파일, 워크플로)은 모든 플랫폼에 닿는다
-  const all = code === null || code.some((f) => f.startsWith('packages/') || !f.startsWith('apps/'));
-  const picked = UNITS.filter((u) => all || code.some((f) => f.startsWith(u.root)));
+  const all = code === null || code.some((f) => f.startsWith('packages/') || !UNITS.some((u) => f.startsWith(u.root)));
+  const picked = UNITS.filter((u) => all || (u.always === true && code.length > 0) || code.some((f) => f.startsWith(u.root)));
   const jobs = picked.flatMap((u) => {
     const { name, main, web, exe, product, lint } = u;
     const wide = !ctx.privateRepo && (u.allOs === 'always' || (u.allOs === 'main' && ctx.main));

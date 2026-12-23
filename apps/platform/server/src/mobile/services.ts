@@ -1,3 +1,4 @@
+import { PLATFORMS } from '@forgestead/agent-core/api/peers.ts';
 import type { Hono } from 'hono';
 
 import type { TailscaleResult } from '../api/mobile.ts';
@@ -10,8 +11,7 @@ import { deviceApp } from './http/device-app.ts';
 import { manageApp } from './http/manage-app.ts';
 import { DeviceProxy } from './http/proxy.ts';
 import type { Peers } from './peers.ts';
-import { DevWaitingSource } from './push/dev-source.ts';
-import { ResearchJobSource, VideoJobSource } from './push/job-sources.ts';
+import { StatusSource } from './push/status-source.ts';
 import { PushWatcher, type WaitingSource } from './push/watcher.ts';
 import { loadVapidKeys, type PushSender, WebPushSender } from './push/web-push.ts';
 import { MobileSettings } from './settings.ts';
@@ -29,7 +29,7 @@ export interface HubParts {
   readonly appDir?: string;
   /** 푸시 보내기(시험은 가짜를 넣는다). 기본은 웹 푸시 */
   readonly pushSender?: PushSender;
-  /** 알릴 거리 읽기(시험은 가짜를 넣는다). 기본은 세 제품 모두 */
+  /** 알릴 거리 읽기(시험은 가짜를 넣는다). 기본은 아는 플랫폼 모두의 상태 */
   readonly waitingSources?: readonly WaitingSource[];
   readonly now?: () => number;
 }
@@ -64,11 +64,7 @@ export function assembleHub(p: HubParts): Hub {
     proxy.closeDevice(id);
   });
   const sender = p.pushSender ?? new WebPushSender(loadVapidKeys(p.dir));
-  const push = new PushWatcher(
-    store,
-    p.waitingSources ?? [new DevWaitingSource(p.peers), new ResearchJobSource(p.peers), new VideoJobSource(p.peers)],
-    sender,
-  );
+  const push = new PushWatcher(store, p.waitingSources ?? PLATFORMS.map(({ id }) => new StatusSource(p.peers, id)), sender);
   const appDir = p.appDir === undefined ? {} : { appDir: p.appDir };
   const device = deviceApp({
     pairing,

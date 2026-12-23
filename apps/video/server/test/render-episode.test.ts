@@ -102,27 +102,31 @@ describe('영상 한 편 만들기', () => {
     60_000,
   );
 
-  test.skipIf(!ready)('넘치는 글자는 줄이고, 그래도 넘치면 그 장면의 요소만 알린다', async () => {
-    const box = (id: string, label: string) => ({
-      id,
-      heading: null,
-      elements: [{ id: `${id}-box`, kind: 'box', at: [2, 2], size: [2, 1], label }],
-      beats: [{ say: '말', show: [] }],
-    });
-    const long = '아주 긴 이름의 상자가 여기에 들어가서 넘치는지 봅니다 정말로 깁니다';
-    const spec = parseEpisodeVisual({ title: 't', scenes: [box('one', long), box('two', '조금 긴 상자의 이름')] });
-    const html = buildPage(spec, buildTimeline(spec, [[1], [1]]), { title: 't', series: null, part: null });
-    const browser = new StageBrowser(browserPath!);
-    try {
-      expect((await browser.load(html, 'one')).overflow).toEqual(['one-box']);
-      const { page, overflow } = await browser.load(html, 'two');
-      expect(overflow).toEqual([]);
-      const size = await page.locator('[data-scene=two] .fit').evaluate((el) => (el as { style: { fontSize: string } }).style.fontSize);
-      expect(parseFloat(size)).toBeLessThan(CELL_PX * ITEM_FONT_CELLS);
-    } finally {
-      await browser.close();
-    }
-  });
+  test.skipIf(!ready)(
+    '넘치는 글자는 줄이고, 그래도 넘치면 그 장면의 요소만 알린다',
+    async () => {
+      const box = (id: string, label: string) => ({
+        id,
+        heading: null,
+        elements: [{ id: `${id}-box`, kind: 'box', at: [2, 2], size: [2, 1], label }],
+        beats: [{ say: '말', show: [] }],
+      });
+      const long = '아주 긴 이름의 상자가 여기에 들어가서 넘치는지 봅니다 정말로 깁니다';
+      const spec = parseEpisodeVisual({ title: 't', scenes: [box('one', long), box('two', '조금 긴 상자의 이름')] });
+      const html = buildPage(spec, buildTimeline(spec, [[1], [1]]), { title: 't', series: null, part: null });
+      const browser = new StageBrowser(browserPath!);
+      try {
+        expect((await browser.load(html, 'one')).overflow).toEqual(['one-box']);
+        const { page, overflow } = await browser.load(html, 'two');
+        expect(overflow).toEqual([]);
+        const size = await page.locator('[data-scene=two] .fit').evaluate((el) => (el as { style: { fontSize: string } }).style.fontSize);
+        expect(parseFloat(size)).toBeLessThan(CELL_PX * ITEM_FONT_CELLS);
+      } finally {
+        await browser.close();
+      }
+    },
+    60_000,
+  );
 
   test('설계에 고칠 것이 있으면 브라우저를 열기 전에 이유를 모아 던진다', async () => {
     const bad = parseEpisodeVisual({

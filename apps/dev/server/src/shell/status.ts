@@ -1,5 +1,5 @@
 import { buildStatus } from '@forgestead/contract/build.ts';
-import type { Job, Notice, Status, Turn, Usage, UsageWindow } from '@forgestead/contract/status.ts';
+import type { Job, Notice, PushKind, Status, Turn, Usage, UsageWindow } from '@forgestead/contract/status.ts';
 
 import type { IssueSessionView } from '../api/agent.ts';
 import type { ResearchThreadRow, WorkspaceRow, WorkspaceThreadRow } from '../api/lists.ts';
@@ -99,46 +99,59 @@ function notice(n: InboxNotice): Notice {
     href: n.link !== null && /^\/(?!\/)[\x21-\x7e]*$/.test(n.link) ? n.link : '/home',
     at: n.createdAt.toISOString(),
     level: LEVELS[n.level] ?? 'info',
-    push: pushLabel(n),
+    ...(phonePush(n) ?? { push: null }),
   };
 }
 
+interface PhonePush {
+  readonly push: string;
+  readonly pushKind: PushKind;
+}
+
 /**
- * 폰으로 보낼 알림의 갈래. 사람을 기다리는 것은 `turns` 로 가고, 진행 안내와 사람이 멈춘 것은 보내지 않는다.
+ * 폰으로 보낼 알림의 갈래와 종류. 사람을 기다리는 것은 `turns` 로 가고, 진행 안내와 사람이 멈춘 것은 보내지 않는다.
  * 이슈 안내문은 종류를 따로 주지 않아 제목의 머리말로 가른다(`notify/notifications.ts` 의 `issueLevel` 과 같은 글).
  */
-export function pushLabel({ kind, level, title }: Pick<InboxNotice, 'kind' | 'level' | 'title'>): string | null {
+export function phonePush({ kind, level, title }: Pick<InboxNotice, 'kind' | 'level' | 'title'>): PhonePush | null {
   switch (kind) {
     case 'issue':
       if (title.startsWith('⏰')) {
-        return '오래 기다린 확인';
+        return { push: '오래 기다린 확인', pushKind: 'confirm' };
       }
       if (title.startsWith('PR 올림')) {
-        return 'PR 올림';
+        return { push: 'PR 올림', pushKind: 'done' };
       }
       if (level === 'ok') {
-        return '이슈 완료';
+        return { push: '이슈 완료', pushKind: 'done' };
       }
       if (title.startsWith('실패 ')) {
-        return '이슈 실패';
+        return { push: '이슈 실패', pushKind: 'done' };
       }
       if (title.includes('사용량 한도')) {
-        return level === 'warn' ? 'Claude 사용량 한도' : null;
+        return level === 'warn' ? { push: 'Claude 사용량 한도', pushKind: 'note' } : null;
       }
-      return level === 'warn' && !title.includes('(사용자 요청)') ? '이슈 안내' : null;
+      return level === 'warn' && !title.includes('(사용자 요청)') ? { push: '이슈 안내', pushKind: 'note' } : null;
     case 'workspace':
-      return level === 'ok' ? '작업 공간 답' : level === 'err' ? '작업 공간 실패' : null;
+      return level === 'ok'
+        ? { push: '작업 공간 답', pushKind: 'done' }
+        : level === 'err'
+          ? { push: '작업 공간 실패', pushKind: 'done' }
+          : null;
     case 'research':
       if (level === 'err' && title.startsWith('루틴 ')) {
-        return '루틴 접수 실패';
+        return { push: '루틴 접수 실패', pushKind: 'note' };
       }
-      return level === 'ok' ? '질의 완료' : level === 'err' ? '질의 실패' : null;
+      return level === 'ok' ? { push: '질의 완료', pushKind: 'done' } : level === 'err' ? { push: '질의 실패', pushKind: 'done' } : null;
     case 'system':
       // 이슈의 실패와 사용량 한도는 이슈 알림으로 이미 간다
       if (title.startsWith('오류: 이슈 에이전트') || title.startsWith('오류: Claude 사용량 한도')) {
         return null;
       }
-      return level === 'err' ? '플랫폼 오류' : level === 'warn' ? '설정 변경' : null;
+      return level === 'err'
+        ? { push: '플랫폼 오류', pushKind: 'note' }
+        : level === 'warn'
+          ? { push: '설정 변경', pushKind: 'note' }
+          : null;
     default:
       return null;
   }

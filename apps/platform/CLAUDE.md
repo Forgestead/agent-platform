@@ -61,6 +61,8 @@ cd apps/platform/server && bun run build && ./dist/agent-platform --check   # �
   `FSH1` 의 판을 올린다. `phone/test/hub.test.ts` 가 맞춰 본다.
 - 폰의 비밀 열쇠는 꺼낼 수 없는 WebCrypto 열쇠로 만들어 IndexedDB 에만 둔다.
 - 폰이 상태를 바꾸는 요청은 틀이 본인 확인을 요구한다(428). 화면에서만 묻는 확인으로 바꾸지 않는다.
+- 무엇을 어떤 글로 알릴지는 플랫폼이 상태(`turns`, `notices` 의 `push`, `pushKind`)로 정한다(`mobile/push/status-source.ts`). 틀은
+  플랫폼의 다른 API 를 읽지 않는다.
 - 푸시 글에는 건수만 넣는다(Apple, Google 을 지나고 잠금 화면에 보인다).
 - 응답 모양은 `server/src/api/mobile.ts` 한 곳이다. 플랫폼의 응답은 쓰는 칸만 `phone/src/lib/{dev,research,video}.ts` 에 적는다.
   dev 의 POST 는 폼(`hub.form`), research 와 video 는 JSON(`hub.act`)이다.

@@ -65,6 +65,11 @@ export interface Notice extends Item {
    * null 이면 폰으로 보내지 않는다.
    */
   readonly push: string | null;
+  /** 폰 알림의 종류. 사람은 폰에서 종류마다 끌 수 있다. 없으면(이 칸이 생기기 전의 플랫폼) 틀이 `level` 로 가른다. */
+  readonly pushKind?: PushKind;
 }
+
+/** 확인할 일, 끝난 작업(실패도), 오류와 안내 */
+export type PushKind = 'confirm' | 'done' | 'note';
 
 export const NOTICE_MAX = 60;
