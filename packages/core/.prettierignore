@@ -1,0 +1,4 @@
+node_modules/
+bun.lock
+*.md
+src/product/template/
