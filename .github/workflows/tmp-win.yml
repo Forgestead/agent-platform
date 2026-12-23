@@ -4,23 +4,13 @@ on:
     branches: [claude/project-thread-obpolj]
 permissions: {}
 jobs:
-  probe:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { app: platform, web: "web phone", exe: agent-platform }
-          - { app: dev, web: "web", exe: dev-agent }
-    name: intel ${{ matrix.app }}
-    runs-on: macos-15-intel
-    timeout-minutes: 40
-    defaults: { run: { shell: bash } }
+  arm:
+    runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-        with: { bun-version-file: .bun-version }
-      - run: bun install --frozen-lockfile
-      - run: cd apps/${{ matrix.app }}; for d in ${{ matrix.web }}; do (cd $d && bun run build) || exit 1; done
-      - run: cd apps/${{ matrix.app }}; for d in server ${{ matrix.web }}; do (cd $d && bun run test) || exit 1; done
-        env: { SLOW_TESTS: '1' }
-      - run: cd apps/${{ matrix.app }}/server && bun run build && ./dist/${{ matrix.exe }} --check
+      - run: uname -m
+  after:
+    needs: arm
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "== arm result=${{ needs.arm.result }}"
