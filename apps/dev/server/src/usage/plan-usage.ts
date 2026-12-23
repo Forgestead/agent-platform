@@ -19,6 +19,9 @@ const RETRY_429_MS = 300_000;
 
 const RETRY_MS = 60_000;
 
+/** Claude Code 에게 물어도 모를 때 다시 묻기까지. 물을 때마다 프로세스를 띄우므로 길게 쉰다. */
+const RETRY_CLAUDE_MS = 600_000;
+
 export const HOUR_MS = 3_600_000;
 
 export const FIVE_HOURS_MS = 5 * HOUR_MS;
@@ -44,6 +47,12 @@ export class PlanFetchError extends Error {
   }
 }
 
+/** 로그인 파일을 쓸 수 없는 실패(없음, 읽기 실패, 형식 오류). Claude Code 에게 묻는 길로 넘어갈지 가른다. */
+export class CredentialsError extends PlanFetchError {}
+
+/** Claude Code 에게 물어도 구독 사용률을 얻지 못했다. */
+export class ClaudeLimitsError extends PlanFetchError {}
+
 /**
  * 화면에 보이는 조회 실패 글. 이 모듈이 만든 오류({@link PlanFetchError})는 글 그대로, 응답 시간 초과는 고정 글, 나머지는
  * 오류 이름만 — 다른 오류의 글에는 경로·주소가 들 수 있고, 헤더 값이 잘못됐다는 `fetch` 의 오류 글에는 토큰이 실릴 수 있다.
@@ -58,8 +67,11 @@ export function planErrorText(e: unknown): string {
   return e instanceof Error ? e.name : '알 수 없는 오류';
 }
 
-/** 조회 실패 뒤 물러서는 시간: 429(과다 호출)는 5분, 그 밖은 1분. */
+/** 조회 실패 뒤 물러서는 시간: Claude Code 에게 물은 것은 10분, 429(과다 호출)는 5분, 그 밖은 1분. */
 export function retryDelayMs(e: unknown): number {
+  if (e instanceof ClaudeLimitsError) {
+    return RETRY_CLAUDE_MS;
+  }
   return e instanceof PlanFetchError && e.status === 429 ? RETRY_429_MS : RETRY_MS;
 }
 
@@ -69,10 +81,10 @@ export function credentialsError(e: unknown, label: string): PlanFetchError {
     return e;
   }
   if (e instanceof SyntaxError) {
-    return new PlanFetchError(`${label} 형식 오류`);
+    return new CredentialsError(`${label} 형식 오류`);
   }
   const code = isRecord(e) ? e.code : undefined;
-  return new PlanFetchError(code === 'ENOENT' ? `${label} 없음` : `${label} 읽기 실패`);
+  return new CredentialsError(code === 'ENOENT' ? `${label} 없음` : `${label} 읽기 실패`);
 }
 
 /** Claude Code 가 저장한 OAuth accessToken. 실패는 {@link credentialsError} 의 고정 글로 던진다. */
@@ -86,7 +98,7 @@ export async function readAccessToken(file: string, label: string = DEFAULT_CRED
   const oauth = isRecord(parsed) ? parsed.claudeAiOauth : undefined;
   const token = isRecord(oauth) ? oauth.accessToken : undefined;
   if (typeof token !== 'string' || token.trim() === '') {
-    throw new PlanFetchError(`${label}에 accessToken 없음`);
+    throw new CredentialsError(`${label}에 accessToken 없음`);
   }
   return token;
 }

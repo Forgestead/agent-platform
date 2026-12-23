@@ -11,8 +11,9 @@ import type { UsageSink } from '../../usage/usage-log.ts';
 import type { RunInfo, Stage } from '../coding-agent.ts';
 import { LiveInput } from './live-input.ts';
 import type { LimitSignal } from './review.ts';
-import { defaultQuery, GH_CONFIG_PREFIX, type QueryFn, ReviewSupport } from './review-support.ts';
+import { ReviewSupport } from './review-support.ts';
 import { SdkRun } from './sdk-run.ts';
+import { defaultQuery, GH_CONFIG_PREFIX, type QueryFn } from './silent-session.ts';
 import { forgesteadReads } from './tools.ts';
 
 /** 실을 사용자 정의 MCP 서버(MCP 기능을 옮길 때 채운다). */

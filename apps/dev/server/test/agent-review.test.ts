@@ -843,3 +843,31 @@ describe('reviewSupport: /code-review 를 쓸 수 있는가', () => {
     expect(e.killed).toHaveLength(1);
   });
 });
+
+describe('planLimits: Claude Code 에게 구독 사용률 묻기', () => {
+  test('입력을 보내지 않고 사용률만 묻고 끊는다', async () => {
+    const windows = { five_hour: { utilization: 12, resets_at: null } };
+    const asked: unknown[] = [];
+    const e = engine(idle, {
+      planUsage: async (opts) => {
+        asked.push(opts);
+        return { rate_limits_available: true, rate_limits: windows };
+      },
+    });
+    expect(await e.agent.planLimits()).toEqual(windows);
+    expect(asked).toEqual([{ skipBehaviors: true }]);
+    const { prompt, options: o } = e.calls[0]!;
+    expect(typeof prompt).toBe('object');
+    expect(o.settingSources).toEqual([]);
+    expect(o.persistSession).toBe(false);
+    expect(o.env!.GITHUB_TOKEN).toBeUndefined();
+    expect(o.abortController!.signal.aborted).toBe(true);
+    expect(e.rows()).toEqual([]);
+  });
+
+  test('구독 로그인이 아니거나 그 물음이 없는 SDK 면 null', async () => {
+    const apiKey = engine(idle, { planUsage: async () => ({ rate_limits_available: false, rate_limits: null }) });
+    expect(await apiKey.agent.planLimits()).toBeNull();
+    expect(await engine(idle).agent.planLimits()).toBeNull();
+  });
+});

@@ -1,8 +1,8 @@
 import { realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import type { QueryFn } from '../../src/agent/claude/review-support.ts';
 import { ClaudeSdkAgent } from '../../src/agent/claude/sdk-agent.ts';
+import type { QueryFn } from '../../src/agent/claude/silent-session.ts';
 import { agentSettings } from '../../src/setting/agent-settings.ts';
 import { check, config, fileCalls, READ_TOOLS, recording, run, settings, usage } from './harness.ts';
 import type { Scope } from './scope-rig.ts';

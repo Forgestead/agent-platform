@@ -71,7 +71,9 @@ interface Harness {
   record(at: number, e: Partial<UsageEntry>): void;
 }
 
-function harness(options: { config?: Partial<UsageConfig>; home?: string; reply?: Reply; timeoutMs?: number } = {}): Harness {
+function harness(
+  options: { config?: Partial<UsageConfig>; home?: string; reply?: Reply; timeoutMs?: number; claudeLimits?: () => Promise<unknown> } = {},
+): Harness {
   const d = openMemoryDatabase();
   databases.push(d);
   const state = { now: T0, reply: options.reply ?? ((): Promise<Response> => json(API_BODY)) };
@@ -87,6 +89,7 @@ function harness(options: { config?: Partial<UsageConfig>; home?: string; reply?
       now: clock,
       home,
       timeZone: SEOUL,
+      ...(options.claudeLimits === undefined ? {} : { claudeLimits: options.claudeLimits }),
       ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
       fetch: (url, init) => {
         calls.push({ url, init });
@@ -555,6 +558,55 @@ describe('구독 사용률 API', () => {
 });
 
 // ── SDK 의 한도 정보(rate_limit_event) ─────────────────────────────
+
+describe('로그인 파일이 없을 때 Claude Code 에게 묻기(macOS 는 키체인에 둔다)', () => {
+  const LIMITS = { five_hour: API_BODY.five_hour, seven_day: API_BODY.seven_day };
+
+  test('같은 모양으로 보이고, 구독 API 는 부르지 않고, 3분 동안 다시 묻지 않는다', async () => {
+    let asked = 0;
+    const h = harness({ home: homeWith(null), claudeLimits: async () => (asked++, LIMITS) });
+    const plan = await h.service.planUsage();
+    expect(plan?.fiveHour).toEqual({ percent: 42.5, resetsAt: RESET_5H, resetsAtText: '11/12 14:00' });
+    expect(plan?.sevenDay?.percent).toBe(10);
+    expect(h.service.planError()).toBeNull();
+    expect(h.calls).toEqual([]);
+    h.now += 2 * MIN;
+    await h.service.planUsage();
+    expect(asked).toBe(1);
+    h.now += 2 * MIN;
+    await h.service.planUsage();
+    expect(asked).toBe(2);
+  });
+
+  test('모르거나 실패하면 까닭을 남기고 10분 쉰다(물을 때마다 프로세스를 띄운다)', async () => {
+    const answers: (() => Promise<unknown>)[] = [
+      async () => null,
+      async () => ({ five_hour: null, seven_day: null }),
+      () => Promise.reject(new Error(`spawn ${SECRET_PATH} ENOENT`)),
+    ];
+    let asked = 0;
+    const h = harness({ home: homeWith(null), claudeLimits: () => answers[asked++]!() });
+    for (let i = 1; i <= answers.length; i++) {
+      expect(await h.service.planUsage()).toBeNull();
+      expect(asked).toBe(i);
+      expect(h.service.planError()).toBe('인증 파일(~/.claude/.credentials.json) 없음, Claude Code 도 구독 사용률을 알려 주지 않음');
+      h.now += 9 * MIN;
+      await h.service.planUsage();
+      expect(asked).toBe(i);
+      h.now += 2 * MIN;
+    }
+  });
+
+  test('로그인 파일이 있거나, 위치를 설정으로 정했거나, 조회를 껐으면 묻지 않는다', async () => {
+    let asked = 0;
+    const claudeLimits = async () => (asked++, LIMITS);
+    await harness({ claudeLimits }).service.planUsage();
+    await harness({ claudeLimits, reply: () => json({}, 500) }).service.planUsage();
+    await harness({ claudeLimits, config: { credentialsFile: join(root, 'none.json') } }).service.planUsage();
+    await harness({ claudeLimits, home: homeWith(null), config: { planApi: false } }).service.planUsage();
+    expect(asked).toBe(0);
+  });
+});
 
 describe('실행 중 받은 SDK 한도 정보로 채우기', () => {
   /** 한도 이벤트의 리셋 시각은 초 단위다: 2026-11-12 14:00 (서울) */
