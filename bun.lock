@@ -240,6 +240,19 @@
         "@modelcontextprotocol/sdk",
       ],
     },
+    "tests": {
+      "name": "agent-platform-tests",
+      "devDependencies": {
+        "@forgestead/agent-core": "workspace:*",
+        "@forgestead/contract": "workspace:*",
+        "@types/bun": "1.3.14",
+        "eslint": "10.17.0",
+        "eslint-plugin-simple-import-sort": "14.0.0",
+        "prettier": "3.10.3",
+        "typescript": "^5.9.0",
+        "typescript-eslint": "8.76.0",
+      },
+    },
   },
   "patchedDependencies": {
     "playwright-core@1.63.0": "apps/video/server/patches/playwright-core@1.63.0.patch",
@@ -548,6 +561,8 @@
     "agent-platform-phone": ["agent-platform-phone@workspace:apps/platform/phone"],
 
     "agent-platform-server": ["agent-platform-server@workspace:apps/platform/server"],
+
+    "agent-platform-tests": ["agent-platform-tests@workspace:tests"],
 
     "agent-platform-web": ["agent-platform-web@workspace:apps/platform/web"],
 

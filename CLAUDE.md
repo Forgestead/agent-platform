@@ -13,6 +13,7 @@ Forgestead 의 에이전트 플랫폼(개발, 연구, 영상)과 폰 웹앱, 공
 | `apps/dev/` | 개발 플랫폼(`server/`, `web/`, `e2e/`) |
 | `apps/research/` | 연구 플랫폼(`server/`, `web/`) |
 | `apps/video/` | 영상 플랫폼(`server/`, `web/`) |
+| `tests/` | 플랫폼을 골라 진짜로 함께 띄우는 시험, 폰이 읽는 모양이 플랫폼의 응답과 맞는지 보는 타입 검사 |
 | `scripts/` | 저장소 전체에 쓰는 스크립트(경계 확인, CI 계획, 태그) |
 
 ## 명령
@@ -23,6 +24,7 @@ Forgestead 의 에이전트 플랫폼(개발, 연구, 영상)과 폰 웹앱, 공
 bun install --frozen-lockfile
 bun --no-env-file scripts/check-boundaries.ts   # 플랫폼끼리 가져다 쓰지 않는지
 bun test --no-env-file ./scripts                # 루트 스크립트 시험
+cd tests && bun run typecheck && bun run test   # 플랫폼 하나만, 둘만 두고 띄워 보기
 cd apps/dev/server && bun run typecheck && bun run test && bun run lint && bun run product:check
 ```
 
@@ -33,6 +35,10 @@ cd apps/dev/server && bun run typecheck && bun run test && bun run lint && bun r
 
 - 플랫폼은 서로 기대지 않는다. `apps/<이름>` 은 자기 폴더와 `packages/` 만 가져온다. 개발만, 연구만, 연구와 영상만 쓰는
   사람이 있다. 함께 쓸 것은 `packages/` 로 옮긴다. `scripts/check-boundaries.ts` 를 CI 가 돌린다.
+- 두 쪽을 함께 보는 시험은 `tests/` 에만 둔다. 여기만 여러 `apps/` 를 가져올 수 있다. 폰은 플랫폼의 응답에서 쓰는 칸을 스스로
+  적으므로, 폰이 읽는 응답을 더하면 `tests/phone-responses.ts` 에 짝을 더한다.
+- 틀의 서버는 플랫폼의 안쪽 API 를 읽지 않는다. 필요한 것은 약속(`packages/contract`)에 칸을 더해 플랫폼이 주게 한다.
+- 쓰는 패키지는 그 폴더의 `package.json` 에 적는다. 루트에서 함께 받아 적지 않아도 돌아가므로 경계 확인이 본다.
 - core 는 `workspace:*` 로 받는다. 따로 태그를 달지 않는다. core 의 공개 API 를 바꾸면 쓰는 곳을 같은 PR 에서 고친다.
 - 버전은 플랫폼마다 `apps/<이름>/server/package.json` 에 있다. 올린 PR 을 병합하면 `tag.yml` 이 `<이름>-v<버전>` 태그와
   릴리스를 만들고 `release.yml` 이 실행 파일을 올린다. 손으로 태그를 만들지 않는다.
