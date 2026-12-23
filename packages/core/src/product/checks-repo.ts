@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import { readTemplate, toLf } from './template.ts';
 
@@ -17,9 +17,24 @@ export interface ProductRepo {
   readonly allowEnvPrefixes: readonly string[];
 }
 
+/** 제품이 합친 저장소의 `apps/<제품>` 이면 그 저장소의 루트(`package.json` 에 `workspaces` 가 있는 폴더), 아니면 null. */
+export function workspaceRoot(repo: ProductRepo): string | null {
+  const root = dirname(dirname(repo.root));
+  const file = join(root, 'package.json');
+  if (!existsSync(file)) {
+    return null;
+  }
+  return Array.isArray((JSON.parse(readFileSync(file, 'utf8')) as { workspaces?: unknown }).workspaces) ? root : null;
+}
+
+/** 저장소 파일의 자리. `.github/` 은 GitHub 이 저장소 루트의 것만 읽으므로 합친 저장소에서는 그 루트에서 찾는다. */
+function repoPath(repo: ProductRepo, path: string): string {
+  return join(path.startsWith('.github/') ? (workspaceRoot(repo) ?? repo.root) : repo.root, path);
+}
+
 /** 저장소 파일을 LF 글로 읽는다. 없으면 null. */
 export function readRepoFile(repo: ProductRepo, path: string): string | null {
-  const file = join(repo.root, path);
+  const file = repoPath(repo, path);
   return existsSync(file) ? toLf(readFileSync(file, 'utf8')) : null;
 }
 
@@ -40,7 +55,7 @@ export const REQUIRED_FILES = [
 ] as const;
 
 export function checkFiles(repo: ProductRepo): string[] {
-  const out = REQUIRED_FILES.filter((f) => !existsSync(join(repo.root, f))).map((f) => `${f} 가 없습니다`);
+  const out = REQUIRED_FILES.filter((f) => !existsSync(repoPath(repo, f))).map((f) => `${f} 가 없습니다`);
   if (workflows(repo).length === 0) {
     out.push('.github/workflows/ 에 워크플로가 없습니다');
   }
@@ -107,7 +122,7 @@ export function checkPrTemplate(repo: ProductRepo): string[] {
 }
 
 function workflows(repo: ProductRepo): string[] {
-  const dir = join(repo.root, '.github/workflows');
+  const dir = repoPath(repo, '.github/workflows');
   if (!existsSync(dir)) {
     return [];
   }
@@ -116,7 +131,7 @@ function workflows(repo: ProductRepo): string[] {
 
 /** CI 가 꼭 돌려야 하는 단계(글 모양). 단계 이름과 순서는 보지 않는다. */
 export const CI_STEPS: readonly { readonly label: string; readonly pattern: RegExp }[] = [
-  { label: 'bun-version-file: server/.bun-version', pattern: /bun-version-file:\s*server\/\.bun-version/ },
+  { label: 'bun-version-file: server/.bun-version', pattern: /bun-version-file:\s*(server\/)?\.bun-version/ },
   { label: 'bun install --frozen-lockfile', pattern: /bun install --frozen-lockfile/ },
   { label: 'bun run product:check', pattern: /bun run product:check/ },
   { label: 'bun run lint', pattern: /bun run lint/ },
