@@ -1,10 +1,15 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import type { PlanUsage } from '@forgestead/agent-core/api/usage.ts';
+import { contrast, readTokenBlocks } from '@forgestead/agent-core/product/tokens.ts';
 import { parseManifest, parseStatus } from '@forgestead/contract/parse.ts';
 import { blockedOnPhone } from '@forgestead/contract/phone.ts';
 import type { Status } from '@forgestead/contract/status.ts';
 import { afterEach, expect, test } from 'bun:test';
 
 import { episode } from '../src/db/schema.ts';
+import { manifest } from '../src/shell/manifest.ts';
 import { shellStatus } from '../src/shell/status.ts';
 import { samplePlan } from './support/fixtures.ts';
 import { type Harness, harness } from './support/harness.ts';
@@ -89,4 +94,14 @@ test('상태: 알고 있는 구독 사용률만 낸다', () => {
   const five = { percent: 30, resetsAt: at, resetsAtText: null };
   const plan: PlanUsage = { fiveHour: five, sevenDay: null, limits: [], fetchedAt: at, source: 'api' };
   expect(shellStatus({ ...h, plan: () => plan }).usage).toEqual({ at, windows: [{ id: '5h', percent: 30, resetsAt: at }] });
+});
+
+test('소개서의 포인트 색은 화면의 --accent 와 같고, 글자와 단추로 읽을 수 있다', () => {
+  const blocks = readTokenBlocks(readFileSync(join(import.meta.dir, '../../web/src/styles/ui.css'), 'utf8'));
+  for (const theme of ['dark', 'light'] as const) {
+    const token = (name: string): string => blocks[theme].get(name) ?? '';
+    expect(manifest('1.0.0').accent?.[theme]).toBe(token('--accent'));
+    expect(contrast(token('--accent'), token('--surface'))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(token('--accent'), token('--accent-ink'))).toBeGreaterThanOrEqual(theme === 'light' ? 4.5 : 3);
+  }
 });
