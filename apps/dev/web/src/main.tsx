@@ -1,3 +1,4 @@
+import '@forgestead/ui/styles/base.css';
 import './styles/ui.css';
 import '@forgestead/ui/styles/platform-switch.css';
 import './styles/screens.css';
@@ -16,7 +17,7 @@ import { installSelectPopup } from './ui/select-popup.ts';
 import { Toasts } from './ui/toast.tsx';
 
 /**
- * 화면 앱 진입점. 공통 디자인 시스템은 `styles/ui.css`, 화면 공통 스타일은 `styles/screens.css`.
+ * 화면 앱 진입점. 기본 꼴은 `packages/ui` 의 `base.css`, 색 토큰과 개발의 꼴은 `styles/ui.css`, 화면 공통 스타일은 `styles/screens.css`.
  */
 
 /**

@@ -1,3 +1,4 @@
+import '@forgestead/ui/styles/base.css';
 import './styles/shell.css';
 import './rail/rail.ts';
 

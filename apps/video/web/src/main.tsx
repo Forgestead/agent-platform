@@ -1,3 +1,4 @@
+import '@forgestead/ui/styles/base.css';
 import './styles/ui.css';
 import './styles/video.css';
 import '@forgestead/ui/styles/platform-switch.css';
@@ -9,7 +10,7 @@ import { createRoot } from 'react-dom/client';
 import { startEvents } from './lib/events.ts';
 import { App } from './shell/App.tsx';
 
-/** 화면 앱 진입점. 공통 모양은 `styles/ui.css`(dev-agent 에서 옮김), 영상 화면은 `styles/video.css`. */
+/** 화면 앱 진입점. 기본 꼴은 `packages/ui` 의 `base.css`, 색 토큰과 영상의 꼴은 `styles/ui.css`, 영상 화면은 `styles/video.css`. */
 const root = document.getElementById('root');
 if (root !== null) {
   startEvents();
