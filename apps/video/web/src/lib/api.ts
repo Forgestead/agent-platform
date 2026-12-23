@@ -1,0 +1,224 @@
+import type { ChatTurn } from '@api/chat.ts';
+import type {
+  EpisodeView,
+  GoogleSettingsPatch,
+  GoogleSettingsView,
+  LectureSettings,
+  Privacy,
+  VideoStats,
+  YouTubeStatus,
+} from '@api/lecture.ts';
+import type {
+  ActionResult,
+  MaintainOverview,
+  MaintainStatus,
+  MaintainSubmitBody,
+  MaintainThread,
+  MaintainTurnView,
+} from '@api/maintain.ts';
+import { PLATFORMS_PATH } from '@api/peers.ts';
+import type { ProjectScreen } from '@api/screens.ts';
+import type { FeedbackComment, ProjectSettings, StageName } from '@api/stage-data.ts';
+import type {
+  AssetView,
+  BriefView,
+  JobDetail,
+  JobView,
+  ProjectDetail,
+  ProjectSummary,
+  QuestionView,
+  StageView,
+  SystemStatus,
+  UploadResult,
+} from '@api/types.ts';
+
+import type { EditPayload } from './script-edit.ts';
+
+/** 서버가 `{ ok: false, result }` 로 답한 실패. 글은 그대로 화면에 보인다. 인자 순서는 dev, research 와 같다. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    /** 실패 응답의 본문 전체(올리기 거부 목록 등). */
+    readonly body: unknown = null,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const init: RequestInit = { method, headers: {} };
+  if (body instanceof File) {
+    // 그림 하나를 그대로 보낸다(썸네일). 형식은 파일의 종류로
+    init.body = body;
+    init.headers = { 'Content-Type': body.type };
+  } else if (body instanceof FormData) {
+    init.body = body;
+  } else if (body !== undefined) {
+    init.body = JSON.stringify(body);
+    init.headers = { 'Content-Type': 'application/json' };
+  }
+  let res: Response;
+  try {
+    res = await fetch(path, init);
+  } catch {
+    throw new ApiError(0, '서버에 연결하지 못했습니다. Video Agent 가 켜져 있는지 보세요.');
+  }
+  const data = (await res.json().catch(() => null)) as unknown;
+  if (!res.ok) {
+    const message = (data as { result?: unknown } | null)?.result;
+    throw new ApiError(res.status, typeof message === 'string' ? message : `요청이 실패했습니다(${res.status}).`, data);
+  }
+  return data as T;
+}
+
+/** 올리기: 모두 거부(400)여도 거부 이유 목록을 돌려준다. */
+async function upload(path: string, files: readonly File[]): Promise<UploadResult> {
+  const form = new FormData();
+  for (const f of files) {
+    form.append('file', f, f.name);
+  }
+  try {
+    return await call<UploadResult>('POST', path, form);
+  } catch (e) {
+    const rejected = e instanceof ApiError ? (e.body as Partial<UploadResult> | null)?.rejected : undefined;
+    if (rejected !== undefined) {
+      return { added: [], rejected };
+    }
+    throw e;
+  }
+}
+
+const stagePath = (projectId: number, stage: StageName) => `/api/projects/${projectId}/stages/${stage.toLowerCase()}`;
+
+/** 내보내기 형식: 장면표(csv, 장면만), 낭독 글(txt, 대본만), 단계 문서(md). */
+export type ExportFormat = 'csv' | 'txt' | 'md';
+
+/** 판 하나를 내보내는 주소(서버가 첨부로 내려 준다). */
+export function exportUrl(projectId: number, stage: StageName, versionId: number, format: ExportFormat): string {
+  return `${stagePath(projectId, stage)}/versions/${versionId}/export?format=${format}`;
+}
+
+/** 글 응답을 읽는다(내보내기를 화면에서 볼 때). 실패 응답은 JSON 의 이유 글로 던진다. */
+async function text(path: string): Promise<string> {
+  let res: Response;
+  try {
+    res = await fetch(path);
+  } catch {
+    throw new ApiError(0, '서버에 연결하지 못했습니다. Video Agent 가 켜져 있는지 보세요.');
+  }
+  if (!res.ok) {
+    const data = (await res.json().catch(() => null)) as { result?: unknown } | null;
+    throw new ApiError(res.status, typeof data?.result === 'string' ? data.result : `요청이 실패했습니다(${res.status}).`, data);
+  }
+  return res.text();
+}
+
+export const api = {
+  status: () => call<SystemStatus>('GET', '/api/system/status'),
+  /** 위 막대 「플랫폼 전환」 메뉴의 목록. 모양은 받는 쪽이 확인한다(`isPlatformsResponse`). */
+  platforms: () => call<unknown>('GET', PLATFORMS_PATH),
+
+  /** 재시작 요청. 할 수 없으면 `ok: false` 와 이유가 온다(감시자 없음, 도는 작업). */
+  restart: () => call<ActionResult>('POST', '/api/system/restart'),
+  /** 「플랫폼 관리」 창. 활동은 실시간 이벤트(`maintain`)로 온다. */
+  maintain: {
+    info: () => call<MaintainOverview>('GET', '/api/maintain'),
+    status: () => call<MaintainStatus>('GET', '/api/maintain/status'),
+    thread: (id: number) => call<MaintainThread>('GET', `/api/maintain/threads/${id}`),
+    submit: (body: MaintainSubmitBody) => call<MaintainTurnView>('POST', '/api/maintain', body),
+    abort: (id: number) => call<ActionResult>('POST', `/api/maintain/${id}/abort`),
+    push: () => call<ActionResult>('POST', '/api/maintain/push'),
+  },
+
+  projects: () => call<ProjectSummary[]>('GET', '/api/projects'),
+  project: (id: number) => call<ProjectDetail>('GET', `/api/projects/${id}`),
+  createProject: (name: string, settings: ProjectSettings & { readonly speechRate?: number | null }) =>
+    call<ProjectDetail>('POST', '/api/projects', { name, ...settings }),
+  renameProject: (id: number, name: string) => call<ProjectDetail>('PATCH', `/api/projects/${id}`, { name }),
+  /** 준 칸만 고친다. 분류, 목표 길이, 말하기 속도는 null 로 지운다. 단계 작업이 도는 중이면 409. */
+  updateProject: (id: number, patch: Partial<ProjectSettings> & { readonly name?: string; readonly speechRate?: number | null }) =>
+    call<ProjectDetail>('PATCH', `/api/projects/${id}`, patch),
+  deleteProject: (id: number) => call<{ ok: true }>('DELETE', `/api/projects/${id}`),
+
+  uploadMaterials: (id: number, files: readonly File[]) => upload(`/api/projects/${id}/materials`, files),
+  uploadBriefs: (id: number, files: readonly File[]) => upload(`/api/projects/${id}/briefs`, files),
+  writeBrief: (id: number, name: string, text: string) => call<BriefView>('POST', `/api/projects/${id}/briefs/text`, { name, text }),
+  brief: (assetId: number) => call<BriefView>('GET', `/api/assets/${assetId}`),
+  updateBrief: (assetId: number, text: string) => call<BriefView>('PUT', `/api/assets/${assetId}/text`, { text }),
+  /** 자료·설명의 코멘트(빈 글이면 지운다). */
+  setComment: (assetId: number, comment: string) => call<AssetView>('PUT', `/api/assets/${assetId}/comment`, { comment }),
+  retryAsset: (assetId: number) => call<AssetView>('POST', `/api/assets/${assetId}/retry`),
+  deleteAsset: (assetId: number) => call<{ ok: true }>('DELETE', `/api/assets/${assetId}`),
+
+  stage: (id: number, stage: StageName) => call<StageView>('GET', stagePath(id, stage)),
+  run: (id: number, stage: StageName) => call<JobView>('POST', `${stagePath(id, stage)}/run`),
+  approve: (id: number, stage: StageName, versionId: number) =>
+    call<{ versionId: number; next: JobView | null }>('POST', `${stagePath(id, stage)}/versions/${versionId}/approve`),
+  feedback: (id: number, stage: StageName, versionId: number, text: string, comments: readonly FeedbackComment[]) =>
+    call<JobView>('POST', `${stagePath(id, stage)}/versions/${versionId}/feedback`, { text, comments }),
+  /** 대본 직접 고치기: 구성마다 내레이션, 화면 글, 초를 고친 새 판(검토 대기)을 만든다. */
+  editScript: (id: number, versionId: number, sections: readonly EditPayload[]) =>
+    call<{ versionId: number; version: number }>('POST', `${stagePath(id, 'SCRIPT')}/versions/${versionId}/edit`, { sections }),
+  /** 내보내는 글을 그대로 읽는다(단계 문서를 앱 안에서 볼 때). */
+  exportText: (id: number, stage: StageName, versionId: number, format: ExportFormat) => text(exportUrl(id, stage, versionId, format)),
+  answer: (id: number, questionId: number, answer: string) =>
+    call<QuestionView>('POST', `/api/projects/${id}/questions/${questionId}/answer`, { answer }),
+
+  jobs: (query: { projectId?: number; active?: boolean; limit?: number } = {}) => {
+    const q = new URLSearchParams();
+    if (query.projectId !== undefined) {
+      q.set('projectId', String(query.projectId));
+    }
+    if (query.active === true) {
+      q.set('active', '1');
+    }
+    if (query.limit !== undefined) {
+      q.set('limit', String(query.limit));
+    }
+    return call<JobView[]>('GET', `/api/jobs?${q}`);
+  },
+  job: (id: number) => call<JobDetail>('GET', `/api/jobs/${id}`),
+  abortJob: (id: number) => call<{ ok: true; aborted: boolean }>('POST', `/api/jobs/${id}/abort`),
+
+  // 채팅(답을 멈추는 것은 abortJob)
+  chat: (id: number) => call<ChatTurn[]>('GET', `/api/projects/${id}/chat`),
+  sendChat: (id: number, message: string, screen: ProjectScreen) => call<ChatTurn>('POST', `/api/projects/${id}/chat`, { message, screen }),
+  resetChat: (id: number) => call<{ ok: true }>('POST', `/api/projects/${id}/chat/reset`),
+  /** 「작업이 끝나면 이어서」를 그만둔다. */
+  cancelChatWait: (id: number, jobId: number) => call<{ ok: true }>('POST', `/api/projects/${id}/chat/${jobId}/cancel-wait`),
+
+  // 강의 영상
+  lecture: (id: number) => call<{ settings: LectureSettings; episodes: EpisodeView[] }>('GET', `/api/projects/${id}/lecture`),
+  lectureSettings: (id: number, patch: Partial<LectureSettings>) =>
+    call<LectureSettings>('PUT', `/api/projects/${id}/lecture/settings`, patch),
+  splitTopics: (id: number) => call<JobView>('POST', `/api/projects/${id}/lecture/topics`),
+  writeAll: (id: number) => call<JobView[]>('POST', `/api/projects/${id}/lecture/write`),
+  writeEpisode: (episodeId: number) => call<JobView>('POST', `/api/episodes/${episodeId}/write`),
+  renderEpisode: (episodeId: number) => call<JobView>('POST', `/api/episodes/${episodeId}/render`),
+  uploadEpisode: (episodeId: number) => call<JobView>('POST', `/api/episodes/${episodeId}/upload`),
+  setPrivacy: (episodeId: number, privacy: Privacy) => call<EpisodeView>('PUT', `/api/episodes/${episodeId}/privacy`, { privacy }),
+  youtubeText: (episodeId: number) => call<{ title: string; description: string }>('GET', `/api/episodes/${episodeId}/youtube-text`),
+  setYouTubeText: (episodeId: number, title: string, description: string) =>
+    call<{ title: string; description: string }>('PUT', `/api/episodes/${episodeId}/youtube-text`, { title, description }),
+  setThumbnail: (episodeId: number, image: File) =>
+    call<{ error: string | null; episode: EpisodeView }>('PUT', `/api/episodes/${episodeId}/thumbnail`, image),
+  youtubeStats: (id: number) => call<VideoStats[]>('GET', `/api/projects/${id}/youtube/stats`),
+
+  // 설정 화면: Google 값(비밀 값은 돌려받지 않는다)
+  googleSettings: () => call<GoogleSettingsView>('GET', '/api/settings/google'),
+  updateGoogleSettings: (patch: GoogleSettingsPatch) => call<GoogleSettingsView>('PUT', '/api/settings/google', patch),
+  testTts: () => call<{ ok: true; voice: string; seconds: number }>('POST', '/api/settings/google/test-tts'),
+
+  // 유튜브 연결
+  youtube: () => call<YouTubeStatus>('GET', '/api/youtube'),
+  connectYouTube: () => call<{ url: string }>('POST', '/api/youtube/connect'),
+  disconnectYouTube: () => call<YouTubeStatus>('DELETE', '/api/youtube'),
+};
+
+/** 프로젝트 폴더의 파일 주소(자료 열기, PPTX 뽑은 글, 단계 문서). */
+export function fileUrl(projectId: number, path: string, download = false): string {
+  const encoded = path.split('/').map(encodeURIComponent).join('/');
+  return `/api/projects/${projectId}/files/${encoded}${download ? '?download=1' : ''}`;
+}

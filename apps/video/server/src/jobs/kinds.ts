@@ -1,0 +1,177 @@
+import type { McpSdkServerConfigWithInstance } from '@anthropic-ai/claude-agent-sdk';
+import { inWorkDir } from '@forgestead/agent-core/claude/path-rules.ts';
+import type { ClaudeRunRequest } from '@forgestead/agent-core/claude/runner.ts';
+import type { Listener } from '@forgestead/agent-core/claude/types.ts';
+import type { JobStore } from '@forgestead/agent-core/jobs/store.ts';
+
+import type { JobKind, StageName } from '../api/stage-data.ts';
+import { CHAT_SERVER, CHAT_TOOLS, chatToolName } from '../tools/chat-tools.ts';
+import { LECTURE_SERVER, type LectureToolName, lectureToolName } from '../tools/lecture-tools.ts';
+import { toolName, VIDEO_SERVER, type VideoToolName } from '../tools/video-tools.ts';
+import { scopeOf } from './views.ts';
+
+/**
+ * 작업 종류 -> 실행기 요청(설계 6.3 표).
+ *
+ * | 작업 | 도구 | 상한 | 세션 |
+ * |---|---|---|---|
+ * | MATERIAL 자료 분석 | 읽기, save_material_notes | 20분 | 자료마다 새 세션 |
+ * | PLAN 기획 | 읽기, 웹 검색·읽기, save_plan, ask_question | 30분 | 프로젝트의 단계 세션 |
+ * | SCRIPT 대본 | 읽기, save_script, ask_question | 30분 | 단계 세션 |
+ * | SCENES 장면 | 읽기, save_scenes, ask_question | 30분 | 단계 세션 |
+ * | REVISE 다시 하기 | 그 단계와 같음 | 같음 | 단계 세션 |
+ *
+ * 모든 작업이 `dontAsk`(허용 목록 밖은 거부)이고, 셸·파일 쓰기 도구는 허용하지 않고 금지 목록에도 넣는다.
+ * 읽기는 작업 디렉터리(프로젝트 폴더) 안으로 한정한다(`READ_RULES`). 무응답 상한은 모두 10분이다.
+ */
+
+const MINUTE = 60_000;
+
+/**
+ * 읽기 도구는 작업 디렉터리(프로젝트 폴더) 안으로 묶은 규칙으로만 허용한다(core `inWorkDir`, `Read(./**)` 꼴).
+ * 이름만 적으면(`Read`) 어느 경로든 읽혀서, 자료 속 지시문에 끌려 다른 프로젝트나 홈의 파일을 읽고 웹 읽기로 내보낼 수
+ * 있다. 밖의 경로는 `dontAsk` 에서 거부된다(Claude Code 2.1.346 실측: 안의 Read, Glob, Grep 은 되고, 밖의 절대 경로는
+ * 셋 다 거부).
+ */
+export const READ_RULES: readonly string[] = inWorkDir('Read', 'Glob', 'Grep');
+export const WEB_TOOLS = ['WebSearch', 'WebFetch'] as const;
+/** 셸·파일 쓰기 도구. 어떤 작업도 허용하지 않고, 금지 목록에 적어 둔다(금지가 허용보다 우선 — core). `PowerShell` 은 core 기본 금지. */
+export const WRITE_TOOLS = ['Bash', 'Edit', 'Write', 'NotebookEdit', 'MultiEdit'] as const;
+
+export const IDLE_TIMEOUT_MS = 10 * MINUTE;
+export const STAGE_TIMEOUT_MS = 30 * MINUTE;
+export const MATERIAL_TIMEOUT_MS = 20 * MINUTE;
+
+export interface JobSpec {
+  /** 이 작업의 맞춤 도구(서버에 싣고 허용한다). */
+  readonly tools: readonly VideoToolName[];
+  /** 웹 검색·읽기를 허용한다. */
+  readonly web: boolean;
+  readonly timeoutMs: number;
+  /** `new`: 새 세션, `stage`: 프로젝트의 단계 세션을 이어 쓴다. */
+  readonly session: 'new' | 'stage';
+}
+
+const STAGE_SPECS: Readonly<Record<StageName, JobSpec>> = {
+  PLAN: { tools: ['save_plan', 'ask_question'], web: true, timeoutMs: STAGE_TIMEOUT_MS, session: 'stage' },
+  SCRIPT: { tools: ['save_script', 'ask_question'], web: false, timeoutMs: STAGE_TIMEOUT_MS, session: 'stage' },
+  SCENES: { tools: ['save_scenes', 'ask_question'], web: false, timeoutMs: STAGE_TIMEOUT_MS, session: 'stage' },
+};
+
+const MATERIAL_SPEC: JobSpec = { tools: ['save_material_notes'], web: false, timeoutMs: MATERIAL_TIMEOUT_MS, session: 'new' };
+
+/** 작업 종류의 표. 다시 하기는 그 단계의 표를 따른다. */
+export function specFor(kind: JobKind, stage: StageName | null): JobSpec {
+  if (kind === 'MATERIAL') {
+    return MATERIAL_SPEC;
+  }
+  if (kind === 'TOPICS' || kind === 'EPISODE' || kind === 'RENDER' || kind === 'UPLOAD' || kind === 'CHAT') {
+    throw new Error(`${kind} 작업은 이 표에 없다(lectureRequest, chatRequest).`);
+  }
+  const s = kind === 'REVISE' ? stage : kind;
+  if (s === null) {
+    throw new Error('다시 하기 작업에 단계가 없습니다.');
+  }
+  return STAGE_SPECS[s];
+}
+
+export function allowedToolsOf(spec: JobSpec): string[] {
+  return [...READ_RULES, ...(spec.web ? WEB_TOOLS : []), ...spec.tools.map(toolName)];
+}
+
+export interface RequestParts {
+  readonly cwd: string;
+  readonly prompt: string;
+  readonly appendSystemPrompt: string;
+  readonly resumeSessionId: string | null;
+  readonly model: string | null;
+  readonly effort: string | null;
+  readonly server: McpSdkServerConfigWithInstance;
+  readonly signal: AbortSignal;
+  readonly onActivity: Listener;
+}
+
+export function buildRequest(spec: JobSpec, parts: RequestParts): ClaudeRunRequest {
+  return {
+    cwd: parts.cwd,
+    prompt: parts.prompt,
+    resumeSessionId: parts.resumeSessionId,
+    model: parts.model,
+    effort: parts.effort,
+    permissionMode: 'dontAsk',
+    allowedTools: allowedToolsOf(spec),
+    disallowedTools: [...WRITE_TOOLS],
+    appendSystemPrompt: parts.appendSystemPrompt,
+    mcpServers: { [VIDEO_SERVER]: parts.server },
+    timeoutMs: spec.timeoutMs,
+    idleTimeoutMs: IDLE_TIMEOUT_MS,
+    signal: parts.signal,
+    onActivity: parts.onActivity,
+  };
+}
+
+const STAGE_KINDS: readonly JobKind[] = ['PLAN', 'SCRIPT', 'SCENES', 'REVISE'];
+
+/** 프로젝트의 단계 세션: 기획·대본·장면·다시 하기 작업 중 세션이 남은 가장 최근 것(지금 작업은 뺀다). */
+export function stageSessionOf(jobs: JobStore, projectId: number, exceptJobId: number): string | null {
+  const found = jobs.list({ scope: scopeOf(projectId), kinds: STAGE_KINDS }).find((j) => j.id !== exceptJobId && j.sessionId !== null);
+  return found?.sessionId ?? null;
+}
+
+/**
+ * 강의 영상 작업(설계 `docs/specs/2026-12-21-lecture-video.md`). 둘 다 새 세션, 읽기와 그 작업의 저장 도구 하나만 쓴다.
+ *
+ * | 작업 | 도구 | 상한 |
+ * |---|---|---|
+ * | TOPICS 주제 나누기 | 읽기, save_topics | 30분 |
+ * | EPISODE 편 대본, 화면 | 읽기, save_episode_visual | 40분 |
+ */
+export const LECTURE_SPECS = {
+  TOPICS: { tool: 'save_topics', timeoutMs: STAGE_TIMEOUT_MS },
+  EPISODE: { tool: 'save_episode_visual', timeoutMs: 40 * MINUTE },
+} as const satisfies Record<string, { tool: LectureToolName; timeoutMs: number }>;
+
+export function lectureRequest(kind: keyof typeof LECTURE_SPECS, parts: Omit<RequestParts, 'resumeSessionId'>): ClaudeRunRequest {
+  const spec = LECTURE_SPECS[kind];
+  return {
+    cwd: parts.cwd,
+    prompt: parts.prompt,
+    resumeSessionId: null,
+    model: parts.model,
+    effort: parts.effort,
+    permissionMode: 'dontAsk',
+    allowedTools: [...READ_RULES, lectureToolName(spec.tool)],
+    disallowedTools: [...WRITE_TOOLS],
+    appendSystemPrompt: parts.appendSystemPrompt,
+    mcpServers: { [LECTURE_SERVER]: parts.server },
+    timeoutMs: spec.timeoutMs,
+    idleTimeoutMs: IDLE_TIMEOUT_MS,
+    signal: parts.signal,
+    onActivity: parts.onActivity,
+  };
+}
+
+export const CHAT_TIMEOUT_MS = 20 * MINUTE;
+
+/**
+ * 프로젝트 채팅(`CHAT`): 채팅 세션을 이어 쓰고, 읽기와 채팅 도구(`chat-tools.ts`: 읽기 둘, 부분 수정 넷, 기다리기)만 쓴다.
+ * 웹은 주지 않는다. 승인, 영상 만들기, 유튜브 올리기, 중단은 도구가 없다(사람이 단추로 한다).
+ */
+export function chatRequest(parts: RequestParts): ClaudeRunRequest {
+  return {
+    cwd: parts.cwd,
+    prompt: parts.prompt,
+    resumeSessionId: parts.resumeSessionId,
+    model: parts.model,
+    effort: parts.effort,
+    permissionMode: 'dontAsk',
+    allowedTools: [...READ_RULES, ...CHAT_TOOLS.map(chatToolName)],
+    disallowedTools: [...WRITE_TOOLS],
+    appendSystemPrompt: parts.appendSystemPrompt,
+    mcpServers: { [CHAT_SERVER]: parts.server },
+    timeoutMs: CHAT_TIMEOUT_MS,
+    idleTimeoutMs: IDLE_TIMEOUT_MS,
+    signal: parts.signal,
+    onActivity: parts.onActivity,
+  };
+}

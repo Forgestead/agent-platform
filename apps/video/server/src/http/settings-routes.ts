@@ -1,0 +1,58 @@
+import { fromPage } from '@forgestead/agent-core/http/access-control.ts';
+import type { Hono } from 'hono';
+import { z } from 'zod';
+
+import type { Services } from '../boot/services.ts';
+import { googleSpeech, SpeechError } from '../render/google-tts.ts';
+import { TransitionError } from '../stage/machine.ts';
+import { jsonBody } from './respond.ts';
+
+/** 넣는 값의 길이 한계(Google 의 키, ID, 비밀은 100자 안팎). */
+const VALUE_MAX = 500;
+const value = z.string().max(VALUE_MAX).nullable().optional();
+const PATCH = z.object({ ttsKey: value, clientId: value, clientSecret: value });
+
+/** 목소리 시험에 읽는 글. */
+export const TTS_TEST_TEXT = '안녕하세요. 강의 영상 목소리 시험입니다.';
+
+/**
+ * 설정 화면의 Google 값(목소리 키, 유튜브 OAuth 클라이언트). 비밀 값은 응답에 싣지 않는다.
+ * 바꾸기와 시험은 화면에서 보낸 요청만 받는다(core `fromPage`).
+ */
+export function settingsRoutes(s: Services): (app: Hono) => void {
+  const pageOnly = (req: Request) => {
+    if (!fromPage(req)) {
+      throw new TransitionError('이 요청은 화면에서만 보낼 수 있습니다.');
+    }
+  };
+  return (app) => {
+    app.get('/api/settings/google', (c) => c.json(s.google.view()));
+    app.put('/api/settings/google', async (c) => {
+      pageOnly(c.req.raw);
+      return c.json(s.google.update(await jsonBody(c.req.raw, PATCH)));
+    });
+    // 목소리 키 시험: 짧은 글 하나를 읽어 본다(키 값은 돌려주지 않는다)
+    app.post('/api/settings/google/test-tts', async (c) => {
+      pageOnly(c.req.raw);
+      const tts = s.google.tts();
+      if (tts.googleKey === null) {
+        throw new TransitionError('목소리 키가 없습니다. 먼저 넣으세요.');
+      }
+      const engine = googleSpeech({
+        apiKey: tts.googleKey,
+        voice: tts.voice,
+        speakingRate: tts.rate,
+        fetch: s.fetch as typeof fetch,
+        retryBaseMs: 0,
+      });
+      let pcm;
+      try {
+        pcm = await engine.synthesize(TTS_TEST_TEXT, c.req.raw.signal);
+      } catch (err) {
+        // 거절 이유(키, API 사용 설정)를 화면에 그대로 보인다
+        throw err instanceof SpeechError ? new TransitionError(err.message) : err;
+      }
+      return c.json({ ok: true, voice: tts.voice, seconds: Math.round((pcm.samples.length / pcm.sampleRate) * 10) / 10 });
+    });
+  };
+}

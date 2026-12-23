@@ -1,0 +1,255 @@
+{
+  "title": "RAID-0: 디스크를 줄무늬로 묶으면 빨라지는 이유",
+  "scenes": [
+    {
+      "id": "big-picture",
+      "heading": "RAID 의 큰 그림",
+      "elements": [
+        { "id": "app", "kind": "box", "at": [6, 1.5], "size": [4, 1], "label": "애플리케이션", "tone": "gray", "shape": "rect" },
+        {
+          "id": "logical",
+          "kind": "box",
+          "at": [5, 3.4],
+          "size": [6, 1.2],
+          "label": "가짜 논리 디스크 한 개",
+          "sub": "빠르고, 크고, 안 죽는 것처럼",
+          "tone": "purple"
+        },
+        { "id": "d0", "kind": "box", "at": [2.5, 6], "size": [2.2, 1.6], "label": "Disk 0", "tone": "blue", "shape": "cylinder" },
+        { "id": "d1", "kind": "box", "at": [5.5, 6], "size": [2.2, 1.6], "label": "Disk 1", "tone": "blue", "shape": "cylinder" },
+        { "id": "d2", "kind": "box", "at": [8.5, 6], "size": [2.2, 1.6], "label": "Disk 2", "tone": "blue", "shape": "cylinder" },
+        { "id": "d3", "kind": "box", "at": [11.5, 6], "size": [2.2, 1.6], "label": "Disk 3", "tone": "blue", "shape": "cylinder" },
+        { "id": "a1", "kind": "arrow", "from": "app", "to": "logical", "tone": "gray" },
+        { "id": "a2", "kind": "arrow", "from": "logical", "to": "d0", "tone": "purple", "dashed": true },
+        { "id": "a3", "kind": "arrow", "from": "logical", "to": "d1", "tone": "purple", "dashed": true },
+        { "id": "a4", "kind": "arrow", "from": "logical", "to": "d2", "tone": "purple", "dashed": true },
+        { "id": "a5", "kind": "arrow", "from": "logical", "to": "d3", "tone": "purple", "dashed": true }
+      ],
+      "beats": [
+        { "say": "디스크 한 개로는 용량도, 속도도, 안전도 부족합니다.", "show": ["d0", "d1", "d2", "d3"] },
+        {
+          "say": "그래서 여러 개의 싼 디스크를 묶어서, 위에서는 디스크 한 개처럼 보이게 만드는 기술이 바로 레이드입니다.",
+          "show": ["logical", "a2", "a3", "a4", "a5"],
+          "focus": ["logical"]
+        },
+        {
+          "say": "애플리케이션은 아래에 디스크가 몇 개인지 전혀 모릅니다. 그냥 큰 디스크 하나에 읽고 씁니다.",
+          "show": ["app", "a1"],
+          "focus": ["app"]
+        }
+      ]
+    },
+    {
+      "id": "two-tools",
+      "heading": "도구는 딱 두 개",
+      "elements": [
+        {
+          "id": "mapping",
+          "kind": "box",
+          "at": [1.5, 2],
+          "size": [5.5, 1.6],
+          "label": "Mapping (striping)",
+          "sub": "용량과 속도를 얻는다",
+          "tone": "blue"
+        },
+        {
+          "id": "redundancy",
+          "kind": "box",
+          "at": [9, 2],
+          "size": [5.5, 1.6],
+          "label": "Redundancy (mirror, parity)",
+          "sub": "안전을 얻는다",
+          "tone": "green"
+        },
+        {
+          "id": "cost1",
+          "kind": "text",
+          "at": [1.5, 4],
+          "size": [5.5, 1.2],
+          "text": "대가: 디스크 하나만 죽어도 **전부 날아감**",
+          "style": "body",
+          "align": "center"
+        },
+        {
+          "id": "cost2",
+          "kind": "text",
+          "at": [9, 4],
+          "size": [5.5, 1.2],
+          "text": "대가: **용량 손실**, 쓰기 비용 증가",
+          "style": "body",
+          "align": "center"
+        },
+        {
+          "id": "levels",
+          "kind": "text",
+          "at": [2, 6.2],
+          "size": [12, 1.6],
+          "text": "RAID 레벨이 여러 개인 이유는 이 두 도구를 **어떤 비율로 섞느냐**의 trade-off 차이일 뿐이다",
+          "style": "heading",
+          "align": "center"
+        }
+      ],
+      "beats": [
+        { "say": "레이드가 쓰는 도구는 딱 두 개입니다.", "show": [] },
+        {
+          "say": "첫째는 매핑, 데이터를 여러 디스크에 나눠 놓는 스트라이핑입니다. 용량과 속도를 얻지만, 디스크 하나만 죽어도 전부 날아갑니다.",
+          "show": ["mapping", "cost1"],
+          "focus": ["mapping"]
+        },
+        {
+          "say": "둘째는 중복, 미러나 패리티입니다. 안전을 얻는 대신 용량을 잃고 쓰기가 비싸집니다.",
+          "show": ["redundancy", "cost2"],
+          "focus": ["redundancy"]
+        },
+        { "say": "레이드 레벨이 여러 개인 이유는, 결국 이 두 도구를 어떤 비율로 섞느냐의 차이일 뿐입니다.", "show": ["levels"] }
+      ]
+    },
+    {
+      "id": "striping",
+      "heading": "RAID-0: Striping",
+      "elements": [
+        {
+          "id": "layout",
+          "kind": "grid",
+          "at": [1, 1.6],
+          "size": [8, 5.6],
+          "rows": [
+            ["0", "1", "2", "3"],
+            ["4", "5", "6", "7"],
+            ["8", "9", "10", "11"],
+            ["12", "13", "14", "15"]
+          ],
+          "colLabels": ["Disk 0", "Disk 1", "Disk 2", "Disk 3"],
+          "rowLabels": ["stripe 0", "stripe 1", "stripe 2", "stripe 3"],
+          "tones": [
+            ["blue", "blue", "blue", "blue"],
+            [null, null, null, null],
+            [null, null, null, null],
+            [null, null, null, null]
+          ]
+        },
+        {
+          "id": "notes",
+          "kind": "bullets",
+          "at": [9.8, 2],
+          "size": [5.6, 4.6],
+          "items": ["논리 블록을 디스크에 **번갈아** 놓는다", "가로 한 줄 = **stripe**", "redundancy 는 **0**"]
+        }
+      ],
+      "beats": [
+        {
+          "say": "레이드 제로는 매핑만 쓰는 방식입니다. 디스크 네 개에 블록을 번갈아 놓습니다.",
+          "show": ["layout.r1", "notes.1"],
+          "focus": ["layout.r1"]
+        },
+        {
+          "say": "영, 일, 이, 삼이 첫 줄에 나란히 들어가고, 사번 블록은 다시 첫 디스크로 돌아옵니다.",
+          "show": ["layout.r2", "layout.r3", "layout.r4"],
+          "focus": ["layout.r2"]
+        },
+        { "say": "이렇게 여러 디스크에 걸친 가로 한 줄을 스트라이프라고 부릅니다.", "show": ["notes.2"], "focus": ["layout.r3"] },
+        { "say": "복사본이 전혀 없으니, 중복은 영입니다.", "show": ["notes.3"], "focus": ["notes.3"] }
+      ]
+    },
+    {
+      "id": "mapping-formula",
+      "heading": "주소 매핑은 수식 한 줄",
+      "elements": [
+        { "id": "f1", "kind": "formula", "at": [1, 1.8], "size": [7, 1.3], "tex": "\\text{Disk} = A \\bmod N" },
+        { "id": "f2", "kind": "formula", "at": [1, 3.3], "size": [7, 1.3], "tex": "\\text{Offset} = \\lfloor A / N \\rfloor" },
+        {
+          "id": "ex",
+          "kind": "text",
+          "at": [1, 5.2],
+          "size": [7, 2.2],
+          "text": "예) A = 6, N = 4\nDisk = 6 mod 4 = **2**, Offset = 6 / 4 = **1**",
+          "style": "body"
+        },
+        {
+          "id": "g",
+          "kind": "grid",
+          "at": [9, 2],
+          "size": [6, 4],
+          "rows": [
+            ["0", "1", "2", "3"],
+            ["4", "5", "6", "7"],
+            ["8", "9", "10", "11"]
+          ],
+          "colLabels": ["D0", "D1", "D2", "D3"],
+          "tones": [
+            [null, null, null, null],
+            [null, null, "orange", null],
+            [null, null, null, null]
+          ]
+        }
+      ],
+      "beats": [
+        { "say": "그럼 논리 블록 번호가 주어지면 어느 디스크의 몇 번째 칸에 있을까요? 수식 한 줄이면 됩니다.", "show": ["g"] },
+        { "say": "디스크 번호는 블록 번호를 디스크 수로 나눈 나머지,", "show": ["f1"], "focus": ["f1"] },
+        { "say": "오프셋은 디스크 수로 나눈 몫입니다.", "show": ["f2"], "focus": ["f2"] },
+        {
+          "say": "예를 들어 육번 블록은, 육을 사로 나눈 나머지 이, 그러니까 디스크 이번의, 몫인 일번째 줄에 있습니다.",
+          "show": ["ex"],
+          "focus": ["g.r2c3"]
+        },
+        { "say": "표를 찾을 필요도, 메모리를 읽을 필요도 없습니다. 이것이 정적 매핑의 힘입니다." }
+      ]
+    },
+    {
+      "id": "analysis",
+      "heading": "RAID-0 분석",
+      "elements": [
+        {
+          "id": "t",
+          "kind": "table",
+          "at": [1, 1.6],
+          "size": [8.5, 5],
+          "header": ["항목", "값"],
+          "rows": [
+            ["Capacity", "N × C"],
+            ["Reliability", "0"],
+            ["Latency", "D"],
+            ["Sequential", "N × S"],
+            ["Random", "N × R"]
+          ]
+        },
+        {
+          "id": "c",
+          "kind": "chart",
+          "at": [10.2, 1.8],
+          "size": [5.3, 4.2],
+          "chart": "bar",
+          "labels": ["1개", "4개", "8개"],
+          "series": [
+            { "name": "처리량", "values": [1, 4, 8], "tone": "green" },
+            { "name": "지연", "values": [1, 1, 1], "tone": "orange" }
+          ]
+        },
+        {
+          "id": "key",
+          "kind": "text",
+          "at": [1, 7],
+          "size": [14.5, 1.2],
+          "text": "디스크를 늘리면 **처리량은 늘지만 지연은 그대로**다",
+          "style": "heading",
+          "align": "center"
+        }
+      ],
+      "beats": [
+        {
+          "say": "레이드 제로를 네 가지 기준으로 정리해 봅시다. 용량은 디스크 수 곱하기 한 디스크 용량, 손실이 없습니다.",
+          "show": ["t.r1"],
+          "focus": ["t.r1"]
+        },
+        { "say": "신뢰성은 영입니다. 디스크 하나만 죽어도 데이터를 잃습니다.", "show": ["t.r2"], "focus": ["t.r2"] },
+        { "say": "처리량은 순차든 랜덤이든 디스크 수만큼 늘어납니다.", "show": ["t.r4", "t.r5", "c.s1"], "focus": ["c.s1"] },
+        {
+          "say": "하지만 요청 하나가 끝나는 시간, 지연은 여전히 디스크 한 개와 같습니다. 헤드가 움직이는 시간은 줄지 않으니까요.",
+          "show": ["t.r3", "c.s2"],
+          "focus": ["t.r3", "c.s2"]
+        },
+        { "say": "디스크를 늘리면 처리량은 늘지만 지연은 그대로. 시험에서 헷갈리기 딱 좋은 포인트입니다.", "show": ["key"] }
+      ]
+    }
+  ]
+}

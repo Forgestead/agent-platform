@@ -1,0 +1,242 @@
+import { log } from '@forgestead/agent-core/log.ts';
+import { eq } from 'drizzle-orm';
+
+import type { VideoStats, YouTubeStatus } from '../api/lecture.ts';
+import type { AppConfig, YouTubeConfig } from '../config/config.ts';
+import type { VideoDatabase } from '../db/open.ts';
+import { type EpisodeRow, youtubeAccount, type YouTubeAccountRow, youtubePlaylist } from '../db/schema.ts';
+import { TransitionError } from '../stage/machine.ts';
+import { authUrl, exchangeCode, type FetchLike, GoogleAuthError, makePkce, makeState, refreshAccess } from './google-oauth.ts';
+import { type AccessTokens, YouTubeApiError, YouTubeClient } from './youtube-client.ts';
+
+/** 연결 단추를 누른 뒤 Google 화면에서 돌아오기까지 기다리는 시간. */
+export const CONNECT_TTL_MS = 10 * 60 * 1000;
+
+/** `.env` 에 OAuth 클라이언트가 없을 때의 안내. */
+export const YOUTUBE_NOT_CONFIGURED = '유튜브 OAuth 클라이언트가 없습니다. 설정 화면에 OAuth 클라이언트 ID 와 보안 비밀을 넣으세요.';
+export const YOUTUBE_NOT_CONNECTED = '유튜브를 아직 연결하지 않았습니다. 화면에서 「유튜브 연결」을 누르세요.';
+
+export interface YouTubeDeps {
+  readonly db: VideoDatabase['db'];
+  readonly config: AppConfig;
+  /** 지금 OAuth 클라이언트(화면 설정이 먼저, 없으면 `.env`). */
+  readonly client: () => YouTubeConfig | null;
+  readonly fetch: FetchLike;
+}
+
+interface Pending {
+  readonly verifier: string;
+  readonly at: number;
+}
+
+/**
+ * 유튜브 연결(OAuth)과 계정 단위의 일: 재생목록 찾기, 만들기와 통계. 새로 고침 토큰은 DB 한 행에만 두고, 접근
+ * 토큰은 메모리에만 둔다. 영상 올리기 순서는 작업 처리기(`youtube-handlers.ts`)가 정한다.
+ */
+export class YouTubeService {
+  private readonly pending = new Map<string, Pending>();
+  private access: { token: string; expiresAt: number } | null = null;
+
+  constructor(private readonly deps: YouTubeDeps) {}
+
+  /** 루프백 받기 주소. 서버가 실제로 연 포트다(Google 데스크톱 클라이언트는 루프백의 아무 포트나 받는다). */
+  redirectUri(): string {
+    return `http://127.0.0.1:${this.deps.config.port}/api/youtube/callback`;
+  }
+
+  status(): YouTubeStatus {
+    const row = this.account();
+    return {
+      configured: this.deps.client() !== null,
+      connected: row !== null,
+      channelId: row?.channelId ?? null,
+      channelTitle: row?.channelTitle ?? null,
+    };
+  }
+
+  connected(): boolean {
+    return this.deps.client() !== null && this.account() !== null;
+  }
+
+  /** 연결을 시작한다: Google 동의 화면 주소. */
+  startConnect(now = Date.now()): string {
+    const client = this.client_();
+    for (const [state, p] of this.pending) {
+      if (now - p.at > CONNECT_TTL_MS) {
+        this.pending.delete(state);
+      }
+    }
+    const pkce = makePkce();
+    const state = makeState();
+    this.pending.set(state, { verifier: pkce.verifier, at: now });
+    return authUrl(client, this.redirectUri(), state, pkce.challenge);
+  }
+
+  /** Google 이 돌려준 코드로 토큰을 받고 채널을 확인해 저장한다. 모르는(또는 지난) state 는 거절한다. */
+  async finishConnect(code: string, state: string, now = Date.now()): Promise<YouTubeStatus> {
+    const client = this.client_();
+    const p = this.pending.get(state);
+    this.pending.delete(state);
+    if (p === undefined || now - p.at > CONNECT_TTL_MS) {
+      throw new TransitionError('연결 요청이 없거나 시간이 지났습니다. 화면에서 다시 「유튜브 연결」을 누르세요.');
+    }
+    const tokens = await exchangeCode(client, code, p.verifier, this.redirectUri(), this.deps.fetch);
+    if (tokens.refreshToken === null) {
+      throw new TransitionError('Google 이 새로 고침 토큰을 주지 않았습니다. Google 계정 설정에서 앱 권한을 지우고 다시 연결하세요.');
+    }
+    this.access = { token: tokens.accessToken, expiresAt: tokens.expiresAt };
+    const channel = await new YouTubeClient(this.fixedToken(tokens.accessToken), this.deps.fetch).myChannel();
+    const values = { id: 1, channelId: channel.id, channelTitle: channel.title, refreshToken: tokens.refreshToken };
+    this.deps.db
+      .insert(youtubeAccount)
+      .values(values)
+      .onConflictDoUpdate({ target: youtubeAccount.id, set: { ...values, connectedAt: new Date(now) } })
+      .run();
+    log.info(`유튜브 채널을 연결했습니다: ${channel.title}`);
+    return this.status();
+  }
+
+  /** 연결을 끊는다. Google 쪽 권한 취소는 한 번 시도만 한다(실패해도 이 PC 에서는 지운다). */
+  async disconnect(): Promise<void> {
+    const row = this.account();
+    this.deps.db.delete(youtubeAccount).run();
+    this.access = null;
+    if (row !== null) {
+      try {
+        await this.deps.fetch('https://oauth2.googleapis.com/revoke', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ token: row.refreshToken }).toString(),
+        });
+      } catch {
+        log.warn('Google 쪽 유튜브 권한 취소를 하지 못했습니다(이 PC 의 연결은 지웠습니다).');
+      }
+    }
+  }
+
+  /** OAuth 클라이언트가 바뀌었다: 옛 클라이언트로 받은 연결은 쓸 수 없어 지운다. */
+  forgetAccount(): void {
+    this.deps.db.delete(youtubeAccount).run();
+    this.access = null;
+    this.pending.clear();
+  }
+
+  /** API 호출기. 연결하지 않았으면 409. */
+  api(): YouTubeClient {
+    if (this.deps.client() === null) {
+      throw new TransitionError(YOUTUBE_NOT_CONFIGURED);
+    }
+    if (this.account() === null) {
+      throw new TransitionError(YOUTUBE_NOT_CONNECTED);
+    }
+    return new YouTubeClient(this.tokens(), this.deps.fetch);
+  }
+
+  /** 과목 재생목록 id. 없으면 만든다. */
+  async playlistFor(course: string, api = this.api()): Promise<string> {
+    const row = this.deps.db.select().from(youtubePlaylist).where(eq(youtubePlaylist.course, course)).get();
+    if (row !== undefined) {
+      return row.playlistId;
+    }
+    const id = await api.createPlaylist(course, `${course} 강의 영상 모음`);
+    this.deps.db
+      .insert(youtubePlaylist)
+      .values({ course, playlistId: id })
+      .onConflictDoUpdate({
+        target: youtubePlaylist.course,
+        set: { playlistId: id },
+      })
+      .run();
+    return id;
+  }
+
+  /** 사람이 유튜브에서 재생목록을 지웠다: 다음에 새로 만들게 잊는다. */
+  forgetPlaylist(course: string): void {
+    this.deps.db.delete(youtubePlaylist).where(eq(youtubePlaylist.course, course)).run();
+  }
+
+  /**
+   * 올린 편들의 통계. 조회수는 Data API, 시청 시간은 Analytics API(못 읽으면 null, 하루 이틀 늦다).
+   */
+  async stats(rows: readonly EpisodeRow[], today = new Date()): Promise<VideoStats[]> {
+    const uploaded = rows.filter((r): r is EpisodeRow & { youtubeId: string } => r.youtubeId !== null);
+    if (uploaded.length === 0) {
+      return [];
+    }
+    const api = this.api();
+    const ids = uploaded.map((r) => r.youtubeId);
+    const counts = new Map((await api.counts(ids)).map((c) => [c.id, c]));
+    let analytics = new Map<string, { watchMinutes: number; avgViewSec: number }>();
+    try {
+      const first = uploaded.reduce((m, r) => Math.min(m, (r.uploadedAt ?? today).getTime()), today.getTime());
+      const rowsA = await api.analytics(ids, isoDate(new Date(first)), isoDate(today));
+      analytics = new Map(rowsA.map((a) => [a.id, a]));
+    } catch (err) {
+      if (!(err instanceof YouTubeApiError)) {
+        throw err;
+      }
+      log.warn(`유튜브 분석을 읽지 못했습니다: ${err.message}`);
+    }
+    return uploaded.map((r) => {
+      const c = counts.get(r.youtubeId);
+      const a = analytics.get(r.youtubeId);
+      return {
+        episodeId: r.id,
+        videoId: r.youtubeId,
+        views: c?.views ?? 0,
+        likes: c?.likes ?? 0,
+        watchMinutes: a?.watchMinutes ?? null,
+        avgViewSec: a?.avgViewSec ?? null,
+      };
+    });
+  }
+
+  private account(): YouTubeAccountRow | null {
+    return this.deps.db.select().from(youtubeAccount).where(eq(youtubeAccount.id, 1)).get() ?? null;
+  }
+
+  private client_(): YouTubeConfig {
+    const client = this.deps.client();
+    if (client === null) {
+      throw new TransitionError(YOUTUBE_NOT_CONFIGURED);
+    }
+    return client;
+  }
+
+  private fixedToken(token: string): AccessTokens {
+    return { get: () => Promise.resolve(token), invalidate: () => undefined };
+  }
+
+  /** 접근 토큰: 만료 1분 전까지 다시 쓰고, 그 뒤나 401 뒤에는 새로 고침 토큰으로 받는다. 권한이 취소됐으면 연결을 지운다. */
+  private tokens(): AccessTokens {
+    return {
+      get: async () => {
+        if (this.access !== null && this.access.expiresAt - 60_000 > Date.now()) {
+          return this.access.token;
+        }
+        const row = this.account();
+        if (row === null) {
+          throw new TransitionError(YOUTUBE_NOT_CONNECTED);
+        }
+        try {
+          const t = await refreshAccess(this.client_(), row.refreshToken, this.deps.fetch);
+          this.access = { token: t.accessToken, expiresAt: t.expiresAt };
+          return t.accessToken;
+        } catch (err) {
+          if (err instanceof GoogleAuthError && err.revoked) {
+            this.deps.db.delete(youtubeAccount).run();
+            this.access = null;
+          }
+          throw err;
+        }
+      },
+      invalidate: () => {
+        this.access = null;
+      },
+    };
+  }
+}
+
+function isoDate(d: Date): string {
+  return d.toISOString().slice(0, 10);
+}

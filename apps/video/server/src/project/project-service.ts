@@ -1,0 +1,258 @@
+import { existsSync, mkdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+
+import type { JobStore } from '@forgestead/agent-core/jobs/store.ts';
+import { log } from '@forgestead/agent-core/log.ts';
+import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
+import { and, desc, eq } from 'drizzle-orm';
+
+import type { LectureSettings } from '../api/lecture.ts';
+import { checkSpeechRate, PROJECT_NAME_MAX_CHARS, TARGET_MAX_SEC, TARGET_MIN_SEC } from '../api/limits.ts';
+import { CATEGORIES, type Category, CATEGORY_LABELS, type JobKind, type ProjectSettings, STAGES } from '../api/stage-data.ts';
+import type { ProjectSummary } from '../api/types.ts';
+import { PROJECTS_DIR } from '../config/config.ts';
+import type { VideoDatabase } from '../db/open.ts';
+import { project, type ProjectRow, question } from '../db/schema.ts';
+import { NotFoundError } from '../errors.ts';
+import type { RecordEvents } from '../events/record-events.ts';
+import { activeJobsOf } from '../jobs/views.ts';
+import { currentVersion, decideSettings, projectStage, reviewPending, TransitionError } from '../stage/machine.ts';
+import { readSnapshot } from '../stage/snapshot.ts';
+
+/** 프로젝트 폴더 안의 세 폴더(설계 6.1). */
+export const PROJECT_FOLDERS = ['materials', 'briefs', 'outputs'] as const;
+
+const FOLDER = new RegExp(`^${PROJECTS_DIR}/\\d+$`);
+
+/** 프로젝트에서 고칠 수 있는 것. 주지 않은 칸은 그대로 둔다. */
+export interface ProjectPatch extends Partial<ProjectSettings> {
+  readonly name?: string;
+  /** 말하기 속도(초당 글자, null 이면 기본). */
+  readonly speechRate?: number | null;
+}
+
+export interface ProjectDeps {
+  readonly db: VideoDatabase['db'];
+  readonly home: string;
+  readonly jobs: JobStore;
+  readonly records: RecordEvents;
+  /** 지울 때 그 프로젝트의 작업을 멈춘다(core `JobQueue.abort`). */
+  readonly abortJob: (id: number) => boolean;
+}
+
+/**
+ * 프로젝트 = 홈 아래 `projects/<id>/` 폴더 하나(설계 6.1). 폴더 경로는 홈 기준 상대 경로로 둔다 — 홈을 옮겨도 이어진다.
+ */
+export class ProjectService {
+  constructor(private readonly deps: ProjectDeps) {}
+
+  /** 분류와 목표 길이는 주지 않으면 비운다(분류 없음, Claude 가 정함). */
+  create(name: string, settings: Partial<ProjectSettings> & { readonly speechRate?: number | null } = {}): ProjectRow {
+    const clean = cleanName(name);
+    const category = cleanCategory(settings.category ?? null);
+    const targetSec = cleanTarget(settings.targetSec ?? null);
+    const speechRate = cleanSpeechRate(settings.speechRate ?? null);
+    const row = this.deps.db.transaction((tx) => {
+      const inserted = tx.insert(project).values({ name: clean, folder: '', category, targetSec, speechRate }).returning().get();
+      const folder = `${PROJECTS_DIR}/${inserted.id}`;
+      return tx.update(project).set({ folder }).where(eq(project.id, inserted.id)).returning().get();
+    });
+    for (const sub of PROJECT_FOLDERS) {
+      mkdirSync(join(this.dir(row), sub), { recursive: true });
+    }
+    this.deps.records.publish({ projectId: row.id, what: 'project' });
+    return row;
+  }
+
+  get(id: number): ProjectRow {
+    const row = this.deps.db.select().from(project).where(eq(project.id, id)).get();
+    if (row === undefined) {
+      throw new NotFoundError(`프로젝트를 찾을 수 없습니다(#${id}).`);
+    }
+    return row;
+  }
+
+  /** 프로젝트 폴더의 절대 경로. */
+  dir(row: ProjectRow): string {
+    return join(this.deps.home, row.folder);
+  }
+
+  /** 프로젝트 폴더의 절대 경로(DB 의 폴더 값이 `projects/<번호>` 꼴이 아니면 거부한다 — 홈 밖을 가리키지 못하게). */
+  dirOf(id: number): string {
+    const row = this.get(id);
+    if (!FOLDER.test(row.folder)) {
+      throw new InputError(`프로젝트 폴더 값이 잘못되었습니다(#${id}: ${row.folder}).`);
+    }
+    return this.dir(row);
+  }
+
+  list(): ProjectSummary[] {
+    return this.deps.db
+      .select()
+      .from(project)
+      .orderBy(desc(project.id))
+      .all()
+      .map((row) => this.summary(row));
+  }
+
+  summary(row: ProjectRow): ProjectSummary {
+    const s = readSnapshot(this.deps.db, this.deps.jobs, row.id);
+    const open = this.deps.db
+      .select({ id: question.id })
+      .from(question)
+      .where(and(eq(question.projectId, row.id), eq(question.status, 'OPEN')))
+      .all().length;
+    // 채팅은 보드와 탭의 「도는 중」으로 치지 않는다
+    const active = activeJobsOf(this.deps.jobs, row.id).find((j) => j.kind !== 'CHAT');
+    const stages = Object.fromEntries(
+      STAGES.map((stage) => {
+        const cur = currentVersion(s, stage);
+        return [stage, cur === null ? null : { version: cur.version, status: cur.status }];
+      }),
+    ) as ProjectSummary['stages'];
+    return {
+      id: row.id,
+      name: row.name,
+      stage: projectStage(s),
+      createdAt: row.createdAt.getTime(),
+      folderMissing: !existsSync(this.dir(row)),
+      materials: {
+        total: s.materials.length,
+        done: s.materials.filter((m) => m.status === 'DONE').length,
+        analyzing: s.materials.filter((m) => m.status === 'NEW' || m.status === 'ANALYZING').length,
+        failed: s.materials.filter((m) => m.status === 'FAILED').length,
+      },
+      briefs: s.briefs,
+      category: row.category,
+      targetSec: row.targetSec,
+      speechRate: row.speechRate,
+      settingsBlocked: refusal(() => decideSettings(s)),
+      reviewPending: reviewPending(s),
+      openQuestions: open,
+      stages,
+      activeJob:
+        active === undefined ? null : { id: active.id, kind: active.kind as JobKind, status: active.status as 'QUEUED' | 'RUNNING' },
+    };
+  }
+
+  rename(id: number, name: string): ProjectRow {
+    return this.update(id, { name });
+  }
+
+  /**
+   * 이름, 분류, 목표 길이를 고친다. 주지 않은 것은 그대로 두고, null 은 지운다(분류 없음, Claude 가 정함).
+   * 분류나 목표 길이가 실제로 바뀔 때만 상태 기계에 묻는다(단계 작업이 줄에 있거나 돌면 거절).
+   */
+  update(id: number, patch: ProjectPatch): ProjectRow {
+    const row = this.get(id);
+    const name = patch.name === undefined ? row.name : cleanName(patch.name);
+    const category = patch.category === undefined ? row.category : cleanCategory(patch.category);
+    const targetSec = patch.targetSec === undefined ? row.targetSec : cleanTarget(patch.targetSec);
+    const speechRate = patch.speechRate === undefined ? row.speechRate : cleanSpeechRate(patch.speechRate);
+    // 말하기 속도도 설정이다: 대본 작업이 도는 중에 바꾸면 저장하는 판과 화면의 속도가 어긋난다
+    const settingsChanged = category !== row.category || targetSec !== row.targetSec || speechRate !== row.speechRate;
+    if (settingsChanged) {
+      decideSettings(readSnapshot(this.deps.db, this.deps.jobs, id));
+    }
+    if (!settingsChanged && name === row.name) {
+      return row;
+    }
+    const updated = this.deps.db.update(project).set({ name, category, targetSec, speechRate }).where(eq(project.id, id)).returning().get();
+    this.deps.records.publish({ projectId: id, what: 'project' });
+    return updated;
+  }
+
+  /** 강의 영상의 자동 진행 설정(주제 승인, 대본 승인)을 고친다. 주지 않은 것은 그대로 둔다. 이미 넣은 작업에는 닿지 않는다. */
+  setLectureSettings(id: number, patch: Partial<LectureSettings>): ProjectRow {
+    const row = this.get(id);
+    const updated = this.deps.db
+      .update(project)
+      .set({
+        approveTopics: patch.approveTopics ?? row.approveTopics,
+        approveScripts: patch.approveScripts ?? row.approveScripts,
+        autoUpload: patch.autoUpload ?? row.autoUpload,
+        course: patch.course === undefined ? row.course : patch.course,
+      })
+      .where(eq(project.id, id))
+      .returning()
+      .get();
+    this.deps.records.publish({ projectId: id, what: 'project' });
+    return updated;
+  }
+
+  /** 프로젝트를 지운다: 작업을 멈추고, 행(자료·판·질문은 함께)과 폴더를 지운다. */
+  remove(id: number): void {
+    const dir = this.dirOf(id);
+    for (const job of activeJobsOf(this.deps.jobs, id)) {
+      this.deps.abortJob(job.id);
+    }
+    this.deps.db.delete(project).where(eq(project.id, id)).run();
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch (e) {
+      log.warn(`프로젝트 폴더를 지우지 못했습니다(${dir}): ${(e as Error).message}`);
+    }
+    this.deps.records.publish({ projectId: id, what: 'project' });
+  }
+
+  /** 단계가 바뀌었을 수 있다 — 지금 상태에서 다시 계산해 저장한다. */
+  refreshStage(id: number): void {
+    const stage = projectStage(readSnapshot(this.deps.db, this.deps.jobs, id));
+    this.deps.db.update(project).set({ stage }).where(eq(project.id, id)).run();
+  }
+}
+
+/** 상태 기계가 거절하면 그 이유, 받으면 null. */
+function refusal(check: () => void): string | null {
+  try {
+    check();
+    return null;
+  } catch (e) {
+    if (e instanceof TransitionError) {
+      return e.message;
+    }
+    throw e;
+  }
+}
+
+function cleanCategory(value: Category | null): Category | null {
+  if (value !== null && !(CATEGORIES as readonly string[]).includes(value)) {
+    throw new InputError(`분류는 ${CATEGORIES.map((c) => CATEGORY_LABELS[c]).join(', ')} 중에서 고르세요.`);
+  }
+  return value;
+}
+
+function cleanTarget(value: number | null): number | null {
+  if (value === null) {
+    return null;
+  }
+  if (!Number.isInteger(value)) {
+    throw new InputError('목표 길이(초)는 정수로 주세요.');
+  }
+  if (value < TARGET_MIN_SEC || value > TARGET_MAX_SEC) {
+    throw new InputError(`목표 길이는 ${TARGET_MIN_SEC / 60}분부터 ${TARGET_MAX_SEC / 60}분까지입니다.`);
+  }
+  return value;
+}
+
+function cleanSpeechRate(value: number | null): number | null {
+  if (value === null) {
+    return null;
+  }
+  const checked = checkSpeechRate(value);
+  if (!checked.ok) {
+    throw new InputError(checked.reason);
+  }
+  return checked.rate;
+}
+
+function cleanName(name: string): string {
+  const clean = name.replace(/\s+/g, ' ').trim();
+  if (clean === '') {
+    throw new InputError('프로젝트 이름을 넣으세요.');
+  }
+  if ([...clean].length > PROJECT_NAME_MAX_CHARS) {
+    throw new InputError(`프로젝트 이름은 ${PROJECT_NAME_MAX_CHARS}자까지입니다.`);
+  }
+  return clean;
+}

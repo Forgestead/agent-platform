@@ -1,0 +1,189 @@
+import { sql } from 'drizzle-orm';
+import { index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+
+import type { EpisodeStatus, Privacy } from '../api/lecture.ts';
+import type {
+  AssetKind,
+  AssetStatus,
+  Category,
+  Feedback,
+  MaterialNotes,
+  OutputStatus,
+  ProjectStage,
+  QuestionStatus,
+  StageData,
+  StageName,
+} from '../api/stage-data.ts';
+import type { EpisodeVisual } from '../api/visual.ts';
+import type { Chapter } from '../render/captions.ts';
+
+/**
+ * 영상 제품의 테이블(설계 6.6). 작업 줄의 `job`·`job_event`·`job_queue_pause` 는 core 것을 다시 내보낸다 — 그래야
+ * `bun run db:generate` 가 마이그레이션에 넣는다.
+ *
+ * 형식 규칙은 core 와 같다: 시각은 밀리초 정수(UTC), id 는 AUTOINCREMENT(화면이 번호로 가리킨다).
+ * 바꾼 뒤에는 `bun run db:generate <이름>` 으로 마이그레이션을 만든다(이미 낸 마이그레이션은 고치지 않는다).
+ */
+export { job, jobEvent, jobQueuePause } from '@forgestead/agent-core/jobs/schema.ts';
+// 「플랫폼 관리」 창의 요청(core)
+export { maintainTurn } from '@forgestead/agent-core/maintain/schema.ts';
+
+/** 지금 시각(밀리초). `unixepoch('subsec')` 는 macOS 의 옛 SQLite(3.39)에 없어 `julianday` 로 잰다(core 와 같다). */
+const NOW_MS = sql`(cast(round((julianday('now') - 2440587.5) * 86400000) as integer))`;
+
+const time = (name: string) => integer(name, { mode: 'timestamp_ms' });
+
+export const project = sqliteTable('project', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  name: text('name').notNull(),
+  /** 프로젝트 폴더(홈 기준 상대 경로, 예: `projects/3`). */
+  folder: text('folder').notNull(),
+  stage: text('stage').$type<ProjectStage>().notNull().default('MATERIAL'),
+  createdAt: time('created_at').notNull().default(NOW_MS),
+  /** 영상 분류(강의, 발표). null 이면 분류 없음(0.3.0 앞에 만든 프로젝트). */
+  category: text('category').$type<Category>(),
+  /** 목표 길이(초). null 이면 Claude 가 정한다. */
+  targetSec: integer('target_sec'),
+  /** 말하기 속도(초당 글자, 공백 제외). null 이면 기본(초당 7자). 0.8.0 에서 더했다. */
+  speechRate: real('speech_rate'),
+  /** 강의 영상: 주제 나누기 뒤 사람 승인을 기다린다. 0.11.0 에서 더했다. */
+  approveTopics: integer('approve_topics', { mode: 'boolean' }).notNull().default(false),
+  /** 강의 영상: 편의 화면 설계 뒤 사람 승인을 기다린다. */
+  approveScripts: integer('approve_scripts', { mode: 'boolean' }).notNull().default(false),
+  /** 강의 영상: 영상이 나오면 유튜브에 비공개로 올린다(연결했을 때만). 0.13.0 에서 더했다. */
+  autoUpload: integer('auto_upload', { mode: 'boolean' }).notNull().default(true),
+  /** 강의 영상: 과목 이름(유튜브 재생목록). null 이면 프로젝트 이름. */
+  course: text('course'),
+});
+
+export const asset = sqliteTable(
+  'asset',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    projectId: integer('project_id')
+      .notNull()
+      .references(() => project.id, { onDelete: 'cascade' }),
+    kind: text('kind').$type<AssetKind>().notNull(),
+    /** 파일 이름(자료는 `materials/`, 설명은 `briefs/` 안). */
+    file: text('file').notNull(),
+    mime: text('mime').notNull(),
+    /** 쪽/슬라이드 수(모르면 null). */
+    pages: integer('pages'),
+    /** 뽑은 글 파일(프로젝트 폴더 기준, PPTX 의 `materials/<파일>.pptx.md`). */
+    extractedFile: text('extracted_file'),
+    status: text('status').$type<AssetStatus>().notNull(),
+    analysis: text('analysis', { mode: 'json' }).$type<MaterialNotes>(),
+    /** 마지막 자료 분석 작업. */
+    jobId: integer('job_id'),
+    /** 분석 실패 이유. */
+    error: text('error'),
+    createdAt: time('created_at').notNull().default(NOW_MS),
+    /** 사람이 붙인 짧은 코멘트(자료와 설명 모두). 프롬프트에 함께 실린다. */
+    comment: text('comment'),
+  },
+  (t) => [index('idx_asset_project').on(t.projectId, t.id)],
+);
+
+export const stageOutput = sqliteTable(
+  'stage_output',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    projectId: integer('project_id')
+      .notNull()
+      .references(() => project.id, { onDelete: 'cascade' }),
+    stage: text('stage').$type<StageName>().notNull(),
+    version: integer('version').notNull(),
+    data: text('data', { mode: 'json' }).$type<StageData>().notNull(),
+    status: text('status').$type<OutputStatus>().notNull(),
+    /** 이 판에 남긴 검토 피드백(전체 글 + 항목별 코멘트). */
+    feedback: text('feedback', { mode: 'json' }).$type<Feedback>(),
+    /** 이 판을 만든 작업. */
+    jobId: integer('job_id'),
+    createdAt: time('created_at').notNull().default(NOW_MS),
+  },
+  (t) => [uniqueIndex('uq_stage_output_version').on(t.projectId, t.stage, t.version)],
+);
+
+export const question = sqliteTable(
+  'question',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    projectId: integer('project_id')
+      .notNull()
+      .references(() => project.id, { onDelete: 'cascade' }),
+    stage: text('stage').$type<StageName>().notNull(),
+    text: text('text').notNull(),
+    why: text('why').notNull(),
+    answer: text('answer'),
+    status: text('status').$type<QuestionStatus>().notNull(),
+    /** 질문을 남긴 작업. */
+    jobId: integer('job_id'),
+    createdAt: time('created_at').notNull().default(NOW_MS),
+    answeredAt: time('answered_at'),
+  },
+  (t) => [index('idx_question_project').on(t.projectId, t.id)],
+);
+
+/** 강의 영상의 편(설계 `docs/specs/2026-12-21-lecture-video.md`). 주제 나누기가 만들고 편 작업이 화면 설계를 채운다. */
+export const episode = sqliteTable(
+  'episode',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    projectId: integer('project_id')
+      .notNull()
+      .references(() => project.id, { onDelete: 'cascade' }),
+    /** 편 번호(1부터, 프로젝트 안에서). */
+    number: integer('number').notNull(),
+    title: text('title').notNull(),
+    goal: text('goal').notNull(),
+    covers: text('covers', { mode: 'json' }).$type<string[]>().notNull(),
+    targetSec: integer('target_sec').notNull(),
+    status: text('status').$type<EpisodeStatus>().notNull(),
+    visual: text('visual', { mode: 'json' }).$type<EpisodeVisual>(),
+    /** 마지막 작업(화면 설계나 렌더). */
+    jobId: integer('job_id'),
+    error: text('error'),
+    /** 렌더링한 영상의 길이(초). */
+    videoSec: real('video_sec'),
+    /** 렌더할 때 나온 유튜브 챕터(설명란에 붙인다). */
+    chapters: text('chapters', { mode: 'json' }).$type<Chapter[]>(),
+    /** 유튜브 영상 id. 올리지 않았으면 null. */
+    youtubeId: text('youtube_id'),
+    youtubePrivacy: text('youtube_privacy').$type<Privacy>(),
+    uploadedAt: time('uploaded_at'),
+    /** 썸네일을 넣지 못한 이유(채널 인증 전 등). */
+    thumbnailError: text('thumbnail_error'),
+    createdAt: time('created_at').notNull().default(NOW_MS),
+  },
+  (t) => [uniqueIndex('uq_episode_number').on(t.projectId, t.number)],
+);
+
+/**
+ * 연결한 유튜브 계정(한 행, id 1). 새로 고침 토큰은 이 PC 의 DB 에만 두고 API 응답에 싣지 않는다.
+ */
+export const youtubeAccount = sqliteTable('youtube_account', {
+  id: integer('id').primaryKey(),
+  channelId: text('channel_id').notNull(),
+  channelTitle: text('channel_title').notNull(),
+  refreshToken: text('refresh_token').notNull(),
+  connectedAt: time('connected_at').notNull().default(NOW_MS),
+});
+
+/** 과목 이름마다 만든 유튜브 재생목록. */
+export const youtubePlaylist = sqliteTable('youtube_playlist', {
+  course: text('course').primaryKey(),
+  playlistId: text('playlist_id').notNull(),
+});
+
+/** 키-값 설정(화면에서 바꾸는 값). */
+export const setting = sqliteTable('setting', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+});
+
+export type ProjectRow = typeof project.$inferSelect;
+export type AssetRow = typeof asset.$inferSelect;
+export type StageOutputRow = typeof stageOutput.$inferSelect;
+export type QuestionRow = typeof question.$inferSelect;
+export type EpisodeRow = typeof episode.$inferSelect;
+export type YouTubeAccountRow = typeof youtubeAccount.$inferSelect;
