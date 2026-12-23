@@ -7,6 +7,7 @@
 | `src/platform-switch.ts`, `src/PlatformSwitcher.tsx`, `src/styles/platform-switch.css` | 위 막대의 「플랫폼 전환」 메뉴 | 개발, 연구, 영상 |
 | `src/shortcuts.ts` | Alt 단축키 판별 | 개발, 연구, 영상 |
 | `src/maintain/`, `src/styles/maintain.css` | 「플랫폼 관리」 창과 렌치 단추 | 연구, 영상 |
+| `src/styles/base.css` | 카드, 단추, 칩, 배지, 스위치, 토스트, 문서 글의 기본 꼴 | 개발, 연구, 영상, 통합 틀 |
 | `src/md-lite.ts` | 작은 마크다운 | 연구, 영상 |
 
 개발은 관리 서버의 API 모양(2초마다 묻기, 응답 칸 이름)과 답변 마크다운이 달라 그 둘은 자기 것을 쓴다.
@@ -18,8 +19,15 @@
 - 한 화면만 쓰는 부품은 넣지 않는다. 둘째 화면이 쓰려 할 때 옮긴다.
 - core 에서는 `api/` 의 응답 파일만 가져온다. 다른 core 파일은 서버 코드라 화면 묶음에 딸려 간다.
 - 색은 쓰는 화면의 토큰(`--accent`, `--muted` 등)을 따른다. 부품이 놓이는 자리(여백, 순서)는 화면의 CSS 에 적는다.
-  화면의 `main.tsx` 가 자기 CSS 다음에 이 폴더의 CSS 를 가져온다.
+  화면의 `main.tsx` 가 자기 CSS 다음에 부품의 CSS 를 가져온다.
 - 받는 쪽은 `@forgestead/ui/<src 아래 경로>` 로 가져오고, 자기 `package.json` 에 적는다.
+
+## 기본 꼴(base.css)
+
+- 화면의 `main.tsx` 가 자기 CSS 보다 먼저 가져온다. 화면이 다르게 하려면 자기 CSS 에 다른 칸만 적는다(`.nav a { padding: 0 15px; }`).
+- 색 토큰은 여기 두지 않는다. 화면마다 자기 `ui.css` 맨 앞에 있고, core 의 `product:check` 와 화면의 대비 시험이 그 자리를 읽는다.
+- 둘 이상의 화면이 같은 이름으로 쓰는 꼴만 둔다. 같은 이름이 한 화면에서 다른 뜻이면(연구의 `.field`) 넣지 않는다.
+- 고치면 네 화면이 함께 바뀐다. 고치기 전과 뒤의 화면을 찍어 견준다.
 
 ## 플랫폼 전환 메뉴
 

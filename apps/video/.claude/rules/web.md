@@ -11,7 +11,7 @@ description: >-
 ## 구성
 
 - 화면 앱은 React 19 와 Vite 이고, 빌드 결과는 `server/static/app` 에 놓인다(`base` 는 `/app/`).
-- 모양(`src/styles/ui.css`)은 dev-agent 화면에서 옮겨 적은 것이다. 다른 저장소의 파일을 가져오지 않는다.
+- 기본 꼴(카드, 단추, 칩)은 `packages/ui` 의 `base.css` 에 있고, `src/styles/ui.css` 는 색 토큰과 영상의 꼴이다.
   이 제품에만 있는 모양은 `src/styles/video.css` 에 둔다.
 - 서버 응답 타입은 `@api/types.ts`, `@api/stage-data.ts`, `@api/peers.ts` 에서 가져온다. 화면에서 같은 타입을 다시
   정의하지 않는다.

@@ -24,7 +24,8 @@ paths:
 | 화면 공통 스타일  | `web/src/styles/screens.css` |
 | 화면마다의 스타일 | 그 화면 폴더의 CSS           |
 
-- `ui.css` 는 옛 화면에서 그대로 옮겼다.
+- 카드, 단추, 칩 같은 기본 꼴은 `packages/ui` 의 `base.css` 에 있고 `ui.css` 보다 먼저 싣는다. 고치면 네 화면이 함께 바뀐다.
+- `ui.css` 는 색 토큰과 개발에만 있는 꼴이다. 옛 화면에서 옮겼다.
 - `screens.css` 는 옛 `admin.css` 다.
 - 화면마다의 CSS 는 `.scr-<id>` 아래에 둔다.
 
