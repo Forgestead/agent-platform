@@ -45,6 +45,12 @@ describe('소개서', () => {
     expect(problems(parseManifest({ ...manifest, phone: { block: ['/other'], allow: 1 } }))).toEqual(['phone.block', 'phone.allow']);
   });
 
+  test('포인트 색은 없어도 되고, 있으면 #rrggbb 만 받는다', () => {
+    expect(parseManifest({ ...manifest, accent: { dark: '#1398ad', light: '#0B7A8F' } }).ok).toBe(true);
+    expect(problems(parseManifest({ ...manifest, accent: { dark: 'red;background:url(//x)' } }))).toEqual(['accent.dark', 'accent.light']);
+    expect(problems(parseManifest({ ...manifest, accent: null }))).toEqual(['accent']);
+  });
+
   test('틀이 쓰는 주소는 플랫폼 이름이 될 수 없다', () => {
     expect(['dev', 'research', 'video', 'my-tool'].every(validPlatformId)).toBe(true);
     expect(['api', 'mobile', 'Dev', '../x', ''].some(validPlatformId)).toBe(false);

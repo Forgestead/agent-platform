@@ -335,7 +335,7 @@ systemControlRoutes(app, { supervised, busy: () => services.busy(), exit: (code)
 | `ci.yml` | `.github/workflows/ci.yml` | 핵심 단계(`.bun-version`, frozen 설치, `product:check`, lint, typecheck, test, build)가 있다 |
 | `claude-md-rules.md` | `.claude/rules/claude-md-rules.md` | 글자까지 같다 |
 | `CLAUDE.skeleton.md` | `CLAUDE.md` | 뼈대는 점검하지 않는다. `CLAUDE.md` 는 200줄 미만, 120자, 금지 글자를 본다 |
-| `tokens.css` | `web/src/styles/ui.css` 맨 앞 두 블록 | 틀의 변수가 모두 같은 값이다(제품 변수는 더해도 된다) |
+| `tokens.css` | `web/src/styles/ui.css` 맨 앞 두 블록 | 틀의 변수가 모두 같은 값이다. 포인트 색(`--accent`, `--accent2`)은 있는지만 본다(제품 변수는 더해도 된다) |
 
 그 밖의 점검: 필수 파일, core 의존이 `workspace:*`(따로 있는 저장소에서는 설치본과 같은 판의 태그), `server/.bun-version` 과 `@types/bun` 이 core 와 같은 번호,
 설정 키가 `<제품>_AGENT_*` 나 공통 키(`ACCESS_ALLOWED_*`, `CLAUDE_EXE_COMMAND`, `FORGESTEAD_*`, `ANTHROPIC_API_KEY`),

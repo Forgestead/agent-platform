@@ -12,6 +12,12 @@ export const MANIFEST_PATH = '/api/shell/manifest';
 /** `GET` 으로 `Status`(status.ts)를 준다. */
 export const STATUS_PATH = '/api/shell/status';
 
+/** 플랫폼의 포인트 색(`#rrggbb`). 테마마다 하나다. */
+export interface Accent {
+  readonly dark: string;
+  readonly light: string;
+}
+
 export interface Manifest {
   readonly contract: number;
   /** 주소(`/<id>/`)와 폴더 이름에 쓴다. 영문 소문자, 숫자, `-`. */
@@ -24,6 +30,8 @@ export interface Manifest {
   readonly version: string;
   /** 메뉴 아이콘: 24x24 칸에 선으로 그리는 SVG path 의 `d`. 그림 파일이나 태그는 받지 않는다. */
   readonly icon: string;
+  /** 메뉴와 홈에서 이 플랫폼을 가려 볼 색. 플랫폼 화면의 `--accent` 와 같은 값이다. 없으면 틀이 색을 입히지 않는다. */
+  readonly accent?: Accent;
   /** 메뉴에서 눌렀을 때 여는 화면(플랫폼 안의 경로, `/` 로 시작) */
   readonly home: string;
   readonly phone: PhoneRules;

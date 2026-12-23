@@ -1,6 +1,6 @@
 {
   "name": "@forgestead/ui",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "플랫폼 화면이 함께 쓰는 부품: 상단바(사용량, 알림함), 플랫폼 전환 메뉴, 플랫폼 관리 창, 작은 마크다운, Alt 단축키 판별",
   "license": "Apache-2.0",
   "private": true,

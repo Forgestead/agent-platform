@@ -2,6 +2,10 @@
 
 0.x 동안은 minor 가 호환을 깰 수 있습니다. 깨는 버전에는 「올릴 때 고칠 것」을 적습니다.
 
+## 0.11.0 (2026-12-23)
+
+- `product/tokens.ts`: 포인트 색(`--accent`, `--accent2`)은 제품이 고릅니다. `product:check` 는 있는지만 봅니다.
+
 ## 0.10.0 (2026-12-23)
 
 - `usage/plan-reader.ts`, `usage/plan-usage.ts`, `usage/known-plan.ts`, `api/usage.ts`, `claude/plan-limits.ts`, `claude/silent-session.ts`: 구독
