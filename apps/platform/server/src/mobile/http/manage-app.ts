@@ -13,6 +13,11 @@ import { errorResponse, notFoundResponse, readBody } from './respond.ts';
 import { appBuilt } from './web-app.ts';
 
 const SETTINGS_BODY_MAX = 4096;
+const TAILSCALE_APP = 'https://tailscale.com/download';
+
+function qr(url: string): Promise<string> {
+  return QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
+}
 
 export interface ManageDeps {
   readonly store: DeviceStore;
@@ -77,6 +82,11 @@ export function manageApp(d: ManageDeps): Hono {
     return c.json((await d.tailscale.view(d.settings.get().publicUrl)) satisfies TailscaleView);
   });
 
+  // 폰 카메라로 읽어 폰용 앱을 받는 QR. 그 주소가 iPhone 과 Android 를 가른다
+  app.get('/tailscale/app.svg', async (c) => {
+    return c.body(await qr(TAILSCALE_APP), 200, { 'Content-Type': 'image/svg+xml' });
+  });
+
   app.post('/tailscale', async (c) => {
     const result = await d.tailscale.connect();
     if (result.ok) {
@@ -89,7 +99,7 @@ export function manageApp(d: ManageDeps): Hono {
     const started = d.pairing.start();
     const { publicUrl } = d.settings.get();
     const url = publicUrl === null ? null : `${publicUrl}/#pair=${started.code}`;
-    const svg = url === null ? null : await QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
+    const svg = url === null ? null : await qr(url);
     return c.json({ code: started.code, url, svg, expiresAt: started.expiresAt } satisfies PairingStarted, 201);
   });
 

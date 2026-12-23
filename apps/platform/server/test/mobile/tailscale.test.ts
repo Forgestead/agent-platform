@@ -127,6 +127,23 @@ describe('Tailscale 상태', () => {
     expect(r.phone?.detail).toBe('iphone 온라인');
   });
 
+  test('로그인된 계정과 테일넷의 기기를 알린다. 이 PC 가 먼저다', async () => {
+    const status = {
+      ...HTTPS,
+      Self: { DNSName: `${PC}.`, HostName: 'My Mac', OS: 'macOS', UserID: 7 },
+      User: { 7: { LoginName: 'me@github' }, 8: { LoginName: 'other@github' } },
+      Peer: { a: { HostName: 'localhost', DNSName: 'iphone.tail1234.ts.net.', OS: 'iOS', Online: false } },
+    };
+    const v = await new Tailscale(() => cli({ status }).exec, PORT).view(null);
+    expect(v.account).toBe('me@github');
+    expect(v.devices).toEqual([
+      { name: 'my-mac', os: 'macOS', online: true, self: true },
+      { name: 'iphone', os: 'iOS', online: false, self: false },
+    ]);
+    // 계정은 화면에만 보인다
+    expect(JSON.stringify(v.log)).not.toContain('me@github');
+  });
+
   test('저장된 주소로 이어져 있지 않으면 다시 연결하라고 알린다', async () => {
     expect((await look(cli({ status: HTTPS }).exec, URL)).address).toMatchObject({ state: 'todo' });
     expect((await look(cli({ status: HTTPS, serving: SERVING }).exec, URL)).address).toMatchObject({ state: 'ok' });
@@ -155,6 +172,13 @@ describe('Tailscale 상태', () => {
 
 // 스크립트가 진짜 명령을 자식으로 띄우는 꼴(macOS 의 /usr/local/bin/tailscale)
 describe.skipIf(isWindows())('명령 돌리기', () => {
+  const alive = (pid: number): boolean => {
+    try {
+      return process.kill(pid, 0);
+    } catch {
+      return false;
+    }
+  };
   const wrapped = (body: string): string[] => ['sh', '-c', `sh -c '${body}'; true`];
 
   test('찾던 글이 나오면 명령이 끝나지 않아도 바로 돌아온다', async () => {
@@ -167,8 +191,12 @@ describe.skipIf(isWindows())('명령 돌리기', () => {
   test('상한이 지나면 자식이 출력을 붙잡고 있어도 돌아오고, 자식까지 끝낸다', async () => {
     const r = await runCommand(wrapped('echo $$; sleep 30; true'), undefined, 500);
     expect(r).toMatchObject({ code: null, timedOut: true });
-    await Bun.sleep(100);
-    expect(() => process.kill(Number(r.text), 0)).toThrow();
+    // 죽인 프로세스의 번호는 OS 가 거둬 갈 때까지 잠깐 남는다
+    const until = Date.now() + 3_000;
+    while (alive(Number(r.text)) && Date.now() < until) {
+      await Bun.sleep(50);
+    }
+    expect(alive(Number(r.text))).toBe(false);
   });
 
   test('끝난 명령은 종료 코드와 글을 돌려준다', async () => {

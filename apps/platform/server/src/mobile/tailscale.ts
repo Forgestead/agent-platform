@@ -41,6 +41,8 @@ export class Tailscale {
     const serving = ready ? (json<ServeConfig>(await exec(['serve', 'status', '--json'])) ?? {}) : {};
     return {
       steps: stepsOf(state, state === null ? null : servedUrl(serving, state.name, this.#target), publicUrl),
+      account: state?.account ?? null,
+      devices: state?.devices ?? [],
       health: state?.health ?? [],
       log: [...this.#log],
     };

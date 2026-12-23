@@ -76,8 +76,21 @@ export interface TailscaleLogLine {
   readonly error: boolean;
 }
 
+/** 테일넷에 들어온 기기. 폰 등록(`DeviceView`)과는 다른 목록이다 */
+export interface TailscaleDevice {
+  readonly name: string;
+  /** `macOS`, `iOS`, `android` 따위 */
+  readonly os: string;
+  readonly online: boolean;
+  /** 이 PC */
+  readonly self: boolean;
+}
+
 /** `GET /api/mobile/tailscale` */
 export interface TailscaleView {
+  /** 이 PC 에 로그인된 Tailscale 계정. 폰도 같은 계정이어야 한다 */
+  readonly account: string | null;
+  readonly devices: readonly TailscaleDevice[];
   readonly steps: readonly TailscaleStep[];
   /** Tailscale 이 스스로 알리는 문제 */
   readonly health: readonly string[];

@@ -1,16 +1,25 @@
-import type { TailscaleStep } from '../api/mobile.ts';
+import type { TailscaleDevice, TailscaleStep } from '../api/mobile.ts';
 import type { CommandOutput } from './tailscale-cli.ts';
 
 /** Tailscale CLI 가 내놓은 것을 읽어 화면의 단계로 바꾼다. 명령을 돌리지 않는다. */
+
+interface RawDevice {
+  readonly HostName?: unknown;
+  readonly DNSName?: unknown;
+  readonly OS?: unknown;
+  readonly Online?: unknown;
+  readonly UserID?: unknown;
+}
 
 /** `tailscale status --json` 에서 쓰는 칸 */
 interface RawStatus {
   readonly Version?: unknown;
   readonly BackendState?: unknown;
-  readonly Self?: { readonly DNSName?: unknown };
+  readonly Self?: RawDevice;
   readonly CertDomains?: unknown;
   readonly Health?: unknown;
-  readonly Peer?: Readonly<Record<string, { readonly HostName?: unknown; readonly OS?: unknown; readonly Online?: unknown }>> | null;
+  readonly Peer?: Readonly<Record<string, RawDevice>> | null;
+  readonly User?: Readonly<Record<string, { readonly LoginName?: unknown }>> | null;
 }
 
 /** `tailscale serve status --json` 에서 쓰는 칸 */
@@ -30,7 +39,10 @@ export interface TailscaleState {
   /** 테일넷에서 HTTPS 인증서를 켰다 */
   readonly https: boolean;
   readonly health: readonly string[];
-  readonly phones: readonly { readonly name: string; readonly online: boolean }[];
+  /** 로그인된 계정 */
+  readonly account: string | null;
+  /** 이 PC 가 먼저다 */
+  readonly devices: readonly TailscaleDevice[];
 }
 
 const DOWNLOAD = 'https://tailscale.com/download';
@@ -38,7 +50,7 @@ const ADMIN = 'https://login.tailscale.com/admin';
 
 export function readState(out: CommandOutput): TailscaleState {
   const raw = json<RawStatus>(out);
-  const text = (v: unknown): string => (typeof v === 'string' ? v : '');
+  const running = raw?.BackendState === 'Running';
   return {
     backend: text(raw?.BackendState) || null,
     timedOut: out.timedOut === true,
@@ -47,10 +59,18 @@ export function readState(out: CommandOutput): TailscaleState {
     name: text(raw?.Self?.DNSName).replace(/\.$/, ''),
     https: Array.isArray(raw?.CertDomains) && raw.CertDomains.length > 0,
     health: Array.isArray(raw?.Health) ? raw.Health.filter((h) => typeof h === 'string') : [],
-    phones: Object.values(raw?.Peer ?? {})
-      .filter((p) => ['ios', 'android'].includes(text(p.OS).toLowerCase()))
-      .map((p) => ({ name: text(p.HostName), online: p.Online === true })),
+    account: text(raw?.User?.[String(raw.Self?.UserID)]?.LoginName) || null,
+    devices: running ? [deviceOf(raw.Self ?? {}, true), ...Object.values(raw.Peer ?? {}).map((p) => deviceOf(p, false))] : [],
   };
+}
+
+function text(v: unknown): string {
+  return typeof v === 'string' ? v : '';
+}
+
+/** iOS 는 `HostName` 을 `localhost` 로 알리기도 한다. 관리 화면과 같은 이름인 DNS 이름의 첫 마디를 먼저 쓴다. */
+function deviceOf(d: RawDevice, self: boolean): TailscaleDevice {
+  return { name: text(d.DNSName).split('.')[0] || text(d.HostName), os: text(d.OS), online: self || d.Online === true, self };
 }
 
 /** 이 PC 의 이름으로 연 HTTPS 주소 가운데 `target` 을 가리키는 것. 없으면 null */
@@ -131,14 +151,19 @@ function addressStep(https: boolean, served: string | null, publicUrl: string | 
     : { id: 'address', state: 'todo', detail: '저장된 주소가 이 PC로 연결되어 있지 않습니다. 「다시 연결」을 누르세요.' };
 }
 
-function phoneStep({ phones }: TailscaleState): TailscaleStep {
+function phoneStep({ devices }: TailscaleState): TailscaleStep {
+  const phones = devices.filter((d) => ['ios', 'android'].includes(d.os.toLowerCase()));
   const online = phones.filter((p) => p.online);
   if (online.length > 0) {
     return { id: 'phone', state: 'ok', detail: `${online.map((p) => p.name).join(', ')} 온라인` };
   }
   return phones.length > 0
-    ? { id: 'phone', state: 'todo', detail: `${phones.map((p) => p.name).join(', ')} 오프라인. 폰의 Tailscale 앱에서 연결을 켜세요.` }
-    : { id: 'phone', state: 'todo', detail: '폰에 Tailscale을 설치하고 이 PC와 같은 계정으로 로그인하세요.', link: DOWNLOAD };
+    ? { id: 'phone', state: 'todo', detail: `${phones.map((p) => p.name).join(', ')} 오프라인. 모바일의 Tailscale 앱에서 연결을 켜세요.` }
+    : {
+        id: 'phone',
+        state: 'todo',
+        detail: '아직 연결된 모바일이 없습니다. 모바일의 Tailscale 앱에서 이 PC와 같은 계정으로 로그인하세요.',
+      };
 }
 
 export function json<T>(out: CommandOutput): T | null {

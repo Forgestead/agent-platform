@@ -2,7 +2,7 @@ import type { MobileStatus, TailscaleResult, TailscaleStep, TailscaleStepId, Tai
 import { type FormEvent, useEffect, useState } from 'react';
 
 import { api } from '../lib/api.ts';
-import { usePolled } from '../lib/use-polled.ts';
+import type { Polled } from '../lib/use-polled.ts';
 import { Icon } from '../ui/bits.tsx';
 import { useAction } from '../ui/use-action.ts';
 
@@ -11,13 +11,24 @@ const STEP: Readonly<Record<TailscaleStepId, string>> = {
   install: 'Tailscale 설치',
   login: '로그인과 연결',
   https: 'HTTPS 인증서',
-  address: '폰에서 여는 주소',
-  phone: '폰의 Tailscale',
+  address: '모바일에서 여는 주소',
+  phone: '모바일의 Tailscale',
 };
 
+interface MobileConnectProps {
+  readonly status: MobileStatus;
+  readonly reload: () => Promise<void>;
+  readonly tail: Polled<TailscaleView>;
+}
+
+/** Tailscale 이 아닌 주소를 직접 넣어 쓴다. 그러면 Tailscale 의 단계와 기기를 보이지 않는다 */
+export function ownAddress(status: MobileStatus): boolean {
+  return status.publicUrl !== null && !status.publicUrl.includes('.ts.net');
+}
+
 /** 폰에서 열리는 주소를 만든다. 어느 단계에서 막혔는지, 무엇을 할지, 무엇을 했는지 보여 준다. */
-export function MobileConnect({ status, reload }: { readonly status: MobileStatus; readonly reload: () => Promise<void> }) {
-  const { value: view, error: unread, reload: look } = usePolled(api.mobile.tailscale, 4_000);
+export function MobileConnect({ status, reload, tail }: MobileConnectProps) {
+  const { value: view, error: unread, reload: look } = tail;
   const { busy, error, run } = useAction(() => Promise.all([reload(), look()]));
   const [answer, setAnswer] = useState<TailscaleResult | null>(null);
   const [connecting, setConnecting] = useState(false);
@@ -42,17 +53,15 @@ export function MobileConnect({ status, reload }: { readonly status: MobileStatu
     }
     // 허용된 것을 알아챈 때 한 번만 돈다
   }, [resume]);
-  // Tailscale 이 아닌 주소를 직접 넣어 쓰는 사람에게는 단계를 보이지 않는다
-  const own = status.publicUrl !== null && !status.publicUrl.includes('.ts.net');
   return (
     <section className="card">
       <h2>연결</h2>
       {status.publicUrl === null ? (
-        <p className="m">PC와 폰을 Tailscale로 연결하면 내 기기에서만 열리는 주소가 만들어집니다.</p>
+        <p className="m">PC와 모바일을 Tailscale로 연결하면 내 기기에서만 열리는 주소가 만들어집니다.</p>
       ) : (
         <p className="addr">{status.publicUrl}</p>
       )}
-      {own || view === null ? null : <Steps view={view} />}
+      {ownAddress(status) || view === null ? null : <Steps view={view} />}
       <div className="acts">
         <button
           type="button"
@@ -151,7 +160,7 @@ function OwnAddress({ reload }: { readonly reload: () => Promise<void> }) {
         <input
           type="url"
           required
-          aria-label="폰에서 여는 주소"
+          aria-label="모바일에서 여는 주소"
           placeholder="https://my-mac.tail1234.ts.net"
           value={url}
           onChange={(e) => setUrl(e.target.value)}

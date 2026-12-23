@@ -88,7 +88,7 @@ export function publicUrlOf(raw: unknown): string | null {
   }
   const local = url.protocol === 'http:' && url.hostname === 'localhost';
   if (url.protocol !== 'https:' && !local) {
-    throw badInput('폰의 웹앱은 HTTPS 주소에서만 됩니다. https://로 시작하는 주소를 입력하세요.');
+    throw badInput('모바일의 웹앱은 HTTPS 주소에서만 됩니다. https://로 시작하는 주소를 입력하세요.');
   }
   if (url.username !== '' || url.password !== '' || (url.pathname !== '/' && url.pathname !== '') || url.search !== '' || url.hash !== '') {
     throw badInput('주소에는 이름과 포트만 입력하세요(뒤에 경로 없이).');

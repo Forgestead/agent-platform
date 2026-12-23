@@ -47,7 +47,10 @@ export function deviceApp(d: DeviceAppDeps): Hono {
   app.use('/device/*', async (c, next) => {
     const origin = c.req.header('origin');
     if (origin !== undefined && origin !== d.settings.get().publicUrl) {
-      throw new HubError(403, '이 주소에서는 쓸 수 없습니다. PC의 「모바일 연동」 화면에 적힌 주소와 폰에서 연 주소가 같은지 확인하세요.');
+      throw new HubError(
+        403,
+        '이 주소에서는 쓸 수 없습니다. PC의 「모바일 연동」 화면에 적힌 주소와 모바일에서 연 주소가 같은지 확인하세요.',
+      );
     }
     c.header('Cache-Control', 'no-store');
     await next();

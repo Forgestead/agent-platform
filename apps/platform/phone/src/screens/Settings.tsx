@@ -22,7 +22,7 @@ export function Settings() {
         <Section title="알림">
           {status === null ? null : status.push ? (
             <>
-              <p>이 폰으로 알립니다. 잠금 화면에는 건수만 보입니다.</p>
+              <p>이 기기로 알립니다. 잠금 화면에는 건수만 보입니다.</p>
               {PUSH_KINDS.map(({ kind, name, what }) => {
                 const off = status.pushMuted.includes(kind);
                 return (
@@ -80,19 +80,19 @@ export function Settings() {
                 : '처음 승인하거나 일을 시킬 때 등록합니다.'}
           </p>
         </Section>
-        <Section title="이 폰">
+        <Section title="이 기기">
           <p>{status?.name ?? ''}</p>
           <p className="muted">
             플랫폼: {(platforms ?? []).map((p) => `${p.name} ${p.running ? (p.version ?? '켜짐') : '꺼짐'}`).join(', ') || '없음'}
           </p>
           <Act
             kind="danger"
-            ask="이 폰의 등록을 해제할까요? 다시 쓰려면 PC에서 코드를 새로 받아야 합니다."
+            ask="이 기기의 등록을 해제할까요? 다시 쓰려면 PC에서 코드를 새로 받아야 합니다."
             run={() => Promise.resolve(forget())}
           >
-            이 폰에서 등록 해제
+            이 기기에서 등록 해제
           </Act>
-          <p className="muted">잃어버린 폰은 PC의 「모바일 연동」 화면에서 해제하세요.</p>
+          <p className="muted">잃어버린 모바일은 PC의 「모바일 연동」 화면에서 해제하세요.</p>
         </Section>
       </main>
     </>

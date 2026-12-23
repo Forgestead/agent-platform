@@ -42,7 +42,7 @@ export function testHub(
     problem: null,
     tailscale: {
       connect: opts.connectTailscale ?? (() => Promise.resolve({ ok: false, result: '시험' })),
-      view: () => Promise.resolve({ steps: [], health: [], log: [] }),
+      view: () => Promise.resolve({ account: null, devices: [], steps: [], health: [], log: [] }),
     },
     appDir: opts.appDir ?? '/nonexistent',
     // 시험은 밖(푸시 서비스)으로 보내지 않는다. 넣지 않으면 늘 실패하는 가짜

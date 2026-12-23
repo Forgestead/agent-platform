@@ -1,7 +1,7 @@
 # Forgestead Agent Platform
 
 내 PC 에서 Claude Code 로 도는 에이전트 플랫폼입니다. 개발, 연구, 영상 가운데 필요한 것만 골라 설치하고, 한 화면에서 확인할 일과
-실행 중인 작업을 봅니다. 폰에서도 보고 답할 수 있습니다.
+실행 중인 작업을 봅니다. 모바일에서도 보고 답할 수 있습니다.
 
 > Local-first agent platforms powered by your own Claude Code: fix GitHub issues, run research, and produce videos from one dashboard.
 > The UI and docs are in Korean.
@@ -22,7 +22,7 @@
 | [영상](apps/video/README.md) | 자료로 유튜브 영상의 기획, 대본, 장면을 만들고 강의 영상을 생성합니다 |
 
 세 플랫폼은 서로 독립된 프로그램이라 하나만 설치해도 됩니다. 이들을 묶는 [통합 화면](apps/platform/README.md)이 설치, 업데이트, 알림,
-폰 연동을 맡습니다.
+모바일 연동을 맡습니다.
 
 ## 특징
 
@@ -55,7 +55,7 @@ cd apps/platform/server && bun run start
 
 | 폴더 | 내용 |
 |---|---|
-| `apps/platform` | 통합 화면과 폰 웹앱 |
+| `apps/platform` | 통합 화면과 모바일 웹앱 |
 | `apps/dev`, `apps/research`, `apps/video` | 플랫폼. 서로의 코드를 가져오지 않습니다 |
 | `packages/core` | Claude 실행기, 작업 줄, HTTP, DB 같은 공통 코어 |
 | `packages/ui`, `packages/contract` | 함께 쓰는 화면 부품, 통합 화면과 플랫폼 사이의 약속 |

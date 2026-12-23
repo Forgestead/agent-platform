@@ -151,7 +151,7 @@ function Files({ detail, reload }: { readonly detail: VideoProjectDetail; readon
           자료로 올리기
         </Act>
       </div>
-      <p className="muted">폰에서는 한 번에 30MB까지 올립니다.</p>
+      <p className="muted">모바일에서는 한 번에 30MB까지 올립니다.</p>
     </Section>
   );
 }
