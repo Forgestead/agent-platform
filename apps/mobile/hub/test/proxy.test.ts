@@ -28,6 +28,10 @@ describe('중계 경로 검사', () => {
     expect(blockedForDevice('dev', 'DELETE', '/api/workspaces/1')).toBe(true);
     expect(blockedForDevice('research', 'PATCH', '/api/projects/7/harness')).toBe(true);
     expect(blockedForDevice('research', 'POST', '/api/projects/7/harness/messages')).toBe(false);
+    for (const p of ['research', 'video'] as const) {
+      expect(blockedForDevice(p, 'POST', '/api/maintain')).toBe(true);
+      expect(blockedForDevice(p, 'POST', '/api/system/restart')).toBe(true);
+    }
     expect(blockedForDevice('video', 'PUT', '/api/settings')).toBe(true);
     expect(blockedForDevice('video', 'DELETE', '/api/projects/7')).toBe(true);
     expect(blockedForDevice('video', 'POST', '/api/episodes/7/upload')).toBe(false);

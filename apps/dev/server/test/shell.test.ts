@@ -1,0 +1,171 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { parseManifest, parseStatus } from '@forgestead/contract/parse.ts';
+import { blockedOnPhone } from '@forgestead/contract/phone.ts';
+import { afterAll, describe, expect, test } from 'bun:test';
+
+import type { IssueSessionView } from '../src/api/agent.ts';
+import type { WorkspaceRow } from '../src/api/lists.ts';
+import { createServices } from '../src/boot/services.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { openMemoryDatabase } from '../src/db/open.ts';
+import { createHandler } from '../src/http/app.ts';
+import type { Notice } from '../src/notify/notifications.ts';
+import { manifest } from '../src/shell/manifest.ts';
+import { pushLabel, shellStatus, type StatusInput } from '../src/shell/status.ts';
+
+const root = mkdtempSync(join(tmpdir(), 'dev-agent-shell-'));
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+const AT = '2026-12-23T04:00:00.000Z';
+const EMPTY: StatusInput = {
+  limit: { active: false, until: null, untilText: null, lastHitAt: null, message: null },
+  sessions: [],
+  busyIds: [],
+  asks: [],
+  workspaces: [],
+  talks: [],
+  maintain: { enabled: false, reason: '' },
+  inbox: [],
+};
+const session = (id: number, state: string, flags: Partial<IssueSessionView>): IssueSessionView =>
+  ({
+    id,
+    projectPath: 'acme/shop',
+    issueNumber: id,
+    issueTitle: `이슈 ${id}`,
+    state,
+    updatedAt: AT,
+    waiting: false,
+    active: true,
+    pending: false,
+    ...flags,
+  }) as IssueSessionView;
+const inbox = (id: number, n: Partial<Notice>): Notice => ({
+  id,
+  kind: 'issue',
+  level: 'info',
+  title: '알림',
+  body: null,
+  link: null,
+  createdAt: new Date(AT),
+  ...n,
+});
+
+function build(input: Partial<StatusInput>) {
+  const parsed = parseStatus(shellStatus({ ...EMPTY, ...input }, new Date(AT)));
+  if (!parsed.ok) {
+    throw new Error(parsed.problems.join('\n'));
+  }
+  return parsed.value;
+}
+
+test('소개서와 상태를 두 주소로 준다', async () => {
+  const config = loadConfig({ ISSUE_ENABLED: 'false', FORGESTEAD_PEERS: 'off' }, new Map(), root);
+  const database = openMemoryDatabase();
+  const services = createServices(config, database);
+  try {
+    const handler = createHandler(config, { status: services.status, routes: services.routes });
+    const get = async (path: string): Promise<unknown> => (await handler(new Request(`http://127.0.0.1:${config.port}${path}`))).json();
+    expect(parseManifest(await get('/api/shell/manifest'))).toMatchObject({ ok: true, value: { id: 'dev', version: config.version } });
+    expect(parseStatus(await get('/api/shell/status'))).toMatchObject({
+      ok: true,
+      value: { health: { state: 'ok' }, turns: [], jobs: [] },
+    });
+  } finally {
+    services.stop();
+    database.close();
+  }
+});
+
+test('폰에서 설정과 폴더 등록을 막고, 일과 작업 공간의 대화는 연다', () => {
+  const { phone } = manifest('1.0.0');
+  const blocked = (path: string): boolean => blockedOnPhone(phone, 'POST', path);
+  for (const path of [
+    '/api/maintain/ask',
+    '/api/system/restart',
+    '/api/mcp-servers',
+    '/api/workspaces',
+    '/api/workspaces/3',
+    '/api/workspaces/turns/3/revert',
+  ]) {
+    expect([path, blocked(path)]).toEqual([path, true]);
+  }
+  for (const path of [
+    '/api/workspaces/3/ask',
+    '/api/workspaces/approvals/3',
+    '/api/workspaces/turns/3/abort',
+    '/api/agent/reply',
+    '/api/research',
+    '/api/routines',
+  ]) {
+    expect([path, blocked(path)]).toEqual([path, false]);
+  }
+});
+
+describe('상태', () => {
+  test('사람을 기다리는 이슈는 내 차례, 답을 받아 도는 중이면 도는 작업', () => {
+    const got = build({
+      busyIds: [2],
+      sessions: [
+        session(1, 'DESIGN_WAIT', { waiting: true }),
+        session(2, 'REVIEW_WAIT', { waiting: true }),
+        session(3, 'NEW', { pending: true, active: false }),
+        session(4, 'DONE', { active: false }),
+      ],
+    });
+    expect(got.turns).toEqual([
+      { id: 'issue-1-DESIGN_WAIT', title: '이슈 1', href: '/agent#s=1', at: AT, ask: '설계 확인', place: 'acme/shop#1' },
+    ]);
+    expect(got.jobs.map((j) => [j.id, j.state])).toEqual([
+      ['issue-2', 'running'],
+      ['issue-3', 'queued'],
+    ]);
+  });
+
+  test('작업 공간: 실행 확인을 기다리면 내 차례, 아니면 도는 작업', () => {
+    const row = { id: 1, name: '블로그', runningThread: 7, waiting: 1 } as WorkspaceRow;
+    const talks = [{ workspaceId: 1, workspace: '블로그', id: 7, turns: 1, title: '글 고치기', state: 'RUNNING', updatedAt: AT }];
+    const got = build({
+      workspaces: [row, { ...row, id: 2, runningThread: 8, waiting: 0 }, { ...row, id: 3, runningThread: null }],
+      talks,
+    });
+    expect(got.turns).toMatchObject([{ title: '글 고치기', href: '/workspace#w=1&t=7', ask: '실행 확인', place: '블로그' }]);
+    expect(got.jobs).toMatchObject([{ title: '블로그', state: 'running' }]);
+  });
+
+  test('알림: 화면 주소가 아닌 링크는 첫 화면으로, 한도는 쉬는 중으로', () => {
+    const got = build({
+      limit: { ...EMPTY.limit, active: true, message: '5시간 한도' },
+      inbox: [inbox(1, { link: '#maintain', level: 'err' }), inbox(2, { link: '/agent#ref=a', level: 'wait' })],
+    });
+    expect(got.health).toEqual({ state: 'limited', message: '5시간 한도' });
+    expect(got.notices.map((n) => [n.href, n.level])).toEqual([
+      ['/home', 'error'],
+      ['/agent#ref=a', 'info'],
+    ]);
+  });
+
+  test('폰으로 보낼 갈래: 사람이 멈춘 것, 진행 안내, 겹치는 오류는 보내지 않는다', () => {
+    const cases: readonly [string, string, string, string | null][] = [
+      ['issue', 'info', '⏰ 확인을 기다립니다', '오래 기다린 확인'],
+      ['issue', 'info', 'PR 올림 a/b#1', 'PR 올림'],
+      ['issue', 'ok', '완료 a/b#1', '이슈 완료'],
+      ['issue', 'err', '실패 a/b#1', '이슈 실패'],
+      ['issue', 'warn', 'Claude 사용량 한도', 'Claude 사용량 한도'],
+      ['issue', 'warn', '중단 a/b#1 (사용자 요청)', null],
+      ['issue', 'wait', '설계안 a/b#1', null],
+      ['workspace', 'ok', '블로그 완료', '작업 공간 답'],
+      ['workspace', 'warn', '블로그 확인 필요', null],
+      ['research', 'ok', '리서치 #1 완료', '질의 완료'],
+      ['research', 'warn', '리서치 #1 중단', null],
+      ['research', 'err', "루틴 'a' 접수 실패", '루틴 접수 실패'],
+      ['system', 'err', '오류: 이슈 에이전트 멈춤', null],
+      ['system', 'err', '오류: DB', '플랫폼 오류'],
+      ['maintain', 'ok', '플랫폼 관리 완료', null],
+    ];
+    expect(cases.map(([kind, level, title]) => pushLabel({ kind, level, title }))).toEqual(cases.map((c) => c[3]));
+  });
+});

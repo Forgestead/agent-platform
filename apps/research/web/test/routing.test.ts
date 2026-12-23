@@ -1,7 +1,7 @@
 import type { ChatTurn, ReferenceView } from '@api/views.ts';
 import { describe, expect, test } from 'bun:test';
 
-import { hrefOf, queryId, tabOf, TABS } from '../src/lib/router.ts';
+import { hrefOf, queryId, splitProject, tabOf, TABS } from '../src/lib/router.ts';
 import { dividerFlags } from '../src/screens/chat/Chat.tsx';
 import { suggestKeywords } from '../src/screens/literature/Search.tsx';
 import { recordHref, recordItems } from '../src/ui/bits.tsx';
@@ -30,6 +30,12 @@ describe('router', () => {
     expect(queryId(new URLSearchParams('id=0'), 'id')).toBeNull();
     expect(queryId(new URLSearchParams('id=x'), 'id')).toBeNull();
     expect(queryId(new URLSearchParams(''), 'id')).toBeNull();
+  });
+
+  test('밖에서 온 링크의 프로젝트는 읽고 주소에서 뺀다', () => {
+    expect(splitProject('?project=2&id=5')).toEqual({ projectId: 2, search: '?id=5' });
+    expect(splitProject('?project=x')).toEqual({ projectId: null, search: '' });
+    expect(splitProject('?tab=a%20b')).toEqual({ projectId: null, search: '?tab=a%20b' });
   });
 });
 

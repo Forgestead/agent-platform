@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
+import { buildStatus, clip } from '../src/build.ts';
 import { compatibility, CONTRACT_VERSION, type Manifest, validPlatformId } from '../src/manifest.ts';
 import { LIST_MAX, parseManifest, parseStatus } from '../src/parse.ts';
 import { blockedOnPhone, matches, validPattern } from '../src/phone.ts';
@@ -92,5 +93,44 @@ describe('폰에서 막기', () => {
     expect(blockedOnPhone(manifest.phone, 'POST', '/api/system/ping')).toBe(false);
     expect(blockedOnPhone(manifest.phone, 'DELETE', '/api/projects/3')).toBe(true);
     expect(blockedOnPhone(manifest.phone, 'POST', '/api/projects/3/chat')).toBe(false);
+  });
+});
+
+describe('상태 만들기', () => {
+  const later = '2026-12-23T05:00:00.000Z';
+
+  test('차례를 맞춘다: 내 차례는 오래된 것부터, 도는 작업 먼저, 알림은 새것부터', () => {
+    const [turn, job, notice] = [status.turns[0]!, status.jobs[0]!, status.notices[0]!];
+    const built = buildStatus({
+      ...status,
+      turns: [{ ...turn, id: 'new', at: later }, turn],
+      jobs: [
+        { ...job, id: 'wait', state: 'queued' },
+        { ...job, at: later },
+      ],
+      notices: [notice, { ...notice, id: 'new', at: later }],
+    });
+    expect([built.turns, built.jobs, built.notices].map((l) => l.map((i) => i.id))).toEqual([
+      ['new', 'issue-3'].reverse(),
+      ['job-1', 'wait'],
+      ['new', 'n-1'],
+    ]);
+  });
+
+  test('상한을 넘는 글과 목록을 잘라 늘 점검을 지난다', () => {
+    const many = Array.from({ length: 300 }, (_, i) => ({ ...status.notices[0]!, id: `n-${i}`, title: '가'.repeat(400) }));
+    const built = buildStatus({
+      health: { state: 'error', message: ' ' },
+      turns: [{ ...status.turns[0]!, title: ' \n ', ask: '나'.repeat(99), place: ' ' }],
+      jobs: many.map((n) => ({ ...status.jobs[0]!, id: n.id, place: '다'.repeat(300) })),
+      notices: many,
+    });
+    expect(problems(parseStatus(built))).toEqual([]);
+    expect(built.turns[0]).toMatchObject({ title: '(제목 없음)', place: null });
+  });
+
+  test('자를 때 글자를 반으로 가르지 않는다', () => {
+    expect(clip('ab😀cd', 4)).toBe('ab…');
+    expect(clip('두 줄\n  글', 10)).toBe('두 줄 글');
   });
 });

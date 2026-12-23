@@ -81,8 +81,13 @@ export function parseManifest(v: unknown): Parsed<Manifest> {
 
 /** 상태의 목록이 이보다 길면 받지 않는다(틀의 화면과 폰이 느려지지 않게). */
 export const LIST_MAX = 200;
+/** 글의 상한(자) */
+export const TITLE_MAX = 300;
+export const PLACE_MAX = 200;
+export const ASK_MAX = 60;
+export const MESSAGE_MAX = 500;
 
-const ITEM = { id: text(200), title: text(300), href: path, at: time } as const;
+const ITEM = { id: text(200), title: text(TITLE_MAX), href: path, at: time } as const;
 
 export function parseStatus(v: unknown): Parsed<Status> {
   const problems = fields(v, '', { contract });
@@ -91,9 +96,9 @@ export function parseStatus(v: unknown): Parsed<Status> {
   }
   return result(v, [
     ...problems,
-    ...fields(v.health, 'health', { state: oneOf('ok', 'limited', 'error'), message: orNull(text(500)) }),
-    ...list(v.turns, 'turns', LIST_MAX, { ...ITEM, ask: text(60), place: orNull(text(200)) }),
-    ...list(v.jobs, 'jobs', LIST_MAX, { ...ITEM, state: oneOf('running', 'queued'), place: orNull(text(200)) }),
+    ...fields(v.health, 'health', { state: oneOf('ok', 'limited', 'error'), message: orNull(text(MESSAGE_MAX)) }),
+    ...list(v.turns, 'turns', LIST_MAX, { ...ITEM, ask: text(ASK_MAX), place: orNull(text(PLACE_MAX)) }),
+    ...list(v.jobs, 'jobs', LIST_MAX, { ...ITEM, state: oneOf('running', 'queued'), place: orNull(text(PLACE_MAX)) }),
     ...list(v.notices, 'notices', NOTICE_MAX, { ...ITEM, level: oneOf('ok', 'info', 'warn', 'error'), push: orNull(text(30)) }),
   ]);
 }

@@ -1,0 +1,142 @@
+import type { Job as JobRow } from '@forgestead/agent-core/jobs/schema.ts';
+import { buildStatus } from '@forgestead/contract/build.ts';
+import type { Job, Notice, Status, Turn } from '@forgestead/contract/status.ts';
+
+import type { TaskState } from '../api/harness.ts';
+import { JOB_KINDS, type JobKind, jobKindLabel } from '../api/research.ts';
+import type { Services } from '../boot/services.ts';
+
+/** 화면에서 주고받는 대화는 끝나도 알리지 않는다. 연구실의 역할 차례(`H_*`)는 작업의 끝으로 한 번만 알린다. */
+const NOTICE_KINDS = JOB_KINDS.filter((k) => k !== 'CHAT' && k !== 'CHAT_RUN');
+/** 끝난 연구실 작업의 알림. 취소와 바뀐 것 없음은 알리지 않는다. */
+const TASK_ENDS: Partial<Record<TaskState, { readonly level: Notice['level']; readonly text: string; readonly push: string }>> = {
+  MERGED: { level: 'ok', text: '병합됨', push: '연구실 작업 완료' },
+  FAILED: { level: 'error', text: '실패', push: '연구실 작업 실패' },
+  ESCALATED: { level: 'warn', text: '사람 판단 필요', push: '연구실 판단' },
+};
+
+/** 통합 틀에 내는 상태. */
+export function shellStatus(s: Services): Status {
+  const turns: Turn[] = [];
+  const jobs: Job[] = [];
+  const notices: Notice[] = [];
+  const names = new Map<number, string>();
+  for (const p of s.projects.list()) {
+    names.set(p.id, p.name);
+    const planning = s.jobs.planningCheck(p.id);
+    for (const e of s.experiments.list(p.id).filter((x) => x.status === 'PLANNED' && !planning(x))) {
+      turns.push({
+        // 다시 계획하면 다른 작업이 남긴 새 계획이라 새 차례로 본다
+        id: `experiment-${e.id}-${e.jobId ?? 0}`,
+        title: `실험 ${String(e.no).padStart(2, '0')}: ${e.title}`,
+        href: `/experiments?project=${p.id}&id=${e.id}`,
+        at: e.createdAt.toISOString(),
+        ask: '실험 계획 승인',
+        place: p.name,
+      });
+    }
+    const lab = `/lab?project=${p.id}`;
+    for (const a of s.harnessStore.approvals(p.id).filter((x) => x.state === 'PENDING')) {
+      turns.push({ id: `approval-${a.id}`, title: a.title, href: lab, at: a.createdAt.toISOString(), ask: '연구실 승인', place: p.name });
+    }
+    for (const t of s.harnessStore.tasks(p.id)) {
+      const end = TASK_ENDS[t.state];
+      if (end !== undefined) {
+        notices.push({
+          id: `task-${t.id}-${t.state}`,
+          title: `${t.title} ${end.text}`,
+          href: `${lab}&task=${t.id}`,
+          at: t.updatedAt.toISOString(),
+          level: end.level,
+          push: end.push,
+        });
+      }
+    }
+  }
+  const place = (projectId: number): string | null => names.get(projectId) ?? null;
+  for (const j of s.jobs.active()) {
+    const running = j.status === 'RUNNING';
+    jobs.push({
+      id: `job-${j.id}`,
+      title: jobTitle(j),
+      href: jobHref(j),
+      at: ((running ? j.startedAt : null) ?? j.createdAt).toISOString(),
+      state: running ? 'running' : 'queued',
+      place: place(Number(j.scope)),
+    });
+  }
+  for (const r of s.harnessStore.activeRuns()) {
+    jobs.push({
+      id: `run-${r.id}`,
+      title: `실험 실행: ${r.profile}`,
+      href: `/lab?project=${r.projectId}&run=${r.id}`,
+      at: r.startedAt.toISOString(),
+      state: 'running',
+      place: place(r.projectId),
+    });
+  }
+  const maintain = s.maintain.overview(1);
+  if (maintain.enabled && maintain.runningThread !== null) {
+    const row = maintain.threads.find((t) => t.id === maintain.runningThread);
+    jobs.push({
+      id: `maintain-${maintain.runningThread}`,
+      title: row?.title ?? '플랫폼 관리',
+      href: '/',
+      at: new Date(row?.updatedAt ?? Date.now()).toISOString(),
+      state: 'running',
+      place: '플랫폼 관리',
+    });
+  }
+  for (const j of s.jobs.list(null, { kinds: NOTICE_KINDS }).filter((x) => x.status === 'DONE' || x.status === 'FAILED')) {
+    const done = j.status === 'DONE';
+    notices.push({
+      id: `job-${j.id}`,
+      title: `${jobTitle(j)} ${done ? '완료' : '실패'}`,
+      href: jobHref(j),
+      at: (j.finishedAt ?? j.createdAt).toISOString(),
+      level: done ? 'ok' : 'error',
+      // 계획이 나온 것은 「실험 계획 승인」 차례로 알린다
+      push: !done ? '작업 실패' : j.kind === 'EXP_PLAN' ? null : '작업 완료',
+    });
+  }
+  const queue = s.jobs.queue.status();
+  const limited = queue.pausedUntil !== null;
+  return buildStatus({
+    health: { state: limited ? 'limited' : 'ok', message: limited ? (queue.pauseReason ?? '사용량 한도로 쉬는 중입니다.') : null },
+    turns,
+    jobs,
+    notices,
+  });
+}
+
+/** 작업 제목은 「종류: 내용」 꼴이다. 내용이 종류와 같으면(「현황 정리: 현황 정리」) 한 번만 쓴다. */
+function jobTitle(j: JobRow): string {
+  const kind = jobKindLabel(j.kind);
+  return j.title === `${kind}: ${kind}` ? kind : j.title;
+}
+
+/** 그 작업의 결과를 보는 화면. */
+function jobHref(j: JobRow): string {
+  const input = (j.input ?? {}) as { readonly referenceId?: unknown; readonly experimentId?: unknown };
+  const at = (path: string, key?: string, id?: unknown): string =>
+    `${path}?project=${j.scope}${key !== undefined && typeof id === 'number' ? `&${key}=${id}` : ''}`;
+  switch (j.kind as JobKind | 'H_MANAGER' | 'H_WORK' | 'H_VERIFY') {
+    case 'ANALYZE':
+      return at('/literature', 'ref', input.referenceId);
+    case 'COMPARE':
+    case 'SEARCH':
+      return at('/literature');
+    case 'CHAT':
+    case 'CHAT_RUN':
+      return at('/chat', 'job', j.id);
+    case 'EXP_PLAN':
+    case 'EXP_RUN':
+      return at('/experiments', 'id', input.experimentId);
+    case 'H_MANAGER':
+    case 'H_WORK':
+    case 'H_VERIFY':
+      return at('/lab');
+    default:
+      return at('/');
+  }
+}

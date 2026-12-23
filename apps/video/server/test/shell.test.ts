@@ -1,0 +1,81 @@
+import { parseManifest, parseStatus } from '@forgestead/contract/parse.ts';
+import { blockedOnPhone } from '@forgestead/contract/phone.ts';
+import type { Status } from '@forgestead/contract/status.ts';
+import { afterEach, expect, test } from 'bun:test';
+
+import { episode } from '../src/db/schema.ts';
+import { samplePlan } from './support/fixtures.ts';
+import { type Harness, harness } from './support/harness.ts';
+import { client } from './support/http.ts';
+
+let h: Harness;
+afterEach(async () => {
+  await h.close();
+});
+
+async function status(): Promise<Status> {
+  const parsed = parseStatus(await (await client(h).get('/api/shell/status')).json());
+  if (!parsed.ok) {
+    throw new Error(parsed.problems.join('\n'));
+  }
+  return parsed.value;
+}
+
+test('소개서는 약속을 지키고, 폰에서 설정과 지우기를 막고 일은 연다', async () => {
+  h = harness();
+  const parsed = parseManifest(await (await client(h).get('/api/shell/manifest')).json());
+  if (!parsed.ok) {
+    throw new Error(parsed.problems.join('\n'));
+  }
+  expect(parsed.value).toMatchObject({ id: 'video', label: '영상', version: h.config.version });
+  const blocked = (method: string, path: string): boolean => blockedOnPhone(parsed.value.phone, method, path);
+  expect(blocked('PUT', '/api/settings/google')).toBe(true);
+  expect(blocked('POST', '/api/youtube/disconnect')).toBe(true);
+  expect(blocked('DELETE', '/api/projects/3')).toBe(true);
+  expect(blocked('POST', '/api/system/restart')).toBe(true);
+  expect(blocked('POST', '/api/projects')).toBe(false);
+  expect(blocked('POST', '/api/projects/3/chat')).toBe(false);
+  expect(blocked('POST', '/api/projects/3/stages/PLAN/approve')).toBe(false);
+});
+
+test('상태: 줄 선 작업, 승인을 기다리는 판, 답할 질문', async () => {
+  h = harness();
+  const p = h.projects.create('신제품 소개');
+  h.assets.writeBrief(p.id, 'a.md', '설명');
+  const job = h.stages.run(p.id, 'PLAN');
+  expect((await status()).jobs).toMatchObject([
+    { id: `job-${job.id}`, state: 'queued', place: '신제품 소개', href: `/projects/${p.id}/plan` },
+  ]);
+
+  h.stages.ask(p.id, 'PLAN', job.id, '대상 나이는?', '말투');
+  const version = h.stages.save(p.id, 'PLAN', job.id, samplePlan(1, '첫 기획'));
+  h.jobs.finish(job.id, 'DONE');
+  const found = await status();
+  expect(found.jobs).toEqual([]);
+  expect(found.turns.map((t) => [t.title, t.ask, t.href]).sort()).toEqual([
+    ['대상 나이는?', '질문 답하기', `/projects/${p.id}/plan`],
+    ['신제품 소개 기획 1판', '기획 승인', `/projects/${p.id}/plan`],
+  ]);
+  // 판이 나온 것은 승인 차례로 알리므로 폰에 두 번 보내지 않는다
+  expect(found.notices).toMatchObject([{ id: `job-${job.id}`, level: 'ok', push: null }]);
+
+  h.stages.approve(p.id, 'PLAN', version.id);
+  expect((await status()).turns.map((t) => t.ask)).toEqual(['질문 답하기']);
+});
+
+test('상태: 강의는 사람이 보기로 한 것만 내 차례', async () => {
+  h = harness();
+  const p = h.projects.create('운영체제', { category: 'LECTURE' });
+  const row = { projectId: p.id, goal: 'g', covers: [], targetSec: 180 };
+  h.database.db
+    .insert(episode)
+    .values([
+      { ...row, number: 1, title: '하나', status: 'WRITTEN' },
+      { ...row, number: 2, title: '둘', status: 'UPLOADED', youtubeId: 'x', youtubePrivacy: 'private' },
+      { ...row, number: 3, title: '셋', status: 'UPLOADED', youtubeId: 'y', youtubePrivacy: 'public' },
+    ])
+    .run();
+  expect((await status()).turns).toMatchObject([{ title: '2편: 둘', ask: '영상 공개 확인', href: `/projects/${p.id}/lecture` }]);
+  h.projects.setLectureSettings(p.id, { approveScripts: true });
+  expect((await status()).turns.map((t) => t.ask).sort()).toEqual(['대본 승인', '영상 공개 확인']);
+});

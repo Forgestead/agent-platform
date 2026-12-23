@@ -37,8 +37,10 @@ export const DEVICE_BLOCKED: Readonly<Record<PlatformId, readonly string[]>> = {
     '/api/issue-automation', // 자동 병합
     '/api/workspaces', // 폴더 등록과 설정, 되돌리기, 지우기(대화는 아래 DEVICE_ALLOWED)
   ],
-  research: [],
+  research: ['/api/maintain', '/api/system'],
   video: [
+    '/api/maintain',
+    '/api/system',
     '/api/settings', // Google 키
     '/api/youtube', // 유튜브 연결과 끊기
   ],

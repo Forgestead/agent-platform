@@ -31,7 +31,7 @@ interface Item {
 }
 
 export interface Turn extends Item {
-  /** 할 일(`설계 확인`, `대본 승인`) */
+  /** 할 일(`설계 확인`, `대본 승인`). 폰 알림에도 이 글과 건수가 가므로 이름이나 제목을 넣지 않는다. */
   readonly ask: string;
   /** 어디의 일인지(프로젝트, 저장소 이름). 없으면 null. */
   readonly place: string | null;

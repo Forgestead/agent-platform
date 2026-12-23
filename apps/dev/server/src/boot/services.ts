@@ -21,6 +21,7 @@ import { notificationRoutes } from '../http/notification-routes.ts';
 import { platformRoutes } from '../http/platform-routes.ts';
 import { researchRoutes } from '../http/research-routes.ts';
 import { routineRoutes } from '../http/routine-routes.ts';
+import { shellRoutes } from '../http/shell-routes.ts';
 import { skillRoutes } from '../http/skill-routes.ts';
 import { usageRoutes } from '../http/usage-routes.ts';
 import { workspaceRoutes } from '../http/workspace-routes.ts';
@@ -37,7 +38,7 @@ import { IssuePrompts } from '../issue/prompts.ts';
 import { IssueReferences } from '../issue/references.ts';
 import { PrReviewStore } from '../issue/review-store.ts';
 import { IssueScheduler } from '../issue/scheduler.ts';
-import { IssueSessionStore } from '../issue/session-store.ts';
+import { IssueSessionStore, sessionView } from '../issue/session-store.ts';
 import { automationStats } from '../issue/stats.ts';
 import { VerifyService } from '../issue/verify.ts';
 import { locateRepo } from '../maintain/commands.ts';
@@ -57,6 +58,7 @@ import { RoutineService } from '../routine/routine-service.ts';
 import { RoutineStore } from '../routine/routine-store.ts';
 import { agentSettings } from '../setting/agent-settings.ts';
 import { Settings } from '../setting/settings.ts';
+import { shellStatus } from '../shell/status.ts';
 import { appliesTo } from '../skill/skill.ts';
 import { SkillService } from '../skill/skill-service.ts';
 import { SkillStore } from '../skill/skill-store.ts';
@@ -286,6 +288,20 @@ export function createServices(config: AppConfig, database: AppDatabase, options
       // 상단바의 플랫폼 전환 메뉴: GET /api/platforms(세 제품의 상태), GET /api/platforms/self(자기 소개 — 꺼 두면 404).
       // 연동 카드의 GET /api/platform 과는 다른 경로다. 알림 파일 쓰기(announcePlatform)는 요청을 받기 시작한 뒤 main.ts 가 한다
       (app) => peerRoutes(app, { self: devSelf(config), opts: config.peers }),
+      // 통합 틀이 읽는 소개서와 상태
+      shellRoutes(config.version, () => {
+        const spaces = workspaces.overview();
+        return shellStatus({
+          limit: usage.limitInfo(),
+          sessions: issues.enabled() ? issues.recentLight(200).map(sessionView) : [],
+          busyIds: issues.busySessionIds(),
+          asks: research.overview(80).threads,
+          workspaces: spaces.enabled ? spaces.workspaces : [],
+          talks: workspaces.recent(50),
+          maintain: maintain.overview(5),
+          inbox: notifications.recent(),
+        });
+      }),
     ],
     status: {
       // 작업 중인 세션 수. 0 이 아니면 재시작을 막는다. 작업 공간은 줄 선 요청도 센다

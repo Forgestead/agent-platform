@@ -52,6 +52,35 @@ export function hrefOf(tab: TabId, query: Readonly<Record<string, string | numbe
   return `${tabPath(tab)}${s === '' ? '' : `?${s}`}`;
 }
 
+/**
+ * 밖에서 온 링크의 프로젝트(`/experiments?project=2&id=5`)와 그것을 뺀 쿼리. 고른 프로젝트는 주소가 아니라 저장소에 두므로
+ * (store.ts), 처음 열 때 한 번 읽고 주소에서 뺀다. 남겨 두면 프로젝트를 바꾼 뒤 새로 고칠 때 되돌아간다.
+ */
+export function splitProject(search: string): { readonly projectId: number | null; readonly search: string } {
+  const q = new URLSearchParams(search);
+  const projectId = queryId(q, 'project');
+  if (!q.has('project')) {
+    return { projectId, search };
+  }
+  q.delete('project');
+  const rest = q.toString();
+  return { projectId, search: rest === '' ? '' : `?${rest}` };
+}
+
+/** 이 화면을 연 링크가 가리킨 프로젝트. 없으면 null. */
+export const linkedProject: number | null = takeProject();
+
+function takeProject(): number | null {
+  if (typeof location === 'undefined') {
+    return null;
+  }
+  const { projectId, search } = splitProject(location.search);
+  if (search !== location.search) {
+    history.replaceState(null, '', location.pathname + search + location.hash);
+  }
+  return projectId;
+}
+
 function read(): Route {
   return { tab: tabOf(location.pathname), query: new URLSearchParams(location.search), href: location.pathname + location.search };
 }
