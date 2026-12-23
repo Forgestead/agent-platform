@@ -147,7 +147,7 @@ describe('플랫폼 관리 대화 합치기', () => {
   const base = { thread: 1, turns: [], events: [ev(1), ev(2)], lastEv: 2, liveId: 5, running: null };
 
   test('증분이면 새 이벤트만 더하고, 처음이거나 차례가 바뀌면 새로', async () => {
-    const { mergeThread } = await import('../src/ui/Maintain.tsx');
+    const { mergeThread } = await import('../src/ui/maintain-thread.ts');
     const inc = mergeThread(base, { threadId: 1, turns: [], liveId: 5, events: [ev(2), ev(3)] }, true);
     expect(inc.events.map((e) => e.id)).toEqual([1, 2, 3]);
     expect(inc.lastEv).toBe(3);

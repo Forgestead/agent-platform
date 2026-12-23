@@ -1,0 +1,119 @@
+import type { IssueSessionView } from '@api/agent.ts';
+import type { IssueEventView } from '@api/common.ts';
+import { useMemo } from 'react';
+
+import { useNow } from '../../lib/awake.tsx';
+import { fmt, stateClass } from '../../lib/format.ts';
+import { Branch, Ext, Terminal } from '../../ui/icons.tsx';
+import { branchUrl, httpUrl, isActive, sha7, stateName, statsOf } from './view.ts';
+
+function Stat({
+  label,
+  value,
+  unit,
+  title,
+}: {
+  readonly label: string;
+  readonly value: string | number;
+  readonly unit?: string;
+  readonly title?: string;
+}) {
+  return (
+    <div className="stat" title={title}>
+      <div className="l">{label}</div>
+      <div className="v">
+        {value}
+        {unit ? <small>{unit}</small> : null}
+      </div>
+    </div>
+  );
+}
+
+export function Hero({
+  s,
+  events,
+  onWorkspace,
+}: {
+  readonly s: IssueSessionView;
+  readonly events: readonly IssueEventView[];
+  readonly onWorkspace: (s: IssueSessionView) => void;
+}) {
+  const issueUrl = httpUrl(s.issueUrl);
+  const tree = branchUrl(issueUrl, s.branchName);
+  const prUrl = httpUrl(s.prUrl);
+  // 지금 head(CI 수정·피드백 커밋이 더해지면 바뀐다) — PR 탭·「병합」 버튼과 같은 커밋. head 를 모르는 세션은 첫 푸시 커밋
+  const commit = s.headSha || s.commitSha;
+  return (
+    <section className="hero">
+      <div className="crumbs">
+        <span className="proj" id="dProj">
+          {s.projectPath}
+        </span>
+        <span className="iid" id="dIid">
+          이슈 #{s.issueNumber}
+        </span>
+        <span className={`badge ${stateClass(s.state)}`} id="dState">
+          {stateName(s.state)}
+        </span>
+      </div>
+      <h1>{s.issueTitle || '(제목 없음)'}</h1>
+      <div className="links" id="dLinks">
+        {issueUrl !== null ? (
+          <a className="lbtn" href={issueUrl} target="_blank" rel="noopener">
+            <Ext />
+            이슈
+          </a>
+        ) : null}
+        {tree !== null && s.branchName ? (
+          <a className="lbtn" href={tree} target="_blank" rel="noopener">
+            <Branch />
+            <code>{s.branchName}</code>
+          </a>
+        ) : null}
+        {prUrl !== null ? (
+          <a className="lbtn" href={prUrl} target="_blank" rel="noopener">
+            <Ext />
+            Pull Request
+          </a>
+        ) : null}
+        {commit ? (
+          <span className="lbtn" id="dCommit" title={commit}>
+            커밋 <code>{sha7(commit)}</code>
+          </span>
+        ) : null}
+        {s.designText || s.changeSummary ? (
+          <a
+            className="lbtn"
+            href="#"
+            title="이 세션의 설계안·변경 요약·검증 결과를 작업 공간의 입력칸에 넣습니다 — 내 폴더에서 이어서 손보거나 확인할 때"
+            onClick={(e) => {
+              e.preventDefault();
+              onWorkspace(s);
+            }}
+          >
+            <Terminal size={13} />
+            작업 공간으로
+          </a>
+        ) : null}
+      </div>
+      <Stats s={s} events={events} />
+    </section>
+  );
+}
+
+/** 합계 칸(진행 중이면 5초마다 걸린 시간을 다시 센다) */
+function Stats({ s, events }: { readonly s: IssueSessionView; readonly events: readonly IssueEventView[] }) {
+  const now = useNow(5000, isActive(s.state));
+  // 시계는 5초마다만 고친다 — 그 사이 이벤트가 오면 지금 시각으로 센다
+  const t = useMemo(() => statsOf(s, events, Math.max(now, Date.now())), [s, events, now]);
+  return (
+    <div className="stats" id="dStats">
+      <Stat label="경과" value={t.elapsed} />
+      <Stat label="피드백" value={s.feedbackRounds} unit="회" />
+      <Stat label="Claude 실행" value={t.claudeRuns} unit="회" />
+      <Stat label="도구 호출" value={t.tools} unit="회" />
+      <Stat label="토큰" value={t.tokens} title="입력(캐시 포함) ↑ · 출력 ↓" />
+      <Stat label="시작" value={fmt(s.createdAt)} />
+    </div>
+  );
+}
