@@ -40,7 +40,7 @@ export function rig({ installed = ['dev'], env = {}, read, releases = null, real
   const timing = { ...TIMING, watchMs: 50, pollMs: 20, startLimitMs: 10_000, stopLimitMs: 5_000, backoffMs: [10, 10] };
   const supervisor = new Supervisor({ find, peers: { runDir, enabled: true }, settings, env: childEnv, timing });
   const overview = new Overview(() => supervisor.list(), new Manifests(read), read);
-  const installer = new Installer({ home, supervisor, releases, version: '1.0.0' });
+  const installer = new Installer({ dir: home, supervisor, releases, version: '1.0.0' });
   const handler = createHandler({
     supervisor,
     overview,

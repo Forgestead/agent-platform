@@ -18,7 +18,7 @@
 받을 판의 태그(`platform-v<버전>`)를 확인해 아래에 적습니다.
 
 ```sh
-gh release download platform-v0.1.0 --repo Forgestead/agent-platform --pattern agent-platform-macos-arm64 --pattern SHA256SUMS.txt
+gh release download platform-v0.1.1 --repo Forgestead/agent-platform --pattern agent-platform-macos-arm64 --pattern SHA256SUMS.txt
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 ```
 
@@ -42,7 +42,7 @@ AGENT_PLATFORM_GITHUB_TOKEN=$(gh auth token) ./agent-platform
 - 포트 8700 을 이미 쓰고 있으면 환경변수 `AGENT_PLATFORM_PORT` 로 바꿉니다.
 - 잘 뜨는지만 보려면 `./agent-platform --check` 를 돌립니다(임시 폴더에서 띄워 보고 끝냅니다).
 
-설정과 로그, 등록한 폰, 설치한 플랫폼과 그 기록은 모두 `~/.forgestead/platform` 에 있습니다. 실행 파일은 어디에 두어도 됩니다.
+설치한 플랫폼과 그 기록은 `~/agent-platform-data` 에, 틀의 설정과 로그, 등록한 폰은 `~/.forgestead/platform` 에 있습니다. 실행 파일은 어디에 두어도 됩니다.
 
 ## 4. 새 판으로 바꾸기
 
@@ -52,4 +52,4 @@ AGENT_PLATFORM_GITHUB_TOKEN=$(gh auth token) ./agent-platform
 ## 5. 따로 쓰던 플랫폼의 기록 옮기기
 
 쓰던 플랫폼을 끄고, 틀에서 그 플랫폼을 설치한 뒤 「끄기」를 누릅니다. 쓰던 폴더의 DB 와 `.env`, 데이터 폴더를
-`~/.forgestead/platform/platforms/<dev, research, video>/` 로 옮기고 다시 켭니다. DB 는 `-wal`, `-shm` 파일이 있으면 함께 옮깁니다.
+`~/agent-platform-data/<dev, research, video>/` 로 옮기고 다시 켭니다. DB 는 `-wal`, `-shm` 파일이 있으면 함께 옮깁니다.

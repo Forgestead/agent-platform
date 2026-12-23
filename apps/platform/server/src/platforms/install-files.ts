@@ -18,9 +18,9 @@ export class InstallFiles {
   readonly #kept: readonly string[];
   readonly #home: string;
 
-  constructor(home: string, id: PlatformId) {
-    this.#home = platformHome(home, id);
-    this.exe = installedExe(home, id);
+  constructor(dir: string, id: PlatformId) {
+    this.#home = platformHome(dir, id);
+    this.exe = installedExe(dir, id);
     this.incoming = join(this.#home, '.incoming', this.exe.slice(this.#home.length + 1));
     this.#note = join(this.#home, 'installed.json');
     this.#backup = join(this.#home, '.previous');

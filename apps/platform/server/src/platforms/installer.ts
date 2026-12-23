@@ -23,7 +23,8 @@ const STALL_MS = 60_000;
 const CHECK_LIMIT_MS = 120_000;
 
 export interface InstallerDeps {
-  readonly home: string;
+  /** 플랫폼을 설치하는 폴더 */
+  readonly dir: string;
   readonly supervisor: Supervisor;
   /** 틀의 판 */
   readonly version: string;
@@ -54,7 +55,7 @@ export class Installer {
   constructor(deps: InstallerDeps) {
     this.#deps = deps;
     this.#slots = new Map(
-      PLATFORMS.map(({ id }) => [id, { files: new InstallFiles(deps.home, id), installed: null, job: null, error: null }]),
+      PLATFORMS.map(({ id }) => [id, { files: new InstallFiles(deps.dir, id), installed: null, job: null, error: null }]),
     );
   }
 

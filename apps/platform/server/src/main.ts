@@ -31,8 +31,9 @@ const REQUEST_BODY_MAX_BYTES = 2 * 1024 * 1024 * 1024;
  */
 async function main(): Promise<void> {
   exitOnUnhandled();
+  const peers = peerOptionsFromEnv(process.env);
   const checkOnly = process.argv.includes(CHECK_FLAG);
-  const loaded = loadConfig(process.env);
+  const loaded = loadConfig(process.env, peers.runDir);
   const config = checkOnly ? { ...loaded, home: checkHome('agent-platform'), port: 0, phonePort: 0 } : loaded;
   const settings = new SettingsStore(config.home);
   startFileLog(config.home, { file: 'agent-platform.log' });
@@ -41,17 +42,16 @@ async function main(): Promise<void> {
     maxRequestBodySize: REQUEST_BODY_MAX_BYTES,
   });
   const apps = join(import.meta.dir, '..', '..', '..');
-  const peers = peerOptionsFromEnv(process.env);
   const sourceRoot = existsSync(join(apps, 'platform', 'server')) ? apps : null;
   const supervisor = new Supervisor({
-    find: findPrograms(config.home, sourceRoot),
+    find: findPrograms(config.platformsDir, sourceRoot),
     peers,
     settings,
     // 토큰은 플랫폼에 넘기지 않는다
     env: { ...process.env, [ENV_KEYS.token]: undefined },
   });
   const installer = new Installer({
-    home: config.home,
+    dir: config.platformsDir,
     supervisor,
     version: pkg.version,
     releases: sourceRoot === null ? new GitHubReleases({ token: config.token }) : null,
@@ -94,7 +94,7 @@ async function main(): Promise<void> {
   }
   process.on('SIGINT', () => void shutdown(0));
   process.on('SIGTERM', () => void shutdown(0));
-  log.info(`통합 틀 ${pkg.version}: http://127.0.0.1:${listener.port}/ (홈: ${config.home})`);
+  log.info(`통합 틀 ${pkg.version}: http://127.0.0.1:${listener.port}/ (홈: ${config.home}, 플랫폼: ${config.platformsDir})`);
   await installer.open();
   await supervisor.open();
 }
