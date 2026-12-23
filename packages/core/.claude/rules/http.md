@@ -15,6 +15,8 @@ paths:
 서버는 `http/listen.ts` 의 `listen(port, handler)` 로만 띄운다. `Bun.serve` 를 직접 부르지 않는다.
 
 - 127.0.0.1 에만 붙는다.
+- 응답 흐름의 `cancel` 이나 요청의 `signal` 안에서 소켓을 바로 닫지 않는다. 손님이 떠날 때 Windows 의 Bun 1.3.14 가
+  세그폴트로 죽는다(실측). `setImmediate` 로 미룬다(`loopback-forward.ts`).
 - Bun 의 기본 유휴 제한 10초가 조용한 연결을 끊는다. 실측으로 12초는 넘기고 16초에 끊겼다.
   SSE 연결과 오래 걸리는 요청이 끊기므로 `listen` 이 `idleTimeout: 0` 으로 끈다.
 - 이것을 잡는 시험은 `test/listen.test.ts` 이고 17초 걸린다. `SLOW_TESTS=1` 일 때만 돌고, CI 는 켠다.
