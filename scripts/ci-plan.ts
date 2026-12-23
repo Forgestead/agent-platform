@@ -44,6 +44,12 @@ export const UNITS: readonly Unit[] = [
   { name: 'together', root: 'tests/', main: 'tests', web: '', exe: '', product: false, lint: true, allOs: 'never', always: true },
 ];
 
+/**
+ * arm64 러너(`macos-latest`)는 GitHub 에 자리가 없으면 15분 뒤 취소된다(2026-12-24 실측).
+ * Intel 러너는 바로 잡힌다. arm64 실행 파일은 릴리스(`release.yml` 의 native)가 arm64 러너에서 띄워 본다.
+ */
+const MACOS = 'macos-15-intel';
+
 export interface Job extends Pick<Unit, 'name' | 'main' | 'web' | 'exe' | 'product' | 'lint'> {
   readonly os: string;
 }
@@ -71,7 +77,7 @@ export function plan(files: readonly string[] | null, ctx: Context): { jobs: Job
   const jobs = picked.flatMap((u) => {
     const { name, main, web, exe, product, lint } = u;
     const wide = !ctx.privateRepo && (u.allOs === 'always' || (u.allOs === 'main' && ctx.main));
-    const oses = wide ? ['ubuntu-latest', 'macos-latest', 'windows-latest'] : ['ubuntu-latest'];
+    const oses = wide ? ['ubuntu-latest', MACOS, 'windows-latest'] : ['ubuntu-latest'];
     return oses.map((os) => ({ name, main, web, exe, product, lint, os }));
   });
   return { jobs, e2e: picked.some((u) => u.name === 'dev') };
