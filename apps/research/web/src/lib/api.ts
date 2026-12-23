@@ -1,0 +1,283 @@
+import type {
+  ApprovalView,
+  FileNode,
+  FollowupView,
+  GovernanceView,
+  HarnessStatusView,
+  HarnessTaskDetail,
+  ManagerMessageView,
+  RunView,
+  SeriesLine,
+  TaskView,
+} from '@api/harness.ts';
+import type {
+  ActionResult,
+  MaintainOverview,
+  MaintainStatus,
+  MaintainSubmitBody,
+  MaintainThread,
+  MaintainTurnView,
+} from '@api/maintain.ts';
+import { PLATFORMS_PATH } from '@api/peers.ts';
+import type { CandidateState, ChatMode, JobKind, Stage, Verdict } from '@api/research.ts';
+import type {
+  AcceptView,
+  ActiveJobsView,
+  CandidateView,
+  ChatChanges,
+  ChatTurn,
+  ComparisonsView,
+  CsvView,
+  ErrorBody,
+  ExperimentDetailView,
+  ExperimentView,
+  FindingView,
+  JobEventView,
+  JobView,
+  OverviewView,
+  ProjectView,
+  ReferenceView,
+  ResearchMdView,
+  SystemView,
+  TodoView,
+} from '@api/views.ts';
+
+/**
+ * 서버 API 호출(경로 한 곳). 응답 모양은 서버와 함께 쓰는 `server/src/api/views.ts` 의 타입이다.
+ * 본문은 JSON 이고, 오류는 모두 `{ ok: false, result }`(`ErrorBody`: 400, 403, 404, 409, 500)다.
+ */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+async function send(method: Method, url: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
+  const init: RequestInit = { method, cache: 'no-store', ...(signal === undefined ? {} : { signal }) };
+  if (body instanceof FormData) {
+    init.body = body;
+  } else if (body !== undefined) {
+    init.headers = { 'Content-Type': 'application/json' };
+    init.body = JSON.stringify(body);
+  }
+  try {
+    return await fetch(url, init);
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') {
+      throw e;
+    }
+    throw new ApiError(0, '서버에 연결하지 못했습니다. 서버가 켜져 있는지 확인하세요.');
+  }
+}
+
+async function readJson(res: Response): Promise<unknown> {
+  if (!(res.headers.get('content-type') ?? '').includes('json')) {
+    return undefined;
+  }
+  try {
+    return await res.json();
+  } catch {
+    return undefined;
+  }
+}
+
+function errorOf(res: Response, data: unknown): ApiError {
+  const result = (data as Partial<ErrorBody> | undefined)?.result;
+  return new ApiError(res.status, typeof result === 'string' ? result : `요청이 실패했습니다(HTTP ${res.status}).`);
+}
+
+async function call<T>(method: Method, url: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  const res = await send(method, url, body, signal);
+  const data = await readJson(res);
+  if (!res.ok || data === undefined) {
+    throw errorOf(res, data);
+  }
+  return data as T;
+}
+
+const get = <T>(url: string, signal?: AbortSignal) => call<T>('GET', url, undefined, signal);
+const post = <T>(url: string, body: unknown = {}) => call<T>('POST', url, body);
+
+export interface UploadResult {
+  readonly added: readonly ReferenceView[];
+  readonly jobs: readonly JobView[];
+  readonly errors: readonly { readonly name: string; readonly error: string }[];
+}
+
+const enc = encodeURIComponent;
+
+export const api = {
+  system: () => get<SystemView>('/api/system/status'),
+  /** 플랫폼 전환 메뉴의 목록. 모양은 받는 쪽이 확인한다(`isPlatformsResponse`). */
+  platforms: () => get<unknown>(PLATFORMS_PATH),
+
+  /** 재시작 요청. 할 수 없으면 `ok: false` 와 이유가 온다(감시자 없음, 도는 작업). */
+  restart: () => post<ActionResult>('/api/system/restart'),
+  /** 「플랫폼 관리」 창. 활동은 실시간 알림(`maintain`)으로 온다. */
+  maintain: {
+    info: () => get<MaintainOverview>('/api/maintain'),
+    status: () => get<MaintainStatus>('/api/maintain/status'),
+    thread: (id: number) => get<MaintainThread>(`/api/maintain/threads/${id}`),
+    submit: (body: MaintainSubmitBody) => post<MaintainTurnView>('/api/maintain', body),
+    abort: (id: number) => post<ActionResult>(`/api/maintain/${id}/abort`),
+    push: () => post<ActionResult>('/api/maintain/push'),
+  },
+
+  projects: {
+    list: () => get<ProjectView[]>('/api/projects'),
+    create: (path: string, name: string | null, overview: boolean) =>
+      post<{ project: ProjectView; job: JobView | null }>('/api/projects', { path, ...(name ? { name } : {}), overview }),
+    update: (id: number, patch: { name?: string; allowedDomains?: readonly string[]; shellReadPaths?: readonly string[] }) =>
+      call<ProjectView>('PATCH', `/api/projects/${id}`, patch),
+    remove: (id: number) => call<{ ok: boolean }>('DELETE', `/api/projects/${id}`),
+    overview: (id: number, signal?: AbortSignal) => get<OverviewView>(`/api/projects/${id}/overview`, signal),
+    researchMd: (id: number) => get<ResearchMdView>(`/api/projects/${id}/research-md`),
+    saveResearchMd: (id: number, text: string) => call<ResearchMdView>('PUT', `/api/projects/${id}/research-md`, { text }),
+    setStage: (id: number, stage: Stage) => call<ProjectView>('PUT', `/api/projects/${id}/stage`, { stage }),
+  },
+
+  /** Claude 작업 접수(202, 작업 하나). */
+  submit: {
+    overview: (projectId: number) => post<JobView>(`/api/projects/${projectId}/jobs/overview`),
+    status: (projectId: number) => post<JobView>(`/api/projects/${projectId}/jobs/status`),
+    compare: (projectId: number) => post<JobView>(`/api/projects/${projectId}/jobs/compare`),
+    search: (projectId: number, keywords: readonly string[]) => post<JobView>(`/api/projects/${projectId}/jobs/search`, { keywords }),
+  },
+
+  todos: {
+    add: (projectId: number, text: string) => post<TodoView>(`/api/projects/${projectId}/todos`, { text }),
+    setDone: (id: number, done: boolean) => call<TodoView>('PATCH', `/api/todos/${id}`, { done }),
+    remove: (id: number) => call<{ ok: boolean }>('DELETE', `/api/todos/${id}`),
+  },
+
+  findings: {
+    list: (projectId: number, signal?: AbortSignal) => get<FindingView[]>(`/api/projects/${projectId}/findings`, signal),
+    remove: (id: number) => call<{ ok: boolean }>('DELETE', `/api/findings/${id}`),
+    add: (projectId: number, text: string) => post<FindingView>(`/api/projects/${projectId}/findings`, { text }),
+  },
+
+  references: {
+    list: (projectId: number, signal?: AbortSignal) => get<ReferenceView[]>(`/api/projects/${projectId}/references`, signal),
+    /** 주소(arXiv 번호, DOI)로 문헌 추가. */
+    memo: (id: number, memo: string) => call<ReferenceView>('PUT', `/api/references/${id}/memo`, { memo }),
+    byAddress: (projectId: number, address: string) => post<AcceptView>(`/api/projects/${projectId}/references/by-address`, { address }),
+    /**
+     * PDF 한 개 올리기. 하나도 못 넣으면 서버가 400 이지만 본문에 올리기 결과(`errors` 에 이유)도 함께 있어(오류 모양
+     * `ok: false`, `result` 와 같이 온다) 그대로 돌려준다.
+     * 그 밖의 오류(폴더 없음 등)는 던진다.
+     */
+    upload: async (projectId: number, file: File): Promise<UploadResult> => {
+      const form = new FormData();
+      form.append('file', file, file.name);
+      const res = await send('POST', `/api/projects/${projectId}/references`, form);
+      const data = (await readJson(res)) as Partial<UploadResult> | undefined;
+      if (data !== undefined && Array.isArray(data.errors) && Array.isArray(data.added)) {
+        return data as UploadResult;
+      }
+      if (res.status === 413) {
+        throw new ApiError(413, '파일이 너무 큽니다.');
+      }
+      throw errorOf(res, data);
+    },
+    scan: (projectId: number) => post<UploadResult>(`/api/projects/${projectId}/references/scan`),
+    note: (id: number, signal?: AbortSignal) => get<{ text: string | null }>(`/api/references/${id}/note`, signal),
+    analyze: (id: number) => post<JobView>(`/api/references/${id}/analyze`),
+    remove: (id: number) => call<{ ok: boolean }>('DELETE', `/api/references/${id}`),
+  },
+
+  /** 참고 문헌 전부의 BibTeX 내려받기 주소(첨부 파일 `references.bib`). */
+  bibUrl: (projectId: number) => `/api/projects/${projectId}/bib`,
+  /** 보고서(Markdown) 내려받기 주소. */
+  reportUrl: (projectId: number) => `/api/projects/${projectId}/report`,
+
+  comparisons: (projectId: number, signal?: AbortSignal) => get<ComparisonsView>(`/api/projects/${projectId}/comparisons`, signal),
+
+  candidates: {
+    list: (projectId: number, state?: CandidateState, signal?: AbortSignal) =>
+      get<CandidateView[]>(`/api/projects/${projectId}/candidates${state === undefined ? '' : `?state=${state}`}`, signal),
+    accept: (id: number) => post<AcceptView>(`/api/candidates/${id}/accept`),
+    dismiss: (id: number) => post<CandidateView>(`/api/candidates/${id}/dismiss`),
+  },
+
+  experiments: {
+    list: (projectId: number, signal?: AbortSignal) => get<ExperimentView[]>(`/api/projects/${projectId}/experiments`, signal),
+    create: (projectId: number, idea: string) => post<JobView>(`/api/projects/${projectId}/experiments`, { idea }),
+    detail: (id: number, signal?: AbortSignal) => get<ExperimentDetailView>(`/api/experiments/${id}`, signal),
+    approve: (id: number) => post<JobView>(`/api/experiments/${id}/approve`),
+    feedback: (id: number, text: string) => post<JobView>(`/api/experiments/${id}/feedback`, { text }),
+    discard: (id: number) => post<ExperimentView>(`/api/experiments/${id}/discard`),
+    memo: (id: number, memo: string) => call<ExperimentView>('PUT', `/api/experiments/${id}/memo`, { memo }),
+    verdict: (id: number, verdict: Verdict) => post<ExperimentView>(`/api/experiments/${id}/verdict`, { verdict }),
+  },
+
+  /** 프로젝트 폴더 안 파일 주소(그림 `<img src>`, PDF 열기, 내려받기). */
+  fileUrl: (projectId: number, path: string, download = false) =>
+    `/api/projects/${projectId}/file?path=${enc(path)}${download ? '&download=1' : ''}`,
+  csv: (projectId: number, path: string) => get<CsvView>(`/api/projects/${projectId}/csv?path=${enc(path)}`),
+
+  jobs: {
+    active: () => get<ActiveJobsView>('/api/jobs/active'),
+    ofProject: (projectId: number, kinds: readonly JobKind[] = [], limit = 30, signal?: AbortSignal) =>
+      get<JobView[]>(`/api/projects/${projectId}/jobs?${kinds.length > 0 ? `kind=${kinds.join(',')}&` : ''}limit=${limit}`, signal),
+    get: (id: number) => get<JobView>(`/api/jobs/${id}`),
+    events: (id: number, after = 0, signal?: AbortSignal) =>
+      get<JobEventView[]>(`/api/jobs/${id}/events${after > 0 ? `?after=${after}` : ''}`, signal),
+    abort: (id: number) => post<{ aborted: boolean }>(`/api/jobs/${id}/abort`),
+    changes: (id: number) => get<ChatChanges>(`/api/jobs/${id}/changes`),
+  },
+
+  chat: {
+    list: (projectId: number, signal?: AbortSignal) => get<ChatTurn[]>(`/api/projects/${projectId}/chat`, signal),
+    send: (projectId: number, message: string, mode: ChatMode) => post<ChatTurn>(`/api/projects/${projectId}/chat`, { message, mode }),
+    reset: (projectId: number) => post<{ ok: boolean }>(`/api/projects/${projectId}/chat/reset`),
+  },
+
+  /** 연구실(하네스): Manager 대화, 작업, 승인, 실험 실행, 기준 문서, 연구 폴더 파일(읽기만). */
+  harness: {
+    status: (projectId: number, signal?: AbortSignal) => get<HarnessStatusView>(`/api/projects/${projectId}/harness`, signal),
+    settings: (projectId: number, patch: { autoMerge?: boolean; executor?: string }) =>
+      call<HarnessStatusView>('PATCH', `/api/projects/${projectId}/harness`, patch),
+    governance: (projectId: number, signal?: AbortSignal) => get<GovernanceView>(`/api/projects/${projectId}/harness/governance`, signal),
+    messages: (projectId: number, signal?: AbortSignal) => get<ManagerMessageView[]>(`/api/projects/${projectId}/harness/messages`, signal),
+    say: (projectId: number, text: string) =>
+      post<{ message: ManagerMessageView; jobId: number }>(`/api/projects/${projectId}/harness/messages`, { text }),
+    reset: (projectId: number) => post<{ ok: boolean }>(`/api/projects/${projectId}/harness/reset`),
+    tasks: (projectId: number, signal?: AbortSignal) => get<TaskView[]>(`/api/projects/${projectId}/harness/tasks`, signal),
+    task: (projectId: number, taskId: number, signal?: AbortSignal) =>
+      get<HarnessTaskDetail>(`/api/projects/${projectId}/harness/tasks/${taskId}`, signal),
+    cancelTask: (projectId: number, taskId: number) => post<{ ok: boolean }>(`/api/projects/${projectId}/harness/tasks/${taskId}/cancel`),
+    approvals: (projectId: number, signal?: AbortSignal) => get<ApprovalView[]>(`/api/projects/${projectId}/harness/approvals`, signal),
+    decide: (projectId: number, approvalId: number, approved: boolean, comment: string) =>
+      post<ApprovalView>(`/api/projects/${projectId}/harness/approvals/${approvalId}`, { approved, ...(comment ? { comment } : {}) }),
+    followups: (projectId: number, signal?: AbortSignal) => get<FollowupView[]>(`/api/projects/${projectId}/harness/followups`, signal),
+    runs: (projectId: number, signal?: AbortSignal) => get<RunView[]>(`/api/projects/${projectId}/harness/runs`, signal),
+    series: (projectId: number, runId: number, signal?: AbortSignal) =>
+      get<SeriesLine[]>(`/api/projects/${projectId}/harness/runs/${runId}/series`, signal),
+    log: (projectId: number, runId: number, signal?: AbortSignal) =>
+      get<{ text: string }>(`/api/projects/${projectId}/harness/runs/${runId}/log`, signal),
+    stopRun: (projectId: number, runId: number) => post<{ stopped: boolean }>(`/api/projects/${projectId}/harness/runs/${runId}/stop`),
+    files: (projectId: number, dir: string, signal?: AbortSignal) =>
+      get<FileNode[]>(`/api/projects/${projectId}/harness/files?dir=${enc(dir)}`, signal),
+    text: (projectId: number, path: string, signal?: AbortSignal) =>
+      get<{ path: string; text: string | null; size: number; binary: boolean }>(
+        `/api/projects/${projectId}/harness/text?path=${enc(path)}`,
+        signal,
+      ),
+  },
+};
+
+/** 오류를 사람이 읽을 글로. */
+export function errorText(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
+/** 요청을 취소해서 난 오류인가(화면을 옮기거나 다시 읽을 때). */
+export function isAbort(e: unknown): boolean {
+  return e instanceof Error && e.name === 'AbortError';
+}

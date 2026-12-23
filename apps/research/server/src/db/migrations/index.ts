@@ -1,0 +1,23 @@
+// 만든 파일이다. 손으로 고치지 말고 `bun run db:generate <이름>` 을 돌린다.
+import type { Migration } from '@forgestead/agent-core/db/migrate.ts';
+
+import m0 from './0000_init.sql' with { type: 'text' };
+import m1 from './0001_chat_epoch.sql' with { type: 'text' };
+import m2 from './0002_shell_read_paths.sql' with { type: 'text' };
+import m3 from './0003_job_queue_pause.sql' with { type: 'text' };
+import m4 from './0004_experiment_verdict.sql' with { type: 'text' };
+import m5 from './0005_memos.sql' with { type: 'text' };
+import m6 from './0006_harness.sql' with { type: 'text' };
+import m7 from './0007_maintain.sql' with { type: 'text' };
+
+/** 적용 순서대로. 이미 배포한 항목은 고치거나 지우지 않는다. */
+export const MIGRATIONS: readonly Migration[] = [
+  { tag: '0000_init', sql: m0 },
+  { tag: '0001_chat_epoch', sql: m1 },
+  { tag: '0002_shell_read_paths', sql: m2 },
+  { tag: '0003_job_queue_pause', sql: m3 },
+  { tag: '0004_experiment_verdict', sql: m4 },
+  { tag: '0005_memos', sql: m5 },
+  { tag: '0006_harness', sql: m6 },
+  { tag: '0007_maintain', sql: m7 },
+];

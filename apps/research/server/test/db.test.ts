@@ -1,0 +1,45 @@
+import { expect, test } from 'bun:test';
+
+import { openResearchMemoryDatabase } from '../src/db/open.ts';
+
+test('메모리 DB 를 열면 설계 5.6 의 표와 core 작업 표가 있다', () => {
+  const database = openResearchMemoryDatabase();
+  try {
+    const tables = database.sqlite
+      .query<{ name: string }, []>(
+        "select name from sqlite_master where type = 'table' and name not like '\\_%' escape '\\' and name != 'sqlite_sequence'",
+      )
+      .all()
+      .map((r) => r.name)
+      .sort();
+    expect(tables).toEqual([
+      'candidate',
+      'comparison',
+      'experiment',
+      'finding',
+      'harness_approval',
+      'harness_followup',
+      'harness_message',
+      'harness_project',
+      'harness_report',
+      'harness_run',
+      'harness_task',
+      'job',
+      'job_event',
+      'job_queue_pause',
+      'maintain_turn',
+      'project',
+      'reference',
+      'schema_migration',
+      'setting',
+      'todo',
+    ]);
+    const eventColumns = database.sqlite
+      .query<{ name: string }, []>('pragma table_info(job_event)')
+      .all()
+      .map((r) => r.name);
+    expect(eventColumns).toContain('tool_use_id');
+  } finally {
+    database.close();
+  }
+});

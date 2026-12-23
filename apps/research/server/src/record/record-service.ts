@@ -1,0 +1,172 @@
+import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
+import { and, desc, eq } from 'drizzle-orm';
+
+import type { FindingSource, Positioning, Relation, TodoOrigin } from '../api/research.ts';
+import type { ResearchDb } from '../db/open.ts';
+import { comparison, type ComparisonRow, experiment, finding, type FindingRow, todo, type TodoRow } from '../db/schema.ts';
+import { NotFoundError } from '../errors.ts';
+import type { RecordEvents } from '../events/record-events.ts';
+import type { ProjectService } from '../project/project-service.ts';
+import type { ReferenceService } from '../reference/reference-service.ts';
+
+export interface FindingInput {
+  readonly text: string;
+  readonly sourceKind: FindingSource;
+  readonly sourceId: string | null;
+}
+
+export interface ComparisonInput {
+  readonly referenceId: number;
+  readonly relation: Relation;
+  readonly similarities: readonly string[];
+  readonly differences: readonly string[];
+  readonly opportunities: readonly string[];
+  readonly relevance: number;
+}
+
+/** 발견, 할 일, 비교, 차별점과 공백. */
+export class RecordService {
+  readonly #db: ResearchDb;
+  readonly #events: RecordEvents;
+  readonly #projects: ProjectService;
+  readonly #references: ReferenceService;
+
+  constructor(db: ResearchDb, events: RecordEvents, projects: ProjectService, references: ReferenceService) {
+    this.#db = db;
+    this.#events = events;
+    this.#projects = projects;
+    this.#references = references;
+  }
+
+  /** 한 줄 발견. 출처 id 가 있으면 그 프로젝트에 있는지 본다(논문 = 참고 문헌 id, 실험 = 실험 id). */
+  addFinding(projectId: number, input: FindingInput, jobId: number | null = null): FindingRow {
+    this.#projects.get(projectId);
+    const text = oneLine(input.text);
+    const sourceId = input.sourceId === null || input.sourceId.trim() === '' ? null : input.sourceId.trim();
+    if (sourceId !== null && input.sourceKind === 'PAPER') {
+      this.#references.inProject(projectId, idOf(sourceId, '참고 문헌'));
+    }
+    if (sourceId !== null && input.sourceKind === 'EXPERIMENT') {
+      const id = idOf(sourceId, '실험');
+      const found = this.#db
+        .select({ id: experiment.id })
+        .from(experiment)
+        .where(and(eq(experiment.id, id), eq(experiment.projectId, projectId)))
+        .get();
+      if (found === undefined) {
+        throw new InputError(`이 프로젝트에 실험 id ${id} 가 없습니다.`);
+      }
+    }
+    const row = this.#db.insert(finding).values({ projectId, text, sourceKind: input.sourceKind, sourceId, jobId }).returning().get();
+    this.#events.publish(projectId, 'finding', row.id, jobId);
+    return row;
+  }
+
+  findings(projectId: number, limit = 200): FindingRow[] {
+    return this.#db.select().from(finding).where(eq(finding.projectId, projectId)).orderBy(desc(finding.id)).limit(limit).all();
+  }
+
+  removeFinding(id: number): void {
+    const row = this.#db.select().from(finding).where(eq(finding.id, id)).get();
+    if (row === undefined) {
+      throw new NotFoundError(`발견 ${id} 가 없습니다.`);
+    }
+    this.#db.delete(finding).where(eq(finding.id, id)).run();
+    this.#events.publish(row.projectId, 'finding', id);
+  }
+
+  addTodo(projectId: number, text: string, origin: TodoOrigin, jobId: number | null = null): TodoRow {
+    this.#projects.get(projectId);
+    const row = this.#db
+      .insert(todo)
+      .values({ projectId, text: oneLine(text), origin, jobId })
+      .returning()
+      .get();
+    this.#events.publish(projectId, 'todo', row.id, jobId);
+    return row;
+  }
+
+  /** 열린 할 일 먼저(오래된 것부터), 그다음 끝낸 것(최근부터). */
+  todos(projectId: number): TodoRow[] {
+    const rows = this.#db.select().from(todo).where(eq(todo.projectId, projectId)).all();
+    const open = rows.filter((t) => !t.done).sort((a, b) => a.id - b.id);
+    const done = rows.filter((t) => t.done).sort((a, b) => (b.doneAt?.getTime() ?? 0) - (a.doneAt?.getTime() ?? 0));
+    return [...open, ...done];
+  }
+
+  setTodoDone(id: number, done: boolean): TodoRow {
+    const row = this.#todo(id);
+    this.#db
+      .update(todo)
+      .set({ done, doneAt: done ? new Date() : null })
+      .where(eq(todo.id, id))
+      .run();
+    this.#events.publish(row.projectId, 'todo', id);
+    return this.#todo(id);
+  }
+
+  removeTodo(id: number): void {
+    const row = this.#todo(id);
+    this.#db.delete(todo).where(eq(todo.id, id)).run();
+    this.#events.publish(row.projectId, 'todo', id);
+  }
+
+  #todo(id: number): TodoRow {
+    const row = this.#db.select().from(todo).where(eq(todo.id, id)).get();
+    if (row === undefined) {
+      throw new NotFoundError(`할 일 ${id} 가 없습니다.`);
+    }
+    return row;
+  }
+
+  /** 참고 문헌마다 하나. 다시 비교하면 덮어쓴다. */
+  saveComparison(projectId: number, input: ComparisonInput, jobId: number | null = null): ComparisonRow {
+    this.#references.inProject(projectId, input.referenceId);
+    const values = {
+      relation: input.relation,
+      similarities: [...input.similarities],
+      differences: [...input.differences],
+      opportunities: [...input.opportunities],
+      relevance: input.relevance,
+      jobId,
+    };
+    const row = this.#db
+      .insert(comparison)
+      .values({ projectId, referenceId: input.referenceId, ...values })
+      .onConflictDoUpdate({ target: comparison.referenceId, set: values })
+      .returning()
+      .get();
+    this.#events.publish(projectId, 'comparison', row.id, jobId);
+    return row;
+  }
+
+  comparisons(projectId: number): ComparisonRow[] {
+    return this.#db
+      .select()
+      .from(comparison)
+      .where(eq(comparison.projectId, projectId))
+      .orderBy(desc(comparison.relevance), comparison.id)
+      .all();
+  }
+
+  savePositioning(projectId: number, positioning: Positioning, jobId: number | null = null): void {
+    this.#projects.setPositioning(
+      projectId,
+      { differentiators: positioning.differentiators.map(oneLine), gaps: positioning.gaps.map(oneLine) },
+      jobId,
+    );
+  }
+}
+
+/** 기록의 한 줄: 줄바꿈을 공백으로. */
+export function oneLine(text: string): string {
+  return text.replace(/\s*\n+\s*/g, ' ').trim();
+}
+
+function idOf(raw: string, what: string): number {
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n <= 0) {
+    throw new InputError(`${what} 출처 id 는 숫자여야 합니다: ${raw}`);
+  }
+  return n;
+}

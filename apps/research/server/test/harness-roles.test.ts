@@ -1,0 +1,64 @@
+import { expect, test } from 'bun:test';
+
+import { WORKER_ROLES } from '../src/api/harness.ts';
+import { createHarnessServer, type HarnessToolHost } from '../src/harness/harness-tools.ts';
+import { protectedEdits, requestForRole, ROLE_SPECS } from '../src/harness/roles.ts';
+
+const host = {} as HarnessToolHost;
+const base = {
+  cwd: '/tmp/wt',
+  projectRoot: '/tmp/study',
+  prompt: 'p',
+  appendSystemPrompt: 's',
+  server: createHarnessServer(host, []),
+  resumeSessionId: null,
+  model: null,
+  effort: null,
+  allowedDomains: ['arxiv.org'],
+  allowProtected: false,
+};
+
+test('검증 에이전트: 편집 도구 금지, 셸은 작업 트리 전체 쓰기 금지, 보고서 도구만(R5)', () => {
+  const r = requestForRole({ ...base, role: 'verifier', tempDir: '/tmp/ra-x' });
+  expect(r.disallowedTools).toContain('Edit');
+  expect(r.disallowedTools).toContain('Write');
+  expect(r.allowedTools).toContain('mcp__harness__file_report');
+  expect(r.allowedTools).not.toContain('mcp__harness__submit_work');
+  expect(r.sandbox?.filesystem?.denyWrite).toContain('/tmp/wt');
+  expect(r.model).toBe('opus');
+});
+
+test('작업자: 보호 파일 편집은 승인 없이는 금지, 승인된 작업은 풀린다(R2)', () => {
+  const r = requestForRole({ ...base, role: 'writer', tempDir: null });
+  for (const rule of protectedEdits()) {
+    expect(r.disallowedTools).toContain(rule);
+  }
+  expect(r.disallowedTools).toContain('Bash');
+  const ok = requestForRole({ ...base, role: 'writer', tempDir: null, allowProtected: true });
+  expect(ok.disallowedTools).not.toContain('Edit(/governance/charter.md)');
+});
+
+test('셸 있는 작업자는 웹이 없고, 샌드박스 쓰기 금지에 보호 파일이 든다', () => {
+  for (const role of WORKER_ROLES) {
+    const spec = ROLE_SPECS[role];
+    const r = requestForRole({ ...base, role, tempDir: spec.sandbox ? '/tmp/ra-x' : null });
+    const tools = r.allowedTools ?? [];
+    const shell = tools.includes('Bash');
+    const web = tools.includes('WebSearch') || tools.includes('WebFetch');
+    expect(shell && web).toBe(false);
+    if (shell) {
+      expect(r.sandbox?.filesystem?.denyWrite?.some((p) => p.endsWith('governance/charter.md'))).toBe(true);
+    }
+  }
+});
+
+test('Manager: 읽기와 작업 맡기기, 승인 요청만. 편집과 셸은 없다', () => {
+  const r = requestForRole({ ...base, role: 'manager', tempDir: null });
+  expect(r.allowedTools).toContain('mcp__harness__assign_task');
+  expect(r.disallowedTools).toEqual(expect.arrayContaining(['Bash', 'Edit', 'Write']));
+  expect(r.sandbox).toBeNull();
+});
+
+test('샌드박스 역할은 임시 폴더 없이 요청을 만들지 않는다', () => {
+  expect(() => requestForRole({ ...base, role: 'experiment', tempDir: null })).toThrow('임시 폴더');
+});

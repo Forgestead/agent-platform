@@ -1,0 +1,175 @@
+import { sql } from 'drizzle-orm';
+import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+
+import type {
+  ApprovalKind,
+  ApprovalState,
+  RecheckItem,
+  ReportIssue,
+  RunState,
+  Submission,
+  TaskState,
+  Verdict,
+  WorkerRole,
+} from '../api/harness.ts';
+import { project } from './schema.ts';
+
+/**
+ * 연구 하네스의 표. `schema.ts` 가 다시 내보낸다(그래야 `db:generate` 가 본다). 시각은 밀리초 정수(UTC).
+ */
+const NOW_MS = sql`(cast(round((julianday('now') - 2440587.5) * 86400000) as integer))`;
+const time = (name: string) => integer(name, { mode: 'timestamp_ms' });
+const created = () => time('created_at').notNull().default(NOW_MS);
+const projectRef = () =>
+  integer('project_id')
+    .notNull()
+    .references(() => project.id, { onDelete: 'cascade' });
+
+/** 프로젝트마다 하나: 하네스 설정과 Manager 세션. */
+export const harnessProject = sqliteTable('harness_project', {
+  projectId: integer('project_id')
+    .primaryKey()
+    .references(() => project.id, { onDelete: 'cascade' }),
+  enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
+  managerSessionId: text('manager_session_id'),
+  /** 검증을 넘은 PR 을 CI 통과 뒤 스스로 병합한다. */
+  autoMerge: integer('auto_merge', { mode: 'boolean' }).notNull().default(true),
+  /** 실험 실행 위치: `local` 또는 `ssh:<호스트>:<원격 저장소 경로>`. */
+  executor: text('executor').notNull().default('local'),
+  /** 사람 메시지 뒤 Manager 가 스스로 이어 갈 수 있는 남은 차례. */
+  budgetLeft: integer('budget_left').notNull().default(0),
+});
+
+/** Manager 대화 기록(사람, Manager, 플랫폼 알림). */
+export const harnessMessage = sqliteTable(
+  'harness_message',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    projectId: projectRef(),
+    author: text('author').$type<'user' | 'manager' | 'system'>().notNull(),
+    text: text('text').notNull(),
+    jobId: integer('job_id'),
+    createdAt: created(),
+  },
+  (t) => [index('idx_harness_message_project').on(t.projectId, t.id)],
+);
+
+/** 작업 하나 = 작업 브랜치 하나 = PR 하나. */
+export const harnessTask = sqliteTable(
+  'harness_task',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    projectId: projectRef(),
+    role: text('role').$type<WorkerRole>().notNull(),
+    title: text('title').notNull(),
+    goal: text('goal').notNull(),
+    claims: text('claims', { mode: 'json' }).$type<string[]>().notNull(),
+    acceptance: text('acceptance').notNull(),
+    state: text('state').$type<TaskState>().notNull().default('QUEUED'),
+    branch: text('branch'),
+    worktree: text('worktree'),
+    baseSha: text('base_sha'),
+    headSha: text('head_sha'),
+    /** 수정 차례 수(처음 작업은 0). */
+    iteration: integer('iteration').notNull().default(0),
+    submission: text('submission', { mode: 'json' }).$type<Submission>(),
+    /** 작업자 세션(수정 차례가 이어 쓴다). */
+    sessionId: text('session_id'),
+    /** 보호 파일 변경을 허락한 승인. */
+    approvalId: integer('approval_id'),
+    prNumber: integer('pr_number'),
+    prUrl: text('pr_url'),
+    error: text('error'),
+    createdAt: created(),
+    updatedAt: time('updated_at').notNull().default(NOW_MS),
+  },
+  (t) => [index('idx_harness_task_project').on(t.projectId, t.id), index('idx_harness_task_state').on(t.state)],
+);
+
+/** 검증 보고서. 검증 에이전트가 `file_report` 로 남기고 서버가 저장한다(검증 에이전트는 커밋하지 않는다). */
+export const harnessReport = sqliteTable(
+  'harness_report',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    taskId: integer('task_id')
+      .notNull()
+      .references(() => harnessTask.id, { onDelete: 'cascade' }),
+    iteration: integer('iteration').notNull(),
+    verdict: text('verdict').$type<Verdict>().notNull(),
+    summary: text('summary').notNull(),
+    issues: text('issues', { mode: 'json' }).$type<ReportIssue[]>().notNull(),
+    rechecks: text('rechecks', { mode: 'json' }).$type<RecheckItem[]>().notNull(),
+    jobId: integer('job_id'),
+    createdAt: created(),
+  },
+  (t) => [index('idx_harness_report_task').on(t.taskId, t.id)],
+);
+
+/** 사람 승인 요청. 상태를 바꾸는 것은 화면의 사람 요청뿐이다(에이전트 도구에는 없다). */
+export const harnessApproval = sqliteTable(
+  'harness_approval',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    projectId: projectRef(),
+    taskId: integer('task_id'),
+    kind: text('kind').$type<ApprovalKind>().notNull(),
+    title: text('title').notNull(),
+    reason: text('reason').notNull(),
+    /** 바꿀 내용(제안 문장이나 diff). */
+    proposal: text('proposal').notNull(),
+    state: text('state').$type<ApprovalState>().notNull().default('PENDING'),
+    comment: text('comment'),
+    createdAt: created(),
+    decidedAt: time('decided_at'),
+  },
+  (t) => [index('idx_harness_approval_project').on(t.projectId, t.state)],
+);
+
+/** 실험 실행 하나(프로필 + 인자). */
+export const harnessRun = sqliteTable(
+  'harness_run',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    projectId: projectRef(),
+    taskId: integer('task_id'),
+    profile: text('profile').notNull(),
+    params: text('params', { mode: 'json' }).$type<Record<string, string>>().notNull(),
+    command: text('command', { mode: 'json' }).$type<string[]>().notNull(),
+    executor: text('executor').notNull(),
+    state: text('state').$type<RunState>().notNull().default('STARTING'),
+    /** 결과 폴더(저장소 기준 상대 경로). */
+    runDir: text('run_dir').notNull(),
+    /** 실행한 작업 폴더(작업 트리의 절대 경로). */
+    cwd: text('cwd').notNull(),
+    logPath: text('log_path').notNull(),
+    exitCode: integer('exit_code'),
+    error: text('error'),
+    done: integer('done').notNull().default(0),
+    total: integer('total'),
+    startedAt: created(),
+    endedAt: time('ended_at'),
+  },
+  (t) => [index('idx_harness_run_project').on(t.projectId, t.id)],
+);
+
+/** 후속 후보(범위 대장에 아직 넣지 않은 것). Manager 가 남기고 사람이 본다. */
+export const harnessFollowup = sqliteTable(
+  'harness_followup',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    projectId: projectRef(),
+    taskId: integer('task_id'),
+    title: text('title').notNull(),
+    reason: text('reason').notNull(),
+    createdAt: created(),
+  },
+  (t) => [index('idx_harness_followup_project').on(t.projectId, t.id)],
+);
+
+export type HarnessProjectRow = typeof harnessProject.$inferSelect;
+export type HarnessTaskRow = typeof harnessTask.$inferSelect;
+export type HarnessReportRow = typeof harnessReport.$inferSelect;
+export type HarnessApprovalRow = typeof harnessApproval.$inferSelect;
+export type HarnessRunRow = typeof harnessRun.$inferSelect;
+export type HarnessMessageRow = typeof harnessMessage.$inferSelect;
+export type HarnessFollowupRow = typeof harnessFollowup.$inferSelect;

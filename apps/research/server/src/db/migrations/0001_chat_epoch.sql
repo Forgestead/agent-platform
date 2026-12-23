@@ -1,0 +1,1 @@
+ALTER TABLE `project` ADD `chat_epoch` integer DEFAULT 0 NOT NULL;

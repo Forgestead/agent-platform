@@ -1,0 +1,64 @@
+/* 지표 차트(SVG 직접): 1번 계열 색, 가는 실선 격자, 글은 글자색(자료 색을 입히지 않는다) */
+.mpanel { display: flex; flex-direction: column; gap: 10px; }
+.mp-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+select.in.mp-sel { width: auto; min-width: 160px; max-width: 280px; }
+.mp-title { font-size: 12.5px; color: var(--text2); display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.mp-title svg { color: var(--muted); }
+.mp-title b { color: var(--text); }
+
+.mchart { position: relative; width: 100%; }
+.mchart svg { display: block; overflow: visible; }
+.mc-grid { stroke: var(--grid); stroke-width: 1; shape-rendering: crispEdges; }
+.mc-axis { stroke: var(--axis); stroke-width: 1; shape-rendering: crispEdges; }
+.mc-tick { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; font-family: var(--font); }
+.mc-x { fill: var(--muted); font-size: 11px; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.mc-val { fill: var(--text2); font-size: 11px; font-weight: 700; font-family: var(--font); font-variant-numeric: tabular-nums; }
+.mc-bar { fill: var(--series-1); transition: opacity .12s; }
+.mc-bar.dim { opacity: .45; }
+.mc-line { fill: none; stroke: var(--series-1); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.mc-dot { fill: var(--series-1); stroke: var(--surface); stroke-width: 2; transition: r .12s; }
+/* 실패, 중단된 실험의 값: 색과 모양을 함께 바꾼다(막대는 옅은 면 + 점선 테두리, 점은 빈 점) */
+.mc-bar.failed { fill: var(--errbg); stroke: var(--err); stroke-width: 1.5; stroke-dasharray: 3 2; }
+.mc-dot.failed { fill: var(--surface); stroke: var(--err); stroke-width: 2; }
+.mt-key.failed { background: none; border-top: 2px dashed var(--err); height: 0; }
+.mp-legend { display: inline-flex; align-items: center; gap: 5px; }
+.mp-legend i { width: 10px; height: 10px; border-radius: 2px; background: var(--errbg); border: 1.5px dashed var(--err); }
+.mc-cross { stroke: var(--axis); stroke-width: 1; shape-rendering: crispEdges; }
+.mc-hit { cursor: pointer; outline: none; }
+.mc-hit:focus-visible rect { fill: color-mix(in srgb, var(--accent) 10%, transparent); stroke: var(--accent); stroke-width: 1.5; }
+.mc-tip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; background: var(--raised); border: 1px solid var(--line2); border-radius: 10px;
+          padding: 7px 10px; box-shadow: 0 10px 26px -10px rgba(0,0,0,.55); min-width: 120px; max-width: 240px; z-index: 3; }
+.mt-v { font-size: 16px; font-weight: 750; color: var(--text); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.mt-u { font-size: 11.5px; color: var(--muted); font-weight: 600; margin-left: 3px; }
+.mt-n { font-size: 12px; color: var(--text2); display: flex; align-items: center; gap: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mt-key { width: 12px; height: 2px; border-radius: 2px; background: var(--series-1); flex: none; }
+.mt-s { font-size: 11px; color: var(--muted); }
+/* 런 비교 표(실험 x 지표): 가로 스크롤은 표 안에서만, 첫 칸(실험)은 붙어 있다. 차이는 부호만 적고 색을 칠하지 않는다 */
+.cmpt { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.cmpt-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cmpt-l { font-size: 12px; font-weight: 650; color: var(--text2); }
+.cmpt-bar .hint { flex: 1 1 260px; min-width: 0; }
+.cmpt-scroll { border: 1px solid var(--line); border-radius: var(--r2); }
+.cmpt-tbl { width: max-content; min-width: 100%; }
+.cmpt-tbl th, .cmpt-tbl td { white-space: nowrap; }
+.cmpt-tbl td.num { vertical-align: top; }
+.cmpt-tbl td.num b { display: block; color: var(--text); font-weight: 650; }
+.cmpt-d { display: block; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cmpt-unit { font-weight: 500; }
+.cmpt-u { font-weight: 500; font-size: 11.5px; color: var(--muted); }
+.cmpt-tbl .cmpt-exp { position: sticky; left: 0; z-index: 1; background: var(--surface); text-align: left; width: 320px; max-width: 320px; border-right: 1px solid var(--line); }
+.cmpt-tbl tbody .cmpt-exp { font-weight: 500; font-size: 13px; color: var(--text2); padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.cmpt-tbl tbody tr:last-child .cmpt-exp { border-bottom: none; }
+.cmpt-expin { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cmpt-no { color: var(--muted); font-size: 12px; flex: none; }
+.cmpt-title { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.cmpt-base { flex: none; }
+.cmpt-tbl tr.base td, .cmpt-tbl tr.base .cmpt-exp { background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+.cmpt-st { color: var(--text2); }
+/* 표가 화면보다 좁을 때 남는 폭(min-width: 100%)은 맨 끝의 빈 칸이 가져간다: 상태와 지표 칸은 글 폭만 써서 값이 실험 이름 가까이 모인다 */
+.cmpt-tbl th.num, .cmpt-tbl td.num { padding-left: 22px; }
+.cmpt-tbl .cmpt-fill { width: 100%; padding: 0; }
+@media (max-width: 640px) { .cmpt-tbl .cmpt-exp { width: 140px; max-width: 140px; } .cmpt-expin { flex-wrap: wrap; gap: 2px 6px; } }
+
+@media (forced-colors: active) { .mc-bar, .mc-dot, .tmeter > span, .relv-fill { fill: CanvasText; background: CanvasText; }
+                                 .mc-bar.failed, .mc-dot.failed { fill: Canvas; stroke: CanvasText; } }

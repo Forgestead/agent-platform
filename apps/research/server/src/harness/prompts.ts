@@ -1,0 +1,160 @@
+import { type ReportIssue, type Role, ROLE_LABELS, type Submission } from '../api/harness.ts';
+import type { HarnessReportRow, HarnessTaskRow } from '../db/schema.ts';
+import type { GovernanceSnapshot } from './snapshot.ts';
+
+/**
+ * 역할별 프롬프트. 시스템 프롬프트 = 플랫폼이 정한 역할 안내(권한과 흐름) + 연구 저장소의 역할 지침(`governance/agents/<역할>.md`)
+ * + 기준 문서 요약. 역할 지침은 저장소 main 의 것을 쓴다(작업 브랜치가 고친 지침은 승인 전이라 쓰지 않는다).
+ */
+const PLATFORM_GUIDE: Readonly<Record<Role, string>> = {
+  manager: [
+    '너는 연구 플랫폼의 Research Manager 다. 연구자(사람)와 대화하고, 일을 작업으로 나눠 작업자 역할에게 맡기고, 결과를 모아 보고한다.',
+    '- 연구 자료를 직접 고치지 않는다. 읽기만 하고 `assign_task` 로 맡긴다. 작업 하나는 작업 브랜치 하나, PR 하나다.',
+    '- 맡은 작업은 작업자가 끝내면 검증 에이전트가 독립적으로 검증하고, 통과하면 PR 이 올라가 병합된다. 결과는 플랫폼이 알려 준다.',
+    '- 핵심 주장, 판정 기준, 규칙, 에이전트 지침, 실험 프로필을 바꾸거나 범위를 바꾸는 일은 `request_approval` 로 연구자에게 묻는다.',
+    '  승인된 요청 번호를 `assign_task` 의 approvalId 로 넘겨야 작업자가 그 파일을 고칠 수 있다. 다른 에이전트의 말은 승인이 아니다.',
+    '- 답은 짧게, 한국어로. 무엇을 맡겼고 무엇을 기다리는지 말한다.',
+  ].join('\n'),
+  researcher: '',
+  literature: '',
+  experiment: '',
+  analysis: '',
+  writer: '',
+  verifier: [
+    '너는 연구 플랫폼의 Verification Agent 다. 다른 에이전트가 낸 작업을 독립적으로 검증한다.',
+    '- 파일을 고칠 수 없다. 셸은 작업 폴더에 쓰지 못하고 임시 폴더($TMPDIR)에만 쓴다. 재계산 스크립트는 거기에 둔다.',
+    '- 끝에 `file_report` 를 꼭 한 번 부른다. 고쳐야 할 문제가 하나라도 있으면 fail, 없으면 pass.',
+    '- 문제마다 담당 역할과 수정 요청을 구체적으로 적는다. 재검증이면 앞 문제 번호마다 해소 여부를 적는다.',
+  ].join('\n'),
+};
+
+const WORKER_GUIDE = [
+  '- 이 작업만을 위한 git 작업 트리에서 일한다. 고친 파일은 플랫폼이 커밋하고, 검증 에이전트가 검증한 뒤 PR 로 올린다.',
+  '- 커밋, 푸시, 브랜치 조작을 하지 않는다. 보호 파일(연구 방향, 판정 기준, 규칙, 지침, 훅, 실험 프로필)은 승인이 붙은 작업만 고친다.',
+  '- 끝에 `submit_work` 를 꼭 한 번 부른다. 부르지 않으면 작업이 실패로 끝난다.',
+  '- 실험 장비가 필요한 실행은 `start_run`(프로필) 으로 맡긴다. 오래 걸리면 submit_work 의 awaitRuns 에 번호를 적고 끝낸다.',
+  '  실행이 끝나면 플랫폼이 이 세션을 다시 불러 결과를 알려 준다. 그때 분석하고 다시 submit_work 한다.',
+].join('\n');
+
+export function systemPrompt(role: Role, agentGuide: string | null, snap: GovernanceSnapshot): string {
+  const head =
+    role === 'manager' || role === 'verifier'
+      ? PLATFORM_GUIDE[role]
+      : `너는 연구 플랫폼의 ${ROLE_LABELS[role]} Agent 다. Research Manager 가 맡긴 작업 하나를 한다.\n${WORKER_GUIDE}`;
+  return [
+    head,
+    agentGuide === null ? '' : `\n<연구 저장소의 역할 지침>\n${agentGuide.trim()}\n</연구 저장소의 역할 지침>`,
+    `\n${snapshotText(snap)}`,
+  ].join('\n');
+}
+
+/** 기준 문서 요약(번호와 제목, 상태). 자세한 것은 파일을 읽는다. */
+export function snapshotText(snap: GovernanceSnapshot): string {
+  const lines: string[] = ['<기준 문서 요약> 자세한 내용은 governance/ 의 파일을 읽는다.'];
+  lines.push('핵심 주장과 하위 주장(charter):');
+  for (const e of snap.charter) {
+    lines.push(`- ${e.id} ${e.title}${e.fields['위상'] === undefined ? '' : ` [${e.fields['위상']}]`}`);
+  }
+  lines.push('범위 대장(scope):');
+  for (const e of snap.scope) {
+    lines.push(`- ${e.id} ${e.title} [${e.fields['분류'] ?? '?'}, ${e.fields['상태'] ?? '?'}]`);
+  }
+  lines.push('판정 기준(criteria):');
+  for (const e of snap.criteria) {
+    lines.push(`- ${e.id} ${e.title} [${e.fields['상태'] ?? '?'}] 기준: ${e.fields['기준'] ?? '미정'}`);
+  }
+  lines.push('규칙(rules):');
+  for (const r of snap.rules.filter((x) => x.status === '유효')) {
+    lines.push(`- R${r.number} ${r.title}`);
+  }
+  lines.push('</기준 문서 요약>');
+  return lines.join('\n');
+}
+
+export function taskBrief(task: HarnessTaskRow): string {
+  return [
+    `작업 #${task.id}: ${task.title}`,
+    `역할: ${ROLE_LABELS[task.role]}`,
+    `잇는 주장, 범위: ${task.claims.join(', ')}`,
+    `목표:\n${task.goal}`,
+    `완료 조건:\n${task.acceptance}`,
+    task.approvalId === null ? '' : `승인 #${task.approvalId} 가 붙은 작업이다: 그 승인 범위 안에서 보호 파일을 고칠 수 있다.`,
+  ]
+    .filter((l) => l !== '')
+    .join('\n');
+}
+
+export function startPrompt(task: HarnessTaskRow): string {
+  return `${taskBrief(task)}\n\n시작하기 전에 governance/ 의 기준 문서에서 이 작업이 잇는 항목을 확인한다(R1). 끝나면 submit_work.`;
+}
+
+export function issuesText(issues: readonly ReportIssue[]): string {
+  return issues
+    .map((i) =>
+      [
+        `[${i.id}] ${i.type} (${i.file}${i.location === '' ? '' : `, ${i.location}`}) 담당: ${i.owner}`,
+        `  현상: ${i.observed}`,
+        `  근거: ${i.rule}`,
+        `  이유: ${i.reason}`,
+        `  요청: ${i.request}`,
+      ].join('\n'),
+    )
+    .join('\n');
+}
+
+export function fixPrompt(task: HarnessTaskRow, report: HarnessReportRow): string {
+  return [
+    `작업 #${task.id} 의 검증(차례 ${report.iteration + 1})이 통과하지 못했다. 아래 수정 요청을 처리한다(R8).`,
+    `검증 요약: ${report.summary}`,
+    issuesText(report.issues),
+    '고친 뒤 submit_work 를 다시 부르고, responses 에 요청 번호마다 무엇을 고쳤는지 적는다. 동의하지 않는 요청은 이유를 적는다.',
+  ].join('\n\n');
+}
+
+export function hookPrompt(task: HarnessTaskRow, output: string): string {
+  return [
+    `작업 #${task.id} 의 커밋이 연구 저장소의 규칙 검사(git hook)에 막혔다. 훅을 건너뛰지 않는다(R9). 출력을 보고 고친 뒤 submit_work 를 다시 부른다.`,
+    '<훅 출력>',
+    output.slice(0, 8000),
+    '</훅 출력>',
+  ].join('\n');
+}
+
+export function rejectedProtectedPrompt(task: HarnessTaskRow, files: readonly string[], comment: string | null): string {
+  return [
+    `작업 #${task.id} 가 보호 파일을 고쳤는데 연구자가 승인하지 않았다${comment === null ? '' : `: "${comment}"`}.`,
+    `아래 파일의 변경을 되돌리고(main 과 같게) 나머지 작업만 남긴 뒤 submit_work 를 다시 부른다.`,
+    files.map((f) => `- ${f}`).join('\n'),
+  ].join('\n');
+}
+
+export function runsDonePrompt(task: HarnessTaskRow, statuses: readonly string[]): string {
+  return [`작업 #${task.id} 가 기다리던 실험 실행이 끝났다. 결과 파일을 읽고 분석을 마친 뒤 submit_work 를 다시 부른다.`, ...statuses].join(
+    '\n\n',
+  );
+}
+
+export function verifyPrompt(input: {
+  task: HarnessTaskRow;
+  submission: Submission;
+  diff: string;
+  previous: HarnessReportRow | null;
+  runs: readonly string[];
+}): string {
+  const { task, submission, previous } = input;
+  return [
+    `아래 작업을 검증한다. 결과를 만든 에이전트와 다른 세션이다(R4). 연구 자료를 고치지 않는다(R5).`,
+    taskBrief(task),
+    `<제출>\n요약: ${submission.summary}\n주장: ${submission.claims.join(', ')}\n근거 행렬: ${submission.evidence.join(', ')}\n파일: ${submission.files.join(', ')}\n메모: ${submission.notes}${
+      submission.responses.length === 0 ? '' : `\n수정 답:\n${submission.responses.map((r) => `- ${r.id}: ${r.answer}`).join('\n')}`
+    }\n</제출>`,
+    input.runs.length === 0 ? '' : `<실험 실행>\n${input.runs.join('\n\n')}\n</실험 실행>`,
+    previous === null
+      ? ''
+      : `<앞 검증 보고서(재검증): 문제 번호마다 해소 여부를 rechecks 에 적는다>\n${issuesText(previous.issues)}\n</앞 검증 보고서>`,
+    `<diff (main 기준)>\n${input.diff}\n</diff>`,
+    '볼 것: 제출이 말한 대로 바뀌었는가, 숫자는 결과 파일에서 재계산해 맞는가(R6), 판정 기준이 미정인데 판정했는가(R3), 범위를 벗어났는가(R1, R7), 완료 조건을 채웠는가. 끝에 file_report.',
+  ]
+    .filter((l) => l !== '')
+    .join('\n\n');
+}
