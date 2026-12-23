@@ -46,6 +46,15 @@ export interface SupervisorDeps {
   readonly timing?: Timing;
 }
 
+/** 실행 파일을 바꾸는 일({@link Supervisor.replace}) */
+export interface Replacement {
+  readonly apply: () => Promise<void>;
+  /** 앞의 것으로 되돌린다. 되돌릴 것이 없으면 null */
+  readonly undo: (() => Promise<void>) | null;
+  /** 꺼져 있었어도 바꾼 뒤 켠다 */
+  readonly start: boolean;
+}
+
 type Child = ReturnType<typeof Bun.spawn>;
 
 interface Unit {
@@ -170,6 +179,43 @@ export class Supervisor {
       if (u.state === 'stopped') {
         u.crashes = 0;
         await this.#launch(u);
+      }
+    });
+  }
+
+  /**
+   * 꺼 놓고 실행 파일을 바꾼 뒤, 켜져 있었으면 다시 켠다. 바꾸지 못했거나 바꾼 것이 켜지지 않으면 앞의 것을 다시 켜고 까닭을 던진다.
+   * 켜기, 끄기와 겹치지 않게 같은 줄에 선다.
+   */
+  replace(id: PlatformId, r: Replacement): Promise<PlatformView> {
+    const u = this.#unit(id);
+    u.retry?.abort();
+    return this.#inTurn(u, async () => {
+      if (this.view(id).external) {
+        throw new ConflictError('따로 띄운 플랫폼이 켜져 있습니다. 먼저 끄세요.');
+      }
+      const wasRunning = u.state === 'running';
+      await this.#halt(u);
+      const again = async (): Promise<void> => {
+        this.#set(u, this.#deps.find(id) === null ? 'missing' : 'stopped');
+        if (u.state === 'stopped' && (wasRunning || r.start)) {
+          u.crashes = 0;
+          await this.#launch(u);
+        }
+      };
+      try {
+        await r.apply();
+      } catch (e) {
+        await again();
+        throw e;
+      }
+      await again();
+      const { state, error, output } = this.view(id);
+      if (state === 'failed' && r.undo !== null) {
+        const why = [`새 판이 켜지지 않아 앞의 판으로 되돌렸습니다. ${error}`, output.at(-1)].filter(Boolean).join(' ');
+        await r.undo();
+        await again();
+        throw new Error(why);
       }
     });
   }

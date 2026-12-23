@@ -30,6 +30,12 @@ describe('넣을 파일', () => {
       writeFileSync(join(dir, f), '');
     }
     expect(screenFiles(dir, 'app')).toEqual(['app/assets/a.js', 'app/index.html']);
+    expect(() => screenFiles(dir, 'app', 'phone')).toThrow('화면 앱 빌드가 없습니다(phone/index.html)');
+    mkdirSync(join(dir, 'phone', '.vite'), { recursive: true });
+    for (const f of ['phone/index.html', 'phone/.vite/license.json']) {
+      writeFileSync(join(dir, f), '');
+    }
+    expect(screenFiles(dir, 'app', 'phone')).toEqual(['app/assets/a.js', 'app/index.html', 'phone/index.html']);
   });
 
   test('목록 모듈은 만들 폴더 기준 상대 경로로 가져온다', () => {

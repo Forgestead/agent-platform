@@ -6,6 +6,7 @@
   "scripts": {
     "start": "cd ../web && bun run build && cd ../phone && bun run build && cd ../server && bun run dev",
     "dev": "bun --no-env-file run src/main.ts",
+    "build": "bun --no-env-file scripts/build.ts",
     "test": "bun test --no-env-file",
     "typecheck": "tsc --noEmit",
     "lint": "bun --bun eslint . && bun --bun prettier --check .",
@@ -18,6 +19,7 @@
     "@simplewebauthn/server": "14.2.1",
     "hono": "^4.10.0",
     "qrcode": "^1.5.4",
+    "reflect-metadata": "0.2.2",
     "web-push": "4.0.0"
   },
   "devDependencies": {

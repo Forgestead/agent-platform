@@ -6,6 +6,7 @@ import { Hono } from 'hono';
 
 import type { PlatformsView, PlatformView } from '../api/platforms.ts';
 import type { Overview } from '../overview.ts';
+import type { Installer } from '../platforms/installer.ts';
 import type { Supervisor } from '../platforms/supervisor.ts';
 import { gateway } from './gateway.ts';
 import { shellFile, shellPage } from './pages.ts';
@@ -15,6 +16,7 @@ export interface AppDeps {
   readonly overview: Overview;
   /** 모바일 연동의 관리 API */
   readonly mobile: Hono;
+  readonly installer: Installer;
   readonly access: AccessRules;
 }
 
@@ -45,7 +47,7 @@ export function platformOf(pathname: string): PlatformId | null {
   return PLATFORMS.find((p) => p.id === first)?.id ?? null;
 }
 
-function shellApi({ supervisor, overview, mobile }: AppDeps): Hono {
+function shellApi({ supervisor, overview, mobile, installer }: AppDeps): Hono {
   const app = new Hono();
   // 켜고 끄는 일은 화면에서만 한다. 플랫폼 안에서 도는 Claude 가 curl 로 다른 플랫폼을 끄지 못하게
   app.use('/api/*', async (c, next) => {
@@ -65,6 +67,21 @@ function shellApi({ supervisor, overview, mobile }: AppDeps): Hono {
       throw new InputError('autostart 는 true 또는 false 여야 합니다.');
     }
     return c.json(supervisor.setAutostart(idOf(c.req.param('id')), body.autostart) satisfies PlatformView);
+  });
+  // 실행 파일이 스스로 확인(`--check`)할 때도 이 주소를 본다
+  app.get('/api/system/status', (c) => c.json({ version: installer.view().shell.version }));
+  app.get('/api/updates', (c) => c.json(installer.view()));
+  app.post('/api/updates/check', async (c) => {
+    await installer.check();
+    return c.json(installer.view());
+  });
+  app.post('/api/platforms/:id/install', (c) => {
+    installer.install(idOf(c.req.param('id')));
+    return c.json(installer.view(), 202);
+  });
+  app.delete('/api/platforms/:id', async (c) => {
+    await installer.remove(idOf(c.req.param('id')));
+    return c.json(installer.view());
   });
   app.route('/api/mobile', mobile);
   for (const path of ['/', '/notices', '/mobile', '/settings']) {

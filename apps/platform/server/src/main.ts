@@ -1,6 +1,9 @@
+import './reflect-metadata.ts';
+
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { CHECK_FLAG, checkHome, selfCheck } from '@forgestead/agent-core/boot/self-check.ts';
 import { makeShutdown } from '@forgestead/agent-core/boot/shutdown.ts';
 import { exitOnUnhandled, listenOrExit } from '@forgestead/agent-core/boot/startup.ts';
 import { accessConfig } from '@forgestead/agent-core/http/access-control.ts';
@@ -12,18 +15,25 @@ import { ConfigError, ENV_KEYS, loadConfig } from './config.ts';
 import { createHandler } from './http/app.ts';
 import { startMobile } from './mobile/start.ts';
 import { Overview } from './overview.ts';
+import { Installer } from './platforms/installer.ts';
 import { Manifests } from './platforms/manifests.ts';
 import { findPrograms } from './platforms/programs.ts';
+import { GitHubReleases } from './platforms/releases.ts';
 import { Supervisor, TIMING } from './platforms/supervisor.ts';
 import { SettingsStore } from './settings.ts';
 
 /** 틀은 크기를 가리지 않고 흘려 보내고, 올릴 수 있는 크기는 플랫폼이 정한다. Bun 의 기본값(128MB)이 먼저 막지 않게만 한다. */
 const REQUEST_BODY_MAX_BYTES = 2 * 1024 * 1024 * 1024;
 
-/** 통합 틀의 진입점. 플랫폼을 켜고 지켜보며, 주소 하나(`/dev/`, `/research/`, `/video/`)로 이어 준다. */
+/**
+ * 통합 틀의 진입점. 플랫폼을 켜고 지켜보며, 주소 하나(`/dev/`, `/research/`, `/video/`)로 이어 준다.
+ * `--check` 는 임시 홈과 빈 포트로 떠서 스스로 확인하고 끝낸다. 플랫폼을 찾거나 켜지 않는다.
+ */
 async function main(): Promise<void> {
   exitOnUnhandled();
-  const config = loadConfig(process.env);
+  const checkOnly = process.argv.includes(CHECK_FLAG);
+  const loaded = loadConfig(process.env);
+  const config = checkOnly ? { ...loaded, home: checkHome('agent-platform'), port: 0, phonePort: 0 } : loaded;
   const settings = new SettingsStore(config.home);
   startFileLog(config.home, { file: 'agent-platform.log' });
   const listener = listenOrExit(config.port, {
@@ -32,11 +42,19 @@ async function main(): Promise<void> {
   });
   const apps = join(import.meta.dir, '..', '..', '..');
   const peers = peerOptionsFromEnv(process.env);
+  const sourceRoot = existsSync(join(apps, 'platform', 'server')) ? apps : null;
   const supervisor = new Supervisor({
-    find: findPrograms(config.home, existsSync(join(apps, 'platform', 'server')) ? apps : null),
+    find: findPrograms(config.home, sourceRoot),
     peers,
     settings,
-    env: process.env,
+    // 토큰은 플랫폼에 넘기지 않는다
+    env: { ...process.env, [ENV_KEYS.token]: undefined },
+  });
+  const installer = new Installer({
+    home: config.home,
+    supervisor,
+    version: pkg.version,
+    releases: sourceRoot === null ? new GitHubReleases({ token: config.token }) : null,
   });
   const manifests = new Manifests();
   const mobile = startMobile({
@@ -55,12 +73,14 @@ async function main(): Promise<void> {
       supervisor,
       overview: new Overview(() => supervisor.list(), manifests),
       mobile: mobile.manage,
+      installer,
       access: { ...accessConfig(undefined, undefined), port: listener.port },
     }),
   );
   const shutdown = makeShutdown(
     [
       { name: '모바일 연동', run: () => mobile.close() },
+      { name: '설치', run: () => installer.close() },
       { name: '플랫폼', run: () => supervisor.close() },
       { name: '설정', run: () => settings.flush() },
       { name: '서버', run: () => listener.server.stop(true) },
@@ -69,9 +89,13 @@ async function main(): Promise<void> {
     // 플랫폼마다 정리하고 끝날 때까지 기다린다
     2 * TIMING.stopLimitMs,
   );
+  if (checkOnly) {
+    await shutdown((await selfCheck(listener.port)) ? 0 : 1);
+  }
   process.on('SIGINT', () => void shutdown(0));
   process.on('SIGTERM', () => void shutdown(0));
   log.info(`통합 틀 ${pkg.version}: http://127.0.0.1:${listener.port}/ (홈: ${config.home})`);
+  await installer.open();
   await supervisor.open();
 }
 

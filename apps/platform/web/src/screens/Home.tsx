@@ -30,7 +30,16 @@ export function Home({ view, now }: { readonly view: OverviewView; readonly now:
         <section className="card list" aria-label="내 차례">
           {turns.length === 0 ? (
             <Empty title={installed ? '모두 확인했습니다' : '설치된 플랫폼이 없습니다'}>
-              {installed ? '왼쪽 메뉴에서 플랫폼을 골라 새 일을 시작하세요.' : '플랫폼을 설치하면 왼쪽 메뉴에 나타납니다.'}
+              {installed ? (
+                '왼쪽 메뉴에서 플랫폼을 골라 새 일을 시작하세요.'
+              ) : (
+                <>
+                  <p>쓸 것만 골라 설치하세요. 설치하면 왼쪽 메뉴에 나타납니다.</p>
+                  <a className="btn primary" href="/settings">
+                    플랫폼 고르기
+                  </a>
+                </>
+              )}
             </Empty>
           ) : (
             <ul className="rows">

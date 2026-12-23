@@ -8,6 +8,7 @@
 
 - `platform/run-mode.ts`: 실행 방식 `shell`. 틀이 띄운 플랫폼은 화면의 「재시작」이 됩니다.
 - `platform/peers.ts` 의 `findPlatform`: 플랫폼 하나가 떠 있는지 확인하고 포트와 pid 를 줍니다.
+- `product/build-executable.ts` 의 `moreAppDirs`: 화면 앱이 둘인 제품을 묶습니다.
 - `http/loopback-forward.ts`: 폰 허브에서 옮긴 중계. 본문을 흐름으로도 보냅니다.
 
 ## 0.7.0 (2026-12-22)

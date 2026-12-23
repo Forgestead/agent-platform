@@ -4,7 +4,8 @@
 
 ## 배치
 
-- `server/src/platforms/`: 켜고 끄고 지켜보기(`supervisor.ts`), 설치된 것 찾기(`programs.ts`)
+- `server/src/platforms/`: 켜고 끄고 지켜보기(`supervisor.ts`), 설치된 것 찾기(`programs.ts`), 릴리스에서 받아
+  설치하고 올리기(`releases.ts`, `installer.ts`, `install-files.ts`)
 - `server/src/http/`: 접근 확인과 API(`app.ts`), 플랫폼으로 넘기기(`gateway.ts`), 문서에 메뉴 끼우기(`pages.ts`)
 - `web/src/rail/`: 왼쪽 메뉴. 틀과 플랫폼의 화면에 같은 묶음(`/app/rail.js`)이 들어간다
 - `server/src/mobile/`: 모바일 연동(문서와 코드에서 허브라고도 부른다). 폰 등록과 서명 확인, 본인 확인, 중계, 웹 푸시
@@ -17,6 +18,7 @@
 cd apps/platform/server && bun run typecheck && bun run lint && bun run test
 cd apps/platform/web && bun run typecheck && bun run lint && bun run test && bun run build
 cd apps/platform/phone && bun run typecheck && bun run lint && bun run test && bun run build
+cd apps/platform/server && bun run build && ./dist/agent-platform --check   # 실행 파일. 두 화면을 먼저 빌드한다
 ```
 
 폰 웹앱은 「모바일」의 주소를 `http://localhost:8801` 로 저장하면 이 PC 의 Chromium 에서 등록부터 눌러 볼 수 있다(패스키는 DevTools 의
@@ -34,6 +36,16 @@ cd apps/platform/phone && bun run typecheck && bun run lint && bun run test && b
 - 한 번도 뜨지 못한 플랫폼은 다시 띄우지 않는다. 떠 있다가 죽은 것만 간격을 늘려 다시 띄운다.
 - 상태는 화면이 몇 초마다 읽는다. SSE 를 쓰지 않는다. 주소가 하나라 브라우저의 출처당 연결 상한(6개)을 플랫폼 화면과 나눠 쓴다.
 - 답을 흘리는 중에는 요청의 신호로 중계를 끊지 않는다. Bun 이 버린 흐름에 오류를 내면 틀이 죽는다(Bun 1.3.14 실측).
+
+## 설치와 업데이트의 결정
+
+- 받는 곳은 이 저장소의 릴리스(`<플랫폼>-v<판>`)뿐이다. 릴리스에 적힌 크기와 sha256 이 맞는 파일만 쓴다.
+- 토큰은 api.github.com 에만 보낸다. 파일이 있는 다른 호스트로 넘어갈 때 빼고, 플랫폼의 환경에도 넣지 않는다.
+- 받은 것은 임시 홈에서 `--check` 를 지나야 제자리에 놓는다. 그때까지 쓰던 판은 그대로 돈다.
+- 켜고 끄기와 바꾸기는 `Supervisor` 의 같은 줄에 선다(`replace`). 바꾼 뒤 켜지지 않으면 앞의 실행 파일과 DB 를 되돌린다.
+- 지우기는 실행 파일만 지운다. 플랫폼의 기록을 지우는 길을 화면에 두지 않는다.
+- 틀은 자기 실행 파일을 바꾸지 않는다. 새 판이 나왔다고 알리기만 한다.
+- `src/reflect-metadata.ts` 를 `main.ts` 의 첫 줄에서 빼지 않는다. 소스에서는 되고 실행 파일만 죽는다.
 
 ## 모바일 연동의 결정
 

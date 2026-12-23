@@ -39,7 +39,7 @@ function Screen({ view, path }: { readonly view: OverviewView; readonly path: st
     case 'mobile':
       return <Mobile view={view} now={now} />;
     case 'settings':
-      return <Settings view={view} />;
+      return <Settings view={view} now={now} />;
     default:
       return <Home view={view} now={now} />;
   }

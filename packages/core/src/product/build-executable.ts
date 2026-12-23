@@ -21,6 +21,8 @@ export interface BuildOptions {
   readonly appName: string;
   /** 화면 앱 빌드의 폴더(`static` 아래). */
   readonly appDir?: string;
+  /** 함께 넣을 다른 화면 앱 빌드의 폴더(`static` 아래). 통합 틀의 폰 웹앱처럼 앱이 둘일 때 */
+  readonly moreAppDirs?: readonly string[];
   /** 화면 말고 더 넣을 파일: 이름 → 절대 경로. 앱은 `platform/embedded-files.ts` 로 읽는다. */
   readonly files?: Readonly<Record<string, string>>;
   /** 묶지 않을 모듈: 깔지 않은 선택 의존을 `require` 하는 패키지가 있을 때(예: playwright-core 의 `chromium-bidi`). */
@@ -39,14 +41,14 @@ export function listFiles(root: string, dir = root): string[] {
     .sort();
 }
 
-/** 넣을 화면 파일. 빌드의 부산물(`app/.vite/`)은 뺀다. 화면 앱이 없으면 던진다(화면 없는 실행 파일을 만들지 않는다). */
-export function screenFiles(staticDir: string, appDir: string): string[] {
-  const index = `${appDir}/index.html`;
+/** 넣을 화면 파일. 빌드의 부산물(`<앱>/.vite/`)은 뺀다. 화면 앱이 없으면 던진다(화면 없는 실행 파일을 만들지 않는다). */
+export function screenFiles(staticDir: string, ...appDirs: readonly string[]): string[] {
   const files = statSync(staticDir, { throwIfNoEntry: false })?.isDirectory()
-    ? listFiles(staticDir).filter((f) => !f.startsWith(`${appDir}/.vite/`) && !f.split('/').at(-1)!.startsWith('.'))
+    ? listFiles(staticDir).filter((f) => !appDirs.some((d) => f.startsWith(`${d}/.vite/`)) && !f.split('/').at(-1)!.startsWith('.'))
     : [];
-  if (!files.includes(index)) {
-    throw new Error(`화면 앱 빌드가 없습니다(${index}): web 에서 bun install, bun run build 를 먼저 돌리세요.`);
+  const missing = appDirs.map((d) => `${d}/index.html`).find((index) => !files.includes(index));
+  if (missing !== undefined) {
+    throw new Error(`화면 앱 빌드가 없습니다(${missing}): web 에서 bun install, bun run build 를 먼저 돌리세요.`);
   }
   return files;
 }
@@ -86,11 +88,11 @@ export async function buildExecutable(o: BuildOptions): Promise<void> {
   const option = (name: string) => argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
   const target = option('target');
   const outfile = resolve(o.serverDir, option('outfile') ?? `dist/${o.name}`);
-  const appDir = o.appDir ?? 'app';
+  const appDirs = [o.appDir ?? 'app', ...(o.moreAppDirs ?? [])];
   const extra = o.files ?? {};
   const staticDir = join(o.serverDir, 'static');
   const buildDir = join(o.serverDir, 'dist', '.build');
-  const screens = Object.fromEntries(screenFiles(staticDir, appDir).map((f) => [f, join(staticDir, f)]));
+  const screens = Object.fromEntries(screenFiles(staticDir, ...appDirs).map((f) => [f, join(staticDir, f)]));
 
   rmSync(buildDir, { recursive: true, force: true });
   mkdirSync(buildDir, { recursive: true });
@@ -130,7 +132,7 @@ export async function buildExecutable(o: BuildOptions): Promise<void> {
     bunVersion: Bun.version,
     packages: uniqueNotices([
       ...bundledPackages([...inputs, ...Object.values(extra)], process.cwd()).map((dir) => packageNotice(dir)),
-      ...webNotices(join(staticDir, appDir)),
+      ...appDirs.flatMap((d) => webNotices(join(staticDir, d))),
     ]),
     vendors: vendorNotices(staticDir),
   });

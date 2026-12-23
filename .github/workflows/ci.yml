@@ -68,7 +68,7 @@ jobs:
         run: for d in ${{ matrix.web }}; do (cd "$d" && bun run build) || exit 1; done
       # 줄 끝(LF)과 글 검사는 OS 와 무관해 Linux 에서만 본다
       - name: 제품 틀 점검
-        if: matrix.exe != '' && runner.os == 'Linux'
+        if: matrix.product && runner.os == 'Linux'
         run: cd "${{ matrix.main }}" && bun run product:check
       - name: 포맷, 린트
         if: matrix.lint && runner.os == 'Linux'

@@ -33,4 +33,4 @@ jobs:
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && 'main' || github.event.workflow_run.head_sha }}
       - name: 새 버전에 태그와 릴리스 만들기
-        run: bash scripts/tag-releases.sh dev research video
+        run: bash scripts/tag-releases.sh dev research video platform

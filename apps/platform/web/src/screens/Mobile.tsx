@@ -4,7 +4,7 @@ import { type FormEvent, useState } from 'react';
 
 import { api } from '../lib/api.ts';
 import { ago, PLAIN_ICON } from '../lib/overview.ts';
-import { useMobile } from '../lib/use-mobile.ts';
+import { usePolled } from '../lib/use-polled.ts';
 import { Empty, Head, Icon } from '../ui/bits.tsx';
 import { useAction } from '../ui/use-action.ts';
 
@@ -16,7 +16,8 @@ interface PartProps {
 }
 
 export function Mobile({ view, now }: { readonly view: OverviewView; readonly now: number }) {
-  const { status, error, reload } = useMobile();
+  // 폰이 등록을 청하는 것을 알아채야 해서 자주 읽는다
+  const { value: status, error, reload } = usePolled(api.mobile.status, 2_000);
   return (
     <>
       <Head title="모바일 연동" sub="폰에서 확인할 일에 답하고 작업을 시킵니다. 설치된 플랫폼만 폰에 나옵니다." />

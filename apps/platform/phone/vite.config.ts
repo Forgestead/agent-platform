@@ -16,7 +16,7 @@ export default defineConfig({
   resolve: { alias: { '@api': `${SERVER_DIR}/src/api` } },
   // .env 를 읽지 않는다(다른 설정이 화면 빌드에 섞이지 않게)
   envDir: false,
-  build: { outDir: `${SERVER_DIR}/static/phone`, emptyOutDir: true, target: 'es2022' },
+  build: { outDir: `${SERVER_DIR}/static/phone`, emptyOutDir: true, target: 'es2022', license: { fileName: '.vite/license.json' } },
   server: {
     host: 'localhost',
     port: 5190,
