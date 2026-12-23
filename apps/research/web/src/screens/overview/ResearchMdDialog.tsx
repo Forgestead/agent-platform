@@ -69,8 +69,8 @@ export function ResearchMdDialog({ project }: { readonly project: ProjectView })
     if (
       dirty &&
       !(await confirmAsk({
-        title: '고친 내용 버리기',
-        body: <p>저장하지 않은 고친 내용이 있습니다. 버리고 닫을까요?</p>,
+        title: '변경 사항 버리기',
+        body: <p>저장하지 않은 변경 사항이 있습니다. 버리고 닫을까요?</p>,
         ok: '버리고 닫기',
         danger: true,
       }))
@@ -86,7 +86,7 @@ export function ResearchMdDialog({ project }: { readonly project: ProjectView })
       setDoc(await api.projects.saveResearchMd(project.id, draft));
       setEditing(false);
       void app.loadProjects();
-      toast('RESEARCH.md 를 저장했습니다.', 'ok');
+      toast('RESEARCH.md를 저장했습니다.', 'ok');
     } catch (e) {
       toast(errorText(e), 'err');
     } finally {
@@ -99,7 +99,7 @@ export function ResearchMdDialog({ project }: { readonly project: ProjectView })
     try {
       await api.submit.overview(project.id);
       void app.loadActive();
-      toast('개요 초안 작업을 접수했습니다. Claude 가 폴더를 읽고 RESEARCH.md 를 씁니다. 다 쓰면 여기서 보입니다.', 'ok');
+      toast('개요 초안 작업을 요청했습니다. Claude가 폴더를 읽고 RESEARCH.md를 씁니다. 다 쓰면 여기서 보입니다.', 'ok');
     } catch (e) {
       toast(errorText(e), 'err');
     } finally {
@@ -128,7 +128,7 @@ export function ResearchMdDialog({ project }: { readonly project: ProjectView })
     <>
       <span className="hint left mono">{project.root}/RESEARCH.md</span>
       <button type="button" className="btn" onClick={startEdit}>
-        <Edit /> 고치기
+        <Edit /> 수정
       </button>
     </>
   ) : undefined;
@@ -137,7 +137,7 @@ export function ResearchMdDialog({ project }: { readonly project: ProjectView })
     <Modal open={open} onClose={() => void close()} title="연구 개요 · RESEARCH.md" wide footer={footer}>
       {err !== null ? (
         <div className="callout err" role="alert">
-          <span>RESEARCH.md 를 읽지 못했습니다: {err}</span>
+          <span>RESEARCH.md를 불러오지 못했습니다: {err}</span>
         </div>
       ) : doc === null ? (
         <Skeleton lines={6} />
@@ -157,7 +157,7 @@ export function ResearchMdDialog({ project }: { readonly project: ProjectView })
         </div>
       ) : doc.exists ? (
         doc.text.trim() === '' ? (
-          <div className="hint">RESEARCH.md 가 비어 있습니다. 「고치기」로 채우세요.</div>
+          <div className="hint">RESEARCH.md가 비어 있습니다. 「수정」으로 채우세요.</div>
         ) : (
           <div className="md md-doc" dangerouslySetInnerHTML={{ __html: mdLite(doc.text) }} />
         )
@@ -166,15 +166,15 @@ export function ResearchMdDialog({ project }: { readonly project: ProjectView })
           <div className="eic">
             <Doc size={20} />
           </div>
-          <b>아직 RESEARCH.md 가 없습니다</b>
+          <b>아직 RESEARCH.md가 없습니다</b>
           <p>
-            연구 개요(질문, 방법, 기여)는 문헌 비교와 검색의 기준입니다. Claude 가 폴더의 글과 코드를 읽고 초안을 쓰게 하거나, 직접 쓸 수
+            연구 개요(질문, 방법, 기여)는 문헌 비교와 검색의 기준입니다. Claude가 폴더의 글과 코드를 읽고 초안을 쓰게 하거나, 직접 쓸 수
             있습니다.
           </p>
           <div className="row wraps" style={{ justifyContent: 'center' }}>
             <button type="button" className="btn primary" onClick={() => void draftByClaude()} disabled={busy || drafting} data-autofocus>
               {drafting ? <span className="spin" aria-hidden="true" /> : <Sparkle />}
-              {drafting ? 'Claude 가 초안을 쓰는 중…' : 'Claude 에게 초안 쓰게 하기'}
+              {drafting ? 'Claude가 초안을 쓰는 중…' : 'Claude에게 초안 쓰게 하기'}
             </button>
             <button type="button" className="btn" onClick={startEdit}>
               <Edit /> 직접 쓰기

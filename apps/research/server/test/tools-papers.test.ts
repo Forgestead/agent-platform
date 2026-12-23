@@ -31,7 +31,7 @@ const analysis = (referenceId: number) => ({
   bibtex: '@inproceedings{he2016, title={Deep Residual Learning}}',
 });
 
-test('save_paper_analysis: 분석을 저장하고 DONE, 노트와 bib 를 쓴다', async () => {
+test('save_paper_analysis: 분석을 저장하고 DONE, 노트와 bib를 쓴다', async () => {
   const p = f.project();
   const ref = s.references.addPdf(p.id, 'resnet.pdf', tinyPdf(['x']));
   const out = await callTool(s, { projectId: p.id, jobId: 4, kind: 'ANALYZE' }, 'save_paper_analysis', analysis(ref.id));
@@ -44,7 +44,7 @@ test('save_paper_analysis: 분석을 저장하고 DONE, 노트와 bib 를 쓴다
   expect(f.changes.find((c) => c.kind === 'reference' && c.jobId === 4)).toBeDefined();
 });
 
-test('save_paper_analysis: notes 가 링크라 노트, bib 를 못 쓰면 분석은 남기고 서재 메모와 작업 활동에 알린다', async () => {
+test('save_paper_analysis: notes가 링크라 노트, bib를 못 쓰면 분석은 남기고 서재 메모와 작업 활동에 알린다', async () => {
   const p = f.project();
   const ref = s.references.addPdf(p.id, 'resnet.pdf', tinyPdf(['x']));
   const outside = f.tempDir('ra-outside-');
@@ -54,11 +54,11 @@ test('save_paper_analysis: notes 가 링크라 노트, bib 를 못 쓰면 분석
   const out = await callTool(s, { projectId: p.id, jobId: 4, kind: 'ANALYZE' }, 'save_paper_analysis', analysis(ref.id));
   expect(out.isError).toBe(false);
   expect(out.text).toContain('분석을 기록했습니다');
-  expect(out.text).toContain('노트와 bib 를 쓰지 못했습니다');
-  expect(out.text).toContain('references/notes 가 링크');
+  expect(out.text).toContain('노트와 bib를 쓰지 못했습니다');
+  expect(out.text).toContain('references/notes가 링크');
   const saved = s.references.get(ref.id);
   expect(saved.status).toBe('DONE');
-  expect(saved.note).toContain('노트와 bib 를 쓰지 못했습니다');
+  expect(saved.note).toContain('노트와 bib를 쓰지 못했습니다');
   expect(readdirSync(outside)).toEqual([]);
   // 링크를 치운 뒤 다음에 노트와 bib 를 제대로 쓰면(다른 PDF 를 넣어도) 그 문헌을 다시 분석하지 않아도 메모가 지워진다
   rmSync(join(p.root, 'references/notes'));
@@ -69,7 +69,7 @@ test('save_paper_analysis: notes 가 링크라 노트, bib 를 못 쓰면 분석
   expect(f.changes.some((c) => c.kind === 'reference' && c.id === ref.id)).toBe(true);
 });
 
-test('노트와 bib 를 다시 쓸 때 그 실패 메모만 지우고 다른 메모(다시 분석 실패)는 둔다', () => {
+test('노트와 bib를 다시 쓸 때 그 실패 메모만 지우고 다른 메모(다시 분석 실패)는 둔다', () => {
   const p = f.project();
   const a = s.references.addPdf(p.id, 'a.pdf', tinyPdf(['x']));
   s.references.setStatus(a.id, 'DONE', '다시 분석하지 못해 앞 분석을 그대로 둡니다. 시간 초과');
@@ -89,14 +89,14 @@ test('save_paper_analysis: 입력 검사(빈 제목, 빠진 칸, 잘못된 연�
   expect(s.references.get(ref.id).status).toBe('NEW');
 });
 
-test('save_paper_analysis: 다른 프로젝트의 참고 문헌 id 는 거부하고 있는 id 를 알려 준다', async () => {
+test('save_paper_analysis: 다른 프로젝트의 참고 문헌 id는 거부하고 있는 id를 알려 준다', async () => {
   const p = f.project('A');
   const q = f.project('B');
   const mine = s.references.addPdf(p.id, 'a.pdf', tinyPdf(['x']));
   const other = s.references.addPdf(q.id, 'b.pdf', tinyPdf(['y']));
   const out = await callTool(s, { projectId: p.id }, 'save_paper_analysis', analysis(other.id));
   expect(out.isError).toBe(true);
-  expect(out.text).toContain(`이 프로젝트에 참고 문헌 id ${other.id} 가 없습니다. 있는 id: ${mine.id}`);
+  expect(out.text).toContain(`이 프로젝트에 참고 문헌 id ${other.id}가 없습니다. 있는 id: ${mine.id}`);
   expect(s.references.get(other.id).status).toBe('NEW');
 });
 
@@ -120,7 +120,7 @@ test('save_comparison: 참고 문헌마다 하나, 다시 부르면 덮어쓴다
   expect(rows[0]).toMatchObject({ relation: 'COMPETING', relevance: 5, jobId: 3, differences: ['다른 손실'] });
 });
 
-test('save_comparison: 관계와 관련도 범위, 다른 프로젝트의 id 를 검사한다', async () => {
+test('save_comparison: 관계와 관련도 범위, 다른 프로젝트의 id를 검사한다', async () => {
   const p = f.project();
   const ref = s.references.addPdf(p.id, 'a.pdf', tinyPdf(['x']));
   const base = { referenceId: ref.id, relation: 'SAME_METHOD', similarities: [], differences: [], opportunities: [], relevance: 3 };
@@ -142,7 +142,7 @@ test('save_positioning: 차별점과 공백을 프로젝트에 남긴다(차별�
   expect(f.changes.some((c) => c.kind === 'positioning' && c.jobId === 9)).toBe(true);
 });
 
-test('add_candidate: 후보를 남기고 같은 주소는 합치며, http(s) 가 아닌 주소와 관련도 범위를 거부한다', async () => {
+test('add_candidate: 후보를 남기고 같은 주소는 합치며, http(s)가 아닌 주소와 관련도 범위를 거부한다', async () => {
   const p = f.project();
   const input = {
     title: 'BERT',

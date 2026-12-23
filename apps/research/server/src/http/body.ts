@@ -11,7 +11,7 @@ export async function jsonBody(c: Context): Promise<Record<string, unknown>> {
   try {
     value = JSON.parse(text);
   } catch {
-    throw new InputError('요청 본문이 JSON 이 아닙니다.');
+    throw new InputError('요청 본문이 JSON이 아닙니다.');
   }
   return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }
@@ -19,7 +19,7 @@ export async function jsonBody(c: Context): Promise<Record<string, unknown>> {
 export function text(body: Record<string, unknown>, key: string): string {
   const v = body[key];
   if (typeof v !== 'string') {
-    throw new InputError(`${key} 를 글로 주세요.`);
+    throw new InputError(`${key}를 글로 주세요.`);
   }
   return v;
 }
@@ -32,7 +32,7 @@ export function optionalText(body: Record<string, unknown>, key: string): string
 export function bool(body: Record<string, unknown>, key: string): boolean {
   const v = body[key];
   if (typeof v !== 'boolean') {
-    throw new InputError(`${key} 를 true 나 false 로 주세요.`);
+    throw new InputError(`${key}를 true나 false로 주세요.`);
   }
   return v;
 }
@@ -40,7 +40,7 @@ export function bool(body: Record<string, unknown>, key: string): boolean {
 export function texts(body: Record<string, unknown>, key: string): string[] {
   const v = body[key];
   if (!Array.isArray(v) || v.some((x) => typeof x !== 'string')) {
-    throw new InputError(`${key} 를 글 목록으로 주세요.`);
+    throw new InputError(`${key}를 글 목록으로 주세요.`);
   }
   return v as string[];
 }

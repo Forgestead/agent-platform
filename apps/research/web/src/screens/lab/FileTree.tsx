@@ -46,7 +46,7 @@ function Dir({
   if (res.data === null) {
     return res.error === null ? (
       <div className="muted lab-tree-note" style={{ paddingLeft: pad(depth) }}>
-        읽는 중
+        불러오는 중
       </div>
     ) : (
       <div className="form-err">{res.error}</div>

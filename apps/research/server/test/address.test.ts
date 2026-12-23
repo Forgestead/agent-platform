@@ -15,7 +15,7 @@ test('주소 가르기: arXiv 번호(새 꼴, 옛 꼴, 판, 주소, 접두어, a
   expect(parseAddress('10.1038/nature14539')).toEqual({ kind: 'doi', doi: '10.1038/nature14539' });
   expect(parseAddress('https://doi.org/10.1145/3292500.3330701')).toEqual({ kind: 'doi', doi: '10.1145/3292500.3330701' });
   expect(parseAddress('doi: 10.1000/a%2Fb.')).toEqual({ kind: 'doi', doi: '10.1000/a/b' });
-  expect(() => parseAddress('')).toThrow('arXiv 번호나 DOI 를 적어 주세요');
+  expect(() => parseAddress('')).toThrow('arXiv 번호나 DOI를 입력해 주세요');
   expect(() => parseAddress('https://example.com/paper')).toThrow('읽을 수 없습니다');
   expect(() => parseAddress('arXiv:hello')).toThrow('arXiv 번호로 읽을 수 없습니다');
 });
@@ -46,10 +46,10 @@ test('arXiv 서지 정보: 제목(줄바꿈 접기), 저자(엔티티 풀기), �
   });
   expect(f.seen[0]).toBe('https://export.arxiv.org/api/query?id_list=1706.03762&max_results=1');
   const none = fakeFetch({ 'https://export.arxiv.org/api/query': { body: '<feed></feed>' } });
-  await expect(lookupWork({ kind: 'arxiv', id: '9999.99999' }, none.fn)).rejects.toThrow('arXiv 에 9999.99999 가 없습니다');
+  await expect(lookupWork({ kind: 'arxiv', id: '9999.99999' }, none.fn)).rejects.toThrow('arXiv에 9999.99999가 없습니다');
 });
 
-test('Crossref 서지 정보: 제목, 저자, 연도, 학술지, PDF 링크가 있을 때만 PDF 주소. 없는 DOI 는 이유', async () => {
+test('Crossref 서지 정보: 제목, 저자, 연도, 학술지, PDF 링크가 있을 때만 PDF 주소. 없는 DOI는 이유', async () => {
   const msg = {
     message: {
       title: ['Deep learning'],
@@ -72,7 +72,7 @@ test('Crossref 서지 정보: 제목, 저자, 연도, 학술지, PDF 링크가 �
     pdfUrl: 'https://x.example/full.pdf',
   });
   expect(f.seen[0]).toBe('https://api.crossref.org/works/10.1038%2Fnature14539');
-  await expect(lookupWork({ kind: 'doi', doi: '10.1/none' }, fakeFetch({}).fn)).rejects.toThrow('Crossref 에 DOI 10.1/none 가 없습니다');
+  await expect(lookupWork({ kind: 'doi', doi: '10.1/none' }, fakeFetch({}).fn)).rejects.toThrow('Crossref에 DOI 10.1/none가 없습니다');
 });
 
 let f: Fixture;
@@ -90,7 +90,7 @@ const work: Work = {
   pdfUrl: 'https://arxiv.org/pdf/1706.03762',
 };
 
-test('주소로 추가: PDF 를 받아 참고 문헌(사람이 넣음)과 분석 접수, 같은 문헌은 다시 넣지 않는다', async () => {
+test('주소로 추가: PDF를 받아 참고 문헌(사람이 넣음)과 분석 접수, 같은 문헌은 다시 넣지 않는다', async () => {
   const pdf: Downloaded = { bytes: new TextEncoder().encode('%PDF-1.4\n%%EOF\n'), fileName: '1706.03762.pdf', finalUrl: work.pdfUrl! };
   const s = services(f, { lookup: async () => work, download: async () => pdf });
   const p = f.project();
@@ -101,7 +101,7 @@ test('주소로 추가: PDF 를 받아 참고 문헌(사람이 넣음)과 분석
   await expect(s.candidates.addByAddress(p.id, '1706.03762')).rejects.toThrow('이미 서재에 있습니다');
 });
 
-test('주소로 추가: PDF 가 없으면 링크만, 읽지 못하는 주소와 찾지 못한 문헌은 이유와 함께 거부', async () => {
+test('주소로 추가: PDF가 없으면 링크만, 읽지 못하는 주소와 찾지 못한 문헌은 이유와 함께 거부', async () => {
   const s = services(f, { lookup: async () => ({ ...work, pdfUrl: null }) });
   const p = f.project();
   const out = await s.candidates.addByAddress(p.id, '10.1000/xyz');

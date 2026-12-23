@@ -43,8 +43,8 @@ export function sandboxFailureHint(error: unknown, chat: boolean): Error | null 
   if (!(error instanceof SandboxUnavailableError) && !UNAVAILABLE.test(message)) {
     return null;
   }
-  const what = chat ? '셸 명령을 돌리지 않았습니다. 「웹」으로 보내거나,' : '실험을 돌리지 않았습니다.';
+  const what = chat ? '셸 명령을 실행하지 않았습니다. 「웹」으로 보내거나,' : '실험을 실행하지 않았습니다.';
   return new Error(
-    `샌드박스를 띄우지 못해 ${what} Linux 면 bubblewrap, socat 을 설치하세요(${SANDBOX_INSTALL_HINT}). Ubuntu 에서 AppArmor 가 막으면 README 의 「Linux 준비물」을 보세요. Claude Code: ${message}`,
+    `샌드박스를 띄우지 못해 ${what} Linux면 bubblewrap, socat을 설치하세요(${SANDBOX_INSTALL_HINT}). Ubuntu에서 AppArmor가 막으면 README의 「Linux 준비물」을 보세요. Claude Code: ${message}`,
   );
 }

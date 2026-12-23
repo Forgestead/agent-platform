@@ -56,7 +56,7 @@ function PendingCard({ projectId, a, onDone }: { readonly projectId: number; rea
     setBusy(true);
     try {
       await api.harness.decide(projectId, a.id, approved, comment.trim());
-      toast(approved ? '승인했습니다. Manager 가 이어서 진행합니다.' : '거절했습니다. Manager 에게 이유를 전합니다.', 'ok');
+      toast(approved ? '승인했습니다. Manager가 이어서 진행합니다.' : '거절했습니다. Manager에게 이유를 전합니다.', 'ok');
       onDone();
     } catch (e) {
       toast(errorText(e), 'err');
@@ -84,7 +84,7 @@ function PendingCard({ projectId, a, onDone }: { readonly projectId: number; rea
       <textarea
         className="in"
         rows={2}
-        placeholder="의견(선택). 거절할 때 이유를 적으면 Manager 가 반영합니다."
+        placeholder="의견(선택). 거절할 때 이유를 적으면 Manager가 반영합니다."
         value={comment}
         onChange={(e) => setComment(e.target.value)}
       />

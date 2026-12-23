@@ -1,8 +1,10 @@
+import type { PlanUsage } from '@forgestead/agent-core/api/usage.ts';
 import { parseManifest, parseStatus } from '@forgestead/contract/parse.ts';
 import { blockedOnPhone } from '@forgestead/contract/phone.ts';
 import type { Status } from '@forgestead/contract/status.ts';
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 
+import { shellStatus } from '../src/shell/status.ts';
 import { type HttpRig, httpRig } from './support/http.ts';
 
 let r: HttpRig;
@@ -87,4 +89,12 @@ test('상태: 도는 작업은 jobs, 끝나면 알림. 대화는 알리지 않�
 test('상태: 사용량 한도로 쉬면 limited', async () => {
   r.s.jobs.queue.pause(new Date(Date.now() + 60_000), '5시간 한도');
   expect((await status()).health).toEqual({ state: 'limited', message: '5시간 한도' });
+});
+
+test('상태: 알고 있는 구독 사용률만 낸다', () => {
+  expect(shellStatus(r.s).usage).toBeUndefined();
+  const at = '2026-12-23T00:00:00.000Z';
+  const five = { percent: 30, resetsAt: at, resetsAtText: null };
+  const plan: PlanUsage = { fiveHour: five, sevenDay: null, limits: [], fetchedAt: at, source: 'api' };
+  expect(shellStatus({ ...r.s, plan: () => plan }).usage).toEqual({ at, windows: [{ id: '5h', percent: 30, resetsAt: at }] });
 });

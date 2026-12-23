@@ -23,7 +23,7 @@ export function ResultCard({ e }: { readonly e: ExperimentView }) {
     setBusy(true);
     try {
       await api.experiments.verdict(e.id, verdict);
-      toast(`가설 판정을 「${VERDICT_LABELS[verdict]}」 으로 고쳤습니다.`, 'ok');
+      toast(`가설 판정을 「${VERDICT_LABELS[verdict]}」으로 수정했습니다.`, 'ok');
     } catch (err) {
       toast(errorText(err), 'err');
     } finally {
@@ -42,12 +42,12 @@ export function ResultCard({ e }: { readonly e: ExperimentView }) {
         {e.verdict === null ? null : <VerdictBadge verdict={e.verdict} by={e.verdictBy} />}
       </h2>
       {e.conclusion === null || e.conclusion.trim() === '' ? (
-        <div className="hint">{finished ? '결론이 남지 않았습니다.' : '실행이 끝나면 Claude 가 결론을 남깁니다.'}</div>
+        <div className="hint">{finished ? '결론이 남지 않았습니다.' : '실행이 끝나면 Claude가 결론을 남깁니다.'}</div>
       ) : (
         <div className={`md conclusion ${e.status === 'FAILED' ? 'bad' : ''}`} dangerouslySetInnerHTML={{ __html: mdLite(e.conclusion) }} />
       )}
       {finished ? (
-        <div className="verdict-pick" role="group" aria-label="가설 판정 고치기">
+        <div className="verdict-pick" role="group" aria-label="가설 판정 수정">
           <span className="muted">가설 판정</span>
           {VERDICTS.map((v) => (
             <button
@@ -61,7 +61,7 @@ export function ResultCard({ e }: { readonly e: ExperimentView }) {
               {VERDICT_LABELS[v]}
             </button>
           ))}
-          {e.verdictBy === 'USER' ? <span className="muted">사람이 고침</span> : null}
+          {e.verdictBy === 'USER' ? <span className="muted">직접 수정함</span> : null}
         </div>
       ) : null}
     </section>

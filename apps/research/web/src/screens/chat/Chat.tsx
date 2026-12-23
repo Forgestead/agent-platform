@@ -112,7 +112,7 @@ export function Chat({ projectId }: { readonly projectId: number }) {
     try {
       await api.chat.reset(projectId);
       setResetAfter(turns[turns.length - 1]?.jobId ?? null);
-      toast('다음 글부터 새 대화로 시작합니다. 앞 대화의 맥락은 이어지지 않습니다(기록은 그대로).', 'ok');
+      toast('다음 메시지부터 새 대화로 시작합니다. 앞 대화의 맥락은 이어지지 않습니다(기록은 그대로).', 'ok');
       input.current?.focus();
     } catch (e) {
       toast(errorText(e), 'err');
@@ -132,7 +132,7 @@ export function Chat({ projectId }: { readonly projectId: number }) {
       <div className="screen-h">
         <h1>대화</h1>
         <span className="hint">
-          연구 폴더와 기록을 아는 Claude 와 이야기합니다. 「실행」은 명령을 돌리고(웹 없음), 「웹」은 웹을 찾습니다(명령 없음).
+          연구 폴더와 기록을 아는 Claude와 이야기합니다. 「실행」은 명령을 실행하고(웹 없음), 「웹」은 웹을 검색합니다(명령 없음).
         </span>
         <span className="sp" />
         <button
@@ -140,7 +140,7 @@ export function Chat({ projectId }: { readonly projectId: number }) {
           className="btn sm"
           onClick={() => void reset()}
           disabled={turns.length === 0}
-          title="다음 글부터 앞 대화의 맥락 없이 새로 시작합니다"
+          title="다음 메시지부터 앞 대화의 맥락 없이 새로 시작합니다"
         >
           <Plus size={13} /> 새 대화
         </button>
@@ -149,7 +149,7 @@ export function Chat({ projectId }: { readonly projectId: number }) {
       <div className="turns" aria-live="polite">
         {chat.data === null ? (
           <div className="card">
-            {chat.error === null ? <Skeleton lines={4} /> : <div className="callout err">대화를 읽지 못했습니다: {chat.error}</div>}
+            {chat.error === null ? <Skeleton lines={4} /> : <div className="callout err">대화를 불러오지 못했습니다: {chat.error}</div>}
           </div>
         ) : turns.length === 0 ? (
           <div className="card">
@@ -228,7 +228,7 @@ export function Chat({ projectId }: { readonly projectId: number }) {
             placeholder={
               missing
                 ? '프로젝트 폴더가 없어 대화할 수 없습니다'
-                : `${mode === 'RUN' ? '명령도 돌립니다(웹 없음)' : '웹을 찾습니다(명령 없음)'} · Enter 보내기`
+                : `${mode === 'RUN' ? '명령도 실행합니다(웹 없음)' : '웹을 검색합니다(명령 없음)'} · Enter 보내기`
             }
           />
           <button
@@ -249,7 +249,7 @@ export function Chat({ projectId }: { readonly projectId: number }) {
 function NewChatDivider({ pending = false }: { readonly pending?: boolean }) {
   return (
     <div className="newchat" role="separator" aria-label="새 대화">
-      <span>{pending ? '새 대화 · 다음 글부터' : '새 대화'}</span>
+      <span>{pending ? '새 대화 · 다음 메시지부터' : '새 대화'}</span>
     </div>
   );
 }

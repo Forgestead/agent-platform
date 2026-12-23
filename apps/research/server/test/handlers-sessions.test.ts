@@ -48,7 +48,7 @@ test('대화는 프로젝트마다 한 세션을 이어 쓰고, 새 대화면 �
 
 // 시작 세션이 있을 때(OLD)와 없을 때(null: 새 프로젝트의 첫 글, 「새 대화」 바로 뒤 첫 글) 둘 다
 for (const before of ['OLD', null] as const) {
-  test(`대화가 도는 중에 「새 대화」를 누르면 끝난 뒤에도 그 대화의 세션을 저장하지 않는다(시작 세션 ${before ?? '없음'})`, async () => {
+  test(`대화가 실행 중에 「새 대화」를 누르면 끝난 뒤에도 그 대화의 세션을 저장하지 않는다(시작 세션 ${before ?? '없음'})`, async () => {
     const p = f.project();
     f.projects.setChatSession(p.id, before);
     let release = () => {};
@@ -157,14 +157,14 @@ test('실험은 계획 -> 실행 -> 재계획이 한 세션을 이어 쓰고, �
   expect(exp?.sessionId).toBe('EXP-S');
 
   rig.respond(async (_req, tools) => {
-    await tools.call('mcp__research__propose_experiment', { ...plan(), steps: ['고친 단계'] });
+    await tools.call('mcp__research__propose_experiment', { ...plan(), steps: ['수정한 단계'] });
   });
   rig.jobs.replan(exp!.id, '단계를 줄여 줘');
   await rig.idle();
   expect(rig.requests[1]?.resumeSessionId).toBe('EXP-S');
   expect(rig.requests[1]?.prompt).toContain('피드백: 단계를 줄여 줘');
   expect(rig.s.experiments.list(p.id).length).toBe(1);
-  expect(rig.s.experiments.get(exp!.id).plan.steps).toEqual(['고친 단계']);
+  expect(rig.s.experiments.get(exp!.id).plan.steps).toEqual(['수정한 단계']);
 
   rig.respond(async (_req, tools) => {
     writeFileSync(join(p.root, 'experiments/001-squares/out.csv'), 'a\n1\n');
@@ -202,21 +202,21 @@ test('피드백은 계획 단계 실험에만, 빈 글은 받지 않는다', asy
   rig.jobs.plan(p.id, 'x');
   await rig.idle();
   const [exp] = rig.s.experiments.list(p.id);
-  expect(() => rig.jobs.replan(exp!.id, ' ')).toThrow('피드백을 적어');
+  expect(() => rig.jobs.replan(exp!.id, ' ')).toThrow('피드백을 입력해');
   rig.respond(() => ({}));
   rig.jobs.approve(exp!.id);
   await rig.idle();
   expect(() => rig.jobs.replan(exp!.id, '더')).toThrow('계획 단계(PLANNED)');
 });
 
-test('분석 기록 없이 끝난 분석은 FAILED 와 이유, 실패도 이유를 남긴다', async () => {
+test('분석 기록 없이 끝난 분석은 FAILED와 이유, 실패도 이유를 남긴다', async () => {
   const p = f.project();
   const a = rig.s.references.addPdf(p.id, 'a.pdf', tinyPdf(['a']));
   const b = rig.s.references.addPdf(p.id, 'b.pdf', tinyPdf(['b']));
   rig.respond(
     () => ({ text: '읽었습니다' }),
     () => {
-      throw new Error('PDF 를 읽지 못함');
+      throw new Error('PDF를 읽지 못함');
     },
   );
   rig.jobs.analyze(a);
@@ -224,10 +224,10 @@ test('분석 기록 없이 끝난 분석은 FAILED 와 이유, 실패도 이유�
   rig.jobs.analyze(b);
   await rig.idle();
   expect(rig.s.references.get(a.id)).toMatchObject({ status: 'FAILED', note: NO_ANALYSIS });
-  expect(rig.s.references.get(b.id).note).toContain('PDF 를 읽지 못함');
+  expect(rig.s.references.get(b.id).note).toContain('PDF를 읽지 못함');
 });
 
-test('분석을 마친 문헌을 다시 분석하다 실패하거나 중단해도 앞 분석으로 DONE 을 지켜 비교에서 빠지지 않는다', async () => {
+test('분석을 마친 문헌을 다시 분석하다 실패하거나 중단해도 앞 분석으로 DONE을 지켜 비교에서 빠지지 않는다', async () => {
   const p = f.project();
   const a = rig.s.references.addPdf(p.id, 'a.pdf', tinyPdf(['a']));
   rig.respond(async (_req, tools) => {
@@ -265,7 +265,7 @@ test('분석을 마친 문헌을 다시 분석하다 실패하거나 중단해�
   expect(rig.s.references.get(a.id).status).toBe('DONE');
 });
 
-test('결과 기록 없이 끝난 실행은 FAILED, 줄 선 채 중단한 실행은 ABORTED', async () => {
+test('결과 기록 없이 끝난 실행은 FAILED, 대기 중인 채 중단한 실행은 ABORTED', async () => {
   const p = f.project();
   rig.respond(async (_req, tools) => {
     await tools.call('mcp__research__propose_experiment', plan('one'));
@@ -330,27 +330,27 @@ test('샌드박스를 띄우지 못해 실패한 「실행」과 실험 실행�
     throw new Error('Error: sandbox required but unavailable: sandbox is enabled but dependencies are missing: bwrap not installed');
   };
   rig.respond(unavailable);
-  const chat = rig.jobs.chat(p.id, 'pytest 돌려 줘', 'RUN');
+  const chat = rig.jobs.chat(p.id, 'pytest 실행해 줘', 'RUN');
   await rig.idle();
   const failed = rig.jobs.store.find(chat.id);
   expect(failed?.status).toBe('FAILED');
-  expect(failed?.error).toContain('샌드박스를 띄우지 못해 셸 명령을 돌리지 않았습니다. 「웹」으로 보내거나,');
+  expect(failed?.error).toContain('샌드박스를 띄우지 못해 셸 명령을 실행하지 않았습니다. 「웹」으로 보내거나,');
   expect(failed?.error).toContain('sudo apt-get install bubblewrap socat');
   expect(failed?.error).toContain('dependencies are missing');
   // 다른 오류와 샌드박스가 없는 작업은 그대로
   rig.respond(() => {
-    throw new Error('Claude Code 가 끝나지 않았습니다');
+    throw new Error('Claude Code가 끝나지 않았습니다');
   });
-  const other = rig.jobs.chat(p.id, '돌려 줘', 'RUN');
+  const other = rig.jobs.chat(p.id, '실행해 줘', 'RUN');
   await rig.idle();
-  expect(rig.jobs.store.find(other.id)?.error).toBe('Claude Code 가 끝나지 않았습니다');
+  expect(rig.jobs.store.find(other.id)?.error).toBe('Claude Code가 끝나지 않았습니다');
   rig.respond(unavailable);
   const web = rig.jobs.chat(p.id, '찾아 줘', 'WEB');
   await rig.idle();
   expect(rig.jobs.store.find(web.id)?.error).not.toContain('bubblewrap');
 });
 
-test('샌드박스 도구가 없으면(Linux 의 bwrap, socat) 실험 승인과 대화 「실행」을 이유와 함께 거부한다', async () => {
+test('샌드박스 도구가 없으면(Linux의 bwrap, socat) 실험 승인과 대화 「실행」을 이유와 함께 거부한다', async () => {
   await rig.jobs.close();
   rig = jobRig(f, { sandboxMissing: ['socat'] });
   const p = f.project();
@@ -360,12 +360,12 @@ test('샌드박스 도구가 없으면(Linux 의 bwrap, socat) 실험 승인과 
   rig.jobs.plan(p.id, 'x');
   await rig.idle();
   const [exp] = rig.s.experiments.list(p.id);
-  expect(() => rig.jobs.approve(exp!.id)).toThrow('실험을 실행할 수 없습니다: 이 PC 에 샌드박스 도구(socat)가 없어');
-  expect(() => rig.jobs.chat(p.id, '돌려 줘', 'RUN')).toThrow('대화의 「실행」을 쓸 수 없습니다');
+  expect(() => rig.jobs.approve(exp!.id)).toThrow('실험을 실행할 수 없습니다: 이 PC에 샌드박스 도구(socat)가 없어');
+  expect(() => rig.jobs.chat(p.id, '실행해 줘', 'RUN')).toThrow('대화의 「실행」을 쓸 수 없습니다');
   expect(rig.jobs.chat(p.id, '찾아 줘', 'WEB').kind).toBe('CHAT');
 });
 
-test('Windows 에서는 실험 승인(EXP_RUN 접수)을 이유와 함께 거부한다', async () => {
+test('Windows에서는 실험 승인(EXP_RUN 접수)을 이유와 함께 거부한다', async () => {
   await rig.jobs.close();
   rig = jobRig(f, { windows: true });
   const p = f.project();
@@ -375,7 +375,7 @@ test('Windows 에서는 실험 승인(EXP_RUN 접수)을 이유와 함께 거부
   rig.jobs.plan(p.id, 'x');
   await rig.idle();
   const [exp] = rig.s.experiments.list(p.id);
-  expect(() => rig.jobs.approve(exp!.id)).toThrow('Windows 에서는 실험을 실행하지 않습니다');
+  expect(() => rig.jobs.approve(exp!.id)).toThrow('Windows에서는 실험을 실행하지 않습니다');
   expect(rig.s.experiments.get(exp!.id).status).toBe('PLANNED');
   expect(rig.jobs.list(p.id, { kinds: ['EXP_RUN'] })).toEqual([]);
   expect(rig.s.experiments.runBlockedReason()).toContain('샌드박스');

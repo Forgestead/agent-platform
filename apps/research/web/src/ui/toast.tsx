@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
+import { notices } from '../lib/notices.ts';
 import { ChevronRight, X } from './icons.tsx';
 
 /**
@@ -41,6 +42,10 @@ function dismiss(id: number): void {
 export function toast(msg: string, kind: ToastKind = '', options: ToastOptions = {}): void {
   if (msg === '') {
     return;
+  }
+  // 사라진 뒤에도 다시 볼 수 있게. 끝난 작업(`onOpen` 이 있다)은 서버의 알림으로 이미 남는다
+  if ((kind === 'err' || kind === 'warn') && options.onOpen === undefined) {
+    notices.add(msg, kind);
   }
   const id = ++seq;
   // 같은 글이 겹쳐 쌓이지 않게(빠르게 여러 번 누른 단추)

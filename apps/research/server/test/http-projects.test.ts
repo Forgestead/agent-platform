@@ -274,17 +274,17 @@ test('시스템: 이름, 버전, 실험 실행과 대화 「실행」 가능 여
   await rig.close();
   rig = httpRig({ windows: true });
   const win = await rig.json<SystemView>('GET', '/api/system/status');
-  expect(win.expRunBlocked).toContain('Windows 에서는 실험을 실행하지 않습니다');
+  expect(win.expRunBlocked).toContain('Windows에서는 실험을 실행하지 않습니다');
   expect(win.chatRunBlocked).toBe(CHAT_RUN_WINDOWS_REASON);
   await rig.close();
   // Linux 에 bubblewrap, socat 이 없으면: 둘 다 막고 무엇을 설치할지 보인다
   rig = httpRig({ sandboxMissing: ['bwrap', 'socat'] });
   const linux = await rig.json<SystemView>('GET', '/api/system/status');
   expect(linux.expRunBlocked).toBe(
-    '실험을 실행할 수 없습니다: 이 PC 에 샌드박스 도구(bwrap, socat)가 없어 셸 명령을 가둘 수 없습니다. 설치한 뒤 다시 하세요(sudo apt-get install bubblewrap socat).',
+    '실험을 실행할 수 없습니다: 이 PC에 샌드박스 도구(bwrap, socat)가 없어 셸 명령을 격리할 수 없습니다. 설치한 뒤 다시 시도하세요(sudo apt-get install bubblewrap socat).',
   );
   expect(linux.chatRunBlocked).toBe(
-    '대화의 「실행」을 쓸 수 없습니다: 이 PC 에 샌드박스 도구(bwrap, socat)가 없어 셸 명령을 가둘 수 없습니다. 설치한 뒤 다시 하세요(sudo apt-get install bubblewrap socat). 「웹」은 됩니다.',
+    '대화의 「실행」을 쓸 수 없습니다: 이 PC에 샌드박스 도구(bwrap, socat)가 없어 셸 명령을 격리할 수 없습니다. 설치한 뒤 다시 시도하세요(sudo apt-get install bubblewrap socat). 「웹」은 됩니다.',
   );
   const p = await rig.project();
   const res = await rig.call('POST', `/api/projects/${p.id}/chat`, { message: '돌려 줘', mode: 'RUN' });
@@ -292,7 +292,7 @@ test('시스템: 이름, 버전, 실험 실행과 대화 「실행」 가능 여
   expect(((await res.json()) as ErrorBody).result).toBe(linux.chatRunBlocked ?? '');
 });
 
-test('접근 보호: 다른 Origin 의 상태 변경과 허용되지 않은 Host 는 403', async () => {
+test('접근 보호: 다른 Origin의 상태 변경과 허용되지 않은 Host는 403', async () => {
   const dir = rig.folder();
   const foreign = await rig.call('POST', '/api/projects', { path: dir }, { origin: 'https://evil.example' });
   expect(foreign.status).toBe(403);
@@ -303,7 +303,7 @@ test('접근 보호: 다른 Origin 의 상태 변경과 허용되지 않은 Host
   expect((await rig.call('GET', '/api/projects', undefined, { host: 'evil.example' })).status).toBe(403);
 });
 
-test('화면 앱: / 와 탭 주소는 index.html, 없는 API 는 JSON 404, 없는 정적 파일은 404', async () => {
+test('화면 앱: /와 탭 주소는 index.html, 없는 API는 JSON 404, 없는 정적 파일은 404', async () => {
   expect(await (await rig.call('GET', '/')).text()).toContain('Research Agent');
   expect(await (await rig.call('GET', '/experiments')).text()).toContain('Research Agent');
   const api = await rig.call('GET', '/api/nothing');

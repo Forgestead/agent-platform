@@ -72,11 +72,11 @@ export function canTransition(from: ExperimentStatus, to: ExperimentStatus): boo
 }
 
 /** Windows 에서 `EXP_RUN` 을 받지 않는 이유(화면에 그대로 보인다). */
-export const WINDOWS_REASON = 'Windows 에서는 실험을 실행하지 않습니다. 셸 명령을 가둘 샌드박스가 없습니다(macOS, Linux 에서 실행하세요).';
+export const WINDOWS_REASON = 'Windows에서는 실험을 실행하지 않습니다. 셸 명령을 가둘 샌드박스가 없습니다(macOS, Linux에서 실행하세요).';
 
 /** 샌드박스 도구가 없을 때의 이유(화면에 그대로 보인다). */
 function missingToolsReason(what: string, missing: readonly string[]): string {
-  return `${what}: 이 PC 에 샌드박스 도구(${missing.join(', ')})가 없어 셸 명령을 가둘 수 없습니다. 설치한 뒤 다시 하세요(${SANDBOX_INSTALL_HINT}).`;
+  return `${what}: 이 PC에 샌드박스 도구(${missing.join(', ')})가 없어 셸 명령을 격리할 수 없습니다. 설치한 뒤 다시 시도하세요(${SANDBOX_INSTALL_HINT}).`;
 }
 
 export interface ExperimentDeps {
@@ -174,7 +174,7 @@ export class ExperimentService {
   get(id: number): ExperimentRow {
     const row = this.#db.select().from(experiment).where(eq(experiment.id, id)).get();
     if (row === undefined) {
-      throw new NotFoundError(`실험 ${id} 이 없습니다.`);
+      throw new NotFoundError(`실험 ${id}이 없습니다.`);
     }
     return row;
   }
@@ -186,7 +186,7 @@ export class ExperimentService {
       .where(and(eq(experiment.id, id), eq(experiment.projectId, projectId)))
       .get();
     if (row === undefined) {
-      throw new InputError(`이 프로젝트에 실험 id ${id} 가 없습니다.`);
+      throw new InputError(`이 프로젝트에 실험 id ${id}가 없습니다.`);
     }
     return row;
   }
@@ -215,7 +215,7 @@ export class ExperimentService {
   checkFeedback(id: number, text: string): ExperimentRow {
     const row = this.get(id);
     if (text.trim() === '') {
-      throw new InputError('피드백을 적어 주세요.');
+      throw new InputError('피드백을 입력해 주세요.');
     }
     if (row.status !== 'PLANNED') {
       throw new InputError(`계획 단계(PLANNED)의 실험에만 피드백을 줄 수 있습니다. 지금: ${row.status}`);
@@ -298,7 +298,7 @@ export class ExperimentService {
       writeInside(this.#projects.requireFolder(row.projectId).root, resultMdPath(row), renderResult(row));
       return null;
     } catch (e) {
-      const reason = `${resultMdPath(row)} 를 쓰지 못했습니다: ${(e as Error).message}`;
+      const reason = `${resultMdPath(row)}를 쓰지 못했습니다: ${(e as Error).message}`;
       log.warn(`실험 ${row.id}: ${reason}`);
       return reason;
     }
@@ -331,7 +331,7 @@ export class ExperimentService {
 
   #transition(row: ExperimentRow, to: ExperimentStatus): void {
     if (!canTransition(row.status, to)) {
-      throw new InputError(`실험 ${row.no} 은 ${row.status} 에서 ${to} 로 바꿀 수 없습니다.`);
+      throw new InputError(`실험 ${row.no}은 ${row.status}에서 ${to}로 바꿀 수 없습니다.`);
     }
   }
 
@@ -358,7 +358,7 @@ function artifactPath(root: string, dir: string, given: string): string {
     throw new InputError(`만든 파일은 프로젝트 폴더 안에 있어야 합니다: ${given}`);
   }
   if (!existsSync(full) || !statSync(full).isFile()) {
-    throw new InputError(`만든 파일이 없습니다(실험 폴더 ${dir} 기준 상대 경로로 적으세요): ${given}`);
+    throw new InputError(`만든 파일이 없습니다(실험 폴더 ${dir} 기준 상대 경로로 입력하세요): ${given}`);
   }
   return rel;
 }

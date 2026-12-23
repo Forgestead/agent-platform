@@ -157,7 +157,7 @@ export class Handlers {
         joined++;
       } catch (e) {
         const reason = e instanceof Error ? e.message : String(e);
-        ctx.emit('ERROR', `대화 맥락을 잇지 못해 실험 ${id} 은 새 세션으로 돕니다: ${reason}`);
+        ctx.emit('ERROR', `대화 맥락을 잇지 못해 실험 ${id}은 새 세션으로 실행됩니다: ${reason}`);
       }
     }
     if (joined > 0) {

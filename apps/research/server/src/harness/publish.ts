@@ -17,7 +17,7 @@ export async function publishTask(c: HarnessContext, task: HarnessTaskRow, hooks
   s.setState(task.id, 'PUBLISHING');
   const slug = await c.git.remoteSlug(root);
   if (slug === null) {
-    throw new Error('연구 저장소의 origin 이 GitHub 가 아닙니다.');
+    throw new Error('연구 저장소의 origin이 GitHub가 아닙니다.');
   }
   await c.git.push(task.worktree ?? root, task.branch ?? '');
   if (task.prNumber === null) {
@@ -31,7 +31,7 @@ export async function publishTask(c: HarnessContext, task: HarnessTaskRow, hooks
   }
   if (!s.settings(task.projectId).autoMerge) {
     hooks.notify(
-      `작업 #${task.id}「${task.title}」이 검증을 넘어 PR 을 올렸습니다: ${task.prUrl}. 자동 병합이 꺼져 있어 사람이 병합합니다.`,
+      `작업 #${task.id}「${task.title}」이 검증을 넘어 PR을 올렸습니다: ${task.prUrl}. 자동 병합이 꺼져 있어 사람이 병합합니다.`,
     );
     return;
   }
@@ -47,11 +47,11 @@ async function waitAndMerge(c: HarnessContext, task: HarnessTaskRow, slug: strin
       break;
     }
     if (state === 'failure') {
-      hooks.escalate(task, `PR ${task.prUrl} 의 CI 가 실패했습니다. 병합하지 않았습니다.`);
+      hooks.escalate(task, `PR ${task.prUrl}의 CI가 실패했습니다. 병합하지 않았습니다.`);
       return;
     }
     if (Date.now() > deadline) {
-      hooks.escalate(task, `PR ${task.prUrl} 의 CI 가 ${Math.round(c.ciTimeoutMs / 60000)}분 안에 끝나지 않아 병합하지 않았습니다.`);
+      hooks.escalate(task, `PR ${task.prUrl}의 CI가 ${Math.round(c.ciTimeoutMs / 60000)}분 안에 끝나지 않아 병합하지 않았습니다.`);
       return;
     }
     await new Promise<void>((resolve) => setTimeout(resolve, c.ciPollMs));
@@ -60,7 +60,7 @@ async function waitAndMerge(c: HarnessContext, task: HarnessTaskRow, slug: strin
   s.setState(task.id, 'MERGED');
   await hooks.cleanup(s.task(task.id));
   hooks.notify(
-    `작업 #${task.id}「${task.title}」이 검증과 CI 를 넘어 병합됐습니다: ${task.prUrl}. 제출 요약: ${(task.submission as Submission | null)?.summary ?? ''}`,
+    `작업 #${task.id}「${task.title}」이 검증과 CI를 넘어 병합됐습니다: ${task.prUrl}. 제출 요약: ${(task.submission as Submission | null)?.summary ?? ''}`,
   );
 }
 

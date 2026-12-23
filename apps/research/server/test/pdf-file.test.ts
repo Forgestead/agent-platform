@@ -25,7 +25,7 @@ test('PDF 검사: 확장자, 빈 파일, 크기, %PDF 머리', () => {
   expect(isPdfHeader(new TextEncoder().encode('%PD'))).toBe(false);
 });
 
-test('이름 정리: 경로 부분과 경로 문자, 제어 문자를 지우고 .pdf 로 맞춘다', () => {
+test('이름 정리: 경로 부분과 경로 문자, 제어 문자를 지우고 .pdf로 맞춘다', () => {
   expect(sanitizePdfName('../../etc/passwd.pdf')).toBe('passwd.pdf');
   expect(sanitizePdfName('C:\\Users\\me\\논문 초안.PDF')).toBe('논문 초안.pdf');
   expect(sanitizePdfName('a:b*c?d"e<f>g|h.pdf')).toBe('abcdefgh.pdf');
@@ -47,11 +47,11 @@ test('겹치는 이름은 번호를 붙이고, 저장은 references/ 아래', ()
   expect(existsSync(join(p.root, 'references', 'b-2.pdf'))).toBe(false);
 });
 
-test('references/ 가 밖을 가리키는 링크거나 같은 이름의 링크가 있으면 따라가 쓰지 않는다', () => {
+test('references/가 밖을 가리키는 링크거나 같은 이름의 링크가 있으면 따라가 쓰지 않는다', () => {
   const p = f.project();
   const outside = f.tempDir('ra-outside-');
   symlinkSync(outside, join(p.root, 'references'));
-  expect(() => savePdf(p.root, 'a.pdf', PDF)).toThrow('references 가 링크라');
+  expect(() => savePdf(p.root, 'a.pdf', PDF)).toThrow('references가 링크라');
   expect(readdirSync(outside)).toEqual([]);
 
   const q = f.project('둘째');

@@ -30,7 +30,7 @@ import { insideRoot } from './paths.ts';
 const NOFOLLOW = constants.O_NOFOLLOW ?? 0;
 
 function linkError(rel: string): InputError {
-  return new InputError(`프로젝트 폴더 안의 ${rel} 가 링크라 서버가 쓰지 않습니다(폴더 밖을 가리킬 수 있습니다).`);
+  return new InputError(`프로젝트 폴더 안의 ${rel}가 링크라 서버가 쓰지 않습니다(폴더 밖을 가리킬 수 있습니다).`);
 }
 
 function lstatOrNull(path: string): Stats | null {
@@ -58,7 +58,7 @@ export function ensureDirInside(root: string, rel: string): string {
     } else if (st.isSymbolicLink()) {
       throw linkError(walked.join('/'));
     } else if (!st.isDirectory()) {
-      throw new InputError(`프로젝트 폴더 안의 ${walked.join('/')} 가 폴더가 아닙니다.`);
+      throw new InputError(`프로젝트 폴더 안의 ${walked.join('/')}가 폴더가 아닙니다.`);
     }
   }
   if (insideRoot(root, current) === null) {
@@ -91,7 +91,7 @@ export function writeInside(root: string, rel: string, data: string | Uint8Array
     throw linkError(rel);
   }
   if (st !== null && !st.isFile()) {
-    throw new InputError(`프로젝트 폴더 안의 ${rel} 가 파일이 아닙니다.`);
+    throw new InputError(`프로젝트 폴더 안의 ${rel}가 파일이 아닙니다.`);
   }
   if (options.exclusive === true) {
     writeNew(file, data);

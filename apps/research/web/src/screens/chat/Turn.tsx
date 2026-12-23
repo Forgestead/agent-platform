@@ -48,7 +48,7 @@ export function Turn({ t, projectId, highlight }: { readonly t: ChatTurn; readon
       <div className={`a st-${t.status.toLowerCase()}`}>
         {t.status === 'QUEUED' ? (
           <div className="a-wait">
-            <span className="spin" aria-hidden="true" /> 줄 서서 기다리는 중입니다. 앞 작업이 끝나면 답합니다.
+            <span className="spin" aria-hidden="true" /> 대기 중입니다. 앞 작업이 끝나면 답합니다.
           </div>
         ) : null}
         {t.status === 'RUNNING' && (t.answer === null || t.answer === '') ? (
@@ -99,7 +99,7 @@ export function Turn({ t, projectId, highlight }: { readonly t: ChatTurn; readon
                 aria-expanded={showFiles}
                 aria-controls={`turn-files-${t.jobId}`}
                 onClick={() => setShowFiles(!showFiles)}
-                title={showFiles ? '바뀐 내용 접기' : '이 대화가 고친 파일과 바뀐 내용 보기'}
+                title={showFiles ? '바뀐 내용 접기' : '이 대화가 수정한 파일과 바뀐 내용 보기'}
               >
                 파일 {t.files.length}
               </button>
@@ -111,7 +111,7 @@ export function Turn({ t, projectId, highlight }: { readonly t: ChatTurn; readon
                 aria-expanded={showCmds}
                 aria-controls={`turn-cmds-${t.jobId}`}
                 onClick={() => setShowCmds(!showCmds)}
-                title={showCmds ? '돌린 명령 목록 접기' : '이 대화가 돌린 명령과 종료 코드 보기'}
+                title={showCmds ? '실행한 명령 목록 접기' : '이 대화가 실행한 명령과 종료 코드 보기'}
               >
                 명령 {t.commands.length}
               </button>
@@ -122,7 +122,7 @@ export function Turn({ t, projectId, highlight }: { readonly t: ChatTurn; readon
               </div>
             ) : null}
             {showCmds && t.commands.length > 0 ? (
-              <ol className="a-cmds" id={`turn-cmds-${t.jobId}`} aria-label="이 대화가 돌린 명령">
+              <ol className="a-cmds" id={`turn-cmds-${t.jobId}`} aria-label="이 대화가 실행한 명령">
                 {t.commands.map((c, i) => (
                   <li key={i}>
                     <code title={c.command}>{c.command}</code>
@@ -160,7 +160,7 @@ export function Turn({ t, projectId, highlight }: { readonly t: ChatTurn; readon
 /** 명령 하나의 끝: 종료 코드(0 이면 성공 색), 아직 도는 중, 돌지 않고 거부됨, 코드 없는 오류(시간 초과, 중단). */
 function ExitTag({ c }: { readonly c: ChatCommand }) {
   if (c.ok === null) {
-    return <span className="exit run">도는 중</span>;
+    return <span className="exit run">실행 중</span>;
   }
   if (c.exitCode === null) {
     return <span className="exit err">{c.ok ? '끝' : c.denied ? '거부' : '오류'}</span>;

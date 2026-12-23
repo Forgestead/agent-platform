@@ -27,7 +27,7 @@ import { systemRoutes } from './system-routes.ts';
 export function createApi(s: Services, exit: (code: number) => void): Hono {
   const app = new Hono();
   app.onError((e, c) => errorResponse(e, c.req.method, c.req.path));
-  app.notFound((c) => c.json(errorBody(`없는 API 입니다: ${c.req.method} ${c.req.path}`), 404));
+  app.notFound((c) => c.json(errorBody(`없는 API입니다: ${c.req.method} ${c.req.path}`), 404));
   systemRoutes(app, s);
   eventsRoute(app, s);
   projectRoutes(app, s);
@@ -77,7 +77,7 @@ export function createHandler(s: Services, exit: (code: number) => void): (req: 
       }
     }
     if (url.pathname === '/') {
-      return new Response('화면 앱이 빌드되지 않았습니다. web 폴더에서 `bun run build` 를 돌리세요.', {
+      return new Response('화면 앱이 빌드되지 않았습니다. web 폴더에서 `bun run build`를 돌리세요.', {
         status: 503,
         headers: { 'Content-Type': 'text/plain; charset=utf-8' },
       });

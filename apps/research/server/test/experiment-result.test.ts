@@ -39,11 +39,11 @@ const result = (experimentId: number) => ({
   verdict: 'REFUTED',
   metrics: [{ name: 'sum | total', value: 384, unit: '' }],
   artifacts: ['out.csv'],
-  conclusion: '384 가 나와 가설과 다르다',
+  conclusion: '384가 나와 가설과 다르다',
   reproduction: { commands: ['python3 sum.py --seed 7'], environment: ['python 3.11.6', 'numpy 1.26.4'], seed: ' 7 ' },
 });
 
-test('실행 시작이 git 커밋과 OS 를 적고, 결과 기록이 판정, 재현 정보를 남기고 result.md 를 쓴다', async () => {
+test('실행 시작이 git 커밋과 OS를 적고, 결과 기록이 판정, 재현 정보를 남기고 result.md를 쓴다', async () => {
   const p = f.project();
   const id = running(p.id);
   expect(s.experiments.get(id).runInfo).toEqual({ gitCommit: 'a'.repeat(40), gitDirty: false, platform: 'test x64' });
@@ -84,7 +84,7 @@ test('판정과 재현 정보가 없거나 판정 값이 틀리면 기록하지 
   expect(existsSync(join(p.root, DIR, 'result.md'))).toBe(false);
 });
 
-test('result.md 를 못 써도(링크) 기록은 남고 도구 답에 이유가 붙는다', async () => {
+test('result.md를 못 써도(링크) 기록은 남고 도구 답에 이유가 붙는다', async () => {
   const p = f.project();
   const id = running(p.id);
   writeFileSync(join(p.root, DIR, 'out.csv'), '1');
@@ -92,12 +92,12 @@ test('result.md 를 못 써도(링크) 기록은 남고 도구 답에 이유가 
   symlinkSync(join(outside, 'x.md'), join(p.root, DIR, 'result.md'));
   const out = await callTool(s, { projectId: p.id, kind: 'EXP_RUN', experimentId: id }, 'record_experiment_result', result(id));
   expect(out.isError).toBe(false);
-  expect(out.text).toContain(`단, ${DIR}/result.md 를 쓰지 못했습니다`);
+  expect(out.text).toContain(`단, ${DIR}/result.md를 쓰지 못했습니다`);
   expect(s.experiments.get(id).status).toBe('DONE');
   expect(existsSync(join(outside, 'x.md'))).toBe(false);
 });
 
-test('사람이 판정을 고치면 USER 로 남고 result.md 를 다시 쓴다. 끝나지 않은 실험은 거부', () => {
+test('사람이 판정을 고치면 USER로 남고 result.md를 다시 쓴다. 끝나지 않은 실험은 거부', () => {
   const p = f.project();
   const id = running(p.id);
   expect(() => s.experiments.setVerdict(id, 'SUPPORTED')).toThrow('끝난 실험(완료, 실패)에만');
@@ -107,7 +107,7 @@ test('사람이 판정을 고치면 USER 로 남고 result.md 를 다시 쓴다.
   expect(readFileSync(join(p.root, DIR, 'result.md'), 'utf8')).toContain('- 가설 판정: 불확실 (사람이 고침)');
 });
 
-test('기록 없이 끝난 실행도 result.md 를 남기고, 실행 전에 닫힌 실험은 남기지 않는다', () => {
+test('기록 없이 끝난 실행도 result.md를 남기고, 실행 전에 닫힌 실험은 남기지 않는다', () => {
   const p = f.project();
   const id = running(p.id);
   s.experiments.closeRun(id, 'FAILED', '결과 기록 없이 끝났습니다');
@@ -123,7 +123,7 @@ test('기록 없이 끝난 실행도 result.md 를 남기고, 실행 전에 닫�
   expect(existsSync(join(p.root, 'experiments/002-queued/result.md'))).toBe(false);
 });
 
-test('renderResult: 명령 안의 backtick 보다 긴 울타리, 실험 폴더 밖 파일 링크, git 저장소가 아닌 폴더', () => {
+test('renderResult: 명령 안의 backtick보다 긴 울타리, 실험 폴더 밖 파일 링크, git 저장소가 아닌 폴더', () => {
   const md = renderResult({
     no: 3,
     slug: 'x',
@@ -147,7 +147,7 @@ test('renderResult: 명령 안의 backtick 보다 긴 울타리, 실험 폴더 �
   expect(md).toContain('- 시작: 2026-12-20 01:00 UTC, 끝: 2026-12-20 02:05 UTC (1시간 5분)');
 });
 
-test('실험 폴더가 지워졌어도 결과 기록은 폴더를 다시 만들어 result.md 를 쓴다', async () => {
+test('실험 폴더가 지워졌어도 결과 기록은 폴더를 다시 만들어 result.md를 쓴다', async () => {
   const p = f.project();
   const id = running(p.id);
   rmSync(join(p.root, DIR), { recursive: true });

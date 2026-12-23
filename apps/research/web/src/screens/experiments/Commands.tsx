@@ -27,8 +27,8 @@ export function Commands({
       <Empty small title="아직 실행한 명령이 없습니다">
         <p>
           {status === 'PLANNED' || status === 'APPROVED'
-            ? '승인해 실행하면 Claude 가 돌린 명령과 출력이 차례로 여기에 쌓입니다.'
-            : '이 실험에서 셸 명령을 돌리지 않았습니다.'}
+            ? '승인해 실행하면 Claude가 실행한 명령과 출력이 순서대로 표시됩니다.'
+            : '이 실험에서 셸 명령을 실행하지 않았습니다.'}
         </p>
       </Empty>
     );

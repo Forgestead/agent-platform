@@ -1,5 +1,5 @@
 import type { Job as JobRow } from '@forgestead/agent-core/jobs/schema.ts';
-import { buildStatus } from '@forgestead/contract/build.ts';
+import { buildStatus, usageOf } from '@forgestead/contract/build.ts';
 import type { Job, Notice, Status, Turn } from '@forgestead/contract/status.ts';
 
 import type { TaskState } from '../api/harness.ts';
@@ -103,11 +103,13 @@ export function shellStatus(s: Services): Status {
   }
   const queue = s.jobs.queue.status();
   const limited = queue.pausedUntil !== null;
+  const plan = s.plan();
   return buildStatus({
     health: { state: limited ? 'limited' : 'ok', message: limited ? (queue.pauseReason ?? '사용량 한도로 쉬는 중입니다.') : null },
     turns,
     jobs,
     notices,
+    ...(plan === null ? {} : { usage: usageOf(plan) }),
   });
 }
 

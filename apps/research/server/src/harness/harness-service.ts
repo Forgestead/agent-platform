@@ -78,7 +78,7 @@ export class HarnessService {
     return {
       enabled: settings.enabled && governance,
       governance,
-      reason: governance ? null : '이 폴더에 governance/charter.md 가 없습니다. 연구 기준 문서를 먼저 만들어야 에이전트를 쓸 수 있습니다.',
+      reason: governance ? null : '이 폴더에 governance/charter.md가 없습니다. 연구 기준 문서를 먼저 만들어야 에이전트를 쓸 수 있습니다.',
       autoMerge: settings.autoMerge,
       executor: settings.executor,
       budgetLeft: settings.budgetLeft,
@@ -151,32 +151,32 @@ export class HarnessService {
     const s = this.#c.store;
     const assigned: number[] = [];
     const refuse = (): never => {
-      throw new Error('Manager 는 쓸 수 없는 도구입니다.');
+      throw new Error('Manager는 쓸 수 없는 도구입니다.');
     };
     const host: HarnessToolHost = {
       assignTask: (a) => {
         const unknown = a.claims.filter((id) => !known.has(id));
         if (unknown.length === a.claims.length) {
-          throw new Error(`잇는 주장이나 범위 ID 가 기준 문서에 없습니다: ${unknown.join(', ')}. charter 의 H, scope 의 SC 를 쓰세요(R1).`);
+          throw new Error(`잇는 주장이나 범위 ID가 기준 문서에 없습니다: ${unknown.join(', ')}. charter의 H, scope의 SC를 쓰세요(R1).`);
         }
         if (a.approvalId !== null) {
           const approval = s.approval(a.approvalId);
           if (approval.projectId !== projectId || approval.state !== 'APPROVED') {
-            throw new Error(`승인 #${a.approvalId} 은 이 프로젝트에서 승인된 요청이 아닙니다.`);
+            throw new Error(`승인 #${a.approvalId}은 이 프로젝트에서 승인된 요청이 아닙니다.`);
           }
         }
         const task = s.createTask({ projectId, ...a });
         assigned.push(task.id);
-        return `작업 #${task.id} 을 ${a.role} 에게 맡겼습니다. 끝나면 검증을 거쳐 알려 줍니다.`;
+        return `작업 #${task.id}을 ${a.role}에게 맡겼습니다. 끝나면 검증을 거쳐 알려 줍니다.`;
       },
       requestApproval: (a) => {
         const row = s.addApproval({ projectId, taskId: null, ...a });
         s.addMessage(projectId, 'system', `승인 요청 #${row.id}(${row.kind}): ${row.title}`);
-        return `승인 요청 #${row.id} 을 올렸습니다. 연구자가 결정하면 알려 줍니다.`;
+        return `승인 요청 #${row.id}을 올렸습니다. 연구자가 결정하면 알려 줍니다.`;
       },
       noteFollowup: (a) => {
         const row = s.addFollowup(projectId, null, a.title, a.reason);
-        return `후속 후보 #${row.id} 로 남겼습니다.`;
+        return `후속 후보 #${row.id}로 남겼습니다.`;
       },
       submitWork: refuse,
       startRun: refuse,
@@ -230,7 +230,7 @@ export class HarnessService {
       s.addMessage(
         row.projectId,
         'system',
-        `작업 #${task.id} 의 보호 파일 변경을 연구자가 ${verdict}했습니다.${row.comment === null ? '' : ` 말: ${row.comment}`}`,
+        `작업 #${task.id}의 보호 파일 변경을 연구자가 ${verdict}했습니다.${row.comment === null ? '' : ` 말: ${row.comment}`}`,
       );
       const files = row.proposal
         .split('\n')
@@ -241,7 +241,7 @@ export class HarnessService {
       s.refillBudget(row.projectId);
       this.notifyManager(
         row.projectId,
-        `승인 요청 #${row.id}「${row.title}」을 연구자가 ${verdict}했습니다.${row.comment === null ? '' : ` 연구자의 말: ${row.comment}`}${approved ? ` 이 변경을 하는 작업은 assign_task 의 approvalId 에 ${row.id} 을 넣어 맡기세요.` : ''}`,
+        `승인 요청 #${row.id}「${row.title}」을 연구자가 ${verdict}했습니다.${row.comment === null ? '' : ` 연구자의 말: ${row.comment}`}${approved ? `이 변경을 하는 작업은 assign_task의 approvalId에 ${row.id}을 넣어 맡기세요.` : ''}`,
       );
     }
     return approvalView(row);

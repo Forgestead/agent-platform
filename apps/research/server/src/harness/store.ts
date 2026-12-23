@@ -120,7 +120,7 @@ export class HarnessStore {
   task(id: number): HarnessTaskRow {
     const row = this.#db.select().from(harnessTask).where(eq(harnessTask.id, id)).get();
     if (row === undefined) {
-      throw new NotFoundError(`작업 ${id} 이 없습니다.`);
+      throw new NotFoundError(`작업 ${id}이 없습니다.`);
     }
     return row;
   }
@@ -143,7 +143,7 @@ export class HarnessStore {
       .returning()
       .get();
     if (row === undefined) {
-      throw new NotFoundError(`작업 ${id} 이 없습니다.`);
+      throw new NotFoundError(`작업 ${id}이 없습니다.`);
     }
     this.#events.publish(row.projectId, 'h-task', id);
     return row;
@@ -202,7 +202,7 @@ export class HarnessStore {
   approval(id: number): HarnessApprovalRow {
     const row = this.#db.select().from(harnessApproval).where(eq(harnessApproval.id, id)).get();
     if (row === undefined) {
-      throw new NotFoundError(`승인 요청 ${id} 이 없습니다.`);
+      throw new NotFoundError(`승인 요청 ${id}이 없습니다.`);
     }
     return row;
   }
@@ -225,7 +225,7 @@ export class HarnessStore {
       .returning()
       .get();
     if (row === undefined) {
-      throw new NotFoundError(`기다리는 승인 요청 ${id} 이 없습니다.`);
+      throw new NotFoundError(`기다리는 승인 요청 ${id}이 없습니다.`);
     }
     this.#events.publish(row.projectId, 'h-approval', id);
     return row;
@@ -253,7 +253,7 @@ export class HarnessStore {
   run(id: number): HarnessRunRow {
     const row = this.#db.select().from(harnessRun).where(eq(harnessRun.id, id)).get();
     if (row === undefined) {
-      throw new NotFoundError(`실험 실행 ${id} 이 없습니다.`);
+      throw new NotFoundError(`실험 실행 ${id}이 없습니다.`);
     }
     return row;
   }
@@ -273,7 +273,7 @@ export class HarnessStore {
   updateRun(id: number, patch: Partial<Omit<HarnessRunRow, 'id' | 'projectId'>>): HarnessRunRow {
     const row = this.#db.update(harnessRun).set(patch).where(eq(harnessRun.id, id)).returning().get();
     if (row === undefined) {
-      throw new NotFoundError(`실험 실행 ${id} 이 없습니다.`);
+      throw new NotFoundError(`실험 실행 ${id}이 없습니다.`);
     }
     this.#events.publish(row.projectId, 'h-run', id);
     return row;

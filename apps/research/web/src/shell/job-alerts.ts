@@ -81,7 +81,7 @@ export function startAlerts(): () => void {
     const { shown, more } = held.release();
     shown.forEach(show);
     if (more > 0) {
-      toast(`그 밖에 끝난 작업 ${more}개는 작업 줄에서 보세요.`, 'info', { onOpen: () => app.setDrawer(true), ms: SHOW_MS });
+      toast(`그 밖에 끝난 작업 ${more}개는 작업 큐에서 보세요.`, 'info', { onOpen: () => app.setDrawer(true), ms: SHOW_MS });
     }
     setUnseen(0);
   };

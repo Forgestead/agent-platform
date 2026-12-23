@@ -26,7 +26,7 @@ export function PlanCard({ e }: { readonly e: ExperimentView }) {
           </ol>
         </div>
         <div className="plan-sec">
-          <span className="plan-l">돌릴 명령</span>
+          <span className="plan-l">실행할 명령</span>
           {e.plan.commands.length === 0 ? (
             <span className="muted">–</span>
           ) : (

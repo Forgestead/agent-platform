@@ -90,7 +90,7 @@ export const RUN_STATES = ['STARTING', 'RUNNING', 'DONE', 'FAILED', 'STOPPED'] a
 export type RunState = (typeof RUN_STATES)[number];
 export const RUN_STATE_LABELS: Readonly<Record<RunState, string>> = {
   STARTING: '시작 중',
-  RUNNING: '도는 중',
+  RUNNING: '실행 중',
   DONE: '끝남',
   FAILED: '실패',
   STOPPED: '멈춤',

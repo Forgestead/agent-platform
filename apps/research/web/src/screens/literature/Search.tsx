@@ -97,7 +97,7 @@ export function Search({
       void app.loadActive();
       setKeywords([]);
       setState('PENDING');
-      toast(`「${list.join(', ')}」 검색을 접수했습니다. Claude 가 찾은 후보가 생기는 대로 아래에 나타납니다.`, 'ok');
+      toast(`「${list.join(', ')}」 검색을 요청했습니다. Claude가 찾은 후보가 생기는 대로 아래에 나타납니다.`, 'ok');
     } catch (e2) {
       toast(errorText(e2), 'err');
     } finally {
@@ -125,7 +125,7 @@ export function Search({
     <div className="srch">
       <form className="card srch-form" onSubmit={(e) => void submit(e)} aria-label="문헌 검색">
         <label className="lb" htmlFor={`kw-${projectId}`}>
-          검색 키워드 <span className="muted">(Enter 나 쉼표로 여러 개)</span>
+          검색 키워드 <span className="muted">(Enter나 쉼표로 여러 개)</span>
         </label>
         <div className="kw-box" onClick={() => document.getElementById(`kw-${projectId}`)?.focus()}>
           {keywords.map((k) => (
@@ -134,7 +134,7 @@ export function Search({
               <button
                 type="button"
                 className="x"
-                aria-label={`키워드 ${k} 빼기`}
+                aria-label={`키워드 ${k} 제거`}
                 onClick={() => setKeywords(keywords.filter((x) => x !== k))}
               >
                 <X size={11} />
@@ -148,7 +148,7 @@ export function Search({
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={onKey}
             onBlur={() => addDraft()}
-            placeholder={keywords.length === 0 ? '예: graph neural network, drug discovery' : '키워드 더하기'}
+            placeholder={keywords.length === 0 ? '예: graph neural network, drug discovery' : '키워드 추가'}
             autoComplete="off"
           />
           <button type="submit" className="btn primary sm" disabled={busy || (keywords.length === 0 && draft.trim() === '')}>
@@ -164,7 +164,7 @@ export function Search({
                 type="button"
                 className="chip sm"
                 onClick={() => setKeywords([...keywords, s])}
-                aria-label={`키워드 ${s} 더하기`}
+                aria-label={`키워드 ${s} 추가`}
               >
                 + {s}
               </button>
@@ -172,14 +172,14 @@ export function Search({
           </div>
         ) : null}
         <div className="hint">
-          Claude 가 웹에서 논문을 찾아 RESEARCH.md 와 견주어 추천 이유와 관련도(1~5)를 붙인 후보로 남깁니다. 서재에 이미 있는 것은 빼고
+          Claude가 웹에서 논문을 찾아 RESEARCH.md와 비교해 추천 이유와 관련도(1~5)를 붙인 후보로 남깁니다. 서재에 이미 있는 것은 빼고
           찾습니다.
         </div>
         {jobs.map((j) => (
           <div key={j.id} className="callout info srch-job" role="status">
             <span className="spin" aria-hidden="true" />
             <span>
-              {j.status === 'RUNNING' ? '검색하는 중' : '줄 서서 기다리는 중'}: <b>{stripKind(j.title, '문헌 검색')}</b>
+              {j.status === 'RUNNING' ? '검색하는 중' : '대기 중'}: <b>{stripKind(j.title, '문헌 검색')}</b>
             </span>
             <button type="button" className="btn xs" onClick={() => void abort(j.id)}>
               <Stop size={10} /> 중단
@@ -207,7 +207,7 @@ export function Search({
           cands.error === null ? (
             <Skeleton lines={4} />
           ) : (
-            <div className="callout err">후보를 읽지 못했습니다: {cands.error}</div>
+            <div className="callout err">후보를 불러오지 못했습니다: {cands.error}</div>
           )
         ) : shown.length === 0 ? (
           <Empty
@@ -218,7 +218,7 @@ export function Search({
           >
             <p>
               {state === 'PENDING'
-                ? '위에 키워드를 넣고 검색하면 Claude 가 찾은 논문이 후보 카드로 나타납니다.'
+                ? '위에 키워드를 넣고 검색하면 Claude가 찾은 논문이 후보 카드로 나타납니다.'
                 : '대기 중인 후보에서 「추가」나 「무시」를 누르면 여기로 옮겨집니다.'}
             </p>
           </Empty>

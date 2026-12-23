@@ -95,8 +95,8 @@ export function Files({
                       className="icon-btn sm bare"
                       href={appUrl(api.fileUrl(projectId, f.path, true))}
                       download={f.name}
-                      aria-label={`${f.name} 내려받기`}
-                      title="내려받기"
+                      aria-label={`${f.name} 다운로드`}
+                      title="다운로드"
                     >
                       <Download />
                     </a>
@@ -140,9 +140,9 @@ function CsvPreview({ projectId, f, artifact }: { readonly projectId: number; re
       </summary>
       <div className="fold-body">
         {err !== null ? (
-          <div className="callout err">표를 읽지 못했습니다: {err}</div>
+          <div className="callout err">표를 불러오지 못했습니다: {err}</div>
         ) : data === null ? (
-          <div className="hint">읽는 중…</div>
+          <div className="hint">불러오는 중…</div>
         ) : (
           <>
             <div className="tscroll csv-scroll">
@@ -174,7 +174,7 @@ function CsvPreview({ projectId, f, artifact }: { readonly projectId: number; re
                 <External size={11} /> 열기
               </a>
               <a className="btn xs" href={appUrl(api.fileUrl(projectId, f.path, true))} download={f.name}>
-                <Download size={11} /> 내려받기
+                <Download size={11} /> 다운로드
               </a>
             </div>
           </>

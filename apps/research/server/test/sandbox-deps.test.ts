@@ -21,7 +21,7 @@ test('샌드박스를 띄우지 못한 실패에만 안내를 붙인다(원래 �
     const chat = sandboxFailureHint(new Error(message), true);
     expect(chat?.message, message).toContain('「웹」으로 보내거나');
     expect(chat?.message).toEndWith(`Claude Code: ${message}`);
-    expect(sandboxFailureHint(new Error(message), false)?.message).toStartWith('샌드박스를 띄우지 못해 실험을 돌리지 않았습니다.');
+    expect(sandboxFailureHint(new Error(message), false)?.message).toStartWith('샌드박스를 띄우지 못해 실험을 실행하지 않았습니다.');
   }
   // core 가 던지는 오류(까닭을 못 받으면 이름만)도 같은 안내
   const core = sandboxFailureHint(new SandboxUnavailableError('sandbox_required_unavailable'), true);

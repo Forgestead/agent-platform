@@ -2,8 +2,8 @@ import type { ChatMode } from '@api/research.ts';
 
 /** 「실행」, 「웹」 단추의 설명(마우스를 올리면 보인다). */
 export const MODE_HINTS: Readonly<Record<ChatMode, string>> = {
-  RUN: '명령을 돌립니다(샌드박스: 쓰기는 프로젝트 폴더 안, 네트워크는 허용 도메인만). 웹 검색은 없습니다.',
-  WEB: '웹 검색과 웹 읽기를 씁니다. 명령은 돌리지 않습니다.',
+  RUN: '명령을 실행합니다(샌드박스: 쓰기는 프로젝트 폴더 안, 네트워크는 허용 도메인만). 웹 검색은 없습니다.',
+  WEB: '웹 검색과 웹 읽기를 씁니다. 명령은 실행하지 않습니다.',
 };
 
 export const MODE_LABELS: Readonly<Record<ChatMode, string>> = { RUN: '실행', WEB: '웹' };

@@ -36,11 +36,11 @@ function NewProjectForm() {
     e.preventDefault();
     const p = path.trim();
     if (p === '') {
-      setErr('연구 폴더 경로를 적어 주세요.');
+      setErr('연구 폴더 경로를 입력해 주세요.');
       return;
     }
     if (!looksAbsolute(p)) {
-      setErr('절대 경로로 적어 주세요(예: /Users/나/연구/졸업논문, ~/연구/졸업논문).');
+      setErr('절대 경로로 입력해 주세요(예: /Users/나/연구/졸업논문, ~/연구/졸업논문).');
       return;
     }
     setBusy(true);
@@ -53,7 +53,7 @@ function NewProjectForm() {
       toast(
         r.job === null
           ? `「${r.project.name}」 프로젝트를 등록했습니다.`
-          : `「${r.project.name}」 프로젝트를 등록했습니다. Claude 가 폴더를 읽고 연구 개요 초안(RESEARCH.md)을 씁니다.`,
+          : `「${r.project.name}」 프로젝트를 등록했습니다. Claude가 폴더를 읽고 연구 개요 초안(RESEARCH.md)을 씁니다.`,
         'ok',
       );
     } catch (e2) {
@@ -80,7 +80,7 @@ function NewProjectForm() {
           data-autofocus
           required
         />
-        <div className="hint">이 PC 에 있는 폴더여야 합니다. 폴더 안 파일은 그대로 두고, 아래 규칙으로 씁니다.</div>
+        <div className="hint">이 PC에 있는 폴더여야 합니다. 폴더 안 파일은 그대로 두고, 아래 규칙으로 씁니다.</div>
       </div>
       <div className="field">
         <label className="lb" htmlFor="np-name">
@@ -99,10 +99,10 @@ function NewProjectForm() {
         <label className="check">
           <input type="checkbox" checked={overview} onChange={(e) => setOverview(e.target.checked)} />
           <span>
-            <b>Claude 가 폴더를 읽고 개요 초안 쓰기</b>
+            <b>Claude가 폴더를 읽고 개요 초안 쓰기</b>
             <br />
             <span className="hint">
-              폴더의 글과 코드를 읽고 연구 질문·방법·기여를 담은 RESEARCH.md 초안을 씁니다. 나중에 직접 고칠 수 있습니다.
+              폴더의 글과 코드를 읽고 연구 질문·방법·기여를 담은 RESEARCH.md 초안을 씁니다. 나중에 직접 수정할 수 있습니다.
             </span>
           </span>
         </label>
@@ -142,7 +142,7 @@ function NewProjectForm() {
 function SettingsForm() {
   const project = useProject();
   if (project === null) {
-    return <div className="hint">고른 프로젝트가 없습니다.</div>;
+    return <div className="hint">선택한 프로젝트가 없습니다.</div>;
   }
   return <SettingsBody key={project.id} project={project} />;
 }
@@ -199,7 +199,7 @@ function SettingsBody({ project }: { readonly project: ProjectView }) {
     setReadDraft('');
     const n = name.trim();
     if (n === '') {
-      setErr('이름을 적어 주세요.');
+      setErr('이름을 입력해 주세요.');
       return;
     }
     // 입력칸에 남은 글까지 넣은 목록(setDomains 는 다음 그리기에 반영되므로 여기서 다시 계산)
@@ -224,20 +224,20 @@ function SettingsBody({ project }: { readonly project: ProjectView }) {
 
   const remove = async () => {
     const yes = await confirmAsk({
-      title: '프로젝트 등록 지우기',
+      title: '프로젝트 등록 해제',
       body: (
         <>
           <p>
-            「<b>{project.name}</b>」 의 등록을 지웁니다. 이 앱에 남은 기록(문헌 분석, 비교, 후보, 실험, 발견, 할 일)도 함께 지워지고 대화와
-            작업 기록도 더는 보이지 않습니다.
+            「<b>{project.name}</b>」의 등록을 해제합니다. 이 앱에 남은 기록(문헌 분석, 비교, 후보, 실험, 발견, 할 일)도 함께 삭제되고
+            대화와 작업 기록도 더는 보이지 않습니다.
           </p>
           <p className="hint">
-            폴더 <code>{project.root}</code> 와 그 안의 파일(PDF, 노트, 실험 결과, RESEARCH.md)은 그대로 남습니다. 같은 폴더를 다시 등록할
-            수 있습니다.
+            폴더 <code>{project.root}</code>와 그 안의 파일(PDF, 노트, 실험 결과, RESEARCH.md)은 그대로 남습니다. 같은 폴더를 다시 등록할 수
+            있습니다.
           </p>
         </>
       ),
-      ok: '등록 지우기',
+      ok: '등록 해제',
       danger: true,
     });
     if (!yes) {
@@ -247,7 +247,7 @@ function SettingsBody({ project }: { readonly project: ProjectView }) {
       await api.projects.remove(project.id);
       closeDialog();
       await app.loadProjects();
-      toast(`「${project.name}」 등록을 지웠습니다. 폴더는 그대로입니다.`, 'ok');
+      toast(`「${project.name}」 등록을 해제했습니다. 폴더는 그대로입니다.`, 'ok');
     } catch (e2) {
       toast(errorText(e2), 'err');
     }
@@ -271,7 +271,7 @@ function SettingsBody({ project }: { readonly project: ProjectView }) {
           실험 허용 도메인
         </label>
         <div className="hint">
-          실험 실행 때 네트워크는 이 도메인만 열립니다(샌드박스). 패키지 설치나 데이터 내려받기에 필요한 곳만 두세요. 비우면 네트워크를 모두
+          실험 실행 때 네트워크는 이 도메인만 열립니다(샌드박스). 패키지 설치나 데이터 다운로드에 필요한 곳만 두세요. 비우면 네트워크를 모두
           막습니다.
         </div>
         <div className="chips domain-chips" aria-label="허용 도메인 목록">
@@ -279,7 +279,7 @@ function SettingsBody({ project }: { readonly project: ProjectView }) {
           {domains.map((d) => (
             <span key={d} className="chip">
               <span className="mono">{d}</span>
-              <button type="button" className="x" aria-label={`${d} 빼기`} onClick={() => setDomains(domains.filter((x) => x !== d))}>
+              <button type="button" className="x" aria-label={`${d} 제거`} onClick={() => setDomains(domains.filter((x) => x !== d))}>
                 <X size={11} />
               </button>
             </span>
@@ -297,12 +297,12 @@ function SettingsBody({ project }: { readonly project: ProjectView }) {
                 addDraft();
               }
             }}
-            placeholder="도메인 더하기(예: data.example.org)"
+            placeholder="도메인 추가(예: data.example.org)"
             autoComplete="off"
             spellCheck={false}
           />
           <button type="button" className="btn sm" onClick={() => addDraft()}>
-            더하기
+            추가
           </button>
           <button type="button" className="btn sm ghost" disabled={isDefault} onClick={() => setDomains([...DEFAULT_ALLOWED_DOMAINS])}>
             기본값으로
@@ -315,15 +315,15 @@ function SettingsBody({ project }: { readonly project: ProjectView }) {
         </label>
         <div className="hint">
           대화의 「실행」과 실험 실행의 셸은 홈을 읽지 못합니다(프로젝트 폴더와 파이썬, Node 같은 도구 자리만 엽니다). 데이터나 모델을 홈의
-          다른 곳에 두었으면 더하세요. 셸이 읽은 것은 다음 「웹」 차례가 볼 수 있으니 비밀이 없는 곳만 두세요. 비밀 자리(~/.ssh, ~/.aws
+          다른 곳에 두었으면 추가하세요. 셸이 읽은 것은 다음 「웹」 차례가 볼 수 있으니 비밀이 없는 곳만 두세요. 비밀 자리(~/.ssh, ~/.aws
           등)와 겹치면 저장되지 않습니다.
         </div>
         <div className="chips domain-chips" aria-label="셸이 더 읽을 홈 경로 목록">
-          {reads.length === 0 ? <span className="hint">더한 경로가 없습니다(기본 도구 자리만).</span> : null}
+          {reads.length === 0 ? <span className="hint">추가한 경로가 없습니다(기본 도구 자리만).</span> : null}
           {reads.map((d) => (
             <span key={d} className="chip">
               <span className="mono">{d}</span>
-              <button type="button" className="x" aria-label={`${d} 빼기`} onClick={() => setReads(reads.filter((x) => x !== d))}>
+              <button type="button" className="x" aria-label={`${d} 제거`} onClick={() => setReads(reads.filter((x) => x !== d))}>
                 <X size={11} />
               </button>
             </span>
@@ -341,12 +341,12 @@ function SettingsBody({ project }: { readonly project: ProjectView }) {
                 addReadDraft();
               }
             }}
-            placeholder="경로 더하기(예: ~/datasets)"
+            placeholder="경로 추가(예: ~/datasets)"
             autoComplete="off"
             spellCheck={false}
           />
           <button type="button" className="btn sm" onClick={addReadDraft}>
-            더하기
+            추가
           </button>
         </div>
       </div>
@@ -357,11 +357,11 @@ function SettingsBody({ project }: { readonly project: ProjectView }) {
       )}
       <div className="danger-zone">
         <div>
-          <b>등록 지우기</b>
-          <div className="hint">이 앱의 등록과 기록만 지웁니다. 폴더와 파일은 그대로 남습니다.</div>
+          <b>등록 해제</b>
+          <div className="hint">이 앱의 등록과 기록만 삭제합니다. 폴더와 파일은 그대로 남습니다.</div>
         </div>
         <button type="button" className="btn sm danger" onClick={() => void remove()}>
-          등록 지우기
+          등록 해제
         </button>
       </div>
       <div className="dlg-actions">

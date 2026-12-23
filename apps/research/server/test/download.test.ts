@@ -54,7 +54,7 @@ test('막는 주소: 루프백, 사설, 링크 로컬, CGNAT, 지정 안 됨, IP
   }
 });
 
-test('IPv4 를 품는 옛 IPv6 꼴도 막는다: IPv4 호환(::/96), 6to4(2002::/16), Teredo(2001::/32)', () => {
+test('IPv4를 품는 옛 IPv6 꼴도 막는다: IPv4 호환(::/96), 6to4(2002::/16), Teredo(2001::/32)', () => {
   for (const ip of [
     '::7f00:1',
     '::127.0.0.1',
@@ -69,27 +69,27 @@ test('IPv4 를 품는 옛 IPv6 꼴도 막는다: IPv4 호환(::/96), 6to4(2002::
   }
 });
 
-test('공인 주소의 PDF 를 받고 파일 이름을 정리한다', async () => {
+test('공인 주소의 PDF를 받고 파일 이름을 정리한다', async () => {
   const { fetch } = fakeFetch({ 'https://example.org/papers/x%20y.pdf': () => pdfResponse() });
   const got = await downloadPdf('https://example.org/papers/x%20y.pdf', { fetch, lookup: PUBLIC });
   expect(got.fileName).toBe('x y.pdf');
   expect(got.bytes).toEqual(PDF);
 });
 
-test('Content-Disposition 의 파일 이름을 쓴다', async () => {
+test('Content-Disposition의 파일 이름을 쓴다', async () => {
   const { fetch } = fakeFetch({
     'https://example.org/dl?id=1': () => pdfResponse({ 'content-disposition': 'attachment; filename="../../a b.pdf"' }),
   });
   expect((await downloadPdf('https://example.org/dl?id=1', { fetch, lookup: PUBLIC })).fileName).toBe('a b.pdf');
 });
 
-test('http, https 가 아니면 거부한다', async () => {
+test('http, https가 아니면 거부한다', async () => {
   for (const url of ['file:///etc/passwd', 'ftp://example.org/a.pdf', 'javascript:alert(1)', 'not a url']) {
     await expect(downloadPdf(url, { lookup: PUBLIC })).rejects.toBeInstanceOf(DownloadError);
   }
 });
 
-test('DNS 로 푼 주소가 사설이면 거부한다(이름은 공인처럼 보여도)', async () => {
+test('DNS로 푼 주소가 사설이면 거부한다(이름은 공인처럼 보여도)', async () => {
   const { fetch, seen } = fakeFetch({});
   const lookup = async (host: string) => (host === 'evil.example' ? ['93.184.216.34', '10.0.0.5'] : ['93.184.216.34']);
   await expect(downloadPdf('https://evil.example/a.pdf', { fetch, lookup })).rejects.toThrow(
@@ -98,7 +98,7 @@ test('DNS 로 푼 주소가 사설이면 거부한다(이름은 공인처럼 보
   expect(seen).toEqual([]);
 });
 
-test('IP 로 적은 루프백, localhost 는 DNS 없이 거부한다', async () => {
+test('IP로 적은 루프백, localhost는 DNS 없이 거부한다', async () => {
   const lookup = async () => {
     throw new Error('부르면 안 된다');
   };
@@ -134,7 +134,7 @@ test('리다이렉트가 사설 주소로 가면 그 단계에서 다시 검사�
   expect(seen).toEqual(['https://example.org/a.pdf']);
 });
 
-test('Content-Length 가 상한을 넘으면 받지 않는다', async () => {
+test('Content-Length가 상한을 넘으면 받지 않는다', async () => {
   const { fetch } = fakeFetch({ 'https://example.org/big.pdf': () => pdfResponse({ 'content-length': String(200 * 1024 * 1024) }) });
   await expect(downloadPdf('https://example.org/big.pdf', { fetch, lookup: PUBLIC })).rejects.toThrow('너무 큽니다');
 });
@@ -151,9 +151,9 @@ test('Content-Length 없이 흘러 들어온 양이 상한을 넘으면 멈춘�
   await expect(downloadPdf('https://example.org/stream.pdf', { fetch, lookup: PUBLIC, maxBytes: 1000 })).rejects.toThrow('너무 큽니다');
 });
 
-test('%PDF 로 시작하지 않으면 거부한다', async () => {
+test('%PDF로 시작하지 않으면 거부한다', async () => {
   const { fetch } = fakeFetch({ 'https://example.org/page.pdf': () => new Response('<html>로그인</html>', { status: 200 }) });
-  await expect(downloadPdf('https://example.org/page.pdf', { fetch, lookup: PUBLIC })).rejects.toThrow('PDF 가 아닙니다');
+  await expect(downloadPdf('https://example.org/page.pdf', { fetch, lookup: PUBLIC })).rejects.toThrow('PDF가 아닙니다');
 });
 
 test('오류 상태는 이유와 함께 거부한다', async () => {

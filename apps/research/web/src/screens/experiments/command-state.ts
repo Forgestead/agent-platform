@@ -30,7 +30,7 @@ export function commandLabel(state: CommandState, status: ExperimentStatus): str
   if (state === 'lost') {
     return status === 'ABORTED' ? '중단됨' : '결과 없음';
   }
-  return state === 'run' ? '도는 중' : state === 'ok' ? '성공' : '실패';
+  return state === 'run' ? '실행 중' : state === 'ok' ? '성공' : '실패';
 }
 
 /** 걸린 시간 칸: 끝난 명령은 걸린 시간, 도는 명령은 「N째」, 결과 없이 끝난 명령은 모른다고. */

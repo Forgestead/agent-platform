@@ -34,7 +34,7 @@ export function waitingItems(w: OverviewView['waiting']): WaitingItem[] {
       label: '승인 대기 실험',
       count: w.experiments.length,
       href: hrefOf('experiments', { id: w.experiments.length === 1 ? exp.id : null }),
-      hint: `계획을 보고 승인하거나 고치세요: ${names(w.experiments.map((e) => `#${pad3(e.no)} ${e.title}`))}`,
+      hint: `계획을 보고 승인하거나 수정하세요: ${names(w.experiments.map((e) => `#${pad3(e.no)} ${e.title}`))}`,
     });
   }
   if (w.candidates > 0) {
@@ -53,7 +53,7 @@ export function waitingItems(w: OverviewView['waiting']): WaitingItem[] {
       label: REFERENCE_STATUS_LABELS.FAILED,
       count: w.failedReferences.length,
       href: hrefOf('literature', { tab: 'library', ref: ref.id }),
-      hint: `다시 분석하거나 지우세요: ${names(w.failedReferences.map((r) => r.title))}`,
+      hint: `다시 분석하거나 삭제하세요: ${names(w.failedReferences.map((r) => r.title))}`,
     });
   }
   return out;

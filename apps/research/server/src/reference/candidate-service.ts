@@ -102,7 +102,7 @@ export class CandidateService {
   get(id: number): CandidateRow {
     const row = this.#db.select().from(candidate).where(eq(candidate.id, id)).get();
     if (row === undefined) {
-      throw new NotFoundError(`검색 후보 ${id} 가 없습니다.`);
+      throw new NotFoundError(`검색 후보 ${id}가 없습니다.`);
     }
     return row;
   }
@@ -180,11 +180,11 @@ export class CandidateService {
       ref = this.#references.addPdf(row.projectId, got.fileName, got.bytes, addedBy, meta);
     } catch (e) {
       if (!(e instanceof DownloadError) && !(e instanceof InputError)) {
-        log.warn(`후보 PDF 를 받다가 예상하지 못한 오류: ${(e as Error).message}`);
+        log.warn(`후보 PDF를 받다가 예상하지 못한 오류: ${(e as Error).message}`);
       }
       const reason = (e as Error).message;
       return {
-        reference: this.#references.addLinkOnly(row.projectId, meta, `PDF 를 받지 못해 링크만 넣었습니다: ${reason}`, addedBy),
+        reference: this.#references.addLinkOnly(row.projectId, meta, `PDF를 받지 못해 링크만 넣었습니다: ${reason}`, addedBy),
         linkOnly: true,
         reason,
         analyzeError: null,
@@ -195,7 +195,7 @@ export class CandidateService {
       this.#deps.analyze(ref);
       return { reference: ref, linkOnly: false, reason: null, analyzeError: null };
     } catch (e) {
-      log.warn(`후보에서 받은 PDF 의 분석을 접수하지 못했습니다(참고 문헌 ${ref.id}): ${(e as Error).message}`);
+      log.warn(`후보에서 받은 PDF의 분석을 요청하지 못했습니다(참고 문헌 ${ref.id}): ${(e as Error).message}`);
       return { reference: ref, linkOnly: false, reason: null, analyzeError: (e as Error).message };
     }
   }

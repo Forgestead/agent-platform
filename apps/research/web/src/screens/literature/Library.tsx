@@ -75,8 +75,8 @@ export function Library({
       void app.loadActive();
       toast(
         r.added.length === 0
-          ? 'references/ 폴더에 새 PDF 가 없습니다.'
-          : `references/ 폴더에서 PDF ${r.added.length}개를 찾아 넣었습니다. Claude 가 하나씩 분석합니다.`,
+          ? 'references/ 폴더에 새 PDF가 없습니다.'
+          : `references/ 폴더에서 PDF ${r.added.length}개를 찾아 넣었습니다. Claude가 하나씩 분석합니다.`,
         r.added.length === 0 ? 'info' : 'ok',
       );
     } catch (e) {
@@ -145,9 +145,9 @@ export function Library({
           className="btn sm"
           onClick={() => void scan()}
           disabled={scanning || busy}
-          title="references/ 폴더에 직접 넣은 PDF 를 찾아 등록합니다"
+          title="references/ 폴더에 직접 넣은 PDF를 찾아 등록합니다"
         >
-          {scanning ? <span className="spin" aria-hidden="true" /> : <Folder size={14} />} 폴더 훑기
+          {scanning ? <span className="spin" aria-hidden="true" /> : <Folder size={14} />} 폴더 스캔
         </button>
         <AddByAddress projectId={projectId} onAdded={refs.reload} />
         <span className="sp" />
@@ -156,9 +156,9 @@ export function Library({
             className="btn sm"
             href={appUrl(api.bibUrl(projectId))}
             download
-            title={`참고 문헌 ${list.length}편의 BibTeX 를 <프로젝트 이름>.bib 파일로 받습니다`}
+            title={`참고 문헌 ${list.length}편의 BibTeX를 <프로젝트 이름>.bib 파일로 받습니다`}
           >
-            <Download size={14} /> .bib 내려받기
+            <Download size={14} /> .bib 다운로드
           </a>
         ) : null}
         {list.length > 1 ? (
@@ -191,19 +191,19 @@ export function Library({
         refs.error === null ? (
           <Skeleton lines={5} />
         ) : (
-          <div className="callout err">서재를 읽지 못했습니다: {refs.error}</div>
+          <div className="callout err">서재를 불러오지 못했습니다: {refs.error}</div>
         )
       ) : list.length === 0 ? (
         <Empty icon={<Book size={22} />} title="아직 참고 문헌이 없습니다">
           <p>
-            읽어야 할 논문 PDF 를 넣으면 Claude 가 한 편씩 읽고 문제·방법·데이터·결과·한계를 표로 정리하고, 논문 노트와 BibTeX 를 만듭니다.
+            읽어야 할 논문 PDF를 넣으면 Claude가 한 편씩 읽고 문제·방법·데이터·결과·한계를 표로 정리하고, 논문 노트와 BibTeX를 만듭니다.
           </p>
           <ol>
             <li>
-              위 <b>PDF 올리기</b>를 누르거나 PDF 를 이 칸에 끌어 놓습니다(여러 개 가능, 한 개 100MB 까지).
+              위 <b>PDF 올리기</b>를 누르거나 PDF를 이 칸에 끌어 놓습니다(여러 개 가능, 한 개 100MB까지).
             </li>
             <li>
-              또는 연구 폴더의 <code>references/</code> 에 PDF 를 직접 복사한 뒤 <b>폴더 훑기</b>를 누릅니다.
+              또는 연구 폴더의 <code>references/</code>에 PDF를 직접 복사한 뒤 <b>폴더 스캔</b>를 누릅니다.
               {root === '' ? null : (
                 <>
                   <br />
@@ -215,7 +215,7 @@ export function Library({
               「검색」 탭에서 키워드로 찾은 후보를 <b>추가</b>해도 서재에 들어옵니다.
             </li>
             <li>
-              위 칸에 arXiv 번호나 DOI 를 적고 <b>주소로 추가</b>를 누르면 서지 정보를 찾아 PDF 를 받아 넣습니다.
+              위 칸에 arXiv 번호나 DOI를 적고 <b>주소로 추가</b>를 누르면 서지 정보를 찾아 PDF를 받아 넣습니다.
             </li>
           </ol>
         </Empty>
@@ -255,7 +255,7 @@ export function Library({
         <div className="dropzone" aria-hidden="true">
           <Upload size={28} />
           <b>여기에 놓으면 서재에 올립니다</b>
-          <span>PDF 만, 한 파일씩 순서대로 올립니다</span>
+          <span>PDF만, 한 파일씩 순서대로 올립니다</span>
         </div>
       ) : null}
     </section>
