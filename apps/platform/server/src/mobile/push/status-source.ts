@@ -1,79 +1,50 @@
 import type { PlatformId } from '@forgestead/agent-core/api/peers.ts';
-import { forward } from '@forgestead/agent-core/http/loopback-forward.ts';
-import { withDeadline } from '@forgestead/agent-core/platform/deadline.ts';
+import { STATUS_PATH } from '@forgestead/contract/manifest.ts';
+import { parseStatus } from '@forgestead/contract/parse.ts';
+import { type Notice, NOTICE_MAX, type PushKind, type Status } from '@forgestead/contract/status.ts';
 
+import { type ReadJson, readJson, valid } from '../../platforms/manifests.ts';
 import type { Peers } from '../peers.ts';
-
-const READ_TIMEOUT_MS = 10_000;
-/** 응답 상한(목록에는 큰 칸이 비어 오거나 짧다) */
-const BODY_MAX_BYTES = 2 * 1024 * 1024;
-
-/** 제품이 200 이 아닌 답을 했다 */
-export class ProductStatusError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-    this.name = 'ProductStatusError';
-  }
-}
+import type { WaitingItem, WaitingSource } from './watcher.ts';
 
 /**
- * 떠 있는 제품의 `GET /api/…` 을 JSON 으로 읽는다. 허브 중계와 같은 소켓 클라이언트로 127.0.0.1 에 묻는다.
- * 제품이 떠 있지 않으면 null, 200 이 아니거나 너무 크면 던진다.
+ * 플랫폼 하나의 알릴 거리. 약속한 상태(`STATUS_PATH`)만 읽는다. 무엇을 어떤 글로 알릴지는 플랫폼이 정하고,
+ * 틀은 이슈나 논문이나 대본이 무엇인지 모른다.
  */
-export async function readProductJson<T>(peers: Peers, platform: PlatformId, path: string): Promise<T | null> {
-  const peer = await peers.find(platform);
-  if (!peer.running || peer.port === null) {
-    return null;
+export class StatusSource implements WaitingSource {
+  readonly platform: PlatformId;
+  readonly #peers: Peers;
+  readonly #read: ReadJson;
+  /** 알림 목록이 꽉 찼을 때 가장 오래된 것의 시각. 앞의 것이 지워져 목록 끝에 다시 올라온 더 오래된 알림은 새것이 아니다. */
+  #floor = 0;
+
+  constructor(peers: Peers, platform: PlatformId, read: ReadJson = readJson) {
+    this.#peers = peers;
+    this.platform = platform;
+    this.#read = read;
   }
-  const port = peer.port;
-  const text = await withDeadline(READ_TIMEOUT_MS, async (signal) => {
-    const res = await forward({
-      port,
-      method: 'GET',
-      path,
-      headers: { accept: 'application/json' },
-      body: new Uint8Array(),
-      signal,
-    });
-    const body = await readLimited(res.body, BODY_MAX_BYTES, peer.label);
-    if (res.status !== 200) {
-      throw new ProductStatusError(res.status, `${peer.label} ${path.split('?')[0]} 가 ${res.status} 로 답했습니다.`);
+
+  async waiting(): Promise<readonly WaitingItem[] | null> {
+    const peer = await this.#peers.find(this.platform);
+    if (!peer.running || peer.port === null) {
+      return null;
     }
-    return body;
-  });
-  return JSON.parse(text) as T;
+    const { turns, notices } = valid(parseStatus(await this.#read(peer.port, STATUS_PATH)));
+    const items = statusItems({ turns, notices: notices.filter((n) => Date.parse(n.at) >= this.#floor) });
+    if (notices.length >= NOTICE_MAX) {
+      this.#floor = Math.max(this.#floor, Math.min(...notices.map((n) => Date.parse(n.at))));
+    }
+    return items;
+  }
 }
 
-async function readLimited(stream: ReadableStream<Uint8Array>, max: number, label: string): Promise<string> {
-  const reader = stream.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) {
-      break;
-    }
-    size += value.length;
-    if (size > max) {
-      await reader.cancel();
-      throw new Error(`${label} 응답이 너무 큽니다.`);
-    }
-    chunks.push(value);
-  }
-  return new TextDecoder().decode(Buffer.concat(chunks));
+/** 사람이 할 일은 모두, 알림은 플랫폼이 폰으로 보내라고 한 것만. */
+export function statusItems({ turns, notices }: Pick<Status, 'turns' | 'notices'>): WaitingItem[] {
+  return [
+    ...turns.map((t): WaitingItem => ({ id: `turn:${t.id}`, kind: 'confirm', label: t.ask })),
+    ...notices.flatMap((n): WaitingItem[] => (n.push === null ? [] : [{ id: `notice:${n.id}`, kind: kindOf(n), label: n.push }])),
+  ];
 }
 
-/** 그 판의 제품에 없는 API(404)면 null 대신 `missing` 을 돌려준다. 나머지는 {@link readProductJson} 과 같다. */
-export async function readOptionalJson<T>(peers: Peers, platform: PlatformId, path: string, missing: T): Promise<T | null> {
-  try {
-    return await readProductJson<T>(peers, platform, path);
-  } catch (e) {
-    if (e instanceof ProductStatusError && e.status === 404) {
-      return missing;
-    }
-    throw e;
-  }
-}
+/** 종류를 주지 않는 앞 판의 플랫폼은 정도로 가른다. */
+const kindOf = (n: Notice): PushKind => n.pushKind ?? (n.level === 'ok' || n.level === 'error' ? 'done' : 'note');

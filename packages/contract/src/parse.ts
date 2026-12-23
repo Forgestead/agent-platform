@@ -21,6 +21,10 @@ const orNull =
   (check: Check): Check =>
   (v) =>
     v === null ? null : check(v);
+const optional =
+  (check: Check): Check =>
+  (v) =>
+    v === undefined ? null : check(v);
 const oneOf =
   (...values: readonly string[]): Check =>
   (v) =>
@@ -99,6 +103,11 @@ export function parseStatus(v: unknown): Parsed<Status> {
     ...fields(v.health, 'health', { state: oneOf('ok', 'limited', 'error'), message: orNull(text(MESSAGE_MAX)) }),
     ...list(v.turns, 'turns', LIST_MAX, { ...ITEM, ask: text(ASK_MAX), place: orNull(text(PLACE_MAX)) }),
     ...list(v.jobs, 'jobs', LIST_MAX, { ...ITEM, state: oneOf('running', 'queued'), place: orNull(text(PLACE_MAX)) }),
-    ...list(v.notices, 'notices', NOTICE_MAX, { ...ITEM, level: oneOf('ok', 'info', 'warn', 'error'), push: orNull(text(30)) }),
+    ...list(v.notices, 'notices', NOTICE_MAX, {
+      ...ITEM,
+      level: oneOf('ok', 'info', 'warn', 'error'),
+      push: orNull(text(30)),
+      pushKind: optional(oneOf('confirm', 'done', 'note')),
+    }),
   ]);
 }

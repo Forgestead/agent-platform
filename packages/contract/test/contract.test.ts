@@ -69,6 +69,12 @@ describe('상태', () => {
     ]);
   });
 
+  test('폰 알림의 종류는 없어도 되지만, 있으면 아는 것이어야 한다', () => {
+    const notice = status.notices[0]!;
+    expect(problems(parseStatus({ ...status, notices: [{ ...notice, pushKind: 'done' }] }))).toEqual([]);
+    expect(problems(parseStatus({ ...status, notices: [{ ...notice, pushKind: 'x' }] }))).toEqual(['notices[0].pushKind']);
+  });
+
   test('id 가 겹치거나 목록이 너무 길면 받지 않는다', () => {
     const turn = status.turns[0]!;
     expect(problems(parseStatus({ ...status, turns: [turn, turn] }))).toEqual(['turns']);

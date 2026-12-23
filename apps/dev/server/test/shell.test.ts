@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { parseManifest, parseStatus } from '@forgestead/contract/parse.ts';
 import { blockedOnPhone } from '@forgestead/contract/phone.ts';
+import type { PushKind } from '@forgestead/contract/status.ts';
 import { afterAll, describe, expect, test } from 'bun:test';
 
 import type { IssueSessionView } from '../src/api/agent.ts';
@@ -14,7 +15,7 @@ import { openMemoryDatabase } from '../src/db/open.ts';
 import { createHandler } from '../src/http/app.ts';
 import type { Notice } from '../src/notify/notifications.ts';
 import { manifest } from '../src/shell/manifest.ts';
-import { pushLabel, shellStatus, type StatusInput } from '../src/shell/status.ts';
+import { phonePush, shellStatus, type StatusInput } from '../src/shell/status.ts';
 
 const root = mkdtempSync(join(tmpdir(), 'dev-agent-shell-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -148,24 +149,26 @@ describe('상태', () => {
     ]);
   });
 
-  test('폰으로 보낼 갈래: 사람이 멈춘 것, 진행 안내, 겹치는 오류는 보내지 않는다', () => {
-    const cases: readonly [string, string, string, string | null][] = [
-      ['issue', 'info', '⏰ 확인을 기다립니다', '오래 기다린 확인'],
-      ['issue', 'info', 'PR 올림 a/b#1', 'PR 올림'],
-      ['issue', 'ok', '완료 a/b#1', '이슈 완료'],
-      ['issue', 'err', '실패 a/b#1', '이슈 실패'],
-      ['issue', 'warn', 'Claude 사용량 한도', 'Claude 사용량 한도'],
+  test('폰으로 보낼 갈래와 종류: 사람이 멈춘 것, 진행 안내, 겹치는 오류는 보내지 않는다', () => {
+    const cases: readonly [string, string, string, string | null, PushKind?][] = [
+      ['issue', 'info', '⏰ 확인을 기다립니다', '오래 기다린 확인', 'confirm'],
+      ['issue', 'info', 'PR 올림 a/b#1', 'PR 올림', 'done'],
+      ['issue', 'ok', '완료 a/b#1', '이슈 완료', 'done'],
+      ['issue', 'err', '실패 a/b#1', '이슈 실패', 'done'],
+      ['issue', 'warn', 'Claude 사용량 한도', 'Claude 사용량 한도', 'note'],
       ['issue', 'warn', '중단 a/b#1 (사용자 요청)', null],
       ['issue', 'wait', '설계안 a/b#1', null],
-      ['workspace', 'ok', '블로그 완료', '작업 공간 답'],
+      ['workspace', 'ok', '블로그 완료', '작업 공간 답', 'done'],
       ['workspace', 'warn', '블로그 확인 필요', null],
-      ['research', 'ok', '리서치 #1 완료', '질의 완료'],
+      ['research', 'ok', '리서치 #1 완료', '질의 완료', 'done'],
       ['research', 'warn', '리서치 #1 중단', null],
-      ['research', 'err', "루틴 'a' 접수 실패", '루틴 접수 실패'],
+      ['research', 'err', "루틴 'a' 접수 실패", '루틴 접수 실패', 'note'],
       ['system', 'err', '오류: 이슈 에이전트 멈춤', null],
-      ['system', 'err', '오류: DB', '플랫폼 오류'],
+      ['system', 'err', '오류: DB', '플랫폼 오류', 'note'],
       ['maintain', 'ok', '플랫폼 관리 완료', null],
     ];
-    expect(cases.map(([kind, level, title]) => pushLabel({ kind, level, title }))).toEqual(cases.map((c) => c[3]));
+    expect(cases.map(([kind, level, title]) => phonePush({ kind, level, title }))).toEqual(
+      cases.map(([, , , push, pushKind]) => (push === null ? null : { push, pushKind: pushKind! })),
+    );
   });
 });

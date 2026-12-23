@@ -113,6 +113,7 @@ function finished(s: Services): Notice[] {
         level: done ? 'ok' : 'error',
         // 판이 나온 것은 승인 차례로 알린다
         push: !done ? '작업 실패' : stageOf(j) === null ? '작업 완료' : null,
+        pushKind: 'done',
       };
     });
 }

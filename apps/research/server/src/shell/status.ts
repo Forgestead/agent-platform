@@ -9,10 +9,10 @@ import type { Services } from '../boot/services.ts';
 /** 화면에서 주고받는 대화는 끝나도 알리지 않는다. 연구실의 역할 차례(`H_*`)는 작업의 끝으로 한 번만 알린다. */
 const NOTICE_KINDS = JOB_KINDS.filter((k) => k !== 'CHAT' && k !== 'CHAT_RUN');
 /** 끝난 연구실 작업의 알림. 취소와 바뀐 것 없음은 알리지 않는다. */
-const TASK_ENDS: Partial<Record<TaskState, { readonly level: Notice['level']; readonly text: string; readonly push: string }>> = {
-  MERGED: { level: 'ok', text: '병합됨', push: '연구실 작업 완료' },
-  FAILED: { level: 'error', text: '실패', push: '연구실 작업 실패' },
-  ESCALATED: { level: 'warn', text: '사람 판단 필요', push: '연구실 판단' },
+const TASK_ENDS: Partial<Record<TaskState, Required<Pick<Notice, 'level' | 'push' | 'pushKind'>> & { readonly text: string }>> = {
+  MERGED: { level: 'ok', text: '병합됨', push: '연구실 작업 완료', pushKind: 'done' },
+  FAILED: { level: 'error', text: '실패', push: '연구실 작업 실패', pushKind: 'done' },
+  ESCALATED: { level: 'warn', text: '사람 판단 필요', push: '연구실 판단', pushKind: 'confirm' },
 };
 
 /** 통합 틀에 내는 상태. */
@@ -49,6 +49,7 @@ export function shellStatus(s: Services): Status {
           at: t.updatedAt.toISOString(),
           level: end.level,
           push: end.push,
+          pushKind: end.pushKind,
         });
       }
     }
@@ -97,6 +98,7 @@ export function shellStatus(s: Services): Status {
       level: done ? 'ok' : 'error',
       // 계획이 나온 것은 「실험 계획 승인」 차례로 알린다
       push: !done ? '작업 실패' : j.kind === 'EXP_PLAN' ? null : '작업 완료',
+      pushKind: 'done',
     });
   }
   const queue = s.jobs.queue.status();

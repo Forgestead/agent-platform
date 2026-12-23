@@ -25,9 +25,7 @@ export class FakeProduct {
   readonly seen: Seen[] = [];
   readonly server: ReturnType<typeof Bun.serve>;
   readonly token = 'ab'.repeat(16);
-  /** `/api/agent/overview` 의 답(dev 현황). null 이면 다른 경로처럼 답한다 */
-  overview: unknown = null;
-  /** 경로(쿼리 포함)별 JSON 답(research, video 목록) */
+  /** 경로(쿼리 포함)별 JSON 답 */
   readonly answers = new Map<string, unknown>();
   /** 소개서. null 이면 약속을 모르는 옛 판처럼 404 */
   manifest: object | null = {
@@ -100,9 +98,6 @@ export class FakeProduct {
         },
       });
       return new Response(stream, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' } });
-    }
-    if (url.pathname === '/api/agent/overview' && this.overview !== null) {
-      return Response.json(this.overview);
     }
     const answer = this.answers.get(`${url.pathname}${url.search}`);
     if (answer !== undefined) {
