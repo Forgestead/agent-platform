@@ -1,0 +1,25 @@
+name: tmp-win
+on: { push: { branches: ['claude/project-thread-obpolj'] } }
+permissions: { contents: read }
+jobs:
+  win:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version-file: .bun-version }
+      - run: bun install --frozen-lockfile
+      - name: repro
+        run: |
+          for s in bun net; do for h in abort later cancel; do for w in plain wrap; do
+            bun --no-env-file tmp-win/repro.ts $s $h $w > out.txt 2>&1; c=$?; echo "== $s $h $w exit=$c: $(grep '^\[' out.txt | tail -1)"; done; done; done
+      - name: tests
+        if: always()
+        working-directory: apps/platform/server
+        run: |
+          set +e
+          for i in 1 2; do bun test --no-env-file test/mobile/proxy.test.ts > o.txt 2>&1; echo "== proxy alone exit=$?"; tail -4 o.txt; done
+          bun test --no-env-file test/mobile/proxy.test.ts -t SSE > o.txt 2>&1; echo "== SSE only exit=$?"; tail -4 o.txt
+          bun test --no-env-file ../../../packages/core/test/loopback-forward.test.ts > o.txt 2>&1; echo "== core exit=$?"; tail -4 o.txt
