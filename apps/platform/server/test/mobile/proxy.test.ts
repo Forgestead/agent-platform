@@ -109,26 +109,15 @@ describe('제품으로 중계', () => {
 
   test('SSE 를 흘려보내고, 기기를 해제하면 열린 중계를 끊는다', async () => {
     const hub = testHub({ runDir: product.runDir });
-    process.stderr.write('STEP 1\n');
     const device = await pairedDevice(hub);
-    process.stderr.write('STEP 2\n');
     const res = await hub.device(device.request('GET', '/device/p/dev/api/events', { headers: { accept: 'text/event-stream' } }));
-    process.stderr.write('STEP 3\n');
     expect(res.headers.get('content-type')).toBe('text/event-stream');
-    process.stderr.write('STEP 4\n');
     const reader = res.body!.getReader();
-    process.stderr.write('STEP 5\n');
     const first = await reader.read();
-    process.stderr.write('STEP 6\n');
     expect(new TextDecoder().decode(first.value)).toContain('event: hello');
-    process.stderr.write('STEP 7\n');
     expect(hub.proxy.openCount(device.id)).toBe(1);
-    process.stderr.write('STEP 8\n');
     hub.pairing.remove(device.id);
-    process.stderr.write('STEP 9\n');
     expect(hub.proxy.openCount(device.id)).toBe(0);
-    process.stderr.write('STEP 10\n');
     await expect(reader.read()).rejects.toThrow();
-    process.stderr.write('STEP 11\n');
   });
 });

@@ -70,29 +70,17 @@ export function forward(req: ForwardRequest): Promise<ForwardResponse> {
     const parser = new ResponseParser(req.method === 'HEAD');
     let settled = false;
     let controller: ReadableStreamDefaultController<Uint8Array> | null = null;
+    // 손님이 떠나면 `Bun.serve` 가 그 연결을 닫는 도중에 `cancel` 이나 `signal` 을 부른다. 그 안에서 바로 닫으면 Windows 의 Bun 이
+    // 죽는다(1.3.14 실측, 세그폴트). 부른 쪽이 끝난 뒤에 닫는다
+    const drop = (): void => void setImmediate(() => socket.destroy());
     const body = new ReadableStream<Uint8Array>({
       start: (c) => {
         controller = c;
       },
-      cancel: () => {
-        const C = process.env.CXL ?? '';
-        if (C.includes('noclose')) controller = null;
-        if (C.includes('defer')) setImmediate(() => socket.destroy());
-        else if (C.includes('timer')) setTimeout(() => socket.destroy(), 20);
-        else if (C.includes('micro')) queueMicrotask(() => socket.destroy());
-        else if (C.includes('end')) socket.end();
-        else if (C.includes('reset')) socket.resetAndDestroy();
-        else if (C.includes('nothing')) void 0;
-        else socket.destroy();
-      },
+      cancel: drop,
     });
-    const FIX = process.env.FWD_FIX ?? '';
     const fail = (e: Error): void => {
-      if (FIX === 'defer') setImmediate(() => socket.destroy());
-      else if (FIX === 'order') queueMicrotask(() => socket.destroy());
-      else if (FIX === 'end') socket.end();
-      else if (FIX === 'none') void 0;
-      else socket.destroy();
+      drop();
       if (!settled) {
         settled = true;
         reject(e);

@@ -15,5 +15,8 @@ jobs:
       - name: script
         run: |
           set +e
-          for x in base noclose defer defer-noclose timer timer-noclose micro end end-noclose reset nothing; do for k in 1 2; do for c in raw; do
-            CXL=$x bun --no-env-file tmp-win/tab.ts $c relay go > out.txt 2>&1; e=$?; echo "== $x $c exit=$e: $(grep '^\[' out.txt | tail -1)"; done; done; done
+          for k in 1 2; do for c in raw fetch; do bun --no-env-file tmp-win/tab.ts $c relay stop > out.txt 2>&1; e=$?; echo "== fixed $c exit=$e: $(grep '^\[' out.txt | tail -1)"; done; done
+          cd packages/core; bun test --no-env-file test/loopback-forward.test.ts > o.txt 2>&1; echo "== core new test exit=$? $(grep -cE '^\(pass' o.txt)"
+          cp src/http/loopback-forward.ts /tmp/f.ts; sed -i 's/setImmediate(() => socket.destroy())/socket.destroy()/' src/http/loopback-forward.ts
+          bun test --no-env-file test/loopback-forward.test.ts > o.txt 2>&1; echo "== core new test WITHOUT fix exit=$? panic=$(grep -c panic o.txt)"; cp /tmp/f.ts src/http/loopback-forward.ts
+          cd ../../apps/platform/server; for k in 1 2 3; do bun test --no-env-file > o.txt 2>&1; echo "== platform full exit=$? $(grep -E ' (pass|fail)$' o.txt | tr -d '\n') $(grep '^(fail)' o.txt | head -3)"; done
