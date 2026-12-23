@@ -40,7 +40,10 @@ export function testHub(
     peers: testPeers(opts.runDir, { installed: opts.installed, get: opts.get }),
     manifests: new Manifests(),
     problem: null,
-    connectTailscale: opts.connectTailscale ?? (() => Promise.resolve({ ok: false, result: '시험' })),
+    tailscale: {
+      connect: opts.connectTailscale ?? (() => Promise.resolve({ ok: false, result: '시험' })),
+      view: () => Promise.resolve({ account: null, devices: [], steps: [], health: [], log: [] }),
+    },
     appDir: opts.appDir ?? '/nonexistent',
     // 시험은 밖(푸시 서비스)으로 보내지 않는다. 넣지 않으면 늘 실패하는 가짜
     pushSender: opts.pushSender ?? { publicKey: 'test-key', send: () => Promise.reject(new Error('시험에서 보내지 않습니다')) },

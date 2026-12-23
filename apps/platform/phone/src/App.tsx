@@ -69,7 +69,7 @@ function Paired({ identity, forget }: { readonly identity: Identity; readonly fo
   if (removed) {
     return (
       <Center title="등록이 풀렸습니다">
-        <p>PC에서 이 폰을 해제했거나, 승인하지 않은 채 시간이 지났거나, 폰의 시각이 PC와 1분 넘게 다릅니다.</p>
+        <p>PC에서 이 기기를 해제했거나, 승인하지 않은 채 시간이 지났거나, 모바일의 시각이 PC와 1분 넘게 다릅니다.</p>
         <button className="btn main wide" onClick={() => window.location.reload()}>
           다시 시도
         </button>

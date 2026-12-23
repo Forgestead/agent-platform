@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Forgestead",
   "short_name": "Forgestead",
-  "description": "PC 의 개발, 연구, 영상 플랫폼을 폰에서 본다",
+  "description": "PC 의 개발, 연구, 영상 플랫폼을 모바일에서 본다",
   "lang": "ko",
   "start_url": "/#/",
   "scope": "/",

@@ -1,7 +1,6 @@
 import { PLATFORMS } from '@forgestead/agent-core/api/peers.ts';
 import type { Hono } from 'hono';
 
-import type { TailscaleResult } from '../api/mobile.ts';
 import type { Manifests } from '../platforms/manifests.ts';
 import { DeviceAuth } from './devices/auth.ts';
 import { ConfirmService } from './devices/confirm.ts';
@@ -15,6 +14,7 @@ import { StatusSource } from './push/status-source.ts';
 import { PushWatcher, type WaitingSource } from './push/watcher.ts';
 import { loadVapidKeys, type PushSender, WebPushSender } from './push/web-push.ts';
 import { MobileSettings } from './settings.ts';
+import type { Tailscale } from './tailscale.ts';
 
 export interface HubParts {
   /** null 이면 메모리에만 둔다(시험) */
@@ -23,8 +23,8 @@ export interface HubParts {
   readonly manifests: Manifests;
   /** 폰이 붙는 문을 열지 못한 까닭. 열었으면 null */
   readonly problem: string | null;
-  /** 관리 화면의 「Tailscale 로 연결」 */
-  readonly connectTailscale: () => Promise<TailscaleResult>;
+  /** 관리 화면의 Tailscale 상태와 「Tailscale로 연결」 */
+  readonly tailscale: Pick<Tailscale, 'connect' | 'view'>;
   /** 웹앱 빌드 폴더(시험에서 바꾼다) */
   readonly appDir?: string;
   /** 푸시 보내기(시험은 가짜를 넣는다). 기본은 웹 푸시 */
@@ -92,7 +92,7 @@ export function assembleHub(p: HubParts): Hub {
       confirm,
       peers: p.peers,
       problem: p.problem,
-      connectTailscale: p.connectTailscale,
+      tailscale: p.tailscale,
       ...appDir,
     }),
     device: (req) => device.fetch(req),

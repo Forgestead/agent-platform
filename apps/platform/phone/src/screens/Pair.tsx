@@ -12,7 +12,7 @@ const CODE_LENGTH = 8;
 export function Pair({ onPaired }: { readonly onPaired: (identity: Identity) => void }) {
   const [code, setCode] = useState(() => pairCodeOf(window.location.hash));
   const [name, setName] = useState(() =>
-    /iPhone/.test(navigator.userAgent) ? '내 아이폰' : /Android/.test(navigator.userAgent) ? '내 폰' : '내 기기',
+    /iPhone/.test(navigator.userAgent) ? '내 iPhone' : /Android/.test(navigator.userAgent) ? '내 Android' : '내 기기',
   );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -78,8 +78,8 @@ export function Pair({ onPaired }: { readonly onPaired: (identity: Identity) => 
       }}
     >
       <img src="/icon-192.png" alt="" width="64" height="64" />
-      <h1>폰 등록</h1>
-      <p>PC의 「모바일 연동」 화면에서 「폰 추가」를 누르고, 거기 보이는 코드를 넣으세요.</p>
+      <h1>모바일 등록</h1>
+      <p>PC의 「모바일 연동」 화면에서 「모바일 추가」를 누르고, 거기 보이는 코드를 넣으세요.</p>
       <label className="field">
         코드
         <input
@@ -94,7 +94,7 @@ export function Pair({ onPaired }: { readonly onPaired: (identity: Identity) => 
         />
       </label>
       <label className="field">
-        이 폰의 이름
+        이 기기의 이름
         <input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
       </label>
       {error !== null && <p className="error">{error}</p>}

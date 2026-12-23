@@ -98,7 +98,7 @@ export function ConfirmSheet() {
         <h2 id="confirm-title">{register ? '본인 확인을 등록합니다' : '본인인지 확인합니다'}</h2>
         <p>
           {register
-            ? '승인하거나 일을 시킬 때 Face ID나 지문으로 확인합니다. 이 폰에 패스키 하나를 만들며, 얼굴과 지문은 폰 밖으로 나가지 않습니다.'
+            ? '승인하거나 일을 시킬 때 Face ID나 지문으로 확인합니다. 이 기기에 패스키 하나를 만들며, 얼굴과 지문은 모바일 밖으로 나가지 않습니다.'
             : '확인하면 10분 동안 다시 묻지 않습니다.'}
         </p>
         {error !== null && <p className="error">{error}</p>}

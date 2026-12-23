@@ -25,7 +25,7 @@ export class AuthError extends HubError {
 /** 상태를 바꾸려면 본인 확인(패스키)이 먼저다. 웹앱은 428 을 받으면 확인을 거쳐 다시 보낸다. */
 export class ConfirmNeededError extends HubError {
   constructor(readonly passkey: 'verify' | 'register') {
-    super(428, passkey === 'verify' ? '본인 확인이 필요합니다.' : '이 폰의 본인 확인(Face ID, 지문)을 먼저 등록하세요.');
+    super(428, passkey === 'verify' ? '본인 확인이 필요합니다.' : '이 기기의 본인 확인(Face ID, 지문)을 먼저 등록하세요.');
     this.name = 'ConfirmNeededError';
   }
 }

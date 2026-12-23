@@ -56,6 +56,12 @@ describe('관리 화면과 관리 API', () => {
     expect(hub.settings.get().publicUrl).toBe(url);
   });
 
+  test('폰용 Tailscale 앱을 받는 QR 을 그림으로 준다', async () => {
+    const res = await manage(testHub(), 'GET', '/tailscale/app.svg');
+    expect(res.headers.get('content-type')).toContain('image/svg+xml');
+    expect(await res.text()).toContain('<svg');
+  });
+
   test('설치된 플랫폼만 폰에 보이고, 꺼져도 남는다', async () => {
     const product = new FakeProduct('research');
     const hub = testHub({ runDir: product.runDir, installed: ['research', 'video'] });

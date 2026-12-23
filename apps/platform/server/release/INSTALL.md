@@ -18,7 +18,7 @@
 받을 판의 태그(`platform-v<버전>`)를 확인해 아래에 적습니다.
 
 ```sh
-base=https://github.com/Forgestead/agent-platform/releases/download/platform-v0.6.0
+base=https://github.com/Forgestead/agent-platform/releases/download/platform-v0.7.0
 curl -fLO $base/agent-platform-macos-arm64   # 내 PC 에 맞는 이름으로
 curl -fLO $base/SHA256SUMS.txt
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing
@@ -42,7 +42,7 @@ chmod +x ./agent-platform
 - 포트 8700 을 이미 쓰고 있으면 환경변수 `AGENT_PLATFORM_PORT` 로 바꿉니다.
 - 잘 뜨는지만 보려면 `./agent-platform --check` 를 돌립니다(임시 폴더에서 띄워 보고 끝냅니다).
 
-설치한 플랫폼과 그 기록은 `~/agent-platform-data` 에, 틀의 설정과 로그, 등록한 폰은 `~/.forgestead/platform` 에 있습니다. 실행 파일은 어디에 두어도 됩니다.
+설치한 플랫폼과 그 기록은 `~/agent-platform-data` 에, 틀의 설정과 로그, 등록한 모바일은 `~/.forgestead/platform` 에 있습니다. 실행 파일은 어디에 두어도 됩니다.
 
 ## 4. 새 판으로 바꾸기
 

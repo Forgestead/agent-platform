@@ -1,5 +1,5 @@
 import type { ClaudeView } from '@api/claude.ts';
-import type { MobileStatus, PairingStarted, SettingsPatch, TailscaleResult } from '@api/mobile.ts';
+import type { MobileStatus, PairingStarted, SettingsPatch, TailscaleResult, TailscaleView } from '@api/mobile.ts';
 import type { PlatformView } from '@api/platforms.ts';
 import type { UpdatesView } from '@api/updates.ts';
 
@@ -36,7 +36,8 @@ export const api = {
   mobile: {
     status: () => send<MobileStatus>('GET', '/api/mobile'),
     settings: (patch: SettingsPatch) => send('PATCH', '/api/mobile/settings', patch),
-    tailscale: () => send<TailscaleResult>('POST', '/api/mobile/tailscale'),
+    tailscale: () => send<TailscaleView>('GET', '/api/mobile/tailscale'),
+    connect: () => send<TailscaleResult>('POST', '/api/mobile/tailscale'),
     pair: () => send<PairingStarted>('POST', '/api/mobile/pairings'),
     approve: (id: string) => send('POST', `/api/mobile/devices/${encodeURIComponent(id)}/approve`),
     remove: (id: string) => send('DELETE', `/api/mobile/devices/${encodeURIComponent(id)}`),

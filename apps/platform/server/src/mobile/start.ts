@@ -11,7 +11,8 @@ import type { Manifests } from '../platforms/manifests.ts';
 import { UPLOAD_BODY_MAX } from './http/device-app.ts';
 import { Peers } from './peers.ts';
 import { assembleHub } from './services.ts';
-import { connectTailscale, findTailscale } from './tailscale.ts';
+import { Tailscale } from './tailscale.ts';
+import { findTailscale } from './tailscale-cli.ts';
 
 export interface MobileOptions {
   /** 틀의 홈. 기기 목록, 설정, 알림 열쇠는 그 아래 `mobile/` 에 둔다 */
@@ -36,7 +37,7 @@ export function startMobile(o: MobileOptions): { readonly manage: Hono; readonly
     if (!(e instanceof PortInUseError)) {
       throw e;
     }
-    problem = `폰이 붙는 포트 ${o.port}를 다른 프로그램이 쓰고 있습니다. 그 프로그램을 끄거나 환경변수 ${ENV_KEYS.phonePort}로 바꾼 뒤 Forgestead를 다시 실행하세요.`;
+    problem = `모바일용 포트 ${o.port}를 다른 프로그램이 쓰고 있습니다. 그 프로그램을 끄거나 환경변수 ${ENV_KEYS.phonePort}로 바꾼 뒤 Forgestead를 다시 실행하세요.`;
     log.warn(problem);
   }
   const hub = assembleHub({
@@ -44,7 +45,7 @@ export function startMobile(o: MobileOptions): { readonly manage: Hono; readonly
     peers: new Peers(o.peers, o.installed),
     manifests: o.manifests,
     problem,
-    connectTailscale: () => connectTailscale(findTailscale(), o.port),
+    tailscale: new Tailscale(findTailscale, o.port),
   });
   door?.serve(hub.device);
   hub.push.start();
