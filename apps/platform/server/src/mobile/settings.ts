@@ -84,14 +84,14 @@ export function publicUrlOf(raw: unknown): string | null {
   try {
     url = new URL(String(raw).trim());
   } catch {
-    throw badInput('주소는 https:// 로 시작해야 합니다(예 https://my-mac.tail1234.ts.net).');
+    throw badInput('주소는 https://로 시작해야 합니다(예 https://my-mac.tail1234.ts.net).');
   }
   const local = url.protocol === 'http:' && url.hostname === 'localhost';
   if (url.protocol !== 'https:' && !local) {
-    throw badInput('폰의 웹앱은 HTTPS 주소에서만 됩니다. https:// 로 시작하는 주소를 적으세요.');
+    throw badInput('폰의 웹앱은 HTTPS 주소에서만 됩니다. https://로 시작하는 주소를 입력하세요.');
   }
   if (url.username !== '' || url.password !== '' || (url.pathname !== '/' && url.pathname !== '') || url.search !== '' || url.hash !== '') {
-    throw badInput('주소에는 이름과 포트만 적으세요(뒤에 경로 없이).');
+    throw badInput('주소에는 이름과 포트만 입력하세요(뒤에 경로 없이).');
   }
   return url.origin;
 }

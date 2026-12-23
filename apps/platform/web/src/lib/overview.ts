@@ -1,3 +1,4 @@
+import type { ClaudeState } from '@api/claude.ts';
 import type { OverviewView, PlatformOverview } from '@api/overview.ts';
 import type { RunState } from '@api/platforms.ts';
 import type { Job, Notice, Turn, Usage } from '@forgestead/contract/status.ts';
@@ -35,16 +36,16 @@ export function usageOf(v: OverviewView, now: number): Usage | null {
   return newest === undefined || windows.length === 0 ? null : { ...newest, windows };
 }
 
-/** 앞으로 얼마나 남았는지(`12분 뒤`, `1시간 30분 뒤`, `2일 뒤`) */
+/** 앞으로 얼마나 남았는지(`12분 후`, `1시간 30분 후`, `2일 후`) */
 export function until(at: string, now: number): string {
   const min = Math.max(1, Math.ceil((Date.parse(at) - now) / 60_000));
   if (min < 60) {
-    return `${min}분 뒤`;
+    return `${min}분 후`;
   }
   if (min < 1440) {
-    return min % 60 === 0 ? `${min / 60}시간 뒤` : `${Math.floor(min / 60)}시간 ${min % 60}분 뒤`;
+    return min % 60 === 0 ? `${min / 60}시간 후` : `${Math.floor(min / 60)}시간 ${min % 60}분 후`;
   }
-  return `${Math.round(min / 1440)}일 뒤`;
+  return `${Math.round(min / 1440)}일 후`;
 }
 
 /** 손봐야 할 플랫폼: 켜지 못했거나, 켜졌지만 일을 못 하거나, 한도로 쉬는 것 */
@@ -53,7 +54,7 @@ export function troublesOf(
 ): { readonly platform: PlatformOverview; readonly text: string; readonly level: 'err' | 'warn' }[] {
   return v.platforms.flatMap((platform) => {
     if (platform.state === 'failed') {
-      return [{ platform, text: platform.error ?? '켜지 못했습니다.', level: 'err' as const }];
+      return [{ platform, text: platform.error ?? '실행하지 못했습니다.', level: 'err' as const }];
     }
     if (platform.problem !== null) {
       return [{ platform, text: platform.problem, level: 'warn' as const }];
@@ -62,7 +63,8 @@ export function troublesOf(
     if (health === undefined || health.state === 'ok') {
       return [];
     }
-    const fallback = health.state === 'limited' ? 'Claude 사용량 한도에 닿아 쉬고 있습니다.' : '켜져 있지만 일을 하지 못합니다.';
+    const fallback =
+      health.state === 'limited' ? 'Claude 사용량 한도에 도달해 작업을 멈췄습니다.' : '실행 중이지만 작업을 처리할 수 없습니다.';
     return [{ platform, text: health.message ?? fallback, level: health.state === 'error' ? ('err' as const) : ('warn' as const) }];
   });
 }
@@ -74,11 +76,11 @@ export function isOn(p: PlatformOverview): boolean {
 
 export const STATE_LABEL: Readonly<Record<RunState, string>> = {
   missing: '설치 안 됨',
-  stopped: '꺼짐',
-  starting: '켜는 중',
-  running: '켜짐',
-  stopping: '끄는 중',
-  failed: '켜지 못함',
+  stopped: '중지됨',
+  starting: '시작 중',
+  running: '실행 중',
+  stopping: '종료 중',
+  failed: '실행 실패',
 };
 
 /** 켜져 있지 않은 플랫폼의 아이콘. 소개서는 켜져 있을 때만 읽을 수 있다. */
@@ -94,4 +96,20 @@ export function ago(at: string, now: number): string {
     return `${min}분 전`;
   }
   return min < 1440 ? `${Math.floor(min / 60)}시간 전` : `${Math.floor(min / 1440)}일 전`;
+}
+
+export const WINDOW_LABEL = { '5h': '5시간', '7d': '7일' } as const;
+
+/** 쓴 비율의 색: 90% 부터 err, 70% 부터 warn */
+export const levelOf = (percent: number): '' | 'warn' | 'err' => (percent >= 90 ? 'err' : percent >= 70 ? 'warn' : '');
+
+/** Claude Code 연결을 배지로. 사용량 한도로 쉬는 플랫폼이 있으면 연결되어 있어도 그것을 알린다. */
+export function claudeBadge(state: ClaudeState, v: OverviewView): { readonly tone: '' | 'ok' | 'warn' | 'err'; readonly label: string } {
+  if (state === 'connected' || state === 'unknown') {
+    if (v.platforms.some((p) => p.status?.health.state === 'limited')) {
+      return { tone: 'warn', label: '사용량 한도 도달' };
+    }
+    return state === 'connected' ? { tone: 'ok', label: '연결됨' } : { tone: '', label: '로그인 확인 불가' };
+  }
+  return state === 'missing' ? { tone: 'err', label: '설치 필요' } : { tone: 'err', label: '로그인 필요' };
 }

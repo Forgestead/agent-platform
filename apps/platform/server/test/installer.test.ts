@@ -112,7 +112,7 @@ describe.skipIf(isWindows())('설치와 업데이트', () => {
     expect([existsSync(join(home, 'dev-agent')), existsSync(join(home, 'keep.txt'))]).toEqual([false, true]);
   });
 
-  test('새 판이 켜지지 않으면 앞의 판과 DB 로 되돌려 다시 켠다', async () => {
+  test('새 버전이 켜지지 않으면 이전 버전과 DB로 되돌려 다시 켠다', async () => {
     const { hub, r, home, install } = setup();
     hub.publish('1.0.0', program({ note: 'old' }));
     await install();
@@ -123,27 +123,27 @@ describe.skipIf(isWindows())('설치와 업데이트', () => {
     hub.publish('1.1.0', program({ broken: true }));
     const after = await install();
     expect(after).toMatchObject({ installed: '1.0.0', outdated: true });
-    expect(after.error).toContain('앞의 판으로 되돌렸습니다');
+    expect(after.error).toContain('이전 버전으로 되돌렸습니다');
     expect(after.error).toContain('포트가 잘못되었습니다');
     expect(r.supervisor.view('dev').state).toBe('running');
     expect(readFileSync(join(home, 'dev-agent.db'), 'utf8')).toBe('mine');
     expect(existsSync(join(home, '.previous'))).toBe(false);
   });
 
-  test('이 PC 에서 뜨지 않거나 해시가 다르면 쓰던 판을 건드리지 않는다', async () => {
+  test('이 PC에서 뜨지 않거나 해시가 다르면 쓰던 판을 건드리지 않는다', async () => {
     const { hub, r, home, install } = setup();
     hub.publish('1.0.0', program());
     await install();
     const { port } = r.supervisor.view('dev');
     hub.publish('1.1.0', program({ check: 7 }));
-    expect((await install()).error).toBe('받은 판이 이 PC 에서 켜지지 않습니다(종료 코드 7). 확인하는 중');
+    expect((await install()).error).toBe('받은 버전이 이 PC에서 실행되지 않습니다(종료 코드 7). 확인하는 중');
     hub.publish('1.2.0', program(), {}, { digest: `sha256:${sha('other')}` });
     expect((await install()).error).toContain('릴리스에 적힌 것과 다릅니다');
     expect(r.supervisor.view('dev')).toMatchObject({ state: 'running', port });
     expect(existsSync(join(home, '.incoming'))).toBe(false);
   });
 
-  test('따로 띄운 것이 켜져 있으면 설치하지 않는다', async () => {
+  test('별도로 실행한 것이 켜져 있으면 설치하지 않는다', async () => {
     const { hub, r } = setup();
     hub.publish('1.0.0', program());
     await r.installer.check();
@@ -154,7 +154,7 @@ describe.skipIf(isWindows())('설치와 업데이트', () => {
   });
 });
 
-describe('릴리스 고르기', () => {
+describe('릴리스 선택', () => {
   test('이 PC 용 파일이 다 올라온 가장 새 정식 릴리스만', async () => {
     const hub = github();
     open.push(hub);
@@ -189,7 +189,7 @@ describe('릴리스 고르기', () => {
     ]);
   });
 
-  test('소스에서 띄운 틀은 설치하지 않고, 확인하지 못한 까닭은 화면에 알린다', async () => {
+  test('소스에서 실행한 틀은 설치하지 않고, 확인하지 못한 이유는 화면에 알린다', async () => {
     const r = rig();
     open.push(r);
     expect((await r.post('/api/platforms/dev/install')).status).toBe(409);

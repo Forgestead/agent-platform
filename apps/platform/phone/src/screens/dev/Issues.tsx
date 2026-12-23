@@ -59,7 +59,7 @@ export function Issues() {
           const ended = d.sessions.filter((s) => !s.active && !s.waiting);
           return (
             <>
-              {!d.enabled && <Note tone="wait">PC 에서 이슈 에이전트가 꺼져 있습니다.</Note>}
+              {!d.enabled && <Note tone="wait">PC에서 이슈 에이전트가 꺼져 있습니다.</Note>}
               {waiting.length > 0 && <Section title="확인 대기">{waiting.map(rowOf)}</Section>}
               <Section title="작업 중">{active.length === 0 ? <Empty>작업 중인 이슈가 없습니다.</Empty> : active.map(rowOf)}</Section>
               {ended.length > 0 && <Section title="끝난 이슈">{ended.slice(0, 20).map(rowOf)}</Section>}
@@ -76,7 +76,7 @@ export function StartIssue({ project }: { readonly project: string | null }) {
   const hub = useHub();
   return (
     <>
-      <Head title={project === null ? '저장소 고르기' : repoName(project)} back={project === null ? '#/dev' : '#/dev/start'} />
+      <Head title={project === null ? '저장소 선택' : repoName(project)} back={project === null ? '#/dev' : '#/dev/start'} />
       <main>
         {project === null ? (
           <>
@@ -101,7 +101,7 @@ function Projects({ get }: { readonly get: () => Promise<IssueProjects> }) {
     <Loaded from={list}>
       {(d) =>
         d.projects.length === 0 ? (
-          <Empty>대상 저장소가 없습니다. 「이슈 맡기기」의 「대상 저장소 바꾸기」에서 더하세요.</Empty>
+          <Empty>대상 저장소가 없습니다. 「이슈 맡기기」의 「대상 저장소 바꾸기」에서 추가하세요.</Empty>
         ) : (
           d.projects.map((p) => (
             <Row key={p.path} href={href('dev', 'start', p.path)} title={p.path} {...(p.error === undefined ? {} : { meta: p.error })} />
@@ -180,7 +180,7 @@ export function NewIssue() {
         <Loaded from={projects}>
           {(d) => {
             if (d.projects.length === 0) {
-              return <Empty>대상 저장소가 없습니다. 「이슈 맡기기」의 「대상 저장소 바꾸기」에서 더하세요.</Empty>;
+              return <Empty>대상 저장소가 없습니다. 「이슈 맡기기」의 「대상 저장소 바꾸기」에서 추가하세요.</Empty>;
             }
             const project = picked ?? d.projects[0]!.path;
             return (

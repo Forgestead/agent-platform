@@ -1,8 +1,8 @@
 import type { OverviewView, PlatformOverview } from '@api/overview.ts';
 import { describe, expect, test } from 'bun:test';
 
-import { ago, isOn, jobsOf, noticesOf, troublesOf, turnsOf, until, usageOf } from '../src/lib/overview.ts';
-import { railItems } from '../src/rail/items.ts';
+import { ago, claudeBadge, isOn, jobsOf, noticesOf, troublesOf, turnsOf, until, usageOf } from '../src/lib/overview.ts';
+import { railItems, railUsage } from '../src/rail/items.ts';
 
 const at = (min: number): string => new Date(Date.UTC(2026, 11, 23, 0, min)).toISOString();
 const item = (id: string, min: number) => ({ id, title: id, href: `/x/${id}`, at: at(min), place: null });
@@ -87,7 +87,7 @@ describe('여러 플랫폼을 하나로', () => {
       until(at(40), now),
       until(new Date(now + 90 * 60_000).toISOString(), now),
       until(new Date(now + 5 * 3_600_000).toISOString(), now),
-    ]).toEqual(['10분 뒤', '1시간 30분 뒤', '5시간 뒤']);
+    ]).toEqual(['10분 후', '1시간 30분 후', '5시간 후']);
   });
 
   test('지난 시간', () => {
@@ -97,6 +97,27 @@ describe('여러 플랫폼을 하나로', () => {
       '1시간 전',
       '방금',
     ]);
+  });
+});
+
+describe('Claude Code', () => {
+  test('배지: 한도로 쉬는 플랫폼이 있으면 연결되어 있어도 알리고, 연결되지 않은 것이 먼저다', () => {
+    const calm: OverviewView = { platforms: [platform('dev')] };
+    expect(claudeBadge('connected', calm)).toEqual({ tone: 'ok', label: '연결됨' });
+    expect(claudeBadge('unknown', calm).tone).toBe('');
+    expect(claudeBadge('connected', view).tone).toBe('warn');
+    expect(claudeBadge('signed-out', view)).toEqual({ tone: 'err', label: '로그인 필요' });
+    expect(claudeBadge('missing', view).label).toBe('설치 필요');
+  });
+
+  test('메뉴의 사용량: 5시간 한도를 보이고 7일은 설명에만, 모르면 그리지 않는다', () => {
+    const windows = [
+      { id: '5h' as const, percent: 71.6, resetsAt: null },
+      { id: '7d' as const, percent: 20, resetsAt: null },
+    ];
+    const v: OverviewView = { platforms: [platform('dev', { status: { ...base, usage: { at: at(1), windows } } })] };
+    expect(railUsage(v, Date.parse(at(2)))).toEqual({ percent: 72, level: 'warn', title: 'Claude 사용량: 5시간 72%, 7일 20%' });
+    expect([railUsage(view, 0), railUsage(null, 0)]).toEqual([null, null]);
   });
 });
 
@@ -116,7 +137,7 @@ describe('왼쪽 메뉴', () => {
   test('틀의 화면과, 아직 읽지 못했을 때', () => {
     const { top, bottom } = railItems(null, '/platforms', last);
     expect(top).toMatchObject([{ id: 'home', current: false }]);
-    expect(bottom.map((i) => i.current)).toEqual([false, false, true]);
+    expect(bottom.map((i) => i.current)).toEqual([false, false, true, false]);
     expect(railItems(null, '/', last).top[0]!.current).toBe(true);
   });
 });

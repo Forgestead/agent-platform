@@ -63,7 +63,7 @@ export function manageApp(d: ManageDeps): Hono {
     try {
       patch = JSON.parse(new TextDecoder().decode(await readBody(c.req.raw, SETTINGS_BODY_MAX)));
     } catch (e) {
-      throw e instanceof HubError ? e : badInput('본문은 JSON 이어야 합니다.');
+      throw e instanceof HubError ? e : badInput('본문은 JSON이어야 합니다.');
     }
     if (typeof patch !== 'object' || patch === null) {
       throw badInput('본문은 JSON 객체여야 합니다.');
@@ -101,7 +101,7 @@ export function manageApp(d: ManageDeps): Hono {
 
   app.delete('/devices/:id', (c) => {
     d.pairing.remove(c.req.param('id'));
-    return c.json({ ok: true, result: '기기를 지웠습니다.' });
+    return c.json({ ok: true, result: '기기를 삭제했습니다.' });
   });
 
   app.notFound(notFoundResponse);

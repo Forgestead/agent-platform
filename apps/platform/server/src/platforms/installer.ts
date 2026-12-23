@@ -106,7 +106,7 @@ export class Installer {
       this.#checkedAt = Date.now();
       this.#problem = null;
     } catch (e) {
-      this.#problem = `새 판을 확인하지 못했습니다. ${messageOf(e)}`;
+      this.#problem = `새 버전을 확인하지 못했습니다. ${messageOf(e)}`;
       log.warn(this.#problem);
     }
   }
@@ -116,10 +116,10 @@ export class Installer {
     const { slot, releases } = this.#free(id);
     const release = this.#latest.get(id);
     if (release === undefined) {
-      throw new NotFoundError('이 PC 에서 도는 릴리스를 찾지 못했습니다. 업데이트를 다시 확인해 보세요.');
+      throw new NotFoundError('이 PC에서 실행할 수 있는 릴리스를 찾지 못했습니다. 업데이트를 다시 확인해 보세요.');
     }
     if (this.#deps.supervisor.view(id).external) {
-      throw new ConflictError('따로 띄운 플랫폼이 켜져 있습니다. 먼저 끄세요.');
+      throw new ConflictError('외부에서 실행한 플랫폼이 있습니다. 먼저 종료하세요.');
     }
     slot.error = null;
     slot.job = { phase: 'downloading', percent: 0 };
@@ -141,7 +141,7 @@ export class Installer {
   async remove(id: PlatformId): Promise<void> {
     const { slot } = this.#free(id);
     if (slot.installed === null) {
-      throw new NotFoundError('틀이 설치한 플랫폼이 아닙니다.');
+      throw new NotFoundError('Forgestead가 설치한 플랫폼이 아닙니다.');
     }
     slot.error = null;
     await this.#deps.supervisor.replace(id, { apply: () => slot.files.remove(), undo: null, start: false });
@@ -175,7 +175,7 @@ export class Installer {
     const stalled = new AbortController();
     const signal = AbortSignal.any([stalled.signal, this.#closing.signal]);
     const hash = createHash('sha256');
-    const stop = (): void => stalled.abort(new Error('내려받기가 멈췄습니다. 네트워크를 보고 다시 해 보세요.'));
+    const stop = (): void => stalled.abort(new Error('다운로드가 멈췄습니다. 네트워크를 확인하고 다시 시도하세요.'));
     let timer = setTimeout(stop, STALL_MS);
     const file = await open(slot.files.incoming, 'wx', 0o700);
     let size = 0;
@@ -196,7 +196,7 @@ export class Installer {
       await file.close();
     }
     if (size !== release.bytes || hash.digest('hex') !== release.sha256) {
-      throw new Error('받은 파일이 릴리스에 적힌 것과 다릅니다. 다시 해 보세요.');
+      throw new Error('받은 파일이 릴리스에 적힌 것과 다릅니다. 다시 시도하세요.');
     }
   }
 
@@ -219,7 +219,7 @@ export class Installer {
       clearTimeout(timer);
       this.#closing.signal.removeEventListener('abort', kill);
       if (code !== 0) {
-        throw new Error(`받은 판이 이 PC 에서 켜지지 않습니다(종료 코드 ${code}). ${said.trim().split('\n').at(-1) ?? ''}`.trim());
+        throw new Error(`받은 버전이 이 PC에서 실행되지 않습니다(종료 코드 ${code}). ${said.trim().split('\n').at(-1) ?? ''}`.trim());
       }
     } finally {
       await rm(cwd, { recursive: true, force: true });
@@ -230,7 +230,7 @@ export class Installer {
     const slot = this.#slots.get(id)!;
     const { releases } = this.#deps;
     if (releases === null) {
-      throw new ConflictError('소스에서 띄운 틀에서는 설치하지 않습니다.');
+      throw new ConflictError('소스 코드로 실행 중일 때는 설치할 수 없습니다.');
     }
     if (slot.job !== null) {
       throw new ConflictError('이미 설치하는 중입니다.');

@@ -74,9 +74,9 @@ export function Settings() {
         <Section title="본인 확인">
           <p>
             {status?.confirmRequired === false
-              ? 'PC 의 「모바일 연동」 화면에서 본인 확인을 꺼 두었습니다.'
+              ? 'PC의 「모바일 연동」 화면에서 본인 확인을 꺼 두었습니다.'
               : status?.passkey === true
-                ? '등록했습니다. 승인하거나 일을 시킬 때 Face ID 나 지문을 묻습니다.'
+                ? '등록했습니다. 승인하거나 일을 시킬 때 Face ID나 지문을 묻습니다.'
                 : '처음 승인하거나 일을 시킬 때 등록합니다.'}
           </p>
         </Section>
@@ -87,12 +87,12 @@ export function Settings() {
           </p>
           <Act
             kind="danger"
-            ask="이 폰의 등록을 지울까요? 다시 쓰려면 PC 에서 코드를 새로 받아야 합니다."
+            ask="이 폰의 등록을 해제할까요? 다시 쓰려면 PC에서 코드를 새로 받아야 합니다."
             run={() => Promise.resolve(forget())}
           >
-            이 폰에서 등록 지우기
+            이 폰에서 등록 해제
           </Act>
-          <p className="muted">잃어버린 폰은 PC 의 「모바일 연동」 화면에서 해제하세요.</p>
+          <p className="muted">잃어버린 폰은 PC의 「모바일 연동」 화면에서 해제하세요.</p>
         </Section>
       </main>
     </>
@@ -126,7 +126,7 @@ function Usage() {
         {(u) => (
           <>
             {u.limit.active && (
-              <Note tone="fail">한도에 걸려 멈춰 있습니다{u.limit.untilText === null ? '' : `(${u.limit.untilText} 에 풀림)`}.</Note>
+              <Note tone="fail">한도에 걸려 멈춰 있습니다{u.limit.untilText === null ? '' : `(${u.limit.untilText}에 초기화)`}.</Note>
             )}
             {u.plan !== null ? (
               <>
@@ -135,7 +135,7 @@ function Usage() {
                 {u.plan.stale === true && <p className="muted">방금 값이 아닌 이전 값입니다.</p>}
               </>
             ) : (
-              <p className="muted">{u.planError ?? '구독 사용률을 아직 읽지 못했습니다.'}</p>
+              <p className="muted">{u.planError ?? '구독 사용률을 아직 불러오지 못했습니다.'}</p>
             )}
             <div className="table">
               <table>

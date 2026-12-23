@@ -54,16 +54,16 @@ async function run(bin: string, args: readonly string[]): Promise<CommandOutput>
 
 export async function connectTailscale(exec: RunTailscale | null, phonePort: number): Promise<TailscaleResult> {
   if (exec === null) {
-    return fail('이 PC 에서 Tailscale 을 찾지 못했습니다. 먼저 설치하고 로그인하세요.', 'https://tailscale.com/download');
+    return fail('이 PC에서 Tailscale을 찾지 못했습니다. 먼저 설치하고 로그인하세요.', 'https://tailscale.com/download');
   }
   const status = json<{ BackendState?: unknown; Self?: { DNSName?: unknown } }>(await exec(['status', '--json']));
   if (status?.BackendState !== 'Running') {
-    return fail('Tailscale 이 꺼져 있거나 로그인하지 않았습니다. Tailscale 을 켜고 로그인한 뒤 다시 누르세요.');
+    return fail('Tailscale이 꺼져 있거나 로그인하지 않았습니다. Tailscale을 켜고 로그인한 뒤 다시 누르세요.');
   }
   const name = typeof status.Self?.DNSName === 'string' ? status.Self.DNSName.replace(/\.$/, '') : '';
   if (name === '') {
     return fail(
-      '이 PC 의 Tailscale 이름을 알 수 없습니다. Tailscale 관리 화면에서 MagicDNS 를 켜세요.',
+      '이 PC의 Tailscale 이름을 알 수 없습니다. Tailscale 관리 화면에서 MagicDNS를 켜세요.',
       'https://login.tailscale.com/admin/dns',
     );
   }
@@ -71,17 +71,17 @@ export async function connectTailscale(exec: RunTailscale | null, phonePort: num
   const serving = json<ServeConfig>(await exec(['serve', 'status', '--json'])) ?? {};
   const port = PORTS.find((p) => free(serving, name, p, target));
   if (port === undefined) {
-    return fail('Tailscale 의 HTTPS 포트(443, 8443, 10000)를 다른 서비스가 모두 쓰고 있습니다.');
+    return fail('Tailscale의 HTTPS 포트(443, 8443, 10000)를 다른 서비스가 모두 쓰고 있습니다.');
   }
   const out = await exec(['serve', '--bg', '--yes', `--https=${port}`, target]);
   if (out.code !== 0) {
     const link = CONSENT_LINK.exec(out.text)?.[0];
     return link === undefined
-      ? fail(`Tailscale 이 연결하지 못했습니다: ${out.text.slice(0, 300) || '이유를 알리지 않았습니다.'}`)
-      : fail('테일넷에서 HTTPS 를 처음 켭니다. 링크를 열어 허락한 뒤 다시 누르세요.', link);
+      ? fail(`Tailscale이 연결하지 못했습니다: ${out.text.slice(0, 300) || '이유를 알리지 않았습니다.'}`)
+      : fail('테일넷에서 HTTPS를 처음 켭니다. 링크를 열어 허용한 뒤 다시 누르세요.', link);
   }
   const publicUrl = `https://${name}${port === 443 ? '' : `:${port}`}`;
-  return { ok: true, publicUrl, result: `${publicUrl} 로 연결했습니다.` };
+  return { ok: true, publicUrl, result: `${publicUrl}로 연결했습니다.` };
 }
 
 interface ServeConfig {

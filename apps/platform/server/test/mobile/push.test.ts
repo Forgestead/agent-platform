@@ -286,7 +286,7 @@ describe('플랫폼의 상태에서 알릴 거리 읽기', () => {
   test('약속과 다른 답은 알릴 거리로 읽지 않는다', async () => {
     product = new FakeProduct('dev');
     product.answers.set(STATUS_PATH, { ...status({}), turns: 'x' });
-    expect(new StatusSource(testPeers(product.runDir), 'dev').waiting()).rejects.toThrow('약속과 다른 답');
+    expect(new StatusSource(testPeers(product.runDir), 'dev').waiting()).rejects.toThrow('형식이 다른 응답');
   });
 
   test('앞의 알림이 지워져 목록 끝에 다시 올라온 오래된 알림은 새것으로 보지 않는다', async () => {

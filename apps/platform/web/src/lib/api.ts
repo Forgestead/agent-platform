@@ -1,3 +1,4 @@
+import type { ClaudeView } from '@api/claude.ts';
 import type { MobileStatus, PairingStarted, SettingsPatch, TailscaleResult } from '@api/mobile.ts';
 import type { PlatformView } from '@api/platforms.ts';
 import type { UpdatesView } from '@api/updates.ts';
@@ -11,7 +12,7 @@ async function send<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path
       ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
     });
   } catch {
-    throw new Error('통합 틀에 이어지지 않습니다. 켜져 있는지 보세요.');
+    throw new Error('Forgestead에 연결할 수 없습니다. 실행 중인지 확인하세요.');
   }
   const data = (await res.json().catch(() => null)) as unknown;
   if (!res.ok) {
@@ -22,6 +23,10 @@ async function send<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path
 
 export const api = {
   enable: (id: string, enabled: boolean) => send<PlatformView>('PUT', `/api/platforms/${id}`, { enabled }),
+  claude: {
+    view: () => send<ClaudeView>('GET', '/api/claude'),
+    check: () => send<ClaudeView>('POST', '/api/claude/check'),
+  },
   updates: {
     view: () => send<UpdatesView>('GET', '/api/updates'),
     check: () => send<UpdatesView>('POST', '/api/updates/check'),

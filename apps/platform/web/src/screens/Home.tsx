@@ -1,7 +1,9 @@
 import type { OverviewView } from '@api/overview.ts';
 import type { Usage } from '@forgestead/contract/status.ts';
 
-import { ago, jobsOf, noticesOf, troublesOf, turnsOf, until, usageOf } from '../lib/overview.ts';
+import { api } from '../lib/api.ts';
+import { ago, claudeBadge, jobsOf, levelOf, noticesOf, troublesOf, turnsOf, until, usageOf, WINDOW_LABEL } from '../lib/overview.ts';
+import { usePolled } from '../lib/use-polled.ts';
 import { Empty, Head, Icon, Who } from '../ui/bits.tsx';
 
 const RECENT = 5;
@@ -16,29 +18,29 @@ export function Home({ view, now }: { readonly view: OverviewView; readonly now:
   return (
     <>
       <Head
-        title={turns.length > 0 ? `내 차례 ${turns.length}건` : '내 차례가 없습니다'}
-        sub={turns.length > 0 ? '승인하거나 답하면 Claude 가 다음 단계로 넘어갑니다.' : '확인할 것이 생기면 여기에 모입니다.'}
+        title={turns.length > 0 ? `확인할 일 ${turns.length}건` : '확인할 일이 없습니다'}
+        sub={turns.length > 0 ? '승인하거나 답변하면 Claude가 다음 단계를 진행합니다.' : '승인이나 답변이 필요한 작업이 여기에 표시됩니다.'}
       />
       {troublesOf(view).map((t) => (
         <div key={t.platform.id} className={`callout ${t.level}`}>
           <Who p={t.platform} />
           <span>{t.text}</span>
           <a className="btn" href="/platforms">
-            확인하기
+            확인
           </a>
         </div>
       ))}
       <div className="cols">
-        <section className="card list" aria-label="내 차례">
+        <section className="card list" aria-label="확인할 일">
           {turns.length === 0 ? (
             <Empty title={installed ? '모두 확인했습니다' : '설치된 플랫폼이 없습니다'}>
               {installed ? (
-                '왼쪽 메뉴에서 플랫폼을 골라 새 일을 시작하세요.'
+                '왼쪽 메뉴에서 플랫폼을 선택해 새 작업을 시작하세요.'
               ) : (
                 <>
-                  <p>쓸 것만 골라 설치하세요. 설치하면 왼쪽 메뉴에 나타납니다.</p>
+                  <p>필요한 플랫폼만 설치하세요. 설치하면 왼쪽 메뉴에 나타납니다.</p>
                   <a className="btn primary" href="/platforms">
-                    플랫폼 고르기
+                    플랫폼 선택
                   </a>
                 </>
               )}
@@ -66,10 +68,10 @@ export function Home({ view, now }: { readonly view: OverviewView; readonly now:
         <div className="side">
           <section className="card">
             <h2>
-              작업 <span className="c">{jobs.length}</span>
+              실행 중 <span className="c">{jobs.length}</span>
             </h2>
             {jobs.length === 0 ? (
-              <Empty>도는 작업이 없습니다.</Empty>
+              <Empty>실행 중인 작업이 없습니다.</Empty>
             ) : (
               <ul className="rows">
                 {jobs.map((j) => (
@@ -79,7 +81,7 @@ export function Home({ view, now }: { readonly view: OverviewView; readonly now:
                       <span className="b">
                         <span className="t">{j.title}</span>
                         <span className="m">
-                          {[j.place, j.state === 'queued' ? '차례를 기다림' : `${ago(j.at, now)} 시작`].filter(Boolean).join(', ')}
+                          {[j.place, j.state === 'queued' ? '대기 중' : `${ago(j.at, now)} 시작`].filter(Boolean).join(', ')}
                         </span>
                       </span>
                     </a>
@@ -88,11 +90,11 @@ export function Home({ view, now }: { readonly view: OverviewView; readonly now:
               </ul>
             )}
           </section>
-          {usage === null ? null : <UsageCard usage={usage} now={now} />}
+          <ClaudeCard view={view} usage={usage} now={now} />
           <section className="card">
             <h2>
               최근 알림
-              {notices.length > RECENT ? <a href="/notices">모두 보기</a> : null}
+              {notices.length > RECENT ? <a href="/notices">전체 보기</a> : null}
             </h2>
             {notices.length === 0 ? <Empty>아직 알림이 없습니다.</Empty> : <NoticeRows notices={notices.slice(0, RECENT)} now={now} />}
           </section>
@@ -102,38 +104,46 @@ export function Home({ view, now }: { readonly view: OverviewView; readonly now:
   );
 }
 
-const WINDOW_LABEL = { '5h': '5시간', '7d': '7일' } as const;
 /** 값이 이보다 오래되었으면 언제 것인지 알린다 */
 const OLD_MS = 15 * 60_000;
+const CLAUDE_EVERY_MS = 60_000;
 
-/** Claude 구독 한도. 세 플랫폼이 계정 하나를 나눠 쓴다. */
-function UsageCard({ usage, now }: { readonly usage: Usage; readonly now: number }) {
+/** Claude Code 의 연결과 구독 한도. 플랫폼들이 하나를 함께 쓴다. */
+function ClaudeCard({ view, usage, now }: { readonly view: OverviewView; readonly usage: Usage | null; readonly now: number }) {
+  const claude = usePolled(api.claude.view, CLAUDE_EVERY_MS).value;
+  const badge = claude === null ? null : claudeBadge(claude.state, view);
   return (
     <section className="card">
       <h2>
-        Claude 사용량
-        {now - Date.parse(usage.at) > OLD_MS ? <span className="when">{ago(usage.at, now)} 값</span> : null}
+        Claude Code
+        {badge === null ? null : <span className={`badge ${badge.tone}`}>{badge.label}</span>}
+        <a href="/settings">설정</a>
       </h2>
-      {usage.windows.map((w) => {
-        const used = Math.round(w.percent);
-        return (
-          <div key={w.id} className={`meter ${used >= 90 ? 'err' : used >= 70 ? 'warn' : ''}`}>
-            <span>{WINDOW_LABEL[w.id]}</span>
-            <b>{used}%</b>
-            <span className="m">{w.resetsAt === null ? '' : `${until(w.resetsAt, now)} 다시 참`}</span>
-            <span
-              className="bar"
-              role="meter"
-              aria-label={`${WINDOW_LABEL[w.id]} 사용량`}
-              aria-valuenow={used}
-              aria-valuemin={0}
-              aria-valuemax={100}
-            >
-              <i style={{ width: `${used}%` }} />
-            </span>
-          </div>
-        );
-      })}
+      {usage === null ? (
+        <Empty>사용량은 플랫폼을 실행하면 표시됩니다.</Empty>
+      ) : (
+        usage.windows.map((w) => {
+          const used = Math.round(w.percent);
+          return (
+            <div key={w.id} className={`meter ${levelOf(used)}`}>
+              <span>{WINDOW_LABEL[w.id]} 사용량</span>
+              <b>{used}%</b>
+              <span className="m">{w.resetsAt === null ? '' : `${until(w.resetsAt, now)} 초기화`}</span>
+              <span
+                className="bar"
+                role="meter"
+                aria-label={`${WINDOW_LABEL[w.id]} 사용량`}
+                aria-valuenow={used}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <i style={{ width: `${used}%` }} />
+              </span>
+            </div>
+          );
+        })
+      )}
+      {usage !== null && now - Date.parse(usage.at) > OLD_MS ? <p className="m when">{ago(usage.at, now)} 확인한 값</p> : null}
     </section>
   );
 }

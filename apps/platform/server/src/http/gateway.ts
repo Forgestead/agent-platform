@@ -58,7 +58,7 @@ export async function gateway(req: Request, platform: PlatformView, path: string
     res = await forward({ port, method: req.method, path, headers, body: bodyOf(req), signal: waiting.signal });
   } catch (e) {
     if (!req.signal.aborted) {
-      log.warn(`${platform.name} 에 넘기지 못했습니다: ${req.method} ${path.split('?')[0]}: ${e instanceof Error ? e.message : String(e)}`);
+      log.warn(`${platform.name}에 넘기지 못했습니다: ${req.method} ${path.split('?')[0]}: ${e instanceof Error ? e.message : String(e)}`);
     }
     return unavailable(platform, document ? req : null);
   } finally {
@@ -103,7 +103,7 @@ function unavailable(platform: PlatformView, document: Request | null): Response
   return document !== null
     ? shellPage(document, 503)
     : Response.json(
-        { ok: false, result: `${platform.label} 플랫폼이 켜져 있지 않습니다.` },
+        { ok: false, result: `${platform.label} 플랫폼이 실행 중이 아닙니다.` },
         { status: 503, headers: { 'Cache-Control': 'no-store' } },
       );
 }

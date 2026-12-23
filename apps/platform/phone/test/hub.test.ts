@@ -154,7 +154,7 @@ describe('허브 클라이언트', () => {
     ]);
     await expect(hub.get('dev', '/api/a')).rejects.toThrow('지금은 안 됩니다.');
     await expect(hub.get('dev', '/api/a')).rejects.toThrow('502');
-    await expect(hub.get('dev', '/api/a')).rejects.toThrow('닿지 않습니다');
+    await expect(hub.get('dev', '/api/a')).rejects.toThrow('연결할 수 없습니다');
     expect(() => okOrThrow({ ok: false, result: '거부' })).toThrow(new HubRequestError(200, '거부'));
   });
 

@@ -38,13 +38,14 @@ export class Overview {
       if (fit !== 'ok') {
         return {
           ...shown,
-          problem: fit === 'update-shell' ? '통합 틀을 새 판으로 올려야 합니다.' : '이 플랫폼을 새 판으로 올려야 합니다.',
+          problem:
+            fit === 'update-shell' ? 'Forgestead를 새 버전으로 업데이트해야 합니다.' : '이 플랫폼을 새 버전으로 업데이트해야 합니다.',
         };
       }
       return { ...shown, status: placed(valid(parseStatus(await this.#read(p.port, STATUS_PATH))), p.id), problem: null };
     } catch (e) {
-      log.warn(`${p.name} 의 상태를 읽지 못했습니다: ${e instanceof Error ? e.message : String(e)}`);
-      return { ...none, problem: '상태를 읽지 못했습니다. 통합 틀보다 오래된 판일 수 있습니다.' };
+      log.warn(`${p.name}의 상태를 불러오지 못했습니다: ${e instanceof Error ? e.message : String(e)}`);
+      return { ...none, problem: '상태를 불러오지 못했습니다. Forgestead보다 오래된 버전일 수 있습니다.' };
     }
   }
 }

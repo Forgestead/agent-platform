@@ -27,7 +27,7 @@ export function Pair({ onPaired }: { readonly onPaired: (identity: Identity) => 
       try {
         key = await newDeviceKey();
       } catch {
-        throw new Error('이 브라우저는 오래되어 쓸 수 없습니다. iOS 17 이상, 또는 최신 Chrome 으로 여세요.');
+        throw new Error('이 브라우저는 오래되어 쓸 수 없습니다. iOS 17 이상, 또는 최신 Chrome으로 여세요.');
       }
       const os = isIos() ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'other';
       const res = await pair((url, init) => fetch(url, init), { code: clean, name: name.trim(), os, publicKey: key.publicKey });
@@ -59,7 +59,7 @@ export function Pair({ onPaired }: { readonly onPaired: (identity: Identity) => 
               <li>「홈 화면에 추가」나 「앱 설치」를 누릅니다.</li>
             </>
           )}
-          <li>홈 화면의 Forgestead 를 열고 PC 에 보이는 코드를 넣습니다.</li>
+          <li>홈 화면의 Forgestead를 열고 PC에 보이는 코드를 넣습니다.</li>
         </ol>
         {code !== '' && <p className="big-code">{code}</p>}
         <p className="muted">추가한 앱에서만 알림을 받고, 등록도 앱마다 따로입니다.</p>
@@ -79,7 +79,7 @@ export function Pair({ onPaired }: { readonly onPaired: (identity: Identity) => 
     >
       <img src="/icon-192.png" alt="" width="64" height="64" />
       <h1>폰 등록</h1>
-      <p>PC 의 「모바일 연동」 화면에서 「폰 추가」를 누르고, 거기 보이는 코드를 넣으세요.</p>
+      <p>PC의 「모바일 연동」 화면에서 「폰 추가」를 누르고, 거기 보이는 코드를 넣으세요.</p>
       <label className="field">
         코드
         <input

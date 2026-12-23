@@ -11,6 +11,7 @@ import { log, startFileLog } from '@forgestead/agent-core/log.ts';
 import { peerOptionsFromEnv } from '@forgestead/agent-core/platform/peers.ts';
 
 import pkg from '../package.json' with { type: 'json' };
+import { Claude, claudeDeps } from './claude.ts';
 import { ConfigError, ENV_KEYS, loadConfig } from './config.ts';
 import { createHandler } from './http/app.ts';
 import { startMobile } from './mobile/start.ts';
@@ -38,7 +39,7 @@ async function main(): Promise<void> {
   const settings = new SettingsStore(config.home);
   startFileLog(config.home, { file: 'agent-platform.log' });
   const listener = listenOrExit(config.port, {
-    inUseHint: `이미 켜져 있으면 http://127.0.0.1:${config.port}/ 을 여세요. 다른 프로그램이 쓰는 포트면 환경변수 ${ENV_KEYS.port} 로 바꾸세요.`,
+    inUseHint: `이미 켜져 있으면 http://127.0.0.1:${config.port}/을 여세요. 다른 프로그램이 쓰는 포트면 환경변수 ${ENV_KEYS.port}로 바꾸세요.`,
     maxRequestBodySize: REQUEST_BODY_MAX_BYTES,
   });
   const apps = join(import.meta.dir, '..', '..', '..');
@@ -72,6 +73,7 @@ async function main(): Promise<void> {
     createHandler({
       supervisor,
       overview: new Overview(() => supervisor.list(), manifests),
+      claude: new Claude(claudeDeps(config.claudeExecutable)),
       mobile: mobile.manage,
       installer,
       access: { ...accessConfig(undefined, undefined), port: listener.port },
@@ -94,7 +96,7 @@ async function main(): Promise<void> {
   }
   process.on('SIGINT', () => void shutdown(0));
   process.on('SIGTERM', () => void shutdown(0));
-  log.info(`통합 틀 ${pkg.version}: http://127.0.0.1:${listener.port}/ (홈: ${config.home}, 플랫폼: ${config.platformsDir})`);
+  log.info(`Forgestead ${pkg.version}: http://127.0.0.1:${listener.port}/ (홈: ${config.home}, 플랫폼: ${config.platformsDir})`);
   await installer.open();
   await supervisor.open();
 }

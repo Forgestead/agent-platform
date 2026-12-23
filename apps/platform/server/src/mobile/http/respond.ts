@@ -25,7 +25,7 @@ export function errorResponse(e: unknown, c: Context): Response {
   log.error(
     `요청 처리 중 오류: ${c.req.method} ${new URL(c.req.url).pathname}: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`,
   );
-  return c.json({ ok: false, result: '통합 틀 안에서 오류가 났습니다. 로그를 보세요.' } satisfies ErrorBody, 500);
+  return c.json({ ok: false, result: 'Forgestead에서 오류가 났습니다. 로그를 확인하세요.' } satisfies ErrorBody, 500);
 }
 
 export function notFoundResponse(c: Context): Response {

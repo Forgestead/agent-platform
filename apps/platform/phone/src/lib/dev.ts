@@ -218,7 +218,7 @@ export function askState(state: string): { readonly label: string; readonly tone
     case 'ABORTED':
       return { label: '중단', tone: 'muted' };
     case 'NEW':
-      return { label: '줄 섬', tone: 'run' };
+      return { label: '대기 중', tone: 'run' };
     default:
       return { label: '답하는 중', tone: 'run' };
   }

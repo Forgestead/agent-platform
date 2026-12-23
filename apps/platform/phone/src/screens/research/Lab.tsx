@@ -83,7 +83,7 @@ export function Lab({ project }: { readonly project: number }) {
                   </details>
                 )}
                 <Section title="Manager">
-                  {messages.length === 0 && <Empty>Manager 에게 목표를 말하면 작업으로 나눠 맡기고 검증까지 이끕니다.</Empty>}
+                  {messages.length === 0 && <Empty>Manager에게 목표를 말하면 작업으로 나눠 맡기고 검증까지 이끕니다.</Empty>}
                   {messages.map((m) =>
                     m.author === 'system' ? (
                       <p className="system" key={m.id}>
@@ -96,7 +96,7 @@ export function Lab({ project }: { readonly project: number }) {
                       </div>
                     ),
                   )}
-                  {status.managerBusy && <p className="working">Manager 가 생각하는 중</p>}
+                  {status.managerBusy && <p className="working">Manager가 생각하는 중</p>}
                 </Section>
               </>
             )
@@ -105,7 +105,7 @@ export function Lab({ project }: { readonly project: number }) {
       </main>
       {d?.status.enabled === true && (
         <Composer
-          placeholder="Manager 에게 말하기"
+          placeholder="Manager에게 말하기"
           send={async (text) => {
             await hub.act('research', 'POST', `${at}/messages`, { text });
             await poll.reload();
@@ -199,7 +199,7 @@ export function LabTaskScreen({ project, id }: { readonly project: number; reado
                     <div className="card" key={r.id}>
                       <p className="card-title">
                         {r.iteration}회차{' '}
-                        <Badge tone={r.verdict === 'pass' ? 'done' : 'fail'}>{r.verdict === 'pass' ? '통과' : '고칠 것 있음'}</Badge>
+                        <Badge tone={r.verdict === 'pass' ? 'done' : 'fail'}>{r.verdict === 'pass' ? '통과' : '수정 필요'}</Badge>
                       </p>
                       <Md text={r.summary} />
                       {r.issues.map((i) => (

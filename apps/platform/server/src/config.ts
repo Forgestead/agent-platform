@@ -11,6 +11,8 @@ export const ENV_KEYS = {
   platformsDir: 'AGENT_PLATFORM_DATA',
   phonePort: 'AGENT_PLATFORM_PHONE_PORT',
   token: 'AGENT_PLATFORM_GITHUB_TOKEN',
+  /** 플랫폼과 같은 키. 플랫폼은 틀의 환경을 물려받는다 */
+  claudeExecutable: 'CLAUDE_EXE_COMMAND',
 } as const;
 
 export const DEFAULT_PORT = 8700;
@@ -22,6 +24,8 @@ export interface Config {
   readonly phonePort: number;
   /** 비공개 저장소의 릴리스를 받을 때만 쓰는 GitHub 토큰(읽기만). 저장소를 공개하면 필요 없다 */
   readonly token: string | undefined;
+  /** Claude Code 실행 파일. 없으면 스스로 찾는다 */
+  readonly claudeExecutable: string | undefined;
   /** 틀의 설정과 로그, 등록한 폰을 두는 폴더 */
   readonly home: string;
   /**
@@ -43,13 +47,14 @@ export function loadConfig(env: EnvMap, runDir: string, userHome: string = homed
   const blocked = [join(userHome, '.forgestead'), runDir].find((b) => within(platformsDir, b));
   if (blocked !== undefined) {
     throw new ConfigError(
-      `플랫폼을 두는 폴더(${platformsDir})가 Claude 세션이 읽지 못하는 ${blocked} 안에 있습니다. ${ENV_KEYS.platformsDir} 로 그 밖의 폴더를 정하세요.`,
+      `플랫폼을 두는 폴더(${platformsDir})가 Claude 세션이 읽지 못하는 ${blocked} 안에 있습니다. ${ENV_KEYS.platformsDir}로 그 밖의 폴더를 정하세요.`,
     );
   }
   return {
     port: portOf(env, ENV_KEYS.port, DEFAULT_PORT),
     phonePort: portOf(env, ENV_KEYS.phonePort, DEFAULT_PHONE_PORT),
     token: env[ENV_KEYS.token]?.trim() || undefined,
+    claudeExecutable: env[ENV_KEYS.claudeExecutable]?.trim() || undefined,
     home: own ?? join(userHome, '.forgestead', 'platform'),
     platformsDir,
   };
@@ -62,7 +67,7 @@ function portOf(env: EnvMap, key: string, fallback: number): number {
   }
   const n = Number(raw);
   if (!Number.isInteger(n) || n < 1 || n > 65535) {
-    throw new ConfigError(`${key} 는 1~65535 의 정수여야 합니다.`);
+    throw new ConfigError(`${key}는 1~65535의 정수여야 합니다.`);
   }
   return n;
 }
@@ -74,7 +79,7 @@ function dirOf(env: EnvMap, key: string, userHome: string): string | null {
   }
   const path = raw.trim().replace(/^~(?=$|[/\\])/, userHome);
   if (!isAbsolute(path)) {
-    throw new ConfigError(`${key} 는 절대 경로여야 합니다.`);
+    throw new ConfigError(`${key}는 절대 경로여야 합니다.`);
   }
   return resolve(path);
 }

@@ -51,8 +51,8 @@ export function clip(text: string | null | undefined, max = 140): string {
 
 /** research, video 의 작업 상태 */
 export const JOB_STATUS: Readonly<Record<string, { readonly label: string; readonly tone: Tone }>> = {
-  QUEUED: { label: '줄 섬', tone: 'run' },
-  RUNNING: { label: '도는 중', tone: 'run' },
+  QUEUED: { label: '대기 중', tone: 'run' },
+  RUNNING: { label: '실행 중', tone: 'run' },
   DONE: { label: '완료', tone: 'done' },
   FAILED: { label: '실패', tone: 'fail' },
   ABORTED: { label: '중단', tone: 'muted' },

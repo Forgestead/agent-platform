@@ -6,6 +6,7 @@ import type { PlatformId } from '@forgestead/agent-core/api/peers.ts';
 import { cleanEnv } from '@forgestead/agent-core/platform/child-env.ts';
 
 import type { RunState } from '../../src/api/platforms.ts';
+import { Claude } from '../../src/claude.ts';
 import { createHandler } from '../../src/http/app.ts';
 import { Overview } from '../../src/overview.ts';
 import { Installer } from '../../src/platforms/installer.ts';
@@ -44,6 +45,12 @@ export function rig({ installed = ['dev'], env = {}, read, releases = null, real
   const handler = createHandler({
     supervisor,
     overview,
+    claude: new Claude({
+      locate: () => '/bin/claude',
+      version: () => Promise.resolve('2.1.0'),
+      auth: () => Promise.resolve('{"loggedIn":false}'),
+      now: Date.now,
+    }),
     mobile: testHub().manage,
     installer,
     access: { allowedOrigins: [], allowedHosts: new Set(), port: PORT },

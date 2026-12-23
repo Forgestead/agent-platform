@@ -79,7 +79,7 @@ export class WebPushSender implements PushSender {
         } else if (status === 404 || status === 410) {
           gone.push(m.to.endpoint);
         } else {
-          log.warn(`푸시 서비스(${host})가 ${status} 로 답했습니다.`);
+          log.warn(`푸시 서비스(${host})가 ${status}로 답했습니다.`);
         }
       } catch (e) {
         log.warn(`푸시 알림을 보내지 못했습니다(${host}): ${e instanceof Error ? e.message : String(e)}`);

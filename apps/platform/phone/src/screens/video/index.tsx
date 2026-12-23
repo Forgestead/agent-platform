@@ -26,7 +26,7 @@ function labelOf(p: VideoProject): { readonly label: string; readonly tone: 'run
   if (p.activeJob !== null) {
     return { label: videoJobKind(p.activeJob.kind), tone: 'run' };
   }
-  return p.reviewPending ? { label: '판 승인', tone: 'wait' } : p.openQuestions > 0 ? { label: '질문', tone: 'wait' } : {};
+  return p.reviewPending ? { label: '버전 승인', tone: 'wait' } : p.openQuestions > 0 ? { label: '질문', tone: 'wait' } : {};
 }
 
 function Projects() {

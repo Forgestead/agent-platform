@@ -5,10 +5,10 @@ import { fromBase64Url } from './signing.ts';
 export function pushBlocked(): string | null {
   if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
     return isIos() && !isInstalled()
-      ? '아이폰은 홈 화면에 추가한 앱에서만 알림을 받습니다. Safari 의 공유 메뉴에서 「홈 화면에 추가」를 누르세요.'
+      ? '아이폰은 홈 화면에 추가한 앱에서만 알림을 받습니다. Safari의 공유 메뉴에서 「홈 화면에 추가」를 누르세요.'
       : '이 브라우저는 알림을 받지 못합니다.';
   }
-  return Notification.permission === 'denied' ? '폰 설정에서 이 앱의 알림이 꺼져 있습니다. 폰 설정에서 켠 뒤 다시 하세요.' : null;
+  return Notification.permission === 'denied' ? '폰 설정에서 이 앱의 알림이 꺼져 있습니다. 폰 설정에서 켠 뒤 다시 시도하세요.' : null;
 }
 
 /** 알림을 켠다. 단추를 누른 흐름에서 바로 불러야 권한 창이 뜬다. */

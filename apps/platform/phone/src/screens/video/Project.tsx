@@ -81,7 +81,7 @@ function Results({
                 href={href('video', 'job', d.project.activeJob.id)}
                 title={videoJobKind(d.project.activeJob.kind)}
                 meta="눌러서 진행 보기"
-                label="도는 중"
+                label="실행 중"
                 tone="run"
               />
             )}
@@ -134,7 +134,7 @@ function Files({ detail, reload }: { readonly detail: VideoProjectDetail; readon
         />
       ))}
       <label className="field">
-        파일 더하기(노트 md, txt / 자료 PDF, PPTX, 그림)
+        파일 추가(노트 md, txt / 자료 PDF, PPTX, 그림)
         <input
           key={round}
           type="file"
@@ -151,7 +151,7 @@ function Files({ detail, reload }: { readonly detail: VideoProjectDetail; readon
           자료로 올리기
         </Act>
       </div>
-      <p className="muted">폰에서는 한 번에 30MB 까지 올립니다.</p>
+      <p className="muted">폰에서는 한 번에 30MB까지 올립니다.</p>
     </Section>
   );
 }

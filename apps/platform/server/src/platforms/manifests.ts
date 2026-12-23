@@ -39,7 +39,7 @@ export class Manifests {
 
 export function valid<T>(parsed: Parsed<T>): T {
   if (!parsed.ok) {
-    throw new Error(`약속과 다른 답입니다: ${parsed.problems.join(', ')}`);
+    throw new Error(`형식이 다른 응답입니다: ${parsed.problems.join(', ')}`);
   }
   return parsed.value;
 }
@@ -52,7 +52,7 @@ export async function readJson(port: number, path: string): Promise<unknown> {
     for await (const chunk of res.body) {
       size += chunk.length;
       if (size > MAX_BYTES) {
-        throw new Error('답이 너무 큽니다.');
+        throw new Error('응답이 너무 큽니다.');
       }
       chunks.push(chunk);
     }
