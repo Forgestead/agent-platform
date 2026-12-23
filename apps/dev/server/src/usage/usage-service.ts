@@ -8,6 +8,8 @@ import type { UsageConfig } from '../config/usage.ts';
 import type { Settings } from '../setting/settings.ts';
 import {
   clampPct,
+  ClaudeLimitsError,
+  CredentialsError,
   DEFAULT_CREDENTIALS_LABEL,
   FIVE_HOURS_MS,
   HOUR_MS,
@@ -56,6 +58,8 @@ export interface UsageServiceDeps {
   readonly now?: () => number;
   /** 기본은 전역 `fetch`. */
   readonly fetch?: PlanFetch;
+  /** Claude Code 에게 묻는 구독 사용률(구독 API 의 응답과 같은 칸). 모르면 null. 기본 로그인 파일을 쓸 수 없을 때만 부른다. */
+  readonly claudeLimits?: () => Promise<unknown>;
   /** 기본 인증 파일을 찾을 사용자 홈. 기본은 OS 의 홈. */
   readonly home?: string;
   /** 리셋 시각 글의 시간대. 기본은 이 PC 의 시간대. */
@@ -69,7 +73,7 @@ export interface UsageServiceDeps {
  *
  * 배터리는 **구독 사용률(실제값)** 을 먼저 쓴다. 구독 사용률은 Claude Code 가 로그인 때 저장한 OAuth 토큰
  * (`~/.claude/.credentials.json`, Claude Code 가 스스로 갱신한다)으로 `/usage` 와 같은 API 를 불러 얻는다(3분 캐시, 실패하면
- * 1~5분 쉬고 다시). 그 API 를 못 읽으면 실행 중 받은 SDK 의 한도 이벤트(사용률이 실려 있을 때만), 그것도 없으면 토큰 합계 ÷ 용량
+ * 1~5분 쉬고 다시). 로그인 파일이 없으면(macOS 는 키체인에 둔다) Claude Code 를 띄워 같은 값을 묻는다(토큰을 쓰지 않는다). 둘 다 안 되면 실행 중 받은 SDK 의 한도 이벤트(사용률이 실려 있을 때만), 그것도 없으면 토큰 합계 ÷ 용량
  * 추정치다(실제와 크게 다를 수 있어 화면이 「추정」으로 보인다). **토큰은 메모리에서만 쓰고 로그·응답·오류 글에 싣지 않는다.**
  *
  * 한도 상태(`limit`, 새 실행을 미룰지)는 바꾸지 않는다 — 실행이 받은 한도 신호(`UsageLog`)만 본다. Java 는 구독 사용률 100% 도
@@ -81,6 +85,7 @@ export class UsageService {
   readonly #settings: UsageServiceDeps['settings'];
   readonly #now: () => number;
   readonly #fetch: PlanFetch;
+  readonly #claudeLimits: (() => Promise<unknown>) | null;
   readonly #timeZone: string;
   readonly #timeoutMs: number;
   readonly #credentials: string;
@@ -105,6 +110,7 @@ export class UsageService {
     this.#settings = deps.settings;
     this.#now = deps.now ?? Date.now;
     this.#fetch = deps.fetch ?? ((url, init) => fetch(url, init));
+    this.#claudeLimits = deps.config.credentialsFile === null ? (deps.claudeLimits ?? null) : null;
     this.#timeZone = deps.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
     this.#timeoutMs = deps.timeoutMs ?? PLAN_TIMEOUT_MS;
     this.#credentials = deps.config.credentialsFile ?? join(deps.home ?? homedir(), '.claude', '.credentials.json');
@@ -212,9 +218,7 @@ export class UsageService {
 
   async #refresh(): Promise<PlanUsage | null> {
     try {
-      const token = await readAccessToken(this.#credentials, this.#label);
-      const body = await requestPlan(this.#fetch, token, this.#timeoutMs);
-      const plan = planFromApi(body, new Date(this.#now()), this.#timeZone);
+      const plan = planFromApi(await this.#readLimits(), new Date(this.#now()), this.#timeZone);
       this.#cache = plan;
       this.#fetchedAt = this.#now();
       if (this.#error !== null) {
@@ -236,6 +240,34 @@ export class UsageService {
       this.#error = text;
       return shown;
     }
+  }
+
+  /** 로그인 파일의 토큰으로 구독 API 를 부른다. 파일을 쓸 수 없으면(macOS 는 키체인에 둔다) Claude Code 에게 묻는다. */
+  async #readLimits(): Promise<unknown> {
+    let token: string;
+    try {
+      token = await readAccessToken(this.#credentials, this.#label);
+    } catch (e) {
+      if (this.#claudeLimits === null || !(e instanceof CredentialsError)) {
+        throw e;
+      }
+      return this.#askClaude(this.#claudeLimits, e.message);
+    }
+    return requestPlan(this.#fetch, token, this.#timeoutMs);
+  }
+
+  async #askClaude(ask: () => Promise<unknown>, why: string): Promise<unknown> {
+    let limits: unknown = null;
+    try {
+      limits = await ask();
+    } catch {
+      // 원래 오류의 글에는 경로가 들 수 있어 싣지 않는다
+    }
+    // 창이 하나도 없으면 0% 가 아니라 모르는 것이다
+    if (!isRecord(limits) || !(isRecord(limits.five_hour) || isRecord(limits.seven_day))) {
+      throw new ClaudeLimitsError(`${why}, Claude Code 도 구독 사용률을 알려 주지 않음`);
+    }
+    return limits;
   }
 
   /** 앞 값이 5시간 창 리셋을 넘겼으면 버린다. */

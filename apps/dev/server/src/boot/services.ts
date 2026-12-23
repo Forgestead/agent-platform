@@ -96,7 +96,13 @@ export function createServices(config: AppConfig, database: AppDatabase, options
   const settings = new Settings(db);
   const usage = new UsageLog(db);
   // 사용량 화면(/api/usage): 집계·구독 사용률·한도 용량 학습. 한도에 걸리면 용량을 배우므로 첫 실행 전에 만든다
-  const usageService = new UsageService({ config: config.usage, log: usage, settings });
+  const usageService = new UsageService({
+    config: config.usage,
+    log: usage,
+    settings,
+    // 로그인 파일이 없을 때(macOS 는 키체인)만 부른다. 엔진은 아래에서 만든다
+    claudeLimits: () => agent.planLimits(),
+  });
   const notifications = new Notifications(db);
   const alerts = new AlertService(notifications);
   const agentConfig = agentSettings(settings, config.agent);

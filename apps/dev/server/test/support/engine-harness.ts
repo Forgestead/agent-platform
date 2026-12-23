@@ -87,6 +87,8 @@ export interface EngineExtra extends Partial<ClaudeAgentDeps> {
   config?: AgentConfig;
   /** `supportedCommands()` 의 답. 없으면 그 메서드가 없는 SDK 처럼 군다. */
   commands?: (call: Call) => Promise<readonly { name: string; builtin?: boolean }[]>;
+  /** `/usage` 의 답. 없으면 그 메서드가 없는 SDK 처럼 군다. */
+  planUsage?: (opts: { readonly skipBehaviors: boolean }) => Promise<unknown>;
 }
 
 export function engine(scripts: Script | Script[], extra: EngineExtra = {}) {
@@ -151,6 +153,7 @@ export function engine(scripts: Script | Script[], extra: EngineExtra = {}) {
       return Object.assign(script(call), {
         interrupt: async () => interrupted.resolve(),
         ...(commands === undefined ? {} : { supportedCommands: () => commands(call) }),
+        ...(extra.planUsage === undefined ? {} : { usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET: extra.planUsage }),
       });
     },
     ...extra,

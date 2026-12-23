@@ -104,9 +104,14 @@ paths:
      인증 파일은 `USAGE_CREDENTIALS_FILE` 이고, 비우면 `~/.claude/.credentials.json` 이다.
    - Claude Code `/usage` 와 같은 소스다.
    - 3분 캐시한다. 캐시 시간은 `PLAN_TTL_MS` 다.
-2. 그 앞 값과 SDK 의 `rate_limit_event` 중 나중 것
+2. Claude Code 에게 묻기. 기본 위치의 인증 파일을 쓸 수 없을 때만 한다(macOS 는 토큰을 키체인에 둔다)
+   - `agent/claude/plan-limits.ts` 가 입력 없는 세션을 띄워 SDK 의 `/usage` 물음만 하고 끊는다. 토큰을 쓰지 않는다.
+   - 앱이 키체인을 직접 읽지 않는다.
+   - 모르거나 실패하면 10분 쉰다. 물을 때마다 프로세스를 띄운다.
+   - SDK 메서드 이름에 `EXPERIMENTAL` 이 들어 있다. SDK 를 올리면 이름과 답의 모양을 다시 본다.
+3. 그 앞 값과 SDK 의 `rate_limit_event` 중 나중 것
    - SDK 값은 5시간 창의 `utilization` 이다. 0~1 을 % 로 바꾼다.
-3. 토큰 합계 추정치
+4. 토큰 합계 추정치
 
 ### 저장과 버리기
 
@@ -120,7 +125,7 @@ paths:
 ### SDK 값
 
 - macOS 는 Claude Code 가 토큰을 키체인에 두어 인증 파일이 없다.
-  그래서 SDK 값이 실제 사용률을 보여 주는 길이다.
+  Claude Code 에게 묻기도 실패하면 SDK 값이 실제 사용률을 보여 주는 길이다.
 - `USAGE_PLAN_API=false` 여도 SDK 값은 쓴다. 이때 토큰을 읽지도 부르지도 않는다.
 - SDK 의 `utilization` 단위는 0~1 이다.
   이 단위는 Claude Code 실행 파일의 스키마 설명에서 읽은 것이다. 실측하지 않았다.

@@ -153,7 +153,7 @@ export function loginCheck(exists: boolean, os: string, file: string, custom = f
       'Claude 로그인',
       'warn',
       '로그인 파일이 없습니다(macOS 는 키체인에 저장되므로 정상일 수 있음)',
-      '터미널에서 claude 를 한 번 실행해 로그인돼 있는지 확인하세요. 구독 사용률 게이지는 실행이 한 번 돌기 전까지 추정치로 표시됩니다(그 뒤로는 실행이 받은 사용률).',
+      '터미널에서 claude 를 한 번 실행해 로그인돼 있는지 확인하세요. 구독 사용률은 Claude Code 에게 물어서 표시합니다.',
     );
   }
   if (os !== 'Windows') {
@@ -162,7 +162,7 @@ export function loginCheck(exists: boolean, os: string, file: string, custom = f
       'Claude 로그인',
       'warn',
       `로그인 파일이 없습니다(${file})`,
-      '이 앱을 실행하는 계정으로 터미널에서 claude 를 실행해 로그인하세요(서비스로 띄우면 그 계정의 홈을 봅니다). 구독 사용률 게이지는 실행이 한 번 돌기 전까지 추정치로 표시됩니다(그 뒤로는 실행이 받은 사용률).',
+      '이 앱을 실행하는 계정으로 터미널에서 claude 를 실행해 로그인하세요(서비스로 띄우면 그 계정의 홈을 봅니다). 구독 사용률은 Claude Code 에게 물어서 표시합니다.',
     );
   }
   return check('login', 'Claude 로그인', 'fail', '로그인 정보가 없습니다', '터미널에서 claude 를 실행해 로그인하세요(구독 계정).');

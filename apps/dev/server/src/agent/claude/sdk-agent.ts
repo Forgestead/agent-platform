@@ -17,6 +17,7 @@ import {
   UsageLimitError,
 } from '../coding-agent.ts';
 import type { LiveMessage } from './live-input.ts';
+import { readPlanLimits } from './plan-limits.ts';
 import { type PassRun, runReview } from './review.ts';
 import { type ActiveRun, type ClaudeAgentDeps, SdkContext } from './sdk-context.ts';
 import { expectedClaudeCodeVersion, PROVIDER, SDK_VERSION } from './sdk-run.ts';
@@ -146,6 +147,11 @@ export class ClaudeSdkAgent implements CodingAgent {
   /** 자세한 것은 `ReviewSupport.reviewSupport` 에 있다. */
   reviewSupport(): Promise<boolean | null> {
     return this.#c.support.reviewSupport();
+  }
+
+  /** 구독 사용률(`/usage`). 자세한 것은 `readPlanLimits` 에 있다. */
+  planLimits(): Promise<unknown> {
+    return readPlanLimits(this.#c);
   }
 
   async run(request: RunRequest): Promise<RunResult> {
