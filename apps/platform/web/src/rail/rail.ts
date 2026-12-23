@@ -51,7 +51,7 @@ class Rail extends HTMLElement {
     const style = document.createElement('style');
     style.textContent = css;
     this.#nav = document.createElement('nav');
-    this.#nav.setAttribute('aria-label', '플랫폼');
+    this.#nav.setAttribute('aria-label', '메뉴');
     root.append(style, this.#nav);
     subscribe(() => this.#draw());
     window.addEventListener('popstate', () => this.#draw());

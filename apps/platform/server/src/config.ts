@@ -4,7 +4,7 @@ import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { type EnvMap, isBlank } from '@forgestead/agent-core/config/env.ts';
 import { realPathOr } from '@forgestead/agent-core/platform/real-path.ts';
 
-/** 설정 키는 여기 한 곳에서 정한다. 사람이 바꾸는 것은 화면의 「설정」에 두고, 여기에는 띄우기 전에 정해야 하는 것만 둔다. */
+/** 설정 키는 여기 한 곳에서 정한다. 사람이 바꾸는 것은 화면에 두고, 여기에는 띄우기 전에 정해야 하는 것만 둔다. */
 export const ENV_KEYS = {
   port: 'AGENT_PLATFORM_PORT',
   home: 'AGENT_PLATFORM_HOME',

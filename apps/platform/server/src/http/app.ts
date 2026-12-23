@@ -58,15 +58,12 @@ function shellApi({ supervisor, overview, mobile, installer }: AppDeps): Hono {
   });
   app.get('/api/platforms', (c) => c.json({ platforms: supervisor.list() } satisfies PlatformsView));
   app.get('/api/overview', async (c) => c.json(await overview.view()));
-  app.post('/api/platforms/:id/start', async (c) => c.json(await supervisor.start(idOf(c.req.param('id')))));
-  app.post('/api/platforms/:id/stop', async (c) => c.json(await supervisor.stop(idOf(c.req.param('id')))));
-  app.post('/api/platforms/:id/restart', async (c) => c.json(await supervisor.restart(idOf(c.req.param('id')))));
   app.put('/api/platforms/:id', async (c) => {
-    const body = (await c.req.json().catch(() => null)) as { autostart?: unknown } | null;
-    if (typeof body?.autostart !== 'boolean') {
-      throw new InputError('autostart 는 true 또는 false 여야 합니다.');
+    const body = (await c.req.json().catch(() => null)) as { enabled?: unknown } | null;
+    if (typeof body?.enabled !== 'boolean') {
+      throw new InputError('enabled 는 true 또는 false 여야 합니다.');
     }
-    return c.json(supervisor.setAutostart(idOf(c.req.param('id')), body.autostart) satisfies PlatformView);
+    return c.json((await supervisor.setEnabled(idOf(c.req.param('id')), body.enabled)) satisfies PlatformView);
   });
   // 실행 파일이 스스로 확인(`--check`)할 때도 이 주소를 본다
   app.get('/api/system/status', (c) => c.json({ version: installer.view().shell.version }));
@@ -84,9 +81,11 @@ function shellApi({ supervisor, overview, mobile, installer }: AppDeps): Hono {
     return c.json(installer.view());
   });
   app.route('/api/mobile', mobile);
-  for (const path of ['/', '/notices', '/mobile', '/settings']) {
+  for (const path of ['/', '/notices', '/mobile', '/platforms']) {
     app.get(path, (c) => shellPage(c.req.raw));
   }
+  // 0.2 까지 쓰던 주소
+  app.get('/settings', (c) => c.redirect('/platforms'));
   app.get('/app/*', async (c) => (await shellFile(c.req.path, c.req.raw)) ?? c.notFound());
   app.notFound((c) => c.json(errorBody('없는 주소입니다.'), 404));
   app.onError((e, c) => errorResponse(e, c.req.method, c.req.path));

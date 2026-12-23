@@ -111,14 +111,15 @@ describe('틀의 API', () => {
   });
 
   test('켜고 끄기는 화면에서만', async () => {
-    expect((await r.call('/api/platforms/research/start', { method: 'POST' })).status).toBe(403);
+    const put = (id: string, body: unknown, headers: Record<string, string> = { Origin: ORIGIN }) =>
+      r.call(`/api/platforms/${id}`, { method: 'PUT', headers, body: JSON.stringify(body) });
+    expect((await put('research', { enabled: true }, {})).status).toBe(403);
     expect(r.supervisor.view('research').state).toBe('stopped');
-    const on = await r.post('/api/platforms/research/start');
-    expect(await on.json()).toMatchObject({ id: 'research', state: 'running' });
-    expect(await (await r.post('/api/platforms/research/stop')).json()).toMatchObject({ state: 'stopped' });
-    expect((await r.post('/api/platforms/video/start')).status).toBe(404);
-    expect((await r.post('/api/platforms/nope/start')).status).toBe(404);
-    expect((await r.post('/api/platforms/research/restart')).status).toBe(409);
+    expect(await (await put('research', { enabled: true })).json()).toMatchObject({ id: 'research', state: 'running', enabled: true });
+    expect(await (await put('research', { enabled: false })).json()).toMatchObject({ state: 'stopped', enabled: false });
+    expect((await put('research', { enabled: 'no' })).status).toBe(400);
+    expect((await put('video', { enabled: true })).status).toBe(404);
+    expect((await put('nope', { enabled: true })).status).toBe(404);
   });
 
   test('폰 등록과 승인도 화면에서만 한다. 상태를 바꾸지 않는 읽기는 받는다', async () => {
@@ -134,10 +135,8 @@ describe('틀의 API', () => {
     expect(answers.map((a) => a.status)).toEqual([403, 403, 403, 403, 403, 201, 200]);
   });
 
-  test('함께 켜기를 바꾼다', async () => {
-    const put = (body: unknown) =>
-      r.call('/api/platforms/research', { method: 'PUT', headers: { Origin: ORIGIN }, body: JSON.stringify(body) });
-    expect(await (await put({ autostart: false })).json()).toMatchObject({ autostart: false });
-    expect((await put({ autostart: 'no' })).status).toBe(400);
+  test('옛 설정 주소는 플랫폼 화면으로 보낸다', async () => {
+    const res = await r.call('/settings');
+    expect([res.status, res.headers.get('Location')]).toEqual([302, '/platforms']);
   });
 });

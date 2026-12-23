@@ -23,8 +23,8 @@ export function Home({ view, now }: { readonly view: OverviewView; readonly now:
         <div key={t.platform.id} className={`callout ${t.level}`}>
           <Who p={t.platform} />
           <span>{t.text}</span>
-          <a className="btn" href="/settings">
-            설정 열기
+          <a className="btn" href="/platforms">
+            확인하기
           </a>
         </div>
       ))}
@@ -37,7 +37,7 @@ export function Home({ view, now }: { readonly view: OverviewView; readonly now:
               ) : (
                 <>
                   <p>쓸 것만 골라 설치하세요. 설치하면 왼쪽 메뉴에 나타납니다.</p>
-                  <a className="btn primary" href="/settings">
+                  <a className="btn primary" href="/platforms">
                     플랫폼 고르기
                   </a>
                 </>

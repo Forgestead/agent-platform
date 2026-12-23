@@ -1,7 +1,7 @@
 import type { OverviewView, PlatformOverview } from '@api/overview.ts';
 import { describe, expect, test } from 'bun:test';
 
-import { ago, jobsOf, noticesOf, troublesOf, turnsOf, until, usageOf } from '../src/lib/overview.ts';
+import { ago, isOn, jobsOf, noticesOf, troublesOf, turnsOf, until, usageOf } from '../src/lib/overview.ts';
 import { railItems } from '../src/rail/items.ts';
 
 const at = (min: number): string => new Date(Date.UTC(2026, 11, 23, 0, min)).toISOString();
@@ -14,7 +14,7 @@ const platform = (id: 'dev' | 'research' | 'video', over: Partial<PlatformOvervi
   version: '1.0.0',
   port: 1,
   external: false,
-  autostart: true,
+  enabled: true,
   error: null,
   output: [],
   icon: 'M0 0',
@@ -49,6 +49,14 @@ const view: OverviewView = {
     platform('video', { state: 'missing', status: null, icon: null }),
   ],
 };
+
+describe('활성화 스위치', () => {
+  test('도는 것과 켜는 중인 것은 켜짐, 실패는 쓰기로 했으면 켜짐, 스스로 꺼진 것은 꺼짐', () => {
+    const at = (state: PlatformOverview['state'], enabled: boolean) => isOn({ ...view.platforms[0]!, state, enabled });
+    expect([at('running', false), at('starting', true), at('failed', true)]).toEqual([true, true, true]);
+    expect([at('stopped', true), at('stopping', true), at('failed', false)]).toEqual([false, false, false]);
+  });
+});
 
 describe('여러 플랫폼을 하나로', () => {
   test('내 차례는 오래된 것부터, 작업은 도는 것부터, 알림은 새것부터', () => {
@@ -106,7 +114,7 @@ describe('왼쪽 메뉴', () => {
   });
 
   test('틀의 화면과, 아직 읽지 못했을 때', () => {
-    const { top, bottom } = railItems(null, '/settings', last);
+    const { top, bottom } = railItems(null, '/platforms', last);
     expect(top).toMatchObject([{ id: 'home', current: false }]);
     expect(bottom.map((i) => i.current)).toEqual([false, false, true]);
     expect(railItems(null, '/', last).top[0]!.current).toBe(true);

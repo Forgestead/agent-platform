@@ -6,7 +6,7 @@ import { log } from '@forgestead/agent-core/log.ts';
 import { writeFileAtomic } from '@forgestead/agent-core/platform/peer-file.ts';
 
 export interface Settings {
-  /** 틀을 켤 때 함께 켜지 않을 플랫폼. 새로 설치한 것은 켜는 쪽이 기본이라 끈 것만 적는다. */
+  /** 비활성화한 플랫폼. 틀을 켤 때 켜지 않는다. 설치하면 쓰는 것이 기본이라 끈 것만 적는다. */
   readonly manual: readonly PlatformId[];
 }
 
@@ -26,7 +26,7 @@ export class SettingsStore {
     return this.#value;
   }
 
-  setAutostart(id: PlatformId, on: boolean): void {
+  setEnabled(id: PlatformId, on: boolean): void {
     const others = this.#value.manual.filter((p) => p !== id);
     this.#value = { ...this.#value, manual: on ? others : [...others, id] };
     const text = `${JSON.stringify(this.#value, null, 2)}\n`;
