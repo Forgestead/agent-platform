@@ -83,6 +83,7 @@ import { cleanEnv, registerSecretKeys } from '@forgestead/agent-core/platform/ch
 | `lint/eslint.ts`, `lint/prettier.json` | 네 저장소가 함께 쓰는 포맷, 린트 설정 한 벌. `forgesteadLint({ parser, simpleImportSort }, { ignores })`(ESLint flat config, 규칙: `curly: all`, 가져오기 차례), Prettier 는 `package.json` 의 `"prettier": "@forgestead/agent-core/lint/prettier.json"` |
 | `api/peers.ts` | 플랫폼 표 `PLATFORMS`, 화면과 함께 쓰는 타입 `PlatformStatus`, `PlatformsResponse`, `PlatformIdentity`. `api/` 는 같은 폴더 밖을 가져오지 않는다 |
 | `product/build-executable.ts`, `product/notices.ts`, `product/check-systemd.sh` | 제품을 실행 파일 하나로 묶기, 서드파티 목록, 만든 실행 파일이 systemd 유닛으로 뜨고 다시 뜨는지 보기 |
+| `product/db-generate.ts` | 제품의 `bun run db:generate <이름>`: drizzle-kit 으로 마이그레이션을 만들고 목록 `src/db/migrations/index.ts` 를 다시 쓴다 |
 | `product/product-check.ts`, `product/template/` | 제품 틀(세 제품이 같게 두는 `.gitignore`, `.gitattributes`, PR 틀, `ci.yml`, `claude-md-rules.md`, CLAUDE.md 뼈대, 화면 토큰)과 제품 CI 에서 돌리는 점검 `product:check`. 아래 「제품 틀과 점검」 |
 
 ## 쓰는 법

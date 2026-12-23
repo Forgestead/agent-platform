@@ -1,9 +1,17 @@
 import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 
+import {
+  bundledPackages,
+  noticesText,
+  packageNotice,
+  uniqueNotices,
+  vendorNotices,
+  webNotices,
+} from '@forgestead/agent-core/product/notices.ts';
+
 import { APP_DIR } from '../src/api/screens.ts';
 import { APP_INDEX } from '../src/http/screens.ts';
-import { bundledPackages, noticesText, packageNotice, uniqueNotices, vendorNotices, webNotices } from './notices.ts';
 
 /**
  * 실행 파일 빌드: `bun run build [-- --target=<Bun 대상>] [--outfile=<경로>]`.
@@ -14,7 +22,7 @@ import { bundledPackages, noticesText, packageNotice, uniqueNotices, vendorNotic
  *
  * Bun 의 자동 `.env`·bunfig 읽기는 끈다(`.env` 는 앱이 직접 읽는다 — 값 안의 `$` 를 풀지 않게).
  * 대상(`--target`)을 주면 교차 빌드한다(예: bun-linux-x64-baseline, bun-windows-x64-baseline, bun-darwin-arm64).
- * 실행 파일 옆에 함께 배포하는 서드파티 목록(`THIRD_PARTY_NOTICES.md`)을 쓴다 — 빌드가 실제로 묶은 패키지만(`scripts/notices.ts`).
+ * 실행 파일 옆에 함께 배포하는 서드파티 목록(`THIRD_PARTY_NOTICES.md`)을 쓴다 — 빌드가 실제로 묶은 패키지만(core `product/notices.ts`).
  */
 
 export const SERVER_DIR = resolve(import.meta.dir, '..');
@@ -118,6 +126,7 @@ async function main(): Promise<void> {
   }
   const pkg = JSON.parse(await Bun.file(join(SERVER_DIR, 'package.json')).text()) as { version: string };
   const notices = noticesText({
+    appName: 'Dev Agent',
     appVersion: pkg.version,
     bunVersion: Bun.version,
     packages: uniqueNotices([

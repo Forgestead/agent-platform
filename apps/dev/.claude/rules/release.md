@@ -1,10 +1,8 @@
 ---
 paths:
   - "server/scripts/build.ts"
-  - "server/scripts/notices.ts"
   - "server/release/**"
   - ".github/workflows/release.yml"
-  - "server/test/notices.test.ts"
   - "server/test/embedded-static.test.ts"
 ---
 
@@ -14,7 +12,7 @@ paths:
 코드는 아래에 있다.
 
 - `scripts/build.ts`
-- `scripts/notices.ts`
+- core `product/notices.ts`(서드파티 목록), `product/licenses/`(라이선스 파일을 싣지 않은 패키지의 글)
 - `release/`
 - `.github/workflows/release.yml`
 

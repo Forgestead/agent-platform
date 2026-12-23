@@ -1,10 +1,10 @@
 import { tmpdir } from 'node:os';
 
+import { EXIT_DELAY_MS, EXIT_RESTART, systemControlRoutes } from '@forgestead/agent-core/http/system-control.ts';
 import { describe, expect, test } from 'bun:test';
 
 import { loadConfig } from '../src/config/config.ts';
 import { createHandler } from '../src/http/app.ts';
-import { EXIT_DELAY_MS, EXIT_RESTART, systemRoutes } from '../src/http/system-routes.ts';
 
 const config = loadConfig({}, new Map(), tmpdir());
 const BASE = `http://127.0.0.1:${config.port}`;
@@ -12,7 +12,7 @@ const BASE = `http://127.0.0.1:${config.port}`;
 function setup(supervised: boolean, busy = 0) {
   const exits: number[] = [];
   const handler = createHandler(config, {
-    routes: [systemRoutes({ supervised, busy: () => busy, exit: (code) => void exits.push(code) })],
+    routes: [(app) => systemControlRoutes(app, { supervised, busy: () => busy, exit: (code) => void exits.push(code) })],
   });
   const post = async (path: string, form: Record<string, string> = {}) => {
     const res = await handler(

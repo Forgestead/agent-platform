@@ -9,7 +9,7 @@
     "demo": "bun --no-env-file scripts/demo-server.ts",
     "test": "bun test --no-env-file",
     "typecheck": "tsc --noEmit",
-    "db:generate": "bun --no-env-file scripts/db-generate.ts",
+    "db:generate": "bun --no-env-file node_modules/@forgestead/agent-core/src/product/db-generate.ts",
     "video:smoke": "bun --no-env-file scripts/video-smoke.ts",
     "render:sample": "bun --no-env-file scripts/render-sample.ts",
     "product:check": "bun --no-env-file node_modules/@forgestead/agent-core/src/product/product-check.ts",
