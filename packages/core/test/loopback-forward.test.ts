@@ -80,4 +80,36 @@ describe('흐름으로 보내기', () => {
       await server.server.stop(true);
     }
   });
+
+  test('흘려 받던 손님이 떠나도 프로세스는 그대로고 다음 흐름이 온다', async () => {
+    let left = 0;
+    const events = () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start: (c) => c.enqueue(new TextEncoder().encode('data: 1\n\n')),
+          cancel: () => {
+            left += 1;
+          },
+        }),
+      );
+    const product = listen(0, events);
+    const get = () =>
+      forward({ port: product.port, method: 'GET', path: '/', headers: {}, body: new Uint8Array(), signal: new AbortController().signal });
+    const relay = listen(0, async () => new Response((await get()).body));
+    try {
+      for (let i = 1; i <= 3; i += 1) {
+        const tab = new AbortController();
+        const res = await fetch(`http://127.0.0.1:${relay.port}/`, { signal: tab.signal });
+        await res.body!.getReader().read();
+        tab.abort();
+        for (let k = 0; k < 100 && left < i; k += 1) {
+          await Bun.sleep(20);
+        }
+        expect(left).toBe(i);
+      }
+    } finally {
+      await relay.server.stop(true);
+      await product.server.stop(true);
+    }
+  });
 });
