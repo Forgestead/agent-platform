@@ -13,12 +13,14 @@
 | Linux (ARM64) | `video-agent-linux-arm64` |
 | Windows (x64) | `video-agent-windows-x64.exe` |
 
-비공개 저장소라 GitHub 에 로그인한 브라우저의 릴리스 페이지나 GitHub CLI 로 받습니다.
+브라우저나 터미널로 받습니다. 로그인은 필요 없습니다.
 한 저장소에 플랫폼 여럿의 릴리스가 있습니다. [릴리스 페이지](https://github.com/Forgestead/agent-platform/releases?q=video-v)에서
 받을 판의 태그(`video-v<버전>`)를 확인해 아래에 적습니다.
 
 ```sh
-gh release download video-v0.19.2 --repo Forgestead/agent-platform --pattern video-agent-macos-arm64 --pattern SHA256SUMS.txt
+base=https://github.com/Forgestead/agent-platform/releases/download/video-v0.22.0
+curl -fLO $base/video-agent-macos-arm64   # 내 PC 에 맞는 이름으로
+curl -fLO $base/SHA256SUMS.txt
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 ```
 
