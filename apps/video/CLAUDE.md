@@ -32,9 +32,8 @@ cd server && bun run lint && cd ../web && bun run lint  # 포맷, 린트(core li
 
 ## 공통 코어
 
-- `@forgestead/agent-core` 는 태그(`github:Forgestead/agent-core#v0.7.0`)로만 받는다. 브랜치, 커밋 해시, 로컬 링크로
-  바꾸지 않는다.
-- core 를 고치지 않는다. 부족한 것은 제품에서 얇게 감싸고 PR 본문의 「주의, 남은 일」에 적는다.
+- `@forgestead/agent-core` 는 이 저장소의 `packages/core/` 다(`workspace:*`). 함께 쓸 것은 core 에 더하고, 공개 API 를
+  바꾸면 쓰는 곳을 같은 PR 에서 고친다. 다른 플랫폼(`apps/`)의 코드는 가져오지 않는다.
 - core 함정을 따른다.
   - 서버는 core `listen` 으로만 띄운다(127.0.0.1, 유휴 끊기 없음).
   - 자식 프로세스 환경은 core `cleanEnv()` 로 만든다.

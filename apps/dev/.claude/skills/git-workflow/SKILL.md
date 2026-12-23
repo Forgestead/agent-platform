@@ -324,7 +324,7 @@ QA 홈 위치:
 
 버전을 올린 PR 을 병합하면 태그와 릴리스는 Action 이 만든다. 손으로 태그나 릴리스를 만들지 않는다.
 
-- `.github/workflows/tag.yml`: main 의 server CI 가 통과하고 `v<버전>` 태그가 없으면 그 커밋에 태그와 릴리스를 만든다.
+- 저장소 루트의 `.github/workflows/tag.yml`: main 의 CI 가 통과하고 `dev-v<버전>` 태그가 없으면 그 커밋에 태그와 릴리스를 만든다.
   - 릴리스 글은 그 커밋을 병합한 PR 의 제목과 본문이다. 그래서 PR 본문의 요약 / 변경 내용 / 주의를 한국어로 잘 쓴다.
   - 이어서 `release.yml` 을 그 태그로 부른다(GITHUB_TOKEN 이 만든 태그는 push 이벤트를 내지 않는다).
 - `release.yml` 이 실행 파일을 빌드하고 확인해 그 태그의 릴리스에 올린다. 자세한 내용은 `.claude/rules/release.md` 에 있다.

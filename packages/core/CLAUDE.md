@@ -44,9 +44,8 @@ bun run smoke                # 실제 Claude Code(haiku). 토큰을 쓴다
 
 - 파일을 옮기거나 이름을 바꾸거나 내보내는 이름을 지우면 호환을 깬다.
   그러면 `CHANGELOG.md` 의 그 버전에 「올릴 때 고칠 것」을 적는다.
-- 버전은 `package.json` 의 `version` 한 곳이다. 0.x 동안은 minor 가 호환을 깨도 된다.
-- 태그(`v<버전>`)와 릴리스는 `.github/workflows/release.yml` 이 만든다. main 의 CI 가 통과하고 그 버전의 태그가 없으면
-  그 커밋에 만든다. 손으로 태그를 만들지 않는다. 병합과 저장소 설정은 오케스트레이터가 한다.
+- 플랫폼은 core 를 `workspace:*` 로 쓴다. 공개 API 를 바꾸면 쓰는 곳(`apps/`)을 같은 PR 에서 고친다.
+- 버전은 `package.json` 의 `version` 한 곳이다. core 는 따로 태그와 릴리스를 만들지 않는다.
 - peerDependencies(SDK, MCP SDK, drizzle-orm, hono)는 제품이 버전을 고정한다.
   devDependencies 에는 dev-agent 와 같은 번호를 둔다.
 

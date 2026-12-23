@@ -40,6 +40,19 @@ describe('소스 저장소 찾기', () => {
     expect(locateRepo({ ...base, home: '/nowhere', repoDir: other })).toHaveProperty('reason');
   });
 
+  test('합친 저장소에서는 apps/<제품> 을 쓰고, 그냥 위에 있는 .git 은 받지 않는다', () => {
+    const root = mkdtempSync(join(tmpdir(), 'maintain-mono-'));
+    made.push(root);
+    const app = join(root, 'apps', 'x');
+    mkdirSync(join(app, 'server', 'src'), { recursive: true });
+    writeFileSync(join(app, 'server', 'src', 'main.ts'), '');
+    writeFileSync(join(app, 'server', 'package.json'), JSON.stringify({ name: 'x-agent-server' }));
+    mkdirSync(join(root, '.git'));
+    expect(locateRepo({ ...base, home: join(app, 'server') })).toHaveProperty('reason');
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ workspaces: ['apps/*/server'] }));
+    expect(locateRepo({ ...base, home: join(app, 'server') })).toEqual({ repo: app });
+  });
+
   test('설정에 적은 경로를 쓴다', () => {
     const repo = sourceRepo();
     expect(locateRepo({ ...base, home: '/nowhere', repoDir: repo })).toEqual({ repo });

@@ -22,10 +22,26 @@ export interface GitOut {
 /** 저장소에서 git 을 돌린다(시험이 바꾼다). */
 export type GitFn = (repo: string, timeoutMs: number, args: readonly string[]) => Promise<GitOut>;
 
-/** 이 제품의 소스 저장소인가: git 저장소이고 `server/package.json` 의 이름이 제품의 서버 패키지다. */
+/**
+ * `dir` 이 git 저장소의 루트이거나, 합친 저장소(`package.json` 에 `workspaces`)의 `apps/<제품>` 인가.
+ * 아무 상위 폴더의 `.git` 이나 받으면 홈 폴더를 git 으로 관리하는 PC 에서 그 저장소를 고치게 된다.
+ */
+export function inSourceTree(dir: string): boolean {
+  if (existsSync(join(dir, '.git'))) {
+    return true;
+  }
+  const root = dirname(dirname(resolve(dir)));
+  const pkg = join(root, 'package.json');
+  if (!existsSync(join(root, '.git')) || !existsSync(pkg)) {
+    return false;
+  }
+  return Array.isArray((JSON.parse(readFileSync(pkg, 'utf8')) as { workspaces?: unknown }).workspaces);
+}
+
+/** 이 제품의 소스 저장소인가: 소스 저장소 안이고 `server/package.json` 의 이름이 제품의 서버 패키지다. */
 export function isSourceRepo(dir: string, serverPackage: string): boolean {
   try {
-    if (!existsSync(join(dir, '.git')) || !existsSync(join(dir, 'server', 'src', 'main.ts'))) {
+    if (!inSourceTree(dir) || !existsSync(join(dir, 'server', 'src', 'main.ts'))) {
       return false;
     }
     const pkg = JSON.parse(readFileSync(join(dir, 'server', 'package.json'), 'utf8')) as { name?: unknown };

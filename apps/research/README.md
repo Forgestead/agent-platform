@@ -6,7 +6,7 @@
 원칙은 **글보다 기록**입니다. Claude 는 긴 글 대신 맞춤 도구(`mcp__research__*`)로 구조화된 기록(논문 분석, 비교,
 후보, 실험 결과, 발견, 할 일)을 남기고, 화면은 그 기록을 표, 카드, 차트, 타임라인으로 보여 줍니다.
 
-공통 기능(Claude 실행기, 작업 줄, HTTP, DB)은 [agent-core](https://github.com/Forgestead/agent-core) `v0.7.0` 를 씁니다.
+공통 기능(Claude 실행기, 작업 줄, HTTP, DB)은 [공통 코어](../../packages/core/README.md)를 씁니다.
 
 ## 화면 미리 보기
 
@@ -77,7 +77,7 @@ cd ../server && bun run dev                  # http://127.0.0.1:8780/
 
 ### 실행 파일로 돌리기
 
-버전마다 [릴리스](https://github.com/Forgestead/research-agent/releases)에 macOS, Windows, Linux 용 실행 파일이 붙습니다. Bun 없이 파일
+버전마다 [릴리스](https://github.com/Forgestead/agent-platform/releases?q=research-v)에 macOS, Windows, Linux 용 실행 파일이 붙습니다. Bun 없이 파일
 하나로 돌고, Linux 서비스로 띄우는 systemd 유닛도 함께 있습니다. 받는 법은 `server/release/INSTALL.md` 에 있습니다.
 직접 만들려면 화면을 빌드한 뒤 `cd server && bun run build` 를 돌립니다(결과는 `server/dist/`).
 
@@ -651,7 +651,7 @@ bun run typecheck && bun run test && bun run build
 `127.0.0.1` 에 가짜 API 를 잠깐 띄웁니다. 심은 것은 끝날 때, 실패할 때, Ctrl+C(SIGINT)·SIGTERM 때 지웁니다. 셸이 그 API 에
 닿으면 남은 단계를 멈춥니다.
 
-CI(`.github/workflows/ci.yml`, Ubuntu)는 서버 타입 검사와 시험, 화면 타입 검사, 시험, 빌드를 돌립니다.
+CI(저장소 루트 `.github/workflows/ci.yml`, Ubuntu)는 서버 타입 검사와 시험, 화면 타입 검사, 시험, 빌드를 돌립니다.
 
 | 폴더                  | 내용                                                         |
 |-----------------------|--------------------------------------------------------------|

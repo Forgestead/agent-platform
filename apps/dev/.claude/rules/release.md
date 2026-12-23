@@ -86,24 +86,21 @@ paths:
 - 다섯 다 이 PC 에서 교차 빌드된다. 실측했다.
 - macOS 것은 ad-hoc 서명이 붙는다. 실측했다.
 - 릴리스 파일 이름에는 버전을 붙이지 않는다. 예: `dev-agent-linux-x64`
-  `releases/latest/download/…` 주소가 바뀌지 않게 하려는 것이다.
+  한 저장소에 플랫폼 여럿의 릴리스가 있어 `releases/latest` 는 쓰지 않는다. 버전은 태그(`dev-v<버전>`)로 가른다.
 
 ## 릴리스 워크플로
 
-**릴리스 워크플로**는 `release.yml` 이다.
-`v3.*` 태그에 돈다. v2.* 는 옛 판이다.
-태그는 `tag.yml` 이 만든다. main 의 server CI 가 통과하고 그 버전의 태그가 없으면 태그와 릴리스(글은 병합한 PR)를
-만들고 `release.yml` 을 그 태그로 부른다(`workflow_dispatch`, ref 가 태그면 아래 4 까지 한다).
+**릴리스 워크플로**는 저장소 루트의 `.github/workflows/release.yml` 이고 세 플랫폼이 함께 쓴다.
+태그는 `tag.yml` 이 만든다. main 의 CI 가 통과하고 `dev-v<버전>` 태그가 없으면 태그와 릴리스(글은 병합한 PR)를
+만들고 `release.yml` 을 그 태그로 부른다.
 
-1. 다섯 실행기가 각자 시험, 빌드, `--check` 를 한다.
-   실행기는 ubuntu-latest/ubuntu-24.04-arm/macos-latest/macos-15-intel/windows-latest 다.
+1. Ubuntu 하나에서 실행 파일 다섯을 교차 빌드하고, 나머지 네 OS 의 실행기에서 `--check` 로 띄워 본다.
 2. Linux x64 는 `release/check-systemd.sh` 로 유닛을 실제로 띄워 본다.
    - 화면을 본다.
    - 재시작: 코드 10 으로 끝나면 다시 뜨는지 본다.
    - 종료: 코드 0 으로 끝나면 안 뜨는지 본다.
 3. 태그가 `server/package.json` 버전과 같아야 한다.
-4. 릴리스가 없으면 **초안**으로 만들어 올린다(손으로 태그를 밀었을 때만 생긴다).
-   노트는 사람이 PR 의 요약/변경/주의를 옮겨 적고 공개한다.
+4. 네 OS 에서 모두 떠야 릴리스에 올린다.
 
 올리는 파일:
 
@@ -115,7 +112,7 @@ paths:
 - `LICENSE.txt`, `NOTICE.txt`: 이 제품은 Apache-2.0 이라 배포할 때 함께 준다.
 
 릴리스 파일을 바꾸는 PR 에서는 빌드/확인까지만 한다.
-main 에서 손으로 돌릴 때(`workflow_dispatch`)도 같다.
+손으로 돌릴 때는(`workflow_dispatch`) `dev-v<버전>` 태그를 고른다. 다른 ref 에서는 실패한다.
 
 ## 설치 안내
 
@@ -174,7 +171,7 @@ macOS/Windows 의 서비스 등록 파일은 아직 없다.
 - 상단바 배터리 왼쪽의 `v3.0.0`
 - 설정 탭 시스템 카드
 
-릴리스 태그도 이 번호다(`v<버전>`).
+릴리스 태그도 이 번호다(`dev-v<버전>`).
 
 ### 지나온 버전
 
