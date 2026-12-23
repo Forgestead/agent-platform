@@ -80,9 +80,7 @@ describe('요약과 통계', () => {
   test('통계 줄: 분석 전이면 그렇게 적는다', () => {
     const base = { episodeId: 1, videoId: 'v', views: 1234, likes: 5 };
     expect(statsLine(undefined)).toBe('통계 없음');
-    expect(statsLine({ ...base, watchMinutes: null, avgViewSec: null })).toBe(
-      '조회 1,234, 좋아요 5, 시청 시간 집계 전(하루 이틀 걸립니다)',
-    );
+    expect(statsLine({ ...base, watchMinutes: null, avgViewSec: null })).toBe('조회 1,234, 좋아요 5, 시청 시간 집계 전(1~2일 소요)');
     expect(statsLine({ ...base, watchMinutes: 40.4, avgViewSec: 95 })).toBe('조회 1,234, 좋아요 5, 시청 40분, 평균 1분 35초');
   });
 });

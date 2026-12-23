@@ -137,6 +137,13 @@ export const Video = () => (
   </svg>
 );
 
+/** 더 보기(가로 점 셋). */
+export const More = () => (
+  <svg {...base}>
+    <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth={3} />
+  </svg>
+);
+
 export const SCREEN_ICONS = {
   board: Board,
   materials: Files,

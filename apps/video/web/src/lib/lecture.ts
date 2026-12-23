@@ -8,13 +8,13 @@ import type { EpisodeView, SettingSource, VideoStats } from '@api/lecture.ts';
 export type EpisodeAction = 'approve' | 'rewrite' | 'rerender' | 'upload' | 'reupload' | 'publish' | 'unpublish';
 
 export const ACTION_LABELS: Readonly<Record<EpisodeAction, string>> = {
-  approve: '대본 승인(영상 만들기)',
-  rewrite: '대본, 화면 다시 쓰기',
-  rerender: '영상 다시 만들기',
-  upload: '유튜브에 올리기',
-  reupload: '유튜브에 다시 올리기',
-  publish: '공개로 바꾸기',
-  unpublish: '비공개로 되돌리기',
+  approve: '대본 승인하고 영상 생성',
+  rewrite: '대본 다시 생성',
+  rerender: '영상 다시 생성',
+  upload: '유튜브에 업로드',
+  reupload: '다시 업로드',
+  publish: '공개로 전환',
+  unpublish: '비공개로 전환',
 };
 
 export function isBusy(ep: EpisodeView): boolean {
@@ -89,7 +89,7 @@ export function statsLine(s: VideoStats | undefined): string {
   }
   const parts = [`조회 ${s.views.toLocaleString('ko-KR')}`, `좋아요 ${s.likes.toLocaleString('ko-KR')}`];
   if (s.watchMinutes === null) {
-    parts.push('시청 시간 집계 전(하루 이틀 걸립니다)');
+    parts.push('시청 시간 집계 전(1~2일 소요)');
   } else {
     parts.push(`시청 ${Math.round(s.watchMinutes).toLocaleString('ko-KR')}분`);
     if (s.avgViewSec !== null) {

@@ -97,3 +97,26 @@ export function checkSpeechRate(
  * 함께 쓴다.
  */
 export const SCRIPT_EDIT_LIMITS = { secondsMax: 3600, narrationMax: 6000, onScreenTextMax: 600 } as const;
+
+/** 프로젝트에 붙이는 태그의 수와 글자 수. 서버 검사와 설정 창이 함께 쓴다. */
+export const TAGS_MAX = 5;
+export const TAG_MAX_CHARS = 20;
+
+/** 태그를 다듬는다: 한 줄로 모으고 앞의 `#` 를 떼며, 빈 것과 (대소문자만 다른 것까지) 겹치는 것을 뺀다. 한도를 넘으면 이유. */
+export function cleanTags(
+  raw: readonly string[],
+): { readonly ok: true; readonly tags: readonly string[] } | { readonly ok: false; readonly reason: string } {
+  const tags = new Map<string, string>();
+  for (const text of raw) {
+    const tag = cleanComment(cleanComment(text).replace(/^#+/, ''));
+    if ([...tag].length > TAG_MAX_CHARS) {
+      return { ok: false, reason: `태그는 하나에 ${TAG_MAX_CHARS}자까지입니다.` };
+    }
+    if (tag !== '' && !tags.has(tag.toLowerCase())) {
+      tags.set(tag.toLowerCase(), tag);
+    }
+  }
+  return tags.size > TAGS_MAX
+    ? { ok: false, reason: `태그는 프로젝트마다 ${TAGS_MAX}개까지 붙일 수 있습니다.` }
+    : { ok: true, tags: [...tags.values()] };
+}

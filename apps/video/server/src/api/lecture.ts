@@ -20,13 +20,13 @@ export const EPISODE_STATUSES = ['PLANNED', 'WRITING', 'WRITTEN', 'RENDERING', '
 export type EpisodeStatus = (typeof EPISODE_STATUSES)[number];
 
 export const EPISODE_STATUS_LABELS: Readonly<Record<EpisodeStatus, string>> = {
-  PLANNED: '주제 정함',
-  WRITING: '대본, 화면 쓰는 중',
-  WRITTEN: '대본, 화면 완료',
-  RENDERING: '영상 만드는 중',
+  PLANNED: '주제 확정',
+  WRITING: '대본 작성 중',
+  WRITTEN: '대본 완료',
+  RENDERING: '영상 생성 중',
   RENDERED: '영상 완료',
-  UPLOADING: '유튜브에 올리는 중',
-  UPLOADED: '유튜브에 올림',
+  UPLOADING: '업로드 중',
+  UPLOADED: '업로드 완료',
   FAILED: '실패',
 };
 

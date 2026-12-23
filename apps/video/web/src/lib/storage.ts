@@ -11,6 +11,8 @@ export const KEYS = {
   reviewTextPrefix: 'va-review-text:',
   /** 검토 막대의 「앞 판 나란히」를 켰는가(localStorage, `1` 이면 켬). */
   compare: 'va-compare',
+  /** 보드에서 고른 분류나 태그(localStorage, `lib/board.ts` 의 열쇠). */
+  boardFilter: 'va-board-filter',
   /** 프롬프터의 배속, 글자 크기, 좌우 뒤집기(localStorage, JSON). */
   prompter: 'va-prompter',
   /** 마무리 화면 준비 목록의 체크(localStorage, 뒤에 장면 판 id, 장면 번호 JSON 배열). */

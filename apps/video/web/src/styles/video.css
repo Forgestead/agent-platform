@@ -113,17 +113,29 @@
 
 /* ---------- ① 프로젝트 보드 ---------- */
 /* 칸 최소 330px 는 본문 폭을 넘지 않게(360px 창에 세로 스크롤바 10px 가 있으면 본문이 302px 라 카드가 4px 넘쳤다) */
-.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 14px; }
-.pcard { display: flex; flex-direction: column; gap: 12px; cursor: pointer; transition: border-color .12s, transform .08s; color: inherit; text-decoration: none !important; }
+.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(440px, 100%), 1fr)); gap: 18px; }
+.pcard { display: flex; flex-direction: column; gap: 18px; min-height: 230px; padding: 22px 24px; cursor: pointer; transition: border-color .12s, transform .08s; color: inherit; text-decoration: none !important; }
 .pcard:hover { border-color: var(--line2); }
 .pcard .ph { display: flex; align-items: center; gap: 8px; }
-.pcard .ph b { font-size: 15px; display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pcard .ph b { font-size: 18px; letter-spacing: -.02em; display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pcard .ph a:hover { text-decoration: none; } .pcard .ph a:hover b { color: var(--accent); }
 .pcard .pm { display: flex; flex-wrap: wrap; gap: 6px; }
-.pcard .pf { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.pcard .ph .icon-btn { width: 30px; height: 30px; border-color: transparent; background: none; } .pcard .ph .icon-btn:hover { background: var(--surface2); }
+.pcard .pinfo { font-size: 13px; color: var(--text2); }
+/* 아래 줄은 카드 높이가 달라도 바닥에 붙는다 */
+.pcard .pfoot { display: flex; align-items: center; gap: 8px; margin-top: auto; min-height: 30px; font-size: 12.5px; color: var(--muted); }
+/* 태그: 카드와 설정 창의 작은 조각, 보드 위의 고르는 줄 */
+.tagrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tagchip { height: 24px; padding: 0 9px; border-radius: 7px; border: 1px solid var(--line); background: var(--surface2); color: var(--text2); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.tagchip:hover { color: var(--text); border-color: var(--line2); }
+.tagchip.cat { color: var(--info); background: var(--infobg); border-color: transparent; }
+.bfilter { margin-bottom: 16px; }
+.bfilter .tagchip { height: 32px; padding: 0 13px; border-radius: 999px; font-size: 13px; background: var(--surface); }
+.bfilter .tagchip[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 75%, #000); border-color: transparent; color: #fff; }
+.bfilter .tagchip .n { margin-left: 5px; font-weight: 500; opacity: .75; font-variant-numeric: tabular-nums; }
 .stepper { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
-.stepper .s { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: var(--muted); min-width: 0; }
-.stepper .s i { height: 6px; border-radius: 3px; background: var(--track); }
+.stepper .s { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--muted); min-width: 0; }
+.stepper .s i { height: 7px; border-radius: 3px; background: var(--track); }
 .stepper .s.done i { background: var(--ok); } .stepper .s.done { color: var(--text2); }
 .stepper .s.cur i { background: var(--accent); } .stepper .s.cur { color: var(--text); font-weight: 600; }
 .stepper .s.wait i { background: var(--warn); } .stepper .s.stale i { background: var(--err); }
@@ -211,6 +223,7 @@ dialog.confirm.pdlg .fld .custom { align-items: center; justify-content: flex-st
 .menu-pop.right { right: 0; } .menu-pop.left { left: 0; }
 .menu-item { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; padding: 7px 10px; border: 0; border-radius: 8px; background: none; color: var(--text);
   font-size: 13px; font-weight: 600; text-align: left; text-decoration: none !important; }
+.menu-item.danger { color: var(--err); }
 .menu-item:hover, .menu-item:focus-visible { background: color-mix(in srgb, var(--text) 7%, transparent); }
 /* 떠 있는 메뉴 바탕(--raised) 위의 작은 글: --muted 는 어두운 테마에서 4.15:1 이라 --text2 */
 .menu-item .hint { font-size: 11.5px; font-weight: 400; line-height: 1.4; word-break: break-all; color: var(--text2); }
@@ -447,9 +460,13 @@ dialog.prompter::backdrop { background: #000; }
 .lec-cta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .lec-cta span { flex: 1; min-width: 220px; }
 .lec-yt, .lec-settings, .lec-steps { margin-bottom: 12px; }
-.lec-yt h2, .lec-settings h2, .lec-steps h2 { margin: 0 0 8px; font-size: 15px; }
+.lec-yt h2, .lec-steps h2 { margin: 0 0 8px; font-size: 15px; }
 .lec-steps h2 { margin: 0; }
-.lec-settings { display: flex; flex-direction: column; gap: 10px; }
+.lec-yt .row > .sp, .lec-steps .row > .sp, .lec-actions > .sp { flex: 1; }
+.lec-steps p { margin: 10px 0 0; }
+.lec-settings > summary { cursor: pointer; }
+.lec-settings[open] > summary { margin-bottom: 14px; }
+.lec-settings > .row, .lec-settings > .fld { margin-top: 10px; }
 .lec-toggle { gap: 10px; align-items: flex-start; cursor: pointer; }
 .lec-ep { margin-bottom: 10px; display: flex; flex-direction: column; gap: 8px; }
 .lec-ep-head { gap: 8px; flex-wrap: wrap; align-items: center; }
