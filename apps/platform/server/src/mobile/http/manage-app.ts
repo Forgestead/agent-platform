@@ -1,13 +1,14 @@
 import { Hono } from 'hono';
 import QRCode from 'qrcode';
 
-import type { DeviceView, MobileStatus, PairingStarted, TailscaleResult } from '../../api/mobile.ts';
+import type { DeviceView, MobileStatus, PairingStarted, TailscaleResult, TailscaleView } from '../../api/mobile.ts';
 import type { ConfirmService } from '../devices/confirm.ts';
 import type { PairingService } from '../devices/pairing.ts';
 import type { Device, DeviceStore } from '../devices/store.ts';
 import { badInput, HubError, notFound } from '../errors.ts';
 import type { Peers } from '../peers.ts';
 import type { MobileSettings } from '../settings.ts';
+import type { Tailscale } from '../tailscale.ts';
 import { errorResponse, notFoundResponse, readBody } from './respond.ts';
 import { appBuilt } from './web-app.ts';
 
@@ -20,8 +21,8 @@ export interface ManageDeps {
   readonly confirm: ConfirmService;
   readonly peers: Peers;
   readonly problem: string | null;
-  /** 「Tailscale 로 연결」(시험은 가짜) */
-  readonly connectTailscale: () => Promise<TailscaleResult>;
+  /** Tailscale 상태와 연결(시험은 가짜) */
+  readonly tailscale: Pick<Tailscale, 'connect' | 'view'>;
   readonly appDir?: string;
 }
 
@@ -72,8 +73,12 @@ export function manageApp(d: ManageDeps): Hono {
     return c.json({ ok: true, result: '저장했습니다.' });
   });
 
+  app.get('/tailscale', async (c) => {
+    return c.json((await d.tailscale.view(d.settings.get().publicUrl)) satisfies TailscaleView);
+  });
+
   app.post('/tailscale', async (c) => {
-    const result = await d.connectTailscale();
+    const result = await d.tailscale.connect();
     if (result.ok) {
       d.settings.update({ publicUrl: result.publicUrl });
     }

@@ -1,9 +1,13 @@
+import { isWindows } from '@forgestead/agent-core/platform/os.ts';
 import { describe, expect, test } from 'bun:test';
 
-import { type CommandOutput, connectTailscale } from '../../src/mobile/tailscale.ts';
+import { Tailscale } from '../../src/mobile/tailscale.ts';
+import { type CommandOutput, runCommand, type RunTailscale } from '../../src/mobile/tailscale-cli.ts';
 
 const PORT = 8801;
 const RUNNING = { BackendState: 'Running', Self: { DNSName: 'my-mac.tail1234.ts.net.' } };
+
+const connectTailscale = (exec: RunTailscale | null, port: number) => new Tailscale(() => exec, port).connect();
 
 function cli(answers: { status?: unknown; serving?: unknown; serve?: CommandOutput }) {
   const calls: string[] = [];
@@ -62,5 +66,112 @@ describe('Tailscale 로 연결', () => {
     const off = cli({ status: { BackendState: 'NeedsLogin' } });
     expect(await connectTailscale(off.exec, PORT)).toMatchObject({ ok: false });
     expect(off.calls).toEqual(['status --json']);
+  });
+
+  test('허용을 기다리며 끝나지 않는 명령도 나온 링크를 돌려준다', async () => {
+    const link = 'https://login.tailscale.com/f/serve?node=abc';
+    const t = cli({ serve: { code: null, text: `To enable, visit:\n\n   ${link}` } });
+    expect(await connectTailscale(t.exec, PORT)).toMatchObject({ ok: false, link });
+  });
+
+  test('응답이 없으면 로그인 문제로 말하지 않고 응답이 없다고 알린다', async () => {
+    const silent = (): Promise<CommandOutput> => Promise.resolve({ code: null, text: '', timedOut: true });
+    const r = await connectTailscale(silent, PORT);
+    expect(r.ok).toBe(false);
+    expect(r.result).toContain('응답하지 않습니다');
+  });
+});
+
+describe('Tailscale 상태', () => {
+  const PC = 'my-mac.tail1234.ts.net';
+  const URL = `https://${PC}`;
+  const SERVING = { Web: { [`${PC}:443`]: { Handlers: { '/': { Proxy: 'http://127.0.0.1:8801' } } } } };
+  const HTTPS = { ...RUNNING, Version: '1.106.7-t1-g2', CertDomains: [PC] };
+  const look = async (exec: RunTailscale | null, publicUrl: string | null = null) => {
+    const { steps } = await new Tailscale(() => exec, PORT).view(publicUrl);
+    return Object.fromEntries(steps.map((s) => [s.id, s]));
+  };
+  const states = (r: Awaited<ReturnType<typeof look>>): string =>
+    Object.values(r)
+      .map((s) => s?.state)
+      .join(' ');
+
+  test('설치 전이면 설치만 할 일이고 나머지는 기다린다', async () => {
+    expect(states(await look(null))).toBe('todo waiting waiting waiting waiting');
+  });
+
+  test('로그인 전, 꺼짐, 승인 대기, 앱 꺼짐, 응답 없음을 서로 다른 말로 알린다', async () => {
+    const details = await Promise.all(
+      ['NeedsLogin', 'Stopped', 'NeedsMachineAuth', 'Starting'].map(async (BackendState) => {
+        const r = await look(cli({ status: { BackendState } }).exec);
+        expect(states(r)).toBe('ok todo waiting waiting waiting');
+        return r.login?.detail;
+      }),
+    );
+    const off = await look(() => Promise.resolve({ code: 1, text: 'failed to connect to local Tailscale service' }));
+    const silent = await look(() => Promise.resolve({ code: null, text: '', timedOut: true }));
+    expect(new Set([...details, off.login?.detail, silent.login?.detail]).size).toBe(6);
+  });
+
+  test('HTTPS 를 켜지 않았으면 켜는 곳을 알리고, 주소는 기다린다', async () => {
+    const r = await look(cli({}).exec);
+    expect(states(r)).toBe('ok ok todo waiting todo');
+    expect(r.https?.link).toBe('https://login.tailscale.com/admin/dns');
+  });
+
+  test('다 되면 모두 완료다. 폰은 같은 테일넷의 iOS, Android 기기를 본다', async () => {
+    const Peer = { a: { HostName: 'iphone', OS: 'iOS', Online: true }, b: { HostName: 'nas', OS: 'linux', Online: true } };
+    const r = await look(cli({ status: { ...HTTPS, Peer }, serving: SERVING }).exec, URL);
+    expect(states(r)).toBe('ok ok ok ok ok');
+    expect(r.install?.detail).toBe('버전 1.106.7');
+    expect(r.phone?.detail).toBe('iphone 온라인');
+  });
+
+  test('저장된 주소로 이어져 있지 않으면 다시 연결하라고 알린다', async () => {
+    expect((await look(cli({ status: HTTPS }).exec, URL)).address).toMatchObject({ state: 'todo' });
+    expect((await look(cli({ status: HTTPS, serving: SERVING }).exec, URL)).address).toMatchObject({ state: 'ok' });
+  });
+
+  test('상태는 바뀔 때만 적고, 실패한 명령의 출력은 기록에 남긴다', async () => {
+    const t = new Tailscale(
+      () => cli({ status: HTTPS, serve: { code: 1, text: 'boom' } }).exec,
+      PORT,
+      () => 7,
+    );
+    await t.view(null);
+    await t.view(null);
+    expect((await t.view(null)).log).toEqual([{ at: 7, text: 'Tailscale 상태: Running, HTTPS 켜짐', error: false }]);
+    expect((await t.connect()).ok).toBe(false);
+    expect((await t.view(null)).log.filter((l) => l.error).map((l) => l.text)).toEqual(['boom', expect.stringContaining('종료 코드 1')]);
+  });
+
+  test('연결하는 중에 다시 누르면 명령을 또 돌리지 않는다', async () => {
+    const c = cli({ status: HTTPS });
+    const t = new Tailscale(() => c.exec, PORT);
+    await Promise.all([t.connect(), t.connect()]);
+    expect(c.calls.filter((x) => x.startsWith('serve --bg'))).toHaveLength(1);
+  });
+});
+
+// 스크립트가 진짜 명령을 자식으로 띄우는 꼴(macOS 의 /usr/local/bin/tailscale)
+describe.skipIf(isWindows())('명령 돌리기', () => {
+  const wrapped = (body: string): string[] => ['sh', '-c', `sh -c '${body}'; true`];
+
+  test('찾던 글이 나오면 명령이 끝나지 않아도 바로 돌아온다', async () => {
+    const started = Date.now();
+    const r = await runCommand(wrapped('echo "visit https://example.com/a"; sleep 30'), /https:\S+(?=\s)/, 20_000);
+    expect(r).toMatchObject({ code: null, text: 'visit https://example.com/a' });
+    expect(Date.now() - started).toBeLessThan(5_000);
+  });
+
+  test('상한이 지나면 자식이 출력을 붙잡고 있어도 돌아오고, 자식까지 끝낸다', async () => {
+    const r = await runCommand(wrapped('echo $$; sleep 30; true'), undefined, 500);
+    expect(r).toMatchObject({ code: null, timedOut: true });
+    await Bun.sleep(100);
+    expect(() => process.kill(Number(r.text), 0)).toThrow();
+  });
+
+  test('끝난 명령은 종료 코드와 글을 돌려준다', async () => {
+    expect(await runCommand(['sh', '-c', 'echo a; echo b >&2; exit 3'])).toEqual({ code: 3, text: 'a\n\nb' });
   });
 });

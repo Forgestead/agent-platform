@@ -1,12 +1,13 @@
-import type { DeviceView, MobileStatus, PairingStarted, TailscaleResult } from '@api/mobile.ts';
+import type { DeviceView, MobileStatus, PairingStarted } from '@api/mobile.ts';
 import type { OverviewView } from '@api/overview.ts';
-import { type FormEvent, useState } from 'react';
+import { useState } from 'react';
 
 import { api } from '../lib/api.ts';
 import { ago } from '../lib/overview.ts';
 import { usePolled } from '../lib/use-polled.ts';
 import { Empty, Head, Icon, PlatformIcon } from '../ui/bits.tsx';
 import { useAction } from '../ui/use-action.ts';
+import { MobileConnect } from './MobileConnect.tsx';
 
 const PHONE_ICON = 'M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 16 21H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3zM11 18h2';
 
@@ -30,7 +31,7 @@ export function Mobile({ view, now }: { readonly view: OverviewView; readonly no
           )}
           <div className="cols">
             <div className="stack">
-              <Address status={status} reload={reload} />
+              <MobileConnect status={status} reload={reload} />
               <Phones status={status} reload={reload} now={now} />
             </div>
             <div className="side">
@@ -41,65 +42,6 @@ export function Mobile({ view, now }: { readonly view: OverviewView; readonly no
         </>
       )}
     </>
-  );
-}
-
-function Address({ status, reload }: PartProps) {
-  const { busy, error, run } = useAction(reload);
-  const [answer, setAnswer] = useState<TailscaleResult | null>(null);
-  const [url, setUrl] = useState('');
-  const connect = async (): Promise<void> => {
-    setAnswer(null);
-    setAnswer(await api.mobile.tailscale());
-  };
-  const save = (e: FormEvent): void => {
-    e.preventDefault();
-    run(() => api.mobile.settings({ publicUrl: url }).then(() => setUrl('')));
-  };
-  return (
-    <section className="card">
-      <h2>연결</h2>
-      {status.publicUrl === null ? (
-        <p className="m">
-          PC와 폰에 <a href="https://tailscale.com/download">Tailscale</a>을 설치하고 같은 계정으로 로그인한 뒤 연결하세요. 내 기기에서만
-          열리는 주소가 만들어집니다.
-        </p>
-      ) : (
-        <p className="addr">{status.publicUrl}</p>
-      )}
-      <div className="acts">
-        <button type="button" className={`btn ${status.publicUrl === null ? 'primary' : ''}`} disabled={busy} onClick={() => run(connect)}>
-          {status.publicUrl === null ? 'Tailscale로 연결' : '다시 연결'}
-        </button>
-      </div>
-      {answer === null || answer.ok ? null : (
-        <p className="err-text">
-          {answer.result}{' '}
-          {answer.link === undefined ? null : (
-            <a href={answer.link} target="_blank" rel="noreferrer">
-              링크 열기
-            </a>
-          )}
-        </p>
-      )}
-      <details>
-        <summary>주소 직접 입력</summary>
-        <form className="acts" onSubmit={save}>
-          <input
-            type="url"
-            required
-            aria-label="폰에서 여는 주소"
-            placeholder="https://my-mac.tail1234.ts.net"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-          />
-          <button type="submit" className="btn" disabled={busy}>
-            저장
-          </button>
-        </form>
-      </details>
-      {error === null ? null : <p className="err-text">{error}</p>}
-    </section>
   );
 }
 

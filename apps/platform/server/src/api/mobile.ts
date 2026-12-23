@@ -58,6 +58,33 @@ export type TailscaleResult =
   /** `link` 가 있으면 사람이 그 주소를 열어 허락한 뒤 다시 누른다 */
   | { readonly ok: false; readonly result: string; readonly link?: string };
 
+/** 폰에서 열리기까지의 단계: 설치, 로그인과 연결, HTTPS 인증서, 이 PC 의 주소, 폰의 Tailscale */
+export type TailscaleStepId = 'install' | 'login' | 'https' | 'address' | 'phone';
+
+export interface TailscaleStep {
+  readonly id: TailscaleStepId;
+  /** `todo` 는 사람이 할 일이 있다. `waiting` 은 앞 단계가 끝나야 볼 수 있다 */
+  readonly state: 'ok' | 'todo' | 'waiting';
+  /** 지금 상태나 할 일 */
+  readonly detail?: string;
+  readonly link?: string;
+}
+
+export interface TailscaleLogLine {
+  readonly at: number;
+  readonly text: string;
+  readonly error: boolean;
+}
+
+/** `GET /api/mobile/tailscale` */
+export interface TailscaleView {
+  readonly steps: readonly TailscaleStep[];
+  /** Tailscale 이 스스로 알리는 문제 */
+  readonly health: readonly string[];
+  /** 연결 기록. 오래된 것부터 */
+  readonly log: readonly TailscaleLogLine[];
+}
+
 /** `POST /device/pair` 요청 */
 export interface PairRequest {
   readonly code: string;

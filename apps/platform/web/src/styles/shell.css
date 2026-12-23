@@ -78,6 +78,9 @@ a.r:hover { text-decoration: none; background: color-mix(in srgb, var(--text) 4%
 .card > .acts, .card details .acts { display: flex; margin-top: 12px; }
 .card h2 .btn, .card h2 .sw, .card h2 .icon-btn, .card h2 .checked { margin-left: auto; }
 .addr { font: 600 14px/1.5 var(--mono); user-select: all; }
+.steps { list-style: none; margin: 12px 0 0; padding: 0; } .steps li { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; } .steps li + li { border-top: 1px solid var(--line); }
+.steps .tick, .steps .dot { flex: none; margin-top: 2px; } .steps .dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line2); } .steps .todo .dot { border-color: var(--warn); }
+.steps .t { font-size: 13.5px; } .steps .waiting .t { color: var(--muted); }
 details { margin-top: 12px; font-size: 13px; color: var(--muted); } summary { cursor: pointer; }
 input[type="url"] { flex: 1; min-width: 0; height: 34px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--line2); background: var(--bg); color: var(--text); font: inherit; }
 .code { font: 700 20px/1.4 var(--mono); letter-spacing: .08em; }

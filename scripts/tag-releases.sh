@@ -44,8 +44,10 @@ for app in "$@"; do
     continue
   fi
   write_notes
-  # 한 저장소에 플랫폼 여럿의 릴리스가 있어 「최신」 표시는 붙이지 않는다
-  gh release create "$tag" --target "$sha" --title "$tag" --notes-file "$notes" --latest=false
+  # 한 저장소에 플랫폼 여럿의 릴리스가 있다. 처음 온 사람이 받을 통합 화면에만 「최신」 표시를 붙인다
+  latest=false
+  if [ "$app" = platform ]; then latest=true; fi
+  gh release create "$tag" --target "$sha" --title "$tag" --notes-file "$notes" --latest="$latest"
   gh workflow run release.yml --ref "$tag"
   echo "$tag: $sha 에 만들었습니다."
 done
