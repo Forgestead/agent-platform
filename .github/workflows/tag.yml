@@ -1,0 +1,36 @@
+# main 의 CI 가 통과하면, 플랫폼마다 server/package.json 의 버전에 맞는 태그(<플랫폼>-v<버전>)가 없을 때 그 커밋에 태그와
+# 릴리스를 만들고 release.yml 을 그 태그로 돌려 실행 파일을 올린다. 태그가 이미 있으면 아무것도 하지 않는다.
+# GITHUB_TOKEN 으로 만든 태그는 push 이벤트를 내지 않으므로 release.yml 을 직접 부른다. 손으로 태그를 만들지 않는다.
+name: tag
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+  pull-requests: read
+
+concurrency:
+  group: tag
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    # main 에 푸시해서 돈 CI 가 통과했을 때만(PR 의 CI 는 보지 않는다)
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && 'main' || github.event.workflow_run.head_sha }}
+      - name: 새 버전에 태그와 릴리스 만들기
+        run: bash scripts/tag-releases.sh dev research video
