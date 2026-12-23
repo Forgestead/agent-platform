@@ -75,7 +75,15 @@ export function forward(req: ForwardRequest): Promise<ForwardResponse> {
         controller = c;
       },
       cancel: () => {
-        socket.destroy();
+        const C = process.env.CXL ?? '';
+        if (C.includes('noclose')) controller = null;
+        if (C.includes('defer')) setImmediate(() => socket.destroy());
+        else if (C.includes('timer')) setTimeout(() => socket.destroy(), 20);
+        else if (C.includes('micro')) queueMicrotask(() => socket.destroy());
+        else if (C.includes('end')) socket.end();
+        else if (C.includes('reset')) socket.resetAndDestroy();
+        else if (C.includes('nothing')) void 0;
+        else socket.destroy();
       },
     });
     const FIX = process.env.FWD_FIX ?? '';

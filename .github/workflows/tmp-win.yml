@@ -12,16 +12,8 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with: { bun-version-file: .bun-version }
       - run: bun install --frozen-lockfile || bun install
-      - name: tests
-        working-directory: apps/platform/server
-        run: |
-          set +e
-          t() { n="$1"; shift; bun test --no-env-file test/app.test.ts test/mobile/proxy.test.ts "$@" > o.txt 2>&1; c=$?; echo "== $n exit=$c panic=$(grep -c 'panic' o.txt) step=$(grep -oE 'STEP [0-9]+' o.txt | tail -1)"; }
-          sed -i 's/      tab.abort();/      tab.abort(); process.stderr.write("STEP 0\\n");/' test/app.test.ts
-          t base
-          sed "s#await shell.server.stop(true);#await shell.server.stop(false);#" -i test/app.test.ts; t nostop; git checkout test/app.test.ts
       - name: script
         run: |
           set +e
-          for k in 1 2; do for c in fetch raw; do for v in relay direct; do for n in stop go; do
-            bun --no-env-file tmp-win/tab.ts $c $v $n > out.txt 2>&1; x=$?; echo "== $c $v $n exit=$x: $(grep '^\[' out.txt | tail -1)"; done; done; done; done
+          for x in base noclose defer defer-noclose timer timer-noclose micro end end-noclose reset nothing; do for k in 1 2; do for c in raw; do
+            CXL=$x bun --no-env-file tmp-win/tab.ts $c relay go > out.txt 2>&1; e=$?; echo "== $x $c exit=$e: $(grep '^\[' out.txt | tail -1)"; done; done; done
