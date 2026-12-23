@@ -39,6 +39,35 @@
     --fail-bg: #451a17;
   }
 }
+:root[data-platform='research'],
+[data-tint='research'] {
+  --accent: #0b7a8f;
+  --mine: #d6f0f5;
+}
+:root[data-platform='video'],
+[data-tint='video'] {
+  --accent: #c2257a;
+  --mine: #fbe0ee;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-platform='research'],
+  [data-tint='research'] {
+    --accent: #5cc8da;
+    --on-accent: #06232a;
+    --mine: #12404a;
+  }
+  :root[data-platform='video'],
+  [data-tint='video'] {
+    --accent: #f58cc0;
+    --on-accent: #35091f;
+    --mine: #4f1d38;
+  }
+}
+/* 홈의 목록에서 어느 플랫폼의 일인지 */
+.tint {
+  color: var(--accent);
+  font-weight: 600;
+}
 * {
   box-sizing: border-box;
 }

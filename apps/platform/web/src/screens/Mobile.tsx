@@ -3,9 +3,9 @@ import type { OverviewView } from '@api/overview.ts';
 import { type FormEvent, useState } from 'react';
 
 import { api } from '../lib/api.ts';
-import { ago, PLAIN_ICON } from '../lib/overview.ts';
+import { ago } from '../lib/overview.ts';
 import { usePolled } from '../lib/use-polled.ts';
-import { Empty, Head, Icon } from '../ui/bits.tsx';
+import { Empty, Head, Icon, PlatformIcon } from '../ui/bits.tsx';
 import { useAction } from '../ui/use-action.ts';
 
 const PHONE_ICON = 'M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 16 21H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3zM11 18h2';
@@ -242,7 +242,7 @@ function OnPhone({ view, status }: { readonly view: OverviewView; readonly statu
         {status.platforms.map((p) => (
           <li key={p.id} className="r">
             <span className="who">
-              <Icon d={view.platforms.find((x) => x.id === p.id)?.icon ?? PLAIN_ICON} />
+              <PlatformIcon p={view.platforms.find((x) => x.id === p.id)} />
               {p.label}
             </span>
             <span className="b" />

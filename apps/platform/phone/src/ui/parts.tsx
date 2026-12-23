@@ -1,3 +1,4 @@
+import type { HubPlatformId } from '@api/mobile.ts';
 import { type ReactNode, useState } from 'react';
 
 import { ago, type Tone } from '../lib/format.ts';
@@ -42,6 +43,8 @@ export function Section({ title, aside, children }: { readonly title: string; re
 
 export interface RowProps {
   readonly href?: string;
+  /** 여러 플랫폼이 섞인 목록에서 어느 플랫폼의 일인지 */
+  readonly platform?: HubPlatformId;
   readonly title: string;
   readonly meta?: string;
   readonly label?: string;
@@ -50,14 +53,24 @@ export interface RowProps {
 }
 
 /** 목록의 한 줄. 주소가 있으면 눌러서 연다 */
-export function Row({ href, title, meta, label, tone = 'muted', at }: RowProps) {
+export function Row({ href, platform, title, meta, label, tone = 'muted', at }: RowProps) {
   const time = ago(at);
   const body = (
     <>
       <span className="row-main">
         <span className="row-title">{title}</span>
-        {(meta !== undefined || time !== '') && (
-          <span className="row-meta">{[meta, time].filter((x) => x !== undefined && x !== '').join(', ')}</span>
+        {(platform !== undefined || meta !== undefined || time !== '') && (
+          <span className="row-meta">
+            {platform !== undefined && (
+              <>
+                <span className="tint" data-tint={platform}>
+                  {PLATFORM_NAMES[platform]}
+                </span>
+                {', '}
+              </>
+            )}
+            {[meta, time].filter((x) => x !== undefined && x !== '').join(', ')}
+          </span>
         )}
       </span>
       {label !== undefined && <Badge tone={tone}>{label}</Badge>}
@@ -77,7 +90,8 @@ export function HomeRow({ item }: { readonly item: HomeItem }) {
     <Row
       href={item.href}
       title={item.title}
-      meta={`${PLATFORM_NAMES[item.platform]}, ${item.meta}`}
+      platform={item.platform}
+      meta={item.meta}
       label={item.label}
       tone={item.tone}
       at={item.at === Number.MAX_SAFE_INTEGER ? null : item.at}

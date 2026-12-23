@@ -3,12 +3,14 @@ import type { InstallJob, PlatformUpdate } from '@api/updates.ts';
 import { useState } from 'react';
 
 import { api } from '../lib/api.ts';
-import { isOn, PLAIN_ICON } from '../lib/overview.ts';
+import { isOn } from '../lib/overview.ts';
 import { refresh } from '../lib/store.ts';
 import { usePolled } from '../lib/use-polled.ts';
-import { Head, Icon, StateBadge } from '../ui/bits.tsx';
+import { Head, Icon, PlatformIcon, StateBadge } from '../ui/bits.tsx';
 import { DOWNLOAD_ICON, NewShell, UpdateCheck } from '../ui/updates.tsx';
 import { useAction } from '../ui/use-action.ts';
+
+const TRASH_ICON = 'M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5';
 
 const PHASE: Readonly<Record<InstallJob['phase'], string>> = { downloading: '다운로드 중', checking: '확인 중', replacing: '설치 중' };
 
@@ -16,7 +18,7 @@ export function Platforms({ view, now }: { readonly view: OverviewView; readonly
   const updates = usePolled(api.updates.view, 1_500);
   return (
     <>
-      <Head title="플랫폼" sub="사용할 플랫폼을 활성화하세요. 활성화한 플랫폼은 Forgestead와 함께 시작됩니다.">
+      <Head title="플랫폼" sub="필요한 플랫폼을 설치하고 활성화하세요. 활성화한 플랫폼은 Forgestead와 함께 시작됩니다.">
         {updates.value === null ? null : <UpdateCheck view={updates.value} reload={updates.reload} now={now} />}
       </Head>
       {updates.value === null ? null : <NewShell shell={updates.value.shell} />}
@@ -80,7 +82,7 @@ function Platform({ p, update, reload }: PlatformProps) {
     <li className={`plat ${on || job !== null ? '' : 'idle'}`}>
       <div className="line">
         <span className="mark">
-          <Icon d={p.icon ?? PLAIN_ICON} />
+          <PlatformIcon p={p} />
         </span>
         <span className="b">
           <span className="t">{p.label}</span>
@@ -94,31 +96,41 @@ function Platform({ p, update, reload }: PlatformProps) {
           </button>
         ) : null}
         {p.state === 'missing' ? null : (
-          <>
-            {update === undefined || update.installed === null ? null : (
-              <button type="button" className="btn sm quiet" disabled={moving} onClick={remove}>
-                제거
-              </button>
-            )}
+          <span className="ctl">
             <label
-              className="sw"
+              className="onoff"
               title={
                 on
                   ? '비활성화하면 바로 종료되고, 다시 활성화할 때까지 시작되지 않습니다'
                   : '활성화하면 바로 시작되고, Forgestead와 함께 시작됩니다'
               }
             >
-              <input
-                type="checkbox"
-                role="switch"
-                aria-label={`${p.label} 활성화`}
-                checked={on}
-                disabled={moving}
-                onChange={(e) => enable(e.target.checked)}
-              />
-              <i />
+              <span aria-hidden="true">{on ? '활성화됨' : '비활성화됨'}</span>
+              <span className="sw">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  aria-label={`${p.label} 활성화`}
+                  checked={on}
+                  disabled={moving}
+                  onChange={(e) => enable(e.target.checked)}
+                />
+                <i />
+              </span>
             </label>
-          </>
+            {update === undefined || update.installed === null ? null : (
+              <button
+                type="button"
+                className="btn sm trash"
+                title={`${p.label} 플랫폼을 이 컴퓨터에서 제거`}
+                disabled={moving}
+                onClick={remove}
+              >
+                <Icon d={TRASH_ICON} size={15} />
+                제거
+              </button>
+            )}
+          </span>
         )}
       </div>
       {why === null ? null : <p className="err-text">{why}</p>}
@@ -134,8 +146,11 @@ function Install({
   busy,
   onInstall,
 }: Pick<PlatformProps, 'p' | 'update'> & { readonly busy: boolean; readonly onInstall: () => void }) {
-  if (update === undefined || update.latest === null || update.job !== null) {
+  if (update === undefined || update.job !== null) {
     return null;
+  }
+  if (update.latest === null) {
+    return p.state === 'missing' ? <span className="m">업데이트를 확인하면 설치할 수 있습니다</span> : null;
   }
   const { version, bytes } = update.latest;
   if (update.installed === null) {
