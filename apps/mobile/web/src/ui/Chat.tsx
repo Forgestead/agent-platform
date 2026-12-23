@@ -1,0 +1,126 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { errorText } from '../lib/hub.ts';
+import { clock, type Tone } from '../lib/format.ts';
+import { Md } from './Md.tsx';
+import { Badge } from './parts.tsx';
+import { toast } from './toast.tsx';
+
+/** 대화 한 차례: 내가 보낸 글과 답 */
+export function Turn({
+  mine,
+  answer,
+  error,
+  at,
+  status,
+  children,
+}: {
+  readonly mine: string;
+  readonly answer: string | null;
+  readonly error: string | null;
+  readonly at?: string | number | null;
+  readonly status?: { readonly label: string; readonly tone: Tone } | null;
+  /** 답이 나오기 전의 진행 */
+  readonly children?: ReactNode;
+}) {
+  return (
+    <div className="turn">
+      <div className="bubble mine">
+        <p>{mine}</p>
+        <time>{clock(at)}</time>
+      </div>
+      {children}
+      {(answer !== null || error !== null || status != null) && (
+        <div className="bubble theirs">
+          {answer !== null && <Md text={answer} />}
+          {error !== null && <p className="error">{error}</p>}
+          {status != null && <Badge tone={status.tone}>{status.label}</Badge>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * 글 보내기 칸. 보내지 못하면 쓴 글을 그대로 둔다. `blocked` 는 지금 보낼 수 없는 이유다(쓰기는 된다).
+ */
+export function Composer({
+  placeholder,
+  send,
+  blocked = null,
+  children,
+}: {
+  readonly placeholder: string;
+  readonly send: (text: string) => Promise<string | void>;
+  readonly blocked?: string | null;
+  readonly children?: ReactNode;
+}) {
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const box = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (el !== null) {
+      el.style.height = 'auto';
+      el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+    }
+  }, [text]);
+  const submit = async (): Promise<void> => {
+    setBusy(true);
+    try {
+      const done = await send(text.trim());
+      setText('');
+      toEnd();
+      if (typeof done === 'string') {
+        toast(done);
+      }
+    } catch (e) {
+      toast(errorText(e), 'fail');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form
+      className="composer"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      {blocked !== null && <p className="blocked">{blocked}</p>}
+      {children}
+      <div className="composer-row">
+        <textarea ref={box} rows={1} value={text} placeholder={placeholder} aria-label={placeholder} onChange={(e) => setText(e.target.value)} />
+        <button className="send" disabled={busy || blocked !== null || text.trim() === ''} aria-label="보내기">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 19V5M5 12l7-7 7 7" />
+          </svg>
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** 보낸 글이 보이게 끝으로 내린다(화면이 바뀐 뒤에) */
+function toEnd(): void {
+  requestAnimationFrame(() => {
+    const main = document.querySelector('main');
+    main?.scrollTo({ top: main.scrollHeight });
+  });
+}
+
+/** 대화 화면은 처음 열 때와 새 글이 올 때 끝으로 내린다. 위를 읽고 있으면 그대로 둔다. `openAtEnd` 가 false 면 처음에는 위에서 연다. */
+export function useStickToEnd(mark: string | null, openAtEnd = true): void {
+  const first = useRef(true);
+  useEffect(() => {
+    const main = document.querySelector('main');
+    if (main === null || mark === null) {
+      return;
+    }
+    const near = main.scrollHeight - main.scrollTop - main.clientHeight < 260;
+    if (first.current ? openAtEnd : near) {
+      main.scrollTop = main.scrollHeight;
+    }
+    first.current = false;
+  }, [mark]);
+}
