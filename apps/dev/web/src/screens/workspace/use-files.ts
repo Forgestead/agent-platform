@@ -1,3 +1,4 @@
+import { appUrl } from '@forgestead/contract/base.ts';
 import { useRef } from 'react';
 
 import { KEYS, writeJson, writeText } from '../../lib/storage.ts';
@@ -37,7 +38,7 @@ export function useFiles(selRef: Conversation['selRef'], panel: FilePanelApi, la
     if (f !== null) {
       writeText(KEYS.wsFilePrefix + ws, f);
     }
-    const w = window.open(`/workspace${hashOf(ws, null, true)}`, `da-ws-pop-${ws}`, 'popup,width=1180,height=920');
+    const w = window.open(appUrl(`/workspace${hashOf(ws, null, true)}`), `da-ws-pop-${ws}`, 'popup,width=1180,height=920');
     if (w === null) {
       toast('새 창이 차단되었습니다. 브라우저의 팝업 허용을 확인하세요.', 'warn');
       return;

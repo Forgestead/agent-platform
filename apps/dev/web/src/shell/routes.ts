@@ -1,4 +1,5 @@
 import { type Screen, screenOf, SCREENS } from '@api/screens.ts';
+import { localPath } from '@forgestead/contract/base.ts';
 
 /** 탭 이동의 목적지: 화면 + 주소의 `#…`. */
 export interface Target {
@@ -21,7 +22,8 @@ export function targetOf(url: string, origin: string): Target | null {
   if (u.origin !== origin) {
     return null;
   }
-  const screen = screenOf(u.pathname);
+  const path = localPath(u.pathname);
+  const screen = path === null ? null : screenOf(path);
   return screen === null ? null : { screen, hash: u.hash === '#' ? '' : u.hash };
 }
 

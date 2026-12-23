@@ -11,6 +11,7 @@
     "format": "bun --bun eslint --fix . && bun --bun prettier --write ."
   },
   "dependencies": {
+    "@forgestead/contract": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

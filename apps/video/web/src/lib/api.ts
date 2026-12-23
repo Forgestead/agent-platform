@@ -31,6 +31,7 @@ import type {
   SystemStatus,
   UploadResult,
 } from '@api/types.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 
 import type { EditPayload } from './script-edit.ts';
 
@@ -61,7 +62,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   }
   let res: Response;
   try {
-    res = await fetch(path, init);
+    res = await fetch(appUrl(path), init);
   } catch {
     throw new ApiError(0, '서버에 연결하지 못했습니다. Video Agent 가 켜져 있는지 보세요.');
   }
@@ -104,7 +105,7 @@ export function exportUrl(projectId: number, stage: StageName, versionId: number
 async function text(path: string): Promise<string> {
   let res: Response;
   try {
-    res = await fetch(path);
+    res = await fetch(appUrl(path));
   } catch {
     throw new ApiError(0, '서버에 연결하지 못했습니다. Video Agent 가 켜져 있는지 보세요.');
   }

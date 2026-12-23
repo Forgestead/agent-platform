@@ -65,7 +65,8 @@ export function cleanEnv(env: EnvMap = process.env, extra: readonly string[] = [
   const more = new Set(extra.map((k) => k.trim().toLowerCase()));
   const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(env)) {
-    if (value !== undefined && !isSecretKey(key) && !more.has(key.toLowerCase())) {
+    // 실행 방식은 틀이 띄운 플랫폼 하나의 것이다. 그 자식이 물려받으면 감시자가 있는 줄 안다
+    if (value !== undefined && key !== 'FORGESTEAD_RUN_MODE' && !isSecretKey(key) && !more.has(key.toLowerCase())) {
       out[key] = value;
     }
   }

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
+import { appUrl, localPath, readBase } from '../src/base.ts';
 import { buildStatus, clip } from '../src/build.ts';
 import { compatibility, CONTRACT_VERSION, type Manifest, validPlatformId } from '../src/manifest.ts';
 import { LIST_MAX, parseManifest, parseStatus } from '../src/parse.ts';
@@ -132,5 +133,28 @@ describe('상태 만들기', () => {
   test('자를 때 글자를 반으로 가르지 않는다', () => {
     expect(clip('ab😀cd', 4)).toBe('ab…');
     expect(clip('두 줄\n  글', 10)).toBe('두 줄 글');
+  });
+});
+
+describe('화면 주소의 앞부분', () => {
+  test('붙이고 뗀다. 혼자 띄우면 그대로', () => {
+    expect([
+      appUrl('/agent#s=1', '/dev'),
+      appUrl('#maintain', '/dev'),
+      appUrl('https://a.example/', '/dev'),
+      appUrl('//a.example', '/dev'),
+    ]).toEqual(['/dev/agent#s=1', '#maintain', 'https://a.example/', '//a.example']);
+    expect([appUrl('/agent', ''), localPath('/agent', '')]).toEqual(['/agent', '/agent']);
+    expect(['/dev', '/dev/', '/dev/agent', '/device/agent', '/research/'].map((p) => localPath(p, '/dev'))).toEqual([
+      '/',
+      '/',
+      '/agent',
+      null,
+      null,
+    ]);
+  });
+
+  test('틀이 넣은 꼴만 받는다', () => {
+    expect(['/dev', null, '', 'dev', '/dev/', '//evil.example', '/a/b'].map(readBase)).toEqual(['/dev', '', '', '', '', '', '']);
   });
 });

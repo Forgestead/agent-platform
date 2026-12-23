@@ -1,4 +1,5 @@
 import { EPISODE_STATUS_LABELS, type EpisodeView, PRIVACY_LABELS, type VideoStats } from '@api/lecture.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import { type ChangeEvent, useEffect, useState } from 'react';
 
 import { api } from '../../lib/api.ts';
@@ -123,7 +124,7 @@ function EpisodeDetail({ ep }: { readonly ep: EpisodeView }) {
         // 같은 편을 다시 만들면 주소가 같아 옛 영상이 보이지 않게 길이를 붙인다
         <video
           className="lec-video"
-          src={`${ep.videoUrl}?v=${ep.videoSec ?? 0}`}
+          src={appUrl(`${ep.videoUrl}?v=${ep.videoSec ?? 0}`)}
           poster={`${ep.videoUrl.replace(/episode\.mp4$/, 'poster.png')}?v=${ep.videoSec ?? 0}`}
           controls
           preload="metadata"

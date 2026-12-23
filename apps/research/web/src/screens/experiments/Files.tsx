@@ -1,4 +1,5 @@
 import type { CsvView, FileView } from '@api/views.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import { useState } from 'react';
 
 import { api, errorText } from '../../lib/api.ts';
@@ -44,8 +45,13 @@ export function Files({
           <div className="img-grid">
             {images.map((f) => (
               <figure key={f.path} className="img-fig">
-                <a href={api.fileUrl(projectId, f.path)} target="_blank" rel="noopener noreferrer" title={`${f.name} 크게 보기(새 탭)`}>
-                  <img src={`${api.fileUrl(projectId, f.path)}&v=${f.modifiedAt}`} alt={f.name} loading="lazy" />
+                <a
+                  href={appUrl(api.fileUrl(projectId, f.path))}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={`${f.name} 크게 보기(새 탭)`}
+                >
+                  <img src={appUrl(`${api.fileUrl(projectId, f.path)}&v=${f.modifiedAt}`)} alt={f.name} loading="lazy" />
                 </a>
                 <figcaption>
                   <span className="mono">{f.name}</span>
@@ -87,7 +93,7 @@ export function Files({
                   <td className="f-act">
                     <a
                       className="icon-btn sm bare"
-                      href={api.fileUrl(projectId, f.path, true)}
+                      href={appUrl(api.fileUrl(projectId, f.path, true))}
                       download={f.name}
                       aria-label={`${f.name} 내려받기`}
                       title="내려받기"
@@ -164,10 +170,10 @@ function CsvPreview({ projectId, f, artifact }: { readonly projectId: number; re
             <div className="row csv-foot">
               <span className="hint">{data.truncated ? '앞 50행만 보입니다.' : `${rows.length}행`}</span>
               <span className="sp" />
-              <a className="btn xs" href={api.fileUrl(projectId, f.path)} target="_blank" rel="noopener noreferrer">
+              <a className="btn xs" href={appUrl(api.fileUrl(projectId, f.path))} target="_blank" rel="noopener noreferrer">
                 <External size={11} /> 열기
               </a>
-              <a className="btn xs" href={api.fileUrl(projectId, f.path, true)} download={f.name}>
+              <a className="btn xs" href={appUrl(api.fileUrl(projectId, f.path, true))} download={f.name}>
                 <Download size={11} /> 내려받기
               </a>
             </div>

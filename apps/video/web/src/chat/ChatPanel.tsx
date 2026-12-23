@@ -1,6 +1,7 @@
 import { CHAT_MESSAGE_MAX_CHARS, type ChatTurn } from '@api/chat.ts';
 import type { ProjectScreen } from '@api/screens.ts';
 import { screenPath } from '@api/screens.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { api } from '../lib/api.ts';
@@ -217,7 +218,7 @@ function Turn({
         {state === 'failed' && <div className="callout err">답하지 못했습니다: {t.error ?? '알 수 없는 오류'}</div>}
         {state === 'stopped' && <span className="hint">멈췄습니다. 멈추기 전에 고친 것은 남아 있습니다.</span>}
         {t.changes.map((c) => (
-          <a key={c.label} className="cchg" href={screenPath({ screen: c.screen, projectId })} onClick={onLink}>
+          <a key={c.label} className="cchg" href={appUrl(screenPath({ screen: c.screen, projectId }))} onClick={onLink}>
             <b>고침: {c.label}</b>
             <span>{c.items.join(', ')}</span>
           </a>

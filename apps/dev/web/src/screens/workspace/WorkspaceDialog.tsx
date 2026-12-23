@@ -1,5 +1,6 @@
 import type { McpChoice, SkillChoice, WorkspaceRow } from '@api/lists.ts';
 import type { WorkspaceBrowse, WorkspaceViewError } from '@api/workspace.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 
 import { api, errorText } from '../../lib/api.ts';
@@ -255,7 +256,7 @@ export function WorkspaceDialog({
       <div className="wskills">
         {skills.length === 0 ? (
           <span className="none">
-            등록된 스킬이 없습니다. <a href="/settings#s=skills">설정 탭</a>의 스킬 구획에서 등록하면 여기서 고를 수 있습니다.
+            등록된 스킬이 없습니다. <a href={appUrl('/settings#s=skills')}>설정 탭</a>의 스킬 구획에서 등록하면 여기서 고를 수 있습니다.
           </span>
         ) : (
           skills.map((s) =>

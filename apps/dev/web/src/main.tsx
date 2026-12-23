@@ -2,6 +2,7 @@ import './styles/ui.css';
 import './styles/screens.css';
 
 import { screenOf } from '@api/screens.ts';
+import { here } from '@forgestead/contract/base.ts';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
@@ -22,7 +23,7 @@ import { Toasts } from './ui/toast.tsx';
  * 상단바·탭·알림함·다른 화면의 주기 조회가 없다(`screens/workspace/Pop.tsx`).
  */
 function workspacePop(): boolean {
-  return screenOf(location.pathname)?.id === 'workspace' && isPopHash(location.hash);
+  return screenOf(here())?.id === 'workspace' && isPopHash(location.hash);
 }
 
 installSelectPopup();

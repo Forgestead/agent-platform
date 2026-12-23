@@ -1,5 +1,6 @@
 import { FINDING_MAX, FINDING_SOURCE_LABELS } from '@api/research.ts';
 import type { FindingView } from '@api/views.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import { type FormEvent, useState } from 'react';
 
 import { api, errorText } from '../../lib/api.ts';
@@ -145,7 +146,7 @@ function FindingItem({ f, onRemove }: { readonly f: FindingView; readonly onRemo
       ) : (
         <a
           className="fd-main"
-          href={href}
+          href={appUrl(href)}
           onClick={(e) => {
             if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
               e.preventDefault();

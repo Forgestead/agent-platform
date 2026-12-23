@@ -44,7 +44,7 @@ cd hub && bun run start   # 웹앱을 빌드하고 허브를 띄운다. 허브�
   서명 글과 머리글은 허브 `hub/src/devices/signature.ts` 와 웹앱 `web/src/lib/signing.ts` 둘이 글자까지 같아야 한다. 바꾸면 둘 다 고치고
   `FSH1` 의 판을 올린다. `web/test/hub.test.ts` 가 허브 코드로 맞춰 본다.
 - 폰의 비밀 열쇠는 꺼낼 수 없는 WebCrypto 열쇠로 만들어 IndexedDB 에만 둔다(`web/src/lib/identity.ts`).
-- 제품으로 가는 요청은 `src/http/loopback-forward.ts` 의 소켓 클라이언트로만 보낸다. Bun 의 `fetch`, `node:http` 는
+- 제품으로 가는 요청은 core `http/loopback-forward.ts` 의 소켓 클라이언트로만 보낸다. Bun 의 `fetch`, `node:http` 는
   `HTTP_PROXY` 가 있으면 127.0.0.1 로 가는 요청도 프록시로 보낸다(core `loopback-http.ts` 실측).
 - 폰에서 막는 경로(`blockedForDevice`)와 넘기는 머리글 목록은 `src/http/proxy.ts` 한 곳이다.
 - 폰이 상태를 바꾸는 제품 요청은 패스키 확인이 있어야 한다. 허브가 막는다(`src/devices/confirm.ts`, 428). 화면에서만

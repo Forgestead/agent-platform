@@ -1,3 +1,5 @@
+import { appUrl } from '@forgestead/contract/base.ts';
+
 import { esc } from '../../lib/md-lite.ts';
 
 /**
@@ -118,7 +120,7 @@ function inline(raw: string, o: DocOptions): string {
     if (!IMAGE_EXT.test(p)) {
       return hold(fileLink(p, esc(a || p)), m); // svg 등: 그림으로 넣지 않고 그 파일을 여는 링크로
     }
-    return hold(`<img src="${attr(o.raw(p))}" alt="${attr(a)}">`, m);
+    return hold(`<img src="${attr(appUrl(o.raw(p)))}" alt="${attr(a)}">`, m);
   });
   // 3) 링크: http(s) 는 새 창, 스킴이 있거나 #… 면 글만, 나머지는 작업 공간 안의 파일
   s = s.replace(/\[([^[\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g, (m, label: string, url: string) => {

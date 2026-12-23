@@ -1,4 +1,5 @@
 import type { ReferenceView } from '@api/views.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import { useEffect, useState } from 'react';
 
 import { api, errorText, isAbort } from '../../lib/api.ts';
@@ -220,7 +221,7 @@ export function RefDetail({
             <Doc /> BibTeX 복사
           </button>
           {r.file === null ? null : (
-            <a className="btn sm" href={api.fileUrl(projectId, r.file)} target="_blank" rel="noopener noreferrer">
+            <a className="btn sm" href={appUrl(api.fileUrl(projectId, r.file))} target="_blank" rel="noopener noreferrer">
               <External /> PDF 열기
             </a>
           )}

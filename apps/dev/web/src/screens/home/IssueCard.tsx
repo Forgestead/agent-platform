@@ -1,4 +1,5 @@
 import type { AgentOverview, IssueSessionView } from '@api/agent.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import { useState } from 'react';
 
 import { api } from '../../lib/api.ts';
@@ -90,7 +91,7 @@ export function IssueCard({ ov, reload }: { readonly ov: AgentOverview | null; r
         </span>
         이슈 에이전트
         <span className="sp" />
-        <a className="more" href="/agent">
+        <a className="more" href={appUrl('/agent')}>
           대시보드 열기 <Arrow />
         </a>
       </h2>
@@ -162,7 +163,7 @@ export function IssueCard({ ov, reload }: { readonly ov: AgentOverview | null; r
           <div className="md-empty">세션 이력이 없습니다.</div>
         ) : (
           recent.map((x) => (
-            <a key={x.id} className="sess" href={`/agent#s=${x.id}`}>
+            <a key={x.id} className="sess" href={appUrl(`/agent#s=${x.id}`)}>
               <span className={`badge ${stateClass(x.state)}`}>{STATE_NAMES[x.state] ?? x.state}</span>
               <span className="ref">
                 {x.projectPath.split('/').pop()}#{x.issueNumber}
@@ -240,7 +241,7 @@ function ActiveSession({
           <span>{ago(s.updatedAt)}</span>
         </div>
         <div className="row" style={{ flexWrap: 'wrap' }}>
-          <a className="btn primary" href={`/agent#s=${s.id}`}>
+          <a className="btn primary" href={appUrl(`/agent#s=${s.id}`)}>
             {waiting ? (REVIEW_LABEL[s.state] ?? '검토하기') : '실시간 활동 보기'} <Arrow />
           </a>
           {/* 병합 대기의 「진행」은 병합이 아니다(정한 것 (ak)) — 병합은 SHA 를 확인하는 에이전트 화면의 버튼으로 */}

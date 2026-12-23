@@ -1,5 +1,6 @@
 import './settings.css';
 
+import { appUrl } from '@forgestead/contract/base.ts';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { Shown } from '../../lib/awake.tsx';
@@ -68,7 +69,7 @@ export function Settings({ hash }: ScreenProps) {
           {SECTIONS.map((s) => (
             <a
               key={s.id}
-              href={`/settings${sectionHash(s.id)}`}
+              href={appUrl(`/settings${sectionHash(s.id)}`)}
               data-sec={s.id}
               className={s.id === sec ? 'on' : undefined}
               aria-current={s.id === sec ? 'page' : undefined}

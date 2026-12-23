@@ -1,5 +1,6 @@
 import { PROJECT_SCREENS, projectIdOf, screenPath } from '@api/screens.ts';
 import type { ProjectDetail } from '@api/types.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import { useEffect } from 'react';
 
 import { chatPanel, useChatOpen } from '../chat/chat-store.ts';
@@ -100,7 +101,7 @@ export function App() {
             <div className="card empty">
               <b>프로젝트를 열지 못했습니다</b>
               <span>{project.error}</span>
-              <a className="btn" href="/" onClick={onLink}>
+              <a className="btn" href={appUrl('/')} onClick={onLink}>
                 보드로
               </a>
             </div>

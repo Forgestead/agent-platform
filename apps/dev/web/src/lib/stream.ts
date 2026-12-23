@@ -1,4 +1,5 @@
 import type { IssueEventView } from '@api/common.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 
 import { useAsleep } from './awake.tsx';
@@ -86,7 +87,7 @@ export function useAgentStream(screen: string, onEvent: (e: IssueEventView) => v
     let timer: ReturnType<typeof setTimeout> | undefined;
     let tries = 0;
     const connect = () => {
-      const s = new EventSource('/api/agent/stream');
+      const s = new EventSource(appUrl('/api/agent/stream'));
       es = s;
       setLive(screen, 'connecting');
       s.onopen = () => {

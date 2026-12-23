@@ -1,4 +1,5 @@
 import type { LiveMessage } from '@api/views.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 
 /**
@@ -47,7 +48,7 @@ export function startLive(): () => void {
   let opened = false;
   let stopped = false;
   const connect = () => {
-    const s = new EventSource('/api/events');
+    const s = new EventSource(appUrl('/api/events'));
     es = s;
     setState(opened ? 'retry' : 'connecting');
     s.onopen = () => {

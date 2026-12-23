@@ -1,3 +1,4 @@
+import { appUrl } from '@forgestead/contract/base.ts';
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
 /** 메뉴 항목: `href` 가 있으면 링크(내려받기), 없으면 단추. */
@@ -118,7 +119,7 @@ export function Menu(props: {
                 key={item.key}
                 role="menuitem"
                 className="menu-item"
-                href={item.href}
+                href={appUrl(item.href)}
                 download={item.download === true ? '' : undefined}
                 onClick={() => close(true)}
               >

@@ -4,8 +4,8 @@ import { connect, type Socket } from 'node:net';
  * 이 PC(127.0.0.1)의 제품으로 요청을 보내고 응답을 흘려 받는다(SSE 포함).
  *
  * `fetch` 나 `node:http` 를 쓰지 않는다. Bun 은 `HTTP_PROXY` 가 있으면 127.0.0.1 로 가는 요청도 프록시로 보낸다
- * (core `platform/loopback-http.ts` 머리 주석, Bun 1.3.14 실측). 그래서 core 와 같이 소켓을 직접 연다.
- * core 의 `loopbackGet` 은 GET 하나, 16KB 까지라 중계에 쓰지 못한다.
+ * (`platform/loopback-http.ts` 머리 주석, Bun 1.3.14 실측). 그래서 소켓을 직접 연다.
+ * `loopbackGet` 은 GET 하나, 16KB 까지라 중계에 쓰지 못한다. 폰 허브와 통합 틀이 함께 쓴다.
  *
  * - 주소는 받지 않는다. 포트만 받아 늘 127.0.0.1 로 붙고, 리다이렉트를 따르지 않는다.
  * - 요청은 `Connection: close` 로 보낸다. 응답 본문은 `Content-Length` 만큼, 조각 전송이면 풀어서, 둘 다 없으면 닫힐 때까지 읽는다.
@@ -19,7 +19,8 @@ export interface ForwardRequest {
   readonly path: string;
   /** 보낼 머리글(Host, Connection, Content-Length 는 여기서 붙인다) */
   readonly headers: Readonly<Record<string, string>>;
-  readonly body: Uint8Array;
+  /** 큰 파일은 흐름으로 준다. 길이를 모르면 조각으로 나눠 보낸다. */
+  readonly body: Uint8Array | { readonly stream: ReadableStream<Uint8Array>; readonly length: number | null };
   readonly signal: AbortSignal;
 }
 
@@ -55,8 +56,11 @@ export function forward(req: ForwardRequest): Promise<ForwardResponse> {
       }
       lines.push(`${name}: ${value}`);
     }
-    if (req.body.length > 0 || !['GET', 'HEAD'].includes(req.method)) {
-      lines.push(`Content-Length: ${req.body.length}`);
+    const { body: sent } = req;
+    if (sent.length === null) {
+      lines.push('Transfer-Encoding: chunked');
+    } else if (sent.length > 0 || !['GET', 'HEAD'].includes(req.method)) {
+      lines.push(`Content-Length: ${sent.length}`);
     }
     if (req.signal.aborted) {
       reject(new Error('중계를 끊었습니다.'));
@@ -90,7 +94,18 @@ export function forward(req: ForwardRequest): Promise<ForwardResponse> {
     const onAbort = (): void => fail(new Error('중계를 끊었습니다.'));
     req.signal.addEventListener('abort', onAbort, { once: true });
     socket.on('connect', () => {
-      socket.write(Buffer.concat([Buffer.from(`${lines.join('\r\n')}\r\n\r\n`, 'latin1'), Buffer.from(req.body)]));
+      const head = Buffer.from(`${lines.join('\r\n')}\r\n\r\n`, 'latin1');
+      if (sent instanceof Uint8Array) {
+        socket.write(Buffer.concat([head, Buffer.from(sent)]));
+      } else {
+        socket.write(head);
+        // 받는 쪽이 끝까지 읽지 않고 답할 수 있다(크기 초과). 그 답은 살린다
+        pump(sent.stream, sent.length === null, socket).catch((e: unknown) => {
+          if (!settled) {
+            fail(e instanceof Error ? e : new Error(String(e)));
+          }
+        });
+      }
     });
     socket.on('data', (chunk: Buffer) => {
       try {
@@ -127,6 +142,43 @@ export function forward(req: ForwardRequest): Promise<ForwardResponse> {
       }
       finish(socket, controller);
     });
+  });
+}
+
+/** 본문을 소켓이 받아 주는 만큼씩 보낸다. */
+async function pump(stream: ReadableStream<Uint8Array>, chunked: boolean, socket: Socket): Promise<void> {
+  const reader = stream.getReader();
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done || socket.destroyed) {
+        break;
+      }
+      if (value.length === 0) {
+        continue;
+      }
+      const piece = chunked ? Buffer.concat([Buffer.from(`${value.length.toString(16)}\r\n`), value, Buffer.from('\r\n')]) : value;
+      if (!socket.write(piece)) {
+        await drained(socket);
+      }
+    }
+    if (chunked && !socket.destroyed) {
+      socket.write('0\r\n\r\n');
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+}
+
+function drained(socket: Socket): Promise<void> {
+  return new Promise((done) => {
+    const end = (): void => {
+      socket.off('drain', end);
+      socket.off('close', end);
+      done();
+    };
+    socket.once('drain', end);
+    socket.once('close', end);
   });
 }
 

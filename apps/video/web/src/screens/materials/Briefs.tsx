@@ -1,4 +1,5 @@
 import type { AssetView, BriefView } from '@api/types.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import { useEffect, useRef, useState } from 'react';
 
 import { api, fileUrl } from '../../lib/api.ts';
@@ -74,7 +75,7 @@ function BriefCard({ b, onEdit }: { readonly b: AssetView; readonly onEdit: () =
         <button className="btn sm" onClick={onEdit}>
           고치기
         </button>
-        <a className="btn sm" href={fileUrl(b.projectId, b.path)} target="_blank" rel="noreferrer">
+        <a className="btn sm" href={appUrl(fileUrl(b.projectId, b.path))} target="_blank" rel="noreferrer">
           원문
         </a>
         <span style={{ flex: 1 }} />

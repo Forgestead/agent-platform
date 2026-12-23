@@ -9,6 +9,7 @@ import {
   type VerdictBy,
 } from '@api/research.ts';
 import type { JobStatus } from '@api/views.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import { type CSSProperties, type MouseEvent, type ReactNode, useState } from 'react';
 
 import { isLong, mdLite } from '../lib/md-lite.ts';
@@ -244,7 +245,7 @@ export function AppLink({
     navigate(href);
   };
   return (
-    <a href={href} className={className} title={title} onClick={onClick}>
+    <a href={appUrl(href)} className={className} title={title} onClick={onClick}>
       {children}
     </a>
   );

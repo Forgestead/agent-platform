@@ -1,4 +1,5 @@
 import type { ReferenceView } from '@api/views.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import { type DragEvent, Fragment, useEffect, useRef, useState } from 'react';
 
 import { api, errorText } from '../../lib/api.ts';
@@ -153,7 +154,7 @@ export function Library({
         {list.length > 0 ? (
           <a
             className="btn sm"
-            href={api.bibUrl(projectId)}
+            href={appUrl(api.bibUrl(projectId))}
             download
             title={`참고 문헌 ${list.length}편의 BibTeX 를 <프로젝트 이름>.bib 파일로 받습니다`}
           >

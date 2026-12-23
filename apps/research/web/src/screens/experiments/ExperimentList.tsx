@@ -1,4 +1,5 @@
 import type { ExperimentView } from '@api/views.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 
 import { MetricPanel } from '../../charts/MetricPanel.tsx';
 import { api, errorText } from '../../lib/api.ts';
@@ -133,7 +134,7 @@ function ExpCard({ e }: { readonly e: ExperimentView }) {
   return (
     <a
       className={`exp-card st-${e.status.toLowerCase()}${flashOn ? ' flash' : ''}`}
-      href={href}
+      href={appUrl(href)}
       onClick={(ev) => {
         if (ev.button === 0 && !ev.metaKey && !ev.ctrlKey && !ev.shiftKey) {
           ev.preventDefault();

@@ -1,6 +1,6 @@
 import type { PlatformId } from '@forgestead/agent-core/api/peers.ts';
 import { withDeadline } from '@forgestead/agent-core/platform/deadline.ts';
-import { forward } from '../http/loopback-forward.ts';
+import { forward } from '@forgestead/agent-core/http/loopback-forward.ts';
 import type { PeerFinder } from '../peers.ts';
 
 const READ_TIMEOUT_MS = 10_000;

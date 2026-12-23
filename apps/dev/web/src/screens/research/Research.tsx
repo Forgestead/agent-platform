@@ -3,6 +3,7 @@ import './research.css';
 import type { IssueEventView } from '@api/common.ts';
 import type { ResearchOverview, RoutineView } from '@api/lists.ts';
 import { RESEARCH_EVENT_BASE, type ResearchJobView } from '@api/research.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { api } from '../../lib/api.ts';
@@ -50,7 +51,7 @@ function toWorkspace(j: ResearchJobView): void {
     toast('넘겨줄 글을 저장하지 못했습니다', 'err');
     return;
   }
-  shell.go('/workspace');
+  shell.go(appUrl('/workspace'));
 }
 
 export function Research({ hash }: ScreenProps) {

@@ -1,6 +1,7 @@
 import type { LectureSettings, VideoStats } from '@api/lecture.ts';
 import { screenPath } from '@api/screens.ts';
 import type { ProjectDetail } from '@api/types.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import { useState } from 'react';
 
 import { api } from '../../lib/api.ts';
@@ -130,7 +131,7 @@ export function Lecture({ detail }: { readonly detail: ProjectDetail }) {
         {notes === 0 && (
           <p className="hint">
             강의 정리 노트(md, txt)를{' '}
-            <a href={screenPath({ screen: 'materials', projectId })} onClick={onLink}>
+            <a href={appUrl(screenPath({ screen: 'materials', projectId }))} onClick={onLink}>
               자료 화면
             </a>
             의 「설명」에 올리세요. 강의 자료(PDF, PPTX)는 참고로만 읽고 화면은 새로 그립니다.

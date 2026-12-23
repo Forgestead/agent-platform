@@ -263,6 +263,23 @@ export async function listPlatforms(self: PlatformSelf, opts: PeerOptions): Prom
   );
 }
 
+/** 떠 있는 것이 확인된 플랫폼 하나 */
+export interface RunningPlatform {
+  readonly port: number;
+  readonly pid: number;
+  readonly version: string | null;
+}
+
+/** 플랫폼 하나가 떠 있으면 그 자리를, 아니면 null. 확인하는 방법은 {@link listPlatforms} 와 같다. 통합 틀이 쓴다. */
+export async function findPlatform(id: PlatformId, opts: PeerOptions): Promise<RunningPlatform | null> {
+  const announced = opts.enabled ? readAnnouncement(id, opts.runDir) : null;
+  if (announced === null || !pidAlive(announced.pid)) {
+    return null;
+  }
+  const identity = await probe(announced, opts);
+  return identity === null ? null : { port: announced.port, pid: announced.pid, version: identity.version };
+}
+
 interface Probed {
   readonly version: string | null;
 }

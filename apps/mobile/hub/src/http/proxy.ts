@@ -1,8 +1,8 @@
 import type { PlatformId } from '@forgestead/agent-core/api/peers.ts';
+import { forward } from '@forgestead/agent-core/http/loopback-forward.ts';
 import { log } from '@forgestead/agent-core/log.ts';
 import { HubError, badInput } from '../errors.ts';
 import type { PeerFinder } from '../peers.ts';
-import { forward } from './loopback-forward.ts';
 
 /**
  * 승인한 기기의 요청을 제품의 `/api/…` 로 중계한다(설계 문서 「기기 API」).

@@ -1,6 +1,7 @@
 import { screenPath } from '@api/screens.ts';
 import type { ProjectDetail, UploadResult } from '@api/types.ts';
 import { rejectionText } from '@api/upload-text.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import { useState } from 'react';
 
 import { api } from '../../lib/api.ts';
@@ -66,7 +67,7 @@ export function Materials({ detail }: { readonly detail: ProjectDetail }) {
       {p.category === 'LECTURE' && (
         <div className="callout info lec-cta">
           <span>강의 정리 노트를 「설명」에 올리면 주제별 강의 영상(AI 목소리, 도식 애니메이션)으로 만들어 유튜브에 올릴 수 있습니다.</span>
-          <a className="btn sm primary" href={screenPath({ screen: 'lecture', projectId: p.id })} onClick={onLink}>
+          <a className="btn sm primary" href={appUrl(screenPath({ screen: 'lecture', projectId: p.id }))} onClick={onLink}>
             강의 영상으로
           </a>
         </div>
@@ -166,7 +167,7 @@ function PlanCta({ detail }: { readonly detail: ProjectDetail }) {
         </button>
       )}
       {plan !== null || running ? (
-        <a className="btn primary" href={`/projects/${p.id}/plan`} onClick={onLink}>
+        <a className="btn primary" href={appUrl(`/projects/${p.id}/plan`)} onClick={onLink}>
           기획 보기
         </a>
       ) : (

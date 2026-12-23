@@ -10,6 +10,7 @@ import {
   STAGES,
 } from '@api/stage-data.ts';
 import type { ProjectDetail, StageView, VersionView } from '@api/types.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import { useMemo } from 'react';
 
 import { api, type ExportFormat, exportUrl } from '../../lib/api.ts';
@@ -103,7 +104,7 @@ function NotYet({ detail }: { readonly detail: ProjectDetail }) {
           );
         })}
       </div>
-      <a className="btn primary" href={screenPath({ screen: STAGE_SCREEN[next], projectId: p.id })} onClick={onLink}>
+      <a className="btn primary" href={appUrl(screenPath({ screen: STAGE_SCREEN[next], projectId: p.id }))} onClick={onLink}>
         {STAGE_LABELS[next]}(으)로
       </a>
     </div>
@@ -198,7 +199,7 @@ function Exports(props: {
           <a
             key={`${r.stage}-${r.format}`}
             className="exp"
-            href={exportUrl(props.view.projectId, r.stage, r.version.id, r.format)}
+            href={appUrl(exportUrl(props.view.projectId, r.stage, r.version.id, r.format))}
             download=""
           >
             <b>{r.label}</b>

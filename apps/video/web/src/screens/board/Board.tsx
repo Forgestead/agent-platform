@@ -2,6 +2,7 @@ import { PROJECT_NAME_MAX_CHARS } from '@api/limits.ts';
 import { type ProjectScreen, screenPath } from '@api/screens.ts';
 import { JOB_KIND_LABELS, PROJECT_STAGE_LABELS, type ProjectStage, STAGE_LABELS, STAGES } from '@api/stage-data.ts';
 import type { ProjectSummary } from '@api/types.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import { useState } from 'react';
 
 import { api } from '../../lib/api.ts';
@@ -37,7 +38,7 @@ export function Board() {
         <h1>프로젝트</h1>
         <span className="sub">{list.length > 0 ? `${list.length}개` : ''}</span>
         <span className="sp" />
-        <a className="btn" href="/settings" onClick={onLink} title="AI 목소리 키와 유튜브 연결">
+        <a className="btn" href={appUrl('/settings')} onClick={onLink} title="AI 목소리 키와 유튜브 연결">
           설정
         </a>
         {/* 이름, 분류, 목표 길이를 한 창에서 정한다(`shell/ProjectDialog.tsx`) */}
@@ -146,7 +147,7 @@ function ProjectCard({ p }: { readonly p: ProjectSummary }) {
           />
         ) : (
           <a
-            href={href}
+            href={appUrl(href)}
             onClick={(e) => (e.stopPropagation(), onLink(e))}
             style={{ color: 'inherit', minWidth: 0, flex: 1, overflow: 'hidden' }}
           >

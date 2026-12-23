@@ -27,6 +27,13 @@ describe('실행 방식', () => {
     expect(detectRunMode({ DEV_AGENT_RUN_MODE: 'whatever' })).toBe('direct');
   });
 
+  test('통합 틀이 띄우면 플랫폼의 키와 상관없이 shell, 감시자가 있다', () => {
+    const mode = detectRunMode({ FORGESTEAD_RUN_MODE: 'shell' }, 'VIDEO_AGENT_RUN_MODE');
+    expect(mode).toBe('shell');
+    expect(supervised(mode)).toBe(true);
+    expect(detectRunMode({ FORGESTEAD_RUN_MODE: 'other' })).toBe('direct');
+  });
+
   test('변수 이름을 주면 그 이름을 본다(기본은 dev 의 이름)', () => {
     expect(ENV_RUN_MODE).toBe('DEV_AGENT_RUN_MODE');
     expect(detectRunMode({ RESEARCH_AGENT_RUN_MODE: 'systemd' }, 'RESEARCH_AGENT_RUN_MODE')).toBe('systemd');

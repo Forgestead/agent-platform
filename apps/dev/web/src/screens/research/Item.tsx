@@ -1,5 +1,6 @@
 import type { ResearchOverview } from '@api/lists.ts';
 import type { ResearchJobView } from '@api/research.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import { memo, type ReactNode } from 'react';
 
 import { useNow } from '../../lib/awake.tsx';
@@ -183,7 +184,7 @@ export const Item = memo(function Item({
           <button type="button" className="btn sm" onClick={() => h.copy(j)} title="마크다운 원문 복사">
             복사
           </button>
-          <a className="btn sm" href={`/api/research/${j.id}/download`} title={`research-${j.id}.md 내려받기`}>
+          <a className="btn sm" href={appUrl(`/api/research/${j.id}/download`)} title={`research-${j.id}.md 내려받기`}>
             .md
           </a>
         </div>
@@ -238,8 +239,8 @@ export const Item = memo(function Item({
               {names.map((n) => {
                 const src = `/api/research/${j.id}/attach/${encodeURIComponent(n)}`;
                 return (
-                  <a key={n} href={src} target="_blank" rel="noopener" title="첨부 이미지 — 눌러서 크게 보기">
-                    <img loading="lazy" src={src} alt="첨부 이미지" />
+                  <a key={n} href={appUrl(src)} target="_blank" rel="noopener" title="첨부 이미지 — 눌러서 크게 보기">
+                    <img loading="lazy" src={appUrl(src)} alt="첨부 이미지" />
                   </a>
                 );
               })}

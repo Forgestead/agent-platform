@@ -1,5 +1,6 @@
 import { jobKindLabel } from '@api/research.ts';
 import type { TimelineItem } from '@api/views.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 
 import { ago, fullTime, span, stripKind } from '../../lib/format.ts';
 import { useNow } from '../../lib/resource.ts';
@@ -61,7 +62,7 @@ export function TimelineCard({ timeline }: { readonly timeline: readonly Timelin
                     <span className="chip sm">{label}</span>
                     <a
                       className="tl-title"
-                      href={href}
+                      href={appUrl(href)}
                       title={t.title}
                       onClick={(e) => {
                         if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey) {

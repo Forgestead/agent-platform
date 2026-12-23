@@ -1,3 +1,5 @@
+import { appUrl } from '@forgestead/contract/base.ts';
+
 import type { Highlighter } from './diff.ts';
 
 /**
@@ -19,7 +21,7 @@ let loading: Promise<Highlighter | null> | null = null;
 function script(src: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const el = document.createElement('script');
-    el.src = src;
+    el.src = appUrl(src);
     el.async = false;
     el.onload = () => resolve();
     el.onerror = () => {

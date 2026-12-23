@@ -1,3 +1,4 @@
+import { appUrl, here } from '@forgestead/contract/base.ts';
 import { useSyncExternalStore } from 'react';
 
 /**
@@ -82,7 +83,8 @@ function takeProject(): number | null {
 }
 
 function read(): Route {
-  return { tab: tabOf(location.pathname), query: new URLSearchParams(location.search), href: location.pathname + location.search };
+  const path = here();
+  return { tab: tabOf(path), query: new URLSearchParams(location.search), href: path + location.search };
 }
 
 const listeners = new Set<() => void>();
@@ -106,9 +108,9 @@ export function navigate(href: string, replace = false): void {
     return;
   }
   if (replace) {
-    history.replaceState(null, '', href);
+    history.replaceState(null, '', appUrl(href));
   } else {
-    history.pushState(null, '', href);
+    history.pushState(null, '', appUrl(href));
   }
   update();
   if (!replace) {

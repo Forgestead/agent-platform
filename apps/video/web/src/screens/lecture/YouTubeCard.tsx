@@ -1,4 +1,5 @@
 import type { YouTubeStatus } from '@api/lecture.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import { useEffect } from 'react';
 
 import { api } from '../../lib/api.ts';
@@ -82,7 +83,7 @@ export function YouTubeCard({
           <span className="hint">연결하면 영상이 나올 때마다 비공개로 올리고, 확인한 뒤 공개로 바꿉니다.</span>
           <span className="sp" />
           {!inSettings && (
-            <a className="btn sm" href="/settings" onClick={onLink}>
+            <a className="btn sm" href={appUrl('/settings')} onClick={onLink}>
               설정
             </a>
           )}
