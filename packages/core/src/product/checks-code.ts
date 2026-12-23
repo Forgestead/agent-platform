@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-import { type ProductRepo, readRepoFile } from './checks-repo.ts';
+import { type ProductRepo, readRepoFile, workspaceRoot } from './checks-repo.ts';
 import { readTemplate } from './template.ts';
 import { readTokenBlocks, tokenDiffs } from './tokens.ts';
 
@@ -30,11 +30,14 @@ function dep(pkg: Record<string, unknown> | null, name: string): string | undefi
   return undefined;
 }
 
-/** core 를 태그(`github:Forgestead/agent-core#v<판>`)로만 받고, 그 판이 점검하는 core 와 같은지 본다. */
+/** core 를 태그(`github:Forgestead/agent-core#v<판>`)로만 받고, 그 판이 점검하는 core 와 같은지 본다. 합친 저장소에서는 `workspace:*` 다. */
 export function checkCoreDep(repo: ProductRepo): string[] {
   const spec = dep(readJson(repo, 'server/package.json'), CORE_PACKAGE);
   if (spec === undefined) {
     return [`server/package.json 에 ${CORE_PACKAGE} 의존이 없습니다`];
+  }
+  if (workspaceRoot(repo) !== null) {
+    return spec === 'workspace:*' ? [] : [`server/package.json 의 ${CORE_PACKAGE} 가 workspace:* 가 아닙니다: ${spec}`];
   }
   const m = CORE_TAG.exec(spec);
   if (m === null) {

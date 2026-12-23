@@ -1,0 +1,2 @@
+# Windows 에서 CRLF 로 받으면 셸 스크립트가 깨진다
+*.sh text eol=lf

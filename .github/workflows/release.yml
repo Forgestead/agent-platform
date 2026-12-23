@@ -1,0 +1,155 @@
+# 실행 파일 릴리스. 버전을 올린 PR 을 병합하면 tag.yml 이 태그(<플랫폼>-v<버전>)를 만들고 이 워크플로를 그 태그로 부른다.
+# 다섯 가지 실행 파일을 Ubuntu 하나에서 교차 빌드하고, 네 OS 에서 띄워 본 뒤 릴리스에 올린다.
+# 릴리스 파일을 바꾸는 PR 에서는 세 플랫폼 모두 빌드와 Linux 확인까지만 한다.
+name: release
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
+      - '.bun-version'
+      - 'apps/*/server/scripts/build.ts'
+      - 'apps/*/server/release/**'
+      - 'packages/core/src/product/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  pick:
+    name: 플랫폼 고르기
+    runs-on: ubuntu-latest
+    outputs:
+      apps: ${{ steps.pick.outputs.apps }}
+      app: ${{ steps.pick.outputs.app }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: pick
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            echo 'apps=["dev","research","video"]' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          app=${GITHUB_REF_NAME%%-v*}
+          case "$GITHUB_REF_TYPE:$app" in
+            tag:dev | tag:research | tag:video) ;;
+            *) echo "플랫폼 태그(<플랫폼>-v<버전>)에서 돌립니다: $GITHUB_REF_NAME" >&2; exit 1 ;;
+          esac
+          version=$(jq -r .version "apps/$app/server/package.json")
+          if [ "$app-v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "태그($GITHUB_REF_NAME)가 apps/$app/server/package.json 의 버전($version)과 다릅니다." >&2
+            exit 1
+          fi
+          echo "app=$app" >> "$GITHUB_OUTPUT"
+          echo "apps=[\"$app\"]" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: 실행 파일 ${{ matrix.app }}
+    needs: pick
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.pick.outputs.apps) }}
+    env:
+      APP: ${{ matrix.app }}
+    defaults:
+      run:
+        working-directory: apps/${{ matrix.app }}/server
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - name: 의존성 설치
+        run: bun install --frozen-lockfile
+      - name: 화면 앱 빌드
+        run: cd ../web && bun run build
+      # x64 는 baseline(AVX2 없는 오래된 CPU 에서도 돈다)
+      - name: 실행 파일 빌드
+        run: |
+          build() { bun run build --target="$1" --outfile="dist/$APP-agent-$2"; }
+          build bun-linux-x64-baseline linux-x64
+          build bun-linux-arm64 linux-arm64
+          build bun-darwin-arm64 macos-arm64
+          build bun-darwin-x64 macos-x64
+          build bun-windows-x64-baseline windows-x64.exe
+      # 저장소 밖에서 띄운다. 의존이 루트에 모여 있어 저장소 안에서는 빌드한 PC 의 경로가 굳은 것을 놓친다(video 0.19.0)
+      - name: 실행 파일 기동 확인
+        run: |
+          mv "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/node_modules"
+          mkdir "$RUNNER_TEMP/run" && cp "dist/$APP-agent-linux-x64" "$RUNNER_TEMP/run/"
+          (cd "$RUNNER_TEMP/run" && "./$APP-agent-linux-x64" --check)
+          mv "$RUNNER_TEMP/node_modules" "$GITHUB_WORKSPACE/node_modules"
+      - name: systemd 유닛 확인(기동, 재시작, 종료)
+        run: |
+          if [ -f release/check-systemd.sh ]; then
+            bash release/check-systemd.sh "dist/$APP-agent-linux-x64"
+          else
+            bash "$GITHUB_WORKSPACE/packages/core/src/product/check-systemd.sh" \
+              "dist/$APP-agent-linux-x64" "release/$APP-agent.service" "$APP-agent" "${APP^^}_AGENT_PORT"
+          fi
+      - name: 올릴 파일 모으기
+        run: |
+          mkdir out
+          cp dist/"$APP"-agent-* dist/THIRD_PARTY_NOTICES.md release/INSTALL.md "release/$APP-agent.service" out/
+          # Apache-2.0 은 배포할 때 라이선스와 NOTICE 를 함께 주어야 한다
+          cp "$GITHUB_WORKSPACE/LICENSE" out/LICENSE.txt
+          if [ -f ../NOTICE ]; then cp ../NOTICE out/NOTICE.txt; fi
+          (cd out && sha256sum "$APP"-agent-* > SHA256SUMS.txt && cat SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: files
+          path: apps/${{ matrix.app }}/server/out
+          if-no-files-found: error
+          retention-days: 7
+
+  native:
+    name: 기동 확인 ${{ matrix.asset }}
+    needs: [pick, build]
+    if: github.event_name != 'pull_request'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-latest, asset: macos-arm64 }
+          - { runner: macos-15-intel, asset: macos-x64 }
+          - { runner: windows-latest, asset: windows-x64.exe }
+          - { runner: ubuntu-24.04-arm, asset: linux-arm64 }
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: files
+      - name: 띄워 보기
+        shell: bash
+        run: |
+          file=./${{ needs.pick.outputs.app }}-agent-${{ matrix.asset }}
+          chmod +x "$file"
+          "$file" --check
+
+  publish:
+    name: 릴리스에 올리기
+    needs: [build, native]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: files
+          path: out
+      - name: 올리기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --clobber

@@ -1,0 +1,146 @@
+# 바뀐 폴더에 걸린 것만 확인한다. 무엇을 어느 OS 에서 돌릴지는 scripts/ci-plan.ts 가 정한다.
+# 실제 Claude 를 부르는 smoke 는 로그인과 토큰이 필요해 넣지 않는다.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  # PR 은 새 커밋이 오면 앞의 것을 끊는다. main 은 끊지 않는다(태그가 이 결과를 본다)
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  plan:
+    name: 바뀐 폴더
+    runs-on: ubuntu-latest
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+      e2e: ${{ steps.plan.outputs.e2e }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Bun 버전은 .bun-version 한 곳에서 정한다(@types/bun 도 같은 번호)
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - name: 플랫폼끼리 가져다 쓰지 않는지
+        run: bun --no-env-file scripts/check-boundaries.ts
+      - name: 루트 스크립트 시험
+        run: bun test --no-env-file ./scripts
+      - name: 돌릴 것 정하기
+        id: plan
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          EVENT: ${{ github.event_name }}
+          PRIVATE: ${{ github.event.repository.private }}
+        run: bun --no-env-file scripts/ci-plan.ts >> "$GITHUB_OUTPUT"
+
+  check:
+    name: ${{ matrix.name }} (${{ matrix.os }})
+    needs: plan
+    if: needs.plan.outputs.jobs != '[]'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - name: 의존성 설치
+        run: bun install --frozen-lockfile
+      # 결과(server/static/app)를 실행 파일이 넣고, 서버의 화면 시험이 본다
+      - name: 화면 빌드
+        if: matrix.web != ''
+        run: cd "${{ matrix.web }}" && bun run build
+      # 줄 끝(LF)과 글 검사는 OS 와 무관해 Linux 에서만 본다
+      - name: 제품 틀 점검
+        if: matrix.exe != '' && runner.os == 'Linux'
+        run: cd "${{ matrix.main }}" && bun run product:check
+      - name: 포맷, 린트
+        if: matrix.lint && runner.os == 'Linux'
+        run: for d in ${{ matrix.main }} ${{ matrix.web }}; do (cd "$d" && bun run lint) || exit 1; done
+      - name: 타입 검사
+        run: for d in ${{ matrix.main }} ${{ matrix.web }}; do (cd "$d" && bun run typecheck) || exit 1; done
+      - name: 시험
+        run: for d in ${{ matrix.main }} ${{ matrix.web }}; do (cd "$d" && bun run test) || exit 1; done
+        # 멈춘 시험이 기본 상한(6시간)까지 러너를 잡지 않게
+        timeout-minutes: 20
+        env:
+          SLOW_TESTS: '1'
+      - name: 실행 파일 빌드와 기동 확인
+        if: matrix.exe != ''
+        run: cd "${{ matrix.main }}" && bun run build && ./dist/${{ matrix.exe }} --check
+
+  e2e:
+    name: 개발 화면 e2e
+    needs: plan
+    if: needs.plan.outputs.e2e == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # QA 인스턴스는 다른 플랫폼에 알리지도 찾지도 않는다(start-app.sh 도 같은 값을 넣는다)
+      FORGESTEAD_PEERS: 'off'
+    defaults:
+      run:
+        working-directory: apps/dev
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 의존성 설치
+        run: |
+          bun install --frozen-lockfile
+          cd e2e && npm ci && npx playwright install --with-deps chromium
+      - name: 화면 앱 빌드
+        run: cd web && bun run build
+      # QA 홈은 /tmp 아래에 둔다. 실행기의 임시 폴더에는 계정 이름(runner)이 있어 「계정 이름이 화면에 없다」 시험이 실패한다
+      - name: 시드 없이(core, T-034)
+        run: bash e2e/scripts/run-group.sh /tmp/dev-agent-qa-empty 0 test-results-empty core tasks/T-034
+      - name: 이슈 세션을 시드하고(T-033, T-041)
+        if: success() || failure()
+        run: bash e2e/scripts/run-group.sh /tmp/dev-agent-qa-seeded 1 test-results-seeded tasks/T-033 tasks/T-041
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-results
+          path: |
+            apps/dev/e2e/test-results-*
+            /tmp/dev-agent-qa-*/app.log
+          retention-days: 7
+
+  # 브랜치 보호는 이 작업 하나만 필수로 건다. 바뀐 폴더에 따라 위 작업의 수와 이름이 달라진다
+  passed:
+    name: 확인 끝
+    needs: [plan, check, e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: 실패하거나 끊긴 작업이 없는지
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for r in $RESULTS; do
+            case "$r" in success | skipped) ;; *) exit 1 ;; esac
+          done
+          # 계획이 건너뛰어지면 아무것도 확인하지 않은 것이다
+          test "${{ needs.plan.result }}" = success

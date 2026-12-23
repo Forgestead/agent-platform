@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterEach, describe, expect, test } from 'bun:test';
@@ -70,6 +71,24 @@ describe('제품 틀 점검', () => {
       JSON.stringify({ name: 'toy-agent-server', dependencies: { '@forgestead/agent-core': 'github:Forgestead/agent-core#main' } }),
     );
     expect(runProductChecks(repo).filter((f) => f.check === 'core-dep')).toHaveLength(1);
+  });
+
+  test('합친 저장소에서는 core 를 workspace:* 로 받고 .github 을 저장소 루트에서 읽는다', () => {
+    const { repo } = setup();
+    const root = mkdtempSync(join(tmpdir(), 'product-mono-'));
+    try {
+      const app = join(root, 'apps', 'toy');
+      cpSync(repo.root, app, { recursive: true });
+      renameSync(join(app, '.github'), join(root, '.github'));
+      writeFileSync(join(root, 'package.json'), JSON.stringify({ workspaces: ['apps/*/server'] }));
+      const mono = { ...repo, root: app };
+      expect(runProductChecks(mono).map((f) => f.check)).toEqual(['core-dep']);
+      const pkg = join(app, 'server', 'package.json');
+      writeFileSync(pkg, readFileSync(pkg, 'utf8').replace(/github:[^"]+/, 'workspace:*'));
+      expect(runProductChecks(mono)).toEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   test('.bun-version 과 @types/bun 이 core 와 다르면 알린다', () => {

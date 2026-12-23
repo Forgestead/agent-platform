@@ -1,0 +1,28 @@
+# 옛 저장소의 태그(.github/old-tags.txt)를 한 번 옮긴다. 이력은 이미 main 에 있다. 돌고 나면 이 파일과 목록을 지운다.
+# 태그는 사람이나 작업 세션이 아니라 Actions 가 만든다(tag.yml 과 같은 규칙).
+name: import-tags
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/old-tags.txt'
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: 태그 올리기
+        run: |
+          refs=()
+          while read -r sha ref; do
+            git merge-base --is-ancestor "$sha" HEAD
+            refs+=("$sha:$ref")
+          done < .github/old-tags.txt
+          git push origin "${refs[@]}"
