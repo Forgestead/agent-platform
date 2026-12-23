@@ -13,12 +13,14 @@
 | Linux (ARM64) | `research-agent-linux-arm64` |
 | Windows (x64) | `research-agent-windows-x64.exe` |
 
-비공개 저장소라 GitHub 에 로그인한 브라우저의 릴리스 페이지나 GitHub CLI 로 받습니다.
+브라우저나 터미널로 받습니다. 로그인은 필요 없습니다.
 한 저장소에 플랫폼 여럿의 릴리스가 있습니다. [릴리스 페이지](https://github.com/Forgestead/agent-platform/releases?q=research-v)에서
 받을 판의 태그(`research-v<버전>`)를 확인해 아래에 적습니다.
 
 ```sh
-gh release download research-v0.10.1 --repo Forgestead/agent-platform --pattern research-agent-macos-arm64 --pattern SHA256SUMS.txt
+base=https://github.com/Forgestead/agent-platform/releases/download/research-v0.13.0
+curl -fLO $base/research-agent-macos-arm64   # 내 PC 에 맞는 이름으로
+curl -fLO $base/SHA256SUMS.txt
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 ```
 

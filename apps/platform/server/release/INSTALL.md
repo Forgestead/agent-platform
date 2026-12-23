@@ -13,12 +13,14 @@
 | Linux (ARM64) | `agent-platform-linux-arm64` |
 | Windows (x64) | `agent-platform-windows-x64.exe` |
 
-비공개 저장소라 GitHub 에 로그인한 브라우저의 릴리스 페이지나 GitHub CLI 로 받습니다.
+브라우저나 터미널로 받습니다. 로그인은 필요 없습니다.
 한 저장소에 플랫폼 여럿의 릴리스가 있습니다. [릴리스 페이지](https://github.com/Forgestead/agent-platform/releases?q=platform-v)에서
 받을 판의 태그(`platform-v<버전>`)를 확인해 아래에 적습니다.
 
 ```sh
-gh release download platform-v0.2.0 --repo Forgestead/agent-platform --pattern agent-platform-macos-arm64 --pattern SHA256SUMS.txt
+base=https://github.com/Forgestead/agent-platform/releases/download/platform-v0.6.0
+curl -fLO $base/agent-platform-macos-arm64   # 내 PC 에 맞는 이름으로
+curl -fLO $base/SHA256SUMS.txt
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 ```
 
@@ -30,13 +32,11 @@ shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 ## 3. 실행
 
 ```sh
-mv ~/Downloads/agent-platform-macos-arm64 ./agent-platform   # 받은 파일 이름에 맞게
+mv agent-platform-macos-arm64 agent-platform   # 받은 파일 이름에 맞게
 chmod +x ./agent-platform
-AGENT_PLATFORM_GITHUB_TOKEN=$(gh auth token) ./agent-platform
+./agent-platform
 ```
 
-- 저장소가 비공개인 동안은 플랫폼을 받는 데 GitHub 토큰이 필요합니다. 위처럼 띄울 때만 주면 되고, 파일에 저장하거나 플랫폼에 넘기지
-  않습니다. 저장소를 공개하면 토큰 없이 띄웁니다.
 - macOS 에서 「확인되지 않은 개발자」라며 열리지 않으면 격리 표시를 지웁니다: `xattr -d com.apple.quarantine ./agent-platform`
 - Windows 에서 「PC 보호」 창이 뜨면 「추가 정보」, 「실행」을 누릅니다.
 - 포트 8700 을 이미 쓰고 있으면 환경변수 `AGENT_PLATFORM_PORT` 로 바꿉니다.

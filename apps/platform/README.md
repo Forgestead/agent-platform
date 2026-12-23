@@ -35,7 +35,7 @@ http://127.0.0.1:8700/ 을 엽니다. 플랫폼 화면은 `/dev/`, `/research/`,
 | `AGENT_PLATFORM_HOME` | 틀의 설정과 로그, 등록한 폰을 두는 폴더(절대 경로) | `~/.forgestead/platform` |
 | `AGENT_PLATFORM_DATA` | 설치한 플랫폼과 그 기록을 두는 폴더(절대 경로). `~/.forgestead` 안에는 둘 수 없습니다 | `~/agent-platform-data` |
 | `CLAUDE_EXE_COMMAND` | 연결 상태를 확인할 Claude Code 실행 파일 | `PATH` 의 `claude` |
-| `AGENT_PLATFORM_GITHUB_TOKEN` | 비공개 저장소의 릴리스를 받을 때만 쓰는 토큰(읽기만) | 없음 |
+| `AGENT_PLATFORM_GITHUB_TOKEN` | GitHub 요청 한도에 걸릴 때만 쓰는 토큰(읽기만) | 없음 |
 
 ## 폰에서 쓰기
 
