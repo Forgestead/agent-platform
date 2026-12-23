@@ -1,22 +1,15 @@
 name: tmp-win
-on: { push: { branches: ['claude/project-thread-obpolj'] } }
-permissions: { contents: read }
+on:
+  push:
+    branches: [claude/project-thread-obpolj]
+permissions: {}
 jobs:
-  win:
-    runs-on: windows-latest
-    timeout-minutes: 15
-    defaults: { run: { shell: bash } }
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-14, macos-15, macos-26, macos-15-intel, macos-26-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 2
     steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-      - uses: oven-sh/setup-bun@v2
-        with: { bun-version-file: .bun-version }
-      - run: bun install --frozen-lockfile || bun install
-      - name: script
-        run: |
-          set +e
-          for k in 1 2; do for c in raw fetch; do bun --no-env-file tmp-win/tab.ts $c relay stop > out.txt 2>&1; e=$?; echo "== fixed $c exit=$e: $(grep '^\[' out.txt | tail -1)"; done; done
-          cd packages/core; bun test --no-env-file test/loopback-forward.test.ts > o.txt 2>&1; echo "== core new test exit=$? $(grep -cE '^\(pass' o.txt)"
-          cp src/http/loopback-forward.ts /tmp/f.ts; sed -i 's/setImmediate(() => socket.destroy())/socket.destroy()/' src/http/loopback-forward.ts
-          bun test --no-env-file test/loopback-forward.test.ts > o.txt 2>&1; echo "== core new test WITHOUT fix exit=$? panic=$(grep -c panic o.txt)"; cp /tmp/f.ts src/http/loopback-forward.ts
-          cd ../../apps/platform/server; for k in 1 2 3; do bun test --no-env-file > o.txt 2>&1; echo "== platform full exit=$? $(grep -E ' (pass|fail)$' o.txt | tr -d '\n') $(grep '^(fail)' o.txt | head -3)"; done
+      - run: sw_vers; uname -m
