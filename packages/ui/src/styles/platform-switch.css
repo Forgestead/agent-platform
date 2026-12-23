@@ -37,7 +37,7 @@ a.psitem.go { cursor: pointer; }
 a.psitem.go:hover .psgo, a.psitem.go:focus .psgo { color: var(--accent); }
 .psretry { align-self: flex-start; margin: 2px 5px 4px; }
 /* 좁은 화면(휴대폰): 메뉴를 위 막대 아래에 화면 폭으로 연다 */
-@media (max-width: 600px) {
+@container topbar (max-width: 600px) {
   .pswitch { position: static; }
   .pswitch-pop { left: 10px; right: 10px; top: 100%; width: auto; max-width: none; }
 }

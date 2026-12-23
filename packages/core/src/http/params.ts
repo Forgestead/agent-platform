@@ -37,7 +37,7 @@ export class Params {
         }
       }
     } catch {
-      throw new ParamError('요청 본문을 읽지 못했습니다.');
+      throw new ParamError('요청 본문을 불러오지 못했습니다.');
     }
     return new Params(values);
   }

@@ -5,6 +5,7 @@
 | 파일 | 내용 | 쓰는 화면 |
 |---|---|---|
 | `src/platform-switch.ts`, `src/PlatformSwitcher.tsx`, `src/styles/platform-switch.css` | 위 막대의 「플랫폼 전환」 메뉴 | 개발, 연구, 영상 |
+| `src/topbar/`, `src/styles/topbar.css` | 위 막대(뼈대, 탭, 알림, 사용량, 테마) | 개발, 연구, 영상 |
 | `src/shortcuts.ts` | Alt 단축키 판별 | 개발, 연구, 영상 |
 | `src/maintain/`, `src/styles/maintain.css` | 「플랫폼 관리」 창과 렌치 단추 | 연구, 영상 |
 | `src/styles/base.css` | 카드, 단추, 칩, 배지, 스위치, 토스트, 문서 글의 기본 꼴 | 개발, 연구, 영상, 통합 틀 |
@@ -21,6 +22,13 @@
 - 색은 쓰는 화면의 토큰(`--accent`, `--muted` 등)을 따른다. 부품이 놓이는 자리(여백, 순서)는 화면의 CSS 에 적는다.
   화면의 `main.tsx` 가 자기 CSS 다음에 부품의 CSS 를 가져온다.
 - 받는 쪽은 `@forgestead/ui/<src 아래 경로>` 로 가져오고, 자기 `package.json` 에 적는다.
+
+## 위 막대(TopBar)
+
+- 세 플랫폼의 뼈대가 같다: 이름, 앞자리(`lead`), 탭, 작업 표시(`work`), 플랫폼 관리(`maintain`). 플랫폼마다 다른 것은 탭과 작업 표시다.
+- 플랫폼에 딸리지 않은 것(버전, 사용량, 알림, 테마, 플랫폼 전환)은 `tools` 와 `switcher` 로 받아 단독으로 띄웠을 때만 그린다.
+  통합 틀 안(`inShell`)에서는 틀의 왼쪽 메뉴, 「홈」, 「설정」이 맡는다. 새 항목도 이 기준으로 나눈다.
+- 탭이나 항목을 더하면 390px 부터 1920px 까지 가로로 넘치지 않는지, 통합 틀 안과 밖에서 모두 본다.
 
 ## 기본 꼴(base.css)
 

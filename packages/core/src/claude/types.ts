@@ -138,7 +138,7 @@ export class UsageLimitError extends AgentError {
 
   constructor(text: string, until: Date, toolCalls: number, run: ClaudeRunResult | null = null) {
     const head = text.length > 120 ? `${text.slice(0, 120)}…` : text;
-    super(`Claude 사용량 한도 도달 (리셋 ${clock(until)}, 도구 호출 ${toolCalls}회 후): ${head}`);
+    super(`Claude 사용량 한도 도달 (초기화 ${clock(until)}, 도구 호출 ${toolCalls}회 후): ${head}`);
     this.name = 'UsageLimitError';
     this.until = until;
     this.toolCalls = toolCalls;

@@ -86,10 +86,10 @@ describe('차례와 동시 실행', () => {
     await q.idle();
   });
 
-  test('처리기가 실패하면 FAILED 로 닫고 다음 작업을 돌린다. 처리기가 없는 종류도 FAILED', async () => {
+  test('처리기가 실패하면 FAILED로 닫고 다음 작업을 돌린다. 처리기가 없는 종류도 FAILED', async () => {
     const { q, store } = await setup();
     q.handle('A', async () => {
-      throw new Error('PDF 를 읽지 못했습니다');
+      throw new Error('PDF를 불러오지 못했습니다');
     });
     q.handle('B', async () => '좋음');
     q.start();
@@ -97,25 +97,25 @@ describe('차례와 동시 실행', () => {
     const x = q.submit('X', 'p1', 'x', null);
     const b = q.submit('B', 'p1', 'b', null);
     await q.idle();
-    expect(store.find(a.id)).toMatchObject({ status: 'FAILED', error: 'PDF 를 읽지 못했습니다' });
+    expect(store.find(a.id)).toMatchObject({ status: 'FAILED', error: 'PDF를 불러오지 못했습니다' });
     expect(store.find(x.id)).toMatchObject({ status: 'FAILED', error: '처리기가 없는 작업 종류입니다: X' });
     expect(store.find(b.id)).toMatchObject({ status: 'DONE', result: '좋음' });
     expect(store.events(a.id).map((e) => [e.kind, e.message])).toEqual([
       ['INFO', '▶ 시작'],
-      ['ERROR', '✖ 실패: PDF 를 읽지 못했습니다'],
+      ['ERROR', '✖ 실패: PDF를 불러오지 못했습니다'],
     ]);
     expect(store.events(b.id).map((e) => e.message)).toEqual(['▶ 시작', '■ 완료']);
   });
 });
 
 describe('중단', () => {
-  test('줄 선 작업은 바로 ABORTED(처리기를 부르지 않는다)', async () => {
+  test('대기 중인 작업은 바로 ABORTED(처리기를 부르지 않는다)', async () => {
     const { q, store } = await setup();
     const g = gate();
     q.handle('A', g.handler);
     q.start();
     q.submit('A', 'p1', '도는 것', null);
-    const waiting = q.submit('A', 'p1', '줄 선 것', null);
+    const waiting = q.submit('A', 'p1', '대기 중인 것', null);
     await wait(5);
     expect(q.abort(waiting.id)).toBe(true);
     expect(store.find(waiting.id)).toMatchObject({ status: 'ABORTED', error: '중단됨' });
@@ -126,7 +126,7 @@ describe('중단', () => {
     expect(q.abort(999)).toBe(false);
   });
 
-  test('도는 작업은 signal 로 알리고, 중단 오류로 끝나면 ABORTED', async () => {
+  test('실행 중인 작업은 signal로 알리고, 중단 오류로 끝나면 ABORTED', async () => {
     const { q, store } = await setup();
     let seen: AbortSignal | null = null;
     q.handle('A', (_job, ctx) => {
@@ -148,7 +148,7 @@ describe('중단', () => {
     expect(store.find(b.id)?.status).toBe('DONE');
   });
 
-  test('중단을 듣지 않고 끝낸 처리기도 ABORTED 로 닫는다(결과는 남긴다). 결과가 온 실행의 토큰도 남긴다', async () => {
+  test('중단을 듣지 않고 끝낸 처리기도 ABORTED로 닫는다(결과는 남긴다). 결과가 온 실행의 토큰도 남긴다', async () => {
     const { q, store } = await setup();
     const usage = { input: 7, output: 1, cacheRead: 0, cacheCreate: 0, costUsd: 0.1 };
     q.handle('A', async (_job, ctx) => {
@@ -177,7 +177,7 @@ describe('중단', () => {
 });
 
 describe('사용량 한도', () => {
-  test('그 작업을 FAILED(한도 글·리셋 시각)로 닫고, 리셋 시각까지 줄을 멈췄다가 다시 돈다', async () => {
+  test('그 작업을 FAILED(한도 글·초기화 시각)로 닫고, 초기화 시각까지 줄을 멈췄다가 다시 돈다', async () => {
     const { q, store, got } = await setup();
     const until = new Date(Date.now() + 80);
     const runs: string[] = [];
@@ -193,12 +193,12 @@ describe('사용량 한도', () => {
     const next = q.submit('A', 'p1', '다음', null);
     await wait(20);
     expect(store.find(limited.id)).toMatchObject({ status: 'FAILED' });
-    expect(store.find(limited.id)?.error).toStartWith('Claude 사용량 한도 도달 (리셋 ');
+    expect(store.find(limited.id)?.error).toStartWith('Claude 사용량 한도 도달 (초기화 ');
     expect(store.find(next.id)?.status).toBe('QUEUED');
     expect(q.status()).toMatchObject({ running: null, queued: 1, pausedUntil: until });
     expect(q.status().pauseReason).toContain("You've hit your session limit");
     expect(store.events(limited.id).map((e) => e.kind)).toEqual(['INFO', 'ERROR', 'INFO']);
-    expect(store.events(limited.id).at(-1)?.message).toBe(`줄을 멈춥니다(리셋 ${until.toISOString()} 까지)`);
+    expect(store.events(limited.id).at(-1)?.message).toBe(`작업 큐를 멈춥니다(초기화 ${until.toISOString()}까지)`);
     // 멈춘 동안 넣은 작업도 기다린다
     const later = q.submit('A', 'p1', '나중', null);
     await wait(5);
@@ -228,7 +228,7 @@ describe('사용량 한도', () => {
   });
 });
 
-describe('멈춤 유지(다시 띄워도 리셋 시각까지 멈춘다)', () => {
+describe('멈춤 유지(다시 띄워도 초기화 시각까지 멈춘다)', () => {
   /** 같은 DB 위에 새 줄을 만든다(프로세스를 다시 띄운 것). */
   function restart(d: JobsDatabase) {
     const store = new JobStore(d.db);
@@ -240,7 +240,7 @@ describe('멈춤 유지(다시 띄워도 리셋 시각까지 멈춘다)', () => 
     return { store, q, got };
   }
 
-  test('한도로 멈춘 줄은 다시 띄운 뒤에도 리셋 시각까지 멈추고, 지나면 돌린다', async () => {
+  test('한도로 멈춘 줄은 다시 띄운 뒤에도 초기화 시각까지 멈추고, 지나면 돌린다', async () => {
     const { d, q, store } = await setup();
     const until = new Date(Date.now() + 150);
     q.handle('A', async () => {
@@ -272,7 +272,7 @@ describe('멈춤 유지(다시 띄워도 리셋 시각까지 멈춘다)', () => 
     expect(next.store.loadPause()).toBeNull();
   });
 
-  test('리셋 시각이 지난 멈춤은 기동 때 지우고 바로 돌린다', async () => {
+  test('초기화 시각이 지난 멈춤은 기동 때 삭제하고 바로 돌린다', async () => {
     const { d, store } = await setup();
     store.savePause(new Date(Date.now() - 1_000), '지난 한도');
     const next = restart(d);
@@ -336,11 +336,11 @@ describe('멈춤 유지(다시 띄워도 리셋 시각까지 멈춘다)', () => 
 });
 
 describe('기동 정리', () => {
-  test('앞 프로세스가 돌리다 끊긴 작업은 FAILED 로 닫고, 줄 선 작업은 이어서 돌린다', async () => {
+  test('앞 프로세스가 돌리다 끊긴 작업은 FAILED로 닫고, 대기 중인 작업은 이어서 돌린다', async () => {
     const { q, store, got } = await setup();
     const interrupted = store.insert({ scope: 'p1', kind: 'A', title: '끊긴 것' });
     store.markRunning(interrupted.id);
-    const waiting = store.insert({ scope: 'p1', kind: 'A', title: '줄 선 것' });
+    const waiting = store.insert({ scope: 'p1', kind: 'A', title: '대기 중인 것' });
     q.handle('A', async () => 'ok');
     expect(q.start().map((j) => j.id)).toEqual([interrupted.id]);
     await q.idle();
@@ -401,7 +401,7 @@ describe('이벤트', () => {
     expect(store.find(j.id)).toMatchObject({ status: 'FAILED', sessionId: 's2', inputTokens: 9, costUsd: null });
   });
 
-  test('닫으면 더 돌리지 않고, 도는 작업은 중단해 끝나기를 기다린다', async () => {
+  test('닫으면 더 실행하지 않고, 실행 중인 작업은 중단해 끝나기를 기다린다', async () => {
     const { q, store } = await setup();
     q.handle('A', (_job, ctx) => new Promise((resolve) => ctx.signal.addEventListener('abort', () => resolve('멈춤'))));
     q.start();
@@ -411,6 +411,6 @@ describe('이벤트', () => {
     await q.close();
     expect(store.find(a.id)?.status).toBe('ABORTED');
     expect(store.find(b.id)?.status).toBe('QUEUED');
-    expect(() => q.submit('A', 'p1', 'c', null)).toThrow('작업 줄을 닫았습니다');
+    expect(() => q.submit('A', 'p1', 'c', null)).toThrow('작업 큐를 닫았습니다');
   });
 });

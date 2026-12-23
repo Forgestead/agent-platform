@@ -85,7 +85,7 @@ export function peerRoutes<E extends Env>(app: Hono<E>, d: PeerRoutesDeps): void
       }
       const nonce = nonces.length === 1 ? nonces[0] : undefined;
       if (!isNonce(nonce)) {
-        return c.text('nonce 는 16진수 소문자 32자 하나여야 합니다.', 400);
+        return c.text('nonce는 16진수 소문자 32자 하나여야 합니다.', 400);
       }
       return c.json(selfIdentity(d.self, d.opts, nonce));
     });

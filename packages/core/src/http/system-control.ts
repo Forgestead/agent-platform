@@ -41,7 +41,7 @@ export function systemControlRoutes<E extends Env>(app: Hono<E>, control: System
   app.post('/api/system/restart', async (c) => {
     const force = (await Params.of(c.req.raw)).bool('force', false);
     if (!control.supervised) {
-      return c.json({ ok: false, result: '감시자 없이 실행 중이라 다시 띄울 수 없습니다. 직접 종료 후 시작하세요.' });
+      return c.json({ ok: false, result: '감시자 없이 실행 중이라 재시작할 수 없습니다. 직접 종료 후 시작하세요.' });
     }
     const busy = control.busy();
     if (busy > 0 && !force) {

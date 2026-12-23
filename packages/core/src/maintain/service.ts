@@ -32,7 +32,7 @@ const MAX_ANSWER_CHARS = 40_000;
 const MAX_ACTIVITY = 300;
 const STATUS_CACHE_MS = 3000;
 
-const CONTINUE = '고치던 내용은 저장소에 남아 있습니다. 「이어서 진행해 줘」라고 보내면 같은 대화로 계속합니다.';
+const CONTINUE = '변경하던 내용은 저장소에 남아 있습니다. 「이어서 진행해 줘」라고 보내면 같은 대화로 계속합니다.';
 
 export interface MaintainDeps {
   readonly db: Db;
@@ -115,8 +115,8 @@ export class MaintainService {
         state: 'FAILED',
         error:
           t.state === 'RUNNING'
-            ? `플랫폼이 다시 떠서 중단됐습니다. ${CONTINUE}`
-            : '플랫폼이 다시 떠서 시작하지 못했습니다. 다시 보내 주세요.',
+            ? `플랫폼이 재시작되어 중단됐습니다. ${CONTINUE}`
+            : '플랫폼이 재시작되어 시작하지 못했습니다. 다시 보내 주세요.',
         finishedAt: new Date(this.#now()),
       });
     }
@@ -148,16 +148,16 @@ export class MaintainService {
       throw new InputError(`모델은 ${MAINTAIN_MODELS.join(', ')} 중 하나여야 합니다.`);
     }
     if (this.#running !== null) {
-      throw new ConflictError('앞선 요청을 처리하는 중입니다. 끝난 뒤(또는 중단한 뒤) 보내 주세요.');
+      throw new ConflictError('이전 요청을 처리하는 중입니다. 끝난 뒤(또는 중단한 뒤) 보내 주세요.');
     }
     if (this.#pushing) {
       throw new ConflictError('저장소를 올리는 중입니다. 끝난 뒤 보내 주세요.');
     }
     if (this.#closing) {
-      throw new ConflictError('플랫폼을 끄는 중입니다.');
+      throw new ConflictError('플랫폼을 종료하는 중입니다.');
     }
     if (this.#d.limitedUntil() !== null) {
-      throw new ConflictError('Claude 사용량 한도에 걸려 있습니다. 풀린 뒤에 보내 주세요.');
+      throw new ConflictError('Claude 사용량 한도에 걸려 있습니다. 초기화된 뒤에 보내 주세요.');
     }
     if (threadId !== null && this.#store.thread(threadId).length === 0) {
       throw new NotFoundError(`이어 갈 대화가 없습니다: #${threadId}`);
@@ -184,7 +184,7 @@ export class MaintainService {
       return { ok: false, result: '이미 끝난 요청입니다.' };
     }
     this.#running.abort.abort();
-    return { ok: true, result: '중단을 요청했습니다. 그때까지 고친 내용은 저장소에 남습니다.' };
+    return { ok: true, result: '중단을 요청했습니다. 그때까지 변경한 내용은 저장소에 남습니다.' };
   }
 
   overview(limit = 30): MaintainOverview {
@@ -262,7 +262,7 @@ export class MaintainService {
         (session) => this.#claude(turn, repo, session, signal),
         {
           signal,
-          onRestart: () => this.#note(id, 'INFO', `${SESSION_RESTARTED} 앞선 대화의 맥락은 이어지지 않습니다.`),
+          onRestart: () => this.#note(id, 'INFO', `${SESSION_RESTARTED} 이전 대화의 맥락은 이어지지 않습니다.`),
         },
       );
       patch = { state: 'DONE', answer: cutAnswer(result.text), error: null, ...usageOf(result) };
@@ -273,7 +273,7 @@ export class MaintainService {
       this.#update(id, { ...patch, finishedAt: new Date(this.#now()) });
     } catch (e) {
       // DB 를 쓰지 못해도 서버를 끝내지 않는다. 남은 상태는 다음 기동의 start() 가 닫는다
-      log.error(`플랫폼 관리 요청 #${id} 의 결과를 남기지 못했습니다: ${messageOf(e)}`);
+      log.error(`플랫폼 관리 요청 #${id}의 결과를 남기지 못했습니다: ${messageOf(e)}`);
     }
   }
 

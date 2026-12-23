@@ -30,10 +30,10 @@ async function readBody(req: Request): Promise<{ question: string; threadId: num
     throw new InputError('요청을 입력하세요.');
   }
   if (threadId !== null && !(Number.isSafeInteger(threadId) && (threadId as number) > 0)) {
-    throw new InputError('threadId 는 양의 정수여야 합니다.');
+    throw new InputError('threadId는 양의 정수여야 합니다.');
   }
   if (model !== null && typeof model !== 'string') {
-    throw new InputError('model 은 글이어야 합니다.');
+    throw new InputError('model은 문자열이어야 합니다.');
   }
   return { question, threadId: threadId as number | null, model: model === '' ? null : model };
 }
