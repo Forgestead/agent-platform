@@ -3,7 +3,6 @@ on: { push: { branches: ['claude/project-thread-obpolj'] } }
 permissions: { contents: read }
 jobs:
   win:
-    strategy: { fail-fast: false, matrix: { ref: [ '', 'be7dc2af' ] } }
     runs-on: windows-latest
     timeout-minutes: 15
     defaults: { run: { shell: bash } }
@@ -12,14 +11,12 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: oven-sh/setup-bun@v2
         with: { bun-version-file: .bun-version }
-      - if: matrix.ref != ''
-        run: git checkout ${{ matrix.ref }} -- apps packages
       - run: bun install --frozen-lockfile || bun install
       - name: tests
         working-directory: apps/platform/server
         run: |
           set +e
-          t() { n="$1"; shift; bun test --no-env-file "$@" > o.txt 2>&1; c=$?; echo "== $n exit=$c panic=$(grep -c 'panic' o.txt) last=$(grep -E '^\((pass|fail)\)' o.txt | tail -1 | cut -c1-90)"; }
-          for i in 1 2 3; do t full; done
-          for f in app claude config installer notices supervisor mobile/confirm mobile/device-auth mobile/manage-app mobile/pairing; do t "$f+proxy" test/$f.test.ts test/mobile/proxy.test.ts; done
-          t mobile test/mobile
+          t() { n="$1"; shift; bun test --no-env-file test/app.test.ts test/mobile/proxy.test.ts "$@" > o.txt 2>&1; c=$?; echo "== $n exit=$c panic=$(grep -c 'panic' o.txt) step=$(grep -oE 'STEP [0-9]+' o.txt | tail -1)"; }
+          t base; t base
+          for f in defer order end none; do FWD_FIX=$f t $f; done
+          for k in '앞부분을 떼고' '다른 사이트의' '화면 문서는' '실시간 흐름은' '탭을 닫으면' '꺼져 있으면' '상태를 모아' '켜고 끄기는' '폰 등록과' 'Claude Code'; do t "$k" -t "SSE|$k"; t "$k (proxy 전체)" -t "제품으로 중계|$k"; done

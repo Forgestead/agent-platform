@@ -78,8 +78,13 @@ export function forward(req: ForwardRequest): Promise<ForwardResponse> {
         socket.destroy();
       },
     });
+    const FIX = process.env.FWD_FIX ?? '';
     const fail = (e: Error): void => {
-      socket.destroy();
+      if (FIX === 'defer') setImmediate(() => socket.destroy());
+      else if (FIX === 'order') queueMicrotask(() => socket.destroy());
+      else if (FIX === 'end') socket.end();
+      else if (FIX === 'none') void 0;
+      else socket.destroy();
       if (!settled) {
         settled = true;
         reject(e);
