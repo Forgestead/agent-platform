@@ -7,6 +7,7 @@ paths:
   - "server/test/project-settings.test.ts"
   - "server/test/support/issue-harness.ts"
   - "server/scripts/issue-smoke.ts"
+  - "server/scripts/issue-smoke/**"
 ---
 
 # 이슈 에이전트 (`issue/`)

@@ -6,6 +6,7 @@ paths:
   - "server/test/fixtures/review/**"
   - "server/test/support/engine-harness.ts"
   - "server/scripts/engine-smoke.ts"
+  - "server/scripts/engine-smoke/**"
 ---
 
 # 에이전트 엔진 (Claude Agent SDK)
