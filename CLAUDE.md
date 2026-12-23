@@ -8,6 +8,7 @@ Forgestead 의 에이전트 플랫폼(개발, 연구, 영상)과 폰 웹앱, 공
 | 폴더 | 내용 |
 |---|---|
 | `packages/core/` | 공통 코어 `@forgestead/agent-core`(실행기, 작업 줄, HTTP, DB, 제품 틀) |
+| `packages/contract/` | 통합 틀과 플랫폼 사이의 약속(소개서, 상태, 점검 함수) |
 | `apps/dev/` | 개발 플랫폼(`server/`, `web/`, `e2e/`) |
 | `apps/research/` | 연구 플랫폼(`server/`, `web/`) |
 | `apps/video/` | 영상 플랫폼(`server/`, `web/`) |
