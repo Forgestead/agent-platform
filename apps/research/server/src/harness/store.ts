@@ -304,7 +304,7 @@ export class HarnessStore {
       .all();
   }
 
-  updateApproval(id: number, patch: Partial<Pick<HarnessApprovalRow, 'choice' | 'decidedAt'>>): void {
+  updateApproval(id: number, patch: Partial<Pick<HarnessApprovalRow, 'choice' | 'decidedAt' | 'brief' | 'briefState'>>): void {
     const row = this.#db.update(harnessApproval).set(patch).where(eq(harnessApproval.id, id)).returning().get();
     if (row !== undefined) {
       this.#events.publish(row.projectId, 'h-approval', id);

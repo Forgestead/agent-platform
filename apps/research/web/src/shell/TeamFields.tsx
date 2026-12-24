@@ -10,7 +10,12 @@ export interface TeamPatch {
   readonly loop?: LoopPatch;
 }
 
-const ROLE_NAMES: Readonly<Record<Role, string>> = { ...WORKER_NAMES, manager: '다음 할 일 정하기', verifier: '검증' };
+const ROLE_NAMES: Readonly<Record<Role, string>> = {
+  ...WORKER_NAMES,
+  manager: '다음 할 일 정하기',
+  verifier: '검증',
+  auditor: '진행 점검',
+};
 
 /**
  * 프로젝트 설정의 「에이전트」: 자동 진행의 한도와 시간대, 검증을 통과한 PR 자동 병합, 실험 실행 위치(이 PC 또는 SSH 로 닿는 다른 PC),

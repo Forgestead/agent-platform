@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { api, errorText } from '../../lib/api.ts';
 import { useResource, useVisible } from '../../lib/resource.ts';
-import { queryId, useRoute } from '../../lib/router.ts';
+import { queryId, setQuery, useRoute } from '../../lib/router.ts';
 import { KEYS, readText, writeText } from '../../lib/storage.ts';
 import { app, useApp, useProject } from '../../lib/store.ts';
 import { Empty, Skeleton } from '../../ui/bits.tsx';
@@ -86,6 +86,16 @@ export function Chat({ projectId }: { readonly projectId: number }) {
     }
   }, [file]);
   const panel = filesOpen || (file !== null && shownFile === file);
+
+  // 다른 화면의 「대화에서 묻기」가 넘긴 글을 입력 칸에 넣는다. 보내는 것은 사람이다
+  const asked = route.tab === 'chat' ? route.query.get('ask') : null;
+  useEffect(() => {
+    if (asked !== null) {
+      setText(asked);
+      setQuery({ ask: null });
+      input.current?.focus();
+    }
+  }, [asked]);
 
   // 발견 카드에서 `?job=` 으로 오면 그 대화로 내려가 잠깐 표시
   useEffect(() => {

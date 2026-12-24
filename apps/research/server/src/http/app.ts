@@ -23,6 +23,7 @@ import { referenceRoutes } from './reference-routes.ts';
 import { errorBody, errorResponse } from './respond.ts';
 import { setupRoutes } from './setup-routes.ts';
 import { shellRoutes } from './shell-routes.ts';
+import { closedGuard, studyRoutes } from './study-routes.ts';
 import { systemRoutes } from './system-routes.ts';
 import { watchRoutes } from './watch-routes.ts';
 
@@ -33,6 +34,8 @@ export function createApi(s: Services, exit: (code: number) => void): Hono {
   app.notFound((c) => c.json(errorBody(`없는 API입니다: ${c.req.method} ${c.req.path}`), 404));
   systemRoutes(app, s);
   eventsRoute(app, s);
+  closedGuard(app, s);
+  studyRoutes(app, s);
   projectRoutes(app, s);
   referenceRoutes(app, s);
   watchRoutes(app, s);

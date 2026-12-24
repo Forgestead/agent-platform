@@ -21,6 +21,7 @@ import { Guard } from '../ui/Guard.tsx';
 import { Folder, Logo, Warn } from '../ui/icons.tsx';
 import { ConfirmHost } from '../ui/Modal.tsx';
 import { Toasts } from '../ui/toast.tsx';
+import { ClosedBand } from './CloseStudy.tsx';
 import { openDialog } from './dialogs.ts';
 import { alertOnLive, startAlerts, syncAlerts, useUnseen } from './job-alerts.ts';
 import { JobDrawer } from './JobDrawer.tsx';
@@ -155,6 +156,7 @@ export function App() {
           ) : (
             <>
               {project.missing ? <MissingBanner root={project.root} /> : null}
+              <ClosedBand project={project} />
               {SCREEN_DEFS.filter((t) => visited.has(t.id)).map((t) => {
                 const Screen = SCREENS[t.id];
                 const shown = route.tab === t.id;

@@ -5,12 +5,17 @@ import {
   type ApprovalKind,
   type ApprovalOption,
   type ApprovalState,
+  type AuditConcern,
+  type AuditFacts,
+  type AuditState,
   type AutoMode,
   type BlindValue,
+  type BriefState,
   type ClaimResult,
   type Comparison,
   DEFAULT_DAILY_ROUNDS,
   type Disturbance,
+  type GateBrief,
   type HandoffState,
   type HourRange,
   type MachineState,
@@ -190,6 +195,9 @@ export const harnessApproval = sqliteTable(
     claims: text('claims', { mode: 'json' }).$type<string[]>(),
     options: text('options', { mode: 'json' }).$type<ApprovalOption[]>(),
     choice: integer('choice'),
+    /** 관문의 확인 자료. */
+    brief: text('brief', { mode: 'json' }).$type<GateBrief>(),
+    briefState: text('brief_state').$type<BriefState>(),
     createdAt: created(),
     decidedAt: time('decided_at'),
   },
@@ -284,6 +292,35 @@ export const harnessRound = sqliteTable(
   (t) => [index('idx_harness_round_project').on(t.projectId, t.id)],
 );
 
+/** 자동 진행의 점검 한 번. 사실은 서버가 세고 의견은 점검 에이전트가 적는다. */
+export const harnessAudit = sqliteTable(
+  'harness_audit',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    projectId: projectRef(),
+    state: text('state').$type<AuditState>().notNull().default('RUNNING'),
+    facts: text('facts', { mode: 'json' }).$type<AuditFacts>().notNull(),
+    summary: text('summary').notNull().default(''),
+    concerns: text('concerns', { mode: 'json' }).$type<AuditConcern[]>().notNull(),
+    createdAt: time('created_at').notNull(),
+    endedAt: time('ended_at'),
+  },
+  (t) => [index('idx_harness_audit_project').on(t.projectId, t.id)],
+);
+
+/** 사람이 현황을 마지막으로 본 때. 「지난번 이후」가 그때와 지금을 견준다. */
+export const harnessVisit = sqliteTable('harness_visit', {
+  projectId: integer('project_id')
+    .primaryKey()
+    .references(() => project.id, { onDelete: 'cascade' }),
+  seenAt: time('seen_at').notNull(),
+  /** 견주는 기준 시각과 그때의 주장별 기록. */
+  sinceAt: time('since_at').notNull(),
+  before: text('before', { mode: 'json' }).$type<Record<string, ClaimMark>>().notNull(),
+  /** 마지막으로 본 때의 기록(다음에 오면 기준이 된다). */
+  latest: text('latest', { mode: 'json' }).$type<Record<string, ClaimMark>>().notNull(),
+});
+
 /** 대화에서 나와 진행 에이전트에게 넘긴 할 일. 답이 끝나면 저절로 넘어간다. */
 export const harnessHandoff = sqliteTable(
   'harness_handoff',
@@ -305,6 +342,8 @@ export const harnessHandoff = sqliteTable(
   (t) => [index('idx_harness_handoff_project').on(t.projectId, t.id)],
 );
 
+export type HarnessAuditRow = typeof harnessAudit.$inferSelect;
+export type HarnessVisitRow = typeof harnessVisit.$inferSelect;
 export type HarnessRoundRow = typeof harnessRound.$inferSelect;
 export type ExperimentServerRow = typeof experimentServer.$inferSelect;
 export type HarnessHandoffRow = typeof harnessHandoff.$inferSelect;

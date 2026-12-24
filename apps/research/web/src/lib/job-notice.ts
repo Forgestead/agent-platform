@@ -108,6 +108,7 @@ export function jobHref(job: JobView): string {
       return hrefOf('chat');
     case 'H_WORK':
     case 'H_VERIFY':
+    case 'H_AUDIT':
       return hrefOf('overview');
   }
 }

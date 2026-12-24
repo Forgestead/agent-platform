@@ -54,6 +54,7 @@ export type Research = [
   Reads<phoneResearch.LabMessage, lab.ManagerMessageView>,
   Reads<phoneResearch.LabTask, lab.TaskView>,
   Reads<phoneResearch.LabTaskDetail, lab.HarnessTaskDetail>,
+  Reads<phoneResearch.LabRecap, lab.RecapView>,
   Reads<phoneResearch.LabApproval, lab.ApprovalView>,
 ];
 

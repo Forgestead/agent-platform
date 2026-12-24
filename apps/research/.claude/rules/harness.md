@@ -5,6 +5,8 @@ paths:
   - "server/src/api/harness.ts"
   - "server/test/harness-*.test.ts"
   - "server/test/research-loop.test.ts"
+  - "server/test/study-care.test.ts"
+  - "server/src/http/study-routes.ts"
   - "server/test/support/study.ts"
   - "server/test/support/harness.ts"
   - "server/src/api/flow.ts"
@@ -23,7 +25,7 @@ paths:
 
 ## 권한
 
-- 역할 7개의 도구, 권한, 샌드박스는 `server/src/harness/roles.ts` 의 `ROLE_SPECS` 한 곳에서 정한다.
+- 역할 8개의 도구, 권한, 샌드박스는 `server/src/harness/roles.ts` 의 `ROLE_SPECS` 한 곳에서 정한다.
   바꾸면 `server/test/harness-roles.test.ts` 와 `README.md` 의 역할 표를 함께 고친다.
 - 검증 역할은 `Edit`, `Write` 를 금지하고 셸은 작업 트리 전체를 쓰기 금지로 둔다(연구 저장소 규칙 R5).
 - 작업자는 보호 파일(`server/src/harness/governance.ts` 의 `PROTECTED`) 편집을 금지한다. 승인된 작업만 푼다(R2).
@@ -60,6 +62,14 @@ paths:
 - 대화의 Claude 는 `start_work` 로 할 일을 남기고, 답이 끝나면 `HarnessService.onChatEnded` 가 넘긴다. 대화 내용은 자료로만 넘기고
   승인으로 쓰지 않는다. 승인은 승인 카드로만 한다(R2).
 
+## 방향과 관문
+
+- 점검(`audit.ts`)의 숫자는 `audit-facts.ts` 가 센다. 점검 에이전트(`auditor`)는 읽기만 하고, 일을 맡기거나 승인을 올리는 도구를 주지 않는다.
+- 결과를 묻는 때는 `results.ts` 의 순수 함수가 정한다. 주장의 처지가 바뀐 바퀴에서만 묻는다(같은 것을 되풀이해 묻지 않게).
+- 확인 자료는 관문(`GATE_KINDS`)에만 만든다. 연구 폴더에 없는 그림과 파일은 서버가 뺀다.
+- 닫은 연구(`project.closed`)는 `study-routes.ts` 의 `closedGuard` 가 바꾸는 요청을 막고, `JobService` 와 `TaskFlow` 가 새 작업을 막는다. 연구 번호가
+  주소에 없는 변경 주소를 새로 만들면 `closedGuard` 에 더한다. 닫을 때 끊긴 작업을 취소로 적지 않는다.
+
 ## 표시
 
 - 대화 차례, 진행 에이전트의 글, 작업을 한 줄로 합치는 것은 `flow.ts`(`GET /api/projects/:id/flow`)다. 모바일도 같은 것을 읽는다.
@@ -71,4 +81,5 @@ paths:
 
 - 흐름 시험(`server/test/harness-flow.test.ts`)은 진짜 git 과 맨 저장소, 가짜 GitHub(`test/support/study.ts`)로 돈다.
 - 자동 진행 시험(`server/test/research-loop.test.ts`)은 시각을 `setup({ now })` 로 준다. 순수 계산은 진짜 git 없이 본다.
+- 닫기, 점검, 관문, 「지난번 이후」는 `server/test/study-care.test.ts` 다.
 - 병합 뒤 정리와 Manager 알림은 뒤에서 돈다. 시험은 `merged()` 로 알림까지 기다린 뒤 끝낸다(닫힌 DB 오류가 난다).

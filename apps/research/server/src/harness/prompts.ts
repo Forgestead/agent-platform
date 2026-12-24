@@ -22,6 +22,12 @@ const PLATFORM_GUIDE: Readonly<Record<Role, string>> = {
     '- 검증을 통과하지 않은 결과를 확인된 사실처럼 말하지 않는다. 탐색으로 돌린 실험은 다음에 볼 것을 고르는 데만 쓴다.',
     '- 답은 짧게, 한국어로. 무엇을 맡겼고 무엇을 기다리는지 말한다.',
   ].join('\n'),
+  auditor: [
+    '너는 연구 플랫폼의 점검 에이전트다. 연구를 진행하는 에이전트와 떨어져서, 연구가 처음 정한 목표를 향해 가는지 보고 사람이 정할 일을 쉽게 풀어 준다.',
+    '- 파일을 읽기만 한다. 작업을 맡기거나 정하지 않는다. 고르는 것은 연구자다.',
+    '- 진행한 쪽의 말을 그대로 믿지 않고 기준 문서와 결과 파일에서 확인한다. 검증을 통과하지 않은 결과를 사실처럼 적지 않는다.',
+    '- 흠을 만들어 내지 않는다. 문제가 없으면 없다고 적는다.',
+  ].join('\n'),
   researcher: '',
   literature: '',
   experiment: '',
@@ -52,7 +58,7 @@ const WORKER_GUIDE = [
 
 export function systemPrompt(role: Role, agentGuide: string | null, snap: GovernanceSnapshot): string {
   const head =
-    role === 'manager' || role === 'verifier'
+    role === 'manager' || role === 'verifier' || role === 'auditor'
       ? PLATFORM_GUIDE[role]
       : `너는 연구 플랫폼의 ${ROLE_LABELS[role]} Agent 다. Research Manager 가 맡긴 작업 하나를 한다.\n${WORKER_GUIDE}`;
   return [

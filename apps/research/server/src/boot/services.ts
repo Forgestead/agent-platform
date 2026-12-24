@@ -16,12 +16,15 @@ import type { ResearchDatabase } from '../db/open.ts';
 import type { HarnessTaskRow } from '../db/schema.ts';
 import { RecordEvents } from '../events/record-events.ts';
 import { ExperimentService } from '../experiment/experiment-service.ts';
+import { AuditStore } from '../harness/audit-store.ts';
+import { StudyClosing } from '../harness/closing.ts';
 import type { Executor } from '../harness/executor.ts';
 import { type GitOps, LocalGit } from '../harness/git.ts';
 import { GhCli, type GitHost } from '../harness/github.ts';
 import { hasGovernance, liveClaims } from '../harness/governance.ts';
 import { HandoffStore, teamGuide } from '../harness/handoff.ts';
 import { HarnessService } from '../harness/harness-service.ts';
+import { RecapService } from '../harness/recap.ts';
 import { RoundStore } from '../harness/round-store.ts';
 import { RunService } from '../harness/runs.ts';
 import { HarnessStore } from '../harness/store.ts';
@@ -54,6 +57,10 @@ export interface Services extends ToolServices {
   readonly harness: HarnessService;
   readonly harnessStore: HarnessStore;
   readonly runs: RunService;
+  /** 연구 닫기와 다시 열기. */
+  readonly closing: StudyClosing;
+  /** 「지난번 이후」. */
+  readonly recap: RecapService;
   /** 실험을 돌릴 서버의 등록과 연결 확인. */
   readonly servers: ServerService;
   /** 「새 연구 시작하기」. */
@@ -180,7 +187,8 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
     setup: new SetupStore(db, recordEvents, projects),
     handoffs: new HandoffStore(db, recordEvents, projects),
   };
-  const harnessStore = new HarnessStore(db, recordEvents);
+  const harnessStore = new HarnessStore(db, recordEvents, options.now);
+  const audits = new AuditStore(db, recordEvents);
   const executable = config.claudeExecutable;
   const run: RunClaude = options.runClaude ?? ((request) => runClaude(request, executable === null ? {} : { executable }));
   // 샌드박스 셸이 플랫폼 알림 폴더(토큰이 든 세 제품의 알림)를 읽거나 고치지 못하게. 기본 자리(~/.forgestead)는
@@ -251,6 +259,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
     },
     tools.handoffs,
     new RoundStore(db, recordEvents),
+    audits,
     options.now,
   );
   const ready = harness;
@@ -279,6 +288,16 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
   });
   const watch = new PaperWatchService(db, recordEvents, projects, candidates, jobs);
   const literature = new LiteratureRunService(db, recordEvents, { projects, references, candidates, jobs }, options.lookupPauseMs);
+  const closing = new StudyClosing({ projects, store: harnessStore, harness, runs, jobs, literature });
+  const recap = new RecapService({
+    store: harnessStore,
+    visits: audits,
+    harness,
+    experiments,
+    records,
+    references,
+    now: options.now ?? Date.now,
+  });
   let stopWatch = () => {};
   let stopLoop = () => {};
   const services = {
@@ -289,6 +308,8 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
     harness,
     harnessStore,
     runs,
+    closing,
+    recap,
     servers,
     setupFlow,
     watch,
@@ -317,7 +338,14 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
       if (closed.length > 0) {
         log.warn(`앞 실행에서 끝나지 않은 작업 ${closed.length}개를 닫았습니다.`);
       }
-      stopLoop = repeat('자동 진행', async () => services.harness.loop.tick(), { initialDelayMs: 60_000, delayMs: 60_000 });
+      stopLoop = repeat(
+        '자동 진행',
+        async () => {
+          services.harness.loop.tick();
+          await services.harness.audits.tick();
+        },
+        { initialDelayMs: 60_000, delayMs: 60_000 },
+      );
       stopWatch = repeat('새 논문 자동 검색', () => watch.tick(), { initialDelayMs: 10_000, delayMs: 60_000 });
     },
     async stop() {

@@ -18,6 +18,7 @@ import { ClaimCheckCard } from './ClaimCheck.tsx';
 import { DirectionCard } from './Direction.tsx';
 import { FindingsCard } from './Findings.tsx';
 import { LoopCard } from './LoopCard.tsx';
+import { RecapCard } from './RecapCard.tsx';
 import { StageBar } from './StageBar.tsx';
 import { TaskDetail } from './TaskDetail.tsx';
 import { TasksCard } from './TasksCard.tsx';
@@ -41,7 +42,7 @@ const ALL_RECORDS: readonly RecordKind[] = [
 
 /**
  * ① 현황: 「확인할 일」(승인 요청, 승인 대기 실험, 대기 후보, 분석 실패가 있을 때만), 연구 질문 한 줄과 「개요」,
- * 자동 진행, 단계 진행 바, 숫자 타일, 작업, 방향 점검, 연구 방향, 핵심 발견, 다음 할 일, 실험 지표 차트, 최근 활동, 「현황 정리」.
+ * 지난번 이후, 자동 진행, 단계 진행 바, 숫자 타일, 작업, 방향 점검, 연구 방향, 핵심 발견, 다음 할 일, 실험 지표 차트, 최근 활동, 「현황 정리」.
  * 기록이나 작업이 바뀌면(실시간 알림) 한 장을 다시 읽는다. `/?task=3` 은 작업 하나의 상세다.
  */
 export function Overview({ projectId }: { readonly projectId: number }) {
@@ -115,7 +116,12 @@ function Summary({ projectId }: { readonly projectId: number }) {
     <div className="wrap ov">
       <SetupBand projectId={projectId} />
       {d.project.missing ? null : <GitNotice projectId={projectId} />}
-      <WaitingCard projectId={projectId} waiting={d.waiting} approvals={approvals.data ?? []} onDecided={approvals.reload} />
+      {d.project.closed === null ? (
+        <>
+          <WaitingCard projectId={projectId} waiting={d.waiting} approvals={approvals.data ?? []} onDecided={approvals.reload} />
+          <RecapCard projectId={projectId} />
+        </>
+      ) : null}
       <section className={`card ov-head${headFlash ? ' flash' : ''}`} aria-label="연구 질문">
         <div className="ov-q">
           <div className="ov-ql">
@@ -145,7 +151,7 @@ function Summary({ projectId }: { readonly projectId: number }) {
             type="button"
             className="btn primary"
             onClick={() => void runStatus()}
-            disabled={submitting || statusBusy || d.project.missing}
+            disabled={submitting || statusBusy || d.project.missing || d.project.closed !== null}
             title={
               d.project.missing
                 ? '프로젝트 폴더를 찾을 수 없어 Claude 작업을 시작하지 않습니다'
@@ -158,7 +164,7 @@ function Summary({ projectId }: { readonly projectId: number }) {
         </div>
       </section>
 
-      {d.project.missing ? null : <LoopCard projectId={projectId} status={agents.data} />}
+      {d.project.missing || d.project.closed !== null ? null : <LoopCard projectId={projectId} status={agents.data} />}
       <StageBar project={d.project} />
       <Tiles counts={d.counts} />
 

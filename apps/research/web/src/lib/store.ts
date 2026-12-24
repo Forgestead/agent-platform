@@ -46,12 +46,12 @@ function set(patch: Partial<AppState>): void {
   listeners.forEach((fn) => fn());
 }
 
-/** 목록에 있는 프로젝트로 고른다(없으면 첫 프로젝트). */
+/** 목록에 있는 프로젝트로 고른다(없으면 닫지 않은 첫 프로젝트). */
 function settle(projects: readonly ProjectView[], want: number | null): number | null {
   if (want !== null && projects.some((p) => p.id === want)) {
     return want;
   }
-  return projects[0]?.id ?? null;
+  return (projects.find((p) => p.closed === null) ?? projects[0])?.id ?? null;
 }
 
 export const app = {

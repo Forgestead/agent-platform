@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { WORKER_ROLES } from '../src/api/harness.ts';
+import { ROLES, WORKER_ROLES } from '../src/api/harness.ts';
 import { createHarnessServer, type HarnessToolHost } from '../src/harness/harness-tools.ts';
 import { systemPrompt } from '../src/harness/prompts.ts';
 import { protectedEdits, requestForRole, ROLE_SPECS } from '../src/harness/roles.ts';
@@ -70,7 +70,7 @@ test('셸 있는 작업자는 웹이 없고, 샌드박스 쓰기 금지에 보�
 
 test('모든 역할이 서재를 조회하고, 조회한 것을 쓰는 규칙을 안다', () => {
   const snap = { present: true, charter: [], evidence: [], scope: [], criteria: [], rules: [], profiles: [] };
-  for (const role of [...WORKER_ROLES, 'manager', 'verifier'] as const) {
+  for (const role of ROLES) {
     expect(ROLE_SPECS[role].tools, role).toContain('find_papers');
     expect(systemPrompt(role, null, snap), role).toContain('「확인됨」만 근거로 쓴다');
   }
@@ -81,6 +81,13 @@ test('Manager: 읽기와 작업 맡기기, 승인 요청만. 편집과 셸은 �
   expect(r.allowedTools).toContain('mcp__harness__assign_task');
   expect(r.disallowedTools).toEqual(expect.arrayContaining(['Bash', 'Edit', 'Write']));
   expect(r.sandbox).toBeNull();
+});
+
+test('점검 에이전트: 읽고 의견만 낸다. 일을 맡기거나 승인을 올리지 못한다', () => {
+  const r = requestForRole({ ...base, role: 'auditor', tempDir: null });
+  expect(r.allowedTools).toEqual(expect.arrayContaining(['mcp__harness__file_audit', 'mcp__harness__file_gate']));
+  expect(r.allowedTools?.some((t) => /assign_task|request_approval|submit_work/.test(t))).toBe(false);
+  expect(r.disallowedTools).toEqual(expect.arrayContaining(['Bash', 'Edit', 'Write']));
 });
 
 test('샌드박스 역할은 임시 폴더 없이 요청을 만들지 않는다', () => {

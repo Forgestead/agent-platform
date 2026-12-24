@@ -10,6 +10,7 @@ import { AppLink, LongText } from '../../ui/bits.tsx';
 import { Refresh } from '../../ui/icons.tsx';
 import { Modal } from '../../ui/Modal.tsx';
 import { toast } from '../../ui/toast.tsx';
+import { AuditFold } from './AuditFold.tsx';
 
 /** 자동 진행의 상태. 현황의 카드와 「연구 방향」(멈춘 주장)이 함께 읽는다. */
 export function useLoop(projectId: number) {
@@ -129,6 +130,7 @@ export function LoopCard({ projectId, status }: { readonly projectId: number; re
           </ul>
         </details>
       )}
+      {status.enabled && v.mode !== 'OFF' ? <AuditFold projectId={projectId} /> : null}
       <Modal
         open={asking}
         onClose={() => setAsking(false)}

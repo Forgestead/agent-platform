@@ -20,6 +20,7 @@ import { claimStatuses } from './claim-status.ts';
 import { targetClaims } from './goal.ts';
 import { hasGovernance } from './governance.ts';
 import { claimMarks, claimResults, dayStart, hoursText, inHours, roundOutcome, settled } from './loop-progress.ts';
+import { type ResultAsk, resultAsks } from './results.ts';
 import type { RoundStore } from './round-store.ts';
 import { StuckClaims } from './stuck.ts';
 
@@ -30,6 +31,8 @@ export interface LoopDeps {
   readonly choose: (projectId: number, round: HarnessRoundRow) => Job;
   /** 쉬는 동안 미뤄 둔 작업을 이어 간다. */
   readonly wake: (projectId: number) => void;
+  /** 연구의 결과를 정할 때가 됐다. */
+  readonly ask: (projectId: number, ask: ResultAsk) => void;
   readonly now?: () => number;
 }
 
@@ -186,12 +189,17 @@ export class ResearchLoop {
   /** 기동: 고르다가 끊긴 바퀴는 없던 것으로 한다. */
   recover(): void {
     for (const id of this.#d.c.store.autoProjects()) {
-      for (const round of this.#d.rounds.open(id)) {
-        if (round.state === 'CHOOSING' && !this.#choosing(id)) {
-          this.#d.rounds.remove(round);
-        }
-      }
+      this.clean(id);
       this.touched(id);
+    }
+  }
+
+  /** 고르다가 끊긴 바퀴를 없앤다. */
+  clean(projectId: number): void {
+    for (const round of this.#d.rounds.open(projectId)) {
+      if (round.state === 'CHOOSING' && !this.#choosing(projectId)) {
+        this.#d.rounds.remove(round);
+      }
     }
   }
 
@@ -315,6 +323,9 @@ export class ResearchLoop {
       );
       rounds.update(round, { state: 'DONE', results, outcome: roundOutcome(results), endedAt: this.#now() });
       this.stuck.ask(projectId, round.claims, snap);
+      for (const ask of resultAsks(round.before ?? {}, claimStatuses(snap, c.store.verifiedDigests(projectId), []))) {
+        this.#d.ask(projectId, ask);
+      }
     }
   }
 

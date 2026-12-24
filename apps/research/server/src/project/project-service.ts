@@ -10,7 +10,7 @@ import { type ClaimCheck, type CompareAxis, DEFAULT_ALLOWED_DOMAINS, type Positi
 import type { ProjectView } from '../api/views.ts';
 import type { ResearchDb } from '../db/open.ts';
 import { project, type ProjectRow } from '../db/schema.ts';
-import { NotFoundError } from '../errors.ts';
+import { ConflictError, NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';
 import { cleanShellReadPaths } from '../jobs/shell-reads.ts';
 import { excludeReferences } from '../reference/git-exclude.ts';
@@ -148,10 +148,28 @@ export class ProjectService {
       question: row.question,
       positioning: row.positioning,
       missing: !isFolder(row.root),
+      closed: row.closed === null ? null : { as: row.closed.as, note: row.closed.note, at: row.closed.at },
       allowedDomains: row.allowedDomains ?? DEFAULT_ALLOWED_DOMAINS,
       shellReadPaths: row.shellReadPaths ?? [],
       createdAt: row.createdAt.getTime(),
     };
+  }
+
+  /** 바꿀 수 있는(닫지 않은) 연구인지 본다. */
+  requireOpen(id: number): void {
+    if (this.get(id).closed !== null) {
+      throw new ConflictError('닫은 연구라 바꿀 수 없습니다. 현황에서 「다시 열기」를 누른 뒤 하세요.');
+    }
+  }
+
+  isClosed(id: number): boolean {
+    return this.get(id).closed !== null;
+  }
+
+  setClosed(id: number, closed: ProjectRow['closed']): void {
+    this.get(id);
+    this.#db.update(project).set({ closed }).where(eq(project.id, id)).run();
+    this.#events.publish(id, 'project', id);
   }
 
   /** 등록만 지운다(폴더와 그 안의 파일은 그대로 둔다). */

@@ -64,9 +64,9 @@ const EVENT_PAGE = 2000;
 
 /**
  * 긴 작업(실험 실행, 작업은 2시간까지)과 나란히 도는 줄. 대화의 두 모드는 세션 하나를 이어 쓰므로 한 줄에서 차례를 지키고,
- * Manager 와 「새 연구 시작하기」는 연구 폴더를 읽기만 하므로 따로 둔다.
+ * Manager 와 점검, 「새 연구 시작하기」는 연구 폴더를 읽기만 하므로 따로 둔다.
  */
-export const SIDE_LANES: readonly (readonly string[])[] = [CHAT_KINDS, ['H_MANAGER'], SETUP_KINDS];
+export const SIDE_LANES: readonly (readonly string[])[] = [CHAT_KINDS, ['H_MANAGER'], ['H_AUDIT'], SETUP_KINDS];
 
 /** 대화 한 번이 남긴 것(「이번에 남긴 기록」의 칩). */
 export interface ChatOutcome {
@@ -383,6 +383,7 @@ export class JobService {
   }
 
   #submit<K extends JobKind>(kind: K, projectId: number, title: string, input: JobInputs[K]): Job {
+    this.#s.projects.requireOpen(projectId);
     const short = title.replace(/\s+/g, ' ').trim();
     const name = `${JOB_KIND_LABELS[kind]}: ${short.length > MAX_TITLE ? `${short.slice(0, MAX_TITLE - 1)}…` : short}`;
     return this.queue.submit(kind, String(projectId), name, input);

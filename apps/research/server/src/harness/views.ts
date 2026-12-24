@@ -86,6 +86,8 @@ export function approvalView(r: HarnessApprovalRow): ApprovalView {
     claims: r.claims ?? [],
     options: r.options ?? [],
     choice: r.choice,
+    brief: r.brief,
+    briefState: r.briefState,
     createdAt: r.createdAt.getTime(),
     decidedAt: r.decidedAt?.getTime() ?? null,
   };
