@@ -4,6 +4,8 @@ import { callSdkTool } from '@forgestead/agent-core/testing/fake-claude.ts';
 import type { JobKind } from '../../src/api/research.ts';
 import type { ReferenceRow } from '../../src/db/schema.ts';
 import { ExperimentService } from '../../src/experiment/experiment-service.ts';
+import { DecisionStore } from '../../src/harness/decisions.ts';
+import { lookupRecords } from '../../src/harness/find-records.ts';
 import { HandoffStore } from '../../src/harness/handoff.ts';
 import { HarnessStore } from '../../src/harness/store.ts';
 import { RecordService } from '../../src/record/record-service.ts';
@@ -61,7 +63,22 @@ export function services(
     // 실행 환경은 고정 값(실제 git 은 run-info.test.ts 가 본다)
     runInfo: () => ({ gitCommit: 'a'.repeat(40), gitDirty: false, platform: 'test x64' }),
   });
+  const harnessStore = new HarnessStore(f.database.db, f.events);
+  const decisions = new DecisionStore(f.database.db, f.events);
   return {
+    decisions,
+    findRecords: (projectId, query) =>
+      lookupRecords(
+        {
+          decisions: decisions.list(projectId),
+          tasks: harnessStore.tasks(projectId, 1000),
+          report: (taskId) => harnessStore.reports(taskId).at(-1) ?? null,
+          runs: harnessStore.runs(projectId, 1000),
+          experiments: experiments.list(projectId),
+          findings: records.findings(projectId),
+        },
+        query,
+      ),
     projects: f.projects,
     references,
     candidates,
@@ -69,7 +86,7 @@ export function services(
     experiments,
     setup: new SetupStore(f.database.db, f.events, f.projects),
     handoffs: new HandoffStore(f.database.db, f.events, f.projects),
-    harnessStore: new HarnessStore(f.database.db, f.events),
+    harnessStore,
     analyzed,
   };
 }

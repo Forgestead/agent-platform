@@ -1,8 +1,11 @@
+import { contentDisposition, safeFileStem } from '@forgestead/agent-core/http/download-name.ts';
 import { pathId } from '@forgestead/agent-core/http/params.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import type { Context, Hono, Next } from 'hono';
 
 import type { Services } from '../boot/services.ts';
+import { decisionView } from '../harness/decisions.ts';
+import { monthReport } from '../harness/journal.ts';
 import { jsonBody, optionalText, text } from './body.ts';
 
 /** 닫은 연구에도 되는 변경: 다시 열기와 등록 해제. */
@@ -69,6 +72,33 @@ export function studyRoutes(app: Hono, s: Services): void {
 
   app.get('/api/projects/:id/harness/audits', (c) => c.json(s.harness.audits.list(pathId(c.req.param('id')))));
   app.post('/api/projects/:id/harness/audits', async (c) => c.json(await s.harness.audits.start(pathId(c.req.param('id'))), 202));
+
+  // 결정 기록, 연구 지도, 일지, 시도
+  app.get('/api/projects/:id/harness/decisions', (c) => c.json(s.decisions.list(pathId(c.req.param('id'))).map(decisionView)));
+  app.get('/api/projects/:id/harness/map', async (c) => c.json(await s.memory.map(pathId(c.req.param('id')))));
+  app.get('/api/projects/:id/harness/attempts', async (c) => c.json(await s.memory.attempts(pathId(c.req.param('id')))));
+  const month = (c: Context) => {
+    const value = c.req.query('month') ?? null;
+    if (value !== null && !/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) {
+      throw new InputError('month는 2026-12 꼴로 주세요.');
+    }
+    return value;
+  };
+  app.get('/api/projects/:id/harness/journal', async (c) => c.json(await s.memory.journal(pathId(c.req.param('id')), month(c))));
+  app.get('/api/projects/:id/harness/journal.md', async (c) => {
+    const id = pathId(c.req.param('id'));
+    const view = await s.memory.journal(id, month(c));
+    const { name } = s.projects.get(id);
+    return c.body(monthReport(name, view), 200, {
+      'Content-Type': 'text/markdown; charset=utf-8',
+      'Content-Disposition': contentDisposition(`${safeFileStem(name, '연구')}-${view.summary.month}-요약.md`, {
+        ascii: `${view.summary.month}.md`,
+      }),
+    });
+  });
+
+  app.get('/api/system/backup', (c) => c.json(s.backup.view()));
+  app.post('/api/system/backup', (c) => c.json(s.backup.run()));
 
   const approval = (c: Context) => {
     const row = s.harnessStore.approval(pathId(c.req.param('approvalId')));

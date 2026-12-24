@@ -187,6 +187,7 @@ export class AuditService {
       host: {
         ...refusingHost('점검 에이전트는 쓸 수 없는 도구입니다.'),
         findPapers: (q) => this.#c.findPapers(projectId, q),
+        findRecords: (q) => this.#c.findRecords(projectId, q),
         ...tools,
       },
       session: null,

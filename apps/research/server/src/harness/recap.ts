@@ -14,6 +14,7 @@ import type { ReferenceService } from '../reference/reference-service.ts';
 import type { AuditStore } from './audit-store.ts';
 import type { HarnessService } from './harness-service.ts';
 import { type ClaimMark, claimMarks } from './loop-progress.ts';
+import type { MarkStore } from './mark-store.ts';
 import type { HarnessStore } from './store.ts';
 
 /** 이보다 오래 보지 않았으면 다시 온 것으로 보고, 마지막으로 본 때부터 센다. */
@@ -24,6 +25,7 @@ type Marks = Readonly<Record<string, ClaimMark>>;
 interface RecapDeps {
   readonly store: HarnessStore;
   readonly visits: AuditStore;
+  readonly marks: MarkStore;
   readonly harness: HarnessService;
   readonly experiments: ExperimentService;
   readonly records: RecordService;
@@ -50,6 +52,7 @@ export class RecapService {
     const { visits } = this.#d;
     const { snap, marks } = await this.#marks(projectId);
     const now = new Date(this.#d.now());
+    this.#d.marks.record(projectId, marks, now);
     const last = visits.visit(projectId);
     if (last === null) {
       visits.saveVisit({ projectId, seenAt: now, sinceAt: now, before: marks, latest: marks });

@@ -336,6 +336,7 @@ export const RECORD_LABELS: Readonly<Record<string, string>> = {
   propose_claims: '주장 후보',
   save_direction: '기준 문서 초안',
   start_work: '이어서 할 일',
+  record_decision: '결정',
   save_verification: '원문 검증',
   save_claim_check: '방향 점검',
   save_experiment_check: '실험 검증',

@@ -93,6 +93,7 @@ cd ../server && bun run dev                  # http://127.0.0.1:8780/
 | `RESEARCH_AGENT_EFFORT`  | Claude Code 기본    | 생각 수준. 예: `low`, `medium`, `high`                       |
 | `CLAUDE_EXE_COMMAND`     | 자동                | Claude Code 실행 파일 경로. 비우면 PATH 와 흔한 설치 자리에서 찾음 |
 | `RESEARCH_AGENT_MAINTAIN_REPO_DIR` | 자동      | 「플랫폼 관리」가 고칠 소스 저장소. 비우면 홈과 그 위 폴더에서 찾음 |
+| `RESEARCH_AGENT_BACKUP_DIR` | 홈의 `backups/` | 기록 백업을 둘 폴더(절대 경로). 다른 디스크를 권함           |
 | `ACCESS_ALLOWED_ORIGINS` | 없음                | 루프백 밖에서 상태 변경 요청을 허용할 Origin(쉼표, 정확히 일치) |
 | `ACCESS_ALLOWED_HOSTS`   | 이 PC              | 화면, API 를 받아 줄 추가 호스트 이름(쉼표, 포트 제외)       |
 | `FORGESTEAD_RUN_DIR`     | `~/.forgestead/run` | 「플랫폼 전환」이 쓰는 알림 폴더(절대 경로). 세 제품(Dev, Research, Video Agent)에 같은 값을 줘야 서로 찾음 |
@@ -194,6 +195,8 @@ Agent(영상) 세 줄이 나옵니다. 이 PC 에 떠 있는 다른 제품은 �
      실행 중인 실험은 끝까지 실행할지 중단할지 묻습니다. 자세한 규칙은 [「자동 진행」](#자동-진행-0250) 절에 있습니다.
    - 지난번 이후 (0.26.0): 마지막으로 본 뒤에 바뀐 주장, 끝난 작업과 실험, 결정, 새로 알게 된 것을 맨 위에 보입니다. 네 시간 넘게 비웠다
      오면 그때부터 세고, 한 주가 넘으면 주장별로 묶습니다. 「확인했습니다」를 누르면 지금부터 다시 셉니다.
+   - 연구 지도, 연구 일지, 실험 시도 (0.27.0): 「연구 방향」과 「최근 활동」의 단추로 엽니다.
+     자세한 내용은 [「오래 가는 연구의 기억」](#오래-가는-연구의-기억-0270) 절에 있습니다.
    - 작업 (0.20.0): 에이전트가 하는 작업마다 네 단계(작업, 검증, PR, 반영) 중 어디인지 보입니다. 누르면 제출, 검증 보고서,
      실험, 수정 요청을 봅니다(`/?task=<번호>`). 다른 에이전트의 검증을 통과한 것만 「검증 통과」이고, 직접 실행하거나 적은 것은
      「직접 실행」, 「직접 기록」으로 구분합니다. 반영된 작업의 결과는 핵심 발견에 남습니다.
@@ -325,14 +328,15 @@ Agent(영상) 세 줄이 나옵니다. 이 PC 에 떠 있는 다른 제품은 �
 
 | 역할 | 하는 일 | 도구 | 모델 |
 |------|---------|------|------|
-| Manager | 다음 할 일 고르기, 작업 나누기, 승인 요청, 후속 기록 | 읽기, `assign_task`, `request_approval`, `note_followup` | opus |
+| Manager | 다음 할 일 고르기, 작업 나누기, 승인 요청, 후속 기록 | 읽기, `assign_task`, `request_approval`, `note_followup`, `record_decision` | opus |
 | Research, Experiment, Analysis | 코드, 실험, 분석 | 읽기, 편집, 셸(샌드박스, 웹 없음), `submit_work`, 실험은 `start_run`, `run_status` | sonnet |
 | Literature | 문헌 찾기와 정리 | 읽기, 편집, 웹(셸 없음), `submit_work` | sonnet |
 | Paper Writing | 원고 고치기 | 읽기, 편집, `submit_work` | sonnet |
 | Progress Audit | 진행 점검, 결정 전에 볼 확인 자료 | 읽기, `file_audit`, `file_gate` | opus |
 | Verification | 독립 검증, 보고서 | 읽기, 셸(작업 트리 전체 쓰기 금지), 먼저 계산할 때 `record_blind`, 비교할 때 `file_report` | opus |
 
-- 모든 역할에 서재를 읽는 `find_papers` 가 있습니다. 논문 파일은 작업 트리에 복사하지 않습니다.
+- 모든 역할에 서재를 읽는 `find_papers` 가 있습니다. 논문 파일은 작업 트리에 복사하지 않습니다. 지난 기록을 찾는 `find_records` 는
+  검증 역할만 빼고 모두 갖습니다(만든 쪽의 결론을 보지 않게). (0.27.0)
 - 작업 하나는 작업 트리 하나(`<홈>/worktrees/p<프로젝트>/t<작업>`, 브랜치 `agent/t<작업>-<역할>-<요약>`, origin/main 에서)와
   PR 하나입니다. 작업자가 `submit_work` 로 내면 서버가 커밋합니다(연구 저장소 훅이 돌고 건너뛰지 않습니다). 훅이 막으면
   출력을 작업자에게 돌려 고치게 합니다.
@@ -392,6 +396,27 @@ Agent(영상) 세 줄이 나옵니다. 이 PC 에 떠 있는 다른 제품은 �
   「다시 열기」를 누르면 멈춘 작업은 그 자리에서 이어지고, 자동 진행은 「재개」를 눌러야 시작합니다. 「등록 해제」는 이와 달리 이 앱의
   기록을 지웁니다.
 
+### 오래 가는 연구의 기억 (0.27.0)
+
+몇 달에서 한 해 동안 쌓이는 기록을 사람과 에이전트가 다시 찾아 쓰게 합니다. 모두 이 앱의 기록에만 있고 연구 저장소에 올리지 않습니다.
+
+- **결정 기록**: 무엇을 골랐고, 이유가 무엇이고, 무엇을 고르지 않았는지 남깁니다. 승인 카드로 정한 것, 진행 에이전트가 정한 것, 검증을
+  통과한 작업이 하면서 정한 방법, 대화에서 정한 것이 모입니다. 기록은 고치지 않고 새 결정을 앞의 결정에 이어 바꿉니다. 승인 카드로
+  정한 것은 에이전트가 다시 물어 승인받아야 바뀝니다. 앞 버전에서 정한 승인도 처음 켤 때 옮깁니다.
+- **작업마다 고른 자료**: 작업을 시작할 때 그 작업이 다루는 주장의 판정 기준, 근거(반박 먼저), 유효한 결정, 잘 안 된 시도, 앞 실험의
+  원시 결과, 이어진 문헌만 골라 줍니다. 나머지는 에이전트가 `find_records` 로 찾습니다.
+- **원시 결과 보관**: git 이 무시하는 실험 결과는 병합 뒤 작업 트리를 치우기 전에 홈의 `results/` 로 옮기고, 같은 주장을 다루는 다음
+  작업의 같은 자리에 사본을 둡니다(작업마다 2GB 까지). 커밋에는 들어가지 않습니다.
+- **진행 대화**: 진행 에이전트와 사흘 넘게 이야기하지 않았으면 옛 대화를 잇지 않고 기록에서 지금 상태를 읽어 새로 시작합니다.
+- **연구 지도, 연구 일지, 실험 시도**: 현황의 「연구 지도」와 「연구 일지」에서 엽니다(`/?view=map`, `journal`, `attempts`). 지도는 주장마다
+  기준, 근거, 작업, 선행연구, 결정과 비어 있는 곳을, 일지는 달마다의 요약과 날짜별 기록을, 실험 시도는 실패까지 포함한 모든 시도를 순서대로
+  보입니다. 달 요약은 Markdown 으로 받습니다. 기록에서 바로 만들며 Claude 를 부르지 않습니다.
+- **기록 백업**: 모든 연구의 기록이 든 DB 를 하루에 한 번 `backups/` 에 백업합니다(하루마다 7개, 주마다 4개, 달마다 12개를 남김). 프로젝트
+  설정에서 마지막 백업을 보고 「지금 백업」을 누를 수 있습니다. 같은 디스크에만 두면 PC 고장에 함께 잃으므로 `RESEARCH_AGENT_BACKUP_DIR` 에
+  다른 디스크의 폴더를 적기를 권합니다. 연구 폴더의 파일(git)과 `results/` 는 이 백업에 들지 않습니다.
+  되돌리려면 앱을 종료하고 홈의 `research-agent.db`, `research-agent.db-wal`, `research-agent.db-shm` 을 다른 곳으로 옮긴 뒤 백업 파일을
+  `research-agent.db` 로 복사하고 다시 켭니다.
+
 ## 플랫폼 관리 (0.10.0)
 
 상단바의 렌치 단추(Alt+M)를 누르면, 이 플랫폼의 **소스 저장소**에서 도는 Claude 세션과 대화합니다. 버그 확인과 수정,
@@ -418,9 +443,9 @@ Claude 가 하는 일은 모두 core 작업 줄의 작업입니다. 작업마다
 | `VERIFY`   | 비교가 끝나면 자동, 「원문 검증」(문헌마다 하나, opus) | 읽기, `save_verification` | `dontAsk`       | 20분  | 새              |
 | `CLAIM_CHECK` | 현황의 「방향 점검」    | 읽기, `find_papers`, `save_claim_check`                 | `dontAsk`                 | 30분  | 새              |
 | `SEARCH`   | 「검색」, 새 논문 자동 검색, 「선행연구 찾기」 | 웹 검색, 웹 읽기, 읽기, `add_candidate`   | `dontAsk`                 | 40분  | 새              |
-| `CHAT_RUN` | 대화 입력(「실행」, 기본)  | 읽기, 편집(`references/`, `experiments/` 빼고), 셸, 기록 도구 10개(`add_candidate` 빼고) | `acceptEdits` + 샌드박스(웹 없음) | 30분 | 프로젝트마다 하나 |
-| `CHAT`     | 대화 입력(「웹」)          | 읽기, 편집(`references/`, `experiments/` 빼고), 웹, 기록 도구 11개 | `acceptEdits`(셸 없음) | 30분  | 프로젝트마다 하나 |
-| `EXP_PLAN` | 「새 실험」, 피드백        | 읽기, `find_papers`, `propose_experiment`               | `dontAsk`                 | 20분  | 실험마다 하나   |
+| `CHAT_RUN` | 대화 입력(「실행」, 기본)  | 읽기, 편집(`references/`, `experiments/` 빼고), 셸, 기록 도구 12개(`add_candidate` 빼고) | `acceptEdits` + 샌드박스(웹 없음) | 30분 | 프로젝트마다 하나 |
+| `CHAT`     | 대화 입력(「웹」)          | 읽기, 편집(`references/`, `experiments/` 빼고), 웹, 기록 도구 13개 | `acceptEdits`(셸 없음) | 30분  | 프로젝트마다 하나 |
+| `EXP_PLAN` | 「새 실험」, 피드백        | 읽기, `find_papers`, `find_records`, `propose_experiment` | `dontAsk`                 | 20분  | 실험마다 하나   |
 | `EXP_RUN`  | 계획 승인                  | 읽기, 편집, 셸, `record_experiment_result`, `record_finding` | `acceptEdits` + 샌드박스 | 2시간 | 실험마다 하나   |
 | `EXP_VERIFY` | 실행이 끝나면 자동, 「검증하기」(opus) | 읽기, 셸(임시 폴더에만 씀), `save_experiment_check` | `dontAsk` + 샌드박스 | 40분 | 새(문맥도 싣지 않음) |
 | `STATUS`   | 「현황 정리」              | 읽기, `set_stage`, `add_todo`, `record_finding`          | `dontAsk`                 | 20분  | 새              |
@@ -789,7 +814,7 @@ CI(저장소 루트 `.github/workflows/ci.yml`, Ubuntu)는 서버 타입 검사�
 
 | 폴더                  | 내용                                                         |
 |-----------------------|--------------------------------------------------------------|
-| `server/src/tools/`   | 맞춤 도구 13개(zod 입력 검사, 실행마다 새 MCP 서버)           |
+| `server/src/tools/`   | 맞춤 도구(zod 입력 검사, 실행마다 새 MCP 서버)           |
 | `server/src/jobs/`    | 작업 14종의 표(`kinds.ts`), 처리기, 시스템 프롬프트 덧붙임   |
 | `server/src/setup/`   | 새 연구 시작하기: 단계, 기준 문서 만들기, 훅 틀(`template/`) |
 | `server/src/http/`    | API 라우트, `/api/events`                                    |

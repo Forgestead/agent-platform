@@ -10,6 +10,7 @@ import type { HarnessBlindRow, HarnessRunRow, HarnessTaskRow } from '../db/schem
 import { agentGuide, type HarnessContext, mainSnapshot, runAgent } from './agent-run.ts';
 import { PATHS } from './governance.ts';
 import { type HarnessToolHost, refusingHost } from './harness-tools.ts';
+import { bringResults } from './kept.ts';
 import { blindPrompt, systemPrompt } from './prompts.ts';
 
 /**
@@ -92,6 +93,7 @@ export async function blindCheck(c: HarnessContext, task: HarnessTaskRow, job: J
         cpSync(from, join(tree, rel), { recursive: true });
       }
     }
+    await bringResults(c, task, tree);
     let row: HarnessBlindRow | null = null;
     const host: HarnessToolHost = {
       ...refusingHost('먼저 계산하는 차례에는 쓸 수 없는 도구입니다.'),

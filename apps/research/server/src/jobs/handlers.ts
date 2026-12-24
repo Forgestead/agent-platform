@@ -6,6 +6,7 @@ import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 
 import { DEFAULT_ALLOWED_DOMAINS, type JobKind, type SetupKind } from '../api/research.ts';
 import { blindFolder } from '../experiment/check.ts';
+import { RECORDS_GUIDE } from '../harness/find-records.ts';
 import { ensureDirInside } from '../project/safe-write.ts';
 import { checkedComparison } from '../record/evidence.ts';
 import { compareTargets } from '../reference/compare-targets.ts';
@@ -449,7 +450,11 @@ export class Handlers {
       todos: s.records.todos(projectId).filter((t) => !t.done),
       experiments: s.experiments.list(projectId),
     });
-    const guided = tools.includes(FIND_PAPERS) ? `${context}\n${PAPERS_GUIDE}` : context;
+    const guided = [
+      context,
+      ...(tools.includes(FIND_PAPERS) ? [PAPERS_GUIDE] : []),
+      ...(tools.includes('find_records') ? [RECORDS_GUIDE] : []),
+    ].join('\n');
     // 대화는 파일을 고치고(「실행」은 명령도 돌린다) 무엇을 할 수 있고 무엇은 못 하는지 안내를 덧붙인다
     const appendSystemPrompt =
       extra.isolated !== undefined

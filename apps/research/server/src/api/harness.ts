@@ -334,6 +334,15 @@ export interface Submission {
   readonly awaitRuns: readonly number[];
   /** 수정 차례의 답: 요청 번호마다 무엇을 고쳤는가. */
   readonly responses: readonly { readonly id: string; readonly answer: string }[];
+  /** 하면서 정한 방법. 0.27.0 전의 제출에는 없다. */
+  readonly decisions?: readonly TaskDecision[];
+}
+/** 작업하면서 정한 방법과 버린 길. 검증을 통과하면 결정 기록에 남는다. */
+export interface TaskDecision {
+  readonly title: string;
+  readonly outcome: string;
+  readonly reason: string;
+  readonly alternatives: readonly { readonly text: string; readonly why: string }[];
 }
 
 export interface TaskView {

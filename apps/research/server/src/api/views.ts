@@ -524,6 +524,7 @@ export type LiveMessage =
         | 'h-handoff'
         | 'h-round'
         | 'h-audit'
+        | 'h-decision'
         | 'h-project';
       readonly id: number | null;
       readonly jobId: number | null;
