@@ -10,6 +10,7 @@ import { createServices, type Services, type ServicesOptions } from '../../src/b
 import { type AppConfig, loadConfig } from '../../src/config/config.ts';
 import { openResearchMemoryDatabase } from '../../src/db/open.ts';
 import { createHandler } from '../../src/http/app.ts';
+import type { PickFolder } from '../../src/project/pick-folder.ts';
 import type { Address, Work } from '../../src/reference/address.ts';
 import { type Downloaded, DownloadError } from '../../src/reference/download.ts';
 import type { Respond } from './jobs.ts';
@@ -36,6 +37,8 @@ export interface HttpRig {
 export function httpRig(
   options: {
     readonly windows?: boolean;
+    /** 폴더 선택 창. 주지 않으면 취소한 것으로 답한다(시험이 진짜 창을 띄우지 않게). */
+    readonly pickFolder?: PickFolder;
     readonly sandboxMissing?: readonly string[];
     readonly download?: (url: string) => Promise<Downloaded>;
     readonly lookup?: (address: Address) => Promise<Work>;
@@ -76,6 +79,7 @@ export function httpRig(
   const s = createServices(config, database, {
     ...options.harness,
     runClaude: runner.run,
+    pickFolder: options.pickFolder ?? (async () => null),
     windows: () => options.windows === true,
     // 샌드박스 도구는 기본으로 있다고 본다(CI 의 Linux 에 bwrap 이 없어도 시험이 돌게)
     sandboxMissing: () => options.sandboxMissing ?? [],

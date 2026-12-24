@@ -1,10 +1,10 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, isAbsolute, join } from 'node:path';
+import { basename, dirname, isAbsolute, join } from 'node:path';
 
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { realPath, sameFile } from '@forgestead/agent-core/platform/real-path.ts';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 
 import { DEFAULT_ALLOWED_DOMAINS, type Positioning, type Stage, STAGES } from '../api/research.ts';
 import type { ProjectView } from '../api/views.ts';
@@ -37,6 +37,36 @@ export class ProjectService {
    * 이름을 비우면 폴더 이름.
    */
   register(path: string, name?: string | null): ProjectRow {
+    const root = this.#registrable(path);
+    const title = (name ?? '').trim() || basename(root) || root;
+    const row = this.#db.insert(project).values({ name: title, root }).returning().get();
+    this.refreshQuestion(row.id);
+    this.#events.publish(row.id, 'project', row.id);
+    return this.get(row.id);
+  }
+
+  /** 등록할 수 없는 폴더면 그 이유, 괜찮으면 null. */
+  registerProblem(path: string): string | null {
+    try {
+      this.#registrable(path);
+      return null;
+    } catch (e) {
+      if (e instanceof InputError) {
+        return e.message;
+      }
+      throw e;
+    }
+  }
+
+  /** 폴더 선택 창을 열 자리: 마지막에 등록한 프로젝트의 위 폴더. 없으면 null(OS 가 정한다). */
+  pickStart(): string | null {
+    const last = this.#db.select().from(project).orderBy(desc(project.id)).limit(1).get();
+    const parent = last === undefined ? null : dirname(last.root);
+    return parent !== null && existsSync(parent) ? parent : null;
+  }
+
+  /** 등록할 수 있는 폴더인지 보고 실제 경로를 돌려준다. 아니면 {@link InputError}. */
+  #registrable(path: string): string {
     const given = expandHome(path.trim());
     if (given === '') {
       throw new InputError('폴더 경로를 넣어 주세요.');
@@ -60,11 +90,7 @@ export class ProjectService {
         throw new InputError(`이미 등록한 폴더입니다: 「${p.name}」(${p.root})`);
       }
     }
-    const title = (name ?? '').trim() || basename(root) || root;
-    const row = this.#db.insert(project).values({ name: title, root }).returning().get();
-    this.refreshQuestion(row.id);
-    this.#events.publish(row.id, 'project', row.id);
-    return this.get(row.id);
+    return root;
   }
 
   list(): ProjectView[] {

@@ -20,6 +20,7 @@ import { RunService } from '../harness/runs.ts';
 import { HarnessStore } from '../harness/store.ts';
 import { JobService } from '../jobs/job-service.ts';
 import { hostGitIdentity } from '../jobs/shell-git.ts';
+import { folderPicker, type PickFolder } from '../project/pick-folder.ts';
 import { ProjectService } from '../project/project-service.ts';
 import { RecordService } from '../record/record-service.ts';
 import type { Address, Work } from '../reference/address.ts';
@@ -40,6 +41,8 @@ export interface Services extends ToolServices {
   /** 상단바 렌치 버튼의 「플랫폼 관리」. */
   readonly maintain: MaintainService;
   readonly program: RunningProgram;
+  /** 이 PC 의 폴더 선택 창. */
+  readonly pickFolder: PickFolder;
   /** 재시작하면 끊기는 것의 수: 도는 작업, 도는 실험, 플랫폼 관리 요청. 줄 선 작업은 다시 뜬 뒤 돈다. */
   busy(): number;
   /** 앞 프로세스에서 끊긴 작업과 하네스 실행을 정리하고 작업 줄을 돌린다. */
@@ -57,6 +60,8 @@ export interface ServicesOptions {
   readonly download?: (url: string) => Promise<Downloaded>;
   /** 주소(arXiv, DOI)의 서지 정보 묻기(시험이 바꾼다). 없으면 arXiv API, Crossref. */
   readonly lookup?: (address: Address) => Promise<Work>;
+  /** 폴더 선택 창(시험이 바꾼다). */
+  readonly pickFolder?: PickFolder;
   readonly windows?: () => boolean;
   /** 이 PC 에 없는 샌드박스 도구(시험이 바꾼다). 없으면 PATH 를 본다. */
   readonly sandboxMissing?: () => readonly string[];
@@ -159,6 +164,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
   const services = { ...tools, config, recordEvents, jobs, harness, harnessStore, runs, maintain, program };
   return {
     ...services,
+    pickFolder: options.pickFolder ?? folderPicker(),
     plan: options.plan ?? (() => null),
     busy: () => queue.runningCount() + runs.activeCount + (maintain.busy() ? 1 : 0),
     start() {

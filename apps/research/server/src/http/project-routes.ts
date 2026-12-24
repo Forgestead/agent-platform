@@ -1,10 +1,11 @@
+import { fromPage, REJECT_BODY } from '@forgestead/agent-core/http/access-control.ts';
 import { contentDisposition, safeFileStem } from '@forgestead/agent-core/http/download-name.ts';
 import { pathId } from '@forgestead/agent-core/http/params.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import type { Hono } from 'hono';
 
 import { FINDING_MAX, type Stage, STAGES } from '../api/research.ts';
-import type { ResearchMdView } from '../api/views.ts';
+import type { PickedFolderView, ResearchMdView } from '../api/views.ts';
 import type { Services } from '../boot/services.ts';
 import { buildOverview, labeledFinding } from '../project/overview.ts';
 import { renderReport, reportStem } from '../project/report.ts';
@@ -23,6 +24,18 @@ export function projectRoutes(app: Hono, s: Services): void {
     const row = s.projects.register(text(body, 'path'), optionalText(body, 'name'));
     const job = body.overview === true ? s.jobs.overview(row.id) : null;
     return c.json({ project: s.projects.view(row), job: job === null ? null : jobView(job) }, 201);
+  });
+
+  /**
+   * 이 PC 의 폴더 선택 창(Finder, 파일 탐색기)을 띄우고 고를 때까지 기다린다. 등록은 하지 않는다. 화면이 떠나면 창을 닫는다.
+   * 사람 앞에 창을 띄우는 일이라 화면에서 온 요청만 받는다(`fromPage`). 모바일은 소개서의 `/api/projects/*` 가 막는다.
+   */
+  app.post('/api/projects/pick-folder', async (c) => {
+    if (!fromPage(c.req.raw)) {
+      return c.body(REJECT_BODY, 403, { 'Content-Type': 'application/json;charset=UTF-8' });
+    }
+    const path = await s.pickFolder(s.projects.pickStart(), c.req.raw.signal);
+    return c.json<PickedFolderView>({ path, problem: path === null ? null : s.projects.registerProblem(path) });
   });
 
   app.patch('/api/projects/:id', async (c) => {
