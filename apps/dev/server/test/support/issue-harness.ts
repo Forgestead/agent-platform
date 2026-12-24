@@ -10,6 +10,7 @@ import { IssueAgentService } from '../../src/issue/agent-service.ts';
 import { type IssueAutomation, issueAutomation } from '../../src/issue/automation.ts';
 import { KEY_AUTO_MERGE } from '../../src/issue/automation-keys.ts';
 import type { PullStatus, RollupCheck } from '../../src/issue/ci.ts';
+import { IssueDocs } from '../../src/issue/docs.ts';
 import { IssueEventBus, type IssueEventView } from '../../src/issue/event-bus.ts';
 import type { MergeIntoResult } from '../../src/issue/git-commits.ts';
 import type { CheckTree, SyncResult } from '../../src/issue/git-worktrees.ts';
@@ -811,8 +812,9 @@ export class FakeVerifier {
     _diff: string | null | undefined,
     _checks: readonly Check[],
     round: number,
+    hasDocs = false,
   ): string {
-    return `리뷰 요청 #${s.issueNumber} ${round}회차`;
+    return `리뷰 요청 #${s.issueNumber} ${round}회차${hasDocs ? ' 문서 대조' : ''}`;
   }
 
   /** 명시한 검사 명령(없으면 null — 로컬 검사를 하지 않는다). */
@@ -919,7 +921,8 @@ export function harness(options: HarnessOptions = {}): Harness {
   }
   const sleeps: Harness['sleeps'] = { calls: [], hook: null };
   const refs = new IssueReferences({ github, git, events, projects });
-  const prompts = new IssuePrompts(config, (id) => refs.referenceNote(id));
+  const docs = new IssueDocs({ root: join(root, 'doc-index'), paths: (p) => projects.docPaths(p), events });
+  const prompts = new IssuePrompts(config, (id) => refs.referenceNote(id) + docs.note(id));
   const sent: Sent[] = [];
   const alerts: string[] = [];
   const usage = { limited: false, untilText: null as string | null };
@@ -949,6 +952,7 @@ export function harness(options: HarnessOptions = {}): Harness {
     events,
     verifier,
     refs,
+    docs,
     projects,
     notifier,
     prompts,

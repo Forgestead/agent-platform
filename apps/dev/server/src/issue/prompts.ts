@@ -12,6 +12,7 @@ import { abbreviate, commitTypeFor } from './texts.ts';
  */
 export class IssuePrompts {
   readonly #issue: Pick<IssueConfig, 'testHint'>;
+  /** 참고 저장소와 참고 문서의 안내. */
   readonly #referenceNote: (sessionId: number) => string;
 
   constructor(issue: Pick<IssueConfig, 'testHint'>, referenceNote: (sessionId: number) => string) {
@@ -30,7 +31,8 @@ export class IssuePrompts {
     );
   }
 
-  analyzePrompt(issue: Issue, notes: readonly string[]): string {
+  /** `hasDocs`: 프로젝트에 참고 문서가 있다. 설계안에 근거로 쓴 문서를 적게 한다. */
+  analyzePrompt(issue: Issue, notes: readonly string[], hasDocs = false): string {
     let out =
       '아래 GitHub 이슈를 이 저장소에서 확인하고 수정 설계안을 작성하세요. 이 단계에서는 코드를 수정하지 마세요(읽기 전용).\n' +
       '저장소 루트의 CLAUDE.md / README / 컨벤션 문서가 있으면 먼저 읽고 그 규칙을 따르세요.\n\n' +
@@ -45,7 +47,7 @@ export class IssuePrompts {
         out += `- ${abbreviate(note, 800)}\n`;
       }
     }
-    return out + ANALYZE_FORMAT;
+    return out + (hasDocs ? ANALYZE_FORMAT.replace('## 확인 필요\n', `${DOCS_SECTION}## 확인 필요\n`) : ANALYZE_FORMAT);
   }
 
   fixPrompt(s: Pick<IssueSession, 'workType' | 'issueNumber'>): string {
@@ -188,6 +190,10 @@ const PR_FIX_FORMAT =
   '## 변경 요약\n(파일별 한 줄. 바꾸지 않았으면 「없음」)\n' +
   '## 검증 결과\n(실행한 검사·테스트와 결과)\n' +
   '## 반박\n(코드를 바꾸지 않은 까닭·질문의 답. 바꿨으면 「없음」)';
+
+const DOCS_SECTION =
+  '## 근거 문서\n(원문을 읽고 설계에 반영한 참고 문서의 경로와, 지켜야 할 내용을 한 줄씩. 없으면 "없음". ' +
+  "이슈와 문서가 어긋나면 '## 확인 필요' 에 적기)\n";
 
 const ANALYZE_FORMAT = `
 --- 출력 형식 (이 형식 그대로, 전체 2000자 이내) ---

@@ -215,13 +215,14 @@ export class AgentAnalyze {
     await git.prepare(p.path, p.httpUrl, base, s.issueNumber);
     await refs.ensureReferences(s, is.description);
     const notes = await this.#safeNotes(p.path, s.issueNumber);
+    const hasDocs = await this.#c.d.docs.prepare(s, this.#c.dirOf(s));
 
     s.claudeSessionId = this.#c.newId();
     this.#c.saveIfStateUnchanged(s); // 도는 동안에도 DB 의 세션 id 로 실행 정보·중단이 찾을 수 있게 바로 저장한다
     if (this.#c.pr.abortRequested.has(id)) {
       throw new Error('중단 요청됨'); // 세션 id 를 저장하기 전에 온 중단 — 프로세스를 띄우지 않는다
     }
-    const r = await this.#c.runAgent(s, label, false, this.#c.config.analyzeTools, prompts.analyzePrompt(is, notes), false);
+    const r = await this.#c.runAgent(s, label, false, this.#c.config.analyzeTools, prompts.analyzePrompt(is, notes, hasDocs), false);
     if (r.error) {
       throw new Error(`${label} 실패: ${abbreviate(r.text, 300)}`);
     }
@@ -276,12 +277,13 @@ export class AgentAnalyze {
     s.feedbackRounds += 1;
     this.#c.transition(s, ANALYZING);
     notifier.send(`${PFX}피드백 반영해 설계를 다시 정리합니다…`);
+    const hasDocs = await this.#c.d.docs.prepare(s, this.#c.dirOf(s));
     const r = await this.#c.runAgent(
       s,
       `설계 수정 ${s.feedbackRounds}`,
       true,
       this.#c.config.analyzeTools,
-      `사용자 피드백:\n${feedback}\n\n피드백을 반영해 설계안을 수정하고, 같은 출력 형식(## 작업 유형 / ## 원인 / ## 수정 설계 / ## 영향/위험 / ## 검증 방법 / ## 확인 필요)으로 전체를 다시 작성하세요. ` +
+      `사용자 피드백:\n${feedback}\n\n피드백을 반영해 설계안을 수정하고, 같은 출력 형식(## 작업 유형 / ## 원인 / ## 수정 설계 / ## 영향/위험 / ## 검증 방법 / ${hasDocs ? '## 근거 문서 / ' : ''}## 확인 필요)으로 전체를 다시 작성하세요. ` +
         "피드백이 질문이면 먼저 '## 답변' 절에 답한 뒤 설계안을 이어서 쓰세요. 코드는 아직 수정하지 마세요.",
       false,
     );

@@ -38,6 +38,7 @@ test('TC-046 프로젝트 설정: 제안으로 개발 브랜치를 정하고 검
   const json = (route: Route, body: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   const posts: Record<string, string>[] = [];
   const saved: Record<string, string> = {};
+  let docPaths: string[] = [];
   await page.route(/\/api\/issues-projects(\?|$)/, (route) =>
     json(route, { enabled: true, projects: [{ path: PROJECT, id: 1, webUrl: `https://github.com/${PROJECT}`, defaultBranch: 'main' }] }),
   );
@@ -56,11 +57,14 @@ test('TC-046 프로젝트 설정: 제안으로 개발 브랜치를 정하고 검
           }
         }
       }
+      if (form.docPaths !== undefined) {
+        docPaths = form.docPaths.split('\n').filter((p) => p !== '');
+      }
       return json(route, { ok: true, result: `${PROJECT} 설정을 저장했습니다.` });
     }
     return json(route, {
       path: PROJECT,
-      saved: { ...saved },
+      saved: { ...saved, ...(docPaths.length > 0 ? { docPaths } : {}) },
       defaultBranch: 'main',
       devBranch: saved.devBranch ?? 'main',
       deployBranch: saved.deployBranch ?? 'main',
@@ -99,6 +103,15 @@ test('TC-046 프로젝트 설정: 제안으로 개발 브랜치를 정하고 검
   await expect(panel.locator('#psVerify')).toHaveValue('./gradlew test');
   expect(await scrollWidth()).toBeLessThanOrEqual(NARROW);
   await shot(page, testInfo, 'saved');
+
+  // Reference docs go out only when changed, one path per line.
+  await panel.locator('#psDocs').fill('docs\nREADME.md');
+  await panel.locator('#psSave').click();
+  await expect.poll(() => posts.length).toBe(3);
+  expect(posts[2]).toMatchObject({ docPaths: 'docs\nREADME.md' });
+  await expect(panel.locator('#psDocs')).toHaveValue('docs\nREADME.md');
+  expect(await scrollWidth()).toBeLessThanOrEqual(NARROW);
+  await shot(page, testInfo, 'docs');
 
   // 「닫기」 goes back to the section without the panel.
   await panel.getByRole('link', { name: '닫기' }).click();

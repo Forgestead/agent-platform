@@ -14,7 +14,10 @@ type Values = {
   readonly verifyCommand?: string;
   readonly mergeMethod?: string;
   readonly autoMergeDeploy?: boolean;
+  readonly docPaths?: string;
 };
+
+const docText = (view: ProjectSettingsView) => (view.saved.docPaths ?? []).join('\n');
 
 /**
  * 대상 프로젝트 한 개의 설정(주소 `#s=projects&p=<경로>`): 개발 브랜치 · 배포 브랜치 · 검사 명령 · 병합 방식 · 배포 브랜치로도 자동 병합(3.7.0).
@@ -33,6 +36,8 @@ export function ProjectSettings({ path, reload }: { readonly path: string; reado
   const [merge, setMerge] = useState('auto');
   /** 배포 브랜치로도 자동 병합(체크 상자 — 저장 전) */
   const [amDeploy, setAmDeploy] = useState(false);
+  /** 참고 문서 경로(한 줄에 하나) */
+  const [docs, setDocs] = useState('');
   const [saving, setSaving] = useState(false);
   const seq = useRef(0);
   const box = useRef<HTMLElement>(null);
@@ -56,6 +61,7 @@ export function ProjectSettings({ path, reload }: { readonly path: string; reado
         setCmd(v.saved.verifyCommand ?? '');
         setMerge(v.mergeMethod ?? 'auto'); // null 이 auto — 옛 서버·가짜 응답에 칸이 없어도 auto
         setAmDeploy(v.autoMergeDeploy === true);
+        setDocs(docText(v));
       }
     },
     [path],
@@ -85,10 +91,14 @@ export function ProjectSettings({ path, reload }: { readonly path: string; reado
     void load(ok);
   };
 
-  /** 「저장」의 값 — 체크 상자는 불러온 값과 다를 때만 싣는다 */
+  /** 「저장」의 값 — 체크 상자와 참고 문서는 불러온 값과 다를 때만 싣는다 */
   const formValues = (): Values => {
     const base = { devBranch: dev, deployBranch: deploy, verifyCommand: cmd, mergeMethod: merge };
-    return view !== null && amDeploy !== (view.autoMergeDeploy === true) ? { ...base, autoMergeDeploy: amDeploy } : base;
+    return {
+      ...base,
+      ...(view !== null && amDeploy !== (view.autoMergeDeploy === true) ? { autoMergeDeploy: amDeploy } : {}),
+      ...(view !== null && docs !== docText(view) ? { docPaths: docs } : {}),
+    };
   };
 
   const suggest = view?.suggestDev ?? null;
@@ -148,6 +158,20 @@ export function ProjectSettings({ path, reload }: { readonly path: string; reado
           onChange={(e) => setCmd(e.target.value)}
         />
         <span className="hint">검증 단계의 빌드 명령(예: ./gradlew test) · 한 줄 · 구성 묶음에는 싣지 않습니다</span>
+        <label htmlFor="psDocs">참고 문서</label>
+        <textarea
+          id="psDocs"
+          className="in mono"
+          rows={3}
+          spellCheck={false}
+          value={docs}
+          placeholder={'한 줄에 경로 하나\ndocs\n~/Documents/개발 문서'}
+          onChange={(e) => setDocs(e.target.value)}
+        />
+        <span className="hint">
+          Markdown 문서의 제목과 소제목으로 인덱스를 자동으로 만들고, 분석·수정·검증에서 관련 문서를 찾아 읽습니다 · 저장소 안의 폴더나
+          파일, 이 PC의 폴더 · PC 폴더는 에이전트가 그 안의 모든 파일을 읽을 수 있습니다 · 구성 묶음에는 싣지 않습니다
+        </span>
         <label htmlFor="psMerge">병합 방식</label>
         <select id="psMerge" className="in" value={merge} onChange={(e) => setMerge(e.target.value)}>
           <option value="auto">자동(저장소가 허용하는 것 중 merge → squash → rebase)</option>

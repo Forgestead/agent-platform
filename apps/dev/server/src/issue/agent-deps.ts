@@ -5,6 +5,7 @@ import type { IssueConfig } from '../config/issue.ts';
 import type { Alerts } from '../ops/alerts.ts';
 import type { AgentModels } from '../setting/agent-settings.ts';
 import type { IssueAutomation } from './automation.ts';
+import type { IssueDocs } from './docs.ts';
 import type { IssueEventBus } from './event-bus.ts';
 import type { GitRunner } from './git-runner.ts';
 import type { GitHubClient } from './github-client.ts';
@@ -91,6 +92,7 @@ export interface IssueAgentDeps {
   readonly events: IssueEventBus;
   readonly verifier: IssueVerifier;
   readonly refs: IssueReferences;
+  readonly docs: IssueDocs;
   readonly projects: IssueProjects;
   readonly notifier: IssueNotifier;
   readonly prompts: IssuePrompts;

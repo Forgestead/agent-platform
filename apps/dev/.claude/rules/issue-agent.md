@@ -87,6 +87,7 @@ PR_REVIEWING, PR_FIXING, MERGING 은 칸을 쥔다.
 | `event-bus.ts`     | 활동 로그, 구독                  |
 | `projects.ts`      | 대상 프로젝트                    |
 | `references.ts`    | 참고 저장소                      |
+| `docs.ts`          | 참고 문서 인덱스                 |
 | `notifier.ts`      | 알림함에 남기기                  |
 | `verify.ts`        | 검사 명령, 리뷰어 프롬프트       |
 | `verify-report.ts` | 검사 결과의 글, 리뷰어 판정      |
@@ -363,6 +364,24 @@ DB 연산은 `bun:sqlite` 로 하고, 동기다.
    - 그 worktree 만 작업트리 밖에서 읽게 연다. `referenceDirs` 를 요청의 `readDirs` 로 넘긴다(3.8.2).
 4. 매 실행 뒤 `guardReferences` 가 변경을 되돌리고 ERROR 이벤트를 남긴다.
 
+## 참고 문서
+
+프로젝트 설정의 `docPaths` 로 정한 Markdown 문서를 이슈 세션이 찾아 읽게 한다(3.18.0).
+
+- `doc-paths.ts`: 경로 검사. 저장소 안은 상대 경로, PC 폴더는 절대 경로로 저장한다.
+- `doc-index.ts`: 문서마다 한 줄(경로, 제목, 설명, 소제목). Grep 결과에 경로가 함께 나오게 하려는 것이다.
+- `docs.ts` 의 `IssueDocs.prepare`: `work/doc-index/<grp__repo>/issue-<n>/INDEX.md` 를 다시 쓴다.
+  - 실행마다 부른다(`runAgent`, 검증 리뷰어). hotfix 는 작업트리를 다시 받고, 수정이 문서를 바꿀 수도 있다.
+  - 작업트리 안에 두지 않는다. 커밋에 섞인다.
+  - 실패하면 이벤트만 남기고 문서 없이 진행한다.
+- 안내(`note`)는 시스템 프롬프트에 붙고, 읽을 자리(`dirs`)는 `AgentContext.readDirs` 가 참고 저장소와 합쳐 넘긴다.
+- 문서가 있을 때만 설계안 틀에 `## 근거 문서` 를, 리뷰어 프롬프트에 문서 대조를 더한다.
+  - `## 근거 문서` 는 `## 확인 필요` 앞에 둔다. 설계 확인 자동은 「확인 필요」 절만 읽는다.
+  - 전부터 코드와 달랐던 문서는 FAIL 사유가 아니라고 적는다. 낡은 문서로 자동 재수정이 돌지 않게 하려는 것이다.
+- 링크는 따라가지 않고, 저장소 밖을 가리키는 경로는 찾지 못한 것으로 다룬다.
+- PR 리뷰(`/code-review`)에는 싣지 않는다. 작업트리 밖을 열지 않는 세션이다.
+- 시험: `issue-docs`, `issue-agent-service`.
+
 ## 저장소와 작업트리
 
 - 프로젝트마다 기준 clone 을 하나 둔다: `work/<grp__repo>`.
@@ -543,7 +562,7 @@ PR 종류는 PR 뒤 자동화에 따라 다르다.
 - 코드: `issue/project-settings.ts`
 - 저장: `bot_setting.project_settings`
   - 프로젝트 경로마다 JSON 을 둔다:
-    `{devBranch?, deployBranch?, verifyCommand?, mergeMethod?, autoMergeDeploy?}`
+    `{devBranch?, deployBranch?, verifyCommand?, mergeMethod?, autoMergeDeploy?, docPaths?}`
   - `autoMergeDeploy` 는 켰을 때만 `true` 로 남는다.
 - 경로 비교는 `trimProjectPath`, `sameProject` 로 한다.
 - 대상에서 빼도 설정은 남는다.
@@ -591,6 +610,11 @@ PR 종류는 PR 뒤 자동화에 따라 다르다.
 - 관문은 `.claude/rules/issue-auto-merge.md` 에 있다.
 - 이 칸은 `fromPage` 만 받고 구성 묶음에 싣지 않는다.
   `ProjectBranchSettings` 밖의 칸이다.
+
+### 참고 문서 (`docPaths`)
+
+- `fromPage` 만 받는다. PC 폴더를 세션에 읽기로 여는 값이다.
+- 구성 묶음에 싣지 않는다. PC 경로가 들 수 있다.
 
 ### 정책 시각
 

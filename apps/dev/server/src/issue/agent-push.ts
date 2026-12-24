@@ -190,7 +190,7 @@ export class AgentPush {
         sessionId: summarySession,
         resume: false,
         allowedTools: this.#c.config.analyzeTools,
-        readDirs: this.#c.d.refs.referenceDirs(id),
+        readDirs: this.#c.readDirs(id),
         systemAppend: prompts.systemPrompt(s),
         prompt,
         listener: (kind, message, detail) => {

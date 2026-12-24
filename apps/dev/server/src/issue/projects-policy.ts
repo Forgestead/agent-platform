@@ -1,7 +1,9 @@
 import { log } from '@forgestead/agent-core/log.ts';
+import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 
 import type { ActionResult } from '../api/common.ts';
 import type { ProjectBranchSettings, ProjectSettingsValues, ProjectSettingsView } from '../api/settings.ts';
+import { parseDocPaths } from './doc-paths.ts';
 import { GitHubError } from './github-shared.ts';
 import {
   type MergeMethod,
@@ -24,6 +26,8 @@ export interface ProjectSettingsInput {
   readonly mergeMethod?: string | null;
   /** 개발 = 배포인 저장소에서도 자동 병합(3.7.0). null·없음 = 그대로. 화면에서만 바꾼다(라우트가 `fromPage` 를 본다) */
   readonly autoMergeDeploy?: boolean | null;
+  /** 참고 문서 경로(한 줄에 하나). PC 폴더를 읽기로 여는 값이라 화면에서만 바꾼다(라우트가 `fromPage` 를 본다) */
+  readonly docPaths?: string | null;
 }
 
 /** 프로젝트 설정이 어디서 바뀌었나: 화면 저장(`saveSettings`) · 구성 묶음 가져오기(`mergeBranchSettings`) · 개발 브랜치 자동 감지(프로젝트를 더할 때). */
@@ -176,8 +180,23 @@ export class ProjectsPolicy {
         }
         changes.mergeMethod = m === '' || m === 'auto' ? null : m;
       }
+      let docPaths: readonly string[] | undefined;
+      if (input.docPaths != null) {
+        try {
+          docPaths = parseDocPaths(input.docPaths);
+        } catch (e) {
+          if (e instanceof InputError) {
+            return { ok: false, result: e.message };
+          }
+          throw e;
+        }
+      }
       const deployChange = input.autoMergeDeploy ?? undefined;
-      const changed = [...Object.keys(changes), ...(deployChange === undefined ? [] : ['autoMergeDeploy'])];
+      const changed = [
+        ...Object.keys(changes),
+        ...(deployChange === undefined ? [] : ['autoMergeDeploy']),
+        ...(docPaths === undefined ? [] : ['docPaths']),
+      ];
       if (changed.length === 0) {
         return { ok: false, result: '바꿀 값이 없습니다.' };
       }
@@ -190,6 +209,7 @@ export class ProjectsPolicy {
         verifyCommand: pick('verifyCommand'),
         mergeMethod: pick('mergeMethod'), // 검사는 writeProjectSettings 가 한 번 더 한다
         autoMergeDeploy: deployChange ?? cur.autoMergeDeploy,
+        docPaths: docPaths ?? cur.docPaths,
       });
       this.#c.deployCache.delete(target.toLowerCase());
       log.info(`프로젝트 설정 저장: ${target} (${changed.join(', ')})`);

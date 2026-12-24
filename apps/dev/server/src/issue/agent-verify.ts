@@ -57,7 +57,8 @@ export class AgentVerify {
       } catch {
         // 이슈 본문을 다시 읽지 못해도 리뷰는 한다
       }
-      const prompt = verifier.reviewerPrompt(s, desc, await git.diff(dir, 20_000), checks, round);
+      const hasDocs = await this.#c.d.docs.prepare(s, dir);
+      const prompt = verifier.reviewerPrompt(s, desc, await git.diff(dir, 20_000), checks, round, hasDocs);
       const reviewerSession = this.#c.newId();
       this.#c.reviewerSessions.set(id, reviewerSession);
       const models = this.#c.d.models();
@@ -69,7 +70,7 @@ export class AgentVerify {
           sessionId: reviewerSession,
           resume: false,
           allowedTools: cfg.tools,
-          readDirs: this.#c.d.refs.referenceDirs(s.id),
+          readDirs: this.#c.readDirs(id),
           systemAppend: prompts.systemPrompt(s),
           prompt,
           listener: (kind, message, detail) => {

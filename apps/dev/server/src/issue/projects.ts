@@ -117,6 +117,11 @@ export class IssueProjects {
     return this.#c.settingsOf(path).verifyCommand ?? null;
   }
 
+  /** 프로젝트 설정의 참고 문서 경로(없으면 빈 목록). */
+  docPaths(path: string): readonly string[] {
+    return this.#c.settingsOf(path).docPaths ?? [];
+  }
+
   /** 프로젝트 설정의 병합 방식(없으면 null = auto — 저장소가 허용하는 것 중 merge → squash → rebase, `pickMethod`). */
   mergeMethod(path: string): MergeMethod | null {
     return this.#c.settingsOf(path).mergeMethod ?? null;

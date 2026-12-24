@@ -640,3 +640,27 @@ describe('이슈 자동화 통계 API', () => {
     expect((await call('GET', '/api/issue-automation/stats?days=9999')).body.days).toBe(365);
   });
 });
+
+describe('프로젝트 설정 API — 참고 문서', () => {
+  test('화면에서만 저장하고, 보내지 않으면 그대로, 빈 값은 지움', async () => {
+    const { call, page, projects } = setup();
+    expect((await call('POST', '/api/project-settings', { path: 'acme/shop', docPaths: 'docs' })).body).toEqual({
+      ok: false,
+      result: '참고 문서는 화면에서만 바꿉니다.',
+    });
+    expect(projects.docPaths('acme/shop')).toEqual([]);
+    expect((await page('/api/project-settings', { path: 'acme/shop', docPaths: 'docs/\nREADME.md' })).body.ok).toBe(true);
+    await page('/api/project-settings', { path: 'acme/shop', verifyCommand: 'make' });
+    expect((await call('GET', '/api/project-settings?path=acme/shop')).body.saved).toEqual({
+      verifyCommand: 'make',
+      docPaths: ['docs', 'README.md'],
+    });
+    const bad = await page('/api/project-settings', { path: 'acme/shop', docPaths: '../x', verifyCommand: 'other' });
+    expect(bad.body).toEqual({ ok: false, result: '저장소 안의 경로가 아닙니다: ../x' });
+    expect(projects.verifyCommand('acme/shop')).toBe('make');
+    // PC 경로가 들 수 있어 구성 묶음에 싣지 않는다
+    expect(projects.branchSettings()).toEqual({});
+    await page('/api/project-settings', { path: 'acme/shop', docPaths: '' });
+    expect(projects.docPaths('acme/shop')).toEqual([]);
+  });
+});
