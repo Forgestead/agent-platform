@@ -1,7 +1,7 @@
 /** 가짜 GitHub API(REST, GraphQL, CI 결과, 작업 로그)와 받은 요청의 기록. */
 import { listen } from '@forgestead/agent-core/http/listen.ts';
 
-import { FIRST_PR, REPO } from './options.ts';
+import { DOCS, FIRST_PR, REPO } from './options.ts';
 import { git, gitOk, origin } from './remote.ts';
 
 export const ISSUE = {
@@ -22,8 +22,14 @@ export const ISSUE2 = {
   body: "`greet.js` 에 `farewell(name)` 을 더해 'Bye, <이름>!' 을 돌려주고 `module.exports` 에 넣어 주세요.",
   html_url: `https://github.example/${REPO}/issues/2`,
 };
+/** `--docs` 의 이슈. 문서가 있다는 것도, 문서의 규칙도 적지 않는다. */
+export const DOCS_ISSUE = {
+  ...ISSUE,
+  title: '긴 글을 자르는 함수',
+  body: '`greet.js` 에 글을 정해진 길이로 자르는 `truncate(text, max)` 를 더하고 `module.exports` 에 넣어 주세요.',
+};
 /** 열린 이슈 목록(스캔이 읽는다). 4) 에서 두 번째 이슈를 넣고, 봇이 닫으면 뺀다. */
-export const issues: (typeof ISSUE)[] = [ISSUE];
+export const issues: (typeof ISSUE)[] = [DOCS ? DOCS_ISSUE : ISSUE];
 export const CHECK = 'policy';
 /** PR 이 바꾼 `.js` 파일의 첫 줄이어야 하는 머리글. 실행마다 꼬리가 달라 모델이 미리 맞출 수 없다(실패 로그에만 나온다). */
 export const HEADER = `// SPDX-License-Identifier: LicenseRef-Acme-${crypto.randomUUID().slice(0, 6)}`;
