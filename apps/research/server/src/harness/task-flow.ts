@@ -210,7 +210,9 @@ export class TaskFlow {
             await c.git.push(current.worktree ?? '', current.branch ?? '');
           },
         });
-        return `실행 ${run.id} 을 시작했습니다(${run.executor}). 결과 폴더: ${run.runDir}. 오래 걸리면 submit_work 의 awaitRuns 에 ${run.id} 을 적고 끝내세요.`;
+        return `실행 ${run.id} 을 접수했습니다(${run.executor}). 결과 폴더: ${run.runDir}. ${
+          run.kind === 'measure' ? '측정 실험은 이 차례가 끝나고 PC가 조용해진 뒤 시작합니다. 기다리지 말고' : '오래 걸리면'
+        } submit_work 의 awaitRuns 에 ${run.id} 을 적고 끝내세요.`;
       },
       runStatus: (a) => {
         const run = c.store.run(a.runId);

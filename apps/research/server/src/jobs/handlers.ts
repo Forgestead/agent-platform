@@ -5,6 +5,7 @@ import type { JobContext } from '@forgestead/agent-core/jobs/queue.ts';
 import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 
 import { DEFAULT_ALLOWED_DOMAINS, type JobKind, type SetupKind } from '../api/research.ts';
+import { blindFolder } from '../experiment/check.ts';
 import { ensureDirInside } from '../project/safe-write.ts';
 import { checkedComparison } from '../record/evidence.ts';
 import { compareTargets } from '../reference/compare-targets.ts';
@@ -25,6 +26,7 @@ import {
   newPapersPrompt,
   overviewPrompt,
   planPrompt,
+  recheckPrompt,
   replanPrompt,
   runningGuide,
   runPrompt,
@@ -64,6 +66,7 @@ export interface JobInputs {
   readonly CHAT_RUN: { readonly projectId: number; readonly message: string };
   readonly EXP_PLAN: { readonly projectId: number; readonly idea?: string; readonly experimentId?: number; readonly feedback?: string };
   readonly EXP_RUN: { readonly projectId: number; readonly experimentId: number };
+  readonly EXP_VERIFY: { readonly projectId: number; readonly experimentId: number };
   readonly STATUS: { readonly projectId: number };
   /** `feedback` 이 있으면 앞 결과에 연구자가 답한 것이다. */
   readonly CLAIMS: { readonly projectId: number; readonly feedback?: string };
@@ -89,6 +92,8 @@ export interface HandlerDeps {
   readonly teamNote?: (projectId: number) => string;
   /** 기준 문서의 주장. 기준 문서가 없는 연구면 빈 목록. */
   readonly claims?: (projectId: number) => Promise<readonly ClaimRef[]>;
+  /** 그 주장들을 판정할 확정된 기준. 하나라도 기준이 없거나 이은 주장이 없으면 빈 목록(탐색). */
+  readonly criteria?: (projectId: number, claims: readonly string[]) => Promise<readonly string[]>;
   /** 샌드박스 셸의 git 사용자(기본: 호스트의 git 전역 설정에서 이름과 메일만). */
   readonly gitIdentity?: () => GitIdentity;
   /** 샌드박스 셸이 읽지도 쓰지도 못하게 더 막는 절대 경로(`RequestArgs.shellDenyPaths`). */
@@ -147,6 +152,8 @@ export class Handlers {
         return this.#plan(job, ctx);
       case 'EXP_RUN':
         return this.#run(job, ctx);
+      case 'EXP_VERIFY':
+        return this.#verifyExperiment(job, ctx);
       case 'STATUS': {
         const input = job.input as JobInputs['STATUS'];
         return this.#once(job, ctx, kind, input.projectId, statusPrompt(), null, null);
@@ -197,7 +204,7 @@ export class Handlers {
     }
     const verify = { referenceId, comparedAt: row.createdAt.getTime(), todo, saved: false };
     const prompt = verifyPrompt(ref, todo, await this.#claims(projectId));
-    const result = await this.#execute(job, ctx, 'VERIFY', projectId, prompt, null, null, [], verify);
+    const result = await this.#execute(job, ctx, 'VERIFY', projectId, prompt, null, null, [], { verify });
     if (!verify.saved) {
       throw new Error('검증 기록(save_verification) 없이 끝났습니다. 다시 검증해 보세요.');
     }
@@ -283,7 +290,8 @@ export class Handlers {
     const input = job.input as JobInputs['EXP_PLAN'];
     const { experiments } = this.#deps.services;
     const target = input.experimentId === undefined ? null : experiments.inProject(input.projectId, input.experimentId);
-    const prompt = target === null ? planPrompt(input.idea ?? '') : replanPrompt(target, input.feedback ?? '');
+    const prompt =
+      target === null ? planPrompt(input.idea ?? '', await this.#claims(input.projectId)) : replanPrompt(target, input.feedback ?? '');
     const proposed: number[] = [];
     const result = await this.#resuming(
       job,
@@ -309,12 +317,27 @@ export class Handlers {
     if (blocked !== null) {
       throw new Error(blocked);
     }
-    const exp = experiments.markRunning(experimentId, job.id);
+    const { claims } = experiments.get(experimentId);
+    const criteria = claims === null || claims.length === 0 ? [] : ((await this.#deps.criteria?.(projectId, claims)) ?? []);
+    const exp = experiments.markRunning(experimentId, job.id, criteria);
     // 실행은 기록의 승인한 계획을 프롬프트로 받는다(runPrompt). plan.md 는 사본이라 실행 전에 기록에서 다시 쓴다
     experiments.rewritePlanMd(exp);
     const result = await this.#resuming(job, ctx, 'EXP_RUN', projectId, runPrompt(exp), exp.sessionId, exp.id);
     experiments.setSession(exp.id, result.sessionId);
     return result;
+  }
+
+  /** 실행한 세션과 다른 세션이 기록된 값과 결론을 모르는 채 결과 파일에서 다시 계산한다. */
+  async #verifyExperiment(job: Job, ctx: JobContext): Promise<JobResult> {
+    const { projectId, experimentId } = job.input as JobInputs['EXP_VERIFY'];
+    const { experiments, projects } = this.#deps.services;
+    const exp = experiments.inProject(projectId, experimentId);
+    const cwd = blindFolder(projects.requireFolder(projectId).root, exp);
+    try {
+      return await this.#execute(job, ctx, 'EXP_VERIFY', projectId, recheckPrompt(exp), null, exp.id, [], { isolated: cwd });
+    } finally {
+      removeRunTempDir(cwd);
+    }
   }
 
   /** 「새 연구 시작하기」의 후보와 초안. 후보를 만들며 읽은 것을 초안이 알도록 세션 하나를 이어 쓴다. */
@@ -377,7 +400,10 @@ export class Handlers {
     session: string | null,
     experimentId: number | null,
     proposed: number[],
-    verify?: ToolContext['verify'],
+    extra: {
+      readonly verify?: ToolContext['verify'];
+      /** 연구 폴더 대신 쓸 폴더. 연구 폴더와 문맥은 숨긴다. */ readonly isolated?: string;
+    } = {},
   ): Promise<JobResult> {
     const s = this.#deps.services;
     const project = s.projects.requireFolder(projectId);
@@ -391,7 +417,7 @@ export class Handlers {
       services: s,
       proposed,
       claims,
-      ...(verify === undefined ? {} : { verify }),
+      ...(extra.verify === undefined ? {} : { verify: extra.verify }),
     };
     // 앱 안 MCP 서버는 실행마다 새로 만든다(한 인스턴스는 한 번에 한 연결만 받는다)
     // 새 문헌만 비교할 때 기준을 바꾸면 앞 비교의 칸이 비므로 그 도구를 빼 둔다
@@ -411,9 +437,11 @@ export class Handlers {
     const guided = tools.includes(FIND_PAPERS) ? `${context}\n${PAPERS_GUIDE}` : context;
     // 대화는 파일을 고치고(「실행」은 명령도 돌린다) 무엇을 할 수 있고 무엇은 못 하는지 안내를 덧붙인다
     const appendSystemPrompt =
-      kind === 'CHAT' || kind === 'CHAT_RUN'
-        ? `${guided}\n${chatGuide(kind)}${this.#deps.teamNote?.(projectId) ?? ''}${this.#runningNote(job)}`
-        : guided;
+      extra.isolated !== undefined
+        ? '' // 문맥에는 이 실험의 값과 결론이 들어 있다
+        : kind === 'CHAT' || kind === 'CHAT_RUN'
+          ? `${guided}\n${chatGuide(kind)}${this.#deps.teamNote?.(projectId) ?? ''}${this.#runningNote(job)}`
+          : guided;
     // 샌드박스 실행은 그 실행에만 쓰는 임시 폴더를 준다(run-temp.ts). 셸의 git 설정도 그 안에 만든다(shell-git.ts)
     const tempDir = KINDS[kind].sandbox ? makeRunTempDir() : null;
     try {
@@ -426,7 +454,7 @@ export class Handlers {
         writeRunGitConfig(tempDir, (this.#deps.gitIdentity ?? hostGitIdentity)());
       }
       const args = {
-        cwd: project.root,
+        cwd: extra.isolated ?? project.root,
         prompt,
         appendSystemPrompt,
         server,
@@ -435,7 +463,7 @@ export class Handlers {
         effort: this.#deps.effort,
         allowedDomains: project.allowedDomains ?? DEFAULT_ALLOWED_DOMAINS,
         shellReads: project.shellReadPaths ?? [],
-        shellDenyPaths: this.#deps.shellDenyPaths ?? [],
+        shellDenyPaths: [...(this.#deps.shellDenyPaths ?? []), ...(extra.isolated === undefined ? [] : [project.root])],
         signal: ctx.signal,
         onActivity: ctx.emit,
       };

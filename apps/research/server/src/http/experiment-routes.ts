@@ -42,6 +42,9 @@ export function experimentRoutes(app: Hono, s: Services): void {
   /** 승인: `PLANNED` -> `APPROVED` -> 실행 작업 접수. Windows 면 400 과 이유. */
   app.post('/api/experiments/:id/approve', (c) => c.json(jobView(s.jobs.approve(pathId(c.req.param('id')))), 202));
 
+  /** 독립 검증을 다시 부른다(실행이 끝나면 저절로 한 번 돈다). */
+  app.post('/api/experiments/:id/verify', (c) => c.json(jobView(s.jobs.verifyExperiment(pathId(c.req.param('id')))), 202));
+
   /** 피드백: 같은 세션으로 계획을 다시 접수한다. */
   app.post('/api/experiments/:id/feedback', async (c) => {
     const id = pathId(c.req.param('id'));

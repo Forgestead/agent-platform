@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { GovernanceEntry, GovernanceRule } from '../api/harness.ts';
+import { type GovernanceEntry, type GovernanceRule, RUN_KINDS, type RunKind } from '../api/harness.ts';
 
 /**
  * 연구 저장소의 기준 문서(`governance/`)를 읽는다. 모양은 연구 저장소의 `tools/governance/governance.py` 와 같다:
@@ -158,6 +158,8 @@ export interface ExperimentProfile {
   readonly id: string;
   readonly label: string;
   readonly command: readonly string[];
+  /** 적지 않으면 측정 실험으로 본다(PC 상태를 확인하고 시작한다). */
+  readonly kind?: RunKind;
   readonly params: Readonly<Record<string, ProfileParam>>;
   readonly progress?: { readonly ledger: string; readonly key: string; readonly totalFrom?: readonly string[] };
   readonly series?: { readonly files: string; readonly time: string; readonly group: string; readonly metrics: readonly string[] };
@@ -175,6 +177,9 @@ export function parseProfiles(text: string): ExperimentProfile[] {
     const p = raw as Partial<ExperimentProfile>;
     if (typeof p.id !== 'string' || !Array.isArray(p.command) || p.command.some((c) => typeof c !== 'string')) {
       throw new Error('experiments.json 프로필에 id 와 command(글 목록)가 있어야 합니다.');
+    }
+    if (p.kind !== undefined && !RUN_KINDS.includes(p.kind)) {
+      throw new Error(`experiments.json 프로필 ${p.id}의 kind는 measure나 compute여야 합니다.`);
     }
     return { label: p.id, params: {}, ...p } as ExperimentProfile;
   });

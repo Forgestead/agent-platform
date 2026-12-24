@@ -46,6 +46,7 @@ export function buildOverview(s: OverviewServices, jobs: JobService, projectId: 
         .filter((e) => e.status === 'PLANNED' && !planning(e))
         .sort((a, b) => a.no - b.no)
         .map((e) => ({ id: e.id, no: e.no, title: e.title })),
+      runs: blockedRuns(s.harnessStore, projectId),
       candidates: pending,
       failedReferences: refs.filter((r) => r.status === 'FAILED').map((r) => ({ id: r.id, title: r.title })),
     },
@@ -63,6 +64,14 @@ export function buildOverview(s: OverviewServices, jobs: JobService, projectId: 
     },
     timeline,
   };
+}
+
+/** 사람이 도와야 시작하는 실험. 다른 에이전트를 기다리는 것은 저절로 풀려 뺀다. */
+export function blockedRuns(store: HarnessStore, projectId: number): OverviewView['waiting']['runs'] {
+  return store
+    .activeRuns()
+    .filter((r) => r.projectId === projectId && r.wait !== null && r.wait.kind !== 'agents')
+    .map((r) => ({ id: r.id, profile: r.profile, text: r.wait?.text ?? '' }));
 }
 
 /** 0.3.0 앞 대화 작업 제목의 머리(그때 종류 이름이 「대화」였다). */

@@ -13,6 +13,7 @@ import type { HarnessTaskRow } from '../db/schema.ts';
 import { makeRunTempDir, removeRunTempDir } from '../jobs/run-temp.ts';
 import { sandboxFailureHint } from '../jobs/sandbox-deps.ts';
 import { type GitIdentity, writeRunGitConfig } from '../jobs/shell-git.ts';
+import type { MeasureGate } from '../machine/measure-gate.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import type { PaperQuery } from '../reference/paper-lookup.ts';
 import type { GitOps } from './git.ts';
@@ -30,6 +31,7 @@ export interface HarnessContext {
   readonly queue: JobLanes;
   readonly jobStore: JobStore;
   readonly runs: RunService;
+  readonly gate: MeasureGate;
   readonly git: GitOps;
   readonly host: GitHost;
   readonly run: RunClaude;

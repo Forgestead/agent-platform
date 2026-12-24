@@ -61,7 +61,7 @@ const SHELL = ['Bash'] as const;
  * 샌드박스에서 도는 작업 종류(셸이 있는 작업). 이 종류의 요청은 그 실행만의 임시 폴더(`tempDir`)를 꼭 받고
  * (`RequestArgsFor`), 웹 도구를 금지 목록에 둔다. Windows 에서는 접수하지 않는다(`runBlockedReason`).
  */
-export const SANDBOX_KINDS = ['CHAT_RUN', 'EXP_RUN'] as const satisfies readonly JobKind[];
+export const SANDBOX_KINDS = ['CHAT_RUN', 'EXP_RUN', 'EXP_VERIFY'] as const satisfies readonly JobKind[];
 export type SandboxKind = (typeof SANDBOX_KINDS)[number];
 
 function isSandboxKind(kind: JobKind): kind is SandboxKind {
@@ -187,6 +187,12 @@ export const KINDS: Readonly<Record<JobKind, KindSpec>> = {
     permissionMode: 'acceptEdits',
     timeoutMs: 120 * MINUTE,
     session: 'experiment',
+  }),
+  // 실행한 세션과 다른 세션이 결론을 뺀 사본에서 다시 계산한다. 사본에도 쓰지 못하고 임시 폴더에서만 계산한다
+  EXP_VERIFY: spec('EXP_VERIFY', [...READ, ...SHELL], ['save_experiment_check'], {
+    shellDenyWrites: ['.'],
+    timeoutMs: 40 * MINUTE,
+    model: 'opus',
   }),
   STATUS: spec('STATUS', READ, ['set_stage', 'add_todo', 'record_finding']),
   // 「새 연구 시작하기」: 후보를 내고 초안을 쓸 뿐이다. 고르는 것과 파일을 만드는 것은 사람의 요청을 받은 서버가 한다

@@ -18,6 +18,7 @@ import { ExperimentService } from '../experiment/experiment-service.ts';
 import type { Executor } from '../harness/executor.ts';
 import { type GitOps, LocalGit } from '../harness/git.ts';
 import { GhCli, type GitHost } from '../harness/github.ts';
+import { judgeCriteria } from '../harness/goal.ts';
 import { hasGovernance, liveClaims } from '../harness/governance.ts';
 import { HandoffStore, teamGuide } from '../harness/handoff.ts';
 import { HarnessService } from '../harness/harness-service.ts';
@@ -25,6 +26,9 @@ import { RunService } from '../harness/runs.ts';
 import { HarnessStore } from '../harness/store.ts';
 import { JobService } from '../jobs/job-service.ts';
 import { hostGitIdentity } from '../jobs/shell-git.ts';
+import { MeasureGate } from '../machine/measure-gate.ts';
+import { type Probe, probeMachine } from '../machine/probe.ts';
+import { ServerService } from '../machine/servers.ts';
 import { folderPicker, type PickFolder } from '../project/pick-folder.ts';
 import { ProjectService } from '../project/project-service.ts';
 import { RecordService } from '../record/record-service.ts';
@@ -49,6 +53,8 @@ export interface Services extends ToolServices {
   readonly harness: HarnessService;
   readonly harnessStore: HarnessStore;
   readonly runs: RunService;
+  /** 실험을 돌릴 서버의 등록과 연결 확인. */
+  readonly servers: ServerService;
   /** 「새 연구 시작하기」. */
   readonly setupFlow: SetupFlow;
   /** 새 논문 자동 검색. */
@@ -88,6 +94,10 @@ export interface ServicesOptions {
   readonly git?: GitOps;
   readonly gitHost?: GitHost;
   readonly executor?: (setting: string) => Executor;
+  /** 실험을 돌릴 PC 의 상태 재기(시험이 바꾼다). */
+  readonly probe?: Probe;
+  readonly runRetryMs?: number;
+  readonly runSampleMs?: number;
   /** PR 검사를 다시 보는 간격과 상한(시험이 줄인다). */
   readonly ciPollMs?: number;
   readonly ciTimeoutMs?: number;
@@ -145,12 +155,21 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
   // 샌드박스 셸이 플랫폼 알림 폴더(토큰이 든 세 제품의 알림)를 읽거나 고치지 못하게. 기본 자리(~/.forgestead)는
   // 비밀 자리 목록에도 있다. 홈 밖으로 바꿨을 때도 막으려고 설정값을 넣는다
   const shellDenyPaths = [config.peers.runDir];
+  const gate = new MeasureGate();
+  const probe = options.probe ?? probeMachine;
+  const servers = new ServerService(db, probe);
   jobs = new JobService(db, tools, {
     run,
+    gate,
     model: config.model,
     effort: config.effort,
     shellDenyPaths,
     claims: async (projectId) => liveClaims((await harness?.governance(projectId))?.charter ?? []),
+    criteria: async (projectId, claims) => {
+      const snap = await harness?.governance(projectId);
+      const judge = snap === undefined ? null : judgeCriteria(snap, claims);
+      return judge === null || judge.claims.length === 0 || judge.missing.length > 0 ? [] : judge.criteria;
+    },
     teamNote: (projectId) => teamGuide(harnessStore, projectId, hasGovernance(projects.get(projectId).root)),
   });
   // 하네스의 작업 트리와 실행 로그를 두는 앱 홈
@@ -162,6 +181,10 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
     store: harnessStore,
     git,
     logDir: join(home, 'logs', 'runs'),
+    gate,
+    probe,
+    ...(options.runRetryMs === undefined ? {} : { retryMs: options.runRetryMs }),
+    ...(options.runSampleMs === undefined ? {} : { sampleMs: options.runSampleMs }),
     ...(options.executor === undefined ? {} : { executor: options.executor }),
     onFinished: (run) => harness?.flow.onRunFinished(run),
   });
@@ -172,6 +195,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
       queue: jobs.queue,
       jobStore: jobs.store,
       runs,
+      gate,
       git,
       host,
       run,
@@ -218,7 +242,21 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
   const watch = new PaperWatchService(db, recordEvents, projects, candidates, jobs);
   const literature = new LiteratureRunService(db, recordEvents, { projects, references, candidates, jobs }, options.lookupPauseMs);
   let stopWatch = () => {};
-  const services = { ...tools, config, recordEvents, jobs, harness, harnessStore, runs, setupFlow, watch, literature, maintain, program };
+  const services = {
+    ...tools,
+    config,
+    recordEvents,
+    jobs,
+    harness,
+    harnessStore,
+    runs,
+    servers,
+    setupFlow,
+    watch,
+    literature,
+    maintain,
+    program,
+  };
   return {
     ...services,
     pickFolder: options.pickFolder ?? folderPicker(),

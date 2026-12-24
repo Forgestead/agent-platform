@@ -30,6 +30,7 @@ export const JOB_KINDS = [
   'CHAT_RUN',
   'EXP_PLAN',
   'EXP_RUN',
+  'EXP_VERIFY',
   'STATUS',
   'CLAIMS',
   'DIRECTION',
@@ -63,6 +64,7 @@ export const JOB_KIND_LABELS: Readonly<Record<JobKind, string>> = {
   CHAT_RUN: '대화(실행)',
   EXP_PLAN: '실험 계획',
   EXP_RUN: '실험 실행',
+  EXP_VERIFY: '실험 검증',
   STATUS: '현황 정리',
   CLAIMS: '주장 후보',
   DIRECTION: '기준 문서 초안',
@@ -242,6 +244,26 @@ export const VERDICT_LABELS: Readonly<Record<Verdict, string>> = {
 /** 판정을 누가 남겼나: Claude(결과 기록) 또는 사람(실험 상세에서 고침). */
 export type VerdictBy = 'CLAUDE' | 'USER';
 
+/** 검증 에이전트가 다시 계산한 지표 하나. 계산하지 못했으면 `mine` 이 null. */
+export interface CheckedMetric {
+  readonly name: string;
+  readonly unit: string | null;
+  readonly mine: number | null;
+  readonly theirs: number;
+  readonly how: string;
+}
+/**
+ * 직접 실행한 실험의 독립 검증. 실행한 세션과 다른 세션이 기록된 값과 결론을 보지 않고 결과 파일에서 다시 계산한다.
+ * PENDING 은 줄에 있거나 도는 중, BLOCKED 는 계산할 수 없었거나 검증이 끝나지 못한 것.
+ */
+export interface ExperimentCheck {
+  readonly state: 'PENDING' | 'DONE' | 'BLOCKED';
+  readonly metrics: readonly CheckedMetric[];
+  readonly verdict: Verdict | null;
+  readonly note: string;
+  readonly at: number;
+}
+
 /** 결과를 다시 내는 데 필요한 것(`record_experiment_result` 의 Claude 입력). */
 export interface Reproduction {
   /** 결과를 처음부터 다시 내는 명령(실험 폴더에서 차례로). */
@@ -301,6 +323,7 @@ export const RECORD_LABELS: Readonly<Record<string, string>> = {
   suggest_handoff: '맡기기 제안',
   save_verification: '원문 검증',
   save_claim_check: '방향 점검',
+  save_experiment_check: '실험 검증',
 };
 
 /** `EXP_RUN` 샌드박스의 기본 허용 도메인(설계 5.3). 프로젝트 설정에서 고친다. */

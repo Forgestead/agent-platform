@@ -140,11 +140,11 @@ function MineRow({ e, who, on }: { readonly e: ExperimentView; readonly who: Who
           <span className="ec-no mono">{pad3(e.no)}</span> {e.title}
         </span>
         <span className="sp" />
-        <ExperimentBadge status={e.status} />
+        {e.check === null ? <ExperimentBadge status={e.status} /> : <CheckBadge {...e.check} spin />}
       </div>
       <div className="ec-foot">
         <ByChip team={false} />
-        <span>{mineNote(e.status)}</span>
+        <span>{mineNote(e)}</span>
         <span className="sp" />
         <span className="muted" title={fullTime(e.createdAt)}>
           {e.status === 'RUNNING' ? `${took}째` : ago(e.startedAt ?? e.createdAt)}
@@ -178,6 +178,7 @@ function TeamRow({ r, who, on }: { readonly r: RunView; readonly who: Who; reado
       <div className="ec-foot">
         <ByChip team />
         <span>{r.taskTitle === null ? progressText(r) : `${r.profile}, ${progressText(r)}`}</span>
+        {r.disturbances.length === 0 ? null : <span className="tm-claim-w">측정 중 방해 {r.disturbances.length}번</span>}
         <span className="sp" />
         <span className="muted" title={fullTime(r.startedAt)}>
           {ago(r.endedAt ?? r.startedAt)}

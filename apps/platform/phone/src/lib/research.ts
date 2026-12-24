@@ -161,6 +161,7 @@ const JOB_KINDS: Readonly<Record<string, string>> = {
   CHAT_RUN: '대화(실행)',
   EXP_PLAN: '실험 계획',
   EXP_RUN: '실험 실행',
+  EXP_VERIFY: '실험 검증',
   STATUS: '현황 정리',
   CLAIMS: '주장 후보',
   DIRECTION: '기준 문서 초안',

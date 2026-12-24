@@ -40,6 +40,11 @@ paths:
 - 작업과 실험이 목표에 묶여 있는지는 `goal.ts` 한 곳에서 본다. 주장, 범위, 기준의 칸을 다른 곳에서 따로 해석하지 않는다.
 - 근거 항목의 「검증됨」은 문서의 글이 아니라 `harness_evidence_check` 의 지문으로 안다. 항목이 바뀌면 다시 미검증이다.
 - 실험은 origin/main 의 `governance/experiments.json` 프로필로만 argv 를 만든다(`buildCommand`). 작업 브랜치의 프로필은 쓰지 않는다.
+- 실험을 시작해도 되는지는 `run-ready.ts` 와 `machine/measure-gate.ts` 가 정한다. 측정 실험은 한 PC 에서 하나씩 돌고, 도는 동안
+  다른 작업을 시작하지 않는다. 서버에 닿지 않는다고 이 PC 로 바꿔 돌리지 않는다(측정값의 뜻이 달라진다).
+- PC 상태는 `machine/probe.ts` 의 글 하나로 이 PC 와 서버를 똑같이 잰다. 원격 경로는 `remotePath` 로 만든다(`~/` 가 따옴표에서 풀리지
+  않는다).
+- 시도 횟수와 주장별 근거 수(`claim-status.ts`)는 서버가 센다. 에이전트가 적은 숫자를 쓰지 않는다.
 
 ## 맡기기와 표시
 

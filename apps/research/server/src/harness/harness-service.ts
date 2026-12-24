@@ -35,6 +35,7 @@ interface ManagerInput {
   readonly prompt: string;
 }
 
+const NOTICE_HEAD = '[플랫폼 알림]';
 /** 화면 파일 목록에서 숨기는 이름. */
 const HIDDEN = new Set(['.git', 'node_modules', '.venv', 'venv', '__pycache__', '.DS_Store', '.idea', '.gradle', 'build', '.pytest_cache']);
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
@@ -51,9 +52,12 @@ export class HarnessService {
     this.#c = c;
     this.#handoffs = handoffs;
     this.flow = new TaskFlow(c, (projectId, text) => this.notifyManager(projectId, text));
-    c.queue.handle('H_MANAGER', (job, ctx) => this.#manager(job, ctx));
-    c.queue.handle('H_WORK', (job, ctx) => this.flow.work(job, ctx));
-    c.queue.handle('H_VERIFY', (job, ctx) => this.flow.verify(job, ctx));
+    // 사람이 말을 건 차례는 측정 실험이 돌아도 기다리게 하지 않는다
+    c.queue.handle('H_MANAGER', (job, ctx) =>
+      c.gate.run(ctx, !(job.input as ManagerInput).prompt.startsWith(NOTICE_HEAD), () => this.#manager(job, ctx)),
+    );
+    c.queue.handle('H_WORK', (job, ctx) => c.gate.run(ctx, false, () => this.flow.work(job, ctx)));
+    c.queue.handle('H_VERIFY', (job, ctx) => c.gate.run(ctx, false, () => this.flow.verify(job, ctx)));
   }
 
   /** 기동 정리: 앞 프로세스에서 Claude 차례가 끊긴 작업은 실패로, PR 을 올린 작업은 CI 기다리기를 다시 한다. */
@@ -184,7 +188,7 @@ export class HarnessService {
   notifyManager(projectId: number, text: string): void {
     this.#c.store.addMessage(projectId, 'system', text);
     if (this.#c.store.spendBudget(projectId)) {
-      this.#submitManager(projectId, `[플랫폼 알림] ${text}`);
+      this.#submitManager(projectId, `${NOTICE_HEAD} ${text}`);
     } else {
       this.#c.store.addMessage(projectId, 'system', BUDGET_SPENT);
     }

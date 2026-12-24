@@ -13,6 +13,7 @@ import { Back, Check, Flask, Play, Plus, Stop, Table, Terminal, Trash, Warn } fr
 import { MemoBox } from '../../ui/MemoBox.tsx';
 import { confirmAsk } from '../../ui/Modal.tsx';
 import { toast } from '../../ui/toast.tsx';
+import { CheckCard } from './CheckCard.tsx';
 import { Commands } from './Commands.tsx';
 import { Files } from './Files.tsx';
 import { canContinue, continueIdea, newExperimentHref } from './next-idea.ts';
@@ -180,6 +181,8 @@ function DetailBody({ projectId, d }: { readonly projectId: number; readonly d: 
           <span className="mono" title="실험 폴더(프로젝트 기준)">
             {e.dir}/
           </span>
+          {e.purpose === null ? null : <span>{e.purpose === 'judge' ? `판정용 (기준 ${e.criteria.join(', ')})` : '탐색용'}</span>}
+          {e.claims.length === 0 ? null : <span>연결한 주장 {e.claims.join(', ')}</span>}
           <span title={fullTime(e.createdAt)}>계획 {shortDate(e.createdAt, now, true)}</span>
           {e.startedAt === null ? null : <span title={fullTime(e.startedAt)}>시작 {shortDate(e.startedAt, now, true)}</span>}
           {took === '' ? (
@@ -316,6 +319,7 @@ function DetailBody({ projectId, d }: { readonly projectId: number; readonly d: 
 
         <div className="col">
           <ResultCard e={e} />
+          <CheckCard e={e} blocked={d.runBlocked} />
 
           <section className="card" aria-labelledby="ed-met-h">
             <h2 className="card-h" id="ed-met-h">

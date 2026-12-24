@@ -6,11 +6,16 @@ import type {
   ApprovalState,
   BlindValue,
   Comparison,
+  Disturbance,
   HandoffState,
+  MachineState,
   RecheckItem,
   ReportIssue,
+  RunKind,
   RunPurpose,
   RunState,
+  RunWait,
+  ServerCheck,
   Submission,
   TaskState,
   Verdict,
@@ -184,6 +189,13 @@ export const harnessRun = sqliteTable(
     /** 이 실험이 받치는 주장과 그것을 판정하는 기준. */
     claims: text('claims', { mode: 'json' }).$type<string[]>(),
     criteria: text('criteria', { mode: 'json' }).$type<string[]>(),
+    /** 측정 실험인가 계산 실험인가. 0.24.0 전의 실행은 null. */
+    kind: text('kind').$type<RunKind>(),
+    /** 시작하기를 기다리는 까닭(시작하면 null). */
+    wait: text('wait', { mode: 'json' }).$type<RunWait>(),
+    /** 시작할 때 그 PC 의 상태. */
+    machine: text('machine', { mode: 'json' }).$type<MachineState>(),
+    disturbances: text('disturbances', { mode: 'json' }).$type<Disturbance[]>(),
     state: text('state').$type<RunState>().notNull().default('STARTING'),
     /** 결과 폴더(저장소 기준 상대 경로). */
     runDir: text('run_dir').notNull(),
@@ -199,6 +211,16 @@ export const harnessRun = sqliteTable(
   },
   (t) => [index('idx_harness_run_project').on(t.projectId, t.id)],
 );
+
+/** 실험을 돌릴 서버(모든 연구가 함께 쓴다). 비밀번호는 두지 않는다. */
+export const experimentServer = sqliteTable('experiment_server', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  name: text('name').notNull(),
+  /** SSH 접속 주소(`~/.ssh/config` 의 이름이나 `사용자@호스트`). */
+  host: text('host').notNull(),
+  checked: text('checked', { mode: 'json' }).$type<ServerCheck>(),
+  createdAt: created(),
+});
 
 /** 후속 후보(범위 대장에 아직 넣지 않은 것). Manager 가 남기고 사람이 본다. */
 export const harnessFollowup = sqliteTable(
@@ -235,6 +257,7 @@ export const harnessHandoff = sqliteTable(
   (t) => [index('idx_harness_handoff_project').on(t.projectId, t.id)],
 );
 
+export type ExperimentServerRow = typeof experimentServer.$inferSelect;
 export type HarnessHandoffRow = typeof harnessHandoff.$inferSelect;
 export type HarnessProjectRow = typeof harnessProject.$inferSelect;
 export type HarnessTaskRow = typeof harnessTask.$inferSelect;
