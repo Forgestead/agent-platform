@@ -299,6 +299,9 @@ details.csv > summary { font-weight: 500; }
 .csv-tbl th { position: sticky; top: 0; background: var(--surface2); }
 .csv-tbl td { font-variant-numeric: tabular-nums; white-space: nowrap; padding: 5px 10px; }
 .csv-foot { margin-top: 8px; }
+.csv .seg { margin-bottom: 8px; width: max-content; }
+.txt-view { max-height: 420px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 10px 12px; }
+.csv-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 12px; }
 .files-tbl td { padding: 6px 8px; }
 .f-name { word-break: break-all; color: var(--text); font-size: 12px; }
 .f-act { width: 36px; text-align: right; }

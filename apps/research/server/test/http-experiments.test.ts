@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { ClaudeRunRequest } from '@forgestead/agent-core/claude/runner.ts';
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 
-import type { CsvView, ErrorBody, ExperimentDetailView, ExperimentView, JobView } from '../src/api/views.ts';
+import type { CsvChartView, CsvView, ErrorBody, ExperimentDetailView, ExperimentView, JobView, TextView } from '../src/api/views.ts';
 import { type HttpRig, httpRig } from './support/http.ts';
 
 let rig: HttpRig;
@@ -96,15 +96,26 @@ test('새 실험 -> 계획(plan.md) -> 피드백 재계획 -> 승인 -> 실행: 
   expect(detail.commands[1]?.outputTail).toBe('cat: missing.txt: No such file');
   expect(detail.files.map((f) => [f.name, f.kind]).sort()).toEqual([
     ['chart.svg', 'image'],
-    ['plan.md', 'other'],
+    ['plan.md', 'text'],
     ['result.csv', 'csv'],
-    ['result.md', 'other'],
+    ['result.md', 'text'],
   ]);
   expect(detail.runJob?.status).toBe('DONE');
   expect(detail.runBlocked).toBeNull();
 
   const csv = await rig.json<CsvView>('GET', `/api/projects/${p.id}/csv?path=${encodeURIComponent('experiments/001-squares/result.csv')}`);
   expect(csv).toEqual({ rows: [['sum'], ['385']], truncated: false });
+  const at = (route: string, path: string) => `/api/projects/${p.id}/${route}?path=${encodeURIComponent(path)}`;
+  expect(await rig.json<CsvChartView>('GET', at('csv-chart', 'experiments/001-squares/result.csv'))).toEqual({
+    x: null,
+    lines: [],
+    truncated: false,
+  });
+  const text = await rig.json<TextView>('GET', at('text', 'experiments/001-squares/plan.md'));
+  expect(text).toMatchObject({ part: 'all' });
+  expect(text.text).toContain('Squares');
+  expect((await rig.call('GET', at('text', '../../etc/passwd'))).status).toBe(400);
+  expect((await rig.call('GET', at('csv-chart', 'experiments/001-squares/plan.md'))).status).toBe(400);
   const svg = await rig.call('GET', `/api/projects/${p.id}/file?path=${encodeURIComponent('experiments/001-squares/chart.svg')}`);
   expect(svg.headers.get('content-type')).toBe('image/svg+xml');
   expect(svg.headers.get('content-security-policy')).toContain('sandbox');

@@ -80,7 +80,12 @@
 .lab-charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 12px; }
 .lab-chart { margin: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 10px 10px 8px; }
 .lab-chart-h { font-size: 13px; margin-bottom: 4px; }
-.lab-chart-box { width: 100%; }
+.lab-chart-box { width: 100%; position: relative; }
+.lab-tip { transform: translate(-50%, 0); min-width: 0; padding: 5px 9px; opacity: .95; }
+.lab-tip b { color: var(--text); font-variant-numeric: tabular-nums; }
+.lab-dot { fill: var(--lab-s1); stroke: var(--surface); stroke-width: 2; }
+.lab-dot.s2 { fill: var(--lab-s2); } .lab-dot.s3 { fill: var(--lab-s3); } .lab-dot.s4 { fill: var(--lab-s4); }
+.lab-dot.s5 { fill: var(--lab-s5); } .lab-dot.s6 { fill: var(--lab-s6); }
 .lab-chart-empty { font-size: 12px; padding: 20px 0; text-align: center; }
 .lab-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; stroke: var(--lab-s1); }
 .lab-line.s2 { stroke: var(--lab-s2); } .lab-line.s3 { stroke: var(--lab-s3); } .lab-line.s4 { stroke: var(--lab-s4); }

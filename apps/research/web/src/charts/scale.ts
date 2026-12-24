@@ -58,7 +58,7 @@ export function barTicks(values: readonly number[], count = 4): Ticks {
   return niceTicks(Math.min(0, ...values), Math.max(0, ...values), count);
 }
 
-/** 선: 값 범위만(위아래로 조금 여유). */
+/** 선: 값 범위만(위아래로 조금 여유). 음수가 없으면 축도 0 아래로 내리지 않는다. */
 export function lineTicks(values: readonly number[], count = 4): Ticks {
   if (values.length === 0) {
     return niceTicks(0, 1, count);
@@ -66,7 +66,7 @@ export function lineTicks(values: readonly number[], count = 4): Ticks {
   const min = Math.min(...values);
   const max = Math.max(...values);
   const pad = (max - min) * 0.08;
-  return niceTicks(min - pad, max + pad, count);
+  return niceTicks(min >= 0 ? Math.max(0, min - pad) : min - pad, max + pad, count);
 }
 
 /** 눈금 글: 1만 이상은 1.2만 꼴이 아니라 국제 표기 10K·1.2M(축 한 개 안에서 같은 꼴). 작은 수는 필요한 만큼만 소수. */

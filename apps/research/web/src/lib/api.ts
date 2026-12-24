@@ -27,6 +27,7 @@ import type {
   ChatChanges,
   ChatTurn,
   ComparisonsView,
+  CsvChartView,
   CsvView,
   ErrorBody,
   ExperimentDetailView,
@@ -40,6 +41,7 @@ import type {
   ReferenceView,
   ResearchMdView,
   SystemView,
+  TextView,
   TodoView,
 } from '@api/views.ts';
 import { appUrl } from '@forgestead/contract/base.ts';
@@ -224,6 +226,8 @@ export const api = {
   fileUrl: (projectId: number, path: string, download = false) =>
     `/api/projects/${projectId}/file?path=${enc(path)}${download ? '&download=1' : ''}`,
   csv: (projectId: number, path: string) => get<CsvView>(`/api/projects/${projectId}/csv?path=${enc(path)}`),
+  csvChart: (projectId: number, path: string) => get<CsvChartView>(`/api/projects/${projectId}/csv-chart?path=${enc(path)}`),
+  text: (projectId: number, path: string) => get<TextView>(`/api/projects/${projectId}/text?path=${enc(path)}`),
 
   jobs: {
     active: () => get<ActiveJobsView>('/api/jobs/active'),
