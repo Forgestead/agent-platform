@@ -1,13 +1,24 @@
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { and, desc, eq } from 'drizzle-orm';
 
-import type { AxisCoverage, CompareAxis, FindingSource, Positioning, Relation, TodoOrigin } from '../api/research.ts';
+import type {
+  AxisCoverage,
+  CheckVerdict,
+  ClaimAssessment,
+  CompareAxis,
+  FindingSource,
+  OverlapCheck,
+  Positioning,
+  Relation,
+  TodoOrigin,
+} from '../api/research.ts';
 import type { ResearchDb } from '../db/open.ts';
 import { comparison, type ComparisonRow, experiment, finding, type FindingRow, todo, type TodoRow } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import type { ReferenceService } from '../reference/reference-service.ts';
+import { carryChecks, type EvidenceInput, evidenceOf, numbered, type VerifyTodo } from './evidence.ts';
 
 export interface FindingInput {
   readonly text: string;
@@ -25,11 +36,31 @@ export interface ComparisonInput {
   readonly overlap: number;
   readonly theme: string;
   readonly gist: string;
-  readonly supports: readonly string[];
+  readonly evidence: readonly EvidenceInput[];
   readonly coverage: readonly AxisCoverage[];
 }
 
-/** 발견, 할 일, 비교, 차별점과 공백. */
+/** 검증하는 동안 비교가 바뀌었는지 가리는 표시와 검증할 것. */
+export interface VerifyTarget {
+  readonly referenceId: number;
+  readonly comparedAt: number;
+  readonly todo: VerifyTodo;
+}
+
+export interface VerificationInput {
+  /** 검증한 쪽이 직접 매긴 겹침. 처음 값과 같으면 확인된 것이다. */
+  readonly overlap: Pick<OverlapCheck, 'overlap' | 'note'> | null;
+  readonly items: readonly {
+    readonly id: string;
+    readonly verdict: CheckVerdict;
+    readonly quote: string;
+    readonly page: number;
+    readonly correction: string | null;
+    readonly claim: string | null;
+  }[];
+}
+
+/** 발견, 할 일, 비교와 그 검증, 차별점과 공백, 방향 점검. */
 export class RecordService {
   readonly #db: ResearchDb;
   readonly #events: RecordEvents;
@@ -124,7 +155,7 @@ export class RecordService {
     return row;
   }
 
-  /** 참고 문헌마다 하나. 다시 비교하면 덮어쓴다. */
+  /** 참고 문헌마다 하나. 다시 비교하면 덮어쓰되, 판단이 그대로인 것의 원문 검증은 이어 쓴다. */
   saveComparison(projectId: number, input: ComparisonInput, jobId: number | null = null): ComparisonRow {
     const ref = this.#references.inProject(projectId, input.referenceId);
     const axes = (this.#projects.get(projectId).compareAxes ?? []).map((a) => a.name);
@@ -138,6 +169,15 @@ export class RecordService {
           : `coverage는 정해 둔 기준을 이름 그대로 모두 담아야 합니다: ${axes.join(', ')}`,
       );
     }
+    const evidence = input.evidence.map((e) => ({ ...e, claim: e.claim === null ? null : oneLine(e.claim), point: oneLine(e.point) }));
+    const fullText = ref.analysis !== null && ref.file !== null;
+    if (fullText && evidence.some((e) => e.quote === null || e.page === null)) {
+      throw new InputError(
+        'PDF가 있는 문헌의 evidence에는 quote(원문 문장 그대로)와 page(PDF의 쪽)가 있어야 합니다. PDF를 Read로 읽어 확인하세요.',
+      );
+    }
+    const before = this.#comparison(projectId, input.referenceId);
+    const overlapSame = before !== null && before.overlap === input.overlap;
     const values = {
       relation: input.relation,
       similarities: [...input.similarities],
@@ -147,7 +187,9 @@ export class RecordService {
       overlap: input.overlap,
       theme: oneLine(input.theme),
       gist: oneLine(input.gist),
-      supports: [...input.supports],
+      supports: null,
+      evidence: carryChecks(before === null ? [] : evidenceOf(before), numbered(evidence)),
+      overlapCheck: overlapSame ? before.overlapCheck : null,
       coverage: axes.map((axis) => ({ axis, level: given.get(axis)! })),
       basis: ref.analysis === null ? ('ABSTRACT' as const) : ('FULL_TEXT' as const),
       jobId,
@@ -161,6 +203,77 @@ export class RecordService {
       .get();
     this.#events.publish(projectId, 'comparison', row.id, jobId);
     return row;
+  }
+
+  #comparison(projectId: number, referenceId: number): ComparisonRow | null {
+    return (
+      this.#db
+        .select()
+        .from(comparison)
+        .where(and(eq(comparison.projectId, projectId), eq(comparison.referenceId, referenceId)))
+        .get() ?? null
+    );
+  }
+
+  /** 원문 검증의 결과. 처음 판단은 남기고 맞는지와 고친 해석을 덧붙인다. */
+  saveVerification(projectId: number, target: VerifyTarget, input: VerificationInput, jobId: number | null = null): ComparisonRow {
+    const row = this.#comparison(projectId, target.referenceId);
+    if (row === null || row.createdAt.getTime() !== target.comparedAt) {
+      throw new InputError('검증하는 동안 비교가 바뀌었습니다. 기록하지 말고 끝내세요.');
+    }
+    const given = new Map(input.items.map((i) => [i.id, i]));
+    const wanted = target.todo.evidence.map((e) => e.id);
+    if (given.size !== input.items.length || given.size !== wanted.length || wanted.some((id) => !given.has(id))) {
+      throw new InputError(`items는 검증할 판단을 번호마다 하나씩 모두 담아야 합니다: ${wanted.join(', ') || '없음(빈 목록)'}`);
+    }
+    const wordless = input.items.filter((i) => i.verdict === 'DIFFERS' && i.correction === null).map((i) => i.id);
+    if (wordless.length > 0) {
+      throw new InputError(`해석이 다르면 correction에 원문대로 고친 해석을 적으세요: ${wordless.join(', ')}`);
+    }
+    if (target.todo.overlap && input.overlap === null) {
+      throw new InputError('겹침 정도도 검증해 overlap에 적으세요.');
+    }
+    const overlapCheck: OverlapCheck | null =
+      target.todo.overlap && input.overlap !== null
+        ? {
+            overlap: input.overlap.overlap,
+            verdict: input.overlap.overlap === row.overlap ? 'CONFIRMED' : 'DIFFERS',
+            note: oneLine(input.overlap.note),
+          }
+        : row.overlapCheck;
+    const evidence = evidenceOf(row).map((e) => {
+      const check = given.get(e.id);
+      return check === undefined
+        ? e
+        : {
+            ...e,
+            verdict: check.verdict,
+            quote: check.quote,
+            page: check.page,
+            correction: check.verdict === 'DIFFERS' && check.correction !== null ? oneLine(check.correction) : null,
+            claim: e.claim ?? (check.claim === null ? null : oneLine(check.claim)),
+          };
+    });
+    const saved = this.#db
+      .update(comparison)
+      .set({ evidence, overlapCheck, verifiedAt: new Date(), verifiedSource: target.todo.source })
+      .where(eq(comparison.id, row.id))
+      .returning()
+      .get();
+    this.#events.publish(projectId, 'comparison', row.id, jobId);
+    return saved ?? row;
+  }
+
+  /** 주장마다 하나. 프로젝트에 마지막 점검만 남는다. */
+  saveClaimCheck(projectId: number, items: readonly ClaimAssessment[], jobId: number | null = null): void {
+    const names = items.map((i) => i.claim);
+    if (new Set(names).size !== names.length) {
+      throw new InputError('같은 주장을 두 번 적었습니다.');
+    }
+    for (const id of items.flatMap((i) => i.referenceIds)) {
+      this.#references.inProject(projectId, id);
+    }
+    this.#projects.setClaimCheck(projectId, { items, checkedAt: Date.now(), compared: this.comparisons(projectId).length }, jobId);
   }
 
   comparisons(projectId: number): ComparisonRow[] {

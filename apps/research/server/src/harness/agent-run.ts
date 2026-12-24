@@ -14,6 +14,7 @@ import { makeRunTempDir, removeRunTempDir } from '../jobs/run-temp.ts';
 import { sandboxFailureHint } from '../jobs/sandbox-deps.ts';
 import { type GitIdentity, writeRunGitConfig } from '../jobs/shell-git.ts';
 import type { ProjectService } from '../project/project-service.ts';
+import type { PaperQuery } from '../reference/paper-lookup.ts';
 import type { GitOps } from './git.ts';
 import type { GitHost } from './github.ts';
 import { createHarnessServer, type HarnessToolHost } from './harness-tools.ts';
@@ -46,6 +47,8 @@ export interface HarnessContext {
   readonly ciTimeoutMs: number;
   /** 작업이 검증과 CI 를 넘어 병합됐을 때(제출 요약을 발견으로 남긴다). 던지지 않는다. */
   readonly onMerged: (task: HarnessTaskRow) => void;
+  /** 서재 조회(`find_papers`). 작업 트리에는 논문 파일이 없어 기록에서 읽는다. */
+  readonly findPapers: (projectId: number, query: PaperQuery) => string;
 }
 
 export interface AgentRunResult {

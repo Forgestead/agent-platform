@@ -43,33 +43,36 @@ const WEB = ['WebSearch', 'WebFetch'];
 const SHELL = ['Bash'];
 
 export const ROLE_SPECS: Readonly<Record<Role, RoleSpec>> = {
-  manager: role('manager', READ, ['assign_task', 'request_approval', 'note_followup'], { defaultModel: 'opus' }),
-  researcher: role('researcher', [...READ, ...EDIT, ...SHELL], ['submit_work', 'start_run', 'run_status'], {
+  manager: role('manager', READ, ['assign_task', 'request_approval', 'note_followup', 'find_papers'], { defaultModel: 'opus' }),
+  researcher: role('researcher', [...READ, ...EDIT, ...SHELL], ['submit_work', 'start_run', 'run_status', 'find_papers'], {
     permissionMode: 'acceptEdits',
     sandbox: true,
     edits: true,
     timeoutMs: 120 * MINUTE,
   }),
-  verifier: role('verifier', [...READ, ...SHELL], ['file_report'], {
+  verifier: role('verifier', [...READ, ...SHELL], ['file_report', 'find_papers'], {
     sandbox: true,
     readOnlyShell: true,
     defaultModel: 'opus',
     timeoutMs: 60 * MINUTE,
   }),
-  literature: role('literature', [...READ, ...EDIT, ...WEB], ['submit_work'], { permissionMode: 'acceptEdits', edits: true }),
-  experiment: role('experiment', [...READ, ...EDIT, ...SHELL], ['submit_work', 'start_run', 'run_status'], {
+  literature: role('literature', [...READ, ...EDIT, ...WEB], ['submit_work', 'find_papers'], {
+    permissionMode: 'acceptEdits',
+    edits: true,
+  }),
+  experiment: role('experiment', [...READ, ...EDIT, ...SHELL], ['submit_work', 'start_run', 'run_status', 'find_papers'], {
     permissionMode: 'acceptEdits',
     sandbox: true,
     edits: true,
     timeoutMs: 120 * MINUTE,
   }),
-  analysis: role('analysis', [...READ, ...EDIT, ...SHELL], ['submit_work'], {
+  analysis: role('analysis', [...READ, ...EDIT, ...SHELL], ['submit_work', 'find_papers'], {
     permissionMode: 'acceptEdits',
     sandbox: true,
     edits: true,
     timeoutMs: 90 * MINUTE,
   }),
-  writer: role('writer', [...READ, ...EDIT], ['submit_work'], { permissionMode: 'acceptEdits', edits: true }),
+  writer: role('writer', [...READ, ...EDIT], ['submit_work', 'find_papers'], { permissionMode: 'acceptEdits', edits: true }),
 };
 
 function role(r: Role, builtins: readonly string[], tools: readonly HarnessToolName[], extra: Partial<RoleSpec> = {}): RoleSpec {

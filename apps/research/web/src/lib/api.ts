@@ -29,6 +29,7 @@ import type {
   CandidateView,
   ChatChanges,
   ChatTurn,
+  ClaimCheckView,
   ComparisonsView,
   CsvChartView,
   CsvView,
@@ -182,6 +183,9 @@ export const api = {
     status: (projectId: number) => post<JobView>(`/api/projects/${projectId}/jobs/status`),
     /** `onlyNew`: 아직 비교하지 않은 문헌만. */
     compare: (projectId: number, onlyNew: boolean) => post<JobView>(`/api/projects/${projectId}/jobs/compare`, { onlyNew }),
+    /** 아직 원문과 견주지 않은 판단의 검증. 문헌마다 작업 하나. */
+    verify: (projectId: number) => post<JobView[]>(`/api/projects/${projectId}/jobs/verify`),
+    claimCheck: (projectId: number) => post<JobView>(`/api/projects/${projectId}/jobs/claim-check`),
     search: (projectId: number, keywords: readonly string[]) => post<JobView>(`/api/projects/${projectId}/jobs/search`, { keywords }),
   },
 
@@ -247,6 +251,8 @@ export const api = {
   reportUrl: (projectId: number) => `/api/projects/${projectId}/report`,
 
   comparisons: (projectId: number, signal?: AbortSignal) => get<ComparisonsView>(`/api/projects/${projectId}/comparisons`, signal),
+
+  claimCheck: (projectId: number, signal?: AbortSignal) => get<ClaimCheckView>(`/api/projects/${projectId}/claim-check`, signal),
 
   candidates: {
     list: (projectId: number, state?: CandidateState, signal?: AbortSignal) =>

@@ -1,4 +1,4 @@
-import { type Coverage, OVERLAP_ALERT } from '@api/research.ts';
+import { type CheckState, type Coverage, OVERLAP_ALERT } from '@api/research.ts';
 import type { ComparisonsView, ComparisonView, LiteratureRunView } from '@api/views.ts';
 
 /** 「한눈에」 화면의 계산: 짧은 이름, 겹침 순, 비교 기준별 빈자리, 연도와 주제 표, 진행 단계(시험: test/literature-map.test.ts). */
@@ -98,8 +98,14 @@ export function themeTable(items: readonly ComparisonView[], maxYears = 8): Them
   return { columns, rows };
 }
 
-export const RUN_STEPS = ['찾기', '추가', '분석', '비교'] as const;
-const STEP_OF: Readonly<Record<string, number>> = { FINDING: 0, ADDING: 1, ANALYZING: 2, COMPARING: 3 };
+/** 문헌 하나의 검증 요약: 볼 것이 남았으면 그것을, 아니면 가장 나쁜 결과를 앞세운다. 판단이 없으면 null. */
+export function checkSummary(c: Pick<ComparisonView, 'evidence' | 'overlapCheck'>): CheckState | null {
+  const states = [...c.evidence.map((e) => e.state), ...(c.overlapCheck === null ? [] : [c.overlapCheck.state])];
+  return (['PENDING', 'NO_SOURCE', 'DIFFERS', 'CONFIRMED'] as const).find((s) => states.includes(s)) ?? null;
+}
+
+export const RUN_STEPS = ['찾기', '추가', '분석', '비교', '원문 검증'] as const;
+const STEP_OF: Readonly<Record<string, number>> = { FINDING: 0, ADDING: 1, ANALYZING: 2, COMPARING: 3, VERIFYING: 4 };
 
 /** 진행 중인 단계(0부터). 끝났으면 null. */
 export function runStep(run: LiteratureRunView | null): number | null {
@@ -117,6 +123,8 @@ export function runText(run: LiteratureRunView): string {
       return `PDF를 읽고 분석하고 있습니다(${run.analyzed}/${run.toAnalyze}편).`;
     case 'COMPARING':
       return '내 연구와 비교하고 있습니다.';
+    case 'VERIFYING':
+      return '비교한 내용이 원문과 맞는지 다른 Claude가 확인하고 있습니다.';
     case 'DONE':
       return run.found === 0 ? '새로 추가할 논문을 찾지 못했습니다.' : `논문 ${run.found}편을 찾아 ${run.added}편을 서재에 추가했습니다.`;
     case 'STOPPED':

@@ -243,6 +243,7 @@ export class HarnessService {
       startRun: refuse,
       runStatus: refuse,
       fileReport: refuse,
+      findPapers: (q) => this.#c.findPapers(projectId, q),
     };
     const context = this.#managerContext(projectId);
     const result = await runAgent(this.#c, ctx, {

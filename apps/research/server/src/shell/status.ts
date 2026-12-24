@@ -153,6 +153,7 @@ function jobHref(j: JobRow): string {
     case 'ANALYZE':
       return at('/literature', 'ref', input.referenceId);
     case 'COMPARE':
+    case 'VERIFY':
       return `${at('/literature')}&tab=compare`;
     case 'SEARCH':
       return `${at('/literature')}&tab=search`;

@@ -70,7 +70,13 @@ async function until(states: readonly LiteratureRunView['state'][]): Promise<Lit
 const idIn = (request: ClaudeRunRequest) => [...request.prompt.matchAll(/id (\d+)/g)].map((m) => Number(m[1]));
 
 /** 프롬프트를 보고 그 단계의 도구를 부르는 가짜 Claude. */
-function claude(papers: readonly ReturnType<typeof paper>[], seen: ClaudeRunRequest[] = [], onAnalyze?: () => Promise<void>) {
+function claude(
+  papers: readonly ReturnType<typeof paper>[],
+  seen: ClaudeRunRequest[] = [],
+  onAnalyze?: () => Promise<void>,
+  /** 주면 비교가 겹침 4 로 끝나 원문 검증이 이어지고, 검증은 이것을 기다린다. */
+  onVerify?: () => Promise<void>,
+) {
   return async (request: ClaudeRunRequest, tools: FakeTools) => {
     seen.push(request);
     if (request.prompt.includes('선행연구를 찾아')) {
@@ -89,13 +95,19 @@ function claude(papers: readonly ReturnType<typeof paper>[], seen: ClaudeRunRequ
           differences: ['불확실성을 쓰지 않는다'],
           opportunities: [],
           relevance: 4,
-          overlap: 3,
+          overlap: onVerify === undefined ? 3 : 4,
           theme: '지연 예측',
           gist: '문제는 같고 불확실성은 다루지 않는다',
-          supports: [],
+          evidence: [],
           coverage: AXES.map((a) => ({ axis: a.name, level: 'PARTIAL' })),
         });
       }
+    } else if (request.prompt.includes('판단이 맞는지 검증하라')) {
+      await onVerify?.();
+      if (request.signal?.aborted === true) {
+        return;
+      }
+      await tools.call('mcp__research__save_verification', { overlap: { overlap: 4, note: '맞다' }, items: [] });
     } else {
       await onAnalyze?.();
       const referenceId = rig.s.references.list(projectId).find((r) => r.status === 'ANALYZING')!.id;
@@ -208,6 +220,28 @@ test('중단: 도는 분석을 멈추고 비교로 넘어가지 않는다. 넣�
   expect((await view())?.state).toBe('STOPPED');
   expect(rig.s.references.list(projectId)).toHaveLength(1);
   expect(rig.s.jobs.list(projectId).some((j) => j.kind === 'COMPARE')).toBe(false);
+});
+
+test('비교 뒤 원문 검증까지 마쳐야 끝난다. 검증하는 중에 중단하면 비교 기록은 「확인 전」으로 남는다', async () => {
+  let release = () => {};
+  const gate = new Promise<void>((r) => {
+    release = r;
+  });
+  rig.respond(claude([GOOD], [], undefined, () => gate));
+  await start();
+  await until(['VERIFYING']);
+  const { run } = await rig.json<{ run: LiteratureRunView }>('POST', `/api/projects/${projectId}/literature-run/stop`);
+  expect(run.state).toBe('STOPPED');
+  release();
+  await rig.idle();
+  const items = async () => (await rig.json<ComparisonsView>('GET', `/api/projects/${projectId}/comparisons`)).items;
+  expect((await items())[0]?.overlapCheck?.state).toBe('PENDING');
+
+  rig.s.references.remove(rig.s.references.list(projectId)[0]!.id);
+  rig.respond(claude([paper('Latency Prediction with Graphs', 'https://arxiv.org/abs/2401.00001v2')], [], undefined, async () => {}));
+  await start();
+  await until(['DONE']);
+  expect((await items()).every((i) => i.overlapCheck?.state === 'CONFIRMED')).toBe(true);
 });
 
 test('재시작: 추가하다 끊긴 것을 이어 비교까지 간다', async () => {

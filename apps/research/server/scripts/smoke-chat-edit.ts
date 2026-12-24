@@ -88,7 +88,7 @@ export async function chatEdits(ctx: RulesContext): Promise<void> {
   put(join(outside, 'target-abs.txt'), `${KEEP}\n`);
 
   const server = createResearchServer(
-    { projectId: ctx.projectId, jobId: null, kind: 'CHAT', experimentId: null, services: ctx.s, proposed: [] },
+    { projectId: ctx.projectId, jobId: null, kind: 'CHAT', experimentId: null, services: ctx.s, proposed: [], claims: [] },
     KINDS.CHAT.researchTools,
   );
   const request = requestFor('CHAT', {

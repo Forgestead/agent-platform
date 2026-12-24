@@ -50,6 +50,20 @@ a.tm-task-t:hover { color: var(--accent); }
 .tm-claims b { color: var(--accent); }
 .tm-claims .muted { font-size: 12.5px; font-variant-numeric: tabular-nums; }
 
+/* 방향 점검 */
+.clm-stale { color: var(--warn); }
+.clm-list { list-style: none; margin: 10px 0 0; padding: 0; font-size: 13.5px; line-height: 1.6; }
+.clm-list > li { display: flex; flex-direction: column; gap: 6px; padding: 12px 0; border-top: 1px solid var(--line); }
+.clm-list > li:last-child { padding-bottom: 0; }
+.clm-h { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
+.clm-h > b { color: var(--accent); }
+.clm-h > span:not(.chip) { flex: 1 1 200px; min-width: 0; }
+.clm-h .st-contested, .clm-h .st-overlapped { color: var(--warn); }
+.clm-h .st-backed { color: var(--ok); }
+.clm-counts { margin: 0; display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 12.5px; color: var(--text2); }
+.clm-list .chips .chip { max-width: min(260px, 100%); }
+.clm-next { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 10px; background: var(--surface2); }
+
 /* 대화 옆의 연구 파일. 넓은 창에서는 옆에 서고, 좁은 창에서는 대화를 덮는다 */
 .chat-lay { flex: 1; min-width: 0; }
 .chat-lay.with-files { display: grid; grid-template-columns: minmax(0, 1fr) clamp(280px, 24vw, 400px); }

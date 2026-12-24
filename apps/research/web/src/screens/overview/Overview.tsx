@@ -14,6 +14,7 @@ import { Chart, Doc, Download, Refresh, Target, Warn } from '../../ui/icons.tsx'
 import { toast } from '../../ui/toast.tsx';
 import { GitNotice } from '../literature/GitNotice.tsx';
 import { SetupBand } from '../start/SetupBand.tsx';
+import { ClaimCheckCard } from './ClaimCheck.tsx';
 import { DirectionCard } from './Direction.tsx';
 import { FindingsCard } from './Findings.tsx';
 import { StageBar } from './StageBar.tsx';
@@ -39,7 +40,7 @@ const ALL_RECORDS: readonly RecordKind[] = [
 
 /**
  * ① 현황: 「확인할 일」(연구팀의 승인 요청, 승인 대기 실험, 대기 후보, 분석 실패가 있을 때만), 연구 질문 한 줄과 「개요」,
- * 단계 진행 바, 숫자 타일, 맡긴 작업, 연구 방향, 핵심 발견, 다음 할 일, 실험 지표 차트, 최근 활동, 「현황 정리」.
+ * 단계 진행 바, 숫자 타일, 맡긴 작업, 방향 점검, 연구 방향, 핵심 발견, 다음 할 일, 실험 지표 차트, 최근 활동, 「현황 정리」.
  * 기록이나 작업이 바뀌면(실시간 알림) 한 장을 다시 읽는다. `/?task=3` 은 맡긴 작업 하나의 상세다.
  */
 export function Overview({ projectId }: { readonly projectId: number }) {
@@ -164,6 +165,7 @@ function Summary({ projectId }: { readonly projectId: number }) {
           ) : (
             <TasksCard tasks={tasks.data} runs={runs.data ?? []} approvals={approvals.data ?? []} />
           )}
+          <ClaimCheckCard projectId={projectId} missing={d.project.missing} />
           <FindingsCard projectId={projectId} findings={d.findings} total={d.counts.findings} />
           <section className={`card${chartFlash ? ' flash' : ''}`} aria-labelledby="ov-metric-h">
             <h2 className="card-h" id="ov-metric-h">

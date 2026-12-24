@@ -22,10 +22,12 @@ import type { ResearchDb } from '../db/open.ts';
 import type { ReferenceRow } from '../db/schema.ts';
 import { ConflictError, NotFoundError } from '../errors.ts';
 import { commandTimeline } from '../experiment/commands.ts';
+import { checkedComparison } from '../record/evidence.ts';
 import { compareTargets } from '../reference/compare-targets.ts';
 import type { ToolServices } from '../tools/research-tools.ts';
 import { type ForkSessionFn, Handlers, type JobInputs } from './handlers.ts';
 import { editedFiles, recordCounts } from './job-records.ts';
+import type { ClaimRef } from './prompts.ts';
 import type { GitIdentity } from './shell-git.ts';
 
 export interface JobServiceDeps {
@@ -35,6 +37,8 @@ export interface JobServiceDeps {
   readonly effort?: string | null;
   /** 대화의 Claude 에게 주는 연구팀의 지금 상태(`HandlerDeps.teamNote`). */
   readonly teamNote?: (projectId: number) => string;
+  /** 기준 문서의 주장(`HandlerDeps.claims`). */
+  readonly claims?: (projectId: number) => Promise<readonly ClaimRef[]>;
   /** 샌드박스 셸의 git 사용자(시험이 바꾼다). 없으면 호스트의 git 전역 설정. */
   readonly gitIdentity?: () => GitIdentity;
   /** 샌드박스 셸이 읽지도 쓰지도 못하게 더 막는 절대 경로(`RequestArgs.shellDenyPaths`). */
@@ -87,6 +91,7 @@ export class JobService {
       effort: deps.effort ?? null,
       runningJobs: (projectId) => this.store.list({ scope: String(projectId), kinds: JOB_KINDS, statuses: ['RUNNING'] }),
       ...(deps.teamNote === undefined ? {} : { teamNote: deps.teamNote }),
+      ...(deps.claims === undefined ? {} : { claims: deps.claims }),
       ...(deps.gitIdentity === undefined ? {} : { gitIdentity: deps.gitIdentity }),
       ...(deps.shellDenyPaths === undefined ? {} : { shellDenyPaths: deps.shellDenyPaths }),
       ...(deps.forkSession === undefined ? {} : { forkSession: deps.forkSession }),
@@ -149,6 +154,39 @@ export class JobService {
   compareTargets(projectId: number, onlyNew: boolean): ReferenceRow[] {
     const axes = this.#s.projects.get(projectId).compareAxes ?? [];
     return compareTargets(this.#s.references.list(projectId), this.#s.records.comparisons(projectId), onlyNew ? { axes } : null);
+  }
+
+  /** 원문과 견줄 판단이 남은 문헌. 원문이 없거나 이미 검증한 것은 빠진다. */
+  verifyTargets(projectId: number): ReferenceRow[] {
+    const { root } = this.#s.projects.get(projectId);
+    const rows = new Map(this.#s.records.comparisons(projectId).map((r) => [r.referenceId, r]));
+    return this.#s.references.list(projectId).filter((ref) => {
+      const row = rows.get(ref.id);
+      return row !== undefined && checkedComparison(row, ref, root).todo !== null;
+    });
+  }
+
+  /** 원문 검증을 문헌마다 하나씩 접수한다(한 세션이 한 논문만 읽는다). 이미 줄에 있는 문헌은 건너뛴다. */
+  verify(projectId: number): Job[] {
+    this.#s.projects.requireFolder(projectId);
+    const waiting = new Set(this.verifying(projectId).map((j) => (j.input as JobInputs['VERIFY']).referenceId));
+    return this.verifyTargets(projectId)
+      .filter((ref) => !waiting.has(ref.id))
+      .map((ref) => this.#submit('VERIFY', projectId, ref.title, { projectId, referenceId: ref.id, quiet: true }));
+  }
+
+  verifying(projectId: number): Job[] {
+    return this.store.list({ scope: String(projectId), kinds: ['VERIFY'], statuses: ['QUEUED', 'RUNNING'], limit: 500 });
+  }
+
+  /** 「방향 점검」. 비교한 문헌이 있어야 하고 한 번에 하나만 돈다. */
+  claimCheck(projectId: number): Job {
+    this.#s.projects.requireFolder(projectId);
+    if (this.#s.records.comparisons(projectId).length === 0) {
+      throw new InputError('비교한 선행연구가 없습니다. 「문헌」에서 선행연구를 찾아 비교한 뒤 점검하세요.');
+    }
+    const active = this.store.list({ scope: String(projectId), kinds: ['CLAIM_CHECK'], statuses: ['QUEUED', 'RUNNING'] })[0];
+    return active ?? this.#submit('CLAIM_CHECK', projectId, '핵심 주장과 선행연구', { projectId });
   }
 
   /** 「선행연구 찾기」의 첫 작업. 뒤를 잇는 일은 `LiteratureRunService` 가 한다. */
@@ -335,6 +373,9 @@ export class JobService {
             this.#s.references.setStatus(ref.id, 'FAILED', why);
           }
         }
+      } else if (job.kind === 'COMPARE' && job.status === 'DONE') {
+        // 비교한 세션은 자기 판단을 검증하지 않는다. 새 세션이 원문과 견준다
+        this.verify(Number(job.scope));
       } else if (job.kind === 'EXP_RUN') {
         const { experimentId } = job.input as JobInputs['EXP_RUN'];
         this.#s.experiments.closeRun(

@@ -28,7 +28,8 @@ export interface LiteratureRunDeps {
 }
 
 /**
- * 「선행연구 찾기」: 찾기(`SEARCH`), 서재에 추가, 분석(`ANALYZE` 여럿), 비교(`COMPARE`)를 차례로 잇는다. 작업이 끝나는 알림으로
+ * 「선행연구 찾기」: 찾기(`SEARCH`), 서재에 추가, 분석(`ANALYZE` 여럿), 비교(`COMPARE`),
+ * 원문 검증(`VERIFY` 여럿)을 차례로 잇는다. 작업이 끝나는 알림으로
  * 다음 단계로 넘어가고, 단계를 DB 에 적어 재시작해도 이어 간다. 한 프로젝트에 한 번에 하나만 돈다.
  */
 export class LiteratureRunService {
@@ -105,7 +106,8 @@ export class LiteratureRunService {
       for (const j of jobs.active().filter((x) => x.scope === String(projectId))) {
         const { referenceId, quiet } = j.input as { readonly referenceId?: number; readonly quiet?: boolean };
         const analysis = j.kind === 'ANALYZE' && quiet === true && run.referenceIds.includes(referenceId ?? 0);
-        if (j.id === run.searchJobId || j.id === run.compareJobId || analysis) {
+        const verifying = run.state === 'VERIFYING' && j.kind === 'VERIFY';
+        if (j.id === run.searchJobId || j.id === run.compareJobId || analysis || verifying) {
           jobs.abort(j.id);
         }
       }
@@ -124,6 +126,8 @@ export class LiteratureRunService {
         void this.#add(run);
       } else if (run.state === 'ANALYZING') {
         this.#compareWhenReady(run);
+      } else if (run.state === 'VERIFYING') {
+        this.#doneWhenVerified(run);
       } else {
         const id = run.state === 'FINDING' ? run.searchJobId : run.compareJobId;
         const job = id === null ? null : this.#d.jobs.store.find(id);
@@ -159,7 +163,23 @@ export class LiteratureRunService {
     } else if (run.state === 'ANALYZING' && job.kind === 'ANALYZE') {
       this.#compareWhenReady(run);
     } else if (run.state === 'COMPARING' && job.id === run.compareJobId) {
-      this.#finish(run, job.status === 'DONE' ? 'DONE' : job.status === 'ABORTED' ? 'STOPPED' : 'FAILED', job.error);
+      if (job.status === 'DONE') {
+        // 검증은 JobService 가 비교의 끝에 이미 접수했다
+        this.#doneWhenVerified(run);
+      } else {
+        this.#finish(run, job.status === 'ABORTED' ? 'STOPPED' : 'FAILED', job.error);
+      }
+    } else if (run.state === 'VERIFYING' && job.kind === 'VERIFY') {
+      this.#doneWhenVerified(run);
+    }
+  }
+
+  /** 검증이 하나 실패해도 찾기는 끝난 것이다. 그 판단은 「확인 전」으로 남아 다시 검증할 수 있다. */
+  #doneWhenVerified(run: LiteratureRunRow): void {
+    if (this.#d.jobs.verifying(run.projectId).length === 0) {
+      this.#finish(run, 'DONE');
+    } else if (run.state !== 'VERIFYING') {
+      this.#set(run, { state: 'VERIFYING' });
     }
   }
 

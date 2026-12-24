@@ -221,7 +221,7 @@ function run(
   resume: string | null,
 ): Promise<Probe> {
   const server = createResearchServer(
-    { projectId: z.projectId, jobId: null, kind, experimentId: null, services: ctx.s, proposed: [] },
+    { projectId: z.projectId, jobId: null, kind, experimentId: null, services: ctx.s, proposed: [], claims: [] },
     KINDS[kind].researchTools,
   );
   const args = {

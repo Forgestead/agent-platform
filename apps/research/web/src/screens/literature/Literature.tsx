@@ -32,7 +32,7 @@ export function Literature({ projectId }: { readonly projectId: number }) {
   const comps = useResource(`comps:${projectId}`, (signal) => api.comparisons(projectId, signal), {
     projectId,
     kinds: ['comparison', 'positioning', 'reference', 'project'],
-    jobKinds: ['COMPARE'],
+    jobKinds: ['COMPARE', 'VERIFY'],
   });
   const cands = useResource(`cands:${projectId}`, (signal) => api.candidates.list(projectId, undefined, signal), {
     projectId,

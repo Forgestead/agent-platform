@@ -233,6 +233,7 @@ a.exp-card:active { transform: translateY(1px); }
 .plan { display: flex; flex-direction: column; gap: 14px; }
 .plan-l { display: block; font-size: 11.5px; font-weight: 700; color: var(--muted); letter-spacing: .03em; margin-bottom: 5px; }
 .plan-hyp p { margin: 0; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 8%, transparent); border-left: 3px solid var(--accent); font-size: 14px; line-height: 1.6; }
+.plan-refs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; line-height: 1.55; }
 .plan-sec ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; line-height: 1.55; }
 .plan-cmds { max-height: 220px; }
 .plan-row { display: flex; gap: 28px; flex-wrap: wrap; }

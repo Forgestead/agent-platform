@@ -18,7 +18,7 @@ import { ExperimentService } from '../experiment/experiment-service.ts';
 import type { Executor } from '../harness/executor.ts';
 import { type GitOps, LocalGit } from '../harness/git.ts';
 import { GhCli, type GitHost } from '../harness/github.ts';
-import { hasGovernance } from '../harness/governance.ts';
+import { hasGovernance, liveClaims } from '../harness/governance.ts';
 import { HandoffStore, teamGuide } from '../harness/handoff.ts';
 import { HarnessService } from '../harness/harness-service.ts';
 import { RunService } from '../harness/runs.ts';
@@ -33,6 +33,7 @@ import { CandidateService } from '../reference/candidate-service.ts';
 import { type Downloaded, downloadPdf } from '../reference/download.ts';
 import { excludeReferences } from '../reference/git-exclude.ts';
 import { LiteratureRunService } from '../reference/literature-run.ts';
+import { lookupPapers } from '../reference/paper-lookup.ts';
 import { ReferenceService } from '../reference/reference-service.ts';
 import { SetupFlow } from '../setup/setup-flow.ts';
 import { SetupStore } from '../setup/setup-store.ts';
@@ -119,6 +120,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
   });
   // 후보 「추가」로 받은 PDF 의 분석 접수는 작업 서비스가 한다(만든 뒤에 잇는다)
   let jobs: JobService | null = null;
+  let harness: HarnessService | null = null;
   const candidates = new CandidateService(db, recordEvents, projects, references, {
     download: options.download ?? ((url) => downloadPdf(url)),
     ...(options.lookup === undefined ? {} : { lookup: options.lookup }),
@@ -148,6 +150,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
     model: config.model,
     effort: config.effort,
     shellDenyPaths,
+    claims: async (projectId) => liveClaims((await harness?.governance(projectId))?.charter ?? []),
     teamNote: (projectId) => teamGuide(harnessStore, projectId, hasGovernance(projects.get(projectId).root)),
   });
   // 하네스의 작업 트리와 실행 로그를 두는 앱 홈
@@ -155,7 +158,6 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
   const git = options.git ?? new LocalGit();
   const host = options.gitHost ?? new GhCli(home);
   const setupFlow = new SetupFlow({ store: tools.setup, projects, jobs, git, host });
-  let harness: HarnessService | null = null;
   const runs = new RunService({
     store: harnessStore,
     git,
@@ -182,6 +184,15 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
       ciPollMs: options.ciPollMs ?? 30_000,
       ciTimeoutMs: options.ciTimeoutMs ?? 30 * 60_000,
       onMerged: (task) => recordMerged(records, task),
+      findPapers: (projectId, query) =>
+        lookupPapers(
+          {
+            root: projects.get(projectId).root,
+            references: references.list(projectId),
+            comparisons: records.comparisons(projectId),
+          },
+          query,
+        ),
     },
     tools.handoffs,
   );

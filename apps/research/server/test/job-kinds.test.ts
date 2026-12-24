@@ -93,9 +93,12 @@ const TABLE = {
   COMPARE: {
     allowed: [...READ, r('set_comparison_axes'), r('save_comparison'), r('save_positioning'), r('record_finding')],
     mode: 'dontAsk',
-    timeout: 40 * MIN,
+    timeout: 60 * MIN,
     resume: null,
   },
+  // 검증은 원문만 읽고 기록 하나만 남긴다. 다른 기록 도구가 없다
+  VERIFY: { allowed: [...READ, r('save_verification')], mode: 'dontAsk', timeout: 20 * MIN, resume: null },
+  CLAIM_CHECK: { allowed: [...READ, r('find_papers'), r('save_claim_check')], mode: 'dontAsk', timeout: 30 * MIN, resume: null },
   SEARCH: { allowed: ['WebSearch', 'WebFetch', ...READ, r('add_candidate')], mode: 'dontAsk', timeout: 40 * MIN, resume: null },
   CHAT: {
     allowed: [
@@ -114,6 +117,7 @@ const TABLE = {
         'set_stage',
         'propose_experiment',
         'suggest_handoff',
+        'find_papers',
       ].map(r),
     ],
     mode: 'acceptEdits',
@@ -136,13 +140,14 @@ const TABLE = {
         'set_stage',
         'propose_experiment',
         'suggest_handoff',
+        'find_papers',
       ].map(r),
     ],
     mode: 'acceptEdits',
     timeout: 30 * MIN,
     resume: 'S1',
   },
-  EXP_PLAN: { allowed: [...READ, r('propose_experiment')], mode: 'dontAsk', timeout: 20 * MIN, resume: 'S1' },
+  EXP_PLAN: { allowed: [...READ, r('find_papers'), r('propose_experiment')], mode: 'dontAsk', timeout: 20 * MIN, resume: 'S1' },
   EXP_RUN: {
     allowed: [...READ, ...EDIT, 'Bash', r('record_experiment_result'), r('record_finding')],
     mode: 'acceptEdits',
@@ -165,7 +170,8 @@ for (const kind of JOB_KINDS) {
     expect(req.idleTimeoutMs).toBe(IDLE_TIMEOUT_MS);
     expect(req.resumeSessionId).toBe(want.resume);
     expect(req.cwd).toBe('/work/study');
-    expect(req.model).toBe('haiku');
+    // 원문 검증만 설정과 상관없이 모델을 고정한다
+    expect(req.model).toBe(kind === 'VERIFY' ? 'opus' : 'haiku');
     expect(req.appendSystemPrompt).toBe('ctx');
     expect(Object.keys(req.mcpServers ?? {})).toEqual(['research']);
   });

@@ -23,6 +23,8 @@ export const JOB_KINDS = [
   'OVERVIEW',
   'ANALYZE',
   'COMPARE',
+  'VERIFY',
+  'CLAIM_CHECK',
   'SEARCH',
   'CHAT',
   'CHAT_RUN',
@@ -54,6 +56,8 @@ export const JOB_KIND_LABELS: Readonly<Record<JobKind, string>> = {
   OVERVIEW: '개요 초안',
   ANALYZE: '논문 분석',
   COMPARE: '내 연구와 비교',
+  VERIFY: '원문 검증',
+  CLAIM_CHECK: '방향 점검',
   SEARCH: '문헌 검색',
   CHAT: '대화(웹)',
   CHAT_RUN: '대화(실행)',
@@ -118,8 +122,88 @@ export type CompareBasis = 'FULL_TEXT' | 'ABSTRACT';
 /** 이 값부터 「겹침 주의」로 보인다(1~5). */
 export const OVERLAP_ALERT = 4;
 
-/** 「선행연구 찾기」 한 번의 단계. 찾기 -> 서재에 추가 -> 분석 -> 비교. */
-export const LITERATURE_RUN_STATES = ['FINDING', 'ADDING', 'ANALYZING', 'COMPARING', 'DONE', 'FAILED', 'STOPPED'] as const;
+/** 논문 한 편이 내 주장 하나에 갖는 뜻. */
+export const STANCES = ['SUPPORTS', 'CONTRADICTS', 'OVERLAPS'] as const;
+export type Stance = (typeof STANCES)[number];
+export const STANCE_LABELS: Readonly<Record<Stance, string>> = { SUPPORTS: '뒷받침', CONTRADICTS: '어긋남', OVERLAPS: '겹침' };
+
+/** 다른 Claude 가 원문 PDF 와 견준 결과. */
+export type CheckVerdict = 'CONFIRMED' | 'DIFFERS';
+
+/** 비교하며 남긴 근거 하나. 검증이 고친 해석을 더해도 처음 판단(`point`)은 그대로 둔다. */
+export interface Evidence {
+  /** 그 비교 안의 번호: `E1`. */
+  readonly id: string;
+  readonly stance: Stance;
+  /** 내 연구의 주장. 기준 문서가 있으면 그 ID(`H1`), 없으면 짧은 이름. 0.22.0 전 기록은 null. */
+  readonly claim: string | null;
+  readonly point: string;
+  /** 원문 문장 그대로와 PDF 의 쪽. 초록만 봤거나 0.22.0 전 기록이면 null. */
+  readonly quote: string | null;
+  readonly page: number | null;
+  readonly verdict: CheckVerdict | null;
+  /** `DIFFERS` 일 때 원문대로 고친 해석. */
+  readonly correction: string | null;
+}
+
+/** 겹침 정도의 검증. `overlap` 은 검증한 Claude 가 매긴 값. */
+export interface OverlapCheck {
+  readonly verdict: CheckVerdict;
+  readonly overlap: number;
+  readonly note: string;
+}
+
+/** 화면에 보이는 검증 상태. */
+export const CHECK_STATES = ['CONFIRMED', 'DIFFERS', 'PENDING', 'NO_SOURCE'] as const;
+export type CheckState = (typeof CHECK_STATES)[number];
+export const CHECK_STATE_LABELS: Readonly<Record<CheckState, string>> = {
+  CONFIRMED: '확인됨',
+  DIFFERS: '해석이 다름',
+  PENDING: '확인 전',
+  NO_SOURCE: '원문 없음',
+};
+
+/** 「방향 점검」이 주장마다 매기는 처지. */
+export const STANDINGS = ['BACKED', 'CONTESTED', 'OVERLAPPED', 'OPEN'] as const;
+export type Standing = (typeof STANDINGS)[number];
+export const STANDING_LABELS: Readonly<Record<Standing, string>> = {
+  BACKED: '뒷받침됨',
+  CONTESTED: '어긋나는 연구 있음',
+  OVERLAPPED: '차별점 약함',
+  OPEN: '근거 부족',
+};
+
+/** 제안을 잇는 길: 새 실험 창, 연구팀에 맡기기. 둘 다 사람이 눌러야 시작된다. */
+export const PROPOSAL_ROUTES = ['EXPERIMENT', 'TEAM'] as const;
+export type ProposalRoute = (typeof PROPOSAL_ROUTES)[number];
+
+/** 주장 하나의 점검(`save_claim_check`). */
+export interface ClaimAssessment {
+  readonly claim: string;
+  readonly standing: Standing;
+  readonly summary: string;
+  /** 판단에 쓴 참고 문헌 id. */
+  readonly referenceIds: readonly number[];
+  readonly proposal: { readonly title: string; readonly brief: string; readonly route: ProposalRoute } | null;
+}
+
+/** 프로젝트에 하나 남는 마지막 점검. */
+export interface ClaimCheck {
+  readonly items: readonly ClaimAssessment[];
+  readonly checkedAt: number;
+  /** 점검할 때 비교되어 있던 논문 수. */
+  readonly compared: number;
+}
+
+/** 실험 계획이 참고한 논문(`propose_experiment`). 제목은 그때의 것을 적어 둔다. */
+export interface PlanPaper {
+  readonly referenceId: number;
+  readonly title: string;
+  readonly reason: string;
+}
+
+/** 「선행연구 찾기」 한 번의 단계. 찾기 -> 서재에 추가 -> 분석 -> 비교 -> 원문 검증. */
+export const LITERATURE_RUN_STATES = ['FINDING', 'ADDING', 'ANALYZING', 'COMPARING', 'VERIFYING', 'DONE', 'FAILED', 'STOPPED'] as const;
 export type LiteratureRunState = (typeof LITERATURE_RUN_STATES)[number];
 
 export const EXPERIMENT_STATUSES = ['PLANNED', 'APPROVED', 'RUNNING', 'DONE', 'FAILED', 'ABORTED'] as const;
@@ -202,6 +286,8 @@ export const RECORD_LABELS: Readonly<Record<string, string>> = {
   propose_claims: '주장 후보',
   save_direction: '기준 문서 초안',
   suggest_handoff: '맡기기 제안',
+  save_verification: '원문 검증',
+  save_claim_check: '방향 점검',
 };
 
 /** `EXP_RUN` 샌드박스의 기본 허용 도메인(설계 5.3). 프로젝트 설정에서 고친다. */

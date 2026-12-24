@@ -5,14 +5,18 @@ import type {
   AddedBy,
   AxisCoverage,
   CandidateState,
+  ClaimCheck,
   CompareAxis,
   CompareBasis,
+  Evidence,
   ExperimentPlan,
   ExperimentStatus,
   FindingSource,
   LiteratureRunState,
   MetricValue,
+  OverlapCheck,
   PaperAnalysis,
+  PlanPaper,
   Positioning,
   ReferenceStatus,
   Relation,
@@ -58,6 +62,8 @@ export const project = sqliteTable('project', {
   /** RESEARCH.md 의 「연구 질문」 한 줄. */
   question: text('question'),
   positioning: text('positioning', { mode: 'json' }).$type<Positioning>(),
+  /** 마지막 「방향 점검」. */
+  claimCheck: text('claim_check', { mode: 'json' }).$type<ClaimCheck>(),
   /** 비교표의 열(`set_comparison_axes`). 비교 전이면 null. */
   compareAxes: text('compare_axes', { mode: 'json' }).$type<CompareAxis[]>(),
   /** 대화(`CHAT`)가 이어 쓰는 세션. */
@@ -151,7 +157,13 @@ export const comparison = sqliteTable('comparison', {
   overlap: integer('overlap'),
   theme: text('theme'),
   gist: text('gist'),
+  /** 0.22.0 전 기록만 갖는다. 그 뒤는 `evidence` 에 있다. 읽을 때는 `record/evidence.ts` 의 `evidenceOf`. */
   supports: text('supports', { mode: 'json' }).$type<string[]>(),
+  evidence: text('evidence', { mode: 'json' }).$type<Evidence[]>(),
+  overlapCheck: text('overlap_check', { mode: 'json' }).$type<OverlapCheck>(),
+  verifiedAt: time('verified_at'),
+  /** 검증할 때의 PDF(크기와 수정 시각). 파일이 바뀌면 다시 검증한다. */
+  verifiedSource: text('verified_source'),
   coverage: text('coverage', { mode: 'json' }).$type<AxisCoverage[]>(),
   basis: text('basis').$type<CompareBasis>().notNull().default('FULL_TEXT'),
   jobId: jobRef(),
@@ -169,6 +181,8 @@ export const experiment = sqliteTable(
     title: text('title').notNull(),
     hypothesis: text('hypothesis').notNull(),
     plan: text('plan', { mode: 'json' }).$type<ExperimentPlan>().notNull(),
+    /** 계획이 참고한 논문. 0.22.0 전 기록은 null. */
+    papers: text('papers', { mode: 'json' }).$type<PlanPaper[]>(),
     status: text('status').$type<ExperimentStatus>().notNull(),
     /** 계획 -> 실행 -> 재계획이 이어 쓰는 세션. */
     sessionId: text('session_id'),

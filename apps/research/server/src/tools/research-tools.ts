@@ -7,8 +7,9 @@ import { NotFoundError } from '../errors.ts';
 import type { ExperimentService } from '../experiment/experiment-service.ts';
 import type { HandoffStore } from '../harness/handoff.ts';
 import type { ProjectService } from '../project/project-service.ts';
-import type { RecordService } from '../record/record-service.ts';
+import type { RecordService, VerifyTarget } from '../record/record-service.ts';
 import type { CandidateService } from '../reference/candidate-service.ts';
+import { FIND_PAPERS_ABOUT, findPapersShape, lookupPapers } from '../reference/paper-lookup.ts';
 import type { ReferenceService } from '../reference/reference-service.ts';
 import type { SetupStore } from '../setup/setup-store.ts';
 import { proposeClaimsShape, saveDirectionShape } from '../setup/shapes.ts';
@@ -19,8 +20,10 @@ import {
   recordFindingShape,
   recordResultShape,
   saveAnalysisShape,
+  saveClaimCheckShape,
   saveComparisonShape,
   savePositioningShape,
+  saveVerificationShape,
   setAxesShape,
   setStageShape,
   suggestHandoffShape,
@@ -43,8 +46,16 @@ export const TOOL_NAMES = [
   'propose_claims',
   'save_direction',
   'suggest_handoff',
+  'find_papers',
+  'save_verification',
+  'save_claim_check',
 ] as const;
 export type ResearchToolName = (typeof TOOL_NAMES)[number];
+
+/** 기록을 남기지 않는 도구. 「이번에 남긴 기록」에 세지 않는다. */
+export const READ_TOOLS: readonly ResearchToolName[] = ['find_papers'];
+/** 내 연구의 주장을 적는 도구. 기준 문서의 ID 로 확인한다. */
+export const CLAIM_TOOLS: readonly ResearchToolName[] = ['save_comparison', 'save_verification', 'save_claim_check'];
 
 export function toolId(name: ResearchToolName): string {
   return `mcp__${RESEARCH_SERVER}__${name}`;
@@ -71,6 +82,10 @@ export interface ToolContext {
   readonly services: ToolServices;
   /** 이번 실행이 계획을 남긴 실험 id(계획 작업이 끝나면 그 실험들에 세션을 적는다). */
   readonly proposed: number[];
+  /** 기준 문서의 주장 ID. 기준 문서가 없으면 빈 목록. */
+  readonly claims: readonly string[];
+  /** `VERIFY`: 검증할 비교. 기록했으면 `saved` 를 켠다. */
+  readonly verify?: VerifyTarget & { saved: boolean };
 }
 
 type Result = { content: { type: 'text'; text: string }[]; isError?: boolean };
@@ -88,6 +103,14 @@ function handle<A>(name: ResearchToolName, work: (args: A) => string): (args: A)
       return { content: [{ type: 'text', text: `서버 오류로 기록하지 못했습니다: ${(e as Error).message}` }], isError: true };
     }
   };
+}
+
+/** 기준 문서가 있으면 주장은 그 ID 로만 잇는다. 아니면 주장별로 모을 수 없다. */
+function checkClaims(known: readonly string[], given: readonly (string | null | undefined)[]): void {
+  const unknown = known.length === 0 ? [] : given.filter((c) => typeof c === 'string' && !known.includes(c));
+  if (unknown.length > 0) {
+    throw new InputError(`기준 문서에 없는 주장입니다: ${unknown.join(', ')}. 있는 것: ${known.join(', ')}`);
+  }
 }
 
 /** 그 작업이 쓰는 도구만 담은 앱 안 MCP 서버를 새로 만든다. */
@@ -109,7 +132,12 @@ export function createResearchServer(ctx: ToolContext, names: readonly ResearchT
       '참고 문헌 하나를 내 연구(RESEARCH.md)와 비교한 결과를 기록한다. 같은 문헌을 다시 기록하면 덮어쓴다.',
       saveComparisonShape,
       handle('save_comparison', (a) => {
-        const row = s.records.saveComparison(projectId, a, jobId);
+        checkClaims(
+          ctx.claims,
+          a.evidence.map((e) => e.claim),
+        );
+        const evidence = a.evidence.map((e) => ({ ...e, quote: e.quote ?? null, page: e.page ?? null }));
+        const row = s.records.saveComparison(projectId, { ...a, evidence }, jobId);
         return `비교를 기록했습니다: 참고 문헌 ${row.referenceId}, 관련도 ${row.relevance}`;
       }),
     ),
@@ -150,7 +178,8 @@ export function createResearchServer(ctx: ToolContext, names: readonly ResearchT
       proposeExperimentShape,
       handle('propose_experiment', (a) => {
         const replan = ctx.kind === 'EXP_PLAN' ? ctx.experimentId : null;
-        const row = s.experiments.propose(projectId, a, jobId, replan);
+        const papers = (a.papers ?? []).map((p) => ({ ...p, title: s.references.inProject(projectId, p.referenceId).title }));
+        const row = s.experiments.propose(projectId, { ...a, papers }, jobId, replan);
         if (!ctx.proposed.includes(row.id)) {
           ctx.proposed.push(row.id);
         }
@@ -220,6 +249,59 @@ export function createResearchServer(ctx: ToolContext, names: readonly ResearchT
         }
         s.handoffs.suggest(projectId, a, jobId);
         return '제안을 남겼습니다. 아직 맡긴 것이 아니며, 사람이 「맡기기」를 누르면 시작됩니다.';
+      }),
+    ),
+    find_papers: tool(
+      'find_papers',
+      FIND_PAPERS_ABOUT,
+      findPapersShape,
+      handle('find_papers', (a) =>
+        lookupPapers(
+          { root: s.projects.get(projectId).root, references: s.references.list(projectId), comparisons: s.records.comparisons(projectId) },
+          a,
+        ),
+      ),
+    ),
+    save_verification: tool(
+      'save_verification',
+      '원문과 견준 결과를 기록한다(한 번). 처음 판단은 지워지지 않고 이 결과가 옆에 붙는다.',
+      saveVerificationShape,
+      handle('save_verification', (a) => {
+        if (ctx.verify === undefined) {
+          throw new InputError('원문 검증 작업에서만 씁니다.');
+        }
+        checkClaims(
+          ctx.claims,
+          a.items.map((i) => i.claim),
+        );
+        s.records.saveVerification(
+          projectId,
+          ctx.verify,
+          {
+            overlap: a.overlap ?? null,
+            items: a.items.map((i) => ({ ...i, correction: i.correction ?? null, claim: i.claim ?? null })),
+          },
+          jobId,
+        );
+        ctx.verify.saved = true;
+        return '검증을 기록했습니다.';
+      }),
+    ),
+    save_claim_check: tool(
+      'save_claim_check',
+      '주장마다 선행연구가 어떻게 서 있는지와 다음에 할 일의 제안을 기록한다(프로젝트에 하나, 덮어쓴다). 제안만 남고 사람이 눌러야 시작된다.',
+      saveClaimCheckShape,
+      handle('save_claim_check', (a) => {
+        checkClaims(
+          ctx.claims,
+          a.items.map((i) => i.claim),
+        );
+        s.records.saveClaimCheck(
+          projectId,
+          a.items.map((i) => ({ ...i, proposal: i.proposal ?? null })),
+          jobId,
+        );
+        return `주장 ${a.items.length}개의 점검을 기록했습니다.`;
       }),
     ),
   };

@@ -52,7 +52,7 @@ export function RadialView({
           {g.nodes.map(({ item, x, y }) => (
             <line
               key={item.id}
-              className={`lm-link${item.supports.length > 0 ? ' backs' : ''}${selected === item.referenceId ? ' on' : ''}`}
+              className={`lm-link${item.backs ? ' backs' : ''}${selected === item.referenceId ? ' on' : ''}`}
               x1={g.cx}
               y1={g.cy}
               x2={x}
@@ -80,7 +80,7 @@ export function RadialView({
                 role="button"
                 tabIndex={0}
                 aria-pressed={on}
-                aria-label={`${item.referenceTitle}, ${RELATION_LABELS[item.relation]}, 겹침 ${item.overlap}/5${item.supports.length > 0 ? ', 내 연구를 뒷받침함' : ''}`}
+                aria-label={`${item.referenceTitle}, ${RELATION_LABELS[item.relation]}, 겹침 ${item.overlap}/5${item.backs ? ', 내 연구를 뒷받침함' : ''}`}
                 onClick={() => onSelect(item.referenceId)}
                 onKeyDown={(e) => onKey(e, item.referenceId)}
                 onPointerEnter={() => setTip(n)}

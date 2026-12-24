@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { CLAUDE_FINDING_SOURCES, COVERAGES, RELATIONS, STAGES, VERDICTS } from '../api/research.ts';
+import { CLAUDE_FINDING_SOURCES, COVERAGES, PROPOSAL_ROUTES, RELATIONS, STAGES, STANCES, STANDINGS, VERDICTS } from '../api/research.ts';
 
 /**
  * 맞춤 도구의 입력 모양(zod, 「새 연구 시작하기」의 둘은 `setup/shapes.ts`). 잘못된 입력은 SDK 가 이유와 함께 오류 결과로 돌려주어 Claude 가 고쳐 다시 부른다.
@@ -32,6 +32,10 @@ export const saveAnalysisShape = {
   bibtex: text('BibTeX 항목 하나(@article{키, ...}). 키는 서버가 맞춘다', 6000),
 };
 
+const quote = z.string().trim().min(8).max(1200).describe('근거가 되는 원문 문장. PDF 에서 그대로 옮기고 번역하거나 줄이지 않는다');
+const page = z.number().int().min(1).max(5000).describe('그 문장이 있는 PDF 파일의 쪽(첫 쪽이 1)');
+const claimName = line('내 연구의 주장. 기준 문서가 있으면 그 ID(예: H1), 없으면 주장의 짧은 이름', 80);
+
 export const saveComparisonShape = {
   referenceId: id('비교한 참고 문헌 id'),
   relation: z
@@ -53,11 +57,75 @@ export const saveComparisonShape = {
     ),
   theme: line('주제 묶음의 짧은 이름(예: 지연 예측). 같은 묶음은 글자까지 같게 쓴다', 40),
   gist: line('내 연구와의 관계 한 문장: 무엇이 같고 무엇이 달라 겹치거나 겹치지 않는가', 300),
-  supports: lines('내 연구의 전제나 주장을 뒷받침하는 점(어느 주장을 무엇으로 뒷받침하는지). 없으면 빈 목록', 10),
+  evidence: z
+    .array(
+      z.object({
+        stance: z.enum(STANCES).describe('SUPPORTS 주장을 뒷받침, CONTRADICTS 주장과 어긋남, OVERLAPS 같은 것을 이미 보임'),
+        claim: claimName,
+        point: text('원문이 보인 만큼만 적은 해석 한두 문장', 500),
+        quote: quote.optional(),
+        page: page.optional(),
+      }),
+    )
+    .max(12)
+    .describe('내 주장마다 이 논문이 갖는 뜻. quote 와 page 는 PDF 가 있으면 꼭 적고, 초록만 봤으면 뺀다. 없으면 빈 목록'),
   coverage: z
     .array(z.object({ axis: line('비교 기준 이름(정해 둔 이름 그대로)', 40), level: z.enum(COVERAGES) }))
     .max(8)
     .describe('비교 기준마다 이 논문이 다루는 정도: FULL 다룸, PARTIAL 일부, NONE 다루지 않음. 정해 둔 기준을 빠짐없이'),
+};
+
+export const saveVerificationShape = {
+  overlap: z
+    .object({
+      overlap: z.number().int().min(1).max(5).describe('원문을 읽고 직접 매긴 겹침 정도. save_comparison 과 같은 눈금'),
+      note: text('그렇게 매긴 이유 한두 문장', 500),
+    })
+    .optional()
+    .describe('겹침 정도를 검증하라고 했을 때만'),
+  items: z
+    .array(
+      z.object({
+        id: line('검증할 판단의 번호(E1)', 10),
+        verdict: z
+          .enum(['CONFIRMED', 'DIFFERS'])
+          .describe('CONFIRMED 원문이 그 해석을 그대로 보인다, DIFFERS 원문보다 넓거나 다르게 읽었다'),
+        quote,
+        page,
+        correction: z.string().trim().min(1).max(800).optional().describe('DIFFERS 일 때 원문대로 고친 해석'),
+        claim: claimName.optional().describe('주장이 비어 있던 판단이면 이어지는 내 주장. 이어지는 것이 없으면 뺀다'),
+      }),
+    )
+    .max(12)
+    .describe('받은 판단을 번호마다 하나씩 모두'),
+};
+
+export const saveClaimCheckShape = {
+  items: z
+    .array(
+      z.object({
+        claim: claimName,
+        standing: z
+          .enum(STANDINGS)
+          .describe(
+            'BACKED 확인된 뒷받침이 있다, CONTESTED 어긋나는 연구가 있다, OVERLAPPED 이미 보인 연구가 있어 차별점이 약하다, OPEN 판단할 근거가 모자라다',
+          ),
+        summary: text('그렇게 본 이유. 논문 제목과 확인 상태를 함께', 800),
+        referenceIds: z.array(id('참고 문헌 id')).max(15).describe('판단에 쓴 논문'),
+        proposal: z
+          .object({
+            title: line('다음에 할 일 한 줄. 어느 논문 때문인지 드러나게', 160),
+            brief: text('맡겼을 때 바로 시작할 수 있는 내용: 무엇을, 왜, 무엇이 나오면 끝인지', 2000),
+            route: z
+              .enum(PROPOSAL_ROUTES)
+              .describe('EXPERIMENT 작은 실험 하나로 확인할 일, TEAM 연구팀이 할 일(문서, 문헌, 분석, 주장이나 범위를 고치는 제안)'),
+          })
+          .optional()
+          .describe('할 일이 없으면 뺀다. 억지로 만들지 않는다'),
+      }),
+    )
+    .min(1)
+    .max(20),
 };
 
 export const setAxesShape = {
@@ -99,6 +167,11 @@ export const proposeExperimentShape = {
     .positive()
     .max(24 * 60)
     .describe('예상 시간(분)'),
+  papers: z
+    .array(z.object({ referenceId: id('참고 문헌 id'), reason: line('이 계획에서 무엇을 참고했나', 300) }))
+    .max(10)
+    .optional()
+    .describe('설계에 참고한 서재의 논문. 없으면 뺀다'),
 };
 
 export const recordResultShape = {

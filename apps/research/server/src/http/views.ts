@@ -14,6 +14,7 @@ import type {
 } from '../api/views.ts';
 import type { CandidateRow, ComparisonRow, ExperimentRow, FindingRow, ReferenceRow, TodoRow } from '../db/schema.ts';
 import { experimentDir } from '../experiment/plan-md.ts';
+import { type CheckedComparison } from '../record/evidence.ts';
 import { bibEntry } from '../reference/bib.ts';
 
 /** DB 행 -> API 응답 모양. */
@@ -93,7 +94,7 @@ export function candidateView(c: CandidateRow): CandidateView {
   };
 }
 
-export function comparisonView(c: ComparisonRow, ref: ReferenceRow): ComparisonView {
+export function comparisonView(c: ComparisonRow, ref: ReferenceRow, checked: CheckedComparison): ComparisonView {
   return {
     id: c.id,
     referenceId: c.referenceId,
@@ -105,10 +106,19 @@ export function comparisonView(c: ComparisonRow, ref: ReferenceRow): ComparisonV
     url: ref.url,
     file: ref.file,
     relation: c.relation,
-    overlap: c.overlap,
+    overlap: checked.overlap,
+    overlapCheck:
+      checked.overlapState === null
+        ? null
+        : {
+            state: checked.overlapState,
+            original: c.overlap,
+            note: checked.overlapState === 'DIFFERS' ? (c.overlapCheck?.note ?? null) : null,
+          },
     theme: c.theme,
     gist: c.gist,
-    supports: c.supports ?? [],
+    evidence: checked.evidence,
+    backs: checked.evidence.some((e) => e.stance === 'SUPPORTS' && e.state !== 'DIFFERS'),
     coverage: c.coverage ?? [],
     basis: c.basis,
     similarities: c.similarities,
@@ -128,6 +138,7 @@ export function experimentView(e: ExperimentRow): ExperimentView {
     hypothesis: e.hypothesis,
     plan: e.plan,
     status: e.status,
+    papers: e.papers ?? [],
     metrics: e.metrics ?? [],
     artifacts: e.artifacts ?? [],
     conclusion: e.conclusion,

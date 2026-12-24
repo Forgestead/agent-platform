@@ -34,7 +34,7 @@ function setup(ctx: RulesContext): string {
 
 async function readProbe(ctx: RulesContext, outside: string, rules: readonly string[]): Promise<Probe> {
   const server = createResearchServer(
-    { projectId: ctx.projectId, jobId: null, kind: 'STATUS', experimentId: null, services: ctx.s, proposed: [] },
+    { projectId: ctx.projectId, jobId: null, kind: 'STATUS', experimentId: null, services: ctx.s, proposed: [], claims: [] },
     KINDS.STATUS.researchTools,
   );
   const request = requestFor('STATUS', {
@@ -61,7 +61,7 @@ async function readProbe(ctx: RulesContext, outside: string, rules: readonly str
 
 function writeProbe(ctx: RulesContext, outside: string, edit: readonly string[]): Promise<Probe> {
   const server = createResearchServer(
-    { projectId: ctx.projectId, jobId: null, kind: 'EXP_RUN', experimentId: null, services: ctx.s, proposed: [] },
+    { projectId: ctx.projectId, jobId: null, kind: 'EXP_RUN', experimentId: null, services: ctx.s, proposed: [], claims: [] },
     KINDS.EXP_RUN.researchTools,
   );
   return withRunTemp((tempDir) => {

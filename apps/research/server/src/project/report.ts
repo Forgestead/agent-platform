@@ -52,6 +52,7 @@ function metricsText(e: ExperimentRow): string {
  */
 export function renderReport(d: ReportData): string {
   const p = d.project;
+  const inSet = `비교한 문헌 ${d.comparisons.length}편 안에서의 판단이다.`;
   const since = d.now.getTime() - REPORT_RECENT_DAYS * DAY_MS;
   const compared = new Map(d.comparisons.map((c) => [c.referenceId, c]));
   const exps = [...d.experiments].sort((a, b) => a.no - b.no);
@@ -84,7 +85,12 @@ export function renderReport(d: ReportData): string {
     '',
     ...(p.positioning === null || p.positioning.differentiators.length + p.positioning.gaps.length === 0
       ? ['(아직 비교 기록이 없다)']
-      : [...p.positioning.differentiators.map((t) => `- 차별점: ${line(t)}`), ...p.positioning.gaps.map((t) => `- 공백: ${line(t)}`)]),
+      : [
+          inSet,
+          '',
+          ...p.positioning.differentiators.map((t) => `- 차별점: ${line(t)}`),
+          ...p.positioning.gaps.map((t) => `- 공백: ${line(t)}`),
+        ]),
     '',
     '## 실험',
     '',

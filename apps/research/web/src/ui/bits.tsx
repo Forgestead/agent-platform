@@ -141,6 +141,7 @@ export function recordHref(tool: string): string {
       return '/literature?tab=library';
     case 'save_comparison':
     case 'save_positioning':
+    case 'save_verification':
       return '/literature?tab=compare';
     case 'add_candidate':
       return '/literature?tab=search';

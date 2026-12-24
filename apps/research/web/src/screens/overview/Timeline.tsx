@@ -14,6 +14,7 @@ function kindHref(kind: string, jobId: number): string {
     case 'ANALYZE':
       return '/literature?tab=library';
     case 'COMPARE':
+    case 'VERIFY':
       return '/literature?tab=compare';
     case 'SEARCH':
       return '/literature?tab=search';

@@ -11,6 +11,7 @@ export type RecordKind =
   | 'paper-watch'
   | 'literature-run'
   | 'comparison'
+  | 'claim-check'
   | 'experiment'
   | 'finding'
   | 'todo'

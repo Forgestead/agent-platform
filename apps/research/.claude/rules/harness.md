@@ -24,6 +24,7 @@ paths:
   바꾸면 `server/test/harness-roles.test.ts` 와 `README.md` 의 연구팀 표를 함께 고친다.
 - 검증 역할은 `Edit`, `Write` 를 금지하고 셸은 작업 트리 전체를 쓰기 금지로 둔다(연구 저장소 규칙 R5).
 - 작업자는 보호 파일(`server/src/harness/governance.ts` 의 `PROTECTED`) 편집을 금지한다. 승인된 작업만 푼다(R2).
+- 모든 역할에 `find_papers` 가 있다. 플랫폼 DB 를 읽을 뿐이고, 논문 파일을 작업 트리에 복사하지 않는다(PR 에 섞이지 않게).
 - 한 역할에 셸과 웹을 같이 주지 않는다(`job-kinds.test.ts` 와 같은 이유).
 
 ## 흐름
