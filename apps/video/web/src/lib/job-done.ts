@@ -1,4 +1,4 @@
-import { projectIdOf, type ProjectScreen, type ScreenRoute } from '@api/screens.ts';
+import { LECTURE_JOB_SCREENS, projectIdOf, type ProjectScreen, type ScreenRoute } from '@api/screens.ts';
 import { STAGE_LABELS, type StageName } from '@api/stage-data.ts';
 import type { JobView } from '@api/types.ts';
 
@@ -34,7 +34,8 @@ export function jobDone(job: JobView): JobDone | null {
     const text = failed ? '채팅이 답하지 못했습니다.' : '채팅에 답이 왔습니다.';
     return { jobId: job.id, projectId: job.projectId, screen: 'materials', kind: failed ? 'err' : 'ok', text, chat: true };
   }
-  const base = { jobId: job.id, projectId: job.projectId, screen: job.stage === null ? ('materials' as const) : STAGE_SCREEN[job.stage] };
+  const screen = job.stage === null ? (LECTURE_JOB_SCREENS[job.kind] ?? 'materials') : STAGE_SCREEN[job.stage];
+  const base = { jobId: job.id, projectId: job.projectId, screen };
   if (job.status === 'FAILED') {
     const error = (job.error ?? '').replace(/\s+/g, ' ').trim();
     const why =

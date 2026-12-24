@@ -1,11 +1,12 @@
-import { type ProjectScreen, screenPath } from '@api/screens.ts';
-import { CATEGORY_LABELS, JOB_KIND_LABELS, PROJECT_STAGE_LABELS, type ProjectStage, STAGE_LABELS, STAGES } from '@api/stage-data.ts';
+import { screenPath } from '@api/screens.ts';
+import { CATEGORY_LABELS, JOB_KIND_LABELS } from '@api/stage-data.ts';
 import type { ProjectSummary } from '@api/types.ts';
 import { appUrl } from '@forgestead/contract/base.ts';
 import { useState } from 'react';
 
 import { api } from '../../lib/api.ts';
 import { activeFilter, boardFilters, matches, tagKey } from '../../lib/board.ts';
+import { entryFlow, entryScreen, type Step, steps } from '../../lib/flow.ts';
 import { ago } from '../../lib/format.ts';
 import { speechLabel, targetLabel } from '../../lib/project-settings.ts';
 import { go, onLink } from '../../lib/router.ts';
@@ -13,18 +14,9 @@ import { KEYS, readText, writeText } from '../../lib/storage.ts';
 import { useLoad } from '../../lib/use-load.ts';
 import { projectDialog } from '../../shell/ProjectDialog.tsx';
 import { confirmAsk } from '../../ui/confirm.tsx';
-import { Logo, More, Plus, Video } from '../../ui/icons.tsx';
+import { Logo, More, Plus } from '../../ui/icons.tsx';
 import { Menu } from '../../ui/Menu.tsx';
 import { toast, toastError } from '../../ui/toast.tsx';
-
-/** 프로젝트를 열면 지금 단계의 화면으로 간다. */
-const ENTRY: Readonly<Record<ProjectStage, ProjectScreen>> = {
-  MATERIAL: 'materials',
-  PLAN: 'plan',
-  SCRIPT: 'script',
-  SCENES: 'scenes',
-  DONE: 'finish',
-};
 
 /** ① 프로젝트 보드: 새 프로젝트, 분류와 태그로 나누어 보기, 프로젝트 카드. 이름과 태그 고치기, 삭제는 카드의 메뉴에 있다. */
 export function Board() {
@@ -48,9 +40,6 @@ export function Board() {
         <h1>프로젝트</h1>
         <span className="sub">{list.length > 0 ? `${list.length}개` : ''}</span>
         <span className="sp" />
-        <a className="btn" href={appUrl('/settings')} onClick={onLink} title="AI 목소리 키와 유튜브 연결">
-          설정
-        </a>
         {/* 이름, 분류, 목표 길이를 한 창에서 정한다(`shell/ProjectDialog.tsx`) */}
         <button className="btn primary" onClick={projectDialog.create}>
           <Plus /> 새 프로젝트
@@ -105,13 +94,19 @@ function Guide() {
         <li>
           <b>기획</b> -&gt; <b>대본</b> -&gt; <b>장면</b> 순서로 확인하고 승인하거나 피드백을 줍니다.
         </li>
+        <li>
+          분류를 <b>강의</b>로 정하면 정리 노트를 여러 편의 영상으로 만들어 유튜브에 업로드합니다.
+        </li>
       </ol>
     </div>
   );
 }
 
 function ProjectCard({ p, pick }: { readonly p: ProjectSummary; readonly pick: (key: string) => void }) {
-  const entry = { screen: ENTRY[p.stage], projectId: p.id };
+  const list = steps(p, entryFlow(p));
+  const entry = { screen: entryScreen(p), projectId: p.id };
+  const at = list.find((x) => x.screen === entry.screen)!;
+  const done = list.every((x) => x.state === 'done');
   const remove = async () => {
     const yes = await confirmAsk(
       `「${p.name}」 삭제`,
@@ -139,7 +134,7 @@ function ProjectCard({ p, pick }: { readonly p: ProjectSummary; readonly pick: (
         >
           <b title={p.name}>{p.name}</b>
         </a>
-        <span className={`badge ${p.stage === 'DONE' ? 'ok' : 'info'}`}>{PROJECT_STAGE_LABELS[p.stage]}</span>
+        <span className={`badge ${done ? 'ok' : 'info'}`}>{done ? '완료' : at.label}</span>
         <span onClick={(e) => e.stopPropagation()}>
           <Menu
             label={<More />}
@@ -153,7 +148,7 @@ function ProjectCard({ p, pick }: { readonly p: ProjectSummary; readonly pick: (
           />
         </span>
       </div>
-      <Stepper p={p} />
+      <Stepper list={list} />
       {(category !== null || p.tags.length > 0) && (
         <div className="tagrow" onClick={(e) => e.stopPropagation()}>
           {category !== null && (
@@ -175,17 +170,6 @@ function ProjectCard({ p, pick }: { readonly p: ProjectSummary; readonly pick: (
       <Attention p={p} />
       <div className="pfoot">
         <span>{ago(p.createdAt)} 생성</span>
-        <span style={{ flex: 1 }} />
-        {category === 'LECTURE' && (
-          <a
-            className="btn sm"
-            href={appUrl(screenPath({ screen: 'lecture', projectId: p.id }))}
-            title="정리 노트를 주제별 영상으로 만들어 유튜브에 업로드합니다"
-            onClick={(e) => (e.stopPropagation(), onLink(e))}
-          >
-            <Video /> 강의 영상
-          </a>
-        )}
       </div>
     </div>
   );
@@ -217,47 +201,17 @@ function Attention({ p }: { readonly p: ProjectSummary }) {
   );
 }
 
-/** 단계 진행: 자료 -> 기획 -> 대본 -> 장면 -> 완료. 끝(초록) · 지금(보라) · 검토 대기(노랑) · 업데이트 필요(빨강). */
-function Stepper({ p }: { readonly p: ProjectSummary }) {
-  const m = p.materials;
-  const steps: { label: string; cls: string; title: string }[] = [
-    {
-      label: '자료',
-      cls: p.stage === 'MATERIAL' ? 'cur' : m.total + p.briefs > 0 ? 'done' : '',
-      title: `자료 ${m.total}개, 설명 ${p.briefs}개`,
-    },
-    ...STAGES.map((stage) => {
-      const s = p.stages[stage];
-      const cls =
-        s?.status === 'APPROVED'
-          ? 'done'
-          : s?.status === 'DRAFT'
-            ? 'wait'
-            : s?.status === 'STALE'
-              ? 'stale'
-              : p.stage === stage
-                ? 'cur'
-                : '';
-      const state =
-        s === null
-          ? '아직 없음'
-          : `버전 ${s.version}, ${s.status === 'APPROVED' ? '승인됨' : s.status === 'DRAFT' ? '검토 대기' : '업데이트 필요'}`;
-      return {
-        label: s === null ? STAGE_LABELS[stage] : `${STAGE_LABELS[stage]} v${s.version}`,
-        cls,
-        title: `${STAGE_LABELS[stage]}: ${state}`,
-      };
-    }),
-    { label: '완료', cls: p.stage === 'DONE' ? 'done' : '', title: '장면까지 승인하면 완료' },
-  ];
+/** 단계 진행. 프로젝트 화면의 단계와 같은 계산(`lib/flow.ts`)이고, 상태를 이름 아래에 글로 적는다. */
+function Stepper({ list }: { readonly list: readonly Step[] }) {
   return (
-    <div className="stepper" aria-label="단계 진행">
-      {steps.map((s) => (
-        <div key={s.label} className={`s ${s.cls}`} title={s.title}>
+    <ol className="stepper" aria-label="단계 진행" style={{ gridTemplateColumns: `repeat(${list.length}, minmax(0, 1fr))` }}>
+      {list.map((s) => (
+        <li key={s.screen} className={`s ${s.state}`} title={s.lock ?? undefined}>
           <i />
-          <span>{s.label}</span>
-        </div>
+          <b>{s.label}</b>
+          <span>{s.note}</span>
+        </li>
       ))}
-    </div>
+    </ol>
   );
 }

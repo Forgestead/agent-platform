@@ -19,6 +19,8 @@ export function fakeGoogle(routes: GoogleRoute[] = []) {
   const calls: GoogleCall[] = [];
   let videos = 0;
   let playlists = 0;
+  /** 바꾼 공개 범위(영상 id -> 값). 처음은 비공개다. */
+  const privacy = new Map<string, string>();
   const fetcher: FetchLike = async (url, init = {}) => {
     let body: string | null = null;
     let bytes = 0;
@@ -79,14 +81,24 @@ export function fakeGoogle(routes: GoogleRoute[] = []) {
     }
     if (url.includes('/youtube/v3/videos?part=statistics')) {
       return Response.json({
-        items: [{ id: 'vid1', statistics: { viewCount: '12', likeCount: '3' }, status: { privacyStatus: 'public' } }],
+        items: (new URL(url).searchParams.get('id') ?? '').split(',').map((id) => ({
+          id,
+          snippet: { title: `유튜브 ${id}` },
+          statistics: { viewCount: '12', likeCount: '3' },
+          status: { privacyStatus: privacy.get(id) ?? 'private' },
+        })),
       });
     }
     if (url.includes('/youtube/v3/videos') && method === 'PUT') {
-      return Response.json({ id: 'vid1' });
+      const sent = JSON.parse(call.body ?? '{}') as { id?: string; status?: { privacyStatus?: string } };
+      if (sent.id !== undefined && sent.status?.privacyStatus !== undefined) {
+        privacy.set(sent.id, sent.status.privacyStatus);
+      }
+      return Response.json({ id: sent.id ?? 'vid1' });
     }
     if (url.startsWith('https://youtubeanalytics.googleapis.com/')) {
-      return Response.json({ rows: [['vid1', 40, 95]] });
+      const ids = (new URL(url).searchParams.get('filters') ?? '').replace('video==', '').split(',');
+      return Response.json({ rows: ids.map((id) => [id, 40, 95]) });
     }
     return Response.json({ error: { message: `가짜에 없는 호출: ${method} ${url}` } }, { status: 500 });
   }

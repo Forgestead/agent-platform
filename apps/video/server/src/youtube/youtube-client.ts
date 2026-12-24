@@ -45,6 +45,7 @@ export interface VideoCounts {
   readonly views: number;
   readonly likes: number;
   readonly privacy: Privacy | null;
+  readonly title: string | null;
 }
 
 export interface VideoAnalytics {
@@ -201,18 +202,21 @@ export class YouTubeClient {
     });
   }
 
-  /** 조회수, 좋아요, 공개 범위(한 번에 50개까지). 지워진 영상은 결과에 없다. */
+  /** 조회수, 좋아요, 공개 범위, 제목(한 번에 50개까지). 지워진 영상은 결과에 없다. */
   async counts(videoIds: readonly string[]): Promise<VideoCounts[]> {
     const out: VideoCounts[] = [];
     for (let i = 0; i < videoIds.length; i += 50) {
       const ids = videoIds.slice(i, i + 50).join(',');
-      const body = await this.json<{ items?: VideoResource[] }>(`${YT_API}/videos?part=statistics,status&id=${encodeURIComponent(ids)}`);
+      const body = await this.json<{ items?: VideoResource[] }>(
+        `${YT_API}/videos?part=statistics,status,snippet&id=${encodeURIComponent(ids)}`,
+      );
       for (const v of body.items ?? []) {
         out.push({
           id: v.id,
           views: Number(v.statistics?.viewCount ?? 0),
           likes: Number(v.statistics?.likeCount ?? 0),
           privacy: (v.status?.['privacyStatus'] as Privacy | undefined) ?? null,
+          title: (v.snippet?.['title'] as string | undefined) ?? null,
         });
       }
     }

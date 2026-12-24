@@ -23,7 +23,9 @@ export function shellSearch(s: Services, query: string): SearchResult {
 function docsOf(s: Services, p: ProjectRow): SearchDoc[] {
   const href = (screen: ProjectScreen): string => screenPath({ screen, projectId: p.id });
   const lecture = p.category === 'LECTURE';
-  const home = href(lecture ? 'lecture' : 'materials');
+  const episodes = lecture ? s.episodes.list(p.id) : [];
+  // 편이 없으면 「영상 만들기」는 아직 잠긴 단계다
+  const home = href(episodes.length > 0 ? 'lecture' : 'materials');
   const place = p.name;
   return [
     { id: `project-${p.id}`, kind: '프로젝트', title: p.name, place: p.course, href: home, at: p.createdAt, texts: [p.tags.join(', ')] },
@@ -32,7 +34,7 @@ function docsOf(s: Services, p: ProjectRow): SearchDoc[] {
       kind: a.kind === 'BRIEF' ? '설명' : '자료',
       title: a.file,
       place,
-      href: home,
+      href: href('materials'),
       at: a.createdAt,
       texts: [
         a.comment,
@@ -58,7 +60,7 @@ function docsOf(s: Services, p: ProjectRow): SearchDoc[] {
             },
           ];
     }),
-    ...(lecture ? s.episodes.list(p.id) : []).map((e) => ({
+    ...episodes.map((e) => ({
       id: `episode-${e.id}`,
       kind: '강의 영상',
       title: `${e.number}편: ${e.title}`,

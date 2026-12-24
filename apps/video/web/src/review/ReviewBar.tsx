@@ -93,7 +93,7 @@ export function ReviewBar(props: { readonly view: StageView; readonly version: V
   return (
     <div className="card rbar" aria-label="검토 막대">
       <div className="rl">
-        {/* 단계 이름은 위 탭과 화면 제목이 이미 말한다 — 여기서는 판부터 */}
+        {/* 단계 이름은 위의 단계 표시와 화면 제목이 이미 말한다 — 여기서는 판부터 */}
         <select
           className="in"
           value={version.id}

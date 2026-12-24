@@ -2,14 +2,13 @@ import type { Job as JobRow } from '@forgestead/agent-core/jobs/schema.ts';
 import { buildStatus, usageOf } from '@forgestead/contract/build.ts';
 import type { Job, Notice, Status, Turn } from '@forgestead/contract/status.ts';
 
-import { type ProjectScreen, screenPath } from '../api/screens.ts';
+import { LECTURE_JOB_SCREENS, type ProjectScreen, screenPath } from '../api/screens.ts';
 import { STAGE_LABELS, type StageName, STAGES } from '../api/stage-data.ts';
 import type { Services } from '../boot/services.ts';
 import type { ProjectRow } from '../db/schema.ts';
 import { stageOf } from '../jobs/views.ts';
 
 export const STAGE_SCREENS: Readonly<Record<StageName, ProjectScreen>> = { PLAN: 'plan', SCRIPT: 'script', SCENES: 'scenes' };
-const LECTURE_KINDS: ReadonlySet<string> = new Set(['TOPICS', 'EPISODE', 'RENDER', 'UPLOAD']);
 
 /** 통합 틀에 내는 상태. */
 export function shellStatus(s: Services): Status {
@@ -80,22 +79,22 @@ function stageTurns(s: Services, projectId: number, place: string): Turn[] {
 /** 강의에서 사람이 할 일. 저절로 넘어가게 둔 것은 뺀다. */
 function lectureTurns(s: Services, p: ProjectRow): Turn[] {
   const episodes = p.category === 'LECTURE' ? s.episodes.list(p.id) : [];
-  const base = { href: screenPath({ screen: 'lecture', projectId: p.id }), place: p.name };
+  const base = (screen: ProjectScreen) => ({ href: screenPath({ screen, projectId: p.id }), place: p.name });
   const first = episodes[0];
   const busy = episodes.some((e) => e.status === 'WRITING' || e.status === 'RENDERING' || e.status === 'UPLOADING');
   if (first !== undefined && p.approveTopics && !busy && episodes.some((e) => e.status === 'PLANNED')) {
     // 주제를 다시 나누면 편이 새로 생겨 새 차례가 된다
     const title = `주제 ${episodes.length}편`;
-    return [{ ...base, id: `topics-${first.id}`, title, at: first.createdAt.toISOString(), ask: '주제 승인' }];
+    return [{ ...base('topics'), id: `topics-${first.id}`, title, at: first.createdAt.toISOString(), ask: '주제 승인' }];
   }
   return episodes.flatMap((e): Turn[] => {
     const title = `${e.number}편: ${e.title}`;
     const at = e.createdAt.toISOString();
     if (e.status === 'WRITTEN' && p.approveScripts) {
-      return [{ ...base, id: `script-${e.id}-${e.jobId ?? 0}`, title, at, ask: '대본 승인' }];
+      return [{ ...base('lecture'), id: `script-${e.id}-${e.jobId ?? 0}`, title, at, ask: '대본 승인' }];
     }
     if (e.status === 'UPLOADED' && (e.youtubePrivacy ?? 'private') === 'private') {
-      return [{ ...base, id: `publish-${e.id}`, title, at: (e.uploadedAt ?? e.createdAt).toISOString(), ask: '영상 공개 확인' }];
+      return [{ ...base('upload'), id: `publish-${e.id}`, title, at: (e.uploadedAt ?? e.createdAt).toISOString(), ask: '영상 공개 확인' }];
     }
     return [];
   });
@@ -128,5 +127,5 @@ function jobHref(j: JobRow): string {
   if (stage !== null) {
     return screenPath({ screen: STAGE_SCREENS[stage], projectId });
   }
-  return screenPath({ screen: LECTURE_KINDS.has(j.kind) ? 'lecture' : 'materials', projectId });
+  return screenPath({ screen: LECTURE_JOB_SCREENS[j.kind] ?? 'materials', projectId });
 }
