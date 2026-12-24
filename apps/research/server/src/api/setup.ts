@@ -108,6 +108,22 @@ export interface DirectionDraft {
   readonly terms: readonly Term[];
 }
 
+/** 후보나 하위 주장 하나에 대한 반대쪽의 의견. `no` 는 1부터. */
+export interface Objection {
+  readonly no: number;
+  /** 가장 약한 점. */
+  readonly weakness: string;
+  /** 고르거나 확정하기 전에 확인할 것. */
+  readonly check: string;
+}
+/** 후보나 초안을 만들지 않은 에이전트의 검토. 고르는 데 참고할 뿐 막지 않는다. */
+export interface SetupReview {
+  /** 이 후보나 초안을 남긴 작업. 새로 만들면 검토도 새로 한다. */
+  readonly of: number;
+  readonly state: 'RUNNING' | 'DONE' | 'FAILED';
+  readonly notes: readonly Objection[];
+}
+
 export interface SetupFile {
   readonly path: string;
   readonly text: string;
@@ -129,6 +145,8 @@ export interface SetupView {
   readonly proposal: ClaimProposal | null;
   readonly claim: string | null;
   readonly draft: DirectionDraft | null;
+  /** 지금 단계의 후보나 초안에 대한 반대 검토. */
+  readonly review: SetupReview | null;
   /** 만들 파일 미리보기(초안이 있을 때). */
   readonly files: readonly SetupFile[];
   /** 지금 도는 작업의 id. */

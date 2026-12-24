@@ -16,7 +16,7 @@ import { RESEARCH_MD } from '../project/research-md.ts';
 import { buildGovernance } from './build.ts';
 import { publishMain, publishState } from './publish.ts';
 import { CLAUDE_MD, renderFiles } from './render.ts';
-import { type SetupStore, stepOf } from './setup-store.ts';
+import { currentReview, type SetupStore, stepOf } from './setup-store.ts';
 
 export interface SetupFlowDeps {
   readonly store: SetupStore;
@@ -54,6 +54,7 @@ export class SetupFlow {
       proposal: row.proposal,
       claim: row.claim,
       draft: row.draft,
+      review: currentReview(row),
       files: step === 'DOCS' ? this.#files(row) : [],
       jobId: this.#active(projectId)?.id ?? null,
       error: row.error,

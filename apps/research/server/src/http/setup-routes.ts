@@ -42,6 +42,11 @@ export function setupRoutes(app: Hono, s: Services): void {
     s.setupFlow.draft(id(c), optionalText(await jsonBody(c), 'feedback') ?? '');
     return view(c, id(c), 202);
   });
+  /** 끝내지 못한 반대 검토를 다시 한다. */
+  app.post(`${base}/review`, (c) => {
+    s.setupReview.again(id(c));
+    return view(c, id(c), 202);
+  });
   app.post(`${base}/build`, async (c) => {
     await s.setupFlow.build(id(c));
     return view(c, id(c));

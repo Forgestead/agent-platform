@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { afterEach, expect, test } from 'bun:test';
 
 import type { ReviewBoard } from '../src/api/review.ts';
-import { sh } from '../src/harness/git.ts';
 import { shellStatus } from '../src/shell/status.ts';
 import { merged, report, roles, submit, type Turn, until } from './support/harness.ts';
 import { fileVenue, PAPER, paperTurns, submissionSetup } from './support/submission.ts';
@@ -149,7 +148,6 @@ test('의견을 작업에 잇고, 고친 문장으로 답변 초안을 쓰고, �
   await s.idle();
   // 나눈 의견을 알리면 다음 할 일을 정하는 쪽이 작업을 맡긴다
   await merged(s.r, s.id);
-  await sh(['git', 'pull', '-q', 'origin', 'main'], s.dir);
   expect(refused[0]).toContain('비공개');
   expect(refused[1]).toContain('없는 심사 의견');
   expect(worker).toContain(WIDE);

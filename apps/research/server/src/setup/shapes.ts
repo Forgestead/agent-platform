@@ -100,3 +100,18 @@ export const saveDirectionShape = {
   paperPaths: z.array(z.string().trim().min(1).max(200)).max(5).describe('원고가 놓이는 자리(폴더는 / 로 끝낸다)'),
   terms,
 };
+
+/** 반대 검토(`file_objections`). */
+export const objectionsShape = {
+  notes: z
+    .array(
+      z.object({
+        no: z.number().int().min(1).max(5).describe('후보나 하위 주장의 번호'),
+        weakness: line('가장 약한 점 하나. 무엇이 나오면 이 주장이 무너지는가', 600),
+        check: line('정하기 전에 확인할 것 하나', 300),
+      }),
+    )
+    .min(1)
+    .max(5),
+};
+export type ObjectionsInput = z.infer<z.ZodObject<typeof objectionsShape>>;

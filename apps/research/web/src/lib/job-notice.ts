@@ -112,6 +112,8 @@ export function jobHref(job: JobView): string {
       return hrefOf('overview');
     case 'H_PAPER':
       return '/?view=paper';
+    case 'H_OBJECT':
+      return hrefOf('start');
     case 'H_SUBMIT':
     case 'H_REPLY':
       return '/?view=submit';

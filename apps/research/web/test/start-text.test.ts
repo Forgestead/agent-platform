@@ -10,6 +10,7 @@ const view = (v: Partial<SetupView>): SetupView => ({
   proposal: null,
   claim: null,
   draft: null,
+  review: null,
   files: [],
   jobId: null,
   error: null,

@@ -12,6 +12,7 @@ import {
   type ClaimProposal,
   type DirectionDraft,
   type SetupBrief,
+  type SetupReview,
   type SetupStep,
 } from '../api/setup.ts';
 import type { ResearchDb } from '../db/open.ts';
@@ -35,6 +36,13 @@ export function stepOf(row: ResearchSetupRow): SetupStep {
 export function setupWaiting(row: ResearchSetupRow): boolean {
   const step = stepOf(row);
   return row.error !== null || (step === 'CLAIM' && row.proposal !== null) || (step === 'DOCS' && row.draft !== null);
+}
+
+/** 지금 단계의 후보나 초안에 대한 검토. 주장을 고른 뒤에는 후보의 검토를 보이지 않는다. */
+export function currentReview(row: ResearchSetupRow): SetupReview | null {
+  const step = stepOf(row);
+  const has = step === 'CLAIM' ? row.proposal !== null : step === 'DOCS' && row.draft !== null;
+  return has && row.review !== null && row.review.of === row.recordedJobId ? row.review : null;
 }
 
 /**
@@ -94,7 +102,7 @@ export class SetupStore {
     if (BRIEF_KEYS.some((k) => brief[k].length > BRIEF_MAX)) {
       throw new InputError(`칸마다 ${BRIEF_MAX}자까지 쓸 수 있습니다.`);
     }
-    return this.#update(projectId, { brief, proposal: null, claim: null, draft: null, sessionId: null, error: null });
+    return this.#update(projectId, { brief, proposal: null, claim: null, draft: null, review: null, sessionId: null, error: null });
   }
 
   /** 연구자가 주장을 고른다. */
@@ -107,13 +115,13 @@ export class SetupStore {
     if (text.length < CLAIM_MIN || text.length > CLAIM_MAX) {
       throw new InputError(`주장은 ${CLAIM_MIN}자에서 ${CLAIM_MAX}자 사이의 한 문장으로 적어 주세요.`);
     }
-    return this.#update(projectId, { claim: text, draft: null, error: null });
+    return this.#update(projectId, { claim: text, draft: null, review: null, error: null });
   }
 
   /** 주장을 다시 고른다. */
   unchoose(projectId: number): ResearchSetupRow {
     this.#open(projectId);
-    return this.#update(projectId, { claim: null, draft: null, error: null });
+    return this.#update(projectId, { claim: null, draft: null, review: null, error: null });
   }
 
   /** Claude 의 후보 기록(`propose_claims`). */
@@ -171,6 +179,12 @@ export class SetupStore {
       paperPaths: draft.paperPaths.map((p) => cleanPrefix(root, p)),
     };
     this.#update(projectId, { draft: clean, recordedJobId: jobId, error: null }, jobId);
+  }
+
+  /** 반대 검토를 적는다. 사람이 볼 차례의 시각(`updatedAt`)은 바꾸지 않는다(다시 알리지 않는다). */
+  setReview(projectId: number, review: SetupReview): void {
+    this.#db.update(researchSetup).set({ review }).where(eq(researchSetup.projectId, projectId)).run();
+    this.#events.publish(projectId, 'setup');
   }
 
   setSession(projectId: number, sessionId: string): void {

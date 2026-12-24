@@ -47,8 +47,8 @@ export function Submit({ projectId }: { readonly projectId: number }) {
   const locked = busy || (project?.closed ?? null) !== null;
   return (
     <>
-      <section className="card" aria-labelledby="sb-h">
-        <h1 className="card-h" id="sb-h">
+      <section className="card" aria-labelledby="sub-h">
+        <h1 className="card-h" id="sub-h">
           투고
           <span className="sp" />
           <button type="button" className="btn sm primary" disabled={locked} onClick={() => setAdding(true)}>

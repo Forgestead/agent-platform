@@ -385,6 +385,15 @@ export class HarnessStore {
       .map((r) => r.dir);
   }
 
+  /** 측정 실험의 결과 폴더와 돌린 PC. OS 는 올리면 바뀌므로 보지 않는다. */
+  measuredDirs(projectId: number): { dir: string; machine: string }[] {
+    return this.runs(projectId, 10_000).flatMap((r) =>
+      r.kind !== 'measure' || r.machine === null
+        ? []
+        : [{ dir: r.runDir, machine: `${r.executor} ${r.machine.cpu ?? '알 수 없는 CPU'} ${r.machine.cores ?? '?'}코어` }],
+    );
+  }
+
   /** 화면에 낼 실행. 검증 표시는 그 실행을 돌린 작업의 상태를 따른다. */
   runViews(rows: readonly HarnessRunRow[]): RunView[] {
     const ids = [...new Set(rows.flatMap((r) => (r.taskId === null ? [] : [r.taskId])))];

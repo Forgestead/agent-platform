@@ -59,7 +59,7 @@ export const ROLE_SPECS: Readonly<Record<Role, RoleSpec>> = {
     defaultModel: 'opus',
     timeoutMs: 60 * MINUTE,
   }),
-  auditor: role('auditor', READ, ['file_audit', 'file_gate', 'find_papers', 'find_records'], {
+  auditor: role('auditor', READ, ['file_audit', 'file_gate', 'file_objections', 'find_papers', 'find_records'], {
     defaultModel: 'opus',
     timeoutMs: 30 * MINUTE,
   }),

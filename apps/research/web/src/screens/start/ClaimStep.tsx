@@ -4,6 +4,7 @@ import {
   type ClaimCandidate,
   EVIDENCE_KIND_LABELS,
   type EvidenceKind,
+  type SetupReview,
   type Support,
   SUPPORT_LABELS,
 } from '@api/setup.ts';
@@ -12,7 +13,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../../lib/api.ts';
 import { Edit } from '../../ui/icons.tsx';
 import { BriefStep } from './BriefStep.tsx';
-import { Failed, StepHead, Terms, Why, Working } from './parts.tsx';
+import { Failed, Objected, ReviewState, StepHead, Terms, Why, Working } from './parts.tsx';
 import type { StepProps } from './Start.tsx';
 import { evidenceCounts } from './start-text.ts';
 
@@ -90,6 +91,7 @@ export function ClaimStep(props: StepProps) {
         <p>{p.summary}</p>
         <Terms terms={p.terms} />
       </section>
+      <ReviewState review={view.review} busy={busy} retry={() => void act(() => api.setup.review(projectId))} />
       <fieldset className="su-cands">
         <legend className="sr-only">주장 후보</legend>
         {p.candidates.map((c, i) => (
@@ -99,6 +101,7 @@ export function ClaimStep(props: StepProps) {
             no={i + 1}
             recommended={i === p.recommended ? p.reason : null}
             checked={picked === i}
+            review={view.review}
             onPick={() => pick(i)}
           />
         ))}
@@ -171,12 +174,14 @@ function Candidate({
   no,
   recommended,
   checked,
+  review,
   onPick,
 }: {
   readonly c: ClaimCandidate;
   readonly no: number;
   readonly recommended: string | null;
   readonly checked: boolean;
+  readonly review: SetupReview | null;
   readonly onPick: () => void;
 }) {
   const n = evidenceCounts(c);
@@ -207,6 +212,7 @@ function Candidate({
             ))}
           </span>
         )}
+        <Objected review={review} no={no} />
         <span className="su-two">
           <span>
             <i>더 필요한 실험</i>

@@ -59,6 +59,8 @@
 .su-ev-row { display: flex; gap: 9px; align-items: flex-start; }
 .su-ev-row .badge { flex: none; min-width: 52px; justify-content: center; }
 .su-ev-row code { margin-left: 6px; }
+.su-obj { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; padding: 8px 12px; border-left: 3px solid var(--warn); background: var(--surface2); border-radius: 0 9px 9px 0; font-size: 13px; }
+.su-obj i { font-style: normal; font-size: 12px; font-weight: 600; color: var(--muted); }
 .su-two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; font-size: 13px; }
 .su-two > span { display: flex; flex-direction: column; gap: 2px; }
 .su-two i { font-style: normal; font-size: 12px; font-weight: 600; color: var(--muted); }

@@ -134,6 +134,7 @@ export class RebuttalService {
     this.#d.store.saveLetter(row, { letter: text, reading: 'RUNNING' });
     // 사람이 심사평을 준 것이므로, 자동 진행이 꺼져 있어도 다음 할 일을 정하게 한다
     this.#d.c.store.refillBudget(projectId);
+    this.#d.c.projects.setStage(projectId, 'REVIEW');
     this.#submit(row, 'split');
   }
 
@@ -303,6 +304,8 @@ export class RebuttalService {
     const { projectId } = row;
     const { root } = c.projects.requireFolder(projectId);
     const todo = this.#toAnswer(row);
+    // 방금 병합된 작업의 문장까지 받아야 고친 곳을 놓치지 않는다
+    await c.git.fetchMain(root).catch((e: unknown) => log.warn(`연구 ${projectId} 의 main 을 받지 못했습니다: ${(e as Error).message}`));
     const [snap, now, sent] = await Promise.all([mainSnapshot(c, root), paper.manuscript(projectId), this.#sentSentences(row, root)]);
     const verified = c.store.verifiedDigests(projectId);
     const changes = changedSentences(sent, now.sentences);

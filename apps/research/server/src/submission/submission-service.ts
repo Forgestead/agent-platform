@@ -254,6 +254,7 @@ export class SubmissionService {
       throw new ConflictError(`${others.join(', ')}에서 심사 중입니다. 같은 원고를 여러 곳에 내는 것은 대부분 금지되어 있습니다.`);
     }
     store.addSubmission(projectId, { venueId, versionId: version.id, on: input.on }, this.#now());
+    this.#d.c.projects.setStage(projectId, 'SUBMISSION');
     this.#d.c.store.addMessage(projectId, 'system', `연구자가 투고본 ${version.no}「${version.label}」을 ${row.name}에 제출했습니다.`);
   }
 
