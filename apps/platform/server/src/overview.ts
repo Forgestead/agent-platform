@@ -32,14 +32,21 @@ export class Overview {
     // 꺼진 뒤에도 켜져 있을 때 받은 아이콘과 색을 보인다
     const last = this.#notices.seen(p.id);
     const notices = this.#notices.of(p.id);
-    const none = { ...p, icon: last?.icon ?? null, accent: last?.accent ?? null, home: `/${p.id}/`, status: null, notices };
+    const none = { ...p, icon: last?.icon ?? null, accent: last?.accent ?? null, home: `/${p.id}/`, shortcuts: [], status: null, notices };
     if (p.state !== 'running' || p.port === null) {
       return { ...none, problem: null };
     }
     try {
       const manifest = await this.#manifests.of(p.id, p.port, p.version);
       const fit = compatibility(manifest.contract);
-      const shown = { ...none, icon: manifest.icon, accent: manifest.accent ?? null, home: appUrl(manifest.home, `/${p.id}`) };
+      const at = <T extends { readonly href: string }>(x: T): T => ({ ...x, href: appUrl(x.href, `/${p.id}`) });
+      const shown = {
+        ...none,
+        icon: manifest.icon,
+        accent: manifest.accent ?? null,
+        home: appUrl(manifest.home, `/${p.id}`),
+        shortcuts: (manifest.shortcuts ?? []).map(at),
+      };
       if (fit !== 'ok') {
         return {
           ...shown,

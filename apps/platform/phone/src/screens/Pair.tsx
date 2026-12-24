@@ -50,7 +50,7 @@ export function Pair({ onPaired }: { readonly onPaired: (identity: Identity) => 
         <ol className="steps">
           {isIos() ? (
             <>
-              <li>Safari 아래쪽의 공유 단추를 누릅니다.</li>
+              <li>Safari 아래쪽의 공유 버튼을 누릅니다.</li>
               <li>「홈 화면에 추가」를 누릅니다.</li>
             </>
           ) : (
@@ -79,7 +79,7 @@ export function Pair({ onPaired }: { readonly onPaired: (identity: Identity) => 
     >
       <img src="/icon-192.png" alt="" width="64" height="64" />
       <h1>모바일 등록</h1>
-      <p>PC의 「모바일 연동」 화면에서 「모바일 추가」를 누르고, 거기 보이는 코드를 넣으세요.</p>
+      <p>PC의 「모바일」 화면에서 「모바일 추가」를 누르고, 거기 보이는 코드를 넣으세요.</p>
       <label className="field">
         코드
         <input

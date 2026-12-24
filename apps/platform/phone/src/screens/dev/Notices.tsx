@@ -2,7 +2,7 @@ import { type DevOverview, type Notice, noticeHref, noticeTone, OVERVIEW_PATH } 
 import { ago } from '../../lib/format.ts';
 import { usePoll } from '../../lib/poll.ts';
 import { useHub } from '../../ui/hub-context.tsx';
-import { Badge, Empty, Loaded } from '../../ui/parts.tsx';
+import { Badge, Blank, Loaded } from '../../ui/parts.tsx';
 
 const KINDS: Readonly<Record<string, string>> = {
   issue: '이슈',
@@ -30,22 +30,20 @@ export function Notices() {
     <Loaded from={poll}>
       {(d) =>
         d.items.length === 0 ? (
-          <Empty>아직 알림이 없습니다.</Empty>
+          <Blank icon="bell">아직 알림이 없습니다.</Blank>
         ) : (
           d.items.map((n) => {
             const to = noticeHref(n.link, d.sessions);
             return (
               <div className="card" key={n.id}>
-                <p className="card-title">{n.title}</p>
+                <p className="card-title">
+                  {n.title}
+                  <Badge tone={noticeTone(n.level)}>{KINDS[n.kind] ?? n.kind}</Badge>
+                </p>
                 {n.body !== null && <p className="notice-body">{n.body}</p>}
-                <p className="muted">
-                  <Badge tone={noticeTone(n.level)}>{KINDS[n.kind] ?? n.kind}</Badge> {ago(n.at)}
-                  {to !== null && (
-                    <>
-                      {' '}
-                      <a href={to}>열기</a>
-                    </>
-                  )}
+                <p className="card-foot muted">
+                  {ago(n.at)}
+                  {to !== null && <a href={to}>열기</a>}
                 </p>
               </div>
             );

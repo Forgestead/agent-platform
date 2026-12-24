@@ -4,7 +4,7 @@ import { okOrThrow } from '../../lib/hub.ts';
 import { usePoll } from '../../lib/poll.ts';
 import { go, href } from '../../lib/route.ts';
 import { useHub } from '../../ui/hub-context.tsx';
-import { Act, Empty, Loaded } from '../../ui/parts.tsx';
+import { Act, Blank, Loaded } from '../../ui/parts.tsx';
 
 export function Routines() {
   const hub = useHub();
@@ -13,7 +13,7 @@ export function Routines() {
     <Loaded from={list}>
       {(d) =>
         d.routines.length === 0 ? (
-          <Empty>등록한 루틴이 없습니다. PC 화면에서 만듭니다.</Empty>
+          <Blank icon="repeat">등록한 루틴이 없습니다. PC의 리서치 화면에서 예약하면 여기에 나옵니다.</Blank>
         ) : (
           d.routines.map((r) => (
             <div className="card" key={r.id}>

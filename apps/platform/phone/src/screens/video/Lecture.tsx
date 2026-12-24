@@ -17,6 +17,7 @@ import {
 } from '../../lib/video.ts';
 import { useHub } from '../../ui/hub-context.tsx';
 import { Act, Badge, Empty, Loaded, Note, Section } from '../../ui/parts.tsx';
+import { Group, SwitchSetting } from '../../ui/settings.tsx';
 
 const ASKS: Partial<Readonly<Record<EpisodeAction, string>>> = {
   publish: '누구나 유튜브에서 볼 수 있게 됩니다. 공개할까요?',
@@ -77,7 +78,7 @@ export function LectureView({
                 </Act>
               </div>
             )}
-            <Section title={l.episodes.length === 0 ? '편' : `편 ${l.episodes.length}`}>
+            <Section title="편" {...(l.episodes.length === 0 ? {} : { count: l.episodes.length })}>
               {l.episodes.length === 0 && <Empty>{blocked ?? '노트를 읽고 10분 안팎의 편으로 나눕니다.'}</Empty>}
               {l.episodes.map((e) => (
                 <EpisodeCard
@@ -174,26 +175,23 @@ function Auto({
 }) {
   const hub = useHub();
   const row = (key: keyof LectureSettings, name: string, on: string, off: string) => (
-    <div className="setting">
-      <span>
-        {name}
-        <span className="muted">{settings[key] ? on : off}</span>
-      </span>
-      <Act
-        run={async () => {
-          await hub.act('video', 'PUT', path, { [key]: !settings[key] });
-          await reload();
-        }}
-      >
-        {settings[key] ? '끄기' : '켜기'}
-      </Act>
-    </div>
+    <SwitchSetting
+      name={name}
+      what={settings[key] ? on : off}
+      on={settings[key]}
+      change={async (next) => {
+        await hub.act('video', 'PUT', path, { [key]: next });
+        await reload();
+      }}
+    />
   );
   return (
     <Section title="진행 방식">
-      {row('approveTopics', '주제 승인 받기', '주제를 나눈 뒤 기다립니다.', '바로 대본을 씁니다.')}
-      {row('approveScripts', '대본 승인 받기', '대본을 쓴 뒤 기다립니다.', '바로 영상을 만듭니다.')}
-      {row('autoUpload', '유튜브에 자동으로 올리기', '영상이 나오면 비공개로 올립니다.', '올리기를 직접 누릅니다.')}
+      <Group>
+        {row('approveTopics', '주제 승인 받기', '주제를 나눈 뒤 기다립니다.', '바로 대본을 씁니다.')}
+        {row('approveScripts', '대본 승인 받기', '대본을 쓴 뒤 기다립니다.', '바로 영상을 만듭니다.')}
+        {row('autoUpload', '유튜브에 자동 업로드', '영상이 나오면 비공개로 업로드합니다.', '업로드를 직접 시작합니다.')}
+      </Group>
     </Section>
   );
 }

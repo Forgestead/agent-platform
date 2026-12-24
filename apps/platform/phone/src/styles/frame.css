@@ -1,0 +1,260 @@
+/* 틀: 가운데만 굴리고 위 제목과 아래 막대는 고정한다. 좌우 여백은 어디서나 16px 이다 */
+.app {
+  height: var(--height, 100dvh);
+  display: flex;
+  flex-direction: column;
+  max-width: 760px;
+  margin: 0 auto;
+}
+.page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+main {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 16px 28px;
+  -webkit-overflow-scrolling: touch;
+}
+main > :last-child {
+  margin-bottom: 0;
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: calc(var(--top) + 56px);
+  padding: calc(var(--top) + 8px) 16px 8px;
+}
+.head-text {
+  flex: 1;
+  min-width: 0;
+}
+.head h1 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.head p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+/* 안쪽 화면은 제목이 길어서 조금 작게 */
+.back + .head-text h1 {
+  font-size: 18px;
+}
+.back {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 0 -6px 0 -12px;
+  color: var(--text);
+}
+.bar {
+  display: flex;
+  border-top: 1px solid var(--line);
+  background: var(--card);
+  padding-bottom: var(--bottom);
+}
+[data-keyboard] .bar {
+  display: none;
+}
+.bar a {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+  text-decoration: none;
+}
+.bar a[aria-current] {
+  color: var(--accent);
+  font-weight: 600;
+}
+.bar .off svg {
+  opacity: 0.45;
+}
+.bar b {
+  position: absolute;
+  top: 4px;
+  left: calc(50% + 6px);
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: var(--alert);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
+.tabs {
+  display: flex;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--line);
+}
+.tabs a {
+  flex: 1 0 auto;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0 6px;
+  margin-bottom: -1px;
+  color: var(--muted);
+  font-size: 15px;
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+}
+.tabs a[aria-current] {
+  color: var(--text);
+  font-weight: 600;
+  border-color: var(--accent);
+}
+
+/* 홈 */
+.hubs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.hub {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+  color: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.hub .badge {
+  margin-left: -2px;
+}
+.hub.off .tile {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+.tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.tile svg {
+  width: 20px;
+  height: 20px;
+}
+.tile.ok {
+  color: var(--done);
+  background: var(--done-bg);
+}
+.usage {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  padding: 12px 14px;
+  margin-bottom: 22px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+  color: inherit;
+  text-decoration: none;
+}
+.quick {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.quick a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+  color: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-decoration: none;
+}
+.quick a:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.quick .tile {
+  width: 32px;
+  height: 32px;
+}
+
+/* Claude 사용량 */
+.meter {
+  display: block;
+  font-size: 14px;
+}
+.meter + .meter {
+  margin-top: 14px;
+}
+.usage-title {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: -6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.usage .meter {
+  margin: 0;
+}
+.meter-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.meter-bar {
+  display: block;
+  height: 6px;
+  margin: 6px 0 4px;
+  border-radius: 99px;
+  background: var(--sunken);
+  overflow: hidden;
+}
+.meter-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--accent);
+}
+.meter-bar .high {
+  background: var(--fail);
+}
+.meter .muted {
+  font-size: 13px;
+}

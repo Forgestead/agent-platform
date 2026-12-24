@@ -24,6 +24,18 @@ export function ago(t: string | number | null | undefined, now: number = Date.no
   return min < 7 * 24 * 60 ? `${Math.floor(min / 1440)}일 전` : new Date(at).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' });
 }
 
+/** 앞으로 남은 시간. 지났으면 1분 후로 본다 */
+export function until(at: string, now: number = Date.now()): string {
+  const min = Math.max(1, Math.ceil((Date.parse(at) - now) / 60_000));
+  if (min < 60) {
+    return `${min}분 후`;
+  }
+  if (min < 1440) {
+    return min % 60 === 0 ? `${min / 60}시간 후` : `${Math.floor(min / 60)}시간 ${min % 60}분 후`;
+  }
+  return `${Math.round(min / 1440)}일 후`;
+}
+
 export function clock(t: string | number | null | undefined): string {
   const at = msOf(t);
   return at === null ? '' : new Date(at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
@@ -55,7 +67,7 @@ export const JOB_STATUS: Readonly<Record<string, { readonly label: string; reado
   RUNNING: { label: '실행 중', tone: 'run' },
   DONE: { label: '완료', tone: 'done' },
   FAILED: { label: '실패', tone: 'fail' },
-  ABORTED: { label: '중단', tone: 'muted' },
+  ABORTED: { label: '중단됨', tone: 'muted' },
 };
 export const jobStatus = (s: string): { readonly label: string; readonly tone: Tone } => JOB_STATUS[s] ?? { label: s, tone: 'muted' };
 export const isLive = (s: string): boolean => s === 'QUEUED' || s === 'RUNNING';

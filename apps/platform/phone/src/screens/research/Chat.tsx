@@ -40,13 +40,13 @@ export function ResearchChat({ project }: { readonly project: number }) {
                   {isLive(t.status) && (
                     <Act
                       kind="danger"
-                      ask="이 답을 멈출까요?"
+                      ask="답변을 중단할까요?"
                       run={async () => {
                         await hub.act('research', 'POST', `/api/jobs/${t.jobId}/abort`);
                         await poll.reload();
                       }}
                     >
-                      멈추기
+                      중단
                     </Act>
                   )}
                 </Turn>

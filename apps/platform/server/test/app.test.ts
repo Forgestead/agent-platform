@@ -13,6 +13,7 @@ const manifest = {
   label: '개발',
   version: '1.2.3',
   icon: 'M4 6h16',
+  shortcuts: [{ label: '이슈', href: '/agent' }],
   home: '/home',
   phone: { block: [], allow: [] },
 };
@@ -104,8 +105,16 @@ describe('틀의 API', () => {
   test('상태를 모아 틀의 주소로 바꿔 준다', async () => {
     const body = (await (await r.call('/api/overview')).json()) as { platforms: unknown[] };
     expect(body.platforms).toMatchObject([
-      { id: 'dev', state: 'running', icon: 'M4 6h16', home: '/dev/home', problem: null, status: { turns: [{ href: '/dev/agent#s=1' }] } },
-      { id: 'research', state: 'stopped', status: null, problem: null },
+      {
+        id: 'dev',
+        state: 'running',
+        icon: 'M4 6h16',
+        home: '/dev/home',
+        problem: null,
+        shortcuts: [{ label: '이슈', href: '/dev/agent' }],
+        status: { turns: [{ href: '/dev/agent#s=1' }] },
+      },
+      { id: 'research', state: 'stopped', shortcuts: [], status: null, problem: null },
       { id: 'video', state: 'missing' },
     ]);
   });

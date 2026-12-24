@@ -1,7 +1,7 @@
 import type { OverviewView, PlatformOverview } from '@api/overview.ts';
 import { describe, expect, test } from 'bun:test';
 
-import { ago, claudeBadge, isOn, jobsOf, noticesOf, troublesOf, turnsOf, until, usageOf } from '../src/lib/overview.ts';
+import { ago, claudeBadge, isOn, jobsOf, noticesOf, troublesOf, turnsOf, until, usageOf, weekOf } from '../src/lib/overview.ts';
 import { railItems, railUsage } from '../src/rail/items.ts';
 
 const at = (min: number): string => new Date(Date.UTC(2026, 11, 23, 0, min)).toISOString();
@@ -20,6 +20,7 @@ const platform = (id: 'dev' | 'research' | 'video', over: Partial<PlatformOvervi
   icon: 'M0 0',
   accent: null,
   home: `/${id}/`,
+  shortcuts: [],
   problem: null,
   notices: [],
   status: { contract: 1, health: { state: 'ok', message: null }, turns: [], jobs: [], notices: [] },
@@ -91,6 +92,33 @@ describe('여러 플랫폼을 하나로', () => {
       until(new Date(now + 90 * 60_000).toISOString(), now),
       until(new Date(now + 5 * 3_600_000).toISOString(), now),
     ]).toEqual(['10분 후', '1시간 30분 후', '5시간 후']);
+  });
+
+  test('최근 7일: 작업 결과만 날짜와 플랫폼으로 세고, 목록이 꽉 찼으면 더 있다고 알린다', () => {
+    const now = new Date(2026, 11, 24, 9).getTime();
+    const note = (id: string, day: number, over: object = {}) => ({
+      ...item(id, 0),
+      at: new Date(2026, 11, day, 12).toISOString(),
+      level: 'ok' as const,
+      push: 'x',
+      pushKind: 'done' as const,
+      ...over,
+    });
+    const dev = [note('a', 23), note('b', 23, { level: 'error' }), note('old', 17), note('info', 23, { pushKind: 'note' })];
+    const v: OverviewView = { platforms: [platform('dev', { notices: dev }), platform('video', { notices: [note('c', 18)] })] };
+    const week = weekOf(v, now);
+    expect(week.days.map((d) => d.counts)).toEqual([
+      [0, 1],
+      [0, 0],
+      [0, 0],
+      [0, 0],
+      [0, 0],
+      [2, 0],
+      [0, 0],
+    ]);
+    expect([week.total, week.failed, week.more, week.platforms.map((p) => p.total)]).toEqual([3, 1, false, [2, 1]]);
+    const full = Array.from({ length: 60 }, (_, i) => note(`n${i}`, 23));
+    expect(weekOf({ platforms: [platform('dev', { notices: full })] }, now).more).toBe(true);
   });
 
   test('지난 시간', () => {

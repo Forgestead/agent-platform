@@ -56,8 +56,8 @@ export function VideoChat({ project, seen }: { readonly project: number; readonl
                     >
                       {t.status === 'RUNNING' && <LiveChat id={t.jobId} />}
                       {isLive(t.status) && (
-                        <Act kind="danger" ask="이 답을 멈출까요?" run={() => post(`/api/jobs/${t.jobId}/abort`)}>
-                          멈추기
+                        <Act kind="danger" ask="답변을 중단할까요?" run={() => post(`/api/jobs/${t.jobId}/abort`)}>
+                          중단
                         </Act>
                       )}
                     </Turn>

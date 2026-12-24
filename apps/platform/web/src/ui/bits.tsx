@@ -13,7 +13,7 @@ export function Icon({ d, size = 18 }: { readonly d: string; readonly size?: num
 }
 
 /** 플랫폼의 포인트 색을 두 테마 모두 넘긴다. 고르는 것은 `shell.css` 의 `.tint` 다. */
-function tint(p: PlatformOverview | undefined): CSSProperties | undefined {
+export function tint(p: PlatformOverview | undefined): CSSProperties | undefined {
   const accent = p?.accent ?? null;
   return accent === null ? undefined : ({ '--c-dark': accent.dark, '--c-light': accent.light } as CSSProperties);
 }

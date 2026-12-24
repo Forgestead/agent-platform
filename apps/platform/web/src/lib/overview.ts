@@ -1,7 +1,8 @@
 import type { ClaudeState } from '@api/claude.ts';
 import type { OverviewView, PlatformOverview } from '@api/overview.ts';
 import type { RunState } from '@api/platforms.ts';
-import type { Job, Notice, Turn, Usage } from '@forgestead/contract/status.ts';
+import { newestUsage } from '@forgestead/contract/build.ts';
+import { type Job, type Notice, NOTICE_MAX, type Turn, type Usage } from '@forgestead/contract/status.ts';
 
 /** 플랫폼들의 상태를 화면이 그릴 모양으로 바꾸는 계산. 왼쪽 메뉴와 틀의 화면이 함께 쓴다. */
 
@@ -31,9 +32,10 @@ export function noticesOf(v: OverviewView): From<Notice>[] {
 
 /** Claude 사용량: 플랫폼들이 알려 준 것 가운데 가장 새것. 이미 다시 찬 창은 뺀다. 아는 플랫폼이 없으면 null */
 export function usageOf(v: OverviewView, now: number): Usage | null {
-  const newest = v.platforms.flatMap((p) => p.status?.usage ?? []).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
-  const windows = newest?.windows.filter((w) => w.resetsAt === null || Date.parse(w.resetsAt) > now) ?? [];
-  return newest === undefined || windows.length === 0 ? null : { ...newest, windows };
+  return newestUsage(
+    v.platforms.map((p) => p.status?.usage),
+    now,
+  );
 }
 
 /** 앞으로 얼마나 남았는지(`12분 후`, `1시간 30분 후`, `2일 후`) */
@@ -112,4 +114,47 @@ export function claudeBadge(state: ClaudeState, v: OverviewView): { readonly ton
     return state === 'connected' ? { tone: 'ok', label: '연결됨' } : { tone: '', label: '로그인 확인 불가' };
   }
   return state === 'missing' ? { tone: 'err', label: '설치 필요' } : { tone: 'err', label: '로그인 필요' };
+}
+
+export interface WeekDay {
+  /** 그날 0시(이 PC 의 시간대, epoch 밀리초) */
+  readonly at: number;
+  /** 플랫폼마다 끝난 작업의 수(목록의 순서는 `Week.platforms` 와 같다) */
+  readonly counts: readonly number[];
+  readonly total: number;
+}
+
+export interface Week {
+  /** 오래된 날부터 오늘까지 7일 */
+  readonly days: readonly WeekDay[];
+  readonly platforms: readonly { readonly platform: PlatformOverview; readonly total: number }[];
+  readonly total: number;
+  readonly failed: number;
+  /** 플랫폼이 알림을 최근 것만 주어서 앞쪽 날의 수가 모자랄 수 있다 */
+  readonly more: boolean;
+}
+
+const WEEK_DAYS = 7;
+
+/** 최근 7일에 끝난 작업(실패 포함). 플랫폼의 알림 가운데 작업 결과(`pushKind` 가 `done`)만 센다. */
+export function weekOf(v: OverviewView, now: number): Week {
+  const today = new Date(now);
+  // 하루의 길이가 24시간이 아닌 날(서머타임)이 있어 날짜로 센다
+  const starts = Array.from({ length: WEEK_DAYS + 1 }, (_, i) =>
+    new Date(today.getFullYear(), today.getMonth(), today.getDate() - WEEK_DAYS + 1 + i).getTime(),
+  );
+  const [first, end] = [starts[0]!, starts[WEEK_DAYS]!];
+  const shown = v.platforms.filter((p) => p.state !== 'missing');
+  const results = shown.map((p) => p.notices.filter((n) => n.pushKind === 'done' && Date.parse(n.at) >= first && Date.parse(n.at) < end));
+  const days = starts.slice(0, WEEK_DAYS).map((at, i): WeekDay => {
+    const counts = results.map((list) => list.filter((n) => Date.parse(n.at) >= at && Date.parse(n.at) < starts[i + 1]!).length);
+    return { at, counts, total: counts.reduce((a, b) => a + b, 0) };
+  });
+  return {
+    days,
+    platforms: shown.map((platform, i) => ({ platform, total: results[i]!.length })),
+    total: results.reduce((n, list) => n + list.length, 0),
+    failed: results.flat().filter((n) => n.level === 'error').length,
+    more: shown.some((p) => p.notices.length >= NOTICE_MAX && p.notices.every((n) => Date.parse(n.at) >= first)),
+  };
 }

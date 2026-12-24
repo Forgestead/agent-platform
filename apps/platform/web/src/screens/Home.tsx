@@ -5,21 +5,30 @@ import { api } from '../lib/api.ts';
 import { ago, claudeBadge, jobsOf, levelOf, noticesOf, troublesOf, turnsOf, until, usageOf, WINDOW_LABEL } from '../lib/overview.ts';
 import { usePolled } from '../lib/use-polled.ts';
 import { Empty, Head, Icon, PlatformIcon, PlatformName, Who } from '../ui/bits.tsx';
+import { PlatformCards } from './HomePlatforms.tsx';
+import { MobileCard, WeekCard } from './HomeSide.tsx';
 
-const RECENT = 5;
+const RECENT = 8;
+const CHECK_ICON = 'M5 12.5l4.5 4.5L19 7.5';
+const BELL_ICON = 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4';
 
-/** 홈: 플랫폼을 가리지 않고 사람이 해야 다음으로 가는 것을 오래된 것부터 보인다. */
+/** 홈: 플랫폼을 가리지 않고 사람이 해야 다음으로 가는 것을 오래된 것부터 보인다. 할 일이 없어도 여기서 바로 시작할 수 있게 한다. */
 export function Home({ view, now }: { readonly view: OverviewView; readonly now: number }) {
   const turns = turnsOf(view);
   const jobs = jobsOf(view);
   const notices = noticesOf(view);
-  const usage = usageOf(view, now);
   const installed = view.platforms.some((p) => p.state !== 'missing');
   return (
     <>
       <Head
         title={turns.length > 0 ? `확인할 일 ${turns.length}건` : '확인할 일이 없습니다'}
-        sub={turns.length > 0 ? '승인하거나 답변하면 Claude가 다음 단계를 진행합니다.' : '승인이나 답변이 필요한 작업이 여기에 표시됩니다.'}
+        sub={
+          turns.length > 0
+            ? '승인하거나 답변하면 Claude가 다음 단계를 진행합니다.'
+            : jobs.length > 0
+              ? `작업 ${jobs.length}개가 진행 중입니다. 확인이 필요하면 여기에 표시됩니다.`
+              : '플랫폼을 선택해 새 작업을 시작하세요.'
+        }
       />
       {troublesOf(view).map((t) => (
         <div key={t.platform.id} className={`callout ${t.level}`}>
@@ -30,77 +39,110 @@ export function Home({ view, now }: { readonly view: OverviewView; readonly now:
           </a>
         </div>
       ))}
+      {installed ? <PlatformCards view={view} now={now} /> : null}
       <div className="cols">
-        <section className="card list" aria-label="확인할 일">
-          {turns.length === 0 ? (
-            <Empty title={installed ? '모두 확인했습니다' : '설치된 플랫폼이 없습니다'}>
-              {installed ? (
-                '왼쪽 메뉴에서 플랫폼을 선택해 새 작업을 시작하세요.'
-              ) : (
-                <>
-                  <p>필요한 플랫폼만 설치하세요. 설치하면 왼쪽 메뉴에 나타납니다.</p>
-                  <a className="btn primary" href="/platforms">
-                    플랫폼 선택
-                  </a>
-                </>
-              )}
-            </Empty>
-          ) : (
-            <ul className="rows">
-              {turns.map((t) => (
-                <li key={`${t.platform.id} ${t.id}`}>
-                  <a className="r" href={t.href}>
-                    <Who p={t.platform} />
-                    <span className="b">
-                      <span className="t">{t.title}</span>
-                      <span className="m">{[t.place, ago(t.at, now)].filter(Boolean).join(', ')}</span>
-                    </span>
-                    <span className="badge warn">{t.ask}</span>
-                    <span className="go">
-                      <Icon d="M9 6l6 6-6 6" size={16} />
-                    </span>
-                  </a>
-                </li>
-              ))}
-            </ul>
+        <div className="stack">
+          {installed ? null : (
+            <section className="card">
+              <Empty title="설치된 플랫폼이 없습니다">
+                <p>필요한 플랫폼만 설치하세요. 설치하면 왼쪽 메뉴에 나타납니다.</p>
+                <a className="btn primary" href="/platforms">
+                  플랫폼 선택
+                </a>
+              </Empty>
+            </section>
           )}
-        </section>
-        <div className="side">
-          <section className="card">
-            <h2>
-              실행 중 <span className="c">{jobs.length}</span>
-            </h2>
-            {jobs.length === 0 ? (
-              <Empty>실행 중인 작업이 없습니다.</Empty>
-            ) : (
-              <ul className="rows">
-                {jobs.map((j) => (
-                  <li key={`${j.platform.id} ${j.id}`}>
-                    <a className="r" href={j.href}>
-                      <Who p={j.platform} />
-                      <span className="b">
-                        <span className="t">{j.title}</span>
-                        <span className="m">
-                          {[j.place, j.state === 'queued' ? '대기 중' : `${ago(j.at, now)} 시작`].filter(Boolean).join(', ')}
-                        </span>
-                      </span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-          <ClaudeCard view={view} usage={usage} now={now} />
-          <section className="card">
+          {turns.length > 0 ? <Turns turns={turns} now={now} /> : installed ? <AllClear /> : null}
+          <section className="card feed">
             <h2>
               최근 알림
               {notices.length > RECENT ? <a href="/notices">전체 보기</a> : null}
             </h2>
-            {notices.length === 0 ? <Empty>아직 알림이 없습니다.</Empty> : <NoticeRows notices={notices.slice(0, RECENT)} now={now} />}
+            {notices.length === 0 ? (
+              <div className="blank">
+                <Icon d={BELL_ICON} size={22} />
+                작업이 끝나거나 실패하면 여기에 표시됩니다.
+              </div>
+            ) : (
+              <NoticeRows notices={notices.slice(0, RECENT)} now={now} />
+            )}
           </section>
+        </div>
+        <div className="side">
+          <Jobs jobs={jobs} now={now} />
+          <ClaudeCard view={view} usage={usageOf(view, now)} now={now} />
+          {installed ? <WeekCard view={view} now={now} /> : null}
+          <MobileCard now={now} />
         </div>
       </div>
     </>
+  );
+}
+
+function Turns({ turns, now }: { readonly turns: ReturnType<typeof turnsOf>; readonly now: number }) {
+  return (
+    <section className="card list" aria-label="확인할 일">
+      <ul className="rows">
+        {turns.map((t) => (
+          <li key={`${t.platform.id} ${t.id}`}>
+            <a className="r" href={t.href}>
+              <Who p={t.platform} />
+              <span className="b">
+                <span className="t">{t.title}</span>
+                <span className="m">{[t.place, ago(t.at, now)].filter(Boolean).join(', ')}</span>
+              </span>
+              <span className="badge warn">{t.ask}</span>
+              <span className="go">
+                <Icon d="M9 6l6 6-6 6" size={16} />
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function AllClear() {
+  return (
+    <section className="card clear" aria-label="확인할 일">
+      <span className="disc">
+        <Icon d={CHECK_ICON} size={18} />
+      </span>
+      <span className="b">
+        <span className="t">모두 확인했습니다</span>
+        <span className="m">승인이나 답변이 필요한 작업이 생기면 여기에 표시됩니다.</span>
+      </span>
+    </section>
+  );
+}
+
+function Jobs({ jobs, now }: { readonly jobs: ReturnType<typeof jobsOf>; readonly now: number }) {
+  return (
+    <section className="card">
+      <h2>
+        실행 중 <span className="c">{jobs.length}</span>
+      </h2>
+      {jobs.length === 0 ? (
+        <Empty>실행 중인 작업이 없습니다.</Empty>
+      ) : (
+        <ul className="rows">
+          {jobs.map((j) => (
+            <li key={`${j.platform.id} ${j.id}`}>
+              <a className="r" href={j.href}>
+                <Who p={j.platform} />
+                <span className="b">
+                  <span className="t">{j.title}</span>
+                  <span className="m">
+                    {[j.place, j.state === 'queued' ? '대기 중' : `${ago(j.at, now)} 시작`].filter(Boolean).join(', ')}
+                  </span>
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

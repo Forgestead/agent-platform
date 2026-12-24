@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 
-import { ago, clip, count, duration } from '../src/lib/format.ts';
-import { type HomeItem, mergeHome } from '../src/lib/home.ts';
+import { ago, clip, count, duration, until } from '../src/lib/format.ts';
+import { countOf, type HomeItem, mergeHome, quickStarts } from '../src/lib/home.ts';
 import { href, idOf, pairCodeOf, parseRoute } from '../src/lib/route.ts';
+import { resolveTheme } from '../src/lib/theme.ts';
 import { mergeEvents, visibleEvents } from '../src/lib/timeline.ts';
 
 const NOW = Date.parse('2026-12-22T12:00:00Z');
@@ -15,6 +16,16 @@ describe('글 꼴', () => {
     expect(ago(NOW - 2 * 86_400_000, NOW)).toBe('2일 전');
     expect(ago(null, NOW)).toBe('');
     expect(ago('글', NOW)).toBe('');
+  });
+  test('남은 시간', () => {
+    const after = (min: number): string => until(new Date(NOW + min * 60_000).toISOString(), NOW);
+    expect([after(-5), after(12), after(120), after(131), after(3 * 1440)]).toEqual([
+      '1분 후',
+      '12분 후',
+      '2시간 후',
+      '2시간 11분 후',
+      '3일 후',
+    ]);
   });
   test('수, 길이, 자르기', () => {
     expect([count(950), count(12_345_678), count(250_000_000)]).toEqual(['950', '1,235만', '2.5억']);
@@ -71,5 +82,20 @@ test('홈은 플랫폼을 섞어 새것부터, 끝난 것은 열두 줄까지', 
     { todo: [item('video', 5)], live: [], recent: many.map((i) => item('research', i.at + 1)) },
   ]);
   expect(view.todo.map((i) => i.platform)).toEqual(['video', 'dev']);
+  expect(countOf(view, 'dev')).toEqual({ todo: 1, live: 0 });
   expect(view.recent.map((i) => i.at)).toEqual([19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8]);
+});
+
+test('새 작업은 실행 중인 플랫폼의 것만', () => {
+  expect(quickStarts(['video']).map((q) => q.href)).toEqual(['#/video/new']);
+  expect(quickStarts([])).toEqual([]);
+});
+
+test('테마는 고른 것이 먼저고, 시스템이면 기기를 따른다', () => {
+  expect([resolveTheme('system', true), resolveTheme('system', false), resolveTheme('light', true), resolveTheme('dark', false)]).toEqual([
+    'dark',
+    'light',
+    'light',
+    'dark',
+  ]);
 });

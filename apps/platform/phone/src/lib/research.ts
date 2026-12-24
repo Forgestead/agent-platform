@@ -182,7 +182,7 @@ export function jobItem(j: ResearchJob, project: string): HomeItem {
     platform: 'research',
     key: `j${j.id}`,
     title: clip(jobTitle(j), 80),
-    meta: `${project}, ${researchJobKind(j.kind)}`,
+    meta: project === '' ? researchJobKind(j.kind) : `${researchJobKind(j.kind)}, ${project}`,
     ...jobStatus(j.status),
     href: href('research', 'job', j.id),
     at: j.finishedAt ?? j.createdAt,

@@ -5,7 +5,7 @@ import { ago, type Tone } from '../lib/format.ts';
 import type { HomeItem } from '../lib/home.ts';
 import { errorText } from '../lib/hub.ts';
 import type { Polled } from '../lib/poll.ts';
-import { PLATFORM_NAMES } from './hub-context.tsx';
+import { Icon, type IconName, Tile } from './icons.tsx';
 import { toast } from './toast.tsx';
 
 export function Badge({ tone, children }: { readonly tone: Tone; readonly children: ReactNode }) {
@@ -13,7 +13,17 @@ export function Badge({ tone, children }: { readonly tone: Tone; readonly childr
 }
 
 /** 화면 머리: 돌아가기와 제목 */
-export function Head({ title, back, children }: { readonly title: string; readonly back?: string; readonly children?: ReactNode }) {
+export function Head({
+  title,
+  sub,
+  back,
+  children,
+}: {
+  readonly title: string;
+  readonly sub?: string;
+  readonly back?: string;
+  readonly children?: ReactNode;
+}) {
   return (
     <header className="head">
       {back !== undefined && (
@@ -23,17 +33,33 @@ export function Head({ title, back, children }: { readonly title: string; readon
           </svg>
         </a>
       )}
-      <h1>{title}</h1>
+      <div className="head-text">
+        <h1>{title}</h1>
+        {sub !== undefined && <p>{sub}</p>}
+      </div>
       {children}
     </header>
   );
 }
 
-export function Section({ title, aside, children }: { readonly title: string; readonly aside?: ReactNode; readonly children: ReactNode }) {
+export function Section({
+  title,
+  count,
+  aside,
+  children,
+}: {
+  readonly title: string;
+  readonly count?: number;
+  readonly aside?: ReactNode;
+  readonly children: ReactNode;
+}) {
   return (
     <section className="section">
       <div className="section-head">
-        <h2>{title}</h2>
+        <h2>
+          {title}
+          {count !== undefined && <span className="n">{count}</span>}
+        </h2>
         {aside}
       </div>
       {children}
@@ -47,33 +73,29 @@ export interface RowProps {
   readonly platform?: HubPlatformId;
   readonly title: string;
   readonly meta?: string;
+  /** 설명이 길면 두 줄까지 보인다 */
+  readonly long?: boolean;
   readonly label?: string;
   readonly tone?: Tone;
   readonly at?: string | number | null;
 }
 
 /** 목록의 한 줄. 주소가 있으면 눌러서 연다 */
-export function Row({ href, platform, title, meta, label, tone = 'muted', at }: RowProps) {
+export function Row({ href, platform, title, meta, long = false, label, tone = 'muted', at }: RowProps) {
   const time = ago(at);
   const body = (
     <>
+      {platform !== undefined && <Tile platform={platform} />}
       <span className="row-main">
         <span className="row-title">{title}</span>
-        {(platform !== undefined || meta !== undefined || time !== '') && (
-          <span className="row-meta">
-            {platform !== undefined && (
-              <>
-                <span className="tint" data-tint={platform}>
-                  {PLATFORM_NAMES[platform]}
-                </span>
-                {', '}
-              </>
-            )}
-            {[meta, time].filter((x) => x !== undefined && x !== '').join(', ')}
+        {(meta !== undefined || time !== '') && (
+          <span className={long ? 'row-meta two' : 'row-meta'}>
+            {meta !== undefined && meta !== '' && <span>{time === '' ? meta : `${meta},`}</span>}
+            {time !== '' && <time>{time}</time>}
           </span>
         )}
       </span>
-      {label !== undefined && <Badge tone={tone}>{label}</Badge>}
+      {label !== undefined ? <Badge tone={tone}>{label}</Badge> : href !== undefined && <Icon name="chevron" className="chevron" />}
     </>
   );
   return href === undefined ? (
@@ -101,6 +123,16 @@ export function HomeRow({ item }: { readonly item: HomeItem }) {
 
 export function Empty({ children }: { readonly children: ReactNode }) {
   return <p className="empty">{children}</p>;
+}
+
+/** 화면의 목록이 통째로 비었을 때. 무엇을 하면 채워지는지 적는다 */
+export function Blank({ icon, children }: { readonly icon: IconName; readonly children: ReactNode }) {
+  return (
+    <div className="blank">
+      <Icon name={icon} />
+      {children}
+    </div>
+  );
 }
 
 export function Note({ tone = 'muted', children }: { readonly tone?: Tone; readonly children: ReactNode }) {
@@ -133,7 +165,7 @@ export interface ActProps {
   readonly disabled?: boolean;
 }
 
-/** 요청을 보내는 단추. 보내는 동안 잠그고, 결과 글이나 오류를 알린다. */
+/** 요청을 보내는 버튼. 보내는 동안 잠그고, 결과 글이나 오류를 알린다. */
 export function Act({ run, children, kind = 'plain', ask, disabled = false }: ActProps) {
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -159,7 +191,7 @@ export function Act({ run, children, kind = 'plain', ask, disabled = false }: Ac
           {children}
         </button>
         <button className="btn plain" onClick={() => setAsking(false)}>
-          그만두기
+          취소
         </button>
       </div>
     );

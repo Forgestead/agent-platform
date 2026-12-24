@@ -1,109 +1,172 @@
-import type { PushKind } from '@api/mobile.ts';
+import type { DevicePlatform, PushKind } from '@api/mobile.ts';
+import { useState } from 'react';
 
 import { count } from '../lib/format.ts';
 import { usePoll } from '../lib/poll.ts';
 import { disablePush, enablePush, pushBlocked } from '../lib/push.ts';
+import { chooseTheme, savedTheme, THEMES } from '../lib/theme.ts';
 import { useApp, useHub } from '../ui/hub-context.tsx';
-import { Act, Head, Loaded, Note, Section } from '../ui/parts.tsx';
+import { Tile } from '../ui/icons.tsx';
+import { Act, Badge, Head, Loaded, Note, Section } from '../ui/parts.tsx';
+import { Group, Setting, SwitchSetting } from '../ui/settings.tsx';
+import { Meter } from '../ui/Usage.tsx';
 
 const PUSH_KINDS: readonly { readonly kind: PushKind; readonly name: string; readonly what: string }[] = [
   { kind: 'confirm', name: '확인할 일', what: '승인, 병합, 실행 확인을 기다릴 때' },
-  { kind: 'done', name: '끝난 작업', what: '이슈, 질의, 작업 공간, 연구, 영상이 끝나거나 실패했을 때' },
-  { kind: 'note', name: '오류와 안내', what: '플랫폼 오류, Claude 사용량 한도, 설정 변경' },
+  { kind: 'done', name: '완료한 작업', what: '작업이 완료되거나 실패했을 때' },
+  { kind: 'note', name: '오류와 안내', what: '플랫폼 오류, 사용량 한도, 설정 변경' },
 ];
 
 export function Settings() {
-  const { hub, status, platforms, reload, forget } = useApp();
-  const blocked = pushBlocked();
+  const { status, platforms, overview, forget } = useApp();
+  const devUp = platforms?.some((p) => p.id === 'dev' && p.running) === true;
+  const windows = overview?.usage?.windows ?? [];
   return (
     <>
       <Head title="설정" />
       <main>
-        <Section title="알림">
-          {status === null ? null : status.push ? (
-            <>
-              <p>이 기기로 알립니다. 잠금 화면에는 건수만 보입니다.</p>
-              {PUSH_KINDS.map(({ kind, name, what }) => {
-                const off = status.pushMuted.includes(kind);
-                return (
-                  <div className="setting" key={kind}>
-                    <span>
-                      {name}
-                      <span className="muted">{what}</span>
-                    </span>
-                    <Act
-                      run={async () => {
-                        await hub.setPushMuted(off ? status.pushMuted.filter((k) => k !== kind) : [...status.pushMuted, kind]);
-                        await reload();
-                      }}
-                    >
-                      {off ? '켜기' : '끄기'}
-                    </Act>
-                  </div>
-                );
-              })}
-              <Act
-                run={async () => {
-                  await hub.testPush();
-                  return '테스트 알림을 보냈습니다. 몇 초 뒤에도 보이지 않으면 모바일 설정에서 이 앱의 알림과 집중 모드를 확인하세요.';
-                }}
-              >
-                테스트 알림 보내기
-              </Act>
-              <Act
-                run={async () => {
-                  await disablePush(hub);
-                  await reload();
-                  return '알림을 껐습니다.';
-                }}
-              >
-                알림 모두 끄기
-              </Act>
-            </>
-          ) : blocked !== null ? (
-            <Note tone="wait">{blocked}</Note>
-          ) : (
-            <>
-              <p>확인할 일이 생기거나 작업이 끝나면 알려 줍니다. 잠금 화면에는 건수만 보입니다.</p>
-              <Act
-                kind="main"
-                run={async () => {
-                  await enablePush(hub, status.pushKey);
-                  await reload();
-                  return '알림을 켰습니다.';
-                }}
-              >
-                알림 켜기
-              </Act>
-            </>
-          )}
+        <Push />
+        <Section title="Claude 사용량">
+          <Group>
+            {windows.map((w) => (
+              <Meter key={w.id} w={w} />
+            ))}
+            {windows.length === 0 && <Setting name="구독 사용량" what="Claude 작업을 실행하면 표시됩니다." />}
+          </Group>
+          {devUp && <DevTokens />}
         </Section>
-        {platforms?.some((p) => p.id === 'dev' && p.running) === true && <Usage />}
-        <Section title="본인 확인">
-          <p>
-            {status?.confirmRequired === false
-              ? 'PC의 「모바일 연동」 화면에서 본인 확인을 꺼 두었습니다.'
-              : status?.passkey === true
-                ? '등록했습니다. 승인하거나 일을 시킬 때 Face ID나 지문을 묻습니다.'
-                : '처음 승인하거나 일을 시킬 때 등록합니다.'}
-          </p>
+        <ThemePick />
+        <Section title="플랫폼">
+          <Group>
+            {(platforms ?? []).map((p) => (
+              <Platform key={p.id} p={p} />
+            ))}
+            {platforms?.length === 0 && <Setting name="설치한 플랫폼이 없습니다" what="설치는 PC의 「플랫폼」 화면에서 합니다." />}
+          </Group>
         </Section>
         <Section title="이 기기">
-          <p>{status?.name ?? ''}</p>
-          <p className="muted">
-            플랫폼: {(platforms ?? []).map((p) => `${p.name} ${p.running ? (p.version ?? '켜짐') : '꺼짐'}`).join(', ') || '없음'}
-          </p>
+          <Group>
+            <Setting name="이름">
+              <span className="muted">{status?.name ?? ''}</span>
+            </Setting>
+            <Setting
+              name="본인 확인"
+              what={
+                status?.confirmRequired === false
+                  ? 'PC의 「모바일」 화면에서 사용하지 않도록 설정했습니다.'
+                  : status?.passkey === true
+                    ? '승인하거나 작업을 요청할 때 Face ID나 지문으로 확인합니다.'
+                    : '처음 승인하거나 작업을 요청할 때 Face ID나 지문을 등록합니다.'
+              }
+            >
+              {status?.confirmRequired === false ? (
+                <Badge tone="muted">사용 안 함</Badge>
+              ) : status?.passkey === true ? (
+                <Badge tone="done">등록됨</Badge>
+              ) : (
+                <Badge tone="wait">등록 전</Badge>
+              )}
+            </Setting>
+            {overview !== null && (
+              <Setting name="Forgestead">
+                <span className="muted">{overview.version}</span>
+              </Setting>
+            )}
+          </Group>
           <Act
             kind="danger"
-            ask="이 기기의 등록을 해제할까요? 다시 쓰려면 PC에서 코드를 새로 받아야 합니다."
+            ask="이 기기의 등록을 해제할까요? 다시 사용하려면 PC에서 코드를 새로 받아야 합니다."
             run={() => Promise.resolve(forget())}
           >
-            이 기기에서 등록 해제
+            등록 해제
           </Act>
-          <p className="muted">잃어버린 모바일은 PC의 「모바일 연동」 화면에서 해제하세요.</p>
+          <p className="hint">기기를 잃어버렸다면 PC의 「모바일」 화면에서 등록을 해제하세요.</p>
         </Section>
       </main>
     </>
+  );
+}
+
+function Push() {
+  const { hub, status, reload } = useApp();
+  const blocked = pushBlocked();
+  if (status === null) {
+    return null;
+  }
+  const toggle = async (on: boolean): Promise<string> => {
+    await (on ? enablePush(hub, status.pushKey) : disablePush(hub));
+    await reload();
+    return on ? '이 기기로 알림을 보냅니다.' : '이 기기로 알림을 보내지 않습니다.';
+  };
+  return (
+    <Section title="알림">
+      {!status.push && blocked !== null && <Note tone="wait">{blocked}</Note>}
+      <Group>
+        <SwitchSetting
+          name="알림 받기"
+          what="잠금 화면에는 건수만 표시합니다."
+          on={status.push}
+          disabled={!status.push && blocked !== null}
+          change={toggle}
+        />
+        {status.push &&
+          PUSH_KINDS.map(({ kind, name, what }) => (
+            <SwitchSetting
+              key={kind}
+              name={name}
+              what={what}
+              on={!status.pushMuted.includes(kind)}
+              change={async (on) => {
+                await hub.setPushMuted(on ? status.pushMuted.filter((k) => k !== kind) : [...status.pushMuted, kind]);
+                await reload();
+              }}
+            />
+          ))}
+        {status.push && (
+          <Setting name="테스트 알림" what="알림이 오는지 확인합니다.">
+            <Act
+              run={async () => {
+                await hub.testPush();
+                return '테스트 알림을 보냈습니다. 몇 초 뒤에도 보이지 않으면 모바일 설정에서 이 앱의 알림과 집중 모드를 확인하세요.';
+              }}
+            >
+              보내기
+            </Act>
+          </Setting>
+        )}
+      </Group>
+    </Section>
+  );
+}
+
+function ThemePick() {
+  const [theme, setTheme] = useState(savedTheme);
+  return (
+    <Section title="테마">
+      <div className="segments" role="radiogroup" aria-label="테마">
+        {THEMES.map(({ value, label }) => (
+          <button
+            key={value}
+            role="radio"
+            aria-checked={theme === value}
+            onClick={() => {
+              chooseTheme(value);
+              setTheme(value);
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+function Platform({ p }: { readonly p: DevicePlatform }) {
+  return (
+    <Setting icon={<Tile platform={p.id} />} name={p.name} {...(p.version === null ? {} : { what: p.version })}>
+      <Badge tone={p.running ? 'done' : 'muted'}>{p.running ? '실행 중' : '중지됨'}</Badge>
+    </Setting>
   );
 }
 
@@ -112,47 +175,32 @@ interface Totals {
   readonly in: number;
   readonly out: number;
 }
-interface PlanWindow {
-  readonly percent: number;
-  readonly resetsAtText: string | null;
-}
 interface UsageView {
   readonly windows: { readonly '5h': Totals; readonly '24h': Totals; readonly '7d': Totals };
-  readonly byModel24h: readonly (Totals & { readonly model: string })[];
   readonly limit: { readonly active: boolean; readonly untilText: string | null };
-  readonly plan: { readonly fiveHour: PlanWindow; readonly sevenDay: PlanWindow | null; readonly stale?: boolean } | null;
-  readonly planError: string | null;
 }
 
-/** Claude 사용량. 구독 사용률은 PC 의 계정 전체, 토큰은 개발 플랫폼이 쓴 것이다. */
-function Usage() {
+/** 개발 플랫폼이 쓴 토큰(개발만 센다). 한도에 걸리면 접지 않고 알린다 */
+function DevTokens() {
   const hub = useHub();
   const usage = usePoll<UsageView>('usage', () => hub.get('dev', '/api/usage'), 60_000);
   return (
-    <Section title="Claude 사용량">
-      <Loaded from={usage}>
-        {(u) => (
-          <>
-            {u.limit.active && (
-              <Note tone="fail">한도에 걸려 멈춰 있습니다{u.limit.untilText === null ? '' : `(${u.limit.untilText}에 초기화)`}.</Note>
-            )}
-            {u.plan !== null ? (
-              <>
-                <Meter name="5시간" w={u.plan.fiveHour} />
-                {u.plan.sevenDay !== null && <Meter name="7일" w={u.plan.sevenDay} />}
-                {u.plan.stale === true && <p className="muted">방금 값이 아닌 이전 값입니다.</p>}
-              </>
-            ) : (
-              <p className="muted">{u.planError ?? '구독 사용률을 아직 불러오지 못했습니다.'}</p>
-            )}
-            <div className="table">
-              <table>
+    <Loaded from={usage}>
+      {(u) => (
+        <>
+          {u.limit.active && (
+            <Note tone="fail">사용량 한도로 중지되었습니다{u.limit.untilText === null ? '' : `(${u.limit.untilText}에 초기화)`}.</Note>
+          )}
+          <details>
+            <summary>개발 플랫폼의 토큰</summary>
+            <div className="card">
+              <table className="tokens">
                 <thead>
                   <tr>
-                    <th>개발 플랫폼</th>
+                    <th>기간</th>
                     <th>호출</th>
-                    <th>입력 토큰</th>
-                    <th>출력 토큰</th>
+                    <th>입력</th>
+                    <th>출력</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -173,24 +221,9 @@ function Usage() {
                 </tbody>
               </table>
             </div>
-          </>
-        )}
-      </Loaded>
-    </Section>
-  );
-}
-
-function Meter({ name, w }: { readonly name: string; readonly w: PlanWindow }) {
-  const percent = Math.min(100, Math.max(0, Math.round(w.percent)));
-  return (
-    <div className="meter">
-      <span>
-        {name} 구독 사용률 <b>{percent}%</b>
-      </span>
-      {w.resetsAtText !== null && <span className="muted">{w.resetsAtText} 초기화</span>}
-      <div className="meter-bar" role="img" aria-label={`${name} ${percent}%`}>
-        <i className={percent >= 90 ? 'high' : ''} style={{ width: `${percent}%` }} />
-      </div>
-    </div>
+          </details>
+        </>
+      )}
+    </Loaded>
   );
 }

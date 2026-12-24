@@ -6,7 +6,8 @@ import type { OverviewView } from '@api/overview.ts';
  * 마지막 값은 탭에 남겨 두어, 플랫폼을 옮겨 다닐 때 메뉴가 비었다가 채워지지 않는다.
  */
 const EVERY_MS = 4_000;
-const KEY = 'forgestead-overview';
+// 모양을 바꾸면 이름을 올린다. 앞 버전이 탭에 남긴 값을 그리지 않게
+const KEY = 'forgestead-overview-2';
 
 export interface OverviewState {
   readonly view: OverviewView | null;

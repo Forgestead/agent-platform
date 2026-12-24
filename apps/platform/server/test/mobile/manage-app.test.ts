@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
+import pkg from '../../package.json' with { type: 'json' };
 import type { MobileStatus, PairingStarted } from '../../src/api/mobile.ts';
 import { HubError } from '../../src/mobile/errors.ts';
 import { publicUrlOf } from '../../src/mobile/settings.ts';
@@ -73,6 +74,30 @@ describe('관리 화면과 관리 API', () => {
       const device = await pairedDevice(hub);
       expect(await (await hub.device(device.request('GET', '/device/platforms'))).json()).toEqual({ platforms: onPhone });
       expect(await (await manage(hub, 'GET', '/')).json()).toMatchObject({ platforms: onPhone, problem: null });
+    } finally {
+      await product.stop();
+    }
+  });
+
+  test('폰의 요약은 켜진 플랫폼의 상태에서 모은다. 답하지 않는 플랫폼은 뺀다', async () => {
+    const product = new FakeProduct('research');
+    const hub = testHub({ runDir: product.runDir, installed: ['research', 'video'] });
+    const at = new Date().toISOString();
+    const usage = { at, windows: [{ id: '5h', percent: 34, resetsAt: null }] };
+    try {
+      const device = await pairedDevice(hub);
+      const read = async () => (await hub.device(device.request('GET', '/device/overview'))).json();
+      expect(await read()).toEqual({ version: pkg.version, turns: {}, usage: null });
+      product.answers.set('/api/shell/status', {
+        contract: 1,
+        health: { state: 'ok', message: null },
+        turns: [{ id: 't1', title: '실험 승인', href: '/', at, ask: '실험 승인', place: null }],
+        jobs: [],
+        notices: [],
+        usage,
+      });
+      expect(await read()).toEqual({ version: pkg.version, turns: { research: 1 }, usage });
+      expect((await hub.device(new Request('http://hub.test/device/overview'))).status).toBe(401);
     } finally {
       await product.stop();
     }

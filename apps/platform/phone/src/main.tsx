@@ -1,10 +1,18 @@
-import './styles.css';
+import './styles/theme.css';
+import './styles/frame.css';
+import './styles/parts.css';
+import './styles/forms.css';
+import './styles/talk.css';
+import './styles/overlay.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { App } from './App.tsx';
 import { go } from './lib/route.ts';
+import { startTheme } from './lib/theme.ts';
+
+startTheme();
 
 // 자판이 올라오면 iOS 는 화면 크기를 바꾸지 않고 자판으로 덮는다. 보이는 높이를 재서 입력칸이 자판 위에 오게 한다
 const fit = (): void => {

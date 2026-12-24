@@ -152,6 +152,22 @@ export interface DevicePlatforms {
   readonly platforms: readonly DevicePlatform[];
 }
 
+/**
+ * `GET /device/overview`: 플랫폼이 틀에 알린 상태에서 모바일이 쓰는 것. 어느 플랫폼이 켜져 있든 같은 모양이다.
+ * 사용량은 약속(`packages/contract/src/status.ts` 의 `Usage`)과 같은 모양이다.
+ */
+export interface DeviceOverview {
+  /** Forgestead 의 버전 */
+  readonly version: string;
+  /** 플랫폼마다 확인할 일의 수. 꺼져 있거나 읽지 못한 플랫폼은 없다 */
+  readonly turns: Readonly<Partial<Record<HubPlatformId, number>>>;
+  /** Claude 구독 사용량. 아는 플랫폼이 없으면 null */
+  readonly usage: {
+    readonly at: string;
+    readonly windows: readonly { readonly id: '5h' | '7d'; readonly percent: number; readonly resetsAt: string | null }[];
+  } | null;
+}
+
 /** `PUT /device/push` 요청(브라우저 `PushSubscription.toJSON()` 에서 쓰는 칸) */
 export interface PushRegister {
   readonly endpoint: string;
