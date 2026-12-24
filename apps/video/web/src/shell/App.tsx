@@ -1,20 +1,22 @@
-import { PROJECT_SCREENS, projectIdOf, screenPath } from '@api/screens.ts';
+import { projectIdOf, screenPath, TOP_SCREENS } from '@api/screens.ts';
 import type { ProjectDetail } from '@api/types.ts';
 import { appUrl } from '@forgestead/contract/base.ts';
 import { MaintainDialog } from '@forgestead/ui/maintain/Maintain.tsx';
 import { altShortcutKey } from '@forgestead/ui/shortcuts.ts';
 import { toggleInbox } from '@forgestead/ui/topbar/NoticeBell.tsx';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { chatPanel, useChatOpen } from '../chat/chat-store.ts';
 import { ChatDock } from '../chat/ChatPanel.tsx';
 import { api } from '../lib/api.ts';
+import { flowOf, type Step, steps } from '../lib/flow.ts';
 import { notices } from '../lib/notices.ts';
 import { go, onLink, useRoute } from '../lib/router.ts';
 import { toggleTheme } from '../lib/theme.ts';
 import { aboutProject, useLoad } from '../lib/use-load.ts';
 import { StageScreen } from '../review/StageScreen.tsx';
 import { Board } from '../screens/board/Board.tsx';
+import { Channel } from '../screens/channel/Channel.tsx';
 import { Finish } from '../screens/finish/Finish.tsx';
 import { Lecture } from '../screens/lecture/Lecture.tsx';
 import { Materials } from '../screens/materials/Materials.tsx';
@@ -23,12 +25,13 @@ import { ConfirmHost } from '../ui/confirm.tsx';
 import { Guard } from '../ui/Guard.tsx';
 import { Alert } from '../ui/icons.tsx';
 import { TipHost } from '../ui/tip.tsx';
-import { Toasts } from '../ui/toast.tsx';
+import { toast, Toasts } from '../ui/toast.tsx';
 import { drawer } from './drawer-store.ts';
 import { JobAlerts, useHeldAlerts } from './JobAlerts.tsx';
 import { JobDrawer } from './JobDrawer.tsx';
 import { maintain } from './maintain.ts';
 import { ProjectDialogHost } from './ProjectDialog.tsx';
+import { ProjectHead } from './ProjectHead.tsx';
 import { TopBar } from './TopBar.tsx';
 
 /** 셸: 상단바 + 줄 멈춤 띠 + 화면 + 활동 서랍 + 작업 끝 알림. 프로젝트 화면이면 프로젝트(자료·설명 포함)를 여기서 한 번 읽어 화면에 넘긴다. */
@@ -41,13 +44,17 @@ export function App() {
     projectId === null ? () => false : aboutProject(projectId),
   );
 
-  // 단축키(research 와 같다): Alt+1~7 화면, Alt+J 작업 서랍, Alt+C 채팅, Alt+N 알림, Alt+M 플랫폼 관리, Alt+T 테마. macOS 는 Option.
+  const summary = project.data?.project ?? null;
+  const stepsRef = useRef<readonly Step[]>([]);
+  stepsRef.current = summary !== null && 'projectId' in route ? steps(summary, flowOf(summary, route.screen)) : [];
+
+  // 단축키(research 와 같다): Alt+1~3 상단 탭, Alt+4 부터 프로젝트의 단계, Alt+J 작업 서랍, Alt+C 채팅, Alt+N 알림, Alt+M 플랫폼 관리, Alt+T 테마. macOS 는 Option.
   // 판별은 함께 쓰는 규칙(`altShortcutKey`)으로 하고, 단축키를 실제로 실행할 때만 기본 동작을 막는다
   // (입력 칸 안에서 Option+글쇠가 글자를 치면 단축키가 아니다).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const key = altShortcutKey(e);
-      // 창(설정, 확인)이 열려 있으면 뒤 화면을 바꾸는 단축키(Alt+1~7, Alt+J, Alt+C)는 넘긴다. 테마는 창 안에서도 바꾼다
+      // 창(설정, 확인)이 열려 있으면 뒤 화면을 바꾸는 단축키(Alt+숫자, Alt+J, Alt+C)는 넘긴다. 테마는 창 안에서도 바꾼다
       if (key !== null && key !== 't' && document.querySelector('dialog[open]') !== null) {
         return;
       }
@@ -66,12 +73,19 @@ export function App() {
       } else if (key === 't') {
         e.preventDefault();
         toggleTheme();
-      } else if (key === '1') {
+      } else if (key !== null && key >= '1' && key <= '3') {
         e.preventDefault();
-        go({ screen: 'board' });
-      } else if (projectId !== null && key !== null && key >= '2' && key <= String(PROJECT_SCREENS.length + 1)) {
-        e.preventDefault();
-        go({ screen: PROJECT_SCREENS[Number(key) - 2]!, projectId });
+        go({ screen: TOP_SCREENS[Number(key) - 1]! });
+      } else if (key !== null && key >= '4' && key <= '9') {
+        const step = stepsRef.current[Number(key) - 4];
+        if (step !== undefined && projectId !== null) {
+          e.preventDefault();
+          if (step.lock === null) {
+            go({ screen: step.screen, projectId });
+          } else {
+            toast(step.lock);
+          }
+        }
       }
     };
     window.addEventListener('keydown', onKey);
@@ -93,15 +107,22 @@ export function App() {
   return (
     <div className={`app${projectId === null ? '' : chatOpen ? ' chat-on' : ' chat-off'}`}>
       <Guard name="상단바">
-        <TopBar route={route} project={project.data?.project ?? null} />
+        <TopBar route={route} />
         <PauseBanner />
       </Guard>
       <main className="wrap">
+        {summary !== null && 'projectId' in route && (
+          <Guard name="프로젝트 단계">
+            <ProjectHead project={summary} screen={route.screen} />
+          </Guard>
+        )}
         <Guard key={screenPath(route)} name="화면">
           {route.screen === 'board' ? (
             <Board />
           ) : route.screen === 'settings' ? (
             <Settings />
+          ) : route.screen === 'channel' ? (
+            <Channel />
           ) : project.error !== null && project.data === null ? (
             <div className="card empty">
               <b>프로젝트를 열지 못했습니다</b>
@@ -118,8 +139,8 @@ export function App() {
             <Materials detail={project.data} />
           ) : route.screen === 'finish' ? (
             <Finish detail={project.data} />
-          ) : route.screen === 'lecture' ? (
-            <Lecture detail={project.data} />
+          ) : route.screen === 'topics' || route.screen === 'lecture' || route.screen === 'upload' ? (
+            <Lecture detail={project.data} screen={route.screen} />
           ) : route.screen === 'plan' || route.screen === 'script' || route.screen === 'scenes' ? (
             <StageScreen key={`${route.projectId}:${route.screen}`} detail={project.data} screen={route.screen} />
           ) : null}

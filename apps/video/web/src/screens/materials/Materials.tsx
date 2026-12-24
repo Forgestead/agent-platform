@@ -5,9 +5,9 @@ import { appUrl } from '@forgestead/contract/base.ts';
 import { useState } from 'react';
 
 import { api } from '../../lib/api.ts';
+import { entryFlow } from '../../lib/flow.ts';
 import { go, onLink } from '../../lib/router.ts';
 import { drawer } from '../../shell/drawer-store.ts';
-import { ProjectSettingsBar } from '../../shell/ProjectSettings.tsx';
 import { DropZone } from '../../ui/DropZone.tsx';
 import { Files } from '../../ui/icons.tsx';
 import { toast, toastError } from '../../ui/toast.tsx';
@@ -60,18 +60,8 @@ export function Materials({ detail }: { readonly detail: ProjectDetail }) {
       <div className="head">
         <h1>자료</h1>
         <span className="sub">PDF·PPTX·이미지 자료와 txt·md 설명을 따로 올립니다. 자료는 올리면 바로 분석합니다.</span>
-        <span className="sp" />
-        <ProjectSettingsBar project={p} />
       </div>
-      <PlanCta detail={detail} />
-      {p.category === 'LECTURE' && (
-        <div className="callout info lec-cta">
-          <span>강의 정리 노트를 「설명」에 올리면 주제별 강의 영상(AI 목소리, 도식 애니메이션)으로 만들어 유튜브에 올릴 수 있습니다.</span>
-          <a className="btn sm primary" href={appUrl(screenPath({ screen: 'lecture', projectId: p.id }))} onClick={onLink}>
-            강의 영상으로
-          </a>
-        </div>
-      )}
+      {entryFlow(p) === 'lecture' ? <LectureCta detail={detail} /> : <PlanCta detail={detail} />}
       <div className="cols2">
         <section className="card">
           <h2>
@@ -122,6 +112,39 @@ export function Materials({ detail }: { readonly detail: ProjectDetail }) {
         </section>
       </div>
     </>
+  );
+}
+
+/** 강의 영상의 다음 할 일: 정리 노트를 올렸으면 주제 나누기로. 직접 촬영할 강의면 기획으로 갈 수 있다. */
+function LectureCta({ detail }: { readonly detail: ProjectDetail }) {
+  const p = detail.project;
+  const blocked = p.locks.topics !== null;
+  return (
+    <div className="card cta">
+      <div className="grow">
+        <b>다음: 주제 나누기</b>
+        <div className="hint">
+          {blocked
+            ? '강의 정리 노트(md, txt)를 「설명」에 업로드하세요. 노트를 주제별로 나눠 AI 음성과 도식이 있는 영상으로 만듭니다.'
+            : '정리 노트를 10분 안팎의 영상 여러 편으로 나눕니다. 강의 자료(PDF, PPTX)는 참고용으로만 씁니다.'}
+          {p.locks.plan === null && p.stages.PLAN === null && (
+            <>
+              {' '}
+              직접 촬영할 강의라면{' '}
+              <a href={appUrl(screenPath({ screen: 'plan', projectId: p.id }))} onClick={onLink}>
+                기획부터 시작
+              </a>
+              할 수 있습니다.
+            </>
+          )}
+        </div>
+      </div>
+      {!blocked && (
+        <a className="btn primary" href={appUrl(screenPath({ screen: 'topics', projectId: p.id }))} onClick={onLink}>
+          주제 나누기로
+        </a>
+      )}
+    </div>
   );
 }
 

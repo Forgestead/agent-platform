@@ -144,12 +144,33 @@ export const More = () => (
   </svg>
 );
 
+/** 잠금(아직 열 수 없는 단계). */
+export const Lock = () => (
+  <svg {...base} width={14} height={14}>
+    <rect x="5" y="11" width="14" height="9" rx="2" />
+    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+  </svg>
+);
+
+/** 설정(조절 막대). */
+export const Sliders = () => (
+  <svg {...base}>
+    <path d="M4 7h9M19 7h1M4 17h1M11 17h9" />
+    <circle cx="16" cy="7" r="2.5" />
+    <circle cx="8" cy="17" r="2.5" />
+  </svg>
+);
+
 export const SCREEN_ICONS = {
   board: Board,
+  channel: Video,
+  settings: Sliders,
   materials: Files,
   plan: Plan,
   script: Script,
   scenes: Scenes,
   finish: Flag,
+  topics: Plan,
   lecture: Video,
+  upload: Upload,
 } as const;

@@ -202,6 +202,30 @@ export function projectStage(s: Snapshot): ProjectStage {
   return planning ? 'PLAN' : 'MATERIAL';
 }
 
+/**
+ * 단계 화면을 아직 열 수 없는 이유(먼저 할 일). 열 수 있으면 null. 이미 만든 판이 있거나 단계 작업이 돌면 늘 연다:
+ * 앞 단계가 바뀌어도 만들어 둔 것을 볼 수 있어야 한다.
+ */
+export function stageLock(s: Snapshot, stage: StageName): string | null {
+  if (currentVersion(s, stage) !== null) {
+    return null;
+  }
+  const prev = PREV_STAGE[stage];
+  if (prev !== null) {
+    return currentVersion(s, prev)?.status === 'APPROVED' ? null : `${STAGE_LABELS[prev]}을 승인하면 열립니다.`;
+  }
+  if (s.activeJobs.some((j) => STAGE_JOB_KINDS.has(j.kind))) {
+    return null;
+  }
+  if (s.materials.length === 0 && s.briefs === 0) {
+    return '자료나 설명을 업로드하면 열립니다.';
+  }
+  if (s.materials.some((m) => m.status === 'NEW' || m.status === 'ANALYZING')) {
+    return '자료 분석이 끝나면 열립니다.';
+  }
+  return s.materials.some((m) => m.status === 'FAILED') ? '분석에 실패한 자료를 다시 분석하거나 삭제하면 열립니다.' : null;
+}
+
 /** 사람의 검토를 기다리는 판(현재 판이 DRAFT)이 있는가. */
 export function reviewPending(s: Snapshot): boolean {
   return (['PLAN', 'SCRIPT', 'SCENES'] as const).some((stage) => currentVersion(s, stage)?.status === 'DRAFT');

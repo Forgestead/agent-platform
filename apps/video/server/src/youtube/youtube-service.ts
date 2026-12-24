@@ -1,7 +1,7 @@
 import { log } from '@forgestead/agent-core/log.ts';
 import { eq } from 'drizzle-orm';
 
-import type { VideoStats, YouTubeStatus } from '../api/lecture.ts';
+import type { Privacy, VideoStats, YouTubeStatus } from '../api/lecture.ts';
 import type { AppConfig, YouTubeConfig } from '../config/config.ts';
 import type { VideoDatabase } from '../db/open.ts';
 import { type EpisodeRow, youtubeAccount, type YouTubeAccountRow, youtubePlaylist } from '../db/schema.ts';
@@ -150,6 +150,12 @@ export class YouTubeService {
     return id;
   }
 
+  /** 과목마다 만든 재생목록의 주소. */
+  playlistUrls(): ReadonlyMap<string, string> {
+    const rows = this.deps.db.select().from(youtubePlaylist).all();
+    return new Map(rows.map((r) => [r.course, `https://www.youtube.com/playlist?list=${encodeURIComponent(r.playlistId)}`]));
+  }
+
   /** 사람이 유튜브에서 재생목록을 지웠다: 다음에 새로 만들게 잊는다. */
   forgetPlaylist(course: string): void {
     this.deps.db.delete(youtubePlaylist).where(eq(youtubePlaylist.course, course)).run();
@@ -157,8 +163,13 @@ export class YouTubeService {
 
   /**
    * 올린 편들의 통계. 조회수는 Data API, 시청 시간은 Analytics API(못 읽으면 null, 하루 이틀 늦다).
+   * 사람이 유튜브에서 공개 범위를 바꿔 기록과 다르면 `onPrivacy` 로 알린다.
    */
-  async stats(rows: readonly EpisodeRow[], today = new Date()): Promise<VideoStats[]> {
+  async stats(
+    rows: readonly EpisodeRow[],
+    onPrivacy: (episodeId: number, privacy: Privacy) => void = () => undefined,
+    today = new Date(),
+  ): Promise<VideoStats[]> {
     const uploaded = rows.filter((r): r is EpisodeRow & { youtubeId: string } => r.youtubeId !== null);
     if (uploaded.length === 0) {
       return [];
@@ -166,6 +177,12 @@ export class YouTubeService {
     const api = this.api();
     const ids = uploaded.map((r) => r.youtubeId);
     const counts = new Map((await api.counts(ids)).map((c) => [c.id, c]));
+    for (const r of uploaded) {
+      const now = counts.get(r.youtubeId)?.privacy ?? null;
+      if (now !== null && now !== r.youtubePrivacy) {
+        onPrivacy(r.id, now);
+      }
+    }
     let analytics = new Map<string, { watchMinutes: number; avgViewSec: number }>();
     try {
       const first = uploaded.reduce((m, r) => Math.min(m, (r.uploadedAt ?? today).getTime()), today.getTime());
@@ -187,6 +204,8 @@ export class YouTubeService {
         likes: c?.likes ?? 0,
         watchMinutes: a?.watchMinutes ?? null,
         avgViewSec: a?.avgViewSec ?? null,
+        title: c?.title ?? null,
+        found: c !== undefined,
       };
     });
   }

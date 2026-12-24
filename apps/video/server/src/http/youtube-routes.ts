@@ -3,10 +3,11 @@ import { pathId } from '@forgestead/agent-core/http/params.ts';
 import type { Hono } from 'hono';
 import { z } from 'zod';
 
-import { PRIVACIES, THUMBNAIL_MAX_BYTES, YT_DESCRIPTION_MAX_BYTES } from '../api/lecture.ts';
+import { PRIVACIES, type Privacy, THUMBNAIL_MAX_BYTES, YT_DESCRIPTION_MAX_BYTES } from '../api/lecture.ts';
 import type { Services } from '../boot/services.ts';
 import { jobView } from '../jobs/views.ts';
 import { TransitionError } from '../stage/machine.ts';
+import { channelVideos } from '../youtube/channel.ts';
 import { replaceThumbnail, setEpisodePrivacy, updateEpisodeText } from '../youtube/episode-actions.ts';
 import { checkContentLength, jsonBody } from './respond.ts';
 
@@ -24,6 +25,7 @@ export function youtubeRoutes(s: Services): (app: Hono) => void {
       throw new TransitionError('이 요청은 화면에서만 보낼 수 있습니다.');
     }
   };
+  const syncPrivacy = (id: number, privacy: Privacy) => s.episodes.privacyChanged(id, privacy);
   return (app) => {
     app.get('/api/youtube', (c) => c.json(s.youtube.status()));
     app.post('/api/youtube/connect', (c) => {
@@ -79,8 +81,12 @@ export function youtubeRoutes(s: Services): (app: Hono) => void {
     });
     app.get('/api/projects/:id/youtube/stats', async (c) => {
       const id = pathId(c.req.param('id'));
-      return c.json(await s.youtube.stats(s.episodes.list(id)));
+      return c.json(await s.youtube.stats(s.episodes.list(id), syncPrivacy));
     });
+
+    // 채널 화면: 모든 프로젝트에서 업로드한 영상. 목록은 기록만 읽어 연결이 없어도 보인다
+    app.get('/api/channel', (c) => c.json(channelVideos(s)));
+    app.get('/api/channel/stats', async (c) => c.json(await s.youtube.stats(s.episodes.uploadedList(), syncPrivacy)));
   };
 }
 

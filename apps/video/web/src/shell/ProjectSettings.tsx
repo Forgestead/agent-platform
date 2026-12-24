@@ -4,7 +4,7 @@ import type { ProjectSummary } from '@api/types.ts';
 import { categoryLabel, speechLabel, targetLabel } from '../lib/project-settings.ts';
 import { projectDialog } from './ProjectDialog.tsx';
 
-/** 분류 칩과 목표 길이 칩(보드 카드, 프로젝트 화면 머리). 정하지 않은 것은 흐리게 적는다. */
+/** 분류 칩과 목표 길이 칩(프로젝트 화면 머리). 정하지 않은 것은 흐리게 적는다. */
 export function SettingsChips({ settings }: { readonly settings: ProjectSettings & { readonly speechRate?: number | null } }) {
   return (
     <>
@@ -29,7 +29,7 @@ export function ProjectSettingsBar({ project }: { readonly project: ProjectSumma
     <div className="pset" role="group" aria-label="프로젝트 설정">
       <SettingsChips settings={project} />
       <button className="btn sm" onClick={() => projectDialog.edit(project)} title="이름, 분류, 목표 길이, 말하기 속도를 수정합니다">
-        설정
+        프로젝트 설정
       </button>
     </div>
   );
