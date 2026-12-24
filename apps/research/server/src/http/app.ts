@@ -23,6 +23,7 @@ import { referenceRoutes } from './reference-routes.ts';
 import { errorBody, errorResponse } from './respond.ts';
 import { shellRoutes } from './shell-routes.ts';
 import { systemRoutes } from './system-routes.ts';
+import { watchRoutes } from './watch-routes.ts';
 
 /** API 라우트를 모은 Hono 앱. 오류는 `{ ok: false, result }`(`respond.ts`): 입력 400, 없음 404, 충돌 409, 그 밖 500. */
 export function createApi(s: Services, exit: (code: number) => void): Hono {
@@ -33,6 +34,7 @@ export function createApi(s: Services, exit: (code: number) => void): Hono {
   eventsRoute(app, s);
   projectRoutes(app, s);
   referenceRoutes(app, s);
+  watchRoutes(app, s);
   experimentRoutes(app, s);
   jobRoutes(app, s);
   harnessRoutes(app, s);

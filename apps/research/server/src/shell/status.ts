@@ -90,9 +90,15 @@ export function shellStatus(s: Services): Status {
   }
   for (const j of s.jobs.list(null, { kinds: NOTICE_KINDS }).filter((x) => x.status === 'DONE' || x.status === 'FAILED')) {
     const done = j.status === 'DONE';
+    // 자동 검색은 새 논문을 찾았거나 실패했을 때만 알린다
+    const isWatch = j.kind === 'SEARCH' && (j.input as { readonly since?: string }).since !== undefined;
+    const found = isWatch ? s.watch.found(Number(j.scope), j.id) : 0;
+    if (isWatch && done && found === 0) {
+      continue;
+    }
     notices.push({
       id: `job-${j.id}`,
-      title: `${jobTitle(j)} ${done ? '완료' : '실패'}`,
+      title: isWatch && done ? `새 논문 후보 ${found}편을 찾았습니다` : `${jobTitle(j)} ${done ? '완료' : '실패'}`,
       href: jobHref(j),
       at: (j.finishedAt ?? j.createdAt).toISOString(),
       level: done ? 'ok' : 'error',
@@ -128,8 +134,9 @@ function jobHref(j: JobRow): string {
     case 'ANALYZE':
       return at('/literature', 'ref', input.referenceId);
     case 'COMPARE':
-    case 'SEARCH':
       return at('/literature');
+    case 'SEARCH':
+      return `${at('/literature')}&tab=search`;
     case 'CHAT':
     case 'CHAT_RUN':
       return at('/chat', 'job', j.id);

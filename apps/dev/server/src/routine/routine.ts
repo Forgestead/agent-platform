@@ -1,4 +1,5 @@
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
+import { dayList, DAYS, RUN_AT } from '@forgestead/agent-core/platform/timetable.ts';
 
 import type { routine } from '../db/schema.ts';
 import { EFFORTS, MODELS } from '../research/job.ts';
@@ -11,10 +12,7 @@ import { EFFORTS, MODELS } from '../research/job.ts';
  */
 export type Routine = typeof routine.$inferSelect;
 
-/** 요일 키(저장 형식). 비우면 매일. */
-export const DAYS: readonly string[] = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 export const MAX_ROUTINES = 50;
-const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /** 등록·수정 값(화면의 폼). */
 export interface RoutineInput {
@@ -44,74 +42,12 @@ export interface RoutineValues {
   readonly enabled: boolean;
 }
 
-/** 요일 키 목록(적힌 순서, 겹침·모르는 값 제외). 비면 매일. */
-export function dayList(days: string | null | undefined): string[] {
-  const out: string[] = [];
-  for (const d of (days ?? '').split(/[,\s]+/)) {
-    const key = d.trim().toUpperCase();
-    if (DAYS.includes(key) && !out.includes(key)) {
-      out.push(key);
-    }
-  }
-  return out;
-}
-
 /** 쉼표 구분 대상 프로젝트(`group/repo[@branch]`). */
 export function projectList(projects: string | null | undefined): string[] {
   return (projects ?? '')
     .split(',')
     .map((p) => p.trim())
     .filter((p) => p !== '');
-}
-
-/** 그 날의 요일 키(이 PC 의 시간대). */
-export function dayKey(at: Date): string {
-  return DAYS[(at.getDay() + 6) % 7]!;
-}
-
-/** `at` 이 든 날(이 PC 의 시간대)의 `HH:mm` 시각. `plusDays` 만큼 뒤의 날. */
-function slotOf(at: Date, runAt: string, plusDays = 0): Date {
-  const [h, m] = runAt.split(':').map(Number);
-  return new Date(at.getFullYear(), at.getMonth(), at.getDate() + plusDays, h, m, 0, 0);
-}
-
-function before(t: Date | null, slot: Date): boolean {
-  return t === null || t.getTime() < slot.getTime();
-}
-
-/**
- * 실행할 때인가: 오늘이 대상 요일이고, 오늘의 예약 시각이 지났고, 그 시각 이후로 실행·수정된 적이 없을 때.
- * 놓친 실행(그 시각에 앱이 꺼져 있었음)은 같은 날 안에 켜지면 한 번 따라잡고, 날이 바뀌면 건너뛴다.
- * 수정 시각을 함께 보는 이유: 오후에 "09:00" 루틴을 새로 만들었을 때 곧바로 실행되지 않게.
- */
-export function isDue(r: Pick<Routine, 'enabled' | 'runAt' | 'days' | 'lastRunAt' | 'updatedAt'>, now: Date): boolean {
-  if (!r.enabled || !TIME.test(r.runAt)) {
-    return false;
-  }
-  const days = dayList(r.days);
-  if (days.length > 0 && !days.includes(dayKey(now))) {
-    return false;
-  }
-  const slot = slotOf(now, r.runAt);
-  if (now.getTime() < slot.getTime()) {
-    return false;
-  }
-  return before(r.lastRunAt, slot) && before(r.updatedAt, slot);
-}
-
-/** 다음 실행 시각(화면 표시용). 꺼져 있거나 시각이 잘못됐으면 null. */
-export function nextRun(r: Pick<Routine, 'enabled' | 'runAt' | 'days' | 'lastRunAt' | 'updatedAt'>, now: Date): Date | null {
-  if (!r.enabled || !TIME.test(r.runAt)) {
-    return null;
-  }
-  const days = dayList(r.days);
-  for (let i = 0; i <= 7; i++) {
-    const slot = slotOf(now, r.runAt, i);
-    if ((days.length === 0 || days.includes(dayKey(slot))) && (slot.getTime() > now.getTime() || (i === 0 && isDue(r, now)))) {
-      return slot;
-    }
-  }
-  return null;
 }
 
 function blankToNull(s: string | null | undefined): string | null {
@@ -136,7 +72,7 @@ export function normalize(input: RoutineInput): RoutineValues {
     throw new InputError('대상 프로젝트를 하나 이상 선택하세요.');
   }
   const runAt = (input.runAt ?? '').trim();
-  if (!TIME.test(runAt)) {
+  if (!RUN_AT.test(runAt)) {
     throw new InputError('실행 시각은 HH:mm 형식(예: 09:00)으로 입력하세요.');
   }
   const model = blankToNull(input.model);

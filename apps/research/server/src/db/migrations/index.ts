@@ -9,6 +9,7 @@ import m4 from './0004_experiment_verdict.sql' with { type: 'text' };
 import m5 from './0005_memos.sql' with { type: 'text' };
 import m6 from './0006_harness.sql' with { type: 'text' };
 import m7 from './0007_maintain.sql' with { type: 'text' };
+import m8 from './0008_paper_watch.sql' with { type: 'text' };
 
 /** 적용 순서대로. 이미 배포한 항목은 고치거나 지우지 않는다. */
 export const MIGRATIONS: readonly Migration[] = [
@@ -20,4 +21,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { tag: '0005_memos', sql: m5 },
   { tag: '0006_harness', sql: m6 },
   { tag: '0007_maintain', sql: m7 },
+  { tag: '0008_paper_watch', sql: m8 },
 ];

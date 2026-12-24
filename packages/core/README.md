@@ -53,6 +53,7 @@ import { cleanEnv, registerSecretKeys } from '@forgestead/agent-core/platform/ch
 | `claude/locator.ts`, `claude/probe.ts` | Claude Code 찾기, 버전 확인 |
 | `jobs/schema.ts` | `job`, `job_event`, `job_queue_pause` 테이블(제품 스키마가 다시 내보냄) |
 | `jobs/store.ts`, `jobs/events.ts`, `jobs/queue.ts` | 작업 저장, 구독, 동시 1 작업 줄 |
+| `platform/timetable.ts` | 요일과 시각으로 정한 예약: `isDue`, `nextRun`, `dayList`(이 PC 의 시간대). 도는 것은 `platform/schedule.ts` 의 `repeat` |
 | `jobs/lanes.ts` | `JobLanes`: 종류로 나눠 나란히 도는 작업 줄 여럿(대화를 긴 작업과 따로) |
 | `jobs/views.ts`, `api/jobs.ts` | 줄 상태의 응답 모양 `queueView`, `QueueView` |
 | `events/change-feed.ts` | `ChangeFeed<T>`: 알림 하나를 여러 구독자에게(던지는 구독자만 뺀다). `JobEvents` 와 제품의 기록 변경 알림이 쓴다 |

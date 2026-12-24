@@ -1,11 +1,12 @@
 import { tmpdir } from 'node:os';
 
+import { dayKey, isDue, nextRun } from '@forgestead/agent-core/platform/timetable.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import { loadConfig } from '../src/config/config.ts';
 import { createHandler, type Handler } from '../src/http/app.ts';
 import { routineRoutes } from '../src/http/routine-routes.ts';
-import { dayKey, isDue, MAX_ROUTINES, nextRun, normalize, type Routine, type RoutineInput } from '../src/routine/routine.ts';
+import { MAX_ROUTINES, normalize, type Routine, type RoutineInput } from '../src/routine/routine.ts';
 import { RoutineService } from '../src/routine/routine-service.ts';
 import { RoutineStore } from '../src/routine/routine-store.ts';
 import { result } from './support/issue-harness.ts';

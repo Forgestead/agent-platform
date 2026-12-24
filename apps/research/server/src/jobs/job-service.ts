@@ -134,6 +134,13 @@ export class JobService {
     return this.#submit('SEARCH', projectId, clean.join(', '), { projectId, keywords: clean });
   }
 
+  /** 새 논문 자동 검색: `since` 뒤에 나온 것만 찾는다. */
+  searchNew(projectId: number, keywords: readonly string[], since: Date): Job {
+    this.#s.projects.requireFolder(projectId);
+    const day = [since.getFullYear(), since.getMonth() + 1, since.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+    return this.#submit('SEARCH', projectId, `새 논문(${keywords.join(', ')})`, { projectId, keywords, since: day });
+  }
+
   /**
    * 대화 한 차례. 모드: RUN = 「실행」(`CHAT_RUN`, 샌드박스 셸, 웹 없음), WEB = 「웹」(`CHAT`, 웹 도구, 셸 없음).
    * 「실행」은 Windows 에서 이유를 담아 거부한다(셸을 가둘 샌드박스가 없다).

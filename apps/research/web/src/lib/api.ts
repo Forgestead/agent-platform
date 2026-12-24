@@ -27,6 +27,7 @@ import type {
   ChatChanges,
   ChatTurn,
   ComparisonsView,
+  CsvChartView,
   CsvView,
   ErrorBody,
   ExperimentDetailView,
@@ -35,11 +36,13 @@ import type {
   JobEventView,
   JobView,
   OverviewView,
+  PaperWatchView,
   PickedFolderView,
   ProjectView,
   ReferenceView,
   ResearchMdView,
   SystemView,
+  TextView,
   TodoView,
 } from '@api/views.ts';
 import { appUrl } from '@forgestead/contract/base.ts';
@@ -195,6 +198,13 @@ export const api = {
     remove: (id: number) => call<{ ok: boolean }>('DELETE', `/api/references/${id}`),
   },
 
+  /** 새 논문 자동 검색. */
+  watch: {
+    get: (projectId: number, signal?: AbortSignal) => get<PaperWatchView>(`/api/projects/${projectId}/paper-watch`, signal),
+    save: (projectId: number, w: Pick<PaperWatchView, 'keywords' | 'days' | 'runAt' | 'enabled'>) =>
+      call<PaperWatchView>('PUT', `/api/projects/${projectId}/paper-watch`, w),
+  },
+
   /** 참고 문헌 전부의 BibTeX 내려받기 주소(첨부 파일 `references.bib`). */
   bibUrl: (projectId: number) => `/api/projects/${projectId}/bib`,
   /** 보고서(Markdown) 내려받기 주소. */
@@ -224,6 +234,8 @@ export const api = {
   fileUrl: (projectId: number, path: string, download = false) =>
     `/api/projects/${projectId}/file?path=${enc(path)}${download ? '&download=1' : ''}`,
   csv: (projectId: number, path: string) => get<CsvView>(`/api/projects/${projectId}/csv?path=${enc(path)}`),
+  csvChart: (projectId: number, path: string) => get<CsvChartView>(`/api/projects/${projectId}/csv-chart?path=${enc(path)}`),
+  text: (projectId: number, path: string) => get<TextView>(`/api/projects/${projectId}/text?path=${enc(path)}`),
 
   jobs: {
     active: () => get<ActiveJobsView>('/api/jobs/active'),

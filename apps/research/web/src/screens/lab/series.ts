@@ -45,6 +45,17 @@ export function chartModel(all: readonly SeriesLine[], metric: string): ChartMod
   return { lines, hidden: of.length - lines.length, x, y: lineTicks(ys) };
 }
 
+/** 모든 선의 점 가운데 `x` 에 가장 가까운 x. 점이 없으면 null. */
+export function nearestX(lines: readonly SeriesLine[], x: number): number | null {
+  let best: number | null = null;
+  for (const [px] of lines.flatMap((l) => l.points)) {
+    if (best === null || Math.abs(px - x) < Math.abs(best - x)) {
+      best = px;
+    }
+  }
+  return best;
+}
+
 /** 점들을 SVG 경로로(축 범위 → 화면 좌표). */
 export function linePath(
   points: readonly (readonly [number, number])[],

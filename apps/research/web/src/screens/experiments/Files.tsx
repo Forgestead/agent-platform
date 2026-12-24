@@ -1,13 +1,14 @@
-import type { CsvView, FileView } from '@api/views.ts';
+import type { FileView } from '@api/views.ts';
 import { appUrl } from '@forgestead/contract/base.ts';
-import { useState } from 'react';
 
-import { api, errorText } from '../../lib/api.ts';
+import { api } from '../../lib/api.ts';
 import { ago, fileSize, fullTime } from '../../lib/format.ts';
-import { Download, External, Folder, Image, Table } from '../../ui/icons.tsx';
+import { Doc, Download, Folder, Image, Table } from '../../ui/icons.tsx';
+import { CsvPreview, TextPreview } from './FilePreview.tsx';
 
 /**
- * 만든 파일 미리보기: 그림은 이미지로, csv 는 펼치면 앞 50행 표로, 그 밖은 이름·크기·내려받기.
+ * 만든 파일 미리보기: 그림은 이미지로, csv 는 펼치면 그래프와 앞 50행 표로, 로그와 설정 같은 글 파일은 펼치면 내용으로,
+ * 그 밖은 이름·크기·내려받기.
  * Claude 가 결과로 꼽은 파일(`artifacts`)은 「결과」 표시를 붙인다.
  */
 export function Files({
@@ -21,6 +22,7 @@ export function Files({
 }) {
   const images = files.filter((f) => f.kind === 'image');
   const csvs = files.filter((f) => f.kind === 'csv');
+  const texts = files.filter((f) => f.kind === 'text');
   const others = files.filter((f) => f.kind === 'other');
   const isArtifact = (f: FileView) =>
     artifacts.some((a) => a === f.path || f.path.endsWith(`/${a}`) || a.endsWith(`/${f.name}`) || a === f.name);
@@ -74,6 +76,17 @@ export function Files({
         </div>
       ) : null}
 
+      {texts.length > 0 ? (
+        <div className="files-sec">
+          <div className="files-l">
+            <Doc size={13} /> 텍스트 {texts.length}
+          </div>
+          {texts.map((f) => (
+            <TextPreview key={f.path} projectId={projectId} f={f} artifact={isArtifact(f)} />
+          ))}
+        </div>
+      ) : null}
+
       {others.length > 0 ? (
         <div className="files-sec">
           <div className="files-l">
@@ -108,78 +121,5 @@ export function Files({
         </div>
       ) : null}
     </section>
-  );
-}
-
-function CsvPreview({ projectId, f, artifact }: { readonly projectId: number; readonly f: FileView; readonly artifact: boolean }) {
-  const [data, setData] = useState<CsvView | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const load = () => {
-    if (data !== null) {
-      return;
-    }
-    api
-      .csv(projectId, f.path)
-      .then(setData)
-      .catch((e: unknown) => setErr(errorText(e)));
-  };
-  const [head, ...rows] = data?.rows ?? [];
-  return (
-    <details
-      className="fold csv"
-      onToggle={(e) => {
-        if (e.currentTarget.open) {
-          load();
-        }
-      }}
-    >
-      <summary>
-        <span className="mono">{f.name}</span>
-        <span className="muted"> · {fileSize(f.size)}</span>
-        {artifact ? <span className="chip sm accent">결과</span> : null}
-      </summary>
-      <div className="fold-body">
-        {err !== null ? (
-          <div className="callout err">표를 불러오지 못했습니다: {err}</div>
-        ) : data === null ? (
-          <div className="hint">불러오는 중…</div>
-        ) : (
-          <>
-            <div className="tscroll csv-scroll">
-              <table className="tbl csv-tbl">
-                {head === undefined ? null : (
-                  <thead>
-                    <tr>
-                      {head.map((h, i) => (
-                        <th key={i}>{h}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                )}
-                <tbody>
-                  {rows.map((r, i) => (
-                    <tr key={i}>
-                      {r.map((c, j) => (
-                        <td key={j}>{c}</td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="row csv-foot">
-              <span className="hint">{data.truncated ? '앞 50행만 보입니다.' : `${rows.length}행`}</span>
-              <span className="sp" />
-              <a className="btn xs" href={appUrl(api.fileUrl(projectId, f.path))} target="_blank" rel="noopener noreferrer">
-                <External size={11} /> 열기
-              </a>
-              <a className="btn xs" href={appUrl(api.fileUrl(projectId, f.path, true))} download={f.name}>
-                <Download size={11} /> 다운로드
-              </a>
-            </div>
-          </>
-        )}
-      </div>
-    </details>
   );
 }
