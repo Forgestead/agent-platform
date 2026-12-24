@@ -5,7 +5,7 @@ import { type FormEvent, useState } from 'react';
 import { api, errorText } from '../lib/api.ts';
 import { looksDomain } from '../lib/format.ts';
 import { useResource } from '../lib/resource.ts';
-import { app, useProject } from '../lib/store.ts';
+import { app, useApp, useProject } from '../lib/store.ts';
 import { X } from '../ui/icons.tsx';
 import { confirmAsk, Modal } from '../ui/Modal.tsx';
 import { toast } from '../ui/toast.tsx';
@@ -48,8 +48,10 @@ function SettingsBody({ project }: { readonly project: ProjectView }) {
   const [draft, setDraft] = useState('');
   const [reads, setReads] = useState<readonly string[]>(project.shellReadPaths);
   const [readDraft, setReadDraft] = useState('');
-  // 연구팀 설정은 하네스 API 에 따로 저장한다. 고친 칸만 담는다
+  // 에이전트 설정은 하네스 API 에 따로 저장한다. 고친 칸만 담는다
   const team = useResource(`h-status:${project.id}`, (signal) => api.harness.status(project.id, signal), { projectId: project.id });
+  const loop = useResource(`h-loop:${project.id}`, (signal) => api.harness.loop.view(project.id, signal), { projectId: project.id });
+  const model = useApp((s) => s.system?.model ?? 'Claude Code 기본 모델');
   const [teamPatch, setTeamPatch] = useState<TeamPatch>({});
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -111,8 +113,12 @@ function SettingsBody({ project }: { readonly project: ProjectView }) {
     try {
       const p = await api.projects.update(project.id, { name: n, allowedDomains: list, shellReadPaths: readList });
       app.putProject(p);
-      if (Object.keys(teamPatch).length > 0) {
-        await api.harness.settings(project.id, teamPatch);
+      const { loop: loopPatch, ...rest } = teamPatch;
+      if (Object.keys(rest).length > 0) {
+        await api.harness.settings(project.id, rest);
+      }
+      if (loopPatch !== undefined) {
+        await api.harness.loop.configure(project.id, loopPatch);
       }
       closeDialog();
       toast('프로젝트 설정을 저장했습니다.', 'ok');
@@ -251,7 +257,7 @@ function SettingsBody({ project }: { readonly project: ProjectView }) {
           </button>
         </div>
       </div>
-      <TeamFields status={team.data} patch={teamPatch} onChange={setTeamPatch} />
+      <TeamFields status={team.data} loop={loop.data} model={model} patch={teamPatch} onChange={setTeamPatch} />
       {err === '' ? null : (
         <div className="form-err" role="alert">
           {err}

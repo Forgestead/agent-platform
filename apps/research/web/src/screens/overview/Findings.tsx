@@ -13,7 +13,7 @@ import { confirmAsk } from '../../ui/Modal.tsx';
 import { CheckBadge } from '../../ui/team.tsx';
 import { toast } from '../../ui/toast.tsx';
 
-/** 발견의 출처로 가는 주소: 논문 -> 서재의 그 줄 펼침, 실험 -> 실험 상세, 대화 -> 대화 탭의 그 대화, 연구팀 -> 맡긴 작업. 출처가 없으면 null. */
+/** 발견의 출처로 가는 주소: 논문 -> 서재의 그 줄 펼침, 실험 -> 실험 상세, 대화 -> 대화 탭의 그 대화, 검증한 작업 -> 작업 상세. 출처가 없으면 null. */
 export function findingHref(f: FindingView): string | null {
   if (f.sourceId === null || f.sourceId === '') {
     // 대화에서 남긴 발견은 출처 id 가 없어도 남긴 작업(대화)으로 간다

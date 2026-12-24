@@ -114,7 +114,35 @@ export interface LabApproval {
   readonly proposal: string;
   readonly state: string;
   readonly comment: string | null;
+  /** 고를 것이 있는 결정(0.25.0 부터). 없으면 승인과 거절만 있다. */
+  readonly options?: readonly { readonly label: string; readonly effect: string }[];
   readonly createdAt: number;
+}
+/** 자동 진행(0.25.0 부터). */
+export interface LabRound {
+  readonly state: string;
+  readonly reason: string;
+  readonly tasks: readonly { readonly id: number; readonly title: string }[];
+}
+export interface LabLoop {
+  readonly mode: string;
+  readonly dailyRounds: number;
+  readonly usedToday: number;
+  readonly current: LabRound | null;
+  readonly hold: { readonly text: string } | null;
+  readonly next: readonly string[];
+  readonly activeRuns: number;
+}
+/** 자동 진행의 상태 배지. */
+export function loopBadge(l: Pick<LabLoop, 'mode' | 'current' | 'hold'>): { readonly label: string; readonly tone: Tone } {
+  if (l.mode === 'PAUSED') {
+    return { label: '일시정지', tone: 'wait' };
+  }
+  return l.mode === 'OFF'
+    ? { label: '꺼짐', tone: 'muted' }
+    : l.current === null && l.hold !== null
+      ? { label: '대기 중', tone: 'muted' }
+      : { label: '진행 중', tone: 'run' };
 }
 
 export interface Handoff {
@@ -165,7 +193,7 @@ const JOB_KINDS: Readonly<Record<string, string>> = {
   STATUS: '현황 정리',
   CLAIMS: '주장 후보',
   DIRECTION: '기준 문서 초안',
-  H_MANAGER: '연구팀 대화',
+  H_MANAGER: '다음 할 일 정하기',
   H_WORK: '연구 작업',
   H_VERIFY: '검증',
 };
@@ -211,7 +239,7 @@ export function taskTone(state: string): Tone {
   }
 }
 
-/** 맡긴 일이 지나는 네 단계(연구의 `TASK_STEPS`). */
+/** 작업이 지나는 네 단계(연구의 `TASK_STEPS`). */
 export const TASK_STEPS = ['작업', '검증', 'PR', '반영'] as const;
 /** 단계마다의 색. 지난 단계와 마지막 단계는 끝난 것이다. */
 export function stepTones(step: number, state: string): Tone[] {
@@ -222,7 +250,7 @@ export function stepTones(step: number, state: string): Tone[] {
 /** 작업 배지의 색. 「검증 통과」는 병합 전에도 초록이다(연구가 준 색을 따른다). */
 export const taskBadge = (t: Pick<LabTask, 'state' | 'tone'>): Tone => (t.tone === 'ok' ? 'done' : taskTone(t.state));
 
-/** 연구팀 실험의 배지. 끝난 실행은 검증 표시를, 옛 연구 플랫폼이거나 그 밖에는 실행 상태를 보인다. */
+/** 에이전트 실험의 배지. 끝난 실행은 검증 표시를, 옛 연구 플랫폼이거나 그 밖에는 실행 상태를 보인다. */
 export function runBadge(r: Pick<LabRun, 'state' | 'stateLabel' | 'check'>): { readonly label: string; readonly tone: Tone } {
   if (r.check != null) {
     return { label: r.check.label, tone: r.check.tone === 'ok' ? 'done' : r.check.tone === 'busy' ? 'run' : 'muted' };
@@ -233,7 +261,7 @@ export function runBadge(r: Pick<LabRun, 'state' | 'stateLabel' | 'check'>): { r
 /** 홈에서 볼 프로젝트 수(새것부터) */
 export const HOME_PROJECTS_MAX = 6;
 const JOBS_PER_PROJECT = 8;
-/** 홈의 최근 작업에서 빼는 종류: 화면에서 주고받는 대화와 연구팀의 역할 차례 */
+/** 홈의 최근 작업에서 빼는 종류: 화면에서 주고받는 대화와 에이전트의 역할 차례 */
 const CHAT_LIKE = new Set(['CHAT', 'CHAT_RUN', 'H_MANAGER', 'H_WORK', 'H_VERIFY']);
 
 /** 작업 이름. 이름 앞의 종류(「실험 실행: 」)는 화면이 따로 보이므로 뺀다 */
@@ -289,7 +317,7 @@ export async function loadResearchHome(get: Get): Promise<HomeView> {
           key: `p${a.id}`,
           title: a.title,
           meta: `${p.name}, ${a.kindLabel}`,
-          label: '연구팀 승인',
+          label: '결정 필요',
           tone: 'wait',
           href: href('research', p.id),
           at: a.createdAt,

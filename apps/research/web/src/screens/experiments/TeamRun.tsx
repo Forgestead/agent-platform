@@ -26,7 +26,7 @@ function ProgressBar({ run }: { readonly run: RunView }) {
 }
 
 /**
- * 연구팀의 실험 하나(`/experiments?run=2`): 검증 표시, 진행, 지표 그래프(노드마다 선), 맡은 작업이 낸 결론, 로그 끝부분, 중지.
+ * 에이전트의 실험 하나(`/experiments?run=2`): 검증 표시, 진행, 지표 그래프(노드마다 선), 맡은 작업이 낸 결론, 로그 끝부분, 중지.
  * 결과를 어디까지 믿어도 되는지를 그래프보다 먼저 적는다.
  */
 export function TeamRun({ projectId, run }: { readonly projectId: number; readonly run: RunView }) {
@@ -98,7 +98,7 @@ export function TeamRun({ projectId, run }: { readonly projectId: number; readon
         <ByChip team />
         <CheckBadge {...runBadge(run)} spin={live} />
         <span className="sp" />
-        {run.taskId === null ? null : <AppLink href={`/?task=${run.taskId}`}>맡긴 작업 보기</AppLink>}
+        {run.taskId === null ? null : <AppLink href={`/?task=${run.taskId}`}>작업 보기</AppLink>}
       </div>
       {note === null ? null : <div className={`callout ${run.check?.tone === 'ok' ? 'ok' : 'info'}`}>{note}</div>}
       {run.wait === null ? null : (

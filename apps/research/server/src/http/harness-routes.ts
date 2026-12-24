@@ -2,10 +2,10 @@ import { pathId } from '@forgestead/agent-core/http/params.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import type { Hono } from 'hono';
 
-import type { HarnessTaskDetail } from '../api/harness.ts';
+import type { HarnessTaskDetail, HourRange, RoleModels } from '../api/harness.ts';
 import type { Services } from '../boot/services.ts';
 import { claimStatuses } from '../harness/claim-status.ts';
-import { handoffView } from '../harness/handoff.ts';
+import { studyFile, studyFiles } from '../harness/study-files.ts';
 import { approvalView, blindView, reportView, taskView } from '../harness/views.ts';
 import { bool, jsonBody, optionalText, text } from './body.ts';
 
@@ -15,6 +15,7 @@ import { bool, jsonBody, optionalText, text } from './body.ts';
  */
 export function harnessRoutes(app: Hono, s: Services): void {
   const h = s.harness;
+  const root = (raw: string | undefined) => s.projects.requireFolder(pathId(raw)).root;
   const pid = (raw: string | undefined) => pathId(raw);
   const inProject = <T extends { projectId: number }>(projectId: number, row: T, what: string): T => {
     if (row.projectId !== projectId) {
@@ -30,6 +31,7 @@ export function harnessRoutes(app: Hono, s: Services): void {
       h.updateSettings(pid(c.req.param('id')), {
         ...(body['autoMerge'] === undefined ? {} : { autoMerge: bool(body, 'autoMerge') }),
         ...(body['executor'] === undefined ? {} : { executor: text(body, 'executor').trim() }),
+        ...(body['models'] === undefined ? {} : { models: models(body['models']) }),
       }),
     );
   });
@@ -37,14 +39,42 @@ export function harnessRoutes(app: Hono, s: Services): void {
 
   app.get('/api/projects/:id/harness/claims', async (c) => {
     const projectId = pid(c.req.param('id'));
-    const trials = [
-      ...s.harnessStore.runs(projectId, 10_000).map((r) => ({ claims: r.claims ?? [], judge: r.purpose === 'judge' })),
-      ...s.experiments
-        .list(projectId)
-        .filter((e) => e.startedAt !== null)
-        .map((e) => ({ claims: e.claims ?? [], judge: e.purpose === 'judge' })),
-    ];
-    return c.json(claimStatuses(await h.governance(projectId), s.harnessStore.verifiedDigests(projectId), trials));
+    return c.json(
+      claimStatuses(await h.governance(projectId), s.harnessStore.verifiedDigests(projectId), s.harnessStore.trials(projectId)),
+    );
+  });
+
+  // 자동 진행: 시작과 재개, 일시정지, 한 번 더, 한도와 시간대, 멈춘 주장 다시 시작
+  app.get('/api/projects/:id/harness/loop', (c) => c.json(h.loop.view(pid(c.req.param('id')))));
+  app.patch('/api/projects/:id/harness/loop', async (c) => {
+    const projectId = pid(c.req.param('id'));
+    const body = await jsonBody(c);
+    h.loop.configure(projectId, {
+      ...(body['dailyRounds'] === undefined ? {} : { dailyRounds: Number(body['dailyRounds']) }),
+      ...(body['hours'] === undefined ? {} : { hours: hours(body['hours']) }),
+      ...(body['measureHours'] === undefined ? {} : { measureHours: hours(body['measureHours']) }),
+    });
+    return c.json(h.loop.view(projectId));
+  });
+  app.post('/api/projects/:id/harness/loop/start', (c) => {
+    const projectId = pid(c.req.param('id'));
+    h.loop.start(projectId);
+    return c.json(h.loop.view(projectId));
+  });
+  app.post('/api/projects/:id/harness/loop/pause', async (c) => {
+    const projectId = pid(c.req.param('id'));
+    h.loop.pause(projectId, bool(await jsonBody(c), 'stopRuns'));
+    return c.json(h.loop.view(projectId));
+  });
+  app.post('/api/projects/:id/harness/loop/once', async (c) => {
+    const projectId = pid(c.req.param('id'));
+    await h.loop.once(projectId);
+    return c.json(h.loop.view(projectId));
+  });
+  app.post('/api/projects/:id/harness/loop/claims/:claim/release', (c) => {
+    const projectId = pid(c.req.param('id'));
+    h.loop.release(projectId, c.req.param('claim'));
+    return c.json(h.loop.view(projectId));
   });
 
   // Manager 대화
@@ -57,23 +87,6 @@ export function harnessRoutes(app: Hono, s: Services): void {
   app.post('/api/projects/:id/harness/reset', (c) => {
     h.resetManager(pid(c.req.param('id')));
     return c.json({ ok: true });
-  });
-
-  // 연구팀에 맡기기. 사람의 요청만 받는다(대화의 Claude 는 제안만 남긴다)
-  app.post('/api/projects/:id/harness/handoffs', async (c) => {
-    const { message, job } = h.handOff(pid(c.req.param('id')), text(await jsonBody(c), 'text'));
-    return c.json({ message, jobId: job.id }, 201);
-  });
-  app.post('/api/projects/:id/harness/handoffs/:handoffId', async (c) => {
-    const projectId = pid(c.req.param('id'));
-    const handoff = inProject(projectId, s.handoffs.get(pathId(c.req.param('handoffId'))), '제안');
-    const body = await jsonBody(c);
-    if (bool(body, 'accept')) {
-      h.acceptHandoff(projectId, handoff.id, text(body, 'text'));
-    } else {
-      s.handoffs.decide(handoff.id, { state: 'KEPT' });
-    }
-    return c.json(handoffView(s.handoffs.get(handoff.id)));
   });
 
   // 작업과 검증 보고서
@@ -102,7 +115,7 @@ export function harnessRoutes(app: Hono, s: Services): void {
     const projectId = pid(c.req.param('id'));
     const approval = inProject(projectId, s.harnessStore.approval(pathId(c.req.param('approvalId'))), '승인 요청');
     const body = await jsonBody(c);
-    return c.json(await h.decide(approval.id, bool(body, 'approved'), optionalText(body, 'comment')));
+    return c.json(await h.decide(approval.id, bool(body, 'approved'), optionalText(body, 'comment'), choice(body['choice'])));
   });
 
   app.get('/api/projects/:id/harness/followups', (c) => c.json(s.harnessStore.followups(pid(c.req.param('id')))));
@@ -149,12 +162,28 @@ export function harnessRoutes(app: Hono, s: Services): void {
   });
 
   // 연구 폴더 파일(읽기만)
-  app.get('/api/projects/:id/harness/files', (c) => c.json(h.files(pid(c.req.param('id')), c.req.query('dir') ?? '')));
+  app.get('/api/projects/:id/harness/files', (c) => c.json(studyFiles(root(c.req.param('id')), c.req.query('dir') ?? '')));
   app.get('/api/projects/:id/harness/text', (c) => {
     const path = c.req.query('path');
     if (path === undefined || path === '') {
       throw new InputError('path를 주세요.');
     }
-    return c.json(h.file(pid(c.req.param('id')), path));
+    return c.json(studyFile(root(c.req.param('id')), path));
   });
+}
+
+function record(value: unknown): Record<string, unknown> {
+  return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
+}
+
+function hours(value: unknown): HourRange | null {
+  return value === null ? null : { from: Number(record(value)['from']), to: Number(record(value)['to']) };
+}
+
+function models(value: unknown): RoleModels {
+  return Object.fromEntries(Object.entries(record(value)).filter((e): e is [string, string] => typeof e[1] === 'string'));
+}
+
+function choice(value: unknown): number | null {
+  return typeof value === 'number' ? value : null;
 }

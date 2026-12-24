@@ -28,7 +28,7 @@ export function taskNote(t: TaskView, runs: readonly RunView[]): string {
   return t.state === 'FIXING' ? `${t.note} (수정 ${t.iteration}/${MAX_FIX_ROUNDS})` : t.note;
 }
 
-/** 「맡긴 작업」: 연구팀에 맡긴 일마다 어느 단계인지. 누르면 제출 내용과 검증 보고서가 있는 상세(`/?task=`)로 간다. */
+/** 「작업」: 에이전트가 하는 일마다 어느 단계인지. 누르면 제출 내용과 검증 보고서가 있는 상세(`/?task=`)로 간다. */
 export function TasksCard({
   tasks,
   runs,
@@ -46,16 +46,16 @@ export function TasksCard({
         <span className="ic">
           <Layers size={14} />
         </span>
-        맡긴 작업
+        작업
         <span className="n">{tasks.length}</span>
         <span className="sp" />
         <AppLink href="/chat" className="card-link">
-          대화에서 새로 맡기기
+          대화에서 요청하기
         </AppLink>
       </h2>
       {tasks.length === 0 ? (
-        <Empty small title="아직 맡긴 작업이 없습니다">
-          <p>대화에서 「연구팀에 맡기기」를 누르면 작업과 검증, 반영까지 여기에서 확인할 수 있습니다.</p>
+        <Empty small title="아직 작업이 없습니다">
+          <p>자동 진행을 시작하거나 대화에서 할 일을 요청하면 작업과 검증, 반영까지 여기에서 확인할 수 있습니다.</p>
         </Empty>
       ) : (
         <ul className="tm-tasks">

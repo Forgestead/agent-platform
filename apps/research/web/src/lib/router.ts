@@ -3,7 +3,7 @@ import { type MouseEvent, useSyncExternalStore } from 'react';
 
 /**
  * 탭 주소: `/`(현황), `/literature`, `/experiments`, `/chat`. 탭 안의 고른 것은 쿼리로 둔다
- * (`/literature?tab=library&ref=3`, `/experiments?id=5`, `/chat?job=12`, 맡긴 작업은 `/?task=3`, 연구팀의 실험은 `/experiments?run=2`). 서버는 점이 없는 주소를 모두 index.html 로 돌려준다.
+ * (`/literature?tab=library&ref=3`, `/experiments?id=5`, `/chat?job=12`, 작업은 `/?task=3`, 에이전트의 실험은 `/experiments?run=2`). 서버는 점이 없는 주소를 모두 index.html 로 돌려준다.
  */
 export type TabId = 'overview' | 'literature' | 'experiments' | 'chat' | 'start';
 

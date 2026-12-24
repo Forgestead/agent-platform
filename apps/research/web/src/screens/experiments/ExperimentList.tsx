@@ -18,7 +18,7 @@ import { experimentRows, mineNote, runBadge, type Who } from './rows.ts';
 import { progressText } from './series.ts';
 
 /**
- * 실험 목록: 직접 실행한 실험(번호, 가설 판정, 주요 지표)과 연구팀의 실험(진행, 검증 표시)을 최근 것부터 한 줄기로.
+ * 실험 목록: 직접 실행한 실험(번호, 가설 판정, 주요 지표)과 에이전트의 실험(진행, 검증 표시)을 최근 것부터 한 줄기로.
  * 누가 실행했는지는 칩으로, 검증을 거쳤는지는 배지로 구분한다. 세우는 중인 계획(EXP_PLAN)은 맨 앞에 보인다.
  */
 export function ExperimentList({
@@ -64,8 +64,8 @@ export function ExperimentList({
     return (
       <div className="card">
         {who === 'team' ? (
-          <Empty icon={<Flask size={22} />} title="연구팀의 실험이 없습니다">
-            <p>대화에서 연구팀에 실험을 맡기면 진행과 검증 결과가 여기에 표시됩니다.</p>
+          <Empty icon={<Flask size={22} />} title="에이전트가 실행한 실험이 없습니다">
+            <p>자동 진행을 시작하거나 대화에서 실험을 요청하면 진행과 검증 결과가 여기에 표시됩니다.</p>
           </Empty>
         ) : (
           <Empty icon={<Flask size={22} />} title="아직 실험이 없습니다">

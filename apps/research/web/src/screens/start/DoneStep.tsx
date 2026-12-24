@@ -38,8 +38,8 @@ export function DoneStep({ projectId, view, busy, act }: StepProps) {
             GitHub{p.remote === null || p.remote === 'origin' ? '' : `(${p.remote})`}에 올라가 있어 연구 에이전트가 작업할 수 있습니다.
           </p>
           <div className="row su-next">
-            <AppLink href={hrefOf('chat')} className="btn primary">
-              연구팀에 맡기기
+            <AppLink href={hrefOf('overview')} className="btn primary">
+              자동 진행 시작하러 가기
             </AppLink>
             <AppLink href={hrefOf('literature')} className="btn">
               참고 문헌 추가

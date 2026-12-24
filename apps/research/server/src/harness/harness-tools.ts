@@ -5,12 +5,14 @@ import { z } from 'zod';
 import {
   APPROVAL_KINDS,
   type ApprovalKind,
+  type ApprovalOption,
   type BlindValue,
   type Comparison,
   type RecheckItem,
   type ReportIssue,
   RUN_PURPOSES,
   type RunPurpose,
+  SERVER_APPROVAL_KINDS,
   type Submission,
   WORKER_ROLES,
   type WorkerRole,
@@ -46,8 +48,17 @@ export interface HarnessToolHost {
     claims: string[];
     acceptance: string;
     approvalId: number | null;
+    reason: string;
+    next: string[];
   }): string;
-  requestApproval(input: { kind: ApprovalKind; title: string; reason: string; proposal: string }): string;
+  requestApproval(input: {
+    kind: ApprovalKind;
+    title: string;
+    reason: string;
+    proposal: string;
+    claims: string[];
+    options: ApprovalOption[];
+  }): string;
   noteFollowup(input: { title: string; reason: string }): string;
   submitWork(input: Submission): string;
   startRun(input: { profile: string; purpose: RunPurpose; params: Record<string, string> }): Promise<string>;
@@ -124,20 +135,29 @@ export function createHarnessServer(host: HarnessToolHost, names: readonly Harne
         goal: text(4000).describe('무엇을 왜 하는가. 작업자가 이것만 보고 시작할 수 있게'),
         claims: ids.min(1).describe('잇는 하위 주장(H)이나 범위 항목(SC) ID. R1'),
         acceptance: text(2000).describe('완료 조건. 검증 에이전트가 이것을 기준으로 본다'),
+        reason: text(300).describe('여러 할 일 가운데 지금 이것을 고른 이유 한두 문장. 연구자가 현황에서 읽는다'),
+        next: z.array(text(120)).max(5).describe('이 일이 끝난 뒤에 할 일의 후보. 연구자가 현황에서 읽는다'),
         approvalId: z.number().int().positive().optional().describe('보호 파일을 고쳐야 하는 작업이면 승인된 요청 번호'),
       },
       wrap('assign_task', (a) => host.assignTask({ ...a, approvalId: a.approvalId ?? null })),
     ),
     request_approval: tool(
       'request_approval',
-      '연구자(사람)에게 승인을 요청한다. 핵심 주장, 판정 기준, 규칙, 에이전트 지침을 바꾸거나 범위를 바꾸는 큰 결정에 쓴다.',
+      '연구자(사람)에게 결정을 요청한다. 핵심 주장, 판정 기준, 규칙, 에이전트 지침, 범위를 바꾸거나, 결과가 주장을 반박해 방향을 정해야 하거나, 비용과 공개처럼 되돌리기 어려운 일에 쓴다. 고를 길이 여럿이면 options 를 준다.',
       {
-        kind: z.enum(APPROVAL_KINDS.filter((k) => k !== 'protected-change') as [ApprovalKind, ...ApprovalKind[]]),
+        kind: z.enum(APPROVAL_KINDS.filter((k) => !SERVER_APPROVAL_KINDS.includes(k)) as [ApprovalKind, ...ApprovalKind[]]),
         title: text(120),
         reason: text(2000).describe('왜 필요한가'),
-        proposal: text(8000).describe('바꿀 내용(제안 문장이나 고칠 문단)'),
+        proposal: text(8000).describe('바꿀 내용. 지금 문장과 바꿀 문장을 함께 적고, 바뀌면 다시 봐야 할 실험과 원고도 적는다'),
+        claims: ids.optional().describe('이 결정이 걸린 하위 주장(H)이나 범위(SC) ID'),
+        options: z
+          .array(z.object({ label: text(40), effect: text(200).describe('고르면 어떻게 되는가') }))
+          .min(2)
+          .max(4)
+          .optional()
+          .describe('고를 길이 여럿일 때의 선택지. 권하는 것을 맨 앞에 둔다'),
       },
-      wrap('request_approval', (a) => host.requestApproval(a)),
+      wrap('request_approval', (a) => host.requestApproval({ ...a, claims: a.claims ?? [], options: a.options ?? [] })),
     ),
     note_followup: tool(
       'note_followup',

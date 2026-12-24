@@ -15,7 +15,7 @@ import { newExperimentHref } from '../experiments/next-idea.ts';
 import { checkNote, countTexts, proposalIdea } from './claim-check.ts';
 
 /**
- * 「방향 점검」: 주장마다 선행연구의 뒷받침, 어긋남, 겹침과 다음에 할 일의 제안. 제안은 사람이 눌러야 실험이나 연구팀으로 이어진다.
+ * 「방향 점검」: 주장마다 선행연구의 뒷받침, 어긋남, 겹침과 다음에 할 일의 제안. 제안은 사람이 눌러야 실험이나 작업으로 이어진다.
  * 비교한 문헌이 없으면 보이지 않는다.
  */
 export function ClaimCheckCard({ projectId, missing }: { readonly projectId: number; readonly missing: boolean }) {
@@ -114,7 +114,7 @@ function Claim({ i, team, onHand }: { readonly i: ClaimCheckItem; readonly team:
               <div className="row">
                 {a.proposal.route === 'TEAM' && team ? (
                   <button type="button" className="btn sm" onClick={onHand}>
-                    연구팀에 맡기기
+                    진행하기
                   </button>
                 ) : (
                   <AppLink href={newExperimentHref(proposalIdea(i, a.proposal))} className="btn sm" title="새 실험 창에 미리 채웁니다">
@@ -130,7 +130,7 @@ function Claim({ i, team, onHand }: { readonly i: ClaimCheckItem; readonly team:
   );
 }
 
-/** 맡길 내용을 고쳐 보내는 창. 핵심 주장이나 범위를 바꾸는 일은 연구팀이 승인 카드로 다시 묻는다. */
+/** 할 일을 고쳐 시작하는 창. 핵심 주장이나 범위를 바꾸는 일은 승인 카드로 다시 묻는다. */
 function HandModal({
   projectId,
   item,
@@ -147,7 +147,7 @@ function HandModal({
     try {
       await api.harness.say(projectId, text.trim());
       onClose();
-      toast('연구팀에 맡겼습니다.', 'ok');
+      toast('작업을 요청했습니다.', 'ok');
       navigate(hrefOf('chat'));
     } catch (e) {
       toast(errorText(e), 'err');
@@ -158,20 +158,20 @@ function HandModal({
     <Modal
       open
       onClose={onClose}
-      title="연구팀에 맡기기"
+      title="제안 진행하기"
       footer={
         <>
           <button type="button" className="btn" onClick={onClose}>
             취소
           </button>
           <button type="button" className="btn primary" disabled={busy || text.trim() === ''} onClick={() => void send()}>
-            맡기기
+            시작
           </button>
         </>
       }
     >
       <label className="lb" htmlFor="clm-hand">
-        맡길 내용
+        할 일
       </label>
       <textarea id="clm-hand" className="in" rows={8} value={text} onChange={(e) => setText(e.target.value)} data-autofocus />
       <p className="hint">핵심 주장, 판정 기준, 범위를 바꾸는 일은 진행하기 전에 승인을 요청합니다.</p>

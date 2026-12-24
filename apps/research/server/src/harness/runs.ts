@@ -10,6 +10,7 @@ import { disturbances, type Probe } from '../machine/probe.ts';
 import { type Executor, executorFrom, type RunHandle, type RunSpec } from './executor.ts';
 import type { GitOps } from './git.ts';
 import { buildCommand, type ExperimentProfile, EXPERIMENTS, parseProfiles, totalCells } from './governance.ts';
+import { hoursText, inHours } from './loop-progress.ts';
 import { ReadySignal, untilReady } from './run-ready.ts';
 import type { HarnessStore } from './store.ts';
 
@@ -160,6 +161,12 @@ export class RunService {
       probe: this.#d.probe,
       retryMs: this.#d.retryMs ?? RETRY_MS,
       signal,
+      closed: () => {
+        const { measureHours } = s.settings(run.projectId);
+        return inHours(measureHours, new Date()) || measureHours === null
+          ? null
+          : `측정 시간대(${hoursText(measureHours)})가 되면 시작합니다.`;
+      },
       lastMs: s.lastDuration(run.projectId, run.profile),
       onWait: (wait) => {
         if (s.run(id).wait?.text !== wait.text) {

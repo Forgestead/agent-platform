@@ -50,6 +50,8 @@ export interface ReadyInput {
   readonly probe: Probe;
   /** 바쁘거나 연결되지 않을 때 다시 보는 간격. */
   readonly retryMs: number;
+  /** 측정 실험을 시작하는 시간대가 아니면 기다리는 글. */
+  readonly closed: () => string | null;
   readonly signal: ReadySignal;
   /** 지난번에 걸린 시간(안내 글에 쓴다). */
   readonly lastMs: number | null;
@@ -71,6 +73,12 @@ export async function untilReady(input: ReadyInput): Promise<Ready | null> {
   const { gate, signal, host } = input;
   const alone = input.kind === 'measure' && host === null;
   for (;;) {
+    const closed = input.kind === 'measure' && !signal.forced ? input.closed() : null;
+    if (closed !== null && !signal.cancelled) {
+      input.onWait({ kind: 'hours', text: closed });
+      await signal.sleep(input.retryMs);
+      continue;
+    }
     if (alone) {
       gate.hold();
       while (gate.busy && !signal.cancelled && !signal.forced) {

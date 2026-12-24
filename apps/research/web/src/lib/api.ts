@@ -5,10 +5,11 @@ import type {
   FileNode,
   FollowupView,
   GovernanceView,
-  HandoffView,
   HarnessStatusView,
   HarnessTaskDetail,
+  LoopView,
   ManagerMessageView,
+  RoleModels,
   RunView,
   SeriesLine,
   ServerView,
@@ -54,6 +55,8 @@ import type {
   TodoView,
 } from '@api/views.ts';
 import { appUrl } from '@forgestead/contract/base.ts';
+
+import type { LoopPatch } from '../shell/LoopFields.tsx';
 
 /**
  * 서버 API 호출(경로 한 곳). 응답 모양은 서버와 함께 쓰는 `server/src/api/views.ts` 의 타입이다.
@@ -152,7 +155,7 @@ export const api = {
 
   projects: {
     list: () => get<ProjectView[]>('/api/projects'),
-    /** `overview`: 개요 초안을 바로 맡긴다. `setup`: 새 연구 시작하기(폴더가 없으면 만든다). */
+    /** `overview`: 개요 초안을 바로 쓰게 한다. `setup`: 새 연구 시작하기(폴더가 없으면 만든다). */
     create: (path: string, name: string | null, options: { overview?: boolean; setup?: boolean }) =>
       post<{ project: ProjectView; job: JobView | null }>('/api/projects', { path, ...(name ? { name } : {}), ...options }),
     /** 이 PC 의 폴더 선택 창을 띄우고 고를 때까지 기다린다. `signal` 로 끊으면 창도 닫힌다. */
@@ -298,7 +301,7 @@ export const api = {
     reset: (projectId: number) => post<{ ok: boolean }>(`/api/projects/${projectId}/chat/reset`),
   },
 
-  /** 대화 화면의 한 줄기: 대화 차례, 연구팀의 글, 맡긴 작업. */
+  /** 대화 화면의 한 줄기: 대화 차례, 진행 에이전트의 글, 작업. */
   flow: (projectId: number, signal?: AbortSignal) => get<FlowView>(`/api/projects/${projectId}/flow`, signal),
 
   /** 실험을 돌릴 서버(모든 연구가 함께 쓴다). */
@@ -309,28 +312,35 @@ export const api = {
     check: (id: number, dir: string) => post<ServerView>(`/api/servers/${id}/check`, { dir }),
   },
 
-  /** 연구팀(하네스): 맡기기와 말하기, 작업, 승인, 실험 실행, 기준 문서, 연구 폴더 파일(읽기만). */
+  /** 에이전트(하네스): 자동 진행, 말하기, 작업, 승인, 실험 실행, 기준 문서, 연구 폴더 파일(읽기만). */
   harness: {
     status: (projectId: number, signal?: AbortSignal) => get<HarnessStatusView>(`/api/projects/${projectId}/harness`, signal),
-    settings: (projectId: number, patch: { autoMerge?: boolean; executor?: string }) =>
+    settings: (projectId: number, patch: { autoMerge?: boolean; executor?: string; models?: RoleModels }) =>
       call<HarnessStatusView>('PATCH', `/api/projects/${projectId}/harness`, patch),
+    loop: {
+      view: (projectId: number, signal?: AbortSignal) => get<LoopView>(`/api/projects/${projectId}/harness/loop`, signal),
+      configure: (projectId: number, patch: LoopPatch) => call<LoopView>('PATCH', `/api/projects/${projectId}/harness/loop`, patch),
+      start: (projectId: number) => post<LoopView>(`/api/projects/${projectId}/harness/loop/start`),
+      pause: (projectId: number, stopRuns: boolean) => post<LoopView>(`/api/projects/${projectId}/harness/loop/pause`, { stopRuns }),
+      /** 하루 한도와 시간대를 넘겨 한 번만 더 진행한다. */
+      once: (projectId: number) => post<LoopView>(`/api/projects/${projectId}/harness/loop/once`),
+      release: (projectId: number, claim: string) => post<LoopView>(`/api/projects/${projectId}/harness/loop/claims/${enc(claim)}/release`),
+    },
     governance: (projectId: number, signal?: AbortSignal) => get<GovernanceView>(`/api/projects/${projectId}/harness/governance`, signal),
     claims: (projectId: number, signal?: AbortSignal) => get<ClaimStatus[]>(`/api/projects/${projectId}/harness/claims`, signal),
     say: (projectId: number, text: string) =>
       post<{ message: ManagerMessageView; jobId: number }>(`/api/projects/${projectId}/harness/messages`, { text }),
-    /** 입력 칸의 내용을 지금 대화와 함께 연구팀에 맡긴다. */
-    handOff: (projectId: number, text: string) =>
-      post<{ message: ManagerMessageView; jobId: number }>(`/api/projects/${projectId}/harness/handoffs`, { text }),
-    /** Claude 의 맡기기 제안에 답한다(맡기거나 대화에서 계속한다). */
-    answerHandoff: (projectId: number, handoffId: number, accept: boolean, text: string) =>
-      post<HandoffView>(`/api/projects/${projectId}/harness/handoffs/${handoffId}`, { accept, text }),
     tasks: (projectId: number, signal?: AbortSignal) => get<TaskView[]>(`/api/projects/${projectId}/harness/tasks`, signal),
     task: (projectId: number, taskId: number, signal?: AbortSignal) =>
       get<HarnessTaskDetail>(`/api/projects/${projectId}/harness/tasks/${taskId}`, signal),
     cancelTask: (projectId: number, taskId: number) => post<{ ok: boolean }>(`/api/projects/${projectId}/harness/tasks/${taskId}/cancel`),
     approvals: (projectId: number, signal?: AbortSignal) => get<ApprovalView[]>(`/api/projects/${projectId}/harness/approvals`, signal),
-    decide: (projectId: number, approvalId: number, approved: boolean, comment: string) =>
-      post<ApprovalView>(`/api/projects/${projectId}/harness/approvals/${approvalId}`, { approved, ...(comment ? { comment } : {}) }),
+    decide: (projectId: number, approvalId: number, approved: boolean, comment: string, choice: number | null) =>
+      post<ApprovalView>(`/api/projects/${projectId}/harness/approvals/${approvalId}`, {
+        approved,
+        ...(comment ? { comment } : {}),
+        ...(choice === null ? {} : { choice }),
+      }),
     followups: (projectId: number, signal?: AbortSignal) => get<FollowupView[]>(`/api/projects/${projectId}/harness/followups`, signal),
     runs: (projectId: number, signal?: AbortSignal) => get<RunView[]>(`/api/projects/${projectId}/harness/runs`, signal),
     series: (projectId: number, runId: number, signal?: AbortSignal) =>

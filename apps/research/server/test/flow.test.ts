@@ -66,7 +66,7 @@ const task = (id: number, createdAt: number) => ({ id, createdAt }) as TaskView;
 const shape = (items: readonly FlowItem[]) =>
   items.map((i) => (i.type === 'task' || i.type === 'notes' ? `${i.key}(${i.notes.map((n) => n.id).join(',')})` : i.key));
 
-test('대화 차례, 연구팀의 글, 맡긴 작업을 시각순으로 잇고 진행 알림은 작업 카드에 접는다', () => {
+test('대화 차례, 진행 에이전트의 글, 작업을 시각순으로 잇고 진행 알림은 작업 카드에 접는다', () => {
   const items = mergeFlow(
     [turn(10, 100), turn(11, 500)],
     [

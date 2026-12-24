@@ -1,12 +1,15 @@
 import { useState } from 'react';
 
+import { HubRequestError } from '../../lib/hub.ts';
 import { usePoll } from '../../lib/poll.ts';
 import {
   jobItem,
   type LabApproval,
+  type LabLoop,
   type LabStatus,
   type LabTask,
   type LabTaskDetail,
+  loopBadge,
   type ResearchJob,
   roleName,
   taskBadge,
@@ -23,12 +26,14 @@ interface OverviewData {
   readonly tasks: readonly LabTask[];
   readonly approvals: readonly LabApproval[];
   readonly jobs: readonly ResearchJob[];
+  /** 자동 진행이 없는 옛 연구 플랫폼(0.25.0 보다 앞)이면 null */
+  readonly loop: LabLoop | null;
 }
 
 /** 끝난 작업을 접지 않고 보이는 수 */
 const DONE_SHOWN = 2;
 
-/** 현황: 승인할 일, 맡긴 작업, 실행 중인 일, 최근 완료 */
+/** 현황: 결정할 일, 자동 진행, 작업, 실행 중인 일, 최근 완료 */
 export function Overview({ project }: { readonly project: number }) {
   const hub = useHub();
   const at = `/api/projects/${project}/harness`;
@@ -39,20 +44,26 @@ export function Overview({ project }: { readonly project: number }) {
         hub.get<LabStatus>('research', at),
         hub.get<readonly ResearchJob[]>('research', `/api/projects/${project}/jobs?limit=40`),
       ]);
-      const [tasks, approvals] = status.enabled
+      const [tasks, approvals, loop] = status.enabled
         ? await Promise.all([
             hub.get<readonly LabTask[]>('research', `${at}/tasks`),
             hub.get<readonly LabApproval[]>('research', `${at}/approvals`),
+            hub.get<LabLoop>('research', `${at}/loop`).catch((e: unknown) => {
+              if (e instanceof HubRequestError && e.status === 404) {
+                return null;
+              }
+              throw e;
+            }),
           ])
-        : [[], []];
-      return { status, tasks, approvals, jobs };
+        : [[], [], null];
+      return { status, tasks, approvals, jobs, loop };
     },
     (d) => (d?.status.managerBusy === true || d?.tasks.some((t) => taskLive(t.state)) === true ? 4000 : 8000),
   );
   return (
     <main>
       <Loaded from={poll}>
-        {({ status, tasks, approvals, jobs }) => {
+        {({ status, tasks, approvals, jobs, loop }) => {
           const pending = approvals.filter((a) => a.state === 'PENDING');
           const ended = tasks.filter((t) => !taskLive(t.state));
           const shown = [...tasks.filter((t) => taskLive(t.state)), ...ended.slice(0, DONE_SHOWN)];
@@ -66,15 +77,16 @@ export function Overview({ project }: { readonly project: number }) {
           return (
             <>
               {pending.length > 0 && (
-                <Section title="승인할 일" count={pending.length}>
+                <Section title="결정할 일" count={pending.length}>
                   {pending.map((a) => (
                     <ApprovalCard key={a.id} a={a} path={`${at}/approvals/${a.id}`} reload={poll.reload} />
                   ))}
                 </Section>
               )}
-              {!status.enabled && status.reason !== null && <Note>연구팀에 맡길 수 없습니다. {status.reason}</Note>}
+              {!status.enabled && status.reason !== null && <Note>{status.reason}</Note>}
+              {loop !== null && <LoopCard loop={loop} project={project} path={`${at}/loop`} reload={poll.reload} />}
               {shown.length > 0 && (
-                <Section title="맡긴 작업">
+                <Section title="작업">
                   {shown.map(card)}
                   {ended.length > DONE_SHOWN && (
                     <details>
@@ -91,7 +103,7 @@ export function Overview({ project }: { readonly project: number }) {
               )}
               {rest.length > 0 && <Section title="최근 완료">{rest.map(row)}</Section>}
               {jobs.length === 0 && tasks.length === 0 && pending.length === 0 && (
-                <Blank icon="list">「대화」에서 요청하거나 연구팀에 맡긴 일이 여기에 나옵니다.</Blank>
+                <Blank icon="list">「대화」에서 요청하거나 에이전트가 진행하는 일이 여기에 나옵니다.</Blank>
               )}
             </>
           );
@@ -104,10 +116,16 @@ export function Overview({ project }: { readonly project: number }) {
 function ApprovalCard({ a, path, reload }: { readonly a: LabApproval; readonly path: string; readonly reload: () => Promise<void> }) {
   const hub = useHub();
   const [comment, setComment] = useState('');
+  const [choice, setChoice] = useState<number | null>(null);
+  const options = a.options ?? [];
   const decide = async (approved: boolean): Promise<string> => {
-    await hub.act('research', 'POST', path, { approved, comment: comment.trim() === '' ? null : comment.trim() });
+    await hub.act('research', 'POST', path, {
+      approved,
+      comment: comment.trim() === '' ? null : comment.trim(),
+      ...(approved && choice !== null ? { choice } : {}),
+    });
     await reload();
-    return approved ? '승인했습니다.' : '거절했습니다.';
+    return approved ? (options.length > 0 ? '저장했습니다.' : '승인했습니다.') : '거절했습니다.';
   };
   return (
     <div className="card wait">
@@ -116,19 +134,94 @@ function ApprovalCard({ a, path, reload }: { readonly a: LabApproval; readonly p
       </p>
       <p>{a.reason}</p>
       <Proposal text={a.proposal} />
+      {options.map((o, i) => (
+        <label className="check" key={o.label}>
+          <input type="radio" name={`a${a.id}`} checked={choice === i} onChange={() => setChoice(i)} />
+          <span>
+            <b>{o.label}</b>
+            <br />
+            <span className="muted">{o.effect}</span>
+          </span>
+        </label>
+      ))}
       <label className="field">
         의견(선택)
         <input value={comment} onChange={(e) => setComment(e.target.value)} />
       </label>
       <div className="actions">
-        <Act kind="main" ask="이 제안을 승인할까요?" run={() => decide(true)}>
-          승인
+        <Act
+          kind="main"
+          disabled={options.length > 0 && choice === null}
+          ask={options.length > 0 ? '이대로 결정할까요?' : '이 제안을 승인할까요?'}
+          run={() => decide(true)}
+        >
+          {options.length > 0 ? '결정' : '승인'}
         </Act>
-        <Act kind="danger" ask="이 제안을 거절할까요?" run={() => decide(false)}>
-          거절
-        </Act>
+        {options.length === 0 && (
+          <Act kind="danger" ask="이 제안을 거절할까요?" run={() => decide(false)}>
+            거절
+          </Act>
+        )}
       </div>
     </div>
+  );
+}
+
+/** 자동 진행: 지금 하는 일, 다음 할 일, 시작과 일시정지. 한도와 시간대는 PC 의 프로젝트 설정에서 바꾼다 */
+function LoopCard({
+  loop,
+  project,
+  path,
+  reload,
+}: {
+  readonly loop: LabLoop;
+  readonly project: number;
+  readonly path: string;
+  readonly reload: () => Promise<void>;
+}) {
+  const hub = useHub();
+  const badge = loopBadge(loop);
+  const act = async (what: string, body: unknown, done: string): Promise<string> => {
+    await hub.act('research', 'POST', `${path}/${what}`, body);
+    await reload();
+    return done;
+  };
+  const now = loop.current;
+  return (
+    <Section title="자동 진행">
+      <div className="card">
+        <p className="card-title">
+          오늘 {loop.usedToday}/{loop.dailyRounds}회 <Badge tone={badge.tone}>{badge.label}</Badge>
+        </p>
+        {now?.state === 'CHOOSING' && <p className="working">다음 할 일을 정하는 중</p>}
+        {now?.tasks.map((t) => (
+          <p key={t.id}>
+            <a href={href('research', project, 'task', t.id)}>{t.title}</a>
+          </p>
+        ))}
+        {now !== null && now.reason !== '' && <p className="muted">{now.reason}</p>}
+        {loop.hold !== null && <p className="muted">{loop.hold.text}</p>}
+        {loop.next.length > 0 && <p className="muted">다음 할 일: {loop.next.join(', ')}</p>}
+        <div className="actions">
+          {loop.mode === 'ON' ? (
+            <Act
+              ask={
+                loop.activeRuns > 0
+                  ? `새 작업을 시작하지 않게 할까요? 실행 중인 실험 ${loop.activeRuns}개는 끝까지 실행합니다.`
+                  : '새 작업을 시작하지 않게 할까요?'
+              }
+              run={() => act('pause', { stopRuns: false }, '일시정지했습니다.')}
+            >
+              일시정지
+            </Act>
+          ) : (
+            <Act kind="main" run={() => act('start', {}, '자동 진행을 시작했습니다.')}>
+              {loop.mode === 'OFF' ? '시작' : '재개'}
+            </Act>
+          )}
+        </div>
+      </div>
+    </Section>
   );
 }
 
@@ -143,7 +236,7 @@ export function LabTaskScreen({ project, id }: { readonly project: number; reado
   const task = poll.data?.task ?? null;
   return (
     <>
-      <Head title={task === null ? '맡긴 작업' : `맡긴 작업(${roleName(task.role)})`} back={href('research', project)}>
+      <Head title={task === null ? '작업' : `작업(${roleName(task.role)})`} back={href('research', project)}>
         {task !== null && <Badge tone={taskBadge(task)}>{task.stateLabel}</Badge>}
       </Head>
       <main>

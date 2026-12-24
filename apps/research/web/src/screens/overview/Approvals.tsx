@@ -1,4 +1,4 @@
-import type { ApprovalView } from '@api/harness.ts';
+import { type ApprovalView, SERVER_APPROVAL_KINDS } from '@api/harness.ts';
 import { useState } from 'react';
 
 import { api, errorText } from '../../lib/api.ts';
@@ -8,7 +8,7 @@ import { toast } from '../../ui/toast.tsx';
 
 /**
  * 사람 승인(R2, R7) 하나: 핵심 주장, 판정 기준, 규칙, 에이전트 지침, 범위 변경, 보호 파일 변경, 큰 결정.
- * 결정은 이 단추로만 한다(에이전트의 말도, 대화에서 한 말도 승인이 아니다). 거절은 이유를 적을 칸을 먼저 연다.
+ * 선택지가 있으면 하나를 골라 정한다. 결정은 이 단추로만 한다(에이전트의 말도, 대화에서 한 말도 승인이 아니다). 거절은 이유를 적을 칸을 먼저 연다.
  */
 export function ApprovalRow({
   projectId,
@@ -23,11 +23,13 @@ export function ApprovalRow({
   const [rejecting, setRejecting] = useState(false);
   const [comment, setComment] = useState('');
   const [busy, setBusy] = useState(false);
+  const [choice, setChoice] = useState<number | null>(null);
+  const choosing = a.options.length > 0;
   const decide = async (approved: boolean) => {
     setBusy(true);
     try {
-      await api.harness.decide(projectId, a.id, approved, approved ? '' : comment.trim());
-      toast(approved ? '승인했습니다. 연구팀이 이어서 진행합니다.' : '거절했습니다. 연구팀에 이유를 전합니다.', 'ok');
+      await api.harness.decide(projectId, a.id, approved, approved ? '' : comment.trim(), approved ? choice : null);
+      toast(approved ? '저장했습니다. 이 결정에 따라 이어서 진행합니다.' : '거절했습니다. 이유를 반영해 이어서 진행합니다.', 'ok');
       onDone();
     } catch (e) {
       toast(errorText(e), 'err');
@@ -44,7 +46,7 @@ export function ApprovalRow({
         {a.reason ? <LongText text={a.reason} lines={3} className="tm-appr-why" /> : null}
         <div className="tm-appr-meta">
           <span>{ago(a.createdAt)}</span>
-          {a.taskId === null ? null : <AppLink href={`/?task=${a.taskId}`}>맡긴 작업 보기</AppLink>}
+          {a.taskId === null ? null : <AppLink href={`/?task=${a.taskId}`}>작업 보기</AppLink>}
         </div>
       </div>
       {rejecting ? null : (
@@ -54,14 +56,35 @@ export function ApprovalRow({
               {open ? '제안 접기' : '제안 보기'}
             </button>
           ) : null}
-          <button type="button" className="btn sm" disabled={busy} onClick={() => setRejecting(true)}>
-            거절
-          </button>
-          <button type="button" className="btn sm primary" disabled={busy} onClick={() => void decide(true)}>
-            승인
+          {SERVER_APPROVAL_KINDS.includes(a.kind) && choosing ? null : (
+            <button type="button" className="btn sm" disabled={busy} onClick={() => setRejecting(true)}>
+              거절
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn sm primary"
+            disabled={busy || (choosing && choice === null)}
+            onClick={() => void decide(true)}
+          >
+            {choosing ? '결정' : '승인'}
           </button>
         </div>
       )}
+      {choosing && !rejecting ? (
+        <fieldset className="tm-opts">
+          <legend className="sr-only">선택지</legend>
+          {a.options.map((o, i) => (
+            <label key={o.label}>
+              <input type="radio" name={`appr-${a.id}`} checked={choice === i} onChange={() => setChoice(i)} />
+              <span>
+                <b>{o.label}</b>
+                <span className="muted">{o.effect}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      ) : null}
       {open && a.proposal ? <pre className="tm-code tm-appr-prop">{a.proposal}</pre> : null}
       {rejecting ? (
         <div className="tm-appr-no">
@@ -74,7 +97,7 @@ export function ApprovalRow({
             rows={2}
             value={comment}
             onChange={(e) => setComment(e.target.value)}
-            placeholder="이유를 적으면 연구팀이 반영합니다"
+            placeholder="이유를 적으면 에이전트가 반영합니다"
             autoFocus
           />
           <div className="row">
@@ -105,6 +128,7 @@ export function PastDecisions({ approvals }: { readonly approvals: readonly Appr
         {done.map((a) => (
           <li key={a.id}>
             <b>{a.state === 'APPROVED' ? '승인' : '거절'}</b> <span className="muted">{a.kindLabel}</span> {a.title}
+            {a.choice === null ? null : <span className="muted"> ({a.options[a.choice]?.label})</span>}
             {a.comment ? <span className="muted"> ({a.comment})</span> : null}
           </li>
         ))}

@@ -5,7 +5,7 @@ import type { ComparisonRow, ReferenceRow } from '../db/schema.ts';
 import { type CheckedComparison, checkedComparison, type CheckedEvidence } from '../record/evidence.ts';
 
 /**
- * 서재 조회 도구(`find_papers`). 대화, 실험 계획, 방향 점검, 연구팀의 모든 역할이 같은 글을 받는다. 읽기만 하고, 기록에서 바로
+ * 서재 조회 도구(`find_papers`). 대화, 실험 계획, 방향 점검, 에이전트의 모든 역할이 같은 글을 받는다. 읽기만 하고, 기록에서 바로
  * 만든다: 논문 파일을 작업 트리로 복사하면 연구 저장소의 브랜치에 섞여 올라갈 수 있다.
  */
 export const FIND_PAPERS = 'find_papers';

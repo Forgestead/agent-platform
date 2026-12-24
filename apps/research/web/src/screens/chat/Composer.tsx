@@ -1,20 +1,17 @@
-import type { HarnessStatusView } from '@api/harness.ts';
 import { CHAT_MODES, type ChatMode } from '@api/research.ts';
 import type { KeyboardEvent, RefObject } from 'react';
 
-import { hrefOf } from '../../lib/router.ts';
-import { AppLink } from '../../ui/bits.tsx';
 import { X } from '../../ui/icons.tsx';
 import { MODE_HINTS, MODE_LABELS } from './mode.ts';
 
-/** 연구팀에 하는 말의 상대: 답하는 Manager 글이나 맡긴 작업의 이름. */
+/** 답장하는 상대: 진행 에이전트의 글이나 작업의 이름. */
 export interface TeamTarget {
   readonly about: string;
 }
 
 /**
- * 아래에 붙는 입력 칸. 「보내기」(Enter)는 대화의 Claude 에게, 「연구팀에 맡기기」는 지금 대화와 함께 연구팀에 보낸다.
- * `target` 이 있으면 연구팀에 바로 말하는 중이다(되물은 것에 답하기, 맡긴 작업에 말하기).
+ * 아래에 붙는 입력 칸. 「보내기」(Enter)는 대화의 Claude 에게 간다.
+ * `target` 이 있으면 진행 중인 일에 답장하는 중이다(되물은 것에 답하기, 작업에 답장).
  */
 export function Composer({
   id,
@@ -28,9 +25,7 @@ export function Composer({
   busy,
   target,
   onCancelTarget,
-  team,
   onSend,
-  onHandOff,
 }: {
   readonly id: string;
   readonly inputRef: RefObject<HTMLTextAreaElement | null>;
@@ -44,14 +39,10 @@ export function Composer({
   readonly busy: boolean;
   readonly target: TeamTarget | null;
   readonly onCancelTarget: () => void;
-  readonly team: HarnessStatusView | null;
   readonly onSend: () => void;
-  readonly onHandOff: () => void;
 }) {
   const empty = text.trim() === '';
-  const teamOff = team !== null && !team.enabled;
   const runNoteId = `${id}-run-off`;
-  const teamNoteId = `${id}-team-off`;
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && !e.altKey) {
       e.preventDefault();
@@ -63,9 +54,9 @@ export function Composer({
       <div className="composer-box">
         {target === null ? null : (
           <div className="composer-to">
-            <span className="chip sm accent">연구팀에게</span>
+            <span className="chip sm accent">답장</span>
             <span className="composer-about">{target.about}</span>
-            <button type="button" className="icon-btn bare sm" aria-label="연구팀에 말하기 취소" onClick={onCancelTarget}>
+            <button type="button" className="icon-btn bare sm" aria-label="답장 취소" onClick={onCancelTarget}>
               <X size={13} />
             </button>
           </div>
@@ -87,7 +78,7 @@ export function Composer({
               ? '프로젝트 폴더가 없어 대화할 수 없습니다'
               : target === null
                 ? '질문하거나 할 일을 적어 주세요 (Enter 보내기)'
-                : '연구팀에 전할 내용을 적어 주세요 (Enter 보내기)'
+                : '답장할 내용을 적어 주세요 (Enter 보내기)'
           }
         />
         <div className="composer-row">
@@ -112,18 +103,6 @@ export function Composer({
             </div>
           ) : null}
           <span className="sp" />
-          {target === null ? (
-            <button
-              type="button"
-              className="btn"
-              onClick={onHandOff}
-              disabled={missing || busy || empty || team === null || teamOff}
-              aria-describedby={teamOff ? teamNoteId : undefined}
-              title={teamOff ? undefined : '이 내용을 지금 대화와 함께 연구팀에 맡깁니다. 결과는 다른 에이전트의 검증을 거칩니다'}
-            >
-              연구팀에 맡기기
-            </button>
-          ) : null}
           <button type="button" className="btn primary" onClick={onSend} disabled={missing || busy || empty}>
             {busy ? <span className="spin" aria-hidden="true" /> : null} 보내기
           </button>
@@ -133,11 +112,6 @@ export function Composer({
             {runBlocked}
           </p>
         )}
-        {teamOff ? (
-          <p id={teamNoteId} className="hint">
-            연구팀에 맡길 수 없습니다. {team.reason} {team.governance ? null : <AppLink href={hrefOf('start')}>연구 방향 정하기</AppLink>}
-          </p>
-        ) : null}
       </div>
     </div>
   );

@@ -43,7 +43,7 @@ export function ResearchJobScreen({ id }: { readonly id: number }) {
               {project !== null && (CHATS.has(j.kind) || TEAM.has(j.kind)) && (
                 <div className="actions">
                   <a className="btn main" href={CHATS.has(j.kind) ? href('research', project, 'chat') : href('research', project)}>
-                    {CHATS.has(j.kind) ? '대화로 가기' : '맡긴 작업 보기'}
+                    {CHATS.has(j.kind) ? '대화로 가기' : '작업 보기'}
                   </a>
                 </div>
               )}

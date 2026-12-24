@@ -16,6 +16,6 @@ test('안내: 비교한 편수를 늘 적고, 점검 뒤에 바뀌었으면 다�
   expect(checkNote({ checkedAt: 1, stale: true, compared: 15 })).toContain('다시 점검하세요');
 });
 
-test('맡기거나 실험으로 넘길 글에 어느 주장에서 왔는지 적는다', () => {
+test('시작하거나 실험으로 넘길 글에 어느 주장에서 왔는지 적는다', () => {
   expect(proposalIdea({ claim: 'H2' }, { title: '좁힌다', brief: '무엇을' })).toBe('H2 방향 점검에서: 좁힌다\n무엇을');
 });

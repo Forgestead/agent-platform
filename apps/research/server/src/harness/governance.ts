@@ -36,7 +36,7 @@ export const PROTECTED: readonly string[] = [
   'CLAUDE.md',
 ];
 
-/** 연구 폴더에 기준 문서가 있는가. 있어야 연구팀에 맡길 수 있다. */
+/** 연구 폴더에 기준 문서가 있는가. 있어야 자동 흐름을 쓸 수 있다. */
 export function hasGovernance(root: string | null): boolean {
   return root !== null && existsSync(join(root, CHARTER));
 }

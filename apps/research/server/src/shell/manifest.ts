@@ -11,7 +11,7 @@ const PHONE: PhoneRules = {
     '/api/system/**', // 재시작, 종료
     '/api/projects', // 폴더 등록
     '/api/projects/*', // 프로젝트 설정(셸 읽기 경로)과 지우기
-    '/api/projects/*/harness', // 연구팀 설정(자동 병합, 실행기)
+    '/api/projects/*/harness', // 에이전트 설정(자동 병합, 실행기)
     '/api/projects/*/setup', // 새 연구 시작하기(파일과 git 훅을 만들고 GitHub 에 올린다)
     '/api/projects/*/setup/**',
   ],
@@ -35,7 +35,7 @@ export function manifest(version: string): Manifest {
       { label: '실험', href: '/experiments' },
       { label: '대화', href: '/chat' },
     ],
-    search: '문헌, 실험, 발견, 할 일, 대화, 맡긴 작업',
+    search: '문헌, 실험, 발견, 할 일, 대화, 작업',
     phone: PHONE,
   };
 }

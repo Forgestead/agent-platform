@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 
+import { UsageLimitError } from '@forgestead/agent-core/claude/types.ts';
 import type { JobContext } from '@forgestead/agent-core/jobs/queue.ts';
 import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 import { log } from '@forgestead/agent-core/log.ts';
@@ -7,24 +8,17 @@ import { log } from '@forgestead/agent-core/log.ts';
 import { HARNESS_JOB_LABELS, MAX_FIX_ROUNDS, ROLE_LABELS, type Submission, TERMINAL_TASK_STATES } from '../api/harness.ts';
 import type { HarnessRunRow, HarnessTaskRow } from '../db/schema.ts';
 import { agentGuide, type AgentRunResult, type HarnessContext, mainSnapshot, runAgent } from './agent-run.ts';
-import { judgeCriteria } from './goal.ts';
 import { SCOPE, scopeChangeNeedsApproval } from './governance.ts';
-import { type HarnessToolHost, refusingHost } from './harness-tools.ts';
-import { fixPrompt, hookPrompt, rejectedProtectedPrompt, runsDonePrompt, startPrompt, systemPrompt } from './prompts.ts';
+import { mayStart } from './loop-progress.ts';
+import { issuesText, resumedPrompt, systemPrompt } from './prompts.ts';
 import { publishTask } from './publish.ts';
 import { protectedChanges } from './roles.ts';
 import { verifyTask } from './verify-flow.ts';
+import { workerHost, type WorkInput, type WorkMode, workPrompt } from './work-turn.ts';
 
-/** 작업자 차례의 종류. */
-export type WorkMode = 'start' | 'fix' | 'hook' | 'runs-done' | 'rejected';
+/** 끊긴 작업을 이어서 하는 최대 횟수. */
+const MAX_RESTARTS = 3;
 
-export interface WorkInput {
-  readonly projectId: number;
-  readonly taskId: number;
-  readonly mode: WorkMode;
-  /** hook: 훅 출력, rejected: 되돌릴 파일 목록과 사람 말. */
-  readonly note?: string;
-}
 export interface VerifyInput {
   readonly projectId: number;
   readonly taskId: number;
@@ -37,21 +31,97 @@ export interface VerifyInput {
 export class TaskFlow {
   readonly #c: HarnessContext;
   readonly #notify: (projectId: number, text: string) => void;
+  /** 알릴 말은 없지만 사람을 기다리거나 그만둔 일: 자동 진행이 다음 일로 넘어간다. */
+  readonly #parked: (projectId: number) => void;
+  #closing = false;
 
-  constructor(c: HarnessContext, notify: (projectId: number, text: string) => void) {
+  constructor(c: HarnessContext, notify: (projectId: number, text: string) => void, parked: (projectId: number) => void) {
     this.#c = c;
     this.#notify = notify;
+    this.#parked = parked;
   }
 
   /** 작업을 줄에 넣는다. */
-  submitWork(task: HarnessTaskRow, mode: WorkMode, note?: string): Job {
-    const input: WorkInput = { projectId: task.projectId, taskId: task.id, mode, ...(note === undefined ? {} : { note }) };
+  submitWork(task: HarnessTaskRow, mode: WorkMode, note?: string, resumed = false): Job {
+    const input: WorkInput = {
+      projectId: task.projectId,
+      taskId: task.id,
+      mode,
+      ...(note === undefined ? {} : { note }),
+      ...(resumed ? { resumed } : {}),
+    };
     return this.#c.queue.submit('H_WORK', String(task.projectId), `${ROLE_LABELS[task.role]}: #${task.id} ${task.title}`, input);
   }
 
   #submitVerify(task: HarnessTaskRow): Job {
     const input: VerifyInput = { projectId: task.projectId, taskId: task.id };
     return this.#c.queue.submit('H_VERIFY', String(task.projectId), `${HARNESS_JOB_LABELS.H_VERIFY}: #${task.id} ${task.title}`, input);
+  }
+
+  /** 서버를 끄는 중이다. 끊긴 차례를 취소로 적지 않고 다음 기동에 이어 간다. */
+  close(): void {
+    this.#closing = true;
+  }
+
+  /** 멈춰 있던 작업을 이어 간다: 시작하지 않은 것, 기다리던 실험이 끝난 것, 앞 프로세스에서 끊긴 것. */
+  wake(projectId: number): void {
+    for (const task of this.#c.store.openTasks().filter((t) => t.projectId === projectId && !this.#hasJob(t))) {
+      switch (task.state) {
+        case 'QUEUED':
+          this.submitWork(task, 'start');
+          break;
+        case 'WAITING_RUN':
+          this.#runsDone(task);
+          break;
+        default:
+      }
+    }
+  }
+
+  /** 앞 프로세스에서 차례가 끊긴 작업을 그 자리에서 다시 한다. 되풀이해 끊기면 실패로 닫는다. */
+  recover(task: HarnessTaskRow): void {
+    if (this.#hasJob(task)) {
+      return;
+    }
+    if (task.restarts >= MAX_RESTARTS) {
+      this.#fail(task, `이어서 하던 중 ${MAX_RESTARTS}번 끊겼습니다. 로그를 확인하고 다시 요청해 주세요.`);
+      return;
+    }
+    const again = this.#c.store.updateTask(task.id, { restarts: task.restarts + 1 });
+    switch (task.state) {
+      case 'WORKING':
+      case 'FIXING': {
+        const last = this.#lastWork(task);
+        this.submitWork(again, last?.mode ?? 'start', last?.note, true);
+        break;
+      }
+      case 'COMMITTING':
+        void this.commit(again).catch((e: unknown) => this.#fail(again, `커밋하지 못했습니다: ${(e as Error).message}`));
+        break;
+      case 'VERIFYING':
+        this.#submitVerify(again);
+        break;
+      default:
+    }
+  }
+
+  #hasJob(task: HarnessTaskRow): boolean {
+    return this.#c.jobStore
+      .list({ scope: String(task.projectId), kinds: ['H_WORK', 'H_VERIFY'], statuses: ['QUEUED', 'RUNNING'] })
+      .some((j) => (j.input as { taskId?: number }).taskId === task.id);
+  }
+
+  /** 그 작업이 마지막으로 받은 차례. */
+  #lastWork(task: HarnessTaskRow): WorkInput | null {
+    const mine = this.#c.jobStore
+      .list({ scope: String(task.projectId), kinds: ['H_WORK'], limit: 200 })
+      .filter((j) => (j.input as WorkInput).taskId === task.id)
+      .sort((a, b) => b.id - a.id);
+    return (mine[0]?.input as WorkInput | undefined) ?? null;
+  }
+
+  #paused(projectId: number): boolean {
+    return !mayStart(this.#c.store.settings(projectId).auto);
   }
 
   /** 작업자 차례(H_WORK 처리기). */
@@ -62,15 +132,19 @@ export class TaskFlow {
     if (TERMINAL_TASK_STATES.includes(task.state)) {
       return null;
     }
+    if (input.mode === 'start' && input.resumed !== true && this.#paused(task.projectId)) {
+      return null; // 일시정지: 재개하면 `wake` 가 다시 넣는다
+    }
     try {
       task = await this.#prepare(task);
       s.setState(task.id, input.mode === 'start' ? 'WORKING' : 'FIXING');
       const root = this.#c.projects.requireFolder(task.projectId).root;
       let submitted: Submission | null = null;
-      const toolHost = this.#workerHost(task, (sub) => {
+      const toolHost = workerHost(this.#c, task, (sub) => {
         submitted = sub;
       });
-      const prompt = this.#workPrompt(task, input);
+      const base = workPrompt(this.#c, task, input);
+      const prompt = input.resumed === true ? resumedPrompt(base) : base;
       const result = await runAgent(this.#c, ctx, {
         role: task.role,
         projectId: task.projectId,
@@ -78,7 +152,7 @@ export class TaskFlow {
         prompt,
         appendSystemPrompt: systemPrompt(task.role, await agentGuide(this.#c, root, task.role), await mainSnapshot(this.#c, root)),
         host: toolHost,
-        session: input.mode === 'start' ? null : task.sessionId,
+        session: input.mode === 'start' && input.resumed !== true ? null : task.sessionId,
         allowProtected: this.#approved(task),
       });
       task = s.updateTask(task.id, { sessionId: result.sessionId });
@@ -100,38 +174,17 @@ export class TaskFlow {
       await this.commit(task);
       return result;
     } catch (e) {
-      if (!ctx.signal.aborted) {
+      if (e instanceof UsageLimitError && !ctx.signal.aborted) {
+        // 줄이 한도가 풀릴 때까지 쉰다. 그 뒤에 같은 차례를 이어서 한다
+        const kept = e.run === null ? s.task(task.id) : s.updateTask(task.id, { sessionId: e.run.sessionId });
+        this.submitWork(kept, input.mode, input.note, true);
+      } else if (!ctx.signal.aborted) {
         this.#fail(s.task(task.id), `작업자 실행 실패: ${(e as Error).message}`);
-      } else {
+      } else if (!this.#closing) {
         s.setState(task.id, 'CANCELLED', '중단했습니다.');
+        this.#parked(task.projectId);
       }
       throw e;
-    }
-  }
-
-  #workPrompt(task: HarnessTaskRow, input: WorkInput): string {
-    switch (input.mode) {
-      case 'start':
-        return startPrompt(task);
-      case 'fix': {
-        const report = this.#c.store.latestReport(task.id, task.iteration - 1);
-        return report === null ? startPrompt(task) : fixPrompt(task, report);
-      }
-      case 'hook':
-        return hookPrompt(task, input.note ?? '');
-      case 'rejected':
-        return rejectedProtectedPrompt(
-          task,
-          (input.note ?? '').split('\n').filter((l) => l !== ''),
-          null,
-        );
-      case 'runs-done': {
-        const ids = (task.submission as Submission | null)?.awaitRuns ?? [];
-        return runsDonePrompt(
-          task,
-          ids.map((id) => this.#c.runs.statusText(id)),
-        );
-      }
     }
   }
 
@@ -158,81 +211,18 @@ export class TaskFlow {
     return task.approvalId !== null && this.#c.store.approval(task.approvalId).state === 'APPROVED';
   }
 
-  #workerHost(task: HarnessTaskRow, onSubmit: (s: Submission) => void): HarnessToolHost {
-    const c = this.#c;
-    return {
-      ...refusingHost('이 역할은 쓸 수 없는 도구입니다.'),
-      findPapers: (q) => c.findPapers(task.projectId, q),
-      submitWork: (sub) => {
-        for (const id of sub.awaitRuns) {
-          const run = c.store.run(id);
-          if (run.taskId !== task.id) {
-            throw new Error(`실행 ${id} 은 이 작업의 실행이 아닙니다.`);
-          }
-        }
-        onSubmit(sub);
-        return '받았습니다. 플랫폼이 커밋하고 검증에 넘깁니다. 이제 끝내면 됩니다.';
-      },
-      startRun: async (a) => {
-        const current = c.store.task(task.id);
-        if (current.worktree === null || current.branch === null) {
-          throw new Error('작업 트리가 없습니다.');
-        }
-        const judge = judgeCriteria(await mainSnapshot(c, c.projects.requireFolder(task.projectId).root), task.claims);
-        if (a.purpose === 'judge' && (judge.claims.length === 0 || judge.missing.length > 0)) {
-          throw new Error(
-            judge.claims.length === 0
-              ? '이 작업이 받치는 하위 주장이 없어 판정할 수 없습니다. purpose를 explore로 하세요.'
-              : `확정된 판정 기준이 없는 주장입니다: ${judge.missing.join(', ')}. 기준을 확정한 뒤 판정하거나 purpose를 explore로 하세요(R3).`,
-          );
-        }
-        const run = await c.runs.start({
-          projectId: task.projectId,
-          taskId: task.id,
-          worktree: current.worktree,
-          branch: current.branch,
-          sha: current.headSha ?? current.baseSha ?? 'HEAD',
-          executorSetting: c.store.settings(task.projectId).executor,
-          profile: a.profile,
-          purpose: a.purpose,
-          claims: judge.claims,
-          criteria: judge.criteria,
-          params: a.params,
-          push: async () => {
-            // 원격 실행은 커밋된 코드로 돈다: 지금까지의 변경을 커밋해 올린다
-            const committed = await c.git.commitAll(current.worktree ?? '', `agent(${task.role}): 실험 실행 전 상태 (작업 #${task.id})`);
-            if (!committed.ok && (await c.git.changedFiles(current.worktree ?? '')).length > 0) {
-              throw new Error(`실행 전 커밋이 규칙 검사에 막혔습니다:\n${committed.output}`);
-            }
-            if (committed.sha !== null) {
-              c.store.updateTask(task.id, { headSha: committed.sha });
-            }
-            await c.git.push(current.worktree ?? '', current.branch ?? '');
-          },
-        });
-        return `실행 ${run.id} 을 접수했습니다(${run.executor}). 결과 폴더: ${run.runDir}. ${
-          run.kind === 'measure' ? '측정 실험은 이 차례가 끝나고 PC가 조용해진 뒤 시작합니다. 기다리지 말고' : '오래 걸리면'
-        } submit_work 의 awaitRuns 에 ${run.id} 을 적고 끝내세요.`;
-      },
-      runStatus: (a) => {
-        const run = c.store.run(a.runId);
-        if (run.projectId !== task.projectId) {
-          throw new Error('이 프로젝트의 실행이 아닙니다.');
-        }
-        return c.runs.statusText(a.runId);
-      },
-    };
-  }
-
   /** 실험 실행이 끝났을 때: 그것을 기다리던 작업이 모두 끝났으면 작업자를 다시 부른다. */
   onRunFinished(run: HarnessRunRow): void {
     if (run.taskId === null) {
       return;
     }
     const task = this.#c.store.task(run.taskId);
-    if (task.state !== 'WAITING_RUN') {
-      return;
+    if (task.state === 'WAITING_RUN' && !this.#paused(task.projectId)) {
+      this.#runsDone(task);
     }
+  }
+
+  #runsDone(task: HarnessTaskRow): void {
     const ids = (task.submission as Submission | null)?.awaitRuns ?? [];
     if (ids.every((id) => !['STARTING', 'RUNNING'].includes(this.#c.store.run(id).state))) {
       this.submitWork(task, 'runs-done');
@@ -257,6 +247,7 @@ export class TaskFlow {
           proposal: `바뀐 파일:\n${changed.map((f) => `- ${f}`).join('\n')}\n\n작업 트리: ${wt}`,
         });
         s.updateTask(task.id, { state: 'AWAITING_APPROVAL', approvalId: approval.id });
+        this.#parked(task.projectId);
         return;
       }
     }
@@ -271,8 +262,9 @@ export class TaskFlow {
         this.submitWork(next, 'hook', result.output);
         return;
       }
-      task = s.updateTask(task.id, { headSha: result.sha });
     }
+    // 실험을 돌리기 전이나 끊기기 전에 이미 커밋한 것도 있다
+    task = s.updateTask(task.id, { headSha: await this.#c.git.head(wt) });
     s.setState(task.id, 'VERIFYING');
     this.#submitVerify(task);
   }
@@ -330,7 +322,9 @@ export class TaskFlow {
       }
       return run;
     } catch (e) {
-      if (!ctx.signal.aborted) {
+      if (e instanceof UsageLimitError && !ctx.signal.aborted) {
+        this.#submitVerify(s.task(task.id));
+      } else if (!ctx.signal.aborted) {
         this.#fail(s.task(task.id), `검증 실행 실패: ${(e as Error).message}`);
       }
       throw e;
@@ -345,6 +339,16 @@ export class TaskFlow {
       cleanup: (t) => this.#cleanup(t),
       merged: (t) => this.#c.onMerged(t),
     });
+  }
+
+  /** 앞 프로세스에서 끊긴 PR 올리기와 병합을 이어 간다. 사람이 병합하기로 한 것은 그대로 둔다. */
+  resumePublish(task: HarnessTaskRow): void {
+    if (task.prNumber !== null && !this.#c.store.settings(task.projectId).autoMerge) {
+      return;
+    }
+    void this.publish(task).catch((e: unknown) =>
+      this.#fail(this.#c.store.task(task.id), `PR 을 올리거나 병합하지 못했습니다: ${(e as Error).message}`),
+    );
   }
 
   /** 파일을 바꾸지 않은 결론이 검증을 통과했다. PR 없이 끝낸다. */
@@ -376,6 +380,20 @@ export class TaskFlow {
 
   #escalate(task: HarnessTaskRow, reason: string): void {
     this.#c.store.setState(task.id, 'ESCALATED', reason);
+    const issues = this.#c.store.latestReport(task.id, task.iteration)?.issues ?? [];
+    this.#c.store.addApproval({
+      projectId: task.projectId,
+      taskId: task.id,
+      kind: 'dispute',
+      title: `「${task.title}」의 결과를 어떻게 할지 정해 주세요`,
+      reason,
+      proposal: issues.length === 0 ? '' : `검증에서 나온 문제:\n${issuesText(issues)}`,
+      claims: task.claims,
+      options: [
+        { label: '새로 다시 하기', effect: '이 결과는 쓰지 않고, 검증 의견을 반영한 새 작업으로 다시 합니다.' },
+        { label: '이 결과 버리기', effect: '이 결과는 쓰지 않고 다른 일로 넘어갑니다.' },
+      ],
+    });
     this.#notify(task.projectId, `작업 #${task.id}「${task.title}」은 사람 판단이 필요합니다: ${reason}`);
   }
 
@@ -388,5 +406,6 @@ export class TaskFlow {
         this.#c.queue.abort(job.id);
       }
     }
+    this.#parked(task.projectId);
   }
 }

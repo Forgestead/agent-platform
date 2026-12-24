@@ -68,7 +68,7 @@ export function jobRoutes(app: Hono, s: Services): void {
     return c.json(chatTurns(s, pathId(c.req.param('id'))));
   });
 
-  /** 대화 화면의 한 줄기: 대화 차례, 연구팀의 글, 맡긴 작업을 시각순으로. */
+  /** 대화 화면의 한 줄기: 대화 차례, 진행 에이전트의 글, 작업을 시각순으로. */
   app.get('/api/projects/:id/flow', (c) => {
     const id = pathId(c.req.param('id'));
     const items = mergeFlow(chatTurns(s, id), s.harnessStore.messages(id), s.harnessStore.tasks(id).map(taskView), s.handoffs.list(id));
@@ -83,7 +83,7 @@ export function jobRoutes(app: Hono, s: Services): void {
     return c.json(chatTurn(s, job, s.projects.get(id).root), 202);
   });
 
-  /** 새 대화: 다음 글부터 대화와 연구팀 Manager 가 함께 새 세션으로 시작한다. */
+  /** 새 대화: 다음 글부터 대화와 진행 에이전트 가 함께 새 세션으로 시작한다. */
   app.post('/api/projects/:id/chat/reset', (c) => {
     const id = pathId(c.req.param('id'));
     s.jobs.resetChat(id);

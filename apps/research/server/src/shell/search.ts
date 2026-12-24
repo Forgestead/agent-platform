@@ -5,7 +5,7 @@ import { CHAT_KINDS } from '../api/research.ts';
 import type { Services } from '../boot/services.ts';
 import { CHAT_TURNS } from '../http/job-routes.ts';
 
-/** 통합 화면의 전체 검색: 문헌, 검색 후보, 실험, 발견, 할 일, 대화, 맡긴 작업. */
+/** 통합 화면의 전체 검색: 문헌, 검색 후보, 실험, 발견, 할 일, 대화, 작업. */
 export function shellSearch(s: Services, query: string): SearchResult {
   return buildSearch(query, searchTerms(query).length === 0 ? [] : s.projects.list().flatMap((p) => docsOf(s, p.id, p.name)));
 }
@@ -75,7 +75,7 @@ function docsOf(s: Services, projectId: number, place: string): SearchDoc[] {
     })),
     ...s.harnessStore.tasks(projectId).map((t) => ({
       id: `task-${t.id}`,
-      kind: '맡긴 작업',
+      kind: '작업',
       title: t.title,
       place,
       href: at('/', `&task=${t.id}`),

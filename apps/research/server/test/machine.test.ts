@@ -96,6 +96,7 @@ test('측정 실험: 도는 에이전트가 끝나기를 기다리고, 바쁜 �
     retryMs: 20,
     signal: new ReadySignal(),
     lastMs: 40 * 60_000,
+    closed: () => null,
     onWait: (w) => waits.push(w),
   });
   await Bun.sleep(5);
@@ -139,6 +140,7 @@ test('서버에 연결되지 않으면 「지금 시작」으로도 넘기지 �
     retryMs: 5,
     signal,
     lastMs: null,
+    closed: () => null,
     onWait: (w) => waits.push(w),
   });
   signal.force();

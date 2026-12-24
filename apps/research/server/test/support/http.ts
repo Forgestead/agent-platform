@@ -51,7 +51,7 @@ export function httpRig(
     readonly config?: Partial<AppConfig>;
     readonly harness?: Pick<
       ServicesOptions,
-      'git' | 'gitHost' | 'executor' | 'probe' | 'runRetryMs' | 'runSampleMs' | 'ciPollMs' | 'ciTimeoutMs'
+      'git' | 'gitHost' | 'executor' | 'probe' | 'runRetryMs' | 'runSampleMs' | 'ciPollMs' | 'ciTimeoutMs' | 'now'
     >;
   } = {},
 ): HttpRig {
@@ -131,7 +131,14 @@ export function httpRig(
       replies = next;
       used = 0;
     },
-    idle: () => s.jobs.queue.idle(),
+    async idle() {
+      // 끝난 작업이 다음 바퀴를 부르고, 그 바퀴가 다시 작업을 넣는다
+      for (let i = 0; i < 3; i++) {
+        await s.jobs.queue.idle();
+        await s.harness.loop.idle();
+      }
+      await s.jobs.queue.idle();
+    },
     folder(name = 'study') {
       const dir = join(temp('ra-http-'), name);
       mkdirSync(dir);
@@ -144,7 +151,9 @@ export function httpRig(
       return { id: body.project.id, root: body.project.root };
     },
     async close() {
+      s.harness.close();
       await s.jobs.close();
+      await s.harness.loop.idle();
       database.close();
       for (const d of dirs.splice(0)) {
         rmSync(d, { recursive: true, force: true });

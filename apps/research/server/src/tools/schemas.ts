@@ -134,7 +134,7 @@ export const saveClaimCheckShape = {
             brief: text('맡겼을 때 바로 시작할 수 있는 내용: 무엇을, 왜, 무엇이 나오면 끝인지', 2000),
             route: z
               .enum(PROPOSAL_ROUTES)
-              .describe('EXPERIMENT 작은 실험 하나로 확인할 일, TEAM 연구팀이 할 일(문서, 문헌, 분석, 주장이나 범위를 고치는 제안)'),
+              .describe('EXPERIMENT 작은 실험 하나로 확인할 일, TEAM 다른 에이전트가 할 일(문서, 문헌, 분석, 주장이나 범위를 고치는 제안)'),
           })
           .optional()
           .describe('할 일이 없으면 뺀다. 억지로 만들지 않는다'),
@@ -252,8 +252,8 @@ export const setStageShape = {
     .describe('연구 단계: TOPIC 주제, LITERATURE 문헌 조사, HYPOTHESIS 가설, DESIGN 설계, EXPERIMENT 실험, ANALYSIS 분석, WRITING 작성'),
 };
 
-export const suggestHandoffShape = {
-  title: line('맡길 일의 짧은 제목', 120),
-  brief: text('맡길 내용: 무엇을 해서 무엇이 나오면 끝인지(사람이 고칠 수 있다)', 4000),
-  reason: line('연구팀에 맡기는 것이 나은 이유 한 문장'),
+export const startWorkShape = {
+  title: line('할 일의 짧은 제목', 120),
+  brief: text('무엇을 해서 무엇이 나오면 끝인지. 이 대화를 보지 않은 에이전트가 알아듣게', 4000),
+  reason: line('여기서 바로 하지 않고 넘기는 이유 한 문장'),
 };

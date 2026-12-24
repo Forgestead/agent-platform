@@ -145,8 +145,8 @@ const CHAT_TOOLS: readonly ResearchToolName[] = [
   'add_todo',
   'set_stage',
   'propose_experiment',
-  // 제안만 남긴다. Manager 를 부르는 것은 사람의 「맡기기」다
-  'suggest_handoff',
+  // 답이 끝나면 진행 에이전트에게 넘어간다. 핵심 주장과 기준을 바꾸는 일은 거기서 사람의 승인을 받는다
+  'start_work',
   'find_papers',
 ];
 

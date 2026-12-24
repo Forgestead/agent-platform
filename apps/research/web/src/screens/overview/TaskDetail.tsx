@@ -11,7 +11,7 @@ import { toast } from '../../ui/toast.tsx';
 import { progressText } from '../experiments/series.ts';
 import { taskNote } from './TasksCard.tsx';
 
-/** 맡긴 작업 하나(`/?task=3`): 단계, 목표, 제출 내용, 검증 보고서(차수마다), 이 작업의 실험. */
+/** 작업 하나(`/?task=3`): 단계, 목표, 제출 내용, 검증 보고서(차수마다), 이 작업의 실험. */
 export function TaskDetail({ projectId, taskId }: { readonly projectId: number; readonly taskId: number }) {
   const res = useResource(`h-task:${taskId}`, (signal) => api.harness.task(projectId, taskId, signal), {
     projectId,
@@ -21,7 +21,7 @@ export function TaskDetail({ projectId, taskId }: { readonly projectId: number; 
   const cancel = async () => {
     if (
       !(await confirmAsk({
-        title: '맡긴 작업 취소',
+        title: '작업 취소',
         body: '작업을 멈추고 취소합니다. 브랜치와 기록은 남습니다.',
         ok: '작업 취소',
         danger: true,
@@ -65,7 +65,7 @@ export function TaskDetail({ projectId, taskId }: { readonly projectId: number; 
             {d.task.error === null ? null : <div className="form-err">{d.task.error}</div>}
           </section>
           <section className="card">
-            <h2 className="card-h">맡긴 내용</h2>
+            <h2 className="card-h">할 일</h2>
             <dl className="tm-kv">
               <dt>담당</dt>
               <dd>{WORKER_NAMES[d.task.role]}</dd>

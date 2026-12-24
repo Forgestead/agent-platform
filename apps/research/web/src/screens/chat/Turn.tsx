@@ -26,7 +26,7 @@ export function Turn({
   readonly t: ChatTurn;
   readonly projectId: number;
   readonly highlight: boolean;
-  /** 답 아래에 붙는 것(연구팀에 맡기기 제안). */
+  /** 답 아래에 붙는 것(이어서 할 일). */
   readonly children?: ReactNode;
 }) {
   const active = t.status === 'RUNNING' || t.status === 'QUEUED';

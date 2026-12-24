@@ -2,13 +2,14 @@ import { join } from 'node:path';
 
 import type { PlanUsage } from '@forgestead/agent-core/api/usage.ts';
 import { type RunClaude, runClaude } from '@forgestead/agent-core/claude/runner.ts';
+import { isFinished, type Job } from '@forgestead/agent-core/jobs/schema.ts';
 import { log } from '@forgestead/agent-core/log.ts';
 import { MaintainService } from '@forgestead/agent-core/maintain/service.ts';
 import { supervised } from '@forgestead/agent-core/platform/run-mode.ts';
 import type { RunningProgram } from '@forgestead/agent-core/platform/running-build.ts';
 import { repeat } from '@forgestead/agent-core/platform/schedule.ts';
 
-import { FINDING_MAX } from '../api/research.ts';
+import { CHAT_KINDS, FINDING_MAX } from '../api/research.ts';
 import { APP_NAME, SERVER_PACKAGE } from '../app-info.ts';
 import { type AppConfig, ENV_KEYS } from '../config/config.ts';
 import type { ResearchDatabase } from '../db/open.ts';
@@ -18,10 +19,10 @@ import { ExperimentService } from '../experiment/experiment-service.ts';
 import type { Executor } from '../harness/executor.ts';
 import { type GitOps, LocalGit } from '../harness/git.ts';
 import { GhCli, type GitHost } from '../harness/github.ts';
-import { judgeCriteria } from '../harness/goal.ts';
 import { hasGovernance, liveClaims } from '../harness/governance.ts';
 import { HandoffStore, teamGuide } from '../harness/handoff.ts';
 import { HarnessService } from '../harness/harness-service.ts';
+import { RoundStore } from '../harness/round-store.ts';
 import { RunService } from '../harness/runs.ts';
 import { HarnessStore } from '../harness/store.ts';
 import { JobService } from '../jobs/job-service.ts';
@@ -101,6 +102,8 @@ export interface ServicesOptions {
   /** PR 검사를 다시 보는 간격과 상한(시험이 줄인다). */
   readonly ciPollMs?: number;
   readonly ciTimeoutMs?: number;
+  /** 자동 진행이 보는 시각(시험이 바꾼다). */
+  readonly now?: () => number;
   /** 지금 도는 프로그램(「재시작 적용」 판정). `main.ts` 가 가장 먼저 잡아 넘긴다. */
   readonly program?: RunningProgram;
   /** Claude 구독 사용률(기다리지 않는다). 없으면 모르는 것으로 본다. `main.ts` 가 core `knownPlan` 을 넘긴다. */
@@ -114,6 +117,34 @@ function recordMerged(records: RecordService, task: HarnessTaskRow): void {
     records.addFinding(task.projectId, { text: text.slice(0, FINDING_MAX), sourceKind: 'TASK', sourceId: String(task.id) });
   } catch (e) {
     log.warn(`작업 #${task.id} 의 결과를 발견으로 남기지 못했습니다: ${(e as Error).message}`);
+  }
+}
+
+/**
+ * 대화나 계획이 끝났다. 대화가 남긴 할 일을 진행 에이전트에게 넘기고, 자동 진행 중이면 판정 기준이 확정된 주장의 실험은 묻지 않고
+ * 시작한다(기준과 설정은 이미 사람이 승인했다). 나머지 실험은 전처럼 사람의 승인을 기다린다.
+ */
+function afterPlan(
+  job: Job,
+  s: { readonly jobs: JobService; readonly harness: HarnessService; readonly experiments: ExperimentService },
+): void {
+  const projectId = Number(job.scope);
+  try {
+    s.harness.onChatEnded(job);
+    if (job.status !== 'DONE' || s.harness.loop.mode(projectId) !== 'ON') {
+      return;
+    }
+    const planned = s.experiments
+      .list(projectId)
+      .filter((e) => e.status === 'PLANNED' && e.jobId === job.id && (e.claims ?? []).length > 0);
+    for (const exp of planned) {
+      void s.harness
+        .criteria(projectId, exp.claims ?? [])
+        .then((found) => (found.length > 0 ? void s.jobs.approve(exp.id) : undefined))
+        .catch((e: unknown) => log.warn(`실험 ${exp.no} 을 저절로 시작하지 못했습니다: ${(e as Error).message}`));
+    }
+  } catch (e) {
+    log.warn(`작업 ${job.id} 뒤 할 일을 넘기지 못했습니다: ${(e as Error).message}`);
   }
 }
 
@@ -166,12 +197,12 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
     shellDenyPaths,
     claims: async (projectId) => liveClaims((await harness?.governance(projectId))?.charter ?? []),
     criteria: async (projectId, claims) => {
-      const snap = await harness?.governance(projectId);
-      const judge = snap === undefined ? null : judgeCriteria(snap, claims);
-      return judge === null || judge.claims.length === 0 || judge.missing.length > 0 ? [] : judge.criteria;
+      return (await harness?.criteria(projectId, claims)) ?? [];
     },
     teamNote: (projectId) => teamGuide(harnessStore, projectId, hasGovernance(projects.get(projectId).root)),
   });
+  const queued = jobs;
+  const { queue } = queued;
   // 하네스의 작업 트리와 실행 로그를 두는 앱 홈
   const { home } = config;
   const git = options.git ?? new LocalGit();
@@ -219,8 +250,15 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
         ),
     },
     tools.handoffs,
+    new RoundStore(db, recordEvents),
+    options.now,
   );
-  const { queue } = jobs;
+  const ready = harness;
+  jobs.events.subscribe((m) => {
+    if (m.type === 'job' && isFinished(m.job.status) && (m.job.kind === 'EXP_PLAN' || CHAT_KINDS.some((k) => k === m.job.kind))) {
+      afterPlan(m.job, { jobs: queued, harness: ready, experiments });
+    }
+  });
   const program = options.program ?? appProgram();
   const maintain = new MaintainService({
     db,
@@ -242,6 +280,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
   const watch = new PaperWatchService(db, recordEvents, projects, candidates, jobs);
   const literature = new LiteratureRunService(db, recordEvents, { projects, references, candidates, jobs }, options.lookupPauseMs);
   let stopWatch = () => {};
+  let stopLoop = () => {};
   const services = {
     ...tools,
     config,
@@ -278,11 +317,14 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
       if (closed.length > 0) {
         log.warn(`앞 실행에서 끝나지 않은 작업 ${closed.length}개를 닫았습니다.`);
       }
+      stopLoop = repeat('자동 진행', async () => services.harness.loop.tick(), { initialDelayMs: 60_000, delayMs: 60_000 });
       stopWatch = repeat('새 논문 자동 검색', () => watch.tick(), { initialDelayMs: 10_000, delayMs: 60_000 });
     },
     async stop() {
       stopWatch();
+      stopLoop();
       services.literature.close();
+      services.harness.close();
       await Promise.all([services.jobs.close(), services.maintain.close()]);
     },
   };
