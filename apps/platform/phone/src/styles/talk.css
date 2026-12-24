@@ -214,3 +214,115 @@ td code {
 .tokens tbody tr:last-child > * {
   border-bottom: 0;
 }
+
+/* 사진 */
+.photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.photos.sent {
+  justify-content: flex-end;
+}
+.photo {
+  position: relative;
+  flex: none;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.photos.sent .photo {
+  width: 104px;
+  height: 104px;
+}
+.photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 11px;
+}
+.photo.busy {
+  opacity: 0.45;
+}
+.photos .photo.none {
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+/* 보이는 것은 작아도 누르는 자리는 넓게 */
+.photo > button {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.photo > button svg {
+  width: 22px;
+  height: 22px;
+  padding: 5px;
+  border-radius: 50%;
+  background: var(--text);
+  stroke: var(--bg);
+}
+.attach {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--muted);
+}
+.attach input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+}
+.attach:focus-within {
+  outline: 2px solid var(--accent);
+}
+.photo-view {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  background: #000;
+}
+.photo-view img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.photo-view button {
+  position: absolute;
+  top: calc(var(--top) + 8px);
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+}

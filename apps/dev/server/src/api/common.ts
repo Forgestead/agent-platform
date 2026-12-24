@@ -52,3 +52,9 @@ export interface NotificationItem {
 export interface NotificationList {
   readonly items: readonly NotificationItem[];
 }
+
+/**
+ * `POST /api/research/attach`, `POST /api/workspaces/attach` — 이미지 한 장 올리기(본문 = 파일 바이트).
+ * `name` 을 메시지를 보낼 때 `attachments`(쉼표 구분)로 함께 보낸다.
+ */
+export type AttachResult = { readonly ok: true; readonly name: string } | { readonly ok: false; readonly result: string };

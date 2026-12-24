@@ -90,9 +90,6 @@ export type ResearchSubmitResult =
   | { readonly ok: true; readonly id: number; readonly rootId: number; readonly result: string }
   | { readonly ok: false; readonly result: string };
 
-/** `POST /api/research/attach` — 이미지 한 장 올리기(본문 = 파일 바이트). `name` 을 접수 때 `attachments` 로 보낸다. */
-export type AttachResult = { readonly ok: true; readonly name: string } | { readonly ok: false; readonly result: string };
-
 /** `POST /api/routines/run` — 루틴을 지금 한 번 실행. 접수된 질의 id. */
 export type RoutineRunResult =
   { readonly ok: true; readonly result: string; readonly jobId: number } | { readonly ok: false; readonly result: string };

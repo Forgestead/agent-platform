@@ -99,10 +99,12 @@ test('폰에서 설정과 폴더 등록을 막고, 일과 작업 공간의 대�
   }
   for (const path of [
     '/api/workspaces/3/ask',
+    '/api/workspaces/attach',
     '/api/workspaces/approvals/3',
     '/api/workspaces/turns/3/abort',
     '/api/agent/reply',
     '/api/research',
+    '/api/research/attach',
     '/api/routines',
   ]) {
     expect([path, blocked(path)]).toEqual([path, false]);

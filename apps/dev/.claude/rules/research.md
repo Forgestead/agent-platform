@@ -25,7 +25,6 @@ paths:
 | `view.ts`             | 조회, 고를 것, 첨부 정리    |
 | `job-store.ts`        | `research_job` 테이블       |
 | `job.ts`              | 상태, 화면용 모양 `jobView` |
-| `attachments.ts`      | 첨부 이미지                 |
 | `prompts.ts`          | 프롬프트                    |
 | `texts.ts`            | 순수 함수                   |
 | `scheduler.ts`        | 주기 작업                   |
@@ -124,7 +123,7 @@ paths:
 
 ## 이미지 첨부
 
-**이미지 첨부**는 `attachments.ts` 의 `ResearchAttachments` 가 맡는다.
+**이미지 첨부**는 작업 공간과 함께 쓰는 `attach/images.ts` 의 `ImageAttachments` 가 맡는다.
 
 1. 화면이 `POST /api/research/attach` 로 올린다. 본문은 파일 바이트다.
 2. 서버가 `research-attach/tmp/<uuid>.<확장자>` 에 받아 둔다.
@@ -148,6 +147,7 @@ paths:
 - 파일 이름은 서버가 정한다. 올린 쪽의 이름과 경로는 믿지 않는다.
 - 항목마다 따로라 후속 질문이 물려받지 않는다.
 - 루틴에는 첨부가 없다.
+- 모바일은 큰 사진을 줄여 올린다(`apps/platform/phone/src/lib/photos.ts`). 올리는 경로와 응답을 바꾸면 거기도 고친다.
 
 ## 주기 작업
 

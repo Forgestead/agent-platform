@@ -5,6 +5,7 @@ import { useMemo, useRef, useState } from 'react';
 
 import { useAsleep } from '../../lib/awake.tsx';
 import type { ScreenProps } from '../../shell/screen-views.tsx';
+import { AttachBar, ImageIcon } from '../../ui/attachments.tsx';
 import { Send } from '../../ui/icons.tsx';
 import { SplitBody } from '../../ui/SplitBody.tsx';
 import { Asks } from './Asks.tsx';
@@ -88,16 +89,28 @@ export function Workspace({ hash }: ScreenProps) {
             {cur !== null ? <Asks pending={conv.pending} onDecide={(id, act, msg) => void decide(id, act, msg)} /> : null}
             {cur !== null ? (
               <div className="winput">
+                <AttachBar id="wsAtt" atts={composer.atts} />
                 <textarea
-                  className="in"
+                  className={`in ${composer.atts.dropping ? 'drop' : ''}`}
                   id="wsIn"
                   ref={input.inputRef}
                   rows={2}
-                  placeholder="이 폴더에서 할 일을 입력하세요. 예) 3장 실험 결과 표를 최신 로그로 다시 채워 줘   (Enter 전송 · Shift+Enter 줄바꿈 · @ 파일 넣기)"
+                  placeholder="이 폴더에서 할 일을 입력하세요. 예) 3장 실험 결과 표를 최신 로그로 다시 채워 줘   (Enter 전송 · Shift+Enter 줄바꿈 · @ 파일 넣기 · 이미지 붙여넣기)"
                   value={input.text}
                   onChange={composer.onInput}
                   onKeyDown={composer.onKeyInput}
+                  {...composer.atts.textareaProps}
                 />
+                <button
+                  type="button"
+                  className="btn clip"
+                  id="wsClip"
+                  title="이미지 첨부 — 화면 캡처를 함께 보냅니다(최대 6장). 입력칸에 붙여넣기(Ctrl+V)·끌어놓기도 됩니다. 이미지는 대화가 끝나고 7일 뒤 정리됩니다."
+                  aria-label="이미지 첨부"
+                  onClick={composer.atts.pick}
+                >
+                  <ImageIcon />
+                </button>
                 <button
                   type="button"
                   className="btn primary"

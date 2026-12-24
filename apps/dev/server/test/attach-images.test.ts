@@ -5,21 +5,21 @@ import { join } from 'node:path';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
-import { contentType, imageType, MAX_FILES, ResearchAttachments } from '../src/research/attachments.ts';
+import { contentType, ImageAttachments, imageType, MAX_FILES } from '../src/attach/images.ts';
 
-/** Java `ResearchAttachmentsTest` 를 옮긴 것 + 임시 파일 정리. */
+/** Java `ImageAttachmentsTest` 를 옮긴 것 + 임시 파일 정리. */
 const bytes = (text: string) => new TextEncoder().encode(text);
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52]);
 const JPG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1]);
 
 let dir: string;
 let now: number;
-let a: ResearchAttachments;
+let a: ImageAttachments;
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'dev-agent-attach-'));
   now = Date.now();
-  a = new ResearchAttachments(dir, () => now);
+  a = new ImageAttachments(dir, () => now);
 });
 afterEach(() => {
   rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
@@ -57,16 +57,16 @@ describe('질의 첨부 이미지', () => {
   });
 
   test('질의 폴더를 찾고 지운다', () => {
-    expect(a.jobIds()).toEqual([]);
+    expect(a.ids()).toEqual([]);
     a.claim(7, [a.stage(PNG)]);
     a.claim(12, [a.stage(PNG), a.stage(JPG)]);
     a.stage(PNG); // 접수 전 임시 파일(tmp)은 질의 폴더가 아니다
-    expect(a.jobIds().sort((x, y) => x - y)).toEqual([7, 12]);
+    expect(a.ids().sort((x, y) => x - y)).toEqual([7, 12]);
 
     expect(a.delete(12)).toBe(true);
     expect(a.file(12, '1.png')).toBeNull();
     expect(existsSync(join(dir, '12'))).toBe(false);
-    expect(a.jobIds()).toEqual([7]);
+    expect(a.ids()).toEqual([7]);
     expect(a.file(7, '1.png')).not.toBeNull(); // 다른 질의 것은 그대로
     expect(a.delete(999)).toBe(true); // 없는 폴더는 이미 정리된 것으로
   });

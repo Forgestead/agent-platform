@@ -2,13 +2,16 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { clock, type Tone } from '../lib/format.ts';
 import { errorText } from '../lib/hub.ts';
+import type { PhotoPlace } from '../lib/photos.ts';
 import { Md } from './Md.tsx';
 import { Badge } from './parts.tsx';
+import { PhotoButton, PhotoTray, SentPhotos, usePhotos } from './Photos.tsx';
 import { toast } from './toast.tsx';
 
 /** 대화 한 차례: 내가 보낸 글과 답 */
 export function Turn({
   mine,
+  photos = [],
   answer,
   error,
   at,
@@ -16,6 +19,8 @@ export function Turn({
   children,
 }: {
   readonly mine: string;
+  /** 함께 보낸 사진(개발 플랫폼의 API 경로) */
+  readonly photos?: readonly string[];
   readonly answer: string | null;
   readonly error: string | null;
   readonly at?: string | number | null;
@@ -25,6 +30,7 @@ export function Turn({
 }) {
   return (
     <div className="turn">
+      <SentPhotos paths={photos} />
       <div className="bubble mine">
         <p>{mine}</p>
         <time>{clock(at)}</time>
@@ -42,22 +48,26 @@ export function Turn({
 }
 
 /**
- * 글 보내기 칸. 보내지 못하면 쓴 글을 그대로 둔다. `blocked` 는 지금 보낼 수 없는 이유다(쓰기는 된다).
+ * 글 보내기 칸. 보내지 못하면 쓴 글과 사진을 그대로 둔다. `blocked` 는 지금 보낼 수 없는 이유다(쓰기는 된다).
+ * `photosTo` 를 주면 사진을 붙일 수 있고, 올려 둔 사진의 이름(쉼표 구분)이 `send` 의 둘째 인자로 온다.
  */
 export function Composer({
   placeholder,
   send,
   blocked = null,
+  photosTo = null,
   children,
 }: {
   readonly placeholder: string;
-  readonly send: (text: string) => Promise<string | void>;
+  readonly send: (text: string, photos: string | null) => Promise<string | void>;
   readonly blocked?: string | null;
+  readonly photosTo?: PhotoPlace | null;
   readonly children?: ReactNode;
 }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
+  const photos = usePhotos(photosTo);
   useEffect(() => {
     const el = box.current;
     if (el !== null) {
@@ -68,8 +78,9 @@ export function Composer({
   const submit = async (): Promise<void> => {
     setBusy(true);
     try {
-      const done = await send(text.trim());
+      const done = await send(text.trim(), photos.names);
       setText('');
+      photos.clear();
       toEnd();
       if (typeof done === 'string') {
         toast(done);
@@ -90,7 +101,9 @@ export function Composer({
     >
       {blocked !== null && <p className="blocked">{blocked}</p>}
       {children}
+      <PhotoTray photos={photos} />
       <div className="composer-row">
+        {photosTo !== null && <PhotoButton photos={photos} />}
         <textarea
           ref={box}
           rows={1}
@@ -98,8 +111,15 @@ export function Composer({
           placeholder={placeholder}
           aria-label={placeholder}
           onChange={(e) => setText(e.target.value)}
+          onPaste={(e) => {
+            const images = [...e.clipboardData.files].filter((f) => f.type.startsWith('image/'));
+            if (photosTo !== null && images.length > 0) {
+              e.preventDefault();
+              void photos.add(images);
+            }
+          }}
         />
-        <button className="send" disabled={busy || blocked !== null || text.trim() === ''} aria-label="보내기">
+        <button className="send" disabled={busy || blocked !== null || photos.pending || text.trim() === ''} aria-label="보내기">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 19V5M5 12l7-7 7 7" />
           </svg>

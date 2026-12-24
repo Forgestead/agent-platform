@@ -1,11 +1,13 @@
+import type { AttachResult } from '@api/common.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import { type ClipboardEvent, type CSSProperties, type DragEvent, useEffect, useRef, useState } from 'react';
 
-import { api, errorText } from '../../lib/api.ts';
-import { toast } from '../../ui/toast.tsx';
+import { errorText } from '../lib/api.ts';
+import { toast } from './toast.tsx';
 
 /**
- * 질문에 붙이는 이미지(붙여넣기 · 끌어놓기 · 버튼). 고르는 즉시 서버에 올려 임시 이름을 받아 두고(`POST /api/research/attach`),
- * 질문을 보낼 때 그 이름들을 함께 보낸다. 모델은 저장된 파일을 직접 열어 본다. 새 질문과 후속 질문이 따로 쓴다.
+ * 메시지에 붙이는 이미지(붙여넣기 · 끌어놓기 · 버튼). 고르는 즉시 서버에 올려 임시 이름을 받아 두고(`upload`), 메시지를 보낼 때
+ * 그 이름들을 함께 보낸다. 모델은 저장된 파일을 직접 열어 본다. 리서치의 새 질문과 후속 질문, 작업 공간의 입력칸이 따로 쓴다.
  */
 export const ATT_MAX = 6;
 const IMAGE_TYPE = /^image\/(png|jpeg|gif|webp)$/;
@@ -43,7 +45,8 @@ export interface Attachments {
 
 let seq = 0;
 
-export function useAttachments(): Attachments {
+/** @param upload 이미지 한 장을 올리고 서버가 정한 이름을 받는다 */
+export function useAttachments(upload: (file: Blob) => Promise<AttachResult>): Attachments {
   const [list, setList] = useState<readonly Att[]>([]);
   // 올리는 동안 개수 확인·결과 반영은 지금 목록을 봐야 한다(그리기 전의 값)
   const cur = useRef<readonly Att[]>([]);
@@ -73,7 +76,7 @@ export function useAttachments(): Attachments {
         continue;
       }
       if (cur.current.length >= ATT_MAX) {
-        toast(`이미지는 질문 하나에 ${ATT_MAX}개까지 첨부할 수 있습니다`, 'err');
+        toast(`이미지는 한 번에 ${ATT_MAX}개까지 첨부할 수 있습니다`, 'err');
         break;
       }
       const key = ++seq;
@@ -83,7 +86,7 @@ export function useAttachments(): Attachments {
         remove(key);
       };
       try {
-        const r = await api.research.attach(f);
+        const r = await upload(f);
         if (r.ok) {
           // 올리는 동안 뺐으면 그대로 둔다
           update(cur.current.map((a) => (a.key === key ? { ...a, name: r.name } : a)));
@@ -158,6 +161,26 @@ export function AttachBar({ id, atts, style }: { readonly id: string; readonly a
           </button>
         </span>
       ))}
+    </div>
+  );
+}
+
+/** 보낸 메시지에 붙은 이미지들. `names` 는 응답의 쉼표 구분 이름, `base` 는 그 앞의 주소(`/api/research/3/attach`). 없으면 그리지 않는다. */
+export function SentImages({ names, base }: { readonly names: string | null; readonly base: string }) {
+  const list = (names ?? '').split(',').filter(Boolean);
+  if (list.length === 0) {
+    return null;
+  }
+  return (
+    <div className="qatt">
+      {list.map((n) => {
+        const src = appUrl(`${base}/${encodeURIComponent(n)}`);
+        return (
+          <a key={n} href={src} target="_blank" rel="noopener" title="첨부 이미지 — 클릭하면 크게 보기">
+            <img loading="lazy" src={src} alt="첨부 이미지" />
+          </a>
+        );
+      })}
     </div>
   );
 }

@@ -39,6 +39,8 @@ export interface WorkspaceTurnView {
   readonly revertedAt: string | null;
   /** 되돌리기 지점이 있다(이 차례의 변경분을 볼 수 있고 되돌릴 수 있다) */
   readonly checkpoint: boolean;
+  /** 첨부 이미지 이름(쉼표 구분) — `GET /api/workspaces/turns/:id/attach/:name`. 없거나 보관 기간이 지났으면 null */
+  readonly attachments: string | null;
   readonly createdAt: string | null;
   readonly startedAt: string | null;
   readonly finishedAt: string | null;
@@ -73,7 +75,7 @@ export interface WorkspaceThread {
   readonly running?: { readonly model: string; readonly effort: string; /** 밀리초 */ readonly startedAt: number };
 }
 
-/** `POST /api/workspaces/:id/ask` — 요청 접수(`threadId` 가 있으면 그 대화에 이어서). */
+/** `POST /api/workspaces/:id/ask` — 요청 접수(`threadId` 가 있으면 그 대화에 이어서, `attachments` 는 올려 둔 이미지 이름들). */
 export type WorkspaceAskResult =
   { readonly ok: true; readonly id: number; readonly threadId: number } | { readonly ok: false; readonly result: string };
 

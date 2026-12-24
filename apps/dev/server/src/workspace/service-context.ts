@@ -4,6 +4,7 @@ import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 
 import type { CodingAgent } from '../agent/coding-agent.ts';
 import type { McpChoice, SkillChoice } from '../api/lists.ts';
+import type { ImageAttachments } from '../attach/images.ts';
 import type { WorkspaceConfig } from '../config/workspace.ts';
 import type { IssueEventBus } from '../issue/event-bus.ts';
 import { WorkQueue } from '../issue/work-queue.ts';
@@ -14,6 +15,7 @@ import type { WorkspaceCheckpoints } from './checkpoints.ts';
 import type { Snapshot } from './files-snapshot.ts';
 import { WorkspaceFolders } from './folders.ts';
 import { WorkspaceHistory } from './history.ts';
+import { WorkspaceImages } from './images.ts';
 import { isDirectory } from './service-shared.ts';
 import type { WorkspaceStore } from './store.ts';
 import { WorkspaceTurnRun } from './turn-run.ts';
@@ -36,6 +38,7 @@ export interface WorkspaceServiceDeps {
   readonly notifications: Pick<Notifications, 'add'>;
   readonly approvals: WorkspaceApprovals;
   readonly checkpoints: WorkspaceCheckpoints;
+  readonly attachments: ImageAttachments;
   readonly models: () => AgentModels;
   /** 한도 시각 글은 걸린 적이 없으면 null(`UsageLog` 와 같다). */
   readonly usage: { isLimited(): boolean; limitUntilText(): string | null };
@@ -73,6 +76,7 @@ export class WorkspaceContext {
   readonly run: WorkspaceTurnRun;
   readonly folders: WorkspaceFolders;
   readonly history: WorkspaceHistory;
+  readonly images: WorkspaceImages;
 
   constructor(deps: WorkspaceServiceDeps) {
     this.d = deps;
@@ -85,6 +89,7 @@ export class WorkspaceContext {
     this.run = new WorkspaceTurnRun(this);
     this.folders = new WorkspaceFolders(this);
     this.history = new WorkspaceHistory(this);
+    this.images = new WorkspaceImages(this);
   }
 
   get enabled(): boolean {

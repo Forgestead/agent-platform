@@ -175,31 +175,17 @@ export class ResearchView {
   sweepAttachments(): number {
     const { config, attachments, jobs } = this.#c.d;
     const days = config.attachmentKeepDays;
-    if (!this.#c.enabled || days <= 0) {
+    if (!this.#c.enabled) {
       return 0;
     }
-    const cutoff = this.#c.now() - days * 24 * 60 * 60 * 1000;
-    let removed = 0;
-    for (const id of attachments.jobIds()) {
-      try {
+    const removed = attachments.sweep(
+      days,
+      (id) => {
         const j = jobs.find(id);
-        let expired: boolean;
-        if (j === null) {
-          expired = attachments.folderTime(id) < cutoff; // 기록이 없는 폴더: 폴더 나이로
-        } else {
-          const doneAt = jobs.threadDoneAt(j.rootId);
-          expired = doneAt !== null && doneAt.getTime() < cutoff;
-        }
-        if (expired && attachments.delete(id)) {
-          removed++;
-          if (j !== null) {
-            jobs.setAttachments(id, null);
-          }
-        }
-      } catch (e) {
-        log.warn(`질의 #${id} 첨부 정리 실패(다음 주기에 다시): ${String(e)}`);
-      }
-    }
+        return j === null ? undefined : jobs.threadDoneAt(j.rootId);
+      },
+      (id) => jobs.setAttachments(id, null),
+    );
     if (removed > 0) {
       log.info(`리서치 첨부 이미지 정리: ${removed}건(스레드 종료 후 ${days}일 경과)`);
     }

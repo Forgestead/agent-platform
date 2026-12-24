@@ -83,7 +83,7 @@ export class WorkspaceTurnRun {
       }
     }
     // 화면에서 앞선 요청의 변경을 되돌렸으면 세션은 그 사실을 모른다 — 이번 요청 앞에 알려 준다
-    let question = t.question;
+    let question = t.question + this.#c.d.attachments.promptNote(t); // 첨부 이미지가 있으면 경로 안내를 덧붙인다
     const undone = this.#revertedSince(t);
     if (undone.length > 0) {
       question =
@@ -114,6 +114,7 @@ export class WorkspaceTurnRun {
         allowedTools: READ_TOOLS, // bypass 에서는 뜻이 없다(전부 실행). ask 에서는 이 목록만 묻지 않고 허용
         systemAppend: sys,
         prompt: question,
+        readDirs: this.#c.images.readDirs(t), // 첨부는 작업 폴더 밖이라 따로 연다
         listener: (kind, message, d) => {
           events.emit(eid, kind, message, d);
         },

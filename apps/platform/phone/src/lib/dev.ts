@@ -75,6 +75,8 @@ export interface AskThread {
     readonly id: number;
     readonly question: string;
     readonly resultMd: string | null;
+    /** 첨부한 사진의 이름(쉼표 구분) */
+    readonly attachments?: string | null;
     readonly lastError: string | null;
     readonly state: string;
     readonly createdAt: string;
@@ -110,6 +112,8 @@ export interface WorkspaceThread {
     readonly id: number;
     readonly question: string;
     readonly answerMd: string | null;
+    /** 첨부한 사진의 이름(쉼표 구분). 작업 공간은 dev 3.17.0 부터 준다 */
+    readonly attachments?: string | null;
     readonly lastError: string | null;
     readonly state: string;
     readonly createdAt: string | null;

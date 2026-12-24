@@ -2,6 +2,7 @@ import { type ChangeEvent, type KeyboardEvent, useLayoutEffect, useRef, useState
 
 import { api, errorText } from '../../lib/api.ts';
 import { KEYS, writeText } from '../../lib/storage.ts';
+import { useAttachments } from '../../ui/attachments.tsx';
 import { toast } from '../../ui/toast.tsx';
 import type { Conversation } from './use-conversation.ts';
 import type { InputText } from './use-input-text.ts';
@@ -17,6 +18,7 @@ export function useComposer(input: InputText, conversation: Conversation, layout
   const { showChat, scrollBottom } = layout;
   const [sending, setSending] = useState(false);
   const sendingRef = useRef(false);
+  const atts = useAttachments(api.workspace.attach);
 
   useLayoutEffect(() => {
     const el = inputRef.current;
@@ -79,14 +81,19 @@ export function useComposer(input: InputText, conversation: Conversation, layout
       toast('앞선 요청을 처리하는 중입니다. 끝난 뒤(또는 중단한 뒤) 보내세요.', 'warn');
       return;
     }
+    if (atts.pending) {
+      toast('이미지를 업로드하는 중입니다. 잠시 뒤 다시 보내세요.', 'warn');
+      return;
+    }
     sendingRef.current = true;
     setSending(true);
     try {
-      const r = await api.workspace.ask(w.id, q, convRef.current.thread, model);
+      const r = await api.workspace.ask(w.id, q, convRef.current.thread, model, atts.names);
       if (!r.ok) {
         toast(r.result || '요청을 보내지 못했습니다.', 'err');
         return;
       }
+      atts.clear(); // 이름은 한 번만 쓸 수 있다
       if (selRef.current !== w.id) {
         toast(`「${w.name}」에 요청을 보냈습니다.`, 'ok'); // 보내는 사이 다른 작업 공간으로 옮겼다
         void loadOverview();
@@ -117,6 +124,6 @@ export function useComposer(input: InputText, conversation: Conversation, layout
     }
   };
 
-  return { sending, addQuote, putPath, onInput, onKeyInput, send };
+  return { sending, atts, addQuote, putPath, onInput, onKeyInput, send };
 }
 export type Composer = ReturnType<typeof useComposer>;

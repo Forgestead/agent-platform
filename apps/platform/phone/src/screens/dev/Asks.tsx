@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { type AskList, type AskOptions, ASKS_PATH, askState, type AskThread, repoName } from '../../lib/dev.ts';
 import { clip } from '../../lib/format.ts';
 import { okOrThrow } from '../../lib/hub.ts';
+import { photoPaths } from '../../lib/photos.ts';
 import { usePoll } from '../../lib/poll.ts';
 import { go, href } from '../../lib/route.ts';
 import { Composer, Turn, useStickToEnd } from '../../ui/Chat.tsx';
@@ -95,11 +96,13 @@ export function NewAsk() {
       <Composer
         placeholder="무엇을 알아볼까요?"
         blocked={projects.length === 0 && all.length > 0 ? '볼 저장소를 하나 이상 선택하세요.' : null}
-        send={async (question) => {
+        photosTo="research"
+        send={async (question, attachments) => {
           const res = await hub.form<Submitted>('dev', '/api/research', {
             question,
             projects: projects.join(','),
             model: model === '' ? null : model,
+            attachments,
           });
           okOrThrow(res);
           if (res.ok) {
@@ -138,6 +141,7 @@ export function AskScreen({ id }: { readonly id: number }) {
               <Turn
                 key={i.id}
                 mine={i.question}
+                photos={photoPaths(`/api/research/${i.id}`, i.attachments)}
                 at={i.createdAt}
                 answer={i.resultMd}
                 error={i.lastError}
@@ -164,8 +168,9 @@ export function AskScreen({ id }: { readonly id: number }) {
         <Composer
           placeholder="이어서 묻기"
           blocked={last.active ? '답이 나온 뒤에 이어서 물을 수 있습니다.' : null}
-          send={async (question) => {
-            okOrThrow(await hub.form<Submitted>('dev', '/api/research', { question, parentId: last.id }));
+          photosTo="research"
+          send={async (question, attachments) => {
+            okOrThrow(await hub.form<Submitted>('dev', '/api/research', { question, parentId: last.id, attachments }));
             await poll.reload();
           }}
         />

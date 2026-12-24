@@ -94,6 +94,12 @@ export class HubClient {
     return res.ok ? res.text() : readJson(res);
   }
 
+  /** 그림 같은 파일을 읽는다. */
+  async getBlob(platform: HubPlatformId, apiPath: string): Promise<Blob> {
+    const res = await this.#send('GET', `/device/p/${platform}${apiPath}`, null, null);
+    return res.ok ? res.blob() : readJson(res);
+  }
+
   /** 제품에 JSON 으로 보낸다(research, video). */
   act<T>(platform: HubPlatformId, method: 'POST' | 'PUT' | 'DELETE', apiPath: string, body?: unknown): Promise<T> {
     const bytes = body === undefined ? null : new TextEncoder().encode(JSON.stringify(body));
@@ -116,6 +122,11 @@ export class HubClient {
     const encoded = new Response(form);
     const type = encoded.headers.get('content-type');
     return this.#act<T>(platform, 'POST', apiPath, new Uint8Array(await encoded.arrayBuffer()), type);
+  }
+
+  /** 파일 하나를 본문 그대로 올린다(dev 의 사진 첨부). */
+  async bytes<T>(platform: HubPlatformId, apiPath: string, file: Blob): Promise<T> {
+    return this.#act<T>(platform, 'POST', apiPath, new Uint8Array(await file.arrayBuffer()), 'application/octet-stream');
   }
 
   async json<T>(method: string, path: string, body?: unknown): Promise<T> {

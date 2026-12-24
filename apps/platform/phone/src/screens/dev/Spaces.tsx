@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { askState, type WorkspaceList, type WorkspaceThread, type WorkspaceThreadRow } from '../../lib/dev.ts';
 import { clip } from '../../lib/format.ts';
 import { okOrThrow } from '../../lib/hub.ts';
+import { photoPaths } from '../../lib/photos.ts';
 import { usePoll } from '../../lib/poll.ts';
 import { go, href } from '../../lib/route.ts';
 import { Composer, Turn, useStickToEnd } from '../../ui/Chat.tsx';
@@ -87,8 +88,8 @@ export function SpaceScreen({ id }: { readonly id: number }) {
 /** 작업 공간의 대화. `threadId` 가 null 이면 새 대화다 */
 export function SpaceThread({ id, threadId }: { readonly id: number; readonly threadId: number | null }) {
   const hub = useHub();
-  const ask = async (question: string): Promise<number> => {
-    const res = await hub.form<Asked>('dev', `/api/workspaces/${id}/ask`, { question, threadId });
+  const ask = async (question: string, attachments: string | null): Promise<number> => {
+    const res = await hub.form<Asked>('dev', `/api/workspaces/${id}/ask`, { question, threadId, attachments });
     okOrThrow(res);
     return res.ok ? res.threadId : 0;
   };
@@ -99,7 +100,11 @@ export function SpaceThread({ id, threadId }: { readonly id: number; readonly th
         <main>
           <Empty>PC의 이 폴더에서 Claude에게 시킬 일을 입력하세요. 확인이 필요한 명령은 여기서 허용하거나 거부합니다.</Empty>
         </main>
-        <Composer placeholder="시킬 일이나 물을 것" send={async (q) => go(href('dev', 'space', id, await ask(q)))} />
+        <Composer
+          placeholder="시킬 일이나 물을 것"
+          photosTo="workspaces"
+          send={async (q, photos) => go(href('dev', 'space', id, await ask(q, photos)))}
+        />
       </>
     );
   }
@@ -113,7 +118,7 @@ function SpaceTalk({
 }: {
   readonly id: number;
   readonly threadId: number;
-  readonly ask: (q: string) => Promise<number>;
+  readonly ask: (q: string, attachments: string | null) => Promise<number>;
 }) {
   const hub = useHub();
   const events = useEvents(`thread:${threadId}`);
@@ -150,6 +155,7 @@ function SpaceTalk({
                 <Turn
                   key={t.id}
                   mine={t.question}
+                  photos={photoPaths(`/api/workspaces/turns/${t.id}`, t.attachments)}
                   at={t.createdAt}
                   answer={t.answerMd}
                   error={t.lastError}
@@ -179,8 +185,9 @@ function SpaceTalk({
       <Composer
         placeholder="이어서 시키기"
         blocked={last?.active === true ? '답이 끝난 뒤에 이어서 보낼 수 있습니다.' : null}
-        send={async (q) => {
-          await ask(q);
+        photosTo="workspaces"
+        send={async (q, photos) => {
+          await ask(q, photos);
           await poll.reload();
         }}
       />

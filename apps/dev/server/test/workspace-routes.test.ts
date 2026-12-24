@@ -245,3 +245,33 @@ describe('작업 공간 화면 API', () => {
     expect(JSON.stringify(r.body)).toContain('"a"');
   });
 });
+
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52]);
+
+async function attach(data: Uint8Array<ArrayBuffer>): Promise<{ ok: boolean; name: string; result?: string }> {
+  const res = await handler(new Request(`${BASE}/api/workspaces/attach`, { method: 'POST', body: data }));
+  return (await res.json()) as { ok: boolean; name: string; result?: string };
+}
+
+describe('요청에 붙인 이미지 API', () => {
+  test('올려서 받은 이름을 요청에 실으면 대화에 이름이 남고 다시 볼 수 있다', async () => {
+    setup();
+    await h.register('paper');
+    const a = await attach(PNG);
+    expect(a.ok).toBe(true);
+    h.agent.script.push(result('봤습니다'));
+    expect((await post('/api/workspaces/1/ask', { question: '이 화면', attachments: a.name })).body.ok).toBe(true);
+    await h.settle();
+    expect((await get('/api/workspaces/threads/1')).body.turns[0].attachments).toBe('1.png');
+    const res = await handler(new Request(`${BASE}/api/workspaces/turns/1/attach/1.png`));
+    expect([res.status, res.headers.get('content-type')]).toEqual([200, 'image/png']);
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(PNG);
+    expect((await get('/api/workspaces/turns/1/attach/2.png')).status).toBe(404);
+  });
+
+  test('이미지가 아니거나 너무 크면 이유를 돌려준다', async () => {
+    setup();
+    expect((await attach(new TextEncoder().encode('hello world, not an image'))).result).toContain('이미지 파일만');
+    expect((await attach(new Uint8Array(10 * 1024 * 1024 + 1))).result).toBe('이미지가 너무 큽니다(10MB 이내).');
+  });
+});

@@ -7,6 +7,7 @@ import type { RunningProgram } from '@forgestead/agent-core/platform/running-bui
 import type { Hono } from 'hono';
 
 import { ClaudeSdkAgent } from '../agent/claude/sdk-agent.ts';
+import { ImageAttachments } from '../attach/images.ts';
 import type { AppConfig } from '../config/config.ts';
 import { devSelf } from '../config/peers.ts';
 import type { AppDatabase } from '../db/open.ts';
@@ -50,7 +51,6 @@ import { Notifications } from '../notify/notifications.ts';
 import { AlertService } from '../ops/alerts.ts';
 import { Doctor } from '../ops/doctor.ts';
 import { blockedReadRoots, readScopeOverlaps, type WorkPlace } from '../ops/doctor-checks.ts';
-import { ResearchAttachments } from '../research/attachments.ts';
 import { ResearchJobStore } from '../research/job-store.ts';
 import { ResearchScheduler } from '../research/scheduler.ts';
 import { ResearchService } from '../research/service.ts';
@@ -189,10 +189,9 @@ export function createServices(config: AppConfig, database: AppDatabase, options
     usage,
     notifications,
     // 첨부는 작업 디렉터리 아래(저장소 밖)
-    attachments: new ResearchAttachments(resolve(config.home, config.issue.workDir, 'research-attach')),
+    attachments: new ImageAttachments(resolve(config.home, config.issue.workDir, 'research-attach')),
   });
   const routines = new RoutineService(new RoutineStore(db), research, notifications);
-  const researchScheduler = new ResearchScheduler(research, routines);
 
   // ── 작업 공간: 사용자가 등록한 폴더에서 바로 일한다(저장소·GitHub 불필요). 이벤트 버스만 함께 쓴다.
   const workspaceStore = new WorkspaceStore(db);
@@ -205,6 +204,7 @@ export function createServices(config: AppConfig, database: AppDatabase, options
     approvals: new WorkspaceApprovals(),
     // 되돌리기 지점(폴더 사본)은 작업 디렉터리 아래(저장소 밖)
     checkpoints: new WorkspaceCheckpoints(resolve(config.home, config.issue.workDir, 'workspace-ckpt')),
+    attachments: new ImageAttachments(resolve(config.home, config.issue.workDir, 'workspace-attach')),
     models: () => agentConfig.models(),
     usage,
     // 작업 공간마다 고르는 MCP 서버·플랫폼 스킬. auto = 적용 단계가 「작업 공간」이라 모든 작업 공간에 실리는 스킬
@@ -214,6 +214,8 @@ export function createServices(config: AppConfig, database: AppDatabase, options
       skills: () => skills.list().map((s) => ({ name: s.name, description: s.description, auto: appliesTo(s, 'workspace') })),
     },
   });
+
+  const researchScheduler = new ResearchScheduler(research, routines, [workspaces]);
 
   // ── 플랫폼 관리: 이 플랫폼의 소스 저장소에서 도는 세션(실행 파일만 받은 설치에서는 꺼진다)
   const maintain = new MaintainService({

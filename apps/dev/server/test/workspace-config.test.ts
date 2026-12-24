@@ -17,6 +17,7 @@ describe('작업 공간 설정', () => {
       maxTurns: 300,
       concurrency: 2,
       maxAnswerChars: 40_000,
+      attachmentKeepDays: 7,
     });
   });
 
@@ -31,6 +32,7 @@ describe('작업 공간 설정', () => {
         WORKSPACE_MAX_TURNS: '50',
         WORKSPACE_CONCURRENCY: '9',
         WORKSPACE_MAX_ANSWER_CHARS: '100',
+        WORKSPACE_ATTACHMENT_KEEP_DAYS: '0',
       }),
     ).toEqual({
       enabled: false,
@@ -41,6 +43,7 @@ describe('작업 공간 설정', () => {
       maxTurns: 50,
       concurrency: 6,
       maxAnswerChars: 100,
+      attachmentKeepDays: 0,
     });
   });
 

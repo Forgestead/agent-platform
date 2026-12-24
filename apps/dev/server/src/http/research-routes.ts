@@ -2,18 +2,10 @@ import { Params, pathId } from '@forgestead/agent-core/http/params.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import type { Hono } from 'hono';
 
-import type { AttachResult, ResearchBranches, ResearchSubmitResult } from '../api/research.ts';
+import type { ResearchBranches, ResearchSubmitResult } from '../api/research.ts';
 import type { ResultText } from '../api/settings.ts';
-import { contentType, MAX_BYTES } from '../research/attachments.ts';
 import type { ResearchService } from '../research/service.ts';
-
-/** 쉼표로 이은 값을 목록으로(빈 항목 제외). */
-function csv(value: string | null): string[] {
-  return (value ?? '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter((s) => s !== '');
-}
+import { csv, imageResponse, stageImage } from './attach-routes.ts';
 
 function messageOf(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -69,22 +61,7 @@ export function researchRoutes(service: ResearchService): (app: Hono) => void {
     });
 
     /** 질문에 붙일 이미지 한 장 올리기(본문 = 파일 바이트). 돌려준 name 을 접수 때 attachments 로 보낸다. */
-    app.post('/api/research/attach', async (c) => {
-      // 큰 본문은 읽기 전에 거른다(크기를 알려 준 경우). 알려 주지 않았으면 읽은 뒤 `stage` 가 거른다.
-      const declared = Number(c.req.header('content-length') ?? '0');
-      if (declared > MAX_BYTES) {
-        return c.json({ ok: false, result: `이미지가 너무 큽니다(${MAX_BYTES / (1024 * 1024)}MB 이내).` } satisfies AttachResult);
-      }
-      try {
-        const data = new Uint8Array(await c.req.arrayBuffer());
-        return c.json({ name: service.stageAttachment(data), ok: true } satisfies AttachResult);
-      } catch (e) {
-        if (e instanceof InputError) {
-          return c.json({ ok: false, result: e.message } satisfies AttachResult);
-        }
-        throw e;
-      }
-    });
+    app.post('/api/research/attach', (c) => stageImage(c, (data) => service.stageAttachment(data)));
 
     /** 스레드 상세(어느 항목 id 로 불러도 스레드 전체). afterId 는 이벤트 증분 조회용. 없으면 404. */
     app.get('/api/research/:id', async (c) => {
@@ -96,17 +73,7 @@ export function researchRoutes(service: ResearchService): (app: Hono) => void {
     /** 질문에 첨부된 이미지 보기. */
     app.get('/api/research/:id/attach/:name', (c) => {
       const name = c.req.param('name');
-      const file = service.attachmentFile(pathId(c.req.param('id')), name);
-      if (file === null) {
-        return c.body(null, 404);
-      }
-      return new Response(Bun.file(file), {
-        headers: {
-          'Content-Type': contentType(name),
-          'Cache-Control': 'private, max-age=86400',
-          'X-Content-Type-Options': 'nosniff',
-        },
-      });
+      return imageResponse(c, service.attachmentFile(pathId(c.req.param('id')), name), name);
     });
 
     app.post('/api/research/:id/abort', (c) => c.json({ result: service.abort(pathId(c.req.param('id'))) } satisfies ResultText));

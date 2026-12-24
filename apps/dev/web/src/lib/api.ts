@@ -8,19 +8,12 @@ import type {
   SessionChat,
   StartIssueResult,
 } from '@api/agent.ts';
-import type { ActionResult, IssueEventView, NotificationList, SystemStatus } from '@api/common.ts';
+import type { ActionResult, AttachResult, IssueEventView, NotificationList, SystemStatus } from '@api/common.ts';
 import type { ResearchOverview, RoutineList, WorkspaceOverview, WorkspaceThreadRow } from '@api/lists.ts';
 import type { MaintainOverview, MaintainStatus, MaintainSubmit, MaintainThread } from '@api/maintain.ts';
 import { PLATFORMS_PATH } from '@api/peers.ts';
 import type { PlatformInfo, TestResult } from '@api/platform.ts';
-import type {
-  AttachResult,
-  ResearchBranches,
-  ResearchOptions,
-  ResearchSubmitResult,
-  ResearchThread,
-  RoutineRunResult,
-} from '@api/research.ts';
+import type { ResearchBranches, ResearchOptions, ResearchSubmitResult, ResearchThread, RoutineRunResult } from '@api/research.ts';
 import type {
   AgentModels,
   AgentModelsInfo,
@@ -211,8 +204,15 @@ export const api = {
       }
     },
     /** 요청 접수(`threadId` 가 있으면 그 대화에 이어서, 비운 모델은 기본값). */
-    ask: (id: number, question: string, threadId: number | null, model: string) =>
-      postForm<WorkspaceAskResult>(`/api/workspaces/${id}/ask`, { question, threadId, model: model || null }),
+    /** 요청 보내기. `attachments` 는 `attach` 로 올려 받은 이름(쉼표 구분) */
+    ask: (id: number, question: string, threadId: number | null, model: string, attachments: string) =>
+      postForm<WorkspaceAskResult>(`/api/workspaces/${id}/ask`, {
+        question,
+        threadId,
+        model: model || null,
+        attachments: attachments || null,
+      }),
+    attach: (file: Blob) => postBytes<AttachResult>('/api/workspaces/attach', file),
     abort: (turnId: number) => postForm<ActionResult>(`/api/workspaces/turns/${turnId}/abort`),
     /** 「확인 후 실행」의 답. `remember` = 이번 요청이 끝날 때까지 같은 도구는 다시 묻지 않음, `message` = 거부할 때 전할 말. */
     decide: (approvalId: number, allow: boolean, remember: boolean, message: string | null) =>

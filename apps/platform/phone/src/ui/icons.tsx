@@ -13,6 +13,8 @@ const ICONS = {
   repeat: 'M4 11a7 7 0 0 1 12-4l3 3M20 13a7 7 0 0 1-12 4l-3-3M19 5v5h-5M5 19v-5h5',
   bell: 'M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4',
   list: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
+  photo: 'M4 5h16v14H4zM4 16l5-5 4 4 2.5-2.5L20 17M15 9.5h.01',
+  close: 'M6 6l12 12M18 6L6 18',
   chevron: 'M9 5l7 7-7 7',
 } as const;
 export type IconName = keyof typeof ICONS;

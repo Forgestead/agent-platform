@@ -50,9 +50,15 @@ export class WorkspaceTurns {
    * 받을 수 없는 입력은 {@link InputError}.
    * `await` 가 없다: 확인(앞선 요청이 끝났는가)과 넣기 사이에 다른 접수가 끼어들지 못한다.
    */
-  submit(workspaceId: number, question: string | null | undefined, threadId: number | null, model: string | null): WorkspaceTurn {
+  submit(
+    workspaceId: number,
+    question: string | null | undefined,
+    threadId: number | null,
+    model: string | null,
+    staged: readonly string[] = [],
+  ): WorkspaceTurn {
     this.#c.requireEnabled();
-    const { store, events, usage } = this.#c.d;
+    const { store, events, usage, attachments } = this.#c.d;
     const w = store.findWorkspace(workspaceId);
     if (w === null) {
       throw new InputError(`작업 공간을 찾을 수 없습니다: #${workspaceId}`);
@@ -85,8 +91,23 @@ export class WorkspaceTurns {
       }
       thread = first.threadId;
     }
+    const images = attachments.check(staged);
     const t = store.insert({ workspaceId, threadId: thread, question: q, model: this.#c.normalizeModel(model), origin: null });
+    if (images.length > 0) {
+      try {
+        t.attachments = attachments.claim(t.id, images).join(',');
+      } catch (e) {
+        // 거부로 답하는 요청이 이미지 없이 돌지 않게 지운다(아직 줄에 넣지 않았다)
+        attachments.delete(t.id);
+        store.deleteTurn(t.id);
+        throw e;
+      }
+      store.setAttachments(t.id, t.attachments);
+    }
     events.emit(eventId(t.id), STATE, '작업 공간 요청 접수 → NEW', NEW);
+    if (images.length > 0) {
+      events.emit(eventId(t.id), INFO, `첨부 이미지 ${images.length}개`);
+    }
     log.info(`작업 공간 요청 #${t.id} ws=${workspaceId} thread=${t.threadId} model=${t.model ?? '(기본)'}`);
     this.#c.busy.add(t.id);
     this.#c.queue.submitFor(workspaceId, () => this.#runTurn(t.id));
