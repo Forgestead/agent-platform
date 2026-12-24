@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 
 import { prettyText } from '../src/screens/experiments/file-text.ts';
-import { nearestX } from '../src/screens/lab/series.ts';
+import { nearestX } from '../src/screens/experiments/series.ts';
 
 const view = (text: string, part: 'all' | 'head' = 'all') => ({ text, size: text.length, part });
 

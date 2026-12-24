@@ -19,7 +19,7 @@ export function FileTree({
   readonly onOpen: (path: string) => void;
 }) {
   return (
-    <nav className="lab-tree" aria-label="연구 폴더 파일">
+    <nav className="tm-tree" aria-label="연구 폴더 파일">
       <Dir projectId={projectId} dir="" depth={0} selected={selected} onOpen={onOpen} />
     </nav>
   );
@@ -45,7 +45,7 @@ function Dir({
   });
   if (res.data === null) {
     return res.error === null ? (
-      <div className="muted lab-tree-note" style={{ paddingLeft: pad(depth) }}>
+      <div className="muted tm-tree-note" style={{ paddingLeft: pad(depth) }}>
         불러오는 중
       </div>
     ) : (
@@ -54,13 +54,13 @@ function Dir({
   }
   if (res.data.length === 0) {
     return (
-      <div className="muted lab-tree-note" style={{ paddingLeft: pad(depth) }}>
+      <div className="muted tm-tree-note" style={{ paddingLeft: pad(depth) }}>
         비어 있음
       </div>
     );
   }
   return (
-    <ul className="lab-tree-l">
+    <ul className="tm-tree-l">
       {res.data.map((n) => (
         <Node key={n.path} projectId={projectId} node={n} depth={depth} selected={selected} onOpen={onOpen} />
       ))}
@@ -87,7 +87,7 @@ function Node({
       <li>
         <button
           type="button"
-          className="lab-tree-i"
+          className="tm-tree-i"
           style={{ paddingLeft: pad(depth) }}
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
@@ -104,7 +104,7 @@ function Node({
     <li>
       <button
         type="button"
-        className={`lab-tree-i${selected === node.path ? ' on' : ''}`}
+        className={`tm-tree-i${selected === node.path ? ' on' : ''}`}
         style={{ paddingLeft: pad(depth) + 12 }}
         onClick={() => onOpen(node.path)}
         aria-current={selected === node.path ? 'true' : undefined}

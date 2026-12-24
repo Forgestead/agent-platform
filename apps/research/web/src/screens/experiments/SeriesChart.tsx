@@ -53,20 +53,20 @@ export function SeriesChart({
   const unit = xName === undefined ? 's' : '';
 
   return (
-    <figure className="lab-chart">
-      <figcaption className="lab-chart-h">
+    <figure className="tm-chart">
+      <figcaption className="tm-chart-h">
         <b>{metric}</b>
         {xName === undefined ? null : <span className="muted"> ({xName}별)</span>}
         {m.hidden > 0 ? <span className="muted"> 그 밖 {m.hidden}개 선은 생략</span> : null}
       </figcaption>
       <div
         ref={box}
-        className="lab-chart-box"
+        className="tm-chart-box"
         onPointerMove={(e) => setHover(e.clientX - e.currentTarget.getBoundingClientRect().left)}
         onPointerLeave={() => setHover(null)}
       >
         {m.lines.length === 0 ? (
-          <div className="muted lab-chart-empty">아직 값이 없습니다.</div>
+          <div className="muted tm-chart-empty">아직 값이 없습니다.</div>
         ) : (
           <svg width={width} height={H} role="img" aria-label={`${metric} 시계열, 선 ${m.lines.length}개`}>
             {m.y.ticks.map((v) => (
@@ -78,25 +78,25 @@ export function SeriesChart({
               </g>
             ))}
             {m.x.ticks.map((v) => (
-              <text key={`x${v}`} className="mc-tick" x={xPos(v)} y={H - 6} textAnchor="middle">
+              <text key={`x${v}`} className="mc-tick" x={xPos(v)} y={H - 6} textAnchor={v === m.x.ticks.at(-1) ? 'end' : 'middle'}>
                 {tickText(v, xstep)}
                 {unit}
               </text>
             ))}
             {m.lines.map((l) => (
-              <path key={l.group} className={`lab-line s${seriesSlot(groups, l.group)}`} d={linePath(l.points, m.x, m.y, plot)} />
+              <path key={l.group} className={`tm-line s${seriesSlot(groups, l.group)}`} d={linePath(l.points, m.x, m.y, plot)} />
             ))}
             {at === null ? null : <line className="mc-cross" x1={xPos(at)} x2={xPos(at)} y1={plot.top} y2={plot.top + plot.height} />}
             {at === null
               ? null
               : picked.map((p) => (
-                  <circle key={p.group} className={`lab-dot s${seriesSlot(groups, p.group)}`} cx={xPos(at)} cy={yPos(p.y)} r={4} />
+                  <circle key={p.group} className={`tm-dot s${seriesSlot(groups, p.group)}`} cx={xPos(at)} cy={yPos(p.y)} r={4} />
                 ))}
           </svg>
         )}
         {at === null || picked.length === 0 ? null : (
           <div
-            className="mc-tip lab-tip"
+            className="mc-tip tm-tip"
             role="presentation"
             style={{ left: Math.min(Math.max(xPos(at), 90), width - 90), top: plot.top - 2 }}
           >
@@ -106,7 +106,7 @@ export function SeriesChart({
             </div>
             {picked.map((p) => (
               <div key={p.group} className="mt-n">
-                {groups.length > 1 ? <span className={`lab-key s${seriesSlot(groups, p.group)}`} aria-hidden="true" /> : null}
+                {groups.length > 1 ? <span className={`tm-key s${seriesSlot(groups, p.group)}`} aria-hidden="true" /> : null}
                 {groups.length > 1 ? `${p.group} ` : ''}
                 <b>{p.y.toLocaleString('en-US', { maximumSignificantDigits: 5 })}</b>
               </div>
@@ -115,10 +115,10 @@ export function SeriesChart({
         )}
       </div>
       {m.lines.length > 1 || (m.lines[0] !== undefined && m.lines[0].group !== '전체') ? (
-        <ul className="lab-legend">
+        <ul className="tm-legend">
           {m.lines.map((l) => (
             <li key={l.group}>
-              <span className={`lab-key s${seriesSlot(groups, l.group)}`} aria-hidden="true" />
+              <span className={`tm-key s${seriesSlot(groups, l.group)}`} aria-hidden="true" />
               {l.group}
             </li>
           ))}

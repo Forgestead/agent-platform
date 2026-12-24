@@ -4,12 +4,14 @@ import { type FormEvent, useState } from 'react';
 
 import { api, errorText } from '../lib/api.ts';
 import { looksDomain } from '../lib/format.ts';
+import { useResource } from '../lib/resource.ts';
 import { app, useProject } from '../lib/store.ts';
 import { X } from '../ui/icons.tsx';
 import { confirmAsk, Modal } from '../ui/Modal.tsx';
 import { toast } from '../ui/toast.tsx';
 import { closeDialog, useDialog } from './dialogs.ts';
 import { NewProjectForm, ProjectChoice } from './NewProject.tsx';
+import { TeamFields, type TeamPatch } from './TeamFields.tsx';
 
 /** 새 프로젝트(기존 연구 열기, 새 연구 시작하기)와 프로젝트 설정 창. 모두 앱 어디서나 연다(`openDialog`). */
 export function ProjectDialogs() {
@@ -46,6 +48,9 @@ function SettingsBody({ project }: { readonly project: ProjectView }) {
   const [draft, setDraft] = useState('');
   const [reads, setReads] = useState<readonly string[]>(project.shellReadPaths);
   const [readDraft, setReadDraft] = useState('');
+  // 연구팀 설정은 하네스 API 에 따로 저장한다. 고친 칸만 담는다
+  const team = useResource(`h-status:${project.id}`, (signal) => api.harness.status(project.id, signal), { projectId: project.id });
+  const [teamPatch, setTeamPatch] = useState<TeamPatch>({});
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
@@ -106,6 +111,9 @@ function SettingsBody({ project }: { readonly project: ProjectView }) {
     try {
       const p = await api.projects.update(project.id, { name: n, allowedDomains: list, shellReadPaths: readList });
       app.putProject(p);
+      if (Object.keys(teamPatch).length > 0) {
+        await api.harness.settings(project.id, teamPatch);
+      }
       closeDialog();
       toast('프로젝트 설정을 저장했습니다.', 'ok');
     } catch (e2) {
@@ -243,6 +251,7 @@ function SettingsBody({ project }: { readonly project: ProjectView }) {
           </button>
         </div>
       </div>
+      <TeamFields status={team.data} patch={teamPatch} onChange={setTeamPatch} />
       {err === '' ? null : (
         <div className="form-err" role="alert">
           {err}

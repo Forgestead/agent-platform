@@ -12,6 +12,7 @@ import type * as phoneDev from '../apps/platform/phone/src/lib/dev.ts';
 import type * as phoneResearch from '../apps/platform/phone/src/lib/research.ts';
 import type { RawEvent } from '../apps/platform/phone/src/lib/timeline.ts';
 import type * as phoneVideo from '../apps/platform/phone/src/lib/video.ts';
+import type { FlowView } from '../apps/research/server/src/api/flow.ts';
 import type * as lab from '../apps/research/server/src/api/harness.ts';
 import type * as research from '../apps/research/server/src/api/views.ts';
 import type { ChatTurn } from '../apps/video/server/src/api/chat.ts';
@@ -45,6 +46,9 @@ export type Research = [
   Reads<RawEvent, research.JobEventView>,
   Reads<phoneResearch.Experiment, research.ExperimentView>,
   Reads<phoneResearch.ChatTurn, research.ChatTurn>,
+  Reads<phoneResearch.Flow, FlowView>,
+  Reads<phoneResearch.Handoff, lab.HandoffView>,
+  Reads<phoneResearch.LabRun, lab.RunView>,
   Reads<phoneResearch.LabStatus, lab.HarnessStatusView>,
   Reads<phoneResearch.LabMessage, lab.ManagerMessageView>,
   Reads<phoneResearch.LabTask, lab.TaskView>,

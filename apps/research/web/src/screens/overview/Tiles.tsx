@@ -59,7 +59,7 @@ export function Tiles({ counts }: { readonly counts: OverviewView['counts'] }) {
         </span>
         <span className="tv triple">
           <span>
-            <i className="dot ok" />
+            <i className="dot" />
             {counts.experimentsDone}
             <small>완료</small>
           </span>
@@ -89,7 +89,7 @@ export function Tiles({ counts }: { readonly counts: OverviewView['counts'] }) {
           {counts.findings}
           <small>개</small>
         </span>
-        <span className="tsub">논문, 실험, 대화, 직접 입력</span>
+        <span className="tsub">논문, 실험, 대화, 연구팀, 직접 입력</span>
       </button>
     </div>
   );

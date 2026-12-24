@@ -164,7 +164,7 @@ export interface OverviewView {
     readonly experimentsActive: number;
     readonly findings: number;
   };
-  /** 「내 차례」: 사람이 해야 다음으로 넘어가는 것. 현황 맨 위 띠가 있는 것만 보인다. */
+  /** 「확인할 일」: 사람이 해야 다음으로 넘어가는 것. 현황 맨 위 띠가 있는 것만 보인다. */
   readonly waiting: {
     /** 승인을 기다리는 실험(계획 상태), 번호순. */
     readonly experiments: readonly { readonly id: number; readonly no: number; readonly title: string }[];
@@ -461,6 +461,7 @@ export type LiveMessage =
         | 'h-run'
         | 'h-message'
         | 'h-followup'
+        | 'h-handoff'
         | 'h-project';
       readonly id: number | null;
       readonly jobId: number | null;

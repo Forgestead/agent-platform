@@ -8,14 +8,18 @@ import { supervised } from '@forgestead/agent-core/platform/run-mode.ts';
 import type { RunningProgram } from '@forgestead/agent-core/platform/running-build.ts';
 import { repeat } from '@forgestead/agent-core/platform/schedule.ts';
 
+import { FINDING_MAX } from '../api/research.ts';
 import { APP_NAME, SERVER_PACKAGE } from '../app-info.ts';
 import { type AppConfig, ENV_KEYS } from '../config/config.ts';
 import type { ResearchDatabase } from '../db/open.ts';
+import type { HarnessTaskRow } from '../db/schema.ts';
 import { RecordEvents } from '../events/record-events.ts';
 import { ExperimentService } from '../experiment/experiment-service.ts';
 import type { Executor } from '../harness/executor.ts';
 import { type GitOps, LocalGit } from '../harness/git.ts';
 import { GhCli, type GitHost } from '../harness/github.ts';
+import { hasGovernance } from '../harness/governance.ts';
+import { HandoffStore, teamGuide } from '../harness/handoff.ts';
 import { HarnessService } from '../harness/harness-service.ts';
 import { RunService } from '../harness/runs.ts';
 import { HarnessStore } from '../harness/store.ts';
@@ -91,6 +95,16 @@ export interface ServicesOptions {
   readonly plan?: () => PlanUsage | null;
 }
 
+/** 검증을 통과해 반영된 작업의 제출 요약을 발견으로 남긴다(출처는 그 작업). 남기지 못해도 병합은 끝난 것이다. */
+function recordMerged(records: RecordService, task: HarnessTaskRow): void {
+  const text = (task.submission?.summary ?? '').trim() || task.title;
+  try {
+    records.addFinding(task.projectId, { text: text.slice(0, FINDING_MAX), sourceKind: 'TASK', sourceId: String(task.id) });
+  } catch (e) {
+    log.warn(`작업 #${task.id} 의 결과를 발견으로 남기지 못했습니다: ${(e as Error).message}`);
+  }
+}
+
 /** 조립 한 곳: 서비스를 만들고 서로 잇는다. `config.port` 는 실제로 연 포트여야 한다. */
 export function createServices(config: AppConfig, database: ResearchDatabase, options: ServicesOptions = {}): Services {
   const db = database.db;
@@ -113,7 +127,16 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
   });
   // 앞 실행이 「추가」 도중 끝났으면 그 후보를 대기로 되돌린다
   candidates.releaseStale();
-  const tools: ToolServices = { projects, references, candidates, records, experiments, setup: new SetupStore(db, recordEvents, projects) };
+  const tools: ToolServices = {
+    projects,
+    references,
+    candidates,
+    records,
+    experiments,
+    setup: new SetupStore(db, recordEvents, projects),
+    handoffs: new HandoffStore(db, recordEvents, projects),
+  };
+  const harnessStore = new HarnessStore(db, recordEvents);
   const executable = config.claudeExecutable;
   const run: RunClaude = options.runClaude ?? ((request) => runClaude(request, executable === null ? {} : { executable }));
   // 샌드박스 셸이 플랫폼 알림 폴더(토큰이 든 세 제품의 알림)를 읽거나 고치지 못하게. 기본 자리(~/.forgestead)는
@@ -124,10 +147,10 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
     model: config.model,
     effort: config.effort,
     shellDenyPaths,
+    teamNote: (projectId) => teamGuide(harnessStore, projectId, hasGovernance(projects.get(projectId).root)),
   });
   // 하네스의 작업 트리와 실행 로그를 두는 앱 홈
   const { home } = config;
-  const harnessStore = new HarnessStore(db, recordEvents);
   const git = options.git ?? new LocalGit();
   const host = options.gitHost ?? new GhCli(home);
   const setupFlow = new SetupFlow({ store: tools.setup, projects, jobs, git, host });
@@ -139,24 +162,28 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
     ...(options.executor === undefined ? {} : { executor: options.executor }),
     onFinished: (run) => harness?.flow.onRunFinished(run),
   });
-  harness = new HarnessService({
-    store: harnessStore,
-    projects,
-    queue: jobs.queue,
-    jobStore: jobs.store,
-    runs,
-    git,
-    host,
-    run,
-    effort: config.effort,
-    models: {},
-    home,
-    shellDenyPaths,
-    gitIdentity: hostGitIdentity,
-    sandboxBlocked: () => experiments.runBlockedReason(),
-    ciPollMs: options.ciPollMs ?? 30_000,
-    ciTimeoutMs: options.ciTimeoutMs ?? 30 * 60_000,
-  });
+  harness = new HarnessService(
+    {
+      store: harnessStore,
+      projects,
+      queue: jobs.queue,
+      jobStore: jobs.store,
+      runs,
+      git,
+      host,
+      run,
+      effort: config.effort,
+      models: {},
+      home,
+      shellDenyPaths,
+      gitIdentity: hostGitIdentity,
+      sandboxBlocked: () => experiments.runBlockedReason(),
+      ciPollMs: options.ciPollMs ?? 30_000,
+      ciTimeoutMs: options.ciTimeoutMs ?? 30 * 60_000,
+      onMerged: (task) => recordMerged(records, task),
+    },
+    tools.handoffs,
+  );
   const { queue } = jobs;
   const program = options.program ?? appProgram();
   const maintain = new MaintainService({

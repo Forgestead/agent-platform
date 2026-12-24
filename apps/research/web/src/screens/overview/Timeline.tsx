@@ -27,9 +27,7 @@ function kindHref(kind: string, jobId: number): string {
     case 'DIRECTION':
       return '/start';
     case 'H_MANAGER':
-    case 'H_WORK':
-    case 'H_VERIFY':
-      return '/lab';
+      return '/chat';
     default:
       return '/';
   }

@@ -1,11 +1,11 @@
-import type { RunView, SeriesLine, TaskState } from '@api/harness.ts';
+import type { RunView, SeriesLine } from '@api/harness.ts';
 
 import { lineTicks, niceTicks, type Ticks } from '../../charts/scale.ts';
 
 /** 한 차트에 그리는 선의 최대 수. 넘으면 나머지는 「그 밖 N개」로 알린다(색을 구분할 수 있는 만큼만). */
 export const MAX_LINES = 6;
 
-/** 계열 색 칸(`--lab-s1` ~ `--lab-s6`). 그룹 이름 순서대로 고정해 차트마다 같은 노드가 같은 색이다. */
+/** 계열 색 칸(`--tm-s1` ~ `--tm-s6`). 그룹 이름 순서대로 고정해 차트마다 같은 노드가 같은 색이다. */
 export function seriesSlot(groups: readonly string[], group: string): number {
   const i = groups.indexOf(group);
   return i < 0 ? 0 : (i % MAX_LINES) + 1;
@@ -68,13 +68,9 @@ export function linePath(
   return points.map((p, i) => `${i === 0 ? 'M' : 'L'}${sx(p[0]).toFixed(1)},${sy(p[1]).toFixed(1)}`).join('');
 }
 
-/** 실행 진행 글: 「12 / 40 칸(30%)」, 전체를 모르면 「12 칸」. */
+/** 실행 진행: 「40회 중 26회 완료」, 전체를 모르면 「26회 완료」. */
 export function progressText(run: Pick<RunView, 'done' | 'total'>): string {
-  if (run.total === null || run.total <= 0) {
-    return `${run.done} 칸`;
-  }
-  const pct = Math.min(100, Math.round((run.done / run.total) * 100));
-  return `${run.done} / ${run.total} 칸(${pct}%)`;
+  return run.total === null || run.total <= 0 ? `${run.done}회 완료` : `${run.total}회 중 ${run.done}회 완료`;
 }
 
 /** 진행 막대 비율(0~1). 전체를 모르면 null. */
@@ -83,24 +79,4 @@ export function progressRatio(run: Pick<RunView, 'done' | 'total'>): number | nu
     return null;
   }
   return Math.min(1, run.done / run.total);
-}
-
-/** 작업 상태의 배지 색. 끝난 것, 사람 몫, 도는 것을 나눈다(글과 함께 쓴다). */
-export function taskTone(state: TaskState): 'ok' | 'err' | 'wait' | 'run' | 'gray' | 'info' {
-  switch (state) {
-    case 'MERGED':
-      return 'ok';
-    case 'FAILED':
-    case 'ESCALATED':
-      return 'err';
-    case 'AWAITING_APPROVAL':
-      return 'wait';
-    case 'CANCELLED':
-    case 'NO_CHANGES':
-      return 'gray';
-    case 'PUBLISHING':
-      return 'info';
-    default:
-      return 'run';
-  }
 }

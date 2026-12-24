@@ -6,6 +6,7 @@ import type { FakeTools } from '@forgestead/agent-core/testing/fake-claude.ts';
 import { afterEach, expect, test } from 'bun:test';
 
 import type { ApprovalView, HarnessTaskDetail, ManagerMessageView, TaskView } from '../src/api/harness.ts';
+import type { FindingView } from '../src/api/views.ts';
 import { type HttpRig, httpRig } from './support/http.ts';
 import { FakeHost, initStudy, remoteHead, StudyGit } from './support/study.ts';
 
@@ -155,6 +156,9 @@ test('Manager가 맡긴 작업이 커밋, 검증 통과, PR, CI, 병합까지 �
   // 후속 후보가 남는다(R7)
   const followups = await r.json<{ title: string }[]>('GET', `/api/projects/${id}/harness/followups`);
   expect(followups.map((f) => f.title)).toEqual(['다음에 볼 것']);
+  // 반영된 결과는 그 작업을 출처로 하는 발견이 된다
+  const findings = await r.json<FindingView[]>('GET', `/api/projects/${id}/findings`);
+  expect(findings.map((f) => [f.sourceKind, f.text, f.sourceLabel])).toEqual([['TASK', '노트를 고쳤습니다', 'Notes update']]);
   await r.idle();
   // 병합을 Manager 에게 알렸다
   const msgs = await r.json<ManagerMessageView[]>('GET', `/api/projects/${id}/harness/messages`);

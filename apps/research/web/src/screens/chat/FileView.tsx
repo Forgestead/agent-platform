@@ -34,9 +34,9 @@ export function FileView({
   const url = api.fileUrl(projectId, path);
 
   return (
-    <section className="lab-file" aria-label={path}>
-      <div className="lab-file-h">
-        <code className="lab-file-p">{path}</code>
+    <section className="tm-file" aria-label={path}>
+      <div className="tm-file-h">
+        <code className="tm-file-p">{path}</code>
         <span className="sp" />
         {md ? (
           <button type="button" className="btn sm" onClick={() => setRaw((v) => !v)} aria-pressed={raw}>
@@ -50,9 +50,9 @@ export function FileView({
           <X size={14} />
         </button>
       </div>
-      <div className="lab-file-b">
+      <div className="tm-file-b">
         {image ? (
-          <img src={appUrl(url)} alt={path} className="lab-file-img" />
+          <img src={appUrl(url)} alt={path} className="tm-file-img" />
         ) : res.data === null ? (
           res.error === null ? (
             <Skeleton lines={6} />
@@ -66,7 +66,7 @@ export function FileView({
         ) : md && !raw ? (
           <div className="md md-doc" dangerouslySetInnerHTML={{ __html: mdLite(res.data.text) }} />
         ) : (
-          <pre className="lab-code">{res.data.text}</pre>
+          <pre className="tm-code">{res.data.text}</pre>
         )}
       </div>
     </section>

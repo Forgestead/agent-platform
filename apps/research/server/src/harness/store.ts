@@ -1,23 +1,15 @@
 import { and, desc, eq, inArray } from 'drizzle-orm';
 
 import {
-  APPROVAL_KIND_LABELS,
   type ApprovalKind,
-  type ApprovalView,
   AUTONOMY_BUDGET,
   type FollowupView,
   type ManagerMessageView,
   type RecheckItem,
   type ReportIssue,
-  type ReportView,
-  RUN_STATE_LABELS,
-  type RunState,
   type RunView,
-  type Submission,
-  TASK_STATE_LABELS,
   TASK_STATES,
   type TaskState,
-  type TaskView,
   TERMINAL_TASK_STATES,
   type Verdict,
   type WorkerRole,
@@ -39,6 +31,7 @@ import {
 } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';
+import { runView } from './views.ts';
 
 /** 하네스 표 읽기, 쓰기. 바꿀 때마다 기록 알림(`h-*`)을 낸다(화면이 다시 읽는다). */
 export class HarnessStore {
@@ -64,6 +57,18 @@ export class HarnessStore {
     const row = this.#db.update(harnessProject).set(patch).where(eq(harnessProject.projectId, projectId)).returning().get();
     this.#events.publish(projectId, 'h-project');
     return row as HarnessProjectRow;
+  }
+
+  /** 「새 대화」: Manager 세션을 비우고 세대를 하나 늘린다. */
+  resetManager(projectId: number): void {
+    this.updateSettings(projectId, { managerSessionId: null, managerEpoch: this.settings(projectId).managerEpoch + 1 });
+  }
+
+  /** Manager 차례가 끝났을 때의 세션. 도는 사이 「새 대화」를 눌렀으면(세대가 다르면) 저장하지 않는다. */
+  saveManagerSession(projectId: number, epoch: number, sessionId: string): void {
+    if (this.settings(projectId).managerEpoch === epoch) {
+      this.updateSettings(projectId, { managerSessionId: sessionId });
+    }
   }
 
   /** 사람이 메시지를 보내면 Manager 가 스스로 이어 갈 차례를 다시 채운다. */
@@ -262,6 +267,20 @@ export class HarnessStore {
     return this.#db.select().from(harnessRun).where(eq(harnessRun.projectId, projectId)).orderBy(desc(harnessRun.id)).limit(limit).all();
   }
 
+  /** 화면에 낼 실행. 검증 표시는 그 실행을 돌린 작업의 상태를 따른다. */
+  runViews(rows: readonly HarnessRunRow[]): RunView[] {
+    const ids = [...new Set(rows.flatMap((r) => (r.taskId === null ? [] : [r.taskId])))];
+    const tasks = new Map(
+      this.#db
+        .select()
+        .from(harnessTask)
+        .where(inArray(harnessTask.id, ids))
+        .all()
+        .map((t) => [t.id, t]),
+    );
+    return rows.map((r) => runView(r, r.taskId === null ? null : (tasks.get(r.taskId) ?? null)));
+  }
+
   activeRuns(): HarnessRunRow[] {
     return this.#db
       .select()
@@ -296,79 +315,4 @@ export class HarnessStore {
       .all()
       .map((r) => ({ id: r.id, taskId: r.taskId, title: r.title, reason: r.reason, createdAt: r.createdAt.getTime() }));
   }
-}
-
-// ── 응답 모양
-
-export function taskView(r: HarnessTaskRow): TaskView {
-  return {
-    id: r.id,
-    projectId: r.projectId,
-    role: r.role,
-    title: r.title,
-    goal: r.goal,
-    claims: r.claims,
-    acceptance: r.acceptance,
-    state: r.state,
-    stateLabel: TASK_STATE_LABELS[r.state],
-    branch: r.branch,
-    iteration: r.iteration,
-    submission: r.submission as Submission | null,
-    prNumber: r.prNumber,
-    prUrl: r.prUrl,
-    error: r.error,
-    approvalId: r.approvalId,
-    createdAt: r.createdAt.getTime(),
-    updatedAt: r.updatedAt.getTime(),
-  };
-}
-
-export function reportView(r: HarnessReportRow): ReportView {
-  return {
-    id: r.id,
-    taskId: r.taskId,
-    iteration: r.iteration,
-    verdict: r.verdict,
-    summary: r.summary,
-    issues: r.issues,
-    rechecks: r.rechecks,
-    createdAt: r.createdAt.getTime(),
-  };
-}
-
-export function approvalView(r: HarnessApprovalRow): ApprovalView {
-  return {
-    id: r.id,
-    projectId: r.projectId,
-    taskId: r.taskId,
-    kind: r.kind,
-    kindLabel: APPROVAL_KIND_LABELS[r.kind],
-    title: r.title,
-    reason: r.reason,
-    proposal: r.proposal,
-    state: r.state,
-    comment: r.comment,
-    createdAt: r.createdAt.getTime(),
-    decidedAt: r.decidedAt?.getTime() ?? null,
-  };
-}
-
-export function runView(r: HarnessRunRow): RunView {
-  return {
-    id: r.id,
-    projectId: r.projectId,
-    taskId: r.taskId,
-    profile: r.profile,
-    params: r.params,
-    executor: r.executor,
-    state: r.state as RunState,
-    stateLabel: RUN_STATE_LABELS[r.state],
-    runDir: r.runDir,
-    exitCode: r.exitCode,
-    error: r.error,
-    done: r.done,
-    total: r.total,
-    startedAt: r.startedAt.getTime(),
-    endedAt: r.endedAt?.getTime() ?? null,
-  };
 }

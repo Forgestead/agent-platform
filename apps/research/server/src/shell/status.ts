@@ -7,15 +7,15 @@ import { JOB_KINDS, type JobKind, jobKindLabel } from '../api/research.ts';
 import type { Services } from '../boot/services.ts';
 import { setupWaiting, stepOf } from '../setup/setup-store.ts';
 
-/** 화면에서 주고받는 대화는 끝나도 알리지 않는다. 연구실의 역할 차례(`H_*`)는 작업의 끝으로 한 번만 알린다. */
+/** 화면에서 주고받는 대화는 끝나도 알리지 않는다. 연구팀의 역할 차례(`H_*`)는 작업의 끝으로 한 번만 알린다. */
 const NOTICE_KINDS = JOB_KINDS.filter((k) => k !== 'CHAT' && k !== 'CHAT_RUN');
 /** 끝나면 사람의 차례가 되는 작업. */
 const TURN_KINDS: readonly string[] = ['EXP_PLAN', 'CLAIMS', 'DIRECTION'];
-/** 끝난 연구실 작업의 알림. 취소와 바뀐 것 없음은 알리지 않는다. */
+/** 끝난 맡긴 작업의 알림. 취소와 바뀐 것 없음은 알리지 않는다. */
 const TASK_ENDS: Partial<Record<TaskState, Required<Pick<Notice, 'level' | 'push' | 'pushKind'>> & { readonly text: string }>> = {
-  MERGED: { level: 'ok', text: '병합됨', push: '연구실 작업 완료', pushKind: 'done' },
-  FAILED: { level: 'error', text: '실패', push: '연구실 작업 실패', pushKind: 'done' },
-  ESCALATED: { level: 'warn', text: '사람 판단 필요', push: '연구실 판단', pushKind: 'confirm' },
+  MERGED: { level: 'ok', text: '병합됨', push: '맡긴 작업 완료', pushKind: 'done' },
+  FAILED: { level: 'error', text: '실패', push: '맡긴 작업 실패', pushKind: 'done' },
+  ESCALATED: { level: 'warn', text: '사람 판단 필요', push: '맡긴 작업 확인', pushKind: 'confirm' },
 };
 
 /** 통합 틀에 내는 상태. */
@@ -38,7 +38,7 @@ export function shellStatus(s: Services): Status {
         place: p.name,
       });
     }
-    const lab = `/lab?project=${p.id}`;
+    const home = `/?project=${p.id}`;
     const setup = s.setup.find(p.id);
     if (setup !== null && setupWaiting(setup)) {
       const step = stepOf(setup);
@@ -52,7 +52,7 @@ export function shellStatus(s: Services): Status {
       });
     }
     for (const a of s.harnessStore.approvals(p.id).filter((x) => x.state === 'PENDING')) {
-      turns.push({ id: `approval-${a.id}`, title: a.title, href: lab, at: a.createdAt.toISOString(), ask: '연구실 승인', place: p.name });
+      turns.push({ id: `approval-${a.id}`, title: a.title, href: home, at: a.createdAt.toISOString(), ask: '연구팀 승인', place: p.name });
     }
     for (const t of s.harnessStore.tasks(p.id)) {
       const end = TASK_ENDS[t.state];
@@ -60,7 +60,7 @@ export function shellStatus(s: Services): Status {
         notices.push({
           id: `task-${t.id}-${t.state}`,
           title: `${t.title} ${end.text}`,
-          href: `${lab}&task=${t.id}`,
+          href: `${home}&task=${t.id}`,
           at: t.updatedAt.toISOString(),
           level: end.level,
           push: end.push,
@@ -85,7 +85,7 @@ export function shellStatus(s: Services): Status {
     jobs.push({
       id: `run-${r.id}`,
       title: `실험 실행: ${r.profile}`,
-      href: `/lab?project=${r.projectId}&run=${r.id}`,
+      href: `/experiments?project=${r.projectId}&run=${r.id}`,
       at: r.startedAt.toISOString(),
       state: 'running',
       place: place(r.projectId),
@@ -146,7 +146,7 @@ function jobTitle(j: JobRow): string {
 
 /** 그 작업의 결과를 보는 화면. */
 function jobHref(j: JobRow): string {
-  const input = (j.input ?? {}) as { readonly referenceId?: unknown; readonly experimentId?: unknown };
+  const input = (j.input ?? {}) as { readonly referenceId?: unknown; readonly experimentId?: unknown; readonly taskId?: unknown };
   const at = (path: string, key?: string, id?: unknown): string =>
     `${path}?project=${j.scope}${key !== undefined && typeof id === 'number' ? `&${key}=${id}` : ''}`;
   switch (j.kind as JobKind | 'H_MANAGER' | 'H_WORK' | 'H_VERIFY') {
@@ -166,9 +166,10 @@ function jobHref(j: JobRow): string {
     case 'DIRECTION':
       return at('/start');
     case 'H_MANAGER':
+      return at('/chat');
     case 'H_WORK':
     case 'H_VERIFY':
-      return at('/lab');
+      return at('/', 'task', input.taskId);
     default:
       return at('/');
   }

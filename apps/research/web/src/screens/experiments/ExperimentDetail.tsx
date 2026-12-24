@@ -60,7 +60,7 @@ export function ExperimentDetail({ projectId, id }: { readonly projectId: number
 
 function BackLink() {
   return (
-    <div className="screen-h">
+    <div className="screen-h exp-back">
       <AppLink href="/experiments" className="btn sm ghost">
         <Back size={14} /> 실험 목록
       </AppLink>

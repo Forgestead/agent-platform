@@ -102,9 +102,10 @@ export function jobHref(job: JobView): string {
     case 'DIRECTION':
       return hrefOf('start');
     case 'H_MANAGER':
+      return hrefOf('chat');
     case 'H_WORK':
     case 'H_VERIFY':
-      return hrefOf('lab');
+      return hrefOf('overview');
   }
 }
 
@@ -140,7 +141,7 @@ function subjectOf(title: string, label: string): string {
 }
 
 /** 화면이 무엇을 보일지 고르는 쿼리. 대화의 `job` 은 그 차례를 잠깐 강조할 뿐이라 들지 않는다. */
-const VIEW_KEYS = ['tab', 'id', 'ref'] as const;
+const VIEW_KEYS = ['tab', 'id', 'ref', 'task', 'run'] as const;
 
 /**
  * 지금 주소(`current`)가 알림의 이동 주소(`href`)와 같은 화면인지. 경로가 같고 {@link VIEW_KEYS} 의 값이 같아야 한다

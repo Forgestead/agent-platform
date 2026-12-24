@@ -120,6 +120,9 @@ test('지금 그 결과가 보이는 화면인지: 경로와 화면을 고르는
   expect(isViewing('/literature?tab=library', '/literature')).toBe(false);
   expect(isViewing('/literature?tab=compare', '/literature?tab=compare')).toBe(true);
   expect(isViewing('/literature?tab=compare', '/literature')).toBe(true);
+  // 맡긴 작업과 연구팀 실험의 상세는 현황, 실험 목록과 다른 화면이다
+  expect(isViewing('/', '/?task=3')).toBe(false);
+  expect(isViewing('/experiments', '/experiments?run=2')).toBe(false);
   // 화면을 고르지 않는 쿼리는 보지 않는다
   expect(isViewing('/literature?tab=search', '/literature?tab=search&kw=vit')).toBe(true);
   expect(isViewing('/', '/')).toBe(true);
@@ -149,6 +152,8 @@ test('누르면 가는 곳: 작업 종류마다 그 기록이 보이는 화면',
   expect(jobHref(job(1, 'SEARCH', 'DONE'))).toBe('/literature?tab=search');
   expect(jobHref(job(12, 'CHAT', 'DONE'))).toBe('/chat?job=12');
   expect(jobHref(job(13, 'CHAT_RUN', 'FAILED'))).toBe('/chat?job=13');
+  expect(jobHref({ ...job(1, 'CHAT', 'DONE'), kind: 'H_MANAGER' })).toBe('/chat');
+  expect(jobHref({ ...job(1, 'CHAT', 'DONE'), kind: 'H_WORK' })).toBe('/');
   expect(jobHref(job(1, 'EXP_PLAN', 'DONE'))).toBe('/experiments');
   expect(jobHref(job(1, 'EXP_PLAN', 'DONE', { experimentId: 4 }))).toBe('/experiments?id=4');
   expect(jobHref(job(1, 'EXP_RUN', 'DONE', { experimentId: 4 }))).toBe('/experiments?id=4');

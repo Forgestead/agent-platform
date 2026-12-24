@@ -293,3 +293,36 @@ a.usage:active {
   align-items: center;
   justify-content: space-between;
 }
+/* 연구팀에 맡긴 일의 단계(작업, 검증, PR, 반영). 색과 함께 단계 이름을 적는다 */
+.stages {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  font-weight: 500;
+}
+.stages li {
+  padding-top: 4px;
+  border-top: 4px solid var(--line);
+  color: var(--muted);
+}
+.stages .done {
+  border-color: var(--done);
+  color: var(--done);
+}
+.stages .run {
+  border-color: var(--run);
+  color: var(--run);
+}
+.stages .wait {
+  border-color: var(--wait);
+  color: var(--wait);
+}
+a.card {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}

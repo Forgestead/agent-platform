@@ -8,6 +8,8 @@ export interface PublishHooks {
   readonly notify: (text: string) => void;
   readonly escalate: (task: HarnessTaskRow, reason: string) => void;
   readonly cleanup: (task: HarnessTaskRow) => Promise<void>;
+  /** 병합돼 연구에 반영됐다. */
+  readonly merged: (task: HarnessTaskRow) => void;
 }
 
 /** 브랜치를 올리고 PR 을 만든 뒤, 자동 병합이 켜져 있으면 CI 를 기다려 병합한다. */
@@ -57,7 +59,7 @@ async function waitAndMerge(c: HarnessContext, task: HarnessTaskRow, slug: strin
     await new Promise<void>((resolve) => setTimeout(resolve, c.ciPollMs));
   }
   await c.host.merge(slug, task.prNumber ?? 0, prTitle(task));
-  s.setState(task.id, 'MERGED');
+  hooks.merged(s.setState(task.id, 'MERGED'));
   await hooks.cleanup(s.task(task.id));
   hooks.notify(
     `작업 #${task.id}「${task.title}」이 검증과 CI를 넘어 병합됐습니다: ${task.prUrl}. 제출 요약: ${(task.submission as Submission | null)?.summary ?? ''}`,

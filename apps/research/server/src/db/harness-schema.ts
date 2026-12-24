@@ -4,6 +4,7 @@ import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import type {
   ApprovalKind,
   ApprovalState,
+  HandoffState,
   RecheckItem,
   ReportIssue,
   RunState,
@@ -32,6 +33,8 @@ export const harnessProject = sqliteTable('harness_project', {
     .references(() => project.id, { onDelete: 'cascade' }),
   enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
   managerSessionId: text('manager_session_id'),
+  /** 「새 대화」 세대. Manager 가 도는 사이 누르면 달라져 그 세션을 저장하지 않는다(대화의 `chatEpoch` 와 같다). */
+  managerEpoch: integer('manager_epoch').notNull().default(0),
   /** 검증을 넘은 PR 을 CI 통과 뒤 스스로 병합한다. */
   autoMerge: integer('auto_merge', { mode: 'boolean' }).notNull().default(true),
   /** 실험 실행 위치: `local` 또는 `ssh:<호스트>:<원격 저장소 경로>`. */
@@ -166,6 +169,28 @@ export const harnessFollowup = sqliteTable(
   (t) => [index('idx_harness_followup_project').on(t.projectId, t.id)],
 );
 
+/** 대화의 Claude 가 낸 「연구팀에 맡기기」 제안. 맡기는 것은 사람의 요청뿐이다. */
+export const harnessHandoff = sqliteTable(
+  'harness_handoff',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    projectId: projectRef(),
+    /** 제안한 대화 차례. */
+    jobId: integer('job_id').notNull(),
+    title: text('title').notNull(),
+    brief: text('brief').notNull(),
+    reason: text('reason').notNull(),
+    state: text('state').$type<HandoffState>().notNull().default('SUGGESTED'),
+    /** 맡긴 글과 그 글이 들어간 Manager 대화. */
+    sentText: text('sent_text'),
+    messageId: integer('message_id'),
+    createdAt: created(),
+    decidedAt: time('decided_at'),
+  },
+  (t) => [index('idx_harness_handoff_project').on(t.projectId, t.id)],
+);
+
+export type HarnessHandoffRow = typeof harnessHandoff.$inferSelect;
 export type HarnessProjectRow = typeof harnessProject.$inferSelect;
 export type HarnessTaskRow = typeof harnessTask.$inferSelect;
 export type HarnessReportRow = typeof harnessReport.$inferSelect;

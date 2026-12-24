@@ -1,8 +1,7 @@
-import type { ChatTurn, ReferenceView } from '@api/views.ts';
+import type { ReferenceView } from '@api/views.ts';
 import { describe, expect, test } from 'bun:test';
 
-import { hrefOf, literatureTab, queryId, splitProject, tabOf, TABS } from '../src/lib/router.ts';
-import { dividerFlags } from '../src/screens/chat/Chat.tsx';
+import { hrefOf, literatureTab, movedHref, queryId, splitProject, tabOf, TABS } from '../src/lib/router.ts';
 import { suggestKeywords } from '../src/screens/literature/Search.tsx';
 import { recordHref, recordItems } from '../src/ui/bits.tsx';
 
@@ -30,8 +29,17 @@ describe('router', () => {
     expect(tab('tab=nope')).toBe('compare');
   });
 
-  test('Alt+숫자는 1~5', () => {
-    expect(TABS.map((t) => t.key)).toEqual([1, 2, 3, 4, 5]);
+  test('Alt+숫자는 1~4', () => {
+    expect(TABS.map((t) => t.key)).toEqual([1, 2, 3, 4]);
+  });
+
+  test('없앤 연구실의 옛 주소는 새 자리로 바꾼다(이미 나간 알림과 푸시)', () => {
+    expect(movedHref('/lab', '')).toBe('/');
+    expect(movedHref('/lab/', '?task=3')).toBe('/?task=3');
+    expect(movedHref('/lab', '?run=2')).toBe('/experiments?run=2');
+    expect(movedHref('/lab', '?task=x')).toBe('/');
+    expect(movedHref('/chat', '?job=3')).toBeNull();
+    expect(movedHref('/', '?task=3')).toBeNull();
   });
 
   test('쿼리의 양의 정수', () => {
@@ -69,37 +77,5 @@ describe('검색 키워드 제안', () => {
     const refs = [ref(['transformer', 'attention']), ref(['Attention', 'vision']), ref(['attention'])];
     expect(suggestKeywords(refs, [])).toEqual(['attention', 'Attention', 'transformer', 'vision']);
     expect(suggestKeywords(refs, ['ATTENTION'])).toEqual(['transformer', 'vision']);
-  });
-});
-
-describe('대화 구분선', () => {
-  const turn = (jobId: number, sessionId: string | null): ChatTurn =>
-    ({
-      jobId,
-      mode: 'RUN',
-      sessionId,
-      message: '',
-      status: 'DONE',
-      answer: null,
-      error: null,
-      createdAt: 0,
-      finishedAt: null,
-      records: {},
-      files: [],
-      commands: [],
-    }) as ChatTurn;
-
-  test('세션이 바뀐 곳에 긋는다', () => {
-    expect(dividerFlags([turn(1, 'a'), turn(2, 'a'), turn(3, 'b'), turn(4, null), turn(5, 'b')], null)).toEqual([
-      false,
-      false,
-      true,
-      false,
-      false,
-    ]);
-  });
-
-  test('「새 대화」를 누른 바로 다음에도 긋는다', () => {
-    expect(dividerFlags([turn(1, 'a'), turn(2, null)], 1)).toEqual([false, true]);
   });
 });

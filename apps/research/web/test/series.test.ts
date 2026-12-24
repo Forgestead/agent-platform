@@ -10,8 +10,7 @@ import {
   progressRatio,
   progressText,
   seriesSlot,
-  taskTone,
-} from '../src/screens/lab/series.ts';
+} from '../src/screens/experiments/series.ts';
 
 const line = (group: string, metric: string, points: [number, number][]): SeriesLine => ({ group, metric, points });
 
@@ -58,16 +57,9 @@ test('선 경로: 축 범위의 끝은 상자의 끝에 놓인다', () => {
   expect(d).toBe('M10.0,105.0L210.0,5.0');
 });
 
-test('진행 글과 막대: 전체를 모르면 칸 수만', () => {
-  expect(progressText({ done: 12, total: 40 })).toBe('12 / 40 칸(30%)');
-  expect(progressText({ done: 3, total: null })).toBe('3 칸');
+test('진행 글과 막대: 전체를 모르면 끝난 수만', () => {
+  expect(progressText({ done: 12, total: 40 })).toBe('40회 중 12회 완료');
+  expect(progressText({ done: 3, total: null })).toBe('3회 완료');
   expect(progressRatio({ done: 50, total: 40 })).toBe(1);
   expect(progressRatio({ done: 1, total: 0 })).toBeNull();
-});
-
-test('작업 배지 색: 병합은 초록, 사람 몫은 경고, 실패와 사람 판단은 빨강', () => {
-  expect(taskTone('MERGED')).toBe('ok');
-  expect(taskTone('AWAITING_APPROVAL')).toBe('wait');
-  expect(taskTone('ESCALATED')).toBe('err');
-  expect(taskTone('VERIFYING')).toBe('run');
 });

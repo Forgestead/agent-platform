@@ -146,3 +146,9 @@ export const setStageShape = {
     .enum(STAGES)
     .describe('연구 단계: TOPIC 주제, LITERATURE 문헌 조사, HYPOTHESIS 가설, DESIGN 설계, EXPERIMENT 실험, ANALYSIS 분석, WRITING 작성'),
 };
+
+export const suggestHandoffShape = {
+  title: line('맡길 일의 짧은 제목', 120),
+  brief: text('맡길 내용: 무엇을 해서 무엇이 나오면 끝인지(사람이 고칠 수 있다)', 4000),
+  reason: line('연구팀에 맡기는 것이 나은 이유 한 문장'),
+};

@@ -2,10 +2,10 @@ import { appUrl, here, localPath } from '@forgestead/contract/base.ts';
 import { type MouseEvent, useSyncExternalStore } from 'react';
 
 /**
- * 탭 주소: `/`(현황), `/literature`, `/experiments`, `/chat`, `/lab`(연구실). 탭 안의 고른 것은 쿼리로 둔다
- * (`/literature?tab=library&ref=3`, `/experiments?id=5`, `/chat?job=12`). 서버는 점이 없는 주소를 모두 index.html 로 돌려준다.
+ * 탭 주소: `/`(현황), `/literature`, `/experiments`, `/chat`. 탭 안의 고른 것은 쿼리로 둔다
+ * (`/literature?tab=library&ref=3`, `/experiments?id=5`, `/chat?job=12`, 맡긴 작업은 `/?task=3`, 연구팀의 실험은 `/experiments?run=2`). 서버는 점이 없는 주소를 모두 index.html 로 돌려준다.
  */
-export type TabId = 'overview' | 'literature' | 'experiments' | 'chat' | 'lab' | 'start';
+export type TabId = 'overview' | 'literature' | 'experiments' | 'chat' | 'start';
 
 export interface TabDef {
   readonly id: TabId;
@@ -20,8 +20,6 @@ export const TABS: readonly TabDef[] = [
   { id: 'literature', path: '/literature', label: '문헌', key: 2 },
   { id: 'experiments', path: '/experiments', label: '실험', key: 3 },
   { id: 'chat', path: '/chat', label: '대화', key: 4 },
-  // 연구 하네스: 파일 목록, Manager 대화, 작업과 검증, 실험 그래프를 한 화면에(`/lab?task=3`, `/lab?run=2`, `/lab?file=...`)
-  { id: 'lab', path: '/lab', label: '연구실', key: 5 },
 ];
 /** 화면 전부: 상단 탭과, 탭이 아닌 「새 연구 시작하기」(`/start`). */
 export const SCREEN_DEFS: readonly TabDef[] = [...TABS, { id: 'start', path: '/start', label: '새 연구 시작하기', key: 0 }];
@@ -84,7 +82,24 @@ function takeProject(): number | null {
   return projectId;
 }
 
+/**
+ * 0.20.0 에서 없앤 연구실(`/lab`)의 새 주소. 이미 나간 알림과 푸시, 저장해 둔 링크가 옛 주소를 갖고 있다.
+ * 실험 실행은 실험으로, 나머지는 현황으로 간다. 옛 주소가 아니면 null.
+ */
+export function movedHref(pathname: string, search: string): string | null {
+  if (pathname.replace(/\/+$/, '') !== '/lab') {
+    return null;
+  }
+  const q = new URLSearchParams(search);
+  const run = queryId(q, 'run');
+  return run === null ? hrefOf('overview', { task: queryId(q, 'task') }) : hrefOf('experiments', { run });
+}
+
 function read(): Route {
+  const moved = movedHref(here(), location.search);
+  if (moved !== null) {
+    history.replaceState(null, '', appUrl(moved));
+  }
   const path = here();
   return { tab: tabOf(path), query: new URLSearchParams(location.search), href: path + location.search };
 }
