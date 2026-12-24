@@ -1,6 +1,7 @@
 import type { ClaudeView } from '@api/claude.ts';
 import type { MobileStatus, PairingStarted, SettingsPatch, TailscaleResult, TailscaleView } from '@api/mobile.ts';
 import type { PlatformView } from '@api/platforms.ts';
+import type { SearchView } from '@api/search.ts';
 import type { UpdatesView } from '@api/updates.ts';
 
 /** 틀의 API 를 부른다. 거절되면 서버가 준 까닭을 던진다. */
@@ -22,6 +23,7 @@ async function send<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path
 }
 
 export const api = {
+  search: (query: string) => send<SearchView>('GET', `/api/search?q=${encodeURIComponent(query)}`),
   enable: (id: string, enabled: boolean) => send<PlatformView>('PUT', `/api/platforms/${id}`, { enabled }),
   claude: {
     view: () => send<ClaudeView>('GET', '/api/claude'),

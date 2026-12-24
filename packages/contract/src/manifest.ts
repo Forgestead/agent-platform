@@ -45,6 +45,8 @@ export interface Manifest {
   readonly home: string;
   /** 홈의 카드에 놓을 바로 가기, {@link SHORTCUT_MAX}개까지. 없으면 카드는 첫 화면만 연다. */
   readonly shortcuts?: readonly Shortcut[];
+  /** 전체 검색(search.ts)이 찾는 것(`이슈, 리서치, 작업 공간 대화`). 없으면 이 플랫폼은 검색에 답하지 않는다. */
+  readonly search?: string;
   readonly phone: PhoneRules;
 }
 
@@ -54,7 +56,17 @@ export function validPlatformId(id: string): boolean {
 }
 
 /** 틀의 화면과 API 가 쓰는 첫 조각 */
-export const RESERVED_IDS: ReadonlySet<string> = new Set(['api', 'app', 'home', 'mobile', 'notices', 'settings', 'shell', 'static']);
+export const RESERVED_IDS: ReadonlySet<string> = new Set([
+  'api',
+  'app',
+  'home',
+  'mobile',
+  'notices',
+  'search',
+  'settings',
+  'shell',
+  'static',
+]);
 
 /** 틀이 아는 약속과 플랫폼의 약속을 맞춰 본다. 맞지 않으면 어느 쪽을 올려야 하는지 알려 준다. */
 export function compatibility(platform: number, shell: number = CONTRACT_VERSION): 'ok' | 'update-platform' | 'update-shell' {

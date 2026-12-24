@@ -6,6 +6,7 @@ import { loadDevHome } from '../apps/platform/phone/src/lib/dev.ts';
 import type { Get, HomeView } from '../apps/platform/phone/src/lib/home.ts';
 import { loadResearchHome } from '../apps/platform/phone/src/lib/research.ts';
 import { loadVideoHome } from '../apps/platform/phone/src/lib/video.ts';
+import type { SearchView } from '../apps/platform/server/src/api/search.ts';
 import { RunningShell } from './support/shell.ts';
 
 /**
@@ -46,6 +47,9 @@ async function checkPlatform(running: RunningShell, id: PlatformId): Promise<voi
   expect(row).toMatchObject({ state: 'running', problem: null });
   expect(row!.status).not.toBeNull();
   expect((await running.manifest(id)).id).toBe(id);
+  // 화면의 검색이 진짜 플랫폼까지 갔다 온다
+  const { platforms } = await running.json<SearchView>(`/api/search?q=${encodeURIComponent('없는 기록')}`);
+  expect(platforms.find((p) => p.id === id)).toEqual({ id, state: 'ok', hits: [], total: 0 });
   await Promise.all(PHONE_READS[id].map((path) => running.json(`/${id}${path}`)));
   const home = await PHONE_HOME[id]((path) => running.json(`/${id}${path}`));
   expect(home).toEqual({ todo: [], live: [], recent: [] });

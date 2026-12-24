@@ -4,6 +4,7 @@
  */
 import { type Manifest, SHORTCUT_MAX, validPlatformId } from './manifest.ts';
 import { validPattern } from './phone.ts';
+import { HITS_MAX, type SearchResult, SNIPPET_MAX } from './search.ts';
 import { NOTICE_MAX, type Status } from './status.ts';
 
 export type Parsed<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly problems: readonly string[] };
@@ -81,6 +82,7 @@ export function parseManifest(v: unknown): Parsed<Manifest> {
     // 메뉴에 그대로 그리므로 path 의 글자만 받는다
     icon: (d) => (typeof d === 'string' && /^[MmLlHhVvCcSsQqTtAaZz0-9eE.,\s+-]{1,2000}$/.test(d) ? null : 'SVG path 의 d 여야 합니다'),
     home: path,
+    search: optional(text(100)),
   });
   const accent = isRec(v) && v.accent !== undefined ? fields(v.accent, 'accent', { dark: color, light: color }) : [];
   const shortcuts =
@@ -125,5 +127,19 @@ export function parseStatus(v: unknown): Parsed<Status> {
             resetsAt: orNull(time),
           }),
         ]),
+  ]);
+}
+
+export function parseSearch(v: unknown): Parsed<SearchResult> {
+  return result(v, [
+    ...fields(v, '', { contract, total: (n) => (Number.isInteger(n) && (n as number) >= 0 ? null : '0 이상의 정수여야 합니다') }),
+    ...(isRec(v)
+      ? list(v.hits, 'hits', HITS_MAX, {
+          ...ITEM,
+          kind: text(20),
+          place: orNull(text(PLACE_MAX)),
+          snippet: orNull(text(SNIPPET_MAX)),
+        })
+      : []),
   ]);
 }
