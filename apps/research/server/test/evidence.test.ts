@@ -7,7 +7,7 @@ import { eq } from 'drizzle-orm';
 
 import { tinyPdf } from '../scripts/tiny-pdf.ts';
 import type { ClaimCheckView, ComparisonsView, ExperimentView, JobView } from '../src/api/views.ts';
-import { comparison } from '../src/db/schema.ts';
+import { comparison, reference } from '../src/db/schema.ts';
 import { lookupPapers } from '../src/reference/paper-lookup.ts';
 import { type HttpRig, httpRig } from './support/http.ts';
 import type { Respond } from './support/jobs.ts';
@@ -327,4 +327,70 @@ test('find_papers: 자세히 싣지 못한 논문도 제목은 모두 준다', (
   for (const ref of rig.s.references.list(p.id)) {
     expect(text).toContain(ref.title);
   }
+});
+
+test('다시 비교하면 확인된 판단을 남길지 뺄지 정해야 하고, 남긴 것은 검증을 이어 쓴다', async () => {
+  charter();
+  const two = [
+    { stance: 'SUPPORTS', claim: 'H1', point: '하나', quote: QUOTE, page: 7 },
+    { stance: 'SUPPORTS', claim: 'CC', point: '둘', quote: QUOTE, page: 8 },
+    { stance: 'SUPPORTS', claim: 'H1', point: '셋', quote: QUOTE, page: 9 },
+  ];
+  rig.s.records.saveComparison(p.id, compared({ evidence: two }) as never);
+  const confirmed = { verdict: 'CONFIRMED', quote: QUOTE, claim: 'H1' };
+  // 근거가 되지 않는다고 고친 E3 은 정할 것이 아니다
+  await verify([
+    { ...confirmed, id: 'E1', page: 7 },
+    { ...confirmed, id: 'E2', page: 8 },
+    { ...confirmed, id: 'E3', page: 9, verdict: 'DIFFERS', correction: '아니다', stance: 'NONE' },
+  ]);
+
+  const fresh = compared({ evidence: [{ ...two[0], point: '새로 읽음', page: 3 }] });
+  const errors: string[] = [];
+  let prompt = '';
+  rig.respond(async (request, tools) => {
+    if (!request.prompt.includes('내 연구와 참고 문헌을 비교하라')) {
+      return;
+    }
+    prompt = request.prompt;
+    const save = async (over: object) => JSON.stringify(await tools.call('mcp__research__save_comparison', { ...fresh, ...over }));
+    errors.push(
+      await save({}),
+      await save({ keep: ['E2', 'E9'] }),
+      await save({ keep: ['E1', 'E2'], drop: [{ id: 'E1', reason: '다시 적음' }] }),
+    );
+    // 한 작업에서 두 번 적어도 시작할 때의 번호가 그대로 통한다
+    await save({ keep: ['E2'], drop: [{ id: 'E1', reason: '다시 적음' }] });
+    errors.push(await save({ keep: ['E2'], drop: [{ id: 'E1', reason: '다시 적음' }] }));
+  });
+  await rig.json('POST', `/api/projects/${p.id}/jobs/compare`, {}, 202);
+  await rig.idle();
+  expect(prompt).toContain('E2 [확인됨] CC');
+  expect(prompt).not.toContain('E3 [');
+  expect(errors[0]).toContain('E1 [확인됨] H1');
+  expect(errors[0]).toContain('E2 [확인됨] CC');
+  expect(errors[1]).toContain('E9');
+  expect(errors[2]).toContain('한 번씩만');
+  expect(errors[3]).toContain('비교를 기록했습니다');
+  const [item] = (await comps()).items;
+  expect(item?.evidence.map((e) => [e.id, e.point, e.state])).toEqual([
+    ['E1', '새로 읽음', 'PENDING'],
+    ['E2', '둘', 'CONFIRMED'],
+  ]);
+
+  // PDF 가 바뀌면 앞 확인은 다른 원문을 본 것이라 정할 것이 없다
+  utimesSync(join(p.root, 'references/a.pdf'), new Date(1), new Date(1));
+  expect(rig.s.records.settled(p.id, refId, [])).toEqual([]);
+});
+
+test('비교하지 않고 끝난 문헌은 작업 기록에 남고, 초록만 있는 문헌도 비교할 목록에 든다', async () => {
+  const other = addPaper('b');
+  rig.db.update(reference).set({ status: 'LINK_ONLY', summary: '초록' }).where(eq(reference.id, other)).run();
+  const seen: ClaudeRunRequest[] = [];
+  rig.respond(claude(seen));
+  await compare();
+  expect(seen[0]?.prompt).toContain('참고 문헌 2편마다');
+  expect(seen[0]?.prompt).toContain(`id ${other}, 초록만 있음`);
+  const [job] = await rig.json<JobView[]>('GET', `/api/projects/${p.id}/jobs?kind=COMPARE`);
+  expect(JSON.stringify(rig.s.jobs.store.events(job!.id))).toContain('비교하지 않고 끝난 문헌 1편: Paper b');
 });

@@ -83,6 +83,16 @@ export const saveComparisonShape = {
     .array(z.object({ axis: line('비교 기준 이름(정해 둔 이름 그대로)', 40), level: z.enum(COVERAGES) }))
     .max(8)
     .describe('비교 기준마다 이 논문이 다루는 정도: FULL 다룸, PARTIAL 일부, NONE 다루지 않음. 정해 둔 기준을 빠짐없이'),
+  keep: z
+    .array(line('판단의 번호(E1)', 10))
+    .max(100)
+    .optional()
+    .describe('앞 비교에서 원문으로 확인한 판단 가운데 지금도 내 주장에 맞아 남길 것'),
+  drop: z
+    .array(z.object({ id: line('판단의 번호(E1)', 10), reason: text('빼는 이유', 300) }))
+    .max(100)
+    .optional()
+    .describe('앞 비교에서 원문으로 확인한 판단 가운데 뺄 것. 내 주장의 문장이 바뀌어 맞지 않거나, evidence 에 고쳐 다시 적은 것'),
 };
 
 export const saveVerificationShape = {

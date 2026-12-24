@@ -2,14 +2,14 @@ import { createSdkMcpServer, type McpSdkServerConfigWithInstance, tool } from '@
 import { log } from '@forgestead/agent-core/log.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 
-import type { JobKind } from '../api/research.ts';
+import type { Evidence, JobKind } from '../api/research.ts';
 import { NotFoundError } from '../errors.ts';
 import type { ExperimentService } from '../experiment/experiment-service.ts';
 import type { HandoffStore } from '../harness/handoff.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import type { RecordService, VerifyTarget } from '../record/record-service.ts';
 import type { CandidateService } from '../reference/candidate-service.ts';
-import { FIND_PAPERS_ABOUT, findPapersShape, lookupPapers } from '../reference/paper-lookup.ts';
+import { FIND_PAPERS_ABOUT, findPapersShape, lookupPapers, settledLine } from '../reference/paper-lookup.ts';
 import type { ReferenceService } from '../reference/reference-service.ts';
 import type { SetupStore } from '../setup/setup-store.ts';
 import { proposeClaimsShape, saveDirectionShape } from '../setup/shapes.ts';
@@ -88,6 +88,8 @@ export interface ToolContext {
   readonly claims: readonly string[];
   /** `VERIFY`: 검증할 비교. 기록했으면 `saved` 를 켠다. */
   readonly verify?: VerifyTarget & { saved: boolean };
+  /** `COMPARE`: 시작할 때 문헌마다 있던 확인된 판단. 프롬프트에 적은 번호가 도는 동안 바뀌지 않게 붙들어 둔다. */
+  readonly settled?: ReadonlyMap<number, readonly Evidence[]>;
 }
 
 type Result = { content: { type: 'text'; text: string }[]; isError?: boolean };
@@ -115,6 +117,29 @@ function checkClaims(known: readonly string[], given: readonly (string | null | 
   }
 }
 
+/** 앞에서 원문으로 확인한 판단을 말없이 버리지 못하게, 남길지 뺄지 하나씩 정하게 한다. */
+function keptEvidence(
+  settled: readonly Evidence[],
+  keep: readonly string[],
+  drop: readonly { readonly id: string; readonly reason: string }[],
+): readonly Evidence[] {
+  const decided = [...keep, ...drop.map((d) => d.id)];
+  const ids = settled.map((e) => e.id);
+  const wrong = decided.filter((id, i) => !ids.includes(id) || decided.indexOf(id) !== i);
+  if (wrong.length > 0) {
+    throw new InputError(
+      `keep과 drop에는 앞 비교에서 확인한 판단의 번호를 한 번씩만 적으세요: ${wrong.join(', ')}. 있는 것: ${ids.join(', ') || '없음'}`,
+    );
+  }
+  const left = settled.filter((e) => !decided.includes(e.id));
+  if (left.length > 0) {
+    throw new InputError(
+      `앞 비교에서 원문으로 확인한 판단이 있습니다. 하나씩 keep이나 drop에 적으세요.\n${left.map(settledLine).join('\n')}`,
+    );
+  }
+  return settled.filter((e) => keep.includes(e.id));
+}
+
 /** 그 작업이 쓰는 도구만 담은 앱 안 MCP 서버를 새로 만든다. */
 export function createResearchServer(ctx: ToolContext, names: readonly ResearchToolName[]): McpSdkServerConfigWithInstance {
   const { projectId, jobId, services: s } = ctx;
@@ -139,7 +164,10 @@ export function createResearchServer(ctx: ToolContext, names: readonly ResearchT
           a.evidence.map((e) => e.claim),
         );
         const evidence = a.evidence.map((e) => ({ ...e, quote: e.quote ?? null, page: e.page ?? null }));
-        const row = s.records.saveComparison(projectId, { ...a, evidence }, jobId);
+        const settled =
+          ctx.settled?.get(a.referenceId) ?? (ctx.settled === undefined ? s.records.settled(projectId, a.referenceId, ctx.claims) : []);
+        const kept = keptEvidence(settled, a.keep ?? [], a.drop ?? []);
+        const row = s.records.saveComparison(projectId, { ...a, evidence, kept }, jobId);
         return `비교를 기록했습니다: 참고 문헌 ${row.referenceId}, 관련도 ${row.relevance}`;
       }),
     ),

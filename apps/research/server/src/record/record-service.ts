@@ -7,6 +7,7 @@ import type {
   ClaimAssessment,
   CompareAxis,
   CorrectedStance,
+  Evidence,
   FindingSource,
   OverlapCheck,
   Positioning,
@@ -22,7 +23,17 @@ import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import type { ReferenceService } from '../reference/reference-service.ts';
-import { carryChecks, checkedComparison, countPapers, type EvidenceInput, evidenceOf, numbered, type VerifyTodo } from './evidence.ts';
+import {
+  carryChecks,
+  checkedComparison,
+  countPapers,
+  type EvidenceInput,
+  evidenceOf,
+  keepSettled,
+  numbered,
+  settledEvidence,
+  type VerifyTodo,
+} from './evidence.ts';
 
 /** 그 상태로 두려면 있어야 하는 확인된 기록. */
 const STANDING_NEEDS: Readonly<Record<Standing, Stance | null>> = {
@@ -50,6 +61,8 @@ export interface ComparisonInput {
   readonly gist: string;
   readonly evidence: readonly EvidenceInput[];
   readonly coverage: readonly AxisCoverage[];
+  /** 앞 비교에서 원문으로 확인한 판단 가운데 남길 것. */
+  readonly kept?: readonly Evidence[];
 }
 
 /** 검증하는 동안 비교가 바뀌었는지 가리는 표시와 검증할 것. */
@@ -207,7 +220,7 @@ export class RecordService {
       theme: oneLine(input.theme),
       gist: oneLine(input.gist),
       supports: null,
-      evidence: carryChecks(before === null ? [] : evidenceOf(before), numbered(evidence)),
+      evidence: keepSettled(carryChecks(before === null ? [] : evidenceOf(before), numbered(evidence)), input.kept ?? []),
       overlapCheck: overlapSame ? before.overlapCheck : null,
       coverage: axes.map((axis) => ({ axis, level: given.get(axis)! })),
       basis: ref.analysis === null ? ('ABSTRACT' as const) : ('FULL_TEXT' as const),
@@ -222,6 +235,13 @@ export class RecordService {
       .get();
     this.#events.publish(projectId, 'comparison', row.id, jobId);
     return row;
+  }
+
+  /** 그 문헌을 다시 비교할 때 남길지 정해야 하는 앞 판단. */
+  settled(projectId: number, referenceId: number, claims: readonly string[]): readonly Evidence[] {
+    const row = this.#comparison(projectId, referenceId);
+    const ref = this.#references.inProject(projectId, referenceId);
+    return row === null ? [] : settledEvidence(checkedComparison(row, ref, this.#projects.get(projectId).root), claims);
   }
 
   #comparison(projectId: number, referenceId: number): ComparisonRow | null {
