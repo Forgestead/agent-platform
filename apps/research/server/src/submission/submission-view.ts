@@ -37,11 +37,23 @@ export function latestForm(facts: Pick<BoardFacts, 'forms' | 'versions'>, v: Ven
   return facts.forms.find((f) => f.venueId === v.id && f.versionId === facts.versions[0]?.id);
 }
 
+/** 수정 요청을 받고 아직 다시 내지 않았으면 그 투고. */
+export function revising(submissions: readonly SubmissionRow[], venueId: number): SubmissionRow | null {
+  const last = submissions.find((s) => s.venueId === venueId);
+  return last?.result === 'REVISION' ? last : null;
+}
+
+/** 이 투고처에 낼 투고본이 있는가. 수정 요청을 받았으면 그 뒤에 새로 확정한 것이라야 한다. */
+export function versionReady(facts: Pick<BoardFacts, 'submissions' | 'versions'>, venueId: number): boolean {
+  const newest = facts.versions[0];
+  return newest !== undefined && newest.id !== revising(facts.submissions, venueId)?.versionId;
+}
+
 /** 앞 단계는 투고본을 확정했으면 끝난 것으로 본다(확정은 남은 문제가 없어야 된다). */
 export function doneSteps(facts: BoardFacts, v: VenueRow): Set<StepId> {
   const form = latestForm(facts, v);
-  const out = new Set<StepId>(facts.versions.length > 0 ? ['claims', 'draft', 'trace', 'review', 'freeze'] : facts.done);
-  if (form !== undefined && formPassed(form) && !outdated(v, form)) {
+  const out = new Set<StepId>(versionReady(facts, v.id) ? ['claims', 'draft', 'trace', 'review', 'freeze'] : facts.done);
+  if (versionReady(facts, v.id) && form !== undefined && formPassed(form) && !outdated(v, form)) {
     out.add('form');
   }
   if (settled(facts.submissions, v.id)) {
@@ -57,6 +69,7 @@ const submissionView = (s: SubmissionRow): SubmissionView => ({
   result: s.result,
   decidedOn: s.decidedOn,
   note: s.note,
+  review: s.letter === '' ? null : { reading: s.reading ?? 'DONE' },
 });
 
 function venueView(facts: BoardFacts, v: VenueRow): VenueView {
@@ -90,7 +103,15 @@ function venueView(facts: BoardFacts, v: VenueRow): VenueView {
     limits: v.limits,
     missing: v.missing,
     changes: v.changes,
-    schedule: v.deadline === null ? [] : schedule({ deadline: v.deadline, start: dayOf(v.createdAt), today, done: doneSteps(facts, v) }),
+    schedule:
+      v.deadline === null
+        ? []
+        : schedule({
+            deadline: v.deadline,
+            start: revising(facts.submissions, v.id)?.decidedOn ?? dayOf(v.createdAt),
+            today,
+            done: doneSteps(facts, v),
+          }),
     report,
     submissions: facts.submissions.filter((s) => s.venueId === v.id).map(submissionView),
   };

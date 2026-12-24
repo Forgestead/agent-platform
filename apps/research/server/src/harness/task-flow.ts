@@ -153,7 +153,9 @@ export class TaskFlow {
         submitted = sub;
       });
       const notes = input.mode === 'start' ? this.#c.taskNotes(task, await mainSnapshot(this.#c, root)) : '';
-      const base = [workPrompt(this.#c, task, input), notes].filter((t) => t !== '').join('\n\n');
+      const base = [workPrompt(this.#c, task, input), notes, input.mode === 'start' ? this.#c.comments.taskNotes(task) : '']
+        .filter((t) => t !== '')
+        .join('\n\n');
       const prompt = input.resumed === true ? resumedPrompt(base) : base;
       const result = await runAgent(this.#c, ctx, {
         role: task.role,

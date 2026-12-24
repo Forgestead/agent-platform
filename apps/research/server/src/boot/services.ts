@@ -45,6 +45,9 @@ import { PaperService } from '../paper/paper-service.ts';
 import { PaperStore } from '../paper/paper-store.ts';
 import { folderPicker, type PickFolder } from '../project/pick-folder.ts';
 import { ProjectService } from '../project/project-service.ts';
+import { CommentLinks } from '../rebuttal/comment-links.ts';
+import { RebuttalService } from '../rebuttal/rebuttal-service.ts';
+import { RebuttalStore } from '../rebuttal/rebuttal-store.ts';
 import { RecordService } from '../record/record-service.ts';
 import type { Address, Work } from '../reference/address.ts';
 import { CandidateService } from '../reference/candidate-service.ts';
@@ -79,6 +82,7 @@ export interface Services extends ToolServices {
   readonly paper: PaperService;
   /** 투고처, 양식 점검, 제출 파일, 투고 기록. */
   readonly submission: SubmissionService;
+  readonly rebuttal: RebuttalService;
   readonly backup: BackupService;
   /** 실험을 돌릴 서버의 등록과 연결 확인. */
   readonly servers: ServerService;
@@ -232,6 +236,8 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
   const audits = new AuditStore(db, recordEvents);
   const papers = new PaperStore(db, recordEvents);
   const submissions = new SubmissionStore(db, recordEvents);
+  const reviews = new RebuttalStore(db, recordEvents);
+  const links = new CommentLinks(reviews, harnessStore);
   const noteUse = (projectId: number, use: string, model: string) =>
     submissions.noteUse(projectId, use, model, new Date(options.now?.() ?? Date.now()));
   const executable = config.claudeExecutable;
@@ -314,9 +320,11 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
       [
         paperNote(papers.passes(projectId, 'trace', 1)[0], papers.passes(projectId, 'review', 1)[0]),
         (await submission?.note(projectId)) ?? '',
+        links.note(projectId),
       ]
         .filter((t) => t !== '')
         .join('\n'),
+    comments: links,
     noteUse,
   };
   harness = new HarnessService(context, tools.handoffs, new RoundStore(db, recordEvents), audits, options.now);
@@ -337,6 +345,16 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
     now: options.now,
   });
   const submitting = submission;
+  const rebuttal = new RebuttalService({
+    c: context,
+    store: reviews,
+    links,
+    submissions,
+    paper,
+    papers,
+    notify: (projectId, text) => ready.notifyManager(projectId, text),
+    now: options.now,
+  });
   jobs.events.subscribe((m) => {
     if (m.type === 'job' && isFinished(m.job.status) && (m.job.kind === 'EXP_PLAN' || CHAT_KINDS.some((k) => k === m.job.kind))) {
       afterPlan(m.job, { jobs: queued, harness: ready, experiments });
@@ -362,7 +380,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
   });
   const watch = new PaperWatchService(db, recordEvents, projects, candidates, jobs);
   const literature = new LiteratureRunService(db, recordEvents, { projects, references, candidates, jobs }, options.lookupPauseMs);
-  const closing = new StudyClosing({ projects, store: harnessStore, harness, paper, submission, runs, jobs, literature });
+  const closing = new StudyClosing({ projects, store: harnessStore, harness, paper, submission, rebuttal, runs, jobs, literature });
   const memory = new StudyMemory({
     store: harnessStore,
     harness,
@@ -400,6 +418,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
     memory,
     paper,
     submission: submitting,
+    rebuttal,
     backup,
     runs,
     closing,
@@ -432,6 +451,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
       for (const { id } of projects.list().filter((p) => p.closed === null)) {
         services.paper.recover(id);
         services.submission.recover(id);
+        services.rebuttal.recover(id);
       }
       if (closed.length > 0) {
         log.warn(`앞 실행에서 끝나지 않은 작업 ${closed.length}개를 닫았습니다.`);
@@ -448,6 +468,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
           await services.harness.audits.tick();
           await services.paper.tick();
           await services.submission.tick();
+          services.rebuttal.tick();
         },
         { initialDelayMs: 60_000, delayMs: 60_000 },
       );
@@ -461,6 +482,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
       services.harness.close();
       services.paper.close();
       services.submission.close();
+      services.rebuttal.close();
       await Promise.all([services.jobs.close(), services.maintain.close()]);
     },
   };

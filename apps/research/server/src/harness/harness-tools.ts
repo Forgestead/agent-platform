@@ -28,6 +28,7 @@ import {
   type ReviewInput,
   type SentenceInput,
 } from '../paper/paper-tools.ts';
+import { type AnswerInput, type CommentsInput, fileAnswersShape, fileCommentsShape } from '../rebuttal/rebuttal-tools.ts';
 import { FIND_PAPERS_ABOUT, findPapersShape, type PaperQuery } from '../reference/paper-lookup.ts';
 import { fileFormShape, fileVenueShape, type FormInput, type VenueInput } from '../submission/submission-tools.ts';
 import { FIND_RECORDS_ABOUT, findRecordsShape, type RecordQuery } from './find-records.ts';
@@ -42,6 +43,8 @@ export const HARNESS_TOOL_NAMES = [
   'file_review',
   'file_venue',
   'file_form',
+  'file_comments',
+  'file_answers',
   'request_approval',
   'note_followup',
   'submit_work',
@@ -72,6 +75,7 @@ export interface HarnessToolHost {
     approvalId: number | null;
     reason: string;
     next: string[];
+    comments: number[];
   }): string;
   requestApproval(input: {
     kind: ApprovalKind;
@@ -105,6 +109,8 @@ export interface HarnessToolHost {
   fileVenue(input: VenueInput): string;
   /** 투고본이 규정에 맞는지. */
   fileForm(input: FormInput): string;
+  fileComments(input: CommentsInput): string;
+  fileAnswers(input: { readonly answers: readonly AnswerInput[] }): string;
   findPapers(query: PaperQuery): string;
   findRecords(query: RecordQuery): string;
   recordDecision(input: DecisionArgs): string;
@@ -140,6 +146,8 @@ export function refusingHost(reason: string): HarnessToolHost {
     fileReview: refuse,
     fileVenue: refuse,
     fileForm: refuse,
+    fileComments: refuse,
+    fileAnswers: refuse,
     findPapers: refuse,
     findRecords: refuse,
     recordDecision: refuse,
@@ -209,8 +217,13 @@ export function createHarnessServer(host: HarnessToolHost, names: readonly Harne
         reason: text(300).describe('여러 할 일 가운데 지금 이것을 고른 이유 한두 문장. 연구자가 현황에서 읽는다'),
         next: z.array(text(120)).max(5).describe('이 일이 끝난 뒤에 할 일의 후보. 연구자가 현황에서 읽는다'),
         approvalId: z.number().int().positive().optional().describe('보호 파일을 고쳐야 하는 작업이면 승인된 요청 번호'),
+        comments: z
+          .array(z.number().int().positive())
+          .max(30)
+          .optional()
+          .describe('이 작업이 답하는 심사 의견 번호. 원문은 플랫폼이 작업자에게 준다'),
       },
-      wrap('assign_task', (a) => host.assignTask({ ...a, approvalId: a.approvalId ?? null })),
+      wrap('assign_task', (a) => host.assignTask({ ...a, approvalId: a.approvalId ?? null, comments: a.comments ?? [] })),
     ),
     request_approval: tool(
       'request_approval',
@@ -360,6 +373,18 @@ export function createHarnessServer(host: HarnessToolHost, names: readonly Harne
       '투고본이 규정마다 맞는지 본 것을 낸다. 한 번만 부른다.',
       fileFormShape,
       wrap('file_form', (a) => host.fileForm(a)),
+    ),
+    file_comments: tool(
+      'file_comments',
+      '심사평을 의견마다 나눠 낸다. 빠진 글이 있으면 돌려주니, 넣어서 전부 다시 낸다.',
+      fileCommentsShape,
+      wrap('file_comments', (a) => host.fileComments(a)),
+    ),
+    file_answers: tool(
+      'file_answers',
+      '심사 의견마다 답변의 초안을 낸다. 여러 번 나눠 낼 수 있고, 받지 못한 번호는 까닭과 함께 돌려준다.',
+      fileAnswersShape,
+      wrap('file_answers', (a) => host.fileAnswers(a)),
     ),
     file_report: tool(
       'file_report',

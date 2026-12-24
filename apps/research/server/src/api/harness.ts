@@ -40,7 +40,7 @@ export const WORKER_NAMES: Readonly<Record<WorkerRole, string>> = {
 };
 
 /** 하네스 작업 종류(core 작업 줄의 kind). 역할마다 하나. */
-export const HARNESS_JOB_KINDS = ['H_MANAGER', 'H_WORK', 'H_VERIFY', 'H_AUDIT', 'H_PAPER', 'H_SUBMIT'] as const;
+export const HARNESS_JOB_KINDS = ['H_MANAGER', 'H_WORK', 'H_VERIFY', 'H_AUDIT', 'H_PAPER', 'H_SUBMIT', 'H_REPLY'] as const;
 export type HarnessJobKind = (typeof HARNESS_JOB_KINDS)[number];
 export const HARNESS_JOB_LABELS: Readonly<Record<HarnessJobKind, string>> = {
   H_MANAGER: 'Manager',
@@ -49,6 +49,7 @@ export const HARNESS_JOB_LABELS: Readonly<Record<HarnessJobKind, string>> = {
   H_AUDIT: '진행 점검',
   H_PAPER: '원고 점검',
   H_SUBMIT: '투고 준비',
+  H_REPLY: '심사 대응',
 };
 
 /**

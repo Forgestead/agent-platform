@@ -58,6 +58,10 @@ export function workerHost(c: HarnessContext, task: HarnessTaskRow, onSubmit: (s
           throw new Error(`실행 ${id} 은 이 작업의 실행이 아닙니다.`);
         }
       }
+      const leaked = c.comments.leaked(task.projectId, `${sub.summary}\n${sub.notes}`);
+      if (leaked !== null) {
+        throw new Error(leaked);
+      }
       onSubmit(sub);
       return '받았습니다. 플랫폼이 커밋하고 검증에 넘깁니다. 이제 끝내면 됩니다.';
     },

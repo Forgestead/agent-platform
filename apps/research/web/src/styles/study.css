@@ -1,4 +1,4 @@
-/* 연구 지도, 연구 일지, 실험 시도, 원고, 투고(현황에서 연다). 클래스는 sd-, pp-(원고), sb-(투고)로 시작한다. */
+/* 연구 지도, 연구 일지, 실험 시도, 원고, 투고(현황에서 연다). 클래스는 sd-, pp-(원고), sb-(투고), rv-(심사 의견)로 시작한다. */
 .sd { display: flex; flex-direction: column; gap: 14px; }
 .sd .screen-h { flex-wrap: wrap; margin: 0; }
 .sd-nav { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -95,6 +95,12 @@
 .sb-secs li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(60px, 160px) 116px; align-items: center; gap: 12px; }
 .sb-secs .pp-bar { margin: 0; }
 .sb-secs .pp-bar span { background: var(--accent); }
+
+/* 심사 의견 */
+.rv-text { white-space: pre-wrap; }
+.pp-list .rv-answer { margin: 10px 0 0; }
+.rv-changes { margin: 0; padding-left: 18px; line-height: 1.6; }
+.rv-do { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 
 @media (max-width: 640px) { .pp-list > li { grid-template-columns: minmax(0, 1fr); gap: 5px; } .sd-parts { grid-template-columns: minmax(0, 1fr); gap: 3px; } .sd-parts dt { margin-top: 8px; } .sd-entry { grid-template-columns: 48px minmax(0, 1fr); } .sd-entry > .hint { display: none; } }
 @media (forced-colors: active) { .sd-dot { fill: CanvasText; stroke: CanvasText; } .sd-dot.r-failed, .sd-dot.r-open { fill: Canvas; } }

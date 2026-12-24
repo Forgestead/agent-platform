@@ -29,6 +29,7 @@ import type {
 import type { PaperView, PassKind } from '@api/paper.ts';
 import { PLATFORMS_PATH } from '@api/peers.ts';
 import type { CandidateState, ChatMode, CloseReason, JobKind, Stage, Verdict } from '@api/research.ts';
+import type { ReviewBoard } from '@api/review.ts';
 import type { SetupBrief, SetupView } from '@api/setup.ts';
 import type { AttemptsView, BackupView, JournalView, ResearchMap } from '@api/study.ts';
 import type { AiUseView, SubmissionBoard, SubmissionResult } from '@api/submission.ts';
@@ -347,12 +348,23 @@ export const api = {
       post<SubmissionBoard>(`/api/projects/${projectId}/venues/${venueId}/form`, { versionId }),
     sent: (projectId: number, venueId: number, input: { versionId: number; on: string; known: boolean }) =>
       post<SubmissionBoard>(`/api/projects/${projectId}/venues/${venueId}/submissions`, input),
-    decide: (projectId: number, id: number, input: { result: SubmissionResult | null; on: string; note: string }) =>
+    decide: (projectId: number, id: number, input: { result: SubmissionResult | null; on: string; note: string; dueOn: string }) =>
       call<SubmissionBoard>('PATCH', `/api/projects/${projectId}/submissions/${id}`, input),
     removeSent: (projectId: number, id: number) => call<SubmissionBoard>('DELETE', `/api/projects/${projectId}/submissions/${id}`),
     aiUse: (projectId: number, signal?: AbortSignal) => get<AiUseView>(`/api/projects/${projectId}/paper/ai-use`, signal),
     checklistUrl: (projectId: number, venueId: number) => `/api/projects/${projectId}/venues/${venueId}/checklist.md`,
     filesUrl: (projectId: number, no: number) => `/api/projects/${projectId}/paper/versions/${no}/files.zip`,
+  },
+  review: {
+    board: (projectId: number, submissionId: number, signal?: AbortSignal) =>
+      get<ReviewBoard>(`/api/projects/${projectId}/submissions/${submissionId}/review`, signal),
+    receive: (projectId: number, submissionId: number, letter: string) =>
+      call<ReviewBoard>('PUT', `/api/projects/${projectId}/submissions/${submissionId}/review`, { letter }),
+    draft: (projectId: number, submissionId: number) =>
+      post<ReviewBoard>(`/api/projects/${projectId}/submissions/${submissionId}/review/answers`),
+    answer: (projectId: number, commentId: number, input: { answer: string; confirmed: boolean }) =>
+      call<ReviewBoard>('PATCH', `/api/projects/${projectId}/review-comments/${commentId}`, input),
+    letterUrl: (projectId: number, submissionId: number) => `/api/projects/${projectId}/submissions/${submissionId}/response.md`,
   },
   harness: {
     status: (projectId: number, signal?: AbortSignal) => get<HarnessStatusView>(`/api/projects/${projectId}/harness`, signal),

@@ -68,7 +68,12 @@ const EVENT_PAGE = 2000;
  * 긴 작업(실험 실행, 작업은 2시간까지)과 나란히 도는 줄. 대화의 두 모드는 세션 하나를 이어 쓰므로 한 줄에서 차례를 지키고,
  * Manager 와 점검, 「새 연구 시작하기」는 연구 폴더를 읽기만 하므로 따로 둔다.
  */
-export const SIDE_LANES: readonly (readonly string[])[] = [CHAT_KINDS, ['H_MANAGER'], ['H_AUDIT', 'H_PAPER', 'H_SUBMIT'], SETUP_KINDS];
+export const SIDE_LANES: readonly (readonly string[])[] = [
+  CHAT_KINDS,
+  ['H_MANAGER'],
+  ['H_AUDIT', 'H_PAPER', 'H_SUBMIT', 'H_REPLY'],
+  SETUP_KINDS,
+];
 
 /** 대화 한 번이 남긴 것(「이번에 남긴 기록」의 칩). */
 export interface ChatOutcome {

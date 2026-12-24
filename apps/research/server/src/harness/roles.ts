@@ -63,10 +63,15 @@ export const ROLE_SPECS: Readonly<Record<Role, RoleSpec>> = {
     defaultModel: 'opus',
     timeoutMs: 30 * MINUTE,
   }),
-  reviewer: role('reviewer', READ, ['check_sentences', 'file_omissions', 'file_review', 'file_venue', 'file_form', 'find_papers'], {
-    defaultModel: 'opus',
-    timeoutMs: 60 * MINUTE,
-  }),
+  reviewer: role(
+    'reviewer',
+    READ,
+    ['check_sentences', 'file_omissions', 'file_review', 'file_venue', 'file_form', 'file_comments', 'file_answers', 'find_papers'],
+    {
+      defaultModel: 'opus',
+      timeoutMs: 60 * MINUTE,
+    },
+  ),
   literature: role('literature', [...READ, ...EDIT, ...WEB], ['submit_work', 'find_papers', 'find_records'], {
     permissionMode: 'acceptEdits',
     edits: true,
