@@ -19,6 +19,14 @@ paths:
 - arXiv 는 3초에 한 번만 묻기를 부탁한다. 논문 사이의 쉼(`PAUSE_MS`)을 줄이지 않는다.
 - 이어서 돌리는 분석은 `quiet` 로 접수한다. 논문마다 완료 알림을 띄우지 않는다.
 
+## git 제외
+
+- 논문 PDF, 노트, 서버가 만든 bib 를 `info/exclude` 로 제외하는 곳은 `git-exclude.ts` 하나다. `references/` 전체를 제외하지 않는다. 사람이
+  만든 파일까지 조용히 빠진다.
+- 노트는 폴더 규칙(`references/notes/`)으로 적는다. `references/notes/*` 로 적으면 Claude 의 Grep(ripgrep)이 path 를 주어도 노트를 건너뛴다.
+- 이미 추적하는 파일은 경고만 한다. `git rm`, 커밋, 이력 고치기를 서버가 하지 않는다.
+- git 이 실패해도 등록과 기록은 막지 않는다.
+
 ## 비교
 
 - 비교 기준(`project.compare_axes`)은 비교표의 열이다. 새 문헌만 비교할 때는 `set_comparison_axes` 를 주지 않는다. 기준이 바뀌면 앞

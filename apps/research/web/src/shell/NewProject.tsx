@@ -167,7 +167,8 @@ export function NewProjectForm({ start }: { readonly start: boolean }) {
                 <code>RESEARCH.md</code> 연구 개요(질문, 방법, 기여). 비교와 검색의 기준
               </li>
               <li>
-                <code>references/</code> 참고 문헌 PDF, 논문 노트(<code>references/notes/</code>), <code>references.bib</code>
+                <code>references/</code> 참고 문헌 PDF, 논문 노트(<code>references/notes/</code>), <code>references.bib</code>. git에는
+                올라가지 않게 자동으로 제외합니다
               </li>
               <li>
                 <code>experiments/001-이름/</code> 실험마다 한 폴더(계획, 코드, 결과, 그림)

@@ -131,6 +131,7 @@ export function contextPrompt(data: ContextData): string {
     '',
     `이 작업은 연구 프로젝트 「${clip(project.name, PROJECT_NAME_CHARS)}」의 폴더에서 돈다(지금 단계: ${STAGE_LABELS[project.stage]}).`,
     '폴더 규칙: RESEARCH.md = 연구 개요, references/ = 참고 문헌 PDF, references/notes/<키>.md = 논문 노트(서버가 만든다),',
+    'references/ 의 PDF, 노트, bib 는 git 에서 제외되어 폴더 전체의 Grep 에 나오지 않는다. 노트는 Grep 의 path 를 references/notes 로 주어 찾는다.',
     'experiments/<번호>-<이름>/ = 실험마다 한 폴더(plan.md, result.md 는 서버가 기록에서 만든다).',
     '',
     '## 기록 원칙',

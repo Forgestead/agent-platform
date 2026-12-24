@@ -2,6 +2,7 @@ import { api } from '../../lib/api.ts';
 import { useResource } from '../../lib/resource.ts';
 import { type LiteratureTab, literatureTab, queryId, setQuery, useRoute } from '../../lib/router.ts';
 import { useActiveOf, useProject } from '../../lib/store.ts';
+import { GitNotice } from './GitNotice.tsx';
 import { Library } from './Library.tsx';
 import { LiteratureMap } from './map/LiteratureMap.tsx';
 import { Search } from './Search.tsx';
@@ -87,6 +88,8 @@ export function Literature({ projectId }: { readonly projectId: number }) {
           </span>
         ) : null}
       </div>
+
+      {project === null || project.missing ? null : <GitNotice projectId={projectId} />}
 
       <div role="tabpanel" id={`lit-pane-${sub}`} aria-labelledby={`lit-tab-${sub}`}>
         {sub === 'library' ? <Library projectId={projectId} root={project?.root ?? ''} refs={refs} focusId={focusRef} /> : null}

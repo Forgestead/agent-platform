@@ -74,6 +74,15 @@ export interface ProjectView {
   readonly createdAt: number;
 }
 
+/** 논문 파일(PDF, 노트, 서버가 만든 bib)을 git 에서 제외한 상태. */
+export interface ReferenceGitView {
+  /** `NONE`: git 저장소가 아니다. `EXCLUDED`: 제외했다. `FAILED`: 제외하지 못했다(`problem`). */
+  readonly state: 'NONE' | 'EXCLUDED' | 'FAILED';
+  readonly problem: string | null;
+  /** git 이 이미 추적해 제외가 듣지 않는 파일(프로젝트 폴더 기준). */
+  readonly tracked: readonly string[];
+}
+
 export interface FindingView {
   readonly id: number;
   readonly text: string;

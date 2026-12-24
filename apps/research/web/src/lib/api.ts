@@ -43,6 +43,7 @@ import type {
   PaperWatchView,
   PickedFolderView,
   ProjectView,
+  ReferenceGitView,
   ReferenceView,
   ResearchMdView,
   SystemView,
@@ -219,6 +220,7 @@ export const api = {
       }
       throw errorOf(res, data);
     },
+    git: (projectId: number, signal?: AbortSignal) => get<ReferenceGitView>(`/api/projects/${projectId}/references/git`, signal),
     scan: (projectId: number) => post<UploadResult>(`/api/projects/${projectId}/references/scan`),
     note: (id: number, signal?: AbortSignal) => get<{ text: string | null }>(`/api/references/${id}/note`, signal),
     analyze: (id: number) => post<JobView>(`/api/references/${id}/analyze`),
