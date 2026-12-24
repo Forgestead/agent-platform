@@ -12,11 +12,12 @@ export const CRITERIA = 'governance/criteria.md';
 export const RULES = 'governance/rules.md';
 export const RETIRED = 'governance/rules-retired.md';
 export const EXPERIMENTS = 'governance/experiments.json';
+export const PATHS = 'governance/paths.json';
 export const AGENTS_DIR = 'governance/agents';
 
 /**
  * 사람(연구자) 승인 없이 바꾸면 안 되는 자리(연구 저장소 규칙 R2). 저장소 훅의 목록에 실험 프로필을 더했다: 프로필이
- * 샌드박스 밖에서 도는 명령을 정하기 때문이다. 범위 대장은 따로 본다({@link scopeChangeNeedsApproval}).
+ * 샌드박스 밖에서 도는 명령을 정하기 때문이다. 결과와 원고의 자리(훅이 지키는 범위)도 같다. 범위 대장은 따로 본다({@link scopeChangeNeedsApproval}).
  */
 export const PROTECTED: readonly string[] = [
   CHARTER,
@@ -24,6 +25,7 @@ export const PROTECTED: readonly string[] = [
   RULES,
   RETIRED,
   EXPERIMENTS,
+  PATHS,
   `${AGENTS_DIR}/`,
   '.githooks/',
   'tools/governance/',

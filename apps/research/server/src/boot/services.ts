@@ -28,6 +28,8 @@ import type { Address, Work } from '../reference/address.ts';
 import { CandidateService } from '../reference/candidate-service.ts';
 import { type Downloaded, downloadPdf } from '../reference/download.ts';
 import { ReferenceService } from '../reference/reference-service.ts';
+import { SetupFlow } from '../setup/setup-flow.ts';
+import { SetupStore } from '../setup/setup-store.ts';
 import type { ToolServices } from '../tools/research-tools.ts';
 import { PaperWatchService } from '../watch/paper-watch.ts';
 import { appProgram } from './program.ts';
@@ -40,6 +42,8 @@ export interface Services extends ToolServices {
   readonly harness: HarnessService;
   readonly harnessStore: HarnessStore;
   readonly runs: RunService;
+  /** 「새 연구 시작하기」. */
+  readonly setupFlow: SetupFlow;
   /** 새 논문 자동 검색. */
   readonly watch: PaperWatchService;
   /** 상단바 렌치 버튼의 「플랫폼 관리」. */
@@ -104,7 +108,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
   });
   // 앞 실행이 「추가」 도중 끝났으면 그 후보를 대기로 되돌린다
   candidates.releaseStale();
-  const tools: ToolServices = { projects, references, candidates, records, experiments };
+  const tools: ToolServices = { projects, references, candidates, records, experiments, setup: new SetupStore(db, recordEvents, projects) };
   const executable = config.claudeExecutable;
   const run: RunClaude = options.runClaude ?? ((request) => runClaude(request, executable === null ? {} : { executable }));
   // 샌드박스 셸이 플랫폼 알림 폴더(토큰이 든 세 제품의 알림)를 읽거나 고치지 못하게. 기본 자리(~/.forgestead)는
@@ -120,6 +124,8 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
   const { home } = config;
   const harnessStore = new HarnessStore(db, recordEvents);
   const git = options.git ?? new LocalGit();
+  const host = options.gitHost ?? new GhCli(home);
+  const setupFlow = new SetupFlow({ store: tools.setup, projects, jobs, git, host });
   let harness: HarnessService | null = null;
   const runs = new RunService({
     store: harnessStore,
@@ -135,7 +141,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
     jobStore: jobs.store,
     runs,
     git,
-    host: options.gitHost ?? new GhCli(home),
+    host,
     run,
     effort: config.effort,
     models: {},
@@ -167,7 +173,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
   });
   const watch = new PaperWatchService(db, recordEvents, projects, candidates, jobs);
   let stopWatch = () => {};
-  const services = { ...tools, config, recordEvents, jobs, harness, harnessStore, runs, watch, maintain, program };
+  const services = { ...tools, config, recordEvents, jobs, harness, harnessStore, runs, setupFlow, watch, maintain, program };
   return {
     ...services,
     pickFolder: options.pickFolder ?? folderPicker(),

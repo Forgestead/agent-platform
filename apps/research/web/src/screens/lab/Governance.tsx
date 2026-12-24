@@ -3,7 +3,8 @@ import { useState } from 'react';
 
 import { api } from '../../lib/api.ts';
 import { useResource } from '../../lib/resource.ts';
-import { Empty, Skeleton } from '../../ui/bits.tsx';
+import { hrefOf } from '../../lib/router.ts';
+import { AppLink, Empty, Skeleton } from '../../ui/bits.tsx';
 
 type Section = 'charter' | 'evidence' | 'scope' | 'criteria' | 'rules';
 const SECTIONS: readonly { readonly id: Section; readonly label: string }[] = [
@@ -21,7 +22,7 @@ const SECTIONS: readonly { readonly id: Section; readonly label: string }[] = [
 export function Governance({ projectId }: { readonly projectId: number }) {
   const res = useResource(`h-gov:${projectId}`, (signal) => api.harness.governance(projectId, signal), {
     projectId,
-    kinds: ['h-task', 'h-approval'],
+    kinds: ['h-task', 'h-approval', 'setup'],
   });
   const [sec, setSec] = useState<Section>('charter');
   const g = res.data;
@@ -29,7 +30,14 @@ export function Governance({ projectId }: { readonly projectId: number }) {
     return res.error === null ? <Skeleton lines={5} /> : <div className="form-err">{res.error}</div>;
   }
   if (!g.present) {
-    return <Empty title="기준 문서가 없습니다">연구 폴더의 main에 governance/ 폴더가 있어야 연구실의 에이전트가 실행됩니다.</Empty>;
+    return (
+      <Empty title="기준 문서가 없습니다">
+        <p>핵심 주장, 범위, 판정 기준을 정하면 에이전트에게 작업을 맡길 수 있습니다.</p>
+        <AppLink href={hrefOf('start')} className="btn primary">
+          연구 방향 정하기
+        </AppLink>
+      </Empty>
+    );
   }
   return (
     <div className="lab-gov">

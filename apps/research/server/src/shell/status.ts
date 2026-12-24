@@ -5,9 +5,12 @@ import type { Job, Notice, Status, Turn } from '@forgestead/contract/status.ts';
 import type { TaskState } from '../api/harness.ts';
 import { JOB_KINDS, type JobKind, jobKindLabel } from '../api/research.ts';
 import type { Services } from '../boot/services.ts';
+import { setupWaiting, stepOf } from '../setup/setup-store.ts';
 
 /** 화면에서 주고받는 대화는 끝나도 알리지 않는다. 연구실의 역할 차례(`H_*`)는 작업의 끝으로 한 번만 알린다. */
 const NOTICE_KINDS = JOB_KINDS.filter((k) => k !== 'CHAT' && k !== 'CHAT_RUN');
+/** 끝나면 사람의 차례가 되는 작업. */
+const TURN_KINDS: readonly string[] = ['EXP_PLAN', 'CLAIMS', 'DIRECTION'];
 /** 끝난 연구실 작업의 알림. 취소와 바뀐 것 없음은 알리지 않는다. */
 const TASK_ENDS: Partial<Record<TaskState, Required<Pick<Notice, 'level' | 'push' | 'pushKind'>> & { readonly text: string }>> = {
   MERGED: { level: 'ok', text: '병합됨', push: '연구실 작업 완료', pushKind: 'done' },
@@ -36,6 +39,18 @@ export function shellStatus(s: Services): Status {
       });
     }
     const lab = `/lab?project=${p.id}`;
+    const setup = s.setup.find(p.id);
+    if (setup !== null && setupWaiting(setup)) {
+      const step = stepOf(setup);
+      turns.push({
+        id: `setup-${p.id}-${step}-${setup.updatedAt.getTime()}`,
+        title: setup.error === null ? (step === 'CLAIM' ? '핵심 주장 선택' : '기준 문서 확인') : '새 연구 시작하기',
+        href: `/start?project=${p.id}`,
+        at: setup.updatedAt.toISOString(),
+        ask: setup.error === null ? '연구 방향 결정' : '작업 실패',
+        place: p.name,
+      });
+    }
     for (const a of s.harnessStore.approvals(p.id).filter((x) => x.state === 'PENDING')) {
       turns.push({ id: `approval-${a.id}`, title: a.title, href: lab, at: a.createdAt.toISOString(), ask: '연구실 승인', place: p.name });
     }
@@ -102,8 +117,8 @@ export function shellStatus(s: Services): Status {
       href: jobHref(j),
       at: (j.finishedAt ?? j.createdAt).toISOString(),
       level: done ? 'ok' : 'error',
-      // 계획이 나온 것은 「실험 계획 승인」 차례로 알린다
-      push: !done ? '작업 실패' : j.kind === 'EXP_PLAN' ? null : '작업 완료',
+      // 계획, 주장 후보, 기준 문서 초안이 나온 것은 사람의 차례(turns)로 알린다
+      push: !done ? '작업 실패' : TURN_KINDS.includes(j.kind) ? null : '작업 완료',
       pushKind: 'done',
     });
   }
@@ -143,6 +158,9 @@ function jobHref(j: JobRow): string {
     case 'EXP_PLAN':
     case 'EXP_RUN':
       return at('/experiments', 'id', input.experimentId);
+    case 'CLAIMS':
+    case 'DIRECTION':
+      return at('/start');
     case 'H_MANAGER':
     case 'H_WORK':
     case 'H_VERIFY':

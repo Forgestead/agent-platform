@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { CLAUDE_FINDING_SOURCES, RELATIONS, STAGES, VERDICTS } from '../api/research.ts';
 
 /**
- * 맞춤 도구 9개의 입력 모양(zod). 잘못된 입력은 SDK 가 이유와 함께 오류 결과로 돌려주어 Claude 가 고쳐 다시 부른다.
+ * 맞춤 도구의 입력 모양(zod, 「새 연구 시작하기」의 둘은 `setup/shapes.ts`). 잘못된 입력은 SDK 가 이유와 함께 오류 결과로 돌려주어 Claude 가 고쳐 다시 부른다.
  * 설명은 Claude 가 읽는다 — 무엇을 어떤 꼴로 넣는지 짧게 적는다.
  */
 const line = (what: string, max = 300) => z.string().trim().min(1, `${what}을(를) 비우지 마세요.`).max(max).describe(what);

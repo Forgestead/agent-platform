@@ -120,6 +120,8 @@ const JOB_KINDS: Readonly<Record<string, string>> = {
   EXP_PLAN: '실험 계획',
   EXP_RUN: '실험 실행',
   STATUS: '현황 정리',
+  CLAIMS: '주장 후보',
+  DIRECTION: '기준 문서 초안',
   H_MANAGER: 'Manager',
   H_WORK: '연구 작업',
   H_VERIFY: '검증',

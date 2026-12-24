@@ -12,6 +12,7 @@ import { openDialog } from '../../shell/dialogs.ts';
 import { Skeleton } from '../../ui/bits.tsx';
 import { Chart, Doc, Download, Refresh, Target, Warn } from '../../ui/icons.tsx';
 import { toast } from '../../ui/toast.tsx';
+import { SetupBand } from '../start/SetupBand.tsx';
 import { FindingsCard } from './Findings.tsx';
 import { StageBar } from './StageBar.tsx';
 import { Tiles } from './Tiles.tsx';
@@ -89,6 +90,7 @@ export function Overview({ projectId }: { readonly projectId: number }) {
   const statusBusy = statusJobs.length > 0;
   return (
     <div className="wrap ov">
+      <SetupBand projectId={projectId} />
       <WaitingBand waiting={d.waiting} />
       <section className={`card ov-head${headFlash ? ' flash' : ''}`} aria-label="연구 질문">
         <div className="ov-q">

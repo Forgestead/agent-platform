@@ -78,7 +78,9 @@ export class HarnessService {
     return {
       enabled: settings.enabled && governance,
       governance,
-      reason: governance ? null : '이 폴더에 governance/charter.md가 없습니다. 연구 기준 문서를 먼저 만들어야 에이전트를 쓸 수 있습니다.',
+      reason: governance
+        ? null
+        : '이 폴더에 연구 기준 문서(governance/charter.md)가 없습니다. 방향 잡기로 기준 문서를 만들면 에이전트를 쓸 수 있습니다.',
       autoMerge: settings.autoMerge,
       executor: settings.executor,
       budgetLeft: settings.budgetLeft,

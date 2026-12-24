@@ -92,7 +92,7 @@ export interface TodoView {
 export interface JobView {
   readonly id: number;
   readonly projectId: number | null;
-  /** 연구 작업 9종이나 하네스 작업(`H_*`). 라벨은 `jobKindLabel`. */
+  /** 연구 작업(`JOB_KINDS`)이나 하네스 작업(`H_*`). 라벨은 `jobKindLabel`. */
   readonly kind: JobKind | HarnessJobKind;
   readonly title: string;
   /** 작업 대상(분석하는 참고 문헌, 계획·실행하는 실험). 새 실험 계획은 null. */
@@ -404,6 +404,7 @@ export type LiveMessage =
         | 'experiment'
         | 'finding'
         | 'todo'
+        | 'setup'
         | 'h-task'
         | 'h-report'
         | 'h-approval'

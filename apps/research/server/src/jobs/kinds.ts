@@ -38,8 +38,8 @@ export interface KindSpec {
   readonly permissionMode: 'dontAsk' | 'acceptEdits';
   readonly sandbox: boolean;
   readonly timeoutMs: number;
-  /** new: 새 세션, project: 프로젝트마다 하나(대화), experiment: 실험마다 하나(계획 -> 실행 -> 재계획). */
-  readonly session: 'new' | 'project' | 'experiment';
+  /** new: 새 세션, project: 프로젝트마다 하나(대화), experiment: 실험마다 하나(계획 -> 실행 -> 재계획), setup: 새 연구 시작하기마다 하나. */
+  readonly session: 'new' | 'project' | 'experiment' | 'setup';
 }
 
 const MINUTE = 60_000;
@@ -177,6 +177,9 @@ export const KINDS: Readonly<Record<JobKind, KindSpec>> = {
     session: 'experiment',
   }),
   STATUS: spec('STATUS', READ, ['set_stage', 'add_todo', 'record_finding']),
+  // 「새 연구 시작하기」: 후보를 내고 초안을 쓸 뿐이다. 고르는 것과 파일을 만드는 것은 사람의 요청을 받은 서버가 한다
+  CLAIMS: spec('CLAIMS', [...WEB, ...READ], ['propose_claims'], { session: 'setup' }),
+  DIRECTION: spec('DIRECTION', READ, ['save_direction'], { session: 'setup' }),
 };
 
 /**

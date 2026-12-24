@@ -21,6 +21,7 @@ import { jobRoutes } from './job-routes.ts';
 import { projectRoutes } from './project-routes.ts';
 import { referenceRoutes } from './reference-routes.ts';
 import { errorBody, errorResponse } from './respond.ts';
+import { setupRoutes } from './setup-routes.ts';
 import { shellRoutes } from './shell-routes.ts';
 import { systemRoutes } from './system-routes.ts';
 import { watchRoutes } from './watch-routes.ts';
@@ -38,6 +39,7 @@ export function createApi(s: Services, exit: (code: number) => void): Hono {
   experimentRoutes(app, s);
   jobRoutes(app, s);
   harnessRoutes(app, s);
+  setupRoutes(app, s);
   // 상단바 렌치 버튼: 「플랫폼 관리」 창과, 고친 것을 반영하는 재시작
   maintainRoutes(app, s.maintain);
   systemControlRoutes(app, { supervised: supervised(s.config.runMode), busy: () => s.busy(), exit });

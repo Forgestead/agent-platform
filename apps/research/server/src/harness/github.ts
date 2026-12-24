@@ -8,6 +8,8 @@ export interface GitHost {
   checks(slug: string, sha: string): Promise<ChecksState>;
   /** 병합한다. 못 하면 이유를 던진다. */
   merge(slug: string, prNumber: number, title: string): Promise<void>;
+  /** 이 폴더로 비공개 저장소를 만들어 `origin` 으로 잇고 지금 브랜치를 올린다. */
+  createRepo(root: string, name: string): Promise<void>;
 }
 
 async function gh(args: readonly string[], cwd: string): Promise<string> {
@@ -79,5 +81,15 @@ export class GhCli implements GitHost {
 
   async merge(slug: string, prNumber: number, title: string): Promise<void> {
     await gh(['-X', 'PUT', `repos/${slug}/pulls/${prNumber}/merge`, '-f', 'merge_method=merge', '-f', `commit_title=${title}`], this.#cwd);
+  }
+
+  async createRepo(root: string, name: string): Promise<void> {
+    const r = await sh(['gh', 'repo', 'create', name, '--private', '--source=.', '--remote=origin', '--push'], root, 300_000);
+    if (r.code === 127) {
+      throw new Error('GitHub CLI(gh)가 없습니다. 설치하고 gh auth login으로 로그인한 뒤 다시 시도해 주세요.');
+    }
+    if (r.code !== 0) {
+      throw new Error((r.err || r.out).trim().slice(0, 500));
+    }
   }
 }

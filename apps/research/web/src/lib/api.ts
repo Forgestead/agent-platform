@@ -20,6 +20,7 @@ import type {
 } from '@api/maintain.ts';
 import { PLATFORMS_PATH } from '@api/peers.ts';
 import type { CandidateState, ChatMode, JobKind, Stage, Verdict } from '@api/research.ts';
+import type { SetupBrief, SetupView } from '@api/setup.ts';
 import type {
   AcceptView,
   ActiveJobsView,
@@ -115,6 +116,10 @@ export interface UploadResult {
   readonly errors: readonly { readonly name: string; readonly error: string }[];
 }
 
+export interface SetupState {
+  readonly setup: SetupView | null;
+}
+
 const enc = encodeURIComponent;
 
 export const api = {
@@ -136,8 +141,9 @@ export const api = {
 
   projects: {
     list: () => get<ProjectView[]>('/api/projects'),
-    create: (path: string, name: string | null, overview: boolean) =>
-      post<{ project: ProjectView; job: JobView | null }>('/api/projects', { path, ...(name ? { name } : {}), overview }),
+    /** `overview`: 개요 초안을 바로 맡긴다. `setup`: 새 연구 시작하기(폴더가 없으면 만든다). */
+    create: (path: string, name: string | null, options: { overview?: boolean; setup?: boolean }) =>
+      post<{ project: ProjectView; job: JobView | null }>('/api/projects', { path, ...(name ? { name } : {}), ...options }),
     /** 이 PC 의 폴더 선택 창을 띄우고 고를 때까지 기다린다. `signal` 로 끊으면 창도 닫힌다. */
     pickFolder: (signal: AbortSignal) => call<PickedFolderView>('POST', '/api/projects/pick-folder', undefined, signal),
     update: (id: number, patch: { name?: string; allowedDomains?: readonly string[]; shellReadPaths?: readonly string[] }) =>
@@ -147,6 +153,19 @@ export const api = {
     researchMd: (id: number) => get<ResearchMdView>(`/api/projects/${id}/research-md`),
     saveResearchMd: (id: number, text: string) => call<ResearchMdView>('PUT', `/api/projects/${id}/research-md`, { text }),
     setStage: (id: number, stage: Stage) => call<ProjectView>('PUT', `/api/projects/${id}/stage`, { stage }),
+  },
+
+  /** 새 연구 시작하기. 바꾸는 요청은 모두 바뀐 진행을 돌려준다(시작하지 않았으면 null). */
+  setup: {
+    get: (id: number, signal?: AbortSignal) => get<SetupState>(`/api/projects/${id}/setup`, signal),
+    start: (id: number) => post<SetupState>(`/api/projects/${id}/setup`),
+    brief: (id: number, brief: SetupBrief) => call<SetupState>('PUT', `/api/projects/${id}/setup/brief`, brief),
+    claims: (id: number, feedback: string) => post<SetupState>(`/api/projects/${id}/setup/claims`, { feedback }),
+    choose: (id: number, claim: string) => call<SetupState>('PUT', `/api/projects/${id}/setup/claim`, { claim }),
+    unchoose: (id: number) => call<SetupState>('DELETE', `/api/projects/${id}/setup/claim`),
+    draft: (id: number, feedback: string) => post<SetupState>(`/api/projects/${id}/setup/draft`, { feedback }),
+    build: (id: number) => post<SetupState>(`/api/projects/${id}/setup/build`),
+    publish: (id: number, name: string) => post<SetupState>(`/api/projects/${id}/setup/publish`, { name }),
   },
 
   /** Claude 작업 접수(202, 작업 하나). */

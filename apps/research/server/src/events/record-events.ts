@@ -13,6 +13,8 @@ export type RecordKind =
   | 'experiment'
   | 'finding'
   | 'todo'
+  // 「새 연구 시작하기」의 진행
+  | 'setup'
   // 연구 하네스(작업, 검증 보고서, 승인, 실험 실행, Manager 대화, 후속 후보, 설정)
   | 'h-task'
   | 'h-report'

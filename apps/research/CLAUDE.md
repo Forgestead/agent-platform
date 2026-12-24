@@ -12,6 +12,7 @@ Research Agent 는 연구 폴더 하나를 프로젝트로 등록해, Claude 가
   core `api/` 의 응답 파일만 가져온다(`server/test/api-contract.test.ts`). 그래서 화면 빌드에 서버 코드가 딸려 가지 않는다.
 - 화면의 타입 검사, 시험, 빌드는 core 를 `server/node_modules` 에서 읽는다. `server` 에서 `bun install` 을 먼저 한다.
 - 「플랫폼 관리」(렌치, Alt+M)와 재시작은 core `maintain/` 을 조립만 한다. 상세: `.claude/rules/operations.md`
+- 「새 연구 시작하기」(`/start`)의 단계와 기준 문서 틀은 `server/src/setup/` 이다. 상세: `.claude/rules/setup.md`
 - 상단바의 「플랫폼 전환」 메뉴는 세 플랫폼이 함께 쓰는 부품(`packages/ui`)이다. 상세: `.claude/rules/platform-switcher.md`
 
 ## 확인 명령
@@ -45,7 +46,7 @@ cd server && bun run lint && cd ../web && bun run lint   # 포맷, 린트(core l
 
 ## 작업과 권한
 
-- 작업 9종의 도구, 권한, 상한, 세션은 `server/src/jobs/kinds.ts` 의 `KINDS` 한 곳에서 정한다. 바꾸면
+- 작업 11종의 도구, 권한, 상한, 세션은 `server/src/jobs/kinds.ts` 의 `KINDS` 한 곳에서 정한다. 바꾸면
   `server/test/job-kinds.test.ts`, `server/test/handlers-requests.test.ts`, `README.md` 의 표를 함께 고친다.
 - 셸(`Bash`)은 샌드박스 작업(`SANDBOX_KINDS`: 대화의 「실행」 `CHAT_RUN`, `EXP_RUN`)에만 준다. 샌드박스 작업에는
   `WebSearch`, `WebFetch` 를 주지 않는다(`disallowedTools` 가 `spec.sandbox` 로 넣는다). 한 실행에 셸과 웹을 같이 두지

@@ -9,6 +9,8 @@ import type { ProjectService } from '../project/project-service.ts';
 import type { RecordService } from '../record/record-service.ts';
 import type { CandidateService } from '../reference/candidate-service.ts';
 import type { ReferenceService } from '../reference/reference-service.ts';
+import type { SetupStore } from '../setup/setup-store.ts';
+import { proposeClaimsShape, saveDirectionShape } from '../setup/shapes.ts';
 import {
   addCandidateShape,
   addTodoShape,
@@ -34,6 +36,8 @@ export const TOOL_NAMES = [
   'record_finding',
   'add_todo',
   'set_stage',
+  'propose_claims',
+  'save_direction',
 ] as const;
 export type ResearchToolName = (typeof TOOL_NAMES)[number];
 
@@ -47,6 +51,7 @@ export interface ToolServices {
   readonly candidates: CandidateService;
   readonly records: RecordService;
   readonly experiments: ExperimentService;
+  readonly setup: SetupStore;
 }
 
 /** 한 실행의 도구 문맥. 서버 인스턴스는 실행마다 새로 만든다(한 인스턴스는 한 연결만 받는다). */
@@ -169,6 +174,24 @@ export function createResearchServer(ctx: ToolContext, names: readonly ResearchT
       handle('set_stage', (a) => {
         s.projects.setStage(projectId, a.stage, jobId);
         return `단계를 ${a.stage} 로 기록했습니다.`;
+      }),
+    ),
+    propose_claims: tool(
+      'propose_claims',
+      '이 연구가 낼 수 있는 주장 후보 2~3개를 증거 상태와 함께 기록한다(다시 부르면 덮어쓴다). 연구자가 화면에서 고른다.',
+      proposeClaimsShape,
+      handle('propose_claims', (a) => {
+        s.setup.saveProposal(projectId, a, jobId);
+        return `주장 후보 ${a.candidates.length}개를 기록했습니다. 연구자가 고를 때까지 기다립니다.`;
+      }),
+    ),
+    save_direction: tool(
+      'save_direction',
+      '연구자가 고른 주장으로 만든 방향 문서의 초안을 기록한다(다시 부르면 덮어쓴다). 연구자가 확인하면 서버가 파일을 만든다.',
+      saveDirectionShape,
+      handle('save_direction', (a) => {
+        s.setup.saveDraft(projectId, a, jobId);
+        return `초안을 기록했습니다: 하위 주장 ${a.subclaims.length}개, 판정 기준 ${a.criteria.length}개.`;
       }),
     ),
   };

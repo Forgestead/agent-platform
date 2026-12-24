@@ -23,6 +23,9 @@ function kindHref(kind: string, jobId: number): string {
     case 'EXP_PLAN':
     case 'EXP_RUN':
       return '/experiments';
+    case 'CLAIMS':
+    case 'DIRECTION':
+      return '/start';
     case 'H_MANAGER':
     case 'H_WORK':
     case 'H_VERIFY':

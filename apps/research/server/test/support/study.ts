@@ -76,6 +76,12 @@ export class FakeHost implements GitHost {
     return { number, url: `https://github.com/owner/study/pull/${number}` };
   }
 
+  readonly repos: string[] = [];
+
+  async createRepo(_root: string, name: string): Promise<void> {
+    this.repos.push(name);
+  }
+
   async checks(): Promise<ChecksState> {
     return this.checksState;
   }

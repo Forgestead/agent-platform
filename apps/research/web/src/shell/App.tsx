@@ -8,7 +8,7 @@ import { flash } from '../lib/flash.ts';
 import { titleWithUnseen } from '../lib/job-notice.ts';
 import { notices } from '../lib/notices.ts';
 import { VisibleContext } from '../lib/resource.ts';
-import { navigate, type TabId, TABS, useRoute } from '../lib/router.ts';
+import { navigate, SCREEN_DEFS, type TabId, TABS, useRoute } from '../lib/router.ts';
 import { app, useApp, useProject } from '../lib/store.ts';
 import { toggleTheme } from '../lib/theme.ts';
 import { Chat } from '../screens/chat/Chat.tsx';
@@ -17,14 +17,16 @@ import { Lab } from '../screens/lab/Lab.tsx';
 import { Literature } from '../screens/literature/Literature.tsx';
 import { Overview } from '../screens/overview/Overview.tsx';
 import { ResearchMdDialog } from '../screens/overview/ResearchMdDialog.tsx';
+import { Start } from '../screens/start/Start.tsx';
 import { Guard } from '../ui/Guard.tsx';
-import { Folder, Logo, Plus, Warn } from '../ui/icons.tsx';
+import { Folder, Logo, Warn } from '../ui/icons.tsx';
 import { ConfirmHost } from '../ui/Modal.tsx';
 import { Toasts } from '../ui/toast.tsx';
 import { openDialog } from './dialogs.ts';
 import { alertOnLive, startAlerts, syncAlerts, useUnseen } from './job-alerts.ts';
 import { JobDrawer } from './JobDrawer.tsx';
 import { maintain } from './maintain.ts';
+import { ProjectChoice } from './NewProject.tsx';
 import { ProjectDialogs } from './ProjectDialogs.tsx';
 import { TopBar } from './TopBar.tsx';
 
@@ -38,6 +40,7 @@ const SCREENS: Readonly<Record<TabId, ComponentType<ScreenProps>>> = {
   experiments: Experiments,
   chat: Chat,
   lab: Lab,
+  start: Start,
 };
 
 /**
@@ -117,7 +120,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    const tab = TABS.find((t) => t.id === route.tab)?.label ?? '';
+    const tab = SCREEN_DEFS.find((t) => t.id === route.tab)?.label ?? '';
     document.title = titleWithUnseen(project === null ? 'Research Agent' : `${tab} · ${project.name} · Research Agent`, unseen);
   }, [route.tab, project, unseen]);
 
@@ -154,7 +157,7 @@ export function App() {
           ) : (
             <>
               {project.missing ? <MissingBanner root={project.root} /> : null}
-              {TABS.filter((t) => visited.has(t.id)).map((t) => {
+              {SCREEN_DEFS.filter((t) => visited.has(t.id)).map((t) => {
                 const Screen = SCREENS[t.id];
                 const shown = route.tab === t.id;
                 return (
@@ -181,7 +184,7 @@ export function App() {
   );
 }
 
-/** 프로젝트가 하나도 없을 때(첫 실행): 전체 화면 안내 + 등록 창 열기. */
+/** 프로젝트가 하나도 없을 때(첫 실행): 기존 연구 열기와 새 연구 시작하기 중에서 고른다. */
 function NoProject() {
   return (
     <div className="welcome">
@@ -189,26 +192,12 @@ function NoProject() {
         <div className="welcome-logo">
           <Logo size={30} />
         </div>
-        <h1>연구 폴더를 등록하세요</h1>
+        <h1>어떻게 시작할까요?</h1>
         <p>
-          Research Agent는 연구 폴더 하나를 <b>프로젝트</b>로 삼아 참고 문헌을 분석하고, 내 연구와 비교하고, 문헌을 찾아 주고, 실험을
-          계획·실행해 결과를 기록합니다. 기록은 표·카드·차트로 한눈에 보입니다.
+          Research Agent는 연구 폴더 하나를 <b>프로젝트</b>로 삼아 참고 문헌을 분석하고, 내 연구와 비교하고, 실험을 계획·실행해 결과를
+          기록합니다.
         </p>
-        <ol className="welcome-steps">
-          <li>
-            <b>폴더 등록</b> 이 PC의 연구 폴더를 선택합니다. Claude가 폴더를 읽고 연구 개요(<code>RESEARCH.md</code>) 초안을 쓰게 할 수
-            있습니다.
-          </li>
-          <li>
-            <b>참고 문헌 넣기</b> PDF를 올리거나 <code>references/</code> 폴더에 넣으면 논문마다 분석해 서재 표에 채웁니다.
-          </li>
-          <li>
-            <b>비교·검색·실험</b> 내 연구와 비교하고, 키워드로 문헌을 찾고, 실험 계획을 승인하면 실행해 지표와 결론을 남깁니다.
-          </li>
-        </ol>
-        <button type="button" className="btn primary" onClick={() => openDialog('new-project')} data-autofocus>
-          <Plus size={15} /> 프로젝트 등록
-        </button>
+        <ProjectChoice />
       </div>
     </div>
   );

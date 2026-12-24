@@ -4,8 +4,9 @@ import type { RunClaude } from '@forgestead/agent-core/claude/runner.ts';
 import type { JobContext } from '@forgestead/agent-core/jobs/queue.ts';
 import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 
-import { DEFAULT_ALLOWED_DOMAINS, type JobKind } from '../api/research.ts';
+import { DEFAULT_ALLOWED_DOMAINS, type JobKind, type SetupKind } from '../api/research.ts';
 import { ensureDirInside } from '../project/safe-write.ts';
+import { claimsPrompt, directionPrompt, reclaimPrompt, redirectPrompt } from '../setup/prompts.ts';
 import { createResearchServer, type ToolContext, type ToolServices } from '../tools/research-tools.ts';
 import { contextPrompt } from './context-prompt.ts';
 import { APP_MANAGED_DIRS, KINDS, requestFor } from './kinds.ts';
@@ -49,6 +50,9 @@ export interface JobInputs {
   readonly EXP_PLAN: { readonly projectId: number; readonly idea?: string; readonly experimentId?: number; readonly feedback?: string };
   readonly EXP_RUN: { readonly projectId: number; readonly experimentId: number };
   readonly STATUS: { readonly projectId: number };
+  /** `feedback` 이 있으면 앞 결과에 연구자가 답한 것이다. */
+  readonly CLAIMS: { readonly projectId: number; readonly feedback?: string };
+  readonly DIRECTION: { readonly projectId: number; readonly feedback?: string };
 }
 
 /** 작업의 결과(job.result): 마지막 답 글과 세션. */
@@ -125,6 +129,9 @@ export class Handlers {
         const input = job.input as JobInputs['STATUS'];
         return this.#once(job, ctx, kind, input.projectId, statusPrompt(), null, null);
       }
+      case 'CLAIMS':
+      case 'DIRECTION':
+        return this.#setup(job, ctx, kind);
     }
   }
 
@@ -226,6 +233,27 @@ export class Handlers {
     experiments.rewritePlanMd(exp);
     const result = await this.#resuming(job, ctx, 'EXP_RUN', projectId, runPrompt(exp), exp.sessionId, exp.id);
     experiments.setSession(exp.id, result.sessionId);
+    return result;
+  }
+
+  /** 「새 연구 시작하기」의 후보와 초안. 후보를 만들며 읽은 것을 초안이 알도록 세션 하나를 이어 쓴다. */
+  async #setup(job: Job, ctx: JobContext, kind: SetupKind): Promise<JobResult> {
+    const { projectId, feedback } = job.input as JobInputs[SetupKind];
+    const { setup } = this.#deps.services;
+    const { brief, claim, sessionId } = setup.get(projectId);
+    if (brief === null || (kind === 'DIRECTION' && claim === null)) {
+      throw new Error('앞 단계를 마치지 않아 진행할 수 없습니다.');
+    }
+    const prompt =
+      kind === 'CLAIMS'
+        ? feedback === undefined
+          ? claimsPrompt(brief)
+          : reclaimPrompt(brief, feedback)
+        : feedback === undefined
+          ? directionPrompt(brief, claim ?? '')
+          : redirectPrompt(brief, claim ?? '', feedback);
+    const result = await this.#resuming(job, ctx, kind, projectId, prompt, sessionId, null);
+    setup.setSession(projectId, result.sessionId);
     return result;
   }
 
