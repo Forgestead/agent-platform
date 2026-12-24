@@ -206,6 +206,22 @@ export const todo = sqliteTable(
   (t) => [index('idx_todo_project').on(t.projectId, t.done)],
 );
 
+/** 새 논문 자동 검색(프로젝트마다 하나, `watch/paper-watch.ts`). */
+export const paperWatch = sqliteTable('paper_watch', {
+  projectId: projectRef().primaryKey(),
+  keywords: text('keywords', { mode: 'json' }).$type<string[]>().notNull(),
+  /** 쉼표 구분 요일 키. 빈 글이면 매일. */
+  days: text('days').notNull(),
+  /** `HH:mm`, 이 PC 의 시간대. */
+  runAt: text('run_at').notNull(),
+  enabled: integer('enabled', { mode: 'boolean' }).notNull(),
+  lastRunAt: time('last_run_at'),
+  lastJobId: jobRef(),
+  /** 접수하지 못한 이유. 접수하면 지운다. */
+  lastError: text('last_error'),
+  updatedAt: time('updated_at').notNull().default(NOW_MS),
+});
+
 /** 키-값 설정. */
 export const setting = sqliteTable('setting', {
   key: text('key').primaryKey(),
@@ -220,3 +236,4 @@ export type ComparisonRow = typeof comparison.$inferSelect;
 export type ExperimentRow = typeof experiment.$inferSelect;
 export type FindingRow = typeof finding.$inferSelect;
 export type TodoRow = typeof todo.$inferSelect;
+export type PaperWatchRow = typeof paperWatch.$inferSelect;

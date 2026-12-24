@@ -19,6 +19,10 @@ export const STAGE_LABELS: Readonly<Record<Stage, string>> = {
 export const JOB_KINDS = ['OVERVIEW', 'ANALYZE', 'COMPARE', 'SEARCH', 'CHAT', 'CHAT_RUN', 'EXP_PLAN', 'EXP_RUN', 'STATUS'] as const;
 export type JobKind = (typeof JOB_KINDS)[number];
 /** 대화 작업 두 종류(같은 프로젝트 대화 세션을 이어 쓴다). */
+/** 새 논문 자동 검색의 키워드 상한(서버와 화면이 함께 쓴다). */
+export const WATCH_KEYWORDS = 10;
+export const WATCH_KEYWORD_CHARS = 100;
+
 export const CHAT_KINDS = ['CHAT', 'CHAT_RUN'] as const satisfies readonly JobKind[];
 /** 대화 입력에서 고르는 모드: RUN = 「실행」(`CHAT_RUN`), WEB = 「웹」(`CHAT`). */
 export const CHAT_MODES = ['RUN', 'WEB'] as const;

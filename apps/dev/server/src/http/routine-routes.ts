@@ -1,11 +1,12 @@
 import { Params } from '@forgestead/agent-core/http/params.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
+import { dayList, DAYS, nextRun } from '@forgestead/agent-core/platform/timetable.ts';
 import type { Hono } from 'hono';
 
 import type { ActionResult } from '../api/common.ts';
 import type { RoutineList } from '../api/lists.ts';
 import type { RoutineRunResult } from '../api/research.ts';
-import { dayList, DAYS, nextRun, projectList } from '../routine/routine.ts';
+import { projectList } from '../routine/routine.ts';
 import type { RoutineService } from '../routine/routine-service.ts';
 
 /**

@@ -36,6 +36,7 @@ import type {
   JobEventView,
   JobView,
   OverviewView,
+  PaperWatchView,
   PickedFolderView,
   ProjectView,
   ReferenceView,
@@ -195,6 +196,13 @@ export const api = {
     note: (id: number, signal?: AbortSignal) => get<{ text: string | null }>(`/api/references/${id}/note`, signal),
     analyze: (id: number) => post<JobView>(`/api/references/${id}/analyze`),
     remove: (id: number) => call<{ ok: boolean }>('DELETE', `/api/references/${id}`),
+  },
+
+  /** 새 논문 자동 검색. */
+  watch: {
+    get: (projectId: number, signal?: AbortSignal) => get<PaperWatchView>(`/api/projects/${projectId}/paper-watch`, signal),
+    save: (projectId: number, w: Pick<PaperWatchView, 'keywords' | 'days' | 'runAt' | 'enabled'>) =>
+      call<PaperWatchView>('PUT', `/api/projects/${projectId}/paper-watch`, w),
   },
 
   /** 참고 문헌 전부의 BibTeX 내려받기 주소(첨부 파일 `references.bib`). */

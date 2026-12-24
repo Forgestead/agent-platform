@@ -1,15 +1,17 @@
 import type { CandidateState } from '@api/research.ts';
 import type { CandidateView, ReferenceView } from '@api/views.ts';
-import { type FormEvent, type KeyboardEvent, useState } from 'react';
+import { type FormEvent, useState } from 'react';
 
 import { api, errorText } from '../../lib/api.ts';
 import { stripKind } from '../../lib/format.ts';
 import type { Resource } from '../../lib/resource.ts';
 import { app, useActiveOf } from '../../lib/store.ts';
 import { Empty, Skeleton } from '../../ui/bits.tsx';
-import { Search as SearchIcon, Stop, X } from '../../ui/icons.tsx';
+import { Search as SearchIcon, Stop } from '../../ui/icons.tsx';
 import { toast } from '../../ui/toast.tsx';
 import { CandidateCard } from './CandidateCard.tsx';
+import { useKeywords } from './keywords.tsx';
+import { PaperWatch } from './PaperWatch.tsx';
 
 const STATES: readonly { readonly id: CandidateState; readonly label: string }[] = [
   { id: 'PENDING', label: '대기' },
@@ -47,42 +49,10 @@ export function Search({
   readonly cands: Resource<CandidateView[]>;
   readonly refs: readonly ReferenceView[];
 }) {
-  const [keywords, setKeywords] = useState<readonly string[]>([]);
-  const [draft, setDraft] = useState('');
+  const { keywords, setKeywords, draft, addDraft, box } = useKeywords(`kw-${projectId}`);
   const [busy, setBusy] = useState(false);
   const [state, setState] = useState<CandidateState>('PENDING');
   const jobs = useActiveOf(projectId, ['SEARCH']);
-
-  const addDraft = (): readonly string[] => {
-    const parts = draft
-      .split(/[,\n]/)
-      .map((k) => k.trim())
-      .filter((k) => k !== '');
-    if (parts.length === 0) {
-      return keywords;
-    }
-    const next = [...keywords];
-    for (const p of parts) {
-      if (!next.some((k) => k.toLowerCase() === p.toLowerCase())) {
-        next.push(p);
-      }
-    }
-    setKeywords(next);
-    setDraft('');
-    return next;
-  };
-
-  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.nativeEvent.isComposing) {
-      return;
-    }
-    if (e.key === ',' || (e.key === 'Enter' && draft.trim() !== '' && !e.metaKey && !e.ctrlKey)) {
-      e.preventDefault();
-      addDraft();
-    } else if (e.key === 'Backspace' && draft === '' && keywords.length > 0) {
-      setKeywords(keywords.slice(0, -1));
-    }
-  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -127,34 +97,11 @@ export function Search({
         <label className="lb" htmlFor={`kw-${projectId}`}>
           검색 키워드 <span className="muted">(Enter나 쉼표로 여러 개)</span>
         </label>
-        <div className="kw-box" onClick={() => document.getElementById(`kw-${projectId}`)?.focus()}>
-          {keywords.map((k) => (
-            <span key={k} className="chip">
-              <span>{k}</span>
-              <button
-                type="button"
-                className="x"
-                aria-label={`키워드 ${k} 제거`}
-                onClick={() => setKeywords(keywords.filter((x) => x !== k))}
-              >
-                <X size={11} />
-              </button>
-            </span>
-          ))}
-          <input
-            id={`kw-${projectId}`}
-            className="kw-in"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={onKey}
-            onBlur={() => addDraft()}
-            placeholder={keywords.length === 0 ? '예: graph neural network, drug discovery' : '키워드 추가'}
-            autoComplete="off"
-          />
+        {box(
           <button type="submit" className="btn primary sm" disabled={busy || (keywords.length === 0 && draft.trim() === '')}>
             {busy ? <span className="spin" aria-hidden="true" /> : <SearchIcon size={14} />} 검색
-          </button>
-        </div>
+          </button>,
+        )}
         {suggestions.length > 0 ? (
           <div className="kw-sug">
             <span className="hint">서재의 키워드:</span>
@@ -187,6 +134,8 @@ export function Search({
           </div>
         ))}
       </form>
+
+      <PaperWatch projectId={projectId} suggested={suggestKeywords(refs, [], 3)} />
 
       <section className="card" aria-labelledby="cand-h">
         <h2 className="card-h" id="cand-h">

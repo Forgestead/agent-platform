@@ -293,6 +293,23 @@ export interface ExperimentDetailView {
   readonly runBlocked: string | null;
 }
 
+/** 새 논문 자동 검색(프로젝트마다 하나). */
+export interface PaperWatchView {
+  readonly keywords: readonly string[];
+  /** 요일 키(`MON` ~ `SUN`). 비면 매일. */
+  readonly days: readonly string[];
+  /** `HH:mm`, 서버가 도는 PC 의 시간대. */
+  readonly runAt: string;
+  readonly enabled: boolean;
+  readonly nextRunAt: number | null;
+  readonly lastRunAt: number | null;
+  readonly lastStatus: JobView['status'] | null;
+  /** 지난번에 새로 찾은 후보 수. */
+  readonly lastFound: number;
+  /** 지난번에 시작하지 못했거나 실패한 이유. */
+  readonly lastError: string | null;
+}
+
 /** 글 파일 미리보기. 큰 파일은 로그면 끝, 그 밖은 앞만 싣는다. 바이너리면 `text` 가 null. */
 export interface TextView {
   readonly text: string | null;
@@ -382,6 +399,7 @@ export type LiveMessage =
         | 'positioning'
         | 'reference'
         | 'candidate'
+        | 'paper-watch'
         | 'comparison'
         | 'experiment'
         | 'finding'

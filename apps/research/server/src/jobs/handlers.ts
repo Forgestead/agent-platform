@@ -14,6 +14,7 @@ import {
   chatGuide,
   chatPrompt,
   comparePrompt,
+  newPapersPrompt,
   overviewPrompt,
   planPrompt,
   replanPrompt,
@@ -37,7 +38,12 @@ export interface JobInputs {
   readonly OVERVIEW: { readonly projectId: number };
   readonly ANALYZE: { readonly projectId: number; readonly referenceId: number };
   readonly COMPARE: { readonly projectId: number };
-  readonly SEARCH: { readonly projectId: number; readonly keywords: readonly string[] };
+  readonly SEARCH: {
+    readonly projectId: number;
+    readonly keywords: readonly string[];
+    /** 새 논문 자동 검색이면 이 날(`YYYY-MM-DD`) 뒤에 나온 것만. */
+    readonly since?: string;
+  };
   readonly CHAT: { readonly projectId: number; readonly message: string };
   readonly CHAT_RUN: { readonly projectId: number; readonly message: string };
   readonly EXP_PLAN: { readonly projectId: number; readonly idea?: string; readonly experimentId?: number; readonly feedback?: string };
@@ -95,7 +101,18 @@ export class Handlers {
       }
       case 'SEARCH': {
         const input = job.input as JobInputs['SEARCH'];
-        return this.#once(job, ctx, kind, input.projectId, searchPrompt(input.keywords), null, null);
+        const prompt =
+          input.since === undefined
+            ? searchPrompt(input.keywords)
+            : newPapersPrompt(
+                input.keywords,
+                input.since,
+                s.candidates
+                  .list(input.projectId)
+                  .sort((a, b) => b.id - a.id)
+                  .map((c) => c.title),
+              );
+        return this.#once(job, ctx, kind, input.projectId, prompt, null, null);
       }
       case 'CHAT':
       case 'CHAT_RUN':
