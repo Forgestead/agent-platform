@@ -123,7 +123,7 @@ test('할 일: 직접 추가, 체크, 지우기, 빈 글 거부. 현황 숫자�
 test('현황의 「내 차례」: 승인을 기다리는 실험, 대기 후보 수, 분석 실패한 참고 문헌', async () => {
   const p = await rig.project();
   const empty = await rig.json<OverviewView>('GET', `/api/projects/${p.id}/overview`);
-  expect(empty.waiting).toEqual({ experiments: [], candidates: 0, failedReferences: [] });
+  expect(empty.waiting).toEqual({ experiments: [], runs: [], candidates: 0, failedReferences: [] });
 
   const plan = (title: string) => ({ title, hypothesis: 'h', steps: ['s'], commands: [], metrics: ['acc'], estimatedMinutes: 3 });
   const candidate = (title: string, url: string) => ({
@@ -258,6 +258,8 @@ test('현황: 숫자 타일, 발견(출처 이름), 지표 시리즈, 활동의 
     },
   ]);
   expect(o.timeline.map((t) => [t.kind, t.records])).toEqual([
+    // 실행이 끝나면 다른 세션의 검증이 저절로 돈다(이 대본은 검증 기록을 남기지 않는다)
+    ['EXP_VERIFY', {}],
     ['EXP_RUN', { record_experiment_result: 1, record_finding: 1 }],
     ['CHAT_RUN', { record_finding: 1, add_todo: 1, propose_experiment: 1 }],
   ]);

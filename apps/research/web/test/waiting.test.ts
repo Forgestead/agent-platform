@@ -4,7 +4,7 @@ import { expect, test } from 'bun:test';
 import { waitingItems } from '../src/screens/overview/waiting.ts';
 
 test('확인할 일이 없으면 빈 목록이다', () => {
-  expect(waitingItems({ experiments: [], candidates: 0, failedReferences: [] })).toEqual([]);
+  expect(waitingItems({ experiments: [], runs: [], candidates: 0, failedReferences: [] })).toEqual([]);
 });
 
 test('있는 것만, 승인 대기 실험 -> 대기 후보 -> 분석 실패 차례로', () => {
@@ -13,6 +13,7 @@ test('있는 것만, 승인 대기 실험 -> 대기 후보 -> 분석 실패 차�
       { id: 7, no: 4, title: 'Batch 32' },
       { id: 9, no: 5, title: 'Label smoothing' },
     ],
+    runs: [],
     candidates: 3,
     failedReferences: [{ id: 12, title: 'scanned-notes' }],
   });
@@ -30,11 +31,16 @@ test('있는 것만, 승인 대기 실험 -> 대기 후보 -> 분석 실패 차�
 });
 
 test('승인 대기 실험이 하나면 그 실험으로 바로 간다', () => {
-  const [only] = waitingItems({ experiments: [{ id: 7, no: 4, title: 'Batch 32' }], candidates: 0, failedReferences: [] });
+  const [only] = waitingItems({ experiments: [{ id: 7, no: 4, title: 'Batch 32' }], runs: [], candidates: 0, failedReferences: [] });
   expect(only).toMatchObject({ key: 'experiments', count: 1, href: '/experiments?id=7' });
 });
 
 test('풍선 글의 이름은 앞 3개까지만 적는다', () => {
-  const [refs] = waitingItems({ experiments: [], candidates: 0, failedReferences: [1, 2, 3, 4, 5].map((id) => ({ id, title: `p${id}` })) });
+  const [refs] = waitingItems({
+    experiments: [],
+    runs: [],
+    candidates: 0,
+    failedReferences: [1, 2, 3, 4, 5].map((id) => ({ id, title: `p${id}` })),
+  });
   expect(refs?.hint).toBe('다시 분석하거나 삭제하세요: p1, p2, p3 외 2개');
 });

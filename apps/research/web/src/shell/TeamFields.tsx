@@ -1,5 +1,7 @@
 import type { HarnessStatusView } from '@api/harness.ts';
 
+import { RunPlace } from './RunPlace.tsx';
+
 export interface TeamPatch {
   readonly autoMerge?: boolean;
   readonly executor?: string;
@@ -32,22 +34,7 @@ export function TeamFields({
           <span className="hint"> 끄면 PR만 올리고 병합은 GitHub에서 직접 합니다.</span>
         </span>
       </label>
-      <label className="lb" htmlFor="ps-executor">
-        실험 실행 위치
-      </label>
-      <input
-        id="ps-executor"
-        className="in sm mono"
-        value={patch.executor ?? status.executor}
-        onChange={(e) => onChange({ ...patch, executor: e.target.value.trim() })}
-        placeholder="local"
-        autoComplete="off"
-        spellCheck={false}
-      />
-      <div className="hint">
-        local은 이 PC에서 실행합니다. 다른 PC는 ssh:&lt;호스트&gt;:&lt;그 PC의 저장소 경로&gt;로 입력합니다(예: ssh:lab-pc:~/MSA). 실행 중인
-        실험은 바뀌지 않습니다.
-      </div>
+      <RunPlace value={patch.executor ?? status.executor} onChange={(executor) => onChange({ ...patch, executor })} />
     </fieldset>
   );
 }

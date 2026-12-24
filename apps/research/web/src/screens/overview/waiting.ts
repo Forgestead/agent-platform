@@ -6,7 +6,7 @@ import { pad3 } from '../../lib/format.ts';
 import { hrefOf } from '../../lib/router.ts';
 
 export interface WaitingItem {
-  readonly key: 'experiments' | 'candidates' | 'references';
+  readonly key: 'experiments' | 'runs' | 'candidates' | 'references';
   /** 무엇이 몇 개인지. */
   readonly label: string;
   readonly count: number;
@@ -36,6 +36,16 @@ export function waitingItems(w: OverviewView['waiting']): WaitingItem[] {
       count: w.experiments.length,
       href: hrefOf('experiments', { id: w.experiments.length === 1 ? exp.id : null }),
       hint: `계획을 보고 승인하거나 수정하세요: ${names(w.experiments.map((e) => `#${pad3(e.no)} ${e.title}`))}`,
+    });
+  }
+  const [run] = w.runs;
+  if (run !== undefined) {
+    out.push({
+      key: 'runs',
+      label: `시작하지 못한 실험 ${w.runs.length}건`,
+      count: w.runs.length,
+      href: hrefOf('experiments', { run: w.runs.length === 1 ? run.id : null }),
+      hint: run.text,
     });
   }
   if (w.candidates > 0) {

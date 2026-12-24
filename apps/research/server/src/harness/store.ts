@@ -2,6 +2,7 @@ import { and, desc, eq, inArray } from 'drizzle-orm';
 
 import {
   type ApprovalKind,
+  type Attempt,
   AUTONOMY_BUDGET,
   type BlindValue,
   type Comparison,
@@ -9,6 +10,7 @@ import {
   type ManagerMessageView,
   type RecheckItem,
   type ReportIssue,
+  type RunKind,
   type RunPurpose,
   type RunView,
   TASK_STATES,
@@ -37,7 +39,7 @@ import {
 } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';
-import { runView } from './views.ts';
+import { attemptOf, runView } from './views.ts';
 
 /** 하네스 표 읽기, 쓰기. 바꿀 때마다 기록 알림(`h-*`)을 낸다(화면이 다시 읽는다). */
 export class HarnessStore {
@@ -299,6 +301,7 @@ export class HarnessStore {
     command: string[];
     executor: string;
     purpose: RunPurpose;
+    kind: RunKind;
     claims: string[];
     criteria: string[];
     runDir: string;
@@ -349,7 +352,32 @@ export class HarnessStore {
         .all()
         .map((t) => [t.id, t]),
     );
-    return rows.map((r) => runView(r, r.taskId === null ? null : (tasks.get(r.taskId) ?? null)));
+    return rows.map((r) => runView(r, r.taskId === null ? null : (tasks.get(r.taskId) ?? null), this.attempt(r)));
+  }
+
+  /** 같은 프로필로 같은 주장을 시험한 횟수. 에이전트의 말이 아니라 기록에서 센다. */
+  attempt(run: HarnessRunRow): Attempt {
+    return attemptOf(
+      run,
+      this.#db
+        .select()
+        .from(harnessRun)
+        .where(and(eq(harnessRun.projectId, run.projectId), eq(harnessRun.profile, run.profile)))
+        .orderBy(harnessRun.id)
+        .all(),
+    );
+  }
+
+  /** 같은 프로필이 지난번에 걸린 시간(ms). 끝낸 적이 없으면 null. */
+  lastDuration(projectId: number, profile: string): number | null {
+    const row = this.#db
+      .select()
+      .from(harnessRun)
+      .where(and(eq(harnessRun.projectId, projectId), eq(harnessRun.profile, profile), eq(harnessRun.state, 'DONE')))
+      .orderBy(desc(harnessRun.id))
+      .limit(1)
+      .get();
+    return row?.endedAt == null ? null : row.endedAt.getTime() - row.startedAt.getTime();
   }
 
   activeRuns(): HarnessRunRow[] {

@@ -1,6 +1,7 @@
 import { stripMarkdown } from '../api/plain-text.ts';
 import { type MetricValue, type Positioning, STAGE_LABELS } from '../api/research.ts';
 import type { ExperimentRow, FindingRow, ProjectRow, ReferenceRow, TodoRow } from '../db/schema.ts';
+import { experimentCheck } from '../experiment/check.ts';
 import { experimentDir } from '../experiment/plan-md.ts';
 import { summarize } from '../project/research-md.ts';
 
@@ -87,7 +88,8 @@ function experimentLines(e: ExperimentRow): string[] {
   const out = [`- id ${e.id}, ${experimentDir(e)}, ${clip(e.title, TITLE_CHARS)}: ${e.status}`];
   const hypothesis = clip(firstLine(e.hypothesis), HYPOTHESIS_CHARS);
   if (hypothesis !== '') {
-    out.push(`  - 가설: ${hypothesis}${e.verdict === null ? '' : ` (판정: ${e.verdict})`}`);
+    const marks = [`판정: ${e.verdict}`, experimentCheck(e)?.label, e.purpose === 'explore' ? '탐색' : undefined];
+    out.push(`  - 가설: ${hypothesis}${e.verdict === null ? '' : ` (${marks.filter((m) => m !== undefined).join(', ')})`}`);
   }
   const metrics = e.metrics ?? [];
   if (metrics.length > 0) {

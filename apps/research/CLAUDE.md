@@ -47,9 +47,9 @@ cd server && bun run lint && cd ../web && bun run lint   # 포맷, 린트(core l
 
 ## 작업과 권한
 
-- 작업 13종의 도구, 권한, 상한, 세션은 `server/src/jobs/kinds.ts` 의 `KINDS` 한 곳에서 정한다. 바꾸면
+- 작업 14종의 도구, 권한, 상한, 세션은 `server/src/jobs/kinds.ts` 의 `KINDS` 한 곳에서 정한다. 바꾸면
   `server/test/job-kinds.test.ts`, `server/test/handlers-requests.test.ts`, `README.md` 의 표를 함께 고친다.
-- 셸(`Bash`)은 샌드박스 작업(`SANDBOX_KINDS`: 대화의 「실행」 `CHAT_RUN`, `EXP_RUN`)에만 준다. 샌드박스 작업에는
+- 셸(`Bash`)은 샌드박스 작업(`SANDBOX_KINDS`: 대화의 「실행」 `CHAT_RUN`, `EXP_RUN`, `EXP_VERIFY`)에만 준다. 샌드박스 작업에는
   `WebSearch`, `WebFetch` 를 주지 않는다(`disallowedTools` 가 `spec.sandbox` 로 넣는다). 한 실행에 셸과 웹을 같이 두지
   않는다(`job-kinds.test.ts` 가 모든 종류를 검사). 실험 화면의 「실행한 명령」과 대화 답의 「명령 N」은 그 작업의
   `job_event` 를 `commandTimeline` 으로 읽는다(종료 코드는 결과 머리의 `Exit code N`).
@@ -87,6 +87,8 @@ cd server && bun run lint && cd ../web && bun run lint   # 포맷, 린트(core l
   설정을 싣지 않는다. 그래도 `.claude/` 를 막는 까닭은 사람이 그 폴더에서 Claude Code 를 따로 열 때 실리기 때문이다.
 - `EXP_RUN` 은 `plan.md` 가 아니라 기록의 승인한 계획(`runPrompt` 의 `<승인한 계획>`, `planBody`)을 따른다. `plan.md` 는
   사본이라 처리기가 실행 직전에 기록에서 다시 쓴다(`rewritePlanMd`).
+- `EXP_VERIFY` 의 프롬프트(`recheckPrompt`), 작업 폴더(`blindFolder`), 시스템 프롬프트에 기록한 값, 판정, 결론을 넣지 않는다.
+  검증하는 쪽이 만든 쪽의 답을 보면 검증이 아니다. 비교는 서버(`experiment/check.ts`)가 한다(`experiment-check.test.ts`).
 - 「웹」(`CHAT`)에 `Bash` 를 주지 않는다. `acceptEdits` 는 폴더 안 `mkdir`, `rm`, `mv` 를 자동 승인하므로 금지 목록의
   `Bash` 가 먼저 걸려야 한다(`job-kinds.test.ts`).
 - 대화의 시스템 프롬프트 안내(`chatGuide(kind)`)는 모드마다 권한 표와 같게 적는다. 고친 파일 칩은 `editedFiles` 가 그 작업의

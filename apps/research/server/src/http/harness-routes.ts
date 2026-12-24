@@ -4,6 +4,7 @@ import type { Hono } from 'hono';
 
 import type { HarnessTaskDetail } from '../api/harness.ts';
 import type { Services } from '../boot/services.ts';
+import { claimStatuses } from '../harness/claim-status.ts';
 import { handoffView } from '../harness/handoff.ts';
 import { approvalView, blindView, reportView, taskView } from '../harness/views.ts';
 import { bool, jsonBody, optionalText, text } from './body.ts';
@@ -33,6 +34,18 @@ export function harnessRoutes(app: Hono, s: Services): void {
     );
   });
   app.get('/api/projects/:id/harness/governance', async (c) => c.json(await h.governance(pid(c.req.param('id')))));
+
+  app.get('/api/projects/:id/harness/claims', async (c) => {
+    const projectId = pid(c.req.param('id'));
+    const trials = [
+      ...s.harnessStore.runs(projectId, 10_000).map((r) => ({ claims: r.claims ?? [], judge: r.purpose === 'judge' })),
+      ...s.experiments
+        .list(projectId)
+        .filter((e) => e.startedAt !== null)
+        .map((e) => ({ claims: e.claims ?? [], judge: e.purpose === 'judge' })),
+    ];
+    return c.json(claimStatuses(await h.governance(projectId), s.harnessStore.verifiedDigests(projectId), trials));
+  });
 
   // Manager 대화
   app.get('/api/projects/:id/harness/messages', (c) => c.json(s.harnessStore.messages(pid(c.req.param('id')))));
@@ -110,6 +123,29 @@ export function harnessRoutes(app: Hono, s: Services): void {
     const projectId = pid(c.req.param('id'));
     const run = inProject(projectId, s.harnessStore.run(pathId(c.req.param('runId'))), '실험 실행');
     return c.json({ stopped: s.runs.stop(run.id) });
+  });
+  app.post('/api/projects/:id/harness/runs/:runId/start-now', (c) => {
+    const projectId = pid(c.req.param('id'));
+    const run = inProject(projectId, s.harnessStore.run(pathId(c.req.param('runId'))), '실험 실행');
+    return c.json({ started: s.runs.startNow(run.id) });
+  });
+
+  // 실험을 돌릴 서버(모든 연구가 함께 쓴다)
+  app.get('/api/servers', (c) => c.json(s.servers.list()));
+  app.post('/api/servers', async (c) => {
+    const body = await jsonBody(c);
+    return c.json(s.servers.add(text(body, 'name'), text(body, 'host')), 201);
+  });
+  app.delete('/api/servers/:serverId', (c) => {
+    s.servers.remove(pathId(c.req.param('serverId')));
+    return c.json({ ok: true });
+  });
+  app.post('/api/servers/:serverId/check', async (c) => {
+    const dir = optionalText(await jsonBody(c), 'dir')?.trim() ?? '';
+    if (dir !== '' && !/^(\/|~\/)./.test(dir)) {
+      throw new InputError('저장소 경로는 / 나 ~/ 로 시작해야 합니다.');
+    }
+    return c.json(await s.servers.check(pathId(c.req.param('serverId')), dir === '' ? null : dir));
   });
 
   // 연구 폴더 파일(읽기만)

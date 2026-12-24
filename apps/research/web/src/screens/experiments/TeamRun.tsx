@@ -2,14 +2,14 @@ import type { RunView } from '@api/harness.ts';
 import { useState } from 'react';
 
 import { api, errorText } from '../../lib/api.ts';
-import { duration } from '../../lib/format.ts';
+import { duration, fullTime } from '../../lib/format.ts';
 import { useNow, useResource } from '../../lib/resource.ts';
 import { AppLink, LongText, Skeleton } from '../../ui/bits.tsx';
 import { Back, Stop, Terminal } from '../../ui/icons.tsx';
 import { confirmAsk } from '../../ui/Modal.tsx';
 import { ByChip, CheckBadge } from '../../ui/team.tsx';
 import { toast } from '../../ui/toast.tsx';
-import { checkNote, runBadge } from './rows.ts';
+import { attemptText, checkNote, machineText, placeOf, runBadge } from './rows.ts';
 import { groupsOf, metricsOf, progressRatio, progressText } from './series.ts';
 import { SeriesChart } from './SeriesChart.tsx';
 
@@ -76,6 +76,17 @@ export function TeamRun({ projectId, run }: { readonly projectId: number; readon
     }
   };
 
+  const startNow = async () => {
+    try {
+      await api.harness.startNow(projectId, run.id);
+      toast('지금 상태로 시작합니다. PC 상태는 기록에 남습니다.', 'ok');
+    } catch (e) {
+      toast(errorText(e), 'err');
+    }
+  };
+  const place = placeOf(run.executor);
+  const tries = attemptText(run.attempt);
+
   const params = Object.entries(run.params);
   return (
     <section className="card tm-rundetail" aria-label={title}>
@@ -90,6 +101,19 @@ export function TeamRun({ projectId, run }: { readonly projectId: number; readon
         {run.taskId === null ? null : <AppLink href={`/?task=${run.taskId}`}>맡긴 작업 보기</AppLink>}
       </div>
       {note === null ? null : <div className={`callout ${run.check?.tone === 'ok' ? 'ok' : 'info'}`}>{note}</div>}
+      {run.wait === null ? null : (
+        <div className="callout info row wraps">
+          <span>{run.wait.text}</span>
+          {run.wait.kind === 'machine' ? (
+            <>
+              <span className="sp" />
+              <button type="button" className="btn sm" onClick={() => void startNow()}>
+                지금 시작
+              </button>
+            </>
+          ) : null}
+        </div>
+      )}
       {run.purpose === 'explore' ? (
         <div className="callout info">살펴보려고 돌린 실험입니다. 주장을 지지하거나 반박하는 근거로는 쓰지 않습니다.</div>
       ) : null}
@@ -100,9 +124,24 @@ export function TeamRun({ projectId, run }: { readonly projectId: number; readon
         {run.purpose === 'judge' ? <span>판정 기준 {run.criteria.join(', ')}</span> : null}
         <span>{progressText(run)}</span>
         <span>{live ? `${duration(now - run.startedAt)}째` : `걸린 시간 ${duration((run.endedAt ?? now) - run.startedAt)}`}</span>
-        <span>{run.executor === 'local' ? '이 PC에서 실행' : run.executor}</span>
+        {run.kindLabel === null ? null : <span>{run.kindLabel}</span>}
+        {tries === null ? null : <span>{tries}</span>}
+        <span>{place === null ? '이 PC에서 실행' : `${place.host}에서 실행`}</span>
+        {run.machine === null ? null : <span>{machineText(run.machine)}</span>}
         <span className="mono">{run.runDir}</span>
       </div>
+      {run.disturbances.length === 0 ? null : (
+        <details className="callout info">
+          <summary>측정 중 방해 {run.disturbances.length}번. 결과를 볼 때 함께 확인하세요.</summary>
+          <ul>
+            {run.disturbances.map((d, i) => (
+              <li key={i}>
+                {fullTime(d.at)} {d.text}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {params.length > 0 ? (
         <div className="chips">
           {params.map(([k, v]) => (

@@ -24,6 +24,7 @@ import { relativeInside } from '../project/paths.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import { writeInside } from '../project/safe-write.ts';
 import { cleanMemo } from '../record/memo.ts';
+import { checkedResult, type CheckInput } from './check.ts';
 import { experimentDir, experimentSlug, renderPlan } from './plan-md.ts';
 import { renderResult, resultMdPath } from './result-md.ts';
 import { captureRunInfo } from './run-info.ts';
@@ -33,6 +34,7 @@ export interface ProposeInput extends ExperimentPlan {
   readonly title: string;
   readonly hypothesis: string;
   readonly papers?: readonly PlanPaper[];
+  readonly claims?: readonly string[];
 }
 
 /** `record_experiment_result` 의 입력. */
@@ -139,6 +141,7 @@ export class ExperimentService {
     };
     // plan.md 에는 싣지 않는다: 실험 폴더는 연구 저장소에 올라가고 비교 내용은 거기 올리지 않는다
     const papers = [...(input.papers ?? [])];
+    const claims = [...new Set(input.claims ?? [])];
     const current = replanId === null ? null : this.inProject(projectId, replanId);
     if (current !== null) {
       this.#transition(current, 'PLANNED');
@@ -156,14 +159,14 @@ export class ExperimentService {
     if (current !== null) {
       this.#db
         .update(experiment)
-        .set({ title: input.title, hypothesis: input.hypothesis, plan, papers, jobId })
+        .set({ title: input.title, hypothesis: input.hypothesis, plan, papers, claims, jobId })
         .where(eq(experiment.id, current.id))
         .run();
       row = this.get(current.id);
     } else {
       row = this.#db
         .insert(experiment)
-        .values({ projectId, no, slug, title: input.title, hypothesis: input.hypothesis, plan, papers, status: 'PLANNED', jobId })
+        .values({ projectId, no, slug, title: input.title, hypothesis: input.hypothesis, plan, papers, claims, status: 'PLANNED', jobId })
         .returning()
         .get();
     }
@@ -227,12 +230,20 @@ export class ExperimentService {
     return row;
   }
 
-  /** 실행 시작: `APPROVED` -> `RUNNING`. 이때의 git 커밋과 OS 를 재현 정보로 적는다. */
-  markRunning(id: number, runJobId: number): ExperimentRow {
+  /** 실행 시작: `APPROVED` -> `RUNNING`. 이때의 git 커밋과 OS, 판정 기준이 확정돼 있었는지를 적는다(결과를 본 뒤에는 바꾸지 않는다). */
+  markRunning(id: number, runJobId: number, criteria: readonly string[] = []): ExperimentRow {
     const row = this.get(id);
     this.#transition(row, 'RUNNING');
     const runInfo = this.#runInfo(this.#projects.requireFolder(row.projectId).root);
-    return this.#set(row, { status: 'RUNNING', runJobId, runInfo, startedAt: new Date(), finishedAt: null });
+    return this.#set(row, {
+      status: 'RUNNING',
+      runJobId,
+      runInfo,
+      purpose: criteria.length > 0 ? 'judge' : 'explore',
+      criteria: [...criteria],
+      startedAt: new Date(),
+      finishedAt: null,
+    });
   }
 
   /** 실행 작업을 접수했다(줄 선 동안의 중단도 실험에 반영하려고 작업 id 를 먼저 적는다). */
@@ -289,6 +300,32 @@ export class ExperimentService {
     const out = this.#set(row, { verdict, verdictBy: 'USER' });
     this.#writeResult(out);
     return out;
+  }
+
+  /** 검증을 접수했다. 결과를 낸 실험만 받는다. */
+  startCheck(id: number): ExperimentRow {
+    const row = this.get(id);
+    if (row.status !== 'DONE') {
+      throw new InputError(`끝난 실험(완료)만 검증합니다. 지금: ${row.status}`);
+    }
+    return this.#set(row, { checked: { state: 'PENDING', metrics: [], verdict: null, note: '', at: Date.now() } });
+  }
+
+  /** 검증 기록(`save_experiment_check`). 기록한 지표마다 하나씩 있어야 한다. */
+  saveCheck(id: number, input: CheckInput, jobId: number | null): ExperimentRow {
+    const row = this.get(id);
+    if (row.checked?.state !== 'PENDING') {
+      throw new InputError('검증 기록은 한 번만 남깁니다.');
+    }
+    return this.#set(row, { checked: checkedResult(row.metrics ?? [], input) }, jobId);
+  }
+
+  /** 검증이 기록 없이 끝났다. */
+  closeCheck(id: number, reason: string): void {
+    const row = this.get(id);
+    if (row.checked?.state === 'PENDING') {
+      this.#set(row, { checked: { ...row.checked, state: 'BLOCKED', note: reason } });
+    }
   }
 
   /** 내 메모(사람이 실험 상세에서 적는다). 빈 글이면 지운다. 어느 상태에서든 적을 수 있다. */
