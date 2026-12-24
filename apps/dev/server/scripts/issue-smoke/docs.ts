@@ -47,7 +47,9 @@ export async function docsRun(): Promise<void> {
   check('분석이 인덱스를 열었다', opened(INDEX));
   check('분석이 저장소의 관련 문서를 읽었다', opened(REPO_RULE));
   check('분석이 PC 폴더의 관련 문서를 읽었다', opened(PC_RULE));
-  check('설계안에 근거 문서를 적었다', /## 근거 문서/.test(design) && design.includes(REPO_RULE) && design.includes(PC_RULE));
+  // 이름만 본다(「관련 없다」고 적어도 통과한다). 규칙을 따랐는지는 아래에서 만들어진 코드로 본다
+  const sources = design.split('## 근거 문서')[1]?.split('\n## ')[0] ?? '';
+  check('설계안의 근거 문서에 두 문서가 나온다', sources.includes(REPO_RULE) && sources.includes(PC_RULE));
   const extra = UNRELATED.filter((f) => opened(f));
   console.log(`    (관계없는 문서 중 연 것: ${extra.length === 0 ? '없음' : extra.join(', ')})`);
 
