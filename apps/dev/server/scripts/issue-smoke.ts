@@ -8,6 +8,8 @@
  *   --auto: 자동 병합 모드 on(3.7.0) — 둘째 이슈가 리뷰를 통과하면 관문을 지나 사람 없이 병합까지 간다. 가짜 저장소에는 개발 브랜치가
  *     없으므로 프로젝트 설정에 「배포 브랜치 자동 병합 허용」을 켠다. 기본 실행은 관찰 모드(observe — 설정의 기본값)라 관문 기록만
  *     남기고 화면의 「병합」으로 병합한다.
+ *   --docs: 위 흐름 대신 「참고 문서」만 본다 — 저장소와 PC 폴더에 문서를 두고 이슈 하나를 리뷰 확인까지 돌려, 에이전트가 인덱스에서
+ *     관련 문서를 찾아 읽고 이슈에 없는 규칙을 지키는지 본다.
  *   --serve: 끝난 뒤 서버를 띄워 둔다 — 결과를 에이전트 화면으로 본다.
  *
  * 진짜인 것: 기동 조립(`createServices`)·HTTP API·상태 기계·git(clone·worktree·커밋·푸시)·Claude Code(haiku)·PR 확인 주기(1분).
@@ -30,26 +32,34 @@
  */
 import { api, BASE, check, database, failures, listener, stopServices } from './issue-smoke/app.ts';
 import { ciFix } from './issue-smoke/ci-fix.ts';
+import { docsRun } from './issue-smoke/docs.ts';
 import { draftPr } from './issue-smoke/draft-pr.ts';
 import { github, unknownPaths } from './issue-smoke/fake-github.ts';
 import { ciFixRecords, merge } from './issue-smoke/merge.ts';
-import { startedAt } from './issue-smoke/options.ts';
+import { DOCS, startedAt } from './issue-smoke/options.ts';
 import { reviewAndGate, reviewRecords } from './issue-smoke/pr-review.ts';
 import { openStream, session, watched } from './issue-smoke/sessions.ts';
 
 const stream = openStream();
 
 try {
-  await draftPr();
-  const pr = await ciFix();
-  const end = await reviewAndGate(pr.id2);
-  const reviewFailedRounds = await reviewRecords(pr, end);
-  await ciFixRecords(pr, end, reviewFailedRounds);
-  await merge(pr, end);
+  if (DOCS) {
+    await docsRun();
+  } else {
+    await draftPr();
+    const pr = await ciFix();
+    const end = await reviewAndGate(pr.id2);
+    const reviewFailedRounds = await reviewRecords(pr, end);
+    await ciFixRecords(pr, end, reviewFailedRounds);
+    await merge(pr, end);
+  }
 
   check('실시간 이벤트를 받았다', stream.count() > 10, `${stream.count()}건`);
   const status = await api('GET', '/api/system/status');
-  check('끝난 뒤에는 바쁘지 않다', status.busy === 0, String(status.busy));
+  // `--docs` 는 리뷰 확인에서 끝나 세션이 답을 기다린다
+  if (!DOCS) {
+    check('끝난 뒤에는 바쁘지 않다', status.busy === 0, String(status.busy));
+  }
 } catch (e) {
   check('끝까지 돈다', false, (e as Error).message);
   const s = await session(watched()).catch(() => null);
@@ -65,7 +75,7 @@ console.log(`걸린 시간: ${Math.round((Date.now() - startedAt) / 1000)}초`);
 
 if (process.argv.includes('--serve')) {
   // 돌린 결과를 화면으로 본다(스테퍼·PR 탭·활동 로그·검증·Diff). Ctrl+C 로 끝낸다
-  console.log(`\n화면: ${BASE}/agent#s=2  (Ctrl+C 로 끝낸다)`);
+  console.log(`\n화면: ${BASE}/agent#s=${DOCS ? 1 : 2}  (Ctrl+C 로 끝낸다)`);
   await new Promise<void>((done) => {
     process.on('SIGINT', done);
     process.on('SIGTERM', done);

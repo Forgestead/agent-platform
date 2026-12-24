@@ -9,6 +9,12 @@ export const REVIEW = !process.argv.includes('--no-review');
 export const RULE = REVIEW && process.argv.includes('--rule');
 /** 자동 병합 모드 on(`--auto`) — 관문은 리뷰가 통과한 뒤에만 도니 리뷰를 끄면 뜻이 없다. */
 export const AUTO = REVIEW && process.argv.includes('--auto');
+/** 참고 문서를 두고 이슈 하나를 리뷰 확인까지만 도는가(`--docs`). */
+export const DOCS = process.argv.includes('--docs');
+if (DOCS && process.argv.some((a) => ['--rule', '--auto', '--no-review'].includes(a))) {
+  console.error('--docs 는 PR 을 올리기 전에 끝나므로 --rule, --auto, --no-review 와 함께 쓸 수 없습니다.');
+  process.exit(2);
+}
 for (const flag of ['--rule', '--auto']) {
   if (!REVIEW && process.argv.includes(flag)) {
     // 조용히 무시하면 「--auto 로 돌렸다」고 잘못 믿는다

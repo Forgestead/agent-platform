@@ -1,13 +1,21 @@
 /** 가짜 GitHub API(REST, GraphQL, CI 결과, 작업 로그)와 받은 요청의 기록. */
 import { listen } from '@forgestead/agent-core/http/listen.ts';
 
-import { FIRST_PR, REPO } from './options.ts';
+import { DOCS, FIRST_PR, REPO } from './options.ts';
 import { git, gitOk, origin } from './remote.ts';
 
 export const ISSUE = {
   number: 1,
-  title: '인사말 오타',
-  body: "`greet.js` 의 인사말이 'Helo' 로 잘못 적혀 있습니다. 'Hello' 로 고쳐 주세요. 다른 것은 바꾸지 않습니다.",
+  ...(DOCS
+    ? {
+        // 문서가 있다는 것도, 문서의 규칙도 적지 않는다
+        title: '긴 글을 자르는 함수',
+        body: '`greet.js` 에 글을 정해진 길이로 자르는 `truncate(text, max)` 를 더하고 `module.exports` 에 넣어 주세요.',
+      }
+    : {
+        title: '인사말 오타',
+        body: "`greet.js` 의 인사말이 'Helo' 로 잘못 적혀 있습니다. 'Hello' 로 고쳐 주세요. 다른 것은 바꾸지 않습니다.",
+      }),
   html_url: `https://github.example/${REPO}/issues/1`,
   labels: [{ name: 'ai-fix' }],
   user: { login: 'smoke' },
