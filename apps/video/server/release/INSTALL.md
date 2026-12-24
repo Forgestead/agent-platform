@@ -18,7 +18,7 @@
 받을 판의 태그(`video-v<버전>`)를 확인해 아래에 적습니다.
 
 ```sh
-base=https://github.com/Forgestead/agent-platform/releases/download/video-v0.23.0
+base=https://github.com/Forgestead/agent-platform/releases/download/video-v0.24.0
 curl -fLO $base/video-agent-macos-arm64   # 내 PC 에 맞는 이름으로
 curl -fLO $base/SHA256SUMS.txt
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing

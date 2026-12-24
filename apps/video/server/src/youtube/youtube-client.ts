@@ -207,7 +207,9 @@ export class YouTubeClient {
     const out: VideoCounts[] = [];
     for (let i = 0; i < videoIds.length; i += 50) {
       const ids = videoIds.slice(i, i + 50).join(',');
-      const body = await this.json<{ items?: VideoResource[] }>(`${YT_API}/videos?part=statistics,status,snippet&id=${encodeURIComponent(ids)}`);
+      const body = await this.json<{ items?: VideoResource[] }>(
+        `${YT_API}/videos?part=statistics,status,snippet&id=${encodeURIComponent(ids)}`,
+      );
       for (const v of body.items ?? []) {
         out.push({
           id: v.id,

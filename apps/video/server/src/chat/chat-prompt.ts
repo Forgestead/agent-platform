@@ -134,7 +134,9 @@ function jobLines(deps: ChatPromptDeps, projectId: number): string[] {
 
 export function chatPrompt(input: ChatInput): string {
   const notes = [
-    ...(input.screen === null ? [] : [`사람이 보고 있는 화면: ${isLecture(input.screen) ? '강의 영상의 ' : ''}${PROJECT_SCREEN_LABELS[input.screen]}`]),
+    ...(input.screen === null
+      ? []
+      : [`사람이 보고 있는 화면: ${isLecture(input.screen) ? '강의 영상의 ' : ''}${PROJECT_SCREEN_LABELS[input.screen]}`]),
     ...(input.resumeOf === null ? [] : ['기다리던 작업이 끝나 앞에서 미룬 말을 이어서 한다. 작업이 실패했으면 고치지 말고 알린다.']),
   ];
   return notes.length === 0 ? input.message : `${input.message}\n\n(${notes.join(' / ')})`;

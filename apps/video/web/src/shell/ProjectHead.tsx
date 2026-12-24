@@ -102,16 +102,16 @@ function ProjectSwitch({ project }: { readonly project: ProjectSummary }) {
   const others = (projects.data ?? []).filter((p) => p.id !== project.id);
   if (others.length === 0) {
     return (
-      <b className="pswitch-name" title={project.name}>
+      <b className="phname" title={project.name}>
         {project.name}
       </b>
     );
   }
   return (
     <Menu
-      label={<span className="pswitch-name">{project.name}</span>}
+      label={<span className="phname">{project.name}</span>}
       title={`${project.name}: 다른 프로젝트로 이동`}
-      className="pswitch-btn"
+      className="phswitch"
       align="left"
       items={others.map((p) => {
         const at = steps(p, flowOf(p, 'materials')).find((s) => s.screen === entryScreen(p))!;

@@ -112,10 +112,12 @@ export class ProjectService {
         videoSec: episode.videoSec,
         youtubeId: episode.youtubeId,
         youtubePrivacy: episode.youtubePrivacy,
+        jobId: episode.jobId,
       })
       .from(episode)
       .where(eq(episode.projectId, row.id))
-      .all();
+      .all()
+      .map((e) => ({ ...e, jobKind: e.status === 'FAILED' && e.jobId !== null ? (this.deps.jobs.find(e.jobId)?.kind ?? null) : null }));
     const lecture = lectureProgress(row, episodes);
     // 채팅은 보드와 탭의 「도는 중」으로 치지 않는다
     const active = activeJobsOf(this.deps.jobs, row.id).find((j) => j.kind !== 'CHAT');

@@ -63,7 +63,12 @@ export class EpisodeService {
 
   /** 유튜브에 업로드한 편 모두(새로 업로드한 것부터). */
   uploadedList(): EpisodeRow[] {
-    return this.deps.db.select().from(episode).where(isNotNull(episode.youtubeId)).orderBy(desc(episode.uploadedAt), desc(episode.id)).all();
+    return this.deps.db
+      .select()
+      .from(episode)
+      .where(isNotNull(episode.youtubeId))
+      .orderBy(desc(episode.uploadedAt), desc(episode.id))
+      .all();
   }
 
   get(id: number): EpisodeRow {

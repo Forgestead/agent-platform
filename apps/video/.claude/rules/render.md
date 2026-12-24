@@ -74,8 +74,12 @@ description: >-
 
 ## 화면
 
-- 「강의 영상」 화면은 위 탭이 아니다(`PROJECT_SCREENS` 에만, Alt+7). 보드 카드(분류 강의)와 자료 화면에서 들어간다.
-- 편 카드의 단추 고르기는 `web/src/lib/lecture.ts` 의 `episodeActions` 한 곳이다. 서버가 같은 조건을 409 로 막는다.
+- 강의의 단계 화면은 주제 나누기(`topics`), 영상 만들기(`lecture`), 업로드(`upload`)다. `lecture` 는 옛 알림과 모바일이 쓰는
+  주소라 이름을 바꾸지 않는다.
+- 편 카드의 단추 고르기는 `web/src/lib/lecture.ts` 의 `episodeActions` 한 곳이고, 어느 단계에 보일지는 `actionsOn` 이 나눈다.
+  서버가 같은 조건을 409 로 막는다.
+- 「채널」의 목록(`GET /api/channel`)은 기록만 읽어 유튜브 연결이 없어도 보인다. 이 플랫폼으로 업로드한 영상만 안다.
+- 통계를 읽을 때 유튜브의 공개 범위가 기록과 다르면 기록을 맞춘다(`YouTubeService.stats` 의 `onPrivacy`).
 - 유튜브 제목, 설명 고치기 칸은 유튜브의 지금 값을 읽은 뒤에만 저장을 켠다(빈 설명으로 덮지 않게).
 - 시연(`bun run demo`)은 강의 예시 프로젝트를 넣고 가짜 Google 에 미리 연결한다(`VIDEO_AGENT_DEMO_YOUTUBE=0` 이면 안 함).
 

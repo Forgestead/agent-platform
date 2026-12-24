@@ -1,4 +1,4 @@
-import type { EpisodeView, SettingSource, VideoStats } from '@api/lecture.ts';
+import type { ChannelVideo, EpisodeView, Privacy, SettingSource, VideoStats } from '@api/lecture.ts';
 
 /**
  * 강의 영상 화면의 판단(순수 함수, `test/lecture.test.ts`). 서버가 같은 조건을 409 로 막으므로 여기서는 보일 단추만 고른다.
@@ -54,6 +54,26 @@ export function episodeActions(ep: EpisodeView, connected: boolean): EpisodeActi
   return out;
 }
 
+/** 강의의 단계 화면 중 편 카드가 있는 둘. */
+export type EpisodeScreen = 'lecture' | 'upload';
+
+const UPLOAD_ACTIONS: ReadonlySet<EpisodeAction> = new Set(['upload', 'reupload', 'publish', 'unpublish']);
+
+/** 단계 화면에서 보일 단추: 유튜브에 하는 일은 「업로드」, 나머지는 「영상 만들기」. */
+export function actionsOn(screen: EpisodeScreen, ep: EpisodeView, connected: boolean): EpisodeAction[] {
+  return episodeActions(ep, connected).filter((a) => UPLOAD_ACTIONS.has(a) === (screen === 'upload'));
+}
+
+/** 다음으로 갈 때 누르는 단추만 강조한다. 이미 만든 것을 다시 만들거나 내리는 단추는 강조하지 않는다. */
+export function isPrimary(a: EpisodeAction, ep: EpisodeView): boolean {
+  return a === 'rewrite' ? ep.visual === null : a === 'approve' || a === 'upload' || a === 'publish';
+}
+
+/** 「업로드」에 보일 편: 영상이 있거나 이미 업로드했다. */
+export function onUpload(ep: EpisodeView): boolean {
+  return ep.videoSec !== null || ep.youtube !== null;
+}
+
 export interface LectureSummary {
   readonly episodes: number;
   readonly withVideo: number;
@@ -87,6 +107,9 @@ export function statsLine(s: VideoStats | undefined): string {
   if (s === undefined) {
     return '통계 없음';
   }
+  if (!s.found) {
+    return '유튜브에서 삭제된 영상입니다';
+  }
   const parts = [`조회 ${s.views.toLocaleString('ko-KR')}`, `좋아요 ${s.likes.toLocaleString('ko-KR')}`];
   if (s.watchMinutes === null) {
     parts.push('시청 시간 집계 전(1~2일 소요)');
@@ -107,4 +130,34 @@ export function courseOf(course: string | null, projectName: string): string {
 /** 설정 값의 출처 글(설정 화면의 배지). */
 export function sourceLabel(source: SettingSource): string {
   return source === 'screen' ? '저장됨' : source === 'env' ? '.env 값 사용 중' : '없음';
+}
+
+/** 채널 화면에서 고르는 공개 범위(null 이면 전체). */
+export type ChannelFilter = Privacy | null;
+
+export interface ChannelGroup {
+  readonly course: string;
+  readonly playlistUrl: string | null;
+  readonly videos: readonly ChannelVideo[];
+}
+
+/** 과목(재생목록)별로 묶는다. 과목의 차례는 새로 업로드한 영상이 있는 것부터다(서버가 새것부터 준다). */
+export function channelGroups(list: readonly ChannelVideo[], filter: ChannelFilter): ChannelGroup[] {
+  const groups = new Map<string, ChannelVideo[]>();
+  for (const v of list) {
+    if (filter === null || v.youtube.privacy === filter) {
+      groups.set(v.course, [...(groups.get(v.course) ?? []), v]);
+    }
+  }
+  return [...groups].map(([course, videos]) => ({ course, playlistUrl: videos[0]!.playlistUrl, videos }));
+}
+
+/** 채널 전체의 합. 시청 시간은 집계된 영상만 더하고, 하나도 없으면 null. */
+export function channelTotals(stats: readonly VideoStats[]): { views: number; likes: number; watchMinutes: number | null } {
+  const watched = stats.filter((s) => s.watchMinutes !== null);
+  return {
+    views: stats.reduce((n, s) => n + s.views, 0),
+    likes: stats.reduce((n, s) => n + s.likes, 0),
+    watchMinutes: watched.length === 0 ? null : watched.reduce((n, s) => n + s.watchMinutes!, 0),
+  };
 }

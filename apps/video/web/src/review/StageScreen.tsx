@@ -37,13 +37,7 @@ const SUBTITLES: Readonly<Record<StageName, string>> = {
 };
 
 /** ③ 기획 ④ 대본 ⑤ 장면 공통: 검토 막대 + 「확인할 것」 + 단계 본문. 판이 없으면 만들기 안내. */
-export function StageScreen({
-  detail,
-  screen,
-}: {
-  readonly detail: ProjectDetail;
-  readonly screen: StageScreenName;
-}) {
+export function StageScreen({ detail, screen }: { readonly detail: ProjectDetail; readonly screen: StageScreenName }) {
   const stage = STAGE_OF[screen];
   const projectId = detail.project.id;
   const view = useLoad(`stage:${projectId}:${stage}`, () => api.stage(projectId, stage), aboutProject(projectId));

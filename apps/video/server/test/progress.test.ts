@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test';
+import { eq } from 'drizzle-orm';
 
 import { episode } from '../src/db/schema.ts';
 import { type Harness, harness } from './support/harness.ts';
@@ -48,6 +49,10 @@ describe('프로젝트의 단계 진행과 잠금', () => {
       topicsWaiting: false,
       scriptsWaiting: 1,
     });
+    // 영상을 다시 만들다 실패했으면 앞 영상이 남아 있어도 「영상 만들기」의 실패다
+    const job = h.jobs.insert({ kind: 'RENDER', scope: String(p.id), title: '4편 영상 생성' });
+    h.database.db.update(episode).set({ jobId: job.id }).where(eq(episode.number, 4)).run();
+    expect(h.projects.list()[0]!.lecture).toMatchObject({ failed: 2, uploadFailed: 0 });
     // 노트를 삭제했어도 만들어 둔 편은 볼 수 있다
     expect([locks.topics, locks.lecture, locks.upload]).toEqual([null, null, null]);
   });

@@ -1,6 +1,6 @@
 import { type FlowName, FLOWS, type ProjectScreen } from '@api/screens.ts';
-import type { StageName } from '@api/stage-data.ts';
 import { PROJECT_SCREEN_LABELS } from '@api/screens.ts';
+import type { StageName } from '@api/stage-data.ts';
 import type { ProjectSummary } from '@api/types.ts';
 
 /**

@@ -213,7 +213,9 @@ describe('올린 영상 관리', () => {
     expect(JSON.parse(put.body!).snippet).toMatchObject({ title: '새 제목 ‹1›', categoryId: '27', tags: ['운영체제'] });
 
     const stats = (await (await c.get(`/api/projects/${projectId}/youtube/stats`)).json()) as VideoStats[];
-    expect(stats).toEqual([{ episodeId, videoId: 'vid1', views: 12, likes: 3, watchMinutes: 40, avgViewSec: 95, title: '유튜브 vid1', found: true }]);
+    expect(stats).toEqual([
+      { episodeId, videoId: 'vid1', views: 12, likes: 3, watchMinutes: 40, avgViewSec: 95, title: '유튜브 vid1', found: true },
+    ]);
   });
 
   test('채널은 모든 프로젝트의 업로드한 영상을 모으고, 유튜브에서 바뀐 공개 범위를 기록에 맞춘다', async () => {
