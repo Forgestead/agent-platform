@@ -41,12 +41,13 @@ export function numbered(items: readonly EvidenceInput[]): Evidence[] {
 const key = (e: Evidence) => JSON.stringify([e.stance, e.claim, e.point, e.quote, e.page]);
 
 /**
- * 다시 비교할 때 말없이 버리면 안 되는 판단: 원문으로 확인했고 지금도 주장에 근거가 되는 것. 남길지 뺄지는 비교하는 쪽이
+ * 다시 비교할 때 말없이 버리면 안 되는 판단: 원문과 견줘 본 것. 「근거 아님」으로 가린 것도 넣는다. 빠지면 같은 해석이 새 판단으로
+ * 되살아나 검증마다 결과가 흔들린다. 남길지 뺄지는 비교하는 쪽이
  * 하나씩 정한다(주장의 문장이 그사이 바뀌었으면 맞던 판단도 빼야 한다). `claims` 가 비면 기준 문서가 없는 것이다.
  */
 export function settledEvidence(checked: CheckedComparison, claims: readonly string[]): readonly Evidence[] {
   return checked.evidence
-    .filter((e) => e.verdict !== null && e.state === e.verdict && readStance(e) !== null)
+    .filter((e) => e.verdict !== null && e.state === e.verdict)
     .filter((e) => e.claim !== null && (claims.length === 0 || claims.includes(e.claim)))
     .map(({ state: _, ...e }) => e);
 }
