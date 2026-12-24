@@ -127,6 +127,10 @@ export const STANCES = ['SUPPORTS', 'CONTRADICTS', 'OVERLAPS'] as const;
 export type Stance = (typeof STANCES)[number];
 export const STANCE_LABELS: Readonly<Record<Stance, string>> = { SUPPORTS: '뒷받침', CONTRADICTS: '어긋남', OVERLAPS: '겹침' };
 
+/** 검증이 고친 뜻. 고친 해석이 그 주장의 근거가 되지 않으면 `NONE`. */
+export const CORRECTED_STANCES = [...STANCES, 'NONE'] as const;
+export type CorrectedStance = (typeof CORRECTED_STANCES)[number];
+
 /** 다른 Claude 가 원문 PDF 와 견준 결과. */
 export type CheckVerdict = 'CONFIRMED' | 'DIFFERS';
 
@@ -144,6 +148,8 @@ export interface Evidence {
   readonly verdict: CheckVerdict | null;
   /** `DIFFERS` 일 때 원문대로 고친 해석. */
   readonly correction: string | null;
+  /** `DIFFERS` 일 때 고친 해석이 내 주장에 갖는 뜻. `NONE` 은 근거가 되지 않는다. 0.24.1 전 검증에는 없다. */
+  readonly correctedStance?: CorrectedStance;
 }
 
 /** 겹침 정도의 검증. `overlap` 은 검증한 Claude 가 매긴 값. */
@@ -162,6 +168,13 @@ export const CHECK_STATE_LABELS: Readonly<Record<CheckState, string>> = {
   PENDING: '확인 전',
   NO_SOURCE: '원문 없음',
 };
+
+/** 「뒷받침」, 검증이 뜻을 바꿨으면 「뒷받침 → 어긋남」. */
+export function stanceText(e: Pick<Evidence, 'stance' | 'correctedStance'> & { readonly state: CheckState }): string {
+  const to = e.state === 'DIFFERS' ? e.correctedStance : undefined;
+  const from = STANCE_LABELS[e.stance];
+  return to === undefined || to === e.stance ? from : `${from} → ${to === 'NONE' ? '근거 아님' : STANCE_LABELS[to]}`;
+}
 
 /** 「방향 점검」이 주장마다 매기는 처지. */
 export const STANDINGS = ['BACKED', 'CONTESTED', 'OVERLAPPED', 'OPEN'] as const;

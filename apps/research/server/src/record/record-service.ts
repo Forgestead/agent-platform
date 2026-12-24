@@ -6,19 +6,31 @@ import type {
   CheckVerdict,
   ClaimAssessment,
   CompareAxis,
+  CorrectedStance,
   FindingSource,
   OverlapCheck,
   Positioning,
   Relation,
+  Stance,
+  Standing,
   TodoOrigin,
 } from '../api/research.ts';
+import { STANCE_LABELS } from '../api/research.ts';
 import type { ResearchDb } from '../db/open.ts';
 import { comparison, type ComparisonRow, experiment, finding, type FindingRow, todo, type TodoRow } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import type { ReferenceService } from '../reference/reference-service.ts';
-import { carryChecks, type EvidenceInput, evidenceOf, numbered, type VerifyTodo } from './evidence.ts';
+import { carryChecks, checkedComparison, countPapers, type EvidenceInput, evidenceOf, numbered, type VerifyTodo } from './evidence.ts';
+
+/** 그 상태로 두려면 있어야 하는 확인된 기록. */
+const STANDING_NEEDS: Readonly<Record<Standing, Stance | null>> = {
+  BACKED: 'SUPPORTS',
+  CONTESTED: 'CONTRADICTS',
+  OVERLAPPED: 'OVERLAPS',
+  OPEN: null,
+};
 
 export interface FindingInput {
   readonly text: string;
@@ -56,6 +68,8 @@ export interface VerificationInput {
     readonly quote: string;
     readonly page: number;
     readonly correction: string | null;
+    /** `DIFFERS` 일 때 고친 해석의 뜻. */
+    readonly stance: CorrectedStance | null;
     readonly claim: string | null;
   }[];
 }
@@ -230,6 +244,10 @@ export class RecordService {
     if (wordless.length > 0) {
       throw new InputError(`해석이 다르면 correction에 원문대로 고친 해석을 적으세요: ${wordless.join(', ')}`);
     }
+    const vague = input.items.filter((i) => i.verdict === 'DIFFERS' && i.stance === null).map((i) => i.id);
+    if (vague.length > 0) {
+      throw new InputError(`해석이 다르면 고친 해석이 내 주장에 갖는 뜻을 stance에 적으세요: ${vague.join(', ')}`);
+    }
     if (target.todo.overlap && input.overlap === null) {
       throw new InputError('겹침 정도도 검증해 overlap에 적으세요.');
     }
@@ -243,10 +261,12 @@ export class RecordService {
         : row.overlapCheck;
     const evidence = evidenceOf(row).map((e) => {
       const check = given.get(e.id);
+      const { correctedStance: _, ...first } = e;
       return check === undefined
         ? e
         : {
-            ...e,
+            ...first,
+            ...(check.verdict === 'DIFFERS' && check.stance !== null ? { correctedStance: check.stance } : {}),
             verdict: check.verdict,
             quote: check.quote,
             page: check.page,
@@ -273,7 +293,27 @@ export class RecordService {
     for (const id of items.flatMap((i) => i.referenceIds)) {
       this.#references.inProject(projectId, id);
     }
+    this.#checkStandings(projectId, items);
     this.#projects.setClaimCheck(projectId, { items, checkedAt: Date.now(), compared: this.comparisons(projectId).length }, jobId);
+  }
+
+  /** 판단은 기록의 편수와 맞아야 한다. 화면에 「어긋나는 연구 있음」과 「어긋남 0편」이 함께 나오지 않게 한다. */
+  #checkStandings(projectId: number, items: readonly ClaimAssessment[]): void {
+    const { root } = this.#projects.get(projectId);
+    const refs = new Map(this.#references.list(projectId).map((r) => [r.id, r]));
+    const papers = this.comparisons(projectId).flatMap((row) => {
+      const ref = refs.get(row.referenceId);
+      return ref === undefined ? [] : [checkedComparison(row, ref, root).evidence];
+    });
+    const wrong = items.flatMap(({ claim, standing }) => {
+      const stance = STANDING_NEEDS[standing];
+      return stance === null || countPapers(papers, claim, stance).confirmed > 0
+        ? []
+        : [`${claim} ${standing}: 원문을 확인한 「${STANCE_LABELS[stance]}」 기록이 없습니다`];
+    });
+    if (wrong.length > 0) {
+      throw new InputError(`${wrong.join('. ')}. OPEN으로 두고, 기록 밖에서 본 것은 summary에 적으세요.`);
+    }
   }
 
   comparisons(projectId: number): ComparisonRow[] {

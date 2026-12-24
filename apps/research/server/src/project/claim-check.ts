@@ -1,8 +1,8 @@
-import { type Stance, STANCES } from '../api/research.ts';
+import { STANCES } from '../api/research.ts';
 import type { ClaimCheckItem, ClaimCheckView } from '../api/views.ts';
 import type { ComparisonRow, ProjectRow, ReferenceRow } from '../db/schema.ts';
 import type { ClaimRef } from '../jobs/prompts.ts';
-import { checkedComparison } from '../record/evidence.ts';
+import { checkedComparison, countPapers } from '../record/evidence.ts';
 
 /**
  * 「방향 점검」 카드 한 장. 주장마다의 편수는 비교 기록에서 지금 세고(Claude 를 부르지 않는다), 판단과 제안은 마지막 점검의 것을
@@ -24,19 +24,12 @@ export function buildClaimCheck(d: {
   const claims: readonly { readonly id: string; readonly title: string | null }[] =
     d.claims.length > 0 ? d.claims : [...new Set(named)].map((id) => ({ id, title: null }));
 
-  const count = (claim: string, stance: Stance) => {
-    const hits = papers.map((evidence) => evidence.filter((e) => e.claim === claim && e.stance === stance && e.state !== 'DIFFERS'));
-    return {
-      total: hits.filter((h) => h.length > 0).length,
-      confirmed: hits.filter((h) => h.some((e) => e.state === 'CONFIRMED')).length,
-    };
-  };
   const items = claims.map(({ id, title }): ClaimCheckItem => {
     const found = last?.items.find((i) => i.claim === id);
     return {
       claim: id,
       title,
-      counts: Object.fromEntries(STANCES.map((s) => [s, count(id, s)])) as ClaimCheckItem['counts'],
+      counts: Object.fromEntries(STANCES.map((s) => [s, countPapers(papers, id, s)])) as ClaimCheckItem['counts'],
       assessment:
         found === undefined
           ? null

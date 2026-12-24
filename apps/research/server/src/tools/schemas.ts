@@ -1,6 +1,16 @@
 import { z } from 'zod';
 
-import { CLAUDE_FINDING_SOURCES, COVERAGES, PROPOSAL_ROUTES, RELATIONS, STAGES, STANCES, STANDINGS, VERDICTS } from '../api/research.ts';
+import {
+  CLAUDE_FINDING_SOURCES,
+  CORRECTED_STANCES,
+  COVERAGES,
+  PROPOSAL_ROUTES,
+  RELATIONS,
+  STAGES,
+  STANCES,
+  STANDINGS,
+  VERDICTS,
+} from '../api/research.ts';
 
 /**
  * 맞춤 도구의 입력 모양(zod, 「새 연구 시작하기」의 둘은 `setup/shapes.ts`). 잘못된 입력은 SDK 가 이유와 함께 오류 결과로 돌려주어 Claude 가 고쳐 다시 부른다.
@@ -93,6 +103,12 @@ export const saveVerificationShape = {
         quote,
         page,
         correction: z.string().trim().min(1).max(800).optional().describe('DIFFERS 일 때 원문대로 고친 해석'),
+        stance: z
+          .enum(CORRECTED_STANCES)
+          .optional()
+          .describe(
+            'DIFFERS 일 때 필수. 고친 해석이 내 주장에 갖는 뜻: SUPPORTS 좁혀도 뒷받침한다, CONTRADICTS 오히려 어긋난다, OVERLAPS 이미 보였다, NONE 근거가 되지 않는다',
+          ),
         claim: claimName.optional().describe('주장이 비어 있던 판단이면 이어지는 내 주장. 이어지는 것이 없으면 뺀다'),
       }),
     )
@@ -108,7 +124,7 @@ export const saveClaimCheckShape = {
         standing: z
           .enum(STANDINGS)
           .describe(
-            'BACKED 확인된 뒷받침이 있다, CONTESTED 어긋나는 연구가 있다, OVERLAPPED 이미 보인 연구가 있어 차별점이 약하다, OPEN 판단할 근거가 모자라다',
+            'BACKED 이 주장 자체를 재거나 증명한 확인된 뒷받침이 있다(일반 이론, 배경, 전제로 적은 문장뿐이면 OPEN), CONTESTED 확인된 어긋남이 있다, OVERLAPPED 확인된 겹침이 있어 차별점이 약하다, OPEN 판단할 근거가 모자라다',
           ),
         summary: text('그렇게 본 이유. 논문 제목과 확인 상태를 함께', 800),
         referenceIds: z.array(id('참고 문헌 id')).max(15).describe('판단에 쓴 논문'),

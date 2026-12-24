@@ -178,7 +178,10 @@ export class Handlers {
     const s = this.#deps.services;
     const past = this.#pastComparison(input);
     const targets = compareTargets(s.references.list(input.projectId), s.records.comparisons(input.projectId), past);
-    const prompt = comparePrompt(targets, past, await this.#claims(input.projectId));
+    // 다시 비교할 문헌의 옛 겹침 값을 보이면 그대로 따라 매긴다
+    const again = new Set(targets.map((r) => r.id));
+    const others = past === null ? null : { ...past, rows: past.rows.filter(({ row }) => !again.has(row.referenceId)) };
+    const prompt = comparePrompt(targets, others, await this.#claims(input.projectId));
     return this.#once(job, ctx, 'COMPARE', input.projectId, prompt, null, null);
   }
 

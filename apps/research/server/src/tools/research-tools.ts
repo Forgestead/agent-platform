@@ -279,7 +279,7 @@ export function createResearchServer(ctx: ToolContext, names: readonly ResearchT
           ctx.verify,
           {
             overlap: a.overlap ?? null,
-            items: a.items.map((i) => ({ ...i, correction: i.correction ?? null, claim: i.claim ?? null })),
+            items: a.items.map((i) => ({ ...i, correction: i.correction ?? null, stance: i.stance ?? null, claim: i.claim ?? null })),
           },
           jobId,
         );
