@@ -35,6 +35,7 @@ import type {
   JobEventView,
   JobView,
   OverviewView,
+  PickedFolderView,
   ProjectView,
   ReferenceView,
   ResearchMdView,
@@ -134,6 +135,8 @@ export const api = {
     list: () => get<ProjectView[]>('/api/projects'),
     create: (path: string, name: string | null, overview: boolean) =>
       post<{ project: ProjectView; job: JobView | null }>('/api/projects', { path, ...(name ? { name } : {}), overview }),
+    /** 이 PC 의 폴더 선택 창을 띄우고 고를 때까지 기다린다. `signal` 로 끊으면 창도 닫힌다. */
+    pickFolder: (signal: AbortSignal) => call<PickedFolderView>('POST', '/api/projects/pick-folder', undefined, signal),
     update: (id: number, patch: { name?: string; allowedDomains?: readonly string[]; shellReadPaths?: readonly string[] }) =>
       call<ProjectView>('PATCH', `/api/projects/${id}`, patch),
     remove: (id: number) => call<{ ok: boolean }>('DELETE', `/api/projects/${id}`),
