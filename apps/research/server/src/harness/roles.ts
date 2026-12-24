@@ -62,6 +62,10 @@ export const ROLE_SPECS: Readonly<Record<Role, RoleSpec>> = {
     defaultModel: 'opus',
     timeoutMs: 30 * MINUTE,
   }),
+  reviewer: role('reviewer', READ, ['check_sentences', 'file_omissions', 'file_review', 'find_papers'], {
+    defaultModel: 'opus',
+    timeoutMs: 60 * MINUTE,
+  }),
   literature: role('literature', [...READ, ...EDIT, ...WEB], ['submit_work', 'find_papers', 'find_records'], {
     permissionMode: 'acceptEdits',
     edits: true,
@@ -151,6 +155,8 @@ export interface RoleRequestArgs {
   /** 샌드박스 역할의 그 실행만의 임시 폴더. */
   readonly tempDir: string | null;
   readonly shellDenyPaths?: readonly string[];
+  /** 이 차례에만 줄 도구. 없으면 역할의 도구 전부. */
+  readonly tools?: readonly HarnessToolName[];
   /** 결론을 가린 검증. `hide` 는 셸이 읽지 못하게 할 폴더(연구 폴더와 만든 쪽의 작업 트리). */
   readonly blind?: { readonly hide: readonly string[] };
   readonly signal?: AbortSignal;
@@ -158,7 +164,8 @@ export interface RoleRequestArgs {
 }
 
 export function requestForRole(args: RoleRequestArgs): ClaudeRunRequest {
-  const spec = args.blind === undefined ? ROLE_SPECS[args.role] : { ...ROLE_SPECS[args.role], tools: BLIND_TOOLS };
+  const own = ROLE_SPECS[args.role];
+  const spec = { ...own, tools: args.blind === undefined ? (args.tools ?? own.tools) : BLIND_TOOLS };
   if (spec.sandbox && args.tempDir === null) {
     throw new TypeError(`${args.role} 는 샌드박스에서 돌아 임시 폴더(tempDir)가 필요합니다.`);
   }

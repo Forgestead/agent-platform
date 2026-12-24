@@ -1,4 +1,4 @@
-/* 연구 지도, 연구 일지, 실험 시도(현황에서 연다). 클래스는 모두 sd- 로 시작한다. */
+/* 연구 지도, 연구 일지, 실험 시도, 원고(현황에서 연다). 클래스는 sd- 나 pp-(원고)로 시작한다. */
 .sd { display: flex; flex-direction: column; gap: 14px; }
 .sd .screen-h { flex-wrap: wrap; margin: 0; }
 .sd-nav { display: flex; gap: 4px; }
@@ -55,5 +55,24 @@
 .sd-dot.r-failed { fill: var(--surface); stroke: var(--err); }
 .sd-dot.r-open { fill: var(--surface); stroke: var(--run); stroke-dasharray: 3 2; }
 .sd-on { margin: 10px 0 0; min-height: 1.6em; font-size: 13px; }
-@media (max-width: 640px) { .sd-parts { grid-template-columns: minmax(0, 1fr); gap: 3px; } .sd-parts dt { margin-top: 8px; } .sd-entry { grid-template-columns: 48px minmax(0, 1fr); } .sd-entry > .hint { display: none; } }
+
+/* 원고 */
+.pp-sum { margin: 0; font-size: 15px; font-weight: 600; }
+.pp-bar { margin: 10px 0; height: 6px; border-radius: 3px; background: var(--surface2); overflow: hidden; }
+.pp-bar span { display: block; height: 100%; background: var(--ok); }
+.pp-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.pp-list > li { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); font-size: 13.5px; line-height: 1.6; }
+.pp-list > li > .badge { justify-self: start; align-self: start; }
+.pp-list > li > div { min-width: 0; overflow-wrap: anywhere; }
+.pp-list p { margin: 0; }
+.pp-list .btn { margin-top: 6px; }
+.pp-list .pp-note .btn { margin-top: 0; }
+.pp-note { font-size: 13px; color: var(--text2); }
+.pp-quote { margin: 6px 0 0; padding: 4px 0 4px 12px; border-left: 3px solid var(--line); font-size: 13px; color: var(--text2); }
+.pp-quote cite { display: block; font-style: normal; color: var(--muted); }
+.pp-vers { list-style: none; margin: 12px 0 0; padding: 10px 0 0; border-top: 1px solid var(--line); font-size: 13.5px; }
+.pp-vers li { display: flex; flex-wrap: wrap; gap: 2px 10px; }
+.pp-rec { margin: 10px 0 0; font-size: 13.5px; line-height: 1.6; }
+.sd-day h3 { margin: 18px 0 4px; font-size: 13.5px; }
+@media (max-width: 640px) { .pp-list > li { grid-template-columns: minmax(0, 1fr); gap: 5px; } .sd-parts { grid-template-columns: minmax(0, 1fr); gap: 3px; } .sd-parts dt { margin-top: 8px; } .sd-entry { grid-template-columns: 48px minmax(0, 1fr); } .sd-entry > .hint { display: none; } }
 @media (forced-colors: active) { .sd-dot { fill: CanvasText; stroke: CanvasText; } .sd-dot.r-failed, .sd-dot.r-open { fill: Canvas; } }

@@ -1,11 +1,12 @@
 import type { AttemptsView, AttemptView, JournalEntry, JournalKind, MapClaim, MonthSummary } from '@api/study.ts';
 
-/** 연구 지도, 연구 일지, 실험 시도 화면의 계산(시험: test/study.test.ts). */
+/** 연구 지도, 연구 일지, 실험 시도, 원고 화면의 계산(시험: test/study.test.ts). */
 
 export const STUDY_VIEWS = [
   { id: 'map', label: '연구 지도' },
   { id: 'journal', label: '연구 일지' },
   { id: 'attempts', label: '실험 시도' },
+  { id: 'paper', label: '원고' },
 ] as const;
 export type StudyViewId = (typeof STUDY_VIEWS)[number]['id'];
 
@@ -64,14 +65,16 @@ export function kindCount(entries: readonly JournalEntry[], kind: JournalKind): 
 }
 
 /** 일지 한 줄이 여는 주소. 열 것이 없으면 null. */
-export function entryHref(e: Pick<JournalEntry, 'taskId' | 'runId' | 'experimentId'>): string | null {
+export function entryHref(e: Pick<JournalEntry, 'kind' | 'taskId' | 'runId' | 'experimentId'>): string | null {
   return e.taskId !== null
     ? `/?task=${e.taskId}`
     : e.runId !== null
       ? `/experiments?run=${e.runId}`
       : e.experimentId !== null
         ? `/experiments?id=${e.experimentId}`
-        : null;
+        : e.kind === 'paper'
+          ? '/?view=paper'
+          : null;
 }
 
 /** 달 요약의 숫자. 0 인 것도 보인다(하지 않은 것도 알아야 한다). */

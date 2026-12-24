@@ -3,9 +3,10 @@ import { Back } from '../../ui/icons.tsx';
 import { Attempts } from './Attempts.tsx';
 import { Journal } from './Journal.tsx';
 import { MapView } from './MapView.tsx';
+import { Paper } from './Paper.tsx';
 import { STUDY_VIEWS, type StudyViewId } from './study.ts';
 
-/** 현황에서 여는 세 화면(`/?view=map|journal|attempts`): 오래 가는 연구에서 어디까지 왔고 왜 그렇게 정했는지 되짚는다. */
+/** 현황에서 여는 네 화면(`/?view=map|journal|attempts|paper`): 오래 가는 연구에서 어디까지 왔고 왜 그렇게 정했는지 되짚는다. */
 export function Study({
   projectId,
   view,
@@ -31,6 +32,7 @@ export function Study({
       </div>
       {view === 'map' ? <MapView projectId={projectId} /> : null}
       {view === 'journal' ? <Journal projectId={projectId} month={month} /> : null}
+      {view === 'paper' ? <Paper projectId={projectId} /> : null}
       {view === 'attempts' ? <Attempts projectId={projectId} /> : null}
     </div>
   );

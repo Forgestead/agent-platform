@@ -1,10 +1,20 @@
 /**
- * 연구 하네스(에이전트 일곱 역할이 연구 저장소에 작업마다 PR 을 올리는 흐름)의 서버, 화면 공용 상수와 응답 모양.
+ * 연구 하네스(에이전트 아홉 역할이 연구 저장소에 작업마다 PR 을 올리는 흐름)의 서버, 화면 공용 상수와 응답 모양.
  * 이 파일은 아무것도 가져오지 않는다(화면 빌드가 그대로 묶는다).
  */
 
-/** 역할 여덟. manager 는 대화와 조율, verifier 는 검증, auditor 는 진행 점검과 확인 자료, 나머지는 작업자다. */
-export const ROLES = ['manager', 'researcher', 'verifier', 'auditor', 'literature', 'experiment', 'analysis', 'writer'] as const;
+/** 역할 아홉. manager 는 대화와 조율, verifier 는 검증, auditor 는 진행 점검과 확인 자료, reviewer 는 원고 점검, 나머지는 작업자다. */
+export const ROLES = [
+  'manager',
+  'researcher',
+  'verifier',
+  'auditor',
+  'reviewer',
+  'literature',
+  'experiment',
+  'analysis',
+  'writer',
+] as const;
 export type Role = (typeof ROLES)[number];
 /** 작업을 맡을 수 있는 역할(Manager 가 `assign_task` 로 고른다). */
 export const WORKER_ROLES = ['researcher', 'literature', 'experiment', 'analysis', 'writer'] as const satisfies readonly Role[];
@@ -14,6 +24,7 @@ export const ROLE_LABELS: Readonly<Record<Role, string>> = {
   researcher: 'Research',
   verifier: 'Verification',
   auditor: 'Progress Audit',
+  reviewer: 'Paper Review',
   literature: 'Literature',
   experiment: 'Experiment',
   analysis: 'Analysis',
@@ -29,13 +40,14 @@ export const WORKER_NAMES: Readonly<Record<WorkerRole, string>> = {
 };
 
 /** 하네스 작업 종류(core 작업 줄의 kind). 역할마다 하나. */
-export const HARNESS_JOB_KINDS = ['H_MANAGER', 'H_WORK', 'H_VERIFY', 'H_AUDIT'] as const;
+export const HARNESS_JOB_KINDS = ['H_MANAGER', 'H_WORK', 'H_VERIFY', 'H_AUDIT', 'H_PAPER'] as const;
 export type HarnessJobKind = (typeof HARNESS_JOB_KINDS)[number];
 export const HARNESS_JOB_LABELS: Readonly<Record<HarnessJobKind, string>> = {
   H_MANAGER: 'Manager',
   H_WORK: '연구 작업',
   H_VERIFY: '검증',
   H_AUDIT: '진행 점검',
+  H_PAPER: '원고 점검',
 };
 
 /**

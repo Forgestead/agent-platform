@@ -15,6 +15,7 @@ const ROLE_NAMES: Readonly<Record<Role, string>> = {
   manager: '다음 할 일 정하기',
   verifier: '검증',
   auditor: '진행 점검',
+  reviewer: '원고 점검',
 };
 
 /**

@@ -20,7 +20,7 @@ import type { DecisionStore } from './decisions.ts';
 import type { RecordQuery } from './find-records.ts';
 import type { GitOps } from './git.ts';
 import type { GitHost } from './github.ts';
-import { createHarnessServer, type HarnessToolHost } from './harness-tools.ts';
+import { createHarnessServer, type HarnessToolHost, type HarnessToolName } from './harness-tools.ts';
 import type { MarkStore } from './mark-store.ts';
 import { BLIND_TOOLS, requestForRole, ROLE_SPECS } from './roles.ts';
 import type { RunService } from './runs.ts';
@@ -39,7 +39,7 @@ export interface HarnessContext {
   readonly host: GitHost;
   readonly run: RunClaude;
   readonly effort: string | null;
-  /** 역할별 모델(없으면 역할 기본: Manager, Verification 은 opus, 나머지 sonnet). */
+  /** 역할별 모델(없으면 역할 기본: Manager 와 검증, 점검은 opus, 나머지 sonnet). */
   readonly models: Partial<Record<Role, string>>;
   /** 작업 트리와 실행 로그를 둘 앱 홈. */
   readonly home: string;
@@ -60,6 +60,8 @@ export interface HarnessContext {
   readonly taskNotes: (task: HarnessTaskRow, snap: GovernanceSnapshot) => string;
   readonly decisions: DecisionStore;
   readonly marks: MarkStore;
+  /** 원고 점검의 마지막 결과 한두 줄. 점검한 적이 없으면 빈 글. */
+  readonly paperNote: (projectId: number) => string;
 }
 
 export interface AgentRunResult {
@@ -80,6 +82,8 @@ export async function runAgent(
     readonly host: HarnessToolHost;
     readonly session: string | null;
     readonly allowProtected: boolean;
+    /** 이 차례에만 줄 도구. 없으면 역할의 도구 전부. */
+    readonly tools?: readonly HarnessToolName[];
     /** 결론을 가린 검증: `record_blind` 만 주고 `hide` 와 git 기록을 셸에 열지 않는다. */
     readonly blind?: { readonly hide: readonly string[] };
   },
@@ -102,7 +106,7 @@ export async function runAgent(
         projectRoot: project.root,
         prompt: input.prompt,
         appendSystemPrompt: input.appendSystemPrompt,
-        server: createHarnessServer(input.host, input.blind === undefined ? spec.tools : BLIND_TOOLS),
+        server: createHarnessServer(input.host, input.blind === undefined ? (input.tools ?? spec.tools) : BLIND_TOOLS),
         resumeSessionId: session,
         model: c.store.settings(input.projectId).models?.[input.role] ?? c.models[input.role] ?? null,
         effort: c.effort,
@@ -110,6 +114,7 @@ export async function runAgent(
         allowProtected: input.allowProtected,
         tempDir,
         shellDenyPaths: c.shellDenyPaths,
+        ...(input.tools === undefined ? {} : { tools: input.tools }),
         ...(input.blind === undefined ? {} : { blind: input.blind }),
         signal: ctx.signal,
         onActivity: ctx.emit,

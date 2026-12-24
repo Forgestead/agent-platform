@@ -28,6 +28,7 @@ export type RecordKind =
   | 'h-round'
   | 'h-audit'
   | 'h-decision'
+  | 'h-paper'
   | 'h-project';
 
 export interface RecordChange {

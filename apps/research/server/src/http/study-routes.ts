@@ -3,6 +3,7 @@ import { pathId } from '@forgestead/agent-core/http/params.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import type { Context, Hono, Next } from 'hono';
 
+import { PASS_KINDS } from '../api/paper.ts';
 import type { Services } from '../boot/services.ts';
 import { decisionView } from '../harness/decisions.ts';
 import { monthReport } from '../harness/journal.ts';
@@ -95,6 +96,28 @@ export function studyRoutes(app: Hono, s: Services): void {
         ascii: `${view.summary.month}.md`,
       }),
     });
+  });
+
+  // 원고: 문장마다의 근거, 모의 심사, 투고본
+  app.get('/api/projects/:id/paper', async (c) => c.json(await s.paper.view(pathId(c.req.param('id')))));
+  for (const kind of PASS_KINDS) {
+    app.post(`/api/projects/:id/paper/${kind}`, async (c) => {
+      const id = pathId(c.req.param('id'));
+      await s.paper.start(id, kind);
+      return c.json(await s.paper.view(id), 202);
+    });
+  }
+  app.post('/api/projects/:id/paper/accept', async (c) => {
+    const id = pathId(c.req.param('id'));
+    const body = await jsonBody(c);
+    await s.paper.accept(id, text(body, 'key'), optionalText(body, 'reason') ?? null);
+    return c.json(await s.paper.view(id));
+  });
+  app.post('/api/projects/:id/paper/versions', async (c) => {
+    const id = pathId(c.req.param('id'));
+    const body = await jsonBody(c);
+    await s.paper.freeze(id, { label: text(body, 'label'), digest: text(body, 'digest') });
+    return c.json(await s.paper.view(id), 201);
   });
 
   app.get('/api/system/backup', (c) => c.json(s.backup.view()));

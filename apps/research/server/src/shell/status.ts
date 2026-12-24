@@ -162,7 +162,7 @@ function jobHref(j: JobRow): string {
   const input = (j.input ?? {}) as { readonly referenceId?: unknown; readonly experimentId?: unknown; readonly taskId?: unknown };
   const at = (path: string, key?: string, id?: unknown): string =>
     `${path}?project=${j.scope}${key !== undefined && typeof id === 'number' ? `&${key}=${id}` : ''}`;
-  switch (j.kind as JobKind | 'H_MANAGER' | 'H_WORK' | 'H_VERIFY' | 'H_AUDIT') {
+  switch (j.kind as JobKind | 'H_MANAGER' | 'H_WORK' | 'H_VERIFY' | 'H_AUDIT' | 'H_PAPER') {
     case 'ANALYZE':
       return at('/literature', 'ref', input.referenceId);
     case 'COMPARE':

@@ -20,6 +20,14 @@ import {
   type WorkerRole,
 } from '../api/harness.ts';
 import type { Alternative } from '../api/study.ts';
+import {
+  checkSentencesShape,
+  fileOmissionsShape,
+  fileReviewShape,
+  type OmissionInput,
+  type ReviewInput,
+  type SentenceInput,
+} from '../paper/paper-tools.ts';
 import { FIND_PAPERS_ABOUT, findPapersShape, type PaperQuery } from '../reference/paper-lookup.ts';
 import { FIND_RECORDS_ABOUT, findRecordsShape, type RecordQuery } from './find-records.ts';
 
@@ -28,6 +36,9 @@ export const HARNESS_SERVER = 'harness';
 
 export const HARNESS_TOOL_NAMES = [
   'assign_task',
+  'check_sentences',
+  'file_omissions',
+  'file_review',
   'request_approval',
   'note_followup',
   'submit_work',
@@ -84,6 +95,9 @@ export interface HarnessToolHost {
   fileAudit(input: { summary: string; concerns: AuditConcern[] }): string;
   /** 관문의 확인 자료. */
   fileGate(input: GateBrief): string;
+  checkSentences(input: { readonly sentences: readonly SentenceInput[] }): string;
+  fileOmissions(input: { readonly omissions: readonly OmissionInput[] }): string;
+  fileReview(input: ReviewInput): string;
   findPapers(query: PaperQuery): string;
   findRecords(query: RecordQuery): string;
   recordDecision(input: DecisionArgs): string;
@@ -114,6 +128,9 @@ export function refusingHost(reason: string): HarnessToolHost {
     fileReport: refuse,
     fileAudit: refuse,
     fileGate: refuse,
+    checkSentences: refuse,
+    fileOmissions: refuse,
+    fileReview: refuse,
     findPapers: refuse,
     findRecords: refuse,
     recordDecision: refuse,
@@ -304,6 +321,24 @@ export function createHarnessServer(host: HarnessToolHost, names: readonly Harne
           .describe('원본 자료의 파일 경로'),
       },
       wrap('file_gate', (a) => host.fileGate(a)),
+    ),
+    check_sentences: tool(
+      'check_sentences',
+      '원고의 문장마다 근거와 맞는지 확인한 것을 낸다. 여러 번 나눠 낼 수 있고, 받지 못한 번호는 까닭과 함께 돌려준다.',
+      checkSentencesShape,
+      wrap('check_sentences', (a) => host.checkSentences(a)),
+    ),
+    file_omissions: tool(
+      'file_omissions',
+      '원고가 빠뜨린 불리한 결과와 시도를 낸다. 없으면 빈 목록으로 한 번 부른다.',
+      fileOmissionsShape,
+      wrap('file_omissions', (a) => host.fileOmissions(a)),
+    ),
+    file_review: tool(
+      'file_review',
+      '심사평을 낸다. 한 번만 부른다.',
+      fileReviewShape,
+      wrap('file_review', (a) => host.fileReview(a)),
     ),
     file_report: tool(
       'file_report',

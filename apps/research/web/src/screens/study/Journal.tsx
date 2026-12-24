@@ -16,7 +16,7 @@ export function Journal({ projectId, month }: { readonly projectId: number; read
   const [kind, setKind] = useState<JournalKind | null>(null);
   const res = useResource(`h-journal:${projectId}:${month ?? ''}`, (signal) => api.harness.journal(projectId, month, signal), {
     projectId,
-    kinds: ['h-task', 'h-run', 'h-decision', 'experiment', 'finding', 'reference'],
+    kinds: ['h-task', 'h-run', 'h-decision', 'h-paper', 'experiment', 'finding', 'reference'],
     delay: 400,
   });
   const d = res.data;
