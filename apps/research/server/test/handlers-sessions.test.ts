@@ -380,3 +380,27 @@ test('Windows에서는 실험 승인(EXP_RUN 접수)을 이유와 함께 거부�
   expect(rig.jobs.list(p.id, { kinds: ['EXP_RUN'] })).toEqual([]);
   expect(rig.s.experiments.runBlockedReason()).toContain('샌드박스');
 });
+
+test('긴 작업이 도는 동안에도 대화는 답하고, 무엇이 도는지 안다', async () => {
+  const p = f.project();
+  const other = f.project('다른 연구');
+  const release = Promise.withResolvers<void>();
+  rig.respond(
+    async () => {
+      await release.promise;
+    },
+    () => ({ text: '답' }),
+  );
+  const long = rig.jobs.status(p.id);
+  const wait = rig.jobs.overview(p.id);
+  const chat = rig.jobs.chat(p.id, '지금 어때?');
+  const web = rig.jobs.chat(other.id, '찾아 줘', 'WEB');
+  await rig.jobs.queue.idle('CHAT');
+  expect([long, wait, chat, web].map((j) => rig.jobs.find(j.id).status)).toEqual(['RUNNING', 'QUEUED', 'DONE', 'DONE']);
+  // 같은 프로젝트에서 도는 것만 싣는다
+  expect(rig.requests[1]?.appendSystemPrompt).toContain('도는 다른 작업\n\n- 현황 정리: 현황 정리\n');
+  expect(rig.requests[2]?.appendSystemPrompt).not.toContain('도는 다른 작업');
+  release.resolve();
+  await rig.idle();
+  expect(rig.jobs.find(wait.id).status).toBe('DONE');
+});

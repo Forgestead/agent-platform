@@ -166,7 +166,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
     ...services,
     pickFolder: options.pickFolder ?? folderPicker(),
     plan: options.plan ?? (() => null),
-    busy: () => (queue.status().running === null ? 0 : 1) + runs.activeCount + (maintain.busy() ? 1 : 0),
+    busy: () => queue.runningCount() + runs.activeCount + (maintain.busy() ? 1 : 0),
     start() {
       services.maintain.start();
       // 끊긴 작업은 닫고(기록 상태도 맞춘다) 줄을 돌린다

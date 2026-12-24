@@ -91,6 +91,23 @@ export function chatGuide(kind: 'CHAT' | 'CHAT_RUN'): string {
   ].join('\n');
 }
 
+/** 대화 옆에서 도는 작업 안내. 대화는 긴 작업과 나란히 돌므로 그 작업의 파일을 건드리지 않게 한다. 도는 것이 없으면 빈 글. */
+export function runningGuide(titles: readonly string[]): string {
+  if (titles.length === 0) {
+    return '';
+  }
+  return [
+    '',
+    '## 지금 이 프로젝트에서 도는 다른 작업',
+    '',
+    ...titles.map((t) => `- ${t.replace(/\s+/g, ' ').trim()}`),
+    '',
+    '이 작업이 끝나기 전에 파일이 바뀌면 그 결과가 틀어질 수 있다. 그 작업이 읽거나 쓸 만한 파일(코드, 데이터, .venv)은 고치지 말고, 사람이',
+    '부탁하면 어떤 작업이 도는지 말하고 끝난 뒤에 할지 먼저 묻는다. 읽기와 관련 없는 파일 고치기는 해도 된다.',
+    '',
+  ].join('\n');
+}
+
 export function planPrompt(idea: string): string {
   return [
     `실험 아이디어: ${idea}`,

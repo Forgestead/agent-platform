@@ -24,7 +24,8 @@ paths:
 
 - 작업 흐름(작업 트리, 커밋, 검증, 수정, PR, 병합)은 `task-flow.ts` 와 `publish.ts` 다. 커밋은 서버가 하고 훅을
   건너뛰지 않는다(`--no-verify` 를 쓰지 않는다, R9).
-- PR 올리기와 CI 기다리기는 작업 줄 밖에서 돈다(`void publish`). 작업 줄은 한 번에 하나라 30분 기다림이 줄을 막지 않게 한다.
+- PR 올리기와 CI 기다리기는 작업 줄 밖에서 돈다(`void publish`). 작업은 한 줄에서 하나씩 돌아 30분 기다림이 줄을 막지 않게 한다.
+- Manager(`H_MANAGER`)는 작업자, 검증자와 다른 줄에서 돈다(`job-service.ts` 의 `SIDE_LANES`). 작업이 도는 동안에도 답한다.
 - 실험은 origin/main 의 `governance/experiments.json` 프로필로만 argv 를 만든다(`buildCommand`). 작업 브랜치의 프로필은 쓰지 않는다.
 
 ## 시험
