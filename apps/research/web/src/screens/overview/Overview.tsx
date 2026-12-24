@@ -12,6 +12,7 @@ import { openDialog } from '../../shell/dialogs.ts';
 import { Skeleton } from '../../ui/bits.tsx';
 import { Chart, Doc, Download, Refresh, Target, Warn } from '../../ui/icons.tsx';
 import { toast } from '../../ui/toast.tsx';
+import { GitNotice } from '../literature/GitNotice.tsx';
 import { SetupBand } from '../start/SetupBand.tsx';
 import { DirectionCard } from './Direction.tsx';
 import { FindingsCard } from './Findings.tsx';
@@ -107,6 +108,7 @@ function Summary({ projectId }: { readonly projectId: number }) {
   return (
     <div className="wrap ov">
       <SetupBand projectId={projectId} />
+      {d.project.missing ? null : <GitNotice projectId={projectId} />}
       <WaitingCard projectId={projectId} waiting={d.waiting} approvals={approvals.data ?? []} onDecided={approvals.reload} />
       <section className={`card ov-head${headFlash ? ' flash' : ''}`} aria-label="연구 질문">
         <div className="ov-q">

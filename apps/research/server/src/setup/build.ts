@@ -8,6 +8,7 @@ import { sameFile } from '@forgestead/agent-core/platform/real-path.ts';
 import type { SetupFile } from '../api/setup.ts';
 import { sh } from '../harness/git.ts';
 import { writeInside } from '../project/safe-write.ts';
+import { excludeReferences } from '../reference/git-exclude.ts';
 import { HOOK_FILES } from './template-files.ts';
 
 const HOOKS_DIR = '.githooks';
@@ -27,6 +28,8 @@ export async function buildGovernance(root: string, files: readonly SetupFile[])
     );
   }
   const fresh = await prepareRepo(root);
+  // 등록할 때는 저장소가 아니었을 수 있다
+  excludeReferences(root);
   const paths = files.map((f) => f.path);
   const undo: (() => void | Promise<unknown>)[] = [];
   if (fresh) {

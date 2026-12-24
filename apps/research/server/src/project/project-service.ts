@@ -13,6 +13,7 @@ import { project, type ProjectRow } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';
 import { cleanShellReadPaths } from '../jobs/shell-reads.ts';
+import { excludeReferences } from '../reference/git-exclude.ts';
 import { extractQuestion, RESEARCH_MD } from './research-md.ts';
 import { riskyFolderReason } from './risky-folder.ts';
 import { writeInside } from './safe-write.ts';
@@ -40,6 +41,7 @@ export class ProjectService {
     const root = create ? this.#created(path) : this.#registrable(path);
     const title = (name ?? '').trim() || basename(root) || root;
     const row = this.#db.insert(project).values({ name: title, root }).returning().get();
+    excludeReferences(root);
     this.refreshQuestion(row.id);
     this.#events.publish(row.id, 'project', row.id);
     return this.get(row.id);

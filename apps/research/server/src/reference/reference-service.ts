@@ -14,6 +14,7 @@ import { insideRoot } from '../project/paths.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import { cleanMemo } from '../record/memo.ts';
 import { NOTES_DIR, withCitationKey, writeBibAndNotes } from './bib.ts';
+import { excludeReferences } from './git-exclude.ts';
 import { checkPdf, hasPdfExtension, referenceKey, REFERENCES_DIR, savePdf } from './pdf-file.ts';
 
 /** 참고 문헌의 서지 정보(올릴 때 아는 만큼). */
@@ -235,6 +236,7 @@ export class ReferenceService {
     if (!existsSync(project.root)) {
       return null;
     }
+    excludeReferences(project.root);
     try {
       writeBibAndNotes(project.root, this.list(projectId));
     } catch (e) {

@@ -4,9 +4,10 @@ import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import type { Context, Hono } from 'hono';
 
 import { CANDIDATE_STATES, type CandidateState } from '../api/research.ts';
-import type { AcceptView, ComparisonsView, ErrorBody, JobView, LiteratureRunView, ReferenceView } from '../api/views.ts';
+import type { AcceptView, ComparisonsView, ErrorBody, JobView, LiteratureRunView, ReferenceGitView, ReferenceView } from '../api/views.ts';
 import type { Services } from '../boot/services.ts';
 import { renderBibEntries } from '../reference/bib.ts';
+import { referenceGit } from '../reference/git-exclude.ts';
 import { bool, jsonBody, text, texts } from './body.ts';
 import { errorBody } from './respond.ts';
 import { candidateView, comparisonView, jobView, referenceView } from './views.ts';
@@ -61,6 +62,11 @@ export function referenceRoutes(app: Hono, s: Services): void {
     }
     return c.json<UploadResult>({ added, jobs, errors }, 201);
   });
+
+  /** 논문 파일의 git 제외 상태. 읽을 때마다 제외를 다시 맞춘다(여러 번 불러도 결과가 같다). */
+  app.get('/api/projects/:id/references/git', (c) =>
+    c.json<ReferenceGitView>(referenceGit(s.projects.requireFolder(pathId(c.req.param('id'))).root)),
+  );
 
   /** 폴더 훑기: `references/` 에 직접 넣은 PDF 를 등록하고 분석을 접수한다. */
   app.post('/api/projects/:id/references/scan', (c) => {

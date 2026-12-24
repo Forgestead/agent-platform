@@ -367,3 +367,10 @@ details.csv > summary { font-weight: 500; }
 .card > .memo-box { margin: 0; }
 .memo-box .row { display: flex; align-items: center; gap: 8px; font-size: 12px; }
 .chip.src-user { color: var(--warn); }
+
+/* 논문 파일이 git 에 올라갈 수 있을 때의 경고 */
+.git-notice > div { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.git-notice p { margin: 0; overflow-wrap: anywhere; }
+.git-notice summary { cursor: pointer; }
+.git-notice ul { margin: 6px 0 0; padding-left: 18px; max-height: 180px; overflow: auto; overflow-wrap: anywhere; }
+.git-notice-actions { display: flex; gap: 6px; flex-wrap: wrap; }

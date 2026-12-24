@@ -31,6 +31,7 @@ import { RecordService } from '../record/record-service.ts';
 import type { Address, Work } from '../reference/address.ts';
 import { CandidateService } from '../reference/candidate-service.ts';
 import { type Downloaded, downloadPdf } from '../reference/download.ts';
+import { excludeReferences } from '../reference/git-exclude.ts';
 import { LiteratureRunService } from '../reference/literature-run.ts';
 import { ReferenceService } from '../reference/reference-service.ts';
 import { SetupFlow } from '../setup/setup-flow.ts';
@@ -214,6 +215,12 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
     busy: () => queue.runningCount() + runs.activeCount + (maintain.busy() ? 1 : 0),
     start() {
       services.maintain.start();
+      // 이 기능이 없던 버전에서 등록한 연구도 논문 파일을 git 에서 제외한다
+      for (const p of projects.list()) {
+        if (!p.missing) {
+          excludeReferences(p.root);
+        }
+      }
       // 끊긴 작업은 닫고(기록 상태도 맞춘다) 줄을 돌린다
       const closed = services.jobs.start();
       services.literature.resume();
