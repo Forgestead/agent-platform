@@ -9,6 +9,7 @@ export type RecordKind =
   | 'reference'
   | 'candidate'
   | 'paper-watch'
+  | 'literature-run'
   | 'comparison'
   | 'experiment'
   | 'finding'

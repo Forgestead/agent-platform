@@ -3,10 +3,14 @@ import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqli
 
 import type {
   AddedBy,
+  AxisCoverage,
   CandidateState,
+  CompareAxis,
+  CompareBasis,
   ExperimentPlan,
   ExperimentStatus,
   FindingSource,
+  LiteratureRunState,
   MetricValue,
   PaperAnalysis,
   Positioning,
@@ -52,6 +56,8 @@ export const project = sqliteTable('project', {
   /** RESEARCH.md 의 「연구 질문」 한 줄. */
   question: text('question'),
   positioning: text('positioning', { mode: 'json' }).$type<Positioning>(),
+  /** 비교표의 열(`set_comparison_axes`). 비교 전이면 null. */
+  compareAxes: text('compare_axes', { mode: 'json' }).$type<CompareAxis[]>(),
   /** 대화(`CHAT`)가 이어 쓰는 세션. */
   chatSessionId: text('chat_session_id'),
   /**
@@ -83,6 +89,8 @@ export const reference = sqliteTable(
     year: integer('year'),
     venue: text('venue'),
     url: text('url'),
+    /** 검색이 남긴 초록 요약. PDF 를 받지 못한 문헌은 이것으로 비교한다. */
+    summary: text('summary'),
     analysis: text('analysis', { mode: 'json' }).$type<PaperAnalysis>(),
     bibtex: text('bibtex'),
     status: text('status').$type<ReferenceStatus>().notNull(),
@@ -117,6 +125,8 @@ export const candidate = sqliteTable(
     /** 「추가」로 만든 참고 문헌. */
     referenceId: integer('reference_id'),
     jobId: jobRef(),
+    /** 이 후보를 마지막으로 남긴 작업(있던 후보와 합쳤을 때도 바뀐다). */
+    seenJobId: integer('seen_job_id'),
     createdAt: created(),
   },
   (t) => [index('idx_candidate_project').on(t.projectId, t.state)],
@@ -135,6 +145,13 @@ export const comparison = sqliteTable('comparison', {
   differences: text('differences', { mode: 'json' }).$type<string[]>().notNull(),
   opportunities: text('opportunities', { mode: 'json' }).$type<string[]>().notNull(),
   relevance: integer('relevance').notNull(),
+  /** 아래 여섯은 0.18.0 에 더했다. 그 전 기록은 overlap 이 null 이고, 다시 비교할 대상이 된다. */
+  overlap: integer('overlap'),
+  theme: text('theme'),
+  gist: text('gist'),
+  supports: text('supports', { mode: 'json' }).$type<string[]>(),
+  coverage: text('coverage', { mode: 'json' }).$type<AxisCoverage[]>(),
+  basis: text('basis').$type<CompareBasis>().notNull().default('FULL_TEXT'),
   jobId: jobRef(),
   createdAt: created(),
 });
@@ -222,6 +239,28 @@ export const paperWatch = sqliteTable('paper_watch', {
   updatedAt: time('updated_at').notNull().default(NOW_MS),
 });
 
+/** 「선행연구 찾기」 한 번(`reference/literature-run.ts`). 재시작해도 이어 가도록 단계를 적어 둔다. */
+export const literatureRun = sqliteTable(
+  'literature_run',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    projectId: projectRef(),
+    state: text('state').$type<LiteratureRunState>().notNull(),
+    searchJobId: integer('search_job_id').notNull(),
+    compareJobId: integer('compare_job_id'),
+    /** 이번에 서재에 넣은(또는 이미 있던) 참고 문헌. */
+    referenceIds: text('reference_ids', { mode: 'json' })
+      .$type<number[]>()
+      .notNull()
+      .default(sql`'[]'`),
+    held: integer('held').notNull().default(0),
+    error: text('error'),
+    createdAt: created(),
+    finishedAt: time('finished_at'),
+  },
+  (t) => [index('idx_literature_run_project').on(t.projectId, t.id)],
+);
+
 /** 키-값 설정. */
 export const setting = sqliteTable('setting', {
   key: text('key').primaryKey(),
@@ -237,3 +276,4 @@ export type ExperimentRow = typeof experiment.$inferSelect;
 export type FindingRow = typeof finding.$inferSelect;
 export type TodoRow = typeof todo.$inferSelect;
 export type PaperWatchRow = typeof paperWatch.$inferSelect;
+export type LiteratureRunRow = typeof literatureRun.$inferSelect;

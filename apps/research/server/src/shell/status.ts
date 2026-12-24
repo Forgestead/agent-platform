@@ -91,6 +91,10 @@ export function shellStatus(s: Services): Status {
   for (const j of s.jobs.list(null, { kinds: NOTICE_KINDS }).filter((x) => x.status === 'DONE' || x.status === 'FAILED')) {
     const done = j.status === 'DONE';
     // 자동 검색은 새 논문을 찾았거나 실패했을 때만 알린다
+    // 「선행연구 찾기」가 잇따라 돌리는 분석은 하나씩 알리지 않는다. 끝의 비교가 알린다
+    if (done && (j.input as { readonly quiet?: boolean }).quiet === true) {
+      continue;
+    }
     const isWatch = j.kind === 'SEARCH' && (j.input as { readonly since?: string }).since !== undefined;
     const found = isWatch ? s.watch.found(Number(j.scope), j.id) : 0;
     if (isWatch && done && found === 0) {
@@ -134,7 +138,7 @@ function jobHref(j: JobRow): string {
     case 'ANALYZE':
       return at('/literature', 'ref', input.referenceId);
     case 'COMPARE':
-      return at('/literature');
+      return `${at('/literature')}&tab=compare`;
     case 'SEARCH':
       return `${at('/literature')}&tab=search`;
     case 'CHAT':

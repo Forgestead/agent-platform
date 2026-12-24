@@ -18,6 +18,7 @@ import {
   saveAnalysisShape,
   saveComparisonShape,
   savePositioningShape,
+  setAxesShape,
   setStageShape,
 } from './schemas.ts';
 
@@ -28,6 +29,7 @@ export const TOOL_NAMES = [
   'save_paper_analysis',
   'save_comparison',
   'save_positioning',
+  'set_comparison_axes',
   'add_candidate',
   'propose_experiment',
   'record_experiment_result',
@@ -108,6 +110,15 @@ export function createResearchServer(ctx: ToolContext, names: readonly ResearchT
       handle('save_positioning', (a) => {
         s.records.savePositioning(projectId, a, jobId);
         return `차별점 ${a.differentiators.length}개, 공백 ${a.gaps.length}개를 기록했습니다.`;
+      }),
+    ),
+    set_comparison_axes: tool(
+      'set_comparison_axes',
+      '비교표의 열이 되는 내 연구의 핵심 요소를 정한다(프로젝트에 한 벌, 덮어쓴다). save_comparison 의 coverage 가 이 이름을 쓴다.',
+      setAxesShape,
+      handle('set_comparison_axes', (a) => {
+        const axes = s.records.saveAxes(projectId, a.axes, jobId);
+        return `비교 기준 ${axes.length}개를 정했습니다: ${axes.map((x) => x.name).join(', ')}`;
       }),
     ),
     add_candidate: tool(

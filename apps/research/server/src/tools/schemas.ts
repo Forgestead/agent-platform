@@ -1,9 +1,9 @@
 import { z } from 'zod';
 
-import { CLAUDE_FINDING_SOURCES, RELATIONS, STAGES, VERDICTS } from '../api/research.ts';
+import { CLAUDE_FINDING_SOURCES, COVERAGES, RELATIONS, STAGES, VERDICTS } from '../api/research.ts';
 
 /**
- * 맞춤 도구 9개의 입력 모양(zod). 잘못된 입력은 SDK 가 이유와 함께 오류 결과로 돌려주어 Claude 가 고쳐 다시 부른다.
+ * 맞춤 도구 10개의 입력 모양(zod). 잘못된 입력은 SDK 가 이유와 함께 오류 결과로 돌려주어 Claude 가 고쳐 다시 부른다.
  * 설명은 Claude 가 읽는다 — 무엇을 어떤 꼴로 넣는지 짧게 적는다.
  */
 const line = (what: string, max = 300) => z.string().trim().min(1, `${what}을(를) 비우지 마세요.`).max(max).describe(what);
@@ -43,6 +43,29 @@ export const saveComparisonShape = {
   differences: lines('다른 점(짧은 구절 목록)', 10),
   opportunities: lines('이 논문에서 보이는 공백이나 기회', 10),
   relevance,
+  overlap: z
+    .number()
+    .int()
+    .min(1)
+    .max(5)
+    .describe(
+      '내 연구의 주장과 겹치는 정도. 5 핵심 주장을 이미 보였다, 4 핵심 주장의 일부가 겹친다, 3 문제나 방법 하나가 같다, 2 배경만 같다, 1 거의 겹치지 않는다',
+    ),
+  theme: line('주제 묶음의 짧은 이름(예: 지연 예측). 같은 묶음은 글자까지 같게 쓴다', 40),
+  gist: line('내 연구와의 관계 한 문장: 무엇이 같고 무엇이 달라 겹치거나 겹치지 않는가', 300),
+  supports: lines('내 연구의 전제나 주장을 뒷받침하는 점(어느 주장을 무엇으로 뒷받침하는지). 없으면 빈 목록', 10),
+  coverage: z
+    .array(z.object({ axis: line('비교 기준 이름(정해 둔 이름 그대로)', 40), level: z.enum(COVERAGES) }))
+    .max(8)
+    .describe('비교 기준마다 이 논문이 다루는 정도: FULL 다룸, PARTIAL 일부, NONE 다루지 않음. 정해 둔 기준을 빠짐없이'),
+};
+
+export const setAxesShape = {
+  axes: z
+    .array(z.object({ name: line('기준 이름(12자 안팎)', 40), description: line('무엇을 다루면 「다룸」으로 보는가', 200) }))
+    .min(3)
+    .max(6)
+    .describe('내 연구를 이루는 핵심 요소 3~6개(문제 설정, 방법, 제약, 평가 가운데 내 연구를 특징짓는 것)'),
 };
 
 export const savePositioningShape = {

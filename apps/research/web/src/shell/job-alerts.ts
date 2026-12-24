@@ -55,6 +55,10 @@ export function alertOnLive(m: LiveMessage): void {
   if (m.type !== 'job' || !watch.ended(m.job, app.snapshot().activeJobs)) {
     return;
   }
+  // 「선행연구 찾기」가 잇따라 돌리는 분석은 끝의 비교가 한 번에 알린다. 실패는 알린다
+  if (m.job.quiet && m.job.status === 'DONE') {
+    return;
+  }
   const s = app.snapshot();
   const sameProject = m.job.projectId === s.projectId;
   const other = sameProject ? null : (s.projects?.find((p) => p.id === m.job.projectId)?.name ?? null);

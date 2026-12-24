@@ -91,12 +91,12 @@ const TABLE = {
   OVERVIEW: { allowed: [...READ, ...MD, r('set_stage'), r('add_todo')], mode: 'dontAsk', timeout: 20 * MIN, resume: null },
   ANALYZE: { allowed: [...READ, r('save_paper_analysis'), r('record_finding')], mode: 'dontAsk', timeout: 20 * MIN, resume: null },
   COMPARE: {
-    allowed: [...READ, r('save_comparison'), r('save_positioning'), r('record_finding')],
+    allowed: [...READ, r('set_comparison_axes'), r('save_comparison'), r('save_positioning'), r('record_finding')],
     mode: 'dontAsk',
-    timeout: 20 * MIN,
+    timeout: 40 * MIN,
     resume: null,
   },
-  SEARCH: { allowed: ['WebSearch', 'WebFetch', ...READ, r('add_candidate')], mode: 'dontAsk', timeout: 20 * MIN, resume: null },
+  SEARCH: { allowed: ['WebSearch', 'WebFetch', ...READ, r('add_candidate')], mode: 'dontAsk', timeout: 40 * MIN, resume: null },
   CHAT: {
     allowed: [
       ...READ,
@@ -107,6 +107,7 @@ const TABLE = {
         'save_paper_analysis',
         'save_comparison',
         'save_positioning',
+        'set_comparison_axes',
         'add_candidate',
         'record_finding',
         'add_todo',
@@ -128,6 +129,7 @@ const TABLE = {
         'save_paper_analysis',
         'save_comparison',
         'save_positioning',
+        'set_comparison_axes',
         'record_finding',
         'add_todo',
         'set_stage',

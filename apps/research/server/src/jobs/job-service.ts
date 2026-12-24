@@ -13,6 +13,7 @@ import type { ResearchDb } from '../db/open.ts';
 import type { ReferenceRow } from '../db/schema.ts';
 import { ConflictError, NotFoundError } from '../errors.ts';
 import { commandTimeline } from '../experiment/commands.ts';
+import { compareTargets } from '../reference/compare-targets.ts';
 import type { ToolServices } from '../tools/research-tools.ts';
 import { type ForkSessionFn, Handlers, type JobInputs } from './handlers.ts';
 import { editedFiles, recordCounts } from './job-records.ts';
@@ -103,7 +104,8 @@ export class JobService {
     return this.#submit('OVERVIEW', projectId, '연구 개요 초안', { projectId });
   }
 
-  analyze(ref: ReferenceRow): Job {
+  /** `quiet`: 「선행연구 찾기」가 이어서 돌리는 분석(완료를 하나씩 알리지 않는다). */
+  analyze(ref: ReferenceRow, quiet = false): Job {
     if (ref.file === null) {
       throw new InputError('PDF가 없는 참고 문헌(링크만)은 분석할 수 없습니다. PDF를 올려 주세요.');
     }
@@ -113,16 +115,34 @@ export class JobService {
       return same;
     }
     this.#s.references.setStatus(ref.id, 'NEW');
-    return this.#submit('ANALYZE', ref.projectId, ref.title, { projectId: ref.projectId, referenceId: ref.id });
+    return this.#submit('ANALYZE', ref.projectId, ref.title, {
+      projectId: ref.projectId,
+      referenceId: ref.id,
+      ...(quiet ? { quiet } : {}),
+    });
   }
 
-  compare(projectId: number): Job {
+  /** 내 연구와 비교. `onlyNew` 면 아직 비교하지 않은 문헌만 견준다. */
+  compare(projectId: number, onlyNew = false): Job {
     this.#s.projects.requireFolder(projectId);
-    const done = this.#s.references.list(projectId).filter((r) => r.status === 'DONE');
-    if (done.length === 0) {
-      throw new InputError('분석을 마친 참고 문헌이 없습니다. PDF를 넣어 분석한 뒤 비교하세요.');
+    const targets = this.compareTargets(projectId, onlyNew);
+    if (targets.length === 0) {
+      throw new InputError(
+        onlyNew ? '새로 비교할 참고 문헌이 없습니다.' : '분석을 마친 참고 문헌이 없습니다. PDF를 넣어 분석한 뒤 비교하세요.',
+      );
     }
-    return this.#submit('COMPARE', projectId, `참고 문헌 ${done.length}개`, { projectId });
+    return this.#submit('COMPARE', projectId, `참고 문헌 ${targets.length}개`, { projectId, ...(onlyNew ? { onlyNew } : {}) });
+  }
+
+  compareTargets(projectId: number, onlyNew: boolean): ReferenceRow[] {
+    const axes = this.#s.projects.get(projectId).compareAxes ?? [];
+    return compareTargets(this.#s.references.list(projectId), this.#s.records.comparisons(projectId), onlyNew ? { axes } : null);
+  }
+
+  /** 「선행연구 찾기」의 첫 작업. 뒤를 잇는 일은 `LiteratureRunService` 가 한다. */
+  discover(projectId: number): Job {
+    this.#s.projects.requireFolder(projectId);
+    return this.#submit('SEARCH', projectId, '선행연구 찾기', { projectId, keywords: [], discover: true });
   }
 
   search(projectId: number, keywords: readonly string[]): Job {

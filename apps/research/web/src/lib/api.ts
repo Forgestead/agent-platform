@@ -35,6 +35,7 @@ import type {
   FindingView,
   JobEventView,
   JobView,
+  LiteratureRunView,
   OverviewView,
   PaperWatchView,
   PickedFolderView,
@@ -115,6 +116,10 @@ export interface UploadResult {
   readonly errors: readonly { readonly name: string; readonly error: string }[];
 }
 
+interface RunBody {
+  readonly run: LiteratureRunView | null;
+}
+
 const enc = encodeURIComponent;
 
 export const api = {
@@ -153,7 +158,8 @@ export const api = {
   submit: {
     overview: (projectId: number) => post<JobView>(`/api/projects/${projectId}/jobs/overview`),
     status: (projectId: number) => post<JobView>(`/api/projects/${projectId}/jobs/status`),
-    compare: (projectId: number) => post<JobView>(`/api/projects/${projectId}/jobs/compare`),
+    /** `onlyNew`: 아직 비교하지 않은 문헌만. */
+    compare: (projectId: number, onlyNew: boolean) => post<JobView>(`/api/projects/${projectId}/jobs/compare`, { onlyNew }),
     search: (projectId: number, keywords: readonly string[]) => post<JobView>(`/api/projects/${projectId}/jobs/search`, { keywords }),
   },
 
@@ -196,6 +202,13 @@ export const api = {
     note: (id: number, signal?: AbortSignal) => get<{ text: string | null }>(`/api/references/${id}/note`, signal),
     analyze: (id: number) => post<JobView>(`/api/references/${id}/analyze`),
     remove: (id: number) => call<{ ok: boolean }>('DELETE', `/api/references/${id}`),
+  },
+
+  /** 「선행연구 찾기」: 찾기, 추가, 분석, 비교를 서버가 잇는다. */
+  literatureRun: {
+    get: (projectId: number, signal?: AbortSignal) => get<RunBody>(`/api/projects/${projectId}/literature-run`, signal),
+    start: (projectId: number) => post<RunBody>(`/api/projects/${projectId}/literature-run`),
+    stop: (projectId: number) => post<RunBody>(`/api/projects/${projectId}/literature-run/stop`),
   },
 
   /** 새 논문 자동 검색. */

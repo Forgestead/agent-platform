@@ -1,7 +1,7 @@
 import type { ChatTurn, ReferenceView } from '@api/views.ts';
 import { describe, expect, test } from 'bun:test';
 
-import { hrefOf, queryId, splitProject, tabOf, TABS } from '../src/lib/router.ts';
+import { hrefOf, literatureTab, queryId, splitProject, tabOf, TABS } from '../src/lib/router.ts';
 import { dividerFlags } from '../src/screens/chat/Chat.tsx';
 import { suggestKeywords } from '../src/screens/literature/Search.tsx';
 import { recordHref, recordItems } from '../src/ui/bits.tsx';
@@ -19,6 +19,15 @@ describe('router', () => {
     expect(hrefOf('overview')).toBe('/');
     expect(hrefOf('literature', { tab: 'library', ref: 3 })).toBe('/literature?tab=library&ref=3');
     expect(hrefOf('experiments', { id: null })).toBe('/experiments');
+  });
+
+  test('문헌의 하위 탭: 기본은 한눈에, 문헌만 가리킨 링크는 서재', () => {
+    const tab = (q: string) => literatureTab(new URLSearchParams(q));
+    expect(tab('')).toBe('compare');
+    expect(tab('ref=3')).toBe('library');
+    expect(tab('tab=compare&ref=3')).toBe('compare');
+    expect(tab('tab=search')).toBe('search');
+    expect(tab('tab=nope')).toBe('compare');
   });
 
   test('Alt+숫자는 1~5', () => {

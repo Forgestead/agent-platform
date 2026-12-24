@@ -150,6 +150,17 @@ export function queryId(q: URLSearchParams, key: string): number | null {
   return Number.isSafeInteger(v) && v > 0 ? v : null;
 }
 
+export type LiteratureTab = 'compare' | 'library' | 'search';
+
+/** 문헌의 하위 탭. 없으면 「한눈에」인데, 문헌 하나를 가리킨 옛 링크(`/literature?ref=3`)는 그 문헌이 있는 서재다. */
+export function literatureTab(q: URLSearchParams): LiteratureTab {
+  const raw = q.get('tab');
+  if (raw === 'compare' || raw === 'library' || raw === 'search') {
+    return raw;
+  }
+  return q.has('ref') ? 'library' : 'compare';
+}
+
 /** `<a href>` 의 클릭을 새로 고침 없는 이동으로 바꾼다(가운데 클릭과 Ctrl 클릭은 그대로 새 탭). */
 export function onLink(e: MouseEvent<HTMLAnchorElement>): void {
   if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {

@@ -3,6 +3,7 @@ import '@forgestead/ui/styles/topbar.css';
 import './styles/ui.css';
 import './styles/shell.css';
 import './styles/screens.css';
+import './styles/literature-map.css';
 import './styles/chart.css';
 import './styles/lab.css';
 import '@forgestead/ui/styles/platform-switch.css';
@@ -13,7 +14,7 @@ import { createRoot } from 'react-dom/client';
 
 import { App } from './shell/App.tsx';
 
-/** 화면 앱 진입점. 기본 꼴은 `packages/ui` 의 `base.css`, 색 토큰과 연구의 꼴은 `styles/ui.css`, 상단바·서랍·창은 `shell.css`, 화면은 `screens.css`, 차트는 `chart.css`, 연구실은 `lab.css`,
+/** 화면 앱 진입점. 기본 꼴은 `packages/ui` 의 `base.css`, 색 토큰과 연구의 꼴은 `styles/ui.css`, 상단바·서랍·창은 `shell.css`, 화면은 `screens.css`, 문헌의 「한눈에」는 `literature-map.css`, 차트는 `chart.css`, 연구실은 `lab.css`,
  * 플랫폼 전환 메뉴와 플랫폼 관리 창은 `@forgestead/ui`. */
 const root = document.getElementById('root');
 if (root !== null) {

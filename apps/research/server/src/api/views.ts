@@ -8,12 +8,16 @@ import type { HarnessJobKind, SeriesLine } from './harness.ts';
 import type { MaintainChange } from './maintain.ts';
 import type {
   AddedBy,
+  AxisCoverage,
   CandidateState,
   ChatMode,
+  CompareAxis,
+  CompareBasis,
   ExperimentPlan,
   ExperimentStatus,
   FindingSource,
   JobKind,
+  LiteratureRunState,
   MetricValue,
   PaperAnalysis,
   Positioning,
@@ -98,6 +102,8 @@ export interface JobView {
   /** 작업 대상(분석하는 참고 문헌, 계획·실행하는 실험). 새 실험 계획은 null. */
   readonly referenceId: number | null;
   readonly experimentId: number | null;
+  /** 「선행연구 찾기」가 이어서 돌린 작업. 여러 개가 잇따라 끝나므로 완료를 하나씩 알리지 않는다. */
+  readonly quiet: boolean;
   readonly status: JobStatus;
   readonly error: string | null;
   /** 마지막 답 글(끝난 작업). */
@@ -199,7 +205,21 @@ export interface ComparisonView {
   readonly referenceKey: string;
   readonly referenceTitle: string;
   readonly referenceYear: number | null;
+  readonly authors: readonly string[];
+  readonly venue: string | null;
+  readonly url: string | null;
+  /** 프로젝트 폴더 기준 PDF 경로. 링크만이면 null. */
+  readonly file: string | null;
   readonly relation: Relation;
+  /** 내 연구의 주장과 겹치는 정도 1~5. 0.18.0 전에 비교한 기록은 null. */
+  readonly overlap: number | null;
+  readonly theme: string | null;
+  /** 내 연구와의 관계 한 문장. */
+  readonly gist: string | null;
+  /** 내 연구를 뒷받침하는 점. */
+  readonly supports: readonly string[];
+  readonly coverage: readonly AxisCoverage[];
+  readonly basis: CompareBasis;
   readonly similarities: readonly string[];
   readonly differences: readonly string[];
   readonly opportunities: readonly string[];
@@ -210,8 +230,37 @@ export interface ComparisonView {
 export interface ComparisonsView {
   readonly items: readonly ComparisonView[];
   readonly positioning: Positioning | null;
-  /** 분석을 마친(비교할 수 있는) 참고 문헌 수. */
+  /** 비교할 수 있는 참고 문헌 수: 분석을 마쳤거나, PDF 는 없지만 초록 요약이 있는 것. */
   readonly comparable: number;
+  /** 그 가운데 아직 비교하지 않았거나 다시 비교해야 하는 수. */
+  readonly pending: number;
+  /** 비교표의 열. 비교 전이면 빈 목록. */
+  readonly axes: readonly CompareAxis[];
+  /** 아직 비교 기록이 없는 참고 문헌. */
+  readonly uncompared: readonly {
+    readonly id: number;
+    readonly title: string;
+    readonly year: number | null;
+    readonly status: ReferenceStatus;
+  }[];
+}
+
+/** 「선행연구 찾기」의 진행. */
+export interface LiteratureRunView {
+  readonly id: number;
+  readonly state: LiteratureRunState;
+  /** 찾아서 남긴 논문 수(이미 있던 후보 포함). */
+  readonly found: number;
+  /** 서재에 넣은 수(이미 서재에 있던 것 포함). */
+  readonly added: number;
+  /** 실제 논문인지 확인하지 못해 후보로 남겨 둔 수. */
+  readonly held: number;
+  /** 넣은 것 가운데 분석이 끝난 수와 분석할 수. */
+  readonly analyzed: number;
+  readonly toAnalyze: number;
+  readonly error: string | null;
+  readonly startedAt: number;
+  readonly finishedAt: number | null;
 }
 
 export interface CandidateView {
@@ -400,6 +449,7 @@ export type LiveMessage =
         | 'reference'
         | 'candidate'
         | 'paper-watch'
+        | 'literature-run'
         | 'comparison'
         | 'experiment'
         | 'finding'

@@ -23,6 +23,8 @@ export interface ReferenceMeta {
   readonly year?: number | null;
   readonly venue?: string | null;
   readonly url?: string | null;
+  /** 초록 요약(검색이 남긴 것). */
+  readonly summary?: string | null;
 }
 
 /** `save_paper_analysis` 의 입력. */
@@ -108,6 +110,7 @@ export class ReferenceService {
         year: meta.year ?? null,
         venue: meta.venue ?? null,
         url: meta.url ?? null,
+        summary: meta.summary ?? null,
         status,
         addedBy,
         note,

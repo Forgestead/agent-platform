@@ -57,6 +57,16 @@ export function parseAddress(given: string): Address {
   throw new InputError(`arXiv 번호나 DOI로 읽을 수 없습니다: ${given.trim().slice(0, 200)}`);
 }
 
+/** 논문 페이지 주소에 든 arXiv 번호나 DOI(출판사 주소의 `/doi/10.…` 포함). 없으면 null. */
+export function addressIn(url: string): Address | null {
+  try {
+    return parseAddress(url);
+  } catch {
+    const doi = /\/(10\.\d{4,9}\/[^?#]+)/.exec(url)?.[1];
+    return doi === undefined ? null : { kind: 'doi', doi: decodeDoi(doi.replace(/\/+$/, '')) };
+  }
+}
+
 function arxiv(id: string, given: string): Address {
   const m = ARXIV_ID.exec(id.trim());
   if (m?.[1] === undefined) {

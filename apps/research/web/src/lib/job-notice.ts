@@ -6,7 +6,7 @@ import { jobKindLabel } from '@api/research.ts';
 import type { JobStatus, JobView } from '@api/views.ts';
 
 import { stripKind } from './format.ts';
-import { hrefOf } from './router.ts';
+import { hrefOf, literatureTab } from './router.ts';
 
 const FINAL: readonly JobStatus[] = ['DONE', 'FAILED', 'ABORTED'];
 /** 실패 이유에서 알림에 싣는 글자 수(첫 줄의 앞). */
@@ -141,13 +141,13 @@ const VIEW_KEYS = ['tab', 'id', 'ref'] as const;
 
 /**
  * 지금 주소(`current`)가 알림의 이동 주소(`href`)와 같은 화면인지. 경로가 같고 {@link VIEW_KEYS} 의 값이 같아야 한다
- * (한쪽에만 있어도 다른 화면이다: 실험 목록과 실험 상세). 문헌의 `tab` 은 없으면 서재다.
+ * (한쪽에만 있어도 다른 화면이다: 실험 목록과 실험 상세). 문헌의 `tab` 은 없으면 `literatureTab` 이 정한다.
  */
 export function isViewing(href: string, current: string): boolean {
   const a = new URL(href, 'http://local');
   const b = new URL(current, 'http://local');
   const path = (u: URL) => u.pathname.replace(/\/+$/, '') || '/';
-  const value = (u: URL, key: string) => u.searchParams.get(key) ?? (key === 'tab' ? 'library' : null);
+  const value = (u: URL, key: string) => (key === 'tab' ? literatureTab(u.searchParams) : u.searchParams.get(key));
   return path(a) === path(b) && VIEW_KEYS.every((k) => value(a, k) === value(b, k));
 }
 
