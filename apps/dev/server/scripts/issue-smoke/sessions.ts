@@ -48,7 +48,6 @@ export interface EventJson {
   id: number;
   kind: string;
   message: string | null;
-  detail: string | null;
 }
 
 /** 지금 보고 있는 세션(실패 때 상태를 찍는다). */

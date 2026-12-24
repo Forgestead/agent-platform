@@ -7,13 +7,16 @@ import { api, BASE, check, home } from './app.ts';
 import { OWNER_TAG, PC_RULE, REPO_RULE, UNRELATED } from './docs-seed.ts';
 import { REPO } from './options.ts';
 import { pcDocs } from './remote.ts';
-import { type EventJson, events, waitFor } from './sessions.ts';
+import { events, waitFor } from './sessions.ts';
 
 const INDEX = 'INDEX.md';
 
-/** 이벤트의 도구 입력에 그 파일이 나오는가. 파일을 연 도구만 본다(인덱스의 내용은 도구 결과에 있어 섞이지 않는다). */
-const opened = (all: readonly EventJson[], file: string): boolean =>
-  all.some((e) => e.kind === 'TOOL' && `${e.message ?? ''}\n${e.detail ?? ''}`.replaceAll('\\\\', '/').includes(file));
+/** 분석이 부른 도구의 입력. 목록에는 본문이 없어 하나씩 읽는다. */
+async function toolInputs(): Promise<string[]> {
+  const tools = (await events(1)).filter((e) => e.kind === 'TOOL');
+  const full = await Promise.all(tools.map((e) => api('GET', `/api/agent/events/${e.id}`)));
+  return full.map((e) => `${e.message ?? ''}\n${e.detail ?? ''}`);
+}
 
 function throwsRangeError(run: () => unknown): boolean {
   try {
@@ -38,12 +41,14 @@ export async function docsRun(): Promise<void> {
   console.log(`--- 설계안\n${design}\n---`);
   const index = join(home, 'work', 'doc-index', 'acme__demo', 'issue-1', INDEX);
   check('인덱스를 만들었다', existsSync(index));
-  const analyzed = await events(1);
-  check('분석이 인덱스를 열었다', opened(analyzed, INDEX));
-  check('분석이 저장소의 관련 문서를 읽었다', opened(analyzed, REPO_RULE));
-  check('분석이 PC 폴더의 관련 문서를 읽었다', opened(analyzed, PC_RULE));
+  const inputs = await toolInputs();
+  // 도구 입력만 본다(인덱스의 내용은 도구 결과에 있어 섞이지 않는다)
+  const opened = (name: string) => inputs.some((i) => i.includes(name));
+  check('분석이 인덱스를 열었다', opened(INDEX));
+  check('분석이 저장소의 관련 문서를 읽었다', opened(REPO_RULE));
+  check('분석이 PC 폴더의 관련 문서를 읽었다', opened(PC_RULE));
   check('설계안에 근거 문서를 적었다', /## 근거 문서/.test(design) && design.includes(REPO_RULE) && design.includes(PC_RULE));
-  const extra = UNRELATED.filter((f) => opened(analyzed, f));
+  const extra = UNRELATED.filter((f) => opened(f));
   console.log(`    (관계없는 문서 중 연 것: ${extra.length === 0 ? '없음' : extra.join(', ')})`);
 
   if (s.state === 'DESIGN_WAIT') {
