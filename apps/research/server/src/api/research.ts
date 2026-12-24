@@ -75,7 +75,22 @@ export function jobKindLabel(kind: string): string {
   return (JOB_KIND_LABELS as Readonly<Record<string, string>>)[kind] ?? HARNESS_KIND_LABELS[kind] ?? kind;
 }
 /** 하네스 작업 라벨(`api/harness.ts` 의 HARNESS_JOB_LABELS 와 같다. 이 파일은 아무것도 가져오지 않는다). */
-const HARNESS_KIND_LABELS: Readonly<Record<string, string>> = { H_MANAGER: 'Manager', H_WORK: '연구 작업', H_VERIFY: '검증' };
+const HARNESS_KIND_LABELS: Readonly<Record<string, string>> = {
+  H_MANAGER: 'Manager',
+  H_WORK: '연구 작업',
+  H_VERIFY: '검증',
+  H_AUDIT: '진행 점검',
+};
+
+/** 연구를 닫은 까닭. 닫으면 읽을 수만 있고, 기록은 그대로 남는다. */
+export const CLOSE_REASONS = ['SUBMITTED', 'DROPPED'] as const;
+export type CloseReason = (typeof CLOSE_REASONS)[number];
+export const CLOSE_LABELS: Readonly<Record<CloseReason, string>> = { SUBMITTED: '투고 완료', DROPPED: '그만둠' };
+export interface Closed {
+  readonly as: CloseReason;
+  readonly note: string;
+  readonly at: number;
+}
 
 export const REFERENCE_STATUSES = ['NEW', 'ANALYZING', 'DONE', 'FAILED', 'LINK_ONLY'] as const;
 export type ReferenceStatus = (typeof REFERENCE_STATUSES)[number];

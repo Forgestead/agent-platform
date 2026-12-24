@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { HubRequestError } from '../../lib/hub.ts';
 import { usePoll } from '../../lib/poll.ts';
@@ -6,10 +6,12 @@ import {
   jobItem,
   type LabApproval,
   type LabLoop,
+  type LabRecap,
   type LabStatus,
   type LabTask,
   type LabTaskDetail,
   loopBadge,
+  recapLines,
   type ResearchJob,
   roleName,
   taskBadge,
@@ -34,7 +36,7 @@ interface OverviewData {
 const DONE_SHOWN = 2;
 
 /** 현황: 결정할 일, 자동 진행, 작업, 실행 중인 일, 최근 완료 */
-export function Overview({ project }: { readonly project: number }) {
+export function Overview({ project, closed }: { readonly project: number; readonly closed: boolean }) {
   const hub = useHub();
   const at = `/api/projects/${project}/harness`;
   const poll = usePoll<OverviewData>(
@@ -76,15 +78,17 @@ export function Overview({ project }: { readonly project: number }) {
           const card = (t: LabTask) => <TaskCard key={t.id} project={project} t={t} />;
           return (
             <>
-              {pending.length > 0 && (
+              {closed && <Note>닫은 연구입니다. 기록을 읽을 수만 있습니다. 다시 열기는 PC에서 할 수 있습니다.</Note>}
+              {!closed && pending.length > 0 && (
                 <Section title="결정할 일" count={pending.length}>
                   {pending.map((a) => (
                     <ApprovalCard key={a.id} a={a} path={`${at}/approvals/${a.id}`} reload={poll.reload} />
                   ))}
                 </Section>
               )}
+              {!closed && <Recap path={`${at}/visit`} />}
               {!status.enabled && status.reason !== null && <Note>{status.reason}</Note>}
-              {loop !== null && <LoopCard loop={loop} project={project} path={`${at}/loop`} reload={poll.reload} />}
+              {!closed && loop !== null && <LoopCard loop={loop} project={project} path={`${at}/loop`} reload={poll.reload} />}
               {shown.length > 0 && (
                 <Section title="작업">
                   {shown.map(card)}
@@ -134,6 +138,7 @@ function ApprovalCard({ a, path, reload }: { readonly a: LabApproval; readonly p
       </p>
       <p>{a.reason}</p>
       <Proposal text={a.proposal} />
+      <Brief a={a} />
       {options.map((o, i) => (
         <label className="check" key={o.label}>
           <input type="radio" name={`a${a.id}`} checked={choice === i} onChange={() => setChoice(i)} />
@@ -164,6 +169,74 @@ function ApprovalCard({ a, path, reload }: { readonly a: LabApproval; readonly p
         )}
       </div>
     </div>
+  );
+}
+
+/** 정하기 전에 볼 자료. 그림과 원본 파일은 PC 에서 본다 */
+function Brief({ a }: { readonly a: LabApproval }) {
+  if (a.briefState === 'WRITING') {
+    return <p className="muted">확인 자료를 준비하고 있습니다.</p>;
+  }
+  const b = a.brief;
+  return b == null ? null : (
+    <details>
+      <summary>확인 자료 보기</summary>
+      <p>
+        <b>무엇을 정하나요</b>
+        <br />
+        {b.plain}
+      </p>
+      <p>
+        <b>왜 지금 정하나요</b>
+        <br />
+        {b.why}
+      </p>
+      <p>
+        <b>가장 약한 점</b>
+        <br />
+        {b.weakest}
+      </p>
+      <b>심사자가 물을 만한 것</b>
+      <ul>
+        {b.questions.map((q) => (
+          <li key={q}>{q}</li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+/** 지난번 이후: 마지막으로 본 뒤에 바뀐 것. 읽지 못하거나 옛 연구 플랫폼이면 보이지 않는다 */
+function Recap({ path }: { readonly path: string }) {
+  const hub = useHub();
+  const [recap, setRecap] = useState<LabRecap | null>(null);
+  useEffect(() => {
+    let live = true;
+    hub.act<{ readonly recap: LabRecap | null }>('research', 'POST', path, {}).then(
+      (v) => (live ? setRecap(v.recap) : undefined),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [hub, path]);
+  if (recap === null) {
+    return null;
+  }
+  const done = async (): Promise<void> => {
+    await hub.act('research', 'POST', `${path}/done`, {});
+    setRecap(null);
+  };
+  return (
+    <Section title="지난번 이후" aside={<Act run={done}>확인했습니다</Act>}>
+      <div className="card">
+        <ul>
+          {recapLines(recap).map((l, i) => (
+            <li key={i}>{l}</li>
+          ))}
+        </ul>
+      </div>
+    </Section>
   );
 }
 

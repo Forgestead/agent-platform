@@ -1,6 +1,6 @@
 import { clip } from '../../lib/format.ts';
 import { usePoll } from '../../lib/poll.ts';
-import { type ProjectTab, projectTab, type ResearchProject } from '../../lib/research.ts';
+import { closedLabel, type ProjectTab, projectTab, type ResearchProject } from '../../lib/research.ts';
 import { href, idOf } from '../../lib/route.ts';
 import { useHub } from '../../ui/hub-context.tsx';
 import { Blank, Head, Loaded, Row, Tabs } from '../../ui/parts.tsx';
@@ -38,15 +38,21 @@ function Projects() {
             d.length === 0 ? (
               <Blank icon="research">등록한 연구 프로젝트가 없습니다. PC에서 연구 폴더를 등록하세요.</Blank>
             ) : (
-              d.map((p) => (
-                <Row
-                  key={p.id}
-                  href={href('research', p.id)}
-                  title={p.name}
-                  {...(p.question === null ? {} : { meta: clip(p.question, 90), long: true })}
-                  {...(p.missing ? { label: '폴더 없음', tone: 'fail' as const } : {})}
-                />
-              ))
+              [...d]
+                .sort((a, b) => Number(closedLabel(a) !== null) - Number(closedLabel(b) !== null))
+                .map((p) => (
+                  <Row
+                    key={p.id}
+                    href={href('research', p.id)}
+                    title={p.name}
+                    {...(p.question === null ? {} : { meta: clip(p.question, 90), long: true })}
+                    {...(p.missing
+                      ? { label: '폴더 없음', tone: 'fail' as const }
+                      : closedLabel(p) === null
+                        ? {}
+                        : { label: closedLabel(p) ?? '', tone: 'muted' as const })}
+                  />
+                ))
             )
           }
         </Loaded>
@@ -58,7 +64,9 @@ function Projects() {
 function Project({ id, tab }: { readonly id: number; readonly tab: ProjectTab }) {
   const hub = useHub();
   const list = usePoll<readonly ResearchProject[]>('research', () => hub.get('research', '/api/projects'), null);
-  const name = list.data?.find((p) => p.id === id)?.name ?? '연구';
+  const project = list.data?.find((p) => p.id === id);
+  const name = project?.name ?? '연구';
+  const closed = project !== undefined && closedLabel(project) !== null;
   const at = (t: ProjectTab): string => (t === 'overview' ? href('research', id) : href('research', id, t));
   const tabs = [
     { href: at('overview'), label: '현황' },
@@ -69,7 +77,13 @@ function Project({ id, tab }: { readonly id: number; readonly tab: ProjectTab })
     <>
       <Head title={name} back="#/research" />
       <Tabs items={tabs} current={at(tab)} />
-      {tab === 'chat' ? <ResearchChat project={id} /> : tab === 'experiments' ? <Experiments project={id} /> : <Overview project={id} />}
+      {tab === 'chat' ? (
+        <ResearchChat project={id} />
+      ) : tab === 'experiments' ? (
+        <Experiments project={id} />
+      ) : (
+        <Overview project={id} closed={closed} />
+      )}
     </>
   );
 }

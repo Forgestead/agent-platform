@@ -1,6 +1,8 @@
 import type { FlowView } from '@api/flow.ts';
 import type {
   ApprovalView,
+  AuditView,
+  CheckNote,
   ClaimStatus,
   FileNode,
   FollowupView,
@@ -9,6 +11,7 @@ import type {
   HarnessTaskDetail,
   LoopView,
   ManagerMessageView,
+  RecapView,
   RoleModels,
   RunView,
   SeriesLine,
@@ -24,7 +27,7 @@ import type {
   MaintainTurnView,
 } from '@api/maintain.ts';
 import { PLATFORMS_PATH } from '@api/peers.ts';
-import type { CandidateState, ChatMode, JobKind, Stage, Verdict } from '@api/research.ts';
+import type { CandidateState, ChatMode, CloseReason, JobKind, Stage, Verdict } from '@api/research.ts';
 import type { SetupBrief, SetupView } from '@api/setup.ts';
 import type {
   AcceptView,
@@ -163,6 +166,8 @@ export const api = {
     update: (id: number, patch: { name?: string; allowedDomains?: readonly string[]; shellReadPaths?: readonly string[] }) =>
       call<ProjectView>('PATCH', `/api/projects/${id}`, patch),
     remove: (id: number) => call<{ ok: boolean }>('DELETE', `/api/projects/${id}`),
+    close: (id: number, as: CloseReason, note: string) => post<ProjectView>(`/api/projects/${id}/close`, { as, note }),
+    reopen: (id: number) => post<ProjectView>(`/api/projects/${id}/reopen`),
     overview: (id: number, signal?: AbortSignal) => get<OverviewView>(`/api/projects/${id}/overview`, signal),
     researchMd: (id: number) => get<ResearchMdView>(`/api/projects/${id}/research-md`),
     saveResearchMd: (id: number, text: string) => call<ResearchMdView>('PUT', `/api/projects/${id}/research-md`, { text }),
@@ -326,6 +331,15 @@ export const api = {
       once: (projectId: number) => post<LoopView>(`/api/projects/${projectId}/harness/loop/once`),
       release: (projectId: number, claim: string) => post<LoopView>(`/api/projects/${projectId}/harness/loop/claims/${enc(claim)}/release`),
     },
+    /** 현황을 열었다고 알리고, 마지막으로 본 뒤에 바뀐 것을 받는다. */
+    visit: (projectId: number) => post<{ recap: RecapView | null }>(`/api/projects/${projectId}/harness/visit`),
+    visitDone: (projectId: number) => post<{ ok: boolean }>(`/api/projects/${projectId}/harness/visit/done`),
+    audits: (projectId: number, signal?: AbortSignal) => get<AuditView[]>(`/api/projects/${projectId}/harness/audits`, signal),
+    audit: (projectId: number) => post<AuditView>(`/api/projects/${projectId}/harness/audits`),
+    checks: (projectId: number, approvalId: number, signal?: AbortSignal) =>
+      get<CheckNote[]>(`/api/projects/${projectId}/harness/approvals/${approvalId}/checks`, signal),
+    brief: (projectId: number, approvalId: number) =>
+      post<{ ok: boolean }>(`/api/projects/${projectId}/harness/approvals/${approvalId}/brief`),
     governance: (projectId: number, signal?: AbortSignal) => get<GovernanceView>(`/api/projects/${projectId}/harness/governance`, signal),
     claims: (projectId: number, signal?: AbortSignal) => get<ClaimStatus[]>(`/api/projects/${projectId}/harness/claims`, signal),
     say: (projectId: number, text: string) =>

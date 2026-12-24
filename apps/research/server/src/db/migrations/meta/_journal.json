@@ -120,6 +120,13 @@
       "when": 1798128570857,
       "tag": "0016_research_loop",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1798129831952,
+      "tag": "0017_study_care",
+      "breakpoints": true
     }
   ]
 }

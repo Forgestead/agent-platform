@@ -6,8 +6,10 @@ import {
   APPROVAL_KINDS,
   type ApprovalKind,
   type ApprovalOption,
+  type AuditConcern,
   type BlindValue,
   type Comparison,
+  type GateBrief,
   type RecheckItem,
   type ReportIssue,
   RUN_PURPOSES,
@@ -31,6 +33,8 @@ export const HARNESS_TOOL_NAMES = [
   'run_status',
   'record_blind',
   'file_report',
+  'file_audit',
+  'file_gate',
   'find_papers',
 ] as const;
 export type HarnessToolName = (typeof HARNESS_TOOL_NAMES)[number];
@@ -71,6 +75,10 @@ export interface HarnessToolHost {
     rechecks: RecheckItem[];
     compared: Comparison[];
   }): string;
+  /** 진행 점검의 의견. */
+  fileAudit(input: { summary: string; concerns: AuditConcern[] }): string;
+  /** 관문의 확인 자료. */
+  fileGate(input: GateBrief): string;
   findPapers(query: PaperQuery): string;
 }
 
@@ -88,6 +96,8 @@ export function refusingHost(reason: string): HarnessToolHost {
     runStatus: refuse,
     recordBlind: refuse,
     fileReport: refuse,
+    fileAudit: refuse,
+    fileGate: refuse,
     findPapers: refuse,
   };
 }
@@ -218,6 +228,39 @@ export function createHarnessServer(host: HarnessToolHost, names: readonly Harne
         blocked: z.string().max(1000).describe('계산하지 못했으면 그 이유. 계산했으면 빈 글'),
       },
       wrap('record_blind', (a) => host.recordBlind(a)),
+    ),
+    file_audit: tool(
+      'file_audit',
+      '진행 점검의 의견을 낸다. 한 번만 부른다. 조정할 것이 없으면 concerns 를 비운다.',
+      {
+        summary: text(1500).describe('핵심 주장을 향해 가고 있는지, 연구자가 읽을 세 문장 안팎. 전문 용어는 풀어 쓴다'),
+        concerns: z
+          .array(
+            z.object({
+              claim: z.string().trim().max(20).describe('걸린 주장 ID. 전체 이야기면 CC'),
+              observed: text(600).describe('무엇이 걱정되는가. 받은 숫자나 파일을 근거로'),
+              suggestion: text(400).describe('무엇을 바꾸면 되는가'),
+            }),
+          )
+          .max(3),
+      },
+      wrap('file_audit', (a) => host.fileAudit(a)),
+    ),
+    file_gate: tool(
+      'file_gate',
+      '연구자가 정하기 전에 볼 확인 자료를 낸다. 한 번만 부른다.',
+      {
+        plain: text(800).describe('무엇을 정하는가. 이 분야를 모르는 사람도 읽을 말로 두세 문장'),
+        why: text(800).describe('왜 지금 정해야 하고, 정하면 무엇이 달라지는가'),
+        weakest: text(600).describe('이 결정에서 가장 약한 점 하나'),
+        questions: z.array(text(300)).min(1).max(3).describe('심사자가 물을 만한 질문'),
+        figure: z.string().max(300).nullable().describe('가장 중요한 그림 파일의 경로(png, jpg, svg). 없으면 null'),
+        sources: z
+          .array(z.object({ label: text(60), path: text(300) }))
+          .max(5)
+          .describe('원본 자료의 파일 경로'),
+      },
+      wrap('file_gate', (a) => host.fileGate(a)),
     ),
     file_report: tool(
       'file_report',

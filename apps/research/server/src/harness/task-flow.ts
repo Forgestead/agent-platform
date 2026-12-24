@@ -41,8 +41,11 @@ export class TaskFlow {
     this.#parked = parked;
   }
 
-  /** 작업을 줄에 넣는다. */
-  submitWork(task: HarnessTaskRow, mode: WorkMode, note?: string, resumed = false): Job {
+  /** 작업을 줄에 넣는다. 닫은 연구면 넣지 않는다(다시 열면 `recover` 가 잇는다). */
+  submitWork(task: HarnessTaskRow, mode: WorkMode, note?: string, resumed = false): void {
+    if (this.#c.projects.isClosed(task.projectId)) {
+      return;
+    }
     const input: WorkInput = {
       projectId: task.projectId,
       taskId: task.id,
@@ -50,12 +53,15 @@ export class TaskFlow {
       ...(note === undefined ? {} : { note }),
       ...(resumed ? { resumed } : {}),
     };
-    return this.#c.queue.submit('H_WORK', String(task.projectId), `${ROLE_LABELS[task.role]}: #${task.id} ${task.title}`, input);
+    this.#c.queue.submit('H_WORK', String(task.projectId), `${ROLE_LABELS[task.role]}: #${task.id} ${task.title}`, input);
   }
 
-  #submitVerify(task: HarnessTaskRow): Job {
+  #submitVerify(task: HarnessTaskRow): void {
+    if (this.#c.projects.isClosed(task.projectId)) {
+      return;
+    }
     const input: VerifyInput = { projectId: task.projectId, taskId: task.id };
-    return this.#c.queue.submit('H_VERIFY', String(task.projectId), `${HARNESS_JOB_LABELS.H_VERIFY}: #${task.id} ${task.title}`, input);
+    this.#c.queue.submit('H_VERIFY', String(task.projectId), `${HARNESS_JOB_LABELS.H_VERIFY}: #${task.id} ${task.title}`, input);
   }
 
   /** 서버를 끄는 중이다. 끊긴 차례를 취소로 적지 않고 다음 기동에 이어 간다. */
@@ -92,7 +98,9 @@ export class TaskFlow {
       case 'WORKING':
       case 'FIXING': {
         const last = this.#lastWork(task);
-        this.submitWork(again, last?.mode ?? 'start', last?.note, true);
+        // 검증이나 규칙 검사가 돌려보낸 뒤 줄에 넣기 전에 끊겼으면 처음부터가 아니라 고치기부터 한다
+        const returned = task.state === 'FIXING' && (last?.mode ?? 'start') === 'start';
+        this.submitWork(again, returned ? 'fix' : (last?.mode ?? 'start'), last?.note, true);
         break;
       }
       case 'COMMITTING':
@@ -180,7 +188,7 @@ export class TaskFlow {
         this.submitWork(kept, input.mode, input.note, true);
       } else if (!ctx.signal.aborted) {
         this.#fail(s.task(task.id), `작업자 실행 실패: ${(e as Error).message}`);
-      } else if (!this.#closing) {
+      } else if (!this.#closing && !this.#c.projects.isClosed(task.projectId)) {
         s.setState(task.id, 'CANCELLED', '중단했습니다.');
         this.#parked(task.projectId);
       }

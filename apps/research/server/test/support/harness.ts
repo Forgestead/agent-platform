@@ -11,8 +11,8 @@ import { FakeHost, initStudy, StudyGit } from './study.ts';
 export type Turn = (request: ClaudeRunRequest, tools: FakeTools) => Promise<void> | void;
 
 /** 역할마다 차례로 쓸 대답. 역할은 요청의 하네스 도구로 가린다. */
-export function roles(turns: { manager?: Turn[]; worker?: Turn[]; blind?: Turn[]; verifier?: Turn[] }) {
-  const used = { manager: 0, worker: 0, blind: 0, verifier: 0 };
+export function roles(turns: { manager?: Turn[]; worker?: Turn[]; blind?: Turn[]; verifier?: Turn[]; auditor?: Turn[] }) {
+  const used = { manager: 0, worker: 0, blind: 0, verifier: 0, auditor: 0 };
   return async (request: ClaudeRunRequest, tools: FakeTools) => {
     const allowed = request.allowedTools ?? [];
     const role = allowed.includes('mcp__harness__assign_task')
@@ -21,7 +21,9 @@ export function roles(turns: { manager?: Turn[]; worker?: Turn[]; blind?: Turn[]
         ? 'verifier'
         : allowed.includes('mcp__harness__record_blind')
           ? 'blind'
-          : 'worker';
+          : allowed.includes('mcp__harness__file_audit')
+            ? 'auditor'
+            : 'worker';
     const list = turns[role] ?? [];
     const turn = list[used[role]++];
     await turn?.(request, tools);

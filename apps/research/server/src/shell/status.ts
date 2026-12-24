@@ -25,7 +25,7 @@ export function shellStatus(s: Services): Status {
   const jobs: Job[] = [];
   const notices: Notice[] = [];
   const names = new Map<number, string>();
-  for (const p of s.projects.list()) {
+  for (const p of s.projects.list().filter((x) => x.closed === null)) {
     names.set(p.id, p.name);
     const planning = s.jobs.planningCheck(p.id);
     for (const e of s.experiments.list(p.id).filter((x) => x.status === 'PLANNED' && !planning(x))) {
@@ -162,7 +162,7 @@ function jobHref(j: JobRow): string {
   const input = (j.input ?? {}) as { readonly referenceId?: unknown; readonly experimentId?: unknown; readonly taskId?: unknown };
   const at = (path: string, key?: string, id?: unknown): string =>
     `${path}?project=${j.scope}${key !== undefined && typeof id === 'number' ? `&${key}=${id}` : ''}`;
-  switch (j.kind as JobKind | 'H_MANAGER' | 'H_WORK' | 'H_VERIFY') {
+  switch (j.kind as JobKind | 'H_MANAGER' | 'H_WORK' | 'H_VERIFY' | 'H_AUDIT') {
     case 'ANALYZE':
       return at('/literature', 'ref', input.referenceId);
     case 'COMPARE':

@@ -10,6 +10,12 @@ export interface ResearchProject {
   readonly stage: string;
   readonly question: string | null;
   readonly missing: boolean;
+  /** 닫은 연구(0.26.0 부터). */
+  readonly closed?: { readonly as: string } | null;
+}
+/** 닫은 연구의 표시. 열려 있으면 null. */
+export function closedLabel(p: Pick<ResearchProject, 'closed'>): string | null {
+  return p.closed == null ? null : p.closed.as === 'SUBMITTED' ? '투고 완료' : '그만둠';
 }
 export interface ResearchJob {
   readonly id: number;
@@ -116,7 +122,46 @@ export interface LabApproval {
   readonly comment: string | null;
   /** 고를 것이 있는 결정(0.25.0 부터). 없으면 승인과 거절만 있다. */
   readonly options?: readonly { readonly label: string; readonly effect: string }[];
+  /** 정하기 전에 볼 자료(0.26.0 부터). */
+  readonly briefState?: string | null;
+  readonly brief?: {
+    readonly plain: string;
+    readonly why: string;
+    readonly weakest: string;
+    readonly questions: readonly string[];
+  } | null;
   readonly createdAt: number;
+}
+/** 마지막으로 본 뒤에 바뀐 것(0.26.0 부터). */
+export interface LabRecap {
+  readonly days: number;
+  readonly claims: readonly {
+    readonly id: string;
+    readonly title: string;
+    readonly from: string | null;
+    readonly to: string;
+  }[];
+  readonly tasks: readonly { readonly id: number; readonly title: string; readonly label: string }[];
+  readonly runs: { readonly done: number; readonly failed: number };
+  readonly decisions: readonly { readonly id: number }[];
+  readonly findings: readonly string[];
+  readonly papers: number;
+}
+const STANDINGS: Readonly<Record<string, string>> = { SUPPORTED: '지지', REFUTED: '반박', MIXED: '근거 엇갈림', OPEN: '미확정' };
+/** 폰에 보일 몇 줄. 처지가 바뀐 주장, 수, 새로 알게 된 것 차례. */
+export function recapLines(r: LabRecap): string[] {
+  const moved = r.claims
+    .filter((c) => c.from !== c.to)
+    .map((c) => `${c.id} ${c.title}: ${c.from === null ? '' : `${STANDINGS[c.from] ?? c.from}에서 `}${STANDINGS[c.to] ?? c.to}`);
+  const counts: [number, string][] = [
+    [r.tasks.length, '작업'],
+    [r.runs.done, '실험 완료'],
+    [r.runs.failed, '실험 실패'],
+    [r.decisions.length, '결정'],
+  ];
+  const n = counts.filter(([x]) => x > 0).map(([x, label]) => `${label} ${x}건`);
+  const line = [...n, ...(r.papers > 0 ? [`새 문헌 ${r.papers}편`] : [])].join(', ');
+  return [...moved, ...(line === '' ? [] : [line]), ...r.findings.slice(0, 3)];
 }
 /** 자동 진행(0.25.0 부터). */
 export interface LabRound {
@@ -196,6 +241,7 @@ const JOB_KINDS: Readonly<Record<string, string>> = {
   H_MANAGER: '다음 할 일 정하기',
   H_WORK: '연구 작업',
   H_VERIFY: '검증',
+  H_AUDIT: '진행 점검',
 };
 const ROLES: Readonly<Record<string, string>> = {
   researcher: '연구',
@@ -262,7 +308,7 @@ export function runBadge(r: Pick<LabRun, 'state' | 'stateLabel' | 'check'>): { r
 export const HOME_PROJECTS_MAX = 6;
 const JOBS_PER_PROJECT = 8;
 /** 홈의 최근 작업에서 빼는 종류: 화면에서 주고받는 대화와 에이전트의 역할 차례 */
-const CHAT_LIKE = new Set(['CHAT', 'CHAT_RUN', 'H_MANAGER', 'H_WORK', 'H_VERIFY']);
+const CHAT_LIKE = new Set(['CHAT', 'CHAT_RUN', 'H_MANAGER', 'H_WORK', 'H_VERIFY', 'H_AUDIT']);
 
 /** 작업 이름. 이름 앞의 종류(「실험 실행: 」)는 화면이 따로 보이므로 뺀다 */
 export function jobTitle(j: Pick<ResearchJob, 'kind' | 'title'>): string {
@@ -290,7 +336,10 @@ export async function loadResearchHome(get: Get): Promise<HomeView> {
   const names = new Map(projects.map((p) => [p.id, p.name]));
   const recent: HomeItem[] = [];
   const todo: HomeItem[] = [];
-  const read = [...projects].sort((a, b) => b.id - a.id).slice(0, HOME_PROJECTS_MAX);
+  const read = projects
+    .filter((p) => closedLabel(p) === null)
+    .sort((a, b) => b.id - a.id)
+    .slice(0, HOME_PROJECTS_MAX);
   await Promise.all(
     read.map(async (p) => {
       const [jobs, experiments, approvals] = await Promise.all([

@@ -3,8 +3,8 @@
  * 이 파일은 아무것도 가져오지 않는다(화면 빌드가 그대로 묶는다).
  */
 
-/** 역할 일곱. manager 는 대화와 조율, verifier 는 검증, 나머지는 작업자다. */
-export const ROLES = ['manager', 'researcher', 'verifier', 'literature', 'experiment', 'analysis', 'writer'] as const;
+/** 역할 여덟. manager 는 대화와 조율, verifier 는 검증, auditor 는 진행 점검과 확인 자료, 나머지는 작업자다. */
+export const ROLES = ['manager', 'researcher', 'verifier', 'auditor', 'literature', 'experiment', 'analysis', 'writer'] as const;
 export type Role = (typeof ROLES)[number];
 /** 작업을 맡을 수 있는 역할(Manager 가 `assign_task` 로 고른다). */
 export const WORKER_ROLES = ['researcher', 'literature', 'experiment', 'analysis', 'writer'] as const satisfies readonly Role[];
@@ -13,6 +13,7 @@ export const ROLE_LABELS: Readonly<Record<Role, string>> = {
   manager: 'Research Manager',
   researcher: 'Research',
   verifier: 'Verification',
+  auditor: 'Progress Audit',
   literature: 'Literature',
   experiment: 'Experiment',
   analysis: 'Analysis',
@@ -28,12 +29,13 @@ export const WORKER_NAMES: Readonly<Record<WorkerRole, string>> = {
 };
 
 /** 하네스 작업 종류(core 작업 줄의 kind). 역할마다 하나. */
-export const HARNESS_JOB_KINDS = ['H_MANAGER', 'H_WORK', 'H_VERIFY'] as const;
+export const HARNESS_JOB_KINDS = ['H_MANAGER', 'H_WORK', 'H_VERIFY', 'H_AUDIT'] as const;
 export type HarnessJobKind = (typeof HARNESS_JOB_KINDS)[number];
 export const HARNESS_JOB_LABELS: Readonly<Record<HarnessJobKind, string>> = {
   H_MANAGER: 'Manager',
   H_WORK: '연구 작업',
   H_VERIFY: '검증',
+  H_AUDIT: '진행 점검',
 };
 
 /**
@@ -130,9 +132,13 @@ export const APPROVAL_KINDS = [
   'decision',
   'stuck',
   'dispute',
+  'result',
+  'audit',
 ] as const;
 /** 서버만 올리는 승인 요청. 에이전트 도구로는 고를 수 없다. */
-export const SERVER_APPROVAL_KINDS: readonly ApprovalKind[] = ['protected-change', 'stuck', 'dispute'];
+export const SERVER_APPROVAL_KINDS: readonly ApprovalKind[] = ['protected-change', 'stuck', 'dispute', 'result', 'audit'];
+/** 연구의 방향이 정해지는 관문. 정하기 전에 볼 확인 자료를 따로 만든다. */
+export const GATE_KINDS: readonly ApprovalKind[] = ['charter', 'criteria', 'scope', 'result'];
 export type ApprovalKind = (typeof APPROVAL_KINDS)[number];
 export const APPROVAL_KIND_LABELS: Readonly<Record<ApprovalKind, string>> = {
   charter: '핵심 주장',
@@ -144,6 +150,8 @@ export const APPROVAL_KIND_LABELS: Readonly<Record<ApprovalKind, string>> = {
   decision: '큰 결정',
   stuck: '진전 없음',
   dispute: '검증 불일치',
+  result: '결과 확정',
+  audit: '진행 점검',
 };
 export const APPROVAL_STATES = ['PENDING', 'APPROVED', 'REJECTED'] as const;
 export type ApprovalState = (typeof APPROVAL_STATES)[number];
@@ -153,6 +161,28 @@ export interface ApprovalOption {
   readonly label: string;
   /** 고르면 어떻게 되는가. */
   readonly effect: string;
+}
+
+/** 관문을 정하기 전에 보는 확인 자료. 제안한 에이전트가 아니라 점검 에이전트가 쓴다. */
+export interface GateBrief {
+  /** 무엇을 정하는가. 이 분야를 모르는 사람도 읽을 말로. */
+  readonly plain: string;
+  readonly why: string;
+  readonly weakest: string;
+  /** 심사자가 물을 만한 것. */
+  readonly questions: readonly string[];
+  /** 가장 중요한 그림(연구 폴더 기준 경로). 없으면 null. */
+  readonly figure: string | null;
+  /** 원본 자료(연구 폴더 기준 경로). */
+  readonly sources: readonly { readonly label: string; readonly path: string }[];
+}
+export type BriefState = 'WRITING' | 'READY' | 'FAILED';
+/** 이 결정과 이어진 작업의 독립 검증 의견. */
+export interface CheckNote {
+  readonly taskId: number;
+  readonly title: string;
+  readonly verdict: Verdict;
+  readonly summary: string;
 }
 
 /** 실험을 돌리는 PC 의 상태. 재지 못한 칸은 null. */
@@ -360,6 +390,9 @@ export interface ApprovalView {
   readonly options: readonly ApprovalOption[];
   /** 고른 선택지의 번호. */
   readonly choice: number | null;
+  /** 확인 자료. 관문이 아닌 요청은 둘 다 null. */
+  readonly brief: GateBrief | null;
+  readonly briefState: BriefState | null;
   readonly createdAt: number;
   readonly decidedAt: number | null;
 }
@@ -585,4 +618,72 @@ export interface FileNode {
   readonly path: string;
   readonly dir: boolean;
   readonly size: number | null;
+}
+
+// ── 점검
+
+/** 자동 진행 중인 연구를 이 간격으로 점검한다. */
+export const AUDIT_EVERY_DAYS = 14;
+/** 서버가 센 사실. 점검 에이전트는 이것에 의견을 붙인다. */
+export interface AuditFacts {
+  readonly since: number;
+  readonly days: number;
+  readonly rounds: number;
+  readonly progressed: number;
+  /** 주장마다 쓴 노력. */
+  readonly claims: readonly {
+    readonly id: string;
+    readonly title: string;
+    readonly standing: ClaimStanding;
+    readonly tasks: number;
+    readonly runs: number;
+    /** 전체 작업에서 차지하는 비율(%). */
+    readonly share: number;
+    readonly stalled: number;
+  }[];
+  /** 어느 하위 주장에도 닿지 않은 작업. */
+  readonly stray: readonly { readonly id: number; readonly title: string }[];
+}
+export interface AuditConcern {
+  readonly claim: string;
+  readonly observed: string;
+  readonly suggestion: string;
+}
+export type AuditState = 'RUNNING' | 'DONE' | 'FAILED';
+export interface AuditView {
+  readonly id: number;
+  readonly state: AuditState;
+  readonly facts: AuditFacts;
+  readonly summary: string;
+  readonly concerns: readonly AuditConcern[];
+  readonly createdAt: number;
+  readonly endedAt: number | null;
+}
+
+// ── 지난번 이후
+
+export interface ClaimChange {
+  readonly id: string;
+  readonly title: string;
+  readonly from: ClaimStanding | null;
+  readonly to: ClaimStanding;
+  readonly verifiedBefore: number;
+  readonly verifiedNow: number;
+}
+/** 마지막으로 확인한 뒤에 바뀐 것. */
+export interface RecapView {
+  readonly since: number;
+  readonly days: number;
+  readonly claims: readonly ClaimChange[];
+  readonly tasks: readonly {
+    readonly id: number;
+    readonly title: string;
+    readonly label: string;
+    readonly tone: CheckTone;
+    readonly claims: readonly string[];
+  }[];
+  readonly runs: { readonly done: number; readonly failed: number };
+  readonly decisions: readonly { readonly id: number; readonly title: string; readonly result: string }[];
+  readonly findings: readonly string[];
+  readonly papers: number;
 }

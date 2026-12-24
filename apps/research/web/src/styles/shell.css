@@ -124,3 +124,11 @@ dialog.drawer::backdrop { background: rgba(5,8,14,.4); animation: dim .14s ease-
 .aline.k-err .ak, .aline.k-err .am { color: #fca5a5; }
 .aline.k-info .ak { color: #c4b5fd; }
 .adetail { margin: 2px 12px 6px; max-height: 260px; font-size: 11px; background: rgba(255,255,255,.04); }
+
+/* 닫은 연구 */
+.closed-band { display: flex; align-items: center; gap: 10px; padding: 9px 24px; background: var(--surface2); border-bottom: 1px solid var(--line); font-size: 13px; line-height: 1.5; }
+.closed-band > span { flex: 1; min-width: 0; }
+.pm-item.closed .pm-name { color: var(--muted); }
+.cs { display: flex; flex-direction: column; gap: 10px; }
+.cs .row > div { min-width: 0; font-size: 13px; }
+.cs .btn { flex: none; }

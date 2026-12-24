@@ -124,7 +124,7 @@ export class PaperWatchService {
   tick(): void {
     const now = this.#now();
     for (const w of this.#db.select().from(paperWatch).where(eq(paperWatch.enabled, true)).all()) {
-      if (!isDue(w, new Date(now))) {
+      if (this.#projects.isClosed(w.projectId) || !isDue(w, new Date(now))) {
         continue;
       }
       let job: Job | null = null;

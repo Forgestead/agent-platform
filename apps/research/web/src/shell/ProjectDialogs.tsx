@@ -9,6 +9,7 @@ import { app, useApp, useProject } from '../lib/store.ts';
 import { X } from '../ui/icons.tsx';
 import { confirmAsk, Modal } from '../ui/Modal.tsx';
 import { toast } from '../ui/toast.tsx';
+import { CloseStudy, reopenStudy } from './CloseStudy.tsx';
 import { closeDialog, useDialog } from './dialogs.ts';
 import { NewProjectForm, ProjectChoice } from './NewProject.tsx';
 import { TeamFields, type TeamPatch } from './TeamFields.tsx';
@@ -39,7 +40,20 @@ function SettingsForm() {
   if (project === null) {
     return <div className="hint">선택한 프로젝트가 없습니다.</div>;
   }
-  return <SettingsBody key={project.id} project={project} />;
+  return project.closed === null ? <SettingsBody key={project.id} project={project} /> : <ClosedSettings project={project} />;
+}
+
+/** 닫은 연구에서 할 수 있는 것: 다시 열기와 등록 해제. */
+function ClosedSettings({ project }: { readonly project: ProjectView }) {
+  return (
+    <>
+      <p>닫은 연구라 설정을 바꿀 수 없습니다. 다시 열면 바꿀 수 있습니다.</p>
+      <button type="button" className="btn sm" onClick={() => void reopenStudy(project)}>
+        다시 열기
+      </button>
+      <Unregister project={project} />
+    </>
+  );
 }
 
 function SettingsBody({ project }: { readonly project: ProjectView }) {
@@ -126,37 +140,6 @@ function SettingsBody({ project }: { readonly project: ProjectView }) {
       setErr(errorText(e2));
     } finally {
       setBusy(false);
-    }
-  };
-
-  const remove = async () => {
-    const yes = await confirmAsk({
-      title: '프로젝트 등록 해제',
-      body: (
-        <>
-          <p>
-            「<b>{project.name}</b>」의 등록을 해제합니다. 이 앱에 남은 기록(문헌 분석, 비교, 후보, 실험, 발견, 할 일)도 함께 삭제되고
-            대화와 작업 기록도 더는 보이지 않습니다.
-          </p>
-          <p className="hint">
-            폴더 <code>{project.root}</code>와 그 안의 파일(PDF, 노트, 실험 결과, RESEARCH.md)은 그대로 남습니다. 같은 폴더를 다시 등록할 수
-            있습니다.
-          </p>
-        </>
-      ),
-      ok: '등록 해제',
-      danger: true,
-    });
-    if (!yes) {
-      return;
-    }
-    try {
-      await api.projects.remove(project.id);
-      closeDialog();
-      await app.loadProjects();
-      toast(`「${project.name}」 등록을 해제했습니다. 폴더는 그대로입니다.`, 'ok');
-    } catch (e2) {
-      toast(errorText(e2), 'err');
     }
   };
 
@@ -263,15 +246,8 @@ function SettingsBody({ project }: { readonly project: ProjectView }) {
           {err}
         </div>
       )}
-      <div className="danger-zone">
-        <div>
-          <b>등록 해제</b>
-          <div className="hint">이 앱의 등록과 기록만 삭제합니다. 폴더와 파일은 그대로 남습니다.</div>
-        </div>
-        <button type="button" className="btn sm danger" onClick={() => void remove()}>
-          등록 해제
-        </button>
-      </div>
+      <CloseStudy project={project} />
+      <Unregister project={project} />
       <div className="dlg-actions">
         <button type="button" className="btn" onClick={closeDialog}>
           취소
@@ -282,5 +258,51 @@ function SettingsBody({ project }: { readonly project: ProjectView }) {
         </button>
       </div>
     </form>
+  );
+}
+
+/** 「등록 해제」: 연구 닫기와 달리 이 앱의 기록까지 지운다. */
+function Unregister({ project }: { readonly project: ProjectView }) {
+  const remove = async () => {
+    const yes = await confirmAsk({
+      title: '프로젝트 등록 해제',
+      body: (
+        <>
+          <p>
+            「<b>{project.name}</b>」의 등록을 해제합니다. 이 앱에 남은 기록(문헌 분석, 비교, 후보, 실험, 발견, 할 일)도 함께 삭제되고
+            대화와 작업 기록도 더는 보이지 않습니다.
+          </p>
+          <p className="hint">
+            폴더 <code>{project.root}</code>와 그 안의 파일(PDF, 노트, 실험 결과, RESEARCH.md)은 그대로 남습니다. 같은 폴더를 다시 등록할 수
+            있습니다.
+          </p>
+        </>
+      ),
+      ok: '등록 해제',
+      danger: true,
+    });
+    if (!yes) {
+      return;
+    }
+    try {
+      await api.projects.remove(project.id);
+      closeDialog();
+      await app.loadProjects();
+      toast(`「${project.name}」 등록을 해제했습니다. 폴더는 그대로입니다.`, 'ok');
+    } catch (e2) {
+      toast(errorText(e2), 'err');
+    }
+  };
+
+  return (
+    <div className="danger-zone">
+      <div>
+        <b>등록 해제</b>
+        <div className="hint">이 앱의 등록과 기록을 삭제합니다. 되돌릴 수 없습니다. 폴더와 파일은 그대로 남습니다.</div>
+      </div>
+      <button type="button" className="btn sm danger" onClick={() => void remove()}>
+        등록 해제
+      </button>
+    </div>
   );
 }

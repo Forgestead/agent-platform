@@ -8,6 +8,7 @@ import {
   loadResearchHome,
   loopBadge,
   projectTab,
+  recapLines,
   runBadge,
   stepTones,
   taskBadge,
@@ -145,6 +146,22 @@ describe('연구', () => {
     expect(runBadge({ state: 'DONE', stateLabel: '완료' })).toEqual({ label: '완료', tone: 'muted' });
     expect(turnsAsFlow([{ jobId: 4 } as ChatTurn]).items[0]).toMatchObject({ type: 'turn', key: 'turn-4', handoff: null });
   });
+  test('지난번 이후를 몇 줄로 적는다', () => {
+    const lines = recapLines({
+      days: 1,
+      claims: [
+        { id: 'H1', title: '지연 시간', from: 'OPEN', to: 'SUPPORTED' },
+        { id: 'H2', title: '그대로', from: 'OPEN', to: 'OPEN' },
+      ],
+      tasks: [{ id: 1, title: '분석', label: '검증 통과' }],
+      runs: { done: 2, failed: 0 },
+      decisions: [],
+      findings: ['새 발견'],
+      papers: 1,
+    });
+    expect(lines).toEqual(['H1 지연 시간: 미확정에서 지지', '작업 1건, 실험 완료 2건, 새 문헌 1편', '새 발견']);
+  });
+
   test('자동 진행의 배지', () => {
     const at = (mode: string, hold: { text: string } | null = null) => loopBadge({ mode, current: null, hold }).label;
     expect([at('OFF'), at('ON'), at('PAUSED'), at('ON', { text: '오늘 한도' })]).toEqual(['꺼짐', '진행 중', '일시정지', '대기 중']);

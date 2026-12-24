@@ -24,6 +24,8 @@ import type { HarnessRoundRow } from '../db/schema.ts';
 import { ConflictError } from '../errors.ts';
 import { insideRoot } from '../project/paths.ts';
 import { agentGuide, type HarnessContext, mainSnapshot, runAgent } from './agent-run.ts';
+import { AuditService } from './audit.ts';
+import type { AuditStore } from './audit-store.ts';
 import { executorFrom } from './executor.ts';
 import { claimsProblem, judgeCriteria, targetClaims } from './goal.ts';
 import { hasGovernance } from './governance.ts';
@@ -56,8 +58,10 @@ export class HarnessService {
   readonly flow: TaskFlow;
   /** 스스로 도는 흐름. */
   readonly loop: ResearchLoop;
+  /** 두 주마다의 점검과 관문의 확인 자료. */
+  readonly audits: AuditService;
 
-  constructor(c: HarnessContext, handoffs: HandoffStore, rounds: RoundStore, now?: () => number) {
+  constructor(c: HarnessContext, handoffs: HandoffStore, rounds: RoundStore, audits: AuditStore, now?: () => number) {
     this.#c = c;
     this.#handoffs = handoffs;
     this.#rounds = rounds;
@@ -71,8 +75,10 @@ export class HarnessService {
       rounds,
       choose: (projectId, round) => this.#choose(projectId, round),
       wake: (projectId) => this.flow.wake(projectId),
+      ask: (projectId, ask) => this.audits.prepare(c.store.addApproval({ projectId, taskId: null, kind: 'result', ...ask })),
       ...(now === undefined ? {} : { now }),
     });
+    this.audits = new AuditService(c, audits, rounds, this.loop, now);
     // 사람이 말을 건 차례는 측정 실험이 돌아도 기다리게 하지 않는다
     c.queue.handle('H_MANAGER', (job, ctx) =>
       c.gate.run(ctx, !(job.input as ManagerInput).prompt.startsWith(NOTICE_HEAD), () => this.#manager(job, ctx)),
@@ -86,12 +92,15 @@ export class HarnessService {
     this.#c.runs.closeStale();
     const projects = new Set<number>();
     for (const task of this.#c.store.openTasks()) {
-      projects.add(task.projectId);
       if (task.state === 'PUBLISHING') {
         this.flow.resumePublish(task);
-      } else {
+      } else if (!this.#c.projects.isClosed(task.projectId)) {
         this.flow.recover(task);
+        projects.add(task.projectId);
       }
+    }
+    for (const { id } of this.#c.projects.list().filter((p) => p.closed === null)) {
+      this.audits.recover(id);
     }
     for (const id of projects) {
       if (this.loop.mode(id) !== 'PAUSED') {
@@ -101,9 +110,22 @@ export class HarnessService {
     this.loop.recover();
   }
 
+  /** 다시 연 연구: 닫을 때 끊긴 것을 그 자리에서 잇는다. 닫아서 끊긴 것은 되풀이해 끊긴 횟수에 넣지 않는다. */
+  resume(projectId: number): void {
+    this.loop.clean(projectId);
+    for (const task of this.#c.store.openTasks().filter((t) => t.projectId === projectId && t.state !== 'PUBLISHING')) {
+      this.flow.recover(this.#c.store.updateTask(task.id, { restarts: 0 }));
+    }
+    if (this.loop.mode(projectId) !== 'PAUSED') {
+      this.flow.wake(projectId);
+    }
+    this.audits.recover(projectId);
+  }
+
   /** 서버를 끄기 직전. 끊기는 작업을 취소로 적지 않는다. */
   close(): void {
     this.flow.close();
+    this.audits.close();
   }
 
   status(projectId: number): HarnessStatusView {
@@ -138,6 +160,7 @@ export class HarnessService {
   }
 
   #requireReady(projectId: number): string {
+    this.#c.projects.requireOpen(projectId);
     const st = this.status(projectId);
     if (!st.governance) {
       throw new InputError(st.reason ?? '하네스를 쓸 수 없습니다.');
@@ -309,6 +332,7 @@ export class HarnessService {
       },
       requestApproval: (a) => {
         const row = s.addApproval({ projectId, taskId: null, ...a });
+        this.audits.prepare(row);
         s.addMessage(projectId, 'system', `승인 요청 #${row.id}(${row.kind}): ${row.title}`);
         return `승인 요청 #${row.id}을 올렸습니다. 연구자가 결정하면 알려 줍니다.`;
       },
@@ -393,7 +417,7 @@ export class HarnessService {
       s.refillBudget(row.projectId);
       this.notifyManager(
         row.projectId,
-        `승인 요청 #${row.id}「${row.title}」을 연구자가 ${verdict}했습니다.${row.comment === null ? '' : ` 연구자의 말: ${row.comment}`}${picked === undefined ? '' : ` 뜻: ${picked.effect}`}${approved && picked === undefined ? ` 이 변경을 하는 작업은 assign_task의 approvalId에 ${row.id}을 넣어 맡기세요.` : ''}`,
+        `승인 요청 #${row.id}「${row.title}」을 연구자가 ${verdict}했습니다.${row.comment === null ? '' : ` 연구자의 말: ${row.comment}`}${picked === undefined ? '' : ` 뜻: ${picked.effect}`}${row.kind === 'audit' ? `\n점검 내용:\n${row.proposal}` : ''}${approved && picked === undefined ? ` 이 변경을 하는 작업은 assign_task의 approvalId에 ${row.id}을 넣어 맡기세요.` : ''}`,
       );
     }
     return approvalView(row);

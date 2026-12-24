@@ -1,12 +1,13 @@
 import { sql } from 'drizzle-orm';
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
-import type { RunPurpose } from '../api/harness.ts';
+import type { AutoMode, RunPurpose } from '../api/harness.ts';
 import type {
   AddedBy,
   AxisCoverage,
   CandidateState,
   ClaimCheck,
+  Closed,
   CompareAxis,
   CompareBasis,
   Evidence,
@@ -68,6 +69,8 @@ export const project = sqliteTable('project', {
   claimCheck: text('claim_check', { mode: 'json' }).$type<ClaimCheck>(),
   /** 비교표의 열(`set_comparison_axes`). 비교 전이면 null. */
   compareAxes: text('compare_axes', { mode: 'json' }).$type<CompareAxis[]>(),
+  /** 닫은 연구면 그 까닭. `auto` 는 닫기 전의 자동 진행(다시 열 때 되돌린다). */
+  closed: text('closed', { mode: 'json' }).$type<Closed & { readonly auto: AutoMode }>(),
   /** 대화(`CHAT`)가 이어 쓰는 세션. */
   chatSessionId: text('chat_session_id'),
   /**

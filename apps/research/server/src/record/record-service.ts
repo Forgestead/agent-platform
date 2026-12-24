@@ -116,11 +116,16 @@ export class RecordService {
     return this.#db.select().from(finding).where(eq(finding.projectId, projectId)).orderBy(desc(finding.id)).limit(limit).all();
   }
 
-  removeFinding(id: number): void {
+  finding(id: number): FindingRow {
     const row = this.#db.select().from(finding).where(eq(finding.id, id)).get();
     if (row === undefined) {
       throw new NotFoundError(`발견 ${id}가 없습니다.`);
     }
+    return row;
+  }
+
+  removeFinding(id: number): void {
+    const row = this.finding(id);
     this.#db.delete(finding).where(eq(finding.id, id)).run();
     this.#events.publish(row.projectId, 'finding', id);
   }
@@ -145,23 +150,23 @@ export class RecordService {
   }
 
   setTodoDone(id: number, done: boolean): TodoRow {
-    const row = this.#todo(id);
+    const row = this.todo(id);
     this.#db
       .update(todo)
       .set({ done, doneAt: done ? new Date() : null })
       .where(eq(todo.id, id))
       .run();
     this.#events.publish(row.projectId, 'todo', id);
-    return this.#todo(id);
+    return this.todo(id);
   }
 
   removeTodo(id: number): void {
-    const row = this.#todo(id);
+    const row = this.todo(id);
     this.#db.delete(todo).where(eq(todo.id, id)).run();
     this.#events.publish(row.projectId, 'todo', id);
   }
 
-  #todo(id: number): TodoRow {
+  todo(id: number): TodoRow {
     const row = this.#db.select().from(todo).where(eq(todo.id, id)).get();
     if (row === undefined) {
       throw new NotFoundError(`할 일 ${id}가 없습니다.`);

@@ -5,6 +5,7 @@ import { api, errorText } from '../../lib/api.ts';
 import { ago } from '../../lib/format.ts';
 import { AppLink, LongText } from '../../ui/bits.tsx';
 import { toast } from '../../ui/toast.tsx';
+import { GateBrief } from './GateDialog.tsx';
 
 /**
  * 사람 승인(R2, R7) 하나: 핵심 주장, 판정 기준, 규칙, 에이전트 지침, 범위 변경, 보호 파일 변경, 큰 결정.
@@ -47,6 +48,7 @@ export function ApprovalRow({
         <div className="tm-appr-meta">
           <span>{ago(a.createdAt)}</span>
           {a.taskId === null ? null : <AppLink href={`/?task=${a.taskId}`}>작업 보기</AppLink>}
+          <GateBrief projectId={projectId} a={a} />
         </div>
       </div>
       {rejecting ? null : (

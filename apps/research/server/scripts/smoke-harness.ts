@@ -65,6 +65,8 @@ function recordingHost(used: string[]): HarnessToolHost {
     runStatus: () => note('run_status'),
     recordBlind: () => note('record_blind'),
     fileReport: () => note('file_report'),
+    fileAudit: () => note('file_audit'),
+    fileGate: () => note('file_gate'),
     findPapers: () => note('find_papers'),
   };
 }

@@ -13,6 +13,7 @@ import type {
   ChatMode,
   CheckState,
   ClaimAssessment,
+  Closed,
   CompareAxis,
   CompareBasis,
   Evidence,
@@ -74,6 +75,8 @@ export interface ProjectView {
   readonly question: string | null;
   readonly positioning: Positioning | null;
   readonly missing: boolean;
+  /** 닫은 연구면 그 까닭. */
+  readonly closed: Closed | null;
   readonly allowedDomains: readonly string[];
   /** 샌드박스 셸이 더 읽을 홈 경로(`~/…`). */
   readonly shellReadPaths: readonly string[];
@@ -520,6 +523,7 @@ export type LiveMessage =
         | 'h-followup'
         | 'h-handoff'
         | 'h-round'
+        | 'h-audit'
         | 'h-project';
       readonly id: number | null;
       readonly jobId: number | null;

@@ -1,4 +1,4 @@
-import { STAGE_LABELS } from '@api/research.ts';
+import { CLOSE_LABELS, STAGE_LABELS } from '@api/research.ts';
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 
 import { app, useApp, useProject } from '../lib/store.ts';
@@ -103,27 +103,33 @@ export function ProjectPicker() {
         <div className="pmenu" role="menu" id={menuId} ref={menu} aria-label="프로젝트" onKeyDown={onMenuKey}>
           <div className="pm-h">프로젝트 {projects.length}개</div>
           <div className="pm-list">
-            {projects.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                role="menuitemradio"
-                aria-checked={p.id === project?.id}
-                className={`pm-item${p.id === project?.id ? ' sel' : ''}`}
-                onClick={() => pick(p.id)}
-              >
-                <span className="pm-main">
-                  <span className="pm-name">{p.name}</span>
-                  <span className="pm-root mono" title={p.root}>
-                    {/* 앞을 줄이려고 rtl 로 두므로, 양 끝의 / 가 자리를 바꾸지 않게 LRM 으로 감싼다 */}
-                    {`‎${p.root}‎`}
+            {[...projects]
+              .sort((a, b) => Number(a.closed !== null) - Number(b.closed !== null))
+              .map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={p.id === project?.id}
+                  className={`pm-item${p.id === project?.id ? ' sel' : ''}${p.closed === null ? '' : ' closed'}`}
+                  onClick={() => pick(p.id)}
+                >
+                  <span className="pm-main">
+                    <span className="pm-name">{p.name}</span>
+                    <span className="pm-root mono" title={p.root}>
+                      {/* 앞을 줄이려고 rtl 로 두므로, 양 끝의 / 가 자리를 바꾸지 않게 LRM 으로 감싼다 */}
+                      {`‎${p.root}‎`}
+                    </span>
                   </span>
-                </span>
-                <span className="pm-side">
-                  {p.missing ? <span className="badge err">폴더 없음</span> : <span className="badge gray">{STAGE_LABELS[p.stage]}</span>}
-                </span>
-              </button>
-            ))}
+                  <span className="pm-side">
+                    {p.missing ? (
+                      <span className="badge err">폴더 없음</span>
+                    ) : (
+                      <span className="badge gray">{p.closed === null ? STAGE_LABELS[p.stage] : CLOSE_LABELS[p.closed.as]}</span>
+                    )}
+                  </span>
+                </button>
+              ))}
           </div>
           <div className="pm-sep" role="separator" />
           <button
