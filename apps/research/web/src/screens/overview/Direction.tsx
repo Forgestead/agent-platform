@@ -1,15 +1,17 @@
 import { CLAIM_STANDING_LABELS, type ClaimStatus, type GovernanceView } from '@api/harness.ts';
 import { useState } from 'react';
 
-import { api } from '../../lib/api.ts';
+import { api, errorText } from '../../lib/api.ts';
 import { useResource } from '../../lib/resource.ts';
 import { hrefOf } from '../../lib/router.ts';
 import { AppLink, Empty, Skeleton } from '../../ui/bits.tsx';
 import { Target } from '../../ui/icons.tsx';
 import { Modal } from '../../ui/Modal.tsx';
 import { CheckBadge } from '../../ui/team.tsx';
+import { toast } from '../../ui/toast.tsx';
 import { claimNotes, claimTone, coreOf } from './claim-status.ts';
 import { Governance } from './Governance.tsx';
+import { useLoop } from './LoopCard.tsx';
 
 /** 「연구 방향」: 핵심 질문과 하위 주장, 주장마다 지지와 반박, 검증 여부. 전체 기준 문서는 창으로 본다. 없으면 만드는 길을 보인다. */
 export function DirectionCard({ projectId, question }: { readonly projectId: number; readonly question: string | null }) {
@@ -22,7 +24,17 @@ export function DirectionCard({ projectId, question }: { readonly projectId: num
     kinds: ['h-task', 'h-approval', 'h-run', 'experiment', 'setup'],
     delay: 400,
   });
+  const loop = useLoop(projectId);
   const [open, setOpen] = useState(false);
+  const release = async (claim: string) => {
+    try {
+      const next = await api.harness.loop.release(projectId, claim);
+      loop.mutate(() => next);
+      toast(`주장 ${claim}의 작업을 다시 시작합니다.`, 'ok');
+    } catch (e) {
+      toast(errorText(e), 'err');
+    }
+  };
   const g = res.data;
   const core = g?.present === true ? coreOf(g, question) : null;
   return (
@@ -57,7 +69,7 @@ export function DirectionCard({ projectId, question }: { readonly projectId: num
           <p className="tm-core">{core}</p>
           <ul className="tm-claims">
             {(claims.data ?? []).map((c) => (
-              <Claim key={c.id} c={c} />
+              <Claim key={c.id} c={c} held={loop.data?.heldClaims.includes(c.id) === true} onRelease={() => void release(c.id)} />
             ))}
           </ul>
           {claims.error === null ? null : <div className="form-err">{claims.error}</div>}
@@ -71,7 +83,7 @@ export function DirectionCard({ projectId, question }: { readonly projectId: num
 }
 
 /** 하위 주장 한 줄: 처지, 근거 수와 검증된 수, 비어 있는 것. */
-function Claim({ c }: { readonly c: ClaimStatus }) {
+function Claim({ c, held, onRelease }: { readonly c: ClaimStatus; readonly held: boolean; readonly onRelease: () => void }) {
   return (
     <li>
       <b>{c.id}</b>
@@ -84,6 +96,14 @@ function Claim({ c }: { readonly c: ClaimStatus }) {
             </span>
           ))}
         </span>
+        {held ? (
+          <span className="tm-claim-n">
+            <span>새 작업을 멈춘 주장입니다.</span>
+            <button type="button" className="btn xs" onClick={onRelease}>
+              다시 시작
+            </button>
+          </span>
+        ) : null}
       </div>
       <CheckBadge label={CLAIM_STANDING_LABELS[c.standing]} tone={claimTone(c)} />
     </li>

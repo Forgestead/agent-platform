@@ -13,7 +13,7 @@ import { REFERENCES_DIR } from './pdf-file.ts';
 /**
  * 논문 파일(PDF, 노트, 서버가 만든 bib)이 실수로 커밋되어 GitHub 에 올라가지 않게 git 에서 제외한다. 파일은 그대로 둔다.
  * 사용자의 `.gitignore` 를 고치지 않고 그 클론에만 걸리는 `info/exclude` 에 적는다. 이 파일은 같은 클론의 작업 트리가 함께
- * 쓰므로 연구팀의 자동 커밋(`git add -A`)에도 걸린다. 이미 추적하는 파일에는 듣지 않아 {@link referenceGit} 이 따로 찾는다.
+ * 쓰므로 에이전트의 자동 커밋(`git add -A`)에도 걸린다. 이미 추적하는 파일에는 듣지 않아 {@link referenceGit} 이 따로 찾는다.
  */
 
 const GIT_TIMEOUT_MS = 5000;

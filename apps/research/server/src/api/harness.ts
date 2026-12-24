@@ -120,7 +120,19 @@ export const MAX_FIX_ROUNDS = 3;
 export const AUTONOMY_BUDGET = 8;
 
 /** 승인 요청 종류. 핵심 주장, 판정 기준, 규칙, 에이전트 지침, 범위 변경, 보호 파일 변경(작업이 고친 것), 그 밖 큰 결정. */
-export const APPROVAL_KINDS = ['charter', 'criteria', 'rule', 'agents', 'scope', 'protected-change', 'decision'] as const;
+export const APPROVAL_KINDS = [
+  'charter',
+  'criteria',
+  'rule',
+  'agents',
+  'scope',
+  'protected-change',
+  'decision',
+  'stuck',
+  'dispute',
+] as const;
+/** 서버만 올리는 승인 요청. 에이전트 도구로는 고를 수 없다. */
+export const SERVER_APPROVAL_KINDS: readonly ApprovalKind[] = ['protected-change', 'stuck', 'dispute'];
 export type ApprovalKind = (typeof APPROVAL_KINDS)[number];
 export const APPROVAL_KIND_LABELS: Readonly<Record<ApprovalKind, string>> = {
   charter: '핵심 주장',
@@ -130,9 +142,18 @@ export const APPROVAL_KIND_LABELS: Readonly<Record<ApprovalKind, string>> = {
   scope: '범위 변경',
   'protected-change': '보호 파일 변경',
   decision: '큰 결정',
+  stuck: '진전 없음',
+  dispute: '검증 불일치',
 };
 export const APPROVAL_STATES = ['PENDING', 'APPROVED', 'REJECTED'] as const;
 export type ApprovalState = (typeof APPROVAL_STATES)[number];
+
+/** 결정의 선택지. 고르면 그 뜻대로 이어 간다. */
+export interface ApprovalOption {
+  readonly label: string;
+  /** 고르면 어떻게 되는가. */
+  readonly effect: string;
+}
 
 /** 실험을 돌리는 PC 의 상태. 재지 못한 칸은 null. */
 export interface MachineState {
@@ -171,9 +192,9 @@ export const RUN_KINDS = ['measure', 'compute'] as const;
 export type RunKind = (typeof RUN_KINDS)[number];
 export const RUN_KIND_LABELS: Readonly<Record<RunKind, string>> = { measure: '측정 실험', compute: '계산 실험' };
 
-/** 시작하지 못하고 기다리는 까닭. `agents` 는 저절로 풀리고, `machine` 은 사람이 도울 수 있고, `offline` 은 서버가 켜져야 한다. */
+/** 시작하지 못하고 기다리는 까닭. `agents` 와 `hours` 는 저절로 풀리고, `machine` 은 사람이 도울 수 있고, `offline` 은 서버가 켜져야 한다. */
 export interface RunWait {
-  readonly kind: 'agents' | 'machine' | 'offline';
+  readonly kind: 'agents' | 'machine' | 'offline' | 'hours';
   readonly text: string;
 }
 /** 측정 도중의 방해. 회차를 지우지 않고 표시만 한다. */
@@ -201,7 +222,7 @@ export const RUN_STATE_LABELS: Readonly<Record<RunState, string>> = {
 };
 
 /**
- * 연구팀이 돌린 실험의 검증 표시. 실행이 끝나도 그 실험을 맡은 작업이 검증을 통과하기 전에는 검증된 결과가 아니다.
+ * 에이전트가 돌린 실험의 검증 표시. 실행이 끝나도 그 실험을 맡은 작업이 검증을 통과하기 전에는 검증된 결과가 아니다.
  * 도는 중이거나 실패한 실행은 결과가 없으므로 null(실행 상태만 보인다).
  */
 export function runCheck(run: RunState, task: TaskState | null): Check | null {
@@ -333,6 +354,12 @@ export interface ApprovalView {
   readonly proposal: string;
   readonly state: ApprovalState;
   readonly comment: string | null;
+  /** 이 결정이 걸린 주장. */
+  readonly claims: readonly string[];
+  /** 비어 있으면 승인과 거절만 있다. */
+  readonly options: readonly ApprovalOption[];
+  /** 고른 선택지의 번호. */
+  readonly choice: number | null;
   readonly createdAt: number;
   readonly decidedAt: number | null;
 }
@@ -377,7 +404,7 @@ export interface ManagerMessageView {
   readonly createdAt: number;
 }
 
-/** 대화의 Claude 가 낸 「연구팀에 맡기기」 제안의 상태: 제안됨, 맡김, 대화에서 계속. */
+/** 대화에서 나온 할 일: 답이 끝나기를 기다림, 진행 에이전트에게 넘김, 넘기지 않음(답이 실패했거나 옛 버전에서 대화로 계속한 것). */
 export type HandoffState = 'SUGGESTED' | 'SENT' | 'KEPT';
 export interface HandoffView {
   readonly id: number;
@@ -468,8 +495,80 @@ export interface HarnessStatusView {
   readonly reason: string | null;
   readonly autoMerge: boolean;
   readonly executor: string;
+  /** 역할별 모델. 없는 역할은 기본 모델을 쓴다. */
+  readonly models: RoleModels;
   readonly budgetLeft: number;
   readonly managerBusy: boolean;
+}
+
+/**
+ * 자동 진행. OFF 는 시작한 적이 없거나 끝낸 것이라 시킨 일만 이어서 하고, PAUSED 는 새 일을 시작하지 않는다.
+ */
+export const AUTO_MODES = ['OFF', 'ON', 'PAUSED'] as const;
+export type AutoMode = (typeof AUTO_MODES)[number];
+/** 하루에 스스로 고르는 일의 수(바퀴). */
+export const DEFAULT_DAILY_ROUNDS = 5;
+export const MAX_DAILY_ROUNDS = 50;
+/** 같은 주장에서 진전 없이 이만큼 돌면 방법을 바꾸게 하고, 이만큼 돌면 멈추고 사람에게 묻는다. */
+export const CHANGE_AFTER = 2;
+export const STOP_AFTER = 3;
+
+/** 하루 중의 시간대(시). from 이 to 보다 크면 밤을 넘긴다. */
+export interface HourRange {
+  readonly from: number;
+  readonly to: number;
+}
+export type RoleModels = Readonly<Partial<Record<Role, string>>>;
+
+/**
+ * 한 바퀴의 결과. progress 는 검증된 근거가 늘었거나 판정이 났거나 기준이 정해진 것(반박도 진전이다), none 은 진전 없음,
+ * skip 은 진전을 따지지 않는 것(문헌과 원고, 사람을 기다리는 일).
+ */
+export type ClaimResult = 'progress' | 'none' | 'skip';
+export const ROUND_OUTCOMES = ['progress', 'none', 'skip', 'idle', 'failed'] as const;
+export type RoundOutcome = (typeof ROUND_OUTCOMES)[number];
+export const ROUND_OUTCOME_LABELS: Readonly<Record<RoundOutcome, string>> = {
+  progress: '진전 있음',
+  none: '진전 없음',
+  skip: '완료',
+  idle: '할 일 없음',
+  failed: '실패',
+};
+export type RoundState = 'CHOOSING' | 'WORKING' | 'DONE';
+export interface RoundView {
+  readonly id: number;
+  readonly no: number;
+  /** 스스로 골랐는가, 사람이 시켰는가. */
+  readonly trigger: 'auto' | 'user';
+  readonly state: RoundState;
+  /** 이 일을 고른 이유. */
+  readonly reason: string;
+  readonly claims: readonly string[];
+  readonly tasks: readonly { readonly id: number; readonly title: string }[];
+  readonly outcome: RoundOutcome | null;
+  readonly outcomeLabel: string | null;
+  readonly startedAt: number;
+  readonly endedAt: number | null;
+}
+
+/** 다음 바퀴를 시작하지 않는 까닭. */
+export type LoopHold = 'limit' | 'hours' | 'usage' | 'idle' | 'failed';
+export interface LoopView {
+  readonly mode: AutoMode;
+  readonly dailyRounds: number;
+  readonly usedToday: number;
+  /** null 이면 하루 종일. */
+  readonly hours: HourRange | null;
+  readonly measureHours: HourRange | null;
+  readonly current: RoundView | null;
+  readonly hold: { readonly kind: LoopHold; readonly text: string } | null;
+  /** 마지막으로 정한 다음 할 일. */
+  readonly next: readonly string[];
+  readonly recent: readonly RoundView[];
+  /** 멈춘 주장(다시 시작할 수 있다). */
+  readonly heldClaims: readonly string[];
+  /** 지금 도는 실험 수(일시정지할 때 끝낼지 중단할지 묻는다). */
+  readonly activeRuns: number;
 }
 
 /** 작업 상세: 작업, 검증 보고서(차례마다), 그 작업의 실험 실행. */

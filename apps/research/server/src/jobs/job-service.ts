@@ -36,7 +36,7 @@ export interface JobServiceDeps {
   readonly model: string | null;
   /** 생각 수준. 없거나 null 이면 Claude Code 기본. */
   readonly effort?: string | null;
-  /** 대화의 Claude 에게 주는 연구팀의 지금 상태(`HandlerDeps.teamNote`). */
+  /** 대화의 Claude 에게 주는 에이전트의 지금 상태(`HandlerDeps.teamNote`). */
   readonly teamNote?: (projectId: number) => string;
   /** 기준 문서의 주장(`HandlerDeps.claims`). */
   readonly claims?: (projectId: number) => Promise<readonly ClaimRef[]>;
@@ -63,7 +63,7 @@ export const NO_RESULT = '결과 기록(record_experiment_result) 없이 끝났�
 const EVENT_PAGE = 2000;
 
 /**
- * 긴 작업(실험 실행, 맡긴 작업은 2시간까지)과 나란히 도는 줄. 대화의 두 모드는 세션 하나를 이어 쓰므로 한 줄에서 차례를 지키고,
+ * 긴 작업(실험 실행, 작업은 2시간까지)과 나란히 도는 줄. 대화의 두 모드는 세션 하나를 이어 쓰므로 한 줄에서 차례를 지키고,
  * Manager 와 「새 연구 시작하기」는 연구 폴더를 읽기만 하므로 따로 둔다.
  */
 export const SIDE_LANES: readonly (readonly string[])[] = [CHAT_KINDS, ['H_MANAGER'], SETUP_KINDS];

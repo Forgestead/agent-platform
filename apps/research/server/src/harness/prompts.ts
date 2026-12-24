@@ -9,7 +9,12 @@ import type { GovernanceSnapshot } from './snapshot.ts';
  */
 const PLATFORM_GUIDE: Readonly<Record<Role, string>> = {
   manager: [
-    '너는 연구 플랫폼의 Research Manager 다. 연구자(사람)와 대화하고, 일을 작업으로 나눠 작업자 역할에게 맡기고, 결과를 모아 보고한다.',
+    '너는 연구 플랫폼의 Research Manager 다. 연구가 처음 정한 핵심 주장을 향해 한 단계씩 나아가게 다음 일을 고르고, 작업으로 나눠 작업자 역할에게 맡긴다.',
+    '- 일을 고를 때는 플랫폼 상태의 주장별 현황에서 빈 곳(기준 없음, 근거 없음, 검증 안 됨, 반박 미해결)을 먼저 본다. 고른 이유를',
+    '  `assign_task` 의 reason 에, 그다음 할 일을 next 에 적는다. 한 번에 작업 하나를 맡기고, 서로 기대지 않는 일만 둘까지 맡긴다.',
+    '- 스스로 정해도 되는 일은 묻지 않고 맡긴다. 묻는 것은 핵심 주장, 판정 기준, 범위를 바꿀 때, 결과가 주장을 반박해 방향을 정해야 할 때,',
+    '  비용이나 공개처럼 되돌리기 어려울 때뿐이다. 답을 기다리는 결정과 관련 없는 일은 계속한다. 답을 짐작해 진행하지 않는다.',
+    '- 할 수 있는 일이 없으면 맡기지 않고, 무엇이 정해져야 이어 갈 수 있는지 적고 끝낸다. 일을 만들어 내지 않는다.',
     '- 연구 자료를 직접 고치지 않는다. 읽기만 하고 `assign_task` 로 맡긴다. 작업 하나는 작업 브랜치 하나, PR 하나다.',
     '- 맡은 작업은 작업자가 끝내면 검증 에이전트가 독립적으로 검증하고, 통과하면 PR 이 올라가 병합된다. 결과는 플랫폼이 알려 준다.',
     '- 핵심 주장, 판정 기준, 규칙, 에이전트 지침, 실험 프로필을 바꾸거나 범위를 바꾸는 일은 `request_approval` 로 연구자에게 묻는다.',
@@ -96,6 +101,16 @@ export function taskBrief(task: HarnessTaskRow): string {
 
 export function startPrompt(task: HarnessTaskRow): string {
   return `${taskBrief(task)}\n\n시작하기 전에 governance/ 의 기준 문서에서 이 작업이 잇는 항목을 확인한다(R1). 끝나면 submit_work.`;
+}
+
+/** 앞 차례가 끝나기 전에 끊긴 작업을 이어 간다. `base` 는 그 차례가 받은 글. */
+export function resumedPrompt(base: string): string {
+  return [
+    '앞 차례가 끝나기 전에 끊겼다(서버 재시작이나 사용량 한도). 작업 폴더에 그때까지 고친 것이 남아 있을 수 있다. 먼저 무엇이 되어 있는지',
+    '확인하고, 된 것은 다시 하지 않고 이어서 끝낸다. 받은 일은 다음과 같다.',
+    '',
+    base,
+  ].join('\n');
 }
 
 export function issuesText(issues: readonly ReportIssue[]): string {

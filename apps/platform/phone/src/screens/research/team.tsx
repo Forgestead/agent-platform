@@ -1,5 +1,3 @@
-import { useState } from 'react';
-
 import { type Handoff, type LabRun, type LabTask, roleName, runBadge, stepTones, TASK_STEPS, taskBadge } from '../../lib/research.ts';
 import { href } from '../../lib/route.ts';
 import { useHub } from '../../ui/hub-context.tsx';
@@ -22,7 +20,7 @@ export function TaskSteps({ t }: { readonly t: LabTask }) {
   );
 }
 
-/** 맡긴 작업 하나. 누르면 제출 내용과 검증 보고서가 있는 상세로 간다 */
+/** 작업 하나. 누르면 제출 내용과 검증 보고서가 있는 상세로 간다 */
 export function TaskCard({ project, t }: { readonly project: number; readonly t: LabTask }) {
   return (
     <a className="card" href={href('research', project, 'task', t.id)}>
@@ -31,14 +29,14 @@ export function TaskCard({ project, t }: { readonly project: number; readonly t:
       </p>
       <TaskSteps t={t} />
       <p className="muted">
-        연구팀, {roleName(t.role)}
+        {roleName(t.role)}
         {t.note === undefined ? '' : `. ${t.note}`}
       </p>
     </a>
   );
 }
 
-/** 연구팀의 실험 하나. `task` 는 맡은 작업으로 가는 링크를 달 프로젝트다(작업 상세 안에서는 주지 않는다) */
+/** 에이전트의 실험 하나. `task` 는 맡은 작업으로 가는 링크를 달 프로젝트다(작업 상세 안에서는 주지 않는다) */
 export function RunRow({
   r,
   path,
@@ -59,13 +57,13 @@ export function RunRow({
         {r.taskTitle ?? r.profile} <Badge tone={badge.tone}>{badge.label}</Badge>
       </p>
       <p className="muted">
-        연구팀, {r.profile}, {r.total === null ? `${r.done}회 완료` : `${r.total}회 중 ${r.done}회 완료`}
+        에이전트, {r.profile}, {r.total === null ? `${r.done}회 완료` : `${r.total}회 중 ${r.done}회 완료`}
       </p>
       {r.error !== null && <p className="error">{r.error}</p>}
       <div className="actions">
         {task !== undefined && r.taskId !== null && (
           <a className="btn plain" href={href('research', task, 'task', r.taskId)}>
-            맡긴 작업 보기
+            작업 보기
           </a>
         )}
         {live && (
@@ -86,45 +84,15 @@ export function RunRow({
   );
 }
 
-/** 답 아래의 맡기기 제안. 「맡기기」를 눌러야 연구팀이 시작한다 */
-export function HandoffCard({
-  h,
-  path,
-  enabled,
-  reload,
-}: {
-  readonly h: Handoff;
-  readonly path: string;
-  readonly enabled: boolean;
-  readonly reload: () => Promise<void>;
-}) {
-  const hub = useHub();
-  const [text, setText] = useState(h.brief);
-  if (h.state !== 'SUGGESTED') {
-    return <p className="muted">{h.state === 'SENT' ? `연구팀에 맡김: ${h.sentText ?? h.brief}` : '맡기지 않고 대화로 이어 갑니다.'}</p>;
-  }
-  const answer = async (accept: boolean): Promise<string | void> => {
-    await hub.act('research', 'POST', `${path}/${h.id}`, { accept, text: accept ? text.trim() : '' });
-    await reload();
-    return accept ? '연구팀에 맡겼습니다.' : undefined;
-  };
+/** 답이 남긴 할 일. 답이 끝나면 자동으로 이어진다 */
+export function NextWork({ h }: { readonly h: Handoff }) {
   return (
     <div className="card">
-      <p className="card-title">이 일은 연구팀에 맡길까요?</p>
-      <p>{h.reason}</p>
-      <label className="field">
-        맡길 내용
-        <textarea rows={4} value={text} onChange={(e) => setText(e.target.value)} />
-      </label>
-      <p className="muted">
-        {enabled ? '이 대화에서 정한 내용도 함께 전달합니다.' : '지금은 연구팀에 맡길 수 없습니다. PC에서 확인하세요.'}
-      </p>
-      <div className="actions">
-        <Act kind="main" disabled={!enabled || text.trim() === ''} run={() => answer(true)}>
-          맡기기
-        </Act>
-        <Act run={() => answer(false)}>여기서 계속하기</Act>
-      </div>
+      <p className="card-title">이어서 할 일: {h.title}</p>
+      <p>{h.sentText ?? h.brief}</p>
+      {h.state !== 'SENT' && (
+        <p className="muted">{h.state === 'KEPT' ? '이 할 일은 시작하지 않았습니다.' : '이 답이 끝나면 시작합니다.'}</p>
+      )}
     </div>
   );
 }

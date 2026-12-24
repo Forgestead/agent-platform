@@ -1,26 +1,35 @@
 import { sql } from 'drizzle-orm';
 import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
-import type {
-  ApprovalKind,
-  ApprovalState,
-  BlindValue,
-  Comparison,
-  Disturbance,
-  HandoffState,
-  MachineState,
-  RecheckItem,
-  ReportIssue,
-  RunKind,
-  RunPurpose,
-  RunState,
-  RunWait,
-  ServerCheck,
-  Submission,
-  TaskState,
-  Verdict,
-  WorkerRole,
+import {
+  type ApprovalKind,
+  type ApprovalOption,
+  type ApprovalState,
+  type AutoMode,
+  type BlindValue,
+  type ClaimResult,
+  type Comparison,
+  DEFAULT_DAILY_ROUNDS,
+  type Disturbance,
+  type HandoffState,
+  type HourRange,
+  type MachineState,
+  type RecheckItem,
+  type ReportIssue,
+  type RoleModels,
+  type RoundOutcome,
+  type RoundState,
+  type RunKind,
+  type RunPurpose,
+  type RunState,
+  type RunWait,
+  type ServerCheck,
+  type Submission,
+  type TaskState,
+  type Verdict,
+  type WorkerRole,
 } from '../api/harness.ts';
+import type { ClaimMark } from '../harness/loop-progress.ts';
 import { project } from './schema.ts';
 
 /**
@@ -49,6 +58,14 @@ export const harnessProject = sqliteTable('harness_project', {
   executor: text('executor').notNull().default('local'),
   /** 사람 메시지 뒤 Manager 가 스스로 이어 갈 수 있는 남은 차례. */
   budgetLeft: integer('budget_left').notNull().default(0),
+  /** 자동 진행. */
+  auto: text('auto').$type<AutoMode>().notNull().default('OFF'),
+  dailyRounds: integer('daily_rounds').notNull().default(DEFAULT_DAILY_ROUNDS),
+  /** 스스로 일을 고르는 시간대와 측정 실험을 시작하는 시간대. null 이면 하루 종일. */
+  hours: text('hours', { mode: 'json' }).$type<HourRange>(),
+  measureHours: text('measure_hours', { mode: 'json' }).$type<HourRange>(),
+  /** 역할별 모델. */
+  models: text('models', { mode: 'json' }).$type<RoleModels>(),
 });
 
 /** Manager 대화 기록(사람, Manager, 플랫폼 알림). */
@@ -91,6 +108,8 @@ export const harnessTask = sqliteTable(
     prNumber: integer('pr_number'),
     prUrl: text('pr_url'),
     error: text('error'),
+    /** 서버를 다시 시작해 이어서 한 횟수. */
+    restarts: integer('restarts').notNull().default(0),
     createdAt: created(),
     updatedAt: time('updated_at').notNull().default(NOW_MS),
   },
@@ -167,6 +186,10 @@ export const harnessApproval = sqliteTable(
     proposal: text('proposal').notNull(),
     state: text('state').$type<ApprovalState>().notNull().default('PENDING'),
     comment: text('comment'),
+    /** 이 결정이 걸린 주장. */
+    claims: text('claims', { mode: 'json' }).$type<string[]>(),
+    options: text('options', { mode: 'json' }).$type<ApprovalOption[]>(),
+    choice: integer('choice'),
     createdAt: created(),
     decidedAt: time('decided_at'),
   },
@@ -236,7 +259,32 @@ export const harnessFollowup = sqliteTable(
   (t) => [index('idx_harness_followup_project').on(t.projectId, t.id)],
 );
 
-/** 대화의 Claude 가 낸 「연구팀에 맡기기」 제안. 맡기는 것은 사람의 요청뿐이다. */
+/** 자동 진행의 한 바퀴: 고르기, 작업, 검증, 진전 판단. */
+export const harnessRound = sqliteTable(
+  'harness_round',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    projectId: projectRef(),
+    no: integer('no').notNull(),
+    trigger: text('trigger').$type<'auto' | 'user'>().notNull(),
+    state: text('state').$type<RoundState>().notNull(),
+    reason: text('reason').notNull().default(''),
+    next: text('next', { mode: 'json' }).$type<string[]>().notNull(),
+    claims: text('claims', { mode: 'json' }).$type<string[]>().notNull(),
+    taskIds: text('task_ids', { mode: 'json' }).$type<number[]>().notNull(),
+    /** 시작할 때 주장마다의 기록. 끝났을 때와 견줘 진전을 본다. */
+    before: text('before', { mode: 'json' }).$type<Record<string, ClaimMark>>(),
+    results: text('results', { mode: 'json' }).$type<Record<string, ClaimResult>>(),
+    outcome: text('outcome').$type<RoundOutcome>(),
+    /** 할 일이 없어 쉴 때까지 본 마지막 알림. 그 뒤에 새 알림이 오면 다시 고른다. */
+    seen: integer('seen'),
+    startedAt: time('started_at').notNull(),
+    endedAt: time('ended_at'),
+  },
+  (t) => [index('idx_harness_round_project').on(t.projectId, t.id)],
+);
+
+/** 대화에서 나와 진행 에이전트에게 넘긴 할 일. 답이 끝나면 저절로 넘어간다. */
 export const harnessHandoff = sqliteTable(
   'harness_handoff',
   {
@@ -257,6 +305,7 @@ export const harnessHandoff = sqliteTable(
   (t) => [index('idx_harness_handoff_project').on(t.projectId, t.id)],
 );
 
+export type HarnessRoundRow = typeof harnessRound.$inferSelect;
 export type ExperimentServerRow = typeof experimentServer.$inferSelect;
 export type HarnessHandoffRow = typeof harnessHandoff.$inferSelect;
 export type HarnessProjectRow = typeof harnessProject.$inferSelect;

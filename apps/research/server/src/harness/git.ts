@@ -52,6 +52,8 @@ export interface GitOps {
   diff(worktree: string, base: string, head: string, maxChars: number): Promise<string>;
   /** rev 의 파일 내용. 없으면 null. */
   show(worktree: string, rev: string, path: string): Promise<string | null>;
+  /** 지금 커밋. */
+  head(worktree: string): Promise<string>;
   push(worktree: string, branch: string): Promise<void>;
   /** origin 의 `owner/repo`. GitHub 가 아니면 null. */
   remoteSlug(root: string): Promise<string | null>;
@@ -153,6 +155,10 @@ export class LocalGit implements GitOps {
   async show(worktree: string, rev: string, path: string): Promise<string | null> {
     const r = await git(['show', `${rev}:${path}`], worktree);
     return r.code === 0 ? r.out : null;
+  }
+
+  async head(worktree: string): Promise<string> {
+    return (await must(['rev-parse', 'HEAD'], worktree)).trim();
   }
 
   async push(worktree: string, branch: string): Promise<void> {

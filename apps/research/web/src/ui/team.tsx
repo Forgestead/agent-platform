@@ -1,6 +1,6 @@
 import { type Check, type CheckTone, TASK_STEPS, type TaskView } from '@api/harness.ts';
 
-/** 연구팀(에이전트)이 한 일의 표시. 라벨과 색은 서버의 `taskProgress`, `runCheck` 가 정하고 화면은 그리기만 한다. */
+/** 에이전트가 한 일의 표시. 라벨과 색은 서버의 `taskProgress`, `runCheck` 가 정하고 화면은 그리기만 한다. */
 
 const TONE_CLS: Readonly<Record<CheckTone, string>> = { busy: 'run', wait: 'wait', ok: 'ok', bad: 'err', plain: 'gray' };
 
@@ -14,9 +14,9 @@ export function CheckBadge({ label, tone, spin = false }: Check & { readonly spi
   );
 }
 
-/** 누가 한 일인지: 연구팀(검증을 거친다) 또는 직접 실행. */
+/** 누가 한 일인지: 자동 흐름의 에이전트(검증을 거친다) 또는 직접 실행. */
 export function ByChip({ team }: { readonly team: boolean }) {
-  return <span className={`chip sm${team ? ' accent' : ''}`}>{team ? '연구팀' : '직접 실행'}</span>;
+  return <span className={`chip sm${team ? ' accent' : ''}`}>{team ? '에이전트' : '직접 실행'}</span>;
 }
 
 export type StepState = 'done' | 'now' | 'wait' | 'todo';

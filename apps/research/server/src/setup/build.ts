@@ -107,7 +107,7 @@ async function requireRepo(root: string, files: readonly SetupFile[]): Promise<v
   const branch = (await git(['symbolic-ref', '--short', 'HEAD'], root)).out.trim();
   if (branch !== 'main') {
     throw new InputError(
-      `지금 브랜치가 ${branch === '' ? '없습니다' : `${branch}입니다`}. 연구팀은 main을 기준으로 일합니다. main으로 바꾼 뒤 다시 시도해 주세요.`,
+      `지금 브랜치가 ${branch === '' ? '없습니다' : `${branch}입니다`}. 에이전트는 main을 기준으로 일합니다. main으로 바꾼 뒤 다시 시도해 주세요.`,
     );
   }
   const hooks = (await git(['config', '--get', 'core.hooksPath'], root)).out.trim();

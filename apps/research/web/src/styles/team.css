@@ -1,4 +1,4 @@
-/* 연구팀(에이전트)의 일: 맡긴 작업과 승인(현황), 연구 파일과 진행 카드(대화), 연구팀의 실험(실험). 클래스는 모두 tm- 로 시작한다. */
+/* 에이전트의 일: 자동 진행과 작업과 승인(현황), 연구 파일과 진행 카드(대화), 에이전트의 실험(실험). 클래스는 모두 tm- 로 시작한다. */
 :root {
   /* 시계열 선 색(노드마다). 어두운 면에서 서로 구분되고 면 대비 3:1 을 넘는 값 */
   --tm-s1: #4c9bf5; --tm-s2: #f59e0b; --tm-s3: #34d399; --tm-s4: #f472b6; --tm-s5: #a78bfa; --tm-s6: #fb7185;
@@ -35,7 +35,26 @@
 .tm-past { margin-top: 12px; }
 .tm-past-l { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
 
-/* 맡긴 작업 */
+/* 자동 진행 */
+.lp { display: flex; flex-direction: column; gap: 10px; }
+.lp .card-h { margin: 0; flex-wrap: wrap; }
+.lp-used { font-size: 13px; font-weight: 500; color: var(--text2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lp-now { display: flex; flex-direction: column; gap: 4px; }
+.lp-next { font-size: 13px; line-height: 1.55; }
+.lp-next ul { margin: 2px 0 0; padding-left: 18px; }
+.lp-recent { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 12px; font-size: 12.5px; }
+.lp-recent li { display: flex; flex-direction: column; gap: 2px; }
+.lp-num { width: 90px; }
+.lp-range { font-size: 13px; }
+.lp-range select { width: auto; }
+.tm-models { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap: 10px; margin-top: 8px; }
+.tm-models label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
+.tm-opts { grid-column: 1 / -1; border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.tm-opts label { display: flex; gap: 8px; align-items: baseline; font-size: 13.5px; line-height: 1.5; }
+.tm-opts label span { display: flex; flex-direction: column; }
+.tm-opts .muted { font-size: 12.5px; }
+
+/* 작업 */
 .tm-tasks { list-style: none; margin: 0; padding: 0; }
 .tm-tasks > li { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); }
 .tm-task-h { display: flex; align-items: baseline; gap: 8px; font-size: 12.5px; }
@@ -78,7 +97,7 @@ a.tm-task-t:hover { color: var(--accent); }
   .tm-files { position: fixed; top: 0; right: 0; z-index: 61; height: 100dvh; width: min(380px, 92vw); box-shadow: -12px 0 32px -16px rgba(0,0,0,.5); }
 }
 
-/* 대화 안의 연구팀 */
+/* 대화 안의 작업 */
 .tm-flow { display: flex; flex-direction: column; gap: 10px; }
 .tm-hand { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 12px; font-size: 13.5px; line-height: 1.55;
            border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
@@ -118,7 +137,7 @@ a.tm-task-t:hover { color: var(--accent); }
 .tm-issues td { font-size: 12px; vertical-align: top; }
 .tm-rechecks { margin: 6px 0 0; padding-left: 0; list-style: none; font-size: 12.5px; display: flex; flex-direction: column; gap: 4px; }
 
-/* 연구팀의 실험 */
+/* 에이전트의 실험 */
 .tm-prog { display: block; height: 4px; border-radius: 4px; background: var(--meter-track); overflow: hidden; }
 .tm-prog-fill { display: block; height: 100%; background: var(--series-1); }
 .tm-rundetail { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
@@ -149,7 +168,7 @@ a.tm-task-t:hover { color: var(--accent); }
 .tm-key.s2 { background: var(--tm-s2); } .tm-key.s3 { background: var(--tm-s3); } .tm-key.s4 { background: var(--tm-s4); }
 .tm-key.s5 { background: var(--tm-s5); } .tm-key.s6 { background: var(--tm-s6); }
 
-/* 기준 문서, 프로젝트 설정의 연구팀 */
+/* 기준 문서, 프로젝트 설정의 에이전트 */
 .tm-gov { display: flex; flex-direction: column; gap: 12px; }
 .tm-entries { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .tm-entry { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--surface); font-size: 13px; display: flex; flex-direction: column; gap: 6px; }

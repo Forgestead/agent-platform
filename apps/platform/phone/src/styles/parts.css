@@ -293,7 +293,7 @@ a.usage:active {
   align-items: center;
   justify-content: space-between;
 }
-/* 연구팀에 맡긴 일의 단계(작업, 검증, PR, 반영). 색과 함께 단계 이름을 적는다 */
+/* 연구 작업의 단계(작업, 검증, PR, 반영). 색과 함께 단계 이름을 적는다 */
 .stages {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

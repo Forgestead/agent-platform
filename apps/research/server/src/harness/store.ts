@@ -1,7 +1,8 @@
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne } from 'drizzle-orm';
 
 import {
   type ApprovalKind,
+  type ApprovalOption,
   type Attempt,
   AUTONOMY_BUDGET,
   type BlindValue,
@@ -21,6 +22,7 @@ import {
 } from '../api/harness.ts';
 import type { ResearchDb } from '../db/open.ts';
 import {
+  experiment,
   harnessApproval,
   type HarnessApprovalRow,
   harnessBlind,
@@ -39,6 +41,7 @@ import {
 } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';
+import type { ClaimTrial } from './claim-status.ts';
 import { attemptOf, runView } from './views.ts';
 
 /** 하네스 표 읽기, 쓰기. 바꿀 때마다 기록 알림(`h-*`)을 낸다(화면이 다시 읽는다). */
@@ -94,12 +97,34 @@ export class HarnessStore {
     return true;
   }
 
+  /** 자동 진행을 켠 연구. */
+  autoProjects(): number[] {
+    return this.#db
+      .select({ id: harnessProject.projectId })
+      .from(harnessProject)
+      .where(eq(harnessProject.auto, 'ON'))
+      .all()
+      .map((r) => r.id);
+  }
+
   // ── Manager 대화
 
   addMessage(projectId: number, author: 'user' | 'manager' | 'system', text: string, jobId: number | null = null): ManagerMessageView {
     const row = this.#db.insert(harnessMessage).values({ projectId, author, text, jobId }).returning().get();
     this.#events.publish(projectId, 'h-message', row.id, jobId);
     return { id: row.id, author: row.author, text: row.text, jobId: row.jobId, createdAt: row.createdAt.getTime() };
+  }
+
+  /** 사람의 말이나 플랫폼 알림 가운데 마지막 것의 번호. */
+  lastNews(projectId: number): number {
+    const last = this.#db
+      .select({ id: harnessMessage.id })
+      .from(harnessMessage)
+      .where(and(eq(harnessMessage.projectId, projectId), ne(harnessMessage.author, 'manager')))
+      .orderBy(desc(harnessMessage.id))
+      .limit(1)
+      .get();
+    return last?.id ?? 0;
   }
 
   messages(projectId: number, limit = 200): ManagerMessageView[] {
@@ -253,6 +278,8 @@ export class HarnessStore {
     title: string;
     reason: string;
     proposal: string;
+    claims?: string[];
+    options?: ApprovalOption[];
   }): HarnessApprovalRow {
     const row = this.#db.insert(harnessApproval).values(input).returning().get();
     this.#events.publish(input.projectId, 'h-approval', row.id);
@@ -277,10 +304,17 @@ export class HarnessStore {
       .all();
   }
 
-  decideApproval(id: number, approved: boolean, comment: string | null): HarnessApprovalRow {
+  updateApproval(id: number, patch: Partial<Pick<HarnessApprovalRow, 'choice' | 'decidedAt'>>): void {
+    const row = this.#db.update(harnessApproval).set(patch).where(eq(harnessApproval.id, id)).returning().get();
+    if (row !== undefined) {
+      this.#events.publish(row.projectId, 'h-approval', id);
+    }
+  }
+
+  decideApproval(id: number, approved: boolean, comment: string | null, choice: number | null = null): HarnessApprovalRow {
     const row = this.#db
       .update(harnessApproval)
-      .set({ state: approved ? 'APPROVED' : 'REJECTED', comment, decidedAt: new Date(this.#now()) })
+      .set({ state: approved ? 'APPROVED' : 'REJECTED', comment, choice, decidedAt: new Date(this.#now()) })
       .where(and(eq(harnessApproval.id, id), eq(harnessApproval.state, 'PENDING')))
       .returning()
       .get();
@@ -324,6 +358,15 @@ export class HarnessStore {
 
   runs(projectId: number, limit = 100): HarnessRunRow[] {
     return this.#db.select().from(harnessRun).where(eq(harnessRun.projectId, projectId)).orderBy(desc(harnessRun.id)).limit(limit).all();
+  }
+
+  /** 주장을 시험한 실험(맡은 것과 직접 실행한 것). */
+  trials(projectId: number): ClaimTrial[] {
+    const mine = this.#db.select().from(experiment).where(eq(experiment.projectId, projectId)).all();
+    return [
+      ...this.runs(projectId, 10_000).map((r) => ({ claims: r.claims ?? [], judge: r.purpose === 'judge' })),
+      ...mine.filter((e) => e.startedAt !== null).map((e) => ({ claims: e.claims ?? [], judge: e.purpose === 'judge' })),
+    ];
   }
 
   /** 그 작업이 돌린 실험 전부(돌린 차례). */

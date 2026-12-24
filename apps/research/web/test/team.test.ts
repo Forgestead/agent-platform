@@ -39,7 +39,7 @@ test('단계 막대: 지난 단계는 끝남, 서 있는 단계는 진행 중이
   expect(bar('FAILED')).toBeNull();
 });
 
-test('맡긴 작업: 진행 중인 것은 모두 앞에, 끝난 것은 최근 3개만', () => {
+test('작업: 진행 중인 것은 모두 앞에, 끝난 것은 최근 3개만', () => {
   const tasks = [
     task(9, 'WORKING'),
     task(8, 'MERGED', 1),
@@ -60,7 +60,7 @@ test('작업 설명: 도는 실험이 있으면 그 진행, 고치는 중이면 
   expect(taskNote(task(3, 'FIXING'), [])).toStartWith('설명 (수정 2/');
 });
 
-test('실험 목록: 직접 실행과 연구팀을 최근 것부터 섞고, 고르면 한쪽만', () => {
+test('실험 목록: 직접 실행과 에이전트를 최근 것부터 섞고, 고르면 한쪽만', () => {
   const exps = [exp(1, 10), exp(2, null, 30)];
   const runs = [run(5, { startedAt: 20 })];
   expect(experimentRows(exps, runs, 'all').map((r) => r.key)).toEqual(['e2', 'r5', 'e1']);
@@ -68,7 +68,7 @@ test('실험 목록: 직접 실행과 연구팀을 최근 것부터 섞고, 고�
   expect(experimentRows(exps, runs, 'team').map((r) => r.key)).toEqual(['r5']);
 });
 
-test('연구팀 실험: 끝난 실행은 「완료」가 아니라 검증 표시를 보인다', () => {
+test('에이전트 실험: 끝난 실행은 「완료」가 아니라 검증 표시를 보인다', () => {
   const verified = { label: '검증 통과', tone: 'ok' } as const;
   const before = { label: '검증 전', tone: 'plain' } as const;
   expect(runBadge(run(1, { check: before }))).toEqual(before);

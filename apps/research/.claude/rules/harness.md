@@ -4,7 +4,9 @@ paths:
   - "server/src/http/harness-routes.ts"
   - "server/src/api/harness.ts"
   - "server/test/harness-*.test.ts"
+  - "server/test/research-loop.test.ts"
   - "server/test/support/study.ts"
+  - "server/test/support/harness.ts"
   - "server/src/api/flow.ts"
   - "server/test/flow.test.ts"
   - "web/src/ui/team.tsx"
@@ -13,15 +15,16 @@ paths:
   - "web/src/screens/experiments/TeamRun.tsx"
 ---
 
-# 연구팀(하네스)
+# 연구 하네스
 
 설계와 이유는 `docs/plans/2026-12-21-research-harness.md`, 화면을 네 메뉴로 나눈 것은 `docs/plans/2026-12-24-four-menus.md` 에
-있다. 화면에서는 「연구팀」이라고 부른다.
+있고, 스스로 도는 흐름은 `docs/plans/2026-12-25-research-loop.md` 에 있다. 화면에서 에이전트 묶음에 따로 이름을 붙이지 않고, 일을 넘기는 단추를
+두지 않는다.
 
 ## 권한
 
 - 역할 7개의 도구, 권한, 샌드박스는 `server/src/harness/roles.ts` 의 `ROLE_SPECS` 한 곳에서 정한다.
-  바꾸면 `server/test/harness-roles.test.ts` 와 `README.md` 의 연구팀 표를 함께 고친다.
+  바꾸면 `server/test/harness-roles.test.ts` 와 `README.md` 의 역할 표를 함께 고친다.
 - 검증 역할은 `Edit`, `Write` 를 금지하고 셸은 작업 트리 전체를 쓰기 금지로 둔다(연구 저장소 규칙 R5).
 - 작업자는 보호 파일(`server/src/harness/governance.ts` 의 `PROTECTED`) 편집을 금지한다. 승인된 작업만 푼다(R2).
 - 모든 역할에 `find_papers` 가 있다. 플랫폼 DB 를 읽을 뿐이고, 논문 파일을 작업 트리에 복사하지 않는다(PR 에 섞이지 않게).
@@ -46,11 +49,20 @@ paths:
   않는다).
 - 시도 횟수와 주장별 근거 수(`claim-status.ts`)는 서버가 센다. 에이전트가 적은 숫자를 쓰지 않는다.
 
-## 맡기기와 표시
+## 스스로 도는 흐름
 
-- 대화의 Claude 는 `suggest_handoff` 로 제안만 남긴다. 사람이 「맡기기」를 눌러야(`harness/handoffs`) Manager 차례가 시작된다.
-  대화 내용은 자료로만 넘기고 승인으로 쓰지 않는다. 승인은 승인 카드로만 한다(R2).
-- 대화 차례, 연구팀의 글, 작업, 제안을 한 줄로 합치는 것은 `flow.ts`(`GET /api/projects/:id/flow`)다. 모바일도 같은 것을 읽는다.
+- 언제 시작하고 멈출지는 `loop.ts` 가 정한다(하루 한도, 시간대, 사용량 한도, 일시정지). 진행 에이전트는 무엇을 할지만 고른다.
+  프롬프트에 횟수나 시간을 지키라고 적어 대신하지 않는다.
+- 진전은 `loop-progress.ts` 의 순수 함수가 기준 문서와 검증 지문으로 잰다. 에이전트의 말로 진전을 정하지 않는다. 반박도 진전이다.
+- 멈춘 주장의 규칙은 `stuck.ts` 한 곳이다. 선택지의 순서가 뜻을 가지므로 순서를 바꾸지 않는다(저장된 `choice` 가 번호다).
+- 한 연구의 판단은 `ResearchLoop` 의 줄에서 차례로 한다. 바퀴를 줄 밖에서 만들거나 닫지 않는다.
+- 끊긴 차례(재시작, 사용량 한도)는 `TaskFlow.recover` 와 `wake` 가 같은 세션으로 잇는다. 서버를 끄는 중의 중단을 취소로 적지 않는다.
+- 대화의 Claude 는 `start_work` 로 할 일을 남기고, 답이 끝나면 `HarnessService.onChatEnded` 가 넘긴다. 대화 내용은 자료로만 넘기고
+  승인으로 쓰지 않는다. 승인은 승인 카드로만 한다(R2).
+
+## 표시
+
+- 대화 차례, 진행 에이전트의 글, 작업을 한 줄로 합치는 것은 `flow.ts`(`GET /api/projects/:id/flow`)다. 모바일도 같은 것을 읽는다.
 - 검증 표시(라벨과 단계)는 `server/src/api/harness.ts` 의 함수로만 정한다. 화면에서 작업 상태를 보고 따로 정하지 않는다.
   실패, 취소, 검증 전의 실험을 「검증 통과」로 보이지 않는다.
 - 옛 주소 `/lab` 은 `web/src/lib/router.ts` 의 `movedHref` 가 바꾼다. 이미 나간 알림이 그 주소를 갖고 있어 지우지 않는다.
@@ -58,4 +70,5 @@ paths:
 ## 시험
 
 - 흐름 시험(`server/test/harness-flow.test.ts`)은 진짜 git 과 맨 저장소, 가짜 GitHub(`test/support/study.ts`)로 돈다.
+- 자동 진행 시험(`server/test/research-loop.test.ts`)은 시각을 `setup({ now })` 로 준다. 순수 계산은 진짜 git 없이 본다.
 - 병합 뒤 정리와 Manager 알림은 뒤에서 돈다. 시험은 `merged()` 로 알림까지 기다린 뒤 끝낸다(닫힌 DB 오류가 난다).

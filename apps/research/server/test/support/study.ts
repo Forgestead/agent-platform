@@ -69,6 +69,8 @@ export class FakeHost implements GitHost {
   readonly prs: { head: string; title: string; body: string }[] = [];
   readonly merged: number[] = [];
   checksState: ChecksState = 'success';
+  /** 주면 병합할 때 이 맨 저장소의 main 을 그 브랜치로 옮긴다. */
+  origin: string | null = null;
 
   async createPr(_slug: string, input: { head: string; base: string; title: string; body: string }) {
     this.prs.push(input);
@@ -88,5 +90,9 @@ export class FakeHost implements GitHost {
 
   async merge(_slug: string, prNumber: number): Promise<void> {
     this.merged.push(prNumber);
+    const pr = this.prs[prNumber - 1];
+    if (this.origin !== null && pr !== undefined) {
+      await must(['git', 'update-ref', 'refs/heads/main', `refs/heads/${pr.head}`], this.origin);
+    }
   }
 }

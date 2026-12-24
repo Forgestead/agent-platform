@@ -1,9 +1,9 @@
-/** 실험 목록 한 줄기: 직접 실행한 실험과 연구팀의 실험을 최근 것부터 섞는다(순수 함수, 시험: test/team.test.ts). */
+/** 실험 목록 한 줄기: 직접 실행한 실험과 에이전트가 돌린 실험을 최근 것부터 섞는다(순수 함수, 시험: test/team.test.ts). */
 import type { Attempt, Check, MachineState, RunView } from '@api/harness.ts';
 import type { ExperimentView } from '@api/views.ts';
 
 export type Who = 'all' | 'mine' | 'team';
-export const WHO_LABELS: Readonly<Record<Who, string>> = { all: '전체', mine: '직접 실행', team: '연구팀' };
+export const WHO_LABELS: Readonly<Record<Who, string>> = { all: '전체', mine: '직접 실행', team: '에이전트' };
 
 export type ExperimentRow =
   | { readonly type: 'mine'; readonly key: string; readonly at: number; readonly e: ExperimentView }
@@ -15,7 +15,7 @@ export function experimentRows(exps: readonly ExperimentView[], runs: readonly R
   return [...(who === 'team' ? [] : mine), ...(who === 'mine' ? [] : team)].sort((a, b) => b.at - a.at);
 }
 
-/** 연구팀 실험의 배지. 끝난 실행은 검증 표시를, 그 밖에는 실행 상태를 보인다. */
+/** 에이전트 실험의 배지. 끝난 실행은 검증 표시를, 그 밖에는 실행 상태를 보인다. */
 export function runBadge(run: Pick<RunView, 'state' | 'stateLabel' | 'check' | 'wait'>): Check {
   if (run.check !== null) {
     return run.check;
@@ -27,7 +27,7 @@ export function runBadge(run: Pick<RunView, 'state' | 'stateLabel' | 'check' | '
   return { label: run.stateLabel, tone };
 }
 
-/** 연구팀 실험 결과를 어디까지 믿어도 되는지 한 줄. 결과가 없는 실행이면 null. */
+/** 에이전트 실험 결과를 어디까지 믿어도 되는지 한 줄. 결과가 없는 실행이면 null. */
 export function checkNote(check: Check | null): string | null {
   if (check === null) {
     return null;

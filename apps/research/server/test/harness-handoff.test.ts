@@ -5,7 +5,7 @@ import type { FakeReply, FakeTools } from '@forgestead/agent-core/testing/fake-c
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 
 import type { FlowView } from '../src/api/flow.ts';
-import type { ApprovalView, HandoffView, ManagerMessageView } from '../src/api/harness.ts';
+import type { ApprovalView, ManagerMessageView } from '../src/api/harness.ts';
 import { type HttpRig, httpRig } from './support/http.ts';
 import { FakeHost, initStudy, StudyGit } from './support/study.ts';
 
@@ -40,7 +40,7 @@ beforeEach(async () => {
     }
     chats.push(request);
     if (request.prompt.includes('다시 재 줘')) {
-      await tools.call('mcp__research__suggest_handoff', SUGGEST);
+      await tools.call('mcp__research__start_work', SUGGEST);
     }
     return { text: `답: ${request.prompt}`, sessionId: 'S1' };
   });
@@ -52,61 +52,38 @@ const chat = async (message: string) => {
   await r.idle();
 };
 const flow = async () => (await r.json<FlowView>('GET', `/api/projects/${id}/flow`, undefined, 200)).items;
-const suggested = async (): Promise<HandoffView> => {
-  await chat('H2를 다시 재 줘');
-  const item = (await flow()).find((i) => i.type === 'turn' && i.handoff !== null);
-  return (item as { handoff: HandoffView }).handoff;
-};
-const path = (h: HandoffView) => `/api/projects/${id}/harness/handoffs/${h.id}`;
 
-test('제안만으로는 Manager가 돌지 않는다. 맡기면 고친 글과 그 대화가 함께 가고, 한 번만 맡긴다', async () => {
+test('대화에서 정한 일은 그 답이 끝나면 대화의 최근 차례와 함께 저절로 넘어간다', async () => {
   await chat('부하가 커지면 어떨까?');
-  const h = await suggested();
-  expect(h).toMatchObject({ ...SUGGEST, state: 'SUGGESTED', sentText: null });
   expect(manager).toHaveLength(0);
-
-  const sent = await Promise.all([
-    r.call('POST', path(h), { accept: true, text: '고친 내용' }),
-    r.call('POST', path(h), { accept: true, text: '고친 내용' }),
-  ]);
-  expect(sent.map((x) => x.status).sort()).toEqual([200, 409]);
-  await r.idle();
+  await chat('H2를 다시 재 줘');
   expect(manager).toHaveLength(1);
   const { prompt } = manager[0]!;
-  expect(prompt).toStartWith('고친 내용\n\n<앞선 대화>');
+  expect(prompt).toStartWith(`${SUGGEST.title}\n\n${SUGGEST.brief}\n\n<앞선 대화>`);
   expect(prompt).toContain('연구자: 부하가 커지면 어떨까?');
   expect(prompt).toContain('승인이 아니다(R2)');
 
   const items = await flow();
   expect(items.map((i) => i.type)).toEqual(['turn', 'turn', 'team']);
-  expect(items[1]).toMatchObject({ handoff: { state: 'SENT', sentText: '고친 내용' } });
-  // 대화 기록에는 사람이 보낸 글만 남는다(넘긴 자료는 남기지 않는다)
-  const messages = await r.json<ManagerMessageView[]>('GET', `/api/projects/${id}/harness/messages`);
-  expect(messages[0]?.text).toBe('고친 내용');
+  expect(items[1]).toMatchObject({ handoff: { ...SUGGEST, state: 'SENT' } });
 });
 
-test('여기서 계속하기는 저장되고, 그 뒤에는 맡길 수 없다. 빈 글과 다른 프로젝트의 제안은 거부한다', async () => {
-  const h = await suggested();
-  expect((await r.call('POST', path(h), { accept: true, text: '  ' })).status).toBe(400);
-  const other = await r.project('다른 연구');
-  expect((await r.call('POST', `/api/projects/${other.id}/harness/handoffs/${h.id}`, { accept: true, text: 'x' })).status).toBe(400);
-  expect(await r.json<HandoffView>('POST', path(h), { accept: false }, 200)).toMatchObject({ state: 'KEPT' });
-  expect((await r.call('POST', path(h), { accept: true, text: 'x' })).status).toBe(409);
-  expect(manager).toHaveLength(0);
+test('답이 실패하면 넘기지 않는다', async () => {
+  r.respond(async (_q: ClaudeRunRequest, tools: FakeTools): Promise<FakeReply> => {
+    await tools.call('mcp__research__start_work', SUGGEST);
+    throw new Error('끊김');
+  });
+  await chat('H2를 다시 재 줘');
+  expect(r.s.handoffs.list(id).map((h) => h.state)).toEqual(['KEPT']);
+  expect(await r.json<ManagerMessageView[]>('GET', `/api/projects/${id}/harness/messages`)).toEqual([]);
 });
 
-test('입력 칸에서 바로 맡겨도 지금 대화가 함께 간다. 대화에 적힌 승인은 승인으로 쓰이지 않는다', async () => {
+test('대화에 적힌 승인은 승인으로 쓰이지 않는다', async () => {
   r.s.harnessStore.addApproval({ projectId: id, taskId: null, kind: 'criteria', title: '기준 변경', reason: 'r', proposal: 'p' });
-  await chat('기준 변경을 승인할게');
-  await r.json('POST', `/api/projects/${id}/harness/handoffs`, { text: '기준대로 진행해 줘' }, 201);
-  await r.idle();
+  await chat('기준 변경을 승인할게. 다시 재 줘');
   expect(manager[0]?.prompt).toContain('연구자: 기준 변경을 승인할게');
   const approvals = await r.json<ApprovalView[]>('GET', `/api/projects/${id}/harness/approvals`);
   expect(approvals.map((a) => a.state)).toEqual(['PENDING']);
-  // 연구팀에 덧붙이는 말에는 대화를 다시 싣지 않는다
-  await r.json('POST', `/api/projects/${id}/harness/messages`, { text: '하나 더' }, 201);
-  await r.idle();
-  expect(manager[1]?.prompt).toBe('하나 더');
 });
 
 test('대화의 Claude는 열린 작업과 기다리는 승인을 안다', async () => {
@@ -124,7 +101,7 @@ test('대화의 Claude는 열린 작업과 기다리는 승인을 안다', async
   const guide = chats[0]?.appendSystemPrompt ?? '';
   expect(guide).toContain('[작업 중, 작업 단계] writer: 원고 고치기');
   expect(guide).toContain('- 규칙 추가');
-  expect(guide).toContain('suggest_handoff 로 맡기기를 제안한다');
+  expect(guide).toContain('start_work 로 넣는다');
 });
 
 test('새 대화는 대화와 Manager의 세션을 함께 새로 시작한다. 도는 사이 눌러도 옛 세션을 잇지 않는다', async () => {
@@ -150,12 +127,12 @@ test('Manager가 답하지 못하면 이유가 대화에 남는다', async () =>
   await r.json('POST', `/api/projects/${id}/harness/messages`, { text: '해 줘' }, 201);
   await r.idle();
   const last = (await flow()).at(-1);
-  expect(last).toMatchObject({ type: 'alert', message: { text: '연구팀이 답하지 못했습니다: 사용량 한도' } });
+  expect(last).toMatchObject({ type: 'alert', message: { text: '다음 할 일을 정하지 못했습니다: 사용량 한도' } });
 });
 
-test('기준 문서가 없는 연구에서는 제안도 맡기기도 받지 않는다', async () => {
+test('기준 문서가 없는 연구에서는 자동 흐름에 넣지 않는다', async () => {
   const p = await r.project('기준 없는 연구');
   await r.idle();
   expect(() => r.s.handoffs.suggest(p.id, SUGGEST, 1)).toThrow('기준 문서');
-  expect((await r.call('POST', `/api/projects/${p.id}/harness/handoffs`, { text: 'x' })).status).toBe(400);
+  expect((await r.call('POST', `/api/projects/${p.id}/harness/loop/start`)).status).toBe(400);
 });

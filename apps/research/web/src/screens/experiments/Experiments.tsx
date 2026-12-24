@@ -18,8 +18,8 @@ import { TeamRun } from './TeamRun.tsx';
 const WHO = Object.keys(WHO_LABELS) as Who[];
 
 /**
- * ③ 실험: 왼쪽은 직접 실행한 실험과 연구팀의 실험을 섞은 목록, 오른쪽은 고른 실험의 상세(`/experiments?id=5`,
- * 연구팀은 `?run=2`). 고른 것이 없으면 지표 비교 차트를 보인다. 좁은 창에서는 목록과 상세 중 하나만 보인다.
+ * ③ 실험: 왼쪽은 직접 실행한 실험과 에이전트의 실험을 섞은 목록, 오른쪽은 고른 실험의 상세(`/experiments?id=5`,
+ * 에이전트의 실험은 `?run=2`). 고른 것이 없으면 지표 비교 차트를 보인다. 좁은 창에서는 목록과 상세 중 하나만 보인다.
  * 새 실험 창은 주소로 열린다(`/experiments?new=1`, 미리 채울 내용은 `idea`).
  */
 export function Experiments({ projectId }: { readonly projectId: number }) {

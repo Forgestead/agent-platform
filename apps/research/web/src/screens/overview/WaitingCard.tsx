@@ -7,7 +7,7 @@ import { ApprovalRow } from './Approvals.tsx';
 import { waitingItems } from './waiting.ts';
 
 /**
- * 「확인할 일」(현황 맨 위): 사람이 해야 다음으로 넘어가는 것만 모은다. 연구팀의 승인 요청은 이 자리에서 승인하거나 거절하고,
+ * 「확인할 일」(현황 맨 위): 사람이 해야 다음으로 넘어가는 것만 모은다. 승인 요청은 이 자리에서 정하고,
  * 승인 대기 실험, 대기 후보, 분석 실패는 그곳으로 가는 링크다. 하나도 없으면 카드가 없다.
  */
 export function WaitingCard({

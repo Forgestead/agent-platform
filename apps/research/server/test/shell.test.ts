@@ -45,7 +45,7 @@ test('소개서는 약속을 지키고, 폰에서 폴더 등록과 설정을 막
   expect(blocked('GET', '/api/projects')).toBe(false);
 });
 
-test('상태: 승인할 계획과 연구팀 승인은 내 차례, 끝난 작업은 알림', async () => {
+test('상태: 승인할 계획과 연구 결정은 내 차례, 끝난 작업은 알림', async () => {
   const p = await r.project('배치 연구');
   expect(await status()).toMatchObject({ health: { state: 'ok' }, turns: [], jobs: [], notices: [] });
   const exp = r.s.experiments.propose(p.id, plan);
@@ -64,10 +64,10 @@ test('상태: 승인할 계획과 연구팀 승인은 내 차례, 끝난 작업�
 
   const found = await status();
   expect(found.turns.map((t) => [t.title, t.ask, t.place, t.href]).sort()).toEqual([
-    ['규칙 추가', '연구팀 승인', '배치 연구', `/?project=${p.id}`],
+    ['규칙 추가', '연구 결정', '배치 연구', `/?project=${p.id}`],
     ['실험 01: 배치 크기', '실험 계획 승인', '배치 연구', `/experiments?project=${p.id}&id=${exp.id}`],
   ]);
-  expect(found.notices.map((n) => [n.title, n.level, n.push])).toEqual([['표 정리 사람 판단 필요', 'warn', '맡긴 작업 확인']]);
+  expect(found.notices.map((n) => [n.title, n.level, n.push])).toEqual([['표 정리 사람 판단 필요', 'warn', '연구 작업 확인']]);
 
   r.s.harnessStore.decideApproval(approval.id, true, null);
   r.s.experiments.approve(exp.id);
@@ -123,7 +123,7 @@ async function search(q: string): Promise<SearchResult> {
   return parsed.value;
 }
 
-test('검색: 문헌, 실험, 발견, 할 일, 대화, 맡긴 작업을 찾아 그것을 여는 화면으로 보낸다', async () => {
+test('검색: 문헌, 실험, 발견, 할 일, 대화, 작업을 찾아 그것을 여는 화면으로 보낸다', async () => {
   const p = await r.project('배치 연구');
   const ref = r.s.references.addLinkOnly(p.id, { title: 'Dropout as Regularization', authors: ['Kim'] }, '메모');
   const exp = r.s.experiments.propose(p.id, { ...plan, hypothesis: 'dropout 을 줄이면 빨라진다' });
@@ -149,7 +149,7 @@ test('검색: 문헌, 실험, 발견, 할 일, 대화, 맡긴 작업을 찾아 �
       ['실험', '실험 01: 배치 크기', `/experiments?project=${p.id}&id=${exp.id}`],
       ['발견', 'Dropout 은 0.1 이 낫다', `/?project=${p.id}`],
       ['할 일', 'dropout 표 만들기', `/?project=${p.id}`],
-      ['맡긴 작업', '표 정리', `/?project=${p.id}&task=${task.id}`],
+      ['작업', '표 정리', `/?project=${p.id}&task=${task.id}`],
       ['대화', '이게 뭐야?', `/chat?project=${p.id}&job=${chat.id}`],
     ].sort(),
   );

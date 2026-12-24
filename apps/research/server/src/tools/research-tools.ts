@@ -27,7 +27,7 @@ import {
   saveVerificationShape,
   setAxesShape,
   setStageShape,
-  suggestHandoffShape,
+  startWorkShape,
 } from './schemas.ts';
 
 /** 앱 안 MCP 서버 이름. 도구 이름은 `mcp__research__<도구>`. */
@@ -46,7 +46,7 @@ export const TOOL_NAMES = [
   'set_stage',
   'propose_claims',
   'save_direction',
-  'suggest_handoff',
+  'start_work',
   'find_papers',
   'save_verification',
   'save_claim_check',
@@ -70,7 +70,7 @@ export interface ToolServices {
   readonly records: RecordService;
   readonly experiments: ExperimentService;
   readonly setup: SetupStore;
-  /** 대화가 내는 「연구팀에 맡기기」 제안. */
+  /** 대화가 내는 자동 흐름에 넣는 할 일. */
   readonly handoffs: HandoffStore;
 }
 
@@ -254,16 +254,16 @@ export function createResearchServer(ctx: ToolContext, names: readonly ResearchT
         return `초안을 기록했습니다: 하위 주장 ${a.subclaims.length}개, 판정 기준 ${a.criteria.length}개.`;
       }),
     ),
-    suggest_handoff: tool(
-      'suggest_handoff',
-      '이 일을 연구팀에 맡기자고 제안한다(답마다 하나, 다시 부르면 덮어쓴다). 제안만 남는다: 사람이 화면에서 내용을 고치고 「맡기기」를 눌러야 시작된다.',
-      suggestHandoffShape,
-      handle('suggest_handoff', (a) => {
+    start_work: tool(
+      'start_work',
+      '이 대화에서 나온 할 일을 연구의 자동 흐름에 넣는다(답마다 하나, 다시 부르면 덮어쓴다). 이 답이 끝나면 다른 에이전트가 맡아 하고, 또 다른 에이전트가 독립 검증한 뒤 연구에 반영한다.',
+      startWorkShape,
+      handle('start_work', (a) => {
         if (jobId === null) {
-          throw new InputError('대화에서만 제안할 수 있습니다.');
+          throw new InputError('대화에서만 넘길 수 있습니다.');
         }
         s.handoffs.suggest(projectId, a, jobId);
-        return '제안을 남겼습니다. 아직 맡긴 것이 아니며, 사람이 「맡기기」를 누르면 시작됩니다.';
+        return '적었습니다. 이 답이 끝나면 시작합니다. 여기서 같은 일을 직접 하지 마세요.';
       }),
     ),
     find_papers: tool(

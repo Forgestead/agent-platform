@@ -95,7 +95,7 @@ export async function runAgent(
         appendSystemPrompt: input.appendSystemPrompt,
         server: createHarnessServer(input.host, input.blind === undefined ? spec.tools : BLIND_TOOLS),
         resumeSessionId: session,
-        model: c.models[input.role] ?? null,
+        model: c.store.settings(input.projectId).models?.[input.role] ?? c.models[input.role] ?? null,
         effort: c.effort,
         allowedDomains: project.allowedDomains ?? DEFAULT_ALLOWED_DOMAINS,
         allowProtected: input.allowProtected,

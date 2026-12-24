@@ -16,7 +16,7 @@ export function Experiments({ project }: { readonly project: number }) {
     async () => {
       const [mine, team] = await Promise.all([
         hub.get<readonly Experiment[]>('research', `/api/projects/${project}/experiments`),
-        // 연구팀의 실험을 읽지 못해도 직접 실행한 실험은 보인다
+        // 에이전트의 실험을 읽지 못해도 직접 실행한 실험은 보인다
         hub.get<readonly LabRun[]>('research', at).catch(() => []),
       ]);
       return { mine, team };

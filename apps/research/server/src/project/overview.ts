@@ -6,7 +6,7 @@ import { experimentView, findingView, jobView, todoView } from '../http/views.ts
 import type { JobService } from '../jobs/job-service.ts';
 import type { ToolServices } from '../tools/research-tools.ts';
 
-/** 연구팀이 남긴 발견의 출처 이름에 작업 기록도 쓴다. */
+/** 에이전트가 남긴 발견의 출처 이름에 작업 기록도 쓴다. */
 export interface OverviewServices extends ToolServices {
   readonly harnessStore: HarnessStore;
 }
@@ -70,7 +70,7 @@ export function buildOverview(s: OverviewServices, jobs: JobService, projectId: 
 export function blockedRuns(store: HarnessStore, projectId: number): OverviewView['waiting']['runs'] {
   return store
     .activeRuns()
-    .filter((r) => r.projectId === projectId && r.wait !== null && r.wait.kind !== 'agents')
+    .filter((r) => r.projectId === projectId && r.wait !== null && r.wait.kind !== 'agents' && r.wait.kind !== 'hours')
     .map((r) => ({ id: r.id, profile: r.profile, text: r.wait?.text ?? '' }));
 }
 

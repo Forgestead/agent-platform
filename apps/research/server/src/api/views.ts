@@ -287,7 +287,7 @@ export interface ClaimCheckView {
   readonly checkedAt: number | null;
   /** 점검한 뒤 비교나 검증이 바뀌었는가. */
   readonly stale: boolean;
-  /** 연구팀에 맡길 수 있는가(기준 문서가 있는 연구). */
+  /** 자동 흐름을 쓸 수 있는가(기준 문서가 있는 연구). */
   readonly team: boolean;
 }
 
@@ -519,6 +519,7 @@ export type LiveMessage =
         | 'h-message'
         | 'h-followup'
         | 'h-handoff'
+        | 'h-round'
         | 'h-project';
       readonly id: number | null;
       readonly jobId: number | null;

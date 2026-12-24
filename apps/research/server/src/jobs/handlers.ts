@@ -86,9 +86,9 @@ export interface HandlerDeps {
   readonly run: RunClaude;
   readonly model: string | null;
   readonly effort: string | null;
-  /** 연구 폴더에서 지금 도는 작업(맡긴 작업은 작업 트리에서 돌아 뺀다). 대화가 긴 작업과 나란히 돌므로 무엇이 도는지 알려 준다. */
+  /** 연구 폴더에서 지금 도는 작업(작업은 작업 트리에서 돌아 뺀다). 대화가 긴 작업과 나란히 돌므로 무엇이 도는지 알려 준다. */
   readonly runningJobs?: (projectId: number) => readonly Job[];
-  /** 대화의 Claude 에게 주는 연구팀의 지금 상태(맡긴 작업, 기다리는 승인). */
+  /** 대화의 Claude 에게 주는 에이전트의 지금 상태(작업, 기다리는 승인). */
   readonly teamNote?: (projectId: number) => string;
   /** 기준 문서의 주장. 기준 문서가 없는 연구면 빈 목록. */
   readonly claims?: (projectId: number) => Promise<readonly ClaimRef[]>;

@@ -17,6 +17,7 @@ import { SetupBand } from '../start/SetupBand.tsx';
 import { ClaimCheckCard } from './ClaimCheck.tsx';
 import { DirectionCard } from './Direction.tsx';
 import { FindingsCard } from './Findings.tsx';
+import { LoopCard } from './LoopCard.tsx';
 import { StageBar } from './StageBar.tsx';
 import { TaskDetail } from './TaskDetail.tsx';
 import { TasksCard } from './TasksCard.tsx';
@@ -39,9 +40,9 @@ const ALL_RECORDS: readonly RecordKind[] = [
 ];
 
 /**
- * ① 현황: 「확인할 일」(연구팀의 승인 요청, 승인 대기 실험, 대기 후보, 분석 실패가 있을 때만), 연구 질문 한 줄과 「개요」,
- * 단계 진행 바, 숫자 타일, 맡긴 작업, 방향 점검, 연구 방향, 핵심 발견, 다음 할 일, 실험 지표 차트, 최근 활동, 「현황 정리」.
- * 기록이나 작업이 바뀌면(실시간 알림) 한 장을 다시 읽는다. `/?task=3` 은 맡긴 작업 하나의 상세다.
+ * ① 현황: 「확인할 일」(승인 요청, 승인 대기 실험, 대기 후보, 분석 실패가 있을 때만), 연구 질문 한 줄과 「개요」,
+ * 자동 진행, 단계 진행 바, 숫자 타일, 작업, 방향 점검, 연구 방향, 핵심 발견, 다음 할 일, 실험 지표 차트, 최근 활동, 「현황 정리」.
+ * 기록이나 작업이 바뀌면(실시간 알림) 한 장을 다시 읽는다. `/?task=3` 은 작업 하나의 상세다.
  */
 export function Overview({ projectId }: { readonly projectId: number }) {
   const route = useRoute();
@@ -61,6 +62,10 @@ function Summary({ projectId }: { readonly projectId: number }) {
   const approvals = useResource(`h-approvals:${projectId}`, (signal) => api.harness.approvals(projectId, signal), {
     projectId,
     kinds: ['h-approval'],
+  });
+  const agents = useResource(`h-status:${projectId}`, (signal) => api.harness.status(projectId, signal), {
+    projectId,
+    kinds: ['h-project', 'setup'],
   });
   const statusJobs = useActiveOf(projectId, ['STATUS']);
   const [submitting, setSubmitting] = useState(false);
@@ -118,7 +123,7 @@ function Summary({ projectId }: { readonly projectId: number }) {
           </div>
           {d.project.question === null ? (
             <p className="ov-noq">
-              아직 연구 질문이 없습니다. 「개요」에서 RESEARCH.md에 <b>## 연구 질문</b> 절을 적거나 Claude에게 초안을 맡기세요.
+              아직 연구 질문이 없습니다. 「개요」에서 RESEARCH.md에 <b>## 연구 질문</b> 절을 적거나 Claude에게 초안을 요청하세요.
             </p>
           ) : (
             <h1 className="ov-question">{d.project.question}</h1>
@@ -153,6 +158,7 @@ function Summary({ projectId }: { readonly projectId: number }) {
         </div>
       </section>
 
+      {d.project.missing ? null : <LoopCard projectId={projectId} status={agents.data} />}
       <StageBar project={d.project} />
       <Tiles counts={d.counts} />
 
@@ -160,7 +166,7 @@ function Summary({ projectId }: { readonly projectId: number }) {
         <div className="col">
           {tasks.data === null ? (
             tasks.error === null ? null : (
-              <div className="callout err">맡긴 작업을 불러오지 못했습니다: {tasks.error}</div>
+              <div className="callout err">작업을 불러오지 못했습니다: {tasks.error}</div>
             )
           ) : (
             <TasksCard tasks={tasks.data} runs={runs.data ?? []} approvals={approvals.data ?? []} />

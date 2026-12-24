@@ -14,9 +14,8 @@ import { toast } from '../../ui/toast.tsx';
 import { SetupBand } from '../start/SetupBand.tsx';
 import { Composer, type TeamTarget } from './Composer.tsx';
 import { FilePanel, useFilePanel } from './FilePanel.tsx';
-import { HandoffCard } from './HandoffCard.tsx';
 import { chatModeOf } from './mode.ts';
-import { Notes, SayItem, TaskItem, TeamItem } from './TeamItems.tsx';
+import { NextWork, Notes, SayItem, TaskItem, TeamItem } from './TeamItems.tsx';
 import { Turn } from './Turn.tsx';
 
 const EXAMPLES = [
@@ -26,16 +25,16 @@ const EXAMPLES = [
   '관련 연구 절의 뼈대를 잡아 줘',
 ];
 
-/** 끝에서 이만큼 안에 있으면 끝을 보고 있는 것으로 본다(픽셀). 맡기기 제안 카드가 붙는 높이보다 크다 */
+/** 끝에서 이만큼 안에 있으면 끝을 보고 있는 것으로 본다(픽셀). 할 일 카드가 붙는 높이보다 크다 */
 const NEAR_END = 700;
 /** 답하는 상대로 적을 글의 앞부분(글자). */
 const ABOUT_CHARS = 60;
 
 /**
- * ④ 대화: 말하는 곳은 여기 하나다. 프로젝트마다 하나의 Claude 대화와 연구팀의 글, 맡긴 작업을 시각순으로 한 줄에 보인다.
+ * ④ 대화: 말하는 곳은 여기 하나다. 프로젝트마다 하나의 Claude 대화와 진행 상황, 작업을 시각순으로 한 줄에 보인다.
  * 답은 짧게 오고, 길면 접는다. 답 아래에 「이번에 남긴 기록」 칩, 도는 대화는 실시간 활동을 펼쳐 볼 수 있다.
  * 차례마다 모드를 고른다: 「실행」(명령, 웹 없음) / 「웹」(웹, 명령 없음). 프로젝트마다 마지막 선택을 기억한다.
- * 일을 맡기는 길은 둘이다: 입력 칸의 「연구팀에 맡기기」와 답 안의 제안 카드. 오른쪽에는 연구 파일을 펴 둔다.
+ * 큰 일은 하기로 정해지면 답이 「이어서 할 일」로 남기고 에이전트가 자동으로 이어 간다. 오른쪽에는 연구 파일을 펴 둔다.
  */
 export function Chat({ projectId }: { readonly projectId: number }) {
   const route = useRoute();
@@ -107,7 +106,7 @@ export function Chat({ projectId }: { readonly projectId: number }) {
     lastCount.current = items.length;
   }, [items.length, wanted, visible]);
 
-  // 마지막 답이 늦게 오거나 맡기기 제안이 붙어 길어지면, 끝을 보고 있던 때만 따라 내려간다
+  // 마지막 답이 늦게 오거나 할 일이 붙어 길어지면, 끝을 보고 있던 때만 따라 내려간다
   const last = items[items.length - 1];
   const grown = last?.type === 'turn' ? `${last.key}:${last.turn.status}:${last.handoff?.state ?? ''}` : '';
   useEffect(() => {
@@ -157,11 +156,6 @@ export function Chat({ projectId }: { readonly projectId: number }) {
       const item: FlowItem = { type: 'turn', key: `turn-${turn.jobId}`, at: turn.createdAt, turn, handoff: null };
       flow.mutate((d) => ({ items: [...d.items.filter((i) => i.key !== item.key), item] }));
     });
-  const handOff = () =>
-    submit(async (msg) => {
-      await api.harness.handOff(projectId, msg);
-      toast('연구팀에 맡겼습니다. 작업을 나누면 여기에 진행 카드가 나옵니다.', 'ok');
-    });
 
   const reset = async () => {
     try {
@@ -186,26 +180,12 @@ export function Chat({ projectId }: { readonly projectId: number }) {
 
   const render = (item: FlowItem, last: boolean) => {
     switch (item.type) {
-      case 'turn': {
-        const h = item.handoff;
+      case 'turn':
         return (
           <Turn t={item.turn} projectId={projectId} highlight={focusJob === item.turn.jobId}>
-            {h === null ? null : (
-              <HandoffCard
-                key={h.id}
-                projectId={projectId}
-                h={h}
-                team={team.data}
-                onChange={(next) =>
-                  flow.mutate((d) => ({
-                    items: d.items.map((i) => (i.type === 'turn' && i.handoff?.id === next.id ? { ...i, handoff: next } : i)),
-                  }))
-                }
-              />
-            )}
+            {item.handoff === null ? null : <NextWork h={item.handoff} />}
           </Turn>
         );
-      }
       case 'say':
         return <SayItem item={item} />;
       case 'team':
@@ -260,8 +240,8 @@ export function Chat({ projectId }: { readonly projectId: number }) {
             <div className="card">
               <Empty icon={<ChatIcon size={22} />} title="대화를 시작해 보세요">
                 <p>
-                  RESEARCH.md, 서재의 논문 노트, 실험 기록을 바탕으로 답합니다. 검증이 필요한 큰 일은 「연구팀에 맡기기」로 맡기면
-                  에이전트가 나눠 진행합니다.
+                  RESEARCH.md, 서재의 논문 노트, 실험 기록을 바탕으로 답합니다. 실험이나 분석처럼 큰 일은 하기로 정하면 에이전트가 이어서
+                  진행하고 결과를 검증합니다.
                 </p>
                 <div className="chips" style={{ justifyContent: 'center' }}>
                   {EXAMPLES.map((x) => (
@@ -285,7 +265,7 @@ export function Chat({ projectId }: { readonly projectId: number }) {
           )}
           {team.data?.managerBusy === true ? (
             <div className="a-wait" role="status">
-              <span className="spin" aria-hidden="true" /> 연구팀이 답을 쓰는 중
+              <span className="spin" aria-hidden="true" /> 다음 할 일을 정하는 중
             </div>
           ) : null}
           <div ref={bottom} className="turns-end" />
@@ -303,9 +283,7 @@ export function Chat({ projectId }: { readonly projectId: number }) {
           busy={sending}
           target={target}
           onCancelTarget={() => setTarget(null)}
-          team={team.data}
           onSend={() => void send()}
-          onHandOff={() => void handOff()}
         />
       </div>
       {panel ? <FilePanel projectId={projectId} file={file} onClose={closeFiles} /> : null}

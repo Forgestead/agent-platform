@@ -3,12 +3,12 @@ import type { ManagerMessageView, TaskView } from '../api/harness.ts';
 import type { ChatTurn } from '../api/views.ts';
 import type { HarnessHandoffRow } from '../db/schema.ts';
 import { handoffView } from './handoff.ts';
-import { BUDGET_SPENT, MANAGER_FAILED, NEW_CHAT } from './messages.ts';
+import { BUDGET_SPENT, MANAGER_FAILED, MANAGER_FAILED_OLD, NEW_CHAT } from './messages.ts';
 
 const TASK_NOTE = /^작업 #(\d+)/;
 
 /**
- * 대화와 연구팀을 한 줄기로 합친다. 순수 계산이다(시험: flow.test.ts).
+ * 대화와 에이전트를 한 줄기로 합친다. 순수 계산이다(시험: flow.test.ts).
  * - 제안 카드로 맡긴 글은 카드가 보이므로 사람의 말로 다시 내지 않는다.
  * - 작업의 진행 알림은 그 작업 카드에 접고, 나머지 알림은 잇따른 것끼리 접는다.
  * - 세션이 바뀐 곳과 「새 대화」를 누른 곳에 구분선을 하나만 긋는다.
@@ -51,7 +51,7 @@ export function mergeFlow(
       items.push({ type: 'team', ...base, message: m });
     } else if (m.text === NEW_CHAT) {
       items.push({ type: 'new', ...base });
-    } else if (m.text === BUDGET_SPENT || m.text.startsWith(MANAGER_FAILED)) {
+    } else if (m.text === BUDGET_SPENT || m.text.startsWith(MANAGER_FAILED) || m.text.startsWith(MANAGER_FAILED_OLD)) {
       items.push({ type: 'alert', ...base, message: m });
     } else {
       const notes = notesOf.get(Number(TASK_NOTE.exec(m.text)?.[1] ?? 0));

@@ -67,7 +67,7 @@ export class SetupStore {
   start(projectId: number): ResearchSetupRow {
     const { root } = this.#projects.requireFolder(projectId);
     if (existsSync(join(root, 'governance', 'charter.md'))) {
-      throw new ConflictError('이 폴더에는 이미 기준 문서(governance/)가 있습니다. 「대화」에서 바로 연구팀에 맡길 수 있습니다.');
+      throw new ConflictError('이 폴더에는 이미 기준 문서(governance/)가 있습니다. 「현황」에서 자동 진행을 시작할 수 있습니다.');
     }
     if (this.find(projectId) === null) {
       this.#db.insert(researchSetup).values({ projectId }).run();
@@ -197,7 +197,7 @@ export class SetupStore {
   #open(projectId: number): ResearchSetupRow {
     const row = this.get(projectId);
     if (row.doneAt !== null) {
-      throw new ConflictError('이미 기준 문서를 만들었습니다. 바꾸려면 「대화」에서 연구팀에 요청하세요.');
+      throw new ConflictError('이미 기준 문서를 만들었습니다. 바꾸려면 「대화」에서 요청하세요.');
     }
     return row;
   }

@@ -10,23 +10,23 @@ import { useHub } from '../../ui/hub-context.tsx';
 import { Md } from '../../ui/Md.tsx';
 import { Act, Badge, Empty, Loaded, Note } from '../../ui/parts.tsx';
 import { Timeline, useEvents } from '../../ui/Timeline.tsx';
-import { HandoffCard, TaskCard } from './team.tsx';
+import { NextWork, TaskCard } from './team.tsx';
 
-/** 누구에게 보내는가: 대화의 Claude(실행, 웹 검색) 또는 연구팀 */
-type To = 'RUN' | 'WEB' | 'TEAM';
+/** 이번 차례의 모드 */
+type Mode = 'RUN' | 'WEB';
 interface ChatData {
   readonly flow: Flow;
-  /** 연구팀에 맡길 수 있는가. 옛 연구 플랫폼에는 맡기는 길이 없다. */
+  /** 진행 중인 일에 답장할 수 있는가. 기준 문서가 없는 연구와 옛 연구 플랫폼에서는 못 한다. */
   readonly team: boolean;
   readonly busy: boolean;
 }
 
-/** 프로젝트 대화: 대화 차례와 연구팀의 글, 맡긴 작업을 한 줄로 보인다. 도는 중에 보낸 글은 줄을 선다 */
+/** 프로젝트 대화: 대화 차례와 진행 상황, 작업을 한 줄로 보인다. 도는 중에 보낸 글은 줄을 선다 */
 export function ResearchChat({ project }: { readonly project: number }) {
   const hub = useHub();
   const at = `/api/projects/${project}`;
-  const [to, setTo] = useState<To>('RUN');
-  /** 답하는 연구팀 글. 있으면 맡기기가 아니라 바로 말한다 */
+  const [mode, setMode] = useState<Mode>('RUN');
+  /** 답장하는 진행 상황의 글. 있으면 대화가 아니라 진행 중인 일에 보낸다 */
   const [reply, setReply] = useState<string | null>(null);
   const poll = usePoll<ChatData>(
     `chat:${project}`,
@@ -49,10 +49,6 @@ export function ResearchChat({ project }: { readonly project: number }) {
   );
   const last = poll.data?.flow.items.at(-1);
   useStickToEnd(last === undefined ? null : `${last.key}:${last.turn?.status ?? ''}`);
-  const choose = (next: To): void => {
-    setTo(next);
-    setReply(null);
-  };
   const item = (i: FlowItem) => {
     if (i.turn !== undefined) {
       const t = i.turn;
@@ -79,9 +75,7 @@ export function ResearchChat({ project }: { readonly project: number }) {
               </Act>
             )}
           </Turn>
-          {i.handoff != null && (
-            <HandoffCard h={i.handoff} path={`${at}/harness/handoffs`} enabled={poll.data?.team === true} reload={poll.reload} />
-          )}
+          {i.handoff != null && <NextWork h={i.handoff} />}
         </div>
       );
     }
@@ -112,22 +106,15 @@ export function ResearchChat({ project }: { readonly project: number }) {
       return i.type === 'say' ? (
         <div className="bubble mine" key={i.key}>
           <p>{m.text}</p>
-          <time>연구팀에게, {clock(m.createdAt)}</time>
+          <time>진행 중인 일에 답장, {clock(m.createdAt)}</time>
         </div>
       ) : (
         <div className="bubble theirs" key={i.key}>
-          <Badge tone="run">연구팀</Badge>
+          <Badge tone="run">진행 상황</Badge>
           <Md text={m.text} />
           <time>{clock(m.createdAt)}</time>
           {poll.data?.team === true && (
-            <button
-              type="button"
-              className="btn plain"
-              onClick={() => {
-                setTo('TEAM');
-                setReply(m.text);
-              }}
-            >
+            <button type="button" className="btn plain" onClick={() => setReply(m.text)}>
               답하기
             </button>
           )}
@@ -148,7 +135,7 @@ export function ResearchChat({ project }: { readonly project: number }) {
             <>
               {items.length === 0 && <Empty>이 연구에 대해 묻거나 요청하세요. Claude가 프로젝트 폴더를 읽고 답합니다.</Empty>}
               {items.map(item)}
-              {busy && <p className="working">연구팀이 답을 쓰는 중</p>}
+              {busy && <p className="working">다음 할 일을 정하는 중</p>}
               {items.length > 0 && items.at(-1)?.type !== 'new' && !items.some((i) => i.turn !== undefined && isLive(i.turn.status)) && (
                 <div className="actions end">
                   <Act
@@ -168,36 +155,39 @@ export function ResearchChat({ project }: { readonly project: number }) {
         </Loaded>
       </main>
       <Composer
-        placeholder={to === 'TEAM' ? (reply === null ? '연구팀에 맡길 내용' : '연구팀에 답하기') : '연구에 대해 묻거나 요청하기'}
+        placeholder={reply === null ? '연구에 대해 묻거나 요청하기' : '답장할 내용'}
         send={async (message) => {
-          if (to !== 'TEAM') {
-            await hub.act('research', 'POST', `${at}/chat`, { message, mode: to });
-          } else if (reply === null) {
-            await hub.act('research', 'POST', `${at}/harness/handoffs`, { text: message });
+          if (reply === null) {
+            await hub.act('research', 'POST', `${at}/chat`, { message, mode });
           } else {
             await hub.act('research', 'POST', `${at}/harness/messages`, { text: message });
-          }
-          if (to === 'TEAM') {
-            choose('RUN');
+            setReply(null);
           }
           await poll.reload();
-          return to === 'TEAM' ? '연구팀에 보냈습니다.' : undefined;
+          return reply === null ? undefined : '답장을 보냈습니다.';
         }}
       >
-        {to === 'TEAM' && (
+        {reply === null ? (
+          <div className="segments" role="radiogroup" aria-label="모드">
+            {(
+              [
+                ['RUN', '실행'],
+                ['WEB', '웹 검색'],
+              ] as const
+            ).map(([value, label]) => (
+              <button key={value} type="button" role="radio" aria-checked={mode === value} onClick={() => setMode(value)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        ) : (
           <p className="muted">
-            {reply === null ? '이 대화의 내용도 함께 전달합니다.' : `답할 메시지: ${clip(reply.replaceAll('**', ''), 60)}`}
+            답할 메시지: {clip(reply.replaceAll('**', ''), 60)}{' '}
+            <button type="button" className="btn plain" onClick={() => setReply(null)}>
+              취소
+            </button>
           </p>
         )}
-        <div className="segments" role="radiogroup" aria-label="보낼 곳">
-          {(
-            [['RUN', '실행'], ['WEB', '웹 검색'], ...(poll.data?.team === true ? ([['TEAM', '연구팀에 맡기기']] as const) : [])] as const
-          ).map(([value, label]) => (
-            <button key={value} type="button" role="radio" aria-checked={to === value} onClick={() => choose(value)}>
-              {label}
-            </button>
-          ))}
-        </div>
       </Composer>
     </>
   );

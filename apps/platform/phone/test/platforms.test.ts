@@ -2,7 +2,17 @@ import { describe, expect, test } from 'bun:test';
 
 import { confirmOf, devHomeView, type DevSession, issueAction, loadDevHome, noticeHref, replyDelivered, schedule } from '../src/lib/dev.ts';
 import type { Get } from '../src/lib/home.ts';
-import { type ChatTurn, jobTitle, loadResearchHome, projectTab, runBadge, stepTones, taskBadge, turnsAsFlow } from '../src/lib/research.ts';
+import {
+  type ChatTurn,
+  jobTitle,
+  loadResearchHome,
+  loopBadge,
+  projectTab,
+  runBadge,
+  stepTones,
+  taskBadge,
+  turnsAsFlow,
+} from '../src/lib/research.ts';
 import {
   changeHref,
   type Episode,
@@ -121,7 +131,7 @@ describe('연구', () => {
       'chat',
     ]);
   });
-  test('맡긴 일의 단계와 색, 검증 표시를 주지 않는 옛 연구 플랫폼', () => {
+  test('작업의 단계와 색, 검증 표시를 주지 않는 옛 연구 플랫폼', () => {
     expect(stepTones(1, 'VERIFYING')).toEqual(['done', 'run', 'muted', 'muted']);
     expect(stepTones(1, 'ESCALATED')).toEqual(['done', 'wait', 'muted', 'muted']);
     expect(stepTones(3, 'MERGED')).toEqual(['done', 'done', 'done', 'done']);
@@ -135,7 +145,11 @@ describe('연구', () => {
     expect(runBadge({ state: 'DONE', stateLabel: '완료' })).toEqual({ label: '완료', tone: 'muted' });
     expect(turnsAsFlow([{ jobId: 4 } as ChatTurn]).items[0]).toMatchObject({ type: 'turn', key: 'turn-4', handoff: null });
   });
-  test('홈: 승인할 실험과 연구팀 승인은 확인할 일, 대화는 끝난 작업에 없다', async () => {
+  test('자동 진행의 배지', () => {
+    const at = (mode: string, hold: { text: string } | null = null) => loopBadge({ mode, current: null, hold }).label;
+    expect([at('OFF'), at('ON'), at('PAUSED'), at('ON', { text: '오늘 한도' })]).toEqual(['꺼짐', '진행 중', '일시정지', '대기 중']);
+  });
+  test('홈: 승인할 실험과 결정할 일은 확인할 일, 대화는 끝난 작업에 없다', async () => {
     const { get } = table({
       '/api/projects': [{ id: 1, name: 'MSA', stage: 'TOPIC', question: null, missing: false }],
       '/api/jobs/active': { jobs: [{ ...job, id: 9, kind: 'ANALYZE', title: '논문', status: 'RUNNING' }] },
