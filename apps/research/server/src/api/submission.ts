@@ -83,6 +83,8 @@ export interface SubmissionView {
   readonly result: SubmissionResult | null;
   readonly decidedOn: string | null;
   readonly note: string;
+  /** 넣은 심사평. 없으면 null. */
+  readonly review: { readonly reading: VenueReading } | null;
 }
 
 export const STEP_IDS = ['claims', 'draft', 'trace', 'review', 'freeze', 'form', 'submit'] as const;

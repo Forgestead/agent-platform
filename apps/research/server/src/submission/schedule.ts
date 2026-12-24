@@ -17,7 +17,7 @@ export function isDay(text: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(utc(text)) && addDays(text, 0) === text;
 }
 
-/** `start` 는 투고처를 정한 날. */
+/** `start` 는 투고처를 정한 날, 수정 요청을 받았으면 그 결과를 받은 날. */
 export function schedule(input: {
   readonly deadline: string;
   readonly start: string;

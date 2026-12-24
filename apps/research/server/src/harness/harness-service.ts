@@ -324,12 +324,14 @@ export class HarnessService {
         }
         const problem =
           claimsProblem(snap, a.claims, a.approvalId === null ? null : s.approval(a.approvalId).kind) ??
-          (a.approvalId === null ? this.loop.stuck.blockedReason(projectId, targetClaims(snap, a.claims)) : null);
+          (a.approvalId === null ? this.loop.stuck.blockedReason(projectId, targetClaims(snap, a.claims)) : null) ??
+          this.#c.comments.problem(projectId, a.comments, `${a.title}\n${a.goal}`);
         if (problem !== null) {
           throw new Error(problem);
         }
-        const { reason, next: then, ...input } = a;
+        const { reason, next: then, comments, ...input } = a;
         const task = s.createTask({ projectId, ...input });
+        this.#c.comments.link(projectId, comments, task.id);
         assigned.push(task.id);
         reasons.push(reason);
         next = then;

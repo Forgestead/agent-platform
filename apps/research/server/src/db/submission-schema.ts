@@ -1,5 +1,6 @@
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
+import type { ChangedSentence, CommentNeed, LetterState } from '../api/review.ts';
 import type { FormCheck, StepId, SubmissionResult, VenueKind, VenueLimits, VenueReading, VenueRule } from '../api/submission.ts';
 import { paperVersion } from './paper-schema.ts';
 import { project } from './schema.ts';
@@ -75,9 +76,42 @@ export const submission = sqliteTable(
     result: text('result').$type<SubmissionResult>(),
     decidedOn: text('decided_on'),
     note: text('note').notNull().default(''),
+    /** 받은 심사평. 연구 저장소에는 올리지 않는다. */
+    letter: text('letter').notNull().default(''),
+    reading: text('reading').$type<LetterState>(),
+    leftover: text('leftover', { mode: 'json' }).$type<readonly string[]>().notNull().default([]),
+    answering: text('answering').$type<LetterState>(),
     createdAt: time('created_at').notNull(),
   },
   (t) => [index('idx_submission_project').on(t.projectId, t.id)],
+);
+
+/** 심사 의견 하나. */
+export const reviewComment = sqliteTable(
+  'review_comment',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    projectId: projectRef(),
+    submissionId: integer('submission_id')
+      .notNull()
+      .references(() => submission.id, { onDelete: 'cascade' }),
+    no: integer('no').notNull(),
+    reviewer: text('reviewer').notNull(),
+    quote: text('quote').notNull(),
+    ask: text('ask').notNull(),
+    major: integer('major', { mode: 'boolean' }).notNull(),
+    need: text('need').$type<CommentNeed>().notNull(),
+    /** 이 의견 때문에 맡긴 작업. */
+    taskIds: text('task_ids', { mode: 'json' }).$type<readonly number[]>().notNull(),
+    answer: text('answer').notNull().default(''),
+    changes: text('changes', { mode: 'json' }).$type<readonly ChangedSentence[]>().notNull(),
+    left: text('left_note').notNull().default(''),
+    /** 답변에 있지만 원고와 근거에서 찾지 못한 수. */
+    unknown: text('unknown_numbers', { mode: 'json' }).$type<readonly string[]>().notNull(),
+    answeredAt: time('answered_at'),
+    confirmedAt: time('confirmed_at'),
+  },
+  (t) => [index('idx_review_comment').on(t.submissionId, t.no)],
 );
 
 /** 어느 일에 어느 모델을 썼는가. AI 활용 고지에 쓴다. */
@@ -99,4 +133,5 @@ export const agentUse = sqliteTable(
 export type VenueRow = typeof venue.$inferSelect;
 export type VenueFormRow = typeof venueForm.$inferSelect;
 export type SubmissionRow = typeof submission.$inferSelect;
+export type ReviewCommentRow = typeof reviewComment.$inferSelect;
 export type AgentUseRow = typeof agentUse.$inferSelect;

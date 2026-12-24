@@ -82,6 +82,7 @@ const HARNESS_KIND_LABELS: Readonly<Record<string, string>> = {
   H_AUDIT: '진행 점검',
   H_PAPER: '원고 점검',
   H_SUBMIT: '투고 준비',
+  H_REPLY: '심사 대응',
 };
 
 /** 연구를 닫은 까닭. 닫으면 읽을 수만 있고, 기록은 그대로 남는다. */

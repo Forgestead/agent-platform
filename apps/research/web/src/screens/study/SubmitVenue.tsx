@@ -15,6 +15,8 @@ import { useState } from 'react';
 
 import { api } from '../../lib/api.ts';
 import { ago } from '../../lib/format.ts';
+import { reviewed } from './reviews.ts';
+import { Reviews } from './Reviews.tsx';
 import {
   CHECK_TONE,
   checksText,
@@ -205,6 +207,19 @@ export function VenueCard({
         </ul>
       )}
 
+      {reviewed(v.submissions).map((s) =>
+        s.id === v.submissions[0]?.id ? (
+          <Reviews key={s.id} projectId={projectId} s={s} locked={locked} />
+        ) : (
+          <details key={s.id} className="fold">
+            <summary>{dayText(s.on, today)} 제출본의 심사 의견</summary>
+            <div className="fold-body">
+              <Reviews projectId={projectId} s={s} locked={locked} />
+            </div>
+          </details>
+        ),
+      )}
+
       {ask === 'edit' ? (
         <VenueModal
           v={v}
@@ -226,6 +241,7 @@ export function VenueCard({
       {ask !== null && typeof ask === 'object' ? (
         <ResultModal
           s={ask}
+          deadline={v.deadline}
           today={today}
           onClose={close}
           onSave={(input) => change(() => api.submission.decide(projectId, ask.id, input), '저장했습니다.')}

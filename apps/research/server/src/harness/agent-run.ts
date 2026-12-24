@@ -16,6 +16,7 @@ import { type GitIdentity, writeRunGitConfig } from '../jobs/shell-git.ts';
 import { withModel } from '../jobs/used-model.ts';
 import type { MeasureGate } from '../machine/measure-gate.ts';
 import type { ProjectService } from '../project/project-service.ts';
+import type { CommentLinks } from '../rebuttal/comment-links.ts';
 import type { PaperQuery } from '../reference/paper-lookup.ts';
 import type { DecisionStore } from './decisions.ts';
 import type { RecordQuery } from './find-records.ts';
@@ -63,6 +64,8 @@ export interface HarnessContext {
   readonly marks: MarkStore;
   /** 원고 점검의 마지막 결과와 투고 일정 몇 줄. 없으면 빈 글. */
   readonly paperNote: (projectId: number) => Promise<string>;
+  /** 심사 의견과 작업을 잇는다. */
+  readonly comments: CommentLinks;
   /** 어느 일에 어느 모델을 썼는지 남긴다(AI 활용 고지에 쓴다). */
   readonly noteUse: (projectId: number, use: string, model: string) => void;
 }

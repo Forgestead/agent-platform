@@ -113,6 +113,7 @@ export function jobHref(job: JobView): string {
     case 'H_PAPER':
       return '/?view=paper';
     case 'H_SUBMIT':
+    case 'H_REPLY':
       return '/?view=submit';
   }
 }

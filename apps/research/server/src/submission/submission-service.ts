@@ -36,7 +36,7 @@ import { dayOf, daysBetween, dueNotice, isDay } from './schedule.ts';
 import { FORM_SYSTEM, formPrompt, lateNotice, VENUE_SYSTEM, venueNote, venuePrompt } from './submission-prompts.ts';
 import type { SubmissionStore } from './submission-store.ts';
 import type { FormInput, VenueInput } from './submission-tools.ts';
-import { boardView, formPassed, FRESH_MS, latestForm, settled } from './submission-view.ts';
+import { boardView, formPassed, FRESH_MS, latestForm, settled, versionReady } from './submission-view.ts';
 
 type SubmitInput = { readonly projectId: number } & ({ readonly venueId: number } | { readonly formId: number });
 
@@ -88,13 +88,16 @@ export class SubmissionService {
     const { root } = c.projects.requireFolder(projectId);
     const snap = await mainSnapshot(c, root);
     const versions = papers.versions(projectId);
+    const submissions = store.submissions(projectId);
     return boardView({
       venues,
       forms: store.forms(projectId),
-      submissions: store.submissions(projectId),
+      submissions,
       versions,
       // 원고를 문장마다 보는 것은 일정이 쓸 때만 한다
-      done: venues.some((v) => v.deadline !== null) && versions.length === 0 ? await this.#progress(projectId, paper, snap) : new Set(),
+      done: venues.some((v) => v.deadline !== null && !versionReady({ submissions, versions }, v.id))
+        ? await this.#progress(projectId, paper, snap)
+        : new Set(),
       scope: snap.scope,
       now: this.#now(),
     });
@@ -262,7 +265,12 @@ export class SubmissionService {
     return row;
   }
 
-  decided(projectId: number, id: number, input: { readonly result: string | null; readonly on: string; readonly note: string }): void {
+  /** 받은 결과를 적는다. 수정 기한을 주면 이 투고처의 마감일이 된다. */
+  decided(
+    projectId: number,
+    id: number,
+    input: { readonly result: string | null; readonly on: string; readonly note: string; readonly dueOn?: string | undefined },
+  ): void {
     const row = this.submission(projectId, id);
     const result = input.result as SubmissionResult | null;
     if (result !== null && !SUBMISSION_RESULTS.includes(result)) {
@@ -271,11 +279,18 @@ export class SubmissionService {
     if (result !== null && (!isDay(input.on) || input.on < row.on || input.on > dayOf(this.#now()))) {
       throw new InputError('결과를 받은 날을 제출한 날부터 오늘 사이의 날짜로 적어 주세요.');
     }
+    const due = result === 'REVISION' ? (input.dueOn ?? '') : '';
+    if (due !== '' && (!isDay(due) || due < input.on)) {
+      throw new InputError('수정 기한을 결과를 받은 날 뒤의 날짜로 적어 주세요.');
+    }
     this.#d.store.updateSubmission(row, {
       result,
       decidedOn: result === null ? null : input.on,
       note: input.note.trim().slice(0, 1000),
     });
+    if (due !== '') {
+      this.#d.store.updateVenue(this.venue(projectId, row.venueId), { deadline: due, deadlineFixed: true, lateTold: [] });
+    }
   }
 
   removeSubmission(projectId: number, id: number): void {

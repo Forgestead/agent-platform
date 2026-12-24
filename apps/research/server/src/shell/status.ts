@@ -66,6 +66,16 @@ export function shellStatus(s: Services): Status {
         place: p.name,
       });
     }
+    for (const { row, venue, waiting, at } of s.rebuttal.shell(p.id)) {
+      turns.push({
+        id: `reply-${row.id}-${at.getTime()}`,
+        title: `${venue} 심사 답변 ${waiting}개`,
+        href: `${home}&view=submit`,
+        at: at.toISOString(),
+        ask: '답변 확인',
+        place: p.name,
+      });
+    }
     for (const { venue, days, left } of submit.due) {
       const at = new Date(`${venue.deadline}T00:00:00`);
       at.setDate(at.getDate() - days);
@@ -187,7 +197,7 @@ function jobHref(j: JobRow): string {
   const input = (j.input ?? {}) as { readonly referenceId?: unknown; readonly experimentId?: unknown; readonly taskId?: unknown };
   const at = (path: string, key?: string, id?: unknown): string =>
     `${path}?project=${j.scope}${key !== undefined && typeof id === 'number' ? `&${key}=${id}` : ''}`;
-  switch (j.kind as JobKind | 'H_MANAGER' | 'H_WORK' | 'H_VERIFY' | 'H_AUDIT' | 'H_PAPER' | 'H_SUBMIT') {
+  switch (j.kind as JobKind | 'H_MANAGER' | 'H_WORK' | 'H_VERIFY' | 'H_AUDIT' | 'H_PAPER' | 'H_SUBMIT' | 'H_REPLY') {
     case 'ANALYZE':
       return at('/literature', 'ref', input.referenceId);
     case 'COMPARE':
@@ -213,6 +223,7 @@ function jobHref(j: JobRow): string {
     case 'H_PAPER':
       return `${at('/')}&view=paper`;
     case 'H_SUBMIT':
+    case 'H_REPLY':
       return `${at('/')}&view=submit`;
     default:
       return at('/');

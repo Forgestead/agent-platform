@@ -18,7 +18,7 @@ export interface VenueInput {
 }
 
 /** 저장이 끝나면 닫히는 창. 실패하면 적은 것을 두고 남는다. */
-function FormModal(p: {
+export function FormModal(p: {
   readonly title: string;
   readonly ok: string;
   readonly ready: boolean;
@@ -174,27 +174,32 @@ export function SentModal({
 
 export function ResultModal({
   s,
+  deadline,
   today,
   onClose,
   onSave,
   onRemove,
 }: {
   readonly s: SubmissionView;
+  /** 투고처의 지금 마감일. */
+  readonly deadline: string | null;
   readonly today: string;
   readonly onClose: () => void;
-  readonly onSave: (input: { result: SubmissionResult | null; on: string; note: string }) => Promise<boolean>;
+  readonly onSave: (input: { result: SubmissionResult | null; on: string; note: string; dueOn: string }) => Promise<boolean>;
   readonly onRemove: () => Promise<boolean>;
 }) {
   const [result, setResult] = useState<SubmissionResult | null>(s.result);
   const [on, setOn] = useState(s.decidedOn ?? today);
   const [note, setNote] = useState(s.note);
+  // 결과를 받기 전의 마감일은 첫 투고의 것이라 채우지 않는다
+  const [dueOn, setDue] = useState(s.result === 'REVISION' && deadline !== null && deadline >= (s.decidedOn ?? today) ? deadline : '');
   return (
     <FormModal
       title="투고 결과"
       ok="저장"
       ready={on !== ''}
       onClose={onClose}
-      onOk={() => onSave({ result, on, note })}
+      onOk={() => onSave({ result, on, note, dueOn })}
       remove={{ label: '기록 삭제', run: onRemove }}
     >
       <label className="field">
@@ -212,10 +217,17 @@ export function ResultModal({
         <span>결과를 받은 날</span>
         <input className="in" type="date" min={s.on} max={today} value={on} onChange={(e) => setOn(e.target.value)} />
       </label>
+      {result === 'REVISION' ? (
+        <label className="field">
+          <span>수정 기한(선택)</span>
+          <input className="in" type="date" min={on} value={dueOn} onChange={(e) => setDue(e.target.value)} />
+        </label>
+      ) : null}
       <label className="field">
         <span>메모(선택)</span>
         <textarea className="in" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
+      {s.review === null ? null : <p className="tm-note">기록을 삭제하면 심사 의견과 답변도 함께 삭제됩니다.</p>}
     </FormModal>
   );
 }
