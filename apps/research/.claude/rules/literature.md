@@ -37,7 +37,7 @@ paths:
 - 비교할 문헌은 `compare-targets.ts` 한 곳이 정한다. 0.19.0 전 기록(`overlap` 이 null)과 0.22.0 전 기록(`supports` 가 남음)은
   다시 비교할 대상이다.
 - PDF 가 없는 문헌은 초록 요약으로 비교하고 `basis: ABSTRACT` 로 남긴다. 화면은 원문을 본 것과 구분해 보인다.
-- 다시 비교할 때 확인된 판단(`settledEvidence`)은 `save_comparison` 의 `keep` 이나 `drop` 으로 하나씩 정하게 한다. 서버가 자동으로 남기지
+- 다시 비교할 때 원문과 견줘 본 판단(`settledEvidence`, 「근거 아님」 포함)은 `save_comparison` 의 `keep` 이나 `drop` 으로 하나씩 정하게 한다. 서버가 자동으로 남기지
   않는다. 주장의 문장이 바뀌면 맞던 판단도 틀릴 수 있다.
 
 ## 원문 검증과 방향 점검

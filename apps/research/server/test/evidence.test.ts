@@ -338,7 +338,7 @@ test('다시 비교하면 확인된 판단을 남길지 뺄지 정해야 하고,
   ];
   rig.s.records.saveComparison(p.id, compared({ evidence: two }) as never);
   const confirmed = { verdict: 'CONFIRMED', quote: QUOTE, claim: 'H1' };
-  // 근거가 되지 않는다고 고친 E3 은 정할 것이 아니다
+  // 근거가 되지 않는다고 가린 E3 도 넘겨야 같은 해석이 새 판단으로 되살아나지 않는다
   await verify([
     { ...confirmed, id: 'E1', page: 7 },
     { ...confirmed, id: 'E2', page: 8 },
@@ -356,17 +356,17 @@ test('다시 비교하면 확인된 판단을 남길지 뺄지 정해야 하고,
     const save = async (over: object) => JSON.stringify(await tools.call('mcp__research__save_comparison', { ...fresh, ...over }));
     errors.push(
       await save({}),
-      await save({ keep: ['E2', 'E9'] }),
-      await save({ keep: ['E1', 'E2'], drop: [{ id: 'E1', reason: '다시 적음' }] }),
+      await save({ keep: ['E2', 'E3', 'E9'] }),
+      await save({ keep: ['E1', 'E2', 'E3'], drop: [{ id: 'E1', reason: '다시 적음' }] }),
     );
     // 한 작업에서 두 번 적어도 시작할 때의 번호가 그대로 통한다
-    await save({ keep: ['E2'], drop: [{ id: 'E1', reason: '다시 적음' }] });
-    errors.push(await save({ keep: ['E2'], drop: [{ id: 'E1', reason: '다시 적음' }] }));
+    await save({ keep: ['E2', 'E3'], drop: [{ id: 'E1', reason: '다시 적음' }] });
+    errors.push(await save({ keep: ['E2', 'E3'], drop: [{ id: 'E1', reason: '다시 적음' }] }));
   });
   await rig.json('POST', `/api/projects/${p.id}/jobs/compare`, {}, 202);
   await rig.idle();
   expect(prompt).toContain('E2 [확인됨] CC');
-  expect(prompt).not.toContain('E3 [');
+  expect(prompt).toContain('E3 [해석이 다름] H1 뒷받침 → 근거 아님');
   expect(errors[0]).toContain('E1 [확인됨] H1');
   expect(errors[0]).toContain('E2 [확인됨] CC');
   expect(errors[1]).toContain('E9');
@@ -376,6 +376,7 @@ test('다시 비교하면 확인된 판단을 남길지 뺄지 정해야 하고,
   expect(item?.evidence.map((e) => [e.id, e.point, e.state])).toEqual([
     ['E1', '새로 읽음', 'PENDING'],
     ['E2', '둘', 'CONFIRMED'],
+    ['E3', '셋', 'DIFFERS'],
   ]);
 
   // PDF 가 바뀌면 앞 확인은 다른 원문을 본 것이라 정할 것이 없다
