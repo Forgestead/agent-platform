@@ -8,7 +8,7 @@ import type { Services } from '../boot/services.ts';
 import type { ProjectRow } from '../db/schema.ts';
 import { stageOf } from '../jobs/views.ts';
 
-const STAGE_SCREENS: Readonly<Record<StageName, ProjectScreen>> = { PLAN: 'plan', SCRIPT: 'script', SCENES: 'scenes' };
+export const STAGE_SCREENS: Readonly<Record<StageName, ProjectScreen>> = { PLAN: 'plan', SCRIPT: 'script', SCENES: 'scenes' };
 const LECTURE_KINDS: ReadonlySet<string> = new Set(['TOPICS', 'EPISODE', 'RENDER', 'UPLOAD']);
 
 /** 통합 틀에 내는 상태. */

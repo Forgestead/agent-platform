@@ -12,7 +12,7 @@ import { fileEdits } from '../jobs/job-records.ts';
 import { jsonBody, optionalText, text } from './body.ts';
 import { eventView, jobView } from './views.ts';
 
-const CHAT_TURNS = 200;
+export const CHAT_TURNS = 200;
 
 /** 작업 줄(도는 것, 줄 선 것), 작업 목록과 활동, 중단, 대화. */
 export function jobRoutes(app: Hono, s: Services): void {

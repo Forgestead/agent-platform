@@ -21,6 +21,7 @@ const platform = (id: 'dev' | 'research' | 'video', over: Partial<PlatformOvervi
   accent: null,
   home: `/${id}/`,
   shortcuts: [],
+  search: null,
   problem: null,
   notices: [],
   status: { contract: 1, health: { state: 'ok', message: null }, turns: [], jobs: [], notices: [] },
@@ -159,15 +160,19 @@ describe('왼쪽 메뉴', () => {
     const { top } = railItems(view, '/research/lab', last);
     expect(top.map((i) => [i.id, i.href, i.count, i.current])).toEqual([
       ['home', '/', 2, false],
+      ['search', '/search', 0, false],
       ['dev', '/dev/agent#s=1', 1, false],
       ['research', '/research/', 1, true],
     ]);
-    expect(railItems(view, '/dev/agent', last).top[1]).toMatchObject({ href: '/dev/', current: true });
+    expect(railItems(view, '/dev/agent', last).top[2]).toMatchObject({ href: '/dev/', current: true });
   });
 
   test('틀의 화면과, 아직 읽지 못했을 때', () => {
     const { top, bottom } = railItems(null, '/platforms', last);
-    expect(top).toMatchObject([{ id: 'home', current: false }]);
+    expect(top).toMatchObject([
+      { id: 'home', current: false },
+      { id: 'search', current: false },
+    ]);
     expect(bottom.map((i) => i.current)).toEqual([false, false, true, false]);
     expect(railItems(null, '/', last).top[0]!.current).toBe(true);
   });

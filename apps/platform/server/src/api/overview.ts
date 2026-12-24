@@ -12,6 +12,8 @@ export interface PlatformOverview extends PlatformView {
   readonly home: string;
   /** 홈의 카드에 놓을 바로 가기. 꺼져 있거나 알려 주지 않으면 빈 목록 */
   readonly shortcuts: readonly Shortcut[];
+  /** 전체 검색이 이 플랫폼에서 찾는 것. 꺼져 있거나 검색에 답하지 않는 버전이면 null */
+  readonly search: string | null;
   readonly status: Status | null;
   /** 플랫폼의 알림과 틀이 남긴 알림(활성화, 설치, 비정상 종료). 새것부터. 꺼져 있으면 마지막으로 받은 것까지 */
   readonly notices: readonly Notice[];

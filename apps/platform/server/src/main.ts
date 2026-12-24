@@ -22,6 +22,7 @@ import { Manifests } from './platforms/manifests.ts';
 import { findPrograms } from './platforms/programs.ts';
 import { GitHubReleases } from './platforms/releases.ts';
 import { Supervisor, TIMING } from './platforms/supervisor.ts';
+import { Search } from './search.ts';
 import { SettingsStore } from './settings.ts';
 
 /** 틀은 크기를 가리지 않고 흘려 보내고, 올릴 수 있는 크기는 플랫폼이 정한다. Bun 의 기본값(128MB)이 먼저 막지 않게만 한다. */
@@ -77,6 +78,7 @@ async function main(): Promise<void> {
     createHandler({
       supervisor,
       overview: new Overview(() => supervisor.list(), manifests, notices),
+      search: new Search(() => supervisor.list(), manifests),
       claude: new Claude(claudeDeps(config.claudeExecutable)),
       mobile: mobile.manage,
       installer,

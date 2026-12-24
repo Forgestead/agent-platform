@@ -12,6 +12,7 @@ import { Hono } from 'hono';
 import { APP_DIR } from '../app-info.ts';
 import type { Services } from '../boot/services.ts';
 import { researchSelf } from '../config/peers.ts';
+import { shellSearch } from '../shell/search.ts';
 import { shellStatus } from '../shell/status.ts';
 import { eventsRoute } from './events-route.ts';
 import { experimentRoutes } from './experiment-routes.ts';
@@ -41,7 +42,11 @@ export function createApi(s: Services, exit: (code: number) => void): Hono {
   // 상단바 「플랫폼 전환」 메뉴: GET /api/platforms, 다른 제품의 확인 호출 GET /api/platforms/self
   peerRoutes(app, { self: researchSelf(s.config.version, s.config.port), opts: s.config.peers });
   // 통합 틀이 읽는 소개서와 상태
-  shellRoutes(s.config.version, () => shellStatus(s))(app);
+  shellRoutes(
+    s.config.version,
+    () => shellStatus(s),
+    (q) => shellSearch(s, q),
+  )(app);
   return app;
 }
 

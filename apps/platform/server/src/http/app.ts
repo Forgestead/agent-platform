@@ -9,12 +9,14 @@ import type { Claude } from '../claude.ts';
 import type { Overview } from '../overview.ts';
 import type { Installer } from '../platforms/installer.ts';
 import type { Supervisor } from '../platforms/supervisor.ts';
+import type { Search } from '../search.ts';
 import { gateway } from './gateway.ts';
 import { shellFile, shellPage } from './pages.ts';
 
 export interface AppDeps {
   readonly supervisor: Supervisor;
   readonly overview: Overview;
+  readonly search: Search;
   readonly claude: Claude;
   /** 모바일 연동의 관리 API */
   readonly mobile: Hono;
@@ -49,7 +51,7 @@ export function platformOf(pathname: string): PlatformId | null {
   return PLATFORMS.find((p) => p.id === first)?.id ?? null;
 }
 
-function shellApi({ supervisor, overview, claude, mobile, installer }: AppDeps): Hono {
+function shellApi({ supervisor, overview, search, claude, mobile, installer }: AppDeps): Hono {
   const app = new Hono();
   // 켜고 끄는 일은 화면에서만 한다. 플랫폼 안에서 도는 Claude 가 curl 로 다른 플랫폼을 끄지 못하게
   app.use('/api/*', async (c, next) => {
@@ -60,6 +62,7 @@ function shellApi({ supervisor, overview, claude, mobile, installer }: AppDeps):
   });
   app.get('/api/platforms', (c) => c.json({ platforms: supervisor.list() } satisfies PlatformsView));
   app.get('/api/overview', async (c) => c.json(await overview.view()));
+  app.get('/api/search', async (c) => c.json(await search.find(c.req.query('q') ?? '')));
   app.put('/api/platforms/:id', async (c) => {
     const body = (await c.req.json().catch(() => null)) as { enabled?: unknown } | null;
     if (typeof body?.enabled !== 'boolean') {
@@ -85,7 +88,7 @@ function shellApi({ supervisor, overview, claude, mobile, installer }: AppDeps):
     return c.json(installer.view());
   });
   app.route('/api/mobile', mobile);
-  for (const path of ['/', '/notices', '/mobile', '/platforms', '/settings']) {
+  for (const path of ['/', '/search', '/notices', '/mobile', '/platforms', '/settings']) {
     app.get(path, (c) => shellPage(c.req.raw));
   }
   app.get('/app/*', async (c) => (await shellFile(c.req.path, c.req.raw)) ?? c.notFound());

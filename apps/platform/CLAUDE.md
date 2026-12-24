@@ -54,6 +54,9 @@ cd apps/platform/server && bun run build && ./dist/agent-platform --check   # �
 - 플랫폼의 포인트 색은 소개서의 `accent` 다. 왼쪽 메뉴와 플랫폼 아이콘에만 쓰고, 틀의 화면은 틀의 색, 틀의 메뉴 칸은 무채색으로 둔다.
   상태(성공, 경고, 오류)를 이 색으로 나타내지 않는다. 폰의 색은 `phone/src/styles/theme.css` 의 `data-platform`, `data-tint` 다.
 - 홈 카드의 바로 가기는 소개서의 `shortcuts`(네 개까지)다. 틀에 플랫폼의 화면 이름을 적지 않는다. 없는 옛 판은 칸을 비운다.
+- 전체 검색(`server/src/search.ts`)은 검색어를 켜진 플랫폼에 보내고 받은 것을 나눠 보이기만 한다. 무엇을 찾고 어느 화면으로 보낼지는
+  플랫폼의 `src/shell/search.ts` 가, 맞추고 줄 세우는 규칙은 `packages/contract` 의 `build-search.ts` 가 정한다. 결과의 주소는 열었을 때
+  그 기록이 보이는 것만 준다(대화 화면이 최근 것만 보이면 검색도 그만큼만).
 - 제거는 실행 파일만 지운다. 플랫폼의 기록을 지우는 길을 화면에 두지 않는다.
 - 틀은 자기 실행 파일을 바꾸지 않는다. 새 판이 나왔다고 알리기만 한다.
 - `src/reflect-metadata.ts` 를 `main.ts` 의 첫 줄에서 빼지 않는다. 소스에서는 되고 실행 파일만 죽는다.

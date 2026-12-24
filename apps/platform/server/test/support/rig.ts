@@ -15,6 +15,7 @@ import { Manifests, type ReadJson } from '../../src/platforms/manifests.ts';
 import { type FindProgram, findPrograms } from '../../src/platforms/programs.ts';
 import type { Releases } from '../../src/platforms/releases.ts';
 import { Supervisor, TIMING } from '../../src/platforms/supervisor.ts';
+import { Search } from '../../src/search.ts';
 import { SettingsStore } from '../../src/settings.ts';
 import { testHub } from '../mobile/support/hub.ts';
 
@@ -42,11 +43,14 @@ export function rig({ installed = ['dev'], env = {}, read, releases = null, real
   const find: FindProgram = real ? findPrograms(home, null) : (id) => (installed.includes(id) ? { command: command(id), cwd: home } : null);
   const timing = { ...TIMING, watchMs: 50, pollMs: 20, startLimitMs: 10_000, stopLimitMs: 5_000, backoffMs: [10, 10] };
   const supervisor = new Supervisor({ find, peers: { runDir, enabled: true }, settings, notices, env: childEnv, timing });
-  const overview = new Overview(() => supervisor.list(), new Manifests(read), notices, read);
+  const manifests = new Manifests(read);
+  const overview = new Overview(() => supervisor.list(), manifests, notices, read);
+  const search = new Search(() => supervisor.list(), manifests, read);
   const installer = new Installer({ dir: home, supervisor, notices, releases, version: '1.0.0' });
   const handler = createHandler({
     supervisor,
     overview,
+    search,
     claude: new Claude({
       locate: () => '/bin/claude',
       version: () => Promise.resolve('2.1.0'),

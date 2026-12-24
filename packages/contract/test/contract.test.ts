@@ -2,9 +2,11 @@ import { describe, expect, test } from 'bun:test';
 
 import { appUrl, localPath, readBase } from '../src/base.ts';
 import { buildStatus, clip } from '../src/build.ts';
+import { buildSearch, type SearchDoc } from '../src/build-search.ts';
 import { compatibility, CONTRACT_VERSION, type Manifest, validPlatformId } from '../src/manifest.ts';
-import { LIST_MAX, parseManifest, parseStatus } from '../src/parse.ts';
+import { LIST_MAX, parseManifest, parseSearch, parseStatus } from '../src/parse.ts';
 import { blockedOnPhone, matches, validPattern } from '../src/phone.ts';
+import { HITS_MAX, searchTerms, SNIPPET_MAX } from '../src/search.ts';
 import type { Status } from '../src/status.ts';
 
 const manifest: Manifest = {
@@ -189,5 +191,58 @@ describe('화면 주소의 앞부분', () => {
 
   test('틀이 넣은 꼴만 받는다', () => {
     expect(['/dev', null, '', 'dev', '/dev/', '//evil.example', '/a/b'].map(readBase)).toEqual(['/dev', '', '', '', '', '', '']);
+  });
+});
+
+describe('검색', () => {
+  const doc = (id: string, title: string, texts: SearchDoc['texts'] = [], over: Partial<SearchDoc> = {}): SearchDoc => ({
+    id,
+    kind: '이슈',
+    title,
+    place: 'acme/shop',
+    href: `/agent#s=${id}`,
+    at: new Date(at),
+    texts,
+    ...over,
+  });
+  const ids = (q: string, docs: readonly SearchDoc[]): string[] => buildSearch(q, docs).hits.map((h) => h.id);
+
+  test('검색어는 빈칸으로 나누고, 두 글자가 안 되면 찾지 않는다', () => {
+    expect(searchTerms('  Login  버튼 login ')).toEqual(['login', '버튼']);
+    expect(searchTerms(' 값 ')).toEqual([]);
+    expect(buildSearch('', [doc('1', '로그인')])).toEqual({ contract: CONTRACT_VERSION, hits: [], total: 0 });
+  });
+
+  test('모든 낱말이 제목, 자리, 본문 어딘가에 있어야 하고 대소문자와 풀어 쓴 한글을 가리지 않는다', () => {
+    const docs = [doc('1', 'Login 버튼'), doc('2', '결제', ['본문에 LOGIN']), doc('3', '로그인 자료'.normalize('NFD'))];
+    expect(ids('login', docs)).toEqual(['1', '2']);
+    expect(ids('shop 결제', docs)).toEqual(['2']);
+    expect(ids('login 없음', docs)).toEqual([]);
+    expect(ids('로그인', docs)).toEqual(['3']);
+  });
+
+  test('제목에서 찾은 것이 먼저, 그 안에서는 새것부터', () => {
+    const later = { at: new Date('2026-12-24T00:00:00.000Z') };
+    const docs = [doc('old', '배치 크기'), doc('body', '다른 것', ['배치'], later), doc('new', '배치 실험', [], later)];
+    expect(ids('배치', docs)).toEqual(['new', 'old', 'body']);
+  });
+
+  test('미리 보기는 찾은 자리의 앞뒤 한 줄이고 마크다운 표시를 뺀다', () => {
+    const long = `# 제목\n- 앞 ${'가'.repeat(200)}\n- **배치** 크기는 \`32\` ${'나'.repeat(300)}`;
+    const [hit] = buildSearch('배치', [doc('1', '설계', [null, '관계없는 글', long])]).hits;
+    expect(hit!.snippet).toMatch(/^…가+ 배치 크기는 32 나+…$|^…가+ - 배치 크기는 32 나+…$/);
+    expect(hit!.snippet!.length).toBeLessThanOrEqual(SNIPPET_MAX);
+    expect(buildSearch('설계', [doc('1', '설계', ['다른 글'])]).hits[0]!.snippet).toBeNull();
+  });
+
+  test('많이 찾아도 약속을 지키고 모두의 수를 알려 준다', () => {
+    const many = Array.from({ length: HITS_MAX + 5 }, (_, i) => doc(String(i), `배치 ${'x'.repeat(400)}`));
+    const found = buildSearch('배치', many);
+    expect([found.hits.length, found.total]).toEqual([HITS_MAX, HITS_MAX + 5]);
+    expect(parseSearch(found).ok).toBe(true);
+    expect(parseSearch({ ...found, hits: [{ ...found.hits[0], href: '//evil.example' }] })).toEqual({
+      ok: false,
+      problems: ['hits[0].href: `/` 로 시작하는 경로여야 합니다'],
+    });
   });
 });
