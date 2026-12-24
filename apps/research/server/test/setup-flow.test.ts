@@ -140,6 +140,9 @@ test('없는 파일을 실측 증거로 적거나 판정 기준이 빠진 초안
   for (const bad of ['.', '../밖', 'governance/', '/etc']) {
     expect(() => s.saveDraft(p.id, { ...DRAFT, resultPaths: [bad] }, 1), bad).toThrow('하위 폴더');
   }
+  // 아직 없는 폴더를 `/` 없이 적어도 폴더로 둔다(아니면 훅이 그 안의 원시 결과를 지키지 않는다)
+  s.saveDraft(p.id, { ...DRAFT, resultPaths: ['runs'], paperPaths: ['main.tex'] }, 1);
+  expect(s.get(p.id).draft).toMatchObject({ resultPaths: ['runs/'], paperPaths: ['main.tex'] });
   s.saveDraft(p.id, DRAFT, 1);
   // 주장을 다시 고르면 초안을 버린다
   expect(s.unchoose(p.id)).toMatchObject({ claim: null, draft: null });

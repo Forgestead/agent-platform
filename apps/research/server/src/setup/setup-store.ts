@@ -1,5 +1,5 @@
 import { existsSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { extname, join } from 'node:path';
 
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { eq } from 'drizzle-orm';
@@ -229,5 +229,8 @@ function cleanPrefix(root: string, path: string): string {
   if (rel === null || rel === '' || rel.startsWith('governance') || rel.startsWith('.git')) {
     throw new InputError(`결과나 원고의 자리 "${path}"는 연구 폴더 안의 하위 폴더나 파일이어야 합니다.`);
   }
-  return path.endsWith('/') || (existsSync(join(root, rel)) && statSync(join(root, rel)).isDirectory()) ? `${rel}/` : rel;
+  // 훅은 `/` 로 끝나야 폴더로 본다. 아직 없는 자리는 확장자가 없으면 폴더다
+  const abs = join(root, rel);
+  const folder = path.endsWith('/') || (existsSync(abs) ? statSync(abs).isDirectory() : extname(rel) === '');
+  return folder ? `${rel}/` : rel;
 }
