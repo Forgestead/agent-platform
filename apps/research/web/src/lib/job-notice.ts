@@ -110,6 +110,8 @@ export function jobHref(job: JobView): string {
     case 'H_VERIFY':
     case 'H_AUDIT':
       return hrefOf('overview');
+    case 'H_PAPER':
+      return '/?view=paper';
   }
 }
 

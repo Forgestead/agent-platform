@@ -56,6 +56,10 @@ export interface GitOps {
   diff(worktree: string, base: string, head: string, maxChars: number): Promise<string>;
   /** rev 의 파일 내용. 없으면 null. */
   show(worktree: string, rev: string, path: string): Promise<string | null>;
+  /** rev 의 커밋. 없으면 null. */
+  resolve(root: string, rev: string): Promise<string | null>;
+  /** 그 커밋에서 그 자리(폴더나 파일) 아래의 파일. */
+  listFiles(root: string, rev: string, places: readonly string[]): Promise<string[]>;
   /** 지금 커밋. */
   head(worktree: string): Promise<string>;
   push(worktree: string, branch: string): Promise<void>;
@@ -177,6 +181,17 @@ export class LocalGit implements GitOps {
   async show(worktree: string, rev: string, path: string): Promise<string | null> {
     const r = await git(['show', `${rev}:${path}`], worktree);
     return r.code === 0 ? r.out : null;
+  }
+
+  async resolve(root: string, rev: string): Promise<string | null> {
+    const r = await git(['rev-parse', '--verify', '-q', `${rev}^{commit}`], root);
+    return r.code === 0 ? r.out.trim() : null;
+  }
+
+  async listFiles(root: string, rev: string, places: readonly string[]): Promise<string[]> {
+    // 폴더는 끝의 `/` 가 있든 없든 그 아래를 본다. 링크(120000)는 폴더 밖을 가리킬 수 있어 뺀다
+    const out = await must(['ls-tree', '-r', '-z', rev, '--', ...places.map((p) => p.replace(/\/+$/, ''))], root);
+    return out.split('\0').flatMap((l) => (l.startsWith('100') ? [l.slice(l.indexOf('\t') + 1)] : []));
   }
 
   async head(worktree: string): Promise<string> {

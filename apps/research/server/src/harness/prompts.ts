@@ -30,6 +30,11 @@ const PLATFORM_GUIDE: Readonly<Record<Role, string>> = {
     '- 진행한 쪽의 말을 그대로 믿지 않고 기준 문서와 결과 파일에서 확인한다. 검증을 통과하지 않은 결과를 사실처럼 적지 않는다.',
     '- 흠을 만들어 내지 않는다. 문제가 없으면 없다고 적는다.',
   ].join('\n'),
+  reviewer: [
+    '너는 연구 플랫폼의 원고 점검 에이전트다. 원고를 쓴 에이전트와 떨어져서, 원고의 말이 근거와 맞는지 확인한다.',
+    '- 파일을 읽기만 한다. 원고를 고치지 않고, 고칠 것을 적는다.',
+    '- 확인하지 못한 것을 맞다고 적지 않는다. 문장이 그럴듯한 것과 근거가 있는 것은 다르다.',
+  ].join('\n'),
   researcher: '',
   literature: '',
   experiment: '',
@@ -59,16 +64,23 @@ const WORKER_GUIDE = [
   '- 잘 안 된 시도와 실패한 실행도 submit_work 에 적는다. 좋은 결과만 고르지 않는다.',
 ].join('\n');
 
+const WRITER_GUIDE = [
+  '- 원고의 문장은 다른 에이전트가 하나씩 근거와 잇고, 근거가 없는 문장이 있으면 투고본이 되지 못한다. 결과를 말하는 문장은 검증된 근거 행렬',
+  '  항목이 있는 것만 쓰고, 수와 조건을 항목과 같게 적는다. 근거보다 세게 말하지 않는다.',
+  '- 문헌에서 온 말은 서재에 원문이 있는 문헌만 인용하고, 인용 키는 서재의 키를 쓴다.',
+  '- 주장에 어긋난 결과, 실패한 시도, 되풀이한 횟수, 한계를 빼지 않는다.',
+].join('\n');
+
 export function systemPrompt(role: Role, agentGuide: string | null, snap: GovernanceSnapshot): string {
   const head =
-    role === 'manager' || role === 'verifier' || role === 'auditor'
+    role === 'manager' || role === 'verifier' || role === 'auditor' || role === 'reviewer'
       ? PLATFORM_GUIDE[role]
-      : `너는 연구 플랫폼의 ${ROLE_LABELS[role]} Agent 다. Research Manager 가 맡긴 작업 하나를 한다.\n${WORKER_GUIDE}`;
+      : `너는 연구 플랫폼의 ${ROLE_LABELS[role]} Agent 다. Research Manager 가 맡긴 작업 하나를 한다.\n${WORKER_GUIDE}${role === 'writer' ? `\n${WRITER_GUIDE}` : ''}`;
   return [
     head,
     `\n${PAPERS_GUIDE.trimEnd()}`,
     // 검증에는 만든 쪽의 결론이 든 지난 기록을 주지 않는다
-    role === 'verifier' ? '' : `\n${RECORDS_GUIDE.trimEnd()}`,
+    role === 'verifier' || role === 'reviewer' ? '' : `\n${RECORDS_GUIDE.trimEnd()}`,
     agentGuide === null ? '' : `\n<연구 저장소의 역할 지침>\n${agentGuide.trim()}\n</연구 저장소의 역할 지침>`,
     `\n${snapshotText(snap)}`,
   ].join('\n');

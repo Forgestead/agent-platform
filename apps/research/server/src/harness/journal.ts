@@ -7,6 +7,7 @@ import {
   taskProgress,
   TERMINAL_TASK_STATES,
 } from '../api/harness.ts';
+import { RECOMMENDATION_LABELS } from '../api/paper.ts';
 import { EXPERIMENT_STATUS_LABELS, VERDICT_LABELS } from '../api/research.ts';
 import type { JournalEntry, JournalView, MonthSummary } from '../api/study.ts';
 import type {
@@ -17,6 +18,8 @@ import type {
   HarnessMarkRow,
   HarnessRunRow,
   HarnessTaskRow,
+  PaperPassRow,
+  PaperVersionRow,
   ReferenceRow,
 } from '../db/schema.ts';
 import { decisionView } from './decisions.ts';
@@ -32,6 +35,8 @@ export interface JournalData {
   readonly runs: readonly HarnessRunRow[];
   readonly experiments: readonly ExperimentRow[];
   readonly audits: readonly HarnessAuditRow[];
+  readonly passes: readonly PaperPassRow[];
+  readonly versions: readonly PaperVersionRow[];
   readonly findings: readonly FindingRow[];
   readonly references: readonly ReferenceRow[];
 }
@@ -120,6 +125,28 @@ function entries(d: JournalData): JournalEntry[] {
         claims: e.claims ?? [],
         experimentId: e.id,
       })),
+    ...d.passes.flatMap((p): JournalEntry[] => {
+      const at = (p.endedAt ?? p.createdAt).getTime();
+      const { trace, review } = p;
+      const said =
+        trace !== null
+          ? {
+              title: '원고 근거 확인',
+              detail: `문장 ${trace.total}개 가운데 문제 ${trace.problems}개, 빠뜨린 내용 ${trace.omissions.length}개`,
+            }
+          : review !== null
+            ? { title: `모의 심사: ${RECOMMENDATION_LABELS[review.recommendation]}`, detail: review.summary }
+            : null;
+      return p.state !== 'DONE' || said === null ? [] : [{ ...EMPTY, kind: 'paper', at, tone: 'plain', ...said }];
+    }),
+    ...d.versions.map((v): JournalEntry => ({
+      ...EMPTY,
+      kind: 'paper',
+      at: v.createdAt.getTime(),
+      title: `투고본 ${v.no} 확정: ${v.label}`,
+      detail: `${v.files.join(', ')} (커밋 ${v.sha.slice(0, 7)})`,
+      tone: 'ok',
+    })),
     ...d.audits
       .filter((a) => a.state === 'DONE')
       .map((a): JournalEntry => ({

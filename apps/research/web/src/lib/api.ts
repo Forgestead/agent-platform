@@ -26,6 +26,7 @@ import type {
   MaintainThread,
   MaintainTurnView,
 } from '@api/maintain.ts';
+import type { PaperView, PassKind } from '@api/paper.ts';
 import { PLATFORMS_PATH } from '@api/peers.ts';
 import type { CandidateState, ChatMode, CloseReason, JobKind, Stage, Verdict } from '@api/research.ts';
 import type { SetupBrief, SetupView } from '@api/setup.ts';
@@ -322,6 +323,15 @@ export const api = {
   backup: {
     view: (signal?: AbortSignal) => get<BackupView>('/api/system/backup', signal),
     run: () => post<BackupView>('/api/system/backup'),
+  },
+  paper: {
+    view: (projectId: number, signal?: AbortSignal) => get<PaperView>(`/api/projects/${projectId}/paper`, signal),
+    start: (projectId: number, kind: PassKind) => post<PaperView>(`/api/projects/${projectId}/paper/${kind}`),
+    /** 직접 확인한 이유를 남긴다. `reason` 이 null 이면 되돌린다. */
+    accept: (projectId: number, key: string, reason: string | null) =>
+      post<PaperView>(`/api/projects/${projectId}/paper/accept`, { key, reason }),
+    freeze: (projectId: number, label: string, digest: string) =>
+      post<PaperView>(`/api/projects/${projectId}/paper/versions`, { label, digest }),
   },
   harness: {
     status: (projectId: number, signal?: AbortSignal) => get<HarnessStatusView>(`/api/projects/${projectId}/harness`, signal),

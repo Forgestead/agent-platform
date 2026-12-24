@@ -41,6 +41,8 @@ export { job, jobEvent, jobQueuePause } from '@forgestead/agent-core/jobs/schema
 export { maintainTurn } from '@forgestead/agent-core/maintain/schema.ts';
 // 연구 하네스의 표(harness-schema.ts)
 export * from './harness-schema.ts';
+// 원고의 표(paper-schema.ts)
+export * from './paper-schema.ts';
 // 「새 연구 시작하기」의 진행(setup-schema.ts)
 export * from './setup-schema.ts';
 

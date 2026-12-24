@@ -10,6 +10,10 @@ paths:
   - "server/test/study-memory.test.ts"
   - "server/src/api/study.ts"
   - "server/src/db/backup.ts"
+  - "server/src/paper/**"
+  - "server/src/api/paper.ts"
+  - "server/test/paper.test.ts"
+  - "server/test/manuscript.test.ts"
   - "web/src/screens/study/**"
   - "server/test/support/study.ts"
   - "server/test/support/harness.ts"
@@ -29,7 +33,7 @@ paths:
 
 ## 권한
 
-- 역할 8개의 도구, 권한, 샌드박스는 `server/src/harness/roles.ts` 의 `ROLE_SPECS` 한 곳에서 정한다.
+- 역할 9개의 도구, 권한, 샌드박스는 `server/src/harness/roles.ts` 의 `ROLE_SPECS` 한 곳에서 정한다.
   바꾸면 `server/test/harness-roles.test.ts` 와 `README.md` 의 역할 표를 함께 고친다.
 - 검증 역할은 `Edit`, `Write` 를 금지하고 셸은 작업 트리 전체를 쓰기 금지로 둔다(연구 저장소 규칙 R5).
 - 작업자는 보호 파일(`server/src/harness/governance.ts` 의 `PROTECTED`) 편집을 금지한다. 승인된 작업만 푼다(R2).
@@ -83,7 +87,15 @@ paths:
 - 작업 트리를 치우기 전에 `kept.ts` 의 `keepResults` 를 거친다. 옮기지 못하면 치우지 않는다. 가져다 놓을 때는 `git check-ignore` 가 무시하는
   경로만 놓는다(커밋에 섞이지 않게).
 - 지도, 일지, 시도(`research-map.ts`, `journal.ts`)는 순수 계산이고 Claude 를 부르지 않는다. 기록에 없는 글을 지어내지 않는다.
-- 새 기록 종류를 더하면 일지(`journal.ts`)와 `find-records.ts` 에 함께 넣는다.
+- 새 기록 종류를 더하면 일지(`journal.ts`)와 `find-records.ts` 에 함께 넣는다. 원고 점검은 일지에만 넣고, 진행 에이전트에게는 `paperNote` 와 알림으로 준다.
+
+## 원고
+
+- 원고의 상태는 저장하지 않고 `paper-view.ts` 가 지금의 근거 지문과 견줘 계산한다. 확인한 문장(`paper_check`)은 문장의 지문으로 찾는다.
+- 에이전트가 낸 확인은 `paper-rules.ts` 가 다시 본다. 검증되지 않은 근거나 원문이 없는 문헌을 「근거 확인」으로 남기지 않는다.
+- 문장 나누기(`manuscript.ts`)를 바꾸면 지문이 바뀌어 모든 문장을 다시 본다. 비용이 드는 변경이다.
+- 모의 심사(`file_review`)에는 원고 파일만 있는 폴더와 `REVIEW_SYSTEM` 만 준다. 기준 문서, 역할 지침, 서재, 기록을 더하지 않는다.
+- 투고본 확정과 「직접 확인함」은 사람의 요청으로만 한다. 에이전트 도구로 만들지 않는다.
 
 ## 표시
 

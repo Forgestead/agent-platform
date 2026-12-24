@@ -68,7 +68,7 @@ export interface ResearchMap {
   readonly loose: readonly MapEvidence[];
 }
 
-export const JOURNAL_KINDS = ['claim', 'decision', 'task', 'experiment', 'audit', 'finding'] as const;
+export const JOURNAL_KINDS = ['claim', 'decision', 'task', 'experiment', 'audit', 'paper', 'finding'] as const;
 export type JournalKind = (typeof JOURNAL_KINDS)[number];
 export const JOURNAL_KIND_LABELS: Readonly<Record<JournalKind, string>> = {
   claim: '주장',
@@ -76,6 +76,7 @@ export const JOURNAL_KIND_LABELS: Readonly<Record<JournalKind, string>> = {
   task: '작업',
   experiment: '실험',
   audit: '점검',
+  paper: '원고',
   finding: '발견',
 };
 export interface JournalEntry {
