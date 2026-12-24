@@ -4,10 +4,10 @@ import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import type { Context, Hono } from 'hono';
 
 import { CANDIDATE_STATES, type CandidateState } from '../api/research.ts';
-import type { AcceptView, ComparisonsView, ErrorBody, JobView, ReferenceView } from '../api/views.ts';
+import type { AcceptView, ComparisonsView, ErrorBody, JobView, LiteratureRunView, ReferenceView } from '../api/views.ts';
 import type { Services } from '../boot/services.ts';
 import { renderBibEntries } from '../reference/bib.ts';
-import { jsonBody, text, texts } from './body.ts';
+import { bool, jsonBody, text, texts } from './body.ts';
 import { errorBody } from './respond.ts';
 import { candidateView, comparisonView, jobView, referenceView } from './views.ts';
 
@@ -99,8 +99,10 @@ export function referenceRoutes(app: Hono, s: Services): void {
   app.get('/api/projects/:id/comparisons', (c) => {
     const id = pathId(c.req.param('id'));
     const refs = new Map(s.references.list(id).map((r) => [r.id, r]));
-    const items = s.records
-      .comparisons(id)
+    const project = s.projects.get(id);
+    const rows = s.records.comparisons(id);
+    const compared = new Set(rows.map((r) => r.referenceId));
+    const items = rows
       .flatMap((row) => {
         const ref = refs.get(row.referenceId);
         return ref === undefined ? [] : [comparisonView(row, ref)];
@@ -108,12 +110,33 @@ export function referenceRoutes(app: Hono, s: Services): void {
       .sort((a, b) => b.relevance - a.relevance || a.referenceKey.localeCompare(b.referenceKey));
     return c.json<ComparisonsView>({
       items,
-      positioning: s.projects.get(id).positioning,
-      comparable: [...refs.values()].filter((r) => r.status === 'DONE').length,
+      positioning: project.positioning,
+      comparable: s.jobs.compareTargets(id, false).length,
+      pending: s.jobs.compareTargets(id, true).length,
+      axes: project.compareAxes ?? [],
+      uncompared: [...refs.values()]
+        .filter((r) => !compared.has(r.id))
+        .map((r) => ({ id: r.id, title: r.title, year: r.year, status: r.status })),
     });
   });
 
-  app.post('/api/projects/:id/jobs/compare', (c) => c.json(jobView(s.jobs.compare(pathId(c.req.param('id')))), 202));
+  /** `onlyNew`: 아직 비교하지 않은 문헌만. */
+  app.post('/api/projects/:id/jobs/compare', async (c) => {
+    const id = pathId(c.req.param('id'));
+    const body = await jsonBody(c);
+    return c.json(jobView(s.jobs.compare(id, 'onlyNew' in body && bool(body, 'onlyNew'))), 202);
+  });
+
+  /** 「선행연구 찾기」: 마지막 것의 진행(없으면 `run: null`), 시작, 중단. */
+  app.get('/api/projects/:id/literature-run', (c) =>
+    c.json<{ run: LiteratureRunView | null }>({ run: s.literature.view(pathId(c.req.param('id'))) }),
+  );
+  app.post('/api/projects/:id/literature-run', (c) =>
+    c.json<{ run: LiteratureRunView | null }>({ run: s.literature.start(pathId(c.req.param('id'))) }, 202),
+  );
+  app.post('/api/projects/:id/literature-run/stop', (c) =>
+    c.json<{ run: LiteratureRunView | null }>({ run: s.literature.stop(pathId(c.req.param('id'))) }),
+  );
 
   app.post('/api/projects/:id/jobs/search', async (c) => {
     const id = pathId(c.req.param('id'));

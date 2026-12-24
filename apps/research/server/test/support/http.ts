@@ -8,7 +8,7 @@ import { fakeRunner } from '@forgestead/agent-core/testing/fake-claude.ts';
 
 import { createServices, type Services, type ServicesOptions } from '../../src/boot/services.ts';
 import { type AppConfig, loadConfig } from '../../src/config/config.ts';
-import { openResearchMemoryDatabase } from '../../src/db/open.ts';
+import { openResearchMemoryDatabase, type ResearchDb } from '../../src/db/open.ts';
 import { createHandler } from '../../src/http/app.ts';
 import type { PickFolder } from '../../src/project/pick-folder.ts';
 import type { Address, Work } from '../../src/reference/address.ts';
@@ -20,6 +20,7 @@ export const BASE = `http://127.0.0.1:${PORT}`;
 
 export interface HttpRig {
   readonly s: Services;
+  readonly db: ResearchDb;
   /** 요청 하나. body 가 FormData 면 multipart, 객체면 JSON. */
   call(method: string, path: string, body?: unknown, headers?: Record<string, string>): Promise<Response>;
   /** JSON 응답을 읽는다(상태 코드 확인 포함). */
@@ -78,6 +79,7 @@ export function httpRig(
   };
   const s = createServices(config, database, {
     ...options.harness,
+    lookupPauseMs: 0,
     runClaude: runner.run,
     pickFolder: options.pickFolder ?? (async () => null),
     windows: () => options.windows === true,
@@ -109,6 +111,7 @@ export function httpRig(
   };
   return {
     s,
+    db: database.db,
     staticDir,
     call,
     async json<T>(method: string, path: string, body?: unknown, status?: number): Promise<T> {

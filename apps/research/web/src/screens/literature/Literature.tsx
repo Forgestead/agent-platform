@@ -1,28 +1,26 @@
 import { api } from '../../lib/api.ts';
 import { useResource } from '../../lib/resource.ts';
-import { queryId, setQuery, useRoute } from '../../lib/router.ts';
+import { type LiteratureTab, literatureTab, queryId, setQuery, useRoute } from '../../lib/router.ts';
 import { useActiveOf, useProject } from '../../lib/store.ts';
-import { Compare } from './Compare.tsx';
 import { Library } from './Library.tsx';
+import { LiteratureMap } from './map/LiteratureMap.tsx';
 import { Search } from './Search.tsx';
 
-type Sub = 'library' | 'compare' | 'search';
-const SUBS: readonly { readonly id: Sub; readonly label: string }[] = [
+const SUBS: readonly { readonly id: LiteratureTab; readonly label: string }[] = [
+  { id: 'compare', label: '한눈에' },
   { id: 'library', label: '서재' },
-  { id: 'compare', label: '내 연구와 비교' },
   { id: 'search', label: '검색' },
 ];
 
 /**
- * ② 문헌: 하위 탭 세 개(서재, 내 연구와 비교, 검색). 하위 탭은 주소 쿼리 `tab` 에 둔다(뒤로 가기, 발견 카드의 링크).
+ * ② 문헌: 하위 탭 세 개(한눈에, 서재, 검색). 하위 탭은 주소 쿼리 `tab` 에 둔다(뒤로 가기, 발견 카드의 링크).
  * 세 목록을 여기서 읽어 하위 탭 이름 옆 수를 보인다.
  */
 export function Literature({ projectId }: { readonly projectId: number }) {
   const route = useRoute();
   const project = useProject();
   const q = route.tab === 'literature' ? route.query : new URLSearchParams();
-  const raw = q.get('tab');
-  const sub: Sub = raw === 'compare' || raw === 'search' ? raw : 'library';
+  const sub = literatureTab(q);
   const focusRef = queryId(q, 'ref');
 
   const refs = useResource(`refs:${projectId}`, (signal) => api.references.list(projectId, signal), {
@@ -32,7 +30,7 @@ export function Literature({ projectId }: { readonly projectId: number }) {
   });
   const comps = useResource(`comps:${projectId}`, (signal) => api.comparisons(projectId, signal), {
     projectId,
-    kinds: ['comparison', 'positioning', 'reference'],
+    kinds: ['comparison', 'positioning', 'reference', 'project'],
     jobKinds: ['COMPARE'],
   });
   const cands = useResource(`cands:${projectId}`, (signal) => api.candidates.list(projectId, undefined, signal), {
@@ -42,13 +40,13 @@ export function Literature({ projectId }: { readonly projectId: number }) {
   });
   const analyzing = useActiveOf(projectId, ['ANALYZE']);
 
-  const counts: Readonly<Record<Sub, number | null>> = {
+  const counts: Readonly<Record<LiteratureTab, number | null>> = {
     library: refs.data?.length ?? null,
     compare: comps.data?.items.length ?? null,
     search: cands.data?.filter((c) => c.state === 'PENDING' || c.state === 'ADDING').length ?? null,
   };
 
-  const pick = (s: Sub) => setQuery({ tab: s === 'library' ? null : s, ref: null });
+  const pick = (s: LiteratureTab) => setQuery({ tab: s === 'compare' ? null : s, ref: null });
 
   return (
     <div className="wrap lit">
@@ -92,7 +90,7 @@ export function Literature({ projectId }: { readonly projectId: number }) {
 
       <div role="tabpanel" id={`lit-pane-${sub}`} aria-labelledby={`lit-tab-${sub}`}>
         {sub === 'library' ? <Library projectId={projectId} root={project?.root ?? ''} refs={refs} focusId={focusRef} /> : null}
-        {sub === 'compare' ? <Compare projectId={projectId} comps={comps} /> : null}
+        {sub === 'compare' ? <LiteratureMap projectId={projectId} comps={comps} focusId={focusRef} /> : null}
         {sub === 'search' ? <Search projectId={projectId} cands={cands} refs={refs.data ?? []} /> : null}
       </div>
     </div>

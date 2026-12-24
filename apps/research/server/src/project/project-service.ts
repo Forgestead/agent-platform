@@ -6,7 +6,7 @@ import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { realPath, sameFile } from '@forgestead/agent-core/platform/real-path.ts';
 import { and, desc, eq, sql } from 'drizzle-orm';
 
-import { DEFAULT_ALLOWED_DOMAINS, type Positioning, type Stage, STAGES } from '../api/research.ts';
+import { type CompareAxis, DEFAULT_ALLOWED_DOMAINS, type Positioning, type Stage, STAGES } from '../api/research.ts';
 import type { ProjectView } from '../api/views.ts';
 import type { ResearchDb } from '../db/open.ts';
 import { project, type ProjectRow } from '../db/schema.ts';
@@ -181,6 +181,17 @@ export class ProjectService {
   setPositioning(id: number, positioning: Positioning, jobId: number | null = null): void {
     this.get(id);
     this.#db.update(project).set({ positioning }).where(eq(project.id, id)).run();
+    this.#events.publish(id, 'positioning', id, jobId);
+  }
+
+  /** 비교표의 열. 새로 정하면 앞 비교의 칸은 이름이 같은 것만 남아 보인다. */
+  setCompareAxes(id: number, compareAxes: readonly CompareAxis[], jobId: number | null = null): void {
+    this.get(id);
+    this.#db
+      .update(project)
+      .set({ compareAxes: [...compareAxes] })
+      .where(eq(project.id, id))
+      .run();
     this.#events.publish(id, 'positioning', id, jobId);
   }
 

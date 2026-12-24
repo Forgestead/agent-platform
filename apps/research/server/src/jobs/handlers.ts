@@ -6,6 +6,7 @@ import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 
 import { DEFAULT_ALLOWED_DOMAINS, type JobKind, type SetupKind } from '../api/research.ts';
 import { ensureDirInside } from '../project/safe-write.ts';
+import { compareTargets } from '../reference/compare-targets.ts';
 import { claimsPrompt, directionPrompt, reclaimPrompt, redirectPrompt } from '../setup/prompts.ts';
 import { createResearchServer, type ToolContext, type ToolServices } from '../tools/research-tools.ts';
 import { contextPrompt } from './context-prompt.ts';
@@ -14,7 +15,9 @@ import {
   analyzePrompt,
   chatGuide,
   chatPrompt,
+  type ComparePast,
   comparePrompt,
+  discoverPrompt,
   newPapersPrompt,
   overviewPrompt,
   planPrompt,
@@ -37,13 +40,17 @@ const sdkForkSession: ForkSessionFn = async (sessionId) => (await forkSession(se
 /** 작업 종류마다 받는 입력(job.input). */
 export interface JobInputs {
   readonly OVERVIEW: { readonly projectId: number };
-  readonly ANALYZE: { readonly projectId: number; readonly referenceId: number };
-  readonly COMPARE: { readonly projectId: number };
+  /** `quiet`: 「선행연구 찾기」가 이어서 돌린 것이라 완료를 하나씩 알리지 않는다. */
+  readonly ANALYZE: { readonly projectId: number; readonly referenceId: number; readonly quiet?: boolean };
+  /** `onlyNew`: 아직 비교하지 않은 문헌만, 앞서 정한 비교 기준으로. */
+  readonly COMPARE: { readonly projectId: number; readonly onlyNew?: boolean };
   readonly SEARCH: {
     readonly projectId: number;
     readonly keywords: readonly string[];
     /** 새 논문 자동 검색이면 이 날(`YYYY-MM-DD`) 뒤에 나온 것만. */
     readonly since?: string;
+    /** 「선행연구 찾기」: 키워드 대신 연구 문서에서 출발한다. */
+    readonly discover?: boolean;
   };
   readonly CHAT: { readonly projectId: number; readonly message: string };
   readonly CHAT_RUN: { readonly projectId: number; readonly message: string };
@@ -100,22 +107,27 @@ export class Handlers {
       }
       case 'COMPARE': {
         const input = job.input as JobInputs['COMPARE'];
-        const refs = s.references.list(input.projectId).filter((r) => r.status === 'DONE');
-        return this.#once(job, ctx, kind, input.projectId, comparePrompt(refs), null, null);
+        const refs = s.references.list(input.projectId);
+        const rows = s.records.comparisons(input.projectId);
+        const past = this.#pastComparison(input);
+        const targets = compareTargets(refs, rows, past);
+        return this.#once(job, ctx, kind, input.projectId, comparePrompt(targets, past), null, null);
       }
       case 'SEARCH': {
         const input = job.input as JobInputs['SEARCH'];
+        const known = () =>
+          s.candidates
+            .list(input.projectId)
+            .sort((a, b) => b.id - a.id)
+            // 대기 중인 후보는 「선행연구 찾기」가 다시 골라 서재에 넣을 수 있어 빼 두지 않는다
+            .filter((c) => input.discover !== true || c.state !== 'PENDING')
+            .map((c) => c.title);
         const prompt =
-          input.since === undefined
-            ? searchPrompt(input.keywords)
-            : newPapersPrompt(
-                input.keywords,
-                input.since,
-                s.candidates
-                  .list(input.projectId)
-                  .sort((a, b) => b.id - a.id)
-                  .map((c) => c.title),
-              );
+          input.discover === true
+            ? discoverPrompt(known())
+            : input.since === undefined
+              ? searchPrompt(input.keywords)
+              : newPapersPrompt(input.keywords, input.since, known());
         return this.#once(job, ctx, kind, input.projectId, prompt, null, null);
       }
       case 'CHAT':
@@ -133,6 +145,18 @@ export class Handlers {
       case 'DIRECTION':
         return this.#setup(job, ctx, kind);
     }
+  }
+
+  /** 새 문헌만 비교할 때 이어 쓸 앞 비교. 전부 다시 비교하거나 비교 기준이 아직 없으면 null. */
+  #pastComparison({ projectId, onlyNew }: JobInputs['COMPARE']): ComparePast | null {
+    const s = this.#deps.services;
+    const axes = s.projects.get(projectId).compareAxes ?? [];
+    if (onlyNew !== true || axes.length === 0) {
+      return null;
+    }
+    const titles = new Map(s.references.list(projectId).map((r) => [r.id, r.title]));
+    const rows = s.records.comparisons(projectId).filter((r) => r.overlap !== null);
+    return { axes, rows: rows.map((row) => ({ title: titles.get(row.referenceId) ?? '', row })) };
   }
 
   async #overview(job: Job, ctx: JobContext): Promise<JobResult> {
@@ -301,7 +325,10 @@ export class Handlers {
     const project = s.projects.requireFolder(projectId);
     const toolCtx: ToolContext = { projectId, jobId: job.id, kind, experimentId, services: s, proposed };
     // 앱 안 MCP 서버는 실행마다 새로 만든다(한 인스턴스는 한 번에 한 연결만 받는다)
-    const server = createResearchServer(toolCtx, KINDS[kind].researchTools);
+    // 새 문헌만 비교할 때 기준을 바꾸면 앞 비교의 칸이 비므로 그 도구를 빼 둔다
+    const keepAxes = kind === 'COMPARE' && this.#pastComparison(job.input as JobInputs['COMPARE']) !== null;
+    const tools = KINDS[kind].researchTools.filter((t) => !keepAxes || t !== 'set_comparison_axes');
+    const server = createResearchServer(toolCtx, tools);
     const research = s.projects.readResearchMd(projectId);
     const context = contextPrompt({
       project,
