@@ -1,7 +1,7 @@
 import type { PlanUsage } from '@forgestead/agent-core/api/usage.ts';
 import type { RunClaude } from '@forgestead/agent-core/claude/runner.ts';
 import { JobEvents } from '@forgestead/agent-core/jobs/events.ts';
-import type { JobQueue } from '@forgestead/agent-core/jobs/queue.ts';
+import { JobLanes } from '@forgestead/agent-core/jobs/lanes.ts';
 import { isFinished } from '@forgestead/agent-core/jobs/schema.ts';
 import { JobStore } from '@forgestead/agent-core/jobs/store.ts';
 import { log } from '@forgestead/agent-core/log.ts';
@@ -21,7 +21,7 @@ import type { VideoDatabase } from '../db/open.ts';
 import { asset, episode } from '../db/schema.ts';
 import { RecordEvents } from '../events/record-events.ts';
 import { registerHandlers } from '../jobs/handlers.ts';
-import { createLanes } from '../jobs/lanes.ts';
+import { CHAT_KIND } from '../jobs/lanes.ts';
 import { EpisodeService } from '../lecture/episode-service.ts';
 import { registerLectureHandlers, type RenderEpisode } from '../lecture/lecture-handlers.ts';
 import { ProjectService } from '../project/project-service.ts';
@@ -50,10 +50,8 @@ export interface Services {
   readonly config: AppConfig;
   readonly jobs: JobStore;
   readonly jobEvents: JobEvents;
-  readonly queue: JobQueue;
-  /** 채팅만 도는 줄(`jobs/lanes.ts`). 다른 작업이 도는 동안에도 답한다. */
-  readonly chatQueue: JobQueue;
-  /** 작업을 그 작업의 줄에서 중단한다. `queue.abort` 를 직접 부르지 않는다. */
+  /** 작업 줄. 채팅은 곁줄에서 돌아 다른 작업이 도는 동안에도 답한다. */
+  readonly queue: JobLanes;
   readonly abortJob: (id: number) => boolean;
   readonly records: RecordEvents;
   readonly projects: ProjectService;
@@ -84,7 +82,8 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
   const db = database.db;
   const jobs = new JobStore(db);
   const jobEvents = new JobEvents();
-  const { queue, chatQueue, abort: abortJob } = createLanes(db, jobEvents);
+  const queue = new JobLanes(db, jobEvents, [[CHAT_KIND]]);
+  const abortJob = (id: number) => queue.abort(id);
   const records = new RecordEvents();
   const submit = <I>(kind: JobKind, scope: string, title: string, input: I) => queue.submit(kind, scope, title, input);
 
@@ -111,7 +110,7 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     jobs,
     projects,
     records,
-    submit: (kind, scope, title, input) => chatQueue.submit(kind, scope, title, input),
+    submit: (kind, scope, title, input) => queue.submit(kind, scope, title, input),
   });
 
   // 자료 분석이 어떻게 끝났든(완료·실패·중단, 줄에서 중단) 자료 상태를 맞춘다
@@ -136,7 +135,7 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     renderEpisode: options.renderEpisode ?? renderEpisode,
     tts: () => google.tts(),
   });
-  registerChatHandler(chatQueue, {
+  registerChatHandler(queue, {
     config,
     jobs,
     projects,
@@ -145,7 +144,6 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     episodes,
     chat,
     runClaude: options.runClaude,
-    pauseAll: (until, reason) => queue.pause(until, reason),
   });
   registerYouTubeHandlers(queue, { config, projects, episodes, youtube });
 
@@ -174,7 +172,6 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     jobs,
     jobEvents,
     queue,
-    chatQueue,
     abortJob,
     records,
     projects,
@@ -188,45 +185,45 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     maintain,
     program,
     plan: options.plan ?? (() => null),
-    busy: () => [queue, chatQueue].filter((q) => q.status().running !== null).length + (maintain.busy() ? 1 : 0),
+    busy: () => queue.runningCount() + (maintain.busy() ? 1 : 0),
     start() {
       if (started) {
         return;
       }
       started = true;
       maintain.start();
-      const interrupted = queue.start();
-      if (interrupted.length > 0) {
-        log.warn(`재시작으로 끊긴 작업 ${interrupted.length}개를 실패로 닫았습니다: ${interrupted.map((j) => `#${j.id}`).join(', ')}`);
-      }
-      // 앞 프로세스에서 끝난 자료 분석의 자료 상태가 남아 있으면 맞춘다(끊김, 줄에서 중단)
-      for (const row of db
-        .select()
-        .from(asset)
-        .where(inArray(asset.status, ['NEW', 'ANALYZING']))
-        .all()) {
-        const job = row.jobId === null ? null : jobs.find(row.jobId);
-        if (job !== null && isFinished(job.status)) {
-          assets.finishFromJob(job);
+      // 채팅은 끊긴 작업에 맞춰 기록을 정리한 뒤에 돈다
+      queue.start((interrupted) => {
+        if (interrupted.length > 0) {
+          log.warn(`재시작으로 끊긴 작업 ${interrupted.length}개를 실패로 닫았습니다: ${interrupted.map((j) => `#${j.id}`).join(', ')}`);
         }
-      }
-      // 편도 같다: 쓰는 중, 만드는 중, 올리는 중에 끊긴 편을 실패로 맞춘다
-      for (const row of db
-        .select()
-        .from(episode)
-        .where(inArray(episode.status, ['WRITING', 'RENDERING', 'UPLOADING']))
-        .all()) {
-        const job = row.jobId === null ? null : jobs.find(row.jobId);
-        if (job !== null && isFinished(job.status)) {
-          episodes.finishFromJob(job);
+        // 앞 프로세스에서 끝난 자료 분석의 자료 상태가 남아 있으면 맞춘다(끊김, 줄에서 중단)
+        for (const row of db
+          .select()
+          .from(asset)
+          .where(inArray(asset.status, ['NEW', 'ANALYZING']))
+          .all()) {
+          const job = row.jobId === null ? null : jobs.find(row.jobId);
+          if (job !== null && isFinished(job.status)) {
+            assets.finishFromJob(job);
+          }
         }
-      }
-      chat.recover();
-      // 원래 줄이 끊긴 작업을 닫은 뒤에 시작한다
-      chatQueue.start();
+        // 편도 같다: 쓰는 중, 만드는 중, 올리는 중에 끊긴 편을 실패로 맞춘다
+        for (const row of db
+          .select()
+          .from(episode)
+          .where(inArray(episode.status, ['WRITING', 'RENDERING', 'UPLOADING']))
+          .all()) {
+          const job = row.jobId === null ? null : jobs.find(row.jobId);
+          if (job !== null && isFinished(job.status)) {
+            episodes.finishFromJob(job);
+          }
+        }
+        chat.recover();
+      });
     },
     async stop() {
-      await Promise.all([queue.close(), chatQueue.close(), maintain.close()]);
+      await Promise.all([queue.close(), maintain.close()]);
     },
   };
 }

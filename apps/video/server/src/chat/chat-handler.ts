@@ -1,7 +1,7 @@
 import { resumeOrRestart } from '@forgestead/agent-core/claude/resume.ts';
 import type { RunClaude } from '@forgestead/agent-core/claude/runner.ts';
-import { UsageLimitError } from '@forgestead/agent-core/claude/types.ts';
-import type { JobContext, JobQueue } from '@forgestead/agent-core/jobs/queue.ts';
+import type { JobLanes } from '@forgestead/agent-core/jobs/lanes.ts';
+import type { JobContext } from '@forgestead/agent-core/jobs/queue.ts';
 import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 
 import type { ChatChange } from '../api/chat.ts';
@@ -16,11 +16,9 @@ export interface ChatHandlerDeps extends ChatPromptDeps {
   readonly config: AppConfig;
   readonly chat: ChatService;
   readonly runClaude: RunClaude;
-  /** 사용량 한도: 다른 작업의 줄도 멈춘다(채팅 줄은 그것을 따라 멈춘다). */
-  readonly pauseAll: (until: Date, reason: string) => void;
 }
 
-export function registerChatHandler(queue: JobQueue, deps: ChatHandlerDeps): void {
+export function registerChatHandler(queue: JobLanes, deps: ChatHandlerDeps): void {
   queue.handle(CHAT_KIND, (job, ctx) => chatJob(deps, job, ctx));
 }
 
@@ -63,11 +61,6 @@ async function chatJob(deps: ChatHandlerDeps, job: Job, ctx: JobContext): Promis
     );
     ctx.noteRun(run);
     return { text: run.text, changes };
-  } catch (e) {
-    if (e instanceof UsageLimitError) {
-      deps.pauseAll(e.until, e.message);
-    }
-    throw e;
   } finally {
     // 여러 번 고쳐도 영상은 차례가 끝날 때 한 번만 다시 만든다. 중단했으면 사람이 단추로 만든다
     if (!ctx.signal.aborted) {

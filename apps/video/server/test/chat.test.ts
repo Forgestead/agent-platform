@@ -6,6 +6,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import type { ChatTurn } from '../src/api/chat.ts';
 import type { ScenesData, ScriptData } from '../src/api/stage-data.ts';
 import { READ_RULES, WRITE_TOOLS } from '../src/jobs/kinds.ts';
+import { CHAT_KIND } from '../src/jobs/lanes.ts';
 import { CHAT_TOOLS, chatToolName } from '../src/tools/chat-tools.ts';
 import { lectureToolName } from '../src/tools/lecture-tools.ts';
 import { samplePlan } from './support/fixtures.ts';
@@ -54,7 +55,7 @@ function respondWith(chat: Respond): Respond {
 
 async function idle(): Promise<void> {
   await h.queue.idle();
-  await h.chatQueue.idle();
+  await h.queue.idle(CHAT_KIND);
   await h.queue.idle();
 }
 
@@ -210,7 +211,7 @@ describe('도는 작업과 함께', () => {
     const revise = h.stages.feedback(id, 'SCENES', h.stages.current(id, 'SCENES')!.id, { text: '더 짧게', comments: [] });
     await running.promise;
     const chat = h.chat.send(id, '1번 화면을 바꿔');
-    await h.chatQueue.idle();
+    await h.queue.idle(CHAT_KIND);
     expect(h.jobs.find(revise.id)!.status).toBe('RUNNING');
     expect(h.chat.turns(id)[0]).toMatchObject({ status: 'DONE', answer: '끝나면 고칠게요.', waitingFor: { jobId: revise.id } });
     release.resolve();
@@ -237,15 +238,14 @@ describe('도는 작업과 함께', () => {
     const job = h.chat.send(id, '길게');
     await started.promise;
     expect(h.abortJob(job.id)).toBe(true);
-    await h.chatQueue.idle();
+    await h.queue.idle(CHAT_KIND);
     expect(h.jobs.find(job.id)!.status).toBe('ABORTED');
     limit = true;
     h.chat.send(id, '한도');
-    await h.chatQueue.idle();
+    await h.queue.idle(CHAT_KIND);
     expect(h.queue.status().pausedUntil).not.toBeNull();
-    expect(h.chatQueue.status().pausedUntil).not.toBeNull();
     h.queue.resume();
-    expect(h.chatQueue.status().pausedUntil).toBeNull();
+    expect(h.queue.status().pausedUntil).toBeNull();
   });
 });
 
@@ -297,7 +297,7 @@ describe('강의 영상의 편', () => {
     await first.promise;
     expect(h.episodes.list(id)[0]!.status).toBe('RENDERING');
     h.chat.send(id, '1편 둘째 장면 제목 바꿔', { screen: 'lecture' });
-    await h.chatQueue.idle();
+    await h.queue.idle(CHAT_KIND);
     await idle();
     const row = h.episodes.list(id)[0]!;
     expect(bad[0]).toContain('nope');

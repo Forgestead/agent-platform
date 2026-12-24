@@ -1,7 +1,8 @@
 import { resumeOrRestart } from '@forgestead/agent-core/claude/resume.ts';
 import type { RunClaude } from '@forgestead/agent-core/claude/runner.ts';
 import type { ClaudeRunResult } from '@forgestead/agent-core/claude/types.ts';
-import type { JobContext, JobQueue } from '@forgestead/agent-core/jobs/queue.ts';
+import type { JobLanes } from '@forgestead/agent-core/jobs/lanes.ts';
+import type { JobContext } from '@forgestead/agent-core/jobs/queue.ts';
 import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 import type { JobStore } from '@forgestead/agent-core/jobs/store.ts';
 
@@ -28,7 +29,7 @@ export interface HandlerDeps {
  * 작업 줄 처리기(core `JobQueue.handle`). 작업마다 맞춤 도구 서버를 새로 만들고, 표(`kinds.ts`)대로 실행기에 요청한다.
  * 성공한 실행만 `ctx.noteRun` 으로 남긴다(실패한 실행의 토큰은 core 큐가 남긴다).
  */
-export function registerHandlers(queue: JobQueue, deps: HandlerDeps): void {
+export function registerHandlers(queue: JobLanes, deps: HandlerDeps): void {
   queue.handle('MATERIAL', (job, ctx) => materialJob(deps, job, ctx));
   for (const kind of ['PLAN', 'SCRIPT', 'SCENES', 'REVISE'] as const) {
     queue.handle(kind, (job, ctx) => stageJob(deps, job, ctx));

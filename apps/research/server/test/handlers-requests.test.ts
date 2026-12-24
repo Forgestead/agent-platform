@@ -76,9 +76,12 @@ test('9종을 접수하면 표의 요청(작업 폴더, 허용 목록, 권한, �
   await rig.idle();
   rig.jobs.compare(p.id);
   rig.jobs.search(p.id, ['long context', ' rag ', 'rag']);
+  // 대화는 다른 줄에서 돈다. 요청 차례를 정하려고 앞뒤로 기다린다
+  await rig.idle();
   rig.jobs.chat(p.id, '요약해 줘', 'WEB');
   await rig.idle();
   rig.jobs.chat(p.id, 'pytest 돌려 줘', 'RUN');
+  await rig.idle();
   rig.jobs.plan(p.id, '제곱합 실험');
   await rig.idle();
   const [exp] = rig.s.experiments.list(p.id);
