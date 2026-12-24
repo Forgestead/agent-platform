@@ -15,7 +15,7 @@ import type {
 import type { CandidateRow, ComparisonRow, ExperimentRow, FindingRow, ReferenceRow, TodoRow } from '../db/schema.ts';
 import { experimentCheck } from '../experiment/check.ts';
 import { experimentDir } from '../experiment/plan-md.ts';
-import { type CheckedComparison } from '../record/evidence.ts';
+import { type CheckedComparison, readStance } from '../record/evidence.ts';
 import { bibEntry } from '../reference/bib.ts';
 
 /** DB 행 -> API 응답 모양. */
@@ -119,7 +119,7 @@ export function comparisonView(c: ComparisonRow, ref: ReferenceRow, checked: Che
     theme: c.theme,
     gist: c.gist,
     evidence: checked.evidence,
-    backs: checked.evidence.some((e) => e.stance === 'SUPPORTS' && e.state !== 'DIFFERS'),
+    backs: checked.evidence.some((e) => readStance(e) === 'SUPPORTS'),
     coverage: c.coverage ?? [],
     basis: c.basis,
     similarities: c.similarities,

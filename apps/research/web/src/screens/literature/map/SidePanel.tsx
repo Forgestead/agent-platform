@@ -1,4 +1,4 @@
-import { CHECK_STATE_LABELS, type CheckState, RELATION_LABELS, STANCE_LABELS } from '@api/research.ts';
+import { CHECK_STATE_LABELS, type CheckState, RELATION_LABELS, stanceText } from '@api/research.ts';
 import type { ComparisonView } from '@api/views.ts';
 import { appUrl } from '@forgestead/contract/base.ts';
 import type { ReactNode } from 'react';
@@ -83,7 +83,7 @@ function EvidenceList({ c, pdf }: { readonly c: ComparisonView; readonly pdf: st
             <div className="lm-ev-h">
               <b>
                 {e.claim === null ? '' : `${e.claim} `}
-                {STANCE_LABELS[e.stance]}
+                {stanceText(e)}
               </b>
               <Checked state={e.state} />
             </div>

@@ -8,6 +8,7 @@ import { eq } from 'drizzle-orm';
 import { tinyPdf } from '../scripts/tiny-pdf.ts';
 import type { ClaimCheckView, ComparisonsView, ExperimentView, JobView } from '../src/api/views.ts';
 import { comparison } from '../src/db/schema.ts';
+import { lookupPapers } from '../src/reference/paper-lookup.ts';
 import { type HttpRig, httpRig } from './support/http.ts';
 import type { Respond } from './support/jobs.ts';
 
@@ -69,7 +70,7 @@ const compared = (over: Record<string, unknown> = {}) => ({
 });
 const differs = {
   overlap: { overlap: 3, note: '문제만 같다' },
-  items: [{ id: 'E1', verdict: 'DIFFERS', quote: QUOTE, page: 7, correction: '세 요소를 함께 뺀 결과다', claim: 'H1' }],
+  items: [{ id: 'E1', verdict: 'DIFFERS', quote: QUOTE, page: 7, correction: '세 요소를 함께 뺀 결과다', stance: 'NONE', claim: 'H1' }],
 };
 
 /** 프롬프트를 보고 비교와 검증의 도구를 부르는 가짜 Claude. */
@@ -86,6 +87,12 @@ function claude(seen: ClaudeRunRequest[], verification: Record<string, unknown> 
 const comps = () => rig.json<ComparisonsView>('GET', `/api/projects/${p.id}/comparisons`);
 const compare = async () => {
   await rig.json('POST', `/api/projects/${p.id}/jobs/compare`, { onlyNew: true }, 202);
+  await rig.idle();
+};
+/** 줄 세운 검증을 이 결과로 끝낸다. */
+const verify = async (items: Record<string, unknown>[]) => {
+  rig.respond(claude([], { overlap: { overlap: 4, note: '같다' }, items }));
+  await verifyAll();
   await rig.idle();
 };
 const verifyAll = () => rig.call('POST', `/api/projects/${p.id}/jobs/verify`);
@@ -149,7 +156,10 @@ test('0.22.0 전 기록도 그대로 검증하고, 비어 있던 주장과 원�
   );
   expect((await verifyAll()).status).toBe(202);
   await rig.idle();
-  const [item] = (await comps()).items;
+  const again = await comps();
+  // 검증해도 옛 기록에 없던 어긋남과 겹침은 채워지지 않아 다시 비교할 대상으로 남는다
+  expect(again.pending).toBe(1);
+  const [item] = again.items;
   expect(item?.evidence[0]).toMatchObject({ point: '옛 해석', claim: 'H1', quote: QUOTE, page: 3, state: 'CONFIRMED' });
   expect(item).toMatchObject({ backs: true, overlapCheck: { state: 'CONFIRMED' } });
 });
@@ -161,6 +171,7 @@ test('기록 없이 끝난 검증은 실패로 남고 판단은 「확인 전」
     for (const bad of [
       { ...differs, items: [] },
       { ...differs, items: [{ id: 'E1', verdict: 'DIFFERS', quote: QUOTE, page: 1 }] },
+      { ...differs, items: [{ ...differs.items[0], stance: undefined }] },
       { items: differs.items },
     ]) {
       errors.push(JSON.stringify(await tools.call('mcp__research__save_verification', bad)));
@@ -170,7 +181,8 @@ test('기록 없이 끝난 검증은 실패로 남고 판단은 「확인 전」
   await rig.idle();
   expect(errors[0]).toContain('E1');
   expect(errors[1]).toContain('correction');
-  expect(errors[2]).toContain('겹침 정도');
+  expect(errors[2]).toContain('stance');
+  expect(errors[3]).toContain('겹침 정도');
   const [job] = await rig.json<JobView[]>('GET', `/api/projects/${p.id}/jobs?kind=VERIFY`);
   expect(job).toMatchObject({ status: 'FAILED', quiet: true, referenceId: refId });
   expect((await comps()).items[0]?.evidence[0]?.state).toBe('PENDING');
@@ -220,7 +232,7 @@ test('find_papers: 대화와 연구팀이 같은 기록을 읽고, 확인 상태
   });
   const turn = await rig.json<{ jobId: number }>('POST', `/api/projects/${p.id}/chat`, { message: '방향이 맞아?', mode: 'WEB' }, 202);
   await rig.idle();
-  expect(texts[0]).toContain('[해석이 다름] H1 뒷받침: 세 요소를 함께 뺀 결과다');
+  expect(texts[0]).toContain('[해석이 다름] H1 뒷받침 → 근거 아님: 세 요소를 함께 뺀 결과다');
   expect(texts[0]).toContain('원문 7쪽');
   expect(texts[0]).toContain('서재 2편 가운데 비교를 마친 것은 1편');
   expect(texts[1]).toContain('이어진 주장: H1');
@@ -273,8 +285,16 @@ test('방향 점검: 주장마다 센 수와 제안을 보이고, 제안은 실�
       ],
     }) as never,
   );
+  await verify([
+    { id: 'E1', verdict: 'CONFIRMED', quote: QUOTE, page: 1 },
+    { id: 'E2', verdict: 'DIFFERS', quote: QUOTE, page: 2, correction: '오히려 늘었다', stance: 'CONTRADICTS' },
+    { id: 'E3', verdict: 'DIFFERS', quote: QUOTE, page: 3, correction: '다른 조건이다', stance: 'NONE' },
+  ]);
   const proposal = { title: 'H1 을 좁힌다', brief: '연구자의 승인을 먼저 요청한다', route: 'TEAM' };
+  let refused = '';
   rig.respond(async (_r, tools) => {
+    const overlapped = { claim: 'H1', standing: 'OVERLAPPED', summary: 's', referenceIds: [refId] };
+    refused = JSON.stringify(await tools.call('mcp__research__save_claim_check', { items: [overlapped] }));
     await tools.call('mcp__research__save_claim_check', {
       items: [{ claim: 'H1', standing: 'CONTESTED', summary: '어긋난다', referenceIds: [refId], proposal }],
     });
@@ -284,9 +304,11 @@ test('방향 점검: 주장마다 센 수와 제안을 보이고, 제안은 실�
   const v = await rig.json<ClaimCheckView>('GET', url);
   expect(v).toMatchObject({ compared: 1, stale: false, team: true });
   expect(v.items.map((i) => i.claim)).toEqual(['CC', 'H1']);
-  // 한 논문의 뒷받침 둘은 한 편이다
+  // 확인된 겹침 기록이 없으면 「차별점 약함」으로 두지 못한다
+  expect(refused).toContain('「겹침」 기록이 없습니다');
+  // 해석이 다르면 고친 뜻으로 센다
   expect(v.items[1]).toMatchObject({
-    counts: { SUPPORTS: { total: 1, confirmed: 0 }, CONTRADICTS: { total: 1 }, OVERLAPS: { total: 0 } },
+    counts: { SUPPORTS: { total: 1, confirmed: 1 }, CONTRADICTS: { total: 1, confirmed: 1 }, OVERLAPS: { total: 0 } },
     assessment: { standing: 'CONTESTED', proposal, papers: [{ id: refId, title: 'Paper a' }] },
   });
   expect(rig.s.experiments.list(p.id)).toEqual([]);
@@ -294,4 +316,15 @@ test('방향 점검: 주장마다 센 수와 제안을 보이고, 제안은 실�
   await Bun.sleep(2);
   rig.s.records.saveComparison(p.id, compared() as never);
   expect((await rig.json<ClaimCheckView>('GET', url)).stale).toBe(true);
+});
+
+test('find_papers: 자세히 싣지 못한 논문도 제목은 모두 준다', () => {
+  for (let i = 0; i < 14; i++) {
+    addPaper(`n${i}`);
+  }
+  const text = lookupPapers({ root: p.root, references: rig.s.references.list(p.id), comparisons: [] }, {});
+  expect(text).toContain('그 밖 3편');
+  for (const ref of rig.s.references.list(p.id)) {
+    expect(text).toContain(ref.title);
+  }
 });

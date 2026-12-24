@@ -1,6 +1,6 @@
 import { statSync } from 'node:fs';
 
-import { type CheckState, type Evidence, OVERLAP_ALERT } from '../api/research.ts';
+import { type CheckState, type Evidence, OVERLAP_ALERT, type Stance } from '../api/research.ts';
 import type { ComparisonRow, ReferenceRow } from '../db/schema.ts';
 import { insideRoot } from '../project/paths.ts';
 
@@ -44,7 +44,14 @@ export function carryChecks(before: readonly Evidence[], after: readonly Evidenc
   const checked = new Map(before.filter((e) => e.verdict !== null).map((e) => [key(e), e]));
   return after.map((e) => {
     const old = checked.get(key(e));
-    return old === undefined ? e : { ...e, verdict: old.verdict, correction: old.correction };
+    return old === undefined
+      ? e
+      : {
+          ...e,
+          verdict: old.verdict,
+          correction: old.correction,
+          ...(old.correctedStance === undefined ? {} : { correctedStance: old.correctedStance }),
+        };
   });
 }
 
@@ -71,4 +78,22 @@ export function checkedComparison(row: ComparisonRow, ref: Pick<ReferenceRow, 'f
     overlapState: check?.verdict ?? (high ? unseen : null),
     todo: source !== null && (waiting.length > 0 || (needsOverlap && high)) ? { evidence: waiting, overlap: needsOverlap, source } : null,
   };
+}
+
+/** 지금 믿는 뜻. 해석이 다르면 검증이 고친 뜻이고, 근거가 되지 않으면 null. */
+export function readStance(e: CheckedEvidence): Stance | null {
+  if (e.state !== 'DIFFERS') {
+    return e.stance;
+  }
+  return e.correctedStance === undefined || e.correctedStance === 'NONE' ? null : e.correctedStance;
+}
+
+/** 그 주장에 그 뜻을 갖는 논문의 편수. `confirmed` 는 원문을 확인한 것(고친 해석도 원문을 본 것이다). */
+export function countPapers(
+  papers: readonly (readonly CheckedEvidence[])[],
+  claim: string,
+  stance: Stance,
+): { readonly total: number; readonly confirmed: number } {
+  const hits = papers.map((evidence) => evidence.filter((e) => e.claim === claim && readStance(e) === stance)).filter((h) => h.length > 0);
+  return { total: hits.length, confirmed: hits.filter((h) => h.some((e) => e.verdict !== null && e.state === e.verdict)).length };
 }

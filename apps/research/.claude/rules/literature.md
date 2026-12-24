@@ -34,7 +34,8 @@ paths:
 
 - 비교 기준(`project.compare_axes`)은 비교표의 열이다. 새 문헌만 비교할 때는 `set_comparison_axes` 를 주지 않는다. 기준이 바뀌면 앞
   비교의 칸이 빈다.
-- 비교할 문헌은 `compare-targets.ts` 한 곳이 정한다. 0.19.0 전 기록(`overlap` 이 null)은 다시 비교할 대상이다.
+- 비교할 문헌은 `compare-targets.ts` 한 곳이 정한다. 0.19.0 전 기록(`overlap` 이 null)과 0.22.0 전 기록(`supports` 가 남음)은
+  다시 비교할 대상이다.
 - PDF 가 없는 문헌은 초록 요약으로 비교하고 `basis: ABSTRACT` 로 남긴다. 화면은 원문을 본 것과 구분해 보인다.
 
 ## 원문 검증과 방향 점검
@@ -45,3 +46,4 @@ paths:
 - 상태(확인됨, 해석이 다름, 확인 전, 원문 없음)는 `evidence.ts` 한 곳에서 정한다. 확인하지 않은 판단을 확인한 것처럼 보이지 않는다.
 - 에이전트가 문헌을 볼 때는 `find_papers`(`paper-lookup.ts`)를 쓴다. 검증 상태를 함께 준다.
 - 방향 점검(`CLAIM_CHECK`)은 제안만 남긴다. 실험이나 작업으로 시작하는 것은 사람이 누른다. 편수는 Claude 가 아니라 기록에서 센다.
+- 주장의 상태는 확인된 같은 종류의 기록이 있어야 저장된다(`#checkStandings`). 해석이 다르면 검증이 고친 뜻으로 센다(`readStance`).
