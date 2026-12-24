@@ -1,8 +1,10 @@
 import {
   APPROVAL_KIND_LABELS,
   type ApprovalView,
+  type Attempt,
   type BlindView,
   type ReportView,
+  RUN_KIND_LABELS,
   RUN_PURPOSE_LABELS,
   RUN_STATE_LABELS,
   runCheck,
@@ -86,8 +88,23 @@ export function approvalView(r: HarnessApprovalRow): ApprovalView {
   };
 }
 
+/** `runs` 는 같은 프로필의 실행 전부(번호순). 주장이 하나라도 겹치거나 둘 다 주장이 없으면 같은 시도로 센다. */
+export function attemptOf(run: HarnessRunRow, runs: readonly HarnessRunRow[]): Attempt {
+  const claims = run.claims ?? [];
+  const same = runs.filter((r) => {
+    const other = r.claims ?? [];
+    return claims.length === 0 ? other.length === 0 : other.some((c) => claims.includes(c));
+  });
+  return {
+    no: same.filter((r) => r.id <= run.id).length,
+    total: same.length,
+    judged: same.filter((r) => r.purpose === 'judge').length,
+    failed: same.filter((r) => r.state === 'FAILED' || r.state === 'STOPPED').length,
+  };
+}
+
 /** `task`: 이 실험을 돌린 작업(없으면 null). 검증 표시가 그 상태를 따른다. */
-export function runView(r: HarnessRunRow, task: HarnessTaskRow | null): RunView {
+export function runView(r: HarnessRunRow, task: HarnessTaskRow | null, attempt: Attempt): RunView {
   return {
     id: r.id,
     projectId: r.projectId,
@@ -101,6 +118,11 @@ export function runView(r: HarnessRunRow, task: HarnessTaskRow | null): RunView 
     purpose: r.purpose,
     purposeLabel: r.purpose === null ? null : RUN_PURPOSE_LABELS[r.purpose],
     criteria: r.criteria ?? [],
+    kindLabel: r.kind === null ? null : RUN_KIND_LABELS[r.kind],
+    wait: r.wait,
+    machine: r.machine,
+    disturbances: r.disturbances ?? [],
+    attempt,
     taskTitle: task?.title ?? null,
     runDir: r.runDir,
     exitCode: r.exitCode,

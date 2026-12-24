@@ -22,6 +22,7 @@ import type { ResearchDb } from '../db/open.ts';
 import type { ReferenceRow } from '../db/schema.ts';
 import { ConflictError, NotFoundError } from '../errors.ts';
 import { commandTimeline } from '../experiment/commands.ts';
+import { MeasureGate } from '../machine/measure-gate.ts';
 import { checkedComparison } from '../record/evidence.ts';
 import { compareTargets } from '../reference/compare-targets.ts';
 import type { ToolServices } from '../tools/research-tools.ts';
@@ -41,6 +42,8 @@ export interface JobServiceDeps {
   readonly claims?: (projectId: number) => Promise<readonly ClaimRef[]>;
   /** 주장을 판정할 확정된 기준(`HandlerDeps.criteria`). */
   readonly criteria?: (projectId: number, claims: readonly string[]) => Promise<readonly string[]>;
+  /** 이 PC 에서 재는 실험이 도는 동안 비켜선다. */
+  readonly gate?: MeasureGate;
   /** 샌드박스 셸의 git 사용자(시험이 바꾼다). 없으면 호스트의 git 전역 설정. */
   readonly gitIdentity?: () => GitIdentity;
   /** 샌드박스 셸이 읽지도 쓰지도 못하게 더 막는 절대 경로(`RequestArgs.shellDenyPaths`). */
@@ -87,6 +90,7 @@ export class JobService {
     this.store = new JobStore(db, deps.now);
     this.events = new JobEvents();
     this.queue = new JobLanes(db, this.events, SIDE_LANES, deps.now === undefined ? {} : { now: deps.now });
+    const gate = deps.gate ?? new MeasureGate();
     const handlers = new Handlers({
       services,
       run: deps.run,
@@ -101,7 +105,8 @@ export class JobService {
       ...(deps.forkSession === undefined ? {} : { forkSession: deps.forkSession }),
     });
     for (const kind of JOB_KINDS) {
-      this.queue.handle(kind, (job, ctx) => handlers.handle(job, ctx));
+      const talk = kind === 'CHAT' || kind === 'CHAT_RUN';
+      this.queue.handle(kind, (job, ctx) => gate.run(ctx, talk, () => handlers.handle(job, ctx)));
     }
     // 끝난 작업(줄 선 채 중단된 것 포함)에 맞춰 참고 문헌과 실험의 상태를 맞춘다
     this.events.subscribe((m) => {

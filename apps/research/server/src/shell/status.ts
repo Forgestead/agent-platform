@@ -55,6 +55,16 @@ export function shellStatus(s: Services): Status {
     for (const a of s.harnessStore.approvals(p.id).filter((x) => x.state === 'PENDING')) {
       turns.push({ id: `approval-${a.id}`, title: a.title, href: home, at: a.createdAt.toISOString(), ask: '연구팀 승인', place: p.name });
     }
+    for (const r of s.harnessStore.activeRuns().filter((x) => x.projectId === p.id && x.wait !== null && x.wait.kind !== 'agents')) {
+      turns.push({
+        id: `run-wait-${r.id}-${r.wait?.kind}`,
+        title: r.wait?.text ?? r.profile,
+        href: `/experiments?project=${p.id}&run=${r.id}`,
+        at: r.startedAt.toISOString(),
+        ask: r.wait?.kind === 'offline' ? '실험 서버 연결' : '측정 준비',
+        place: p.name,
+      });
+    }
     for (const t of s.harnessStore.tasks(p.id)) {
       const end = TASK_ENDS[t.state];
       if (end !== undefined) {

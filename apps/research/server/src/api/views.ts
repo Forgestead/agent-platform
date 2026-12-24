@@ -183,6 +183,8 @@ export interface OverviewView {
   readonly waiting: {
     /** 승인을 기다리는 실험(계획 상태), 번호순. */
     readonly experiments: readonly { readonly id: number; readonly no: number; readonly title: string }[];
+    /** PC 나 서버의 상태 때문에 시작하지 못한 실험. */
+    readonly runs: readonly { readonly id: number; readonly profile: string; readonly text: string }[];
     /** 추가하거나 무시하기를 기다리는 검색 후보 수. */
     readonly candidates: number;
     /** 분석이 실패한 참고 문헌(다시 분석하거나 지운다). */

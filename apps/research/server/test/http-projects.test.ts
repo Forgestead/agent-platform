@@ -123,7 +123,7 @@ test('할 일: 직접 추가, 체크, 지우기, 빈 글 거부. 현황 숫자�
 test('현황의 「내 차례」: 승인을 기다리는 실험, 대기 후보 수, 분석 실패한 참고 문헌', async () => {
   const p = await rig.project();
   const empty = await rig.json<OverviewView>('GET', `/api/projects/${p.id}/overview`);
-  expect(empty.waiting).toEqual({ experiments: [], candidates: 0, failedReferences: [] });
+  expect(empty.waiting).toEqual({ experiments: [], runs: [], candidates: 0, failedReferences: [] });
 
   const plan = (title: string) => ({ title, hypothesis: 'h', steps: ['s'], commands: [], metrics: ['acc'], estimatedMinutes: 3 });
   const candidate = (title: string, url: string) => ({

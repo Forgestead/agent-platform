@@ -49,7 +49,10 @@ export function httpRig(
     readonly exit?: (code: number) => void;
     /** 설정 일부를 바꾼다(예: `runMode`, `maintainRepoDir`). */
     readonly config?: Partial<AppConfig>;
-    readonly harness?: Pick<ServicesOptions, 'git' | 'gitHost' | 'executor' | 'ciPollMs' | 'ciTimeoutMs'>;
+    readonly harness?: Pick<
+      ServicesOptions,
+      'git' | 'gitHost' | 'executor' | 'probe' | 'runRetryMs' | 'runSampleMs' | 'ciPollMs' | 'ciTimeoutMs'
+    >;
   } = {},
 ): HttpRig {
   const database = openResearchMemoryDatabase();
@@ -78,6 +81,8 @@ export function httpRig(
     ...options.config,
   };
   const s = createServices(config, database, {
+    // 시험하는 PC 의 상태에 결과가 달라지지 않게 재지 않는다
+    probe: () => Promise.resolve(null),
     ...options.harness,
     lookupPauseMs: 0,
     runClaude: runner.run,

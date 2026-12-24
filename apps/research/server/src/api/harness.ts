@@ -134,6 +134,62 @@ export const APPROVAL_KIND_LABELS: Readonly<Record<ApprovalKind, string>> = {
 export const APPROVAL_STATES = ['PENDING', 'APPROVED', 'REJECTED'] as const;
 export type ApprovalState = (typeof APPROVAL_STATES)[number];
 
+/** 실험을 돌리는 PC 의 상태. 재지 못한 칸은 null. */
+export interface MachineState {
+  readonly os: string;
+  readonly cpu: string | null;
+  readonly cores: number | null;
+  readonly memoryMb: number | null;
+  /** 쓸 수 있는 메모리(%). */
+  readonly freePercent: number | null;
+  /** 모든 코어를 합친 사용량(%). */
+  readonly cpuPercent: number | null;
+  readonly power: 'ac' | 'battery' | null;
+  readonly tools: readonly string[];
+  /** CPU 를 많이 쓰는 프로그램. `cpu` 는 코어 하나를 100 으로 본 값. */
+  readonly top: readonly { readonly name: string; readonly cpu: number }[];
+}
+
+/** 실험을 돌릴 서버(SSH). `checked` 는 마지막 「연결 확인」. */
+export interface ServerView {
+  readonly id: number;
+  readonly name: string;
+  readonly host: string;
+  readonly checked: ServerCheck | null;
+}
+export interface ServerCheck {
+  readonly at: number;
+  /** 비면 쓸 수 있다. */
+  readonly problems: readonly string[];
+  /** 쓸 수는 있지만 지금 측정하기에는 바쁘다. */
+  readonly notes: readonly string[];
+  readonly machine: MachineState | null;
+}
+
+/** 재는 값이 PC 상태에 흔들리는 실험(measure)과 다시 돌려도 같은 값이 나오는 실험(compute). 프로필이 정한다. */
+export const RUN_KINDS = ['measure', 'compute'] as const;
+export type RunKind = (typeof RUN_KINDS)[number];
+export const RUN_KIND_LABELS: Readonly<Record<RunKind, string>> = { measure: '측정 실험', compute: '계산 실험' };
+
+/** 시작하지 못하고 기다리는 까닭. `agents` 는 저절로 풀리고, `machine` 은 사람이 도울 수 있고, `offline` 은 서버가 켜져야 한다. */
+export interface RunWait {
+  readonly kind: 'agents' | 'machine' | 'offline';
+  readonly text: string;
+}
+/** 측정 도중의 방해. 회차를 지우지 않고 표시만 한다. */
+export interface Disturbance {
+  readonly at: number;
+  readonly text: string;
+}
+/** 같은 프로필로 같은 주장을 시험한 횟수(서버가 센다). */
+export interface Attempt {
+  /** 이 실행이 몇 번째인가. */
+  readonly no: number;
+  readonly total: number;
+  readonly judged: number;
+  readonly failed: number;
+}
+
 export const RUN_STATES = ['STARTING', 'RUNNING', 'DONE', 'FAILED', 'STOPPED'] as const;
 export type RunState = (typeof RUN_STATES)[number];
 export const RUN_STATE_LABELS: Readonly<Record<RunState, string>> = {
@@ -296,6 +352,12 @@ export interface RunView {
   readonly purposeLabel: string | null;
   /** 이 실험을 판정하는 기준(EC). */
   readonly criteria: readonly string[];
+  /** 0.24.0 전의 실행은 null. */
+  readonly kindLabel: string | null;
+  readonly wait: RunWait | null;
+  readonly machine: MachineState | null;
+  readonly disturbances: readonly Disturbance[];
+  readonly attempt: Attempt;
   /** 이 실험을 돌린 작업의 제목. */
   readonly taskTitle: string | null;
   readonly runDir: string;
