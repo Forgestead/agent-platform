@@ -363,3 +363,27 @@ test('파일 보기: 연구 폴더 안만, 숨긴 폴더와 밖을 가리키는 
   expect(existsSync(join(dir, 'outside'))).toBe(true);
   expect((await r.call('GET', `/api/projects/${id}/harness/files?dir=outside`)).status).toBe(400);
 });
+
+test('작업자가 도는 동안에도 Manager는 답한다', async () => {
+  const { r, id } = await setup();
+  const release = Promise.withResolvers<void>();
+  const working = Promise.withResolvers<void>();
+  const slow: Turn = async (request, tools) => {
+    working.resolve();
+    await release.promise;
+    await editNotes('H2 근거 한 줄')(request, tools);
+  };
+  r.respond(roles({ manager: [assign], worker: [slow], verifier: [report('pass')] }));
+  await r.json('POST', `/api/projects/${id}/harness/messages`, { text: 'H2를 보강해 줘' }, 201);
+  await working.promise;
+  await r.json('POST', `/api/projects/${id}/harness/messages`, { text: '어디까지 됐어?' }, 201);
+  const answers = await until(
+    async () => (await r.json<ManagerMessageView[]>('GET', `/api/projects/${id}/harness/messages`)).filter((m) => m.author === 'manager'),
+    (m) => m.length === 2,
+    'Manager 의 둘째 답',
+  );
+  expect(answers.at(-1)?.text).toBe('manager 차례 2');
+  expect((await tasksOf(r, id))[0]?.state).toBe('WORKING');
+  release.resolve();
+  expect((await merged(r, id))?.state).toBe('MERGED');
+});

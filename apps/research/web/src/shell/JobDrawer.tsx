@@ -82,7 +82,7 @@ function DrawerBody() {
     <>
       <div className="dr-h">
         <h2>작업 큐</h2>
-        <span className="hint">Claude 작업은 한 번에 하나씩 돌고 나머지는 줄을 섭니다.</span>
+        <span className="hint">작업은 한 번에 하나씩, 대화와 Manager는 따로 실행됩니다.</span>
         <button type="button" className="icon-btn bare sm" aria-label="작업 큐 닫기" onClick={() => app.setDrawer(false)} data-autofocus>
           <X />
         </button>

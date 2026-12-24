@@ -3,8 +3,8 @@ import { join } from 'node:path';
 
 import { resumeOrRestart, SESSION_RESTARTED } from '@forgestead/agent-core/claude/resume.ts';
 import type { RunClaude } from '@forgestead/agent-core/claude/runner.ts';
+import type { JobLanes } from '@forgestead/agent-core/jobs/lanes.ts';
 import type { JobContext } from '@forgestead/agent-core/jobs/queue.ts';
-import type { JobQueue } from '@forgestead/agent-core/jobs/queue.ts';
 import type { JobStore } from '@forgestead/agent-core/jobs/store.ts';
 
 import type { Role } from '../api/harness.ts';
@@ -25,7 +25,7 @@ import type { HarnessStore } from './store.ts';
 export interface HarnessContext {
   readonly store: HarnessStore;
   readonly projects: ProjectService;
-  readonly queue: JobQueue;
+  readonly queue: JobLanes;
   readonly jobStore: JobStore;
   readonly runs: RunService;
   readonly git: GitOps;

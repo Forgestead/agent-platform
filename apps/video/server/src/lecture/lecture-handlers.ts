@@ -1,7 +1,8 @@
 import { join } from 'node:path';
 
 import type { RunClaude } from '@forgestead/agent-core/claude/runner.ts';
-import type { JobContext, JobQueue } from '@forgestead/agent-core/jobs/queue.ts';
+import type { JobLanes } from '@forgestead/agent-core/jobs/lanes.ts';
+import type { JobContext } from '@forgestead/agent-core/jobs/queue.ts';
 import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 
 import { CHARS_PER_SECOND } from '../api/reading.ts';
@@ -34,7 +35,7 @@ export interface LectureHandlerDeps {
  * 강의 영상 작업 처리기. 주제 나누기와 편 작업은 Claude 를 부르고, 렌더는 서버만 돈다.
  * 성공하면 자동 진행 설정에 따라 다음 작업을 넣는다(`afterTopics`, `afterWrite`).
  */
-export function registerLectureHandlers(queue: JobQueue, deps: LectureHandlerDeps): void {
+export function registerLectureHandlers(queue: JobLanes, deps: LectureHandlerDeps): void {
   queue.handle('TOPICS', (job, ctx) => topicsJob(deps, job, ctx));
   queue.handle('EPISODE', (job, ctx) => episodeJob(deps, job, ctx));
   queue.handle('RENDER', (job, ctx) => renderJob(deps, job, ctx));

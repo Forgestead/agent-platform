@@ -39,7 +39,8 @@ export function shellStatus(s: Services): Status {
       place: '플랫폼 관리',
     });
   }
-  const paused = [s.queue, s.chatQueue].map((q) => q.status()).find((q) => q.pausedUntil !== null);
+  const queue = s.queue.status();
+  const paused = queue.pausedUntil === null ? undefined : queue;
   const plan = s.plan();
   return buildStatus({
     health: {
