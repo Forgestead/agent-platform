@@ -1,12 +1,13 @@
 import { Hono } from 'hono';
 
-import type { DevicePlatforms, PairResponse, PairStatus, PushMuted, PushState } from '../../api/mobile.ts';
+import type { DeviceOverview, DevicePlatforms, PairResponse, PairStatus, PushMuted, PushState } from '../../api/mobile.ts';
 import type { DeviceAuth } from '../devices/auth.ts';
 import type { ConfirmService } from '../devices/confirm.ts';
 import type { PairingService } from '../devices/pairing.ts';
 import { HEADER_DEVICE } from '../devices/signature.ts';
 import { type DeviceStore, mutedOf, subscriptionOf } from '../devices/store.ts';
 import { badInput, HubError, notFound } from '../errors.ts';
+import { deviceOverview } from '../overview.ts';
 import { isPlatformId, type Peers } from '../peers.ts';
 import type { MobileSettings } from '../settings.ts';
 import type { DeviceProxy } from './proxy.ts';
@@ -89,6 +90,11 @@ export function deviceApp(d: DeviceAppDeps): Hono {
   app.get('/device/platforms', async (c) => {
     d.auth.verify(await signed(c.req.raw));
     return c.json({ platforms: await d.peers.installed() } satisfies DevicePlatforms);
+  });
+
+  app.get('/device/overview', async (c) => {
+    d.auth.verify(await signed(c.req.raw));
+    return c.json((await deviceOverview(d.peers, Date.now())) satisfies DeviceOverview);
   });
 
   /** 이 기기의 웹 푸시 구독을 맡긴다(폰에서 알림을 켰을 때) */

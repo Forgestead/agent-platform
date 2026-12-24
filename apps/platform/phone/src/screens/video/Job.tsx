@@ -32,19 +32,19 @@ export function VideoJobScreen({ id }: { readonly id: number }) {
               <h2 className="title">{j.title}</h2>
               {j.error !== null && <Note tone="fail">{j.error}</Note>}
               <Section
-                title="한 일"
+                title="진행 기록"
                 aside={
                   isLive(j.status) && (
                     <Act
                       kind="danger"
-                      ask="이 작업을 멈출까요?"
+                      ask="이 작업을 중단할까요?"
                       run={async () => {
                         const res = await hub.act<{ aborted: boolean }>('video', 'POST', `/api/jobs/${id}/abort`);
                         await poll.reload();
-                        return res.aborted ? '작업을 멈췄습니다.' : '이미 끝난 작업입니다.';
+                        return res.aborted ? '작업을 중단했습니다.' : '이미 끝난 작업입니다.';
                       }}
                     >
-                      멈추기
+                      중단
                     </Act>
                   )
                 }

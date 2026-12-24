@@ -267,7 +267,7 @@ export async function loadVideoHome(get: Get): Promise<HomeView> {
     platform: 'video',
     key: `j${j.id}`,
     title: clip(j.title, 80) || videoJobKind(j.kind),
-    meta: `${names.get(j.projectId) ?? '영상'}, ${videoJobKind(j.kind)}`,
+    meta: `${videoJobKind(j.kind)}, ${names.get(j.projectId) ?? '영상'}`,
     ...jobStatus(j.status),
     // 채팅의 답은 채팅에서 본다
     href: j.kind === 'CHAT' ? href('video', j.projectId, 'chat') : href('video', 'job', j.id),

@@ -46,3 +46,10 @@ export function usageOf(p: { readonly fetchedAt: string; readonly fiveHour: Plan
   };
   return { at: p.fetchedAt, windows: [window('5h', p.fiveHour), ...(p.sevenDay === null ? [] : [window('7d', p.sevenDay)])] };
 }
+
+/** 여러 플랫폼이 알려 준 사용량 가운데 가장 새것. 이미 초기화된 창은 뺀다. 아는 플랫폼이 없으면 null */
+export function newestUsage(known: readonly (Usage | undefined)[], now: number): Usage | null {
+  const newest = known.filter((u) => u !== undefined).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
+  const windows = newest?.windows.filter((w) => w.resetsAt === null || Date.parse(w.resetsAt) > now) ?? [];
+  return newest === undefined || windows.length === 0 ? null : { ...newest, windows };
+}

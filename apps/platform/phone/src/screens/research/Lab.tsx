@@ -75,10 +75,10 @@ export function Lab({ project }: { readonly project: number }) {
                 {pending.map((a) => (
                   <ApprovalCard key={a.id} a={a} path={`${at}/approvals/${a.id}`} reload={poll.reload} />
                 ))}
-                {live.length > 0 && <Section title="진행 중인 작업">{live.map(taskRow)}</Section>}
+                {live.length > 0 && <Section title="실행 중인 작업">{live.map(taskRow)}</Section>}
                 {ended.length > 0 && (
                   <details className="section">
-                    <summary>끝난 작업 {ended.length}건</summary>
+                    <summary>완료한 작업 {ended.length}건</summary>
                     {ended.map(taskRow)}
                   </details>
                 )}
@@ -132,7 +132,7 @@ function ApprovalCard({ a, path, reload }: { readonly a: LabApproval; readonly p
       <p>{a.reason}</p>
       <Proposal text={a.proposal} />
       <label className="field">
-        덧붙일 말(없어도 됩니다)
+        의견(선택)
         <input value={comment} onChange={(e) => setComment(e.target.value)} />
       </label>
       <div className="actions">
@@ -240,19 +240,19 @@ function RunRow({ r, path, reload }: { readonly r: LabRun; readonly path: string
       <p className="card-title">
         {r.profile} <Badge tone={runTone(r.state)}>{r.stateLabel}</Badge>
       </p>
-      <p className="muted">{r.total === null ? `${r.done}개 끝남` : `${r.total}개 중 ${r.done}개 끝남`}</p>
+      <p className="muted">{r.total === null ? `${r.done}개 완료` : `${r.total}개 중 ${r.done}개 완료`}</p>
       {r.error !== null && <p className="error">{r.error}</p>}
       {live && (
         <Act
           kind="danger"
-          ask="이 실험을 멈출까요?"
+          ask="이 실험을 중단할까요?"
           run={async () => {
             await hub.act('research', 'POST', `${path}/stop`);
             await reload();
-            return '실험을 멈췄습니다.';
+            return '실험을 중단했습니다.';
           }}
         >
-          멈추기
+          중단
         </Act>
       )}
     </div>

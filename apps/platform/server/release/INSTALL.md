@@ -18,7 +18,7 @@
 받을 판의 태그(`platform-v<버전>`)를 확인해 아래에 적습니다.
 
 ```sh
-base=https://github.com/Forgestead/agent-platform/releases/download/platform-v0.8.0
+base=https://github.com/Forgestead/agent-platform/releases/download/platform-v0.9.0
 curl -fLO $base/agent-platform-macos-arm64   # 내 PC 에 맞는 이름으로
 curl -fLO $base/SHA256SUMS.txt
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing

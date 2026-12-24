@@ -3,7 +3,7 @@ import { usePoll } from '../../lib/poll.ts';
 import { jobItem, type ResearchJob, type ResearchProject } from '../../lib/research.ts';
 import { href, idOf } from '../../lib/route.ts';
 import { useHub } from '../../ui/hub-context.tsx';
-import { Empty, Head, Loaded, Note, Row, Section, Tabs } from '../../ui/parts.tsx';
+import { Blank, Head, Loaded, Row, Section, Tabs } from '../../ui/parts.tsx';
 import { ResearchChat } from './Chat.tsx';
 import { Experiments } from './Experiments.tsx';
 import { ResearchJobScreen } from './Job.tsx';
@@ -36,14 +36,14 @@ function Projects() {
         <Loaded from={list}>
           {(d) =>
             d.length === 0 ? (
-              <Empty>등록한 연구 프로젝트가 없습니다. PC 화면에서 폴더를 등록하세요.</Empty>
+              <Blank icon="research">등록한 연구 프로젝트가 없습니다. PC에서 연구 폴더를 등록하세요.</Blank>
             ) : (
               d.map((p) => (
                 <Row
                   key={p.id}
                   href={href('research', p.id)}
                   title={p.name}
-                  {...(p.question === null ? {} : { meta: clip(p.question, 90) })}
+                  {...(p.question === null ? {} : { meta: clip(p.question, 90), long: true })}
                   {...(p.missing ? { label: '폴더 없음', tone: 'fail' as const } : {})}
                 />
               ))
@@ -98,13 +98,17 @@ function Jobs({ project }: { readonly project: number }) {
           const live = items.filter((i) => i.tone === 'run');
           const rest = items.filter((i) => i.tone !== 'run');
           const row = (i: (typeof items)[number]) => (
-            <Row key={i.key} href={i.href} title={i.title} meta={i.meta.replace(/^, /, '')} label={i.label} tone={i.tone} at={i.at} />
+            <Row key={i.key} href={i.href} title={i.title} meta={i.meta} label={i.label} tone={i.tone} at={i.at} />
           );
           return (
             <>
-              <Section title="실행 중인 작업">{live.length === 0 ? <Empty>지금 실행 중인 작업이 없습니다.</Empty> : live.map(row)}</Section>
-              {rest.length > 0 && <Section title="끝난 작업">{rest.map(row)}</Section>}
-              {d.length === 0 && <Note>「대화」에서 시키거나 「연구실」의 Manager에게 맡기면 여기에 작업이 쌓입니다.</Note>}
+              {live.length > 0 && (
+                <Section title="실행 중" count={live.length}>
+                  {live.map(row)}
+                </Section>
+              )}
+              {rest.length > 0 && <Section title="완료">{rest.map(row)}</Section>}
+              {d.length === 0 && <Blank icon="list">「대화」에서 요청하거나 「연구실」의 Manager에게 맡긴 작업이 여기에 나옵니다.</Blank>}
             </>
           );
         }}

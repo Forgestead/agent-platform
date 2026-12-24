@@ -7,7 +7,7 @@ import { usePoll } from '../../lib/poll.ts';
 import { go, href } from '../../lib/route.ts';
 import { Composer, Turn, useStickToEnd } from '../../ui/Chat.tsx';
 import { useHub } from '../../ui/hub-context.tsx';
-import { Act, Empty, Head, Loaded, Note, Row } from '../../ui/parts.tsx';
+import { Act, Blank, Empty, Head, Loaded, Note, Row } from '../../ui/parts.tsx';
 import { Timeline, useEvents } from '../../ui/Timeline.tsx';
 import { useDevDetail } from './detail.ts';
 
@@ -24,7 +24,7 @@ export function Spaces() {
         !d.enabled ? (
           <Note tone="wait">{d.reason}</Note>
         ) : d.workspaces.length === 0 ? (
-          <Empty>등록한 작업 공간이 없습니다. 폴더 등록은 PC 화면에서 합니다.</Empty>
+          <Blank icon="folder">등록한 작업 공간이 없습니다. 폴더 등록은 PC에서 합니다.</Blank>
         ) : (
           d.workspaces.map((w) => (
             <Row
@@ -56,7 +56,7 @@ export function SpaceScreen({ id }: { readonly id: number }) {
     <>
       <Head title={name ?? '작업 공간'} back="#/dev/spaces" />
       <main>
-        <div className="actions">
+        <div className="actions top">
           <a className="btn main" href={href('dev', 'space', id, 'new')}>
             새 대화
           </a>
@@ -64,7 +64,7 @@ export function SpaceScreen({ id }: { readonly id: number }) {
         <Loaded from={threads}>
           {(d) =>
             d.length === 0 ? (
-              <Empty>아직 대화가 없습니다.</Empty>
+              <Blank icon="chat">아직 대화가 없습니다.</Blank>
             ) : (
               d.map((t) => (
                 <Row
@@ -160,10 +160,10 @@ function SpaceTalk({
                       <Timeline lines={events.lines.filter((l) => l.group === liveGroup)} live={pending.length === 0} detail={detail} />
                       <Act
                         kind="danger"
-                        ask="답하기를 멈출까요?"
+                        ask="답변을 중단할까요?"
                         run={async () => (await hub.form<{ result: string }>('dev', `/api/workspaces/turns/${t.id}/abort`, {})).result}
                       >
-                        멈추기
+                        중단
                       </Act>
                     </>
                   )}
@@ -203,7 +203,7 @@ function Pending({
       <p>{p.summary}</p>
       {p.detail.trim() !== '' && p.detail !== p.summary && <pre>{p.detail}</pre>}
       <label className="field">
-        거부하는 이유(없어도 됩니다)
+        거부하는 이유(선택)
         <input value={why} maxLength={500} onChange={(e) => setWhy(e.target.value)} />
       </label>
       <div className="actions">

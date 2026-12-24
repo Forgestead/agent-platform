@@ -35,6 +35,11 @@ export function manifest(version: string): Manifest {
     // web/src/styles/ui.css 의 --accent 와 같은 값(test/shell.test.ts)
     accent: { dark: '#7c7ff5', light: '#5b5fe8' },
     home: '/home',
+    shortcuts: [
+      { label: '이슈', href: '/agent' },
+      { label: '리서치', href: '/research' },
+      { label: '작업 공간', href: '/workspace' },
+    ],
     phone: PHONE,
   };
 }

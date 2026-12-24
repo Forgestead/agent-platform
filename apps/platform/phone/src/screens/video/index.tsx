@@ -4,7 +4,7 @@ import { usePoll } from '../../lib/poll.ts';
 import { go, href, idOf } from '../../lib/route.ts';
 import { videoJobKind, type VideoProject, type VideoProjectDetail } from '../../lib/video.ts';
 import { useHub } from '../../ui/hub-context.tsx';
-import { Act, Empty, Head, Loaded, Row } from '../../ui/parts.tsx';
+import { Act, Blank, Head, Loaded, Row } from '../../ui/parts.tsx';
 import { VideoJobScreen } from './Job.tsx';
 import { VideoProjectScreen } from './Project.tsx';
 import { uploadFiles } from './upload.ts';
@@ -36,7 +36,7 @@ function Projects() {
     <>
       <Head title="영상" />
       <main>
-        <div className="actions">
+        <div className="actions top">
           <a className="btn main" href="#/video/new">
             새 강의 영상
           </a>
@@ -44,7 +44,7 @@ function Projects() {
         <Loaded from={list}>
           {(d) =>
             d.length === 0 ? (
-              <Empty>아직 만든 영상이 없습니다. 강의 노트를 올려 시작하세요.</Empty>
+              <Blank icon="video">아직 만든 영상이 없습니다. 강의 노트를 업로드해 시작하세요.</Blank>
             ) : (
               d.map((p) => (
                 <Row
@@ -118,7 +118,7 @@ function NewLecture() {
           <textarea rows={8} value={text} onChange={(e) => setText(e.target.value)} />
         </label>
         <Act kind="main" disabled={name.trim() === '' || (files.length === 0 && text.trim() === '')} run={run}>
-          {made === null ? '만들고 주제 나누기' : '이어서 하기'}
+          {made === null ? '주제 나누기 시작' : '이어서 하기'}
         </Act>
       </main>
     </>

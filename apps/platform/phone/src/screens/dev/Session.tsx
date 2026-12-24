@@ -118,19 +118,19 @@ export function SessionScreen({ id }: { readonly id: number }) {
                   </Section>
                 )}
                 <Section
-                  title="한 일"
+                  title="진행 기록"
                   aside={
                     d.session.active && (
                       <Act
                         kind="danger"
-                        ask="이 작업을 멈출까요?"
+                        ask="이 작업을 중단할까요?"
                         run={async () => {
                           const res = await hub.form<{ result: string }>('dev', `/api/agent/sessions/${id}/abort`, {});
                           await poll.reload();
                           return res.result;
                         }}
                       >
-                        멈추기
+                        중단
                       </Act>
                     )
                   }
@@ -163,8 +163,10 @@ export function SessionScreen({ id }: { readonly id: number }) {
           </Composer>
         ) : (
           <Composer
-            placeholder={confirm === null ? '확인 대기 때 답할 수 있습니다' : '수정할 점을 입력해 보내기'}
-            blocked={confirm === null ? '에이전트가 확인을 기다릴 때 글을 보낼 수 있습니다.' : busy ? '앞의 답을 처리하고 있습니다.' : null}
+            placeholder={confirm === null ? '확인할 일이 생기면 답변할 수 있습니다' : '수정할 점을 입력해 보내기'}
+            blocked={
+              confirm === null ? '에이전트가 확인을 기다릴 때 메시지를 보낼 수 있습니다.' : busy ? '이전 답변을 처리하고 있습니다.' : null
+            }
             send={(text) => reply(text)}
           />
         ))}

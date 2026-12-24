@@ -1,0 +1,139 @@
+/* 색은 `data-theme` 이 정한다(`lib/theme.ts`). 기기 설정을 따를 때도 그 값을 적어 두므로 여기서는 하나만 본다 */
+:root {
+  color-scheme: light;
+  --bg: #f4f5f8;
+  --card: #ffffff;
+  --sunken: #eceef3;
+  --line: #e1e4ea;
+  --text: #1b1e25;
+  --muted: #5d6675;
+  --accent: #5b4be0;
+  --on-accent: #ffffff;
+  --mine: #e7e3ff;
+  --run: #1f5fbf;
+  --run-bg: #e3edfc;
+  --wait: #8a5300;
+  --wait-bg: #fff0d2;
+  --done: #1d7040;
+  --done-bg: #def3e5;
+  --fail: #b3261e;
+  --fail-bg: #fde5e3;
+  --alert: #d1342b;
+  --shadow: 0 1px 2px rgb(20 24 40 / 0.05);
+  --top: env(safe-area-inset-top);
+  --bottom: env(safe-area-inset-bottom);
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #101218;
+  --card: #191c24;
+  --sunken: #242833;
+  --line: #2b303b;
+  --text: #e9ebf0;
+  --muted: #9ca6b5;
+  --run: #93bdff;
+  --run-bg: #1a2c49;
+  --wait: #ffcb74;
+  --wait-bg: #3b2b0d;
+  --done: #86d9a4;
+  --done-bg: #15341f;
+  --fail: #ffaaa3;
+  --fail-bg: #451a17;
+  --alert: #e5484d;
+  --shadow: none;
+}
+/* 스크립트가 테마를 적기 전의 바탕 */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --bg: #101218;
+  }
+}
+
+/* 플랫폼의 포인트 색: 화면 전체는 `data-platform`, 섞인 목록의 한 줄은 `data-tint` */
+[data-tint='dev'] {
+  --accent: #5b4be0;
+  --on-accent: #ffffff;
+}
+:root[data-platform='research'],
+[data-tint='research'] {
+  --accent: #0b7a8f;
+  --mine: #d6f0f5;
+}
+:root[data-platform='video'],
+[data-tint='video'] {
+  --accent: #c2257a;
+  --mine: #fbe0ee;
+}
+:root[data-theme='dark'],
+[data-theme='dark'] [data-tint='dev'] {
+  --accent: #9d92ff;
+  --on-accent: #15122b;
+  --mine: #2d2858;
+}
+:root[data-theme='dark'][data-platform='research'],
+[data-theme='dark'] [data-tint='research'] {
+  --accent: #5cc8da;
+  --on-accent: #06232a;
+  --mine: #12404a;
+}
+:root[data-theme='dark'][data-platform='video'],
+[data-theme='dark'] [data-tint='video'] {
+  --accent: #f58cc0;
+  --on-accent: #35091f;
+  --mine: #4f1d38;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.55 system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+p {
+  margin: 0 0 8px;
+}
+a {
+  color: var(--accent);
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.muted,
+.row-meta,
+time {
+  color: var(--muted);
+  font-size: 14px;
+}
+.error {
+  color: var(--fail);
+}

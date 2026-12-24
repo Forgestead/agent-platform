@@ -1,4 +1,4 @@
-import type { DevicePlatform, HubPlatformId, PairStatus } from '@api/mobile.ts';
+import type { DeviceOverview, DevicePlatform, HubPlatformId, PairStatus } from '@api/mobile.ts';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { HubClient, HubRequestError } from './lib/hub.ts';
@@ -13,6 +13,7 @@ import { Settings } from './screens/Settings.tsx';
 import { VideoScreens } from './screens/video/index.tsx';
 import { ConfirmSheet, requestConfirm } from './ui/ConfirmSheet.tsx';
 import { AppContext, type AppState, PLATFORM_NAMES } from './ui/hub-context.tsx';
+import { Icon, type IconName } from './ui/icons.tsx';
 import { Empty, Head, Note } from './ui/parts.tsx';
 import { Toasts } from './ui/toast.tsx';
 
@@ -62,14 +63,16 @@ function Paired({ identity, forget }: { readonly identity: Identity; readonly fo
     () => (active ? hub.platforms() : Promise.resolve(null)),
     15_000,
   );
+  // 홈과 설정, 아래 막대의 수가 함께 쓴다. 읽지 못해도 화면은 그대로 쓸 수 있어 오류를 따로 알리지 않는다
+  const overview = usePoll<DeviceOverview | null>(`overview:${active}`, () => (active ? hub.overview() : Promise.resolve(null)), 15_000);
   const reload = useCallback(async () => {
     await Promise.all([status.reload(), platforms.reload()]);
   }, [status.reload, platforms.reload]);
 
   if (removed) {
     return (
-      <Center title="등록이 풀렸습니다">
-        <p>PC에서 이 기기를 해제했거나, 승인하지 않은 채 시간이 지났거나, 모바일의 시각이 PC와 1분 넘게 다릅니다.</p>
+      <Center title="등록이 해제되었습니다">
+        <p>PC에서 이 기기를 등록을 해제했거나, 승인 시간이 지났거나, 이 기기의 시각이 PC와 1분 넘게 다릅니다.</p>
         <button className="btn main wide" onClick={() => window.location.reload()}>
           다시 시도
         </button>
@@ -82,7 +85,7 @@ function Paired({ identity, forget }: { readonly identity: Identity; readonly fo
   if (status.data?.status === 'pending') {
     return (
       <Center title="PC에서 승인하세요">
-        <p>PC의 「모바일 연동」 화면에 뜬 숫자가 아래와 같으면 「승인」을 누릅니다.</p>
+        <p>PC의 「모바일」 화면에 표시된 숫자가 아래와 같으면 「승인」을 누릅니다.</p>
         <p className="big-code">{identity.verifyCode}</p>
         <button className="btn plain wide" onClick={forget}>
           처음부터 다시 시작
@@ -90,7 +93,7 @@ function Paired({ identity, forget }: { readonly identity: Identity; readonly fo
       </Center>
     );
   }
-  const state: AppState = { hub, status: status.data, platforms: platforms.data, reload, forget };
+  const state: AppState = { hub, status: status.data, platforms: platforms.data, overview: overview.data, reload, forget };
   return (
     <AppContext.Provider value={state}>
       <Shell error={status.error ?? platforms.error} />
@@ -118,7 +121,7 @@ const SCREENS: Readonly<Record<HubPlatformId, (p: { readonly path: readonly stri
 function Shell({ error }: { readonly error: string | null }) {
   const [first, ...rest] = parseRoute(useHash());
   const app = AppContext;
-  // 플랫폼의 포인트 색(`styles.css`). 확인 창처럼 화면 밖에 뜨는 것도 같은 색이 되게 문서에 적는다
+  // 플랫폼의 포인트 색(`styles/theme.css`). 확인 창처럼 화면 밖에 뜨는 것도 같은 색이 되게 문서에 적는다
   useEffect(() => {
     document.documentElement.dataset.platform = first ?? '';
   }, [first]);
@@ -135,7 +138,7 @@ function Shell({ error }: { readonly error: string | null }) {
                 here.running ? (
                   <Screen path={rest} />
                 ) : (
-                  <Off name={here.name} />
+                  <Off name={PLATFORM_NAMES[here.id]} />
                 )
               ) : first === 'settings' ? (
                 <Settings />
@@ -146,7 +149,15 @@ function Shell({ error }: { readonly error: string | null }) {
             <nav className="bar" aria-label="화면">
               <BarLink href="#/" label="홈" icon="home" on={here === undefined && first !== 'settings'} />
               {platforms.map((p) => (
-                <BarLink key={p.id} href={`#/${p.id}`} label={PLATFORM_NAMES[p.id]} icon={p.id} on={p.id === first} off={!p.running} />
+                <BarLink
+                  key={p.id}
+                  href={`#/${p.id}`}
+                  label={PLATFORM_NAMES[p.id]}
+                  icon={p.id}
+                  on={p.id === first}
+                  off={!p.running}
+                  count={state?.overview?.turns[p.id] ?? 0}
+                />
               ))}
               <BarLink href="#/settings" label="설정" icon="settings" on={first === 'settings'} />
             </nav>
@@ -162,20 +173,12 @@ function Off({ name }: { readonly name: string }) {
     <>
       <Head title={name} />
       <main>
-        <Note tone="wait">PC에서 {name}가 꺼져 있습니다. PC에서 켜면 여기에 바로 나옵니다.</Note>
-        <Empty>실행하던 작업과 기록은 PC에 그대로 있습니다.</Empty>
+        <Note tone="wait">{name} 플랫폼이 중지되어 있습니다. PC에서 활성화하면 여기에 바로 나옵니다.</Note>
+        <Empty>작업과 기록은 PC에 그대로 있습니다.</Empty>
       </main>
     </>
   );
 }
-
-const ICONS: Readonly<Record<string, string>> = {
-  home: 'M4 11l8-7 8 7M6 10v10h12V10',
-  dev: 'M8 7l-5 5 5 5M16 7l5 5-5 5M14 5l-4 14',
-  research: 'M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 15h8',
-  video: 'M4 5h16v14H4zM10 9l5 3-5 3z',
-  settings: 'M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M6 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
-};
 
 function BarLink({
   href,
@@ -183,19 +186,21 @@ function BarLink({
   icon,
   on,
   off = false,
+  count = 0,
 }: {
   readonly href: string;
   readonly label: string;
-  readonly icon: string;
+  readonly icon: IconName;
   readonly on: boolean;
   readonly off?: boolean;
+  /** 확인할 일의 수 */
+  readonly count?: number;
 }) {
   return (
     <a href={href} aria-current={on ? 'page' : undefined} className={off ? 'off' : undefined}>
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d={ICONS[icon]} />
-      </svg>
+      <Icon name={icon} />
       {label}
+      {count > 0 && <b aria-label={`확인할 일 ${count}건`}>{count > 99 ? '99+' : count}</b>}
     </a>
   );
 }

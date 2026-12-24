@@ -51,6 +51,16 @@ describe('소개서', () => {
     expect(problems(parseManifest({ ...manifest, accent: null }))).toEqual(['accent']);
   });
 
+  test('바로 가기는 없어도 되고, 있으면 플랫폼 안의 경로로 네 개까지', () => {
+    const go = { label: '이슈', href: '/agent' };
+    expect(parseManifest({ ...manifest, shortcuts: [go] }).ok).toBe(true);
+    expect(problems(parseManifest({ ...manifest, shortcuts: [{ label: '', href: 'https://evil.example' }] }))).toEqual([
+      'shortcuts[0].label',
+      'shortcuts[0].href',
+    ]);
+    expect(problems(parseManifest({ ...manifest, shortcuts: [go, go, go, go, go] }))).toEqual(['shortcuts']);
+  });
+
   test('틀이 쓰는 주소는 플랫폼 이름이 될 수 없다', () => {
     expect(['dev', 'research', 'video', 'my-tool'].every(validPlatformId)).toBe(true);
     expect(['api', 'mobile', 'Dev', '../x', ''].some(validPlatformId)).toBe(false);

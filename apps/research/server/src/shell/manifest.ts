@@ -28,6 +28,12 @@ export function manifest(version: string): Manifest {
     // web/src/styles/ui.css 의 --accent 와 같은 값(test/shell.test.ts)
     accent: { dark: '#1398ad', light: '#0b7a8f' },
     home: '/',
+    shortcuts: [
+      { label: '문헌', href: '/literature' },
+      { label: '실험', href: '/experiments' },
+      { label: '대화', href: '/chat' },
+      { label: '연구실', href: '/lab' },
+    ],
     phone: PHONE,
   };
 }

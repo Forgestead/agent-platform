@@ -1,13 +1,15 @@
-import type { HubPlatformId } from '@api/mobile.ts';
+import type { DevicePlatform, HubPlatformId } from '@api/mobile.ts';
 
 import { loadDevHome } from '../lib/dev.ts';
-import { EMPTY_HOME, type Get, type HomeView, mergeHome } from '../lib/home.ts';
+import { countOf, EMPTY_HOME, type Get, type HomeItem, type HomeView, mergeHome, quickStarts } from '../lib/home.ts';
 import { errorText } from '../lib/hub.ts';
 import { usePoll } from '../lib/poll.ts';
 import { loadResearchHome } from '../lib/research.ts';
 import { loadVideoHome } from '../lib/video.ts';
 import { PLATFORM_NAMES, useApp } from '../ui/hub-context.tsx';
-import { Empty, Head, HomeRow, Loaded, Note, Section } from '../ui/parts.tsx';
+import { Icon, Tile } from '../ui/icons.tsx';
+import { Badge, Blank, Head, HomeRow, Loaded, Note, Section } from '../ui/parts.tsx';
+import { Meter } from '../ui/Usage.tsx';
 
 const LOADERS: Readonly<Record<HubPlatformId, (get: Get) => Promise<HomeView>>> = {
   dev: loadDevHome,
@@ -20,7 +22,7 @@ interface HomeData extends HomeView {
 }
 
 export function Home({ error }: { readonly error: string | null }) {
-  const { hub, platforms } = useApp();
+  const { hub, platforms, overview } = useApp();
   const running = (platforms ?? []).filter((p) => p.running).map((p) => p.id);
   const home = usePoll<HomeData>(
     `home:${running.join()}`,
@@ -48,51 +50,98 @@ export function Home({ error }: { readonly error: string | null }) {
       </>
     );
   }
-  const off = platforms.filter((p) => !p.running);
+  const d = home.data;
+  const windows = overview?.usage?.windows ?? [];
   return (
     <>
-      <Head title="Forgestead" />
+      {d === null || running.length === 0 ? (
+        <Head title="Forgestead" />
+      ) : d.todo.length > 0 ? (
+        <Head title={`확인할 일 ${d.todo.length}건`} sub="승인하거나 답변하면 Claude가 이어서 진행합니다." />
+      ) : (
+        <Head
+          title="확인할 일이 없습니다"
+          sub={d.live.length > 0 ? `작업 ${d.live.length}건을 실행 중입니다.` : '새 작업을 시작해 보세요.'}
+        />
+      )}
       <main>
         {error !== null && <Note tone="fail">{error}</Note>}
-        {platforms.length === 0 && (
-          <Empty>아직 보일 플랫폼이 없습니다. PC에서 개발, 연구, 영상 플랫폼 가운데 하나를 켜면 여기에 나옵니다.</Empty>
+        {platforms.length === 0 && <Blank icon="home">설치한 플랫폼이 없습니다. PC의 「플랫폼」 화면에서 설치하면 여기에 나옵니다.</Blank>}
+        {platforms.length > 0 && (
+          <div className="hubs">
+            {platforms.map((p) => (
+              <Hub key={p.id} p={p} home={d} />
+            ))}
+          </div>
         )}
-        {off.length > 0 && <Note>PC에서 꺼져 있음: {off.map((p) => PLATFORM_NAMES[p.id]).join(', ')}</Note>}
-        {running.length > 0 && (
-          <Loaded from={home}>
-            {(d) => (
-              <>
-                {d.errors.map((e) => (
-                  <Note key={e} tone="fail">
-                    {e}
-                  </Note>
-                ))}
-                <Section title={`확인할 일 ${d.todo.length}`}>
-                  {d.todo.length === 0 ? (
-                    <Empty>기다리는 일이 없습니다.</Empty>
-                  ) : (
-                    d.todo.map((i) => <HomeRow key={i.platform + i.key} item={i} />)
-                  )}
-                </Section>
-                <Section title={`실행 중인 작업 ${d.live.length}`}>
-                  {d.live.length === 0 ? (
-                    <Empty>지금 실행 중인 작업이 없습니다.</Empty>
-                  ) : (
-                    d.live.map((i) => <HomeRow key={i.platform + i.key} item={i} />)
-                  )}
-                </Section>
-                {d.recent.length > 0 && (
-                  <Section title="최근 끝난 작업">
-                    {d.recent.map((i) => (
-                      <HomeRow key={i.platform + i.key} item={i} />
-                    ))}
-                  </Section>
-                )}
-              </>
-            )}
-          </Loaded>
+        {windows.length > 0 && (
+          <a className="usage" href="#/settings">
+            <span className="usage-title">
+              Claude 사용량
+              <Icon name="chevron" className="chevron" />
+            </span>
+            {windows.map((w) => (
+              <Meter key={w.id} w={w} />
+            ))}
+          </a>
         )}
+        {running.length > 0 && <Loaded from={home}>{(v) => <Lists d={v} running={running} />}</Loaded>}
       </main>
+    </>
+  );
+}
+
+function Hub({ p, home }: { readonly p: DevicePlatform; readonly home: HomeView | null }) {
+  const { todo, live } = countOf(home ?? EMPTY_HOME, p.id);
+  return (
+    <a className={p.running ? 'hub' : 'hub off'} href={`#/${p.id}`}>
+      <Tile platform={p.id} />
+      {PLATFORM_NAMES[p.id]}
+      {!p.running ? (
+        <Badge tone="muted">중지됨</Badge>
+      ) : todo > 0 ? (
+        <Badge tone="wait">확인 {todo}</Badge>
+      ) : live > 0 ? (
+        <Badge tone="run">실행 {live}</Badge>
+      ) : (
+        <Badge tone="muted">대기</Badge>
+      )}
+    </a>
+  );
+}
+
+function Lists({ d, running }: { readonly d: HomeData; readonly running: readonly HubPlatformId[] }) {
+  const rows = (items: readonly HomeItem[]) => items.map((i) => <HomeRow key={i.platform + i.key} item={i} />);
+  return (
+    <>
+      {d.errors.map((e) => (
+        <Note key={e} tone="fail">
+          {e}
+        </Note>
+      ))}
+      {d.todo.length > 0 && (
+        <Section title="확인할 일" count={d.todo.length}>
+          {rows(d.todo)}
+        </Section>
+      )}
+      {d.live.length > 0 && (
+        <Section title="실행 중" count={d.live.length}>
+          {rows(d.live)}
+        </Section>
+      )}
+      <Section title="새 작업">
+        <div className="quick">
+          {quickStarts(running).map((q) => (
+            <a key={q.href} href={q.href}>
+              <span className="tile" data-tint={q.platform}>
+                <Icon name={q.icon} />
+              </span>
+              {q.label}
+            </a>
+          ))}
+        </div>
+      </Section>
+      {d.recent.length > 0 && <Section title="최근 완료">{rows(d.recent)}</Section>}
     </>
   );
 }

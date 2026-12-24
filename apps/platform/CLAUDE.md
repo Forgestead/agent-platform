@@ -52,7 +52,8 @@ cd apps/platform/server && bun run build && ./dist/agent-platform --check   # �
 - 받은 것은 임시 홈에서 `--check` 를 지나야 제자리에 놓는다. 그때까지 쓰던 판은 그대로 돈다.
 - 켜고 끄기와 바꾸기는 `Supervisor` 의 같은 줄에 선다(`replace`). 바꾼 뒤 켜지지 않으면 앞의 실행 파일과 DB 를 되돌린다.
 - 플랫폼의 포인트 색은 소개서의 `accent` 다. 왼쪽 메뉴와 플랫폼 아이콘에만 쓰고, 틀의 화면은 틀의 색, 틀의 메뉴 칸은 무채색으로 둔다.
-  상태(성공, 경고, 오류)를 이 색으로 나타내지 않는다. 폰의 색은 `phone/src/styles.css` 의 `data-platform` 이다.
+  상태(성공, 경고, 오류)를 이 색으로 나타내지 않는다. 폰의 색은 `phone/src/styles/theme.css` 의 `data-platform`, `data-tint` 다.
+- 홈 카드의 바로 가기는 소개서의 `shortcuts`(네 개까지)다. 틀에 플랫폼의 화면 이름을 적지 않는다. 없는 옛 판은 칸을 비운다.
 - 제거는 실행 파일만 지운다. 플랫폼의 기록을 지우는 길을 화면에 두지 않는다.
 - 틀은 자기 실행 파일을 바꾸지 않는다. 새 판이 나왔다고 알리기만 한다.
 - `src/reflect-metadata.ts` 를 `main.ts` 의 첫 줄에서 빼지 않는다. 소스에서는 되고 실행 파일만 죽는다.
@@ -72,6 +73,8 @@ cd apps/platform/server && bun run build && ./dist/agent-platform --check   # �
 - 무엇을 어떤 글로 알릴지는 플랫폼이 상태(`turns`, `notices` 의 `push`, `pushKind`)로 정한다(`mobile/push/status-source.ts`). 틀은
   플랫폼의 다른 API 를 읽지 않는다.
 - 푸시 글에는 건수만 넣는다(Apple, Google 을 지나고 잠금 화면에 보인다).
+- 폰의 홈과 설정이 쓰는 사용량, 버전, 확인할 일의 수는 `GET /device/overview` 하나로 받는다(`mobile/overview.ts`, 약속한 상태만 읽는다).
+  어느 플랫폼이 켜져 있든 같은 모양이어야 하는 것은 플랫폼 API 가 아니라 여기에 더한다.
 - 응답 모양은 `server/src/api/mobile.ts` 한 곳이다. 플랫폼의 응답은 쓰는 칸만 `phone/src/lib/{dev,research,video}.ts` 에 적는다.
   dev 의 POST 는 폼(`hub.form`), research 와 video 는 JSON(`hub.act`)이다.
 

@@ -5,7 +5,7 @@ import { type Experiment, experimentStatus, experimentTitle } from '../../lib/re
 import { href } from '../../lib/route.ts';
 import { useHub } from '../../ui/hub-context.tsx';
 import { LongMd } from '../../ui/Md.tsx';
-import { Act, Badge, Empty, Loaded } from '../../ui/parts.tsx';
+import { Act, Badge, Blank, Loaded } from '../../ui/parts.tsx';
 
 export function Experiments({ project }: { readonly project: number }) {
   const hub = useHub();
@@ -15,7 +15,7 @@ export function Experiments({ project }: { readonly project: number }) {
       <Loaded from={poll}>
         {(d) =>
           d.length === 0 ? (
-            <Empty>실험이 없습니다.</Empty>
+            <Blank icon="research">아직 실험이 없습니다. 「대화」에서 실험 계획을 요청하세요.</Blank>
           ) : (
             [...d]
               .sort((a, b) => Number(b.status === 'PLANNED') - Number(a.status === 'PLANNED') || b.no - a.no)

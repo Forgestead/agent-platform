@@ -1,4 +1,5 @@
 import type {
+  DeviceOverview,
   DevicePlatform,
   DevicePlatforms,
   HubPlatformId,
@@ -61,6 +62,10 @@ export class HubClient {
 
   async platforms(): Promise<readonly DevicePlatform[]> {
     return (await this.json<DevicePlatforms>('GET', '/device/platforms')).platforms;
+  }
+
+  overview(): Promise<DeviceOverview> {
+    return this.json<DeviceOverview>('GET', '/device/overview');
   }
 
   setPush(subscription: unknown): Promise<PushState> {

@@ -32,13 +32,13 @@ export class Peers {
     return { id, name, label, running: found !== null, port: found?.port ?? null, version: found?.version ?? null };
   }
 
+  /** 설치된 플랫폼과 지금 떠 있는 자리 */
+  found(): Promise<FoundPeer[]> {
+    return Promise.all(this.#installed().map((id) => this.find(id)));
+  }
+
   /** 폰 화면에 나오는 것: 설치된 플랫폼만 */
-  installed(): Promise<DevicePlatform[]> {
-    return Promise.all(
-      this.#installed().map(async (id) => {
-        const { name, label, running, version } = await this.find(id);
-        return { id, name, label, running, version };
-      }),
-    );
+  async installed(): Promise<DevicePlatform[]> {
+    return (await this.found()).map(({ id, name, label, running, version }) => ({ id, name, label, running, version }));
   }
 }

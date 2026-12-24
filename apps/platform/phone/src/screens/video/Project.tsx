@@ -121,7 +121,7 @@ function Files({ detail, reload }: { readonly detail: VideoProjectDetail; readon
     return done;
   };
   return (
-    <Section title={`노트와 자료 ${all.length}`}>
+    <Section title="노트와 자료" count={all.length}>
       {all.map((a) => (
         <Row
           key={a.id}
@@ -145,13 +145,13 @@ function Files({ detail, reload }: { readonly detail: VideoProjectDetail; readon
       </label>
       <div className="actions">
         <Act disabled={files.length === 0 || !files.every((f) => /\.(md|txt)$/i.test(f.name))} run={() => send('briefs')}>
-          노트로 올리기
+          노트로 업로드
         </Act>
         <Act disabled={files.length === 0 || files.some((f) => /\.(md|txt)$/i.test(f.name))} run={() => send('materials')}>
-          자료로 올리기
+          자료로 업로드
         </Act>
       </div>
-      <p className="muted">모바일에서는 한 번에 30MB까지 올립니다.</p>
+      <p className="hint">모바일에서는 한 번에 30MB까지 업로드합니다.</p>
     </Section>
   );
 }

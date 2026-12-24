@@ -7,7 +7,7 @@ import { usePoll } from '../../lib/poll.ts';
 import { go, href } from '../../lib/route.ts';
 import { Composer, Turn, useStickToEnd } from '../../ui/Chat.tsx';
 import { useHub } from '../../ui/hub-context.tsx';
-import { Act, Empty, Head, Loaded, Row } from '../../ui/parts.tsx';
+import { Act, Blank, Head, Loaded, Row } from '../../ui/parts.tsx';
 import { Timeline, useEvents } from '../../ui/Timeline.tsx';
 import { useDevDetail } from './detail.ts';
 
@@ -20,7 +20,7 @@ export function Asks() {
   const list = usePoll<AskList>('asks', () => hub.get('dev', ASKS_PATH), 8000);
   return (
     <>
-      <div className="actions">
+      <div className="actions top">
         <a className="btn main" href="#/dev/ask/new">
           새 질문
         </a>
@@ -28,7 +28,7 @@ export function Asks() {
       <Loaded from={list}>
         {(d) =>
           d.threads.length === 0 ? (
-            <Empty>아직 질문이 없습니다. 코드에 대해 물으면 Claude가 저장소를 읽고 답합니다.</Empty>
+            <Blank icon="chat">아직 질문이 없습니다. 코드에 대해 물으면 Claude가 저장소를 읽고 답합니다.</Blank>
           ) : (
             d.threads.map((t) => (
               <Row
@@ -66,16 +66,18 @@ export function NewAsk() {
             <>
               <fieldset className="field">
                 <legend>볼 저장소</legend>
-                {d.projects.map((p) => (
-                  <label className="check" key={p}>
-                    <input
-                      type="checkbox"
-                      checked={projects.includes(p)}
-                      onChange={(e) => setProjects(e.target.checked ? [...projects, p] : projects.filter((x) => x !== p))}
-                    />{' '}
-                    {p}
-                  </label>
-                ))}
+                <div className="checks">
+                  {d.projects.map((p) => (
+                    <label className="check" key={p}>
+                      <input
+                        type="checkbox"
+                        checked={projects.includes(p)}
+                        onChange={(e) => setProjects(e.target.checked ? [...projects, p] : projects.filter((x) => x !== p))}
+                      />{' '}
+                      {p}
+                    </label>
+                  ))}
+                </div>
               </fieldset>
               <label className="field">
                 모델
@@ -146,10 +148,10 @@ export function AskScreen({ id }: { readonly id: number }) {
                     <Timeline lines={events.lines.filter((l) => l.group === liveEvents)} live detail={detail} />
                     <Act
                       kind="danger"
-                      ask="답 찾기를 멈출까요?"
+                      ask="답변을 중단할까요?"
                       run={async () => (await hub.form<{ result: string }>('dev', `/api/research/${i.id}/abort`, {})).result}
                     >
-                      멈추기
+                      중단
                     </Act>
                   </>
                 )}

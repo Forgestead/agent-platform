@@ -16,7 +16,7 @@ import { okOrThrow } from '../../lib/hub.ts';
 import { usePoll } from '../../lib/poll.ts';
 import { go, href } from '../../lib/route.ts';
 import { useHub } from '../../ui/hub-context.tsx';
-import { Act, Badge, Empty, Head, Loaded, Note, Row, Section } from '../../ui/parts.tsx';
+import { Act, Badge, Blank, Empty, Head, Loaded, Note, Row, Section } from '../../ui/parts.tsx';
 
 const rowOf = (s: DevSession) => (
   <Row
@@ -35,12 +35,12 @@ export function Issues() {
   const ov = usePoll<DevOverview>('issues', () => hub.get('dev', OVERVIEW_PATH), 6000);
   return (
     <>
-      <div className="actions">
+      <div className="actions top">
         <a className="btn main" href="#/dev/start">
           이슈 맡기기
         </a>
         <a className="btn plain" href="#/dev/new">
-          새 이슈 쓰기
+          새 이슈
         </a>
         <Act
           run={async () => {
@@ -59,10 +59,21 @@ export function Issues() {
           const ended = d.sessions.filter((s) => !s.active && !s.waiting);
           return (
             <>
-              {!d.enabled && <Note tone="wait">PC에서 이슈 에이전트가 꺼져 있습니다.</Note>}
-              {waiting.length > 0 && <Section title="확인 대기">{waiting.map(rowOf)}</Section>}
-              <Section title="작업 중">{active.length === 0 ? <Empty>작업 중인 이슈가 없습니다.</Empty> : active.map(rowOf)}</Section>
-              {ended.length > 0 && <Section title="끝난 이슈">{ended.slice(0, 20).map(rowOf)}</Section>}
+              {!d.enabled && <Note tone="wait">이슈 에이전트가 중지되어 있습니다. PC에서 실행하세요.</Note>}
+              {waiting.length > 0 && (
+                <Section title="확인할 일" count={waiting.length}>
+                  {waiting.map(rowOf)}
+                </Section>
+              )}
+              {active.length > 0 && (
+                <Section title="실행 중" count={active.length}>
+                  {active.map(rowOf)}
+                </Section>
+              )}
+              {ended.length > 0 && <Section title="완료">{ended.slice(0, 20).map(rowOf)}</Section>}
+              {d.sessions.length === 0 && (
+                <Blank icon="dev">맡긴 이슈가 없습니다. 「이슈 맡기기」에서 열린 이슈를 선택하면 Claude가 PR까지 만듭니다.</Blank>
+              )}
             </>
           );
         }}
@@ -83,7 +94,7 @@ export function StartIssue({ project }: { readonly project: string | null }) {
             <Projects get={() => hub.get('dev', '/api/issues-projects')} />
             <div className="actions">
               <a className="btn plain" href="#/dev/repos">
-                대상 저장소 바꾸기
+                대상 저장소 변경
               </a>
             </div>
           </>
@@ -101,7 +112,7 @@ function Projects({ get }: { readonly get: () => Promise<IssueProjects> }) {
     <Loaded from={list}>
       {(d) =>
         d.projects.length === 0 ? (
-          <Empty>대상 저장소가 없습니다. 「이슈 맡기기」의 「대상 저장소 바꾸기」에서 추가하세요.</Empty>
+          <Empty>대상 저장소가 없습니다. 「이슈 맡기기」의 「대상 저장소 변경」에서 추가하세요.</Empty>
         ) : (
           d.projects.map((p) => (
             <Row key={p.path} href={href('dev', 'start', p.path)} title={p.path} {...(p.error === undefined ? {} : { meta: p.error })} />
@@ -126,36 +137,37 @@ function OpenIssuesList({ project }: { readonly project: string }) {
           return <Note tone="fail">{d.result}</Note>;
         }
         if (d.issues.length === 0) {
-          return <Empty>열린 이슈가 없습니다.</Empty>;
+          return <Blank icon="dev">열린 이슈가 없습니다.</Blank>;
         }
         return d.issues.map((i) => {
           const action = issueAction(d, i);
           return (
             <div className="card" key={i.iid}>
               <p className="card-title">
-                #{i.iid} {i.title}
+                {i.title}
+                {action.kind === 'none' && <Badge tone="muted">{action.why}</Badge>}
               </p>
-              {i.labels.length > 0 && <p className="muted">{i.labels.join(', ')}</p>}
+              <p className="muted">{[`#${i.iid}`, ...i.labels].join(', ')}</p>
               {action.kind === 'open' ? (
                 <a className="btn plain" href={href('dev', 'session', action.sessionId)}>
                   작업 보기
                 </a>
-              ) : action.kind === 'none' ? (
-                <Badge tone="muted">{action.why}</Badge>
               ) : (
-                <Act
-                  kind="main"
-                  ask={action.again ? '이미 한 번 작업한 이슈입니다. 다시 시작할까요?' : '이 이슈를 시작할까요?'}
-                  run={async () => {
-                    const res = okOrThrow(
-                      await hub.form<{ ok: boolean; result: string }>('dev', '/api/issues-start', { project, number: i.iid }),
-                    );
-                    await list.reload();
-                    return res.result;
-                  }}
-                >
-                  시작
-                </Act>
+                action.kind !== 'none' && (
+                  <Act
+                    kind="main"
+                    ask={action.again ? '이미 한 번 작업한 이슈입니다. 다시 시작할까요?' : '이 이슈를 시작할까요?'}
+                    run={async () => {
+                      const res = okOrThrow(
+                        await hub.form<{ ok: boolean; result: string }>('dev', '/api/issues-start', { project, number: i.iid }),
+                      );
+                      await list.reload();
+                      return res.result;
+                    }}
+                  >
+                    시작
+                  </Act>
+                )
               )}
             </div>
           );
@@ -180,7 +192,7 @@ export function NewIssue() {
         <Loaded from={projects}>
           {(d) => {
             if (d.projects.length === 0) {
-              return <Empty>대상 저장소가 없습니다. 「이슈 맡기기」의 「대상 저장소 바꾸기」에서 추가하세요.</Empty>;
+              return <Empty>대상 저장소가 없습니다. 「이슈 맡기기」의 「대상 저장소 변경」에서 추가하세요.</Empty>;
             }
             const project = picked ?? d.projects[0]!.path;
             return (

@@ -98,15 +98,15 @@ export function ConfirmSheet() {
         <h2 id="confirm-title">{register ? '본인 확인을 등록합니다' : '본인인지 확인합니다'}</h2>
         <p>
           {register
-            ? '승인하거나 일을 시킬 때 Face ID나 지문으로 확인합니다. 이 기기에 패스키 하나를 만들며, 얼굴과 지문은 모바일 밖으로 나가지 않습니다.'
+            ? '승인하거나 작업을 요청할 때 Face ID나 지문으로 확인합니다. 이 기기에 패스키를 하나 만듭니다. 얼굴과 지문 정보는 이 기기 밖으로 나가지 않습니다.'
             : '확인하면 10분 동안 다시 묻지 않습니다.'}
         </p>
         {error !== null && <p className="error">{error}</p>}
         <button className="btn main wide" disabled={options === null || busy} onClick={() => void run()}>
-          {register ? 'Face ID, 지문 등록하기' : 'Face ID, 지문으로 확인'}
+          {register ? 'Face ID나 지문 등록' : 'Face ID나 지문으로 확인'}
         </button>
         <button className="btn plain wide" disabled={busy} onClick={() => finish(false)}>
-          그만두기
+          취소
         </button>
       </div>
     </div>

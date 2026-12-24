@@ -119,6 +119,33 @@ input[type="url"] { flex: 1; min-width: 0; height: 34px; padding: 0 12px; border
 .off .mark svg { width: 24px; height: 24px; }
 .off h1 { font-size: 18px; } .off p { color: var(--muted); margin: 6px 0 18px; } .off .out { text-align: left; }
 
+/* 홈: 플랫폼 카드 */
+.hubs { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; margin-bottom: 18px; }
+.hub { --c: var(--c-dark, var(--muted)); display: flex; flex-direction: column; gap: 14px; padding: 18px; } :root[data-theme="light"] .hub { --c: var(--c-light, var(--muted)); }
+.hub .top { display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; border-radius: 10px; }
+.hub .top:hover .t { color: var(--accent); }
+.hub .mark { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 12px; background: color-mix(in srgb, var(--c) 14%, transparent); }
+.hub .mark svg { width: 21px; height: 21px; } .hub .t { font-size: 15.5px; font-weight: 700; }
+.nums { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 8px; margin: 0; }
+.nums div { display: flex; flex-direction: column; } .nums dt { font-size: 12px; color: var(--muted); }
+.nums dd { margin: 0; font-size: 21px; line-height: 1.3; font-weight: 700; letter-spacing: -.02em; } .nums .zero dd { color: var(--muted); font-weight: 600; }
+.quick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; } .quick .btn { flex: 1 1 auto; padding: 0 10px; }
+/* 홈: 확인할 일이 없을 때, 알림 */
+.clear { display: flex; align-items: center; gap: 14px; } .disc { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; color: var(--ok); background: var(--okbg); }
+.feed .r { margin: 0 -12px; } .feed h2 { margin-bottom: 6px; } .feed .rows { margin-bottom: -8px; }
+.blank { display: flex; align-items: center; gap: 12px; padding: 14px 0 6px; font-size: 13px; color: var(--muted); }
+.side .rows { margin-bottom: -6px; }
+/* 홈: 최근 7일. 조각 사이는 바탕색으로 2px 띄운다 */
+.week { display: grid; grid-template-columns: repeat(7, 1fr); margin-top: 12px; border-bottom: 0; }
+.week li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; border-radius: 8px; }
+.week .col { width: 100%; height: 84px; display: flex; flex-direction: column-reverse; align-items: center; gap: 2px; border-bottom: 1px solid var(--line2); }
+.week .col i { width: 16px; min-height: 3px; background: currentColor; } .week .col i:last-child { border-radius: 4px 4px 0 0; }
+.week li:hover .col, .week li:focus-visible .col { background: color-mix(in srgb, var(--text) 5%, transparent); border-radius: 8px 8px 0 0; }
+.day { font-size: 12px; color: var(--muted); }
+.tip { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 2; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line2); background: var(--raised); color: var(--text); font-size: 12px; white-space: nowrap; box-shadow: var(--shadow); visibility: hidden; pointer-events: none; }
+.week li:hover .tip, .week li:focus-visible .tip { visibility: visible; } .week li:nth-child(n+5) .tip { left: auto; right: 0; transform: none; } .week li:nth-child(-n+2) .tip { left: 0; transform: none; }
+.key { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 12px; font-size: 12.5px; color: var(--text2); } .key li { display: inline-flex; align-items: center; gap: 6px; } .key i { width: 9px; height: 9px; border-radius: 3px; background: currentColor; }
+
 @media (max-width: 1080px) { .cols { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 720px) { .card h2 .when { display: none; } .card h2 { flex-wrap: wrap; white-space: nowrap; } .facts { grid-template-columns: 112px minmax(0, 1fr); } main { padding: 18px 14px 40px; } .head { flex-wrap: wrap; } .head > div { flex-basis: 100%; } .plat .line { justify-content: flex-end; } .plat .b { flex-basis: 130px; } .r { flex-wrap: wrap; } .who { flex-basis: auto; } .b { flex-basis: 60%; } .go { display: none; } .r > .badge { margin-left: auto; } .side .r { flex-wrap: nowrap; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } .spin svg { animation: none; } }
