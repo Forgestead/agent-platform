@@ -138,7 +138,7 @@ test('비교: 분석한 문헌이 없으면 400, 비교 기록과 차별점이 �
       overlap: 2,
       theme: '기반 모델',
       gist: '어텐션을 쓰지만 작은 모델은 다루지 않는다',
-      supports: ['어텐션만으로 충분하다'],
+      evidence: [{ stance: 'SUPPORTS', claim: '긴 문맥', point: '어텐션만으로 충분하다', quote: 'Attention is all you need.', page: 1 }],
       coverage: axes.map((a) => ({ axis: a.name, level: 'NONE' })),
     });
     await tools.call('mcp__research__save_positioning', { differentiators: ['노트북 GPU 에서'], gaps: ['작은 모델의 긴 문맥 평가 없음'] });

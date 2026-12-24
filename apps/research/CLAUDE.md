@@ -47,7 +47,7 @@ cd server && bun run lint && cd ../web && bun run lint   # 포맷, 린트(core l
 
 ## 작업과 권한
 
-- 작업 11종의 도구, 권한, 상한, 세션은 `server/src/jobs/kinds.ts` 의 `KINDS` 한 곳에서 정한다. 바꾸면
+- 작업 13종의 도구, 권한, 상한, 세션은 `server/src/jobs/kinds.ts` 의 `KINDS` 한 곳에서 정한다. 바꾸면
   `server/test/job-kinds.test.ts`, `server/test/handlers-requests.test.ts`, `README.md` 의 표를 함께 고친다.
 - 셸(`Bash`)은 샌드박스 작업(`SANDBOX_KINDS`: 대화의 「실행」 `CHAT_RUN`, `EXP_RUN`)에만 준다. 샌드박스 작업에는
   `WebSearch`, `WebFetch` 를 주지 않는다(`disallowedTools` 가 `spec.sandbox` 로 넣는다). 한 실행에 셸과 웹을 같이 두지

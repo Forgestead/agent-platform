@@ -50,6 +50,7 @@ test('내 메모: 참고 문헌과 실험에 적고 지우며, 문맥에 「내 
   expect((await rig.call('PUT', `/api/experiments/${exp.id}/memo`, { memo: 'x'.repeat(MEMO_MAX + 1) })).status).toBe(400);
 
   const text = contextPrompt({
+    compared: 1,
     project: rig.s.projects.get(p.id),
     researchMd: null,
     references: rig.s.references.list(p.id),

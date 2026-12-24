@@ -93,6 +93,7 @@ export async function callTool(
     kind: 'CHAT' as JobKind,
     experimentId: null,
     proposed: [],
+    claims: [],
     ...ctx,
     services: s,
   };

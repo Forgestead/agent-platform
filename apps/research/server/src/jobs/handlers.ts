@@ -6,15 +6,19 @@ import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 
 import { DEFAULT_ALLOWED_DOMAINS, type JobKind, type SetupKind } from '../api/research.ts';
 import { ensureDirInside } from '../project/safe-write.ts';
+import { checkedComparison } from '../record/evidence.ts';
 import { compareTargets } from '../reference/compare-targets.ts';
+import { FIND_PAPERS, PAPERS_GUIDE } from '../reference/paper-lookup.ts';
 import { claimsPrompt, directionPrompt, reclaimPrompt, redirectPrompt } from '../setup/prompts.ts';
-import { createResearchServer, type ToolContext, type ToolServices } from '../tools/research-tools.ts';
+import { CLAIM_TOOLS, createResearchServer, type ToolContext, type ToolServices } from '../tools/research-tools.ts';
 import { contextPrompt } from './context-prompt.ts';
 import { APP_MANAGED_DIRS, KINDS, requestFor } from './kinds.ts';
 import {
   analyzePrompt,
   chatGuide,
   chatPrompt,
+  claimCheckPrompt,
+  type ClaimRef,
   type ComparePast,
   comparePrompt,
   discoverPrompt,
@@ -26,6 +30,7 @@ import {
   runPrompt,
   searchPrompt,
   statusPrompt,
+  verifyPrompt,
 } from './prompts.ts';
 import { makeRunTempDir, removeRunTempDir } from './run-temp.ts';
 import { sandboxFailureHint } from './sandbox-deps.ts';
@@ -44,6 +49,9 @@ export interface JobInputs {
   readonly ANALYZE: { readonly projectId: number; readonly referenceId: number; readonly quiet?: boolean };
   /** `onlyNew`: 아직 비교하지 않은 문헌만, 앞서 정한 비교 기준으로. */
   readonly COMPARE: { readonly projectId: number; readonly onlyNew?: boolean };
+  /** 비교에서 남긴 판단을 원문과 견준다. 비교가 끝나면 문헌마다 하나씩 이어 돌아 `quiet` 다. */
+  readonly VERIFY: { readonly projectId: number; readonly referenceId: number; readonly quiet: boolean };
+  readonly CLAIM_CHECK: { readonly projectId: number };
   readonly SEARCH: {
     readonly projectId: number;
     readonly keywords: readonly string[];
@@ -79,6 +87,8 @@ export interface HandlerDeps {
   readonly runningJobs?: (projectId: number) => readonly Job[];
   /** 대화의 Claude 에게 주는 연구팀의 지금 상태(맡긴 작업, 기다리는 승인). */
   readonly teamNote?: (projectId: number) => string;
+  /** 기준 문서의 주장. 기준 문서가 없는 연구면 빈 목록. */
+  readonly claims?: (projectId: number) => Promise<readonly ClaimRef[]>;
   /** 샌드박스 셸의 git 사용자(기본: 호스트의 git 전역 설정에서 이름과 메일만). */
   readonly gitIdentity?: () => GitIdentity;
   /** 샌드박스 셸이 읽지도 쓰지도 못하게 더 막는 절대 경로(`RequestArgs.shellDenyPaths`). */
@@ -107,14 +117,12 @@ export class Handlers {
         s.references.setStatus(ref.id, 'ANALYZING');
         return this.#once(job, ctx, kind, input.projectId, analyzePrompt(ref), null, null);
       }
-      case 'COMPARE': {
-        const input = job.input as JobInputs['COMPARE'];
-        const refs = s.references.list(input.projectId);
-        const rows = s.records.comparisons(input.projectId);
-        const past = this.#pastComparison(input);
-        const targets = compareTargets(refs, rows, past);
-        return this.#once(job, ctx, kind, input.projectId, comparePrompt(targets, past), null, null);
-      }
+      case 'COMPARE':
+        return this.#compare(job, ctx);
+      case 'VERIFY':
+        return this.#verify(job, ctx);
+      case 'CLAIM_CHECK':
+        return this.#claimCheck(job, ctx);
       case 'SEARCH': {
         const input = job.input as JobInputs['SEARCH'];
         const known = () =>
@@ -159,6 +167,50 @@ export class Handlers {
     const titles = new Map(s.references.list(projectId).map((r) => [r.id, r.title]));
     const rows = s.records.comparisons(projectId).filter((r) => r.overlap !== null);
     return { axes, rows: rows.map((row) => ({ title: titles.get(row.referenceId) ?? '', row })) };
+  }
+
+  #claims(projectId: number): Promise<readonly ClaimRef[]> {
+    return this.#deps.claims?.(projectId) ?? Promise.resolve([]);
+  }
+
+  async #compare(job: Job, ctx: JobContext): Promise<JobResult> {
+    const input = job.input as JobInputs['COMPARE'];
+    const s = this.#deps.services;
+    const past = this.#pastComparison(input);
+    const targets = compareTargets(s.references.list(input.projectId), s.records.comparisons(input.projectId), past);
+    const prompt = comparePrompt(targets, past, await this.#claims(input.projectId));
+    return this.#once(job, ctx, 'COMPARE', input.projectId, prompt, null, null);
+  }
+
+  /** 줄에서 기다리는 사이 비교가 바뀌거나 검증이 끝났을 수 있어 시작할 때 다시 본다. */
+  async #verify(job: Job, ctx: JobContext): Promise<JobResult> {
+    const { projectId, referenceId } = job.input as JobInputs['VERIFY'];
+    const s = this.#deps.services;
+    const ref = s.references.inProject(projectId, referenceId);
+    const row = s.records.comparisons(projectId).find((r) => r.referenceId === referenceId);
+    const todo = row === undefined ? null : checkedComparison(row, ref, s.projects.requireFolder(projectId).root).todo;
+    if (row === undefined || todo === null) {
+      return { text: '검증할 판단이 없습니다.', sessionId: '', model: null };
+    }
+    const verify = { referenceId, comparedAt: row.createdAt.getTime(), todo, saved: false };
+    const prompt = verifyPrompt(ref, todo, await this.#claims(projectId));
+    const result = await this.#execute(job, ctx, 'VERIFY', projectId, prompt, null, null, [], verify);
+    if (!verify.saved) {
+      throw new Error('검증 기록(save_verification) 없이 끝났습니다. 다시 검증해 보세요.');
+    }
+    return result;
+  }
+
+  async #claimCheck(job: Job, ctx: JobContext): Promise<JobResult> {
+    const { projectId } = job.input as JobInputs['CLAIM_CHECK'];
+    const { projects, records } = this.#deps.services;
+    const before = projects.get(projectId).claimCheck?.checkedAt ?? 0;
+    const prompt = claimCheckPrompt(await this.#claims(projectId), records.comparisons(projectId).length);
+    const result = await this.#once(job, ctx, 'CLAIM_CHECK', projectId, prompt, null, null);
+    if ((projects.get(projectId).claimCheck?.checkedAt ?? 0) <= before) {
+      throw new Error('점검 기록(save_claim_check) 없이 끝났습니다. 다시 점검해 보세요.');
+    }
+    return result;
   }
 
   async #overview(job: Job, ctx: JobContext): Promise<JobResult> {
@@ -322,10 +374,22 @@ export class Handlers {
     session: string | null,
     experimentId: number | null,
     proposed: number[],
+    verify?: ToolContext['verify'],
   ): Promise<JobResult> {
     const s = this.#deps.services;
     const project = s.projects.requireFolder(projectId);
-    const toolCtx: ToolContext = { projectId, jobId: job.id, kind, experimentId, services: s, proposed };
+    // 주장을 적는 도구가 있는 실행만 기준 문서를 읽는다(git 을 부른다)
+    const claims = KINDS[kind].researchTools.some((t) => CLAIM_TOOLS.includes(t)) ? (await this.#claims(projectId)).map((c) => c.id) : [];
+    const toolCtx: ToolContext = {
+      projectId,
+      jobId: job.id,
+      kind,
+      experimentId,
+      services: s,
+      proposed,
+      claims,
+      ...(verify === undefined ? {} : { verify }),
+    };
     // 앱 안 MCP 서버는 실행마다 새로 만든다(한 인스턴스는 한 번에 한 연결만 받는다)
     // 새 문헌만 비교할 때 기준을 바꾸면 앞 비교의 칸이 비므로 그 도구를 빼 둔다
     const keepAxes = kind === 'COMPARE' && this.#pastComparison(job.input as JobInputs['COMPARE']) !== null;
@@ -336,15 +400,17 @@ export class Handlers {
       project,
       researchMd: research.exists ? research.text : null,
       references: s.references.list(projectId),
+      compared: s.records.comparisons(projectId).length,
       findings: s.records.findings(projectId, 5),
       todos: s.records.todos(projectId).filter((t) => !t.done),
       experiments: s.experiments.list(projectId),
     });
+    const guided = tools.includes(FIND_PAPERS) ? `${context}\n${PAPERS_GUIDE}` : context;
     // 대화는 파일을 고치고(「실행」은 명령도 돌린다) 무엇을 할 수 있고 무엇은 못 하는지 안내를 덧붙인다
     const appendSystemPrompt =
       kind === 'CHAT' || kind === 'CHAT_RUN'
-        ? `${context}\n${chatGuide(kind)}${this.#deps.teamNote?.(projectId) ?? ''}${this.#runningNote(job)}`
-        : context;
+        ? `${guided}\n${chatGuide(kind)}${this.#deps.teamNote?.(projectId) ?? ''}${this.#runningNote(job)}`
+        : guided;
     // 샌드박스 실행은 그 실행에만 쓰는 임시 폴더를 준다(run-temp.ts). 셸의 git 설정도 그 안에 만든다(shell-git.ts)
     const tempDir = KINDS[kind].sandbox ? makeRunTempDir() : null;
     try {

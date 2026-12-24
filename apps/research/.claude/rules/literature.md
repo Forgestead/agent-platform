@@ -2,6 +2,9 @@
 paths:
   - "server/src/reference/**"
   - "server/src/jobs/prompts.ts"
+  - "server/src/record/evidence.ts"
+  - "server/src/project/claim-check.ts"
+  - "server/test/evidence.test.ts"
   - "server/test/literature-run.test.ts"
   - "web/src/screens/literature/**"
 ---
@@ -12,7 +15,7 @@ paths:
 
 ## 찾기
 
-- 단계(찾기, 추가, 분석, 비교)는 `literature_run` 에 적고 `literature-run.ts` 가 작업이 끝나는 알림으로 잇는다. 재시작하면 `resume` 이
+- 단계(찾기, 추가, 분석, 비교, 원문 검증)는 `literature_run` 에 적고 `literature-run.ts` 가 작업이 끝나는 알림으로 잇는다. 재시작하면 `resume` 이
   잇는다. 한 프로젝트에 한 번에 하나만 돈다.
 - 사람이 누르지 않고 서재에 넣으므로 `acceptVerified` 가 먼저 확인한다: 주소의 서지 정보와 제목이 맞거나, 주소로 묻지 못하면 PDF 가
   받아져야 한다. 확인하지 못하면 후보로 남긴다. 이 확인을 건너뛰는 길을 만들지 않는다.
@@ -33,3 +36,12 @@ paths:
   비교의 칸이 빈다.
 - 비교할 문헌은 `compare-targets.ts` 한 곳이 정한다. 0.19.0 전 기록(`overlap` 이 null)은 다시 비교할 대상이다.
 - PDF 가 없는 문헌은 초록 요약으로 비교하고 `basis: ABSTRACT` 로 남긴다. 화면은 원문을 본 것과 구분해 보인다.
+
+## 원문 검증과 방향 점검
+
+- 비교 기록의 판단(`evidence`)은 주장, 뒷받침이나 어긋남, 원문 문장, 쪽을 갖는다. 처음 판단과 고친 판단을 둘 다 남긴다.
+- 검증(`VERIFY`)은 비교한 세션과 다른 새 세션이고 읽기만 한다. 처음 매긴 겹침 점수를 알려 주지 않는다(따라 매긴다).
+- 검증한 뒤 비교나 PDF 가 바뀌지 않았으면 다시 검증하지 않는다(`sourceStamp`). 검증하는 동안 비교가 바뀌면 결과를 받지 않는다.
+- 상태(확인됨, 해석이 다름, 확인 전, 원문 없음)는 `evidence.ts` 한 곳에서 정한다. 확인하지 않은 판단을 확인한 것처럼 보이지 않는다.
+- 에이전트가 문헌을 볼 때는 `find_papers`(`paper-lookup.ts`)를 쓴다. 검증 상태를 함께 준다.
+- 방향 점검(`CLAIM_CHECK`)은 제안만 남긴다. 실험이나 연구팀으로 넘기는 것은 사람이 누른다. 편수는 Claude 가 아니라 기록에서 센다.

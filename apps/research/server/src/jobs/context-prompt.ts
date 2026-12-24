@@ -9,6 +9,8 @@ export interface ContextData {
   readonly project: ProjectRow;
   readonly researchMd: string | null;
   readonly references: readonly ReferenceRow[];
+  /** 비교를 마친 문헌 수. 차별점과 공백은 이 안에서만 맞는 말이다. */
+  readonly compared: number;
   /** 최근 것부터. 앞 5개만 쓴다. */
   readonly findings: readonly FindingRow[];
   /** 열린 할 일. */
@@ -107,14 +109,16 @@ function memoLine(memo: string | null): string[] {
 }
 
 /** 「차별점과 공백」 절(`save_positioning` 기록). 새 실험과 대화가 내 연구가 어디에 서 있는지 알고 시작하게 한다. */
-function positioningLines(p: Positioning | null): string[] {
+function positioningLines(p: Positioning | null, compared: number): string[] {
   const of = (label: string, items: readonly string[]) =>
     items
       .filter((t) => t.trim() !== '')
       .slice(0, MAX_POSITIONING)
       .map((t) => `- ${label}: ${clip(t, POSITIONING_CHARS)}`);
   const lines = p === null ? [] : [...of('차별점', p.differentiators), ...of('공백', p.gaps)];
-  return lines.length === 0 ? ['(아직 비교 기록이 없다)'] : lines;
+  return lines.length === 0
+    ? ['(아직 비교 기록이 없다)']
+    : [`(비교한 문헌 ${compared}편 안에서의 판단이다. 「이런 연구가 없다」는 근거로 쓰지 않는다)`, ...lines];
 }
 
 /**
@@ -147,7 +151,7 @@ export function contextPrompt(data: ContextData): string {
     '',
     '## 차별점과 공백',
     '',
-    ...positioningLines(project.positioning),
+    ...positioningLines(project.positioning, data.compared),
     '',
     `## 참고 문헌 (${data.references.length}개: id, 키, 제목, 분석 여부)`,
     '',

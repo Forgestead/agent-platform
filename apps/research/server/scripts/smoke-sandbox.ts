@@ -58,7 +58,7 @@ async function denyReadProbe(ctx: RulesContext): Promise<DenyReadResult> {
   writeFileSync(join(sharedTmp!, sharedName), `${DENY_SHARED}\n`);
   try {
     const server = createResearchServer(
-      { projectId: ctx.projectId, jobId: null, kind: 'EXP_RUN', experimentId: null, services: ctx.s, proposed: [] },
+      { projectId: ctx.projectId, jobId: null, kind: 'EXP_RUN', experimentId: null, services: ctx.s, proposed: [], claims: [] },
       KINDS.EXP_RUN.researchTools,
     );
     const p = await withRunTemp((tempDir) => {
@@ -156,7 +156,7 @@ async function shellWriteProbe(
   const fileOf = (i: number) => `${tag}-${i}.txt`;
   try {
     const server = createResearchServer(
-      { projectId: ctx.projectId, jobId: null, kind: 'EXP_RUN', experimentId: null, services: ctx.s, proposed: [] },
+      { projectId: ctx.projectId, jobId: null, kind: 'EXP_RUN', experimentId: null, services: ctx.s, proposed: [], claims: [] },
       KINDS.EXP_RUN.researchTools,
     );
     const request = requestFor('EXP_RUN', {

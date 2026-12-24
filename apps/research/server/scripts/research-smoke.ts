@@ -154,7 +154,7 @@ async function probe(
   }
   mkdirSync(join(root, 'notes'), { recursive: true });
   const server = createResearchServer(
-    { projectId: projectId(), jobId: null, kind: 'OVERVIEW', experimentId: null, services: s, proposed: [] },
+    { projectId: projectId(), jobId: null, kind: 'OVERVIEW', experimentId: null, services: s, proposed: [], claims: [] },
     KINDS.OVERVIEW.researchTools,
   );
   const request = requestFor('OVERVIEW', {

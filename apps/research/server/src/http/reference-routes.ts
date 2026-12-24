@@ -4,8 +4,20 @@ import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import type { Context, Hono } from 'hono';
 
 import { CANDIDATE_STATES, type CandidateState } from '../api/research.ts';
-import type { AcceptView, ComparisonsView, ErrorBody, JobView, LiteratureRunView, ReferenceGitView, ReferenceView } from '../api/views.ts';
+import type {
+  AcceptView,
+  ClaimCheckView,
+  ComparisonsView,
+  ErrorBody,
+  JobView,
+  LiteratureRunView,
+  ReferenceGitView,
+  ReferenceView,
+} from '../api/views.ts';
 import type { Services } from '../boot/services.ts';
+import { liveClaims } from '../harness/governance.ts';
+import { buildClaimCheck } from '../project/claim-check.ts';
+import { checkedComparison } from '../record/evidence.ts';
 import { renderBibEntries } from '../reference/bib.ts';
 import { referenceGit } from '../reference/git-exclude.ts';
 import { bool, jsonBody, text, texts } from './body.ts';
@@ -111,7 +123,7 @@ export function referenceRoutes(app: Hono, s: Services): void {
     const items = rows
       .flatMap((row) => {
         const ref = refs.get(row.referenceId);
-        return ref === undefined ? [] : [comparisonView(row, ref)];
+        return ref === undefined ? [] : [comparisonView(row, ref, checkedComparison(row, ref, project.root))];
       })
       .sort((a, b) => b.relevance - a.relevance || a.referenceKey.localeCompare(b.referenceKey));
     return c.json<ComparisonsView>({
@@ -119,6 +131,7 @@ export function referenceRoutes(app: Hono, s: Services): void {
       positioning: project.positioning,
       comparable: s.jobs.compareTargets(id, false).length,
       pending: s.jobs.compareTargets(id, true).length,
+      toVerify: s.jobs.verifyTargets(id).length,
       axes: project.compareAxes ?? [],
       uncompared: [...refs.values()]
         .filter((r) => !compared.has(r.id))
@@ -132,6 +145,30 @@ export function referenceRoutes(app: Hono, s: Services): void {
     const body = await jsonBody(c);
     return c.json(jobView(s.jobs.compare(id, 'onlyNew' in body && bool(body, 'onlyNew'))), 202);
   });
+
+  /** 아직 견주지 않은 판단의 원문 검증. 비교가 끝나면 저절로 돌고, 이것은 옛 기록이나 실패한 것을 다시 돌린다. */
+  app.post('/api/projects/:id/jobs/verify', (c) => {
+    const id = pathId(c.req.param('id'));
+    const jobs = s.jobs.verify(id);
+    if (jobs.length === 0 && s.jobs.verifying(id).length === 0) {
+      throw new InputError('원문과 확인할 내용이 없습니다. 모두 확인했거나 PDF가 없는 문헌입니다.');
+    }
+    return c.json<JobView[]>(jobs.map(jobView), 202);
+  });
+
+  /** 「방향 점검」: 주장마다의 뒷받침, 어긋남, 겹침과 마지막 점검의 제안. */
+  app.get('/api/projects/:id/claim-check', async (c) => {
+    const id = pathId(c.req.param('id'));
+    return c.json<ClaimCheckView>(
+      buildClaimCheck({
+        project: s.projects.get(id),
+        claims: liveClaims((await s.harness.governance(id)).charter),
+        references: s.references.list(id),
+        comparisons: s.records.comparisons(id),
+      }),
+    );
+  });
+  app.post('/api/projects/:id/jobs/claim-check', (c) => c.json(jobView(s.jobs.claimCheck(pathId(c.req.param('id')))), 202));
 
   /** 「선행연구 찾기」: 마지막 것의 진행(없으면 `run: null`), 시작, 중단. */
   app.get('/api/projects/:id/literature-run', (c) =>

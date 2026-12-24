@@ -26,6 +26,7 @@ test('덧붙임: 개요 요약, 참고 문헌(키, 제목, 분석 여부), 최�
   s.records.setTodoDone(done.id, true);
   s.records.addTodo(p.id, '열린 일', 'CLAUDE');
   const text = contextPrompt({
+    compared: 1,
     project: f.projects.get(p.id),
     researchMd: f.projects.readResearchMd(p.id).text,
     references: s.references.list(p.id),
@@ -81,6 +82,7 @@ function finished(
 
 function promptOf(projectId: number): string {
   return contextPrompt({
+    compared: 1,
     project: f.projects.get(projectId),
     researchMd: null,
     references: [],
@@ -202,6 +204,7 @@ test('기록에서 온 글(실험 제목, 결론, 참고 문헌 제목, 발견, 
   s.records.addTodo(p.id, attack('할 일'), 'CLAUDE');
   s.records.savePositioning(p.id, { differentiators: [attack('차별점')], gaps: [attack('공백')] });
   const text = contextPrompt({
+    compared: 1,
     project: f.projects.get(p.id),
     researchMd: null,
     references: s.references.list(p.id),
@@ -232,6 +235,14 @@ test('기록에서 온 글(실험 제목, 결론, 참고 문헌 제목, 발견, 
 
 test('개요가 없으면 없다고 적는다', () => {
   const p = f.project();
-  const text = contextPrompt({ project: f.projects.get(p.id), researchMd: null, references: [], findings: [], todos: [], experiments: [] });
+  const text = contextPrompt({
+    compared: 1,
+    project: f.projects.get(p.id),
+    researchMd: null,
+    references: [],
+    findings: [],
+    todos: [],
+    experiments: [],
+  });
   expect(text).toContain('(아직 RESEARCH.md 가 없다)');
 });

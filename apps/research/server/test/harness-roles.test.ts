@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 
 import { WORKER_ROLES } from '../src/api/harness.ts';
 import { createHarnessServer, type HarnessToolHost } from '../src/harness/harness-tools.ts';
+import { systemPrompt } from '../src/harness/prompts.ts';
 import { protectedEdits, requestForRole, ROLE_SPECS } from '../src/harness/roles.ts';
 
 const host = {} as HarnessToolHost;
@@ -49,6 +50,14 @@ test('셸 있는 작업자는 웹이 없고, 샌드박스 쓰기 금지에 보�
     if (shell) {
       expect(r.sandbox?.filesystem?.denyWrite?.some((p) => p.endsWith('governance/charter.md'))).toBe(true);
     }
+  }
+});
+
+test('모든 역할이 서재를 조회하고, 조회한 것을 쓰는 규칙을 안다', () => {
+  const snap = { present: true, charter: [], evidence: [], scope: [], criteria: [], rules: [], profiles: [] };
+  for (const role of [...WORKER_ROLES, 'manager', 'verifier'] as const) {
+    expect(ROLE_SPECS[role].tools, role).toContain('find_papers');
+    expect(systemPrompt(role, null, snap), role).toContain('「확인됨」만 근거로 쓴다');
   }
 });
 

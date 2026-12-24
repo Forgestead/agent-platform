@@ -11,6 +11,7 @@ import {
   WORKER_ROLES,
   type WorkerRole,
 } from '../api/harness.ts';
+import { FIND_PAPERS_ABOUT, findPapersShape, type PaperQuery } from '../reference/paper-lookup.ts';
 
 /** 하네스 앱 안 MCP 서버 이름. 도구 이름은 `mcp__harness__<도구>`. */
 export const HARNESS_SERVER = 'harness';
@@ -23,6 +24,7 @@ export const HARNESS_TOOL_NAMES = [
   'start_run',
   'run_status',
   'file_report',
+  'find_papers',
 ] as const;
 export type HarnessToolName = (typeof HARNESS_TOOL_NAMES)[number];
 
@@ -46,6 +48,7 @@ export interface HarnessToolHost {
   startRun(input: { profile: string; params: Record<string, string> }): Promise<string>;
   runStatus(input: { runId: number }): string;
   fileReport(input: { verdict: 'pass' | 'fail'; summary: string; issues: ReportIssue[]; rechecks: RecheckItem[] }): string;
+  findPapers(query: PaperQuery): string;
 }
 
 type Result = { content: { type: 'text'; text: string }[]; isError?: boolean };
@@ -155,6 +158,12 @@ export function createHarnessServer(host: HarnessToolHost, names: readonly Harne
         rechecks: z.array(z.object({ id: text(20), resolved: z.boolean(), note: z.string().max(1000) })).max(50),
       },
       wrap('file_report', (a) => host.fileReport(a)),
+    ),
+    find_papers: tool(
+      'find_papers',
+      FIND_PAPERS_ABOUT,
+      findPapersShape,
+      wrap('find_papers', (a) => host.findPapers(a)),
     ),
   };
   // 도구 정의를 미뤄 싣지 않는다(ToolSearch 를 거치지 않고 바로 보이게)

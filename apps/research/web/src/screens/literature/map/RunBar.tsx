@@ -6,12 +6,12 @@ import { ago } from '../../../lib/format.ts';
 import { useResource } from '../../../lib/resource.ts';
 import { app, useActiveOf } from '../../../lib/store.ts';
 import { AppLink } from '../../../ui/bits.tsx';
-import { Check, Layers, Search, Stop } from '../../../ui/icons.tsx';
+import { Check, Doc, Layers, Search, Stop } from '../../../ui/icons.tsx';
 import { confirmAsk } from '../../../ui/Modal.tsx';
 import { toast } from '../../../ui/toast.tsx';
 import { RUN_STEPS, runStep, runText } from './summary.ts';
 
-/** 맨 위 줄: 「선행연구 찾기」와 그 진행(찾기, 추가, 분석, 비교), 이미 있는 문헌의 비교. */
+/** 맨 위 줄: 「선행연구 찾기」와 그 진행(찾기, 추가, 분석, 비교, 원문 검증), 이미 있는 문헌의 비교. */
 export function RunBar({ projectId, comps }: { readonly projectId: number; readonly comps: ComparisonsView }) {
   const [busy, setBusy] = useState(false);
   const res = useResource(`literature-run:${projectId}`, (signal) => api.literatureRun.get(projectId, signal), {
@@ -19,6 +19,7 @@ export function RunBar({ projectId, comps }: { readonly projectId: number; reado
     kinds: ['literature-run', 'candidate', 'reference'],
   });
   const compare = useActiveOf(projectId, ['COMPARE'])[0];
+  const verifying = useActiveOf(projectId, ['VERIFY']).length;
   const run = res.data?.run ?? null;
   const step = runStep(run);
 
@@ -38,6 +39,7 @@ export function RunBar({ projectId, comps }: { readonly projectId: number; reado
   const start = () => act(() => api.literatureRun.start(projectId), '선행연구 찾기를 요청했습니다. 다른 화면으로 가도 계속됩니다.');
   const stop = () => act(() => api.literatureRun.stop(projectId), '선행연구 찾기를 중단했습니다.');
   const compareNew = () => act(() => api.submit.compare(projectId, true), '비교를 요청했습니다.');
+  const verify = () => act(() => api.submit.verify(projectId), '원문 검증을 요청했습니다.');
   const compareAll = async () => {
     const ok = await confirmAsk({
       title: '모두 다시 비교할까요?',
@@ -84,6 +86,22 @@ export function RunBar({ projectId, comps }: { readonly projectId: number; reado
           <span className="chip run">
             <span className="spin" aria-hidden="true" /> {compare.status === 'RUNNING' ? '비교하는 중' : '비교 대기 중'}
           </span>
+        ) : null}
+        {step === null && verifying > 0 ? (
+          <span className="chip run">
+            <span className="spin" aria-hidden="true" /> 원문 검증 중 {verifying}편
+          </span>
+        ) : null}
+        {idle && verifying === 0 && comps.toVerify > 0 ? (
+          <button
+            type="button"
+            className="btn"
+            disabled={busy}
+            onClick={() => void verify()}
+            title="비교한 내용이 원문과 맞는지 다른 Claude가 PDF를 읽고 확인합니다"
+          >
+            <Doc size={14} /> 원문 검증 {comps.toVerify}편
+          </button>
         ) : null}
         {idle && comps.pending > 0 ? (
           <button type="button" className="btn" disabled={busy} onClick={() => void compareNew()}>

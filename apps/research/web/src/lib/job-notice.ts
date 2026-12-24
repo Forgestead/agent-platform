@@ -85,10 +85,12 @@ export function jobHref(job: JobView): string {
   switch (job.kind) {
     case 'OVERVIEW':
     case 'STATUS':
+    case 'CLAIM_CHECK':
       return hrefOf('overview');
     case 'ANALYZE':
       return hrefOf('literature', { tab: 'library', ref: job.referenceId });
     case 'COMPARE':
+    case 'VERIFY':
       return hrefOf('literature', { tab: 'compare' });
     case 'SEARCH':
       return hrefOf('literature', { tab: 'search' });

@@ -38,6 +38,8 @@ export interface KindSpec {
   readonly permissionMode: 'dontAsk' | 'acceptEdits';
   readonly sandbox: boolean;
   readonly timeoutMs: number;
+  /** 설정과 상관없이 쓰는 모델. */
+  readonly model?: string;
   /** new: 새 세션, project: 프로젝트마다 하나(대화), experiment: 실험마다 하나(계획 -> 실행 -> 재계획), setup: 새 연구 시작하기마다 하나. */
   readonly session: 'new' | 'project' | 'experiment' | 'setup';
 }
@@ -145,6 +147,7 @@ const CHAT_TOOLS: readonly ResearchToolName[] = [
   'propose_experiment',
   // 제안만 남긴다. Manager 를 부르는 것은 사람의 「맡기기」다
   'suggest_handoff',
+  'find_papers',
 ];
 
 /** 「실행」 대화의 기록 도구: 「웹」의 것에서 서버가 URL 을 받아오는 도구를 뺀 것. */
@@ -154,8 +157,12 @@ export const KINDS: Readonly<Record<JobKind, KindSpec>> = {
   OVERVIEW: spec('OVERVIEW', READ, ['set_stage', 'add_todo'], { writesResearchMd: true }),
   ANALYZE: spec('ANALYZE', READ, ['save_paper_analysis', 'record_finding']),
   COMPARE: spec('COMPARE', READ, ['set_comparison_axes', 'save_comparison', 'save_positioning', 'record_finding'], {
-    timeoutMs: 40 * MINUTE,
+    // 근거마다 원문 문장을 PDF 에서 찾는다
+    timeoutMs: 60 * MINUTE,
   }),
+  // 비교한 세션과 다른 세션이 원문만 보고 검증한다. 해석의 옳고 그름을 가리는 일이라 모델을 낮추지 않는다
+  VERIFY: spec('VERIFY', READ, ['save_verification'], { model: 'opus' }),
+  CLAIM_CHECK: spec('CLAIM_CHECK', READ, ['find_papers', 'save_claim_check'], { timeoutMs: 30 * MINUTE }),
   SEARCH: spec('SEARCH', [...WEB, ...READ], ['add_candidate'], { timeoutMs: 40 * MINUTE }),
   // 대화는 연구하면서 폴더 안 파일(코드, 노트, 원고)을 고친다(2026-12-13 사용자 결정). 차례마다 모드를 고른다:
   // 「웹」(CHAT)은 웹 도구, 셸 없음. 「실행」(CHAT_RUN)은 샌드박스 셸, 웹 없음. 두 모드가 같은 대화 세션을 이어 쓴다
@@ -172,7 +179,7 @@ export const KINDS: Readonly<Record<JobKind, KindSpec>> = {
     timeoutMs: 30 * MINUTE,
     session: 'project',
   }),
-  EXP_PLAN: spec('EXP_PLAN', READ, ['propose_experiment'], { session: 'experiment' }),
+  EXP_PLAN: spec('EXP_PLAN', READ, ['find_papers', 'propose_experiment'], { session: 'experiment' }),
   // 실험 실행은 experiments/ 의 그 실험 폴더에 코드와 결과를 쓴다 — 앱 관리 자리는 막지 않는다
   EXP_RUN: spec('EXP_RUN', [...READ, ...EDIT, ...SHELL], ['record_experiment_result', 'record_finding'], {
     denyEdits: AUTORUN_EDITS,
@@ -297,7 +304,7 @@ export function requestFor<K extends JobKind>(kind: K, args: RequestArgsFor<K>):
     cwd: args.cwd,
     prompt: args.prompt,
     resumeSessionId: s.session === 'new' ? null : args.resumeSessionId,
-    model: args.model,
+    model: s.model ?? args.model,
     effort: args.effort ?? null,
     permissionMode: s.permissionMode,
     allowedTools: allowedTools(s),

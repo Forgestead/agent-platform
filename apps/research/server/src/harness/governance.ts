@@ -79,6 +79,11 @@ export function parseEntries(text: string): GovernanceEntry[] {
   return out;
 }
 
+/** 지금 유효한 주장(핵심 주장 `CC` 와 하위 주장 `H1` …). 폐지한 항목은 뺀다. */
+export function liveClaims(charter: readonly GovernanceEntry[]): { readonly id: string; readonly title: string }[] {
+  return charter.filter((e) => e.fields['상태'] !== '폐지').map((e) => ({ id: e.id, title: e.title }));
+}
+
 /** 마크다운 표의 데이터 줄(머리 줄과 구분 줄 뺌). */
 export function parseTable(text: string): string[][] {
   const rows: string[][] = [];

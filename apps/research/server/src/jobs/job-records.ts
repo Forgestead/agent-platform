@@ -3,9 +3,10 @@ import { isAbsolute, relative, sep } from 'node:path';
 import type { JobEventRow } from '@forgestead/agent-core/jobs/schema.ts';
 
 import type { FileEdit } from '../api/views.ts';
-import { RESEARCH_SERVER } from '../tools/research-tools.ts';
+import { READ_TOOLS, RESEARCH_SERVER, toolId } from '../tools/research-tools.ts';
 
 const PREFIX = `mcp__${RESEARCH_SERVER}__`;
+const READ_IDS = READ_TOOLS.map(toolId);
 
 /** 파일을 쓰는 내장 도구(`Edit(경로)` 규칙이 다스리는 것). */
 const FILE_WRITE_TOOLS: ReadonlySet<string> = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
@@ -17,7 +18,7 @@ const FILE_WRITE_TOOLS: ReadonlySet<string> = new Set(['Edit', 'Write', 'MultiEd
 export function recordCounts(events: readonly JobEventRow[]): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const call of succeededCalls(events)) {
-    if (call.name.startsWith(PREFIX)) {
+    if (call.name.startsWith(PREFIX) && !READ_IDS.includes(call.name)) {
       const tool = call.name.slice(PREFIX.length);
       counts[tool] = (counts[tool] ?? 0) + 1;
     }

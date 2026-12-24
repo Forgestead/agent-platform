@@ -168,6 +168,7 @@ export class TaskFlow {
       requestApproval: refuse,
       noteFollowup: refuse,
       fileReport: refuse,
+      findPapers: (q) => c.findPapers(task.projectId, q),
       submitWork: (sub) => {
         for (const id of sub.awaitRuns) {
           const run = c.store.run(id);
@@ -323,6 +324,7 @@ export class TaskFlow {
       submitWork: refuse,
       startRun: refuse,
       runStatus: (a) => this.#c.runs.statusText(a.runId),
+      findPapers: (q) => this.#c.findPapers(task.projectId, q),
       fileReport: (r) => {
         if (filed) {
           throw new Error('보고서는 한 번만 냅니다.');

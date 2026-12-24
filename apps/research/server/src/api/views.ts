@@ -11,8 +11,11 @@ import type {
   AxisCoverage,
   CandidateState,
   ChatMode,
+  CheckState,
+  ClaimAssessment,
   CompareAxis,
   CompareBasis,
+  Evidence,
   ExperimentPlan,
   ExperimentStatus,
   FindingSource,
@@ -20,12 +23,14 @@ import type {
   LiteratureRunState,
   MetricValue,
   PaperAnalysis,
+  PlanPaper,
   Positioning,
   ReferenceStatus,
   Relation,
   Reproduction,
   RunInfo,
   Stage,
+  Stance,
   TodoOrigin,
   Verdict,
   VerdictBy,
@@ -220,13 +225,17 @@ export interface ComparisonView {
   /** 프로젝트 폴더 기준 PDF 경로. 링크만이면 null. */
   readonly file: string | null;
   readonly relation: Relation;
-  /** 내 연구의 주장과 겹치는 정도 1~5. 0.19.0 전에 비교한 기록은 null. */
+  /** 내 연구의 주장과 겹치는 정도 1~5(검증이 고쳤으면 고친 값). 0.19.0 전에 비교한 기록은 null. */
   readonly overlap: number | null;
+  /** 겹침 정도의 원문 검증. `original` 은 처음 매긴 값. 검증할 만큼 겹치지 않으면 null. */
+  readonly overlapCheck: { readonly state: CheckState; readonly original: number | null; readonly note: string | null } | null;
   readonly theme: string | null;
   /** 내 연구와의 관계 한 문장. */
   readonly gist: string | null;
-  /** 내 연구를 뒷받침하는 점. */
-  readonly supports: readonly string[];
+  /** 내 주장마다의 뒷받침, 어긋남, 겹침과 그 검증 상태. */
+  readonly evidence: readonly (Evidence & { readonly state: CheckState })[];
+  /** 내 연구를 뒷받침하는가. 검증에서 해석이 다르다고 나온 것은 세지 않는다. */
+  readonly backs: boolean;
   readonly coverage: readonly AxisCoverage[];
   readonly basis: CompareBasis;
   readonly similarities: readonly string[];
@@ -243,6 +252,8 @@ export interface ComparisonsView {
   readonly comparable: number;
   /** 그 가운데 아직 비교하지 않았거나 다시 비교해야 하는 수. */
   readonly pending: number;
+  /** 원문과 견줄 판단이 남은 문헌 수(원문이 있는 것만). */
+  readonly toVerify: number;
   /** 비교표의 열. 비교 전이면 빈 목록. */
   readonly axes: readonly CompareAxis[];
   /** 아직 비교 기록이 없는 참고 문헌. */
@@ -252,6 +263,29 @@ export interface ComparisonsView {
     readonly year: number | null;
     readonly status: ReferenceStatus;
   }[];
+}
+
+/** 「방향 점검」의 주장 하나: 비교 기록에서 센 수와 마지막 점검의 판단. */
+export interface ClaimCheckItem {
+  readonly claim: string;
+  /** 기준 문서의 제목. 기준 문서가 없으면 null. */
+  readonly title: string | null;
+  /** 해석이 다르다고 나온 것은 빼고 센 논문 수. `confirmed` 는 그 가운데 원문에서 확인한 것. */
+  readonly counts: Readonly<Record<Stance, { readonly total: number; readonly confirmed: number }>>;
+  readonly assessment:
+    | (Omit<ClaimAssessment, 'claim' | 'referenceIds'> & { readonly papers: readonly { readonly id: number; readonly title: string }[] })
+    | null;
+}
+
+export interface ClaimCheckView {
+  readonly items: readonly ClaimCheckItem[];
+  /** 지금 비교되어 있는 문헌 수. 0 이면 점검할 수 없다. */
+  readonly compared: number;
+  readonly checkedAt: number | null;
+  /** 점검한 뒤 비교나 검증이 바뀌었는가. */
+  readonly stale: boolean;
+  /** 연구팀에 맡길 수 있는가(기준 문서가 있는 연구). */
+  readonly team: boolean;
 }
 
 /** 「선행연구 찾기」의 진행. */
@@ -304,6 +338,8 @@ export interface ExperimentView {
   readonly title: string;
   readonly hypothesis: string;
   readonly plan: ExperimentPlan;
+  /** 계획이 참고한 논문. */
+  readonly papers: readonly PlanPaper[];
   readonly status: ExperimentStatus;
   readonly metrics: readonly MetricValue[];
   readonly artifacts: readonly string[];
@@ -460,6 +496,7 @@ export type LiveMessage =
         | 'paper-watch'
         | 'literature-run'
         | 'comparison'
+        | 'claim-check'
         | 'experiment'
         | 'finding'
         | 'todo'

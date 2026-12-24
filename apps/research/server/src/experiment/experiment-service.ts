@@ -10,6 +10,7 @@ import {
   CHAT_RUN_WINDOWS_REASON,
   type ExperimentPlan,
   type ExperimentStatus,
+  type PlanPaper,
   type Reproduction,
   type RunInfo,
   type Verdict,
@@ -31,6 +32,7 @@ import { captureRunInfo } from './run-info.ts';
 export interface ProposeInput extends ExperimentPlan {
   readonly title: string;
   readonly hypothesis: string;
+  readonly papers?: readonly PlanPaper[];
 }
 
 /** `record_experiment_result` 의 입력. */
@@ -135,6 +137,8 @@ export class ExperimentService {
       metrics: [...input.metrics],
       estimatedMinutes: input.estimatedMinutes,
     };
+    // plan.md 에는 싣지 않는다: 실험 폴더는 연구 저장소에 올라가고 비교 내용은 거기 올리지 않는다
+    const papers = [...(input.papers ?? [])];
     const current = replanId === null ? null : this.inProject(projectId, replanId);
     if (current !== null) {
       this.#transition(current, 'PLANNED');
@@ -152,14 +156,14 @@ export class ExperimentService {
     if (current !== null) {
       this.#db
         .update(experiment)
-        .set({ title: input.title, hypothesis: input.hypothesis, plan, jobId })
+        .set({ title: input.title, hypothesis: input.hypothesis, plan, papers, jobId })
         .where(eq(experiment.id, current.id))
         .run();
       row = this.get(current.id);
     } else {
       row = this.#db
         .insert(experiment)
-        .values({ projectId, no, slug, title: input.title, hypothesis: input.hypothesis, plan, status: 'PLANNED', jobId })
+        .values({ projectId, no, slug, title: input.title, hypothesis: input.hypothesis, plan, papers, status: 'PLANNED', jobId })
         .returning()
         .get();
     }

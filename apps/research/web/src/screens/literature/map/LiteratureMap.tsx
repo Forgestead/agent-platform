@@ -132,8 +132,19 @@ export function LiteratureMap({
       </div>
 
       <div className={`pos-grid${posFlash ? ' flash' : ''}`}>
-        <PosCard title="차별점" sub="내 연구만의 것" icon={<Target size={14} />} items={d.positioning?.differentiators ?? []} />
-        <PosCard title="공백과 기회" sub="문헌이 다루지 않은 것" icon={<Warn size={14} />} items={d.positioning?.gaps ?? []} toExperiment />
+        <PosCard
+          title="차별점"
+          sub={`비교한 ${d.items.length}편에 없는 것`}
+          icon={<Target size={14} />}
+          items={d.positioning?.differentiators ?? []}
+        />
+        <PosCard
+          title="공백과 기회"
+          sub={`비교한 ${d.items.length}편이 다루지 않은 것`}
+          icon={<Warn size={14} />}
+          items={d.positioning?.gaps ?? []}
+          toExperiment
+        />
       </div>
     </div>
   );
@@ -150,7 +161,7 @@ function Verdict({
   readonly onSelect: (id: number) => void;
 }) {
   const alerts = byOverlap(d.items).filter(isAlert);
-  const backs = d.items.filter((c) => c.supports.length > 0).length;
+  const backs = d.items.filter((c) => c.backs).length;
   const mine = axes.filter((a) => a.onlyMine);
   return (
     <section className="card lm-verdict" aria-label="요약">

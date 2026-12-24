@@ -1,5 +1,6 @@
 import { type ReportIssue, type Role, ROLE_LABELS, type Submission } from '../api/harness.ts';
 import type { HarnessReportRow, HarnessTaskRow } from '../db/schema.ts';
+import { PAPERS_GUIDE } from '../reference/paper-lookup.ts';
 import type { GovernanceSnapshot } from './snapshot.ts';
 
 /**
@@ -43,6 +44,7 @@ export function systemPrompt(role: Role, agentGuide: string | null, snap: Govern
       : `너는 연구 플랫폼의 ${ROLE_LABELS[role]} Agent 다. Research Manager 가 맡긴 작업 하나를 한다.\n${WORKER_GUIDE}`;
   return [
     head,
+    `\n${PAPERS_GUIDE.trimEnd()}`,
     agentGuide === null ? '' : `\n<연구 저장소의 역할 지침>\n${agentGuide.trim()}\n</연구 저장소의 역할 지침>`,
     `\n${snapshotText(snap)}`,
   ].join('\n');

@@ -3,7 +3,16 @@ import type { ComparisonView, LiteratureRunView } from '@api/views.ts';
 import { describe, expect, test } from 'bun:test';
 
 import { NODE_R, radialLayout, textWidth } from '../src/screens/literature/map/radial.ts';
-import { axisSummary, byOverlap, runStep, runText, shortName, themeTable, yearRange } from '../src/screens/literature/map/summary.ts';
+import {
+  axisSummary,
+  byOverlap,
+  checkSummary,
+  runStep,
+  runText,
+  shortName,
+  themeTable,
+  yearRange,
+} from '../src/screens/literature/map/summary.ts';
 
 const item = (id: number, extra: Partial<ComparisonView> = {}): ComparisonView => ({
   id,
@@ -19,7 +28,9 @@ const item = (id: number, extra: Partial<ComparisonView> = {}): ComparisonView =
   overlap: 3,
   theme: '지연 예측',
   gist: null,
-  supports: [],
+  overlapCheck: null,
+  evidence: [],
+  backs: false,
   coverage: [],
   basis: 'FULL_TEXT',
   similarities: [],
@@ -147,4 +158,25 @@ test('찾기의 진행: 단계 번호와 한 줄 안내', () => {
   expect(runText(run)).toContain('(5/12편)');
   expect(runStep({ ...run, state: 'DONE' })).toBeNull();
   expect(runText({ ...run, state: 'DONE' })).toBe('논문 12편을 찾아 4편을 서재에 추가했습니다.');
+});
+
+test('검증 요약: 볼 것이 남았으면 그것을, 다 봤으면 해석이 다른 것을 앞세운다', () => {
+  const ev = (...states: ComparisonView['evidence'][number]['state'][]) => ({
+    overlapCheck: null,
+    evidence: states.map((state, i) => ({
+      id: `E${i}`,
+      stance: 'SUPPORTS' as const,
+      claim: null,
+      point: 'p',
+      quote: null,
+      page: null,
+      verdict: null,
+      correction: null,
+      state,
+    })),
+  });
+  expect(checkSummary(ev())).toBeNull();
+  expect(checkSummary(ev('CONFIRMED', 'PENDING', 'DIFFERS'))).toBe('PENDING');
+  expect(checkSummary(ev('CONFIRMED', 'DIFFERS'))).toBe('DIFFERS');
+  expect(checkSummary({ ...ev('CONFIRMED'), overlapCheck: { state: 'NO_SOURCE', original: 4, note: null } })).toBe('NO_SOURCE');
 });

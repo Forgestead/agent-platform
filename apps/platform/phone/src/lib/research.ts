@@ -154,6 +154,8 @@ const JOB_KINDS: Readonly<Record<string, string>> = {
   OVERVIEW: '개요 초안',
   ANALYZE: '논문 분석',
   COMPARE: '내 연구와 비교',
+  VERIFY: '원문 검증',
+  CLAIM_CHECK: '방향 점검',
   SEARCH: '문헌 검색',
   CHAT: '대화(웹)',
   CHAT_RUN: '대화(실행)',

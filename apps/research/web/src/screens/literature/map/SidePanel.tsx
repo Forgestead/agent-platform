@@ -1,4 +1,4 @@
-import { RELATION_LABELS } from '@api/research.ts';
+import { CHECK_STATE_LABELS, type CheckState, RELATION_LABELS, STANCE_LABELS } from '@api/research.ts';
 import type { ComparisonView } from '@api/views.ts';
 import { appUrl } from '@forgestead/contract/base.ts';
 import type { ReactNode } from 'react';
@@ -8,7 +8,7 @@ import { ago, authorsText, fullTime } from '../../../lib/format.ts';
 import { AppLink } from '../../../ui/bits.tsx';
 import { Back, Book, Doc, External, Flask, Warn } from '../../../ui/icons.tsx';
 import { gapIdea, newExperimentHref } from '../../experiments/next-idea.ts';
-import { isAlert, shortName } from './summary.ts';
+import { checkSummary, isAlert, shortName } from './summary.ts';
 import { Overlap } from './TableViews.tsx';
 
 /** 고르지 않았을 때: 많이 겹치는 순서의 목록. 그림과 같은 내용을 글로 읽는다. */
@@ -26,6 +26,7 @@ export function RankList({ items, onSelect }: { readonly items: readonly Compari
               <span className="lm-rank-m">
                 <span>{shortName(c)}</span>
                 <span>{RELATION_LABELS[c.relation]}</span>
+                <Checked state={checkSummary(c)} />
                 <Overlap c={c} />
               </span>
             </button>
@@ -63,7 +64,55 @@ function Points({
   );
 }
 
-/** 고른 문헌의 상세: 관계 한 문장, 공통점, 차별점, 뒷받침하는 점, 공백. */
+/** 원문 검증의 상태. */
+function Checked({ state }: { readonly state: CheckState | null }) {
+  return state === null ? null : <span className={`lm-check ${state.toLowerCase()}`}>{CHECK_STATE_LABELS[state]}</span>;
+}
+
+/** 내 주장마다의 뒷받침, 어긋남, 겹침. 해석이 다르면 고친 해석을 앞에, 처음 해석을 뒤에 둔다. */
+function EvidenceList({ c, pdf }: { readonly c: ComparisonView; readonly pdf: string | null }) {
+  if (c.evidence.length === 0) {
+    return null;
+  }
+  return (
+    <section>
+      <h4>내 주장과의 관계</h4>
+      <ul className="lm-ev">
+        {c.evidence.map((e) => (
+          <li key={e.id}>
+            <div className="lm-ev-h">
+              <b>
+                {e.claim === null ? '' : `${e.claim} `}
+                {STANCE_LABELS[e.stance]}
+              </b>
+              <Checked state={e.state} />
+            </div>
+            <span>{e.correction !== null && e.state === 'DIFFERS' ? e.correction : e.point}</span>
+            {e.correction !== null && e.state === 'DIFFERS' ? <span className="lm-ev-was">처음 해석: {e.point}</span> : null}
+            {e.quote === null ? null : (
+              <blockquote lang="en">
+                {e.quote}
+                {e.page === null ? null : (
+                  <cite>
+                    {pdf === null ? (
+                      `${e.page}쪽`
+                    ) : (
+                      <a href={`${pdf}#page=${e.page}`} target="_blank" rel="noreferrer">
+                        {e.page}쪽
+                      </a>
+                    )}
+                  </cite>
+                )}
+              </blockquote>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** 고른 문헌의 상세: 관계 한 문장, 내 주장과의 관계와 원문 문장, 공통점, 차별점, 공백. */
 export function Detail({
   c,
   projectId,
@@ -73,6 +122,7 @@ export function Detail({
   readonly projectId: number;
   readonly onClose: () => void;
 }) {
+  const pdf = c.file === null ? null : appUrl(api.fileUrl(projectId, c.file));
   return (
     <article className="lm-detail" aria-labelledby="lm-detail-h">
       <button type="button" className="btn xs ghost lm-back" onClick={onClose}>
@@ -86,7 +136,13 @@ export function Detail({
         <span className="chip sm">{RELATION_LABELS[c.relation]}</span>
         {c.theme === null ? null : <span className="chip sm">{c.theme}</span>}
         <Overlap c={c} words />
+        <Checked state={c.overlapCheck?.state ?? null} />
       </div>
+      {c.overlapCheck?.state === 'DIFFERS' ? (
+        <p className="hint">
+          원문을 확인한 뒤 겹침이 바뀌었습니다({c.overlapCheck.original} → {c.overlap}). {c.overlapCheck.note}
+        </p>
+      ) : null}
       {isAlert(c) ? (
         <div className="callout warn">
           <span className="ic">
@@ -96,9 +152,9 @@ export function Detail({
         </div>
       ) : null}
       {c.gist === null ? null : <p className="lm-gist">{c.gist}</p>}
+      <EvidenceList c={c} pdf={pdf} />
       <Points title="공통점" items={c.similarities} />
       <Points title="차별점" items={c.differences} />
-      <Points title="내 연구를 뒷받침하는 점" items={c.supports} />
       <Points title="공백과 기회" items={c.opportunities}>
         {(t) => <ToExperiment idea={gapIdea(t, c.referenceTitle)} />}
       </Points>
@@ -106,8 +162,8 @@ export function Detail({
         <AppLink href={`/literature?tab=library&ref=${c.referenceId}`} className="btn sm">
           <Book size={13} /> 서재에서 보기
         </AppLink>
-        {c.file === null ? null : (
-          <a className="btn sm" href={appUrl(api.fileUrl(projectId, c.file))} target="_blank" rel="noreferrer">
+        {pdf === null ? null : (
+          <a className="btn sm" href={pdf} target="_blank" rel="noreferrer">
             <Doc size={13} /> PDF
           </a>
         )}
