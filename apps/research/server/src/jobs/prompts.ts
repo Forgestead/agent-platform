@@ -118,6 +118,7 @@ export function verifyPrompt(ref: ReferenceRow, todo: VerifyTodo, claims: readon
     '   - 특정 데이터나 설정의 결과를 일반적인 사실로 넓혔다. 저자의 추측이나 앞으로 할 일을 결과로 읽었다.',
     '   - 인용한 문장이 원문에 없다.',
     '3. quote 와 page 에는 네가 원문에서 확인한 문장과 PDF 파일의 쪽을 적는다. DIFFERS 면 correction 에 원문이 실제로 보인 만큼만 다시 적는다.',
+    '   고친 해석이 내 주장에 갖는 뜻을 stance 에 적는다. 좁혀도 뒷받침하면 SUPPORTS, 오히려 어긋나면 CONTRADICTS, 이미 보였으면 OVERLAPS, 근거가 되지 않으면 NONE.',
     ...(todo.overlap
       ? [
           `4. overlap: 내 연구와 겹치는 정도를 직접 매긴다. ${KNOW_MY_RESEARCH}`,
@@ -146,9 +147,12 @@ export function claimCheckPrompt(claims: readonly ClaimRef[], compared: number):
     `내 연구의 주장을 하나씩 선행연구에 비추어 점검하라. ${KNOW_MY_RESEARCH}`,
     '1. 주장마다 find_papers 를 claim 으로 부른다. 조건 없이도 한 번 불러 많이 겹치는 논문이 어느 주장에 걸리는지 본다.',
     '2. 뒷받침, 어긋남, 겹칠 위험을 견주어 standing 을 정한다. 「확인됨」과 고친 해석만 근거로 삼는다. 「확인 전」, 「원문 없음」뿐이면 OPEN 이다.',
+    '   - BACKED 는 이 주장이 말하는 것을 직접 재거나 증명한 논문이 있을 때만이다. 일반 이론, 배경, 저자가 전제로 적은 문장뿐이면 OPEN 이고 summary 에 그렇게 적는다.',
+    '   - CONTESTED 와 OVERLAPPED 는 확인된 「어긋남」, 「겹침」 기록이 있어야 한다. 기록에 없는데 그렇게 보이면 OPEN 으로 두고 summary 에 어느 논문을 다시 비교해야 하는지 적는다.',
     '3. 다음에 할 일을 제안한다. 어느 논문 때문인지 적는다(예: 이 논문이 이미 보였으니 H2 의 차별점을 이 조건으로 좁히자).',
     '   - 이미 끝난 실험이나 열린 할 일과 겹치는 제안은 하지 않는다. 할 일이 없는 주장은 proposal 을 뺀다.',
     '   - 핵심 주장, 판정 기준, 범위를 바꾸자는 제안은 route 를 TEAM 으로 하고 brief 에 「연구자의 승인을 먼저 요청한다」고 적는다.',
+    '   - 원고의 인용이 서재에 있는지 말하려면 원고의 참고 문헌 목록을 끝까지 읽고 조건 없이 부른 find_papers 의 제목과 하나씩 맞춘다. 없는 것은 모두 적는다.',
     `   - 없다는 말은 비교한 ${compared}편 안에서만 한다.`,
     '4. save_claim_check 를 한 번 부른다. 파일을 고치거나 실험을 만들지 않는다. 연구자가 보고 고른다.',
     '답은 세 줄 이내.',
