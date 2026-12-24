@@ -45,9 +45,9 @@ function request(kind: (typeof JOB_KINDS)[number], effort?: string | null, cwd =
   });
 }
 
-test('샌드박스 종류는 SANDBOX_KINDS(CHAT_RUN, EXP_RUN)이고, 그 종류만 임시 폴더(CLAUDE_CODE_TMPDIR)와 그 안의 git 설정(GIT_CONFIG_GLOBAL)을 넘긴다', () => {
+test('샌드박스 종류는 SANDBOX_KINDS(CHAT_RUN, EXP_RUN, EXP_VERIFY)이고, 그 종류만 임시 폴더(CLAUDE_CODE_TMPDIR)와 그 안의 git 설정(GIT_CONFIG_GLOBAL)을 넘긴다', () => {
   expect(JOB_KINDS.filter((k) => KINDS[k].sandbox)).toEqual([...SANDBOX_KINDS]);
-  expect([...SANDBOX_KINDS]).toEqual(['CHAT_RUN', 'EXP_RUN']);
+  expect([...SANDBOX_KINDS]).toEqual(['CHAT_RUN', 'EXP_RUN', 'EXP_VERIFY']);
   for (const kind of JOB_KINDS) {
     // 셸의 git 은 홈의 ~/.gitconfig 대신 그 실행의 임시 폴더에 서버가 만든 설정을 읽는다(shell-git.ts)
     expect(request(kind).extraEnv, kind).toEqual(
@@ -154,6 +154,8 @@ const TABLE = {
     timeout: 120 * MIN,
     resume: 'S1',
   },
+  // 실행한 세션과 다른 새 세션. 편집 도구가 없고 결과는 도구 하나로만 남긴다
+  EXP_VERIFY: { allowed: [...READ, 'Bash', r('save_experiment_check')], mode: 'dontAsk', timeout: 40 * MIN, resume: null },
   STATUS: { allowed: [...READ, r('set_stage'), r('add_todo'), r('record_finding')], mode: 'dontAsk', timeout: 20 * MIN, resume: null },
   // 새 연구 시작하기: 읽고 기록만 한다. 후보와 초안이 한 세션을 이어 쓴다
   CLAIMS: { allowed: ['WebSearch', 'WebFetch', ...READ, r('propose_claims')], mode: 'dontAsk', timeout: 20 * MIN, resume: 'S1' },
@@ -170,8 +172,8 @@ for (const kind of JOB_KINDS) {
     expect(req.idleTimeoutMs).toBe(IDLE_TIMEOUT_MS);
     expect(req.resumeSessionId).toBe(want.resume);
     expect(req.cwd).toBe('/work/study');
-    // 원문 검증만 설정과 상관없이 모델을 고정한다
-    expect(req.model).toBe(kind === 'VERIFY' ? 'opus' : 'haiku');
+    // 검증 두 가지만 설정과 상관없이 모델을 고정한다
+    expect(req.model).toBe(kind === 'VERIFY' || kind === 'EXP_VERIFY' ? 'opus' : 'haiku');
     expect(req.appendSystemPrompt).toBe('ctx');
     expect(Object.keys(req.mcpServers ?? {})).toEqual(['research']);
   });

@@ -39,6 +39,8 @@ export interface JobServiceDeps {
   readonly teamNote?: (projectId: number) => string;
   /** 기준 문서의 주장(`HandlerDeps.claims`). */
   readonly claims?: (projectId: number) => Promise<readonly ClaimRef[]>;
+  /** 주장을 판정할 확정된 기준(`HandlerDeps.criteria`). */
+  readonly criteria?: (projectId: number, claims: readonly string[]) => Promise<readonly string[]>;
   /** 샌드박스 셸의 git 사용자(시험이 바꾼다). 없으면 호스트의 git 전역 설정. */
   readonly gitIdentity?: () => GitIdentity;
   /** 샌드박스 셸이 읽지도 쓰지도 못하게 더 막는 절대 경로(`RequestArgs.shellDenyPaths`). */
@@ -51,6 +53,7 @@ export interface JobServiceDeps {
 const MAX_TITLE = 80;
 /** 기록 없이 끝난 작업의 이유(화면에 보인다). */
 export const NO_ANALYSIS = '분석 기록(save_paper_analysis) 없이 끝났습니다. 다시 분석해 보세요.';
+export const NO_CHECK = '검증 기록(save_experiment_check) 없이 끝났습니다. 다시 검증해 보세요.';
 export const NO_RESULT = '결과 기록(record_experiment_result) 없이 끝났습니다.';
 
 /** core 작업 줄이 이벤트를 한 번에 주는 최대 개수(`JobStore.events`). 그보다 많으면 나눠 읽는다. */
@@ -92,6 +95,7 @@ export class JobService {
       runningJobs: (projectId) => this.store.list({ scope: String(projectId), kinds: JOB_KINDS, statuses: ['RUNNING'] }),
       ...(deps.teamNote === undefined ? {} : { teamNote: deps.teamNote }),
       ...(deps.claims === undefined ? {} : { claims: deps.claims }),
+      ...(deps.criteria === undefined ? {} : { criteria: deps.criteria }),
       ...(deps.gitIdentity === undefined ? {} : { gitIdentity: deps.gitIdentity }),
       ...(deps.shellDenyPaths === undefined ? {} : { shellDenyPaths: deps.shellDenyPaths }),
       ...(deps.forkSession === undefined ? {} : { forkSession: deps.forkSession }),
@@ -270,6 +274,27 @@ export class JobService {
     return job;
   }
 
+  /** 끝난 실험을 다른 세션이 다시 계산한다. 실행이 끝나면 저절로, 화면에서는 사람이 다시 부른다. */
+  verifyExperiment(experimentId: number): Job {
+    const current = this.#s.experiments.get(experimentId);
+    this.#s.projects.requireFolder(current.projectId);
+    const blocked = this.#s.experiments.runBlockedReason();
+    if (blocked !== null) {
+      throw new InputError(blocked);
+    }
+    const active = this.store
+      .list({ scope: String(current.projectId), kinds: ['EXP_VERIFY'], statuses: ['QUEUED', 'RUNNING'] })
+      .find((j) => (j.input as JobInputs['EXP_VERIFY']).experimentId === experimentId);
+    if (active !== undefined) {
+      return active;
+    }
+    const exp = this.#s.experiments.startCheck(experimentId);
+    return this.#submit('EXP_VERIFY', exp.projectId, `실험 ${pad(exp.no)}: ${exp.title}`, {
+      projectId: exp.projectId,
+      experimentId: exp.id,
+    });
+  }
+
   /**
    * 그 프로젝트에서 계획 작업(처음 계획이나 재계획)이 줄에 있거나 도는 실험인지 가리는 함수. 승인 거부(409)와 현황의
    * 「승인 대기」 셈이 같은 기준을 쓴다(재계획 중인 실험은 아직 사람 차례가 아니다).
@@ -383,6 +408,12 @@ export class JobService {
           job.status === 'ABORTED' ? 'ABORTED' : 'FAILED',
           job.status === 'DONE' ? NO_RESULT : `실행하지 못했습니다: ${reason}`,
         );
+        if (job.status === 'DONE' && this.#s.experiments.get(experimentId).status === 'DONE') {
+          this.verifyExperiment(experimentId);
+        }
+      } else if (job.kind === 'EXP_VERIFY') {
+        const { experimentId } = job.input as JobInputs['EXP_VERIFY'];
+        this.#s.experiments.closeCheck(experimentId, job.status === 'DONE' ? NO_CHECK : `검증하지 못했습니다: ${reason}`);
       } else if (job.kind === 'CLAIMS' || job.kind === 'DIRECTION') {
         this.#s.setup.closeJob(Number(job.scope), job.id, job.status === 'DONE' ? null : reason);
       }

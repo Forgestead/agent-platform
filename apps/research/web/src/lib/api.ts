@@ -269,6 +269,7 @@ export const api = {
     feedback: (id: number, text: string) => post<JobView>(`/api/experiments/${id}/feedback`, { text }),
     discard: (id: number) => post<ExperimentView>(`/api/experiments/${id}/discard`),
     memo: (id: number, memo: string) => call<ExperimentView>('PUT', `/api/experiments/${id}/memo`, { memo }),
+    verify: (id: number) => post<JobView>(`/api/experiments/${id}/verify`),
     verdict: (id: number, verdict: Verdict) => post<ExperimentView>(`/api/experiments/${id}/verdict`, { verdict }),
   },
 

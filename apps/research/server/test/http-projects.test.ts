@@ -258,6 +258,8 @@ test('현황: 숫자 타일, 발견(출처 이름), 지표 시리즈, 활동의 
     },
   ]);
   expect(o.timeline.map((t) => [t.kind, t.records])).toEqual([
+    // 실행이 끝나면 다른 세션의 검증이 저절로 돈다(이 대본은 검증 기록을 남기지 않는다)
+    ['EXP_VERIFY', {}],
     ['EXP_RUN', { record_experiment_result: 1, record_finding: 1 }],
     ['CHAT_RUN', { record_finding: 1, add_todo: 1, propose_experiment: 1 }],
   ]);

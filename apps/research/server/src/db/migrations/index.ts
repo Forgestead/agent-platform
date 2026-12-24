@@ -15,6 +15,7 @@ import m10 from './0010_literature_map.sql' with { type: 'text' };
 import m11 from './0011_four_menus.sql' with { type: 'text' };
 import m12 from './0012_literature_evidence.sql' with { type: 'text' };
 import m13 from './0013_harness_blind_verification.sql' with { type: 'text' };
+import m14 from './0014_experiment_check.sql' with { type: 'text' };
 
 /** 적용 순서대로. 이미 배포한 항목은 고치거나 지우지 않는다. */
 export const MIGRATIONS: readonly Migration[] = [
@@ -32,4 +33,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { tag: '0011_four_menus', sql: m11 },
   { tag: '0012_literature_evidence', sql: m12 },
   { tag: '0013_harness_blind_verification', sql: m13 },
+  { tag: '0014_experiment_check', sql: m14 },
 ];

@@ -40,8 +40,8 @@ export function checkNote(check: Check | null): string | null {
 }
 
 /** 직접 실행한 실험의 한 줄. */
-export function mineNote(status: ExperimentView['status']): string {
-  switch (status) {
+export function mineNote(e: Pick<ExperimentView, 'status' | 'purpose'>): string {
+  switch (e.status) {
     case 'PLANNED':
       return '계획을 확인해 주세요';
     case 'APPROVED':
@@ -49,10 +49,28 @@ export function mineNote(status: ExperimentView['status']): string {
     case 'RUNNING':
       return '실행하고 있습니다';
     case 'DONE':
-      return '검증을 거치지 않은 결과';
+      return e.purpose === 'judge' ? '판정 기준에 따라 실행한 실험' : '탐색으로 실행한 실험';
     case 'FAILED':
       return '실행이 실패했습니다';
     case 'ABORTED':
       return '실행을 중단했습니다';
+  }
+}
+
+/** 직접 실행한 실험의 검증 카드에 적는 한 줄. */
+export function mineCheckNote(e: Pick<ExperimentView, 'check' | 'purpose'>): string {
+  const explored =
+    e.purpose === 'explore' ? ' 확정된 판정 기준 없이 실행한 탐색이라, 주장을 지지하거나 반박하는 근거로는 쓰지 않습니다.' : '';
+  switch (e.check?.tone) {
+    case 'ok':
+      return `다른 에이전트가 기록된 값을 보지 않고 결과 파일에서 다시 계산했고, 값과 판정이 같습니다.${explored}`;
+    case 'bad':
+      return '다른 에이전트가 다시 계산한 값이나 판정이 기록과 다릅니다. 확인하기 전에는 이 결과를 근거로 쓰지 마세요.';
+    case 'busy':
+      return '다른 에이전트가 결과 파일에서 지표를 다시 계산하고 있습니다.';
+    case 'wait':
+      return '결과 파일만으로는 지표를 다시 계산하지 못했습니다. 원시 결과를 남기는 새 실험이 필요할 수 있습니다.';
+    default:
+      return '아직 검증하지 않은 결과입니다.';
   }
 }

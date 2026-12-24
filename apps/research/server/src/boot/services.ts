@@ -18,6 +18,7 @@ import { ExperimentService } from '../experiment/experiment-service.ts';
 import type { Executor } from '../harness/executor.ts';
 import { type GitOps, LocalGit } from '../harness/git.ts';
 import { GhCli, type GitHost } from '../harness/github.ts';
+import { judgeCriteria } from '../harness/goal.ts';
 import { hasGovernance, liveClaims } from '../harness/governance.ts';
 import { HandoffStore, teamGuide } from '../harness/handoff.ts';
 import { HarnessService } from '../harness/harness-service.ts';
@@ -151,6 +152,11 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
     effort: config.effort,
     shellDenyPaths,
     claims: async (projectId) => liveClaims((await harness?.governance(projectId))?.charter ?? []),
+    criteria: async (projectId, claims) => {
+      const snap = await harness?.governance(projectId);
+      const judge = snap === undefined ? null : judgeCriteria(snap, claims);
+      return judge === null || judge.claims.length === 0 || judge.missing.length > 0 ? [] : judge.criteria;
+    },
     teamNote: (projectId) => teamGuide(harnessStore, projectId, hasGovernance(projects.get(projectId).root)),
   });
   // 하네스의 작업 트리와 실행 로그를 두는 앱 홈

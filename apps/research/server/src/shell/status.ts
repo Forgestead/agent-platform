@@ -163,6 +163,7 @@ function jobHref(j: JobRow): string {
       return at('/chat', 'job', j.id);
     case 'EXP_PLAN':
     case 'EXP_RUN':
+    case 'EXP_VERIFY':
       return at('/experiments', 'id', input.experimentId);
     case 'CLAIMS':
     case 'DIRECTION':

@@ -22,6 +22,7 @@ import {
   saveAnalysisShape,
   saveClaimCheckShape,
   saveComparisonShape,
+  saveExperimentCheckShape,
   savePositioningShape,
   saveVerificationShape,
   setAxesShape,
@@ -49,13 +50,14 @@ export const TOOL_NAMES = [
   'find_papers',
   'save_verification',
   'save_claim_check',
+  'save_experiment_check',
 ] as const;
 export type ResearchToolName = (typeof TOOL_NAMES)[number];
 
 /** 기록을 남기지 않는 도구. 「이번에 남긴 기록」에 세지 않는다. */
 export const READ_TOOLS: readonly ResearchToolName[] = ['find_papers'];
 /** 내 연구의 주장을 적는 도구. 기준 문서의 ID 로 확인한다. */
-export const CLAIM_TOOLS: readonly ResearchToolName[] = ['save_comparison', 'save_verification', 'save_claim_check'];
+export const CLAIM_TOOLS: readonly ResearchToolName[] = ['save_comparison', 'save_verification', 'save_claim_check', 'propose_experiment'];
 
 export function toolId(name: ResearchToolName): string {
   return `mcp__${RESEARCH_SERVER}__${name}`;
@@ -77,7 +79,7 @@ export interface ToolContext {
   readonly projectId: number;
   readonly jobId: number | null;
   readonly kind: JobKind;
-  /** `EXP_RUN`: 실행하는 실험. `EXP_PLAN` 재계획: 고칠 실험. 그 밖에는 null. */
+  /** `EXP_RUN`: 실행하는 실험. `EXP_PLAN` 재계획: 고칠 실험. `EXP_VERIFY`: 검증할 실험. 그 밖에는 null. */
   readonly experimentId: number | null;
   readonly services: ToolServices;
   /** 이번 실행이 계획을 남긴 실험 id(계획 작업이 끝나면 그 실험들에 세션을 적는다). */
@@ -177,6 +179,7 @@ export function createResearchServer(ctx: ToolContext, names: readonly ResearchT
       '실험 계획 하나를 기록한다. 서버가 experiments/<번호>-<이름>/plan.md 를 쓰고, 사람이 화면에서 승인하면 실행한다.',
       proposeExperimentShape,
       handle('propose_experiment', (a) => {
+        checkClaims(ctx.claims, a.claims ?? []);
         const replan = ctx.kind === 'EXP_PLAN' ? ctx.experimentId : null;
         const papers = (a.papers ?? []).map((p) => ({ ...p, title: s.references.inProject(projectId, p.referenceId).title }));
         const row = s.experiments.propose(projectId, { ...a, papers }, jobId, replan);
@@ -194,6 +197,18 @@ export function createResearchServer(ctx: ToolContext, names: readonly ResearchT
         const { row, fileError } = s.experiments.recordResult(projectId, a, jobId, ctx.kind === 'EXP_RUN' ? ctx.experimentId : null);
         // result.md 를 못 썼으면 결과에 붙여 작업 활동에도 남긴다(기록은 남았다)
         return `실험 ${row.no} 결과를 기록했습니다: ${row.status}, 판정 ${row.verdict}${fileError === null ? '' : `. 단, ${fileError}`}`;
+      }),
+    ),
+    save_experiment_check: tool(
+      'save_experiment_check',
+      '결과 파일에서 다시 계산한 지표와 가설 판정을 남긴다. 한 번만 부른다. 기록된 값과의 비교는 서버가 한다.',
+      saveExperimentCheckShape,
+      handle('save_experiment_check', (a) => {
+        if (ctx.experimentId === null) {
+          throw new InputError('검증할 실험이 없습니다.');
+        }
+        s.experiments.saveCheck(ctx.experimentId, a, jobId);
+        return '검증을 기록했습니다.';
       }),
     ),
     record_finding: tool(

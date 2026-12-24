@@ -172,6 +172,22 @@ export const proposeExperimentShape = {
     .max(10)
     .optional()
     .describe('설계에 참고한 서재의 논문. 없으면 뺀다'),
+  claims: lines('이 실험이 받치는 하위 주장의 ID(예: H1). 기준 문서가 없거나 잇는 주장이 없으면 뺀다', 10).optional(),
+};
+
+export const saveExperimentCheckShape = {
+  metrics: z
+    .array(
+      z.object({
+        name: line('요청받은 지표 이름 그대로', 100),
+        value: z.number().nullable().describe('결과 파일에서 다시 계산한 값. 계산할 수 없으면 null'),
+        how: text('어느 파일에서 어떻게 계산했는가. null 이면 그 이유', 1000),
+      }),
+    )
+    .max(50),
+  verdict: z.enum(VERDICTS).describe('다시 계산한 값으로 본 가설 판정'),
+  note: z.string().trim().max(2000).describe('방법의 문제나 결과를 믿기 어려운 까닭. 없으면 빈 글'),
+  blocked: z.string().trim().max(1000).describe('하나도 계산하지 못했으면 그 이유. 계산했으면 빈 글'),
 };
 
 export const recordResultShape = {

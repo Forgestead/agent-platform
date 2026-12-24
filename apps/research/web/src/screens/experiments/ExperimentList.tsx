@@ -140,11 +140,11 @@ function MineRow({ e, who, on }: { readonly e: ExperimentView; readonly who: Who
           <span className="ec-no mono">{pad3(e.no)}</span> {e.title}
         </span>
         <span className="sp" />
-        <ExperimentBadge status={e.status} />
+        {e.check === null ? <ExperimentBadge status={e.status} /> : <CheckBadge {...e.check} spin />}
       </div>
       <div className="ec-foot">
         <ByChip team={false} />
-        <span>{mineNote(e.status)}</span>
+        <span>{mineNote(e)}</span>
         <span className="sp" />
         <span className="muted" title={fullTime(e.createdAt)}>
           {e.status === 'RUNNING' ? `${took}째` : ago(e.startedAt ?? e.createdAt)}

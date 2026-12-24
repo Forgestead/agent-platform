@@ -4,7 +4,7 @@
  */
 import type { QueueView } from '@forgestead/agent-core/api/jobs.ts';
 
-import type { HarnessJobKind, SeriesLine } from './harness.ts';
+import type { Check, HarnessJobKind, RunPurpose, SeriesLine } from './harness.ts';
 import type { MaintainChange } from './maintain.ts';
 import type {
   AddedBy,
@@ -16,6 +16,7 @@ import type {
   CompareAxis,
   CompareBasis,
   Evidence,
+  ExperimentCheck,
   ExperimentPlan,
   ExperimentStatus,
   FindingSource,
@@ -347,6 +348,14 @@ export interface ExperimentView {
   /** 가설 판정(0.7.0). 기록 전이거나 그 전에 끝난 실험은 null. */
   readonly verdict: Verdict | null;
   readonly verdictBy: VerdictBy | null;
+  /** 이 실험이 받치는 주장. */
+  readonly claims: readonly string[];
+  /** 실행하기 전이거나 0.24.0 전의 실험은 null. */
+  readonly purpose: RunPurpose | null;
+  readonly criteria: readonly string[];
+  /** 끝난 실험의 검증 표시. 결과가 없으면 null. */
+  readonly check: Check | null;
+  readonly checked: ExperimentCheck | null;
   readonly reproduction: Reproduction | null;
   readonly runInfo: RunInfo | null;
   /** 내 메모(사람이 적은 것). 없으면 null. */

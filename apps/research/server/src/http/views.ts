@@ -13,6 +13,7 @@ import type {
   TodoView,
 } from '../api/views.ts';
 import type { CandidateRow, ComparisonRow, ExperimentRow, FindingRow, ReferenceRow, TodoRow } from '../db/schema.ts';
+import { experimentCheck } from '../experiment/check.ts';
 import { experimentDir } from '../experiment/plan-md.ts';
 import { type CheckedComparison } from '../record/evidence.ts';
 import { bibEntry } from '../reference/bib.ts';
@@ -144,6 +145,11 @@ export function experimentView(e: ExperimentRow): ExperimentView {
     conclusion: e.conclusion,
     verdict: e.verdict,
     verdictBy: e.verdictBy,
+    claims: e.claims ?? [],
+    purpose: e.purpose,
+    criteria: e.criteria ?? [],
+    check: experimentCheck(e),
+    checked: e.checked,
     reproduction: e.reproduction,
     runInfo: e.runInfo,
     memo: e.memo,

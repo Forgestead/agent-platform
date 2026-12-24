@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
+import type { RunPurpose } from '../api/harness.ts';
 import type {
   AddedBy,
   AxisCoverage,
@@ -9,6 +10,7 @@ import type {
   CompareAxis,
   CompareBasis,
   Evidence,
+  ExperimentCheck,
   ExperimentPlan,
   ExperimentStatus,
   FindingSource,
@@ -183,6 +185,11 @@ export const experiment = sqliteTable(
     plan: text('plan', { mode: 'json' }).$type<ExperimentPlan>().notNull(),
     /** 계획이 참고한 논문. 0.22.0 전 기록은 null. */
     papers: text('papers', { mode: 'json' }).$type<PlanPaper[]>(),
+    /** 이 실험이 받치는 주장(H). 0.24.0 전 기록은 null. */
+    claims: text('claims', { mode: 'json' }).$type<string[]>(),
+    /** 실행을 시작할 때 정해진 목적. 이어진 주장마다 확정된 기준이 있으면 판정, 아니면 탐색. */
+    purpose: text('purpose').$type<RunPurpose>(),
+    criteria: text('criteria', { mode: 'json' }).$type<string[]>(),
     status: text('status').$type<ExperimentStatus>().notNull(),
     /** 계획 -> 실행 -> 재계획이 이어 쓰는 세션. */
     sessionId: text('session_id'),
@@ -193,6 +200,8 @@ export const experiment = sqliteTable(
     /** 가설 판정(0.7.0). 결과 기록 전이거나 0.7.0 전에 끝난 실험은 null. */
     verdict: text('verdict').$type<Verdict>(),
     verdictBy: text('verdict_by').$type<VerdictBy>(),
+    /** 다른 세션이 결과 파일에서 다시 계산한 것. 검증하지 않았으면 null. */
+    checked: text('checked', { mode: 'json' }).$type<ExperimentCheck>(),
     /** 재현 정보(Claude 가 결과와 함께 남긴 명령, 환경, 시드). */
     reproduction: text('reproduction', { mode: 'json' }).$type<Reproduction>(),
     /** 서버가 실행을 시작할 때 잰 git 커밋과 OS. */
