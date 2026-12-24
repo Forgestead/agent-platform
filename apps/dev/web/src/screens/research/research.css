@@ -23,20 +23,6 @@
 .scr-research .tg input:checked + span::before { background: var(--accent); border-color: var(--accent); }
 .scr-research .tg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
 .scr-research .ask textarea { min-height: 86px; background: var(--bg2); }
-/* 질문에 붙인 이미지: 입력칸 아래 작은 미리보기(올리는 중이면 흐리게), 스레드에서는 질문 아래 썸네일 */
-.scr-research .attbar { display: flex; flex-wrap: wrap; gap: 6px; }
-.scr-research .attbar:empty { display: none; }
-.scr-research .att { position: relative; width: 52px; height: 52px; border-radius: 9px; border: 1px solid var(--line2); overflow: hidden; background: var(--bg2); flex: none; }
-.scr-research .att img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.scr-research .att.up img { opacity: .4; }
-.scr-research .att .x { position: absolute; top: 2px; right: 2px; width: 17px; height: 17px; padding: 0; border-radius: 50%; border: 0; background: rgba(0,0,0,.65); color: #fff; font-size: 12px; line-height: 17px; cursor: pointer; }
-.scr-research .att .x:hover { background: var(--err); }
-.scr-research textarea.drop { border-color: var(--accent) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
-.scr-research .btn.clip { width: 36px; padding: 0; justify-content: center; flex: none; }
-.scr-research .qatt { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.scr-research .qatt a { display: block; width: 96px; height: 68px; border-radius: 9px; border: 1px solid var(--line2); overflow: hidden; background: var(--bg2); }
-.scr-research .qatt a:hover { border-color: var(--accent); }
-.scr-research .qatt img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .scr-research .ask .lbl { font-size: 11.5px; font-weight: 600; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
 .scr-research .pchips { display: flex; flex-wrap: wrap; gap: 6px; }
 .scr-research .pchips .pc { height: 26px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text2); font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }

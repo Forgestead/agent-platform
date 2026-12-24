@@ -285,6 +285,7 @@ function turn(id: number, over: Partial<WorkspaceTurnView> = {}): WorkspaceTurnV
     origin: null,
     revertedAt: null,
     checkpoint: false,
+    attachments: null,
     createdAt: '2026-12-01T00:00:00.000Z',
     startedAt: null,
     finishedAt: null,

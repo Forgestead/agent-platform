@@ -171,10 +171,10 @@ export class WorkspaceFolders {
     return saved;
   }
 
-  /** 등록 해제: 대화 기록·활동 로그·되돌리기 지점만 지우고 폴더는 건드리지 않는다. */
+  /** 등록 해제: 대화 기록·활동 로그·첨부 이미지·되돌리기 지점만 지우고 폴더는 건드리지 않는다. */
   async delete(id: number): Promise<string> {
     this.#c.requireEnabled();
-    const { store, events, checkpoints } = this.#c.d;
+    const { store, events, checkpoints, attachments } = this.#c.d;
     const w = store.findWorkspace(id);
     if (w === null) {
       throw new InputError(`작업 공간을 찾을 수 없습니다: #${id}`);
@@ -189,6 +189,7 @@ export class WorkspaceFolders {
     // 대화 기록을 지운다고 안내하므로 활동 로그(요청·도구 상세·답변이 들어 있다)도 함께 지운다
     for (const turnId of store.deleteWorkspace(id)) {
       events.clear(eventId(turnId));
+      attachments.delete(turnId);
     }
     this.#c.fileWork.set(id, DROPPING);
     try {

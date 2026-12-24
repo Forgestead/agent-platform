@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { log } from '@forgestead/agent-core/log.ts';
 
 import type { CodingAgent } from '../agent/coding-agent.ts';
+import type { ImageAttachments } from '../attach/images.ts';
 import type { IssueConfig } from '../config/issue.ts';
 import type { ResearchConfig } from '../config/research.ts';
 import { ERROR, type IssueEventBus, STATE } from '../issue/event-bus.ts';
@@ -11,7 +12,6 @@ import type { GitHubClient } from '../issue/github-client.ts';
 import type { Project } from '../issue/github-repos.ts';
 import type { Notifications } from '../notify/notifications.ts';
 import type { AgentModels } from '../setting/agent-settings.ts';
-import type { ResearchAttachments } from './attachments.ts';
 import { ABORTED, DONE, eventId, type ResearchJob } from './job.ts';
 import type { ResearchJobStore } from './job-store.ts';
 import type { Ref } from './prompts.ts';
@@ -33,7 +33,7 @@ export interface ResearchServiceDeps {
   readonly models: () => AgentModels;
   readonly usage: { isLimited(): boolean; limitUntilText(): string | null };
   readonly notifications: Pick<Notifications, 'add'>;
-  readonly attachments: ResearchAttachments;
+  readonly attachments: ImageAttachments;
   readonly newId?: () => string;
   readonly now?: () => number;
 }

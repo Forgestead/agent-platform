@@ -22,6 +22,8 @@ export interface WorkspaceConfig {
   readonly concurrency: number;
   /** 답변 저장 상한(글자 수). */
   readonly maxAnswerChars: number;
+  /** 첨부 이미지 보관 일수: 대화가 끝난 뒤 이만큼 지나면 파일을 지운다. 0 = 지우지 않는다. */
+  readonly attachmentKeepDays: number;
 }
 
 export const DEFAULT_WORKSPACE_TIMEOUT_MS = 2 * 60 * 60_000;
@@ -42,5 +44,6 @@ export function workspaceConfig(get: (key: string) => string | undefined): Works
     maxTurns: positive('WORKSPACE_MAX_TURNS', DEFAULT_WORKSPACE_MAX_TURNS),
     concurrency: Math.min(positive('WORKSPACE_CONCURRENCY', DEFAULT_WORKSPACE_CONCURRENCY), 6),
     maxAnswerChars: positive('WORKSPACE_MAX_ANSWER_CHARS', DEFAULT_MAX_ANSWER_CHARS),
+    attachmentKeepDays: parseCount('WORKSPACE_ATTACHMENT_KEEP_DAYS', get('WORKSPACE_ATTACHMENT_KEEP_DAYS'), 7),
   };
 }

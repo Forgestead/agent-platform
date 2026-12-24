@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { ImageAttachments } from '../../src/attach/images.ts';
 import { issueConfig } from '../../src/config/issue.ts';
 import { type ResearchConfig, researchConfig } from '../../src/config/research.ts';
 import { type AppDatabase, openMemoryDatabase } from '../../src/db/open.ts';
@@ -9,7 +10,6 @@ import { IssueEventBus } from '../../src/issue/event-bus.ts';
 import { IssueProjects } from '../../src/issue/projects.ts';
 import { IssueSessionStore } from '../../src/issue/session-store.ts';
 import { Notifications } from '../../src/notify/notifications.ts';
-import { ResearchAttachments } from '../../src/research/attachments.ts';
 import { eventId, type ResearchJob } from '../../src/research/job.ts';
 import { ResearchJobStore } from '../../src/research/job-store.ts';
 import { ResearchService } from '../../src/research/service.ts';
@@ -52,7 +52,7 @@ export interface ResearchHarness {
   jobs: ResearchJobStore;
   events: IssueEventBus;
   notifications: Notifications;
-  attachments: ResearchAttachments;
+  attachments: ImageAttachments;
   /** 첨부 보관 폴더. */
   attachRoot: string;
   models: AgentModels;
@@ -95,7 +95,7 @@ export function researchHarness(options: ResearchHarnessOptions = {}): ResearchH
   const projects = new IssueProjects(issue, github, settings, sessions, now);
   const jobs = new ResearchJobStore(database.db, now);
   const attachRoot = join(root, 'research-attach');
-  const attachments = new ResearchAttachments(attachRoot, () => clock.now);
+  const attachments = new ImageAttachments(attachRoot, () => clock.now);
   const models: AgentModels = {
     designModel: 'opus',
     designEffort: 'high',

@@ -76,7 +76,8 @@
 .scr-workspace .whead select.in { width: auto; height: 32px; font-size: 12.5px; flex: none; }
 .scr-workspace .wchat { flex: 1; min-height: 0; overflow: auto; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; overscroll-behavior: contain; }
 .scr-workspace .wturn { display: contents; }
-.scr-workspace .wq { display: flex; justify-content: flex-end; flex: none; }
+.scr-workspace .wq { display: flex; flex-direction: column; align-items: flex-end; flex: none; }
+.scr-workspace .wq .qatt { justify-content: flex-end; max-width: 78%; }
 .scr-workspace .wq .bub { max-width: 78%; background: var(--accent); color: var(--accent-ink); padding: 9px 13px; border-radius: 14px 14px 4px 14px; white-space: pre-wrap; word-break: break-word; font-size: 14px; line-height: 1.55; }
 .scr-workspace .wa { flex: none; min-width: 0; max-width: 1100px; background: var(--surface2); border: 1px solid var(--line); border-radius: 14px 14px 14px 4px; padding: 12px 16px; }
 .scr-workspace .wa.bad { border-color: color-mix(in srgb, var(--err) 35%, transparent); }
@@ -106,9 +107,11 @@
 .scr-workspace .whints { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 4px; }
 .scr-workspace .whints .chip { cursor: pointer; font-weight: 500; }
 .scr-workspace .whints .chip:hover { border-color: var(--accent); color: var(--text); }
-.scr-workspace .winput { flex: none; display: flex; gap: 8px; align-items: flex-end; padding: 10px 16px 14px; border-top: 1px solid var(--line); }
-.scr-workspace .winput textarea.in { min-height: 56px; max-height: 240px; resize: none; font-size: 14px; line-height: 1.5; }
+.scr-workspace .winput { flex: none; display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; padding: 10px 16px 14px; border-top: 1px solid var(--line); }
+.scr-workspace .winput .attbar { flex: 1 0 100%; }
+.scr-workspace .winput textarea.in { flex: 1; width: 0; min-width: 0; min-height: 56px; max-height: 240px; resize: none; font-size: 14px; line-height: 1.5; }
 .scr-workspace .winput .btn { height: 56px; width: 54px; justify-content: center; padding: 0; flex: none; }
+.scr-workspace .winput .btn.clip { width: 42px; }
 .scr-workspace .wwarn { flex: none; margin: 10px 16px 0; }
 
 /* ---------- 답변 아래: 이 차례에 바뀐 파일 ---------- */

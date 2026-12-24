@@ -156,3 +156,18 @@ dialog.maint::backdrop { background: rgba(0,0,0,.5); }
 .maint .minput { flex: none; display: flex; gap: 8px; align-items: flex-end; padding: 10px 14px 14px; }
 .maint .minput textarea.in { min-height: 56px; max-height: 200px; resize: none; font-size: 13.5px; line-height: 1.5; }
 .maint .minput .btn { height: 56px; width: 52px; justify-content: center; padding: 0; flex: none; }
+
+/* 메시지에 붙인 이미지(ui/attachments.tsx): 입력칸의 작은 미리보기(올리는 중이면 흐리게), 보낸 메시지에서는 썸네일 */
+.attbar { display: flex; flex-wrap: wrap; gap: 6px; }
+.attbar:empty { display: none; }
+.att { position: relative; width: 52px; height: 52px; border-radius: 9px; border: 1px solid var(--line2); overflow: hidden; background: var(--bg2); flex: none; }
+.att img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.att.up img { opacity: .4; }
+.att .x { position: absolute; top: 2px; right: 2px; width: 17px; height: 17px; padding: 0; border-radius: 50%; border: 0; background: rgba(0,0,0,.65); color: #fff; font-size: 12px; line-height: 17px; cursor: pointer; }
+.att .x:hover { background: var(--err); }
+textarea.drop { border-color: var(--accent) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.btn.clip { width: 36px; padding: 0; justify-content: center; flex: none; }
+.qatt { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.qatt a { display: block; width: 96px; height: 68px; border-radius: 9px; border: 1px solid var(--line2); overflow: hidden; background: var(--bg2); }
+.qatt a:hover { border-color: var(--accent); }
+.qatt img { width: 100%; height: 100%; object-fit: cover; display: block; }

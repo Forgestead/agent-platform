@@ -319,6 +319,8 @@ export const workspaceTurn = sqliteTable(
     origin: text('origin'),
     /** 화면에서 이 차례의 변경을 되돌린 시각 */
     revertedAt: time('reverted_at'),
+    /** 첨부 이미지 이름(쉼표 구분). 파일은 작업 디렉터리(ISSUE_WORK_DIR)의 workspace-attach/<id>/ */
+    attachments: text('attachments'),
     createdAt: createdAt(),
     startedAt: time('started_at'),
     finishedAt: time('finished_at'),

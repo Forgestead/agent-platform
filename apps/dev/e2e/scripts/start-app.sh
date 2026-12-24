@@ -39,7 +39,7 @@ mkdir -p "$HOME_DIR"
 HOME_DIR=$(cd "$HOME_DIR" && pwd)
 rm -f "$HOME_DIR"/dev-agent.db "$HOME_DIR"/dev-agent.db-wal "$HOME_DIR"/dev-agent.db-shm "$HOME_DIR"/dev-agent.db.before-*
 # Folders keyed by row ids (attachments, revert points, clones): a fresh DB numbers rows from 1 again.
-rm -rf "$HOME_DIR/work" "$HOME_DIR/research-attach" "$HOME_DIR/workspace-ckpt"
+rm -rf "$HOME_DIR/work" "$HOME_DIR/research-attach" "$HOME_DIR/workspace-attach" "$HOME_DIR/workspace-ckpt"
 # Issue sessions and events the task specs need (one review-wait session with a PR for T-041 …).
 if [ "${QA_SEED:-}" = "1" ]; then
   (cd "$REPO/e2e" && bun --no-env-file seed/issue-sessions.ts "$HOME_DIR")

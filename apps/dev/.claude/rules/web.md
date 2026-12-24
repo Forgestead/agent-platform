@@ -1120,7 +1120,7 @@ SSE 없이 폴링한다.
 - `AskForm.tsx`
 - `Lists.tsx`: 루틴, 스레드.
 - `Detail.tsx`: 머리, 이어서 질문. `Item.tsx`: 질의 하나의 결과.
-- `ActivityLog.tsx`, `IssueDialog.tsx`, `attachments.tsx`
+- `ActivityLog.tsx`, `IssueDialog.tsx`. 첨부는 작업 공간과 함께 쓰는 `web/src/ui/attachments.tsx`
 - 순수 함수 `view.ts`, `md.ts`.
   시험은 `web/test/research.test.ts`.
 
@@ -1147,7 +1147,7 @@ SSE 없이 폴링한다.
 
 - 첨부는 붙여넣기, 끌어놓기, 버튼으로 한다.
   새 질문과 이어서 질문이 따로 갖는다.
-  - 코드: `attachments.tsx` 의 `useAttachments`.
+  - 코드: `web/src/ui/attachments.tsx` 의 `useAttachments`.
 - 프로젝트 선택은 「프로젝트 추가」 드롭다운과 `번호 이름 | 브랜치 ▾ | ×` 칩으로 한다.
   보이지 않는 선택 상자를 칩 위에 덮어 공통 선택 목록을 띄운다.
 

@@ -197,6 +197,7 @@ export function turnView(t: WorkspaceTurn, checkpoint = false): WorkspaceTurnVie
     origin: t.origin,
     revertedAt: iso(t.revertedAt),
     checkpoint,
+    attachments: t.attachments,
     createdAt: iso(t.createdAt),
     startedAt: iso(t.startedAt),
     finishedAt: iso(t.finishedAt),

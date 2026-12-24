@@ -132,7 +132,7 @@ qa가 개발 PC(Windows)에서 앱을 띄울 때 쓴다. T-004에서 실제로 �
 | 내리기 명령 | `bash e2e/scripts/stop-app.sh` = `POST http://127.0.0.1:8778/api/system/shutdown`(Origin 없는 요청 허용). 응답이 없으면 프로세스 종료 |
 | 한 번에 돌리기 | `bash e2e/scripts/run-group.sh <작업 디렉터리> <시드 0\|1> <출력 폴더> <시험…>` — 띄우기 → 기다리기 → 시험 → 끄기. 어떻게 끝나든(시간 초과·실패·Ctrl+C) 띄운 앱을 내린다. 보고서는 `e2e/<출력 폴더>/report.json`. GitHub Actions `e2e.yml` 이 이것으로 두 묶음을 돈다 |
 | 화면 주소 | 준비 확인 URL과 같은 origin |
-| DB 초기화 | 기동 전에 `<작업 디렉터리>/dev-agent.db`(+`-wal`·`-shm`)와 행 번호로 이름 붙는 폴더(`work/`·`research-attach/`·`workspace-ckpt/`)를 지운다(`start-app.sh`가 한다). 기동 약 1초 |
+| DB 초기화 | 기동 전에 `<작업 디렉터리>/dev-agent.db`(+`-wal`·`-shm`)와 행 번호로 이름 붙는 폴더(`work/`·`research-attach/`·`workspace-attach/`·`workspace-ckpt/`)를 지운다(`start-app.sh`가 한다). 기동 약 1초 |
 | 중복 기동 거부 | 8778에 TCP 연결이 되면(응답 없는 인스턴스 포함) `start-app.sh`는 DB를 지우기 전에 `port 8778 in use — run stop-app.sh first`를 내고 종료 코드 3으로 끝난다(T-016). `run-group.sh` 도 띄우기 전에 같은 것을 본다. 먼저 `stop-app.sh` |
 | DB | 작업 디렉터리의 SQLite 파일 하나(따로 띄우는 DB 없음 — 포트가 겹칠 일이 없다) |
 | 인증 방식 | 없음 |

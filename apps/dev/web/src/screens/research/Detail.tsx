@@ -5,10 +5,10 @@ import { type KeyboardEvent, useMemo, useRef, useState } from 'react';
 import { api, errorText } from '../../lib/api.ts';
 import { useNow } from '../../lib/awake.tsx';
 import { dur, fmt, kfmt } from '../../lib/format.ts';
+import { AttachBar, ImageIcon, useAttachments } from '../../ui/attachments.tsx';
 import { Send, X } from '../../ui/icons.tsx';
 import { toast } from '../../ui/toast.tsx';
 import { ActivityLog, LogBar } from './ActivityLog.tsx';
-import { AttachBar, ImageIcon, useAttachments } from './attachments.tsx';
 import { Item, type ItemHandlers, Runner } from './Item.tsx';
 import { isActive, type LogFilter, logVisible, parseEntry, STATE_CLS, STATE_KO, type ThreadData, threadTotals } from './view.ts';
 
@@ -48,7 +48,7 @@ export function Detail({
   const [fuText, setFuText] = useState('');
   const [sending, setSending] = useState(false);
   const [verifyOpen, setVerifyOpen] = useState<ReadonlySet<number>>(new Set());
-  const fuAtts = useAttachments();
+  const fuAtts = useAttachments(api.research.attach);
   const handlerRef = useRef<ItemHandlers | null>(null);
   const handlers = useMemo<ItemHandlers>(
     () => ({

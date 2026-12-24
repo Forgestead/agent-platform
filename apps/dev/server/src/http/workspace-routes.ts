@@ -21,6 +21,7 @@ import type {
 } from '../api/workspace.ts';
 import { imageType } from '../workspace/files.ts';
 import type { WorkspaceService } from '../workspace/service.ts';
+import { csv, imageResponse, stageImage } from './attach-routes.ts';
 
 /** 파일을 덮어쓰거나 실행을 허용하는 호출을 화면 밖(Origin 없음)에서 받았을 때의 답. */
 const FOREIGN = '이 화면에서만 요청할 수 있습니다.';
@@ -56,7 +57,7 @@ async function view<T>(c: Context, call: () => Promise<T> | T): Promise<Response
  * 접근 보호가 맡고, 파일을 덮어쓰는 되돌리기와 「확인 후 실행」의 허용/거부는 Origin 없는 호출(세션이 돌리는 로컬 도구)도 받지 않는다(`fromPage`).
  *
  * Java 의 MCP 확인 서버(`/mcp/approval/{token}`)는 없다 — 엔진이 도구마다 서비스의 확인 콜백을 부른다.
- * 고정 경로(`recent`·`browse`·`threads/…`·`turns/…`·`approvals/…`)는 `:id` 경로와 모양이 달라 순서와 무관하다.
+ * 고정 경로(`recent`·`browse`·`attach`·`threads/…`·`turns/…`·`approvals/…`)는 `:id` 경로와 모양이 달라 순서와 무관하다.
  */
 export function workspaceRoutes(service: WorkspaceService): (app: Hono) => void {
   return (app) => {
@@ -113,6 +114,15 @@ export function workspaceRoutes(service: WorkspaceService): (app: Hono) => void 
         ok,
         result: ok ? (allow ? '허용했습니다.' : '거부했습니다.') : '이미 처리되었거나 끝난 확인입니다.',
       } satisfies ActionResult);
+    });
+
+    /** 요청에 붙일 이미지 한 장 올리기(본문 = 파일 바이트). 돌려준 name 을 접수 때 attachments 로 보낸다. */
+    app.post('/api/workspaces/attach', (c) => stageImage(c, (data) => service.stageAttachment(data)));
+
+    /** 요청에 첨부된 이미지 보기. */
+    app.get('/api/workspaces/turns/:id/attach/:name', (c) => {
+      const name = c.req.param('name');
+      return imageResponse(c, service.attachmentFile(pathId(c.req.param('id')), name), name);
     });
 
     /** 그 차례에서 이 파일이 바뀐 내용(요청 전 → 요청 후, 되돌리기 지점에서). */
@@ -200,15 +210,16 @@ export function workspaceRoutes(service: WorkspaceService): (app: Hono) => void 
       return action(c, async () => ({ ok: true, result: await service.delete(id) }) as const satisfies ActionResult);
     });
 
-    /** 요청 접수. threadId 가 있으면 그 대화에 이어 붙인다. */
+    /** 요청 접수. threadId 가 있으면 그 대화에 이어 붙인다. attachments 는 올려 둔 이미지 이름(쉼표 구분). */
     app.post('/api/workspaces/:id/ask', async (c) => {
       const id = pathId(c.req.param('id'));
       const params = await Params.of(c.req.raw);
       const question = params.required('question');
       const threadId = params.optionalInt('threadId');
       const model = params.text('model');
+      const images = csv(params.text('attachments'));
       return action(c, () => {
-        const t = service.submit(id, question, threadId, model);
+        const t = service.submit(id, question, threadId, model, images);
         return { ok: true, id: t.id, threadId: t.threadId } as const satisfies WorkspaceAskResult;
       });
     });

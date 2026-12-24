@@ -49,6 +49,16 @@ describe('제품으로 중계', () => {
     expect((await res.text()).length).toBe(200_000);
   });
 
+  test('사진 첨부는 1MB 를 넘어도 넘기고, 다른 요청은 413', async () => {
+    const hub = testHub({ runDir: product.runDir });
+    const device = await pairedDevice(hub);
+    const body = 'x'.repeat(4 * 1024 * 1024);
+    const status = async (path: string) => (await hub.device(device.request('POST', `/device/p/dev${path}`, { body }))).status;
+    expect([await status('/api/workspaces/attach'), await status('/api/research/attach')]).toEqual([200, 200]);
+    expect(product.seen.map((s) => s.body.length)).toEqual([body.length, body.length]);
+    expect([await status('/api/workspaces/1/ask'), await status('/api/research')]).toEqual([413, 413]);
+  });
+
   test('떠 있지 않은 제품은 502, 표에 없는 제품은 404', async () => {
     const hub = testHub({ runDir: product.runDir });
     const device = await pairedDevice(hub);

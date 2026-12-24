@@ -1,0 +1,1 @@
+ALTER TABLE `workspace_turn` ADD `attachments` text;

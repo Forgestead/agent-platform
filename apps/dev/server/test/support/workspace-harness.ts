@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { realPath } from '@forgestead/agent-core/platform/real-path.ts';
 
+import { ImageAttachments } from '../../src/attach/images.ts';
 import { type WorkspaceConfig, workspaceConfig } from '../../src/config/workspace.ts';
 import { type AppDatabase, openMemoryDatabase } from '../../src/db/open.ts';
 import { IssueEventBus } from '../../src/issue/event-bus.ts';
@@ -43,6 +44,10 @@ export interface WorkspaceHarness {
   models: AgentModels;
   /** 임시 폴더(홈·작업 공간 폴더·되돌리기 지점이 다 이 안에 있다). */
   root: string;
+  /** 첨부 이미지 폴더. */
+  attachRoot: string;
+  /** 시계를 앞으로 돌린다(ms). */
+  advance(ms: number): void;
   /** 사용자 홈으로 쓰는 폴더. */
   home: string;
   usage: { limited: boolean };
@@ -72,6 +77,7 @@ export function workspaceHarness(options: WorkspaceHarnessOptions = {}): Workspa
   const notifications = new Notifications(database.db, now);
   const approvals = new WorkspaceApprovals(now);
   const checkpoints = new WorkspaceCheckpoints(join(root, 'work', 'workspace-ckpt'));
+  const attachRoot = join(root, 'work', 'workspace-attach');
   const agent = new FakeAgent();
   const models: AgentModels = {
     designModel: 'opus',
@@ -93,6 +99,7 @@ export function workspaceHarness(options: WorkspaceHarnessOptions = {}): Workspa
     notifications,
     approvals,
     checkpoints,
+    attachments: new ImageAttachments(attachRoot, () => clock),
     models: () => models,
     usage: { isLimited: () => usage.limited, limitUntilText: () => '14:20' },
     catalog: options.catalog ?? null,
@@ -118,6 +125,8 @@ export function workspaceHarness(options: WorkspaceHarnessOptions = {}): Workspa
     checkpoints,
     models,
     root,
+    attachRoot,
+    advance: (ms) => void (clock += ms),
     home,
     usage,
     folder,

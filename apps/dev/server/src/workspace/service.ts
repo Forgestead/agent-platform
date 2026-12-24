@@ -69,8 +69,28 @@ export class WorkspaceService {
   }
 
   /** 요청 접수. `threadId` 가 있으면 그 대화에 이어 붙인다(같은 세션). */
-  submit(workspaceId: number, question: string | null | undefined, threadId: number | null, model: string | null): WorkspaceTurn {
-    return this.#c.turns.submit(workspaceId, question, threadId, model);
+  submit(
+    workspaceId: number,
+    question: string | null | undefined,
+    threadId: number | null,
+    model: string | null,
+    attachments: readonly string[] = [],
+  ): WorkspaceTurn {
+    return this.#c.turns.submit(workspaceId, question, threadId, model, attachments);
+  }
+
+  /** 요청에 붙일 이미지를 올려 두고 이름을 돌려준다. */
+  stageAttachment(data: Uint8Array | null | undefined): string {
+    return this.#c.images.stage(data);
+  }
+
+  attachmentFile(turnId: number, name: string): string | null {
+    return this.#c.images.file(turnId, name);
+  }
+
+  /** 보관 기간이 지난 첨부 이미지를 지운다. */
+  sweepAttachments(): number {
+    return this.#c.images.sweep();
   }
 
   /** 빈 값이면 설정의 기본 모델(없으면 null = 에이전트 설정의 「개발」 모델). */

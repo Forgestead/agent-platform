@@ -36,6 +36,7 @@ paths:
 | `files-snapshot.ts` | 요청 앞뒤 스냅샷과 그 차이        |
 | `files-diff.ts`  | 변경분                               |
 | `checkpoints.ts` | 요청별 되돌리기 지점(파일 다루기는 `checkpoint-files.ts`) |
+| `images.ts`      | `WorkspaceImages`(요청에 붙인 이미지) |
 | `prompts.ts`     | 프롬프트                             |
 
 표의 세부:
@@ -162,6 +163,16 @@ MCP 는 **작업 공간에서 고른 서버만** 싣는다.
 금지 목록은 「바로 실행」이어도 그대로 걸린다.
 세션이 로컬 API 를 부르거나 비밀을 읽지 못하게 하려는 것이다.
 금지 목록에는 curl, wget, `.env` 읽기가 들어 있다.
+
+## 이미지 첨부
+
+붙이는 방식과 제한은 질의와 같다(`research.md` 의 「이미지 첨부」, `attach/images.ts`).
+
+- 올리기 `POST /api/workspaces/attach`, 접수 때 `attachments`, 보기 `GET /api/workspaces/turns/:id/attach/:name`.
+- 파일은 `workspace-attach/<차례 id>/` 에 둔다. 작업 폴더 안에 두면 변경분과 되돌리기 지점에 섞인다.
+- 옮긴 목록은 `workspace_turn.attachments` 에 적는다. 옮기지 못하면 방금 넣은 차례를 지운다.
+- 대화의 마지막 차례가 끝나고 7일(`WORKSPACE_ATTACHMENT_KEEP_DAYS`)이 지나면 지운다. 작업 공간을 삭제할 때도 지운다.
+- 모바일은 `/api/workspaces/**` 가 막혀 있다. 올리기는 `shell/manifest.ts` 의 `allow` 에서 연다.
 
 ## 폴더 찾아보기
 

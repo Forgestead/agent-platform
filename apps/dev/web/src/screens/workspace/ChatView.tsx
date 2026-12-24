@@ -1,5 +1,6 @@
 import type { MouseEvent } from 'react';
 
+import { SentImages } from '../../ui/attachments.tsx';
 import { Plus, Terminal } from '../../ui/icons.tsx';
 import { DoneTurn, LiveTurn, type TurnActions } from './Turns.tsx';
 import type { Conversation } from './use-conversation.ts';
@@ -135,6 +136,7 @@ export function ChatView({
           <div key={t.id} className="wturn">
             <div className="wq">
               <div className="bub">{t.question}</div>
+              <SentImages names={t.attachments} base={`/api/workspaces/turns/${t.id}/attach`} />
             </div>
             {isLiveTurn(t) ? (
               <LiveTurn

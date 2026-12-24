@@ -2,10 +2,10 @@ import type { RoutineView } from '@api/lists.ts';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 
 import { api, errorText } from '../../lib/api.ts';
+import { AttachBar, ImageIcon, useAttachments } from '../../ui/attachments.tsx';
 import { Plus, Send } from '../../ui/icons.tsx';
 import { toast } from '../../ui/toast.tsx';
 import type { Ask } from './ask-state.ts';
-import { AttachBar, ImageIcon, useAttachments } from './attachments.tsx';
 import { branchChoices, DAY_KEYS, DAY_KO, entryStr, hasDuplicate, projectLabel } from './view.ts';
 
 /**
@@ -29,7 +29,7 @@ export function AskForm({
   readonly onSubmitted: (rootId: number) => Promise<void>;
   readonly reloadRoutines: () => void;
 }) {
-  const atts = useAttachments();
+  const atts = useAttachments(api.research.attach);
   const [busy, setBusy] = useState(false);
   /** 루틴 저장 중(연타로 같은 루틴이 둘 생기지 않게 — 서버는 이름이 같아도 받는다) */
   const [savingRoutine, setSavingRoutine] = useState(false);

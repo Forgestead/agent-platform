@@ -385,6 +385,7 @@ PR 뒤 자동화를 켠 세션은 **리뷰가 통과하면 병합 관문**을 �
 - **실행 방식**(작업 공간마다): **바로 실행**(기본 — 확인 없이 파일 수정·명령 실행) / **확인 후 실행**(파일을 고치거나 명령을 돌리기 전에 입력칸 위에 카드가 떠서 무엇을 하려는지 보여 주고 허용·거부를 묻습니다. 읽기·검색은 묻지 않고, 「이번 요청은 계속 허용」으로 같은 도구는 그 요청 동안 다시 묻지 않게 할 수 있으며, 거부할 때 이유를 적으면 세션에 전달됩니다. 40분 안에 답이 없으면 거부로 처리).
 - **스킬**: 설정 탭에 등록한 스킬 가운데 이 작업 공간의 세션에 실을 것을 고릅니다. 적용 단계가 「작업 공간」인 스킬은 고르지 않아도 모든 작업 공간에 실립니다.
 - **대화**: 작업 공간마다 대화 목록이 따로 있고, 같은 대화는 Claude 세션 하나를 이어 갑니다(앞 내용을 기억). 「새 대화」는 새 세션. 요청마다 모델을 고를 수 있고, 진행 중에는 지금 하는 일(도구 호출·중간 설명)이 흘러나오며 「중단」할 수 있습니다.
+- **이미지 첨부**: 리서치와 똑같이 입력칸에 붙여넣기·끌어놓기·버튼으로 요청마다 최대 6장까지 붙일 수 있습니다. 이미지는 작업 폴더가 아니라 플랫폼 작업 디렉터리(`workspace-attach/`)에 두므로 폴더의 변경분에 섞이지 않습니다. 대화가 끝난 뒤 7일(`WORKSPACE_ATTACHMENT_KEEP_DAYS`, 0 = 지우지 않음)이 지나거나 작업 공간을 삭제하면 파일을 지웁니다.
 - **화면 배치**: 평소에는 **대화와 파일 두 칸**만 두고 나머지는 필요할 때 겹쳐 띄웁니다(칸을 넷으로 나누면 칸마다 좁아서).
   - **작업 목록 접기**(머리줄 왼쪽 버튼, Alt+B): 접으면 본문이 넓어지고, 머리줄의 작업 공간 이름을 누르면 작업 공간·대화 목록이 겹쳐 떴다가 대화를 고르면 닫힙니다.
   - **대화 | 파일 경계 끌기**: 경계를 끌어 비율을 바꿉니다(작업 공간마다 기억, 더블클릭 = 기본). **파일만 크게**(Alt+Shift+P)로 대화를 잠시 접을 수 있습니다.
@@ -537,7 +538,7 @@ bun run build          # dist/dev-agent (화면 포함). 교차 빌드: bun run 
 | `ISSUE_AGENT_TIMEOUT_MS` / `ISSUE_AGENT_MAX_TURNS` / `ISSUE_AGENT_FIX_TIMEOUT_MS` / `ISSUE_AGENT_FIX_MAX_TURNS` / `ISSUE_AGENT_IDLE_TIMEOUT_MS` | 분석 60분/80턴 · 개발 4시간/600턴 · 무응답 45분 |
 | `ISSUE_VERIFY_ENABLED` / `ISSUE_VERIFY_MAX_RETRIES` / `ISSUE_VERIFY_REVIEWER` / `ISSUE_VERIFY_MODEL` / `ISSUE_VERIFY_EFFORT` / `ISSUE_VERIFY_COMMANDS` / `ISSUE_VERIFY_COMMAND_TIMEOUT_MS` / `ISSUE_VERIFY_REVIEWER_TIMEOUT_MS` | 검증 단계 · 자동 재수정 2회 · 독립 리뷰어 · 리뷰어 모델/노력 · 저장소별 빌드 명령(`owner/repo=명령;…` — 설정 → 대상 프로젝트의 「검사 명령」이 있으면 그것이 먼저) · 검사 상한 15분 · 리뷰어 상한 60분 |
 | `RESEARCH_ENABLED` / `RESEARCH_TIMEOUT_MS` / `RESEARCH_MAX_TURNS` / `RESEARCH_MODEL` / `RESEARCH_EFFORT` / `RESEARCH_VERIFY` / `RESEARCH_ATTACHMENT_KEEP_DAYS` | 질의 · 질문 1건 상한 30분/60턴 · 기본 모델/노력(비우면 기획 모델) · 2차 검증 기본값 · 첨부 이미지 보관 일수(7) |
-| `WORKSPACE_ENABLED` / `WORKSPACE_BASE_DIR` / `WORKSPACE_MODEL` / `WORKSPACE_EFFORT` / `WORKSPACE_TIMEOUT_MS` / `WORKSPACE_MAX_TURNS` / `WORKSPACE_CONCURRENCY` / `WORKSPACE_MAX_ANSWER_CHARS` | 작업 공간 · 폴더 찾아보기 시작 위치(비우면 사용자 홈) · 기본 모델/노력(비우면 「개발」) · 요청 1건 상한 2시간/300턴 · 동시 요청 2 · 답변 저장 상한 40,000자 |
+| `WORKSPACE_ENABLED` / `WORKSPACE_BASE_DIR` / `WORKSPACE_MODEL` / `WORKSPACE_EFFORT` / `WORKSPACE_TIMEOUT_MS` / `WORKSPACE_MAX_TURNS` / `WORKSPACE_CONCURRENCY` / `WORKSPACE_MAX_ANSWER_CHARS` / `WORKSPACE_ATTACHMENT_KEEP_DAYS` | 작업 공간 · 폴더 찾아보기 시작 위치(비우면 사용자 홈) · 기본 모델/노력(비우면 「개발」) · 요청 1건 상한 2시간/300턴 · 동시 요청 2 · 답변 저장 상한 40,000자 · 첨부 이미지 보관 일수(7) |
 | `MAINTAIN_ENABLED` / `MAINTAIN_REPO_DIR` / `MAINTAIN_MODEL` / `MAINTAIN_EFFORT` / `MAINTAIN_TIMEOUT_MS` / `MAINTAIN_MAX_TURNS` / `MAINTAIN_TOOLS` | 플랫폼 관리(렌치 버튼) · 소스 저장소 경로(비우면 홈과 그 위 폴더에서 찾음 — 실행 파일로 받은 설치에서는 꺼짐) · 기본 모델/노력 · 요청 1건 상한 2시간/300턴 · 허용 도구(`git push` 는 넣어도 금지) |
 | `MCP_ENABLED` / `MCP_AGENT_ENABLED` | 사용자 정의 MCP 기능 · 이슈 에이전트 실행에 MCP 도구 붙이기 |
 | `USAGE_PLAN_API` / `USAGE_CREDENTIALS_FILE` / `USAGE_WINDOW_BUDGET` | 상단 사용량 게이지: 구독 사용률을 Claude 로그인 정보로 읽기(기본 켬) · 로그인 파일 위치(기본 `~/.claude/.credentials.json`) · 사용률을 못 읽을 때 추정에 쓰는 5시간 토큰 예산 |

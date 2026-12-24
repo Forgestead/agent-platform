@@ -160,6 +160,7 @@ stateDiagram-v2
 |---|---|---|
 | `notification` | 최근 200건 | 현행(추가 때 정리) |
 | 리서치 첨부 파일 | 스레드 종료 후 7일 | 현행(`research.attachment-keep-days`) |
+| 작업 공간 첨부 파일 | 대화의 마지막 요청이 끝난 뒤 7일 | `WORKSPACE_ATTACHMENT_KEEP_DAYS` |
 | `issue_event`·`claude_usage` | 정리 없음(현행) | 서버 장기 운용 시 증가 — 필요해지면 별도 제안 |
 | DB 백업 | 미정 | 서버 절차서(T-003)에 전용 DB만 대상으로 하는 수동 백업 명령(`pg_dump`)을 적는다 |
 

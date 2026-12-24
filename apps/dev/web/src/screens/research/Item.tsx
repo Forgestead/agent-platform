@@ -5,6 +5,7 @@ import { memo, type ReactNode } from 'react';
 
 import { useNow } from '../../lib/awake.tsx';
 import { dur, fmt, kfmt } from '../../lib/format.ts';
+import { SentImages } from '../../ui/attachments.tsx';
 import { mdCached } from './md.ts';
 import { isActive, STATE_KO, VERIFY } from './view.ts';
 
@@ -227,25 +228,13 @@ export const Item = memo(function Item({
       </div>
     );
   }
-  const names = (j.attachments ?? '').split(',').filter(Boolean);
   return (
     <div className="qa" id={`qa-${j.id}`}>
       <div className="qbox">
         <div className="who">{index === 0 ? 'Q' : `Q${index + 1}`}</div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="qt">{j.question}</div>
-          {names.length > 0 ? (
-            <div className="qatt">
-              {names.map((n) => {
-                const src = `/api/research/${j.id}/attach/${encodeURIComponent(n)}`;
-                return (
-                  <a key={n} href={appUrl(src)} target="_blank" rel="noopener" title="첨부 이미지 — 클릭하면 크게 보기">
-                    <img loading="lazy" src={appUrl(src)} alt="첨부 이미지" />
-                  </a>
-                );
-              })}
-            </div>
-          ) : null}
+          <SentImages names={j.attachments} base={`/api/research/${j.id}/attach`} />
           <div className="meta">
             <span>#{j.id}</span>
             {j.kind === 'issue' ? <span>이슈 초안</span> : null}

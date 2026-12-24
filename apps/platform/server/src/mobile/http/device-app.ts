@@ -16,9 +16,9 @@ import { webAppResponse } from './web-app.ts';
 
 /** 폰이 붙는 문의 요청 본문 상한 */
 export const DEVICE_BODY_MAX = 1024 * 1024;
-/** 파일 올리기(영상의 정리 노트, 자료)만 받는 더 큰 상한 */
+/** 파일 올리기(영상의 정리 노트와 자료, 개발의 사진 첨부)만 받는 더 큰 상한 */
 export const UPLOAD_BODY_MAX = 30 * 1024 * 1024;
-const UPLOAD_PATH = /^\/device\/p\/video\/api\/projects\/\d+\/(?:materials|briefs)$/;
+const UPLOAD_PATH = /^\/device\/p\/(?:video\/api\/projects\/\d+\/(?:materials|briefs)|dev\/api\/(?:research|workspaces)\/attach)$/;
 const PAIR_BODY_MAX = 4096;
 const PUSH_BODY_MAX = 4096;
 const CONFIRM_BODY_MAX = 32 * 1024;

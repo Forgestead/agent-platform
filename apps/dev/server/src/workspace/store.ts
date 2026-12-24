@@ -141,6 +141,25 @@ export class WorkspaceStore {
     return false;
   }
 
+  /** 접수하지 못한 차례를 없던 것으로 한다(첨부를 옮기지 못했을 때). */
+  deleteTurn(id: number): void {
+    this.#db.delete(workspaceTurn).where(eq(workspaceTurn.id, id)).run();
+  }
+
+  /** 첨부 표시만 바꾼다(고친 시각은 그대로 — 정리가 대화 목록의 시각을 바꾸지 않게). */
+  setAttachments(id: number, attachments: string | null): void {
+    this.#db.update(workspaceTurn).set({ attachments }).where(eq(workspaceTurn.id, id)).run();
+  }
+
+  /** 대화의 마지막 차례가 끝난 때. 대기·실행 중인 차례가 있으면 null. */
+  threadDoneAt(threadId: number): Date | null {
+    const turns = this.findThread(threadId);
+    if (turns.length === 0 || turns.some((t) => ACTIVE.includes(t.state))) {
+      return null;
+    }
+    return turns.map((t) => t.finishedAt ?? t.updatedAt).reduce((a, b) => (a > b ? a : b));
+  }
+
   markReverted(id: number): void {
     const at = new Date(this.#now());
     this.#db.update(workspaceTurn).set({ revertedAt: at, updatedAt: at }).where(eq(workspaceTurn.id, id)).run();
