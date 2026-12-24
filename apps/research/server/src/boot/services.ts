@@ -12,22 +12,28 @@ import { repeat } from '@forgestead/agent-core/platform/schedule.ts';
 import { CHAT_KINDS, FINDING_MAX } from '../api/research.ts';
 import { APP_NAME, SERVER_PACKAGE } from '../app-info.ts';
 import { type AppConfig, ENV_KEYS } from '../config/config.ts';
+import { BackupService } from '../db/backup.ts';
 import type { ResearchDatabase } from '../db/open.ts';
 import type { HarnessTaskRow } from '../db/schema.ts';
 import { RecordEvents } from '../events/record-events.ts';
 import { ExperimentService } from '../experiment/experiment-service.ts';
 import { AuditStore } from '../harness/audit-store.ts';
 import { StudyClosing } from '../harness/closing.ts';
+import { DecisionStore } from '../harness/decisions.ts';
 import type { Executor } from '../harness/executor.ts';
+import { lookupRecords, type RecordQuery } from '../harness/find-records.ts';
 import { type GitOps, LocalGit } from '../harness/git.ts';
 import { GhCli, type GitHost } from '../harness/github.ts';
 import { hasGovernance, liveClaims } from '../harness/governance.ts';
 import { HandoffStore, teamGuide } from '../harness/handoff.ts';
 import { HarnessService } from '../harness/harness-service.ts';
+import { MarkStore } from '../harness/mark-store.ts';
 import { RecapService } from '../harness/recap.ts';
 import { RoundStore } from '../harness/round-store.ts';
 import { RunService } from '../harness/runs.ts';
 import { HarnessStore } from '../harness/store.ts';
+import { StudyMemory } from '../harness/study-memory.ts';
+import { taskNotes } from '../harness/task-notes.ts';
 import { JobService } from '../jobs/job-service.ts';
 import { hostGitIdentity } from '../jobs/shell-git.ts';
 import { MeasureGate } from '../machine/measure-gate.ts';
@@ -41,7 +47,7 @@ import { CandidateService } from '../reference/candidate-service.ts';
 import { type Downloaded, downloadPdf } from '../reference/download.ts';
 import { excludeReferences } from '../reference/git-exclude.ts';
 import { LiteratureRunService } from '../reference/literature-run.ts';
-import { lookupPapers } from '../reference/paper-lookup.ts';
+import { lookupPapers, type PaperQuery } from '../reference/paper-lookup.ts';
 import { ReferenceService } from '../reference/reference-service.ts';
 import { SetupFlow } from '../setup/setup-flow.ts';
 import { SetupStore } from '../setup/setup-store.ts';
@@ -61,6 +67,9 @@ export interface Services extends ToolServices {
   readonly closing: StudyClosing;
   /** 「지난번 이후」. */
   readonly recap: RecapService;
+  /** 결정 기록, 연구 지도, 일지, 시도. */
+  readonly memory: StudyMemory;
+  readonly backup: BackupService;
   /** 실험을 돌릴 서버의 등록과 연결 확인. */
   readonly servers: ServerService;
   /** 「새 연구 시작하기」. */
@@ -178,7 +187,28 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
   });
   // 앞 실행이 「추가」 도중 끝났으면 그 후보를 대기로 되돌린다
   candidates.releaseStale();
+  const harnessStore = new HarnessStore(db, recordEvents, options.now);
+  const decisions = new DecisionStore(db, recordEvents, options.now);
+  const findRecords = (projectId: number, query: RecordQuery) =>
+    lookupRecords(
+      {
+        decisions: decisions.list(projectId),
+        tasks: harnessStore.tasks(projectId, 10_000),
+        report: (taskId) => harnessStore.reports(taskId).at(-1) ?? null,
+        runs: harnessStore.runs(projectId, 10_000),
+        experiments: experiments.list(projectId),
+        findings: records.findings(projectId),
+      },
+      query,
+    );
+  const findPapers = (projectId: number, query: PaperQuery) =>
+    lookupPapers(
+      { root: projects.get(projectId).root, references: references.list(projectId), comparisons: records.comparisons(projectId) },
+      query,
+    );
   const tools: ToolServices = {
+    decisions,
+    findRecords,
     projects,
     references,
     candidates,
@@ -187,7 +217,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
     setup: new SetupStore(db, recordEvents, projects),
     handoffs: new HandoffStore(db, recordEvents, projects),
   };
-  const harnessStore = new HarnessStore(db, recordEvents, options.now);
+  const marks = new MarkStore(db);
   const audits = new AuditStore(db, recordEvents);
   const executable = config.claudeExecutable;
   const run: RunClaude = options.runClaude ?? ((request) => runClaude(request, executable === null ? {} : { executable }));
@@ -207,7 +237,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
     criteria: async (projectId, claims) => {
       return (await harness?.criteria(projectId, claims)) ?? [];
     },
-    teamNote: (projectId) => teamGuide(harnessStore, projectId, hasGovernance(projects.get(projectId).root)),
+    teamNote: (projectId) => teamGuide(harnessStore, decisions.valid(projectId), projectId, hasGovernance(projects.get(projectId).root)),
   });
   const queued = jobs;
   const { queue } = queued;
@@ -246,16 +276,25 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
       sandboxBlocked: () => experiments.runBlockedReason(),
       ciPollMs: options.ciPollMs ?? 30_000,
       ciTimeoutMs: options.ciTimeoutMs ?? 30 * 60_000,
-      onMerged: (task) => recordMerged(records, task),
-      findPapers: (projectId, query) =>
-        lookupPapers(
-          {
-            root: projects.get(projectId).root,
-            references: references.list(projectId),
-            comparisons: records.comparisons(projectId),
-          },
-          query,
-        ),
+      onMerged: (task) => {
+        recordMerged(records, task);
+        decisions.fromTask(task);
+      },
+      findPapers,
+      findRecords,
+      taskNotes: (task, snap) =>
+        taskNotes({
+          task,
+          snap,
+          verified: harnessStore.verifiedDigests(task.projectId),
+          decisions: decisions.list(task.projectId),
+          tasks: harnessStore.tasks(task.projectId, 10_000),
+          report: (taskId) => harnessStore.reports(taskId).at(-1) ?? null,
+          runs: harnessStore.runs(task.projectId, 10_000),
+          papers: (claim) => (records.comparisons(task.projectId).length === 0 ? '' : findPapers(task.projectId, { claim })),
+        }),
+      decisions,
+      marks,
     },
     tools.handoffs,
     new RoundStore(db, recordEvents),
@@ -289,8 +328,11 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
   const watch = new PaperWatchService(db, recordEvents, projects, candidates, jobs);
   const literature = new LiteratureRunService(db, recordEvents, { projects, references, candidates, jobs }, options.lookupPauseMs);
   const closing = new StudyClosing({ projects, store: harnessStore, harness, runs, jobs, literature });
+  const memory = new StudyMemory({ store: harnessStore, harness, decisions, marks, audits, experiments, records, references, projects });
+  const backup = new BackupService(database.sqlite, config.backupDir ?? join(home, 'backups'), options.now);
   const recap = new RecapService({
     store: harnessStore,
+    marks,
     visits: audits,
     harness,
     experiments,
@@ -300,6 +342,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
   });
   let stopWatch = () => {};
   let stopLoop = () => {};
+  let stopBackup = () => {};
   const services = {
     ...tools,
     config,
@@ -307,6 +350,8 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
     jobs,
     harness,
     harnessStore,
+    memory,
+    backup,
     runs,
     closing,
     recap,
@@ -338,6 +383,11 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
       if (closed.length > 0) {
         log.warn(`앞 실행에서 끝나지 않은 작업 ${closed.length}개를 닫았습니다.`);
       }
+      const moved = decisions.backfill();
+      if (moved > 0) {
+        log.info(`앞서 정한 승인 ${moved}개를 결정 기록으로 옮겼습니다.`);
+      }
+      stopBackup = repeat('기록 백업', () => backup.tick(), { initialDelayMs: 5 * 60_000, delayMs: 60 * 60_000 });
       stopLoop = repeat(
         '자동 진행',
         async () => {
@@ -351,6 +401,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
     async stop() {
       stopWatch();
       stopLoop();
+      stopBackup();
       services.literature.close();
       services.harness.close();
       await Promise.all([services.jobs.close(), services.maintain.close()]);

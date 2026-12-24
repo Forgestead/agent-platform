@@ -340,14 +340,16 @@ export class RunService {
 
   /**
    * 결과 그래프: 프로필의 series 파일(JSONL)에서 그룹(노드)마다 지표 시계열을 읽는다. 고정 이름 파일(`{runDir}` 없는 꼴)은
-   * 이 실행이 시작한 뒤 바뀐 것만 읽는다. 실행 폴더가 없어졌으면(작업 트리를 치웠으면) 연구 폴더 본체에서 읽는다.
+   * 이 실행이 시작한 뒤 바뀐 것만 읽는다. 실행 폴더가 없어졌으면(작업 트리를 치웠으면) 옮겨 둔 원시 결과와 연구 폴더 본체에서 읽는다.
    */
   async series(runId: number, projectRoot: string): Promise<SeriesLine[]> {
     const run = this.#d.store.run(runId);
-    const base = existsSync(run.cwd) ? run.cwd : projectRoot;
+    const live = existsSync(run.cwd);
+    const kept = run.taskId === null ? null : this.#d.store.task(run.taskId).kept;
+    const places = live ? [run.cwd] : [...(kept !== null && existsSync(kept) ? [kept] : []), projectRoot];
     let profile: ExperimentProfile | undefined;
     try {
-      profile = (await this.profiles(base)).profiles.find((p) => p.id === run.profile);
+      profile = (await this.profiles(live ? run.cwd : projectRoot)).profiles.find((p) => p.id === run.profile);
     } catch {
       return [];
     }
@@ -357,14 +359,22 @@ export class RunService {
     }
     const pattern = series.files.replaceAll('{runDir}', run.runDir);
     const since = run.startedAt.getTime() - 1000;
-    const files = [...new Bun.Glob(pattern).scanSync({ cwd: base, onlyFiles: true })]
-      .filter((f) => pattern.includes(run.runDir) || statSync(join(base, f)).mtimeMs >= since)
+    const seen = new Set<string>();
+    const files = places
+      .flatMap((base) =>
+        [...new Bun.Glob(pattern).scanSync({ cwd: base, onlyFiles: true })]
+          .filter((f) => !seen.has(f) && (pattern.includes(run.runDir) || statSync(join(base, f)).mtimeMs >= since))
+          .map((f) => {
+            seen.add(f);
+            return join(base, f);
+          }),
+      )
       .sort();
     const lines = new Map<string, [number, number][]>();
     let t0 = Number.POSITIVE_INFINITY;
     const rows: Record<string, unknown>[] = [];
     for (const file of files.slice(0, 200)) {
-      for (const line of readFileSync(join(base, file), 'utf8').split('\n')) {
+      for (const line of readFileSync(file, 'utf8').split('\n')) {
         if (line.trim() === '') {
           continue;
         }

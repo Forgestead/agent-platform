@@ -27,6 +27,7 @@ export type RecordKind =
   | 'h-handoff'
   | 'h-round'
   | 'h-audit'
+  | 'h-decision'
   | 'h-project';
 
 export interface RecordChange {

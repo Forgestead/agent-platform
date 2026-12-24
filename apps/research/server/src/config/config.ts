@@ -25,6 +25,8 @@ export interface AppConfig {
   readonly peers: PeerOptions;
   /** 「플랫폼 관리」 창이 고칠 소스 저장소. null 이면 홈과 그 위 폴더에서 찾는다. */
   readonly maintainRepoDir: string | null;
+  /** 기록(DB) 백업을 둘 폴더. null 이면 홈의 `backups/`. */
+  readonly backupDir: string | null;
   /** 실행 방식. `systemd` 면 화면의 「재시작」을 받는다(종료 코드 10 이면 다시 띄운다). */
   readonly runMode: RunMode;
   /** 정적 파일 폴더(`server/static`). 화면 앱 빌드는 그 아래 `app/`. 없으면 null. */
@@ -41,6 +43,7 @@ export const ENV_KEYS = {
   effort: 'RESEARCH_AGENT_EFFORT',
   claudeExecutable: 'CLAUDE_EXE_COMMAND',
   maintainRepoDir: 'RESEARCH_AGENT_MAINTAIN_REPO_DIR',
+  backupDir: 'RESEARCH_AGENT_BACKUP_DIR',
   origins: 'ACCESS_ALLOWED_ORIGINS',
   hosts: 'ACCESS_ALLOWED_HOSTS',
   ...PEER_ENV_KEYS,
@@ -64,6 +67,7 @@ export function loadConfig(osEnv: EnvMap, fileEnv: ReadonlyMap<string, string>, 
     access: accessConfig(value(ENV_KEYS.origins) ?? undefined, value(ENV_KEYS.hosts) ?? undefined),
     peers: peersConfig(value),
     maintainRepoDir: value(ENV_KEYS.maintainRepoDir),
+    backupDir: value(ENV_KEYS.backupDir),
     runMode: detectRunMode(osEnv, RUN_MODE_KEY),
     staticDir,
   };

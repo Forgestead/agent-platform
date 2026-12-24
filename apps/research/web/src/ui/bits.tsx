@@ -148,6 +148,8 @@ export function recordHref(tool: string): string {
     case 'propose_experiment':
     case 'record_experiment_result':
       return '/experiments';
+    case 'record_decision':
+      return '/?view=journal';
     case 'propose_claims':
     case 'save_direction':
       return '/start';
@@ -236,11 +238,14 @@ export function AppLink({
   children,
   className,
   title,
+  current = false,
 }: {
   readonly href: string;
   readonly children: ReactNode;
   readonly className?: string;
   readonly title?: string;
+  /** 지금 보고 있는 화면을 가리킨다. */
+  readonly current?: boolean;
 }) {
   const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
@@ -250,7 +255,7 @@ export function AppLink({
     navigate(href);
   };
   return (
-    <a href={appUrl(href)} className={className} title={title} onClick={onClick}>
+    <a href={appUrl(href)} className={className} title={title} aria-current={current ? 'page' : undefined} onClick={onClick}>
       {children}
     </a>
   );

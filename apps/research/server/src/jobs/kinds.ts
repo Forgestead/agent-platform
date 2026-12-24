@@ -147,7 +147,9 @@ const CHAT_TOOLS: readonly ResearchToolName[] = [
   'propose_experiment',
   // 답이 끝나면 진행 에이전트에게 넘어간다. 핵심 주장과 기준을 바꾸는 일은 거기서 사람의 승인을 받는다
   'start_work',
+  'record_decision',
   'find_papers',
+  'find_records',
 ];
 
 /** 「실행」 대화의 기록 도구: 「웹」의 것에서 서버가 URL 을 받아오는 도구를 뺀 것. */
@@ -179,7 +181,7 @@ export const KINDS: Readonly<Record<JobKind, KindSpec>> = {
     timeoutMs: 30 * MINUTE,
     session: 'project',
   }),
-  EXP_PLAN: spec('EXP_PLAN', READ, ['find_papers', 'propose_experiment'], { session: 'experiment' }),
+  EXP_PLAN: spec('EXP_PLAN', READ, ['find_papers', 'find_records', 'propose_experiment'], { session: 'experiment' }),
   // 실험 실행은 experiments/ 의 그 실험 폴더에 코드와 결과를 쓴다 — 앱 관리 자리는 막지 않는다
   EXP_RUN: spec('EXP_RUN', [...READ, ...EDIT, ...SHELL], ['record_experiment_result', 'record_finding'], {
     denyEdits: AUTORUN_EDITS,

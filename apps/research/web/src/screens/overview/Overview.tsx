@@ -14,6 +14,8 @@ import { Chart, Doc, Download, Refresh, Target, Warn } from '../../ui/icons.tsx'
 import { toast } from '../../ui/toast.tsx';
 import { GitNotice } from '../literature/GitNotice.tsx';
 import { SetupBand } from '../start/SetupBand.tsx';
+import { studyView } from '../study/study.ts';
+import { Study } from '../study/Study.tsx';
 import { ClaimCheckCard } from './ClaimCheck.tsx';
 import { DirectionCard } from './Direction.tsx';
 import { FindingsCard } from './Findings.tsx';
@@ -43,11 +45,15 @@ const ALL_RECORDS: readonly RecordKind[] = [
 /**
  * ① 현황: 「확인할 일」(승인 요청, 승인 대기 실험, 대기 후보, 분석 실패가 있을 때만), 연구 질문 한 줄과 「개요」,
  * 지난번 이후, 자동 진행, 단계 진행 바, 숫자 타일, 작업, 방향 점검, 연구 방향, 핵심 발견, 다음 할 일, 실험 지표 차트, 최근 활동, 「현황 정리」.
- * 기록이나 작업이 바뀌면(실시간 알림) 한 장을 다시 읽는다. `/?task=3` 은 작업 하나의 상세다.
+ * 기록이나 작업이 바뀌면(실시간 알림) 한 장을 다시 읽는다. `/?task=3` 은 작업 하나의 상세, `/?view=map` 은 연구 지도(일지 `journal`, 시도 `attempts`)다.
  */
 export function Overview({ projectId }: { readonly projectId: number }) {
   const route = useRoute();
   const taskId = route.tab === 'overview' ? queryId(route.query, 'task') : null;
+  const view = route.tab === 'overview' ? studyView(route.query) : null;
+  if (taskId === null && view !== null) {
+    return <Study key={projectId} projectId={projectId} view={view} month={route.query.get('month')} />;
+  }
   return taskId === null ? <Summary projectId={projectId} /> : <TaskDetail key={taskId} projectId={projectId} taskId={taskId} />;
 }
 

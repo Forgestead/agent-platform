@@ -282,6 +282,7 @@ export class ResearchLoop {
     const claims = [...new Set(tasks.flatMap((t) => targetClaims(snap, t.claims)))].filter((id) => id !== 'CC');
     const row =
       round ?? this.#d.rounds.add({ projectId, trigger: 'user', state: 'WORKING', next: [], claims, taskIds: [], startedAt: this.#now() });
+    this.#mark(projectId, snap);
     this.#d.rounds.update(row, {
       state: 'WORKING',
       reason: plan.reason,
@@ -315,6 +316,7 @@ export class ResearchLoop {
       // 방금 병합한 것까지 본다. 받지 못하면(연결 끊김) 가진 것으로 잰다
       await c.git.fetchMain(root).catch((e: unknown) => log.warn(`연구 ${projectId} 의 main 을 받지 못했습니다: ${(e as Error).message}`));
       const snap = await mainSnapshot(c, root);
+      this.#mark(projectId, snap);
       const after = claimMarks(snap, c.store.verifiedDigests(projectId), round.claims);
       const results = claimResults(
         round.before ?? {},
@@ -327,6 +329,13 @@ export class ResearchLoop {
         this.#d.ask(projectId, ask);
       }
     }
+  }
+
+  /** 주장마다의 지금 기록을 남긴다. 일지가 언제 바뀌었는지 안다. */
+  #mark(projectId: number, snap: GovernanceView): void {
+    const { c } = this.#d;
+    const ids = snap.charter.map((e) => e.id).filter((id) => id !== 'CC');
+    c.marks.record(projectId, claimMarks(snap, c.store.verifiedDigests(projectId), ids), this.#now());
   }
 
   /** 진행 에이전트에게 주는 지금 상태: 주장별 현황, 진전 없는 시도, 최근 바퀴. 숫자는 서버가 센다. */

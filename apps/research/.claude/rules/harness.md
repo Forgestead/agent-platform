@@ -7,6 +7,10 @@ paths:
   - "server/test/research-loop.test.ts"
   - "server/test/study-care.test.ts"
   - "server/src/http/study-routes.ts"
+  - "server/test/study-memory.test.ts"
+  - "server/src/api/study.ts"
+  - "server/src/db/backup.ts"
+  - "web/src/screens/study/**"
   - "server/test/support/study.ts"
   - "server/test/support/harness.ts"
   - "server/src/api/flow.ts"
@@ -70,6 +74,17 @@ paths:
 - 닫은 연구(`project.closed`)는 `study-routes.ts` 의 `closedGuard` 가 바꾸는 요청을 막고, `JobService` 와 `TaskFlow` 가 새 작업을 막는다. 연구 번호가
   주소에 없는 변경 주소를 새로 만들면 `closedGuard` 에 더한다. 닫을 때 끊긴 작업을 취소로 적지 않는다.
 
+## 장기 기억
+
+- 결정 기록(`decisions.ts`)은 고치거나 지우지 않는다. 새 결정이 앞의 것을 `replacedBy` 로 잇는다. 승인 카드로 정한 것은 `requireReplaceable`
+  이 막고, `request_approval` 의 `replaces` 로만 바뀐다(R2).
+- `find_records` 와 작업 자료(`task-notes.ts`)를 검증 역할에 주지 않는다. 만든 쪽의 결론이 들어 있다.
+- 작업 자료가 상한을 넘으면 뺀 수를 적는다. 근거는 반박을 먼저 싣는다. 자리가 모자라 반박이 말없이 빠지지 않게.
+- 작업 트리를 치우기 전에 `kept.ts` 의 `keepResults` 를 거친다. 옮기지 못하면 치우지 않는다. 가져다 놓을 때는 `git check-ignore` 가 무시하는
+  경로만 놓는다(커밋에 섞이지 않게).
+- 지도, 일지, 시도(`research-map.ts`, `journal.ts`)는 순수 계산이고 Claude 를 부르지 않는다. 기록에 없는 글을 지어내지 않는다.
+- 새 기록 종류를 더하면 일지(`journal.ts`)와 `find-records.ts` 에 함께 넣는다.
+
 ## 표시
 
 - 대화 차례, 진행 에이전트의 글, 작업을 한 줄로 합치는 것은 `flow.ts`(`GET /api/projects/:id/flow`)다. 모바일도 같은 것을 읽는다.
@@ -81,5 +96,5 @@ paths:
 
 - 흐름 시험(`server/test/harness-flow.test.ts`)은 진짜 git 과 맨 저장소, 가짜 GitHub(`test/support/study.ts`)로 돈다.
 - 자동 진행 시험(`server/test/research-loop.test.ts`)은 시각을 `setup({ now })` 로 준다. 순수 계산은 진짜 git 없이 본다.
-- 닫기, 점검, 관문, 「지난번 이후」는 `server/test/study-care.test.ts` 다.
+- 닫기, 점검, 관문, 「지난번 이후」는 `server/test/study-care.test.ts`, 결정 기록부터 백업까지는 `server/test/study-memory.test.ts` 다.
 - 병합 뒤 정리와 Manager 알림은 뒤에서 돈다. 시험은 `merged()` 로 알림까지 기다린 뒤 끝낸다(닫힌 DB 오류가 난다).

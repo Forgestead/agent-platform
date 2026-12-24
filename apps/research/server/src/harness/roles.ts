@@ -43,8 +43,10 @@ const WEB = ['WebSearch', 'WebFetch'];
 const SHELL = ['Bash'];
 
 export const ROLE_SPECS: Readonly<Record<Role, RoleSpec>> = {
-  manager: role('manager', READ, ['assign_task', 'request_approval', 'note_followup', 'find_papers'], { defaultModel: 'opus' }),
-  researcher: role('researcher', [...READ, ...EDIT, ...SHELL], ['submit_work', 'start_run', 'run_status', 'find_papers'], {
+  manager: role('manager', READ, ['assign_task', 'request_approval', 'note_followup', 'record_decision', 'find_papers', 'find_records'], {
+    defaultModel: 'opus',
+  }),
+  researcher: role('researcher', [...READ, ...EDIT, ...SHELL], ['submit_work', 'start_run', 'run_status', 'find_papers', 'find_records'], {
     permissionMode: 'acceptEdits',
     sandbox: true,
     edits: true,
@@ -56,24 +58,30 @@ export const ROLE_SPECS: Readonly<Record<Role, RoleSpec>> = {
     defaultModel: 'opus',
     timeoutMs: 60 * MINUTE,
   }),
-  auditor: role('auditor', READ, ['file_audit', 'file_gate', 'find_papers'], { defaultModel: 'opus', timeoutMs: 30 * MINUTE }),
-  literature: role('literature', [...READ, ...EDIT, ...WEB], ['submit_work', 'find_papers'], {
+  auditor: role('auditor', READ, ['file_audit', 'file_gate', 'find_papers', 'find_records'], {
+    defaultModel: 'opus',
+    timeoutMs: 30 * MINUTE,
+  }),
+  literature: role('literature', [...READ, ...EDIT, ...WEB], ['submit_work', 'find_papers', 'find_records'], {
     permissionMode: 'acceptEdits',
     edits: true,
   }),
-  experiment: role('experiment', [...READ, ...EDIT, ...SHELL], ['submit_work', 'start_run', 'run_status', 'find_papers'], {
+  experiment: role('experiment', [...READ, ...EDIT, ...SHELL], ['submit_work', 'start_run', 'run_status', 'find_papers', 'find_records'], {
     permissionMode: 'acceptEdits',
     sandbox: true,
     edits: true,
     timeoutMs: 120 * MINUTE,
   }),
-  analysis: role('analysis', [...READ, ...EDIT, ...SHELL], ['submit_work', 'find_papers'], {
+  analysis: role('analysis', [...READ, ...EDIT, ...SHELL], ['submit_work', 'find_papers', 'find_records'], {
     permissionMode: 'acceptEdits',
     sandbox: true,
     edits: true,
     timeoutMs: 90 * MINUTE,
   }),
-  writer: role('writer', [...READ, ...EDIT], ['submit_work', 'find_papers'], { permissionMode: 'acceptEdits', edits: true }),
+  writer: role('writer', [...READ, ...EDIT], ['submit_work', 'find_papers', 'find_records'], {
+    permissionMode: 'acceptEdits',
+    edits: true,
+  }),
 };
 
 function role(r: Role, builtins: readonly string[], tools: readonly HarnessToolName[], extra: Partial<RoleSpec> = {}): RoleSpec {

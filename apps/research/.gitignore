@@ -32,6 +32,11 @@ logs/
 *.db
 *.db-*
 research-agent.db.before-upgrade
+*.db.part
+
+# 병합한 작업에서 옮겨 둔 원시 결과, 작업 트리
+server/results/
+server/worktrees/
 
 # 시험이나 손으로 만든 연구 폴더
 projects/

@@ -1,0 +1,59 @@
+/* 연구 지도, 연구 일지, 실험 시도(현황에서 연다). 클래스는 모두 sd- 로 시작한다. */
+.sd { display: flex; flex-direction: column; gap: 14px; }
+.sd .screen-h { flex-wrap: wrap; margin: 0; }
+.sd-nav { display: flex; gap: 4px; }
+.sd-nav a { padding: 6px 12px; border-radius: 9px; font-size: 13.5px; font-weight: 600; color: var(--text2); }
+.sd-nav a:hover { background: var(--surface2); text-decoration: none; }
+.sd-nav a.on { background: var(--surface2); color: var(--accent); }
+
+/* 연구 지도 */
+.sd-core h1 { margin: 4px 0 0; font-size: 18px; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+.sd-map { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 14px; align-items: start; }
+.sd-claim { margin: 0; display: flex; align-items: baseline; gap: 8px; font-size: 15px; line-height: 1.5; }
+.sd-claim > b { color: var(--accent); }
+.sd-claim > span:nth-child(2) { flex: 1; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.sd-claim .badge { flex: none; }
+.sd-gaps { margin: 10px 0 0; padding: 8px 12px 8px 28px; border-radius: 10px; background: var(--warnbg); color: var(--warn); font-size: 13px; line-height: 1.6; }
+.sd-parts { margin: 12px 0 0; display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 10px 12px; font-size: 13px; line-height: 1.55; }
+.sd-parts dt { color: var(--muted); font-weight: 600; }
+.sd-parts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.sd-parts ul, .sd section > ul:not([class]) { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.sd-no { color: var(--err); }
+
+/* 연구 일지 */
+.sd-month { flex-wrap: wrap; font-size: 16px; }
+.sd-month select.in { width: auto; }
+.sd-nums { margin: 0 0 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
+.sd-nums dt { font-size: 12.5px; color: var(--muted); }
+.sd-nums dd { margin: 2px 0 0; font-size: 20px; font-weight: 700; }
+.sd-nums dd .hint { display: block; font-weight: 500; }
+.sd-day h2 { margin: 18px 0 4px; font-size: 13.5px; }
+.sd-day > ul { list-style: none; margin: 0; padding: 0; }
+.sd-entry { display: grid; grid-template-columns: 40px 48px minmax(0, 1fr); gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13.5px; line-height: 1.55; }
+.sd-entry > .chip { justify-content: center; padding: 0; }
+.sd-entry.t-bad > .chip { color: var(--err); }
+.sd-entry.t-ok > .chip { color: var(--ok); }
+.sd-entry > div { min-width: 0; overflow-wrap: anywhere; }
+.sd-detail { font-size: 13px; color: var(--text2); }
+.sd-old { text-decoration: line-through; color: var(--muted); }
+
+/* 실험 시도: 이름은 왼쪽에 붙고 점은 옆으로 넘긴다 */
+.sd-key { list-style: none; margin: 12px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--text2); }
+.sd-key li { display: flex; align-items: center; gap: 5px; }
+.sd-att { display: flex; border: 1px solid var(--line); border-radius: 10px; padding: 8px 0; }
+.sd-att-l { list-style: none; margin: 0; padding: 0 12px; flex: none; font-size: 12.5px; border-right: 1px solid var(--line); }
+.sd-att-l li { display: flex; flex-direction: column; justify-content: center; line-height: 1.35; }
+.sd-att-l span { color: var(--muted); font-size: 12px; }
+.sd-att-s { overflow-x: auto; min-width: 0; flex: 1; }
+.sd-att-s svg { display: block; }
+.sd-hit-a { fill: transparent; }
+.sd-hit { cursor: pointer; outline: none; }
+.sd-hit:hover .sd-hit-a, .sd-hit:focus-visible .sd-hit-a { fill: color-mix(in srgb, var(--accent) 14%, transparent); }
+.sd-dot { stroke-width: 2; }
+.sd-dot.r-verified { fill: var(--ok); stroke: var(--ok); }
+.sd-dot.r-done { fill: var(--muted); stroke: var(--muted); }
+.sd-dot.r-failed { fill: var(--surface); stroke: var(--err); }
+.sd-dot.r-open { fill: var(--surface); stroke: var(--run); stroke-dasharray: 3 2; }
+.sd-on { margin: 10px 0 0; min-height: 1.6em; font-size: 13px; }
+@media (max-width: 640px) { .sd-parts { grid-template-columns: minmax(0, 1fr); gap: 3px; } .sd-parts dt { margin-top: 8px; } .sd-entry { grid-template-columns: 48px minmax(0, 1fr); } .sd-entry > .hint { display: none; } }
+@media (forced-colors: active) { .sd-dot { fill: CanvasText; stroke: CanvasText; } .sd-dot.r-failed, .sd-dot.r-open { fill: Canvas; } }

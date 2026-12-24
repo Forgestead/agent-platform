@@ -46,9 +46,14 @@ export function DirectionCard({ projectId, question }: { readonly projectId: num
         연구 방향
         <span className="sp" />
         {core === null ? null : (
-          <button type="button" className="btn sm" onClick={() => setOpen(true)}>
-            기준 문서
-          </button>
+          <>
+            <button type="button" className="btn sm ghost" onClick={() => setOpen(true)}>
+              기준 문서
+            </button>
+            <AppLink href="/?view=map" className="btn sm">
+              연구 지도
+            </AppLink>
+          </>
         )}
       </h2>
       {g === null ? (

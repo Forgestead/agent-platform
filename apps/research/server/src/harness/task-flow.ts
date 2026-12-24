@@ -9,6 +9,7 @@ import { HARNESS_JOB_LABELS, MAX_FIX_ROUNDS, ROLE_LABELS, type Submission, TERMI
 import type { HarnessRunRow, HarnessTaskRow } from '../db/schema.ts';
 import { agentGuide, type AgentRunResult, type HarnessContext, mainSnapshot, runAgent } from './agent-run.ts';
 import { SCOPE, scopeChangeNeedsApproval } from './governance.ts';
+import { bringResults, keepResults } from './kept.ts';
 import { mayStart } from './loop-progress.ts';
 import { issuesText, resumedPrompt, systemPrompt } from './prompts.ts';
 import { publishTask } from './publish.ts';
@@ -151,7 +152,8 @@ export class TaskFlow {
       const toolHost = workerHost(this.#c, task, (sub) => {
         submitted = sub;
       });
-      const base = workPrompt(this.#c, task, input);
+      const notes = input.mode === 'start' ? this.#c.taskNotes(task, await mainSnapshot(this.#c, root)) : '';
+      const base = [workPrompt(this.#c, task, input), notes].filter((t) => t !== '').join('\n\n');
       const prompt = input.resumed === true ? resumedPrompt(base) : base;
       const result = await runAgent(this.#c, ctx, {
         role: task.role,
@@ -212,6 +214,7 @@ export class TaskFlow {
     const branch = `agent/t${task.id}-${task.role}${slug === '' ? '' : `-${slug}`}`;
     const worktree = join(this.#c.home, 'worktrees', `p${task.projectId}`, `t${task.id}`);
     await this.#c.git.addWorktree(root, worktree, branch, base);
+    await bringResults(this.#c, task, worktree);
     return this.#c.store.updateTask(task.id, { branch, worktree, baseSha: base, headSha: base });
   }
 
@@ -375,6 +378,8 @@ export class TaskFlow {
       return;
     }
     try {
+      // git 에 없는 원시 결과를 먼저 옮긴다. 옮기지 못하면 작업 트리를 남긴다
+      this.#c.store.updateTask(task.id, { kept: await keepResults(this.#c, task) });
       await this.#c.git.removeWorktree(this.#c.projects.requireFolder(task.projectId).root, task.worktree);
     } catch (e) {
       log.warn(`작업 #${task.id} 의 작업 트리를 치우지 못했습니다: ${(e as Error).message}`);

@@ -34,6 +34,7 @@ import {
   type Verdict,
   type WorkerRole,
 } from '../api/harness.ts';
+import type { Alternative, DecisionSource } from '../api/study.ts';
 import type { ClaimMark } from '../harness/loop-progress.ts';
 import { project } from './schema.ts';
 
@@ -113,6 +114,8 @@ export const harnessTask = sqliteTable(
     prNumber: integer('pr_number'),
     prUrl: text('pr_url'),
     error: text('error'),
+    /** 작업 트리를 치울 때 옮겨 둔 원시 결과의 폴더(git 에 없는 것). */
+    kept: text('kept'),
     /** 서버를 다시 시작해 이어서 한 횟수. */
     restarts: integer('restarts').notNull().default(0),
     createdAt: created(),
@@ -198,6 +201,8 @@ export const harnessApproval = sqliteTable(
     /** 관문의 확인 자료. */
     brief: text('brief', { mode: 'json' }).$type<GateBrief>(),
     briefState: text('brief_state').$type<BriefState>(),
+    /** 승인하면 뒤집히는 앞의 결정. */
+    replaces: integer('replaces'),
     createdAt: created(),
     decidedAt: time('decided_at'),
   },
@@ -321,6 +326,39 @@ export const harnessVisit = sqliteTable('harness_visit', {
   latest: text('latest', { mode: 'json' }).$type<Record<string, ClaimMark>>().notNull(),
 });
 
+/** 무엇을, 왜, 어떤 길을 버리고 정했는가. 지우지 않고, 뒤집으면 새 결정에 잇는다. */
+export const harnessDecision = sqliteTable(
+  'harness_decision',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    projectId: projectRef(),
+    title: text('title').notNull(),
+    outcome: text('outcome').notNull(),
+    reason: text('reason').notNull(),
+    alternatives: text('alternatives', { mode: 'json' }).$type<Alternative[]>().notNull(),
+    claims: text('claims', { mode: 'json' }).$type<string[]>().notNull(),
+    source: text('source').$type<DecisionSource>().notNull(),
+    approvalId: integer('approval_id'),
+    taskId: integer('task_id'),
+    jobId: integer('job_id'),
+    replacedBy: integer('replaced_by'),
+    createdAt: time('created_at').notNull(),
+  },
+  (t) => [index('idx_harness_decision_project').on(t.projectId, t.id)],
+);
+
+/** 주장별 기록이 바뀐 때마다의 모습. 일지와 달마다의 요약이 이것으로 언제 바뀌었는지 안다. */
+export const harnessMark = sqliteTable(
+  'harness_mark',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    projectId: projectRef(),
+    marks: text('marks', { mode: 'json' }).$type<Record<string, ClaimMark>>().notNull(),
+    createdAt: time('created_at').notNull(),
+  },
+  (t) => [index('idx_harness_mark_project').on(t.projectId, t.id)],
+);
+
 /** 대화에서 나와 진행 에이전트에게 넘긴 할 일. 답이 끝나면 저절로 넘어간다. */
 export const harnessHandoff = sqliteTable(
   'harness_handoff',
@@ -342,6 +380,8 @@ export const harnessHandoff = sqliteTable(
   (t) => [index('idx_harness_handoff_project').on(t.projectId, t.id)],
 );
 
+export type HarnessDecisionRow = typeof harnessDecision.$inferSelect;
+export type HarnessMarkRow = typeof harnessMark.$inferSelect;
 export type HarnessAuditRow = typeof harnessAudit.$inferSelect;
 export type HarnessVisitRow = typeof harnessVisit.$inferSelect;
 export type HarnessRoundRow = typeof harnessRound.$inferSelect;
