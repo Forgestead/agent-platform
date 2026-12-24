@@ -31,6 +31,7 @@ import { PLATFORMS_PATH } from '@api/peers.ts';
 import type { CandidateState, ChatMode, CloseReason, JobKind, Stage, Verdict } from '@api/research.ts';
 import type { SetupBrief, SetupView } from '@api/setup.ts';
 import type { AttemptsView, BackupView, JournalView, ResearchMap } from '@api/study.ts';
+import type { AiUseView, SubmissionBoard, SubmissionResult } from '@api/submission.ts';
 import type {
   AcceptView,
   ActiveJobsView,
@@ -332,6 +333,26 @@ export const api = {
       post<PaperView>(`/api/projects/${projectId}/paper/accept`, { key, reason }),
     freeze: (projectId: number, label: string, digest: string) =>
       post<PaperView>(`/api/projects/${projectId}/paper/versions`, { label, digest }),
+  },
+  submission: {
+    board: (projectId: number, signal?: AbortSignal) => get<SubmissionBoard>(`/api/projects/${projectId}/submission`, signal),
+    add: (projectId: number, input: { name: string; url: string; notice: string }) =>
+      post<SubmissionBoard>(`/api/projects/${projectId}/venues`, input),
+    /** `deadline` 이 null 이면 공고에서 다시 읽는다. */
+    update: (projectId: number, venueId: number, input: { name: string; url: string; notice: string; deadline?: string | null }) =>
+      call<SubmissionBoard>('PATCH', `/api/projects/${projectId}/venues/${venueId}`, input),
+    remove: (projectId: number, venueId: number) => call<SubmissionBoard>('DELETE', `/api/projects/${projectId}/venues/${venueId}`),
+    read: (projectId: number, venueId: number) => post<SubmissionBoard>(`/api/projects/${projectId}/venues/${venueId}/read`),
+    form: (projectId: number, venueId: number, versionId: number) =>
+      post<SubmissionBoard>(`/api/projects/${projectId}/venues/${venueId}/form`, { versionId }),
+    sent: (projectId: number, venueId: number, input: { versionId: number; on: string; known: boolean }) =>
+      post<SubmissionBoard>(`/api/projects/${projectId}/venues/${venueId}/submissions`, input),
+    decide: (projectId: number, id: number, input: { result: SubmissionResult | null; on: string; note: string }) =>
+      call<SubmissionBoard>('PATCH', `/api/projects/${projectId}/submissions/${id}`, input),
+    removeSent: (projectId: number, id: number) => call<SubmissionBoard>('DELETE', `/api/projects/${projectId}/submissions/${id}`),
+    aiUse: (projectId: number, signal?: AbortSignal) => get<AiUseView>(`/api/projects/${projectId}/paper/ai-use`, signal),
+    checklistUrl: (projectId: number, venueId: number) => `/api/projects/${projectId}/venues/${venueId}/checklist.md`,
+    filesUrl: (projectId: number, no: number) => `/api/projects/${projectId}/paper/versions/${no}/files.zip`,
   },
   harness: {
     status: (projectId: number, signal?: AbortSignal) => get<HarnessStatusView>(`/api/projects/${projectId}/harness`, signal),

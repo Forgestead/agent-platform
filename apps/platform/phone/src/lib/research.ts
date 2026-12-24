@@ -243,6 +243,7 @@ const JOB_KINDS: Readonly<Record<string, string>> = {
   H_VERIFY: '검증',
   H_AUDIT: '진행 점검',
   H_PAPER: '원고 점검',
+  H_SUBMIT: '투고 준비',
 };
 const ROLES: Readonly<Record<string, string>> = {
   researcher: '연구',
@@ -309,7 +310,7 @@ export function runBadge(r: Pick<LabRun, 'state' | 'stateLabel' | 'check'>): { r
 export const HOME_PROJECTS_MAX = 6;
 const JOBS_PER_PROJECT = 8;
 /** 홈의 최근 작업에서 빼는 종류: 화면에서 주고받는 대화와 에이전트의 역할 차례 */
-const CHAT_LIKE = new Set(['CHAT', 'CHAT_RUN', 'H_MANAGER', 'H_WORK', 'H_VERIFY', 'H_AUDIT', 'H_PAPER']);
+const CHAT_LIKE = new Set(['CHAT', 'CHAT_RUN', 'H_MANAGER', 'H_WORK', 'H_VERIFY', 'H_AUDIT', 'H_PAPER', 'H_SUBMIT']);
 
 /** 작업 이름. 이름 앞의 종류(「실험 실행: 」)는 화면이 따로 보이므로 뺀다 */
 export function jobTitle(j: Pick<ResearchJob, 'kind' | 'title'>): string {

@@ -55,6 +55,31 @@ export function shellStatus(s: Services): Status {
     for (const a of s.harnessStore.approvals(p.id).filter((x) => x.state === 'PENDING')) {
       turns.push({ id: `approval-${a.id}`, title: a.title, href: home, at: a.createdAt.toISOString(), ask: '연구 결정', place: p.name });
     }
+    const submit = s.submission.shell(p.id);
+    for (const { venue, form } of submit.ready) {
+      turns.push({
+        id: `submit-${venue.id}-${form.versionId}`,
+        title: venue.deadline === null ? venue.name : `${venue.name} (마감 ${venue.deadline})`,
+        href: `${home}&view=submit`,
+        at: (form.endedAt ?? form.createdAt).toISOString(),
+        ask: '논문 제출',
+        place: p.name,
+      });
+    }
+    for (const { venue, days, left } of submit.due) {
+      const at = new Date(`${venue.deadline}T00:00:00`);
+      at.setDate(at.getDate() - days);
+      notices.push({
+        // 마감이 바뀌면 다시 알린다
+        id: `deadline-${venue.id}-${venue.deadline}-${days}`,
+        title: left === 0 ? `${venue.name} 투고 마감일입니다` : `${venue.name} 투고 마감 ${left}일 전입니다`,
+        href: `${home}&view=submit`,
+        at: at.toISOString(),
+        level: days <= 3 ? 'warn' : 'info',
+        push: '투고 마감',
+        pushKind: 'confirm',
+      });
+    }
     for (const r of s.harnessStore
       .activeRuns()
       .filter((x) => x.projectId === p.id && x.wait !== null && x.wait.kind !== 'agents' && x.wait.kind !== 'hours')) {
@@ -162,7 +187,7 @@ function jobHref(j: JobRow): string {
   const input = (j.input ?? {}) as { readonly referenceId?: unknown; readonly experimentId?: unknown; readonly taskId?: unknown };
   const at = (path: string, key?: string, id?: unknown): string =>
     `${path}?project=${j.scope}${key !== undefined && typeof id === 'number' ? `&${key}=${id}` : ''}`;
-  switch (j.kind as JobKind | 'H_MANAGER' | 'H_WORK' | 'H_VERIFY' | 'H_AUDIT' | 'H_PAPER') {
+  switch (j.kind as JobKind | 'H_MANAGER' | 'H_WORK' | 'H_VERIFY' | 'H_AUDIT' | 'H_PAPER' | 'H_SUBMIT') {
     case 'ANALYZE':
       return at('/literature', 'ref', input.referenceId);
     case 'COMPARE':
@@ -185,6 +210,10 @@ function jobHref(j: JobRow): string {
     case 'H_WORK':
     case 'H_VERIFY':
       return at('/', 'task', input.taskId);
+    case 'H_PAPER':
+      return `${at('/')}&view=paper`;
+    case 'H_SUBMIT':
+      return `${at('/')}&view=submit`;
     default:
       return at('/');
   }

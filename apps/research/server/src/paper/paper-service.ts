@@ -1,7 +1,3 @@
-import { mkdirSync, rmSync } from 'node:fs';
-import { cp } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
-
 import { UsageLimitError } from '@forgestead/agent-core/claude/types.ts';
 import type { JobContext } from '@forgestead/agent-core/jobs/queue.ts';
 import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
@@ -17,6 +13,7 @@ import { PATHS } from '../harness/governance.ts';
 import { type HarnessToolHost, refusingHost } from '../harness/harness-tools.ts';
 import { systemPrompt } from '../harness/prompts.ts';
 import type { GovernanceSnapshot } from '../harness/snapshot.ts';
+import { atDesk } from './desk.ts';
 import { isPaperText, manuscriptDigest, type PaperFile, type Sentence, sentencesOf } from './manuscript.ts';
 import { omissionsPrompt, REVIEW_SYSTEM, reviewPrompt, traceNotice, tracePrompt } from './paper-prompts.ts';
 import { answerProblem, toCheck } from './paper-rules.ts';
@@ -397,25 +394,15 @@ export class PaperService {
     });
   }
 
-  /** 원고를 둔 자리의 파일만 꺼낸 폴더에서 읽힌다. 연구 폴더, 기준 문서, 지난 기록은 닿지 않는다. */
+  /** 원고를 둔 자리의 파일만 꺼낸 폴더에서 읽힌다. */
   async #review(pass: PaperPassRow, ctx: JobContext): Promise<string> {
     const { c, store } = this.#d;
     const { projectId } = pass;
     const { root } = c.projects.requireFolder(projectId);
     const m = await this.manuscript(projectId);
-    const base = join(c.home, 'worktrees', `p${projectId}`);
-    const tree = join(base, `paper-${pass.id}-tree`);
-    const desk = join(base, `paper-${pass.id}`);
     let filed: ReviewResult | null = null;
-    try {
-      await c.git.removeWorktree(root, tree);
-      await c.git.addDetached(root, tree, m.sha);
-      rmSync(desk, { recursive: true, force: true });
-      for (const path of (await c.git.listFiles(root, m.sha, m.places)).filter(forReviewer)) {
-        mkdirSync(dirname(join(desk, path)), { recursive: true });
-        await cp(join(tree, path), join(desk, path), { verbatimSymlinks: true });
-      }
-      await runAgent(c, ctx, {
+    await atDesk(c, { projectId, root, name: `paper-${pass.id}`, sha: m.sha, places: m.places }, (desk) =>
+      runAgent(c, ctx, {
         role: 'reviewer',
         tools: ['file_review'],
         projectId,
@@ -431,11 +418,8 @@ export class PaperService {
         },
         session: null,
         allowProtected: false,
-      });
-    } finally {
-      await c.git.removeWorktree(root, tree).catch((e: unknown) => log.warn(`심사 폴더를 치우지 못했습니다: ${(e as Error).message}`));
-      rmSync(desk, { recursive: true, force: true });
-    }
+      }),
+    );
     const review = filed as ReviewResult | null;
     if (review === null) {
       throw new Error('모의 심사가 심사평(file_review) 없이 끝났습니다.');
@@ -450,11 +434,6 @@ export class PaperService {
     }
     return review.summary;
   }
-}
-
-/** 심사자에게 줄 파일. 에이전트 지침과 메모는 뺀다. */
-function forReviewer(path: string): boolean {
-  return !/(^|\/)(CLAUDE|AGENTS|README)\.md$|(^|\/)\./i.test(path);
 }
 
 export function paperPlaces(text: string | null): string[] {

@@ -20,8 +20,10 @@ export function roles(turns: {
   tracer?: Turn[];
   omissions?: Turn[];
   reviewer?: Turn[];
+  venue?: Turn[];
+  form?: Turn[];
 }) {
-  const used = { manager: 0, worker: 0, blind: 0, verifier: 0, auditor: 0, tracer: 0, omissions: 0, reviewer: 0 };
+  const used = { manager: 0, worker: 0, blind: 0, verifier: 0, auditor: 0, tracer: 0, omissions: 0, reviewer: 0, venue: 0, form: 0 };
   return async (request: ClaudeRunRequest, tools: FakeTools) => {
     const allowed = request.allowedTools ?? [];
     const role = allowed.includes('mcp__harness__assign_task')
@@ -38,7 +40,11 @@ export function roles(turns: {
                 ? 'omissions'
                 : allowed.includes('mcp__harness__file_review')
                   ? 'reviewer'
-                  : 'worker';
+                  : allowed.includes('mcp__harness__file_venue')
+                    ? 'venue'
+                    : allowed.includes('mcp__harness__file_form')
+                      ? 'form'
+                      : 'worker';
     const list = turns[role] ?? [];
     const turn = list[used[role]++];
     await turn?.(request, tools);

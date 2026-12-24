@@ -6,6 +6,7 @@ import type { JobService } from '../jobs/job-service.ts';
 import type { PaperService } from '../paper/paper-service.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import type { LiteratureRunService } from '../reference/literature-run.ts';
+import type { SubmissionService } from '../submission/submission-service.ts';
 import type { HarnessService } from './harness-service.ts';
 import type { RunService } from './runs.ts';
 import type { HarnessStore } from './store.ts';
@@ -17,6 +18,7 @@ interface ClosingDeps {
   readonly store: HarnessStore;
   readonly harness: HarnessService;
   readonly paper: PaperService;
+  readonly submission: SubmissionService;
   readonly runs: RunService;
   readonly jobs: JobService;
   readonly literature: LiteratureRunService;
@@ -55,7 +57,7 @@ export class StudyClosing {
 
   /** 자동 진행을 켜 두었던 연구는 일시정지로 연다. 바로 일을 시작하지 않고 사람이 「재개」를 누른다. */
   reopen(projectId: number): void {
-    const { projects, store, harness, paper } = this.#d;
+    const { projects, store, harness, paper, submission } = this.#d;
     const { closed } = projects.get(projectId);
     if (closed === null) {
       throw new ConflictError('닫은 연구가 아닙니다.');
@@ -64,5 +66,6 @@ export class StudyClosing {
     store.updateSettings(projectId, { auto: closed.auto === 'OFF' ? 'OFF' : 'PAUSED' });
     harness.resume(projectId);
     paper.recover(projectId);
+    submission.recover(projectId);
   }
 }

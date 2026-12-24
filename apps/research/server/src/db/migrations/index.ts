@@ -21,6 +21,7 @@ import m16 from './0016_research_loop.sql' with { type: 'text' };
 import m17 from './0017_study_care.sql' with { type: 'text' };
 import m18 from './0018_study_memory.sql' with { type: 'text' };
 import m19 from './0019_paper.sql' with { type: 'text' };
+import m20 from './0020_submission.sql' with { type: 'text' };
 
 /** 적용 순서대로. 이미 배포한 항목은 고치거나 지우지 않는다. */
 export const MIGRATIONS: readonly Migration[] = [
@@ -44,4 +45,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { tag: '0017_study_care', sql: m17 },
   { tag: '0018_study_memory', sql: m18 },
   { tag: '0019_paper', sql: m19 },
+  { tag: '0020_submission', sql: m20 },
 ];

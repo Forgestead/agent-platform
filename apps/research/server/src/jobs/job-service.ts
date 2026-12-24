@@ -42,6 +42,8 @@ export interface JobServiceDeps {
   readonly claims?: (projectId: number) => Promise<readonly ClaimRef[]>;
   /** 주장을 판정할 확정된 기준(`HandlerDeps.criteria`). */
   readonly criteria?: (projectId: number, claims: readonly string[]) => Promise<readonly string[]>;
+  /** 쓴 모델 남기기(`HandlerDeps.noteUse`). */
+  readonly noteUse?: (projectId: number, use: string, model: string) => void;
   /** 이 PC 에서 재는 실험이 도는 동안 비켜선다. */
   readonly gate?: MeasureGate;
   /** 샌드박스 셸의 git 사용자(시험이 바꾼다). 없으면 호스트의 git 전역 설정. */
@@ -66,7 +68,7 @@ const EVENT_PAGE = 2000;
  * 긴 작업(실험 실행, 작업은 2시간까지)과 나란히 도는 줄. 대화의 두 모드는 세션 하나를 이어 쓰므로 한 줄에서 차례를 지키고,
  * Manager 와 점검, 「새 연구 시작하기」는 연구 폴더를 읽기만 하므로 따로 둔다.
  */
-export const SIDE_LANES: readonly (readonly string[])[] = [CHAT_KINDS, ['H_MANAGER'], ['H_AUDIT', 'H_PAPER'], SETUP_KINDS];
+export const SIDE_LANES: readonly (readonly string[])[] = [CHAT_KINDS, ['H_MANAGER'], ['H_AUDIT', 'H_PAPER', 'H_SUBMIT'], SETUP_KINDS];
 
 /** 대화 한 번이 남긴 것(「이번에 남긴 기록」의 칩). */
 export interface ChatOutcome {
@@ -100,6 +102,7 @@ export class JobService {
       ...(deps.teamNote === undefined ? {} : { teamNote: deps.teamNote }),
       ...(deps.claims === undefined ? {} : { claims: deps.claims }),
       ...(deps.criteria === undefined ? {} : { criteria: deps.criteria }),
+      ...(deps.noteUse === undefined ? {} : { noteUse: deps.noteUse }),
       ...(deps.gitIdentity === undefined ? {} : { gitIdentity: deps.gitIdentity }),
       ...(deps.shellDenyPaths === undefined ? {} : { shellDenyPaths: deps.shellDenyPaths }),
       ...(deps.forkSession === undefined ? {} : { forkSession: deps.forkSession }),

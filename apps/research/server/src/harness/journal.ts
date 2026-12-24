@@ -10,6 +10,7 @@ import {
 import { RECOMMENDATION_LABELS } from '../api/paper.ts';
 import { EXPERIMENT_STATUS_LABELS, VERDICT_LABELS } from '../api/research.ts';
 import type { JournalEntry, JournalView, MonthSummary } from '../api/study.ts';
+import { SUBMISSION_RESULT_LABELS } from '../api/submission.ts';
 import type {
   ExperimentRow,
   FindingRow,
@@ -21,6 +22,7 @@ import type {
   PaperPassRow,
   PaperVersionRow,
   ReferenceRow,
+  SubmissionRow,
 } from '../db/schema.ts';
 import { decisionView } from './decisions.ts';
 import type { ClaimMark } from './loop-progress.ts';
@@ -37,6 +39,9 @@ export interface JournalData {
   readonly audits: readonly HarnessAuditRow[];
   readonly passes: readonly PaperPassRow[];
   readonly versions: readonly PaperVersionRow[];
+  readonly submissions: readonly SubmissionRow[];
+  /** 투고처의 이름. */
+  readonly venues: ReadonlyMap<number, string>;
   readonly findings: readonly FindingRow[];
   readonly references: readonly ReferenceRow[];
 }
@@ -46,6 +51,9 @@ export const monthOf = (at: number | Date): string => {
   const d = new Date(at);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 };
+
+/** 날짜만 아는 것은 그날 낮에 놓는다. */
+const noon = (day: string): number => new Date(`${day}T12:00:00`).getTime();
 
 const EMPTY = { claims: [], taskId: null, experimentId: null, runId: null, decision: null } as const;
 
@@ -147,6 +155,30 @@ function entries(d: JournalData): JournalEntry[] {
       detail: `${v.files.join(', ')} (커밋 ${v.sha.slice(0, 7)})`,
       tone: 'ok',
     })),
+    ...d.submissions.flatMap((s): JournalEntry[] => {
+      const name = d.venues.get(s.venueId) ?? '';
+      const no = d.versions.find((v) => v.id === s.versionId)?.no;
+      const sent = {
+        ...EMPTY,
+        kind: 'paper',
+        at: noon(s.on),
+        title: `투고: ${name}`,
+        detail: `투고본 ${no ?? ''} 제출`,
+        tone: 'ok',
+      } as const;
+      return s.result === null || s.decidedOn === null
+        ? [sent]
+        : [
+            {
+              ...sent,
+              at: noon(s.decidedOn),
+              title: `투고 결과: ${SUBMISSION_RESULT_LABELS[s.result]}`,
+              detail: [name, s.note].filter((t) => t !== '').join('. '),
+              tone: s.result === 'ACCEPTED' ? 'ok' : 'wait',
+            },
+            sent,
+          ];
+    }),
     ...d.audits
       .filter((a) => a.state === 'DONE')
       .map((a): JournalEntry => ({

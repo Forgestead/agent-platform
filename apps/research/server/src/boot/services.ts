@@ -55,6 +55,8 @@ import { lookupPapers, type PaperQuery } from '../reference/paper-lookup.ts';
 import { ReferenceService } from '../reference/reference-service.ts';
 import { SetupFlow } from '../setup/setup-flow.ts';
 import { SetupStore } from '../setup/setup-store.ts';
+import { SubmissionService } from '../submission/submission-service.ts';
+import { SubmissionStore } from '../submission/submission-store.ts';
 import type { ToolServices } from '../tools/research-tools.ts';
 import { PaperWatchService } from '../watch/paper-watch.ts';
 import { appProgram } from './program.ts';
@@ -75,6 +77,8 @@ export interface Services extends ToolServices {
   readonly memory: StudyMemory;
   /** 원고 점검, 모의 심사, 투고본. */
   readonly paper: PaperService;
+  /** 투고처, 양식 점검, 제출 파일, 투고 기록. */
+  readonly submission: SubmissionService;
   readonly backup: BackupService;
   /** 실험을 돌릴 서버의 등록과 연결 확인. */
   readonly servers: ServerService;
@@ -184,6 +188,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
   // 후보 「추가」로 받은 PDF 의 분석 접수는 작업 서비스가 한다(만든 뒤에 잇는다)
   let jobs: JobService | null = null;
   let harness: HarnessService | null = null;
+  let submission: SubmissionService | null = null;
   const candidates = new CandidateService(db, recordEvents, projects, references, {
     download: options.download ?? ((url) => downloadPdf(url)),
     ...(options.lookup === undefined ? {} : { lookup: options.lookup }),
@@ -226,6 +231,9 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
   const marks = new MarkStore(db);
   const audits = new AuditStore(db, recordEvents);
   const papers = new PaperStore(db, recordEvents);
+  const submissions = new SubmissionStore(db, recordEvents);
+  const noteUse = (projectId: number, use: string, model: string) =>
+    submissions.noteUse(projectId, use, model, new Date(options.now?.() ?? Date.now()));
   const executable = config.claudeExecutable;
   const run: RunClaude = options.runClaude ?? ((request) => runClaude(request, executable === null ? {} : { executable }));
   // 샌드박스 셸이 플랫폼 알림 폴더(토큰이 든 세 제품의 알림)를 읽거나 고치지 못하게. 기본 자리(~/.forgestead)는
@@ -240,6 +248,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
     model: config.model,
     effort: config.effort,
     shellDenyPaths,
+    noteUse,
     claims: async (projectId) => liveClaims((await harness?.governance(projectId))?.charter ?? []),
     criteria: async (projectId, claims) => {
       return (await harness?.criteria(projectId, claims)) ?? [];
@@ -301,7 +310,14 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
       }),
     decisions,
     marks,
-    paperNote: (projectId) => paperNote(papers.passes(projectId, 'trace', 1)[0], papers.passes(projectId, 'review', 1)[0]),
+    paperNote: async (projectId) =>
+      [
+        paperNote(papers.passes(projectId, 'trace', 1)[0], papers.passes(projectId, 'review', 1)[0]),
+        (await submission?.note(projectId)) ?? '',
+      ]
+        .filter((t) => t !== '')
+        .join('\n'),
+    noteUse,
   };
   harness = new HarnessService(context, tools.handoffs, new RoundStore(db, recordEvents), audits, options.now);
   const ready = harness;
@@ -312,6 +328,15 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
     notify: (projectId, text) => ready.notifyManager(projectId, text),
     now: options.now,
   });
+  submission = new SubmissionService({
+    c: context,
+    store: submissions,
+    paper,
+    papers,
+    notify: (projectId, text) => ready.notifyManager(projectId, text),
+    now: options.now,
+  });
+  const submitting = submission;
   jobs.events.subscribe((m) => {
     if (m.type === 'job' && isFinished(m.job.status) && (m.job.kind === 'EXP_PLAN' || CHAT_KINDS.some((k) => k === m.job.kind))) {
       afterPlan(m.job, { jobs: queued, harness: ready, experiments });
@@ -337,7 +362,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
   });
   const watch = new PaperWatchService(db, recordEvents, projects, candidates, jobs);
   const literature = new LiteratureRunService(db, recordEvents, { projects, references, candidates, jobs }, options.lookupPauseMs);
-  const closing = new StudyClosing({ projects, store: harnessStore, harness, paper, runs, jobs, literature });
+  const closing = new StudyClosing({ projects, store: harnessStore, harness, paper, submission, runs, jobs, literature });
   const memory = new StudyMemory({
     store: harnessStore,
     harness,
@@ -345,6 +370,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
     marks,
     audits,
     papers,
+    submissions,
     experiments,
     records,
     references,
@@ -373,6 +399,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
     harnessStore,
     memory,
     paper,
+    submission: submitting,
     backup,
     runs,
     closing,
@@ -404,6 +431,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
       services.harness.recover();
       for (const { id } of projects.list().filter((p) => p.closed === null)) {
         services.paper.recover(id);
+        services.submission.recover(id);
       }
       if (closed.length > 0) {
         log.warn(`앞 실행에서 끝나지 않은 작업 ${closed.length}개를 닫았습니다.`);
@@ -419,6 +447,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
           services.harness.loop.tick();
           await services.harness.audits.tick();
           await services.paper.tick();
+          await services.submission.tick();
         },
         { initialDelayMs: 60_000, delayMs: 60_000 },
       );
@@ -431,6 +460,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
       services.literature.close();
       services.harness.close();
       services.paper.close();
+      services.submission.close();
       await Promise.all([services.jobs.close(), services.maintain.close()]);
     },
   };

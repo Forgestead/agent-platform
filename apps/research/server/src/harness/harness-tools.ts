@@ -29,6 +29,7 @@ import {
   type SentenceInput,
 } from '../paper/paper-tools.ts';
 import { FIND_PAPERS_ABOUT, findPapersShape, type PaperQuery } from '../reference/paper-lookup.ts';
+import { fileFormShape, fileVenueShape, type FormInput, type VenueInput } from '../submission/submission-tools.ts';
 import { FIND_RECORDS_ABOUT, findRecordsShape, type RecordQuery } from './find-records.ts';
 
 /** 하네스 앱 안 MCP 서버 이름. 도구 이름은 `mcp__harness__<도구>`. */
@@ -39,6 +40,8 @@ export const HARNESS_TOOL_NAMES = [
   'check_sentences',
   'file_omissions',
   'file_review',
+  'file_venue',
+  'file_form',
   'request_approval',
   'note_followup',
   'submit_work',
@@ -98,6 +101,10 @@ export interface HarnessToolHost {
   checkSentences(input: { readonly sentences: readonly SentenceInput[] }): string;
   fileOmissions(input: { readonly omissions: readonly OmissionInput[] }): string;
   fileReview(input: ReviewInput): string;
+  /** 투고처의 규정. */
+  fileVenue(input: VenueInput): string;
+  /** 투고본이 규정에 맞는지. */
+  fileForm(input: FormInput): string;
   findPapers(query: PaperQuery): string;
   findRecords(query: RecordQuery): string;
   recordDecision(input: DecisionArgs): string;
@@ -131,6 +138,8 @@ export function refusingHost(reason: string): HarnessToolHost {
     checkSentences: refuse,
     fileOmissions: refuse,
     fileReview: refuse,
+    fileVenue: refuse,
+    fileForm: refuse,
     findPapers: refuse,
     findRecords: refuse,
     recordDecision: refuse,
@@ -339,6 +348,18 @@ export function createHarnessServer(host: HarnessToolHost, names: readonly Harne
       '심사평을 낸다. 한 번만 부른다.',
       fileReviewShape,
       wrap('file_review', (a) => host.fileReview(a)),
+    ),
+    file_venue: tool(
+      'file_venue',
+      '투고처의 규정을 정리해 낸다. 한 번만 부른다. 거절되면 까닭을 보고 고쳐 다시 낸다.',
+      fileVenueShape,
+      wrap('file_venue', (a) => host.fileVenue(a)),
+    ),
+    file_form: tool(
+      'file_form',
+      '투고본이 규정마다 맞는지 본 것을 낸다. 한 번만 부른다.',
+      fileFormShape,
+      wrap('file_form', (a) => host.fileForm(a)),
     ),
     file_report: tool(
       'file_report',

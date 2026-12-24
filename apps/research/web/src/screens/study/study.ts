@@ -7,6 +7,7 @@ export const STUDY_VIEWS = [
   { id: 'journal', label: '연구 일지' },
   { id: 'attempts', label: '실험 시도' },
   { id: 'paper', label: '원고' },
+  { id: 'submit', label: '투고' },
 ] as const;
 export type StudyViewId = (typeof STUDY_VIEWS)[number]['id'];
 
