@@ -4,9 +4,12 @@ import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import type {
   ApprovalKind,
   ApprovalState,
+  BlindValue,
+  Comparison,
   HandoffState,
   RecheckItem,
   ReportIssue,
+  RunPurpose,
   RunState,
   Submission,
   TaskState,
@@ -102,10 +105,47 @@ export const harnessReport = sqliteTable(
     summary: text('summary').notNull(),
     issues: text('issues', { mode: 'json' }).$type<ReportIssue[]>().notNull(),
     rechecks: text('rechecks', { mode: 'json' }).$type<RecheckItem[]>().notNull(),
+    /** 먼저 계산한 값과의 비교. 0.23.0 전의 보고서는 null. */
+    compared: text('compared', { mode: 'json' }).$type<Comparison[]>(),
     jobId: integer('job_id'),
     createdAt: created(),
   },
   (t) => [index('idx_harness_report_task').on(t.taskId, t.id)],
+);
+
+/** 결론을 가린 검증이 원시 결과에서 먼저 계산한 값. 제출과 비교하기 전에 남겨 나중에 맞추지 못하게 한다. */
+export const harnessBlind = sqliteTable(
+  'harness_blind',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    taskId: integer('task_id')
+      .notNull()
+      .references(() => harnessTask.id, { onDelete: 'cascade' }),
+    iteration: integer('iteration').notNull(),
+    /** 계산에 쓴 원시 결과의 지문. */
+    key: text('key').notNull(),
+    values: text('values', { mode: 'json' }).$type<BlindValue[]>().notNull(),
+    judgement: text('judgement').notNull(),
+    blocked: text('blocked').notNull(),
+    jobId: integer('job_id'),
+    createdAt: created(),
+  },
+  (t) => [index('idx_harness_blind_task').on(t.taskId, t.id)],
+);
+
+/** 검증을 통과한 근거 항목. 지문이 지금 문서의 항목과 같을 때만 검증된 것이다. */
+export const harnessEvidenceCheck = sqliteTable(
+  'harness_evidence_check',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    projectId: projectRef(),
+    evidenceId: text('evidence_id').notNull(),
+    digest: text('digest').notNull(),
+    taskId: integer('task_id'),
+    reportId: integer('report_id'),
+    createdAt: created(),
+  },
+  (t) => [index('idx_harness_evidence_check_project').on(t.projectId, t.digest)],
 );
 
 /** 사람 승인 요청. 상태를 바꾸는 것은 화면의 사람 요청뿐이다(에이전트 도구에는 없다). */
@@ -139,6 +179,11 @@ export const harnessRun = sqliteTable(
     params: text('params', { mode: 'json' }).$type<Record<string, string>>().notNull(),
     command: text('command', { mode: 'json' }).$type<string[]>().notNull(),
     executor: text('executor').notNull(),
+    /** 판정용인가 탐색용인가. 0.23.0 전의 실행은 null. */
+    purpose: text('purpose').$type<RunPurpose>(),
+    /** 이 실험이 받치는 주장과 그것을 판정하는 기준. */
+    claims: text('claims', { mode: 'json' }).$type<string[]>(),
+    criteria: text('criteria', { mode: 'json' }).$type<string[]>(),
     state: text('state').$type<RunState>().notNull().default('STARTING'),
     /** 결과 폴더(저장소 기준 상대 경로). */
     runDir: text('run_dir').notNull(),
@@ -193,6 +238,7 @@ export const harnessHandoff = sqliteTable(
 export type HarnessHandoffRow = typeof harnessHandoff.$inferSelect;
 export type HarnessProjectRow = typeof harnessProject.$inferSelect;
 export type HarnessTaskRow = typeof harnessTask.$inferSelect;
+export type HarnessBlindRow = typeof harnessBlind.$inferSelect;
 export type HarnessReportRow = typeof harnessReport.$inferSelect;
 export type HarnessApprovalRow = typeof harnessApproval.$inferSelect;
 export type HarnessRunRow = typeof harnessRun.$inferSelect;

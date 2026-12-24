@@ -40,6 +40,8 @@ export interface GitOps {
   /** `origin/main` 을 받아 그 커밋을 돌려준다. */
   fetchMain(root: string): Promise<string>;
   addWorktree(root: string, path: string, branch: string, base: string): Promise<void>;
+  /** 브랜치 없이 그 커밋만 꺼낸 작업 트리. */
+  addDetached(root: string, path: string, base: string): Promise<void>;
   removeWorktree(root: string, path: string): Promise<void>;
   /** 작업 트리에서 바뀐 파일(새 파일, 지운 파일 포함). */
   changedFiles(worktree: string): Promise<string[]>;
@@ -107,6 +109,10 @@ export class LocalGit implements GitOps {
 
   async addWorktree(root: string, path: string, branch: string, base: string): Promise<void> {
     await must(['worktree', 'add', '-q', '-b', branch, path, base], root);
+  }
+
+  async addDetached(root: string, path: string, base: string): Promise<void> {
+    await must(['worktree', 'add', '-q', '--detach', path, base], root);
   }
 
   async removeWorktree(root: string, path: string): Promise<void> {

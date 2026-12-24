@@ -29,6 +29,21 @@ test('검증 에이전트: 편집 도구 금지, 셸은 작업 트리 전체 쓰
   expect(r.model).toBe('opus');
 });
 
+test('결론을 가린 검증: 계산한 값만 내고, 만든 쪽의 폴더와 git 기록을 셸에 열지 않는다(R4)', () => {
+  const r = requestForRole({
+    ...base,
+    role: 'verifier',
+    tempDir: '/tmp/ra-x',
+    cwd: '/tmp/blind',
+    blind: { hide: ['/tmp/study', '/tmp/wt'] },
+  });
+  expect(r.allowedTools).toContain('mcp__harness__record_blind');
+  expect(r.allowedTools).not.toContain('mcp__harness__file_report');
+  expect(r.sandbox?.filesystem?.denyRead).toEqual(expect.arrayContaining(['/tmp/study', '/tmp/wt']));
+  expect(r.sandbox?.filesystem?.allowRead).toContain('/tmp/blind');
+  expect(r.sandbox?.filesystem?.allowRead?.some((p) => p.endsWith('/.git'))).toBe(false);
+});
+
 test('작업자: 보호 파일 편집은 승인 없이는 금지, 승인된 작업은 풀린다(R2)', () => {
   const r = requestForRole({ ...base, role: 'writer', tempDir: null });
   for (const rule of protectedEdits()) {

@@ -5,7 +5,7 @@ import type { Hono } from 'hono';
 import type { HarnessTaskDetail } from '../api/harness.ts';
 import type { Services } from '../boot/services.ts';
 import { handoffView } from '../harness/handoff.ts';
-import { approvalView, reportView, taskView } from '../harness/views.ts';
+import { approvalView, blindView, reportView, taskView } from '../harness/views.ts';
 import { bool, jsonBody, optionalText, text } from './body.ts';
 
 /**
@@ -71,6 +71,7 @@ export function harnessRoutes(app: Hono, s: Services): void {
     const detail: HarnessTaskDetail = {
       task: taskView(task),
       reports: s.harnessStore.reports(task.id).map(reportView),
+      blinds: s.harnessStore.blinds(task.id).map(blindView),
       runs: s.harnessStore.runViews(s.harnessStore.runs(projectId).filter((r) => r.taskId === task.id)),
     };
     return c.json(detail);

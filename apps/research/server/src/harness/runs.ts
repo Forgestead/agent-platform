@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { log } from '@forgestead/agent-core/log.ts';
 
-import type { SeriesLine } from '../api/harness.ts';
+import { RUN_PURPOSE_LABELS, type RunPurpose, type SeriesLine } from '../api/harness.ts';
 import type { HarnessRunRow } from '../db/schema.ts';
 import { type Executor, executorFrom, type RunHandle } from './executor.ts';
 import type { GitOps } from './git.ts';
@@ -70,6 +70,9 @@ export class RunService {
     sha: string;
     executorSetting: string;
     profile: string;
+    purpose: RunPurpose;
+    claims: string[];
+    criteria: string[];
     params: Record<string, string>;
     push: () => Promise<void>;
   }): Promise<HarnessRunRow> {
@@ -93,6 +96,9 @@ export class RunService {
       params: built.params,
       command: built.command,
       executor: executor.id,
+      purpose: input.purpose,
+      claims: input.claims,
+      criteria: input.criteria,
       runDir,
       cwd: input.worktree,
       logPath: '',
@@ -166,16 +172,18 @@ export class RunService {
     }
   }
 
-  /** Claude 에게 돌려줄 상태 글: 상태, 진행, 로그 끝. */
+  /** Claude 에게 돌려줄 상태 글: 목적, 상태, 진행, 로그 끝(`tailLines` 가 0 이면 뺀다). */
   statusText(runId: number, tailLines = 30): string {
     const run = this.#d.store.run(runId);
     const progress = run.total === null ? `${run.done}칸 끝` : `${run.done}/${run.total}칸`;
     return [
       `실행 ${run.id} (${run.profile}): ${run.state}${run.exitCode === null ? '' : `, 종료 코드 ${run.exitCode}`}, ${progress}`,
+      run.purpose === null
+        ? ''
+        : `목적: ${RUN_PURPOSE_LABELS[run.purpose]}${run.purpose === 'explore' ? '(지지나 반박의 근거로 쓰지 못한다)' : `, 판정 기준 ${(run.criteria ?? []).join(', ')}`}`,
       `결과 폴더: ${run.runDir}`,
       run.error === null ? '' : `오류: ${run.error}`,
-      '로그 끝:',
-      this.logTail(runId, tailLines),
+      ...(tailLines === 0 ? [] : ['로그 끝:', this.logTail(runId, tailLines)]),
     ]
       .filter((l) => l !== '')
       .join('\n');

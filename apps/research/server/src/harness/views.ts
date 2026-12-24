@@ -1,7 +1,9 @@
 import {
   APPROVAL_KIND_LABELS,
   type ApprovalView,
+  type BlindView,
   type ReportView,
+  RUN_PURPOSE_LABELS,
   RUN_STATE_LABELS,
   runCheck,
   type RunState,
@@ -12,7 +14,7 @@ import {
   taskProgress,
   type TaskView,
 } from '../api/harness.ts';
-import type { HarnessApprovalRow, HarnessReportRow, HarnessRunRow, HarnessTaskRow } from '../db/schema.ts';
+import type { HarnessApprovalRow, HarnessBlindRow, HarnessReportRow, HarnessRunRow, HarnessTaskRow } from '../db/schema.ts';
 
 /** 하네스 기록의 응답 모양. */
 export function taskView(r: HarnessTaskRow): TaskView {
@@ -51,6 +53,18 @@ export function reportView(r: HarnessReportRow): ReportView {
     summary: r.summary,
     issues: r.issues,
     rechecks: r.rechecks,
+    compared: r.compared ?? [],
+    createdAt: r.createdAt.getTime(),
+  };
+}
+
+export function blindView(r: HarnessBlindRow): BlindView {
+  return {
+    id: r.id,
+    iteration: r.iteration,
+    values: r.values,
+    judgement: r.judgement,
+    blocked: r.blocked,
     createdAt: r.createdAt.getTime(),
   };
 }
@@ -84,6 +98,9 @@ export function runView(r: HarnessRunRow, task: HarnessTaskRow | null): RunView 
     state: r.state as RunState,
     stateLabel: RUN_STATE_LABELS[r.state],
     check: runCheck(r.state, task?.state ?? null),
+    purpose: r.purpose,
+    purposeLabel: r.purpose === null ? null : RUN_PURPOSE_LABELS[r.purpose],
+    criteria: r.criteria ?? [],
     taskTitle: task?.title ?? null,
     runDir: r.runDir,
     exitCode: r.exitCode,

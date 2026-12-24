@@ -183,7 +183,7 @@ const EXPERIMENTS: Readonly<Record<string, { readonly label: string; readonly to
   FAILED: { label: '실패', tone: 'fail' },
   ABORTED: { label: '중단', tone: 'muted' },
 };
-const TASK_ENDS = new Set(['MERGED', 'NO_CHANGES', 'ESCALATED', 'FAILED', 'CANCELLED']);
+const TASK_ENDS = new Set(['MERGED', 'NO_CHANGES', 'CONCLUDED', 'ESCALATED', 'FAILED', 'CANCELLED']);
 
 export const researchJobKind = (k: string): string => JOB_KINDS[k] ?? k;
 export const roleName = (r: string): string => ROLES[r] ?? r;
@@ -195,6 +195,7 @@ export const taskLive = (s: string): boolean => !TASK_ENDS.has(s);
 export function taskTone(state: string): Tone {
   switch (state) {
     case 'MERGED':
+    case 'CONCLUDED':
       return 'done';
     case 'FAILED':
       return 'fail';

@@ -17,7 +17,7 @@ import { mergeFlow } from '../src/harness/flow.ts';
 import { chatExcerpt, EXCERPT_CHARS, EXCERPT_TURN_CHARS } from '../src/harness/handoff.ts';
 import { BUDGET_SPENT, MANAGER_FAILED, NEW_CHAT } from '../src/harness/messages.ts';
 
-test('작업 상태의 라벨과 단계: 검증을 통과한 것은 PR 과 반영뿐이다', () => {
+test('작업 상태의 라벨과 단계: 검증을 통과한 것만 「검증 통과」다', () => {
   expect(
     TASK_STATES.map((s) => [s, taskProgress(s).label, taskProgress(s).step === null ? null : TASK_STEPS[taskProgress(s).step ?? 0]]),
   ).toEqual([
@@ -31,12 +31,13 @@ test('작업 상태의 라벨과 단계: 검증을 통과한 것은 PR 과 반�
     ['PUBLISHING', '검증 통과', 'PR'],
     ['MERGED', '검증 통과', '반영'],
     ['NO_CHANGES', '바뀐 것 없음', null],
+    ['CONCLUDED', '검증 통과', null],
     ['ESCALATED', '사람 판단 필요', '검증'],
     ['FAILED', '실패', null],
     ['CANCELLED', '취소', null],
   ]);
   for (const s of TASK_STATES) {
-    expect(taskProgress(s).tone === 'ok', s).toBe(s === 'PUBLISHING' || s === 'MERGED');
+    expect(taskProgress(s).tone === 'ok', s).toBe(['PUBLISHING', 'MERGED', 'CONCLUDED'].includes(s));
     expect(TASK_STATE_NOTES[s]).not.toBe('');
   }
 });
@@ -46,7 +47,7 @@ test('실험의 검증 표시: 끝난 실행도 맡은 작업이 통과하기 �
     expect(runCheck(run, 'MERGED'), run).toBeNull();
   }
   const passed = TASK_STATES.filter((s) => runCheck('DONE', s)?.label === '검증 통과');
-  expect(passed).toEqual(['PUBLISHING', 'MERGED']);
+  expect(passed).toEqual(['PUBLISHING', 'MERGED', 'CONCLUDED']);
   expect(runCheck('DONE', 'VERIFYING')?.label).toBe('검증 중');
   expect(runCheck('DONE', 'WAITING_RUN')?.label).toBe('검증 전');
   expect(runCheck('DONE', 'FAILED')?.label).toBe('검증 전');

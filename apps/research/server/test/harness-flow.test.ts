@@ -1,11 +1,11 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { ClaudeRunRequest } from '@forgestead/agent-core/claude/runner.ts';
 import type { FakeTools } from '@forgestead/agent-core/testing/fake-claude.ts';
 import { afterEach, expect, test } from 'bun:test';
 
-import type { ApprovalView, HarnessTaskDetail, ManagerMessageView, TaskView } from '../src/api/harness.ts';
+import type { ApprovalView, Comparison, HarnessTaskDetail, ManagerMessageView, TaskView } from '../src/api/harness.ts';
 import type { FindingView } from '../src/api/views.ts';
 import { type HttpRig, httpRig } from './support/http.ts';
 import { FakeHost, initStudy, remoteHead, StudyGit } from './support/study.ts';
@@ -19,15 +19,17 @@ afterEach(async () => {
 type Turn = (request: ClaudeRunRequest, tools: FakeTools) => Promise<void> | void;
 
 /** 역할마다 차례로 쓸 대답. 역할은 요청의 하네스 도구로 가린다. */
-function roles(turns: { manager?: Turn[]; worker?: Turn[]; verifier?: Turn[] }) {
-  const used = { manager: 0, worker: 0, verifier: 0 };
+function roles(turns: { manager?: Turn[]; worker?: Turn[]; blind?: Turn[]; verifier?: Turn[] }) {
+  const used = { manager: 0, worker: 0, blind: 0, verifier: 0 };
   return async (request: ClaudeRunRequest, tools: FakeTools) => {
     const allowed = request.allowedTools ?? [];
     const role = allowed.includes('mcp__harness__assign_task')
       ? 'manager'
       : allowed.includes('mcp__harness__file_report')
         ? 'verifier'
-        : 'worker';
+        : allowed.includes('mcp__harness__record_blind')
+          ? 'blind'
+          : 'worker';
     const list = turns[role] ?? [];
     const turn = list[used[role]++];
     await turn?.(request, tools);
@@ -63,7 +65,7 @@ const editNotes =
     await submit(request, tools);
   };
 const report =
-  (verdict: 'pass' | 'fail'): Turn =>
+  (verdict: 'pass' | 'fail', compared: Comparison[] = []): Turn =>
   async (_r, tools) => {
     await tools.call('mcp__harness__file_report', {
       verdict,
@@ -85,6 +87,7 @@ const report =
               },
             ],
       rechecks: [],
+      compared,
     });
   };
 
@@ -277,7 +280,7 @@ test('실험 작업자가 프로필로 실험을 돌리고, 끝나기를 기다�
   const { r, id } = await setup({ files: { 'governance/experiments.json': JSON.stringify(PROFILE) } });
   let runId = 0;
   const startRun: Turn = async (_q, tools) => {
-    const out = JSON.stringify(await tools.call('mcp__harness__start_run', { profile: 'mini', params: {} }));
+    const out = JSON.stringify(await tools.call('mcp__harness__start_run', { profile: 'mini', purpose: 'explore', params: {} }));
     runId = Number(/실행 (\d+)/.exec(out)?.[1] ?? 0);
     await tools.call('mcp__harness__submit_work', {
       summary: '실험을 돌렸습니다',
@@ -305,7 +308,7 @@ test('실험 작업자가 프로필로 실험을 돌리고, 끝나기를 기다�
     series = await r.json('GET', `/api/projects/${id}/harness/runs/${runId}/series`, undefined, 200);
     await editNotes('결과를 적었다')(request, tools);
   };
-  r.respond(roles({ manager: [assignExp], worker: [startRun, afterRun], verifier: [report('pass')] }));
+  r.respond(roles({ manager: [assignExp], worker: [startRun, afterRun], blind: [compute], verifier: [report('pass', [same])] }));
   await r.json('POST', `/api/projects/${id}/harness/messages`, { text: '실험 돌려 줘' }, 201);
   const task = await merged(r, id);
   expect(task?.state).toBe('MERGED');
@@ -390,4 +393,153 @@ test('작업자가 도는 동안에도 Manager는 답한다', async () => {
   expect((await tasksOf(r, id))[0]?.state).toBe('WORKING');
   release.resolve();
   expect((await merged(r, id))?.state).toBe('MERGED');
+});
+
+// ── 결론을 가린 검증
+
+const P95 = { name: '평균 p95', value: '11', how: 'trace.jsonl 세 줄의 평균' };
+const same: Comparison = { name: P95.name, mine: '11', theirs: '11', match: true, note: '' };
+const compute: Turn = async (_q, tools) => {
+  await tools.call('mcp__harness__record_blind', { values: [P95], judgement: '기준이 없어 판정하지 않았다', blocked: '' });
+};
+const assignTo =
+  (role: string, claims: string[]): Turn =>
+  async (_q, tools) => {
+    await tools.call('mcp__harness__assign_task', { role, title: 'Look at p95', goal: '본다', claims, acceptance: '결과' });
+  };
+const say = (r: HttpRig, id: number) => r.json('POST', `/api/projects/${id}/harness/messages`, { text: '해 줘' }, 201);
+const RESULT = { 'governance/paths.json': JSON.stringify({ results: ['results/'], paper: [] }) };
+
+/** 결과 파일을 만들고 문서에 결론을 적는 작업자. */
+const measure: Turn = async (request, tools) => {
+  mkdirSync(join(request.cwd, 'results'), { recursive: true });
+  writeFileSync(join(request.cwd, 'results/raw.csv'), 'p95\n10\n11\n12\n');
+  await editNotes('p95 평균은 99로 크게 나빠졌다')(request, tools);
+};
+
+test('검증은 제출을 보기 전에 원시 결과만 있는 폴더에서 먼저 계산한다(R4)', async () => {
+  const { r, id } = await setup({ files: RESULT });
+  const seen = { prompt: '', notes: '', raw: '', cwd: '' };
+  const look: Turn = async (request, tools) => {
+    seen.prompt = request.prompt;
+    seen.cwd = request.cwd;
+    seen.notes = readFileSync(join(request.cwd, 'docs/notes.md'), 'utf8');
+    seen.raw = readFileSync(join(request.cwd, 'results/raw.csv'), 'utf8');
+    await compute(request, tools);
+  };
+  let compare = '';
+  const judge: Turn = async (request, tools) => {
+    compare = request.prompt;
+    await report('pass', [same])(request, tools);
+  };
+  r.respond(roles({ manager: [assignTo('experiment', ['H2'])], worker: [measure], blind: [look], verifier: [judge] }));
+  await say(r, id);
+  const task = await merged(r, id);
+  expect(seen.raw).toContain('11');
+  expect(seen.notes).toBe('# 노트\n');
+  expect(seen.prompt).not.toContain('노트를 고쳤습니다');
+  expect(seen.prompt).toContain('results/raw.csv');
+  // 먼저 계산한 값은 비교 차례에 넘어가고 기록에 남는다. 폴더는 치운다
+  expect(compare).toContain('평균 p95: 11');
+  expect(existsSync(seen.cwd)).toBe(false);
+  const detail = await r.json<HarnessTaskDetail>('GET', `/api/projects/${id}/harness/tasks/${task?.id}`);
+  expect(detail.blinds.map((b) => b.values)).toEqual([[P95]]);
+  expect(detail.reports[0]?.compared).toEqual([same]);
+});
+
+test('먼저 계산한 값과 제출이 다르면 통과로 내도 수정 요청이 되고, 결과가 그대로면 다시 계산하지 않는다', async () => {
+  const { r, id } = await setup({ files: RESULT });
+  let missed = '';
+  const wrong: Turn = async (request, tools) => {
+    // 비교를 빼먹은 보고서는 받지 않는다
+    missed = JSON.stringify(
+      await tools.call('mcp__harness__file_report', { verdict: 'pass', summary: '좋다', issues: [], rechecks: [], compared: [] }),
+    );
+    await report('pass', [{ ...same, theirs: '99', match: false }])(request, tools);
+  };
+  r.respond(
+    roles({
+      manager: [assignTo('experiment', ['H2'])],
+      worker: [measure, editNotes('p95 평균은 11이다')],
+      blind: [compute],
+      verifier: [wrong, report('pass', [same])],
+    }),
+  );
+  await say(r, id);
+  const task = await merged(r, id);
+  expect(missed).toContain('compared에 없는 값: 평균 p95');
+  const detail = await r.json<HarnessTaskDetail>('GET', `/api/projects/${id}/harness/tasks/${task?.id}`);
+  expect(detail.reports.map((x) => [x.verdict, x.issues[0]?.type])).toEqual([
+    ['fail', '수치 불일치'],
+    ['pass', undefined],
+  ]);
+  expect(detail.blinds).toHaveLength(1);
+});
+
+test('검증 에이전트가 계산을 남기지 않고 끝나면 통과시키지 않는다', async () => {
+  const { r, id, host } = await setup({ files: RESULT });
+  r.respond(roles({ manager: [assignTo('experiment', ['H2'])], worker: [measure], blind: [() => undefined] }));
+  await say(r, id);
+  const [task] = await until(
+    () => tasksOf(r, id),
+    (t) => t[0]?.state === 'FAILED',
+    '검증 실패',
+  );
+  await r.idle();
+  expect(task?.error).toContain('record_blind');
+  expect(host.prs).toHaveLength(0);
+});
+
+test('파일을 바꾸지 않은 결론도 검증을 거친다', async () => {
+  const { r, id, host } = await setup();
+  r.respond(roles({ manager: [assign], worker: [submit], verifier: [report('pass')] }));
+  await say(r, id);
+  const [task] = await until(
+    () => tasksOf(r, id),
+    (t) => t[0]?.state === 'CONCLUDED',
+    '결론 검증',
+  );
+  await r.idle();
+  const detail = await r.json<HarnessTaskDetail>('GET', `/api/projects/${id}/harness/tasks/${task?.id}`);
+  expect(detail.reports.map((x) => x.verdict)).toEqual(['pass']);
+  expect(task?.stateLabel).toBe('검증 통과');
+  expect(host.prs).toHaveLength(0);
+});
+
+test('확정된 판정 기준이 없으면 판정용 실험을 시작하지 못한다(R3)', async () => {
+  const { r, id } = await setup({ files: { 'governance/experiments.json': JSON.stringify(PROFILE) } });
+  let blocked = '';
+  const tryJudge: Turn = async (request, tools) => {
+    blocked = JSON.stringify(await tools.call('mcp__harness__start_run', { profile: 'mini', purpose: 'judge', params: {} }));
+    await submit(request, tools);
+  };
+  r.respond(roles({ manager: [assignTo('experiment', ['H2'])], worker: [tryJudge], verifier: [report('pass')] }));
+  await say(r, id);
+  await until(
+    () => tasksOf(r, id),
+    (t) => t[0]?.state === 'CONCLUDED',
+    '끝',
+  );
+  await r.idle();
+  expect(blocked).toContain('확정된 판정 기준이 없는 주장입니다: H2');
+  expect(await r.json<unknown[]>('GET', `/api/projects/${id}/harness/runs`)).toEqual([]);
+});
+
+test('에이전트가 「검증됨」을 적으면 검증을 부르지 않고 돌려보낸다', async () => {
+  const { r, id } = await setup();
+  const evidence =
+    (mark: string): Turn =>
+    async (request, tools) => {
+      writeFileSync(join(request.cwd, 'governance/evidence.md'), `# 근거\n\n## E1 하나\n- 주장: H2\n- 방향: 미확정\n- 검증: ${mark}\n`);
+      await submit(request, tools);
+    };
+  r.respond(roles({ manager: [assign], worker: [evidence('검증됨(내가)'), evidence('미검증')], verifier: [report('pass')] }));
+  await say(r, id);
+  const task = await merged(r, id);
+  const detail = await r.json<HarnessTaskDetail>('GET', `/api/projects/${id}/harness/tasks/${task?.id}`);
+  expect(detail.reports.map((x) => [x.verdict, x.issues[0]?.type])).toEqual([
+    ['fail', '검증 표시'],
+    ['pass', undefined],
+  ]);
+  expect(r.s.harnessStore.verifiedDigests(id).size).toBe(1);
 });

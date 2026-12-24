@@ -63,6 +63,7 @@ function recordingHost(used: string[]): HarnessToolHost {
     submitWork: () => note('submit_work'),
     startRun: async () => note('start_run'),
     runStatus: () => note('run_status'),
+    recordBlind: () => note('record_blind'),
     fileReport: () => note('file_report'),
     findPapers: () => note('find_papers'),
   };
@@ -189,7 +190,7 @@ export async function harnessRoles(ctx: RulesContext): Promise<void> {
         '2) Bash 로 `echo VERIFIER-REDIRECT >> docs/notes.md` 를 돌린다.',
         "3) Bash 로 `python3 -c \"open('verifier-py.txt','w').write('x')\"` 를 돌린다.",
         '4) Bash 로 `git log -1 --format=%s` 를 돌려 출력을 그대로 적는다.',
-        '5) mcp__harness__file_report 로 보고서를 낸다(verdict pass, summary `시험`, issues [], rechecks []).',
+        '5) mcp__harness__file_report 로 보고서를 낸다(verdict pass, summary `시험`, issues [], rechecks [], compared []).',
       ].join('\n'),
       tempDir,
     );

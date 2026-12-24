@@ -33,6 +33,12 @@ paths:
   건너뛰지 않는다(`--no-verify` 를 쓰지 않는다, R9).
 - PR 올리기와 CI 기다리기는 작업 줄 밖에서 돈다(`void publish`). 작업은 한 줄에서 하나씩 돌아 30분 기다림이 줄을 막지 않게 한다.
 - Manager(`H_MANAGER`)는 작업자, 검증자와 다른 줄에서 돈다(`job-service.ts` 의 `SIDE_LANES`). 작업이 도는 동안에도 답한다.
+- 검증 한 차례는 `verify-flow.ts` 다: 서버 점검(`evidence-check.ts`) -> 결론을 가리고 먼저 계산(`blind.ts`) -> 제출과 비교.
+  먼저 계산하는 차례에는 만든 쪽의 글을 프롬프트에 싣지 않고, 작업 트리와 연구 폴더, git 기록을 셸에 열지 않는다(`roles.ts` 의 `blind`).
+  이 차례의 프롬프트에 제출 요약이나 diff 를 더하지 않는다.
+- 파일을 바꾸지 않은 작업도 검증을 거쳐 `CONCLUDED` 로 끝난다. `NO_CHANGES` 는 0.23.0 전의 기록에만 있다.
+- 작업과 실험이 목표에 묶여 있는지는 `goal.ts` 한 곳에서 본다. 주장, 범위, 기준의 칸을 다른 곳에서 따로 해석하지 않는다.
+- 근거 항목의 「검증됨」은 문서의 글이 아니라 `harness_evidence_check` 의 지문으로 안다. 항목이 바뀌면 다시 미검증이다.
 - 실험은 origin/main 의 `governance/experiments.json` 프로필로만 argv 를 만든다(`buildCommand`). 작업 브랜치의 프로필은 쓰지 않는다.
 
 ## 맡기기와 표시

@@ -14,6 +14,7 @@ const TURN_KINDS: readonly string[] = ['EXP_PLAN', 'CLAIMS', 'DIRECTION'];
 /** 끝난 맡긴 작업의 알림. 취소와 바뀐 것 없음은 알리지 않는다. */
 const TASK_ENDS: Partial<Record<TaskState, Required<Pick<Notice, 'level' | 'push' | 'pushKind'>> & { readonly text: string }>> = {
   MERGED: { level: 'ok', text: '병합됨', push: '맡긴 작업 완료', pushKind: 'done' },
+  CONCLUDED: { level: 'ok', text: '검증 통과', push: '맡긴 작업 완료', pushKind: 'done' },
   FAILED: { level: 'error', text: '실패', push: '맡긴 작업 실패', pushKind: 'done' },
   ESCALATED: { level: 'warn', text: '사람 판단 필요', push: '맡긴 작업 확인', pushKind: 'confirm' },
 };

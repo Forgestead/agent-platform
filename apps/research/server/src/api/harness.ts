@@ -39,7 +39,7 @@ export const HARNESS_JOB_LABELS: Readonly<Record<HarnessJobKind, string>> = {
 /**
  * 작업 하나의 상태.
  * QUEUED -> WORKING -> (WAITING_RUN -> WORKING) -> COMMITTING -> VERIFYING -> (FIXING -> COMMITTING -> VERIFYING)* ->
- * PUBLISHING -> MERGED. 승인이 필요하면 AWAITING_APPROVAL, 검증을 세 번 못 넘으면 ESCALATED.
+ * PUBLISHING -> MERGED. 파일을 바꾸지 않은 작업은 검증을 통과하면 CONCLUDED(NO_CHANGES 는 0.23.0 전의 검증하지 않은 끝). 승인이 필요하면 AWAITING_APPROVAL, 검증을 세 번 못 넘으면 ESCALATED.
  */
 export const TASK_STATES = [
   'QUEUED',
@@ -52,6 +52,7 @@ export const TASK_STATES = [
   'PUBLISHING',
   'MERGED',
   'NO_CHANGES',
+  'CONCLUDED',
   'ESCALATED',
   'FAILED',
   'CANCELLED',
@@ -81,6 +82,7 @@ const TASK_PROGRESS: Readonly<Record<TaskState, TaskProgress>> = {
   PUBLISHING: { label: '검증 통과', tone: 'ok', step: 2 },
   MERGED: { label: '검증 통과', tone: 'ok', step: 3 },
   NO_CHANGES: { label: '바뀐 것 없음', tone: 'plain', step: null },
+  CONCLUDED: { label: '검증 통과', tone: 'ok', step: null },
   ESCALATED: { label: '사람 판단 필요', tone: 'wait', step: 1 },
   FAILED: { label: '실패', tone: 'bad', step: null },
   CANCELLED: { label: '취소', tone: 'plain', step: null },
@@ -104,12 +106,13 @@ export const TASK_STATE_NOTES: Readonly<Record<TaskState, string>> = {
   FIXING: '검증에서 나온 문제를 고치고 있습니다. 다시 검증합니다.',
   PUBLISHING: '검증을 통과해 PR을 올렸습니다. 병합되면 연구에 반영됩니다.',
   MERGED: '검증을 통과하고 연구에 반영됐습니다.',
-  NO_CHANGES: '파일을 바꾸지 않고 끝났습니다.',
+  NO_CHANGES: '파일을 바꾸지 않고 끝났습니다. 검증은 하지 않았습니다.',
+  CONCLUDED: '파일을 바꾸지 않은 결론이 검증을 통과했습니다.',
   ESCALATED: '자동으로 해결하지 못했습니다. 내용을 확인하고 대화에서 방향을 알려 주세요.',
   FAILED: '실패했습니다. 연구에 반영되지 않았습니다.',
   CANCELLED: '취소했습니다. 연구에 반영되지 않았습니다.',
 };
-export const TERMINAL_TASK_STATES: readonly TaskState[] = ['MERGED', 'NO_CHANGES', 'ESCALATED', 'FAILED', 'CANCELLED'];
+export const TERMINAL_TASK_STATES: readonly TaskState[] = ['MERGED', 'NO_CHANGES', 'CONCLUDED', 'ESCALATED', 'FAILED', 'CANCELLED'];
 
 /** 검증을 못 넘었을 때 수정과 재검증을 되풀이하는 최대 횟수. 넘으면 ESCALATED. */
 export const MAX_FIX_ROUNDS = 3;
@@ -152,6 +155,7 @@ export function runCheck(run: RunState, task: TaskState | null): Check | null {
   switch (task) {
     case 'PUBLISHING':
     case 'MERGED':
+    case 'CONCLUDED':
       return { label: '검증 통과', tone: 'ok' };
     case 'VERIFYING':
     case 'FIXING':
@@ -159,6 +163,37 @@ export function runCheck(run: RunState, task: TaskState | null): Check | null {
     default:
       return { label: '검증 전', tone: 'plain' };
   }
+}
+
+/**
+ * 실험의 목적. 판정은 판정 기준을 확정한 뒤에만 시작하고 주장을 지지하거나 반박하는 데 쓴다. 탐색은 언제든 되지만 판정에 쓰지 못한다.
+ */
+export const RUN_PURPOSES = ['judge', 'explore'] as const;
+export type RunPurpose = (typeof RUN_PURPOSES)[number];
+export const RUN_PURPOSE_LABELS: Readonly<Record<RunPurpose, string>> = { judge: '판정', explore: '탐색' };
+
+/** 검증 에이전트가 제출을 보기 전에 원시 결과에서 계산한 값 하나. */
+export interface BlindValue {
+  readonly name: string;
+  readonly value: string;
+  readonly how: string;
+}
+/** 먼저 계산한 값과 제출한 값의 비교. */
+export interface Comparison {
+  readonly name: string;
+  readonly mine: string;
+  readonly theirs: string;
+  readonly match: boolean;
+  readonly note: string;
+}
+export interface BlindView {
+  readonly id: number;
+  readonly iteration: number;
+  readonly values: readonly BlindValue[];
+  readonly judgement: string;
+  /** 계산하지 못한 이유. 계산했으면 빈 글. */
+  readonly blocked: string;
+  readonly createdAt: number;
 }
 
 /** 검증 보고서의 문제 하나(구상 7절). */
@@ -227,6 +262,7 @@ export interface ReportView {
   readonly summary: string;
   readonly issues: readonly ReportIssue[];
   readonly rechecks: readonly RecheckItem[];
+  readonly compared: readonly Comparison[];
   readonly createdAt: number;
 }
 
@@ -255,6 +291,11 @@ export interface RunView {
   readonly state: RunState;
   readonly stateLabel: string;
   readonly check: Check | null;
+  /** 0.23.0 전의 실행은 목적을 밝히지 않아 null. */
+  readonly purpose: RunPurpose | null;
+  readonly purposeLabel: string | null;
+  /** 이 실험을 판정하는 기준(EC). */
+  readonly criteria: readonly string[];
   /** 이 실험을 돌린 작업의 제목. */
   readonly taskTitle: string | null;
   readonly runDir: string;
@@ -340,6 +381,8 @@ export interface HarnessStatusView {
 export interface HarnessTaskDetail {
   readonly task: TaskView;
   readonly reports: readonly ReportView[];
+  /** 결론을 가리고 먼저 계산한 값. */
+  readonly blinds: readonly BlindView[];
   readonly runs: readonly RunView[];
 }
 

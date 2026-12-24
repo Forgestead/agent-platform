@@ -90,6 +90,9 @@ function role(r: Role, builtins: readonly string[], tools: readonly HarnessToolN
   };
 }
 
+/** 결론을 가린 검증 차례의 도구. 보고서는 제출을 연 다음 차례에만 낸다. */
+export const BLIND_TOOLS: readonly HarnessToolName[] = ['record_blind', 'find_papers'];
+
 /** 보호 파일 편집 금지 규칙(작업 폴더 기준). 폴더는 자체와 안 둘 다. */
 export function protectedEdits(): string[] {
   return PROTECTED.flatMap((p) => (p.endsWith('/') ? [`Edit(/${p.slice(0, -1)})`, `Edit(/${p}**)`] : [`Edit(/${p})`]));
@@ -139,16 +142,19 @@ export interface RoleRequestArgs {
   /** 샌드박스 역할의 그 실행만의 임시 폴더. */
   readonly tempDir: string | null;
   readonly shellDenyPaths?: readonly string[];
+  /** 결론을 가린 검증. `hide` 는 셸이 읽지 못하게 할 폴더(연구 폴더와 만든 쪽의 작업 트리). */
+  readonly blind?: { readonly hide: readonly string[] };
   readonly signal?: AbortSignal;
   readonly onActivity?: Listener;
 }
 
 export function requestForRole(args: RoleRequestArgs): ClaudeRunRequest {
-  const spec = ROLE_SPECS[args.role];
+  const spec = args.blind === undefined ? ROLE_SPECS[args.role] : { ...ROLE_SPECS[args.role], tools: BLIND_TOOLS };
   if (spec.sandbox && args.tempDir === null) {
     throw new TypeError(`${args.role} 는 샌드박스에서 돌아 임시 폴더(tempDir)가 필요합니다.`);
   }
   const denyPaths = (args.shellDenyPaths ?? []).flatMap((p) => projectRoots(p));
+  const hidden = (args.blind?.hide ?? []).flatMap((p) => projectRoots(p));
   const protectedRels = args.allowProtected ? [] : PROTECTED.map((p) => (p.endsWith('/') ? p.slice(0, -1) : p));
   const denyWrite = spec.readOnlyShell
     ? [...projectRoots(args.cwd), ...denyPaths]
@@ -172,9 +178,10 @@ export function requestForRole(args: RoleRequestArgs): ClaudeRunRequest {
           allowUnsandboxedCommands: false,
           network: { allowedDomains: [...args.allowedDomains] },
           filesystem: {
-            denyRead: [...SANDBOX_DENY_READ, ...denyPaths],
-            // 작업 트리의 git 자료(연구 폴더의 .git)를 읽게 연다. 연구 폴더의 다른 파일은 작업 트리에 같은 것이 있다
-            allowRead: [...sandboxAllowRead(args.cwd), ...projectRoots(join(args.projectRoot, '.git'))],
+            denyRead: [...SANDBOX_DENY_READ, ...denyPaths, ...hidden],
+            // 작업 트리의 git 자료(연구 폴더의 .git)를 읽게 연다. 연구 폴더의 다른 파일은 작업 트리에 같은 것이 있다.
+            // 결론을 가린 검증에는 열지 않는다(만든 쪽의 커밋이 거기 있다)
+            allowRead: [...sandboxAllowRead(args.cwd), ...(args.blind === undefined ? projectRoots(join(args.projectRoot, '.git')) : [])],
             denyWrite,
           },
         }

@@ -5,8 +5,12 @@ import { z } from 'zod';
 import {
   APPROVAL_KINDS,
   type ApprovalKind,
+  type BlindValue,
+  type Comparison,
   type RecheckItem,
   type ReportIssue,
+  RUN_PURPOSES,
+  type RunPurpose,
   type Submission,
   WORKER_ROLES,
   type WorkerRole,
@@ -23,6 +27,7 @@ export const HARNESS_TOOL_NAMES = [
   'submit_work',
   'start_run',
   'run_status',
+  'record_blind',
   'file_report',
   'find_papers',
 ] as const;
@@ -45,10 +50,35 @@ export interface HarnessToolHost {
   requestApproval(input: { kind: ApprovalKind; title: string; reason: string; proposal: string }): string;
   noteFollowup(input: { title: string; reason: string }): string;
   submitWork(input: Submission): string;
-  startRun(input: { profile: string; params: Record<string, string> }): Promise<string>;
+  startRun(input: { profile: string; purpose: RunPurpose; params: Record<string, string> }): Promise<string>;
   runStatus(input: { runId: number }): string;
-  fileReport(input: { verdict: 'pass' | 'fail'; summary: string; issues: ReportIssue[]; rechecks: RecheckItem[] }): string;
+  recordBlind(input: { values: BlindValue[]; judgement: string; blocked: string }): string;
+  fileReport(input: {
+    verdict: 'pass' | 'fail';
+    summary: string;
+    issues: ReportIssue[];
+    rechecks: RecheckItem[];
+    compared: Comparison[];
+  }): string;
   findPapers(query: PaperQuery): string;
+}
+
+/** 모든 도구를 거절하는 바탕. 역할마다 쓰는 것만 덮는다. */
+export function refusingHost(reason: string): HarnessToolHost {
+  const refuse = (): never => {
+    throw new Error(reason);
+  };
+  return {
+    assignTask: refuse,
+    requestApproval: refuse,
+    noteFollowup: refuse,
+    submitWork: refuse,
+    startRun: refuse,
+    runStatus: refuse,
+    recordBlind: refuse,
+    fileReport: refuse,
+    findPapers: refuse,
+  };
 }
 
 type Result = { content: { type: 'text'; text: string }[]; isError?: boolean };
@@ -138,15 +168,36 @@ export function createHarnessServer(host: HarnessToolHost, names: readonly Harne
       '실험 실행 프로필(governance/experiments.json) 하나를 이 작업의 코드로 실행한다. 바로 실행 번호를 돌려주고 뒤에서 돈다.',
       {
         profile: text(60),
+        purpose: z
+          .enum(RUN_PURPOSES)
+          .describe('judge: 확정된 판정 기준으로 주장을 판정할 실험. explore: 살펴보는 실험이며 지지나 반박의 근거로 쓰지 못한다'),
         params: z.record(z.string().max(40), z.string().max(200)).describe('프로필 인자. 없으면 기본값'),
       },
-      wrap('start_run', (a) => host.startRun({ profile: a.profile, params: a.params })),
+      wrap('start_run', (a) => host.startRun(a)),
     ),
     run_status: tool(
       'run_status',
       '실험 실행의 상태, 진행 칸 수, 로그 끝을 본다.',
       { runId: z.number().int().positive() },
       wrap('run_status', (a) => host.runStatus(a)),
+    ),
+    record_blind: tool(
+      'record_blind',
+      '제출 내용을 보기 전에 원시 결과에서 직접 계산한 값과 판정을 남긴다. 한 번만 부르고, 남긴 뒤에는 고칠 수 없다.',
+      {
+        values: z
+          .array(
+            z.object({
+              name: text(120).describe('무엇의 값인가. 비교할 때 이 이름을 그대로 쓴다'),
+              value: text(300).describe('값과 단위, 구간'),
+              how: text(1000).describe('어느 파일에서 어떻게 계산했는가'),
+            }),
+          )
+          .max(40),
+        judgement: z.string().max(2000).describe('판정 기준에 비춘 판정. 기준이 없으면 판정하지 않았다고 적는다'),
+        blocked: z.string().max(1000).describe('계산하지 못했으면 그 이유. 계산했으면 빈 글'),
+      },
+      wrap('record_blind', (a) => host.recordBlind(a)),
     ),
     file_report: tool(
       'file_report',
@@ -156,6 +207,18 @@ export function createHarnessServer(host: HarnessToolHost, names: readonly Harne
         summary: text(4000),
         issues: z.array(issueShape).max(50),
         rechecks: z.array(z.object({ id: text(20), resolved: z.boolean(), note: z.string().max(1000) })).max(50),
+        compared: z
+          .array(
+            z.object({
+              name: text(120),
+              mine: text(300),
+              theirs: text(300).describe('제출한 값. 제출에 없으면 「없음」'),
+              match: z.boolean().describe('제출이 이 값을 다루지 않아 어긋나지도 않으면 true'),
+              note: z.string().max(1000),
+            }),
+          )
+          .max(40)
+          .describe('먼저 계산한 값마다 하나. 먼저 계산한 값이 없으면 빈 목록'),
       },
       wrap('file_report', (a) => host.fileReport(a)),
     ),
