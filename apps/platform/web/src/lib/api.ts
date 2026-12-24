@@ -41,6 +41,7 @@ export const api = {
     pair: () => send<PairingStarted>('POST', '/api/mobile/pairings'),
     approve: (id: string) => send('POST', `/api/mobile/devices/${encodeURIComponent(id)}/approve`),
     remove: (id: string) => send('DELETE', `/api/mobile/devices/${encodeURIComponent(id)}`),
+    testPush: (id: string) => send('POST', `/api/mobile/devices/${encodeURIComponent(id)}/push/test`),
     resetPasskey: (id: string) => send('DELETE', `/api/mobile/devices/${encodeURIComponent(id)}/passkey`),
   },
 };

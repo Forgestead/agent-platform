@@ -44,6 +44,14 @@ export function Settings() {
               })}
               <Act
                 run={async () => {
+                  await hub.testPush();
+                  return '테스트 알림을 보냈습니다. 몇 초 뒤에도 보이지 않으면 모바일 설정에서 이 앱의 알림과 집중 모드를 확인하세요.';
+                }}
+              >
+                테스트 알림 보내기
+              </Act>
+              <Act
+                run={async () => {
                   await disablePush(hub);
                   await reload();
                   return '알림을 껐습니다.';

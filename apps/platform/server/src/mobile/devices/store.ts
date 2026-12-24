@@ -1,4 +1,4 @@
-import type { PushKind } from '../../api/mobile.ts';
+import type { LastPush, PushKind } from '../../api/mobile.ts';
 import { JsonFile } from '../json-file.ts';
 import { isPublicKeyText } from './signature.ts';
 
@@ -22,6 +22,8 @@ export interface Device {
   readonly lastSeenAt: number | null;
   /** 웹 푸시 구독. 폰에서 알림을 켰을 때만 있다 */
   readonly push: PushSubscription | null;
+  /** 이 기기로 마지막에 보낸 푸시의 결과. 보낸 적이 없으면 null */
+  readonly lastPush: LastPush | null;
   /** 폰에서 끈 알림 종류 */
   readonly pushMuted: readonly PushKind[];
   /** 본인 확인용 패스키(공개 키). 폰에서 등록했을 때만 있다 */
@@ -93,6 +95,10 @@ export class DeviceStore {
     return this.#patch(id, { push });
   }
 
+  setLastPush(id: string, lastPush: LastPush): boolean {
+    return this.#patch(id, { lastPush });
+  }
+
   setPushMuted(id: string, pushMuted: readonly PushKind[]): boolean {
     return this.#patch(id, { pushMuted });
   }
@@ -119,7 +125,7 @@ export class DeviceStore {
     return this.#file.flush();
   }
 
-  #patch(id: string, patch: Partial<Pick<Device, 'push' | 'pushMuted' | 'passkey'>>): boolean {
+  #patch(id: string, patch: Partial<Pick<Device, 'push' | 'lastPush' | 'pushMuted' | 'passkey'>>): boolean {
     const d = this.#devices.get(id);
     if (d === undefined) {
       return false;
@@ -138,6 +144,7 @@ export class DeviceStore {
         this.#devices.set(d.id, {
           ...rest,
           push: subscriptionOf(d.push),
+          lastPush: lastPushOf(d.lastPush),
           pushMuted: mutedOf(d.pushMuted) ?? [],
           passkey: passkeyOf(d.passkey),
         });
@@ -189,6 +196,11 @@ export function mutedOf(raw: unknown): readonly PushKind[] | null {
   return Array.isArray(raw) && raw.every((k) => PUSH_KINDS.includes(k as PushKind)) ? PUSH_KINDS.filter((k) => raw.includes(k)) : null;
 }
 
+function lastPushOf(raw: unknown): LastPush | null {
+  const r = raw as Partial<LastPush> | null | undefined;
+  return typeof r?.at === 'number' ? { at: r.at, error: typeof r.error === 'string' ? r.error : null } : null;
+}
+
 function passkeyOf(raw: unknown): Passkey | null {
   const r = raw as Partial<Passkey> | null | undefined;
   return typeof r?.id === 'string' &&
@@ -200,8 +212,9 @@ function passkeyOf(raw: unknown): Passkey | null {
     : null;
 }
 
-function validDevice(raw: unknown): raw is Omit<Device, 'push' | 'pushMuted' | 'passkey'> & {
+function validDevice(raw: unknown): raw is Omit<Device, 'push' | 'lastPush' | 'pushMuted' | 'passkey'> & {
   readonly push?: unknown;
+  readonly lastPush?: unknown;
   readonly pushMuted?: unknown;
   readonly passkey?: unknown;
   readonly pushToken?: unknown;

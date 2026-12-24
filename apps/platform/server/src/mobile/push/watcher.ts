@@ -4,6 +4,7 @@ import type { PushKind } from '@forgestead/contract/status.ts';
 
 import type { PushPayload } from '../../api/mobile.ts';
 import type { DeviceStore } from '../devices/store.ts';
+import { deliver } from './deliver.ts';
 import type { PushMessage, PushSender } from './web-push.ts';
 
 /**
@@ -65,6 +66,7 @@ export class PushWatcher {
   readonly #store: DeviceStore;
   readonly #sources: readonly WaitingSource[];
   readonly #sender: PushSender;
+  readonly #now: () => number;
   /** 제품마다 기억한 목록. 없으면 아직 한 번도 읽지 못했다(첫 읽기는 알리지 않는다) */
   readonly #known = new Map<PlatformId, Set<string>>();
   /** 마지막으로 남긴 읽기 실패. 같은 까닭을 볼 때마다 적지 않는다 */
@@ -72,10 +74,11 @@ export class PushWatcher {
   #timer: ReturnType<typeof setTimeout> | null = null;
   #stopped = false;
 
-  constructor(store: DeviceStore, sources: readonly WaitingSource[], sender: PushSender) {
+  constructor(store: DeviceStore, sources: readonly WaitingSource[], sender: PushSender, now: () => number = Date.now) {
     this.#store = store;
     this.#sources = sources;
     this.#sender = sender;
+    this.#now = now;
   }
 
   /** 한 번 본다. 보낸 알림 수를 돌려준다(시험). 던지지 않는다. */
@@ -102,19 +105,7 @@ export class PushWatcher {
     if (messages.length === 0) {
       return 0;
     }
-    try {
-      const result = await this.#sender.send(messages);
-      for (const endpoint of new Set(result.gone)) {
-        for (const d of this.#store.list().filter((x) => x.push?.endpoint === endpoint)) {
-          this.#store.setPush(d.id, null);
-          log.info(`더는 없는 알림 구독이라 삭제했습니다: ${d.id}`);
-        }
-      }
-      return result.sent;
-    } catch (e) {
-      log.warn(`푸시 알림을 보내지 못했습니다: ${e instanceof Error ? e.message : String(e)}`);
-      return 0;
-    }
+    return deliver(this.#store, this.#sender, messages, this.#now());
   }
 
   /** 한 제품의 새 알릴 거리. 읽지 못하면 기억을 그대로 두고 빈 목록 */

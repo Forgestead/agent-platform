@@ -28,6 +28,8 @@ export interface ManageDeps {
   readonly problem: string | null;
   /** Tailscale 상태와 연결(시험은 가짜) */
   readonly tailscale: Pick<Tailscale, 'connect' | 'view'>;
+  /** 그 기기로 테스트 알림을 보낸다. 보내지 못하면 이유를 던진다 */
+  readonly testPush: (id: string) => Promise<void>;
   readonly appDir?: string;
 }
 
@@ -48,6 +50,7 @@ export function manageApp(d: ManageDeps): Hono {
     approvedAt: x.approvedAt,
     lastSeenAt: x.lastSeenAt,
     push: x.push !== null,
+    lastPush: x.lastPush,
     passkey: d.confirm.registered(x),
   });
 
@@ -105,6 +108,11 @@ export function manageApp(d: ManageDeps): Hono {
 
   app.post('/devices/:id/approve', (c) => {
     return c.json(view(d.pairing.approve(c.req.param('id'))));
+  });
+
+  app.post('/devices/:id/push/test', async (c) => {
+    await d.testPush(c.req.param('id'));
+    return c.json({ ok: true, result: '테스트 알림을 보냈습니다.' });
   });
 
   app.delete('/devices/:id/passkey', (c) => {

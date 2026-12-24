@@ -30,6 +30,8 @@ export interface DeviceAppDeps {
   readonly confirm: ConfirmService;
   /** 웹 푸시 구독에 쓰는 공개 키 */
   readonly pushKey: string;
+  /** 그 기기로 테스트 알림을 보낸다. 보내지 못하면 이유를 던진다 */
+  readonly testPush: (id: string) => Promise<void>;
   /** 웹앱 빌드 폴더(시험에서 바꾼다) */
   readonly appDir?: string;
   readonly auth: DeviceAuth;
@@ -106,6 +108,12 @@ export function deviceApp(d: DeviceAppDeps): Hono {
     const device = d.auth.verify(await signed(c.req.raw));
     d.store.setPush(device.id, null);
     return c.json({ enabled: false } satisfies PushState);
+  });
+
+  /** 이 기기로 테스트 알림을 보낸다 */
+  app.post('/device/push/test', async (c) => {
+    await d.testPush(d.auth.verify(await signed(c.req.raw)).id);
+    return c.json({ enabled: true } satisfies PushState);
   });
 
   /** 이 폰에서 끌 알림 종류 */

@@ -71,6 +71,10 @@ export class HubClient {
     return this.json<PushState>('DELETE', '/device/push');
   }
 
+  testPush(): Promise<PushState> {
+    return this.json<PushState>('POST', '/device/push/test');
+  }
+
   setPushMuted(muted: readonly PushKind[]): Promise<PushMuted> {
     return this.json<PushMuted>('PUT', '/device/push/muted', { muted });
   }
