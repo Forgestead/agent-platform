@@ -12,7 +12,7 @@ const KINDS: Readonly<Record<string, string>> = {
   system: '시스템',
 };
 
-/** 개발 플랫폼의 알림함: 진행 안내, 끝난 일, 오류를 글까지 본다(푸시에는 건수만 온다) */
+/** 개발 플랫폼의 알림함: 진행 안내, 끝난 일, 오류를 글까지 본다(푸시에는 제목만 온다) */
 export function Notices() {
   const hub = useHub();
   const poll = usePoll(

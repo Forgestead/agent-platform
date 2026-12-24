@@ -1,4 +1,5 @@
 import type { PlatformId } from '@forgestead/agent-core/api/peers.ts';
+import { clip } from '@forgestead/contract/build.ts';
 import { STATUS_PATH } from '@forgestead/contract/manifest.ts';
 import { parseStatus } from '@forgestead/contract/parse.ts';
 import { type Notice, NOTICE_MAX, type PushKind, type Status } from '@forgestead/contract/status.ts';
@@ -38,11 +39,20 @@ export class StatusSource implements WaitingSource {
   }
 }
 
+/** 알림 한 줄에 적는 제목의 길이(자) */
+const PUSH_TITLE_MAX = 70;
+
+/** 긴 제목을 줄인다. 끝에 붙은 결과(`… 완료`)는 남긴다. */
+function short(title: string): string {
+  const end = / (?:완료|실패|병합됨|사람 판단 필요)$/.exec(title)?.[0] ?? '';
+  return clip(title.slice(0, title.length - end.length), PUSH_TITLE_MAX - end.length) + end;
+}
+
 /** 사람이 할 일은 모두, 알림은 플랫폼이 폰으로 보내라고 한 것만. */
 export function statusItems({ turns, notices }: Pick<Status, 'turns' | 'notices'>): WaitingItem[] {
   return [
-    ...turns.map((t): WaitingItem => ({ id: `turn:${t.id}`, kind: 'confirm', label: t.ask })),
-    ...notices.flatMap((n): WaitingItem[] => (n.push === null ? [] : [{ id: `notice:${n.id}`, kind: kindOf(n), label: n.push }])),
+    ...turns.map((t): WaitingItem => ({ id: `turn:${t.id}`, kind: 'confirm', text: `확인 필요: ${short(t.title)} (${t.ask})` })),
+    ...notices.flatMap((n): WaitingItem[] => (n.push === null ? [] : [{ id: `notice:${n.id}`, kind: kindOf(n), text: short(n.title) }])),
   ];
 }
 

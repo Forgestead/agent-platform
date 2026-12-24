@@ -104,7 +104,7 @@ function Push() {
       <Group>
         <SwitchSetting
           name="알림 받기"
-          what="잠금 화면에는 건수만 표시합니다."
+          what="잠금 화면에 작업 이름이 표시됩니다. 숨기려면 모바일 설정에서 알림 미리보기를 끄세요."
           on={status.push}
           disabled={!status.push && blocked !== null}
           change={toggle}

@@ -74,7 +74,7 @@ self.addEventListener('push', (e) => {
     self.registration.showNotification(data.title || 'Forgestead', {
       body: data.body || '새 소식이 있습니다.',
       tag: data.tag,
-      icon: '/icon-192.png',
+      icon: data.icon || '/icon-192.png',
       badge: '/icon-192.png',
       data: { url: data.url || '/#/' },
     }),

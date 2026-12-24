@@ -192,4 +192,6 @@ export interface PushPayload {
   readonly url: string;
   /** 같은 이름의 앞 알림을 갈아 끼운다 */
   readonly tag: string;
+  /** 알림의 아이콘(웹앱 안의 경로). 없으면 앱 아이콘. iPhone 은 늘 앱 아이콘을 보인다 */
+  readonly icon?: string;
 }
