@@ -18,7 +18,6 @@ import { seconds } from '../../lib/format.ts';
 import { onLink } from '../../lib/router.ts';
 import { aboutProject, useLoad } from '../../lib/use-load.ts';
 import { ReviewContext } from '../../review/review-context.tsx';
-import { ProjectSettingsBar } from '../../shell/ProjectSettings.tsx';
 import { Check, Flag } from '../../ui/icons.tsx';
 import { PrompterButton } from '../prompter/Prompter.tsx';
 import { ChapterCopy } from '../script/ScriptBody.tsx';
@@ -38,8 +37,6 @@ export function Finish({ detail }: { readonly detail: ProjectDetail }) {
     <div className="head">
       <h1>마무리</h1>
       <span className="sub">승인한 기획, 대본, 장면의 요약과 내보내기, 촬영 준비 목록</span>
-      <span className="sp" />
-      <ProjectSettingsBar project={detail.project} />
     </div>
   );
   const v = view.data;

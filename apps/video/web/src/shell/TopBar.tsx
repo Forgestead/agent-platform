@@ -1,14 +1,5 @@
-import {
-  PROJECT_SCREEN_LABELS,
-  PROJECT_SCREENS,
-  projectIdOf,
-  type ProjectScreen,
-  screenPath,
-  type ScreenRoute,
-  TAB_SCREENS,
-} from '@api/screens.ts';
-import type { StageName } from '@api/stage-data.ts';
-import type { JobView, ProjectSummary, SystemStatus } from '@api/types.ts';
+import { projectIdOf, screenPath, type ScreenRoute } from '@api/screens.ts';
+import type { JobView, SystemStatus } from '@api/types.ts';
 import { MaintainButton } from '@forgestead/ui/maintain/MaintainButton.tsx';
 import { useMaintain } from '@forgestead/ui/maintain/store.ts';
 import { PlatformSwitcher } from '@forgestead/ui/PlatformSwitcher.tsx';
@@ -28,32 +19,30 @@ import { runningJobFor } from './drawer-jobs.ts';
 import { drawer, useDrawer } from './drawer-store.ts';
 import { maintain } from './maintain.ts';
 
-const SCREEN_STAGE: Readonly<Partial<Record<ProjectScreen, StageName>>> = { plan: 'PLAN', script: 'SCRIPT', scenes: 'SCENES' };
+const TABS: readonly TopTab[] = [
+  { id: 'board', label: '보드', href: '/', icon: SCREEN_ICONS.board(), key: '1' },
+  { id: 'channel', label: '채널', href: '/channel', icon: SCREEN_ICONS.channel(), key: '2' },
+  { id: 'settings', label: '설정', href: '/settings', icon: SCREEN_ICONS.settings(), key: '3' },
+];
 
-/** 상단바. 뼈대는 세 플랫폼이 같다(packages/ui 의 `topbar/`). 탭은 보드와, 프로젝트 안이면 단계마다 하나다. 단축키는 App 이 받는다. */
-export function TopBar({ route, project }: { readonly route: ScreenRoute; readonly project: ProjectSummary | null }) {
+/**
+ * 상단바. 뼈대는 세 플랫폼이 같다(packages/ui 의 `topbar/`). 탭은 어느 화면에서나 셋이고, 프로젝트를 열면 「보드」 안이다.
+ * 프로젝트의 이름과 단계는 화면 안의 머리(`ProjectHead.tsx`)에 있다. 단축키는 App 이 받는다.
+ */
+export function TopBar({ route }: { readonly route: ScreenRoute }) {
   const projectId = projectIdOf(route);
   const theme = useTheme();
   const jobs = useActiveJobs();
-  const board: TopTab = { id: 'board', label: '보드', href: '/', icon: SCREEN_ICONS.board(), key: '1' };
-  const screens = projectId === null ? [] : tabScreens(route, project).map((screen) => projectTab(screen, projectId, project));
   return (
     <Bar
       name="Video Agent"
-      subtitle="유튜브 영상 기획"
+      subtitle="유튜브 영상 제작"
       home="/"
       logo={<Logo />}
-      tabs={[board, ...screens]}
-      active={route.screen}
+      tabs={TABS}
+      active={projectId === null ? route.screen : 'board'}
       onLink={onLink}
       switcher={<Switcher page={screenPath(route)} />}
-      lead={
-        project === null ? null : (
-          <span className="pname" title={project.name}>
-            {project.name}
-          </span>
-        )
-      }
       work={<QueueButton jobs={jobs.data ?? []} projectId={projectId} />}
       alert={<Live />}
       tools={
@@ -84,23 +73,6 @@ function Inbox({ signal }: { readonly signal: unknown }) {
   );
 }
 
-/** 강의 영상 탭은 강의 프로젝트에만 둔다. 다른 분류여도 그 화면을 열었으면 어디인지 보이게 둔다. */
-function tabScreens(route: ScreenRoute, project: ProjectSummary | null): readonly ProjectScreen[] {
-  return project?.category === 'LECTURE' || route.screen === 'lecture' ? [...TAB_SCREENS, 'lecture'] : TAB_SCREENS;
-}
-
-function projectTab(screen: ProjectScreen, projectId: number, project: ProjectSummary | null): TopTab {
-  return {
-    id: screen,
-    label: PROJECT_SCREEN_LABELS[screen],
-    href: screenPath({ screen, projectId }),
-    icon: SCREEN_ICONS[screen](),
-    // 탭이 아닌 마무리(Alt+6)도 세어, 강의 영상은 늘 Alt+7 이다(App 의 단축키와 같은 차례)
-    key: String(PROJECT_SCREENS.indexOf(screen) + 2),
-    mark: screen === 'lecture' ? undefined : <span className={`st ${dotOf(screen, project)}`} aria-hidden />,
-  };
-}
-
 function useActiveJobs() {
   return useLoad(
     'active-jobs',
@@ -127,35 +99,6 @@ function Switcher({ page }: { readonly page: string }) {
       }}
     />
   );
-}
-
-/** 탭의 단계 점: 끝(ok) · 검토 대기(wait) · 도는 중(run) · 낡음/실패(err). */
-function dotOf(screen: ProjectScreen, p: ProjectSummary | null): string {
-  if (p === null) {
-    return '';
-  }
-  if (screen === 'materials') {
-    const m = p.materials;
-    if (m.analyzing > 0) {
-      return 'run';
-    }
-    if (m.failed > 0) {
-      return 'err';
-    }
-    return m.total > 0 && m.done === m.total ? 'ok' : '';
-  }
-  const stage = SCREEN_STAGE[screen];
-  if (stage === undefined) {
-    return '';
-  }
-  if (p.activeJob !== null && p.activeJob.kind === stage) {
-    return 'run';
-  }
-  const s = p.stages[stage];
-  if (s === null) {
-    return '';
-  }
-  return s.status === 'APPROVED' ? 'ok' : s.status === 'DRAFT' ? 'wait' : s.status === 'STALE' ? 'err' : '';
 }
 
 /**

@@ -26,6 +26,8 @@ export function Menu(props: {
   readonly className?: string;
   /** 아이콘만 있는 단추: 아래 화살표를 빼고 `title` 을 이름으로 읽는다. */
   readonly iconOnly?: boolean;
+  /** 펴는 쪽. 주지 않으면 단추 자리를 보고 정한다. */
+  readonly align?: 'left';
   readonly items: readonly MenuItem[];
 }) {
   const [open, setOpen] = useState(false);
@@ -56,7 +58,7 @@ export function Menu(props: {
   const items = (): HTMLElement[] => [...(root.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
   const show = (focus: boolean) => {
     const rect = button.current?.getBoundingClientRect();
-    setSide(rect !== undefined && rect.right < 260 ? 'left' : 'right');
+    setSide(props.align ?? (rect !== undefined && rect.right < 260 ? 'left' : 'right'));
     focusFirst.current = focus;
     setOpen(true);
   };

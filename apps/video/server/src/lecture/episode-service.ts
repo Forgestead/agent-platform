@@ -2,7 +2,7 @@ import { join } from 'node:path';
 
 import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 import type { JobStore } from '@forgestead/agent-core/jobs/store.ts';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull } from 'drizzle-orm';
 
 import type { EpisodeTopic, EpisodeView, Privacy } from '../api/lecture.ts';
 import { countChars } from '../api/reading.ts';
@@ -59,6 +59,11 @@ export class EpisodeService {
 
   list(projectId: number): EpisodeRow[] {
     return this.deps.db.select().from(episode).where(eq(episode.projectId, projectId)).orderBy(asc(episode.number)).all();
+  }
+
+  /** 유튜브에 업로드한 편 모두(새로 업로드한 것부터). */
+  uploadedList(): EpisodeRow[] {
+    return this.deps.db.select().from(episode).where(isNotNull(episode.youtubeId)).orderBy(desc(episode.uploadedAt), desc(episode.id)).all();
   }
 
   get(id: number): EpisodeRow {

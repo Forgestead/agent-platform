@@ -12,6 +12,7 @@ import {
   projectStage,
   reviewPending,
   type Snapshot,
+  stageLock,
   TransitionError,
   type VersionRow,
 } from '../src/stage/machine.ts';
@@ -42,6 +43,29 @@ function refusal(work: () => unknown): string {
   }
   throw new Error('거부하지 않았다');
 }
+
+describe('아직 열 수 없는 단계', () => {
+  test('기획은 자료나 설명이 있고 분석이 끝나야 열린다', () => {
+    expect(stageLock(snap({ materials: [], briefs: 0 }), 'PLAN')).toContain('업로드');
+    expect(stageLock(snap({ materials: [], briefs: 1 }), 'PLAN')).toBeNull();
+    expect(stageLock(snap({ materials: [{ id: 1, file: 'a.pdf', status: 'ANALYZING' }] }), 'PLAN')).toContain('분석이 끝나면');
+    expect(stageLock(snap({ materials: [{ id: 1, file: 'a.pdf', status: 'FAILED' }] }), 'PLAN')).toContain('실패');
+  });
+
+  test('뒤 단계는 앞 단계를 승인해야 열린다', () => {
+    expect(stageLock(snap({ versions: [v('PLAN', 1, 'DRAFT')] }), 'SCRIPT')).toBe('기획을 승인하면 열립니다.');
+    expect(stageLock(snap({ versions: [v('PLAN', 1, 'APPROVED')] }), 'SCRIPT')).toBeNull();
+    expect(stageLock(snap({ versions: [v('PLAN', 1, 'APPROVED')] }), 'SCENES')).toBe('대본을 승인하면 열립니다.');
+  });
+
+  test('만들어 둔 판이 있거나 만드는 중이면 앞 단계가 바뀌어도 잠그지 않는다', () => {
+    const versions = [v('PLAN', 2, 'DRAFT'), v('SCRIPT', 1, 'STALE')];
+    expect(stageLock(snap({ versions }), 'SCRIPT')).toBeNull();
+    expect(stageLock(snap({ versions, materials: [{ id: 1, file: 'a.pdf', status: 'ANALYZING' }] }), 'PLAN')).toBeNull();
+    const materials = [{ id: 1, file: 'a.pdf', status: 'ANALYZING' }] as const;
+    expect(stageLock(snap({ materials, activeJobs: [{ id: 3, kind: 'PLAN' }] }), 'PLAN')).toBeNull();
+  });
+});
 
 describe('단계 실행(기획 시작, 다시 만들기)', () => {
   test('자료 분석이 모두 끝났으면 기획을 시작한다', () => {

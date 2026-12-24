@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import type { EpisodeView, VideoStats, YouTubeStatus } from '../src/api/lecture.ts';
+import type { ChannelVideo, EpisodeView, VideoStats, YouTubeStatus } from '../src/api/lecture.ts';
 import type { EpisodeVisual } from '../src/api/visual.ts';
 import { episodeDir } from '../src/lecture/episode-service.ts';
 import { episodeMeta, ytTitle } from '../src/youtube/video-meta.ts';
@@ -213,7 +213,45 @@ describe('올린 영상 관리', () => {
     expect(JSON.parse(put.body!).snippet).toMatchObject({ title: '새 제목 ‹1›', categoryId: '27', tags: ['운영체제'] });
 
     const stats = (await (await c.get(`/api/projects/${projectId}/youtube/stats`)).json()) as VideoStats[];
-    expect(stats).toEqual([{ episodeId, videoId: 'vid1', views: 12, likes: 3, watchMinutes: 40, avgViewSec: 95 }]);
+    expect(stats).toEqual([{ episodeId, videoId: 'vid1', views: 12, likes: 3, watchMinutes: 40, avgViewSec: 95, title: '유튜브 vid1', found: true }]);
+  });
+
+  test('채널은 모든 프로젝트의 업로드한 영상을 모으고, 유튜브에서 바뀐 공개 범위를 기록에 맞춘다', async () => {
+    const seen = { privacy: 'private', missing: false };
+    const google = setup([
+      (call) =>
+        call.url.includes('/videos?part=statistics')
+          ? Response.json({
+              items: seen.missing ? [] : [{ id: 'vid1', snippet: { title: '지금 제목' }, status: { privacyStatus: seen.privacy } }],
+            })
+          : undefined,
+    ]);
+    const { projectId, episodeId } = await uploaded(google);
+    renderedEpisode('업로드 전');
+    const c = client(h);
+    const list = async () => (await (await c.get('/api/channel')).json()) as ChannelVideo[];
+    const stats = async () => (await (await c.get('/api/channel/stats')).json()) as VideoStats[];
+    expect(await list()).toMatchObject([
+      {
+        episodeId,
+        projectId,
+        projectName: '3주차 RAID',
+        number: 1,
+        course: '운영체제',
+        playlistUrl: 'https://www.youtube.com/playlist?list=PL1',
+        youtube: { videoId: 'vid1', privacy: 'private' },
+      },
+    ]);
+    seen.privacy = 'public';
+    expect(await stats()).toMatchObject([{ title: '지금 제목', found: true }]);
+    expect((await list())[0]!.youtube.privacy).toBe('public');
+    seen.missing = true;
+    expect(await stats()).toMatchObject([{ title: null, found: false }]);
+
+    // 연결을 끊어도 목록은 보이고, 통계만 거절한다
+    await h.youtube.disconnect();
+    expect(await list()).toHaveLength(1);
+    expect((await c.get('/api/channel/stats')).status).toBe(409);
   });
 
   test('썸네일 바꾸기는 JPEG, PNG 만 받는다', async () => {

@@ -14,7 +14,6 @@ import { SettingsNotice } from '../screens/plan/SettingsNotice.tsx';
 import { ScenesBody } from '../screens/scenes/ScenesBody.tsx';
 import { ScriptBody } from '../screens/script/ScriptBody.tsx';
 import { drawer } from '../shell/drawer-store.ts';
-import { ProjectSettingsBar } from '../shell/ProjectSettings.tsx';
 import { SCREEN_ICONS } from '../ui/icons.tsx';
 import { toast, toastError } from '../ui/toast.tsx';
 import { RemovedItems } from './Compare.tsx';
@@ -23,7 +22,9 @@ import { Questions } from './Questions.tsx';
 import { type Review, ReviewContext } from './review-context.tsx';
 import { ReviewBar } from './ReviewBar.tsx';
 
-const STAGE_OF: Readonly<Record<Exclude<ProjectScreen, 'materials' | 'finish' | 'lecture'>, StageName>> = {
+type StageScreenName = 'plan' | 'script' | 'scenes';
+
+const STAGE_OF: Readonly<Record<StageScreenName, StageName>> = {
   plan: 'PLAN',
   script: 'SCRIPT',
   scenes: 'SCENES',
@@ -41,7 +42,7 @@ export function StageScreen({
   screen,
 }: {
   readonly detail: ProjectDetail;
-  readonly screen: Exclude<ProjectScreen, 'materials' | 'finish' | 'lecture'>;
+  readonly screen: StageScreenName;
 }) {
   const stage = STAGE_OF[screen];
   const projectId = detail.project.id;
@@ -66,8 +67,6 @@ export function StageScreen({
     <div className="head">
       <h1>{STAGE_LABELS[stage]}</h1>
       <span className="sub">{SUBTITLES[stage]}</span>
-      <span className="sp" />
-      <ProjectSettingsBar project={detail.project} />
     </div>
   );
   if (v === null) {

@@ -12,12 +12,13 @@ import { CATEGORIES, type Category, CATEGORY_LABELS, type JobKind, type ProjectS
 import type { ProjectSummary } from '../api/types.ts';
 import { PROJECTS_DIR } from '../config/config.ts';
 import type { VideoDatabase } from '../db/open.ts';
-import { project, type ProjectRow, question } from '../db/schema.ts';
+import { episode, project, type ProjectRow, question } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';
 import { activeJobsOf } from '../jobs/views.ts';
 import { currentVersion, decideSettings, projectStage, reviewPending, TransitionError } from '../stage/machine.ts';
 import { readSnapshot } from '../stage/snapshot.ts';
+import { lectureProgress, screenLocks } from './progress.ts';
 
 /** 프로젝트 폴더 안의 세 폴더(설계 6.1). */
 export const PROJECT_FOLDERS = ['materials', 'briefs', 'outputs'] as const;
@@ -101,10 +102,21 @@ export class ProjectService {
   summary(row: ProjectRow): ProjectSummary {
     const s = readSnapshot(this.deps.db, this.deps.jobs, row.id);
     const open = this.deps.db
-      .select({ id: question.id })
+      .select({ stage: question.stage })
       .from(question)
       .where(and(eq(question.projectId, row.id), eq(question.status, 'OPEN')))
-      .all().length;
+      .all();
+    const episodes = this.deps.db
+      .select({
+        status: episode.status,
+        videoSec: episode.videoSec,
+        youtubeId: episode.youtubeId,
+        youtubePrivacy: episode.youtubePrivacy,
+      })
+      .from(episode)
+      .where(eq(episode.projectId, row.id))
+      .all();
+    const lecture = lectureProgress(row, episodes);
     // 채팅은 보드와 탭의 「도는 중」으로 치지 않는다
     const active = activeJobsOf(this.deps.jobs, row.id).find((j) => j.kind !== 'CHAT');
     const stages = Object.fromEntries(
@@ -132,8 +144,10 @@ export class ProjectService {
       tags: row.tags,
       settingsBlocked: refusal(() => decideSettings(s)),
       reviewPending: reviewPending(s),
-      openQuestions: open,
+      openQuestions: open.length,
       stages,
+      lecture,
+      locks: screenLocks(s, new Set(open.map((q) => q.stage)), lecture),
       activeJob:
         active === undefined ? null : { id: active.id, kind: active.kind as JobKind, status: active.status as 'QUEUED' | 'RUNNING' },
     };

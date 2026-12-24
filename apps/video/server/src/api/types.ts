@@ -6,6 +6,7 @@
 import type { QueueView } from '@forgestead/agent-core/api/jobs.ts';
 
 import type { MaintainChange } from './maintain.ts';
+import type { ProjectScreen } from './screens.ts';
 import type {
   AssetKind,
   AssetStatus,
@@ -48,6 +49,23 @@ export interface SystemStatus {
   };
 }
 
+/** 강의 편의 수. */
+export interface LectureProgress {
+  readonly episodes: number;
+  /** 영상이 있는 편. */
+  readonly videos: number;
+  readonly uploaded: number;
+  readonly published: number;
+  /** 대본이나 영상 만들기가 실패한 편, 업로드가 실패한 편. */
+  readonly failed: number;
+  readonly uploadFailed: number;
+  /** 사람의 승인을 기다린다(진행 설정에서 승인을 켰을 때만). */
+  readonly topicsWaiting: boolean;
+  readonly scriptsWaiting: number;
+}
+
+export type ScreenLocks = Readonly<Record<Exclude<ProjectScreen, 'materials'>, string | null>>;
+
 export interface ProjectSummary {
   readonly id: number;
   readonly name: string;
@@ -72,6 +90,10 @@ export interface ProjectSummary {
   readonly openQuestions: number;
   /** 단계마다 현재 판의 판 번호와 상태(없으면 null). */
   readonly stages: Readonly<Record<StageName, { readonly version: number; readonly status: OutputStatus } | null>>;
+  /** 강의 편의 진행(편이 없으면 모두 0). */
+  readonly lecture: LectureProgress;
+  /** 아직 열 수 없는 화면과 그 이유(먼저 할 일). 열 수 있으면 null. 만든 것이 있으면 늘 열린다. */
+  readonly locks: ScreenLocks;
   /** 줄에 있거나 도는 작업 중 가장 앞의 것. */
   readonly activeJob: { readonly id: number; readonly kind: JobKind; readonly status: 'QUEUED' | 'RUNNING' } | null;
 }
