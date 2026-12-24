@@ -2,7 +2,7 @@
  * 받은 소개서와 상태를 점검한다. 틀은 다른 판의 플랫폼이 준 것을 읽으므로 모양을 믿지 않는다.
  * 모르는 칸은 버리지 않고 지나친다(플랫폼이 먼저 새 칸을 낼 수 있다). 플랫폼의 시험도 이 함수로 자기 응답을 본다.
  */
-import { type Manifest, validPlatformId } from './manifest.ts';
+import { type Manifest, SHORTCUT_MAX, validPlatformId } from './manifest.ts';
 import { validPattern } from './phone.ts';
 import { NOTICE_MAX, type Status } from './status.ts';
 
@@ -83,8 +83,10 @@ export function parseManifest(v: unknown): Parsed<Manifest> {
     home: path,
   });
   const accent = isRec(v) && v.accent !== undefined ? fields(v.accent, 'accent', { dark: color, light: color }) : [];
+  const shortcuts =
+    isRec(v) && v.shortcuts !== undefined ? list(v.shortcuts, 'shortcuts', SHORTCUT_MAX, { label: text(12), href: path }) : [];
   const phone = isRec(v) ? fields(v.phone, 'phone', { block: patterns, allow: patterns }) : [];
-  return result(v, [...problems, ...accent, ...phone]);
+  return result(v, [...problems, ...accent, ...shortcuts, ...phone]);
 }
 
 /** 상태의 목록이 이보다 길면 받지 않는다(틀의 화면과 폰이 느려지지 않게). */

@@ -18,6 +18,15 @@ export interface Accent {
   readonly light: string;
 }
 
+/** 홈의 플랫폼 카드에서 바로 여는 화면 */
+export interface Shortcut {
+  readonly label: string;
+  /** 플랫폼 안의 경로, `/` 로 시작 */
+  readonly href: string;
+}
+
+export const SHORTCUT_MAX = 4;
+
 export interface Manifest {
   readonly contract: number;
   /** 주소(`/<id>/`)와 폴더 이름에 쓴다. 영문 소문자, 숫자, `-`. */
@@ -34,6 +43,8 @@ export interface Manifest {
   readonly accent?: Accent;
   /** 메뉴에서 눌렀을 때 여는 화면(플랫폼 안의 경로, `/` 로 시작) */
   readonly home: string;
+  /** 홈의 카드에 놓을 바로 가기, {@link SHORTCUT_MAX}개까지. 없으면 카드는 첫 화면만 연다. */
+  readonly shortcuts?: readonly Shortcut[];
   readonly phone: PhoneRules;
 }
 
