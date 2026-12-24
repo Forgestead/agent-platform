@@ -82,7 +82,7 @@ test('상태: 강의는 사람이 보기로 한 것만 내 차례', async () => 
       { ...row, number: 3, title: '셋', status: 'UPLOADED', youtubeId: 'y', youtubePrivacy: 'public' },
     ])
     .run();
-  expect((await status()).turns).toMatchObject([{ title: '2편: 둘', ask: '영상 공개 확인', href: `/projects/${p.id}/lecture` }]);
+  expect((await status()).turns).toMatchObject([{ title: '2편: 둘', ask: '영상 공개 확인', href: `/projects/${p.id}/upload` }]);
   h.projects.setLectureSettings(p.id, { approveScripts: true });
   expect((await status()).turns.map((t) => t.ask).sort()).toEqual(['대본 승인', '영상 공개 확인']);
 });

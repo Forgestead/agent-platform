@@ -10,20 +10,30 @@
  * | `/projects/<id>/script` | ④ 대본 |
  * | `/projects/<id>/scenes` | ⑤ 장면 |
  * | `/projects/<id>/finish` | ⑥ 마무리(완료 요약, 내보내기 모음, 준비 목록) |
- * | `/projects/<id>/lecture` | 강의 영상(노트 -> 편 -> 영상 -> 유튜브, 올린 영상 관리) |
+ * | `/projects/<id>/topics` | 강의: 주제 나누기 |
+ * | `/projects/<id>/lecture` | 강의: 편마다 대본, 화면, 영상 만들기 |
+ * | `/projects/<id>/upload` | 강의: 유튜브 업로드와 공개 |
+ * | `/channel` | 채널(업로드한 영상 모두) |
  */
 
-export const PROJECT_SCREENS = ['materials', 'plan', 'script', 'scenes', 'finish', 'lecture'] as const;
+export const PROJECT_SCREENS = ['materials', 'plan', 'script', 'scenes', 'finish', 'topics', 'lecture', 'upload'] as const;
 export type ProjectScreen = (typeof PROJECT_SCREENS)[number];
 
 /**
- * 위 막대 탭의 화면(Alt+2~5). 마무리는 탭이 아니다: 위 막대는 폭별 규칙이 탭 다섯 개에 맞춰져 있어, 장면을 승인하면 옮겨
- * 가고 장면 화면과 보드 카드에서 들어간다(Alt+6). 강의 영상(Alt+7)은 강의 프로젝트에만 탭으로 둔다(`web/src/shell/TopBar.tsx`).
+ * 프로젝트의 두 흐름. 직접 촬영할 영상(`video`)과 노트로 자동 제작하는 강의 영상(`lecture`)이고, 자료는 함께 쓴다.
+ * 어느 흐름을 보일지는 `web/src/lib/flow.ts` 가 정한다.
  */
-export const TAB_SCREENS = ['materials', 'plan', 'script', 'scenes'] as const satisfies readonly ProjectScreen[];
+export const FLOWS = {
+  video: ['materials', 'plan', 'script', 'scenes', 'finish'],
+  lecture: ['materials', 'topics', 'lecture', 'upload'],
+} as const satisfies Readonly<Record<string, readonly ProjectScreen[]>>;
+export type FlowName = keyof typeof FLOWS;
 
-export type ScreenRoute =
-  { readonly screen: 'board' } | { readonly screen: 'settings' } | { readonly screen: ProjectScreen; readonly projectId: number };
+/** 상단바의 탭(Alt+1~3). 어느 화면에서나 같다. 프로젝트의 단계는 화면 안에 둔다(`web/src/shell/ProjectHead.tsx`). */
+export const TOP_SCREENS = ['board', 'channel', 'settings'] as const;
+export type TopScreen = (typeof TOP_SCREENS)[number];
+
+export type ScreenRoute = { readonly screen: TopScreen } | { readonly screen: ProjectScreen; readonly projectId: number };
 
 export const PROJECT_SCREEN_LABELS: Readonly<Record<ProjectScreen, string>> = {
   materials: '자료',
@@ -31,10 +41,20 @@ export const PROJECT_SCREEN_LABELS: Readonly<Record<ProjectScreen, string>> = {
   script: '대본',
   scenes: '장면',
   finish: '마무리',
-  lecture: '강의 영상',
+  topics: '주제 나누기',
+  lecture: '영상 만들기',
+  upload: '업로드',
 };
 
-/** 프로젝트 화면이면 그 프로젝트 id, 보드와 설정이면 null. */
+/** 강의 작업의 결과를 보는 화면. */
+export const LECTURE_JOB_SCREENS: Readonly<Record<string, ProjectScreen>> = {
+  TOPICS: 'topics',
+  EPISODE: 'lecture',
+  RENDER: 'lecture',
+  UPLOAD: 'upload',
+};
+
+/** 프로젝트 화면이면 그 프로젝트 id, 보드, 채널, 설정이면 null. */
 export function projectIdOf(route: ScreenRoute): number | null {
   return 'projectId' in route ? route.projectId : null;
 }
@@ -43,8 +63,8 @@ export function screenPath(route: ScreenRoute): string {
   if (route.screen === 'board') {
     return '/';
   }
-  if (route.screen === 'settings') {
-    return '/settings';
+  if (!('projectId' in route)) {
+    return `/${route.screen}`;
   }
   return `/projects/${route.projectId}/${route.screen}`;
 }
@@ -54,8 +74,9 @@ export function parseScreen(pathname: string): ScreenRoute | null {
   if (pathname === '/' || pathname === '') {
     return { screen: 'board' };
   }
-  if (pathname === '/settings' || pathname === '/settings/') {
-    return { screen: 'settings' };
+  const top = /^\/(channel|settings)\/?$/.exec(pathname);
+  if (top !== null) {
+    return { screen: top[1] as TopScreen };
   }
   const m = /^\/projects\/(\d{1,9})\/([a-z]+)\/?$/.exec(pathname);
   if (m === null) {

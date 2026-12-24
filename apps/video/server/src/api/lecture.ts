@@ -115,6 +115,27 @@ export interface VideoStats {
   readonly likes: number;
   readonly watchMinutes: number | null;
   readonly avgViewSec: number | null;
+  /** 유튜브의 지금 제목. 못 읽으면 null. */
+  readonly title: string | null;
+  /** 유튜브에 그 영상이 있는가(사람이 유튜브에서 삭제했으면 false). */
+  readonly found: boolean;
+}
+
+/** 「채널」 화면의 영상 하나: 이 플랫폼에서 유튜브에 업로드한 편. */
+export interface ChannelVideo {
+  readonly episodeId: number;
+  readonly projectId: number;
+  readonly projectName: string;
+  /** 편 번호. */
+  readonly number: number;
+  readonly title: string;
+  readonly videoSec: number | null;
+  /** 썸네일 바탕 그림(프로젝트 파일 주소). */
+  readonly posterUrl: string;
+  /** 재생목록 이름(과목). */
+  readonly course: string;
+  readonly playlistUrl: string | null;
+  readonly youtube: EpisodeYouTube;
 }
 
 /** 유튜브 제목, 설명의 한계(YouTube Data API). */

@@ -1,7 +1,18 @@
-import type { EpisodeView } from '@api/lecture.ts';
+import type { ChannelVideo, EpisodeView, Privacy } from '@api/lecture.ts';
 import { describe, expect, test } from 'bun:test';
 
-import { episodeActions, lectureSummary, sourceLabel, statsLine, waitingTopicApproval } from '../src/lib/lecture.ts';
+import {
+  actionsOn,
+  channelGroups,
+  channelTotals,
+  episodeActions,
+  isPrimary,
+  lectureSummary,
+  onUpload,
+  sourceLabel,
+  statsLine,
+  waitingTopicApproval,
+} from '../src/lib/lecture.ts';
 
 const VISUAL = { title: 'T', scenes: [] };
 
@@ -56,6 +67,72 @@ describe('편 단추', () => {
   });
 });
 
+describe('단계 화면', () => {
+  const rendered = ep({ status: 'RENDERED', visual: VISUAL, videoSec: 600 });
+  const up = ep({ status: 'UPLOADED', visual: VISUAL, videoSec: 600, youtube: { ...YT, privacy: 'private' } });
+
+  test('유튜브에 하는 일은 업로드에만, 나머지는 영상 만들기에만 있고 빠지는 단추가 없다', () => {
+    for (const e of [ep({}), rendered, up, ep({ status: 'FAILED', videoSec: 600, visual: VISUAL })]) {
+      const [make, upload] = [actionsOn('lecture', e, true), actionsOn('upload', e, true)];
+      expect([...make, ...upload].sort()).toEqual([...episodeActions(e, true)].sort());
+    }
+    expect(actionsOn('lecture', up, true)).toEqual(['rerender', 'rewrite']);
+    expect(actionsOn('upload', up, true)).toEqual(['publish']);
+  });
+
+  test('이미 만든 것을 다시 만드는 단추는 강조하지 않는다', () => {
+    expect(isPrimary('rewrite', ep({}))).toBe(true);
+    expect(isPrimary('rewrite', rendered)).toBe(false);
+    expect(isPrimary('rerender', rendered)).toBe(false);
+    expect(isPrimary('unpublish', up)).toBe(false);
+    expect(isPrimary('upload', rendered)).toBe(true);
+  });
+
+  test('업로드에는 영상이 있거나 이미 업로드한 편만', () => {
+    // 대본을 고쳐 영상이 없어졌어도 유튜브의 영상은 관리할 수 있어야 한다
+    expect([ep({}), rendered, { ...up, videoSec: null }].map(onUpload)).toEqual([false, true, true]);
+  });
+});
+
+describe('채널', () => {
+  const video = (episodeId: number, course: string, privacy: Privacy): ChannelVideo => ({
+    episodeId,
+    projectId: 1,
+    projectName: 'P',
+    number: episodeId,
+    title: 'T',
+    videoSec: 60,
+    posterUrl: '/p.png',
+    course,
+    playlistUrl: null,
+    youtube: { ...YT, privacy },
+  });
+
+  test('과목별로 묶고, 고른 공개 범위만 남긴다', () => {
+    const list = [video(3, '나', 'private'), video(2, '가', 'public'), video(1, '나', 'public')];
+    const ids = (filter: Privacy | null) => channelGroups(list, filter).map((g) => [g.course, g.videos.map((v) => v.episodeId)]);
+    expect(ids(null)).toEqual([
+      ['나', [3, 1]],
+      ['가', [2]],
+    ]);
+    expect(ids('public')).toEqual([
+      ['가', [2]],
+      ['나', [1]],
+    ]);
+  });
+
+  test('합계의 시청 시간은 집계된 것만 더하고, 하나도 없으면 null', () => {
+    const base = { episodeId: 1, videoId: 'v', views: 10, likes: 1, avgViewSec: null, title: null, found: true };
+    expect(channelTotals([{ ...base, watchMinutes: null }])).toEqual({ views: 10, likes: 1, watchMinutes: null });
+    expect(
+      channelTotals([
+        { ...base, watchMinutes: null },
+        { ...base, watchMinutes: 5 },
+      ]),
+    ).toEqual({ views: 20, likes: 2, watchMinutes: 5 });
+  });
+});
+
 describe('요약과 통계', () => {
   test('편 수, 영상, 올림, 공개를 센다', () => {
     const list = [ep({ videoSec: 300, youtube: { ...YT, privacy: 'public' } }), ep({ videoSec: 200.5 }), ep({ status: 'WRITING' })];
@@ -78,8 +155,9 @@ describe('요약과 통계', () => {
   });
 
   test('통계 줄: 분석 전이면 그렇게 적는다', () => {
-    const base = { episodeId: 1, videoId: 'v', views: 1234, likes: 5 };
+    const base = { episodeId: 1, videoId: 'v', views: 1234, likes: 5, title: null, found: true };
     expect(statsLine(undefined)).toBe('통계 없음');
+    expect(statsLine({ ...base, found: false, watchMinutes: null, avgViewSec: null })).toContain('삭제');
     expect(statsLine({ ...base, watchMinutes: null, avgViewSec: null })).toBe('조회 1,234, 좋아요 5, 시청 시간 집계 전(1~2일 소요)');
     expect(statsLine({ ...base, watchMinutes: 40.4, avgViewSec: 95 })).toBe('조회 1,234, 좋아요 5, 시청 40분, 평균 1분 35초');
   });

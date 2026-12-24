@@ -1,5 +1,6 @@
 import type { ChatTurn } from '@api/chat.ts';
 import type {
+  ChannelVideo,
   EpisodeView,
   GoogleSettingsPatch,
   GoogleSettingsView,
@@ -211,6 +212,10 @@ export const api = {
   setThumbnail: (episodeId: number, image: File) =>
     call<{ error: string | null; episode: EpisodeView }>('PUT', `/api/episodes/${episodeId}/thumbnail`, image),
   youtubeStats: (id: number) => call<VideoStats[]>('GET', `/api/projects/${id}/youtube/stats`),
+
+  // 채널: 업로드한 영상 모두
+  channel: () => call<ChannelVideo[]>('GET', '/api/channel'),
+  channelStats: () => call<VideoStats[]>('GET', '/api/channel/stats'),
 
   // 설정 화면: Google 값(비밀 값은 돌려받지 않는다)
   googleSettings: () => call<GoogleSettingsView>('GET', '/api/settings/google'),

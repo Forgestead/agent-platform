@@ -43,7 +43,9 @@ export function examples(screen: ProjectScreen): readonly string[] {
       return ['도입 내레이션만 더 짧고 가볍게 바꿔 줘', ...COMMON];
     case 'scenes':
       return ['3번째 장면만 칠판에 그리는 화면으로 바꿔 줘', ...COMMON];
+    case 'topics':
     case 'lecture':
+    case 'upload':
       return ['1편 2번째 장면에 예시를 하나 더 넣어 줘', ...COMMON];
     default:
       return ['이 자료에서 영상에 쓸 만한 부분이 어디야?', ...COMMON];
