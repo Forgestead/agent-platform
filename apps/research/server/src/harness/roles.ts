@@ -18,6 +18,7 @@ import { HARNESS_SERVER, harnessToolId, type HarnessToolName } from './harness-t
  * 원칙).
  * - 파일 도구는 작업 폴더 안만(`inWorkDir`). 작업자의 작업 폴더는 그 작업의 git 작업 트리다(연구 폴더 본체가 아니다).
  * - 셸(`Bash`)이 있는 역할은 샌드박스 안에서만 돌고 웹 도구를 갖지 않는다. 웹이 있는 역할(literature)은 셸이 없다.
+ *   투고처의 규정을 읽는 차례만 원고 점검(reviewer)에 웹을 더한다(`web`). 빈 폴더에서 돌아 연구의 자료가 없다.
  * - 검증(verifier)은 연구 자료를 고치지 못한다(R5): 편집 도구가 없고, 셸은 작업 트리 전체에 쓰기 금지다. 계산은 그 실행의
  *   임시 폴더에서만 한다.
  * - 보호 파일(연구 방향, 판정 기준, 규칙, 지침, 훅, 실험 프로필)은 사람 승인이 붙은 작업만 고친다. 막는 것은 권한 층
@@ -62,7 +63,7 @@ export const ROLE_SPECS: Readonly<Record<Role, RoleSpec>> = {
     defaultModel: 'opus',
     timeoutMs: 30 * MINUTE,
   }),
-  reviewer: role('reviewer', READ, ['check_sentences', 'file_omissions', 'file_review', 'find_papers'], {
+  reviewer: role('reviewer', READ, ['check_sentences', 'file_omissions', 'file_review', 'file_venue', 'file_form', 'find_papers'], {
     defaultModel: 'opus',
     timeoutMs: 60 * MINUTE,
   }),
@@ -157,6 +158,8 @@ export interface RoleRequestArgs {
   readonly shellDenyPaths?: readonly string[];
   /** 이 차례에만 줄 도구. 없으면 역할의 도구 전부. */
   readonly tools?: readonly HarnessToolName[];
+  /** 이 차례에만 웹 도구를 더한다. 셸이 있는 역할에는 줄 수 없다. */
+  readonly web?: boolean;
   /** 결론을 가린 검증. `hide` 는 셸이 읽지 못하게 할 폴더(연구 폴더와 만든 쪽의 작업 트리). */
   readonly blind?: { readonly hide: readonly string[] };
   readonly signal?: AbortSignal;
@@ -165,7 +168,14 @@ export interface RoleRequestArgs {
 
 export function requestForRole(args: RoleRequestArgs): ClaudeRunRequest {
   const own = ROLE_SPECS[args.role];
-  const spec = { ...own, tools: args.blind === undefined ? (args.tools ?? own.tools) : BLIND_TOOLS };
+  if (args.web === true && own.sandbox) {
+    throw new TypeError(`${args.role} 는 셸이 있어 웹 도구를 줄 수 없습니다.`);
+  }
+  const spec = {
+    ...own,
+    builtins: args.web === true ? [...new Set([...own.builtins, ...WEB])] : own.builtins,
+    tools: args.blind === undefined ? (args.tools ?? own.tools) : BLIND_TOOLS,
+  };
   if (spec.sandbox && args.tempDir === null) {
     throw new TypeError(`${args.role} 는 샌드박스에서 돌아 임시 폴더(tempDir)가 필요합니다.`);
   }

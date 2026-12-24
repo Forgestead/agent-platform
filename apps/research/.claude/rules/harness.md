@@ -110,3 +110,12 @@ paths:
 - 자동 진행 시험(`server/test/research-loop.test.ts`)은 시각을 `setup({ now })` 로 준다. 순수 계산은 진짜 git 없이 본다.
 - 닫기, 점검, 관문, 「지난번 이후」는 `server/test/study-care.test.ts`, 결정 기록부터 백업까지는 `server/test/study-memory.test.ts` 다.
 - 병합 뒤 정리와 Manager 알림은 뒤에서 돈다. 시험은 `merged()` 로 알림까지 기다린 뒤 끝낸다(닫힌 DB 오류가 난다).
+
+## 투고(`src/submission/`)
+
+- 투고처의 규정을 코드나 프롬프트에 박아 넣지 않는다. 공고에서 읽고 원문 문장과 주소를 함께 남긴다.
+- 규정을 읽는 차례(`file_venue`)만 `web: true` 로 웹을 준다. 바깥 문서를 읽는 세션이라 빈 폴더에서 돌리고 연구의 자료, 기준 문서, 서재를 더하지 않는다.
+- 셀 수 있는 것(쪽수, 단어 수, 픽셀)은 `measure.ts` 가 재고, 에이전트에게 다시 세게 하지 않는다.
+- 제출하는 도구나 주소를 만들지 않는다. 사람이 낸 것을 기록만 한다.
+- Claude 를 돌리는 새 길은 `jobs/used-model.ts` 의 `withModel` 을 거쳐 쓴 모델을 남긴다. 새 작업 종류나 역할은 `ai-use.ts` 의 `USES` 에 논문에 밝힐 말을 더한다.
+- 저자가 읽었다거나 확인했다는 말을 플랫폼이 대신 적지 않는다.

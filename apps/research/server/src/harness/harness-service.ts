@@ -358,7 +358,7 @@ export class HarnessService {
       findPapers: (q) => this.#c.findPapers(projectId, q),
       findRecords: (q) => this.#c.findRecords(projectId, q),
     };
-    const context = this.#managerContext(projectId, snap);
+    const context = await this.#managerContext(projectId, snap);
     const result = await runAgent(this.#c, ctx, {
       role: 'manager',
       projectId,
@@ -390,8 +390,8 @@ export class HarnessService {
     return last !== undefined && Date.now() - last.createdAt > STALE_SESSION_MS;
   }
 
-  /** Manager 가 매 차례 아는 것: 열린 작업, 기다리는 승인, 유효한 결정. */
-  #managerContext(projectId: number, snap: GovernanceView): string {
+  /** Manager 가 매 차례 아는 것: 열린 작업, 기다리는 승인, 유효한 결정, 원고와 투고 일정. */
+  async #managerContext(projectId: number, snap: GovernanceView): Promise<string> {
     const tasks = this.#c.store.tasks(projectId, 30);
     const open = tasks.filter((t) => !TERMINAL_TASK_STATES.includes(t.state));
     const recent = tasks.filter((t) => TERMINAL_TASK_STATES.includes(t.state)).slice(0, 8);
@@ -402,7 +402,7 @@ export class HarnessService {
       this.loop.mode(projectId) === 'PAUSED' ? '연구자가 일시정지했다. 맡긴 작업은 재개한 뒤에 시작한다.' : '',
       this.loop.brief(projectId, snap),
       `유효한 결정(최근 것부터, 나머지는 find_records):\n${decisions.length === 0 ? '- 없음' : decisions.map(decisionLines).join('\n')}`,
-      this.#c.paperNote(projectId),
+      await this.#c.paperNote(projectId),
       `열린 작업:\n${open.length === 0 ? '- 없음' : open.map(taskLine).join('\n')}`,
       `최근 끝난 작업:\n${recent.length === 0 ? '- 없음' : recent.map(taskLine).join('\n')}`,
       `기다리는 승인:\n${pending.length === 0 ? '- 없음' : pending.map((a) => `- #${a.id} ${a.kind}: ${a.title}`).join('\n')}`,

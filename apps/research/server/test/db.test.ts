@@ -13,6 +13,7 @@ test('메모리 DB 를 열면 설계 5.6 의 표와 core 작업 표가 있다', 
       .map((r) => r.name)
       .sort();
     expect(tables).toEqual([
+      'agent_use',
       'candidate',
       'comparison',
       'experiment',
@@ -48,7 +49,10 @@ test('메모리 DB 를 열면 설계 5.6 의 표와 core 작업 표가 있다', 
       'research_setup',
       'schema_migration',
       'setting',
+      'submission',
       'todo',
+      'venue',
+      'venue_form',
     ]);
     const eventColumns = database.sqlite
       .query<{ name: string }, []>('pragma table_info(job_event)')

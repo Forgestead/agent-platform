@@ -13,6 +13,7 @@ import type { HarnessTaskRow } from '../db/schema.ts';
 import { makeRunTempDir, removeRunTempDir } from '../jobs/run-temp.ts';
 import { sandboxFailureHint } from '../jobs/sandbox-deps.ts';
 import { type GitIdentity, writeRunGitConfig } from '../jobs/shell-git.ts';
+import { withModel } from '../jobs/used-model.ts';
 import type { MeasureGate } from '../machine/measure-gate.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import type { PaperQuery } from '../reference/paper-lookup.ts';
@@ -60,8 +61,10 @@ export interface HarnessContext {
   readonly taskNotes: (task: HarnessTaskRow, snap: GovernanceSnapshot) => string;
   readonly decisions: DecisionStore;
   readonly marks: MarkStore;
-  /** 원고 점검의 마지막 결과 한두 줄. 점검한 적이 없으면 빈 글. */
-  readonly paperNote: (projectId: number) => string;
+  /** 원고 점검의 마지막 결과와 투고 일정 몇 줄. 없으면 빈 글. */
+  readonly paperNote: (projectId: number) => Promise<string>;
+  /** 어느 일에 어느 모델을 썼는지 남긴다(AI 활용 고지에 쓴다). */
+  readonly noteUse: (projectId: number, use: string, model: string) => void;
 }
 
 export interface AgentRunResult {
@@ -84,6 +87,8 @@ export async function runAgent(
     readonly allowProtected: boolean;
     /** 이 차례에만 줄 도구. 없으면 역할의 도구 전부. */
     readonly tools?: readonly HarnessToolName[];
+    /** 이 차례에만 웹 도구를 더한다. */
+    readonly web?: boolean;
     /** 결론을 가린 검증: `record_blind` 만 주고 `hide` 와 git 기록을 셸에 열지 않는다. */
     readonly blind?: { readonly hide: readonly string[] };
   },
@@ -115,11 +120,12 @@ export async function runAgent(
         tempDir,
         shellDenyPaths: c.shellDenyPaths,
         ...(input.tools === undefined ? {} : { tools: input.tools }),
+        ...(input.web === undefined ? {} : { web: input.web }),
         ...(input.blind === undefined ? {} : { blind: input.blind }),
         signal: ctx.signal,
         onActivity: ctx.emit,
       });
-      const run = await c.run(request).catch((e: unknown) => {
+      const run = await withModel(c.run, request, (model) => c.noteUse(input.projectId, input.role, model)).catch((e: unknown) => {
         throw (spec.sandbox ? sandboxFailureHint(e, false) : null) ?? e;
       });
       ctx.noteRun(run);

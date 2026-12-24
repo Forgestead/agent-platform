@@ -60,6 +60,8 @@ export interface GitOps {
   resolve(root: string, rev: string): Promise<string | null>;
   /** 그 커밋에서 그 자리(폴더나 파일) 아래의 파일. */
   listFiles(root: string, rev: string, places: readonly string[]): Promise<string[]>;
+  /** 그 커밋의 파일들을 zip 으로 묶어 `out` 에 쓴다. */
+  archive(root: string, rev: string, paths: readonly string[], out: string): Promise<void>;
   /** 지금 커밋. */
   head(worktree: string): Promise<string>;
   push(worktree: string, branch: string): Promise<void>;
@@ -192,6 +194,10 @@ export class LocalGit implements GitOps {
     // 폴더는 끝의 `/` 가 있든 없든 그 아래를 본다. 링크(120000)는 폴더 밖을 가리킬 수 있어 뺀다
     const out = await must(['ls-tree', '-r', '-z', rev, '--', ...places.map((p) => p.replace(/\/+$/, ''))], root);
     return out.split('\0').flatMap((l) => (l.startsWith('100') ? [l.slice(l.indexOf('\t') + 1)] : []));
+  }
+
+  async archive(root: string, rev: string, paths: readonly string[], out: string): Promise<void> {
+    await must(['archive', '--format=zip', '-o', out, rev, '--', ...paths.map((p) => `:(literal)${p}`)], root);
   }
 
   async head(worktree: string): Promise<string> {

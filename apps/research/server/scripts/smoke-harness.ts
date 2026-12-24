@@ -70,6 +70,8 @@ function recordingHost(used: string[]): HarnessToolHost {
     checkSentences: () => note('check_sentences'),
     fileOmissions: () => note('file_omissions'),
     fileReview: () => note('file_review'),
+    fileVenue: () => note('file_venue'),
+    fileForm: () => note('file_form'),
     findPapers: () => note('find_papers'),
     findRecords: () => note('find_records'),
     recordDecision: () => note('record_decision'),

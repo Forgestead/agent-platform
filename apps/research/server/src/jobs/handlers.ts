@@ -38,6 +38,7 @@ import {
 import { makeRunTempDir, removeRunTempDir } from './run-temp.ts';
 import { sandboxFailureHint } from './sandbox-deps.ts';
 import { type GitIdentity, hostGitIdentity, writeRunGitConfig } from './shell-git.ts';
+import { withModel } from './used-model.ts';
 
 /** 세션의 갈래(fork)를 만들고 새 세션 id 를 돌려준다(실제는 SDK `forkSession`, 시험은 가짜). */
 export type ForkSessionFn = (sessionId: string) => Promise<string>;
@@ -95,6 +96,8 @@ export interface HandlerDeps {
   readonly claims?: (projectId: number) => Promise<readonly ClaimRef[]>;
   /** 그 주장들을 판정할 확정된 기준. 하나라도 기준이 없거나 이은 주장이 없으면 빈 목록(탐색). */
   readonly criteria?: (projectId: number, claims: readonly string[]) => Promise<readonly string[]>;
+  /** 어느 일에 어느 모델을 썼는지 남긴다(AI 활용 고지에 쓴다). */
+  readonly noteUse?: (projectId: number, use: string, model: string) => void;
   /** 샌드박스 셸의 git 사용자(기본: 호스트의 git 전역 설정에서 이름과 메일만). */
   readonly gitIdentity?: () => GitIdentity;
   /** 샌드박스 셸이 읽지도 쓰지도 못하게 더 막는 절대 경로(`RequestArgs.shellDenyPaths`). */
@@ -487,7 +490,8 @@ export class Handlers {
         signal: ctx.signal,
         onActivity: ctx.emit,
       };
-      const run = await this.#deps.run(requestFor(kind, tempDir === null ? args : { ...args, tempDir })).catch((e: unknown) => {
+      const request = requestFor(kind, tempDir === null ? args : { ...args, tempDir });
+      const run = await withModel(this.#deps.run, request, (model) => this.#deps.noteUse?.(projectId, kind, model)).catch((e: unknown) => {
         // 샌드박스를 띄우지 못했으면(Linux 의 bubblewrap, socat 없음, AppArmor 등) 사람이 할 일을 붙인다
         throw (KINDS[kind].sandbox ? sandboxFailureHint(e, kind === 'CHAT_RUN') : null) ?? e;
       });

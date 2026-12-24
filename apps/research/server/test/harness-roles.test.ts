@@ -44,6 +44,13 @@ test('결론을 가린 검증: 계산한 값만 내고, 만든 쪽의 폴더와 
   expect(r.sandbox?.filesystem?.allowRead?.some((p) => p.endsWith('/.git'))).toBe(false);
 });
 
+test('투고처를 읽는 차례만 원고 점검에 웹이 있고, 셸이 있는 역할에는 웹을 주지 못한다', () => {
+  const web = (extra: { web?: boolean }) => requestForRole({ ...base, role: 'reviewer', tempDir: null, ...extra }).allowedTools ?? [];
+  expect(web({})).not.toContain('WebFetch');
+  expect(web({ web: true })).toEqual(expect.arrayContaining(['WebFetch', 'WebSearch']));
+  expect(() => requestForRole({ ...base, role: 'analysis', tempDir: '/tmp/ra-x', web: true })).toThrow('웹 도구');
+});
+
 test('작업자: 보호 파일 편집은 승인 없이는 금지, 승인된 작업은 풀린다(R2)', () => {
   const r = requestForRole({ ...base, role: 'writer', tempDir: null });
   for (const rule of protectedEdits()) {

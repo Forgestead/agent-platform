@@ -6,6 +6,7 @@ import type { ProjectService } from '../project/project-service.ts';
 import { checkedComparison, countPapers } from '../record/evidence.ts';
 import type { RecordService } from '../record/record-service.ts';
 import type { ReferenceService } from '../reference/reference-service.ts';
+import type { SubmissionStore } from '../submission/submission-store.ts';
 import type { AuditStore } from './audit-store.ts';
 import type { DecisionStore } from './decisions.ts';
 import type { HarnessService } from './harness-service.ts';
@@ -23,6 +24,7 @@ export interface MemoryDeps {
   readonly marks: MarkStore;
   readonly audits: AuditStore;
   readonly papers: PaperStore;
+  readonly submissions: SubmissionStore;
   readonly experiments: ExperimentService;
   readonly records: RecordService;
   readonly references: ReferenceService;
@@ -76,7 +78,7 @@ export class StudyMemory {
   }
 
   async journal(projectId: number, month: string | null): Promise<JournalView> {
-    const { store, harness, decisions, marks, audits, papers, experiments, records, references } = this.#d;
+    const { store, harness, decisions, marks, audits, papers, submissions, experiments, records, references } = this.#d;
     return journal(
       {
         snap: await harness.governance(projectId),
@@ -88,6 +90,8 @@ export class StudyMemory {
         audits: audits.list(projectId, 1000),
         passes: [...papers.passes(projectId, 'trace', 1000), ...papers.passes(projectId, 'review', 1000)],
         versions: papers.versions(projectId),
+        submissions: submissions.submissions(projectId),
+        venues: new Map(submissions.venues(projectId).map((v) => [v.id, v.name])),
         findings: records.findings(projectId),
         references: references.list(projectId),
       },
