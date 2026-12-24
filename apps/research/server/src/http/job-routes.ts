@@ -4,10 +4,13 @@ import { queueView } from '@forgestead/agent-core/jobs/views.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import type { Hono } from 'hono';
 
+import type { FlowView } from '../api/flow.ts';
 import { CHAT_KINDS, CHAT_MODES, type ChatMode, JOB_KINDS, type JobKind } from '../api/research.ts';
 import type { ActiveJobsView, ChatChanges, ChatTurn } from '../api/views.ts';
 import type { Services } from '../boot/services.ts';
 import { commandTimeline } from '../experiment/commands.ts';
+import { mergeFlow } from '../harness/flow.ts';
+import { taskView } from '../harness/views.ts';
 import { fileEdits } from '../jobs/job-records.ts';
 import { jsonBody, optionalText, text } from './body.ts';
 import { eventView, jobView } from './views.ts';
@@ -62,14 +65,14 @@ export function jobRoutes(app: Hono, s: Services): void {
 
   /** 대화: 오래된 것부터. */
   app.get('/api/projects/:id/chat', (c) => {
+    return c.json(chatTurns(s, pathId(c.req.param('id'))));
+  });
+
+  /** 대화 화면의 한 줄기: 대화 차례, 연구팀의 글, 맡긴 작업을 시각순으로. */
+  app.get('/api/projects/:id/flow', (c) => {
     const id = pathId(c.req.param('id'));
-    const { root } = s.projects.get(id);
-    return c.json(
-      s.jobs
-        .list(id, { kinds: [...CHAT_KINDS], limit: CHAT_TURNS })
-        .reverse()
-        .map((j) => chatTurn(s, j, root)),
-    );
+    const items = mergeFlow(chatTurns(s, id), s.harnessStore.messages(id), s.harnessStore.tasks(id).map(taskView), s.handoffs.list(id));
+    return c.json<FlowView>({ items });
   });
 
   /** 대화 한 차례. `mode`: RUN(「실행」, 기본) 또는 WEB(「웹」). */
@@ -80,11 +83,21 @@ export function jobRoutes(app: Hono, s: Services): void {
     return c.json(chatTurn(s, job, s.projects.get(id).root), 202);
   });
 
-  /** 새 대화: 다음 글부터 새 세션. */
+  /** 새 대화: 다음 글부터 대화와 연구팀 Manager 가 함께 새 세션으로 시작한다. */
   app.post('/api/projects/:id/chat/reset', (c) => {
-    s.jobs.resetChat(pathId(c.req.param('id')));
+    const id = pathId(c.req.param('id'));
+    s.jobs.resetChat(id);
+    s.harness.resetManager(id);
     return c.json({ ok: true });
   });
+}
+
+function chatTurns(s: Services, projectId: number): ChatTurn[] {
+  const { root } = s.projects.get(projectId);
+  return s.jobs
+    .list(projectId, { kinds: [...CHAT_KINDS], limit: CHAT_TURNS })
+    .reverse()
+    .map((j) => chatTurn(s, j, root));
 }
 
 function chatMode(given: string | null): ChatMode {

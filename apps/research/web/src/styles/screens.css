@@ -6,18 +6,6 @@
 .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
 
 /* ---------- ① 현황 ---------- */
-/* 「내 차례」 띠: 사람이 해야 넘어가는 것(있을 때만). 색만으로 가르지 않게 글과 수를 함께 적는다 */
-.myturn { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; border-radius: var(--r); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
-        background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
-.myturn-l { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--accent); flex: none; }
-.myturn-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; min-width: 0; }
-.myturn-item { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 8px 0 12px; border-radius: 999px; border: 1px solid var(--line2); background: var(--surface);
-             color: var(--text); font-size: 13px; font-weight: 600; text-decoration: none !important; white-space: nowrap; }
-.myturn-item:hover { border-color: var(--accent); }
-.myturn-item b { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; display: inline-grid; place-items: center; font-size: 12px; font-weight: 750; font-variant-numeric: tabular-nums;
-               background: var(--accent); color: var(--accent-ink); }
-.myturn-item.k-references b { background: var(--err); color: #fff; }
-.myturn-item svg { color: var(--muted); }
 .ov-head { display: flex; align-items: center; gap: 18px; padding: 20px 22px; }
 .ov-q { flex: 1; min-width: 0; }
 .ov-ql { font-size: 11.5px; font-weight: 700; color: var(--muted); letter-spacing: .04em; display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
@@ -209,7 +197,17 @@ select.in.lib-sort { width: auto; }
 .cand-actions { display: flex; align-items: center; gap: 6px; margin-top: auto; padding-top: 4px; flex-wrap: wrap; }
 
 /* ---------- ③ 실험 ---------- */
-.exp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+/* 왼쪽 목록, 오른쪽 상세. 상세 안의 칸은 창이 아니라 상세의 폭을 따른다 */
+.exps-md { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.exps-d { container-type: inline-size; min-width: 0; }
+.exps-d .wrap { padding: 0; max-width: none; }
+.exp-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.exp-card.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+@media (min-width: 1001px) { .exp-back { display: none !important; } }
+@media (max-width: 1000px) {
+  .exps-md { grid-template-columns: minmax(0, 1fr); }
+  .exps-md.picked .exps-l { display: none; }
+}
 .exp-card { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow);
             color: var(--text); text-decoration: none !important; min-width: 0; transition: border-color .15s, transform .08s; }
 a.exp-card:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
@@ -219,10 +217,8 @@ a.exp-card:active { transform: translateY(1px); }
 .exp-card.st-planned { border-color: color-mix(in srgb, var(--warn) 35%, transparent); }
 .ec-top { display: flex; align-items: center; gap: 8px; }
 .ec-no { font-size: 13px; font-weight: 700; color: var(--text2); background: var(--surface2); border: 1px solid var(--line); border-radius: 7px; padding: 1px 7px; }
-.ec-time { font-size: 11.5px; color: var(--muted); }
 .ec-title { font-size: 15px; font-weight: 700; line-height: 1.4; letter-spacing: -.01em; word-break: break-word; }
-.ec-hyp { font-size: 12.5px; color: var(--text2); line-height: 1.55; }
-.ec-foot { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text2); border-top: 1px solid var(--line); padding-top: 8px; margin-top: auto; font-variant-numeric: tabular-nums; }
+.ec-foot { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text2); flex-wrap: wrap; font-variant-numeric: tabular-nums; }
 .ec-metric b { color: var(--text); font-size: 14px; }
 
 .ed-head { display: flex; flex-direction: column; gap: 8px; }
@@ -233,7 +229,7 @@ a.exp-card:active { transform: translateY(1px); }
 .idea-from { margin-top: 6px; color: var(--accent); }
 .callout.blocked { font-size: 14px; padding: 14px 16px; border-width: 2px; }
 .ed-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-@media (max-width: 1060px) { .ed-grid { grid-template-columns: 1fr; } }
+@container (max-width: 860px) { .ed-grid { grid-template-columns: minmax(0, 1fr); } }
 .plan { display: flex; flex-direction: column; gap: 14px; }
 .plan-l { display: block; font-size: 11.5px; font-weight: 700; color: var(--muted); letter-spacing: .03em; margin-bottom: 5px; }
 .plan-hyp p { margin: 0; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 8%, transparent); border-left: 3px solid var(--accent); font-size: 14px; line-height: 1.6; }
@@ -322,15 +318,19 @@ details.csv > summary { font-weight: 500; }
 .mode-tag.web { color: var(--info); }
 .a-log { display: flex; flex-direction: column; gap: 6px; }
 /* 맨 아래로 내릴 때 붙박이 입력 칸에 가리지 않게 */
-.turns-end { scroll-margin-bottom: 110px; }
+.turns-end { scroll-margin-bottom: 170px; }
 .newchat { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 11.5px; font-weight: 700; letter-spacing: .04em; margin: 6px 0; }
 .newchat::before, .newchat::after { content: ""; flex: 1; height: 1px; background: var(--line2); }
 .composer { position: sticky; bottom: 0; padding: 12px 0 18px; background: linear-gradient(transparent, var(--bg) 18px); z-index: 5; }
-.composer-row { display: flex; gap: 8px; align-items: flex-end; }
-.composer textarea { min-height: 52px; max-height: 240px; resize: none; font-size: 14px; box-shadow: var(--shadow); }
-.composer .send { height: 52px; width: 52px; padding: 0; flex: none; border-radius: 12px; }
-.composer .chat-mode { flex: none; flex-wrap: nowrap; align-self: center; }
-.chat-run-note { margin: 6px 0 8px; }
+.composer-box { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line2); background: var(--surface); box-shadow: var(--shadow); }
+.composer-box:focus-within { border-color: var(--accent); }
+.composer-in { width: 100%; min-height: 48px; max-height: 240px; resize: none; border: 0; outline: none; background: transparent; color: var(--text); font: inherit; font-size: 14px; line-height: 1.55; padding: 2px; }
+.composer-in::placeholder { color: var(--muted); }
+.composer-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.composer-to { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text2); }
+.composer-about { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.composer .chat-mode { flex: none; flex-wrap: nowrap; }
+.composer .hint { margin: 0; }
 
 /* 결론 카드의 가설 판정 고치기, 재현 정보 카드(0.7.0) */
 .verdict-pick { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 12px; font-size: 12.5px; }

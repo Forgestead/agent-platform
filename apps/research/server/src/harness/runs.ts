@@ -3,12 +3,12 @@ import { join } from 'node:path';
 
 import { log } from '@forgestead/agent-core/log.ts';
 
-import type { RunView, SeriesLine } from '../api/harness.ts';
+import type { SeriesLine } from '../api/harness.ts';
 import type { HarnessRunRow } from '../db/schema.ts';
 import { type Executor, executorFrom, type RunHandle } from './executor.ts';
 import type { GitOps } from './git.ts';
 import { buildCommand, type ExperimentProfile, EXPERIMENTS, parseProfiles, totalCells } from './governance.ts';
-import { type HarnessStore, runView } from './store.ts';
+import type { HarnessStore } from './store.ts';
 
 /** 프로필에 결과 폴더 뿌리(`runRoot`)가 없을 때. `results/` 아래라 연구 저장소 훅의 원시 결과 규칙(R10)이 걸린다. */
 export const DEFAULT_RUN_ROOT = 'results/agent-runs';
@@ -164,10 +164,6 @@ export class RunService {
     if (this.#d.store.run(runId).done !== keys.size) {
       this.#d.store.updateRun(runId, { done: keys.size });
     }
-  }
-
-  view(runId: number): RunView {
-    return runView(this.#d.store.run(runId));
   }
 
   /** Claude 에게 돌려줄 상태 글: 상태, 진행, 로그 끝. */

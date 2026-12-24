@@ -6,19 +6,22 @@ import { MetricPanel } from '../../charts/MetricPanel.tsx';
 import { api, errorText } from '../../lib/api.ts';
 import { useFlash } from '../../lib/flash.ts';
 import { type RecordKind, useResource } from '../../lib/resource.ts';
-import { navigate } from '../../lib/router.ts';
+import { navigate, queryId, useRoute } from '../../lib/router.ts';
 import { app, useActiveOf } from '../../lib/store.ts';
 import { openDialog } from '../../shell/dialogs.ts';
 import { Skeleton } from '../../ui/bits.tsx';
 import { Chart, Doc, Download, Refresh, Target, Warn } from '../../ui/icons.tsx';
 import { toast } from '../../ui/toast.tsx';
 import { SetupBand } from '../start/SetupBand.tsx';
+import { DirectionCard } from './Direction.tsx';
 import { FindingsCard } from './Findings.tsx';
 import { StageBar } from './StageBar.tsx';
+import { TaskDetail } from './TaskDetail.tsx';
+import { TasksCard } from './TasksCard.tsx';
 import { Tiles } from './Tiles.tsx';
 import { TimelineCard } from './Timeline.tsx';
 import { TodosCard } from './Todos.tsx';
-import { WaitingBand } from './WaitingBand.tsx';
+import { WaitingCard } from './WaitingCard.tsx';
 
 const ALL_RECORDS: readonly RecordKind[] = [
   'project',
@@ -34,15 +37,28 @@ const ALL_RECORDS: readonly RecordKind[] = [
 ];
 
 /**
- * ① 현황: 「내 차례」 띠(승인 대기 실험, 대기 후보, 분석 실패가 있을 때만), 연구 질문 한 줄과 「개요」, 단계 진행 바, 숫자 타일, 핵심 발견, 다음 할 일, 실험 지표 차트, 최근 활동, 「현황 정리」.
- * 기록이나 작업이 바뀌면(실시간 알림) 한 장을 다시 읽는다.
+ * ① 현황: 「확인할 일」(연구팀의 승인 요청, 승인 대기 실험, 대기 후보, 분석 실패가 있을 때만), 연구 질문 한 줄과 「개요」,
+ * 단계 진행 바, 숫자 타일, 맡긴 작업, 연구 방향, 핵심 발견, 다음 할 일, 실험 지표 차트, 최근 활동, 「현황 정리」.
+ * 기록이나 작업이 바뀌면(실시간 알림) 한 장을 다시 읽는다. `/?task=3` 은 맡긴 작업 하나의 상세다.
  */
 export function Overview({ projectId }: { readonly projectId: number }) {
+  const route = useRoute();
+  const taskId = route.tab === 'overview' ? queryId(route.query, 'task') : null;
+  return taskId === null ? <Summary projectId={projectId} /> : <TaskDetail key={taskId} projectId={projectId} taskId={taskId} />;
+}
+
+function Summary({ projectId }: { readonly projectId: number }) {
   const ov = useResource(`overview:${projectId}`, (signal) => api.projects.overview(projectId, signal), {
     projectId,
     kinds: ALL_RECORDS,
     jobKinds: JOB_KINDS,
     delay: 400,
+  });
+  const tasks = useResource(`h-tasks:${projectId}`, (signal) => api.harness.tasks(projectId, signal), { projectId, kinds: ['h-task'] });
+  const runs = useResource(`h-runs:${projectId}`, (signal) => api.harness.runs(projectId, signal), { projectId, kinds: ['h-run'] });
+  const approvals = useResource(`h-approvals:${projectId}`, (signal) => api.harness.approvals(projectId, signal), {
+    projectId,
+    kinds: ['h-approval'],
   });
   const statusJobs = useActiveOf(projectId, ['STATUS']);
   const [submitting, setSubmitting] = useState(false);
@@ -91,7 +107,7 @@ export function Overview({ projectId }: { readonly projectId: number }) {
   return (
     <div className="wrap ov">
       <SetupBand projectId={projectId} />
-      <WaitingBand waiting={d.waiting} />
+      <WaitingCard projectId={projectId} waiting={d.waiting} approvals={approvals.data ?? []} onDecided={approvals.reload} />
       <section className={`card ov-head${headFlash ? ' flash' : ''}`} aria-label="연구 질문">
         <div className="ov-q">
           <div className="ov-ql">
@@ -139,6 +155,13 @@ export function Overview({ projectId }: { readonly projectId: number }) {
 
       <div className="ov-grid">
         <div className="col">
+          {tasks.data === null ? (
+            tasks.error === null ? null : (
+              <div className="callout err">맡긴 작업을 불러오지 못했습니다: {tasks.error}</div>
+            )
+          ) : (
+            <TasksCard tasks={tasks.data} runs={runs.data ?? []} approvals={approvals.data ?? []} />
+          )}
           <FindingsCard projectId={projectId} findings={d.findings} total={d.counts.findings} />
           <section className={`card${chartFlash ? ' flash' : ''}`} aria-labelledby="ov-metric-h">
             <h2 className="card-h" id="ov-metric-h">
@@ -161,6 +184,7 @@ export function Overview({ projectId }: { readonly projectId: number }) {
           </section>
         </div>
         <div className="col">
+          <DirectionCard projectId={projectId} question={d.project.question} />
           <TodosCard projectId={projectId} todos={d.todos} onChange={ov.mutate} />
           <TimelineCard timeline={d.timeline} />
         </div>

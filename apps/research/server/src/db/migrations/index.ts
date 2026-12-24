@@ -12,6 +12,7 @@ import m7 from './0007_maintain.sql' with { type: 'text' };
 import m8 from './0008_paper_watch.sql' with { type: 'text' };
 import m9 from './0009_research_setup.sql' with { type: 'text' };
 import m10 from './0010_literature_map.sql' with { type: 'text' };
+import m11 from './0011_four_menus.sql' with { type: 'text' };
 
 /** 적용 순서대로. 이미 배포한 항목은 고치거나 지우지 않는다. */
 export const MIGRATIONS: readonly Migration[] = [
@@ -26,4 +27,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { tag: '0008_paper_watch', sql: m8 },
   { tag: '0009_research_setup', sql: m9 },
   { tag: '0010_literature_map', sql: m10 },
+  { tag: '0011_four_menus', sql: m11 },
 ];

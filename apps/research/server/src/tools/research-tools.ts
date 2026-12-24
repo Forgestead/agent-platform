@@ -5,6 +5,7 @@ import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import type { JobKind } from '../api/research.ts';
 import { NotFoundError } from '../errors.ts';
 import type { ExperimentService } from '../experiment/experiment-service.ts';
+import type { HandoffStore } from '../harness/handoff.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import type { RecordService } from '../record/record-service.ts';
 import type { CandidateService } from '../reference/candidate-service.ts';
@@ -22,6 +23,7 @@ import {
   savePositioningShape,
   setAxesShape,
   setStageShape,
+  suggestHandoffShape,
 } from './schemas.ts';
 
 /** 앱 안 MCP 서버 이름. 도구 이름은 `mcp__research__<도구>`. */
@@ -40,6 +42,7 @@ export const TOOL_NAMES = [
   'set_stage',
   'propose_claims',
   'save_direction',
+  'suggest_handoff',
 ] as const;
 export type ResearchToolName = (typeof TOOL_NAMES)[number];
 
@@ -54,6 +57,8 @@ export interface ToolServices {
   readonly records: RecordService;
   readonly experiments: ExperimentService;
   readonly setup: SetupStore;
+  /** 대화가 내는 「연구팀에 맡기기」 제안. */
+  readonly handoffs: HandoffStore;
 }
 
 /** 한 실행의 도구 문맥. 서버 인스턴스는 실행마다 새로 만든다(한 인스턴스는 한 연결만 받는다). */
@@ -203,6 +208,18 @@ export function createResearchServer(ctx: ToolContext, names: readonly ResearchT
       handle('save_direction', (a) => {
         s.setup.saveDraft(projectId, a, jobId);
         return `초안을 기록했습니다: 하위 주장 ${a.subclaims.length}개, 판정 기준 ${a.criteria.length}개.`;
+      }),
+    ),
+    suggest_handoff: tool(
+      'suggest_handoff',
+      '이 일을 연구팀에 맡기자고 제안한다(답마다 하나, 다시 부르면 덮어쓴다). 제안만 남는다: 사람이 화면에서 내용을 고치고 「맡기기」를 눌러야 시작된다.',
+      suggestHandoffShape,
+      handle('suggest_handoff', (a) => {
+        if (jobId === null) {
+          throw new InputError('대화에서만 제안할 수 있습니다.');
+        }
+        s.handoffs.suggest(projectId, a, jobId);
+        return '제안을 남겼습니다. 아직 맡긴 것이 아니며, 사람이 「맡기기」를 누르면 시작됩니다.';
       }),
     ),
   };

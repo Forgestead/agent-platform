@@ -54,16 +54,17 @@ const EXP_CLS: Readonly<Record<ExperimentStatus, string>> = {
   PLANNED: 'wait',
   APPROVED: 'info',
   RUNNING: 'run',
-  DONE: 'ok',
+  DONE: 'gray',
   FAILED: 'err',
   ABORTED: 'gray',
 };
 
+/** 직접 실행한 실험의 상태. 끝나도 검증을 거친 결과가 아니라서 「검증 통과」의 색을 쓰지 않는다. */
 export function ExperimentBadge({ status }: { readonly status: ExperimentStatus }) {
   return (
     <span className={`badge ${EXP_CLS[status]}`}>
       {status === 'RUNNING' ? <span className="spin" aria-hidden="true" /> : null}
-      {status === 'PLANNED' ? '계획 · 승인 대기' : EXPERIMENT_STATUS_LABELS[status]}
+      {status === 'PLANNED' ? '승인 대기' : EXPERIMENT_STATUS_LABELS[status]}
     </span>
   );
 }

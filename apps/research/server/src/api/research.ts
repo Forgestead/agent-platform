@@ -165,16 +165,20 @@ export interface RunInfo {
   readonly platform: string;
 }
 
-/** 발견의 출처 종류: 논문, 실험, 대화(Claude 가 `record_finding` 으로), 직접(사람이 현황에서 적은 것, 0.8.0). */
-export const FINDING_SOURCES = ['PAPER', 'EXPERIMENT', 'CHAT', 'USER'] as const;
+/**
+ * 발견의 출처 종류: 논문, 실험, 대화(Claude 가 `record_finding` 으로), 직접(사람이 현황에서 적은 것, 0.8.0),
+ * 연구팀(검증을 통과해 반영된 작업, 0.20.0. 서버만 남긴다).
+ */
+export const FINDING_SOURCES = ['PAPER', 'EXPERIMENT', 'CHAT', 'USER', 'TASK'] as const;
 export type FindingSource = (typeof FINDING_SOURCES)[number];
 export const FINDING_SOURCE_LABELS: Readonly<Record<FindingSource, string>> = {
   PAPER: '논문',
   EXPERIMENT: '실험',
   CHAT: '대화',
   USER: '직접',
+  TASK: '연구팀',
 };
-/** Claude 가 `record_finding` 으로 고를 수 있는 출처(직접은 사람만 적는다). */
+/** Claude 가 `record_finding` 으로 고를 수 있는 출처(직접은 사람만, 연구팀은 서버만 적는다). */
 export const CLAUDE_FINDING_SOURCES = ['PAPER', 'EXPERIMENT', 'CHAT'] as const satisfies readonly FindingSource[];
 
 /** 사람이 직접 적는 발견 한 줄과 메모(참고 문헌, 실험)의 최대 글자 수. 서버와 화면이 함께 쓴다. */
@@ -197,6 +201,7 @@ export const RECORD_LABELS: Readonly<Record<string, string>> = {
   set_stage: '단계',
   propose_claims: '주장 후보',
   save_direction: '기준 문서 초안',
+  suggest_handoff: '맡기기 제안',
 };
 
 /** `EXP_RUN` 샌드박스의 기본 허용 도메인(설계 5.3). 프로젝트 설정에서 고친다. */

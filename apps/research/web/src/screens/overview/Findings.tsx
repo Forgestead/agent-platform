@@ -8,11 +8,12 @@ import { useFlash } from '../../lib/flash.ts';
 import { ago, fullTime } from '../../lib/format.ts';
 import { navigate } from '../../lib/router.ts';
 import { Empty } from '../../ui/bits.tsx';
-import { Book, Bulb, Chat, Edit, Flask, Plus, Trash } from '../../ui/icons.tsx';
+import { Book, Bulb, Chat, Edit, Flask, Layers, Plus, Trash } from '../../ui/icons.tsx';
 import { confirmAsk } from '../../ui/Modal.tsx';
+import { CheckBadge } from '../../ui/team.tsx';
 import { toast } from '../../ui/toast.tsx';
 
-/** 발견의 출처로 가는 주소: 논문 -> 서재의 그 줄 펼침, 실험 -> 실험 상세, 대화 -> 대화 탭의 그 대화. 출처가 없으면 null. */
+/** 발견의 출처로 가는 주소: 논문 -> 서재의 그 줄 펼침, 실험 -> 실험 상세, 대화 -> 대화 탭의 그 대화, 연구팀 -> 맡긴 작업. 출처가 없으면 null. */
 export function findingHref(f: FindingView): string | null {
   if (f.sourceId === null || f.sourceId === '') {
     // 대화에서 남긴 발견은 출처 id 가 없어도 남긴 작업(대화)으로 간다
@@ -26,12 +27,14 @@ export function findingHref(f: FindingView): string | null {
       return `/experiments?id=${id}`;
     case 'CHAT':
       return `/chat?job=${id}`;
+    case 'TASK':
+      return `/?task=${id}`;
     case 'USER':
       return null;
   }
 }
 
-const SOURCE_ICON = { PAPER: Book, EXPERIMENT: Flask, CHAT: Chat, USER: Edit } as const;
+const SOURCE_ICON = { PAPER: Book, EXPERIMENT: Flask, CHAT: Chat, USER: Edit, TASK: Layers } as const;
 
 /** 핵심 발견 카드(최근 8개): 한 줄 발견 + 출처 칩. 누르면 출처로 간다. 면담이나 직접 읽고 얻은 결론은 직접 적는다(출처 「직접」). */
 export function FindingsCard({
@@ -136,6 +139,8 @@ function FindingItem({ f, onRemove }: { readonly f: FindingView; readonly onRemo
         <span className="muted" title={fullTime(f.createdAt)}>
           {ago(f.createdAt)}
         </span>
+        {f.sourceKind === 'TASK' ? <CheckBadge label="검증 통과" tone="ok" /> : null}
+        {f.sourceKind === 'USER' ? <CheckBadge label="직접 기록" tone="plain" /> : null}
       </span>
     </>
   );

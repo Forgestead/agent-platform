@@ -115,7 +115,7 @@ export interface SetupFile {
   readonly append: boolean;
 }
 
-/** 기준 문서를 GitHub 에 올린 상태. 올라가야 연구실의 에이전트가 작업을 시작한다. */
+/** 기준 문서를 GitHub 에 올린 상태. 올라가야 연구팀의 에이전트가 작업을 시작한다. */
 export interface SetupPublish {
   readonly remote: string | null;
   readonly pushed: boolean;

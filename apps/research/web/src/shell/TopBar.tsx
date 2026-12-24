@@ -14,7 +14,7 @@ import { notices } from '../lib/notices.ts';
 import { onLink, type TabId, TABS } from '../lib/router.ts';
 import { app, openLink, useApp } from '../lib/store.ts';
 import { toggleTheme, useTheme } from '../lib/theme.ts';
-import { Book, Chat, Clock, Flask, Gauge, Layers, Logo, Queue } from '../ui/icons.tsx';
+import { Book, Chat, Clock, Flask, Gauge, Logo, Queue } from '../ui/icons.tsx';
 import { useDialog } from './dialogs.ts';
 import { maintain } from './maintain.ts';
 import { ProjectPicker } from './ProjectPicker.tsx';
@@ -24,7 +24,6 @@ const TAB_ICONS: Readonly<Record<string, () => ReactNode>> = {
   literature: () => <Book />,
   experiments: () => <Flask />,
   chat: () => <Chat />,
-  lab: () => <Layers size={14} />,
 };
 
 const TOP_TABS = TABS.map((t) => ({ id: t.id, label: t.label, href: t.path, icon: TAB_ICONS[t.id]?.(), key: String(t.key) }));

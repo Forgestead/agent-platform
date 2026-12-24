@@ -1,27 +1,51 @@
 import { useState } from 'react';
 
 import { usePoll } from '../../lib/poll.ts';
-import { type Experiment, experimentStatus, experimentTitle } from '../../lib/research.ts';
+import { type Experiment, experimentStatus, experimentTitle, type LabRun } from '../../lib/research.ts';
 import { href } from '../../lib/route.ts';
 import { useHub } from '../../ui/hub-context.tsx';
 import { LongMd } from '../../ui/Md.tsx';
 import { Act, Badge, Blank, Loaded } from '../../ui/parts.tsx';
+import { RunRow } from './team.tsx';
 
 export function Experiments({ project }: { readonly project: number }) {
   const hub = useHub();
-  const poll = usePoll<readonly Experiment[]>(`exp:${project}`, () => hub.get('research', `/api/projects/${project}/experiments`), 10_000);
+  const at = `/api/projects/${project}/harness/runs`;
+  const poll = usePoll<{ readonly mine: readonly Experiment[]; readonly team: readonly LabRun[] }>(
+    `exp:${project}`,
+    async () => {
+      const [mine, team] = await Promise.all([
+        hub.get<readonly Experiment[]>('research', `/api/projects/${project}/experiments`),
+        // 연구팀의 실험을 읽지 못해도 직접 실행한 실험은 보인다
+        hub.get<readonly LabRun[]>('research', at).catch(() => []),
+      ]);
+      return { mine, team };
+    },
+    10_000,
+  );
   return (
     <main>
       <Loaded from={poll}>
-        {(d) =>
-          d.length === 0 ? (
+        {({ mine, team }) => {
+          const cards = [
+            ...mine.map((e) => ({
+              first: e.status === 'PLANNED',
+              at: e.createdAt,
+              card: <ExperimentCard key={`e${e.id}`} e={e} reload={poll.reload} />,
+            })),
+            ...team.map((r) => ({
+              first: false,
+              at: r.startedAt,
+              card: <RunRow key={`r${r.id}`} r={r} path={`${at}/${r.id}`} reload={poll.reload} task={project} />,
+            })),
+          ];
+          return cards.length === 0 ? (
             <Blank icon="research">아직 실험이 없습니다. 「대화」에서 실험 계획을 요청하세요.</Blank>
           ) : (
-            [...d]
-              .sort((a, b) => Number(b.status === 'PLANNED') - Number(a.status === 'PLANNED') || b.no - a.no)
-              .map((e) => <ExperimentCard key={e.id} e={e} reload={poll.reload} />)
-          )
-        }
+            // 승인할 계획을 먼저, 나머지는 최근 것부터
+            cards.sort((a, b) => Number(b.first) - Number(a.first) || b.at - a.at).map((c) => c.card)
+          );
+        }}
       </Loaded>
     </main>
   );
@@ -37,6 +61,7 @@ function ExperimentCard({ e, reload }: { readonly e: Experiment; readonly reload
       <p className="card-title">
         {experimentTitle(e)} <Badge tone={st.tone}>{st.label}</Badge>
       </p>
+      <p className="muted">직접 실행{e.status === 'DONE' ? ', 검증을 거치지 않은 결과' : ''}</p>
       <p>{e.hypothesis}</p>
       {e.metrics.length > 0 && (
         <p className="muted">{e.metrics.map((m) => `${m.name} ${m.value}${m.unit === null ? '' : ` ${m.unit}`}`).join(', ')}</p>

@@ -386,6 +386,7 @@ export class TaskFlow {
       notify: (text) => this.#notify(task.projectId, text),
       escalate: (t, reason) => this.#escalate(t, reason),
       cleanup: (t) => this.#cleanup(t),
+      merged: (t) => this.#c.onMerged(t),
     });
   }
 

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { confirmOf, devHomeView, type DevSession, issueAction, loadDevHome, noticeHref, replyDelivered, schedule } from '../src/lib/dev.ts';
 import type { Get } from '../src/lib/home.ts';
-import { jobTitle, loadResearchHome } from '../src/lib/research.ts';
+import { type ChatTurn, jobTitle, loadResearchHome, projectTab, runBadge, stepTones, taskBadge, turnsAsFlow } from '../src/lib/research.ts';
 import {
   changeHref,
   type Episode,
@@ -112,7 +112,30 @@ describe('연구', () => {
     expect(jobTitle({ kind: 'EXP_RUN', title: '실험 실행: 실험 001 실행' })).toBe('실험 001 실행');
     expect(jobTitle({ kind: 'STATUS', title: '' })).toBe('현황 정리');
   });
-  test('홈: 승인할 실험과 연구실 승인은 확인할 일, 대화는 끝난 작업에 없다', async () => {
+  test('탭: 없앤 작업과 연구실의 옛 주소는 현황으로 연다', () => {
+    expect([undefined, 'jobs', 'lab', 'experiments', 'chat'].map(projectTab)).toEqual([
+      'overview',
+      'overview',
+      'overview',
+      'experiments',
+      'chat',
+    ]);
+  });
+  test('맡긴 일의 단계와 색, 검증 표시를 주지 않는 옛 연구 플랫폼', () => {
+    expect(stepTones(1, 'VERIFYING')).toEqual(['done', 'run', 'muted', 'muted']);
+    expect(stepTones(1, 'ESCALATED')).toEqual(['done', 'wait', 'muted', 'muted']);
+    expect(stepTones(3, 'MERGED')).toEqual(['done', 'done', 'done', 'done']);
+    expect(taskBadge({ state: 'PUBLISHING', tone: 'ok' })).toBe('done');
+    expect(taskBadge({ state: 'PUBLISHING' })).toBe('run');
+    // 끝난 실행은 검증을 통과했을 때만 초록이다
+    expect(runBadge({ state: 'DONE', stateLabel: '완료', check: { label: '검증 전', tone: 'plain' } })).toEqual({
+      label: '검증 전',
+      tone: 'muted',
+    });
+    expect(runBadge({ state: 'DONE', stateLabel: '완료' })).toEqual({ label: '완료', tone: 'muted' });
+    expect(turnsAsFlow([{ jobId: 4 } as ChatTurn]).items[0]).toMatchObject({ type: 'turn', key: 'turn-4', handoff: null });
+  });
+  test('홈: 승인할 실험과 연구팀 승인은 확인할 일, 대화는 끝난 작업에 없다', async () => {
     const { get } = table({
       '/api/projects': [{ id: 1, name: 'MSA', stage: 'TOPIC', question: null, missing: false }],
       '/api/jobs/active': { jobs: [{ ...job, id: 9, kind: 'ANALYZE', title: '논문', status: 'RUNNING' }] },
@@ -132,7 +155,7 @@ describe('연구', () => {
     const v = await loadResearchHome(get);
     expect(v.todo.map((i) => [i.title, i.href])).toEqual([
       ['실험 01: ECE', '#/research/1/experiments'],
-      ['기준', '#/research/1/lab'],
+      ['기준', '#/research/1'],
     ]);
     expect(v.live.map((i) => i.key)).toEqual(['j9']);
     expect(v.recent.map((i) => i.key)).toEqual(['j3']);

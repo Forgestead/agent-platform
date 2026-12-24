@@ -143,6 +143,8 @@ const CHAT_TOOLS: readonly ResearchToolName[] = [
   'add_todo',
   'set_stage',
   'propose_experiment',
+  // 제안만 남긴다. Manager 를 부르는 것은 사람의 「맡기기」다
+  'suggest_handoff',
 ];
 
 /** 「실행」 대화의 기록 도구: 「웹」의 것에서 서버가 URL 을 받아오는 도구를 뺀 것. */

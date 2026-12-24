@@ -6,9 +6,9 @@ import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { api, errorText } from '../../lib/api.ts';
 import { fileSize } from '../../lib/format.ts';
 import { Download, External, Refresh } from '../../ui/icons.tsx';
-import { groupsOf, metricsOf } from '../lab/series.ts';
-import { SeriesChart } from '../lab/SeriesChart.tsx';
 import { prettyText } from './file-text.ts';
+import { groupsOf, metricsOf } from './series.ts';
+import { SeriesChart } from './SeriesChart.tsx';
 
 /** 한 번에 그리는 그래프 수. 열이 더 많으면 「모두 보기」로 편다. */
 const CHARTS = 4;
@@ -133,7 +133,7 @@ export function TextPreview({ projectId, f, artifact }: PreviewProps) {
           {md ? (
             <div className="md md-doc" dangerouslySetInnerHTML={{ __html: mdLite(data.text) }} />
           ) : (
-            <pre className="lab-code">{prettyText(f.name, data)}</pre>
+            <pre className="tm-code">{prettyText(f.name, data)}</pre>
           )}
         </div>
       )}

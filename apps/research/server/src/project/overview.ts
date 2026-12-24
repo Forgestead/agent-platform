@@ -1,15 +1,21 @@
 import { JOB_KIND_LABELS, type JobKind } from '../api/research.ts';
 import type { FindingView, OverviewView, TimelineItem } from '../api/views.ts';
 import type { FindingRow } from '../db/schema.ts';
+import type { HarnessStore } from '../harness/store.ts';
 import { experimentView, findingView, jobView, todoView } from '../http/views.ts';
 import type { JobService } from '../jobs/job-service.ts';
 import type { ToolServices } from '../tools/research-tools.ts';
+
+/** 연구팀이 남긴 발견의 출처 이름에 작업 기록도 쓴다. */
+export interface OverviewServices extends ToolServices {
+  readonly harnessStore: HarnessStore;
+}
 
 const TIMELINE = 20;
 const FINDINGS = 8;
 
 /** 현황 화면 한 장(설계 5.5 ①): 숫자 타일, 핵심 발견, 할 일, 실험 지표, 최근 활동. */
-export function buildOverview(s: ToolServices, jobs: JobService, projectId: number): OverviewView {
+export function buildOverview(s: OverviewServices, jobs: JobService, projectId: number): OverviewView {
   const project = s.projects.get(projectId);
   const refs = s.references.list(projectId);
   const exps = s.experiments.list(projectId);
@@ -66,7 +72,7 @@ const LEGACY_CHAT_PREFIX = '대화: ';
  * 발견에 출처 이름을 붙인다(카드를 누르면 그 출처로 간다). 화면이 출처 종류(논문, 실험, 대화)를 앞에 붙이므로
  * 이름에는 종류를 다시 넣지 않는다(「실험 · 001 Base」, 「대화 · 정리해 줘」).
  */
-export function labeledFinding(s: ToolServices, jobs: JobService, f: FindingRow): FindingView {
+export function labeledFinding(s: OverviewServices, jobs: JobService, f: FindingRow): FindingView {
   let label: string | null = null;
   const id = Number(f.sourceId);
   try {
@@ -76,6 +82,8 @@ export function labeledFinding(s: ToolServices, jobs: JobService, f: FindingRow)
       } else if (f.sourceKind === 'EXPERIMENT') {
         const e = s.experiments.get(id);
         label = `${String(e.no).padStart(3, '0')} ${e.title}`;
+      } else if (f.sourceKind === 'TASK') {
+        label = s.harnessStore.task(id).title;
       } else {
         const job = jobs.find(id);
         // 제목은 「종류 이름: 글」. 0.3.0 앞의 대화는 「대화: 」로 붙었다(지금은 「대화(웹): 」)

@@ -70,6 +70,10 @@ export interface LabTask {
   readonly acceptance: string;
   readonly state: string;
   readonly stateLabel: string;
+  /** 지금 서 있는 단계와 색, 한 줄 설명. 0.20.0 보다 옛 연구 플랫폼은 주지 않는다. */
+  readonly step?: number | null;
+  readonly tone?: string;
+  readonly note?: string;
   readonly iteration: number;
   readonly submission: { readonly summary: string; readonly files: readonly string[]; readonly notes: string } | null;
   readonly prUrl: string | null;
@@ -89,6 +93,9 @@ export interface LabRun {
   readonly profile: string;
   readonly state: string;
   readonly stateLabel: string;
+  /** 검증 표시와 맡은 작업의 제목(0.20.0 부터). */
+  readonly check?: { readonly label: string; readonly tone: string } | null;
+  readonly taskTitle?: string | null;
   readonly done: number;
   readonly total: number | null;
   readonly error: string | null;
@@ -110,6 +117,39 @@ export interface LabApproval {
   readonly createdAt: number;
 }
 
+export interface Handoff {
+  readonly id: number;
+  readonly title: string;
+  readonly brief: string;
+  readonly reason: string;
+  readonly state: 'SUGGESTED' | 'SENT' | 'KEPT';
+  readonly sentText: string | null;
+}
+/** 대화 화면의 한 줄기(`/flow`). 종류마다 그 칸 하나가 있다. */
+export interface FlowItem {
+  readonly type: string;
+  readonly key: string;
+  readonly turn?: ChatTurn;
+  readonly handoff?: Handoff | null;
+  readonly message?: LabMessage;
+  readonly task?: LabTask;
+  readonly notes?: readonly LabMessage[];
+}
+export interface Flow {
+  readonly items: readonly FlowItem[];
+}
+
+/** 대화 차례만 있는 옛 응답을 흐름으로(0.20.0 보다 옛 연구 플랫폼). */
+export function turnsAsFlow(turns: readonly ChatTurn[]): Flow {
+  return { items: turns.map((turn) => ({ type: 'turn', key: `turn-${turn.jobId}`, turn, handoff: null })) };
+}
+
+export type ProjectTab = 'overview' | 'experiments' | 'chat';
+/** 주소의 탭. 없앤 「작업」(`jobs`)과 「연구실」(`lab`)은 현황으로 연다: 이미 나간 알림이 그 주소를 갖고 있다. */
+export function projectTab(name: string | undefined): ProjectTab {
+  return name === 'experiments' || name === 'chat' ? name : 'overview';
+}
+
 const JOB_KINDS: Readonly<Record<string, string>> = {
   OVERVIEW: '개요 초안',
   ANALYZE: '논문 분석',
@@ -122,7 +162,7 @@ const JOB_KINDS: Readonly<Record<string, string>> = {
   STATUS: '현황 정리',
   CLAIMS: '주장 후보',
   DIRECTION: '기준 문서 초안',
-  H_MANAGER: 'Manager',
+  H_MANAGER: '연구팀 대화',
   H_WORK: '연구 작업',
   H_VERIFY: '검증',
 };
@@ -137,7 +177,7 @@ const EXPERIMENTS: Readonly<Record<string, { readonly label: string; readonly to
   PLANNED: { label: '승인 대기', tone: 'wait' },
   APPROVED: { label: '승인됨', tone: 'run' },
   RUNNING: { label: '실행 중', tone: 'run' },
-  DONE: { label: '완료', tone: 'done' },
+  DONE: { label: '완료', tone: 'muted' },
   FAILED: { label: '실패', tone: 'fail' },
   ABORTED: { label: '중단', tone: 'muted' },
 };
@@ -167,10 +207,29 @@ export function taskTone(state: string): Tone {
   }
 }
 
+/** 맡긴 일이 지나는 네 단계(연구의 `TASK_STEPS`). */
+export const TASK_STEPS = ['작업', '검증', 'PR', '반영'] as const;
+/** 단계마다의 색. 지난 단계와 마지막 단계는 끝난 것이다. */
+export function stepTones(step: number, state: string): Tone[] {
+  return TASK_STEPS.map((_, i) =>
+    i < step || (i === step && i === TASK_STEPS.length - 1) ? 'done' : i > step ? 'muted' : taskTone(state) === 'wait' ? 'wait' : 'run',
+  );
+}
+/** 작업 배지의 색. 「검증 통과」는 병합 전에도 초록이다(연구가 준 색을 따른다). */
+export const taskBadge = (t: Pick<LabTask, 'state' | 'tone'>): Tone => (t.tone === 'ok' ? 'done' : taskTone(t.state));
+
+/** 연구팀 실험의 배지. 끝난 실행은 검증 표시를, 옛 연구 플랫폼이거나 그 밖에는 실행 상태를 보인다. */
+export function runBadge(r: Pick<LabRun, 'state' | 'stateLabel' | 'check'>): { readonly label: string; readonly tone: Tone } {
+  if (r.check != null) {
+    return { label: r.check.label, tone: r.check.tone === 'ok' ? 'done' : r.check.tone === 'busy' ? 'run' : 'muted' };
+  }
+  return { label: r.stateLabel, tone: r.state === 'FAILED' ? 'fail' : r.state === 'STARTING' || r.state === 'RUNNING' ? 'run' : 'muted' };
+}
+
 /** 홈에서 볼 프로젝트 수(새것부터) */
 export const HOME_PROJECTS_MAX = 6;
 const JOBS_PER_PROJECT = 8;
-/** 홈의 최근 작업에서 빼는 종류: 화면에서 주고받는 대화와 연구실의 역할 차례 */
+/** 홈의 최근 작업에서 빼는 종류: 화면에서 주고받는 대화와 연구팀의 역할 차례 */
 const CHAT_LIKE = new Set(['CHAT', 'CHAT_RUN', 'H_MANAGER', 'H_WORK', 'H_VERIFY']);
 
 /** 작업 이름. 이름 앞의 종류(「실험 실행: 」)는 화면이 따로 보이므로 뺀다 */
@@ -226,9 +285,9 @@ export async function loadResearchHome(get: Get): Promise<HomeView> {
           key: `p${a.id}`,
           title: a.title,
           meta: `${p.name}, ${a.kindLabel}`,
-          label: '연구실 승인',
+          label: '연구팀 승인',
           tone: 'wait',
-          href: href('research', p.id, 'lab'),
+          href: href('research', p.id),
           at: a.createdAt,
         });
       }

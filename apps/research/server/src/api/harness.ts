@@ -18,6 +18,14 @@ export const ROLE_LABELS: Readonly<Record<Role, string>> = {
   analysis: 'Analysis',
   writer: 'Paper Writing',
 };
+/** 화면에 적는 작업 역할 이름. {@link ROLE_LABELS} 는 에이전트 지침과 PR 에 쓴다. */
+export const WORKER_NAMES: Readonly<Record<WorkerRole, string>> = {
+  researcher: '연구',
+  literature: '문헌',
+  experiment: '실험',
+  analysis: '분석',
+  writer: '원고',
+};
 
 /** 하네스 작업 종류(core 작업 줄의 kind). 역할마다 하나. */
 export const HARNESS_JOB_KINDS = ['H_MANAGER', 'H_WORK', 'H_VERIFY'] as const;
@@ -49,20 +57,57 @@ export const TASK_STATES = [
   'CANCELLED',
 ] as const;
 export type TaskState = (typeof TASK_STATES)[number];
-export const TASK_STATE_LABELS: Readonly<Record<TaskState, string>> = {
-  QUEUED: '대기',
-  WORKING: '작업 중',
-  WAITING_RUN: '실험 대기',
-  COMMITTING: '커밋 중',
-  AWAITING_APPROVAL: '승인 대기',
-  VERIFYING: '검증 중',
-  FIXING: '수정 중',
-  PUBLISHING: 'PR 올리는 중',
-  MERGED: '병합됨',
-  NO_CHANGES: '바뀐 것 없음',
-  ESCALATED: '사람 판단 필요',
-  FAILED: '실패',
-  CANCELLED: '취소',
+
+/** 맡긴 일이 지나는 네 단계. 화면의 진행 막대가 이 차례로 선다. */
+export const TASK_STEPS = ['작업', '검증', 'PR', '반영'] as const;
+/** 상태의 색: 진행 중, 사람 차례, 검증 통과, 실패, 뜻 없음. */
+export type CheckTone = 'busy' | 'wait' | 'ok' | 'bad' | 'plain';
+export interface Check {
+  readonly label: string;
+  readonly tone: CheckTone;
+}
+export interface TaskProgress extends Check {
+  /** 지금 서 있는 단계(`TASK_STEPS` 의 번호). 실패, 취소처럼 더 가지 않는 일은 null. */
+  readonly step: number | null;
+}
+const TASK_PROGRESS: Readonly<Record<TaskState, TaskProgress>> = {
+  QUEUED: { label: '작업 중', tone: 'busy', step: 0 },
+  WORKING: { label: '작업 중', tone: 'busy', step: 0 },
+  WAITING_RUN: { label: '작업 중', tone: 'busy', step: 0 },
+  COMMITTING: { label: '작업 중', tone: 'busy', step: 0 },
+  AWAITING_APPROVAL: { label: '승인 대기', tone: 'wait', step: 0 },
+  VERIFYING: { label: '검증 중', tone: 'busy', step: 1 },
+  FIXING: { label: '수정 중', tone: 'busy', step: 1 },
+  PUBLISHING: { label: '검증 통과', tone: 'ok', step: 2 },
+  MERGED: { label: '검증 통과', tone: 'ok', step: 3 },
+  NO_CHANGES: { label: '바뀐 것 없음', tone: 'plain', step: null },
+  ESCALATED: { label: '사람 판단 필요', tone: 'wait', step: 1 },
+  FAILED: { label: '실패', tone: 'bad', step: null },
+  CANCELLED: { label: '취소', tone: 'plain', step: null },
+};
+/**
+ * 작업 상태의 라벨과 단계. 바로 한 일과 검증을 거친 일이 섞여 보이지 않게 모든 화면이 이것 하나를 쓴다.
+ * 실패와 취소는 앞서 검증을 통과했어도 「검증 통과」로 보이지 않는다.
+ */
+export function taskProgress(state: TaskState): TaskProgress {
+  return TASK_PROGRESS[state];
+}
+
+/** 상태 라벨 아래에 붙는 한 줄 설명. */
+export const TASK_STATE_NOTES: Readonly<Record<TaskState, string>> = {
+  QUEUED: '차례를 기다리고 있습니다.',
+  WORKING: '에이전트가 작업하고 있습니다. 끝나면 다른 에이전트가 검증합니다.',
+  WAITING_RUN: '실험 실행이 끝나기를 기다리고 있습니다.',
+  COMMITTING: '작업한 내용을 커밋하고 있습니다.',
+  AWAITING_APPROVAL: '승인이 필요한 파일을 바꿔 승인을 기다립니다.',
+  VERIFYING: '다른 에이전트가 결과를 검증하고 있습니다. 통과하기 전에는 연구에 반영되지 않습니다.',
+  FIXING: '검증에서 나온 문제를 고치고 있습니다. 다시 검증합니다.',
+  PUBLISHING: '검증을 통과해 PR을 올렸습니다. 병합되면 연구에 반영됩니다.',
+  MERGED: '검증을 통과하고 연구에 반영됐습니다.',
+  NO_CHANGES: '파일을 바꾸지 않고 끝났습니다.',
+  ESCALATED: '자동으로 해결하지 못했습니다. 내용을 확인하고 대화에서 방향을 알려 주세요.',
+  FAILED: '실패했습니다. 연구에 반영되지 않았습니다.',
+  CANCELLED: '취소했습니다. 연구에 반영되지 않았습니다.',
 };
 export const TERMINAL_TASK_STATES: readonly TaskState[] = ['MERGED', 'NO_CHANGES', 'ESCALATED', 'FAILED', 'CANCELLED'];
 
@@ -95,6 +140,26 @@ export const RUN_STATE_LABELS: Readonly<Record<RunState, string>> = {
   FAILED: '실패',
   STOPPED: '멈춤',
 };
+
+/**
+ * 연구팀이 돌린 실험의 검증 표시. 실행이 끝나도 그 실험을 맡은 작업이 검증을 통과하기 전에는 검증된 결과가 아니다.
+ * 도는 중이거나 실패한 실행은 결과가 없으므로 null(실행 상태만 보인다).
+ */
+export function runCheck(run: RunState, task: TaskState | null): Check | null {
+  if (run !== 'DONE') {
+    return null;
+  }
+  switch (task) {
+    case 'PUBLISHING':
+    case 'MERGED':
+      return { label: '검증 통과', tone: 'ok' };
+    case 'VERIFYING':
+    case 'FIXING':
+      return { label: '검증 중', tone: 'busy' };
+    default:
+      return { label: '검증 전', tone: 'plain' };
+  }
+}
 
 /** 검증 보고서의 문제 하나(구상 7절). */
 export interface ReportIssue {
@@ -139,6 +204,10 @@ export interface TaskView {
   readonly acceptance: string;
   readonly state: TaskState;
   readonly stateLabel: string;
+  readonly tone: CheckTone;
+  /** 지금 서 있는 단계(`TASK_STEPS`). */
+  readonly step: number | null;
+  readonly note: string;
   readonly branch: string | null;
   readonly iteration: number;
   readonly submission: Submission | null;
@@ -185,6 +254,9 @@ export interface RunView {
   readonly executor: string;
   readonly state: RunState;
   readonly stateLabel: string;
+  readonly check: Check | null;
+  /** 이 실험을 돌린 작업의 제목. */
+  readonly taskTitle: string | null;
   readonly runDir: string;
   readonly exitCode: number | null;
   readonly error: string | null;
@@ -199,6 +271,21 @@ export interface ManagerMessageView {
   readonly author: 'user' | 'manager' | 'system';
   readonly text: string;
   readonly jobId: number | null;
+  readonly createdAt: number;
+}
+
+/** 대화의 Claude 가 낸 「연구팀에 맡기기」 제안의 상태: 제안됨, 맡김, 대화에서 계속. */
+export type HandoffState = 'SUGGESTED' | 'SENT' | 'KEPT';
+export interface HandoffView {
+  readonly id: number;
+  /** 제안한 대화 차례. */
+  readonly jobId: number;
+  readonly title: string;
+  readonly brief: string;
+  readonly reason: string;
+  readonly state: HandoffState;
+  /** 실제로 맡긴 내용(사람이 고친 것). */
+  readonly sentText: string | null;
   readonly createdAt: number;
 }
 

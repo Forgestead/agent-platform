@@ -16,15 +16,19 @@ import {
   type ManagerMessageView,
   TERMINAL_TASK_STATES,
 } from '../api/harness.ts';
+import { CHAT_KINDS } from '../api/research.ts';
 import { ConflictError } from '../errors.ts';
 import { insideRoot } from '../project/paths.ts';
 import { agentGuide, type HarnessContext, mainSnapshot, runAgent } from './agent-run.ts';
 import { executorFrom } from './executor.ts';
+import { hasGovernance } from './governance.ts';
+import { chatExcerpt, type HandoffStore } from './handoff.ts';
 import type { HarnessToolHost } from './harness-tools.ts';
+import { BUDGET_SPENT, MANAGER_FAILED, NEW_CHAT } from './messages.ts';
 import { systemPrompt } from './prompts.ts';
 import { knownIds } from './snapshot.ts';
-import { approvalView, taskView } from './store.ts';
 import { TaskFlow } from './task-flow.ts';
+import { approvalView, taskLine } from './views.ts';
 
 interface ManagerInput {
   readonly projectId: number;
@@ -40,10 +44,12 @@ const MAX_FILE_BYTES = 2 * 1024 * 1024;
  */
 export class HarnessService {
   readonly #c: HarnessContext;
+  readonly #handoffs: HandoffStore;
   readonly flow: TaskFlow;
 
-  constructor(c: HarnessContext) {
+  constructor(c: HarnessContext, handoffs: HandoffStore) {
     this.#c = c;
+    this.#handoffs = handoffs;
     this.flow = new TaskFlow(c, (projectId, text) => this.notifyManager(projectId, text));
     c.queue.handle('H_MANAGER', (job, ctx) => this.#manager(job, ctx));
     c.queue.handle('H_WORK', (job, ctx) => this.flow.work(job, ctx));
@@ -73,7 +79,7 @@ export class HarnessService {
   status(projectId: number): HarnessStatusView {
     const project = this.#c.projects.get(projectId);
     const settings = this.#c.store.settings(projectId);
-    const governance = project.root !== null && existsSync(join(project.root, 'governance', 'charter.md'));
+    const governance = hasGovernance(project.root);
     const busy = this.#c.jobStore.list({ scope: String(projectId), kinds: ['H_MANAGER'], statuses: ['QUEUED', 'RUNNING'] }).length > 0;
     return {
       enabled: settings.enabled && governance,
@@ -107,30 +113,69 @@ export class HarnessService {
     return this.#c.projects.requireFolder(projectId).root;
   }
 
-  /** 사람이 Manager 에게 말한다. 스스로 이어 갈 차례를 다시 채운다. */
-  say(projectId: number, text: string): { message: ManagerMessageView; job: Job } {
+  /**
+   * 사람이 Manager 에게 말한다. 스스로 이어 갈 차례를 다시 채운다. `background` 는 함께 넘기는 자료(앞선 대화)로, 대화
+   * 기록에는 남기지 않는다.
+   */
+  say(projectId: number, text: string, background = ''): { message: ManagerMessageView; job: Job } {
+    const clean = this.#checkText(projectId, text);
+    const message = this.#c.store.addMessage(projectId, 'user', clean);
+    this.#c.store.refillBudget(projectId);
+    return { message, job: this.#submitManager(projectId, background === '' ? clean : `${clean}\n\n${background}`, clean) };
+  }
+
+  #checkText(projectId: number, text: string): string {
     this.#requireReady(projectId);
     const clean = text.trim();
     if (clean === '') {
       throw new InputError('메시지를 적어 주세요.');
     }
-    const message = this.#c.store.addMessage(projectId, 'user', clean);
-    this.#c.store.refillBudget(projectId);
-    return { message, job: this.#submitManager(projectId, clean) };
+    return clean;
+  }
+
+  /** 입력 칸의 「연구팀에 맡기기」: 지금 대화 세션의 최근 차례를 함께 넘긴다. */
+  handOff(projectId: number, text: string): { message: ManagerMessageView; job: Job } {
+    return this.say(projectId, text, this.#excerpt(projectId, this.#c.projects.get(projectId).chatSessionId));
+  }
+
+  /** 제안 카드의 「맡기기」. 그 제안을 낸 대화의 차례를 함께 넘기고, 한 제안은 한 번만 맡긴다. */
+  acceptHandoff(projectId: number, handoffId: number, text: string): { message: ManagerMessageView; job: Job } {
+    const clean = this.#checkText(projectId, text);
+    const { jobId } = this.#handoffs.decide(handoffId, { state: 'SENT', sentText: clean });
+    const sent = this.say(projectId, clean, this.#excerpt(projectId, sessionOf(this.#c.jobStore.find(jobId))));
+    this.#handoffs.linkMessage(handoffId, sent.message.id);
+    return sent;
+  }
+
+  /** 그 대화 세션의 끝난 차례. */
+  #excerpt(projectId: number, sessionId: string | null): string {
+    if (sessionId === null) {
+      return '';
+    }
+    const jobs = this.#c.jobStore.list({ scope: String(projectId), kinds: CHAT_KINDS, statuses: ['DONE'], limit: 50 });
+    return chatExcerpt(
+      jobs
+        .filter((j) => sessionOf(j) === sessionId)
+        .reverse()
+        .map((j) => ({
+          message: (j.input as { message?: string }).message ?? '',
+          answer: (j.result as { text?: string } | null)?.text ?? '',
+        })),
+    );
   }
 
   /** 새 대화: 다음부터 Manager 가 새 세션으로 시작한다. */
   resetManager(projectId: number): void {
-    this.#c.store.updateSettings(projectId, { managerSessionId: null });
-    this.#c.store.addMessage(projectId, 'system', '새 대화를 시작합니다.');
+    this.#c.store.resetManager(projectId);
+    this.#c.store.addMessage(projectId, 'system', NEW_CHAT);
   }
 
-  #submitManager(projectId: number, prompt: string): Job {
+  #submitManager(projectId: number, prompt: string, title = prompt): Job {
     const input: ManagerInput = { projectId, prompt };
     return this.#c.queue.submit(
       'H_MANAGER',
       String(projectId),
-      `${HARNESS_JOB_LABELS.H_MANAGER}: ${prompt.replace(/\s+/g, ' ').slice(0, 60)}`,
+      `${HARNESS_JOB_LABELS.H_MANAGER}: ${title.replace(/\s+/g, ' ').slice(0, 60)}`,
       input,
     );
   }
@@ -141,16 +186,30 @@ export class HarnessService {
     if (this.#c.store.spendBudget(projectId)) {
       this.#submitManager(projectId, `[플랫폼 알림] ${text}`);
     } else {
-      this.#c.store.addMessage(projectId, 'system', '스스로 이어 갈 차례를 다 써서 여기서 멈춥니다. 이어 가려면 메시지를 보내 주세요.');
+      this.#c.store.addMessage(projectId, 'system', BUDGET_SPENT);
     }
   }
 
+  /** 답하지 못했으면 그 이유를 대화에 남긴다(끝 알림을 놓쳐도 보이게). 사람이 중단한 것은 남기지 않는다. */
   async #manager(job: Job, ctx: JobContext): Promise<{ text: string; sessionId: string }> {
+    try {
+      return await this.#managerTurn(job, ctx);
+    } catch (e) {
+      if (!ctx.signal.aborted) {
+        const { projectId } = job.input as ManagerInput;
+        this.#c.store.addMessage(projectId, 'system', `${MANAGER_FAILED}: ${(e as Error).message}`, job.id);
+      }
+      throw e;
+    }
+  }
+
+  async #managerTurn(job: Job, ctx: JobContext): Promise<{ text: string; sessionId: string }> {
     const { projectId, prompt } = job.input as ManagerInput;
     const root = this.#c.projects.requireFolder(projectId).root;
     const snap = await mainSnapshot(this.#c, root);
     const known = knownIds(snap);
     const s = this.#c.store;
+    const { managerSessionId, managerEpoch } = s.settings(projectId);
     const assigned: number[] = [];
     const refuse = (): never => {
       throw new Error('Manager는 쓸 수 없는 도구입니다.');
@@ -193,10 +252,10 @@ export class HarnessService {
       prompt,
       appendSystemPrompt: `${systemPrompt('manager', await agentGuide(this.#c, root, 'manager'), snap)}\n\n${context}`,
       host,
-      session: s.settings(projectId).managerSessionId,
+      session: managerSessionId,
       allowProtected: false,
     });
-    s.updateSettings(projectId, { managerSessionId: result.sessionId });
+    s.saveManagerSession(projectId, managerEpoch, result.sessionId);
     s.addMessage(projectId, 'manager', result.text.trim() === '' ? '(답 없음)' : result.text, job.id);
     // 맡긴 작업은 Manager 차례가 끝난 뒤 줄에 넣는다(차례가 실패하면 시작하지 않는다)
     for (const id of assigned) {
@@ -211,12 +270,10 @@ export class HarnessService {
     const open = tasks.filter((t) => !TERMINAL_TASK_STATES.includes(t.state));
     const recent = tasks.filter((t) => TERMINAL_TASK_STATES.includes(t.state)).slice(0, 8);
     const pending = this.#c.store.approvals(projectId, 30).filter((a) => a.state === 'PENDING');
-    const line = (t: (typeof tasks)[number]) =>
-      `- #${t.id} [${taskView(t).stateLabel}] ${t.role}: ${t.title}${t.prUrl === null ? '' : ` (${t.prUrl})`}`;
     return [
       '<플랫폼 상태>',
-      `열린 작업:\n${open.length === 0 ? '- 없음' : open.map(line).join('\n')}`,
-      `최근 끝난 작업:\n${recent.length === 0 ? '- 없음' : recent.map(line).join('\n')}`,
+      `열린 작업:\n${open.length === 0 ? '- 없음' : open.map(taskLine).join('\n')}`,
+      `최근 끝난 작업:\n${recent.length === 0 ? '- 없음' : recent.map(taskLine).join('\n')}`,
       `기다리는 승인:\n${pending.length === 0 ? '- 없음' : pending.map((a) => `- #${a.id} ${a.kind}: ${a.title}`).join('\n')}`,
       '</플랫폼 상태>',
     ].join('\n');
@@ -309,4 +366,10 @@ export class HarnessService {
     }
     return abs;
   }
+}
+
+/** 대화 작업의 세션(끝나지 않았으면 null). */
+function sessionOf(job: Job | null): string | null {
+  const id = (job?.result as { sessionId?: unknown } | null | undefined)?.sessionId;
+  return typeof id === 'string' ? id : null;
 }

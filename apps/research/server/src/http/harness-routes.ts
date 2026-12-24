@@ -4,7 +4,8 @@ import type { Hono } from 'hono';
 
 import type { HarnessTaskDetail } from '../api/harness.ts';
 import type { Services } from '../boot/services.ts';
-import { approvalView, reportView, runView, taskView } from '../harness/store.ts';
+import { handoffView } from '../harness/handoff.ts';
+import { approvalView, reportView, taskView } from '../harness/views.ts';
 import { bool, jsonBody, optionalText, text } from './body.ts';
 
 /**
@@ -45,6 +46,23 @@ export function harnessRoutes(app: Hono, s: Services): void {
     return c.json({ ok: true });
   });
 
+  // 연구팀에 맡기기. 사람의 요청만 받는다(대화의 Claude 는 제안만 남긴다)
+  app.post('/api/projects/:id/harness/handoffs', async (c) => {
+    const { message, job } = h.handOff(pid(c.req.param('id')), text(await jsonBody(c), 'text'));
+    return c.json({ message, jobId: job.id }, 201);
+  });
+  app.post('/api/projects/:id/harness/handoffs/:handoffId', async (c) => {
+    const projectId = pid(c.req.param('id'));
+    const handoff = inProject(projectId, s.handoffs.get(pathId(c.req.param('handoffId'))), '제안');
+    const body = await jsonBody(c);
+    if (bool(body, 'accept')) {
+      h.acceptHandoff(projectId, handoff.id, text(body, 'text'));
+    } else {
+      s.handoffs.decide(handoff.id, { state: 'KEPT' });
+    }
+    return c.json(handoffView(s.handoffs.get(handoff.id)));
+  });
+
   // 작업과 검증 보고서
   app.get('/api/projects/:id/harness/tasks', (c) => c.json(s.harnessStore.tasks(pid(c.req.param('id'))).map(taskView)));
   app.get('/api/projects/:id/harness/tasks/:taskId', (c) => {
@@ -53,10 +71,7 @@ export function harnessRoutes(app: Hono, s: Services): void {
     const detail: HarnessTaskDetail = {
       task: taskView(task),
       reports: s.harnessStore.reports(task.id).map(reportView),
-      runs: s.harnessStore
-        .runs(projectId)
-        .filter((r) => r.taskId === task.id)
-        .map(runView),
+      runs: s.harnessStore.runViews(s.harnessStore.runs(projectId).filter((r) => r.taskId === task.id)),
     };
     return c.json(detail);
   });
@@ -79,7 +94,7 @@ export function harnessRoutes(app: Hono, s: Services): void {
   app.get('/api/projects/:id/harness/followups', (c) => c.json(s.harnessStore.followups(pid(c.req.param('id')))));
 
   // 실험 실행
-  app.get('/api/projects/:id/harness/runs', (c) => c.json(s.harnessStore.runs(pid(c.req.param('id'))).map(runView)));
+  app.get('/api/projects/:id/harness/runs', (c) => c.json(s.harnessStore.runViews(s.harnessStore.runs(pid(c.req.param('id'))))));
   app.get('/api/projects/:id/harness/runs/:runId/series', async (c) => {
     const projectId = pid(c.req.param('id'));
     const run = inProject(projectId, s.harnessStore.run(pathId(c.req.param('runId'))), '실험 실행');

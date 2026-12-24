@@ -9,6 +9,7 @@ import type { JobStore } from '@forgestead/agent-core/jobs/store.ts';
 
 import type { Role } from '../api/harness.ts';
 import { DEFAULT_ALLOWED_DOMAINS } from '../api/research.ts';
+import type { HarnessTaskRow } from '../db/schema.ts';
 import { makeRunTempDir, removeRunTempDir } from '../jobs/run-temp.ts';
 import { sandboxFailureHint } from '../jobs/sandbox-deps.ts';
 import { type GitIdentity, writeRunGitConfig } from '../jobs/shell-git.ts';
@@ -43,6 +44,8 @@ export interface HarnessContext {
   /** PR 검사를 다시 보는 간격과 상한. */
   readonly ciPollMs: number;
   readonly ciTimeoutMs: number;
+  /** 작업이 검증과 CI 를 넘어 병합됐을 때(제출 요약을 발견으로 남긴다). 던지지 않는다. */
+  readonly onMerged: (task: HarnessTaskRow) => void;
 }
 
 export interface AgentRunResult {

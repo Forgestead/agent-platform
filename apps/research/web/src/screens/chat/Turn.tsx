@@ -1,5 +1,5 @@
 import type { ChatCommand, ChatTurn } from '@api/views.ts';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { api, errorText } from '../../lib/api.ts';
 import { ago, fullTime, span } from '../../lib/format.ts';
@@ -17,7 +17,18 @@ import { MODE_HINTS, MODE_LABELS } from './mode.ts';
  * 대화 한 번: 내 글, 답(길면 접기), 모드·상태·시각·걸린 시간, 실패 이유, 「이번에 남긴 기록」 칩(기록, 고친 파일과 바뀐
  * 내용, 돌린 명령과 출력), 도는 동안 실시간 활동(접기).
  */
-export function Turn({ t, projectId, highlight }: { readonly t: ChatTurn; readonly projectId: number; readonly highlight: boolean }) {
+export function Turn({
+  t,
+  projectId,
+  highlight,
+  children,
+}: {
+  readonly t: ChatTurn;
+  readonly projectId: number;
+  readonly highlight: boolean;
+  /** 답 아래에 붙는 것(연구팀에 맡기기 제안). */
+  readonly children?: ReactNode;
+}) {
   const active = t.status === 'RUNNING' || t.status === 'QUEUED';
   const now = useNow(1000, active);
   const [showLog, setShowLog] = useState(false);
@@ -66,6 +77,7 @@ export function Turn({ t, projectId, highlight }: { readonly t: ChatTurn; readon
           </div>
         ) : null}
         {t.status === 'ABORTED' ? <div className="a-err muted">중단했습니다.{t.error === null ? '' : ` ${t.error}`}</div> : null}
+        {children}
 
         <div className="a-foot">
           <JobBadge status={t.status} />

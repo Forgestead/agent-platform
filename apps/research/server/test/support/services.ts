@@ -4,6 +4,8 @@ import { callSdkTool } from '@forgestead/agent-core/testing/fake-claude.ts';
 import type { JobKind } from '../../src/api/research.ts';
 import type { ReferenceRow } from '../../src/db/schema.ts';
 import { ExperimentService } from '../../src/experiment/experiment-service.ts';
+import { HandoffStore } from '../../src/harness/handoff.ts';
+import { HarnessStore } from '../../src/harness/store.ts';
 import { RecordService } from '../../src/record/record-service.ts';
 import type { Address, Work } from '../../src/reference/address.ts';
 import { CandidateService } from '../../src/reference/candidate-service.ts';
@@ -22,6 +24,7 @@ import type { Fixture } from './fixture.ts';
 
 export interface TestServices extends ToolServices {
   readonly analyzed: ReferenceRow[];
+  readonly harnessStore: HarnessStore;
 }
 
 /** 시험용 서비스 묶음. 내려받기는 기본으로 거부하고, 분석 접수는 기록만 한다. */
@@ -65,6 +68,8 @@ export function services(
     records,
     experiments,
     setup: new SetupStore(f.database.db, f.events, f.projects),
+    handoffs: new HandoffStore(f.database.db, f.events, f.projects),
+    harnessStore: new HarnessStore(f.database.db, f.events),
     analyzed,
   };
 }

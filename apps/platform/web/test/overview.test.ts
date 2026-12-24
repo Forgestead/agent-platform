@@ -157,7 +157,7 @@ describe('왼쪽 메뉴', () => {
   const last = (id: string): string | null => (id === 'dev' ? '/dev/agent#s=1' : null);
 
   test('설치된 것만 보이고, 다른 플랫폼은 보던 자리로 간다', () => {
-    const { top } = railItems(view, '/research/lab', last);
+    const { top } = railItems(view, '/research/chat', last);
     expect(top.map((i) => [i.id, i.href, i.count, i.current])).toEqual([
       ['home', '/', 2, false],
       ['search', '/search', 0, false],

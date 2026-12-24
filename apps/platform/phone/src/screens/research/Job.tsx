@@ -8,8 +8,8 @@ import { LongMd } from '../../ui/Md.tsx';
 import { Act, Badge, Head, Loaded, Note, Section } from '../../ui/parts.tsx';
 import { Timeline, useEvents } from '../../ui/Timeline.tsx';
 
-const CHATS = new Set(['CHAT', 'CHAT_RUN']);
-const LAB = new Set(['H_MANAGER', 'H_WORK', 'H_VERIFY']);
+const CHATS = new Set(['CHAT', 'CHAT_RUN', 'H_MANAGER']);
+const TEAM = new Set(['H_WORK', 'H_VERIFY']);
 
 export function ResearchJobScreen({ id }: { readonly id: number }) {
   const hub = useHub();
@@ -40,10 +40,10 @@ export function ResearchJobScreen({ id }: { readonly id: number }) {
             <>
               <h2 className="title">{jobTitle(j)}</h2>
               {j.error !== null && <Note tone="fail">{j.error}</Note>}
-              {project !== null && (CHATS.has(j.kind) || LAB.has(j.kind)) && (
+              {project !== null && (CHATS.has(j.kind) || TEAM.has(j.kind)) && (
                 <div className="actions">
-                  <a className="btn main" href={href('research', project, CHATS.has(j.kind) ? 'chat' : 'lab')}>
-                    {CHATS.has(j.kind) ? '대화로 가기' : '연구실에서 말하기'}
+                  <a className="btn main" href={CHATS.has(j.kind) ? href('research', project, 'chat') : href('research', project)}>
+                    {CHATS.has(j.kind) ? '대화로 가기' : '맡긴 작업 보기'}
                   </a>
                 </div>
               )}

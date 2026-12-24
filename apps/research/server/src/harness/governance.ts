@@ -1,3 +1,6 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+
 import type { GovernanceEntry, GovernanceRule } from '../api/harness.ts';
 
 /**
@@ -32,6 +35,11 @@ export const PROTECTED: readonly string[] = [
   '.github/',
   'CLAUDE.md',
 ];
+
+/** 연구 폴더에 기준 문서가 있는가. 있어야 연구팀에 맡길 수 있다. */
+export function hasGovernance(root: string | null): boolean {
+  return root !== null && existsSync(join(root, CHARTER));
+}
 
 export function isProtected(path: string): boolean {
   return PROTECTED.some((p) => path === p || (p.endsWith('/') && path.startsWith(p)));

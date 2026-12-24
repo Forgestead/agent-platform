@@ -1,8 +1,10 @@
+import type { FlowView } from '@api/flow.ts';
 import type {
   ApprovalView,
   FileNode,
   FollowupView,
   GovernanceView,
+  HandoffView,
   HarnessStatusView,
   HarnessTaskDetail,
   ManagerMessageView,
@@ -281,21 +283,27 @@ export const api = {
   },
 
   chat: {
-    list: (projectId: number, signal?: AbortSignal) => get<ChatTurn[]>(`/api/projects/${projectId}/chat`, signal),
     send: (projectId: number, message: string, mode: ChatMode) => post<ChatTurn>(`/api/projects/${projectId}/chat`, { message, mode }),
     reset: (projectId: number) => post<{ ok: boolean }>(`/api/projects/${projectId}/chat/reset`),
   },
 
-  /** 연구실(하네스): Manager 대화, 작업, 승인, 실험 실행, 기준 문서, 연구 폴더 파일(읽기만). */
+  /** 대화 화면의 한 줄기: 대화 차례, 연구팀의 글, 맡긴 작업. */
+  flow: (projectId: number, signal?: AbortSignal) => get<FlowView>(`/api/projects/${projectId}/flow`, signal),
+
+  /** 연구팀(하네스): 맡기기와 말하기, 작업, 승인, 실험 실행, 기준 문서, 연구 폴더 파일(읽기만). */
   harness: {
     status: (projectId: number, signal?: AbortSignal) => get<HarnessStatusView>(`/api/projects/${projectId}/harness`, signal),
     settings: (projectId: number, patch: { autoMerge?: boolean; executor?: string }) =>
       call<HarnessStatusView>('PATCH', `/api/projects/${projectId}/harness`, patch),
     governance: (projectId: number, signal?: AbortSignal) => get<GovernanceView>(`/api/projects/${projectId}/harness/governance`, signal),
-    messages: (projectId: number, signal?: AbortSignal) => get<ManagerMessageView[]>(`/api/projects/${projectId}/harness/messages`, signal),
     say: (projectId: number, text: string) =>
       post<{ message: ManagerMessageView; jobId: number }>(`/api/projects/${projectId}/harness/messages`, { text }),
-    reset: (projectId: number) => post<{ ok: boolean }>(`/api/projects/${projectId}/harness/reset`),
+    /** 입력 칸의 내용을 지금 대화와 함께 연구팀에 맡긴다. */
+    handOff: (projectId: number, text: string) =>
+      post<{ message: ManagerMessageView; jobId: number }>(`/api/projects/${projectId}/harness/handoffs`, { text }),
+    /** Claude 의 맡기기 제안에 답한다(맡기거나 대화에서 계속한다). */
+    answerHandoff: (projectId: number, handoffId: number, accept: boolean, text: string) =>
+      post<HandoffView>(`/api/projects/${projectId}/harness/handoffs/${handoffId}`, { accept, text }),
     tasks: (projectId: number, signal?: AbortSignal) => get<TaskView[]>(`/api/projects/${projectId}/harness/tasks`, signal),
     task: (projectId: number, taskId: number, signal?: AbortSignal) =>
       get<HarnessTaskDetail>(`/api/projects/${projectId}/harness/tasks/${taskId}`, signal),

@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 
 import { waitingItems } from '../src/screens/overview/waiting.ts';
 
-test('확인할 일이 없으면 띠를 보이지 않는다(빈 목록)', () => {
+test('확인할 일이 없으면 빈 목록이다', () => {
   expect(waitingItems({ experiments: [], candidates: 0, failedReferences: [] })).toEqual([]);
 });
 
@@ -17,12 +17,12 @@ test('있는 것만, 승인 대기 실험 -> 대기 후보 -> 분석 실패 차�
     failedReferences: [{ id: 12, title: 'scanned-notes' }],
   });
   expect(items.map((i) => [i.key, i.label, i.count])).toEqual([
-    ['experiments', '승인 대기 실험', 2],
-    ['candidates', '대기 후보', 3],
-    ['references', '분석 실패', 1],
+    ['experiments', '실험 계획 승인 2건', 2],
+    ['candidates', '새 문헌 후보 3편', 3],
+    ['references', '문헌 분석 실패 1편', 1],
   ]);
   // 문헌 상태 이름은 서재 표와 같은 라벨을 쓴다
-  expect(items[2]?.label).toBe(REFERENCE_STATUS_LABELS.FAILED);
+  expect(items[2]?.label).toContain(REFERENCE_STATUS_LABELS.FAILED);
   // 여러 개면 목록으로, 무엇인지는 풍선 글로
   expect(items[0]).toMatchObject({ href: '/experiments', hint: '계획을 보고 승인하거나 수정하세요: #004 Batch 32, #005 Label smoothing' });
   expect(items[1]).toMatchObject({ href: '/literature?tab=search', hint: '검색 후보를 서재에 추가하거나 무시하세요' });
