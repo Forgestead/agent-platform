@@ -290,6 +290,8 @@ export const api = {
         readonly verifyCommand?: string;
         readonly mergeMethod?: string;
         readonly autoMergeDeploy?: boolean;
+        /** 한 줄에 경로 하나. 바꿀 때만 싣는다 */
+        readonly docPaths?: string;
       },
     ) => postForm<ActionResult>('/api/project-settings', { path, ...values }),
   },

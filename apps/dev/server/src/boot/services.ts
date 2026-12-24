@@ -29,6 +29,7 @@ import { workspaceRoutes } from '../http/workspace-routes.ts';
 import { IssueAgentService } from '../issue/agent-service.ts';
 import { issueAutomation, prReviewWanted } from '../issue/automation.ts';
 import { mergePolicyLog } from '../issue/automation-notes.ts';
+import { IssueDocs } from '../issue/docs.ts';
 import { IssueEventBus } from '../issue/event-bus.ts';
 import { GitRunner } from '../issue/git-runner.ts';
 import { GitHubClient } from '../issue/github-client.ts';
@@ -135,7 +136,8 @@ export function createServices(config: AppConfig, database: AppDatabase, options
   const events = new IssueEventBus(db);
   const projects = new IssueProjects(config.issue, github, settings, sessions);
   const refs = new IssueReferences({ github, git, events, projects });
-  const prompts = new IssuePrompts(config.issue, (id) => refs.referenceNote(id));
+  const docs = new IssueDocs({ root: resolve(config.home, config.issue.workDir, 'doc-index'), paths: (p) => projects.docPaths(p), events });
+  const prompts = new IssuePrompts(config.issue, (id) => refs.referenceNote(id) + docs.note(id));
   const notifier = new IssueNotifier({ notifications, alerts, usage });
   // 설정 → 이슈 자동화(PR 전 두 확인의 자동 통과, PR 뒤 자동화, PR 리뷰 수준)
   const automation = issueAutomation(settings);
@@ -163,6 +165,7 @@ export function createServices(config: AppConfig, database: AppDatabase, options
     events,
     verifier,
     refs,
+    docs,
     projects,
     notifier,
     prompts,

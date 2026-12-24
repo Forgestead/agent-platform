@@ -151,9 +151,9 @@
 .scr-settings .pserr { color: var(--err); margin-bottom: 6px; overflow-wrap: anywhere; }
 .scr-settings .psform { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 10px; align-items: center; margin: 6px 0 10px; }
 .scr-settings .psform label { font-size: 12.5px; font-weight: 600; color: var(--text2); }
-.scr-settings .psform input, .scr-settings .psform select { width: 100%; min-width: 0; }
-.scr-settings .psform input.mono { font-family: var(--mono); font-size: 12.5px; }
-.scr-settings .psform input.mono:placeholder-shown { font-family: inherit; font-size: inherit; } /* 안내 글은 본문 글꼴로 */
+.scr-settings .psform input, .scr-settings .psform select, .scr-settings .psform textarea { width: 100%; min-width: 0; }
+.scr-settings .psform .mono { font-family: var(--mono); font-size: 12.5px; }
+.scr-settings .psform .mono:placeholder-shown { font-family: inherit; font-size: inherit; } /* 안내 글은 본문 글꼴로 */
 .scr-settings .psform .hint { grid-column: 2; margin-top: -2px; overflow-wrap: anywhere; }
 .scr-settings .psform label.psChk { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 400; color: var(--text); cursor: pointer; }
 .scr-settings .psform label.psChk input { width: auto; margin: 0; }

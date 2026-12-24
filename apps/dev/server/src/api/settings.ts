@@ -185,6 +185,8 @@ export interface ProjectSettingsValues extends ProjectBranchSettings {
   readonly verifyCommand?: string;
   /** 개발 브랜치와 배포 브랜치가 같은(또는 개발 브랜치를 정하지 않은) 저장소에서도 자동 병합(3.7.0). 켰을 때만 저장한다(없으면 꺼짐). 구성 묶음에 싣지 않는다. */
   readonly autoMergeDeploy?: boolean;
+  /** 참고 문서: 저장소 안의 폴더나 Markdown 파일(상대 경로), PC 의 폴더(절대 경로). 구성 묶음에 싣지 않는다. */
+  readonly docPaths?: readonly string[];
 }
 
 /** `GET /api/project-settings?path=` */

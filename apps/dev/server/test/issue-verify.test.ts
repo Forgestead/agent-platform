@@ -283,6 +283,10 @@ describe('리뷰어 프롬프트', () => {
     expect(prompt).toContain(`## 승인된 설계안\n${'d'.repeat(4_000)}\n… (생략)\n`);
     expect(prompt).toContain(`믿지 말 것)\n${'s'.repeat(3_000)}\n… (생략)\n`);
     expect(prompt).toContain(`## git diff\n${'x'.repeat(30_000)}\n`); // diff 는 부르는 쪽이 자른다
+    // 참고 문서가 있으면 문서와 대조하게 한다
+    const withDocs = svc('').reviewerPrompt(bare, null, null, [], 1, true);
+    expect(withDocs).toContain('반드시 FAIL입니다.\n5) 참고 문서 인덱스에서');
+    expect(withDocs).toContain('근거에만 적으세요.\n\n출력은 다음 형식만');
     // 상한에 딱 맞으면 자르지 않는다
     expect(svc('').reviewerPrompt({ ...session, designText: 'd'.repeat(4_000) }, null, null, [], 1)).not.toContain('… (생략)');
   });

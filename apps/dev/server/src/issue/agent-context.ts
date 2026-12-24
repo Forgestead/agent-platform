@@ -152,6 +152,12 @@ export class AgentContext {
     } catch (e) {
       log.warn(`작업트리 정리 실패 ${sessionRef(s)}: ${errorText(e)}`);
     }
+    await this.d.docs.remove(s.projectPath, s.issueNumber);
+  }
+
+  /** 세션이 작업 디렉터리 밖에서 읽을 자리: 참고 저장소, 참고 문서. */
+  readDirs(id: number): string[] {
+    return [...this.d.refs.referenceDirs(id), ...this.d.docs.dirs(id)];
   }
 
   /** 에이전트 실행을 감싸 시작·종료·도구 활동을 이벤트로 남긴다. */
@@ -169,6 +175,7 @@ export class AgentContext {
     if (sessionId === null) {
       throw new Error('에이전트 세션이 없습니다(분석부터 다시 시작해야 합니다)');
     }
+    await this.d.docs.prepare(s, this.dirOf(s));
     const models = this.d.models();
     const modelLabel = fixStage ? `${models.devModel}/${models.devEffort}` : `${models.designModel}/${models.designEffort}`;
     events.emit(id, CLAUDE, `▶ ${label} 시작 (${modelLabel}${resume ? ', 세션 이어서' : ', 새 세션'})`, prompt);
@@ -181,8 +188,7 @@ export class AgentContext {
           sessionId,
           resume,
           allowedTools: tools,
-          // 작업 디렉터리 밖에서 읽을 수 있는 곳은 참고 저장소뿐이다(3.8.2)
-          readDirs: refs.referenceDirs(id),
+          readDirs: this.readDirs(id),
           systemAppend: prompts.systemPrompt(s),
           prompt,
           listener: (kind, message, detail) => {

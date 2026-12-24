@@ -112,3 +112,23 @@ describe('리뷰 지적 수정 프롬프트(3.6.0)', () => {
     expect(line.length).toBeLessThan(1100);
   });
 });
+
+describe('참고 문서가 있는 분석', () => {
+  test('「근거 문서」 절은 「확인 필요」 앞에 온다(설계 확인 자동이 「확인 필요」만 읽게)', () => {
+    const is = {
+      iid: 1,
+      title: 't',
+      description: 'd',
+      webUrl: 'u',
+      labels: [],
+      author: 'a',
+      authorAssociation: 'OWNER',
+      createdAt: '',
+      state: 'open',
+    };
+    const p = prompts.analyzePrompt(is, [], true);
+    expect(p.indexOf('\n## 근거 문서\n')).toBeGreaterThan(p.indexOf('\n## 검증 방법\n'));
+    expect(p.indexOf('\n## 확인 필요\n')).toBeGreaterThan(p.indexOf('\n## 근거 문서\n'));
+    expect(prompts.analyzePrompt(is, [])).not.toContain('근거 문서');
+  });
+});

@@ -1,10 +1,11 @@
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import { AgentTimeoutError, type RunRequest, type RunResult, UsageLimitError } from '../src/agent/coding-agent.ts';
 import { parseIssueSpec } from '../src/issue/agent-intake.ts';
+import { writeProjectSettings } from '../src/issue/project-settings.ts';
 import { DESIGN, type Harness, harness, type HarnessOptions, issue, result, SHA1, SUMMARY } from './support/issue-harness.ts';
 
 const PASS = result('## 판정\nPASS\n## 근거\n- 요구 사항을 충족한다');
@@ -1016,5 +1017,43 @@ describe('이슈 에이전트: 명령과 화면', () => {
     const h = setup();
     await toDesignWait(h);
     expect(h.agent.requests[0]!.readDirs).toEqual([]);
+  });
+});
+
+describe('프로젝트의 참고 문서', () => {
+  test('분석, 수정, 검증이 인덱스를 받고, 끝나면 지운다', async () => {
+    const h = setup();
+    h.git.before.set('prepare', () => {
+      const docs = join(h.git.sessionDir('acme/shop', 1), 'docs');
+      mkdirSync(docs, { recursive: true });
+      writeFileSync(join(docs, 'db.md'), '# DB 규칙\n## 이름');
+    });
+    writeProjectSettings(h.settings, 'acme/shop', { docPaths: ['docs'] });
+    await toReviewWait(h);
+
+    const dir = join(h.git.root, 'doc-index', 'acme__shop', 'issue-1');
+    expect(readFileSync(join(dir, 'INDEX.md'), 'utf8')).toContain('- docs/db.md | DB 규칙 | 소제목: 이름');
+    expect(h.agent.requests.map((r) => r.stage)).toEqual(['ANALYZE', 'FIX', 'VERIFY']);
+    for (const r of h.agent.requests) {
+      expect(r.systemAppend).toContain('참고 문서 — 이 프로젝트의 문서 1개');
+      expect(r.readDirs).toEqual([dir]);
+    }
+    expect(h.agent.requests[0]!.prompt).toContain('## 근거 문서');
+    expect(h.agent.requests[2]!.prompt).toEndWith('문서 대조');
+    expect(h.log(1).filter((l) => l.includes('참고 문서'))).toEqual(['INFO 참고 문서 인덱스: 문서 1개']);
+
+    h.service.injectReply('중단');
+    await h.settle();
+    expect(existsSync(dir)).toBe(false);
+  });
+
+  test('정하지 않은 프로젝트는 프롬프트와 읽기 범위가 그대로다', async () => {
+    const h = setup();
+    await toReviewWait(h);
+    for (const r of h.agent.requests) {
+      expect(r.systemAppend).not.toContain('참고 문서');
+      expect(r.readDirs).toEqual([]);
+    }
+    expect(h.agent.requests[0]!.prompt).not.toContain('## 근거 문서');
   });
 });
