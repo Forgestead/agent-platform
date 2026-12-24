@@ -24,6 +24,7 @@ const job = (id: number, kind: JobKind, status: JobStatus, extra: Partial<JobVie
   error: null,
   answer: null,
   createdAt: 0,
+  quiet: false,
   startedAt: null,
   finishedAt: null,
   costUsd: null,
@@ -116,9 +117,9 @@ test('지금 그 결과가 보이는 화면인지: 경로와 화면을 고르는
   expect(isViewing('/experiments', '/experiments?id=5')).toBe(false);
   expect(isViewing('/literature?tab=library&ref=9', '/literature?tab=library')).toBe(false);
   expect(isViewing('/literature?tab=library&ref=9', '/literature?ref=9')).toBe(true);
-  expect(isViewing('/literature?tab=library', '/literature')).toBe(true);
+  expect(isViewing('/literature?tab=library', '/literature')).toBe(false);
   expect(isViewing('/literature?tab=compare', '/literature?tab=compare')).toBe(true);
-  expect(isViewing('/literature?tab=compare', '/literature')).toBe(false);
+  expect(isViewing('/literature?tab=compare', '/literature')).toBe(true);
   // 화면을 고르지 않는 쿼리는 보지 않는다
   expect(isViewing('/literature?tab=search', '/literature?tab=search&kw=vit')).toBe(true);
   expect(isViewing('/', '/')).toBe(true);

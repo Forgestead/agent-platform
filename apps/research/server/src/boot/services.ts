@@ -27,6 +27,7 @@ import { RecordService } from '../record/record-service.ts';
 import type { Address, Work } from '../reference/address.ts';
 import { CandidateService } from '../reference/candidate-service.ts';
 import { type Downloaded, downloadPdf } from '../reference/download.ts';
+import { LiteratureRunService } from '../reference/literature-run.ts';
 import { ReferenceService } from '../reference/reference-service.ts';
 import { SetupFlow } from '../setup/setup-flow.ts';
 import { SetupStore } from '../setup/setup-store.ts';
@@ -46,6 +47,8 @@ export interface Services extends ToolServices {
   readonly setupFlow: SetupFlow;
   /** 새 논문 자동 검색. */
   readonly watch: PaperWatchService;
+  /** 「선행연구 찾기」: 찾기, 추가, 분석, 비교를 잇는다. */
+  readonly literature: LiteratureRunService;
   /** 상단바 렌치 버튼의 「플랫폼 관리」. */
   readonly maintain: MaintainService;
   readonly program: RunningProgram;
@@ -68,6 +71,8 @@ export interface ServicesOptions {
   readonly download?: (url: string) => Promise<Downloaded>;
   /** 주소(arXiv, DOI)의 서지 정보 묻기(시험이 바꾼다). 없으면 arXiv API, Crossref. */
   readonly lookup?: (address: Address) => Promise<Work>;
+  /** 「선행연구 찾기」가 논문 사이에 쉬는 시간(시험이 줄인다). */
+  readonly lookupPauseMs?: number;
   /** 폴더 선택 창(시험이 바꾼다). */
   readonly pickFolder?: PickFolder;
   readonly windows?: () => boolean;
@@ -102,8 +107,8 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
   const candidates = new CandidateService(db, recordEvents, projects, references, {
     download: options.download ?? ((url) => downloadPdf(url)),
     ...(options.lookup === undefined ? {} : { lookup: options.lookup }),
-    analyze: (ref) => {
-      jobs?.analyze(ref);
+    analyze: (ref, quiet) => {
+      jobs?.analyze(ref, quiet);
     },
   });
   // 앞 실행이 「추가」 도중 끝났으면 그 후보를 대기로 되돌린다
@@ -172,8 +177,9 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
     onLimit: (until, reason) => queue.pause(until, reason),
   });
   const watch = new PaperWatchService(db, recordEvents, projects, candidates, jobs);
+  const literature = new LiteratureRunService(db, recordEvents, { projects, references, candidates, jobs }, options.lookupPauseMs);
   let stopWatch = () => {};
-  const services = { ...tools, config, recordEvents, jobs, harness, harnessStore, runs, setupFlow, watch, maintain, program };
+  const services = { ...tools, config, recordEvents, jobs, harness, harnessStore, runs, setupFlow, watch, literature, maintain, program };
   return {
     ...services,
     pickFolder: options.pickFolder ?? folderPicker(),
@@ -183,6 +189,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
       services.maintain.start();
       // 끊긴 작업은 닫고(기록 상태도 맞춘다) 줄을 돌린다
       const closed = services.jobs.start();
+      services.literature.resume();
       // 연구 하네스: 끊긴 작업과 실험 실행을 정리하고, PR 을 올린 작업은 병합 기다리기를 다시 한다
       services.harness.recover();
       if (closed.length > 0) {
@@ -192,6 +199,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
     },
     async stop() {
       stopWatch();
+      services.literature.close();
       await Promise.all([services.jobs.close(), services.maintain.close()]);
     },
   };

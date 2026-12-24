@@ -97,6 +97,31 @@ export const RELATION_LABELS: Readonly<Record<Relation, string>> = {
   BACKGROUND: '배경',
 };
 
+/** 비교 기준(내 연구의 핵심 요소) 하나를 그 문헌이 다루는 정도(`save_comparison` 의 coverage). */
+export const COVERAGES = ['FULL', 'PARTIAL', 'NONE'] as const;
+export type Coverage = (typeof COVERAGES)[number];
+export const COVERAGE_LABELS: Readonly<Record<Coverage, string>> = { FULL: '다룸', PARTIAL: '일부 다룸', NONE: '다루지 않음' };
+
+/** 내 연구의 핵심 요소 하나. 문헌마다 이것을 다루는지 견주어 비교표의 열이 된다. */
+export interface CompareAxis {
+  readonly name: string;
+  readonly description: string;
+}
+export interface AxisCoverage {
+  readonly axis: string;
+  readonly level: Coverage;
+}
+
+/** 무엇을 읽고 비교했나: 분석한 원문, 또는 PDF 를 받지 못해 초록 요약만. */
+export type CompareBasis = 'FULL_TEXT' | 'ABSTRACT';
+
+/** 이 값부터 「겹침 주의」로 보인다(1~5). */
+export const OVERLAP_ALERT = 4;
+
+/** 「선행연구 찾기」 한 번의 단계. 찾기 -> 서재에 추가 -> 분석 -> 비교. */
+export const LITERATURE_RUN_STATES = ['FINDING', 'ADDING', 'ANALYZING', 'COMPARING', 'DONE', 'FAILED', 'STOPPED'] as const;
+export type LiteratureRunState = (typeof LITERATURE_RUN_STATES)[number];
+
 export const EXPERIMENT_STATUSES = ['PLANNED', 'APPROVED', 'RUNNING', 'DONE', 'FAILED', 'ABORTED'] as const;
 export type ExperimentStatus = (typeof EXPERIMENT_STATUSES)[number];
 export const EXPERIMENT_STATUS_LABELS: Readonly<Record<ExperimentStatus, string>> = {
@@ -163,6 +188,7 @@ export const RECORD_LABELS: Readonly<Record<string, string>> = {
   save_paper_analysis: '논문 분석',
   save_comparison: '비교',
   save_positioning: '차별점',
+  set_comparison_axes: '비교 기준',
   add_candidate: '후보',
   propose_experiment: '실험 계획',
   record_experiment_result: '실험 결과',

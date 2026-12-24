@@ -137,6 +137,7 @@ const CHAT_TOOLS: readonly ResearchToolName[] = [
   'save_paper_analysis',
   'save_comparison',
   'save_positioning',
+  'set_comparison_axes',
   'add_candidate',
   'record_finding',
   'add_todo',
@@ -150,8 +151,10 @@ const CHAT_RUN_TOOLS: readonly ResearchToolName[] = CHAT_TOOLS.filter((t) => !SE
 export const KINDS: Readonly<Record<JobKind, KindSpec>> = {
   OVERVIEW: spec('OVERVIEW', READ, ['set_stage', 'add_todo'], { writesResearchMd: true }),
   ANALYZE: spec('ANALYZE', READ, ['save_paper_analysis', 'record_finding']),
-  COMPARE: spec('COMPARE', READ, ['save_comparison', 'save_positioning', 'record_finding']),
-  SEARCH: spec('SEARCH', [...WEB, ...READ], ['add_candidate']),
+  COMPARE: spec('COMPARE', READ, ['set_comparison_axes', 'save_comparison', 'save_positioning', 'record_finding'], {
+    timeoutMs: 40 * MINUTE,
+  }),
+  SEARCH: spec('SEARCH', [...WEB, ...READ], ['add_candidate'], { timeoutMs: 40 * MINUTE }),
   // 대화는 연구하면서 폴더 안 파일(코드, 노트, 원고)을 고친다(2026-12-13 사용자 결정). 차례마다 모드를 고른다:
   // 「웹」(CHAT)은 웹 도구, 셸 없음. 「실행」(CHAT_RUN)은 샌드박스 셸, 웹 없음. 두 모드가 같은 대화 세션을 이어 쓴다
   CHAT: spec('CHAT', [...READ, ...EDIT, ...WEB], CHAT_TOOLS, {

@@ -125,7 +125,9 @@ test('비교: 분석한 문헌이 없으면 400, 비교 기록과 차별점이 �
   expect((await rig.call('POST', `/api/projects/${p.id}/jobs/compare`)).status).toBe(400);
   const ref = rig.s.references.addPdf(p.id, 'a.pdf', tinyPdf(['a']));
   rig.s.references.saveAnalysis(p.id, { ...analysis(ref.id), venue: null });
+  const axes = ['긴 문맥', '작은 모델', '한국어'].map((name) => ({ name, description: `${name}을 다룬다` }));
   rig.respond(async (_req, tools) => {
+    await tools.call('mcp__research__set_comparison_axes', { axes });
     await tools.call('mcp__research__save_comparison', {
       referenceId: ref.id,
       relation: 'FOUNDATION',
@@ -133,17 +135,33 @@ test('비교: 분석한 문헌이 없으면 400, 비교 기록과 차별점이 �
       differences: ['작은 모델'],
       opportunities: ['긴 문맥'],
       relevance: 4,
+      overlap: 2,
+      theme: '기반 모델',
+      gist: '어텐션을 쓰지만 작은 모델은 다루지 않는다',
+      supports: ['어텐션만으로 충분하다'],
+      coverage: axes.map((a) => ({ axis: a.name, level: 'NONE' })),
     });
     await tools.call('mcp__research__save_positioning', { differentiators: ['노트북 GPU 에서'], gaps: ['작은 모델의 긴 문맥 평가 없음'] });
   });
   await rig.json('POST', `/api/projects/${p.id}/jobs/compare`, undefined, 202);
   await rig.idle();
   const view = await rig.json<ComparisonsView>('GET', `/api/projects/${p.id}/comparisons`);
-  expect(view.comparable).toBe(1);
+  expect(view).toMatchObject({ comparable: 1, pending: 0, axes, uncompared: [] });
   expect(view.items).toEqual([
-    expect.objectContaining({ referenceId: ref.id, referenceKey: 'a', relation: 'FOUNDATION', relevance: 4, differences: ['작은 모델'] }),
+    expect.objectContaining({
+      referenceId: ref.id,
+      referenceKey: 'a',
+      relation: 'FOUNDATION',
+      relevance: 4,
+      differences: ['작은 모델'],
+      overlap: 2,
+      basis: 'FULL_TEXT',
+    }),
   ]);
   expect(view.positioning).toEqual({ differentiators: ['노트북 GPU 에서'], gaps: ['작은 모델의 긴 문맥 평가 없음'] });
+  // 새로 비교할 것이 없으면 400, 전부 다시 비교는 된다
+  expect((await rig.call('POST', `/api/projects/${p.id}/jobs/compare`, { onlyNew: true })).status).toBe(400);
+  expect((await rig.call('POST', `/api/projects/${p.id}/jobs/compare`, { onlyNew: 'x' })).status).toBe(400);
 });
 
 test('검색: 키워드 검사, 후보 기록(같은 주소는 하나로), 무시, 추가(PDF 받아 분석, 없으면 링크만, 실패면 이유)', async () => {

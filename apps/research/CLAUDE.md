@@ -13,6 +13,7 @@ Research Agent 는 연구 폴더 하나를 프로젝트로 등록해, Claude 가
 - 화면의 타입 검사, 시험, 빌드는 core 를 `server/node_modules` 에서 읽는다. `server` 에서 `bun install` 을 먼저 한다.
 - 「플랫폼 관리」(렌치, Alt+M)와 재시작은 core `maintain/` 을 조립만 한다. 상세: `.claude/rules/operations.md`
 - 「새 연구 시작하기」(`/start`)의 단계와 기준 문서 틀은 `server/src/setup/` 이다. 상세: `.claude/rules/setup.md`
+- 「선행연구 찾기」의 단계와 자동 추가는 `server/src/reference/literature-run.ts` 다. 상세: `.claude/rules/literature.md`
 - 상단바의 「플랫폼 전환」 메뉴는 세 플랫폼이 함께 쓰는 부품(`packages/ui`)이다. 상세: `.claude/rules/platform-switcher.md`
 
 ## 확인 명령

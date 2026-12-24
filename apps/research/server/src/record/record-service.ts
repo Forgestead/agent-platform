@@ -1,7 +1,7 @@
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { and, desc, eq } from 'drizzle-orm';
 
-import type { FindingSource, Positioning, Relation, TodoOrigin } from '../api/research.ts';
+import type { AxisCoverage, CompareAxis, FindingSource, Positioning, Relation, TodoOrigin } from '../api/research.ts';
 import type { ResearchDb } from '../db/open.ts';
 import { comparison, type ComparisonRow, experiment, finding, type FindingRow, todo, type TodoRow } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
@@ -22,6 +22,11 @@ export interface ComparisonInput {
   readonly differences: readonly string[];
   readonly opportunities: readonly string[];
   readonly relevance: number;
+  readonly overlap: number;
+  readonly theme: string;
+  readonly gist: string;
+  readonly supports: readonly string[];
+  readonly coverage: readonly AxisCoverage[];
 }
 
 /** 발견, 할 일, 비교, 차별점과 공백. */
@@ -121,14 +126,32 @@ export class RecordService {
 
   /** 참고 문헌마다 하나. 다시 비교하면 덮어쓴다. */
   saveComparison(projectId: number, input: ComparisonInput, jobId: number | null = null): ComparisonRow {
-    this.#references.inProject(projectId, input.referenceId);
+    const ref = this.#references.inProject(projectId, input.referenceId);
+    const axes = (this.#projects.get(projectId).compareAxes ?? []).map((a) => a.name);
+    const given = new Map(input.coverage.map((c) => [oneLine(c.axis), c.level]));
+    const missing = axes.filter((a) => !given.has(a));
+    const unknown = [...given.keys()].filter((a) => !axes.includes(a));
+    if (missing.length + unknown.length > 0) {
+      throw new InputError(
+        axes.length === 0
+          ? '비교 기준이 아직 없습니다. set_comparison_axes로 먼저 정하세요.'
+          : `coverage는 정해 둔 기준을 이름 그대로 모두 담아야 합니다: ${axes.join(', ')}`,
+      );
+    }
     const values = {
       relation: input.relation,
       similarities: [...input.similarities],
       differences: [...input.differences],
       opportunities: [...input.opportunities],
       relevance: input.relevance,
+      overlap: input.overlap,
+      theme: oneLine(input.theme),
+      gist: oneLine(input.gist),
+      supports: [...input.supports],
+      coverage: axes.map((axis) => ({ axis, level: given.get(axis)! })),
+      basis: ref.analysis === null ? ('ABSTRACT' as const) : ('FULL_TEXT' as const),
       jobId,
+      createdAt: new Date(),
     };
     const row = this.#db
       .insert(comparison)
@@ -147,6 +170,16 @@ export class RecordService {
       .where(eq(comparison.projectId, projectId))
       .orderBy(desc(comparison.relevance), comparison.id)
       .all();
+  }
+
+  /** 비교표의 열. 이름은 한 줄로 접고 겹치면 거부한다. */
+  saveAxes(projectId: number, axes: readonly CompareAxis[], jobId: number | null = null): CompareAxis[] {
+    const clean = axes.map((a) => ({ name: oneLine(a.name), description: oneLine(a.description) }));
+    if (new Set(clean.map((a) => a.name)).size !== clean.length) {
+      throw new InputError('비교 기준의 이름이 겹칩니다.');
+    }
+    this.#projects.setCompareAxes(projectId, clean, jobId);
+    return clean;
   }
 
   savePositioning(projectId: number, positioning: Positioning, jobId: number | null = null): void {

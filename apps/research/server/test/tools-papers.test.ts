@@ -110,6 +110,11 @@ test('save_comparison: 참고 문헌마다 하나, 다시 부르면 덮어쓴다
     differences: ['다른 손실'],
     opportunities: ['작은 모델'],
     relevance: 4,
+    overlap: 3,
+    theme: '지연 예측',
+    gist: '같은 문제를 다르게 푼다',
+    supports: [],
+    coverage: [],
   };
   expect((await callTool(s, { projectId: p.id, jobId: 2 }, 'save_comparison', input)).isError).toBe(false);
   expect(
@@ -123,7 +128,19 @@ test('save_comparison: 참고 문헌마다 하나, 다시 부르면 덮어쓴다
 test('save_comparison: 관계와 관련도 범위, 다른 프로젝트의 id를 검사한다', async () => {
   const p = f.project();
   const ref = s.references.addPdf(p.id, 'a.pdf', tinyPdf(['x']));
-  const base = { referenceId: ref.id, relation: 'SAME_METHOD', similarities: [], differences: [], opportunities: [], relevance: 3 };
+  const base = {
+    referenceId: ref.id,
+    relation: 'SAME_METHOD',
+    similarities: [],
+    differences: [],
+    opportunities: [],
+    relevance: 3,
+    overlap: 3,
+    theme: '지연 예측',
+    gist: '같은 문제를 다르게 푼다',
+    supports: [],
+    coverage: [],
+  };
   expect((await callTool(s, { projectId: p.id }, 'save_comparison', { ...base, relevance: 6 })).isError).toBe(true);
   expect((await callTool(s, { projectId: p.id }, 'save_comparison', { ...base, relation: '같은 문제' })).isError).toBe(true);
   expect((await callTool(s, { projectId: p.id }, 'save_comparison', { ...base, referenceId: 999 })).text).toContain('참고 문헌 id 999');
