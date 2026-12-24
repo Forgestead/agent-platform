@@ -28,7 +28,7 @@ const PANES: readonly { readonly id: Pane; readonly label: string }[] = [
 export function Lab({ projectId }: { readonly projectId: number }) {
   const status = useResource(`h-status:${projectId}`, (signal) => api.harness.status(projectId, signal), {
     projectId,
-    kinds: ['h-project', 'h-message', 'h-task'],
+    kinds: ['h-project', 'h-message', 'h-task', 'setup'],
     match: (m) => m.type === 'job' && m.job.projectId === projectId && m.job.kind === 'H_MANAGER',
   });
   const [file, setFile] = useState<string | null>(null);

@@ -6,7 +6,7 @@ import { Chevron, Folder, Gear, Plus } from '../ui/icons.tsx';
 import { openDialog } from './dialogs.ts';
 
 /**
- * 프로젝트 고르기(상단바): 지금 프로젝트 이름 단추 -> 목록(폴더 없음 표시), 새 프로젝트 등록, 프로젝트 설정.
+ * 프로젝트 고르기(상단바): 지금 프로젝트 이름 단추 -> 목록(폴더 없음 표시), 새 프로젝트, 프로젝트 설정.
  * 키보드: 위/아래로 옮기고 Enter 로 고른다. Esc 는 닫고 단추로 돌아간다.
  */
 export function ProjectPicker() {
@@ -70,7 +70,7 @@ export function ProjectPicker() {
       <div className="picker-wrap">
         <button type="button" className="picker" onClick={() => openDialog('new-project')}>
           <Plus size={14} />
-          <span className="pn">프로젝트 등록</span>
+          <span className="pn">새 프로젝트</span>
         </button>
       </div>
     );
@@ -135,7 +135,7 @@ export function ProjectPicker() {
               openDialog('new-project');
             }}
           >
-            <Plus size={14} /> 새 프로젝트 등록
+            <Plus size={14} /> 새 프로젝트
           </button>
           <button
             type="button"

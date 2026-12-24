@@ -98,6 +98,9 @@ export function jobHref(job: JobView): string {
     case 'EXP_PLAN':
     case 'EXP_RUN':
       return hrefOf('experiments', { id: job.experimentId });
+    case 'CLAIMS':
+    case 'DIRECTION':
+      return hrefOf('start');
     case 'H_MANAGER':
     case 'H_WORK':
     case 'H_VERIFY':

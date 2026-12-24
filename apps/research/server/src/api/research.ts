@@ -15,8 +15,23 @@ export const STAGE_LABELS: Readonly<Record<Stage, string>> = {
   WRITING: '작성',
 };
 
-/** Claude 작업 9종(설계 5.3). 대화는 차례마다 고르는 두 모드: `CHAT_RUN`(실행: 셸, 웹 없음), `CHAT`(웹: 웹 도구, 셸 없음). */
-export const JOB_KINDS = ['OVERVIEW', 'ANALYZE', 'COMPARE', 'SEARCH', 'CHAT', 'CHAT_RUN', 'EXP_PLAN', 'EXP_RUN', 'STATUS'] as const;
+/**
+ * Claude 작업 종류(설계 5.3). 대화는 차례마다 고르는 두 모드: `CHAT_RUN`(실행: 셸, 웹 없음), `CHAT`(웹: 웹 도구, 셸 없음).
+ * `CLAIMS`, `DIRECTION` 은 「새 연구 시작하기」의 두 단계다(`setup/`).
+ */
+export const JOB_KINDS = [
+  'OVERVIEW',
+  'ANALYZE',
+  'COMPARE',
+  'SEARCH',
+  'CHAT',
+  'CHAT_RUN',
+  'EXP_PLAN',
+  'EXP_RUN',
+  'STATUS',
+  'CLAIMS',
+  'DIRECTION',
+] as const;
 export type JobKind = (typeof JOB_KINDS)[number];
 /** 대화 작업 두 종류(같은 프로젝트 대화 세션을 이어 쓴다). */
 /** 새 논문 자동 검색의 키워드 상한(서버와 화면이 함께 쓴다). */
@@ -24,6 +39,9 @@ export const WATCH_KEYWORDS = 10;
 export const WATCH_KEYWORD_CHARS = 100;
 
 export const CHAT_KINDS = ['CHAT', 'CHAT_RUN'] as const satisfies readonly JobKind[];
+/** 「새 연구 시작하기」의 작업. 프로젝트의 세션 하나를 이어 쓴다. */
+export const SETUP_KINDS = ['CLAIMS', 'DIRECTION'] as const satisfies readonly JobKind[];
+export type SetupKind = (typeof SETUP_KINDS)[number];
 /** 대화 입력에서 고르는 모드: RUN = 「실행」(`CHAT_RUN`), WEB = 「웹」(`CHAT`). */
 export const CHAT_MODES = ['RUN', 'WEB'] as const;
 export type ChatMode = (typeof CHAT_MODES)[number];
@@ -42,9 +60,11 @@ export const JOB_KIND_LABELS: Readonly<Record<JobKind, string>> = {
   EXP_PLAN: '실험 계획',
   EXP_RUN: '실험 실행',
   STATUS: '현황 정리',
+  CLAIMS: '주장 후보',
+  DIRECTION: '기준 문서 초안',
 };
 
-/** 작업 종류 라벨. 연구 작업 9종 밖(하네스 작업 등)은 그대로 보인다. */
+/** 작업 종류 라벨. 연구 작업 밖(하네스 작업 등)은 그대로 보인다. */
 export function jobKindLabel(kind: string): string {
   return (JOB_KIND_LABELS as Readonly<Record<string, string>>)[kind] ?? HARNESS_KIND_LABELS[kind] ?? kind;
 }
@@ -149,6 +169,8 @@ export const RECORD_LABELS: Readonly<Record<string, string>> = {
   record_finding: '발견',
   add_todo: '할 일',
   set_stage: '단계',
+  propose_claims: '주장 후보',
+  save_direction: '기준 문서 초안',
 };
 
 /** `EXP_RUN` 샌드박스의 기본 허용 도메인(설계 5.3). 프로젝트 설정에서 고친다. */

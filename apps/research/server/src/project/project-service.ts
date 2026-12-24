@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmdirSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 
@@ -34,10 +34,10 @@ export class ProjectService {
 
   /**
    * 폴더를 등록한다. 있는 디렉터리여야 하고, 실제 경로(링크를 푼 것)로 저장한다. 같은 폴더는 두 번 등록하지 않는다.
-   * 이름을 비우면 폴더 이름.
+   * 이름을 비우면 폴더 이름. `create` 면 없는 폴더를 만든다(위 폴더는 있어야 한다).
    */
-  register(path: string, name?: string | null): ProjectRow {
-    const root = this.#registrable(path);
+  register(path: string, name?: string | null, create = false): ProjectRow {
+    const root = create ? this.#created(path) : this.#registrable(path);
     const title = (name ?? '').trim() || basename(root) || root;
     const row = this.#db.insert(project).values({ name: title, root }).returning().get();
     this.refreshQuestion(row.id);
@@ -63,6 +63,24 @@ export class ProjectService {
     const last = this.#db.select().from(project).orderBy(desc(project.id)).limit(1).get();
     const parent = last === undefined ? null : dirname(last.root);
     return parent !== null && existsSync(parent) ? parent : null;
+  }
+
+  /** 없는 폴더면 만들고, 등록할 수 없는 자리면 도로 지운다. */
+  #created(path: string): string {
+    const given = expandHome(path.trim());
+    if (!isAbsolute(given) || existsSync(given)) {
+      return this.#registrable(path);
+    }
+    if (!isFolder(dirname(given))) {
+      throw new InputError(`위 폴더가 없습니다: ${dirname(given)}`);
+    }
+    mkdirSync(given);
+    try {
+      return this.#registrable(path);
+    } catch (e) {
+      rmdirSync(given);
+      throw e;
+    }
   }
 
   /** 등록할 수 있는 폴더인지 보고 실제 경로를 돌려준다. 아니면 {@link InputError}. */

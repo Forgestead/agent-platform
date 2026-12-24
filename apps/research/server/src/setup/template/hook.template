@@ -1,0 +1,28 @@
+#!/bin/sh
+# 연구 기준 문서 검사. pre-commit, pre-merge-commit, pre-push 가 같은 파일이다.
+# 켜기: python3 tools/governance/installHooks.py
+name=$(basename "$0")
+root=$(git rev-parse --show-toplevel) || exit 1
+cd "$root" || exit 1
+
+mode=staged
+input=
+if [ "$name" = pre-push ]; then
+  mode=pre-push
+  input=$(cat)
+fi
+
+# core.hooksPath 를 바꾸면 .git/hooks 의 훅(git-lfs 등)이 돌지 않으므로 여기서 이어 부른다
+old="$(git rev-parse --git-common-dir)/hooks/$name"
+if [ -x "$old" ]; then
+  printf '%s\n' "$input" | "$old" "$@" || exit 1
+fi
+
+for py in python3 python; do
+  if "$py" -c 'import sys; sys.exit(sys.version_info < (3, 8))' >/dev/null 2>&1; then
+    printf '%s\n' "$input" | "$py" -B tools/governance/checkRules.py "$mode"
+    exit $?
+  fi
+done
+echo '[규칙 검사] Python 3.8 이상이 없어 검사하지 못했습니다. Python 을 설치한 뒤 다시 커밋하세요.' >&2
+exit 1

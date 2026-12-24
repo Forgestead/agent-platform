@@ -26,7 +26,7 @@ afterEach(async () => {
 
 const plan = { title: 'Squares', hypothesis: 'h', steps: ['s'], commands: ['python3 x.py'], metrics: ['sum'], estimatedMinutes: 1 };
 
-test('9종을 접수하면 표의 요청(작업 폴더, 허용 목록, 권한, 모델, 덧붙임)으로 실행기를 부른다', async () => {
+test('연구 작업 9종을 접수하면 표의 요청(작업 폴더, 허용 목록, 권한, 모델, 덧붙임)으로 실행기를 부른다', async () => {
   const p = f.project('연구');
   // 프로젝트 설정의 셸 읽기 경로는 샌드박스 작업의 allowRead 끝에 붙는다
   rig.s.projects.setShellReadPaths(p.id, ['~/datasets']);

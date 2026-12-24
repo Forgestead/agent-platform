@@ -146,6 +146,9 @@ export function recordHref(tool: string): string {
     case 'propose_experiment':
     case 'record_experiment_result':
       return '/experiments';
+    case 'propose_claims':
+    case 'save_direction':
+      return '/start';
     default:
       return '/';
   }

@@ -5,13 +5,13 @@ import { type MouseEvent, useSyncExternalStore } from 'react';
  * 탭 주소: `/`(현황), `/literature`, `/experiments`, `/chat`, `/lab`(연구실). 탭 안의 고른 것은 쿼리로 둔다
  * (`/literature?tab=library&ref=3`, `/experiments?id=5`, `/chat?job=12`). 서버는 점이 없는 주소를 모두 index.html 로 돌려준다.
  */
-export type TabId = 'overview' | 'literature' | 'experiments' | 'chat' | 'lab';
+export type TabId = 'overview' | 'literature' | 'experiments' | 'chat' | 'lab' | 'start';
 
 export interface TabDef {
   readonly id: TabId;
   readonly path: string;
   readonly label: string;
-  /** Alt+숫자 */
+  /** Alt+숫자. 0 은 없음 */
   readonly key: number;
 }
 
@@ -23,6 +23,8 @@ export const TABS: readonly TabDef[] = [
   // 연구 하네스: 파일 목록, Manager 대화, 작업과 검증, 실험 그래프를 한 화면에(`/lab?task=3`, `/lab?run=2`, `/lab?file=...`)
   { id: 'lab', path: '/lab', label: '연구실', key: 5 },
 ];
+/** 화면 전부: 상단 탭과, 탭이 아닌 「새 연구 시작하기」(`/start`). */
+export const SCREEN_DEFS: readonly TabDef[] = [...TABS, { id: 'start', path: '/start', label: '새 연구 시작하기', key: 0 }];
 
 export interface Route {
   readonly tab: TabId;
@@ -34,11 +36,11 @@ export interface Route {
 /** 경로 -> 탭(모르는 경로는 현황). */
 export function tabOf(pathname: string): TabId {
   const p = pathname.replace(/\/+$/, '') || '/';
-  return TABS.find((t) => t.path === p)?.id ?? 'overview';
+  return SCREEN_DEFS.find((t) => t.path === p)?.id ?? 'overview';
 }
 
 export function tabPath(tab: TabId): string {
-  return TABS.find((t) => t.id === tab)?.path ?? '/';
+  return SCREEN_DEFS.find((t) => t.id === tab)?.path ?? '/';
 }
 
 /** 탭과 쿼리로 주소를 만든다(값이 null·빈 글인 쿼리는 뺀다). */

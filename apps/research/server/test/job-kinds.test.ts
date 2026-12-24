@@ -146,6 +146,9 @@ const TABLE = {
     resume: 'S1',
   },
   STATUS: { allowed: [...READ, r('set_stage'), r('add_todo'), r('record_finding')], mode: 'dontAsk', timeout: 20 * MIN, resume: null },
+  // 새 연구 시작하기: 읽고 기록만 한다. 후보와 초안이 한 세션을 이어 쓴다
+  CLAIMS: { allowed: ['WebSearch', 'WebFetch', ...READ, r('propose_claims')], mode: 'dontAsk', timeout: 20 * MIN, resume: 'S1' },
+  DIRECTION: { allowed: [...READ, r('save_direction')], mode: 'dontAsk', timeout: 20 * MIN, resume: 'S1' },
 } as const;
 
 for (const kind of JOB_KINDS) {

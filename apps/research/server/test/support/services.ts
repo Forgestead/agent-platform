@@ -9,6 +9,7 @@ import type { Address, Work } from '../../src/reference/address.ts';
 import { CandidateService } from '../../src/reference/candidate-service.ts';
 import { type Downloaded, DownloadError } from '../../src/reference/download.ts';
 import { ReferenceService } from '../../src/reference/reference-service.ts';
+import { SetupStore } from '../../src/setup/setup-store.ts';
 import {
   createResearchServer,
   RESEARCH_SERVER,
@@ -57,7 +58,15 @@ export function services(
     // 실행 환경은 고정 값(실제 git 은 run-info.test.ts 가 본다)
     runInfo: () => ({ gitCommit: 'a'.repeat(40), gitDirty: false, platform: 'test x64' }),
   });
-  return { projects: f.projects, references, candidates, records, experiments, analyzed };
+  return {
+    projects: f.projects,
+    references,
+    candidates,
+    records,
+    experiments,
+    setup: new SetupStore(f.database.db, f.events, f.projects),
+    analyzed,
+  };
 }
 
 export interface ToolCall {

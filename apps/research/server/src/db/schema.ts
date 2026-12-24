@@ -30,6 +30,8 @@ export { job, jobEvent, jobQueuePause } from '@forgestead/agent-core/jobs/schema
 export { maintainTurn } from '@forgestead/agent-core/maintain/schema.ts';
 // 연구 하네스의 표(harness-schema.ts)
 export * from './harness-schema.ts';
+// 「새 연구 시작하기」의 진행(setup-schema.ts)
+export * from './setup-schema.ts';
 
 /** 지금 시각(밀리초). `unixepoch('subsec')` 는 macOS 의 옛 SQLite(3.39)에 없어 `julianday` 로 잰다(core 와 같다). */
 const NOW_MS = sql`(cast(round((julianday('now') - 2440587.5) * 86400000) as integer))`;

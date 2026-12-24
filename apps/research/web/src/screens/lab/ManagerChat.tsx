@@ -4,10 +4,12 @@ import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { api, errorText } from '../../lib/api.ts';
 import { clock } from '../../lib/format.ts';
 import { useResource } from '../../lib/resource.ts';
-import { LongText, Skeleton } from '../../ui/bits.tsx';
+import { hrefOf } from '../../lib/router.ts';
+import { AppLink, LongText, Skeleton } from '../../ui/bits.tsx';
 import { Plus, Send } from '../../ui/icons.tsx';
 import { confirmAsk } from '../../ui/Modal.tsx';
 import { toast } from '../../ui/toast.tsx';
+import { SetupBand } from '../start/SetupBand.tsx';
 import { Approvals } from './Approvals.tsx';
 
 const AUTHOR: Readonly<Record<ManagerMessageView['author'], string>> = { user: '나', manager: 'Manager', system: '진행' };
@@ -111,7 +113,18 @@ export function ManagerChat({ projectId, status }: { readonly projectId: number;
         )}
         <div ref={bottom} />
       </div>
-      {off ? <div className="callout">{status?.reason ?? '이 프로젝트에서는 연구실을 쓸 수 없습니다.'}</div> : null}
+      {off ? (
+        <div className="callout lab-start">
+          {status?.reason ?? '이 프로젝트에서는 연구실을 쓸 수 없습니다.'}
+          {status?.governance === false ? (
+            <AppLink href={hrefOf('start')} className="btn sm">
+              연구 방향 정하기
+            </AppLink>
+          ) : null}
+        </div>
+      ) : (
+        <SetupBand projectId={projectId} />
+      )}
       <div className="lab-compose">
         <textarea
           className="in"

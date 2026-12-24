@@ -12,6 +12,8 @@ const PHONE: PhoneRules = {
     '/api/projects', // 폴더 등록
     '/api/projects/*', // 프로젝트 설정(셸 읽기 경로)과 지우기
     '/api/projects/*/harness', // 연구실 설정(자동 병합, 실행기)
+    '/api/projects/*/setup', // 새 연구 시작하기(파일과 git 훅을 만들고 GitHub 에 올린다)
+    '/api/projects/*/setup/**',
   ],
   allow: [],
 };

@@ -19,7 +19,7 @@ import { useDialog } from './dialogs.ts';
 import { maintain } from './maintain.ts';
 import { ProjectPicker } from './ProjectPicker.tsx';
 
-const TAB_ICONS: Readonly<Record<TabId, () => ReactNode>> = {
+const TAB_ICONS: Readonly<Record<string, () => ReactNode>> = {
   overview: () => <Gauge />,
   literature: () => <Book />,
   experiments: () => <Flask />,
@@ -27,7 +27,7 @@ const TAB_ICONS: Readonly<Record<TabId, () => ReactNode>> = {
   lab: () => <Layers size={14} />,
 };
 
-const TOP_TABS = TABS.map((t) => ({ id: t.id, label: t.label, href: t.path, icon: TAB_ICONS[t.id](), key: String(t.key) }));
+const TOP_TABS = TABS.map((t) => ({ id: t.id, label: t.label, href: t.path, icon: TAB_ICONS[t.id]?.(), key: String(t.key) }));
 
 /** 상단바. 뼈대는 세 플랫폼이 같다(packages/ui 의 `topbar/`). 단축키는 App 이 받는다. */
 export function TopBar({ active, hasProject }: { readonly active: TabId; readonly hasProject: boolean }) {

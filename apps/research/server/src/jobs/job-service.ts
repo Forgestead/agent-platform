@@ -7,7 +7,16 @@ import { JobStore } from '@forgestead/agent-core/jobs/store.ts';
 import { log } from '@forgestead/agent-core/log.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 
-import { CHAT_KINDS, CHAT_MODE_KINDS, type ChatMode, JOB_KIND_LABELS, JOB_KINDS, type JobKind } from '../api/research.ts';
+import {
+  CHAT_KINDS,
+  CHAT_MODE_KINDS,
+  type ChatMode,
+  JOB_KIND_LABELS,
+  JOB_KINDS,
+  type JobKind,
+  SETUP_KINDS,
+  type SetupKind,
+} from '../api/research.ts';
 import type { ChatCommand } from '../api/views.ts';
 import type { ResearchDb } from '../db/open.ts';
 import type { ReferenceRow } from '../db/schema.ts';
@@ -42,9 +51,9 @@ const EVENT_PAGE = 2000;
 
 /**
  * 긴 작업(실험 실행, 연구실 작업은 2시간까지)과 나란히 도는 줄. 대화의 두 모드는 세션 하나를 이어 쓰므로 한 줄에서 차례를 지키고,
- * Manager 는 연구 폴더를 읽기만 하므로 따로 둔다.
+ * Manager 와 「새 연구 시작하기」는 연구 폴더를 읽기만 하므로 따로 둔다.
  */
-export const SIDE_LANES: readonly (readonly string[])[] = [CHAT_KINDS, ['H_MANAGER']];
+export const SIDE_LANES: readonly (readonly string[])[] = [CHAT_KINDS, ['H_MANAGER'], SETUP_KINDS];
 
 /** 대화 한 번이 남긴 것(「이번에 남긴 기록」의 칩). */
 export interface ChatOutcome {
@@ -54,7 +63,7 @@ export interface ChatOutcome {
 }
 
 /**
- * Claude 작업 접수와 조회. core 작업 줄에 작업 9종(`JOB_KINDS`)의 처리기를 붙이고, 끝난 작업에 맞춰 기록 상태를
+ * Claude 작업 접수와 조회. core 작업 줄에 연구 작업(`JOB_KINDS`)의 처리기를 붙이고, 끝난 작업에 맞춰 기록 상태를
  * 맞춘다. 대화와 Manager 는 곁줄에서 돌아({@link SIDE_LANES}) 긴 실험이 도는 동안에도 답한다. scope 는 프로젝트 id(글).
  */
 export class JobService {
@@ -216,6 +225,11 @@ export class JobService {
     return this.#submit('STATUS', projectId, '현황 정리', { projectId });
   }
 
+  /** 「새 연구 시작하기」의 작업. 단계와 겹침은 `setup/setup-flow.ts` 가 먼저 본다. */
+  setup(kind: SetupKind, projectId: number, title: string, feedback: string | null): Job {
+    return this.#submit(kind, projectId, title, { projectId, ...(feedback === null ? {} : { feedback }) });
+  }
+
   abort(jobId: number): boolean {
     this.find(jobId);
     return this.queue.abort(jobId);
@@ -305,6 +319,8 @@ export class JobService {
           job.status === 'ABORTED' ? 'ABORTED' : 'FAILED',
           job.status === 'DONE' ? NO_RESULT : `실행하지 못했습니다: ${reason}`,
         );
+      } else if (job.kind === 'CLAIMS' || job.kind === 'DIRECTION') {
+        this.#s.setup.closeJob(Number(job.scope), job.id, job.status === 'DONE' ? null : reason);
       }
     } catch (e) {
       if (!(e instanceof NotFoundError)) {

@@ -18,10 +18,22 @@ const MAX_TODO = 200;
 export function projectRoutes(app: Hono, s: Services): void {
   app.get('/api/projects', (c) => c.json(s.projects.list()));
 
-  /** 등록. `overview: true` 면 Claude 가 폴더를 읽고 RESEARCH.md 초안을 쓰는 작업을 바로 접수한다. */
+  /**
+   * 등록. `overview: true` 면 Claude 가 폴더를 읽고 RESEARCH.md 초안을 쓰는 작업을 바로 접수한다. `setup: true` 면 「새 연구 시작하기」다:
+   * 폴더가 없으면 만들고 방향 잡기를 시작한다(이미 기준 문서가 있으면 등록하지 않는다).
+   */
   app.post('/api/projects', async (c) => {
     const body = await jsonBody(c);
-    const row = s.projects.register(text(body, 'path'), optionalText(body, 'name'));
+    const setup = body.setup === true;
+    const row = s.projects.register(text(body, 'path'), optionalText(body, 'name'), setup);
+    if (setup) {
+      try {
+        s.setupFlow.start(row.id);
+      } catch (e) {
+        s.projects.remove(row.id);
+        throw e;
+      }
+    }
     const job = body.overview === true ? s.jobs.overview(row.id) : null;
     return c.json({ project: s.projects.view(row), job: job === null ? null : jobView(job) }, 201);
   });
