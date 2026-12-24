@@ -73,6 +73,7 @@ a.r:hover { text-decoration: none; background: color-mix(in srgb, var(--text) 4%
 .icon-btn:disabled { cursor: default; } .spin svg { animation: spin .9s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
 .acts { display: inline-flex; gap: 6px; }
 .out { margin: 12px 0 0; padding: 12px 14px; border-radius: 10px; background: var(--term); color: var(--term-text); font: 12px/1.6 var(--mono); max-height: 220px; overflow: auto; white-space: pre-wrap; }
+.push-state { color: var(--text2); font-size: 13px; margin-top: 8px; }
 .err-text { color: color-mix(in srgb, var(--err) 75%, var(--text)); font-size: 13px; margin-top: 8px; }
 
 .card > .acts, .card details .acts { display: flex; margin-top: 12px; }

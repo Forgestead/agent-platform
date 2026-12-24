@@ -140,6 +140,7 @@ describe('기기 목록 파일', () => {
       push: null,
       pushMuted: [],
       passkey: null,
+      lastPush: null,
     });
     await store.flush();
     const file = join(dir, DEVICES_FILE);

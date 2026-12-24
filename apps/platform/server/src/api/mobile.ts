@@ -16,6 +16,13 @@ export interface PairingStarted {
   readonly expiresAt: number;
 }
 
+/** 마지막으로 보낸 푸시의 결과. 푸시 서비스가 받은 것까지만 안다(폰에 떴는지는 모른다) */
+export interface LastPush {
+  readonly at: number;
+  /** 보내지 못한 이유. 보냈으면 null */
+  readonly error: string | null;
+}
+
 /** 화면의 기기 한 줄 */
 export interface DeviceView {
   readonly id: string;
@@ -28,6 +35,7 @@ export interface DeviceView {
   readonly lastSeenAt: number | null;
   /** 폰에서 알림을 켰다 */
   readonly push: boolean;
+  readonly lastPush: LastPush | null;
   /** 폰에서 본인 확인(패스키)을 등록했다 */
   readonly passkey: boolean;
 }

@@ -10,6 +10,7 @@ import { deviceApp } from './http/device-app.ts';
 import { manageApp } from './http/manage-app.ts';
 import { DeviceProxy } from './http/proxy.ts';
 import type { Peers } from './peers.ts';
+import { sendTest } from './push/deliver.ts';
 import { StatusSource } from './push/status-source.ts';
 import { PushWatcher, type WaitingSource } from './push/watcher.ts';
 import { loadVapidKeys, type PushSender, WebPushSender } from './push/web-push.ts';
@@ -64,7 +65,8 @@ export function assembleHub(p: HubParts): Hub {
     proxy.closeDevice(id);
   });
   const sender = p.pushSender ?? new WebPushSender(loadVapidKeys(p.dir));
-  const push = new PushWatcher(store, p.waitingSources ?? PLATFORMS.map(({ id }) => new StatusSource(p.peers, id)), sender);
+  const push = new PushWatcher(store, p.waitingSources ?? PLATFORMS.map(({ id }) => new StatusSource(p.peers, id)), sender, now);
+  const testPush = (id: string): Promise<void> => sendTest(store, sender, id, now());
   const appDir = p.appDir === undefined ? {} : { appDir: p.appDir };
   const device = deviceApp({
     pairing,
@@ -72,6 +74,7 @@ export function assembleHub(p: HubParts): Hub {
     settings,
     confirm,
     pushKey: sender.publicKey,
+    testPush,
     auth,
     peers: p.peers,
     proxy,
@@ -93,6 +96,7 @@ export function assembleHub(p: HubParts): Hub {
       peers: p.peers,
       problem: p.problem,
       tailscale: p.tailscale,
+      testPush,
       ...appDir,
     }),
     device: (req) => device.fetch(req),

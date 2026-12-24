@@ -37,7 +37,7 @@ class RecordingSender implements PushSender {
   gone: string[] = [];
   send(messages: readonly PushMessage[]): Promise<PushResult> {
     this.sent.push([...messages]);
-    return Promise.resolve({ sent: messages.length - this.gone.length, gone: this.gone });
+    return Promise.resolve({ sent: messages.length - this.gone.length, gone: this.gone, failed: new Map() });
   }
 }
 
@@ -200,11 +200,16 @@ describe('웹 푸시 보내기', () => {
     const answers = [201, 410, 500];
     const sender = new WebPushSender(loadVapidKeys(null), (url, init) => {
       calls.push({ url, init });
-      return Promise.resolve(new Response(null, { status: answers[calls.length - 1]! }));
+      const status = answers[calls.length - 1]!;
+      return Promise.resolve(new Response(status === 500 ? '{"reason":"InternalServerError"}' : null, { status }));
     });
     const payload = { title: '비밀 제목', body: 'b', url: '/#/', tag: 't' };
     const subs = [subscription('a'), subscription('b'), subscription('c')];
-    expect(await sender.send(subs.map((to) => ({ to, payload })))).toEqual({ sent: 1, gone: [subs[1]!.endpoint] });
+    expect(await sender.send(subs.map((to) => ({ to, payload })))).toEqual({
+      sent: 1,
+      gone: [subs[1]!.endpoint],
+      failed: new Map([[subs[2]!.endpoint, '푸시 서비스(web.push.apple.com)가 요청을 거절했습니다(500 InternalServerError).']]),
+    });
     expect(calls[0]!.url).toBe(subs[0]!.endpoint);
     const headers = calls[0]!.init.headers as Record<string, string>;
     expect(headers['Content-Encoding']).toBe('aes128gcm');
@@ -300,6 +305,48 @@ describe('플랫폼의 상태에서 알릴 거리 읽기', () => {
   });
 });
 
+describe('테스트 알림', () => {
+  const lastPush = async (hub: ReturnType<typeof testHub>) =>
+    ((await (await manage(hub, 'GET', '/')).json()) as { devices: { push: boolean; lastPush: unknown }[] }).devices[0]!;
+
+  test('PC 와 모바일에서 보내고, 결과가 관리 화면에 남는다', async () => {
+    const pushSender = new RecordingSender();
+    const hub = testHub({ pushSender });
+    const device = await pairedDevice(hub);
+    const path = `/devices/${device.id}/push/test`;
+    expect((await manage(hub, 'POST', path)).status).toBe(400);
+    expect(pushSender.sent).toHaveLength(0);
+    hub.store.setPush(device.id, SUB);
+    expect(await lastPush(hub)).toMatchObject({ push: true, lastPush: null });
+
+    expect((await manage(hub, 'POST', path)).status).toBe(200);
+    expect((await hub.device(device.request('POST', '/device/push/test'))).status).toBe(200);
+    expect(pushSender.sent.map((m) => [m[0]!.to, m[0]!.payload.tag])).toEqual([
+      [SUB, 'test'],
+      [SUB, 'test'],
+    ]);
+    expect(await lastPush(hub)).toMatchObject({ push: true, lastPush: { at: expect.any(Number), error: null } });
+    expect((await manage(hub, 'POST', '/devices/none/push/test')).status).toBe(404);
+  });
+
+  test('실패하면 이유를 돌려주고 남긴다. 없는 구독은 지운다', async () => {
+    const pushSender = new RecordingSender();
+    const hub = testHub({ pushSender });
+    const device = await pairedDevice(hub);
+    const path = `/devices/${device.id}/push/test`;
+    hub.store.setPush(device.id, SUB);
+    pushSender.send = () => Promise.resolve({ sent: 0, gone: [], failed: new Map([[SUB.endpoint, '403 BadJwtToken']]) });
+    const res = await manage(hub, 'POST', path);
+    expect(res.status).toBe(502);
+    expect(((await res.json()) as { result: string }).result).toContain('BadJwtToken');
+    expect(await lastPush(hub)).toMatchObject({ push: true, lastPush: { error: '403 BadJwtToken' } });
+
+    pushSender.send = () => Promise.resolve({ sent: 0, gone: [SUB.endpoint], failed: new Map() });
+    expect((await manage(hub, 'POST', path)).status).toBe(502);
+    expect(await lastPush(hub)).toMatchObject({ push: false, lastPush: { error: expect.stringContaining('다시 켜세요') } });
+  });
+});
+
 describe('알림 나누기', () => {
   test('폰에서 끈 종류는 그 폰에 보내지 않는다', async () => {
     const hub = testHub();
@@ -316,7 +363,7 @@ describe('알림 나누기', () => {
       publicKey: 'k',
       send: (m) => {
         sent.push(...m);
-        return Promise.resolve({ sent: m.length, gone: [] });
+        return Promise.resolve({ sent: m.length, gone: [], failed: new Map() });
       },
     });
     await watcher.tick();

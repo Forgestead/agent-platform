@@ -27,6 +27,8 @@ export interface PushResult {
   readonly sent: number;
   /** 푸시 서비스가 「더는 없는 구독」이라고 답한 주소(지운다) */
   readonly gone: readonly string[];
+  /** 보내지 못한 주소와 이유 */
+  readonly failed: ReadonlyMap<string, string>;
 }
 
 export type PushFetch = (url: string, init: RequestInit) => Promise<Response>;
@@ -70,25 +72,30 @@ export class WebPushSender implements PushSender {
   async send(messages: readonly PushMessage[]): Promise<PushResult> {
     let sent = 0;
     const gone: string[] = [];
+    const failed = new Map<string, string>();
     for (const m of messages) {
       const host = new URL(m.to.endpoint).hostname;
       try {
-        const status = await this.#post(m);
+        const { status, reason } = await this.#post(m);
         if (status >= 200 && status < 300) {
           sent++;
         } else if (status === 404 || status === 410) {
           gone.push(m.to.endpoint);
         } else {
-          log.warn(`푸시 서비스(${host})가 ${status}로 답했습니다.`);
+          const why = `푸시 서비스(${host})가 요청을 거절했습니다(${[status, reason].filter(Boolean).join(' ')}).`;
+          failed.set(m.to.endpoint, why);
+          log.warn(why);
         }
       } catch (e) {
-        log.warn(`푸시 알림을 보내지 못했습니다(${host}): ${e instanceof Error ? e.message : String(e)}`);
+        const why = `푸시 서비스(${host})에 연결할 수 없습니다: ${e instanceof Error ? e.message : String(e)}`;
+        failed.set(m.to.endpoint, why);
+        log.warn(why);
       }
     }
-    return { sent, gone };
+    return { sent, gone, failed };
   }
 
-  async #post(m: PushMessage): Promise<number> {
+  async #post(m: PushMessage): Promise<{ status: number; reason: string }> {
     const req = generateRequestDetails(m.to, JSON.stringify(m.payload), {
       vapidDetails: { subject: VAPID_SUBJECT, ...this.#keys },
       TTL: TTL_SEC,
@@ -103,7 +110,15 @@ export class WebPushSender implements PushSender {
     const res = await withDeadline(SEND_TIMEOUT_MS, (signal) =>
       this.#fetch(req.endpoint, { method: 'POST', headers, body: new Uint8Array(req.body ?? []), redirect: 'error', signal }),
     );
-    await res.body?.cancel();
-    return res.status;
+    if (res.ok) {
+      await res.body?.cancel();
+      return { status: res.status, reason: '' };
+    }
+    return { status: res.status, reason: reasonOf(await res.text().catch(() => '')) };
   }
+}
+
+/** 거절한 이유. Apple 은 `{"reason":"BadJwtToken"}` 으로 준다. 그 밖의 본문은 옮기지 않는다. */
+function reasonOf(body: string): string {
+  return /"reason"\s*:\s*"([A-Za-z]{1,60})"/.exec(body)?.[1] ?? '';
 }

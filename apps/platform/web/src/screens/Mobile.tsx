@@ -40,6 +40,12 @@ export function Mobile({ view, now }: { readonly view: OverviewView; readonly no
             <div className="side">
               <OnPhone view={view} status={status} />
               {tailnet === null || tailnet.devices.length === 0 ? null : <TailnetDevices view={tailnet} />}
+              <section className="card">
+                <h2>모바일 알림</h2>
+                <p className="m">
+                  확인할 일, 완료되거나 실패한 작업, 사용량 한도 같은 안내를 보냅니다. 플랫폼 활성화와 업데이트는 PC에만 표시됩니다.
+                </p>
+              </section>
               <Confirm status={status} reload={reload} />
             </div>
           </div>
@@ -183,6 +189,11 @@ function Phone({ d, now, reload }: { readonly d: DeviceView; readonly now: numbe
           </span>
         </span>
         <span className="acts">
+          {d.push ? (
+            <button type="button" className="btn" disabled={busy} onClick={() => run(() => api.mobile.testPush(d.id))}>
+              테스트 알림
+            </button>
+          ) : null}
           {d.passkey ? (
             <button
               type="button"
@@ -203,8 +214,32 @@ function Phone({ d, now, reload }: { readonly d: DeviceView; readonly now: numbe
           </button>
         </span>
       </div>
-      {failed}
+      <PushState d={d} now={now} />
+      {/* 알림을 보내지 못한 이유는 바로 위 줄에 있다 */}
+      {d.lastPush !== null && d.lastPush.error !== null && error?.includes(d.lastPush.error) === true ? null : failed}
     </li>
+  );
+}
+
+/** 알림이 꺼졌으면 켜는 법, 켜졌으면 마지막으로 보낸 결과 */
+function PushState({ d, now }: { readonly d: DeviceView; readonly now: number }) {
+  const last = d.lastPush;
+  if (last !== null && last.error !== null) {
+    return (
+      <p className="err-text">
+        마지막 알림을 보내지 못했습니다({ago(new Date(last.at).toISOString(), now)}). {last.error}
+      </p>
+    );
+  }
+  if (!d.push) {
+    return <p className="push-state">알림을 받으려면 모바일의 「설정」에서 「알림 켜기」를 누르세요.</p>;
+  }
+  return (
+    <p className="push-state">
+      {last === null
+        ? '아직 보낸 알림이 없습니다. 「테스트 알림」으로 도착하는지 확인할 수 있습니다.'
+        : `마지막 알림을 보냈습니다(${ago(new Date(last.at).toISOString(), now)}). 모바일에 보이지 않으면 모바일 설정에서 이 앱의 알림과 집중 모드를 확인하세요.`}
+    </p>
   );
 }
 
