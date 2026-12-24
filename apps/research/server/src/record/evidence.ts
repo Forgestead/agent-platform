@@ -38,9 +38,27 @@ export function numbered(items: readonly EvidenceInput[]): Evidence[] {
   return items.map((e, i) => ({ ...e, id: `E${i + 1}`, verdict: null, correction: null }));
 }
 
+const key = (e: Evidence) => JSON.stringify([e.stance, e.claim, e.point, e.quote, e.page]);
+
+/**
+ * 다시 비교할 때 말없이 버리면 안 되는 판단: 원문으로 확인했고 지금도 주장에 근거가 되는 것. 남길지 뺄지는 비교하는 쪽이
+ * 하나씩 정한다(주장의 문장이 그사이 바뀌었으면 맞던 판단도 빼야 한다). `claims` 가 비면 기준 문서가 없는 것이다.
+ */
+export function settledEvidence(checked: CheckedComparison, claims: readonly string[]): readonly Evidence[] {
+  return checked.evidence
+    .filter((e) => e.verdict !== null && e.state === e.verdict && readStance(e) !== null)
+    .filter((e) => e.claim !== null && (claims.length === 0 || claims.includes(e.claim)))
+    .map(({ state: _, ...e }) => e);
+}
+
+/** 새 판단 뒤에 남기기로 한 앞 판단을 붙이고 번호를 새로 매긴다. */
+export function keepSettled(fresh: readonly Evidence[], kept: readonly Evidence[]): Evidence[] {
+  const again = new Set(fresh.map(key));
+  return [...fresh, ...kept.filter((e) => !again.has(key(e)))].map((e, i) => ({ ...e, id: `E${i + 1}` }));
+}
+
 /** 다시 비교해도 판단이 그대로면 앞 검증을 이어 쓴다(같은 것을 두 번 검증하지 않는다). */
 export function carryChecks(before: readonly Evidence[], after: readonly Evidence[]): Evidence[] {
-  const key = (e: Evidence) => JSON.stringify([e.stance, e.claim, e.point, e.quote, e.page]);
   const checked = new Map(before.filter((e) => e.verdict !== null).map((e) => [key(e), e]));
   return after.map((e) => {
     const old = checked.get(key(e));

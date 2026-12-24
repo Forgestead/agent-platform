@@ -188,8 +188,21 @@ export class Handlers {
     // 다시 비교할 문헌의 옛 겹침 값을 보이면 그대로 따라 매긴다
     const again = new Set(targets.map((r) => r.id));
     const others = past === null ? null : { ...past, rows: past.rows.filter(({ row }) => !again.has(row.referenceId)) };
-    const prompt = comparePrompt(targets, others, await this.#claims(input.projectId));
-    return this.#once(job, ctx, 'COMPARE', input.projectId, prompt, null, null);
+    const claims = await this.#claims(input.projectId);
+    const ids = claims.map((c) => c.id);
+    const settled = new Map(targets.map((r) => [r.id, s.records.settled(input.projectId, r.id, ids)]));
+    const prompt = comparePrompt(targets, others, claims, settled);
+    const result = await this.#execute(job, ctx, 'COMPARE', input.projectId, prompt, null, null, [], { settled });
+    // Claude 가 빠뜨린 문헌은 옛 기록이 남아 비교한 것처럼 보인다
+    const saved = new Set(s.records.comparisons(input.projectId).flatMap((r) => (r.jobId === job.id ? [r.referenceId] : [])));
+    const left = targets.filter((r) => !saved.has(r.id));
+    if (left.length > 0) {
+      ctx.emit(
+        'ERROR',
+        `비교하지 않고 끝난 문헌 ${left.length}편: ${left.map((r) => r.title).join(', ')}. 「새 문헌 비교」로 다시 비교할 수 있습니다.`,
+      );
+    }
+    return result;
   }
 
   /** 줄에서 기다리는 사이 비교가 바뀌거나 검증이 끝났을 수 있어 시작할 때 다시 본다. */
@@ -402,6 +415,7 @@ export class Handlers {
     proposed: number[],
     extra: {
       readonly verify?: ToolContext['verify'];
+      readonly settled?: ToolContext['settled'];
       /** 연구 폴더 대신 쓸 폴더. 연구 폴더와 문맥은 숨긴다. */ readonly isolated?: string;
     } = {},
   ): Promise<JobResult> {
@@ -418,6 +432,7 @@ export class Handlers {
       proposed,
       claims,
       ...(extra.verify === undefined ? {} : { verify: extra.verify }),
+      ...(extra.settled === undefined ? {} : { settled: extra.settled }),
     };
     // 앱 안 MCP 서버는 실행마다 새로 만든다(한 인스턴스는 한 번에 한 연결만 받는다)
     // 새 문헌만 비교할 때 기준을 바꾸면 앞 비교의 칸이 비므로 그 도구를 빼 둔다

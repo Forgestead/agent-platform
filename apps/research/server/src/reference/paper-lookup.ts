@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { CHECK_STATE_LABELS, RELATION_LABELS, stanceText } from '../api/research.ts';
+import { CHECK_STATE_LABELS, type Evidence, RELATION_LABELS, stanceText } from '../api/research.ts';
 import type { ComparisonRow, ReferenceRow } from '../db/schema.ts';
 import { type CheckedComparison, checkedComparison, type CheckedEvidence } from '../record/evidence.ts';
 
@@ -136,6 +136,11 @@ function entryLines({ ref, row, check }: Entry, q: PaperQuery): string[] {
     ...detail,
     ...check.evidence.map(evidenceLine),
   ];
+}
+
+/** 다시 비교하는 쪽에 보이는, 앞에서 확인한 판단 한 줄. */
+export function settledLine(e: Evidence): string {
+  return `  - ${e.id} ${evidenceLine({ ...e, state: e.verdict ?? 'PENDING' }).slice(2)}`;
 }
 
 export function evidenceLine(e: CheckedEvidence): string {
