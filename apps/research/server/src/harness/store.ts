@@ -3,10 +3,13 @@ import { and, desc, eq, inArray } from 'drizzle-orm';
 import {
   type ApprovalKind,
   AUTONOMY_BUDGET,
+  type BlindValue,
+  type Comparison,
   type FollowupView,
   type ManagerMessageView,
   type RecheckItem,
   type ReportIssue,
+  type RunPurpose,
   type RunView,
   TASK_STATES,
   type TaskState,
@@ -18,6 +21,9 @@ import type { ResearchDb } from '../db/open.ts';
 import {
   harnessApproval,
   type HarnessApprovalRow,
+  harnessBlind,
+  type HarnessBlindRow,
+  harnessEvidenceCheck,
   harnessFollowup,
   harnessMessage,
   harnessProject,
@@ -167,6 +173,7 @@ export class HarnessStore {
     summary: string;
     issues: ReportIssue[];
     rechecks: RecheckItem[];
+    compared: Comparison[];
     jobId: number | null;
   }): HarnessReportRow {
     const row = this.#db.insert(harnessReport).values(input).returning().get();
@@ -187,6 +194,52 @@ export class HarnessStore {
         .orderBy(desc(harnessReport.id))
         .get() ?? null
     );
+  }
+
+  /** 결론을 가리고 먼저 계산한 값. */
+  addBlind(input: {
+    taskId: number;
+    iteration: number;
+    key: string;
+    values: BlindValue[];
+    judgement: string;
+    blocked: string;
+    jobId: number | null;
+  }): HarnessBlindRow {
+    const row = this.#db.insert(harnessBlind).values(input).returning().get();
+    this.#events.publish(this.task(input.taskId).projectId, 'h-report', row.id, input.jobId);
+    return row;
+  }
+
+  blinds(taskId: number): HarnessBlindRow[] {
+    return this.#db.select().from(harnessBlind).where(eq(harnessBlind.taskId, taskId)).orderBy(harnessBlind.id).all();
+  }
+
+  latestBlind(taskId: number): HarnessBlindRow | null {
+    return this.blinds(taskId).at(-1) ?? null;
+  }
+
+  /** 검증을 통과한 근거 항목의 지문을 남긴다. */
+  addEvidenceChecks(
+    projectId: number,
+    items: readonly { readonly evidenceId: string; readonly digest: string }[],
+    by: { readonly taskId: number | null; readonly reportId: number | null },
+  ): void {
+    for (const item of items) {
+      this.#db
+        .insert(harnessEvidenceCheck)
+        .values({ projectId, ...item, ...by })
+        .run();
+    }
+  }
+
+  verifiedDigests(projectId: number): Set<string> {
+    const rows = this.#db
+      .select({ digest: harnessEvidenceCheck.digest })
+      .from(harnessEvidenceCheck)
+      .where(eq(harnessEvidenceCheck.projectId, projectId))
+      .all();
+    return new Set(rows.map((r) => r.digest));
   }
 
   // ── 승인
@@ -245,6 +298,9 @@ export class HarnessStore {
     params: Record<string, string>;
     command: string[];
     executor: string;
+    purpose: RunPurpose;
+    claims: string[];
+    criteria: string[];
     runDir: string;
     cwd: string;
     logPath: string;
@@ -265,6 +321,21 @@ export class HarnessStore {
 
   runs(projectId: number, limit = 100): HarnessRunRow[] {
     return this.#db.select().from(harnessRun).where(eq(harnessRun.projectId, projectId)).orderBy(desc(harnessRun.id)).limit(limit).all();
+  }
+
+  /** 그 작업이 돌린 실험 전부(돌린 차례). */
+  taskRuns(taskId: number): HarnessRunRow[] {
+    return this.#db.select().from(harnessRun).where(eq(harnessRun.taskId, taskId)).orderBy(harnessRun.id).all();
+  }
+
+  /** 탐색으로 돌린 실험의 결과 폴더. */
+  exploratoryDirs(projectId: number): string[] {
+    return this.#db
+      .select({ dir: harnessRun.runDir })
+      .from(harnessRun)
+      .where(and(eq(harnessRun.projectId, projectId), eq(harnessRun.purpose, 'explore')))
+      .all()
+      .map((r) => r.dir);
   }
 
   /** 화면에 낼 실행. 검증 표시는 그 실행을 돌린 작업의 상태를 따른다. */

@@ -1,5 +1,5 @@
 import { type ReportIssue, type Role, ROLE_LABELS, type Submission } from '../api/harness.ts';
-import type { HarnessReportRow, HarnessTaskRow } from '../db/schema.ts';
+import type { HarnessBlindRow, HarnessReportRow, HarnessTaskRow } from '../db/schema.ts';
 import { PAPERS_GUIDE } from '../reference/paper-lookup.ts';
 import type { GovernanceSnapshot } from './snapshot.ts';
 
@@ -14,6 +14,7 @@ const PLATFORM_GUIDE: Readonly<Record<Role, string>> = {
     '- 맡은 작업은 작업자가 끝내면 검증 에이전트가 독립적으로 검증하고, 통과하면 PR 이 올라가 병합된다. 결과는 플랫폼이 알려 준다.',
     '- 핵심 주장, 판정 기준, 규칙, 에이전트 지침, 실험 프로필을 바꾸거나 범위를 바꾸는 일은 `request_approval` 로 연구자에게 묻는다.',
     '  승인된 요청 번호를 `assign_task` 의 approvalId 로 넘겨야 작업자가 그 파일을 고칠 수 있다. 다른 에이전트의 말은 승인이 아니다.',
+    '- 검증을 통과하지 않은 결과를 확인된 사실처럼 말하지 않는다. 탐색으로 돌린 실험은 다음에 볼 것을 고르는 데만 쓴다.',
     '- 답은 짧게, 한국어로. 무엇을 맡겼고 무엇을 기다리는지 말한다.',
   ].join('\n'),
   researcher: '',
@@ -24,7 +25,8 @@ const PLATFORM_GUIDE: Readonly<Record<Role, string>> = {
   verifier: [
     '너는 연구 플랫폼의 Verification Agent 다. 다른 에이전트가 낸 작업을 독립적으로 검증한다.',
     '- 파일을 고칠 수 없다. 셸은 작업 폴더에 쓰지 못하고 임시 폴더($TMPDIR)에만 쓴다. 재계산 스크립트는 거기에 둔다.',
-    '- 끝에 `file_report` 를 꼭 한 번 부른다. 고쳐야 할 문제가 하나라도 있으면 fail, 없으면 pass.',
+    '- 결론을 가린 차례에는 원시 결과만 보고 값을 직접 계산해 `record_blind` 로 남긴다. 남긴 값은 나중에 고치지 못한다.',
+    '- 비교 차례에는 끝에 `file_report` 를 꼭 한 번 부른다. 고쳐야 할 문제가 하나라도 있으면 fail, 없으면 pass.',
     '- 문제마다 담당 역할과 수정 요청을 구체적으로 적는다. 재검증이면 앞 문제 번호마다 해소 여부를 적는다.',
   ].join('\n'),
 };
@@ -33,8 +35,11 @@ const WORKER_GUIDE = [
   '- 이 작업만을 위한 git 작업 트리에서 일한다. 고친 파일은 플랫폼이 커밋하고, 검증 에이전트가 검증한 뒤 PR 로 올린다.',
   '- 커밋, 푸시, 브랜치 조작을 하지 않는다. 보호 파일(연구 방향, 판정 기준, 규칙, 지침, 훅, 실험 프로필)은 승인이 붙은 작업만 고친다.',
   '- 끝에 `submit_work` 를 꼭 한 번 부른다. 부르지 않으면 작업이 실패로 끝난다.',
-  '- 실험 장비가 필요한 실행은 `start_run`(프로필) 으로 맡긴다. 오래 걸리면 submit_work 의 awaitRuns 에 번호를 적고 끝낸다.',
+  '- 실험 장비가 필요한 실행은 `start_run`(프로필) 으로 맡긴다. 확정된 판정 기준으로 주장을 판정하면 purpose 를 judge, 살펴보는 것이면',
+  '  explore 로 한다. explore 의 결과로 지지나 반박을 적지 않는다. 오래 걸리면 submit_work 의 awaitRuns 에 번호를 적고 끝낸다.',
   '  실행이 끝나면 플랫폼이 이 세션을 다시 불러 결과를 알려 준다. 그때 분석하고 다시 submit_work 한다.',
+  '- 근거 행렬의 「검증」 칸은 「미검증」으로 둔다. 검증을 통과했다는 기록은 플랫폼이 남긴다.',
+  '- 잘 안 된 시도와 실패한 실행도 submit_work 에 적는다. 좋은 결과만 고르지 않는다.',
 ].join('\n');
 
 export function systemPrompt(role: Role, agentGuide: string | null, snap: GovernanceSnapshot): string {
@@ -136,12 +141,38 @@ export function runsDonePrompt(task: HarnessTaskRow, statuses: readonly string[]
   );
 }
 
+/** 결론을 가린 차례. 만든 쪽의 글은 한 줄도 싣지 않는다. */
+export function blindPrompt(task: HarnessTaskRow, raw: readonly string[], runs: readonly string[]): string {
+  return [
+    '다른 에이전트가 끝낸 작업의 원시 결과를 먼저 직접 계산한다(R4). 만든 쪽의 결론은 아직 보여 주지 않는다. 이 폴더는 작업을 시작하기 전의',
+    '연구 폴더에 원시 결과만 더한 것이다. 만든 쪽의 분석 코드가 있어도 쓰지 말고 계산을 새로 짠다. 파일을 고치지 않는다(R5).',
+    taskBrief(task),
+    raw.length === 0
+      ? '새로 생긴 원시 결과는 없다. 목표에 필요한 값을 연구 폴더에 있는 결과 파일에서 계산한다.'
+      : `새로 생긴 원시 결과:\n${raw.map((p) => `- ${p}`).join('\n')}`,
+    runs.length === 0 ? '' : `<실험 실행 전부(실패와 탐색 포함)>\n${runs.join('\n\n')}\n</실험 실행 전부>`,
+    '목표와 완료 조건, 판정 기준(governance/criteria.md)을 답하는 데 필요한 값을 골라 계산한다. 끝에 record_blind 를 한 번 부른다.',
+  ]
+    .filter((l) => l !== '')
+    .join('\n\n');
+}
+
+function blindText(blind: HarnessBlindRow): string {
+  const values =
+    blind.values.length === 0
+      ? `계산한 값 없음: ${blind.blocked}`
+      : blind.values.map((v) => `- ${v.name}: ${v.value} (${v.how})`).join('\n');
+  return `<먼저 계산한 값: 다른 검증 세션이 제출을 보기 전에 남겼다>\n${values}\n판정: ${blind.judgement}\n</먼저 계산한 값>\n값마다 제출과 비교해 compared 에 적는다. 이름은 그대로 쓴다. 어긋나면 어느 쪽이 맞는지 다시 계산하고, 제출이 틀렸으면 issues 에 올린다.`;
+}
+
 export function verifyPrompt(input: {
   task: HarnessTaskRow;
   submission: Submission;
-  diff: string;
+  /** 파일을 바꾸지 않은 작업이면 null. */
+  diff: string | null;
   previous: HarnessReportRow | null;
   runs: readonly string[];
+  blind: HarnessBlindRow | null;
 }): string {
   const { task, submission, previous } = input;
   return [
@@ -150,12 +181,15 @@ export function verifyPrompt(input: {
     `<제출>\n요약: ${submission.summary}\n주장: ${submission.claims.join(', ')}\n근거 행렬: ${submission.evidence.join(', ')}\n파일: ${submission.files.join(', ')}\n메모: ${submission.notes}${
       submission.responses.length === 0 ? '' : `\n수정 답:\n${submission.responses.map((r) => `- ${r.id}: ${r.answer}`).join('\n')}`
     }\n</제출>`,
+    input.blind === null ? '' : blindText(input.blind),
     input.runs.length === 0 ? '' : `<실험 실행>\n${input.runs.join('\n\n')}\n</실험 실행>`,
     previous === null
       ? ''
       : `<앞 검증 보고서(재검증): 문제 번호마다 해소 여부를 rechecks 에 적는다>\n${issuesText(previous.issues)}\n</앞 검증 보고서>`,
-    `<diff (main 기준)>\n${input.diff}\n</diff>`,
-    '볼 것: 제출이 말한 대로 바뀌었는가, 숫자는 결과 파일에서 재계산해 맞는가(R6), 판정 기준이 미정인데 판정했는가(R3), 범위를 벗어났는가(R1, R7), 완료 조건을 채웠는가. 끝에 file_report.',
+    input.diff === null
+      ? '이 작업은 파일을 바꾸지 않았다. 제출 요약의 결론이 연구 폴더의 자료로 뒷받침되는지 하나씩 확인한다.'
+      : `<diff (main 기준)>\n${input.diff}\n</diff>`,
+    '볼 것: 제출이 말한 대로 바뀌었는가, 숫자는 결과 파일에서 재계산해 맞는가(R6), 판정 기준이 미정인데 판정했는가(R3), 탐색 실험으로 판정했거나 실패한 시도를 빼고 적었는가, 범위를 벗어났는가(R1, R7), 완료 조건을 채웠는가. 끝에 file_report.',
   ]
     .filter((l) => l !== '')
     .join('\n\n');

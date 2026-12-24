@@ -1,4 +1,4 @@
-import { type ReportView, TERMINAL_TASK_STATES, WORKER_NAMES } from '@api/harness.ts';
+import { type BlindView, type ReportView, TERMINAL_TASK_STATES, WORKER_NAMES } from '@api/harness.ts';
 
 import { api, errorText } from '../../lib/api.ts';
 import { ago } from '../../lib/format.ts';
@@ -101,6 +101,9 @@ export function TaskDetail({ projectId, taskId }: { readonly projectId: number; 
               {d.task.submission.evidence.length > 0 ? <p className="muted">근거: {d.task.submission.evidence.join(', ')}</p> : null}
             </section>
           )}
+          {d.blinds.map((b) => (
+            <Blind key={b.id} b={b} />
+          ))}
           {d.reports.map((r) => (
             <Report key={r.id} r={r} />
           ))}
@@ -112,6 +115,7 @@ export function TaskDetail({ projectId, taskId }: { readonly projectId: number; 
                   <li key={r.id}>
                     <AppLink href={`/experiments?run=${r.id}`}>{r.profile}</AppLink>
                     <span className="muted">
+                      {r.purposeLabel === null ? '' : `${r.purposeLabel}용, `}
                       {r.stateLabel}, {progressText(r)}
                     </span>
                   </li>
@@ -125,6 +129,44 @@ export function TaskDetail({ projectId, taskId }: { readonly projectId: number; 
   );
 }
 
+/** 검증 에이전트가 제출을 보기 전에 계산한 값. */
+function Blind({ b }: { readonly b: BlindView }) {
+  return (
+    <section className="card">
+      <h2 className="card-h">
+        먼저 계산한 값
+        <span className="sp" />
+        <span className="sub">{ago(b.createdAt)}</span>
+      </h2>
+      <p className="muted">검증 에이전트가 제출한 결과를 보기 전에 원시 결과에서 직접 계산했습니다.</p>
+      {b.blocked === '' ? null : <div className="callout info">계산하지 못한 이유: {b.blocked}</div>}
+      {b.values.length > 0 ? (
+        <div className="tscroll">
+          <table className="tbl">
+            <thead>
+              <tr>
+                <th>값의 이름</th>
+                <th>계산한 값</th>
+                <th>계산한 방법</th>
+              </tr>
+            </thead>
+            <tbody>
+              {b.values.map((v) => (
+                <tr key={v.name}>
+                  <td>{v.name}</td>
+                  <td>{v.value}</td>
+                  <td>{v.how}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+      {b.judgement === '' ? null : <LongText text={b.judgement} md />}
+    </section>
+  );
+}
+
 function Report({ r }: { readonly r: ReportView }) {
   return (
     <section className="card tm-report">
@@ -135,6 +177,32 @@ function Report({ r }: { readonly r: ReportView }) {
         <span className="sub">{ago(r.createdAt)}</span>
       </h2>
       <LongText text={r.summary} md />
+      {r.compared.length > 0 ? (
+        <div className="tscroll">
+          <table className="tbl">
+            <thead>
+              <tr>
+                <th>값의 이름</th>
+                <th>검증에서 계산</th>
+                <th>제출</th>
+                <th>비교</th>
+              </tr>
+            </thead>
+            <tbody>
+              {r.compared.map((x) => (
+                <tr key={x.name}>
+                  <td>{x.name}</td>
+                  <td>{x.mine}</td>
+                  <td>{x.theirs}</td>
+                  <td>
+                    <span className={`badge ${x.match ? 'ok' : 'err'}`}>{x.match ? '맞음' : '다름'}</span> {x.note}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
       {r.issues.length > 0 ? (
         <div className="tscroll">
           <table className="tbl tm-issues">

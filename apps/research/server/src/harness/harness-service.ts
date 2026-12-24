@@ -21,12 +21,12 @@ import { ConflictError } from '../errors.ts';
 import { insideRoot } from '../project/paths.ts';
 import { agentGuide, type HarnessContext, mainSnapshot, runAgent } from './agent-run.ts';
 import { executorFrom } from './executor.ts';
+import { claimsProblem } from './goal.ts';
 import { hasGovernance } from './governance.ts';
 import { chatExcerpt, type HandoffStore } from './handoff.ts';
-import type { HarnessToolHost } from './harness-tools.ts';
+import { type HarnessToolHost, refusingHost } from './harness-tools.ts';
 import { BUDGET_SPENT, MANAGER_FAILED, NEW_CHAT } from './messages.ts';
 import { systemPrompt } from './prompts.ts';
-import { knownIds } from './snapshot.ts';
 import { TaskFlow } from './task-flow.ts';
 import { approvalView, taskLine } from './views.ts';
 
@@ -207,24 +207,21 @@ export class HarnessService {
     const { projectId, prompt } = job.input as ManagerInput;
     const root = this.#c.projects.requireFolder(projectId).root;
     const snap = await mainSnapshot(this.#c, root);
-    const known = knownIds(snap);
     const s = this.#c.store;
     const { managerSessionId, managerEpoch } = s.settings(projectId);
     const assigned: number[] = [];
-    const refuse = (): never => {
-      throw new Error('Manager는 쓸 수 없는 도구입니다.');
-    };
     const host: HarnessToolHost = {
+      ...refusingHost('Manager는 쓸 수 없는 도구입니다.'),
       assignTask: (a) => {
-        const unknown = a.claims.filter((id) => !known.has(id));
-        if (unknown.length === a.claims.length) {
-          throw new Error(`잇는 주장이나 범위 ID가 기준 문서에 없습니다: ${unknown.join(', ')}. charter의 H, scope의 SC를 쓰세요(R1).`);
-        }
         if (a.approvalId !== null) {
           const approval = s.approval(a.approvalId);
           if (approval.projectId !== projectId || approval.state !== 'APPROVED') {
             throw new Error(`승인 #${a.approvalId}은 이 프로젝트에서 승인된 요청이 아닙니다.`);
           }
+        }
+        const problem = claimsProblem(snap, a.claims, a.approvalId === null ? null : s.approval(a.approvalId).kind);
+        if (problem !== null) {
+          throw new Error(problem);
         }
         const task = s.createTask({ projectId, ...a });
         assigned.push(task.id);
@@ -239,10 +236,6 @@ export class HarnessService {
         const row = s.addFollowup(projectId, null, a.title, a.reason);
         return `후속 후보 #${row.id}로 남겼습니다.`;
       },
-      submitWork: refuse,
-      startRun: refuse,
-      runStatus: refuse,
-      fileReport: refuse,
       findPapers: (q) => this.#c.findPapers(projectId, q),
     };
     const context = this.#managerContext(projectId);

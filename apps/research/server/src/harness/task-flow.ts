@@ -7,11 +7,13 @@ import { log } from '@forgestead/agent-core/log.ts';
 import { HARNESS_JOB_LABELS, MAX_FIX_ROUNDS, ROLE_LABELS, type Submission, TERMINAL_TASK_STATES } from '../api/harness.ts';
 import type { HarnessRunRow, HarnessTaskRow } from '../db/schema.ts';
 import { agentGuide, type AgentRunResult, type HarnessContext, mainSnapshot, runAgent } from './agent-run.ts';
+import { judgeCriteria } from './goal.ts';
 import { SCOPE, scopeChangeNeedsApproval } from './governance.ts';
-import type { HarnessToolHost } from './harness-tools.ts';
-import { fixPrompt, hookPrompt, rejectedProtectedPrompt, runsDonePrompt, startPrompt, systemPrompt, verifyPrompt } from './prompts.ts';
+import { type HarnessToolHost, refusingHost } from './harness-tools.ts';
+import { fixPrompt, hookPrompt, rejectedProtectedPrompt, runsDonePrompt, startPrompt, systemPrompt } from './prompts.ts';
 import { publishTask } from './publish.ts';
 import { protectedChanges } from './roles.ts';
+import { verifyTask } from './verify-flow.ts';
 
 /** 작업자 차례의 종류. */
 export type WorkMode = 'start' | 'fix' | 'hook' | 'runs-done' | 'rejected';
@@ -27,8 +29,6 @@ export interface VerifyInput {
   readonly projectId: number;
   readonly taskId: number;
 }
-
-const DIFF_MAX = 60_000;
 
 /**
  * 작업 하나의 흐름: 작업 트리 만들기 -> 작업자 -> 커밋(훅) -> 검증 -> (수정 -> 커밋 -> 재검증)* -> PR -> CI -> 병합.
@@ -160,14 +160,8 @@ export class TaskFlow {
 
   #workerHost(task: HarnessTaskRow, onSubmit: (s: Submission) => void): HarnessToolHost {
     const c = this.#c;
-    const refuse = (): never => {
-      throw new Error('이 역할은 쓸 수 없는 도구입니다.');
-    };
     return {
-      assignTask: refuse,
-      requestApproval: refuse,
-      noteFollowup: refuse,
-      fileReport: refuse,
+      ...refusingHost('이 역할은 쓸 수 없는 도구입니다.'),
       findPapers: (q) => c.findPapers(task.projectId, q),
       submitWork: (sub) => {
         for (const id of sub.awaitRuns) {
@@ -184,6 +178,14 @@ export class TaskFlow {
         if (current.worktree === null || current.branch === null) {
           throw new Error('작업 트리가 없습니다.');
         }
+        const judge = judgeCriteria(await mainSnapshot(c, c.projects.requireFolder(task.projectId).root), task.claims);
+        if (a.purpose === 'judge' && (judge.claims.length === 0 || judge.missing.length > 0)) {
+          throw new Error(
+            judge.claims.length === 0
+              ? '이 작업이 받치는 하위 주장이 없어 판정할 수 없습니다. purpose를 explore로 하세요.'
+              : `확정된 판정 기준이 없는 주장입니다: ${judge.missing.join(', ')}. 기준을 확정한 뒤 판정하거나 purpose를 explore로 하세요(R3).`,
+          );
+        }
         const run = await c.runs.start({
           projectId: task.projectId,
           taskId: task.id,
@@ -192,6 +194,9 @@ export class TaskFlow {
           sha: current.headSha ?? current.baseSha ?? 'HEAD',
           executorSetting: c.store.settings(task.projectId).executor,
           profile: a.profile,
+          purpose: a.purpose,
+          claims: judge.claims,
+          criteria: judge.criteria,
           params: a.params,
           push: async () => {
             // 원격 실행은 커밋된 코드로 돈다: 지금까지의 변경을 커밋해 올린다
@@ -238,15 +243,6 @@ export class TaskFlow {
     const wt = task.worktree ?? '';
     s.setState(task.id, 'COMMITTING');
     const changed = await this.#c.git.changedFiles(wt);
-    if (changed.length === 0 && task.headSha === task.baseSha) {
-      s.setState(task.id, 'NO_CHANGES');
-      await this.#cleanup(task);
-      this.#notify(
-        task.projectId,
-        `작업 #${task.id}「${task.title}」은 파일을 바꾸지 않고 끝났습니다. 제출 요약: ${(task.submission as Submission | null)?.summary ?? ''}`,
-      );
-      return;
-    }
     if (!this.#approved(task)) {
       const reasons = await this.#approvalReasons(task, changed);
       if (reasons.length > 0) {
@@ -312,59 +308,16 @@ export class TaskFlow {
     if (TERMINAL_TASK_STATES.includes(task.state)) {
       return null;
     }
-    const root = this.#c.projects.requireFolder(task.projectId).root;
-    let filed = false;
-    const refuse = (): never => {
-      throw new Error('검증 에이전트는 쓸 수 없는 도구입니다.');
-    };
-    const host: HarnessToolHost = {
-      assignTask: refuse,
-      requestApproval: refuse,
-      noteFollowup: refuse,
-      submitWork: refuse,
-      startRun: refuse,
-      runStatus: (a) => this.#c.runs.statusText(a.runId),
-      findPapers: (q) => this.#c.findPapers(task.projectId, q),
-      fileReport: (r) => {
-        if (filed) {
-          throw new Error('보고서는 한 번만 냅니다.');
-        }
-        const verdict = r.verdict === 'pass' && r.issues.length > 0 ? 'fail' : r.verdict;
-        s.addReport({
-          taskId: task.id,
-          iteration: task.iteration,
-          verdict,
-          summary: r.summary,
-          issues: r.issues,
-          rechecks: r.rechecks,
-          jobId: job.id,
-        });
-        filed = true;
-        return verdict === r.verdict ? '보고서를 받았습니다.' : '문제가 있어 fail 로 받았습니다(문제가 있으면 통과가 아닙니다).';
-      },
-    };
     try {
-      const sub = task.submission as Submission | null;
-      const result = await runAgent(this.#c, ctx, {
-        role: 'verifier',
-        projectId: task.projectId,
-        cwd: task.worktree ?? root,
-        prompt: verifyPrompt({
-          task,
-          submission: sub ?? { summary: '', claims: [], evidence: [], files: [], notes: '', followups: [], awaitRuns: [], responses: [] },
-          diff: await this.#c.git.diff(task.worktree ?? root, task.baseSha ?? 'origin/main', task.headSha ?? 'HEAD', DIFF_MAX),
-          previous: task.iteration === 0 ? null : s.latestReport(task.id, task.iteration - 1),
-          runs: (sub?.awaitRuns ?? []).map((id) => this.#c.runs.statusText(id, 10)),
-        }),
-        appendSystemPrompt: systemPrompt('verifier', await agentGuide(this.#c, root, 'verifier'), await mainSnapshot(this.#c, root)),
-        host,
-        session: null,
-        allowProtected: false,
-      });
+      const { report, run } = await verifyTask(this.#c, task, job, ctx);
       task = s.task(task.id);
-      const report = s.latestReport(task.id, task.iteration);
+      if (TERMINAL_TASK_STATES.includes(task.state)) {
+        return run; // 검증하는 사이 사람이 취소했다
+      }
       if (report === null) {
         this.#escalate(task, '검증 에이전트가 보고서(file_report) 없이 끝났습니다.');
+      } else if (report.verdict === 'pass' && task.headSha === task.baseSha) {
+        await this.#conclude(task);
       } else if (report.verdict === 'pass') {
         void this.publish(task).catch((e: unknown) => this.#fail(s.task(task.id), `PR 을 올리지 못했습니다: ${(e as Error).message}`));
       } else if (task.iteration >= MAX_FIX_ROUNDS) {
@@ -373,7 +326,7 @@ export class TaskFlow {
         const next = s.updateTask(task.id, { iteration: task.iteration + 1, state: 'FIXING' });
         this.submitWork(next, 'fix');
       }
-      return result;
+      return run;
     } catch (e) {
       if (!ctx.signal.aborted) {
         this.#fail(s.task(task.id), `검증 실행 실패: ${(e as Error).message}`);
@@ -390,6 +343,17 @@ export class TaskFlow {
       cleanup: (t) => this.#cleanup(t),
       merged: (t) => this.#c.onMerged(t),
     });
+  }
+
+  /** 파일을 바꾸지 않은 결론이 검증을 통과했다. PR 없이 끝낸다. */
+  async #conclude(task: HarnessTaskRow): Promise<void> {
+    const done = this.#c.store.setState(task.id, 'CONCLUDED');
+    this.#c.onMerged(done);
+    await this.#cleanup(done);
+    this.#notify(
+      task.projectId,
+      `작업 #${task.id}「${task.title}」은 파일을 바꾸지 않았고, 결론이 검증을 통과했습니다. 제출 요약: ${(task.submission as Submission | null)?.summary ?? ''}`,
+    );
   }
 
   async #cleanup(task: HarnessTaskRow): Promise<void> {

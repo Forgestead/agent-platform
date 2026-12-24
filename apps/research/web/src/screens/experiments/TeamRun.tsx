@@ -90,9 +90,14 @@ export function TeamRun({ projectId, run }: { readonly projectId: number; readon
         {run.taskId === null ? null : <AppLink href={`/?task=${run.taskId}`}>맡긴 작업 보기</AppLink>}
       </div>
       {note === null ? null : <div className={`callout ${run.check?.tone === 'ok' ? 'ok' : 'info'}`}>{note}</div>}
+      {run.purpose === 'explore' ? (
+        <div className="callout info">살펴보려고 돌린 실험입니다. 주장을 지지하거나 반박하는 근거로는 쓰지 않습니다.</div>
+      ) : null}
       {live ? <ProgressBar run={run} /> : null}
       <div className="ed-meta">
         <span>{run.profile}</span>
+        {run.purposeLabel === null ? null : <span>{run.purposeLabel}용</span>}
+        {run.purpose === 'judge' ? <span>판정 기준 {run.criteria.join(', ')}</span> : null}
         <span>{progressText(run)}</span>
         <span>{live ? `${duration(now - run.startedAt)}째` : `걸린 시간 ${duration((run.endedAt ?? now) - run.startedAt)}`}</span>
         <span>{run.executor === 'local' ? '이 PC에서 실행' : run.executor}</span>

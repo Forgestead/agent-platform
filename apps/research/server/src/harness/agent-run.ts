@@ -18,7 +18,7 @@ import type { PaperQuery } from '../reference/paper-lookup.ts';
 import type { GitOps } from './git.ts';
 import type { GitHost } from './github.ts';
 import { createHarnessServer, type HarnessToolHost } from './harness-tools.ts';
-import { requestForRole, ROLE_SPECS } from './roles.ts';
+import { BLIND_TOOLS, requestForRole, ROLE_SPECS } from './roles.ts';
 import type { RunService } from './runs.ts';
 import { type GovernanceSnapshot, readSnapshot } from './snapshot.ts';
 import type { HarnessStore } from './store.ts';
@@ -45,7 +45,7 @@ export interface HarnessContext {
   /** PR 검사를 다시 보는 간격과 상한. */
   readonly ciPollMs: number;
   readonly ciTimeoutMs: number;
-  /** 작업이 검증과 CI 를 넘어 병합됐을 때(제출 요약을 발견으로 남긴다). 던지지 않는다. */
+  /** 작업의 결론이 검증을 넘어 받아들여졌을 때(병합, 또는 파일을 바꾸지 않은 결론)(제출 요약을 발견으로 남긴다). 던지지 않는다. */
   readonly onMerged: (task: HarnessTaskRow) => void;
   /** 서재 조회(`find_papers`). 작업 트리에는 논문 파일이 없어 기록에서 읽는다. */
   readonly findPapers: (projectId: number, query: PaperQuery) => string;
@@ -69,6 +69,8 @@ export async function runAgent(
     readonly host: HarnessToolHost;
     readonly session: string | null;
     readonly allowProtected: boolean;
+    /** 결론을 가린 검증: `record_blind` 만 주고 `hide` 와 git 기록을 셸에 열지 않는다. */
+    readonly blind?: { readonly hide: readonly string[] };
   },
 ): Promise<AgentRunResult> {
   const spec = ROLE_SPECS[input.role];
@@ -89,7 +91,7 @@ export async function runAgent(
         projectRoot: project.root,
         prompt: input.prompt,
         appendSystemPrompt: input.appendSystemPrompt,
-        server: createHarnessServer(input.host, spec.tools),
+        server: createHarnessServer(input.host, input.blind === undefined ? spec.tools : BLIND_TOOLS),
         resumeSessionId: session,
         model: c.models[input.role] ?? null,
         effort: c.effort,
@@ -97,6 +99,7 @@ export async function runAgent(
         allowProtected: input.allowProtected,
         tempDir,
         shellDenyPaths: c.shellDenyPaths,
+        ...(input.blind === undefined ? {} : { blind: input.blind }),
         signal: ctx.signal,
         onActivity: ctx.emit,
       });
