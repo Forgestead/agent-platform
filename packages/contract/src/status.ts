@@ -47,7 +47,7 @@ interface Item {
 }
 
 export interface Turn extends Item {
-  /** 할 일(`설계 확인`, `대본 승인`). 폰 알림에도 이 글과 건수가 가므로 이름이나 제목을 넣지 않는다. */
+  /** 할 일(`설계 확인`, `대본 승인`). 폰 알림에는 `title` 뒤에 붙는다(`확인 필요: 로그인 고치기 (설계 확인)`). */
   readonly ask: string;
   /** 어디의 일인지(프로젝트, 저장소 이름). 없으면 null. */
   readonly place: string | null;
@@ -61,7 +61,7 @@ export interface Job extends Item {
 export interface Notice extends Item {
   readonly level: 'ok' | 'info' | 'warn' | 'error';
   /**
-   * 폰으로 보낼 때 쓰는 갈래(`끝난 이슈`). 폰에는 이 글과 건수만 간다. 잠금 화면에 보이므로 `title` 은 보내지 않는다.
+   * 폰으로 보낼 알림의 갈래(`끝난 이슈`). 폰에는 `title` 이 가므로 제목만 읽어도 무엇이 어떻게 됐는지 알 수 있게 적는다.
    * null 이면 폰으로 보내지 않는다.
    */
   readonly push: string | null;

@@ -3,13 +3,13 @@ import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import type { PlatformId } from '@forgestead/agent-core/api/peers.ts';
+import { type PlatformId, PLATFORMS } from '@forgestead/agent-core/api/peers.ts';
 import { STATUS_PATH } from '@forgestead/contract/manifest.ts';
 import { type Notice, NOTICE_MAX, type Status } from '@forgestead/contract/status.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import { DEVICES_FILE, DeviceStore, type PushSubscription, subscriptionOf } from '../../src/mobile/devices/store.ts';
-import { StatusSource } from '../../src/mobile/push/status-source.ts';
+import { statusItems, StatusSource } from '../../src/mobile/push/status-source.ts';
 import { pushPayload, pushText, PushWatcher, type WaitingItem, type WaitingSource } from '../../src/mobile/push/watcher.ts';
 import {
   loadVapidKeys,
@@ -51,7 +51,7 @@ class ListSource implements WaitingSource {
   }
 }
 
-const item = (id: number, label: string, kind: WaitingItem['kind'] = 'confirm'): WaitingItem => ({ id: `${id}:${label}`, kind, label });
+const item = (id: number, text: string, kind: WaitingItem['kind'] = 'confirm'): WaitingItem => ({ id: `${id}:${text}`, kind, text });
 
 describe('알림 구독 맡기기', () => {
   test('승인한 기기는 구독을 맡기고 지운다. 관리 화면에 켜짐이 보인다', async () => {
@@ -148,7 +148,7 @@ describe('확인 대기 알림', () => {
     source.items = [item(1, '설계 확인'), item(2, '병합 확인')];
     expect(await watcher.tick()).toBe(1);
     expect(sender.sent[0]).toEqual([
-      { to: SUB, payload: { title: 'Dev Agent', body: '확인할 일이 생겼습니다(병합 확인 1건).', url: '/#/', tag: 'dev-confirm' } },
+      { to: SUB, payload: { title: '🟣 Dev', body: '병합 확인', url: '/#/', tag: 'dev-2:병합 확인', icon: '/notice-dev.png' } },
     ]);
 
     // 그대로면 다시 알리지 않는다
@@ -156,7 +156,7 @@ describe('확인 대기 알림', () => {
     // 설계 -> 변경
     source.items = [item(1, '변경 확인'), item(2, '병합 확인')];
     expect(await watcher.tick()).toBe(1);
-    expect(sender.sent[1]![0]!.payload.body).toBe('확인할 일이 생겼습니다(변경 확인 1건).');
+    expect(sender.sent[1]![0]!.payload.body).toBe('변경 확인');
   });
 
   test('제품이 꺼져 읽지 못하면(null) 기억한 대기를 지키고, 다시 뜨면 이어서 비교한다', async () => {
@@ -187,10 +187,9 @@ describe('확인 대기 알림', () => {
     expect(hub.store.get(deviceId)!.push).toBeNull();
   });
 
-  test('알림 글은 갈래별 건수만 적는다', () => {
-    expect(pushText('dev', [item(1, '설계 확인'), item(2, '설계 확인'), item(3, '병합 확인'), item(4, '확인')]).body).toBe(
-      '확인할 일이 생겼습니다(설계 확인 2건, 병합 확인 1건, 확인 1건).',
-    );
+  test('여럿이면 한 줄에 하나씩 세 줄까지 적고 나머지는 건수로', () => {
+    expect(pushText('dev', [item(1, 'a'), item(2, 'b'), item(3, 'c')]).body).toBe('a\nb\nc');
+    expect(pushText('dev', [item(1, 'a'), item(2, 'b'), item(3, 'c'), item(4, 'd'), item(5, 'e')]).body).toBe('a\nb\nc\n외 2건');
   });
 });
 
@@ -243,7 +242,7 @@ describe('플랫폼의 상태에서 알릴 거리 읽기', () => {
   const at = (minute: number): string => new Date(Date.UTC(2026, 11, 23, 0, minute)).toISOString();
   const notice = (id: string, minute: number, rest: Partial<Notice> = {}): Notice => ({
     id,
-    title: '비밀 제목',
+    title: '분석: 논문 완료',
     href: '/',
     at: at(minute),
     level: 'ok',
@@ -264,7 +263,7 @@ describe('플랫폼의 상태에서 알릴 거리 읽기', () => {
     product.answers.set(
       STATUS_PATH,
       status({
-        turns: [{ id: 't-1', title: '비밀 제목', href: '/', at: at(0), ask: '계획 승인', place: null }],
+        turns: [{ id: 't-1', title: '실험 01', href: '/', at: at(0), ask: '계획 승인', place: null }],
         notices: [
           notice('a', 9, { level: 'warn', push: '판단', pushKind: 'confirm' }),
           notice('b', 8, { push: null }),
@@ -277,11 +276,11 @@ describe('플랫폼의 상태에서 알릴 거리 읽기', () => {
     );
     const peers = testPeers(product.runDir);
     expect(await new StatusSource(peers, 'research').waiting()).toEqual([
-      { id: 'turn:t-1', kind: 'confirm', label: '계획 승인' },
-      { id: 'notice:a', kind: 'confirm', label: '판단' },
-      { id: 'notice:c', kind: 'done', label: '끝난 일' },
-      { id: 'notice:d', kind: 'done', label: '끝난 일' },
-      { id: 'notice:e', kind: 'note', label: '끝난 일' },
+      { id: 'turn:t-1', kind: 'confirm', text: '확인 필요: 실험 01 (계획 승인)' },
+      { id: 'notice:a', kind: 'confirm', text: '분석: 논문 완료' },
+      { id: 'notice:c', kind: 'done', text: '분석: 논문 완료' },
+      { id: 'notice:d', kind: 'done', text: '분석: 논문 완료' },
+      { id: 'notice:e', kind: 'note', text: '분석: 논문 완료' },
     ]);
     expect(product.seen.map((s) => s.path)).toEqual([STATUS_PATH]);
     // 켜져 있지 않은 플랫폼은 읽지 않는다
@@ -370,21 +369,46 @@ describe('알림 나누기', () => {
     items = [item(1, '이슈 완료', 'done'), item(2, '플랫폼 오류', 'note')];
     await watcher.tick();
     expect(sent.map((m) => [m.to.endpoint.at(-1), m.payload.url, m.payload.body])).toEqual([
-      ['b', '/#/dev/notices', '작업이 끝났습니다(이슈 완료 1건). 알림이 있습니다(플랫폼 오류 1건).'],
+      ['b', '/#/dev/notices', '이슈 완료\n플랫폼 오류'],
     ]);
     items = [...items, item(3, '설계 확인')];
     await watcher.tick();
     expect(sent.slice(1).map((m) => m.to.endpoint.at(-1))).toEqual(['a', 'b']);
   });
 
-  test('알림 글: 확인할 것과 끝난 작업을 나눠 건수만', () => {
-    const done = item(2, '작업 완료', 'done');
-    expect(pushText('research', [done, item(1, '실험 계획 승인'), item(3, '작업 완료', 'done'), item(4, '작업 실패', 'done')])).toEqual({
-      title: 'Research Agent',
-      body: '확인할 일이 생겼습니다(실험 계획 승인 1건). 작업이 끝났습니다(작업 완료 2건, 작업 실패 1건).',
+  test('알림 글: 제목은 짧은 플랫폼 이름, 본문은 확인할 것부터', () => {
+    const done = item(2, '분석: 논문 완료', 'done');
+    expect(pushText('research', [done, item(1, '확인 필요: 실험 01 (실험 계획 승인)')])).toEqual({
+      title: 'Research',
+      body: '확인 필요: 실험 01 (실험 계획 승인)\n분석: 논문 완료',
     });
-    expect(pushPayload('dev', [item(1, '병합 확인')])).toMatchObject({ url: '/#/', tag: 'dev-confirm' });
-    expect(pushPayload('video', [done])).toMatchObject({ url: '/#/video', tag: 'video-done' });
+    expect(pushPayload('dev', [item(1, '병합 확인')], SUB.endpoint)).toMatchObject({ url: '/#/', title: '🟣 Dev' });
+    // 아이콘을 바꿀 수 있는 기기에는 색 동그라미를 붙이지 않는다
+    expect(pushPayload('video', [done], 'https://fcm.googleapis.com/fcm/send/x')).toMatchObject({
+      url: '/#/video',
+      title: 'Video',
+      icon: '/notice-video.png',
+    });
+    // 뒤의 알림이 앞의 알림을 지우지 않는다
+    const tag = (w: WaitingItem) => pushPayload('video', [w], SUB.endpoint).tag;
+    expect(tag(done)).not.toBe(tag(item(3, '분석: 논문 완료', 'done')));
+  });
+
+  test('긴 제목은 줄이되 끝의 결과는 남긴다', () => {
+    const [w] = statusItems({
+      turns: [],
+      notices: [
+        { id: 'a', title: `분석: ${'가'.repeat(200)} 실패`, href: '/', at: new Date(0).toISOString(), level: 'error', push: '작업 실패' },
+      ],
+    });
+    expect(w!.text).toHaveLength(70);
+    expect(w!.text).toEndWith('가… 실패');
+  });
+
+  test('플랫폼마다 알림 아이콘 파일이 있다', () => {
+    for (const { id } of PLATFORMS) {
+      expect(existsSync(join(import.meta.dir, '../../../phone/public', `notice-${id}.png`))).toBe(true);
+    }
   });
 
   test('제품마다 따로 기억한다: 한 제품이 처음 뜨면 그 제품만 기준으로 삼는다', async () => {
@@ -400,11 +424,11 @@ describe('알림 나누기', () => {
     // video 가 뜨며 처음 본 목록은 알리지 않는다
     video.items = [item(9, '작업 완료', 'done')];
     expect(await hub.push!.tick()).toBe(1);
-    expect(sender.sent[0]!.map((m) => m.payload.title)).toEqual(['Dev Agent']);
+    expect(sender.sent[0]!.map((m) => m.payload.title)).toEqual(['🟣 Dev']);
     video.items = [item(10, '대본 승인'), item(9, '작업 완료', 'done')];
     expect(await hub.push!.tick()).toBe(1);
     expect(sender.sent[1]).toEqual([
-      { to: SUB, payload: { title: 'Video Agent', body: '확인할 일이 생겼습니다(대본 승인 1건).', url: '/#/', tag: 'video-confirm' } },
+      { to: SUB, payload: { title: '🔴 Video', body: '대본 승인', url: '/#/', tag: 'video-10:대본 승인', icon: '/notice-video.png' } },
     ]);
   });
 });

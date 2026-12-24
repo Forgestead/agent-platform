@@ -14,15 +14,15 @@ import type { PushMessage, PushSender } from './web-push.ts';
  * - 플랫폼마다 따로 기억한다. 틀이 켜진 뒤(또는 알림을 켠 기기가 생긴 뒤) 플랫폼마다 처음 읽은 목록은 알리지 않는다
  *   (틀을 다시 띄울 때마다 같은 알림이 오지 않게).
  * - 같은 id 가 다시 보이면 알리지 않는다. 같은 일도 단계가 바뀌면(설계 -> 변경) 플랫폼이 다른 id 를 준다.
- * - 알림 글에는 갈래별 건수만 넣는다. 저장소 이름, 이슈와 작업 제목은 잠금 화면에 보이므로 넣지 않는다.
+ * - 알림 글에는 어떤 일인지 알 수 있게 제목을 넣는다. 내용은 기기의 열쇠로 암호화해 푸시 서비스는 읽지 못하고, 잠금 화면에는 보인다.
  */
 
 /** 알릴 거리 하나 */
 export interface WaitingItem {
   readonly id: string;
   readonly kind: PushKind;
-  /** 알림에 건수와 함께 적을 갈래(`설계 확인`) */
-  readonly label: string;
+  /** 알림에 적을 한 줄(`분석: 논문 제목 완료`) */
+  readonly text: string;
 }
 
 export interface WaitingSource {
@@ -33,33 +33,49 @@ export interface WaitingSource {
 
 export const PUSH_INTERVAL_MS = 15_000;
 
-const HEADS: Readonly<Record<PushKind, string>> = {
-  confirm: '확인할 일이 생겼습니다',
-  done: '작업이 끝났습니다',
-  note: '알림이 있습니다',
-};
+/** 한 통에 적는 줄 수. 넘으면 나머지는 건수로 적는다 */
+const LINES_MAX = 3;
+
+/** 여는 화면의 종류를 정하는 차례이자 적는 차례. 확인할 것이 먼저다 */
+const KINDS: readonly PushKind[] = ['confirm', 'done', 'note'];
+
+/**
+ * iPhone 과 Mac 의 웹 푸시는 알림 아이콘을 바꾸지 못하고 늘 앱 아이콘을 보인다. 그 기기에는 제목 앞에 플랫폼의 색을 붙인다.
+ * 포인트 색(`phone/src/styles/theme.css`)에 가장 가까운 동그라미다.
+ */
+const MARKS: Readonly<Record<PlatformId, string>> = { dev: '🟣', research: '🔵', video: '🔴' };
+const APPLE_PUSH = 'web.push.apple.com';
 
 const nameOf = (id: PlatformId): string => PLATFORMS.find((p) => p.id === id)!.name;
 
-/** 새로 생긴 알릴 거리들에 대한 알림 글. 갈래별 건수만 적는다(확인할 것을 먼저). */
+/** 알림 글. 제목은 플랫폼 이름(`Research`), 본문은 한 줄에 하나씩. */
 export function pushText(platform: PlatformId, fresh: readonly WaitingItem[]): { title: string; body: string } {
-  const lines = (['confirm', 'done', 'note'] as const).flatMap((kind) => {
-    const counts = new Map<string, number>();
-    for (const w of fresh.filter((x) => x.kind === kind)) {
-      counts.set(w.label, (counts.get(w.label) ?? 0) + 1);
-    }
-    return counts.size === 0 ? [] : [`${HEADS[kind]}(${[...counts].map(([label, n]) => `${label} ${n}건`).join(', ')}).`];
-  });
-  return { title: nameOf(platform), body: lines.join(' ') };
+  const lines = KINDS.flatMap((kind) => fresh.filter((w) => w.kind === kind).map((w) => w.text));
+  const more = lines.length - LINES_MAX;
+  return {
+    title: nameOf(platform).replace(/ Agent$/, ''),
+    body: [...lines.slice(0, LINES_MAX), ...(more > 0 ? [`외 ${more}건`] : [])].join('\n'),
+  };
 }
 
-/** 알림 한 통. 확인할 일이면 홈의 「확인할 일」을, 끝난 작업이면 그 플랫폼 화면을, 오류와 안내면 개발의 알림 목록을 연다. */
-export function pushPayload(platform: PlatformId, fresh: readonly WaitingItem[]): PushPayload {
+/**
+ * 알림 한 통. 확인할 일이면 홈의 「확인할 일」을, 끝난 작업이면 그 플랫폼 화면을, 오류와 안내면 개발의 알림 목록을 연다.
+ * 알림마다 다른 일을 적으므로 `tag` 를 알림마다 다르게 준다. 같으면 뒤의 알림이 앞의 것을 지운다.
+ */
+export function pushPayload(platform: PlatformId, fresh: readonly WaitingItem[], endpoint: string): PushPayload {
   const kinds = new Set(fresh.map((w) => w.kind));
   const kind: PushKind = kinds.has('confirm') ? 'confirm' : kinds.has('note') ? 'note' : 'done';
   // 폰에 알림 목록 화면이 있는 플랫폼은 지금 개발뿐이다
   const url = kind === 'confirm' ? '/#/' : kind === 'note' && platform === 'dev' ? '/#/dev/notices' : `/#/${platform}`;
-  return { ...pushText(platform, fresh), url, tag: `${platform}-${kind}` };
+  const { title, body } = pushText(platform, fresh);
+  const apple = new URL(endpoint).hostname === APPLE_PUSH;
+  return {
+    title: apple ? `${MARKS[platform]} ${title}` : title,
+    body,
+    url,
+    tag: `${platform}-${fresh[0]?.id ?? kind}`,
+    icon: `/notice-${platform}.png`,
+  };
 }
 
 export class PushWatcher {
@@ -98,7 +114,7 @@ export class PushWatcher {
       for (const d of targets) {
         const wanted = fresh.filter((w) => !d.pushMuted.includes(w.kind));
         if (wanted.length > 0) {
-          messages.push({ to: d.push!, payload: pushPayload(source.platform, wanted) });
+          messages.push({ to: d.push!, payload: pushPayload(source.platform, wanted, d.push!.endpoint) });
         }
       }
     }

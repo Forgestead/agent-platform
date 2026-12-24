@@ -75,7 +75,8 @@ cd apps/platform/server && bun run build && ./dist/agent-platform --check   # �
 - 폰이 상태를 바꾸는 요청은 틀이 본인 확인을 요구한다(428). 화면에서만 묻는 확인으로 바꾸지 않는다.
 - 무엇을 어떤 글로 알릴지는 플랫폼이 상태(`turns`, `notices` 의 `push`, `pushKind`)로 정한다(`mobile/push/status-source.ts`). 틀은
   플랫폼의 다른 API 를 읽지 않는다.
-- 푸시 글에는 건수만 넣는다(Apple, Google 을 지나고 잠금 화면에 보인다).
+- 푸시 글에는 할 일과 알림의 제목을 넣는다(2026-12-25 에 건수만에서 바꿨다). 내용은 기기의 열쇠로 암호화해 Apple, Google 은 읽지 못한다.
+  알림 아이콘은 플랫폼 색의 `phone/public/notice-<플랫폼>.png` 다. iOS 는 앱 아이콘만 보이므로 제목 앞에 색 동그라미를 붙인다.
 - 폰의 홈과 설정이 쓰는 사용량, 버전, 확인할 일의 수는 `GET /device/overview` 하나로 받는다(`mobile/overview.ts`, 약속한 상태만 읽는다).
   어느 플랫폼이 켜져 있든 같은 모양이어야 하는 것은 플랫폼 API 가 아니라 여기에 더한다.
 - 응답 모양은 `server/src/api/mobile.ts` 한 곳이다. 플랫폼의 응답은 쓰는 칸만 `phone/src/lib/{dev,research,video}.ts` 에 적는다.
