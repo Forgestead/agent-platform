@@ -197,7 +197,7 @@ function jobHref(j: JobRow): string {
   const input = (j.input ?? {}) as { readonly referenceId?: unknown; readonly experimentId?: unknown; readonly taskId?: unknown };
   const at = (path: string, key?: string, id?: unknown): string =>
     `${path}?project=${j.scope}${key !== undefined && typeof id === 'number' ? `&${key}=${id}` : ''}`;
-  switch (j.kind as JobKind | 'H_MANAGER' | 'H_WORK' | 'H_VERIFY' | 'H_AUDIT' | 'H_PAPER' | 'H_SUBMIT' | 'H_REPLY') {
+  switch (j.kind as JobKind | 'H_MANAGER' | 'H_WORK' | 'H_VERIFY' | 'H_AUDIT' | 'H_PAPER' | 'H_SUBMIT' | 'H_REPLY' | 'H_OBJECT') {
     case 'ANALYZE':
       return at('/literature', 'ref', input.referenceId);
     case 'COMPARE':
@@ -214,6 +214,7 @@ function jobHref(j: JobRow): string {
       return at('/experiments', 'id', input.experimentId);
     case 'CLAIMS':
     case 'DIRECTION':
+    case 'H_OBJECT':
       return at('/start');
     case 'H_MANAGER':
       return at('/chat');

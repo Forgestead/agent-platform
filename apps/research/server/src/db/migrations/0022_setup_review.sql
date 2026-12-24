@@ -1,0 +1,1 @@
+ALTER TABLE `research_setup` ADD `review` text;

@@ -32,6 +32,8 @@ export interface EvidenceRules {
   readonly snap: GovernanceView;
   /** 탐색으로 돌린 실험의 결과 폴더. */
   readonly exploratoryDirs: readonly string[];
+  /** 측정 실험의 결과 폴더와 돌린 PC. 어느 PC 인지 모르는 실행은 뺀다. */
+  readonly measured: readonly { readonly dir: string; readonly machine: string }[];
   /** 플랫폼이 검증한 항목의 지문. */
   readonly verified: ReadonlySet<string>;
   /** 고칠 역할(보고서의 담당). */
@@ -71,6 +73,17 @@ export function evidenceIssues(r: EvidenceRules): ReportIssue[] {
         'R3',
         '탐색은 기준 없이 살펴본 것이라 여러 번 돌리면 우연히 좋은 결과가 나온다',
         '방향을 「미확정」으로 적거나, 판정 기준을 확정한 뒤 판정용으로 새로 돌린 결과를 쓴다',
+      );
+    }
+    const machines = [...new Set(r.measured.filter((m) => files.includes(m.dir)).map((m) => m.machine))];
+    if (machines.length > 1) {
+      add(
+        e,
+        '다른 PC의 측정 비교',
+        `서로 다른 PC에서 잰 결과(${machines.join(' / ')})를 묶어 「${e.fields['방향']}」를 적었다`,
+        'R3',
+        'PC가 다르면 값의 차이가 방법 때문인지 PC 때문인지 알 수 없다',
+        '비교하는 방법을 모두 한 PC에서 다시 재거나, PC마다 따로 항목을 나눈다. 그 전에는 방향을 「미확정」으로 적는다',
       );
     }
     const open = e.fields['종류'] === '실측' ? idList(e.fields['주장']).filter((id) => confirmedCriteria(r.snap, id).length === 0) : [];

@@ -47,6 +47,11 @@ const check = (before: string | null, after: string, extra: Partial<Parameters<t
     after: entry(after),
     snap,
     exploratoryDirs: ['results/x1'],
+    measured: [
+      { dir: 'results/r1', machine: 'local A 8코어' },
+      { dir: 'results/r2', machine: 'local A 8코어' },
+      { dir: 'results/r3', machine: 'local B 4코어' },
+    ],
     verified: new Set(),
     owner: '실험',
     ...extra,
@@ -64,6 +69,8 @@ test('근거 항목의 지문은 「검증」 칸에 흔들리지 않고 내용�
 
 test('서버 점검: 탐색 결과로 판정, 기준 없는 판정, 에이전트가 적은 「검증됨」을 잡는다', () => {
   expect(check(null, '- 주장: H1\n- 방향: 지지\n- 종류: 실측\n- 파일: results/r1/a.csv')).toEqual([]);
+  expect(check(null, '- 주장: H1\n- 방향: 지지\n- 파일: results/r1/a.csv, results/r2/a.csv')).toEqual([]);
+  expect(check(null, '- 주장: H1\n- 방향: 지지\n- 파일: results/r1/a.csv, results/r3/a.csv')).toEqual(['다른 PC의 측정 비교']);
   expect(check(null, '- 주장: H1\n- 방향: 지지\n- 파일: results/x1/a.csv')).toEqual(['탐색 결과로 판정']);
   expect(check(null, '- 주장: H1\n- 방향: 미확정\n- 파일: results/x1/a.csv')).toEqual([]);
   expect(check(null, '- 주장: H2\n- 방향: 반박\n- 종류: 실측')).toEqual(['기준 없는 판정']);

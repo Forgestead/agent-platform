@@ -187,6 +187,7 @@ export const api = {
     choose: (id: number, claim: string) => call<SetupState>('PUT', `/api/projects/${id}/setup/claim`, { claim }),
     unchoose: (id: number) => call<SetupState>('DELETE', `/api/projects/${id}/setup/claim`),
     draft: (id: number, feedback: string) => post<SetupState>(`/api/projects/${id}/setup/draft`, { feedback }),
+    review: (id: number) => post<SetupState>(`/api/projects/${id}/setup/review`),
     build: (id: number) => post<SetupState>(`/api/projects/${id}/setup/build`),
     publish: (id: number, name: string) => post<SetupState>(`/api/projects/${id}/setup/publish`, { name }),
   },

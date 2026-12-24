@@ -259,7 +259,9 @@ export const addTodoShape = {
 export const setStageShape = {
   stage: z
     .enum(STAGES)
-    .describe('연구 단계: TOPIC 주제, LITERATURE 문헌 조사, HYPOTHESIS 가설, DESIGN 설계, EXPERIMENT 실험, ANALYSIS 분석, WRITING 작성'),
+    .describe(
+      '연구 단계: TOPIC 주제, LITERATURE 문헌 조사, HYPOTHESIS 가설, DESIGN 설계, EXPERIMENT 실험, ANALYSIS 분석, WRITING 작성, SUBMISSION 투고, REVIEW 심사 대응',
+    ),
 };
 
 export const startWorkShape = {

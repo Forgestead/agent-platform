@@ -8,7 +8,7 @@ import { app } from '../../lib/store.ts';
 import { Check } from '../../ui/icons.tsx';
 import { toast } from '../../ui/toast.tsx';
 
-/** 단계 진행 바(7단계): 지난 단계는 체크, 지금 단계 강조. 눌러서 바꾼다(Claude 도 `set_stage` 로 바꾼다). */
+/** 단계 진행 바(9단계): 지난 단계는 체크, 지금 단계 강조. 눌러서 바꾼다(Claude 도 `set_stage` 로 바꾼다). */
 export function StageBar({ project }: { readonly project: ProjectView }) {
   const [busy, setBusy] = useState<Stage | null>(null);
   const flashOn = useFlash(['stage']);

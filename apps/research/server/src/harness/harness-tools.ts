@@ -30,6 +30,7 @@ import {
 } from '../paper/paper-tools.ts';
 import { type AnswerInput, type CommentsInput, fileAnswersShape, fileCommentsShape } from '../rebuttal/rebuttal-tools.ts';
 import { FIND_PAPERS_ABOUT, findPapersShape, type PaperQuery } from '../reference/paper-lookup.ts';
+import { type ObjectionsInput, objectionsShape } from '../setup/shapes.ts';
 import { fileFormShape, fileVenueShape, type FormInput, type VenueInput } from '../submission/submission-tools.ts';
 import { FIND_RECORDS_ABOUT, findRecordsShape, type RecordQuery } from './find-records.ts';
 
@@ -43,6 +44,7 @@ export const HARNESS_TOOL_NAMES = [
   'file_review',
   'file_venue',
   'file_form',
+  'file_objections',
   'file_comments',
   'file_answers',
   'request_approval',
@@ -109,6 +111,7 @@ export interface HarnessToolHost {
   fileVenue(input: VenueInput): string;
   /** 투고본이 규정에 맞는지. */
   fileForm(input: FormInput): string;
+  fileObjections(input: ObjectionsInput): string;
   fileComments(input: CommentsInput): string;
   fileAnswers(input: { readonly answers: readonly AnswerInput[] }): string;
   findPapers(query: PaperQuery): string;
@@ -146,6 +149,7 @@ export function refusingHost(reason: string): HarnessToolHost {
     fileReview: refuse,
     fileVenue: refuse,
     fileForm: refuse,
+    fileObjections: refuse,
     fileComments: refuse,
     fileAnswers: refuse,
     findPapers: refuse,
@@ -373,6 +377,12 @@ export function createHarnessServer(host: HarnessToolHost, names: readonly Harne
       '투고본이 규정마다 맞는지 본 것을 낸다. 한 번만 부른다.',
       fileFormShape,
       wrap('file_form', (a) => host.fileForm(a)),
+    ),
+    file_objections: tool(
+      'file_objections',
+      '주장 후보나 하위 주장마다 가장 약한 점을 낸다. 번호를 빠뜨리지 않는다.',
+      objectionsShape,
+      wrap('file_objections', (a) => host.fileObjections(a)),
     ),
     file_comments: tool(
       'file_comments',

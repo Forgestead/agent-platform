@@ -25,6 +25,24 @@ const BRIEF = { topic: '캐시 크기와 지연', venue: '학회' };
 
 type Call = (method: string, path?: string, body?: unknown, status?: number) => Promise<SetupView>;
 
+type Turn = Parameters<HttpRig['respond']>[0];
+const OBJECTIONS = [1, 2].map((no) => ({ no, weakness: `약한 점 ${no}`, check: '확인할 것' }));
+const object: Turn = async (_r, tools) => {
+  await tools.call('mcp__harness__file_objections', { notes: OBJECTIONS });
+};
+
+/** 후보와 초안의 대답은 차례로, 반대 검토의 대답은 따로 쓴다(반대 검토는 뒤에서 이어 돈다). */
+function respond(turns: Turn[], critic: Turn[] = []): void {
+  const left = [...turns];
+  const reviews = [...critic];
+  rig.respond((r, tools) =>
+    (((r.allowedTools ?? []).includes('mcp__harness__file_objections') ? (reviews.shift() ?? object) : left.shift()) ?? (() => ({})))(
+      r,
+      tools,
+    ),
+  );
+}
+
 async function started(): Promise<{ id: number; root: string; call: Call }> {
   const root = rig.folder('cache');
   mkdirSync(join(root, 'results'), { recursive: true });
@@ -41,7 +59,7 @@ test('주제에서 주장 후보, 고르기, 초안, 만들기까지. 고르기 
   await p.call('POST', '/draft', {}, 409);
   await p.call('PUT', '/brief', { topic: ' ' }, 400);
 
-  rig.respond(
+  respond([
     async (_r, tools) => {
       await tools.call('mcp__research__propose_claims', PROPOSAL);
       return { sessionId: 'SETUP-1' };
@@ -53,7 +71,7 @@ test('주제에서 주장 후보, 고르기, 초안, 만들기까지. 고르기 
       await tools.call('mcp__research__save_direction', DRAFT);
       return { sessionId: 'SETUP-1' };
     },
-  );
+  ]);
   await p.call('PUT', '/brief', BRIEF, 202);
   await rig.idle();
   let v = await p.call('GET');
@@ -97,14 +115,14 @@ test('주제에서 주장 후보, 고르기, 초안, 만들기까지. 고르기 
 test('작업이 도는 동안에는 다른 요청을 받지 않고, 중지하거나 기록 없이 끝나면 이유를 남기고 다시 할 수 있다', async () => {
   const p = await started();
   let release = () => {};
-  rig.respond(
+  respond([
     () => new Promise<void>((r) => (release = r)),
     () => ({ text: '기록 없이' }),
     async (req, tools) => {
       expect(req.prompt).toContain('학회에 낸다');
       await tools.call('mcp__research__propose_claims', PROPOSAL);
     },
-  );
+  ]);
   const v = await p.call('PUT', '/brief', BRIEF, 202);
   expect(v.jobId).not.toBeNull();
   await p.call('POST', '/claims', {}, 409);
@@ -121,6 +139,47 @@ test('작업이 도는 동안에는 다른 요청을 받지 않고, 중지하거
   expect(await p.call('GET')).toMatchObject({ step: 'CLAIM', error: null });
   // 후보가 있으면 의견 없이 다시 만들지 않는다
   await p.call('POST', '/claims', {}, 400);
+});
+
+test('후보와 초안의 약한 점을 만들지 않은 세션이 찾는다. 추천은 알려 주지 않고, 실패하면 다시 할 수 있다', async () => {
+  const p = await started();
+  const seen: string[] = [];
+  const replies: string[] = [];
+  const watch: Turn = async (r, tools) => {
+    expect(r.resumeSessionId ?? null).toBeNull();
+    seen.push(`${r.appendSystemPrompt}${r.prompt}`);
+    const send = async (notes: object[]) => replies.push(JSON.stringify(await tools.call('mcp__harness__file_objections', { notes })));
+    await send(OBJECTIONS.slice(0, 1));
+    await send(OBJECTIONS);
+  };
+  respond(
+    [
+      async (_r, tools) => {
+        await tools.call('mcp__research__propose_claims', PROPOSAL);
+      },
+      async (_r, tools) => {
+        await tools.call('mcp__research__save_direction', DRAFT);
+      },
+    ],
+    [watch, () => {}, watch],
+  );
+  await p.call('PUT', '/brief', BRIEF, 202);
+  await rig.idle();
+  let v = await p.call('GET');
+  expect(v.review).toMatchObject({ state: 'DONE', notes: OBJECTIONS });
+  expect(replies[0]).toContain('번호마다 하나씩');
+  expect(seen[0]).toContain(CLAIM);
+  expect(seen[0]).not.toContain(PROPOSAL.reason);
+  await p.call('PUT', '/claim', { claim: CLAIM }, 202);
+  await rig.idle();
+  v = await p.call('GET');
+  expect(v).toMatchObject({ step: 'DOCS', error: null, review: { state: 'FAILED', notes: [] } });
+  await p.call('POST', '/review', {}, 202);
+  await rig.idle();
+  expect((await p.call('GET')).review?.state).toBe('DONE');
+  expect(seen[1]).toContain('10% 이상 줄면 지지');
+  // 주장을 다시 고르면 초안의 검토를 후보의 것으로 보이지 않는다
+  expect((await p.call('DELETE', '/claim')).review).toBeNull();
 });
 
 test('없는 파일을 실측 증거로 적거나 판정 기준이 빠진 초안은 도구가 이유를 돌려준다', async () => {

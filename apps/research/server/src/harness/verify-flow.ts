@@ -34,6 +34,7 @@ export async function verifyTask(c: HarnessContext, task: HarnessTaskRow, job: J
     after: after ?? [],
     snap,
     exploratoryDirs: s.exploratoryDirs(task.projectId),
+    measured: s.measuredDirs(task.projectId),
     verified: s.verifiedDigests(task.projectId),
     owner: ROLE_LABELS[task.role],
   });

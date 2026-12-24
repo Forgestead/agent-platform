@@ -48,7 +48,7 @@ export function Reviews({ projectId, s, locked }: { readonly projectId: number; 
     change(() => api.review.answer(projectId, c.id, { answer, confirmed }));
   return (
     <>
-      <h3 className="sb-h">
+      <h3 className="sub-h">
         심사 의견
         <span className="sp" />
         {b.comments.length === 0 ? null : (

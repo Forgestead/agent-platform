@@ -1,10 +1,10 @@
-import { type DirectionDraft, SCOPE_CLASSES, type ScopeClass, type SetupFile } from '@api/setup.ts';
+import { type DirectionDraft, SCOPE_CLASSES, type ScopeClass, type SetupFile, type SetupReview } from '@api/setup.ts';
 import { useState } from 'react';
 
 import { api } from '../../lib/api.ts';
 import { Back, Doc } from '../../ui/icons.tsx';
 import { confirmAsk } from '../../ui/Modal.tsx';
-import { Failed, StepHead, Terms, Why, Working } from './parts.tsx';
+import { Failed, Objected, ReviewState, StepHead, Terms, Why, Working } from './parts.tsx';
 import type { StepProps } from './Start.tsx';
 
 const SCOPE_HINT: Readonly<Record<ScopeClass, string>> = {
@@ -71,7 +71,8 @@ export function DocsStep({ projectId, view, busy, act }: StepProps) {
         <p className="su-claim">{view.claim}</p>
         <Terms terms={d.terms} />
       </section>
-      <Claims d={d} />
+      <ReviewState review={view.review} busy={busy} retry={() => void act(() => api.setup.review(projectId))} />
+      <Claims d={d} review={view.review} />
       <Scope d={d} />
       <div className="su-pair">
         <section className="card">
@@ -140,7 +141,7 @@ export function DocsStep({ projectId, view, busy, act }: StepProps) {
   );
 }
 
-function Claims({ d }: { readonly d: DirectionDraft }) {
+function Claims({ d, review }: { readonly d: DirectionDraft; readonly review: SetupReview | null }) {
   return (
     <section className="card">
       <h2>하위 주장과 판정 기준</h2>
@@ -162,6 +163,7 @@ function Claims({ d }: { readonly d: DirectionDraft }) {
                     </span>
                   </div>
                 ))}
+              <Objected review={review} no={i + 1} />
             </div>
           </li>
         ))}

@@ -9,7 +9,7 @@ import { supervised } from '@forgestead/agent-core/platform/run-mode.ts';
 import type { RunningProgram } from '@forgestead/agent-core/platform/running-build.ts';
 import { repeat } from '@forgestead/agent-core/platform/schedule.ts';
 
-import { CHAT_KINDS, FINDING_MAX } from '../api/research.ts';
+import { CHAT_KINDS, FINDING_MAX, SETUP_KINDS } from '../api/research.ts';
 import { APP_NAME, SERVER_PACKAGE } from '../app-info.ts';
 import { type AppConfig, ENV_KEYS } from '../config/config.ts';
 import { BackupService } from '../db/backup.ts';
@@ -57,6 +57,7 @@ import { LiteratureRunService } from '../reference/literature-run.ts';
 import { lookupPapers, type PaperQuery } from '../reference/paper-lookup.ts';
 import { ReferenceService } from '../reference/reference-service.ts';
 import { SetupFlow } from '../setup/setup-flow.ts';
+import { SetupReviewer } from '../setup/setup-review.ts';
 import { SetupStore } from '../setup/setup-store.ts';
 import { SubmissionService } from '../submission/submission-service.ts';
 import { SubmissionStore } from '../submission/submission-store.ts';
@@ -88,6 +89,7 @@ export interface Services extends ToolServices {
   readonly servers: ServerService;
   /** 「새 연구 시작하기」. */
   readonly setupFlow: SetupFlow;
+  readonly setupReview: SetupReviewer;
   /** 새 논문 자동 검색. */
   readonly watch: PaperWatchService;
   /** 「선행연구 찾기」: 찾기, 추가, 분석, 비교를 잇는다. */
@@ -355,7 +357,11 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
     notify: (projectId, text) => ready.notifyManager(projectId, text),
     now: options.now,
   });
+  const setupReview = new SetupReviewer(context, tools.setup);
   jobs.events.subscribe((m) => {
+    if (m.type === 'job' && isFinished(m.job.status) && SETUP_KINDS.some((k) => k === m.job.kind)) {
+      setupReview.after(Number(m.job.scope), m.job.id);
+    }
     if (m.type === 'job' && isFinished(m.job.status) && (m.job.kind === 'EXP_PLAN' || CHAT_KINDS.some((k) => k === m.job.kind))) {
       afterPlan(m.job, { jobs: queued, harness: ready, experiments });
     }
@@ -380,7 +386,18 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
   });
   const watch = new PaperWatchService(db, recordEvents, projects, candidates, jobs);
   const literature = new LiteratureRunService(db, recordEvents, { projects, references, candidates, jobs }, options.lookupPauseMs);
-  const closing = new StudyClosing({ projects, store: harnessStore, harness, paper, submission, rebuttal, runs, jobs, literature });
+  const closing = new StudyClosing({
+    projects,
+    store: harnessStore,
+    harness,
+    paper,
+    submission,
+    rebuttal,
+    setupReview,
+    runs,
+    jobs,
+    literature,
+  });
   const memory = new StudyMemory({
     store: harnessStore,
     harness,
@@ -425,6 +442,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
     recap,
     servers,
     setupFlow,
+    setupReview,
     watch,
     literature,
     maintain,
@@ -452,6 +470,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
         services.paper.recover(id);
         services.submission.recover(id);
         services.rebuttal.recover(id);
+        services.setupReview.recover(id);
       }
       if (closed.length > 0) {
         log.warn(`앞 실행에서 끝나지 않은 작업 ${closed.length}개를 닫았습니다.`);
@@ -483,6 +502,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
       services.paper.close();
       services.submission.close();
       services.rebuttal.close();
+      services.setupReview.close();
       await Promise.all([services.jobs.close(), services.maintain.close()]);
     },
   };

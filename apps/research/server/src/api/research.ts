@@ -3,7 +3,7 @@
  */
 
 /** 연구 단계(설계 5.2 `set_stage`). 차례가 곧 진행 바의 순서다. */
-export const STAGES = ['TOPIC', 'LITERATURE', 'HYPOTHESIS', 'DESIGN', 'EXPERIMENT', 'ANALYSIS', 'WRITING'] as const;
+export const STAGES = ['TOPIC', 'LITERATURE', 'HYPOTHESIS', 'DESIGN', 'EXPERIMENT', 'ANALYSIS', 'WRITING', 'SUBMISSION', 'REVIEW'] as const;
 export type Stage = (typeof STAGES)[number];
 export const STAGE_LABELS: Readonly<Record<Stage, string>> = {
   TOPIC: '주제',
@@ -13,6 +13,8 @@ export const STAGE_LABELS: Readonly<Record<Stage, string>> = {
   EXPERIMENT: '실험',
   ANALYSIS: '분석',
   WRITING: '작성',
+  SUBMISSION: '투고',
+  REVIEW: '심사',
 };
 
 /**
@@ -83,6 +85,7 @@ const HARNESS_KIND_LABELS: Readonly<Record<string, string>> = {
   H_PAPER: '원고 점검',
   H_SUBMIT: '투고 준비',
   H_REPLY: '심사 대응',
+  H_OBJECT: '반대 검토',
 };
 
 /** 연구를 닫은 까닭. 닫으면 읽을 수만 있고, 기록은 그대로 남는다. */

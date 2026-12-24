@@ -123,7 +123,7 @@ export function VenueCard({
         </>
       )}
 
-      <h3 className="sb-h">
+      <h3 className="sub-h">
         양식 점검
         <span className="sp" />
         <a className="btn xs ghost" href={appUrl(api.submission.checklistUrl(projectId, v.id))} download>
@@ -177,7 +177,7 @@ export function VenueCard({
         </details>
       )}
 
-      <h3 className="sb-h">
+      <h3 className="sub-h">
         투고 기록
         <span className="sp" />
         <button type="button" className="btn xs" disabled={locked || version === undefined || waiting(v)} onClick={() => setAsk('sent')}>

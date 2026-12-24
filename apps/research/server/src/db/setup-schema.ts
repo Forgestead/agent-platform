@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
-import type { ClaimProposal, DirectionDraft, SetupBrief } from '../api/setup.ts';
+import type { ClaimProposal, DirectionDraft, SetupBrief, SetupReview } from '../api/setup.ts';
 import { project } from './schema.ts';
 
 /** 「새 연구 시작하기」의 진행(프로젝트마다 하나, `setup/`). `schema.ts` 가 다시 내보낸다. */
@@ -20,6 +20,8 @@ export const researchSetup = sqliteTable('research_setup', {
   sessionId: text('session_id'),
   /** 마지막으로 후보나 초안을 남긴 작업. 기록 없이 끝난 작업을 가려낸다. */
   recordedJobId: integer('recorded_job_id'),
+  /** 후보나 초안의 반대 검토. `of` 가 {@link recordedJobId} 와 다르면 지난 것이다. */
+  review: text('review', { mode: 'json' }).$type<SetupReview>(),
   error: text('error'),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull().default(NOW_MS),
   /** 후보나 초안이 나온 때(확인할 일의 시각). */

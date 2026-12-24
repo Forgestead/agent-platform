@@ -71,7 +71,7 @@ const EVENT_PAGE = 2000;
 export const SIDE_LANES: readonly (readonly string[])[] = [
   CHAT_KINDS,
   ['H_MANAGER'],
-  ['H_AUDIT', 'H_PAPER', 'H_SUBMIT', 'H_REPLY'],
+  ['H_AUDIT', 'H_PAPER', 'H_SUBMIT', 'H_REPLY', 'H_OBJECT'],
   SETUP_KINDS,
 ];
 
