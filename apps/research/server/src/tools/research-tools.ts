@@ -5,7 +5,10 @@ import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import type { Evidence, JobKind } from '../api/research.ts';
 import { NotFoundError } from '../errors.ts';
 import type { ExperimentService } from '../experiment/experiment-service.ts';
+import type { DecisionStore } from '../harness/decisions.ts';
+import { FIND_RECORDS_ABOUT, findRecordsShape, type RecordQuery } from '../harness/find-records.ts';
 import type { HandoffStore } from '../harness/handoff.ts';
+import { recordDecisionShape } from '../harness/harness-tools.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import type { RecordService, VerifyTarget } from '../record/record-service.ts';
 import type { CandidateService } from '../reference/candidate-service.ts';
@@ -48,6 +51,8 @@ export const TOOL_NAMES = [
   'save_direction',
   'start_work',
   'find_papers',
+  'find_records',
+  'record_decision',
   'save_verification',
   'save_claim_check',
   'save_experiment_check',
@@ -55,9 +60,15 @@ export const TOOL_NAMES = [
 export type ResearchToolName = (typeof TOOL_NAMES)[number];
 
 /** 기록을 남기지 않는 도구. 「이번에 남긴 기록」에 세지 않는다. */
-export const READ_TOOLS: readonly ResearchToolName[] = ['find_papers'];
+export const READ_TOOLS: readonly ResearchToolName[] = ['find_papers', 'find_records'];
 /** 내 연구의 주장을 적는 도구. 기준 문서의 ID 로 확인한다. */
-export const CLAIM_TOOLS: readonly ResearchToolName[] = ['save_comparison', 'save_verification', 'save_claim_check', 'propose_experiment'];
+export const CLAIM_TOOLS: readonly ResearchToolName[] = [
+  'save_comparison',
+  'save_verification',
+  'save_claim_check',
+  'propose_experiment',
+  'record_decision',
+];
 
 export function toolId(name: ResearchToolName): string {
   return `mcp__${RESEARCH_SERVER}__${name}`;
@@ -72,6 +83,9 @@ export interface ToolServices {
   readonly setup: SetupStore;
   /** 대화가 내는 자동 흐름에 넣는 할 일. */
   readonly handoffs: HandoffStore;
+  readonly decisions: DecisionStore;
+  /** 지난 결정, 작업, 실험, 발견 찾기. */
+  readonly findRecords: (projectId: number, query: RecordQuery) => string;
 }
 
 /** 한 실행의 도구 문맥. 서버 인스턴스는 실행마다 새로 만든다(한 인스턴스는 한 연결만 받는다). */
@@ -304,6 +318,25 @@ export function createResearchServer(ctx: ToolContext, names: readonly ResearchT
           a,
         ),
       ),
+    ),
+    find_records: tool(
+      'find_records',
+      FIND_RECORDS_ABOUT,
+      findRecordsShape,
+      handle('find_records', (a) => s.findRecords(projectId, a)),
+    ),
+    record_decision: tool(
+      'record_decision',
+      '사람과 이야기해 정한 것을 까닭, 버린 대안과 함께 남긴다. 몇 달 뒤 사람과 다른 에이전트가 읽는다. 핵심 주장, 판정 기준, 범위의 승인을 대신하지 않는다.',
+      recordDecisionShape,
+      handle('record_decision', (a) => {
+        checkClaims(ctx.claims, a.claims);
+        const replaces = a.replaces ?? null;
+        if (replaces !== null) {
+          s.decisions.requireReplaceable(projectId, replaces);
+        }
+        return `결정 ${s.decisions.add(projectId, { ...a, replaces, source: 'chat', jobId }).id}로 남겼습니다.`;
+      }),
     ),
     save_verification: tool(
       'save_verification',

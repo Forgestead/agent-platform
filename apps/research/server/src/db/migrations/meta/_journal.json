@@ -127,6 +127,13 @@
       "when": 1798129831952,
       "tag": "0017_study_care",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1798130635603,
+      "tag": "0018_study_memory",
+      "breakpoints": true
     }
   ]
 }

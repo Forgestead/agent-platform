@@ -19,7 +19,9 @@ import {
   WORKER_ROLES,
   type WorkerRole,
 } from '../api/harness.ts';
+import type { Alternative } from '../api/study.ts';
 import { FIND_PAPERS_ABOUT, findPapersShape, type PaperQuery } from '../reference/paper-lookup.ts';
+import { FIND_RECORDS_ABOUT, findRecordsShape, type RecordQuery } from './find-records.ts';
 
 /** 하네스 앱 안 MCP 서버 이름. 도구 이름은 `mcp__harness__<도구>`. */
 export const HARNESS_SERVER = 'harness';
@@ -36,6 +38,8 @@ export const HARNESS_TOOL_NAMES = [
   'file_audit',
   'file_gate',
   'find_papers',
+  'find_records',
+  'record_decision',
 ] as const;
 export type HarnessToolName = (typeof HARNESS_TOOL_NAMES)[number];
 
@@ -62,6 +66,7 @@ export interface HarnessToolHost {
     proposal: string;
     claims: string[];
     options: ApprovalOption[];
+    replaces: number | null;
   }): string;
   noteFollowup(input: { title: string; reason: string }): string;
   submitWork(input: Submission): string;
@@ -80,6 +85,17 @@ export interface HarnessToolHost {
   /** 관문의 확인 자료. */
   fileGate(input: GateBrief): string;
   findPapers(query: PaperQuery): string;
+  findRecords(query: RecordQuery): string;
+  recordDecision(input: DecisionArgs): string;
+}
+
+export interface DecisionArgs {
+  readonly title: string;
+  readonly outcome: string;
+  readonly reason: string;
+  readonly alternatives: Alternative[];
+  readonly claims: string[];
+  readonly replaces: number | null;
 }
 
 /** 모든 도구를 거절하는 바탕. 역할마다 쓰는 것만 덮는다. */
@@ -99,6 +115,8 @@ export function refusingHost(reason: string): HarnessToolHost {
     fileAudit: refuse,
     fileGate: refuse,
     findPapers: refuse,
+    findRecords: refuse,
+    recordDecision: refuse,
   };
 }
 
@@ -120,6 +138,23 @@ function wrap<A>(name: HarnessToolName, work: (args: A) => string | Promise<stri
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 const ids = z.array(z.string().trim().min(1).max(20)).max(20);
+
+/** 결정 하나의 칸. `record_decision`, `submit_work`, 대화의 기록 도구가 함께 쓴다. */
+export const decisionShape = {
+  title: text(120).describe('무엇을 정했는가. 예: 비교군'),
+  outcome: text(400).describe('고른 것'),
+  reason: text(1000).describe('그것을 고른 까닭. 근거 파일이나 논문이 있으면 함께'),
+  alternatives: z
+    .array(z.object({ text: text(200), why: text(400).describe('버린 까닭') }))
+    .max(6)
+    .describe('견줘 보고 버린 길. 없으면 빈 목록'),
+};
+
+export const recordDecisionShape = {
+  ...decisionShape,
+  claims: ids.describe('걸린 주장(H)이나 범위(SC). 전체에 걸리면 빈 목록'),
+  replaces: z.number().int().positive().optional().describe('이 결정이 뒤집는 앞의 결정 번호'),
+};
 
 const issueShape = z.object({
   id: text(20).describe('문제 번호. 예: V1'),
@@ -166,8 +201,11 @@ export function createHarnessServer(host: HarnessToolHost, names: readonly Harne
           .max(4)
           .optional()
           .describe('고를 길이 여럿일 때의 선택지. 권하는 것을 맨 앞에 둔다'),
+        replaces: z.number().int().positive().optional().describe('이 요청이 뒤집는 앞의 결정 번호'),
       },
-      wrap('request_approval', (a) => host.requestApproval({ ...a, claims: a.claims ?? [], options: a.options ?? [] })),
+      wrap('request_approval', (a) =>
+        host.requestApproval({ ...a, claims: a.claims ?? [], options: a.options ?? [], replaces: a.replaces ?? null }),
+      ),
     ),
     note_followup: tool(
       'note_followup',
@@ -190,8 +228,13 @@ export function createHarnessServer(host: HarnessToolHost, names: readonly Harne
           .array(z.object({ id: text(20), answer: text(2000) }))
           .max(50)
           .describe('수정 차례면 요청 번호마다 무엇을 고쳤는가'),
+        decisions: z
+          .array(z.object(decisionShape))
+          .max(5)
+          .optional()
+          .describe('하면서 정한 방법과 버린 길. 나중에 까닭을 물을 만한 것만. 사소한 구현은 적지 않는다'),
       },
-      wrap('submit_work', (a) => host.submitWork(a)),
+      wrap('submit_work', (a) => host.submitWork({ ...a, decisions: a.decisions ?? [] })),
     ),
     start_run: tool(
       'start_run',
@@ -290,6 +333,18 @@ export function createHarnessServer(host: HarnessToolHost, names: readonly Harne
       FIND_PAPERS_ABOUT,
       findPapersShape,
       wrap('find_papers', (a) => host.findPapers(a)),
+    ),
+    find_records: tool(
+      'find_records',
+      FIND_RECORDS_ABOUT,
+      findRecordsShape,
+      wrap('find_records', (a) => host.findRecords(a)),
+    ),
+    record_decision: tool(
+      'record_decision',
+      '연구를 진행하면서 스스로 정한 것을 까닭, 버린 대안과 함께 남긴다. 몇 달 뒤 다른 에이전트가 읽는다. 연구자의 승인이 필요한 것은 request_approval 로 묻는다.',
+      recordDecisionShape,
+      wrap('record_decision', (a) => host.recordDecision({ ...a, replaces: a.replaces ?? null })),
     ),
   };
   // 도구 정의를 미뤄 싣지 않는다(ToolSearch 를 거치지 않고 바로 보이게)

@@ -45,6 +45,10 @@ export interface GitOps {
   removeWorktree(root: string, path: string): Promise<void>;
   /** 작업 트리에서 바뀐 파일(새 파일, 지운 파일 포함). */
   changedFiles(worktree: string): Promise<string[]>;
+  /** 그 폴더들에서 git 이 무시하는 파일. */
+  ignoredFiles(worktree: string, dirs: readonly string[]): Promise<string[]>;
+  /** 그 자리에 두면 git 이 무시할 경로만 고른다. */
+  wouldIgnore(worktree: string, paths: readonly string[]): Promise<string[]>;
   /** 전부 스테이징하고 커밋한다. 훅이 돈다(건너뛰지 않는다, R9). */
   commitAll(worktree: string, message: string): Promise<CommitResult>;
   namesBetween(worktree: string, base: string, head: string): Promise<string[]>;
@@ -124,6 +128,24 @@ export class LocalGit implements GitOps {
 
   async changedFiles(worktree: string): Promise<string[]> {
     return parsePorcelain(await must(['status', '--porcelain=v1', '-z', '--untracked-files=all'], worktree));
+  }
+
+  async ignoredFiles(worktree: string, dirs: readonly string[]): Promise<string[]> {
+    const out = await must(['ls-files', '--others', '--ignored', '--exclude-standard', '-z', '--', ...dirs], worktree);
+    return out.split('\0').filter((p) => p !== '');
+  }
+
+  async wouldIgnore(worktree: string, paths: readonly string[]): Promise<string[]> {
+    const found: string[] = [];
+    // 인자 길이 상한에 걸리지 않게 나눠 묻는다. 하나도 무시하지 않으면 1 로 끝난다
+    for (let i = 0; i < paths.length; i += 200) {
+      const r = await git(['-c', 'core.quotePath=false', 'check-ignore', '--', ...paths.slice(i, i + 200)], worktree);
+      if (r.code > 1) {
+        throw new Error(`git check-ignore 실패: ${r.err.trim().slice(0, 300)}`);
+      }
+      found.push(...r.out.split('\n').filter((p) => p !== ''));
+    }
+    return found;
   }
 
   async commitAll(worktree: string, message: string): Promise<CommitResult> {

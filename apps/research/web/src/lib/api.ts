@@ -29,6 +29,7 @@ import type {
 import { PLATFORMS_PATH } from '@api/peers.ts';
 import type { CandidateState, ChatMode, CloseReason, JobKind, Stage, Verdict } from '@api/research.ts';
 import type { SetupBrief, SetupView } from '@api/setup.ts';
+import type { AttemptsView, BackupView, JournalView, ResearchMap } from '@api/study.ts';
 import type {
   AcceptView,
   ActiveJobsView,
@@ -318,6 +319,10 @@ export const api = {
   },
 
   /** 에이전트(하네스): 자동 진행, 말하기, 작업, 승인, 실험 실행, 기준 문서, 연구 폴더 파일(읽기만). */
+  backup: {
+    view: (signal?: AbortSignal) => get<BackupView>('/api/system/backup', signal),
+    run: () => post<BackupView>('/api/system/backup'),
+  },
   harness: {
     status: (projectId: number, signal?: AbortSignal) => get<HarnessStatusView>(`/api/projects/${projectId}/harness`, signal),
     settings: (projectId: number, patch: { autoMerge?: boolean; executor?: string; models?: RoleModels }) =>
@@ -340,6 +345,11 @@ export const api = {
       get<CheckNote[]>(`/api/projects/${projectId}/harness/approvals/${approvalId}/checks`, signal),
     brief: (projectId: number, approvalId: number) =>
       post<{ ok: boolean }>(`/api/projects/${projectId}/harness/approvals/${approvalId}/brief`),
+    map: (projectId: number, signal?: AbortSignal) => get<ResearchMap>(`/api/projects/${projectId}/harness/map`, signal),
+    attempts: (projectId: number, signal?: AbortSignal) => get<AttemptsView>(`/api/projects/${projectId}/harness/attempts`, signal),
+    journal: (projectId: number, month: string | null, signal?: AbortSignal) =>
+      get<JournalView>(`/api/projects/${projectId}/harness/journal${month === null ? '' : `?month=${enc(month)}`}`, signal),
+    journalUrl: (projectId: number, month: string) => `/api/projects/${projectId}/harness/journal.md?month=${enc(month)}`,
     governance: (projectId: number, signal?: AbortSignal) => get<GovernanceView>(`/api/projects/${projectId}/harness/governance`, signal),
     claims: (projectId: number, signal?: AbortSignal) => get<ClaimStatus[]>(`/api/projects/${projectId}/harness/claims`, signal),
     say: (projectId: number, text: string) =>

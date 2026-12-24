@@ -5,7 +5,7 @@ import { appUrl } from '@forgestead/contract/base.ts';
 import { ago, fullTime, span, stripKind } from '../../lib/format.ts';
 import { useNow } from '../../lib/resource.ts';
 import { navigate } from '../../lib/router.ts';
-import { Empty, JobBadge, RecordChips, recordHref } from '../../ui/bits.tsx';
+import { AppLink, Empty, JobBadge, RecordChips, recordHref } from '../../ui/bits.tsx';
 import { Clock } from '../../ui/icons.tsx';
 
 /** 작업 종류 -> 그 작업의 결과가 보이는 곳. */
@@ -46,6 +46,10 @@ export function TimelineCard({ timeline }: { readonly timeline: readonly Timelin
         </span>
         최근 활동
         <span className="sub">작업마다 한 줄</span>
+        <span className="sp" />
+        <AppLink href="/?view=journal" className="btn sm">
+          연구 일지
+        </AppLink>
       </h2>
       {timeline.length === 0 ? (
         <Empty small title="아직 활동이 없습니다">

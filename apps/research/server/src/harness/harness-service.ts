@@ -26,6 +26,7 @@ import { insideRoot } from '../project/paths.ts';
 import { agentGuide, type HarnessContext, mainSnapshot, runAgent } from './agent-run.ts';
 import { AuditService } from './audit.ts';
 import type { AuditStore } from './audit-store.ts';
+import { decisionLines } from './decisions.ts';
 import { executorFrom } from './executor.ts';
 import { claimsProblem, judgeCriteria, targetClaims } from './goal.ts';
 import { hasGovernance } from './governance.ts';
@@ -48,6 +49,10 @@ interface ManagerInput {
 const NOTICE_HEAD = '[플랫폼 알림]';
 /** 스스로 도는 한 바퀴에 맡기는 작업의 최대 수. */
 const TASKS_PER_ROUND = 2;
+/** 이보다 오래 말이 없었으면 Manager 세션을 잇지 않고, 기록에서 지금 상태를 읽어 새로 시작한다. */
+const STALE_SESSION_MS = 3 * 86_400_000;
+const DECISIONS_SHOWN = 12;
+
 /**
  * 연구 하네스의 바깥 입구: Manager 대화, 승인, 작업 취소, 설정, 화면 조회. 작업 하나의 흐름은 {@link TaskFlow} 가 한다.
  */
@@ -331,6 +336,9 @@ export class HarnessService {
         return `작업 #${task.id}을 ${a.role}에게 맡겼습니다. 끝나면 검증을 거쳐 알려 줍니다.`;
       },
       requestApproval: (a) => {
+        if (a.replaces !== null) {
+          this.#c.decisions.requireReplaceable(projectId, a.replaces, true);
+        }
         const row = s.addApproval({ projectId, taskId: null, ...a });
         this.audits.prepare(row);
         s.addMessage(projectId, 'system', `승인 요청 #${row.id}(${row.kind}): ${row.title}`);
@@ -340,7 +348,15 @@ export class HarnessService {
         const row = s.addFollowup(projectId, null, a.title, a.reason);
         return `후속 후보 #${row.id}로 남겼습니다.`;
       },
+      recordDecision: (a) => {
+        if (a.replaces !== null) {
+          this.#c.decisions.requireReplaceable(projectId, a.replaces);
+        }
+        const row = this.#c.decisions.add(projectId, { ...a, source: 'manager', jobId: job.id });
+        return `결정 ${row.id}로 남겼습니다.`;
+      },
       findPapers: (q) => this.#c.findPapers(projectId, q),
+      findRecords: (q) => this.#c.findRecords(projectId, q),
     };
     const context = this.#managerContext(projectId, snap);
     const result = await runAgent(this.#c, ctx, {
@@ -351,7 +367,8 @@ export class HarnessService {
       appendSystemPrompt: `${systemPrompt('manager', await agentGuide(this.#c, root, 'manager'), snap)}\n\n${context}`,
       host,
       // 스스로 고르는 차례는 긴 대화를 끌고 가지 않고 기록에서 지금 상태를 읽어 새로 시작한다
-      session: round === null ? managerSessionId : null,
+      // 오래된 세션도 잇지 않는다(그 사이 바뀐 것과 섞인다)
+      session: round === null && !this.#stale(projectId) ? managerSessionId : null,
       allowProtected: false,
     });
     if (round === null) {
@@ -367,16 +384,24 @@ export class HarnessService {
     return result;
   }
 
-  /** Manager 가 매 차례 아는 것: 열린 작업, 기다리는 승인. */
+  /** Manager 가 마지막으로 말한 지 오래됐다. */
+  #stale(projectId: number): boolean {
+    const last = this.#c.store.messages(projectId, 100).findLast((m) => m.author === 'manager');
+    return last !== undefined && Date.now() - last.createdAt > STALE_SESSION_MS;
+  }
+
+  /** Manager 가 매 차례 아는 것: 열린 작업, 기다리는 승인, 유효한 결정. */
   #managerContext(projectId: number, snap: GovernanceView): string {
     const tasks = this.#c.store.tasks(projectId, 30);
     const open = tasks.filter((t) => !TERMINAL_TASK_STATES.includes(t.state));
     const recent = tasks.filter((t) => TERMINAL_TASK_STATES.includes(t.state)).slice(0, 8);
     const pending = this.#c.store.approvals(projectId, 30).filter((a) => a.state === 'PENDING');
+    const decisions = this.#c.decisions.valid(projectId).slice(0, DECISIONS_SHOWN);
     return [
       '<플랫폼 상태>',
       this.loop.mode(projectId) === 'PAUSED' ? '연구자가 일시정지했다. 맡긴 작업은 재개한 뒤에 시작한다.' : '',
       this.loop.brief(projectId, snap),
+      `유효한 결정(최근 것부터, 나머지는 find_records):\n${decisions.length === 0 ? '- 없음' : decisions.map(decisionLines).join('\n')}`,
       `열린 작업:\n${open.length === 0 ? '- 없음' : open.map(taskLine).join('\n')}`,
       `최근 끝난 작업:\n${recent.length === 0 ? '- 없음' : recent.map(taskLine).join('\n')}`,
       `기다리는 승인:\n${pending.length === 0 ? '- 없음' : pending.map((a) => `- #${a.id} ${a.kind}: ${a.title}`).join('\n')}`,
@@ -400,6 +425,7 @@ export class HarnessService {
       comment?.trim() === '' ? null : (comment?.trim() ?? null),
       picked === undefined || !approved ? null : choice,
     );
+    this.#c.decisions.fromApproval(row);
     const verdict = !approved ? '거절' : picked === undefined ? '승인' : `「${picked.label}」로 결정`;
     if (row.kind === 'protected-change' && row.taskId !== null) {
       const task = s.task(row.taskId);

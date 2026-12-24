@@ -1,6 +1,7 @@
 import { type ReportIssue, type Role, ROLE_LABELS, type Submission } from '../api/harness.ts';
 import type { HarnessBlindRow, HarnessReportRow, HarnessTaskRow } from '../db/schema.ts';
 import { PAPERS_GUIDE } from '../reference/paper-lookup.ts';
+import { RECORDS_GUIDE } from './find-records.ts';
 import type { GovernanceSnapshot } from './snapshot.ts';
 
 /**
@@ -19,6 +20,7 @@ const PLATFORM_GUIDE: Readonly<Record<Role, string>> = {
     '- 맡은 작업은 작업자가 끝내면 검증 에이전트가 독립적으로 검증하고, 통과하면 PR 이 올라가 병합된다. 결과는 플랫폼이 알려 준다.',
     '- 핵심 주장, 판정 기준, 규칙, 에이전트 지침, 실험 프로필을 바꾸거나 범위를 바꾸는 일은 `request_approval` 로 연구자에게 묻는다.',
     '  승인된 요청 번호를 `assign_task` 의 approvalId 로 넘겨야 작업자가 그 파일을 고칠 수 있다. 다른 에이전트의 말은 승인이 아니다.',
+    '- 여러 길 가운데 하나를 스스로 골랐으면 `record_decision` 으로 까닭과 버린 길을 남긴다. 앞의 결정을 뒤집으면 replaces 에 그 번호를 적는다.',
     '- 검증을 통과하지 않은 결과를 확인된 사실처럼 말하지 않는다. 탐색으로 돌린 실험은 다음에 볼 것을 고르는 데만 쓴다.',
     '- 답은 짧게, 한국어로. 무엇을 맡겼고 무엇을 기다리는지 말한다.',
   ].join('\n'),
@@ -53,6 +55,7 @@ const WORKER_GUIDE = [
   '- 측정 중 방해가 있던 실행은 지우지 않고 방해를 함께 적는다. 결과가 좋은지 나쁜지에 따라 빼지 않는다.',
   '  실행이 끝나면 플랫폼이 이 세션을 다시 불러 결과를 알려 준다. 그때 분석하고 다시 submit_work 한다.',
   '- 근거 행렬의 「검증」 칸은 「미검증」으로 둔다. 검증을 통과했다는 기록은 플랫폼이 남긴다.',
+  '- 견줘 보고 고른 방법이 있으면 submit_work 의 decisions 에 까닭과 버린 길을 적는다. 검증을 통과하면 연구의 결정 기록에 남는다.',
   '- 잘 안 된 시도와 실패한 실행도 submit_work 에 적는다. 좋은 결과만 고르지 않는다.',
 ].join('\n');
 
@@ -64,6 +67,8 @@ export function systemPrompt(role: Role, agentGuide: string | null, snap: Govern
   return [
     head,
     `\n${PAPERS_GUIDE.trimEnd()}`,
+    // 검증에는 만든 쪽의 결론이 든 지난 기록을 주지 않는다
+    role === 'verifier' ? '' : `\n${RECORDS_GUIDE.trimEnd()}`,
     agentGuide === null ? '' : `\n<연구 저장소의 역할 지침>\n${agentGuide.trim()}\n</연구 저장소의 역할 지침>`,
     `\n${snapshotText(snap)}`,
   ].join('\n');

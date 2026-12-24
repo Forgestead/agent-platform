@@ -280,6 +280,7 @@ export class HarnessStore {
     proposal: string;
     claims?: string[];
     options?: ApprovalOption[];
+    replaces?: number | null;
   }): HarnessApprovalRow {
     const row = this.#db.insert(harnessApproval).values(input).returning().get();
     this.#events.publish(input.projectId, 'h-approval', row.id);

@@ -9,6 +9,7 @@ import { app, useApp, useProject } from '../lib/store.ts';
 import { X } from '../ui/icons.tsx';
 import { confirmAsk, Modal } from '../ui/Modal.tsx';
 import { toast } from '../ui/toast.tsx';
+import { Backup } from './Backup.tsx';
 import { CloseStudy, reopenStudy } from './CloseStudy.tsx';
 import { closeDialog, useDialog } from './dialogs.ts';
 import { NewProjectForm, ProjectChoice } from './NewProject.tsx';
@@ -246,6 +247,7 @@ function SettingsBody({ project }: { readonly project: ProjectView }) {
           {err}
         </div>
       )}
+      <Backup />
       <CloseStudy project={project} />
       <Unregister project={project} />
       <div className="dlg-actions">

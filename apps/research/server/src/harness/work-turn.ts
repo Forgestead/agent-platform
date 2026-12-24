@@ -50,6 +50,7 @@ export function workerHost(c: HarnessContext, task: HarnessTaskRow, onSubmit: (s
   return {
     ...refusingHost('이 역할은 쓸 수 없는 도구입니다.'),
     findPapers: (q) => c.findPapers(task.projectId, q),
+    findRecords: (q) => c.findRecords(task.projectId, q),
     submitWork: (sub) => {
       for (const id of sub.awaitRuns) {
         const run = c.store.run(id);
