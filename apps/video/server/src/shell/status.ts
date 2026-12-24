@@ -8,7 +8,7 @@ import type { Services } from '../boot/services.ts';
 import type { ProjectRow } from '../db/schema.ts';
 import { stageOf } from '../jobs/views.ts';
 
-const STAGE_SCREENS: Readonly<Record<StageName, ProjectScreen>> = { PLAN: 'plan', SCRIPT: 'script', SCENES: 'scenes' };
+export const STAGE_SCREENS: Readonly<Record<StageName, ProjectScreen>> = { PLAN: 'plan', SCRIPT: 'script', SCENES: 'scenes' };
 const LECTURE_KINDS: ReadonlySet<string> = new Set(['TOPICS', 'EPISODE', 'RENDER', 'UPLOAD']);
 
 /** 통합 틀에 내는 상태. */
@@ -39,7 +39,8 @@ export function shellStatus(s: Services): Status {
       place: '플랫폼 관리',
     });
   }
-  const paused = [s.queue, s.chatQueue].map((q) => q.status()).find((q) => q.pausedUntil !== null);
+  const queue = s.queue.status();
+  const paused = queue.pausedUntil === null ? undefined : queue;
   const plan = s.plan();
   return buildStatus({
     health: {

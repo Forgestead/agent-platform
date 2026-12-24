@@ -145,9 +145,10 @@ describe('주소의 세션', () => {
   test('처음 선택할 세션: 주소(목록에 있을 때) → 대표 세션 → 맨 위, 지워진 세션은 빼고', () => {
     const ov = { sessions, activeId: 7 };
     expect(initialSession('#s=3', ov)).toBe(3);
-    expect(initialSession('#s=99', ov)).toBe(7);
+    expect(initialSession('#s=99', ov)).toBe(99);
     expect(initialSession('', { sessions, activeId: null })).toBe(3);
     expect(initialSession('#ref=acme%2Fshop%2312', { sessions, activeId: null })).toBe(3);
+    expect(initialSession('#s=99', ov, 99)).toBe(7);
     expect(initialSession('', ov, 7)).toBe(3);
     expect(initialSession('#s=3', { sessions, activeId: null }, 3)).toBe(7);
     expect(initialSession('', { sessions: [], activeId: null })).toBeNull();

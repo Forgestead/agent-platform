@@ -2,7 +2,8 @@ import { existsSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import type { JobContext, JobQueue } from '@forgestead/agent-core/jobs/queue.ts';
+import type { JobLanes } from '@forgestead/agent-core/jobs/lanes.ts';
+import type { JobContext } from '@forgestead/agent-core/jobs/queue.ts';
 import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 import { cleanEnv } from '@forgestead/agent-core/platform/child-env.ts';
 
@@ -22,7 +23,7 @@ export interface YouTubeHandlerDeps {
   readonly youtube: YouTubeService;
 }
 
-export function registerYouTubeHandlers(queue: JobQueue, deps: YouTubeHandlerDeps): void {
+export function registerYouTubeHandlers(queue: JobLanes, deps: YouTubeHandlerDeps): void {
   queue.handle('UPLOAD', (job, ctx) => uploadJob(deps, job, ctx));
 }
 

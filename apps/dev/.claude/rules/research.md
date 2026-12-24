@@ -36,8 +36,7 @@ paths:
 
 루틴 파일:
 
-- `routine/routine.ts`: 순수 함수.
-  `isDue`, `nextRun`, `normalize` 가 있다.
+- `routine/routine.ts`: 순수 함수 `normalize`, `projectList`. 돌릴 때의 판정 `isDue`, `nextRun` 은 core `platform/timetable.ts` 다.
 - `routine-store.ts`
 - `routine-service.ts`
 
@@ -164,7 +163,7 @@ paths:
 
 ## 루틴
 
-**루틴**을 돌릴지는 `routine.ts` 의 `isDue` 가 정한다. 아래를 모두 만족해야 돈다.
+**루틴**을 돌릴지는 core `platform/timetable.ts` 의 `isDue` 가 정한다. 아래를 모두 만족해야 돈다.
 
 - 오늘이 대상 요일이다.
 - 예약 시각이 지났다.

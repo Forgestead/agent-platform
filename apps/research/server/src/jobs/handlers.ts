@@ -14,9 +14,11 @@ import {
   chatGuide,
   chatPrompt,
   comparePrompt,
+  newPapersPrompt,
   overviewPrompt,
   planPrompt,
   replanPrompt,
+  runningGuide,
   runPrompt,
   searchPrompt,
   statusPrompt,
@@ -36,7 +38,12 @@ export interface JobInputs {
   readonly OVERVIEW: { readonly projectId: number };
   readonly ANALYZE: { readonly projectId: number; readonly referenceId: number };
   readonly COMPARE: { readonly projectId: number };
-  readonly SEARCH: { readonly projectId: number; readonly keywords: readonly string[] };
+  readonly SEARCH: {
+    readonly projectId: number;
+    readonly keywords: readonly string[];
+    /** 새 논문 자동 검색이면 이 날(`YYYY-MM-DD`) 뒤에 나온 것만. */
+    readonly since?: string;
+  };
   readonly CHAT: { readonly projectId: number; readonly message: string };
   readonly CHAT_RUN: { readonly projectId: number; readonly message: string };
   readonly EXP_PLAN: { readonly projectId: number; readonly idea?: string; readonly experimentId?: number; readonly feedback?: string };
@@ -57,6 +64,8 @@ export interface HandlerDeps {
   readonly run: RunClaude;
   readonly model: string | null;
   readonly effort: string | null;
+  /** 연구 폴더에서 지금 도는 작업(연구실 작업은 작업 트리에서 돌아 뺀다). 대화가 긴 작업과 나란히 돌므로 무엇이 도는지 알려 준다. */
+  readonly runningJobs?: (projectId: number) => readonly Job[];
   /** 샌드박스 셸의 git 사용자(기본: 호스트의 git 전역 설정에서 이름과 메일만). */
   readonly gitIdentity?: () => GitIdentity;
   /** 샌드박스 셸이 읽지도 쓰지도 못하게 더 막는 절대 경로(`RequestArgs.shellDenyPaths`). */
@@ -92,7 +101,18 @@ export class Handlers {
       }
       case 'SEARCH': {
         const input = job.input as JobInputs['SEARCH'];
-        return this.#once(job, ctx, kind, input.projectId, searchPrompt(input.keywords), null, null);
+        const prompt =
+          input.since === undefined
+            ? searchPrompt(input.keywords)
+            : newPapersPrompt(
+                input.keywords,
+                input.since,
+                s.candidates
+                  .list(input.projectId)
+                  .sort((a, b) => b.id - a.id)
+                  .map((c) => c.title),
+              );
+        return this.#once(job, ctx, kind, input.projectId, prompt, null, null);
       }
       case 'CHAT':
       case 'CHAT_RUN':
@@ -163,6 +183,12 @@ export class Handlers {
     if (joined > 0) {
       ctx.emit('INFO', `대화 맥락을 실험 ${joined}개에 이었습니다(대화 세션의 갈래).`);
     }
+  }
+
+  /** 대화 옆에서 도는 작업(자기 자신은 뺀다). */
+  #runningNote(job: Job): string {
+    const { projectId } = job.input as JobInputs['CHAT'];
+    return runningGuide((this.#deps.runningJobs?.(projectId) ?? []).filter((j) => j.id !== job.id).map((j) => j.title));
   }
 
   async #plan(job: Job, ctx: JobContext): Promise<JobResult> {
@@ -258,7 +284,7 @@ export class Handlers {
       experiments: s.experiments.list(projectId),
     });
     // 대화는 파일을 고치고(「실행」은 명령도 돌린다) 무엇을 할 수 있고 무엇은 못 하는지 안내를 덧붙인다
-    const appendSystemPrompt = kind === 'CHAT' || kind === 'CHAT_RUN' ? `${context}\n${chatGuide(kind)}` : context;
+    const appendSystemPrompt = kind === 'CHAT' || kind === 'CHAT_RUN' ? `${context}\n${chatGuide(kind)}${this.#runningNote(job)}` : context;
     // 샌드박스 실행은 그 실행에만 쓰는 임시 폴더를 준다(run-temp.ts). 셸의 git 설정도 그 안에 만든다(shell-git.ts)
     const tempDir = KINDS[kind].sandbox ? makeRunTempDir() : null;
     try {

@@ -196,7 +196,7 @@ export class HarnessService {
     });
     s.updateSettings(projectId, { managerSessionId: result.sessionId });
     s.addMessage(projectId, 'manager', result.text.trim() === '' ? '(답 없음)' : result.text, job.id);
-    // 맡긴 작업은 Manager 차례가 끝난 뒤 줄에 넣는다(작업 줄은 한 번에 하나씩 돈다)
+    // 맡긴 작업은 Manager 차례가 끝난 뒤 줄에 넣는다(차례가 실패하면 시작하지 않는다)
     for (const id of assigned) {
       this.flow.submitWork(s.task(id), 'start');
     }

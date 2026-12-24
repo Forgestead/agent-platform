@@ -57,6 +57,13 @@
       "when": 1797946223701,
       "tag": "0007_maintain",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798085660467,
+      "tag": "0008_paper_watch",
+      "breakpoints": true
     }
   ]
 }

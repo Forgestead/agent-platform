@@ -3,8 +3,9 @@ import { join } from 'node:path';
 
 import type { PlanUsage } from '@forgestead/agent-core/api/usage.ts';
 import { contrast, readTokenBlocks } from '@forgestead/agent-core/product/tokens.ts';
-import { parseManifest, parseStatus } from '@forgestead/contract/parse.ts';
+import { parseManifest, parseSearch, parseStatus } from '@forgestead/contract/parse.ts';
 import { blockedOnPhone } from '@forgestead/contract/phone.ts';
+import type { SearchResult } from '@forgestead/contract/search.ts';
 import type { Status } from '@forgestead/contract/status.ts';
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 
@@ -112,4 +113,47 @@ test('소개서의 포인트 색은 화면의 --accent 와 같고, 글자와 단
     expect(contrast(token('--accent'), token('--surface'))).toBeGreaterThanOrEqual(4.5);
     expect(contrast(token('--accent'), token('--accent-ink'))).toBeGreaterThanOrEqual(theme === 'light' ? 4.5 : 3);
   }
+});
+
+async function search(q: string): Promise<SearchResult> {
+  const parsed = parseSearch(await r.json('GET', `/api/shell/search?q=${encodeURIComponent(q)}`, undefined, 200));
+  if (!parsed.ok) {
+    throw new Error(parsed.problems.join('\n'));
+  }
+  return parsed.value;
+}
+
+test('검색: 문헌, 실험, 발견, 할 일, 대화, 연구실 작업을 찾아 그것을 여는 화면으로 보낸다', async () => {
+  const p = await r.project('배치 연구');
+  const ref = r.s.references.addLinkOnly(p.id, { title: 'Dropout as Regularization', authors: ['Kim'] }, '메모');
+  const exp = r.s.experiments.propose(p.id, { ...plan, hypothesis: 'dropout 을 줄이면 빨라진다' });
+  r.s.records.addFinding(p.id, { text: 'Dropout 은 0.1 이 낫다', sourceKind: 'CHAT', sourceId: null });
+  r.s.records.addTodo(p.id, 'dropout 표 만들기', 'USER');
+  const task = r.s.harnessStore.createTask({
+    projectId: p.id,
+    role: 'analysis',
+    title: '표 정리',
+    goal: 'dropout 결과를 표로',
+    claims: [],
+    acceptance: 'a',
+    approvalId: null,
+  });
+  r.respond(() => Promise.resolve({ text: '답: DROPOUT 은 규제 방법입니다' }));
+  const chat = r.s.jobs.chat(p.id, '이게 뭐야?', 'WEB');
+  await r.idle();
+
+  const found = await search('dropout');
+  expect(found.hits.map((h) => [h.kind, h.title, h.href]).sort()).toEqual(
+    [
+      ['문헌', 'Dropout as Regularization', `/literature?project=${p.id}&ref=${ref.id}`],
+      ['실험', '실험 01: 배치 크기', `/experiments?project=${p.id}&id=${exp.id}`],
+      ['발견', 'Dropout 은 0.1 이 낫다', `/?project=${p.id}`],
+      ['할 일', 'dropout 표 만들기', `/?project=${p.id}`],
+      ['연구실 작업', '표 정리', `/lab?project=${p.id}&task=${task.id}`],
+      ['대화', '이게 뭐야?', `/chat?project=${p.id}&job=${chat.id}`],
+    ].sort(),
+  );
+  expect(found.hits.find((h) => h.kind === '실험')?.snippet).toBe('dropout 을 줄이면 빨라진다');
+  expect((await search('없는말')).total).toBe(0);
+  expect((await search('')).total).toBe(0);
 });

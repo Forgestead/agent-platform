@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import type { PlanUsage } from '@forgestead/agent-core/api/usage.ts';
 import { contrast, readTokenBlocks } from '@forgestead/agent-core/product/tokens.ts';
-import { parseManifest, parseStatus } from '@forgestead/contract/parse.ts';
+import { parseManifest, parseSearch, parseStatus } from '@forgestead/contract/parse.ts';
 import { blockedOnPhone } from '@forgestead/contract/phone.ts';
 import type { Status } from '@forgestead/contract/status.ts';
 import { afterEach, expect, test } from 'bun:test';
@@ -104,4 +104,35 @@ test('소개서의 포인트 색은 화면의 --accent 와 같고, 글자와 단
     expect(contrast(token('--accent'), token('--surface'))).toBeGreaterThanOrEqual(4.5);
     expect(contrast(token('--accent'), token('--accent-ink'))).toBeGreaterThanOrEqual(theme === 'light' ? 4.5 : 3);
   }
+});
+
+test('검색: 프로젝트, 설명, 기획, 강의 편, 채팅을 찾아 그것을 여는 화면으로 보낸다', async () => {
+  h = harness();
+  const search = async (q: string) => {
+    const parsed = parseSearch(await (await client(h).get(`/api/shell/search?q=${encodeURIComponent(q)}`)).json());
+    if (!parsed.ok) {
+      throw new Error(parsed.problems.join('\n'));
+    }
+    return parsed.value.hits.map((x) => [x.kind, x.title, x.place, x.href]).sort();
+  };
+  const p = h.projects.create('신제품 소개');
+  h.assets.writeBrief(p.id, 'a.md', '스케줄러를 쉽게 설명한다');
+  const job = h.stages.run(p.id, 'PLAN');
+  h.stages.save(p.id, 'PLAN', job.id, { ...samplePlan(1, '첫 기획'), goal: '스케줄러 이해' });
+  const lecture = h.projects.create('운영체제', { category: 'LECTURE' });
+  h.database.db
+    .insert(episode)
+    .values({ projectId: lecture.id, goal: 'g', covers: ['CPU 스케줄러'], targetSec: 180, number: 1, title: '하나', status: 'PLANNED' })
+    .run();
+  h.chat.send(lecture.id, '스케줄러 편을 늘려 줘');
+
+  expect(await search('스케줄러')).toEqual(
+    [
+      ['설명', 'a.md', '신제품 소개', `/projects/${p.id}/materials`],
+      ['기획', '신제품 소개 기획 v1', '신제품 소개', `/projects/${p.id}/plan`],
+      ['강의 영상', '1편: 하나', '운영체제', `/projects/${lecture.id}/lecture`],
+      ['채팅', '스케줄러 편을 늘려 줘', '운영체제', `/projects/${lecture.id}/lecture#chat`],
+    ].sort(),
+  );
+  expect(await search('신제품')).toContainEqual(['프로젝트', '신제품 소개', null, `/projects/${p.id}/materials`]);
 });

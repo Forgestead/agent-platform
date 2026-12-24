@@ -48,7 +48,7 @@ export function Turn({ t, projectId, highlight }: { readonly t: ChatTurn; readon
       <div className={`a st-${t.status.toLowerCase()}`}>
         {t.status === 'QUEUED' ? (
           <div className="a-wait">
-            <span className="spin" aria-hidden="true" /> 대기 중입니다. 앞 작업이 끝나면 답합니다.
+            <span className="spin" aria-hidden="true" /> 대기 중입니다. 앞 대화가 끝나면 답합니다.
           </div>
         ) : null}
         {t.status === 'RUNNING' && (t.answer === null || t.answer === '') ? (

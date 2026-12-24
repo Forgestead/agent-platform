@@ -7,15 +7,16 @@ import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import type { Hono } from 'hono';
 
 import { type Verdict, VERDICTS } from '../api/research.ts';
-import type { CsvView, ExperimentDetailView } from '../api/views.ts';
+import type { CsvChartView, CsvView, ExperimentDetailView, TextView } from '../api/views.ts';
 import type { Services } from '../boot/services.ts';
 import { commandTimeline } from '../experiment/commands.ts';
-import { contentTypeOf, csvPreview, listExperimentFiles, projectFile } from '../experiment/files.ts';
+import { csvChart } from '../experiment/csv-chart.ts';
+import { contentTypeOf, csvPreview, listExperimentFiles, projectFile, textPreview } from '../experiment/files.ts';
 import { experimentDir } from '../experiment/plan-md.ts';
 import { jsonBody, text } from './body.ts';
 import { experimentView, jobView } from './views.ts';
 
-/** 실험(목록, 상세, 새 실험, 승인, 피드백, 판정, 버리기)과 프로젝트 파일 내려주기, CSV 미리보기. */
+/** 실험(목록, 상세, 새 실험, 승인, 피드백, 판정, 버리기)과 프로젝트 파일 내려주기, 글, CSV 미리보기. */
 export function experimentRoutes(app: Hono, s: Services): void {
   app.get('/api/projects/:id/experiments', (c) => c.json(s.experiments.list(pathId(c.req.param('id'))).map(experimentView)));
 
@@ -87,12 +88,18 @@ export function experimentRoutes(app: Hono, s: Services): void {
     return new Response(Bun.file(file), { headers });
   });
 
-  app.get('/api/projects/:id/csv', (c) => {
-    const root = s.projects.requireFolder(pathId(c.req.param('id'))).root;
-    const path = c.req.query('path') ?? '';
+  const csvFile = (id: string, path: string): string => {
+    const { root } = s.projects.requireFolder(pathId(id));
     if (extname(path).toLowerCase() !== '.csv') {
       throw new InputError('CSV 파일만 표로 봅니다.');
     }
-    return c.json<CsvView>(csvPreview(projectFile(root, path)));
+    return projectFile(root, path);
+  };
+  app.get('/api/projects/:id/csv', (c) => c.json<CsvView>(csvPreview(csvFile(c.req.param('id'), c.req.query('path') ?? ''))));
+  app.get('/api/projects/:id/csv-chart', (c) => c.json<CsvChartView>(csvChart(csvFile(c.req.param('id'), c.req.query('path') ?? ''))));
+
+  app.get('/api/projects/:id/text', (c) => {
+    const { root } = s.projects.requireFolder(pathId(c.req.param('id')));
+    return c.json<TextView>(textPreview(projectFile(root, c.req.query('path') ?? '')));
   });
 }

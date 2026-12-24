@@ -4,7 +4,7 @@
  */
 import type { QueueView } from '@forgestead/agent-core/api/jobs.ts';
 
-import type { HarnessJobKind } from './harness.ts';
+import type { HarnessJobKind, SeriesLine } from './harness.ts';
 import type { MaintainChange } from './maintain.ts';
 import type {
   AddedBy,
@@ -47,6 +47,13 @@ export interface SystemView {
   readonly model: string | null;
   /** 이 프로세스를 띄운 시각(밀리초). 화면이 「재시작」 뒤 새 프로세스를 알아본다. */
   readonly startedAt: number;
+}
+
+/** 폴더 선택 창의 결과. 취소했으면 `path` 가 null. */
+export interface PickedFolderView {
+  readonly path: string | null;
+  /** 고른 폴더를 등록할 수 없는 이유. 등록할 수 있으면 null. */
+  readonly problem: string | null;
 }
 
 export interface ProjectView {
@@ -273,7 +280,7 @@ export interface FileView {
   readonly path: string;
   readonly name: string;
   readonly size: number;
-  readonly kind: 'image' | 'csv' | 'other';
+  readonly kind: 'image' | 'csv' | 'text' | 'other';
   readonly modifiedAt: number;
 }
 
@@ -284,6 +291,39 @@ export interface ExperimentDetailView {
   readonly runJob: JobView | null;
   /** 이 PC 에서 실행하지 못하는 이유(Windows). */
   readonly runBlocked: string | null;
+}
+
+/** 새 논문 자동 검색(프로젝트마다 하나). */
+export interface PaperWatchView {
+  readonly keywords: readonly string[];
+  /** 요일 키(`MON` ~ `SUN`). 비면 매일. */
+  readonly days: readonly string[];
+  /** `HH:mm`, 서버가 도는 PC 의 시간대. */
+  readonly runAt: string;
+  readonly enabled: boolean;
+  readonly nextRunAt: number | null;
+  readonly lastRunAt: number | null;
+  readonly lastStatus: JobView['status'] | null;
+  /** 지난번에 새로 찾은 후보 수. */
+  readonly lastFound: number;
+  /** 지난번에 시작하지 못했거나 실패한 이유. */
+  readonly lastError: string | null;
+}
+
+/** 글 파일 미리보기. 큰 파일은 로그면 끝, 그 밖은 앞만 싣는다. 바이너리면 `text` 가 null. */
+export interface TextView {
+  readonly text: string | null;
+  readonly size: number;
+  readonly part: 'all' | 'head' | 'tail';
+}
+
+/** csv 의 숫자 열로 그린 꺾은선. 그릴 만한 열이 없으면 `lines` 가 비어 있다. */
+export interface CsvChartView {
+  /** 가로축으로 쓴 열 이름. null 이면 행 번호. */
+  readonly x: string | null;
+  readonly lines: readonly SeriesLine[];
+  /** 파일이 커서 앞부분만 읽었다. */
+  readonly truncated: boolean;
 }
 
 export interface CsvView {
@@ -359,6 +399,7 @@ export type LiveMessage =
         | 'positioning'
         | 'reference'
         | 'candidate'
+        | 'paper-watch'
         | 'comparison'
         | 'experiment'
         | 'finding'

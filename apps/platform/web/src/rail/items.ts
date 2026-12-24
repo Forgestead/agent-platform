@@ -1,6 +1,7 @@
 import type { OverviewView, PlatformOverview } from '@api/overview.ts';
 
 import { levelOf, PLAIN_ICON, STATE_LABEL, usageOf, WINDOW_LABEL } from '../lib/overview.ts';
+import { isMac, SEARCH_HREF, searchKeyLabel } from '../lib/search.ts';
 
 /** 왼쪽 메뉴의 한 칸 */
 export interface RailItem {
@@ -20,6 +21,7 @@ export interface RailItem {
 
 const ICONS = {
   home: 'M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z',
+  search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4',
   notices: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4',
   mobile: 'M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 16 21H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3zM11 18h2',
   platforms:
@@ -48,7 +50,7 @@ export function railUsage(view: OverviewView | null, now: number): RailUsage | n
 }
 
 /**
- * 메뉴에 놓을 것: 홈, 설치된 플랫폼, 아래쪽에 틀의 화면. 설치하지 않은 플랫폼은 보이지 않는다.
+ * 메뉴에 놓을 것: 홈, 검색, 설치된 플랫폼, 아래쪽에 틀의 화면. 설치하지 않은 플랫폼은 보이지 않는다.
  * `last` 는 플랫폼마다 마지막에 보던 주소다. 다른 플랫폼에서 돌아오면 보던 자리로 가고, 그 플랫폼 안에서 누르면 첫 화면으로 간다.
  */
 export function railItems(
@@ -90,7 +92,11 @@ export function railItems(
     });
   const turns = platforms.reduce((n, p) => n + p.count, 0);
   return {
-    top: [own('home', '홈', '/', turns), ...platforms],
+    top: [
+      own('home', '홈', '/', turns),
+      { ...own('search', '검색', SEARCH_HREF), title: `검색 (${searchKeyLabel(isMac())})` },
+      ...platforms,
+    ],
     bottom: [
       own('notices', '알림', '/notices'),
       own('mobile', '모바일', '/mobile'),

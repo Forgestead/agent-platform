@@ -1,11 +1,11 @@
 import { DEFAULT_ALLOWED_DOMAINS } from '@api/research.ts';
 import type { ProjectView } from '@api/views.ts';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 
 import { api, errorText } from '../lib/api.ts';
 import { looksAbsolute, looksDomain } from '../lib/format.ts';
 import { app, useProject } from '../lib/store.ts';
-import { X } from '../ui/icons.tsx';
+import { Folder, X } from '../ui/icons.tsx';
 import { confirmAsk, Modal } from '../ui/Modal.tsx';
 import { toast } from '../ui/toast.tsx';
 import { closeDialog, useDialog } from './dialogs.ts';
@@ -31,12 +31,41 @@ function NewProjectForm() {
   const [overview, setOverview] = useState(true);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [picking, setPicking] = useState(false);
+  const picker = useRef<AbortController | null>(null);
+  // 등록 창을 닫으면 폴더 선택 창도 닫는다
+  useEffect(() => () => picker.current?.abort(), []);
+
+  const pick = async () => {
+    // 다시 누르면 앞의 창을 닫고 새로 띄운다(다른 창 뒤에 가려졌을 때)
+    picker.current?.abort();
+    const mine = new AbortController();
+    picker.current = mine;
+    setPicking(true);
+    setErr('');
+    try {
+      const r = await api.projects.pickFolder(mine.signal);
+      if (picker.current === mine && r.path !== null) {
+        setPath(r.path);
+        setErr(r.problem ?? '');
+      }
+    } catch (e) {
+      if (picker.current === mine && !mine.signal.aborted) {
+        setErr(errorText(e));
+      }
+    } finally {
+      if (picker.current === mine) {
+        picker.current = null;
+        setPicking(false);
+      }
+    }
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const p = path.trim();
     if (p === '') {
-      setErr('연구 폴더 경로를 입력해 주세요.');
+      setErr('연구 폴더를 선택해 주세요.');
       return;
     }
     if (!looksAbsolute(p)) {
@@ -67,20 +96,28 @@ function NewProjectForm() {
     <form onSubmit={(e) => void submit(e)}>
       <div className="field">
         <label className="lb" htmlFor="np-path">
-          연구 폴더 경로 <span className="muted">(절대 경로)</span>
+          연구 폴더
         </label>
-        <input
-          id="np-path"
-          className="in mono"
-          value={path}
-          onChange={(e) => setPath(e.target.value)}
-          placeholder="/Users/나/연구/졸업논문"
-          autoComplete="off"
-          spellCheck={false}
-          data-autofocus
-          required
-        />
-        <div className="hint">이 PC에 있는 폴더여야 합니다. 폴더 안 파일은 그대로 두고, 아래 규칙으로 씁니다.</div>
+        <div className="pick-folder">
+          <input
+            id="np-path"
+            className="in mono"
+            value={path}
+            onChange={(e) => setPath(e.target.value)}
+            placeholder="폴더를 선택하거나 경로 입력"
+            autoComplete="off"
+            spellCheck={false}
+          />
+          <button type="button" className="btn" onClick={() => void pick()} data-autofocus>
+            {picking ? <span className="spin" aria-hidden="true" /> : <Folder />}
+            폴더 선택
+          </button>
+        </div>
+        <div className="hint" role="status">
+          {picking
+            ? '폴더 선택 창을 열었습니다. 보이지 않으면 「폴더 선택」을 다시 누르세요.'
+            : '이 PC에 있는 폴더여야 합니다. 폴더 안 파일은 그대로 두고, 아래 규칙으로 씁니다.'}
+        </div>
       </div>
       <div className="field">
         <label className="lb" htmlFor="np-name">

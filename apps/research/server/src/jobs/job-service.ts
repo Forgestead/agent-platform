@@ -1,13 +1,13 @@
 import type { RunClaude } from '@forgestead/agent-core/claude/runner.ts';
 import { JobEvents } from '@forgestead/agent-core/jobs/events.ts';
-import { JobQueue } from '@forgestead/agent-core/jobs/queue.ts';
+import { JobLanes } from '@forgestead/agent-core/jobs/lanes.ts';
 import type { Job, JobEventRow } from '@forgestead/agent-core/jobs/schema.ts';
 import { isFinished } from '@forgestead/agent-core/jobs/schema.ts';
 import { JobStore } from '@forgestead/agent-core/jobs/store.ts';
 import { log } from '@forgestead/agent-core/log.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 
-import { CHAT_MODE_KINDS, type ChatMode, JOB_KIND_LABELS, JOB_KINDS, type JobKind } from '../api/research.ts';
+import { CHAT_KINDS, CHAT_MODE_KINDS, type ChatMode, JOB_KIND_LABELS, JOB_KINDS, type JobKind } from '../api/research.ts';
 import type { ChatCommand } from '../api/views.ts';
 import type { ResearchDb } from '../db/open.ts';
 import type { ReferenceRow } from '../db/schema.ts';
@@ -40,6 +40,12 @@ export const NO_RESULT = '결과 기록(record_experiment_result) 없이 끝났�
 /** core 작업 줄이 이벤트를 한 번에 주는 최대 개수(`JobStore.events`). 그보다 많으면 나눠 읽는다. */
 const EVENT_PAGE = 2000;
 
+/**
+ * 긴 작업(실험 실행, 연구실 작업은 2시간까지)과 나란히 도는 줄. 대화의 두 모드는 세션 하나를 이어 쓰므로 한 줄에서 차례를 지키고,
+ * Manager 는 연구 폴더를 읽기만 하므로 따로 둔다.
+ */
+export const SIDE_LANES: readonly (readonly string[])[] = [CHAT_KINDS, ['H_MANAGER']];
+
 /** 대화 한 번이 남긴 것(「이번에 남긴 기록」의 칩). */
 export interface ChatOutcome {
   readonly records: Record<string, number>;
@@ -48,25 +54,26 @@ export interface ChatOutcome {
 }
 
 /**
- * Claude 작업 접수와 조회. core 작업 줄(동시 1)에 작업 9종(`JOB_KINDS`)의 처리기를 붙이고, 끝난 작업에 맞춰 기록 상태를
- * 맞춘다. scope 는 프로젝트 id(글).
+ * Claude 작업 접수와 조회. core 작업 줄에 작업 9종(`JOB_KINDS`)의 처리기를 붙이고, 끝난 작업에 맞춰 기록 상태를
+ * 맞춘다. 대화와 Manager 는 곁줄에서 돌아({@link SIDE_LANES}) 긴 실험이 도는 동안에도 답한다. scope 는 프로젝트 id(글).
  */
 export class JobService {
   readonly store: JobStore;
   readonly events: JobEvents;
-  readonly queue: JobQueue;
+  readonly queue: JobLanes;
   readonly #s: ToolServices;
 
   constructor(db: ResearchDb, services: ToolServices, deps: JobServiceDeps) {
     this.#s = services;
     this.store = new JobStore(db, deps.now);
     this.events = new JobEvents();
-    this.queue = new JobQueue(this.store, this.events, deps.now === undefined ? {} : { now: deps.now });
+    this.queue = new JobLanes(db, this.events, SIDE_LANES, deps.now === undefined ? {} : { now: deps.now });
     const handlers = new Handlers({
       services,
       run: deps.run,
       model: deps.model,
       effort: deps.effort ?? null,
+      runningJobs: (projectId) => this.store.list({ scope: String(projectId), kinds: JOB_KINDS, statuses: ['RUNNING'] }),
       ...(deps.gitIdentity === undefined ? {} : { gitIdentity: deps.gitIdentity }),
       ...(deps.shellDenyPaths === undefined ? {} : { shellDenyPaths: deps.shellDenyPaths }),
       ...(deps.forkSession === undefined ? {} : { forkSession: deps.forkSession }),
@@ -125,6 +132,13 @@ export class JobService {
       throw new InputError('검색 키워드를 하나 이상 넣어 주세요.');
     }
     return this.#submit('SEARCH', projectId, clean.join(', '), { projectId, keywords: clean });
+  }
+
+  /** 새 논문 자동 검색: `since` 뒤에 나온 것만 찾는다. */
+  searchNew(projectId: number, keywords: readonly string[], since: Date): Job {
+    this.#s.projects.requireFolder(projectId);
+    const day = [since.getFullYear(), since.getMonth() + 1, since.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+    return this.#submit('SEARCH', projectId, `새 논문(${keywords.join(', ')})`, { projectId, keywords, since: day });
   }
 
   /**

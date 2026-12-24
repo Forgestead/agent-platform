@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 
 import { api, errorText } from '../../lib/api.ts';
 import { useResource } from '../../lib/resource.ts';
+import { queryId, useRoute } from '../../lib/router.ts';
 import { Gear } from '../../ui/icons.tsx';
 import { toast } from '../../ui/toast.tsx';
 import { FileTree } from './FileTree.tsx';
@@ -37,6 +38,16 @@ export function Lab({ projectId }: { readonly projectId: number }) {
     setFile(null);
     setTaskId(null);
   }, [projectId]);
+  // 알림이나 검색 결과에서 `?task=` 로 오면 그 작업을 연다
+  const route = useRoute();
+  const wanted = route.tab === 'lab' ? queryId(route.query, 'task') : null;
+  useEffect(() => {
+    if (wanted !== null) {
+      setFile(null);
+      setPane('tasks');
+      setTaskId(wanted);
+    }
+  }, [wanted]);
 
   return (
     <div className="lab">

@@ -10,6 +10,7 @@ import { Hono } from 'hono';
 import { parseScreen } from '../api/screens.ts';
 import type { Services } from '../boot/services.ts';
 import { videoSelf } from '../config/peers.ts';
+import { shellSearch } from '../shell/search.ts';
 import { shellStatus } from '../shell/status.ts';
 import { chatRoutes } from './chat-routes.ts';
 import { eventsRoute } from './events-route.ts';
@@ -68,7 +69,11 @@ function createApp(s: Services, exit: (code: number) => void): Hono {
     youtubeRoutes(s),
     settingsRoutes(s),
     // 통합 틀이 읽는 소개서와 상태
-    shellRoutes(s.config.version, () => shellStatus(s)),
+    shellRoutes(
+      s.config.version,
+      () => shellStatus(s),
+      (q) => shellSearch(s, q),
+    ),
   ]) {
     register(app);
   }

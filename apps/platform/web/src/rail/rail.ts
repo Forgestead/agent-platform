@@ -1,3 +1,4 @@
+import { isMac, isSearchKey, SEARCH_HREF } from '../lib/search.ts';
 import { snapshot, subscribe } from '../lib/store.ts';
 import { current, shareTheme } from '../lib/theme.ts';
 import { type RailItem, railItems, type RailUsage, railUsage } from './items.ts';
@@ -81,6 +82,15 @@ class Rail extends HTMLElement {
       const id = location.pathname.split('/')[1] ?? '';
       if (document.querySelector('meta[name="shell-base"]') !== null) {
         sessionStorage.setItem(lastKey(id), location.pathname + location.search + location.hash);
+      }
+    });
+    window.addEventListener('keydown', (e) => {
+      if (!e.defaultPrevented && isSearchKey(e, isMac())) {
+        e.preventDefault();
+        // 검색 화면에서는 그 화면이 검색 칸으로 옮긴다
+        if (location.pathname !== SEARCH_HREF) {
+          location.assign(SEARCH_HREF);
+        }
       }
     });
     this.#draw();

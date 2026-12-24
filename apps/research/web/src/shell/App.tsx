@@ -196,7 +196,7 @@ function NoProject() {
         </p>
         <ol className="welcome-steps">
           <li>
-            <b>폴더 등록</b> 이 PC의 연구 폴더 경로를 입력합니다. Claude가 폴더를 읽고 연구 개요(<code>RESEARCH.md</code>) 초안을 쓰게 할 수
+            <b>폴더 등록</b> 이 PC의 연구 폴더를 선택합니다. Claude가 폴더를 읽고 연구 개요(<code>RESEARCH.md</code>) 초안을 쓰게 할 수
             있습니다.
           </li>
           <li>
