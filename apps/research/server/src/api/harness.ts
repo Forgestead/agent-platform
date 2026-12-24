@@ -429,6 +429,39 @@ export interface GovernanceView {
   readonly profiles: readonly { readonly id: string; readonly label: string }[];
 }
 
+/** 폐지한 주장이나 근거의 상태 칸. */
+export const RETIRED_STATE = '폐지';
+
+/** 주장의 처지. 근거가 양쪽에 있으면 MIXED, 지지도 반박도 없으면 OPEN. */
+export type ClaimStanding = 'SUPPORTED' | 'REFUTED' | 'MIXED' | 'OPEN';
+export const CLAIM_STANDING_LABELS: Readonly<Record<ClaimStanding, string>> = {
+  SUPPORTED: '지지',
+  REFUTED: '반박',
+  MIXED: '근거 엇갈림',
+  OPEN: '미확정',
+};
+export interface EvidenceCount {
+  readonly total: number;
+  /** 플랫폼의 독립 검증을 통과한 수. */
+  readonly verified: number;
+}
+/** 하위 주장 하나의 현황. 서버가 기준 문서와 기록에서 센다. */
+export interface ClaimStatus {
+  readonly id: string;
+  readonly title: string;
+  readonly standing: ClaimStanding;
+  readonly support: EvidenceCount;
+  readonly refute: EvidenceCount;
+  /** 방향이 부분, 미확정인 근거. */
+  readonly open: number;
+  /** 문서에는 검증됨이라고 적혀 있지만 플랫폼이 검증한 기록이 없는 근거. */
+  readonly documentOnly: number;
+  /** 확정된 판정 기준(EC). */
+  readonly criteria: readonly string[];
+  readonly trials: number;
+  readonly judged: number;
+}
+
 export interface HarnessStatusView {
   readonly enabled: boolean;
   readonly governance: boolean;

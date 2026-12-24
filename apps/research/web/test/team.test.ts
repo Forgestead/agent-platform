@@ -3,14 +3,24 @@ import type { ExperimentView } from '@api/views.ts';
 import { expect, test } from 'bun:test';
 
 import { checkNote, experimentRows, runBadge } from '../src/screens/experiments/rows.ts';
-import { directionOf } from '../src/screens/overview/Direction.tsx';
 import { shownTasks, taskNote } from '../src/screens/overview/TasksCard.tsx';
 import { stepStates } from '../src/ui/team.tsx';
 
 const task = (id: number, state: TaskState, updatedAt = id): TaskView =>
   ({ id, state, updatedAt, note: '설명', iteration: 2, ...taskProgress(state) }) as unknown as TaskView;
 const run = (id: number, extra: Partial<RunView> = {}): RunView =>
-  ({ id, taskId: null, state: 'DONE', stateLabel: '완료', check: null, startedAt: id, done: 26, total: 40, ...extra }) as RunView;
+  ({
+    id,
+    taskId: null,
+    state: 'DONE',
+    stateLabel: '완료',
+    check: null,
+    startedAt: id,
+    done: 26,
+    total: 40,
+    wait: null,
+    ...extra,
+  }) as RunView;
 const exp = (id: number, startedAt: number | null, createdAt = 0): ExperimentView => ({ id, startedAt, createdAt }) as ExperimentView;
 
 const bar = (state: TaskState) => {
@@ -63,30 +73,9 @@ test('연구팀 실험: 끝난 실행은 「완료」가 아니라 검증 표시
   const before = { label: '검증 전', tone: 'plain' } as const;
   expect(runBadge(run(1, { check: before }))).toEqual(before);
   expect(runBadge(run(1, { state: 'RUNNING', stateLabel: '실행 중' }))).toEqual({ label: '실행 중', tone: 'busy' });
+  expect(runBadge(run(1, { state: 'STARTING', wait: { kind: 'offline', text: '' } })).label).toBe('서버 연결 대기');
   expect(runBadge(run(1, { state: 'FAILED', stateLabel: '실패' })).tone).toBe('bad');
   expect(checkNote(verified)).toContain('통과한 결과');
   expect(checkNote(before)).toContain('검증을 거치지 않은');
   expect(checkNote(null)).toBeNull();
-});
-
-test('연구 방향: 하위 주장마다 근거 수, 폐지한 항목은 뺀다', () => {
-  const entry = (id: string, title: string, fields: Record<string, string> = {}) => ({ id, title, fields });
-  const g = {
-    charter: [
-      entry('CC', '핵심 주장', { 문장: '구간별 대응이 낫다', 질문: '무엇이 나은가?' }),
-      entry('H1', '정확성'),
-      entry('H10', '안정성'),
-      entry('H2', '옛 주장', { 상태: '폐지' }),
-    ],
-    evidence: [entry('E1', 'a', { 주장: 'H1, H10' }), entry('E2', 'b', { 주장: 'H10' }), entry('E3', 'c', { 주장: 'H1', 상태: '폐지' })],
-  };
-  const d = directionOf(g, null);
-  expect(d.core).toBe('무엇이 나은가?');
-  expect(d.claims.map((c) => [c.id, c.evidence])).toEqual([
-    ['H1', 1],
-    ['H10', 2],
-  ]);
-  // 화면 위의 연구 질문과 같으면 되풀이하지 않고 핵심 주장을 보인다
-  expect(directionOf(g, '무엇이 나은가?').core).toBe('구간별 대응이 낫다');
-  expect(directionOf({ charter: [], evidence: [] }, null)).toEqual({ core: '', claims: [] });
 });

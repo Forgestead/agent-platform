@@ -13,7 +13,8 @@ test('있는 것만, 승인 대기 실험 -> 대기 후보 -> 분석 실패 차�
       { id: 7, no: 4, title: 'Batch 32' },
       { id: 9, no: 5, title: 'Label smoothing' },
     ],
-    runs: [], candidates: 3,
+    runs: [],
+    candidates: 3,
     failedReferences: [{ id: 12, title: 'scanned-notes' }],
   });
   expect(items.map((i) => [i.key, i.label, i.count])).toEqual([
@@ -35,6 +36,11 @@ test('승인 대기 실험이 하나면 그 실험으로 바로 간다', () => {
 });
 
 test('풍선 글의 이름은 앞 3개까지만 적는다', () => {
-  const [refs] = waitingItems({ experiments: [], runs: [], candidates: 0, failedReferences: [1, 2, 3, 4, 5].map((id) => ({ id, title: `p${id}` })) });
+  const [refs] = waitingItems({
+    experiments: [],
+    runs: [],
+    candidates: 0,
+    failedReferences: [1, 2, 3, 4, 5].map((id) => ({ id, title: `p${id}` })),
+  });
   expect(refs?.hint).toBe('다시 분석하거나 삭제하세요: p1, p2, p3 외 2개');
 });

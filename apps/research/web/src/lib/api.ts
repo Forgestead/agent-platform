@@ -1,6 +1,7 @@
 import type { FlowView } from '@api/flow.ts';
 import type {
   ApprovalView,
+  ClaimStatus,
   FileNode,
   FollowupView,
   GovernanceView,
@@ -10,6 +11,7 @@ import type {
   ManagerMessageView,
   RunView,
   SeriesLine,
+  ServerView,
   TaskView,
 } from '@api/harness.ts';
 import type {
@@ -299,12 +301,21 @@ export const api = {
   /** 대화 화면의 한 줄기: 대화 차례, 연구팀의 글, 맡긴 작업. */
   flow: (projectId: number, signal?: AbortSignal) => get<FlowView>(`/api/projects/${projectId}/flow`, signal),
 
+  /** 실험을 돌릴 서버(모든 연구가 함께 쓴다). */
+  servers: {
+    list: (signal?: AbortSignal) => get<ServerView[]>('/api/servers', signal),
+    add: (name: string, host: string) => post<ServerView>('/api/servers', { name, host }),
+    remove: (id: number) => call<{ ok: boolean }>('DELETE', `/api/servers/${id}`),
+    check: (id: number, dir: string) => post<ServerView>(`/api/servers/${id}/check`, { dir }),
+  },
+
   /** 연구팀(하네스): 맡기기와 말하기, 작업, 승인, 실험 실행, 기준 문서, 연구 폴더 파일(읽기만). */
   harness: {
     status: (projectId: number, signal?: AbortSignal) => get<HarnessStatusView>(`/api/projects/${projectId}/harness`, signal),
     settings: (projectId: number, patch: { autoMerge?: boolean; executor?: string }) =>
       call<HarnessStatusView>('PATCH', `/api/projects/${projectId}/harness`, patch),
     governance: (projectId: number, signal?: AbortSignal) => get<GovernanceView>(`/api/projects/${projectId}/harness/governance`, signal),
+    claims: (projectId: number, signal?: AbortSignal) => get<ClaimStatus[]>(`/api/projects/${projectId}/harness/claims`, signal),
     say: (projectId: number, text: string) =>
       post<{ message: ManagerMessageView; jobId: number }>(`/api/projects/${projectId}/harness/messages`, { text }),
     /** 입력 칸의 내용을 지금 대화와 함께 연구팀에 맡긴다. */
@@ -327,6 +338,8 @@ export const api = {
     log: (projectId: number, runId: number, signal?: AbortSignal) =>
       get<{ text: string }>(`/api/projects/${projectId}/harness/runs/${runId}/log`, signal),
     stopRun: (projectId: number, runId: number) => post<{ stopped: boolean }>(`/api/projects/${projectId}/harness/runs/${runId}/stop`),
+    startNow: (projectId: number, runId: number) =>
+      post<{ started: boolean }>(`/api/projects/${projectId}/harness/runs/${runId}/start-now`),
     files: (projectId: number, dir: string, signal?: AbortSignal) =>
       get<FileNode[]>(`/api/projects/${projectId}/harness/files?dir=${enc(dir)}`, signal),
     text: (projectId: number, path: string, signal?: AbortSignal) =>

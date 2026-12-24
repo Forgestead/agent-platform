@@ -178,6 +178,7 @@ function TeamRow({ r, who, on }: { readonly r: RunView; readonly who: Who; reado
       <div className="ec-foot">
         <ByChip team />
         <span>{r.taskTitle === null ? progressText(r) : `${r.profile}, ${progressText(r)}`}</span>
+        {r.disturbances.length === 0 ? null : <span className="tm-claim-w">측정 중 방해 {r.disturbances.length}번</span>}
         <span className="sp" />
         <span className="muted" title={fullTime(r.startedAt)}>
           {ago(r.endedAt ?? r.startedAt)}

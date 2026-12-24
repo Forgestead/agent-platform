@@ -4,6 +4,7 @@ import type { Hono } from 'hono';
 
 import type { HarnessTaskDetail } from '../api/harness.ts';
 import type { Services } from '../boot/services.ts';
+import { claimStatuses } from '../harness/claim-status.ts';
 import { handoffView } from '../harness/handoff.ts';
 import { approvalView, blindView, reportView, taskView } from '../harness/views.ts';
 import { bool, jsonBody, optionalText, text } from './body.ts';
@@ -33,6 +34,18 @@ export function harnessRoutes(app: Hono, s: Services): void {
     );
   });
   app.get('/api/projects/:id/harness/governance', async (c) => c.json(await h.governance(pid(c.req.param('id')))));
+
+  app.get('/api/projects/:id/harness/claims', async (c) => {
+    const projectId = pid(c.req.param('id'));
+    const trials = [
+      ...s.harnessStore.runs(projectId, 10_000).map((r) => ({ claims: r.claims ?? [], judge: r.purpose === 'judge' })),
+      ...s.experiments
+        .list(projectId)
+        .filter((e) => e.startedAt !== null)
+        .map((e) => ({ claims: e.claims ?? [], judge: e.purpose === 'judge' })),
+    ];
+    return c.json(claimStatuses(await h.governance(projectId), s.harnessStore.verifiedDigests(projectId), trials));
+  });
 
   // Manager 대화
   app.get('/api/projects/:id/harness/messages', (c) => c.json(s.harnessStore.messages(pid(c.req.param('id')))));
