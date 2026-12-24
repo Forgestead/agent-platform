@@ -49,6 +49,13 @@ export interface SystemView {
   readonly startedAt: number;
 }
 
+/** 폴더 선택 창의 결과. 취소했으면 `path` 가 null. */
+export interface PickedFolderView {
+  readonly path: string | null;
+  /** 고른 폴더를 등록할 수 없는 이유. 등록할 수 있으면 null. */
+  readonly problem: string | null;
+}
+
 export interface ProjectView {
   readonly id: number;
   readonly name: string;
