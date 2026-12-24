@@ -7,7 +7,7 @@ import type { OverviewView } from '@api/overview.ts';
  */
 const EVERY_MS = 4_000;
 // 모양을 바꾸면 이름을 올린다. 앞 버전이 탭에 남긴 값을 그리지 않게
-const KEY = 'forgestead-overview-2';
+const KEY = 'forgestead-overview-3';
 
 export interface OverviewState {
   readonly view: OverviewView | null;

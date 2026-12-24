@@ -51,7 +51,7 @@ export function refSession(ref: string, sessions: readonly Pick<IssueSessionView
 }
 
 /**
- * 처음 고를 세션: 주소의 세션(목록에 있을 때) → 대표 세션(확인 대기 먼저) → 맨 위. 목록이 비었으면 null.
+ * 처음 고를 세션: 주소의 세션(`#s=` 는 최근 목록에 없어도 — 없는 세션이면 읽은 뒤 `exclude` 로 다시 고른다) → 대표 세션(확인 대기 먼저) → 맨 위. 목록이 비었으면 null.
  * `exclude` 는 열어 보니 없던 세션(주소가 가리킨 지워진 세션 — 다시 고르지 않는다).
  */
 export function initialSession(
@@ -61,7 +61,7 @@ export function initialSession(
 ): number | null {
   const sessions = ov.sessions.filter((s) => s.id !== exclude);
   const h = hashSession(hash, sessions);
-  if (h !== null && sessions.some((s) => s.id === h)) {
+  if (h !== null && h !== exclude) {
     return h;
   }
   if (ov.activeId !== null && ov.activeId !== exclude) {

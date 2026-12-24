@@ -34,6 +34,7 @@ export function manifest(version: string): Manifest {
       { label: '대화', href: '/chat' },
       { label: '연구실', href: '/lab' },
     ],
+    search: '문헌, 실험, 발견, 할 일, 대화, 연구실 작업',
     phone: PHONE,
   };
 }

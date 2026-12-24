@@ -1,7 +1,7 @@
 {
   "name": "@forgestead/contract",
-  "version": "1.4.0",
-  "description": "통합 틀과 플랫폼 사이의 약속: 소개서와 상태의 모양, 점검 함수",
+  "version": "1.5.0",
+  "description": "통합 틀과 플랫폼 사이의 약속: 소개서, 상태, 검색의 모양, 점검 함수",
   "license": "Apache-2.0",
   "private": true,
   "type": "module",

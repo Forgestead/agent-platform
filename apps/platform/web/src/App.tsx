@@ -7,6 +7,7 @@ import { Mobile } from './screens/Mobile.tsx';
 import { Notices } from './screens/Notices.tsx';
 import { PlatformOff } from './screens/PlatformOff.tsx';
 import { Platforms } from './screens/Platforms.tsx';
+import { Search } from './screens/Search.tsx';
 import { Settings } from './screens/Settings.tsx';
 import { Empty } from './ui/bits.tsx';
 
@@ -33,7 +34,8 @@ function Screen({ view, path }: { readonly view: OverviewView; readonly path: st
   const now = useNow();
   const first = path.split('/')[1] ?? '';
   const platform = view.platforms.find((p) => p.id === first);
-  const title = platform?.name ?? { notices: '알림', mobile: '모바일 연동', platforms: '플랫폼', settings: '설정' }[first] ?? '홈';
+  const title =
+    platform?.name ?? { search: '검색', notices: '알림', mobile: '모바일 연동', platforms: '플랫폼', settings: '설정' }[first] ?? '홈';
   useEffect(() => {
     document.title = `${title} · Forgestead`;
   }, [title]);
@@ -41,6 +43,8 @@ function Screen({ view, path }: { readonly view: OverviewView; readonly path: st
     return <PlatformOff p={platform} />;
   }
   switch (first) {
+    case 'search':
+      return <Search view={view} now={now} />;
     case 'notices':
       return <Notices view={view} now={now} />;
     case 'mobile':

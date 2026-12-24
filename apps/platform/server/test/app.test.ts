@@ -1,9 +1,12 @@
 import { listen } from '@forgestead/agent-core/http/listen.ts';
 import { MANIFEST_PATH, STATUS_PATH } from '@forgestead/contract/manifest.ts';
+import { SEARCH_PATH } from '@forgestead/contract/search.ts';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
 import { relocate } from '../src/http/gateway.ts';
 import { platformPage } from '../src/http/pages.ts';
+import { Manifests } from '../src/platforms/manifests.ts';
+import { Search } from '../src/search.ts';
 import { ORIGIN, rig } from './support/rig.ts';
 
 const manifest = {
@@ -14,12 +17,16 @@ const manifest = {
   version: '1.2.3',
   icon: 'M4 6h16',
   shortcuts: [{ label: '이슈', href: '/agent' }],
+  search: '이슈',
   home: '/home',
   phone: { block: [], allow: [] },
 };
 const turn = { id: 't1', title: '확인', href: '/agent#s=1', at: '2026-12-23T00:00:00.000Z', ask: '설계 확인', place: null };
 const status = { contract: 1, health: { state: 'ok', message: null }, turns: [turn], jobs: [], notices: [] };
 const answers: Record<string, unknown> = { [MANIFEST_PATH]: manifest, [STATUS_PATH]: status };
+
+const hit = { id: 'issue-1', kind: '이슈', title: '로그인', place: null, snippet: null, href: '/agent#s=1', at: turn.at };
+answers[`${SEARCH_PATH}?q=${encodeURIComponent('로그 인')}`] = { contract: 1, hits: [hit], total: 40 };
 
 const r = rig({ installed: ['dev', 'research'], read: (_port, path) => Promise.resolve(answers[path]) });
 beforeAll(async () => {
@@ -117,6 +124,26 @@ describe('틀의 API', () => {
       { id: 'research', state: 'stopped', shortcuts: [], status: null, problem: null },
       { id: 'video', state: 'missing' },
     ]);
+  });
+
+  test('검색: 켜진 플랫폼에 묻고, 꺼졌거나 답하지 못한 플랫폼은 까닭을 준다', async () => {
+    const search = async (q: string) => (await r.call(`/api/search?q=${encodeURIComponent(q)}`)).json();
+    const off = { id: 'research', state: 'off', hits: [], total: 0 };
+    expect(await search('로그 인')).toEqual({
+      platforms: [{ id: 'dev', state: 'ok', hits: [{ ...hit, href: '/dev/agent#s=1' }], total: 40 }, off],
+    });
+    expect(await search('다른 말')).toEqual({ platforms: [{ id: 'dev', state: 'error', hits: [], total: 0 }, off] });
+    expect(await search('a')).toEqual({ platforms: [] });
+  });
+
+  test('검색을 모르는 옛 버전에는 묻지 않는다', async () => {
+    const { search: _, ...old } = manifest;
+    const find = new Search(
+      () => [r.supervisor.view('dev')],
+      new Manifests(() => Promise.resolve(old)),
+      () => Promise.reject(new Error('묻지 않아야 한다')),
+    );
+    expect((await find.find('로그인')).platforms).toEqual([{ id: 'dev', state: 'old', hits: [], total: 0 }]);
   });
 
   test('켜고 끄기는 화면에서만', async () => {
