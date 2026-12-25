@@ -138,15 +138,16 @@ describe('무응답과 도는 도구', () => {
       const child = call.spawn();
       yield init();
       yield toolUse('t1', 'Bash', { command: "python3 -c 'import time; time.sleep(75)'" });
-      for (let i = 1; i <= 6; i++) {
-        await wait(15);
+      // 상한보다 오래 돌되, 알림 사이는 느린 CI 에서도 상한에 닿지 않을 만큼 띄운다
+      for (let i = 1; i <= 10; i++) {
+        await wait(50);
         yield { type: 'tool_progress', tool_use_id: 't1', tool_name: 'Bash', parent_tool_use_id: null, elapsed_time_seconds: i * 30 };
       }
       yield toolResult('t1', '');
       yield result();
       child.exit(0);
     });
-    const r = await runClaude(request({ idleTimeoutMs: 40 }), fake.deps);
+    const r = await runClaude(request({ idleTimeoutMs: 400 }), fake.deps);
     expect(r.text).toBe('끝났습니다.');
     expect(r.toolCalls).toBe(1);
   });
