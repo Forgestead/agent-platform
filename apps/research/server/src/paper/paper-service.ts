@@ -358,8 +358,10 @@ export class PaperService {
     const first = todo[0]?.at ?? 0;
     const texts = new Map(m.sentences.map((s) => [s.digest, s.text]));
     // 이번 점검의 앞 묶음에서 문제로 정한 것. 같은 말을 묶음마다 다르게 판정하지 않게 한다
-    const judged = store
-      .checks(projectId)
+    const checks = store.checks(projectId);
+    // 문장이 그대로인데 지난번에 적은 문제가 말없이 사라지지 않게 한다
+    const earlier = new Map(checks.filter((x) => x.passId !== pass.id && !x.ok).map((x) => [x.digest, x.note]));
+    const judged = checks
       .filter((x) => x.passId === pass.id && !x.ok)
       .flatMap((x) => {
         const text = texts.get(x.digest);
@@ -374,13 +376,14 @@ export class PaperService {
         ...facts,
         references,
         judged,
+        earlier,
       }),
       host: {
         checkSentences: ({ sentences }) => {
           const wrong: string[] = [];
           const rows = sentences.flatMap((a) => {
             const s = todo[a.n - 1]?.s;
-            const problem = s === undefined ? '받은 번호가 아닙니다.' : answerProblem(s, a, facts);
+            const problem = s === undefined ? '받은 번호가 아닙니다.' : answerProblem(s, a, facts, earlier.get(s.digest) ?? null);
             if (s === undefined || problem !== null) {
               wrong.push(`${a.n}번: ${problem}`);
               return [];

@@ -371,3 +371,27 @@ test('문제로 정한 문장과 같은 수치를 쓰는 문장은 전에 통과
   expect(sentences).not.toContain('응답 시간은');
   expect(asked[0]).toContain('반복 수가 없다');
 });
+
+test('지난 점검에서 문제로 적은 문장은 그 까닭을 함께 주고, 까닭 없이 통과시키지 않는다', async () => {
+  const s = await setup({ 'paper/main.md': '이 논문은 정책을 비교한다.\n' });
+  const asked: string[] = [];
+  const replies: string[] = [];
+  s.r.respond(
+    roles({
+      tracer: [
+        check([{ ok: false, note: '무엇과 비교했는지 없다', request: '비교 대상을 적는다' }]),
+        async (request, tools) => {
+          asked.push(request.prompt);
+          await check([{}], replies)(request, tools);
+          await check([{ note: '바로 앞 절에 비교 대상이 있다' }], replies)(request, tools);
+        },
+      ],
+      omissions: [noOmissions, noOmissions],
+    }),
+  );
+  expect((await s.run('trace')).counts.PROBLEM).toBe(1);
+  expect((await s.run('trace')).counts).toMatchObject({ PROBLEM: 0, OK: 1 });
+  expect(asked[0]).toContain('- 1. 무엇과 비교했는지 없다');
+  expect(replies[0]).toContain('지난 점검에서 문제로 적은 문장입니다');
+  expect(replies[1]).toContain('1개를 받았습니다');
+});

@@ -28,6 +28,8 @@ export function tracePrompt(input: {
   readonly references: readonly Pick<ReferenceRow, 'id' | 'key' | 'title' | 'file'>[];
   /** 앞 묶음에서 문제로 정한 문장과 까닭. */
   readonly judged: readonly { readonly text: string; readonly note: string }[];
+  /** 지난 점검에서 문제로 적은 까닭. 문장의 digest 로 찾는다. */
+  readonly earlier: ReadonlyMap<string, string>;
 }): string {
   let place = '';
   const lines = input.sentences.map((s, i) => {
@@ -36,6 +38,10 @@ export function tracePrompt(input: {
     place = at;
     return `${head}${i + 1}. ${s.text}`;
   });
+  const earlier = input.sentences.flatMap((s, i) => {
+    const note = input.earlier.get(s.digest);
+    return note === undefined ? [] : [`- ${i + 1}. ${note}`];
+  });
   return [
     '원고의 문장을 하나씩 근거와 잇는다. 너는 이 원고를 쓰지 않았다. 원고의 말을 믿지 않고 근거에서 확인한다.',
     input.before.length === 0 ? '' : `<앞 문장: 뜻을 읽는 데만 쓴다>\n${input.before.map((s) => s.text).join('\n')}\n</앞 문장>`,
@@ -43,6 +49,9 @@ export function tracePrompt(input: {
     input.judged.length === 0
       ? ''
       : `<앞에서 문제로 정한 문장: 같은 말이 다른 절에 또 나오면 같은 잣대로 본다>\n${cut(input.judged.map((j) => `- 「${j.text}」 ${j.note}`).join('\n'), 20_000)}\n</앞에서 문제로 정한 문장>`,
+    earlier.length === 0
+      ? ''
+      : `<지난 점검에서 문제로 적은 까닭: 문장은 그대로다>\n${cut(earlier.join('\n'), 20_000)}\n</지난 점검에서 문제로 적은 까닭>`,
     `<근거 행렬: 연구 저장소 main 의 것>\n${input.evidence.length === 0 ? '- 없음' : cut(evidenceLines(input.evidence, input.verified), TEXT_MAX)}\n</근거 행렬>`,
     `<서재: 번호, 인용 키, 제목, 원문 파일>\n${
       input.references.length === 0
@@ -58,6 +67,7 @@ export function tracePrompt(input: {
       '- cited: 서재의 PDF 를 직접 열어 그 말이 있는 문장과 쪽을 찾는다. 원문보다 세거나 다른 뜻이면 문제다. 제목과 초록만 보고 맞다고 하지 않는다.',
       '- design: 기준 문서, 설정 파일, 코드에서 그렇게 정한 것을 찾아 경로를 note 에 적는다.',
       '- 「처음」, 「유일」, 「이런 연구가 없다」 같은 말은 cited 로 보고, 비교한 문헌 안에서만 맞는 말이면 문제로 적는다.',
+      '- 지난 점검에서 문제로 적은 문장은 그 문제가 아직 있는지부터 본다. 아직 있으면 ok 를 false 로 한다. 근거나 앞뒤 글이 바뀌어 해결됐거나 지적이 틀렸을 때만 ok 를 true 로 하고, 그 까닭을 note 에 적는다.',
       '- 맞는지 정하지 못하면 문제로 적고 무엇이 있어야 하는지 request 에 적는다. 흠을 만들어 내지는 않는다.',
       `문장 ${input.sentences.length}개 모두를 \`check_sentences\` 로 낸다. 나눠 내도 된다. note 와 request 는 한국어로 적는다. 화면에는 이 번호가 보이지 않으므로, 다른 문장을 가리킬 때는 번호 대신 그 글을 짧게 옮긴다. 거절되면 까닭을 보고 고쳐 다시 낸다.`,
     ].join('\n'),
