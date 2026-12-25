@@ -16,6 +16,8 @@ import { existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'no
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
+import { cleanEnv } from '@forgestead/agent-core/platform/child-env.ts';
+
 import pkg from '../package.json';
 import { grade } from './issue-eval/grade.ts';
 import { type EvalIssue, evalIssues } from './issue-eval/issues.ts';
@@ -121,7 +123,7 @@ async function evaluate(issues: readonly EvalIssue[], jobs: number): Promise<num
   }
   const settings: EvalSettings = {
     version: pkg.version,
-    commit: Bun.spawnSync(['git', 'describe', '--always', '--dirty', '--exclude=*'], { cwd: import.meta.dir })
+    commit: Bun.spawnSync(['git', 'describe', '--always', '--dirty', '--exclude=*'], { cwd: import.meta.dir, env: cleanEnv() })
       .stdout.toString()
       .trim(),
     model: values.model,
@@ -174,7 +176,7 @@ async function runOne(issue: EvalIssue, round: number, dir: string): Promise<Eva
       join(import.meta.dir, 'issue-eval/run.ts'),
       ...Object.entries(args).flatMap(([k, v]) => [`--${k}`, String(v)]),
     ],
-    { cwd: resolve(import.meta.dir, '..'), stdin: 'ignore', stdout: log, stderr: log },
+    { cwd: resolve(import.meta.dir, '..'), env: cleanEnv(), stdin: 'ignore', stdout: log, stderr: log },
   );
   await child.exited;
   if (existsSync(`${out}.json`)) {

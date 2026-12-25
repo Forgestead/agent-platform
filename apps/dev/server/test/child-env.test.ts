@@ -51,6 +51,7 @@ test('앱과 개발 도구를 실행하는 스크립트는 Bun 의 자동 .env �
     'db:generate',
     'dev',
     'engine:smoke',
+    'issue:eval',
     'issue:smoke',
     'maintain:smoke',
     'product:check',
