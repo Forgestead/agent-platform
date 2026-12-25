@@ -77,8 +77,9 @@ describe('통합 화면의 배분', () => {
     }
     rmSync(paceFile(dir));
     writeFileSync(join(dir, 'other'), body({ dev: hold }));
-    symlinkSync(join(dir, 'other'), paceFile(dir));
+    // Windows 에서는 링크를 만드는 데 권한이 필요하고, 폴더의 권한을 보지 않는다
     if (process.platform !== 'win32') {
+      symlinkSync(join(dir, 'other'), paceFile(dir));
       expect(readPace('dev', dir)).toBeNull();
       chmodSync(dir, 0o777);
       expect(readPace('dev', dir)).toBeNull();
