@@ -1,3 +1,4 @@
+import { flowOf } from '@api/flow.ts';
 import type { EpisodeView, VideoStats } from '@api/lecture.ts';
 import { type ProjectScreen, screenPath } from '@api/screens.ts';
 import type { ProjectDetail } from '@api/types.ts';
@@ -18,12 +19,12 @@ type LectureScreen = 'topics' | 'lecture' | 'upload';
 
 const HEADS: Readonly<Record<LectureScreen, readonly [title: string, sub: string]>> = {
   topics: ['주제 나누기', '정리 노트를 10분 안팎의 영상 여러 편으로 나눕니다'],
-  lecture: ['영상 만들기', '편마다 대본과 화면을 만들고 AI 음성을 입힙니다'],
+  lecture: ['제작', '편마다 대본과 화면을 만들고 AI 음성을 입힙니다'],
   upload: ['업로드', '유튜브에 비공개로 업로드하고, 확인한 뒤 공개로 전환합니다'],
 };
 
 /**
- * 강의 영상의 세 단계: 주제 나누기 -> 영상 만들기(편마다 대본, 화면, 영상) -> 업로드(유튜브 비공개, 확인 뒤 공개).
+ * 강의 영상의 주제 나누기와 제작(편마다 대본, 화면, 영상), 그리고 모든 프로젝트가 함께 쓰는 업로드(유튜브 비공개, 확인 뒤 공개).
  * 설계: server `docs/specs/2026-12-21-lecture-video.md`. 상태 전이는 서버가 409 로 막고, 화면은 보일 단추만 고른다.
  */
 export function Lecture({ detail, screen }: { readonly detail: ProjectDetail; readonly screen: LectureScreen }) {
@@ -51,6 +52,8 @@ export function Lecture({ detail, screen }: { readonly detail: ProjectDetail; re
       </>
     );
   }
+  // 대본으로 만든 영상만 있으면 편 번호와 과목이 없는 영상 하나다
+  const single = flowOf(detail.project, screen) === 'video';
   const settings = { projectId, projectName: detail.project.name, settings: data.settings };
   return (
     <>
@@ -59,13 +62,13 @@ export function Lecture({ detail, screen }: { readonly detail: ProjectDetail; re
         <Topics detail={detail} settings={data.settings} list={data.episodes} />
       ) : screen === 'lecture' ? (
         <>
-          <Making projectId={projectId} list={data.episodes} />
+          <Making projectId={projectId} list={data.episodes.filter((e) => e.source === 'NOTES')} />
           <SettingsCard {...settings} show={['approveScripts', 'autoUpload']} />
         </>
       ) : (
         <>
-          <Upload projectId={projectId} list={data.episodes} />
-          <SettingsCard {...settings} show={['autoUpload', 'course']} />
+          <Upload projectId={projectId} list={data.episodes} single={single} />
+          <SettingsCard {...settings} single={single} show={['autoUpload', 'course']} />
         </>
       )}
     </>
@@ -106,8 +109,9 @@ function Making({ projectId, list }: { readonly projectId: number; readonly list
   );
 }
 
-/** 강의 ③: 유튜브 연결, 업로드, 공개, 업로드한 영상 수정과 통계. */
-function Upload({ projectId, list }: { readonly projectId: number; readonly list: readonly EpisodeView[] }) {
+/** 유튜브 연결, 업로드, 공개, 업로드한 영상 수정과 통계. */
+function Upload(props: { readonly projectId: number; readonly list: readonly EpisodeView[]; readonly single: boolean }) {
+  const { projectId, list, single } = props;
   const youtube = useLoad(
     'youtube',
     () => api.youtube(),
@@ -126,7 +130,7 @@ function Upload({ projectId, list }: { readonly projectId: number; readonly list
     return (
       <>
         <YouTubeCard status={youtube.data} reload={youtube.reload} />
-        <Empty screen="upload" to="lecture" projectId={projectId} link="영상 만들기로">
+        <Empty screen="upload" to={single ? 'finish' : 'lecture'} projectId={projectId} link="제작으로">
           완성된 영상이 아직 없습니다
         </Empty>
       </>
@@ -142,7 +146,7 @@ function Upload({ projectId, list }: { readonly projectId: number; readonly list
         <div className="row lec-bar">
           <h2>완성된 영상</h2>
           <span className="hint">
-            {ready.length}편, 업로드 {sum.uploaded}편, 공개 {sum.published}편
+            {single ? '비공개로 업로드해 확인한 뒤 공개하세요' : `${ready.length}편, 업로드 ${sum.uploaded}편, 공개 ${sum.published}편`}
           </span>
           <span className="sp" />
           {sum.uploaded > 0 && (

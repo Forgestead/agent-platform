@@ -34,6 +34,8 @@ export interface StageDeps {
   readonly records: RecordEvents;
   /** 작업 접수(core `JobQueue.submit`). */
   readonly submit: (kind: JobKind, scope: string, title: string, input: StageJobInput) => Job;
+  /** 「AI 제작」인 프로젝트의 대본을 승인했다: 영상 작업을 넣는다. 지금 넣을 수 없으면 null. */
+  readonly produce: (projectId: number) => Job | null;
 }
 
 export interface FeedbackInput {
@@ -92,9 +94,10 @@ export class StageService {
     return this.save(projectId, stage, jobId, data);
   }
 
-  /** 승인: DRAFT -> APPROVED, 다음 단계 작업 접수(장면이면 완료). */
+  /** 승인: DRAFT -> APPROVED, 다음 작업 접수(대본 뒤는 제작 방식을 따르고, 장면이면 끝). */
   approve(projectId: number, stage: StageName, versionId: number): { readonly version: StageOutputRow; readonly next: Job | null } {
-    const decision = decideApprove(this.snapshot(projectId), stage, versionId);
+    const snapshot = this.snapshot(projectId);
+    const decision = decideApprove(snapshot, stage, versionId);
     const version = this.deps.db
       .update(stageOutput)
       .set({ status: 'APPROVED' })
@@ -103,7 +106,9 @@ export class StageService {
       .get();
     const next =
       decision.next === null
-        ? null
+        ? stage === 'SCRIPT' && snapshot.production === 'AI'
+          ? this.deps.produce(projectId)
+          : null
         : this.deps.submit(decision.next, String(projectId), `${STAGE_LABELS[decision.next]} 만들기`, { stage: decision.next });
     this.changed(projectId, stage, version.id);
     return { version, next };

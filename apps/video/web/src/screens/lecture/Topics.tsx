@@ -54,7 +54,7 @@ export function Topics({
   return (
     <>
       {detail.project.category !== 'LECTURE' && list.length === 0 && (
-        <div className="callout info">분류가 강의가 아닌 프로젝트입니다. 그래도 강의 영상은 만들 수 있습니다.</div>
+        <div className="callout info">분류가 강의가 아닌 프로젝트입니다. 그래도 여러 편으로 나눠 만들 수 있습니다.</div>
       )}
       <section className="card lec-steps">
         <div className="row lec-bar">

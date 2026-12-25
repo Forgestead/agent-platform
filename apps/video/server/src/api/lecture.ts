@@ -30,6 +30,10 @@ export const EPISODE_STATUS_LABELS: Readonly<Record<EpisodeStatus, string>> = {
   FAILED: '실패',
 };
 
+/** 편의 바탕: 주제 나누기로 나눈 노트(`NOTES`)나 승인한 대본(`SCRIPT`, 프로젝트에 하나). */
+export const EPISODE_SOURCES = ['NOTES', 'SCRIPT'] as const;
+export type EpisodeSource = (typeof EPISODE_SOURCES)[number];
+
 /** 주제 나누기 결과의 한 편. */
 export interface EpisodeTopic {
   readonly title: string;
@@ -78,6 +82,11 @@ export interface EpisodeView extends EpisodeTopic {
   readonly projectId: number;
   /** 편 번호(1부터). */
   readonly number: number;
+  readonly source: EpisodeSource;
+  /** 사람이 만든 완성 파일을 넣은 편(AI 가 만든 영상이 아니다). */
+  readonly ownVideo: boolean;
+  /** 바탕으로 쓴 대본의 버전. 대본으로 만든 편이 아니면 null. */
+  readonly scriptVersion: number | null;
   readonly status: EpisodeStatus;
   readonly error: string | null;
   readonly visual: EpisodeVisual | null;
@@ -87,6 +96,8 @@ export interface EpisodeView extends EpisodeTopic {
   readonly videoSec: number | null;
   /** 영상 파일 주소(프로젝트 파일 주소). 없으면 null. */
   readonly videoUrl: string | null;
+  /** 영상의 첫 그림(프로젝트 파일 주소). 영상이 없으면 null. */
+  readonly posterUrl: string | null;
   /** 유튜브에 올렸으면 그 정보. */
   readonly youtube: EpisodeYouTube | null;
   readonly createdAt: number;
@@ -126,13 +137,13 @@ export interface ChannelVideo {
   readonly episodeId: number;
   readonly projectId: number;
   readonly projectName: string;
-  /** 편 번호. */
-  readonly number: number;
+  /** 편 번호. 영상 하나인 프로젝트면 null. */
+  readonly number: number | null;
   readonly title: string;
   readonly videoSec: number | null;
-  /** 썸네일 바탕 그림(프로젝트 파일 주소). */
-  readonly posterUrl: string;
-  /** 재생목록 이름(과목). */
+  /** 썸네일 바탕 그림(프로젝트 파일 주소). 다시 만드는 중이면 null. */
+  readonly posterUrl: string | null;
+  /** 재생목록 이름(과목). 재생목록에 넣지 않았으면 「재생목록 없음」. */
   readonly course: string;
   readonly playlistUrl: string | null;
   readonly youtube: EpisodeYouTube;

@@ -15,6 +15,7 @@ import type {
   JobKind,
   MaterialNotes,
   OutputStatus,
+  Production,
   ProjectStage,
   QuestionStatus,
   StageData,
@@ -49,9 +50,11 @@ export interface SystemStatus {
   };
 }
 
-/** 강의 편의 수. */
+/** 영상의 수(강의는 편마다 하나). */
 export interface LectureProgress {
   readonly episodes: number;
+  /** 그 가운데 주제 나누기로 만든 편(나머지는 대본으로 만든 영상 하나). */
+  readonly split: number;
   /** 영상이 있는 편. */
   readonly videos: number;
   readonly uploaded: number;
@@ -90,7 +93,11 @@ export interface ProjectSummary {
   readonly openQuestions: number;
   /** 단계마다 현재 판의 판 번호와 상태(없으면 null). */
   readonly stages: Readonly<Record<StageName, { readonly version: number; readonly status: OutputStatus } | null>>;
-  /** 강의 편의 진행(편이 없으면 모두 0). */
+  /** 제작 방식(null 이면 고르기 전). */
+  readonly production: Production | null;
+  /** 업로드하지 않고 마친 프로젝트. */
+  readonly closed: boolean;
+  /** 영상의 진행(편이 없으면 모두 0). */
   readonly lecture: LectureProgress;
   /** 아직 열 수 없는 화면과 그 이유(먼저 할 일). 열 수 있으면 null. 만든 것이 있으면 늘 열린다. */
   readonly locks: ScreenLocks;
@@ -213,10 +220,11 @@ export interface JobEventView {
   readonly toolUseId: string | null;
 }
 
-export type RecordWhat = 'project' | 'asset' | 'stage' | 'question' | 'episode' | 'chat';
+export type RecordWhat = 'project' | 'asset' | 'stage' | 'question' | 'episode' | 'chat' | 'topic';
 
 /** 기록 변경 알림(SSE `record`). */
 export interface RecordChange {
+  /** 주제 후보(`topic`)는 프로젝트에 속하지 않아 0 이다. */
   readonly projectId: number;
   readonly what: RecordWhat;
   readonly stage?: StageName;

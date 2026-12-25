@@ -1,6 +1,7 @@
 import { buildSearch, type SearchDoc } from '@forgestead/contract/build-search.ts';
 import { type SearchResult, searchTerms } from '@forgestead/contract/search.ts';
 
+import type { EpisodeSource } from '../api/lecture.ts';
 import { type ProjectScreen, screenPath } from '../api/screens.ts';
 import {
   type PlanData,
@@ -22,10 +23,10 @@ export function shellSearch(s: Services, query: string): SearchResult {
 
 function docsOf(s: Services, p: ProjectRow): SearchDoc[] {
   const href = (screen: ProjectScreen): string => screenPath({ screen, projectId: p.id });
-  const lecture = p.category === 'LECTURE';
-  const episodes = lecture ? s.episodes.list(p.id) : [];
-  // 편이 없으면 「영상 만들기」는 아직 잠긴 단계다
-  const home = href(episodes.length > 0 ? 'lecture' : 'materials');
+  const episodes = s.episodes.list(p.id);
+  const making = (e: { readonly source: EpisodeSource }): ProjectScreen => (e.source === 'SCRIPT' ? 'finish' : 'lecture');
+  // 편이 없으면 강의의 「제작」은 아직 잠긴 단계다
+  const home = href(episodes[0] === undefined ? 'materials' : making(episodes[0]));
   const place = p.name;
   return [
     { id: `project-${p.id}`, kind: '프로젝트', title: p.name, place: p.course, href: home, at: p.createdAt, texts: [p.tags.join(', ')] },
@@ -62,10 +63,10 @@ function docsOf(s: Services, p: ProjectRow): SearchDoc[] {
     }),
     ...episodes.map((e) => ({
       id: `episode-${e.id}`,
-      kind: '강의 영상',
-      title: `${e.number}편: ${e.title}`,
+      kind: e.source === 'SCRIPT' ? '영상' : '강의 영상',
+      title: e.source === 'SCRIPT' ? e.title : `${e.number}편: ${e.title}`,
       place,
-      href: href('lecture'),
+      href: href(making(e)),
       at: e.uploadedAt ?? e.createdAt,
       texts: [e.goal, e.covers.join('\n'), e.visual?.scenes.flatMap((x) => [x.heading ?? '', ...x.beats.map((b) => b.say)]).join('\n')],
     })),

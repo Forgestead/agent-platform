@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
-import type { EpisodeStatus, Privacy } from '../api/lecture.ts';
+import type { EpisodeSource, EpisodeStatus, Privacy } from '../api/lecture.ts';
 import type {
   AssetKind,
   AssetStatus,
@@ -9,11 +9,13 @@ import type {
   Feedback,
   MaterialNotes,
   OutputStatus,
+  Production,
   ProjectStage,
   QuestionStatus,
   StageData,
   StageName,
 } from '../api/stage-data.ts';
+import type { TopicSource } from '../api/topic.ts';
 import type { EpisodeVisual } from '../api/visual.ts';
 import type { Chapter } from '../render/captions.ts';
 
@@ -56,6 +58,10 @@ export const project = sqliteTable('project', {
   autoUpload: integer('auto_upload', { mode: 'boolean' }).notNull().default(true),
   /** 강의 영상: 과목 이름(유튜브 재생목록). null 이면 프로젝트 이름. */
   course: text('course'),
+  /** 제작 방식. null 이면 고르기 전(0.26.0 앞에 만든 프로젝트는 장면이 있으면 직접 촬영으로 본다). */
+  production: text('production').$type<Production>(),
+  /** 업로드하지 않고 마쳤다. null 이면 정하지 않음(0.26.0 앞에 장면까지 승인한 프로젝트는 마친 것으로 본다). */
+  closed: integer('closed', { mode: 'boolean' }),
 });
 
 export const asset = sqliteTable(
@@ -156,9 +162,25 @@ export const episode = sqliteTable(
     /** 썸네일을 넣지 못한 이유(채널 인증 전 등). */
     thumbnailError: text('thumbnail_error'),
     createdAt: time('created_at').notNull().default(NOW_MS),
+    source: text('source').$type<EpisodeSource>().notNull().default('NOTES'),
+    /** 바탕으로 쓴 대본 버전(`stage_output.version`). */
+    scriptVersion: integer('script_version'),
+    /** 사람이 넣은 완성 파일의 이름(편 폴더 안). null 이면 만든 영상 `episode.mp4`. */
+    ownFile: text('own_file'),
   },
   (t) => [uniqueIndex('uq_episode_number').on(t.projectId, t.number)],
 );
+
+/** 주제 후보. 고르면 프로젝트가 되고, 그 프로젝트를 삭제하면 후보도 함께 사라진다. */
+export const topic = sqliteTable('topic', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  title: text('title').notNull(),
+  note: text('note').notNull(),
+  source: text('source').$type<TopicSource>().notNull(),
+  /** 이 후보로 만든 프로젝트. 아직 고르지 않았으면 null. */
+  projectId: integer('project_id').references(() => project.id, { onDelete: 'cascade' }),
+  createdAt: time('created_at').notNull().default(NOW_MS),
+});
 
 /**
  * 연결한 유튜브 계정(한 행, id 1). 새로 고침 토큰은 이 PC 의 DB 에만 두고 API 응답에 싣지 않는다.
@@ -188,4 +210,5 @@ export type AssetRow = typeof asset.$inferSelect;
 export type StageOutputRow = typeof stageOutput.$inferSelect;
 export type QuestionRow = typeof question.$inferSelect;
 export type EpisodeRow = typeof episode.$inferSelect;
+export type TopicRow = typeof topic.$inferSelect;
 export type YouTubeAccountRow = typeof youtubeAccount.$inferSelect;

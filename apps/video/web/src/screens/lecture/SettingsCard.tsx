@@ -14,19 +14,26 @@ const LABELS: Readonly<Record<SettingKey, string>> = {
   course: '과목 이름',
 };
 
+/** 영상 하나에서 다르게 부르는 것. */
+const SINGLE_LABELS: Readonly<Partial<Record<SettingKey, string>>> = { approveScripts: '화면 구성 승인', course: '재생목록' };
+
 /** 자동 진행 설정과 과목 이름(유튜브 재생목록). 단계 화면마다 그 단계부터 남은 것만 보인다. */
 export function SettingsCard({
   projectId,
   projectName,
   settings,
   show,
+  single = false,
 }: {
   readonly projectId: number;
   readonly projectName: string;
   readonly settings: LectureSettings;
   readonly show: readonly SettingKey[];
+  /** 대본으로 만드는 영상 하나(강의의 편이 아닌). */
+  readonly single?: boolean;
 }) {
   const [course, setCourse] = useState(settings.course ?? '');
+  const label = (key: SettingKey) => (single ? (SINGLE_LABELS[key] ?? LABELS[key]) : LABELS[key]);
   const save = async (patch: Partial<LectureSettings>) => {
     try {
       await api.lectureSettings(projectId, patch);
@@ -34,34 +41,37 @@ export function SettingsCard({
       toastError(e);
     }
   };
-  const toggle = (key: Exclude<SettingKey, 'course'>, label: string, hint: string) => (
+  const toggle = (key: Exclude<SettingKey, 'course'>, hint: string) => (
     <label key={key} className="row lec-toggle">
       <span className="sw">
         <input type="checkbox" checked={settings[key]} onChange={(e) => void save({ [key]: e.target.checked })} />
         <i />
       </span>
       <span>
-        <b>{label}</b> <span className="hint">{hint}</span>
+        <b>{label(key)}</b> <span className="hint">{hint}</span>
       </span>
     </label>
   );
   return (
     <details className="card lec-settings">
       <summary>
-        <b>진행 설정</b> <span className="hint">{show.map((k) => LABELS[k]).join(', ')}</span>
+        <b>진행 설정</b> <span className="hint">{show.map(label).join(', ')}</span>
       </summary>
-      {show.includes('approveTopics') && toggle('approveTopics', LABELS.approveTopics, '주제를 나눈 뒤 승인을 기다립니다')}
-      {show.includes('approveScripts') && toggle('approveScripts', LABELS.approveScripts, '편마다 대본을 만든 뒤 승인을 기다립니다')}
-      {show.includes('autoUpload') &&
-        toggle('autoUpload', LABELS.autoUpload, '영상이 완성되면 유튜브에 비공개로 업로드합니다(연결했을 때)')}
+      {show.includes('approveTopics') && toggle('approveTopics', '주제를 나눈 뒤 승인을 기다립니다')}
+      {show.includes('approveScripts') &&
+        toggle(
+          'approveScripts',
+          single ? '화면을 구성한 뒤 영상을 만들기 전에 승인을 기다립니다' : '편마다 대본을 만든 뒤 승인을 기다립니다',
+        )}
+      {show.includes('autoUpload') && toggle('autoUpload', '영상이 완성되면 유튜브에 비공개로 업로드합니다(연결했을 때)')}
       {show.includes('course') && (
         <label className="fld">
-          <span>{LABELS.course}(유튜브 재생목록)</span>
+          <span>{single ? '유튜브 재생목록' : `${LABELS.course}(유튜브 재생목록)`}</span>
           <input
             className="in"
             value={course}
             maxLength={100}
-            placeholder={courseOf(null, projectName)}
+            placeholder={single ? '비우면 재생목록에 넣지 않습니다' : courseOf(null, projectName)}
             onChange={(e) => setCourse(e.target.value)}
             onBlur={() => {
               if (course.trim() !== (settings.course ?? '')) {

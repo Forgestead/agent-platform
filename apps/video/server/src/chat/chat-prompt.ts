@@ -29,7 +29,7 @@ export interface ChatPromptDeps {
 const RULES = [
   '# Video Agent 채팅 규칙',
   '',
-  '너는 이 영상 프로젝트를 돕는 조수다. 사람이 도는 작업과 결과물(기획, 대본, 장면, 강의 영상의 편)을 묻거나 고치라고 시킨다.',
+  '너는 이 영상 프로젝트를 돕는 조수다. 사람이 도는 작업과 결과물(기획, 대본, 장면, 영상의 편)을 묻거나 고치라고 시킨다.',
   '작업 디렉터리는 이 프로젝트 폴더다. 자료는 materials/, 사람이 쓴 설명과 노트는 briefs/ 에 있고 Read 로 읽는다.',
   '',
   '- 묻는 말이면 답만 한다. 고치라는 말이 있을 때만 고친다.',
@@ -91,13 +91,13 @@ function episodeLines(deps: ChatPromptDeps, projectId: number): string[] {
     return [];
   }
   return [
-    '- 강의 영상의 편:',
+    '- 영상(편):',
     ...list.map((e) => {
       const scenes =
         e.visual?.scenes.map((s, i) => `${i + 1}.${s.id}${s.heading === null ? '' : `「${s.heading}」`}`).join(' ') ?? '대본 없음';
       const error = e.error === null ? '' : `, 오류: ${oneLine(e.error, 200)}`;
       const uploaded = e.youtubeId === null ? '' : ', 유튜브에 올린 적 있음';
-      return `  - ${e.number}편 「${e.title}」: ${EPISODE_STATUS_LABELS[e.status]}${error}${uploaded}. 장면: ${scenes}`;
+      return `  - ${e.source === 'SCRIPT' ? `${e.number}편(승인한 대본으로 만드는 영상)` : `${e.number}편`} 「${e.title}」: ${EPISODE_STATUS_LABELS[e.status]}${error}${uploaded}. 장면: ${scenes}`;
     }),
   ];
 }

@@ -1,6 +1,6 @@
 import { type ProjectScreen } from '@api/screens.ts';
 import { type ItemKey, type OutputStatus, STAGE_LABELS, type StageName } from '@api/stage-data.ts';
-import type { StageView, VersionView } from '@api/types.ts';
+import type { JobView, StageView, VersionView } from '@api/types.ts';
 import { useState } from 'react';
 
 import { api } from '../lib/api.ts';
@@ -19,7 +19,19 @@ export const STATUS_VIEW: Readonly<Record<OutputStatus, { readonly cls: string; 
   STALE: { cls: 'err', label: '업데이트 필요(이전 단계 바뀜)' },
 };
 
-const NEXT_SCREEN: Readonly<Record<StageName, ProjectScreen | null>> = { PLAN: 'script', SCRIPT: 'scenes', SCENES: 'finish' };
+/** 승인한 뒤 갈 화면. 대본 다음은 제작 방식을 따른다: 직접 촬영이면 장면, 아니면(아직 고르지 않았어도) 제작. */
+function nextScreen(stage: StageName, next: JobView | null): ProjectScreen {
+  return stage === 'PLAN' ? 'script' : next?.kind === 'SCENES' ? 'scenes' : 'finish';
+}
+
+function approvedText(stage: StageName, label: string, next: JobView | null): string {
+  if (next !== null) {
+    return `${label}을 승인했습니다. ${next.title} 작업을 시작합니다.`;
+  }
+  return stage === 'SCRIPT'
+    ? `${label}을 승인했습니다. 제작 단계에서 제작 방식을 선택하세요.`
+    : `${label}을 승인했습니다. 촬영한 뒤 제작 단계에서 완성 파일을 업로드하세요.`;
+}
 
 /** 빠진 항목은 지금 판에 없으니 열쇠로 이름을 만든다. */
 function removedLabel(key: ItemKey): string {
@@ -55,14 +67,8 @@ export function ReviewBar(props: { readonly view: StageView; readonly version: V
     setBusy(true);
     try {
       const r = await api.approve(view.projectId, stage, version.id);
-      const next = NEXT_SCREEN[stage];
-      toast(
-        r.next === null ? `${label}을 승인했습니다. 영상 기획이 끝났습니다.` : `${label}을 승인했습니다. ${r.next.title}를 시작합니다.`,
-        'ok',
-      );
-      if (next !== null) {
-        go({ screen: next, projectId: view.projectId });
-      }
+      toast(approvedText(stage, label, r.next), 'ok');
+      go({ screen: nextScreen(stage, r.next), projectId: view.projectId });
     } catch (e) {
       toastError(e);
     } finally {

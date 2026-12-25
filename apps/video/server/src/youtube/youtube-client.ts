@@ -1,3 +1,5 @@
+import type { BunFile } from 'bun';
+
 import type { Privacy } from '../api/lecture.ts';
 import type { FetchLike } from './google-oauth.ts';
 
@@ -11,6 +13,11 @@ export const YT_ANALYTICS = 'https://youtubeanalytics.googleapis.com/v2/reports'
 
 /** 유튜브 분류 「교육」. */
 export const EDUCATION_CATEGORY = '27';
+
+/** 영상을 나눠 보내는 조각(유튜브는 256KB 의 배수를 받는다). */
+export const UPLOAD_CHUNK_BYTES = 32 * 1024 * 1024;
+/** 조각을 받았고 더 보내라는 응답. */
+const RESUME = 308;
 
 export interface AccessTokens {
   get(): Promise<string>;
@@ -33,6 +40,10 @@ export interface UploadMeta {
   readonly title: string;
   readonly description: string;
   readonly tags: readonly string[];
+  /** AI 가 만든 영상(유튜브의 합성 콘텐츠 표시). */
+  readonly synthetic: boolean;
+  /** 파일의 MIME(`video/mp4` 등). */
+  readonly mime: string;
 }
 
 export interface ChannelInfo {
@@ -78,9 +89,9 @@ export class YouTubeClient {
 
   /**
    * 영상을 비공개로 올린다(재개 가능 올리기: 자리 받기 POST 뒤 파일 PUT). 돌려주는 값은 영상 id.
-   * AI 목소리로 읽은 영상이라 `containsSyntheticMedia` 를 켠다(유튜브의 합성 콘텐츠 표시).
+   * AI 목소리로 읽은 영상이면 `containsSyntheticMedia` 를 켠다. 큰 파일은 조각으로 나눠 보낸다(통째로 메모리에 읽지 않게).
    */
-  async uploadVideo(file: Blob, meta: UploadMeta, signal?: AbortSignal): Promise<string> {
+  async uploadVideo(file: BunFile, meta: UploadMeta, signal?: AbortSignal): Promise<string> {
     const resource = {
       snippet: {
         title: meta.title,
@@ -90,13 +101,13 @@ export class YouTubeClient {
         defaultLanguage: 'ko',
         defaultAudioLanguage: 'ko',
       },
-      status: { privacyStatus: 'private', selfDeclaredMadeForKids: false, containsSyntheticMedia: true },
+      status: { privacyStatus: 'private', selfDeclaredMadeForKids: false, containsSyntheticMedia: meta.synthetic },
     };
     const start = await this.call(`${YT_UPLOAD}/videos?uploadType=resumable&part=snippet,status`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json; charset=UTF-8',
-        'X-Upload-Content-Type': 'video/mp4',
+        'X-Upload-Content-Type': meta.mime,
         'X-Upload-Content-Length': String(file.size),
       },
       body: JSON.stringify(resource),
@@ -106,14 +117,34 @@ export class YouTubeClient {
     if (location === null) {
       throw new YouTubeApiError('유튜브가 올릴 자리를 주지 않았습니다.', start.status, null);
     }
-    const res = await this.call(location, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'video/mp4' },
-      body: file,
-      signal,
-    });
-    const video = (await res.json()) as VideoResource;
-    return video.id;
+    for (let start = 0; ;) {
+      const end = Math.min(start + UPLOAD_CHUNK_BYTES, file.size);
+      const whole = start === 0 && end === file.size;
+      const res = await this.call(
+        location,
+        {
+          method: 'PUT',
+          headers: {
+            'Content-Type': meta.mime,
+            ...(whole ? {} : { 'Content-Range': `bytes ${start}-${end - 1}/${file.size}` }),
+          },
+          body: whole ? file : file.slice(start, end),
+          redirect: 'manual',
+          signal,
+        },
+        RESUME,
+      );
+      if (res.status !== RESUME) {
+        return ((await res.json()) as VideoResource).id;
+      }
+      // 받은 곳까지가 `Range: bytes=0-<끝>` 으로 온다. 없으면 하나도 받지 못했다
+      const last = /-(\d+)$/.exec(res.headers.get('range') ?? '')?.[1];
+      const next = last === undefined ? 0 : Number(last) + 1;
+      if (next <= start || next >= file.size) {
+        throw new YouTubeApiError('유튜브가 영상을 이어 받지 못했습니다. 다시 업로드하세요.', res.status, null);
+      }
+      start = next;
+    }
   }
 
   /** 썸네일(JPEG, PNG, 2MB 까지). 채널 인증(전화) 전에는 403 이다. */
@@ -255,7 +286,7 @@ export class YouTubeClient {
   }
 
   /** 토큰을 붙여 부른다. 401 이면 토큰을 새로 받아 한 번 더. 실패면 `YouTubeApiError`. */
-  private async call(url: string, init: RequestInit): Promise<Response> {
+  private async call(url: string, init: RequestInit, alsoOk?: number): Promise<Response> {
     for (let attempt = 0; ; attempt++) {
       const token = await this.tokens.get();
       const headers = new Headers(init.headers);
@@ -265,7 +296,7 @@ export class YouTubeClient {
         this.tokens.invalidate();
         continue;
       }
-      if (!res.ok) {
+      if (!res.ok && res.status !== alsoOk) {
         throw await apiError(res);
       }
       return res;

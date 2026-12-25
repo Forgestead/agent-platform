@@ -4,6 +4,7 @@ import { basename, join } from 'node:path';
 import type { ClaudeRunRequest } from '@forgestead/agent-core/claude/runner.ts';
 import type { FakeReply, FakeTools } from '@forgestead/agent-core/testing/fake-claude.ts';
 
+import type { ScriptData } from '../src/api/stage-data.ts';
 import type { EpisodeVisual } from '../src/api/visual.ts';
 import type { Services } from '../src/boot/services.ts';
 import { lectureToolName } from '../src/tools/lecture-tools.ts';
@@ -32,12 +33,38 @@ export async function demoLecture(s: Services, req: ClaudeRunRequest, tools: Fak
   }
   if (allowed.has(lectureToolName('save_episode_visual'))) {
     const title = /「(.+?)」/.exec(req.prompt)?.[1] ?? SAMPLE.title;
-    req.onActivity?.('TEXT', `「${title}」 대본과 화면을 씁니다.`, null);
+    // 승인한 대본으로 만드는 영상이면 그 대본의 말을 그대로 담는다
+    const single = req.prompt.startsWith('승인한 대본');
+    const script = single ? (s.stages.approved(Number(basename(req.cwd)), 'SCRIPT')?.data as ScriptData | undefined) : undefined;
+    req.onActivity?.('TEXT', `「${title}」 ${single ? '화면을 구성합니다.' : '대본과 화면을 씁니다.'}`, null);
     await Bun.sleep(600);
-    const out = await tools.call(lectureToolName('save_episode_visual'), { ...SAMPLE, title });
+    const scenes = script === undefined ? SAMPLE.scenes : scriptScenes(script);
+    const out = await tools.call(lectureToolName('save_episode_visual'), { scenes, title });
     return { sessionId: `demo-episode-${basename(req.cwd)}`, text: out.isError ? JSON.stringify(out) : '화면 설계를 남겼습니다.' };
   }
   return null;
+}
+
+/** 구성마다 장면 하나: 구성 이름과 화면 텍스트를 상자로 보이고, 내레이션을 문장마다 박자로 나눈다. */
+function scriptScenes(script: ScriptData) {
+  return script.sections.map((sec) => ({
+    id: sec.id,
+    heading: sec.name,
+    elements: [
+      {
+        id: 'main',
+        kind: 'box',
+        at: [2, 2.5],
+        size: [12, 2.4],
+        label: sec.onScreenText === '' ? sec.name : sec.onScreenText,
+        tone: 'blue',
+      },
+    ],
+    beats: sec.narration
+      .split(/(?<=[.?!])\s+/)
+      .filter((say) => say !== '')
+      .map((say, i) => ({ say, show: i === 0 ? ['main'] : [] })),
+  }));
 }
 
 /** 시연용 가짜 Google(`createServices` 의 fetch). */

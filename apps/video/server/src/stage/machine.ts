@@ -1,13 +1,22 @@
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 
-import { type AssetStatus, type JobKind, type OutputStatus, type ProjectStage, STAGE_LABELS, type StageName } from '../api/stage-data.ts';
+import {
+  type AssetStatus,
+  type JobKind,
+  type OutputStatus,
+  type Production,
+  type ProjectStage,
+  STAGE_LABELS,
+  type StageName,
+} from '../api/stage-data.ts';
 
 /**
  * 단계 전이 상태 기계(설계 6.4). 판단만 하는 순수 함수들이고, 적용(DB 쓰기, 작업 접수)은 `stage-service.ts` 가 한다.
  *
  * - 판은 단계마다 쌓인다. 현재 판 = SUPERSEDED 가 아닌 가장 높은 판(단계마다 많아야 하나).
  * - 저장: 새 판 DRAFT, 그 단계의 앞 판 SUPERSEDED, 뒤 단계의 현재 판(DRAFT·APPROVED) STALE. 같은 작업의 두 번째 저장은 그 판을 고친다.
- * - 승인: 현재 판이 DRAFT 일 때만. 다음 단계 작업을 접수한다(장면 승인은 완료).
+ * - 승인: 현재 판이 DRAFT 일 때만. 다음 단계 작업을 접수한다(장면 승인은 완료). 대본을 승인하면 「직접 촬영」일 때만 장면을
+ *   만든다. 「AI 제작」의 영상 작업은 서비스가 넣고, 고르기 전이면 사람이 고를 때까지 기다린다.
  * - 피드백: 현재 판(DRAFT·APPROVED·STALE)에 남기고 다시 하기를 접수한다.
  * - 직접 고치기: 피드백을 받을 수 있는 현재 판을 사람이 고쳐 새 판(DRAFT, 작업 없음)으로 저장한다. 저장과 같이 앞 판은
  *   SUPERSEDED, 뒤 단계의 현재 판은 STALE 이 된다.
@@ -45,6 +54,8 @@ export interface Snapshot {
   readonly briefs: number;
   /** 줄에 있거나 도는 이 프로젝트의 작업. */
   readonly activeJobs: readonly ActiveJob[];
+  /** 제작 방식(`effectiveProduction`). */
+  readonly production: Production | null;
 }
 
 export type SaveDecision =
@@ -53,7 +64,7 @@ export type SaveDecision =
 
 export interface ApproveDecision {
   readonly approve: number;
-  /** 접수할 다음 단계(장면이면 null). */
+  /** 접수할 다음 단계(장면이거나, 대본인데 직접 촬영이 아니면 null). */
   readonly next: StageName | null;
 }
 
@@ -154,7 +165,7 @@ export function decideApprove(s: Snapshot, stage: StageName, versionId: number):
       break;
   }
   requireUpstreamApproved(s, stage, '승인할');
-  return { approve: row.id, next: NEXT_STAGE[stage] };
+  return { approve: row.id, next: stage === 'SCRIPT' && s.production !== 'SHOOT' ? null : NEXT_STAGE[stage] };
 }
 
 export function decideFeedback(s: Snapshot, stage: StageName, versionId: number): FeedbackDecision {
@@ -185,6 +196,12 @@ export function decideRun(s: Snapshot, stage: StageName): void {
  */
 export function decideSettings(s: Snapshot): void {
   requireIdle(s);
+}
+
+/** 제작 방식을 고르지 않은 옛 프로젝트(0.26.0 앞)도 장면이 있거나 만드는 중이면 직접 촬영이다. */
+export function effectiveProduction(chosen: Production | null, s: Pick<Snapshot, 'versions' | 'activeJobs'>): Production | null {
+  const scenes = s.versions.some((v) => v.stage === 'SCENES') || s.activeJobs.some((j) => j.kind === 'SCENES');
+  return chosen ?? (scenes ? 'SHOOT' : null);
 }
 
 export function projectStage(s: Snapshot): ProjectStage {

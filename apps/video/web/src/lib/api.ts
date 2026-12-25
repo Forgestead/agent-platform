@@ -19,7 +19,8 @@ import type {
 } from '@api/maintain.ts';
 import { PLATFORMS_PATH } from '@api/peers.ts';
 import type { ProjectScreen } from '@api/screens.ts';
-import type { FeedbackComment, ProjectSettings, StageName } from '@api/stage-data.ts';
+import type { FeedbackComment, Production, ProjectSettings, StageName } from '@api/stage-data.ts';
+import type { TopicView } from '@api/topic.ts';
 import type {
   AssetView,
   BriefView,
@@ -49,12 +50,12 @@ export class ApiError extends Error {
   }
 }
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const init: RequestInit = { method, headers: {} };
-  if (body instanceof File) {
-    // 그림 하나를 그대로 보낸다(썸네일). 형식은 파일의 종류로
+async function call<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  const init: RequestInit = { method, headers: {}, ...(signal === undefined ? {} : { signal }) };
+  if (body instanceof Blob) {
+    // 파일을 그대로 보낸다(썸네일, 완성 영상의 조각). 형식은 파일의 종류로
     init.body = body;
-    init.headers = { 'Content-Type': body.type };
+    init.headers = { 'Content-Type': body.type === '' ? 'application/octet-stream' : body.type };
   } else if (body instanceof FormData) {
     init.body = body;
   } else if (body !== undefined) {
@@ -121,6 +122,8 @@ async function text(path: string): Promise<string> {
 interface ProjectExtras {
   readonly speechRate?: number | null;
   readonly tags?: readonly string[];
+  /** 이 주제 후보로 만든다(만들 때만). */
+  readonly topicId?: number;
 }
 
 export const api = {
@@ -147,7 +150,26 @@ export const api = {
   /** 준 칸만 고친다. 분류, 목표 길이, 말하기 속도는 null 로 지운다. 단계 작업이 도는 중이면 409. */
   updateProject: (id: number, patch: Partial<ProjectSettings> & ProjectExtras & { readonly name?: string }) =>
     call<ProjectDetail>('PATCH', `/api/projects/${id}`, patch),
+  /** 제작 방식 고르기. 대본을 이미 승인했으면 이어 넣은 작업이 온다. */
+  setProduction: (id: number, production: Production) =>
+    call<{ job: JobView | null }>('PUT', `/api/projects/${id}/production`, { production }),
+  /** 업로드하지 않고 마치기(true), 다시 열기(false). */
+  setClosed: (id: number, closed: boolean) => call<{ ok: true }>('PUT', `/api/projects/${id}/closed`, { closed }),
   deleteProject: (id: number) => call<{ ok: true }>('DELETE', `/api/projects/${id}`),
+
+  // 주제 후보
+  topics: () => call<TopicView[]>('GET', '/api/topics'),
+  addTopic: (title: string, note: string) => call<TopicView>('POST', '/api/topics', { title, note }),
+  updateTopic: (id: number, title: string, note: string) => call<TopicView>('PUT', `/api/topics/${id}`, { title, note }),
+  deleteTopic: (id: number) => call<{ ok: true }>('DELETE', `/api/topics/${id}`),
+
+  // 완성 파일(조각으로 나눠 보낸다, `own-video.ts`)
+  startOwnVideo: (id: number, episodeId: number | null, name: string, size: number) =>
+    call<{ uploadId: string; chunkBytes: number }>('POST', `/api/projects/${id}/own-video`, { episodeId, name, size }),
+  sendOwnVideo: (uploadId: string, offset: number, bytes: Blob, signal: AbortSignal) =>
+    call<{ received: number }>('PUT', `/api/own-videos/${uploadId}?offset=${offset}`, bytes, signal),
+  finishOwnVideo: (uploadId: string) => call<EpisodeView>('POST', `/api/own-videos/${uploadId}/finish`),
+  cancelOwnVideo: (uploadId: string) => call<{ ok: true }>('DELETE', `/api/own-videos/${uploadId}`),
 
   uploadMaterials: (id: number, files: readonly File[]) => upload(`/api/projects/${id}/materials`, files),
   uploadBriefs: (id: number, files: readonly File[]) => upload(`/api/projects/${id}/briefs`, files),

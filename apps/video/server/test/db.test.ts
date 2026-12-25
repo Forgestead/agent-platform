@@ -39,6 +39,7 @@ describe('DB', () => {
       'question',
       'setting',
       'stage_output',
+      'topic',
       'youtube_account',
       'youtube_playlist',
     ]);
@@ -73,6 +74,8 @@ describe('DB', () => {
       'auto_upload',
       'course',
       'tags',
+      'production',
+      'closed',
     ]);
     expect(columns(db, 'asset')).toContain('comment');
     const p = db.db.insert(schema.project).values({ name: '옛 프로젝트', folder: 'projects/1' }).returning().get();
@@ -171,6 +174,7 @@ describe('DB', () => {
         'question',
         'setting',
         'stage_output',
+        'topic',
         'youtube_account',
         'youtube_playlist',
       ]);

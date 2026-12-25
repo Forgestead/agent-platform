@@ -17,8 +17,9 @@ import { confirmAsk } from '../../ui/confirm.tsx';
 import { Logo, More, Plus } from '../../ui/icons.tsx';
 import { Menu } from '../../ui/Menu.tsx';
 import { toast, toastError } from '../../ui/toast.tsx';
+import { TopicCard } from './TopicCard.tsx';
 
-/** ① 프로젝트 보드: 새 프로젝트, 분류와 태그로 나누어 보기, 프로젝트 카드. 이름과 태그 고치기, 삭제는 카드의 메뉴에 있다. */
+/** ① 프로젝트 보드: 주제 후보, 새 프로젝트, 분류와 태그로 나누어 보기, 프로젝트 카드. 이름과 태그 고치기, 삭제는 카드의 메뉴에 있다. */
 export function Board() {
   const projects = useLoad(
     'projects',
@@ -41,10 +42,11 @@ export function Board() {
         <span className="sub">{list.length > 0 ? `${list.length}개` : ''}</span>
         <span className="sp" />
         {/* 이름, 분류, 목표 길이를 한 창에서 정한다(`shell/ProjectDialog.tsx`) */}
-        <button className="btn primary" onClick={projectDialog.create}>
+        <button className="btn primary" onClick={() => projectDialog.create()}>
           <Plus /> 새 프로젝트
         </button>
       </div>
+      <TopicCard />
       {projects.error !== null && <div className="callout err">{projects.error}</div>}
       {projects.loading && list.length === 0 ? (
         <div className="card">
@@ -83,7 +85,7 @@ function Guide() {
       </div>
       <b>첫 영상 프로젝트를 만들어 보세요</b>
       <span>「새 프로젝트」를 눌러 이름, 분류, 목표 길이를 정하세요.</span>
-      <button className="btn primary" onClick={projectDialog.create}>
+      <button className="btn primary" onClick={() => projectDialog.create()}>
         <Plus /> 새 프로젝트
       </button>
       <ol>
@@ -92,7 +94,10 @@ function Guide() {
         </li>
         <li>Claude가 자료마다 요약과 활용할 부분을 정리합니다.</li>
         <li>
-          <b>기획</b> -&gt; <b>대본</b> -&gt; <b>장면</b> 순서로 확인하고 승인하거나 피드백을 줍니다.
+          <b>기획</b>과 <b>대본</b>을 확인하고 승인하거나 피드백을 줍니다.
+        </li>
+        <li>
+          <b>제작</b> 단계에서 AI로 만들지 직접 촬영할지 선택하고, 완성되면 유튜브에 업로드합니다.
         </li>
         <li>
           분류를 <b>강의</b>로 정하면 정리 노트를 여러 편의 영상으로 만들어 유튜브에 업로드합니다.

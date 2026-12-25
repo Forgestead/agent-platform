@@ -29,6 +29,7 @@ function snap(partial: Partial<Snapshot> = {}): Snapshot {
     materials: [{ id: 1, file: 'a.pdf', status: 'DONE' }],
     briefs: 1,
     activeJobs: [],
+    production: 'SHOOT',
     ...partial,
   };
 }

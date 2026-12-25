@@ -275,6 +275,7 @@ describe('내보내기 API', () => {
   /** 기획 승인 -> 대본 승인 -> 장면 1판까지 간 프로젝트. */
   function throughScenes() {
     const p = h.projects.create('신제품 소개');
+    h.projects.setProduction(p.id, 'SHOOT');
     const a = h.assets.addMaterial(p.id, 'a.pdf', tinyPdf());
     h.assets.saveNotes(a.id, { summary: '요약', keyPoints: ['핵심'], usefulSpots: [] });
     h.jobs.finish(a.jobId!, 'DONE');

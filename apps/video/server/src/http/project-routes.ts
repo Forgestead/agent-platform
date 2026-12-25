@@ -23,7 +23,8 @@ const SETTINGS = {
   speechRate: z.number().nullable().optional(),
   tags: z.array(z.string()).optional(),
 };
-const CREATE = z.object({ name: z.string(), ...SETTINGS });
+// `topicId` 를 주면 그 주제 후보로 만든다
+const CREATE = z.object({ name: z.string(), topicId: z.number().int().positive().optional(), ...SETTINGS });
 const PATCH = z.object({ name: z.string().optional(), ...SETTINGS });
 const BRIEF_TEXT = z.object({ name: z.string().default(''), text: z.string() });
 
@@ -40,8 +41,9 @@ export function projectRoutes(s: Services): (app: Hono) => void {
     app.get('/api/projects', (c) => c.json(s.projects.list()));
 
     app.post('/api/projects', async (c) => {
-      const { name, ...settings } = await jsonBody(c.req.raw, CREATE);
-      const row = s.projects.create(name, settings as Omit<ProjectPatch, 'name'>);
+      const { name, topicId, ...rest } = await jsonBody(c.req.raw, CREATE);
+      const settings = rest as Omit<ProjectPatch, 'name'>;
+      const row = topicId === undefined ? s.projects.create(name, settings) : s.topics.start(topicId, name, settings);
       return c.json(projectDetail(s, row.id), 201);
     });
 

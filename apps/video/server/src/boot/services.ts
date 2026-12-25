@@ -24,9 +24,12 @@ import { registerHandlers } from '../jobs/handlers.ts';
 import { CHAT_KIND } from '../jobs/lanes.ts';
 import { EpisodeService } from '../lecture/episode-service.ts';
 import { registerLectureHandlers, type RenderEpisode } from '../lecture/lecture-handlers.ts';
+import { produceVideo } from '../lecture/production.ts';
 import { ProjectService } from '../project/project-service.ts';
 import { renderEpisode } from '../render/render-episode.ts';
 import { StageService } from '../stage/stage-service.ts';
+import { TopicService } from '../topic/topic-service.ts';
+import { OwnVideoUploads } from '../upload/own-video.ts';
 import type { FetchLike } from '../youtube/google-oauth.ts';
 import { registerYouTubeHandlers } from '../youtube/youtube-handlers.ts';
 import { YouTubeService } from '../youtube/youtube-service.ts';
@@ -57,7 +60,10 @@ export interface Services {
   readonly projects: ProjectService;
   readonly assets: AssetService;
   readonly stages: StageService;
+  readonly topics: TopicService;
   readonly episodes: EpisodeService;
+  /** 사람이 만든 완성 영상 넣기. */
+  readonly ownVideos: OwnVideoUploads;
   readonly chat: ChatService;
   readonly youtube: YouTubeService;
   /** 목소리 키와 유튜브 OAuth 클라이언트(화면 설정이 먼저, 없으면 `.env`). */
@@ -89,7 +95,17 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
 
   const projects = new ProjectService({ db, home: config.home, jobs, records, abortJob });
   const assets = new AssetService({ db, projects, records, submit, abortJob });
-  const stages = new StageService({ db, jobs, projects, assets, records, submit });
+  const stages: StageService = new StageService({
+    db,
+    jobs,
+    projects,
+    assets,
+    records,
+    submit,
+    // episodes 는 아래에서 만든다
+    produce: (projectId) => produceVideo({ stages, episodes }, projectId),
+  });
+  const topics = new TopicService({ db, projects, assets, records });
   const fetcher: FetchLike = options.fetch ?? ((input, init) => fetch(input, init));
   // 클라이언트가 바뀌면 옛 클라이언트로 받은 유튜브 연결을 지운다(youtube 는 아래에서 만든다)
   const google = new GoogleSettings({ db, config, onClientChanged: () => youtube.forgetAccount() });
@@ -99,11 +115,14 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     jobs,
     projects,
     assets,
+    stages,
     records,
     submit,
     abortJob,
     youtubeReady: () => youtube.connected(),
   });
+
+  const ownVideos = new OwnVideoUploads({ config, projects, episodes });
 
   const chat = new ChatService({
     db,
@@ -130,6 +149,7 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     config,
     projects,
     assets,
+    stages,
     episodes,
     runClaude: options.runClaude,
     renderEpisode: options.renderEpisode ?? renderEpisode,
@@ -177,7 +197,9 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     projects,
     assets,
     stages,
+    topics,
     episodes,
+    ownVideos,
     chat,
     youtube,
     google,

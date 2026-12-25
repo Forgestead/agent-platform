@@ -8,11 +8,11 @@
  * | `/projects/<id>/materials` | ② 자료 |
  * | `/projects/<id>/plan` | ③ 기획 |
  * | `/projects/<id>/script` | ④ 대본 |
- * | `/projects/<id>/scenes` | ⑤ 장면 |
- * | `/projects/<id>/finish` | ⑥ 마무리(완료 요약, 내보내기 모음, 준비 목록) |
+ * | `/projects/<id>/scenes` | ⑤ 장면(직접 촬영을 고르면) |
+ * | `/projects/<id>/finish` | 제작: 「AI 제작」과 「직접 촬영」 고르기, 영상 만들기, 완성 파일 넣기, 내보내기와 준비 목록 |
  * | `/projects/<id>/topics` | 강의: 주제 나누기 |
- * | `/projects/<id>/lecture` | 강의: 편마다 대본, 화면, 영상 만들기 |
- * | `/projects/<id>/upload` | 강의: 유튜브 업로드와 공개 |
+ * | `/projects/<id>/lecture` | 강의: 제작(편마다 대본, 화면, 영상) |
+ * | `/projects/<id>/upload` | 유튜브 업로드와 공개 |
  * | `/channel` | 채널(업로드한 영상 모두) |
  */
 
@@ -20,11 +20,11 @@ export const PROJECT_SCREENS = ['materials', 'plan', 'script', 'scenes', 'finish
 export type ProjectScreen = (typeof PROJECT_SCREENS)[number];
 
 /**
- * 프로젝트의 두 흐름. 직접 촬영할 영상(`video`)과 노트로 자동 제작하는 강의 영상(`lecture`)이고, 자료는 함께 쓴다.
- * 어느 흐름을 보일지는 `flow.ts` 가 정한다.
+ * 프로젝트의 두 갈래. 영상 하나(`video`)는 기획과 대본을 거치고, 노트를 여러 편으로 나누는 영상(`lecture`)은 주제 나누기를
+ * 거친다. 자료, 제작, 업로드는 같은 단계다(제작은 화면만 다르다). 어느 갈래를 보일지는 `flow.ts` 가 정한다.
  */
 export const FLOWS = {
-  video: ['materials', 'plan', 'script', 'scenes', 'finish'],
+  video: ['materials', 'plan', 'script', 'scenes', 'finish', 'upload'],
   lecture: ['materials', 'topics', 'lecture', 'upload'],
 } as const satisfies Readonly<Record<string, readonly ProjectScreen[]>>;
 export type FlowName = keyof typeof FLOWS;
@@ -40,9 +40,9 @@ export const PROJECT_SCREEN_LABELS: Readonly<Record<ProjectScreen, string>> = {
   plan: '기획',
   script: '대본',
   scenes: '장면',
-  finish: '마무리',
+  finish: '제작',
   topics: '주제 나누기',
-  lecture: '영상 만들기',
+  lecture: '제작',
   upload: '업로드',
 };
 

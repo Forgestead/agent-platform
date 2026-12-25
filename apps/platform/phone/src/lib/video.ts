@@ -6,6 +6,7 @@ import type { RawEvent } from './timeline.ts';
 /** video 의 응답에서 쓰는 칸과 계산. 모양은 video `server/src/api/`(types, lecture, stage-data)를 따른다. */
 
 export type StageName = 'PLAN' | 'SCRIPT' | 'SCENES';
+export type Production = 'AI' | 'SHOOT';
 export type Privacy = 'private' | 'unlisted' | 'public';
 
 export interface VideoProject {
@@ -19,6 +20,11 @@ export interface VideoProject {
   readonly openQuestions: number;
   readonly stages: Readonly<Record<StageName, { readonly version: number; readonly status: string } | null>>;
   readonly activeJob: { readonly id: number; readonly kind: string; readonly status: string } | null;
+  /** 제작 방식(video 0.26.0 부터). 고르기 전이면 null */
+  readonly production?: Production | null;
+  /** 업로드하지 않고 마쳤다(video 0.26.0 부터) */
+  readonly closed?: boolean;
+  readonly lecture?: { readonly episodes: number };
 }
 export interface VideoAsset {
   readonly id: number;
@@ -61,6 +67,10 @@ export interface VideoChatTurn {
 }
 export interface Episode {
   readonly id: number;
+  /** 승인한 대본으로 만든 영상(프로젝트에 하나)이면 `SCRIPT`. video 0.26.0 앞에는 없다 */
+  readonly source?: 'NOTES' | 'SCRIPT';
+  /** 사람이 넣은 완성 파일 */
+  readonly ownVideo?: boolean;
   readonly number: number;
   readonly title: string;
   readonly goal: string;
@@ -109,7 +119,7 @@ const JOB_KINDS: Readonly<Record<string, string>> = {
   SCENES: '장면',
   REVISE: '피드백 반영',
   TOPICS: '주제 나누기',
-  EPISODE: '강의 대본',
+  EPISODE: '영상 대본',
   RENDER: '영상 생성',
   UPLOAD: '유튜브 업로드',
   CHAT: '채팅',
@@ -190,14 +200,34 @@ export function episodeActions(e: Episode, youtube: boolean): readonly EpisodeAc
   if (e.visual !== null && hasVideo) {
     out.push('rerender');
   }
-  if (e.status === 'PLANNED' || e.status === 'FAILED' || e.visual !== null) {
+  if (e.ownVideo !== true && (e.status === 'PLANNED' || e.status === 'FAILED' || e.visual !== null)) {
     out.push('write');
   }
   return out;
 }
 
+/** 대본으로 만든 영상은 편 번호가 없고, 다시 쓰는 것은 화면 구성이다 */
+export const isSingle = (e: Episode): boolean => e.source === 'SCRIPT';
+export const episodeTitle = (e: Episode): string => {
+  const title = e.ownVideo === true ? e.title : (e.visual?.title ?? e.title);
+  return isSingle(e) ? title : `${e.number}편: ${title}`;
+};
+const SINGLE_LABELS: Readonly<Partial<Record<string, string>>> = {
+  PLANNED: '제작 전',
+  WRITING: '화면 구성 중',
+  WRITTEN: '화면 구성 완료',
+  render: '승인하고 영상 만들기',
+  write: '화면 다시 구성',
+};
+export const episodeLabel = (e: Episode): string => (isSingle(e) ? SINGLE_LABELS[e.status] : undefined) ?? episodeStatus(e.status).label;
+export const actionLabel = (e: Episode, a: EpisodeAction): string => (isSingle(e) ? SINGLE_LABELS[a] : undefined) ?? EPISODE_ACTIONS[a];
+
+/** 대본을 승인했는데 제작 방식을 고르지 않았다. 0.26.0 앞의 video 는 이 칸을 주지 않는다 */
+export const productionWaiting = (p: VideoProject): boolean =>
+  p.production === null && p.closed !== true && p.stages.SCRIPT?.status === 'APPROVED' && p.lecture?.episodes === 0;
+
 export const topicsWaiting = (l: Lecture): boolean =>
-  l.settings.approveTopics && l.episodes.some((e) => e.status === 'PLANNED') && !l.episodes.some(episodeBusy);
+  l.settings.approveTopics && l.episodes.some((e) => !isSingle(e) && e.status === 'PLANNED') && !l.episodes.some(episodeBusy);
 
 /** 주제를 (다시) 나눌 수 없는 이유. 되면 null */
 export function splitBlocked(l: Lecture, notes: number, busy: boolean): string | null {
@@ -224,9 +254,9 @@ export function lectureTodo(p: VideoProject, l: Lecture): readonly HomeItem[] {
     });
   }
   for (const e of l.episodes) {
-    const title = `${e.number}편: ${e.title}`;
+    const title = isSingle(e) ? e.title : `${e.number}편: ${e.title}`;
     if (e.status === 'WRITTEN' && l.settings.approveScripts) {
-      out.push({ ...base, key: `w${e.id}`, title, label: '대본 승인', at: e.createdAt });
+      out.push({ ...base, key: `w${e.id}`, title, label: isSingle(e) ? '화면 구성 승인' : '대본 승인', at: e.createdAt });
     } else if (e.status === 'UPLOADED' && e.youtube?.privacy === 'private') {
       out.push({ ...base, key: `u${e.id}`, title, label: '보고 공개', at: e.createdAt });
     }
@@ -255,7 +285,19 @@ export async function loadVideoHome(get: Get): Promise<HomeView> {
       });
     }
   }
-  const lectures = projects.filter((p) => p.category === 'LECTURE').sort((a, b) => b.id - a.id);
+  for (const p of projects.filter(productionWaiting)) {
+    todo.push({
+      platform: 'video',
+      key: `m${p.id}`,
+      title: p.name,
+      meta: '대본을 승인했습니다',
+      label: '제작 방식 선택',
+      tone: 'wait',
+      href: href('video', p.id, 'lecture'),
+      at: p.createdAt,
+    });
+  }
+  const lectures = projects.filter((p) => p.category === 'LECTURE' || (p.lecture?.episodes ?? 0) > 0).sort((a, b) => b.id - a.id);
   const read = await Promise.all(
     lectures.slice(0, 6).map(async (p) => {
       const l = await get<Lecture>(`/api/projects/${p.id}/lecture`).catch(() => null);

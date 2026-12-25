@@ -3,17 +3,23 @@ import { useEffect, useState } from 'react';
 import { duration } from '../../lib/format.ts';
 import { usePoll } from '../../lib/poll.ts';
 import {
+  actionLabel,
   type Episode,
-  EPISODE_ACTIONS,
   type EpisodeAction,
   episodeActions,
   episodeBusy,
+  episodeLabel,
   episodeStatus,
+  episodeTitle,
+  isSingle,
   type Lecture,
   type LectureSettings,
   PRIVACY,
+  type Production,
+  productionWaiting,
   splitBlocked,
   topicsWaiting,
+  type VideoProject,
 } from '../../lib/video.ts';
 import { useHub } from '../../ui/hub-context.tsx';
 import { Act, Badge, Empty, Loaded, Note, Section } from '../../ui/parts.tsx';
@@ -99,6 +105,74 @@ export function LectureView({
   );
 }
 
+const PRODUCTIONS: readonly { readonly key: Production; readonly label: string; readonly what: string }[] = [
+  { key: 'AI', label: 'AI 제작', what: '화면을 코드로 그리고 AI 음성을 입힙니다.' },
+  { key: 'SHOOT', label: '직접 촬영', what: '장면과 촬영 준비 목록을 만듭니다. 완성 파일은 PC 화면에서 업로드합니다.' },
+];
+
+/** 승인한 대본으로 만드는 영상 하나: 제작 방식 고르기와 만든 영상 */
+export function SingleView({ project, reloadProject }: { readonly project: VideoProject; readonly reloadProject: () => Promise<void> }) {
+  const hub = useHub();
+  const at = `/api/projects/${project.id}`;
+  const busy = project.activeJob !== null;
+  const poll = usePoll<Lecture>(
+    `lecture:${project.id}`,
+    () => hub.get('video', `${at}/lecture`),
+    (l) => (busy || l?.episodes.some(episodeBusy) === true ? 5000 : 10_000),
+  );
+  const youtube = usePoll<{ readonly connected: boolean }>('youtube', () => hub.get('video', '/api/youtube'), null);
+  const reload = async () => void (await Promise.all([poll.reload(), reloadProject()]));
+  useEffect(() => void poll.reload(), [busy, poll.reload]);
+  if (productionWaiting(project)) {
+    return (
+      <div className="card wait">
+        <p className="card-title">제작 방식을 선택하세요</p>
+        {PRODUCTIONS.map((x) => (
+          <p key={x.key}>
+            <b>{x.label}</b>: {x.what}
+          </p>
+        ))}
+        <div className="actions">
+          {PRODUCTIONS.map((x, i) => (
+            <Act
+              key={x.key}
+              kind={i === 0 ? 'main' : 'plain'}
+              run={async () => {
+                await hub.act('video', 'PUT', `${at}/production`, { production: x.key });
+                await reload();
+                return `「${x.label}」을 선택했습니다.`;
+              }}
+            >
+              {x.label}
+            </Act>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <Loaded from={poll}>
+      {(l) => {
+        const list = l.episodes.filter(isSingle);
+        return (
+          <Section title="영상">
+            {list.length === 0 && (
+              <Empty>
+                {project.stages.SCRIPT?.status === 'APPROVED'
+                  ? '아직 영상이 없습니다. 직접 촬영한 완성 파일은 PC 화면에서 업로드합니다.'
+                  : '대본을 승인하면 영상을 만들 수 있습니다.'}
+              </Empty>
+            )}
+            {list.map((e) => (
+              <EpisodeCard key={e.id} e={e} youtube={youtube.data?.connected === true} reload={reload} />
+            ))}
+          </Section>
+        );
+      }}
+    </Loaded>
+  );
+}
+
 function EpisodeCard({ e, youtube, reload }: { readonly e: Episode; readonly youtube: boolean; readonly reload: () => Promise<void> }) {
   const hub = useHub();
   const [all, setAll] = useState(false);
@@ -115,17 +189,22 @@ function EpisodeCard({ e, youtube, reload }: { readonly e: Episode; readonly you
     return a === 'publish' ? '공개로 바꿨습니다.' : a === 'unpublish' ? '비공개로 되돌렸습니다.' : '작업을 시작했습니다.';
   };
   const button = (a: EpisodeAction, i: number) => {
-    const ask = a === 'write' && e.visual !== null ? '지금 대본과 화면을 새로 쓸까요?' : ASKS[a];
+    const ask =
+      a === 'write' && e.visual !== null
+        ? isSingle(e)
+          ? '승인한 대본으로 화면과 영상을 새로 만들까요?'
+          : '지금 대본과 화면을 새로 쓸까요?'
+        : ASKS[a];
     return (
       <Act key={a} kind={i === 0 ? 'main' : 'plain'} {...(ask === undefined ? {} : { ask })} run={() => run(a)}>
-        {a === 'write' && e.visual === null && e.status === 'PLANNED' ? '대본, 화면 쓰기' : EPISODE_ACTIONS[a]}
+        {a === 'write' && e.visual === null && e.status === 'PLANNED' ? '대본, 화면 쓰기' : actionLabel(e, a)}
       </Act>
     );
   };
   return (
     <div className="card">
       <p className="card-title">
-        {e.number}편: {e.visual?.title ?? e.title} <Badge tone={st.tone}>{st.label}</Badge>
+        {episodeTitle(e)} <Badge tone={st.tone}>{episodeLabel(e)}</Badge>
       </p>
       <p>{e.goal}</p>
       <p className="muted">

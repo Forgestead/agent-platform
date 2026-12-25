@@ -1,51 +1,44 @@
+import type { EpisodeView } from '@api/lecture.ts';
 import { screenPath } from '@api/screens.ts';
-import {
-  type PlanData,
-  type ScenesData,
-  type ScriptData,
-  SHOT_LABELS,
-  SHOT_TYPES,
-  STAGE_LABELS,
-  type StageName,
-  STAGES,
-} from '@api/stage-data.ts';
-import type { ProjectDetail, StageView, VersionView } from '@api/types.ts';
+import { type Production, PRODUCTION_LABELS, PRODUCTIONS, type ScriptData, STAGE_LABELS } from '@api/stage-data.ts';
+import type { ProjectDetail } from '@api/types.ts';
 import { appUrl } from '@forgestead/contract/base.ts';
-import { useMemo } from 'react';
+import { useState } from 'react';
 
-import { api, type ExportFormat, exportUrl } from '../../lib/api.ts';
+import { api } from '../../lib/api.ts';
 import { seconds } from '../../lib/format.ts';
+import { isBusy, LONG_SCRIPT_SEC } from '../../lib/lecture.ts';
 import { onLink } from '../../lib/router.ts';
 import { aboutProject, useLoad } from '../../lib/use-load.ts';
-import { ReviewContext } from '../../review/review-context.tsx';
-import { Check, Flag } from '../../ui/icons.tsx';
-import { PrompterButton } from '../prompter/Prompter.tsx';
-import { ChapterCopy } from '../script/ScriptBody.tsx';
-import { PrepList } from './PrepList.tsx';
-
-const STAGE_SCREEN = { PLAN: 'plan', SCRIPT: 'script', SCENES: 'scenes' } as const;
+import { confirmAsk } from '../../ui/confirm.tsx';
+import { Check, SCREEN_ICONS } from '../../ui/icons.tsx';
+import { toast, toastError } from '../../ui/toast.tsx';
+import { EpisodeCard } from '../lecture/EpisodeCard.tsx';
+import { SettingsCard } from '../lecture/SettingsCard.tsx';
+import { OwnVideoButton } from './OwnVideo.tsx';
+import { Shoot } from './Shoot.tsx';
 
 /**
- * ⑥ 마무리: 장면을 승인하면 오는 화면. 승인한 기획, 대본, 장면의 요약, 내보내기 모음(문서, 낭독 글, 장면표, 챕터 복사,
- * 프롬프터), 준비 목록(종류별 묶음과 체크). 아직 승인하지 않은 단계가 있으면 남은 단계로 가는 길을 보인다.
+ * 제작: 승인한 대본을 영상으로 만든다. 「AI 제작」은 화면을 코드로 그려 AI 음성을 입히고, 「직접 촬영」은 장면과 준비 목록을
+ * 보고 찍은 뒤 완성 파일을 넣는다. 어느 쪽이든 영상이 생기면 업로드 단계로 간다.
  */
 export function Finish({ detail }: { readonly detail: ProjectDetail }) {
-  const projectId = detail.project.id;
-  const view = useLoad(`stage:${projectId}:SCENES`, () => api.stage(projectId, 'SCENES'), aboutProject(projectId));
-  const assetNames = useMemo(() => new Map(detail.materials.map((m) => [m.id, m.file])), [detail.materials]);
+  const p = detail.project;
+  const scenes = useLoad(`stage:${p.id}:SCENES`, () => api.stage(p.id, 'SCENES'), aboutProject(p.id));
+  const lecture = useLoad(`lecture:${p.id}`, () => api.lecture(p.id), aboutProject(p.id));
   const head = (
     <div className="head">
-      <h1>마무리</h1>
-      <span className="sub">승인한 기획, 대본, 장면의 요약과 내보내기, 촬영 준비 목록</span>
+      <h1>제작</h1>
+      <span className="sub">승인한 대본을 영상으로 만듭니다</span>
     </div>
   );
-  const v = view.data;
-  if (v === null) {
+  const error = scenes.error ?? lecture.error;
+  if (scenes.data === null || lecture.data === null) {
     return (
       <>
         {head}
-        {view.error !== null ? (
-          <div className="callout err">{view.error}</div>
+        {error !== null ? (
+          <div className="callout err">{error}</div>
         ) : (
           <div className="card">
             <div className="skel" style={{ width: '45%' }} />
@@ -54,162 +47,200 @@ export function Finish({ detail }: { readonly detail: ProjectDetail }) {
       </>
     );
   }
-  const scenes = v.versions.find((x) => x.id === v.currentId) ?? null;
-  const plan = v.upstream.plan;
-  const script = v.upstream.script;
-  if (scenes === null || scenes.status !== 'APPROVED' || plan === null || script === null) {
+  const video = lecture.data.episodes.find((e) => e.source === 'SCRIPT') ?? null;
+  const script = scenes.data.upstream.script;
+  if (script === null && video === null) {
     return (
       <>
         {head}
-        <NotYet detail={detail} />
+        <ScriptFirst detail={detail} />
       </>
     );
   }
+  const made = video !== null && video.videoSec !== null;
   return (
     <>
       {head}
-      <ReviewContext.Provider
-        value={{ projectId, version: scenes, editable: false, diff: scenes.diff, assetNames, fields: new Map(), beforeFields: null }}
-      >
-        <Summary plan={plan} script={script} scenes={scenes} />
-        <Exports view={v} plan={plan} script={script} scenes={scenes} />
-        <PrepList versionId={scenes.id} scenes={(scenes.data as ScenesData).scenes} />
-      </ReviewContext.Provider>
+      {p.closed && <Closed projectId={p.id} />}
+      <Picker projectId={p.id} production={p.production} video={video} />
+      {p.production === 'AI' && script !== null && (
+        <AiNotes video={video} scriptVersion={script.version} readingSec={(script.data as ScriptData).readingTotalSec} />
+      )}
+      {video !== null && <EpisodeCard ep={video} screen="lecture" connected={false} stats={undefined} />}
+      {made && !p.closed && video.youtube?.privacy !== 'public' && (
+        <div className="callout info">
+          <span style={{ flex: 1 }}>
+            {video.status === 'UPLOADED'
+              ? '비공개로 업로드했습니다. 업로드 단계에서 확인하고 공개하세요.'
+              : '영상이 완성되었습니다. 확인한 뒤 업로드 단계에서 유튜브에 업로드하세요.'}
+          </span>
+          <a className="btn sm primary" href={appUrl(screenPath({ screen: 'upload', projectId: p.id }))} onClick={onLink}>
+            업로드로
+          </a>
+        </div>
+      )}
+      {p.production === 'SHOOT' && (
+        <>
+          {video === null && script !== null && <OwnVideoCard projectId={p.id} />}
+          <Shoot detail={detail} view={scenes.data} />
+        </>
+      )}
+      {p.production !== null && (
+        <SettingsCard
+          projectId={p.id}
+          projectName={p.name}
+          settings={lecture.data.settings}
+          single
+          show={p.production === 'AI' ? ['approveScripts', 'autoUpload'] : ['autoUpload']}
+        />
+      )}
+      {!p.closed && p.lecture.uploaded === 0 && <CloseRow projectId={p.id} />}
     </>
   );
 }
 
-/** 아직 마무리 전: 단계마다 현재 판 상태와, 승인하지 않은 첫 단계로 가는 단추. */
-function NotYet({ detail }: { readonly detail: ProjectDetail }) {
+/** 대본을 승인하지 않고 주소로 들어왔을 때. */
+function ScriptFirst({ detail }: { readonly detail: ProjectDetail }) {
   const p = detail.project;
-  const next = STAGES.find((s) => p.stages[s]?.status !== 'APPROVED') ?? 'SCENES';
+  const next = p.stages.PLAN?.status === 'APPROVED' ? 'SCRIPT' : 'PLAN';
   return (
     <div className="card empty">
-      <div className="big">
-        <Flag />
-      </div>
-      <b>아직 마무리 전입니다</b>
-      <span className="hint">기획, 대본, 장면을 모두 승인하면 이 화면에 요약과 내보내기, 준비 목록이 나옵니다.</span>
-      <div className="row" style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}>
-        {STAGES.map((s) => {
-          const st = p.stages[s];
-          return (
-            <span key={s} className={`badge ${st?.status === 'APPROVED' ? 'ok' : st === null ? 'gray' : 'wait'}`}>
-              {st?.status === 'APPROVED' && <Check />}
-              {STAGE_LABELS[s]} {st === null ? '없음' : `v${st.version} ${st.status === 'APPROVED' ? '승인' : '검토 전'}`}
-            </span>
-          );
-        })}
-      </div>
-      <a className="btn primary" href={appUrl(screenPath({ screen: STAGE_SCREEN[next], projectId: p.id }))} onClick={onLink}>
+      <div className="big">{SCREEN_ICONS.finish()}</div>
+      <b>대본을 승인하면 영상을 만들 수 있습니다</b>
+      <a
+        className="btn primary"
+        href={appUrl(screenPath({ screen: next === 'PLAN' ? 'plan' : 'script', projectId: p.id }))}
+        onClick={onLink}
+      >
         {STAGE_LABELS[next]} 단계로 이동
       </a>
     </div>
   );
 }
 
-function Summary({ plan, script, scenes }: { readonly plan: VersionView; readonly script: VersionView; readonly scenes: VersionView }) {
-  const p = plan.data as PlanData;
-  const sc = script.data as ScriptData;
-  const sn = scenes.data as ScenesData;
-  const used = SHOT_TYPES.filter((t) => sn.scenes.some((s) => s.shot === t));
+const PRODUCTION_HINTS: Readonly<Record<Production, string>> = {
+  AI: '대본에 맞춰 화면을 코드로 그리고 AI 음성을 입힙니다. 도식, 표, 코드로 설명하는 영상에 맞습니다.',
+  SHOOT: '장면과 촬영 준비 목록을 만듭니다. 촬영하고 편집한 파일을 업로드하면 유튜브까지 이어집니다.',
+};
+
+/** 제작 방식. 고른 뒤에도 바꿀 수 있다. */
+function Picker(props: { readonly projectId: number; readonly production: Production | null; readonly video: EpisodeView | null }) {
+  const { projectId, production, video } = props;
+  const [busy, setBusy] = useState(false);
+  const blocked = video !== null && isBusy(video) ? '진행 중인 작업이 끝난 뒤 바꿀 수 있습니다' : null;
+  const pick = async (next: Production) => {
+    if (next === 'AI' && video?.ownVideo === true) {
+      const yes = await confirmAsk('AI 제작으로 바꿀까요?', '업로드한 완성 파일 대신 대본으로 새 영상을 만듭니다.', '바꾸기', 'plain');
+      if (!yes) {
+        return;
+      }
+    }
+    setBusy(true);
+    try {
+      const { job } = await api.setProduction(projectId, next);
+      toast(
+        job === null
+          ? `제작 방식을 「${PRODUCTION_LABELS[next]}」으로 정했습니다.`
+          : `「${PRODUCTION_LABELS[next]}」으로 ${next === 'AI' ? '영상을' : '장면을'} 만들기 시작합니다.`,
+        'ok',
+      );
+    } catch (e) {
+      toastError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
-    <section className="card fin">
-      <h2>
-        <span className="badge ok">
-          <Check /> 완료
-        </span>
-        <span className="ftitle">{p.title}</span>
-      </h2>
-      <div className="hint">
-        {p.audience} · {p.goal}
-      </div>
-      <div className="stats">
-        <div className="stat">
-          <div className="l">영상 길이(장면 합)</div>
-          <div className="v">{seconds(sn.totalSec)}</div>
-        </div>
-        <div className="stat">
-          <div className="l">기획 목표</div>
-          <div className="v">{seconds(p.durationSec)}</div>
-        </div>
-        <div className="stat">
-          <div className="l">구성</div>
-          <div className="v">{sc.sections.length}개</div>
-        </div>
-        <div className="stat">
-          <div className="l">장면</div>
-          <div className="v">{sn.scenes.length}개</div>
-        </div>
-        <div className="stat" title="내레이션을 읽는 데 드는 시간의 합입니다.">
-          <div className="l">낭독</div>
-          <div className="v">{seconds(sc.readingTotalSec)}</div>
-        </div>
-      </div>
-      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-        {[plan, script, scenes].map((x) => (
-          <span key={x.id} className="badge gray">
-            {STAGE_LABELS[x.stage]} v{x.version}
-          </span>
-        ))}
-        <span className="sp" />
-        {used.map((t) => (
-          <span key={t} className="badge">
-            <span className="swatch" style={{ background: `var(--series-${SHOT_TYPES.indexOf(t) + 1})`, width: 8, height: 8 }} />
-            {SHOT_LABELS[t]} {sn.scenes.filter((s) => s.shot === t).length}
-          </span>
+    <section className="card">
+      <h2>{production === null ? '제작 방식을 선택하세요' : '제작 방식'}</h2>
+      <div className="picks" role="group" aria-label="제작 방식">
+        {PRODUCTIONS.map((x) => (
+          <button
+            key={x}
+            type="button"
+            className="pick"
+            aria-pressed={production === x}
+            disabled={busy || (blocked !== null && production !== x)}
+            title={production === x ? undefined : (blocked ?? undefined)}
+            onClick={() => production !== x && void pick(x)}
+          >
+            <b>
+              {PRODUCTION_LABELS[x]}
+              {production === x && (
+                <span className="badge ok">
+                  <Check /> 선택함
+                </span>
+              )}
+            </b>
+            <span className="hint">{PRODUCTION_HINTS[x]}</span>
+          </button>
         ))}
       </div>
     </section>
   );
 }
 
-interface ExportRow {
-  readonly stage: StageName;
-  readonly version: VersionView;
-  readonly format: ExportFormat;
-  readonly label: string;
-  readonly hint: string;
+/** AI 제작에서 알아야 할 것: 대본이 바뀌었거나 길다. */
+function AiNotes(props: { readonly video: EpisodeView | null; readonly scriptVersion: number; readonly readingSec: number }) {
+  const { video, scriptVersion, readingSec } = props;
+  const old = video !== null && !video.ownVideo && !isBusy(video) && video.visual !== null && video.scriptVersion !== scriptVersion;
+  return (
+    <>
+      {old && (
+        <div className="callout warn">
+          이 영상은 대본 v{video.scriptVersion}로 만들었고, 승인한 대본은 v{scriptVersion}입니다. 「화면 다시 구성」을 누르면 새 대본으로
+          만듭니다.
+        </div>
+      )}
+      {readingSec > LONG_SCRIPT_SEC && (
+        <div className="callout warn">
+          대본을 읽는 시간이 {seconds(Math.round(readingSec))}입니다. {LONG_SCRIPT_SEC / 60}분이 넘으면 화면 구성이 실패할 수 있으니, 대본을
+          줄이거나 프로젝트를 나누세요.
+        </div>
+      )}
+    </>
+  );
 }
 
-/** 내보내기 모음: 단계마다 받을 파일과 복사, 프롬프터. 파일은 서버가 기록에서 그때 만든다. */
-function Exports(props: {
-  readonly view: StageView;
-  readonly plan: VersionView;
-  readonly script: VersionView;
-  readonly scenes: VersionView;
-}) {
-  const { plan, script, scenes } = props;
-  const rows: readonly ExportRow[] = [
-    { stage: 'PLAN', version: plan, format: 'md', label: '기획 문서 (.md)', hint: '제목, 대상, 목표, 구성' },
-    { stage: 'SCRIPT', version: script, format: 'md', label: '대본 문서 (.md)', hint: '구성마다 내레이션과 화면 텍스트' },
-    { stage: 'SCRIPT', version: script, format: 'txt', label: '낭독용 대본 (.txt)', hint: '녹음할 때 읽는 글(구성 제목과 내레이션)' },
-    { stage: 'SCENES', version: scenes, format: 'md', label: '장면 문서 (.md)', hint: '스토리보드' },
-    { stage: 'SCENES', version: scenes, format: 'csv', label: '장면표 (.csv)', hint: '편집할 때 스프레드시트로(시작, 끝, 화면, 자료)' },
-  ];
-  const sc = script.data as ScriptData;
+function OwnVideoCard({ projectId }: { readonly projectId: number }) {
   return (
-    <section className="card">
-      <h2>내보내기</h2>
-      <div className="exps">
-        {rows.map((r) => (
-          <a
-            key={`${r.stage}-${r.format}`}
-            className="exp"
-            href={appUrl(exportUrl(props.view.projectId, r.stage, r.version.id, r.format))}
-            download=""
-          >
-            <b>{r.label}</b>
-            <span className="hint">
-              {STAGE_LABELS[r.stage]} v{r.version.version} · {r.hint}
-            </span>
-          </a>
-        ))}
-      </div>
-      <div className="row" style={{ gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-        <PrompterButton className="btn" title={(plan.data as PlanData).title} sections={sc.sections} charsPerSec={sc.charsPerSec} />
-        <ChapterCopy sections={sc.sections} />
+    <section className="card lec-steps">
+      <div className="row lec-bar">
+        <h2>완성 파일</h2>
+        <span className="hint">촬영과 편집을 마친 영상(MP4, MOV, WEBM)</span>
+        <span className="sp" />
+        <OwnVideoButton projectId={projectId} episodeId={null} hasVideo={false} primary />
       </div>
     </section>
+  );
+}
+
+async function setClosed(projectId: number, closed: boolean): Promise<void> {
+  try {
+    await api.setClosed(projectId, closed);
+  } catch (e) {
+    toastError(e);
+  }
+}
+
+function Closed({ projectId }: { readonly projectId: number }) {
+  return (
+    <div className="callout info">
+      <span style={{ flex: 1 }}>업로드하지 않고 마친 프로젝트입니다.</span>
+      <button type="button" className="btn sm" onClick={() => void setClosed(projectId, false)}>
+        다시 열기
+      </button>
+    </div>
+  );
+}
+
+function CloseRow({ projectId }: { readonly projectId: number }) {
+  return (
+    <div className="row close-row">
+      <span className="hint">유튜브에 업로드하지 않을 영상이면 여기서 마칠 수 있습니다. 언제든 다시 열 수 있습니다.</span>
+      <button type="button" className="btn sm" onClick={() => void setClosed(projectId, true)}>
+        업로드하지 않고 마치기
+      </button>
+    </div>
   );
 }

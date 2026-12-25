@@ -2,6 +2,7 @@ import type { ChannelVideo, EpisodeView, Privacy } from '@api/lecture.ts';
 import { describe, expect, test } from 'bun:test';
 
 import {
+  actionLabel,
   actionsOn,
   channelGroups,
   channelTotals,
@@ -11,6 +12,7 @@ import {
   onUpload,
   sourceLabel,
   statsLine,
+  statusLabel,
   waitingTopicApproval,
 } from '../src/lib/lecture.ts';
 
@@ -21,6 +23,9 @@ function ep(patch: Partial<EpisodeView>): EpisodeView {
     id: 1,
     projectId: 1,
     number: 1,
+    source: 'NOTES',
+    ownVideo: false,
+    scriptVersion: null,
     title: '편',
     goal: '목표',
     covers: [],
@@ -31,6 +36,7 @@ function ep(patch: Partial<EpisodeView>): EpisodeView {
     narrationChars: 0,
     videoSec: null,
     videoUrl: null,
+    posterUrl: null,
     youtube: null,
     createdAt: 0,
     ...patch,
@@ -51,6 +57,25 @@ describe('편 단추', () => {
     const rendered = ep({ status: 'RENDERED', visual: VISUAL, videoSec: 600 });
     expect(episodeActions(rendered, true)).toEqual(['upload', 'rerender', 'rewrite']);
     expect(episodeActions(rendered, false)).toEqual(['rerender', 'rewrite']);
+  });
+
+  test('사람이 넣은 완성 파일은 다시 쓸 수 없고, 전에 만든 화면이 있으면 AI 영상으로 되돌릴 수 있다', () => {
+    const own = ep({ status: 'RENDERED', ownVideo: true, videoSec: 60 });
+    expect(episodeActions(own, true)).toEqual(['upload']);
+    expect(episodeActions({ ...own, status: 'FAILED' }, true)).toEqual(['upload']);
+    const both = { ...own, visual: VISUAL };
+    expect(episodeActions(both, true)).toEqual(['upload', 'rerender']);
+    expect(actionLabel('rerender', both)).toBe('AI 영상으로 되돌리기');
+  });
+
+  test('대본으로 만든 영상은 대본이 아니라 화면 구성을 다시 만든다고 적는다', () => {
+    const single = ep({ source: 'SCRIPT', status: 'WRITTEN', visual: VISUAL });
+    expect([statusLabel(single), actionLabel('approve', single), actionLabel('rewrite', single)]).toEqual([
+      '화면 구성 완료',
+      '승인하고 영상 생성',
+      '화면 다시 구성',
+    ]);
+    expect([statusLabel(ep({})), actionLabel('rewrite', ep({}))]).toEqual(['주제 확정', '대본 다시 생성']);
   });
 
   test('올린 편은 공개 범위 단추가 먼저고, 다시 만든 뒤에만 다시 올리기가 보인다', () => {

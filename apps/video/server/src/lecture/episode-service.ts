@@ -1,12 +1,9 @@
-import { join } from 'node:path';
-
 import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 import type { JobStore } from '@forgestead/agent-core/jobs/store.ts';
 import { and, asc, desc, eq, isNotNull } from 'drizzle-orm';
 
 import type { EpisodeTopic, EpisodeView, Privacy } from '../api/lecture.ts';
-import { countChars } from '../api/reading.ts';
-import type { JobKind } from '../api/stage-data.ts';
+import type { JobKind, PlanData, ScriptData } from '../api/stage-data.ts';
 import type { EpisodeVisual } from '../api/visual.ts';
 import type { AssetService } from '../asset/asset-service.ts';
 import type { VideoDatabase } from '../db/open.ts';
@@ -17,15 +14,17 @@ import { activeJobsOf } from '../jobs/views.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import type { Chapter } from '../render/captions.ts';
 import { TransitionError } from '../stage/machine.ts';
+import type { StageService } from '../stage/stage-service.ts';
+import { episodeName, episodeView } from './episode-view.ts';
 
 /** 편 작업의 입력. 주제 나누기는 입력이 없다. */
 export interface EpisodeJobInput {
   readonly episodeId: number;
 }
 
-/** 편의 렌더 결과가 놓이는 폴더(프로젝트 폴더 기준). */
-export function episodeDir(number: number): string {
-  return join('outputs', 'episodes', String(number));
+/** 작업 제목: `2편 유튜브 업로드: 제목`, 대본으로 만든 영상이면 `유튜브 업로드: 제목`. */
+function jobTitle(row: EpisodeRow, what: string): string {
+  return `${row.source === 'SCRIPT' ? '' : `${row.number}편 `}${what}: ${row.title}`;
 }
 
 export interface EpisodeDeps {
@@ -33,6 +32,8 @@ export interface EpisodeDeps {
   readonly jobs: JobStore;
   readonly projects: ProjectService;
   readonly assets: AssetService;
+  /** 승인한 기획과 대본(영상 하나를 만드는 바탕). */
+  readonly stages: Pick<StageService, 'approved'>;
   readonly records: RecordEvents;
   readonly submit: (kind: JobKind, scope: string, title: string, input: unknown) => Job;
   /** 도는 작업을 중단한다(채팅이 만드는 중인 편을 고칠 때 옛 화면의 렌더). */
@@ -43,11 +44,6 @@ export interface EpisodeDeps {
 
 const LECTURE_KINDS: readonly string[] = ['TOPICS', 'EPISODE', 'RENDER', 'UPLOAD'];
 const EPISODE_JOB_KINDS: readonly string[] = ['EPISODE', 'RENDER', 'UPLOAD'];
-
-/** 유튜브 영상 주소. */
-export function youtubeUrl(videoId: string): string {
-  return `https://youtu.be/${videoId}`;
-}
 
 /**
  * 강의 영상의 편(설계 `docs/specs/2026-12-21-lecture-video.md`). 노트 -> 주제 나누기 -> 편마다 화면 설계 -> 렌더.
@@ -80,33 +76,7 @@ export class EpisodeService {
   }
 
   view(row: EpisodeRow): EpisodeView {
-    const narration = row.visual?.scenes.flatMap((s) => s.beats.map((b) => b.say)).join('') ?? '';
-    return {
-      id: row.id,
-      projectId: row.projectId,
-      number: row.number,
-      title: row.title,
-      goal: row.goal,
-      covers: row.covers,
-      targetSec: row.targetSec,
-      status: row.status,
-      error: row.error,
-      visual: row.visual ?? null,
-      narrationChars: countChars(narration),
-      videoSec: row.videoSec,
-      videoUrl: row.videoSec === null ? null : `/api/projects/${row.projectId}/files/${episodeDir(row.number)}/episode.mp4`,
-      youtube:
-        row.youtubeId === null
-          ? null
-          : {
-              videoId: row.youtubeId,
-              url: youtubeUrl(row.youtubeId),
-              privacy: row.youtubePrivacy ?? 'private',
-              uploadedAt: (row.uploadedAt ?? row.createdAt).getTime(),
-              thumbnailError: row.thumbnailError,
-            },
-      createdAt: row.createdAt.getTime(),
-    };
+    return episodeView(row);
   }
 
   /** 주제 나누기를 시작한다. 정리 노트(설명 md, txt)가 하나는 있어야 하고, 강의 작업이 돌고 있으면 안 된다. */
@@ -116,6 +86,9 @@ export class EpisodeService {
       throw new TransitionError('정리 노트(md, txt)를 먼저 올리세요.');
     }
     this.assertIdle(projectId);
+    if (this.scriptEpisode(projectId) !== null) {
+      throw new TransitionError('대본으로 만든 영상이 있는 프로젝트입니다. 여러 편으로 나누려면 새 프로젝트를 만드세요.');
+    }
     if (this.list(projectId).some((e) => e.visual !== null)) {
       throw new TransitionError('대본, 화면을 쓴 편이 있어 주제를 다시 나눌 수 없습니다.');
     }
@@ -161,11 +134,59 @@ export class EpisodeService {
     return todo.map((e) => this.write(e.id, topicsJobId));
   }
 
-  /** 편 하나의 대본, 화면 작업을 넣는다(다시 쓰기도 같다). */
+  /** 승인한 대본으로 만드는(또는 완성 파일을 넣은) 영상. 없으면 null. */
+  scriptEpisode(projectId: number): EpisodeRow | null {
+    return this.list(projectId).find((e) => e.source === 'SCRIPT') ?? null;
+  }
+
+  /** 대본을 승인하지 않았으면 409. */
+  assertScript(projectId: number): void {
+    this.approvedScript(projectId);
+  }
+
+  private approvedScript(projectId: number) {
+    const plan = this.deps.stages.approved(projectId, 'PLAN');
+    const script = this.deps.stages.approved(projectId, 'SCRIPT');
+    if (plan === null || script === null) {
+      throw new TransitionError('대본을 승인한 뒤 만들 수 있습니다.');
+    }
+    return { plan, script };
+  }
+
+  /** 대본으로 만들 영상의 행을 지금 승인한 기획과 대본에 맞춘다(없으면 만든다). */
+  ensureScriptEpisode(projectId: number): EpisodeRow {
+    const { plan, script } = this.approvedScript(projectId);
+    const p = plan.data as PlanData;
+    const s = script.data as ScriptData;
+    const values = {
+      title: p.title,
+      goal: p.goal,
+      covers: s.sections.map((x) => x.name),
+      // 내레이션은 승인한 대본 그대로라 배정한 초가 아니라 읽는 시간에 맞춘다
+      targetSec: Math.max(1, Math.round(s.readingTotalSec)),
+      scriptVersion: script.version,
+    };
+    const found = this.scriptEpisode(projectId);
+    if (found !== null) {
+      this.update(found, values);
+      return this.get(found.id);
+    }
+    const number = Math.max(0, ...this.list(projectId).map((e) => e.number)) + 1;
+    const row = this.deps.db
+      .insert(episode)
+      .values({ projectId, number, ...values, source: 'SCRIPT', status: 'PLANNED' })
+      .returning()
+      .get();
+    this.deps.records.publish({ projectId, what: 'episode', id: row.id });
+    return row;
+  }
+
+  /** 편 하나의 대본, 화면 작업을 넣는다(다시 쓰기도 같다). 대본으로 만드는 영상이면 지금 승인한 대본을 쓴다. */
   write(id: number, topicsJobId: number | null = null): Job {
-    const row = this.get(id);
-    this.assertNotBusy(row, topicsJobId);
-    const job = this.deps.submit('EPISODE', String(row.projectId), `${row.number}편 대본 작성: ${row.title}`, {
+    const before = this.get(id);
+    this.assertNotBusy(before, topicsJobId);
+    const row = before.source === 'SCRIPT' ? this.ensureScriptEpisode(before.projectId) : before;
+    const job = this.deps.submit('EPISODE', String(row.projectId), jobTitle(row, row.source === 'SCRIPT' ? '화면 구성' : '대본 작성'), {
       episodeId: id,
     } satisfies EpisodeJobInput);
     this.update(row, { status: 'WRITING', jobId: job.id, error: null });
@@ -175,7 +196,7 @@ export class EpisodeService {
   /** 화면 설계를 저장한다(맞춤 도구 `save_episode_visual`). */
   saveVisual(id: number, visual: EpisodeVisual): void {
     const row = this.get(id);
-    this.update(row, { visual, status: 'WRITTEN', error: null, videoSec: null });
+    this.update(row, { visual, status: 'WRITTEN', error: null, videoSec: null, ownFile: null });
   }
 
   /**
@@ -185,7 +206,7 @@ export class EpisodeService {
   editVisual(id: number, visual: EpisodeVisual): void {
     const row = this.editable(id);
     // 상태를 먼저 바꾼다: 멈춘 렌더 작업의 끝(`finishFromJob`)이 이 편을 실패로 돌리지 않게 작업 번호를 뗀다
-    this.update(row, { visual, status: 'WRITTEN', error: null, videoSec: null, jobId: null });
+    this.update(row, { visual, status: 'WRITTEN', error: null, videoSec: null, ownFile: null, jobId: null });
     if (row.status === 'RENDERING' && row.jobId !== null) {
       this.deps.abortJob(row.jobId);
     }
@@ -195,10 +216,10 @@ export class EpisodeService {
   editable(id: number): EpisodeRow & { visual: EpisodeVisual } {
     const row = this.get(id);
     if (row.status === 'WRITING' || row.status === 'UPLOADING') {
-      throw new TransitionError(`${row.number}편 작업(#${row.jobId})이 아직 실행 중입니다.`);
+      throw new TransitionError(`${episodeName(row)} 작업(#${row.jobId})이 아직 실행 중입니다.`);
     }
     if (row.visual === null) {
-      throw new TransitionError(`${row.number}편은 아직 대본, 화면이 없습니다.`);
+      throw new TransitionError(`${episodeName(row)}은 아직 대본, 화면이 없습니다.`);
     }
     return row as EpisodeRow & { visual: EpisodeVisual };
   }
@@ -222,10 +243,10 @@ export class EpisodeService {
   render(id: number): Job {
     const row = this.get(id);
     if (row.visual === null) {
-      throw new TransitionError(`${row.number}편은 아직 대본, 화면이 없습니다.`);
+      throw new TransitionError(`${episodeName(row)}은 아직 대본, 화면이 없습니다.`);
     }
     this.assertNotBusy(row);
-    const job = this.deps.submit('RENDER', String(row.projectId), `${row.number}편 영상 생성: ${row.title}`, {
+    const job = this.deps.submit('RENDER', String(row.projectId), jobTitle(row, '영상 생성'), {
       episodeId: id,
     } satisfies EpisodeJobInput);
     this.update(row, { status: 'RENDERING', jobId: job.id, error: null });
@@ -238,10 +259,28 @@ export class EpisodeService {
    */
   rendered(id: number, seconds: number, chapters: readonly Chapter[] = []): void {
     const row = this.get(id);
-    this.update(row, { status: 'RENDERED', videoSec: seconds, chapters: [...chapters], error: null });
+    this.update(row, { status: 'RENDERED', videoSec: seconds, chapters: [...chapters], ownFile: null, error: null });
+    this.autoUpload(row);
+  }
+
+  /** 완성 파일을 넣을 수 있는 편. 작업이 돌고 있으면 409. */
+  assertOwnVideo(id: number): EpisodeRow {
+    const row = this.get(id);
+    this.assertNotBusy(row);
+    return row;
+  }
+
+  /** 사람이 만든 완성 파일을 넣었다(`upload/own-video.ts`). 만든 영상과 같은 길로 업로드한다. */
+  ownVideoSet(id: number, file: string, seconds: number): void {
+    const row = this.assertOwnVideo(id);
+    this.update(row, { status: 'RENDERED', videoSec: seconds, ownFile: file, chapters: [], jobId: null, error: null });
+    this.autoUpload(row);
+  }
+
+  private autoUpload(row: EpisodeRow): void {
     const auto = this.deps.projects.get(row.projectId).autoUpload && (this.deps.youtubeReady?.() ?? false);
     if (auto && row.youtubeId === null) {
-      this.upload(id, row.jobId);
+      this.upload(row.id, row.jobId);
     }
   }
 
@@ -249,12 +288,12 @@ export class EpisodeService {
   upload(id: number, renderJobId: number | null = null): Job {
     const row = this.get(id);
     if (row.videoSec === null) {
-      throw new TransitionError(`${row.number}편은 아직 영상이 없습니다.`);
+      throw new TransitionError(row.source === 'SCRIPT' ? '업로드할 영상이 아직 없습니다.' : `${row.number}편은 아직 영상이 없습니다.`);
     }
     if (row.status === 'WRITING' || row.status === 'UPLOADING' || (row.status === 'RENDERING' && row.jobId !== renderJobId)) {
-      throw new TransitionError(`${row.number}편 작업이 아직 실행 중입니다.`);
+      throw new TransitionError(`${episodeName(row)} 작업이 아직 실행 중입니다.`);
     }
-    const job = this.deps.submit('UPLOAD', String(row.projectId), `${row.number}편 유튜브 업로드: ${row.title}`, {
+    const job = this.deps.submit('UPLOAD', String(row.projectId), jobTitle(row, '유튜브 업로드'), {
       episodeId: id,
     } satisfies EpisodeJobInput);
     this.update(row, { status: 'UPLOADING', jobId: job.id, error: null });
@@ -287,7 +326,7 @@ export class EpisodeService {
   uploadedRow(id: number): EpisodeRow & { youtubeId: string } {
     const row = this.get(id);
     if (row.youtubeId === null) {
-      throw new TransitionError(`${row.number}편은 아직 유튜브에 올리지 않았습니다.`);
+      throw new TransitionError(`${episodeName(row)}은 아직 유튜브에 올리지 않았습니다.`);
     }
     return row as EpisodeRow & { youtubeId: string };
   }
@@ -318,7 +357,7 @@ export class EpisodeService {
 
   private assertNotBusy(row: EpisodeRow, topicsJobId: number | null = null): void {
     if (row.status === 'WRITING' || row.status === 'RENDERING' || row.status === 'UPLOADING') {
-      throw new TransitionError(`${row.number}편 작업이 아직 실행 중입니다.`);
+      throw new TransitionError(`${episodeName(row)} 작업이 아직 실행 중입니다.`);
     }
     const splitting = activeJobsOf(this.deps.jobs, row.projectId).some((j) => j.kind === 'TOPICS' && j.id !== topicsJobId);
     if (splitting) {

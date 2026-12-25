@@ -115,7 +115,7 @@ export function Materials({ detail }: { readonly detail: ProjectDetail }) {
   );
 }
 
-/** 강의 영상의 다음 할 일: 정리 노트를 올렸으면 주제 나누기로. 직접 촬영할 강의면 기획으로 갈 수 있다. */
+/** 강의 영상의 다음 할 일: 정리 노트를 올렸으면 주제 나누기로. 영상 하나로 만들 강의면 기획으로 갈 수 있다. */
 function LectureCta({ detail }: { readonly detail: ProjectDetail }) {
   const p = detail.project;
   const blocked = p.locks.topics !== null;
@@ -130,7 +130,7 @@ function LectureCta({ detail }: { readonly detail: ProjectDetail }) {
           {p.locks.plan === null && p.stages.PLAN === null && (
             <>
               {' '}
-              직접 촬영할 강의라면{' '}
+              영상 하나로 만들거나 직접 촬영할 강의라면{' '}
               <a href={appUrl(screenPath({ screen: 'plan', projectId: p.id }))} onClick={onLink}>
                 기획부터 시작
               </a>

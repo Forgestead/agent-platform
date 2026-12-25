@@ -13,6 +13,7 @@ import {
 } from '@api/limits.ts';
 import { CHARS_PER_SECOND } from '@api/reading.ts';
 import { CATEGORIES, type Category, CATEGORY_HINTS } from '@api/stage-data.ts';
+import type { TopicView } from '@api/topic.ts';
 import type { ProjectSummary } from '@api/types.ts';
 import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
@@ -37,7 +38,7 @@ import { toast, toastError } from '../ui/toast.tsx';
  * 프로젝트 만들기와 설정 창(이름, 태그, 분류, 목표 길이). 확인 창(`ui/confirm.tsx`)과 같은 꼴의 dialog 하나를 셸에 두고,
  * 보드의 「새 프로젝트」, 카드와 프로젝트 화면 머리의 「설정」이 연다.
  */
-type Ask = { readonly mode: 'create' } | { readonly mode: 'edit'; readonly project: ProjectSummary };
+type Ask = { readonly mode: 'create'; readonly topic: TopicView | null } | { readonly mode: 'edit'; readonly project: ProjectSummary };
 
 const listeners = new Set<() => void>();
 let current: Ask | null = null;
@@ -50,7 +51,8 @@ function set(next: Ask | null): void {
 }
 
 export const projectDialog = {
-  create: (): void => set({ mode: 'create' }),
+  /** 새 프로젝트. 주제 후보로 만들면 이름을 후보에서 가져오고, 후보의 메모가 설명 파일이 된다. */
+  create: (topic: TopicView | null = null): void => set({ mode: 'create', topic }),
   edit: (project: ProjectSummary): void => set({ mode: 'edit', project }),
 };
 
@@ -110,9 +112,10 @@ export function ProjectDialogHost() {
 
 function ProjectForm({ ask, onDone }: { readonly ask: Ask; readonly onDone: () => void }) {
   const before = ask.mode === 'edit' ? ask.project : null;
+  const topic = ask.mode === 'create' ? ask.topic : null;
   // 설정을 지금 바꿀 수 없는 이유(단계 작업이 줄에 있거나 도는 중). 이름은 그래도 바꿀 수 있다
   const blocked = before?.settingsBlocked ?? null;
-  const [name, setName] = useState(before?.name ?? '');
+  const [name, setName] = useState(before?.name ?? topic?.title ?? '');
   // 새 프로젝트의 기본 선택은 강의
   const [category, setCategory] = useState<Category | null>(before === null ? 'LECTURE' : before.category);
   const [choice, setChoice] = useState<TargetChoice>(targetChoiceOf(before?.targetSec ?? null));
@@ -160,7 +163,13 @@ function ProjectForm({ ask, onDone }: { readonly ask: Ask; readonly onDone: () =
     setBusy(true);
     try {
       if (before === null) {
-        const d = await api.createProject(name, { category, targetSec: target.targetSec, speechRate: rate.speechRate, tags: tags.tags });
+        const d = await api.createProject(name, {
+          category,
+          targetSec: target.targetSec,
+          speechRate: rate.speechRate,
+          tags: tags.tags,
+          ...(topic === null ? {} : { topicId: topic.id }),
+        });
         toast(`「${d.project.name}」 프로젝트를 만들었습니다. 자료와 설명을 올리세요.`, 'ok');
         onDone();
         go({ screen: 'materials', projectId: d.project.id });
@@ -200,6 +209,7 @@ function ProjectForm({ ask, onDone }: { readonly ask: Ask; readonly onDone: () =
       <b id="pdlg-title" style={{ fontSize: 15 }}>
         {before === null ? '새 프로젝트' : '프로젝트 설정'}
       </b>
+      {topic !== null && <p className="hint">주제 후보의 제목과 메모를 자료 화면의 「설명」에 넣습니다.</p>}
       <label className="fld">
         <span className="lab">이름</span>
         <input

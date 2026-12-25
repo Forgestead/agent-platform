@@ -8,7 +8,15 @@ import { and, desc, eq } from 'drizzle-orm';
 
 import type { LectureSettings } from '../api/lecture.ts';
 import { checkSpeechRate, cleanTags, PROJECT_NAME_MAX_CHARS, TARGET_MAX_SEC, TARGET_MIN_SEC } from '../api/limits.ts';
-import { CATEGORIES, type Category, CATEGORY_LABELS, type JobKind, type ProjectSettings, STAGES } from '../api/stage-data.ts';
+import {
+  CATEGORIES,
+  type Category,
+  CATEGORY_LABELS,
+  type JobKind,
+  type Production,
+  type ProjectSettings,
+  STAGES,
+} from '../api/stage-data.ts';
 import type { ProjectSummary } from '../api/types.ts';
 import { PROJECTS_DIR } from '../config/config.ts';
 import type { VideoDatabase } from '../db/open.ts';
@@ -109,6 +117,7 @@ export class ProjectService {
     const episodes = this.deps.db
       .select({
         status: episode.status,
+        source: episode.source,
         videoSec: episode.videoSec,
         youtubeId: episode.youtubeId,
         youtubePrivacy: episode.youtubePrivacy,
@@ -148,6 +157,9 @@ export class ProjectService {
       reviewPending: reviewPending(s),
       openQuestions: open.length,
       stages,
+      production: s.production,
+      // 옛 프로젝트(0.26.0 앞)는 장면까지 승인하면 끝이었다
+      closed: row.closed ?? (row.production === null && currentVersion(s, 'SCENES')?.status === 'APPROVED' && episodes.length === 0),
       lecture,
       locks: screenLocks(s, new Set(open.map((q) => q.stage)), lecture),
       activeJob:
@@ -204,6 +216,20 @@ export class ProjectService {
       .get();
     this.deps.records.publish({ projectId: id, what: 'project' });
     return updated;
+  }
+
+  /** 제작 방식을 고른다. 마친 프로젝트면 다시 연다. */
+  setProduction(id: number, production: Production): void {
+    this.get(id);
+    this.deps.db.update(project).set({ production, closed: false }).where(eq(project.id, id)).run();
+    this.deps.records.publish({ projectId: id, what: 'project' });
+  }
+
+  /** 업로드하지 않고 마치거나(true) 다시 연다(false). */
+  setClosed(id: number, closed: boolean): void {
+    this.get(id);
+    this.deps.db.update(project).set({ closed }).where(eq(project.id, id)).run();
+    this.deps.records.publish({ projectId: id, what: 'project' });
   }
 
   /** 프로젝트를 지운다: 작업을 멈추고, 행(자료·판·질문은 함께)과 폴더를 지운다. */

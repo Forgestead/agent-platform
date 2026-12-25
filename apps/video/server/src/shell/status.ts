@@ -9,6 +9,7 @@ import type { ProjectSummary } from '../api/types.ts';
 import type { Services } from '../boot/services.ts';
 import type { ProjectRow } from '../db/schema.ts';
 import { stageOf } from '../jobs/views.ts';
+import type { EpisodeJobInput } from '../lecture/episode-service.ts';
 
 export const STAGE_SCREENS: Readonly<Record<StageName, ProjectScreen>> = { PLAN: 'plan', SCRIPT: 'script', SCENES: 'scenes' };
 
@@ -22,7 +23,7 @@ export function shellStatus(s: Services): Status {
     return {
       id: `job-${j.id}`,
       title: j.title,
-      href: jobHref(j),
+      href: jobHref(s, j),
       at: ((running ? j.startedAt : null) ?? j.createdAt).toISOString(),
       state: running ? 'running' : 'queued',
       place: names.get(j.scope) ?? null,
@@ -40,7 +41,7 @@ export function shellStatus(s: Services): Status {
       place: '플랫폼 관리',
     });
   }
-  const turns = projects.map((p) => [...stageTurns(s, p.id, p.name), ...lectureTurns(s, s.projects.get(p.id))]);
+  const turns = projects.map((p) => [...stageTurns(s, p.id, p.name), ...productionTurn(s, p), ...episodeTurns(s, s.projects.get(p.id))]);
   const queue = s.queue.status();
   const paused = queue.pausedUntil === null ? undefined : queue;
   const plan = s.plan();
@@ -110,22 +111,42 @@ function stageTurns(s: Services, projectId: number, place: string): Turn[] {
   return turns;
 }
 
-/** 강의에서 사람이 할 일. 저절로 넘어가게 둔 것은 뺀다. */
-function lectureTurns(s: Services, p: ProjectRow): Turn[] {
-  const episodes = p.category === 'LECTURE' ? s.episodes.list(p.id) : [];
+/** 대본을 승인했는데 제작 방식을 고르지 않았다. */
+function productionTurn(s: Services, p: ProjectSummary): Turn[] {
+  const script = s.stages.approved(p.id, 'SCRIPT');
+  if (script === null || p.production !== null || p.closed || p.lecture.episodes > 0 || entryFlow(p) !== 'video') {
+    return [];
+  }
+  const href = screenPath({ screen: 'finish', projectId: p.id });
+  const at = script.createdAt.toISOString();
+  return [{ id: `production-${script.id}`, title: `${p.name} 제작 방식`, href, at, ask: '제작 방식 선택', place: p.name }];
+}
+
+/** 영상에서 사람이 할 일. 저절로 넘어가게 둔 것은 뺀다. */
+function episodeTurns(s: Services, p: ProjectRow): Turn[] {
+  const episodes = s.episodes.list(p.id);
   const base = (screen: ProjectScreen) => ({ href: screenPath({ screen, projectId: p.id }), place: p.name });
-  const first = episodes[0];
+  const split = episodes.filter((e) => e.source === 'NOTES');
+  const first = split[0];
   const busy = episodes.some((e) => e.status === 'WRITING' || e.status === 'RENDERING' || e.status === 'UPLOADING');
-  if (first !== undefined && p.approveTopics && !busy && episodes.some((e) => e.status === 'PLANNED')) {
+  if (first !== undefined && p.approveTopics && !busy && split.some((e) => e.status === 'PLANNED')) {
     // 주제를 다시 나누면 편이 새로 생겨 새 차례가 된다
-    const title = `주제 ${episodes.length}편`;
+    const title = `주제 ${split.length}편`;
     return [{ ...base('topics'), id: `topics-${first.id}`, title, at: first.createdAt.toISOString(), ask: '주제 승인' }];
   }
   return episodes.flatMap((e): Turn[] => {
-    const title = `${e.number}편: ${e.title}`;
+    const title = e.source === 'SCRIPT' ? e.title : `${e.number}편: ${e.title}`;
     const at = e.createdAt.toISOString();
     if (e.status === 'WRITTEN' && p.approveScripts) {
-      return [{ ...base('lecture'), id: `script-${e.id}-${e.jobId ?? 0}`, title, at, ask: '대본 승인' }];
+      return [
+        {
+          ...base(e.source === 'SCRIPT' ? 'finish' : 'lecture'),
+          id: `script-${e.id}-${e.jobId ?? 0}`,
+          title,
+          at,
+          ask: e.source === 'SCRIPT' ? '화면 구성 승인' : '대본 승인',
+        },
+      ];
     }
     if (e.status === 'UPLOADED' && (e.youtubePrivacy ?? 'private') === 'private') {
       return [{ ...base('upload'), id: `publish-${e.id}`, title, at: (e.uploadedAt ?? e.createdAt).toISOString(), ask: '영상 공개 확인' }];
@@ -144,7 +165,7 @@ function finished(s: Services): Notice[] {
       return {
         id: `job-${j.id}`,
         title: `${j.title} ${done ? '완료' : '실패'}`,
-        href: jobHref(j),
+        href: jobHref(s, j),
         at: (j.finishedAt ?? j.createdAt).toISOString(),
         level: done ? 'ok' : 'error',
         // 판이 나온 것은 승인 차례로 알린다
@@ -154,12 +175,19 @@ function finished(s: Services): Notice[] {
     });
 }
 
+/** 대본으로 만드는 영상(강의의 편이 아닌)의 작업인가. */
+function scriptJob(s: Services, j: JobRow): boolean {
+  const id = (j.input as Partial<EpisodeJobInput> | null)?.episodeId;
+  return id !== undefined && s.episodes.scriptEpisode(Number(j.scope))?.id === id;
+}
+
 /** 그 작업의 결과를 보는 화면. */
-function jobHref(j: JobRow): string {
+function jobHref(s: Services, j: JobRow): string {
   const projectId = Number(j.scope);
   const stage = stageOf(j);
   if (stage !== null) {
     return screenPath({ screen: STAGE_SCREENS[stage], projectId });
   }
-  return screenPath({ screen: LECTURE_JOB_SCREENS[j.kind] ?? 'materials', projectId });
+  const screen = LECTURE_JOB_SCREENS[j.kind] ?? 'materials';
+  return screenPath({ screen: screen === 'lecture' && scriptJob(s, j) ? 'finish' : screen, projectId });
 }

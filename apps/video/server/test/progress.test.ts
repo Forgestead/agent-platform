@@ -41,6 +41,7 @@ describe('프로젝트의 단계 진행과 잠금', () => {
     const { lecture, locks } = h.projects.list()[0]!;
     expect(lecture).toEqual({
       episodes: 4,
+      split: 4,
       videos: 2,
       uploaded: 1,
       published: 1,

@@ -2,7 +2,7 @@ import { type PageRef, type Scene, SHOT_LABELS, SHOT_TYPES, type ShotType } from
 import { spans, timeRange } from '@api/timecode.ts';
 
 /**
- * 준비 목록(마무리 화면): 승인한 장면을 촬영/화면 종류별로 묶어 챙길 것을 체크한다. 묶음 차례는 `SHOT_TYPES` 차례,
+ * 준비 목록(제작 화면): 승인한 장면을 촬영/화면 종류별로 묶어 챙길 것을 체크한다. 묶음 차례는 `SHOT_TYPES` 차례,
  * 묶음 안은 장면 번호 차례다. 체크는 장면 판마다 브라우저에 남긴다(`KEYS.prepPrefix`).
  */
 export interface PrepItem {

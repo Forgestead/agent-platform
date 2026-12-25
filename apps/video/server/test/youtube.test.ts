@@ -5,8 +5,8 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import type { ChannelVideo, EpisodeView, VideoStats, YouTubeStatus } from '../src/api/lecture.ts';
 import type { EpisodeVisual } from '../src/api/visual.ts';
-import { episodeDir } from '../src/lecture/episode-service.ts';
-import { episodeMeta, ytTitle } from '../src/youtube/video-meta.ts';
+import { episodeDir } from '../src/lecture/episode-view.ts';
+import { episodeMeta, singleMeta, ytTitle } from '../src/youtube/video-meta.ts';
 import { fakeGoogle, googleError, type GoogleRoute } from './support/fake-google.ts';
 import { type Harness, harness } from './support/harness.ts';
 import { BASE, client } from './support/http.ts';
@@ -139,6 +139,29 @@ describe('유튜브 올리기', () => {
     await h.queue.idle();
     expect(google.find((c) => c.url.includes('/youtube/v3/playlists'))).toHaveLength(1);
     expect(google.find((c) => c.url.includes('/playlistItems'))).toHaveLength(2);
+  });
+
+  test('큰 영상은 나눠 보내고, 유튜브가 받은 곳부터 이어 보낸다', async () => {
+    const MB = 1024 * 1024;
+    const ranges: (string | null)[] = [];
+    const google = setup([
+      (c) => {
+        if (c.method !== 'PUT' || !c.url.startsWith('https://upload.example')) {
+          return undefined;
+        }
+        ranges.push(c.headers.get('content-range'));
+        // 첫 조각은 반만 받았다고 답한다
+        return ranges.length === 1 ? new Response('', { status: 308, headers: { Range: `bytes=0-${16 * MB - 1}` } }) : undefined;
+      },
+    ]);
+    await connect();
+    const { projectId, episodeId } = renderedEpisode();
+    writeFileSync(join(h.projects.dirOf(projectId), episodeDir(1), 'episode.mp4'), new Uint8Array(40 * MB));
+    h.episodes.rendered(episodeId, 120);
+    await h.queue.idle();
+    expect(h.episodes.get(episodeId)).toMatchObject({ status: 'UPLOADED', youtubeId: 'vid1' });
+    expect(ranges).toEqual([`bytes 0-${32 * MB - 1}/${40 * MB}`, `bytes ${16 * MB}-${40 * MB - 1}/${40 * MB}`]);
+    expect(google.find((c) => c.url.includes('/upload/youtube/v3/videos'))).toHaveLength(1);
   });
 
   test('영상 뒤 단계가 실패해도 올린 것으로 남기고 이유를 적는다', async () => {
@@ -277,9 +300,17 @@ describe('올린 영상 관리', () => {
 });
 
 describe('올릴 때의 제목과 설명', () => {
+  test('사람이 만든 완성 파일은 AI 표시를 하지 않고, 영상 하나는 편 번호를 적지 않는다', () => {
+    const base = { title: 'T', goal: '목표', course: null, chapters: [] };
+    expect(singleMeta({ ...base, ownFile: null })).toMatchObject({ synthetic: true, mime: 'video/mp4', tags: [] });
+    expect(singleMeta({ ...base, ownFile: 'own.mov' })).toMatchObject({ description: '목표', synthetic: false, mime: 'video/quicktime' });
+    const part = episodeMeta({ ...base, number: 2, course: '운영체제', lecture: '3주차', ownFile: 'own.webm' });
+    expect(part).toMatchObject({ description: '목표\n\n운영체제, 3주차 2편', synthetic: false, mime: 'video/webm' });
+  });
+
   test('제목은 100자, 꺾쇠는 바꾸고 챕터가 셋 미만이면 설명에 넣지 않는다', () => {
     expect([...ytTitle('가'.repeat(150))]).toHaveLength(100);
-    const meta = episodeMeta({ title: 'T', goal: '목표', number: 2, course: '운영체제', lecture: '3주차', chapters: [] });
+    const meta = episodeMeta({ title: 'T', goal: '목표', number: 2, course: '운영체제', lecture: '3주차', chapters: [], ownFile: null });
     expect(meta.description).toBe(
       '목표\n\n운영체제, 3주차 2편\n\n강의 정리 노트를 바탕으로 AI 음성과 코드로 그린 도식으로 만든 영상입니다.',
     );

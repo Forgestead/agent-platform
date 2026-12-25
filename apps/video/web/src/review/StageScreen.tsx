@@ -90,9 +90,11 @@ export function StageScreen({ detail, screen }: { readonly detail: ProjectDetail
           <JobNotice view={v} version={version} />
           {stage === 'SCENES' && version.id === v.currentId && version.status === 'APPROVED' && (
             <div className="callout info">
-              <span style={{ flex: 1 }}>장면을 승인했습니다. 마무리 화면에 요약과 내보내기, 촬영 준비 목록이 있습니다.</span>
+              <span style={{ flex: 1 }}>
+                장면을 승인했습니다. 제작 단계에 촬영 준비 목록과 내보내기가 있고, 완성 파일을 업로드할 수 있습니다.
+              </span>
               <a className="btn sm primary" href={appUrl(screenPath({ screen: 'finish', projectId }))} onClick={onLink}>
-                마무리 보기
+                제작으로
               </a>
             </div>
           )}

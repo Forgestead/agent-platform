@@ -24,6 +24,7 @@ interface Setup {
 function setup(): Setup {
   h = harness();
   const p = h.projects.create('도구');
+  h.projects.setProduction(p.id, 'SHOOT');
   const pdf = h.assets.addMaterial(p.id, 'a.pdf', tinyPdf());
   const pptx = h.assets.addMaterial(p.id, 'deck.pptx', buildPptx([{ paragraphs: [['1']] }, { paragraphs: [['2']] }]));
   return { projectId: p.id, pdfId: pdf.id, pptxId: pptx.id, pdfJob: pdf.jobId! };
