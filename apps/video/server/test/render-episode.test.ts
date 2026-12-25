@@ -3,8 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterAll, describe, expect, test } from 'bun:test';
+import { errors } from 'playwright-core';
 
-import { StageBrowser } from '../src/render/frames.ts';
+import { retryStalled, StageBrowser } from '../src/render/frames.ts';
 import { buildPage } from '../src/render/page.ts';
 import { renderEpisode, VisualProblemError } from '../src/render/render-episode.ts';
 import { silentSpeech } from '../src/render/speech.ts';
@@ -99,7 +100,8 @@ describe('영상 한 편 만들기', () => {
         /Duration: 00:00:05\.[4-6]/,
       );
     },
-    60_000,
+    // 브라우저가 멈추면 다시 켜는 시간까지 기다린다(`frames.ts`)
+    180_000,
   );
 
   test.skipIf(!ready)(
@@ -116,17 +118,42 @@ describe('영상 한 편 만들기', () => {
       const html = buildPage(spec, buildTimeline(spec, [[1], [1]]), { title: 't', series: null, part: null });
       const browser = new StageBrowser(browserPath!);
       try {
-        expect((await browser.load(html, 'one')).overflow).toEqual(['one-box']);
-        const { page, overflow } = await browser.load(html, 'two');
+        expect((await retryStalled(browser, () => browser.load(html, 'one'))).overflow).toEqual(['one-box']);
+        const { overflow, size } = await retryStalled(browser, async () => {
+          const { page, overflow } = await browser.load(html, 'two');
+          const fit = page.locator('[data-scene=two] .fit');
+          return { overflow, size: await fit.evaluate((el) => (el as { style: { fontSize: string } }).style.fontSize) };
+        });
         expect(overflow).toEqual([]);
-        const size = await page.locator('[data-scene=two] .fit').evaluate((el) => (el as { style: { fontSize: string } }).style.fontSize);
         expect(parseFloat(size)).toBeLessThan(CELL_PX * ITEM_FONT_CELLS);
       } finally {
         await browser.close();
       }
     },
-    60_000,
+    // 브라우저가 멈추면 다시 켜는 시간까지 기다린다(`frames.ts`)
+    180_000,
   );
+
+  test('브라우저가 멈추면 닫고 다시 하고, 다른 오류와 거듭된 멈춤은 그대로 던진다', async () => {
+    let closed = 0;
+    const browser = {
+      close: () => {
+        closed++;
+        return Promise.resolve();
+      },
+    };
+    const failing = (times: number, error: Error) => {
+      let left = times;
+      return () => (left-- > 0 ? Promise.reject(error) : Promise.resolve('됨'));
+    };
+    const stalled = new errors.TimeoutError('멈춤');
+    expect(await retryStalled(browser, failing(2, stalled))).toBe('됨');
+    expect(closed).toBe(2);
+    await expect(retryStalled(browser, failing(3, stalled))).rejects.toBe(stalled);
+    closed = 0;
+    await expect(retryStalled(browser, failing(1, new Error('다른 이유')))).rejects.toThrow('다른 이유');
+    expect(closed).toBe(0);
+  });
 
   test('설계에 고칠 것이 있으면 브라우저를 열기 전에 이유를 모아 던진다', async () => {
     const bad = parseEpisodeVisual({

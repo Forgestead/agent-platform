@@ -3,8 +3,9 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { log } from '@forgestead/agent-core/log.ts';
 import { cleanEnv } from '@forgestead/agent-core/platform/child-env.ts';
-import { chromium, type Page } from 'playwright-core';
+import { type Browser, chromium, errors, type Page } from 'playwright-core';
 
 import { type Segment, SegmentCache } from './segments.ts';
 import { FPS, HEIGHT, WIDTH } from './theme.ts';
@@ -39,6 +40,38 @@ export interface FrameResult {
   readonly overflow: readonly string[];
 }
 
+/**
+ * Bun 1.3.14 에서는 브라우저와 잇는 관이 드물게(수십 번에 한 번) 끊긴 채로 남아 어느 호출이든 돌아오지 않는다(1.5.0 에서는
+ * 나타나지 않았다). 그래서 모든 호출에 시간을 정하고, 넘으면 브라우저를 다시 켜서 그 조각을 다시 찍는다.
+ */
+const CALL_TIMEOUT_MS = 30_000;
+const SEGMENT_TRIES = 3;
+const LAUNCH_TIMEOUT_MS = 20_000;
+const CLOSE_TIMEOUT_MS = 10_000;
+
+/** 브라우저 호출 하나. 제때 돌아오지 않으면 `TimeoutError` 를 던진다. */
+async function within<T>(call: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new errors.TimeoutError('브라우저가 응답하지 않습니다. 영상을 다시 만드세요.')), CALL_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([call, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function launch(executablePath: string): Promise<Browser> {
+  return chromium.launch({
+    executablePath,
+    headless: true,
+    env: cleanEnv(),
+    args: ['--allow-file-access-from-files', '--font-render-hinting=none', '--disable-lcd-text'],
+    timeout: LAUNCH_TIMEOUT_MS,
+  });
+}
+
 /** 장면 쪽을 여는 브라우저. 쪽은 파일로 써서 연다(글꼴, 수식 CSS 가 `file://` 이다). */
 export class StageBrowser {
   readonly #open: () => Promise<{ page: Page; close: () => Promise<void> }>;
@@ -47,15 +80,11 @@ export class StageBrowser {
 
   constructor(browserPath: string) {
     this.#open = async () => {
-      const browser = await chromium.launch({
-        executablePath: browserPath,
-        headless: true,
-        env: cleanEnv(),
-        args: ['--allow-file-access-from-files', '--font-render-hinting=none', '--disable-lcd-text'],
-      });
-      const close = () => browser.close().catch(() => undefined);
+      const browser = await launch(browserPath);
+      // 할 일은 끝난 뒤라 닫힘을 끝내 알리지 않아도 넘어간다(편 작업이 영영 끝나지 않는 것을 막는다)
+      const close = () => Promise.race([browser.close().catch(() => undefined), Bun.sleep(CLOSE_TIMEOUT_MS)]);
       try {
-        return { page: await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1 }), close };
+        return { page: await within(browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1 })), close };
       } catch (error) {
         await close();
         throw error;
@@ -71,26 +100,31 @@ export class StageBrowser {
     const file = join(this.#dir, 'episode.html');
     await writeFile(file, html, 'utf8');
     await page.goto(pathToFileURL(file).href, { waitUntil: 'load' });
-    await page.evaluate(() =>
-      (globalThis as unknown as { document: { fonts: { ready: Promise<unknown> } } }).document.fonts.ready.then(() => undefined),
+    await within(
+      page.evaluate(() =>
+        (globalThis as unknown as { document: { fonts: { ready: Promise<unknown> } } }).document.fonts.ready.then(() => undefined),
+      ),
     );
-    const overflow = await page.evaluate(
-      (id) => (globalThis as unknown as { __fit: (scene: string | null) => string[] }).__fit(id),
-      sceneId,
+    const overflow = await within(
+      page.evaluate((id) => (globalThis as unknown as { __fit: (scene: string | null) => string[] }).__fit(id), sceneId),
     );
     return { page, overflow };
   }
 
+  /** 닫는다. 그 뒤 `load` 를 부르면 새로 켠다. */
   async close(): Promise<void> {
-    await this.#opened?.close();
+    const opened = this.#opened;
+    this.#opened = null;
+    await opened?.close();
     if (this.#dir !== null) {
       await rm(this.#dir, { recursive: true, force: true });
+      this.#dir = null;
     }
   }
 }
 
 function seek(page: Page, t: number): Promise<void> {
-  return page.evaluate((at) => (globalThis as unknown as { __seek: (t: number) => void }).__seek(at), t);
+  return within(page.evaluate((at) => (globalThis as unknown as { __seek: (t: number) => void }).__seek(at), t));
 }
 
 /**
@@ -161,7 +195,7 @@ export async function renderFrames(job: FrameJob): Promise<FrameResult> {
         overflow.push(...found.overflow);
       } else {
         const before = done;
-        const over = await makeSegment(job, browser, cache, s, (i) => job.onProgress?.((before + i) / frames));
+        const over = await retryStalled(browser, () => makeSegment(job, browser, cache, s, (i) => job.onProgress?.((before + i) / frames)));
         overflow.push(...over);
         captured += s.capture.filter(Boolean).length;
         made++;
@@ -176,6 +210,21 @@ export async function renderFrames(job: FrameJob): Promise<FrameResult> {
   await copyFile(cache.poster(job.segments[0]!), job.posterPath);
   await cache.prune(job.segments);
   return { frames, captured, segments: { made, total: job.segments.length }, overflow };
+}
+
+/** 브라우저가 멈췄으면 닫고 그 조각을 처음부터 다시 찍는다(다음 `load` 가 새로 켠다). */
+export async function retryStalled<T>(browser: Pick<StageBrowser, 'close'>, work: () => Promise<T>): Promise<T> {
+  for (let left = SEGMENT_TRIES - 1; ; left--) {
+    try {
+      return await work();
+    } catch (error) {
+      if (left === 0 || !(error instanceof errors.TimeoutError)) {
+        throw error;
+      }
+      log.warn('브라우저가 응답하지 않아 다시 켜고 이어 갑니다.');
+      await browser.close();
+    }
+  }
 }
 
 /** 조각 하나를 찍는다. 넘친 요소 id 를 돌려준다. */
