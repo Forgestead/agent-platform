@@ -6,6 +6,7 @@ import type { ResearchThreadRow, WorkspaceRow, WorkspaceThreadRow } from '../api
 import type { MaintainOverview } from '../api/maintain.ts';
 import type { PlanView } from '../api/plan.ts';
 import type { LimitInfo, PlanUsage } from '../api/usage.ts';
+import type { CandidateView } from '../api/watch.ts';
 import type { Notice as InboxNotice } from '../notify/notifications.ts';
 import { STARTED_TITLE } from '../ops/alerts.ts';
 
@@ -19,6 +20,8 @@ export interface StatusInput {
   readonly asks: readonly ResearchThreadRow[];
   /** 끝나지 않은 계획 */
   readonly plans: readonly PlanView[];
+  /** 고르기를 기다리는 이슈 후보, 새것부터 */
+  readonly candidates: readonly CandidateView[];
   readonly workspaces: readonly WorkspaceRow[];
   /** 최근 작업 공간 대화(제목과 시각을 얻는다) */
   readonly talks: readonly WorkspaceThreadRow[];
@@ -50,6 +53,16 @@ export function shellStatus(d: StatusInput, now: Date = new Date()): Status {
     } else if (p.state === 'DRAFTING') {
       jobs.push({ ...item, state: 'running' });
     }
+  }
+  // 배포와 CI 의 실패만 확인할 일로 낸다. 의존성 업데이트는 급하지 않아 현황에서만 보인다
+  const failed = Map.groupBy(
+    d.candidates.filter((c) => c.kind !== 'dependency'),
+    (c) => c.project,
+  );
+  for (const [place, list] of failed) {
+    const c = list[0]!;
+    const title = list.length > 1 ? `${c.title} 외 ${list.length - 1}건` : c.title;
+    turns.push({ id: `candidate-${c.id}`, title, href: '/home', at: c.at, ask: '이슈 후보 확인', place });
   }
   // 계획 초안은 위에서 계획으로 냈다
   for (const t of d.asks.filter((x) => x.kind !== 'plan' && (x.state === 'NEW' || x.state === 'RUNNING'))) {

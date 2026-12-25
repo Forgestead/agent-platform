@@ -14,7 +14,7 @@ export type Notice = typeof notification.$inferSelect;
 
 /** 넣을 알림. */
 export interface NewNotice {
-  /** issue · research · workspace · maintain · system */
+  /** issue · plan · watch · research · workspace · maintain · system */
   readonly kind: string;
   /** info · ok · warn · err · wait(사용자의 확인을 기다림) */
   readonly level: string;

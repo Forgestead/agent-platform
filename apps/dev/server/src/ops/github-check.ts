@@ -21,7 +21,7 @@ const DAY_MS = 86_400_000;
 const TOKEN_HOWTO =
   'GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens에서 발급하세요' +
   '(Resource owner는 대상 저장소의 소유자(개인 계정 또는 조직), 저장소 선택은 "All repositories". 권한은 Contents·Issues·Pull requests 읽기/쓰기 + Metadata 읽기' +
-  '(PR 뒤 자동화를 켜면 Actions·Commit statuses 읽기도 — 체크 실행을 읽는 Checks 권한은 fine-grained 토큰에 없습니다: 이 토큰으로 읽히는지는 설치 점검이 알려 줍니다), ' +
+  '(PR 뒤 자동화를 켜면 Actions·Commit statuses 읽기도 — 체크 실행을 읽는 Checks 권한은 fine-grained 토큰에 없습니다: 이 토큰으로 읽히는지는 설치 점검이 알려 줍니다. 현황의 배포와 점검은 Actions·Deployments·Dependabot alerts 읽기를 씁니다), ' +
   '만료 90일 안팎). 발급한 값은 설정 → GitHub 연결에 붙여 넣습니다. 이 PC의 설정 파일(.env)에만 저장됩니다.';
 const REISSUE = `토큰을 다시 발급해 설정 → GitHub 연결에서 교체하세요. ${TOKEN_HOWTO}`;
 const REPO_HINT =
