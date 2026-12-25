@@ -9,5 +9,5 @@ test('서버의 알림: 종류를 출처 이름으로, 링크와 본문은 그�
 });
 
 test('토스트의 출처: 3.3.0 전에 남긴 플랫폼 화면의 것도 「설정 화면」으로 보인다', () => {
-  expect(['research', 'platform', 'settings', 'nope'].map(pageName)).toEqual(['리서치 화면', '설정 화면', '설정 화면', 'nope 화면']);
+  expect(['research', 'platform', 'settings', 'nope'].map(pageName)).toEqual(['조사 화면', '설정 화면', '설정 화면', 'nope 화면']);
 });

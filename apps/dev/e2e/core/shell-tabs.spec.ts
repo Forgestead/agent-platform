@@ -8,14 +8,13 @@ const WORKSPACE_MARKER = /폴더를 등록하면|작업 공간이 꺼져/;
 // Tab -> a text that only that screen shows once it is loaded. React screens share one document, so a marker is looked
 // up among visible elements only (a hidden screen or a closed dialog may hold the same word — the workspace dialog's 「스킬」).
 const TABS = [
-  { name: '에이전트', path: '/agent', marker: '세션을 선택하세요' },
-  { name: '리서치', path: '/research', marker: '아직 스레드가 없습니다' },
+  { name: '계획', path: '/plan', marker: '목표를 입력하면 계획을 만듭니다' },
+  { name: '이슈', path: '/agent', marker: '세션을 선택하세요' },
   { name: '작업 공간', path: '/workspace', marker: WORKSPACE_MARKER },
-  { name: '설정', path: '/settings', marker: '설치 점검' },
 ] as const;
 
 // The web app is the window's document: one top bar, every screen drawn in the same document.
-test('TC-006 홈에서 다섯 탭을 차례로 이동한다', { tag: ['@core'] }, async ({ page }, testInfo) => {
+test('TC-006 현황에서 탭과 조사, 설정을 차례로 이동한다', { tag: ['@core'] }, async ({ page }, testInfo) => {
   const errors = collectConsoleErrors(page);
   let ui: Frame = await openScreen(page, '/home');
   await expect(ui.locator('#verTag')).toHaveText(/^v\d+\.\d+\.\d+/);
@@ -33,7 +32,19 @@ test('TC-006 홈에서 다섯 탭을 차례로 이동한다', { tag: ['@core'] }
     await shot(page, testInfo, `tab-${tab.path.replace(/\W/g, '')}`);
   }
 
-  await ui.locator('nav.nav a', { hasText: '홈' }).click();
+  // The research screen lives inside the plan tab: opened by the sub tab, and the plan tab stays marked.
+  await ui.locator('nav.nav a', { hasText: '계획' }).click();
+  await page.locator('.subtabs a', { hasText: '조사' }).filter({ visible: true }).click();
+  await expect(page).toHaveURL(/\/research(#.*)?$/);
+  await expect(page.getByText('아직 스레드가 없습니다').filter({ visible: true }).first()).toBeVisible();
+  await expect(ui.locator('nav.nav a.on')).toHaveText(/계획/);
+  // Settings is the gear on the right, not a tab.
+  await page.locator('#settingsBtn').click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page.getByText('설치 점검').filter({ visible: true }).first()).toBeVisible();
+  await expect(ui.locator('nav.nav a.on')).toHaveCount(0);
+
+  await ui.locator('nav.nav a', { hasText: '현황' }).click();
   ui = await screenFrame(page);
   await expect(ui.getByRole('heading', { name: /이슈 에이전트/ })).toBeVisible();
   await expect(ui.locator('#verTag')).toHaveText(/^v\d+\.\d+\.\d+/);
@@ -45,7 +56,7 @@ test('TC-006 홈에서 다섯 탭을 차례로 이동한다', { tag: ['@core'] }
   ui = await screenFrame(page);
   await expect(ui.getByText('설치 점검').filter({ visible: true }).first()).toBeVisible();
   await page.goBack();
-  await expect(page).toHaveURL(/\/workspace(#.*)?$/);
+  await expect(page).toHaveURL(/\/research(#.*)?$/);
   // Every screen is drawn in the page itself — no frame is ever created.
   expect(await page.locator('iframe').count()).toBe(0);
   expect(errors).toEqual([]);
@@ -120,7 +131,7 @@ test('TC-006 macOS 꼴 Alt 단축키(key가 ¡·™·†·Dead)는 입력 칸 �
   // The page did see the mac form (not a US '1').
   expect(await page.evaluate(() => (window as unknown as { seenKeys: string[] }).seenKeys[0])).toBe('¡|Digit1|true');
   await option('™', 'Digit2', 50);
-  await expect(page).toHaveURL(/\/agent(#.*)?$/);
+  await expect(page).toHaveURL(/\/plan(#.*)?$/);
   const theme = (await html.getAttribute('data-theme')) ?? '';
   await option('†', 'KeyT', 84);
   await expect(html).not.toHaveAttribute('data-theme', theme);
@@ -131,8 +142,7 @@ test('TC-006 macOS 꼴 Alt 단축키(key가 ¡·™·†·Dead)는 입력 칸 �
   await expect(page.locator('#noticePanel')).toBeHidden();
 
   // Inside a text box the Option character wins: † (US Option+T) and @ (German Option+L) are typed, the theme stays.
-  await option('£', 'Digit3', 51);
-  await expect(page).toHaveURL(/\/research(#.*)?$/);
+  await page.locator('.subtabs a', { hasText: '조사' }).filter({ visible: true }).click();
   const q = page.locator('#qIn');
   await q.click();
   await option('†', 'KeyT', 84);

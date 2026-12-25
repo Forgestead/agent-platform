@@ -7,7 +7,7 @@ import { changed } from '../../lib/changes.ts';
 import { KEYS, readText, writeText } from '../../lib/storage.ts';
 import { toast } from '../../ui/toast.tsx';
 import { type IssueListOk, IssueRow, RepoButton } from './IssueListRows.tsx';
-import { findRepo, initialRepo, repoEntries, repoEntryName, repoStatus, startConfirm } from './view.ts';
+import { findRepo, initialRepo, repoEntries, repoStatus, startConfirm } from './view.ts';
 
 /**
  * 「이슈 목록」 창(T-033): 왼쪽 저장소(대상 ★ 먼저 + 내 저장소) · 오른쪽 그 저장소의 열린 이슈. 767px 이하는 두 단계(저장소 → 이슈).
@@ -15,7 +15,7 @@ import { findRepo, initialRepo, repoEntries, repoEntryName, repoStatus, startCon
  * 있으면 요청이 없다(닫으면 읽던 조회를 끊는다). 시작·다시 시작은 `POST /api/issues-start` — 대상이 아니면 서버가 검사 뒤 대상에
  * 추가하고, 그러면 다른 화면에 알린다(`changed('projects')`).
  */
-const NO_REPOS = '선택할 저장소가 없습니다 — 설정 탭 「시스템」의 설치 점검(GitHub 항목)에서 GitHub 토큰을 확인하세요';
+const NO_REPOS = '선택할 저장소가 없습니다 — 설정 「시스템」의 설치 점검(GitHub 항목)에서 GitHub 토큰을 확인하세요';
 
 /** 시작 뒤 이슈·목록을 다시 읽기까지(서버가 세션을 만들 틈) */
 const AFTER_START_MS = 700;
@@ -349,7 +349,7 @@ export function IssueListDialog({
             <button className="btn ilx-back" id="ilBack" type="button" onClick={() => setStep('repos')}>
               ← 저장소
             </button>
-            <h4 id="ilTitle">{entry !== undefined ? `이슈 (${repoEntryName(entry)})` : '이슈'}</h4>
+            <h4 id="ilTitle">{entry !== undefined ? `이슈 (${entry.path})` : '이슈'}</h4>
           </div>
           <div className="ilx-status" id="ilStatus">
             {status === null ? null : status.kind === 'target' ? (

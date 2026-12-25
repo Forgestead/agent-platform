@@ -111,7 +111,7 @@ export function kpis(d: HomeData): Kpi[] {
   }
   out.push(
     {
-      label: '리서치',
+      label: '조사',
       value: d.research?.runningId ? '조사 중' : rQueued ? `대기 ${rQueued}` : '유휴',
       small: '',
       sub: `스레드 ${threads.length}개${rQueued && d.research?.runningId ? ` · 대기 ${rQueued}` : ''}`,

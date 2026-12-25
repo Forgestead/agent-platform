@@ -48,7 +48,6 @@ import {
   reloadNeed,
   replyDelivered,
   repoEntries,
-  repoEntryName,
   repoStatus,
   reviewRound,
   reviewsView,
@@ -455,8 +454,6 @@ describe('이슈 목록 창', () => {
       ['me/old', false, true],
     ]);
     expect(list[2]?.isPrivate).toBe(true);
-    expect(repoEntryName(list[2]!)).toBe('alpha');
-    expect(repoEntryName(list[1]!)).toBe('other/x');
   });
 
   test('처음 선택할 저장소: 마지막으로 본 것 → 목록 필터 → 첫 대상 → 맨 위', () => {

@@ -89,7 +89,7 @@ function asks(db: Db, terms: readonly string[]): SearchDoc[] {
   );
   return rows.map((r) => ({
     id: `ask-${r.thread}`,
-    kind: '리서치',
+    kind: '조사',
     title: titles.get(r.thread) ?? r.question,
     place: r.projects,
     href: `/research#r=${r.thread}`,

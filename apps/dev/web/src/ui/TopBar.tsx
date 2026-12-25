@@ -17,11 +17,23 @@ import { toggleTheme, useTheme } from '../lib/theme.ts';
 import { linkTarget } from '../shell/routes.ts';
 import { SUBTITLES } from '../shell/screen-views.tsx';
 import { shell } from '../shell/shell.ts';
-import { Logo, TAB_ICONS, Tool } from './icons.tsx';
+import { Gear, Logo, TAB_ICONS, Tool } from './icons.tsx';
 import { maintainDialog, useMaintain } from './maintain-store.ts';
 import { batteryView, isUsageSummary } from './views.ts';
 
-const TABS = SCREENS.map((s) => ({ id: s.id, label: s.label, href: s.path, icon: TAB_ICONS[s.id]?.(), key: s.key }));
+const TABS = SCREENS.filter((s) => s.place === 'tab').map((s) => ({
+  id: s.id,
+  label: s.label,
+  href: s.path,
+  icon: TAB_ICONS[s.id]?.(),
+  key: s.key ?? '',
+}));
+
+/** 강조할 탭. 탭 안의 화면이면 그 탭 */
+function tabOf(active: string): string {
+  const place = SCREENS.find((s) => s.id === active)?.place;
+  return typeof place === 'object' ? place.inside : active;
+}
 
 /** 상단바. 뼈대는 세 플랫폼이 같다(packages/ui 의 `topbar/`). 단축키는 셸(`Shell.tsx`)이, 링크는 문서의 링크 처리기가 받는다. */
 export function TopBar({ active }: { readonly active: string }) {
@@ -33,7 +45,7 @@ export function TopBar({ active }: { readonly active: string }) {
       home="/home"
       logo={<Logo />}
       tabs={TABS}
-      active={active}
+      active={tabOf(active)}
       switcher={<Switcher active={active} />}
       alert={<Live screen={active} />}
       tools={
@@ -43,7 +55,12 @@ export function TopBar({ active }: { readonly active: string }) {
           <Inbox />
         </>
       }
-      maintain={<MaintainButton />}
+      maintain={
+        <>
+          <MaintainButton />
+          <SettingsButton on={active === 'settings'} />
+        </>
+      }
       theme={theme}
       onTheme={toggleTheme}
     />
@@ -139,6 +156,21 @@ function Inbox() {
       hint="이슈와 질의의 진행 상황, 저장이나 실패 같은 화면 안내가 여기에 표시됩니다."
       onOpen={openNotice}
     />
+  );
+}
+
+function SettingsButton({ on }: { readonly on: boolean }) {
+  return (
+    <a
+      className={`icon-btn${on ? ' on' : ''}`}
+      id="settingsBtn"
+      href={appUrl('/settings')}
+      title="설정 (Alt+5)"
+      aria-label="설정"
+      aria-current={on ? 'page' : undefined}
+    >
+      <Gear size={16} />
+    </a>
   );
 }
 

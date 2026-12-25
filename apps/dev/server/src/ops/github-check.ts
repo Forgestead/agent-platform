@@ -20,12 +20,13 @@ const DAY_MS = 86_400_000;
 
 const TOKEN_HOWTO =
   'GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens에서 발급하세요' +
-  '(저장소 선택은 "All repositories" — 개인 계정 저장소 전부, 조직 저장소는 대상이 아닙니다. 권한은 Contents·Issues·Pull requests 읽기/쓰기 + Metadata 읽기' +
+  '(Resource owner는 대상 저장소의 소유자(개인 계정 또는 조직), 저장소 선택은 "All repositories". 권한은 Contents·Issues·Pull requests 읽기/쓰기 + Metadata 읽기' +
   '(PR 뒤 자동화를 켜면 Actions·Commit statuses 읽기도 — 체크 실행을 읽는 Checks 권한은 fine-grained 토큰에 없습니다: 이 토큰으로 읽히는지는 설치 점검이 알려 줍니다), ' +
   '만료 90일 안팎). 발급한 값은 설정 → GitHub 연결에 붙여 넣습니다. 이 PC의 설정 파일(.env)에만 저장됩니다.';
 const REISSUE = `토큰을 다시 발급해 설정 → GitHub 연결에서 교체하세요. ${TOKEN_HOWTO}`;
 const REPO_HINT =
-  '토큰의 저장소 선택이 "All repositories"인지, 대상 저장소가 개인 계정 소유인지 확인하세요(조직 저장소는 대상이 아닙니다).';
+  '토큰의 저장소 선택이 "All repositories"인지, Resource owner가 저장소의 소유자인지 확인하세요. 조직 저장소는 조직 관리자가 토큰을 승인해야 할 수 있습니다. ' +
+  '개인 저장소와 조직 저장소를 함께 쓰려면 classic 토큰(repo 범위)이 필요합니다.';
 
 /** 점검이 쓰는 GitHub 호출(조립에서는 `GitHubClient`). 둘 다 예외를 던지지 않는다. */
 export type GitHubProbe = Pick<GitHubClient, 'probe' | 'probeRepo'>;
@@ -52,7 +53,7 @@ export async function githubCheck(
       KEY,
       NAME,
       'warn',
-      '비활성 — 이슈 에이전트와 리서치를 쓸 수 없습니다',
+      '비활성 — 이슈 에이전트와 조사를 쓸 수 없습니다',
       `설정 → GitHub 연결에서 토큰을 연결하고 이슈 에이전트를 활성화하세요. ${TOKEN_HOWTO}`,
     );
   }
@@ -101,7 +102,7 @@ export async function githubCheck(
 
   if (projects.length === 0) {
     detail.push('대상 저장소 없음');
-    hints.add('설정 탭 「대상 프로젝트」에서 owner/repo를 추가하세요.');
+    hints.add('설정의 「대상 프로젝트」에서 owner/repo를 추가하세요.');
     sev.warn();
   } else {
     const read = await probeRepos(client, projects, detail, hints, sev, expiry);

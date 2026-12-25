@@ -60,7 +60,7 @@ export class ResearchQueue {
   async submit(input: SubmitInput): Promise<ResearchJob> {
     const { jobs, events, attachments, config } = this.#c.d;
     if (!this.#c.enabled) {
-      throw new InputError('리서치가 비활성 상태입니다. 설정 → GitHub 연결을 확인하세요.');
+      throw new InputError('조사가 비활성 상태입니다. 설정 → GitHub 연결을 확인하세요.');
     }
     const q = (input.question ?? '').trim();
     if (q === '') {
@@ -137,7 +137,7 @@ export class ResearchQueue {
       jobs.setAttachments(job.id, job.attachments);
     }
     const eid = eventId(job.id);
-    events.emit(eid, STATE, `${parentId === null ? '리서치 접수' : '후속 질문 접수'} → NEW`, NEW);
+    events.emit(eid, STATE, `${parentId === null ? '조사 접수' : '후속 질문 접수'} → NEW`, NEW);
     if (images.length > 0) {
       events.emit(eid, INFO, `첨부 이미지 ${images.length}개`);
     }

@@ -359,7 +359,7 @@ export function Maintain() {
           rows={2}
           ref={input}
           onKeyDown={onKey}
-          placeholder="플랫폼에 대해 물어보거나 수정할 것을 입력하세요. 예) 리서치 탭에서 후속 질문이 안 보내져 — 원인 찾아서 수정해 줘   (Enter 전송 · Shift+Enter 줄바꿈)"
+          placeholder="플랫폼에 대해 물어보거나 수정할 것을 입력하세요. 예) 조사 화면에서 후속 질문이 안 보내져 — 원인 찾아서 수정해 줘   (Enter 전송 · Shift+Enter 줄바꿈)"
         />
         <button
           type="button"

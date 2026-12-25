@@ -3,6 +3,7 @@ import './home.css';
 import type { AgentOverview } from '@api/agent.ts';
 import type { SystemStatus } from '@api/common.ts';
 import type { ResearchOverview, RoutineList, WorkspaceOverview, WorkspaceThreadRow } from '@api/lists.ts';
+import type { PlanList } from '@api/plan.ts';
 import type { PlatformInfo } from '@api/platform.ts';
 import type { UsageSummary } from '@api/usage.ts';
 import { appUrl } from '@forgestead/contract/base.ts';
@@ -12,13 +13,14 @@ import { api } from '../../lib/api.ts';
 import { useEvery } from '../../lib/awake.tsx';
 import { ago, fmt, kfmt } from '../../lib/format.ts';
 import type { ScreenProps } from '../../shell/screen-views.tsx';
-import { Arrow, Branch, Pulse, Search, Terminal, Warn } from '../../ui/icons.tsx';
+import { Arrow, Branch, ListTree, Pulse, Search, Terminal, Warn } from '../../ui/icons.tsx';
 import { isUsageSummary } from '../../ui/views.ts';
+import { isOpen, PLAN_BADGE, progressLine } from '../plan/view.ts';
 import { IssueCard } from './IssueCard.tsx';
 import { alerts, type HomeData, kpis, shortEntry, workspacesOf } from './view.ts';
 
 /**
- * 홈 화면: 전체 현황 — 숫자 칸(KPI) · 첫 실행 길잡이 · 주의할 것 · 이슈 에이전트 · 리서치(+루틴) · 작업 공간 · 연동 상태 · Claude 사용량.
+ * 홈 화면: 전체 현황 — 숫자 칸(KPI) · 첫 실행 길잡이 · 주의할 것 · 계획 · 이슈 · 조사(+루틴) · 작업 공간 · 연동 상태 · Claude 사용량.
  * 에이전트 개요는 10초, 나머지는 20초마다(가려지면 쉰다). 받지 못한 응답은 그 칸만 비운다.
  */
 const P_BADGE: Readonly<Record<string, readonly [string, string]>> = { ok: ['ok', '정상'], warn: ['wait', '주의'], down: ['err', '실패'] };
@@ -27,8 +29,8 @@ const W_KOR: Readonly<Record<string, string>> = { NEW: '대기', RUNNING: '작�
 const R_CLS: Readonly<Record<string, string>> = { NEW: 'wait', RUNNING: 'run', DONE: 'ok', FAILED: 'err', ABORTED: 'err' };
 const R_VERIFY: Readonly<Record<string, string>> = { PASS: '검증 통과', FIXED: '검증 후 수정', FAIL: '검증 실패', SKIPPED: '검증 생략' };
 const SRC_KO: Readonly<Record<string, string>> = {
-  agent: '이슈 에이전트',
-  research: '리서치',
+  agent: '이슈',
+  research: '조사',
   chat: '채팅',
   ops: '운영 질의',
   maintain: '플랫폼 관리',
@@ -45,6 +47,7 @@ const quiet = async <T,>(call: () => Promise<T>): Promise<T | null> => {
 };
 
 interface Rest {
+  readonly plans: PlanList | null;
   readonly research: ResearchOverview | null;
   readonly usage: UsageSummary | null;
   readonly platform: PlatformInfo | null;
@@ -64,7 +67,8 @@ export function Home(_props: ScreenProps) {
     }
   };
   const loadRest = async () => {
-    const [research, usage, platform, routines, workspaces, recent, st] = await Promise.all([
+    const [plans, research, usage, platform, routines, workspaces, recent, st] = await Promise.all([
+      quiet(() => api.plans.list()),
       quiet(() => api.research.overview(30)),
       quiet<unknown>(() => api.usage()),
       quiet(() => api.platform()),
@@ -73,7 +77,7 @@ export function Home(_props: ScreenProps) {
       quiet(() => api.workspacesRecent(6)),
       quiet(() => api.status()),
     ]);
-    setRest({ research, usage: isUsageSummary(usage) ? usage : null, platform, routines, workspaces, recent });
+    setRest({ plans, research, usage: isUsageSummary(usage) ? usage : null, platform, routines, workspaces, recent });
     if (st !== null) {
       setStatus(st);
     }
@@ -153,6 +157,7 @@ export function Home(_props: ScreenProps) {
       </div>
       <div className="grid home">
         <div className="col">
+          <PlanCard rest={rest} />
           <IssueCard ov={ov} reload={() => void loadOverview()} />
           <ResearchCard rest={rest} />
           <WorkspaceCard rest={rest} data={data} />
@@ -163,6 +168,40 @@ export function Home(_props: ScreenProps) {
         </div>
       </div>
     </div>
+  );
+}
+
+function PlanCard({ rest }: { readonly rest: Rest | null }) {
+  const plans = (rest?.plans?.plans ?? []).filter((p) => isOpen(p.state));
+  return (
+    <section className="card" id="homePlanCard">
+      <h2>
+        <span className="ic">
+          <ListTree size={14} />
+        </span>
+        계획
+        <span className="sp" />
+        <a className="more" href={appUrl('/plan')}>
+          계획으로 가기 <Arrow />
+        </a>
+      </h2>
+      {rest === null ? (
+        <div className="skel" style={{ margin: '6px 0' }} />
+      ) : plans.length === 0 ? (
+        <div className="md-empty">진행 중인 계획이 없습니다. 목표를 입력하면 이슈로 나눠 순서대로 진행합니다.</div>
+      ) : (
+        plans.map((p) => (
+          <a key={p.id} className="rrow" href={appUrl(`/plan#p=${p.id}`)} title={p.note ?? p.title}>
+            <span className={`badge ${PLAN_BADGE[p.state][0]}`}>{PLAN_BADGE[p.state][1]}</span>
+            <span className="rp" title={p.project}>
+              {shortEntry(p.project)}
+            </span>
+            <span className="rq">{p.title}</span>
+            <span className="rw">{progressLine({ ...p, current: null })}</span>
+          </a>
+        ))
+      )}
+    </section>
   );
 }
 
@@ -178,10 +217,10 @@ function ResearchCard({ rest }: { readonly rest: Rest | null }) {
         <span className="ic">
           <Search />
         </span>
-        리서치
+        조사
         <span className="sp" />
         <a className="more" href={appUrl('/research')}>
-          리서치로 가기 <Arrow />
+          조사로 가기 <Arrow />
         </a>
       </h2>
       <div id="homeResearch">
@@ -190,7 +229,7 @@ function ResearchCard({ rest }: { readonly rest: Rest | null }) {
         ) : (
           <>
             {threads.length === 0 ? (
-              <div className="md-empty">아직 리서치가 없습니다. 소스를 분석해 정리해 달라는 질문을 올려 보세요.</div>
+              <div className="md-empty">아직 조사가 없습니다. 소스를 분석해 정리해 달라는 질문을 올려 보세요.</div>
             ) : (
               threads.slice(0, 6).map((t) => (
                 <a key={t.id} className="rrow" href={appUrl(`/research#r=${t.id}`)}>

@@ -4,6 +4,7 @@ import type { Job, Notice, Project, PushKind, Status, Turn } from '@forgestead/c
 import type { IssueSessionView } from '../api/agent.ts';
 import type { ResearchThreadRow, WorkspaceRow, WorkspaceThreadRow } from '../api/lists.ts';
 import type { MaintainOverview } from '../api/maintain.ts';
+import type { PlanView } from '../api/plan.ts';
 import type { LimitInfo, PlanUsage } from '../api/usage.ts';
 import type { Notice as InboxNotice } from '../notify/notifications.ts';
 import { STARTED_TITLE } from '../ops/alerts.ts';
@@ -16,6 +17,8 @@ export interface StatusInput {
   /** 지금 작업 중인 이슈 세션 */
   readonly busyIds: readonly number[];
   readonly asks: readonly ResearchThreadRow[];
+  /** 끝나지 않은 계획 */
+  readonly plans: readonly PlanView[];
   readonly workspaces: readonly WorkspaceRow[];
   /** 최근 작업 공간 대화(제목과 시각을 얻는다) */
   readonly talks: readonly WorkspaceThreadRow[];
@@ -39,14 +42,24 @@ export function shellStatus(d: StatusInput, now: Date = new Date()): Status {
       jobs.push({ ...item, state: s.pending ? 'queued' : 'running' });
     }
   }
-  for (const t of d.asks.filter((x) => x.state === 'NEW' || x.state === 'RUNNING')) {
+  for (const p of d.plans) {
+    const item = { id: `plan-${p.id}`, title: p.title, href: `/plan#p=${p.id}`, at: p.updatedAt, place: p.project };
+    const ask = planAsk(p);
+    if (ask !== null) {
+      turns.push({ ...item, id: `${item.id}-${p.state}`, ask });
+    } else if (p.state === 'DRAFTING') {
+      jobs.push({ ...item, state: 'running' });
+    }
+  }
+  // 계획 초안은 위에서 계획으로 냈다
+  for (const t of d.asks.filter((x) => x.kind !== 'plan' && (x.state === 'NEW' || x.state === 'RUNNING'))) {
     jobs.push({
       id: `ask-${t.id}`,
       title: t.question,
       href: `/research#r=${t.id}`,
       at: t.updatedAt,
       state: t.state === 'NEW' ? 'queued' : 'running',
-      place: '리서치',
+      place: '조사',
     });
   }
   for (const w of d.workspaces.filter((x) => x.runningThread !== null)) {
@@ -77,9 +90,58 @@ export function shellStatus(d: StatusInput, now: Date = new Date()): Status {
     },
     turns,
     jobs,
-    projects: [...repositories(d, turns), ...workspaces(d, turns, now)],
+    projects: [...plans(d, turns), ...repositories(d, turns), ...workspaces(d, turns, now)],
     notices: d.inbox.filter((n) => n.title !== STARTED_TITLE).map(notice),
     ...(d.plan === null ? {} : { usage: usageOf(d.plan) }),
+  });
+}
+
+/** 계획이 사용자를 기다리는 일. 없으면 null */
+function planAsk(p: PlanView): string | null {
+  switch (p.state) {
+    case 'REVIEW':
+      return '계획 승인';
+    case 'FAILED':
+      return '계획 확인';
+    case 'PAUSED':
+      return p.held ? null : '계획 확인';
+    case 'RUNNING':
+      return p.note === null ? null : 'PR 병합';
+    default:
+      return null;
+  }
+}
+
+const PLAN_STEPS = ['조사', '승인', '개발', '완료'] as const;
+
+/** 끝나지 않은 계획. 다음 할 일에는 지금 이슈의 확인도 낸다 */
+function plans(d: StatusInput, turns: readonly Turn[]): Project[] {
+  return d.plans.map((p) => {
+    const running = p.issues.find((i) => i.state === 'RUNNING')?.session?.id;
+    const progress = `이슈 ${Math.min(p.finished + 1, p.total)}/${p.total} · ${p.current ?? ''}`;
+    const now =
+      p.state === 'DRAFTING'
+        ? '이슈로 나누는 중'
+        : p.state === 'REVIEW'
+          ? `이슈 ${p.total}개로 나눴습니다`
+          : p.state === 'FAILED'
+            ? p.note
+            : p.state === 'PAUSED'
+              ? `일시정지 · ${progress}`
+              : progress;
+    return {
+      id: `plan-${p.id}`,
+      title: p.title,
+      href: `/plan#p=${p.id}`,
+      at: p.updatedAt,
+      steps: PLAN_STEPS,
+      step: p.state === 'REVIEW' ? 1 : p.state === 'RUNNING' || p.state === 'PAUSED' ? 2 : 0,
+      now,
+      next: nextTurn(
+        turns.filter((t) => t.id.startsWith(`plan-${p.id}-`) || (running !== undefined && t.id.startsWith(`issue-${running}-`))),
+      ),
+      auto: null,
+    };
   });
 }
 
@@ -96,10 +158,11 @@ const STEP_OF: Readonly<Record<string, (typeof STEPS)[number]>> = {
   MERGING: '병합',
 };
 
-/** 끝나지 않은 이슈가 있는 저장소. 단계는 대표 이슈의 것이다: 사람을 기다리는 것, 도는 것, 대기 중인 것 순서로 고른다. */
+/** 계획에 들지 않은, 끝나지 않은 이슈가 있는 저장소. 단계는 대표 이슈의 것이다: 사람을 기다리는 것, 도는 것, 대기 중인 것 순서로 고른다. */
 function repositories(d: StatusInput, turns: readonly Turn[]): Project[] {
+  const planned = new Set(d.plans.flatMap((p) => p.issues.map((i) => i.session?.id)));
   const open = Map.groupBy(
-    d.sessions.filter((s) => s.active || s.pending),
+    d.sessions.filter((s) => (s.active || s.pending) && !planned.has(s.id)),
     (s) => s.projectPath,
   );
   return [...open].map(([path, sessions]) => {
@@ -188,6 +251,8 @@ export function phonePush({ kind, level, title }: Pick<InboxNotice, 'kind' | 'le
         return level === 'warn' ? { push: 'Claude 사용량 한도', pushKind: 'note' } : null;
       }
       return level === 'warn' && !title.includes('(사용자 요청)') ? { push: '이슈 안내', pushKind: 'note' } : null;
+    case 'plan':
+      return level === 'ok' ? { push: '계획 완료', pushKind: 'done' } : null;
     case 'workspace':
       return level === 'ok'
         ? { push: '작업 공간 답', pushKind: 'done' }

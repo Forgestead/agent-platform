@@ -6,9 +6,9 @@ import { openScreen, screenFrame } from '../support/screen.ts';
 // TC-024: narrow-width (390px) top bar. Screens and a text only that screen shows once loaded (looked up among visible
 // elements — React screens share one document, a hidden screen may hold the same word).
 const SCREENS = [
-  { name: '홈', path: '/home', marker: /이슈 에이전트/ },
-  { name: '에이전트', path: '/agent', marker: '세션을 선택하세요' },
-  { name: '리서치', path: '/research', marker: '아직 스레드가 없습니다' },
+  { name: '현황', path: '/home', marker: /이슈 에이전트/ },
+  { name: '이슈', path: '/agent', marker: '세션을 선택하세요' },
+  { name: '계획', path: '/plan', marker: '목표를 입력하면 계획을 만듭니다' },
   { name: '작업 공간', path: '/workspace', marker: /폴더를 등록하면|작업 공간이 꺼져/ },
   { name: '설정', path: '/settings', marker: '설치 점검' },
 ] as const;
@@ -20,19 +20,19 @@ async function scrollWidth(page: Page): Promise<number> {
   return page.evaluate(() => document.documentElement.scrollWidth);
 }
 
-test('TC-024 390px: 다섯 화면 가로 넘침 없음, 탭 아이콘 이동, 종 버튼 알림함', { tag: ['@core'] }, async ({ page }, testInfo) => {
+test('TC-024 390px: 화면마다 가로 넘침 없음, 탭 아이콘 이동, 종 버튼 알림함', { tag: ['@core'] }, async ({ page }, testInfo) => {
   const errors = collectConsoleErrors(page);
   await page.setViewportSize({ width: NARROW, height: 844 });
 
-  // Each screen opened directly: no horizontal overflow, 5 tabs + bell + theme visible and >= 44px.
+  // Each screen opened directly: no horizontal overflow, 4 tabs + settings + bell + theme visible and >= 44px.
   for (const s of SCREENS) {
     const ui = await openScreen(page, s.path);
     const marker = ui.getByText(s.marker).filter({ visible: true }).first();
     await expect(marker).toBeVisible();
     expect(await scrollWidth(page), `${s.path} scrollWidth`).toBeLessThanOrEqual(NARROW);
     const tabs = ui.locator('nav.nav a');
-    await expect(tabs).toHaveCount(5);
-    for (let i = 0; i < 5; i++) {
+    await expect(tabs).toHaveCount(4);
+    for (let i = 0; i < 4; i++) {
       const tab = tabs.nth(i);
       await expect(tab).toBeVisible();
       await expect(tab).toHaveAttribute('aria-label', /.+/);
@@ -42,7 +42,7 @@ test('TC-024 390px: 다섯 화면 가로 넘침 없음, 탭 아이콘 이동, �
       expect(box!.width).toBeGreaterThanOrEqual(MIN_TOUCH);
       expect(box!.x + box!.width).toBeLessThanOrEqual(NARROW + 1);
     }
-    for (const id of ['#noticeBtn', '#themeBtn']) {
+    for (const id of ['#settingsBtn', '#noticeBtn', '#themeBtn']) {
       const btn = ui.locator(id);
       await expect(btn).toBeVisible();
       const box = await btn.boundingBox();
@@ -53,11 +53,11 @@ test('TC-024 390px: 다섯 화면 가로 넘침 없음, 탭 아이콘 이동, �
     await shot(page, testInfo, `direct-${s.path.replace(/\W/g, '')}`);
   }
 
-  // Tab shell: move through the five screens with the icon tabs only.
+  // Tab shell: move through the screens with the icon tabs and the gear.
   let scope = await openScreen(page, '/home');
   await expect(scope.getByRole('heading', { name: /이슈 에이전트/ })).toBeVisible();
   for (const s of SCREENS.slice(1)) {
-    await scope.locator(`nav.nav a[aria-label="${s.name}"]`).click();
+    await scope.locator(`header.top a[aria-label="${s.name}"]`).click();
     scope = await screenFrame(page);
     await expect(scope.getByText(s.marker).filter({ visible: true }).first()).toBeVisible();
     expect(await scrollWidth(page), `shell after ${s.name}`).toBeLessThanOrEqual(NARROW);
@@ -125,8 +125,8 @@ for (const width of [768, 1440]) {
       const ui = await openScreen(page, s.path);
       await expect(ui.getByText(s.marker).filter({ visible: true }).first()).toBeVisible();
       const tabs = ui.locator('nav.nav a');
-      await expect(tabs).toHaveCount(5);
-      for (let i = 0; i < 5; i++) await expect(tabs.nth(i).locator('.nl')).toBeVisible();
+      await expect(tabs).toHaveCount(4);
+      for (let i = 0; i < 4; i++) await expect(tabs.nth(i).locator('.nl')).toBeVisible();
       await expect(ui.locator('#noticeBtn')).toBeVisible();
       await expect(ui.locator('#themeBtn')).toBeVisible();
       // Single row: brand, nav and the right group share the same top band.

@@ -9,6 +9,7 @@ import { toast } from '../../ui/toast.tsx';
 import { sectionHash } from './sections.ts';
 
 const NEW_TOKEN = 'https://github.com/settings/personal-access-tokens/new';
+const CLASSIC_TOKEN = 'https://github.com/settings/tokens/new?scopes=repo&description=Dev%20Agent';
 
 /** 연결 상태 한 줄. 확인이 끝나기 전에는 저장 여부만 말한다. */
 export function connectionLine(
@@ -84,7 +85,7 @@ export function GitHubCard() {
     }
   };
   const disconnect = () => {
-    if (confirm('저장된 토큰을 삭제하고 연결을 해제할까요? 이슈 에이전트와 리서치도 비활성화됩니다.')) {
+    if (confirm('저장된 토큰을 삭제하고 연결을 해제할까요? 이슈 에이전트와 조사도 비활성화됩니다.')) {
       void act(() => api.github.disconnect());
     }
   };
@@ -144,14 +145,21 @@ export function GitHubCard() {
                   <a href={NEW_TOKEN} target="_blank" rel="noopener">
                     GitHub에서 토큰 만들기
                   </a>
-                  를 열고 Repository access에서 All repositories를 선택합니다.
+                  를 열고 Resource owner에서 저장소의 소유자(개인 계정 또는 조직)를, Repository access에서 All repositories를 선택합니다.
                 </li>
                 <li>
                   Permissions에서 Contents, Issues, Pull requests를 Read and write로 설정합니다. PR 뒤 자동화를 쓰려면 Actions와 Commit
                   statuses도 Read-only로 추가합니다.
                 </li>
-                <li>만든 토큰을 아래에 붙여 넣습니다.</li>
+                <li>만든 토큰을 아래에 붙여 넣습니다. 조직에 따라 관리자가 승인해야 쓸 수 있습니다.</li>
               </ol>
+              <div className="hint">
+                이 토큰은 소유자 하나의 저장소만 읽습니다. 개인 저장소와 조직 저장소를 함께 쓰려면{' '}
+                <a href={CLASSIC_TOKEN} target="_blank" rel="noopener">
+                  classic 토큰
+                </a>
+                을 repo 범위로 만드세요.
+              </div>
               <form
                 className="toolbar"
                 onSubmit={(e) => {
@@ -194,7 +202,7 @@ export function GitHubCard() {
                     void act(() => api.github.setEnabled(on));
                   }}
                 />
-                <span>이슈 에이전트와 리서치 활성화</span>
+                <span>이슈 에이전트와 조사 활성화</span>
               </label>
               <div className="hint">
                 {v.enabledFixed

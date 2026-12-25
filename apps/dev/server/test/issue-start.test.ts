@@ -261,16 +261,6 @@ describe('이슈 시작(TC-030 ③)', () => {
     expectRejected(h, await h.service.startIssue('me/other', 5), '이미 진행 중');
   });
 
-  // Java: tc030_3_startRejectsOrganizationOwnedRepoEvenIfListSaysUser
-  test('목록에는 있어도 저장소 조회가 조직 소유라고 하면 거부한다', async () => {
-    const h = setup();
-    ownRepos(h, repo('me/other'));
-    h.github.add('me/other', [plain(5)], { ownerType: 'Organization' });
-
-    expectRejected(h, await h.service.startIssue('me/other', 5), '조직');
-    expect(allSessions(h)).toEqual([]);
-  });
-
   // Java: tc030_3_startRejectsWhenTargetLimitReached
   test('대상이 상한이면 거부한다', async () => {
     const full = Array.from({ length: MAX_PROJECTS }, (_, i) => `me/t${i}`);

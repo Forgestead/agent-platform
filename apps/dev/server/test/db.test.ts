@@ -45,6 +45,8 @@ const TABLES = [
   'maintain_turn',
   'mcp_server',
   'notification',
+  'plan',
+  'plan_issue',
   'pr_review',
   'research_job',
   'routine',
@@ -53,7 +55,7 @@ const TABLES = [
 ];
 
 describe('스키마', () => {
-  test('빈 DB 에 테이블 14개를 만든다', () => {
+  test('빈 DB 에 모든 테이블을 만든다', () => {
     const d = openMemoryDatabase();
     const names = d.sqlite
       .query<{ name: string }, []>(

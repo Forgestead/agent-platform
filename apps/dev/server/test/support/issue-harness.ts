@@ -87,7 +87,6 @@ export function project(path: string, overrides: Partial<Project> = {}): Project
     defaultBranch: 'develop',
     httpUrl: `https://github.com/${path}.git`,
     webUrl: `https://github.com/${path}`,
-    ownerType: 'User',
     ...overrides,
   };
 }

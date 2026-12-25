@@ -33,7 +33,7 @@ describe('탭 이동의 목적지', () => {
   });
 
   test('단축키와 제목', () => {
-    expect(['1', '2', '3', '4', '5'].map((k) => screenByKey(k)?.id)).toEqual(['home', 'agent', 'research', 'workspace', 'settings']);
+    expect(['1', '2', '3', '4', '5'].map((k) => screenByKey(k)?.id)).toEqual(['home', 'plan', 'agent', 'workspace', 'settings']);
     expect(screenByKey('6')).toBeNull();
     expect(titleOf(screenByKey('5')!)).toBe('설정 · Dev Agent');
   });

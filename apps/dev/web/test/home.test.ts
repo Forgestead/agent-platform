@@ -105,7 +105,7 @@ const empty: HomeData = { overview: null, research: null, usage: null, platform:
 describe('홈 화면 숫자 칸', () => {
   test('아무것도 못 받았으면 빈 값(—)과 기본 링크', () => {
     const k = kpis(empty);
-    expect(k.map((x) => x.label)).toEqual(['진행 중 이슈', '확인 대기', '리서치', '연동', '구독 사용률 (5시간)', '토큰 (24시간)']);
+    expect(k.map((x) => x.label)).toEqual(['진행 중 이슈', '확인 대기', '조사', '연동', '구독 사용률 (5시간)', '토큰 (24시간)']);
     expect(k.find((x) => x.label === '구독 사용률 (5시간)')?.value).toBe('—');
     expect(k.find((x) => x.label === '확인 대기')).toMatchObject({ value: '0', href: '/agent', hot: false });
   });
