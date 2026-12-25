@@ -11,6 +11,7 @@ export interface SessionJson {
   designText: string | null;
   changeSummary: string | null;
   verifyResult: string | null;
+  verifyRounds: number;
   branchName: string | null;
   commitSha: string | null;
   prUrl: string | null;

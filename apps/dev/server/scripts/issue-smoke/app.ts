@@ -10,7 +10,7 @@ import { loadConfig } from '../../src/config/config.ts';
 import { openDatabase } from '../../src/db/open.ts';
 import { createHandler } from '../../src/http/app.ts';
 import { github } from './fake-github.ts';
-import { MODEL, REPO } from './options.ts';
+import { EFFORT, MODEL, REPO, RETRIES } from './options.ts';
 import { root } from './remote.ts';
 
 export const home = join(root, 'home');
@@ -23,10 +23,10 @@ const env = {
   ISSUE_PROJECTS: REPO,
   ISSUE_PREFETCH: 'false',
   ISSUE_AGENT_MODEL: MODEL,
-  ISSUE_AGENT_EFFORT: 'low',
+  ISSUE_AGENT_EFFORT: EFFORT,
   ISSUE_VERIFY_MODEL: MODEL,
-  ISSUE_VERIFY_EFFORT: 'low',
-  ISSUE_VERIFY_MAX_RETRIES: '1',
+  ISSUE_VERIFY_EFFORT: EFFORT,
+  ISSUE_VERIFY_MAX_RETRIES: RETRIES,
   WORKSPACE_MODEL: MODEL,
   WORKSPACE_EFFORT: 'low',
   GITHUB_TOKEN: 'smoke-token',

@@ -5,9 +5,10 @@ import { join } from 'node:path';
 
 import { cleanEnv } from '@forgestead/agent-core/platform/child-env.ts';
 
+import { copyTree } from '../issue-eval/copy-tree.ts';
 import { seedChecks } from './checks-seed.ts';
 import { seedDocs } from './docs-seed.ts';
-import { CHECKS, DOCS } from './options.ts';
+import { CHECKS, DOCS, EVAL } from './options.ts';
 
 export const root = mkdtempSync(join(tmpdir(), 'dev-agent-issue-smoke-'));
 process.on('exit', () => rmSync(root, { recursive: true, force: true }));
@@ -31,21 +32,29 @@ export const origin = join(root, 'origin.git');
 /** `--docs` 의 PC 문서 폴더(저장소 밖). */
 export const pcDocs = join(root, 'team-docs');
 mkdirSync(seed);
-writeFileSync(join(seed, 'greet.js'), "function greet(name) {\n  return 'Helo, ' + name + '!';\n}\n\nmodule.exports = { greet };\n");
-writeFileSync(join(seed, 'README.md'), '# demo\n\n인사말을 만드는 작은 모듈.\n');
-mkdirSync(join(seed, '.github', 'workflows'), { recursive: true });
-writeFileSync(
-  join(seed, '.github', 'workflows', 'ci.yml'),
-  'name: ci\non: pull_request\njobs:\n  policy:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n' +
-    '      - uses: acme/source-policy@v3\n',
-);
-if (DOCS) {
-  seedDocs(seed, pcDocs);
-}
-if (CHECKS) {
-  seedChecks(seed, join(root, 'source-policy'));
+if (EVAL === null) {
+  seedDemo();
+} else {
+  copyTree(EVAL.repo, seed);
 }
 git(seed, 'init', '-q', '-b', 'main');
 git(seed, 'add', '.');
 git(seed, 'commit', '-q', '-m', 'init');
 git(root, 'clone', '-q', '--bare', seed, origin);
+
+function seedDemo(): void {
+  writeFileSync(join(seed, 'greet.js'), "function greet(name) {\n  return 'Helo, ' + name + '!';\n}\n\nmodule.exports = { greet };\n");
+  writeFileSync(join(seed, 'README.md'), '# demo\n\n인사말을 만드는 작은 모듈.\n');
+  mkdirSync(join(seed, '.github', 'workflows'), { recursive: true });
+  writeFileSync(
+    join(seed, '.github', 'workflows', 'ci.yml'),
+    'name: ci\non: pull_request\njobs:\n  policy:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n' +
+      '      - uses: acme/source-policy@v3\n',
+  );
+  if (DOCS) {
+    seedDocs(seed, pcDocs);
+  }
+  if (CHECKS) {
+    seedChecks(seed, join(root, 'source-policy'));
+  }
+}

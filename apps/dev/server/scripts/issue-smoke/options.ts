@@ -1,6 +1,16 @@
-/** 이슈 확인(`issue-smoke.ts`)의 실행 옵션과 상수. */
+/** 이슈 확인(`issue-smoke.ts`)과 품질 시험의 한 번(`issue-eval/run.ts`)의 실행 옵션과 상수. */
+import { type EvalIssue, evalIssue } from '../issue-eval/issues.ts';
+
+/** `--이름 값` 의 값. */
+export const option = (name: string): string | null => {
+  const at = process.argv.indexOf(name);
+  return at < 0 ? null : (process.argv[at + 1] ?? null);
+};
+
 export const REPO = 'acme/demo';
-export const MODEL = 'haiku';
+export const MODEL = option('--model') ?? 'haiku';
+export const EFFORT = option('--effort') ?? 'low';
+export const RETRIES = option('--retries') ?? '1';
 export const STEP_TIMEOUT_MS = 8 * 60_000;
 export const startedAt = Date.now();
 /** PR 리뷰를 돌리는가(`--no-review` 면 리뷰 수준 off). */
@@ -13,6 +23,9 @@ export const AUTO = REVIEW && process.argv.includes('--auto');
 export const DOCS = process.argv.includes('--docs');
 /** 「자동 검사」를 켜고 이슈 하나를 리뷰 확인까지만 도는가(`--checks`). */
 export const CHECKS = process.argv.includes('--checks');
+const evalId = option('--eval');
+/** 품질 시험의 이슈(`issue-eval/run.ts` 만 준다). */
+export const EVAL: EvalIssue | null = evalId === null ? null : evalIssue(evalId);
 /** PR 을 올리기 전에 끝나는 실행. */
 export const BEFORE_PR = DOCS || CHECKS;
 if ((DOCS && CHECKS) || (BEFORE_PR && process.argv.some((a) => ['--rule', '--auto', '--no-review'].includes(a)))) {

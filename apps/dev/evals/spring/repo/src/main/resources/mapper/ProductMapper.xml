@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.acme.order.ProductMapper">
+
+  <select id="findStock" resultType="int">
+    SELECT stock
+    FROM product
+    WHERE id = #{id}
+  </select>
+
+  <update id="addStock">
+    UPDATE product
+    SET stock = stock + #{quantity}
+    WHERE id = #{id}
+  </update>
+</mapper>
