@@ -20,7 +20,7 @@ export class AgentVerify {
    * 실패하면 실패 보고를 넣어 자동 재수정(상한 `ISSUE_VERIFY_MAX_RETRIES`), 그래도 실패하면 보고와 함께 리뷰 대기로 올린다.
    */
   async verify(s: IssueSession): Promise<void> {
-    const { sessions, notifier, git, events, verifier, github, agent, prompts, usage } = this.#c.d;
+    const { sessions, notifier, git, events, verifier, gate, github, agent, prompts, usage } = this.#c.d;
     const cfg = this.#c.config.verify;
     const id = s.id;
     this.#c.transition(s, VERIFYING);
@@ -33,7 +33,10 @@ export class AgentVerify {
     // 1) 플랫폼 검사
     const changed = await git.changedFiles(dir);
     events.emit(id, INFO, `검증 ${round}회차 시작 — 변경 파일 ${changed.length}개`, changed.join('\n'));
-    const checks = await verifier.runChecks(dir, s.projectPath, changed, () => this.#c.pr.abortRequested.has(id));
+    const aborted = () => this.#c.pr.abortRequested.has(id);
+    const checks = gate.on(s.projectPath)
+      ? await gate.runChecks(s, dir, aborted)
+      : await verifier.runChecks(dir, s.projectPath, changed, aborted);
     for (const c of checks) {
       events.emit(
         id,
@@ -126,6 +129,12 @@ export class AgentVerify {
           // 봇 검사가 모두 건너뜀(빌드 명령 없음·실행 불가)이면 리뷰어 판정 하나로 올리지 않는다
           events.emit(id, INFO, '리뷰 확인 자동 건너뜀 — 봇 검사가 돌지 않음');
           await this.#c.fix.toReviewWait(s, `${head} — 봇 검사가 돌지 않아 자동으로 올리지 않았습니다`);
+          return;
+        }
+        const held = checks.find((c) => c.hold === true);
+        if (held !== undefined) {
+          events.emit(id, INFO, `리뷰 확인 자동 건너뜀 — ${held.name}`, held.output);
+          await this.#c.fix.toReviewWait(s, `${head} — 자동으로 올리지 않았습니다. ${held.output}`);
           return;
         }
         await this.#autoPush(s, head);

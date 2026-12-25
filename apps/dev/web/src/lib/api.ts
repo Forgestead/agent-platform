@@ -22,6 +22,7 @@ import type {
   IssueAutomationStats,
   IssueAutomationView,
   McpServerList,
+  ProjectChecksView,
   ProjectList,
   ProjectSettingsView,
   RepoListResult,
@@ -38,6 +39,7 @@ import type {
   TurnDiffResult,
   WorkspaceAskResult,
   WorkspaceBrowse,
+  WorkspaceChecks,
   WorkspaceSaveResult,
   WorkspaceThread,
   WorkspaceViewError,
@@ -236,6 +238,9 @@ export const api = {
     diff: (id: number, path: string) => getView<GitDiffResult>(`/api/workspaces/${id}/diff?path=${encodeURIComponent(path)}`),
     turnDiff: (turnId: number, path: string) =>
       getView<TurnDiffResult>(`/api/workspaces/turns/${turnId}/diff?path=${encodeURIComponent(path)}`),
+    checks: (id: number) => getView<WorkspaceChecks>(`/api/workspaces/${id}/checks`),
+    startChecks: (id: number, ids: readonly string[]) => postForm<ActionResult>(`/api/workspaces/${id}/checks`, { id: ids }),
+    abortChecks: (id: number) => postForm<ActionResult>(`/api/workspaces/${id}/checks/abort`),
     names: (id: number) => getView<NamesResult>(`/api/workspaces/${id}/names`),
     /** 그림 파일 주소(png·jpg·gif·webp 만 — 문서 미리보기·그림 보기). `v` 는 캐시를 피하는 수정 시각. */
     rawUrl: (id: number, path: string, v?: number) => `/api/workspaces/${id}/raw?path=${encodeURIComponent(path)}${v ? `&v=${v}` : ''}`,
@@ -277,6 +282,8 @@ export const api = {
   /** 대상 프로젝트 한 개의 설정(개발·배포 브랜치·검사 명령·병합 방식·배포 브랜치로도 자동 병합). */
   projectSettings: {
     get: (path: string) => getJson<ProjectSettingsView>(`/api/project-settings?path=${encodeURIComponent(path)}`),
+    /** 자동 검사가 실행할 명령(개발 브랜치 기준). 저장소를 받아 오므로 처음에는 오래 걸릴 수 있다. */
+    checks: (path: string) => getJson<ProjectChecksView>(`/api/project-checks?path=${encodeURIComponent(path)}`),
     /**
      * 빈 글은 그 값을 지운다(개발 = 기본 브랜치, 배포 = 자동, 검사 = .env·자동 감지). 보내지 않은 키는 그대로.
      * 병합 방식은 auto·merge·squash·rebase(auto = 저장소가 허용하는 것 중 merge → squash → rebase).
@@ -292,6 +299,8 @@ export const api = {
         readonly autoMergeDeploy?: boolean;
         /** 한 줄에 경로 하나. 바꿀 때만 싣는다 */
         readonly docPaths?: string;
+        /** 바꿀 때만 싣는다 */
+        readonly checkGate?: boolean;
       },
     ) => postForm<ActionResult>('/api/project-settings', { path, ...values }),
   },

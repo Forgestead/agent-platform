@@ -1,14 +1,12 @@
 import { statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-import { cleanEnv } from '@forgestead/agent-core/platform/child-env.ts';
-import { blockCredentials, emptyGhConfigDir } from '@forgestead/agent-core/platform/credential-block.ts';
 import { isWindows, shellLine, viaShell } from '@forgestead/agent-core/platform/os.ts';
-import { killTree } from '@forgestead/agent-core/platform/process-tree.ts';
 
+import { ABORT_POLL_MS, outcomeText, runCheckCommand } from '../checks/run-command.ts';
 import type { VerifyConfig } from '../config/issue.ts';
 import { type IssueSession, sessionRef } from './session.ts';
-import { abbreviate, type Check, indent, isBlank, lines, report } from './verify-report.ts';
+import { abbreviate, type Check, indent, isBlank, report } from './verify-report.ts';
 
 /**
  * 검증 단계의 결정적 검사: 코드를 쓴 모델의 보고와 무관하게 플랫폼이 직접 돌린다.
@@ -36,25 +34,8 @@ export interface VerifyServiceOptions {
 /** 리뷰어 프롬프트에 쓰는 세션 필드. */
 export type ReviewedSession = Pick<IssueSession, 'projectPath' | 'issueNumber' | 'issueTitle' | 'designText' | 'changeSummary'>;
 
-/** 검사 명령의 상한이 0 이하로 설정됐을 때 쓰는 값. */
-const DEFAULT_TIMEOUT_MS = 600_000;
-
-/** `setTimeout` 이 받는 가장 큰 지연. 넘으면 바로 울린다. */
-const MAX_TIMER_MS = 2_147_483_647;
-
 /** `node --check` 한 파일의 상한. */
 const JS_CHECK_TIMEOUT_MS = 60_000;
-
-/** 출력에서 남기는 마지막 줄 수. */
-const TAIL_LINES = 60;
-
-const ABORT_POLL_MS = 250;
-
-/** 명령이 끝난 뒤 남은 출력을 기다리는 상한(명령이 띄워 둔 프로세스가 출력 통로를 잡고 있으면 끝이 오지 않는다). */
-const DRAIN_MS = 5_000;
-
-/** 죽인 명령이 실제로 끝나기를 기다리는 상한. */
-const KILL_WAIT_MS = 5_000;
 
 export class VerifyService {
   readonly #verify: VerifyConfig;
@@ -89,6 +70,26 @@ export class VerifyService {
     changedFiles: readonly string[],
     aborted: () => boolean,
   ): Promise<Check[]> {
+    const out = await this.fileChecks(worktree, changedFiles, aborted);
+    if (!aborted()) {
+      const build = this.buildCommand(worktree, projectPath);
+      if (build === null) {
+        out.push({
+          name: '빌드',
+          ok: true,
+          skipped: true,
+          output: '빌드 명령을 정하지 못해 건너뜀(설정 → 대상 프로젝트의 검사 명령 또는 .env의 ISSUE_VERIFY_COMMANDS에 지정 가능)',
+          elapsedMs: 0,
+        });
+      } else {
+        out.push(await this.#exec(`빌드: ${displayCmd(build).join(' ')}`, worktree, build, this.#verify.commandTimeoutMs, aborted));
+      }
+    }
+    return out;
+  }
+
+  /** 바뀐 파일 하나하나로 보는 검사: `.js` 문법, `.jsp` 안내. */
+  async fileChecks(worktree: string, changedFiles: readonly string[], aborted: () => boolean): Promise<Check[]> {
     const out: Check[] = [];
     const js: string[] = [];
     const jsp: string[] = [];
@@ -136,20 +137,6 @@ export class VerifyService {
         output: 'JSP 컴파일 검사는 제공하지 않아 건너뜀 — 리뷰어가 코드로 확인',
         elapsedMs: 0,
       });
-    }
-    if (!aborted()) {
-      const build = this.buildCommand(worktree, projectPath);
-      if (build === null) {
-        out.push({
-          name: '빌드',
-          ok: true,
-          skipped: true,
-          output: '빌드 명령을 정하지 못해 건너뜀(설정 → 대상 프로젝트의 검사 명령 또는 .env의 ISSUE_VERIFY_COMMANDS에 지정 가능)',
-          elapsedMs: 0,
-        });
-      } else {
-        out.push(await this.#exec(`빌드: ${displayCmd(build).join(' ')}`, worktree, build, this.#verify.commandTimeoutMs, aborted));
-      }
     }
     return out;
   }
@@ -226,55 +213,16 @@ export class VerifyService {
     return this.#exec(`검사 명령: ${cmd}`, worktree, shellLine(cmd), this.#verify.commandTimeoutMs, aborted);
   }
 
-  /**
-   * 명령 하나를 돌려 검사 결과로 만든다. 표준 출력과 표준 오류를 한 글로 모은다(받은 순서대로).
-   * 상한을 넘기거나 도는 동안 중단이 요청되면 명령과 그 자손(gradle·node)을 함께 죽인다.
-   */
+  /** 명령 하나를 돌려 검사 결과로 만든다. 출력은 마지막 줄들만 남긴다. */
   async #exec(name: string, cwd: string, cmd: readonly string[], timeoutMs: number, aborted: () => boolean): Promise<Check> {
-    const t0 = this.#now();
-    const done = (ok: boolean, skipped: boolean, output: string): Check => ({ name, ok, skipped, output, elapsedMs: this.#now() - t0 });
-
-    // 세션이 고친 빌드 스크립트를 봇이 돌린다 — 이슈 세션과 같은 자격 차단(사용자의 git·gh 인증을 실수로 쓰지 않게)
-    const env = blockCredentials(cleanEnv(), emptyGhConfigDir());
-    // 데몬 금지(남은 데몬이 작업 폴더의 파일을 잡는다). Windows 는 환경변수 이름의 대소문자를 가리지 않는다
-    const gradleOpts = (isWindows() ? Object.keys(env).find((k) => k.toUpperCase() === 'GRADLE_OPTS') : undefined) ?? 'GRADLE_OPTS';
-    env[gradleOpts] = `${env[gradleOpts] ?? ''} -Dorg.gradle.daemon=false`.trim();
-
-    let child: ReturnType<typeof Bun.spawn<'ignore', 'pipe', 'pipe'>>;
-    try {
-      child = Bun.spawn([...cmd], { cwd, env, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' });
-    } catch (e) {
-      return done(true, true, `실행 불가(${(e as Error).message}) — 건너뜀`);
-    }
-    const output = collect([child.stdout, child.stderr]);
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let poll: ReturnType<typeof setInterval> | undefined;
-    try {
-      const stopped = new Promise<'timeout' | 'abort'>((stop) => {
-        timer = setTimeout(() => stop('timeout'), Math.min(timeoutMs > 0 ? timeoutMs : DEFAULT_TIMEOUT_MS, MAX_TIMER_MS));
-        poll = setInterval(() => {
-          if (aborted()) {
-            stop('abort');
-          }
-        }, this.#abortPollMs);
-      });
-      const end = await Promise.race([child.exited, stopped]);
-      if (typeof end !== 'number') {
-        // Java 는 도는 검사를 중단 요청으로 끊지 않고 끝난 뒤에 다음 검사만 건너뛰었다. 여기서는 바로 죽이고,
-        // 글은 Java 가 대기 중 인터럽트에 적던 것과 같게 둔다
-        await killTree(child.pid);
-        await within(child.exited, KILL_WAIT_MS);
-        return done(false, false, end === 'timeout' ? `타임아웃(${Math.trunc(timeoutMs / 1000)}s)` : '인터럽트');
-      }
-      // Java 는 출력의 끝을 한없이 기다렸다 — 명령이 남긴 프로세스가 출력 통로를 잡고 있으면 검증이 멈춘다
-      await within(output.finished, DRAIN_MS);
-      const o = tail(output.text(), TAIL_LINES);
-      return done(end === 0, false, o.trim() === '' ? `(출력 없음, exit ${end})` : o);
-    } finally {
-      clearTimeout(timer);
-      clearInterval(poll);
-      output.cancel();
-    }
+    const r = await runCheckCommand(cmd, { cwd, timeoutMs, aborted, now: this.#now, abortPollMs: this.#abortPollMs });
+    return {
+      name,
+      ok: r.end === 'unavailable' || r.code === 0,
+      skipped: r.end === 'unavailable',
+      output: outcomeText(r, timeoutMs),
+      elapsedMs: r.elapsedMs,
+    };
   }
 
   // ---------------------------------------------------------------- 리뷰어
@@ -324,53 +272,6 @@ export class VerifyService {
   }
 }
 
-/** 여러 출력 통로를 받은 순서대로 한 글로 모은다(통로마다 따로 풀어 글자가 조각 경계에서 깨지지 않게). */
-function collect(streams: readonly ReadableStream<Uint8Array>[]): { text: () => string; finished: Promise<void>; cancel: () => void } {
-  const parts: string[] = [];
-  const readers = streams.map((s) => s.getReader());
-  const finished = Promise.all(
-    readers.map(async (reader) => {
-      const decoder = new TextDecoder('utf-8');
-      try {
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) {
-            break;
-          }
-          parts.push(decoder.decode(value, { stream: true }));
-        }
-        parts.push(decoder.decode());
-      } catch {
-        // 읽기 실패 — 받은 데까지만 쓴다
-      }
-    }),
-  ).then(() => undefined);
-  return {
-    text: () => parts.join(''),
-    finished,
-    cancel: () => {
-      for (const reader of readers) {
-        void reader.cancel().catch(() => undefined);
-      }
-    },
-  };
-}
-
-/** `promise` 를 기다리되 `ms` 를 넘기지 않는다. */
-async function within(promise: Promise<unknown>, ms: number): Promise<void> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    await Promise.race([
-      promise,
-      new Promise<void>((wake) => {
-        timer = setTimeout(wake, ms);
-      }),
-    ]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 function isRegularFile(path: string): boolean {
   try {
     return statSync(path).isFile();
@@ -390,13 +291,4 @@ function displayCmd(cmd: readonly string[]): string[] {
     out.push(slash >= 0 && c.toLowerCase().endsWith('.cmd') ? c.slice(slash + 1) : c);
   }
   return out;
-}
-
-function tail(s: string | null | undefined, count: number): string {
-  if (s == null) {
-    return '';
-  }
-  const all = lines(s.trim());
-  const from = Math.max(0, all.length - count);
-  return (from > 0 ? `… (${from}줄 생략)\n` : '') + all.slice(from).join('\n');
 }

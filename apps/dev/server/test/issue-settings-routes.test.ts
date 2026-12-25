@@ -44,6 +44,7 @@ function setup(opts: { createPr?: boolean; enabled?: boolean } = {}) {
   projects.setOnPolicyChange((c, via) => policy.projectsChanged(c, via));
   const db = database.db;
   const routes = issueSettingsRoutes({
+    findChecks: async () => ({ branch: 'develop', checks: [], notes: [], error: null }),
     projects,
     automation,
     verify,
@@ -662,5 +663,27 @@ describe('프로젝트 설정 API — 참고 문서', () => {
     expect(projects.branchSettings()).toEqual({});
     await page('/api/project-settings', { path: 'acme/shop', docPaths: '' });
     expect(projects.docPaths('acme/shop')).toEqual([]);
+  });
+});
+
+describe('프로젝트 설정 API — 자동 검사', () => {
+  test('화면에서만 켜고 끄며, 끄면 자동 병합의 정책 시각을 올린다', async () => {
+    const { call, page, projects } = setup();
+    expect((await call('POST', '/api/project-settings', { path: 'acme/shop', checkGate: 'true' })).body).toEqual({
+      ok: false,
+      result: '자동 검사는 화면에서만 바꿉니다.',
+    });
+    expect(projects.checkGate('acme/shop')).toBe(false);
+    const changes: string[] = [];
+    projects.setOnPolicyChange((list) => void changes.push(...list.flatMap((c) => c.changes)));
+    expect((await page('/api/project-settings', { path: 'acme/shop', checkGate: 'true' })).body.ok).toBe(true);
+    await page('/api/project-settings', { path: 'acme/shop', docPaths: 'docs' });
+    expect(projects.checkGate('acme/shop')).toBe(true);
+    expect(projects.branchSettings()).toEqual({});
+    expect(changes).toEqual([]);
+    await page('/api/project-settings', { path: 'acme/shop', checkGate: 'false' });
+    expect(projects.checkGate('acme/shop')).toBe(false);
+    expect(changes).toEqual(['자동 검사 켬 → 꺼짐']);
+    expect((await call('GET', '/api/project-checks?path=acme/shop')).body.branch).toBe('develop');
   });
 });

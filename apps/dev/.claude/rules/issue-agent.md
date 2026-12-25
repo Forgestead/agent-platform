@@ -1,6 +1,7 @@
 ---
 paths:
   - "server/src/issue/**"
+  - "server/src/checks/**"
   - "server/src/http/issue-routes.ts"
   - "server/src/http/issue-settings-routes.ts"
   - "server/test/issue-*.ts"
@@ -90,6 +91,8 @@ PR_REVIEWING, PR_FIXING, MERGING 은 칸을 쥔다.
 | `docs.ts`          | 참고 문서 인덱스                 |
 | `notifier.ts`      | 알림함에 남기기                  |
 | `verify.ts`        | 검사 명령, 리뷰어 프롬프트       |
+| `gate.ts`          | 자동 검사(검사 관문)             |
+| `gate-view.ts`     | 화면에 보일 검사 찾기            |
 | `verify-report.ts` | 검사 결과의 글, 리뷰어 판정      |
 | `automation.ts`    | 이슈 자동화 설정                 |
 | `review-store.ts`  | `pr_review`                      |
@@ -389,6 +392,7 @@ DB 연산은 `bun:sqlite` 로 하고, 동기다.
 - PR 뒤 자동화 세션은 PR 을 올린 뒤에도 worktree 를 둔다. PR 수정이 쓰기 때문이다.
   지워졌으면 `prepareFromBranch` 로 PR 브랜치에서 다시 만든다.
 - 로컬 검사는 옆의 임시 worktree `issue-<n>__check` 에서 돈다. `cleanup` 이 함께 지운다.
+- 자동 검사는 옆의 `issue-<n>__gate` 에서 돈다. 세션이 끝날 때까지 두고 받은 의존성을 다시 쓴다.
 - git 은 모든 호출에 `-c core.longpaths=true` 를 붙인다.
   깊은 경로 저장소가 Windows 260자 제한으로 checkout 에 실패하던 문제 때문이다.
 
@@ -475,6 +479,32 @@ PR 종류는 PR 뒤 자동화에 따라 다르다.
 
 - 문서: `.claude/rules/agent-engine.md` 의 자격 차단 항목
 
+### 자동 검사(검사 관문)
+
+프로젝트 설정의 `checkGate` 를 켜면 봇 검사 대신 `gate.ts` 의 `IssueGate` 가 돈다(3.19.0). PR 수정 뒤의 검사도 같다.
+화면의 이름은 「자동 검사」다. 명령을 찾고 돌리는 코드는 `checks/` 에 있고 작업 공간의 「검사」와 함께 쓴다.
+
+| 파일              | 맡은 일                                             |
+|-------------------|-----------------------------------------------------|
+| `detect.ts`       | 빌드 파일을 읽어 돌릴 검사를 정한다                 |
+| `mapper-check.ts` | MyBatis 매퍼 XML 의 문법, `id` 짝                   |
+| `run-command.ts`  | 명령 하나를 자격 차단 환경에서 돌린다               |
+| `run-steps.ts`    | 설치, 검사, 수정 전 코드와 견주기                   |
+| `failures.ts`     | 출력에서 실패 줄을 뽑아 견준다                      |
+
+- **명령은 수정 전 코드에서 정한다**(merge-base). 세션이 고친 `package.json` 이 돌릴 명령을 정하지 못하게 한다.
+- 명령이 부르는 설정을 세션이 고칠 수는 있다. `changesChecks` 에 걸리는 파일이 바뀌면 `hold` 를 단다.
+  `hold` 가 있으면 리뷰 확인 자동이 올리지 않는다.
+- 세션 작업트리에서 돌리지 않는다. 지금 내용을 임시 인덱스로 커밋에 담아 `__gate` 에 놓는다(`GitWorktrees.gateTree`).
+- 실패한 검사만 수정 전 코드에서 다시 돌린다. 결과는 `GateMemory` 가 세션 동안 기억한다.
+- 견주는 글에서 숫자와 폴더를 뺀다. 줄이 밀린 옛 오류가 새 실패로 보이지 않게 하려는 것이다. 같은 글은 개수로 센다.
+- 수정 전과 같은 실패는 건너뜀이다. 통과로 세지 않으므로 이것만으로는 자동으로 올리지 않는다.
+- Gradle 시험에 `-q` 를 붙이지 않는다. 실패한 시험의 이름까지 숨겨 새 실패를 가리지 못한다.
+- 바뀐 `.js` 의 문법과 JSP 안내는 봇 검사와 같다(`VerifyService.fileChecks`). `package.json` 이 있는 폴더는 그 프로젝트의 린트와 빌드가 본다.
+- 검사 명령을 정해 두면 찾은 명령 대신 돈다(`withCommand`). 설치와 매퍼 검사는 남긴다.
+- 한 번 돌린 뒤의 수정 세션에는 찾은 명령을 `Bash(...)` 로 연다(`IssueGate.tools`).
+- 시험: `checks`, `issue-gate`.
+
 ### 독립 리뷰어
 
 - 독립 리뷰어는 새 Claude 세션이고, 읽기 전용이다. PASS/FAIL 을 낸다.
@@ -520,13 +550,14 @@ PR 종류는 PR 뒤 자동화에 따라 다르다.
 
 ### 리뷰 확인 자동
 
-`#verify` 에서 아래 셋이 모두 맞을 때만 `#autoPush` 로 올린다.
+`#verify` 에서 아래 넷이 모두 맞을 때만 `#autoPush` 로 올린다.
 
 1. 봇 검사가 OK 다.
 2. 실제로 돌아 통과한 검사가 하나 이상이다(`verify-report.ts` 의 `anyCheckPassed`).
    - 건너뜀과 「실행 불가」는 세지 않는다.
    - `node` 가 없어 JS 검사를 못 돌리면 그 검사도 건너뜀이다.
 3. 리뷰어가 `PASS` 다.
+4. `hold` 가 달린 검사가 없다(자동 검사의 「검사 설정 변경」, 준비 실패).
 
 아래는 사람이 본다.
 
@@ -562,8 +593,8 @@ PR 종류는 PR 뒤 자동화에 따라 다르다.
 - 코드: `issue/project-settings.ts`
 - 저장: `bot_setting.project_settings`
   - 프로젝트 경로마다 JSON 을 둔다:
-    `{devBranch?, deployBranch?, verifyCommand?, mergeMethod?, autoMergeDeploy?, docPaths?}`
-  - `autoMergeDeploy` 는 켰을 때만 `true` 로 남는다.
+    `{devBranch?, deployBranch?, verifyCommand?, mergeMethod?, autoMergeDeploy?, docPaths?, checkGate?}`
+  - `autoMergeDeploy`, `checkGate` 는 켰을 때만 `true` 로 남는다.
 - 경로 비교는 `trimProjectPath`, `sameProject` 로 한다.
 - 대상에서 빼도 설정은 남는다.
 
@@ -616,10 +647,16 @@ PR 종류는 PR 뒤 자동화에 따라 다르다.
 - `fromPage` 만 받는다. PC 폴더를 세션에 읽기로 여는 값이다.
 - 구성 묶음에 싣지 않는다. PC 경로가 들 수 있다.
 
+### 자동 검사 (`checkGate`)
+
+- 기본은 꺼짐이다. `fromPage` 만 받는다. 저장소의 스크립트를 이 PC 에서 돌리게 하는 값이다.
+- 구성 묶음에 싣지 않는다. 같은 까닭이다.
+- 돌릴 명령은 `GET /api/project-checks` 가 개발 브랜치에서 찾는다. 저장소를 받아 오므로 화면이 누를 때만 부른다.
+
 ### 정책 시각
 
 관문에 닿는 변경은 저장하는 곳과 무관하게 정책 시각을 옮긴다(`setOnPolicyChange`).
-개발 브랜치, 배포 브랜치, 검사 명령 변경과 `autoMergeDeploy` 켬이 여기에 든다.
+개발 브랜치, 배포 브랜치, 검사 명령 변경, `autoMergeDeploy` 켬, `checkGate` 끔이 여기에 든다.
 
 ### API 와 시험
 

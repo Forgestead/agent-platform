@@ -833,6 +833,29 @@ export class FakeVerifier {
   }
 }
 
+/** 가짜 검사 관문. `enabled` 를 켜면 `verifier` 대신 `checks` 를 돌려준다. */
+export class FakeGate {
+  enabled = false;
+  checks: Check[] = [{ name: '빌드: mvn -B -q test-compile', ok: true, skipped: false, output: '', elapsedMs: 1000 }];
+  extraTools: string[] = [];
+  readonly runs: string[] = [];
+
+  on(): boolean {
+    return this.enabled;
+  }
+
+  async runChecks(_s: unknown, dir: string): Promise<Check[]> {
+    this.runs.push(dir);
+    return this.checks;
+  }
+
+  tools(): string[] {
+    return this.extraTools;
+  }
+
+  forget(): void {}
+}
+
 /** 알림함에 남긴 글. `level` 이 `wait` 면 사용자의 확인을 기다리는 알림이다. */
 export interface Sent {
   text: string;
@@ -858,6 +881,7 @@ export interface Harness {
   git: FakeGit;
   agent: FakeAgent;
   verifier: FakeVerifier;
+  gate: FakeGate;
   sessions: IssueSessionStore;
   events: IssueEventBus;
   notifications: Notifications;
@@ -940,6 +964,7 @@ export function harness(options: HarnessOptions = {}): Harness {
     usage: usagePort,
   });
   let ids = 0;
+  const gate = new FakeGate();
   const service = new IssueAgentService({
     config,
     port: 8777,
@@ -951,6 +976,7 @@ export function harness(options: HarnessOptions = {}): Harness {
     messages,
     events,
     verifier,
+    gate,
     refs,
     docs,
     projects,
@@ -985,6 +1011,7 @@ export function harness(options: HarnessOptions = {}): Harness {
     git,
     agent,
     verifier,
+    gate,
     sessions,
     events,
     notifications,

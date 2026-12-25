@@ -10,6 +10,7 @@ import { Send } from '../../ui/icons.tsx';
 import { SplitBody } from '../../ui/SplitBody.tsx';
 import { Asks } from './Asks.tsx';
 import { ChatView } from './ChatView.tsx';
+import { ChecksDialog } from './ChecksDialog.tsx';
 import { FilePanel } from './FilePanel.tsx';
 import { Finder } from './Finder.tsx';
 import { RegisterIssue } from './RegisterIssue.tsx';
@@ -47,6 +48,8 @@ export function Workspace({ hash }: ScreenProps) {
   const [dlg, setDlg] = useState<DialogOpen | null>(null);
   const [riTurn, setRiTurn] = useState<WorkspaceTurnView | null>(null);
   const [finder, setFinder] = useState<FinderOpen | null>(null);
+  /** 검사 창을 연 작업 공간 */
+  const [checksOf, setChecksOf] = useState<number | null>(null);
   const [hideSel, setHideSel] = useState(0);
   const input = useInputText();
   const layout = useWorkspaceLayout();
@@ -76,7 +79,7 @@ export function Workspace({ hash }: ScreenProps) {
 
         <main className={`panel-card wmain${filesOpen ? ' files' : ''}${fmax ? ' fmax' : ''}${narrow ? ' narrow' : ''}`} ref={mainRef}>
           <div className="wcol">
-            <WorkspaceHead conversation={conversation} input={input} layout={layout} offEff={offEff} />
+            <WorkspaceHead conversation={conversation} input={input} layout={layout} offEff={offEff} onChecks={() => setChecksOf(sel)} />
             <ChatView
               conversation={conversation}
               input={input}
@@ -192,6 +195,9 @@ export function Workspace({ hash }: ScreenProps) {
           }}
           onRemoved={conversation.forget}
         />
+        {checksOf !== null && checksOf === sel ? (
+          <ChecksDialog key={checksOf} ws={checksOf} onClose={() => setChecksOf(null)} onReport={composer.addText} />
+        ) : null}
         <RegisterIssue turn={riTurn} wsName={cur?.name ?? null} projects={projects} onClose={() => setRiTurn(null)} />
       </div>
     </SplitBody>

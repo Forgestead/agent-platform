@@ -4,7 +4,7 @@ import type { Hono } from 'hono';
 
 import type { AutoMergeMode } from '../api/agent.ts';
 import type { ActionResult } from '../api/common.ts';
-import type { IssueAutomationStats, IssueAutomationView, ProjectSettingsView } from '../api/settings.ts';
+import type { IssueAutomationStats, IssueAutomationView, ProjectChecksView, ProjectSettingsView } from '../api/settings.ts';
 import {
   type IssueAutomation,
   MAX_DIFF_FILES,
@@ -26,6 +26,8 @@ import type { VerifyService } from '../issue/verify.ts';
 
 export interface IssueSettingsDeps {
   readonly projects: Pick<IssueProjects, 'settingsView' | 'saveSettings'>;
+  /** 개발 브랜치에서 돌릴 검사를 찾는다(저장소를 받아 온다). */
+  readonly findChecks: (path: string) => Promise<ProjectChecksView>;
   readonly automation: IssueAutomation;
   readonly verify: Pick<VerifyService, 'enabled' | 'cfg' | 'envCommand'>;
   /** `.env` 의 `ISSUE_ENABLED` — 꺼져 있으면 자동 병합 관문이 돌지 않는다(`autoMergeNote`). */
@@ -66,6 +68,8 @@ const REVIEW_LEVEL_SAVED: Readonly<Record<ReviewLevelSetting, string>> = {
 export const AUTO_MERGE_PAGE_ONLY = '자동 병합 설정은 화면에서만 바꿉니다.';
 /** 참고 문서도 같다: PC 폴더를 세션에 읽기로 연다. */
 export const DOC_PATHS_PAGE_ONLY = '참고 문서는 화면에서만 바꿉니다.';
+/** 검사 관문도 같다: 저장소의 스크립트를 이 PC에서 돌리게 한다. */
+export const CHECK_GATE_PAGE_ONLY = '자동 검사는 화면에서만 바꿉니다.';
 /** 정책 시각을 올린 저장의 답에 붙이는 한 줄. */
 const POLICY_TOUCHED = ' — 이 시각 전에 PR을 올린 세션은 자동 병합하지 않고 사람에게 넘깁니다';
 /** 모드 이름(알림·답). */
@@ -129,9 +133,15 @@ export function issueSettingsRoutes(d: IssueSettingsDeps): (app: Hono) => void {
       return c.json(view satisfies ProjectSettingsView);
     });
 
+    /** 검사 관문이 돌릴 검사(개발 브랜치 기준). 저장소를 받아 오므로 화면이 누를 때만 부른다. */
+    app.get('/api/project-checks', async (c) => {
+      const path = (await Params.of(c.req.raw)).required('path');
+      return c.json((await d.findChecks(path)) satisfies ProjectChecksView);
+    });
+
     /**
      * 보내지 않은 값은 그대로, 빈 값은 지움(개발 = 기본 브랜치, 배포 = 자동, 검사 = .env·자동 감지).
-     * `autoMergeDeploy=true|false`(빈 값 = 보내지 않음, 다른 글은 400)가 있으면 화면에서 온 요청만 받는다 — 아니면 요청 전체를 받지 않는다. `docPaths` 도 같다.
+     * `autoMergeDeploy=true|false`(빈 값 = 보내지 않음, 다른 글은 400)가 있으면 화면에서 온 요청만 받는다 — 아니면 요청 전체를 받지 않는다. `docPaths`, `checkGate` 도 같다.
      * 관문에 닿는 변경(브랜치·검사 명령·켬)의 정책 시각·알림은 `IssueProjects.setOnPolicyChange` 가 한다(어디서 저장하든).
      */
     app.post('/api/project-settings', async (c) => {
@@ -146,6 +156,11 @@ export function issueSettingsRoutes(d: IssueSettingsDeps): (app: Hono) => void {
       if (docPaths !== null && !fromPage(c.req.raw)) {
         return c.json({ ok: false, result: DOC_PATHS_PAGE_ONLY } satisfies ActionResult);
       }
+      const gateText = params.text('checkGate');
+      const checkGate = gateText === null || gateText.trim() === '' ? null : params.bool('checkGate', false);
+      if (checkGate !== null && !fromPage(c.req.raw)) {
+        return c.json({ ok: false, result: CHECK_GATE_PAGE_ONLY } satisfies ActionResult);
+      }
       const result = await d.projects.saveSettings(path, {
         devBranch: params.text('devBranch'),
         deployBranch: params.text('deployBranch'),
@@ -153,6 +168,7 @@ export function issueSettingsRoutes(d: IssueSettingsDeps): (app: Hono) => void {
         mergeMethod: params.text('mergeMethod'),
         autoMergeDeploy,
         docPaths,
+        checkGate,
       });
       return c.json(result satisfies ActionResult);
     });

@@ -5,6 +5,7 @@
  * 폴더·파일 보기(`browse`·`tree`·`file`·`diff`·`names`·차례의 변경분)는 받을 수 없는 입력이면 400 `{ ok: false, result }`({@link WorkspaceViewError}).
  */
 import type { IssueEventView } from './common.ts';
+import type { FoundCheck } from './settings.ts';
 
 /** 받을 수 없는 입력(폴더 밖 경로·없는 파일 …) — 보기 API 의 400 응답. 다른 오류 본문과 같은 `{ ok: false, result }`. */
 export interface WorkspaceViewError {
@@ -186,4 +187,33 @@ export interface TurnDiffResult extends FileDiffResult {
 export interface NamesResult {
   readonly files: readonly string[];
   readonly more: boolean;
+}
+
+// ---------------------------------------------------------------- 검사
+
+export interface WorkspaceCheckResult {
+  readonly name: string;
+  readonly status: 'ok' | 'fail' | 'skip';
+  readonly output: string;
+  readonly elapsedMs: number;
+}
+
+/** 마지막으로 실행한 검사(플랫폼을 다시 켜면 비워진다). */
+export interface WorkspaceCheckRun {
+  readonly running: boolean;
+  /** 실행 중인 검사의 이름. */
+  readonly current: string | null;
+  readonly startedAt: string;
+  readonly results: readonly WorkspaceCheckResult[];
+  /** 사용자가 중단했다. */
+  readonly aborted: boolean;
+  /** 대화에 넣을 글. 끝나지 않았거나 중단했으면 null. */
+  readonly report: string | null;
+}
+
+/** `GET /api/workspaces/:id/checks` */
+export interface WorkspaceChecks {
+  readonly checks: readonly FoundCheck[];
+  readonly notes: readonly string[];
+  readonly run: WorkspaceCheckRun | null;
 }

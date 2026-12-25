@@ -38,6 +38,7 @@ test('TC-046 프로젝트 설정: 제안으로 개발 브랜치를 정하고 검
   const json = (route: Route, body: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   const posts: Record<string, string>[] = [];
   const saved: Record<string, string> = {};
+  let checkGate = false;
   let docPaths: string[] = [];
   await page.route(/\/api\/issues-projects(\?|$)/, (route) =>
     json(route, { enabled: true, projects: [{ path: PROJECT, id: 1, webUrl: `https://github.com/${PROJECT}`, defaultBranch: 'main' }] }),
@@ -57,6 +58,9 @@ test('TC-046 프로젝트 설정: 제안으로 개발 브랜치를 정하고 검
           }
         }
       }
+      if (form.checkGate !== undefined) {
+        checkGate = form.checkGate === 'true';
+      }
       if (form.docPaths !== undefined) {
         docPaths = form.docPaths.split('\n').filter((p) => p !== '');
       }
@@ -64,7 +68,7 @@ test('TC-046 프로젝트 설정: 제안으로 개발 브랜치를 정하고 검
     }
     return json(route, {
       path: PROJECT,
-      saved: { ...saved, ...(docPaths.length > 0 ? { docPaths } : {}) },
+      saved: { ...saved, ...(docPaths.length > 0 ? { docPaths } : {}), ...(checkGate ? { checkGate } : {}) },
       defaultBranch: 'main',
       devBranch: saved.devBranch ?? 'main',
       deployBranch: saved.deployBranch ?? 'main',
@@ -112,6 +116,31 @@ test('TC-046 프로젝트 설정: 제안으로 개발 브랜치를 정하고 검
   await expect(panel.locator('#psDocs')).toHaveValue('docs\nREADME.md');
   expect(await scrollWidth()).toBeLessThanOrEqual(NARROW);
   await shot(page, testInfo, 'docs');
+
+  // Automatic checks: turning it on lists what was found first, and only the change is sent.
+  await page.route('**/api/project-checks?*', (route) =>
+    json(route, {
+      branch: 'develop',
+      checks: [
+        { id: 'i', label: '의존성 설치', command: 'npm ci --no-audit --no-fund', dir: 'web' },
+        { id: 'l', label: '린트', command: 'npm run lint -- --no-fix', dir: 'web' },
+        { id: 't', label: '테스트', command: './mvnw -B -q -fae test', dir: '' },
+      ],
+      notes: [],
+      error: null,
+    }),
+  );
+  await panel.locator('#psVerify').fill('');
+  await panel.locator('#psCheckGate').check();
+  await expect(panel.locator('#psFound')).toContainText('./mvnw -B -q -fae test');
+  await panel.locator('#psSave').click();
+  await expect.poll(() => posts.length).toBe(4);
+  expect(posts[3]).toMatchObject({ checkGate: 'true' });
+  expect(posts[3]).not.toHaveProperty('docPaths');
+  await expect(panel.locator('#psCheckGate')).toBeChecked();
+  expect(await scrollWidth()).toBeLessThanOrEqual(NARROW);
+  await panel.locator('#psCheckGate').scrollIntoViewIfNeeded();
+  await shot(page, testInfo, 'auto-checks-narrow');
 
   // 「닫기」 goes back to the section without the panel.
   await panel.getByRole('link', { name: '닫기' }).click();

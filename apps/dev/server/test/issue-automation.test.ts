@@ -302,6 +302,26 @@ describe('리뷰 확인 자동', () => {
     expect(h.log(1)).toContain('INFO 리뷰 확인 자동 건너뜀 — 봇 검사가 돌지 않음');
   });
 
+  test('자동 검사를 켠 프로젝트는 그 검사를 쓰고, 검사 설정이 바뀌면 통과해도 묻는다', async () => {
+    const h = setup();
+    h.automation.setAutoReview(true);
+    h.gate.enabled = true;
+    h.gate.extraTools = ['Bash(yarn run lint:*)'];
+    h.gate.checks = [
+      { name: '테스트: npm run test', ok: true, skipped: false, output: '', elapsedMs: 1_200 },
+      { name: '검사 설정 변경', ok: true, skipped: true, output: 'package.json', elapsedMs: 0, hold: true },
+    ];
+    await toDesignWait(h);
+    h.agent.script.push(result(SUMMARY), PASS);
+    await reply(h, '진행');
+
+    expect([h.gate.runs.length, h.verifier.runs.length]).toEqual([1, 0]);
+    expect(h.agent.requests.find((r) => r.stage === 'FIX')!.allowedTools).toContain('Bash(yarn run lint:*)');
+    expect(h.session(1).state).toBe('REVIEW_WAIT');
+    expect(h.github.pulls).toHaveLength(0);
+    expect(h.sent.at(-1)!.text).toContain('자동으로 올리지 않았습니다. package.json');
+  });
+
   test('건너뛴 검사가 섞여 있어도 하나가 실제로 실행되어 통과했으면 올린다', async () => {
     const h = setup();
     h.automation.setAutoReview(true);

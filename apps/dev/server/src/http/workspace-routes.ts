@@ -15,6 +15,7 @@ import type {
   TurnDiffResult,
   WorkspaceAskResult,
   WorkspaceBrowse,
+  WorkspaceChecks,
   WorkspaceSaveResult,
   WorkspaceThread,
   WorkspaceViewError,
@@ -174,6 +175,29 @@ export function workspaceRoutes(service: WorkspaceService): (app: Hono) => void 
       const id = pathId(c.req.param('id'));
       const path = (await Params.of(c.req.raw)).required('path');
       return view<GitDiffResult>(c, () => service.diff(id, path));
+    });
+
+    // ── 검사
+
+    /** 폴더에서 찾은 검사와 마지막 실행(명령은 돌리지 않는다). */
+    app.get('/api/workspaces/:id/checks', (c) => {
+      const id = pathId(c.req.param('id'));
+      return view<WorkspaceChecks>(c, () => service.checks(id));
+    });
+
+    /** 고른 검사 실행(`id` 여러 개). 폴더의 스크립트를 돌리는 일이라 화면에서 온 요청만 받는다. */
+    app.post('/api/workspaces/:id/checks', async (c) => {
+      const id = pathId(c.req.param('id'));
+      const params = await Params.of(c.req.raw);
+      if (!fromPage(c.req.raw)) {
+        return c.json({ ok: false, result: FOREIGN } satisfies ActionResult);
+      }
+      return action(c, async () => ({ ok: true, result: await service.startChecks(id, params.all('id')) }) as const satisfies ActionResult);
+    });
+
+    app.post('/api/workspaces/:id/checks/abort', (c) => {
+      const id = pathId(c.req.param('id'));
+      return action(c, () => ({ ok: true, result: service.abortChecks(id) }) as const satisfies ActionResult);
     });
 
     /** 폴더 전체의 파일 경로(「파일 찾기」가 한 번 받아 이름으로 거른다). */

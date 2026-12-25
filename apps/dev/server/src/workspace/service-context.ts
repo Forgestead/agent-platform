@@ -11,6 +11,7 @@ import { WorkQueue } from '../issue/work-queue.ts';
 import type { Notifications } from '../notify/notifications.ts';
 import type { AgentModels } from '../setting/agent-settings.ts';
 import type { WorkspaceApprovals } from './approvals.ts';
+import { WorkspaceCheckRuns } from './check-runs.ts';
 import type { WorkspaceCheckpoints } from './checkpoints.ts';
 import type { Snapshot } from './files-snapshot.ts';
 import { WorkspaceFolders } from './folders.ts';
@@ -46,6 +47,8 @@ export interface WorkspaceServiceDeps {
   readonly catalog?: WorkspaceCatalog | null;
   /** 사용자 홈(홈 자체를 등록하지 못하게·찾아보기의 시작). 기본 OS 의 홈. */
   readonly home?: string;
+  /** 검사 명령 하나의 상한(밀리초). 기본 15분. */
+  readonly checkTimeoutMs?: number;
   readonly newId?: () => string;
   readonly now?: () => number;
 }
@@ -67,7 +70,7 @@ export class WorkspaceContext {
   /** 확인 필요 알림을 이미 남긴 차례. */
   readonly askNotified = new Set<number>();
   /**
-   * 되돌리기·지점 지우기가 도는 작업 공간 → 하는 일(안내 글에 넣는다: 「파일을 되돌리는」·「되돌리기 지점을 지우는」).
+   * 되돌리기·지점 지우기·검사가 도는 작업 공간 → 하는 일(안내 글에 넣는다: 「파일을 되돌리는」·「되돌리기 지점을 지우는」).
    * 그동안 새 요청·다른 되돌리기·폴더 변경·해제를 받지 않는다.
    */
   readonly fileWork = new Map<number, string>();
@@ -77,6 +80,7 @@ export class WorkspaceContext {
   readonly folders: WorkspaceFolders;
   readonly history: WorkspaceHistory;
   readonly images: WorkspaceImages;
+  readonly checks: WorkspaceCheckRuns;
 
   constructor(deps: WorkspaceServiceDeps) {
     this.d = deps;
@@ -90,6 +94,7 @@ export class WorkspaceContext {
     this.folders = new WorkspaceFolders(this);
     this.history = new WorkspaceHistory(this);
     this.images = new WorkspaceImages(this);
+    this.checks = new WorkspaceCheckRuns(this);
   }
 
   get enabled(): boolean {

@@ -42,6 +42,17 @@ export function useComposer(input: InputText, conversation: Conversation, layout
       el.scrollTop = el.scrollHeight;
     };
   };
+  /** 입력칸 끝에 글을 덧붙인다(적던 글은 남긴다). */
+  const addText = (added: string) => {
+    const before = textRef.current.trimEnd();
+    setText(before === '' ? added : `${before}\n\n${added}`);
+    showChat();
+    afterText.current = (el) => {
+      el.focus();
+      el.setSelectionRange(0, 0);
+      el.scrollTop = 0;
+    };
+  };
   const putPath = (path: string, mention: number | null) => {
     const el = inputRef.current;
     const r = insertPath(
@@ -124,6 +135,6 @@ export function useComposer(input: InputText, conversation: Conversation, layout
     }
   };
 
-  return { sending, atts, addQuote, putPath, onInput, onKeyInput, send };
+  return { sending, atts, addQuote, addText, putPath, onInput, onKeyInput, send };
 }
 export type Composer = ReturnType<typeof useComposer>;
