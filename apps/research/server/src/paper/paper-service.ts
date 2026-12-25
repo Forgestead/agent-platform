@@ -14,6 +14,7 @@ import { ConflictError } from '../errors.ts';
 import { agentGuide, type HarnessContext, mainSnapshot, runAgent } from '../harness/agent-run.ts';
 import { PATHS } from '../harness/governance.ts';
 import { type HarnessToolHost, refusingHost } from '../harness/harness-tools.ts';
+import { atMain } from '../harness/main-tree.ts';
 import { systemPrompt } from '../harness/prompts.ts';
 import type { GovernanceSnapshot } from '../harness/snapshot.ts';
 import { atDesk } from './desk.ts';
@@ -268,11 +269,13 @@ export class PaperService {
       seen.add(v.digest);
       return [{ s: m.sentences[at] as Sentence, at }];
     });
-    for (let i = 0; i < todo.length; i += BATCH) {
-      ctx.emit('INFO', `문장 ${todo.length}개 가운데 ${i + 1}번부터 확인합니다.`);
-      await this.#batch(pass, ctx, m, todo.slice(i, i + BATCH), { snap, root });
-    }
-    const omissions = await this.#omissions(pass, ctx, m, { snap, root });
+    const omissions = await atMain(this.#d.c, { projectId, root, name: 'check', sha: m.sha }, async (tree) => {
+      for (let i = 0; i < todo.length; i += BATCH) {
+        ctx.emit('INFO', `문장 ${todo.length}개 가운데 ${i + 1}번부터 확인합니다.`);
+        await this.#batch(pass, ctx, m, todo.slice(i, i + BATCH), { snap, root, tree });
+      }
+      return this.#omissions(pass, ctx, m, { snap, root, tree });
+    });
     const view = paperView((await this.#facts(projectId, m)).facts);
     const bad = view.sentences.filter((s) => s.state === 'PROBLEM');
     const result: TraceResult = {
@@ -303,7 +306,7 @@ export class PaperService {
     ctx: JobContext,
     m: Manuscript,
     todo: readonly { readonly s: Sentence; readonly at: number }[],
-    at: { readonly snap: GovernanceSnapshot; readonly root: string },
+    at: { readonly snap: GovernanceSnapshot; readonly root: string; readonly tree: string },
   ): Promise<void> {
     const { c, store } = this.#d;
     const { projectId } = pass;
@@ -314,6 +317,15 @@ export class PaperService {
       references: new Map(references.map((r) => [r.id, r])),
     };
     const first = todo[0]?.at ?? 0;
+    const texts = new Map(m.sentences.map((s) => [s.digest, s.text]));
+    // 이번 점검의 앞 묶음에서 문제로 정한 것. 같은 말을 묶음마다 다르게 판정하지 않게 한다
+    const judged = store
+      .checks(projectId)
+      .filter((x) => x.passId === pass.id && !x.ok)
+      .flatMap((x) => {
+        const text = texts.get(x.digest);
+        return text === undefined ? [] : [{ text, note: x.note }];
+      });
     const left = new Set(todo.map((_, i) => i + 1));
     await this.#agent(pass, ctx, at, {
       tools: ['check_sentences', 'find_papers'],
@@ -322,6 +334,7 @@ export class PaperService {
         before: m.sentences.slice(Math.max(0, first - BEFORE), first),
         ...facts,
         references,
+        judged,
       }),
       host: {
         checkSentences: ({ sentences }) => {
@@ -354,7 +367,7 @@ export class PaperService {
     pass: PaperPassRow,
     ctx: JobContext,
     m: Manuscript,
-    at: { readonly snap: GovernanceSnapshot; readonly root: string },
+    at: { readonly snap: GovernanceSnapshot; readonly root: string; readonly tree: string },
   ): Promise<readonly Omission[]> {
     const { c } = this.#d;
     let filed: readonly Omission[] | null = null;
@@ -383,7 +396,7 @@ export class PaperService {
   async #agent(
     pass: PaperPassRow,
     ctx: JobContext,
-    at: { readonly snap: GovernanceSnapshot; readonly root: string },
+    at: { readonly snap: GovernanceSnapshot; readonly root: string; readonly tree: string },
     input: {
       readonly tools: readonly ('check_sentences' | 'find_papers' | 'file_omissions')[];
       readonly prompt: string;
@@ -395,7 +408,7 @@ export class PaperService {
       role: 'reviewer',
       tools: input.tools,
       projectId: pass.projectId,
-      cwd: at.root,
+      cwd: at.tree,
       prompt: input.prompt,
       appendSystemPrompt: systemPrompt('reviewer', await agentGuide(c, at.root, 'reviewer'), at.snap),
       host: {

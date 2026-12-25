@@ -304,6 +304,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
       decisions.fromTask(task);
     },
     findPapers,
+    paperFiles: (projectId) => references.list(projectId).flatMap((r) => (r.file === null ? [] : [r.file])),
     findRecords,
     taskNotes: (task, snap) =>
       taskNotes({

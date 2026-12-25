@@ -26,6 +26,8 @@ export function tracePrompt(input: {
   readonly evidence: readonly GovernanceEntry[];
   readonly verified: ReadonlySet<string>;
   readonly references: readonly Pick<ReferenceRow, 'id' | 'key' | 'title' | 'file'>[];
+  /** 앞 묶음에서 문제로 정한 문장과 까닭. */
+  readonly judged: readonly { readonly text: string; readonly note: string }[];
 }): string {
   let place = '';
   const lines = input.sentences.map((s, i) => {
@@ -38,6 +40,9 @@ export function tracePrompt(input: {
     '원고의 문장을 하나씩 근거와 잇는다. 너는 이 원고를 쓰지 않았다. 원고의 말을 믿지 않고 근거에서 확인한다.',
     input.before.length === 0 ? '' : `<앞 문장: 뜻을 읽는 데만 쓴다>\n${input.before.map((s) => s.text).join('\n')}\n</앞 문장>`,
     `<문장>\n${lines.join('\n')}\n</문장>`,
+    input.judged.length === 0
+      ? ''
+      : `<앞에서 문제로 정한 문장: 같은 말이 다른 절에 또 나오면 같은 잣대로 본다>\n${cut(input.judged.map((j) => `- 「${j.text}」 ${j.note}`).join('\n'), 20_000)}\n</앞에서 문제로 정한 문장>`,
     `<근거 행렬: 연구 저장소 main 의 것>\n${input.evidence.length === 0 ? '- 없음' : cut(evidenceLines(input.evidence, input.verified), TEXT_MAX)}\n</근거 행렬>`,
     `<서재: 번호, 인용 키, 제목, 원문 파일>\n${
       input.references.length === 0
@@ -54,7 +59,7 @@ export function tracePrompt(input: {
       '- design: 기준 문서, 설정 파일, 코드에서 그렇게 정한 것을 찾아 경로를 note 에 적는다.',
       '- 「처음」, 「유일」, 「이런 연구가 없다」 같은 말은 cited 로 보고, 비교한 문헌 안에서만 맞는 말이면 문제로 적는다.',
       '- 맞는지 정하지 못하면 문제로 적고 무엇이 있어야 하는지 request 에 적는다. 흠을 만들어 내지는 않는다.',
-      `문장 ${input.sentences.length}개 모두를 \`check_sentences\` 로 낸다. 나눠 내도 된다. note 와 request 는 한국어로 적는다. 거절되면 까닭을 보고 고쳐 다시 낸다.`,
+      `문장 ${input.sentences.length}개 모두를 \`check_sentences\` 로 낸다. 나눠 내도 된다. note 와 request 는 한국어로 적는다. 화면에는 이 번호가 보이지 않으므로, 다른 문장을 가리킬 때는 번호 대신 그 글을 짧게 옮긴다. 거절되면 까닭을 보고 고쳐 다시 낸다.`,
     ].join('\n'),
   ]
     .filter((p) => p !== '')

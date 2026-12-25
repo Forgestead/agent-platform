@@ -14,6 +14,7 @@ import { ConflictError, NotFoundError } from '../errors.ts';
 import { agentGuide, type HarnessContext, mainSnapshot, runAgent } from '../harness/agent-run.ts';
 import { evidenceDigest } from '../harness/evidence-check.ts';
 import { refusingHost } from '../harness/harness-tools.ts';
+import { atMain } from '../harness/main-tree.ts';
 import { systemPrompt } from '../harness/prompts.ts';
 import { type Sentence, sentencesOf } from '../paper/manuscript.ts';
 import type { PaperService } from '../paper/paper-service.ts';
@@ -316,60 +317,70 @@ export class RebuttalService {
     const evidence = snap.evidence.filter((e) => verified.has(evidenceDigest(e)));
     const known = [...now.sentences.map((x) => x.text), ...evidence.flatMap((e) => [e.title, ...Object.values(e.fields)])];
     const asked = new Set<number>();
-    await runAgent(c, ctx, {
-      role: 'reviewer',
-      tools: ['file_answers', 'find_papers'],
-      projectId,
-      cwd: root,
-      prompt: answersPrompt({ venue: this.#venue(row), comments: todo, changes, evidence }),
-      appendSystemPrompt: systemPrompt('reviewer', await agentGuide(c, root, 'reviewer'), snap),
-      host: {
-        ...refusingHost('답변을 쓰는 데에는 쓸 수 없는 도구입니다.'),
-        findPapers: (q) => c.findPapers(projectId, q),
-        fileAnswers: ({ answers }) => {
-          const wrong: string[] = [];
-          for (const a of answers) {
-            const item = todo.find((x) => x.c.no === a.no);
-            const cited = a.changes.flatMap((n) => changes[n - 1] ?? []);
-            const problem =
-              item === undefined
-                ? '받은 번호가 아닙니다.'
-                : cited.length !== a.changes.length
-                  ? '바뀐 문장에 없는 번호를 적었습니다.'
-                  : a.answer === '' && a.left === ''
-                    ? 'answer 와 left 가 모두 비었습니다.'
-                    : null;
-            if (item === undefined || problem !== null) {
-              wrong.push(`의견 ${a.no}: ${problem}`);
-              continue;
-            }
-            const unknown = unknownNumbers(a.answer, [
-              ...known,
-              item.c.quote,
-              ...item.tasks.map((t) => `${t.title} ${t.submission?.summary ?? ''}`),
-            ]);
-            if (unknown.length > 0 && !asked.has(a.no)) {
-              asked.add(a.no);
-              wrong.push(`의견 ${a.no}: 원고와 근거에 없는 수입니다(${unknown.join(', ')}). 확인해 고쳐 다시 내세요.`);
-              continue;
-            }
-            left.delete(a.no);
-            if (free(item.c.id)) {
-              store.update(item.c, { answer: a.answer, changes: cited, left: a.left, unknown, answeredAt: this.#now(), confirmedAt: null });
-              if (a.left !== '') {
-                unfinished.push(`- 의견 ${item.c.id} ${item.c.ask}: ${a.left}`);
+    const guide = await agentGuide(c, root, 'reviewer');
+    await atMain(c, { projectId, root, name: 'check' }, (tree) =>
+      runAgent(c, ctx, {
+        role: 'reviewer',
+        tools: ['file_answers', 'find_papers'],
+        projectId,
+        cwd: tree,
+        prompt: answersPrompt({ venue: this.#venue(row), comments: todo, changes, evidence }),
+        appendSystemPrompt: systemPrompt('reviewer', guide, snap),
+        host: {
+          ...refusingHost('답변을 쓰는 데에는 쓸 수 없는 도구입니다.'),
+          findPapers: (q) => c.findPapers(projectId, q),
+          fileAnswers: ({ answers }) => {
+            const wrong: string[] = [];
+            for (const a of answers) {
+              const item = todo.find((x) => x.c.no === a.no);
+              const cited = a.changes.flatMap((n) => changes[n - 1] ?? []);
+              const problem =
+                item === undefined
+                  ? '받은 번호가 아닙니다.'
+                  : cited.length !== a.changes.length
+                    ? '바뀐 문장에 없는 번호를 적었습니다.'
+                    : a.answer === '' && a.left === ''
+                      ? 'answer 와 left 가 모두 비었습니다.'
+                      : null;
+              if (item === undefined || problem !== null) {
+                wrong.push(`의견 ${a.no}: ${problem}`);
+                continue;
+              }
+              const unknown = unknownNumbers(a.answer, [
+                ...known,
+                item.c.quote,
+                ...item.tasks.map((t) => `${t.title} ${t.submission?.summary ?? ''}`),
+              ]);
+              if (unknown.length > 0 && !asked.has(a.no)) {
+                asked.add(a.no);
+                wrong.push(`의견 ${a.no}: 원고와 근거에 없는 수입니다(${unknown.join(', ')}). 확인해 고쳐 다시 내세요.`);
+                continue;
+              }
+              left.delete(a.no);
+              if (free(item.c.id)) {
+                store.update(item.c, {
+                  answer: a.answer,
+                  changes: cited,
+                  left: a.left,
+                  unknown,
+                  answeredAt: this.#now(),
+                  confirmedAt: null,
+                });
+                if (a.left !== '') {
+                  unfinished.push(`- 의견 ${item.c.id} ${item.c.ask}: ${a.left}`);
+                }
               }
             }
-          }
-          return [
-            ...(wrong.length === 0 ? [] : [`받지 못한 것:\n${wrong.join('\n')}`]),
-            left.size === 0 ? '모두 받았습니다. 이제 끝내면 됩니다.' : `남은 의견: ${[...left].join(', ')}`,
-          ].join('\n');
+            return [
+              ...(wrong.length === 0 ? [] : [`받지 못한 것:\n${wrong.join('\n')}`]),
+              left.size === 0 ? '모두 받았습니다. 이제 끝내면 됩니다.' : `남은 의견: ${[...left].join(', ')}`,
+            ].join('\n');
+          },
         },
-      },
-      session: null,
-      allowProtected: false,
-    });
+        session: null,
+        allowProtected: false,
+      }),
+    );
     if (left.size > 0) {
       throw new Error(`의견 ${[...left].join(', ')}의 답변(file_answers)을 내지 않고 끝났습니다.`);
     }
