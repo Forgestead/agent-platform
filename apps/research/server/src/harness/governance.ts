@@ -79,6 +79,10 @@ export function parseEntries(text: string): GovernanceEntry[] {
   return out;
 }
 
+/** 근거 항목의 값과 파일. 새 연구의 양식은 「값」, 「파일」이고, 사람이 먼저 만든 연구는 「내용」, 「근거」로 적기도 한다. */
+export const evidenceValue = (e: GovernanceEntry): string => e.fields['값'] ?? e.fields['내용'] ?? '';
+export const evidenceFiles = (e: GovernanceEntry): string => e.fields['파일'] ?? e.fields['근거'] ?? '';
+
 /** 지금 유효한 주장(핵심 주장 `CC` 와 하위 주장 `H1` …). 폐지한 항목은 뺀다. */
 export function liveClaims(charter: readonly GovernanceEntry[]): { readonly id: string; readonly title: string }[] {
   return charter.filter((e) => e.fields['상태'] !== '폐지').map((e) => ({ id: e.id, title: e.title }));

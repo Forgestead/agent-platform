@@ -144,6 +144,7 @@ test('주제에서 시작해 기준 문서, 스스로 한 작업, 원고, 투고
   // 방향을 잡을 때 정한 판정 기준과 증거가 첫 작업의 자료로 간다
   expect(seen[0]).toContain('10% 이상 줄면 지지');
   expect(seen[0]).toContain('예비 측정');
+  expect(seen[0]).toContain('P99 20% 감소');
   await r.json('POST', `${at}/harness/loop/pause`, {});
 
   const stage = async () => (await r.json<ProjectView[]>('GET', '/api/projects')).find((p) => p.id === made.project.id)?.stage;

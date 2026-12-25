@@ -12,6 +12,7 @@ import type { ExperimentRow, HarnessDecisionRow, HarnessRunRow, HarnessTaskRow }
 import { claimStatuses, type ClaimTrial } from './claim-status.ts';
 import { evidenceDigest } from './evidence-check.ts';
 import { idList, targetClaims } from './goal.ts';
+import { evidenceFiles } from './governance.ts';
 
 /** 연구 지도(주장마다 이어진 기준, 근거, 작업, 문헌, 빈 곳)와 시도 목록. 기록에서만 만든다(순수 계산). */
 
@@ -36,7 +37,7 @@ export function researchMap(d: {
       title: e.title,
       direction: e.fields['방향'] ?? '',
       verified: d.verified.has(evidenceDigest(e)),
-      source: e.fields['근거'] ?? '',
+      source: evidenceFiles(e),
     } satisfies MapEvidence,
   }));
   const claims = claimStatuses(snap, d.verified, d.trials).map((c): MapClaim => {
