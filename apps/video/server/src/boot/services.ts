@@ -15,6 +15,8 @@ import { APP_NAME, SERVER_PACKAGE } from '../app-info.ts';
 import { AssetService } from '../asset/asset-service.ts';
 import { registerChatHandler } from '../chat/chat-handler.ts';
 import { ChatService } from '../chat/chat-service.ts';
+import { registerCheckHandler } from '../check/check-handler.ts';
+import { CheckService } from '../check/check-service.ts';
 import { type AppConfig, ENV_KEYS } from '../config/config.ts';
 import { GoogleSettings } from '../config/google-settings.ts';
 import type { VideoDatabase } from '../db/open.ts';
@@ -61,6 +63,8 @@ export interface Services {
   readonly assets: AssetService;
   readonly stages: StageService;
   readonly topics: TopicService;
+  /** 내용 검증의 기록. */
+  readonly checks: CheckService;
   readonly episodes: EpisodeService;
   /** 사람이 만든 완성 영상 넣기. */
   readonly ownVideos: OwnVideoUploads;
@@ -95,12 +99,14 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
 
   const projects = new ProjectService({ db, home: config.home, jobs, records, abortJob });
   const assets = new AssetService({ db, projects, records, submit, abortJob });
+  const checks = new CheckService({ db, records, submit, abortJob });
   const stages: StageService = new StageService({
     db,
     jobs,
     projects,
     assets,
     records,
+    checks,
     submit,
     // episodes 는 아래에서 만든다
     produce: (projectId) => produceVideo({ stages, episodes }, projectId),
@@ -116,6 +122,7 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     projects,
     assets,
     stages,
+    checks,
     records,
     submit,
     abortJob,
@@ -139,6 +146,7 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     }
     // 편 작업(대본, 화면과 렌더)이 실패하거나 멈추면 편 상태를 맞춘다
     if (message.type === 'job' && isFinished(message.job.status)) {
+      checks.finishFromJob(message.job);
       episodes.finishFromJob(message.job);
       chat.jobFinished(message.job);
     }
@@ -155,6 +163,7 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     renderEpisode: options.renderEpisode ?? renderEpisode,
     tts: () => google.tts(),
   });
+  registerCheckHandler(queue, { config, projects, assets, stages, episodes, checks, runClaude: options.runClaude });
   registerChatHandler(queue, {
     config,
     jobs,
@@ -198,6 +207,7 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     assets,
     stages,
     topics,
+    checks,
     episodes,
     ownVideos,
     chat,
@@ -230,11 +240,12 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
             assets.finishFromJob(job);
           }
         }
+        checks.recover(jobs);
         // 편도 같다: 쓰는 중, 만드는 중, 올리는 중에 끊긴 편을 실패로 맞춘다
         for (const row of db
           .select()
           .from(episode)
-          .where(inArray(episode.status, ['WRITING', 'RENDERING', 'UPLOADING']))
+          .where(inArray(episode.status, ['WRITING', 'CHECKING', 'RENDERING', 'UPLOADING']))
           .all()) {
           const job = row.jobId === null ? null : jobs.find(row.jobId);
           if (job !== null && isFinished(job.status)) {

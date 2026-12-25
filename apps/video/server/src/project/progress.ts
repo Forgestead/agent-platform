@@ -1,3 +1,4 @@
+import type { CheckStatus } from '../api/check.ts';
 import type { StageName } from '../api/stage-data.ts';
 import type { LectureProgress, ScreenLocks } from '../api/types.ts';
 import type { EpisodeRow, ProjectRow } from '../db/schema.ts';
@@ -8,9 +9,11 @@ import { currentVersion, type Snapshot, stageLock } from '../stage/machine.ts';
 type Episode = Pick<EpisodeRow, 'status' | 'source' | 'videoSec' | 'youtubeId' | 'youtubePrivacy'> & {
   /** 마지막 작업의 종류. 작업 기록이 없으면 null. */
   readonly jobKind: string | null;
+  /** 지금 내용의 검증 상태. 검증하지 않았으면 null. */
+  readonly check: CheckStatus | null;
 };
 
-const BUSY: readonly string[] = ['WRITING', 'RENDERING', 'UPLOADING'];
+const BUSY: readonly string[] = ['WRITING', 'CHECKING', 'RENDERING', 'UPLOADING'];
 
 export function lectureProgress(project: Pick<ProjectRow, 'approveTopics' | 'approveScripts'>, list: readonly Episode[]): LectureProgress {
   const failed = list.filter((e) => e.status === 'FAILED');
@@ -29,7 +32,13 @@ export function lectureProgress(project: Pick<ProjectRow, 'approveTopics' | 'app
       list.some((e) => e.source === 'NOTES' && e.status === 'PLANNED') &&
       !list.some((e) => BUSY.includes(e.status)),
     scriptsWaiting: project.approveScripts ? list.filter((e) => e.status === 'WRITTEN').length : 0,
+    checksWaiting: project.approveScripts ? 0 : list.filter((e) => e.status === 'WRITTEN' && needsLook(e.check)).length,
   };
+}
+
+/** 사람이 봐야 하는 검증: 지적이 있거나 검증을 끝내지 못했다. */
+export function needsLook(check: CheckStatus | null): boolean {
+  return check === 'FOUND' || check === 'FAILED';
 }
 
 /** `asked`: 열린 질문이 있는 단계. 판이 없어도 답할 수 있게 연다. */

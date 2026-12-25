@@ -122,6 +122,11 @@ export function systemAppend(ctx: PromptContext): string {
   return parts.join('\n');
 }
 
+/** 사람이 넣은 근거: 설명 전문, 자료 목록, 질문과 답(내용 검증이 쓴다). */
+export function sourceBlocks(ctx: PromptContext): string[] {
+  return [...briefsBlock(ctx), '', ...materialsBlock(ctx), ...questionsBlock(ctx)];
+}
+
 export type PromptJob =
   | { readonly kind: 'MATERIAL'; readonly asset: AssetRow }
   | { readonly kind: 'PLAN' | 'SCRIPT' | 'SCENES' }

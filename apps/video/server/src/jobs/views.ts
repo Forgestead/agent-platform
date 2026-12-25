@@ -9,7 +9,7 @@ export function scopeOf(projectId: number): string {
   return String(projectId);
 }
 
-/** 작업이 다루는 단계(자료 분석이면 null). 다시 하기는 입력(`StageJobInput.stage`)에 고치는 단계가 있다. */
+/** 작업이 다루는 단계(자료 분석이면 null). 대본의 내용 검증은 대본이다. 다시 하기는 입력(`StageJobInput.stage`)에 고치는 단계가 있다. */
 export function stageOf(job: Job): StageName | null {
   if (job.kind === 'PLAN' || job.kind === 'SCRIPT' || job.kind === 'SCENES') {
     return job.kind;
@@ -17,6 +17,9 @@ export function stageOf(job: Job): StageName | null {
   if (job.kind === 'REVISE') {
     const stage = (job.input as { stage?: unknown } | null)?.stage;
     return (STAGES as readonly unknown[]).includes(stage) ? (stage as StageName) : null;
+  }
+  if (job.kind === 'CHECK' && (job.input as { versionId?: unknown } | null)?.versionId !== undefined) {
+    return 'SCRIPT';
   }
   return null;
 }

@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 
+import type { CheckView } from '../api/check.ts';
 import type { EpisodeView } from '../api/lecture.ts';
 import { countChars } from '../api/reading.ts';
 import type { EpisodeRow } from '../db/schema.ts';
@@ -25,7 +26,7 @@ export function youtubeUrl(videoId: string): string {
 }
 
 /** 화면에 내는 편 하나. */
-export function episodeView(row: EpisodeRow): EpisodeView {
+export function episodeView(row: EpisodeRow, check: CheckView | null): EpisodeView {
   const file = (name: string) => `/api/projects/${row.projectId}/files/${episodeDir(row.number)}/${encodeURIComponent(name)}`;
   const narration = row.visual?.scenes.flatMap((s) => s.beats.map((b) => b.say)).join('') ?? '';
   return {
@@ -42,6 +43,7 @@ export function episodeView(row: EpisodeRow): EpisodeView {
     status: row.status,
     error: row.error,
     visual: row.visual ?? null,
+    check: row.ownFile === null ? check : null,
     narrationChars: countChars(narration),
     videoSec: row.videoSec,
     videoUrl: row.videoSec === null ? null : file(row.ownFile ?? MADE_VIDEO),

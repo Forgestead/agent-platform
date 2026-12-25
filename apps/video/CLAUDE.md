@@ -59,6 +59,9 @@ cd server && bun run lint && cd ../web && bun run lint  # 포맷, 린트(core li
 - 제작 방식(`project.production`)이 대본 다음을 정한다: `SHOOT` 이면 장면, `AI` 면 영상 작업(`src/lecture/production.ts`), null 이면
   사람이 고를 때까지 기다린다. 대본으로 만든 영상과 사람이 넣은 완성 파일도 강의의 편과 같은 `episode` 행(`source` 가 `SCRIPT`,
   프로젝트에 하나)이라 업로드, 채널, 통계가 한 길이다. 이 행에는 편 번호를 보이지 않는다.
+- 내용 검증(`CHECK`, `src/check/`)은 대본을 쓴 세션을 잇지 않는 새 세션이고 읽기 도구와 `save_check` 만 쓴다. 근거는 사람이
+  넣은 설명, 자료, 답뿐이다(에이전트가 쓴 기획과 자료 분석은 근거가 아니다). 옮긴 글이 대본에 없으면 도구가 거절한다.
+  기록은 지금 내용에 대한 것 하나다: 편의 내용이 바뀌면 지운다. 검증 뒤의 진행은 `EpisodeService.afterCheck` 가 정한다.
 - 완성 파일은 조각으로 나눠 받아 디스크에 바로 쓴다(`src/upload/own-video.ts`). 큰 파일 때문에 요청 본문 상한을 올리지 않는다.
 - 프로젝트 설정(분류, 목표 길이)을 바꿀 수 있는지도 `machine.ts` 의 `decideSettings` 가 정한다(단계 작업이 줄에 있거나
   돌면 409). 분류는 `src/api/stage-data.ts` 의 `CATEGORIES` 와 라벨 표, Claude 에게 가는 지침은 `src/jobs/prompts.ts` 의

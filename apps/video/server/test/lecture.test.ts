@@ -111,7 +111,7 @@ describe('강의 영상: 노트에서 영상까지', () => {
   test('작업 요청: 새 세션, 읽기와 그 저장 도구 하나, 쓰기 금지, 노트와 화면 설계 안내를 싣는다', async () => {
     h = harness({ start: true, respond: behave, env, renderEpisode: rendered().fn });
     const id = lectureProject(h);
-    h.projects.setLectureSettings(id, { approveScripts: true });
+    h.projects.setLectureSettings(id, { approveScripts: true, checkContent: false });
     h.episodes.startTopics(id);
     await h.queue.idle();
     const [topics, ...episodes] = h.runner.requests;

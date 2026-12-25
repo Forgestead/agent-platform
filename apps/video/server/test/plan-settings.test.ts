@@ -129,7 +129,7 @@ describe('기획 판에 찍는 설정(madeWith)', () => {
     h.projects.update(c.projectId, { category: 'LECTURE' });
     const job = h.stages.feedback(c.projectId, 'PLAN', v1.id, { text: '강의로', comments: [] });
     await savePlan({ ...c, jobId: job.id, settings: { category: 'LECTURE', targetSec: 60 } }, planOf(60));
-    const view = stageView(h.stages, h.jobs, c.projectId, 'PLAN');
+    const view = stageView(h.stages, h.jobs, h.checks, c.projectId, 'PLAN');
     expect(view.versions.map((v) => [v.version, (v.data as PlanData).madeWith?.category])).toEqual([
       [2, 'LECTURE'],
       [1, 'TALK'],
@@ -177,7 +177,7 @@ describe('기획 작업 한 바퀴(가짜 Claude)', () => {
     expect(replies).toHaveLength(1);
     expect(replies[0]).toStartWith('거부: 목표 길이는 10분(600초)입니다.');
     expect(replies[0]).toContain('540~660초');
-    const view: StageView = stageView(h.stages, h.jobs, p.id, 'PLAN');
+    const view: StageView = stageView(h.stages, h.jobs, h.checks, p.id, 'PLAN');
     expect(view.versions).toHaveLength(1);
     expect(view.versions[0]!.data).toMatchObject({ durationSec: 590, madeWith: { category: 'TALK', targetSec: 600 } });
     // 판을 만든 뒤 설정을 바꿔도 찍힌 값은 그대로다(화면이 어긋남을 알린다)

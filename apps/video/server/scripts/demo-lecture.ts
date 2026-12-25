@@ -7,6 +7,7 @@ import type { FakeReply, FakeTools } from '@forgestead/agent-core/testing/fake-c
 import type { ScriptData } from '../src/api/stage-data.ts';
 import type { EpisodeVisual } from '../src/api/visual.ts';
 import type { Services } from '../src/boot/services.ts';
+import { CHECK_TOOL } from '../src/tools/check-tools.ts';
 import { lectureToolName } from '../src/tools/lecture-tools.ts';
 import { fakeGoogle } from '../test/support/fake-google.ts';
 
@@ -20,6 +21,28 @@ const SAMPLE = JSON.parse(readFileSync(join(import.meta.dir, 'samples', 'raid-0.
 /** 강의 작업이면 답하고, 아니면 null(다른 가짜가 답한다). */
 export async function demoLecture(s: Services, req: ClaudeRunRequest, tools: FakeTools): Promise<FakeReply | null> {
   const allowed = new Set(req.allowedTools);
+  if (allowed.has(CHECK_TOOL)) {
+    req.onActivity?.('TEXT', '대본의 사실을 노트, 자료와 대조합니다.', null);
+    await Bun.sleep(600);
+    // 프로젝트의 처음 두 검증에만 지적을 남긴다
+    const item = /^## ([^:]+): .+\n\n내레이션: ([^.]+\.)/m.exec(req.prompt);
+    const first = s.jobs.list({ scope: basename(req.cwd), kinds: ['CHECK'] }).length <= 2;
+    const findings =
+      item === null || !first
+        ? []
+        : [
+            {
+              item: item[1]!,
+              quote: item[2]!,
+              verdict: 'UNSUPPORTED',
+              reason: '설명과 자료에 이 말을 뒷받침하는 곳이 없습니다.',
+              source: 'briefs/ 전체',
+              suggestion: '근거가 있는 표현으로 바꾸거나 뺍니다.',
+            },
+          ];
+    await tools.call(CHECK_TOOL, { summary: '설명과 자료를 읽고 문장마다 대조했습니다.', findings });
+    return { sessionId: `demo-check-${basename(req.cwd)}`, text: '검증 결과를 남겼습니다.' };
+  }
   if (allowed.has(lectureToolName('save_topics'))) {
     req.onActivity?.('TEXT', '정리 노트를 읽고 주제별로 나눕니다.', null);
     await Bun.sleep(600);

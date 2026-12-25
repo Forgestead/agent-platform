@@ -10,6 +10,7 @@ import { NotFoundError } from '../errors.ts';
 import { jobView } from '../jobs/views.ts';
 import { exportFile, exportFormat } from '../stage/export.ts';
 import { questionView, stageView } from '../stage/stage-view.ts';
+import { FINDINGS } from '../tools/check-tools.ts';
 import { jsonBody } from './respond.ts';
 
 const FEEDBACK = z.object({
@@ -19,6 +20,7 @@ const FEEDBACK = z.object({
     .max(200)
     .default([]),
 });
+const FIX = FEEDBACK.extend(FINDINGS.shape);
 const ANSWER = z.object({ answer: z.string() });
 const SCRIPT_EDIT = z.object({
   sections: z
@@ -58,7 +60,7 @@ export function stageRoutes(s: Services): (app: Hono) => void {
     app.get('/api/projects/:id/stages/:stage', (c) => {
       const id = pathId(c.req.param('id'));
       s.projects.get(id);
-      return c.json(stageView(s.stages, s.jobs, id, stageParam(c.req.param('stage'))));
+      return c.json(stageView(s.stages, s.jobs, s.checks, id, stageParam(c.req.param('stage'))));
     });
 
     // 시작(현재 판이 없거나 STALE)
@@ -94,6 +96,17 @@ export function stageRoutes(s: Services): (app: Hono) => void {
       const rate = s.projects.get(id).speechRate ?? CHARS_PER_SECOND;
       const row = s.stages.editScript(id, pathId(c.req.param('vid'), 'vid'), sections, rate);
       return c.json({ versionId: row.id, version: row.version }, 201);
+    });
+
+    // 내용 검증(대본만): 다른 에이전트가 노트, 자료와 대조한다
+    app.post('/api/projects/:id/stages/script/versions/:vid/check', (c) =>
+      c.json(jobView(s.stages.checkScript(pathId(c.req.param('id')), pathId(c.req.param('vid'), 'vid'))), 202),
+    );
+
+    // 고른 지적을 사람이 쓴 피드백과 함께 보낸다
+    app.post('/api/projects/:id/stages/script/versions/:vid/fix', async (c) => {
+      const { findings, ...feedback } = await jsonBody(c.req.raw, FIX);
+      return c.json(jobView(s.stages.fixScript(pathId(c.req.param('id')), pathId(c.req.param('vid'), 'vid'), findings, feedback)), 202);
     });
 
     // 내보내기(첨부): 장면표 CSV, 낭독 글 txt, 단계 문서 md. 기록에서 그때 만든다

@@ -5,6 +5,7 @@
  */
 import type { QueueView } from '@forgestead/agent-core/api/jobs.ts';
 
+import type { CheckView } from './check.ts';
 import type { MaintainChange } from './maintain.ts';
 import type { ProjectScreen } from './screens.ts';
 import type {
@@ -65,6 +66,8 @@ export interface LectureProgress {
   /** 사람의 승인을 기다린다(진행 설정에서 승인을 켰을 때만). */
   readonly topicsWaiting: boolean;
   readonly scriptsWaiting: number;
+  /** 영상을 만들기 전에 내용 검증의 지적이나 실패를 사람이 볼 편. */
+  readonly checksWaiting: number;
 }
 
 export type ScreenLocks = Readonly<Record<Exclude<ProjectScreen, 'materials'>, string | null>>;
@@ -153,6 +156,8 @@ export interface VersionView {
   readonly createdAt: number;
   /** 바로 앞 판과 비교. */
   readonly diff: VersionDiff;
+  /** 내용 검증(대본만). 검증하지 않았으면 null. */
+  readonly check: CheckView | null;
   /** 서버가 만든 단계 문서(프로젝트 폴더 기준). */
   readonly markdownPath: string;
 }

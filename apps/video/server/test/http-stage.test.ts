@@ -297,8 +297,8 @@ describe('단계 API(기획 -> 질문 답 -> 피드백 -> 새 판 -> 승인 -> �
 
     // 작업 목록·상세·중단
     const jobs = await body<JobView[]>(await c.get(`/api/jobs?projectId=${id}`));
-    expect(jobs.map((j) => j.kind as string)).toEqual(['SCRIPT', 'REVISE', 'PLAN', 'MATERIAL'].slice(0, jobs.length));
-    expect(jobs.map((j) => j.stage as string | null)).toEqual(['SCRIPT', 'PLAN', 'PLAN', null].slice(0, jobs.length));
+    expect(jobs.map((j) => j.kind as string)).toEqual(['CHECK', 'SCRIPT', 'REVISE', 'PLAN', 'MATERIAL'].slice(0, jobs.length));
+    expect(jobs.map((j) => j.stage as string | null)).toEqual(['SCRIPT', 'SCRIPT', 'PLAN', 'PLAN', null].slice(0, jobs.length));
     const detailJob = await body<JobDetail>(await c.get(`/api/jobs/${jobs[0]!.id}`));
     expect(detailJob.events.some((e) => e.kind === 'TOOL')).toBe(true);
     expect(await body<unknown>(await c.json('POST', `/api/jobs/${jobs[0]!.id}/abort`))).toEqual({ ok: true, aborted: false });

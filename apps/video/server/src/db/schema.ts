@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
+import type { CheckFinding, CheckStatus } from '../api/check.ts';
 import type { EpisodeSource, EpisodeStatus, Privacy } from '../api/lecture.ts';
 import type {
   AssetKind,
@@ -62,6 +63,8 @@ export const project = sqliteTable('project', {
   production: text('production').$type<Production>(),
   /** 업로드하지 않고 마쳤다. null 이면 정하지 않음(0.26.0 앞에 장면까지 승인한 프로젝트는 마친 것으로 본다). */
   closed: integer('closed', { mode: 'boolean' }),
+  /** 에이전트가 대본을 쓰면 다른 에이전트가 노트, 자료와 대조한다. */
+  checkContent: integer('check_content', { mode: 'boolean' }).notNull().default(true),
 });
 
 export const asset = sqliteTable(
@@ -171,6 +174,28 @@ export const episode = sqliteTable(
   (t) => [uniqueIndex('uq_episode_number').on(t.projectId, t.number)],
 );
 
+/** 내용 검증의 결과. 대본 버전이나 편 하나를 가리킨다(둘 중 하나만 있다). */
+export const contentCheck = sqliteTable(
+  'content_check',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    projectId: integer('project_id')
+      .notNull()
+      .references(() => project.id, { onDelete: 'cascade' }),
+    versionId: integer('version_id').references(() => stageOutput.id, { onDelete: 'cascade' }),
+    episodeId: integer('episode_id').references(() => episode.id, { onDelete: 'cascade' }),
+    jobId: integer('job_id'),
+    status: text('status').$type<CheckStatus>().notNull(),
+    summary: text('summary'),
+    findings: text('findings', { mode: 'json' }).$type<CheckFinding[]>().notNull(),
+    /** 앞 검증에서 나와 이 내용에 이미 반영한 지적. */
+    fixed: text('fixed', { mode: 'json' }).$type<CheckFinding[]>().notNull(),
+    error: text('error'),
+    createdAt: time('created_at').notNull().default(NOW_MS),
+  },
+  (t) => [index('idx_content_check_project').on(t.projectId, t.id)],
+);
+
 /** 주제 후보. 고르면 프로젝트가 되고, 그 프로젝트를 삭제하면 후보도 함께 사라진다. */
 export const topic = sqliteTable('topic', {
   id: integer('id').primaryKey({ autoIncrement: true }),
@@ -210,5 +235,6 @@ export type AssetRow = typeof asset.$inferSelect;
 export type StageOutputRow = typeof stageOutput.$inferSelect;
 export type QuestionRow = typeof question.$inferSelect;
 export type EpisodeRow = typeof episode.$inferSelect;
+export type ContentCheckRow = typeof contentCheck.$inferSelect;
 export type TopicRow = typeof topic.$inferSelect;
 export type YouTubeAccountRow = typeof youtubeAccount.$inferSelect;

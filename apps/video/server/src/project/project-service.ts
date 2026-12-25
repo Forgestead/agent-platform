@@ -20,7 +20,7 @@ import {
 import type { ProjectSummary } from '../api/types.ts';
 import { PROJECTS_DIR } from '../config/config.ts';
 import type { VideoDatabase } from '../db/open.ts';
-import { episode, project, type ProjectRow, question } from '../db/schema.ts';
+import { contentCheck, episode, project, type ProjectRow, question } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';
 import { activeJobsOf } from '../jobs/views.ts';
@@ -122,8 +122,10 @@ export class ProjectService {
         youtubeId: episode.youtubeId,
         youtubePrivacy: episode.youtubePrivacy,
         jobId: episode.jobId,
+        check: contentCheck.status,
       })
       .from(episode)
+      .leftJoin(contentCheck, eq(contentCheck.episodeId, episode.id))
       .where(eq(episode.projectId, row.id))
       .all()
       .map((e) => ({ ...e, jobKind: e.status === 'FAILED' && e.jobId !== null ? (this.deps.jobs.find(e.jobId)?.kind ?? null) : null }));
@@ -208,6 +210,7 @@ export class ProjectService {
       .set({
         approveTopics: patch.approveTopics ?? row.approveTopics,
         approveScripts: patch.approveScripts ?? row.approveScripts,
+        checkContent: patch.checkContent ?? row.checkContent,
         autoUpload: patch.autoUpload ?? row.autoUpload,
         course: patch.course === undefined ? row.course : patch.course,
       })

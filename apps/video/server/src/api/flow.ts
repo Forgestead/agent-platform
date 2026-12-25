@@ -107,13 +107,15 @@ function stateOf(p: ProjectSummary, flow: FlowName, screen: ProjectScreen): read
             : ['idle', '시작 전'];
     case 'lecture': {
       const count = `${l.videos}/${l.episodes}편`;
-      return running('EPISODE', 'RENDER')
+      return running('EPISODE', 'CHECK', 'RENDER')
         ? ['run', `${count} 만드는 중`]
         : l.failed > 0
           ? ['err', `실패 ${l.failed}편`]
           : l.scriptsWaiting > 0
             ? ['wait', `승인 대기 ${l.scriptsWaiting}편`]
-            : [l.videos === l.episodes ? 'done' : 'idle', `${count} 완성`];
+            : l.checksWaiting > 0
+              ? ['wait', `검증 확인 ${l.checksWaiting}편`]
+              : [l.videos === l.episodes ? 'done' : 'idle', `${count} 완성`];
     }
     case 'upload': {
       const hidden = l.uploaded - l.published;
@@ -187,6 +189,9 @@ function stageState(p: ProjectSummary, stage: StageName): readonly [StepState, s
   const s = p.stages[stage];
   if (p.activeJob?.kind === stage) {
     return ['run', p.activeJob.status === 'RUNNING' ? '만드는 중' : '대기 중'];
+  }
+  if (stage === 'SCRIPT' && s?.status === 'DRAFT' && p.activeJob?.kind === 'CHECK') {
+    return ['run', '내용 검증 중'];
   }
   switch (s?.status) {
     case undefined:

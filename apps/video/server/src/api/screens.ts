@@ -50,6 +50,7 @@ export const PROJECT_SCREEN_LABELS: Readonly<Record<ProjectScreen, string>> = {
 export const LECTURE_JOB_SCREENS: Readonly<Record<string, ProjectScreen>> = {
   TOPICS: 'topics',
   EPISODE: 'lecture',
+  CHECK: 'lecture',
   RENDER: 'lecture',
   UPLOAD: 'upload',
 };

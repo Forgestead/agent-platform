@@ -10,6 +10,7 @@ import type { Services } from '../boot/services.ts';
 import type { ProjectRow } from '../db/schema.ts';
 import { stageOf } from '../jobs/views.ts';
 import type { EpisodeJobInput } from '../lecture/episode-service.ts';
+import { needsLook } from '../project/progress.ts';
 
 export const STAGE_SCREENS: Readonly<Record<StageName, ProjectScreen>> = { PLAN: 'plan', SCRIPT: 'script', SCENES: 'scenes' };
 
@@ -94,13 +95,15 @@ function stageTurns(s: Services, projectId: number, place: string): Turn[] {
   const href = (stage: StageName): string => screenPath({ screen: STAGE_SCREENS[stage], projectId });
   for (const stage of STAGES) {
     const version = s.stages.current(projectId, stage);
-    if (version?.status === 'DRAFT') {
+    // 내용 검증이 끝나면 결과와 함께 한 번에 묻는다
+    const check = stage === 'SCRIPT' && version !== null ? s.checks.ofVersion(version.id) : null;
+    if (version?.status === 'DRAFT' && check?.status !== 'RUNNING') {
       turns.push({
         id: `version-${version.id}`,
         title: `${place} ${STAGE_LABELS[stage]} v${version.version}`,
         href: href(stage),
         at: version.createdAt.toISOString(),
-        ask: `${STAGE_LABELS[stage]} 승인`,
+        ask: `${STAGE_LABELS[stage]} 승인${check?.status === 'FOUND' ? `(검증 지적 ${check.findings.length}개)` : ''}`,
         place,
       });
     }
@@ -128,7 +131,9 @@ function episodeTurns(s: Services, p: ProjectRow): Turn[] {
   const base = (screen: ProjectScreen) => ({ href: screenPath({ screen, projectId: p.id }), place: p.name });
   const split = episodes.filter((e) => e.source === 'NOTES');
   const first = split[0];
-  const busy = episodes.some((e) => e.status === 'WRITING' || e.status === 'RENDERING' || e.status === 'UPLOADING');
+  const busy = episodes.some(
+    (e) => e.status === 'WRITING' || e.status === 'CHECKING' || e.status === 'RENDERING' || e.status === 'UPLOADING',
+  );
   if (first !== undefined && p.approveTopics && !busy && split.some((e) => e.status === 'PLANNED')) {
     // 주제를 다시 나누면 편이 새로 생겨 새 차례가 된다
     const title = `주제 ${split.length}편`;
@@ -137,14 +142,15 @@ function episodeTurns(s: Services, p: ProjectRow): Turn[] {
   return episodes.flatMap((e): Turn[] => {
     const title = e.source === 'SCRIPT' ? e.title : `${e.number}편: ${e.title}`;
     const at = e.createdAt.toISOString();
-    if (e.status === 'WRITTEN' && p.approveScripts) {
+    const check = s.checks.ofEpisode(e.id);
+    if (e.status === 'WRITTEN' && (p.approveScripts || needsLook(check?.status ?? null))) {
       return [
         {
           ...base(e.source === 'SCRIPT' ? 'finish' : 'lecture'),
           id: `script-${e.id}-${e.jobId ?? 0}`,
           title,
           at,
-          ask: e.source === 'SCRIPT' ? '화면 구성 승인' : '대본 승인',
+          ask: needsLook(check?.status ?? null) ? '검증 결과 확인' : e.source === 'SCRIPT' ? '화면 구성 승인' : '대본 승인',
         },
       ];
     }
@@ -168,8 +174,8 @@ function finished(s: Services): Notice[] {
         href: jobHref(s, j),
         at: (j.finishedAt ?? j.createdAt).toISOString(),
         level: done ? 'ok' : 'error',
-        // 판이 나온 것은 승인 차례로 알린다
-        push: !done ? '작업 실패' : stageOf(j) === null ? '작업 완료' : null,
+        // 판이 나온 것과 검증 결과는 승인 차례로 알린다
+        push: !done ? '작업 실패' : stageOf(j) === null && j.kind !== 'CHECK' ? '작업 완료' : null,
         pushKind: 'done',
       };
     });
