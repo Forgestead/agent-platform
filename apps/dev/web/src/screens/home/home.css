@@ -64,3 +64,22 @@
 
   .scr-home .setup { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: var(--warnbg); color: var(--text); font-size: 13px; margin-bottom: 14px; }
   .scr-home .setup a { margin-left: auto; white-space: nowrap; }
+
+  /* 배포와 점검 */
+  .scr-home .cands { margin-bottom: 10px; }
+  .scr-home .cand { border: 1px solid var(--line); border-radius: 10px; margin-top: 8px; }
+  .scr-home .cand summary { display: flex; align-items: center; gap: 8px; padding: 9px 12px; cursor: pointer; list-style: none; font-size: 13px; }
+  .scr-home .cand summary::-webkit-details-marker { display: none; }
+  .scr-home .cand .rp, .scr-home .watch .rp { font-family: var(--mono); font-size: 11px; color: var(--text2); flex: none; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .scr-home .cand .rq { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .scr-home .cand[open] .rq { white-space: normal; }
+  .scr-home .cand .rw, .scr-home .watch .rw { font-size: 11.5px; color: var(--muted); flex: none; }
+  .scr-home .cand .md { padding: 0 14px 4px; font-size: 13px; overflow-wrap: anywhere; }
+  .scr-home .cand .md pre { max-height: 260px; overflow: auto; }
+  .scr-home .cand .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 12px 12px; font-size: 12.5px; }
+  .scr-home .watch { display: flex; align-items: center; gap: 8px; padding: 9px 2px; border-bottom: 1px solid var(--line); }
+  .scr-home .watch:last-of-type { border-bottom: none; }
+  .scr-home .watch .chips { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  .scr-home .watch .chips .badge { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .scr-home .watch .rw.bad { color: var(--err); }
+  .scr-home #homeWatchCard .unread { margin-top: 10px; }

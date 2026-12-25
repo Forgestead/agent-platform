@@ -2,6 +2,7 @@ import { deadline } from '@forgestead/agent-core/platform/deadline.ts';
 
 import { apiUrlPolicy, type GitHubConfig } from '../config/github.ts';
 import { graphqlUrl, parsePullStatusPage } from './ci.ts';
+import { GitHubDelivery } from './github-delivery.ts';
 import { GitHubIssues } from './github-issues.ts';
 import { GitHubPulls } from './github-pulls.ts';
 import { GitHubRepos } from './github-repos.ts';
@@ -43,6 +44,7 @@ export class GitHubHttp {
   readonly repos: GitHubRepos;
   readonly issues: GitHubIssues;
   readonly pulls: GitHubPulls;
+  readonly delivery: GitHubDelivery;
 
   constructor(config: GitHubConfig, options: GitHubClientOptions = {}) {
     this.config = config;
@@ -52,6 +54,7 @@ export class GitHubHttp {
     this.repos = new GitHubRepos(this);
     this.issues = new GitHubIssues(this);
     this.pulls = new GitHubPulls(this);
+    this.delivery = new GitHubDelivery(this);
   }
 
   /** 신뢰 작성자 확인이 켜져 있는지(`GITHUB_TRUSTED_AUTHORS_ONLY`, 기본 켜짐). */

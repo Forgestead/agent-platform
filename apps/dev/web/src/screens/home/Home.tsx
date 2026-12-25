@@ -6,6 +6,7 @@ import type { ResearchOverview, RoutineList, WorkspaceOverview, WorkspaceThreadR
 import type { PlanList } from '@api/plan.ts';
 import type { PlatformInfo } from '@api/platform.ts';
 import type { UsageSummary } from '@api/usage.ts';
+import type { WatchOverview } from '@api/watch.ts';
 import { appUrl } from '@forgestead/contract/base.ts';
 import { useState } from 'react';
 
@@ -18,9 +19,11 @@ import { isUsageSummary } from '../../ui/views.ts';
 import { isOpen, PLAN_BADGE, progressLine } from '../plan/view.ts';
 import { IssueCard } from './IssueCard.tsx';
 import { alerts, type HomeData, kpis, shortEntry, workspacesOf } from './view.ts';
+import { deployFailed } from './watch-view.ts';
+import { WatchCard } from './WatchCard.tsx';
 
 /**
- * 홈 화면: 전체 현황 — 숫자 칸(KPI) · 첫 실행 길잡이 · 주의할 것 · 계획 · 이슈 · 조사(+루틴) · 작업 공간 · 연동 상태 · Claude 사용량.
+ * 홈 화면: 전체 현황 — 숫자 칸(KPI) · 첫 실행 길잡이 · 주의할 것 · 계획 · 이슈 · 배포와 점검 · 조사(+루틴) · 작업 공간 · 연동 상태 · Claude 사용량.
  * 에이전트 개요는 10초, 나머지는 20초마다(가려지면 쉰다). 받지 못한 응답은 그 칸만 비운다.
  */
 const P_BADGE: Readonly<Record<string, readonly [string, string]>> = { ok: ['ok', '정상'], warn: ['wait', '주의'], down: ['err', '실패'] };
@@ -48,6 +51,7 @@ const quiet = async <T,>(call: () => Promise<T>): Promise<T | null> => {
 
 interface Rest {
   readonly plans: PlanList | null;
+  readonly watch: WatchOverview | null;
   readonly research: ResearchOverview | null;
   readonly usage: UsageSummary | null;
   readonly platform: PlatformInfo | null;
@@ -67,8 +71,9 @@ export function Home(_props: ScreenProps) {
     }
   };
   const loadRest = async () => {
-    const [plans, research, usage, platform, routines, workspaces, recent, st] = await Promise.all([
+    const [plans, watch, research, usage, platform, routines, workspaces, recent, st] = await Promise.all([
       quiet(() => api.plans.list()),
+      quiet(() => api.watch.get()),
       quiet(() => api.research.overview(30)),
       quiet<unknown>(() => api.usage()),
       quiet(() => api.platform()),
@@ -77,7 +82,7 @@ export function Home(_props: ScreenProps) {
       quiet(() => api.workspacesRecent(6)),
       quiet(() => api.status()),
     ]);
-    setRest({ plans, research, usage: isUsageSummary(usage) ? usage : null, platform, routines, workspaces, recent });
+    setRest({ plans, watch, research, usage: isUsageSummary(usage) ? usage : null, platform, routines, workspaces, recent });
     if (st !== null) {
       setStatus(st);
     }
@@ -159,6 +164,7 @@ export function Home(_props: ScreenProps) {
         <div className="col">
           <PlanCard rest={rest} />
           <IssueCard ov={ov} reload={() => void loadOverview()} />
+          <WatchCard watch={rest?.watch ?? null} reload={loadRest} />
           <ResearchCard rest={rest} />
           <WorkspaceCard rest={rest} data={data} />
         </div>
@@ -197,6 +203,7 @@ function PlanCard({ rest }: { readonly rest: Rest | null }) {
               {shortEntry(p.project)}
             </span>
             <span className="rq">{p.title}</span>
+            {deployFailed(rest.watch, p.project) ? <span className="badge err">배포 실패</span> : null}
             <span className="rw">{progressLine({ ...p, current: null })}</span>
           </a>
         ))

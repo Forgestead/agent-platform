@@ -34,6 +34,7 @@ import type {
   SkillList,
 } from '@api/settings.ts';
 import type { UsageSummary } from '@api/usage.ts';
+import type { WatchOverview } from '@api/watch.ts';
 import type {
   FileResult,
   GitDiffResult,
@@ -219,6 +220,13 @@ export const api = {
     save: (form: Readonly<Record<string, string | number | boolean | undefined>>) => postForm<ActionResult>('/api/routines', form),
     remove: (id: number) => postForm<ActionResult>('/api/routines/delete', { id }),
     run: (id: number) => postForm<RoutineRunResult>('/api/routines/run', { id }),
+  },
+  /** 현황의 배포와 점검, 이슈 후보 */
+  watch: {
+    get: () => getJson<WatchOverview>('/api/watch'),
+    check: () => postForm<ActionResult>('/api/watch/check'),
+    pick: (id: number) => postForm<ActionResult>(`/api/watch/candidates/${id}/pick`),
+    dismiss: (id: number) => postForm<ActionResult>(`/api/watch/candidates/${id}/dismiss`),
   },
   workspaces: () => getJson<WorkspaceOverview>('/api/workspaces'),
   workspacesRecent: (limit: number) => getJson<WorkspaceThreadRow[]>(`/api/workspaces/recent?limit=${limit}`),

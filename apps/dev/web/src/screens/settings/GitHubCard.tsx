@@ -149,7 +149,7 @@ export function GitHubCard() {
                 </li>
                 <li>
                   Permissions에서 Contents, Issues, Pull requests를 Read and write로 설정합니다. PR 뒤 자동화를 쓰려면 Actions와 Commit
-                  statuses도 Read-only로 추가합니다.
+                  statuses를, 현황에서 배포와 보안 알림을 보려면 Actions, Deployments, Dependabot alerts를 Read-only로 추가합니다.
                 </li>
                 <li>만든 토큰을 아래에 붙여 넣습니다. 조직에 따라 관리자가 승인해야 쓸 수 있습니다.</li>
               </ol>

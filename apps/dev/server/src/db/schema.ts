@@ -288,6 +288,32 @@ export const planIssue = sqliteTable(
   (t) => [index('idx_plan_issue_plan').on(t.planId, t.position)],
 );
 
+/** 이슈 후보: 배포와 CI 의 실패, 의존성 업데이트. 사용자가 고르면 GitHub 에 등록하고 이슈 에이전트에 넘긴다 */
+export const issueCandidate = sqliteTable(
+  'issue_candidate',
+  {
+    id: id(),
+    projectPath: text('project_path').notNull(),
+    /** deploy/ci/dependency */
+    kind: text('kind').notNull(),
+    /** 같은 문제를 알아보는 이름(예: `ci:<워크플로>:<브랜치>`) */
+    key: text('key').notNull(),
+    /** 후보를 만든 근거(실행 번호, 배포 번호, 패키지 목록). 달라지면 내용을 새로 만든다 */
+    ref: text('ref').notNull(),
+    title: text('title').notNull(),
+    body: text('body').notNull(),
+    url: text('url'),
+    /** OPEN/PICKED/DISMISSED */
+    state: text('state').notNull(),
+    issueNumber: integer('issue_number'),
+    /** 문제가 사라진 시각. 끝난 행은 화면에 내지 않고, 같은 문제가 다시 생기면 새 행을 만든다 */
+    endedAt: time('ended_at'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('idx_issue_candidate_live').on(t.projectPath, t.endedAt)],
+);
+
 /** 플랫폼 관리 대화: 요청 1건 = 1행. 같은 대화(thread_id = 첫 행의 id)는 세션 하나를 이어 쓴다 */
 export const maintainTurn = sqliteTable(
   'maintain_turn',

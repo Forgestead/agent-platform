@@ -70,6 +70,7 @@ LLM 호출은 전부 Claude Agent SDK 로 이 PC 에 설치된 Claude Code 를 �
 | 이슈 에이전트      | `issue/`, `http/issue-routes.ts`                                                                                   |
 | 에이전트 대시보드  | `web/src/screens/agent/`, `http/issue-routes.ts`(`/api/agent/*`, `/api/issues-merge`)                              |
 | 계획               | `plan/`, `http/plan-routes.ts`, `web/src/screens/plan/`                                                            |
+| 배포와 점검        | `watch/`, `issue/github-delivery.ts`, `http/watch-routes.ts`, `web/src/screens/home/WatchCard.tsx`                 |
 | 질의(리서치)       | `research/`, `http/research-routes.ts`, `web/src/screens/research/`                                                |
 | 루틴(예약 질의)    | `routine/`, `http/routine-routes.ts`                                                                               |
 | 작업 공간          | `workspace/`, `http/workspace-routes.ts`, `web/src/screens/workspace/`                                             |

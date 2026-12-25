@@ -39,6 +39,7 @@ const TABLES = [
   'agent_skill',
   'bot_setting',
   'claude_usage',
+  'issue_candidate',
   'issue_event',
   'issue_message',
   'issue_session',
