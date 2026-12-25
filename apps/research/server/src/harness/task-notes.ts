@@ -6,6 +6,7 @@ import type { HarnessDecisionRow, HarnessReportRow, HarnessRunRow, HarnessTaskRo
 import { decisionLines } from './decisions.ts';
 import { evidenceDigest } from './evidence-check.ts';
 import { idList, targetClaims } from './goal.ts';
+import { evidenceFiles, evidenceValue } from './governance.ts';
 
 /**
  * 새 작업에 함께 주는 자료. 연구 전체가 아니라 그 작업이 잇는 주장의 것만 고른다: 판정 기준, 지지와 반박 근거, 유효한 결정, 문헌,
@@ -48,13 +49,13 @@ export function taskNotes(d: NotesData): string {
     .filter((e) => live(e) && touches(idList(e.fields['주장'])))
     .map((e) => `- ${e.id} ${e.title} [${e.fields['상태'] ?? '미정'}]: ${cut(e.fields['기준'] ?? '미정', 400)}`);
   // 반박을 먼저 싣는다. 자리가 모자라 빠지는 쪽이 늘 지지가 되게
-  const order = ['반박', '미확정', '지지'];
+  const order = ['반박', '부분', '미확정', '지지'];
   const evidence = snap.evidence
     .filter((e) => live(e) && touches(idList(e.fields['주장'])))
     .sort((a, b) => order.indexOf(a.fields['방향'] ?? '') - order.indexOf(b.fields['방향'] ?? ''))
     .map(
       (e) =>
-        `- ${e.id} [${e.fields['방향'] ?? '?'}, ${d.verified.has(evidenceDigest(e)) ? '독립 검증 통과' : '미검증'}] ${cut(e.title, 200)}. 근거: ${cut(e.fields['근거'] ?? '없음', 200)}`,
+        `- ${e.id} [${e.fields['방향'] ?? '?'}, ${d.verified.has(evidenceDigest(e)) ? '독립 검증 통과' : '미검증'}] ${cut(e.title, 200)}. 값: ${cut(evidenceValue(e) || '없음', 300)}. 파일: ${cut(evidenceFiles(e) || '없음', 200)}`,
     );
   const decisions = d.decisions.filter((x) => x.replacedBy === null && (x.claims.length === 0 || touches(x.claims))).map(decisionLines);
   const past = d.tasks.filter((t) => t.id !== task.id && touches(t.claims));

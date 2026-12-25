@@ -31,11 +31,16 @@ export function resultPaths(text: string | null): string[] {
   }
 }
 
-/** 바뀐 파일 가운데 원시 결과. 실험의 결과 폴더는 git 이 무시해도 넣는다. */
+/** 자리를 적지 않은 연구(새 연구 시작하기로 만들지 않은 것)에서 원시 결과로 보는 폴더 이름. */
+const RESULT_DIR = /(^|\/)(results|experiments)\//;
+
+/** 바뀐 파일 가운데 원시 결과. 실험의 결과 폴더는 git 이 무시해도 넣는다. 적은 자리가 없으면 폴더 이름으로 가린다. */
 export function rawResults(changed: readonly string[], results: readonly string[], runs: readonly HarnessRunRow[]): string[] {
   const dirs = runs.map((r) => r.runDir);
   const under = (path: string, dir: string) => path === dir || path.startsWith(dir.endsWith('/') ? dir : `${dir}/`);
-  const files = changed.filter((p) => results.some((d) => under(p, d)) && !dirs.some((d) => under(p, d)));
+  const files = changed.filter(
+    (p) => (results.length === 0 ? RESULT_DIR.test(p) : results.some((d) => under(p, d))) && !dirs.some((d) => under(p, d)),
+  );
   return [...new Set([...dirs, ...files])].sort();
 }
 

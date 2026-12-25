@@ -1,6 +1,7 @@
 import type { GovernanceEntry } from '../api/harness.ts';
 import type { ChangedSentence, CommentState } from '../api/review.ts';
 import type { HarnessTaskRow, ReviewCommentRow } from '../db/schema.ts';
+import { evidenceFiles, evidenceValue } from '../harness/governance.ts';
 
 const cut = (t: string, max: number) => (t.length <= max ? t : `${t.slice(0, max)}…`);
 
@@ -86,7 +87,7 @@ export function answersPrompt(input: {
     }\n</제출한 뒤 원고에서 바뀐 문장>`,
     `<검증된 근거>\n${
       input.evidence
-        .map((e) => `- ${e.id} [${e.fields['방향'] ?? '?'}] ${e.title}: ${cut(e.fields['내용'] ?? e.fields['근거'] ?? '', 300)}`)
+        .map((e) => `- ${e.id} [${e.fields['방향'] ?? '?'}] ${e.title}: ${cut(evidenceValue(e) || evidenceFiles(e), 300)}`)
         .join('\n') || '- 없음'
     }\n</검증된 근거>`,
     [
