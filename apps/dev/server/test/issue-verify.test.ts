@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { isWindows, shellLine } from '@forgestead/agent-core/platform/os.ts';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
+import { SAME_BEFORE } from '../src/checks/run-steps.ts';
 import type { VerifyConfig } from '../src/config/issue.ts';
 import { VerifyService, type VerifyServiceOptions } from '../src/issue/verify.ts';
 import { allOk, anyCheckPassed, type Check, checkStatus, parseVerdict, report } from '../src/issue/verify-report.ts';
@@ -204,6 +205,7 @@ describe('리뷰어 프롬프트', () => {
     issueTitle: '로그인 오류',
     designText: '## 원인\n널 체크 누락',
     changeSummary: '## 변경 요약\n널 체크 추가',
+    verifyResult: null,
   };
   const tailText = [
     '',
@@ -284,6 +286,15 @@ describe('리뷰어 프롬프트', () => {
     expect(prompt).toContain(`믿지 말 것)\n${'s'.repeat(3_000)}\n… (생략)\n`);
     expect(prompt).toContain(`## git diff\n${'x'.repeat(30_000)}\n`); // diff 는 부르는 쪽이 자른다
     // 참고 문서가 있으면 문서와 대조하게 한다
+    const old = { name: '린트', ok: true, skipped: true, output: `${SAME_BEFORE}\nerror: a.js`, elapsedMs: 0 };
+    expect(svc('').reviewerPrompt(bare, null, null, [old], 1)).toContain(
+      '이 변경 전부터 있던 실패입니다. 그 출력에 나온 오류는 FAIL 사유가 아니고',
+    );
+    expect(prompt).not.toContain('이 변경 전부터 있던 실패');
+    const again = svc('').reviewerPrompt({ ...bare, verifyResult: '❌ 검증 실패 (1회차)\n\nerror: 주석 없음' }, null, null, [], 2);
+    expect(again).toContain('다시 고쳤다)\n❌ 검증 실패 (1회차)\n\nerror: 주석 없음\n\n## 봇이 직접');
+    expect(again).toContain('설계에 없어도 FAIL 사유가 아닙니다');
+    expect(svc('').reviewerPrompt({ ...bare, verifyResult: '✅ 검증 통과 (1회차)' }, null, null, [], 2)).not.toContain('앞 회차');
     const withDocs = svc('').reviewerPrompt(bare, null, null, [], 1, true);
     expect(withDocs).toContain('반드시 FAIL입니다.\n5) 참고 문서 인덱스에서');
     expect(withDocs).toContain('근거에만 적으세요.\n\n출력은 다음 형식만');

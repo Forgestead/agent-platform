@@ -27,6 +27,8 @@ const env = {
   ISSUE_VERIFY_MODEL: MODEL,
   ISSUE_VERIFY_EFFORT: 'low',
   ISSUE_VERIFY_MAX_RETRIES: '1',
+  WORKSPACE_MODEL: MODEL,
+  WORKSPACE_EFFORT: 'low',
   GITHUB_TOKEN: 'smoke-token',
   GITHUB_API_URL: `http://127.0.0.1:${github.port}`,
 };

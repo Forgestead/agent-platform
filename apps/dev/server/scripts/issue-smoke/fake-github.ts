@@ -1,21 +1,26 @@
 /** 가짜 GitHub API(REST, GraphQL, CI 결과, 작업 로그)와 받은 요청의 기록. */
 import { listen } from '@forgestead/agent-core/http/listen.ts';
 
-import { DOCS, FIRST_PR, REPO } from './options.ts';
+import { CHECKS, DOCS, FIRST_PR, REPO } from './options.ts';
 import { git, gitOk, origin } from './remote.ts';
 
+/** `farewell` 을 더하는 이슈(둘째 이슈와 `--checks`). */
+const FAREWELL = {
+  title: '작별 인사 함수',
+  body: "`greet.js` 에 `farewell(name)` 을 더해 'Bye, <이름>!' 을 돌려주고 `module.exports` 에 넣어 주세요.",
+};
+const TRUNCATE = {
+  // 문서가 있다는 것도, 문서의 규칙도 적지 않는다
+  title: '긴 글을 자르는 함수',
+  body: '`greet.js` 에 글을 정해진 길이로 자르는 `truncate(text, max)` 를 더하고 `module.exports` 에 넣어 주세요.',
+};
+const TYPO = {
+  title: '인사말 오타',
+  body: "`greet.js` 의 인사말이 'Helo' 로 잘못 적혀 있습니다. 'Hello' 로 고쳐 주세요. 다른 것은 바꾸지 않습니다.",
+};
 export const ISSUE = {
   number: 1,
-  ...(DOCS
-    ? {
-        // 문서가 있다는 것도, 문서의 규칙도 적지 않는다
-        title: '긴 글을 자르는 함수',
-        body: '`greet.js` 에 글을 정해진 길이로 자르는 `truncate(text, max)` 를 더하고 `module.exports` 에 넣어 주세요.',
-      }
-    : {
-        title: '인사말 오타',
-        body: "`greet.js` 의 인사말이 'Helo' 로 잘못 적혀 있습니다. 'Hello' 로 고쳐 주세요. 다른 것은 바꾸지 않습니다.",
-      }),
+  ...(DOCS ? TRUNCATE : CHECKS ? FAREWELL : TYPO),
   html_url: `https://github.example/${REPO}/issues/1`,
   labels: [{ name: 'ai-fix' }],
   user: { login: 'smoke' },
@@ -26,8 +31,7 @@ export const ISSUE = {
 export const ISSUE2 = {
   ...ISSUE,
   number: 2,
-  title: '작별 인사 함수',
-  body: "`greet.js` 에 `farewell(name)` 을 더해 'Bye, <이름>!' 을 돌려주고 `module.exports` 에 넣어 주세요.",
+  ...FAREWELL,
   html_url: `https://github.example/${REPO}/issues/2`,
 };
 /** 열린 이슈 목록(스캔이 읽는다). 4) 에서 두 번째 이슈를 넣고, 봇이 닫으면 뺀다. */

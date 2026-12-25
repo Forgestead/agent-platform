@@ -5,8 +5,9 @@ import { join } from 'node:path';
 
 import { cleanEnv } from '@forgestead/agent-core/platform/child-env.ts';
 
+import { seedChecks } from './checks-seed.ts';
 import { seedDocs } from './docs-seed.ts';
-import { DOCS } from './options.ts';
+import { CHECKS, DOCS } from './options.ts';
 
 export const root = mkdtempSync(join(tmpdir(), 'dev-agent-issue-smoke-'));
 process.on('exit', () => rmSync(root, { recursive: true, force: true }));
@@ -40,6 +41,9 @@ writeFileSync(
 );
 if (DOCS) {
   seedDocs(seed, pcDocs);
+}
+if (CHECKS) {
+  seedChecks(seed, join(root, 'source-policy'));
 }
 git(seed, 'init', '-q', '-b', 'main');
 git(seed, 'add', '.');
