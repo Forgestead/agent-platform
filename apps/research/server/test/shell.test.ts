@@ -97,6 +97,19 @@ test('상태: 사용량 한도로 쉬면 limited', async () => {
   expect((await status()).health).toEqual({ state: 'limited', message: '5시간 한도' });
 });
 
+test('한도가 먼저 초기화되면 기다리지 않고 작업 큐를 다시 시작한다. 멈추지 않았으면 그대로다', async () => {
+  const p = await r.project('한도 연구');
+  r.s.jobs.queue.pause(new Date(Date.now() + 3_600_000), '5시간 한도');
+  r.s.jobs.chat(p.id, '안녕', 'WEB');
+  await r.idle();
+  expect(r.s.jobs.queue.status().queued).toBe(1);
+  expect(await r.json('POST', '/api/jobs/resume', undefined, 200)).toMatchObject({ pausedUntil: null, pauseReason: null });
+  await r.idle();
+  expect(r.s.jobs.queue.status()).toMatchObject({ queued: 0, pausedUntil: null });
+  expect((await status()).health.state).toBe('ok');
+  await r.json('POST', '/api/jobs/resume', undefined, 200);
+});
+
 test('상태: 알고 있는 구독 사용률만 낸다', () => {
   expect(shellStatus(r.s).usage).toBeUndefined();
   const at = '2026-12-23T00:00:00.000Z';
