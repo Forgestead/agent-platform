@@ -75,7 +75,8 @@ export class Cache<K, V> {
 
   #start(key: K, loader: (signal: AbortSignal) => Promise<V>): Loading<V> {
     const abort = new AbortController();
-    const result = (async () => loader(abort.signal))();
+    // 등록한 뒤에 부른다. loader 가 곧바로 set 이나 delete 를 해도 낡은 것으로 가려진다
+    const result = Promise.resolve().then(() => loader(abort.signal));
     const loading: Loading<V> = { result, abort, waiting: 0 };
     this.#loading.set(key, loading);
     result.then(

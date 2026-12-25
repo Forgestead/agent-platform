@@ -178,6 +178,22 @@ test('불러오는 중에 delete 하면 되살아나지 않고, 새로 부른 �
   expect(cache.get('a')).toBe(2);
 });
 
+test('loader 가 곧바로 set 하거나 delete 해도 낡은 결과를 담지 않는다', async () => {
+  const cache = make();
+  const set = cache.load('a', async () => {
+    cache.set('a', 9);
+    return 1;
+  });
+  expect(await set).toBe(1);
+  expect(cache.get('a')).toBe(9);
+  const deleted = cache.load('b', async () => {
+    cache.delete('b');
+    return 1;
+  });
+  expect(await deleted).toBe(1);
+  expect(cache.get('b')).toBeUndefined();
+});
+
 test('delete 는 담긴 값을 지운다', () => {
   const cache = make();
   cache.set('a', 1);
