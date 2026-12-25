@@ -156,6 +156,7 @@ export function jobPrompt(ctx: PromptContext, job: PromptJob): string {
         '필요하면 자료 원문을 Read 로 확인하고, 사실 확인이 필요하면 웹 검색을 써도 된다.',
         ...(target === null ? [] : [targetLine(target)]),
         '구성마다 쓸 자료(자료 id 와 쪽/슬라이드 번호)를 이어라. 구성의 초를 합하면 목표 길이가 되게 하라.',
+        '「지난 영상 성과」가 실려 있고 그것을 보고 정한 것이 있으면, 마지막 답에 어느 영상의 어떤 숫자를 보고 무엇을 정했는지 한 줄로 적어라.',
         '모호한 것은 ask_question 으로 남기되, 기획은 가정으로 끝까지 저장하라.',
       ].join('\n');
     case 'SCRIPT':

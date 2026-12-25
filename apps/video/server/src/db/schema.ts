@@ -3,6 +3,7 @@ import { index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-or
 
 import type { CheckFinding, CheckStatus } from '../api/check.ts';
 import type { EpisodeSource, EpisodeStatus, Privacy } from '../api/lecture.ts';
+import type { EpisodePerformance } from '../api/performance.ts';
 import type {
   AssetKind,
   AssetStatus,
@@ -170,6 +171,12 @@ export const episode = sqliteTable(
     scriptVersion: integer('script_version'),
     /** 사람이 넣은 완성 파일의 이름(편 폴더 안). null 이면 만든 영상 `episode.mp4`. */
     ownFile: text('own_file'),
+    /** 유튜브에 예약한 공개 시각. 공개되거나 취소하면 null. */
+    publishAt: time('publish_at'),
+    /** 처음 공개한 때. 한 번이라도 공개한 영상은 유튜브가 예약을 받지 않는다. */
+    publishedAt: time('published_at'),
+    /** 마지막으로 읽은 유튜브 성과. 새 기획과 주제 후보의 근거로 쓴다. */
+    performance: text('performance', { mode: 'json' }).$type<EpisodePerformance>(),
   },
   (t) => [uniqueIndex('uq_episode_number').on(t.projectId, t.number)],
 );

@@ -12,6 +12,8 @@ export interface TopicView {
   readonly createdAt: number;
 }
 
+/** 후보 추천을 요청할 때 적는 방향의 길이. */
+export const TOPIC_HINT_MAX_CHARS = 300;
 /** 쌓아 둘 수 있는 후보의 수. */
 export const TOPICS_MAX = 50;
 export const TOPIC_NOTE_MAX_CHARS = 1000;

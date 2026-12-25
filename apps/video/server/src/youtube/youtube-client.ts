@@ -1,6 +1,7 @@
 import type { BunFile } from 'bun';
 
 import type { Privacy } from '../api/lecture.ts';
+import type { RetentionPoint } from '../api/performance.ts';
 import type { FetchLike } from './google-oauth.ts';
 
 /**
@@ -16,6 +17,8 @@ export const EDUCATION_CATEGORY = '27';
 
 /** 영상을 나눠 보내는 조각(유튜브는 256KB 의 배수를 받는다). */
 export const UPLOAD_CHUNK_BYTES = 32 * 1024 * 1024;
+/** 분석 보고서 하나가 돌려주는 영상의 수. */
+const ANALYTICS_ROWS = 200;
 /** 조각을 받았고 더 보내라는 응답. */
 const RESUME = 308;
 
@@ -56,6 +59,8 @@ export interface VideoCounts {
   readonly views: number;
   readonly likes: number;
   readonly privacy: Privacy | null;
+  /** 예약한 공개 시각. */
+  readonly publishAt: Date | null;
   readonly title: string | null;
 }
 
@@ -63,6 +68,7 @@ export interface VideoAnalytics {
   readonly id: string;
   readonly watchMinutes: number;
   readonly avgViewSec: number;
+  readonly avgViewPct: number;
 }
 
 interface VideoResource {
@@ -188,13 +194,15 @@ export class YouTubeClient {
   }
 
   /**
-   * 공개 범위를 바꾼다. `status` 부분을 통째로 보내야 해서(빠진 칸은 기본값이 된다) 지금 값을 읽어 고친다.
+   * 공개 범위를 바꾸거나 공개를 예약한다(예약은 `private` 으로 보내야 한다). `status` 부분을 통째로 보내야 해서(빠진 칸은
+   * 지워진다) 지금 값을 읽어 고친다. `publishAt` 을 빼고 보내면 앞의 예약이 지워진다.
    */
-  async setPrivacy(videoId: string, privacy: Privacy): Promise<void> {
+  async setPrivacy(videoId: string, privacy: Privacy, publishAt: Date | null = null): Promise<void> {
     const video = await this.video(videoId, 'status');
     const s = video.status ?? {};
     const status = {
       privacyStatus: privacy,
+      ...(publishAt === null ? {} : { publishAt: publishAt.toISOString() }),
       embeddable: s['embeddable'],
       license: s['license'],
       publicStatsViewable: s['publicStatsViewable'],
@@ -247,6 +255,7 @@ export class YouTubeClient {
           views: Number(v.statistics?.viewCount ?? 0),
           likes: Number(v.statistics?.likeCount ?? 0),
           privacy: (v.status?.['privacyStatus'] as Privacy | undefined) ?? null,
+          publishAt: dateOf(v.status?.['publishAt']),
           title: (v.snippet?.['title'] as string | undefined) ?? null,
         });
       }
@@ -254,21 +263,39 @@ export class YouTubeClient {
     return out;
   }
 
-  /** 시청 시간(분)과 평균 시청 길이(초). 유튜브 분석은 하루 이틀 늦게 잡힌다. */
+  /** 시청 시간(분), 평균 시청 길이(초), 평균 시청 비율(%). 유튜브 분석은 하루 이틀 늦게 잡힌다. */
   async analytics(videoIds: readonly string[], startDate: string, endDate: string): Promise<VideoAnalytics[]> {
-    if (videoIds.length === 0) {
-      return [];
+    const out: VideoAnalytics[] = [];
+    for (let i = 0; i < videoIds.length; i += ANALYTICS_ROWS) {
+      const rows = await this.report<[string, number, number, number]>({
+        startDate,
+        endDate,
+        metrics: 'estimatedMinutesWatched,averageViewDuration,averageViewPercentage',
+        dimensions: 'video',
+        filters: `video==${videoIds.slice(i, i + ANALYTICS_ROWS).join(',')}`,
+        sort: '-estimatedMinutesWatched',
+        maxResults: String(ANALYTICS_ROWS),
+      });
+      out.push(...rows.map(([id, watchMinutes, avgViewSec, avgViewPct]) => ({ id, watchMinutes, avgViewSec, avgViewPct })));
     }
-    const q = new URLSearchParams({
-      ids: 'channel==MINE',
+    return out;
+  }
+
+  /** 시청 지속: 영상의 자리(0~1)마다 보고 있던 비율. 영상 하나씩만 물을 수 있고, 조회가 적으면 빈 목록이다. */
+  async retention(videoId: string, startDate: string, endDate: string): Promise<RetentionPoint[]> {
+    const rows = await this.report<[number, number]>({
       startDate,
       endDate,
-      metrics: 'estimatedMinutesWatched,averageViewDuration',
-      dimensions: 'video',
-      filters: `video==${videoIds.join(',')}`,
+      metrics: 'audienceWatchRatio',
+      dimensions: 'elapsedVideoTimeRatio',
+      filters: `video==${videoId}`,
     });
-    const body = await this.json<{ rows?: [string, number, number][] }>(`${YT_ANALYTICS}?${q.toString()}`);
-    return (body.rows ?? []).map(([id, minutes, avg]) => ({ id, watchMinutes: minutes, avgViewSec: avg }));
+    return rows.map(([at, watch]) => ({ at, watch })).sort((a, b) => a.at - b.at);
+  }
+
+  private async report<Row>(query: Readonly<Record<string, string>>): Promise<Row[]> {
+    const q = new URLSearchParams({ ids: 'channel==MINE', ...query });
+    return (await this.json<{ rows?: Row[] }>(`${YT_ANALYTICS}?${q.toString()}`)).rows ?? [];
   }
 
   private async video(videoId: string, part: string): Promise<VideoResource> {
@@ -308,8 +335,14 @@ const REASON_HINTS: Readonly<Record<string, string>> = {
   quotaExceeded: '오늘 쓸 수 있는 유튜브 API 몫을 다 썼습니다. 내일(태평양 시간 자정 뒤) 다시 하세요.',
   uploadLimitExceeded: '유튜브 채널의 하루 올리기 한도를 넘었습니다. 내일 다시 하세요.',
   forbidden: '이 작업을 할 권한이 없습니다. 유튜브를 다시 연결해 보세요.',
+  invalidPublishAt: '유튜브가 이 시각의 공개 예약을 받지 않았습니다. 한 번이라도 공개한 영상은 예약할 수 없습니다.',
   insufficientPermissions: '권한이 모자랍니다. 유튜브를 다시 연결하세요.',
 };
+
+function dateOf(value: unknown): Date | null {
+  const at = typeof value === 'string' ? new Date(value) : null;
+  return at === null || Number.isNaN(at.getTime()) ? null : at;
+}
 
 async function apiError(res: Response): Promise<YouTubeApiError> {
   const body = (await res.json().catch(() => ({}))) as {

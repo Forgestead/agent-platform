@@ -45,6 +45,7 @@ describe('프로젝트의 단계 진행과 잠금', () => {
       videos: 2,
       uploaded: 1,
       published: 1,
+      scheduled: 0,
       failed: 1,
       uploadFailed: 1,
       topicsWaiting: false,

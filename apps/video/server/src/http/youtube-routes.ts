@@ -3,19 +3,23 @@ import { pathId } from '@forgestead/agent-core/http/params.ts';
 import type { Hono } from 'hono';
 import { z } from 'zod';
 
-import { PRIVACIES, type Privacy, THUMBNAIL_MAX_BYTES, YT_DESCRIPTION_MAX_BYTES } from '../api/lecture.ts';
+import { PRIVACIES, THUMBNAIL_MAX_BYTES, YT_DESCRIPTION_MAX_BYTES } from '../api/lecture.ts';
 import type { Services } from '../boot/services.ts';
 import { jobView } from '../jobs/views.ts';
+import type { Publication } from '../lecture/episode-records.ts';
 import { TransitionError } from '../stage/machine.ts';
 import { channelVideos } from '../youtube/channel.ts';
-import { replaceThumbnail, setEpisodePrivacy, updateEpisodeText } from '../youtube/episode-actions.ts';
+import { replaceThumbnail, scheduleEpisode, setEpisodePrivacy, updateEpisodeText } from '../youtube/episode-actions.ts';
 import { checkContentLength, jsonBody } from './respond.ts';
 
+/** `Date` 가 담는 가장 먼 시각. */
+const MAX_DATE_MS = 8.64e15;
 const PRIVACY = z.object({ privacy: z.enum(PRIVACIES) });
+const SCHEDULE = z.object({ publishAt: z.number().int().positive().max(MAX_DATE_MS).nullable() });
 const TEXT = z.object({ title: z.string().max(400), description: z.string().max(YT_DESCRIPTION_MAX_BYTES * 2) });
 
 /**
- * 유튜브 라우트: 연결(OAuth 루프백 받기), 편 올리기, 공개 범위, 제목과 설명, 썸네일, 통계.
+ * 유튜브 라우트: 연결(OAuth 루프백 받기), 편 올리기, 공개 범위와 예약, 성과, 제목과 설명, 썸네일, 통계.
  * 공개 범위, 글, 썸네일 고치기는 화면에서 보낸 요청만 받는다(core `fromPage`).
  */
 export function youtubeRoutes(s: Services): (app: Hono) => void {
@@ -25,7 +29,7 @@ export function youtubeRoutes(s: Services): (app: Hono) => void {
       throw new TransitionError('이 요청은 화면에서만 보낼 수 있습니다.');
     }
   };
-  const syncPrivacy = (id: number, privacy: Privacy) => s.episodes.privacyChanged(id, privacy);
+  const sync = (id: number, now: Publication) => s.episodes.publicationChanged(id, now);
   return (app) => {
     app.get('/api/youtube', (c) => c.json(s.youtube.status()));
     app.post('/api/youtube/connect', (c) => {
@@ -61,6 +65,14 @@ export function youtubeRoutes(s: Services): (app: Hono) => void {
       await setEpisodePrivacy(deps, id, privacy);
       return c.json(s.episodes.view(s.episodes.get(id)));
     });
+    app.put('/api/episodes/:id/schedule', async (c) => {
+      pageOnly(c.req.raw);
+      const id = pathId(c.req.param('id'));
+      const { publishAt } = await jsonBody(c.req.raw, SCHEDULE);
+      await scheduleEpisode(deps, id, publishAt === null ? null : new Date(publishAt));
+      return c.json(s.episodes.view(s.episodes.get(id)));
+    });
+    app.get('/api/episodes/:id/performance', async (c) => c.json(await s.performance.read(pathId(c.req.param('id')))));
     app.get('/api/episodes/:id/youtube-text', async (c) => {
       const row = s.episodes.uploadedRow(pathId(c.req.param('id')));
       return c.json(await s.youtube.api().snippetOf(row.youtubeId));
@@ -81,12 +93,12 @@ export function youtubeRoutes(s: Services): (app: Hono) => void {
     });
     app.get('/api/projects/:id/youtube/stats', async (c) => {
       const id = pathId(c.req.param('id'));
-      return c.json(await s.youtube.stats(s.episodes.list(id), syncPrivacy));
+      return c.json(await s.youtube.stats(s.episodes.list(id), sync));
     });
 
     // 채널 화면: 모든 프로젝트에서 업로드한 영상. 목록은 기록만 읽어 연결이 없어도 보인다
     app.get('/api/channel', (c) => c.json(channelVideos(s)));
-    app.get('/api/channel/stats', async (c) => c.json(await s.youtube.stats(s.episodes.uploadedList(), syncPrivacy)));
+    app.get('/api/channel/stats', async (c) => c.json(await s.youtube.stats(s.episodes.uploadedList(), sync)));
   };
 }
 

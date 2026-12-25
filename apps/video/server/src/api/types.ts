@@ -60,6 +60,8 @@ export interface LectureProgress {
   readonly videos: number;
   readonly uploaded: number;
   readonly published: number;
+  /** 공개를 예약해 둔 편. */
+  readonly scheduled: number;
   /** 대본이나 영상 만들기가 실패한 편, 업로드가 실패한 편. */
   readonly failed: number;
   readonly uploadFailed: number;

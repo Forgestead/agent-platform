@@ -30,9 +30,12 @@ import { produceVideo } from '../lecture/production.ts';
 import { ProjectService } from '../project/project-service.ts';
 import { renderEpisode } from '../render/render-episode.ts';
 import { StageService } from '../stage/stage-service.ts';
+import { registerIdeaHandler } from '../topic/idea-handler.ts';
 import { TopicService } from '../topic/topic-service.ts';
 import { OwnVideoUploads } from '../upload/own-video.ts';
 import type { FetchLike } from '../youtube/google-oauth.ts';
+import { PerformanceService } from '../youtube/performance-service.ts';
+import { PublishWatch } from '../youtube/publish-watch.ts';
 import { registerYouTubeHandlers } from '../youtube/youtube-handlers.ts';
 import { YouTubeService } from '../youtube/youtube-service.ts';
 import { appProgram } from './program.ts';
@@ -70,6 +73,8 @@ export interface Services {
   readonly ownVideos: OwnVideoUploads;
   readonly chat: ChatService;
   readonly youtube: YouTubeService;
+  /** 공개한 영상의 성과. */
+  readonly performance: PerformanceService;
   /** 목소리 키와 유튜브 OAuth 클라이언트(화면 설정이 먼저, 없으면 `.env`). */
   readonly google: GoogleSettings;
   /** Google API 호출(유튜브, 목소리 시험). */
@@ -111,7 +116,7 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     // episodes 는 아래에서 만든다
     produce: (projectId) => produceVideo({ stages, episodes }, projectId),
   });
-  const topics = new TopicService({ db, projects, assets, records });
+  const topics = new TopicService({ db, projects, assets, records, jobs, submit });
   const fetcher: FetchLike = options.fetch ?? ((input, init) => fetch(input, init));
   // 클라이언트가 바뀌면 옛 클라이언트로 받은 유튜브 연결을 지운다(youtube 는 아래에서 만든다)
   const google = new GoogleSettings({ db, config, onClientChanged: () => youtube.forgetAccount() });
@@ -129,6 +134,8 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     youtubeReady: () => youtube.connected(),
   });
 
+  const performance = new PerformanceService({ episodes, youtube });
+  const publishWatch = new PublishWatch({ episodes, youtube });
   const ownVideos = new OwnVideoUploads({ config, projects, episodes });
 
   const chat = new ChatService({
@@ -152,18 +159,20 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     }
   });
 
-  registerHandlers(queue, { config, jobs, projects, assets, stages, runClaude: options.runClaude });
+  registerHandlers(queue, { config, jobs, projects, assets, stages, performance, runClaude: options.runClaude });
   registerLectureHandlers(queue, {
     config,
     projects,
     assets,
     stages,
     episodes,
+    performance,
     runClaude: options.runClaude,
     renderEpisode: options.renderEpisode ?? renderEpisode,
     tts: () => google.tts(),
   });
   registerCheckHandler(queue, { config, projects, assets, stages, episodes, checks, runClaude: options.runClaude });
+  registerIdeaHandler(queue, { config, projects, episodes, topics, performance, runClaude: options.runClaude });
   registerChatHandler(queue, {
     config,
     jobs,
@@ -212,6 +221,7 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     ownVideos,
     chat,
     youtube,
+    performance,
     google,
     fetch: fetcher,
     maintain,
@@ -224,6 +234,7 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
       }
       started = true;
       maintain.start();
+      publishWatch.start();
       // 채팅은 끊긴 작업에 맞춰 기록을 정리한 뒤에 돈다
       queue.start((interrupted) => {
         if (interrupted.length > 0) {
@@ -256,6 +267,7 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
       });
     },
     async stop() {
+      publishWatch.stop();
       await Promise.all([queue.close(), maintain.close()]);
     },
   };

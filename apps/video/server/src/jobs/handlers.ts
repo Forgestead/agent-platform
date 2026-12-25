@@ -13,6 +13,8 @@ import type { AppConfig } from '../config/config.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import type { StageJobInput, StageService } from '../stage/stage-service.ts';
 import { createVideoServer } from '../tools/video-tools.ts';
+import { performanceBlock } from '../youtube/performance-prompt.ts';
+import type { PerformanceService } from '../youtube/performance-service.ts';
 import { buildRequest, type JobSpec, specFor, stageSessionOf } from './kinds.ts';
 import { buildContext, jobPrompt, type PromptContext, type PromptJob, systemAppend } from './prompts.ts';
 
@@ -22,6 +24,7 @@ export interface HandlerDeps {
   readonly projects: ProjectService;
   readonly assets: AssetService;
   readonly stages: StageService;
+  readonly performance: PerformanceService;
   readonly runClaude: RunClaude;
 }
 
@@ -63,6 +66,10 @@ async function stageJob(deps: HandlerDeps, job: Job, ctx: JobContext): Promise<u
   const stage: StageName = job.kind === 'REVISE' ? input.stage : (job.kind as StageName);
   const reviseId = job.kind === 'REVISE' ? (input.versionId ?? null) : null;
   const spec = specFor(job.kind as JobKind, stage);
+  // 기획은 지난 영상의 성과를 근거로 쓴다
+  if (stage === 'PLAN') {
+    await deps.performance.refresh();
+  }
   const context = buildContext(deps, projectId, stage, reviseId);
   const promptJob: PromptJob =
     job.kind === 'REVISE'
@@ -77,7 +84,7 @@ async function stageJob(deps: HandlerDeps, job: Job, ctx: JobContext): Promise<u
     asked,
     settings: settingsOf(context),
     prompt: jobPrompt(context, promptJob),
-    append: systemAppend(context),
+    append: [systemAppend(context), ...(stage === 'PLAN' ? ['', ...performanceBlock(deps.performance.list())] : [])].join('\n').trimEnd(),
   };
   const resume = stageSessionOf(deps.jobs, projectId, job.id);
   // 이어 쓸 세션이 지워졌으면(Claude Code 의 세션 파일 정리 등) 새 세션으로 한 번 더 돈다

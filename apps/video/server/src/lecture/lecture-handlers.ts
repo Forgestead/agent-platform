@@ -15,6 +15,8 @@ import { speechFor } from '../render/speech.ts';
 import { BROWSER_MISSING, FFMPEG_MISSING, findBrowser, findFfmpeg } from '../render/tools-locate.ts';
 import type { StageService } from '../stage/stage-service.ts';
 import { createLectureServer, type LectureToolName } from '../tools/lecture-tools.ts';
+import { performanceBlock } from '../youtube/performance-prompt.ts';
+import type { PerformanceService } from '../youtube/performance-service.ts';
 import type { EpisodeJobInput, EpisodeService } from './episode-service.ts';
 import { episodeDir } from './episode-view.ts';
 import { episodePrompt, fixPrompt, type LecturePromptContext, lectureSystemAppend, topicsPrompt } from './lecture-prompt.ts';
@@ -29,6 +31,7 @@ export interface LectureHandlerDeps {
   readonly assets: AssetService;
   readonly stages: StageService;
   readonly episodes: EpisodeService;
+  readonly performance: PerformanceService;
   readonly runClaude: RunClaude;
   readonly renderEpisode: RenderEpisode;
   /** 지금 목소리 설정(화면에서 넣은 키가 먼저). */
@@ -104,7 +107,9 @@ async function runLecture(
 async function topicsJob(deps: LectureHandlerDeps, job: Job, ctx: JobContext): Promise<unknown> {
   const projectId = Number(job.scope);
   const before = deps.episodes.list(projectId).map((e) => e.id);
-  const text = await runLecture(deps, job, ctx, 'TOPICS', null, topicsPrompt(), lectureSystemAppend(promptContext(deps, projectId), false));
+  await deps.performance.refresh();
+  const append = [lectureSystemAppend(promptContext(deps, projectId), false), '', ...performanceBlock(deps.performance.list())];
+  const text = await runLecture(deps, job, ctx, 'TOPICS', null, topicsPrompt(), append.join('\n').trimEnd());
   const after = deps.episodes.list(projectId);
   // 새 행(id)이 생겼으면 저장한 것이다(같은 목록이라도 다시 저장하면 행이 바뀐다)
   if (after.length === 0 || after.every((e) => before.includes(e.id))) {

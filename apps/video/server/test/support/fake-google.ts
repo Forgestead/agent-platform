@@ -9,6 +9,12 @@ export interface GoogleCall {
   readonly bytes: number;
 }
 
+/** 시청 지속: 도입에서 빠지고, 42% 지점에서 크게 준다. */
+const RETENTION = Array.from({ length: 100 }, (_, i) => {
+  const at = (i + 1) / 100;
+  return [at, Number(((at < 0.05 ? 1 - at * 6 : 0.7 - at * 0.15) - (at > 0.42 ? 0.18 : 0)).toFixed(4))];
+});
+
 export type GoogleRoute = (call: GoogleCall) => Response | undefined;
 
 /**
@@ -21,6 +27,8 @@ export function fakeGoogle(routes: GoogleRoute[] = []) {
   let playlists = 0;
   /** 바꾼 공개 범위(영상 id -> 값). 처음은 비공개다. */
   const privacy = new Map<string, string>();
+  /** 예약한 공개 시각(영상 id -> ISO 시각). */
+  const publishAt = new Map<string, string>();
   const fetcher: FetchLike = async (url, init = {}) => {
     let body: string | null = null;
     let bytes = 0;
@@ -85,20 +93,28 @@ export function fakeGoogle(routes: GoogleRoute[] = []) {
           id,
           snippet: { title: `유튜브 ${id}` },
           statistics: { viewCount: '12', likeCount: '3' },
-          status: { privacyStatus: privacy.get(id) ?? 'private' },
+          status: { privacyStatus: privacy.get(id) ?? 'private', publishAt: publishAt.get(id) },
         })),
       });
     }
     if (url.includes('/youtube/v3/videos') && method === 'PUT') {
-      const sent = JSON.parse(call.body ?? '{}') as { id?: string; status?: { privacyStatus?: string } };
+      const sent = JSON.parse(call.body ?? '{}') as { id?: string; status?: { privacyStatus?: string; publishAt?: string } };
       if (sent.id !== undefined && sent.status?.privacyStatus !== undefined) {
         privacy.set(sent.id, sent.status.privacyStatus);
+        // 빼고 보낸 칸은 지워진다
+        publishAt.delete(sent.id);
+        if (sent.status.publishAt !== undefined) {
+          publishAt.set(sent.id, sent.status.publishAt);
+        }
       }
       return Response.json({ id: sent.id ?? 'vid1' });
     }
     if (url.startsWith('https://youtubeanalytics.googleapis.com/')) {
+      if (new URL(url).searchParams.get('dimensions') === 'elapsedVideoTimeRatio') {
+        return Response.json({ rows: RETENTION });
+      }
       const ids = (new URL(url).searchParams.get('filters') ?? '').replace('video==', '').split(',');
-      return Response.json({ rows: ids.map((id) => [id, 40, 95]) });
+      return Response.json({ rows: ids.map((id) => [id, 40, 95, 47.5]) });
     }
     return Response.json({ error: { message: `가짜에 없는 호출: ${method} ${url}` } }, { status: 500 });
   }

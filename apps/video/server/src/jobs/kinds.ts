@@ -7,6 +7,7 @@ import type { JobStore } from '@forgestead/agent-core/jobs/store.ts';
 import type { JobKind, StageName } from '../api/stage-data.ts';
 import { CHAT_SERVER, CHAT_TOOLS, chatToolName } from '../tools/chat-tools.ts';
 import { CHECK_SERVER, CHECK_TOOL } from '../tools/check-tools.ts';
+import { IDEA_SERVER, IDEA_TOOL } from '../tools/idea-tools.ts';
 import { LECTURE_SERVER, type LectureToolName, lectureToolName } from '../tools/lecture-tools.ts';
 import { toolName, VIDEO_SERVER, type VideoToolName } from '../tools/video-tools.ts';
 import { scopeOf } from './views.ts';
@@ -21,6 +22,7 @@ import { scopeOf } from './views.ts';
  * | SCRIPT 대본 | 읽기, save_script, ask_question | 30분 | 단계 세션 |
  * | SCENES 장면 | 읽기, save_scenes, ask_question | 30분 | 단계 세션 |
  * | CHECK 내용 검증 | 읽기, save_check(`checkRequest`) | 30분 | 새 세션(쓴 세션과 잇지 않는다) |
+ * | IDEAS 주제 후보 | 웹 검색·읽기, save_ideas(`ideaRequest`) | 20분 | 새 세션, 프로젝트 없음 |
  * | REVISE 다시 하기 | 그 단계와 같음 | 같음 | 단계 세션 |
  *
  * 모든 작업이 `dontAsk`(허용 목록 밖은 거부)이고, 셸·파일 쓰기 도구는 허용하지 않고 금지 목록에도 넣는다.
@@ -72,7 +74,7 @@ export function specFor(kind: JobKind, stage: StageName | null): JobSpec {
     throw new Error('다시 하기 작업에 단계가 없습니다.');
   }
   if (!(s in STAGE_SPECS)) {
-    throw new Error(`${kind} 작업은 이 표에 없다(lectureRequest, checkRequest, chatRequest).`);
+    throw new Error(`${kind} 작업은 이 표에 없다(lectureRequest, checkRequest, ideaRequest, chatRequest).`);
   }
   return STAGE_SPECS[s as StageName];
 }
@@ -167,6 +169,26 @@ export function checkRequest(parts: Omit<RequestParts, 'resumeSessionId'>): Clau
     appendSystemPrompt: parts.appendSystemPrompt,
     mcpServers: { [CHECK_SERVER]: parts.server },
     timeoutMs: STAGE_TIMEOUT_MS,
+    idleTimeoutMs: IDLE_TIMEOUT_MS,
+    signal: parts.signal,
+    onActivity: parts.onActivity,
+  };
+}
+
+/** 주제 후보 찾기(`IDEAS`): 프로젝트에 속하지 않아 읽을 파일이 없다. 웹과 `save_ideas` 만 쓴다. */
+export function ideaRequest(parts: Omit<RequestParts, 'resumeSessionId'>): ClaudeRunRequest {
+  return {
+    cwd: parts.cwd,
+    prompt: parts.prompt,
+    resumeSessionId: null,
+    model: parts.model,
+    effort: parts.effort,
+    permissionMode: 'dontAsk',
+    allowedTools: [...WEB_TOOLS, IDEA_TOOL],
+    disallowedTools: [...WRITE_TOOLS],
+    appendSystemPrompt: parts.appendSystemPrompt,
+    mcpServers: { [IDEA_SERVER]: parts.server },
+    timeoutMs: 20 * MINUTE,
     idleTimeoutMs: IDLE_TIMEOUT_MS,
     signal: parts.signal,
     onActivity: parts.onActivity,

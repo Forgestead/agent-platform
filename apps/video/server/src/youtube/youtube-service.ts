@@ -1,13 +1,14 @@
 import { log } from '@forgestead/agent-core/log.ts';
 import { eq } from 'drizzle-orm';
 
-import type { Privacy, VideoStats, YouTubeStatus } from '../api/lecture.ts';
+import type { VideoStats, YouTubeStatus } from '../api/lecture.ts';
 import type { AppConfig, YouTubeConfig } from '../config/config.ts';
 import type { VideoDatabase } from '../db/open.ts';
 import { type EpisodeRow, youtubeAccount, type YouTubeAccountRow, youtubePlaylist } from '../db/schema.ts';
+import type { Publication } from '../lecture/episode-records.ts';
 import { TransitionError } from '../stage/machine.ts';
 import { authUrl, exchangeCode, type FetchLike, GoogleAuthError, makePkce, makeState, refreshAccess } from './google-oauth.ts';
-import { type AccessTokens, YouTubeApiError, YouTubeClient } from './youtube-client.ts';
+import { type AccessTokens, type VideoAnalytics, YouTubeApiError, YouTubeClient } from './youtube-client.ts';
 
 /** 연결 단추를 누른 뒤 Google 화면에서 돌아오기까지 기다리는 시간. */
 export const CONNECT_TTL_MS = 10 * 60 * 1000;
@@ -163,11 +164,11 @@ export class YouTubeService {
 
   /**
    * 올린 편들의 통계. 조회수는 Data API, 시청 시간은 Analytics API(못 읽으면 null, 하루 이틀 늦다).
-   * 사람이 유튜브에서 공개 범위를 바꿔 기록과 다르면 `onPrivacy` 로 알린다.
+   * 공개 범위나 예약이 기록과 다르면(유튜브에서 바꿨거나 예약한 시각이 됐다) `onPublication` 으로 알린다.
    */
   async stats(
     rows: readonly EpisodeRow[],
-    onPrivacy: (episodeId: number, privacy: Privacy) => void = () => undefined,
+    onPublication: (episodeId: number, now: Publication) => void = () => undefined,
     today = new Date(),
   ): Promise<VideoStats[]> {
     const uploaded = rows.filter((r): r is EpisodeRow & { youtubeId: string } => r.youtubeId !== null);
@@ -178,12 +179,12 @@ export class YouTubeService {
     const ids = uploaded.map((r) => r.youtubeId);
     const counts = new Map((await api.counts(ids)).map((c) => [c.id, c]));
     for (const r of uploaded) {
-      const now = counts.get(r.youtubeId)?.privacy ?? null;
-      if (now !== null && now !== r.youtubePrivacy) {
-        onPrivacy(r.id, now);
+      const { privacy = null, publishAt = null } = counts.get(r.youtubeId) ?? {};
+      if (privacy !== null && (privacy !== r.youtubePrivacy || publishAt?.getTime() !== r.publishAt?.getTime())) {
+        onPublication(r.id, { privacy, publishAt });
       }
     }
-    let analytics = new Map<string, { watchMinutes: number; avgViewSec: number }>();
+    let analytics = new Map<string, VideoAnalytics>();
     try {
       const first = uploaded.reduce((m, r) => Math.min(m, (r.uploadedAt ?? today).getTime()), today.getTime());
       const rowsA = await api.analytics(ids, isoDate(new Date(first)), isoDate(today));
@@ -204,6 +205,7 @@ export class YouTubeService {
         likes: c?.likes ?? 0,
         watchMinutes: a?.watchMinutes ?? null,
         avgViewSec: a?.avgViewSec ?? null,
+        avgViewPct: a?.avgViewPct ?? null,
         title: c?.title ?? null,
         found: c !== undefined,
       };
@@ -256,6 +258,6 @@ export class YouTubeService {
   }
 }
 
-function isoDate(d: Date): string {
+export function isoDate(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
