@@ -41,6 +41,11 @@ export function clock(t: string | number | null | undefined): string {
   return at === null ? '' : new Date(at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
 }
 
+/** 12월 26일 (토) 오후 6:00 */
+export function dateTime(ms: number): string {
+  return new Date(ms).toLocaleString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit' });
+}
+
 /** 12345678 을 1,235만 처럼 */
 export function count(n: number): string {
   return n >= 100_000_000

@@ -16,6 +16,10 @@ function isSeen(route: ScreenRoute, done: JobDone): boolean {
 
 /** 알림의 「보기」. 채팅 답은 같은 프로젝트면 화면을 옮기지 않고 채팅만 연다. */
 function openResult(route: ScreenRoute, done: JobDone): void {
+  if (done.board === true) {
+    go({ screen: 'board' });
+    return;
+  }
   if (done.chat !== true || projectIdOf(route) !== done.projectId) {
     go({ screen: done.screen, projectId: done.projectId });
   }
@@ -66,7 +70,7 @@ export function JobAlerts({ route }: { readonly route: ScreenRoute }) {
     const here = routeRef.current;
     const onScreen = isSeen(here, done);
     // 다른 프로젝트의 작업이면 어느 프로젝트인지 앞에 적는다
-    const other = projectIdOf(here) !== done.projectId;
+    const other = done.board !== true && projectIdOf(here) !== done.projectId;
     const name = namesRef.current?.find((p) => p.id === done.projectId)?.name ?? `프로젝트 ${done.projectId}`;
     toast(
       other ? `${name}: ${done.text}` : done.text,

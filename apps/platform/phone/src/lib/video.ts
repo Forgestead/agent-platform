@@ -101,7 +101,12 @@ export interface Episode {
   } | null;
   readonly check?: VideoCheck | null;
   readonly videoSec: number | null;
-  readonly youtube: { readonly url: string; readonly privacy: Privacy } | null;
+  readonly youtube: {
+    readonly url: string;
+    readonly privacy: Privacy;
+    /** 예약한 공개 시각. video 0.28.0 앞에는 없다 */
+    readonly publishAt?: number | null;
+  } | null;
   readonly createdAt: number;
 }
 export interface LectureSettings {
@@ -189,7 +194,7 @@ export function changeHref(project: number, screen: string): string {
   return view === null ? href('video', project) : href('video', project, view);
 }
 
-export type EpisodeAction = 'render' | 'rerender' | 'upload' | 'reupload' | 'write' | 'publish' | 'unpublish';
+export type EpisodeAction = 'render' | 'rerender' | 'upload' | 'reupload' | 'write' | 'publish' | 'unpublish' | 'unschedule';
 export const EPISODE_ACTIONS: Readonly<Record<EpisodeAction, string>> = {
   render: '대본 승인하고 영상 만들기',
   rerender: '영상 다시 만들기',
@@ -198,9 +203,13 @@ export const EPISODE_ACTIONS: Readonly<Record<EpisodeAction, string>> = {
   write: '대본, 화면 다시 쓰기',
   publish: '공개로 바꾸기',
   unpublish: '비공개로 되돌리기',
+  unschedule: '공개 예약 취소',
 };
 const EPISODE_BUSY = new Set(['WRITING', 'CHECKING', 'RENDERING', 'UPLOADING']);
 export const episodeBusy = (e: Episode): boolean => EPISODE_BUSY.has(e.status);
+
+/** 공개를 예약해 둔 영상: 시각이 되면 유튜브가 공개한다 */
+export const isScheduled = (e: Episode): boolean => e.youtube?.publishAt != null;
 
 /** 편에서 누를 수 있는 것. 첫째가 주 단추다(video 화면 `web/src/lib/lecture.ts` 의 `episodeActions` 와 같은 규칙). */
 export function episodeActions(e: Episode, youtube: boolean): readonly EpisodeAction[] {
@@ -210,6 +219,9 @@ export function episodeActions(e: Episode, youtube: boolean): readonly EpisodeAc
   const out: EpisodeAction[] = [];
   const hasVideo = e.videoSec !== null;
   if (e.youtube !== null && e.status === 'UPLOADED') {
+    if (isScheduled(e)) {
+      out.push('unschedule');
+    }
     out.push(e.youtube.privacy === 'public' ? 'unpublish' : 'publish');
   }
   if (e.visual !== null && !hasVideo) {
@@ -304,7 +316,7 @@ export function lectureTodo(p: VideoProject, l: Lecture): readonly HomeItem[] {
         label: needsLook(e.check) ? '검증 결과 확인' : isSingle(e) ? '화면 구성 승인' : '대본 승인',
         at: e.createdAt,
       });
-    } else if (e.status === 'UPLOADED' && e.youtube?.privacy === 'private') {
+    } else if (e.status === 'UPLOADED' && e.youtube?.privacy === 'private' && !isScheduled(e)) {
       out.push({ ...base, key: `u${e.id}`, title, label: '보고 공개', at: e.createdAt });
     }
   }

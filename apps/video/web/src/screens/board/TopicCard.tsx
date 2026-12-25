@@ -1,9 +1,10 @@
 import { PROJECT_NAME_MAX_CHARS } from '@api/limits.ts';
-import { TOPIC_NOTE_MAX_CHARS, type TopicView } from '@api/topic.ts';
+import { TOPIC_HINT_MAX_CHARS, TOPIC_NOTE_MAX_CHARS, type TopicView } from '@api/topic.ts';
 import { type FormEvent, useState } from 'react';
 
 import { api } from '../../lib/api.ts';
 import { useLoad } from '../../lib/use-load.ts';
+import { drawer } from '../../shell/drawer-store.ts';
 import { projectDialog } from '../../shell/ProjectDialog.tsx';
 import { confirmAsk } from '../../ui/confirm.tsx';
 import { More, Plus } from '../../ui/icons.tsx';
@@ -20,9 +21,16 @@ export function TopicCard() {
     () => api.topics(),
     (e) => e.type === 'record' && e.change.what === 'topic',
   );
+  // 추천은 프로젝트에 속하지 않는 작업이다(묶음 0)
+  const jobs = useLoad(
+    'topic-jobs',
+    () => api.jobs({ projectId: 0, active: true }),
+    (e) => e.type === 'job' && e.job.kind === 'IDEAS',
+  );
+  const finding = (jobs.data ?? []).length > 0;
   const [all, setAll] = useState(false);
-  /** 고치는 후보의 id, 새 후보면 'new'. */
-  const [editing, setEditing] = useState<number | 'new' | null>(null);
+  /** 고치는 후보의 id, 새 후보면 'new', 추천 요청이면 'suggest'. */
+  const [editing, setEditing] = useState<number | 'new' | 'suggest' | null>(null);
   const list = topics.data ?? [];
   const done = () => setEditing(null);
   const remove = async (t: TopicView) => {
@@ -41,6 +49,17 @@ export function TopicCard() {
         <h2>주제 후보</h2>
         <span className="hint">{list.length === 0 ? '만들고 싶은 영상의 주제를 모아 두세요' : `${list.length}개`}</span>
         <span className="sp" />
+        {finding ? (
+          <button type="button" className="btn sm" onClick={() => drawer.open(jobs.data![0]!.id)}>
+            <span className="spin" /> 후보 찾는 중
+          </button>
+        ) : (
+          editing !== 'suggest' && (
+            <button type="button" className="btn sm" onClick={() => setEditing('suggest')}>
+              후보 추천받기
+            </button>
+          )
+        )}
         {editing !== 'new' && (
           <button type="button" className="btn sm" onClick={() => setEditing('new')}>
             <Plus /> 후보 추가
@@ -48,6 +67,7 @@ export function TopicCard() {
         )}
       </div>
       {topics.error !== null && <div className="callout err">{topics.error}</div>}
+      {editing === 'suggest' && !finding && <SuggestForm onDone={done} />}
       {editing === 'new' && <TopicForm topic={null} onDone={done} />}
       {list.length > 0 && (
         <ul className="topic-list">
@@ -59,7 +79,7 @@ export function TopicCard() {
             ) : (
               <li key={t.id}>
                 <div className="topic-text">
-                  <b>{t.title}</b>
+                  <b>{t.title}</b> {t.source === 'CLAUDE' && <span className="badge gray">추천</span>}
                   {t.note !== '' && <p className="hint">{t.note}</p>}
                 </div>
                 <button type="button" className="btn sm" onClick={() => projectDialog.create(t)}>
@@ -86,6 +106,46 @@ export function TopicCard() {
         </button>
       )}
     </section>
+  );
+}
+
+/** 채널의 성과와 웹 검색을 근거로 다음 주제를 추천받는다. */
+function SuggestForm({ onDone }: { readonly onDone: () => void }) {
+  const [hint, setHint] = useState('');
+  const [busy, setBusy] = useState(false);
+  const ask = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await api.suggestTopics(hint);
+      onDone();
+    } catch (err) {
+      toastError(err);
+      setBusy(false);
+    }
+  };
+  return (
+    <form className="topic-form" onSubmit={(e) => void ask(e)}>
+      <p className="hint">공개한 영상의 성과와 웹 검색을 근거로 다음 주제를 3~5개 추천합니다. 선택은 직접 합니다.</p>
+      <input
+        className="in"
+        value={hint}
+        maxLength={TOPIC_HINT_MAX_CHARS}
+        onChange={(e) => setHint(e.target.value)}
+        placeholder="원하는 방향(선택): 예) 지난 RAID 영상에서 이어지는 주제"
+        aria-label="원하는 방향"
+        autoFocus
+      />
+      <div className="row">
+        <span className="sp" />
+        <button type="button" className="btn sm" onClick={onDone}>
+          취소
+        </button>
+        <button type="submit" className="btn sm primary" disabled={busy}>
+          추천받기
+        </button>
+      </div>
+    </form>
   );
 }
 

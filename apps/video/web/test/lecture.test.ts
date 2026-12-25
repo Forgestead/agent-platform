@@ -16,6 +16,8 @@ import {
   statusLabel,
   waitingTopicApproval,
 } from '../src/lib/lecture.ts';
+import { defaultPublishAt, inputValue, privacyText, whenText } from '../src/lib/publish.ts';
+import { linePoints, nearest, placeText, scaleMax } from '../src/lib/retention.ts';
 
 const VISUAL = { title: 'T', scenes: [] };
 
@@ -45,7 +47,7 @@ function ep(patch: Partial<EpisodeView>): EpisodeView {
   };
 }
 
-const YT = { videoId: 'v', url: 'https://youtu.be/v', uploadedAt: 0, thumbnailError: null };
+const YT = { videoId: 'v', url: 'https://youtu.be/v', uploadedAt: 0, publishAt: null, schedulable: true, thumbnailError: null };
 
 describe('편 단추', () => {
   test('작업 중이면 단추가 없다', () => {
@@ -149,7 +151,7 @@ describe('채널', () => {
   });
 
   test('합계의 시청 시간은 집계된 것만 더하고, 하나도 없으면 null', () => {
-    const base = { episodeId: 1, videoId: 'v', views: 10, likes: 1, avgViewSec: null, title: null, found: true };
+    const base = { episodeId: 1, videoId: 'v', views: 10, likes: 1, avgViewSec: null, avgViewPct: null, title: null, found: true };
     expect(channelTotals([{ ...base, watchMinutes: null }])).toEqual({ views: 10, likes: 1, watchMinutes: null });
     expect(
       channelTotals([
@@ -184,9 +186,44 @@ describe('요약과 통계', () => {
   test('통계 줄: 분석 전이면 그렇게 적는다', () => {
     const base = { episodeId: 1, videoId: 'v', views: 1234, likes: 5, title: null, found: true };
     expect(statsLine(undefined)).toBe('통계 없음');
-    expect(statsLine({ ...base, found: false, watchMinutes: null, avgViewSec: null })).toContain('삭제');
-    expect(statsLine({ ...base, watchMinutes: null, avgViewSec: null })).toBe('조회 1,234, 좋아요 5, 시청 시간 집계 전(1~2일 소요)');
-    expect(statsLine({ ...base, watchMinutes: 40.4, avgViewSec: 95 })).toBe('조회 1,234, 좋아요 5, 시청 40분, 평균 1분 35초');
+    expect(statsLine({ ...base, found: false, watchMinutes: null, avgViewSec: null, avgViewPct: null })).toContain('삭제');
+    expect(statsLine({ ...base, watchMinutes: null, avgViewSec: null, avgViewPct: null })).toBe(
+      '조회 1,234, 좋아요 5, 시청 시간 집계 전(1~2일 소요)',
+    );
+    expect(statsLine({ ...base, watchMinutes: 40.4, avgViewSec: 95, avgViewPct: 47.6 })).toBe(
+      '조회 1,234, 좋아요 5, 시청 40분, 평균 1분 35초(48%)',
+    );
+  });
+});
+
+describe('공개 예약과 시청 지속', () => {
+  const now = new Date(2026, 11, 25, 9, 30).getTime();
+
+  test('예약하면 비공개 대신 예약으로 적고, 공개로 전환을 강조하지 않는다', () => {
+    const scheduled = { ...YT, privacy: 'private' as const, publishAt: now };
+    expect([privacyText(scheduled), privacyText({ ...scheduled, publishAt: null })]).toEqual(['공개 예약', '비공개']);
+    const up = ep({ status: 'UPLOADED', visual: VISUAL, videoSec: 600, youtube: scheduled });
+    expect(isPrimary('publish', up)).toBe(false);
+    expect(isPrimary('publish', { ...up, youtube: { ...scheduled, publishAt: null } })).toBe(true);
+  });
+
+  test('예약 칸은 이 PC 의 시간대로 내일 오후 6시부터 시작한다', () => {
+    expect(inputValue(defaultPublishAt(now))).toBe('2026-12-26T18:00');
+    expect(new Date(inputValue(now)).getTime()).toBe(now);
+    expect(whenText(defaultPublishAt(now), now)).toContain('12월 26일');
+    expect(whenText(now, new Date(2027, 0, 1).getTime())).toContain('2026년');
+  });
+
+  test('다시 본 구간이 있으면 축을 늘리고, 가까운 점을 고른다', () => {
+    const points = [
+      { at: 0.1, watch: 1.05 },
+      { at: 0.5, watch: 0.6 },
+      { at: 1, watch: 0.3 },
+    ];
+    expect(scaleMax(points)).toBe(1.2);
+    expect(linePoints(points, 1.2)).toBe('10.00,12.50 50.00,50.00 100.00,75.00');
+    expect([nearest(points, 0), nearest(points, 0.6), nearest(points, 2)]).toEqual([0, 1, 2]);
+    expect([placeText(0.5, 200), placeText(0.5, null)]).toEqual(['1분 40초', '50%']);
   });
 });
 

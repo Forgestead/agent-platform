@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { duration } from '../../lib/format.ts';
+import { dateTime, duration } from '../../lib/format.ts';
 import { usePoll } from '../../lib/poll.ts';
 import {
   actionLabel,
@@ -29,6 +29,7 @@ import { Check } from './Check.tsx';
 const ASKS: Partial<Readonly<Record<EpisodeAction, string>>> = {
   publish: '누구나 유튜브에서 볼 수 있게 됩니다. 공개할까요?',
   unpublish: '비공개로 되돌릴까요?',
+  unschedule: '공개 예약을 취소할까요? 비공개로 남습니다.',
   reupload: '유튜브에 새 영상이 하나 더 생깁니다. 올릴까요?',
   rerender: '영상을 다시 만들까요?',
 };
@@ -183,11 +184,19 @@ function EpisodeCard({ e, youtube, reload }: { readonly e: Episode; readonly you
     const at = `/api/episodes/${e.id}`;
     if (a === 'publish' || a === 'unpublish') {
       await hub.act('video', 'PUT', `${at}/privacy`, { privacy: a === 'publish' ? 'public' : 'private' });
+    } else if (a === 'unschedule') {
+      await hub.act('video', 'PUT', `${at}/schedule`, { publishAt: null });
     } else {
       await hub.act('video', 'POST', `${at}/${a === 'write' ? 'write' : a === 'upload' || a === 'reupload' ? 'upload' : 'render'}`);
     }
     await reload();
-    return a === 'publish' ? '공개로 바꿨습니다.' : a === 'unpublish' ? '비공개로 되돌렸습니다.' : '작업을 시작했습니다.';
+    return a === 'publish'
+      ? '공개로 바꿨습니다.'
+      : a === 'unpublish'
+        ? '비공개로 되돌렸습니다.'
+        : a === 'unschedule'
+          ? '공개 예약을 취소했습니다.'
+          : '작업을 시작했습니다.';
   };
   const button = (a: EpisodeAction, i: number) => {
     const ask =
@@ -199,7 +208,7 @@ function EpisodeCard({ e, youtube, reload }: { readonly e: Episode; readonly you
     return (
       <Act
         key={a}
-        kind={i === 0 && !(a === 'render' && e.check?.status === 'FOUND') ? 'main' : 'plain'}
+        kind={i === 0 && a !== 'unschedule' && !(a === 'render' && e.check?.status === 'FOUND') ? 'main' : 'plain'}
         {...(ask === undefined ? {} : { ask })}
         run={() => run(a)}
       >
@@ -215,7 +224,8 @@ function EpisodeCard({ e, youtube, reload }: { readonly e: Episode; readonly you
       <p>{e.goal}</p>
       <p className="muted">
         {e.videoSec === null ? `목표 ${duration(e.targetSec)}` : `영상 ${duration(e.videoSec)}`}
-        {e.youtube !== null && `, 유튜브 ${PRIVACY[e.youtube.privacy]}`}
+        {e.youtube !== null &&
+          `, 유튜브 ${e.youtube.publishAt == null ? PRIVACY[e.youtube.privacy] : `${dateTime(e.youtube.publishAt)} 공개 예정`}`}
       </p>
       {e.error !== null && e.status === 'FAILED' && <p className="error">{e.error}</p>}
       {e.visual !== null && (
