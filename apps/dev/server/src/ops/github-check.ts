@@ -22,8 +22,8 @@ const TOKEN_HOWTO =
   'GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens에서 발급하세요' +
   '(저장소 선택은 "All repositories" — 개인 계정 저장소 전부, 조직 저장소는 대상이 아닙니다. 권한은 Contents·Issues·Pull requests 읽기/쓰기 + Metadata 읽기' +
   '(PR 뒤 자동화를 켜면 Actions·Commit statuses 읽기도 — 체크 실행을 읽는 Checks 권한은 fine-grained 토큰에 없습니다: 이 토큰으로 읽히는지는 설치 점검이 알려 줍니다), ' +
-  '만료 90일 안팎. 토큰이 새면 개인 저장소 전부가 노출되니 서버 .env(권한 600)에만 둡니다). 값은 서버 .env의 GITHUB_TOKEN에 넣고 재시작합니다.';
-const REISSUE = `토큰을 다시 발급해 .env의 GITHUB_TOKEN을 수정하고 재시작하세요. ${TOKEN_HOWTO}`;
+  '만료 90일 안팎). 발급한 값은 설정 → GitHub 연결에 붙여 넣습니다. 이 PC의 설정 파일(.env)에만 저장됩니다.';
+const REISSUE = `토큰을 다시 발급해 설정 → GitHub 연결에서 교체하세요. ${TOKEN_HOWTO}`;
 const REPO_HINT =
   '토큰의 저장소 선택이 "All repositories"인지, 대상 저장소가 개인 계정 소유인지 확인하세요(조직 저장소는 대상이 아닙니다).';
 
@@ -52,8 +52,8 @@ export async function githubCheck(
       KEY,
       NAME,
       'warn',
-      '꺼짐 — 이슈 에이전트·질의를 쓸 수 없습니다',
-      `.env에 ISSUE_ENABLED=true, GITHUB_TOKEN을 넣고 재시작하세요. ${TOKEN_HOWTO}`,
+      '비활성 — 이슈 에이전트와 리서치를 쓸 수 없습니다',
+      `설정 → GitHub 연결에서 토큰을 연결하고 이슈 에이전트를 활성화하세요. ${TOKEN_HOWTO}`,
     );
   }
   if (issue.label.trim() === '') {
@@ -66,7 +66,7 @@ export async function githubCheck(
     );
   }
   if (github.token === null) {
-    return check(KEY, NAME, 'fail', '토큰이 비어 있습니다 (GITHUB_TOKEN)', TOKEN_HOWTO);
+    return check(KEY, NAME, 'fail', '토큰이 없습니다', TOKEN_HOWTO);
   }
   const detail: string[] = [];
   const hints = new Hints();
@@ -250,7 +250,7 @@ function expiryNote(header: string | null, now: Date, detail: string[], hints: H
     sev.fail();
   } else if (days <= TOKEN_EXPIRY_WARN_DAYS) {
     detail.push(`토큰 만료 임박: ${date} (남은 ${days}일)`);
-    hints.add(`만료 전에 토큰을 재발급해 .env의 GITHUB_TOKEN을 교체하고 재시작하세요. ${TOKEN_HOWTO}`);
+    hints.add(`만료 전에 토큰을 재발급해 설정 → GitHub 연결에서 교체하세요. ${TOKEN_HOWTO}`);
     sev.warn();
   } else {
     detail.push(`토큰 만료일 ${date} (남은 ${days}일)`);

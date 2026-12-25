@@ -3,7 +3,7 @@ import type { PullStatus } from './ci.ts';
 import { type GitHubClientOptions, GitHubHttp } from './github-http.ts';
 import type { Issue } from './github-issues.ts';
 import type { MergeOptions, MergeOutcome, PullRequestRef } from './github-pulls.ts';
-import type { Probe, Project, RepoList } from './github-repos.ts';
+import type { Account, Probe, Project, RepoList } from './github-repos.ts';
 import type { MergeMethod } from './project-settings.ts';
 
 /** 병합 방식(GitHub `merge_method`). 정의는 프로젝트 설정 쪽 한 곳(`project-settings.ts`)이다. */
@@ -30,6 +30,11 @@ export class GitHubClient {
   /** 토큰이 설정돼 있는지(값은 내보내지 않는다). */
   hasToken(): boolean {
     return this.#c.hasToken();
+  }
+
+  /** 토큰의 계정과 만료일. 토큰이 무효면 예외(UNAUTHORIZED). */
+  me(): Promise<Account> {
+    return this.#c.repos.me();
   }
 
   project(repo: string): Promise<Project> {

@@ -66,6 +66,16 @@ export class ProjectsContext {
     this.policy = new ProjectsPolicy(this);
   }
 
+  /** 토큰이 바뀌었다: 옛 토큰으로 읽은 저장소 정보와 목록을 버린다. */
+  forget(): void {
+    this.projectCache.clear();
+    this.deployCache.clear();
+    this.projectLookups.clear();
+    this.repoCache = null;
+    this.repoFailure = null;
+    this.lastAttemptAt = 0;
+  }
+
   setOnAdded(onAdded: () => void): void {
     this.onAdded = onAdded;
   }

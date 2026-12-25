@@ -9,6 +9,7 @@
 .scr-home #alerts { display: flex; flex-direction: column; gap: 8px; }
 .scr-home #alerts:empty { display: none; }
 .scr-home #alerts .callout { align-items: center; }
+.scr-home #issueActive .callout { margin-bottom: 10px; }
 .scr-home #alerts .callout > span:not(.ic) { min-width: 0; overflow-wrap: anywhere; }   /* 설정 키처럼 긴 낱말이 「연동 확인」을 화면 밖으로 밀지 않게(390px) */
 .scr-home #alerts .callout a { margin-left: auto; white-space: nowrap; font-weight: 600; }
 .scr-home .prow { display: flex; align-items: center; gap: 8px; padding: 8px 2px; border-bottom: 1px solid var(--line); font-size: 13px; }

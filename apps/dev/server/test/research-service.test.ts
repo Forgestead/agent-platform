@@ -97,7 +97,7 @@ describe('질의 접수', () => {
   test('꺼져 있으면 받지 않는다(질의 설정 또는 이슈 에이전트 설정)', async () => {
     h = researchHarness({ env: { RESEARCH_ENABLED: 'false' } });
     expect(h.service.enabled).toBe(false);
-    await expect(h.service.submit({ question: '목록', projects: ['batch'] })).rejects.toThrow('질의 워크플로우가 비활성 상태입니다');
+    await expect(h.service.submit({ question: '목록', projects: ['batch'] })).rejects.toThrow('리서치가 비활성 상태입니다');
     expect(() => h.service.stageAttachment(png())).toThrow('질의 워크플로우가 비활성 상태입니다.');
     h.close();
     h = researchHarness({ env: { ISSUE_ENABLED: 'false' } });

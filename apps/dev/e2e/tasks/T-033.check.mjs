@@ -124,7 +124,7 @@ const browser = await chromium.launch({ channel: 'chrome' });
   await page.click('#btnList');
   await page.waitForFunction(() => document.querySelector('#ilNote').textContent.length > 0, null, { timeout: 8000 });
   const note = await page.textContent('#ilNote');
-  check(/GITHUB_TOKEN/.test(note), '실제 응답: 왼쪽 위 토큰 안내 ' + note);
+  check(/GitHub 토큰이 없습니다/.test(note), '실제 응답: 왼쪽 위 토큰 안내 ' + note);
   const row = await page.textContent('#ilRepos .ilx-repo');
   check(/★/.test(row) && /qa-group\/qa-sample/.test(row), '실제 응답: qa-group/qa-sample ★ ' + row.trim().replace(/\s+/g, ' '));
   await page.waitForTimeout(1200);

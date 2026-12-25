@@ -126,8 +126,8 @@ export function Home(_props: ScreenProps) {
           <span>
             아직 설정하지 않은 항목이 있습니다: <b>{setup.join(' · ')}</b>
           </span>
-          <a className="btn sm" href={appUrl('/settings#s=system')}>
-            설치 점검 열기
+          <a className="btn sm" href={appUrl('/settings#s=github')}>
+            GitHub 연결하기
           </a>
         </div>
       ) : null}

@@ -345,7 +345,7 @@ describe('자동 병합이 돌지 않는 까닭(autoMergeNote)', () => {
 
   test('까닭의 차례: 이슈 에이전트 → PR 만들기 → PR 뒤 자동화 → 리뷰 → 손상된 값 → 하루 상한 0(켬일 때만)', () => {
     const { d, settings, a } = ready();
-    expect(autoMergeNote({ enabled: false, createPr: false }, a)).toStartWith('이슈 에이전트가 꺼져 있습니다');
+    expect(autoMergeNote({ enabled: false, createPr: false }, a)).toStartWith('이슈 에이전트가 비활성 상태입니다');
     expect(autoMergeNote({ enabled: true, createPr: false }, a)).toStartWith('PR을 만들지 않는 설치입니다(ISSUE_CREATE_PR=false)');
     a.setPrAutomation(false);
     expect(autoMergeNote(on, a)).toBe('PR 뒤 자동화가 꺼져 있습니다 — 자동 병합 관문이 돌지 않습니다');

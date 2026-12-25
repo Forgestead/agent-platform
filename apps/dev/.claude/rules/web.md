@@ -191,7 +191,7 @@ id 와 클래스는 옛 화면과 같게 둔다. e2e 가 같은 선택자로 보
 | `/workspace` | Alt+4  | 작업 공간          |
 | `/settings`  | Alt+5  | 탭 이름 「설정」   |
 
-- 설정의 구획은 `#s=system|agent|projects|automation|skills|mcp` 로 고른다.
+- 설정의 구획은 `#s=system|github|agent|projects|automation|skills|mcp` 로 고른다.
 - 프로젝트 설정은 `#s=projects&p=owner%2Frepo` 다.
 - 상단바 단축키: 알림함 Alt+N, 플랫폼 관리 Alt+M, 테마 Alt+T.
 - 셸 단축키의 글쇠는 `altShortcutKey` 가 판별한다. 세 플랫폼이 함께 쓴다.
@@ -455,7 +455,7 @@ PR 리뷰 칸(3.6.0)은 아래와 같다.
 
 구획은 주소 `#s=<구획>` 이 고른다.
 
-- 구획: system, agent, projects, automation, skills, mcp.
+- 구획: system, github, agent, projects, automation, skills, mcp.
 - 없거나 모르는 값이면 system 이다.
 - `#` 뒤는 질의 문자열로 읽는다. 구획 안에서 더 고른 것을 `&` 로 함께 싣는다.
   - 코드: `sectionOf`.

@@ -48,7 +48,7 @@ function setup(opts: { createPr?: boolean; enabled?: boolean } = {}) {
     projects,
     automation,
     verify,
-    enabled: opts.enabled ?? true,
+    enabled: () => opts.enabled ?? true,
     createPr: opts.createPr ?? true,
     policy,
     stats: (days) => automationStats(db, days, NOW),
@@ -546,7 +546,7 @@ describe('자동 병합 설정 API(3.7.0)', () => {
 
   test('조회의 autoMergeNote: 모드 끔이면 null, 돌 수 있으면 null, 아니면 이유', async () => {
     const off = setup({ enabled: false });
-    expect((await off.call('GET', '/api/issue-automation')).body.autoMergeNote).toStartWith('이슈 에이전트가 꺼져 있습니다(ISSUE_ENABLED)');
+    expect((await off.call('GET', '/api/issue-automation')).body.autoMergeNote).toStartWith('이슈 에이전트가 비활성 상태입니다');
     database.close();
     const { call, page } = setup();
     await page('/api/issue-automation', { which: 'pr', on: 'true' });

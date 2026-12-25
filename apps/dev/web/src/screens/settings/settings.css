@@ -165,3 +165,6 @@
 .scr-settings .psAmNotes { margin: -4px 0 8px; color: var(--warn); }
 .scr-settings .psAmNotes .hint { color: inherit; overflow-wrap: anywhere; }
 .scr-settings #psSuggest { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; margin-bottom: 8px; }
+
+/* GitHub 연결 */
+.scr-settings .ghSteps { margin: 10px 0; padding-left: 20px; display: grid; gap: 4px; font-size: 13px; color: var(--text2); overflow-wrap: anywhere; }

@@ -19,7 +19,7 @@ import type { PrReviewStore } from './review-store.ts';
 import type { IssueSessionStore } from './session-store.ts';
 import type { VerifyService } from './verify.ts';
 
-export const DISABLED = '이슈 에이전트가 비활성 상태입니다 (ISSUE_ENABLED=false).';
+export const DISABLED = '이슈 에이전트가 비활성 상태입니다. 설정 → GitHub 연결에서 활성화하세요.';
 
 /** 검증(플랫폼 검사 + 리뷰어 프롬프트). */
 export type IssueVerifier = Pick<VerifyService, 'enabled' | 'runChecks' | 'reviewerPrompt' | 'runCommand' | 'configuredCommand'>;

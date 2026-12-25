@@ -13,7 +13,7 @@ import { toast } from '../../ui/toast.tsx';
  */
 const GH_URL_PREFIX = 'https://github.com/';
 const BLOCK_FAIL = '현재 대상 프로젝트를 불러오지 못해 저장할 수 없습니다. 창을 닫고 다시 열어 주세요.';
-const BLOCK_OFF = '이슈 에이전트가 꺼져 있어(ISSUE_ENABLED) 대상 프로젝트를 바꿀 수 없습니다.';
+const BLOCK_OFF = '이슈 에이전트가 비활성 상태라 대상 프로젝트를 바꿀 수 없습니다. GitHub 연결에서 활성화하세요.';
 
 interface Loaded {
   readonly repos: readonly RepoListItem[] | null;

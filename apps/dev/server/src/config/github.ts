@@ -1,7 +1,7 @@
 import { isBlank } from '@forgestead/agent-core/config/env.ts';
 
 /**
- * GitHub 연동 설정. 토큰은 fine-grained PAT 이고 `.env` 의 `GITHUB_TOKEN` 에만 둔다.
+ * GitHub 연동 설정. 토큰은 fine-grained PAT 이고 `.env` 의 `GITHUB_TOKEN` 에만 둔다(화면에서 넣어도 여기에 적는다 — `github-connection.ts`).
  * 토큰이 비어도 기동된다(설치 점검이 원인을 알려 준다). **토큰을 로그·오류 글·응답에 싣지 말 것.**
  */
 export interface GitHubConfig {

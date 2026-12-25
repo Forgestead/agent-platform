@@ -132,6 +132,11 @@ export class IssueAgentService {
     return this.#c.queue.anyBusy();
   }
 
+  /** 끄면 안 되는 일이 있는가: 도는 세션 작업과 선분석. */
+  working(): boolean {
+    return this.#c.queue.anyBusy() || this.#c.prefetchBusy;
+  }
+
   /** 지금 에이전트가 돌고 있는 세션의 실행 정보(모델·노력·단계·시작 시각). */
   runningInfo(): Map<number, RunInfo> {
     return this.#c.view.runningInfo();

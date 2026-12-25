@@ -7,6 +7,7 @@ import { Shown } from '../../lib/awake.tsx';
 import type { ScreenProps } from '../../shell/screen-views.tsx';
 import { AgentCard } from './AgentCard.tsx';
 import { AutomationCard } from './AutomationCard.tsx';
+import { GitHubCard } from './GitHubCard.tsx';
 import { McpCard } from './McpCard.tsx';
 import { PortsCard } from './PortsCard.tsx';
 import { ProjectsCard } from './ProjectsCard.tsx';
@@ -43,6 +44,8 @@ export function Settings({ hash }: ScreenProps) {
             <PortsCard reload={reload + ports} />
           </>
         );
+      case 'github':
+        return <GitHubCard />;
       case 'agent':
         return <AgentCard reload={reload} />;
       case 'projects':

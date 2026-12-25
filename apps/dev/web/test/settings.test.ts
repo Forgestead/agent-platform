@@ -76,7 +76,7 @@ describe('설정 화면의 글 만들기', () => {
 
 describe('설정 구획', () => {
   test('주소의 #s= 로 구획을 선택하고, 없거나 모르면 시스템', () => {
-    expect(SECTIONS.map((s) => s.id)).toEqual(['system', 'agent', 'projects', 'automation', 'skills', 'mcp']);
+    expect(SECTIONS.map((s) => s.id)).toEqual(['system', 'github', 'agent', 'projects', 'automation', 'skills', 'mcp']);
     expect(sectionOf('')).toBe('system');
     expect(sectionOf('#s=mcp')).toBe('mcp');
     expect(sectionOf('#s=projects&p=a%2Fb')).toBe('projects');

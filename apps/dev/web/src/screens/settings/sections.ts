@@ -4,6 +4,7 @@
  */
 export const SECTIONS = [
   { id: 'system', label: '시스템' },
+  { id: 'github', label: 'GitHub 연결' },
   { id: 'agent', label: '에이전트' },
   { id: 'projects', label: '대상 프로젝트' },
   { id: 'automation', label: '이슈 자동화' },
