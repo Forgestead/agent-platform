@@ -141,7 +141,7 @@ function VideoRow({
   return (
     <li className="ch-video">
       <a className="ch-thumb" href={v.youtube.url} target="_blank" rel="noreferrer" aria-label={`유튜브에서 보기: ${v.title}`}>
-        {noPoster ? (
+        {noPoster || v.posterUrl === null ? (
           SCREEN_ICONS.channel()
         ) : (
           // 같은 편을 다시 만들면 주소가 같아 옛 그림이 보이지 않게 길이를 붙인다
@@ -159,7 +159,8 @@ function VideoRow({
         </div>
         <div className="lec-meta">
           <a href={appUrl(screenPath({ screen: 'upload', projectId: v.projectId }))} onClick={onLink}>
-            {v.projectName} {v.number}편
+            {v.projectName}
+            {v.number !== null && ` ${v.number}편`}
           </a>
           <span>{ago(v.youtube.uploadedAt)} 업로드</span>
           {connected && !gone && <span>{statsLine(stats)}</span>}

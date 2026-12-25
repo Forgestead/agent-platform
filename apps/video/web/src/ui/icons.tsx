@@ -122,14 +122,7 @@ export const Doc = () => (
   </svg>
 );
 
-/** 마무리(깃발). */
-export const Flag = () => (
-  <svg {...base}>
-    <path d="M5 21V4M5 4h11l-2 4 2 4H5" />
-  </svg>
-);
-
-/** 강의 영상(재생 단추가 든 화면). */
+/** 영상(재생 단추가 든 화면). */
 export const Video = () => (
   <svg {...base}>
     <rect x="3" y="5" width="18" height="14" rx="2" />
@@ -169,7 +162,7 @@ export const SCREEN_ICONS = {
   plan: Plan,
   script: Script,
   scenes: Scenes,
-  finish: Flag,
+  finish: Video,
   topics: Plan,
   lecture: Video,
   upload: Upload,

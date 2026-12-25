@@ -9,7 +9,7 @@ import { toast, toastError } from '../../ui/toast.tsx';
 import { YouTubeCard } from '../lecture/YouTubeCard.tsx';
 
 /**
- * 설정: 강의 영상의 Google 값(목소리 키, 유튜브 OAuth 클라이언트)과 유튜브 연결. 화면에서 넣은 값이 `.env` 보다 먼저다.
+ * 설정: 영상 제작에 쓰는 Google 값(목소리 키, 유튜브 OAuth 클라이언트)과 유튜브 연결. 화면에서 넣은 값이 `.env` 보다 먼저다.
  * 비밀 값(목소리 키, 보안 비밀)은 서버가 돌려주지 않으므로 칸은 늘 비어 있고, 저장 여부와 출처만 보인다.
  */
 export function Settings() {
@@ -37,7 +37,7 @@ export function Settings() {
     <>
       <div className="head">
         <h1>설정</h1>
-        <span className="sub">강의 영상의 AI 목소리와 유튜브 올리기에 쓰는 Google 값</span>
+        <span className="sub">AI 목소리와 유튜브 업로드에 쓰는 Google 값</span>
       </div>
       {google.error !== null && <div className="callout err">{google.error}</div>}
       {google.data === null ? (

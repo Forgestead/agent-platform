@@ -1,12 +1,22 @@
-import { EPISODE_STATUS_LABELS, type EpisodeView, PRIVACY_LABELS, type VideoStats } from '@api/lecture.ts';
+import { type EpisodeView, PRIVACY_LABELS, type VideoStats } from '@api/lecture.ts';
 import { appUrl } from '@forgestead/contract/base.ts';
 import { useState } from 'react';
 
 import { api } from '../../lib/api.ts';
 import { seconds } from '../../lib/format.ts';
-import { ACTION_LABELS, actionsOn, type EpisodeAction, type EpisodeScreen, isBusy, isPrimary, statsLine } from '../../lib/lecture.ts';
+import {
+  actionLabel,
+  actionsOn,
+  type EpisodeAction,
+  type EpisodeScreen,
+  isBusy,
+  isPrimary,
+  statsLine,
+  statusLabel,
+} from '../../lib/lecture.ts';
 import { confirmAsk } from '../../ui/confirm.tsx';
 import { toastError } from '../../ui/toast.tsx';
+import { OwnVideoButton } from '../finish/OwnVideo.tsx';
 import { askPrivacy, YouTubeEdit } from './YouTubeEdit.tsx';
 
 const STATUS_CLASS: Readonly<Record<EpisodeView['status'], string>> = {
@@ -21,7 +31,7 @@ const STATUS_CLASS: Readonly<Record<EpisodeView['status'], string>> = {
 };
 
 /**
- * 편 카드. 「영상 만들기」에서는 대본과 영상, 「업로드」에서는 유튜브의 공개 범위와 고치기, 통계를 맡는다. 영상 미리 보기는 둘 다 있다.
+ * 영상 카드(강의의 편이나 대본으로 만든 영상). 「제작」에서는 대본과 영상, 「업로드」에서는 유튜브의 공개 범위와 고치기, 통계를 맡는다. 영상 미리 보기는 둘 다 있다.
  */
 export function EpisodeCard({
   ep,
@@ -37,6 +47,7 @@ export function EpisodeCard({
   const [open, setOpen] = useState(false);
   const actions = actionsOn(screen, ep, connected);
   const upload = screen === 'upload';
+  const single = ep.source === 'SCRIPT';
   const run = async (a: EpisodeAction) => {
     try {
       if (a === 'publish' || a === 'unpublish') {
@@ -46,7 +57,9 @@ export function EpisodeCard({
       } else if (a === 'rewrite') {
         if (
           ep.visual === null ||
-          (await confirmAsk('대본을 다시 생성할까요?', '현재 대본과 화면 구성을 새로 만든 것으로 바꿉니다.', '다시 생성', 'plain'))
+          (await (single
+            ? confirmAsk('화면을 다시 구성할까요?', '승인한 대본으로 화면 구성과 영상을 새로 만듭니다.', '다시 구성', 'plain')
+            : confirmAsk('대본을 다시 생성할까요?', '현재 대본과 화면 구성을 새로 만든 것으로 바꿉니다.', '다시 생성', 'plain')))
         ) {
           await api.writeEpisode(ep.id);
         }
@@ -70,21 +83,25 @@ export function EpisodeCard({
   return (
     <article className="card lec-ep">
       <div className="row lec-ep-head">
-        <span className="lec-no">{ep.number}편</span>
-        <b className="lec-title">{ep.visual?.title ?? ep.title}</b>
-        <span className={`badge ${STATUS_CLASS[ep.status]}`}>{EPISODE_STATUS_LABELS[ep.status]}</span>
+        {!single && <span className="lec-no">{ep.number}편</span>}
+        <b className="lec-title">{ep.ownVideo ? ep.title : (ep.visual?.title ?? ep.title)}</b>
+        <span className={`badge ${STATUS_CLASS[ep.status]}`}>{statusLabel(ep)}</span>
+        {ep.ownVideo && <span className="badge gray">업로드한 파일</span>}
         {upload && ep.youtube !== null && <span className="badge gray">{PRIVACY_LABELS[ep.youtube.privacy]}</span>}
       </div>
       {!upload && <p className="hint">{ep.goal}</p>}
       <div className="lec-meta">
-        {!upload && <span>목표 {seconds(ep.targetSec)}</span>}
-        {!upload && ep.narrationChars > 0 && <span>내레이션 {ep.narrationChars.toLocaleString('ko-KR')}자</span>}
+        {!upload && !single && <span>목표 {seconds(ep.targetSec)}</span>}
+        {!upload && !ep.ownVideo && ep.narrationChars > 0 && <span>내레이션 {ep.narrationChars.toLocaleString('ko-KR')}자</span>}
         {ep.videoSec !== null && <span>영상 {seconds(Math.round(ep.videoSec))}</span>}
-        {!upload && ep.covers.length > 0 && <span>다루는 내용: {ep.covers.join(', ')}</span>}
+        {!upload && !single && ep.covers.length > 0 && <span>다루는 내용: {ep.covers.join(', ')}</span>}
       </div>
       {ep.error !== null && ep.status === 'FAILED' && <div className="callout err">{ep.error}</div>}
       {upload && ep.youtube?.thumbnailError != null && (
         <div className="callout warn">썸네일을 적용하지 못했습니다: {ep.youtube.thumbnailError}</div>
+      )}
+      {upload && ep.ownVideo && ep.youtube !== null && ep.youtube.privacy !== 'public' && (
+        <p className="hint">AI로 만들거나 합성한 장면이 있으면 공개하기 전에 YouTube 스튜디오의 영상 세부정보에서 표시하세요.</p>
       )}
       {upload && ep.youtube !== null && (
         <div className="lec-yt-line">
@@ -97,9 +114,10 @@ export function EpisodeCard({
       <div className="row lec-actions">
         {actions.map((a) => (
           <button key={a} className={`btn sm${isPrimary(a, ep) ? ' primary' : ''}`} onClick={() => void run(a)}>
-            {ACTION_LABELS[a]}
+            {actionLabel(a, ep)}
           </button>
         ))}
+        {!upload && !isBusy(ep) && <OwnVideoButton projectId={ep.projectId} episodeId={ep.id} hasVideo={ep.videoSec !== null} />}
         {isBusy(ep) && <span className="hint">진행 상황은 작업 목록(Alt+J)에서 볼 수 있습니다.</span>}
         <span className="sp" />
         {(ep.videoUrl !== null || ep.visual !== null) && (
@@ -123,13 +141,13 @@ function EpisodeDetail({ ep, upload }: { readonly ep: EpisodeView; readonly uplo
         <video
           className="lec-video"
           src={appUrl(`${ep.videoUrl}?v=${ep.videoSec ?? 0}`)}
-          poster={appUrl(`${ep.videoUrl.replace(/episode\.mp4$/, 'poster.png')}?v=${ep.videoSec ?? 0}`)}
+          poster={ep.posterUrl === null ? undefined : appUrl(`${ep.posterUrl}?v=${ep.videoSec ?? 0}`)}
           controls
           preload="metadata"
         />
       )}
       {upload && ep.youtube !== null && <YouTubeEdit episodeId={ep.id} />}
-      {!upload && narration.length > 0 && (
+      {!upload && !ep.ownVideo && narration.length > 0 && (
         <details>
           <summary>내레이션({narration.length}장면)</summary>
           <ol className="lec-narr">

@@ -138,7 +138,15 @@ function episodeTurns(s: Services, p: ProjectRow): Turn[] {
     const title = e.source === 'SCRIPT' ? e.title : `${e.number}편: ${e.title}`;
     const at = e.createdAt.toISOString();
     if (e.status === 'WRITTEN' && p.approveScripts) {
-      return [{ ...base(e.source === 'SCRIPT' ? 'finish' : 'lecture'), id: `script-${e.id}-${e.jobId ?? 0}`, title, at, ask: '대본 승인' }];
+      return [
+        {
+          ...base(e.source === 'SCRIPT' ? 'finish' : 'lecture'),
+          id: `script-${e.id}-${e.jobId ?? 0}`,
+          title,
+          at,
+          ask: e.source === 'SCRIPT' ? '화면 구성 승인' : '대본 승인',
+        },
+      ];
     }
     if (e.status === 'UPLOADED' && (e.youtubePrivacy ?? 'private') === 'private') {
       return [{ ...base('upload'), id: `publish-${e.id}`, title, at: (e.uploadedAt ?? e.createdAt).toISOString(), ask: '영상 공개 확인' }];

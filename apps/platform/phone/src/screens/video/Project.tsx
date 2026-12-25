@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { type Polled, usePoll } from '../../lib/poll.ts';
 import { href } from '../../lib/route.ts';
 import {
+  productionWaiting,
   type StageName,
   stageOfView,
   videoJobKind,
@@ -14,7 +15,7 @@ import {
 import { useHub } from '../../ui/hub-context.tsx';
 import { Act, Head, Loaded, Row, Section, Tabs } from '../../ui/parts.tsx';
 import { VideoChat } from './Chat.tsx';
-import { LectureView } from './Lecture.tsx';
+import { LectureView, SingleView } from './Lecture.tsx';
 import { Stages } from './Stages.tsx';
 import { uploadFiles } from './upload.ts';
 
@@ -64,7 +65,10 @@ function Results({
   // 강의도 기획, 대본, 장면을 쓸 수 있으므로 판이 있으면 둘 다 고를 수 있게 한다
   const [picked, setPicked] = useState<'lecture' | 'stages' | null>(first === null ? null : first === 'lecture' ? 'lecture' : 'stages');
   const hasStages = project !== null && Object.values(project.stages).some((s) => s !== null);
-  const view = picked ?? (project?.category === 'LECTURE' ? 'lecture' : 'stages');
+  const lecture = project?.category === 'LECTURE';
+  // 대본을 승인하면 볼 것은 영상이다(제작 방식 고르기, 만든 영상)
+  const made = project !== null && (productionWaiting(project) || (project.lecture?.episodes ?? 0) > 0);
+  const view = picked ?? (lecture || made ? 'lecture' : 'stages');
   const onStage = useCallback((s: StageName) => onSeen(viewOfStage(s)), [onSeen]);
   useEffect(() => {
     if (project !== null && view === 'lecture') {
@@ -85,17 +89,19 @@ function Results({
                 tone="run"
               />
             )}
-            {(d.project.category !== 'LECTURE' || hasStages) && (
+            {(!lecture || hasStages) && (
               <div className="segments" role="radiogroup" aria-label="보기">
                 <button role="radio" aria-checked={view === 'lecture'} onClick={() => setPicked('lecture')}>
-                  강의 편
+                  {lecture ? '강의 편' : '영상'}
                 </button>
                 <button role="radio" aria-checked={view === 'stages'} onClick={() => setPicked('stages')}>
                   기획, 대본, 장면
                 </button>
               </div>
             )}
-            {view === 'lecture' ? (
+            {view === 'lecture' && (!lecture || productionWaiting(d.project)) ? (
+              <SingleView project={d.project} reloadProject={poll.reload} />
+            ) : view === 'lecture' ? (
               <LectureView project={id} notes={d.briefs.length} busy={d.project.activeJob !== null} reloadProject={poll.reload} />
             ) : (
               <Stages project={d.project} first={first === null ? null : stageOfView(first)} onStage={onStage} />

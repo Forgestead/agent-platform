@@ -1,6 +1,6 @@
 # Video Agent - Claude 작업 가이드
 
-Video Agent 는 유튜브 영상의 기획, 대본, 장면을 Claude 와 함께 만드는 개인 설치형 플랫폼이다.
+Video Agent 는 유튜브 영상을 주제 후보부터 기획, 대본, 제작, 업로드까지 Claude 와 함께 만드는 개인 설치형 플랫폼이다.
 이 문서는 이 저장소에서 작업하는 Claude 와 사람이 먼저 알아야 할 것만 적는다. 쓰는 법은 `README.md` 에 있다.
 
 ## 확인 명령
@@ -56,6 +56,10 @@ cd server && bun run lint && cd ../web && bun run lint  # 포맷, 린트(core li
   거부하는 데 쓰지 않는다.
 - 단계 전이(실행, 승인, 피드백, 낡음)는 `src/stage/machine.ts` 의 순수 함수가 정한다. 서비스와 화면은 그 결과
   (`StageView.actions` 의 거절 이유)를 그대로 쓰고 같은 판단을 다시 하지 않는다.
+- 제작 방식(`project.production`)이 대본 다음을 정한다: `SHOOT` 이면 장면, `AI` 면 영상 작업(`src/lecture/production.ts`), null 이면
+  사람이 고를 때까지 기다린다. 대본으로 만든 영상과 사람이 넣은 완성 파일도 강의의 편과 같은 `episode` 행(`source` 가 `SCRIPT`,
+  프로젝트에 하나)이라 업로드, 채널, 통계가 한 길이다. 이 행에는 편 번호를 보이지 않는다.
+- 완성 파일은 조각으로 나눠 받아 디스크에 바로 쓴다(`src/upload/own-video.ts`). 큰 파일 때문에 요청 본문 상한을 올리지 않는다.
 - 프로젝트 설정(분류, 목표 길이)을 바꿀 수 있는지도 `machine.ts` 의 `decideSettings` 가 정한다(단계 작업이 줄에 있거나
   돌면 409). 분류는 `src/api/stage-data.ts` 의 `CATEGORIES` 와 라벨 표, Claude 에게 가는 지침은 `src/jobs/prompts.ts` 의
   `CATEGORY_GUIDES` 에 더한다. 프로젝트 이름과 코멘트의 길이, 목표 길이의 범위와 허용 폭, 코멘트 다듬기는

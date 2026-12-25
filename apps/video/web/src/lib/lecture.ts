@@ -1,7 +1,16 @@
-import type { ChannelVideo, EpisodeView, Privacy, SettingSource, VideoStats } from '@api/lecture.ts';
+import {
+  type ChannelVideo,
+  EPISODE_MAX_SEC,
+  EPISODE_STATUS_LABELS,
+  type EpisodeStatus,
+  type EpisodeView,
+  type Privacy,
+  type SettingSource,
+  type VideoStats,
+} from '@api/lecture.ts';
 
 /**
- * 강의 영상 화면의 판단(순수 함수, `test/lecture.test.ts`). 서버가 같은 조건을 409 로 막으므로 여기서는 보일 단추만 고른다.
+ * 영상 카드(강의의 편, 대본으로 만든 영상)와 채널 화면의 판단(순수 함수, `test/lecture.test.ts`). 서버가 같은 조건을 409 로 막으므로 여기서는 보일 단추만 고른다.
  */
 
 /** 편 카드의 단추. */
@@ -16,6 +25,31 @@ export const ACTION_LABELS: Readonly<Record<EpisodeAction, string>> = {
   publish: '공개로 전환',
   unpublish: '비공개로 전환',
 };
+
+/** 대본으로 만드는 영상은 대본이 이미 승인된 것이라 새로 만드는 것은 화면 구성이다. */
+const SCRIPT_ACTION_LABELS: Readonly<Partial<Record<EpisodeAction, string>>> = {
+  approve: '승인하고 영상 생성',
+  rewrite: '화면 다시 구성',
+};
+const SCRIPT_STATUS_LABELS: Readonly<Partial<Record<EpisodeStatus, string>>> = {
+  PLANNED: '제작 전',
+  WRITING: '화면 구성 중',
+  WRITTEN: '화면 구성 완료',
+};
+
+export function actionLabel(a: EpisodeAction, ep: EpisodeView): string {
+  return (
+    (ep.source === 'SCRIPT' ? SCRIPT_ACTION_LABELS[a] : undefined) ??
+    (ep.ownVideo && a === 'rerender' ? 'AI 영상으로 되돌리기' : ACTION_LABELS[a])
+  );
+}
+
+export function statusLabel(ep: EpisodeView): string {
+  return (ep.source === 'SCRIPT' ? SCRIPT_STATUS_LABELS[ep.status] : undefined) ?? EPISODE_STATUS_LABELS[ep.status];
+}
+
+/** 이보다 긴 대본은 화면 설계 하나에 담기 어렵다(강의의 편도 이 길이까지만 나눈다, 서버 `EPISODE_MAX_SEC`). */
+export const LONG_SCRIPT_SEC = EPISODE_MAX_SEC;
 
 export function isBusy(ep: EpisodeView): boolean {
   return ep.status === 'WRITING' || ep.status === 'RENDERING' || ep.status === 'UPLOADING';
@@ -48,7 +82,8 @@ export function episodeActions(ep: EpisodeView, connected: boolean): EpisodeActi
   if (ep.visual !== null && hasVideo) {
     out.push('rerender');
   }
-  if (ep.status === 'PLANNED' || ep.status === 'FAILED' || ep.visual !== null) {
+  // 사람이 넣은 완성 파일은 다시 쓸 대본이나 화면이 없다
+  if (!ep.ownVideo && (ep.status === 'PLANNED' || ep.status === 'FAILED' || ep.visual !== null)) {
     out.push('rewrite');
   }
   return out;
@@ -59,7 +94,7 @@ export type EpisodeScreen = 'lecture' | 'upload';
 
 const UPLOAD_ACTIONS: ReadonlySet<EpisodeAction> = new Set(['upload', 'reupload', 'publish', 'unpublish']);
 
-/** 단계 화면에서 보일 단추: 유튜브에 하는 일은 「업로드」, 나머지는 「영상 만들기」. */
+/** 단계 화면에서 보일 단추: 유튜브에 하는 일은 「업로드」, 나머지는 「제작」. */
 export function actionsOn(screen: EpisodeScreen, ep: EpisodeView, connected: boolean): EpisodeAction[] {
   return episodeActions(ep, connected).filter((a) => UPLOAD_ACTIONS.has(a) === (screen === 'upload'));
 }

@@ -403,7 +403,29 @@ dialog.prompter::backdrop { background: #000; }
 .prompter .pend { text-align: center; font-size: 16px; color: #8a93a8; }
 .prompter .pline { position: absolute; left: 0; right: 0; height: 0; border-top: 2px solid color-mix(in srgb, var(--accent) 70%, transparent); pointer-events: none; z-index: 1; }
 
-/* ---------- 마무리(screens/finish) ---------- */
+/* ---------- 주제 후보(screens/board/TopicCard) ---------- */
+.topics { display: flex; flex-direction: column; gap: 10px; }
+.topics h2 { margin: 0; font-size: 15px; }
+.topic-list { margin: 0; padding: 0; list-style: none; }
+.topic-list li { display: flex; gap: 8px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.topic-list li:last-child { padding-bottom: 0; }
+.topic-list .topic-form { flex: 1; }
+.topic-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.topic-text p { margin: 2px 0 0; white-space: pre-wrap; }
+.topic-form { display: grid; gap: 8px; min-width: 0; }
+.topic-form .row { gap: 6px; }
+.topic-form .sp { flex: 1; }
+.topics > .link-btn { align-self: flex-start; }
+
+/* ---------- 제작(screens/finish) ---------- */
+.picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 10px; }
+.pick { display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 14px; border: 1px solid var(--line2); border-radius: 12px; background: var(--surface2); color: var(--text); }
+.pick b { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.pick:hover:not(:disabled), .pick[aria-pressed="true"] { border-color: var(--accent); }
+.pick:disabled { opacity: .6; cursor: not-allowed; }
+.own-up { gap: 8px; align-items: center; }
+.own-up progress { width: 120px; accent-color: var(--accent); }
+.close-row { gap: 10px; flex-wrap: wrap; justify-content: space-between; }
 .card.fin { display: flex; flex-direction: column; gap: 10px; }
 .card.fin h2 { gap: 10px; }
 .card.fin .ftitle { font-size: 18px; font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
