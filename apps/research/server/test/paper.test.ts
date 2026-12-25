@@ -337,3 +337,31 @@ test('사용량 한도로 끊긴 점검은 이미 본 문장을 다시 묻지 �
   expect(sentences).not.toContain(lines[0] ?? '');
   expect(asked[0]).toContain(`「${lines[0]}」 근거가 없다`);
 });
+
+test('문제로 정한 문장과 같은 수치를 쓰는 문장은 전에 통과했어도 같은 점검에서 다시 본다', async () => {
+  const s = await setup({ 'paper/main.md': '결론에서 위반율은 0.12로 기준 0.24보다 낮다.\n\n응답 시간은 0.24 초이다.\n' });
+  s.verify(['E1']);
+  const good: Answer = { kind: 'result', evidence: ['E1'] };
+  const asked: string[] = [];
+  s.r.respond(
+    roles({
+      tracer: [
+        check([good, good]),
+        check([{ kind: 'result', ok: false, evidence: ['E1'], note: '반복 수가 없다', request: '반복 수를 적는다' }]),
+        async (request, tools) => {
+          asked.push(request.prompt);
+          await check([{ kind: 'result', ok: false, evidence: ['E1'], note: '여기도 반복 수가 없다', request: '반복 수를 적는다' }])(request, tools);
+        },
+      ],
+      omissions: [noOmissions, noOmissions],
+    }),
+  );
+  expect((await s.run('trace')).counts).toMatchObject({ OK: 2, PROBLEM: 0 });
+  await s.push('paper/main.md', '요약: 위반율이 0.24에서 0.12로 줄었다.\n\n결론에서 위반율은 0.12로 기준 0.24보다 낮다.\n\n응답 시간은 0.24 초이다.\n');
+  expect((await s.run('trace')).counts).toMatchObject({ OK: 1, PROBLEM: 2 });
+  expect(asked).toHaveLength(1);
+  const sentences = /<문장>([\s\S]*)<\/문장>/.exec(asked[0] ?? '')?.[1] ?? '';
+  expect(sentences).toContain('결론에서 위반율은');
+  expect(sentences).not.toContain('응답 시간은');
+  expect(asked[0]).toContain('반복 수가 없다');
+});

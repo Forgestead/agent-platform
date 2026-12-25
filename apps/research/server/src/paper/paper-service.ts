@@ -9,7 +9,7 @@ import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 
 import { HARNESS_JOB_LABELS } from '../api/harness.ts';
 import type { Omission, PaperVersionView, PaperView, PassKind, ReviewResult, TraceResult } from '../api/paper.ts';
-import type { PaperPassRow, ReferenceRow } from '../db/schema.ts';
+import type { PaperCheckRow, PaperPassRow, ReferenceRow } from '../db/schema.ts';
 import { ConflictError } from '../errors.ts';
 import { agentGuide, type HarnessContext, mainSnapshot, runAgent } from '../harness/agent-run.ts';
 import { PATHS } from '../harness/governance.ts';
@@ -18,7 +18,7 @@ import { atMain } from '../harness/main-tree.ts';
 import { systemPrompt } from '../harness/prompts.ts';
 import type { GovernanceSnapshot } from '../harness/snapshot.ts';
 import { atDesk } from './desk.ts';
-import { isPaperText, manuscriptDigest, type PaperFile, type Sentence, sentencesOf, withoutNotes } from './manuscript.ts';
+import { claimNumbers, isPaperText, manuscriptDigest, type PaperFile, type Sentence, sentencesOf, withoutNotes } from './manuscript.ts';
 import { omissionsPrompt, REVIEW_SYSTEM, reviewPrompt, traceNotice, tracePrompt } from './paper-prompts.ts';
 import { answerProblem, toCheck } from './paper-rules.ts';
 import type { PaperStore } from './paper-store.ts';
@@ -55,6 +55,34 @@ const BATCH = 30;
 const BEFORE = 3;
 const DAY = 86_400_000;
 const REVIEW_EVERY = 7 * DAY;
+
+/** 점검할 문장과 원고에서의 자리. */
+interface Target {
+  readonly s: Sentence;
+  readonly at: number;
+}
+
+/**
+ * 이번 점검에서 문제로 정한 문장과 수치를 둘 이상 함께 쓰는데 이번에는 보지 않은 문장.
+ * 요약과 결론에 같은 결과를 적으면 한쪽만 문제로 남으므로, 전에 통과한 쪽도 다시 본다.
+ */
+function twinsOf(sentences: readonly Sentence[], checks: readonly PaperCheckRow[], passId: number): Target[] {
+  const by = new Map(checks.map((c) => [c.digest, c]));
+  const bad = sentences.filter((s) => by.get(s.digest)?.passId === passId && by.get(s.digest)?.ok === false).map((s) => new Set(claimNumbers(s.text)));
+  const seen = new Set<string>();
+  return sentences.flatMap((s, at) => {
+    const c = by.get(s.digest);
+    if (c === undefined || c.passId === passId || seen.has(s.digest)) {
+      return [];
+    }
+    const mine = claimNumbers(s.text);
+    if (!bad.some((b) => mine.filter((n) => b.has(n)).length >= 2)) {
+      return [];
+    }
+    seen.add(s.digest);
+    return [{ s, at }];
+  });
+}
 
 /**
  * 원고 점검: 문장마다 근거를 잇고(trace), 투고본만 읽는 심사자에게 읽힌다(review). 둘 다 원고를 쓴 쪽과 다른 새 세션이고 파일을 고치지
@@ -272,10 +300,16 @@ export class PaperService {
       seen.add(v.digest);
       return [{ s: m.sentences[at] as Sentence, at }];
     });
+    let twins: Target[] = [];
     const omissions = await atMain(this.#d.c, { projectId, root, name: 'check', sha: m.sha }, async (tree) => {
       for (let i = 0; i < todo.length; i += BATCH) {
         ctx.emit('INFO', `문장 ${todo.length}개 가운데 ${i + 1}번부터 확인합니다.`);
         await this.#batch(pass, ctx, m, todo.slice(i, i + BATCH), { snap, root, tree });
+      }
+      twins = twinsOf(m.sentences, store.checks(projectId), pass.id);
+      for (let i = 0; i < twins.length; i += BATCH) {
+        ctx.emit('INFO', `문제로 정한 문장과 같은 수치를 쓰는 문장 ${twins.length}개를 같은 잣대로 다시 봅니다.`);
+        await this.#batch(pass, ctx, m, twins.slice(i, i + BATCH), { snap, root, tree });
       }
       return this.#omissions(pass, ctx, m, { snap, root, tree });
     });
@@ -283,7 +317,7 @@ export class PaperService {
     const bad = view.sentences.filter((s) => s.state === 'PROBLEM');
     const result: TraceResult = {
       total: view.sentences.length,
-      checked: todo.length - view.counts.UNCHECKED,
+      checked: todo.length + twins.length - view.counts.UNCHECKED,
       problems: bad.length,
       left: view.counts.UNCHECKED,
       omissions,
@@ -308,7 +342,7 @@ export class PaperService {
     pass: PaperPassRow,
     ctx: JobContext,
     m: Manuscript,
-    todo: readonly { readonly s: Sentence; readonly at: number }[],
+    todo: readonly Target[],
     at: { readonly snap: GovernanceSnapshot; readonly root: string; readonly tree: string },
   ): Promise<void> {
     const { c, store } = this.#d;
