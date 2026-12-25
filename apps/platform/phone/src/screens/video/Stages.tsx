@@ -5,6 +5,7 @@ import { type StageName, STAGES, type StageView, VERSION_STATUS, type VideoProje
 import { useHub } from '../../ui/hub-context.tsx';
 import { Md } from '../../ui/Md.tsx';
 import { Act, Badge, Empty, Loaded, Section } from '../../ui/parts.tsx';
+import { Check } from './Check.tsx';
 
 /** 처음 보일 단계: 가장 뒤의 판이 있는 단계 */
 function latestStage(p: VideoProject): StageName {
@@ -81,6 +82,16 @@ function Stage({ project, stage }: { readonly project: number; readonly stage: S
                 </Badge>
               }
             >
+              {current.check != null && (
+                <Check
+                  check={current.check}
+                  fix={
+                    s.actions.feedback === null
+                      ? (findings) => send(`${at}/versions/${current.id}/fix`, { findings }, '지적을 반영해 다시 만들기 시작했습니다.')
+                      : null
+                  }
+                />
+              )}
               <Loaded from={doc}>{(md) => <Md text={md ?? ''} />}</Loaded>
             </Section>
           )}

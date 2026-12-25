@@ -14,6 +14,7 @@ const version = (over: Partial<VersionView> = {}): VersionView => ({
   jobId: 5,
   createdAt: 0,
   diff: { fromVersion: null, added: 0, removed: 0, changed: 0, items: {} },
+  check: null,
   markdownPath: 'outputs/script-v1.md',
   ...over,
 });

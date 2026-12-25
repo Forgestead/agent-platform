@@ -476,6 +476,17 @@ dialog.prompter::backdrop { background: #000; }
 .lec-ep .hint { margin: 0; }
 .lec-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--muted); }
 .lec-yt-line { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; font-size: 13px; }
+.chk { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 10px 0; }
+.card > .chk { margin: 0; }
+.chk-card > .chk { border: 0; padding: 0; }
+.chk-head, .chk-fix { gap: 8px; flex-wrap: wrap; align-items: center; }
+.chk-head > .sp, .chk-fix > .sp { flex: 1; }
+.chk-sum { flex: 1 1 260px; min-width: 0; }
+.chk-list { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 10px; }
+.chk-list > li { display: flex; gap: 10px; align-items: flex-start; }
+.chk-list input { margin-top: 4px; }
+.chk-item { min-width: 0; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.chk + .lec-toggle { margin-top: 10px; }
 .lec-actions { gap: 6px; flex-wrap: wrap; align-items: center; }
 .lec-detail { display: flex; flex-direction: column; gap: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
 .lec-video { width: 100%; max-width: 720px; aspect-ratio: 16 / 9; background: #000; border-radius: 10px; }

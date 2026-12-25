@@ -88,6 +88,7 @@ async function stageJob(deps: HandlerDeps, job: Job, ctx: JobContext): Promise<u
   ctx.noteRun(run);
   const saved = deps.stages.versionOfJob(job.id);
   if (saved !== null) {
+    deps.stages.afterStageJob(saved);
     return { saved: true, versionId: saved.id, version: saved.version, text: run.text };
   }
   if (asked.size > 0) {

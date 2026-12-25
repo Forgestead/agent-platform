@@ -14,6 +14,7 @@ import {
   statsLine,
   statusLabel,
 } from '../../lib/lecture.ts';
+import { CheckBody } from '../../review/CheckCard.tsx';
 import { confirmAsk } from '../../ui/confirm.tsx';
 import { toastError } from '../../ui/toast.tsx';
 import { OwnVideoButton } from '../finish/OwnVideo.tsx';
@@ -23,6 +24,7 @@ const STATUS_CLASS: Readonly<Record<EpisodeView['status'], string>> = {
   PLANNED: 'gray',
   WRITING: 'run',
   WRITTEN: 'wait',
+  CHECKING: 'run',
   RENDERING: 'run',
   RENDERED: 'info',
   UPLOADING: 'run',
@@ -110,6 +112,17 @@ export function EpisodeCard({
           </a>
           <span className="hint">{statsLine(stats)}</span>
         </div>
+      )}
+      {!upload && !single && !ep.ownVideo && ep.visual !== null && (
+        <CheckBody
+          key={ep.check?.id ?? 0}
+          check={ep.check}
+          nameOf={(id) => ep.visual?.scenes.find((s) => s.id === id)?.heading ?? id}
+          actions={{
+            start: isBusy(ep) ? null : () => api.checkEpisode(ep.id),
+            fix: isBusy(ep) ? null : (picked) => api.fixEpisode(ep.id, picked),
+          }}
+        />
       )}
       <div className="row lec-actions">
         {actions.map((a) => (

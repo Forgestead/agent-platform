@@ -49,6 +49,7 @@ describe('프로젝트의 단계 진행과 잠금', () => {
       uploadFailed: 1,
       topicsWaiting: false,
       scriptsWaiting: 1,
+      checksWaiting: 0,
     });
     // 영상을 다시 만들다 실패했으면 앞 영상이 남아 있어도 「영상 만들기」의 실패다
     const job = h.jobs.insert({ kind: 'RENDER', scope: String(p.id), title: '4편 영상 생성' });

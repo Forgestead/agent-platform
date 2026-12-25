@@ -42,6 +42,13 @@ export function jobDone(job: JobView): JobDone | null {
       error === '' ? '.' : `: ${[...error].length > ERROR_MAX_CHARS ? `${[...error].slice(0, ERROR_MAX_CHARS).join('')}…` : error}`;
     return { ...base, kind: 'err', text: `${job.title} 작업이 실패했습니다${why}` };
   }
+  if (job.kind === 'CHECK') {
+    const found = (job.result as { findings?: unknown } | null)?.findings;
+    // 그사이 내용이 바뀌어 그만둔 검증은 알리지 않는다
+    return typeof found === 'number'
+      ? { ...base, kind: found === 0 ? 'ok' : '', text: `${job.title}: ${found === 0 ? '지적 없음' : `지적 ${found}개`}` }
+      : null;
+  }
   if (job.stage === null) {
     const file = job.title.startsWith(MATERIAL_PREFIX) ? job.title.slice(MATERIAL_PREFIX.length) : null;
     return { ...base, kind: 'ok', text: file === null ? `${job.title} 작업이 끝났습니다.` : `자료 분석이 끝났습니다: ${file}` };

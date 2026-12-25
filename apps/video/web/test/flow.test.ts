@@ -12,6 +12,7 @@ const NONE: LectureProgress = {
   uploadFailed: 0,
   topicsWaiting: false,
   scriptsWaiting: 0,
+  checksWaiting: 0,
 };
 const LOCKED = {
   plan: '자료나 설명을 업로드하면 열립니다.',

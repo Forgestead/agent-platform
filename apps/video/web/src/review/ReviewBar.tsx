@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { api } from '../lib/api.ts';
 import { ago } from '../lib/format.ts';
 import { go } from '../lib/router.ts';
+import { confirmAsk } from '../ui/confirm.tsx';
 import { Check } from '../ui/icons.tsx';
 import { toast, toastError } from '../ui/toast.tsx';
 import { compareMode, useCompareMode } from './Compare.tsx';
@@ -64,6 +65,12 @@ export function ReviewBar(props: { readonly view: StageView; readonly version: V
     .map(([k]) => removedLabel(k));
 
   const approve = async () => {
+    if (
+      version.check?.status === 'RUNNING' &&
+      !(await confirmAsk('검증이 끝나기 전에 승인할까요?', '내용 검증이 아직 실행 중입니다. 결과는 대본 화면에 남습니다.', '승인', 'plain'))
+    ) {
+      return;
+    }
     setBusy(true);
     try {
       const r = await api.approve(view.projectId, stage, version.id);

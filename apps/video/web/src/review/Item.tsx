@@ -84,11 +84,16 @@ function CommentBox({ itemKey }: { readonly itemKey: ItemKey }) {
   const review = useReview();
   const draft = useDrafts(review.version.id).get(itemKey) ?? '';
   const [open, setOpen] = useOpen(`${review.version.id}:${itemKey}`);
-  const saved = review.version.feedback?.comments.find((c) => c.item === itemKey);
+  // 내용 검증의 지적을 반영하면 한 항목에 여럿일 수 있다
+  const saved = review.version.feedback?.comments.filter((c) => c.item === itemKey) ?? [];
   if (!review.editable) {
-    return saved === undefined ? null : (
+    return saved.length === 0 ? null : (
       <div className="cmt">
-        <div className="saved">내 코멘트: {saved.text}</div>
+        {saved.map((c, i) => (
+          <div key={i} className="saved">
+            코멘트: {c.text}
+          </div>
+        ))}
       </div>
     );
   }

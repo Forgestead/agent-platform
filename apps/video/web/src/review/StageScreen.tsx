@@ -13,6 +13,7 @@ import { PlanBody } from '../screens/plan/PlanBody.tsx';
 import { SettingsNotice } from '../screens/plan/SettingsNotice.tsx';
 import { ScenesBody } from '../screens/scenes/ScenesBody.tsx';
 import { ScriptBody } from '../screens/script/ScriptBody.tsx';
+import { ScriptCheck } from '../screens/script/ScriptCheck.tsx';
 import { drawer } from '../shell/drawer-store.ts';
 import { SCREEN_ICONS } from '../ui/icons.tsx';
 import { toast, toastError } from '../ui/toast.tsx';
@@ -98,6 +99,7 @@ export function StageScreen({ detail, screen }: { readonly detail: ProjectDetail
               </a>
             </div>
           )}
+          {stage === 'SCRIPT' && <ScriptCheck view={v} version={version} />}
           <SettingsNotice project={detail.project} view={v} version={version} />
           <Questions projectId={projectId} questions={v.questions} />
           <ReviewContext.Provider value={review}>

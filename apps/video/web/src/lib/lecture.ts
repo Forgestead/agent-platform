@@ -9,6 +9,8 @@ import {
   type VideoStats,
 } from '@api/lecture.ts';
 
+import { needsLook } from './check.ts';
+
 /**
  * 영상 카드(강의의 편, 대본으로 만든 영상)와 채널 화면의 판단(순수 함수, `test/lecture.test.ts`). 서버가 같은 조건을 409 로 막으므로 여기서는 보일 단추만 고른다.
  */
@@ -38,6 +40,9 @@ const SCRIPT_STATUS_LABELS: Readonly<Partial<Record<EpisodeStatus, string>>> = {
 };
 
 export function actionLabel(a: EpisodeAction, ep: EpisodeView): string {
+  if (a === 'approve' && needsLook(ep.check)) {
+    return '그대로 영상 생성';
+  }
   return (
     (ep.source === 'SCRIPT' ? SCRIPT_ACTION_LABELS[a] : undefined) ??
     (ep.ownVideo && a === 'rerender' ? 'AI 영상으로 되돌리기' : ACTION_LABELS[a])
@@ -52,7 +57,7 @@ export function statusLabel(ep: EpisodeView): string {
 export const LONG_SCRIPT_SEC = EPISODE_MAX_SEC;
 
 export function isBusy(ep: EpisodeView): boolean {
-  return ep.status === 'WRITING' || ep.status === 'RENDERING' || ep.status === 'UPLOADING';
+  return ep.status === 'WRITING' || ep.status === 'CHECKING' || ep.status === 'RENDERING' || ep.status === 'UPLOADING';
 }
 
 /**
@@ -101,6 +106,10 @@ export function actionsOn(screen: EpisodeScreen, ep: EpisodeView, connected: boo
 
 /** 다음으로 갈 때 누르는 단추만 강조한다. 이미 만든 것을 다시 만들거나 내리는 단추는 강조하지 않는다. */
 export function isPrimary(a: EpisodeAction, ep: EpisodeView): boolean {
+  // 지적이 있으면 반영하는 단추(검증 결과 안)를 강조한다
+  if (a === 'approve' && ep.check?.status === 'FOUND') {
+    return false;
+  }
   return a === 'rewrite' ? ep.visual === null : a === 'approve' || a === 'upload' || a === 'publish';
 }
 

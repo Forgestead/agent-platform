@@ -16,6 +16,7 @@ import type { FlowView } from '../apps/research/server/src/api/flow.ts';
 import type * as lab from '../apps/research/server/src/api/harness.ts';
 import type * as research from '../apps/research/server/src/api/views.ts';
 import type { ChatTurn } from '../apps/video/server/src/api/chat.ts';
+import type { CheckView } from '../apps/video/server/src/api/check.ts';
 import type * as lecture from '../apps/video/server/src/api/lecture.ts';
 import type * as video from '../apps/video/server/src/api/types.ts';
 
@@ -65,6 +66,7 @@ export type Video = [
   Reads<phoneVideo.VideoJobDetail, video.JobDetail>,
   Reads<phoneVideo.VideoChatTurn, ChatTurn>,
   Reads<phoneVideo.Episode, lecture.EpisodeView>,
+  Reads<phoneVideo.VideoCheck, CheckView>,
   Reads<phoneVideo.LectureSettings, lecture.LectureSettings>,
   Reads<phoneVideo.StageView, video.StageView>,
   Reads<{ readonly connected: boolean }, lecture.YouTubeStatus>,

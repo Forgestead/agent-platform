@@ -1,3 +1,4 @@
+import type { CheckView } from './check.ts';
 import type { EpisodeVisual } from './visual.ts';
 
 /**
@@ -10,19 +11,31 @@ import type { EpisodeVisual } from './visual.ts';
  * - `PLANNED`: 주제만 정했다(화면 설계 전).
  * - `WRITING`: 화면 설계 작업이 줄에 있거나 돈다.
  * - `WRITTEN`: 화면 설계가 있다(대본 승인을 켜면 승인을 기다린다).
+ * - `CHECKING`: 영상을 만들기 전에 내용을 검증한다. 끝나면 `WRITTEN` 으로 돌아가 다음으로 간다.
  * - `RENDERING`: 렌더 작업이 줄에 있거나 돈다.
  * - `RENDERED`: 영상이 나왔다.
  * - `UPLOADING`: 유튜브 올리기 작업이 줄에 있거나 돈다.
  * - `UPLOADED`: 유튜브에 올렸다(공개 여부는 `youtube.privacy`).
  * - `FAILED`: 마지막 작업이 실패했다(`error`).
  */
-export const EPISODE_STATUSES = ['PLANNED', 'WRITING', 'WRITTEN', 'RENDERING', 'RENDERED', 'UPLOADING', 'UPLOADED', 'FAILED'] as const;
+export const EPISODE_STATUSES = [
+  'PLANNED',
+  'WRITING',
+  'WRITTEN',
+  'CHECKING',
+  'RENDERING',
+  'RENDERED',
+  'UPLOADING',
+  'UPLOADED',
+  'FAILED',
+] as const;
 export type EpisodeStatus = (typeof EPISODE_STATUSES)[number];
 
 export const EPISODE_STATUS_LABELS: Readonly<Record<EpisodeStatus, string>> = {
   PLANNED: '주제 확정',
   WRITING: '대본 작성 중',
   WRITTEN: '대본 완료',
+  CHECKING: '내용 검증 중',
   RENDERING: '영상 생성 중',
   RENDERED: '영상 완료',
   UPLOADING: '업로드 중',
@@ -51,6 +64,8 @@ export interface LectureSettings {
   readonly approveTopics: boolean;
   /** 편의 화면 설계 뒤 사람이 승인해야 렌더링한다. */
   readonly approveScripts: boolean;
+  /** 에이전트가 대본을 쓰면 다른 에이전트가 노트, 자료와 대조한다(대본 단계와 편 모두). */
+  readonly checkContent: boolean;
   /** 영상이 나오면 유튜브에 비공개로 올린다(유튜브를 연결했을 때만). */
   readonly autoUpload: boolean;
   /** 과목 이름(유튜브 재생목록 이름). null 이면 프로젝트 이름. */
@@ -90,6 +105,8 @@ export interface EpisodeView extends EpisodeTopic {
   readonly status: EpisodeStatus;
   readonly error: string | null;
   readonly visual: EpisodeVisual | null;
+  /** 지금 대본의 내용 검증. 검증하지 않았거나 완성 파일을 넣은 편이면 null. */
+  readonly check: CheckView | null;
   /** 내레이션 글자 수(공백 제외)와 어림 길이(초). 화면 설계가 없으면 0. */
   readonly narrationChars: number;
   /** 렌더링한 영상의 길이(초). 없으면 null. */

@@ -30,6 +30,7 @@ describe('DB', () => {
       .sort();
     expect(tables).toEqual([
       'asset',
+      'content_check',
       'episode',
       'job',
       'job_event',
@@ -76,6 +77,7 @@ describe('DB', () => {
       'tags',
       'production',
       'closed',
+      'check_content',
     ]);
     expect(columns(db, 'asset')).toContain('comment');
     const p = db.db.insert(schema.project).values({ name: '옛 프로젝트', folder: 'projects/1' }).returning().get();
@@ -165,6 +167,7 @@ describe('DB', () => {
       const expected = shapeOf(fresh);
       expect(Object.keys(expected)).toEqual([
         'asset',
+        'content_check',
         'episode',
         'job',
         'job_event',

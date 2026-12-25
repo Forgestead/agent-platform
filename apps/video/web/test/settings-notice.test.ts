@@ -26,6 +26,7 @@ const version = (data: PlanData, over: Partial<VersionView> = {}): VersionView =
   jobId: 5,
   createdAt: 0,
   diff: { fromVersion: null, added: 0, removed: 0, changed: 0, items: {} },
+  check: null,
   markdownPath: 'outputs/plan.v1.md',
   ...over,
 });

@@ -298,7 +298,7 @@ describe('세션과 결과', () => {
     expect(h.jobs.find(revise.id)).toMatchObject({ kind: 'REVISE', status: 'DONE', result: { saved: false, questions: 1 } });
     expect(h.stages.current(p.id, 'PLAN')).toMatchObject({ id: v1.id, version: 1 });
     expect(h.stages.version(v1.id).feedback).toMatchObject(feedback);
-    const view = stageView(h.stages, h.jobs, p.id, 'PLAN');
+    const view = stageView(h.stages, h.jobs, h.checks, p.id, 'PLAN');
     expect(view.lastJob).toMatchObject({ id: revise.id, kind: 'REVISE', result: { saved: false, questions: 1 } });
     expect(view.actions.feedback).toBeNull();
     // 답하고 같은 피드백을 다시 보낸다

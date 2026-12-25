@@ -2,10 +2,12 @@ import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 import type { JobStore } from '@forgestead/agent-core/jobs/store.ts';
 import { and, asc, desc, eq, isNotNull } from 'drizzle-orm';
 
-import type { EpisodeTopic, EpisodeView, Privacy } from '../api/lecture.ts';
+import type { CheckFinding } from '../api/check.ts';
+import type { EpisodeTopic, EpisodeView } from '../api/lecture.ts';
 import type { JobKind, PlanData, ScriptData } from '../api/stage-data.ts';
 import type { EpisodeVisual } from '../api/visual.ts';
 import type { AssetService } from '../asset/asset-service.ts';
+import { type CheckService, pickFindings } from '../check/check-service.ts';
 import type { VideoDatabase } from '../db/open.ts';
 import { episode, type EpisodeRow } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
@@ -15,11 +17,14 @@ import type { ProjectService } from '../project/project-service.ts';
 import type { Chapter } from '../render/captions.ts';
 import { TransitionError } from '../stage/machine.ts';
 import type { StageService } from '../stage/stage-service.ts';
+import { EpisodeRecords } from './episode-records.ts';
 import { episodeName, episodeView } from './episode-view.ts';
 
 /** 편 작업의 입력. 주제 나누기는 입력이 없다. */
 export interface EpisodeJobInput {
   readonly episodeId: number;
+  /** 지금 대본에서 고칠 지적(내용 검증). 없으면 새로 쓴다. */
+  readonly fix?: readonly CheckFinding[];
 }
 
 /** 작업 제목: `2편 유튜브 업로드: 제목`, 대본으로 만든 영상이면 `유튜브 업로드: 제목`. */
@@ -34,6 +39,7 @@ export interface EpisodeDeps {
   readonly assets: AssetService;
   /** 승인한 기획과 대본(영상 하나를 만드는 바탕). */
   readonly stages: Pick<StageService, 'approved'>;
+  readonly checks: CheckService;
   readonly records: RecordEvents;
   readonly submit: (kind: JobKind, scope: string, title: string, input: unknown) => Job;
   /** 도는 작업을 중단한다(채팅이 만드는 중인 편을 고칠 때 옛 화면의 렌더). */
@@ -43,40 +49,20 @@ export interface EpisodeDeps {
 }
 
 const LECTURE_KINDS: readonly string[] = ['TOPICS', 'EPISODE', 'RENDER', 'UPLOAD'];
-const EPISODE_JOB_KINDS: readonly string[] = ['EPISODE', 'RENDER', 'UPLOAD'];
+const EPISODE_JOB_KINDS: readonly string[] = ['EPISODE', 'CHECK', 'RENDER', 'UPLOAD'];
 
 /**
  * 강의 영상의 편(설계 `docs/specs/2026-12-21-lecture-video.md`). 노트 -> 주제 나누기 -> 편마다 화면 설계 -> 렌더.
  * 자동 진행 설정(`project.approveTopics`, `approveScripts`)이 꺼져 있으면 앞 작업이 끝날 때 다음 작업을 넣는다
  * (`afterTopics`, `afterWrite`, 처리기가 부른다).
  */
-export class EpisodeService {
-  constructor(private readonly deps: EpisodeDeps) {}
-
-  list(projectId: number): EpisodeRow[] {
-    return this.deps.db.select().from(episode).where(eq(episode.projectId, projectId)).orderBy(asc(episode.number)).all();
-  }
-
-  /** 유튜브에 업로드한 편 모두(새로 업로드한 것부터). */
-  uploadedList(): EpisodeRow[] {
-    return this.deps.db
-      .select()
-      .from(episode)
-      .where(isNotNull(episode.youtubeId))
-      .orderBy(desc(episode.uploadedAt), desc(episode.id))
-      .all();
-  }
-
-  get(id: number): EpisodeRow {
-    const row = this.deps.db.select().from(episode).where(eq(episode.id, id)).get();
-    if (row === undefined) {
-      throw new NotFoundError(`편을 찾을 수 없습니다(#${id}).`);
-    }
-    return row;
+export class EpisodeService extends EpisodeRecords {
+  constructor(private readonly deps: EpisodeDeps) {
+    super(deps.db, deps.records);
   }
 
   view(row: EpisodeRow): EpisodeView {
-    return episodeView(row);
+    return episodeView(row, this.deps.checks.ofEpisode(row.id));
   }
 
   /** 주제 나누기를 시작한다. 정리 노트(설명 md, txt)가 하나는 있어야 하고, 강의 작업이 돌고 있으면 안 된다. */
@@ -182,12 +168,14 @@ export class EpisodeService {
   }
 
   /** 편 하나의 대본, 화면 작업을 넣는다(다시 쓰기도 같다). 대본으로 만드는 영상이면 지금 승인한 대본을 쓴다. */
-  write(id: number, topicsJobId: number | null = null): Job {
+  write(id: number, topicsJobId: number | null = null, fix: readonly CheckFinding[] = []): Job {
     const before = this.get(id);
     this.assertNotBusy(before, topicsJobId);
     const row = before.source === 'SCRIPT' ? this.ensureScriptEpisode(before.projectId) : before;
-    const job = this.deps.submit('EPISODE', String(row.projectId), jobTitle(row, row.source === 'SCRIPT' ? '화면 구성' : '대본 작성'), {
+    const what = fix.length > 0 ? '지적 반영' : row.source === 'SCRIPT' ? '화면 구성' : '대본 작성';
+    const job = this.deps.submit('EPISODE', String(row.projectId), jobTitle(row, what), {
       episodeId: id,
+      ...(fix.length === 0 ? {} : { fix }),
     } satisfies EpisodeJobInput);
     this.update(row, { status: 'WRITING', jobId: job.id, error: null });
     return job;
@@ -196,6 +184,7 @@ export class EpisodeService {
   /** 화면 설계를 저장한다(맞춤 도구 `save_episode_visual`). */
   saveVisual(id: number, visual: EpisodeVisual): void {
     const row = this.get(id);
+    this.deps.checks.dropEpisode(id);
     this.update(row, { visual, status: 'WRITTEN', error: null, videoSec: null, ownFile: null });
   }
 
@@ -210,6 +199,7 @@ export class EpisodeService {
     if (row.status === 'RENDERING' && row.jobId !== null) {
       this.deps.abortJob(row.jobId);
     }
+    this.deps.checks.dropEpisode(id);
   }
 
   /** 채팅이 지금 고칠 수 있는 편. 아니면 이유를 던진다. */
@@ -227,12 +217,66 @@ export class EpisodeService {
   /** 채팅 차례가 끝났다: 고친 편을 다시 만든다(대본 승인을 켰으면 기다린다). 그사이 사람이 만들기를 눌렀으면 그대로 둔다. */
   afterChatEdit(id: number): void {
     if (this.get(id).status === 'WRITTEN') {
-      this.afterWrite(id);
+      this.renderNext(id);
     }
   }
 
-  /** 대본, 화면 작업이 끝났다. 대본 승인을 켜지 않았으면 렌더 작업을 넣는다. */
-  afterWrite(id: number): void {
+  /**
+   * 대본, 화면 작업이 끝났다. 노트로 쓴 대본은 먼저 내용을 검증한다(설정). 승인한 대본으로 만드는 영상은 대본 단계에서
+   * 검증하므로 바로 다음으로 간다. `fixed` 는 이번에 반영한 지적이다.
+   */
+  afterWrite(id: number, fixed: readonly CheckFinding[] = []): void {
+    const row = this.get(id);
+    if (row.source === 'NOTES' && this.deps.projects.get(row.projectId).checkContent) {
+      this.startCheck(row, true, fixed);
+    } else {
+      this.renderNext(id);
+    }
+  }
+
+  /** 사람이 내용 검증을 시작한다. */
+  check(id: number): Job {
+    const row = this.get(id);
+    if (row.visual === null || row.ownFile !== null || row.source !== 'NOTES') {
+      throw new TransitionError(row.source === 'NOTES' ? '검증할 대본이 없습니다.' : '대본의 검증은 대본 단계에서 합니다.');
+    }
+    this.assertNotBusy(row);
+    return this.startCheck(row, false, []);
+  }
+
+  /** 영상이 아직 없으면 검증이 끝날 때까지 영상을 만들지 않는다. 있으면 영상은 그대로 두고 검증만 한다. */
+  private startCheck(row: EpisodeRow, auto: boolean, fixed: readonly CheckFinding[]): Job {
+    const job = this.deps.checks.startEpisode(row.projectId, row.id, jobTitle(row, '내용 검증'), auto, fixed);
+    if (row.videoSec === null) {
+      this.update(row, { status: 'CHECKING', jobId: job.id, error: null });
+    }
+    return job;
+  }
+
+  /**
+   * 내용 검증이 끝났다. 지적이 없으면 다음으로 간다. 처음 나온 지적은 한 번만 저절로 반영해 다시 쓰고, 그 뒤에도 남은 지적과
+   * 사람이 시작한 검증의 지적은 사람이 정한다.
+   */
+  afterCheck(id: number, jobId: number, auto: boolean): void {
+    const row = this.get(id);
+    if (row.status !== 'CHECKING' || row.jobId !== jobId) {
+      return;
+    }
+    this.update(row, { status: 'WRITTEN' });
+    const check = this.deps.checks.ofEpisode(id);
+    if (check?.status === 'PASSED') {
+      this.renderNext(id);
+    } else if (check?.status === 'FOUND' && auto && check.fixed.length === 0) {
+      this.write(id, null, check.findings);
+    }
+  }
+
+  /** 사람이 고른 지적을 반영해 다시 쓴다(`picked` 는 지적의 차례 번호, 0부터). */
+  fix(id: number, picked: readonly number[]): Job {
+    return this.write(id, null, pickFindings(this.deps.checks.ofEpisode(id), picked));
+  }
+
+  private renderNext(id: number): void {
     const row = this.get(id);
     if (!this.deps.projects.get(row.projectId).approveScripts && row.visual !== null) {
       this.render(id);
@@ -300,37 +344,6 @@ export class EpisodeService {
     return job;
   }
 
-  /** 올리기가 끝났다(비공개). */
-  uploaded(id: number, videoId: string, thumbnailError: string | null): void {
-    this.update(this.get(id), {
-      status: 'UPLOADED',
-      youtubeId: videoId,
-      youtubePrivacy: 'private',
-      uploadedAt: new Date(),
-      thumbnailError,
-      error: null,
-    });
-  }
-
-  /** 유튜브에서 공개 범위를 바꾼 뒤 기록한다. */
-  privacyChanged(id: number, privacy: Privacy): void {
-    this.update(this.get(id), { youtubePrivacy: privacy });
-  }
-
-  /** 썸네일을 다시 넣었다(또는 실패 이유). */
-  thumbnailSet(id: number, error: string | null): void {
-    this.update(this.get(id), { thumbnailError: error });
-  }
-
-  /** 올린 편: 공개 범위나 제목을 고칠 수 있는가. */
-  uploadedRow(id: number): EpisodeRow & { youtubeId: string } {
-    const row = this.get(id);
-    if (row.youtubeId === null) {
-      throw new TransitionError(`${episodeName(row)}은 아직 유튜브에 올리지 않았습니다.`);
-    }
-    return row as EpisodeRow & { youtubeId: string };
-  }
-
   /**
    * 편 작업이 어떻게 끝났든(실패, 중단, 줄에서 중단) 편 상태를 맞춘다. 완료는 처리기가 이미 맞췄다.
    * 실패하면 화면 설계가 있으면 `WRITTEN` 으로 돌리지 않고 `FAILED` 와 이유를 남긴다(다시 하기 단추가 보인다).
@@ -341,11 +354,12 @@ export class EpisodeService {
     }
     const id = (job.input as Partial<EpisodeJobInput> | null)?.episodeId;
     const row = id === undefined ? undefined : this.deps.db.select().from(episode).where(eq(episode.id, id)).get();
-    if (row === undefined || row.jobId !== job.id) {
+    if (row === undefined || row.jobId !== job.id || (job.kind === 'CHECK' && row.status !== 'CHECKING')) {
       return;
     }
     const reason = job.status === 'ABORTED' ? '멈췄습니다.' : (job.error ?? '실패했습니다.');
-    this.update(row, { status: 'FAILED', error: reason });
+    // 검증을 못 했어도 대본은 있다. 이유는 검증 기록에 남고 사람이 정한다
+    this.update(row, job.kind === 'CHECK' ? { status: 'WRITTEN' } : { status: 'FAILED', error: reason });
   }
 
   /** 강의 작업(주제 나누기, 편 작업)이 줄에 있거나 돈다면 409. */
@@ -356,21 +370,12 @@ export class EpisodeService {
   }
 
   private assertNotBusy(row: EpisodeRow, topicsJobId: number | null = null): void {
-    if (row.status === 'WRITING' || row.status === 'RENDERING' || row.status === 'UPLOADING') {
+    if (row.status === 'WRITING' || row.status === 'CHECKING' || row.status === 'RENDERING' || row.status === 'UPLOADING') {
       throw new TransitionError(`${episodeName(row)} 작업이 아직 실행 중입니다.`);
     }
     const splitting = activeJobsOf(this.deps.jobs, row.projectId).some((j) => j.kind === 'TOPICS' && j.id !== topicsJobId);
     if (splitting) {
       throw new TransitionError('주제 나누기가 실행 중입니다. 끝난 뒤 다시 하세요.');
     }
-  }
-
-  private update(row: EpisodeRow, patch: Partial<Omit<EpisodeRow, 'id' | 'projectId'>>): void {
-    this.deps.db
-      .update(episode)
-      .set(patch)
-      .where(and(eq(episode.id, row.id), eq(episode.projectId, row.projectId)))
-      .run();
-    this.deps.records.publish({ projectId: row.projectId, what: 'episode', id: row.id });
   }
 }

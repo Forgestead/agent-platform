@@ -17,7 +17,7 @@ import type { StageService } from '../stage/stage-service.ts';
 import { createLectureServer, type LectureToolName } from '../tools/lecture-tools.ts';
 import type { EpisodeJobInput, EpisodeService } from './episode-service.ts';
 import { episodeDir } from './episode-view.ts';
-import { episodePrompt, type LecturePromptContext, lectureSystemAppend, topicsPrompt } from './lecture-prompt.ts';
+import { episodePrompt, fixPrompt, type LecturePromptContext, lectureSystemAppend, topicsPrompt } from './lecture-prompt.ts';
 import { scriptEpisodePrompt, scriptSystemAppend } from './script-prompt.ts';
 
 /** 렌더링(시험은 가짜를 넘긴다: 브라우저와 ffmpeg 를 띄우지 않게). */
@@ -115,7 +115,7 @@ async function topicsJob(deps: LectureHandlerDeps, job: Job, ctx: JobContext): P
 }
 
 async function episodeJob(deps: LectureHandlerDeps, job: Job, ctx: JobContext): Promise<unknown> {
-  const { episodeId } = job.input as EpisodeJobInput;
+  const { episodeId, fix = [] } = job.input as EpisodeJobInput;
   const row = deps.episodes.get(episodeId);
   const before = row.visual;
   const text =
@@ -127,14 +127,14 @@ async function episodeJob(deps: LectureHandlerDeps, job: Job, ctx: JobContext): 
           ctx,
           'EPISODE',
           episodeId,
-          episodePrompt(row),
+          fix.length > 0 && before !== null ? fixPrompt(row, before, fix) : episodePrompt(row),
           lectureSystemAppend(promptContext(deps, row.projectId), true),
         );
   const saved = deps.episodes.get(episodeId);
   if (saved.visual === null || saved.visual === before || saved.status !== 'WRITTEN') {
     throw new Error('Claude 가 save_episode_visual 로 화면 설계를 남기지 않고 끝났습니다.');
   }
-  deps.episodes.afterWrite(episodeId);
+  deps.episodes.afterWrite(episodeId, fix);
   return { episodeId, text };
 }
 

@@ -192,6 +192,11 @@ export const api = {
     call<{ versionId: number; version: number }>('POST', `${stagePath(id, 'SCRIPT')}/versions/${versionId}/edit`, { sections }),
   /** 내보내는 글을 그대로 읽는다(단계 문서를 앱 안에서 볼 때). */
   exportText: (id: number, stage: StageName, versionId: number, format: ExportFormat) => text(exportUrl(id, stage, versionId, format)),
+  /** 대본의 내용 검증 시작. */
+  checkScript: (id: number, versionId: number) => call<JobView>('POST', `${stagePath(id, 'SCRIPT')}/versions/${versionId}/check`),
+  /** 고른 지적(차례 번호)을 쓰던 피드백과 함께 보내 대본을 다시 만든다. */
+  fixScript: (id: number, versionId: number, findings: readonly number[], text: string, comments: readonly FeedbackComment[]) =>
+    call<JobView>('POST', `${stagePath(id, 'SCRIPT')}/versions/${versionId}/fix`, { findings, text, comments }),
   answer: (id: number, questionId: number, answer: string) =>
     call<QuestionView>('POST', `/api/projects/${id}/questions/${questionId}/answer`, { answer }),
 
@@ -225,6 +230,9 @@ export const api = {
   splitTopics: (id: number) => call<JobView>('POST', `/api/projects/${id}/lecture/topics`),
   writeAll: (id: number) => call<JobView[]>('POST', `/api/projects/${id}/lecture/write`),
   writeEpisode: (episodeId: number) => call<JobView>('POST', `/api/episodes/${episodeId}/write`),
+  checkEpisode: (episodeId: number) => call<JobView>('POST', `/api/episodes/${episodeId}/check`),
+  /** 내용 검증의 지적(차례 번호)을 반영해 대본과 화면을 다시 쓴다. */
+  fixEpisode: (episodeId: number, findings: readonly number[]) => call<JobView>('POST', `/api/episodes/${episodeId}/fix`, { findings }),
   renderEpisode: (episodeId: number) => call<JobView>('POST', `/api/episodes/${episodeId}/render`),
   uploadEpisode: (episodeId: number) => call<JobView>('POST', `/api/episodes/${episodeId}/upload`),
   setPrivacy: (episodeId: number, privacy: Privacy) => call<EpisodeView>('PUT', `/api/episodes/${episodeId}/privacy`, { privacy }),

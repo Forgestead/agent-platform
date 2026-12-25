@@ -67,8 +67,20 @@ export const QUESTION_STATUSES = ['OPEN', 'ANSWERED'] as const;
 export type QuestionStatus = (typeof QUESTION_STATUSES)[number];
 
 /** 작업 종류(core 작업 줄의 `job.kind`). */
-/** 작업 종류. `TOPICS` 부터 넷은 강의 영상(`lecture.ts`): 주제 나누기, 편의 대본과 화면 설계, 영상 만들기(서버만, Claude 없음), 유튜브 올리기. `CHAT` 은 프로젝트 채팅(`chat.ts`). */
-export const JOB_KINDS = ['MATERIAL', 'PLAN', 'SCRIPT', 'SCENES', 'REVISE', 'TOPICS', 'EPISODE', 'RENDER', 'UPLOAD', 'CHAT'] as const;
+/** 작업 종류. `TOPICS` 부터 넷은 강의 영상(`lecture.ts`): 주제 나누기, 편의 대본과 화면 설계, 영상 만들기(서버만, Claude 없음), 유튜브 올리기. `CHAT` 은 프로젝트 채팅(`chat.ts`), `CHECK` 는 내용 검증(`check.ts`). */
+export const JOB_KINDS = [
+  'MATERIAL',
+  'PLAN',
+  'SCRIPT',
+  'SCENES',
+  'REVISE',
+  'TOPICS',
+  'EPISODE',
+  'RENDER',
+  'UPLOAD',
+  'CHAT',
+  'CHECK',
+] as const;
 export type JobKind = (typeof JOB_KINDS)[number];
 
 export const JOB_KIND_LABELS: Readonly<Record<JobKind, string>> = {
@@ -82,6 +94,7 @@ export const JOB_KIND_LABELS: Readonly<Record<JobKind, string>> = {
   RENDER: '영상 생성',
   UPLOAD: '유튜브 업로드',
   CHAT: '채팅',
+  CHECK: '내용 검증',
 };
 
 /** 자료의 한 자리: 자료 id 와 쪽/슬라이드 번호(이미지나 자료 전체면 null). */

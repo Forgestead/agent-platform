@@ -6,11 +6,13 @@ import type { LectureSettings } from '../api/lecture.ts';
 import type { Services } from '../boot/services.ts';
 import type { ProjectRow } from '../db/schema.ts';
 import { jobView } from '../jobs/views.ts';
+import { FINDINGS } from '../tools/check-tools.ts';
 import { jsonBody } from './respond.ts';
 
 const SETTINGS = z.object({
   approveTopics: z.boolean().optional(),
   approveScripts: z.boolean().optional(),
+  checkContent: z.boolean().optional(),
   autoUpload: z.boolean().optional(),
   // 빈 글이면 프로젝트 이름을 쓴다(null)
   course: z
@@ -25,6 +27,7 @@ function settingsOf(row: ProjectRow): LectureSettings {
   return {
     approveTopics: row.approveTopics,
     approveScripts: row.approveScripts,
+    checkContent: row.checkContent,
     autoUpload: row.autoUpload,
     course: row.course,
   };
@@ -53,6 +56,12 @@ export function lectureRoutes(s: Services): (app: Hono) => void {
     app.get('/api/episodes/:id', (c) => c.json(s.episodes.view(s.episodes.get(pathId(c.req.param('id'))))));
     // 편 하나 다시 쓰기
     app.post('/api/episodes/:id/write', (c) => c.json(jobView(s.episodes.write(pathId(c.req.param('id'))))));
+    // 내용 검증, 고른 지적을 반영해 다시 쓰기
+    app.post('/api/episodes/:id/check', (c) => c.json(jobView(s.episodes.check(pathId(c.req.param('id')))), 202));
+    app.post('/api/episodes/:id/fix', async (c) => {
+      const { findings } = await jsonBody(c.req.raw, FINDINGS);
+      return c.json(jobView(s.episodes.fix(pathId(c.req.param('id')), findings)), 202);
+    });
     // 대본 승인(또는 다시 만들기): 렌더 작업을 넣는다
     app.post('/api/episodes/:id/render', (c) => c.json(jobView(s.episodes.render(pathId(c.req.param('id'))))));
   };

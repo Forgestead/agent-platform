@@ -6,15 +6,17 @@ import type { JobStore } from '@forgestead/agent-core/jobs/store.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 
+import { findingComments } from '../api/check.ts';
 import { type FeedbackComment, type JobKind, type ScriptData, STAGE_LABELS, type StageData, type StageName } from '../api/stage-data.ts';
 import type { AssetService } from '../asset/asset-service.ts';
+import { type CheckService, pickFindings } from '../check/check-service.ts';
 import type { VideoDatabase } from '../db/open.ts';
 import { question, type QuestionRow, stageOutput, type StageOutputRow } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import { itemsOf } from './diff.ts';
-import { decideApprove, decideChatEdit, decideEdit, decideFeedback, decideRun, decideSave } from './machine.ts';
+import { decideApprove, decideChatEdit, decideEdit, decideFeedback, decideRun, decideSave, TransitionError } from './machine.ts';
 import { stageFileName, stageMarkdown } from './markdown.ts';
 import { timeScript } from './reading-time.ts';
 import { applyScriptEdits, type ScriptSectionEdit } from './script-edit.ts';
@@ -32,6 +34,7 @@ export interface StageDeps {
   readonly projects: ProjectService;
   readonly assets: AssetService;
   readonly records: RecordEvents;
+  readonly checks: CheckService;
   /** 작업 접수(core `JobQueue.submit`). */
   readonly submit: (kind: JobKind, scope: string, title: string, input: StageJobInput) => Job;
   /** 「AI 제작」인 프로젝트의 대본을 승인했다: 영상 작업을 넣는다. 지금 넣을 수 없으면 null. */
@@ -64,6 +67,7 @@ export class StageService {
 
   /** 맞춤 도구(`save_plan`·`save_script`·`save_scenes`)가 부른다: 새 판(또는 같은 작업의 판 고치기). */
   save(projectId: number, stage: StageName, jobId: number, data: StageData): StageOutputRow {
+    this.contentChanging(projectId, stage);
     const row = this.deps.db.transaction((tx) => {
       const decision = decideSave(readSnapshot(tx, this.deps.jobs, projectId), stage, jobId);
       if (decision.kind === 'update') {
@@ -136,6 +140,7 @@ export class StageService {
       .set({ feedback: { text, comments, at: Date.now() } })
       .where(eq(stageOutput.id, decision.versionId))
       .run();
+    this.contentChanging(projectId, stage);
     const job = this.deps.submit('REVISE', String(projectId), `피드백 반영: ${STAGE_LABELS[stage]} v${row.version} 피드백`, {
       stage,
       versionId: decision.versionId,
@@ -171,9 +176,44 @@ export class StageService {
         .returning()
         .get();
     });
+    this.contentChanging(projectId, 'SCRIPT');
     this.writeMarkdown(row);
     this.changed(projectId, 'SCRIPT', row.id);
     return row;
+  }
+
+  /** 현재 대본의 내용 검증을 시작한다. 승인을 막지 않는다. */
+  checkScript(projectId: number, versionId: number): Job {
+    const current = this.current(projectId, 'SCRIPT');
+    if (current === null || current.id !== versionId) {
+      throw new TransitionError('이전 버전입니다. 현재 버전에서 검증하세요.');
+    }
+    return this.deps.checks.startScript(current);
+  }
+
+  /** 고른 지적(차례 번호, 0부터)을 사람이 쓴 피드백과 함께 보내 대본을 다시 만든다. */
+  fixScript(projectId: number, versionId: number, picked: readonly number[], input: FeedbackInput): Job {
+    const check = this.deps.checks.ofVersion(versionId);
+    const findings = pickFindings(check, picked);
+    return this.feedback(projectId, 'SCRIPT', versionId, { text: input.text, comments: [...input.comments, ...findingComments(findings)] });
+  }
+
+  /** 에이전트가 새 대본을 남겼다: 내용 검증을 켜 두었으면 다른 에이전트가 대조한다. */
+  afterStageJob(row: StageOutputRow): void {
+    if (
+      row.stage === 'SCRIPT' &&
+      this.current(row.projectId, 'SCRIPT')?.id === row.id &&
+      this.deps.projects.get(row.projectId).checkContent
+    ) {
+      this.deps.checks.startScript(row);
+    }
+  }
+
+  /** 옛 대본을 끝까지 검증하지 않는다(다음 작업이 그만큼 기다린다). */
+  private contentChanging(projectId: number, stage: StageName): void {
+    if (stage !== 'SCENES') {
+      this.deps.checks.stopScripts(projectId);
+    }
   }
 
   /** `ask_question`: 「확인할 것」 질문. 그 단계에 같은 글의 질문이 있으면(열렸든 답했든) 그것을 돌려준다. */

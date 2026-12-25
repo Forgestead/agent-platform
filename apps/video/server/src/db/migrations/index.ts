@@ -10,6 +10,7 @@ import m5 from './0005_add_youtube.sql' with { type: 'text' };
 import m6 from './0006_maintain.sql' with { type: 'text' };
 import m7 from './0007_project_tags.sql' with { type: 'text' };
 import m8 from './0008_one_flow.sql' with { type: 'text' };
+import m9 from './0009_content_check.sql' with { type: 'text' };
 
 /** 적용 순서대로. 이미 배포한 항목은 고치거나 지우지 않는다. */
 export const MIGRATIONS: readonly Migration[] = [
@@ -22,4 +23,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { tag: '0006_maintain', sql: m6 },
   { tag: '0007_project_tags', sql: m7 },
   { tag: '0008_one_flow', sql: m8 },
+  { tag: '0009_content_check', sql: m9 },
 ];

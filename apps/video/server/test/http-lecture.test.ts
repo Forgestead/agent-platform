@@ -33,6 +33,7 @@ describe('강의 영상 HTTP', () => {
     expect((await set.json()) as LectureSettings).toEqual({
       approveTopics: true,
       approveScripts: false,
+      checkContent: true,
       autoUpload: true,
       course: '운영체제',
     });

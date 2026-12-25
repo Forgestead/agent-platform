@@ -1,5 +1,6 @@
+import { type CheckFinding, findingText } from '../api/check.ts';
 import { EPISODE_MAX_SEC, EPISODE_MIN_SEC, EPISODES_MAX } from '../api/lecture.ts';
-import { BOX_SHAPES, CHART_KINDS, STAGE_COLS, STAGE_ROWS, TEXT_STYLES, TONES } from '../api/visual.ts';
+import { BOX_SHAPES, CHART_KINDS, type EpisodeVisual, STAGE_COLS, STAGE_ROWS, TEXT_STYLES, TONES } from '../api/visual.ts';
 import type { AssetRow, EpisodeRow, ProjectRow } from '../db/schema.ts';
 import { BRIEFS_MAX_CHARS } from '../jobs/prompts.ts';
 import { formatSeconds } from '../stage/markdown.ts';
@@ -165,5 +166,26 @@ export function episodePrompt(row: EpisodeRow): string {
     `- 목표 길이: ${formatSeconds(row.targetSec)}`,
     '- 다른 편이 다루는 내용은 짧게 언급만 하고 넘어간다(편 목록 참고).',
     `- title 은 「${row.title}」을 그대로 쓰거나 더 나은 유튜브 제목으로 쓴다.`,
+  ].join('\n');
+}
+
+/** 내용 검증의 지적을 반영해 고쳐 쓴다. 새 세션이라 지금 화면 설계를 함께 준다. */
+export function fixPrompt(row: EpisodeRow, visual: EpisodeVisual, findings: readonly CheckFinding[]): string {
+  return [
+    `${row.number}편 「${row.title}」의 대본과 화면 설계(아래)를 내용 검증의 지적대로 고쳐 save_episode_visual 로 전체를 다시 기록하라.`,
+    '',
+    '- 지적마다 노트나 자료를 직접 다시 읽고, 근거에 맞게 내레이션과 화면을 함께 고친다. 근거가 없는 말은 뺀다.',
+    '- 지적이 닿지 않은 장면은 그대로 둔다. 고치면서 새 사실을 더하지 않는다.',
+    `- 목표 길이는 그대로 ${formatSeconds(row.targetSec)}이다.`,
+    '',
+    '## 지적',
+    '',
+    ...findings.map((f) => `- 장면 ${f.item}: ${findingText(f)}`),
+    '',
+    '## 지금 화면 설계',
+    '',
+    '```json',
+    JSON.stringify(visual),
+    '```',
   ].join('\n');
 }
