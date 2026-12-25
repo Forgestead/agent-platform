@@ -56,6 +56,31 @@ export function JobDrawer() {
   );
 }
 
+/** 한도가 안내받은 시각보다 먼저 초기화됐을 때 기다리지 않고 다시 시작한다. */
+function ResumeNow() {
+  const [busy, setBusy] = useState(false);
+  const resume = async () => {
+    setBusy(true);
+    try {
+      await api.jobs.resume();
+      void app.loadActive();
+      toast('작업 큐를 다시 시작했습니다.', 'ok');
+    } catch (e) {
+      toast(errorText(e), 'err');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <span className="dr-resume">
+      <button type="button" className="btn sm" disabled={busy} onClick={() => void resume()}>
+        지금 다시 시작
+      </button>
+      <span className="hint">한도가 먼저 초기화됐을 때 누르세요. 아직 한도에 걸려 있으면 다시 멈춥니다.</span>
+    </span>
+  );
+}
+
 function DrawerBody() {
   const jobs = useApp((s) => s.activeJobs);
   const queue = useApp((s) => s.queue);
@@ -97,6 +122,7 @@ function DrawerBody() {
               <b>사용량 한도로 작업 큐가 멈췄습니다.</b> {clock(queue.pausedUntil ?? now)} 쯤 다시 시작됩니다(약{' '}
               {span(now, queue.pausedUntil)} 뒤). 대기 중인 작업은 그대로 기다립니다.
               {queue.pauseReason === null ? null : <span className="dr-reason">{queue.pauseReason}</span>}
+              <ResumeNow />
             </span>
           </div>
         ) : null}

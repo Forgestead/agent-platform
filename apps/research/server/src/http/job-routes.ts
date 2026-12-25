@@ -63,6 +63,12 @@ export function jobRoutes(app: Hono, s: Services): void {
 
   app.post('/api/jobs/:id/abort', (c) => c.json({ aborted: s.jobs.abort(pathId(c.req.param('id'))) }));
 
+  /** 사용량 한도로 멈춘 작업 줄을 안내받은 시각 전에 다시 돌린다(한도가 먼저 초기화됐을 때). 한도가 그대로면 다음 작업에서 다시 멈춘다. */
+  app.post('/api/jobs/resume', (c) => {
+    s.jobs.queue.resume();
+    return c.json(queueView(s.jobs.queue.status()));
+  });
+
   /** 대화: 오래된 것부터. */
   app.get('/api/projects/:id/chat', (c) => {
     return c.json(chatTurns(s, pathId(c.req.param('id'))));

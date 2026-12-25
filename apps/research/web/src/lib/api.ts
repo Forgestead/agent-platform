@@ -54,6 +54,7 @@ import type {
   PaperWatchView,
   PickedFolderView,
   ProjectView,
+  QueueView,
   ReferenceGitView,
   ReferenceView,
   ResearchMdView,
@@ -303,6 +304,8 @@ export const api = {
     events: (id: number, after = 0, signal?: AbortSignal) =>
       get<JobEventView[]>(`/api/jobs/${id}/events${after > 0 ? `?after=${after}` : ''}`, signal),
     abort: (id: number) => post<{ aborted: boolean }>(`/api/jobs/${id}/abort`),
+    /** 사용량 한도로 멈춘 작업 큐를 바로 다시 시작한다. */
+    resume: () => post<QueueView>('/api/jobs/resume'),
     changes: (id: number) => get<ChatChanges>(`/api/jobs/${id}/changes`),
   },
 
