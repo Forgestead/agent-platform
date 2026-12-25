@@ -152,6 +152,7 @@ export class AgentContext {
     } catch (e) {
       log.warn(`작업트리 정리 실패 ${sessionRef(s)}: ${errorText(e)}`);
     }
+    this.d.gate.forget(s);
     await this.d.docs.remove(s.projectPath, s.issueNumber);
   }
 
@@ -187,7 +188,7 @@ export class AgentContext {
           cwd: this.dirOf(s),
           sessionId,
           resume,
-          allowedTools: tools,
+          allowedTools: fixStage ? [...tools, ...this.d.gate.tools(s)] : tools,
           readDirs: this.readDirs(id),
           systemAppend: prompts.systemPrompt(s),
           prompt,

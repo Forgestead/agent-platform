@@ -175,6 +175,7 @@ paths:
 - **검사 명령 정함/바꿈/지움.**
   검사 명령은 CI 없는 PR 의 「검사 명령 통과」를 만든다. 계획에 없던 것이다.
 - `autoMergeDeploy` 켬.
+- `checkGate`(자동 검사) 끔.
 
 어디서 저장하든 `IssueProjects.setOnPolicyChange` 가 부른다.
 저장하는 곳은 아래 둘이다.

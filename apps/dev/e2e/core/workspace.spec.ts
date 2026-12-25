@@ -543,3 +543,32 @@ test('TC-044 작업 공간: 별도 파일 창이 작업 중인 대화를 따라�
     await ctx.unrouteAll({ behavior: 'ignoreErrors' });
   }
 });
+
+test('TC-044 작업 공간: 검사를 실행하고 결과를 입력칸에 넣는다', { tag: ['@core'] }, async ({ page, request }, testInfo) => {
+  // Real server and real npm scripts (no dependencies, so nothing is downloaded).
+  const app = mkdtempSync(join(tmpdir(), 'qa-ws-check-'));
+  const scripts = { build: 'node -e 0', test: 'node test.js' };
+  writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'demo', scripts }));
+  writeFileSync(join(app, 'test.js'), "console.log('not ok 1 - 합계가 맞는다');\nprocess.exit(1);\n");
+  const id = (await (await request.post('/api/workspaces', { form: { path: app, name: 'qa-check', mode: 'ask' } })).json()).id;
+  const errors = collectErrors(page);
+  try {
+    const ui = await openScreen(page, `/workspace#w=${id}`);
+    await ui.locator('#wsIn').fill('적던 글');
+    await ui.locator('#wsCheckBtn').click();
+    const dlg = ui.locator('#wsChecks');
+    await expect(dlg.locator('.wchecks label')).toHaveCount(2);
+    await dlg.getByRole('button', { name: '검사 실행' }).click();
+    await expect(dlg.locator('.wresults details')).toHaveCount(2, { timeout: 20_000 });
+    await expect(dlg.locator('.wresults details[open]')).toContainText('합계가 맞는다');
+    await shot(page, testInfo, 'checks');
+    await dlg.getByRole('button', { name: '대화에 넣기' }).click();
+    await expect(dlg).toHaveCount(0);
+    await expect(ui.locator('#wsIn')).toHaveValue(/^적던 글\n\n이 폴더에서 실행한 검사가 실패했습니다[\s\S]*not ok 1/);
+    await shot(page, testInfo, 'checks-in-input');
+    expect(errors).toEqual([]);
+  } finally {
+    await request.post(`/api/workspaces/${id}/delete`);
+    rmSync(app, { recursive: true, force: true });
+  }
+});

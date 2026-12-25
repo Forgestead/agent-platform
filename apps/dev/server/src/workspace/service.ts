@@ -1,7 +1,7 @@
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 
 import type { WorkspaceOverview, WorkspaceThreadRow } from '../api/lists.ts';
-import type { TurnDiffResult, WorkspaceBrowse } from '../api/workspace.ts';
+import type { TurnDiffResult, WorkspaceBrowse, WorkspaceChecks } from '../api/workspace.ts';
 import type { WorkspaceApprovals } from './approvals.ts';
 import * as files from './files.ts';
 import type { SaveInput } from './folders.ts';
@@ -35,7 +35,7 @@ export class WorkspaceService {
 
   /** 접수했거나 돌고 있는 요청 수(재시작 판단용). */
   busy(): number {
-    return this.#c.busy.size;
+    return this.#c.busy.size + this.#c.checks.running();
   }
 
   /** 넣은 차례가 모두 끝나기를 기다린다(테스트·종료용). */
@@ -136,6 +136,20 @@ export class WorkspaceService {
   /** 대화 상세: 차례 전부(답변 포함) + 마지막 차례의 활동 로그(`afterEventId` 이후). */
   thread(threadId: number, afterEventId: number): ThreadDetail | null {
     return this.#c.history.thread(threadId, afterEventId);
+  }
+
+  /** 이 폴더에서 찾은 검사와 마지막 실행. */
+  checks(workspaceId: number): Promise<WorkspaceChecks> {
+    return this.#c.checks.view(workspaceId);
+  }
+
+  /** 고른 검사를 폴더에서 실행한다(끝나기를 기다리지 않는다). */
+  startChecks(workspaceId: number, ids: readonly string[]): Promise<string> {
+    return this.#c.checks.start(workspaceId, ids);
+  }
+
+  abortChecks(workspaceId: number): string {
+    return this.#c.checks.abort(workspaceId);
   }
 
   /** 등록된 작업 공간의 폴더(없으면 {@link InputError}). */

@@ -79,13 +79,15 @@ export class PrFixAgent {
 
   /** PR 수정 뒤 봇 검사(바뀐 파일 기준). 멈췄으면 null. */
   async checks(id: number, dir: string): Promise<{ readonly ok: boolean; readonly report: string } | null> {
-    const { git, verifier, events } = this.#c.d;
+    const { git, verifier, gate, events } = this.#c.d;
     const s = this.#c.fix.stillFixing(id);
     if (s === null) {
       return null;
     }
-    const changed = await git.changedFiles(dir);
-    const checks = await verifier.runChecks(dir, s.projectPath, changed, () => this.#c.fix.stillFixing(id) === null);
+    const aborted = () => this.#c.fix.stillFixing(id) === null;
+    const checks = gate.on(s.projectPath)
+      ? await gate.runChecks(s, dir, aborted)
+      : await verifier.runChecks(dir, s.projectPath, await git.changedFiles(dir), aborted);
     if (this.#c.fix.stillFixing(id) === null) {
       return null; // 멈춘 검사의 결과는 남기지 않는다
     }

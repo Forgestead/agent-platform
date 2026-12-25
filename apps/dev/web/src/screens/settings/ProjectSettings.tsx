@@ -6,6 +6,7 @@ import { api } from '../../lib/api.ts';
 import { Gear } from '../../ui/icons.tsx';
 import { toast } from '../../ui/toast.tsx';
 import { autoMergeDeployNotes } from './auto-merge.ts';
+import { AutoChecks } from './AutoChecks.tsx';
 import { sectionHash } from './sections.ts';
 
 type Values = {
@@ -15,6 +16,7 @@ type Values = {
   readonly mergeMethod?: string;
   readonly autoMergeDeploy?: boolean;
   readonly docPaths?: string;
+  readonly checkGate?: boolean;
 };
 
 const docText = (view: ProjectSettingsView) => (view.saved.docPaths ?? []).join('\n');
@@ -38,6 +40,8 @@ export function ProjectSettings({ path, reload }: { readonly path: string; reado
   const [amDeploy, setAmDeploy] = useState(false);
   /** 참고 문서 경로(한 줄에 하나) */
   const [docs, setDocs] = useState('');
+  /** 자동 검사(체크 상자 — 저장 전) */
+  const [gate, setGate] = useState(false);
   const [saving, setSaving] = useState(false);
   const seq = useRef(0);
   const box = useRef<HTMLElement>(null);
@@ -62,6 +66,7 @@ export function ProjectSettings({ path, reload }: { readonly path: string; reado
         setMerge(v.mergeMethod ?? 'auto'); // null 이 auto — 옛 서버·가짜 응답에 칸이 없어도 auto
         setAmDeploy(v.autoMergeDeploy === true);
         setDocs(docText(v));
+        setGate(v.saved.checkGate === true);
       }
     },
     [path],
@@ -91,13 +96,14 @@ export function ProjectSettings({ path, reload }: { readonly path: string; reado
     void load(ok);
   };
 
-  /** 「저장」의 값 — 체크 상자와 참고 문서는 불러온 값과 다를 때만 싣는다 */
+  /** 「저장」의 값 — 체크 상자들과 참고 문서는 불러온 값과 다를 때만 싣는다 */
   const formValues = (): Values => {
     const base = { devBranch: dev, deployBranch: deploy, verifyCommand: cmd, mergeMethod: merge };
     return {
       ...base,
       ...(view !== null && amDeploy !== (view.autoMergeDeploy === true) ? { autoMergeDeploy: amDeploy } : {}),
       ...(view !== null && docs !== docText(view) ? { docPaths: docs } : {}),
+      ...(view !== null && gate !== (view.saved.checkGate === true) ? { checkGate: gate } : {}),
     };
   };
 
@@ -158,6 +164,13 @@ export function ProjectSettings({ path, reload }: { readonly path: string; reado
           onChange={(e) => setCmd(e.target.value)}
         />
         <span className="hint">검증 단계의 빌드 명령(예: ./gradlew test) · 한 줄 · 구성 묶음에는 싣지 않습니다</span>
+        <AutoChecks
+          path={path}
+          on={gate}
+          disabled={view === null}
+          command={cmd === '' ? (view?.envVerifyCommand ?? '') : cmd}
+          onChange={setGate}
+        />
         <label htmlFor="psDocs">참고 문서</label>
         <textarea
           id="psDocs"

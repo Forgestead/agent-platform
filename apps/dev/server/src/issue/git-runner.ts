@@ -1,7 +1,7 @@
 import type { MergeIntoResult } from './git-commits.ts';
 import { GitExec, type GitRunnerOptions } from './git-exec.ts';
 import type { GitCommand } from './git-hardening.ts';
-import type { CheckTree, SyncResult } from './git-worktrees.ts';
+import type { CheckTree, GateTree, SyncResult } from './git-worktrees.ts';
 import type { RangeShape } from './range-shape.ts';
 
 /**
@@ -218,6 +218,11 @@ export class GitRunner {
   /** 로컬 검사용 임시 작업트리(§2-3): PR head 에서 detached 로 만들고 `origin/<base>` 를 커밋 없이 합친다. */
   checkTree(dir: string, base: string): Promise<CheckTree> {
     return this.#c.trees.checkTree(dir, base);
+  }
+
+  /** 검사 관문의 작업트리: 수정 전 코드와 세션이 고친 코드를 번갈아 놓는다. */
+  gateTree(dir: string, base: string): Promise<GateTree> {
+    return this.#c.trees.gateTree(dir, base);
   }
 
   /** 자세한 것은 `GitExec.branchName` 에 있다. */

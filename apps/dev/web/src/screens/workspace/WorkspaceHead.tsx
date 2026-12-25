@@ -1,4 +1,4 @@
-import { Folder, Sidebar, Warn } from '../../ui/icons.tsx';
+import { Check, Folder, Sidebar, Warn } from '../../ui/icons.tsx';
 import type { Conversation } from './use-conversation.ts';
 import type { InputText } from './use-input-text.ts';
 import type { WorkspaceLayout } from './use-layout.ts';
@@ -10,11 +10,13 @@ export function WorkspaceHead({
   input,
   layout,
   offEff,
+  onChecks,
 }: {
   readonly conversation: Conversation;
   readonly input: InputText;
   readonly layout: WorkspaceLayout;
   /** 목록이 실제로 접혀 있다 */ readonly offEff: boolean;
+  readonly onChecks: () => void;
 }) {
   const { info, cur, threads, conv } = conversation;
   const { model, setModel } = input;
@@ -61,6 +63,17 @@ export function WorkspaceHead({
               </option>
             ))}
           </select>
+          <button
+            type="button"
+            className="btn sm"
+            id="wsCheckBtn"
+            disabled={!cur.exists}
+            onClick={onChecks}
+            title="이 폴더의 타입 검사, 린트, 빌드, 테스트 실행"
+          >
+            <Check size={13} />
+            검사
+          </button>
           <button
             type="button"
             className={`icon-btn${filesOpen ? ' on' : ''}`}

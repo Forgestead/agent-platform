@@ -122,6 +122,11 @@ export class IssueProjects {
     return this.#c.settingsOf(path).docPaths ?? [];
   }
 
+  /** 검사 관문을 켰는가(프로젝트 설정, 기본 꺼짐). */
+  checkGate(path: string): boolean {
+    return this.#c.settingsOf(path).checkGate === true;
+  }
+
   /** 프로젝트 설정의 병합 방식(없으면 null = auto — 저장소가 허용하는 것 중 merge → squash → rebase, `pickMethod`). */
   mergeMethod(path: string): MergeMethod | null {
     return this.#c.settingsOf(path).mergeMethod ?? null;

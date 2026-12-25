@@ -7,6 +7,7 @@ import type { AgentModels } from '../setting/agent-settings.ts';
 import type { IssueAutomation } from './automation.ts';
 import type { IssueDocs } from './docs.ts';
 import type { IssueEventBus } from './event-bus.ts';
+import type { IssueGate } from './gate.ts';
 import type { GitRunner } from './git-runner.ts';
 import type { GitHubClient } from './github-client.ts';
 import type { SessionMessageStore } from './message-store.ts';
@@ -91,6 +92,8 @@ export interface IssueAgentDeps {
   readonly messages: SessionMessageStore;
   readonly events: IssueEventBus;
   readonly verifier: IssueVerifier;
+  /** 검사 관문. 프로젝트 설정에서 켠 저장소는 `verifier.runChecks` 대신 이것으로 검사한다. */
+  readonly gate: Pick<IssueGate, 'on' | 'runChecks' | 'tools' | 'forget'>;
   readonly refs: IssueReferences;
   readonly docs: IssueDocs;
   readonly projects: IssueProjects;

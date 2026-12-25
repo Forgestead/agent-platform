@@ -72,6 +72,7 @@ LLM 호출은 전부 Claude Agent SDK 로 이 PC 에 설치된 Claude Code 를 �
 | 질의(리서치)       | `research/`, `http/research-routes.ts`, `web/src/screens/research/`                                                |
 | 루틴(예약 질의)    | `routine/`, `http/routine-routes.ts`                                                                               |
 | 작업 공간          | `workspace/`, `http/workspace-routes.ts`, `web/src/screens/workspace/`                                             |
+| 검사 찾기와 실행   | `checks/`(이슈 에이전트의 자동 검사와 작업 공간의 「검사」가 함께 쓴다)                                            |
 | 플랫폼 관리        | `maintain/`, `http/maintain-routes.ts`, `web/src/ui/Maintain.tsx`                                                  |
 | 스킬/MCP/구성 묶음 | `skill/` `mcp/` `bundle/`, `http/skill-routes.ts`, `mcp-routes.ts`, `bundle-routes.ts`, `agent-settings-routes.ts` |
 | 알림함             | `notify/`, `http/notification-routes.ts`, `web/src/lib/notices.ts`, `web/src/ui/TopBar.tsx`                        |

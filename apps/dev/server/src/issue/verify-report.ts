@@ -9,6 +9,8 @@ export interface Check {
   readonly skipped: boolean;
   readonly output: string;
   readonly elapsedMs: number;
+  /** 참이면 통과해도 자동으로 올리지 않고 사람이 본다(검사 설정이 바뀜). */
+  readonly hold?: boolean;
 }
 
 export type CheckStatus = 'OK' | 'SKIP' | 'FAIL';

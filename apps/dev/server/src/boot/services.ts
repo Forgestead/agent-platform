@@ -31,6 +31,8 @@ import { issueAutomation, prReviewWanted } from '../issue/automation.ts';
 import { mergePolicyLog } from '../issue/automation-notes.ts';
 import { IssueDocs } from '../issue/docs.ts';
 import { IssueEventBus } from '../issue/event-bus.ts';
+import { IssueGate } from '../issue/gate.ts';
+import { findProjectChecks } from '../issue/gate-view.ts';
 import { GitRunner } from '../issue/git-runner.ts';
 import { GitHubClient } from '../issue/github-client.ts';
 import { SessionMessageStore } from '../issue/message-store.ts';
@@ -153,6 +155,14 @@ export function createServices(config: AppConfig, database: AppDatabase, options
   const reviewWanted = (): boolean => prReviewWanted(config.issue, automation);
   // 검사 명령: 설정 → 대상 프로젝트의 「검사 명령」이 `.env` 의 ISSUE_VERIFY_COMMANDS 보다 먼저
   const verifier = new VerifyService(config.issue.verify, { projectCommand: (p) => projects.verifyCommand(p) });
+  const gate = new IssueGate({
+    git,
+    events,
+    on: (p) => projects.checkGate(p),
+    command: (p) => verifier.configuredCommand(p),
+    fileChecks: (dir, files, aborted) => verifier.fileChecks(dir, files, aborted),
+    timeoutMs: config.issue.verify.commandTimeoutMs,
+  });
   const issues = new IssueAgentService({
     config: config.issue,
     port: config.port,
@@ -164,6 +174,7 @@ export function createServices(config: AppConfig, database: AppDatabase, options
     messages,
     events,
     verifier,
+    gate,
     refs,
     docs,
     projects,
@@ -210,6 +221,7 @@ export function createServices(config: AppConfig, database: AppDatabase, options
     attachments: new ImageAttachments(resolve(config.home, config.issue.workDir, 'workspace-attach')),
     models: () => agentConfig.models(),
     usage,
+    checkTimeoutMs: config.issue.verify.commandTimeoutMs,
     // 작업 공간마다 고르는 MCP 서버·플랫폼 스킬. auto = 적용 단계가 「작업 공간」이라 모든 작업 공간에 실리는 스킬
     catalog: {
       mcpServers: () => mcp.choices(),
@@ -276,6 +288,7 @@ export function createServices(config: AppConfig, database: AppDatabase, options
       // 설정 → 대상 프로젝트의 프로젝트 설정 칸·「이슈 자동화」 구획(이슈 에이전트가 꺼져 있어도 저장은 된다)
       issueSettingsRoutes({
         projects,
+        findChecks: (path) => findProjectChecks({ git, projects }, path),
         automation,
         verify: verifier,
         enabled: config.issue.enabled,

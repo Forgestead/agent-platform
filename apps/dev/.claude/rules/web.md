@@ -350,6 +350,7 @@ id 와 클래스는 옛 화면과 같게 둔다. e2e 가 같은 선택자로 보
 - 저장이 거부되면 입력칸을 두고 지금 값만 다시 읽는다.
 - 병합 방식 선택: auto, merge, squash, rebase. auto 는 저장값을 지운다.
 - 참고 문서 `#psDocs`: 한 줄에 경로 하나. 불러온 값과 다를 때만 보낸다(3.18.0).
+- 자동 검사 `#psCheckGate`: `AutoChecks.tsx` 다(3.19.0). 켜거나 「검사 찾기」를 누르면 돌릴 명령을 보여 준다.
 - 「닫기」는 `#s=projects` 로 간다.
 
 「배포 브랜치로도 자동 병합」 체크 상자 `#psAutoMergeDeploy` 는 3.7.0 의 것이다.
@@ -912,6 +913,7 @@ highlight.js 11.12.0 공식 배포본을 `static/vendor/highlight/` 에 고정�
 - `Turns.tsx`: 차례.
 - `Asks.tsx`: 확인 카드.
 - `WorkspaceDialog.tsx`: 등록, 설정. `FolderBrowse.tsx`: 폴더 찾아보기.
+- `ChecksDialog.tsx`: 머리줄의 「검사」. 도는 동안 결과를 다시 읽고, 「대화에 넣기」가 입력칸에 넣는다.
 - `RegisterIssue.tsx`
 - `Finder.tsx`: Ctrl+P.
 - `SelAsk.tsx`: 긁어서 질문.

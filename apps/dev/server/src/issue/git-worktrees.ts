@@ -1,4 +1,5 @@
-import { existsSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 
 import { log } from '@forgestead/agent-core/log.ts';
@@ -21,6 +22,20 @@ export interface CheckTree {
   /** 기준 브랜치를 합치다 충돌했다(충돌 표시가 든 채 남는다). 충돌이 아닌 실패는 `checkTree` 가 던진다 */
   readonly conflicted: boolean;
   dispose(): Promise<void>;
+}
+
+/** 검사 관문의 작업트리: 수정 전 코드와 세션이 고친 코드를 번갈아 놓는다. 세션이 끝날 때까지 남겨 받아 둔 의존성을 다시 쓴다. */
+export interface GateTree {
+  readonly dir: string;
+  /** 이번에 새로 만들었다(받아 둔 의존성이 없다). */
+  readonly fresh: boolean;
+  /** 수정 전 커밋(세션 HEAD 와 기준 브랜치의 merge-base). */
+  readonly before: string;
+  /** 세션 작업트리의 지금 내용(커밋하지 않은 것까지)을 담은 커밋. 어느 브랜치에도 달지 않는다. */
+  readonly after: string;
+  /** 둘 사이에 바뀐 파일(지운 파일과 옮긴 파일의 옛 이름도). */
+  readonly changed: readonly string[];
+  use(which: 'before' | 'after'): Promise<void>;
 }
 
 /** 기준 clone 과 worktree(세션, 참고 저장소)를 만들고, 원격에 맞추고, 치운다. */
@@ -100,8 +115,10 @@ export class GitWorktrees {
     const dir = this.#c.sessionDir(projectPath, iid);
     const hasBase = isDirectory(join(base, '.git'));
     // 로컬 검사의 임시 작업트리(`checkTree`) — 검사가 실패·재시작으로 끊겨 남은 것도 여기서 지운다(정한 것 (s))
-    const check = checkDir(dir);
-    if (existsSync(check)) {
+    for (const check of [checkDir(dir), gateDir(dir)]) {
+      if (!existsSync(check)) {
+        continue;
+      }
       if (hasBase) {
         await this.#c.run(base, 'worktree', 'remove', '--force', check).catch(() => undefined);
       }
@@ -265,9 +282,65 @@ export class GitWorktrees {
       return { dir: path, conflicted, dispose: () => this.#c.serial(queueKey(dir), remove) };
     });
   }
+
+  /**
+   * 검사 관문의 작업트리(`<세션 작업트리>__gate`). 세션 작업트리는 건드리지 않는다 — 빌드 결과와 받은 의존성이 커밋에 섞이지 않게.
+   * 지금 내용은 임시 인덱스로 커밋 하나에 담는다(`.gitignore` 를 따르고 세션의 인덱스는 그대로 둔다). `cleanup` 이 지운다.
+   */
+  gateTree(dir: string, base: string): Promise<GateTree> {
+    return this.#c.serial(queueKey(dir), async () => {
+      this.#c.verifyWorktree(dir);
+      const root = queueKey(dir);
+      const path = gateDir(dir);
+      const before = (await this.#c.run(dir, 'merge-base', 'HEAD', `origin/${base}`)).trim();
+      const after = await this.#snapshot(dir);
+      const fresh = !existsSync(join(path, '.git'));
+      if (fresh) {
+        rmSync(path, { recursive: true, force: true });
+        await this.#c.run(root, 'worktree', 'prune');
+        await this.#c.run(root, 'worktree', 'add', '--force', '--detach', '--quiet', path, before);
+      }
+      const names = await this.#c.run(dir, 'diff', ...DIFF_SAFE, '--no-renames', '--name-only', '-z', before, after, '--');
+      const use = (which: 'before' | 'after'): Promise<void> =>
+        this.#c.serial(queueKey(dir), async () => {
+          this.#c.verifyWorktree(path);
+          await this.#c.run(path, 'checkout', '--quiet', '--force', '--detach', which === 'before' ? before : after);
+          // 앞 코드의 빌드 결과가 남아 통과하는 일이 없게 무시된 파일도 지운다. 받아 둔 의존성만 남긴다
+          await this.#c.run(path, 'clean', '-ffdxq', '-e', 'node_modules', '-e', '.gradle');
+        });
+      return { dir: path, fresh, before, after, changed: names.split('\0').filter((f) => f !== ''), use };
+    });
+  }
+
+  /** 작업트리의 지금 내용을 담은 커밋(인덱스와 HEAD 는 바꾸지 않는다). */
+  async #snapshot(dir: string): Promise<string> {
+    const tmp = mkdtempSync(join(tmpdir(), 'dev-agent-gate-'));
+    try {
+      const env = { GIT_INDEX_FILE: join(tmp, 'index') };
+      const git = async (...args: string[]): Promise<string> => {
+        const r = await this.#c.spawn(dir, false, args, null, env);
+        if (r.code !== 0) {
+          throw new Error(`git ${redact(args).join(' ')} 실패(exit=${r.code}): ${r.err.trim()}`);
+        }
+        return r.out.trim();
+      };
+      await git('read-tree', 'HEAD');
+      await git('add', '-A');
+      const tree = await git('write-tree');
+      const who = ['-c', 'user.name=dev-agent', '-c', 'user.email=dev-agent@localhost', '-c', 'commit.gpgsign=false'];
+      return await git(...who, 'commit-tree', tree, '-p', 'HEAD', '-m', 'dev-agent gate');
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  }
 }
 
 /** 세션 작업트리의 로컬 검사용 임시 작업트리 자리(`<세션 작업트리>__check` — 같은 `__wt` 폴더라 기준 clone 이 같다). */
 export function checkDir(sessionDir: string): string {
   return `${sessionDir}__check`;
+}
+
+/** 검사 관문의 작업트리 자리(`GateTree`). */
+export function gateDir(sessionDir: string): string {
+  return `${sessionDir}__gate`;
 }

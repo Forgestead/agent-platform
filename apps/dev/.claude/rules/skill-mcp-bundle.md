@@ -194,7 +194,7 @@ SDK 가 `mcpServers` 를 객체로 받기 때문이다.
 
 - **계정/토큰/`.env` 값은 절대 넣지 않는다.**
 - 이슈 자동화 설정: PR 뒤 자동화/리뷰/자동 병합 계열 `issue_*`
-- 프로젝트 설정의 `autoMergeDeploy`, `docPaths`(PC 경로가 들 수 있다)
+- 프로젝트 설정의 `autoMergeDeploy`, `docPaths`(PC 경로가 들 수 있다), `checkGate`(저장소의 스크립트를 돌린다)
 - 검사 명령: 가져오기가 곧 셸 명령 실행이 된다.
 
 이슈 자동화 설정과 `autoMergeDeploy` 는 이렇게 다룬다.

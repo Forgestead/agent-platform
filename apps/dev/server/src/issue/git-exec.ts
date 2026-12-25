@@ -271,8 +271,10 @@ export class GitExec {
     remote: boolean,
     args: readonly string[],
     input: string | null = null,
+    extraEnv: Readonly<Record<string, string>> = {},
   ): Promise<{ code: number; out: string; err: string }> {
     const { cmd, env } = this.command(remote, args);
+    Object.assign(env, extraEnv);
     let child: Bun.Subprocess<'ignore' | Uint8Array, 'pipe', 'pipe'>;
     try {
       child = Bun.spawn(cmd, {

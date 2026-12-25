@@ -187,6 +187,29 @@ export interface ProjectSettingsValues extends ProjectBranchSettings {
   readonly autoMergeDeploy?: boolean;
   /** 참고 문서: 저장소 안의 폴더나 Markdown 파일(상대 경로), PC 의 폴더(절대 경로). 구성 묶음에 싣지 않는다. */
   readonly docPaths?: readonly string[];
+  /** 검사 관문. 켰을 때만 저장한다(없으면 꺼짐). 구성 묶음에 싣지 않는다. */
+  readonly checkGate?: boolean;
+}
+
+/** 자동으로 찾은 검사 한 단계. */
+export interface FoundCheck {
+  /** 작업 공간에서 고를 때 쓰는 이름. */
+  readonly id: string;
+  /** 종류의 이름(「타입 검사」, 「테스트」 등). */
+  readonly label: string;
+  readonly command: string;
+  /** 돌릴 폴더(루트면 빈 글). */
+  readonly dir: string;
+}
+
+/** `GET /api/project-checks?path=` — 개발 브랜치에서 찾은 검사. */
+export interface ProjectChecksView {
+  readonly branch: string;
+  readonly checks: readonly FoundCheck[];
+  /** 검사에서 뺀 것과 이유. */
+  readonly notes: readonly string[];
+  /** 찾지 못한 이유. 찾았으면 null. */
+  readonly error: string | null;
 }
 
 /** `GET /api/project-settings?path=` */

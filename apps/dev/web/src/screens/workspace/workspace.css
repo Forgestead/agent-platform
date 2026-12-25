@@ -270,3 +270,16 @@
 .scr-workspace .wask pre { margin: 8px 0; padding: 8px 10px; max-height: 180px; overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; font-family: var(--mono); font-size: 12px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; color: var(--text); }
 .scr-workspace .wask .ab { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .scr-workspace .wask .ab input.in { flex: 1; min-width: 160px; height: 30px; font-size: 12.5px; }
+
+/* 검사 창 */
+.scr-workspace .wchecks { display: grid; gap: 6px; margin: 10px 0; }
+.scr-workspace .wchecks label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 13px; cursor: pointer; }
+.scr-workspace .wchecks input { accent-color: var(--accent); }
+.scr-workspace .wchecks code { font-family: var(--mono); font-size: 12px; color: var(--text2); overflow-wrap: anywhere; }
+.scr-workspace .wchecks span { font-size: 12px; color: var(--muted); }
+.scr-workspace .wcheckNow { margin: 12px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+.scr-workspace .wresults { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+.scr-workspace .wresults details { margin-top: 8px; font-size: 13px; }
+.scr-workspace .wresults summary { cursor: pointer; overflow-wrap: anywhere; }
+.scr-workspace .wresults small { color: var(--muted); }
+.scr-workspace .wresults pre { margin: 6px 0 0; padding: 10px; max-height: 260px; overflow: auto; font-family: var(--mono); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface2); border-radius: 8px; }

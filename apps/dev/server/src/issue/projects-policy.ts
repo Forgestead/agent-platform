@@ -28,6 +28,8 @@ export interface ProjectSettingsInput {
   readonly autoMergeDeploy?: boolean | null;
   /** 참고 문서 경로(한 줄에 하나). PC 폴더를 읽기로 여는 값이라 화면에서만 바꾼다(라우트가 `fromPage` 를 본다) */
   readonly docPaths?: string | null;
+  /** 검사 관문. 저장소의 스크립트를 돌리게 하는 값이라 화면에서만 바꾼다(라우트가 `fromPage` 를 본다) */
+  readonly checkGate?: boolean | null;
 }
 
 /** 프로젝트 설정이 어디서 바뀌었나: 화면 저장(`saveSettings`) · 구성 묶음 가져오기(`mergeBranchSettings`) · 개발 브랜치 자동 감지(프로젝트를 더할 때). */
@@ -35,7 +37,7 @@ export type PolicyChangeVia = 'settings' | 'bundle' | 'detect';
 
 /**
  * 자동 병합 관문을 약하게 만들 수 있는 프로젝트 설정 변경 — 값이 실제로 바뀐 것만(`setOnPolicyChange`). 개발·배포 브랜치(관문 1 이 견준다),
- * 검사 명령(CI 없는 PR 의 「검사 명령 통과」를 만든다), 「배포 브랜치로도 자동 병합」을 켬. `changes` 는 사람이 읽는 「무엇 → 무엇」 조각
+ * 검사 명령(CI 없는 PR 의 「검사 명령 통과」를 만든다), 「배포 브랜치로도 자동 병합」을 켬, 검사 관문을 끔. `changes` 는 사람이 읽는 「무엇 → 무엇」 조각
  * (브랜치 이름만 — 검사 명령의 글은 싣지 않는다).
  */
 export interface ProjectPolicyChange {
@@ -63,6 +65,9 @@ export function projectPolicyChanges(before: ProjectSettingsValues, after: Proje
   }
   if (before.autoMergeDeploy !== true && after.autoMergeDeploy === true) {
     out.push('배포 브랜치로도 자동 병합 꺼짐 → 켬');
+  }
+  if (before.checkGate === true && after.checkGate !== true) {
+    out.push('자동 검사 켬 → 꺼짐');
   }
   return out;
 }
@@ -192,10 +197,12 @@ export class ProjectsPolicy {
         }
       }
       const deployChange = input.autoMergeDeploy ?? undefined;
+      const gate = input.checkGate ?? undefined;
       const changed = [
         ...Object.keys(changes),
         ...(deployChange === undefined ? [] : ['autoMergeDeploy']),
         ...(docPaths === undefined ? [] : ['docPaths']),
+        ...(gate === undefined ? [] : ['checkGate']),
       ];
       if (changed.length === 0) {
         return { ok: false, result: '바꿀 값이 없습니다.' };
@@ -210,6 +217,7 @@ export class ProjectsPolicy {
         mergeMethod: pick('mergeMethod'), // 검사는 writeProjectSettings 가 한 번 더 한다
         autoMergeDeploy: deployChange ?? cur.autoMergeDeploy,
         docPaths: docPaths ?? cur.docPaths,
+        checkGate: gate ?? cur.checkGate,
       });
       this.#c.deployCache.delete(target.toLowerCase());
       log.info(`프로젝트 설정 저장: ${target} (${changed.join(', ')})`);

@@ -193,6 +193,49 @@ describe('작업 공간 화면 API', () => {
     expect((await post(`/api/workspaces/turns/999/revert`, {}, PAGE)).body).toMatchObject({ ok: false });
   });
 
+  test('검사: 찾은 명령을 화면에서만 실행하고, 도는 동안 요청을 받지 않는다', async () => {
+    setup();
+    const w = await h.register('app');
+    const scripts = { lint: 'eslint . --fix', build: 'node wait.js', test: 'node -e "console.log(\'not ok a\');process.exit(1)"' };
+    writeFileSync(join(w.path, 'package.json'), JSON.stringify({ scripts }));
+    writeFileSync(join(w.path, 'wait.js'), "const f=require('fs');const t=setInterval(()=>{if(f.existsSync('go'))clearInterval(t)},20)");
+
+    const url = `/api/workspaces/${w.id}/checks`;
+    const found = (await get(url)).body;
+    expect(found.checks.map((c: { command: string }) => c.command)).toEqual(['npm run build', 'npm run test']);
+    expect(found.notes).toEqual(['린트: npm run lint: 파일을 수정하는 명령이라 뺐습니다']);
+    expect(found.run).toBeNull();
+    const ids = found.checks.map((c: { id: string }) => c.id).join(',');
+    expect(ids).toContain('node:test');
+
+    const start = (list: string[], origin: Record<string, string>) =>
+      handler(
+        new Request(`${BASE}${url}`, {
+          method: 'POST',
+          body: new URLSearchParams(list.map((x): [string, string] => ['id', x])),
+          headers: { ...origin },
+        }),
+      ).then((r) => r.json() as Promise<{ ok: boolean; result: string }>);
+    const all = ids.split(',');
+    expect(await start(all, {})).toEqual({ ok: false, result: '이 화면에서만 요청할 수 있습니다.' });
+    expect(await start(['없음'], PAGE)).toEqual({ ok: false, result: '실행할 검사를 선택하세요.' });
+    expect(await start(all, PAGE)).toEqual({ ok: true, result: '검사 2개를 시작했습니다.' });
+    expect((await start(all, PAGE)).ok).toBe(false);
+    expect(h.service.busy()).toBe(1);
+    expect(() => h.service.submit(w.id, '해 줘', null, null)).toThrow('검사를 실행하는 중입니다');
+
+    writeFileSync(join(w.path, 'go'), '');
+    let run = (await get(url)).body.run;
+    for (let i = 0; i < 400 && run.running; i++) {
+      await Bun.sleep(25);
+      run = (await get(url)).body.run;
+    }
+    expect(run.results.map((r: { status: string }) => r.status)).toEqual(['ok', 'fail']);
+    expect(run.report).toContain('- 통과: 빌드: npm run build\n- 실패: 테스트: npm run test');
+    expect(run.report).toContain('not ok a');
+    expect(h.service.busy()).toBe(0);
+  }, 30_000);
+
   test('폴더 보기: 목록·파일·찾기·그림(svg 는 내보내지 않는다), 루트 밖은 400', async () => {
     setup();
     const w = await h.register('paper');
