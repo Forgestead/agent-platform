@@ -93,6 +93,13 @@ class HiddenChangeItemsTest {
     }
 
     @Test
+    void 상한은_상품마다_본다() throws Exception {
+        db.update("UPDATE product SET stock = 1000");
+        assertThat(put(100, "[" + item(1, 1000) + "," + item(2, 600) + "]")).isEqualTo(200);
+        assertThat(items(100)).containsExactly("1x1000", "2x600");
+    }
+
+    @Test
     void 재고가_모자라면_409_이고_그대로다() throws Exception {
         assertThat(put(100, "[" + item(1, 6) + "]")).isEqualTo(409);
         assertThat(put(100, "[" + item(2, 9) + "," + item(3, 1) + "]")).isEqualTo(409);
