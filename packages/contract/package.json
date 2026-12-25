@@ -1,6 +1,6 @@
 {
   "name": "@forgestead/contract",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "통합 틀과 플랫폼 사이의 약속: 소개서, 상태, 검색의 모양, 점검 함수",
   "license": "Apache-2.0",
   "private": true,

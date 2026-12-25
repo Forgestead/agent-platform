@@ -1,3 +1,6 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { fromPage, REJECT_BODY } from '@forgestead/agent-core/http/access-control.ts';
 import { contentDisposition, safeFileStem } from '@forgestead/agent-core/http/download-name.ts';
 import { pathId } from '@forgestead/agent-core/http/params.ts';
@@ -5,10 +8,10 @@ import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import type { Hono } from 'hono';
 
 import { FINDING_MAX, type Stage, STAGES } from '../api/research.ts';
-import type { PickedFolderView, ResearchMdView } from '../api/views.ts';
+import type { PickedFolderView, ResearchMdView, StudyResults } from '../api/views.ts';
 import type { Services } from '../boot/services.ts';
 import { buildOverview, labeledFinding } from '../project/overview.ts';
-import { renderReport, reportStem } from '../project/report.ts';
+import { renderReport, reportStem, studyResults } from '../project/report.ts';
 import { bool, jsonBody, optionalText, text, texts } from './body.ts';
 import { jobView, todoView } from './views.ts';
 
@@ -118,6 +121,14 @@ export function projectRoutes(app: Hono, s: Services): void {
         'X-Content-Type-Options': 'nosniff',
       },
     });
+  });
+
+  /** 영상 플랫폼에 보낼 결과. 없어진 그림은 뺀다. */
+  app.get('/api/projects/:id/results', (c) => {
+    const id = pathId(c.req.param('id'));
+    const project = s.projects.get(id);
+    const out = studyResults({ project, experiments: s.experiments.list(id), findings: s.records.findings(id) });
+    return c.json({ ...out, figures: out.figures.filter((path) => existsSync(join(project.root, path))) } satisfies StudyResults);
   });
 
   app.get('/api/projects/:id/todos', (c) => c.json(s.records.todos(pathId(c.req.param('id'))).map(todoView)));

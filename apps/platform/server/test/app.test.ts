@@ -1,6 +1,7 @@
 import { listen } from '@forgestead/agent-core/http/listen.ts';
 import { MANIFEST_PATH, STATUS_PATH } from '@forgestead/contract/manifest.ts';
 import { SEARCH_PATH } from '@forgestead/contract/search.ts';
+import { RECEIVE_PATH } from '@forgestead/contract/transfer.ts';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
 import { relocate } from '../src/http/gateway.ts';
@@ -18,6 +19,7 @@ const manifest = {
   icon: 'M4 6h16',
   shortcuts: [{ label: '이슈', href: '/agent' }],
   search: '이슈',
+  receives: ['issue', '나중에 생길 것'],
   home: '/home',
   phone: { block: [], allow: [] },
 };
@@ -39,6 +41,8 @@ const answers: Record<string, unknown> = { [MANIFEST_PATH]: manifest, [STATUS_PA
 const hit = { id: 'issue-1', kind: '이슈', title: '로그인', place: null, snippet: null, href: '/agent#s=1', at: turn.at };
 answers[`${SEARCH_PATH}?q=${encodeURIComponent('로그 인')}`] = { contract: 1, hits: [hit], total: 40 };
 
+answers[`${RECEIVE_PATH}?kind=issue`] = { places: ['acme/shop'], blocked: null };
+
 const r = rig({ installed: ['dev', 'research'], read: (_port, path) => Promise.resolve(answers[path]) });
 beforeAll(async () => {
   await r.supervisor.start('dev');
@@ -46,6 +50,12 @@ beforeAll(async () => {
 afterAll(() => r.close());
 
 const HTML = { Accept: 'text/html' };
+
+test('보내기: 그 종류를 받는, 켜진 플랫폼만 준다', async () => {
+  const of = async (kind: string) => (await r.call(`/api/receivers?kind=${kind}`)).json();
+  expect(await of('issue')).toEqual({ receivers: [{ id: 'dev', label: '개발', places: ['acme/shop'], blocked: null }] });
+  expect(await of('video')).toEqual({ receivers: [] });
+});
 
 describe('플랫폼으로 넘기기', () => {
   test('앞부분을 떼고 보내고, Origin 은 있을 때만 플랫폼의 것으로 바꾼다', async () => {

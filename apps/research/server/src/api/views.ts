@@ -535,3 +535,12 @@ export type LiveMessage =
       readonly id: number | null;
       readonly jobId: number | null;
     };
+
+/** 다른 플랫폼에 보낼 연구 결과(`GET /api/projects/:id/results`) */
+export interface StudyResults {
+  readonly title: string;
+  /** 마크다운. 보낼 것이 없으면 빈 글 */
+  readonly body: string;
+  /** 끝난 실험이 만든 그림(프로젝트 폴더 기준 경로) */
+  readonly figures: readonly string[];
+}

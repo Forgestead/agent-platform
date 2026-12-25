@@ -1,5 +1,7 @@
+import { fromPage } from '@forgestead/agent-core/http/access-control.ts';
 import { pathId } from '@forgestead/agent-core/http/params.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
+import { parseTransfer, RECEIVE_PATH, type Received } from '@forgestead/contract/transfer.ts';
 import type { Context, Hono } from 'hono';
 
 import type { ActionResult } from '../api/common.ts';
@@ -10,6 +12,26 @@ import type { WatchService } from '../watch/service.ts';
 export function watchRoutes(service: WatchService): (app: Hono) => void {
   return (app) => {
     app.get('/api/watch', (c) => c.json(service.overview() satisfies WatchOverview));
+
+    app.get(RECEIVE_PATH, (c) => c.json(service.receiveOptions()));
+    app.post(RECEIVE_PATH, async (c) => {
+      if (!fromPage(c.req.raw)) {
+        return c.json({ ok: false, result: '이 화면에서만 요청할 수 있습니다.' } satisfies Received, 403);
+      }
+      const data = (await c.req.formData().catch(() => null))?.get('data');
+      const sent = typeof data === 'string' ? parseTransfer(data) : '보낸 내용을 읽지 못했습니다.';
+      try {
+        if (typeof sent === 'string' || sent.kind !== 'issue') {
+          throw new InputError(typeof sent === 'string' ? sent : '받을 수 없는 내용입니다.');
+        }
+        return c.json({ ok: true, result: await service.receive(sent), href: '/home' } satisfies Received);
+      } catch (e) {
+        if (e instanceof InputError) {
+          return c.json({ ok: false, result: e.message } satisfies Received);
+        }
+        throw e;
+      }
+    });
 
     app.post('/api/watch/check', (c) =>
       refusable(c, async () => {

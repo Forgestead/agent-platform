@@ -1,5 +1,6 @@
 import { log } from '@forgestead/agent-core/log.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
+import type { ReceiveOptions, Transfer } from '@forgestead/contract/transfer.ts';
 
 import type { CandidateKind, ProjectWatch, Unreadable, WatchOverview } from '../api/watch.ts';
 import type { IssueAgentService } from '../issue/agent-service.ts';
@@ -40,6 +41,8 @@ const ALERT_LAG_MS = 60 * MINUTE;
 const LOG_LINES = 60;
 const LOG_CHARS = 8000;
 const TITLE_MAX = 200;
+/** 다른 플랫폼이 보낸 후보의 이름. GitHub 에서 확인하는 문제가 아니라 저절로 사라지지 않는다 */
+const SENT = 'sent:';
 
 /** 지금 보이는 문제 하나 */
 interface Problem {
@@ -93,6 +96,7 @@ export class WatchService {
         title: c.title,
         body: c.body,
         url: c.url,
+        from: c.kind === 'sent' ? c.ref : null,
         at: c.createdAt.toISOString(),
       })),
     };
@@ -122,6 +126,35 @@ export class WatchService {
       const issueNumber = Number(r.ref.slice(r.ref.lastIndexOf('#') + 1));
       this.#d.store.update(id, { state: 'PICKED', issueNumber });
       return r.result;
+    });
+  }
+
+  /** 다른 플랫폼에서 보낼 수 있는 저장소 */
+  receiveOptions(): ReceiveOptions {
+    if (!this.#d.issues.enabled()) {
+      return { places: [], blocked: '개발 플랫폼의 이슈 에이전트가 비활성화되어 있습니다. 설정에서 GitHub를 연결하고 활성화하세요.' };
+    }
+    const places = this.#d.projects.projects();
+    return { places, blocked: places.length > 0 ? null : '개발 플랫폼의 설정에서 대상 프로젝트를 먼저 추가하세요.' };
+  }
+
+  /** 다른 플랫폼이 보낸 할 일을 후보로 둔다. GitHub 등록은 사용자가 고를 때 한다. */
+  receive({ title, body, place, from }: Transfer): Promise<string> {
+    return this.#serial(() => {
+      const { places, blocked } = this.receiveOptions();
+      if (blocked !== null) {
+        throw new InputError(blocked);
+      }
+      const projectPath = places?.find((p) => p === place);
+      if (projectPath === undefined) {
+        throw new InputError('대상 프로젝트를 선택하세요.');
+      }
+      // 보낸 곳은 `ref` 에만 둔다. 저장소가 공개일 수 있어 등록할 본문에 섞지 않는다
+      if (this.#d.store.open([projectPath]).some((c) => c.kind === 'sent' && c.title === title && c.body === body)) {
+        throw new InputError('이미 보낸 이슈 후보입니다.');
+      }
+      this.#d.store.insert({ projectPath, kind: 'sent', key: `${SENT}${crypto.randomUUID()}`, ref: from, title, body, url: null });
+      return `${projectPath}의 이슈 후보로 보냈습니다.`;
     });
   }
 
@@ -253,6 +286,7 @@ export class WatchService {
       },
       problems,
       unknown: (key) =>
+        key.startsWith(SENT) ||
         running.has(key) ||
         (key.startsWith('ci:') && runs === null) ||
         (key.startsWith('deploy:') && deployments === null) ||

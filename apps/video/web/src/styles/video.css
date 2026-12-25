@@ -456,6 +456,7 @@ dialog.prompter::backdrop { background: #000; }
 .sedit .sebar { gap: 8px; flex-wrap: wrap; position: sticky; bottom: 0; background: var(--surface); padding: 10px 0; }
 
 /* 강의 영상(screens/lecture/) */
+.ep-failed { justify-content: space-between; flex-wrap: wrap; } .ep-failed > span { flex: 1 1 240px; } .ep-failed .btn { flex: none; }
 .lec-yt h2, .lec-steps h2 { margin: 0 0 8px; font-size: 15px; }
 .lec-steps h2 { margin: 0; }
 .lec-bar { gap: 8px; flex-wrap: wrap; }

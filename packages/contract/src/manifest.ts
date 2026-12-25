@@ -3,6 +3,7 @@
  * 틀은 플랫폼의 이름을 코드에 적지 않고 이것만 보고 메뉴, 주소, 폰에서 막을 것을 정한다.
  */
 import type { PhoneRules } from './phone.ts';
+import type { TransferKind } from './transfer.ts';
 
 /** 약속의 번호. 읽는 쪽이 모르면 안 되는 것을 바꿀 때만 올린다(칸을 더하는 것은 올리지 않는다). */
 export const CONTRACT_VERSION = 1;
@@ -47,6 +48,8 @@ export interface Manifest {
   readonly shortcuts?: readonly Shortcut[];
   /** 전체 검색(search.ts)이 찾는 것(`이슈, 리서치, 작업 공간 대화`). 없으면 이 플랫폼은 검색에 답하지 않는다. */
   readonly search?: string;
+  /** 다른 플랫폼에서 받을 수 있는 것(transfer.ts). 없으면 받지 않는다. 틀은 모르는 종류를 지나친다. */
+  readonly receives?: readonly TransferKind[];
   readonly phone: PhoneRules;
 }
 

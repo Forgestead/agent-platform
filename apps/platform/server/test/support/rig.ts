@@ -16,6 +16,7 @@ import { Manifests, type ReadJson } from '../../src/platforms/manifests.ts';
 import { type FindProgram, findPrograms } from '../../src/platforms/programs.ts';
 import type { Releases } from '../../src/platforms/releases.ts';
 import { Supervisor, TIMING } from '../../src/platforms/supervisor.ts';
+import { receivers } from '../../src/receivers.ts';
 import { Search } from '../../src/search.ts';
 import { SettingsStore } from '../../src/settings.ts';
 import { testHub } from '../mobile/support/hub.ts';
@@ -53,6 +54,7 @@ export function rig({ installed = ['dev'], env = {}, read, releases = null, real
     supervisor,
     overview,
     search,
+    receivers: (kind) => receivers(supervisor.list(), manifests, kind, read),
     pacer,
     claude: new Claude({
       locate: () => '/bin/claude',

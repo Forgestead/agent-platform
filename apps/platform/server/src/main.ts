@@ -23,6 +23,7 @@ import { Manifests } from './platforms/manifests.ts';
 import { findPrograms } from './platforms/programs.ts';
 import { GitHubReleases } from './platforms/releases.ts';
 import { Supervisor, TIMING } from './platforms/supervisor.ts';
+import { receivers } from './receivers.ts';
 import { Search } from './search.ts';
 import { SettingsStore } from './settings.ts';
 
@@ -81,6 +82,7 @@ async function main(): Promise<void> {
       supervisor,
       overview: new Overview(() => supervisor.list(), manifests, notices),
       search: new Search(() => supervisor.list(), manifests),
+      receivers: (kind) => receivers(supervisor.list(), manifests, kind),
       pacer,
       claude: new Claude(claudeDeps(config.claudeExecutable)),
       mobile: mobile.manage,

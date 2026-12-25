@@ -6,6 +6,7 @@ import {
   STAGE_LABELS,
   VERDICT_LABELS,
 } from '../api/research.ts';
+import type { StudyResults } from '../api/views.ts';
 import type { ComparisonRow, ExperimentRow, FindingRow, ProjectRow, ReferenceRow, TodoRow } from '../db/schema.ts';
 import { experimentDir } from '../experiment/plan-md.ts';
 
@@ -94,32 +95,11 @@ export function renderReport(d: ReportData): string {
     '',
     '## 실험',
     '',
-    ...(exps.length === 0
-      ? ['(없음)']
-      : [
-          '| 번호 | 제목 | 상태 | 가설 판정 | 지표 |',
-          '|---|---|---|---|---|',
-          ...exps.map(
-            (e) =>
-              `| ${String(e.no).padStart(3, '0')} | ${cell(e.title)} | ${EXPERIMENT_STATUS_LABELS[e.status]} | ${e.verdict === null ? '-' : VERDICT_LABELS[e.verdict]} | ${cell(metricsText(e))} |`,
-          ),
-          '',
-          ...exps
-            .filter((e) => e.conclusion !== null || e.memo !== null)
-            .flatMap((e) => [
-              `### 실험 ${String(e.no).padStart(3, '0')}: ${line(e.title)}`,
-              '',
-              `- 폴더: \`${experimentDir(e)}/\``,
-              `- 가설: ${line(e.hypothesis)}`,
-              ...(e.conclusion === null ? [] : [`- 결론: ${line(e.conclusion)}`]),
-              ...(e.memo === null ? [] : [`- 내 메모: ${line(e.memo)}`]),
-              '',
-            ]),
-        ]),
+    ...experimentLines(exps),
     '',
     '## 핵심 발견',
     '',
-    ...(d.findings.length === 0 ? ['(없음)'] : d.findings.map((f) => `- ${line(f.text)} (${FINDING_SOURCE_LABELS[f.sourceKind]})`)),
+    ...findingLines(d.findings),
     '',
     '## 참고 문헌',
     '',
@@ -143,6 +123,72 @@ export function renderReport(d: ReportData): string {
     '',
   ];
   return out.join('\n');
+}
+
+function experimentLines(exps: readonly ExperimentRow[]): string[] {
+  return exps.length === 0
+    ? ['(없음)']
+    : [
+        '| 번호 | 제목 | 상태 | 가설 판정 | 지표 |',
+        '|---|---|---|---|---|',
+        ...exps.map(
+          (e) =>
+            `| ${String(e.no).padStart(3, '0')} | ${cell(e.title)} | ${EXPERIMENT_STATUS_LABELS[e.status]} | ${e.verdict === null ? '-' : VERDICT_LABELS[e.verdict]} | ${cell(metricsText(e))} |`,
+        ),
+        '',
+        ...exps
+          .filter((e) => e.conclusion !== null || e.memo !== null)
+          .flatMap((e) => [
+            `### 실험 ${String(e.no).padStart(3, '0')}: ${line(e.title)}`,
+            '',
+            `- 폴더: \`${experimentDir(e)}/\``,
+            `- 가설: ${line(e.hypothesis)}`,
+            ...(e.conclusion === null ? [] : [`- 결론: ${line(e.conclusion)}`]),
+            ...(e.memo === null ? [] : [`- 내 메모: ${line(e.memo)}`]),
+            '',
+          ]),
+      ];
+}
+
+function findingLines(findings: readonly FindingRow[]): string[] {
+  return findings.length === 0 ? ['(없음)'] : findings.map((f) => `- ${line(f.text)} (${FINDING_SOURCE_LABELS[f.sourceKind]})`);
+}
+
+/** 영상 플랫폼이 받는 그림 */
+const FIGURE = /\.(png|jpe?g|webp)$/i;
+
+/**
+ * 다른 플랫폼에 보낼 연구 결과: 질문, 차별점, 결과가 나온 실험, 발견과 실험의 그림. 진행 관리에 쓰는 것(할 일, 메모, 폴더)과
+ * 끝나지 않은 실험은 싣지 않는다.
+ */
+export function studyResults(d: Pick<ReportData, 'project' | 'experiments' | 'findings'>): StudyResults {
+  const p = d.project;
+  const done = d.experiments.filter((e) => e.status === 'DONE').sort((a, b) => a.no - b.no);
+  const strong = p.positioning?.differentiators ?? [];
+  const body = [
+    ...(p.question === null ? [] : ['## 연구 질문', '', line(p.question), '']),
+    ...(strong.length === 0 ? [] : ['## 차별점', '', ...strong.map((t) => `- ${line(t)}`), '']),
+    ...(done.length === 0
+      ? []
+      : [
+          '## 실험 결과',
+          '',
+          ...done.flatMap((e) => [
+            `### ${line(e.title)}`,
+            '',
+            `- 가설: ${line(e.hypothesis)}${e.verdict === null ? '' : ` (${VERDICT_LABELS[e.verdict]})`}`,
+            ...((e.metrics ?? []).length === 0 ? [] : [`- 지표: ${metricsText(e)}`]),
+            ...(e.conclusion === null ? [] : [`- 결론: ${line(e.conclusion)}`]),
+            '',
+          ]),
+        ]),
+    ...(d.findings.length === 0 ? [] : ['## 핵심 발견', '', ...findingLines(d.findings), '']),
+  ];
+  return {
+    title: line(p.name),
+    body: body.join('\n').trim(),
+    figures: [...new Set(done.flatMap((e) => e.artifacts ?? []))].filter((path) => FIGURE.test(path)),
+  };
 }
 
 /** 내려받는 보고서 이름의 몸통: `<프로젝트 이름>-보고서-<날짜>`. */

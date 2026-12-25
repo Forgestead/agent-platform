@@ -1,5 +1,6 @@
 import { JOB_KINDS } from '@api/research.ts';
 import { appUrl } from '@forgestead/contract/base.ts';
+import { SendButton } from '@forgestead/ui/send/SendButton.tsx';
 import { useState } from 'react';
 
 import { MetricPanel } from '../../charts/MetricPanel.tsx';
@@ -10,7 +11,7 @@ import { navigate, queryId, useRoute } from '../../lib/router.ts';
 import { app, useActiveOf } from '../../lib/store.ts';
 import { openDialog } from '../../shell/dialogs.ts';
 import { Skeleton } from '../../ui/bits.tsx';
-import { Chart, Doc, Download, Refresh, Target, Warn } from '../../ui/icons.tsx';
+import { Chart, Doc, Download, Refresh, Target, Video, Warn } from '../../ui/icons.tsx';
 import { toast } from '../../ui/toast.tsx';
 import { GitNotice } from '../literature/GitNotice.tsx';
 import { SetupBand } from '../start/SetupBand.tsx';
@@ -21,6 +22,7 @@ import { DirectionCard } from './Direction.tsx';
 import { FindingsCard } from './Findings.tsx';
 import { LoopCard } from './LoopCard.tsx';
 import { RecapCard } from './RecapCard.tsx';
+import { resultsDraft } from './results-draft.ts';
 import { StageBar } from './StageBar.tsx';
 import { TaskDetail } from './TaskDetail.tsx';
 import { TasksCard } from './TasksCard.tsx';
@@ -153,6 +155,15 @@ function Summary({ projectId }: { readonly projectId: number }) {
           >
             <Download size={14} /> 보고서
           </a>
+          <SendButton
+            kind="video"
+            label="영상으로 보내기"
+            className="btn"
+            describe="연구 질문, 끝난 실험의 결과와 그림, 핵심 발견으로 영상 프로젝트를 만듭니다"
+            draft={() => resultsDraft(projectId)}
+          >
+            <Video size={14} /> 영상으로 보내기
+          </SendButton>
           <button
             type="button"
             className="btn primary"
@@ -207,7 +218,7 @@ function Summary({ projectId }: { readonly projectId: number }) {
         </div>
         <div className="col">
           <DirectionCard projectId={projectId} question={d.project.question} />
-          <TodosCard projectId={projectId} todos={d.todos} onChange={ov.mutate} />
+          <TodosCard projectId={projectId} projectName={d.project.name} todos={d.todos} onChange={ov.mutate} />
           <TimelineCard timeline={d.timeline} />
         </div>
       </div>

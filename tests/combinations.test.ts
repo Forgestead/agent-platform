@@ -1,5 +1,6 @@
 import type { PlatformId } from '@forgestead/agent-core/api/peers.ts';
 import { PLATFORMS } from '@forgestead/agent-core/api/peers.ts';
+import { RECEIVE_PATH, type Received, RECEIVERS_PATH, type ReceiversView } from '@forgestead/contract/transfer.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import { loadDevHome } from '../apps/platform/phone/src/lib/dev.ts';
@@ -72,6 +73,23 @@ describe('고른 플랫폼만 있어도 돈다', () => {
     90_000,
   );
 });
+
+test('보내기: 받을 플랫폼이 켜져 있을 때만 받을 곳이 있고, 보낸 것이 영상 프로젝트가 된다', async () => {
+  shell = await RunningShell.start(['research', 'video']);
+  await shell.ready(['research', 'video']);
+  const of = async (kind: string) => (await shell!.json<ReceiversView>(`${RECEIVERS_PATH}?kind=${kind}`)).receivers.map((r) => r.id);
+  expect(await of('issue')).toEqual([]);
+  expect(await of('video')).toEqual(['video']);
+
+  const form = new FormData();
+  form.set('data', JSON.stringify({ kind: 'video', title: '연구 결과', body: '내용', place: null, from: '연구 「캐시」' }));
+  const res = await fetch(`${shell.url}/video${RECEIVE_PATH}`, { method: 'POST', body: form, headers: { Origin: shell.url } });
+  expect((await res.json()) as Received).toMatchObject({ ok: true });
+  expect(await shell.json<unknown[]>('/video/api/projects')).toMatchObject([{ name: '연구 결과' }]);
+
+  expect(await shell.setEnabled('video', false)).toBe(200);
+  expect(await of('video')).toEqual([]);
+}, 90_000);
 
 test('모두 켠 뒤 하나를 꺼도 나머지는 그대로다', async () => {
   const ids = PLATFORMS.map((p) => p.id);

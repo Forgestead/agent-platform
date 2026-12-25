@@ -34,6 +34,7 @@ export function manifest(version: string): Manifest {
       { label: '설정', href: '/settings' },
     ],
     search: '프로젝트, 자료, 기획, 대본, 장면, 강의 영상, 채팅',
+    receives: ['video'],
     phone: PHONE,
   };
 }

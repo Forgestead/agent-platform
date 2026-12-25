@@ -64,6 +64,8 @@ cd apps/platform/server && bun run build && ./dist/agent-platform --check   # �
 - 전체 검색(`server/src/search.ts`)은 검색어를 켜진 플랫폼에 보내고 받은 것을 나눠 보이기만 한다. 무엇을 찾고 어느 화면으로 보낼지는
   플랫폼의 `src/shell/search.ts` 가, 맞추고 줄 세우는 규칙은 `packages/contract` 의 `build-search.ts` 가 정한다. 결과의 주소는 열었을 때
   그 기록이 보이는 것만 준다(대화 화면이 최근 것만 보이면 검색도 그만큼만).
+- 플랫폼 사이 보내기는 틀이 받을 곳만 알려 준다(`server/src/receivers.ts`). 내용은 보내는 화면이 받는 플랫폼의 `/api/shell/receive` 로
+  바로 보낸다. 무엇을 받는지는 소개서의 `receives` 에, 받아서 무엇을 할지는 받는 플랫폼에 있다.
 - 제거는 실행 파일만 지운다. 플랫폼의 기록을 지우는 길을 화면에 두지 않는다.
 - 틀은 자기 실행 파일을 바꾸지 않는다. 새 판이 나왔다고 알리기만 한다.
 - `src/reflect-metadata.ts` 를 `main.ts` 의 첫 줄에서 빼지 않는다. 소스에서는 되고 실행 파일만 죽는다.

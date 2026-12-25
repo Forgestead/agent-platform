@@ -42,6 +42,7 @@ export function manifest(version: string): Manifest {
       { label: '작업 공간', href: '/workspace' },
     ],
     search: '이슈, 조사, 작업 공간 대화',
+    receives: ['issue'],
     phone: PHONE,
   };
 }

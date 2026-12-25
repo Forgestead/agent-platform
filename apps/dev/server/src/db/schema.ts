@@ -294,11 +294,11 @@ export const issueCandidate = sqliteTable(
   {
     id: id(),
     projectPath: text('project_path').notNull(),
-    /** deploy/ci/dependency */
+    /** deploy/ci/dependency/sent */
     kind: text('kind').notNull(),
     /** 같은 문제를 알아보는 이름(예: `ci:<워크플로>:<브랜치>`) */
     key: text('key').notNull(),
-    /** 후보를 만든 근거(실행 번호, 배포 번호, 패키지 목록). 달라지면 내용을 새로 만든다 */
+    /** 후보를 만든 근거(실행 번호, 배포 번호, 패키지 목록). 달라지면 내용을 새로 만든다. `sent` 이면 보낸 곳 */
     ref: text('ref').notNull(),
     title: text('title').notNull(),
     body: text('body').notNull(),

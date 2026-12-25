@@ -3,6 +3,7 @@ import '@forgestead/ui/styles/topbar.css';
 import './styles/ui.css';
 import './styles/video.css';
 import '@forgestead/ui/styles/platform-switch.css';
+import '@forgestead/ui/styles/send.css';
 import '@forgestead/ui/styles/maintain.css';
 
 import { StrictMode } from 'react';

@@ -6,6 +6,7 @@ import { type Manifest, SHORTCUT_MAX, validPlatformId } from './manifest.ts';
 import { validPattern } from './phone.ts';
 import { HITS_MAX, type SearchResult, SNIPPET_MAX } from './search.ts';
 import { NOTICE_MAX, type Status, STEP_MAX } from './status.ts';
+import type { ReceiveOptions } from './transfer.ts';
 
 export type Parsed<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly problems: readonly string[] };
 
@@ -40,6 +41,9 @@ const time: Check = (v) =>
   typeof v === 'string' && /^\d{4}-\d\d-\d\dT/.test(v) && !Number.isNaN(Date.parse(v)) ? null : 'ISO 8601 시각이어야 합니다';
 const patterns: Check = (v) =>
   Array.isArray(v) && v.every((p) => typeof p === 'string' && validPattern(p)) ? null : '`/api/…` 꼴의 목록이어야 합니다';
+
+const names: Check = (v) =>
+  Array.isArray(v) && v.length <= 10 && v.every((x) => text(40)(x) === null) ? null : '이름의 목록이어야 합니다';
 
 /** 화면의 style 에 그대로 넣으므로 `#rrggbb` 만 받는다 */
 const color: Check = (v) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? null : '`#rrggbb` 꼴이어야 합니다');
@@ -83,12 +87,22 @@ export function parseManifest(v: unknown): Parsed<Manifest> {
     icon: (d) => (typeof d === 'string' && /^[MmLlHhVvCcSsQqTtAaZz0-9eE.,\s+-]{1,2000}$/.test(d) ? null : 'SVG path 의 d 여야 합니다'),
     home: path,
     search: optional(text(100)),
+    receives: optional(names),
   });
   const accent = isRec(v) && v.accent !== undefined ? fields(v.accent, 'accent', { dark: color, light: color }) : [];
   const shortcuts =
     isRec(v) && v.shortcuts !== undefined ? list(v.shortcuts, 'shortcuts', SHORTCUT_MAX, { label: text(12), href: path }) : [];
   const phone = isRec(v) ? fields(v.phone, 'phone', { block: patterns, allow: patterns }) : [];
   return result(v, [...problems, ...accent, ...shortcuts, ...phone]);
+}
+
+/** 받을 자리를 고르는 목록(transfer.ts) */
+export function parseReceive(v: unknown): Parsed<ReceiveOptions> {
+  const places: Check = (p) =>
+    p === null || (Array.isArray(p) && p.length <= LIST_MAX && p.every((x) => text(PLACE_MAX)(x) === null))
+      ? null
+      : '이름의 목록이거나 null 이어야 합니다';
+  return result(v, fields(v, '', { places, blocked: orNull(text(MESSAGE_MAX)) }));
 }
 
 /** 상태의 목록이 이보다 길면 받지 않는다(틀의 화면과 폰이 느려지지 않게). */

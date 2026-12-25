@@ -94,6 +94,7 @@ function CandidateItem({
         </span>
         <span className="rw">{ago(c.at)}</span>
       </summary>
+      {c.from !== null ? <p className="hint from">보낸 곳: {c.from}</p> : null}
       <div className="md" dangerouslySetInnerHTML={{ __html: mdCached(c.body) }} />
       <div className="acts">
         <button type="button" className="btn sm primary" disabled={busy} onClick={() => void run(() => api.watch.pick(c.id))}>
