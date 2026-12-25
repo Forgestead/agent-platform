@@ -15,12 +15,21 @@ type Check = Pick<PaperCheckRow, 'digest' | 'kind' | 'ok' | 'evidence' | 'source
 const HANGUL = /[가-힣]/;
 
 /** 받아들일 수 없는 답이면 까닭(에이전트가 고쳐 다시 낸다). 없으면 null. */
-export function answerProblem(s: Sentence, a: SentenceInput, f: CheckFacts): string | null {
+export function answerProblem(
+  s: Sentence,
+  a: SentenceInput,
+  f: CheckFacts,
+  /** 지난 점검에서 이 문장에 적은 문제. */
+  before: string | null = null,
+): string | null {
   if (!a.ok) {
     if (a.note === '' || a.request === '') {
       return '문제가 있으면 note에 무엇이 다른지, request에 어떻게 고칠지 적으세요.';
     }
     return HANGUL.test(a.note) && HANGUL.test(a.request) ? null : 'note와 request는 한국어로 적으세요.';
+  }
+  if (before !== null && a.note === '') {
+    return '지난 점검에서 문제로 적은 문장입니다. 그 문제가 어떻게 해결됐는지, 또는 지적이 왜 틀렸는지 note에 적거나 ok를 false로 하세요.';
   }
   const numbers = claimNumbers(s.text);
   const cites = citeKeys(s.text).length > 0 || citesNumber(s.text);
