@@ -135,7 +135,7 @@ export interface IssueAgentDeps {
    * PR 리뷰의 맞춤 규칙 본문(스킬 단계 `review` 를 고른 스킬 — 조립이 `SkillService.reviewRules` 를 잇는다). 없으면 null(규칙 차례를 돌리지 않는다).
    * 주지 않으면 규칙 없음.
    */
-  readonly reviewRules?: () => string | null;
+  readonly reviewRules?: (dir: string) => Promise<string | null>;
   readonly now?: () => number;
   /** 에이전트 세션 id(UUID)를 만든다. */
   readonly newId?: () => string;

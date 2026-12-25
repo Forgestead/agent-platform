@@ -239,6 +239,7 @@ export class VerifyService {
     checks: readonly Check[],
     round: number,
     hasDocs = false,
+    hasConventions = false,
   ): string {
     let sb = '';
     sb += `다음 이슈를 고친 변경이 이슈를 실제로 해결하는지, 회귀 위험은 없는지 독립적으로 검증하세요(검증 ${round}회차).\n\n`;
@@ -283,6 +284,11 @@ export class VerifyService {
         ? "5) 참고 문서 인덱스에서 이 변경과 관련된 문서를 직접 찾고(설계안의 '## 근거 문서' 포함) 원문과 대조하세요. " +
           '이번 변경이 문서의 규칙을 어겼으면 FAIL이고, 근거에 문서 경로와 어긴 내용을 적으세요. ' +
           '문서가 이 변경 전부터 코드와 달랐던 것은 FAIL 사유가 아니니 근거에만 적으세요.\n'
+        : '') +
+      (hasConventions
+        ? `${hasDocs ? 6 : 5}) 시스템 프롬프트의 「이 프로젝트의 코드 관례」를 항목마다 diff의 새 코드와 대조하세요. ` +
+          '이번에 더하거나 고친 코드가 어겼으면 FAIL이고, 수정 요청에 어긴 관례와 위치를 적으세요. ' +
+          '이번에 바꾸지 않은 코드가 관례와 다른 것은 FAIL 사유가 아닙니다.\n'
         : '') +
       '\n' +
       '출력은 다음 형식만(2500자 이내):\n' +

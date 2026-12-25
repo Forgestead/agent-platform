@@ -235,6 +235,7 @@ export class PrFix {
     // 못 뜨면(null) 가리지 않는다(지금처럼 남은 변경까지 올린다)
     const leftover = await git.changedFiles(dir).catch(() => [] as string[]);
     const before = leftover.length > 0 ? await git.diff(dir, ROUND_DIFF_MAX).catch(() => null) : null;
+    const rules = reviewRow === null ? null : ((await this.#c.d.reviewRules?.(dir)) ?? null);
     s = this.stillFixing(id);
     if (s === null) {
       return;
@@ -244,7 +245,7 @@ export class PrFix {
       (job.kind === 'human'
         ? prompts.prFeedbackPrompt(s, job.feedback)
         : reviewRow !== null
-          ? prompts.reviewFixPrompt(s, findings, round, max, this.#c.d.reviewRules?.() ?? null)
+          ? prompts.reviewFixPrompt(s, findings, round, max, rules)
           : prompts.ciFixPrompt(s, detail === null ? '' : ciFailureText(detail), round, max)) + tail;
     // 실행 이름은 「CI 수정」·「리뷰 지적 반영」·「PR 피드백」·「PR 검사」로 시작한다 — 화면 스테퍼가 CI 단계로 묶는다(화면 계약)
     const label = human ? 'PR 피드백 반영' : reviewRow !== null ? `리뷰 지적 반영 ${round}회차` : `CI 수정 ${round}회차`;

@@ -985,7 +985,7 @@ describe('중단', () => {
     const running = e.agent.run(request());
     expect(e.agent.kill(SESSION)).toBe(true);
     const error = (await running.catch((x: unknown) => x)) as Error;
-    expect(error.message).toBe(`claude(agent) 실행 실패: ${ABORTED}`);
+    expect(error.message).toContain('시작하기 전에 중단을 요청받았습니다');
     expect(e.agent.health().status).toBe('ok');
     expect(e.agent.kill(SESSION)).toBe(false);
   });

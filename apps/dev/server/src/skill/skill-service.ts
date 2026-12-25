@@ -5,8 +5,11 @@ import { log } from '@forgestead/agent-core/log.ts';
 
 import type { Settings } from '../setting/settings.ts';
 import { DEFAULT_SKILLS } from './default-skills.ts';
-import { type AgentSkill, appliesTo, INLINE_MAX, NOTE_MAX, REVIEW_STAGE, type SkillInput, validate } from './skill.ts';
+import { type AgentSkill, appliesTo, fitsStacks, INLINE_MAX, NOTE_MAX, REVIEW_STAGE, type SkillInput, validate } from './skill.ts';
 import type { SkillStore } from './skill-store.ts';
+import { detectStacks } from './stacks.ts';
+
+const NO_STACKS: ReadonlySet<string> = new Set();
 
 /** PR 리뷰의 맞춤 규칙으로 넘기는 글의 상한(리뷰마다 프롬프트에 그대로 실린다). */
 export const REVIEW_RULES_MAX = 6_000;
@@ -95,8 +98,9 @@ export class SkillService {
 
   /** 등록·수정(이름이 같으면 덮어쓴다). 받을 수 없는 입력은 `InputError`. 다음 에이전트 실행부터 반영. 저장한 이름을 돌려준다. */
   save(input: SkillInput): string {
-    const v = validate(input);
-    const before = this.#reviewRuleParts().parts;
+    const old = this.#cache.find((s) => s.name === input.name?.trim());
+    const v = validate({ ...input, stacks: input.stacks ?? old?.stacks ?? null });
+    const before = this.#reviewRuleKeys();
     this.#store.upsert(v);
     this.#reload();
     this.#reviewRulesChanged(before, `PR 리뷰 규칙 스킬 '${v.name}' 저장`);
@@ -104,7 +108,7 @@ export class SkillService {
   }
 
   delete(name: string): boolean {
-    const before = this.#reviewRuleParts().parts;
+    const before = this.#reviewRuleKeys();
     const removed = this.#store.delete(name);
     this.#reload();
     this.#reviewRulesChanged(before, `PR 리뷰 규칙 스킬 '${name}' 삭제`);
@@ -112,20 +116,47 @@ export class SkillService {
   }
 
   #reviewRulesChanged(before: readonly string[], what: string): void {
-    const after = new Set(this.#reviewRuleParts().parts);
+    const after = new Set(this.#reviewRuleKeys());
     if (before.some((part) => !after.has(part))) {
       this.#onReviewRulesChange?.(what);
     }
+  }
+
+  /** 정책 변경을 견줄 규칙들. 스택을 고른 규칙은 저장소마다 실리는 것이 달라 상한과 관계없이 모두 견준다. */
+  #reviewRuleKeys(): string[] {
+    const rules = this.#cache.filter((s) => appliesTo(s, REVIEW_STAGE));
+    const key = (s: AgentSkill) => `${s.stacks ?? ''} ${s.name}\n${s.body}`;
+    // 실리는 것은 목록의 앞에서부터다
+    const included = rules.slice(0, this.#reviewRuleParts(null).parts.length);
+    return [...included, ...rules.filter((s) => s.stacks !== null)].map(key);
+  }
+
+  /** {@link promptNote} 를 작업 폴더의 스택에 맞춰. */
+  async noteFor(stageKey: string, extraNames: readonly string[], cwd: string): Promise<string> {
+    return this.promptNote(stageKey, extraNames, await this.#stacksOf(stageKey, cwd));
+  }
+
+  /** {@link reviewRules} 를 작업 폴더의 스택에 맞춰. */
+  async rulesFor(cwd: string): Promise<string | null> {
+    return this.reviewRules(await this.#stacksOf(REVIEW_STAGE, cwd));
+  }
+
+  /** 스택을 고른 스킬이 있을 때만 폴더를 본다. */
+  async #stacksOf(stageKey: string, cwd: string): Promise<ReadonlySet<string>> {
+    return this.#cache.some((s) => s.stacks !== null && appliesTo(s, stageKey)) ? detectStacks(cwd) : NO_STACKS;
   }
 
   /**
    * 단계에 적용되는 스킬 + 이름으로 따로 고른 스킬(작업 공간마다 고른 것 — 단계와 무관하게 싣는다)을 시스템 프롬프트용 블록으로.
    * 없으면 빈 글. 꺼 둔 스킬은 골라도 싣지 않는다.
    *
+   * @param stacks 저장소의 스택. 스택을 고른 스킬은 맞을 때만 싣는다(이름으로 따로 고른 스킬은 그대로 싣는다)
    * @param stageKey analyze | fix | verify | research | maintain | workspace (`review` 는 프롬프트에 싣지 않는다 — {@link reviewRules})
    */
-  promptNote(stageKey: string, extraNames: readonly string[] = []): string {
-    const skills = this.#cache.filter((s) => appliesTo(s, stageKey) || (s.enabled && extraNames.includes(s.name)));
+  promptNote(stageKey: string, extraNames: readonly string[] = [], stacks: ReadonlySet<string> = NO_STACKS): string {
+    const skills = this.#cache.filter(
+      (s) => (appliesTo(s, stageKey) && fitsStacks(s, stacks)) || (s.enabled && extraNames.includes(s.name)),
+    );
     if (skills.length === 0) {
       return '';
     }
@@ -149,8 +180,8 @@ export class SkillService {
    * (「X 를 하지 말 것, 단 Y 면 예외」→「X 를 하지 말 것」). 첫 스킬 하나가 상한을 넘을 때만 그것을 잘라 싣는다(규칙이 하나도 없는 것보다 낫다).
    * 싣지 않은 규칙은 검토되지 않는다 — 로그에 이름을 남긴다. 규칙은 짧게 쓴다.
    */
-  reviewRules(): string | null {
-    const { parts, dropped, cut } = this.#reviewRuleParts();
+  reviewRules(stacks: ReadonlySet<string> = NO_STACKS): string | null {
+    const { parts, dropped, cut } = this.#reviewRuleParts(stacks);
     if (parts.length === 0) {
       return null;
     }
@@ -163,14 +194,14 @@ export class SkillService {
     return parts.join('\n\n');
   }
 
-  /** {@link reviewRules} 가 싣는 절들(로그 없이 — 저장·삭제 전후를 견줄 때도 쓴다). `cut` = 상한을 넘어 잘라 실은 첫 스킬의 이름. */
-  #reviewRuleParts(): { parts: string[]; dropped: string[]; cut: string | null } {
+  /** {@link reviewRules} 가 싣는 절들(`stacks` 가 null 이면 스택을 가리지 않는다. 로그 없이 — 저장·삭제 전후를 견줄 때도 쓴다). `cut` = 상한을 넘어 잘라 실은 첫 스킬의 이름. */
+  #reviewRuleParts(stacks: ReadonlySet<string> | null): { parts: string[]; dropped: string[]; cut: string | null } {
     const parts: string[] = [];
     const dropped: string[] = [];
     let cut: string | null = null;
     let size = 0;
     let full = false;
-    for (const s of this.#cache.filter((x) => appliesTo(x, REVIEW_STAGE))) {
+    for (const s of this.#cache.filter((x) => appliesTo(x, REVIEW_STAGE) && (stacks === null || fitsStacks(x, stacks)))) {
       const part = `## ${s.name}\n${s.body.trim()}`;
       const next = size + (parts.length === 0 ? 0 : 2) + part.length;
       if (!full && next <= REVIEW_RULES_MAX) {

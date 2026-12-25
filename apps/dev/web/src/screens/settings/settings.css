@@ -158,6 +158,7 @@
 .scr-settings .psform label.psChk { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 400; color: var(--text); cursor: pointer; }
 .scr-settings .psform label.psChk input { width: auto; margin: 0; }
 .scr-settings .psform .psGate { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.scr-settings .psform .psConv { display: grid; gap: 6px; min-width: 0; }
 .scr-settings .psform .psFound { grid-column: 2; display: grid; gap: 4px; padding: 8px 10px; font-size: 12.5px; background: var(--surface2); border-radius: 8px; }
 .scr-settings .psform .psFoundRow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
 .scr-settings .psform .psFoundRow code { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }

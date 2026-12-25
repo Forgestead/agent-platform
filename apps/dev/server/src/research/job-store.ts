@@ -111,6 +111,20 @@ export class ResearchJobStore {
       .map((j) => ({ ...j, resultMd: null, verifyMd: null }));
   }
 
+  /** 이 저장소 하나를 조사한 그 형식의 마지막 질의. */
+  findLast(kind: string, projectPath: string): ResearchJob | null {
+    const path = projectPath.toLowerCase();
+    return (
+      this.#db
+        .select()
+        .from(researchJob)
+        .where(eq(researchJob.kind, kind))
+        .orderBy(desc(researchJob.id))
+        .all()
+        .find((j) => j.projects.split('@')[0]!.toLowerCase() === path) ?? null
+    );
+  }
+
   /** 지운다(접수를 마치지 못한 질의를 되돌릴 때만 쓴다). */
   delete(id: number): void {
     this.#db.delete(researchJob).where(eq(researchJob.id, id)).run();

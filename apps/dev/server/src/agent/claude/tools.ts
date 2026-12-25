@@ -35,6 +35,7 @@ const MAINTAIN_DENIED_APIS: readonly string[] = [
   'api/issues-merge',
   // 브랜치 규칙·검사 명령(셸 명령)·PR 전 확인 자동(3.4.0)
   'api/project-settings',
+  'api/project-conventions',
   'api/issue-automation',
   // GitHub 토큰과 이슈 에이전트 스위치(3.21.0)
   'api/github-connection',

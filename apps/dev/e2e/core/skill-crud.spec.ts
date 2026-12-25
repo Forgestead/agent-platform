@@ -17,10 +17,12 @@ test('TC-007 설정에서 스킬을 등록하고 삭제한다', { tag: ['@core']
     await ui.locator('#sfName').fill(name);
     await ui.locator('#sfDesc').fill('QA 확인용 스킬');
     await ui.locator('#sfBody').fill('- QA 확인용 지침');
+    await ui.locator('#sfStacks').getByLabel('Vue').check();
     await shot(page, testInfo, 'form-filled');
     await ui.locator('#skillForm').getByRole('button', { name: '저장' }).click();
     await expect(item).toBeVisible();
     await expect(item).toContainText('QA 확인용 스킬');
+    await expect(item.locator('.badge', { hasText: 'Vue' })).toBeVisible();
     await shot(page, testInfo, 'registered');
 
     await item.getByRole('button', { name: '삭제' }).click();

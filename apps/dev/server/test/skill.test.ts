@@ -14,6 +14,7 @@ import { DEFAULT_SKILLS } from '../src/skill/default-skills.ts';
 import { appliesTo, DEFAULT_STAGES, INLINE_MAX, NOTE_MAX, stageList, STAGES, validate } from '../src/skill/skill.ts';
 import { REVIEW_RULES_MAX, SEEDED_KEY, SkillService } from '../src/skill/skill-service.ts';
 import { SkillStore } from '../src/skill/skill-store.ts';
+import { detectStacks } from '../src/skill/stacks.ts';
 
 /** Java `SkillServiceTest` 를 옮긴 것 + 저장소·파일 정리·화면 API. */
 
@@ -59,6 +60,7 @@ describe('스킬', () => {
       description: '커밋 메시지를 쓸 때',
       body: '본문',
       stages: 'fix,verify',
+      stacks: null,
       enabled: true,
     });
     // 단계를 비우면 전 단계
@@ -206,6 +208,37 @@ describe('스킬', () => {
     expect(rules).not.toContain('r2');
   });
 
+  test('스택을 고른 스킬은 그 스택의 저장소에만 싣고, 작업 공간에서 이름으로 고르면 그대로 싣는다', async () => {
+    const svc = bare();
+    svc.save({ name: 'vue-rule', description: '화면', body: 'Vue 지침', stages: 'fix,review', stacks: 'vue, nope' });
+    svc.save({ name: 'any-rule', description: '항상', body: '공통 지침', stages: 'fix,review' });
+    const vue = join(tmp, 'vue');
+    const java = join(tmp, 'java');
+    mkdirSync(join(vue, 'web'), { recursive: true });
+    mkdirSync(java);
+    writeFileSync(join(vue, 'web', 'package.json'), JSON.stringify({ dependencies: { vue: '^2.7.0' } }));
+    writeFileSync(join(java, 'pom.xml'), '<artifactId>mybatis-spring-boot-starter</artifactId><groupId>org.springframework.boot</groupId>');
+    expect(await svc.noteFor('fix', [], vue)).toContain('Vue 지침');
+    expect(await svc.noteFor('fix', [], java)).not.toContain('Vue 지침');
+    expect(await svc.noteFor('fix', [], java)).toContain('공통 지침');
+    expect(await svc.noteFor('fix', ['vue-rule'], java)).toContain('Vue 지침');
+    expect(await svc.rulesFor(vue)).toContain('Vue 지침');
+    expect(await svc.rulesFor(java)).toBe('## any-rule\n공통 지침');
+    expect([...(await detectStacks(java))].sort()).toEqual(['java', 'mybatis', 'spring']);
+
+    // 스택을 보내지 않은 저장은 그대로 두고, 빈 값은 지운다
+    svc.save({ name: 'vue-rule', description: '화면', body: 'Vue 지침', stages: 'fix,review' });
+    expect(svc.list().find((s) => s.name === 'vue-rule')?.stacks).toBe('vue');
+    // 리뷰 규칙이 실리는 저장소가 바뀌면 자동 병합 정책에 알린다
+    const changed: string[] = [];
+    svc.setOnReviewRulesChange((what) => changed.push(what));
+    svc.save({ name: 'any-rule', description: '항상', body: '공통 지침', stages: 'fix,review', stacks: 'java' });
+    svc.save({ name: 'vue-rule', description: '화면', body: 'Vue 지침', stages: 'fix,review', stacks: 'react' });
+    expect(changed).toHaveLength(2);
+    svc.save({ name: 'vue-rule', description: '화면', body: 'Vue 지침', stages: 'fix,review', stacks: '' });
+    expect(svc.list().find((s) => s.name === 'vue-rule')?.stacks).toBeNull();
+  });
+
   test('작업 공간에서 이름으로 선택한 스킬도 꺼 두면 싣지 않는다(꺼짐은 단계 적용과 같은 규칙)', () => {
     const svc = bare();
     svc.save({ name: 'commit-convention', description: '커밋할 때', body: '지침', stages: 'fix' });
@@ -312,6 +345,7 @@ describe('스킬 화면 API', () => {
         description: '설명',
         body: '본문',
         stages: ['fix', 'verify'],
+        stacks: [],
         enabled: false,
         chars: 2,
         updatedAt: expect.any(String),

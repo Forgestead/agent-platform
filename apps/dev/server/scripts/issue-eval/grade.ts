@@ -29,11 +29,16 @@ const NODE = [
   { name: '숨긴 시험', command: viaShell('npx', 'vitest', 'run', 'hidden-') },
 ];
 
+const SPRING = [maven(PREPARE, '--version'), maven('숨긴 시험', '-Dtest=Hidden*', 'test'), maven('있던 시험', 'test')];
+const VUE2 = [...NODE, npm('린트', 'run', 'lint'), npm('빌드', 'run', 'build'), npm('있던 시험', 'test')];
+
 /** 스택마다 차례로 돌릴 것. 숨긴 시험이 먼저고, 그 저장소의 다른 검사도 통과해야 한다. */
 const STEPS: Readonly<Record<string, readonly { readonly name: string; readonly command: readonly string[] }[]>> = {
-  spring: [maven(PREPARE, '--version'), maven('숨긴 시험', '-Dtest=Hidden*', 'test'), maven('있던 시험', 'test')],
+  spring: SPRING,
+  'spring-rules': SPRING,
   typescript: [...NODE, npm('타입 검사', 'run', 'typecheck'), npm('있던 시험', 'test')],
-  vue2: [...NODE, npm('린트', 'run', 'lint'), npm('빌드', 'run', 'build'), npm('있던 시험', 'test')],
+  vue2: VUE2,
+  'vue2-rules': VUE2,
 };
 
 const TIMEOUT_MS = 5 * 60_000;

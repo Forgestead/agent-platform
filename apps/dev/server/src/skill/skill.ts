@@ -1,6 +1,7 @@
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 
 import type { SkillView } from '../api/settings.ts';
+import { stackList } from './stacks.ts';
 
 /**
  * 플랫폼 스킬: 에이전트에게 주는 재사용 가능한 작업 지침(이름 + 한 줄 설명 + 본문). Java `AgentSkill` 과 같은 규칙이다.
@@ -37,6 +38,8 @@ export interface AgentSkill {
   readonly body: string;
   /** 쉼표 구분 단계 키. 비우면 전 단계(리뷰 규칙 제외). */
   readonly stages: string | null;
+  /** 쉼표 구분 스택({@link STACKS}). 비우면 모든 저장소. */
+  readonly stacks: string | null;
   readonly enabled: boolean;
   readonly updatedAt: Date;
 }
@@ -47,6 +50,7 @@ export interface SkillValues {
   readonly description: string;
   readonly body: string;
   readonly stages: string;
+  readonly stacks: string | null;
   readonly enabled: boolean;
 }
 
@@ -56,6 +60,8 @@ export interface SkillInput {
   readonly description?: string | null;
   readonly body?: string | null;
   readonly stages?: string | null;
+  /** 없으면 저장된 값을 그대로 둔다. */
+  readonly stacks?: string | null;
   readonly enabled?: boolean;
 }
 
@@ -69,6 +75,12 @@ export function stageList(stages: string | null | undefined): string[] {
     }
   }
   return out.length === 0 ? [...DEFAULT_STAGES] : out;
+}
+
+/** 이 저장소에 맞는가: 스택을 고르지 않았거나, 고른 것 가운데 하나라도 저장소에 있다. */
+export function fitsStacks(s: Pick<AgentSkill, 'stacks'>, found: ReadonlySet<string>): boolean {
+  const picked = stackList(s.stacks);
+  return picked.length === 0 || picked.some((k) => found.has(k));
 }
 
 export function appliesTo(s: Pick<AgentSkill, 'enabled' | 'stages'>, stageKey: string): boolean {
@@ -94,7 +106,14 @@ export function validate(input: SkillInput): SkillValues {
   if (input.body!.length > BODY_MAX) {
     throw new InputError(`본문이 너무 깁니다(${BODY_MAX}자 이내).`);
   }
-  return { name, description, body: input.body!.trim(), stages: stageList(input.stages).join(','), enabled: input.enabled ?? true };
+  return {
+    name,
+    description,
+    body: input.body!.trim(),
+    stages: stageList(input.stages).join(','),
+    stacks: stackList(input.stacks).join(',') || null,
+    enabled: input.enabled ?? true,
+  };
 }
 
 /** 화면용 모양(Java `SkillController.list` 의 항목과 같은 키). */
@@ -104,6 +123,7 @@ export function skillView(s: AgentSkill): SkillView {
     description: s.description,
     body: s.body,
     stages: stageList(s.stages),
+    stacks: stackList(s.stacks),
     enabled: s.enabled,
     chars: s.body.length,
     updatedAt: s.updatedAt.toISOString(),

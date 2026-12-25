@@ -43,8 +43,10 @@ function setup(opts: { createPr?: boolean; enabled?: boolean } = {}) {
   });
   projects.setOnPolicyChange((c, via) => policy.projectsChanged(c, via));
   const db = database.db;
+  const asked: string[] = [];
   const routes = issueSettingsRoutes({
     findChecks: async () => ({ branch: 'develop', checks: [], notes: [], error: null }),
+    conventions: { start: async (path) => void asked.push(path), view: () => ({ jobId: 7, state: 'done', text: '- 규칙', error: null }) },
     projects,
     automation,
     verify,
@@ -65,7 +67,7 @@ function setup(opts: { createPr?: boolean; enabled?: boolean } = {}) {
   };
   /** 화면에서 보낸 것처럼(Origin) */
   const page = (path: string, form: Record<string, string>) => call('POST', path, form, PAGE);
-  return { settings, projects, automation, call, page, notices };
+  return { settings, projects, automation, call, page, notices, asked };
 }
 
 describe('프로젝트 설정 API', () => {
@@ -663,6 +665,28 @@ describe('프로젝트 설정 API — 참고 문서', () => {
     expect(projects.branchSettings()).toEqual({});
     await page('/api/project-settings', { path: 'acme/shop', docPaths: '' });
     expect(projects.docPaths('acme/shop')).toEqual([]);
+  });
+});
+
+describe('프로젝트 설정 API — 코드 관례', () => {
+  test('화면에서만 저장하고 초안을 요청하며, 상한을 넘으면 저장하지 않는다', async () => {
+    const { call, page, projects, asked } = setup();
+    const refused = { ok: false, result: '코드 관례는 화면에서만 바꿉니다.' };
+    expect((await call('POST', '/api/project-settings', { path: 'acme/shop', conventions: '- 규칙' })).body).toEqual(refused);
+    expect((await call('POST', '/api/project-conventions/draft', { path: 'acme/shop' })).body).toEqual(refused);
+    expect(asked).toEqual([]);
+    expect((await page('/api/project-conventions/draft', { path: 'acme/shop' })).body.ok).toBe(true);
+    expect(asked).toEqual(['acme/shop']);
+    expect((await call('GET', '/api/project-conventions?path=acme/shop')).body.text).toBe('- 규칙');
+
+    expect((await page('/api/project-settings', { path: 'acme/shop', conventions: ' - 규칙 하나\r\n- 규칙 둘\n' })).body.ok).toBe(true);
+    await page('/api/project-settings', { path: 'acme/shop', verifyCommand: 'make' });
+    expect(projects.conventions('acme/shop')).toBe('- 규칙 하나\n- 규칙 둘');
+    const long = await page('/api/project-settings', { path: 'acme/shop', conventions: '가'.repeat(6_001) });
+    expect(long.body).toEqual({ ok: false, result: '코드 관례는 6,000자까지 저장할 수 있습니다(지금 6,001자).' });
+    expect(projects.branchSettings()).toEqual({});
+    await page('/api/project-settings', { path: 'acme/shop', conventions: '' });
+    expect(projects.conventions('acme/shop')).toBe('');
   });
 });
 

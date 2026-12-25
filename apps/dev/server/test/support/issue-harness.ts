@@ -812,8 +812,9 @@ export class FakeVerifier {
     _checks: readonly Check[],
     round: number,
     hasDocs = false,
+    hasConventions = false,
   ): string {
-    return `리뷰 요청 #${s.issueNumber} ${round}회차${hasDocs ? ' 문서 대조' : ''}`;
+    return `리뷰 요청 #${s.issueNumber} ${round}회차${hasDocs ? ' 문서 대조' : ''}${hasConventions ? ' 관례 대조' : ''}`;
   }
 
   /** 명시한 검사 명령(없으면 null — 로컬 검사를 하지 않는다). */
@@ -945,7 +946,11 @@ export function harness(options: HarnessOptions = {}): Harness {
   const sleeps: Harness['sleeps'] = { calls: [], hook: null };
   const refs = new IssueReferences({ github, git, events, projects });
   const docs = new IssueDocs({ root: join(root, 'doc-index'), paths: (p) => projects.docPaths(p), events });
-  const prompts = new IssuePrompts(config, (id) => refs.referenceNote(id) + docs.note(id));
+  const prompts = new IssuePrompts(
+    config,
+    (id) => refs.referenceNote(id) + docs.note(id),
+    (p) => projects.conventions(p),
+  );
   const sent: Sent[] = [];
   const alerts: string[] = [];
   const usage = { limited: false, untilText: null as string | null };
@@ -981,7 +986,7 @@ export function harness(options: HarnessOptions = {}): Harness {
     projects,
     notifier,
     prompts,
-    reviewRules: () => rules.text,
+    reviewRules: () => Promise.resolve(rules.text),
     usage: usagePort,
     models: () => ({
       designModel: 'opus',

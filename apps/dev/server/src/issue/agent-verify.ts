@@ -61,7 +61,15 @@ export class AgentVerify {
         // 이슈 본문을 다시 읽지 못해도 리뷰는 한다
       }
       const hasDocs = await this.#c.d.docs.prepare(s, dir);
-      const prompt = verifier.reviewerPrompt(s, desc, await git.diff(dir, 20_000), checks, round, hasDocs);
+      const prompt = verifier.reviewerPrompt(
+        s,
+        desc,
+        await git.diff(dir, 20_000),
+        checks,
+        round,
+        hasDocs,
+        this.#c.d.projects.conventions(s.projectPath) !== '',
+      );
       const reviewerSession = this.#c.newId();
       this.#c.reviewerSessions.set(id, reviewerSession);
       const models = this.#c.d.models();

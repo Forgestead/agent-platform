@@ -38,6 +38,7 @@ import { IssueAgentService } from '../issue/agent-service.ts';
 import { issueAutomation, prReviewWanted } from '../issue/automation.ts';
 import { mergePolicyLog } from '../issue/automation-notes.ts';
 import { GitHubConnection } from '../issue/connection.ts';
+import { conventionDrafts } from '../issue/conventions.ts';
 import { IssueDocs } from '../issue/docs.ts';
 import { IssueEventBus } from '../issue/event-bus.ts';
 import { IssueGate } from '../issue/gate.ts';
@@ -138,7 +139,7 @@ export function createServices(given: AppConfig, database: AppDatabase, options:
     settings: agentConfig,
     usage,
     port: config.port,
-    skillNote: (stage, extra) => skills.promptNote(stage, extra),
+    skillNote: (stage, extra, cwd) => skills.noteFor(stage, extra, cwd),
     mcpFor: (picked) => mcp.forSession(picked),
     // 세션의 읽기 범위(3.8.2): 스킬 파일은 작업 폴더 밖이어도 읽게 열고, 플랫폼 알림 폴더(토큰)는 모든 세션이 못 읽게 막는다
     skillsDir,
@@ -157,7 +158,11 @@ export function createServices(given: AppConfig, database: AppDatabase, options:
   const projects = new IssueProjects(config.issue, github, settings, sessions);
   const refs = new IssueReferences({ github, git, events, projects });
   const docs = new IssueDocs({ root: resolve(config.home, config.issue.workDir, 'doc-index'), paths: (p) => projects.docPaths(p), events });
-  const prompts = new IssuePrompts(config.issue, (id) => refs.referenceNote(id) + docs.note(id));
+  const prompts = new IssuePrompts(
+    config.issue,
+    (id) => refs.referenceNote(id) + docs.note(id),
+    (p) => projects.conventions(p),
+  );
   const notifier = new IssueNotifier({ notifications, alerts, usage });
   // 설정 → 이슈 자동화(PR 전 두 확인의 자동 통과, PR 뒤 자동화, PR 리뷰 수준)
   const automation = issueAutomation(settings);
@@ -203,7 +208,7 @@ export function createServices(given: AppConfig, database: AppDatabase, options:
     alerts,
     automation,
     // PR 리뷰의 맞춤 규칙(스킬 단계 `review` 를 고른 스킬의 본문)
-    reviewRules: () => skills.reviewRules(),
+    reviewRules: (dir) => skills.rulesFor(dir),
   });
   const issueScheduler = new IssueScheduler(issues, config.issue);
 
@@ -261,7 +266,8 @@ export function createServices(given: AppConfig, database: AppDatabase, options:
     catalog: {
       mcpServers: () => mcp.choices(),
       mcpNames: () => mcp.serverNames(),
-      skills: () => skills.list().map((s) => ({ name: s.name, description: s.description, auto: appliesTo(s, 'workspace') })),
+      skills: () =>
+        skills.list().map((s) => ({ name: s.name, description: s.description, auto: s.stacks === null && appliesTo(s, 'workspace') })),
     },
   });
 
@@ -342,6 +348,7 @@ export function createServices(given: AppConfig, database: AppDatabase, options:
       issueSettingsRoutes({
         projects,
         findChecks: (path) => findProjectChecks({ git, projects }, path),
+        conventions: conventionDrafts({ research, projects }),
         automation,
         verify: verifier,
         enabled: () => config.issue.enabled,

@@ -420,6 +420,8 @@ export const agentSkill = sqliteTable('agent_skill', {
   description: text('description').notNull(),
   body: text('body').notNull(),
   stages: text('stages'),
+  /** 적용할 기술 스택(쉼표 구분). 비었으면 모든 저장소 */
+  stacks: text('stacks'),
   enabled: bool('enabled').notNull().default(true),
   updatedAt: updatedAt(),
 });

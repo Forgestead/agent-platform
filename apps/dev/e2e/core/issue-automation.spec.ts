@@ -40,6 +40,7 @@ test('TC-046 프로젝트 설정: 제안으로 개발 브랜치를 정하고 검
   const saved: Record<string, string> = {};
   let checkGate = false;
   let docPaths: string[] = [];
+  let conventions = '';
   await page.route(/\/api\/issues-projects(\?|$)/, (route) =>
     json(route, { enabled: true, projects: [{ path: PROJECT, id: 1, webUrl: `https://github.com/${PROJECT}`, defaultBranch: 'main' }] }),
   );
@@ -64,11 +65,12 @@ test('TC-046 프로젝트 설정: 제안으로 개발 브랜치를 정하고 검
       if (form.docPaths !== undefined) {
         docPaths = form.docPaths.split('\n').filter((p) => p !== '');
       }
+      conventions = form.conventions ?? conventions;
       return json(route, { ok: true, result: `${PROJECT} 설정을 저장했습니다.` });
     }
     return json(route, {
       path: PROJECT,
-      saved: { ...saved, ...(docPaths.length > 0 ? { docPaths } : {}), ...(checkGate ? { checkGate } : {}) },
+      saved: { ...saved, ...(docPaths.length > 0 ? { docPaths } : {}), ...(checkGate ? { checkGate } : {}), ...(conventions !== '' ? { conventions } : {}) },
       defaultBranch: 'main',
       devBranch: saved.devBranch ?? 'main',
       deployBranch: saved.deployBranch ?? 'main',
@@ -80,6 +82,15 @@ test('TC-046 프로젝트 설정: 제안으로 개발 브랜치를 정하고 검
       devBranchSaved: saved.devBranch !== undefined,
       deployGuessed: saved.deployBranch === undefined,
     });
+  });
+
+  let draft: { jobId: number | null; state: string; text: string | null; error: null } = { jobId: null, state: 'none', text: null, error: null };
+  await page.route(/\/api\/project-conventions/, (route) => {
+    if (route.request().method() === 'POST') {
+      draft = { ...draft, jobId: 12, state: 'running' };
+      return json(route, { ok: true, result: '코드 관례 초안 만들기를 요청했습니다' });
+    }
+    return json(route, draft);
   });
 
   const ui = await openScreen(page, '/settings#s=projects');
@@ -141,6 +152,24 @@ test('TC-046 프로젝트 설정: 제안으로 개발 브랜치를 정하고 검
   expect(await scrollWidth()).toBeLessThanOrEqual(NARROW);
   await panel.locator('#psCheckGate').scrollIntoViewIfNeeded();
   await shot(page, testInfo, 'auto-checks-narrow');
+
+  // Code conventions: the draft is only a suggestion until it is loaded, edited and saved.
+  await panel.locator('#psConvDraft').click();
+  await expect(panel.locator('#psConvDraft')).toHaveText('초안 만드는 중');
+  await expect(panel.locator('#psConvDraft')).toBeDisabled();
+  draft = { ...draft, state: 'done', text: '# 코드 관례\n## 오류 처리\n- 업무 오류는 `BusinessException(ErrorCode)`으로 던진다 (예: `coupon/CouponService.java`)' };
+  await panel.locator('#psConvFill').click({ timeout: 15_000 });
+  await expect(panel.locator('#psConv')).toHaveValue(/BusinessException/);
+  expect(posts).toHaveLength(4);
+  await panel.locator('#psConv').fill('- 업무 오류는 BusinessException으로 던진다');
+  await panel.locator('#psSave').click();
+  await expect.poll(() => posts.length).toBe(5);
+  expect(posts[4]).toMatchObject({ conventions: '- 업무 오류는 BusinessException으로 던진다' });
+  expect(posts[4]).not.toHaveProperty('checkGate');
+  await expect(panel.locator('#psConvChars')).toHaveText('32 / 6,000자');
+  expect(await scrollWidth()).toBeLessThanOrEqual(NARROW);
+  await panel.locator('#psConv').scrollIntoViewIfNeeded();
+  await shot(page, testInfo, 'conventions-narrow');
 
   // 「닫기」 goes back to the section without the panel.
   await panel.getByRole('link', { name: '닫기' }).click();

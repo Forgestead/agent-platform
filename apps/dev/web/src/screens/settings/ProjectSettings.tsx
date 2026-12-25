@@ -7,6 +7,7 @@ import { Gear } from '../../ui/icons.tsx';
 import { toast } from '../../ui/toast.tsx';
 import { autoMergeDeployNotes } from './auto-merge.ts';
 import { AutoChecks } from './AutoChecks.tsx';
+import { Conventions } from './Conventions.tsx';
 import { sectionHash } from './sections.ts';
 
 type Values = {
@@ -17,6 +18,7 @@ type Values = {
   readonly autoMergeDeploy?: boolean;
   readonly docPaths?: string;
   readonly checkGate?: boolean;
+  readonly conventions?: string;
 };
 
 const docText = (view: ProjectSettingsView) => (view.saved.docPaths ?? []).join('\n');
@@ -42,6 +44,7 @@ export function ProjectSettings({ path, reload }: { readonly path: string; reado
   const [docs, setDocs] = useState('');
   /** 자동 검사(체크 상자 — 저장 전) */
   const [gate, setGate] = useState(false);
+  const [conventions, setConventions] = useState('');
   const [saving, setSaving] = useState(false);
   const seq = useRef(0);
   const box = useRef<HTMLElement>(null);
@@ -67,6 +70,7 @@ export function ProjectSettings({ path, reload }: { readonly path: string; reado
         setAmDeploy(v.autoMergeDeploy === true);
         setDocs(docText(v));
         setGate(v.saved.checkGate === true);
+        setConventions(v.saved.conventions ?? '');
       }
     },
     [path],
@@ -96,7 +100,7 @@ export function ProjectSettings({ path, reload }: { readonly path: string; reado
     void load(ok);
   };
 
-  /** 「저장」의 값 — 체크 상자들과 참고 문서는 불러온 값과 다를 때만 싣는다 */
+  /** 「저장」의 값 — 체크 상자들과 참고 문서, 코드 관례는 불러온 값과 다를 때만 싣는다 */
   const formValues = (): Values => {
     const base = { devBranch: dev, deployBranch: deploy, verifyCommand: cmd, mergeMethod: merge };
     return {
@@ -104,6 +108,7 @@ export function ProjectSettings({ path, reload }: { readonly path: string; reado
       ...(view !== null && amDeploy !== (view.autoMergeDeploy === true) ? { autoMergeDeploy: amDeploy } : {}),
       ...(view !== null && docs !== docText(view) ? { docPaths: docs } : {}),
       ...(view !== null && gate !== (view.saved.checkGate === true) ? { checkGate: gate } : {}),
+      ...(view !== null && conventions !== (view.saved.conventions ?? '') ? { conventions } : {}),
     };
   };
 
@@ -185,6 +190,7 @@ export function ProjectSettings({ path, reload }: { readonly path: string; reado
           Markdown 문서의 제목과 소제목으로 인덱스를 자동으로 만들고, 분석·수정·검증에서 관련 문서를 찾아 읽습니다 · 저장소 안의 폴더나
           파일, 이 PC의 폴더 · PC 폴더는 에이전트가 그 안의 모든 파일을 읽을 수 있습니다 · 구성 묶음에는 싣지 않습니다
         </span>
+        <Conventions path={path} value={conventions} disabled={view === null} onChange={setConventions} />
         <label htmlFor="psMerge">병합 방식</label>
         <select id="psMerge" className="in" value={merge} onChange={(e) => setMerge(e.target.value)}>
           <option value="auto">자동(저장소가 허용하는 것 중 merge → squash → rebase)</option>

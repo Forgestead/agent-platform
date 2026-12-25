@@ -210,7 +210,13 @@ function ThreadItem({
       <div className="r3">
         <span>{ago(t.updatedAt)}</span>
         <span className={`m-${t.model ?? ''}`}>{t.model ?? ''}</span>
-        {t.kind === 'issue' ? <span>이슈 초안</span> : t.kind === 'plan' ? <span>계획</span> : null}
+        {t.kind === 'issue' ? (
+          <span>이슈 초안</span>
+        ) : t.kind === 'plan' ? (
+          <span>계획</span>
+        ) : t.kind === 'conventions' ? (
+          <span>코드 관례</span>
+        ) : null}
         {t.followups ? <span>후속 {t.followups}</span> : null}
         {v !== undefined ? <span title={v[2]}>{v[1]}</span> : null}
         {t.requester === 'messenger' ? <span>메신저</span> : t.requester === 'routine' ? <span>루틴</span> : null}
