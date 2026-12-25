@@ -99,7 +99,7 @@ describe('검사 관문', () => {
     expect(broken.map(line)[1]).toBe('FAIL 테스트: npm run test');
     expect(broken[1]!.output).toBe('새 실패 1개(수정 전에도 있던 실패는 뺐습니다)\nnot ok a');
 
-    put(dir, 'a.js', 'module.exports = 1;\n');
+    sh(dir, 'git', 'checkout', '--', 'a.js'); // 손으로 되돌려 쓰면 줄 끝이 CRLF 인 Windows 에서 바뀐 파일로 남는다
     put(dir, 'b.js', 'module.exports = 1;\n');
     expect((await run()).map(line)[1]).toBe('OK 테스트: npm run test');
     expect((await git.changedFiles(dir)).sort()).toEqual(['b.js', 'new.txt']);
