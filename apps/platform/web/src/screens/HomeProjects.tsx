@@ -12,7 +12,7 @@ const AUTO = { on: { label: '자동 진행', tone: 'ok' }, paused: { label: '일
 /** 모든 플랫폼의 프로젝트: 어느 단계인지, 지금 무엇을 하는지, 다음에 할 일. 단계의 이름은 플랫폼이 정한다. */
 export function Projects({ view, now }: { readonly view: OverviewView; readonly now: number }) {
   const [all, setAll] = useState(false);
-  // `now` 는 30초마다 바뀐다. 홈을 열어 둔 동안은 계속 본 것으로 친다
+  // `now` 는 30초마다 바뀐다. 홈이 보이는 동안은 계속 본 것으로 친다
   const recap = recapOf(view, touchVisit(now));
   const list = projectsOf(view);
   if (list === null) {

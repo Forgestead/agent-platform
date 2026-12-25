@@ -202,7 +202,9 @@ function projectOf(s: Services, p: ProjectView, turns: readonly Turn[]): Project
   const agent: NextStep | null = loop.mode === 'ON' && loop.next[0] !== undefined ? { text: loop.next[0], href: home, mine: false } : null;
   // 방향을 정하지 않은 연구는 거기서부터 시작한다
   const begin: NextStep | null =
-    running === undefined && !hasGovernance(p.root) ? { text: '새 연구 시작하기', href: `/start?project=${p.id}`, mine: true } : null;
+    running === undefined && !p.missing && !hasGovernance(p.root)
+      ? { text: '새 연구 시작하기', href: `/start?project=${p.id}`, mine: true }
+      : null;
   return {
     id: `project-${p.id}`,
     title: p.name,

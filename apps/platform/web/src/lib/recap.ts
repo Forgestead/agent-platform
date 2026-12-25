@@ -40,11 +40,15 @@ export function recapOf(v: OverviewView, since: number | null): Recap | null {
 
 const KEY = 'forgestead-home-visit';
 
-/** 이번에 본 것을 적고 「지난번」을 돌려준다. 저장소를 쓸 수 없는 브라우저면 null */
+/** 이번에 본 것을 적고 「지난번」을 돌려준다. 가려진 탭은 본 것으로 치지 않는다. 저장소를 쓸 수 없는 브라우저면 null */
 export function touchVisit(now: number): number | null {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Visit | null;
-    const next = visit(typeof saved?.seen === 'number' ? saved : null, now);
+    const last = typeof saved?.seen === 'number' ? saved : null;
+    if (document.hidden) {
+      return last?.since ?? null;
+    }
+    const next = visit(last, now);
     localStorage.setItem(KEY, JSON.stringify(next));
     return next.since;
   } catch {
