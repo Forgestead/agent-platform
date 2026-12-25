@@ -1,9 +1,11 @@
 import type { Job as JobRow } from '@forgestead/agent-core/jobs/schema.ts';
-import { buildStatus, usageOf } from '@forgestead/contract/build.ts';
-import type { Job, Notice, Status, Turn } from '@forgestead/contract/status.ts';
+import { buildStatus, latest, nextTurn, usageOf } from '@forgestead/contract/build.ts';
+import type { Job, Notice, Project, Status, Turn } from '@forgestead/contract/status.ts';
 
+import { entryFlow, entryScreen, steps } from '../api/flow.ts';
 import { LECTURE_JOB_SCREENS, type ProjectScreen, screenPath } from '../api/screens.ts';
-import { STAGE_LABELS, type StageName, STAGES } from '../api/stage-data.ts';
+import { JOB_KIND_LABELS, STAGE_LABELS, type StageName, STAGES } from '../api/stage-data.ts';
+import type { ProjectSummary } from '../api/types.ts';
 import type { Services } from '../boot/services.ts';
 import type { ProjectRow } from '../db/schema.ts';
 import { stageOf } from '../jobs/views.ts';
@@ -38,6 +40,7 @@ export function shellStatus(s: Services): Status {
       place: '플랫폼 관리',
     });
   }
+  const turns = projects.map((p) => [...stageTurns(s, p.id, p.name), ...lectureTurns(s, s.projects.get(p.id))]);
   const queue = s.queue.status();
   const paused = queue.pausedUntil === null ? undefined : queue;
   const plan = s.plan();
@@ -46,11 +49,42 @@ export function shellStatus(s: Services): Status {
       state: paused === undefined ? 'ok' : 'limited',
       message: paused === undefined ? null : (paused.pauseReason ?? '사용량 한도로 쉬는 중입니다.'),
     },
-    turns: projects.flatMap((p) => [...stageTurns(s, p.id, p.name), ...lectureTurns(s, s.projects.get(p.id))]),
+    turns: turns.flat(),
+    projects: projects.flatMap((p, i) => projectOf(s, p, turns[i]!)),
     jobs,
     notices: finished(s),
     ...(plan === null ? {} : { usage: usageOf(plan) }),
   });
+}
+
+/** 홈에 보일 진행. 모든 단계가 끝난 프로젝트는 내지 않는다. */
+function projectOf(s: Services, p: ProjectSummary, turns: readonly Turn[]): Project[] {
+  const flow = entryFlow(p);
+  const list = steps(p, flow);
+  if (list.every((x) => x.state === 'done')) {
+    return [];
+  }
+  const screen = entryScreen(p, flow);
+  const step = list.findIndex((x) => x.screen === screen);
+  const at = list[step]!;
+  const href = screenPath({ screen, projectId: p.id });
+  const job = s.jobs.list({ scope: String(p.id), limit: 1 })[0];
+  // 승인할 것이 없어도 사람이 시작하거나 고쳐야 다음으로 간다. 작업이 돌고 있으면 기다리면 된다
+  const text = at.note === '시작 전' ? `${at.label} 시작` : `${at.label}: ${at.note}`;
+  const start = p.activeJob === null ? { text, href, mine: true } : null;
+  return [
+    {
+      id: `project-${p.id}`,
+      title: p.name,
+      href,
+      at: latest(new Date(p.createdAt), job?.createdAt, job?.startedAt, job?.finishedAt),
+      steps: list.map((x) => x.label),
+      step,
+      now: p.activeJob === null ? null : `${JOB_KIND_LABELS[p.activeJob.kind]} ${p.activeJob.status === 'RUNNING' ? '실행 중' : '대기 중'}`,
+      next: nextTurn(turns) ?? start,
+      auto: null,
+    },
+  ];
 }
 
 /** 승인을 기다리는 단계 판과 답할 질문. */

@@ -8,6 +8,8 @@ export interface Status {
   readonly health: Health;
   /** 사람이 해야 다음으로 가는 것. 오래 기다린 것부터. */
   readonly turns: readonly Turn[];
+  /** 끝나지 않은 프로젝트(연구, 저장소, 영상). 최근에 움직인 것부터. 이 칸이 생기기 전의 플랫폼은 내지 않는다. */
+  readonly projects?: readonly Project[];
   /** 도는 작업과 줄 선 작업. 도는 것부터. */
   readonly jobs: readonly Job[];
   /** 알림. 새것부터, 최근 {@link NOTICE_MAX}개까지. */
@@ -46,6 +48,30 @@ interface Item {
   readonly at: string;
 }
 
+/**
+ * 시작부터 끝까지 이어 가는 일 하나. 무엇이 프로젝트이고 단계가 몇 개인지는 플랫폼이 정하고, 틀은 준 대로 그린다.
+ * `at` 은 마지막으로 움직인 때다.
+ */
+export interface Project extends Item {
+  /** 단계의 이름, 앞에서부터. 단계가 없는 것(작업 공간)은 빈 목록. */
+  readonly steps: readonly string[];
+  /** 지금 단계(`steps` 의 번호, 0부터). 단계가 없으면 null. */
+  readonly step: number | null;
+  /** 지금 하는 일이나 쉬는 이유. 없으면 null. */
+  readonly now: string | null;
+  readonly next: NextStep | null;
+  /** 자동 진행. 그런 기능이 없는 프로젝트는 null. */
+  readonly auto: 'on' | 'paused' | 'off' | null;
+}
+
+export interface NextStep {
+  readonly text: string;
+  /** 플랫폼 안의 경로, `/` 로 시작 */
+  readonly href: string;
+  /** 사람이 해야 한다. false 면 에이전트가 이어서 할 일이다. */
+  readonly mine: boolean;
+}
+
 export interface Turn extends Item {
   /** 할 일(`설계 확인`, `대본 승인`). 폰 알림에는 `title` 뒤에 붙는다(`확인 필요: 로그인 고치기 (설계 확인)`). */
   readonly ask: string;
@@ -73,3 +99,5 @@ export interface Notice extends Item {
 export type PushKind = 'confirm' | 'done' | 'note';
 
 export const NOTICE_MAX = 60;
+/** 단계는 이보다 많지 않게(홈의 한 줄에 들어간다) */
+export const STEP_MAX = 12;

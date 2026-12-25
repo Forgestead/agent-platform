@@ -87,6 +87,37 @@ test('상태: 강의는 사람이 보기로 한 것만 내 차례', async () => 
   expect((await status()).turns.map((t) => t.ask).sort()).toEqual(['대본 승인', '영상 공개 확인']);
 });
 
+test('프로젝트: 지금 단계와 다음 할 일. 작업이 돌면 시킬 일이 없고, 모두 끝나면 뺀다', async () => {
+  h = harness();
+  const p = h.projects.create('신제품 소개');
+  const one = async () => (await status()).projects;
+  expect(await one()).toMatchObject([
+    {
+      title: '신제품 소개',
+      steps: ['자료', '기획', '대본', '장면', '마무리'],
+      step: 0,
+      now: null,
+      next: { text: '자료: 업로드 필요', href: `/projects/${p.id}/materials`, mine: true },
+    },
+  ]);
+  h.assets.writeBrief(p.id, 'a.md', '설명');
+  const job = h.stages.run(p.id, 'PLAN');
+  expect(await one()).toMatchObject([{ step: 1, now: '기획 대기 중', next: null }]);
+  h.stages.save(p.id, 'PLAN', job.id, samplePlan(1, '첫 기획'));
+  h.jobs.finish(job.id, 'DONE');
+  expect(await one()).toMatchObject([{ step: 1, next: { text: '기획 승인', mine: true } }]);
+
+  const lecture = h.projects.create('운영체제', { category: 'LECTURE' });
+  const row = { projectId: lecture.id, goal: 'g', covers: [], targetSec: 180, videoSec: 9 };
+  h.database.db
+    .insert(episode)
+    .values({ ...row, number: 1, title: '하나', status: 'UPLOADED', youtubeId: 'x', youtubePrivacy: 'private' })
+    .run();
+  expect((await one())!.find((x) => x.title === '운영체제')).toMatchObject({ step: 3, next: { text: '영상 공개 확인' } });
+  h.database.db.update(episode).set({ youtubePrivacy: 'public' }).run();
+  expect((await one())!.map((x) => x.title)).toEqual(['신제품 소개']);
+});
+
 test('상태: 알고 있는 구독 사용률만 낸다', () => {
   h = harness();
   expect(shellStatus(h).usage).toBeUndefined();

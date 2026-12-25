@@ -19,7 +19,7 @@ description: >-
   `@api/peers.ts` 가 core 파일(`server/node_modules/@forgestead/agent-core/`)을 다시 내보내기 때문이다.
 - 상단바의 탭은 어느 화면에서나 보드, 채널, 설정 셋이다. 프로젝트마다 달라지는 것(이름, 단계, 설정)은
   `src/shell/ProjectHead.tsx` 에 둔다.
-- 단계의 상태와 글은 `src/lib/flow.ts` 한 곳에서 정하고 보드 카드와 프로젝트 화면이 함께 쓴다. 잠금과 그 이유는 서버가 준
+- 단계의 상태와 글은 `server/src/api/flow.ts` 한 곳에서 정하고 보드 카드와 프로젝트 화면이 함께 쓴다. 잠금과 그 이유는 서버가 준
   `ProjectSummary.locks`(`server/src/project/progress.ts`)를 그대로 쓴다. 만든 것이 있는 단계는 잠그지 않는다.
 - 위 막대에 부품을 더하면 360~1600px 를 1px 간격으로 훑어 넘침 0 을 본다. 넘침은
   `scrollWidth <= documentElement.clientWidth` 로 잰다.

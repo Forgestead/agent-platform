@@ -1,13 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 
 import { appUrl, localPath, readBase } from '../src/base.ts';
-import { buildStatus, clip } from '../src/build.ts';
+import { buildStatus, clip, latest, nextTurn } from '../src/build.ts';
 import { buildSearch, type SearchDoc } from '../src/build-search.ts';
 import { compatibility, CONTRACT_VERSION, type Manifest, validPlatformId } from '../src/manifest.ts';
 import { LIST_MAX, parseManifest, parseSearch, parseStatus } from '../src/parse.ts';
 import { blockedOnPhone, matches, validPattern } from '../src/phone.ts';
 import { HITS_MAX, searchTerms, SNIPPET_MAX } from '../src/search.ts';
-import type { Status } from '../src/status.ts';
+import type { Project, Status } from '../src/status.ts';
 
 const manifest: Manifest = {
   contract: CONTRACT_VERSION,
@@ -109,6 +109,55 @@ describe('상태', () => {
     expect(problems(parseStatus({ ...status, turns: [turn, turn] }))).toEqual(['turns']);
     const many = Array.from({ length: LIST_MAX + 1 }, (_, i) => ({ ...turn, id: `t-${i}` }));
     expect(problems(parseStatus({ ...status, turns: many }))).toEqual(['turns']);
+  });
+});
+
+describe('프로젝트 현황', () => {
+  const project: Project = {
+    id: 'p-1',
+    title: '배치 연구',
+    href: '/?project=1',
+    at,
+    steps: ['주제', '실험'],
+    step: 1,
+    now: '표 정리',
+    next: { text: '계획 승인', href: '/experiments', mine: true },
+    auto: 'on',
+  };
+  const check = (over: object) => problems(parseStatus({ ...status, projects: [{ ...project, ...over }] }));
+
+  test('없어도 되고, 있으면 모양을 본다', () => {
+    expect(check({})).toEqual([]);
+    expect(check({ steps: [], step: null, now: null, next: null, auto: null })).toEqual([]);
+    expect(check({ step: 2 })).toEqual(['projects[0].step']);
+    expect(check({ step: null })).toEqual(['projects[0].step']);
+    expect(check({ steps: [], step: 0 })).toEqual(['projects[0].step']);
+    expect(check({ steps: ['가'.repeat(13)], step: 0, auto: 'x' })).toEqual(['projects[0].steps', 'projects[0].auto']);
+    expect(check({ next: { text: '', href: '//evil.example', mine: 1 } })).toEqual([
+      'projects[0].next.text',
+      'projects[0].next.href',
+      'projects[0].next.mine',
+    ]);
+    expect(problems(parseStatus({ ...status, projects: null }))).toEqual(['projects']);
+  });
+
+  test('최근에 움직인 것부터 내고 긴 글은 자른다', () => {
+    const later = '2026-12-23T05:00:00.000Z';
+    const long = { ...project, id: 'p-2', at: later, now: '가'.repeat(400), next: { ...project.next!, text: '나'.repeat(400) } };
+    const built = buildStatus({ ...status, projects: [{ ...project, now: ' ' }, long] });
+    expect(problems(parseStatus(built))).toEqual([]);
+    expect(built.projects!.map((p) => p.id)).toEqual(['p-2', 'p-1']);
+    expect(built.projects![1]!.now).toBeNull();
+    expect('projects' in buildStatus(status)).toBe(false);
+  });
+
+  test('다음 할 일은 가장 오래 기다린 것이고 나머지는 수로 알린다', () => {
+    const turn = status.turns[0]!;
+    expect(nextTurn([])).toBeNull();
+    expect(nextTurn([turn])).toEqual({ text: '설계 확인', href: '/agent?s=3', mine: true });
+    const newer = { ...turn, id: 'x', ask: '병합 확인', at: '2026-12-23T09:00:00.000Z' };
+    expect(nextTurn([newer, turn])!.text).toBe('설계 확인 외 1건');
+    expect(latest(new Date(at), null, undefined, new Date('2026-12-24T00:00:00.000Z'))).toBe('2026-12-24T00:00:00.000Z');
   });
 });
 

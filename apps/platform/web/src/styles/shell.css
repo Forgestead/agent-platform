@@ -131,6 +131,17 @@ input[type="url"] { flex: 1; min-width: 0; height: 34px; padding: 0 12px; border
 mark { padding: 0 1px; border-radius: 3px; color: inherit; background: color-mix(in srgb, var(--warn) 32%, transparent); }
 .more { margin-top: 14px; }
 
+/* 홈: 프로젝트. 지난 단계는 플랫폼의 색, 지금 단계는 같은 색의 테두리 */
+.projects { margin-bottom: 18px; } .projects .rows { margin-bottom: -8px; } .projects .more { margin-top: 16px; }
+.recap { margin-left: auto; font-size: 12.5px; font-weight: 500; color: var(--text2); }
+.proj { --c: var(--c-dark, var(--accent)); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) minmax(0, 4fr) 72px; gap: 20px; align-items: center; padding: 14px 0; } :root[data-theme="light"] .proj { --c: var(--c-light, var(--accent)); }
+.proj .name { display: flex; align-items: center; gap: 12px; min-width: 0; color: inherit; } .proj .name:hover { text-decoration: none; } .proj .name:hover .t { color: var(--accent); }
+.where { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; min-width: 0; } .where > .m { grid-column: 1 / -1; }
+.track { display: flex; gap: 3px; } .track i { flex: 1; height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--text) 11%, transparent); }
+.track .past { background: var(--c); } .track .at { background: color-mix(in srgb, var(--c) 35%, transparent); box-shadow: inset 0 0 0 1.5px var(--c); }
+.stage { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; } .stage b { color: var(--text); }
+.line1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.next { display: flex; min-width: 0; } .next .btn { max-width: 100%; } .next .btn .ic { flex: none; } .auto { text-align: right; }
 /* 홈: 플랫폼 카드 */
 .hubs { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; margin-bottom: 18px; }
 .hub { --c: var(--c-dark, var(--muted)); display: flex; flex-direction: column; gap: 14px; padding: 18px; } :root[data-theme="light"] .hub { --c: var(--c-light, var(--muted)); }
@@ -158,6 +169,6 @@ mark { padding: 0 1px; border-radius: 3px; color: inherit; background: color-mix
 .week li:hover .tip, .week li:focus-visible .tip { visibility: visible; } .week li:nth-child(n+5) .tip { left: auto; right: 0; transform: none; } .week li:nth-child(-n+2) .tip { left: 0; transform: none; }
 .key { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 12px; font-size: 12.5px; color: var(--text2); } .key li { display: inline-flex; align-items: center; gap: 6px; } .key i { width: 9px; height: 9px; border-radius: 3px; background: currentColor; }
 
-@media (max-width: 1080px) { .cols { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 720px) { .card h2 .when { display: none; } .card h2 { flex-wrap: wrap; white-space: nowrap; } .facts { grid-template-columns: 112px minmax(0, 1fr); } main { padding: 18px 14px 40px; } .head { flex-wrap: wrap; } .head > div { flex-basis: 100%; } .plat .line { justify-content: flex-end; } .plat .b { flex-basis: 130px; } .r { flex-wrap: wrap; } .who { flex-basis: auto; } .b { flex-basis: 60%; } .go { display: none; } .r > .badge { margin-left: auto; } .side .r { flex-wrap: nowrap; } }
+@media (max-width: 1080px) { .cols { grid-template-columns: minmax(0, 1fr); } .proj { grid-template-columns: minmax(0, 1fr) auto; gap: 10px 16px; } .proj .where { grid-column: 1 / -1; grid-row: 2; } .proj .next { grid-column: 1 / -1; } .proj .auto { grid-column: 2; grid-row: 1; } }
+@media (max-width: 720px) { .card h2 .when { display: none; } .card h2 { flex-wrap: wrap; white-space: nowrap; } .recap { margin-left: 0; white-space: normal; } .facts { grid-template-columns: 112px minmax(0, 1fr); } main { padding: 18px 14px 40px; } .head { flex-wrap: wrap; } .head > div { flex-basis: 100%; } .plat .line { justify-content: flex-end; } .plat .b { flex-basis: 130px; } .r { flex-wrap: wrap; } .who { flex-basis: auto; } .b { flex-basis: 60%; } .go { display: none; } .r > .badge { margin-left: auto; } .side .r { flex-wrap: nowrap; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } .spin svg { animation: none; } }

@@ -1,10 +1,9 @@
-import { type FlowName, FLOWS, type ProjectScreen } from '@api/screens.ts';
-import { PROJECT_SCREEN_LABELS } from '@api/screens.ts';
-import type { StageName } from '@api/stage-data.ts';
-import type { ProjectSummary } from '@api/types.ts';
+import { type FlowName, FLOWS, PROJECT_SCREEN_LABELS, type ProjectScreen } from './screens.ts';
+import type { StageName } from './stage-data.ts';
+import type { ProjectSummary } from './types.ts';
 
 /**
- * 프로젝트의 단계 표시(보드 카드와 프로젝트 화면, 순수 함수, `test/flow.test.ts`). 상태는 늘 글로도 적는다(색만으로 알리지 않는다).
+ * 프로젝트의 단계 표시(보드 카드와 프로젝트 화면, 통합 틀에 내는 상태, 순수 함수, `web/test/flow.test.ts`). 상태는 늘 글로도 적는다(색만으로 알리지 않는다).
  * 잠금과 그 이유는 서버가 정한 `ProjectSummary.locks` 를 그대로 쓴다.
  */
 

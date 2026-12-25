@@ -53,6 +53,8 @@ cd apps/platform/server && bun run build && ./dist/agent-platform --check   # �
 - 켜고 끄기와 바꾸기는 `Supervisor` 의 같은 줄에 선다(`replace`). 바꾼 뒤 켜지지 않으면 앞의 실행 파일과 DB 를 되돌린다.
 - 플랫폼의 포인트 색은 소개서의 `accent` 다. 왼쪽 메뉴와 플랫폼 아이콘에만 쓰고, 틀의 화면은 틀의 색, 틀의 메뉴 칸은 무채색으로 둔다.
   상태(성공, 경고, 오류)를 이 색으로 나타내지 않는다. 폰의 색은 `phone/src/styles/theme.css` 의 `data-platform`, `data-tint` 다.
+- 홈의 「프로젝트」는 상태의 `projects` 를 그대로 그린다. 무엇이 프로젝트이고 단계가 몇 개인지는 플랫폼이 정한다: 연구, 이슈가 열린
+  저장소와 최근에 쓴 작업 공간, 끝나지 않은 영상. 틀에 단계 이름을 적지 않는다. 이 칸을 모르는 옛 판만 있으면 보이지 않는다.
 - 홈 카드의 바로 가기는 소개서의 `shortcuts`(네 개까지)다. 틀에 플랫폼의 화면 이름을 적지 않는다. 없는 옛 판은 칸을 비운다.
 - 전체 검색(`server/src/search.ts`)은 검색어를 켜진 플랫폼에 보내고 받은 것을 나눠 보이기만 한다. 무엇을 찾고 어느 화면으로 보낼지는
   플랫폼의 `src/shell/search.ts` 가, 맞추고 줄 세우는 규칙은 `packages/contract` 의 `build-search.ts` 가 정한다. 결과의 주소는 열었을 때

@@ -22,7 +22,18 @@ const manifest = {
   phone: { block: [], allow: [] },
 };
 const turn = { id: 't1', title: '확인', href: '/agent#s=1', at: '2026-12-23T00:00:00.000Z', ask: '설계 확인', place: null };
-const status = { contract: 1, health: { state: 'ok', message: null }, turns: [turn], jobs: [], notices: [] };
+const project = {
+  id: 'repo',
+  title: 'acme/shop',
+  href: '/agent#s=1',
+  at: turn.at,
+  steps: ['분석'],
+  step: 0,
+  now: null,
+  next: { text: '설계 확인', href: '/agent#s=1', mine: true },
+  auto: null,
+};
+const status = { contract: 1, health: { state: 'ok', message: null }, turns: [turn], projects: [project], jobs: [], notices: [] };
 const answers: Record<string, unknown> = { [MANIFEST_PATH]: manifest, [STATUS_PATH]: status };
 
 const hit = { id: 'issue-1', kind: '이슈', title: '로그인', place: null, snippet: null, href: '/agent#s=1', at: turn.at };
@@ -119,7 +130,7 @@ describe('틀의 API', () => {
         home: '/dev/home',
         problem: null,
         shortcuts: [{ label: '이슈', href: '/dev/agent' }],
-        status: { turns: [{ href: '/dev/agent#s=1' }] },
+        status: { turns: [{ href: '/dev/agent#s=1' }], projects: [{ href: '/dev/agent#s=1', next: { href: '/dev/agent#s=1' } }] },
       },
       { id: 'research', state: 'stopped', shortcuts: [], status: null, problem: null },
       { id: 'video', state: 'missing' },

@@ -6,13 +6,14 @@ import { ago, claudeBadge, jobsOf, levelOf, noticesOf, troublesOf, turnsOf, unti
 import { usePolled } from '../lib/use-polled.ts';
 import { Empty, Head, Icon, PlatformIcon, PlatformName, Who } from '../ui/bits.tsx';
 import { PlatformCards } from './HomePlatforms.tsx';
+import { Projects } from './HomeProjects.tsx';
 import { MobileCard, WeekCard } from './HomeSide.tsx';
 
 const RECENT = 8;
 const CHECK_ICON = 'M5 12.5l4.5 4.5L19 7.5';
 const BELL_ICON = 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4';
 
-/** 홈: 플랫폼을 가리지 않고 사람이 해야 다음으로 가는 것을 오래된 것부터 보인다. 할 일이 없어도 여기서 바로 시작할 수 있게 한다. */
+/** 홈: 플랫폼을 가리지 않고 프로젝트의 진행과, 사람이 해야 다음으로 가는 것을 보인다. 할 일이 없어도 여기서 바로 시작할 수 있게 한다. */
 export function Home({ view, now }: { readonly view: OverviewView; readonly now: number }) {
   const turns = turnsOf(view);
   const jobs = jobsOf(view);
@@ -39,6 +40,7 @@ export function Home({ view, now }: { readonly view: OverviewView; readonly now:
           </a>
         </div>
       ))}
+      {installed ? <Projects view={view} now={now} /> : null}
       {installed ? <PlatformCards view={view} now={now} /> : null}
       <div className="cols">
         <div className="stack">

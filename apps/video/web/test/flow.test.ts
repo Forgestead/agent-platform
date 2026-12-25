@@ -1,7 +1,6 @@
+import { entryFlow, entryScreen, flowChoices, lockNotice, steps } from '@api/flow.ts';
 import type { LectureProgress, ProjectSummary } from '@api/types.ts';
 import { describe, expect, test } from 'bun:test';
-
-import { entryFlow, entryScreen, flowChoices, lockNotice, steps } from '../src/lib/flow.ts';
 
 const NONE: LectureProgress = {
   episodes: 0,
