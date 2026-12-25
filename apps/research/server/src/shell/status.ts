@@ -1,10 +1,12 @@
 import type { Job as JobRow } from '@forgestead/agent-core/jobs/schema.ts';
-import { buildStatus, usageOf } from '@forgestead/contract/build.ts';
-import type { Job, Notice, Status, Turn } from '@forgestead/contract/status.ts';
+import { buildStatus, latest, nextTurn, usageOf } from '@forgestead/contract/build.ts';
+import type { Job, NextStep, Notice, Project, Status, Turn } from '@forgestead/contract/status.ts';
 
 import type { TaskState } from '../api/harness.ts';
-import { JOB_KINDS, type JobKind, jobKindLabel } from '../api/research.ts';
+import { JOB_KINDS, type JobKind, jobKindLabel, STAGE_LABELS, STAGES } from '../api/research.ts';
+import type { ProjectView } from '../api/views.ts';
 import type { Services } from '../boot/services.ts';
+import { hasGovernance } from '../harness/governance.ts';
 import { setupWaiting, stepOf } from '../setup/setup-store.ts';
 
 /** 화면에서 주고받는 대화는 끝나도 알리지 않는다. 에이전트의 역할 차례(`H_*`)는 작업의 끝으로 한 번만 알린다. */
@@ -24,9 +26,11 @@ export function shellStatus(s: Services): Status {
   const turns: Turn[] = [];
   const jobs: Job[] = [];
   const notices: Notice[] = [];
+  const projects: Project[] = [];
   const names = new Map<number, string>();
   for (const p of s.projects.list().filter((x) => x.closed === null)) {
     names.set(p.id, p.name);
+    const before = turns.length;
     const planning = s.jobs.planningCheck(p.id);
     for (const e of s.experiments.list(p.id).filter((x) => x.status === 'PLANNED' && !planning(x))) {
       turns.push({
@@ -116,6 +120,7 @@ export function shellStatus(s: Services): Status {
         });
       }
     }
+    projects.push(projectOf(s, p, turns.slice(before)));
   }
   const place = (projectId: number): string | null => names.get(projectId) ?? null;
   for (const j of s.jobs.active()) {
@@ -181,9 +186,36 @@ export function shellStatus(s: Services): Status {
     health: { state: limited ? 'limited' : 'ok', message: limited ? (queue.pauseReason ?? '사용량 한도로 쉬는 중입니다.') : null },
     turns,
     jobs,
+    projects,
     notices,
     ...(plan === null ? {} : { usage: usageOf(plan) }),
   });
+}
+
+/** 홈에 보일 진행. 닫지 않은 연구만 부른다. */
+function projectOf(s: Services, p: ProjectView, turns: readonly Turn[]): Project {
+  const home = `/?project=${p.id}`;
+  const loop = s.harness.loop.view(p.id);
+  const last = s.jobs.list(p.id, { limit: 1 })[0];
+  const running = s.jobs.active().find((j) => Number(j.scope) === p.id && j.status === 'RUNNING');
+  const resting = loop.mode === 'ON' ? (loop.hold?.text ?? null) : null;
+  const agent: NextStep | null = loop.mode === 'ON' && loop.next[0] !== undefined ? { text: loop.next[0], href: home, mine: false } : null;
+  // 방향을 정하지 않은 연구는 거기서부터 시작한다
+  const begin: NextStep | null =
+    running === undefined && !p.missing && !hasGovernance(p.root)
+      ? { text: '새 연구 시작하기', href: `/start?project=${p.id}`, mine: true }
+      : null;
+  return {
+    id: `project-${p.id}`,
+    title: p.name,
+    href: home,
+    at: latest(new Date(p.createdAt), last?.createdAt, last?.startedAt, last?.finishedAt),
+    steps: STAGES.map((x) => STAGE_LABELS[x]),
+    step: STAGES.indexOf(p.stage),
+    now: running === undefined ? loop.current?.reason || resting : jobTitle(running),
+    next: nextTurn(turns) ?? agent ?? begin,
+    auto: loop.mode === 'ON' ? 'on' : loop.mode === 'PAUSED' ? 'paused' : 'off',
+  };
 }
 
 /** 작업 제목은 「종류: 내용」 꼴이다. 내용이 종류와 같으면(「현황 정리: 현황 정리」) 한 번만 쓴다. */

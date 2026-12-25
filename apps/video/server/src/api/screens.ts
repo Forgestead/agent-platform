@@ -21,7 +21,7 @@ export type ProjectScreen = (typeof PROJECT_SCREENS)[number];
 
 /**
  * 프로젝트의 두 흐름. 직접 촬영할 영상(`video`)과 노트로 자동 제작하는 강의 영상(`lecture`)이고, 자료는 함께 쓴다.
- * 어느 흐름을 보일지는 `web/src/lib/flow.ts` 가 정한다.
+ * 어느 흐름을 보일지는 `flow.ts` 가 정한다.
  */
 export const FLOWS = {
   video: ['materials', 'plan', 'script', 'scenes', 'finish'],

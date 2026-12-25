@@ -77,5 +77,11 @@ export class Overview {
 /** 플랫폼 안의 경로를 틀의 주소로 */
 function placed(s: Status, id: PlatformId): Status {
   const at = <T extends { readonly href: string }>(x: T): T => ({ ...x, href: appUrl(x.href, `/${id}`) });
-  return { ...s, turns: s.turns.map(at), jobs: s.jobs.map(at), notices: s.notices.map(at) };
+  return {
+    ...s,
+    turns: s.turns.map(at),
+    jobs: s.jobs.map(at),
+    notices: s.notices.map(at),
+    ...(s.projects === undefined ? {} : { projects: s.projects.map((p) => ({ ...at(p), next: p.next === null ? null : at(p.next) })) }),
+  };
 }

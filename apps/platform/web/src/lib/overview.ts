@@ -2,7 +2,7 @@ import type { ClaudeState } from '@api/claude.ts';
 import type { OverviewView, PlatformOverview } from '@api/overview.ts';
 import type { RunState } from '@api/platforms.ts';
 import { newestUsage } from '@forgestead/contract/build.ts';
-import { type Job, type Notice, NOTICE_MAX, type Turn, type Usage } from '@forgestead/contract/status.ts';
+import { type Job, type Notice, NOTICE_MAX, type Project, type Turn, type Usage } from '@forgestead/contract/status.ts';
 
 /** 플랫폼들의 상태를 화면이 그릴 모양으로 바꾸는 계산. 왼쪽 메뉴와 틀의 화면이 함께 쓴다. */
 
@@ -28,6 +28,15 @@ export function jobsOf(v: OverviewView): From<Job>[] {
 /** 알림: 새것부터 */
 export function noticesOf(v: OverviewView): From<Notice>[] {
   return gather(v, (p) => p.notices).sort((a, b) => older(b, a));
+}
+
+/** 프로젝트: 사람이 해야 다음으로 가는 것부터, 그 안에서는 최근에 움직인 것부터. 알려 주는 플랫폼이 하나도 없으면 null */
+export function projectsOf(v: OverviewView): From<Project>[] | null {
+  if (v.platforms.every((p) => p.status?.projects === undefined)) {
+    return null;
+  }
+  const mine = (p: Project): number => Number(p.next?.mine === true);
+  return gather(v, (p) => p.status?.projects).sort((a, b) => mine(b) - mine(a) || older(b, a));
 }
 
 /** Claude 사용량: 플랫폼들이 알려 준 것 가운데 가장 새것. 이미 다시 찬 창은 뺀다. 아는 플랫폼이 없으면 null */

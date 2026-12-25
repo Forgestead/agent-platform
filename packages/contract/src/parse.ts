@@ -5,7 +5,7 @@
 import { type Manifest, SHORTCUT_MAX, validPlatformId } from './manifest.ts';
 import { validPattern } from './phone.ts';
 import { HITS_MAX, type SearchResult, SNIPPET_MAX } from './search.ts';
-import { NOTICE_MAX, type Status } from './status.ts';
+import { NOTICE_MAX, type Status, STEP_MAX } from './status.ts';
 
 export type Parsed<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly problems: readonly string[] };
 
@@ -98,8 +98,40 @@ export const TITLE_MAX = 300;
 export const PLACE_MAX = 200;
 export const ASK_MAX = 60;
 export const MESSAGE_MAX = 500;
+export const NOW_MAX = 200;
+export const NEXT_MAX = 120;
+export const STEP_NAME_MAX = 12;
 
 const ITEM = { id: text(200), title: text(TITLE_MAX), href: path, at: time } as const;
+
+const steps: Check = (v) =>
+  Array.isArray(v) && v.length <= STEP_MAX && v.every((s) => text(STEP_NAME_MAX)(s) === null)
+    ? null
+    : `${STEP_NAME_MAX}자 이하의 이름 ${STEP_MAX}개까지여야 합니다`;
+
+function projects(v: unknown): string[] {
+  const problems = list(v, 'projects', LIST_MAX, {
+    ...ITEM,
+    steps,
+    now: orNull(text(NOW_MAX)),
+    auto: orNull(oneOf('on', 'paused', 'off')),
+  });
+  const each = (Array.isArray(v) ? v : []).filter(isRec).flatMap((p, i) => {
+    const count = Array.isArray(p.steps) ? p.steps.length : 0;
+    const inside = Number.isInteger(p.step) && (p.step as number) >= 0 && (p.step as number) < count;
+    return [
+      ...((count === 0 ? p.step === null : inside) ? [] : [`projects[${i}].step: steps 의 번호이거나, 단계가 없으면 null 이어야 합니다`]),
+      ...(p.next === null
+        ? []
+        : fields(p.next, `projects[${i}].next`, {
+            text: text(NEXT_MAX),
+            href: path,
+            mine: (m) => (typeof m === 'boolean' ? null : 'true 나 false 여야 합니다'),
+          })),
+    ];
+  });
+  return [...problems, ...each];
+}
 
 export function parseStatus(v: unknown): Parsed<Status> {
   const problems = fields(v, '', { contract });
@@ -110,6 +142,7 @@ export function parseStatus(v: unknown): Parsed<Status> {
     ...problems,
     ...fields(v.health, 'health', { state: oneOf('ok', 'limited', 'error'), message: orNull(text(MESSAGE_MAX)) }),
     ...list(v.turns, 'turns', LIST_MAX, { ...ITEM, ask: text(ASK_MAX), place: orNull(text(PLACE_MAX)) }),
+    ...(v.projects === undefined ? [] : projects(v.projects)),
     ...list(v.jobs, 'jobs', LIST_MAX, { ...ITEM, state: oneOf('running', 'queued'), place: orNull(text(PLACE_MAX)) }),
     ...list(v.notices, 'notices', NOTICE_MAX, {
       ...ITEM,
