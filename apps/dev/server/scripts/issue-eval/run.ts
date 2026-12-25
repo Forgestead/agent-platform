@@ -5,6 +5,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { VERIFY_FAILED } from '../../src/issue/verify-report.ts';
 import { api, BASE, database, home, listener, stopServices } from '../issue-smoke/app.ts';
 import { github } from '../issue-smoke/fake-github.ts';
 import { EVAL, option, REPO } from '../issue-smoke/options.ts';
@@ -34,7 +35,10 @@ const record: EvalRun = {
   seconds,
   ...sumTokens(log.map((e) => e.message)),
 };
-console.log(`--- 활동\n${log.map((e) => e.message ?? '').join('\n')}\n--- 검증\n${ending.session?.verifyResult ?? ''}\n---`);
+console.log(`--- 활동\n${log.map((e) => e.message ?? '').join('\n')}\n---`);
+for (const e of log.filter((x) => x.message?.startsWith('✅ 검증') === true || x.message?.startsWith(VERIFY_FAILED) === true)) {
+  console.log(`--- ${e.message}\n${(await api('GET', `/api/agent/events/${e.id}`)).detail ?? ''}\n---`);
+}
 writeFileSync(`${out}.json`, `${JSON.stringify(record, null, 2)}\n`);
 
 await stopServices();

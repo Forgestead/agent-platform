@@ -108,6 +108,23 @@ test('기다림 없이 다시 부를 때도 취소를 본다', async () => {
   expect(run).toHaveBeenCalledTimes(1);
 });
 
+test('부르는 도중에 취소되면 실패한 뒤 기다리지 않는다', async () => {
+  const abort = new AbortController();
+  const reason = new Error('그만');
+  const run = vi.fn(async (): Promise<string> => {
+    abort.abort(reason);
+    throw new Error('실패');
+  });
+  let thrown: unknown;
+  void retry(run, { times: 3, baseDelayMs: 1000, signal: abort.signal }).catch((e: unknown) => {
+    thrown = e;
+  });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(thrown).toBe(reason);
+  expect(run).toHaveBeenCalledTimes(1);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
 test('끝난 뒤 리스너를 남기지 않는다', async () => {
   const abort = new AbortController();
   const listeners = watch(abort.signal);
