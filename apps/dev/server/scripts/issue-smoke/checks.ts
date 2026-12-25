@@ -50,6 +50,8 @@ export async function checksRun(): Promise<void> {
   check('전부터 있던 린트 실패는 돌려보내지 않는다', lint !== undefined && !lint.detail.includes('greet()'));
   check('전부터 있던 시험 실패는 막지 않는다', at(0, '테스트')?.message.startsWith('[SKIP]') === true);
   check('다시 고친 뒤에는 새 실패가 없다', rounds.length === 2 && rounds[1]!.every((e) => !e.message.startsWith('[FAIL]')));
+  // 리뷰어가 전부터 있던 실패를 문제 삼으면 맞는 수정도 여기서 막힌다
+  check('최종 검증을 통과했다', (s.verifyResult ?? '').startsWith('✅'));
   console.log(`--- 검증\n${s.verifyResult ?? ''}\n---`);
 
   const tree = join(home, 'work', 'acme__demo__wt', 'issue-1');

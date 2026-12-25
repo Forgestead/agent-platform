@@ -56,6 +56,9 @@ const ENV: Readonly<Record<string, string>> = { CI: 'true', NO_COLOR: '1', FORCE
 /** 새 실패로 보여 주는 줄 수. */
 const NEW_SHOWN = 40;
 
+/** 수정 전 코드에서도 난 실패의 첫 줄. 리뷰어 지침이 이 글을 가리킨다. */
+export const SAME_BEFORE = '수정 전 코드에서도 같은 실패입니다(새 실패 없음)';
+
 const CANNOT_RUN = '실행하지 못함';
 
 export async function runSteps(o: RunStepsOptions): Promise<StepResult[]> {
@@ -167,7 +170,7 @@ export function judge(before: Outcome | undefined, after: Outcome): [StepStatus,
   }
   const added = newFailures(before.failures, after.failures);
   if (added.length === 0) {
-    return ['skip', `수정 전 코드에서도 같은 실패입니다(새 실패 없음)\n${after.text}`];
+    return ['skip', `${SAME_BEFORE}\n${after.text}`];
   }
   const more = added.length > NEW_SHOWN ? `\n… (${added.length - NEW_SHOWN}개 더)` : '';
   const list = added

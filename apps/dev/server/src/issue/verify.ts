@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 import { isWindows, shellLine, viaShell } from '@forgestead/agent-core/platform/os.ts';
 
 import { ABORT_POLL_MS, outcomeText, runCheckCommand } from '../checks/run-command.ts';
+import { SAME_BEFORE } from '../checks/run-steps.ts';
 import type { VerifyConfig } from '../config/issue.ts';
 import { type IssueSession, sessionRef } from './session.ts';
 import { abbreviate, type Check, indent, isBlank, report } from './verify-report.ts';
@@ -258,6 +259,10 @@ export class VerifyService {
       '거부되니 돌리지 말고, 위 「봇이 직접 돌린 검사」의 결과를 쓰세요.\n' +
       '3) 화면 동작은 코드로 판단하고 한계를 근거에 적으세요.\n' +
       '4) 봇 검사에 FAIL이 있으면 반드시 FAIL입니다.\n' +
+      (checks.some((c) => c.output.startsWith(SAME_BEFORE))
+        ? `   SKIP에 「${SAME_BEFORE}」라고 적힌 것은 이 변경 전부터 있던 실패입니다. 그 출력에 나온 오류는 FAIL 사유가 아니고, ` +
+          '수정 요청에 넣지 마세요. 이슈가 그 실패를 고치라는 것일 때만 봅니다.\n'
+        : '') +
       (hasDocs
         ? "5) 참고 문서 인덱스에서 이 변경과 관련된 문서를 직접 찾고(설계안의 '## 근거 문서' 포함) 원문과 대조하세요. " +
           '이번 변경이 문서의 규칙을 어겼으면 FAIL이고, 근거에 문서 경로와 어긴 내용을 적으세요. ' +
