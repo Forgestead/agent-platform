@@ -66,7 +66,8 @@ beforeEach(async () => {
     commandTimeoutMs: 60_000,
     maxRetries: 2,
     reviewer: true,
-  } as VerifyConfig);
+    tools: [],
+  });
   gate = new IssueGate({
     git,
     events: {
