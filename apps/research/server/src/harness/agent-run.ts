@@ -56,6 +56,8 @@ export interface HarnessContext {
   readonly onMerged: (task: HarnessTaskRow) => void;
   /** 서재 조회(`find_papers`). 작업 트리에는 논문 파일이 없어 기록에서 읽는다. */
   readonly findPapers: (projectId: number, query: PaperQuery) => string;
+  /** 서재에 있는 논문 파일의 자리(연구 폴더에서). */
+  readonly paperFiles: (projectId: number) => readonly string[];
   /** 앞의 결정, 작업, 실험, 발견 찾기(`find_records`). */
   readonly findRecords: (projectId: number, query: RecordQuery) => string;
   /** 새 작업에 함께 주는 자료: 그 주장의 기준, 양쪽 근거, 유효한 결정, 문헌, 실패한 시도. */

@@ -19,7 +19,7 @@ import {
 } from '../api/harness.ts';
 import type { HarnessApprovalRow, HarnessAuditRow } from '../db/schema.ts';
 import { ConflictError } from '../errors.ts';
-import { insideRoot } from '../project/paths.ts';
+import { insideRoot, relativeInside } from '../project/paths.ts';
 import { agentGuide, type AgentRunResult, type HarnessContext, mainSnapshot, runAgent } from './agent-run.ts';
 import { auditFacts, auditView } from './audit-facts.ts';
 import type { AuditStore } from './audit-store.ts';
@@ -27,6 +27,7 @@ import { claimStatuses } from './claim-status.ts';
 import { hasGovernance } from './governance.ts';
 import { type HarnessToolHost, refusingHost } from './harness-tools.ts';
 import type { ResearchLoop } from './loop.ts';
+import { atMain } from './main-tree.ts';
 import { systemPrompt } from './prompts.ts';
 import type { RoundStore } from './round-store.ts';
 
@@ -175,24 +176,32 @@ export class AuditService {
     }
   }
 
-  async #agent(projectId: number, prompt: (snap: GovernanceView) => string, tools: Partial<HarnessToolHost>, ctx: JobContext) {
+  async #agent(
+    projectId: number,
+    prompt: (snap: GovernanceView) => string,
+    tools: (tree: string) => Partial<HarnessToolHost>,
+    ctx: JobContext,
+  ) {
     const { root } = this.#c.projects.requireFolder(projectId);
     const snap = await mainSnapshot(this.#c, root);
-    return runAgent(this.#c, ctx, {
-      role: 'auditor',
-      projectId,
-      cwd: root,
-      prompt: prompt(snap),
-      appendSystemPrompt: systemPrompt('auditor', await agentGuide(this.#c, root, 'auditor'), snap),
-      host: {
-        ...refusingHost('점검 에이전트는 쓸 수 없는 도구입니다.'),
-        findPapers: (q) => this.#c.findPapers(projectId, q),
-        findRecords: (q) => this.#c.findRecords(projectId, q),
-        ...tools,
-      },
-      session: null,
-      allowProtected: false,
-    });
+    const guide = await agentGuide(this.#c, root, 'auditor');
+    return atMain(this.#c, { projectId, root, name: 'check' }, (tree) =>
+      runAgent(this.#c, ctx, {
+        role: 'auditor',
+        projectId,
+        cwd: tree,
+        prompt: prompt(snap),
+        appendSystemPrompt: systemPrompt('auditor', guide, snap),
+        host: {
+          ...refusingHost('점검 에이전트는 쓸 수 없는 도구입니다.'),
+          findPapers: (q) => this.#c.findPapers(projectId, q),
+          findRecords: (q) => this.#c.findRecords(projectId, q),
+          ...tools(tree),
+        },
+        session: null,
+        allowProtected: false,
+      }),
+    );
   }
 
   async #audit(projectId: number, auditId: number, ctx: JobContext): Promise<AgentRunResult | null> {
@@ -204,12 +213,12 @@ export class AuditService {
     const run = await this.#agent(
       projectId,
       () => this.#auditPrompt(audit),
-      {
+      () => ({
         fileAudit: (a) => {
           filed = a;
           return '점검 의견을 받았습니다.';
         },
-      },
+      }),
       ctx,
     );
     const got = filed as { summary: string; concerns: AuditConcern[] } | null;
@@ -269,18 +278,20 @@ export class AuditService {
     const run = await this.#agent(
       row.projectId,
       () => gatePrompt(row, this.checks(row)),
-      {
+      (tree) => ({
         fileGate: (g) => {
-          const { figure } = g;
+          // 화면은 연구 폴더의 파일을 연다. 점검 폴더의 자리로 적었으면 연구 폴더의 자리로 바꾼다
+          const at = (path: string) => relativeInside(tree, path) ?? path;
           const found = (path: string) => isInside(root, path);
+          const figure = g.figure === null ? null : at(g.figure);
           brief = {
             ...g,
             figure: figure !== null && FIGURE.test(figure) && found(figure) ? figure : null,
-            sources: g.sources.filter((x) => found(x.path)),
+            sources: g.sources.map((x) => ({ ...x, path: at(x.path) })).filter((x) => found(x.path)),
           };
           return '확인 자료를 받았습니다.';
         },
-      },
+      }),
       ctx,
     );
     const made = brief as GateBrief | null;

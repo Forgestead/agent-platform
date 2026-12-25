@@ -62,6 +62,8 @@ export interface GitOps {
   listFiles(root: string, rev: string, places: readonly string[]): Promise<string[]>;
   /** 그 커밋의 파일들을 zip 으로 묶어 `out` 에 쓴다. */
   archive(root: string, rev: string, paths: readonly string[], out: string): Promise<void>;
+  /** 이 폴더에 아직 받지 않은 main 의 바뀐 파일. main 이 없으면 빈 목록. */
+  notPulled(root: string): Promise<string[]>;
   /** 지금 커밋. */
   head(worktree: string): Promise<string>;
   push(worktree: string, branch: string): Promise<void>;
@@ -168,6 +170,11 @@ export class LocalGit implements GitOps {
 
   async namesBetween(worktree: string, base: string, head: string): Promise<string[]> {
     return (await must(['diff', '--name-only', `${base}..${head}`], worktree)).split('\n').filter((l) => l !== '');
+  }
+
+  async notPulled(root: string): Promise<string[]> {
+    const r = await git(['-c', 'core.quotePath=false', 'diff', '--name-only', 'HEAD...origin/main'], root);
+    return r.code === 0 ? r.out.split('\n').filter((l) => l !== '') : [];
   }
 
   async diff(worktree: string, base: string, head: string, maxChars: number): Promise<string> {

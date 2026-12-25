@@ -405,6 +405,7 @@ export class HarnessService {
       this.loop.brief(projectId, snap),
       `유효한 결정(최근 것부터, 나머지는 find_records):\n${decisions.length === 0 ? '- 없음' : decisions.map(decisionLines).join('\n')}`,
       await this.#c.paperNote(projectId),
+      behindNote(await this.#c.git.notPulled(this.#c.projects.requireFolder(projectId).root)),
       `열린 작업:\n${open.length === 0 ? '- 없음' : open.map(taskLine).join('\n')}`,
       `최근 끝난 작업:\n${recent.length === 0 ? '- 없음' : recent.map(taskLine).join('\n')}`,
       `기다리는 승인:\n${pending.length === 0 ? '- 없음' : pending.map((a) => `- #${a.id} ${a.kind}: ${a.title}`).join('\n')}`,
@@ -494,4 +495,16 @@ function cleanModels(models: RoleModels): RoleModels {
     }
   }
   return out;
+}
+
+const BEHIND_SHOWN = 30;
+
+/** Manager 는 연구 폴더에서 읽는다. 받지 않은 main 의 파일은 옛 판이므로 그렇게 알린다. */
+function behindNote(files: readonly string[]): string {
+  return files.length === 0
+    ? ''
+    : `연구 폴더에 아직 받지 않은 main 의 변경이 있다. 아래 파일은 이 폴더의 것이 옛 판이니 내용을 그대로 믿지 말고, 확인이 필요하면 작업으로 맡긴다(작업자는 main 의 파일을 읽는다):\n${files
+        .slice(0, BEHIND_SHOWN)
+        .map((f) => `- ${f}`)
+        .join('\n')}${files.length > BEHIND_SHOWN ? `\n- 그 밖 ${files.length - BEHIND_SHOWN}개` : ''}`;
 }
