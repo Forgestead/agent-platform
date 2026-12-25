@@ -1,4 +1,4 @@
-import { mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
@@ -7,7 +7,16 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 import pkg from '../package.json' with { type: 'json' };
 import { tinyPdf } from '../scripts/tiny-pdf.ts';
 import { CHAT_RUN_WINDOWS_REASON } from '../src/api/research.ts';
-import type { ErrorBody, OverviewView, ProjectView, ResearchMdView, StudyResults, SystemView, TodoView } from '../src/api/views.ts';
+import type {
+  CarryView,
+  ErrorBody,
+  OverviewView,
+  ProjectView,
+  ResearchMdView,
+  StudyResults,
+  SystemView,
+  TodoView,
+} from '../src/api/views.ts';
 import { experimentDir } from '../src/experiment/plan-md.ts';
 import { type HttpRig, httpRig } from './support/http.ts';
 
@@ -353,4 +362,41 @@ test('다른 플랫폼에 보낼 결과: 끝난 실험과 발견, 있는 그림�
   expect(got.body).toContain('### 캐시 비교');
   expect(got.body).toContain('- 결론: LRU 가 빨랐다');
   expect(got.body).not.toContain('아직 안 한 실험');
+});
+
+test('다음 연구 시작: 고른 질문과 문헌을 이어받고 앞 연구는 그대로 둔다', async () => {
+  const before = await rig.project();
+  const { s } = rig;
+  const kept = s.references.addPdf(before.id, 'lru.pdf', tinyPdf(['LRU']), 'USER', { title: 'LRU 분석', authors: ['Kim, A'], year: 2024 });
+  s.references.setMemo(kept.id, '다시 볼 것');
+  const lost = s.references.addPdf(before.id, 'gone.pdf', tinyPdf(['gone']));
+  rmSync(join(before.root, lost.file!));
+  s.harnessStore.addFollowup(before.id, null, '큰 캐시에서 다시 재기', '메모리가 모자랐다');
+  s.records.addTodo(before.id, '원고 보내기', 'USER');
+  await rig.json('POST', `/api/projects/${before.id}/close`, { as: 'SUBMITTED', note: '' });
+
+  const view = await rig.json<CarryView>('GET', `/api/projects/${before.id}/carry`);
+  expect(view).toEqual({
+    questions: [
+      { kind: 'followup', text: '큰 캐시에서 다시 재기: 메모리가 모자랐다' },
+      { kind: 'todo', text: '원고 보내기' },
+    ],
+    references: 2,
+  });
+
+  const path = join(rig.folder(), 'next');
+  const carry = { from: before.id, questions: [view.questions[0]!.text], references: true };
+  expect((await rig.call('POST', '/api/projects', { path, setup: true, carry: { ...carry, from: 999 } })).status).toBe(404);
+  expect(existsSync(path)).toBe(false);
+  const { project } = await rig.json<{ project: ProjectView }>('POST', '/api/projects', { path, setup: true, carry }, 201);
+  expect(s.records.todos(project.id).map((t) => t.text)).toEqual(carry.questions);
+  expect(s.references.list(project.id)).toMatchObject([
+    { key: kept.key, title: 'LRU 분석', memo: '다시 볼 것', file: 'references/lru.pdf', status: 'NEW' },
+    { file: null, status: 'LINK_ONLY' },
+  ]);
+  expect(existsSync(join(path, 'references/lru.pdf'))).toBe(true);
+  expect(readFileSync(join(path, 'PREVIOUS.md'), 'utf8')).toContain('- 큰 캐시에서 다시 재기');
+  expect(readFileSync(join(path, 'PREVIOUS.md'), 'utf8')).not.toContain(before.root);
+  expect(s.references.list(before.id)).toHaveLength(2);
+  expect(s.setupFlow.view(project.id)).resolves.toMatchObject({ step: 'BRIEF' });
 });

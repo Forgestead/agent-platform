@@ -10,6 +10,7 @@ import type { Hono } from 'hono';
 import { FINDING_MAX, type Stage, STAGES } from '../api/research.ts';
 import type { PickedFolderView, ResearchMdView, StudyResults } from '../api/views.ts';
 import type { Services } from '../boot/services.ts';
+import { carryOver, type CarryRequest, carryView, checkCarry } from '../project/next-study.ts';
 import { buildOverview, labeledFinding } from '../project/overview.ts';
 import { renderReport, reportStem, studyResults } from '../project/report.ts';
 import { bool, jsonBody, optionalText, text, texts } from './body.ts';
@@ -23,15 +24,23 @@ export function projectRoutes(app: Hono, s: Services): void {
 
   /**
    * 등록. `overview: true` 면 Claude 가 폴더를 읽고 RESEARCH.md 초안을 쓰는 작업을 바로 접수한다. `setup: true` 면 「새 연구 시작하기」다:
-   * 폴더가 없으면 만들고 방향 잡기를 시작한다(이미 기준 문서가 있으면 등록하지 않는다).
+   * 폴더가 없으면 만들고 방향 잡기를 시작한다(이미 기준 문서가 있으면 등록하지 않는다). `carry` 를 함께 주면
+   * 앞 연구의 남은 질문과 문헌을 이어받는다(「다음 연구 시작」).
    */
   app.post('/api/projects', async (c) => {
     const body = await jsonBody(c);
     const setup = body.setup === true;
+    const carry = setup ? carryRequest(body.carry) : null;
+    if (carry !== null) {
+      checkCarry(s, carry);
+    }
     const row = s.projects.register(text(body, 'path'), optionalText(body, 'name'), setup);
     if (setup) {
       try {
         s.setupFlow.start(row.id);
+        if (carry !== null) {
+          carryOver(s, row.id, carry);
+        }
       } catch (e) {
         s.projects.remove(row.id);
         throw e;
@@ -123,6 +132,9 @@ export function projectRoutes(app: Hono, s: Services): void {
     });
   });
 
+  /** 다음 연구가 이어받을 수 있는 것 */
+  app.get('/api/projects/:id/carry', async (c) => c.json(await carryView(s, pathId(c.req.param('id')))));
+
   /** 영상 플랫폼에 보낼 결과. 없어진 그림은 뺀다. */
   app.get('/api/projects/:id/results', (c) => {
     const id = pathId(c.req.param('id'));
@@ -179,4 +191,15 @@ export function projectRoutes(app: Hono, s: Services): void {
     s.records.removeFinding(pathId(c.req.param('id')));
     return c.json({ ok: true });
   });
+}
+
+function carryRequest(raw: unknown): CarryRequest | null {
+  if (raw === undefined || raw === null) {
+    return null;
+  }
+  const v = raw as Partial<Record<keyof CarryRequest, unknown>>;
+  if (!Number.isInteger(v.from) || !Array.isArray(v.questions) || !v.questions.every((q) => typeof q === 'string')) {
+    throw new InputError('이어받을 내용을 읽지 못했습니다.');
+  }
+  return { from: v.from as number, questions: v.questions, references: v.references === true };
 }

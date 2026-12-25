@@ -1,6 +1,6 @@
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 
-import { api, errorText } from '../lib/api.ts';
+import { api, type Carry, errorText } from '../lib/api.ts';
 import { looksAbsolute } from '../lib/format.ts';
 import { hrefOf, navigate } from '../lib/router.ts';
 import { app } from '../lib/store.ts';
@@ -32,8 +32,16 @@ export function ProjectChoice() {
   );
 }
 
-/** 폴더와 이름을 받아 등록한다. `start` 면 폴더가 없을 때 만들고 방향 잡기로 간다. */
-export function NewProjectForm({ start }: { readonly start: boolean }) {
+/** 폴더와 이름을 받아 등록한다. `start` 면 폴더가 없을 때 만들고 방향 잡기로 간다. `carry` 는 앞 연구에서 이어받을 것, `children` 은 그것을 고르는 칸이다. */
+export function NewProjectForm({
+  start,
+  carry,
+  children,
+}: {
+  readonly start: boolean;
+  readonly carry?: Carry;
+  readonly children?: ReactNode;
+}) {
   const [path, setPath] = useState('');
   const [name, setName] = useState('');
   const [overview, setOverview] = useState(true);
@@ -83,7 +91,11 @@ export function NewProjectForm({ start }: { readonly start: boolean }) {
     setBusy(true);
     setErr('');
     try {
-      const r = await api.projects.create(p, name.trim() === '' ? null : name.trim(), start ? { setup: true } : { overview });
+      const r = await api.projects.create(
+        p,
+        name.trim() === '' ? null : name.trim(),
+        start ? { setup: true, ...(carry === undefined ? {} : { carry }) } : { overview },
+      );
       await app.loadProjects(r.project.id);
       void app.loadActive();
       closeDialog();
@@ -146,6 +158,7 @@ export function NewProjectForm({ start }: { readonly start: boolean }) {
           autoComplete="off"
         />
       </div>
+      {children}
       {start ? null : (
         <>
           <div className="field">

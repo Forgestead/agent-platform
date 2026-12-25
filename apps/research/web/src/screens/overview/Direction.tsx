@@ -50,12 +50,6 @@ export function DirectionCard({ projectId, question }: { readonly projectId: num
             <button type="button" className="btn sm ghost" onClick={() => setOpen(true)}>
               기준 문서
             </button>
-            <AppLink href="/?view=paper" className="btn sm ghost">
-              원고
-            </AppLink>
-            <AppLink href="/?view=map" className="btn sm">
-              연구 지도
-            </AppLink>
           </>
         )}
       </h2>

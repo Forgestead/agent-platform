@@ -544,3 +544,16 @@ export interface StudyResults {
   /** 끝난 실험이 만든 그림(프로젝트 폴더 기준 경로) */
   readonly figures: readonly string[];
 }
+
+/** 앞 연구에서 이어받을 수 있는 질문 */
+export interface CarryQuestion {
+  /** 결론이 나지 않은 주장, 에이전트가 남긴 후속 후보, 열린 할 일 */
+  readonly kind: 'claim' | 'followup' | 'todo';
+  readonly text: string;
+}
+
+/** 「다음 연구 시작」에서 고를 것(`GET /api/projects/:id/carry`) */
+export interface CarryView {
+  readonly questions: readonly CarryQuestion[];
+  readonly references: number;
+}
