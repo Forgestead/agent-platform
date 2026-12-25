@@ -11,8 +11,12 @@ export const RULE = REVIEW && process.argv.includes('--rule');
 export const AUTO = REVIEW && process.argv.includes('--auto');
 /** 참고 문서를 두고 이슈 하나를 리뷰 확인까지만 도는가(`--docs`). */
 export const DOCS = process.argv.includes('--docs');
-if (DOCS && process.argv.some((a) => ['--rule', '--auto', '--no-review'].includes(a))) {
-  console.error('--docs 는 PR 을 올리기 전에 끝나므로 --rule, --auto, --no-review 와 함께 쓸 수 없습니다.');
+/** 「자동 검사」를 켜고 이슈 하나를 리뷰 확인까지만 도는가(`--checks`). */
+export const CHECKS = process.argv.includes('--checks');
+/** PR 을 올리기 전에 끝나는 실행. */
+export const BEFORE_PR = DOCS || CHECKS;
+if ((DOCS && CHECKS) || (BEFORE_PR && process.argv.some((a) => ['--rule', '--auto', '--no-review'].includes(a)))) {
+  console.error('--docs 와 --checks 는 PR 을 올리기 전에 끝나므로 서로, 그리고 --rule, --auto, --no-review 와 함께 쓸 수 없습니다.');
   process.exit(2);
 }
 for (const flag of ['--rule', '--auto']) {

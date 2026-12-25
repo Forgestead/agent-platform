@@ -10,6 +10,8 @@
  *     남기고 화면의 「병합」으로 병합한다.
  *   --docs: 위 흐름 대신 「참고 문서」만 본다 — 저장소와 PC 폴더에 문서를 두고 이슈 하나를 리뷰 확인까지 돌려, 에이전트가 인덱스에서
  *     관련 문서를 찾아 읽고 이슈에 없는 규칙을 지키는지 본다.
+ *   --checks: 위 흐름 대신 「자동 검사」만 본다 — 린트와 시험이 처음부터 실패하는 저장소에서 이슈 하나를 리뷰 확인까지 돌려, 새 실패만
+ *     돌아가고 에이전트가 그것을 고치는지 본다. 작업 공간의 「검사」도 한 번 돌린다. node 와 npm 이 있어야 한다.
  *   --serve: 끝난 뒤 서버를 띄워 둔다 — 결과를 에이전트 화면으로 본다.
  *
  * 진짜인 것: 기동 조립(`createServices`)·HTTP API·상태 기계·git(clone·worktree·커밋·푸시)·Claude Code(haiku)·PR 확인 주기(1분).
@@ -31,12 +33,13 @@
  * 로그인된 Claude Code 가 설치돼 있어야 한다. 임시 폴더에서 돌리고, 끝나면 폴더를 지운다.
  */
 import { api, BASE, check, database, failures, listener, stopServices } from './issue-smoke/app.ts';
+import { checksRun } from './issue-smoke/checks.ts';
 import { ciFix } from './issue-smoke/ci-fix.ts';
 import { docsRun } from './issue-smoke/docs.ts';
 import { draftPr } from './issue-smoke/draft-pr.ts';
 import { github, unknownPaths } from './issue-smoke/fake-github.ts';
 import { ciFixRecords, merge } from './issue-smoke/merge.ts';
-import { DOCS, startedAt } from './issue-smoke/options.ts';
+import { BEFORE_PR, CHECKS, DOCS, startedAt } from './issue-smoke/options.ts';
 import { reviewAndGate, reviewRecords } from './issue-smoke/pr-review.ts';
 import { openStream, session, watched } from './issue-smoke/sessions.ts';
 
@@ -45,6 +48,8 @@ const stream = openStream();
 try {
   if (DOCS) {
     await docsRun();
+  } else if (CHECKS) {
+    await checksRun();
   } else {
     await draftPr();
     const pr = await ciFix();
@@ -56,8 +61,8 @@ try {
 
   check('실시간 이벤트를 받았다', stream.count() > 10, `${stream.count()}건`);
   const status = await api('GET', '/api/system/status');
-  // `--docs` 는 리뷰 확인에서 끝나 세션이 답을 기다린다
-  if (!DOCS) {
+  // `--docs`, `--checks` 는 리뷰 확인에서 끝나 세션이 답을 기다린다
+  if (!BEFORE_PR) {
     check('끝난 뒤에는 바쁘지 않다', status.busy === 0, String(status.busy));
   }
 } catch (e) {
@@ -75,7 +80,7 @@ console.log(`걸린 시간: ${Math.round((Date.now() - startedAt) / 1000)}초`);
 
 if (process.argv.includes('--serve')) {
   // 돌린 결과를 화면으로 본다(스테퍼·PR 탭·활동 로그·검증·Diff). Ctrl+C 로 끝낸다
-  console.log(`\n화면: ${BASE}/agent#s=${DOCS ? 1 : 2}  (Ctrl+C 로 끝낸다)`);
+  console.log(`\n화면: ${BASE}/agent#s=${BEFORE_PR ? 1 : 2}  (Ctrl+C 로 끝낸다)`);
   await new Promise<void>((done) => {
     process.on('SIGINT', done);
     process.on('SIGTERM', done);
