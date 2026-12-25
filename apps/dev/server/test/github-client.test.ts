@@ -46,7 +46,6 @@ describe('GitHub 클라이언트', () => {
       defaultBranch: 'trunk',
       httpUrl: 'https://github.com/own/repo.git',
       webUrl: 'https://github.com/own/repo',
-      ownerType: 'User',
     });
     expect(server.last.authorization).toBe(`Bearer ${TOKEN}`);
   });
@@ -393,15 +392,19 @@ describe('내 저장소 목록', () => {
     expect(list.truncated).toBe(false);
     expect(list.repos).toEqual([
       { path: 'me/a', defaultBranch: 'main', isPrivate: false, archived: true, fork: true, updatedAt: '', webUrl: '' },
+      { path: 'org/b', defaultBranch: 'main', isPrivate: false, archived: false, fork: false, updatedAt: '', webUrl: '' },
     ]);
     expect(server.requests).toHaveLength(1);
-    expect(server.last.pathAndQuery).toBe('/user/repos?affiliation=owner&sort=updated&per_page=100&page=1');
+    expect(server.last.pathAndQuery).toBe('/user/repos?affiliation=owner,organization_member&sort=updated&per_page=100&page=1');
   });
 
   test('다음 쪽 링크가 있는 동안 이어 받는다', async () => {
     server
-      .on('GET /user/repos?affiliation=owner&sort=updated&per_page=100&page=1', json(200, page(100), { Link: '<x>; rel="next"' }))
-      .on('GET /user/repos?affiliation=owner&sort=updated&per_page=100&page=2', json(200, page(3)));
+      .on(
+        'GET /user/repos?affiliation=owner,organization_member&sort=updated&per_page=100&page=1',
+        json(200, page(100), { Link: '<x>; rel="next"' }),
+      )
+      .on('GET /user/repos?affiliation=owner,organization_member&sort=updated&per_page=100&page=2', json(200, page(3)));
     const list = await client().ownRepos();
     expect(list.repos).toHaveLength(103);
     expect(list.truncated).toBe(false);

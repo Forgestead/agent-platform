@@ -14,8 +14,6 @@ export const MAX_PROJECTS = 50;
 /** 일괄 저장 요청의 path 원소 수 상한(대상 상한의 두 배). 넘으면 표기 검사 전에 거부한다. */
 export const MAX_REQUEST_PATHS = MAX_PROJECTS * 2;
 
-export const ORG_REJECTED = '조직 저장소는 대상으로 할 수 없습니다.';
-
 /**
  * `addProjectChecked` 의 결과. `added` = 이번 호출로 목록에 넣었음, `present` = 호출 뒤 목록에 있음(이미 있었던 경우 포함).
  * 부르는 쪽이 문구를 뜯어 보지 않고 성공을 구조로 판정하게 한다.
@@ -73,9 +71,6 @@ export class ProjectsList {
       const cur = this.#c.projects();
       if (cur.some((c) => same(c, gp.path))) {
         return { added: false, present: true, message: `${gp.path}는 이미 대상 프로젝트입니다.` };
-      }
-      if (!isUserOwned(gp)) {
-        return { added: false, present: false, message: `${gp.path}: ${ORG_REJECTED}` };
       }
       if (cur.length >= MAX_PROJECTS) {
         return { added: false, present: false, message: `대상 프로젝트는 최대 ${MAX_PROJECTS}개입니다. 먼저 일부를 빼세요.` };
@@ -235,10 +230,6 @@ export class ProjectsList {
   async #resolveNew(p: string, after: string[], added: string[], rejected: RejectedPath[]): Promise<void> {
     try {
       const gp = await this.#c.github.project(p);
-      if (!isUserOwned(gp)) {
-        rejected.push({ path: p, reason: ORG_REJECTED });
-        return;
-      }
       if (addIfAbsent(after, gp.path)) {
         this.#c.remember(gp.path, gp);
         added.push(gp.path);
@@ -248,11 +239,6 @@ export class ProjectsList {
       rejected.push({ path: p, reason: e instanceof GitHubError ? e.message : 'GitHub에서 찾지 못했습니다.' });
     }
   }
-}
-
-/** 새 대상 프로젝트는 개인(User) 소유 저장소만 받는다. */
-function isUserOwned(project: Project): boolean {
-  return project.ownerType === 'User';
 }
 
 function setResult(ok: boolean, result: string, added: string[], removed: string[], rejected: RejectedPath[]): SetProjectsResult {

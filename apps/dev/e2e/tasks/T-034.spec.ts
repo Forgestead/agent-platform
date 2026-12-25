@@ -73,7 +73,14 @@ function collectErrors(page: Page): string[] {
 }
 
 async function goTab(scope: Scope, name: string): Promise<void> {
-  await scope.locator('nav.nav a', { hasText: name }).click();
+  if (name === '조사') {
+    // Inside the plan tab
+    await scope.locator('nav.nav a', { hasText: '계획' }).click();
+    await scope.locator('.scr-plan').waitFor();
+    await scope.locator('.subtabs a', { hasText: name }).filter({ visible: true }).click();
+    return;
+  }
+  await scope.locator(name === '설정' ? '#settingsBtn' : `nav.nav a[aria-label="${name}"]`).click();
 }
 async function pastInitial(page: Page): Promise<void> {
   const start = Date.now();
@@ -93,10 +100,10 @@ const toastOf = (page: Page, text: string): Locator => page.locator('#toasts .to
 
 // Opens home -> agent -> research (all drawn in the page) and returns both scopes.
 async function warmAgentAndResearch(page: Page): Promise<{ agent: Locator; research: Locator }> {
-  await goTab(await openScreen(page, '/home'), '에이전트');
+  await goTab(await openScreen(page, '/home'), '이슈');
   const agent = agentOf(page);
   await expect(agent.getByText('세션을 선택하세요').first()).toBeVisible();
-  await goTab(page, '리서치');
+  await goTab(page, '조사');
   const research = researchOf(page);
   await expect(research.locator('#projChips')).toBeVisible();
   return { agent, research };
@@ -149,7 +156,7 @@ test('TC-032 ① 대상 0개로 에이전트·리서치를 띄운 뒤 설정에�
   await shot(page, testInfo, 'settings-saved');
 
   const settings = page;
-  await goTab(settings, '에이전트');
+  await goTab(settings, '이슈');
   await expect(agent.locator('#pfilter')).toBeVisible();
   await expect(agent.locator('#pfilter option')).toHaveCount(FIVE.length + 1);
   await agent.locator('#btnNew').click();
@@ -159,7 +166,7 @@ test('TC-032 ① 대상 0개로 에이전트·리서치를 띄운 뒤 설정에�
   await shot(page, testInfo, 'agent-new-issue-5');
   await agent.locator('#niDlg button', { hasText: '취소' }).click();
 
-  await goTab(page, '리서치');
+  await goTab(page, '조사');
   await expect(research.getByText(EMPTY_TEXT)).toHaveCount(0);
   await expect(addOptions(research)).toHaveCount(FIVE.length);
   await shot(page, testInfo, 'research-five');
@@ -190,7 +197,7 @@ test('TC-032 ② 모델·effort·질문·선택한 칩은 유지하고 빠진 �
 
   // From the research page (the first screen opened) go to settings and save without the first project.
   await saveFromSettings(ui, page, FIVE.slice(1, 3));
-  await goTab(page, '리서치');
+  await goTab(page, '조사');
 
   await expect(ui.locator('#projChips .pc.sel')).toHaveCount(1);
   await expect(ui.locator('#projChips .pc.sel')).toHaveAttribute('title', FIVE[1]);
@@ -240,19 +247,19 @@ test('TC-032 ④ 새로고침 응답이 500이면 이전 목록 유지(빈 문�
   await pastInitial(page);
 
   m.failRead = true;
-  await goTab(settings, '에이전트');
-  await goTab(page, '리서치');
+  await goTab(settings, '이슈');
+  await goTab(page, '조사');
   // The settings tab remembers the chosen section (#s=projects): the tab move alone re-reads the list (and it fails).
   await goTab(page, '설정');
   await expect(page).toHaveURL(/\/settings#s=projects$/);
   await expect(settings.locator('#projList .chip')).toHaveCount(2);
-  await goTab(settings, '에이전트');
+  await goTab(settings, '이슈');
   await expect(toastOf(page, EMPTY_TEXT)).toHaveCount(0);
   await agent.locator('#btnNew').click();
   await expect(agent.locator('#niProj option')).toHaveCount(2);
   await expect(toastOf(page, EMPTY_TEXT)).toHaveCount(0);
   await agent.locator('#niDlg button', { hasText: '취소' }).click();
-  await goTab(page, '리서치');
+  await goTab(page, '조사');
   await expect(research.getByText(EMPTY_TEXT)).toHaveCount(0);
   await expect(addOptions(research)).toHaveCount(2);
   await expect(page.locator('#toasts .toast.err')).toHaveCount(0);
@@ -273,10 +280,10 @@ test('TC-032 ⑧ 늦게 온 옛 목록 응답은 버린다(나중에 보낸 새�
   await other.goto('/api/system/status');
   const signal = () => other.evaluate(() => localStorage.setItem('da-changed', `projects:${Date.now()}:${Math.random()}`));
   for (const [name, count] of [
-    ['리서치', () => addOptions(research)],
-    ['에이전트', () => agent.locator('#pfilter option')],
+    ['조사', () => addOptions(research)],
+    ['이슈', () => agent.locator('#pfilter option')],
   ] as const) {
-    if (name === '에이전트') {
+    if (name === '이슈') {
       m.targets = FIVE.slice(0, 2);
       await goTab(page, name);
       await expect(count()).toHaveCount(2 + 1);
@@ -291,7 +298,7 @@ test('TC-032 ⑧ 늦게 온 옛 목록 응답은 버린다(나중에 보낸 새�
     m.hold = null;
     m.targets = [...FIVE];
     await signal();
-    const extra = name === '에이전트' ? 1 : 0; // the agent's filter has an "all" option
+    const extra = name === '이슈' ? 1 : 0; // the agent's filter has an "all" option
     await expect(count()).toHaveCount(FIVE.length + extra);
     // The late old answer: wait until the page has it, give React two frames to apply it, then look once (a fixed wait
     // could look before it arrived and pass with the order check gone)
@@ -323,9 +330,9 @@ test('TC-032 ⑤⑥ 가려진 동안 요청 0, 보일 때 1회 · 홈 오가기�
   expect(targetReads(m)).toBe(0);
   expect(optionsReads(m)).toBe(0);
 
-  await goTab(settings, '에이전트');
+  await goTab(settings, '이슈');
   await expect(agent.locator('#pfilter option')).toHaveCount(FIVE.length + 1);
-  await goTab(page, '리서치');
+  await goTab(page, '조사');
   await expect(addOptions(research)).toHaveCount(FIVE.length);
   await shot(page, testInfo, 'research-after-visible');
   expect(targetReads(m)).toBe(1);
@@ -333,12 +340,12 @@ test('TC-032 ⑤⑥ 가려진 동안 요청 0, 보일 때 1회 · 홈 오가기�
 
   // Home round trip: no symptom text, no extra target reads from the hidden screens.
   const home = page;
-  await goTab(page, '홈');
+  await goTab(page, '현황');
   await expect(home.getByRole('heading', { name: /이슈 에이전트/ })).toBeVisible();
   await expect(home.getByText(EMPTY_TEXT)).toHaveCount(0);
-  await goTab(home, '에이전트');
+  await goTab(home, '이슈');
   await expect(agent.locator('#pfilter')).toBeVisible();
-  await goTab(page, '홈');
+  await goTab(page, '현황');
   await expect(home.getByText(EMPTY_TEXT)).toHaveCount(0);
   await shot(page, testInfo, 'home-again');
   expect(errors).toEqual([]);

@@ -12,6 +12,7 @@ import type { ActionResult, AttachResult, IssueEventView, NotificationList, Syst
 import type { ResearchOverview, RoutineList, WorkspaceOverview, WorkspaceThreadRow } from '@api/lists.ts';
 import type { MaintainOverview, MaintainStatus, MaintainSubmit, MaintainThread } from '@api/maintain.ts';
 import { PLATFORMS_PATH } from '@api/peers.ts';
+import type { PlanCreateResult, PlanIssuesInput, PlanList, PlanView } from '@api/plan.ts';
 import type { PlatformInfo, TestResult } from '@api/platform.ts';
 import type { ResearchBranches, ResearchOptions, ResearchSubmitResult, ResearchThread, RoutineRunResult } from '@api/research.ts';
 import type {
@@ -163,6 +164,26 @@ export const api = {
   },
   /** 활동 로그 한 줄의 본문(목록에는 본문이 없다). 없으면 null. */
   agentEvent: (id: number) => getJson<IssueEventView | null>(`/api/agent/events/${id}`),
+  /** 계획: 목표를 이슈로 나눠 순서대로 진행한다. */
+  plans: {
+    list: () => getJson<PlanList>('/api/plans'),
+    /** 없는 계획이면 null(404) */
+    view: async (id: number): Promise<PlanView | null> => {
+      try {
+        return await getJson<PlanView>(`/api/plans/${id}`);
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 404) {
+          return null;
+        }
+        throw e;
+      }
+    },
+    create: (project: string, goal: string) => postForm<PlanCreateResult>('/api/plans', { project, goal }),
+    /** 승인 전에 이슈 목록을 통째로 바꾼다 */
+    saveIssues: (id: number, input: PlanIssuesInput) => postJson<ActionResult>(`/api/plans/${id}/issues`, input),
+    revise: (id: number, opinion: string) => postForm<ActionResult>(`/api/plans/${id}/revise`, { opinion }),
+    act: (id: number, what: 'approve' | 'pause' | 'resume' | 'skip' | 'close') => postForm<ActionResult>(`/api/plans/${id}/${what}`),
+  },
   research: {
     overview: (limit: number) => getJson<ResearchOverview>(`/api/research?limit=${limit}`),
     options: () => getJson<ResearchOptions>('/api/research/options'),

@@ -181,9 +181,9 @@ export const WORKSPACE_DOC_MAX = 18000;
 export function workspaceDraft(j: Pick<ResearchJobView, 'id' | 'question' | 'resultMd'>): string {
   let doc = (j.resultMd ?? '').replace(/\r/g, '');
   if (doc.length > WORKSPACE_DOC_MAX) {
-    doc = `${doc.slice(0, WORKSPACE_DOC_MAX)}\n\n…(문서가 길어 여기까지만 붙였습니다 — 전체는 리서치 #${j.id})`;
+    doc = `${doc.slice(0, WORKSPACE_DOC_MAX)}\n\n…(문서가 길어 여기까지만 붙였습니다 — 전체는 조사 #${j.id})`;
   }
-  return `아래는 리서치 #${j.id}의 조사 결과입니다. 이것을 근거로 다음 일을 해 주세요:\n\n(여기에 할 일을 입력하세요)\n\n---\n질문: ${j.question || ''}\n\n${doc}`;
+  return `아래는 조사 #${j.id}의 결과입니다. 이것을 근거로 다음 일을 해 주세요:\n\n(여기에 할 일을 입력하세요)\n\n---\n질문: ${j.question || ''}\n\n${doc}`;
 }
 
 /** 등록한 이슈 기록(질의 id → 이슈 주소). 저장해 둔 값의 모양을 믿지 않는다. */

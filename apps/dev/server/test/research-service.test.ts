@@ -97,7 +97,7 @@ describe('질의 접수', () => {
   test('꺼져 있으면 받지 않는다(질의 설정 또는 이슈 에이전트 설정)', async () => {
     h = researchHarness({ env: { RESEARCH_ENABLED: 'false' } });
     expect(h.service.enabled).toBe(false);
-    await expect(h.service.submit({ question: '목록', projects: ['batch'] })).rejects.toThrow('리서치가 비활성 상태입니다');
+    await expect(h.service.submit({ question: '목록', projects: ['batch'] })).rejects.toThrow('조사가 비활성 상태입니다');
     expect(() => h.service.stageAttachment(png())).toThrow('질의 워크플로우가 비활성 상태입니다.');
     h.close();
     h = researchHarness({ env: { ISSUE_ENABLED: 'false' } });
@@ -158,7 +158,7 @@ describe('질의 실행', () => {
     expect(h.git.calls).toEqual(['prepareReference acme/batch@main', 'prepareReference acme/api@develop']);
 
     const log = h.log(j.id);
-    expect(log[0]).toBe('STATE 리서치 접수 → NEW');
+    expect(log[0]).toBe('STATE 조사 접수 → NEW');
     expect(log).toContain('INFO 질문: Batch job 목록 정리해줘');
     expect(log).toContain('STATE NEW → RUNNING');
     expect(log).toContain('CLAUDE ▶ 질의 시작 (opus/high, 상한 30분/60턴)');
@@ -169,7 +169,7 @@ describe('질의 실행', () => {
     expect([notice!.kind, notice!.level, notice!.title, notice!.link]).toEqual([
       'research',
       'ok',
-      `리서치 #${j.id} 완료: Batch job 목록 정리해줘`,
+      `조사 #${j.id} 완료: Batch job 목록 정리해줘`,
       `/research#r=${j.id}`,
     ]);
     expect(h.service.busy()).toBe(false);

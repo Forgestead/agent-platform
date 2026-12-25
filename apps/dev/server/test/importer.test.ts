@@ -333,6 +333,8 @@ describe('데이터 이전 — 옮기기', () => {
       ['issue_message', 0],
       ['claude_usage', 1],
       ['research_job', 0],
+      ['plan', 0],
+      ['plan_issue', 0],
       ['maintain_turn', 0],
       ['workspace', 3],
       ['workspace_turn', 1],
@@ -345,6 +347,8 @@ describe('데이터 이전 — 옮기기', () => {
       'pr_review',
       'issue_message',
       'research_job',
+      'plan',
+      'plan_issue',
       'maintain_turn',
       'routine',
     ]);

@@ -18,6 +18,9 @@ export const KIND_DOC = 'doc';
 /** 결과 형식: GitHub 이슈 초안(화면에서 「이슈로 등록」). */
 export const KIND_ISSUE = 'issue';
 
+/** 결과 형식: 목표를 이슈로 나눈 계획 초안(`plan/` 이 맡기고 읽는다). */
+export const KIND_PLAN = 'plan';
+
 export const MODELS: readonly string[] = ['fable', 'opus', 'sonnet', 'haiku'];
 export const EFFORTS: readonly string[] = ['low', 'medium', 'high'];
 
@@ -34,6 +37,10 @@ export function isActive(job: Pick<ResearchJob, 'state'>): boolean {
 
 export function isIssueDraft(job: Pick<ResearchJob, 'kind'>): boolean {
   return job.kind === KIND_ISSUE;
+}
+
+export function isPlanDraft(job: Pick<ResearchJob, 'kind'>): boolean {
+  return job.kind === KIND_PLAN;
 }
 
 /** 쉼표로 이은 프로젝트 항목(`group/repo` 또는 `group/repo@branch`)을 목록으로. */

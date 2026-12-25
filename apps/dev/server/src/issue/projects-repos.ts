@@ -43,7 +43,7 @@ export class ProjectsRepos {
 
   /**
    * 내 저장소 목록(`repoList(false)` — 60초 캐시를 함께 쓴다, 새 GitHub 호출 경로 없음)에서 `path` 를 대소문자 무시로 찾는다.
-   * 목록에 없으면 다른 사람·조직 저장소로 보고, GitHub 이슈 조회까지 가지 않게 `failure` 를 돌려준다.
+   * 목록에 없으면 접근할 수 없거나 다른 사람의 저장소로 보고, GitHub 이슈 조회까지 가지 않게 `failure` 를 돌려준다.
    */
   async findOwnRepo(path: string): Promise<OwnRepo> {
     const list = await this.repoList(false);

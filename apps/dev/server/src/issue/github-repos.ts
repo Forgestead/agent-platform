@@ -22,8 +22,6 @@ export interface Project {
   readonly defaultBranch: string;
   readonly httpUrl: string;
   readonly webUrl: string;
-  /** 소유자 종류(`User`·`Organization`). 새 대상 프로젝트는 개인(User) 저장소만 받는다. */
-  readonly ownerType: string;
 }
 
 /** 내 저장소 한 건(목록용). `updatedAt` 은 GitHub 의 ISO 문자열 그대로. */
@@ -96,7 +94,6 @@ export class GitHubRepos {
       defaultBranch: text(p, 'default_branch', 'main'),
       httpUrl: text(p, 'clone_url', cloneUrl(this.#c.config, path)),
       webUrl: text(p, 'html_url', repoUrl(this.#c.config, path)),
-      ownerType: text(p.owner, 'type', ''),
     };
   }
 
@@ -136,8 +133,8 @@ export class GitHubRepos {
   }
 
   /**
-   * 토큰의 내 소유 저장소(최근 갱신 순). 쪽당 100개, 최대 `MAX_REPO_PAGES` 쪽. 다음 쪽이 없으면(100개 미만이거나 Link 에 next 없음) 멈춘다.
-   * 소유자가 개인 계정(User)이 아닌 항목(조직)은 버린다. 화면이 창을 열 때만 부른다.
+   * 내 저장소와 속한 조직의 저장소 가운데 토큰이 접근하는 것(최근 갱신 순). 쪽당 100개, 최대 `MAX_REPO_PAGES` 쪽. 다음 쪽이 없으면(100개 미만이거나 Link 에 next 없음) 멈춘다.
+   * 다른 사람의 저장소에 협업자로 든 것은 넣지 않는다. 화면이 창을 열 때만 부른다.
    */
   async ownRepos(): Promise<RepoList> {
     if (!this.#c.hasToken()) {
@@ -146,7 +143,10 @@ export class GitHubRepos {
     const repos: Repo[] = [];
     let truncated = false;
     for (let page = 1; page <= MAX_REPO_PAGES; page++) {
-      const raw = await this.#c.send('GET', `/user/repos?affiliation=owner&sort=updated&per_page=${MAX_PER_PAGE}&page=${page}`);
+      const raw = await this.#c.send(
+        'GET',
+        `/user/repos?affiliation=owner,organization_member&sort=updated&per_page=${MAX_PER_PAGE}&page=${page}`,
+      );
       const received = Array.isArray(raw.body) ? raw.body.length : 0;
       for (const n of records(raw.body)) {
         const repo = toRepo(n);
@@ -202,8 +202,8 @@ export class GitHubRepos {
 
 function toRepo(n: Json): Repo | null {
   const path = text(n, 'full_name', '');
-  if (path === '' || text(n.owner, 'type', '') !== 'User') {
-    return null; // 조직 소유 등은 제외
+  if (path === '') {
+    return null;
   }
   return {
     path,

@@ -13,7 +13,6 @@ const project = (path: string, defaultBranch = 'main'): Project => ({
   defaultBranch,
   httpUrl: `https://github.com/${path}.git`,
   webUrl: `https://github.com/${path}`,
-  ownerType: 'User',
 });
 
 const issue = (description: string): Issue => ({

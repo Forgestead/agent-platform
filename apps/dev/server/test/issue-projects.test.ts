@@ -20,7 +20,7 @@ import { FakeGitHubServer, json, type Reply } from './support/fake-github.ts';
  * 가짜 HTTP 서버와 메모리 DB 만 쓴다(실제 GitHub 호출 없음).
  */
 const TOKEN = 'test-token-value-123'; // 시험용 가짜 값
-const PAGE_KEY = 'GET /user/repos?affiliation=owner&sort=updated&per_page=100&page=';
+const PAGE_KEY = 'GET /user/repos?affiliation=owner,organization_member&sort=updated&per_page=100&page=';
 const CONFIG = { projects: [] as string[], label: 'ai-fix' };
 
 let server: FakeGitHubServer;
@@ -106,7 +106,7 @@ const range = (count: number): number[] => Array.from({ length: count }, (_, i) 
 const reason = (res: RepoListResult): string => (res.ok ? '' : res.reason);
 
 describe('대상 프로젝트 — 내 저장소 목록(TC-026 ①)', () => {
-  test('쪽을 이어 붙이고 조직 저장소를 빼고 지금 대상을 표시한다', async () => {
+  test('쪽을 이어 붙이고 조직 저장소도 넣고 지금 대상을 표시한다', async () => {
     const first = [
       repoJson('me/priv', 'User', false, false, true),
       repoJson('org/orgrepo', 'Organization', false, false, false),
@@ -123,11 +123,11 @@ describe('대상 프로젝트 — 내 저장소 목록(TC-026 ①)', () => {
 
     expect(res.ok).toBe(true);
     expect(server.requests).toHaveLength(2);
-    expect(server.requests[0]!.pathAndQuery).toContain('affiliation=owner');
+    expect(server.requests[0]!.pathAndQuery).toContain('affiliation=owner,organization_member');
     expect(server.requests[0]!.pathAndQuery).toContain('per_page=100');
     const list = res.repos;
-    expect(list).toHaveLength(100); // 99 + 1 (조직 1개 제외)
-    expect(list.some((r) => r.path === 'org/orgrepo')).toBe(false);
+    expect(list).toHaveLength(101);
+    expect(list.some((r) => r.path === 'org/orgrepo')).toBe(true);
     expect(list[0]).toEqual({
       path: 'me/priv',
       defaultBranch: 'trunk',
@@ -138,9 +138,9 @@ describe('대상 프로젝트 — 내 저장소 목록(TC-026 ①)', () => {
       webUrl: 'https://github.com/me/priv',
       selected: true, // 대소문자 무시
     });
-    expect(list[1]!.archived).toBe(true);
-    expect(list[1]!.fork).toBe(true);
-    expect(list[1]!.selected).toBe(false);
+    expect(list[2]!.archived).toBe(true);
+    expect(list[2]!.fork).toBe(true);
+    expect(list[2]!.selected).toBe(false);
     expect(res.truncated).toBe(false);
     expect(res.max).toBe(50);
     // 화면이 읽는 키와 순서(Java 의 LinkedHashMap 과 같다)
@@ -378,11 +378,11 @@ describe('대상 프로젝트 — 구성 묶음 합치기(TC-026 R1)', () => {
 
     const note = await projects.mergeProjects(['me/a', 'a/b/c', 'org/o', 'me/ghost', 'ME/LOCAL', 'me/b']);
 
-    expect(stored()).toEqual(['me/local', 'me/a', 'me/b']); // 기존 대상은 지우지 않는다
+    expect(stored()).toEqual(['me/local', 'me/a', 'org/o', 'me/b']); // 기존 대상은 지우지 않는다
     expect(scans).toBe(1);
-    expect(note).toContain('추가 2');
-    expect(note).toContain('거부 3');
-    expect(note).toBe('대상 프로젝트 추가 2 · 거부 3 — owner/repo 형식이 아닙니다.');
+    expect(note).toContain('추가 3');
+    expect(note).toContain('거부 2');
+    expect(note).toBe('대상 프로젝트 추가 3 · 거부 2 — owner/repo 형식이 아닙니다.');
     expect(server.requests.some((r) => r.pathAndQuery.includes('me/local'))).toBe(false);
   });
 
@@ -418,7 +418,7 @@ describe('대상 프로젝트 — 구성 묶음 합치기(TC-026 R1)', () => {
 });
 
 describe('대상 프로젝트 — 조직 저장소(TC-026 R2)', () => {
-  test('추가·일괄 저장 모두 조직 저장소를 거부하되 이미 있던 것은 둔다', async () => {
+  test('추가와 일괄 저장 모두 조직 저장소를 받는다', async () => {
     stubProject('org/o', 3, 'Organization');
     stubProject('me/ok', 4);
     store('org/old'); // 이미 저장된 것은 다시 검사하지 않는다
@@ -426,10 +426,10 @@ describe('대상 프로젝트 — 조직 저장소(TC-026 R2)', () => {
     const msg = await projects.addProject('org/o');
     const res = await projects.setProjects(['org/old', 'org/o', 'me/ok']);
 
-    expect(msg).toContain('조직 저장소');
-    expect(stored()).toEqual(['org/old', 'me/ok']);
-    expect(res.added).toEqual(['me/ok']);
-    expect(res.rejected).toEqual([{ path: 'org/o', reason: '조직 저장소는 대상으로 할 수 없습니다.' }]);
+    expect(msg).toContain('org/o');
+    expect(stored()).toEqual(['org/old', 'org/o', 'me/ok']);
+    expect(res.added).toEqual(['me/ok']); // org/o 는 앞에서 추가했다
+    expect(res.rejected).toEqual([]);
     expect(server.requests.some((r) => r.pathAndQuery.includes('org/old'))).toBe(false);
   });
 });

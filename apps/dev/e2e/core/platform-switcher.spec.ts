@@ -205,7 +205,7 @@ test('TC-055 플랫폼 전환: 알림함을 열거나 단축키로 화면을 옮
   // A shell shortcut to another screen closes the menu.
   expect(await focused(page)).toBe('dev');
   await page.keyboard.press('Alt+2');
-  await expect(page).toHaveURL(/\/agent/);
+  await expect(page).toHaveURL(/\/plan/);
   await expect(menu).toBeHidden();
   expect(await focused(page)).toBe('platformBtn');
   expect(errors).toEqual([]);

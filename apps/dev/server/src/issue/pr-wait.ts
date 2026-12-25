@@ -185,7 +185,7 @@ export class PrWait {
     // 첫 줄의 「기다리고」로 알림함 수준이 wait 다
     this.#c.d.notifier.send(
       `${PFX}⏰ 병합 대기 ${old.length}건이 기다리고 있습니다(하루 한 번 알림)\n${lines.join('\n')}${old.length > 10 ? `\n…외 ${old.length - 10}건` : ''}` +
-        `\n에이전트 화면에서 병합하거나 피드백을 보내 주세요: http://localhost:${this.#c.d.port}/agent`,
+        `\n이슈 화면에서 병합하거나 피드백을 보내 주세요: http://localhost:${this.#c.d.port}/agent`,
     );
   }
 

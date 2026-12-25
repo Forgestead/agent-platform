@@ -38,6 +38,8 @@ const MAINTAIN_DENIED_APIS: readonly string[] = [
   'api/issue-automation',
   // GitHub 토큰과 이슈 에이전트 스위치(3.21.0)
   'api/github-connection',
+  // 계획의 승인과 진행(이슈를 등록하고 시작한다, 3.22.0)
+  'api/plans',
   // 구성 묶음 가져오기: 한 번에 MCP 서버 등록·서브/팀 에이전트·모델·대상 프로젝트를 바꾼다(위의 것들을 한꺼번에)
   'api/bundle',
   // 작업 공간 전체: Origin 을 붙여 화면인 척할 수 있고, 등록 수정으로 확인 후 → 바로 실행·MCP 추가도 된다
