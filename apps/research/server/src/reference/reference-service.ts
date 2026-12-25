@@ -88,6 +88,37 @@ export class ReferenceService {
     return added;
   }
 
+  /**
+   * 다른 프로젝트의 참고 문헌을 서지, 분석, 메모, PDF 까지 복사한다. 비교는 주장마다 달라 옮기지 않는다. PDF 를 읽지 못한 문헌은
+   * 링크만 있는 것으로 넣는다.
+   */
+  copyFrom(fromId: number, toId: number, read: (file: string) => { readonly name: string; readonly bytes: Uint8Array } | null): void {
+    const { root } = this.#projects.requireFolder(toId);
+    const taken = new Set(this.list(toId).map((r) => r.key));
+    for (const { id: _id, projectId: _p, createdAt: _at, ...from } of this.list(fromId)) {
+      const pdf = from.file === null ? null : read(from.file);
+      const key = referenceKey(from.key, taken);
+      taken.add(key);
+      const lost = from.file !== null && pdf === null;
+      // 앞 연구에서 돌던 분석은 넘어오지 않는다
+      const status = lost && from.status !== 'DONE' ? 'LINK_ONLY' : from.status === 'ANALYZING' ? 'NEW' : from.status;
+      this.#db
+        .insert(reference)
+        .values({
+          ...from,
+          projectId: toId,
+          key,
+          file: pdf === null ? null : savePdf(root, pdf.name, pdf.bytes),
+          bibtex: from.bibtex === null ? null : withCitationKey(from.bibtex, key),
+          status,
+          note: lost ? '앞 연구의 폴더에서 PDF를 찾지 못했습니다.' : from.note,
+        })
+        .run();
+    }
+    this.rewriteFiles(toId);
+    this.#events.publish(toId, 'reference');
+  }
+
   #insert(
     projectId: number,
     file: string | null,

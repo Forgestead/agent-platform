@@ -37,6 +37,7 @@ import type {
   AcceptView,
   ActiveJobsView,
   CandidateView,
+  CarryView,
   ChatChanges,
   ChatTurn,
   ClaimCheckView,
@@ -145,6 +146,13 @@ interface RunBody {
 
 const enc = encodeURIComponent;
 
+/** 앞 연구에서 이어받을 것 */
+export interface Carry {
+  readonly from: number;
+  readonly questions: readonly string[];
+  readonly references: boolean;
+}
+
 export const api = {
   system: () => get<SystemView>('/api/system/status'),
   /** 플랫폼 전환 메뉴의 목록. 모양은 받는 쪽이 확인한다(`isPlatformsResponse`). */
@@ -165,7 +173,7 @@ export const api = {
   projects: {
     list: () => get<ProjectView[]>('/api/projects'),
     /** `overview`: 개요 초안을 바로 쓰게 한다. `setup`: 새 연구 시작하기(폴더가 없으면 만든다). */
-    create: (path: string, name: string | null, options: { overview?: boolean; setup?: boolean }) =>
+    create: (path: string, name: string | null, options: { overview?: boolean; setup?: boolean; carry?: Carry }) =>
       post<{ project: ProjectView; job: JobView | null }>('/api/projects', { path, ...(name ? { name } : {}), ...options }),
     /** 이 PC 의 폴더 선택 창을 띄우고 고를 때까지 기다린다. `signal` 로 끊으면 창도 닫힌다. */
     pickFolder: (signal: AbortSignal) => call<PickedFolderView>('POST', '/api/projects/pick-folder', undefined, signal),
@@ -174,6 +182,8 @@ export const api = {
     remove: (id: number) => call<{ ok: boolean }>('DELETE', `/api/projects/${id}`),
     close: (id: number, as: CloseReason, note: string) => post<ProjectView>(`/api/projects/${id}/close`, { as, note }),
     reopen: (id: number) => post<ProjectView>(`/api/projects/${id}/reopen`),
+    /** 다음 연구가 이어받을 수 있는 것 */
+    carry: (id: number, signal?: AbortSignal) => get<CarryView>(`/api/projects/${id}/carry`, signal),
     /** 다른 플랫폼에 보낼 연구 결과 */
     results: (id: number) => get<StudyResults>(`/api/projects/${id}/results`),
     overview: (id: number, signal?: AbortSignal) => get<OverviewView>(`/api/projects/${id}/overview`, signal),

@@ -128,6 +128,10 @@ dialog.drawer::backdrop { background: rgba(5,8,14,.4); animation: dim .14s ease-
 
 /* 닫은 연구 */
 .closed-band { display: flex; align-items: center; gap: 10px; padding: 9px 24px; background: var(--surface2); border-bottom: 1px solid var(--line); font-size: 13px; line-height: 1.5; }
+.ns-q { border: 0; padding: 0; margin: 0 0 14px; min-width: 0; }
+.ns-q legend { padding: 0; margin-bottom: 6px; font-size: 12.5px; font-weight: 600; color: var(--text2); }
+.ns-list { max-height: 260px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 12px; font-size: 13px; }
+.ns-list > div { display: flex; flex-direction: column; gap: 6px; }
 .closed-band > span { flex: 1; min-width: 0; }
 .pm-item.closed .pm-name { color: var(--muted); }
 .cs { display: flex; flex-direction: column; gap: 10px; }

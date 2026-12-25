@@ -13,6 +13,7 @@ import { Backup } from './Backup.tsx';
 import { CloseStudy, reopenStudy } from './CloseStudy.tsx';
 import { closeDialog, useDialog } from './dialogs.ts';
 import { NewProjectForm, ProjectChoice } from './NewProject.tsx';
+import { NextStudy } from './NextStudy.tsx';
 import { TeamFields, type TeamPatch } from './TeamFields.tsx';
 
 /** 새 프로젝트(기존 연구 열기, 새 연구 시작하기)와 프로젝트 설정 창. 모두 앱 어디서나 연다(`openDialog`). */
@@ -28,6 +29,9 @@ export function ProjectDialogs() {
       </Modal>
       <Modal open={which === 'start-project'} onClose={closeDialog} title="새 연구 시작하기">
         <NewProjectForm start />
+      </Modal>
+      <Modal open={which === 'next-study'} onClose={closeDialog} title="다음 연구 시작">
+        <NextStudy />
       </Modal>
       <Modal open={which === 'project-settings'} onClose={closeDialog} title="프로젝트 설정">
         <SettingsForm />

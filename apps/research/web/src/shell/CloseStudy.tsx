@@ -6,7 +6,7 @@ import { api, errorText } from '../lib/api.ts';
 import { shortDate } from '../lib/format.ts';
 import { app } from '../lib/store.ts';
 import { toast } from '../ui/toast.tsx';
-import { closeDialog } from './dialogs.ts';
+import { closeDialog, openDialog } from './dialogs.ts';
 
 const HINTS: Readonly<Record<CloseReason, string>> = {
   SUBMITTED: '논문을 제출해 더 진행할 일이 없습니다.',
@@ -115,6 +115,9 @@ export function ClosedBand({ project }: { readonly project: ProjectView }) {
       </span>
       <button type="button" className="btn xs" onClick={() => void reopenStudy(project)}>
         다시 열기
+      </button>
+      <button type="button" className="btn xs primary" onClick={() => openDialog('next-study')}>
+        다음 연구 시작
       </button>
     </div>
   );
