@@ -12,7 +12,7 @@ import type { ActionResult, AttachResult, IssueEventView, NotificationList, Syst
 import type { ResearchOverview, RoutineList, WorkspaceOverview, WorkspaceThreadRow } from '@api/lists.ts';
 import type { MaintainOverview, MaintainStatus, MaintainSubmit, MaintainThread } from '@api/maintain.ts';
 import { PLATFORMS_PATH } from '@api/peers.ts';
-import type { PlanCreateResult, PlanIssuesInput, PlanList, PlanView } from '@api/plan.ts';
+import type { AutoLimits, AutoLimitsView, PlanCreateResult, PlanIssuesInput, PlanList, PlanView } from '@api/plan.ts';
 import type { PlatformInfo, TestResult } from '@api/platform.ts';
 import type { ResearchBranches, ResearchOptions, ResearchSubmitResult, ResearchThread, RoutineRunResult } from '@api/research.ts';
 import type {
@@ -168,6 +168,8 @@ export const api = {
   /** 계획: 목표를 이슈로 나눠 순서대로 진행한다. */
   plans: {
     list: () => getJson<PlanList>('/api/plans'),
+    limits: () => getJson<AutoLimitsView>('/api/plans/limits'),
+    saveLimits: (limits: AutoLimits) => postJson<ActionResult>('/api/plans/limits', limits),
     /** 없는 계획이면 null(404) */
     view: async (id: number): Promise<PlanView | null> => {
       try {

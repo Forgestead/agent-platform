@@ -24,6 +24,9 @@ import type {
   VersionDiff,
 } from './stage-data.ts';
 
+/** 자동 진행의 시간대와 하루 한도(`/api/settings/auto`) */
+export type { AutoLimits, AutoLimitsView } from '@forgestead/agent-core/api/auto.ts';
+
 /** 작업 줄의 상태(core `api/jobs.ts`). */
 export type { QueueView };
 
@@ -40,7 +43,7 @@ export interface SystemStatus {
   readonly model: string | null;
   readonly effort: string | null;
   readonly queue: QueueView;
-  /** 자동으로 이어지는 작업을 시작하지 않는 이유(통합 화면의 배분). 없으면 null. */
+  /** 자동으로 이어지는 작업을 시작하지 않는 이유(통합 화면의 배분, 기다리는 작업을 막은 한도). 없으면 null. */
   readonly hold: string | null;
   /** 이 프로세스를 띄운 시각(밀리초). 화면이 「재시작」 뒤 새 프로세스를 알아본다. */
   readonly startedAt: number;

@@ -9,6 +9,8 @@
 | `src/shortcuts.ts` | Alt 단축키 판별 | 개발, 연구, 영상 |
 | `src/maintain/`, `src/styles/maintain.css` | 「플랫폼 관리」 창과 렌치 단추 | 연구, 영상 |
 | `src/styles/base.css` | 카드, 단추, 칩, 배지, 스위치, 토스트, 문서 글의 기본 꼴 | 개발, 연구, 영상, 통합 틀 |
+| `src/HourRangeSelect.tsx`, `src/hours.ts` | 자동 진행의 시간대 고르기 | 개발, 연구, 영상 |
+| `src/AutoLimitFields.tsx` | 자동 진행의 시간대와 하루 한도 | 개발, 영상 |
 | `src/md-lite.ts` | 작은 마크다운 | 연구, 영상 |
 
 개발은 관리 서버의 API 모양(2초마다 묻기, 응답 칸 이름)과 답변 마크다운이 달라 그 둘은 자기 것을 쓴다.

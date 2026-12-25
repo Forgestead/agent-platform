@@ -1,4 +1,6 @@
+import type { AutoLimitsView } from '@forgestead/agent-core/api/auto.ts';
 import type { PlanUsage } from '@forgestead/agent-core/api/usage.ts';
+import { AutoLimit } from '@forgestead/agent-core/auto/limits.ts';
 import { type AutoGate, autoGate } from '@forgestead/agent-core/auto/pace.ts';
 import type { RunClaude } from '@forgestead/agent-core/claude/runner.ts';
 import { JobEvents } from '@forgestead/agent-core/jobs/events.ts';
@@ -9,6 +11,7 @@ import { log } from '@forgestead/agent-core/log.ts';
 import { MaintainService } from '@forgestead/agent-core/maintain/service.ts';
 import { supervised } from '@forgestead/agent-core/platform/run-mode.ts';
 import type { RunningProgram } from '@forgestead/agent-core/platform/running-build.ts';
+import { repeat } from '@forgestead/agent-core/platform/schedule.ts';
 import { inArray } from 'drizzle-orm';
 
 import type { JobKind } from '../api/stage-data.ts';
@@ -18,6 +21,7 @@ import { registerChatHandler } from '../chat/chat-handler.ts';
 import { ChatService } from '../chat/chat-service.ts';
 import { registerCheckHandler } from '../check/check-handler.ts';
 import { CheckService } from '../check/check-service.ts';
+import { autoLimitSetting } from '../config/auto-limit.ts';
 import { type AppConfig, ENV_KEYS } from '../config/config.ts';
 import { GoogleSettings } from '../config/google-settings.ts';
 import type { VideoDatabase } from '../db/open.ts';
@@ -25,7 +29,7 @@ import { asset, episode } from '../db/schema.ts';
 import { RecordEvents } from '../events/record-events.ts';
 import { registerHandlers } from '../jobs/handlers.ts';
 import { CHAT_KIND } from '../jobs/lanes.ts';
-import { heldByPace } from '../jobs/pace.ts';
+import { heldReason, writesEpisode } from '../jobs/pace.ts';
 import { EpisodeService } from '../lecture/episode-service.ts';
 import { registerLectureHandlers, type RenderEpisode } from '../lecture/lecture-handlers.ts';
 import { produceVideo } from '../lecture/production.ts';
@@ -96,7 +100,16 @@ export interface Services {
   readonly plan: () => PlanUsage | null;
   /** 통합 화면의 배분 */
   readonly pace: AutoGate;
+  /** 이 플랫폼의 시간대와 하루 한도 */
+  readonly limit: AutoLimit;
+  /** 줄에서 기다리는 작업을 시작하지 않는 이유. 막힌 작업이 없으면 null. */
+  readonly waiting: () => string | null;
+  /** 한도를 저장하고, 풀린 작업을 바로 시작한다. */
+  readonly saveLimits: (body: unknown) => AutoLimitsView;
 }
+
+/** 한도가 풀렸는지 보는 간격 */
+const LIMIT_MS = 30_000;
 
 /** 조립: 저장소, 작업 줄, 서비스, 작업 처리기. HTTP 라우트는 `http/app.ts` 가 이 서비스들로 만든다. */
 export function createServices(config: AppConfig, database: VideoDatabase, options: ServicesOptions): Services {
@@ -104,7 +117,28 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
   const jobs = new JobStore(db);
   const jobEvents = new JobEvents();
   const pace = options.pace ?? autoGate('video', config.peers);
-  const queue = new JobLanes(db, jobEvents, [[CHAT_KIND]], { holds: heldByPace(pace) });
+  const limit = new AutoLimit({
+    ...autoLimitSetting(db),
+    startedSince: (at) =>
+      jobs.list({ kinds: ['EPISODE'], limit: 500 }).filter((j) => writesEpisode(j) && j.startedAt !== null && j.startedAt >= at).length,
+    unit: '편',
+  });
+  const held = heldReason(pace, limit);
+  const waiting = () => {
+    for (const job of jobs.list({ statuses: ['QUEUED'], limit: 500 })) {
+      const why = held(job);
+      if (why !== null) {
+        return why;
+      }
+    }
+    return null;
+  };
+  const queue = new JobLanes(db, jobEvents, [[CHAT_KIND]], { holds: (job) => held(job) !== null });
+  const wake = () => {
+    queue.wake();
+    // 화면이 줄의 상태를 다시 읽게 한다
+    jobEvents.publish({ type: 'queue', status: queue.status() });
+  };
   const abortJob = (id: number) => queue.abort(id);
   const records = new RecordEvents();
   const submit = <I>(kind: JobKind, scope: string, title: string, input: I) => queue.submit(kind, scope, title, input);
@@ -213,6 +247,7 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
 
   let started = false;
   let stopPace = () => {};
+  let stopLimit = () => {};
   return {
     config,
     jobs,
@@ -236,6 +271,13 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     program,
     plan: options.plan ?? (() => null),
     pace,
+    limit,
+    waiting,
+    saveLimits: (body) => {
+      const saved = limit.save(body);
+      wake();
+      return saved;
+    },
     busy: () => queue.runningCount() + (maintain.busy() ? 1 : 0),
     start() {
       if (started) {
@@ -244,11 +286,20 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
       started = true;
       maintain.start();
       publishWatch.start();
-      stopPace = pace.watch(() => {
-        queue.wake();
-        // 화면이 줄의 상태를 다시 읽게 한다
-        jobEvents.publish({ type: 'queue', status: queue.status() });
-      });
+      stopPace = pace.watch(wake);
+      // 시간대가 되거나 날이 바뀌면 이어 간다
+      let last = waiting();
+      stopLimit = repeat(
+        '자동 진행 한도',
+        () => {
+          const next = waiting();
+          if (next !== last) {
+            last = next;
+            wake();
+          }
+        },
+        { initialDelayMs: LIMIT_MS, delayMs: LIMIT_MS },
+      );
       // 채팅은 끊긴 작업에 맞춰 기록을 정리한 뒤에 돈다
       queue.start((interrupted) => {
         if (interrupted.length > 0) {
@@ -282,6 +333,7 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     },
     async stop() {
       stopPace();
+      stopLimit();
       publishWatch.stop();
       await Promise.all([queue.close(), maintain.close()]);
     },

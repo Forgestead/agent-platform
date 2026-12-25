@@ -1,3 +1,5 @@
+import type { AutoLimitsView } from '@forgestead/agent-core/api/auto.ts';
+import type { AutoLimit } from '@forgestead/agent-core/auto/limits.ts';
 import type { AutoGate } from '@forgestead/agent-core/auto/pace.ts';
 import { log } from '@forgestead/agent-core/log.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
@@ -26,6 +28,8 @@ export interface PlanServiceDeps {
   readonly notifications: Pick<Notifications, 'add'>;
   /** 통합 화면의 배분. 막으면 다음 이슈를 스스로 시작하지 않는다 */
   readonly pace: Pick<AutoGate, 'hold'>;
+  /** 계획의 시간대와 하루 한도. 배분처럼 다음 이슈만 막는다 */
+  readonly limit: Pick<AutoLimit, 'hold' | 'view' | 'save'>;
   readonly now?: () => number;
 }
 
@@ -105,6 +109,21 @@ export class PlanService {
       .filter((p) => p !== null);
   }
 
+  limits(): AutoLimitsView {
+    return this.#d.limit.view();
+  }
+
+  /** 저장하고, 풀렸으면 바로 이어 간다. */
+  saveLimits(body: unknown): void {
+    this.#d.limit.save(body);
+    void this.tick();
+  }
+
+  /** 다음 이슈를 스스로 시작하지 않는 이유. 없으면 null */
+  #held(): string | null {
+    return this.#d.pace.hold()?.text ?? this.#d.limit.hold();
+  }
+
   #row(p: Plan, issues: readonly PlanIssue[]): PlanRow {
     const current = p.state === 'RUNNING' || p.state === 'PAUSED' ? currentOf(issues) : undefined;
     return {
@@ -114,7 +133,7 @@ export class PlanService {
       state: p.state,
       note: p.note,
       held: p.state === 'PAUSED' && p.heldByUser,
-      waiting: p.state === 'RUNNING' && current?.issueNumber === null ? (this.#d.pace.hold()?.text ?? null) : null,
+      waiting: p.state === 'RUNNING' && current?.issueNumber === null ? this.#held() : null,
       finished: issues.filter((i) => i.state === 'DONE' || i.state === 'SKIPPED').length,
       total: issues.length,
       current: current?.title ?? null,
@@ -311,7 +330,7 @@ export class PlanService {
     });
   }
 
-  /** `auto`: 사용자가 누른 것이 아니다. 배분이 막으면 다음 이슈를 등록하지 않고 다음 확인 때 다시 본다. */
+  /** `auto`: 사용자가 누른 것이 아니다. 배분이나 한도가 막으면 다음 이슈를 등록하지 않고 다음 확인 때 다시 본다. */
   async #advance(id: number, auto = false): Promise<void> {
     const { store, notifications } = this.#d;
     for (;;) {
@@ -326,7 +345,7 @@ export class PlanService {
         return;
       }
       if (cur.issueNumber === null) {
-        if (auto && this.#d.pace.hold() !== null) {
+        if (auto && this.#held() !== null) {
           if (p.note !== null) {
             store.update(id, { note: null });
           }

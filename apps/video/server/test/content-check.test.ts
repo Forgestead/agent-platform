@@ -9,7 +9,7 @@ import type { CheckFinding } from '../src/api/check.ts';
 import type { EpisodeView } from '../src/api/lecture.ts';
 import type { StageView } from '../src/api/types.ts';
 import { READ_RULES, WRITE_TOOLS } from '../src/jobs/kinds.ts';
-import { heldByPace } from '../src/jobs/pace.ts';
+import { heldReason } from '../src/jobs/pace.ts';
 import type { RenderOptions } from '../src/render/render-episode.ts';
 import { shellStatus } from '../src/shell/status.ts';
 import { CHECK_TOOL } from '../src/tools/check-tools.ts';
@@ -316,9 +316,40 @@ describe('통합 화면의 배분', () => {
 
   test('사용량과 순서로는 Claude 를 쓰지 않는 영상 생성을 막지 않고, 사람이 누른 작업은 늘 돈다', () => {
     const job = (kind: string, input: unknown) => ({ kind, input }) as Job;
-    const at = (kind: PaceHold['kind']) => heldByPace({ hold: () => ({ kind, text: '' }) });
+    const free = { hoursHold: () => null, dailyHold: () => null };
+    const at = (kind: PaceHold['kind']) => (j: Job) => heldReason({ hold: () => ({ kind, text: '' }) }, free)(j) !== null;
     expect([at('usage')(job('RENDER', { auto: true })), at('paused')(job('RENDER', { auto: true }))]).toEqual([false, true]);
     expect([at('order')(job('CHECK', { auto: true })), at('paused')(job('CHECK', { auto: false }))]).toEqual([true, false]);
     expect(at('paused')(job('TOPICS', {}))).toBe(false);
+  });
+
+  test('시간대 밖에는 자동 작업을, 하루 한도를 채우면 새로 쓰는 편만 기다리게 한다', () => {
+    const job = (kind: string, input: unknown) => ({ kind, input }) as Job;
+    const open = { hold: () => null };
+    const hours = heldReason(open, { hoursHold: () => '시간대', dailyHold: () => null });
+    expect([hours(job('RENDER', { auto: true })), hours(job('EPISODE', {}))]).toEqual(['시간대', null]);
+    const daily = heldReason(open, { hoursHold: () => null, dailyHold: () => '한도' });
+    expect([
+      daily(job('EPISODE', { auto: true })),
+      daily(job('EPISODE', { auto: true, fix: [FINDING] })),
+      daily(job('CHECK', { auto: true })),
+    ]).toEqual(['한도', null, null]);
+  });
+
+  test('하루 한도를 채우면 다음 편은 줄에서 기다리고, 한도를 올리면 바로 이어 간다', async () => {
+    const { id, renders } = setup();
+    h.jobs.insert({ scope: '999', kind: 'EPISODE', title: '앞서 쓴 편', input: { episodeId: 1 } });
+    const spent = h.jobs.list({ kinds: ['EPISODE'] })[0]!;
+    h.jobs.markRunning(spent.id);
+    h.jobs.finish(spent.id, 'DONE');
+    h.saveLimits({ hours: null, daily: 1 });
+    h.episodes.startTopics(id);
+    await h.queue.idle();
+    expect([only(id).status, h.limit.view().today, renders.length]).toEqual(['WRITING', 1, 0]);
+    expect(h.waiting()).toBe('오늘 한도(1편)를 모두 채웠습니다. 내일 이어 갑니다.');
+
+    h.saveLimits({ hours: null, daily: null });
+    await h.queue.idle();
+    expect([renders.length, h.waiting()]).toEqual([1, null]);
   });
 });

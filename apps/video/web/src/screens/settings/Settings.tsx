@@ -1,4 +1,6 @@
 import type { GoogleSettingsPatch, GoogleSettingsView, SettingSource } from '@api/lecture.ts';
+import type { AutoLimits } from '@api/types.ts';
+import { AutoLimitFields } from '@forgestead/ui/AutoLimitFields.tsx';
 import { useState } from 'react';
 
 import { api } from '../../lib/api.ts';
@@ -9,7 +11,7 @@ import { toast, toastError } from '../../ui/toast.tsx';
 import { YouTubeCard } from '../lecture/YouTubeCard.tsx';
 
 /**
- * 설정: 영상 제작에 쓰는 Google 값(목소리 키, 유튜브 OAuth 클라이언트)과 유튜브 연결. 화면에서 넣은 값이 `.env` 보다 먼저다.
+ * 설정: 자동 진행의 한도, 영상 제작에 쓰는 Google 값(목소리 키, 유튜브 OAuth 클라이언트)과 유튜브 연결. 화면에서 넣은 값이 `.env` 보다 먼저다.
  * 비밀 값(목소리 키, 보안 비밀)은 서버가 돌려주지 않으므로 칸은 늘 비어 있고, 저장 여부와 출처만 보인다.
  */
 export function Settings() {
@@ -37,8 +39,9 @@ export function Settings() {
     <>
       <div className="head">
         <h1>설정</h1>
-        <span className="sub">AI 목소리와 유튜브 업로드에 쓰는 Google 값</span>
+        <span className="sub">자동 진행, AI 목소리와 유튜브 업로드에 쓰는 Google 값</span>
       </div>
+      <AutoCard />
       {google.error !== null && <div className="callout err">{google.error}</div>}
       {google.data === null ? (
         <div className="card">
@@ -56,6 +59,38 @@ export function Settings() {
         바꾸려면 새 값을 넣고, 삭제하면 <code>.env</code> 값(있으면)으로 돌아갑니다.
       </p>
     </>
+  );
+}
+
+/** 자동으로 이어지는 작업의 시간대와 하루에 새로 쓰는 편의 수. */
+function AutoCard() {
+  const limits = useLoad(
+    'auto-limits',
+    () => api.autoLimits(),
+    (e) => e.type === 'queue',
+  );
+  const [busy, setBusy] = useState(false);
+  const save = async (next: AutoLimits) => {
+    setBusy(true);
+    try {
+      await api.saveAutoLimits(next);
+      toast('저장했습니다.', 'ok');
+      limits.reload();
+    } catch (e) {
+      toastError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return limits.data === null ? null : (
+    <section className="card set-card">
+      <h2>자동 진행</h2>
+      <p className="hint">
+        앞 작업에 이어 자동으로 시작하는 작업에 적용합니다. 한도를 채워도 이미 쓴 편은 업로드까지 이어 갑니다. 직접 시작한 작업은 막지
+        않지만, 직접 쓰기 시작한 편도 오늘 수에 포함됩니다.
+      </p>
+      <AutoLimitFields view={limits.data} dailyLabel="하루에 쓸 편" unit="편" busy={busy} onChange={(next) => void save(next)} />
+    </section>
   );
 }
 

@@ -9,6 +9,7 @@ import { AgentCard } from './AgentCard.tsx';
 import { AutomationCard } from './AutomationCard.tsx';
 import { GitHubCard } from './GitHubCard.tsx';
 import { McpCard } from './McpCard.tsx';
+import { PlanLimitCard } from './PlanLimitCard.tsx';
 import { PortsCard } from './PortsCard.tsx';
 import { ProjectsCard } from './ProjectsCard.tsx';
 import { ProjectSettings } from './ProjectSettings.tsx';
@@ -57,7 +58,12 @@ export function Settings({ hash }: ScreenProps) {
           </>
         );
       case 'automation':
-        return <AutomationCard reload={reload} />;
+        return (
+          <>
+            <PlanLimitCard reload={reload} />
+            <AutomationCard reload={reload} />
+          </>
+        );
       case 'skills':
         return <SkillsCard reload={reload} />;
       case 'mcp':
