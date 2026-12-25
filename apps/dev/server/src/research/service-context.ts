@@ -12,7 +12,7 @@ import type { GitHubClient } from '../issue/github-client.ts';
 import type { Project } from '../issue/github-repos.ts';
 import type { Notifications } from '../notify/notifications.ts';
 import type { AgentModels } from '../setting/agent-settings.ts';
-import { ABORTED, DONE, eventId, type ResearchJob } from './job.ts';
+import { ABORTED, DONE, eventId, isPlanDraft, type ResearchJob } from './job.ts';
 import type { ResearchJobStore } from './job-store.ts';
 import type { Ref } from './prompts.ts';
 import { ResearchQueue } from './queue.ts';
@@ -34,6 +34,8 @@ export interface ResearchServiceDeps {
   readonly usage: { isLimited(): boolean; limitUntilText(): string | null };
   readonly notifications: Pick<Notifications, 'add'>;
   readonly attachments: ImageAttachments;
+  /** 계획 초안이 끝났다(성공, 실패, 중단). 알림은 받는 쪽이 낸다. */
+  readonly onPlanDraft?: () => void;
   readonly newId?: () => string;
   readonly now?: () => number;
 }
@@ -82,12 +84,16 @@ export class ResearchContext {
       events.emit(eid, ERROR, error);
     }
     events.emit(eid, STATE, `${from} → ${state}`, state);
+    if (isPlanDraft(j)) {
+      this.d.onPlanDraft?.();
+      return;
+    }
     const done = state === DONE;
     const aborted = state === ABORTED;
     notifications.add(
       'research',
       done ? 'ok' : aborted ? 'warn' : 'err',
-      `리서치 #${j.id} ${done ? '완료' : aborted ? '중단' : '실패'}: ${abbreviate(j.question, 80)}`,
+      `조사 #${j.id} ${done ? '완료' : aborted ? '중단' : '실패'}: ${abbreviate(j.question, 80)}`,
       error,
       `/research#r=${j.rootId}`,
     );

@@ -1,7 +1,7 @@
 import type { OpenIssueItem, OpenIssueList } from '@api/agent.ts';
 
 import { stateClass } from '../../lib/format.ts';
-import { issueAction, type RepoEntry, repoEntryName, stateName } from './view.ts';
+import { issueAction, type RepoEntry, stateName } from './view.ts';
 
 export type IssueListOk = Extract<OpenIssueList, { ok: true }>;
 
@@ -27,7 +27,7 @@ export function RepoButton({
     >
       <span className="mk">{on ? '▸' : ''}</span>
       <span className="star">{e.target ? '★' : ''}</span>
-      <span className="nm">{repoEntryName(e)}</span>
+      <span className="nm">{e.path}</span>
       {e.isPrivate ? <span className="badge gray">비공개</span> : null}
       {e.archived ? <span className="badge wait">보관됨</span> : null}
     </button>

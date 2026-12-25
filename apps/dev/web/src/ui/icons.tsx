@@ -190,8 +190,9 @@ export const Gear = ({ size = 14 }: P) => (
 /** 탭 아이콘(화면 id → 그림) */
 export const TAB_ICONS: Readonly<Record<string, () => ReactNode>> = {
   home: () => <Home />,
+  plan: () => <ListTree size={14} />,
   agent: () => <Agent />,
   research: () => <Search />,
   workspace: () => <Terminal size={14} />,
-  settings: () => <Branch />,
+  settings: () => <Gear />,
 };

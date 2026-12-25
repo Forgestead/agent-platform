@@ -5,6 +5,7 @@ import { peerRoutes } from '@forgestead/agent-core/http/peer-routes.ts';
 import { log } from '@forgestead/agent-core/log.ts';
 import { supervised } from '@forgestead/agent-core/platform/run-mode.ts';
 import type { RunningProgram } from '@forgestead/agent-core/platform/running-build.ts';
+import { repeat } from '@forgestead/agent-core/platform/schedule.ts';
 import type { Hono } from 'hono';
 
 import { ClaudeSdkAgent } from '../agent/claude/sdk-agent.ts';
@@ -22,6 +23,7 @@ import { issueSettingsRoutes } from '../http/issue-settings-routes.ts';
 import { maintainRoutes } from '../http/maintain-routes.ts';
 import { mcpRoutes } from '../http/mcp-routes.ts';
 import { notificationRoutes } from '../http/notification-routes.ts';
+import { planRoutes } from '../http/plan-routes.ts';
 import { platformRoutes } from '../http/platform-routes.ts';
 import { researchRoutes } from '../http/research-routes.ts';
 import { routineRoutes } from '../http/routine-routes.ts';
@@ -58,6 +60,8 @@ import { Notifications } from '../notify/notifications.ts';
 import { AlertService } from '../ops/alerts.ts';
 import { Doctor } from '../ops/doctor.ts';
 import { blockedReadRoots, readScopeOverlaps, type WorkPlace } from '../ops/doctor-checks.ts';
+import { PlanService } from '../plan/service.ts';
+import { PlanStore } from '../plan/store.ts';
 import { ResearchJobStore } from '../research/job-store.ts';
 import { ResearchScheduler } from '../research/scheduler.ts';
 import { ResearchService } from '../research/service.ts';
@@ -213,7 +217,11 @@ export function createServices(given: AppConfig, database: AppDatabase, options:
     notifications,
     // 첨부는 작업 디렉터리 아래(저장소 밖)
     attachments: new ImageAttachments(resolve(config.home, config.issue.workDir, 'research-attach')),
+    onPlanDraft: () => void plans.tick(),
   });
+  // ── 계획: 목표를 조사로 이슈로 나누고, 승인하면 이슈 에이전트가 하나씩 진행한다
+  const plans = new PlanService({ store: new PlanStore(db), research, issues, sessions, github, projects, notifications });
+  let stopPlans: (() => void) | null = null;
   const routines = new RoutineService(new RoutineStore(db), research, notifications);
 
   // ── 작업 공간: 사용자가 등록한 폴더에서 바로 일한다(저장소·GitHub 불필요). 이벤트 버스만 함께 쓴다.
@@ -325,6 +333,7 @@ export function createServices(given: AppConfig, database: AppDatabase, options:
       }),
       researchRoutes(research),
       routineRoutes(routines),
+      planRoutes(plans),
       workspaceRoutes(workspaces),
       skillRoutes(skills),
       mcpRoutes(mcp),
@@ -350,6 +359,7 @@ export function createServices(given: AppConfig, database: AppDatabase, options:
             sessions: issues.enabled() ? issues.recentLight(200).map(sessionView) : [],
             busyIds: issues.busySessionIds(),
             asks: research.overview(80).threads,
+            plans: plans.open(),
             workspaces: spaces.enabled ? spaces.workspaces : [],
             talks: workspaces.recent(50),
             maintain: maintain.overview(5),
@@ -364,7 +374,7 @@ export function createServices(given: AppConfig, database: AppDatabase, options:
       // 작업 중인 세션 수. 0 이 아니면 재시작을 막는다. 작업 공간은 줄 선 요청도 센다
       busy: () => issues.busySessionIds().length + (research.busy() ? 1 : 0) + workspaces.busy() + (maintain.busy() ? 1 : 0),
       // 첫 실행 길잡이(Java 와 같은 글)
-      setup: () => (config.issue.enabled ? [] : ['GitHub 연결(이슈 에이전트, 리서치)']),
+      setup: () => (config.issue.enabled ? [] : ['GitHub 연결(이슈 에이전트, 조사)']),
       db: () => 'embedded',
     },
     async start() {
@@ -375,12 +385,15 @@ export function createServices(given: AppConfig, database: AppDatabase, options:
       maintain.start();
       issueScheduler.start();
       researchScheduler.start();
+      stopPlans ??= repeat('계획', () => plans.tick(), { initialDelayMs: 20_000, delayMs: 60_000 });
       // 시작 알림: 알림함에 「Dev Agent 시작됨」
       alerts.ready();
     },
     stop() {
       issueScheduler.stop();
       researchScheduler.stop();
+      stopPlans?.();
+      stopPlans = null;
     },
   };
 }

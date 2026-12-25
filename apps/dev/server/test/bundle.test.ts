@@ -385,7 +385,7 @@ describe('구성 묶음', () => {
       projects: {
         ...h.deps.projects,
         projects: () => ['me/old'],
-        mergeProjects: async (p) => (h.merged.push([...p]), '대상 프로젝트 추가 1 · 거부 1 — 조직 저장소는 대상으로 할 수 없습니다.'),
+        mergeProjects: async (p) => (h.merged.push([...p]), '대상 프로젝트 추가 1 · 거부 1 — GitHub에서 찾지 못했습니다.'),
       },
     };
     const r = await importBundle(h.deps, { format: FORMAT, settings: { projects: [' me/a ', 'org/o', 3] } });

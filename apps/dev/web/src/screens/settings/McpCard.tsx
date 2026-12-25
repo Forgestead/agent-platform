@@ -124,7 +124,7 @@ export function McpCard({ reload, onChanged }: { readonly reload: number; readon
         ) : data === 'failed' ? (
           <div className="hint">조회 실패</div>
         ) : data.servers.length === 0 ? (
-          <div className="hint">등록된 MCP 서버가 없습니다. + 서버 추가로 올리면 이슈 에이전트와 리서치가 조회 도구로 씁니다.</div>
+          <div className="hint">등록된 MCP 서버가 없습니다. + 서버 추가로 올리면 이슈 에이전트와 조사가 조회 도구로 씁니다.</div>
         ) : (
           data.servers.map((x) => (
             <div key={x.name} className={`it ${x.enabled ? '' : 'off'}`}>

@@ -157,11 +157,11 @@ export function AskForm({
   };
 
   const hint =
-    options === null ? '읽기 전용' : options.enabled ? `읽기 전용 · 상한 ${options.timeoutMin}분/${options.maxTurns}턴` : '리서치 꺼짐';
+    options === null ? '읽기 전용' : options.enabled ? `읽기 전용 · 상한 ${options.timeoutMin}분/${options.maxTurns}턴` : '조사 꺼짐';
   return (
     <div className={`ask ${ask.open ? '' : 'shut'}`} id="ask">
       <div className="askhd" onClick={toggleOpen} title="접기/펴기">
-        <span className="lbl">새 리서치</span>
+        <span className="lbl">새 조사</span>
         <span className="chev">▾</span>
       </div>
       <div className="askbody">
@@ -219,9 +219,7 @@ export function AskForm({
           <div
             className="hint"
             id="askHint"
-            title={
-              options !== null && !options.enabled ? '리서치 워크플로우가 꺼져 있습니다(research.enabled / issue.enabled).' : HINT_TITLE
-            }
+            title={options !== null && !options.enabled ? '조사 워크플로우가 꺼져 있습니다(research.enabled / issue.enabled).' : HINT_TITLE}
           >
             {hint}
           </div>

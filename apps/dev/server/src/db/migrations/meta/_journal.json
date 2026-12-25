@@ -57,6 +57,13 @@
       "when": 1798084737581,
       "tag": "0007_add_workspace_attachments",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798183144698,
+      "tag": "0008_add_plan",
+      "breakpoints": true
     }
   ]
 }

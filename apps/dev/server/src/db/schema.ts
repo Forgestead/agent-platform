@@ -248,6 +248,46 @@ export const researchJob = sqliteTable(
   (t) => [index('idx_research_job_root').on(t.rootId, t.id)],
 );
 
+/** 목표 하나를 이슈로 나눠 순서대로 진행하는 계획 */
+export const plan = sqliteTable('plan', {
+  id: id(),
+  /** 대상 저장소 "group/repo" */
+  projectPath: text('project_path').notNull(),
+  /** 사용자가 적은 목표 */
+  goal: text('goal').notNull(),
+  /** 초안이 붙인 한 줄 제목. 초안 전에는 목표의 첫 줄 */
+  title: text('title').notNull(),
+  /** 초안의 요약(마크다운) */
+  summary: text('summary').notNull().default(''),
+  /** DRAFTING/REVIEW/RUNNING/PAUSED/DONE/CLOSED/FAILED */
+  state: text('state').notNull(),
+  /** 마지막으로 초안을 맡긴 조사(`research_job`) */
+  jobId: integer('job_id'),
+  /** 멈춘 이유나 초안 실패의 내용 */
+  note: text('note'),
+  /** 사람이 멈췄다. 확인할 일로 알리지 않는다 */
+  heldByUser: bool('held_by_user').notNull().default(false),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** 계획의 이슈. 차례가 되면 GitHub 에 등록하고, 그때 `issue_number` 가 생긴다 */
+export const planIssue = sqliteTable(
+  'plan_issue',
+  {
+    id: id(),
+    planId: integer('plan_id').notNull(),
+    position: integer('position').notNull(),
+    title: text('title').notNull(),
+    body: text('body').notNull(),
+    issueNumber: integer('issue_number'),
+    issueUrl: text('issue_url'),
+    /** WAITING/RUNNING/DONE/SKIPPED */
+    state: text('state').notNull(),
+  },
+  (t) => [index('idx_plan_issue_plan').on(t.planId, t.position)],
+);
+
 /** 플랫폼 관리 대화: 요청 1건 = 1행. 같은 대화(thread_id = 첫 행의 id)는 세션 하나를 이어 쓴다 */
 export const maintainTurn = sqliteTable(
   'maintain_turn',

@@ -10,6 +10,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 
 import type { IssueSessionView } from '../src/api/agent.ts';
 import type { WorkspaceRow } from '../src/api/lists.ts';
+import type { PlanView } from '../src/api/plan.ts';
 import { createServices } from '../src/boot/services.ts';
 import { loadConfig } from '../src/config/config.ts';
 import { openMemoryDatabase } from '../src/db/open.ts';
@@ -28,6 +29,7 @@ const EMPTY: StatusInput = {
   sessions: [],
   busyIds: [],
   asks: [],
+  plans: [],
   workspaces: [],
   talks: [],
   maintain: { enabled: false, reason: '' },
@@ -129,6 +131,45 @@ describe('상태', () => {
       ['issue-2', 'running'],
       ['issue-3', 'queued'],
     ]);
+  });
+
+  test('계획은 목표 단위로 내고, 계획의 이슈를 저장소로 다시 내지 않는다', () => {
+    const plan = (id: number, state: PlanView['state'], more: Partial<PlanView> = {}): PlanView => ({
+      id,
+      project: 'acme/shop',
+      title: `계획 ${id}`,
+      goal: '',
+      summary: '',
+      state,
+      note: null,
+      held: false,
+      finished: 0,
+      total: 2,
+      current: null,
+      jobId: id,
+      issues: [],
+      createdAt: AT,
+      updatedAt: AT,
+      ...more,
+    });
+    const step = { id: 1, title: '이슈 1', body: '', state: 'RUNNING', number: 1, url: null } as const;
+    const got = build({
+      sessions: [session(1, 'MERGE_WAIT', { waiting: true })],
+      plans: [
+        plan(1, 'RUNNING', { finished: 1, current: '이슈 1', issues: [{ ...step, session: { id: 1, state: 'MERGE_WAIT', prUrl: null } }] }),
+        plan(2, 'REVIEW'),
+        plan(3, 'DRAFTING'),
+        plan(4, 'PAUSED', { held: true, current: '이슈 1' }),
+        plan(5, 'PAUSED', { note: '실패', current: '이슈 1' }),
+      ],
+    });
+    const byId = new Map(got.projects?.map((p) => [p.id, p]));
+    expect([...byId.keys()].sort()).toEqual(['plan-1', 'plan-2', 'plan-3', 'plan-4', 'plan-5']);
+    expect(byId.get('plan-1')).toMatchObject({ step: 2, now: '이슈 2/2 · 이슈 1', next: { text: '병합 확인', href: '/agent#s=1' } });
+    expect(byId.get('plan-2')).toMatchObject({ step: 1, next: { text: '계획 승인', href: '/plan#p=2' } });
+    expect(byId.get('plan-4')).toMatchObject({ now: '일시정지 · 이슈 1/2 · 이슈 1', next: null });
+    expect(got.turns.map((t) => t.ask).sort()).toEqual(['계획 승인', '계획 확인', '병합 확인']);
+    expect(got.jobs.map((j) => j.id)).toEqual(['plan-3']);
   });
 
   test('프로젝트: 저장소마다 사람을 기다리는 이슈의 단계를 보이고, 끝난 이슈만 있으면 내지 않는다', () => {

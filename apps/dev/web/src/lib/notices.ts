@@ -10,8 +10,9 @@ export const notices = createNotices(KEYS.notices);
 // platform: 3.3.0 전에 남긴 토스트 기록(화면 id 가 settings 로 바뀌었다)
 const PAGE_NAMES: Readonly<Record<string, string>> = { platform: '설정', ...Object.fromEntries(SCREENS.map((s) => [s.id, s.label])) };
 const KIND_NAMES: Readonly<Record<string, string>> = {
-  issue: '이슈 에이전트',
-  research: '리서치',
+  issue: '이슈',
+  plan: '계획',
+  research: '조사',
   system: '시스템',
   maintain: '플랫폼 관리',
   workspace: '작업 공간',

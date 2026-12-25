@@ -146,7 +146,7 @@ export class AgentIntake {
 
   /**
    * `project` 가 대상 프로젝트면 그 경로, 아니면 내 저장소 목록(60초 캐시)에서 찾은 정규 경로. 둘 다 아니거나 목록을 못 읽으면 failure.
-   * 목록에 없는 저장소(다른 사람·조직)는 여기서 끊어 GitHub 이슈 조회를 하지 않는다.
+   * 목록에 없는 저장소(다른 사람의 것, 토큰이 접근하지 못하는 조직의 것)는 여기서 끊어 GitHub 이슈 조회를 하지 않는다.
    */
   async #locate(project: string | null): Promise<Located> {
     const p = (project ?? '').trim();

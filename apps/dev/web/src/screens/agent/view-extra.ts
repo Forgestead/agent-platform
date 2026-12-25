@@ -111,10 +111,6 @@ export function repoEntries(
   return out;
 }
 
-/** 저장소 이름: 내 저장소면 소유자를 뗀다. */
-export const repoEntryName = (e: Pick<RepoEntry, 'path' | 'mine'>): string =>
-  e.mine ? e.path.split('/').slice(1).join('/') || e.path : e.path;
-
 const samePath = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /** 창을 열 때 고를 저장소: 마지막으로 본 것 → 목록 거르기의 프로젝트 → 첫 대상 → 맨 위. */

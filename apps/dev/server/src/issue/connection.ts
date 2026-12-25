@@ -26,7 +26,7 @@ export interface GitHubConnectionDeps {
 
 const FIXED_TOKEN = 'GITHUB_TOKEN 환경 변수로 지정된 토큰은 화면에서 바꿀 수 없습니다.';
 const FIXED_ENABLED = 'ISSUE_ENABLED 환경 변수로 지정된 값은 화면에서 바꿀 수 없습니다.';
-const WORKING = '작업 중인 이슈나 리서치가 있습니다. 완료된 뒤 다시 시도하세요.';
+const WORKING = '작업 중인 이슈나 조사가 있습니다. 완료된 뒤 다시 시도하세요.';
 const NOT_SAVED = '설정 파일(.env)에 저장하지 못했습니다. 파일 권한을 확인하세요.';
 
 /** 설정 화면의 GitHub 연결: 토큰 확인과 저장, 이슈 에이전트 켜고 끄기. 재시작하지 않는다. 토큰 값은 돌려주지 않는다. */
