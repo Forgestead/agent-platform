@@ -10,6 +10,7 @@ import { Claude } from '../../src/claude.ts';
 import { createHandler } from '../../src/http/app.ts';
 import { Notices } from '../../src/notices.ts';
 import { Overview } from '../../src/overview.ts';
+import { Pacer } from '../../src/pace/pacer.ts';
 import { Installer } from '../../src/platforms/installer.ts';
 import { Manifests, type ReadJson } from '../../src/platforms/manifests.ts';
 import { type FindProgram, findPrograms } from '../../src/platforms/programs.ts';
@@ -46,11 +47,13 @@ export function rig({ installed = ['dev'], env = {}, read, releases = null, real
   const manifests = new Manifests(read);
   const overview = new Overview(() => supervisor.list(), manifests, notices, read);
   const search = new Search(() => supervisor.list(), manifests, read);
+  const pacer = new Pacer({ home, runDir, settings, list: () => supervisor.list(), ...(read === undefined ? {} : { read }) });
   const installer = new Installer({ dir: home, supervisor, notices, releases, version: '1.0.0' });
   const handler = createHandler({
     supervisor,
     overview,
     search,
+    pacer,
     claude: new Claude({
       locate: () => '/bin/claude',
       version: () => Promise.resolve('2.1.0'),
@@ -64,6 +67,8 @@ export function rig({ installed = ['dev'], env = {}, read, releases = null, real
   const outside: ReturnType<typeof Bun.spawn>[] = [];
   return {
     home,
+    runDir,
+    pacer,
     handler,
     settings,
     notices,
@@ -88,6 +93,7 @@ export function rig({ installed = ['dev'], env = {}, read, releases = null, real
     },
     close: async (): Promise<void> => {
       await installer.close();
+      await pacer.close();
       await supervisor.close();
       outside.forEach((p) => p.kill());
       await Promise.all(outside.map((p) => p.exited));

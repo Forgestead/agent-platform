@@ -108,6 +108,8 @@ paths:
 ## 시험
 
 - 흐름 시험(`server/test/harness-flow.test.ts`)은 진짜 git 과 맨 저장소, 가짜 GitHub(`test/support/study.ts`)로 돈다.
+- 통합 화면의 배분(core `auto/pace.ts`)이 막으면 새 바퀴와 점검, 심사, 새 논문 검색을 스스로 시작하지 않는다. 시작한 바퀴는 끝까지 간다.
+  「한 번 더」는 사람이 누른 것이라 막지 않는다.
 - 자동 진행 시험(`server/test/research-loop.test.ts`)은 시각을 `setup({ now })` 로 준다. 순수 계산은 진짜 git 없이 본다.
 - 닫기, 점검, 관문, 「지난번 이후」는 `server/test/study-care.test.ts`, 결정 기록부터 백업까지는 `server/test/study-memory.test.ts` 다.
 - 병합 뒤 정리와 Manager 알림은 뒤에서 돈다. 시험은 `merged()` 로 알림까지 기다린 뒤 끝낸다(닫힌 DB 오류가 난다).

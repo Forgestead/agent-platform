@@ -1,5 +1,6 @@
 import type { ClaudeView } from '@api/claude.ts';
 import type { MobileStatus, PairingStarted, SettingsPatch, TailscaleResult, TailscaleView } from '@api/mobile.ts';
+import type { PaceRules, PaceView } from '@api/pace.ts';
 import type { PlatformView } from '@api/platforms.ts';
 import type { SearchView } from '@api/search.ts';
 import type { UpdatesView } from '@api/updates.ts';
@@ -28,6 +29,10 @@ export const api = {
   claude: {
     view: () => send<ClaudeView>('GET', '/api/claude'),
     check: () => send<ClaudeView>('POST', '/api/claude/check'),
+  },
+  pace: {
+    view: () => send<PaceView>('GET', '/api/pace'),
+    set: (rules: PaceRules) => send<PaceView>('PUT', '/api/pace', rules),
   },
   updates: {
     view: () => send<UpdatesView>('GET', '/api/updates'),

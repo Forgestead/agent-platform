@@ -1,3 +1,4 @@
+import type { PaceHold } from '@forgestead/agent-core/api/auto.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import type { PlanView } from '../src/api/plan.ts';
@@ -37,6 +38,8 @@ interface PlanHarness extends ResearchHarness {
   started: number[];
   /** PR 번호 → GitHub 의 상태 */
   pulls: Map<number, string>;
+  /** 통합 화면이 막는 이유 */
+  hold: PaceHold | null;
   /** 다음 이슈 등록을 거부하는 이유 */
   refuse: string | null;
   view(id: number): PlanView;
@@ -51,7 +54,15 @@ afterEach(() => h?.close());
 function harness(): PlanHarness {
   const base = researchHarness();
   const sessions = new IssueSessionStore(base.database.db);
-  const x = { ...base, sessions, created: [], started: [], pulls: new Map<number, string>(), refuse: null } as unknown as PlanHarness;
+  const x = {
+    ...base,
+    sessions,
+    created: [],
+    started: [],
+    pulls: new Map<number, string>(),
+    refuse: null,
+    hold: null,
+  } as unknown as PlanHarness;
   x.plans = new PlanService({
     store: new PlanStore(base.database.db),
     research: base.service,
@@ -89,6 +100,7 @@ function harness(): PlanHarness {
     },
     projects: { projects: () => [REPO], devBranch: async () => 'main' },
     notifications: base.notifications,
+    pace: { hold: () => x.hold },
     now: () => base.clock.now,
   });
   x.view = (id) => x.plans.view(id)!;
@@ -191,6 +203,21 @@ describe('초안과 승인', () => {
 });
 
 describe('순서대로 진행', () => {
+  test('통합 화면이 막는 동안에는 다음 이슈를 스스로 시작하지 않고, 사용자가 누른 것은 시작한다', async () => {
+    h = harness();
+    h.hold = { kind: 'paused', text: '일시정지했습니다.' };
+    const id = await h.running();
+    expect(h.created).toHaveLength(1);
+    h.finish(11, { state: 'DONE', mergedAt: new Date() });
+    await h.plans.tick();
+    expect(h.created).toHaveLength(1);
+    expect(h.view(id)).toMatchObject({ state: 'RUNNING', finished: 1, waiting: '일시정지했습니다.', note: null });
+    h.hold = null;
+    await h.plans.tick();
+    expect(h.created).toHaveLength(2);
+    expect(h.view(id).waiting).toBeNull();
+  });
+
   test('첫 이슈만 등록하고, 병합된 뒤 다음 이슈를 등록하고, 모두 끝나면 완료한다', async () => {
     h = harness();
     const id = await h.running();

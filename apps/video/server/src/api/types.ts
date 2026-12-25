@@ -40,6 +40,8 @@ export interface SystemStatus {
   readonly model: string | null;
   readonly effort: string | null;
   readonly queue: QueueView;
+  /** 자동으로 이어지는 작업을 시작하지 않는 이유(통합 화면의 배분). 없으면 null. */
+  readonly hold: string | null;
   /** 이 프로세스를 띄운 시각(밀리초). 화면이 「재시작」 뒤 새 프로세스를 알아본다. */
   readonly startedAt: number;
   /** 올리기 상한(바이트). 화면이 올리기 전에 크기를 본다. */

@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
+import type { AutoGate } from '@forgestead/agent-core/auto/pace.ts';
 import { UsageLimitError } from '@forgestead/agent-core/claude/types.ts';
 import type { JobContext } from '@forgestead/agent-core/jobs/queue.ts';
 import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
@@ -66,7 +67,14 @@ export class HarnessService {
   /** 두 주마다의 점검과 관문의 확인 자료. */
   readonly audits: AuditService;
 
-  constructor(c: HarnessContext, handoffs: HandoffStore, rounds: RoundStore, audits: AuditStore, now?: () => number) {
+  constructor(
+    c: HarnessContext,
+    handoffs: HandoffStore,
+    rounds: RoundStore,
+    audits: AuditStore,
+    pace: Pick<AutoGate, 'hold'>,
+    now?: () => number,
+  ) {
     this.#c = c;
     this.#handoffs = handoffs;
     this.#rounds = rounds;
@@ -82,6 +90,7 @@ export class HarnessService {
       wake: (projectId) => this.flow.wake(projectId),
       ask: (projectId, ask) => this.audits.prepare(c.store.addApproval({ projectId, taskId: null, kind: 'result', ...ask })),
       ...(now === undefined ? {} : { now }),
+      pace,
     });
     this.audits = new AuditService(c, audits, rounds, this.loop, now);
     // 사람이 말을 건 차례는 측정 실험이 돌아도 기다리게 하지 않는다

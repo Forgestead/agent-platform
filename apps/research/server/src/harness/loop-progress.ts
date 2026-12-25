@@ -1,8 +1,9 @@
+import { stalled as countStalled } from '@forgestead/agent-core/auto/rules.ts';
+
 import {
   type AutoMode,
   type ClaimResult,
   type GovernanceView,
-  type HourRange,
   type RoundOutcome,
   type TaskState,
   TERMINAL_TASK_STATES,
@@ -90,35 +91,10 @@ export function stalled(
   claim: string,
   since: number,
 ): number {
-  let n = 0;
-  for (const r of rounds) {
-    const result = r.results?.[claim];
-    if (result === undefined || result === 'skip') {
-      continue;
-    }
-    if (result === 'progress' || (r.endedAt?.getTime() ?? 0) <= since) {
-      break;
-    }
-    n++;
-  }
-  return n;
-}
-
-export function inHours(range: HourRange | null, at: Date): boolean {
-  if (range === null || range.from === range.to) {
-    return true;
-  }
-  const h = at.getHours();
-  return range.from < range.to ? h >= range.from && h < range.to : h >= range.from || h < range.to;
-}
-
-export function hoursText(range: HourRange): string {
-  return `${range.from}시~${range.to}시`;
-}
-
-/** 이 PC 의 시각으로 그날의 처음. */
-export function dayStart(at: Date): Date {
-  return new Date(at.getFullYear(), at.getMonth(), at.getDate());
+  return countStalled(
+    rounds.map((r) => ({ result: r.results?.[claim], endedAt: r.endedAt?.getTime() ?? 0 })),
+    since,
+  );
 }
 
 /** 새 일을 시작해도 되는가. 일시정지하면 시작한 일만 끝낸다. */

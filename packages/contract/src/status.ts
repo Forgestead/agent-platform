@@ -16,6 +16,16 @@ export interface Status {
   readonly notices: readonly Notice[];
   /** Claude 구독 한도를 얼마나 썼는지. 계정 하나의 것이라 어느 플랫폼이 알려 줘도 같은 값이다. 모르는 플랫폼은 내지 않는다. */
   readonly usage?: Usage;
+  /**
+   * 틀의 배분(`<알림 폴더>/pace.json`, core `auto/pace.ts`) 때문에 새 자동 작업을 시작하지 않는 이유. 막히지 않았으면 null.
+   * 배분을 따르지 않는 옛 플랫폼은 내지 않는다.
+   */
+  readonly hold?: Hold | null;
+}
+
+export interface Hold {
+  readonly kind: 'paused' | 'usage' | 'order';
+  readonly text: string;
 }
 
 export interface Usage {
@@ -82,6 +92,8 @@ export interface Turn extends Item {
 export interface Job extends Item {
   readonly state: 'running' | 'queued';
   readonly place: string | null;
+  /** false: Claude 를 쓰지 않는 일(실험 실행, 영상 생성, 업로드). 이런 일이 도는 동안에는 다음 순서의 플랫폼이 기다리지 않는다. */
+  readonly claude?: boolean;
 }
 
 export interface Notice extends Item {

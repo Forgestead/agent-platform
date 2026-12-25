@@ -81,6 +81,11 @@ export function Detail({ plan, reload }: { readonly plan: PlanView; readonly rel
           <span>{plan.note}</span>
         </div>
       ) : null}
+      {plan.waiting !== null ? (
+        <div className="callout info">
+          <span>다음 이슈를 시작하지 않고 기다립니다. {plan.waiting}</span>
+        </div>
+      ) : null}
       {plan.state === 'DRAFTING' ? (
         <div className="callout info">
           <span>저장소를 조사해 이슈로 나누는 중입니다. 완료되면 알림을 보냅니다.</span>

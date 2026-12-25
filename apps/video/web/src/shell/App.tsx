@@ -164,7 +164,7 @@ export function App() {
   );
 }
 
-/** 사용량 한도로 작업 줄이 멈췄으면 풀리는 시각과 함께 알린다. */
+/** 사용량 한도로 작업 줄이 멈췄으면 풀리는 시각과 함께, 통합 화면이 자동 작업을 막았으면 그 이유를 알린다. */
 function PauseBanner() {
   const status = useLoad(
     'status',
@@ -172,8 +172,17 @@ function PauseBanner() {
     (e) => e.type === 'queue',
   );
   const q = status.data?.queue;
-  if (q === undefined || q.pausedUntil === null) {
+  const hold = status.data?.hold ?? null;
+  if (q === undefined || (q.pausedUntil === null && hold === null)) {
     return null;
+  }
+  if (q.pausedUntil === null) {
+    return (
+      <div className="pause">
+        <Alert />
+        <span>자동으로 이어지는 작업을 시작하지 않습니다. {hold}</span>
+      </div>
+    );
   }
   return (
     <div className="pause">

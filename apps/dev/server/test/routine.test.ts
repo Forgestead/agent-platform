@@ -1,5 +1,6 @@
 import { tmpdir } from 'node:os';
 
+import type { PaceHold } from '@forgestead/agent-core/api/auto.ts';
 import { dayKey, isDue, nextRun } from '@forgestead/agent-core/platform/timetable.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
 
@@ -129,11 +130,14 @@ describe('루틴 실행기', () => {
     h?.close();
   });
 
+  let hold: PaceHold | null = null;
+
   function setup(env: Record<string, string> = {}): void {
     h = researchHarness({ env, projects: ['grp/batch', 'grp/api'] });
     wall = at(10, 8, 0);
     store = new RoutineStore(h.database.db, () => wall.getTime());
-    service = new RoutineService(store, h.service, h.notifications, () => wall.getTime());
+    hold = null;
+    service = new RoutineService(store, h.service, h.notifications, { hold: () => hold }, () => wall.getTime());
     const config = loadConfig({}, new Map(), tmpdir());
     handler = createHandler(config, { routes: [routineRoutes(service, () => wall.getTime())] });
   }

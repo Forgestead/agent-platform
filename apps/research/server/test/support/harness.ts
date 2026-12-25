@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import type { AutoGate } from '@forgestead/agent-core/auto/pace.ts';
 import type { ClaudeRunRequest } from '@forgestead/agent-core/claude/runner.ts';
 import type { FakeTools } from '@forgestead/agent-core/testing/fake-claude.ts';
 
@@ -134,6 +135,7 @@ export async function setup(
     readonly autoMerge?: boolean;
     readonly files?: Record<string, string>;
     readonly now?: () => number;
+    readonly pace?: AutoGate;
   } = {},
 ) {
   const host = new FakeHost();
@@ -144,6 +146,7 @@ export async function setup(
       ciPollMs: 5,
       ciTimeoutMs: 2000,
       ...(options.now === undefined ? {} : { now: options.now }),
+      ...(options.pace === undefined ? {} : { pace: options.pace }),
     },
   });
   const dir = rig.folder();

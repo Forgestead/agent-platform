@@ -1,12 +1,14 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import type { PaceHold } from '@forgestead/agent-core/api/auto.ts';
+import type { AutoGate } from '@forgestead/agent-core/auto/pace.ts';
 import type { ClaudeRunRequest } from '@forgestead/agent-core/claude/runner.ts';
 import { UsageLimitError } from '@forgestead/agent-core/claude/types.ts';
 import { afterEach, expect, setDefaultTimeout, test } from 'bun:test';
 
 import type { ApprovalView, LoopView, ManagerMessageView } from '../src/api/harness.ts';
-import { claimResults, inHours, roundOutcome, stalled } from '../src/harness/loop-progress.ts';
+import { claimResults, roundOutcome, stalled } from '../src/harness/loop-progress.ts';
 import { editNotes, report, roles, setup as open, submit, tasksOf, type Turn, until } from './support/harness.ts';
 import type { HttpRig } from './support/http.ts';
 
@@ -23,9 +25,9 @@ afterEach(async () => {
 const NOON = new Date(2026, 0, 5, 12).getTime();
 const DAY = 24 * 60 * 60_000;
 
-async function setup() {
+async function setup(pace?: AutoGate) {
   clock = NOON;
-  const made = await open({ now: () => clock });
+  const made = await open({ now: () => clock, ...(pace === undefined ? {} : { pace }) });
   rig = made.r;
   const base = `/api/projects/${made.id}/harness`;
   return {
@@ -88,6 +90,24 @@ test('시작하면 스스로 일을 고르고, 하루 한도에서 쉬고, 다�
   // 한도를 넘겨 한 번만 더
   await post('loop/once');
   expect((await reach(loop, (v) => v.usedToday === 3 && v.hold !== null, '한 번 더')).recent[0]?.no).toBe(5);
+});
+
+test('통합 화면이 막는 동안에는 새 바퀴를 시작하지 않고 이유를 보이며, 풀리면 이어 간다', async () => {
+  let hold: PaceHold | null = { kind: 'usage', text: '오늘 치를 썼습니다.' };
+  const { r, loop, post, patch } = await setup({ hold: () => hold, watch: () => () => {} });
+  r.respond(roles({ manager: [assignTo('writer', ['H2'])], worker: [note], verifier: [report('pass')] }));
+  await patch({ dailyRounds: 1 });
+  await post('loop/start');
+  await r.s.harness.loop.idle();
+  expect(await loop()).toMatchObject({
+    mode: 'ON',
+    usedToday: 0,
+    current: null,
+    hold: { kind: 'shell-usage', text: '오늘 치를 썼습니다.' },
+  });
+  hold = null;
+  r.s.harness.loop.tick();
+  expect((await reach(loop, (v) => v.hold?.kind === 'limit', '한 바퀴')).usedToday).toBe(1);
 });
 
 test('같은 주장에서 진전 없이 세 바퀴면 멈추고 묻는다. 답하기 전과 멈춘 뒤에는 그 주장에 맡기지 못한다', async () => {
@@ -253,8 +273,4 @@ test('진전 계산: 사람을 기다린 바퀴는 세지 않고, 사람이 계�
   expect(claimResults({ H1: mark }, { H1: mark }, failed)).toEqual({ H1: 'none' });
   expect(claimResults({ H1: mark }, { H1: { ...mark, criteria: 2 } }, failed)).toEqual({ H1: 'progress' });
   expect(roundOutcome({})).toBe('skip');
-
-  const h = (hour: number) => new Date(2026, 0, 1, hour);
-  expect([21, 22, 3, 7].map((x) => inHours({ from: 22, to: 7 }, h(x)))).toEqual([false, true, true, false]);
-  expect([8, 9, 18].map((x) => inHours({ from: 9, to: 18 }, h(x)))).toEqual([false, true, false]);
 });

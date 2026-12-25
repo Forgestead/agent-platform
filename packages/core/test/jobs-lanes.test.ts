@@ -153,3 +153,25 @@ test('idle: 한 줄의 작업이 다른 줄에 넣은 일까지 기다린다. �
   expect(ran).toEqual(['첫', '일', '끝']);
   expect(() => new JobLanes(d.db, new JobEvents(), [['CHAT'], ['CHAT']])).toThrow('두 줄');
 });
+
+test('막은 작업은 줄에 두고 뒤의 것을 먼저 돌리며, 풀고 깨우면 돈다', async () => {
+  const d = await openJobsDatabase();
+  let closed = true;
+  const holds = (j: { readonly input: unknown }) => closed && (j.input as { auto?: boolean }).auto === true;
+  const lanes = new JobLanes(d.db, new JobEvents(), [['CHAT']], { holds });
+  opened.push({ d, lanes });
+  const started: string[] = [];
+  ['LONG', 'CHAT'].forEach((k) => lanes.handle(k, (j) => Promise.resolve(started.push(j.title))));
+  lanes.start();
+  lanes.submit('LONG', 'p', '자동', { auto: true });
+  lanes.submit('CHAT', 'p', '자동 대화', { auto: true });
+  lanes.submit('LONG', 'p', '사람', {});
+  // 막은 작업만 남으면 쉬는 것으로 본다(기다리는 쪽을 묶어 두지 않는다)
+  await lanes.idle();
+  expect(started).toEqual(['사람']);
+  expect(lanes.status().queued).toBe(2);
+  closed = false;
+  lanes.wake();
+  await lanes.idle();
+  expect(started).toEqual(['사람', '자동', '자동 대화']);
+});

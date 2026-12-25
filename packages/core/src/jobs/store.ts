@@ -87,9 +87,10 @@ export class JobStore {
       .all();
   }
 
-  /** 줄 선 것 중 가장 먼저 넣은 것. */
-  nextQueued(): Job | null {
-    return this.#db.select().from(job).where(eq(job.status, 'QUEUED')).orderBy(asc(job.id)).limit(1).get() ?? null;
+  /** 줄 선 것 중 가장 먼저 넣은 것. `holds` 가 참인 것은 건너뛴다. */
+  nextQueued(holds?: (job: Job) => boolean): Job | null {
+    const waiting = this.#db.select().from(job).where(eq(job.status, 'QUEUED')).orderBy(asc(job.id));
+    return (holds === undefined ? waiting.limit(1).get() : waiting.all().find((j) => !holds(j))) ?? null;
   }
 
   /** 줄 선 작업 수. */

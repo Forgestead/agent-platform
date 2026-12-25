@@ -142,6 +142,7 @@ export function shellStatus(s: Services): Status {
       at: r.startedAt.toISOString(),
       state: 'running',
       place: place(r.projectId),
+      claude: false,
     });
   }
   const maintain = s.maintain.overview(1);
@@ -183,6 +184,7 @@ export function shellStatus(s: Services): Status {
   const limited = queue.pausedUntil !== null;
   const plan = s.plan();
   return buildStatus({
+    hold: s.pace.hold(),
     health: { state: limited ? 'limited' : 'ok', message: limited ? (queue.pauseReason ?? '사용량 한도로 쉬는 중입니다.') : null },
     turns,
     jobs,

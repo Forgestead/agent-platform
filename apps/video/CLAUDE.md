@@ -98,6 +98,8 @@ cd server && bun run lint && cd ../web && bun run lint  # 포맷, 린트(core li
   전 검사가 이 상수를 쓴다(화면은 `@api/limits.ts` 로 직접). 요청 본문 상한은 여기에 multipart 몫을 더한
   `REQUEST_BODY_MAX_BYTES` 이고 `main.ts` 가 core `listen` 의 `maxRequestBodySize` 로 넘긴다. 넘기지 않으면 Bun 기본값
   128MB 라 큰 자료가 처리기에 오기 전에 413 이 된다.
+- 앞 작업에 이어 자동으로 넣는 편 작업에는 입력에 `auto: true` 를 적는다. 통합 화면의 배분이 막으면 그 작업만 줄에서 기다린다
+  (`src/jobs/pace.ts`). 사람이 누른 작업에는 적지 않는다.
 
 ## 시험
 

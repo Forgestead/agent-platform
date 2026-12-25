@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 
 import type { PlanUsage } from '@forgestead/agent-core/api/usage.ts';
+import { type AutoGate, autoGate } from '@forgestead/agent-core/auto/pace.ts';
 import { type RunClaude, runClaude } from '@forgestead/agent-core/claude/runner.ts';
 import { isFinished, type Job } from '@forgestead/agent-core/jobs/schema.ts';
 import { log } from '@forgestead/agent-core/log.ts';
@@ -107,6 +108,8 @@ export interface Services extends ToolServices {
   stop(): Promise<void>;
   /** 마지막에 알던 Claude 구독 사용률. 모르면 null. */
   readonly plan: () => PlanUsage | null;
+  /** 통합 화면의 배분 */
+  readonly pace: AutoGate;
 }
 
 /** 조립할 때 밖에서 넘기는 것(모두 시험이 바꾼다). */
@@ -136,6 +139,8 @@ export interface ServicesOptions {
   readonly ciTimeoutMs?: number;
   /** 자동 진행이 보는 시각(시험이 바꾼다). */
   readonly now?: () => number;
+  /** 통합 화면의 배분(시험이 바꾼다). 없으면 알림 폴더에서 읽는다. */
+  readonly pace?: AutoGate;
   /** 지금 도는 프로그램(「재시작 적용」 판정). `main.ts` 가 가장 먼저 잡아 넘긴다. */
   readonly program?: RunningProgram;
   /** Claude 구독 사용률(기다리지 않는다). 없으면 모르는 것으로 본다. `main.ts` 가 core `knownPlan` 을 넘긴다. */
@@ -330,7 +335,8 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
     comments: links,
     noteUse,
   };
-  harness = new HarnessService(context, tools.handoffs, new RoundStore(db, recordEvents), audits, options.now);
+  const pace = options.pace ?? autoGate('research', config.peers);
+  harness = new HarnessService(context, tools.handoffs, new RoundStore(db, recordEvents), audits, pace, options.now);
   const ready = harness;
   const paper = new PaperService({
     c: context,
@@ -425,6 +431,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
   });
   let stopWatch = () => {};
   let stopLoop = () => {};
+  let stopPace = () => {};
   let stopBackup = () => {};
   const services = {
     ...tools,
@@ -453,6 +460,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
     ...services,
     pickFolder: options.pickFolder ?? folderPicker(),
     plan: options.plan ?? (() => null),
+    pace,
     busy: () => queue.runningCount() + runs.activeCount + (maintain.busy() ? 1 : 0),
     start() {
       services.maintain.start();
@@ -480,11 +488,16 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
       if (moved > 0) {
         log.info(`앞서 정한 승인 ${moved}개를 결정 기록으로 옮겼습니다.`);
       }
+      stopPace = pace.watch(() => services.harness.loop.tick());
       stopBackup = repeat('기록 백업', () => backup.tick(), { initialDelayMs: 5 * 60_000, delayMs: 60 * 60_000 });
       stopLoop = repeat(
         '자동 진행',
         async () => {
           services.harness.loop.tick();
+          // 배분이 막은 동안에는 점검과 심사 같은 새 자동 작업도 시작하지 않는다. 풀리면 다음 확인 때 이어 간다
+          if (pace.hold() !== null) {
+            return;
+          }
           await services.harness.audits.tick();
           await services.paper.tick();
           await services.submission.tick();
@@ -492,9 +505,13 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
         },
         { initialDelayMs: 60_000, delayMs: 60_000 },
       );
-      stopWatch = repeat('새 논문 자동 검색', () => watch.tick(), { initialDelayMs: 10_000, delayMs: 60_000 });
+      stopWatch = repeat('새 논문 자동 검색', () => (pace.hold() === null ? watch.tick() : undefined), {
+        initialDelayMs: 10_000,
+        delayMs: 60_000,
+      });
     },
     async stop() {
+      stopPace();
       stopWatch();
       stopLoop();
       stopBackup();

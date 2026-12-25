@@ -51,7 +51,7 @@ export function httpRig(
     readonly config?: Partial<AppConfig>;
     readonly harness?: Pick<
       ServicesOptions,
-      'git' | 'gitHost' | 'executor' | 'probe' | 'runRetryMs' | 'runSampleMs' | 'ciPollMs' | 'ciTimeoutMs' | 'now'
+      'git' | 'gitHost' | 'executor' | 'probe' | 'runRetryMs' | 'runSampleMs' | 'ciPollMs' | 'ciTimeoutMs' | 'now' | 'pace'
     >;
   } = {},
 ): HttpRig {

@@ -17,7 +17,7 @@ Dev Agent 는 이 PC 에서 도는 에이전트 운용 플랫폼입니다. 실�
 macOS·Linux 는 터미널로 받아도 됩니다. 태그의 버전만 받을 판으로 바꿉니다. 터미널로 받으면 macOS 의 격리 표시가 붙지 않아, 아래 3절의 「확인되지 않은 개발자」 창이 뜨지 않습니다.
 
 ```sh
-base=https://github.com/Forgestead/agent-platform/releases/download/dev-v3.23.1
+base=https://github.com/Forgestead/agent-platform/releases/download/dev-v3.24.0
 curl -fLO $base/dev-agent-macos-arm64   # 내 PC 에 맞는 이름으로
 curl -fLO $base/SHA256SUMS.txt
 ```
