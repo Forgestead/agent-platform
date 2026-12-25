@@ -65,6 +65,20 @@ export interface VideoChatTurn {
   /** 기다리던 작업이 끝나 저절로 이어진 차례면 처음 차례 */
   readonly resumeOf: number | null;
 }
+/** 내용 검증(다른 에이전트가 노트, 자료와 대조한 결과). video 0.27.0 앞에는 없다 */
+export interface VideoCheck {
+  readonly id: number;
+  readonly status: string;
+  readonly summary: string | null;
+  readonly findings: readonly {
+    readonly quote: string;
+    readonly verdict: string;
+    readonly reason: string;
+    readonly source: string;
+    readonly suggestion: string;
+  }[];
+  readonly error: string | null;
+}
 export interface Episode {
   readonly id: number;
   /** 승인한 대본으로 만든 영상(프로젝트에 하나)이면 `SCRIPT`. video 0.26.0 앞에는 없다 */
@@ -85,6 +99,7 @@ export interface Episode {
       readonly beats: readonly { readonly say: string }[];
     }[];
   } | null;
+  readonly check?: VideoCheck | null;
   readonly videoSec: number | null;
   readonly youtube: { readonly url: string; readonly privacy: Privacy } | null;
   readonly createdAt: number;
@@ -92,6 +107,8 @@ export interface Episode {
 export interface LectureSettings {
   readonly approveTopics: boolean;
   readonly approveScripts: boolean;
+  /** video 0.27.0 앞에는 없다 */
+  readonly checkContent?: boolean;
   readonly autoUpload: boolean;
 }
 export interface Lecture {
@@ -99,7 +116,13 @@ export interface Lecture {
   readonly episodes: readonly Episode[];
 }
 export interface StageView {
-  readonly versions: readonly { readonly id: number; readonly version: number; readonly status: string; readonly createdAt: number }[];
+  readonly versions: readonly {
+    readonly id: number;
+    readonly version: number;
+    readonly status: string;
+    readonly createdAt: number;
+    readonly check?: VideoCheck | null;
+  }[];
   readonly currentId: number | null;
   readonly questions: readonly {
     readonly id: number;
@@ -123,11 +146,13 @@ const JOB_KINDS: Readonly<Record<string, string>> = {
   RENDER: '영상 생성',
   UPLOAD: '유튜브 업로드',
   CHAT: '채팅',
+  CHECK: '내용 검증',
 };
 const EPISODES: Readonly<Record<string, { readonly label: string; readonly tone: Tone }>> = {
   PLANNED: { label: '주제 확정', tone: 'muted' },
   WRITING: { label: '대본 작성 중', tone: 'run' },
   WRITTEN: { label: '대본 완료', tone: 'wait' },
+  CHECKING: { label: '내용 검증 중', tone: 'run' },
   RENDERING: { label: '영상 생성 중', tone: 'run' },
   RENDERED: { label: '영상 완료', tone: 'wait' },
   UPLOADING: { label: '업로드 중', tone: 'run' },
@@ -174,7 +199,7 @@ export const EPISODE_ACTIONS: Readonly<Record<EpisodeAction, string>> = {
   publish: '공개로 바꾸기',
   unpublish: '비공개로 되돌리기',
 };
-const EPISODE_BUSY = new Set(['WRITING', 'RENDERING', 'UPLOADING']);
+const EPISODE_BUSY = new Set(['WRITING', 'CHECKING', 'RENDERING', 'UPLOADING']);
 export const episodeBusy = (e: Episode): boolean => EPISODE_BUSY.has(e.status);
 
 /** 편에서 누를 수 있는 것. 첫째가 주 단추다(video 화면 `web/src/lib/lecture.ts` 의 `episodeActions` 와 같은 규칙). */
@@ -220,7 +245,23 @@ const SINGLE_LABELS: Readonly<Partial<Record<string, string>>> = {
   write: '화면 다시 구성',
 };
 export const episodeLabel = (e: Episode): string => (isSingle(e) ? SINGLE_LABELS[e.status] : undefined) ?? episodeStatus(e.status).label;
-export const actionLabel = (e: Episode, a: EpisodeAction): string => (isSingle(e) ? SINGLE_LABELS[a] : undefined) ?? EPISODE_ACTIONS[a];
+/** 영상을 만들기 전에 사람이 볼 검증: 지적이 있거나 검증을 끝내지 못했다 */
+export const needsLook = (c: VideoCheck | null | undefined): boolean => c?.status === 'FOUND' || c?.status === 'FAILED';
+export const VERDICTS: Readonly<Record<string, string>> = { CONFLICT: '자료와 다름', UNSUPPORTED: '근거 없음', OVERSTATED: '과장' };
+export function checkLabel(c: VideoCheck): { readonly label: string; readonly tone: Tone } {
+  if (c.status === 'FOUND') {
+    return { label: `지적 ${c.findings.length}개`, tone: 'wait' };
+  }
+  return c.status === 'PASSED'
+    ? { label: '지적 없음', tone: 'done' }
+    : c.status === 'RUNNING'
+      ? { label: '검증 중', tone: 'run' }
+      : { label: '검증 실패', tone: 'fail' };
+}
+export const actionLabel = (e: Episode, a: EpisodeAction): string =>
+  (a === 'render' && needsLook(e.check) ? '그대로 영상 만들기' : undefined) ??
+  (isSingle(e) ? SINGLE_LABELS[a] : undefined) ??
+  EPISODE_ACTIONS[a];
 
 /** 대본을 승인했는데 제작 방식을 고르지 않았다. 0.26.0 앞의 video 는 이 칸을 주지 않는다 */
 export const productionWaiting = (p: VideoProject): boolean =>
@@ -255,8 +296,14 @@ export function lectureTodo(p: VideoProject, l: Lecture): readonly HomeItem[] {
   }
   for (const e of l.episodes) {
     const title = isSingle(e) ? e.title : `${e.number}편: ${e.title}`;
-    if (e.status === 'WRITTEN' && l.settings.approveScripts) {
-      out.push({ ...base, key: `w${e.id}`, title, label: isSingle(e) ? '화면 구성 승인' : '대본 승인', at: e.createdAt });
+    if (e.status === 'WRITTEN' && (l.settings.approveScripts || needsLook(e.check))) {
+      out.push({
+        ...base,
+        key: `w${e.id}`,
+        title,
+        label: needsLook(e.check) ? '검증 결과 확인' : isSingle(e) ? '화면 구성 승인' : '대본 승인',
+        at: e.createdAt,
+      });
     } else if (e.status === 'UPLOADED' && e.youtube?.privacy === 'private') {
       out.push({ ...base, key: `u${e.id}`, title, label: '보고 공개', at: e.createdAt });
     }

@@ -24,6 +24,7 @@ import {
 import { useHub } from '../../ui/hub-context.tsx';
 import { Act, Badge, Empty, Loaded, Note, Section } from '../../ui/parts.tsx';
 import { Group, SwitchSetting } from '../../ui/settings.tsx';
+import { Check } from './Check.tsx';
 
 const ASKS: Partial<Readonly<Record<EpisodeAction, string>>> = {
   publish: '누구나 유튜브에서 볼 수 있게 됩니다. 공개할까요?',
@@ -196,7 +197,12 @@ function EpisodeCard({ e, youtube, reload }: { readonly e: Episode; readonly you
           : '지금 대본과 화면을 새로 쓸까요?'
         : ASKS[a];
     return (
-      <Act key={a} kind={i === 0 ? 'main' : 'plain'} {...(ask === undefined ? {} : { ask })} run={() => run(a)}>
+      <Act
+        key={a}
+        kind={i === 0 && !(a === 'render' && e.check?.status === 'FOUND') ? 'main' : 'plain'}
+        {...(ask === undefined ? {} : { ask })}
+        run={() => run(a)}
+      >
         {a === 'write' && e.visual === null && e.status === 'PLANNED' ? '대본, 화면 쓰기' : actionLabel(e, a)}
       </Act>
     );
@@ -224,6 +230,20 @@ function EpisodeCard({ e, youtube, reload }: { readonly e: Episode; readonly you
             ))}
           </ol>
         </details>
+      )}
+      {e.check != null && (
+        <Check
+          check={e.check}
+          fix={
+            episodeBusy(e)
+              ? null
+              : async (findings) => {
+                  await hub.act('video', 'POST', `/api/episodes/${e.id}/fix`, { findings });
+                  await reload();
+                  return '지적을 반영해 다시 만들기 시작했습니다.';
+                }
+          }
+        />
       )}
       <div className="actions">
         {e.youtube !== null && (
@@ -256,8 +276,8 @@ function Auto({
   const row = (key: keyof LectureSettings, name: string, on: string, off: string) => (
     <SwitchSetting
       name={name}
-      what={settings[key] ? on : off}
-      on={settings[key]}
+      what={settings[key] === true ? on : off}
+      on={settings[key] === true}
       change={async (next) => {
         await hub.act('video', 'PUT', path, { [key]: next });
         await reload();
@@ -268,6 +288,8 @@ function Auto({
     <Section title="진행 방식">
       <Group>
         {row('approveTopics', '주제 승인 받기', '주제를 나눈 뒤 기다립니다.', '바로 대본을 씁니다.')}
+        {settings.checkContent !== undefined &&
+          row('checkContent', '내용 검증', '다른 에이전트가 대본을 노트, 자료와 대조합니다.', '검증하지 않습니다.')}
         {row('approveScripts', '대본 승인 받기', '대본을 쓴 뒤 기다립니다.', '바로 영상을 만듭니다.')}
         {row('autoUpload', '유튜브에 자동 업로드', '영상이 나오면 비공개로 업로드합니다.', '업로드를 직접 시작합니다.')}
       </Group>

@@ -5,11 +5,12 @@ import { api } from '../../lib/api.ts';
 import { courseOf } from '../../lib/lecture.ts';
 import { toastError } from '../../ui/toast.tsx';
 
-type SettingKey = 'approveTopics' | 'approveScripts' | 'autoUpload' | 'course';
+type SettingKey = 'approveTopics' | 'approveScripts' | 'checkContent' | 'autoUpload' | 'course';
 
 const LABELS: Readonly<Record<SettingKey, string>> = {
   approveTopics: '주제 승인',
   approveScripts: '대본 승인',
+  checkContent: '내용 검증',
   autoUpload: '자동 업로드',
   course: '과목 이름',
 };
@@ -58,6 +59,8 @@ export function SettingsCard({
         <b>진행 설정</b> <span className="hint">{show.map(label).join(', ')}</span>
       </summary>
       {show.includes('approveTopics') && toggle('approveTopics', '주제를 나눈 뒤 승인을 기다립니다')}
+      {show.includes('checkContent') &&
+        toggle('checkContent', '대본을 쓰면 다른 에이전트가 노트, 자료와 대조하고, 지적을 한 번 자동으로 반영합니다')}
       {show.includes('approveScripts') &&
         toggle(
           'approveScripts',

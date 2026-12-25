@@ -1,6 +1,7 @@
 import type { ChannelVideo, EpisodeView, Privacy } from '@api/lecture.ts';
 import { describe, expect, test } from 'bun:test';
 
+import { checkBadge } from '../src/lib/check.ts';
 import {
   actionLabel,
   actionsOn,
@@ -33,6 +34,7 @@ function ep(patch: Partial<EpisodeView>): EpisodeView {
     status: 'PLANNED',
     error: null,
     visual: null,
+    check: null,
     narrationChars: 0,
     videoSec: null,
     videoUrl: null,
@@ -190,4 +192,21 @@ describe('요약과 통계', () => {
 
 test('설정 값의 출처 글', () => {
   expect([sourceLabel('screen'), sourceLabel('env'), sourceLabel(null)]).toEqual(['저장됨', '.env 값 사용 중', '없음']);
+});
+
+describe('내용 검증', () => {
+  const finding = { item: 's', quote: '말', verdict: 'CONFLICT', reason: '다름', source: '노트', suggestion: '고침' } as const;
+  const check = { id: 1, jobId: 1, status: 'FOUND', summary: '대조', findings: [finding], fixed: [], error: null, createdAt: 0 } as const;
+
+  test('검증하는 동안은 단추가 없고, 지적이 있으면 반영이 주 단추라 영상 생성은 강조하지 않는다', () => {
+    expect(episodeActions(ep({ status: 'CHECKING', visual: VISUAL }), true)).toEqual([]);
+    const found = ep({ status: 'WRITTEN', visual: VISUAL, check });
+    expect([actionLabel('approve', found), isPrimary('approve', found)]).toEqual(['그대로 영상 생성', false]);
+    const failed = ep({ status: 'WRITTEN', visual: VISUAL, check: { ...check, status: 'FAILED', findings: [] } });
+    expect([actionLabel('approve', failed), isPrimary('approve', failed)]).toEqual(['그대로 영상 생성', true]);
+  });
+
+  test('배지는 상태를 글로 적는다', () => {
+    expect([checkBadge(null).label, checkBadge(check).label]).toEqual(['검증 전', '지적 1개']);
+  });
 });

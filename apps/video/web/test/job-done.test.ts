@@ -31,6 +31,12 @@ describe('끝난 작업의 알림', () => {
     });
   });
 
+  test('내용 검증은 지적 수를 알리고, 그사이 내용이 바뀌어 그만둔 것은 알리지 않는다', () => {
+    const check = { kind: 'CHECK', stage: 'SCRIPT', title: '내용 검증: 대본 v1' } as const;
+    expect(jobDone(job({ ...check, result: { findings: 2 } }))).toMatchObject({ screen: 'script', text: '내용 검증: 대본 v1: 지적 2개' });
+    expect(jobDone(job({ ...check, result: { skipped: true } }))).toBeNull();
+  });
+
   test('채팅의 답은 채팅 패널에서 본다', () => {
     expect(jobDone(job({ kind: 'CHAT', stage: null }))).toMatchObject({ chat: true, text: '채팅에 답이 왔습니다.' });
   });
