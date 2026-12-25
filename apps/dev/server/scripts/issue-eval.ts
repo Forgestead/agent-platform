@@ -10,7 +10,7 @@
  *   bun run issue:eval --self-test [--issue ...]
  *     Claude 없이 채점만 본다: `good` 은 통과하고, 고치기 전과 `bad` 는 숨긴 시험에서 떨어져야 한다.
  *
- * 로그인된 Claude Code, node, npm, JDK 17 이상, Maven 이 있어야 한다. 결과는 `apps/dev/evals/results/`(git 제외)에 쌓인다.
+ * 로그인된 Claude Code, node, npm, JDK 17 이상이 있어야 한다. 결과는 `apps/dev/evals/results/`(git 제외)에 쌓인다.
  */
 import { existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';

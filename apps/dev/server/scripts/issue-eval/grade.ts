@@ -3,7 +3,7 @@ import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { viaShell } from '@forgestead/agent-core/platform/os.ts';
+import { isWindows, viaShell } from '@forgestead/agent-core/platform/os.ts';
 
 import { runCheckCommand, tail } from '../../src/checks/run-command.ts';
 import { copyTree } from './copy-tree.ts';
@@ -16,18 +16,22 @@ export interface Grade {
   readonly output: string;
 }
 
+/** 도구와 의존성 받기. 여기서 실패하면 답이 틀린 것인지 알 수 없어 채점하지 않는다. */
+const PREPARE = '준비';
+
 const npm = (name: string, ...args: string[]) => ({ name, command: viaShell('npm', ...args) });
+const maven = (name: string, ...args: string[]) => ({
+  name,
+  command: [...(isWindows() ? viaShell('mvnw.cmd') : ['sh', 'mvnw']), '-B', '-q', ...args],
+});
 const NODE = [
-  npm('의존성 설치', 'install', '--no-audit', '--no-fund'),
+  npm(PREPARE, 'install', '--no-audit', '--no-fund'),
   { name: '숨긴 시험', command: viaShell('npx', 'vitest', 'run', 'hidden-') },
 ];
 
 /** 스택마다 차례로 돌릴 것. 숨긴 시험이 먼저고, 그 저장소의 다른 검사도 통과해야 한다. */
 const STEPS: Readonly<Record<string, readonly { readonly name: string; readonly command: readonly string[] }[]>> = {
-  spring: [
-    { name: '숨긴 시험', command: viaShell('mvn', '-B', '-q', '-Dtest=Hidden*', 'test') },
-    { name: '있던 시험', command: viaShell('mvn', '-B', '-q', 'test') },
-  ],
+  spring: [maven(PREPARE, '--version'), maven('숨긴 시험', '-Dtest=Hidden*', 'test'), maven('있던 시험', 'test')],
   typescript: [...NODE, npm('타입 검사', 'run', 'typecheck'), npm('있던 시험', 'test')],
   vue2: [...NODE, npm('린트', 'run', 'lint'), npm('빌드', 'run', 'build'), npm('있던 시험', 'test')],
 };
@@ -48,8 +52,8 @@ export async function grade(issue: EvalIssue, source: string, overlay: readonly 
         aborted: () => false,
         env: { CI: 'true', NO_COLOR: '1' },
       });
-      if (r.end === 'unavailable') {
-        throw new Error(`채점하지 못했습니다(${step.name}): ${r.output}`);
+      if (r.end === 'unavailable' || (step.name === PREPARE && r.code !== 0)) {
+        throw new Error(`채점하지 못했습니다(${step.name}): ${tail(r.output, 20)}`);
       }
       if (r.code !== 0) {
         return { passed: false, failedAt: step.name, output: tail(r.output, 80) };
