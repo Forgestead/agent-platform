@@ -6,7 +6,7 @@ import { currentVersion, type Snapshot, stageLock } from '../stage/machine.ts';
 
 /** 보드와 프로젝트 화면의 단계 표시에 쓰는 계산(순수 함수). 화면은 여기서 준 이유를 그대로 보인다. */
 
-type Episode = Pick<EpisodeRow, 'status' | 'source' | 'videoSec' | 'youtubeId' | 'youtubePrivacy'> & {
+type Episode = Pick<EpisodeRow, 'status' | 'source' | 'videoSec' | 'youtubeId' | 'youtubePrivacy' | 'publishAt'> & {
   /** 마지막 작업의 종류. 작업 기록이 없으면 null. */
   readonly jobKind: string | null;
   /** 지금 내용의 검증 상태. 검증하지 않았으면 null. */
@@ -25,6 +25,7 @@ export function lectureProgress(project: Pick<ProjectRow, 'approveTopics' | 'app
     videos: list.filter((e) => e.videoSec !== null).length,
     uploaded: list.filter((e) => e.youtubeId !== null).length,
     published: list.filter((e) => e.youtubeId !== null && e.youtubePrivacy === 'public').length,
+    scheduled: list.filter((e) => e.youtubeId !== null && e.publishAt !== null).length,
     failed: failed.length - uploadFailed,
     uploadFailed,
     topicsWaiting:

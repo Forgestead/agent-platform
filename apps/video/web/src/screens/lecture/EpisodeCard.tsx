@@ -1,4 +1,4 @@
-import { type EpisodeView, PRIVACY_LABELS, type VideoStats } from '@api/lecture.ts';
+import type { EpisodeView, VideoStats } from '@api/lecture.ts';
 import { appUrl } from '@forgestead/contract/base.ts';
 import { useState } from 'react';
 
@@ -14,10 +14,13 @@ import {
   statsLine,
   statusLabel,
 } from '../../lib/lecture.ts';
+import { privacyText, whenText } from '../../lib/publish.ts';
 import { CheckBody } from '../../review/CheckCard.tsx';
 import { confirmAsk } from '../../ui/confirm.tsx';
 import { toastError } from '../../ui/toast.tsx';
 import { OwnVideoButton } from '../finish/OwnVideo.tsx';
+import { Performance } from './Performance.tsx';
+import { ScheduleForm } from './Schedule.tsx';
 import { askPrivacy, YouTubeEdit } from './YouTubeEdit.tsx';
 
 const STATUS_CLASS: Readonly<Record<EpisodeView['status'], string>> = {
@@ -47,9 +50,11 @@ export function EpisodeCard({
   readonly stats: VideoStats | undefined;
 }) {
   const [open, setOpen] = useState(false);
+  const [when, setWhen] = useState(false);
   const actions = actionsOn(screen, ep, connected);
   const upload = screen === 'upload';
   const single = ep.source === 'SCRIPT';
+  const canSchedule = connected && ep.status === 'UPLOADED' && ep.youtube?.schedulable === true;
   const run = async (a: EpisodeAction) => {
     try {
       if (a === 'publish' || a === 'unpublish') {
@@ -89,7 +94,7 @@ export function EpisodeCard({
         <b className="lec-title">{ep.ownVideo ? ep.title : (ep.visual?.title ?? ep.title)}</b>
         <span className={`badge ${STATUS_CLASS[ep.status]}`}>{statusLabel(ep)}</span>
         {ep.ownVideo && <span className="badge gray">업로드한 파일</span>}
-        {upload && ep.youtube !== null && <span className="badge gray">{PRIVACY_LABELS[ep.youtube.privacy]}</span>}
+        {upload && ep.youtube !== null && <span className="badge gray">{privacyText(ep.youtube)}</span>}
       </div>
       {!upload && <p className="hint">{ep.goal}</p>}
       <div className="lec-meta">
@@ -110,6 +115,7 @@ export function EpisodeCard({
           <a href={ep.youtube.url} target="_blank" rel="noreferrer">
             {ep.youtube.url}
           </a>
+          {ep.youtube.publishAt !== null && <span>{whenText(ep.youtube.publishAt)} 공개 예정</span>}
           <span className="hint">{statsLine(stats)}</span>
         </div>
       )}
@@ -130,6 +136,11 @@ export function EpisodeCard({
             {actionLabel(a, ep)}
           </button>
         ))}
+        {upload && canSchedule && (
+          <button className="btn sm" onClick={() => setWhen((o) => !o)} aria-expanded={when}>
+            {ep.youtube!.publishAt === null ? '공개 예약' : '예약 변경, 취소'}
+          </button>
+        )}
         {!upload && !isBusy(ep) && <OwnVideoButton projectId={ep.projectId} episodeId={ep.id} hasVideo={ep.videoSec !== null} />}
         {isBusy(ep) && <span className="hint">진행 상황은 작업 목록(Alt+J)에서 볼 수 있습니다.</span>}
         <span className="sp" />
@@ -139,6 +150,7 @@ export function EpisodeCard({
           </button>
         )}
       </div>
+      {upload && canSchedule && when && <ScheduleForm episodeId={ep.id} youtube={ep.youtube!} onDone={() => setWhen(false)} />}
       {open && <EpisodeDetail ep={ep} upload={upload} />}
     </article>
   );
@@ -159,6 +171,7 @@ function EpisodeDetail({ ep, upload }: { readonly ep: EpisodeView; readonly uplo
           preload="metadata"
         />
       )}
+      {upload && ep.youtube?.privacy === 'public' && <Performance episodeId={ep.id} />}
       {upload && ep.youtube !== null && <YouTubeEdit episodeId={ep.id} />}
       {!upload && !ep.ownVideo && narration.length > 0 && (
         <details>

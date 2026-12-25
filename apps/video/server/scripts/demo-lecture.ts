@@ -8,6 +8,7 @@ import type { ScriptData } from '../src/api/stage-data.ts';
 import type { EpisodeVisual } from '../src/api/visual.ts';
 import type { Services } from '../src/boot/services.ts';
 import { CHECK_TOOL } from '../src/tools/check-tools.ts';
+import { IDEA_TOOL } from '../src/tools/idea-tools.ts';
 import { lectureToolName } from '../src/tools/lecture-tools.ts';
 import { fakeGoogle } from '../test/support/fake-google.ts';
 
@@ -42,6 +43,18 @@ export async function demoLecture(s: Services, req: ClaudeRunRequest, tools: Fak
           ];
     await tools.call(CHECK_TOOL, { summary: '설명과 자료를 읽고 문장마다 대조했습니다.', findings });
     return { sessionId: `demo-check-${basename(req.cwd)}`, text: '검증 결과를 남겼습니다.' };
+  }
+  if (allowed.has(IDEA_TOOL)) {
+    req.onActivity?.('TEXT', '지난 영상의 성과를 보고 다음 주제를 찾습니다.', null);
+    await Bun.sleep(1500);
+    const evidence = '「RAID-0」 영상의 시청 비율이 42% 지점에서 크게 줄었습니다(예시).';
+    await tools.call(IDEA_TOOL, {
+      ideas: [
+        { title: 'RAID 5 패리티를 그림으로 이해하기', note: '디스크 하나가 고장 나도 복구되는 과정을 보입니다.', evidence },
+        { title: '주소 계산만 3분에 끝내기', note: '많이 나간 구간을 짧게 다시 설명합니다.', evidence },
+      ],
+    });
+    return { sessionId: 'demo-ideas', text: '후보 2개를 남겼습니다.' };
   }
   if (allowed.has(lectureToolName('save_topics'))) {
     req.onActivity?.('TEXT', '정리 노트를 읽고 주제별로 나눕니다.', null);

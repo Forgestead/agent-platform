@@ -220,6 +220,11 @@ describe('영상', () => {
     expect(episodeActions(episode({ status: 'RENDERED', visual, videoSec: 170 }), true)[0]).toBe('upload');
     expect(episodeActions(episode({ status: 'RENDERED', visual, videoSec: 170 }), false)).toEqual(['rerender', 'write']);
     expect(episodeActions(episode({ status: 'UPLOADED', visual, videoSec: 170, youtube: youtube('private') }), true)[0]).toBe('publish');
+    const scheduled = { ...youtube('private')!, publishAt: 1 };
+    expect(episodeActions(episode({ status: 'UPLOADED', visual, videoSec: 170, youtube: scheduled }), true).slice(0, 2)).toEqual([
+      'unschedule',
+      'publish',
+    ]);
     expect(episodeActions(episode({ status: 'UPLOADED', visual, videoSec: 170, youtube: youtube('public') }), true)[0]).toBe('unpublish');
     expect(episodeActions(episode({ status: 'RENDERING', visual }), true)).toEqual([]);
   });

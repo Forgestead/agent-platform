@@ -110,6 +110,10 @@ export function isPrimary(a: EpisodeAction, ep: EpisodeView): boolean {
   if (a === 'approve' && ep.check?.status === 'FOUND') {
     return false;
   }
+  // 공개를 예약했으면 기다리면 된다
+  if (a === 'publish' && ep.youtube?.publishAt != null) {
+    return false;
+  }
   return a === 'rewrite' ? ep.visual === null : a === 'approve' || a === 'upload' || a === 'publish';
 }
 
@@ -160,7 +164,9 @@ export function statsLine(s: VideoStats | undefined): string {
   } else {
     parts.push(`시청 ${Math.round(s.watchMinutes).toLocaleString('ko-KR')}분`);
     if (s.avgViewSec !== null) {
-      parts.push(`평균 ${Math.floor(s.avgViewSec / 60)}분 ${Math.round(s.avgViewSec % 60)}초`);
+      parts.push(
+        `평균 ${Math.floor(s.avgViewSec / 60)}분 ${Math.round(s.avgViewSec % 60)}초${s.avgViewPct === null ? '' : `(${Math.round(s.avgViewPct)}%)`}`,
+      );
     }
   }
   return parts.join(', ');

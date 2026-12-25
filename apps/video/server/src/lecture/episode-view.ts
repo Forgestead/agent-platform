@@ -56,6 +56,8 @@ export function episodeView(row: EpisodeRow, check: CheckView | null): EpisodeVi
             url: youtubeUrl(row.youtubeId),
             privacy: row.youtubePrivacy ?? 'private',
             uploadedAt: (row.uploadedAt ?? row.createdAt).getTime(),
+            publishAt: row.publishAt?.getTime() ?? null,
+            schedulable: (row.youtubePrivacy ?? 'private') === 'private' && row.publishedAt === null,
             thumbnailError: row.thumbnailError,
           },
     createdAt: row.createdAt.getTime(),

@@ -8,6 +8,7 @@ const NONE: LectureProgress = {
   videos: 0,
   uploaded: 0,
   published: 0,
+  scheduled: 0,
   failed: 0,
   uploadFailed: 0,
   topicsWaiting: false,
@@ -95,6 +96,10 @@ describe('단계 표시', () => {
     expect(entryScreen(made)).toBe('upload');
     const uploaded = { ...made, lecture: { ...one, uploaded: 1 } };
     expect(last(uploaded)[1]).toEqual(['업로드', 'wait', '공개 전']);
+    expect(steps({ ...made, lecture: { ...one, uploaded: 1, scheduled: 1 } }, 'video').at(-1)).toMatchObject({
+      state: 'done',
+      note: '공개 예약',
+    });
     expect(steps({ ...made, lecture: { ...one, uploaded: 1, published: 1 } }, 'video').every((s) => s.state === 'done')).toBe(true);
   });
 

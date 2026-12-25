@@ -118,14 +118,17 @@ function stateOf(p: ProjectSummary, flow: FlowName, screen: ProjectScreen): read
               : [l.videos === l.episodes ? 'done' : 'idle', `${count} 완성`];
     }
     case 'upload': {
-      const hidden = l.uploaded - l.published;
+      const hidden = l.uploaded - l.published - l.scheduled;
       return running('UPLOAD')
         ? ['run', '업로드 중']
         : l.uploadFailed > 0
           ? ['err', `실패 ${l.uploadFailed}편`]
           : l.uploaded === l.episodes && hidden > 0
             ? ['wait', `공개 전 ${hidden}편`]
-            : [l.uploaded === l.episodes ? 'done' : 'idle', `${l.uploaded}/${l.episodes}편`];
+            : [
+                l.uploaded === l.episodes ? 'done' : 'idle',
+                l.scheduled > 0 ? `공개 예약 ${l.scheduled}편` : `${l.uploaded}/${l.episodes}편`,
+              ];
     }
     default:
       return stageState(p, STAGE_OF[screen]!);
@@ -169,7 +172,10 @@ function uploadOf(p: ProjectSummary): readonly [StepState, string] {
   if (l.uploadFailed > 0) {
     return ['err', '실패'];
   }
-  return l.uploaded === 0 ? ['idle', '업로드 전'] : l.published > 0 ? ['done', '공개'] : ['wait', '공개 전'];
+  if (l.uploaded === 0) {
+    return ['idle', '업로드 전'];
+  }
+  return l.published > 0 ? ['done', '공개'] : l.scheduled > 0 ? ['done', '공개 예약'] : ['wait', '공개 전'];
 }
 
 function materialsOf(p: ProjectSummary, flow: FlowName): readonly [StepState, string] {

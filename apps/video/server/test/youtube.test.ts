@@ -237,7 +237,17 @@ describe('올린 영상 관리', () => {
 
     const stats = (await (await c.get(`/api/projects/${projectId}/youtube/stats`)).json()) as VideoStats[];
     expect(stats).toEqual([
-      { episodeId, videoId: 'vid1', views: 12, likes: 3, watchMinutes: 40, avgViewSec: 95, title: '유튜브 vid1', found: true },
+      {
+        episodeId,
+        videoId: 'vid1',
+        views: 12,
+        likes: 3,
+        watchMinutes: 40,
+        avgViewSec: 95,
+        avgViewPct: 47.5,
+        title: '유튜브 vid1',
+        found: true,
+      },
     ]);
   });
 

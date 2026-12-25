@@ -1,12 +1,19 @@
 import { and, asc, desc, eq, isNotNull } from 'drizzle-orm';
 
 import type { Privacy } from '../api/lecture.ts';
+import type { EpisodePerformance } from '../api/performance.ts';
 import type { VideoDatabase } from '../db/open.ts';
 import { episode, type EpisodeRow } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';
 import { TransitionError } from '../stage/machine.ts';
 import { episodeName } from './episode-view.ts';
+
+/** 유튜브 영상의 공개 상태. */
+export interface Publication {
+  readonly privacy: Privacy;
+  readonly publishAt: Date | null;
+}
 
 /** 편 기록의 읽기와 고치기. 고치면 화면에 알린다. 상태의 차례는 `EpisodeService` 가 정한다. */
 export class EpisodeRecords {
@@ -49,13 +56,23 @@ export class EpisodeRecords {
       youtubePrivacy: 'private',
       uploadedAt: new Date(),
       thumbnailError,
+      publishAt: null,
+      publishedAt: null,
+      performance: null,
       error: null,
     });
   }
 
-  /** 유튜브에서 공개 범위를 바꾼 뒤 기록한다. */
-  privacyChanged(id: number, privacy: Privacy): void {
-    this.update(this.get(id), { youtubePrivacy: privacy });
+  /** 유튜브의 공개 범위와 예약을 기록한다(여기서 바꿨거나 유튜브에서 바뀐 것을 읽었다). */
+  publicationChanged(id: number, to: Publication): void {
+    const row = this.get(id);
+    const publishedAt = row.publishedAt ?? (row.youtubePrivacy === 'public' || to.privacy === 'public' ? new Date() : null);
+    this.update(row, { youtubePrivacy: to.privacy, publishAt: to.publishAt, publishedAt });
+  }
+
+  /** 유튜브에서 읽은 성과를 남긴다. */
+  performanceRead(id: number, performance: EpisodePerformance): void {
+    this.update(this.get(id), { performance });
   }
 
   /** 썸네일을 다시 넣었다(또는 실패 이유). */

@@ -6,15 +6,18 @@ import { useState } from 'react';
 import { api } from '../../lib/api.ts';
 import { ago, seconds } from '../../lib/format.ts';
 import { type ChannelFilter, channelGroups, channelTotals, statsLine } from '../../lib/lecture.ts';
+import { privacyText, whenText } from '../../lib/publish.ts';
 import { onLink } from '../../lib/router.ts';
 import { useLoad } from '../../lib/use-load.ts';
 import { SCREEN_ICONS } from '../../ui/icons.tsx';
 import { toastError } from '../../ui/toast.tsx';
+import { Performance } from '../lecture/Performance.tsx';
+import { ScheduleForm } from '../lecture/Schedule.tsx';
 import { YouTubeCard } from '../lecture/YouTubeCard.tsx';
 import { askPrivacy, YouTubeEdit } from '../lecture/YouTubeEdit.tsx';
 
 /**
- * 채널: 이 플랫폼에서 유튜브에 업로드한 영상을 프로젝트를 가리지 않고 모아 관리한다(공개 범위, 제목, 설명, 썸네일, 통계).
+ * 채널: 이 플랫폼에서 유튜브에 업로드한 영상을 프로젝트를 가리지 않고 모아 관리한다(공개 범위와 예약, 제목, 설명, 썸네일, 성과).
  * 유튜브에서 직접 올린 영상은 보이지 않는다. 목록은 기록만 읽어 연결이 없어도 보이고, 통계와 수정은 연결했을 때만 된다.
  */
 export function Channel() {
@@ -134,7 +137,10 @@ function VideoRow({
   readonly connected: boolean;
   readonly reload: () => void;
 }) {
-  const [edit, setEdit] = useState(false);
+  /** 아래에 펼친 것. */
+  const [open, setOpen] = useState<'edit' | 'when' | 'performance' | null>(null);
+  const toggle = (what: typeof open) => setOpen((o) => (o === what ? null : what));
+  const blocked = connected ? undefined : '유튜브를 먼저 연결하세요';
   const [noPoster, setNoPoster] = useState(false);
   const gone = stats?.found === false;
   const isPublic = v.youtube.privacy === 'public';
@@ -153,9 +159,7 @@ function VideoRow({
         <div className="row lec-ep-head">
           {/* 유튜브에서 고친 제목이 있으면 그것이 지금 제목이다 */}
           <b className="lec-title">{stats?.title ?? v.title}</b>
-          <span className={`badge ${gone ? 'err' : isPublic ? 'ok' : 'gray'}`}>
-            {gone ? '유튜브에서 삭제됨' : PRIVACY_LABELS[v.youtube.privacy]}
-          </span>
+          <span className={`badge ${gone ? 'err' : isPublic ? 'ok' : 'gray'}`}>{gone ? '유튜브에서 삭제됨' : privacyText(v.youtube)}</span>
         </div>
         <div className="lec-meta">
           <a href={appUrl(screenPath({ screen: 'upload', projectId: v.projectId }))} onClick={onLink}>
@@ -163,6 +167,7 @@ function VideoRow({
             {v.number !== null && ` ${v.number}편`}
           </a>
           <span>{ago(v.youtube.uploadedAt)} 업로드</span>
+          {!gone && v.youtube.publishAt !== null && <span>{whenText(v.youtube.publishAt)} 공개 예정</span>}
           {connected && !gone && <span>{statsLine(stats)}</span>}
         </div>
         {v.youtube.thumbnailError !== null && !gone && (
@@ -171,25 +176,45 @@ function VideoRow({
         {!gone && (
           <div className="row lec-actions">
             <button
-              className={`btn sm${isPublic ? '' : ' primary'}`}
+              className={`btn sm${isPublic || v.youtube.publishAt !== null ? '' : ' primary'}`}
               disabled={!connected}
-              title={connected ? undefined : '유튜브를 먼저 연결하세요'}
+              title={blocked}
               onClick={() => void askPrivacy(v.episodeId, isPublic ? 'private' : 'public').catch(toastError)}
             >
               {isPublic ? '비공개로 전환' : '공개로 전환'}
             </button>
-            <button
-              className="btn sm"
-              disabled={!connected}
-              title={connected ? undefined : '유튜브를 먼저 연결하세요'}
-              aria-expanded={edit}
-              onClick={() => setEdit((o) => !o)}
-            >
-              {edit ? '접기' : '제목, 설명, 썸네일 수정'}
+            {v.youtube.schedulable && (
+              <button
+                className="btn sm"
+                disabled={!connected}
+                title={blocked}
+                aria-expanded={open === 'when'}
+                onClick={() => toggle('when')}
+              >
+                {v.youtube.publishAt === null ? '공개 예약' : '예약 변경, 취소'}
+              </button>
+            )}
+            {isPublic && (
+              <button
+                className="btn sm"
+                disabled={!connected}
+                title={blocked}
+                aria-expanded={open === 'performance'}
+                onClick={() => toggle('performance')}
+              >
+                성과
+              </button>
+            )}
+            <button className="btn sm" disabled={!connected} title={blocked} aria-expanded={open === 'edit'} onClick={() => toggle('edit')}>
+              {open === 'edit' ? '접기' : '제목, 설명, 썸네일 수정'}
             </button>
           </div>
         )}
-        {edit && connected && !gone && <YouTubeEdit episodeId={v.episodeId} onSaved={reload} />}
+        {open === 'when' && v.youtube.schedulable && connected && !gone && (
+          <ScheduleForm episodeId={v.episodeId} youtube={v.youtube} onDone={() => setOpen(null)} />
+        )}
+        {open === 'performance' && isPublic && connected && !gone && <Performance episodeId={v.episodeId} />}
+        {open === 'edit' && connected && !gone && <YouTubeEdit episodeId={v.episodeId} onSaved={reload} />}
       </div>
     </li>
   );

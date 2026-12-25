@@ -121,6 +121,7 @@ export class ProjectService {
         videoSec: episode.videoSec,
         youtubeId: episode.youtubeId,
         youtubePrivacy: episode.youtubePrivacy,
+        publishAt: episode.publishAt,
         jobId: episode.jobId,
         check: contentCheck.status,
       })

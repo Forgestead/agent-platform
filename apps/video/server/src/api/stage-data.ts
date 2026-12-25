@@ -66,8 +66,7 @@ export type MaterialType = 'pdf' | 'pptx' | 'image';
 export const QUESTION_STATUSES = ['OPEN', 'ANSWERED'] as const;
 export type QuestionStatus = (typeof QUESTION_STATUSES)[number];
 
-/** 작업 종류(core 작업 줄의 `job.kind`). */
-/** 작업 종류. `TOPICS` 부터 넷은 강의 영상(`lecture.ts`): 주제 나누기, 편의 대본과 화면 설계, 영상 만들기(서버만, Claude 없음), 유튜브 올리기. `CHAT` 은 프로젝트 채팅(`chat.ts`), `CHECK` 는 내용 검증(`check.ts`). */
+/** 작업 종류. `TOPICS` 부터 넷은 강의 영상(`lecture.ts`): 주제 나누기, 편의 대본과 화면 설계, 영상 만들기(서버만, Claude 없음), 유튜브 올리기. `CHAT` 은 프로젝트 채팅(`chat.ts`), `CHECK` 는 내용 검증(`check.ts`), `IDEAS` 는 주제 후보 찾기(`topic.ts`, 프로젝트에 속하지 않아 묶음이 0 이다). */
 export const JOB_KINDS = [
   'MATERIAL',
   'PLAN',
@@ -80,6 +79,7 @@ export const JOB_KINDS = [
   'UPLOAD',
   'CHAT',
   'CHECK',
+  'IDEAS',
 ] as const;
 export type JobKind = (typeof JOB_KINDS)[number];
 
@@ -95,6 +95,7 @@ export const JOB_KIND_LABELS: Readonly<Record<JobKind, string>> = {
   UPLOAD: '유튜브 업로드',
   CHAT: '채팅',
   CHECK: '내용 검증',
+  IDEAS: '주제 후보 추천',
 };
 
 /** 자료의 한 자리: 자료 id 와 쪽/슬라이드 번호(이미지나 자료 전체면 null). */

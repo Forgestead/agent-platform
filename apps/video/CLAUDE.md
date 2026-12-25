@@ -62,6 +62,10 @@ cd server && bun run lint && cd ../web && bun run lint  # 포맷, 린트(core li
 - 내용 검증(`CHECK`, `src/check/`)은 대본을 쓴 세션을 잇지 않는 새 세션이고 읽기 도구와 `save_check` 만 쓴다. 근거는 사람이
   넣은 설명, 자료, 답뿐이다(에이전트가 쓴 기획과 자료 분석은 근거가 아니다). 옮긴 글이 대본에 없으면 도구가 거절한다.
   기록은 지금 내용에 대한 것 하나다: 편의 내용이 바뀌면 지운다. 검증 뒤의 진행은 `EpisodeService.afterCheck` 가 정한다.
+- 예약 공개는 유튜브의 `publishAt` 이 한다. 서버가 시각에 맞춰 공개로 바꾸지 않는다. `PublishWatch` 는 시각이 지난 뒤 공개됐는지
+  읽어 기록만 맞춘다. 지난 시각을 보내면 유튜브가 바로 공개하므로 서버가 먼저 거절한다(`scheduleEpisode`).
+- 공개한 영상의 성과(`episode.performance`)는 `PerformanceService` 만 쓴다. 기획, 주제 나누기, 주제 후보 추천(`IDEAS`, 묶음 0)이 시작할 때
+  12시간 넘은 것을 다시 읽고, 읽지 못해도 앞의 것으로 돈다. 프롬프트에 싣는 글은 `performance-prompt.ts` 한 곳에서 만든다.
 - 완성 파일은 조각으로 나눠 받아 디스크에 바로 쓴다(`src/upload/own-video.ts`). 큰 파일 때문에 요청 본문 상한을 올리지 않는다.
 - 프로젝트 설정(분류, 목표 길이)을 바꿀 수 있는지도 `machine.ts` 의 `decideSettings` 가 정한다(단계 작업이 줄에 있거나
   돌면 409). 분류는 `src/api/stage-data.ts` 의 `CATEGORIES` 와 라벨 표, Claude 에게 가는 지침은 `src/jobs/prompts.ts` 의

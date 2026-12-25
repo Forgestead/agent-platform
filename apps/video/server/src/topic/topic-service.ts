@@ -1,7 +1,10 @@
+import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
+import type { JobStore } from '@forgestead/agent-core/jobs/store.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { desc, eq, isNull } from 'drizzle-orm';
 
 import { PROJECT_NAME_MAX_CHARS } from '../api/limits.ts';
+import { JOB_KIND_LABELS, type JobKind } from '../api/stage-data.ts';
 import { TOPIC_NOTE_MAX_CHARS, TOPICS_MAX, type TopicSource, type TopicView } from '../api/topic.ts';
 import type { AssetService } from '../asset/asset-service.ts';
 import type { VideoDatabase } from '../db/open.ts';
@@ -10,13 +13,25 @@ import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';
 import type { ProjectPatch, ProjectService } from '../project/project-service.ts';
 import { TransitionError } from '../stage/machine.ts';
+import { IDEAS_MAX } from '../tools/idea-tools.ts';
 
 export interface TopicDeps {
   readonly db: VideoDatabase['db'];
   readonly projects: ProjectService;
   readonly assets: AssetService;
   readonly records: RecordEvents;
+  readonly jobs: JobStore;
+  readonly submit: (kind: JobKind, scope: string, title: string, input: IdeaJobInput) => Job;
 }
+
+/** 주제 후보 찾기의 입력. */
+export interface IdeaJobInput {
+  /** 사람이 적은 방향. 없으면 빈 글. */
+  readonly hint: string;
+}
+
+/** 프로젝트에 속하지 않는 작업의 묶음. */
+const NO_PROJECT = '0';
 
 export interface TopicInput {
   readonly title: string;
@@ -64,6 +79,17 @@ export class TopicService {
     this.open(id);
     this.deps.db.delete(topic).where(eq(topic.id, id)).run();
     this.changed();
+  }
+
+  /** 다음 주제를 찾아 후보에 쌓게 한다. 한 번에 하나만 돈다. */
+  suggest(hint: string): Job {
+    if (this.deps.jobs.list({ scope: NO_PROJECT, kinds: ['IDEAS'], statuses: ['QUEUED', 'RUNNING'] }).length > 0) {
+      throw new TransitionError('주제 후보를 이미 찾고 있습니다.');
+    }
+    if (this.list().length > TOPICS_MAX - IDEAS_MAX) {
+      throw new TransitionError(`주제 후보는 ${TOPICS_MAX}개까지 둘 수 있습니다. 쓰지 않을 후보를 삭제하세요.`);
+    }
+    return this.deps.submit('IDEAS', NO_PROJECT, JOB_KIND_LABELS.IDEAS, { hint: hint.trim() });
   }
 
   /** 후보를 프로젝트로 만든다. 후보의 메모는 설명 파일로 넣어 기획이 읽게 한다. */

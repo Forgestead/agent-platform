@@ -88,6 +88,10 @@ export interface EpisodeYouTube {
   readonly url: string;
   readonly privacy: Privacy;
   readonly uploadedAt: number;
+  /** 예약한 공개 시각. 예약하지 않았으면 null. */
+  readonly publishAt: number | null;
+  /** 공개를 예약할 수 있다(비공개이고 한 번도 공개하지 않았다). */
+  readonly schedulable: boolean;
   /** 썸네일을 넣지 못한 이유(채널 인증 전 등). 넣었으면 null. */
   readonly thumbnailError: string | null;
 }
@@ -143,6 +147,8 @@ export interface VideoStats {
   readonly likes: number;
   readonly watchMinutes: number | null;
   readonly avgViewSec: number | null;
+  /** 평균 시청 비율(%): 한 번 볼 때 영상의 얼마를 보나. */
+  readonly avgViewPct: number | null;
   /** 유튜브의 지금 제목. 못 읽으면 null. */
   readonly title: string | null;
   /** 유튜브에 그 영상이 있는가(사람이 유튜브에서 삭제했으면 false). */
@@ -165,6 +171,9 @@ export interface ChannelVideo {
   readonly playlistUrl: string | null;
   readonly youtube: EpisodeYouTube;
 }
+
+/** 공개 예약은 지금부터 이만큼 뒤부터 받는다. 지난 시각을 보내면 유튜브가 바로 공개한다. */
+export const SCHEDULE_MIN_AHEAD_MS = 5 * 60_000;
 
 /** 유튜브 제목, 설명의 한계(YouTube Data API). */
 export const YT_TITLE_MAX = 100;

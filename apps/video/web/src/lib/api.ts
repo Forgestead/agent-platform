@@ -18,6 +18,7 @@ import type {
   MaintainTurnView,
 } from '@api/maintain.ts';
 import { PLATFORMS_PATH } from '@api/peers.ts';
+import type { PerformanceView } from '@api/performance.ts';
 import type { ProjectScreen } from '@api/screens.ts';
 import type { FeedbackComment, Production, ProjectSettings, StageName } from '@api/stage-data.ts';
 import type { TopicView } from '@api/topic.ts';
@@ -160,6 +161,7 @@ export const api = {
   // 주제 후보
   topics: () => call<TopicView[]>('GET', '/api/topics'),
   addTopic: (title: string, note: string) => call<TopicView>('POST', '/api/topics', { title, note }),
+  suggestTopics: (hint: string) => call<JobView>('POST', '/api/topics/suggest', { hint }),
   updateTopic: (id: number, title: string, note: string) => call<TopicView>('PUT', `/api/topics/${id}`, { title, note }),
   deleteTopic: (id: number) => call<{ ok: true }>('DELETE', `/api/topics/${id}`),
 
@@ -236,6 +238,10 @@ export const api = {
   renderEpisode: (episodeId: number) => call<JobView>('POST', `/api/episodes/${episodeId}/render`),
   uploadEpisode: (episodeId: number) => call<JobView>('POST', `/api/episodes/${episodeId}/upload`),
   setPrivacy: (episodeId: number, privacy: Privacy) => call<EpisodeView>('PUT', `/api/episodes/${episodeId}/privacy`, { privacy }),
+  /** 공개할 시각을 예약한다. null 이면 취소. */
+  schedulePublish: (episodeId: number, publishAt: number | null) =>
+    call<EpisodeView>('PUT', `/api/episodes/${episodeId}/schedule`, { publishAt }),
+  performance: (episodeId: number) => call<PerformanceView>('GET', `/api/episodes/${episodeId}/performance`),
   youtubeText: (episodeId: number) => call<{ title: string; description: string }>('GET', `/api/episodes/${episodeId}/youtube-text`),
   setYouTubeText: (episodeId: number, title: string, description: string) =>
     call<{ title: string; description: string }>('PUT', `/api/episodes/${episodeId}/youtube-text`, { title, description }),

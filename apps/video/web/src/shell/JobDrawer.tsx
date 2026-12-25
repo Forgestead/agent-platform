@@ -26,6 +26,8 @@ const TOOL_LABELS: Readonly<Record<string, string>> = {
   mcp__chat__edit_scenes: '수정: 장면',
   mcp__chat__edit_episode: '수정: 강의 영상',
   mcp__chat__continue_after_job: '작업 뒤로 미루기',
+  mcp__check__save_check: '기록: 내용 검증',
+  mcp__ideas__save_ideas: '기록: 주제 후보',
   Read: '읽기',
   Glob: '파일 검색',
   Grep: '텍스트 검색',
@@ -64,7 +66,7 @@ export function JobDrawer({ projectId }: { readonly projectId: number | null }) 
     () => api.projects(),
     (e) => e.type === 'record' && e.change.what === 'project',
   );
-  const nameOf = (id: number) => names.data?.find((p) => p.id === id)?.name ?? `프로젝트 ${id}`;
+  const nameOf = (id: number) => names.data?.find((p) => p.id === id)?.name ?? (id === 0 ? '보드' : `프로젝트 ${id}`);
   const list = drawerJobs(jobs.data ?? [], projectId);
   // 고른 작업이 없으면 도는 것(이 프로젝트 먼저), 없으면 맨 위 것
   const selectedId = d.jobId ?? runningJobFor(list, projectId)?.id ?? list[0]?.id ?? null;

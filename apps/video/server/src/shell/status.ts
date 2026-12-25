@@ -14,6 +14,9 @@ import { needsLook } from '../project/progress.ts';
 
 export const STAGE_SCREENS: Readonly<Record<StageName, ProjectScreen>> = { PLAN: 'plan', SCRIPT: 'script', SCENES: 'scenes' };
 
+/** 예약한 시각이 지나고 이만큼은 공개를 확인하는 중으로 본다. */
+const SCHEDULE_GRACE_MS = 60 * 60_000;
+
 /** 통합 틀에 내는 상태. */
 export function shellStatus(s: Services): Status {
   const projects = s.projects.list();
@@ -154,7 +157,9 @@ function episodeTurns(s: Services, p: ProjectRow): Turn[] {
         },
       ];
     }
-    if (e.status === 'UPLOADED' && (e.youtubePrivacy ?? 'private') === 'private') {
+    // 예약한 영상은 유튜브가 공개한다. 시각이 지났는데도 공개를 확인하지 못했으면 다시 묻는다
+    const scheduled = e.publishAt !== null && Date.now() < e.publishAt.getTime() + SCHEDULE_GRACE_MS;
+    if (e.status === 'UPLOADED' && (e.youtubePrivacy ?? 'private') === 'private' && !scheduled) {
       return [{ ...base('upload'), id: `publish-${e.id}`, title, at: (e.uploadedAt ?? e.createdAt).toISOString(), ask: '영상 공개 확인' }];
     }
     return [];
@@ -190,6 +195,9 @@ function scriptJob(s: Services, j: JobRow): boolean {
 /** 그 작업의 결과를 보는 화면. */
 function jobHref(s: Services, j: JobRow): string {
   const projectId = Number(j.scope);
+  if (j.kind === 'IDEAS') {
+    return screenPath({ screen: 'board' });
+  }
   const stage = stageOf(j);
   if (stage !== null) {
     return screenPath({ screen: STAGE_SCREENS[stage], projectId });
