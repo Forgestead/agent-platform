@@ -1,3 +1,4 @@
+import { flowOf, type Step, steps } from '@api/flow.ts';
 import { projectIdOf, screenPath, TOP_SCREENS } from '@api/screens.ts';
 import type { ProjectDetail } from '@api/types.ts';
 import { appUrl } from '@forgestead/contract/base.ts';
@@ -9,7 +10,6 @@ import { useEffect, useRef } from 'react';
 import { chatPanel, useChatOpen } from '../chat/chat-store.ts';
 import { ChatDock } from '../chat/ChatPanel.tsx';
 import { api } from '../lib/api.ts';
-import { flowOf, type Step, steps } from '../lib/flow.ts';
 import { notices } from '../lib/notices.ts';
 import { go, onLink, useRoute } from '../lib/router.ts';
 import { toggleTheme } from '../lib/theme.ts';

@@ -1,5 +1,5 @@
-import { buildStatus, usageOf } from '@forgestead/contract/build.ts';
-import type { Job, Notice, PushKind, Status, Turn } from '@forgestead/contract/status.ts';
+import { buildStatus, latest, nextTurn, usageOf } from '@forgestead/contract/build.ts';
+import type { Job, Notice, Project, PushKind, Status, Turn } from '@forgestead/contract/status.ts';
 
 import type { IssueSessionView } from '../api/agent.ts';
 import type { ResearchThreadRow, WorkspaceRow, WorkspaceThreadRow } from '../api/lists.ts';
@@ -77,8 +77,72 @@ export function shellStatus(d: StatusInput, now: Date = new Date()): Status {
     },
     turns,
     jobs,
+    projects: [...repositories(d, turns), ...workspaces(d, turns, now)],
     notices: d.inbox.filter((n) => n.title !== STARTED_TITLE).map(notice),
     ...(d.plan === null ? {} : { usage: usageOf(d.plan) }),
+  });
+}
+
+const STEPS = ['분석', '개발', '검증', 'PR', '병합'] as const;
+const STEP_OF: Readonly<Record<string, (typeof STEPS)[number]>> = {
+  FIXING: '개발',
+  VERIFYING: '검증',
+  REVIEW_WAIT: '검증',
+  PUSHING: 'PR',
+  CI_WAIT: 'PR',
+  PR_REVIEWING: 'PR',
+  PR_FIXING: 'PR',
+  MERGE_WAIT: '병합',
+  MERGING: '병합',
+};
+
+/** 끝나지 않은 이슈가 있는 저장소. 단계는 대표 이슈의 것이다: 사람을 기다리는 것, 도는 것, 대기 중인 것 순서로 고른다. */
+function repositories(d: StatusInput, turns: readonly Turn[]): Project[] {
+  const open = Map.groupBy(
+    d.sessions.filter((s) => s.active || s.pending),
+    (s) => s.projectPath,
+  );
+  return [...open].map(([path, sessions]) => {
+    const rank = (s: IssueSessionView): number => (s.waiting && !d.busyIds.includes(s.id) ? 0 : s.pending ? 2 : 1);
+    const lead = [...sessions].sort((a, b) => rank(a) - rank(b) || Date.parse(a.updatedAt) - Date.parse(b.updatedAt))[0]!;
+    const name = `#${lead.issueNumber} ${lead.issueTitle ?? ''}`.trim();
+    return {
+      id: `repo-${path}`,
+      title: path,
+      href: `/agent#s=${lead.id}`,
+      at: latest(new Date(lead.updatedAt), ...sessions.map((s) => new Date(s.updatedAt))),
+      steps: STEPS,
+      step: STEPS.indexOf(STEP_OF[lead.state] ?? '분석'),
+      now: sessions.length > 1 ? `${name} 외 ${sessions.length - 1}건` : name,
+      next: nextTurn(turns.filter((t) => t.id.startsWith('issue-') && t.place?.startsWith(`${path}#`))),
+      auto: null,
+    };
+  });
+}
+
+/** 작업 공간은 끝이 없어 단계가 없다. 이만큼 쓰지 않은 것은 홈에 내지 않는다. */
+const QUIET_MS = 14 * 24 * 60 * 60_000;
+
+function workspaces(d: StatusInput, turns: readonly Turn[], now: Date): Project[] {
+  return d.workspaces.flatMap((w) => {
+    // `talks` 는 새것부터다
+    const talk = d.talks.find((t) => (w.runningThread === null ? t.workspaceId === w.id : t.id === w.runningThread));
+    if (talk === undefined || (w.runningThread === null && now.getTime() - Date.parse(talk.updatedAt) > QUIET_MS)) {
+      return [];
+    }
+    return [
+      {
+        id: `workspace-${w.id}`,
+        title: w.name,
+        href: `/workspace#w=${w.id}&t=${talk.id}`,
+        at: talk.updatedAt,
+        steps: [],
+        step: null,
+        now: w.runningThread === null ? `최근 대화: ${talk.title}` : talk.title,
+        next: nextTurn(turns.filter((t) => t.id.startsWith(`workspace-${w.id}-`))),
+        auto: null,
+      },
+    ];
   });
 }
 

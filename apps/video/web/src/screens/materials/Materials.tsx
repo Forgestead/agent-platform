@@ -1,3 +1,4 @@
+import { entryFlow } from '@api/flow.ts';
 import { screenPath } from '@api/screens.ts';
 import type { ProjectDetail, UploadResult } from '@api/types.ts';
 import { rejectionText } from '@api/upload-text.ts';
@@ -5,7 +6,6 @@ import { appUrl } from '@forgestead/contract/base.ts';
 import { useState } from 'react';
 
 import { api } from '../../lib/api.ts';
-import { entryFlow } from '../../lib/flow.ts';
 import { go, onLink } from '../../lib/router.ts';
 import { drawer } from '../../shell/drawer-store.ts';
 import { DropZone } from '../../ui/DropZone.tsx';

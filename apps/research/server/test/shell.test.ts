@@ -74,6 +74,32 @@ test('상태: 승인할 계획과 연구 결정은 내 차례, 끝난 작업은 
   expect((await status()).turns).toEqual([]);
 });
 
+test('프로젝트: 연구 단계와 다음 할 일, 자동 진행을 준다. 닫은 연구는 뺀다', async () => {
+  const p = await r.project('배치 연구');
+  const one = async () => (await status()).projects;
+  expect(await one()).toMatchObject([
+    {
+      title: '배치 연구',
+      href: `/?project=${p.id}`,
+      step: 0,
+      now: null,
+      next: { text: '새 연구 시작하기', href: `/start?project=${p.id}`, mine: true },
+      auto: 'off',
+    },
+  ]);
+  const exp = r.s.experiments.propose(p.id, plan);
+  r.s.projects.setStage(p.id, 'EXPERIMENT');
+  r.s.harnessStore.updateSettings(p.id, { auto: 'PAUSED' });
+  const [found] = (await one())!;
+  expect(found!.steps[found!.step!]).toBe('실험');
+  expect(found).toMatchObject({
+    next: { text: '실험 계획 승인', href: `/experiments?project=${p.id}&id=${exp.id}`, mine: true },
+    auto: 'paused',
+  });
+  await r.json('POST', `/api/projects/${p.id}/close`, { as: 'DROPPED' }, 200);
+  expect(await one()).toEqual([]);
+});
+
 test('상태: 도는 작업은 jobs, 끝나면 알림. 대화는 알리지 않는다', async () => {
   const p = await r.project();
   let seen: Status | null = null;

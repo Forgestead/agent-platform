@@ -1,9 +1,9 @@
+import { entryScreen, FLOW_LABELS, flowChoices, flowOf, lockNotice, type Step, steps } from '@api/flow.ts';
 import { type FlowName, type ProjectScreen, screenPath } from '@api/screens.ts';
 import type { ProjectSummary } from '@api/types.ts';
 import { appUrl } from '@forgestead/contract/base.ts';
 
 import { api } from '../lib/api.ts';
-import { entryScreen, FLOW_LABELS, flowChoices, flowOf, lockNotice, type Step, steps } from '../lib/flow.ts';
 import { go, onLink } from '../lib/router.ts';
 import { useLoad } from '../lib/use-load.ts';
 import { Check, Lock } from '../ui/icons.tsx';

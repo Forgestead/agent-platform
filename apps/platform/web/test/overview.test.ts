@@ -1,7 +1,8 @@
 import type { OverviewView, PlatformOverview } from '@api/overview.ts';
 import { describe, expect, test } from 'bun:test';
 
-import { ago, claudeBadge, isOn, jobsOf, noticesOf, troublesOf, turnsOf, until, usageOf, weekOf } from '../src/lib/overview.ts';
+import { ago, claudeBadge, isOn, jobsOf, noticesOf, projectsOf, troublesOf, turnsOf, until, usageOf, weekOf } from '../src/lib/overview.ts';
+import { recapOf, visit } from '../src/lib/recap.ts';
 import { railItems, railUsage } from '../src/rail/items.ts';
 
 const at = (min: number): string => new Date(Date.UTC(2026, 11, 23, 0, min)).toISOString();
@@ -71,6 +72,25 @@ describe('여러 플랫폼을 하나로', () => {
       ['n3', 'video'],
       ['n1', 'dev'],
     ]);
+  });
+
+  test('프로젝트는 사람이 할 것부터, 그 안에서는 최근에 움직인 것부터. 알려 주는 플랫폼이 없으면 null', () => {
+    const project = (id: string, min: number, mine: boolean | null) => ({
+      ...item(id, min),
+      steps: [],
+      step: null,
+      now: null,
+      next: mine === null ? null : { text: '승인', href: '/', mine },
+      auto: null,
+    });
+    const v = {
+      platforms: [
+        platform('dev', { status: { ...base, projects: [project('a', 1, true), project('b', 9, null)] } }),
+        platform('research', { status: { ...base, projects: [project('c', 5, false), project('d', 3, true)] } }),
+      ],
+    };
+    expect(projectsOf(v)!.map((p) => p.id)).toEqual(['d', 'a', 'b', 'c']);
+    expect(projectsOf(view)).toBeNull();
   });
 
   test('손봐야 할 플랫폼만 알린다', () => {
@@ -175,5 +195,33 @@ describe('왼쪽 메뉴', () => {
     ]);
     expect(bottom.map((i) => i.current)).toEqual([false, false, true, false]);
     expect(railItems(null, '/', last).top[0]!.current).toBe(true);
+  });
+});
+
+describe('지난 방문 이후', () => {
+  const HOUR = 3_600_000;
+
+  test('자리를 비웠다 왔을 때만 기준을 옮긴다', () => {
+    const first = visit(null, 0);
+    expect(first).toEqual({ seen: 0, since: null });
+    const back = visit(first, 5 * HOUR);
+    expect(back).toEqual({ seen: 5 * HOUR, since: 0 });
+    // 플랫폼에 다녀와도 그대로다
+    expect(visit(back, 5 * HOUR + 60_000)).toEqual({ seen: 5 * HOUR + 60_000, since: 0 });
+  });
+
+  test('그 뒤로 끝난 작업과 새 확인할 일을 세고, 없으면 null', () => {
+    const done = (id: string, min: number, level: 'ok' | 'error') => ({ ...item(id, min), level, push: null, pushKind: 'done' as const });
+    const v: OverviewView = {
+      platforms: [
+        platform('dev', {
+          notices: [done('old', 1, 'ok'), done('new', 8, 'ok'), done('bad', 9, 'error'), { ...item('n', 9), level: 'info', push: null }],
+          status: { ...base, turns: [{ ...item('t', 7), ask: '확인' }] },
+        }),
+      ],
+    };
+    expect(recapOf(v, Date.parse(at(5)))).toEqual({ since: at(5), done: 1, failed: 1, turns: 1 });
+    expect(recapOf(v, Date.parse(at(30)))).toBeNull();
+    expect(recapOf(v, null)).toBeNull();
   });
 });

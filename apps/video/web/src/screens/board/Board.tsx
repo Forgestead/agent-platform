@@ -1,3 +1,4 @@
+import { entryFlow, entryScreen, type Step, steps } from '@api/flow.ts';
 import { screenPath } from '@api/screens.ts';
 import { CATEGORY_LABELS, JOB_KIND_LABELS } from '@api/stage-data.ts';
 import type { ProjectSummary } from '@api/types.ts';
@@ -6,7 +7,6 @@ import { useState } from 'react';
 
 import { api } from '../../lib/api.ts';
 import { activeFilter, boardFilters, matches, tagKey } from '../../lib/board.ts';
-import { entryFlow, entryScreen, type Step, steps } from '../../lib/flow.ts';
 import { ago } from '../../lib/format.ts';
 import { speechLabel, targetLabel } from '../../lib/project-settings.ts';
 import { go, onLink } from '../../lib/router.ts';
@@ -201,7 +201,7 @@ function Attention({ p }: { readonly p: ProjectSummary }) {
   );
 }
 
-/** 단계 진행. 프로젝트 화면의 단계와 같은 계산(`lib/flow.ts`)이고, 상태를 이름 아래에 글로 적는다. */
+/** 단계 진행. 프로젝트 화면의 단계와 같은 계산(`@api/flow.ts`)이고, 상태를 이름 아래에 글로 적는다. */
 function Stepper({ list }: { readonly list: readonly Step[] }) {
   return (
     <ol className="stepper" aria-label="단계 진행" style={{ gridTemplateColumns: `repeat(${list.length}, minmax(0, 1fr))` }}>

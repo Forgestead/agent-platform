@@ -131,6 +131,63 @@ describe('상태', () => {
     ]);
   });
 
+  test('프로젝트: 저장소마다 사람을 기다리는 이슈의 단계를 보이고, 끝난 이슈만 있으면 내지 않는다', () => {
+    const later = '2026-12-23T05:00:00.000Z';
+    const got = build({
+      busyIds: [2],
+      sessions: [
+        session(1, 'FIXING', { updatedAt: later }),
+        session(2, 'REVIEW_WAIT', { waiting: true }),
+        session(3, 'MERGE_WAIT', { waiting: true }),
+        session(4, 'NEW', { projectPath: 'acme/shop-admin', pending: true, active: false }),
+        session(5, 'DONE', { projectPath: 'acme/old', active: false }),
+      ],
+    });
+    const steps = ['분석', '개발', '검증', 'PR', '병합'];
+    expect(got.projects).toEqual([
+      {
+        id: 'repo-acme/shop',
+        title: 'acme/shop',
+        href: '/agent#s=3',
+        at: later,
+        steps,
+        step: 4,
+        now: '#3 이슈 3 외 2건',
+        next: { text: '병합 확인', href: '/agent#s=3', mine: true },
+        auto: null,
+      },
+      {
+        id: 'repo-acme/shop-admin',
+        title: 'acme/shop-admin',
+        href: '/agent#s=4',
+        at: AT,
+        steps,
+        step: 0,
+        now: '#4 이슈 4',
+        next: null,
+        auto: null,
+      },
+    ]);
+  });
+
+  test('프로젝트: 작업 공간은 단계 없이, 두 주 넘게 쓰지 않은 것은 뺀다', () => {
+    const row = { id: 1, name: '블로그', runningThread: null, waiting: 0 } as WorkspaceRow;
+    const talk = { workspaceId: 1, workspace: '블로그', id: 7, turns: 1, title: '글 고치기', state: 'DONE', updatedAt: AT };
+    const got = build({
+      workspaces: [row, { ...row, id: 2, name: '옛것' }, { ...row, id: 3, name: '빈 것' }, { ...row, id: 4, runningThread: 9, waiting: 1 }],
+      talks: [
+        talk,
+        { ...talk, id: 6, title: '앞 대화' },
+        { ...talk, workspaceId: 2, id: 8, updatedAt: '2026-12-01T00:00:00.000Z' },
+        { ...talk, workspaceId: 4, id: 9, title: '배포 확인' },
+      ],
+    });
+    expect(got.projects).toMatchObject([
+      { title: '블로그', steps: [], step: null, now: '최근 대화: 글 고치기', next: null, href: '/workspace#w=1&t=7' },
+      { id: 'workspace-4', now: '배포 확인', next: { text: '실행 확인', mine: true } },
+    ]);
+  });
+
   test('작업 공간: 실행 확인을 기다리면 내 차례, 아니면 도는 작업', () => {
     const row = { id: 1, name: '블로그', runningThread: 7, waiting: 1 } as WorkspaceRow;
     const talks = [{ workspaceId: 1, workspace: '블로그', id: 7, turns: 1, title: '글 고치기', state: 'RUNNING', updatedAt: AT }];
