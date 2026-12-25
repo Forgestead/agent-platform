@@ -12,6 +12,7 @@ export interface PaperFacts {
   readonly files: readonly string[];
   readonly digest: string;
   readonly sentences: readonly Sentence[];
+  readonly leftOut: readonly string[];
   /** 연구 저장소 main 의 근거 행렬. */
   readonly evidence: readonly GovernanceEntry[];
   /** 플랫폼이 검증한 항목의 지문. */
@@ -98,6 +99,7 @@ export function paperView(f: PaperFacts): PaperView {
     files: f.files,
     digest: f.digest,
     sentences,
+    leftOut: f.leftOut,
     counts,
     missing,
     trace: trace === undefined ? null : { ...pass(trace), result: trace.trace },

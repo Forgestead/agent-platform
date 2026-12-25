@@ -138,6 +138,8 @@ export interface PaperView {
   /** 지금 원고의 지문. 확정할 때 그대로인지 본다. */
   readonly digest: string;
   readonly sentences: readonly SentenceView[];
+  /** 원고로 보지 않은 절(참고문헌 뒤의 작업 메모). 원고 파일에는 남아 있으므로 투고하기 전에 옮겨야 한다. */
+  readonly leftOut: readonly string[];
   readonly counts: Readonly<Record<SentenceState, number>>;
   readonly missing: readonly MissingEvidence[];
   readonly trace: TraceView | null;

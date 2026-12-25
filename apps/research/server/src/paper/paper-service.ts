@@ -1,3 +1,6 @@
+import { rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { UsageLimitError } from '@forgestead/agent-core/claude/types.ts';
 import type { JobContext } from '@forgestead/agent-core/jobs/queue.ts';
 import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
@@ -14,7 +17,7 @@ import { type HarnessToolHost, refusingHost } from '../harness/harness-tools.ts'
 import { systemPrompt } from '../harness/prompts.ts';
 import type { GovernanceSnapshot } from '../harness/snapshot.ts';
 import { atDesk } from './desk.ts';
-import { isPaperText, manuscriptDigest, type PaperFile, type Sentence, sentencesOf } from './manuscript.ts';
+import { isPaperText, manuscriptDigest, type PaperFile, type Sentence, sentencesOf, withoutNotes } from './manuscript.ts';
 import { omissionsPrompt, REVIEW_SYSTEM, reviewPrompt, traceNotice, tracePrompt } from './paper-prompts.ts';
 import { answerProblem, toCheck } from './paper-rules.ts';
 import type { PaperStore } from './paper-store.ts';
@@ -32,6 +35,8 @@ export interface Manuscript {
   readonly files: readonly PaperFile[];
   readonly digest: string;
   readonly sentences: readonly Sentence[];
+  /** 원고로 보지 않은 절(참고문헌 뒤의 작업 메모). */
+  readonly leftOut: readonly string[];
 }
 
 export interface PaperDeps {
@@ -84,7 +89,14 @@ export class PaperService {
     const places = sha === null ? [] : paperPlaces(await git.show(root, sha, PATHS));
     const names = sha === null || places.length === 0 ? [] : (await git.listFiles(root, sha, places)).filter(isPaperText).sort();
     const files = await Promise.all(names.map(async (path) => ({ path, text: (await git.show(root, sha ?? MAIN, path)) ?? '' })));
-    const read = { sha: sha ?? '', places, files, digest: manuscriptDigest(files), sentences: files.flatMap(sentencesOf) };
+    const read = {
+      sha: sha ?? '',
+      places,
+      files,
+      digest: manuscriptDigest(files),
+      sentences: files.flatMap(sentencesOf),
+      leftOut: files.flatMap((f) => withoutNotes(f).leftOut),
+    };
     this.#cache.set(projectId, read);
     return read;
   }
@@ -98,6 +110,7 @@ export class PaperService {
       files: m.files.map((f) => f.path),
       digest: m.digest,
       sentences: m.sentences,
+      leftOut: m.leftOut,
       evidence: snap.evidence,
       verified: c.store.verifiedDigests(projectId),
       references: new Map(this.#d.references(projectId).map((r) => [r.id, r.title])),
@@ -401,8 +414,17 @@ export class PaperService {
     const { root } = c.projects.requireFolder(projectId);
     const m = await this.manuscript(projectId);
     let filed: ReviewResult | null = null;
-    await atDesk(c, { projectId, root, name: `paper-${pass.id}`, sha: m.sha, places: m.places }, (desk) =>
-      runAgent(c, ctx, {
+    await atDesk(c, { projectId, root, name: `paper-${pass.id}`, sha: m.sha, places: m.places }, (desk) => {
+      // 심사자가 연구 과정을 적은 메모를 읽지 않게 지운 원고를 준다
+      for (const f of m.files) {
+        const { text, leftOut } = withoutNotes(f);
+        if (leftOut.length > 0) {
+          // 링크였으면 가리키는 곳이 아니라 링크를 바꾼다
+          rmSync(join(desk, f.path));
+          writeFileSync(join(desk, f.path), text);
+        }
+      }
+      return runAgent(c, ctx, {
         role: 'reviewer',
         tools: ['file_review'],
         projectId,
@@ -418,8 +440,8 @@ export class PaperService {
         },
         session: null,
         allowProtected: false,
-      }),
-    );
+      });
+    });
     const review = filed as ReviewResult | null;
     if (review === null) {
       throw new Error('모의 심사가 심사평(file_review) 없이 끝났습니다.');
