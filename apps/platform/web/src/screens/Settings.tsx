@@ -10,6 +10,7 @@ import { usePolled } from '../lib/use-polled.ts';
 import { Head, RefreshButton } from '../ui/bits.tsx';
 import { NewShell, UpdateCheck } from '../ui/updates.tsx';
 import { useAction } from '../ui/use-action.ts';
+import { PaceSettings } from './Pace.tsx';
 
 const CLAUDE_EVERY_MS = 60_000;
 const UPDATES_EVERY_MS = 10_000;
@@ -24,6 +25,7 @@ export function Settings({ view, now }: { readonly view: OverviewView; readonly 
       {updates.value === null ? null : <NewShell shell={updates.value.shell} />}
       <div className="stack narrow">
         <Appearance />
+        <PaceSettings view={view} />
         {claude.value === null ? null : <Claude c={claude.value} view={view} reload={claude.reload} />}
         {updates.value === null ? null : <About updates={updates.value} view={view} reload={updates.reload} now={now} />}
       </div>

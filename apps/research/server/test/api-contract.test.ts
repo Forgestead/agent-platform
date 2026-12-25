@@ -44,6 +44,7 @@ test('가져오는 공통 코어의 응답 파일은 아무것도 가져오지 �
     }
   }
   expect([...core].sort()).toEqual([
+    '@forgestead/agent-core/api/auto.ts',
     '@forgestead/agent-core/api/jobs.ts',
     '@forgestead/agent-core/api/maintain.ts',
     '@forgestead/agent-core/api/peers.ts',

@@ -1,3 +1,4 @@
+import type { PaceHold } from '@forgestead/agent-core/api/auto.ts';
 import { buildStatus, latest, nextTurn, usageOf } from '@forgestead/contract/build.ts';
 import type { Job, Notice, Project, PushKind, Status, Turn } from '@forgestead/contract/status.ts';
 
@@ -29,6 +30,8 @@ export interface StatusInput {
   readonly inbox: readonly InboxNotice[];
   /** 구독 사용률. 아직 모르면 null */
   readonly plan: PlanUsage | null;
+  /** 통합 화면의 배분이 새 자동 작업을 막는 이유 */
+  readonly hold: PaceHold | null;
 }
 
 const ASKS: Readonly<Record<string, string>> = { DESIGN_WAIT: '설계 확인', REVIEW_WAIT: '변경 확인', MERGE_WAIT: '병합 확인' };
@@ -97,6 +100,7 @@ export function shellStatus(d: StatusInput, now: Date = new Date()): Status {
     jobs.push({ id: `maintain-${id}`, title: row?.title ?? '플랫폼 관리', href: '/home', at, state: 'running', place: '플랫폼 관리' });
   }
   return buildStatus({
+    hold: d.hold,
     health: {
       state: d.limit.active ? 'limited' : 'ok',
       message: d.limit.active ? (d.limit.message ?? '사용량 한도로 쉬는 중입니다.') : null,
@@ -141,7 +145,9 @@ function plans(d: StatusInput, turns: readonly Turn[]): Project[] {
             ? p.note
             : p.state === 'PAUSED'
               ? `일시정지 · ${progress}`
-              : progress;
+              : p.waiting !== null
+                ? `다음 이슈 대기 · ${progress}`
+                : progress;
     return {
       id: `plan-${p.id}`,
       title: p.title,

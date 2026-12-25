@@ -1,4 +1,7 @@
+import type { PaceHold } from '@forgestead/agent-core/api/auto.ts';
+import type { AutoGate } from '@forgestead/agent-core/auto/pace.ts';
 import type { ClaudeRunRequest } from '@forgestead/agent-core/claude/runner.ts';
+import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 import type { FakeTools } from '@forgestead/agent-core/testing/fake-claude.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
 
@@ -6,6 +9,7 @@ import type { CheckFinding } from '../src/api/check.ts';
 import type { EpisodeView } from '../src/api/lecture.ts';
 import type { StageView } from '../src/api/types.ts';
 import { READ_RULES, WRITE_TOOLS } from '../src/jobs/kinds.ts';
+import { heldByPace } from '../src/jobs/pace.ts';
 import type { RenderOptions } from '../src/render/render-episode.ts';
 import { shellStatus } from '../src/shell/status.ts';
 import { CHECK_TOOL } from '../src/tools/check-tools.ts';
@@ -283,4 +287,38 @@ test('편 응답에 검증이 실린다', async () => {
   const { episodes, settings } = (await res.json()) as { episodes: EpisodeView[]; settings: { checkContent: boolean } };
   expect(settings.checkContent).toBe(true);
   expect(episodes[0]!.check?.status).toBe('PASSED');
+});
+
+describe('통합 화면의 배분', () => {
+  test('일시정지하면 자동으로 이어진 작업만 기다리고, 풀면 그 자리부터 이어 간다', async () => {
+    let hold: PaceHold | null = { kind: 'paused', text: '일시정지했습니다.' };
+    let changed = () => {};
+    const pace: AutoGate = {
+      hold: () => hold,
+      watch: (fn) => {
+        changed = fn;
+        return () => {};
+      },
+    };
+    const { id, renders } = setup({ pace });
+    h.episodes.startTopics(id);
+    await h.queue.idle();
+    expect(kinds(id)).toEqual(['TOPICS', 'EPISODE']);
+    expect(only(id).status).toBe('WRITING');
+    expect(shellStatus(h)).toMatchObject({ hold, jobs: [{ state: 'queued' }] });
+
+    hold = null;
+    changed();
+    await h.queue.idle();
+    expect(renders).toHaveLength(1);
+    expect(shellStatus(h).hold).toBeNull();
+  });
+
+  test('사용량과 순서로는 Claude 를 쓰지 않는 영상 생성을 막지 않고, 사람이 누른 작업은 늘 돈다', () => {
+    const job = (kind: string, input: unknown) => ({ kind, input }) as Job;
+    const at = (kind: PaceHold['kind']) => heldByPace({ hold: () => ({ kind, text: '' }) });
+    expect([at('usage')(job('RENDER', { auto: true })), at('paused')(job('RENDER', { auto: true }))]).toEqual([false, true]);
+    expect([at('order')(job('CHECK', { auto: true })), at('paused')(job('CHECK', { auto: false }))]).toEqual([true, false]);
+    expect(at('paused')(job('TOPICS', {}))).toBe(false);
+  });
 });

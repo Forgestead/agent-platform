@@ -29,6 +29,7 @@ bun run smoke                # 실제 Claude Code(haiku). 토큰을 쓴다
 |---|---|
 | `src/claude/` | 실행기 `runner.ts` 와 그 부품(스트림, 세션 환경, 기본 금지, 경로 규칙, 자식 추적) |
 | `src/jobs/` | 작업 줄(테이블, 저장, 구독, 큐) |
+| `src/auto/` | 자동 진행의 공통 규칙(`rules.ts`)과 통합 화면의 배분을 읽는 문(`pace.ts`) |
 | `src/maintain/` | 「플랫폼 관리」: 소스 저장소를 고치는 Claude 세션(테이블, 저장소 상태, 세션 권한) |
 | `src/events/` | 구독자 여럿에게 알리기(`ChangeFeed`) |
 | `src/testing/` | 제품 시험이 가져다 쓰는 가짜 SDK. 제품 코드가 쓰는 공개 모듈이다 |

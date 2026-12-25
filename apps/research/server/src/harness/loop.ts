@@ -1,3 +1,5 @@
+import type { AutoGate } from '@forgestead/agent-core/auto/pace.ts';
+import { dayStart, hoursText, inHours, validHours } from '@forgestead/agent-core/auto/rules.ts';
 import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 import { log } from '@forgestead/agent-core/log.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
@@ -19,7 +21,7 @@ import { type HarnessContext, mainSnapshot } from './agent-run.ts';
 import { claimStatuses } from './claim-status.ts';
 import { targetClaims } from './goal.ts';
 import { hasGovernance } from './governance.ts';
-import { claimMarks, claimResults, dayStart, hoursText, inHours, roundOutcome, settled } from './loop-progress.ts';
+import { claimMarks, claimResults, roundOutcome, settled } from './loop-progress.ts';
 import { type ResultAsk, resultAsks } from './results.ts';
 import type { RoundStore } from './round-store.ts';
 import { StuckClaims } from './stuck.ts';
@@ -34,6 +36,8 @@ export interface LoopDeps {
   /** 연구의 결과를 정할 때가 됐다. */
   readonly ask: (projectId: number, ask: ResultAsk) => void;
   readonly now?: () => number;
+  /** 통합 화면의 배분 */
+  readonly pace: Pick<AutoGate, 'hold'>;
 }
 
 /** 고르기가 실패하면 이만큼 쉬고 다시 해 본다. */
@@ -142,7 +146,7 @@ export class ResearchLoop {
       throw new InputError(`하루 한도는 1에서 ${MAX_DAILY_ROUNDS} 사이의 정수로 적어 주세요.`);
     }
     for (const range of [patch.hours, patch.measureHours]) {
-      if (range != null && [range.from, range.to].some((h) => !Number.isInteger(h) || h < 0 || h > 23)) {
+      if (range != null && !validHours(range)) {
         throw new InputError('시간대는 0시에서 23시 사이로 선택해 주세요.');
       }
     }
@@ -215,6 +219,10 @@ export class ResearchLoop {
     const pausedUntil = c.queue.status().pausedUntil;
     if (pausedUntil !== null) {
       return { kind: 'usage', text: 'Claude 사용량 한도에 도달했습니다. 한도가 풀리면 이어 갑니다.' };
+    }
+    const shell = this.#d.pace.hold();
+    if (shell !== null) {
+      return { kind: `shell-${shell.kind}`, text: shell.text };
     }
     const used = rounds.usedSince(projectId, dayStart(now));
     if (used >= s.dailyRounds) {

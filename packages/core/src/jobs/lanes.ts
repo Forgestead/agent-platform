@@ -28,8 +28,9 @@ class LaneStore extends JobStore {
     return and(eq(job.status, 'QUEUED'), this.#lane.main ? notInArray(job.kind, kinds) : inArray(job.kind, kinds));
   }
 
-  override nextQueued(): Job | null {
-    return this.#db.select().from(job).where(this.#waiting).orderBy(asc(job.id)).limit(1).get() ?? null;
+  override nextQueued(holds?: (job: Job) => boolean): Job | null {
+    const waiting = this.#db.select().from(job).where(this.#waiting).orderBy(asc(job.id));
+    return (holds === undefined ? waiting.limit(1).get() : waiting.all().find((j) => !holds(j))) ?? null;
   }
 
   override queuedCount(): number {
@@ -192,6 +193,13 @@ export class JobLanes {
 
   resume(): void {
     this.#main.resume();
+  }
+
+  /** 막아 두었던 작업(`holds`)을 다시 본다. */
+  wake(): void {
+    for (const queue of this.#queues) {
+      queue.wake();
+    }
   }
 
   /** 모든 줄이 쉴 때 풀린다. 한 줄의 작업이 다른 줄에 일을 넣을 수 있어 도는 것이 없을 때까지 다시 본다. `kind` 를 주면 그 종류의 줄만. */

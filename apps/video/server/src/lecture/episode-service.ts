@@ -25,6 +25,8 @@ export interface EpisodeJobInput {
   readonly episodeId: number;
   /** 지금 대본에서 고칠 지적(내용 검증). 없으면 새로 쓴다. */
   readonly fix?: readonly CheckFinding[];
+  /** 앞 작업에 이어 자동으로 넣었다. 통합 화면의 배분이 막는 동안에는 줄에서 기다린다(`jobs/pace.ts`). */
+  readonly auto?: true;
 }
 
 /** 작업 제목: `2편 유튜브 업로드: 제목`, 대본으로 만든 영상이면 `유튜브 업로드: 제목`. */
@@ -117,7 +119,7 @@ export class EpisodeService extends EpisodeRecords {
     if (todo.length === 0) {
       throw new TransitionError('대본, 화면을 쓸 편이 없습니다. 주제를 먼저 나누세요.');
     }
-    return todo.map((e) => this.write(e.id, topicsJobId));
+    return todo.map((e) => this.write(e.id, { topicsJobId, auto: topicsJobId !== null }));
   }
 
   /** 승인한 대본으로 만드는(또는 완성 파일을 넣은) 영상. 없으면 null. */
@@ -168,7 +170,14 @@ export class EpisodeService extends EpisodeRecords {
   }
 
   /** 편 하나의 대본, 화면 작업을 넣는다(다시 쓰기도 같다). 대본으로 만드는 영상이면 지금 승인한 대본을 쓴다. */
-  write(id: number, topicsJobId: number | null = null, fix: readonly CheckFinding[] = []): Job {
+  write(
+    id: number,
+    {
+      topicsJobId = null,
+      fix = [],
+      auto = false,
+    }: { readonly topicsJobId?: number | null; readonly fix?: readonly CheckFinding[]; readonly auto?: boolean } = {},
+  ): Job {
     const before = this.get(id);
     this.assertNotBusy(before, topicsJobId);
     const row = before.source === 'SCRIPT' ? this.ensureScriptEpisode(before.projectId) : before;
@@ -176,6 +185,7 @@ export class EpisodeService extends EpisodeRecords {
     const job = this.deps.submit('EPISODE', String(row.projectId), jobTitle(row, what), {
       episodeId: id,
       ...(fix.length === 0 ? {} : { fix }),
+      ...(auto ? { auto } : {}),
     } satisfies EpisodeJobInput);
     this.update(row, { status: 'WRITING', jobId: job.id, error: null });
     return job;
@@ -267,24 +277,24 @@ export class EpisodeService extends EpisodeRecords {
     if (check?.status === 'PASSED') {
       this.renderNext(id);
     } else if (check?.status === 'FOUND' && auto && check.fixed.length === 0) {
-      this.write(id, null, check.findings);
+      this.write(id, { fix: check.findings, auto: true });
     }
   }
 
   /** 사람이 고른 지적을 반영해 다시 쓴다(`picked` 는 지적의 차례 번호, 0부터). */
   fix(id: number, picked: readonly number[]): Job {
-    return this.write(id, null, pickFindings(this.deps.checks.ofEpisode(id), picked));
+    return this.write(id, { fix: pickFindings(this.deps.checks.ofEpisode(id), picked) });
   }
 
   private renderNext(id: number): void {
     const row = this.get(id);
     if (!this.deps.projects.get(row.projectId).approveScripts && row.visual !== null) {
-      this.render(id);
+      this.render(id, true);
     }
   }
 
   /** 렌더 작업을 넣는다(대본 승인도 이것이다). */
-  render(id: number): Job {
+  render(id: number, auto = false): Job {
     const row = this.get(id);
     if (row.visual === null) {
       throw new TransitionError(`${episodeName(row)}은 아직 대본, 화면이 없습니다.`);
@@ -292,6 +302,7 @@ export class EpisodeService extends EpisodeRecords {
     this.assertNotBusy(row);
     const job = this.deps.submit('RENDER', String(row.projectId), jobTitle(row, '영상 생성'), {
       episodeId: id,
+      ...(auto ? { auto } : {}),
     } satisfies EpisodeJobInput);
     this.update(row, { status: 'RENDERING', jobId: job.id, error: null });
     return job;
@@ -324,12 +335,12 @@ export class EpisodeService extends EpisodeRecords {
   private autoUpload(row: EpisodeRow): void {
     const auto = this.deps.projects.get(row.projectId).autoUpload && (this.deps.youtubeReady?.() ?? false);
     if (auto && row.youtubeId === null) {
-      this.upload(row.id, row.jobId);
+      this.upload(row.id, { renderJobId: row.jobId, auto: true });
     }
   }
 
   /** 유튜브 올리기 작업을 넣는다(다시 올리기도 같다: 새 영상이 생긴다). `renderJobId` 는 자동 이음의 렌더 작업. */
-  upload(id: number, renderJobId: number | null = null): Job {
+  upload(id: number, { renderJobId = null, auto = false }: { readonly renderJobId?: number | null; readonly auto?: boolean } = {}): Job {
     const row = this.get(id);
     if (row.videoSec === null) {
       throw new TransitionError(row.source === 'SCRIPT' ? '업로드할 영상이 아직 없습니다.' : `${row.number}편은 아직 영상이 없습니다.`);
@@ -339,6 +350,7 @@ export class EpisodeService extends EpisodeRecords {
     }
     const job = this.deps.submit('UPLOAD', String(row.projectId), jobTitle(row, '유튜브 업로드'), {
       episodeId: id,
+      ...(auto ? { auto } : {}),
     } satisfies EpisodeJobInput);
     this.update(row, { status: 'UPLOADING', jobId: job.id, error: null });
     return job;

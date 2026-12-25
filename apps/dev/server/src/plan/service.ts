@@ -1,3 +1,4 @@
+import type { AutoGate } from '@forgestead/agent-core/auto/pace.ts';
 import { log } from '@forgestead/agent-core/log.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 
@@ -23,6 +24,8 @@ export interface PlanServiceDeps {
   readonly github: Pick<GitHubClient, 'issue' | 'pullStatus'>;
   readonly projects: Pick<IssueProjects, 'projects' | 'devBranch'>;
   readonly notifications: Pick<Notifications, 'add'>;
+  /** 통합 화면의 배분. 막으면 다음 이슈를 스스로 시작하지 않는다 */
+  readonly pace: Pick<AutoGate, 'hold'>;
   readonly now?: () => number;
 }
 
@@ -111,6 +114,7 @@ export class PlanService {
       state: p.state,
       note: p.note,
       held: p.state === 'PAUSED' && p.heldByUser,
+      waiting: p.state === 'RUNNING' && current?.issueNumber === null ? (this.#d.pace.hold()?.text ?? null) : null,
       finished: issues.filter((i) => i.state === 'DONE' || i.state === 'SKIPPED').length,
       total: issues.length,
       current: current?.title ?? null,
@@ -299,7 +303,7 @@ export class PlanService {
       }
       for (const p of store.inStates(['RUNNING'])) {
         try {
-          await this.#advance(p.id);
+          await this.#advance(p.id, true);
         } catch (e) {
           log.warn(`계획 #${p.id} 확인 실패: ${messageOf(e)}`);
         }
@@ -307,7 +311,8 @@ export class PlanService {
     });
   }
 
-  async #advance(id: number): Promise<void> {
+  /** `auto`: 사용자가 누른 것이 아니다. 배분이 막으면 다음 이슈를 등록하지 않고 다음 확인 때 다시 본다. */
+  async #advance(id: number, auto = false): Promise<void> {
     const { store, notifications } = this.#d;
     for (;;) {
       const p = store.find(id)!;
@@ -321,6 +326,12 @@ export class PlanService {
         return;
       }
       if (cur.issueNumber === null) {
+        if (auto && this.#d.pace.hold() !== null) {
+          if (p.note !== null) {
+            store.update(id, { note: null });
+          }
+          return;
+        }
         await this.#launch(p, cur, all);
         return;
       }

@@ -104,6 +104,8 @@ export const STEP_NAME_MAX = 12;
 
 const ITEM = { id: text(200), title: text(TITLE_MAX), href: path, at: time } as const;
 
+const bool: Check = (v) => (typeof v === 'boolean' ? null : 'true 나 false 여야 합니다');
+
 const steps: Check = (v) =>
   Array.isArray(v) && v.length <= STEP_MAX && v.every((s) => text(STEP_NAME_MAX)(s) === null)
     ? null
@@ -126,7 +128,7 @@ function projects(v: unknown): string[] {
         : fields(p.next, `projects[${i}].next`, {
             text: text(NEXT_MAX),
             href: path,
-            mine: (m) => (typeof m === 'boolean' ? null : 'true 나 false 여야 합니다'),
+            mine: bool,
           })),
     ];
   });
@@ -143,13 +145,21 @@ export function parseStatus(v: unknown): Parsed<Status> {
     ...fields(v.health, 'health', { state: oneOf('ok', 'limited', 'error'), message: orNull(text(MESSAGE_MAX)) }),
     ...list(v.turns, 'turns', LIST_MAX, { ...ITEM, ask: text(ASK_MAX), place: orNull(text(PLACE_MAX)) }),
     ...(v.projects === undefined ? [] : projects(v.projects)),
-    ...list(v.jobs, 'jobs', LIST_MAX, { ...ITEM, state: oneOf('running', 'queued'), place: orNull(text(PLACE_MAX)) }),
+    ...list(v.jobs, 'jobs', LIST_MAX, {
+      ...ITEM,
+      state: oneOf('running', 'queued'),
+      place: orNull(text(PLACE_MAX)),
+      claude: optional(bool),
+    }),
     ...list(v.notices, 'notices', NOTICE_MAX, {
       ...ITEM,
       level: oneOf('ok', 'info', 'warn', 'error'),
       push: orNull(text(30)),
       pushKind: optional(oneOf('confirm', 'done', 'note')),
     }),
+    ...(v.hold === undefined || v.hold === null
+      ? []
+      : fields(v.hold, 'hold', { kind: oneOf('paused', 'usage', 'order'), text: text(MESSAGE_MAX) })),
     ...(v.usage === undefined
       ? []
       : [

@@ -119,6 +119,11 @@ input[type="url"] { flex: 1; min-width: 0; height: 34px; padding: 0 12px; border
 .off .mark svg { width: 24px; height: 24px; }
 .off h1 { font-size: 18px; } .off p { color: var(--muted); margin: 6px 0 18px; } .off .out { text-align: left; }
 
+/* 자동 진행 */
+.pace { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; } .pace h2 { width: 100%; margin: 0; } .pace b { color: var(--text); }
+.facts select { max-width: 100%; height: 34px; padding: 0 10px; border: 1px solid var(--line2); border-radius: 9px; background: var(--surface2); color: var(--text); font: inherit; font-size: 13px; } .facts dd.order { flex-direction: column; align-items: flex-start; }
+.order ol { width: min(220px, 100%); margin: 0; padding-left: 20px; } .order li { height: 38px; line-height: 38px; } .order li .btn { float: right; margin-top: 4px; }
+
 /* 검색 */
 .search { max-width: 860px; margin: 0 auto; }
 .find { display: flex; align-items: center; gap: 12px; height: 52px; margin-bottom: 18px; padding: 0 18px; border-radius: 14px; border: 1px solid var(--line2); background: var(--surface); color: var(--muted); box-shadow: var(--shadow); }

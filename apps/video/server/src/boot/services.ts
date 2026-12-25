@@ -1,4 +1,5 @@
 import type { PlanUsage } from '@forgestead/agent-core/api/usage.ts';
+import { type AutoGate, autoGate } from '@forgestead/agent-core/auto/pace.ts';
 import type { RunClaude } from '@forgestead/agent-core/claude/runner.ts';
 import { JobEvents } from '@forgestead/agent-core/jobs/events.ts';
 import { JobLanes } from '@forgestead/agent-core/jobs/lanes.ts';
@@ -24,6 +25,7 @@ import { asset, episode } from '../db/schema.ts';
 import { RecordEvents } from '../events/record-events.ts';
 import { registerHandlers } from '../jobs/handlers.ts';
 import { CHAT_KIND } from '../jobs/lanes.ts';
+import { heldByPace } from '../jobs/pace.ts';
 import { EpisodeService } from '../lecture/episode-service.ts';
 import { registerLectureHandlers, type RenderEpisode } from '../lecture/lecture-handlers.ts';
 import { produceVideo } from '../lecture/production.ts';
@@ -52,6 +54,8 @@ export interface ServicesOptions {
   readonly program?: RunningProgram;
   /** Claude 구독 사용률(기다리지 않는다). 없으면 모르는 것으로 본다. `main.ts` 가 core `knownPlan` 을 넘긴다. */
   readonly plan?: () => PlanUsage | null;
+  /** 통합 화면의 배분(시험이 바꾼다). 없으면 알림 폴더에서 읽는다. */
+  readonly pace?: AutoGate;
 }
 
 export interface Services {
@@ -90,6 +94,8 @@ export interface Services {
   stop(): Promise<void>;
   /** 마지막에 알던 Claude 구독 사용률. 모르면 null. */
   readonly plan: () => PlanUsage | null;
+  /** 통합 화면의 배분 */
+  readonly pace: AutoGate;
 }
 
 /** 조립: 저장소, 작업 줄, 서비스, 작업 처리기. HTTP 라우트는 `http/app.ts` 가 이 서비스들로 만든다. */
@@ -97,7 +103,8 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
   const db = database.db;
   const jobs = new JobStore(db);
   const jobEvents = new JobEvents();
-  const queue = new JobLanes(db, jobEvents, [[CHAT_KIND]]);
+  const pace = options.pace ?? autoGate('video', config.peers);
+  const queue = new JobLanes(db, jobEvents, [[CHAT_KIND]], { holds: heldByPace(pace) });
   const abortJob = (id: number) => queue.abort(id);
   const records = new RecordEvents();
   const submit = <I>(kind: JobKind, scope: string, title: string, input: I) => queue.submit(kind, scope, title, input);
@@ -205,6 +212,7 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
   });
 
   let started = false;
+  let stopPace = () => {};
   return {
     config,
     jobs,
@@ -227,6 +235,7 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     maintain,
     program,
     plan: options.plan ?? (() => null),
+    pace,
     busy: () => queue.runningCount() + (maintain.busy() ? 1 : 0),
     start() {
       if (started) {
@@ -235,6 +244,11 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
       started = true;
       maintain.start();
       publishWatch.start();
+      stopPace = pace.watch(() => {
+        queue.wake();
+        // 화면이 줄의 상태를 다시 읽게 한다
+        jobEvents.publish({ type: 'queue', status: queue.status() });
+      });
       // 채팅은 끊긴 작업에 맞춰 기록을 정리한 뒤에 돈다
       queue.start((interrupted) => {
         if (interrupted.length > 0) {
@@ -267,6 +281,7 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
       });
     },
     async stop() {
+      stopPace();
       publishWatch.stop();
       await Promise.all([queue.close(), maintain.close()]);
     },

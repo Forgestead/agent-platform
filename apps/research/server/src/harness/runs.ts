@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { hoursText, inHours } from '@forgestead/agent-core/auto/rules.ts';
 import { log } from '@forgestead/agent-core/log.ts';
 
 import { type Disturbance, RUN_KIND_LABELS, RUN_PURPOSE_LABELS, type RunKind, type RunPurpose, type SeriesLine } from '../api/harness.ts';
@@ -10,7 +11,6 @@ import { disturbances, type Probe } from '../machine/probe.ts';
 import { type Executor, executorFrom, type RunHandle, type RunSpec } from './executor.ts';
 import type { GitOps } from './git.ts';
 import { buildCommand, type ExperimentProfile, EXPERIMENTS, parseProfiles, totalCells } from './governance.ts';
-import { hoursText, inHours } from './loop-progress.ts';
 import { ReadySignal, untilReady } from './run-ready.ts';
 import type { HarnessStore } from './store.ts';
 

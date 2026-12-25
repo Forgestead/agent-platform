@@ -1,3 +1,4 @@
+import { type AutoGate, OPEN_GATE } from '@forgestead/agent-core/auto/pace.ts';
 import { log } from '@forgestead/agent-core/log.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { isDue } from '@forgestead/agent-core/platform/timetable.ts';
@@ -16,17 +17,20 @@ export class RoutineService {
   readonly #store: RoutineStore;
   readonly #research: Pick<ResearchService, 'enabled' | 'submit'>;
   readonly #notifications: Pick<Notifications, 'add'>;
+  readonly #pace: Pick<AutoGate, 'hold'>;
   readonly #now: () => number;
 
   constructor(
     store: RoutineStore,
     research: Pick<ResearchService, 'enabled' | 'submit'>,
     notifications: Pick<Notifications, 'add'>,
+    pace: Pick<AutoGate, 'hold'> = OPEN_GATE,
     now: () => number = Date.now,
   ) {
     this.#store = store;
     this.#research = research;
     this.#notifications = notifications;
+    this.#pace = pace;
     this.#now = now;
   }
 
@@ -65,7 +69,8 @@ export class RoutineService {
 
   /** 주기 작업(1분). 앞 실행이 끝난 뒤 다음을 걸므로 겹치지 않는다(`platform/schedule.ts` 의 `repeat`). */
   async tick(): Promise<void> {
-    if (!this.#research.enabled) {
+    // 배분이 막으면 풀린 뒤에 오늘 치를 실행한다
+    if (!this.#research.enabled || this.#pace.hold() !== null) {
       return;
     }
     const now = new Date(this.#now());

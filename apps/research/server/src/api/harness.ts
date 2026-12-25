@@ -1,7 +1,10 @@
 /**
  * 연구 하네스(에이전트 아홉 역할이 연구 저장소에 작업마다 PR 을 올리는 흐름)의 서버, 화면 공용 상수와 응답 모양.
- * 이 파일은 아무것도 가져오지 않는다(화면 빌드가 그대로 묶는다).
+ * 이 파일은 모양(type)만 가져온다(화면 빌드가 그대로 묶는다).
  */
+import type { HourRange, PaceKind } from '@forgestead/agent-core/api/auto.ts';
+
+export type { HourRange };
 
 /** 역할 아홉. manager 는 대화와 조율, verifier 는 검증, auditor 는 진행 점검과 확인 자료, reviewer 는 원고 점검, 나머지는 작업자다. */
 export const ROLES = [
@@ -570,11 +573,6 @@ export const MAX_DAILY_ROUNDS = 50;
 export const CHANGE_AFTER = 2;
 export const STOP_AFTER = 3;
 
-/** 하루 중의 시간대(시). from 이 to 보다 크면 밤을 넘긴다. */
-export interface HourRange {
-  readonly from: number;
-  readonly to: number;
-}
 export type RoleModels = Readonly<Partial<Record<Role, string>>>;
 
 /**
@@ -609,7 +607,8 @@ export interface RoundView {
 }
 
 /** 다음 바퀴를 시작하지 않는 까닭. */
-export type LoopHold = 'limit' | 'hours' | 'usage' | 'idle' | 'failed';
+/** `shell-*` 는 통합 화면의 배분이 막은 것 */
+export type LoopHold = 'limit' | 'hours' | 'usage' | 'idle' | 'failed' | `shell-${PaceKind}`;
 export interface LoopView {
   readonly mode: AutoMode;
   readonly dailyRounds: number;

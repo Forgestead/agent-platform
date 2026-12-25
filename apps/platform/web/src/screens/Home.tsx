@@ -8,6 +8,7 @@ import { Empty, Head, Icon, PlatformIcon, PlatformName, Who } from '../ui/bits.t
 import { PlatformCards } from './HomePlatforms.tsx';
 import { Projects } from './HomeProjects.tsx';
 import { MobileCard, WeekCard } from './HomeSide.tsx';
+import { PaceCard } from './Pace.tsx';
 
 const RECENT = 8;
 const CHECK_ICON = 'M5 12.5l4.5 4.5L19 7.5';
@@ -72,6 +73,7 @@ export function Home({ view, now }: { readonly view: OverviewView; readonly now:
         </div>
         <div className="side">
           <Jobs jobs={jobs} now={now} />
+          {installed ? <PaceCard view={view} /> : null}
           <ClaudeCard view={view} usage={usageOf(view, now)} now={now} />
           {installed ? <WeekCard view={view} now={now} /> : null}
           <MobileCard now={now} />

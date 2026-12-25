@@ -36,6 +36,7 @@ const EMPTY: StatusInput = {
   maintain: { enabled: false, reason: '' },
   inbox: [],
   plan: null,
+  hold: null,
 };
 const session = (id: number, state: string, flags: Partial<IssueSessionView>): IssueSessionView =>
   ({
@@ -153,6 +154,7 @@ describe('상태', () => {
       state,
       note: null,
       held: false,
+      waiting: null,
       finished: 0,
       total: 2,
       current: null,

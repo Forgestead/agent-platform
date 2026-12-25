@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import type { AutoGate } from '@forgestead/agent-core/auto/pace.ts';
 import type { ClaudeRunRequest } from '@forgestead/agent-core/claude/runner.ts';
 import type { PeerOptions } from '@forgestead/agent-core/platform/peers.ts';
 import { type FakeReply, type FakeRunner, fakeRunner, type FakeTools } from '@forgestead/agent-core/testing/fake-claude.ts';
@@ -36,6 +37,8 @@ export interface HarnessOptions {
   readonly renderEpisode?: RenderEpisode;
   /** Google API(유튜브) 가짜. 주지 않으면 부를 때 실패한다(시험은 실제 Google 을 부르지 않는다). */
   readonly fetch?: FetchLike;
+  /** 통합 화면의 배분. 주지 않으면 막지 않는다. */
+  readonly pace?: AutoGate;
 }
 
 async function passCheck(_req: ClaudeRunRequest, tools: FakeTools): Promise<void> {
@@ -56,7 +59,12 @@ export function harness(options: HarnessOptions = {}): Harness {
   const renderEpisode: RenderEpisode =
     options.renderEpisode ?? (() => Promise.reject(new Error('시험에는 렌더러가 없습니다(harness 의 renderEpisode).')));
   const fetcher: FetchLike = options.fetch ?? ((url) => Promise.reject(new Error(`시험에서 바깥 주소를 부르지 않습니다: ${url}`)));
-  const services = createServices(config, database, { runClaude: runner.run, renderEpisode, fetch: fetcher });
+  const services = createServices(config, database, {
+    runClaude: runner.run,
+    renderEpisode,
+    fetch: fetcher,
+    ...(options.pace ? { pace: options.pace } : {}),
+  });
   if (options.start === true) {
     services.start();
   }

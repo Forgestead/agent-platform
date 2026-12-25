@@ -8,6 +8,7 @@ import { JOB_KIND_LABELS, STAGE_LABELS, type StageName, STAGES } from '../api/st
 import type { ProjectSummary } from '../api/types.ts';
 import type { Services } from '../boot/services.ts';
 import type { ProjectRow } from '../db/schema.ts';
+import { usesClaude } from '../jobs/pace.ts';
 import { stageOf } from '../jobs/views.ts';
 import type { EpisodeJobInput } from '../lecture/episode-service.ts';
 import { needsLook } from '../project/progress.ts';
@@ -31,6 +32,7 @@ export function shellStatus(s: Services): Status {
       at: ((running ? j.startedAt : null) ?? j.createdAt).toISOString(),
       state: running ? 'running' : 'queued',
       place: names.get(j.scope) ?? null,
+      ...(usesClaude(j.kind) ? {} : { claude: false }),
     };
   });
   const maintain = s.maintain.overview(1);
@@ -50,6 +52,7 @@ export function shellStatus(s: Services): Status {
   const paused = queue.pausedUntil === null ? undefined : queue;
   const plan = s.plan();
   return buildStatus({
+    hold: s.pace.hold(),
     health: {
       state: paused === undefined ? 'ok' : 'limited',
       message: paused === undefined ? null : (paused.pauseReason ?? '사용량 한도로 쉬는 중입니다.'),

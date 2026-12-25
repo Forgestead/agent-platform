@@ -17,6 +17,7 @@ import { createHandler } from './http/app.ts';
 import { startMobile } from './mobile/start.ts';
 import { Notices } from './notices.ts';
 import { Overview } from './overview.ts';
+import { Pacer } from './pace/pacer.ts';
 import { Installer } from './platforms/installer.ts';
 import { Manifests } from './platforms/manifests.ts';
 import { findPrograms } from './platforms/programs.ts';
@@ -63,6 +64,7 @@ async function main(): Promise<void> {
     releases: sourceRoot === null ? new GitHubReleases({ token: config.token }) : null,
   });
   const manifests = new Manifests();
+  const pacer = new Pacer({ home: config.home, runDir: peers.runDir, settings, list: () => supervisor.list() });
   const mobile = startMobile({
     home: config.home,
     port: config.phonePort,
@@ -79,6 +81,7 @@ async function main(): Promise<void> {
       supervisor,
       overview: new Overview(() => supervisor.list(), manifests, notices),
       search: new Search(() => supervisor.list(), manifests),
+      pacer,
       claude: new Claude(claudeDeps(config.claudeExecutable)),
       mobile: mobile.manage,
       installer,
@@ -89,6 +92,7 @@ async function main(): Promise<void> {
     [
       { name: '모바일 연동', run: () => mobile.close() },
       { name: '설치', run: () => installer.close() },
+      { name: '사용량 배분', run: () => pacer.close() },
       { name: '플랫폼', run: () => supervisor.close() },
       { name: '설정', run: () => settings.flush() },
       { name: '알림', run: () => notices.flush() },
@@ -105,6 +109,7 @@ async function main(): Promise<void> {
   process.on('SIGTERM', () => void shutdown(0));
   log.info(`Forgestead ${pkg.version}: http://127.0.0.1:${listener.port}/ (홈: ${config.home}, 플랫폼: ${config.platformsDir})`);
   await installer.open();
+  await pacer.open();
   await supervisor.open();
 }
 

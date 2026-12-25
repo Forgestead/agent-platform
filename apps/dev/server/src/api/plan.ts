@@ -34,6 +34,8 @@ export interface PlanRow {
   readonly note: string | null;
   /** 사용자가 스스로 일시정지했다 */
   readonly held: boolean;
+  /** 다음 이슈를 아직 시작하지 않는 이유(통합 화면의 배분). 없으면 null */
+  readonly waiting: string | null;
   /** 끝났거나 건너뛴 이슈 수 */
   readonly finished: number;
   readonly total: number;

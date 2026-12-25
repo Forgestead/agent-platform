@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 
+import { autoGate } from '@forgestead/agent-core/auto/pace.ts';
 import type { EnvMap } from '@forgestead/agent-core/config/env.ts';
 import { peerRoutes } from '@forgestead/agent-core/http/peer-routes.ts';
 import { log } from '@forgestead/agent-core/log.ts';
@@ -222,13 +223,16 @@ export function createServices(given: AppConfig, database: AppDatabase, options:
     attachments: new ImageAttachments(resolve(config.home, config.issue.workDir, 'research-attach')),
     onPlanDraft: () => void plans.tick(),
   });
+  // ── 통합 화면의 배분: 막는 동안에는 계획의 다음 이슈와 루틴을 스스로 시작하지 않는다
+  const pace = autoGate('dev', config.peers);
   // ── 계획: 목표를 조사로 이슈로 나누고, 승인하면 이슈 에이전트가 하나씩 진행한다
-  const plans = new PlanService({ store: new PlanStore(db), research, issues, sessions, github, projects, notifications });
+  const plans = new PlanService({ store: new PlanStore(db), research, issues, sessions, github, projects, notifications, pace });
   let stopPlans: (() => void) | null = null;
+  let stopPace: (() => void) | null = null;
   // ── 배포와 점검: 병합 뒤의 결과를 확인하고, 고칠 것을 이슈 후보로 모은다
   const watch = new WatchService({ store: new CandidateStore(db), issues, sessions, github, projects, notifications });
   let stopWatch: (() => void) | null = null;
-  const routines = new RoutineService(new RoutineStore(db), research, notifications);
+  const routines = new RoutineService(new RoutineStore(db), research, notifications, pace);
 
   // ── 작업 공간: 사용자가 등록한 폴더에서 바로 일한다(저장소·GitHub 불필요). 이벤트 버스만 함께 쓴다.
   const workspaceStore = new WorkspaceStore(db);
@@ -362,6 +366,7 @@ export function createServices(given: AppConfig, database: AppDatabase, options:
         () => {
           const spaces = workspaces.overview();
           return shellStatus({
+            hold: pace.hold(),
             limit: usage.limitInfo(),
             sessions: issues.enabled() ? issues.recentLight(200).map(sessionView) : [],
             busyIds: issues.busySessionIds(),
@@ -393,6 +398,7 @@ export function createServices(given: AppConfig, database: AppDatabase, options:
       maintain.start();
       issueScheduler.start();
       researchScheduler.start();
+      stopPace ??= pace.watch(() => void plans.tick());
       stopPlans ??= repeat('계획', () => plans.tick(), { initialDelayMs: 20_000, delayMs: 60_000 });
       stopWatch ??= repeat('배포와 점검', () => watch.tick(), { initialDelayMs: 40_000, delayMs: 60_000 });
       // 시작 알림: 알림함에 「Dev Agent 시작됨」
@@ -401,6 +407,8 @@ export function createServices(given: AppConfig, database: AppDatabase, options:
     stop() {
       issueScheduler.stop();
       researchScheduler.stop();
+      stopPace?.();
+      stopPace = null;
       stopPlans?.();
       stopPlans = null;
       stopWatch?.();

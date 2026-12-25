@@ -23,6 +23,11 @@ export type JobHandler = (job: Job, ctx: JobContext) => Promise<unknown>;
 
 export interface JobQueueOptions {
   readonly now?: () => number;
+  /**
+   * 지금은 시작하지 않을 작업(자동으로 이어진 작업을 통합 화면의 배분이 막았을 때). 줄에 그대로 두고 뒤의 작업을 먼저 돌린다.
+   * 답이 바뀌면 `wake` 를 부른다.
+   */
+  readonly holds?: (job: Job) => boolean;
 }
 
 /** 중단된 작업의 오류 글. */
@@ -50,6 +55,7 @@ export class JobQueue {
   readonly #store: JobStore;
   readonly #events: JobEvents;
   readonly #now: () => number;
+  readonly #holds: ((job: Job) => boolean) | undefined;
   readonly #handlers = new Map<string, JobHandler>();
   #started = false;
   #closed = false;
@@ -64,6 +70,7 @@ export class JobQueue {
     this.#store = store;
     this.#events = events;
     this.#now = options.now ?? Date.now;
+    this.#holds = options.holds;
   }
 
   /** 종류마다 처리기를 하나 둔다(다시 부르면 바꾼다). */
@@ -145,6 +152,11 @@ export class JobQueue {
     this.#kick();
   }
 
+  /** 막아 두었던 작업(`holds`)을 다시 본다. */
+  wake(): void {
+    this.#kick();
+  }
+
   /** 도는 작업이 없고 더 돌릴 것이 없을 때(줄이 비었거나 멈췄거나 시작 전·닫힘) 풀린다. */
   idle(): Promise<void> {
     if (this.#isIdle()) {
@@ -172,7 +184,7 @@ export class JobQueue {
     }
     let next: Job | null;
     try {
-      next = this.#store.nextQueued();
+      next = this.#store.nextQueued(this.#holds);
       if (next !== null && !this.#store.markRunning(next.id)) {
         next = null;
       }
@@ -400,7 +412,7 @@ export class JobQueue {
       return true;
     }
     try {
-      return this.#store.queuedCount() === 0;
+      return this.#store.nextQueued(this.#holds) === null;
     } catch (e) {
       // 줄 선 수를 읽지 못하면(DB 잠김 등) 더 돌릴 수 없으니 쉬는 것으로 본다 — 기다리는 쪽(종료 등)을 묶어 두지 않는다.
       // 줄 선 작업은 그대로 남아 다음에 줄을 돌릴 때(submit·resume·다음 기동) 돈다
