@@ -1,10 +1,11 @@
 import type { OverviewView, TodoView } from '@api/views.ts';
+import { SendButton } from '@forgestead/ui/send/SendButton.tsx';
 import { type FormEvent, useState } from 'react';
 
 import { api, errorText } from '../../lib/api.ts';
 import { useFlash } from '../../lib/flash.ts';
 import { Empty } from '../../ui/bits.tsx';
-import { ListCheck, Plus, Sparkle, Trash } from '../../ui/icons.tsx';
+import { ListCheck, Plus, Send, Sparkle, Trash } from '../../ui/icons.tsx';
 import { toast } from '../../ui/toast.tsx';
 import { TODO_LIMIT, visibleTodos } from './todo-list.ts';
 
@@ -13,10 +14,12 @@ const MAX = 200;
 /** 다음 할 일: 체크, 직접 추가, 지우기. Claude 가 남긴 것과 사람이 적은 것을 칩으로 가른다. 끝낸 일은 접어 둔다. */
 export function TodosCard({
   projectId,
+  projectName,
   todos,
   onChange,
 }: {
   readonly projectId: number;
+  readonly projectName: string;
   readonly todos: readonly TodoView[];
   readonly onChange: (fn: (d: OverviewView) => OverviewView) => void;
 }) {
@@ -100,7 +103,13 @@ export function TodosCard({
         <>
           <ul className="todos" id={`todos-open-${projectId}`}>
             {shown.map((t) => (
-              <TodoItem key={t.id} t={t} onDone={(v) => void setDone(t, v)} onRemove={() => void remove(t)} />
+              <TodoItem
+                key={t.id}
+                t={t}
+                from={`연구 「${projectName}」`}
+                onDone={(v) => void setDone(t, v)}
+                onRemove={() => void remove(t)}
+              />
             ))}
           </ul>
           {hidden > 0 || (expanded && open.length > TODO_LIMIT) ? (
@@ -120,7 +129,7 @@ export function TodosCard({
               <summary>끝낸 일 {done.length}개</summary>
               <ul className="todos fold-body">
                 {done.map((t) => (
-                  <TodoItem key={t.id} t={t} onDone={(v) => void setDone(t, v)} onRemove={() => void remove(t)} />
+                  <TodoItem key={t.id} t={t} from={null} onDone={(v) => void setDone(t, v)} onRemove={() => void remove(t)} />
                 ))}
               </ul>
             </details>
@@ -131,7 +140,17 @@ export function TodosCard({
   );
 }
 
-function TodoItem({ t, onDone, onRemove }: { readonly t: TodoView; readonly onDone: (v: boolean) => void; readonly onRemove: () => void }) {
+function TodoItem({
+  t,
+  from,
+  onDone,
+  onRemove,
+}: {
+  readonly t: TodoView;
+  /** 이슈 후보로 보낼 때 적을 곳. 끝낸 일이면 null */ readonly from: string | null;
+  readonly onDone: (v: boolean) => void;
+  readonly onRemove: () => void;
+}) {
   const flashOn = useFlash([`todo:${t.id}`]);
   return (
     <li className={`todo${t.done ? ' done' : ''}${flashOn ? ' flash-row' : ''}`}>
@@ -147,6 +166,17 @@ function TodoItem({ t, onDone, onRemove }: { readonly t: TodoView; readonly onDo
         <span className="chip sm" title="직접 적은 할 일">
           나
         </span>
+      )}
+      {from === null ? null : (
+        <SendButton
+          kind="issue"
+          label="이슈 후보로 보내기"
+          className="icon-btn bare sm"
+          describe={`할 일 「${t.text}」 이슈 후보로 보내기`}
+          draft={() => ({ title: t.text, body: t.text, from })}
+        >
+          <Send size={13} />
+        </SendButton>
       )}
       <button type="button" className="icon-btn bare sm danger" aria-label={`할 일 「${t.text}」 삭제`} onClick={onRemove}>
         <Trash size={13} />

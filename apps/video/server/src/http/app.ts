@@ -18,6 +18,7 @@ import { jobRoutes } from './job-routes.ts';
 import { lectureRoutes } from './lecture-routes.ts';
 import { productionRoutes } from './production-routes.ts';
 import { projectRoutes } from './project-routes.ts';
+import { receiveRoutes } from './receive-routes.ts';
 import { errorBody, errorResponse } from './respond.ts';
 import { settingsRoutes } from './settings-routes.ts';
 import { shellRoutes } from './shell-routes.ts';
@@ -72,6 +73,7 @@ function createApp(s: Services, exit: (code: number) => void): Hono {
     chatRoutes(s),
     youtubeRoutes(s),
     settingsRoutes(s),
+    receiveRoutes(s),
     // 통합 틀이 읽는 소개서와 상태
     shellRoutes(
       s.config.version,

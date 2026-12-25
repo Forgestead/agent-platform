@@ -43,7 +43,8 @@ export interface ProjectWatch {
   readonly unreadable: readonly Unreadable[];
 }
 
-export type CandidateKind = 'deploy' | 'ci' | 'dependency';
+/** `sent`: 다른 플랫폼이 보냈다 */
+export type CandidateKind = 'deploy' | 'ci' | 'dependency' | 'sent';
 
 /** GitHub 에 등록하지 않은 이슈 후보. 사용자가 고르면 등록하고 이슈 에이전트가 진행한다. */
 export interface CandidateView {
@@ -54,6 +55,8 @@ export interface CandidateView {
   /** 등록할 이슈 본문(마크다운) */
   readonly body: string;
   readonly url: string | null;
+  /** 다른 플랫폼이 보냈으면 그곳(`연구 「캐시 정책」`). GitHub 에 올리는 본문에는 넣지 않는다 */
+  readonly from: string | null;
   readonly at: string;
 }
 

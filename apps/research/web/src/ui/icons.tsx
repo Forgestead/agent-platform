@@ -244,3 +244,9 @@ export const Queue = ({ size = 15 }: P) => (
     <circle cx="18" cy="16" r="3" />
   </Svg>
 );
+export const Video = ({ size = 14 }: P) => (
+  <Svg size={size}>
+    <rect x="3" y="5" width="13" height="14" rx="2" />
+    <path d="M16 10l5-3v10l-5-3z" />
+  </Svg>
+);

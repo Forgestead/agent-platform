@@ -4,10 +4,11 @@ import { appUrl, localPath, readBase } from '../src/base.ts';
 import { buildStatus, clip, latest, nextTurn } from '../src/build.ts';
 import { buildSearch, type SearchDoc } from '../src/build-search.ts';
 import { compatibility, CONTRACT_VERSION, type Manifest, validPlatformId } from '../src/manifest.ts';
-import { LIST_MAX, parseManifest, parseSearch, parseStatus } from '../src/parse.ts';
+import { LIST_MAX, parseManifest, parseReceive, parseSearch, parseStatus } from '../src/parse.ts';
 import { blockedOnPhone, matches, validPattern } from '../src/phone.ts';
 import { HITS_MAX, searchTerms, SNIPPET_MAX } from '../src/search.ts';
 import type { Project, Status } from '../src/status.ts';
+import { parseTransfer, type Transfer, TRANSFER_BODY_MAX } from '../src/transfer.ts';
 
 const manifest: Manifest = {
   contract: CONTRACT_VERSION,
@@ -293,5 +294,26 @@ describe('검색', () => {
       ok: false,
       problems: ['hits[0].href: `/` 로 시작하는 경로여야 합니다'],
     });
+  });
+});
+
+describe('보내기', () => {
+  const data = { kind: 'issue', title: ' 제목 ', body: '내용', place: 'acme/shop', from: '연구 「캐시」' };
+
+  test('받은 내용을 다듬고, 꼴이 다르면 이유를 준다', () => {
+    expect(parseTransfer(JSON.stringify(data))).toEqual({ ...data, title: '제목' } as Transfer);
+    expect(parseTransfer(JSON.stringify({ ...data, place: undefined }))).toMatchObject({ place: null });
+    for (const bad of ['', 'null', '[]', JSON.stringify({ ...data, kind: 'mail' }), JSON.stringify({ ...data, place: 3 })]) {
+      expect(parseTransfer(bad)).toBe('보낸 내용을 읽지 못했습니다.');
+    }
+    expect(parseTransfer(JSON.stringify({ ...data, title: '  ' }))).toContain('제목은');
+    expect(parseTransfer(JSON.stringify({ ...data, body: 'x'.repeat(TRANSFER_BODY_MAX + 1) }))).toContain('내용은');
+  });
+
+  test('받을 자리는 이름의 목록이거나 없다', () => {
+    expect(parseReceive({ places: null, blocked: null }).ok).toBe(true);
+    expect(parseReceive({ places: ['acme/shop'], blocked: null }).ok).toBe(true);
+    expect(parseReceive({ places: [3], blocked: null }).ok).toBe(false);
+    expect(parseReceive({ blocked: null }).ok).toBe(false);
   });
 });

@@ -8,6 +8,7 @@ export const CANDIDATE_BADGE: Readonly<Record<CandidateKind, readonly [string, s
   deploy: ['err', '배포'],
   ci: ['err', 'CI'],
   dependency: ['info', '의존성'],
+  sent: ['info', '보낸 일'],
 };
 
 export interface Chip {

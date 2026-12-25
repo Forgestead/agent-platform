@@ -1,5 +1,6 @@
 import type { EpisodeView, VideoStats } from '@api/lecture.ts';
 import { appUrl } from '@forgestead/contract/base.ts';
+import { SendButton } from '@forgestead/ui/send/SendButton.tsx';
 import { useState } from 'react';
 
 import { api } from '../../lib/api.ts';
@@ -103,7 +104,20 @@ export function EpisodeCard({
         {ep.videoSec !== null && <span>영상 {seconds(Math.round(ep.videoSec))}</span>}
         {!upload && !single && ep.covers.length > 0 && <span>다루는 내용: {ep.covers.join(', ')}</span>}
       </div>
-      {ep.error !== null && ep.status === 'FAILED' && <div className="callout err">{ep.error}</div>}
+      {ep.error !== null && ep.status === 'FAILED' && (
+        <div className="callout err ep-failed">
+          <span>{ep.error}</span>
+          <SendButton
+            kind="issue"
+            label="이슈 후보로 보내기"
+            draft={() => ({
+              title: `영상 제작 실패: ${ep.title}`,
+              body: `영상 플랫폼에서 「${ep.title}」 제작이 실패했습니다.\n\n${ep.error}`,
+              from: `영상 「${ep.title}」`,
+            })}
+          />
+        </div>
+      )}
       {upload && ep.youtube?.thumbnailError != null && (
         <div className="callout warn">썸네일을 적용하지 못했습니다: {ep.youtube.thumbnailError}</div>
       )}

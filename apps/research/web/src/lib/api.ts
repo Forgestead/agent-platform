@@ -58,6 +58,7 @@ import type {
   ReferenceGitView,
   ReferenceView,
   ResearchMdView,
+  StudyResults,
   SystemView,
   TextView,
   TodoView,
@@ -173,6 +174,8 @@ export const api = {
     remove: (id: number) => call<{ ok: boolean }>('DELETE', `/api/projects/${id}`),
     close: (id: number, as: CloseReason, note: string) => post<ProjectView>(`/api/projects/${id}/close`, { as, note }),
     reopen: (id: number) => post<ProjectView>(`/api/projects/${id}/reopen`),
+    /** 다른 플랫폼에 보낼 연구 결과 */
+    results: (id: number) => get<StudyResults>(`/api/projects/${id}/results`),
     overview: (id: number, signal?: AbortSignal) => get<OverviewView>(`/api/projects/${id}/overview`, signal),
     researchMd: (id: number) => get<ResearchMdView>(`/api/projects/${id}/research-md`),
     saveResearchMd: (id: number, text: string) => call<ResearchMdView>('PUT', `/api/projects/${id}/research-md`, { text }),

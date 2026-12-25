@@ -2,6 +2,7 @@ import { type PlatformId, PLATFORMS } from '@forgestead/agent-core/api/peers.ts'
 import { type AccessRules, checkAccess, fromPage } from '@forgestead/agent-core/http/access-control.ts';
 import { errorBody, errorResponse, NotFoundError } from '@forgestead/agent-core/http/respond.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
+import { RECEIVERS_PATH, type ReceiversView } from '@forgestead/contract/transfer.ts';
 import { Hono } from 'hono';
 
 import type { PlatformsView, PlatformView } from '../api/platforms.ts';
@@ -19,6 +20,8 @@ export interface AppDeps {
   readonly supervisor: Supervisor;
   readonly overview: Overview;
   readonly search: Search;
+  /** 그 종류를 받는 플랫폼(receivers.ts) */
+  readonly receivers: (kind: string) => Promise<ReceiversView>;
   readonly pacer: Pacer;
   readonly claude: Claude;
   /** 모바일 연동의 관리 API */
@@ -54,7 +57,7 @@ export function platformOf(pathname: string): PlatformId | null {
   return PLATFORMS.find((p) => p.id === first)?.id ?? null;
 }
 
-function shellApi({ supervisor, overview, search, pacer, claude, mobile, installer }: AppDeps): Hono {
+function shellApi({ supervisor, overview, search, receivers, pacer, claude, mobile, installer }: AppDeps): Hono {
   const app = new Hono();
   // 켜고 끄는 일은 화면에서만 한다. 플랫폼 안에서 도는 Claude 가 curl 로 다른 플랫폼을 끄지 못하게
   app.use('/api/*', async (c, next) => {
@@ -66,6 +69,7 @@ function shellApi({ supervisor, overview, search, pacer, claude, mobile, install
   app.get('/api/platforms', (c) => c.json({ platforms: supervisor.list() } satisfies PlatformsView));
   app.get('/api/overview', async (c) => c.json(await overview.view()));
   app.get('/api/search', async (c) => c.json(await search.find(c.req.query('q') ?? '')));
+  app.get(RECEIVERS_PATH, async (c) => c.json(await receivers(c.req.query('kind') ?? '')));
   app.get('/api/pace', (c) => c.json(pacer.view()));
   app.put('/api/pace', async (c) => c.json(await pacer.set(parseRules(await c.req.json().catch(() => null)))));
   app.put('/api/platforms/:id', async (c) => {

@@ -1,4 +1,4 @@
-import { realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
@@ -7,7 +7,8 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 import pkg from '../package.json' with { type: 'json' };
 import { tinyPdf } from '../scripts/tiny-pdf.ts';
 import { CHAT_RUN_WINDOWS_REASON } from '../src/api/research.ts';
-import type { ErrorBody, OverviewView, ProjectView, ResearchMdView, SystemView, TodoView } from '../src/api/views.ts';
+import type { ErrorBody, OverviewView, ProjectView, ResearchMdView, StudyResults, SystemView, TodoView } from '../src/api/views.ts';
+import { experimentDir } from '../src/experiment/plan-md.ts';
 import { type HttpRig, httpRig } from './support/http.ts';
 
 let rig: HttpRig;
@@ -313,4 +314,43 @@ test('화면 앱: /와 탭 주소는 index.html, 없는 API는 JSON 404, 없는 
   expect(await api.json()).toEqual({ ok: false, result: expect.stringContaining('없는 API') });
   expect((await rig.call('GET', '/assets/none.js')).status).toBe(404);
   expect((await rig.call('GET', '/api/projects/abc/overview')).status).toBe(400);
+});
+
+test('다른 플랫폼에 보낼 결과: 끝난 실험과 발견, 있는 그림만 싣는다', async () => {
+  const p = await rig.project();
+  const get = () => rig.json<StudyResults>('GET', `/api/projects/${p.id}/results`);
+  expect(await get()).toMatchObject({ body: '', figures: [] });
+
+  const plan = (title: string) => ({
+    title,
+    hypothesis: 'LRU 가 빠르다',
+    steps: ['a'],
+    commands: [],
+    metrics: ['p95'],
+    estimatedMinutes: 5,
+  });
+  const done = rig.s.experiments.propose(p.id, plan('캐시 비교'));
+  rig.s.experiments.propose(p.id, plan('아직 안 한 실험'));
+  rig.s.experiments.approve(done.id);
+  rig.s.experiments.markRunning(done.id, 1);
+  const dir = join(p.root, experimentDir(done));
+  mkdirSync(dir, { recursive: true });
+  for (const name of ['plot.png', 'gone.png', 'out.csv']) {
+    writeFileSync(join(dir, name), 'x');
+  }
+  rig.s.experiments.recordResult(p.id, {
+    experimentId: done.id,
+    status: 'SUCCESS',
+    metrics: [{ name: 'p95', value: 12 }],
+    conclusion: 'LRU 가 빨랐다',
+    verdict: 'SUPPORTED',
+    artifacts: ['plot.png', 'gone.png', 'out.csv'],
+    reproduction: { commands: ['x'], environment: ['y'] },
+  });
+  rmSync(join(dir, 'gone.png'));
+  const got = await get();
+  expect(got.figures).toEqual([`${experimentDir(done)}/plot.png`]);
+  expect(got.body).toContain('### 캐시 비교');
+  expect(got.body).toContain('- 결론: LRU 가 빨랐다');
+  expect(got.body).not.toContain('아직 안 한 실험');
 });

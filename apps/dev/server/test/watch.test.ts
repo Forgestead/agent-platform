@@ -238,6 +238,22 @@ describe('이슈 후보', () => {
     expect(service.pick(id)).rejects.toThrow('이미 처리했거나');
   });
 
+  test('다른 플랫폼이 보낸 일은 고를 때까지 남고, 보낸 곳은 등록할 본문에 넣지 않는다', async () => {
+    const sent = { kind: 'issue', title: '캐시 정책 적용', body: 'LRU 로 바꾼다', place: REPO, from: '연구 「캐시」' } as const;
+    expect(service.receiveOptions()).toEqual({ places: [REPO], blocked: null });
+    await service.receive(sent);
+    expect(service.receive(sent)).rejects.toThrow('이미 보낸');
+    expect(service.receive({ ...sent, place: 'acme/other' })).rejects.toThrow('대상 프로젝트');
+    await check();
+    const [c] = service.overview().candidates;
+    expect(c).toMatchObject({ kind: 'sent', title: sent.title, from: sent.from });
+    expect(created).toEqual([]);
+    await service.pick(c!.id);
+    expect(created).toEqual([{ title: sent.title, body: sent.body, start: true }]);
+    await service.receive(sent);
+    expect(candidates()).toEqual([sent.title]);
+  });
+
   test('실패가 이어지면 후보 하나를 새 실행으로 고치고, 성공하면 없앤다', async () => {
     runs = [run(7, 'failed')];
     await check();
