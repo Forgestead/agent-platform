@@ -120,7 +120,7 @@ test('TC-031 ① 실제 서버 응답(토큰 없음): 토큰 안내·대상 ★�
   await page.waitForLoadState('networkidle');
   expect(requests, '창이 닫힌 동안 요청 없음').toHaveLength(0);
   await ui.locator('#btnList').click();
-  await expect(ui.locator('#ilNote')).toContainText('GITHUB_TOKEN');
+  await expect(ui.locator('#ilNote')).toContainText('GitHub 토큰이 없습니다');
   const sample = ui.locator('#ilRepos .ilx-repo', { hasText: SAMPLE });
   await expect(sample).toContainText('★');
   await shot(page, testInfo, 'repos-no-token');

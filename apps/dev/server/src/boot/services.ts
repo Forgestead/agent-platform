@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 
+import type { EnvMap } from '@forgestead/agent-core/config/env.ts';
 import { peerRoutes } from '@forgestead/agent-core/http/peer-routes.ts';
 import { log } from '@forgestead/agent-core/log.ts';
 import { supervised } from '@forgestead/agent-core/platform/run-mode.ts';
@@ -9,11 +10,13 @@ import type { Hono } from 'hono';
 import { ClaudeSdkAgent } from '../agent/claude/sdk-agent.ts';
 import { ImageAttachments } from '../attach/images.ts';
 import type { AppConfig } from '../config/config.ts';
+import { GitHubSwitch } from '../config/github-connection.ts';
 import { devSelf } from '../config/peers.ts';
 import type { AppDatabase } from '../db/open.ts';
 import { agentSettingsRoutes } from '../http/agent-settings-routes.ts';
 import { bundleRoutes } from '../http/bundle-routes.ts';
 import { doctorRoutes } from '../http/doctor-routes.ts';
+import { githubConnectionRoutes } from '../http/github-connection-routes.ts';
 import { issueRoutes } from '../http/issue-routes.ts';
 import { issueSettingsRoutes } from '../http/issue-settings-routes.ts';
 import { maintainRoutes } from '../http/maintain-routes.ts';
@@ -29,6 +32,7 @@ import { workspaceRoutes } from '../http/workspace-routes.ts';
 import { IssueAgentService } from '../issue/agent-service.ts';
 import { issueAutomation, prReviewWanted } from '../issue/automation.ts';
 import { mergePolicyLog } from '../issue/automation-notes.ts';
+import { GitHubConnection } from '../issue/connection.ts';
 import { IssueDocs } from '../issue/docs.ts';
 import { IssueEventBus } from '../issue/event-bus.ts';
 import { IssueGate } from '../issue/gate.ts';
@@ -89,13 +93,18 @@ export interface Services {
 export interface ServicesOptions {
   /** 프로세스 시작 직후 `main.ts` 가 만든 이 프로그램(「재시작 적용」 판정). 없으면 플랫폼 관리가 만들 때 만든다(시험·스모크). */
   readonly program?: RunningProgram;
+  /** 설정을 읽은 OS 환경변수(화면에서 못 바꾸는 값을 가린다). 기본 `process.env`. */
+  readonly osEnv?: EnvMap;
 }
 
 /**
  * 기능 모듈을 조립한다. **어댑터(`agent/claude/*`)를 고르는 곳은 여기뿐이다** — 기능 코드는 포트(`CodingAgent`)만 안다.
  * `config.port` 는 실제로 연 포트여야 한다(세션 환경·알림 글의 화면 주소에 쓴다).
  */
-export function createServices(config: AppConfig, database: AppDatabase, options: ServicesOptions = {}): Services {
+export function createServices(given: AppConfig, database: AppDatabase, options: ServicesOptions = {}): Services {
+  // GitHub 토큰과 이슈 에이전트 스위치는 화면에서 바뀐다. 아래의 모든 부품이 이 두 객체에서 지금 값을 읽는다
+  const values = new GitHubSwitch(given, options.osEnv);
+  const config: AppConfig = { ...given, github: values.github, issue: values.issue };
   const db = database.db;
   const settings = new Settings(db);
   const usage = new UsageLog(db);
@@ -282,8 +291,26 @@ export function createServices(config: AppConfig, database: AppDatabase, options
     runDir: config.peers.runDir,
   });
 
+  // ── 설정 → GitHub 연결: 재시작 없이 토큰을 바꾸고 이슈 에이전트를 켜고 끈다
+  const connection = new GitHubConnection({
+    values,
+    client: (c) => new GitHubClient(c),
+    working: () => issues.working() || research.busy(),
+    start: async () => {
+      await issues.start();
+      research.start();
+      issueScheduler.start();
+    },
+    stop: () => issueScheduler.stop(),
+    changed: () => {
+      projects.forget();
+      doctor.forget();
+    },
+  });
+
   return {
     routes: [
+      githubConnectionRoutes(connection),
       issueRoutes({ service: issues, events, usage }),
       // 설정 → 대상 프로젝트의 프로젝트 설정 칸·「이슈 자동화」 구획(이슈 에이전트가 꺼져 있어도 저장은 된다)
       issueSettingsRoutes({
@@ -291,7 +318,7 @@ export function createServices(config: AppConfig, database: AppDatabase, options
         findChecks: (path) => findProjectChecks({ git, projects }, path),
         automation,
         verify: verifier,
-        enabled: config.issue.enabled,
+        enabled: () => config.issue.enabled,
         createPr: config.issue.createPr,
         policy: mergePolicy,
         stats: (days) => automationStats(db, days, new Date()),
@@ -337,7 +364,7 @@ export function createServices(config: AppConfig, database: AppDatabase, options
       // 작업 중인 세션 수. 0 이 아니면 재시작을 막는다. 작업 공간은 줄 선 요청도 센다
       busy: () => issues.busySessionIds().length + (research.busy() ? 1 : 0) + workspaces.busy() + (maintain.busy() ? 1 : 0),
       // 첫 실행 길잡이(Java 와 같은 글)
-      setup: () => (config.issue.enabled ? [] : ['GitHub 연결(이슈 에이전트·질의)']),
+      setup: () => (config.issue.enabled ? [] : ['GitHub 연결(이슈 에이전트, 리서치)']),
       db: () => 'embedded',
     },
     async start() {

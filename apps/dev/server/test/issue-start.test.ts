@@ -160,7 +160,7 @@ describe('이슈 목록(TC-030 ①)', () => {
     const res = await h.service.openIssueList('me/other');
 
     expect(res.ok).toBe(false);
-    expect(res.ok ? '' : res.result).toContain('GITHUB_TOKEN');
+    expect(res.ok ? '' : res.result).toContain('GitHub 토큰이 없습니다');
     expect(h.github.calls).toEqual([]);
   });
 
@@ -305,7 +305,7 @@ describe('이슈 시작(TC-030 ③)', () => {
 
     const res = await h.service.startIssue('me/other', 5);
 
-    expectRejected(h, res, 'GITHUB_TOKEN', ['me/keep']);
+    expectRejected(h, res, 'GitHub 토큰이 없습니다', ['me/keep']);
     expect(h.github.calls).toEqual([]);
   });
 });

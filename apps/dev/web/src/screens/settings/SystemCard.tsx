@@ -211,7 +211,7 @@ export function SystemCard({ onImported }: { readonly onImported: () => void }) 
       <div className="hint" id="envHint" style={{ marginTop: 8 }}>
         {doc !== null && doc !== 'failed' ? (
           <>
-            설정 파일: <code>{doc.envFile}</code> — 수정한 뒤 재시작하면 반영됩니다. 계정·토큰은 화면에서 다루지 않습니다.
+            설정 파일: <code>{doc.envFile}</code> — 수정한 뒤 재시작하면 반영됩니다. GitHub 토큰은 GitHub 연결에서 바꿉니다.
           </>
         ) : null}
       </div>

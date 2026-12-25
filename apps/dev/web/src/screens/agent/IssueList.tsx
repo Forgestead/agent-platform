@@ -145,7 +145,7 @@ export function IssueListDialog({
     }
     const pjv = pj.status === 'fulfilled' ? pj.value : null;
     if (pjv !== null && pjv.enabled === false) {
-      setOff('이슈 에이전트가 꺼져 있습니다(ISSUE_ENABLED).');
+      setOff('이슈 에이전트가 비활성 상태입니다. 설정 → GitHub 연결에서 활성화하세요.');
       return;
     }
     const tg = pjv !== null && Array.isArray(pjv.projects) ? pjv.projects.map((p) => p.path) : projects;

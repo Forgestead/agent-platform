@@ -41,7 +41,7 @@ const HOW_TO_ANSWER =
 const CONTROL_WORD = '승인·병합·중단·상태·diff는 여기로 받지 않습니다. 화면의 버튼을 써 주세요(보신 결과에만 적용되게 하려는 것입니다).';
 
 export interface SessionChatDeps {
-  readonly enabled: boolean;
+  readonly enabled: () => boolean;
   readonly messages: SessionMessageStore;
   readonly sessions: IssueSessionStore;
   readonly events: IssueEventBus;
@@ -122,7 +122,7 @@ export class SessionChat {
 
   /** 지금 이 세션이 말을 받지 않는 까닭(받으면 null). */
   #refusal(s: IssueSession | null): string | null {
-    if (!this.#d.enabled) {
+    if (!this.#d.enabled()) {
       return '이슈 에이전트가 비활성 상태입니다.';
     }
     if (s === null) {

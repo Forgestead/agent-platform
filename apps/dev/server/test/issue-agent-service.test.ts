@@ -193,7 +193,7 @@ describe('이슈 에이전트: 처음부터 Draft PR까지', () => {
     await h.service.start();
     expect(await h.service.scan()).toBe(0);
     expect(h.service.injectReply('진행')).toBe('이슈 에이전트가 비활성 상태입니다.');
-    expect(await h.service.command('상태')).toBe('이슈 에이전트가 비활성 상태입니다 (ISSUE_ENABLED=false).');
+    expect(await h.service.command('상태')).toBe('이슈 에이전트가 비활성 상태입니다. 설정 → GitHub 연결에서 활성화하세요.');
     expect(h.service.activeSessions()).toEqual([]);
     expect(h.github.calls).toEqual([]);
   });

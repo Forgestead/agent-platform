@@ -97,11 +97,14 @@ export function IssueCard({ ov, reload }: { readonly ov: AgentOverview | null; r
       </h2>
       <div id="issueActive">
         {ov === null ? null : !ov.enabled ? (
-          <div className="callout err">
+          <div className="callout warn">
             <span className="ic">
               <Warn />
             </span>
-            <span>이슈 에이전트가 비활성 상태입니다 (ISSUE_ENABLED=false).</span>
+            <span>이슈 에이전트가 비활성 상태입니다.</span>
+            <a href={appUrl('/settings#s=github')}>
+              GitHub 연결 열기 <Arrow />
+            </a>
           </div>
         ) : actives.length === 0 ? (
           <div className="active">

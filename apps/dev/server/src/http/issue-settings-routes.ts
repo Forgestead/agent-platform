@@ -30,8 +30,8 @@ export interface IssueSettingsDeps {
   readonly findChecks: (path: string) => Promise<ProjectChecksView>;
   readonly automation: IssueAutomation;
   readonly verify: Pick<VerifyService, 'enabled' | 'cfg' | 'envCommand'>;
-  /** `.env` 의 `ISSUE_ENABLED` — 꺼져 있으면 자동 병합 관문이 돌지 않는다(`autoMergeNote`). */
-  readonly enabled: boolean;
+  /** 이슈 에이전트가 켜져 있는가. 꺼져 있으면 자동 병합 관문이 돌지 않는다(`autoMergeNote`). */
+  readonly enabled: () => boolean;
   /** `.env` 의 `ISSUE_CREATE_PR` — 꺼져 있으면 PR 을 만들지 않아 PR 뒤 자동화가 적용되지 않는다(화면이 알린다). */
   readonly createPr: boolean;
   /** 관문을 약하게 만든 변경의 기록(정책 시각·알림함 — `issue/automation.ts` 의 `mergePolicyLog`). */
@@ -122,7 +122,7 @@ export function issueSettingsRoutes(d: IssueSettingsDeps): (app: Hono) => void {
   const gateStops = (text: string): string => (d.automation.autoMerge() === 'off' ? text : text + GATE_STOPS);
   /** 지금 자동 병합이 돌지 않는 까닭이 있으면 「 · 단, …」. */
   const noteSuffix = (): string => {
-    const note = autoMergeNote({ enabled: d.enabled, createPr: d.createPr }, d.automation);
+    const note = autoMergeNote({ enabled: d.enabled(), createPr: d.createPr }, d.automation);
     return note === null ? '' : ` · 단, ${note}`;
   };
 
@@ -194,7 +194,7 @@ export function issueSettingsRoutes(d: IssueSettingsDeps): (app: Hono) => void {
         riskPaths: d.automation.riskPaths(),
         riskPathsBuiltin: RISK_PATHS_BUILTIN,
         mergePaused: d.automation.mergePaused(),
-        autoMergeNote: autoMergeNote({ enabled: d.enabled, createPr: d.createPr }, d.automation),
+        autoMergeNote: autoMergeNote({ enabled: d.enabled(), createPr: d.createPr }, d.automation),
       } satisfies IssueAutomationView),
     );
 

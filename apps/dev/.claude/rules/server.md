@@ -67,6 +67,11 @@ paths:
 - `.env` 에는 비밀값이 들어가며 git 제외다.
 - 예시는 저장소 루트의 `.env.example` 이다.
 - **토큰/비밀번호는 절대 커밋하지 않는다.**
+- `GITHUB_TOKEN` 과 `ISSUE_ENABLED` 는 화면(설정 -> GitHub 연결)에서도 바꾼다. 재시작하지 않는다.
+  - 화면 값도 DB 가 아니라 `.env` 에 적는다. 세션의 읽기 금지가 `.env` 를 막고 DB 는 막지 않는다.
+  - 지금 값은 `config/github-connection.ts` 의 `GitHubSwitch` 가 준다. `config.github` 와 `config.issue` 의
+    `token`, `enabled` 를 생성자에서 베껴 두지 않는다. 쓸 때마다 읽는다.
+  - OS 환경변수로 준 값은 화면에서 바꾸지 못한다.
 
 ### 로그
 

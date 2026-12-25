@@ -477,7 +477,7 @@ PR 리뷰 세션은 더 좁습니다: 작업트리 밖은 스킬 파일도 열�
 
 ### 준비
 
-GitHub fine-grained PAT(비공개 저장소를 쓰려면 Repository access 를 "All repositories"(개인 계정 저장소 전부, 조직 저장소 제외)로 · 권한 `Issues`·`Contents`·`Pull requests` 는 Read and write, `Metadata` 는 Read — PR 뒤 자동화를 켜면 CI 를 읽도록 `Actions`·`Commit statuses` 를 Read 로 더합니다(병합·브랜치 지우기는 `Contents`·`Pull requests` 쓰기로 합니다, 모자라면 설치 점검의 GitHub 항목이 빠진 권한을 알립니다. 체크 실행을 읽는 `Checks` 권한은 fine-grained 토큰에 없습니다 — 이 토큰으로 체크가 읽히는지도 설치 점검이 알려 주고, 읽히지 않으면 CI 결과를 읽지 못한 것으로 보고 사람에게 넘깁니다. classic 토큰의 `repo` 범위는 읽습니다) · 만료 90일 안팎. 토큰이 새면 개인 저장소 전부가 노출된다. 서버 .env(권한 600)에만 두고, 앱은 대상 프로젝트로 고른 저장소만 처리한다) → `.env` 에 `ISSUE_ENABLED=true`, `GITHUB_TOKEN`, `ISSUE_PROJECTS`(초기값, `owner/repo`) → 재시작 → 이슈에 `ai-fix` 라벨. 토큰 만료·접근 불가는 설정 탭 「시스템」 "설치 점검"의 GitHub 항목이 미리 알립니다(만료 14일 전부터 경고). 대상 프로젝트는 이후 설정 탭 「대상 프로젝트」의 「GitHub에서 고르기」, 직접 입력(칩) 또는 `이슈 프로젝트 추가 owner/repo` 로 바꿉니다(대상 상한 50개).
+GitHub fine-grained PAT(비공개 저장소를 쓰려면 Repository access 를 "All repositories"(개인 계정 저장소 전부, 조직 저장소 제외)로 · 권한 `Issues`·`Contents`·`Pull requests` 는 Read and write, `Metadata` 는 Read — PR 뒤 자동화를 켜면 CI 를 읽도록 `Actions`·`Commit statuses` 를 Read 로 더합니다(병합·브랜치 지우기는 `Contents`·`Pull requests` 쓰기로 합니다, 모자라면 설치 점검의 GitHub 항목이 빠진 권한을 알립니다. 체크 실행을 읽는 `Checks` 권한은 fine-grained 토큰에 없습니다 — 이 토큰으로 체크가 읽히는지도 설치 점검이 알려 주고, 읽히지 않으면 CI 결과를 읽지 못한 것으로 보고 사람에게 넘깁니다. classic 토큰의 `repo` 범위는 읽습니다) · 만료 90일 안팎. 토큰이 새면 개인 저장소 전부가 노출된다. 서버 .env(권한 600)에만 두고, 앱은 대상 프로젝트로 고른 저장소만 처리한다) → 설정 탭 「GitHub 연결」에 붙여 넣기(확인한 뒤 `.env` 에 저장하고 이슈 에이전트를 켭니다. 재시작하지 않습니다. `.env` 에 `ISSUE_ENABLED=true`, `GITHUB_TOKEN` 을 직접 적고 재시작해도 됩니다) → 「대상 프로젝트」에서 저장소 선택 → 이슈에 `ai-fix` 라벨. 토큰 만료·접근 불가는 설정 탭 「시스템」 "설치 점검"의 GitHub 항목이 미리 알립니다(만료 14일 전부터 경고). 대상 프로젝트는 이후 설정 탭 「대상 프로젝트」의 「GitHub에서 고르기」, 직접 입력(칩) 또는 `이슈 프로젝트 추가 owner/repo` 로 바꿉니다(대상 상한 50개).
 
 ---
 
@@ -551,8 +551,8 @@ bun run build          # dist/dev-agent (화면 포함). 교차 빌드: bun run 
 | `ACCESS_ALLOWED_ORIGINS` / `ACCESS_ALLOWED_HOSTS` | 다른 기기에서 접속할 때(사설망 — `tailscale serve` 등) 그 주소(`https://<MagicDNS 이름>:8443`) · 추가로 받아 줄 호스트 이름. 기본은 이 PC 만 |
 | `FORGESTEAD_RUN_DIR` / `FORGESTEAD_PEERS` | 상단바 「플랫폼 전환」 메뉴가 쓰는, 세 제품(Dev · Research · Video Agent)이 같이 쓰는 키: 뜬 제품이 자기 주소를 적는 알림 폴더(절대 경로, 기본 `~/.forgestead/run` — 세 제품에 같은 값을 줘야 서로 찾음) · `off` 면 알리지도 찾지도 않음(시험·데모 인스턴스) |
 | `CLAUDE_EXE_COMMAND` / `CLAUDE_CLI_COMMAND` | Claude Code 실행 파일 경로. 비우면 자동 탐색(PATH → Windows 는 npm 전역 설치, 그 밖은 Homebrew·`/usr/local/bin`·`~/.claude/local` → `~/.local/bin`) · 찾지 못했을 때 쓸 명령(기본 `claude`) |
-| `ISSUE_ENABLED` / `ISSUE_PROJECTS` / `ISSUE_LABEL` | 이슈 에이전트(기본 끔) · 대상 저장소 초기값 `owner/repo`(화면 값이 앞섬, 상한 50개) · 라벨(`ai-fix` — 키를 두고 비우면 자동 처리 끔) |
-| `GITHUB_TOKEN` / `GITHUB_API_URL` / `GITHUB_TRUSTED_AUTHORS_ONLY` | GitHub fine-grained PAT(비어도 기동 — 설치 점검이 알림, 자식 프로세스에는 전달되지 않음) · API 주소(기본 `https://api.github.com`, https 만) · 작성자가 저장소 OWNER/MEMBER/COLLABORATOR 인 이슈만 처리(기본 켜짐) |
+| `ISSUE_ENABLED` / `ISSUE_PROJECTS` / `ISSUE_LABEL` | 이슈 에이전트(기본 끔, 설정 탭 「GitHub 연결」에서 바꿈) · 대상 저장소 초기값 `owner/repo`(화면 값이 앞섬, 상한 50개) · 라벨(`ai-fix` — 키를 두고 비우면 자동 처리 끔) |
+| `GITHUB_TOKEN` / `GITHUB_API_URL` / `GITHUB_TRUSTED_AUTHORS_ONLY` | GitHub fine-grained PAT(설정 탭 「GitHub 연결」에서 넣음, 비어도 기동 — 설치 점검이 알림, 자식 프로세스에는 전달되지 않음) · API 주소(기본 `https://api.github.com`, https 만) · 작성자가 저장소 OWNER/MEMBER/COLLABORATOR 인 이슈만 처리(기본 켜짐) |
 | `ISSUE_WORK_DIR` | 에이전트 작업 디렉터리(대상 저장소 clone·worktree·스킬 파일·첨부). 기본 홈의 `work/`, 상대 경로는 홈 기준 |
 | `ISSUE_SCAN_INTERVAL_MS` / `ISSUE_CONCURRENCY` / `ISSUE_PREFETCH` / `ISSUE_WAIT_REMIND_MS` | 스캔 2분 · 동시 2건 · 선분석 · 확인 대기 리마인더 4시간(0 이면 끔 — 병합 대기의 하루 한 번 묶음 재촉도 함께 꺼짐) |
 | `ISSUE_GIT_USER_NAME` / `ISSUE_GIT_USER_EMAIL` / `ISSUE_COMMENT_ON_ISSUE` / `ISSUE_CREATE_PR` / `ISSUE_BRANCH_PREFIXES` | 커밋 작성자 · 이슈 코멘트 · PR 만들기(PR 뒤 자동화가 꺼져 있으면 Draft, `false` 면 PR 뒤 자동화도 적용되지 않음) · 브랜치 접두어(작업 유형, 기본 feature,fix,refactor,doc,hotfix) |

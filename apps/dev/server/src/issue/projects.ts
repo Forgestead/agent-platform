@@ -43,6 +43,11 @@ export class IssueProjects {
     this.#c = new ProjectsContext(config, github, settings, sessions, now);
   }
 
+  /** 토큰이 바뀌었다: 기억한 저장소 정보와 목록을 버린다. */
+  forget(): void {
+    this.#c.forget();
+  }
+
   setOnAdded(onAdded: () => void): void {
     this.#c.setOnAdded(onAdded);
   }

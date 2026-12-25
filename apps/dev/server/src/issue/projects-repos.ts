@@ -63,7 +63,7 @@ export class ProjectsRepos {
    */
   async repoList(refresh: boolean): Promise<RepoListResult> {
     if (!this.#c.github.hasToken()) {
-      return repoFailure('GitHub 토큰이 설정되지 않았습니다. 서버 .env의 GITHUB_TOKEN을 확인하세요.');
+      return repoFailure('GitHub 토큰이 없습니다. 설정 → GitHub 연결에서 토큰을 연결하세요.');
     }
     let list: RepoList;
     try {

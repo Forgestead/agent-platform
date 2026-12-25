@@ -17,7 +17,7 @@ Dev Agent 는 이 PC 에서 도는 에이전트 운용 플랫폼입니다. 실�
 macOS·Linux 는 터미널로 받아도 됩니다. 태그의 버전만 받을 판으로 바꿉니다. 터미널로 받으면 macOS 의 격리 표시가 붙지 않아, 아래 3절의 「확인되지 않은 개발자」 창이 뜨지 않습니다.
 
 ```sh
-base=https://github.com/Forgestead/agent-platform/releases/download/dev-v3.20.0
+base=https://github.com/Forgestead/agent-platform/releases/download/dev-v3.21.0
 curl -fLO $base/dev-agent-macos-arm64   # 내 PC 에 맞는 이름으로
 curl -fLO $base/SHA256SUMS.txt
 ```
@@ -78,7 +78,7 @@ Move-Item $HOME\Downloads\dev-agent-windows-x64.exe .\dev-agent.exe
 
 처음 실행하면 홈에 `.env` 틀이 생깁니다. 틀에는 자주 쓰는 키와 설명이 있습니다. 필요한 값을 채운 뒤 다시 실행합니다.
 
-- 이슈 에이전트: `ISSUE_ENABLED=true` 와 `GITHUB_TOKEN`
+- GitHub 연결: 화면 「설정」 탭의 「GitHub 연결」에 토큰을 붙여 넣습니다. 이 파일의 `GITHUB_TOKEN` 과 `ISSUE_ENABLED` 에 저장되고 재시작하지 않아도 적용됩니다.
 - 에이전트 작업 디렉터리(`ISSUE_WORK_DIR`): 대상 저장소를 받아 두는 곳입니다. 기본은 홈 안의 `work/` 이고, 바꿀 때만 넣습니다. 상대 경로는 홈 기준입니다.
 
 `.env` 에는 토큰이 들어가니 남과 나누지 않습니다. 설정이 맞는지는 화면 「설정」 탭(시스템 구획)의 **설치 점검**에서 봅니다. 실행 파일만으로 확인하려면 다음 명령을 씁니다. 임시 폴더에서 한 번 띄워 상태 API 와 첫 화면이 답하는지 본 뒤 끝냅니다.

@@ -117,6 +117,11 @@ export class Doctor {
     return { ...summarize(checks), checks, envFile: join(this.#deps.home, ENV_FILE) };
   }
 
+  /** 설정이 바뀌었다: 기억한 결과를 버린다. */
+  forget(): void {
+    this.#cache = null;
+  }
+
   /** 항목들. 60초 안이면 기억한 결과, 재는 중이면 그 결과를 함께 기다린다. 예외를 던지지 않는다. */
   checks(refresh = false): Promise<readonly Check[]> {
     const cached = this.#cache;

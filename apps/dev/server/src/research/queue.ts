@@ -60,7 +60,7 @@ export class ResearchQueue {
   async submit(input: SubmitInput): Promise<ResearchJob> {
     const { jobs, events, attachments, config } = this.#c.d;
     if (!this.#c.enabled) {
-      throw new InputError('질의 워크플로우가 비활성 상태입니다(research.enabled / issue.enabled).');
+      throw new InputError('리서치가 비활성 상태입니다. 설정 → GitHub 연결을 확인하세요.');
     }
     const q = (input.question ?? '').trim();
     if (q === '') {

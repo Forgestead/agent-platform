@@ -63,7 +63,7 @@ export function autoMergeNote(
     return null;
   }
   if (!config.enabled) {
-    return '이슈 에이전트가 꺼져 있습니다(ISSUE_ENABLED) — 자동 병합 관문이 돌지 않습니다';
+    return '이슈 에이전트가 비활성 상태입니다 — 자동 병합 관문이 돌지 않습니다';
   }
   if (!config.createPr) {
     return 'PR을 만들지 않는 설치입니다(ISSUE_CREATE_PR=false) — 자동 병합 관문이 돌지 않습니다';

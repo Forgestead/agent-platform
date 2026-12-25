@@ -56,6 +56,12 @@ export interface Probe {
   readonly acceptedPermissions: string | null;
 }
 
+/** 토큰의 계정. `expiresAt` 은 토큰 만료일(`YYYY-MM-DD`), 없거나 모르면 null. */
+export interface Account {
+  readonly login: string;
+  readonly expiresAt: string | null;
+}
+
 /** 내 저장소 목록 쪽 수 상한(쪽당 100개 → 1,000개). */
 export const MAX_REPO_PAGES = 10;
 
@@ -65,6 +71,16 @@ export class GitHubRepos {
 
   constructor(c: GitHubHttp) {
     this.#c = c;
+  }
+
+  async me(): Promise<Account> {
+    const raw = await this.#c.send('GET', '/user');
+    const login = isRecord(raw.body) ? text(raw.body, 'login', '') : '';
+    if (login === '') {
+      throw new GitHubError('OTHER', raw.status, 'GitHub 계정을 확인하지 못했습니다');
+    }
+    const day = /^\d{4}-\d{2}-\d{2}/.exec(raw.headers.get(EXPIRATION_HEADER) ?? '');
+    return { login, expiresAt: day === null ? null : day[0] };
   }
 
   async project(repo: string): Promise<Project> {

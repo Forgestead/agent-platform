@@ -97,15 +97,15 @@ describe('설치 점검 — GitHub', () => {
     const gh = new FakeFetch();
     const c = await run(gh, ['own/repo'], { enabled: false });
     expect(c.status).toBe('warn');
-    expect(text(c)).toContain('ISSUE_ENABLED=true');
+    expect(text(c)).toContain('설정 → GitHub 연결');
     expect(gh.requests).toEqual([]);
   });
 
-  test('토큰이 없으면 fail + 발급 방법(권한·재시작), GitHub를 부르지 않는다', async () => {
+  test('토큰이 없으면 fail + 발급 방법(권한·넣는 곳), GitHub를 부르지 않는다', async () => {
     const gh = new FakeFetch();
     const c = await run(gh, ['own/repo'], { token: '' });
     expect(c.status).toBe('fail');
-    for (const word of ['GITHUB_TOKEN', 'Contents', 'Pull requests', '재시작']) {
+    for (const word of ['토큰이 없습니다', 'Contents', 'Pull requests', '설정 → GitHub 연결']) {
       expect(text(c)).toContain(word);
     }
     expect(gh.requests).toEqual([]);
@@ -117,7 +117,7 @@ describe('설치 점검 — GitHub', () => {
     expect(c.status).toBe('fail');
     expect(text(c)).toMatch(/무효|만료/);
     expect(text(c)).toContain('다시 발급');
-    expect(text(c)).toContain('재시작');
+    expect(text(c)).toContain('설정 → GitHub 연결');
     expect(text(c)).not.toContain(TOKEN);
   });
 
@@ -165,7 +165,7 @@ describe('설치 점검 — GitHub', () => {
     expect(c.status).toBe('warn');
     expect(c.detail).toContain('남은 14일');
     expect(c.hint).toContain('재발급');
-    expect(c.hint).toContain('재시작');
+    expect(c.hint).toContain('설정 → GitHub 연결');
   });
 
   test('만료까지 15일이면 ok이고 날짜와 읽기 확인을 보인다(수정할 것이 없으면 hint 키가 없다)', async () => {

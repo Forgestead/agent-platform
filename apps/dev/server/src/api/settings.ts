@@ -38,6 +38,27 @@ export interface DoctorReport extends DoctorSummary {
   readonly envFile: string;
 }
 
+// ---------------------------------------------------------------- GitHub 연결
+
+/** `GET /api/github-connection`. 토큰 값은 싣지 않는다. */
+export interface GitHubConnectionView {
+  /** 토큰이 저장돼 있는가(유효한지는 `/check` 가 본다). */
+  readonly connected: boolean;
+  /** 이슈 에이전트와 리서치가 켜져 있는가. */
+  readonly enabled: boolean;
+  /** OS 환경 변수로 준 값이라 화면에서 바꿀 수 없는가. */
+  readonly tokenFixed: boolean;
+  readonly enabledFixed: boolean;
+}
+
+/** `GET /api/github-connection/check`. `expiresAt` 은 만료일(`YYYY-MM-DD`), 만료가 없거나 모르면 null. */
+export interface GitHubConnectionCheck {
+  readonly ok: boolean;
+  readonly result: string;
+  readonly login: string | null;
+  readonly expiresAt: string | null;
+}
+
 // ---------------------------------------------------------------- 대상 프로젝트
 
 /** 대상 프로젝트 현황 한 건. 조회에 성공하면 id·webUrl·defaultBranch, 실패하면 error. */

@@ -19,6 +19,8 @@ import type {
   AgentModelsInfo,
   BundleImportResult,
   DoctorReport,
+  GitHubConnectionCheck,
+  GitHubConnectionView,
   IssueAutomationStats,
   IssueAutomationView,
   McpServerList,
@@ -133,6 +135,14 @@ export const api = {
     chat: (id: number) => getJson<SessionChat | null>(`/api/agent/sessions/${id}/chat`),
     /** 작업 중에 말을 보낸다(질문·지시 — 승인·병합·중단은 받지 않는다). */
     message: (id: number, text: string) => postForm<SendMessageResult>(`/api/agent/sessions/${id}/message`, { text }),
+  },
+  /** 설정 → GitHub 연결. 토큰 값은 보내기만 하고 돌려받지 않는다. */
+  github: {
+    view: () => getJson<GitHubConnectionView>('/api/github-connection'),
+    check: () => getJson<GitHubConnectionCheck>('/api/github-connection/check'),
+    connect: (token: string) => postForm<ActionResult>('/api/github-connection', { token }),
+    disconnect: () => postForm<ActionResult>('/api/github-connection/disconnect'),
+    setEnabled: (on: boolean) => postForm<ActionResult>('/api/github-connection/enabled', { on }),
   },
   issues: {
     /** 확인 대기 세션에 답한다(진행·피드백). `note` 는 「진행」과 함께 보내는 글. */

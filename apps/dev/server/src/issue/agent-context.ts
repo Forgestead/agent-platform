@@ -101,7 +101,7 @@ export class AgentContext {
     };
     this.pr = new PrContext({ deps, queue: this.queue, now: this.now, newId: this.newId, sleep: deps.sleep ?? sleep, host });
     this.chat = new SessionChat({
-      enabled: deps.config.enabled,
+      enabled: () => deps.config.enabled,
       messages: deps.messages,
       sessions: deps.sessions,
       events: deps.events,
