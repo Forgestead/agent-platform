@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 
+import { AutoLimit } from '@forgestead/agent-core/auto/limits.ts';
 import { autoGate } from '@forgestead/agent-core/auto/pace.ts';
 import type { EnvMap } from '@forgestead/agent-core/config/env.ts';
 import { peerRoutes } from '@forgestead/agent-core/http/peer-routes.ts';
@@ -63,7 +64,7 @@ import { AlertService } from '../ops/alerts.ts';
 import { Doctor } from '../ops/doctor.ts';
 import { blockedReadRoots, readScopeOverlaps, type WorkPlace } from '../ops/doctor-checks.ts';
 import { PlanService } from '../plan/service.ts';
-import { PlanStore } from '../plan/store.ts';
+import { KEY_PLAN_LIMITS, PlanStore } from '../plan/store.ts';
 import { ResearchJobStore } from '../research/job-store.ts';
 import { ResearchScheduler } from '../research/scheduler.ts';
 import { ResearchService } from '../research/service.ts';
@@ -226,7 +227,14 @@ export function createServices(given: AppConfig, database: AppDatabase, options:
   // ── 통합 화면의 배분: 막는 동안에는 계획의 다음 이슈와 루틴을 스스로 시작하지 않는다
   const pace = autoGate('dev', config.peers);
   // ── 계획: 목표를 조사로 이슈로 나누고, 승인하면 이슈 에이전트가 하나씩 진행한다
-  const plans = new PlanService({ store: new PlanStore(db), research, issues, sessions, github, projects, notifications, pace });
+  const planStore = new PlanStore(db);
+  const limit = new AutoLimit({
+    read: () => settings.get(KEY_PLAN_LIMITS),
+    write: (v) => settings.set(KEY_PLAN_LIMITS, v),
+    startedSince: (at) => planStore.startedSince(at),
+    unit: '개',
+  });
+  const plans = new PlanService({ store: planStore, research, issues, sessions, github, projects, notifications, pace, limit });
   let stopPlans: (() => void) | null = null;
   let stopPace: (() => void) | null = null;
   // ── 배포와 점검: 병합 뒤의 결과를 확인하고, 고칠 것을 이슈 후보로 모은다

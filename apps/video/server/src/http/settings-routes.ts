@@ -31,6 +31,12 @@ export function settingsRoutes(s: Services): (app: Hono) => void {
       pageOnly(c.req.raw);
       return c.json(s.google.update(await jsonBody(c.req.raw, PATCH)));
     });
+    // 자동으로 이어지는 작업의 시간대와 하루 한도
+    app.get('/api/settings/auto', (c) => c.json(s.limit.view()));
+    app.put('/api/settings/auto', async (c) => {
+      pageOnly(c.req.raw);
+      return c.json(s.saveLimits(await jsonBody(c.req.raw, z.unknown())));
+    });
     // 목소리 키 시험: 짧은 글 하나를 읽어 본다(키 값은 돌려주지 않는다)
     app.post('/api/settings/google/test-tts', async (c) => {
       pageOnly(c.req.raw);

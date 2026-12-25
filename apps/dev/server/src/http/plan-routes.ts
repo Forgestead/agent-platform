@@ -12,6 +12,16 @@ export function planRoutes(service: PlanService): (app: Hono) => void {
   return (app) => {
     app.get('/api/plans', (c) => c.json(service.list() satisfies PlanList));
 
+    app.get('/api/plans/limits', (c) => c.json(service.limits()));
+
+    app.post('/api/plans/limits', async (c) => {
+      const body: unknown = await c.req.json().catch(() => null);
+      return refusable(c, async () => {
+        service.saveLimits(body);
+        return { ok: true, result: '저장했습니다.' };
+      });
+    });
+
     app.get('/api/plans/:id', (c) => {
       const plan = service.view(pathId(c.req.param('id')));
       return plan === null ? c.body(null, 404) : c.json(plan satisfies PlanView);

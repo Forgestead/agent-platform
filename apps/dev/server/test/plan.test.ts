@@ -1,4 +1,5 @@
 import type { PaceHold } from '@forgestead/agent-core/api/auto.ts';
+import { AutoLimit } from '@forgestead/agent-core/auto/limits.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import type { PlanView } from '../src/api/plan.ts';
@@ -54,6 +55,7 @@ afterEach(() => h?.close());
 function harness(): PlanHarness {
   const base = researchHarness();
   const sessions = new IssueSessionStore(base.database.db);
+  let saved: string | null = null;
   const x = {
     ...base,
     sessions,
@@ -101,6 +103,14 @@ function harness(): PlanHarness {
     projects: { projects: () => [REPO], devBranch: async () => 'main' },
     notifications: base.notifications,
     pace: { hold: () => x.hold },
+    limit: new AutoLimit({
+      read: () => saved,
+      write: (v) => {
+        saved = v;
+      },
+      startedSince: (at) => new PlanStore(base.database.db).startedSince(at),
+      unit: '개',
+    }),
     now: () => base.clock.now,
   });
   x.view = (id) => x.plans.view(id)!;
@@ -216,6 +226,21 @@ describe('순서대로 진행', () => {
     await h.plans.tick();
     expect(h.created).toHaveLength(2);
     expect(h.view(id).waiting).toBeNull();
+  });
+
+  test('하루 한도를 채우면 다음 이슈를 기다리고, 한도를 올리면 이어 간다', async () => {
+    h = harness();
+    h.plans.saveLimits({ hours: null, daily: 1 });
+    const id = await h.running();
+    h.finish(11, { state: 'DONE', mergedAt: new Date() });
+    await h.plans.tick();
+    expect(h.created).toHaveLength(1);
+    expect(h.plans.limits().today).toBe(1);
+    expect(h.view(id).waiting).toBe('오늘 한도(1개)를 모두 채웠습니다. 내일 이어 갑니다.');
+    h.plans.saveLimits({ hours: null, daily: 2 });
+    await h.plans.tick();
+    expect(h.created).toHaveLength(2);
+    expect(() => h.plans.saveLimits({ daily: 0 })).toThrow();
   });
 
   test('첫 이슈만 등록하고, 병합된 뒤 다음 이슈를 등록하고, 모두 끝나면 완료한다', async () => {

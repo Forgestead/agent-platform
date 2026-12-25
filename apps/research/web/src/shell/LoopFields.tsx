@@ -1,16 +1,11 @@
 import { type HourRange, type LoopView, MAX_DAILY_ROUNDS } from '@api/harness.ts';
-
-import { withHour } from '../lib/loop.ts';
+import { HourRangeSelect } from '@forgestead/ui/HourRangeSelect.tsx';
 
 export interface LoopPatch {
   readonly dailyRounds?: number;
   readonly hours?: HourRange | null;
   readonly measureHours?: HourRange | null;
 }
-
-/** 처음 시간대를 정할 때의 값: 밤 10시부터 아침 7시까지. */
-const NIGHT: HourRange = { from: 22, to: 7 };
-const HOURS = Array.from({ length: 24 }, (_, h) => h);
 
 /** 프로젝트 설정의 「자동 진행」: 하루 한도, 진행하는 시간대, 측정 실험을 시작하는 시간대. */
 export function LoopFields({
@@ -73,46 +68,12 @@ function Range({
   readonly value: HourRange | null;
   readonly onChange: (value: HourRange | null) => void;
 }) {
-  const hour = (key: 'from' | 'to', name: string) =>
-    value === null ? null : (
-      <select
-        className="in sm"
-        aria-label={`${label}, ${name}`}
-        value={value[key]}
-        onChange={(e) => onChange(withHour(value, key, Number(e.target.value)))}
-      >
-        {HOURS.map((h) => (
-          <option key={h} value={h}>
-            {h}시
-          </option>
-        ))}
-      </select>
-    );
   return (
     <div className="field">
       <label className="lb" htmlFor={id}>
         {label}
       </label>
-      <div className="row lp-range">
-        <select
-          id={id}
-          className="in sm"
-          value={value === null ? 'all' : 'range'}
-          onChange={(e) => onChange(e.target.value === 'all' ? null : NIGHT)}
-          aria-describedby={`${id}-h`}
-        >
-          <option value="all">하루 종일</option>
-          <option value="range">시간대 지정</option>
-        </select>
-        {value === null ? null : (
-          <>
-            {hour('from', '시작')}
-            <span>부터</span>
-            {hour('to', '끝')}
-            <span>까지</span>
-          </>
-        )}
-      </div>
+      <HourRangeSelect id={id} label={label} value={value} describedBy={`${id}-h`} onChange={onChange} />
       <div className="hint" id={`${id}-h`}>
         {hint}
       </div>

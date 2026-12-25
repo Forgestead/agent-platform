@@ -4,8 +4,56 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, test } from 'bun:test';
 
+import { AutoLimit, MAX_DAILY, NO_LIMITS } from '../src/auto/limits.ts';
 import { autoGate, paceFile, readPace, writePace } from '../src/auto/pace.ts';
 import { inHours, stalled, validHours } from '../src/auto/rules.ts';
+
+describe('플랫폼의 한도', () => {
+  function limit() {
+    const x = { saved: null as string | null, started: 0, at: new Date(2026, 0, 1, 12) };
+    const auto = new AutoLimit({
+      read: () => x.saved,
+      write: (v) => {
+        x.saved = v;
+      },
+      startedSince: (at) => (at.getHours() === 0 ? x.started : -1),
+      unit: '편',
+      now: () => x.at,
+    });
+    return Object.assign(x, { auto });
+  }
+
+  test('시간대 밖이거나 하루 한도를 채우면 막고, 정하지 않으면 막지 않는다', () => {
+    const x = limit();
+    x.started = 9;
+    expect(x.auto.view()).toEqual({ ...NO_LIMITS, today: 9, hold: null });
+    x.auto.save({ hours: { from: 22, to: 7 }, daily: 3 });
+    expect([x.auto.hold(), x.auto.dailyHold()]).toEqual([
+      '정해 둔 시간대(22시~7시)에 이어 갑니다.',
+      '오늘 한도(3편)를 모두 채웠습니다. 내일 이어 갑니다.',
+    ]);
+    x.at = new Date(2026, 0, 1, 23);
+    x.started = 2;
+    expect(x.auto.hold()).toBeNull();
+  });
+
+  test('받을 수 없는 값은 저장하지 않고, 저장된 글이 깨졌으면 제한하지 않는다', () => {
+    const x = limit();
+    for (const bad of [
+      null,
+      { daily: 0 },
+      { daily: MAX_DAILY + 1 },
+      { daily: 1.5 },
+      { hours: { from: 1 } },
+      { hours: { from: 0, to: 24 } },
+    ]) {
+      expect(() => x.auto.save(bad)).toThrow();
+    }
+    expect(x.saved).toBeNull();
+    x.saved = '{';
+    expect(x.auto.limits()).toEqual(NO_LIMITS);
+  });
+});
 
 describe('규칙', () => {
   test('시간대: 자정을 넘기는 것과 하루 종일', () => {
