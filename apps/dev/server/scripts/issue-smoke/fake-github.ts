@@ -1,7 +1,7 @@
 /** 가짜 GitHub API(REST, GraphQL, CI 결과, 작업 로그)와 받은 요청의 기록. */
 import { listen } from '@forgestead/agent-core/http/listen.ts';
 
-import { CHECKS, DOCS, FIRST_PR, REPO } from './options.ts';
+import { CHECKS, DOCS, EVAL, FIRST_PR, REPO } from './options.ts';
 import { git, gitOk, origin } from './remote.ts';
 
 /** `farewell` 을 더하는 이슈(둘째 이슈와 `--checks`). */
@@ -20,7 +20,7 @@ const TYPO = {
 };
 export const ISSUE = {
   number: 1,
-  ...(DOCS ? TRUNCATE : CHECKS ? FAREWELL : TYPO),
+  ...(EVAL !== null ? { title: EVAL.title, body: EVAL.body } : DOCS ? TRUNCATE : CHECKS ? FAREWELL : TYPO),
   html_url: `https://github.example/${REPO}/issues/1`,
   labels: [{ name: 'ai-fix' }],
   user: { login: 'smoke' },

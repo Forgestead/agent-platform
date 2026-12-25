@@ -607,7 +607,7 @@ server/                 백엔드(TypeScript · Bun · Hono · SQLite)
     importer/           옛 판(PostgreSQL) 데이터 이전
     (공통 코어)         로그·설정 읽기·DB 열기·서버·OS·자식 프로세스 같은 기반은 @forgestead/agent-core(node_modules)
   static/               vendor/highlight(Diff 문법 강조 — 에이전트 화면이 읽는다). app/ 은 화면 앱 빌드 결과(git 제외)
-  scripts/              빌드(화면을 넣은 실행 파일·서드파티 목록) · 실제 Claude Code 로 도는 smoke
+  scripts/              빌드(화면을 넣은 실행 파일·서드파티 목록) · 실제 Claude Code 로 도는 smoke 와 품질 시험
   release/              설치 안내 · systemd 유닛 · 서드파티 라이선스 글
   test/                 bun test
 web/                    화면 앱(React · Vite) — 상단바·알림함·플랫폼 관리 창·탭 전환, 다섯 화면, 공통 디자인·화면 공통 스타일(src/styles)
@@ -615,6 +615,7 @@ web/                    화면 앱(React · Vite) — 상단바·알림함·플�
   src/ui/ src/lib/      상단바 조각 · 토스트 · API 호출 · 주기 갱신 · 테마 · 알림함
   src/screens/          React 화면(홈·에이전트·리서치·작업 공간·설정)
 e2e/                    화면 e2e(Playwright) · QA 실행 스크립트 · 시드
+evals/                  품질 시험의 저장소와 이슈(`server` 의 `bun run issue:eval`)
 docs/                   2.x(Java 판) 전환 문서 기록 · images/(README 화면 캡처)
 ```
 

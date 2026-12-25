@@ -12,6 +12,7 @@
     "db:generate": "bun --no-env-file node_modules/@forgestead/agent-core/src/product/db-generate.ts",
     "engine:smoke": "bun --no-env-file scripts/engine-smoke.ts",
     "issue:smoke": "bun --no-env-file scripts/issue-smoke.ts",
+    "issue:eval": "bun --no-env-file scripts/issue-eval.ts",
     "research:smoke": "bun --no-env-file scripts/research-smoke.ts",
     "maintain:smoke": "bun --no-env-file scripts/maintain-smoke.ts",
     "workspace:smoke": "bun --no-env-file scripts/workspace-smoke.ts",

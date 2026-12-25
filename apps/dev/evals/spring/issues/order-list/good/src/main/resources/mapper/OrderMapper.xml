@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.acme.order.OrderMapper">
+
+  <select id="findById" resultType="com.acme.order.Order">
+    SELECT id, customer, status, created_at
+    FROM orders
+    WHERE id = #{id}
+  </select>
+
+  <sql id="filter">
+    <where>
+      <if test="status != null">AND status = #{status}</if>
+      <if test="from != null">AND created_at &gt;= #{from}</if>
+      <if test="to != null">AND created_at &lt; #{to}</if>
+    </where>
+  </sql>
+
+  <select id="findPage" resultType="com.acme.order.Order">
+    SELECT id, customer, status, created_at
+    FROM orders
+    <include refid="filter"/>
+    ORDER BY created_at DESC, id DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="count" resultType="long">
+    SELECT COUNT(*)
+    FROM orders
+    <include refid="filter"/>
+  </select>
+
+  <select id="findItems" resultType="com.acme.order.OrderItem">
+    SELECT order_id, product_id, quantity
+    FROM order_item
+    WHERE order_id = #{orderId}
+    ORDER BY product_id
+  </select>
+
+  <update id="updateStatus">
+    UPDATE orders
+    SET status = #{status}
+    WHERE id = #{id}
+  </update>
+</mapper>
