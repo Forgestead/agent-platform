@@ -68,7 +68,9 @@ interface Target {
  */
 function twinsOf(sentences: readonly Sentence[], checks: readonly PaperCheckRow[], passId: number): Target[] {
   const by = new Map(checks.map((c) => [c.digest, c]));
-  const bad = sentences.filter((s) => by.get(s.digest)?.passId === passId && by.get(s.digest)?.ok === false).map((s) => new Set(claimNumbers(s.text)));
+  const bad = sentences
+    .filter((s) => by.get(s.digest)?.passId === passId && by.get(s.digest)?.ok === false)
+    .map((s) => new Set(claimNumbers(s.text)));
   const seen = new Set<string>();
   return sentences.flatMap((s, at) => {
     const c = by.get(s.digest);

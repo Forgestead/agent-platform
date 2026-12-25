@@ -350,14 +350,20 @@ test('문제로 정한 문장과 같은 수치를 쓰는 문장은 전에 통과
         check([{ kind: 'result', ok: false, evidence: ['E1'], note: '반복 수가 없다', request: '반복 수를 적는다' }]),
         async (request, tools) => {
           asked.push(request.prompt);
-          await check([{ kind: 'result', ok: false, evidence: ['E1'], note: '여기도 반복 수가 없다', request: '반복 수를 적는다' }])(request, tools);
+          await check([{ kind: 'result', ok: false, evidence: ['E1'], note: '여기도 반복 수가 없다', request: '반복 수를 적는다' }])(
+            request,
+            tools,
+          );
         },
       ],
       omissions: [noOmissions, noOmissions],
     }),
   );
   expect((await s.run('trace')).counts).toMatchObject({ OK: 2, PROBLEM: 0 });
-  await s.push('paper/main.md', '요약: 위반율이 0.24에서 0.12로 줄었다.\n\n결론에서 위반율은 0.12로 기준 0.24보다 낮다.\n\n응답 시간은 0.24 초이다.\n');
+  await s.push(
+    'paper/main.md',
+    '요약: 위반율이 0.24에서 0.12로 줄었다.\n\n결론에서 위반율은 0.12로 기준 0.24보다 낮다.\n\n응답 시간은 0.24 초이다.\n',
+  );
   expect((await s.run('trace')).counts).toMatchObject({ OK: 1, PROBLEM: 2 });
   expect(asked).toHaveLength(1);
   const sentences = /<문장>([\s\S]*)<\/문장>/.exec(asked[0] ?? '')?.[1] ?? '';
