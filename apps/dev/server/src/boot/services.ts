@@ -30,6 +30,7 @@ import { routineRoutes } from '../http/routine-routes.ts';
 import { shellRoutes } from '../http/shell-routes.ts';
 import { skillRoutes } from '../http/skill-routes.ts';
 import { usageRoutes } from '../http/usage-routes.ts';
+import { watchRoutes } from '../http/watch-routes.ts';
 import { workspaceRoutes } from '../http/workspace-routes.ts';
 import { IssueAgentService } from '../issue/agent-service.ts';
 import { issueAutomation, prReviewWanted } from '../issue/automation.ts';
@@ -77,6 +78,8 @@ import { SkillStore } from '../skill/skill-store.ts';
 import type { StatusSources } from '../system/status.ts';
 import { UsageLog } from '../usage/usage-log.ts';
 import { UsageService } from '../usage/usage-service.ts';
+import { WatchService } from '../watch/service.ts';
+import { CandidateStore } from '../watch/store.ts';
 import { WorkspaceApprovals } from '../workspace/approvals.ts';
 import { WorkspaceCheckpoints } from '../workspace/checkpoints.ts';
 import { WorkspaceService } from '../workspace/service.ts';
@@ -222,6 +225,9 @@ export function createServices(given: AppConfig, database: AppDatabase, options:
   // ── 계획: 목표를 조사로 이슈로 나누고, 승인하면 이슈 에이전트가 하나씩 진행한다
   const plans = new PlanService({ store: new PlanStore(db), research, issues, sessions, github, projects, notifications });
   let stopPlans: (() => void) | null = null;
+  // ── 배포와 점검: 병합 뒤의 결과를 확인하고, 고칠 것을 이슈 후보로 모은다
+  const watch = new WatchService({ store: new CandidateStore(db), issues, sessions, github, projects, notifications });
+  let stopWatch: (() => void) | null = null;
   const routines = new RoutineService(new RoutineStore(db), research, notifications);
 
   // ── 작업 공간: 사용자가 등록한 폴더에서 바로 일한다(저장소·GitHub 불필요). 이벤트 버스만 함께 쓴다.
@@ -334,6 +340,7 @@ export function createServices(given: AppConfig, database: AppDatabase, options:
       researchRoutes(research),
       routineRoutes(routines),
       planRoutes(plans),
+      watchRoutes(watch),
       workspaceRoutes(workspaces),
       skillRoutes(skills),
       mcpRoutes(mcp),
@@ -360,6 +367,7 @@ export function createServices(given: AppConfig, database: AppDatabase, options:
             busyIds: issues.busySessionIds(),
             asks: research.overview(80).threads,
             plans: plans.open(),
+            candidates: watch.overview().candidates,
             workspaces: spaces.enabled ? spaces.workspaces : [],
             talks: workspaces.recent(50),
             maintain: maintain.overview(5),
@@ -386,6 +394,7 @@ export function createServices(given: AppConfig, database: AppDatabase, options:
       issueScheduler.start();
       researchScheduler.start();
       stopPlans ??= repeat('계획', () => plans.tick(), { initialDelayMs: 20_000, delayMs: 60_000 });
+      stopWatch ??= repeat('배포와 점검', () => watch.tick(), { initialDelayMs: 40_000, delayMs: 60_000 });
       // 시작 알림: 알림함에 「Dev Agent 시작됨」
       alerts.ready();
     },
@@ -394,6 +403,8 @@ export function createServices(given: AppConfig, database: AppDatabase, options:
       researchScheduler.stop();
       stopPlans?.();
       stopPlans = null;
+      stopWatch?.();
+      stopWatch = null;
     },
   };
 }

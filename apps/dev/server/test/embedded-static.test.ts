@@ -12,7 +12,8 @@ import { loadConfig } from '../src/config/config.ts';
 import { createHandler } from '../src/http/app.ts';
 
 const root = mkdtempSync(join(tmpdir(), 'dev-agent-embedded-'));
-afterAll(() => rmSync(root, { recursive: true, force: true }));
+// Windows 는 방금 끝난 실행 파일을 잠시 잡고 있어 바로 지우지 못한다
+afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 200 }), 15_000);
 afterEach(() => registerEmbeddedStatic(null));
 
 /** 실행 파일 안의 파일 대신 임시 파일(이름에 빌드처럼 해시를 붙인다). */

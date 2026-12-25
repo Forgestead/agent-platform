@@ -30,6 +30,7 @@ const EMPTY: StatusInput = {
   busyIds: [],
   asks: [],
   plans: [],
+  candidates: [],
   workspaces: [],
   talks: [],
   maintain: { enabled: false, reason: '' },
@@ -114,6 +115,15 @@ test('폰에서 설정과 폴더 등록을 막고, 일과 작업 공간의 대�
 });
 
 describe('상태', () => {
+  test('배포와 CI 의 이슈 후보는 저장소마다 확인할 일 하나로 내고, 의존성은 내지 않는다', () => {
+    const c = (id: number, kind: 'deploy' | 'ci' | 'dependency') =>
+      ({ id, project: 'acme/shop', kind, title: `후보 ${id}`, body: '', url: null, at: AT }) as const;
+    expect(build({ candidates: [c(3, 'ci'), c(2, 'deploy'), c(1, 'dependency')] }).turns).toEqual([
+      { id: 'candidate-3', title: '후보 3 외 1건', href: '/home', at: AT, ask: '이슈 후보 확인', place: 'acme/shop' },
+    ]);
+    expect(build({ candidates: [c(1, 'dependency')] }).turns).toEqual([]);
+  });
+
   test('사람을 기다리는 이슈는 내 차례, 답을 받아 도는 중이면 도는 작업', () => {
     const got = build({
       busyIds: [2],

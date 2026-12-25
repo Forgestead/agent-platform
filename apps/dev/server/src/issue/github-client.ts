@@ -1,5 +1,6 @@
 import type { GitHubConfig } from '../config/github.ts';
 import type { PullStatus } from './ci.ts';
+import type { GitHubDelivery } from './github-delivery.ts';
 import { type GitHubClientOptions, GitHubHttp } from './github-http.ts';
 import type { Issue } from './github-issues.ts';
 import type { MergeOptions, MergeOutcome, PullRequestRef } from './github-pulls.ts';
@@ -127,6 +128,11 @@ export class GitHubClient {
   /** 저장소가 허용하는 병합 방식·병합 뒤 브랜치 자동 삭제. 쓰기 권한이 없는 토큰이면 값이 빠져 null. */
   mergeOptions(repo: string): Promise<MergeOptions> {
     return this.#c.pulls.mergeOptions(repo);
+  }
+
+  /** 병합 뒤의 결과 읽기(릴리스, 배포, 워크플로 실행, 의존성). */
+  get delivery(): GitHubDelivery {
+    return this.#c.delivery;
   }
 
   /** 저장소 접근 점검. 형식이 틀리면 호출 없이 실패 결과. */
