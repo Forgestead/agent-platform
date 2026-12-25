@@ -209,6 +209,14 @@ export const STANDING_LABELS: Readonly<Record<Standing, string>> = {
   OPEN: '근거 부족',
 };
 
+/** 그 상태로 두려면 있어야 하는 확인된 기록. */
+export const STANDING_NEEDS: Readonly<Record<Standing, Stance | null>> = {
+  BACKED: 'SUPPORTS',
+  CONTESTED: 'CONTRADICTS',
+  OVERLAPPED: 'OVERLAPS',
+  OPEN: null,
+};
+
 /** 제안을 잇는 길: 새 실험 창, 작업으로 진행하기. 둘 다 사람이 눌러야 시작된다. */
 export const PROPOSAL_ROUTES = ['EXPERIMENT', 'TEAM'] as const;
 export type ProposalRoute = (typeof PROPOSAL_ROUTES)[number];

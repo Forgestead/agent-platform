@@ -18,12 +18,12 @@ const s = (patch: Partial<SentenceView>): SentenceView => ({
   accepted: null,
   ...patch,
 });
-const counts = { OK: 0, ACCEPTED: 0, PROBLEM: 0, STALE: 0, UNCHECKED: 0 };
+const counts = { OK: 0, ACCEPTED: 0, PROBLEM: 0, STALE: 0, UNVERIFIED: 0, UNCHECKED: 0 };
 
-test('필터: 남은 문장은 문제, 근거가 바뀐 것, 확인 전', () => {
-  const all = (['OK', 'ACCEPTED', 'PROBLEM', 'STALE', 'UNCHECKED'] as const).map((state) => s({ state }));
-  expect(filtered(all, 'OPEN').map((x) => x.state)).toEqual(['PROBLEM', 'STALE', 'UNCHECKED']);
-  expect(filtered(all, 'ALL')).toHaveLength(5);
+test('필터: 남은 문장은 문제, 근거가 바뀐 것, 근거 검증 전, 확인 전', () => {
+  const all = (['OK', 'ACCEPTED', 'PROBLEM', 'STALE', 'UNVERIFIED', 'UNCHECKED'] as const).map((state) => s({ state }));
+  expect(filtered(all, 'OPEN').map((x) => x.state)).toEqual(['PROBLEM', 'STALE', 'UNVERIFIED', 'UNCHECKED']);
+  expect(filtered(all, 'ALL')).toHaveLength(6);
   expect(filtered(all, 'OK')).toHaveLength(1);
 });
 

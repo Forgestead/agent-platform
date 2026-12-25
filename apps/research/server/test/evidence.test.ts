@@ -309,13 +309,16 @@ test('방향 점검: 주장마다 센 수와 제안을 보이고, 제안은 실�
   // 해석이 다르면 고친 뜻으로 센다
   expect(v.items[1]).toMatchObject({
     counts: { SUPPORTS: { total: 1, confirmed: 1 }, CONTRADICTS: { total: 1, confirmed: 1 }, OVERLAPS: { total: 0 } },
-    assessment: { standing: 'CONTESTED', proposal, papers: [{ id: refId, title: 'Paper a' }] },
+    assessment: { standing: 'CONTESTED', unfounded: false, proposal, papers: [{ id: refId, title: 'Paper a' }] },
   });
   expect(rig.s.experiments.list(p.id)).toEqual([]);
   expect(rig.s.harnessStore.tasks(p.id)).toEqual([]);
   await Bun.sleep(2);
   rig.s.records.saveComparison(p.id, compared() as never);
-  expect((await rig.json<ClaimCheckView>('GET', url)).stale).toBe(true);
+  const later = await rig.json<ClaimCheckView>('GET', url);
+  expect(later.stale).toBe(true);
+  // 어긋난다던 기록이 다시 비교하면서 빠졌으면 지난 판단을 지금 것처럼 보이지 않는다
+  expect(later.items[1]?.assessment).toMatchObject({ standing: 'CONTESTED', unfounded: true });
 });
 
 test('find_papers: 자세히 싣지 못한 논문도 제목은 모두 준다', () => {

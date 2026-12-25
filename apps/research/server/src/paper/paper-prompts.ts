@@ -46,11 +46,15 @@ export function tracePrompt(input: {
     }\n</서재>`,
     [
       '- result: 근거 항목과 견준다. 수, 단위, 방향(높다, 낮다), 조건과 범위가 같아야 한다. 한 조건의 결과를 일반적인 것처럼 말하면 문제다.',
+      '- 근거 행렬도 사람이나 에이전트가 옮겨 적은 글이라 틀릴 수 있다. 문장의 수와 방향은 그 항목이 가리키는 결과 파일을 직접 열어 확인하고, 둘이 다르면 결과 파일을 따른다. 문장이 결과 파일과 맞고 행렬이 틀렸으면 ok 를 false 로 하되, 문장이 틀렸다고 하지 말고 request 에 고칠 근거 항목과 맞는 값을 적는다.',
+      '- 비율, 평균, 중앙값은 무엇을 무엇으로 나누거나 모은 값인지까지 같아야 한다. 실행마다 낸 값의 중앙값을 전체의 비율처럼 적으면 문제다.',
+      '- 결과 파일이나 기록이 없다고 적으려면 먼저 저장소의 파일 목록에서 찾아본다. 찾은 자리를 note 에 적는다.',
+      '- 검증됨 표시는 플랫폼이 따로 센다. 「검증 안 됨」이라는 이유만으로 ok 를 false 로 하지 않는다.',
       '- cited: 서재의 PDF 를 직접 열어 그 말이 있는 문장과 쪽을 찾는다. 원문보다 세거나 다른 뜻이면 문제다. 제목과 초록만 보고 맞다고 하지 않는다.',
       '- design: 기준 문서, 설정 파일, 코드에서 그렇게 정한 것을 찾아 경로를 note 에 적는다.',
       '- 「처음」, 「유일」, 「이런 연구가 없다」 같은 말은 cited 로 보고, 비교한 문헌 안에서만 맞는 말이면 문제로 적는다.',
       '- 맞는지 정하지 못하면 문제로 적고 무엇이 있어야 하는지 request 에 적는다. 흠을 만들어 내지는 않는다.',
-      `문장 ${input.sentences.length}개 모두를 \`check_sentences\` 로 낸다. 나눠 내도 된다. 거절되면 까닭을 보고 고쳐 다시 낸다.`,
+      `문장 ${input.sentences.length}개 모두를 \`check_sentences\` 로 낸다. 나눠 내도 된다. note 와 request 는 한국어로 적는다. 거절되면 까닭을 보고 고쳐 다시 낸다.`,
     ].join('\n'),
   ]
     .filter((p) => p !== '')
@@ -86,6 +90,7 @@ export function omissionsPrompt(input: {
           )
     }\n</정한 것과 버린 길>`,
     '볼 것: 주장에 어긋나는 결과를 적었는가, 되풀이한 횟수와 실패한 실행을 적었는가, 결과를 본 뒤에 바꾼 것을 적었는가, 결론이 통하지 않는 조건을 적었는가.',
+    '근거 행렬의 수나 방향을 옮길 때는 그 항목이 가리키는 결과 파일을 열어 맞는지 확인한다. 둘이 다르면 결과 파일을 따른다. 한국어로 적는다.',
     '결론을 읽는 데 영향을 주는 것만 적는다. 사소한 시험 실행이나 오타로 멈춘 실행은 적지 않는다. 없으면 빈 목록으로 `file_omissions` 를 한 번 부른다.',
   ].join('\n\n');
 }
@@ -110,6 +115,8 @@ export function reviewPrompt(files: readonly string[]): string {
 export function traceNotice(
   bad: readonly { readonly text: string; readonly path: string; readonly line: number; readonly note: string; readonly request: string }[],
   omissions: readonly { readonly what: string; readonly where: string }[],
+  /** 맞지만 근거가 아직 검증되지 않은 문장. */
+  waiting: readonly { readonly evidence: readonly string[] }[] = [],
 ): string {
   const short = (t: string, max: number) => (t.length <= max ? t : `${t.slice(0, max)}…`);
   return [
@@ -119,7 +126,12 @@ export function traceNotice(
       .map((s) => `- ${s.path}:${s.line} 「${short(s.text, 120)}」 ${short(s.note, 200)} 고칠 것: ${short(s.request, 200)}`),
     ...(bad.length > 15 ? [`- 그 밖 ${bad.length - 15}개`] : []),
     ...omissions.map((o) => `- 빠뜨린 것: ${short(o.what, 200)} (${short(o.where, 100)})`),
-  ].join('\n');
+    waiting.length === 0
+      ? ''
+      : `검증을 기다리는 근거를 쓴 문장 ${waiting.length}개. 문장은 고칠 것이 없고 근거를 검증하면 된다: ${[...new Set(waiting.flatMap((s) => s.evidence))].sort().join(', ')}`,
+  ]
+    .filter((l) => l !== '')
+    .join('\n');
 }
 
 const day = (at: Date) => `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`;

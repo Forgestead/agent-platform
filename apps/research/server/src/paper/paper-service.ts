@@ -215,7 +215,7 @@ export class PaperService {
       return 'trace';
     }
     const review = store.passes(projectId, 'review', 1)[0];
-    const clean = view.counts.PROBLEM + view.counts.STALE + view.counts.UNCHECKED === 0;
+    const clean = view.counts.PROBLEM + view.counts.STALE + view.counts.UNVERIFIED + view.counts.UNCHECKED === 0;
     const reviewed = review !== undefined && (review.digest === m.digest || now - review.createdAt.getTime() < REVIEW_EVERY);
     return clean && !reviewed ? 'review' : null;
   }
@@ -262,7 +262,7 @@ export class PaperService {
     const { facts, snap, root } = await this.#facts(projectId, m);
     const seen = new Set<string>();
     const todo = sentenceViews(facts).flatMap((v, at) => {
-      if (v.state === 'OK' || v.state === 'ACCEPTED' || seen.has(v.digest)) {
+      if (v.state === 'OK' || v.state === 'UNVERIFIED' || v.state === 'ACCEPTED' || seen.has(v.digest)) {
         return [];
       }
       seen.add(v.digest);
@@ -291,8 +291,9 @@ export class PaperService {
       projectId,
       m.sentences.map((s) => s.digest),
     );
-    if (bad.length + omissions.length > 0) {
-      this.#d.notify(projectId, traceNotice(bad, omissions));
+    const waiting = view.sentences.filter((s) => s.state === 'UNVERIFIED');
+    if (bad.length + omissions.length + waiting.length > 0) {
+      this.#d.notify(projectId, traceNotice(bad, omissions, waiting));
     }
     return `문장 ${result.total}개, 문제 ${result.problems}개`;
   }
