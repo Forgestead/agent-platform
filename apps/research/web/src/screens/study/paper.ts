@@ -3,13 +3,14 @@ import type { PaperView, SentenceState, SentenceView } from '@api/paper.ts';
 /** 원고 화면의 계산(시험: test/paper.test.ts). */
 
 /** 사람이나 에이전트가 처리해야 하는 상태. */
-export const OPEN_STATES: readonly SentenceState[] = ['PROBLEM', 'STALE', 'UNCHECKED'];
+export const OPEN_STATES: readonly SentenceState[] = ['PROBLEM', 'STALE', 'UNVERIFIED', 'UNCHECKED'];
 
 export const STATE_TONE: Readonly<Record<SentenceState, string>> = {
   OK: 'ok',
   ACCEPTED: 'gray',
   PROBLEM: 'err',
   STALE: 'wait',
+  UNVERIFIED: 'wait',
   UNCHECKED: 'gray',
 };
 

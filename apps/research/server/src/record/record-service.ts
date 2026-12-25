@@ -13,10 +13,9 @@ import type {
   Positioning,
   Relation,
   Stance,
-  Standing,
   TodoOrigin,
 } from '../api/research.ts';
-import { STANCE_LABELS } from '../api/research.ts';
+import { STANCE_LABELS, STANDING_NEEDS } from '../api/research.ts';
 import type { ResearchDb } from '../db/open.ts';
 import { comparison, type ComparisonRow, experiment, finding, type FindingRow, todo, type TodoRow } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
@@ -34,14 +33,6 @@ import {
   settledEvidence,
   type VerifyTodo,
 } from './evidence.ts';
-
-/** 그 상태로 두려면 있어야 하는 확인된 기록. */
-const STANDING_NEEDS: Readonly<Record<Standing, Stance | null>> = {
-  BACKED: 'SUPPORTS',
-  CONTESTED: 'CONTRADICTS',
-  OVERLAPPED: 'OVERLAPS',
-  OPEN: null,
-};
 
 export interface FindingInput {
   readonly text: string;

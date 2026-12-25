@@ -196,11 +196,19 @@ test('바뀐 문장과 근거가 바뀐 문장만 다시 본다', async () => {
   await s.push('governance/evidence.md', EVIDENCE.replace('위반율 0.12', '위반율 0.15'));
   await sh(['git', 'fetch', '-q', 'origin'], s.dir);
   expect(at(await s.view(), '0.12').state).toBe('STALE');
-  // 새 수는 아직 검증되지 않아, 맞다고 해도 문제로 남는다. 수가 근거에 없으면 까닭 없이 받지 않는다
+  // 새 수는 아직 검증되지 않아, 맞다고 해도 검증을 기다린다. 수가 근거에 없으면 까닭 없이 받지 않는다
   const third = await s.run('trace');
   expect(at(third, '0.12').state).toBe('STALE');
-  expect(at(third, '45 ms')).toMatchObject({ state: 'PROBLEM' });
+  expect(at(third, '45 ms')).toMatchObject({ state: 'UNVERIFIED' });
   expect(at(third, '45 ms').note).toContain('검증되지 않은 근거');
+  expect(third.blockers.join()).toContain('검증되지 않은 근거');
+  // 근거가 검증되면 다시 묻지 않고 「근거 확인」이 된다
+  s.r.s.harnessStore.addEvidenceChecks(
+    s.id,
+    parseEntries(EVIDENCE.replace('위반율 0.12', '위반율 0.15')).map((e) => ({ evidenceId: e.id, digest: evidenceDigest(e) })),
+    { taskId: 1, reportId: 1 },
+  );
+  expect(at(await s.view(), '45 ms')).toMatchObject({ state: 'OK' });
 });
 
 test('서버가 답을 다시 본다: 수가 든 일반 서술, 근거 없는 결과, 서재에 원문이 없는 인용', async () => {

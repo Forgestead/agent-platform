@@ -11,14 +11,15 @@ export const SENTENCE_KIND_LABELS: Readonly<Record<SentenceKind, string>> = {
 };
 
 /**
- * 문장 하나의 상태. OK 는 근거와 맞고, PROBLEM 은 근거가 없거나 다르고, STALE 은 확인한 뒤 근거가 바뀌었고, ACCEPTED 는 사람이 이유를 적고
+ * 문장 하나의 상태. OK 는 근거와 맞고, UNVERIFIED 는 맞지만 그 근거가 아직 검증되지 않았고, PROBLEM 은 근거가 없거나 다르고, STALE 은 확인한 뒤 근거가 바뀌었고, ACCEPTED 는 사람이 이유를 적고
  * 넘겼다. UNCHECKED 는 아직 보지 않았다.
  */
-export const SENTENCE_STATES = ['PROBLEM', 'STALE', 'UNCHECKED', 'ACCEPTED', 'OK'] as const;
+export const SENTENCE_STATES = ['PROBLEM', 'STALE', 'UNVERIFIED', 'UNCHECKED', 'ACCEPTED', 'OK'] as const;
 export type SentenceState = (typeof SENTENCE_STATES)[number];
 export const SENTENCE_STATE_LABELS: Readonly<Record<SentenceState, string>> = {
   PROBLEM: '문제 있음',
   STALE: '근거가 바뀜',
+  UNVERIFIED: '근거 검증 전',
   UNCHECKED: '확인 전',
   ACCEPTED: '직접 확인',
   OK: '근거 확인',

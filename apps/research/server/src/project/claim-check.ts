@@ -1,4 +1,4 @@
-import { STANCES } from '../api/research.ts';
+import { STANCES, STANDING_NEEDS } from '../api/research.ts';
 import type { ClaimCheckItem, ClaimCheckView } from '../api/views.ts';
 import type { ComparisonRow, ProjectRow, ReferenceRow } from '../db/schema.ts';
 import type { ClaimRef } from '../jobs/prompts.ts';
@@ -26,15 +26,18 @@ export function buildClaimCheck(d: {
 
   const items = claims.map(({ id, title }): ClaimCheckItem => {
     const found = last?.items.find((i) => i.claim === id);
+    const counts = Object.fromEntries(STANCES.map((s) => [s, countPapers(papers, id, s)])) as ClaimCheckItem['counts'];
+    const need = found === undefined ? null : STANDING_NEEDS[found.standing];
     return {
       claim: id,
       title,
-      counts: Object.fromEntries(STANCES.map((s) => [s, countPapers(papers, id, s)])) as ClaimCheckItem['counts'],
+      counts,
       assessment:
         found === undefined
           ? null
           : {
               standing: found.standing,
+              unfounded: need !== null && counts[need].confirmed === 0,
               summary: found.summary,
               proposal: found.proposal,
               papers: found.referenceIds.flatMap((r) => {

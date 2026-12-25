@@ -279,7 +279,11 @@ export interface ClaimCheckItem {
   /** 해석이 다르다고 나온 것은 빼고 센 논문 수. `confirmed` 는 그 가운데 원문에서 확인한 것. */
   readonly counts: Readonly<Record<Stance, { readonly total: number; readonly confirmed: number }>>;
   readonly assessment:
-    | (Omit<ClaimAssessment, 'claim' | 'referenceIds'> & { readonly papers: readonly { readonly id: number; readonly title: string }[] })
+    | (Omit<ClaimAssessment, 'claim' | 'referenceIds'> & {
+        readonly papers: readonly { readonly id: number; readonly title: string }[];
+        /** 점검한 뒤 비교나 검증이 바뀌어, 판단을 받치던 확인된 기록이 하나도 남지 않았는가. */
+        readonly unfounded: boolean;
+      })
     | null;
 }
 

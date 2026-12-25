@@ -114,7 +114,7 @@ export class SubmissionService {
     }
     if (v.sentences.length > 0) {
       out.add('draft');
-      if (counts.PROBLEM + counts.STALE + counts.UNCHECKED === 0) {
+      if (counts.PROBLEM + counts.STALE + counts.UNVERIFIED + counts.UNCHECKED === 0) {
         out.add('trace');
       }
       if (v.review?.current === true && v.review.result?.points.every((p) => p.severity === 'minor') === true) {

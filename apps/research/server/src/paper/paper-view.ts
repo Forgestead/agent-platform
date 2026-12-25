@@ -39,10 +39,7 @@ export function acceptBasis(ids: readonly string[], evidence: readonly Governanc
 
 /** 확인할 때 이은 근거와 문헌이 그대로 있는가. */
 function unchanged(c: PaperCheckRow, f: PaperFacts, now: ReadonlyMap<string, string>): boolean {
-  return (
-    c.evidence.every((e) => now.get(e.id) === e.digest && (!c.ok || f.verified.has(e.digest))) &&
-    c.sources.every((s) => f.references.has(s.referenceId))
-  );
+  return c.evidence.every((e) => now.get(e.id) === e.digest) && c.sources.every((s) => f.references.has(s.referenceId));
 }
 
 export function sentenceViews(f: PaperFacts): SentenceView[] {
@@ -54,15 +51,19 @@ export function sentenceViews(f: PaperFacts): SentenceView[] {
     const ids = (c?.evidence ?? []).map((e) => e.id);
     const a = accepts.get(s.digest);
     const accepted = a !== undefined && a.basis === acceptBasis(ids, f.evidence) ? a.reason : null;
-    const base: SentenceState = c === undefined ? 'UNCHECKED' : !unchanged(c, f, now) ? 'STALE' : c.ok ? 'OK' : 'PROBLEM';
+    const waiting = (c?.evidence ?? []).filter((e) => !f.verified.has(e.digest)).map((e) => e.id);
+    const base: SentenceState =
+      c === undefined ? 'UNCHECKED' : !unchanged(c, f, now) ? 'STALE' : !c.ok ? 'PROBLEM' : waiting.length > 0 ? 'UNVERIFIED' : 'OK';
     return {
       ...s,
       state: accepted !== null && base !== 'OK' ? 'ACCEPTED' : base,
       kind: c?.kind ?? null,
       evidence: ids,
       sources: (c?.sources ?? []).map((x) => ({ ...x, title: f.references.get(x.referenceId) ?? '서재에 없는 문헌' })),
-      note: c?.note ?? '',
-      request: c?.request ?? '',
+      note: [base === 'UNVERIFIED' ? `아직 검증되지 않은 근거입니다: ${waiting.join(', ')}` : '', c?.note ?? '']
+        .filter((t) => t !== '')
+        .join('\n'),
+      request: base === 'UNVERIFIED' ? '근거를 먼저 검증받거나, 확정된 것처럼 쓰지 않게 문장을 고칩니다.' : (c?.request ?? ''),
       accepted,
     };
   });
@@ -129,6 +130,7 @@ function blockers(total: number, counts: Readonly<Record<SentenceState, number>>
   return [
     counts.PROBLEM > 0 ? `근거가 없거나 맞지 않는 문장이 ${counts.PROBLEM}개 있습니다.` : '',
     counts.STALE > 0 ? `확인한 뒤 근거가 바뀐 문장이 ${counts.STALE}개 있습니다.` : '',
+    counts.UNVERIFIED > 0 ? `아직 검증되지 않은 근거를 쓴 문장이 ${counts.UNVERIFIED}개 있습니다.` : '',
     counts.UNCHECKED > 0 ? `아직 확인하지 않은 문장이 ${counts.UNCHECKED}개 있습니다.` : '',
     missing.length > 0 ? `검증된 반박 근거를 원고가 다루지 않습니다: ${missing.join(', ')}` : '',
     reviewed ? '' : '지금 원고로 모의 심사를 하지 않았습니다.',

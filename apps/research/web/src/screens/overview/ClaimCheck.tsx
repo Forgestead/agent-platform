@@ -86,7 +86,13 @@ function Claim({ i, team, onHand }: { readonly i: ClaimCheckItem; readonly team:
       <div className="clm-h">
         <b>{i.claim}</b>
         {i.title === null ? null : <span>{i.title}</span>}
-        {a === null ? null : <span className={`chip sm st-${a.standing.toLowerCase()}`}>{STANDING_LABELS[a.standing]}</span>}
+        {a === null ? null : a.unfounded ? (
+          <span className="chip sm" title={`지난 판단은 「${STANDING_LABELS[a.standing]}」이지만, 받치던 기록이 남아 있지 않습니다.`}>
+            다시 점검 필요
+          </span>
+        ) : (
+          <span className={`chip sm st-${a.standing.toLowerCase()}`}>{STANDING_LABELS[a.standing]}</span>
+        )}
       </div>
       <p className="clm-counts">
         {counts.length === 0 ? (
@@ -97,6 +103,7 @@ function Claim({ i, team, onHand }: { readonly i: ClaimCheckItem; readonly team:
       </p>
       {a === null ? null : (
         <>
+          {a.unfounded ? <p className="hint clm-stale">아래는 지난 점검의 판단입니다. 받치던 기록이 다시 비교하면서 빠졌습니다.</p> : null}
           <LongText text={a.summary} lines={4} />
           {a.papers.length === 0 ? null : (
             <div className="chips">

@@ -4,19 +4,23 @@ import { evidenceDigest } from '../harness/evidence-check.ts';
 import { citeKeys, citesNumber, claimNumbers, type Sentence } from './manuscript.ts';
 import type { SentenceInput } from './paper-tools.ts';
 
-/** 에이전트가 낸 확인을 서버가 다시 본다. 근거가 검증됐는지, 문헌의 원문이 있는지는 말이 아니라 기록으로 정한다. */
+/** 에이전트가 낸 확인을 서버가 다시 본다. 근거가 있는지, 문헌의 원문이 있는지는 말이 아니라 기록으로 정한다. */
 export interface CheckFacts {
   readonly evidence: readonly GovernanceEntry[];
-  readonly verified: ReadonlySet<string>;
   readonly references: ReadonlyMap<number, Pick<ReferenceRow, 'id' | 'key' | 'file' | 'title'>>;
 }
 
 type Check = Pick<PaperCheckRow, 'digest' | 'kind' | 'ok' | 'evidence' | 'sources' | 'note' | 'request'>;
 
+const HANGUL = /[가-힣]/;
+
 /** 받아들일 수 없는 답이면 까닭(에이전트가 고쳐 다시 낸다). 없으면 null. */
 export function answerProblem(s: Sentence, a: SentenceInput, f: CheckFacts): string | null {
   if (!a.ok) {
-    return a.note === '' || a.request === '' ? '문제가 있으면 note에 무엇이 다른지, request에 어떻게 고칠지 적으세요.' : null;
+    if (a.note === '' || a.request === '') {
+      return '문제가 있으면 note에 무엇이 다른지, request에 어떻게 고칠지 적으세요.';
+    }
+    return HANGUL.test(a.note) && HANGUL.test(a.request) ? null : 'note와 request는 한국어로 적으세요.';
   }
   const numbers = claimNumbers(s.text);
   const cites = citeKeys(s.text).length > 0 || citesNumber(s.text);
@@ -46,7 +50,7 @@ export function answerProblem(s: Sentence, a: SentenceInput, f: CheckFacts): str
   return null;
 }
 
-/** 기록할 모양으로 만든다. 근거가 검증되지 않았거나 원문이 없으면 맞다고 해도 문제로 남긴다. */
+/** 기록할 모양으로 만든다. 없는 근거나 원문이 없는 문헌에 기대면 맞다고 해도 문제로 남긴다. 근거의 검증 여부는 볼 때마다 다시 센다(paper-view). */
 export function toCheck(s: Sentence, a: SentenceInput, f: CheckFacts): Check {
   const entries = new Map(f.evidence.map((e) => [e.id, e]));
   const ids = [...new Set(a.evidence)];
@@ -55,7 +59,6 @@ export function toCheck(s: Sentence, a: SentenceInput, f: CheckFacts): Check {
     const e = entries.get(id);
     return e === undefined ? [] : [{ id, digest: evidenceDigest(e) }];
   });
-  const unverified = linked.filter((e) => !f.verified.has(e.digest)).map((e) => e.id);
   const known = a.sources.filter((x) => f.references.has(x.referenceId));
   const noPaper = a.sources.filter((x) => (f.references.get(x.referenceId)?.file ?? null) === null);
   const faults: { note: string; request: string }[] = !a.ok
@@ -64,14 +67,6 @@ export function toCheck(s: Sentence, a: SentenceInput, f: CheckFacts): Check {
         ...(unknown.length === 0
           ? []
           : [{ note: `근거 행렬에 없는 항목입니다: ${unknown.join(', ')}`, request: '있는 근거로 잇거나 문장을 뺍니다.' }]),
-        ...(unverified.length === 0
-          ? []
-          : [
-              {
-                note: `아직 검증되지 않은 근거입니다: ${unverified.join(', ')}`,
-                request: '근거를 먼저 검증받거나, 확정된 것처럼 쓰지 않게 문장을 고칩니다.',
-              },
-            ]),
         ...(noPaper.length === 0
           ? []
           : [
