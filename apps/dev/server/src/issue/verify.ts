@@ -7,7 +7,7 @@ import { ABORT_POLL_MS, outcomeText, runCheckCommand } from '../checks/run-comma
 import { SAME_BEFORE } from '../checks/run-steps.ts';
 import type { VerifyConfig } from '../config/issue.ts';
 import { type IssueSession, sessionRef } from './session.ts';
-import { abbreviate, type Check, indent, isBlank, report } from './verify-report.ts';
+import { abbreviate, type Check, indent, isBlank, report, VERIFY_FAILED } from './verify-report.ts';
 
 /**
  * 검증 단계의 결정적 검사: 코드를 쓴 모델의 보고와 무관하게 플랫폼이 직접 돌린다.
@@ -33,7 +33,10 @@ export interface VerifyServiceOptions {
 }
 
 /** 리뷰어 프롬프트에 쓰는 세션 필드. */
-export type ReviewedSession = Pick<IssueSession, 'projectPath' | 'issueNumber' | 'issueTitle' | 'designText' | 'changeSummary'>;
+export type ReviewedSession = Pick<
+  IssueSession,
+  'projectPath' | 'issueNumber' | 'issueTitle' | 'designText' | 'changeSummary' | 'verifyResult'
+>;
 
 /** `node --check` 한 파일의 상한. */
 const JS_CHECK_TIMEOUT_MS = 60_000;
@@ -250,6 +253,11 @@ export class VerifyService {
     if (!isBlank(s.changeSummary)) {
       sb += `\n## 수정 세션의 보고(검증 대상 — 그대로 믿지 말 것)\n${abbreviate(s.changeSummary, 3000)}\n`;
     }
+    // 이 결과는 앞 회차의 것이다(이번 것은 리뷰어가 답한 뒤에 적는다). 없으면 그것을 고친 줄을 설계에 없는 변경으로 본다
+    const before = s.verifyResult?.startsWith(VERIFY_FAILED) ? s.verifyResult : null;
+    if (before !== null) {
+      sb += `\n## 앞 회차의 검증 결과(수정 세션이 이것을 받아 다시 고쳤다)\n${abbreviate(before, 6000)}\n`;
+    }
     sb += `\n## 봇이 직접 돌린 검사\n${checks.length === 0 ? '(없음)' : report(checks)}\n`;
     sb += `\n## git diff\n${isBlank(diff) ? '(변경 없음)' : diff}\n`;
     sb +=
@@ -262,6 +270,10 @@ export class VerifyService {
       (checks.some((c) => c.output.startsWith(SAME_BEFORE))
         ? `   SKIP에 「${SAME_BEFORE}」라고 적힌 것은 이 변경 전부터 있던 실패입니다. 그 출력에 나온 오류는 FAIL 사유가 아니고, ` +
           '수정 요청에 넣지 마세요. 이슈가 그 실패를 고치라는 것일 때만 봅니다.\n'
+        : '') +
+      (before !== null
+        ? '   앞 회차의 봇 검사 실패나 수정 요청을 고치려고 넣은 변경은 설계에 없어도 FAIL 사유가 아닙니다. ' +
+          '앞 회차에서 실패한 검사가 이번에 FAIL이 아니면 그 실패는 고쳐진 것입니다.\n'
         : '') +
       (hasDocs
         ? "5) 참고 문서 인덱스에서 이 변경과 관련된 문서를 직접 찾고(설계안의 '## 근거 문서' 포함) 원문과 대조하세요. " +

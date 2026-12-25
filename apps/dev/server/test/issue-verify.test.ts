@@ -205,6 +205,7 @@ describe('리뷰어 프롬프트', () => {
     issueTitle: '로그인 오류',
     designText: '## 원인\n널 체크 누락',
     changeSummary: '## 변경 요약\n널 체크 추가',
+    verifyResult: null,
   };
   const tailText = [
     '',
@@ -290,6 +291,10 @@ describe('리뷰어 프롬프트', () => {
       '이 변경 전부터 있던 실패입니다. 그 출력에 나온 오류는 FAIL 사유가 아니고',
     );
     expect(prompt).not.toContain('이 변경 전부터 있던 실패');
+    const again = svc('').reviewerPrompt({ ...bare, verifyResult: '❌ 검증 실패 (1회차)\n\nerror: 주석 없음' }, null, null, [], 2);
+    expect(again).toContain('다시 고쳤다)\n❌ 검증 실패 (1회차)\n\nerror: 주석 없음\n\n## 봇이 직접');
+    expect(again).toContain('설계에 없어도 FAIL 사유가 아닙니다');
+    expect(svc('').reviewerPrompt({ ...bare, verifyResult: '✅ 검증 통과 (1회차)' }, null, null, [], 2)).not.toContain('앞 회차');
     const withDocs = svc('').reviewerPrompt(bare, null, null, [], 1, true);
     expect(withDocs).toContain('반드시 FAIL입니다.\n5) 참고 문서 인덱스에서');
     expect(withDocs).toContain('근거에만 적으세요.\n\n출력은 다음 형식만');

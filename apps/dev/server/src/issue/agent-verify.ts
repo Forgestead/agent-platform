@@ -5,7 +5,7 @@ import { CLAUDE, ERROR, INFO, REPLY } from './event-bus.ts';
 import { doneLine, messageOf, PFX } from './pr-shared.ts';
 import { type IssueSession, sessionRef, VERIFYING } from './session.ts';
 import { abbreviate } from './texts.ts';
-import { allOk, anyCheckPassed, checkStatus, parseVerdict, report as checkReport, type Verdict } from './verify-report.ts';
+import { allOk, anyCheckPassed, checkStatus, parseVerdict, report as checkReport, type Verdict, VERIFY_FAILED } from './verify-report.ts';
 
 /** 검증: 플랫폼 검사와 독립 리뷰어, 통과했을 때의 자동 올리기. */
 export class AgentVerify {
@@ -117,7 +117,7 @@ export class AgentVerify {
     const report =
       `## 봇 검사\n${checks.length === 0 ? '(없음)' : checkReport(checks)}` +
       (cfg.reviewer ? `\n\n## 독립 리뷰${verdict === 'UNKNOWN' ? ' (판정 불명)' : ''}\n${reviewText}` : '');
-    const head = `${pass ? '✅ 검증 통과' : '❌ 검증 실패'} (${round}회차)`;
+    const head = `${pass ? '✅ 검증 통과' : VERIFY_FAILED} (${round}회차)`;
     s.verifyResult = `${head}\n\n${report}`;
     sessions.update(s);
     events.emit(id, pass ? INFO : ERROR, head + (checksOk ? '' : ' — 봇 검사 실패') + (verdict === 'FAIL' ? ' — 리뷰어 FAIL' : ''), report);

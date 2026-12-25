@@ -13,6 +13,9 @@ export interface Check {
   readonly hold?: boolean;
 }
 
+/** 통과하지 못한 검증 결과(`verify_result`)의 첫머리. */
+export const VERIFY_FAILED = '❌ 검증 실패';
+
 export type CheckStatus = 'OK' | 'SKIP' | 'FAIL';
 
 /** 리뷰어 판정. */
