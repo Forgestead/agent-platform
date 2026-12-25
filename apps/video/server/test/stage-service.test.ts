@@ -28,6 +28,7 @@ const scenes: ScenesData = {
 /** 자료 하나를 분석까지 끝낸 프로젝트. */
 function readyProject(): { projectId: number; assetId: number } {
   const p = h.projects.create('단계');
+  h.projects.setProduction(p.id, 'SHOOT');
   const a = h.assets.addMaterial(p.id, 'a.pdf', tinyPdf());
   h.assets.saveNotes(a.id, { summary: '요약', keyPoints: ['핵심'], usefulSpots: [] });
   h.jobs.finish(a.jobId!, 'DONE');

@@ -9,10 +9,11 @@ import { cleanEnv } from '@forgestead/agent-core/platform/child-env.ts';
 
 import { THUMBNAIL_MAX_BYTES } from '../api/lecture.ts';
 import type { AppConfig } from '../config/config.ts';
-import { episodeDir, type EpisodeJobInput, type EpisodeService } from '../lecture/episode-service.ts';
+import type { EpisodeJobInput, EpisodeService } from '../lecture/episode-service.ts';
+import { episodeDir, episodeName, MADE_POSTER, MADE_VIDEO, OWN_POSTER } from '../lecture/episode-view.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import { findFfmpeg } from '../render/tools-locate.ts';
-import { episodeMeta } from './video-meta.ts';
+import { episodeMeta, singleMeta } from './video-meta.ts';
 import { YouTubeApiError, type YouTubeClient } from './youtube-client.ts';
 import type { YouTubeService } from './youtube-service.ts';
 
@@ -36,31 +37,34 @@ async function uploadJob(deps: YouTubeHandlerDeps, job: Job, ctx: JobContext): P
   const row = deps.episodes.get(episodeId);
   const project = deps.projects.get(row.projectId);
   const dir = join(deps.projects.dirOf(row.projectId), episodeDir(row.number));
-  const video = join(dir, 'episode.mp4');
+  const own = row.ownFile;
+  const video = join(dir, own ?? MADE_VIDEO);
   if (!existsSync(video)) {
-    throw new Error(`${row.number}편 영상 파일이 없습니다. 영상을 다시 만드세요.`);
+    throw new Error(`${episodeName(row)} 파일이 없습니다. ${own === null ? '영상을 다시 생성하세요.' : '완성 파일을 다시 업로드하세요.'}`);
   }
   const api = deps.youtube.api();
-  const course = project.course ?? project.name;
-  const meta = episodeMeta({
-    title: row.visual?.title ?? row.title,
-    goal: row.goal,
-    number: row.number,
-    course,
-    lecture: project.name,
-    chapters: row.chapters ?? [],
-  });
+  // 영상 하나면 과목을 정했을 때만 재생목록에 넣는다
+  const single = row.source === 'SCRIPT';
+  const course = project.course ?? (single ? null : project.name);
+  const text = { title: row.visual?.title ?? row.title, goal: row.goal, chapters: row.chapters ?? [], ownFile: own };
+  const meta =
+    single || course === null
+      ? singleMeta({ ...text, course })
+      : episodeMeta({ ...text, number: row.number, course, lecture: project.name });
 
   ctx.emit('INFO', '영상을 올립니다(비공개).');
   const videoId = await api.uploadVideo(Bun.file(video), meta, ctx.signal);
   ctx.emit('INFO', `올렸습니다: https://youtu.be/${videoId}`);
 
   const captions = join(dir, 'captions.srt');
-  if (existsSync(captions)) {
+  // 자막은 만든 영상의 것이다. 완성 파일을 넣었으면 앞에 만든 영상의 자막이 남아 있을 수 있다
+  if (own === null && existsSync(captions)) {
     await step(ctx, '자막', () => readFile(captions, 'utf8').then((srt) => api.insertCaption(videoId, srt)));
   }
-  const thumbnailError = await setThumbnail(deps, api, videoId, dir, ctx);
-  await step(ctx, '재생목록', () => addToCourse(deps.youtube, api, course, videoId));
+  const thumbnailError = await setThumbnail(deps, api, videoId, dir, posterOf(row), ctx);
+  if (course !== null) {
+    await step(ctx, '재생목록', () => addToCourse(deps.youtube, api, course, videoId));
+  }
 
   deps.episodes.uploaded(episodeId, videoId, thumbnailError);
   return { episodeId, videoId, thumbnailError };
@@ -79,18 +83,24 @@ async function step(ctx: JobContext, name: string, run: () => Promise<void>): Pr
   }
 }
 
-/** 썸네일: 사람이 고른 그림(`thumbnail-custom.*`)이 있으면 그것, 없으면 렌더의 `poster.png` 를 1280x720 JPEG 로 줄여 넣는다(ffmpeg 가 없으면 2MB 안의 PNG 만). */
+/** 썸네일 바탕: 완성 파일을 넣었으면 그 첫 그림, 아니면 만든 영상의 것. */
+export function posterOf(row: { readonly ownFile: string | null }): string {
+  return row.ownFile === null ? MADE_POSTER : OWN_POSTER;
+}
+
+/** 썸네일: 사람이 고른 그림(`thumbnail-custom.*`)이 있으면 그것, 없으면 영상의 첫 그림을 1280x720 JPEG 로 줄여 넣는다(ffmpeg 가 없으면 2MB 안의 PNG 만). */
 export async function setThumbnail(
   deps: Pick<YouTubeHandlerDeps, 'config' | 'episodes'>,
   api: YouTubeClient,
   videoId: string,
   dir: string,
+  poster: string,
   ctx: JobContext | null,
 ): Promise<string | null> {
   const run = async () => {
-    const image = await thumbnailFile(deps.config, dir);
+    const image = await thumbnailFile(deps.config, dir, poster);
     if (image === null) {
-      throw new Error('썸네일 바탕(poster.png)이 없거나 2MB 를 넘습니다.');
+      throw new Error('썸네일로 쓸 그림이 없거나 2MB 를 넘습니다.');
     }
     await api.setThumbnail(videoId, Bun.file(image.path), image.type);
   };
@@ -105,7 +115,7 @@ export async function setThumbnail(
   }
 }
 
-async function thumbnailFile(config: AppConfig, dir: string): Promise<{ path: string; type: string } | null> {
+async function thumbnailFile(config: AppConfig, dir: string, base: string): Promise<{ path: string; type: string } | null> {
   for (const [ext, type] of [
     ['jpg', 'image/jpeg'],
     ['png', 'image/png'],
@@ -115,7 +125,7 @@ async function thumbnailFile(config: AppConfig, dir: string): Promise<{ path: st
       return { path: custom, type };
     }
   }
-  const poster = join(dir, 'poster.png');
+  const poster = join(dir, base);
   if (!existsSync(poster)) {
     return null;
   }

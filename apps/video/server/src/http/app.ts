@@ -16,12 +16,14 @@ import { chatRoutes } from './chat-routes.ts';
 import { eventsRoute } from './events-route.ts';
 import { jobRoutes } from './job-routes.ts';
 import { lectureRoutes } from './lecture-routes.ts';
+import { productionRoutes } from './production-routes.ts';
 import { projectRoutes } from './project-routes.ts';
 import { errorBody, errorResponse } from './respond.ts';
 import { settingsRoutes } from './settings-routes.ts';
 import { shellRoutes } from './shell-routes.ts';
 import { stageRoutes } from './stage-routes.ts';
 import { systemRoutes } from './system-routes.ts';
+import { topicRoutes } from './topic-routes.ts';
 import { youtubeRoutes } from './youtube-routes.ts';
 
 export type Handler = (req: Request) => Promise<Response>;
@@ -65,6 +67,8 @@ function createApp(s: Services, exit: (code: number) => void): Hono {
     projectRoutes(s),
     stageRoutes(s),
     lectureRoutes(s),
+    productionRoutes(s),
+    topicRoutes(s),
     chatRoutes(s),
     youtubeRoutes(s),
     settingsRoutes(s),

@@ -45,6 +45,15 @@ export interface ProjectSettings {
   readonly targetSec: number | null;
 }
 
+/**
+ * 제작 방식. `AI` 는 승인한 대본으로 화면과 AI 음성을 만들고, `SHOOT` 는 장면 목록을 보고 사람이 찍어 완성 파일을 넣는다.
+ * 고르기 전이면 null 이다.
+ */
+export const PRODUCTIONS = ['AI', 'SHOOT'] as const;
+export type Production = (typeof PRODUCTIONS)[number];
+
+export const PRODUCTION_LABELS: Readonly<Record<Production, string>> = { AI: 'AI 제작', SHOOT: '직접 촬영' };
+
 export const ASSET_KINDS = ['MATERIAL', 'BRIEF'] as const;
 export type AssetKind = (typeof ASSET_KINDS)[number];
 
@@ -69,7 +78,7 @@ export const JOB_KIND_LABELS: Readonly<Record<JobKind, string>> = {
   SCENES: '장면',
   REVISE: '피드백 반영',
   TOPICS: '주제 나누기',
-  EPISODE: '강의 대본',
+  EPISODE: '영상 대본',
   RENDER: '영상 생성',
   UPLOAD: '유튜브 업로드',
   CHAT: '채팅',

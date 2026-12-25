@@ -24,6 +24,7 @@ function finish(projectId: number): void {
 function project() {
   h = harness();
   const p = h.projects.create('Bun 소개');
+  h.projects.setProduction(p.id, 'SHOOT');
   const pdf = h.assets.addMaterial(p.id, '기획서.pdf', tinyPdf(['a', 'b']));
   const deck = h.assets.addMaterial(p.id, 'deck.pptx', buildPptx([{ paragraphs: [['장']] }]));
   h.assets.saveNotes(pdf.id, {

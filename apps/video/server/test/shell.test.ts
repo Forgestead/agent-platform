@@ -94,7 +94,7 @@ test('프로젝트: 지금 단계와 다음 할 일. 작업이 돌면 시킬 일
   expect(await one()).toMatchObject([
     {
       title: '신제품 소개',
-      steps: ['자료', '기획', '대본', '장면', '마무리'],
+      steps: ['자료', '기획', '대본', '제작', '업로드'],
       step: 0,
       now: null,
       next: { text: '자료: 업로드 필요', href: `/projects/${p.id}/materials`, mine: true },

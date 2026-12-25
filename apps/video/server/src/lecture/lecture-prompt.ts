@@ -60,7 +60,7 @@ function notesBlock(notes: LecturePromptContext['notes']): string {
   return out.join('\n\n');
 }
 
-function materialsBlock(materials: readonly AssetRow[]): string {
+export function materialsBlock(materials: readonly AssetRow[]): string {
   if (materials.length === 0) {
     return '# 강의자료\n\n없음';
   }

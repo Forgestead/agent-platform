@@ -5,10 +5,11 @@ import { ParamError } from '@forgestead/agent-core/http/params.ts';
 
 import { type Privacy, THUMBNAIL_MAX_BYTES } from '../api/lecture.ts';
 import type { AppConfig } from '../config/config.ts';
-import { episodeDir, type EpisodeService } from '../lecture/episode-service.ts';
+import type { EpisodeService } from '../lecture/episode-service.ts';
+import { episodeDir } from '../lecture/episode-view.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import { ytDescription, ytTitle } from './video-meta.ts';
-import { setThumbnail } from './youtube-handlers.ts';
+import { posterOf, setThumbnail } from './youtube-handlers.ts';
 import type { YouTubeService } from './youtube-service.ts';
 
 export interface EpisodeActionDeps {
@@ -59,7 +60,7 @@ export async function replaceThumbnail(deps: EpisodeActionDeps, id: number, byte
     await rm(join(dir, `thumbnail-custom.${ext}`), { force: true });
   }
   await writeFile(join(dir, `thumbnail-custom.${IMAGE_TYPES[type]}`), bytes);
-  const error = await setThumbnail(deps, deps.youtube.api(), row.youtubeId, dir, null);
+  const error = await setThumbnail(deps, deps.youtube.api(), row.youtubeId, dir, posterOf(row), null);
   deps.episodes.thumbnailSet(id, error);
   return error;
 }

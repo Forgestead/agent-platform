@@ -3,9 +3,9 @@ import { and, eq } from 'drizzle-orm';
 
 import type { JobKind } from '../api/stage-data.ts';
 import type { VideoDatabase } from '../db/open.ts';
-import { asset, stageOutput } from '../db/schema.ts';
+import { asset, project, stageOutput } from '../db/schema.ts';
 import { activeJobsOf } from '../jobs/views.ts';
-import type { Snapshot } from './machine.ts';
+import { effectiveProduction, type Snapshot } from './machine.ts';
 
 /** 읽기만 하는 DB(트랜잭션 안에서도 쓴다). */
 export type DbReader = Pick<VideoDatabase['db'], 'select'>;
@@ -34,5 +34,6 @@ export function readSnapshot(db: DbReader, jobs: JobStore, projectId: number): S
     .where(and(eq(asset.projectId, projectId), eq(asset.kind, 'BRIEF')))
     .all().length;
   const activeJobs = activeJobsOf(jobs, projectId).map((j) => ({ id: j.id, kind: j.kind as JobKind }));
-  return { versions, materials, briefs, activeJobs };
+  const chosen = db.select({ production: project.production }).from(project).where(eq(project.id, projectId)).get()?.production ?? null;
+  return { versions, materials, briefs, activeJobs, production: effectiveProduction(chosen, { versions, activeJobs }) };
 }

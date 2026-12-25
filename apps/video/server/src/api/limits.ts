@@ -15,6 +15,11 @@ export const MULTIPART_MARGIN_BYTES = 1024 * 1024;
  * (`test/upload-limit.test.ts`). 옵션을 넘기지 않으면 Bun 기본값 128MB 다.
  */
 export const REQUEST_BODY_MAX_BYTES = MATERIAL_MAX_BYTES + MULTIPART_MARGIN_BYTES;
+/** 사람이 만든 완성 영상 하나의 최대 크기(10GB). 조각으로 나눠 받아 위의 요청 본문 상한에 걸리지 않는다. */
+export const OWN_VIDEO_MAX_BYTES = 10 * 1024 * 1024 * 1024;
+/** 완성 영상을 나눠 보내는 조각 하나(16MB). */
+export const OWN_VIDEO_CHUNK_BYTES = 16 * 1024 * 1024;
+export const OWN_VIDEO_EXTENSIONS = ['.mp4', '.mov', '.webm'] as const;
 /** 설명 파일 하나의 최대 크기(1MB). */
 export const BRIEF_MAX_BYTES = 1024 * 1024;
 

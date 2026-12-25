@@ -13,9 +13,12 @@ import type { ProjectService } from '../project/project-service.ts';
 import type { RenderOptions, RenderResult } from '../render/render-episode.ts';
 import { speechFor } from '../render/speech.ts';
 import { BROWSER_MISSING, FFMPEG_MISSING, findBrowser, findFfmpeg } from '../render/tools-locate.ts';
+import type { StageService } from '../stage/stage-service.ts';
 import { createLectureServer, type LectureToolName } from '../tools/lecture-tools.ts';
-import { episodeDir, type EpisodeJobInput, type EpisodeService } from './episode-service.ts';
+import type { EpisodeJobInput, EpisodeService } from './episode-service.ts';
+import { episodeDir } from './episode-view.ts';
 import { episodePrompt, type LecturePromptContext, lectureSystemAppend, topicsPrompt } from './lecture-prompt.ts';
+import { scriptEpisodePrompt, scriptSystemAppend } from './script-prompt.ts';
 
 /** 렌더링(시험은 가짜를 넘긴다: 브라우저와 ffmpeg 를 띄우지 않게). */
 export type RenderEpisode = (options: RenderOptions) => Promise<RenderResult>;
@@ -24,6 +27,7 @@ export interface LectureHandlerDeps {
   readonly config: AppConfig;
   readonly projects: ProjectService;
   readonly assets: AssetService;
+  readonly stages: StageService;
   readonly episodes: EpisodeService;
   readonly runClaude: RunClaude;
   readonly renderEpisode: RenderEpisode;
@@ -52,6 +56,22 @@ function promptContext(deps: LectureHandlerDeps, projectId: number): LectureProm
   };
 }
 
+function scriptAppend(deps: LectureHandlerDeps, projectId: number): string {
+  const project = deps.projects.get(projectId);
+  const plan = deps.stages.approved(projectId, 'PLAN');
+  const script = deps.stages.approved(projectId, 'SCRIPT');
+  if (plan === null || script === null) {
+    throw new Error('승인한 대본이 없습니다. 대본을 승인한 뒤 다시 만드세요.');
+  }
+  return scriptSystemAppend({
+    project,
+    plan,
+    script,
+    materials: deps.assets.list(projectId, 'MATERIAL'),
+    charsPerSec: project.speechRate ?? CHARS_PER_SECOND,
+  });
+}
+
 async function runLecture(
   deps: LectureHandlerDeps,
   job: Job,
@@ -59,18 +79,17 @@ async function runLecture(
   kind: 'TOPICS' | 'EPISODE',
   episodeId: number | null,
   prompt: string,
+  append: string,
 ): Promise<string> {
   const projectId = Number(job.scope);
-  const context = promptContext(deps, projectId);
+  const charsPerSec = deps.projects.get(projectId).speechRate ?? CHARS_PER_SECOND;
   const tool: LectureToolName = kind === 'TOPICS' ? 'save_topics' : 'save_episode_visual';
-  const server = createLectureServer({ projectId, jobId: job.id, episodeId, charsPerSec: context.charsPerSec, episodes: deps.episodes }, [
-    tool,
-  ]);
+  const server = createLectureServer({ projectId, jobId: job.id, episodeId, charsPerSec, episodes: deps.episodes }, [tool]);
   const run = await deps.runClaude(
     lectureRequest(kind, {
       cwd: deps.projects.dirOf(projectId),
       prompt,
-      appendSystemPrompt: lectureSystemAppend(context, kind === 'EPISODE'),
+      appendSystemPrompt: append,
       model: deps.config.model,
       effort: deps.config.effort,
       server,
@@ -85,7 +104,7 @@ async function runLecture(
 async function topicsJob(deps: LectureHandlerDeps, job: Job, ctx: JobContext): Promise<unknown> {
   const projectId = Number(job.scope);
   const before = deps.episodes.list(projectId).map((e) => e.id);
-  const text = await runLecture(deps, job, ctx, 'TOPICS', null, topicsPrompt());
+  const text = await runLecture(deps, job, ctx, 'TOPICS', null, topicsPrompt(), lectureSystemAppend(promptContext(deps, projectId), false));
   const after = deps.episodes.list(projectId);
   // 새 행(id)이 생겼으면 저장한 것이다(같은 목록이라도 다시 저장하면 행이 바뀐다)
   if (after.length === 0 || after.every((e) => before.includes(e.id))) {
@@ -99,7 +118,18 @@ async function episodeJob(deps: LectureHandlerDeps, job: Job, ctx: JobContext): 
   const { episodeId } = job.input as EpisodeJobInput;
   const row = deps.episodes.get(episodeId);
   const before = row.visual;
-  const text = await runLecture(deps, job, ctx, 'EPISODE', episodeId, episodePrompt(row));
+  const text =
+    row.source === 'SCRIPT'
+      ? await runLecture(deps, job, ctx, 'EPISODE', episodeId, scriptEpisodePrompt(row), scriptAppend(deps, row.projectId))
+      : await runLecture(
+          deps,
+          job,
+          ctx,
+          'EPISODE',
+          episodeId,
+          episodePrompt(row),
+          lectureSystemAppend(promptContext(deps, row.projectId), true),
+        );
   const saved = deps.episodes.get(episodeId);
   if (saved.visual === null || saved.visual === before || saved.status !== 'WRITTEN') {
     throw new Error('Claude 가 save_episode_visual 로 화면 설계를 남기지 않고 끝났습니다.');
@@ -112,7 +142,7 @@ async function renderJob(deps: LectureHandlerDeps, job: Job, ctx: JobContext): P
   const { episodeId } = job.input as EpisodeJobInput;
   const row = deps.episodes.get(episodeId);
   if (row.visual === null) {
-    throw new Error(`${row.number}편은 화면 설계가 없습니다.`);
+    throw new Error('화면 설계가 없습니다. 대본을 다시 생성하세요.');
   }
   const browserPath = findBrowser(deps.config.browser);
   const ffmpegPath = findFfmpeg(deps.config.ffmpeg);
@@ -126,7 +156,11 @@ async function renderJob(deps: LectureHandlerDeps, job: Job, ctx: JobContext): P
   let lastTenth = -1;
   const result = await deps.renderEpisode({
     visual: row.visual,
-    cover: { title: row.visual.title, series: project.name, part: `${row.number}편` },
+    // 영상 하나면 묶음 이름과 편 번호가 없다
+    cover:
+      row.source === 'SCRIPT'
+        ? { title: row.visual.title, series: project.course, part: null }
+        : { title: row.visual.title, series: project.name, part: `${row.number}편` },
     speech: speechFor(deps.tts(), project.speechRate ?? CHARS_PER_SECOND),
     outDir: join(deps.projects.dirOf(row.projectId), episodeDir(row.number)),
     browserPath,

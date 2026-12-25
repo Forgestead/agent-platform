@@ -163,5 +163,8 @@ function containsAscii(bytes: Uint8Array, text: string): boolean {
 /** 크기 표기(`127MB`, `1.5MB`, `300KB`). 화면의 `bytes()` 와 같은 꼴. */
 export function megabytes(size: number): string {
   const mb = size / (1024 * 1024);
+  if (mb >= 1024) {
+    return `${Number.isInteger(mb / 1024) ? mb / 1024 : (mb / 1024).toFixed(1)}GB`;
+  }
   return mb >= 1 ? `${Number.isInteger(mb) ? mb : mb.toFixed(1)}MB` : `${Math.ceil(size / 1024)}KB`;
 }

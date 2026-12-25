@@ -113,6 +113,7 @@ describe('대본 고치기 전이(decideEdit)', () => {
     materials: [],
     briefs: 1,
     activeJobs: [],
+    production: 'SHOOT',
     ...over,
   });
 
@@ -156,6 +157,7 @@ describe('대본 고치기 API', () => {
     h = harness({ respond: behave, start: true });
     const c = client(h);
     const id = await scriptReady(c);
+    h.projects.setProduction(id, 'SHOOT');
     const v1 = await stage(c, id, 'script');
     await c.json('POST', `/api/projects/${id}/stages/script/versions/${v1.currentId}/approve`);
     await h.queue.idle();

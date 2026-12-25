@@ -20,24 +20,24 @@ export interface Step {
   readonly lock: string | null;
 }
 
-export const FLOW_LABELS: Readonly<Record<FlowName, string>> = { video: '직접 촬영', lecture: '강의 영상' };
+export const FLOW_LABELS: Readonly<Record<FlowName, string>> = { video: '영상 하나', lecture: '여러 편' };
 
 const STAGE_OF: Readonly<Partial<Record<ProjectScreen, StageName>>> = { plan: 'PLAN', script: 'SCRIPT', scenes: 'SCENES' };
 
 function hasFlow(p: ProjectSummary, flow: FlowName): boolean {
-  return flow === 'lecture' ? p.lecture.episodes > 0 : Object.values(p.stages).some((s) => s !== null);
+  return flow === 'lecture' ? p.lecture.split > 0 : Object.values(p.stages).some((s) => s !== null);
 }
 
-/** 프로젝트를 열 때의 흐름: 분류가 강의면 강의 영상. 다른 흐름에만 만든 것이 있으면 그 흐름이다. */
+/** 프로젝트를 열 때의 흐름: 분류가 강의면 여러 편. 다른 흐름에만 만든 것이 있으면 그 흐름이다. */
 export function entryFlow(p: ProjectSummary): FlowName {
   const main: FlowName = p.category === 'LECTURE' ? 'lecture' : 'video';
   const other: FlowName = main === 'lecture' ? 'video' : 'lecture';
   return !hasFlow(p, main) && hasFlow(p, other) ? other : main;
 }
 
-/** 지금 화면의 흐름. 자료는 두 흐름이 함께 쓰므로 여는 흐름을 따른다. */
+/** 지금 화면의 흐름. 자료와 업로드는 두 흐름이 함께 쓰므로 여는 흐름을 따른다. */
 export function flowOf(p: ProjectSummary, screen: ProjectScreen): FlowName {
-  if (screen === 'materials') {
+  if (screen === 'materials' || screen === 'upload') {
     return entryFlow(p);
   }
   return (FLOWS.lecture as readonly ProjectScreen[]).includes(screen) ? 'lecture' : 'video';
@@ -53,10 +53,16 @@ export function flowChoices(p: ProjectSummary, screen: ProjectScreen): readonly 
   return hasFlow(p, other) || flowOf(p, screen) === other ? [main, other] : [main];
 }
 
+/** 그 흐름에서 보일 단계. 장면은 직접 촬영을 골랐을 때만 거친다. */
+function screensOf(p: ProjectSummary, flow: FlowName): readonly ProjectScreen[] {
+  return FLOWS[flow].filter((screen) => screen !== 'scenes' || p.production === 'SHOOT');
+}
+
 export function steps(p: ProjectSummary, flow: FlowName): readonly Step[] {
   let current = false;
-  return FLOWS[flow].map((screen) => {
-    const lock = screen === 'materials' ? null : p.locks[screen];
+  return screensOf(p, flow).map((screen) => {
+    // 업로드하지 않고 마친 프로젝트의 업로드는 막힌 것이 아니라 하지 않기로 한 것이다
+    const lock = screen === 'materials' || (flow === 'video' && p.closed && screen === 'upload') ? null : p.locks[screen];
     const [state, note] = lock === null ? stateOf(p, flow, screen) : (['locked', '잠김'] as const);
     // 할 일이 남은 첫 단계가 「지금」이다
     const first = !current && state !== 'done';
@@ -68,6 +74,9 @@ export function steps(p: ProjectSummary, flow: FlowName): readonly Step[] {
 
 /** 프로젝트를 열면 가는 단계: 할 일이 남은 첫 단계, 모두 끝났으면 마지막. 열 수 없는 단계로는 보내지 않는다. */
 export function entryScreen(p: ProjectSummary, flow: FlowName = entryFlow(p)): ProjectScreen {
+  if (flow === 'video' && p.closed) {
+    return 'finish';
+  }
   const list = steps(p, flow);
   const open = list.filter((s) => s.lock === null);
   return (list.find((s) => s.state !== 'done' && s.lock === null) ?? open.at(-1)!).screen;
@@ -82,6 +91,9 @@ export function lockNotice(list: readonly Step[]): string | null {
 function stateOf(p: ProjectSummary, flow: FlowName, screen: ProjectScreen): readonly [StepState, string] {
   const running = (...kinds: string[]) => p.activeJob !== null && kinds.includes(p.activeJob.kind);
   const l = p.lecture;
+  if (flow === 'video' && (screen === 'finish' || screen === 'upload')) {
+    return screen === 'finish' ? makingOf(p) : uploadOf(p);
+  }
   switch (screen) {
     case 'materials':
       return materialsOf(p, flow);
@@ -113,11 +125,49 @@ function stateOf(p: ProjectSummary, flow: FlowName, screen: ProjectScreen): read
             ? ['wait', `공개 전 ${hidden}편`]
             : [l.uploaded === l.episodes ? 'done' : 'idle', `${l.uploaded}/${l.episodes}편`];
     }
-    case 'finish':
-      return ['done', '완료'];
     default:
       return stageState(p, STAGE_OF[screen]!);
   }
+}
+
+/** 영상 하나의 제작. */
+function makingOf(p: ProjectSummary): readonly [StepState, string] {
+  const l = p.lecture;
+  const kind = p.activeJob?.kind;
+  if (p.closed) {
+    return ['done', '완료'];
+  }
+  if (p.production === null && l.episodes === 0) {
+    return ['wait', '방식 선택'];
+  }
+  if (kind === 'EPISODE' || kind === 'RENDER') {
+    return ['run', '만드는 중'];
+  }
+  if (l.failed > 0) {
+    return ['err', '실패'];
+  }
+  if (l.scriptsWaiting > 0) {
+    return ['wait', '승인 대기'];
+  }
+  if (l.videos > 0) {
+    return ['done', '영상 완성'];
+  }
+  return ['idle', p.production === 'SHOOT' ? '완성 파일 필요' : '시작 전'];
+}
+
+/** 영상 하나의 업로드. */
+function uploadOf(p: ProjectSummary): readonly [StepState, string] {
+  const l = p.lecture;
+  if (p.closed) {
+    return ['done', '업로드 없이 완료'];
+  }
+  if (p.activeJob?.kind === 'UPLOAD') {
+    return ['run', '업로드 중'];
+  }
+  if (l.uploadFailed > 0) {
+    return ['err', '실패'];
+  }
+  return l.uploaded === 0 ? ['idle', '업로드 전'] : l.published > 0 ? ['done', '공개'] : ['wait', '공개 전'];
 }
 
 function materialsOf(p: ProjectSummary, flow: FlowName): readonly [StepState, string] {

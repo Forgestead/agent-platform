@@ -183,7 +183,7 @@ function episodeTools(ctx: ChatToolContext) {
   return [
     tool(
       'read_episode',
-      '강의 영상 한 편의 대본과 화면 설계(JSON)를 읽는다. sceneIds 를 주면 그 장면만 읽는다.',
+      '영상 한 편의 대본과 화면 설계(JSON)를 읽는다. sceneIds 를 주면 그 장면만 읽는다.',
       { number: z.number().int().min(1).describe('편 번호'), sceneIds: z.array(z.string()).max(40).optional() },
       ({ number, sceneIds }) =>
         guard('read_episode', '읽은 것', () => {
@@ -200,7 +200,7 @@ function episodeTools(ctx: ChatToolContext) {
     ),
     tool(
       'edit_episode',
-      '강의 영상 한 편의 일부 장면만 고친다. 고칠 장면은 같은 id 로 장면 전체를 준다(replace). 말하지 않은 장면은 그대로 둔다. ' +
+      '영상 한 편의 일부 장면만 고친다. 고칠 장면은 같은 id 로 장면 전체를 준다(replace). 말하지 않은 장면은 그대로 둔다. ' +
         '이 차례가 끝나면 서버가 영상을 다시 만든다.',
       {
         number: z.number().int().min(1).describe('편 번호'),
@@ -222,9 +222,9 @@ function episodeTools(ctx: ChatToolContext) {
           }
           ctx.episodes.editVisual(row.id, data);
           ctx.editedEpisodes.add(row.id);
-          ctx.onChange({ label: `${number}편 「${row.title}」`, items, screen: 'lecture' });
+          ctx.onChange({ label: `${number}편 「${row.title}」`, items, screen: row.source === 'SCRIPT' ? 'finish' : 'lecture' });
           const next = ctx.projects.get(ctx.projectId).approveScripts
-            ? '대본 승인을 켜 두어서, 사람이 강의 영상 화면에서 영상 만들기를 눌러야 합니다.'
+            ? '대본 승인을 켜 두어서, 사람이 제작 화면에서 승인해야 합니다.'
             : '이 차례가 끝나면 영상을 다시 만듭니다.';
           const uploaded = row.youtubeId === null ? '' : ' 유튜브에 올린 영상은 그대로이니, 새 영상은 사람이 다시 올려야 합니다.';
           return `${number}편을 고쳤습니다(${items.join(', ')}). ${next}${uploaded}`;
@@ -256,7 +256,7 @@ function episodeOf(ctx: ChatToolContext, number: number): EpisodeRow {
   const list = ctx.episodes.list(ctx.projectId);
   const row = list.find((e) => e.number === number);
   if (row === undefined) {
-    throw new ToolInputError(list.length === 0 ? '강의 영상의 편이 아직 없습니다.' : `${number}편이 없습니다(1~${list.length}편).`);
+    throw new ToolInputError(list.length === 0 ? '만든 영상이 아직 없습니다.' : `${number}편이 없습니다(1~${list.length}편).`);
   }
   return row;
 }

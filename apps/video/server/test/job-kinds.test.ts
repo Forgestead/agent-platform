@@ -50,6 +50,7 @@ async function behave(req: ClaudeRunRequest, tools: FakeTools) {
 async function analyzed(env: Record<string, string> = {}): Promise<number> {
   h = harness({ start: true, respond: behave, env });
   const p = h.projects.create('요청');
+  h.projects.setProduction(p.id, 'SHOOT');
   h.assets.addMaterial(p.id, 'a.pdf', tinyPdf());
   h.assets.addMaterial(p.id, 'deck.pptx', buildPptx([{ paragraphs: [['장']] }]));
   h.assets.addBrief(p.id, '설명.md', utf8('# 설명'));

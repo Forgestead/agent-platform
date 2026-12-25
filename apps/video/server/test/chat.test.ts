@@ -63,6 +63,7 @@ async function idle(): Promise<void> {
 async function withScenes(chat: Respond): Promise<number> {
   h = harness({ start: true, respond: respondWith(chat) });
   const p = h.projects.create('채팅');
+  h.projects.setProduction(p.id, 'SHOOT');
   h.assets.writeBrief(p.id, '설명.md', '# 설명');
   h.stages.run(p.id, 'PLAN');
   await idle();
@@ -201,6 +202,7 @@ describe('도는 작업과 함께', () => {
       },
     });
     const { id } = h.projects.create('함께');
+    h.projects.setProduction(id, 'SHOOT');
     h.assets.writeBrief(id, '설명.md', '# 설명');
     h.stages.run(id, 'PLAN');
     await idle();
