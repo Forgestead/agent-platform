@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { UsageLimitError } from '@forgestead/agent-core/claude/types.ts';
 import { afterEach, expect, test } from 'bun:test';
 
 import type { ManagerMessageView } from '../src/api/harness.ts';
@@ -291,4 +292,48 @@ test('원고가 없으면 까닭을 알리고, 의견 없이 끝난 점검은 �
   s.r.respond(roles({ tracer: [() => {}, check([{}])], omissions: [() => {}, noOmissions] }));
   expect((await s.run('trace')).trace?.state).toBe('FAILED');
   expect((await s.run('trace')).trace?.state).toBe('DONE');
+});
+
+test('사용량 한도로 끊긴 점검은 이미 본 문장을 다시 묻지 않고 이어 간다. 앞에서 정한 문제는 다음 묶음에 준다', async () => {
+  const lines = Array.from({ length: 32 }, (_, i) => `문장 ${String.fromCharCode(0xac00 + i * 28)} 이다.`);
+  const s = await setup({ 'paper/main.md': `${lines.join('\n\n')}\n` });
+  const asked: string[] = [];
+  const first = check(
+    lines
+      .slice(0, 30)
+      .map((_, i) => (i === 0 ? { ok: false, note: '근거가 없다', request: '근거를 잇는다' } : { kind: 'design', note: 'paper/main.md' })),
+  );
+  s.r.respond(
+    roles({
+      tracer: [
+        first,
+        () => {
+          throw new UsageLimitError('5시간 한도', new Date(Date.now() + 3_600_000), 1);
+        },
+        async (request, tools) => {
+          asked.push(request.prompt);
+          await check([
+            { kind: 'design', note: 'paper/main.md' },
+            { kind: 'design', note: 'paper/main.md' },
+          ])(request, tools);
+        },
+      ],
+      omissions: [noOmissions],
+    }),
+  );
+  await s.r.json('POST', `${s.url}/trace`, {}, 202);
+  await until(
+    async () => s.r.s.jobs.queue.status(),
+    (q) => q.pausedUntil !== null,
+    '한도',
+  );
+  await s.r.json('POST', '/api/jobs/resume', undefined, 200);
+  const v = await until(s.view, (x) => x.trace?.state !== 'RUNNING', 'trace');
+  expect(v.trace?.state).toBe('DONE');
+  expect(v.counts).toMatchObject({ PROBLEM: 1, UNCHECKED: 0, OK: 31 });
+  expect(asked).toHaveLength(1);
+  const sentences = /<문장>([\s\S]*)<\/문장>/.exec(asked[0] ?? '')?.[1] ?? '';
+  expect(sentences).toContain(lines[31] ?? '');
+  expect(sentences).not.toContain(lines[0] ?? '');
+  expect(asked[0]).toContain(`「${lines[0]}」 근거가 없다`);
 });

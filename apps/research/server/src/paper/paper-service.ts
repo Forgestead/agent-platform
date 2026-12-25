@@ -262,8 +262,11 @@ export class PaperService {
     const m = await this.manuscript(projectId);
     const { facts, snap, root } = await this.#facts(projectId, m);
     const seen = new Set<string>();
+    // 사용량 한도나 재시작으로 끊겼다가 이어 가는 점검이면 끊기기 전에 본 것을 다시 묻지 않는다
+    const done = new Set(facts.checks.filter((x) => x.passId === pass.id).map((x) => x.digest));
     const todo = sentenceViews(facts).flatMap((v, at) => {
-      if (v.state === 'OK' || v.state === 'UNVERIFIED' || v.state === 'ACCEPTED' || seen.has(v.digest)) {
+      const settled = v.state === 'OK' || v.state === 'UNVERIFIED' || v.state === 'ACCEPTED';
+      if (settled || (v.state === 'PROBLEM' && done.has(v.digest)) || seen.has(v.digest)) {
         return [];
       }
       seen.add(v.digest);
