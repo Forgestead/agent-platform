@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { citeKeys, claimNumbers, isPaperText, manuscriptDigest, sentencesOf } from '../src/paper/manuscript.ts';
+import { citeKeys, claimNumbers, isPaperText, manuscriptDigest, sentencesOf, withoutNotes } from '../src/paper/manuscript.ts';
 
 const md = (text: string) => sentencesOf({ path: 'paper/main.md', text });
 const tex = (text: string) => sentencesOf({ path: 'paper/main.tex', text });
@@ -125,4 +125,44 @@ test('인용 키와 원고 파일', () => {
     'paper/main.tex',
     'paper/a.md',
   ]);
+});
+
+test('참고문헌 뒤의 작업 메모는 빼고 이름을 알려 준다. 부록과 그 아래 절은 남긴다', () => {
+  const text = [
+    '## 결론',
+    '비용이 준다.',
+    '## 참고 문헌',
+    '[1] Kim.',
+    '## 부록 A',
+    '부록 문장이다.',
+    '### 설정',
+    '설정 문장이다.',
+    '## 투고 전 검토 기록',
+    '메모다.',
+    '```',
+    '# 코드 주석',
+    '```',
+    '### 확인이 남은 것',
+    '- 남은 일이다.',
+    '## Acknowledgment',
+    'Thanks to all.',
+  ].join('\n');
+  const s = md(text);
+  expect(s.map((x) => [x.line, x.text])).toEqual([
+    [2, '비용이 준다.'],
+    [6, '부록 문장이다.'],
+    [8, '설정 문장이다.'],
+    [17, 'Thanks to all.'],
+  ]);
+  const cut = withoutNotes({ path: 'a.md', text });
+  expect(cut.leftOut).toEqual(['투고 전 검토 기록', '확인이 남은 것']);
+  expect(cut.text).not.toContain('메모다');
+  expect(cut.text).toContain('[1] Kim.');
+  // 참고문헌이 없으면 아무것도 빼지 않는다
+  expect(withoutNotes({ path: 'a.md', text: '## 메모\n글이다.' }).leftOut).toEqual([]);
+});
+
+test('문단 앞의 한 낱말 제목은 뒤 문장에 붙이고, 그림의 같은 설명은 한 번만 본다', () => {
+  const s = md('**장애.** 지연을 넣었다. 다음이다.\n\n![그림 1. 구조](a.svg)\n\n**그림 1. 구조**\n\n마친다.');
+  expect(s.map((x) => x.text)).toEqual(['장애. 지연을 넣었다.', '다음이다.', '그림 1. 구조', '마친다.']);
 });

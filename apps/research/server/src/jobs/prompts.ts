@@ -88,6 +88,7 @@ export function comparePrompt(
     '   - evidence 에는 내 주장마다 이 논문이 뒷받침하는지, 어긋나는지, 이미 보였는지를 적는다. 어긋나는 것을 빼지 않는다.',
     '     quote 는 PDF 에서 그 쪽을 Read 로 열어 원문 문장을 그대로 옮기고, page 는 PDF 파일의 쪽(첫 쪽이 1)이다. 노트의 글을 옮기지 않는다.',
     '     point 는 원문이 보인 만큼만 적는다. 여러 요소를 함께 바꾼 실험을 하나의 효과로 읽거나, 다른 뜻의 수치를 내 주장에 맞춰 읽지 않는다.',
+    `     ${COMPARED_CLAIM}`,
     ...claimLines(claims).map((l) => `     ${l}`),
     ...(again.length === 0
       ? []
@@ -95,7 +96,7 @@ export function comparePrompt(
           '   - 아래 <앞에서 확인한 판단>이 있는 문헌은 그 번호를 하나씩 keep 이나 drop 에 적는다. 지금의 주장 문장에도 맞으면 keep 하고 evidence 에',
           '     다시 적지 않는다. 주장이 바뀌어 맞지 않거나 evidence 에 고쳐 적었으면 이유와 함께 drop 한다.',
           '     「근거 아님」으로 가린 것도 주장이 그대로면 keep 하고, 같은 대목을 그 주장의 근거로 다시 올리지 않는다.',
-          '     고친 해석의 글과 표시된 뜻이 어긋나면(원문이 보이지 않는다면서 뒷받침) drop 하고, 근거가 될 때만 evidence 에 다시 적어 검증받는다.',
+          '     고친 해석의 글과 표시된 뜻이 어긋나면(원문이 보이지 않거나 견주지 않았다면서 뒷받침, 어긋남) drop 하고, 근거가 될 때만 evidence 에 다시 적어 검증받는다.',
         ]),
     '   - theme 은 전체를 3~6개로 묶는 짧은 이름이다. 같은 묶음은 글자까지 같게 쓴다.',
     ...(themes.length === 0 ? [] : [`     이미 쓰는 이름: ${themes.map((t) => flat(t, 40)).join(', ')}`]),
@@ -133,6 +134,10 @@ export function comparePrompt(
   ].join('\n');
 }
 
+/** 견주는 주장의 근거. 정하지 않으면 한쪽만 다룬 논문을 두고 검증마다 「어긋남」과 「근거 아님」이 엇갈린다. */
+const COMPARED_CLAIM =
+  '둘을 견주는 주장(A 가 B 보다 낫다)의 뒷받침이나 어긋남은 그 둘을 견준 결과만이다. B 만 다룬 논문에서 B 가 잘 들었다는 것은 주장이 통하는 범위를 좁힐 배경이지 어긋남이 아니다.';
+
 /** 비교에서 남긴 판단을 원문과 견준다. 비교한 세션과 다른 세션이고, 처음 매긴 겹침 정도는 알려 주지 않는다. */
 export function verifyPrompt(ref: ReferenceRow, todo: VerifyTodo, claims: readonly ClaimRef[]): string {
   return [
@@ -147,6 +152,7 @@ export function verifyPrompt(ref: ReferenceRow, todo: VerifyTodo, claims: readon
     '3. quote 와 page 에는 네가 원문에서 확인한 문장과 PDF 파일의 쪽을 적는다. DIFFERS 면 correction 에 원문이 실제로 보인 만큼만 다시 적는다.',
     '   고친 해석이 내 주장에 갖는 뜻을 stance 에 적는다. 좁혀도 뒷받침하면 SUPPORTS, 오히려 어긋나면 CONTRADICTS, 이미 보였으면 OVERLAPS, 근거가 되지 않으면 NONE.',
     '   correction 이 「원문은 내 주장을 보이지 않는다」는 뜻이면 배경이 비슷해도 SUPPORTS 가 아니라 NONE 이다.',
+    `   ${COMPARED_CLAIM} 그런 판단은 DIFFERS, NONE 이다.`,
     ...(todo.overlap
       ? [
           `4. overlap: 내 연구와 겹치는 정도를 직접 매긴다. ${KNOW_MY_RESEARCH}`,

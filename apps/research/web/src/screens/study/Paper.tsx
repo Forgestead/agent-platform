@@ -110,6 +110,12 @@ function Head({ projectId, v, locked, change }: PartProps) {
             ? '. 원고를 쓰지 않은 에이전트가 확인하고 있습니다.'
             : `. 마지막 확인 ${ago(v.trace.endedAt ?? v.trace.at)}${v.trace.current ? '' : ', 그 뒤 원고가 바뀌었습니다'}`}
       </p>
+      {v.leftOut.length === 0 ? null : (
+        <p className="tm-note">
+          참고문헌 뒤의 {v.leftOut.length}개 절은 작업 메모로 보고 점검하지 않습니다: {v.leftOut.join(', ')}. 원고 파일에는 남아 있으니
+          투고하기 전에 다른 파일로 옮겨 주세요.
+        </p>
+      )}
       {v.trace?.state === 'FAILED' ? (
         <p className="form-err">근거 확인을 끝내지 못했습니다. 「근거 확인」으로 이어서 할 수 있습니다.</p>
       ) : null}
