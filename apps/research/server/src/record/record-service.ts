@@ -2,6 +2,7 @@ import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { and, desc, eq } from 'drizzle-orm';
 
 import type {
+  Ask,
   AxisCoverage,
   CheckVerdict,
   ClaimAssessment,
@@ -301,16 +302,38 @@ export class RecordService {
   }
 
   /** 주장마다 하나. 프로젝트에 마지막 점검만 남는다. */
-  saveClaimCheck(projectId: number, items: readonly ClaimAssessment[], jobId: number | null = null): void {
-    const names = items.map((i) => i.claim);
-    if (new Set(names).size !== names.length) {
+  /** 주장마다의 점검과 연구자가 정할 것. 사람이 고친 주장의 이름은 지킨다. */
+  saveClaimCheck(
+    projectId: number,
+    items: readonly ClaimAssessment[],
+    asks: readonly Omit<Ask, 'id' | 'answer'>[] = [],
+    jobId: number | null = null,
+  ): void {
+    if (new Set(items.map((i) => i.claim)).size !== items.length) {
       throw new InputError('같은 주장을 두 번 적었습니다.');
     }
     for (const id of items.flatMap((i) => i.referenceIds)) {
       this.#references.inProject(projectId, id);
     }
     this.#checkStandings(projectId, items);
-    this.#projects.setClaimCheck(projectId, { items, checkedAt: Date.now(), compared: this.comparisons(projectId).length }, jobId);
+    for (const a of asks) {
+      if (a.recommend !== null && a.recommend >= a.options.length) {
+        throw new InputError(`「${a.question}」의 recommend 가 선택지에 없는 번호입니다.`);
+      }
+    }
+    const names = this.#projects.get(projectId).claimCheck?.names;
+    const checkedAt = Date.now();
+    this.#projects.setClaimCheck(
+      projectId,
+      {
+        items,
+        asks: asks.map((a, i) => ({ ...a, id: `${checkedAt}-${i}`, answer: null })),
+        ...(names === undefined ? {} : { names }),
+        checkedAt,
+        compared: this.comparisons(projectId).length,
+      },
+      jobId,
+    );
   }
 
   /** 판단은 기록의 편수와 맞아야 한다. 화면에 「어긋나는 연구 있음」과 「어긋남 0편」이 함께 나오지 않게 한다. */

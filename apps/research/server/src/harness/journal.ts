@@ -128,7 +128,7 @@ function entries(d: JournalData): JournalEntry[] {
         kind: 'experiment',
         at: e.finishedAt?.getTime() ?? 0,
         title: e.title,
-        detail: `${EXPERIMENT_STATUS_LABELS[e.status]}${e.verdict === null ? '' : `, 가설 ${VERDICT_LABELS[e.verdict]}`}${e.conclusion === null ? '' : `. ${e.conclusion}`}`,
+        detail: `${EXPERIMENT_STATUS_LABELS[e.status]}${e.verdict === null ? '' : `, 결과 ${VERDICT_LABELS[e.verdict]}`}${e.conclusion === null ? '' : `. ${e.conclusion}`}`,
         tone: e.status === 'FAILED' ? 'bad' : 'plain',
         claims: e.claims ?? [],
         experimentId: e.id,

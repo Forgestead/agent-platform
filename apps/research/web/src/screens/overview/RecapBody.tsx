@@ -1,56 +1,14 @@
 import type { RecapView } from '@api/harness.ts';
-import { useEffect, useState } from 'react';
 
-import { api, errorText } from '../../lib/api.ts';
-import { ago } from '../../lib/format.ts';
-import { awayText, moveText, recapCounts, recapGroups } from '../../lib/recap.ts';
+import { moveText, recapCounts, recapGroups } from '../../lib/recap.ts';
 import { AppLink } from '../../ui/bits.tsx';
-import { Sparkle } from '../../ui/icons.tsx';
 import { CheckBadge } from '../../ui/team.tsx';
-import { toast } from '../../ui/toast.tsx';
 
-/** 「지난번 이후」(현황 위): 마지막으로 본 뒤에 바뀐 주장, 끝난 작업, 정한 것, 새로 알게 된 것. 바뀐 것이 없으면 카드가 없다. */
-export function RecapCard({ projectId }: { readonly projectId: number }) {
-  const [r, setR] = useState<RecapView | null>(null);
-  useEffect(() => {
-    let live = true;
-    setR(null);
-    // 읽지 못해도 현황은 그대로 쓴다. 다음에 열 때 다시 본다
-    void api.harness.visit(projectId).then(
-      (v) => (live ? setR(v.recap) : undefined),
-      () => {},
-    );
-    return () => {
-      live = false;
-    };
-  }, [projectId]);
-  if (r === null) {
-    return null;
-  }
-  const done = async () => {
-    try {
-      await api.harness.visitDone(projectId);
-      setR(null);
-    } catch (e) {
-      toast(errorText(e), 'err');
-    }
-  };
+/** 마지막으로 본 뒤에 바뀐 주장, 끝난 작업, 정한 것, 새로 알게 된 것. */
+export function RecapBody({ r }: { readonly r: RecapView }) {
   const groups = recapGroups(r);
   return (
-    <section className="card rc" aria-labelledby="ov-recap-h">
-      <h2 className="card-h" id="ov-recap-h">
-        <span className="ic">
-          <Sparkle size={14} />
-        </span>
-        지난번 이후
-        <span className="sub">
-          {awayText(r)}, 마지막 확인 {ago(r.since)}
-        </span>
-        <span className="sp" />
-        <button type="button" className="btn sm" onClick={() => void done()}>
-          확인했습니다
-        </button>
-      </h2>
+    <div className="rc">
       {r.claims.length === 0 ? null : (
         <ul className="rc-claims">
           {r.claims.map((c) => (
@@ -86,7 +44,7 @@ export function RecapCard({ projectId }: { readonly projectId: number }) {
       )}
       <Lines title="결정" items={r.decisions.map((d) => `${d.title}: ${d.result}`)} />
       <Lines title="새로 알게 된 것" items={r.findings} />
-    </section>
+    </div>
   );
 }
 

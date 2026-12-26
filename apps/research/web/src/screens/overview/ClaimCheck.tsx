@@ -1,4 +1,4 @@
-import type { ClaimCheckItem } from '@api/views.ts';
+import type { ClaimCheckItem, ClaimCheckView } from '@api/views.ts';
 import { useState } from 'react';
 
 import { api, errorText } from '../../lib/api.ts';
@@ -10,7 +10,7 @@ import { toast } from '../../ui/toast.tsx';
 import { newExperimentHref } from '../experiments/next-idea.ts';
 import { proposalIdea } from './claim-check.ts';
 
-/** 「주장별 현황」에서 편 줄: 방향 점검의 판단, 근거로 삼은 논문, 다음에 할 일의 제안. */
+/** 연구 지도에서 편 줄: 방향 점검의 판단, 근거로 삼은 논문, 다음에 할 일의 제안. */
 export function ClaimBody({
   i,
   team,
@@ -23,10 +23,7 @@ export function ClaimBody({
   const a = i?.assessment ?? null;
   if (i === null || a === null) {
     return (
-      <p className="hint">
-        {i === null ? '선행연구를 비교하면 이 주장의 방향을 점검할 수 있습니다.' : '아직 방향을 점검하지 않았습니다.'}{' '}
-        <AppLink href="/?view=map">연구 지도에서 근거 보기</AppLink>
-      </p>
+      <p className="hint">{i === null ? '선행연구를 비교하면 이 주장의 방향을 점검할 수 있습니다.' : '아직 방향을 점검하지 않았습니다.'}</p>
     );
   }
   return (
@@ -108,6 +105,62 @@ export function HandModal({
       </label>
       <textarea id="clm-hand" className="in" rows={8} value={text} onChange={(e) => setText(e.target.value)} data-autofocus />
       <p className="hint">핵심 주장, 판정 기준, 범위를 바꾸는 일은 진행하기 전에 승인을 요청합니다.</p>
+    </Modal>
+  );
+}
+
+/** 주장의 쉬운 이름과 한 줄 뜻을 고치는 창. 고친 것은 방향을 다시 점검해도 남는다. */
+export function NameModal({
+  projectId,
+  item,
+  onSaved,
+  onClose,
+}: {
+  readonly projectId: number;
+  readonly item: ClaimCheckItem;
+  readonly onSaved: (next: ClaimCheckView) => void;
+  readonly onClose: () => void;
+}) {
+  const [name, setName] = useState(item.name?.name ?? '');
+  const [meaning, setMeaning] = useState(item.name?.meaning ?? '');
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    try {
+      onSaved(await api.renameClaim(projectId, item.claim, name.trim(), meaning.trim()));
+      toast('이름을 수정했습니다.', 'ok');
+      onClose();
+    } catch (e) {
+      toast(errorText(e), 'err');
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={`주장 이름 수정(${item.claim})`}
+      footer={
+        <>
+          <button type="button" className="btn" onClick={onClose}>
+            취소
+          </button>
+          <button type="button" className="btn primary" disabled={busy || name.trim() === ''} onClick={() => void save()}>
+            저장
+          </button>
+        </>
+      }
+    >
+      {item.title === null ? null : <p className="hint">주장 원문: {item.title}</p>}
+      <label className="lb" htmlFor="clm-name">
+        이름
+      </label>
+      <input id="clm-name" className="in" maxLength={20} value={name} onChange={(e) => setName(e.target.value)} data-autofocus />
+      <label className="lb" htmlFor="clm-mean">
+        한 줄 뜻
+      </label>
+      <input id="clm-mean" className="in" maxLength={50} value={meaning} onChange={(e) => setMeaning(e.target.value)} />
+      <p className="hint">화면에 보이는 이름만 바뀝니다. 기준 문서의 주장 문장은 그대로입니다.</p>
     </Modal>
   );
 }

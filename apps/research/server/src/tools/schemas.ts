@@ -131,6 +131,8 @@ export const saveClaimCheckShape = {
     .array(
       z.object({
         claim: claimName,
+        name: line('코드(H1) 없이 부르는 쉬운 이름. 전문 용어를 풀고 12자 안팎으로(예: 증설의 한계)', 20),
+        meaning: line('그 주장의 뜻 한 줄. 이 분야를 모르는 사람도 읽을 말로(예: 서버를 늘려도 풀리지 않는 병목이 있다)', 50),
         standing: z
           .enum(STANDINGS)
           .describe(
@@ -152,6 +154,45 @@ export const saveClaimCheckShape = {
     )
     .min(1)
     .max(20),
+  asks: z
+    .array(
+      z.object({
+        stage: z
+          .enum(STAGES)
+          .describe('무엇을 정하는 자리인가: 주장과 가설 HYPOTHESIS, 판정 기준과 계획 DESIGN, 결과 처리 ANALYSIS, 원고 WRITING'),
+        claims: z.array(claimName).max(5).describe('이 결정이 걸린 주장. 없으면 빈 목록'),
+        question: line('예, 아니요나 고르기로 답할 질문 한 줄. 주장의 코드를 쓰지 않는다', 60),
+        finding: line('왜 묻게 됐는지, 지금 알게 된 것 한 줄', 90),
+        recommend: z.number().int().min(0).max(2).optional().describe('권하는 선택지의 번호(0부터). 근거가 모자라면 뺀다'),
+        why: line('권하는 이유 한 줄. 권하지 않으면 무엇을 따져 봐야 하는지', 90),
+        facts: z
+          .array(
+            z.object({
+              label: line('무엇을 잰 값인가', 24),
+              value: line('값(예: -53.5%, 14편 중 1편)', 20),
+              bar: z.number().min(-1000).max(1000).optional().describe('같은 단위(%)로 크기를 견줄 때만. 막대로 그린다'),
+              note: line('읽는 법 한 줄', 60).optional(),
+            }),
+          )
+          .min(1)
+          .max(3)
+          .describe('판단에 꼭 필요한 근거. 기록에 있는 값만 옮긴다'),
+        options: z
+          .array(
+            z.object({
+              label: line('선택지(예: 유지하기)', 14),
+              effect: line('고르면 달라지는 것. 부담도 적는다', 100),
+              work: text('고르면 에이전트가 할 일. 무엇을, 어디에, 무엇이 나오면 끝인지. 할 것이 없으면 뺀다', 2000).optional(),
+            }),
+          )
+          .min(2)
+          .max(3),
+        detail: text('더 알고 싶을 때 볼 설명. 주장 원문, 측정 기록, 논문', 2000),
+      }),
+    )
+    .max(5)
+    .optional()
+    .describe('연구자가 골라야 하는 것만. 급한 것부터'),
 };
 
 export const setAxesShape = {

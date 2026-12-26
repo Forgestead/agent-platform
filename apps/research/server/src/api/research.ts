@@ -206,7 +206,7 @@ export const STANDING_LABELS: Readonly<Record<Standing, string>> = {
   BACKED: '뒷받침됨',
   CONTESTED: '어긋나는 연구 있음',
   OVERLAPPED: '차별점 약함',
-  OPEN: '근거 부족',
+  OPEN: '관련 연구 부족',
 };
 
 /** 그 상태로 두려면 있어야 하는 확인된 기록. */
@@ -224,6 +224,9 @@ export type ProposalRoute = (typeof PROPOSAL_ROUTES)[number];
 /** 주장 하나의 점검(`save_claim_check`). */
 export interface ClaimAssessment {
   readonly claim: string;
+  /** 코드(H1)를 모르는 사람도 알아보는 이름과 한 줄 뜻. 0.37.0 앞의 점검에는 없다. */
+  readonly name?: string;
+  readonly meaning?: string;
   readonly standing: Standing;
   readonly summary: string;
   /** 판단에 쓴 참고 문헌 id. */
@@ -231,9 +234,49 @@ export interface ClaimAssessment {
   readonly proposal: { readonly title: string; readonly brief: string; readonly route: ProposalRoute } | null;
 }
 
+/** 판단에 꼭 필요한 근거 하나. `bar` 는 크기를 견줄 수 있는 값(%)일 때만 있고, 막대로 그린다. */
+export interface AskFact {
+  readonly label: string;
+  readonly value: string;
+  readonly bar: number | null;
+  readonly note: string | null;
+}
+export interface AskOption {
+  readonly label: string;
+  /** 고르면 달라지는 것. */
+  readonly effect: string;
+  /** 고르면 에이전트가 할 일. 할 것이 없으면 null. */
+  readonly work: string | null;
+}
+/** 연구자가 정할 것 하나. 질문, 추천과 이유, 근거 두세 개, 선택지만 짧게 적고 나머지는 `detail` 에 둔다. */
+export interface Ask {
+  readonly id: string;
+  readonly stage: Stage;
+  readonly claims: readonly string[];
+  readonly question: string;
+  /** 지금 알게 된 것 한 줄. */
+  readonly finding: string;
+  /** 추천하는 선택지의 번호. 추천할 만한 근거가 없으면 null. */
+  readonly recommend: number | null;
+  readonly why: string;
+  readonly facts: readonly AskFact[];
+  readonly options: readonly AskOption[];
+  readonly detail: string;
+  /** 연구자가 고른 것. 정하기 전이면 null. */
+  readonly answer: { readonly choice: number; readonly at: number } | null;
+}
+export interface ClaimName {
+  readonly name: string;
+  readonly meaning: string;
+}
+
 /** 프로젝트에 하나 남는 마지막 점검. */
 export interface ClaimCheck {
   readonly items: readonly ClaimAssessment[];
+  /** 0.37.0 앞의 점검에는 없다. */
+  readonly asks?: readonly Ask[];
+  /** 사람이 고친 주장의 이름. 다시 점검해도 지킨다. */
+  readonly names?: Readonly<Record<string, ClaimName>>;
   readonly checkedAt: number;
   /** 점검할 때 비교되어 있던 논문 수. */
   readonly compared: number;
@@ -265,8 +308,8 @@ export const EXPERIMENT_STATUS_LABELS: Readonly<Record<ExperimentStatus, string>
 export const VERDICTS = ['SUPPORTED', 'REFUTED', 'INCONCLUSIVE'] as const;
 export type Verdict = (typeof VERDICTS)[number];
 export const VERDICT_LABELS: Readonly<Record<Verdict, string>> = {
-  SUPPORTED: '지지',
-  REFUTED: '반박',
+  SUPPORTED: '예상대로',
+  REFUTED: '예상과 다름',
   INCONCLUSIVE: '불확실',
 };
 

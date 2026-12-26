@@ -16,6 +16,7 @@ import type {
 } from '../api/views.ts';
 import type { Services } from '../boot/services.ts';
 import { liveClaims } from '../harness/governance.ts';
+import { answerAsk, renameClaim } from '../project/claim-asks.ts';
 import { buildClaimCheck } from '../project/claim-check.ts';
 import { checkedComparison } from '../record/evidence.ts';
 import { renderBibEntries } from '../reference/bib.ts';
@@ -157,16 +158,29 @@ export function referenceRoutes(app: Hono, s: Services): void {
   });
 
   /** 「방향 점검」: 주장마다의 뒷받침, 어긋남, 겹침과 마지막 점검의 제안. */
-  app.get('/api/projects/:id/claim-check', async (c) => {
+  const claimCheck = async (id: number): Promise<ClaimCheckView> =>
+    buildClaimCheck({
+      project: s.projects.get(id),
+      claims: liveClaims((await s.harness.governance(id)).charter),
+      references: s.references.list(id),
+      comparisons: s.records.comparisons(id),
+    });
+  app.get('/api/projects/:id/claim-check', async (c) => c.json(await claimCheck(pathId(c.req.param('id')))));
+  /** 결정 화면에서 고르기. */
+  app.post('/api/projects/:id/claim-check/asks/:askId', async (c) => {
     const id = pathId(c.req.param('id'));
-    return c.json<ClaimCheckView>(
-      buildClaimCheck({
-        project: s.projects.get(id),
-        claims: liveClaims((await s.harness.governance(id)).charter),
-        references: s.references.list(id),
-        comparisons: s.records.comparisons(id),
-      }),
-    );
+    const choice = (await jsonBody(c))['choice'];
+    if (typeof choice !== 'number') {
+      throw new InputError('선택지를 골라 주세요.');
+    }
+    answerAsk({ projects: s.projects, decisions: s.decisions, say: (p, t) => void s.harness.say(p, t) }, id, c.req.param('askId'), choice);
+    return c.json(await claimCheck(id));
+  });
+  app.put('/api/projects/:id/claim-check/names/:claim', async (c) => {
+    const id = pathId(c.req.param('id'));
+    const body = await jsonBody(c);
+    renameClaim(s, id, c.req.param('claim'), text(body, 'name'), text(body, 'meaning'));
+    return c.json(await claimCheck(id));
   });
   app.post('/api/projects/:id/jobs/claim-check', (c) => c.json(jobView(s.jobs.claimCheck(pathId(c.req.param('id')))), 202));
 

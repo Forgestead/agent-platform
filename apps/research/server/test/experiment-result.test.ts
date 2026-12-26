@@ -60,7 +60,7 @@ test('실행 시작이 git 커밋과 OS를 적고, 결과 기록이 판정, 재�
   expect(md.split('\n')[0]).toBe(RESULT_MD_MARK);
   expect(md).toContain('# 실험 001 결과: Sum of Squares');
   expect(md).toContain('- 상태: 완료');
-  expect(md).toContain('- 가설 판정: 반박');
+  expect(md).toContain('- 가설 판정: 예상과 다름');
   expect(md).toContain('| sum \\| total | 384 |  |');
   expect(md).toContain('- [out.csv](<out.csv>)');
   expect(md).toContain('```bash\npython3 sum.py --seed 7\n```');

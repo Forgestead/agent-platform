@@ -59,7 +59,7 @@ export function researchMap(d: {
         .map((x) => ({ id: x.id, title: `${x.title}: ${x.outcome}` })),
       gaps: [
         ...(c.criteria.length === 0 ? ['확정된 판정 기준이 없습니다'] : []),
-        ...(c.support.total + c.refute.total === 0 ? ['지지나 반박 근거가 없습니다'] : []),
+        ...(c.support.total + c.refute.total === 0 ? ['뒷받침하거나 반대하는 근거가 없습니다'] : []),
         ...(c.support.total + c.refute.total > 0 && c.support.verified + c.refute.verified === 0
           ? ['근거가 독립 검증을 통과하지 않았습니다']
           : []),

@@ -114,9 +114,7 @@ export function TeamRun({ projectId, run }: { readonly projectId: number; readon
           ) : null}
         </div>
       )}
-      {run.purpose === 'explore' ? (
-        <div className="callout info">살펴보려고 돌린 실험입니다. 주장을 지지하거나 반박하는 근거로는 쓰지 않습니다.</div>
-      ) : null}
+      {run.purpose === 'explore' ? <div className="callout info">살펴보려고 돌린 실험입니다. 주장의 근거로는 쓰지 않습니다.</div> : null}
       {live ? <ProgressBar run={run} /> : null}
       <div className="ed-meta">
         <span>{run.profile}</span>

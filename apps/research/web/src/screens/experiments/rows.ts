@@ -62,8 +62,7 @@ export function mineNote(e: Pick<ExperimentView, 'status' | 'purpose'>): string 
 
 /** 직접 실행한 실험의 검증 카드에 적는 한 줄. */
 export function mineCheckNote(e: Pick<ExperimentView, 'check' | 'purpose'>): string {
-  const explored =
-    e.purpose === 'explore' ? ' 확정된 판정 기준 없이 실행한 탐색이라, 주장을 지지하거나 반박하는 근거로는 쓰지 않습니다.' : '';
+  const explored = e.purpose === 'explore' ? ' 확정된 판정 기준 없이 실행한 탐색이라, 주장의 근거로는 쓰지 않습니다.' : '';
   switch (e.check?.tone) {
     case 'ok':
       return `다른 에이전트가 기록된 값을 보지 않고 결과 파일에서 다시 계산했고, 값과 판정이 같습니다.${explored}`;

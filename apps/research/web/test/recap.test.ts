@@ -28,8 +28,8 @@ test('있는 것만 세어 적는다', () => {
 
 test('주장이 어떻게 바뀌었는지 조사를 맞춰 적는다', () => {
   const c = { id: 'H1', title: '', from: 'OPEN' as const, to: 'SUPPORTED' as const, verifiedBefore: 0, verifiedNow: 1 };
-  expect(moveText(c)).toBe('미확정에서 지지로 바뀌었습니다. 검증된 근거가 0건에서 1건이 됐습니다.');
-  expect(moveText({ ...c, to: 'MIXED', verifiedNow: 0 })).toBe('미확정에서 근거 엇갈림으로 바뀌었습니다.');
+  expect(moveText(c)).toBe('아직 모름에서 근거 있음으로 바뀌었습니다. 검증된 근거가 0건에서 1건이 됐습니다.');
+  expect(moveText({ ...c, to: 'MIXED', verifiedNow: 0 })).toBe('아직 모름에서 엇갈림으로 바뀌었습니다.');
   expect(moveText({ ...c, from: null })).toBe('새 주장입니다. 검증된 근거가 0건에서 1건이 됐습니다.');
 });
 

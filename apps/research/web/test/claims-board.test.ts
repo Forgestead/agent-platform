@@ -8,6 +8,7 @@ const none = { total: 0, confirmed: 0 };
 const item = (claim: string, patch: Partial<ClaimCheckItem> = {}): ClaimCheckItem => ({
   claim,
   title: `${claim} 제목`,
+  name: null,
   counts: { SUPPORTS: none, CONTRADICTS: none, OVERLAPS: none },
   assessment: null,
   ...patch,
@@ -44,7 +45,7 @@ test('점검의 차례에 근거를 붙이고, 점검에 없는 주장도 빠뜨
   expect(boardRows([], [item('H1')]).map((r) => r.id)).toEqual(['H1']);
 });
 
-test('거르기: 제안이 있는 것, 반박이나 겹침이 있는 것', () => {
+test('거르기: 제안이 있는 것, 반대나 겹침이 있는 것', () => {
   const rows = boardRows(
     [status('H1', 'REFUTED'), status('H2'), status('H3', 'SUPPORTED')],
     [

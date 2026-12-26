@@ -1,57 +1,54 @@
 import { CLAIM_STANDING_LABELS, type ClaimStatus } from '@api/harness.ts';
 import { STANDING_LABELS } from '@api/research.ts';
+import type { MapClaim, ResearchMap } from '@api/study.ts';
 import type { ClaimCheckItem } from '@api/views.ts';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { api, errorText } from '../../lib/api.ts';
 import { ago } from '../../lib/format.ts';
 import { useResource } from '../../lib/resource.ts';
 import { hrefOf } from '../../lib/router.ts';
-import { app, useActiveOf } from '../../lib/store.ts';
 import { AppLink, Empty, Skeleton } from '../../ui/bits.tsx';
-import { ChevronRight, Refresh, Target } from '../../ui/icons.tsx';
+import { ChevronRight } from '../../ui/icons.tsx';
 import { Modal } from '../../ui/Modal.tsx';
 import { CheckBadge } from '../../ui/team.tsx';
 import { toast } from '../../ui/toast.tsx';
+import { ClaimParts } from '../study/ClaimParts.tsx';
+import { CheckButton } from './CheckButton.tsx';
 import { checkNote, countTexts } from './claim-check.ts';
 import { claimNotes, claimTone, coreOf } from './claim-status.ts';
-import { ClaimBody, HandModal } from './ClaimCheck.tsx';
+import { ClaimBody, HandModal, NameModal } from './ClaimCheck.tsx';
 import { BOARD_PICKS, type BoardPick, type BoardRow, boardRows, pickRows } from './claims-board.ts';
 import { Governance } from './Governance.tsx';
 import { useLoop } from './LoopCard.tsx';
+import { useClaimCheck } from './use-claims.ts';
 
 /**
- * 「주장별 현황」: 핵심 주장과, 주장마다 한 줄(우리 근거, 선행연구, 다음 제안). 줄을 누르면 방향 점검의 판단과 제안이 펼쳐진다.
- * 제안은 사람이 눌러야 실험이나 작업으로 이어진다. 기준 문서가 없으면 만드는 길을 보인다.
+ * 연구 지도의 주장 표: 핵심 주장과, 주장마다 한 줄(우리 근거, 선행연구, 다음 제안). 줄을 누르면 방향 점검의 판단과 제안, 판정 기준,
+ * 근거, 작업, 결정이 펼쳐진다. 제안은 사람이 눌러야 실험이나 작업으로 이어진다. 기준 문서가 없으면 만드는 길을 보인다.
  */
 export function ClaimsBoard({
   projectId,
-  question,
+  map,
+  focus,
   missing,
 }: {
   readonly projectId: number;
-  readonly question: string | null;
+  readonly map: ResearchMap;
+  /** 펴 둘 주장(첫 화면에서 누른 것). */
+  readonly focus: string | null;
   readonly missing: boolean;
 }) {
   const gov = useResource(`h-gov:${projectId}`, (signal) => api.harness.governance(projectId, signal), {
     projectId,
     kinds: ['h-task', 'h-approval', 'setup'],
   });
-  const claims = useResource(`h-claims:${projectId}`, (signal) => api.harness.claims(projectId, signal), {
-    projectId,
-    kinds: ['h-task', 'h-approval', 'h-run', 'experiment', 'setup'],
-    delay: 400,
-  });
-  const check = useResource(`claim-check:${projectId}`, (signal) => api.claimCheck(projectId, signal), {
-    projectId,
-    kinds: ['claim-check', 'comparison', 'reference', 'setup', 'h-task'],
-    jobKinds: ['CLAIM_CHECK'],
-    delay: 400,
-  });
+  const check = useClaimCheck(projectId);
   const loop = useLoop(projectId);
   const [picked, setPicked] = useState<BoardPick>('ALL');
   const [doc, setDoc] = useState(false);
   const [handing, setHanding] = useState<ClaimCheckItem | null>(null);
+  const [naming, setNaming] = useState<ClaimCheckItem | null>(null);
 
   const release = async (claim: string) => {
     try {
@@ -67,17 +64,14 @@ export function ClaimsBoard({
   const governed = g?.present === true;
   // 비교한 문헌이 없으면 점검할 것이 없다
   const v = check.data !== null && check.data.compared > 0 ? check.data : null;
-  const rows = boardRows(governed ? (claims.data ?? []) : [], v?.items ?? []);
-  const errors = [gov.error, claims.error, check.error].filter((e) => e !== null);
-  const loading = [gov, claims, check].some((r) => r.data === null && r.error === null);
+  const rows = boardRows(map.claims, v?.items ?? []);
+  const errors = [gov.error, check.error].filter((e) => e !== null);
+  const loading = [gov, check].some((r) => r.data === null && r.error === null);
   const shown = pickRows(rows, picked);
   return (
     <section className="card" aria-labelledby="ov-claims-h">
       <h2 className="card-h" id="ov-claims-h">
-        <span className="ic">
-          <Target size={14} />
-        </span>
-        주장별 현황
+        주장과 근거
         <span className="sp" />
         {governed ? (
           <button type="button" className="btn sm ghost" onClick={() => setDoc(true)}>
@@ -88,10 +82,10 @@ export function ClaimsBoard({
       </h2>
       {errors.map((e) => (
         <div key={e} className="form-err">
-          주장별 현황을 불러오지 못했습니다: {e}
+          주장의 근거를 불러오지 못했습니다: {e}
         </div>
       ))}
-      {governed ? <p className="cb-core">{coreOf(g, question)}</p> : null}
+      {governed ? <p className="cb-core">{coreOf(g, null)}</p> : null}
       {g !== null && !governed ? (
         <Empty small title="기준 문서가 없습니다">
           <p>핵심 주장, 범위, 판정 기준을 정하면 에이전트가 연구를 이어 갑니다.</p>
@@ -103,6 +97,8 @@ export function ClaimsBoard({
       {rows.length === 0 ? (
         loading ? (
           <Skeleton lines={4} />
+        ) : governed ? (
+          <Empty small title="아직 하위 주장이 없습니다" />
         ) : null
       ) : (
         <>
@@ -143,13 +139,19 @@ export function ClaimsBoard({
             <Row
               key={r.id}
               r={r}
+              m={map.claims.find((c) => c.id === r.id) ?? null}
+              open={focus === r.id}
               team={v?.team === true}
               held={loop.data?.heldClaims.includes(r.id) === true}
               onRelease={() => void release(r.id)}
               onHand={setHanding}
+              onName={setNaming}
             />
           ))}
         </>
+      )}
+      {naming === null ? null : (
+        <NameModal projectId={projectId} item={naming} onSaved={(next) => check.mutate(() => next)} onClose={() => setNaming(null)} />
       )}
       {handing === null ? null : <HandModal projectId={projectId} item={handing} onClose={() => setHanding(null)} />}
       <Modal open={doc} onClose={() => setDoc(false)} title="기준 문서" wide>
@@ -159,53 +161,43 @@ export function ClaimsBoard({
   );
 }
 
-function CheckButton({ projectId, again, missing }: { readonly projectId: number; readonly again: boolean; readonly missing: boolean }) {
-  const running = useActiveOf(projectId, ['CLAIM_CHECK'])[0];
-  const [busy, setBusy] = useState(false);
-  const start = async () => {
-    setBusy(true);
-    try {
-      await api.submit.claimCheck(projectId);
-      void app.loadActive();
-      toast('방향 점검을 요청했습니다.', 'ok');
-    } catch (e) {
-      toast(errorText(e), 'err');
-    } finally {
-      setBusy(false);
-    }
-  };
-  const on = busy || running !== undefined;
-  const label =
-    running === undefined ? (again ? '방향 다시 점검' : '방향 점검') : running.status === 'RUNNING' ? '방향 점검 중' : '방향 점검 대기 중';
-  return (
-    <button type="button" className="btn sm" disabled={on || missing} onClick={() => void start()}>
-      {on ? <span className="spin" aria-hidden="true" /> : <Refresh size={13} />}
-      {label}
-    </button>
-  );
-}
-
 function Row({
   r,
+  m,
+  open,
   team,
   held,
   onRelease,
   onHand,
+  onName,
 }: {
   readonly r: BoardRow;
+  readonly m: MapClaim | null;
+  readonly open: boolean;
   readonly team: boolean;
   readonly held: boolean;
   readonly onRelease: () => void;
   readonly onHand: (i: ClaimCheckItem) => void;
+  readonly onName: (i: ClaimCheckItem) => void;
 }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (open && ref.current !== null) {
+      ref.current.open = true;
+      ref.current.scrollIntoView({ block: 'start' });
+    }
+  }, [open]);
+  const check = r.check;
+  const name = check?.name ?? null;
   const proposal = r.check?.assessment?.proposal ?? null;
   return (
-    <details className="cb-item">
+    <details className="cb-item" ref={ref}>
       <summary className="cb-row">
         <b>{r.id}</b>
         <span className="cb-t">
-          {r.title}
+          {name === null ? r.title : name.name}
           {held ? <span className="badge wait">멈춤</span> : null}
+          {name === null || name.meaning === '' ? null : <small>{name.meaning}</small>}
         </span>
         <span className="cb-c">{r.status === null ? <span className="muted">-</span> : <Ours c={r.status} />}</span>
         <span className="cb-c">{r.check === null ? <span className="muted">비교 전</span> : <Prior i={r.check} />}</span>
@@ -221,7 +213,16 @@ function Row({
             </button>
           </p>
         ) : null}
+        {name === null || check === null ? null : (
+          <p className="cb-full">
+            <b>주장 원문</b> {r.title}{' '}
+            <button type="button" className="btn xs ghost" onClick={() => onName(check)}>
+              이름 수정
+            </button>
+          </p>
+        )}
         <ClaimBody i={r.check} team={team} onHand={onHand} />
+        {m === null ? null : <ClaimParts c={m} />}
       </div>
     </details>
   );

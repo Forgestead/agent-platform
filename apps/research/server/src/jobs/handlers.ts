@@ -230,9 +230,17 @@ export class Handlers {
 
   async #claimCheck(job: Job, ctx: JobContext): Promise<JobResult> {
     const { projectId } = job.input as JobInputs['CLAIM_CHECK'];
-    const { projects, records } = this.#deps.services;
+    const { projects, records, decisions } = this.#deps.services;
     const before = projects.get(projectId).claimCheck?.checkedAt ?? 0;
-    const prompt = claimCheckPrompt(await this.#claims(projectId), records.comparisons(projectId).length);
+    const prompt = claimCheckPrompt(
+      await this.#claims(projectId),
+      records.comparisons(projectId).length,
+      decisions
+        .valid(projectId)
+        .filter((d) => d.source === 'approval')
+        .slice(0, 20)
+        .map((d) => `${d.title}: ${d.outcome}`),
+    );
     const result = await this.#once(job, ctx, 'CLAIM_CHECK', projectId, prompt, null, null);
     if ((projects.get(projectId).claimCheck?.checkedAt ?? 0) <= before) {
       throw new Error('점검 기록(save_claim_check) 없이 끝났습니다. 다시 점검해 보세요.');

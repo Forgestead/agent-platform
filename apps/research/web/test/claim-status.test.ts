@@ -18,18 +18,18 @@ const empty: ClaimStatus = {
 };
 const texts = (c: ClaimStatus) => claimNotes(c).map((n) => n.text);
 
-test('주장 줄: 지지와 반박, 검증된 수, 비어 있는 것을 적는다', () => {
+test('주장 줄: 뒷받침과 반대, 검증된 수, 비어 있는 것을 적는다', () => {
   expect(texts(empty)).toEqual(['근거 없음']);
   expect(texts({ ...empty, support: { total: 3, verified: 1 }, open: 1, documentOnly: 2, criteria: [], trials: 5, judged: 2 })).toEqual([
-    '지지 3개(검증 1개)',
-    '미확정 근거 1개',
+    '뒷받침 3개(검증 1개)',
+    '판단하기 어려운 근거 1개',
     '문서에만 검증됨으로 표시된 근거 2개',
     '판정 기준 미정',
     '실험 5번(판정용 2번)',
   ]);
 });
 
-test('배지 색: 근거를 모두 검증해야 지지나 반박의 색을 쓴다', () => {
+test('배지 색: 근거를 모두 검증해야 초록이나 빨강을 쓴다', () => {
   const one = { total: 1, verified: 1 };
   expect(claimTone(empty)).toBe('plain');
   expect(claimTone({ ...empty, standing: 'SUPPORTED', support: { total: 2, verified: 1 } })).toBe('wait');

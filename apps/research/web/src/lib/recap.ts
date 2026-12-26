@@ -28,7 +28,7 @@ export function moveText(c: ClaimChange): string {
   if (c.from === null) {
     out.push('새 주장입니다.');
   } else if (c.from !== c.to) {
-    out.push(`${CLAIM_STANDING_LABELS[c.from]}에서 ${to}${c.to === 'SUPPORTED' ? '로' : '으로'} 바뀌었습니다.`);
+    out.push(`${CLAIM_STANDING_LABELS[c.from]}에서 ${to}${c.to === 'REFUTED' ? '로' : '으로'} 바뀌었습니다.`);
   }
   if (c.verifiedNow !== c.verifiedBefore) {
     out.push(`검증된 근거가 ${c.verifiedBefore}건에서 ${c.verifiedNow}건이 됐습니다.`);

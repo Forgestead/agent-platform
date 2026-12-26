@@ -9,7 +9,7 @@ import { Check } from '../../ui/icons.tsx';
 import { toast } from '../../ui/toast.tsx';
 
 /**
- * 결론 카드: 가설 판정(지지, 반박, 불확실)과 결론. 판정은 실행 성공과 따로이고, 끝난 실험이면 사람이 고칠 수 있다
+ * 결론 카드: 가설 판정(예상대로, 예상과 다름, 불확실)과 결론. 판정은 실행 성공과 따로이고, 끝난 실험이면 사람이 고칠 수 있다
  * (고치면 서버가 result.md 도 다시 쓴다).
  */
 export function ResultCard({ e }: { readonly e: ExperimentView }) {
@@ -23,7 +23,7 @@ export function ResultCard({ e }: { readonly e: ExperimentView }) {
     setBusy(true);
     try {
       await api.experiments.verdict(e.id, verdict);
-      toast(`가설 판정을 「${VERDICT_LABELS[verdict]}」으로 수정했습니다.`, 'ok');
+      toast(`가설 판정을 수정했습니다: ${VERDICT_LABELS[verdict]}`, 'ok');
     } catch (err) {
       toast(errorText(err), 'err');
     } finally {

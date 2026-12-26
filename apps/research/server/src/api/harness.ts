@@ -522,10 +522,10 @@ export const RETIRED_STATE = '폐지';
 /** 주장의 처지. 근거가 양쪽에 있으면 MIXED, 지지도 반박도 없으면 OPEN. */
 export type ClaimStanding = 'SUPPORTED' | 'REFUTED' | 'MIXED' | 'OPEN';
 export const CLAIM_STANDING_LABELS: Readonly<Record<ClaimStanding, string>> = {
-  SUPPORTED: '지지',
-  REFUTED: '반박',
-  MIXED: '근거 엇갈림',
-  OPEN: '미확정',
+  SUPPORTED: '근거 있음',
+  REFUTED: '반대 결과',
+  MIXED: '엇갈림',
+  OPEN: '아직 모름',
 };
 export interface EvidenceCount {
   readonly total: number;

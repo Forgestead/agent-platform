@@ -282,6 +282,12 @@ export const api = {
   comparisons: (projectId: number, signal?: AbortSignal) => get<ComparisonsView>(`/api/projects/${projectId}/comparisons`, signal),
 
   claimCheck: (projectId: number, signal?: AbortSignal) => get<ClaimCheckView>(`/api/projects/${projectId}/claim-check`, signal),
+  /** 방향 점검의 질문에 답한다. `choice` 는 선택지의 번호. */
+  answerAsk: (projectId: number, askId: string, choice: number) =>
+    post<ClaimCheckView>(`/api/projects/${projectId}/claim-check/asks/${askId}`, { choice }),
+  /** 주장의 쉬운 이름과 뜻을 고친다. */
+  renameClaim: (projectId: number, claim: string, name: string, meaning: string) =>
+    call<ClaimCheckView>('PUT', `/api/projects/${projectId}/claim-check/names/${encodeURIComponent(claim)}`, { name, meaning }),
 
   candidates: {
     list: (projectId: number, state?: CandidateState, signal?: AbortSignal) =>

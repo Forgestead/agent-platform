@@ -9,9 +9,12 @@ import { useResource } from '../../lib/resource.ts';
 import { setQuery } from '../../lib/router.ts';
 import { AppLink, Empty, LongText, Skeleton } from '../../ui/bits.tsx';
 import { Download } from '../../ui/icons.tsx';
+import { FindingsCard } from '../overview/Findings.tsx';
+import { TimelineCard } from '../overview/Timeline.tsx';
+import { useOverview } from '../overview/use-overview.ts';
 import { entryHref, type JournalDay, journalDays, kindCount, monthLabel, monthNumbers, splitFindings } from './study.ts';
 
-/** 연구 일지: 달마다의 요약과, 주장의 변화, 결정, 작업, 실험, 점검, 발견을 날짜순으로. 기록에서 만들며 Claude 를 부르지 않는다. */
+/** 연구 일지: 달마다의 요약과, 주장의 변화, 결정, 작업, 실험, 점검, 발견을 날짜순으로. 아래에는 핵심 발견과 최근 작업을 둔다. 기록에서 만들며 Claude 를 부르지 않는다. */
 export function Journal({ projectId, month }: { readonly projectId: number; readonly month: string | null }) {
   const [kind, setKind] = useState<JournalKind | null>(null);
   const res = useResource(`h-journal:${projectId}:${month ?? ''}`, (signal) => api.harness.journal(projectId, month, signal), {
@@ -19,6 +22,7 @@ export function Journal({ projectId, month }: { readonly projectId: number; read
     kinds: ['h-task', 'h-run', 'h-decision', 'h-paper', 'h-submission', 'experiment', 'finding', 'reference'],
     delay: 400,
   });
+  const ov = useOverview(projectId).data;
   const d = res.data;
   if (d === null) {
     return res.error === null ? <Skeleton lines={6} /> : <div className="form-err">{res.error}</div>;
@@ -91,6 +95,12 @@ export function Journal({ projectId, month }: { readonly projectId: number; read
           days.map((day) => <Day key={day.key} day={day} fold={kind === null} />)
         )}
       </section>
+      {ov === null ? null : (
+        <>
+          <FindingsCard projectId={projectId} findings={ov.findings} total={ov.counts.findings} />
+          <TimelineCard timeline={ov.timeline} />
+        </>
+      )}
     </>
   );
 }

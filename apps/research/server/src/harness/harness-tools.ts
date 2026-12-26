@@ -234,8 +234,10 @@ export function createHarnessServer(host: HarnessToolHost, names: readonly Harne
       '연구자(사람)에게 결정을 요청한다. 핵심 주장, 판정 기준, 규칙, 에이전트 지침, 범위를 바꾸거나, 결과가 주장을 반박해 방향을 정해야 하거나, 비용과 공개처럼 되돌리기 어려운 일에 쓴다. 고를 길이 여럿이면 options 를 준다.',
       {
         kind: z.enum(APPROVAL_KINDS.filter((k) => !SERVER_APPROVAL_KINDS.includes(k)) as [ApprovalKind, ...ApprovalKind[]]),
-        title: text(120),
-        reason: text(2000).describe('왜 필요한가'),
+        title: text(120).describe('연구자가 답할 질문 한 줄. 주장의 코드(H1)가 아니라 뜻으로 부른다'),
+        reason: text(2000).describe(
+          '첫 문장에 지금 알게 된 것과 정해야 하는 이유를 짧게 적는다. 현황에는 첫 문장만 보인다. 자세한 것은 그 뒤에',
+        ),
         proposal: text(8000).describe('바꿀 내용. 지금 문장과 바꿀 문장을 함께 적고, 바뀌면 다시 봐야 할 실험과 원고도 적는다'),
         claims: ids.optional().describe('이 결정이 걸린 하위 주장(H)이나 범위(SC) ID'),
         options: z

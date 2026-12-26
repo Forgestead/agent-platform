@@ -11,15 +11,17 @@ export function Study({
   projectId,
   view,
   month,
+  claim,
 }: {
   readonly projectId: number;
   readonly view: StudyViewId;
   readonly month: string | null;
+  readonly claim: string | null;
 }) {
   return (
     <div className="wrap sd">
       <StudyNav current={view} />
-      {view === 'map' ? <MapView projectId={projectId} /> : null}
+      {view === 'map' ? <MapView projectId={projectId} claim={claim} /> : null}
       {view === 'journal' ? <Journal projectId={projectId} month={month} /> : null}
       {view === 'paper' ? <Paper projectId={projectId} /> : null}
       {view === 'submit' ? <Submit projectId={projectId} /> : null}

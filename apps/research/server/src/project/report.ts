@@ -76,7 +76,7 @@ export function renderReport(d: ReportData): string {
       : [
           ...recentExps.map(
             (e) =>
-              `- 실험 ${String(e.no).padStart(3, '0')} 「${line(e.title)}」: ${EXPERIMENT_STATUS_LABELS[e.status]}${e.verdict === null ? '' : `, 가설 ${VERDICT_LABELS[e.verdict]}`}`,
+              `- 실험 ${String(e.no).padStart(3, '0')} 「${line(e.title)}」: ${EXPERIMENT_STATUS_LABELS[e.status]}${e.verdict === null ? '' : `, 결과 ${VERDICT_LABELS[e.verdict]}`}`,
           ),
           ...recentFinds.map((f) => `- 발견(${FINDING_SOURCE_LABELS[f.sourceKind]}): ${line(f.text)}`),
           ...recentRefs.map((r) => `- 참고 문헌 추가: ${line(r.title)}${r.year === null ? '' : ` (${r.year})`}`),

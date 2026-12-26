@@ -31,6 +31,7 @@ export function buildClaimCheck(d: {
     return {
       claim: id,
       title,
+      name: last?.names?.[id] ?? (found?.name === undefined ? null : { name: found.name, meaning: found.meaning ?? '' }),
       counts,
       assessment:
         found === undefined
@@ -50,6 +51,7 @@ export function buildClaimCheck(d: {
   const changed = Math.max(0, ...d.comparisons.map((c) => Math.max(c.createdAt.getTime(), c.verifiedAt?.getTime() ?? 0)));
   return {
     items,
+    asks: last?.asks ?? [],
     compared: d.comparisons.length,
     checkedAt: last?.checkedAt ?? null,
     stale: last !== null && changed > last.checkedAt,

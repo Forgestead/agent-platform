@@ -1,4 +1,4 @@
-/** 「주장별 현황」에서 우리 근거의 글(순수 함수, 시험: test/claim-status.test.ts). */
+/** 연구 지도에서 우리 근거의 글(순수 함수, 시험: test/claim-status.test.ts). */
 import { type CheckTone, type ClaimStatus, type EvidenceCount, type GovernanceView, RETIRED_STATE } from '@api/harness.ts';
 
 /** 핵심 질문. 화면 위의 연구 질문과 같으면 핵심 주장의 문장을 대신 쓴다. */
@@ -19,9 +19,9 @@ export function claimNotes(c: ClaimStatus): ClaimNote[] {
     n.total === 0 ? [] : [{ text: `${label} ${n.total}개(검증 ${n.verified}개)`, warn: n.verified < n.total }];
   const none = c.support.total + c.refute.total + c.open === 0;
   return [
-    ...side('지지', c.support),
-    ...side('반박', c.refute),
-    ...(c.open === 0 ? [] : [{ text: `미확정 근거 ${c.open}개`, warn: false }]),
+    ...side('뒷받침', c.support),
+    ...side('반대', c.refute),
+    ...(c.open === 0 ? [] : [{ text: `판단하기 어려운 근거 ${c.open}개`, warn: false }]),
     ...(none ? [{ text: '근거 없음', warn: true }] : []),
     ...(c.documentOnly === 0 ? [] : [{ text: `문서에만 검증됨으로 표시된 근거 ${c.documentOnly}개`, warn: true }]),
     ...(c.criteria.length === 0 ? [{ text: '판정 기준 미정', warn: true }] : []),

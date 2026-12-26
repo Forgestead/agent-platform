@@ -126,9 +126,9 @@ test('보고서: 기록에서 Markdown 을 만들어 내려받는다(질문, 최
   const md = await res.text();
   expect(md).toContain('# 연구 보고서: 보고서/시험');
   expect(md).toContain('## 최근 7일');
-  expect(md).toContain('- 실험 001 「기준선」: 완료, 가설 지지');
+  expect(md).toContain('- 실험 001 「기준선」: 완료, 결과 예상대로');
   expect(md).toContain('- 발견(직접): 면담 결과');
-  expect(md).toContain('| 001 | 기준선 | 완료 | 지지 | acc 0.812346 % |');
+  expect(md).toContain('| 001 | 기준선 | 완료 | 예상대로 | acc 0.812346 % |');
   expect(md).toContain('- 결론: 좋다 둘째 줄');
   expect(md).toContain('| Paper \\| A | 2020 | 링크만 | - | - |');
   expect(md).toContain('내 메모: 가정이 다르다');

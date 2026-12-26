@@ -176,7 +176,7 @@ export function verifyPrompt(ref: ReferenceRow, todo: VerifyTodo, claims: readon
 }
 
 /** 「방향 점검」: 주장마다 선행연구가 어떻게 서 있는지 모아 다음에 할 일을 제안한다. */
-export function claimCheckPrompt(claims: readonly ClaimRef[], compared: number): string {
+export function claimCheckPrompt(claims: readonly ClaimRef[], compared: number, decided: readonly string[] = []): string {
   return [
     `내 연구의 주장을 하나씩 선행연구에 비추어 점검하라. ${KNOW_MY_RESEARCH}`,
     '1. 주장마다 find_papers 를 claim 으로 부른다. 조건 없이도 한 번 불러 많이 겹치는 논문이 어느 주장에 걸리는지 본다.',
@@ -185,14 +185,20 @@ export function claimCheckPrompt(claims: readonly ClaimRef[], compared: number):
     '   - CONTESTED 와 OVERLAPPED 는 확인된 「어긋남」, 「겹침」 기록이 있어야 한다. 기록에 없는데 그렇게 보이면 OPEN 으로 두고 summary 에 어느 논문을 다시 비교해야 하는지 적는다.',
     '3. 다음에 할 일을 제안한다. 어느 논문 때문인지 적는다(예: 이 논문이 이미 보였으니 H2 의 차별점을 이 조건으로 좁히자).',
     '   - 이미 끝난 실험이나 열린 할 일과 겹치는 제안은 하지 않는다. 할 일이 없는 주장은 proposal 을 뺀다.',
-    '   - 핵심 주장, 판정 기준, 범위를 바꾸자는 제안은 route 를 TEAM 으로 하고 brief 에 「연구자의 승인을 먼저 요청한다」고 적는다.',
     '   - 원고의 인용이 서재에 있는지 말하려면 원고의 참고 문헌 목록을 끝까지 읽고 조건 없이 부른 find_papers 의 제목과 하나씩 맞춘다. 없는 것은 모두 적는다.',
     `   - 없다는 말은 비교한 ${compared}편 안에서만 한다.`,
-    '4. save_claim_check 를 한 번 부른다. 파일을 고치거나 실험을 만들지 않는다. 연구자가 보고 고른다.',
+    '4. 연구자가 골라야 하는 것은 proposal 이 아니라 asks 로 낸다: 핵심 주장, 판정 기준, 범위를 바꿀지, 열린 할 일 가운데 방법을 정해야 하는 것.',
+    '   - 연구자는 이 글만 읽고 정한다. 질문, 이유, 근거를 짧은 우리말 문장으로 쓰고, 주장은 코드가 아니라 뜻으로 부른다. 긴 설명은 detail 에만 적는다.',
+    '   - facts 의 수치는 기록이나 원고에서 그대로 옮긴다. 셈하거나 지어내지 않는다.',
+    '   - 이미 잰 결과에 맞추어 주장이나 판정 기준을 고치는 일은 결과를 보고 가설을 바꾸는 것(HARKing)이다. 권하지 않으며, 고르면 원고에 밝혀야 한다고 그 선택지의 effect 에 적는다.',
+    '   - 아래 「연구자가 정한 것」은 다시 묻지 않는다.',
+    '5. name 과 meaning 은 연구를 처음 보는 사람이 읽을 말로 쓴다. 주장의 뜻을 넓히거나 좁히지 않는다.',
+    '6. save_claim_check 를 한 번 부른다. 파일을 고치거나 실험을 만들지 않는다. 연구자가 보고 고른다.',
     '답은 세 줄 이내.',
     '',
     '주장:',
     ...claimLines(claims),
+    ...(decided.length === 0 ? [] : ['', '연구자가 정한 것:', ...decided.map((d) => `- ${flat(d, 200)}`)]),
   ].join('\n');
 }
 
