@@ -1,7 +1,7 @@
 import type { SentenceView } from '@api/paper.ts';
 import { expect, test } from 'bun:test';
 
-import { filtered, omissionCount, paperSections, paperSummary } from '../src/screens/study/paper.ts';
+import { filtered, omissionCount, paperSections, paperSummary, stateCounts } from '../src/screens/study/paper.ts';
 
 const s = (patch: Partial<SentenceView>): SentenceView => ({
   digest: 'd',
@@ -45,4 +45,12 @@ test('요약과 빠뜨린 내용의 수', () => {
     { id: 'E2', title: '', accepted: '이유' },
   ];
   expect(omissionCount({ missing, trace: null })).toBe(1);
+});
+
+test('절의 머리: 상태마다 센 수를 급한 것부터 적고 없는 것은 뺀다', () => {
+  const list = [s({ state: 'OK' }), s({ state: 'PROBLEM' }), s({ state: 'OK' })];
+  expect(stateCounts(list)).toEqual([
+    { state: 'PROBLEM', n: 1 },
+    { state: 'OK', n: 2 },
+  ]);
 });

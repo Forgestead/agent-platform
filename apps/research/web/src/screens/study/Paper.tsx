@@ -6,9 +6,10 @@ import { ago, shortDate } from '../../lib/format.ts';
 import { useResource } from '../../lib/resource.ts';
 import { useProject } from '../../lib/store.ts';
 import { Empty, Skeleton } from '../../ui/bits.tsx';
+import { ChevronRight } from '../../ui/icons.tsx';
 import { Modal } from '../../ui/Modal.tsx';
 import { toast } from '../../ui/toast.tsx';
-import { type Filter, filtered, omissionCount, OPEN_STATES, paperSections, paperSummary, STATE_TONE } from './paper.ts';
+import { type Filter, filtered, omissionCount, OPEN_STATES, paperSections, paperSummary, STATE_TONE, stateCounts } from './paper.ts';
 import { ReviewCard } from './PaperReview.tsx';
 
 type Change = (work: () => Promise<PaperView>, done?: string) => Promise<boolean>;
@@ -122,11 +123,14 @@ function Head({ projectId, v, locked, change }: PartProps) {
       {v.blockers.length === 0 ? (
         <p className="tm-note">남은 문제가 없습니다. 원고를 직접 읽은 뒤 투고본으로 확정하세요.</p>
       ) : (
-        <ul className="sd-gaps" aria-label="투고본으로 확정하기 전에 할 일">
-          {v.blockers.map((b) => (
-            <li key={b}>{b}</li>
-          ))}
-        </ul>
+        <details className="fold pp-left">
+          <summary>투고본으로 확정하기 전에 할 일 {v.blockers.length}가지</summary>
+          <ul className="fold-body sd-gaps">
+            {v.blockers.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
+        </details>
       )}
       {v.versions.length === 0 ? null : (
         <ul className="pp-vers" aria-label="투고본">
@@ -248,17 +252,28 @@ function Sentences({ projectId, v, locked, change }: PartProps) {
       </div>
       {shown.length === 0 ? <Empty small title="해당하는 문장이 없습니다" /> : null}
       {shown.map((g) => (
-        <div key={g.key} className="sd-day">
-          <h3>
-            {g.title === '' ? g.path : g.title}
-            {v.files.length > 1 && g.title !== '' ? <span className="hint"> {g.path}</span> : null}
-          </h3>
+        <details key={g.key} className="pp-sec" open={g === shown[0]}>
+          <summary>
+            <ChevronRight size={14} />
+            <h3>
+              {g.title === '' ? g.path : g.title}
+              {v.files.length > 1 && g.title !== '' ? <span className="hint"> {g.path}</span> : null}
+            </h3>
+            {stateCounts(g.sentences).map(({ state, n }) => (
+              <span key={state} className={`badge ${STATE_TONE[state]}`}>
+                {SENTENCE_STATE_LABELS[state]} {n}
+              </span>
+            ))}
+          </summary>
           <ul className="pp-list">
-            {g.sentences.map((s, i) => (
-              <li key={`${s.digest}${i}`}>
+            {g.sentences.map((s) => (
+              <li key={`${s.digest}:${s.line}`}>
                 <span className={`badge ${STATE_TONE[s.state]}`}>{SENTENCE_STATE_LABELS[s.state]}</span>
-                <div>
-                  <p>{s.text}</p>
+                <details className="pp-one">
+                  <summary>
+                    <p>{s.text}</p>
+                    <ChevronRight size={14} />
+                  </summary>
                   <Basis s={s} />
                   {s.accepted === null ? null : (
                     <Accepted
@@ -272,11 +287,11 @@ function Sentences({ projectId, v, locked, change }: PartProps) {
                       직접 확인함
                     </button>
                   ) : null}
-                </div>
+                </details>
               </li>
             ))}
           </ul>
-        </div>
+        </details>
       ))}
       {asking === null ? null : (
         <TextModal

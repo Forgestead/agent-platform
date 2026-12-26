@@ -1,7 +1,7 @@
 import { type Stance, STANCE_LABELS, STANCES } from '@api/research.ts';
 import type { ClaimCheckItem, ClaimCheckView } from '@api/views.ts';
 
-/** 「방향 점검」 카드의 글(시험: test/claim-check.test.ts). */
+/** 방향 점검의 글(시험: test/claim-check.test.ts). */
 
 /** 「뒷받침 2편(확인 1편)」. 없는 것은 뺀다. */
 export function countTexts(counts: ClaimCheckItem['counts']): readonly { readonly stance: Stance; readonly text: string }[] {

@@ -12,7 +12,7 @@ import { Modal } from '../../ui/Modal.tsx';
 import { toast } from '../../ui/toast.tsx';
 import { AuditFold } from './AuditFold.tsx';
 
-/** 자동 진행의 상태. 현황의 카드와 「연구 방향」(멈춘 주장)이 함께 읽는다. */
+/** 자동 진행의 상태. 현황의 카드와 「주장별 현황」(멈춘 주장)이 함께 읽는다. */
 export function useLoop(projectId: number) {
   return useResource(`h-loop:${projectId}`, (signal) => api.harness.loop.view(projectId, signal), {
     projectId,

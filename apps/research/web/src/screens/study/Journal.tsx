@@ -9,7 +9,7 @@ import { useResource } from '../../lib/resource.ts';
 import { setQuery } from '../../lib/router.ts';
 import { AppLink, Empty, LongText, Skeleton } from '../../ui/bits.tsx';
 import { Download } from '../../ui/icons.tsx';
-import { entryHref, journalDays, kindCount, monthLabel, monthNumbers } from './study.ts';
+import { entryHref, type JournalDay, journalDays, kindCount, monthLabel, monthNumbers, splitFindings } from './study.ts';
 
 /** 연구 일지: 달마다의 요약과, 주장의 변화, 결정, 작업, 실험, 점검, 발견을 날짜순으로. 기록에서 만들며 Claude 를 부르지 않는다. */
 export function Journal({ projectId, month }: { readonly projectId: number; readonly month: string | null }) {
@@ -88,19 +88,37 @@ export function Journal({ projectId, month }: { readonly projectId: number; read
         {days.length === 0 ? (
           <Empty small title="이 달의 기록이 없습니다" />
         ) : (
-          days.map((day) => (
-            <div key={day.key} className="sd-day">
-              <h2>{shortDate(day.at)}</h2>
-              <ul>
-                {day.entries.map((e, i) => (
-                  <Entry key={`${e.kind}${e.at}${i}`} e={e} />
-                ))}
-              </ul>
-            </div>
-          ))
+          days.map((day) => <Day key={day.key} day={day} fold={kind === null} />)
         )}
       </section>
     </>
+  );
+}
+
+/** 하루의 기록. 전체를 볼 때는 많은 발견을 접는다. */
+function Day({ day, fold }: { readonly day: JournalDay; readonly fold: boolean }) {
+  const { rest, folded } = fold ? splitFindings(day.entries) : { rest: day.entries, folded: [] };
+  return (
+    <div className="sd-day">
+      <h2>{shortDate(day.at)}</h2>
+      <Entries list={rest} />
+      {folded.length === 0 ? null : (
+        <details className="fold sd-finds">
+          <summary>발견 {folded.length}건</summary>
+          <Entries list={folded} />
+        </details>
+      )}
+    </div>
+  );
+}
+
+function Entries({ list }: { readonly list: readonly JournalEntry[] }) {
+  return list.length === 0 ? null : (
+    <ul>
+      {list.map((e, i) => (
+        <Entry key={`${e.kind}${e.at}${i}`} e={e} />
+      ))}
+    </ul>
   );
 }
 

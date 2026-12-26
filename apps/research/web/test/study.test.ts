@@ -10,6 +10,7 @@ import {
   journalDays,
   monthLabel,
   paperText,
+  splitFindings,
   studyView,
 } from '../src/screens/study/study.ts';
 
@@ -89,4 +90,24 @@ test('날짜 눈금은 날이 바뀐 자리에만, 겹치지 않게', () => {
 test('문헌 수는 있는 것만 적는다', () => {
   expect(paperText({ support: 2, refute: 0, overlap: 1 })).toBe('뒷받침 2편, 겹침 1편');
   expect(paperText({ support: 0, refute: 0, overlap: 0 })).toBe('없음');
+});
+
+test('일지: 발견이 많은 날만 발견을 따로 접고, 나머지는 순서대로 남긴다', () => {
+  const entry = (kind: JournalEntry['kind'], title: string): JournalEntry => ({
+    kind,
+    title,
+    at: at(1),
+    detail: '',
+    tone: 'plain',
+    claims: [],
+    taskId: null,
+    experimentId: null,
+    runId: null,
+    decision: null,
+  });
+  const few = [entry('finding', 'a'), entry('paper', 'p'), entry('finding', 'b')];
+  expect(splitFindings(few)).toEqual({ rest: few, folded: [] });
+  const many = [...few, entry('finding', 'c'), entry('decision', 'd'), entry('finding', 'e')];
+  expect(splitFindings(many).rest.map((e) => e.title)).toEqual(['p', 'd']);
+  expect(splitFindings(many).folded.map((e) => e.title)).toEqual(['a', 'b', 'c', 'e']);
 });

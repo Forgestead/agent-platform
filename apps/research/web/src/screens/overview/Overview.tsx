@@ -18,8 +18,7 @@ import { SetupBand } from '../start/SetupBand.tsx';
 import { studyView } from '../study/study.ts';
 import { Study } from '../study/Study.tsx';
 import { StudyNav } from '../study/StudyNav.tsx';
-import { ClaimCheckCard } from './ClaimCheck.tsx';
-import { DirectionCard } from './Direction.tsx';
+import { ClaimsBoard } from './ClaimsBoard.tsx';
 import { FindingsCard } from './Findings.tsx';
 import { LoopCard } from './LoopCard.tsx';
 import { RecapCard } from './RecapCard.tsx';
@@ -46,8 +45,9 @@ const ALL_RECORDS: readonly RecordKind[] = [
 ];
 
 /**
- * ① 현황: 하위 메뉴(요약, 연구 지도, 일지, 시도, 원고, 투고), 「확인할 일」(승인 요청, 승인 대기 실험, 대기 후보, 분석 실패가 있을 때만),
- * 지난번 이후, 연구 질문 한 줄과 「개요」, 자동 진행, 단계 진행 바, 숫자 타일, 작업, 방향 점검, 연구 방향, 핵심 발견, 다음 할 일, 실험 지표 차트, 최근 활동, 「현황 정리」.
+ * ① 현황: 하위 메뉴(요약, 연구 지도, 일지, 시도, 원고, 투고), 지난번 이후, 연구 질문 한 줄과 「개요」, 단계 진행 바, 숫자 줄.
+ * 그 아래 왼쪽은 사람이 할 일(「확인할 일」과 다음 할 일), 오른쪽은 진행 상황(자동 진행, 작업, 최근 활동)이고,
+ * 주장별 현황, 핵심 발견, 실험 지표(잰 것이 있을 때만)가 이어진다.
  * 기록이나 작업이 바뀌면(실시간 알림) 한 장을 다시 읽는다. `/?task=3` 은 작업 하나의 상세, `/?view=map` 은 연구 지도(일지 `journal`, 시도 `attempts`, 원고 `paper`, 투고 `submit`)다.
  */
 export function Overview({ projectId }: { readonly projectId: number }) {
@@ -127,12 +127,7 @@ function Summary({ projectId }: { readonly projectId: number }) {
       <StudyNav current={null} />
       <SetupBand projectId={projectId} />
       {d.project.missing ? null : <GitNotice projectId={projectId} />}
-      {d.project.closed === null ? (
-        <>
-          <WaitingCard projectId={projectId} waiting={d.waiting} approvals={approvals.data ?? []} onDecided={approvals.reload} />
-          <RecapCard projectId={projectId} />
-        </>
-      ) : null}
+      {d.project.closed === null ? <RecapCard projectId={projectId} /> : null}
       <section className={`card ov-head${headFlash ? ' flash' : ''}`} aria-label="연구 질문">
         <div className="ov-q">
           <div className="ov-ql">
@@ -184,12 +179,17 @@ function Summary({ projectId }: { readonly projectId: number }) {
         </div>
       </section>
 
-      {d.project.missing || d.project.closed !== null ? null : <LoopCard projectId={projectId} status={agents.data} />}
       <StageBar project={d.project} />
       <Tiles counts={d.counts} />
-
       <div className="ov-grid">
         <div className="col">
+          {d.project.closed === null ? (
+            <WaitingCard projectId={projectId} waiting={d.waiting} approvals={approvals.data ?? []} onDecided={approvals.reload} />
+          ) : null}
+          <TodosCard projectId={projectId} projectName={d.project.name} todos={d.todos} onChange={ov.mutate} />
+        </div>
+        <div className="col">
+          {d.project.missing || d.project.closed !== null ? null : <LoopCard projectId={projectId} status={agents.data} />}
           {tasks.data === null ? (
             tasks.error === null ? null : (
               <div className="callout err">작업을 불러오지 못했습니다: {tasks.error}</div>
@@ -197,34 +197,32 @@ function Summary({ projectId }: { readonly projectId: number }) {
           ) : (
             <TasksCard tasks={tasks.data} runs={runs.data ?? []} approvals={approvals.data ?? []} />
           )}
-          <ClaimCheckCard projectId={projectId} missing={d.project.missing} />
-          <FindingsCard projectId={projectId} findings={d.findings} total={d.counts.findings} />
-          <section className={`card${chartFlash ? ' flash' : ''}`} aria-labelledby="ov-metric-h">
-            <h2 className="card-h" id="ov-metric-h">
-              <span className="ic">
-                <Chart size={14} />
-              </span>
-              실험 지표
-              <span className="sp" />
-              <button type="button" className="btn xs ghost" onClick={() => navigate('/experiments')}>
-                실험 보기
-              </button>
-            </h2>
-            <MetricPanel
-              projectId={projectId}
-              experiments={d.metrics.experiments}
-              names={d.metrics.names}
-              onPick={(id) => navigate(`/experiments?id=${id}`)}
-              emptyHint="「실험」 탭에서 새 실험을 계획하고 승인해 실행하면, 기록된 지표를 실험별로 비교해 보여 줍니다."
-            />
-          </section>
-        </div>
-        <div className="col">
-          <DirectionCard projectId={projectId} question={d.project.question} />
-          <TodosCard projectId={projectId} projectName={d.project.name} todos={d.todos} onChange={ov.mutate} />
           <TimelineCard timeline={d.timeline} />
         </div>
       </div>
+      <ClaimsBoard projectId={projectId} question={d.project.question} missing={d.project.missing} />
+      <FindingsCard projectId={projectId} findings={d.findings} total={d.counts.findings} />
+      {d.metrics.names.length === 0 ? null : (
+        <section className={`card${chartFlash ? ' flash' : ''}`} aria-labelledby="ov-metric-h">
+          <h2 className="card-h" id="ov-metric-h">
+            <span className="ic">
+              <Chart size={14} />
+            </span>
+            실험 지표
+            <span className="sp" />
+            <button type="button" className="btn xs ghost" onClick={() => navigate('/experiments')}>
+              실험 보기
+            </button>
+          </h2>
+          <MetricPanel
+            projectId={projectId}
+            experiments={d.metrics.experiments}
+            names={d.metrics.names}
+            onPick={(id) => navigate(`/experiments?id=${id}`)}
+            emptyHint=""
+          />
+        </section>
+      )}
     </div>
   );
 }
