@@ -36,7 +36,7 @@ export function Home({ view, now }: { readonly view: OverviewView; readonly now:
         <div key={t.platform.id} className={`callout ${t.level}`}>
           <Who p={t.platform} />
           <span>{t.text}</span>
-          <a className="btn" href="/platforms">
+          <a className="btn" href="/settings">
             확인
           </a>
         </div>
@@ -49,7 +49,7 @@ export function Home({ view, now }: { readonly view: OverviewView; readonly now:
             <section className="card">
               <Empty title="설치된 플랫폼이 없습니다">
                 <p>필요한 플랫폼만 설치하세요. 설치하면 왼쪽 메뉴에 나타납니다.</p>
-                <a className="btn primary" href="/platforms">
+                <a className="btn primary" href="/settings">
                   플랫폼 선택
                 </a>
               </Empty>

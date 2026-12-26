@@ -57,6 +57,11 @@ test('보내기: 그 종류를 받는, 켜진 플랫폼만 준다', async () => 
   expect(await of('video')).toEqual({ receivers: [] });
 });
 
+test('설정으로 합친 「플랫폼」 화면의 옛 주소는 설정으로 간다', async () => {
+  const res = await r.call('/platforms', { headers: HTML });
+  expect([res.status, res.headers.get('location')]).toEqual([302, '/settings']);
+});
+
 describe('플랫폼으로 넘기기', () => {
   test('앞부분을 떼고 보내고, Origin 은 있을 때만 플랫폼의 것으로 바꾼다', async () => {
     const { port } = r.supervisor.view('dev');

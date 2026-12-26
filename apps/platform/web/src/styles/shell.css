@@ -98,7 +98,9 @@ input[type="url"] { flex: 1; min-width: 0; height: 34px; padding: 0 12px; border
 .card h2 .checked { font-weight: 500; } .card h2 .checked .btn { margin-left: 0; } .checked b { color: var(--text2); font-weight: 600; } .checked .when { font-size: 12.5px; } .card h2 .badge { font-weight: 600; }
 .badge.ok { color: color-mix(in srgb, var(--ok) 80%, var(--text)); }
 .tab.sel { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
-.narrow { max-width: 760px; } .narrow .card { padding: 18px 20px; }
+.narrow { max-width: 760px; } .narrow .card:not(.list) { padding: 18px 20px; }
+.group + .group { margin-top: 32px; padding-top: 28px; border-top: 1px solid var(--line2); }
+.group > .head { margin-bottom: 14px; } .group > .head h2 { font-size: 17px; font-weight: 700; letter-spacing: -.02em; }
 .facts { display: grid; grid-template-columns: 140px minmax(0, 1fr); margin: 8px 0 0; font-size: 13.5px; } .facts + .m { margin-top: 10px; }
 .facts dt, .facts dd { margin: 0; padding: 10px 0; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 10px; min-height: 42px; }
 .facts dt { color: var(--muted); } .facts dt:first-of-type, .facts dt:first-of-type + dd { border-top: 0; }

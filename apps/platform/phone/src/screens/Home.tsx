@@ -66,7 +66,7 @@ export function Home({ error }: { readonly error: string | null }) {
       )}
       <main>
         {error !== null && <Note tone="fail">{error}</Note>}
-        {platforms.length === 0 && <Blank icon="home">설치한 플랫폼이 없습니다. PC의 「플랫폼」 화면에서 설치하면 여기에 나옵니다.</Blank>}
+        {platforms.length === 0 && <Blank icon="home">설치한 플랫폼이 없습니다. PC의 「설정」에서 설치하면 여기에 나옵니다.</Blank>}
         {platforms.length > 0 && (
           <div className="hubs">
             {platforms.map((p) => (

@@ -41,7 +41,7 @@ export function Settings() {
             {(platforms ?? []).map((p) => (
               <Platform key={p.id} p={p} />
             ))}
-            {platforms?.length === 0 && <Setting name="설치한 플랫폼이 없습니다" what="설치는 PC의 「플랫폼」 화면에서 합니다." />}
+            {platforms?.length === 0 && <Setting name="설치한 플랫폼이 없습니다" what="설치는 PC의 「설정」에서 합니다." />}
           </Group>
         </Section>
         <Section title="이 기기">

@@ -1,35 +1,37 @@
 import type { OverviewView, PlatformOverview } from '@api/overview.ts';
-import type { InstallJob, PlatformUpdate } from '@api/updates.ts';
+import type { InstallJob, PlatformUpdate, UpdatesView } from '@api/updates.ts';
 import { useState } from 'react';
 
 import { api } from '../lib/api.ts';
 import { isOn } from '../lib/overview.ts';
 import { refresh } from '../lib/store.ts';
-import { usePolled } from '../lib/use-polled.ts';
-import { Head, Icon, PlatformIcon, StateBadge } from '../ui/bits.tsx';
-import { DOWNLOAD_ICON, NewShell, UpdateCheck } from '../ui/updates.tsx';
+import { Icon, PlatformIcon, StateBadge } from '../ui/bits.tsx';
+import { DOWNLOAD_ICON } from '../ui/updates.tsx';
 import { useAction } from '../ui/use-action.ts';
 
 const TRASH_ICON = 'M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5';
 
 const PHASE: Readonly<Record<InstallJob['phase'], string>> = { downloading: '다운로드 중', checking: '확인 중', replacing: '설치 중' };
 
-export function Platforms({ view, now }: { readonly view: OverviewView; readonly now: number }) {
-  const updates = usePolled(api.updates.view, 1_500);
+interface PlatformsProps {
+  readonly view: OverviewView;
+  /** 아직 읽지 못했으면 null */
+  readonly updates: UpdatesView | null;
+  readonly reload: () => Promise<void>;
+}
+
+/** 설정의 「플랫폼」: 설치, 업데이트, 활성화, 제거 */
+export function Platforms({ view, updates, reload }: PlatformsProps) {
   return (
     <>
-      <Head title="플랫폼" sub="필요한 플랫폼을 설치하고 활성화하세요. 활성화한 플랫폼은 Forgestead와 함께 시작됩니다.">
-        {updates.value === null ? null : <UpdateCheck view={updates.value} reload={updates.reload} now={now} />}
-      </Head>
-      {updates.value === null ? null : <NewShell shell={updates.value.shell} />}
       <section className="card list" aria-label="플랫폼">
         <ul className="rows">
           {view.platforms.map((p) => (
-            <Platform key={p.id} p={p} update={updates.value?.platforms.find((u) => u.id === p.id)} reload={updates.reload} />
+            <Platform key={p.id} p={p} update={updates?.platforms.find((u) => u.id === p.id)} reload={reload} />
           ))}
         </ul>
       </section>
-      {updates.value?.managed === false ? (
+      {updates?.managed === false ? (
         <p className="foot">소스 코드로 실행 중입니다. 플랫폼도 소스 코드로 실행되므로 업데이트는 저장소에서 받으세요.</p>
       ) : null}
     </>
