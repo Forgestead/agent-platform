@@ -71,6 +71,8 @@ export interface ClaimProposal {
 export const SCOPE_CLASSES = ['본류', '최소 처리', '후속'] as const;
 export type ScopeClass = (typeof SCOPE_CLASSES)[number];
 export const DIRECTIONS = ['지지', '반박', '부분', '미확정'] as const;
+/** 화면에서 쓰는 말. 기준 문서에는 `DIRECTIONS` 의 말이 그대로 남는다. */
+export const DIRECTION_LABELS: Readonly<Record<string, string>> = { 지지: '뒷받침', 반박: '반대', 부분: '일부만', 미확정: '아직 모름' };
 
 /** 기준 문서의 초안(`save_direction`). `claims` 는 하위 주장 번호(1부터). */
 export interface DirectionDraft {

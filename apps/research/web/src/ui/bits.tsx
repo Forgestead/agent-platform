@@ -75,7 +75,7 @@ const VERDICT_CLS: Readonly<Record<Verdict, string>> = { SUPPORTED: 'ok', REFUTE
 export function VerdictBadge({ verdict, by }: { readonly verdict: Verdict; readonly by?: VerdictBy | null }) {
   return (
     <span className={`badge ${VERDICT_CLS[verdict]}`} title={by === 'USER' ? '가설 판정(직접 수정함)' : '가설 판정'}>
-      가설 {VERDICT_LABELS[verdict]}
+      {VERDICT_LABELS[verdict]}
     </span>
   );
 }

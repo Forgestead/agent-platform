@@ -8,11 +8,13 @@ import type { Check, HarnessJobKind, RunPurpose, SeriesLine } from './harness.ts
 import type { MaintainChange } from './maintain.ts';
 import type {
   AddedBy,
+  Ask,
   AxisCoverage,
   CandidateState,
   ChatMode,
   CheckState,
   ClaimAssessment,
+  ClaimName,
   Closed,
   CompareAxis,
   CompareBasis,
@@ -276,10 +278,12 @@ export interface ClaimCheckItem {
   readonly claim: string;
   /** 기준 문서의 제목. 기준 문서가 없으면 null. */
   readonly title: string | null;
+  /** 쉬운 이름과 한 줄 뜻. 아직 없으면 null. */
+  readonly name: ClaimName | null;
   /** 해석이 다르다고 나온 것은 빼고 센 논문 수. `confirmed` 는 그 가운데 원문에서 확인한 것. */
   readonly counts: Readonly<Record<Stance, { readonly total: number; readonly confirmed: number }>>;
   readonly assessment:
-    | (Omit<ClaimAssessment, 'claim' | 'referenceIds'> & {
+    | (Omit<ClaimAssessment, 'claim' | 'name' | 'meaning' | 'referenceIds'> & {
         readonly papers: readonly { readonly id: number; readonly title: string }[];
         /** 점검한 뒤 비교나 검증이 바뀌어, 판단을 받치던 확인된 기록이 하나도 남지 않았는가. */
         readonly unfounded: boolean;
@@ -289,6 +293,8 @@ export interface ClaimCheckItem {
 
 export interface ClaimCheckView {
   readonly items: readonly ClaimCheckItem[];
+  /** 연구자가 정할 것과 정한 것. */
+  readonly asks: readonly Ask[];
   /** 지금 비교되어 있는 문헌 수. 0 이면 점검할 수 없다. */
   readonly compared: number;
   readonly checkedAt: number | null;

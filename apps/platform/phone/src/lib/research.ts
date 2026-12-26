@@ -147,7 +147,7 @@ export interface LabRecap {
   readonly findings: readonly string[];
   readonly papers: number;
 }
-const STANDINGS: Readonly<Record<string, string>> = { SUPPORTED: '지지', REFUTED: '반박', MIXED: '근거 엇갈림', OPEN: '미확정' };
+const STANDINGS: Readonly<Record<string, string>> = { SUPPORTED: '근거 있음', REFUTED: '반대 결과', MIXED: '엇갈림', OPEN: '아직 모름' };
 /** 폰에 보일 몇 줄. 처지가 바뀐 주장, 수, 새로 알게 된 것 차례. */
 export function recapLines(r: LabRecap): string[] {
   const moved = r.claims

@@ -7,12 +7,6 @@
 @media (max-width: 760px) { .sd-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; } .sd-nav a { justify-content: center; padding: 0 6px; font-size: 13.5px; } }
 
 /* 연구 지도 */
-.sd-core h1 { margin: 4px 0 0; font-size: 18px; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
-.sd-map { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 14px; align-items: start; }
-.sd-claim { margin: 0; display: flex; align-items: baseline; gap: 8px; font-size: 15px; line-height: 1.5; }
-.sd-claim > b { color: var(--accent); }
-.sd-claim > span:nth-child(2) { flex: 1; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
-.sd-claim .badge { flex: none; }
 .sd-gaps { margin: 10px 0 0; padding: 8px 12px 8px 28px; border-radius: 10px; background: var(--warnbg); color: var(--warn); font-size: 13px; line-height: 1.6; }
 .sd-parts { margin: 12px 0 0; display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 10px 12px; font-size: 13px; line-height: 1.55; }
 .sd-parts dt { color: var(--muted); font-weight: 600; }

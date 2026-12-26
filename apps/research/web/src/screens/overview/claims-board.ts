@@ -1,7 +1,7 @@
 import type { ClaimStatus } from '@api/harness.ts';
 import type { ClaimCheckItem } from '@api/views.ts';
 
-/** 「주장별 현황」 표의 줄(순수 함수, 시험: test/claims-board.test.ts). */
+/** 연구 지도의 주장 표의 줄(순수 함수, 시험: test/claims-board.test.ts). */
 
 export interface BoardRow {
   readonly id: string;
@@ -28,7 +28,7 @@ export function boardRows(claims: readonly ClaimStatus[], items: readonly ClaimC
 export const BOARD_PICKS = [
   { id: 'ALL', label: '전체' },
   { id: 'PROPOSED', label: '제안 있음' },
-  { id: 'AGAINST', label: '반박이나 겹침 있음' },
+  { id: 'AGAINST', label: '반대나 겹침 있음' },
 ] as const;
 export type BoardPick = (typeof BOARD_PICKS)[number]['id'];
 

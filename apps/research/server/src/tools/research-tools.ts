@@ -365,16 +365,19 @@ export function createResearchServer(ctx: ToolContext, names: readonly ResearchT
     ),
     save_claim_check: tool(
       'save_claim_check',
-      '주장마다 선행연구가 어떻게 서 있는지와 다음에 할 일의 제안을 기록한다(프로젝트에 하나, 덮어쓴다). 제안만 남고 사람이 눌러야 시작된다.',
+      '주장마다 선행연구가 어떻게 서 있는지와 다음에 할 일의 제안, 연구자가 정할 것을 기록한다(프로젝트에 하나, 덮어쓴다). 제안만 남고 사람이 눌러야 시작된다.',
       saveClaimCheckShape,
       handle('save_claim_check', (a) => {
-        checkClaims(
-          ctx.claims,
-          a.items.map((i) => i.claim),
-        );
+        checkClaims(ctx.claims, [...a.items.map((i) => i.claim), ...(a.asks ?? []).flatMap((x) => x.claims)]);
         s.records.saveClaimCheck(
           projectId,
           a.items.map((i) => ({ ...i, proposal: i.proposal ?? null })),
+          (a.asks ?? []).map((x) => ({
+            ...x,
+            recommend: x.recommend ?? null,
+            facts: x.facts.map((f) => ({ ...f, bar: f.bar ?? null, note: f.note ?? null })),
+            options: x.options.map((o) => ({ ...o, work: o.work ?? null })),
+          })),
           jobId,
         );
         return `주장 ${a.items.length}개의 점검을 기록했습니다.`;

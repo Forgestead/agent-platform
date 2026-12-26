@@ -293,10 +293,27 @@ test('방향 점검: 주장마다 센 수와 제안을 보이고, 제안은 실�
   const proposal = { title: 'H1 을 좁힌다', brief: '연구자의 승인을 먼저 요청한다', route: 'TEAM' };
   let refused = '';
   rig.respond(async (_r, tools) => {
-    const overlapped = { claim: 'H1', standing: 'OVERLAPPED', summary: 's', referenceIds: [refId] };
+    const named = { name: '묶음 크기', meaning: '묶음을 줄이면 정확도가 오른다' };
+    const overlapped = { claim: 'H1', ...named, standing: 'OVERLAPPED', summary: 's', referenceIds: [refId] };
     refused = JSON.stringify(await tools.call('mcp__research__save_claim_check', { items: [overlapped] }));
     await tools.call('mcp__research__save_claim_check', {
-      items: [{ claim: 'H1', standing: 'CONTESTED', summary: '어긋난다', referenceIds: [refId], proposal }],
+      items: [{ claim: 'H1', ...named, standing: 'CONTESTED', summary: '어긋난다', referenceIds: [refId], proposal }],
+      asks: [
+        {
+          stage: 'HYPOTHESIS',
+          claims: ['H1'],
+          question: '주장을 좁힐까요?',
+          finding: '한 편이 어긋난다',
+          recommend: 1,
+          why: '결과를 본 뒤 고치면 밝혀야 한다',
+          facts: [{ label: '어긋나는 논문', value: '1편 중 1편' }],
+          options: [
+            { label: '좁히기', effect: '주장 문장이 바뀐다', work: '좁힌 문장을 승인 요청으로 보인다' },
+            { label: '유지하기', effect: '그대로 둔다' },
+          ],
+          detail: '원문',
+        },
+      ],
     });
   });
   await rig.json('POST', run, undefined, 202);
@@ -313,6 +330,29 @@ test('방향 점검: 주장마다 센 수와 제안을 보이고, 제안은 실�
   });
   expect(rig.s.experiments.list(p.id)).toEqual([]);
   expect(rig.s.harnessStore.tasks(p.id)).toEqual([]);
+
+  // 연구자의 답은 직접 정한 결정으로 남고, 한 번만 정한다
+  const ask = v.asks[0];
+  expect(ask).toMatchObject({ recommend: 1, answer: null, facts: [{ bar: null, note: null }] });
+  const answer = `${url}/asks/${ask?.id}`;
+  expect((await rig.call('POST', answer, { choice: 5 })).status).toBe(400);
+  expect((await rig.call('POST', `${url}/asks/none`, { choice: 0 })).status).toBe(400);
+  const kept = await rig.json<ClaimCheckView>('POST', answer, { choice: 1 });
+  expect(kept.asks[0]?.answer?.choice).toBe(1);
+  expect(rig.s.decisions.list(p.id)).toHaveLength(1);
+  expect(rig.s.decisions.list(p.id)[0]).toMatchObject({ title: '주장을 좁힐까요?', outcome: '유지하기', source: 'approval' });
+  expect((await rig.call('POST', answer, { choice: 0 })).status).toBe(400);
+
+  // 사람이 고친 이름은 다시 점검해도 남는다
+  expect(v.items[1]?.name).toEqual({ name: '묶음 크기', meaning: '묶음을 줄이면 정확도가 오른다' });
+  const renamed = { name: '작은 묶음', meaning: '작을수록 낫다' };
+  expect((await rig.call('PUT', `${url}/names/H1`, { name: ' ', meaning: '' })).status).toBe(400);
+  await rig.json('PUT', `${url}/names/H1`, renamed);
+  rig.s.records.saveClaimCheck(p.id, [
+    { claim: 'H1', name: '새 이름', meaning: '', standing: 'OPEN', summary: 's', referenceIds: [], proposal: null },
+  ]);
+  expect((await rig.json<ClaimCheckView>('GET', url)).items[1]?.name).toEqual(renamed);
+  rig.s.records.saveClaimCheck(p.id, [{ claim: 'H1', standing: 'CONTESTED', summary: '어긋난다', referenceIds: [refId], proposal: null }]);
   await Bun.sleep(2);
   rig.s.records.saveComparison(p.id, compared() as never);
   const later = await rig.json<ClaimCheckView>('GET', url);

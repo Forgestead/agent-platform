@@ -3,11 +3,13 @@ import type { AttemptView } from '@api/study.ts';
 import { appUrl } from '@forgestead/contract/base.ts';
 import { useState } from 'react';
 
+import { MetricPanel } from '../../charts/MetricPanel.tsx';
 import { api } from '../../lib/api.ts';
 import { shortDate } from '../../lib/format.ts';
 import { useResource } from '../../lib/resource.ts';
-import { onLink } from '../../lib/router.ts';
+import { navigate, onLink } from '../../lib/router.ts';
 import { AppLink, Empty, Skeleton } from '../../ui/bits.tsx';
+import { useOverview } from '../overview/use-overview.ts';
 import { attemptHref, attemptRows, attemptsText, dayTicks, RESULT_LABELS, STEP } from './study.ts';
 
 const ROW = 44;
@@ -23,6 +25,7 @@ export function Attempts({ projectId }: { readonly projectId: number }) {
     kinds: ['h-run', 'h-task', 'experiment', 'setup'],
     delay: 400,
   });
+  const metrics = useOverview(projectId).data?.metrics ?? null;
   const d = res.data;
   if (d === null) {
     return res.error === null ? <Skeleton lines={6} /> : <div className="form-err">{res.error}</div>;
@@ -112,6 +115,20 @@ export function Attempts({ projectId }: { readonly projectId: number }) {
           )}
         </p>
       </section>
+      {metrics === null || metrics.names.length === 0 ? null : (
+        <section className="card" aria-labelledby="sd-metric-h">
+          <h2 className="card-h" id="sd-metric-h">
+            실험 지표
+          </h2>
+          <MetricPanel
+            projectId={projectId}
+            experiments={metrics.experiments}
+            names={metrics.names}
+            onPick={(id) => navigate(`/experiments?id=${id}`)}
+            emptyHint=""
+          />
+        </section>
+      )}
       <details className="card fold">
         <summary>표로 보기</summary>
         <div className="fold-body tscroll">

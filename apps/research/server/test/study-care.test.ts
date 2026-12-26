@@ -171,7 +171,7 @@ test('반박이 검증되면 결과를 묻고, 확인 자료는 점검 에이전
   await r.json('PATCH', `/api/projects/${id}/harness/loop`, { dailyRounds: 1 }, 200);
   await post('harness/loop/start');
   const [ask] = await until(approvals, (a) => a[0]?.briefState === 'READY', '확인 자료');
-  expect(ask).toMatchObject({ kind: 'result', claims: ['H2'], state: 'PENDING', title: 'H2의 근거가 주장을 반박합니다' });
+  expect(ask).toMatchObject({ kind: 'result', claims: ['H2'], state: 'PENDING', title: expect.stringContaining('반대되는 결과') });
   expect(ask?.options).toHaveLength(3);
   // 연구 폴더에 없는 그림과 파일은 뺀다
   expect(ask?.brief).toMatchObject({ plain: '쉬운 말', figure: null, sources: [{ label: '노트', path: 'docs/notes.md' }] });

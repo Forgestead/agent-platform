@@ -176,7 +176,7 @@ function Omissions({ projectId, v, locked, change }: PartProps) {
       <ul className="pp-list">
         {v.missing.map((m) => (
           <li key={m.id}>
-            <span className={`badge ${m.accepted === null ? 'err' : 'gray'}`}>{m.accepted === null ? '반박 근거' : '직접 확인'}</span>
+            <span className={`badge ${m.accepted === null ? 'err' : 'gray'}`}>{m.accepted === null ? '반대 근거' : '직접 확인'}</span>
             <div>
               <b>{m.id}</b> {m.title}
               {m.accepted === null ? (

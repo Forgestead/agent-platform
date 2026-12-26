@@ -16,25 +16,9 @@
 .tm-note { margin: 0; font-size: 13px; line-height: 1.55; color: var(--text2); }
 .card-link { font-size: 13px; font-weight: 650; }
 
-/* 확인할 일과 승인 */
-.todo-now { border-color: color-mix(in srgb, var(--warn) 50%, transparent); }
-.todo-now .card-h { margin-bottom: 8px; }
-.todo-now.line { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 18px; padding-top: 12px; padding-bottom: 12px; }
-.todo-now.line .card-h { margin: 0; }
-.todo-now.line .todo-now-links { padding: 0; }
-.todo-now-links { list-style: none; margin: 0; padding: 10px 0 0; display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 13px; font-weight: 650; }
-.tm-appr + .todo-now-links { border-top: 1px solid var(--line); }
-.tm-appr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; padding: 10px 0; }
-.tm-appr + .tm-appr { border-top: 1px solid var(--line); }
-.tm-appr h3 { margin: 0; font-size: 14px; line-height: 1.5; word-break: break-word; }
-.tm-appr-m { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.tm-appr-why { font-size: 13px; line-height: 1.55; color: var(--text2); }
-.tm-appr-meta { display: flex; gap: 12px; font-size: 12px; color: var(--muted); }
-.tm-appr-b { display: flex; gap: 8px; }
-.tm-appr-prop, .tm-appr-no { grid-column: 1 / -1; }
-.tm-appr-prop { max-height: 320px; overflow: auto; padding: 10px 12px; background: var(--surface2); border: 1px solid var(--line); border-radius: 10px; }
+/* 승인의 제안 내용과 거절 이유(결정 화면) */
+.tm-appr-prop { max-height: 420px; overflow: auto; margin: 8px 0 0; padding: 10px 12px; background: var(--surface2); border: 1px solid var(--line); border-radius: 10px; }
 .tm-appr-no { display: flex; flex-direction: column; gap: 6px; }
-@media (max-width: 760px) { .tm-appr { grid-template-columns: minmax(0, 1fr); } .tm-appr-b { justify-content: flex-end; } }
 .tm-past { margin-top: 12px; }
 .tm-past-l { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
 
@@ -50,10 +34,6 @@
 .lp-num { width: 90px; }
 .tm-models { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap: 10px; margin-top: 8px; }
 .tm-models label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
-.tm-opts { grid-column: 1 / -1; border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.tm-opts label { display: flex; gap: 8px; align-items: baseline; font-size: 13.5px; line-height: 1.5; }
-.tm-opts label span { display: flex; flex-direction: column; }
-.tm-opts .muted { font-size: 12.5px; }
 
 /* 작업 */
 .card > .card-h:only-child { margin-bottom: 0; }
