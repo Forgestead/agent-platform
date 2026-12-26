@@ -15,6 +15,7 @@ import { useState } from 'react';
 
 import { api } from '../../lib/api.ts';
 import { ago } from '../../lib/format.ts';
+import { NextDo } from '../../ui/NextDo.tsx';
 import { reviewed } from './reviews.ts';
 import { Reviews } from './Reviews.tsx';
 import {
@@ -28,6 +29,7 @@ import {
   RESULT_TONE,
   splitChecks,
   todayOf,
+  venueStep,
   waiting,
 } from './submit.ts';
 import type { ChangeBoard } from './Submit.tsx';
@@ -55,6 +57,7 @@ export function VenueCard({
   const checking = v.report?.state === 'RUNNING';
   const version = b.versions[0];
   const late = lateText(v.schedule);
+  const step = venueStep(v, b.versions);
   const settled = v.submissions[0] !== undefined && v.submissions[0].result !== 'REVISION' && v.submissions[0].result !== 'WITHDRAWN';
   const close = () => setAsk(null);
   const head = `sb-v-${v.id}`;
@@ -78,9 +81,10 @@ export function VenueCard({
           {reading ? '규정 확인 중' : '규정 다시 확인'}
         </button>
       </h2>
+      {step === null ? null : <NextDo text={step} />}
       <p className="tm-note">
         {v.deadline === null
-          ? '마감일을 확인하지 못했습니다. 「수정」에서 직접 입력할 수 있습니다.'
+          ? '공고에서 마감일을 찾지 못했습니다.'
           : `${dayText(v.deadline, today)} 마감${v.deadlineNote === '' ? '' : `(${v.deadlineNote})`}${v.deadlineFixed ? ', 직접 입력한 날짜' : ''}.`}
         {v.checkedAt === null ? '' : ` 규정은 ${ago(v.checkedAt)} 확인했습니다.`}
         {v.url === '' ? null : (
@@ -94,9 +98,6 @@ export function VenueCard({
       </p>
       {v.reading === 'FAILED' ? (
         <p className="form-err">규정을 확인하지 못했습니다. 주소가 열리지 않으면 「수정」에서 공고 내용을 붙여 넣어 주세요.</p>
-      ) : null}
-      {v.stale && !settled ? (
-        <p className="sd-gaps sb-warn">규정을 확인한 지 일주일이 지났습니다. 제출하기 전에 다시 확인해 주세요.</p>
       ) : null}
       {v.changes.length === 0 ? null : (
         <ul className="sd-gaps" aria-label="규정에서 바뀐 것">

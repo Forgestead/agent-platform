@@ -18,7 +18,7 @@ import { droppedFiles, useUploader } from './upload.ts';
 type Sort = 'recent' | 'year' | 'title';
 
 /**
- * 「서재」 표: 논문마다 한 줄(제목·연도·방법·데이터·주요 결과·한계·분석 상태). 줄을 펼치면 노트와 PDF 열기·다시 분석·지우기.
+ * 「서재」 표: 논문마다 한 줄(제목, 연도, 주요 결과, 분석 상태). 방법, 데이터, 한계는 줄을 펼친 노트에 있다. 줄을 펼치면 노트와 PDF 열기·다시 분석·지우기.
  * PDF 는 끌어 놓거나 골라서 올린다(여러 개면 한 파일씩). `references/` 에 직접 넣은 것은 「폴더 훑기」로 등록한다.
  * 「.bib 내려받기」는 참고 문헌 전부의 BibTeX 를 파일 하나로 받는다(원고에 붙일 때).
  */
@@ -126,7 +126,7 @@ export function Library({
     >
       <div className="toolbar">
         <button type="button" className="btn primary sm" onClick={() => fileInput.current?.click()} disabled={busy}>
-          <Upload size={14} /> PDF 올리기
+          <Upload size={14} /> PDF 업로드
         </button>
         <input
           ref={fileInput}
@@ -167,7 +167,7 @@ export function Library({
               정렬
             </label>
             <select id={`lib-sort-${projectId}`} className="in sm lib-sort" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
-              <option value="recent">최근 넣은 순</option>
+              <option value="recent">최근 추가한 순</option>
               <option value="year">연도 최신순</option>
               <option value="title">제목순</option>
             </select>
@@ -179,7 +179,7 @@ export function Library({
         <div className="upbar" role="status" aria-live="polite">
           <span className="spin" aria-hidden="true" />
           <span className="up-t">
-            올리는 중 {progress.done + 1}/{progress.total}: <b>{progress.current}</b>
+            업로드 중 {progress.done + 1}/{progress.total}: <b>{progress.current}</b>
           </span>
           <span className="up-track" aria-hidden="true">
             <span style={{ width: `${(progress.done / progress.total) * 100}%` }} />
@@ -200,10 +200,10 @@ export function Library({
           </p>
           <ol>
             <li>
-              위 <b>PDF 올리기</b>를 누르거나 PDF를 이 칸에 끌어 놓습니다(여러 개 가능, 한 개 100MB까지).
+              위 <b>PDF 업로드</b>를 누르거나 PDF를 이 칸에 끌어 놓습니다(여러 개 가능, 한 개 100MB까지).
             </li>
             <li>
-              또는 연구 폴더의 <code>references/</code>에 PDF를 직접 복사한 뒤 <b>폴더 스캔</b>를 누릅니다.
+              또는 연구 폴더의 <code>references/</code>에 PDF를 직접 복사한 뒤 <b>폴더 스캔</b>을 누릅니다.
               {root === '' ? null : (
                 <>
                   <br />
@@ -226,10 +226,7 @@ export function Library({
               <tr>
                 <th className="c-title">제목</th>
                 <th className="c-year num">연도</th>
-                <th className="c-opt">방법</th>
-                <th className="c-opt">데이터</th>
-                <th>주요 결과</th>
-                <th className="c-opt">한계</th>
+                <th className="c-res">주요 결과</th>
                 <th className="c-st">분석 상태</th>
               </tr>
             </thead>
@@ -239,7 +236,7 @@ export function Library({
                   <RefRow r={r} open={expanded.has(r.id)} onToggle={() => toggle(r.id)} />
                   {expanded.has(r.id) ? (
                     <tr className="ref-detail-row" id={`ref-detail-${r.id}`}>
-                      <td colSpan={7}>
+                      <td colSpan={4}>
                         <RefDetail projectId={projectId} r={r} onRemoved={refs.reload} />
                       </td>
                     </tr>
@@ -254,8 +251,8 @@ export function Library({
       {drag ? (
         <div className="dropzone" aria-hidden="true">
           <Upload size={28} />
-          <b>여기에 놓으면 서재에 올립니다</b>
-          <span>PDF만, 한 파일씩 순서대로 올립니다</span>
+          <b>여기에 놓으면 서재에 추가합니다</b>
+          <span>PDF만, 한 파일씩 순서대로 업로드합니다</span>
         </div>
       ) : null}
     </section>
@@ -294,17 +291,14 @@ function RefRow({ r, open, onToggle }: { readonly r: ReferenceView; readonly ope
             <span className="ref-title">{r.title}</span>
             <span className="ref-sub">
               {authorsText(r.authors)}
-              {r.venue === null ? '' : `${r.authors.length > 0 ? ' · ' : ''}${r.venue}`}
+              {r.venue === null ? '' : `${r.authors.length > 0 ? ', ' : ''}${r.venue}`}
               {r.addedBy === 'SEARCH' ? <span className="chip sm info">검색으로 추가</span> : null}
             </span>
           </span>
         </button>
       </td>
       <td className="c-year num">{r.year ?? <span className="muted">–</span>}</td>
-      <td className="c-opt">{cell(a?.method)}</td>
-      <td className="c-opt">{cell(a?.data)}</td>
-      <td>{cell(a?.results)}</td>
-      <td className="c-opt">{cell(a?.limitations)}</td>
+      <td className="c-res">{cell(a?.results)}</td>
       <td className="c-st">
         <ReferenceBadge status={r.status} />
         {/* DONE 의 메모는 「다시 분석하지 못해 앞 분석을 그대로 둡니다」와 「노트와 bib 를 쓰지 못했습니다」뿐이다(문제 없이 끝난 분석은 메모를 지운다) */}

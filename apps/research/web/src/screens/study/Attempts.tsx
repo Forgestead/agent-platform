@@ -5,10 +5,13 @@ import { useState } from 'react';
 
 import { MetricPanel } from '../../charts/MetricPanel.tsx';
 import { api } from '../../lib/api.ts';
+import { claimsText, claimText } from '../../lib/claim-names.ts';
 import { shortDate } from '../../lib/format.ts';
 import { useResource } from '../../lib/resource.ts';
 import { navigate, onLink } from '../../lib/router.ts';
 import { AppLink, Empty, Skeleton } from '../../ui/bits.tsx';
+import { ClaimTag } from '../../ui/claims.tsx';
+import { useClaimNames } from '../overview/use-claims.ts';
 import { useOverview } from '../overview/use-overview.ts';
 import { attemptHref, attemptRows, attemptsText, dayTicks, RESULT_LABELS, STEP } from './study.ts';
 
@@ -25,6 +28,7 @@ export function Attempts({ projectId }: { readonly projectId: number }) {
     kinds: ['h-run', 'h-task', 'experiment', 'setup'],
     delay: 400,
   });
+  const names = useClaimNames(projectId);
   const metrics = useOverview(projectId).data?.metrics ?? null;
   const d = res.data;
   if (d === null) {
@@ -67,7 +71,7 @@ export function Attempts({ projectId }: { readonly projectId: number }) {
               const claim = d.claims.find((c) => c.id === r.id);
               return (
                 <li key={r.id} style={{ height: ROW }} title={r.title}>
-                  <b>{r.id}</b>
+                  <ClaimTag names={names} id={r.id} />
                   <span>{claim === undefined ? '연결 없음' : CLAIM_STANDING_LABELS[claim.standing]}</span>
                 </li>
               );
@@ -89,7 +93,7 @@ export function Attempts({ projectId }: { readonly projectId: number }) {
                     key={a.key}
                     href={appUrl(attemptHref(a))}
                     className="sd-hit"
-                    aria-label={`${r.id} ${a.title}: ${a.label}`}
+                    aria-label={`${claimText(names, r.id)} ${a.title}: ${a.label}`}
                     onClick={(e) => onLink(e)}
                     onMouseEnter={() => setOn(a)}
                     onFocus={() => setOn(a)}
@@ -148,7 +152,7 @@ export function Attempts({ projectId }: { readonly projectId: number }) {
                   <td>
                     <AppLink href={attemptHref(a)}>{a.title}</AppLink>
                   </td>
-                  <td>{a.claims.join(', ') || '없음'}</td>
+                  <td>{claimsText(names, a.claims) || '없음'}</td>
                   <td>
                     {a.label}
                     {a.disturbed ? ', 측정 중 방해 있음' : ''}

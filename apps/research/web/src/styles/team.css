@@ -96,7 +96,9 @@ a.tm-task-t:hover { color: var(--accent); }
 .tm-kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; font-size: 13px; }
 .tm-kv dt { color: var(--muted); }
 .tm-kv dd { margin: 0; min-width: 0; }
-.tm-issues td { font-size: 12px; vertical-align: top; }
+.tm-issues { list-style: none; margin: 10px 0 0; padding: 0; font-size: 13.5px; line-height: 1.55; }
+.tm-issues > li { display: flex; flex-direction: column; gap: 4px; padding: 11px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.tm-past { display: flex; flex-direction: column; gap: 16px; }
 .tm-rechecks { margin: 6px 0 0; padding-left: 0; list-style: none; font-size: 12.5px; display: flex; flex-direction: column; gap: 4px; }
 
 /* 에이전트의 실험 */
@@ -153,7 +155,7 @@ a.tm-task-t:hover { color: var(--accent); }
 .au { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.6; }
 .au p { margin: 0; }
 .au-share { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 6px; }
-.au-share li { display: grid; grid-template-columns: 34px minmax(40px, 1fr) 128px; gap: 10px; align-items: center; }
+.au-share li { display: grid; grid-template-columns: minmax(34px, auto) minmax(40px, 1fr) 128px; gap: 10px; align-items: center; }
 .au-bar { height: 8px; border-radius: 4px; background: var(--meter-track); overflow: hidden; }
 .au-bar > span { display: block; height: 100%; border-radius: 4px; background: var(--series-1); }
 .au-n { font-size: 12.5px; color: var(--text2); font-variant-numeric: tabular-nums; }

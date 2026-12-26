@@ -3,14 +3,17 @@ import { appUrl } from '@forgestead/contract/base.ts';
 import { useState } from 'react';
 
 import { api } from '../../lib/api.ts';
+import { type ClaimNames, claimsText } from '../../lib/claim-names.ts';
 import { clock, shortDate } from '../../lib/format.ts';
 import { moveText } from '../../lib/recap.ts';
 import { useResource } from '../../lib/resource.ts';
 import { setQuery } from '../../lib/router.ts';
 import { AppLink, Empty, LongText, Skeleton } from '../../ui/bits.tsx';
+import { ClaimTag } from '../../ui/claims.tsx';
 import { Download } from '../../ui/icons.tsx';
 import { FindingsCard } from '../overview/Findings.tsx';
 import { TimelineCard } from '../overview/Timeline.tsx';
+import { useClaimNames } from '../overview/use-claims.ts';
 import { useOverview } from '../overview/use-overview.ts';
 import { entryHref, type JournalDay, journalDays, kindCount, monthLabel, monthNumbers, splitFindings } from './study.ts';
 
@@ -22,6 +25,7 @@ export function Journal({ projectId, month }: { readonly projectId: number; read
     kinds: ['h-task', 'h-run', 'h-decision', 'h-paper', 'h-submission', 'experiment', 'finding', 'reference'],
     delay: 400,
   });
+  const names = useClaimNames(projectId);
   const ov = useOverview(projectId).data;
   const d = res.data;
   if (d === null) {
@@ -64,7 +68,7 @@ export function Journal({ projectId, month }: { readonly projectId: number; read
           <ul className="rc-claims">
             {s.claims.map((c) => (
               <li key={c.id}>
-                <b>{c.id}</b> {c.title}
+                <ClaimTag names={names} id={c.id} /> {names.has(c.id) ? null : c.title}
                 <span className="rc-move">{moveText(c)}</span>
               </li>
             ))}
@@ -92,7 +96,7 @@ export function Journal({ projectId, month }: { readonly projectId: number; read
         {days.length === 0 ? (
           <Empty small title="이 달의 기록이 없습니다" />
         ) : (
-          days.map((day) => <Day key={day.key} day={day} fold={kind === null} />)
+          days.map((day) => <Day key={day.key} day={day} fold={kind === null} names={names} />)
         )}
       </section>
       {ov === null ? null : (
@@ -106,33 +110,33 @@ export function Journal({ projectId, month }: { readonly projectId: number; read
 }
 
 /** 하루의 기록. 전체를 볼 때는 많은 발견을 접는다. */
-function Day({ day, fold }: { readonly day: JournalDay; readonly fold: boolean }) {
+function Day({ day, fold, names }: { readonly day: JournalDay; readonly fold: boolean; readonly names: ClaimNames }) {
   const { rest, folded } = fold ? splitFindings(day.entries) : { rest: day.entries, folded: [] };
   return (
     <div className="sd-day">
       <h2>{shortDate(day.at)}</h2>
-      <Entries list={rest} />
+      <Entries list={rest} names={names} />
       {folded.length === 0 ? null : (
         <details className="fold sd-finds">
           <summary>발견 {folded.length}건</summary>
-          <Entries list={folded} />
+          <Entries list={folded} names={names} />
         </details>
       )}
     </div>
   );
 }
 
-function Entries({ list }: { readonly list: readonly JournalEntry[] }) {
+function Entries({ list, names }: { readonly list: readonly JournalEntry[]; readonly names: ClaimNames }) {
   return list.length === 0 ? null : (
     <ul>
       {list.map((e, i) => (
-        <Entry key={`${e.kind}${e.at}${i}`} e={e} />
+        <Entry key={`${e.kind}${e.at}${i}`} e={e} names={names} />
       ))}
     </ul>
   );
 }
 
-function Entry({ e }: { readonly e: JournalEntry }) {
+function Entry({ e, names }: { readonly e: JournalEntry; readonly names: ClaimNames }) {
   const href = entryHref(e);
   const d = e.decision;
   return (
@@ -141,8 +145,21 @@ function Entry({ e }: { readonly e: JournalEntry }) {
       <span className="chip sm">{JOURNAL_KIND_LABELS[e.kind]}</span>
       <div>
         <div className={d !== null && d.replacedBy !== null ? 'sd-old' : undefined}>
-          {href === null ? <b>{e.title}</b> : <AppLink href={href}>{e.title}</AppLink>}
-          {e.claims.length === 0 || e.kind === 'claim' ? null : <span className="hint"> {e.claims.join(', ')}</span>}
+          {e.kind === 'finding' ? (
+            <>
+              <LongText text={e.title} lines={2} />
+              {href === null ? null : (
+                <AppLink href={href} className="hint">
+                  출처 보기
+                </AppLink>
+              )}
+            </>
+          ) : href === null ? (
+            <b>{e.title}</b>
+          ) : (
+            <AppLink href={href}>{e.title}</AppLink>
+          )}
+          {e.claims.length === 0 || e.kind === 'claim' ? null : <span className="hint"> {claimsText(names, e.claims)}</span>}
         </div>
         {e.detail === '' ? null : <LongText text={e.detail} lines={2} className="sd-detail" />}
         {d === null ? null : (

@@ -6,8 +6,10 @@ import type { ReactNode } from 'react';
 import { api } from '../../../lib/api.ts';
 import { ago, authorsText, fullTime } from '../../../lib/format.ts';
 import { AppLink } from '../../../ui/bits.tsx';
+import { ClaimTag } from '../../../ui/claims.tsx';
 import { Back, Book, Doc, External, Flask, Warn } from '../../../ui/icons.tsx';
 import { gapIdea, newExperimentHref } from '../../experiments/next-idea.ts';
+import { useClaimNames } from '../../overview/use-claims.ts';
 import { checkSummary, isAlert, shortName } from './summary.ts';
 import { Overlap } from './TableViews.tsx';
 
@@ -70,7 +72,8 @@ function Checked({ state }: { readonly state: CheckState | null }) {
 }
 
 /** 내 주장마다의 뒷받침, 어긋남, 겹침. 해석이 다르면 고친 해석을 앞에, 처음 해석을 뒤에 둔다. */
-function EvidenceList({ c, pdf }: { readonly c: ComparisonView; readonly pdf: string | null }) {
+function EvidenceList({ c, pdf, projectId }: { readonly c: ComparisonView; readonly pdf: string | null; readonly projectId: number }) {
+  const names = useClaimNames(projectId);
   if (c.evidence.length === 0) {
     return null;
   }
@@ -82,7 +85,11 @@ function EvidenceList({ c, pdf }: { readonly c: ComparisonView; readonly pdf: st
           <li key={e.id}>
             <div className="lm-ev-h">
               <b>
-                {e.claim === null ? '' : `${e.claim} `}
+                {e.claim === null ? null : (
+                  <>
+                    <ClaimTag names={names} id={e.claim} />{' '}
+                  </>
+                )}
                 {stanceText(e)}
               </b>
               <Checked state={e.state} />
@@ -152,7 +159,7 @@ export function Detail({
         </div>
       ) : null}
       {c.gist === null ? null : <p className="lm-gist">{c.gist}</p>}
-      <EvidenceList c={c} pdf={pdf} />
+      <EvidenceList c={c} pdf={pdf} projectId={projectId} />
       <Points title="공통점" items={c.similarities} />
       <Points title="차별점" items={c.differences} />
       <Points title="공백과 기회" items={c.opportunities}>

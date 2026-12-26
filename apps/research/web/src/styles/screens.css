@@ -179,18 +179,17 @@ select.in.lib-sort { width: auto; }
 
 /* 칸 폭은 머리줄이 정한다(fixed): 긴 메모나 결과 한 칸이 다른 칸을 글자 단위로 쪼개지 않게.
    한글은 낱말 단위로 줄을 바꾸고(keep-all), 아주 긴 낱말만 자른다 */
-.reftbl { min-width: 980px; table-layout: fixed; }
-.reftbl th.c-title { width: 26%; }
+.reftbl { min-width: 620px; table-layout: fixed; }
+.reftbl th.c-title { width: 40%; }
 .reftbl th.c-year { width: 58px; }
 .reftbl th.c-st { width: 150px; }
 .reftbl td { font-size: 12.5px; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
 /* 좁은 화면: 방법, 데이터, 한계는 줄을 펴면 보이므로 숨기고 분석 상태가 늘 보이게 한다 */
 @media (max-width: 1100px) {
   .reftbl { min-width: 0; }
-  .reftbl .c-opt { display: none; }
   .reftbl th.c-title { width: 44%; }
 }
-@media (max-width: 560px) { .reftbl th.c-year, .reftbl td.c-year { display: none; } .reftbl th.c-st { width: 108px; } }
+@media (max-width: 560px) { .reftbl th.c-year, .reftbl td.c-year, .reftbl .c-res { display: none; } .reftbl th.c-title { width: auto; } .reftbl th.c-st { width: 108px; } }
 .ref-row { cursor: pointer; transition: background .12s; }
 .ref-row:hover { background: color-mix(in srgb, var(--text) 3%, transparent); }
 .ref-row.open { background: color-mix(in srgb, var(--accent) 6%, transparent); }
@@ -250,7 +249,7 @@ select.in.lib-sort { width: auto; }
 .watch-when { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .in.watch-time { width: auto; height: 34px; }
 .watch-on { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
-.cand-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
+.cand-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 12px; }
 .cand { border: 1px solid var(--line); border-radius: 12px; background: var(--surface2); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .cand.busy { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 .cand-title { font-weight: 650; font-size: 14px; line-height: 1.45; color: var(--text); word-break: break-word; }
@@ -304,6 +303,8 @@ a.exp-card:active { transform: translateY(1px); }
 .plan-sec ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; line-height: 1.55; }
 .plan-cmds { max-height: 220px; }
 .plan-row { display: flex; gap: 28px; flex-wrap: wrap; }
+.ed-hyp { margin: 0 0 10px; font-size: 13.5px; line-height: 1.55; color: var(--text2); }
+.ed-fold > .fold-body { margin-top: 10px; }
 .ed-approve { border-color: color-mix(in srgb, var(--warn) 35%, transparent); display: flex; flex-direction: column; gap: 10px; }
 .fb { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
 .ed-run { border-color: color-mix(in srgb, var(--run) 35%, transparent); }

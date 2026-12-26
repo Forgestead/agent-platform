@@ -1,6 +1,7 @@
 import { type BlindView, type ReportView, TERMINAL_TASK_STATES, WORKER_NAMES } from '@api/harness.ts';
 
 import { api, errorText } from '../../lib/api.ts';
+import { claimsText } from '../../lib/claim-names.ts';
 import { ago } from '../../lib/format.ts';
 import { useResource } from '../../lib/resource.ts';
 import { AppLink, LongText, Skeleton } from '../../ui/bits.tsx';
@@ -10,14 +11,20 @@ import { CheckBadge, StepBar } from '../../ui/team.tsx';
 import { toast } from '../../ui/toast.tsx';
 import { progressText } from '../experiments/series.ts';
 import { taskNote } from './TasksCard.tsx';
+import { useClaimNames } from './use-claims.ts';
 
-/** 작업 하나(`/?task=3`): 단계, 목표, 제출 내용, 검증 보고서(차수마다), 이 작업의 실험. */
+/** 작업 하나(`/?task=3`): 단계, 제출 내용과 마지막 검증 보고서, 이 작업의 실험. 맡긴 일과 검증 과정은 접어 둔다. */
 export function TaskDetail({ projectId, taskId }: { readonly projectId: number; readonly taskId: number }) {
   const res = useResource(`h-task:${taskId}`, (signal) => api.harness.task(projectId, taskId, signal), {
     projectId,
     kinds: ['h-task', 'h-report', 'h-run'],
   });
   const d = res.data;
+  const names = useClaimNames(projectId);
+  // 결론이 먼저 보이게 마지막 보고서만 앞에 두고, 그 앞의 차수는 접는다
+  const reports = [...(d?.reports ?? [])].sort((x, y) => y.iteration - x.iteration);
+  const latest = reports[0];
+  const earlier = reports.slice(1);
   const cancel = async () => {
     if (
       !(await confirmAsk({
@@ -64,13 +71,38 @@ export function TaskDetail({ projectId, taskId }: { readonly projectId: number; 
             <p className="tm-note">{taskNote(d.task, d.runs)}</p>
             {d.task.error === null ? null : <div className="form-err">{d.task.error}</div>}
           </section>
-          <section className="card">
-            <h2 className="card-h">할 일</h2>
-            <dl className="tm-kv">
+          {d.task.submission === null ? null : (
+            <section className="card">
+              <h2 className="card-h">제출한 결과</h2>
+              <LongText text={d.task.submission.summary} md />
+              {d.task.submission.files.length > 0 ? <p className="muted">파일: {d.task.submission.files.join(', ')}</p> : null}
+              {d.task.submission.evidence.length > 0 ? <p className="muted">근거: {d.task.submission.evidence.join(', ')}</p> : null}
+            </section>
+          )}
+          {latest === undefined ? null : <Report r={latest} />}
+          {d.runs.length > 0 ? (
+            <section className="card">
+              <h2 className="card-h">이 작업의 실험</h2>
+              <ul className="tm-runs-of">
+                {d.runs.map((r) => (
+                  <li key={r.id}>
+                    <AppLink href={`/experiments?run=${r.id}`}>{r.profile}</AppLink>
+                    <span className="muted">
+                      {r.purposeLabel === null ? '' : `${r.purposeLabel}용, `}
+                      {r.stateLabel}, {progressText(r)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+          <details className="card fold" open={d.task.submission === null}>
+            <summary>맡긴 일과 완료 조건</summary>
+            <dl className="tm-kv fold-body">
               <dt>담당</dt>
               <dd>{WORKER_NAMES[d.task.role]}</dd>
-              <dt>연결</dt>
-              <dd>{d.task.claims.join(', ') || '없음'}</dd>
+              <dt>주장</dt>
+              <dd>{claimsText(names, d.task.claims) || '없음'}</dd>
               <dt>브랜치</dt>
               <dd>
                 <code>{d.task.branch ?? '아직 없음'}</code>
@@ -92,37 +124,20 @@ export function TaskDetail({ projectId, taskId }: { readonly projectId: number; 
                 <LongText text={d.task.acceptance} md />
               </dd>
             </dl>
-          </section>
-          {d.task.submission === null ? null : (
-            <section className="card">
-              <h2 className="card-h">제출한 결과</h2>
-              <LongText text={d.task.submission.summary} md />
-              {d.task.submission.files.length > 0 ? <p className="muted">파일: {d.task.submission.files.join(', ')}</p> : null}
-              {d.task.submission.evidence.length > 0 ? <p className="muted">근거: {d.task.submission.evidence.join(', ')}</p> : null}
-            </section>
-          )}
-          {d.blinds.map((b) => (
-            <Blind key={b.id} b={b} />
-          ))}
-          {d.reports.map((r) => (
-            <Report key={r.id} r={r} />
-          ))}
-          {d.runs.length > 0 ? (
-            <section className="card">
-              <h2 className="card-h">이 작업의 실험</h2>
-              <ul className="tm-runs-of">
-                {d.runs.map((r) => (
-                  <li key={r.id}>
-                    <AppLink href={`/experiments?run=${r.id}`}>{r.profile}</AppLink>
-                    <span className="muted">
-                      {r.purposeLabel === null ? '' : `${r.purposeLabel}용, `}
-                      {r.stateLabel}, {progressText(r)}
-                    </span>
-                  </li>
+          </details>
+          {earlier.length + d.blinds.length === 0 ? null : (
+            <details className="card fold">
+              <summary>검증 과정 (먼저 계산한 값, 이전 보고서)</summary>
+              <div className="fold-body tm-past">
+                {d.blinds.map((b) => (
+                  <Blind key={b.id} b={b} />
                 ))}
-              </ul>
-            </section>
-          ) : null}
+                {earlier.map((r) => (
+                  <Report key={r.id} r={r} />
+                ))}
+              </div>
+            </details>
+          )}
         </>
       )}
     </div>
@@ -204,38 +219,33 @@ function Report({ r }: { readonly r: ReportView }) {
         </div>
       ) : null}
       {r.issues.length > 0 ? (
-        <div className="tscroll">
-          <table className="tbl tm-issues">
-            <thead>
-              <tr>
-                <th>번호</th>
-                <th>위치</th>
-                <th>유형</th>
-                <th>현상</th>
-                <th>규칙</th>
-                <th>이유</th>
-                <th>담당</th>
-                <th>요청</th>
-              </tr>
-            </thead>
-            <tbody>
-              {r.issues.map((i) => (
-                <tr key={i.id}>
-                  <td>{i.id}</td>
-                  <td>
+        <ul className="tm-issues" aria-label="수정 요청">
+          {r.issues.map((i) => (
+            <li key={i.id}>
+              <b>{i.observed}</b>
+              <div>요청: {i.request}</div>
+              <details className="fold">
+                <summary>위치와 이유</summary>
+                <dl className="tm-kv fold-body">
+                  <dt>번호</dt>
+                  <dd>
+                    {i.id}, {i.type}
+                  </dd>
+                  <dt>위치</dt>
+                  <dd>
                     <code>{i.file}</code> {i.location}
-                  </td>
-                  <td>{i.type}</td>
-                  <td>{i.observed}</td>
-                  <td>{i.rule}</td>
-                  <td>{i.reason}</td>
-                  <td>{i.owner}</td>
-                  <td>{i.request}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                  </dd>
+                  <dt>규칙</dt>
+                  <dd>{i.rule}</dd>
+                  <dt>이유</dt>
+                  <dd>{i.reason}</dd>
+                  <dt>담당</dt>
+                  <dd>{i.owner}</dd>
+                </dl>
+              </details>
+            </li>
+          ))}
+        </ul>
       ) : null}
       {r.rechecks.length > 0 ? (
         <ul className="tm-rechecks">

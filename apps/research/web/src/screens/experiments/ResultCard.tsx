@@ -41,6 +41,9 @@ export function ResultCard({ e }: { readonly e: ExperimentView }) {
         <span className="sp" />
         {e.verdict === null ? null : <VerdictBadge verdict={e.verdict} by={e.verdictBy} />}
       </h2>
+      <p className="ed-hyp">
+        <span className="muted">가설</span> {e.hypothesis}
+      </p>
       {e.conclusion === null || e.conclusion.trim() === '' ? (
         <div className="hint">{finished ? '결론이 남지 않았습니다.' : '실행이 끝나면 Claude가 결론을 남깁니다.'}</div>
       ) : (

@@ -209,7 +209,7 @@ function MissingBanner({ root }: { readonly root: string }) {
     <div className="missing-band" role="alert">
       <Folder size={15} />
       <span>
-        <b>프로젝트 폴더를 찾을 수 없습니다:</b> <code>{root}</code>. 폴더를 옮기거나 삭제했다면 PDF 올리기, 실험, 대화 같은 작업이
+        <b>프로젝트 폴더를 찾을 수 없습니다:</b> <code>{root}</code>. 폴더를 옮기거나 삭제했다면 PDF 업로드, 실험, 대화 같은 작업이
         실패합니다. 원래 자리로 되돌리거나, 등록을 해제하고 새 경로로 다시 등록하세요.
       </span>
       <button type="button" className="btn xs" onClick={() => openDialog('project-settings')}>

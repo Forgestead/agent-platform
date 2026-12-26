@@ -2,14 +2,18 @@ import { AUDIT_EVERY_DAYS, type AuditView } from '@api/harness.ts';
 import { useState } from 'react';
 
 import { api, errorText } from '../../lib/api.ts';
+import type { ClaimNames } from '../../lib/claim-names.ts';
 import { ago } from '../../lib/format.ts';
 import { useResource } from '../../lib/resource.ts';
 import { AppLink } from '../../ui/bits.tsx';
+import { ClaimTag } from '../../ui/claims.tsx';
 import { toast } from '../../ui/toast.tsx';
+import { useClaimNames } from './use-claims.ts';
 
 /** 「진행 점검」(자동 진행 카드 안): 핵심 주장을 향해 가고 있는지. 숫자는 서버가 세고, 의견은 진행하지 않는 에이전트가 적는다. */
 export function AuditFold({ projectId }: { readonly projectId: number }) {
   const res = useResource(`h-audits:${projectId}`, (signal) => api.harness.audits(projectId, signal), { projectId, kinds: ['h-audit'] });
+  const names = useClaimNames(projectId);
   const [busy, setBusy] = useState(false);
   const last = res.data?.[0];
   const start = async () => {
@@ -39,7 +43,7 @@ export function AuditFold({ projectId }: { readonly projectId: number }) {
             자동으로 진행하는 동안 {AUDIT_EVERY_DAYS}일마다, 진행을 맡지 않은 에이전트가 연구가 핵심 주장을 향해 가고 있는지 점검합니다.
           </p>
         ) : (
-          <Result a={last} />
+          <Result a={last} names={names} />
         )}
         <button type="button" className="btn sm" disabled={busy || running} onClick={() => void start()}>
           {running ? <span className="spin" aria-hidden="true" /> : null}
@@ -50,7 +54,7 @@ export function AuditFold({ projectId }: { readonly projectId: number }) {
   );
 }
 
-function Result({ a }: { readonly a: AuditView }) {
+function Result({ a, names }: { readonly a: AuditView; readonly names: ClaimNames }) {
   const f = a.facts;
   return (
     <>
@@ -62,7 +66,7 @@ function Result({ a }: { readonly a: AuditView }) {
       <ul className="au-share" aria-label="주장마다 한 작업의 비율">
         {f.claims.map((c) => (
           <li key={c.id}>
-            <b>{c.id}</b>
+            <ClaimTag names={names} id={c.id} />
             <span className="au-bar" title={c.title}>
               <span style={{ width: `${Math.min(100, c.share)}%` }} />
             </span>
@@ -84,7 +88,7 @@ function Result({ a }: { readonly a: AuditView }) {
       )}
       {a.concerns.map((c, i) => (
         <div key={i} className="au-c">
-          <b>{c.claim}</b> {c.observed}
+          <ClaimTag names={names} id={c.claim} /> {c.observed}
           <div className="muted">제안: {c.suggestion}</div>
         </div>
       ))}

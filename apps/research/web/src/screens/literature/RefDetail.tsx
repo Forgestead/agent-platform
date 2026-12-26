@@ -123,8 +123,8 @@ export function RefDetail({
               <Warn size={14} />
             </span>
             <span>
-              <b>{r.status === 'FAILED' ? '분석하지 못했습니다.' : 'PDF 없이 링크만 넣었습니다.'}</b> {r.note ?? ''}
-              {r.status === 'LINK_ONLY' ? ' 원문에서 PDF를 다운로드해 「PDF 올리기」로 넣으면 분석합니다.' : null}
+              <b>{r.status === 'FAILED' ? '분석하지 못했습니다.' : 'PDF 없이 링크만 추가했습니다.'}</b> {r.note ?? ''}
+              {r.status === 'LINK_ONLY' ? ' 원문에서 PDF를 다운로드해 「PDF 업로드」로 추가하면 분석합니다.' : null}
             </span>
           </div>
         ) : null}
@@ -177,9 +177,9 @@ export function RefDetail({
               <dd className="mono">{r.file}</dd>
             </>
           )}
-          <dt>넣은 때</dt>
+          <dt>추가한 날</dt>
           <dd title={fullTime(r.createdAt)}>
-            {ago(r.createdAt)} · {r.addedBy === 'SEARCH' ? '검색 후보에서' : '직접'}
+            {ago(r.createdAt)}, {r.addedBy === 'SEARCH' ? '검색 후보에서' : '직접'}
           </dd>
         </dl>
         {a !== null && a.keywords.length > 0 ? (

@@ -178,3 +178,11 @@ dialog.dlg::backdrop { background: rgba(5,8,14,.55); animation: dim .14s ease-ou
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
 /* 확인 창에 커밋 목록을 줄마다 적는다 */
 .confirm-body { white-space: pre-line; }
+
+/* 주장 이름: 쉬운 이름 뒤에 ID 를 작게 */
+.claim-tag small { margin-left: 2px; font-size: .82em; font-weight: 500; color: var(--muted); }
+
+/* 지금 할 일 하나 */
+.next-do { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 12px 0; padding: 11px 14px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.next-do-l { font-size: 12px; font-weight: 700; color: var(--accent); }
+.next-do-t { flex: 1 1 220px; min-width: 0; font-size: 14px; font-weight: 600; line-height: 1.5; }

@@ -1,11 +1,13 @@
 import type { RecapView } from '@api/harness.ts';
 
+import { type ClaimNames, claimText } from '../../lib/claim-names.ts';
 import { moveText, recapCounts, recapGroups } from '../../lib/recap.ts';
 import { AppLink } from '../../ui/bits.tsx';
+import { ClaimTag } from '../../ui/claims.tsx';
 import { CheckBadge } from '../../ui/team.tsx';
 
 /** 마지막으로 본 뒤에 바뀐 주장, 끝난 작업, 정한 것, 새로 알게 된 것. */
-export function RecapBody({ r }: { readonly r: RecapView }) {
+export function RecapBody({ r, names }: { readonly r: RecapView; readonly names: ClaimNames }) {
   const groups = recapGroups(r);
   return (
     <div className="rc">
@@ -13,7 +15,7 @@ export function RecapBody({ r }: { readonly r: RecapView }) {
         <ul className="rc-claims">
           {r.claims.map((c) => (
             <li key={c.id}>
-              <b>{c.id}</b> {c.title}
+              <ClaimTag names={names} id={c.id} /> {names.has(c.id) ? null : c.title}
               <span className="rc-move">{moveText(c)}</span>
             </li>
           ))}
@@ -26,7 +28,7 @@ export function RecapBody({ r }: { readonly r: RecapView }) {
           <div className="fold-body rc-groups">
             {groups.map((g) => (
               <div key={g.claim ?? ''}>
-                {groups.length > 1 ? <h3>{g.claim ?? '그 밖'}</h3> : null}
+                {groups.length > 1 ? <h3>{g.claim === null ? '그 밖' : claimText(names, g.claim)}</h3> : null}
                 <ul>
                   {g.tasks.map((t) => (
                     <li key={t.id}>
