@@ -1,4 +1,4 @@
-/** 「연구 방향」 카드의 글(순수 함수, 시험: test/claim-status.test.ts). */
+/** 「주장별 현황」에서 우리 근거의 글(순수 함수, 시험: test/claim-status.test.ts). */
 import { type CheckTone, type ClaimStatus, type EvidenceCount, type GovernanceView, RETIRED_STATE } from '@api/harness.ts';
 
 /** 핵심 질문. 화면 위의 연구 질문과 같으면 핵심 주장의 문장을 대신 쓴다. */

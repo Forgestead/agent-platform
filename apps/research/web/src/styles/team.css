@@ -19,6 +19,9 @@
 /* 확인할 일과 승인 */
 .todo-now { border-color: color-mix(in srgb, var(--warn) 50%, transparent); }
 .todo-now .card-h { margin-bottom: 8px; }
+.todo-now.line { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 18px; padding-top: 12px; padding-bottom: 12px; }
+.todo-now.line .card-h { margin: 0; }
+.todo-now.line .todo-now-links { padding: 0; }
 .todo-now-links { list-style: none; margin: 0; padding: 10px 0 0; display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 13px; font-weight: 650; }
 .tm-appr + .todo-now-links { border-top: 1px solid var(--line); }
 .tm-appr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; padding: 10px 0; }
@@ -53,6 +56,7 @@
 .tm-opts .muted { font-size: 12.5px; }
 
 /* 작업 */
+.card > .card-h:only-child { margin-bottom: 0; }
 .tm-tasks { list-style: none; margin: 0; padding: 0; }
 .tm-tasks > li { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); }
 .tm-task-h { display: flex; align-items: baseline; gap: 8px; font-size: 12.5px; }
@@ -60,29 +64,9 @@
 .tm-task-t { font-size: 14px; font-weight: 700; line-height: 1.45; color: var(--text); min-width: 0; word-break: break-word; }
 a.tm-task-t:hover { color: var(--accent); }
 
-/* 연구 방향 */
-.tm-core { margin: 0 0 10px; font-size: 15px; font-weight: 700; line-height: 1.5; word-break: break-word; }
-.tm-claims { list-style: none; margin: 0; padding: 0; font-size: 13.5px; }
-.tm-claims li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); line-height: 1.5; }
-.tm-claims b { color: var(--accent); }
-.tm-claim-b { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.tm-claim-n { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.tm-claim-w { color: var(--warn); }
-.tm-claims .badge { align-self: start; }
-.tm-claims .muted { font-size: 12.5px; font-variant-numeric: tabular-nums; }
-
 /* 방향 점검 */
+.tm-claim-w { color: var(--warn); }
 .clm-stale { color: var(--warn); }
-.clm-list { list-style: none; margin: 10px 0 0; padding: 0; font-size: 13.5px; line-height: 1.6; }
-.clm-list > li { display: flex; flex-direction: column; gap: 6px; padding: 12px 0; border-top: 1px solid var(--line); }
-.clm-list > li:last-child { padding-bottom: 0; }
-.clm-h { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
-.clm-h > b { color: var(--accent); }
-.clm-h > span:not(.chip) { flex: 1 1 200px; min-width: 0; }
-.clm-h .st-contested, .clm-h .st-overlapped { color: var(--warn); }
-.clm-h .st-backed { color: var(--ok); }
-.clm-counts { margin: 0; display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 12.5px; color: var(--text2); }
-.clm-list .chips .chip { max-width: min(260px, 100%); }
 .clm-next { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 10px; background: var(--surface2); }
 
 /* 대화 옆의 연구 파일. 넓은 창에서는 옆에 서고, 좁은 창에서는 대화를 덮는다 */

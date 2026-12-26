@@ -104,3 +104,29 @@
 
 @media (max-width: 640px) { .pp-list > li { grid-template-columns: minmax(0, 1fr); gap: 5px; } .sd-parts { grid-template-columns: minmax(0, 1fr); gap: 3px; } .sd-parts dt { margin-top: 8px; } .sd-entry { grid-template-columns: 48px minmax(0, 1fr); } .sd-entry > .hint { display: none; } }
 @media (forced-colors: active) { .sd-dot { fill: CanvasText; stroke: CanvasText; } .sd-dot.r-failed, .sd-dot.r-open { fill: Canvas; } }
+
+/* 원고의 문장: 절마다 접고, 문장도 한 줄로 접는다 */
+.pp-left { margin-top: 8px; }
+.pp-sec { border-top: 1px solid var(--line); }
+.chips + .pp-sec { margin-top: 12px; }
+.pp-sec > summary { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; padding: 11px 0; cursor: pointer; list-style: none; }
+.pp-sec > summary::-webkit-details-marker, .pp-one > summary::-webkit-details-marker { display: none; }
+.pp-sec > summary h3 { margin: 0 6px 0 0; font-size: 14px; }
+.pp-sec > summary > svg, .pp-one > summary > svg { flex: none; color: var(--muted); transition: transform .15s; }
+.pp-sec[open] > summary > svg, .pp-one[open] > summary > svg { transform: rotate(90deg); }
+.pp-sec > .pp-list { margin: 0 0 8px 22px; }
+.pp-sec > .pp-list > li { padding: 8px 0; grid-template-columns: 92px minmax(0, 1fr); }
+.pp-one { min-width: 0; overflow-wrap: anywhere; }
+.pp-one > summary { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; list-style: none; }
+.pp-one > summary > svg { margin-top: 4px; }
+.pp-one > summary p { flex: 1; min-width: 0; }
+.pp-one:not([open]) > summary p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+@media (max-width: 640px) {
+  .pp-sec > .pp-list { margin-left: 0; }
+  .pp-sec > .pp-list > li { grid-template-columns: minmax(0, 1fr); }
+  .pp-one:not([open]) > summary p { -webkit-line-clamp: 2; }
+}
+
+/* 연구 일지: 발견이 많은 날 */
+.sd-finds { padding: 9px 0; border-top: 1px solid var(--line); }
+.sd-finds > ul { list-style: none; margin: 8px 0 0; padding: 0; }

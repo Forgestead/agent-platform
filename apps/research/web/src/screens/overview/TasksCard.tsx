@@ -1,7 +1,7 @@
 import { type ApprovalView, MAX_FIX_ROUNDS, type RunView, type TaskView, TERMINAL_TASK_STATES, WORKER_NAMES } from '@api/harness.ts';
 import { useState } from 'react';
 
-import { AppLink, Empty } from '../../ui/bits.tsx';
+import { AppLink } from '../../ui/bits.tsx';
 import { Layers } from '../../ui/icons.tsx';
 import { CheckBadge, StepBar } from '../../ui/team.tsx';
 import { progressText } from '../experiments/series.ts';
@@ -28,7 +28,7 @@ export function taskNote(t: TaskView, runs: readonly RunView[]): string {
   return t.state === 'FIXING' ? `${t.note} (수정 ${t.iteration}/${MAX_FIX_ROUNDS})` : t.note;
 }
 
-/** 「작업」: 에이전트가 하는 일마다 어느 단계인지. 누르면 제출 내용과 검증 보고서가 있는 상세(`/?task=`)로 간다. */
+/** 「작업」: 에이전트가 하는 일마다 어느 단계인지. 누르면 제출 내용과 검증 보고서가 있는 상세(`/?task=`)로 간다. 작업이 없으면 머리 한 줄만 보인다. */
 export function TasksCard({
   tasks,
   runs,
@@ -53,11 +53,7 @@ export function TasksCard({
           대화에서 요청하기
         </AppLink>
       </h2>
-      {tasks.length === 0 ? (
-        <Empty small title="아직 작업이 없습니다">
-          <p>자동 진행을 시작하거나 대화에서 할 일을 요청하면 작업과 검증, 반영까지 여기에서 확인할 수 있습니다.</p>
-        </Empty>
-      ) : (
+      {tasks.length === 0 ? null : (
         <ul className="tm-tasks">
           {list.map((t) => (
             <li key={t.id}>

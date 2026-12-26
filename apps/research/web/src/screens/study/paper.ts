@@ -1,4 +1,4 @@
-import type { PaperView, SentenceState, SentenceView } from '@api/paper.ts';
+import { type PaperView, SENTENCE_STATES, type SentenceState, type SentenceView } from '@api/paper.ts';
 
 /** 원고 화면의 계산(시험: test/paper.test.ts). */
 
@@ -53,4 +53,9 @@ export function paperSummary(v: Pick<PaperView, 'sentences' | 'counts'>): string
 /** 「빠뜨린 내용」의 수: 넘기지 않은 반박 근거와 점검이 찾은 것. */
 export function omissionCount(v: Pick<PaperView, 'missing' | 'trace'>): number {
   return v.missing.filter((m) => m.accepted === null).length + (v.trace?.result?.omissions.length ?? 0);
+}
+
+/** 절의 머리에 적는 상태별 문장 수. 급한 상태부터, 없는 것은 뺀다. */
+export function stateCounts(sentences: readonly SentenceView[]): { readonly state: SentenceState; readonly n: number }[] {
+  return SENTENCE_STATES.map((state) => ({ state, n: sentences.filter((s) => s.state === state).length })).filter((x) => x.n > 0);
 }

@@ -61,6 +61,18 @@ export function journalDays(entries: readonly JournalEntry[], kind: JournalKind 
   return [...days.entries()].map(([key, list]) => ({ key, at: list[0]?.at ?? 0, entries: kind === null ? foldRuns(list) : list }));
 }
 
+/** 하루에 발견이 이보다 많으면 접는다. */
+export const FINDINGS_OPEN = 3;
+
+/** 발견이 많은 날은 발견만 따로 떼어 접는다. 결정, 원고 점검 같은 다른 기록이 그 사이에 묻히지 않게. 종류로 거를 때는 부르지 않는다. */
+export function splitFindings(entries: readonly JournalEntry[]): {
+  readonly rest: readonly JournalEntry[];
+  readonly folded: readonly JournalEntry[];
+} {
+  const folded = entries.filter((e) => e.kind === 'finding');
+  return folded.length <= FINDINGS_OPEN ? { rest: entries, folded: [] } : { rest: entries.filter((e) => e.kind !== 'finding'), folded };
+}
+
 export function kindCount(entries: readonly JournalEntry[], kind: JournalKind): number {
   return entries.filter((e) => e.kind === kind).length;
 }

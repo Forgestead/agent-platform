@@ -36,6 +36,9 @@ export function findingHref(f: FindingView): string | null {
 
 const SOURCE_ICON = { PAPER: Book, EXPERIMENT: Flask, CHAT: Chat, USER: Edit, TASK: Layers } as const;
 
+/** 접었을 때 보이는 발견 수. 글도 두 줄까지만 보인다. */
+const SHOWN = 4;
+
 /** 핵심 발견 카드(최근 8개): 한 줄 발견 + 출처 칩. 누르면 출처로 간다. 면담이나 직접 읽고 얻은 결론은 직접 적는다(출처 「직접」). */
 export function FindingsCard({
   projectId,
@@ -47,6 +50,7 @@ export function FindingsCard({
   readonly total: number;
 }) {
   const flashOn = useFlash(['finding']);
+  const [more, setMore] = useState(false);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -113,11 +117,16 @@ export function FindingsCard({
           <p>논문 분석, 실험, 대화에서 Claude가 한 줄 발견을 남기거나, 위에 직접 입력하면 여기에 표시됩니다.</p>
         </Empty>
       ) : (
-        <ul className="finds">
-          {findings.map((f) => (
+        <ul className={`finds${more ? ' all' : ''}`}>
+          {(more ? findings : findings.slice(0, SHOWN)).map((f) => (
             <FindingItem key={f.id} f={f} onRemove={() => void remove(f)} />
           ))}
         </ul>
+      )}
+      {findings.length === 0 ? null : (
+        <button type="button" className="more-btn" aria-expanded={more} onClick={() => setMore(!more)}>
+          {more ? '접기' : `모두 펼치기 (${findings.length}개)`}
+        </button>
       )}
     </section>
   );
