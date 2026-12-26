@@ -122,12 +122,28 @@ export function TeamRun({ projectId, run }: { readonly projectId: number; readon
         {run.purpose === 'judge' ? <span>판정 기준 {run.criteria.join(', ')}</span> : null}
         <span>{progressText(run)}</span>
         <span>{live ? `${duration(now - run.startedAt)}째` : `걸린 시간 ${duration((run.endedAt ?? now) - run.startedAt)}`}</span>
-        {run.kindLabel === null ? null : <span>{run.kindLabel}</span>}
         {tries === null ? null : <span>{tries}</span>}
-        <span>{place === null ? '이 PC에서 실행' : `${place.host}에서 실행`}</span>
-        {run.machine === null ? null : <span>{machineText(run.machine)}</span>}
-        <span className="mono">{run.runDir}</span>
       </div>
+      <details className="fold">
+        <summary>실행 환경과 설정</summary>
+        <div className="fold-body">
+          <div className="ed-meta">
+            <span>{place === null ? '이 PC에서 실행' : `${place.host}에서 실행`}</span>
+            {run.kindLabel === null ? null : <span>{run.kindLabel}</span>}
+            {run.machine === null ? null : <span>{machineText(run.machine)}</span>}
+            <span className="mono">{run.runDir}</span>
+          </div>
+          {params.length === 0 ? null : (
+            <div className="chips">
+              {params.map(([k, v]) => (
+                <span key={k} className="chip">
+                  {k}={v}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      </details>
       {run.disturbances.length === 0 ? null : (
         <details className="callout info">
           <summary>측정 중 방해 {run.disturbances.length}번. 결과를 볼 때 함께 확인하세요.</summary>
@@ -140,15 +156,6 @@ export function TeamRun({ projectId, run }: { readonly projectId: number; readon
           </ul>
         </details>
       )}
-      {params.length > 0 ? (
-        <div className="chips">
-          {params.map(([k, v]) => (
-            <span key={k} className="chip">
-              {k}={v}
-            </span>
-          ))}
-        </div>
-      ) : null}
       {run.error === null ? null : <div className="form-err">{run.error}</div>}
       {series.data === null ? (
         <Skeleton lines={4} />

@@ -1,7 +1,7 @@
-import type { SentenceView } from '@api/paper.ts';
+import type { PaperView, SentenceView } from '@api/paper.ts';
 import { expect, test } from 'bun:test';
 
-import { filtered, omissionCount, paperSections, paperSummary, stateCounts } from '../src/screens/study/paper.ts';
+import { filtered, omissionCount, paperSections, paperStep, paperSummary, stateCounts } from '../src/screens/study/paper.ts';
 
 const s = (patch: Partial<SentenceView>): SentenceView => ({
   digest: 'd',
@@ -53,4 +53,18 @@ test('절의 머리: 상태마다 센 수를 급한 것부터 적고 없는 것�
     { state: 'PROBLEM', n: 1 },
     { state: 'OK', n: 2 },
   ]);
+});
+
+test('다음 할 일: 사람이 고칠 것, 다시 확인하기, 모의 심사, 확정의 차례', () => {
+  const step = (patch: object) =>
+    paperStep({ counts, missing: [], trace: null, review: null, blockers: [], versions: [], ...patch } as unknown as PaperView);
+  const all = { counts: { ...counts, PROBLEM: 2, STALE: 1, UNCHECKED: 4 }, missing: [{ accepted: null }], blockers: ['남음'] };
+  expect(step(all)).toMatchObject({ act: 'sentences', show: 'PROBLEM', text: expect.stringContaining('2개') });
+  expect(step({ ...all, trace: { state: 'RUNNING' } }).act).toBeNull();
+  expect(step({ ...all, counts: { ...counts, UNCHECKED: 4 } }).act).toBe('omissions');
+  expect(step({ ...all, counts: { ...counts, STALE: 1, UNCHECKED: 4 }, missing: [{ accepted: '다루지 않음' }] }).act).toBe('trace');
+  expect(step({ counts: { ...counts, UNVERIFIED: 1 } }).show).toBe('UNVERIFIED');
+  expect(step({ blockers: ['모의 심사'] }).act).toBe('review');
+  expect(step({}).act).toBe('freeze');
+  expect(step({ versions: [{ current: true }] }).act).toBeNull();
 });

@@ -1,7 +1,7 @@
-import type { FormCheck, VenueView } from '@api/submission.ts';
+import type { FormCheck, SubmissionBoard, VenueView } from '@api/submission.ts';
 import { expect, test } from 'bun:test';
 
-import { checksText, daysText, dayText, elsewhere, lateText, splitChecks, todayOf } from '../src/screens/study/submit.ts';
+import { checksText, daysText, dayText, elsewhere, lateText, splitChecks, todayOf, venueStep } from '../src/screens/study/submit.ts';
 
 const check = (state: FormCheck['state'], label: string = state): FormCheck => ({ by: 'server', state, label, note: '' });
 const venue = (id: number, results: (null | 'REJECTED')[]) =>
@@ -37,4 +37,24 @@ test('늦은 단계', () => {
   const step = (id: 'draft' | 'trace', done: boolean, late: boolean) => ({ id, by: '2027-01-01', done, late });
   expect(lateText([step('draft', true, false), step('trace', false, true)])).toBe('예정보다 늦은 단계: 문장과 근거 확인');
   expect(lateText([step('draft', true, false)])).toBeNull();
+});
+
+test('투고처의 다음 할 일: 마감, 투고본, 규정, 양식, 제출의 차례', () => {
+  const versions = [{ id: 2 }] as unknown as SubmissionBoard['versions'];
+  const report = { state: 'DONE', versionId: 2, outdated: false, checks: [] as FormCheck[] };
+  const step = (patch: object, vs = versions) =>
+    venueStep(
+      { submissions: [], reading: 'DONE', deadline: '2027-03-01', daysLeft: 9, stale: false, report, ...patch } as unknown as VenueView,
+      vs,
+    );
+  expect(step({ deadline: null, daysLeft: null })).toContain('마감일');
+  expect(step({ daysLeft: -1 })).toContain('지났습니다');
+  expect(step({}, [])).toContain('투고본을 확정');
+  expect(step({ stale: true })).toContain('규정 다시 확인');
+  expect(step({ report: null })).toContain('점검 시작');
+  expect(step({ report: { ...report, versionId: 1 } })).toContain('점검 시작');
+  expect(step({ report: { ...report, checks: [check('bad')] } })).toContain('1개를 수정');
+  expect(step({})).toContain('제출 기록');
+  expect(step({ submissions: [{ result: null }] })).toContain('기다리고');
+  expect(step({ submissions: [{ result: 'REJECTED' }] })).toBeNull();
 });

@@ -8,8 +8,19 @@ import { useProject } from '../../lib/store.ts';
 import { Empty, Skeleton } from '../../ui/bits.tsx';
 import { ChevronRight } from '../../ui/icons.tsx';
 import { Modal } from '../../ui/Modal.tsx';
+import { NextDo } from '../../ui/NextDo.tsx';
 import { toast } from '../../ui/toast.tsx';
-import { type Filter, filtered, omissionCount, OPEN_STATES, paperSections, paperSummary, STATE_TONE, stateCounts } from './paper.ts';
+import {
+  type Filter,
+  filtered,
+  omissionCount,
+  OPEN_STATES,
+  paperSections,
+  paperStep,
+  paperSummary,
+  STATE_TONE,
+  stateCounts,
+} from './paper.ts';
 import { ReviewCard } from './PaperReview.tsx';
 
 type Change = (work: () => Promise<PaperView>, done?: string) => Promise<boolean>;
@@ -18,6 +29,7 @@ type Change = (work: () => Promise<PaperView>, done?: string) => Promise<boolean
 export function Paper({ projectId }: { readonly projectId: number }) {
   const project = useProject();
   const [busy, setBusy] = useState(false);
+  const [picked, setPicked] = useState<Filter | null>(null);
   const res = useResource(`paper:${projectId}`, (signal) => api.paper.view(projectId, signal), {
     projectId,
     kinds: ['h-paper', 'h-task', 'reference'],
@@ -58,9 +70,9 @@ export function Paper({ projectId }: { readonly projectId: number }) {
   const locked = busy || (project?.closed ?? null) !== null;
   return (
     <>
-      <Head projectId={projectId} v={v} locked={locked} change={change} />
+      <Head projectId={projectId} v={v} locked={locked} change={change} onPick={setPicked} />
       <Omissions projectId={projectId} v={v} locked={locked} change={change} />
-      <Sentences projectId={projectId} v={v} locked={locked} change={change} />
+      <Sentences projectId={projectId} v={v} locked={locked} change={change} picked={picked} onPick={setPicked} />
       <ReviewCard
         v={v.review}
         locked={locked}
@@ -70,6 +82,14 @@ export function Paper({ projectId }: { readonly projectId: number }) {
   );
 }
 
+const STEP_BUTTONS = {
+  trace: '근거 확인',
+  review: '모의 심사',
+  freeze: '투고본 확정',
+  sentences: '문장 보기',
+  omissions: '내용 보기',
+} as const;
+
 interface PartProps {
   readonly projectId: number;
   readonly v: PaperView;
@@ -77,25 +97,35 @@ interface PartProps {
   readonly change: Change;
 }
 
-function Head({ projectId, v, locked, change }: PartProps) {
+function Head({ projectId, v, locked, change, onPick }: PartProps & { readonly onPick: (f: Filter) => void }) {
   const [naming, setNaming] = useState(false);
   const running = v.trace?.state === 'RUNNING';
   const settled = v.counts.OK + v.counts.ACCEPTED;
+  const step = paperStep(v);
+  const start = (kind: 'trace' | 'review') =>
+    void change(() => api.paper.start(projectId, kind), kind === 'trace' ? '근거 확인을 요청했습니다.' : '모의 심사를 요청했습니다.');
+  const act = () => {
+    if (step.act === 'trace' || step.act === 'review') {
+      start(step.act);
+    } else if (step.act === 'freeze') {
+      setNaming(true);
+    } else {
+      if (step.show !== undefined) {
+        onPick(step.show);
+      }
+      document.getElementById(step.act === 'omissions' ? 'pp-om-h' : 'pp-s-h')?.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
   return (
     <section className="card" aria-labelledby="pp-h">
       <h1 className="card-h" id="pp-h">
         원고
         <span className="sp" />
-        <button
-          type="button"
-          className="btn sm"
-          disabled={locked || running}
-          onClick={() => void change(() => api.paper.start(projectId, 'trace'), '근거 확인을 요청했습니다.')}
-        >
+        <button type="button" className="btn sm" disabled={locked || running} onClick={() => start('trace')}>
           {running ? <span className="spin" aria-hidden="true" /> : null}
           {running ? '근거 확인 중' : '근거 확인'}
         </button>
-        <button type="button" className="btn sm primary" disabled={locked || v.blockers.length > 0} onClick={() => setNaming(true)}>
+        <button type="button" className="btn sm" disabled={locked || v.blockers.length > 0} onClick={() => setNaming(true)}>
           투고본 확정
         </button>
       </h1>
@@ -103,6 +133,18 @@ function Head({ projectId, v, locked, change }: PartProps) {
       <div className="pp-bar" aria-hidden="true">
         <span style={{ width: `${(settled / v.sentences.length) * 100}%` }} />
       </div>
+      <NextDo text={step.text}>
+        {step.act === null ? null : (
+          <button
+            type="button"
+            className="btn sm primary"
+            disabled={locked && step.act !== 'sentences' && step.act !== 'omissions'}
+            onClick={act}
+          >
+            {STEP_BUTTONS[step.act]}
+          </button>
+        )}
+      </NextDo>
       <p className="tm-note">
         {v.files.join(', ')}
         {v.trace === null
@@ -120,9 +162,7 @@ function Head({ projectId, v, locked, change }: PartProps) {
       {v.trace?.state === 'FAILED' ? (
         <p className="form-err">근거 확인을 끝내지 못했습니다. 「근거 확인」으로 이어서 할 수 있습니다.</p>
       ) : null}
-      {v.blockers.length === 0 ? (
-        <p className="tm-note">남은 문제가 없습니다. 원고를 직접 읽은 뒤 투고본으로 확정하세요.</p>
-      ) : (
+      {v.blockers.length < 2 ? null : (
         <details className="fold pp-left">
           <summary>투고본으로 확정하기 전에 할 일 {v.blockers.length}가지</summary>
           <ul className="fold-body sd-gaps">
@@ -200,8 +240,13 @@ function Omissions({ projectId, v, locked, change }: PartProps) {
             <span className="badge wait">점검</span>
             <div>
               {o.what}
-              <div className="hint">{o.why}</div>
-              <div className="pp-note">추가할 위치: {o.where}</div>
+              <details className="fold">
+                <summary>이유와 추가할 위치</summary>
+                <div className="fold-body">
+                  <p className="hint">{o.why}</p>
+                  <div className="pp-note">추가할 위치: {o.where}</div>
+                </div>
+              </details>
             </div>
           </li>
         ))}
@@ -220,9 +265,15 @@ function Omissions({ projectId, v, locked, change }: PartProps) {
   );
 }
 
-function Sentences({ projectId, v, locked, change }: PartProps) {
+function Sentences({
+  projectId,
+  v,
+  locked,
+  change,
+  picked,
+  onPick,
+}: PartProps & { readonly picked: Filter | null; readonly onPick: (f: Filter) => void }) {
   const open = filtered(v.sentences, 'OPEN').length;
-  const [picked, setPicked] = useState<Filter | null>(null);
   const [asking, setAsking] = useState<SentenceView | null>(null);
   const filter = picked ?? (open > 0 ? 'OPEN' : 'ALL');
   const chips: { readonly id: Filter; readonly label: string; readonly n: number }[] = [
@@ -244,7 +295,7 @@ function Sentences({ projectId, v, locked, change }: PartProps) {
             className={`chip${filter === c.id ? ' accent' : ''}`}
             aria-pressed={filter === c.id}
             disabled={c.n === 0 && filter !== c.id}
-            onClick={() => setPicked(c.id)}
+            onClick={() => onPick(c.id)}
           >
             {c.label} {c.n}
           </button>

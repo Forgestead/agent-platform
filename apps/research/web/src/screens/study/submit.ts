@@ -67,3 +67,44 @@ export function lateText(steps: readonly ScheduleStep[]): string | null {
   const late = steps.filter((s) => s.late).map((s) => STEP_LABELS[s.id]);
   return late.length === 0 ? null : `예정보다 늦은 단계: ${late.join(', ')}`;
 }
+
+/** 투고처 하나에서 지금 할 일 한 줄. 더 할 일이 없으면 null. */
+export function venueStep(
+  v: Pick<VenueView, 'submissions' | 'reading' | 'deadline' | 'daysLeft' | 'stale' | 'report'>,
+  versions: SubmissionBoard['versions'],
+): string | null {
+  const last = v.submissions[0];
+  if (last !== undefined && last.result === null) {
+    return '심사 결과를 기다리고 있습니다. 결과가 오면 「결과 입력」으로 기록해 주세요.';
+  }
+  if (last?.result === 'ACCEPTED' || last?.result === 'REJECTED') {
+    return null;
+  }
+  if (v.reading === 'RUNNING') {
+    return '규정을 확인하고 있습니다.';
+  }
+  if (v.deadline === null) {
+    return '「수정」에서 마감일을 입력해 주세요.';
+  }
+  if (v.daysLeft !== null && v.daysLeft < 0) {
+    return '마감이 지났습니다. 마감일이 맞는지 확인하거나 다른 투고처를 추가해 주세요.';
+  }
+  const version = versions[0];
+  if (version === undefined) {
+    return '원고에서 투고본을 확정해 주세요.';
+  }
+  if (v.stale) {
+    return '「규정 다시 확인」을 눌러 바뀐 규정이 없는지 확인해 주세요.';
+  }
+  const r = v.report;
+  if (r?.state === 'RUNNING') {
+    return '양식을 점검하고 있습니다.';
+  }
+  if (r === null || r.state === 'FAILED' || r.versionId !== version.id || r.outdated) {
+    return '「점검 시작」을 눌러 투고본이 규정에 맞는지 확인해 주세요.';
+  }
+  const bad = r.checks.filter((c) => c.state === 'bad').length;
+  return bad > 0
+    ? `규정에 맞지 않는 항목 ${bad}개를 수정하고 투고본을 다시 확정해 주세요.`
+    : '투고 시스템에서 제출한 뒤 「제출 기록」을 눌러 주세요.';
+}

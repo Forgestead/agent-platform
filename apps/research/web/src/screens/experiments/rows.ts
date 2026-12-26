@@ -9,10 +9,15 @@ export type ExperimentRow =
   | { readonly type: 'mine'; readonly key: string; readonly at: number; readonly e: ExperimentView }
   | { readonly type: 'team'; readonly key: string; readonly at: number; readonly run: RunView };
 
+/** 승인을 기다리는 계획. 정할 것이라 목록의 맨 위에 둔다. */
+const waits = (r: ExperimentRow) => r.type === 'mine' && r.e.status === 'PLANNED';
+
 export function experimentRows(exps: readonly ExperimentView[], runs: readonly RunView[], who: Who): ExperimentRow[] {
   const mine = exps.map((e): ExperimentRow => ({ type: 'mine', key: `e${e.id}`, at: e.startedAt ?? e.createdAt, e }));
   const team = runs.map((run): ExperimentRow => ({ type: 'team', key: `r${run.id}`, at: run.startedAt, run }));
-  return [...(who === 'team' ? [] : mine), ...(who === 'mine' ? [] : team)].sort((a, b) => b.at - a.at);
+  return [...(who === 'team' ? [] : mine), ...(who === 'mine' ? [] : team)].sort(
+    (a, b) => Number(waits(b)) - Number(waits(a)) || b.at - a.at,
+  );
 }
 
 /** 에이전트 실험의 배지. 끝난 실행은 검증 표시를, 그 밖에는 실행 상태를 보인다. */
@@ -46,7 +51,7 @@ export function checkNote(check: Check | null): string | null {
 export function mineNote(e: Pick<ExperimentView, 'status' | 'purpose'>): string {
   switch (e.status) {
     case 'PLANNED':
-      return '계획을 확인해 주세요';
+      return '계획을 읽고 승인해 주세요';
     case 'APPROVED':
       return '실행 차례를 기다리고 있습니다';
     case 'RUNNING':

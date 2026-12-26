@@ -54,6 +54,11 @@ test('작업: 진행 중인 것은 모두 앞에, 끝난 것은 최근 3개만',
   expect(shownTasks(tasks, true)).toMatchObject({ hidden: 0 });
 });
 
+test('실험 목록: 승인을 기다리는 계획이 맨 앞, 나머지는 최근 순', () => {
+  const plan = { ...exp(1, null, 1), status: 'PLANNED' } as ExperimentView;
+  expect(experimentRows([exp(2, 5), plan], [run(9)], 'all').map((r) => r.key)).toEqual(['e1', 'r9', 'e2']);
+});
+
 test('작업 설명: 도는 실험이 있으면 그 진행, 고치는 중이면 몇 번째인지', () => {
   expect(taskNote(task(3, 'WAITING_RUN'), [run(1, { taskId: 3, state: 'RUNNING' })])).toBe('실험 40회 중 26회 완료');
   expect(taskNote(task(3, 'WAITING_RUN'), [run(1, { taskId: 4, state: 'RUNNING' })])).toBe('설명');

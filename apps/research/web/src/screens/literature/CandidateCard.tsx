@@ -5,7 +5,7 @@ import { api, errorText } from '../../lib/api.ts';
 import { useFlash } from '../../lib/flash.ts';
 import { authorsText, inParens, urlHost } from '../../lib/format.ts';
 import { app } from '../../lib/store.ts';
-import { AppLink, LongText, Relevance } from '../../ui/bits.tsx';
+import { AppLink, Relevance } from '../../ui/bits.tsx';
 import { Check, External, Plus, X } from '../../ui/icons.tsx';
 import { toast } from '../../ui/toast.tsx';
 
@@ -65,15 +65,15 @@ export function CandidateCard({ c, onChanged }: { readonly c: CandidateView; rea
           {c.title} <External size={12} />
         </a>
       </div>
-      <div className="cand-meta">{meta.join(' · ')}</div>
+      <div className="cand-meta">{meta.join(', ')}</div>
       <div className="cand-row">
         <Relevance value={c.relevance} />
         {c.pdfUrl === null ? (
-          <span className="chip sm">PDF 주소 없음 · 링크만</span>
+          <span className="chip sm">PDF 없음, 링크만 추가</span>
         ) : (
           // 「추가」를 누르면 서버가 이 호스트에서 PDF 를 받아 온다(샌드박스 밖). 누르기 전에 어디서 받는지 보인다
           <span className="chip sm ok" title={`「추가」 때 받아 올 주소: ${c.pdfUrl}`}>
-            PDF 있음 · {urlHost(c.pdfUrl) ?? '주소 꼴 아님'}
+            PDF 있음({urlHost(c.pdfUrl) ?? '주소 확인 필요'})
           </span>
         )}
       </div>
@@ -82,10 +82,10 @@ export function CandidateCard({ c, onChanged }: { readonly c: CandidateView; rea
         <span>{c.reason}</span>
       </div>
       {c.summary.trim() === '' ? null : (
-        <div className="cand-sum">
-          <span className="cand-l">요약</span>
-          <LongText text={c.summary} lines={3} />
-        </div>
+        <details className="fold">
+          <summary>논문 요약</summary>
+          <p className="fold-body cand-sum">{c.summary}</p>
+        </details>
       )}
       {linkOnly === null ? null : <div className="callout warn cand-note">링크만 넣었습니다: {linkOnly}</div>}
       <div className="cand-actions">

@@ -10,6 +10,7 @@ import { Modal } from '../../ui/Modal.tsx';
 import { toast } from '../../ui/toast.tsx';
 import { RecapBody } from './RecapBody.tsx';
 import { recapLines, type RecentLine, timelineLines } from './recent.ts';
+import { useClaimNames } from './use-claims.ts';
 
 /**
  * 「최근 달라진 것」 세 줄. 마지막으로 본 뒤에 바뀐 것이 있으면 그것을, 없으면 최근 작업을 보인다. 전부는 창과 연구 일지에서 본다.
@@ -17,6 +18,7 @@ import { recapLines, type RecentLine, timelineLines } from './recent.ts';
 export function RecentCard({ projectId, timeline }: { readonly projectId: number; readonly timeline: readonly TimelineItem[] }) {
   const [recap, setRecap] = useState<RecapView | null>(null);
   const [open, setOpen] = useState(false);
+  const names = useClaimNames(projectId);
   useEffect(() => {
     let live = true;
     setRecap(null);
@@ -75,7 +77,7 @@ export function RecentCard({ projectId, timeline }: { readonly projectId: number
             </button>
           }
         >
-          <RecapBody r={recap} />
+          <RecapBody r={recap} names={names} />
         </Modal>
       )}
     </section>
