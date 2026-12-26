@@ -1,10 +1,17 @@
 import { fromPage } from '@forgestead/agent-core/http/access-control.ts';
 import { ParamError, Params } from '@forgestead/agent-core/http/params.ts';
+import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import type { Hono } from 'hono';
 
 import type { AutoMergeMode } from '../api/agent.ts';
 import type { ActionResult } from '../api/common.ts';
-import type { IssueAutomationStats, IssueAutomationView, ProjectChecksView, ProjectSettingsView } from '../api/settings.ts';
+import type {
+  ConventionDraftView,
+  IssueAutomationStats,
+  IssueAutomationView,
+  ProjectChecksView,
+  ProjectSettingsView,
+} from '../api/settings.ts';
 import {
   type IssueAutomation,
   MAX_DIFF_FILES,
@@ -18,6 +25,7 @@ import {
   SYNC_MAX,
 } from '../issue/automation.ts';
 import { autoMergeNote, type MergePolicyLog } from '../issue/automation-notes.ts';
+import type { ConventionDrafts } from '../issue/conventions.ts';
 import { parseRiskLines, RISK_PATHS_BUILTIN } from '../issue/merge-risk.ts';
 import { sameProject } from '../issue/project-settings.ts';
 import type { IssueProjects } from '../issue/projects.ts';
@@ -28,6 +36,7 @@ export interface IssueSettingsDeps {
   readonly projects: Pick<IssueProjects, 'settingsView' | 'saveSettings'>;
   /** 개발 브랜치에서 돌릴 검사를 찾는다(저장소를 받아 온다). */
   readonly findChecks: (path: string) => Promise<ProjectChecksView>;
+  readonly conventions: ConventionDrafts;
   readonly automation: IssueAutomation;
   readonly verify: Pick<VerifyService, 'enabled' | 'cfg' | 'envCommand'>;
   /** 이슈 에이전트가 켜져 있는가. 꺼져 있으면 자동 병합 관문이 돌지 않는다(`autoMergeNote`). */
@@ -70,6 +79,8 @@ export const AUTO_MERGE_PAGE_ONLY = '자동 병합 설정은 화면에서만 바
 export const DOC_PATHS_PAGE_ONLY = '참고 문서는 화면에서만 바꿉니다.';
 /** 검사 관문도 같다: 저장소의 스크립트를 이 PC에서 돌리게 한다. */
 export const CHECK_GATE_PAGE_ONLY = '자동 검사는 화면에서만 바꿉니다.';
+/** 코드 관례도 같다: 모든 이슈 세션이 따르는 지침이다. */
+export const CONVENTIONS_PAGE_ONLY = '코드 관례는 화면에서만 바꿉니다.';
 /** 정책 시각을 올린 저장의 답에 붙이는 한 줄. */
 const POLICY_TOUCHED = ' — 이 시각 전에 PR을 올린 세션은 자동 병합하지 않고 사람에게 넘깁니다';
 /** 모드 이름(알림·답). */
@@ -139,9 +150,31 @@ export function issueSettingsRoutes(d: IssueSettingsDeps): (app: Hono) => void {
       return c.json((await d.findChecks(path)) satisfies ProjectChecksView);
     });
 
+    app.get('/api/project-conventions', async (c) => {
+      const path = (await Params.of(c.req.raw)).required('path');
+      return c.json(d.conventions.view(path) satisfies ConventionDraftView);
+    });
+
+    /** 초안을 만드는 조사를 시작한다. 이미 만들고 있으면 그것을 그대로 둔다. */
+    app.post('/api/project-conventions/draft', async (c) => {
+      const path = (await Params.of(c.req.raw)).required('path');
+      if (!fromPage(c.req.raw)) {
+        return c.json({ ok: false, result: CONVENTIONS_PAGE_ONLY } satisfies ActionResult);
+      }
+      try {
+        await d.conventions.start(path);
+        return c.json({ ok: true, result: '코드 관례 초안 만들기를 요청했습니다' } satisfies ActionResult);
+      } catch (e) {
+        if (e instanceof InputError) {
+          return c.json({ ok: false, result: e.message } satisfies ActionResult);
+        }
+        throw e;
+      }
+    });
+
     /**
      * 보내지 않은 값은 그대로, 빈 값은 지움(개발 = 기본 브랜치, 배포 = 자동, 검사 = .env·자동 감지).
-     * `autoMergeDeploy=true|false`(빈 값 = 보내지 않음, 다른 글은 400)가 있으면 화면에서 온 요청만 받는다 — 아니면 요청 전체를 받지 않는다. `docPaths`, `checkGate` 도 같다.
+     * `autoMergeDeploy=true|false`(빈 값 = 보내지 않음, 다른 글은 400)가 있으면 화면에서 온 요청만 받는다 — 아니면 요청 전체를 받지 않는다. `docPaths`, `checkGate`, `conventions` 도 같다.
      * 관문에 닿는 변경(브랜치·검사 명령·켬)의 정책 시각·알림은 `IssueProjects.setOnPolicyChange` 가 한다(어디서 저장하든).
      */
     app.post('/api/project-settings', async (c) => {
@@ -161,6 +194,10 @@ export function issueSettingsRoutes(d: IssueSettingsDeps): (app: Hono) => void {
       if (checkGate !== null && !fromPage(c.req.raw)) {
         return c.json({ ok: false, result: CHECK_GATE_PAGE_ONLY } satisfies ActionResult);
       }
+      const conventions = params.text('conventions');
+      if (conventions !== null && !fromPage(c.req.raw)) {
+        return c.json({ ok: false, result: CONVENTIONS_PAGE_ONLY } satisfies ActionResult);
+      }
       const result = await d.projects.saveSettings(path, {
         devBranch: params.text('devBranch'),
         deployBranch: params.text('deployBranch'),
@@ -169,6 +206,7 @@ export function issueSettingsRoutes(d: IssueSettingsDeps): (app: Hono) => void {
         autoMergeDeploy,
         docPaths,
         checkGate,
+        conventions,
       });
       return c.json(result satisfies ActionResult);
     });

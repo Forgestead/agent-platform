@@ -8,6 +8,8 @@ export interface EvalSettings {
   readonly effort: string;
   /** 「자동 검사」 */
   readonly gate: boolean;
+  /** 「코드 관례」. 이 칸이 생기기 전의 결과에는 없다(쓰지 않았다). */
+  readonly conventions?: boolean;
   /** 검증이 떨어졌을 때 다시 고치는 상한. */
   readonly retries: number;
 }
@@ -106,7 +108,7 @@ export function report(results: readonly EvalResult[]): string {
 }
 
 function settingsText(s: EvalSettings): string {
-  return `${s.version} ${s.commit}, ${s.model}/${s.effort}, 자동 검사 ${s.gate ? '켬' : '끔'}, 다시 고침 ${s.retries}회까지`;
+  return `${s.version} ${s.commit}, ${s.model}/${s.effort}, 자동 검사 ${s.gate ? '켬' : '끔'}, 코드 관례 ${s.conventions === true ? '있음' : '없음'}, 다시 고침 ${s.retries}회까지`;
 }
 
 /** 세션 이벤트의 `토큰 in=<수> out=<수>` 를 더한다. */

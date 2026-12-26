@@ -12,12 +12,12 @@ import type { GitHubClient } from '../issue/github-client.ts';
 import type { Project } from '../issue/github-repos.ts';
 import type { Notifications } from '../notify/notifications.ts';
 import type { AgentModels } from '../setting/agent-settings.ts';
-import { ABORTED, DONE, eventId, isPlanDraft, type ResearchJob } from './job.ts';
+import { ABORTED, DONE, eventId, isPlanDraft, KIND_CONVENTIONS, projectList, type ResearchJob } from './job.ts';
 import type { ResearchJobStore } from './job-store.ts';
 import type { Ref } from './prompts.ts';
 import { ResearchQueue } from './queue.ts';
 import { ResearchRun } from './run.ts';
-import { abbreviate } from './texts.ts';
+import { abbreviate, splitEntry } from './texts.ts';
 import { ResearchView } from './view.ts';
 
 export interface ResearchServiceDeps {
@@ -90,13 +90,14 @@ export class ResearchContext {
     }
     const done = state === DONE;
     const aborted = state === ABORTED;
-    notifications.add(
-      'research',
-      done ? 'ok' : aborted ? 'warn' : 'err',
-      `조사 #${j.id} ${done ? '완료' : aborted ? '중단' : '실패'}: ${abbreviate(j.question, 80)}`,
-      error,
-      `/research#r=${j.rootId}`,
-    );
+    const level = done ? 'ok' : aborted ? 'warn' : 'err';
+    const how = done ? '완료' : aborted ? '중단' : '실패';
+    if (j.kind === KIND_CONVENTIONS) {
+      const path = splitEntry(projectList(j.projects)[0] ?? '').path;
+      notifications.add('research', level, `코드 관례 초안 ${how}: ${path}`, error, `/settings#s=projects&p=${encodeURIComponent(path)}`);
+      return;
+    }
+    notifications.add('research', level, `조사 #${j.id} ${how}: ${abbreviate(j.question, 80)}`, error, `/research#r=${j.rootId}`);
   }
 
   /**

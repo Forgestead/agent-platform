@@ -19,6 +19,7 @@ import type {
   AgentModels,
   AgentModelsInfo,
   BundleImportResult,
+  ConventionDraftView,
   DoctorReport,
   GitHubConnectionCheck,
   GitHubConnectionView,
@@ -325,6 +326,9 @@ export const api = {
     get: (path: string) => getJson<ProjectSettingsView>(`/api/project-settings?path=${encodeURIComponent(path)}`),
     /** 자동 검사가 실행할 명령(개발 브랜치 기준). 저장소를 받아 오므로 처음에는 오래 걸릴 수 있다. */
     checks: (path: string) => getJson<ProjectChecksView>(`/api/project-checks?path=${encodeURIComponent(path)}`),
+    /** 코드 관례 초안의 상태와 결과. */
+    conventions: (path: string) => getJson<ConventionDraftView>(`/api/project-conventions?path=${encodeURIComponent(path)}`),
+    draftConventions: (path: string) => postForm<ActionResult>('/api/project-conventions/draft', { path }),
     /**
      * 빈 글은 그 값을 지운다(개발 = 기본 브랜치, 배포 = 자동, 검사 = .env·자동 감지). 보내지 않은 키는 그대로.
      * 병합 방식은 auto·merge·squash·rebase(auto = 저장소가 허용하는 것 중 merge → squash → rebase).
@@ -342,6 +346,8 @@ export const api = {
         readonly docPaths?: string;
         /** 바꿀 때만 싣는다 */
         readonly checkGate?: boolean;
+        /** 바꿀 때만 싣는다 */
+        readonly conventions?: string;
       },
     ) => postForm<ActionResult>('/api/project-settings', { path, ...values }),
   },
@@ -355,7 +361,7 @@ export const api = {
   },
   skills: {
     list: () => getJson<SkillList>('/api/skills'),
-    save: (s: { name: string; description: string; body: string; stages: string; enabled: boolean }) =>
+    save: (s: { name: string; description: string; body: string; stages: string; stacks: string; enabled: boolean }) =>
       postForm<ActionResult>('/api/skills', s),
     defaults: () => postForm<ActionResult>('/api/skills/defaults'),
     remove: (name: string) => postForm<ActionResult>('/api/skills/delete', { name }),

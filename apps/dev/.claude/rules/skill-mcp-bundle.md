@@ -35,7 +35,7 @@ paths:
 
 **스킬**은 `skill/skill-service.ts` 와 `agent_skill` 테이블이 맡는다.
 
-- 엔진의 `skillNote` 는 `promptNote(단계 키, 작업 공간이 고른 이름)` 이다.
+- 엔진의 `skillNote` 는 `noteFor(단계 키, 작업 공간이 고른 이름, 작업 폴더)` 이다. 스택을 찾고 `promptNote` 를 부른다.
 - 단계 키는 `skill/skill.ts` 의 `STAGES` 다.
   analyze/fix/verify/research/maintain/workspace/review 가 있다.
 
@@ -47,12 +47,22 @@ paths:
 - 그대로 싣는 합계 상한은 6,000자다. 이 상한은 `NOTE_MAX` 다.
 - 리뷰 세션에는 `skillNote` 를 싣지 않는다.
 
+### 적용 스택: `stacks`
+
+스택을 고른 스킬은 그 스택을 쓰는 저장소에서만 싣는다(3.27.0). 비우면 모든 저장소다.
+
+- 스택 이름과 찾기는 `skill/stacks.ts` 의 `STACKS`, `detectStacks` 다. 작업 폴더의 빌드 파일만 읽고 명령은 돌리지 않는다.
+- 고른 것 가운데 하나라도 맞으면 싣는다. 스택을 고른 스킬이 없으면 찾지 않는다.
+- 작업 공간에서 이름으로 고른 스킬은 스택과 무관하게 싣는다.
+- `review` 단계에도 같게 적용한다. `rulesFor(cwd)` 가 맡는다.
+- 저장할 때 `stacks` 를 보내지 않으면 전 값을 둔다. 빈 값을 보내면 지운다.
+
 ### PR 리뷰 규칙: `review` 단계
 
 **`review` 는 프롬프트에 실리는 지침이 아니다.**
 `review` 는 PR 리뷰 규칙이다. 버전 표기는 3.6.0 이다.
 
-1. `SkillService.reviewRules()` 가 단계에 `review` 를 **고른** 켜진 스킬을 모은다.
+1. `SkillService.rulesFor(작업 폴더)` 가 단계에 `review` 를 **고르고** 스택이 맞는 켜진 스킬을 모은다.
 2. 각 본문을 `## <이름>` 아래에 잇는다.
 3. 그 결과를 PR 리뷰의 맞춤 규칙 차례에 넘긴다.
    없으면 null 이고, 규칙 차례가 없다.

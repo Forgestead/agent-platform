@@ -738,7 +738,7 @@ test('TC-050 설정: 에이전트의 「리뷰」 모델 줄, 스킬의 「PR �
 
   // Skills: 「전 단계」 is every stage but review; the review stage is a badge of its own and is never implied.
   const GENERAL = ['analyze', 'fix', 'verify', 'research', 'maintain', 'workspace'];
-  const skill = (name: string, stages: string[]) => ({ name, description: `${name} 설명`, body: '- 지침', stages, enabled: true, chars: 4, updatedAt: new Date().toISOString() });
+  const skill = (name: string, stages: string[]) => ({ name, description: `${name} 설명`, body: '- 지침', stages, stacks: [], enabled: true, chars: 4, updatedAt: new Date().toISOString() });
   const skillPosts: Record<string, string>[] = [];
   await page.route(/\/api\/skills(\?|$)/, (route) => {
     if (route.request().method() === 'POST') {
@@ -747,6 +747,7 @@ test('TC-050 설정: 에이전트의 「리뷰」 모델 줄, 스킬의 「PR �
     }
     return json(route, {
       stages: [...GENERAL, 'review'],
+      stacks: ['java', 'vue'],
       skills: [skill('everywhere', GENERAL), skill('everywhere-and-review', [...GENERAL, 'review']), skill('review-rules', ['review']), skill('fix-only', ['fix'])],
     });
   });

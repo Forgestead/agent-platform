@@ -103,6 +103,11 @@ export class ResearchService {
     return this.#c.view.thread(anyId, afterEventId, limit);
   }
 
+  /** 이 저장소 하나를 조사한 그 형식의 마지막 질의. */
+  last(kind: string, projectPath: string): ResearchJob | null {
+    return this.#c.d.jobs.findLast(kind, projectPath);
+  }
+
   find(id: number): ResearchJob | null {
     return this.#c.view.find(id);
   }

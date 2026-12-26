@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import { AgentError, type RunRequest, type RunResult, UsageLimitError } from '../src/agent/coding-agent.ts';
+import { conventionDrafts } from '../src/issue/conventions.ts';
 import { ABORTED, DONE, FAILED, NEW, RUNNING } from '../src/research/job.ts';
 import { MAX_QUESTION } from '../src/research/queue.ts';
 import { result } from './support/issue-harness.ts';
@@ -871,5 +872,36 @@ describe('첨부 정리', () => {
     h.clock.now += 400 * DAY;
     expect(h.service.sweepAttachments()).toBe(0);
     expect(h.job(j.id).attachments).toBe('1.png');
+  });
+});
+
+describe('코드 관례 초안', () => {
+  test('개발 브랜치를 조사하고, 만드는 동안에는 하나만 둔다. 끝나면 초안을 보여 주고 설정 화면으로 알린다', async () => {
+    h = researchHarness();
+    h.github.branchNames.set('acme/batch', ['main', 'develop']);
+    const drafts = conventionDrafts({
+      research: h.service,
+      projects: { projects: () => ['acme/batch'], devBranch: async () => 'develop' },
+    });
+    await expect(drafts.start('other/x')).rejects.toThrow('대상 프로젝트가 아닙니다.');
+    expect(drafts.view('acme/batch').state).toBe('none');
+
+    const step = held();
+    h.agent.script.push(step.step);
+    await drafts.start('Acme/Batch');
+    await step.started;
+    await drafts.start('acme/batch');
+    expect(h.jobs.findRoots(10)).toHaveLength(1);
+    expect(drafts.view('acme/batch')).toMatchObject({ jobId: 1, state: 'running', text: null });
+    expect(h.agent.requests[0]!.prompt).toContain('두 곳 이상에서 되풀이되는 방식만');
+    step.finish(result('# 코드 관례\n## 이름\n- 규칙'));
+    await h.settle();
+    expect(h.jobs.find(1)!.projects).toBe('acme/batch@develop');
+    expect(drafts.view('ACME/batch')).toEqual({ jobId: 1, state: 'done', text: '# 코드 관례\n## 이름\n- 규칙', error: null });
+    expect(drafts.view('acme/scheduler').state).toBe('none');
+    expect(h.notifications.recent()[0]).toMatchObject({
+      title: '코드 관례 초안 완료: acme/batch',
+      link: '/settings#s=projects&p=acme%2Fbatch',
+    });
   });
 });

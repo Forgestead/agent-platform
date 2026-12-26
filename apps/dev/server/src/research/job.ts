@@ -21,6 +21,9 @@ export const KIND_ISSUE = 'issue';
 /** 결과 형식: 목표를 이슈로 나눈 계획 초안(`plan/` 이 맡기고 읽는다). */
 export const KIND_PLAN = 'plan';
 
+/** 결과 형식: 코드 관례의 초안(`issue/conventions.ts` 가 맡기고 읽는다). */
+export const KIND_CONVENTIONS = 'conventions';
+
 export const MODELS: readonly string[] = ['fable', 'opus', 'sonnet', 'haiku'];
 export const EFFORTS: readonly string[] = ['low', 'medium', 'high'];
 

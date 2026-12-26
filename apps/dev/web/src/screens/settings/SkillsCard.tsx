@@ -19,6 +19,17 @@ export const STAGE_NAMES: Readonly<Record<string, string>> = {
   workspace: '작업 공간',
   review: 'PR 리뷰 규칙',
 };
+export const STACK_NAMES: Readonly<Record<string, string>> = {
+  java: 'Java',
+  spring: 'Spring',
+  mybatis: 'MyBatis',
+  node: 'Node.js',
+  typescript: 'TypeScript',
+  vue: 'Vue',
+  react: 'React',
+  python: 'Python',
+  go: 'Go',
+};
 /**
  * 「전 단계」에 들지 않는 단계: PR 리뷰 규칙(3.6.0)은 **고른 스킬만** 적용된다 — 단계를 모두 끈(전 단계) 스킬은 리뷰 규칙이 아니다
  * (일반 지침이 리뷰어의 규칙이 되지 않게. 서버도 빈 값을 이 단계를 뺀 나머지로 푼다).
@@ -59,6 +70,8 @@ interface Form {
   readonly body: string;
   /** 고른 단계(비면 전 단계) */
   readonly stages: readonly string[];
+  /** 고른 스택(비면 모든 저장소) */
+  readonly stacks: readonly string[];
   readonly enabled: boolean;
 }
 
@@ -86,6 +99,7 @@ export function SkillsCard({ reload }: { readonly reload: number }) {
   }, [load, reload]);
 
   const stages = data !== null && data !== 'failed' ? data.stages : Object.keys(STAGE_NAMES);
+  const stacks = data !== null && data !== 'failed' ? data.stacks : Object.keys(STACK_NAMES);
   const edit = (x: SkillView | null) => {
     setForm({
       editing: x !== null,
@@ -93,6 +107,7 @@ export function SkillsCard({ reload }: { readonly reload: number }) {
       description: x?.description ?? '',
       body: x?.body ?? '',
       stages: x === null ? [] : formStages(x.stages),
+      stacks: x?.stacks ?? [],
       enabled: x?.enabled !== false,
     });
     focusNext.current = x === null ? nameRef : bodyRef;
@@ -107,6 +122,7 @@ export function SkillsCard({ reload }: { readonly reload: number }) {
         description: form.description,
         body: form.body,
         stages: form.stages.join(','),
+        stacks: form.stacks.join(','),
         enabled: form.enabled,
       });
       toast(r.result, r.ok ? 'ok' : 'err');
@@ -183,6 +199,11 @@ export function SkillsCard({ reload }: { readonly reload: number }) {
                       {STAGE_NAMES[k] ?? k}
                     </span>
                   ))}
+                  {x.stacks.map((k) => (
+                    <span key={k} className="badge gray">
+                      {STACK_NAMES[k] ?? k}
+                    </span>
+                  ))}
                   {x.enabled ? null : <span className="badge gray">사용 안 함</span>}
                   <span className="hint">
                     {x.chars.toLocaleString()}자{x.chars > INLINE_MAX ? ' · 파일 참조' : ''}
@@ -253,6 +274,25 @@ export function SkillsCard({ reload }: { readonly reload: number }) {
                   }
                 />{' '}
                 {STAGE_NAMES[k] ?? k}
+              </label>
+            ))}
+          </div>
+        </div>
+        <div>
+          <span className="l">적용 스택 (모두 끄면 모든 저장소 — 선택하면 빌드 파일에서 그 스택을 찾은 저장소에만 적용합니다)</span>
+          <div className="chk" id="sfStacks">
+            {stacks.map((k) => (
+              <label key={k}>
+                <input
+                  type="checkbox"
+                  value={k}
+                  checked={form?.stacks.includes(k) ?? false}
+                  onChange={(e) =>
+                    form !== null &&
+                    setForm({ ...form, stacks: e.target.checked ? [...form.stacks, k] : form.stacks.filter((v) => v !== k) })
+                  }
+                />{' '}
+                {STACK_NAMES[k] ?? k}
               </label>
             ))}
           </div>

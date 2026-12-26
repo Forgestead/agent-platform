@@ -206,6 +206,7 @@ export class PrReviewRun {
     //    앞 행을 이 head 로 옮겨 적고(엔진·수준·거부 수 그대로) 관문으로 간다. 앞 리뷰의 수준이 이번 수준보다 낮으면 다시 리뷰한다
     const round = reviews.countFor(id) + 1;
     const patchId = await git.patchId(dir, base).catch(() => null);
+    const rules = (await this.#c.d.reviewRules?.(dir)) ?? null;
     s = this.stillReviewing(id);
     if (s === null || s.headSha !== head) {
       return;
@@ -218,7 +219,6 @@ export class PrReviewRun {
     }
 
     // 4) 리뷰 세션(온전하지 않으면 한 번 더)
-    const rules = this.#c.d.reviewRules?.() ?? null;
     const passes = await this.#c.reviewAgent.runReview(id, dir, base, level, rules, round);
     if (passes === null) {
       return;

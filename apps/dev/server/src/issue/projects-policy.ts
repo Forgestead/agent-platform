@@ -6,6 +6,7 @@ import type { ProjectBranchSettings, ProjectSettingsValues, ProjectSettingsView 
 import { parseDocPaths } from './doc-paths.ts';
 import { GitHubError } from './github-shared.ts';
 import {
+  CONVENTIONS_MAX,
   type MergeMethod,
   readProjectSettings,
   sameProject as same,
@@ -30,6 +31,8 @@ export interface ProjectSettingsInput {
   readonly docPaths?: string | null;
   /** 검사 관문. 저장소의 스크립트를 돌리게 하는 값이라 화면에서만 바꾼다(라우트가 `fromPage` 를 본다) */
   readonly checkGate?: boolean | null;
+  /** 코드 관례. 모든 이슈 세션이 따르는 지침이라 화면에서만 바꾼다(라우트가 `fromPage` 를 본다) */
+  readonly conventions?: string | null;
 }
 
 /** 프로젝트 설정이 어디서 바뀌었나: 화면 저장(`saveSettings`) · 구성 묶음 가져오기(`mergeBranchSettings`) · 개발 브랜치 자동 감지(프로젝트를 더할 때). */
@@ -196,6 +199,13 @@ export class ProjectsPolicy {
           throw e;
         }
       }
+      const conventions = input.conventions?.replaceAll('\r\n', '\n').trim();
+      if (conventions !== undefined && conventions.length > CONVENTIONS_MAX) {
+        return {
+          ok: false,
+          result: `코드 관례는 ${CONVENTIONS_MAX.toLocaleString()}자까지 저장할 수 있습니다(지금 ${conventions.length.toLocaleString()}자).`,
+        };
+      }
       const deployChange = input.autoMergeDeploy ?? undefined;
       const gate = input.checkGate ?? undefined;
       const changed = [
@@ -203,6 +213,7 @@ export class ProjectsPolicy {
         ...(deployChange === undefined ? [] : ['autoMergeDeploy']),
         ...(docPaths === undefined ? [] : ['docPaths']),
         ...(gate === undefined ? [] : ['checkGate']),
+        ...(conventions === undefined ? [] : ['conventions']),
       ];
       if (changed.length === 0) {
         return { ok: false, result: '바꿀 값이 없습니다.' };
@@ -218,6 +229,7 @@ export class ProjectsPolicy {
         autoMergeDeploy: deployChange ?? cur.autoMergeDeploy,
         docPaths: docPaths ?? cur.docPaths,
         checkGate: gate ?? cur.checkGate,
+        conventions: conventions ?? cur.conventions,
       });
       this.#c.deployCache.delete(target.toLowerCase());
       log.info(`프로젝트 설정 저장: ${target} (${changed.join(', ')})`);

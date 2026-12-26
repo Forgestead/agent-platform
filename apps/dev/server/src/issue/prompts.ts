@@ -15,9 +15,17 @@ export class IssuePrompts {
   /** 참고 저장소와 참고 문서의 안내. */
   readonly #referenceNote: (sessionId: number) => string;
 
-  constructor(issue: Pick<IssueConfig, 'testHint'>, referenceNote: (sessionId: number) => string) {
+  /** 프로젝트 설정의 코드 관례(없으면 빈 글). */
+  readonly #conventions: (projectPath: string) => string;
+
+  constructor(
+    issue: Pick<IssueConfig, 'testHint'>,
+    referenceNote: (sessionId: number) => string,
+    conventions: (projectPath: string) => string = () => '',
+  ) {
     this.#issue = issue;
     this.#referenceNote = referenceNote;
+    this.#conventions = conventions;
   }
 
   systemPrompt(s: Pick<IssueSession, 'id' | 'projectPath' | 'baseBranch' | 'defaultBranch'>): string {
@@ -27,6 +35,7 @@ export class IssuePrompts {
       '한국어로 답하되 코드 식별자/파일명은 원문을 유지하세요. 출력은 사용자 화면에 그대로 보이므로 ' +
       "간결하게 쓰고 마크다운 표는 쓰지 마세요(헤더는 '## ' 만 사용). " +
       '저장소의 기존 코드 컨벤션을 따르고, 이슈 범위를 벗어난 리팩터링은 하지 마세요.' +
+      conventionsNote(this.#conventions(s.projectPath)) +
       this.#referenceNote(s.id)
     );
   }
@@ -177,6 +186,15 @@ export class IssuePrompts {
   prChecksPrompt(report: string): string {
     return `방금 고친 코드로 봇 검사를 돌렸더니 실패했습니다. 아래 결과를 보고 고치세요.\n\n${report}\n\n- git 으로 커밋/브랜치/푸시를 하지 마세요.\n\n${PR_FIX_FORMAT}`;
   }
+}
+
+function conventionsNote(text: string): string {
+  return text === ''
+    ? ''
+    : '\n\n--- 이 프로젝트의 코드 관례(팀이 확인함) ---\n' +
+        `${text}\n--- 코드 관례 끝 ---\n` +
+        '새로 쓰거나 고치는 코드는 이 관례를 따르세요. 기존 코드에 다른 방식이 섞여 있어도 관례가 먼저이고, ' +
+        '이슈나 저장소의 CLAUDE.md 가 다르게 정한 것은 그쪽이 먼저입니다. 이슈와 관계없는 기존 코드를 관례에 맞추려고 고치지는 마세요.';
 }
 
 /** 여러 줄 글을 한 줄로(공백으로 잇고 `max` 자에서 자른다) — 목록 한 줄에 싣는다. */

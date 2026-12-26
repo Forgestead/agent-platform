@@ -141,6 +141,8 @@ export interface SkillView {
   readonly body: string;
   /** 적용 단계 키(analyze·fix·verify·research·maintain·workspace) */
   readonly stages: readonly string[];
+  /** 적용할 스택 키. 비었으면 모든 저장소 */
+  readonly stacks: readonly string[];
   readonly enabled: boolean;
   /** 본문 글자 수 */
   readonly chars: number;
@@ -151,6 +153,8 @@ export interface SkillView {
 export interface SkillList {
   /** 단계 키 전부(순서대로) */
   readonly stages: readonly string[];
+  /** 고를 수 있는 스택 키 전부 */
+  readonly stacks: readonly string[];
   readonly skills: readonly SkillView[];
 }
 
@@ -210,6 +214,18 @@ export interface ProjectSettingsValues extends ProjectBranchSettings {
   readonly docPaths?: readonly string[];
   /** 검사 관문. 켰을 때만 저장한다(없으면 꺼짐). 구성 묶음에 싣지 않는다. */
   readonly checkGate?: boolean;
+  /** 코드 관례(Markdown). 이슈 에이전트와 리뷰어의 프롬프트에 그대로 싣는다. 구성 묶음에 싣지 않는다. */
+  readonly conventions?: string;
+}
+
+/** `GET /api/project-conventions?path=`: 조사가 만든 코드 관례의 초안. 저장된 관례는 `ProjectSettingsView.saved` 에 있다. */
+export interface ConventionDraftView {
+  /** 초안을 만드는 조사(`/research#r=`). 만든 적이 없으면 null. */
+  readonly jobId: number | null;
+  readonly state: 'none' | 'running' | 'done' | 'failed';
+  /** 끝난 초안. */
+  readonly text: string | null;
+  readonly error: string | null;
 }
 
 /** 자동으로 찾은 검사 한 단계. */

@@ -127,6 +127,11 @@ export class IssueProjects {
     return this.#c.settingsOf(path).docPaths ?? [];
   }
 
+  /** 프로젝트 설정의 코드 관례(없으면 빈 글). */
+  conventions(path: string): string {
+    return this.#c.settingsOf(path).conventions ?? '';
+  }
+
   /** 검사 관문을 켰는가(프로젝트 설정, 기본 꺼짐). */
   checkGate(path: string): boolean {
     return this.#c.settingsOf(path).checkGate === true;

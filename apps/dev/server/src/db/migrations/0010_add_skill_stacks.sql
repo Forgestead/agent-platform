@@ -1,0 +1,1 @@
+ALTER TABLE `agent_skill` ADD `stacks` text;

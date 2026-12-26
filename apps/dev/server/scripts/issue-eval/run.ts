@@ -2,7 +2,7 @@
  * 품질 시험의 한 번(`issue-eval.ts` 가 프로세스 하나로 띄운다): 이슈 하나를 리뷰 확인까지 돌리고 채점해 `--out` 에 적는다.
  * 앱, 가짜 GitHub, 원격 저장소는 `issue:smoke` 의 것이다.
  */
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { VERIFY_FAILED } from '../../src/issue/verify-report.ts';
@@ -49,10 +49,14 @@ process.exit(0);
 
 /** 설계 확인에는 「진행」으로 답하며 리뷰 확인까지 간다. */
 async function drive(): Promise<Ending> {
-  if (option('--gate') === 'on') {
-    const saved = await api('POST', '/api/project-settings', { path: REPO, checkGate: 'true' }, { Origin: BASE });
+  const settings = {
+    ...(option('--gate') === 'on' ? { checkGate: 'true' } : {}),
+    ...(option('--conventions') === 'on' ? { conventions: readFileSync(issue.conventions, 'utf8') } : {}),
+  };
+  if (Object.keys(settings).length > 0) {
+    const saved = await api('POST', '/api/project-settings', { path: REPO, ...settings }, { Origin: BASE });
     if (saved.ok !== true) {
-      throw new Error(`자동 검사를 켜지 못했습니다: ${saved.result}`);
+      throw new Error(`프로젝트 설정을 저장하지 못했습니다: ${saved.result}`);
     }
   }
   await api('POST', `/api/issues-command?cmd=${encodeURIComponent('스캔')}`);

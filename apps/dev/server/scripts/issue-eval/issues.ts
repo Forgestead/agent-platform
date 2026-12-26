@@ -12,6 +12,8 @@ export interface EvalIssue {
   readonly body: string;
   /** 이슈를 고칠 저장소의 처음 내용. */
   readonly repo: string;
+  /** 「코드 관례」에 넣을 글의 파일(`--draft` 가 만든다). 스택에 따라 없을 수 있다. */
+  readonly conventions: string;
   /** 채점 때만 덮어 넣는 시험. */
   readonly hidden: string;
   /** 채점이 맞는지 보는 답: 통과해야 하는 것과 떨어져야 하는 것(저장소에 덮어 쓸 파일). */
@@ -30,6 +32,7 @@ export function evalIssues(): EvalIssue[] {
         title: title.trim(),
         body: body.join('\n').trim(),
         repo: join(EVALS, stack, 'repo'),
+        conventions: join(EVALS, stack, 'conventions.md'),
         hidden: join(dir, 'hidden'),
         good: join(dir, 'good'),
         bad: join(dir, 'bad'),

@@ -3,14 +3,28 @@ import { log } from '@forgestead/agent-core/log.ts';
 import { inputTotal, isSessionMissing, type Overrides, type RunResult, tokensText, UsageLimitError } from '../agent/coding-agent.ts';
 import { CLAUDE, ERROR, GIT, INFO, STATE } from '../issue/event-bus.ts';
 import { parseVerdict } from '../issue/verify-report.ts';
-import { ABORTED, DONE, eventId, FAILED, isIssueDraft, isPlanDraft, NEW, projectList, type ResearchJob, RUNNING } from './job.ts';
 import {
+  ABORTED,
+  DONE,
+  eventId,
+  FAILED,
+  isIssueDraft,
+  isPlanDraft,
+  KIND_CONVENTIONS,
+  NEW,
+  projectList,
+  type ResearchJob,
+  RUNNING,
+} from './job.ts';
+import {
+  conventionsPrompt,
   firstPrompt,
   followupPrompt,
   issueDraftPrompt,
   planPrompt,
   type Ref,
   refsNote,
+  reviseConventionsPrompt,
   reviseIssuePrompt,
   revisePlanPrompt,
   revisePrompt,
@@ -239,7 +253,13 @@ export class ResearchRun {
     }
     const problems = section(v.text, '문제').trim() === '' ? v.text : section(v.text, '문제');
     try {
-      const prompt = isPlanDraft(j) ? revisePlanPrompt(problems) : isIssueDraft(j) ? reviseIssuePrompt(problems) : revisePrompt(problems);
+      const prompt = isPlanDraft(j)
+        ? revisePlanPrompt(problems)
+        : isIssueDraft(j)
+          ? reviseIssuePrompt(problems)
+          : j.kind === KIND_CONVENTIONS
+            ? reviseConventionsPrompt(problems)
+            : revisePrompt(problems);
       events.emit(eid, CLAUDE, `▶ 검증 지적 반영 시작 (${j.model}/${j.effort}, 작성 세션 이어서)`, prompt);
       const r2 = await agent.run({
         cwd,
@@ -280,6 +300,9 @@ function promptOf(j: ResearchJob, asked: string, resume: boolean): string {
   }
   if (isIssueDraft(j)) {
     return issueDraftPrompt(asked, resume);
+  }
+  if (j.kind === KIND_CONVENTIONS) {
+    return conventionsPrompt(asked, resume);
   }
   return resume ? followupPrompt(asked) : firstPrompt(asked);
 }

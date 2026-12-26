@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.acme.shop.product.ProductMapper">
+
+  <select id="findById" resultType="com.acme.shop.product.Product">
+    SELECT id, name, price, status, updated_at
+    FROM product
+    WHERE id = #{id}
+      AND deleted_at IS NULL
+  </select>
+
+  <update id="updatePrice">
+    UPDATE product
+    SET price = #{price}, updated_at = #{now}
+    WHERE id = #{id}
+      AND deleted_at IS NULL
+  </update>
+</mapper>

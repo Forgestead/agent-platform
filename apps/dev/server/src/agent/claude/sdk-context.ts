@@ -38,7 +38,7 @@ export interface ClaudeAgentDeps {
   /** 화면 포트(세션 환경의 `DEV_AGENT_PORT`). */
   readonly port: number;
   /** 단계에 맞는 스킬 안내(스킬 기능을 옮길 때 붙인다). */
-  readonly skillNote?: (stageKey: string, extraNames: readonly string[]) => string;
+  readonly skillNote?: (stageKey: string, extraNames: readonly string[], cwd: string) => string | Promise<string>;
   /** 실을 MCP 서버. `picked` 가 null 이면 에이전트 설정대로, 목록이면 그 서버만(MCP 기능을 옮길 때 붙인다). */
   readonly mcpFor?: (picked: readonly string[] | null) => McpSelection | null;
   /** 플랫폼 스킬 파일 폴더(절대 경로). 스킬 안내가 긴 본문을 이 폴더의 파일로 읽으라고 하므로 PR 리뷰 밖의 세션이 읽게 연다. */

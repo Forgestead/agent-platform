@@ -1047,11 +1047,23 @@ describe('프로젝트의 참고 문서', () => {
     expect(existsSync(dir)).toBe(false);
   });
 
+  test('코드 관례는 분석, 수정, 검증의 시스템 프롬프트에 실리고 리뷰어가 대조한다', async () => {
+    const h = setup();
+    writeProjectSettings(h.settings, 'acme/shop', { conventions: '- 업무 오류는 BusinessException 으로 던진다' });
+    await toReviewWait(h);
+    expect(h.agent.requests.map((r) => r.stage)).toEqual(['ANALYZE', 'FIX', 'VERIFY']);
+    for (const r of h.agent.requests) {
+      expect(r.systemAppend).toContain('- 업무 오류는 BusinessException 으로 던진다\n--- 코드 관례 끝 ---');
+    }
+    expect(h.agent.requests[2]!.prompt).toEndWith('관례 대조');
+  });
+
   test('정하지 않은 프로젝트는 프롬프트와 읽기 범위가 그대로다', async () => {
     const h = setup();
     await toReviewWait(h);
     for (const r of h.agent.requests) {
       expect(r.systemAppend).not.toContain('참고 문서');
+      expect(r.systemAppend).not.toContain('코드 관례');
       expect(r.readDirs).toEqual([]);
     }
     expect(h.agent.requests[0]!.prompt).not.toContain('## 근거 문서');

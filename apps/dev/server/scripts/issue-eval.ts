@@ -4,8 +4,10 @@
  *
  * 사용:
  *   bun run issue:eval [--issue <스택 또는 스택/이름>]... [--times 3] [--jobs 2] [--gate on|off] [--model haiku] [--effort low]
- *       [--retries 2] [--out <폴더>] --yes
+ *       [--conventions on|off] [--retries 2] [--out <폴더>] --yes
  *     `--yes` 가 없으면 무엇을 몇 번 돌릴지만 적고 끝난다.
+ *   bun run issue:eval --draft <스택> [--model opus] [--effort high] --yes
+ *     그 스택의 저장소로 「코드 관례」 초안을 만들어 `evals/<스택>/conventions.md` 에 쓴다(`--conventions on` 이 읽는다).
  *   bun run issue:eval --compare <앞 폴더> <뒤 폴더>
  *   bun run issue:eval --self-test [--issue ...]
  *     Claude 없이 채점만 본다: `good` 은 통과하고, 고치기 전과 `bad` 는 숨긴 시험에서 떨어져야 한다.
@@ -34,8 +36,10 @@ const { values, positionals } = parseArgs({
     times: { type: 'string', default: '3' },
     jobs: { type: 'string', default: '2' },
     gate: { type: 'string', default: 'on' },
-    model: { type: 'string', default: 'haiku' },
-    effort: { type: 'string', default: 'low' },
+    conventions: { type: 'string', default: 'off' },
+    draft: { type: 'string' },
+    model: { type: 'string' },
+    effort: { type: 'string' },
     retries: { type: 'string', default: '2' },
     out: { type: 'string' },
     yes: { type: 'boolean', default: false },
@@ -44,11 +48,16 @@ const { values, positionals } = parseArgs({
   },
 });
 
+const MODEL = values.model ?? 'haiku';
+const EFFORT = values.effort ?? 'low';
+
 if (values.compare) {
   if (positionals.length !== 2) {
     fail('--compare 에는 결과 폴더 두 개를 적습니다.');
   }
   console.log(report(positionals.map(load)));
+} else if (values.draft !== undefined) {
+  process.exitCode = await draft(values.draft);
 } else {
   const issues = pick(values.issue);
   const jobs = count('--jobs', values.jobs, 1);
@@ -121,14 +130,22 @@ async function evaluate(issues: readonly EvalIssue[], jobs: number): Promise<num
   if (values.gate !== 'on' && values.gate !== 'off') {
     fail('--gate 에는 on 이나 off 를 적습니다.');
   }
+  if (values.conventions !== 'on' && values.conventions !== 'off') {
+    fail('--conventions 에는 on 이나 off 를 적습니다.');
+  }
+  const bare = values.conventions === 'on' ? issues.filter((i) => !existsSync(i.conventions)) : [];
+  if (bare.length > 0) {
+    fail(`conventions.md 가 없는 스택입니다: ${[...new Set(bare.map((i) => i.stack))].join(', ')} (--draft 로 만듭니다)`);
+  }
   const settings: EvalSettings = {
     version: pkg.version,
     commit: Bun.spawnSync(['git', 'describe', '--always', '--dirty', '--exclude=*'], { cwd: import.meta.dir, env: cleanEnv() })
       .stdout.toString()
       .trim(),
-    model: values.model,
-    effort: values.effort,
+    model: MODEL,
+    effort: EFFORT,
     gate: values.gate === 'on',
+    conventions: values.conventions === 'on',
     retries,
   };
   // 이슈를 한 바퀴씩 돈다. 한도로 멈춰도 이슈마다 고르게 남는다
@@ -168,20 +185,45 @@ async function evaluate(issues: readonly EvalIssue[], jobs: number): Promise<num
 async function runOne(issue: EvalIssue, round: number, dir: string): Promise<EvalRun> {
   const out = join(dir, `${issue.id.replace('/', '-')}-${round}`);
   const log = openSync(`${out}.log`, 'w');
-  const args = { eval: issue.id, round, out, gate: values.gate, model: values.model, effort: values.effort, retries: values.retries };
+  const code = await inOwnProcess('run.ts', log, {
+    eval: issue.id,
+    round,
+    out,
+    gate: values.gate,
+    conventions: values.conventions,
+    model: MODEL,
+    effort: EFFORT,
+    retries: values.retries,
+  });
+  if (existsSync(`${out}.json`)) {
+    return JSON.parse(readFileSync(`${out}.json`, 'utf8')) as EvalRun;
+  }
+  const why = `결과 없이 끝났습니다(코드 ${code}). ${out}.log 를 봅니다`;
+  return { issue: issue.id, round, outcome: 'void', why, verified: null, refixes: 0, seconds: 0, tokensIn: 0, tokensOut: 0 };
+}
+
+/** 앱이 폴더를 통째로 쓰므로 `issue-eval/` 의 파일을 프로세스 하나로 띄우고 끝나기를 기다린다. */
+async function inOwnProcess(file: string, output: number | 'inherit', args: Readonly<Record<string, unknown>>): Promise<number> {
   const child = Bun.spawn(
     [
       process.execPath,
       '--no-env-file',
-      join(import.meta.dir, 'issue-eval/run.ts'),
+      join(import.meta.dir, 'issue-eval', file),
       ...Object.entries(args).flatMap(([k, v]) => [`--${k}`, String(v)]),
     ],
-    { cwd: resolve(import.meta.dir, '..'), env: cleanEnv(), stdin: 'ignore', stdout: log, stderr: log },
+    { cwd: resolve(import.meta.dir, '..'), env: cleanEnv(), stdin: 'ignore', stdout: output, stderr: output },
   );
-  await child.exited;
-  if (existsSync(`${out}.json`)) {
-    return JSON.parse(readFileSync(`${out}.json`, 'utf8')) as EvalRun;
+  return child.exited;
+}
+
+async function draft(stack: string): Promise<number> {
+  const issue = evalIssues().find((i) => i.stack === stack) ?? fail(`그런 스택이 없습니다: ${stack}`);
+  // 초안은 한 번 만들어 오래 쓰므로 제품의 기본값으로 만든다
+  const args = { eval: issue.id, model: values.model ?? 'opus', effort: values.effort ?? 'high' };
+  console.log(`${stack} 의 코드 관례 초안을 ${args.model}/${args.effort} 로 만들어 ${issue.conventions} 에 씁니다`);
+  if (!values.yes) {
+    console.log('\n돌리려면 --yes 를 붙입니다.');
+    return 0;
   }
-  const why = `결과 없이 끝났습니다(코드 ${child.exitCode}). ${out}.log 를 봅니다`;
-  return { issue: issue.id, round, outcome: 'void', why, verified: null, refixes: 0, seconds: 0, tokensIn: 0, tokensOut: 0 };
+  return inOwnProcess('draft.ts', 'inherit', args);
 }

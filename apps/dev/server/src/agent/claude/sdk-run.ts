@@ -140,10 +140,16 @@ export class SdkRun {
     // 플랫폼 관리 세션에는 사용자 MCP 를 싣지 않는다. 판정을 내는 세션(검증 리뷰어·PR 리뷰)에도 싣지 않는다 —
     // 판정이 바깥 서버의 답에 흔들리지 않게, 리뷰가 MCP 로 밖에 쓰지 못하게
     const mcp = maintain || review || stage === 'VERIFY' ? null : (this.#c.deps.mcpFor?.(access?.mcpServers ?? null) ?? null);
+    // 리뷰 세션에는 스킬 안내를 싣지 않는다(맞춤 규칙은 규칙 차례의 프롬프트로만 간다)
+    const skillNote = review
+      ? ''
+      : ((await this.#c.deps.skillNote?.(skillStageKey(stage, source), access?.skills ?? [], request.cwd)) ?? '');
+    if (run.killed) {
+      throw new AgentError('claude(agent) 실패 (exit=중단): 시작하기 전에 중단을 요청받았습니다.');
+    }
     const system = [
       (request.systemAppend ?? '').trim(),
-      // 리뷰 세션에는 스킬 안내를 싣지 않는다(맞춤 규칙은 규칙 차례의 프롬프트로만 간다)
-      review ? '' : (this.#c.deps.skillNote?.(skillStageKey(stage, source), access?.skills ?? []) ?? ''),
+      skillNote,
       stageNote(stage),
       mcp === null ? '' : mcp.usageHint + (source === 'workspace' ? '' : MCP_NOTE),
     ]

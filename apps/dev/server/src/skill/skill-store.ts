@@ -26,7 +26,7 @@ export class SkillStore {
       .values({ ...v, updatedAt: at })
       .onConflictDoUpdate({
         target: agentSkill.name,
-        set: { description: v.description, body: v.body, stages: v.stages, enabled: v.enabled, updatedAt: at },
+        set: { description: v.description, body: v.body, stages: v.stages, stacks: v.stacks, enabled: v.enabled, updatedAt: at },
       })
       .run();
   }

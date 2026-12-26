@@ -3,13 +3,15 @@ import type { Settings } from '../setting/settings.ts';
 import { storedDocPaths } from './doc-paths.ts';
 
 /**
- * 프로젝트별 설정(`bot_setting.project_settings`): 프로젝트 경로(`owner/repo`) → `{devBranch?, deployBranch?, verifyCommand?, mergeMethod?, autoMergeDeploy?, docPaths?, checkGate?}` JSON 하나.
- * 구성 묶음에 싣는 것은 브랜치 둘과 병합 방식뿐이다(`IssueProjects.branchSettings`·`mergeBranchSettings`) — 검사 명령·`autoMergeDeploy`·`docPaths`·`checkGate` 는 싣지도 받지도 않는다.
+ * 프로젝트별 설정(`bot_setting.project_settings`): 프로젝트 경로(`owner/repo`) → `{devBranch?, deployBranch?, verifyCommand?, mergeMethod?, autoMergeDeploy?, docPaths?, checkGate?, conventions?}` JSON 하나.
+ * 구성 묶음에 싣는 것은 브랜치 둘과 병합 방식뿐이다(`IssueProjects.branchSettings`·`mergeBranchSettings`) — 검사 명령·`autoMergeDeploy`·`docPaths`·`checkGate`·`conventions` 는 싣지도 받지도 않는다.
  * 대상 프로젝트에서 빼도 남긴다(다시 넣으면 쓴다). 쓰기는 `IssueProjects` 가 검사를 거쳐 부른다 — 다른 곳에서 이 키를 직접 고치지 않는다.
  */
 export const KEY_PROJECT_SETTINGS = 'project_settings';
 /** 검사 명령 길이 상한. */
 export const VERIFY_COMMAND_MAX = 500;
+/** 코드 관례 길이 상한. 이슈 세션의 모든 실행에 실린다. */
+export const CONVENTIONS_MAX = 6_000;
 const BRANCH_MAX = 200;
 
 export type { ProjectSettingsValues } from '../api/settings.ts';
@@ -46,6 +48,7 @@ export interface RawValues {
   readonly autoMergeDeploy?: unknown;
   readonly docPaths?: unknown;
   readonly checkGate?: unknown;
+  readonly conventions?: unknown;
 }
 
 /** 저장된 프로젝트 설정 전체. 형식이 틀린 값(손으로 고친 DB 등)은 빼고 읽는다. 돌려주는 객체는 고쳐도 된다(매번 새로 만든다). */
@@ -128,6 +131,7 @@ function cleanValues(v: RawValues): ProjectSettingsValues {
     autoMergeDeploy?: boolean;
     docPaths?: readonly string[];
     checkGate?: boolean;
+    conventions?: string;
   } = {};
   for (const key of ['devBranch', 'deployBranch'] as const) {
     const b = v[key];
@@ -147,6 +151,9 @@ function cleanValues(v: RawValues): ProjectSettingsValues {
   }
   if (v.checkGate === true) {
     out.checkGate = true;
+  }
+  if (typeof v.conventions === 'string' && v.conventions.trim() !== '' && v.conventions.length <= CONVENTIONS_MAX) {
+    out.conventions = v.conventions.trim();
   }
   const docs = storedDocPaths(v.docPaths);
   if (docs.length > 0) {

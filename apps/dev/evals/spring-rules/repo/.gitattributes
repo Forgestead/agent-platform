@@ -1,0 +1,2 @@
+# 윈도에서 받아도 셸이 읽게 한다
+mvnw text eol=lf

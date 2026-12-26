@@ -3,6 +3,7 @@ import type { RoutineService } from '../routine/routine-service.ts';
 import { AGENT_EFFORTS, AGENT_MODELS, type AgentSettings } from '../setting/agent-settings.ts';
 import { stageList } from '../skill/skill.ts';
 import type { SkillService } from '../skill/skill-service.ts';
+import { stackList } from '../skill/stacks.ts';
 
 /**
  * 구성 묶음(번들) 내보내기·가져오기: 스킬 · 사용자 정의 MCP 서버 · 루틴 · 에이전트 설정(모델·서브/팀 에이전트) · 대상 프로젝트 ·
@@ -75,6 +76,7 @@ export function exportBundle(d: BundleDeps): Record<string, unknown> {
       description: s.description,
       body: s.body,
       stages: stageList(s.stages).join(','),
+      stacks: stackList(s.stacks).join(','),
       enabled: s.enabled,
     })),
     mcpServers: d.mcp.list().map((s) => ({
@@ -171,6 +173,7 @@ export async function importBundle(d: BundleDeps, b: unknown): Promise<ImportRes
         description: text(n, 'description'),
         body: text(n, 'body'),
         stages: text(n, 'stages'),
+        stacks: text(n, 'stacks'),
         enabled: bool(n.enabled, true),
       });
       nSkill++;
