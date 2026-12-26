@@ -56,6 +56,23 @@ const BEFORE = 3;
 const DAY = 86_400_000;
 const REVIEW_EVERY = 7 * DAY;
 
+/** 되짚어 볼 지난 점검의 수. 한 번 놓친 것도 다음 점검에서 다시 묻는다. */
+const LOOK_BACK = 3;
+
+/** 최근 점검이 찾은 「빠뜨린 내용」 가운데 그 뒤로 내린 적이 없는 것. traces 는 새것부터. */
+function openOmissions(traces: readonly TraceResult[]): Omission[] {
+  const open = new Map<string, Omission>();
+  for (const t of traces.slice(0, LOOK_BACK).reverse()) {
+    for (const s of t.settled ?? []) {
+      open.delete(s.what);
+    }
+    for (const o of t.omissions) {
+      open.set(o.what, o);
+    }
+  }
+  return [...open.values()];
+}
+
 /** 점검할 문장과 원고에서의 자리. */
 interface Target {
   readonly s: Sentence;
@@ -303,7 +320,7 @@ export class PaperService {
       return [{ s: m.sentences[at] as Sentence, at }];
     });
     let twins: Target[] = [];
-    const omissions = await atMain(this.#d.c, { projectId, root, name: 'check', sha: m.sha }, async (tree) => {
+    const { omissions, settled } = await atMain(this.#d.c, { projectId, root, name: 'check', sha: m.sha }, async (tree) => {
       for (let i = 0; i < todo.length; i += BATCH) {
         ctx.emit('INFO', `문장 ${todo.length}개 가운데 ${i + 1}번부터 확인합니다.`);
         await this.#batch(pass, ctx, m, todo.slice(i, i + BATCH), { snap, root, tree });
@@ -323,6 +340,7 @@ export class PaperService {
       problems: bad.length,
       left: view.counts.UNCHECKED,
       omissions,
+      settled,
     };
     store.finish(
       { ...pass, sha: m.sha, digest: m.digest },
@@ -410,9 +428,12 @@ export class PaperService {
     ctx: JobContext,
     m: Manuscript,
     at: { readonly snap: GovernanceSnapshot; readonly root: string; readonly tree: string },
-  ): Promise<readonly Omission[]> {
-    const { c } = this.#d;
-    let filed: readonly Omission[] | null = null;
+  ): Promise<Required<Pick<TraceResult, 'omissions' | 'settled'>>> {
+    const { c, store } = this.#d;
+    const earlier = openOmissions(
+      store.passes(pass.projectId, 'trace').flatMap((p) => (p.state === 'DONE' && p.trace !== null ? [p.trace] : [])),
+    );
+    let filed: Required<Pick<TraceResult, 'omissions' | 'settled'>> | null = null;
     await this.#agent(pass, ctx, at, {
       tools: ['file_omissions'],
       prompt: omissionsPrompt({
@@ -421,10 +442,22 @@ export class PaperService {
         verified: c.store.verifiedDigests(pass.projectId),
         runs: c.store.runs(pass.projectId, 2000),
         decisions: c.decisions.valid(pass.projectId),
+        earlier,
       }),
       host: {
-        fileOmissions: ({ omissions }) => {
-          filed = omissions;
+        fileOmissions: (input) => {
+          const answers = new Map(input.earlier.map((a) => [a.n, a]));
+          const left = earlier.flatMap((_, i) => (answers.has(i + 1) ? [] : [i + 1]));
+          if (left.length > 0) {
+            return `받지 않았습니다. 지난 점검이 찾은 것 가운데 답이 없는 번호: ${left.join(', ')}. earlier에 답을 더해 전부 다시 내세요.`;
+          }
+          filed = {
+            omissions: [...earlier.filter((_, i) => answers.get(i + 1)?.missing === true), ...input.omissions],
+            settled: earlier.flatMap((o, i) => {
+              const a = answers.get(i + 1);
+              return a === undefined || a.missing ? [] : [{ what: o.what, reason: a.reason }];
+            }),
+          };
           return '받았습니다. 이제 끝내면 됩니다.';
         },
       },

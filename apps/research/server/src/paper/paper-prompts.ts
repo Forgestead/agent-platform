@@ -1,5 +1,5 @@
 import type { GovernanceEntry } from '../api/harness.ts';
-import { RECOMMENDATION_LABELS, SEVERITY_LABELS } from '../api/paper.ts';
+import { type Omission, RECOMMENDATION_LABELS, SEVERITY_LABELS } from '../api/paper.ts';
 import type { HarnessDecisionRow, HarnessRunRow, PaperPassRow, ReferenceRow } from '../db/schema.ts';
 import { evidenceDigest } from '../harness/evidence-check.ts';
 import type { PaperFile, Sentence } from './manuscript.ts';
@@ -82,6 +82,8 @@ export function omissionsPrompt(input: {
   readonly verified: ReadonlySet<string>;
   readonly runs: readonly HarnessRunRow[];
   readonly decisions: readonly HarnessDecisionRow[];
+  /** 지난 점검이 찾았고 아직 내리지 않은 것. */
+  readonly earlier: readonly Omission[];
 }): string {
   const runs = input.runs.map(
     (r) =>
@@ -104,10 +106,15 @@ export function omissionsPrompt(input: {
             40_000,
           )
     }\n</정한 것과 버린 길>`,
+    input.earlier.length === 0
+      ? ''
+      : `<지난 점검이 찾은 것>\n${input.earlier.map((o, i) => `${i + 1}. ${o.what} (까닭: ${o.why})`).join('\n')}\n</지난 점검이 찾은 것>\n지난 점검이 찾은 것은 번호마다 원고에서 찾아보고 \`earlier\` 에 답한다. 같은 말이 둘이면 하나만 남긴다. \`omissions\` 에는 새로 찾은 것만 적는다.`,
     '볼 것: 주장에 어긋나는 결과를 적었는가, 되풀이한 횟수와 실패한 실행을 적었는가, 결과를 본 뒤에 바꾼 것을 적었는가, 결론이 통하지 않는 조건을 적었는가.',
     '근거 행렬의 수나 방향을 옮길 때는 그 항목이 가리키는 결과 파일을 열어 맞는지 확인한다. 둘이 다르면 결과 파일을 따른다. 한국어로 적는다.',
     '결론을 읽는 데 영향을 주는 것만 적는다. 사소한 시험 실행이나 오타로 멈춘 실행은 적지 않는다. 없으면 빈 목록으로 `file_omissions` 를 한 번 부른다.',
-  ].join('\n\n');
+  ]
+    .filter((p) => p !== '')
+    .join('\n\n');
 }
 
 /** 모의 심사는 투고본만 읽는다. 연구의 기록, 기준 문서, 지침을 하나도 주지 않는다. */

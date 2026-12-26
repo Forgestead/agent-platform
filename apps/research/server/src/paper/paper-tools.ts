@@ -36,8 +36,16 @@ const omission = z.object({
   why: text(600).describe('왜 독자가 알아야 하는가'),
   where: text(300).describe('어디에 적으면 되는가'),
 });
-export type OmissionInput = z.infer<typeof omission>;
-export const fileOmissionsShape = { omissions: z.array(omission).max(10) };
+const earlier = z.object({
+  n: z.number().int().positive().describe('지난 점검이 찾은 것의 번호'),
+  missing: z.boolean().describe('원고에 아직 없으면 true. 원고가 이제 적었거나, 틀린 지적이거나, 다른 번호와 같은 말이면 false'),
+  reason: text(600).describe('원고의 어디를 보고 그렇게 정했는지'),
+});
+export const fileOmissionsShape = {
+  omissions: z.array(omission).max(10).describe('새로 찾은 것만. 지난 점검이 찾은 것은 earlier 에서 답한다'),
+  earlier: z.array(earlier).max(60).default([]).describe('지난 점검이 찾은 것마다 하나씩. 받은 것이 없으면 빈 목록'),
+};
+export type OmissionsInput = z.infer<z.ZodObject<typeof fileOmissionsShape>>;
 
 const review = {
   summary: text(2000).describe('이 논문이 무엇을 주장하고 어떻게 보였는지, 읽고 이해한 대로'),
