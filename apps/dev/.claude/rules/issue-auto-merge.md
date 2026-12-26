@@ -33,6 +33,7 @@ paths:
 - `issue/automation.ts`: 설정.
 - `issue/automation-notes.ts`: 설정의 안내 글, 멈춘 저장소, 정책 변경 기록.
 - `issue/stats.ts`: 통계.
+- `issue/readiness.ts`: 자동화 추천(3.28.0).
 
 ## 설정
 
@@ -633,7 +634,24 @@ off/observe 는 경고만 하고 멈추지 않는다.
   - 「CI, 리뷰 통과 - 자동 병합 꺼짐 / 관찰 모드: 자동이었다면 병합, 보류 / 자동 병합 보류」가
     한 묶음이 되지 않게 하려는 것이다.
 
+## 자동화 추천
+
+`GET /api/issue-automation/readiness` 가 준다(3.28.0). 코드는 `issue/readiness.ts` 의 `automationReadiness` 다.
+설계 확인 자동과 자동 병합을 켜도 되는지, 사람이 한 확인의 기록으로 본다. **설정은 바꾸지 않는다.**
+
+- 설계: 확인할 점이 없던 설계안(hotfix 제외)을 사람이 그대로 승인했는가. `issue_session.design_check` 에 적는다.
+  - 처음 보여 준 설계안만 본다. 수정한 설계안을 승인해도 `changed` 로 둔다.
+  - 코멘트를 붙인 승인, 답하지 않고 중단한 것도 그대로 넘긴 것이 아니다.
+- 병합: 관찰 모드의 첫 평가가 「자동이었다면 병합」인 PR 을 그 커밋 그대로 사람이 병합했는가.
+  - 봇이 기준 브랜치를 합쳐 커밋이 바뀐 것도 그대로가 아닌 것으로 센다. 사람의 수정과 가릴 수 없어 엄한 쪽으로 둔다.
+- 스택이 같은 프로젝트끼리 묶는다. 스택은 분석을 시작할 때 `issue_session.stacks` 에 적는다. 찾지 못한 묶음은 추천하지 않는다.
+- 묶음마다 최근 10건이 모두 그대로여야 기준을 넘는다. 두 설정이 설치 전체에 하나라서, 모든 묶음이 넘어야 추천한다.
+- 품질 시험(`issue:eval`)의 점수는 쓰지 않는다. 예제 저장소와 다른 모델로 잰 값이라 이 설치의 결과를 말해 주지 않는다.
+- 시험: `issue-readiness`, `issue-automation`, 웹 `readiness`, e2e TC-052.
+
 ## 열
+
+`stacks`, `design_check` 는 마이그레이션 `0011_add_automation_readiness` 가 더했다.
 
 마이그레이션 `0004_auto_merge` 가 더한 열이다.
 

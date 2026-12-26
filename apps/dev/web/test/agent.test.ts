@@ -106,6 +106,8 @@ function session(over: Partial<IssueSessionView> = {}): IssueSessionView {
     mergeGate: null,
     mergeAttemptKind: null,
     prOpenedAt: null,
+    stacks: null,
+    designCheck: null,
     createdAt: iso(T0),
     updatedAt: iso(T0 + 60_000),
     waiting: true,

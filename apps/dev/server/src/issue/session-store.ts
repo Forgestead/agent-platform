@@ -133,6 +133,8 @@ export class IssueSessionStore {
         mergeGate: null,
         mergeAttemptKind: null,
         prOpenedAt: null,
+        stacks: null,
+        designCheck: null,
         issueTitle: title,
         updatedAt: new Date(this.#now()),
       })
@@ -299,6 +301,8 @@ export class IssueSessionStore {
         mergeGate: s.mergeGate,
         mergeAttemptKind: s.mergeAttemptKind,
         prOpenedAt: s.prOpenedAt,
+        stacks: s.stacks,
+        designCheck: s.designCheck,
         issueTitle: s.issueTitle,
         updatedAt: at,
       })
@@ -354,6 +358,8 @@ const COLUMNS = {
   mergeGate: issueSession.mergeGate,
   mergeAttemptKind: issueSession.mergeAttemptKind,
   prOpenedAt: issueSession.prOpenedAt,
+  stacks: issueSession.stacks,
+  designCheck: issueSession.designCheck,
   createdAt: issueSession.createdAt,
   updatedAt: issueSession.updatedAt,
 } as const;

@@ -6,6 +6,7 @@ import type { Hono } from 'hono';
 import type { AutoMergeMode } from '../api/agent.ts';
 import type { ActionResult } from '../api/common.ts';
 import type {
+  AutomationReadiness,
   ConventionDraftView,
   IssueAutomationStats,
   IssueAutomationView,
@@ -47,6 +48,7 @@ export interface IssueSettingsDeps {
   readonly policy: MergePolicyLog;
   /** 이슈 자동화 통계(`issue/stats.ts` 의 `automationStats` — 조립이 DB 와 지금 시각을 묶는다). */
   readonly stats: (days: number) => IssueAutomationStats;
+  readonly readiness: () => AutomationReadiness;
 }
 
 const DESIGN_ON = '설계 확인 자동 켬 — 「## 확인 필요」가 없음인 설계안은 묻지 않고 수정을 시작합니다(hotfix·재설계 제외, 다음 설계안부터)';
@@ -241,6 +243,8 @@ export function issueSettingsRoutes(d: IssueSettingsDeps): (app: Hono) => void {
       const days = parseStatsDays((await Params.of(c.req.raw)).text('days'));
       return c.json(d.stats(days) satisfies IssueAutomationStats);
     });
+
+    app.get('/api/issue-automation/readiness', (c) => c.json(d.readiness() satisfies AutomationReadiness));
 
     /**
      * 켜고 끄기(`on`) 또는 값 칸(`value` — 숫자와 리뷰 수준·자동 병합 모드·위험 경로 글), 재개(`project`). 응답은 `{ok, result}` —

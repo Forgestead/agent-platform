@@ -61,6 +61,10 @@ export interface IssueSessionView {
   readonly mergeAttemptKind: string | null;
   /** PR 을 올린 시각 */
   readonly prOpenedAt: string | null;
+  /** 작업트리에서 찾은 기술 스택(쉼표 구분) */
+  readonly stacks: string | null;
+  /** 확인할 점이 없던 설계안의 처리(clear·approved·changed) */
+  readonly designCheck: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
   /** 사람의 확인을 기다린다(DESIGN_WAIT·REVIEW_WAIT·MERGE_WAIT) */

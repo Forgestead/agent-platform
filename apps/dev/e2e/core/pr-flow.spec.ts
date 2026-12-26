@@ -209,6 +209,8 @@ function session(state: FakeState): Record<string, unknown> {
     mergeGate: null,
     mergeAttemptKind: null,
     prOpenedAt: new Date(STARTED + 1000 * 60_000).toISOString(),
+    stacks: null,
+    designCheck: null,
     ...state.extra,
   };
 }

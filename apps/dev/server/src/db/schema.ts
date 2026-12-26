@@ -102,6 +102,14 @@ export const issueSession = sqliteTable(
     mergeAttemptKind: text('merge_attempt_kind'),
     /** PR 을 올린 시각(PUSHING 에서 PR 을 만든 뒤 한 번) — 관문의 정책 시각 비교·통계의 기간 기준 */
     prOpenedAt: time('pr_opened_at'),
+    // ---- 자동화 추천의 기록(3.28.0, `issue/readiness.ts`)
+    /** 작업트리에서 찾은 기술 스택(쉼표 구분). 찾지 못했으면 빈 글, 옛 행은 NULL */
+    stacks: text('stacks'),
+    /**
+     * 확인할 점이 없던 설계안을 사람이 어떻게 했나: clear(확인을 기다림) · approved(그대로 승인) · changed(지시를 더하거나 수정하게 함).
+     * NULL 은 견줄 것이 없음(확인할 점이 있던 설계안, hotfix, 묻지 않고 넘김, 옛 행)
+     */
+    designCheck: text('design_check'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

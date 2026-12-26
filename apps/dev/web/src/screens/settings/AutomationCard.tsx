@@ -7,6 +7,7 @@ import { Gear } from '../../ui/icons.tsx';
 import { toast } from '../../ui/toast.tsx';
 import { rangeValue } from './auto-merge.ts';
 import { AutoMergeSection } from './AutoMerge.tsx';
+import { Readiness } from './Readiness.tsx';
 
 /**
  * 리뷰 확인 자동이 돌지 않는 설치의 안내(PASS 판정이 생기지 않는다). 둘 다 켜져 있으면 null.
@@ -371,6 +372,7 @@ export function AutomationCard({ reload }: { readonly reload: number }) {
         줍니다.
       </div>
       <AutoMergeSection info={info} busy={busy} act={act} />
+      <Readiness info={info} />
     </section>
   );
 }

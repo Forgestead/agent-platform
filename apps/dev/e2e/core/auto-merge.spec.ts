@@ -67,6 +67,23 @@ test('TC-052 이슈 자동화의 자동 병합 절: 모드(켬은 확인)·숫�
         return json(route, { ok: false, result: `모르는 항목 ${form.which}` });
     }
   });
+  await page.route(/\/api\/issue-automation\/readiness(\?|$)/, (route) =>
+    json(route, {
+      needed: 10,
+      days: 180,
+      groups: [
+        {
+          stacks: ['java', 'spring', 'mybatis'],
+          projects: ['acme/shop', `acme/${LONG_WORD}`],
+          design: { total: 10, asIs: 10, ready: true },
+          merge: { total: 10, asIs: 8, ready: false },
+        },
+        { stacks: [], projects: ['acme/docs'], design: { total: 10, asIs: 10, ready: false }, merge: { total: 0, asIs: 0, ready: false } },
+      ],
+      design: false,
+      merge: false,
+    }),
+  );
   const statsUrls: string[] = [];
   await page.route(/\/api\/issue-automation\/stats(\?|$)/, (route) => {
     statsUrls.push(route.request().url());
@@ -203,6 +220,10 @@ test('TC-052 이슈 자동화의 자동 병합 절: 모드(켬은 확인)·숫�
   await expect(stats.locator('tr[data-key="waiting"] li').nth(1)).toContainText(XSS);
   await expect(stats.locator('img, script, svg, a, iframe')).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as { __pwned?: unknown }).__pwned)).toBeUndefined();
+  const ready = ui.locator('#readySec');
+  await expect(ready.locator('#readyAdvice')).toContainText('설계 확인 자동: 아직 추천하지 않습니다.');
+  await expect(ready.locator('[data-stacks="java,spring,mybatis"]')).toContainText('PR 병합: 최근 10건 중 2건은 그대로 넘기지 않음');
+  await expect(ready.locator('[data-stacks=""]')).toContainText('스택을 찾지 못해 추천하지 않음');
   await shot(page, testInfo, 'auto-merge');
 
   // Every block open (fixed list, statistics) at 390px: no horizontal page scroll.

@@ -100,6 +100,7 @@ PR_REVIEWING, PR_FIXING, MERGING 은 칸을 쥔다.
 | `session-chat.ts`  | 작업 중 대화                     |
 | `message-store.ts` | `issue_message`                  |
 | `stats.ts`         | 이슈 자동화 통계, 읽기 전용 질의 |
+| `readiness.ts`     | 자동화 추천, 읽기 전용 질의      |
 | `scheduler.ts`     | 스캔, 확인 재촉, PR 확인         |
 
 `github-client.ts`, `git-runner.ts`, `prompts.ts` 도 협력 객체다.
