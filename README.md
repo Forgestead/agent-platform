@@ -37,7 +37,7 @@
 
 1. [릴리스](https://github.com/Forgestead/agent-platform/releases?q=platform-v)에서 내 PC 에 맞는 `agent-platform` 실행 파일을 받습니다.
 2. 실행하고 브라우저에서 http://127.0.0.1:8700/ 을 엽니다.
-3. 「플랫폼」에서 쓸 것을 설치합니다.
+3. 「설정」의 「플랫폼」에서 쓸 것을 설치합니다.
 
 macOS, Linux, Windows 를 지원합니다. 받는 법과 첫 실행의 보안 경고는 [설치 안내](apps/platform/server/release/INSTALL.md)에 있습니다.
 

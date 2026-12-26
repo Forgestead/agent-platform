@@ -97,9 +97,11 @@ function shellApi({ supervisor, overview, search, receivers, pacer, claude, mobi
     return c.json(installer.view());
   });
   app.route('/api/mobile', mobile);
-  for (const path of ['/', '/search', '/notices', '/mobile', '/platforms', '/settings']) {
+  for (const path of ['/', '/search', '/notices', '/mobile', '/settings']) {
     app.get(path, (c) => shellPage(c.req.raw));
   }
+  // 0.22.0 에 「플랫폼」 화면을 설정으로 합쳤다. 즐겨찾기와 저장된 알림의 옛 주소를 잇는다
+  app.get('/platforms', (c) => c.redirect('/settings'));
   app.get('/app/*', async (c) => (await shellFile(c.req.path, c.req.raw)) ?? c.notFound());
   app.notFound((c) => c.json(errorBody('없는 주소입니다.'), 404));
   app.onError((e, c) => errorResponse(e, c.req.method, c.req.path));

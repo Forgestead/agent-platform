@@ -38,6 +38,7 @@ cd apps/platform/server && bun run build && ./dist/agent-platform --check   # �
   비정상 종료)은 틀이 `<틀 홈>/notices.json` 에 남긴다. 꺼진 플랫폼은 마지막으로 받은 알림, 아이콘, 색을 보인다.
 - 플랫폼에 딸리지 않은 것(테마, Claude Code 상태, 사용량, 버전, 알림)은 틀의 화면에 둔다. 플랫폼은 통합 틀 안에서 그것을 그리지 않는다.
 - Claude Code 상태(`server/src/claude.ts`)는 `claude auth status` 로만 본다. 인증 파일이나 키체인을 읽지 않고, 이메일은 화면에 넘기지 않는다.
+- 플랫폼의 설치와 활성화는 설정 화면의 첫 묶음 「플랫폼」에 있다. 왼쪽 메뉴에 따로 두지 않는다. 옛 주소 `/platforms` 는 `/settings` 로 보낸다.
 - 켜고 끄는 API 는 화면에서 온 요청만 받는다. 플랫폼 안에서 도는 Claude 가 다른 플랫폼을 끄지 못하게 하려는 것이다.
 - 한 번도 뜨지 못한 플랫폼은 다시 띄우지 않는다. 떠 있다가 죽은 것만 간격을 늘려 다시 띄운다.
 - 자동 진행의 배분(`server/src/pace/`)은 플랫폼에 시키지 않고 알림 폴더의 `pace.json` 에 적기만 한다. 플랫폼은 새 자동 작업 앞에서 그것을
