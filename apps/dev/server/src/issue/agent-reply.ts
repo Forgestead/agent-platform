@@ -164,6 +164,10 @@ export class AgentReply {
     const approve = APPROVE.has(key);
     try {
       if (s.state === DESIGN_WAIT) {
+        if (s.designCheck !== null) {
+          // 저장은 바로 뒤의 상태 전이가 함께 한다
+          s.designCheck = approve && note === null && s.designCheck !== 'changed' ? 'approved' : 'changed';
+        }
         if (approve) {
           await this.#c.fix.fix(s, null, note);
         } else {

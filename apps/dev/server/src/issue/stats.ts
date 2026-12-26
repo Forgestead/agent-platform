@@ -22,7 +22,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** 까닭을 적지 않은 병합 대기 */
 const NO_REASON = '(까닭 없음)';
 /** 사람이 병합한 것(관찰 통계의 「그중 사람이 실제로 병합함」) */
-const HUMAN_KINDS: ReadonlySet<string> = new Set(['human_button', 'human_github', 'unexpected']);
+export const HUMAN_KINDS: ReadonlySet<string> = new Set(['human_button', 'human_github', 'unexpected']);
 
 /** `?days=` — 비었거나 숫자가 아니면 30, 정수로 자르고 1~365 로 맞춘다. */
 export function parseStatsDays(text: string | null | undefined): number {
@@ -69,8 +69,10 @@ export function waitReasonGroup(reason: string | null | undefined): string {
 }
 
 /** 관문 평가(`MergeGateView`) 중 통계가 읽는 것. 모양이 틀리면 null. */
-interface GateRead {
+export interface GateRead {
   readonly mode: 'observe' | 'on';
+  /** 첫 평가의 PR head */
+  readonly firstHead: string;
   /** 첫 평가의 판정(`first` 가 없으면 이 평가가 첫 평가) */
   readonly firstWouldMerge: boolean;
   /** 이 평가가 첫 평가인가 — 항목(`items`)은 마지막 평가의 것이라 첫 평가일 때만 걸린 항목으로 센다 */
@@ -79,7 +81,7 @@ interface GateRead {
   readonly held: readonly string[];
 }
 
-function readGate(text: string | null): GateRead | null {
+export function readGate(text: string | null): GateRead | null {
   if (text === null || text.trim() === '') {
     return null;
   }
@@ -93,7 +95,12 @@ function readGate(text: string | null): GateRead | null {
     return null;
   }
   const g = v as Record<string, unknown>;
-  if ((g.mode !== 'observe' && g.mode !== 'on') || typeof g.wouldMerge !== 'boolean' || !Array.isArray(g.items)) {
+  if (
+    (g.mode !== 'observe' && g.mode !== 'on') ||
+    typeof g.wouldMerge !== 'boolean' ||
+    typeof g.headSha !== 'string' ||
+    !Array.isArray(g.items)
+  ) {
     return null;
   }
   const held: string[] = [];
@@ -110,12 +117,13 @@ function readGate(text: string | null): GateRead | null {
     }
   }
   if (g.first === undefined || g.first === null) {
-    return { mode: g.mode, firstWouldMerge: g.wouldMerge, isFirst: true, held };
+    return { mode: g.mode, firstHead: g.headSha, firstWouldMerge: g.wouldMerge, isFirst: true, held };
   }
-  if (typeof g.first !== 'object' || typeof (g.first as Record<string, unknown>).wouldMerge !== 'boolean') {
+  const first = g.first as Record<string, unknown>;
+  if (typeof first !== 'object' || typeof first.wouldMerge !== 'boolean' || typeof first.headSha !== 'string') {
     return null;
   }
-  return { mode: g.mode, firstWouldMerge: (g.first as { wouldMerge: boolean }).wouldMerge, isFirst: false, held };
+  return { mode: g.mode, firstHead: first.headSha, firstWouldMerge: first.wouldMerge, isFirst: false, held };
 }
 
 /** 리뷰 지적(JSON 배열)을 센다. 배열이 아니면 null(그 회차의 지적은 건너뛴다 — 회차는 센다). 범위 안 지적만 센다. */

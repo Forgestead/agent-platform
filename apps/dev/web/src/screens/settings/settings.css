@@ -134,6 +134,8 @@
 .scr-settings .amPzHead .sp { flex: 1; }
 .scr-settings .amWhy { overflow-wrap: anywhere; white-space: pre-wrap; }
 .scr-settings .amPz .amWhy { margin-top: 4px; color: var(--text2); font-size: 12.5px; }
+.scr-settings .rdRow { padding: 8px 0; font-size: 13px; overflow-wrap: anywhere; }
+.scr-settings .rdRow + .rdRow { border-top: 1px solid var(--line); }
 .scr-settings .amStats { margin: 14px 0 4px; font-size: 13px; }
 .scr-settings .amStats > summary { cursor: pointer; font-weight: 600; }
 .scr-settings .amStatsBody { margin-top: 8px; }

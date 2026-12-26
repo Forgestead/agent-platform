@@ -18,6 +18,7 @@ import type { ResearchBranches, ResearchOptions, ResearchSubmitResult, ResearchT
 import type {
   AgentModels,
   AgentModelsInfo,
+  AutomationReadiness,
   BundleImportResult,
   ConventionDraftView,
   DoctorReport,
@@ -320,6 +321,7 @@ export const api = {
   /** 「예상하지 못한 병합」으로 멈춘 저장소의 자동 병합 다시 켜기 */
   resumeMerge: (project: string) => postForm<ActionResult>('/api/issue-automation', { which: 'mergeResume', project }),
   /** 자동 병합 관문의 통계(3.7.0, 기간 1~365일 — PR 을 올린 시각 기준) */
+  automationReadiness: () => getJson<AutomationReadiness>('/api/issue-automation/readiness'),
   issueAutomationStats: (days: number) => getJson<IssueAutomationStats>(`/api/issue-automation/stats?days=${days}`),
   /** 대상 프로젝트 한 개의 설정(개발·배포 브랜치·검사 명령·병합 방식·배포 브랜치로도 자동 병합). */
   projectSettings: {

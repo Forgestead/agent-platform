@@ -49,6 +49,7 @@ import { SessionMessageStore } from '../issue/message-store.ts';
 import { IssueNotifier } from '../issue/notifier.ts';
 import { IssueProjects } from '../issue/projects.ts';
 import { IssuePrompts } from '../issue/prompts.ts';
+import { automationReadiness } from '../issue/readiness.ts';
 import { IssueReferences } from '../issue/references.ts';
 import { PrReviewStore } from '../issue/review-store.ts';
 import { IssueScheduler } from '../issue/scheduler.ts';
@@ -355,6 +356,7 @@ export function createServices(given: AppConfig, database: AppDatabase, options:
         createPr: config.issue.createPr,
         policy: mergePolicy,
         stats: (days) => automationStats(db, days, new Date()),
+        readiness: () => automationReadiness(db, new Date()),
       }),
       researchRoutes(research),
       routineRoutes(routines),

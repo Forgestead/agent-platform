@@ -53,6 +53,8 @@ const session = (state: string) => ({
   mergeGate: null,
   mergeAttemptKind: null,
   prOpenedAt: null,
+  stacks: null,
+  designCheck: null,
   createdAt: NOW,
   updatedAt: NOW,
   waiting: false,

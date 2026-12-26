@@ -2,6 +2,7 @@ import { log } from '@forgestead/agent-core/log.ts';
 
 import { type RunResult, UsageLimitError } from '../agent/coding-agent.ts';
 import { errorText } from '../ops/alerts.ts';
+import { detectStacks } from '../skill/stacks.ts';
 import type { AgentContext } from './agent-context.ts';
 import { ERROR, GIT, INFO, REPLY, STATE } from './event-bus.ts';
 import { messageOf, PFX } from './pr-shared.ts';
@@ -35,6 +36,7 @@ export class AgentAnalyze {
         this.#c.saveIfStateUnchanged(s);
         autoText = await this.#designMessage(s, r.text, true);
       } else {
+        s.designCheck = this.#clearDesign(s, r.text) ? 'clear' : null;
         this.#c.toWait(s, DESIGN_WAIT);
         this.#c.notifyWait(await this.#designMessage(s, r.text));
       }
@@ -151,6 +153,7 @@ export class AgentAnalyze {
       return;
     }
     s.state = READY; // 전이 기록의 from 상태
+    s.designCheck = this.#clearDesign(s, s.designText ?? '') ? 'clear' : null;
     this.#c.toWait(s, DESIGN_WAIT);
     events.emit(id, INFO, '선분석 결과 제시 — 사용자 확인 대기');
     this.#c.notifyWait(await this.#designMessage(s, s.designText ?? ''));
@@ -179,7 +182,12 @@ export class AgentAnalyze {
 
   /** 설계 확인 자동인지: 켜져 있고 hotfix 가 아니며 설계안의 「## 확인 필요」가 비었거나 「없음」. 재설계(reviseDesign)는 부르지 않는다. */
   #autoDesign(s: IssueSession, design: string): boolean {
-    return this.#c.d.automation.autoDesign() && s.workType !== 'hotfix' && designNeedsNoConfirm(design);
+    return this.#c.d.automation.autoDesign() && this.#clearDesign(s, design);
+  }
+
+  /** 설계 확인 자동의 대상이 되는 설계안인가(꺼져 있어도 본다. 추천의 기록이 쓴다). */
+  #clearDesign(s: IssueSession, design: string): boolean {
+    return s.workType !== 'hotfix' && designNeedsNoConfirm(design);
   }
 
   /** 설계 확인을 자동으로 넘긴다. 그 사이 중단을 눌렀으면 중단하고, 아니면 설계 승인과 같은 첫 수정을 한다. */
@@ -214,6 +222,7 @@ export class AgentAnalyze {
     events.emit(id, GIT, `소스 준비: fetch → origin/${base} 기준 세션 worktree 생성 (이슈 #${s.issueNumber})`);
     await git.prepare(p.path, p.httpUrl, base, s.issueNumber);
     await refs.ensureReferences(s, is.description);
+    s.stacks = [...(await detectStacks(this.#c.dirOf(s)))].join(',');
     const notes = await this.#safeNotes(p.path, s.issueNumber);
     const hasDocs = await this.#c.d.docs.prepare(s, this.#c.dirOf(s));
 

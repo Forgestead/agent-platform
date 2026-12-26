@@ -326,6 +326,33 @@ export interface IssueAutomationView {
   readonly autoMergeNote: string | null;
 }
 
+export interface ReadinessCount {
+  /** 최근 기록(상한 `needed`)의 수 */
+  readonly total: number;
+  /** 그중 사람이 그대로 넘긴 수 */
+  readonly asIs: number;
+  /** 기록이 `needed` 만큼 있고 모두 그대로 넘겼다 */
+  readonly ready: boolean;
+}
+
+/** `GET /api/issue-automation/readiness`: 자동으로 넘겨도 되는지 사람이 한 확인의 기록으로 본다. 설정은 바꾸지 않는다. */
+export interface AutomationReadiness {
+  /** 추천에 필요한 기록 수 */
+  readonly needed: number;
+  readonly days: number;
+  /** 같은 스택의 프로젝트끼리 묶는다 */
+  readonly groups: readonly {
+    /** 비었으면 스택을 찾지 못한 프로젝트. 추천하지 않는다 */
+    readonly stacks: readonly string[];
+    readonly projects: readonly string[];
+    readonly design: ReadinessCount;
+    readonly merge: ReadinessCount;
+  }[];
+  /** 이 기간의 모든 묶음이 기준을 넘었는가. 설정이 모든 프로젝트에 함께 적용되기 때문이다 */
+  readonly design: boolean;
+  readonly merge: boolean;
+}
+
 /** `GET /api/issue-automation/stats?days=30`(1~365) — 자동 병합 관문의 통계(3.7.0). 기간 기준은 PR 을 올린 시각 */
 export interface IssueAutomationStats {
   readonly days: number;

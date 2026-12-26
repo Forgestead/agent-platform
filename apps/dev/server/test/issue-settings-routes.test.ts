@@ -10,6 +10,7 @@ import { issueAutomation } from '../src/issue/automation.ts';
 import { mergePolicyLog } from '../src/issue/automation-notes.ts';
 import { RISK_PATHS_BUILTIN } from '../src/issue/merge-risk.ts';
 import { IssueProjects } from '../src/issue/projects.ts';
+import { automationReadiness } from '../src/issue/readiness.ts';
 import { IssueSessionStore } from '../src/issue/session-store.ts';
 import { automationStats } from '../src/issue/stats.ts';
 import { VerifyService } from '../src/issue/verify.ts';
@@ -54,6 +55,7 @@ function setup(opts: { createPr?: boolean; enabled?: boolean } = {}) {
     createPr: opts.createPr ?? true,
     policy,
     stats: (days) => automationStats(db, days, NOW),
+    readiness: () => automationReadiness(db, NOW),
   });
   const handler = createHandler(config, { routes: [routes] });
   const call = async (method: string, path: string, form?: Record<string, string>, headers: Record<string, string> = {}) => {

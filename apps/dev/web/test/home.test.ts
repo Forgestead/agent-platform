@@ -46,6 +46,8 @@ const session = (id: number, state: string, over: Partial<IssueSessionView> = {}
   mergeGate: null,
   mergeAttemptKind: null,
   prOpenedAt: null,
+  stacks: null,
+  designCheck: null,
   createdAt: '',
   updatedAt: '',
   waiting: state.endsWith('_WAIT'),

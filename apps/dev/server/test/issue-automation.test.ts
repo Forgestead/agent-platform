@@ -97,6 +97,31 @@ describe('설계 확인 자동', () => {
     expect(h.notifications.recent().find((n) => n.title.startsWith('설계안(자동 진행)'))!.level).toBe('info');
   });
 
+  test('꺼져 있으면 확인할 점이 없던 설계안을 사람이 어떻게 했는지 남긴다', async () => {
+    const after = async (design: string, ...answers: string[]) => {
+      const h = setup();
+      h.agent.script.push(result(design), result(SUMMARY), PASS);
+      await scanAndSettle(h);
+      const before = h.session(1).designCheck;
+      for (const answer of answers) {
+        await reply(h, answer);
+      }
+      return [before, h.session(1).designCheck];
+    };
+    expect(await after(DESIGN, '진행')).toEqual(['clear', 'approved']);
+    expect(await after(DESIGN, '진행: 로그도 남겨 주세요')).toEqual(['clear', 'changed']);
+    expect(await after(ASK, '진행')).toEqual([null, null]);
+    expect(await after(HOTFIX)).toEqual([null, null]);
+
+    // 수정한 설계안을 그대로 승인해도 처음 설계안은 그대로 넘긴 것이 아니다
+    const h = setup();
+    h.agent.script.push(result(DESIGN), result(DESIGN), result(SUMMARY), PASS);
+    await scanAndSettle(h);
+    await reply(h, '피드백: API는 그대로 두세요');
+    await reply(h, '진행');
+    expect(h.session(1).designCheck).toBe('changed');
+  });
+
   test('확인할 점이 있으면 켜도 묻는다', async () => {
     const h = setup();
     h.automation.setAutoDesign(true);

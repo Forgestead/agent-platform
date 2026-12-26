@@ -318,7 +318,7 @@ id 와 클래스는 옛 화면과 같게 둔다. e2e 가 같은 선택자로 보
 - `PortsCard.tsx`: 연동.
 - `AgentCard.tsx`: 모델.
 - `ProjectsCard.tsx`: 대상 프로젝트. 프로젝트 설정 칸은 `ProjectSettings.tsx`.
-- `AutomationCard.tsx`: 「이슈 자동화」. 자동 병합 절은 `AutoMerge.tsx`.
+- `AutomationCard.tsx`: 「이슈 자동화」. 자동 병합 절은 `AutoMerge.tsx`, 자동화 추천은 `Readiness.tsx`.
 - `SkillsCard.tsx`
 - `McpCard.tsx`
 
