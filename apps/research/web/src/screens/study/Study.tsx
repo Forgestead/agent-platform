@@ -1,5 +1,3 @@
-import { AppLink } from '../../ui/bits.tsx';
-import { Back } from '../../ui/icons.tsx';
 import { Attempts } from './Attempts.tsx';
 import { Journal } from './Journal.tsx';
 import { MapView } from './MapView.tsx';
@@ -20,12 +18,7 @@ export function Study({
 }) {
   return (
     <div className="wrap sd">
-      <div className="screen-h">
-        <AppLink href="/" className="btn sm ghost">
-          <Back size={14} /> 현황
-        </AppLink>
-        <StudyNav current={view} />
-      </div>
+      <StudyNav current={view} />
       {view === 'map' ? <MapView projectId={projectId} /> : null}
       {view === 'journal' ? <Journal projectId={projectId} month={month} /> : null}
       {view === 'paper' ? <Paper projectId={projectId} /> : null}

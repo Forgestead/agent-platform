@@ -14,7 +14,6 @@
 .ov-actions { display: flex; gap: 8px; flex: none; }
 @media (max-width: 760px) { .ov-head { flex-direction: column; align-items: stretch; } .ov-actions { justify-content: flex-end; } }
 
-.ov-nav { margin: -4px 0; }
 .stagebar { padding: 14px 18px 16px; }
 .sb-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 12.5px; font-weight: 700; color: var(--text2); margin-bottom: 10px; }
 .sb-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; }
