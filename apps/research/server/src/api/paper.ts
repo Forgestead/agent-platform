@@ -70,7 +70,10 @@ export interface TraceResult {
   readonly problems: number;
   /** 끝내지 못해 남은 문장. */
   readonly left: number;
+  /** 지난 점검이 찾았고 아직 원고에 없는 것도 든다. */
   readonly omissions: readonly Omission[];
+  /** 지난 점검이 찾은 것 가운데 이번에 내린 것. 0.35.2 앞의 기록에는 없다. */
+  readonly settled?: readonly { readonly what: string; readonly reason: string }[];
 }
 
 export const SEVERITIES = ['critical', 'major', 'minor'] as const;

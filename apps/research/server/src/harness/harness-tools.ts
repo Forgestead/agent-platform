@@ -24,7 +24,7 @@ import {
   checkSentencesShape,
   fileOmissionsShape,
   fileReviewShape,
-  type OmissionInput,
+  type OmissionsInput,
   type ReviewInput,
   type SentenceInput,
 } from '../paper/paper-tools.ts';
@@ -105,7 +105,7 @@ export interface HarnessToolHost {
   /** 관문의 확인 자료. */
   fileGate(input: GateBrief): string;
   checkSentences(input: { readonly sentences: readonly SentenceInput[] }): string;
-  fileOmissions(input: { readonly omissions: readonly OmissionInput[] }): string;
+  fileOmissions(input: OmissionsInput): string;
   fileReview(input: ReviewInput): string;
   /** 투고처의 규정. */
   fileVenue(input: VenueInput): string;

@@ -395,3 +395,42 @@ test('지난 점검에서 문제로 적은 문장은 그 까닭을 함께 주고
   expect(replies[0]).toContain('지난 점검에서 문제로 적은 문장입니다');
   expect(replies[1]).toContain('1개를 받았습니다');
 });
+
+test('지난 점검이 찾은 빠뜨린 내용은 다음 점검에 함께 주고, 답 없이 사라지지 않는다', async () => {
+  const s = await setup({ 'paper/main.md': '이 논문은 정책을 비교한다.\n' });
+  const o = (what: string) => ({ what, why: '결과의 뜻이 달라진다', where: '한계 절' });
+  const asked: string[] = [];
+  const replies: string[] = [];
+  const file =
+    (input: unknown): Turn =>
+    async (request, tools) => {
+      asked.push(request.prompt);
+      replies.push(JSON.stringify(await tools.call('mcp__harness__file_omissions', input as Record<string, unknown>)));
+    };
+  s.r.respond(
+    roles({
+      tracer: [check([{}])],
+      omissions: [
+        file({ omissions: [o('버린 셀 두 개'), o('늘린 반복')], earlier: [] }),
+        async (request, tools) => {
+          await file({ omissions: [], earlier: [] })(request, tools);
+          const earlier = [
+            { n: 1, missing: false, reason: '한계 절이 적었다' },
+            { n: 2, missing: true, reason: '원고에 없다' },
+          ];
+          await file({ omissions: [o('데이터 공백')], earlier })(request, tools);
+        },
+        file({ omissions: [], earlier: [1, 2].map((n) => ({ n, missing: true, reason: '원고에 없다' })) }),
+      ],
+    }),
+  );
+  const found = async () => (await s.run('trace')).trace?.result?.omissions.map((x) => x.what);
+  expect(await found()).toEqual(['버린 셀 두 개', '늘린 반복']);
+  expect(asked[0]).not.toContain('지난 점검이 찾은 것');
+  expect(await found()).toEqual(['늘린 반복', '데이터 공백']);
+  expect(replies[1]).toContain('답이 없는 번호: 1, 2');
+  // 내린 것은 앞 점검의 기록에 남아 있어도 다시 묻지 않는다
+  expect(await found()).toEqual(['늘린 반복', '데이터 공백']);
+  expect(asked[3]).toContain('1. 늘린 반복');
+  expect(asked[3]).not.toContain('버린 셀 두 개');
+});
