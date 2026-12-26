@@ -171,3 +171,10 @@
 
 /* GitHub 연결 */
 .scr-settings .ghSteps { margin: 10px 0; padding-left: 20px; display: grid; gap: 4px; font-size: 13px; color: var(--text2); overflow-wrap: anywhere; }
+.scr-settings .ghSteps b, .scr-settings .ghSteps + .hint b { color: var(--text); font-weight: 700; }
+.scr-settings .ghPerms { list-style: none; margin: 8px 0 4px; padding: 0; display: grid; gap: 6px; }
+.scr-settings .ghPerms > li { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.scr-settings .ghPerms > li.must { border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
+.scr-settings .ghPerms .use, .scr-settings .ghPerms .names { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.scr-settings .ghPerms .names b { padding: 2px 8px; border: 1px solid var(--line2); border-radius: 6px; }
+.scr-settings .ghPerms .access { margin-left: 4px; color: var(--text); font-weight: 600; }

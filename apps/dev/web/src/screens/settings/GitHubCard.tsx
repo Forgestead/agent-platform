@@ -11,6 +11,18 @@ import { sectionHash } from './sections.ts';
 const NEW_TOKEN = 'https://github.com/settings/personal-access-tokens/new';
 const CLASSIC_TOKEN = 'https://github.com/settings/tokens/new?scopes=repo&description=Dev%20Agent';
 
+/** fine-grained 토큰에 줄 권한. 이름과 값은 GitHub 화면에 나오는 그대로다. 설치 점검의 안내(`ops/github-check.ts`)와 같게 둔다. */
+const TOKEN_PERMISSIONS: readonly {
+  readonly use: string;
+  readonly required: boolean;
+  readonly names: readonly string[];
+  readonly access: 'Read and write' | 'Read-only';
+}[] = [
+  { use: '이슈 처리와 PR 생성', required: true, names: ['Contents', 'Issues', 'Pull requests'], access: 'Read and write' },
+  { use: 'PR 뒤 자동화', required: false, names: ['Actions', 'Commit statuses'], access: 'Read-only' },
+  { use: '현황의 배포와 보안 알림', required: false, names: ['Actions', 'Deployments', 'Dependabot alerts'], access: 'Read-only' },
+];
+
 /** 연결 상태 한 줄. 확인이 끝나기 전에는 저장 여부만 말한다. */
 export function connectionLine(
   view: GitHubConnectionView,
@@ -145,11 +157,27 @@ export function GitHubCard() {
                   <a href={NEW_TOKEN} target="_blank" rel="noopener">
                     GitHub에서 토큰 만들기
                   </a>
-                  를 열고 Resource owner에서 저장소의 소유자(개인 계정 또는 조직)를, Repository access에서 All repositories를 선택합니다.
+                  를 열고 <b>Resource owner</b>에서 저장소의 소유자(개인 계정 또는 조직)를, <b>Repository access</b>에서{' '}
+                  <b>All repositories</b>를 선택합니다.
                 </li>
                 <li>
-                  Permissions에서 Contents, Issues, Pull requests를 Read and write로 설정합니다. PR 뒤 자동화를 쓰려면 Actions와 Commit
-                  statuses를, 현황에서 배포와 보안 알림을 보려면 Actions, Deployments, Dependabot alerts를 Read-only로 추가합니다.
+                  <b>Permissions</b>에서 아래 권한을 추가합니다.
+                  <ul className="ghPerms" id="ghPerms">
+                    {TOKEN_PERMISSIONS.map((g) => (
+                      <li key={g.use} className={g.required ? 'must' : undefined}>
+                        <div className="use">
+                          <span className={g.required ? 'badge ok' : 'badge gray'}>{g.required ? '필수' : '선택'}</span>
+                          <span>{g.use}</span>
+                        </div>
+                        <div className="names">
+                          {g.names.map((n) => (
+                            <b key={n}>{n}</b>
+                          ))}
+                          <span className="access">{g.access}</span>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
                 </li>
                 <li>만든 토큰을 아래에 붙여 넣습니다. 조직에 따라 관리자가 승인해야 쓸 수 있습니다.</li>
               </ol>
@@ -158,7 +186,7 @@ export function GitHubCard() {
                 <a href={CLASSIC_TOKEN} target="_blank" rel="noopener">
                   classic 토큰
                 </a>
-                을 repo 범위로 만드세요.
+                을 <b>repo</b> 범위로 만드세요.
               </div>
               <form
                 className="toolbar"
