@@ -24,7 +24,7 @@ import { claimTiles } from './claim-tiles.ts';
 import { boardRows } from './claims-board.ts';
 import { ClaimTiles } from './ClaimTiles.tsx';
 import { Decide, DecisionList } from './Decide.tsx';
-import { countByStage, decisionsOf, oldProposals } from './decisions.ts';
+import { claimsToDecide, countByStage, decisionsOf, oldProposals } from './decisions.ts';
 import { LoopCard, useLoop } from './LoopCard.tsx';
 import { RecentCard } from './RecentCard.tsx';
 import { resultsDraft } from './results-draft.ts';
@@ -119,7 +119,7 @@ function Summary({ projectId }: { readonly projectId: number }) {
     ? decisionsOf({ stage: d.project.stage, asks: check.data?.asks ?? [], approvals: approvals.data ?? [], waiting: d.waiting })
     : [];
   const rows = boardRows(claims.data ?? [], check.data?.items ?? []);
-  const tiles = claimTiles(rows);
+  const tiles = claimTiles(rows, claimsToDecide(decisions));
   const old = live && check.data !== null ? oldProposals(check.data) : 0;
   const numbers = stageNumbers({
     stage: d.project.stage,

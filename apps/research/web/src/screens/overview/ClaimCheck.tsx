@@ -159,7 +159,7 @@ export function NameModal({
       <label className="lb" htmlFor="clm-mean">
         한 줄 뜻
       </label>
-      <input id="clm-mean" className="in" maxLength={50} value={meaning} onChange={(e) => setMeaning(e.target.value)} />
+      <input id="clm-mean" className="in" maxLength={70} value={meaning} onChange={(e) => setMeaning(e.target.value)} />
       <p className="hint">화면에 보이는 이름만 바뀝니다. 기준 문서의 주장 문장은 그대로입니다.</p>
     </Modal>
   );

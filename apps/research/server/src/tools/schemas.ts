@@ -132,7 +132,7 @@ export const saveClaimCheckShape = {
       z.object({
         claim: claimName,
         name: line('코드(H1) 없이 부르는 쉬운 이름. 전문 용어를 풀고 12자 안팎으로(예: 증설의 한계)', 20),
-        meaning: line('그 주장의 뜻 한 줄. 이 분야를 모르는 사람도 읽을 말로(예: 서버를 늘려도 풀리지 않는 병목이 있다)', 50),
+        meaning: line('그 주장의 뜻 한 줄. 이 분야를 모르는 사람도 읽을 말로(예: 서버를 늘려도 풀리지 않는 병목이 있다)', 70),
         standing: z
           .enum(STANDINGS)
           .describe(
@@ -161,7 +161,7 @@ export const saveClaimCheckShape = {
           .enum(STAGES)
           .describe('무엇을 정하는 자리인가: 주장과 가설 HYPOTHESIS, 판정 기준과 계획 DESIGN, 결과 처리 ANALYSIS, 원고 WRITING'),
         claims: z.array(claimName).max(5).describe('이 결정이 걸린 주장. 없으면 빈 목록'),
-        question: line('예, 아니요나 고르기로 답할 질문 한 줄. 주장의 코드를 쓰지 않는다', 60),
+        question: line('예, 아니요나 고르기로 답할 질문 한 줄. 코드와 약어를 쓰지 않는다', 60),
         finding: line('왜 묻게 됐는지, 지금 알게 된 것 한 줄', 90),
         recommend: z.number().int().min(0).max(2).optional().describe('권하는 선택지의 번호(0부터). 근거가 모자라면 뺀다'),
         why: line('권하는 이유 한 줄. 권하지 않으면 무엇을 따져 봐야 하는지', 90),

@@ -3,7 +3,7 @@ import type { Ask } from '@api/research.ts';
 import type { ClaimCheckItem } from '@api/views.ts';
 import { expect, test } from 'bun:test';
 
-import { countByStage, decisionsOf, firstSentence, nextDecision, oldProposals } from '../src/screens/overview/decisions.ts';
+import { claimsToDecide, countByStage, decisionsOf, firstSentence, nextDecision, oldProposals } from '../src/screens/overview/decisions.ts';
 
 const ask = (id: string, patch: Partial<Ask> = {}): Ask => ({
   id,
@@ -95,4 +95,14 @@ test('옛 점검의 제안만 세고, 쉬운 이름이 붙은 새 점검은 세�
   expect(oldProposals({ checkedAt: 1, items: [item(null)] })).toBe(1);
   expect(oldProposals({ checkedAt: 1, items: [item({ name: '이름', meaning: '' })] })).toBe(0);
   expect(oldProposals({ checkedAt: null, items: [item(null)] })).toBe(0);
+});
+
+test('질문이 남은 주장: 답한 질문의 주장은 뺀다', () => {
+  const list = decisionsOf({
+    stage: 'WRITING',
+    asks: [ask('a'), ask('b', { claims: ['H7'], answer: { choice: 0, at: 1 } })],
+    approvals: [approval(1, { claims: ['H2'] })],
+    waiting: { experiments: [], runs: [] },
+  });
+  expect([...claimsToDecide(list)].sort()).toEqual(['H2', 'H4']);
 });
