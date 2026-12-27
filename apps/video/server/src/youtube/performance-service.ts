@@ -82,22 +82,23 @@ export class PerformanceService {
         likes: s.likes,
         avgViewSec: s.avgViewSec,
         avgViewPct: s.avgViewPct,
-        retention: s.avgViewPct === null ? null : await this.retention(row, now),
+        retention: s.avgViewPct === null ? null : await readRetention(youtube, row.youtubeId, row.uploadedAt ?? row.createdAt, now),
       });
     }
   }
+}
 
-  private async retention(row: Uploaded, now: Date): Promise<RetentionPoint[] | null> {
-    try {
-      const points = await this.deps.youtube.api().retention(row.youtubeId, isoDate(row.uploadedAt ?? row.createdAt), isoDate(now));
-      return points.length === 0 ? null : points;
-    } catch (err) {
-      if (!(err instanceof YouTubeApiError)) {
-        throw err;
-      }
-      log.warn(`시청 지속을 불러오지 못했습니다: ${err.message}`);
-      return null;
+/** 시청 지속. 조회가 적어 없거나 읽지 못하면 null. */
+export async function readRetention(youtube: YouTubeService, videoId: string, since: Date, now: Date): Promise<RetentionPoint[] | null> {
+  try {
+    const points = await youtube.api().retention(videoId, isoDate(since), isoDate(now));
+    return points.length === 0 ? null : points;
+  } catch (err) {
+    if (!(err instanceof YouTubeApiError)) {
+      throw err;
     }
+    log.warn(`시청 지속을 불러오지 못했습니다: ${err.message}`);
+    return null;
   }
 }
 

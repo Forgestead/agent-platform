@@ -10,7 +10,7 @@ import type { Services } from '../src/boot/services.ts';
 import { CHECK_TOOL } from '../src/tools/check-tools.ts';
 import { IDEA_TOOL } from '../src/tools/idea-tools.ts';
 import { lectureToolName } from '../src/tools/lecture-tools.ts';
-import { fakeGoogle } from '../test/support/fake-google.ts';
+import { fakeGoogle, type FakeUpload } from '../test/support/fake-google.ts';
 
 /**
  * 시연 서버의 강의 영상 부분. 가짜 Claude 는 주제 나누기와 편 작업에 시료 화면 설계(`samples/raid-0.json`)를 남기고,
@@ -103,9 +103,24 @@ function scriptScenes(script: ScriptData) {
   }));
 }
 
+/** 유튜브에서 직접 올린 영상의 예시. */
+const DEMO_UPLOADS: readonly FakeUpload[] = Array.from({ length: 34 }, (_, i) => {
+  const kinds = ['빌드 도구 비교', '개발 환경 소개', '주간 회고', '코드 리뷰 요령'];
+  return {
+    id: `demo-upload-${i + 1}`,
+    snippet: {
+      title: `${kinds[i % kinds.length]} #${34 - i}`,
+      publishedAt: new Date(Date.now() - (i + 1) * 12 * 86_400_000).toISOString(),
+    },
+    status: { privacyStatus: i === 0 ? 'private' : i % 9 === 4 ? 'unlisted' : 'public', uploadStatus: i === 0 ? 'uploaded' : 'processed' },
+    statistics: { viewCount: String(120 + ((i * 7919) % 4800)), likeCount: String(4 + ((i * 31) % 90)) },
+    contentDetails: { duration: `PT${3 + (i % 11)}M${(i * 17) % 60}S` },
+  };
+});
+
 /** 시연용 가짜 Google(`createServices` 의 fetch). */
 export function demoGoogle() {
-  return fakeGoogle();
+  return fakeGoogle([], DEMO_UPLOADS);
 }
 
 /** 강의 예시 프로젝트와 가짜 유튜브 연결. 말하기 속도 5 는 시료 설계(712자)가 목표 3분에 들게 하려는 것이다. */

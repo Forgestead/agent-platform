@@ -164,7 +164,7 @@ export function EpisodeCard({
           </button>
         )}
       </div>
-      {upload && canSchedule && when && <ScheduleForm episodeId={ep.id} youtube={ep.youtube!} onDone={() => setWhen(false)} />}
+      {upload && canSchedule && when && <ScheduleForm video={ep.id} youtube={ep.youtube!} onDone={() => setWhen(false)} />}
       {open && <EpisodeDetail ep={ep} upload={upload} />}
     </article>
   );
@@ -185,8 +185,8 @@ function EpisodeDetail({ ep, upload }: { readonly ep: EpisodeView; readonly uplo
           preload="metadata"
         />
       )}
-      {upload && ep.youtube?.privacy === 'public' && <Performance episodeId={ep.id} />}
-      {upload && ep.youtube !== null && <YouTubeEdit episodeId={ep.id} />}
+      {upload && ep.youtube?.privacy === 'public' && <Performance video={ep.id} />}
+      {upload && ep.youtube !== null && <YouTubeEdit video={ep.id} />}
       {!upload && !ep.ownVideo && narration.length > 0 && (
         <details>
           <summary>내레이션({narration.length}장면)</summary>

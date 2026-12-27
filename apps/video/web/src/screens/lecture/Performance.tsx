@@ -1,16 +1,17 @@
 import type { PerformanceView, RetentionPoint } from '@api/performance.ts';
 import { type KeyboardEvent, type PointerEvent, useState } from 'react';
 
-import { api } from '../../lib/api.ts';
+import { api, type VideoRef } from '../../lib/api.ts';
 import { ago } from '../../lib/format.ts';
 import { linePoints, nearest, percent, placeText, scaleMax } from '../../lib/retention.ts';
 import { useLoad } from '../../lib/use-load.ts';
 
 /** 공개한 영상의 성과: 평균 시청 비율, 시청 지속, 많이 나간 구간. 「업로드」와 「채널」 화면이 함께 쓴다. */
-export function Performance({ episodeId }: { readonly episodeId: number }) {
+export function Performance({ video }: { readonly video: VideoRef }) {
+  const own = typeof video === 'number';
   const { data, error } = useLoad(
-    `performance:${episodeId}`,
-    () => api.performance(episodeId),
+    `performance:${video}`,
+    () => api.performance(video),
     () => false,
   );
   if (error !== null) {
@@ -25,7 +26,8 @@ export function Performance({ episodeId }: { readonly episodeId: number }) {
         {data.avgViewPct === null
           ? '시청 비율은 공개하고 1~2일 뒤에 집계됩니다.'
           : `한 번 볼 때 평균 ${Math.round(data.avgViewPct)}%를 시청했습니다.`}{' '}
-        새 기획과 주제 후보 추천에 근거로 쓰입니다. {ago(data.readAt)} 불러옴
+        {own && '새 기획과 주제 후보 추천에 근거로 쓰입니다. '}
+        {ago(data.readAt)} 불러옴
       </p>
       {data.retention !== null && <Retention data={data} points={data.retention} />}
       {data.retention === null && data.avgViewPct !== null && <p className="hint">조회수가 적어 시청 지속 그래프가 아직 없습니다.</p>}

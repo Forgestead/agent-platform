@@ -3,16 +3,20 @@ import { errorResponse as coreErrorResponse } from '@forgestead/agent-core/http/
 import type { z } from 'zod';
 
 import { TransitionError } from '../stage/machine.ts';
+import { GoogleAuthError } from '../youtube/google-oauth.ts';
+import { YouTubeApiError } from '../youtube/youtube-client.ts';
 
 /** 본문이 상한을 넘었다(413), 응답 본문, 본문 크기 거르기. core `http/respond.ts` 의 것을 다시 내보낸다(core 0.2.0). */
 export { checkContentLength, errorBody, PayloadTooLargeError } from '@forgestead/agent-core/http/respond.ts';
 
 /**
  * 오류 -> 상태 코드와 응답(core `errorResponse`: 입력 400, 없음 404, 크기 413, 그 밖 500 과 로그).
- * 단계 전이 오류(`TransitionError`)는 409 다. 사용자가 고칠 수 있는 오류는 글을 그대로, 그 밖은 로그에만 남긴다.
+ * 단계 전이 오류(`TransitionError`)와 유튜브가 거절한 요청(한도, 권한, 예약할 수 없는 영상 등)은 409 다. 사용자가 고칠 수 있는 오류는 글을 그대로, 그 밖은 로그에만 남긴다.
  */
 export function errorResponse(err: unknown, method: string, path: string): Response {
-  return coreErrorResponse(err, method, path, { classify: (e) => (e instanceof TransitionError ? 409 : undefined) });
+  return coreErrorResponse(err, method, path, {
+    classify: (e) => (e instanceof TransitionError || e instanceof YouTubeApiError || e instanceof GoogleAuthError ? 409 : undefined),
+  });
 }
 
 /** JSON 본문을 읽어 모양을 본다. 틀리면 400(어느 칸인지). */
