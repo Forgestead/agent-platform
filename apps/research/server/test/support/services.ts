@@ -12,6 +12,7 @@ import { RecordService } from '../../src/record/record-service.ts';
 import type { Address, Work } from '../../src/reference/address.ts';
 import { CandidateService } from '../../src/reference/candidate-service.ts';
 import { type Downloaded, DownloadError } from '../../src/reference/download.ts';
+import { PaperTextService } from '../../src/reference/paper-text.ts';
 import { ReferenceService } from '../../src/reference/reference-service.ts';
 import { SetupStore } from '../../src/setup/setup-store.ts';
 import {
@@ -81,6 +82,7 @@ export function services(
       ),
     projects: f.projects,
     references,
+    texts: new PaperTextService(f.database.db, f.events, f.projects, references),
     candidates,
     records,
     experiments,

@@ -1,5 +1,6 @@
 import { contentDisposition, safeFileStem } from '@forgestead/agent-core/http/download-name.ts';
 import { pathId } from '@forgestead/agent-core/http/params.ts';
+import { NotFoundError } from '@forgestead/agent-core/http/respond.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import type { Context, Hono } from 'hono';
 
@@ -12,13 +13,14 @@ import type {
   JobView,
   LiteratureRunView,
   ReferenceGitView,
+  ReferenceTextView,
   ReferenceView,
 } from '../api/views.ts';
 import type { Services } from '../boot/services.ts';
 import { liveClaims } from '../harness/governance.ts';
 import { answerAsk, renameClaim } from '../project/claim-asks.ts';
 import { buildClaimCheck } from '../project/claim-check.ts';
-import { checkedComparison } from '../record/evidence.ts';
+import { checkedComparison, evidenceOf } from '../record/evidence.ts';
 import { renderBibEntries } from '../reference/bib.ts';
 import { referenceGit } from '../reference/git-exclude.ts';
 import { bool, jsonBody, text, texts } from './body.ts';
@@ -106,6 +108,29 @@ export function referenceRoutes(app: Hono, s: Services): void {
   });
 
   app.get('/api/references/:id/note', (c) => c.json({ text: s.references.readNote(pathId(c.req.param('id'))) }));
+
+  /** PDF 에서 뽑은 본문과, 이 문헌에서 기록한 인용문이 그 쪽에 있는지. */
+  app.get('/api/references/:id/text', async (c) => {
+    const ref = s.references.get(pathId(c.req.param('id')));
+    const row = s.records.comparisons(ref.projectId).find((r) => r.referenceId === ref.id);
+    const quotes = (row === undefined ? [] : evidenceOf(row)).map((e) => ({ ...e, referenceId: ref.id }));
+    return c.json<ReferenceTextView>(await s.texts.view(ref.id, quotes));
+  });
+
+  app.get('/api/references/:id/text.md', async (c) => {
+    const file = await s.texts.markdown(pathId(c.req.param('id')));
+    if (file === null) {
+      throw new NotFoundError('본문이 없는 문헌입니다.');
+    }
+    return new Response(file.text, {
+      headers: {
+        'Content-Type': 'text/markdown; charset=utf-8',
+        'Content-Disposition': contentDisposition(file.name, { ascii: 'paper.md' }),
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      },
+    });
+  });
 
   app.post('/api/references/:id/analyze', (c) => c.json(jobView(s.jobs.analyze(s.references.get(pathId(c.req.param('id'))))), 202));
 

@@ -19,6 +19,7 @@ import type {
   MetricValue,
   OverlapCheck,
   PaperAnalysis,
+  PaperPage,
   PlanPaper,
   Positioning,
   ReferenceStatus,
@@ -120,6 +121,19 @@ export const reference = sqliteTable(
   },
   (t) => [uniqueIndex('ux_reference_key').on(t.projectId, t.key)],
 );
+
+/** PDF 에서 쪽마다 뽑은 본문. 저작물이라 연구 폴더에 쓰지 않고 여기에만 둔다. */
+export const paperText = sqliteTable('paper_text', {
+  referenceId: integer('reference_id')
+    .primaryKey()
+    .references(() => reference.id, { onDelete: 'cascade' }),
+  /** 뽑은 방법과 PDF 의 표시(크기, 수정 시각). 지금 PDF 와 다르면 다시 뽑는다. */
+  source: text('source').notNull(),
+  /** 읽지 못했으면 빈 목록이고 이유는 `note`. */
+  pages: text('pages', { mode: 'json' }).$type<PaperPage[]>().notNull(),
+  note: text('note'),
+  createdAt: created(),
+});
 
 export const candidate = sqliteTable(
   'candidate',
@@ -302,6 +316,7 @@ export const setting = sqliteTable('setting', {
 
 export type ProjectRow = typeof project.$inferSelect;
 export type ReferenceRow = typeof reference.$inferSelect;
+export type PaperTextRow = typeof paperText.$inferSelect;
 export type CandidateRow = typeof candidate.$inferSelect;
 export type ComparisonRow = typeof comparison.$inferSelect;
 export type ExperimentRow = typeof experiment.$inferSelect;

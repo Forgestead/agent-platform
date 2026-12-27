@@ -52,6 +52,11 @@ function fileText(dir: string, pattern: RegExp): string | null {
   return file === undefined ? null : readFileSync(join(dir, file), 'utf8').trim();
 }
 
+/** 패키지의 글과 넣어 둔 글. 다른 소프트웨어를 묶어 낸 패키지(unpdf 안의 pdf.js)는 둘 다 싣는다. */
+function joined(own: string | null, extra: string | null): string | null {
+  return own !== null && extra !== null && own !== extra ? `${own}\n\n${extra}` : (own ?? extra);
+}
+
 /** 패키지 맨 위, 없으면 `dist/`(pretendard 가 여기 싣는다). */
 function licenseText(dir: string): string | null {
   return fileText(dir, LICENSE_FILE) ?? fileText(join(dir, 'dist'), LICENSE_FILE);
@@ -60,13 +65,14 @@ function licenseText(dir: string): string | null {
 /**
  * 라이선스 파일을 싣지 않은 패키지의 라이선스 글(`product/licenses/<이름>.txt`, 범위 이름의 `/` 는 `__`).
  * 그 패키지 저장소의 같은 판 LICENSE 를 넣어 둔다 — 예: drizzle-orm(Apache-2.0 은 받는 사람에게 라이선스 글을 주어야 한다).
+ * 패키지가 다른 소프트웨어를 묶었으면 그 라이선스 글을 넣어 둔다(unpdf 의 pdf.js). 패키지의 글 뒤에 붙는다.
  * 저장소의 그 폴더에도 LICENSE 가 없으면(proxy-agent-negotiate) 같은 저장소, 같은 저자의 옆 패키지 것을 넣는다.
  */
 export const LICENSE_OVERRIDES = resolve(import.meta.dir, 'licenses');
 
 /**
  * 패키지 폴더 하나의 알림(이름·버전·라이선스·라이선스 글, 있으면 NOTICE 글).
- * 패키지에 라이선스 파일이 없으면 `overrides` 폴더에서 찾는다.
+ * `overrides` 폴더에 넣어 둔 글이 있으면 함께 싣는다.
  */
 export function packageNotice(dir: string, overrides: string = LICENSE_OVERRIDES): PackageNotice {
   const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
@@ -84,7 +90,7 @@ export function packageNotice(dir: string, overrides: string = LICENSE_OVERRIDES
     version: pkg.version,
     license,
     homepage: pkg.homepage ?? repo?.replace(/^git\+/, '').replace(/\.git$/, '') ?? null,
-    text: licenseText(dir) ?? overrideText(overrides, pkg.name),
+    text: joined(licenseText(dir), overrideText(overrides, pkg.name)),
     ...(notice === null ? {} : { notice }),
   };
 }

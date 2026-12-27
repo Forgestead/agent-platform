@@ -18,6 +18,7 @@ import type { MeasureGate } from '../machine/measure-gate.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import type { CommentLinks } from '../rebuttal/comment-links.ts';
 import type { PaperQuery } from '../reference/paper-lookup.ts';
+import type { QuoteRef } from '../reference/paper-text.ts';
 import type { DecisionStore } from './decisions.ts';
 import type { RecordQuery } from './find-records.ts';
 import type { GitOps } from './git.ts';
@@ -55,7 +56,9 @@ export interface HarnessContext {
   /** 작업의 결론이 검증을 넘어 받아들여졌을 때(병합, 또는 파일을 바꾸지 않은 결론)(제출 요약을 발견으로 남긴다). 던지지 않는다. */
   readonly onMerged: (task: HarnessTaskRow) => void;
   /** 서재 조회(`find_papers`). 작업 트리에는 논문 파일이 없어 기록에서 읽는다. */
-  readonly findPapers: (projectId: number, query: PaperQuery) => string;
+  readonly findPapers: (projectId: number, query: PaperQuery) => Promise<string>;
+  /** 적은 인용문이 그 쪽의 본문에 없으면 다시 보라는 글(없으면 빈 글). */
+  readonly quoteNote: (projectId: number, quotes: readonly QuoteRef[]) => string;
   /** 서재에 있는 논문 파일의 자리(연구 폴더에서). */
   readonly paperFiles: (projectId: number) => readonly string[];
   /** 앞의 결정, 작업, 실험, 발견 찾기(`find_records`). */

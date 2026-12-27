@@ -440,3 +440,13 @@ export interface Positioning {
   readonly differentiators: readonly string[];
   readonly gaps: readonly string[];
 }
+
+/** PDF 한 쪽에서 뽑은 본문(Markdown). 쪽 번호는 PDF 파일의 쪽이다(첫 쪽이 1, 인쇄된 번호가 아니다). */
+export interface PaperPage {
+  readonly page: number;
+  readonly text: string;
+  /** 표가 있는 쪽. 칸의 경계가 사라져 값은 PDF 로 봐야 한다. */
+  readonly table: boolean;
+  /** 수식이 있는 쪽. 첨자와 분수가 흩어져 PDF 로 봐야 한다. */
+  readonly math: boolean;
+}
