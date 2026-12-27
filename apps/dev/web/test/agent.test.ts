@@ -40,6 +40,7 @@ import {
   mergeGateSummary,
   mergeGateView,
   mergeSession,
+  openReviewView,
   parseCiDetail,
   parseHash,
   parseMergeGate,
@@ -1000,6 +1001,24 @@ describe('PR 뒤 자동화(3.5.0)', () => {
       denials: 0,
       createdAt: iso(T0),
       ...over,
+    });
+
+    test('병합 대기에 남은 지적: 마지막 리뷰의 병합을 막는 지적만, 확인 창과 수정 요청에도 싣는다', () => {
+      const wait = { state: 'MERGE_WAIT', headSha: SHA };
+      const old = review({ id: 1, round: 1, headSha: 'e'.repeat(40) });
+      const open = openReviewView([review({ id: 2, round: 2, findings: [finding(), finding({ severity: 'nit' })] }), old], wait)!;
+      expect(open.title).toBe('병합을 막는 리뷰 지적 1건이 남아 있습니다. 병합하기 전에 확인해 주세요.');
+      expect(open.findings).toHaveLength(1);
+      expect(open.more).toBe(0);
+      expect(open.request).toStartWith('남은 리뷰 지적을 하나씩 코드에서 확인하고 맞으면 수정해 주세요.\n- src/stats.js:');
+      expect(mergeConfirm(pr(), open)).toStartWith(`${open.title}\n· ${open.findings[0]!.where} — `);
+      expect(mergeConfirm(pr(), open)).toContain('develop에 병합할까요?');
+      // 다음 회차가 통과했으면 앞 회차의 지적은 남은 것이 아니다
+      expect(openReviewView([review({ id: 2, round: 2, verdict: 'pass', findings: [] }), old], wait)).toBeNull();
+      expect(openReviewView([old], wait)?.title).toContain('이전 커밋(eeeeeee)의 리뷰에 병합을 막는 지적 1건');
+      expect(openReviewView([review()], { state: 'CI_WAIT', headSha: SHA })).toBeNull();
+      expect(openReviewView([review({ findings: [finding(), finding(), finding(), finding()] })], wait)).toMatchObject({ more: 1 });
+      expect(openReviewView(null, wait)).toBeNull();
     });
 
     test('회차마다(최근 위) 엔진/수준·SHA·판정·지적 수, 지금 head의 리뷰인지', () => {

@@ -6,6 +6,8 @@ import { ERROR, INFO, REMOTE, REPLY } from './event-bus.ts';
 import { gateLines, parseMergeGate } from './merge-gate-text.ts';
 import type { PrContext } from './pr-context.ts';
 import { messageOf, PFX, prBaseOf, type PrOutcome } from './pr-shared.ts';
+import { openReviewLines } from './review.ts';
+import { findingsOf } from './review-store.ts';
 import { ABORTED, type IssueSession, MERGE_WAIT, MERGING, PR_FIXING, PR_REVIEWING, sessionRef } from './session.ts';
 import { abbreviate, ciLine, isApproveOrVerify, isPassedReason, MERGE, mergeWaitText, norm, shortSha } from './texts.ts';
 
@@ -47,6 +49,7 @@ export class PrWait {
     // 이 head 의 관문 평가를 까닭이 통과 계열일 때만 싣는다 — CI 가 늦게 실패해 다시 알릴 때 「자동이었다면 병합」이 함께 나가지 않게
     const evaluated = parseMergeGate(s.mergeGate);
     const gate = evaluated !== null && evaluated.headSha === s.headSha && isPassedReason(s.waitReason) ? evaluated : null;
+    const last = this.#c.d.reviews.listFor(s.id, 1)[0];
     this.#c.host.notifyWait(
       PFX +
         mergeWaitText({
@@ -59,6 +62,7 @@ export class PrWait {
           mergeState,
           ci: ciLine(detail, s.headSha),
           note,
+          review: openReviewLines(last === undefined ? null : { headSha: last.headSha, findings: findingsOf(last) }, s.headSha),
           gate: gate === null ? null : gateLines(gate), // 둘째 줄부터(첫 줄은 수준을 정한다)
           port: this.#c.d.port,
           sessionId: s.id,

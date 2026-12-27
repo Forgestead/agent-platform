@@ -1,6 +1,16 @@
 import { describe, expect, test } from 'bun:test';
 
-import { confirmOf, devHomeView, type DevSession, issueAction, loadDevHome, noticeHref, replyDelivered, schedule } from '../src/lib/dev.ts';
+import {
+  confirmOf,
+  devHomeView,
+  type DevSession,
+  issueAction,
+  loadDevHome,
+  noticeHref,
+  openReview,
+  replyDelivered,
+  schedule,
+} from '../src/lib/dev.ts';
 import type { Get } from '../src/lib/home.ts';
 import {
   type ChatTurn,
@@ -65,6 +75,20 @@ describe('개발', () => {
     expect(confirmOf(session({ state: 'MERGE_WAIT', headSha: 'abc' }))?.action).toBeNull();
     expect(confirmOf(session({ waiting: false }))).toBeNull();
     expect(confirmOf(session({ state: 'FIXING' }))).toBeNull();
+  });
+
+  test('병합 대기에 남은 리뷰 지적은 마지막 리뷰의 것만 알린다', () => {
+    const s = session({ state: 'MERGE_WAIT', headSha: 'a'.repeat(40) });
+    const f = { file: 'a.ts', line: 3, severity: 'important', summary: '틀림', inRange: true };
+    const old = { round: 1, headSha: 'b'.repeat(40), findings: [f] };
+    expect(openReview(s, [{ round: 2, headSha: s.headSha!, findings: [f, { ...f, severity: 'nit' }] }, old])).toEqual({
+      title: '병합을 막는 리뷰 지적 1건이 남아 있습니다. 병합하기 전에 확인해 주세요.',
+      findings: ['a.ts:3 — 틀림'],
+    });
+    expect(openReview(s, [old])?.title).toContain('이전 커밋의 리뷰');
+    expect(openReview(s, [{ round: 2, headSha: s.headSha!, findings: [] }, old])).toBeNull();
+    expect(openReview(s, undefined)).toBeNull(); // 리뷰 기록을 주지 않는 이전 버전
+    expect(openReview(session({}), [old])).toBeNull();
   });
 
   test('답이 전달됐는지는 dev 의 글로 가린다', () => {

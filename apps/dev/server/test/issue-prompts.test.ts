@@ -74,6 +74,7 @@ describe('리뷰 지적 수정 프롬프트(3.6.0)', () => {
     expect(p).not.toContain('범위 밖의 지적');
     expect(p).toContain('지적이 틀렸거나 의도된 동작이면 코드를 바꾸지 말고 `## 반박` 절에');
     expect(p).toContain('테스트를 지우거나 건너뛰게 하지 마세요');
+    expect(p).toContain('고치기 전에 지금 맞게 처리하는 경우를 먼저 적어 보세요');
     expect(p).toContain('git 으로 커밋/브랜치/푸시를 하지 마세요');
     expect(p).toEndWith('## 반박\n(코드를 바꾸지 않은 까닭·질문의 답. 바꿨으면 「없음」)');
   });

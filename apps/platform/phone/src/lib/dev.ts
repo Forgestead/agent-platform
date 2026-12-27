@@ -33,6 +33,19 @@ export interface DevSessionDetail {
   readonly events: readonly RawEvent[];
   readonly busy: boolean;
   readonly running: { readonly stage: string } | null;
+  /** PR 리뷰 기록(최근 순, dev 3.6.0 부터) */
+  readonly reviews?: readonly DevReview[];
+}
+export interface DevReview {
+  readonly round: number;
+  readonly headSha: string;
+  readonly findings: readonly {
+    readonly file: string;
+    readonly line: number | null;
+    readonly severity: string;
+    readonly summary: string;
+    readonly inRange: boolean;
+  }[];
 }
 
 /** 이슈 작업 중 대화(`GET /api/agent/sessions/:id/chat`, dev 3.10.0 부터) */
@@ -239,6 +252,28 @@ export function confirmOf(s: DevSession): { readonly text: string | null; readon
     return { text: s.waitReason, action: s.headSha !== null && SHA.test(s.headSha) ? 'merge' : null };
   }
   return { text: s.state === 'DESIGN_WAIT' ? s.designText : s.changeSummary, action: 'proceed' };
+}
+
+/** 병합 대기에 병합을 막는 리뷰 지적이 남았으면 알릴 글, 없으면 null. 마지막 리뷰만 본다. */
+export function openReview(
+  s: DevSession,
+  reviews: readonly DevReview[] | undefined,
+): { readonly title: string; readonly findings: readonly string[] } | null {
+  if (s.state !== 'MERGE_WAIT' || reviews === undefined || reviews.length === 0) {
+    return null;
+  }
+  const last = reviews.reduce((a, b) => (b.round > a.round ? b : a));
+  const open = last.findings.filter((f) => f.inRange && f.severity === 'important');
+  if (open.length === 0) {
+    return null;
+  }
+  return {
+    title:
+      last.headSha === s.headSha
+        ? `병합을 막는 리뷰 지적 ${open.length}건이 남아 있습니다. 병합하기 전에 확인해 주세요.`
+        : `이전 커밋의 리뷰에 병합을 막는 지적 ${open.length}건이 있었고, 그 뒤의 커밋은 리뷰하지 않았습니다. 병합하기 전에 확인해 주세요.`,
+    findings: open.map((f) => `${f.file}${f.line === null ? '' : `:${f.line}`} — ${clip(f.summary, 200)}`),
+  };
 }
 
 /** 답이 받아들여졌는가. dev 는 받으면 「… 답변을 전달했습니다」라고 답한다(dev 화면 계약). */

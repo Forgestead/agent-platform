@@ -1,11 +1,11 @@
-import type { AgentOverview, IssueSessionView } from '@api/agent.ts';
+import type { AgentOverview, IssueSessionView, PrReviewView } from '@api/agent.ts';
 import { type KeyboardEvent, useState } from 'react';
 
 import { api, errorText } from '../../lib/api.ts';
-import { Check, Ext, Info, Refresh, Send, X } from '../../ui/icons.tsx';
+import { Check, Ext, Info, Refresh, Send, Warn, X } from '../../ui/icons.tsx';
 import { toast } from '../../ui/toast.tsx';
 import type { DetailActions } from './Detail.tsx';
-import { abortConfirm, actionView, mergeCardView, mergeConfirm, replyDelivered, stateName } from './view.ts';
+import { abortConfirm, actionView, mergeCardView, mergeConfirm, openReviewView, replyDelivered, stateName } from './view.ts';
 
 /** 답변·중단 뒤 다시 읽기까지(서버가 상태를 바꿀 틈) */
 const AFTER_ACTION_MS = 700;
@@ -17,12 +17,14 @@ const AFTER_ACTION_MS = 700;
 export function ActionCard({
   s,
   overview,
+  reviews,
   ready,
   actions,
   onTalk,
 }: {
   readonly s: IssueSessionView;
   readonly overview: AgentOverview | null;
+  readonly reviews: readonly PrReviewView[];
   readonly ready: boolean;
   readonly actions: DetailActions;
   /** 「대화」 탭을 연다 */
@@ -39,6 +41,7 @@ export function ActionCard({
     return null;
   }
   const mc = mergeCardView(s);
+  const open = openReviewView(reviews, s);
   /** 자동 PR 수정 전체(CI 수정 + 리뷰 지적 반영) */
   const prFixes = s.ciFixRounds + (s.reviewFixRounds ?? 0);
 
@@ -87,7 +90,7 @@ export function ActionCard({
   };
   /** 병합: 보여 준 head SHA 를 함께 보낸다 — 그 사이 head 가 바뀌었으면 서버가 거부한다(§1-4). */
   const merge = async () => {
-    if (merging || !ready || s.headSha === null || !confirm(mergeConfirm(s))) {
+    if (merging || !ready || s.headSha === null || !confirm(mergeConfirm(s, open))) {
       return;
     }
     setMerging(true);
@@ -108,6 +111,8 @@ export function ActionCard({
     }
   };
   const blocked = v.blocked || sending || !ready;
+  // 지적이 남았으면 병합이 먼저 눌리지 않게 「지적 수정 요청」을 앞세운다
+  const mergeCls = open === null ? 'btn primary' : 'btn';
 
   let q;
   if (s.state === 'DESIGN_WAIT') {
@@ -212,6 +217,24 @@ export function ActionCard({
           </span>
           <span id="aQ">{q}</span>
         </div>
+        {open !== null ? (
+          <div className="callout err openrv" id="aOpenReview">
+            <span className="ic">
+              <Warn />
+            </span>
+            <div>
+              <b>{open.title}</b>
+              <ul>
+                {open.findings.map((f, i) => (
+                  <li key={i}>
+                    <code>{f.where}</code> {f.summary}
+                  </li>
+                ))}
+                {open.more > 0 ? <li>외 {open.more}건은 「PR」 탭에서 볼 수 있습니다.</li> : null}
+              </ul>
+            </div>
+          </div>
+        ) : null}
         {v.waiting ? (
           <textarea
             className="in"
@@ -229,6 +252,18 @@ export function ActionCard({
         <div className="btns">
           {v.waiting ? (
             <>
+              {open !== null ? (
+                <button
+                  type="button"
+                  className="btn primary"
+                  id="btnFixOpen"
+                  disabled={blocked}
+                  onClick={() => void reply(open.request, undefined)}
+                >
+                  <Send />
+                  지적 수정 요청
+                </button>
+              ) : null}
               {s.state !== 'MERGE_WAIT' ? (
                 <button type="button" className="btn primary" id="btnApprove" disabled={blocked} onClick={approve}>
                   <Check />
@@ -236,14 +271,14 @@ export function ActionCard({
                 </button>
               ) : mc.blocked && mc.prUrl !== null ? (
                 // 보호 규칙에 막힌 병합은 봇의 호출이 어차피 거부된다 — GitHub 에서 병합하면 다음 확인이 알아채고 정리한다(정한 것 (bi))
-                <a className="btn primary" id="btnMergeGh" href={mc.prUrl} target="_blank" rel="noreferrer">
+                <a className={mergeCls} id="btnMergeGh" href={mc.prUrl} target="_blank" rel="noreferrer">
                   <Ext />
                   GitHub에서 병합
                 </a>
               ) : (
                 <button
                   type="button"
-                  className="btn primary"
+                  className={mergeCls}
                   id="btnMerge"
                   disabled={blocked || merging || s.headSha === null}
                   onClick={() => void merge()}
