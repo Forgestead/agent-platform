@@ -1,46 +1,24 @@
-import type { DevicePlatform, HubPlatformId } from '@api/mobile.ts';
+import type { HubPlatformId } from '@api/mobile.ts';
+import { useState } from 'react';
 
-import { loadDevHome } from '../lib/dev.ts';
-import { countOf, EMPTY_HOME, type Get, type HomeItem, type HomeView, mergeHome, quickStarts } from '../lib/home.ts';
-import { errorText } from '../lib/hub.ts';
-import { usePoll } from '../lib/poll.ts';
-import { loadResearchHome } from '../lib/research.ts';
-import { loadVideoHome } from '../lib/video.ts';
+import { ago } from '../lib/format.ts';
+import { type HomeItem, type HomeProject, homeView, quickStarts } from '../lib/home.ts';
+import { Fold, Folds, Steps } from '../ui/Decide.tsx';
 import { PLATFORM_NAMES, useApp } from '../ui/hub-context.tsx';
 import { Icon, Tile } from '../ui/icons.tsx';
-import { Badge, Blank, Head, HomeRow, Loaded, Note, Section } from '../ui/parts.tsx';
-import { Meter } from '../ui/Usage.tsx';
+import { Blank, Head, More, Note, Section } from '../ui/parts.tsx';
+import { Sheet } from '../ui/Sheet.tsx';
+import { TodoFirst, TodoRow } from '../ui/Todo.tsx';
 
-const LOADERS: Readonly<Record<HubPlatformId, (get: Get) => Promise<HomeView>>> = {
-  dev: loadDevHome,
-  research: loadResearchHome,
-  video: loadVideoHome,
-};
+/** 큰 카드 아래에 이어 보이는 확인할 일의 수. 나머지는 누르면 편다 */
+const TODO_SHOWN = 4;
+/** 실행 중인 일을 접지 않고 보이는 수 */
+const LIVE_SHOWN = 3;
 
-interface HomeData extends HomeView {
-  readonly errors: readonly string[];
-}
-
+/** 홈: 지금 정할 것, 프로젝트가 어디까지 왔는지, 실행 중인 일. 나머지는 접는다 */
 export function Home({ error }: { readonly error: string | null }) {
-  const { hub, platforms, overview } = useApp();
-  const running = (platforms ?? []).filter((p) => p.running).map((p) => p.id);
-  const home = usePoll<HomeData>(
-    `home:${running.join()}`,
-    async () => {
-      const errors: string[] = [];
-      const views = await Promise.all(
-        running.map((id) =>
-          LOADERS[id]((path) => hub.get(id, path)).catch((e: unknown) => {
-            errors.push(`${PLATFORM_NAMES[id]}: ${errorText(e)}`);
-            return EMPTY_HOME;
-          }),
-        ),
-      );
-      return { ...mergeHome(views), errors };
-    },
-    (d) => (d !== null && d.live.length > 0 ? 6000 : 12_000),
-  );
-  if (platforms === null) {
+  const { platforms, overview } = useApp();
+  if (platforms === null || overview === null) {
     return (
       <>
         <Head title="Forgestead" />
@@ -50,98 +28,136 @@ export function Home({ error }: { readonly error: string | null }) {
       </>
     );
   }
-  const d = home.data;
-  const windows = overview?.usage?.windows ?? [];
+  const running = platforms.filter((p) => p.running).map((p) => p.id);
+  const off = platforms.filter((p) => !p.running);
+  const { todo, projects, live, done } = homeView(overview.home);
+  const [first, ...rest] = todo;
   return (
     <>
-      {d === null || running.length === 0 ? (
-        <Head title="Forgestead" />
-      ) : d.todo.length > 0 ? (
-        <Head title={`확인할 일 ${d.todo.length}건`} sub="승인하거나 답변하면 Claude가 이어서 진행합니다." />
-      ) : (
-        <Head
-          title="확인할 일이 없습니다"
-          sub={d.live.length > 0 ? `작업 ${d.live.length}건을 실행 중입니다.` : '새 작업을 시작해 보세요.'}
-        />
-      )}
+      <Head title={todo.length > 0 ? `확인할 일 ${todo.length}건` : '확인할 일이 없습니다'}>
+        {running.length > 0 && <NewWork running={running} />}
+      </Head>
       <main>
         {error !== null && <Note tone="fail">{error}</Note>}
         {platforms.length === 0 && <Blank icon="home">설치한 플랫폼이 없습니다. PC의 「설정」에서 설치하면 여기에 나옵니다.</Blank>}
-        {platforms.length > 0 && (
-          <div className="hubs">
-            {platforms.map((p) => (
-              <Hub key={p.id} p={p} home={d} />
-            ))}
+        {off.length > 0 && <Note>{off.map((p) => PLATFORM_NAMES[p.id]).join(', ')} 플랫폼이 중지되어 있습니다.</Note>}
+        {first !== undefined && (
+          <div className="section">
+            <TodoFirst item={first} mixed />
+            <More items={rest} max={TODO_SHOWN}>
+              {(i) => <TodoRow key={i.platform + i.id} item={i} tile />}
+            </More>
           </div>
         )}
-        {windows.length > 0 && (
-          <a className="usage" href="#/settings">
-            <span className="usage-title">
-              Claude 사용량
-              <Icon name="chevron" className="chevron" />
-            </span>
-            {windows.map((w) => (
-              <Meter key={w.id} w={w} />
+        {projects.length > 0 && (
+          <Section title="프로젝트">
+            {projects.map((p) => (
+              <ProjectCard key={p.platform + p.id} p={p} />
             ))}
-          </a>
+          </Section>
         )}
-        {running.length > 0 && <Loaded from={home}>{(v) => <Lists d={v} running={running} />}</Loaded>}
+        {live.length > 0 && (
+          <Section title="실행 중" count={live.length}>
+            <Lines items={live.slice(0, LIVE_SHOWN)} />
+            {live.length > LIVE_SHOWN && (
+              <Folds>
+                <Fold title={`${live.length - LIVE_SHOWN}건 더 보기`}>
+                  <Lines items={live.slice(LIVE_SHOWN)} />
+                </Fold>
+              </Folds>
+            )}
+          </Section>
+        )}
+        {done.length > 0 && (
+          <Folds>
+            <Fold title="최근 완료" note={ago(done[0]!.at)}>
+              <Lines items={done} />
+            </Fold>
+          </Folds>
+        )}
+        {todo.length + projects.length + live.length === 0 && running.length > 0 && (
+          <Blank icon="check">진행 중인 일도 없습니다. 오른쪽 위의 「새 작업」에서 시작하세요.</Blank>
+        )}
       </main>
     </>
   );
 }
 
-function Hub({ p, home }: { readonly p: DevicePlatform; readonly home: HomeView | null }) {
-  const { todo, live } = countOf(home ?? EMPTY_HOME, p.id);
+function NewWork({ running }: { readonly running: readonly HubPlatformId[] }) {
+  const [open, setOpen] = useState(false);
   return (
-    <a className={p.running ? 'hub' : 'hub off'} href={`#/${p.id}`}>
-      <Tile platform={p.id} />
-      {PLATFORM_NAMES[p.id]}
-      {!p.running ? (
-        <Badge tone="muted">중지됨</Badge>
-      ) : todo > 0 ? (
-        <Badge tone="wait">확인 {todo}</Badge>
-      ) : live > 0 ? (
-        <Badge tone="run">실행 {live}</Badge>
-      ) : (
-        <Badge tone="muted">대기</Badge>
+    <>
+      <button className="head-btn" onClick={() => setOpen(true)}>
+        <Icon name="plus" /> 새 작업
+      </button>
+      {open && (
+        <Sheet title="새 작업" close={() => setOpen(false)}>
+          <div className="choices">
+            {quickStarts(running).map((q) => (
+              <a key={q.href} href={q.href}>
+                <span className="tile" data-tint={q.platform}>
+                  <Icon name={q.icon} />
+                </span>
+                <span>{q.label}</span>
+              </a>
+            ))}
+          </div>
+        </Sheet>
       )}
+    </>
+  );
+}
+
+function ProjectCard({ p }: { readonly p: HomeProject }) {
+  const body = (
+    <>
+      <span className="project-top">
+        <Tile platform={p.platform} />
+        <span className="row-main">
+          <b>{p.title}</b>
+          {p.now !== null && <small>{p.now}</small>}
+        </span>
+        {p.step !== null && <span className="project-step">{p.steps[p.step]}</span>}
+      </span>
+      {p.step !== null && p.steps.length > 0 && <Steps steps={p.steps} step={p.step} />}
+      {p.next !== null && (
+        <span className="project-next">
+          <b>확인할 일</b> {p.next}
+        </span>
+      )}
+    </>
+  );
+  return p.href === null ? (
+    <div className="card project" data-tint={p.platform}>
+      {body}
+    </div>
+  ) : (
+    <a className="card project" data-tint={p.platform} href={p.href}>
+      {body}
     </a>
   );
 }
 
-function Lists({ d, running }: { readonly d: HomeData; readonly running: readonly HubPlatformId[] }) {
-  const rows = (items: readonly HomeItem[]) => items.map((i) => <HomeRow key={i.platform + i.key} item={i} />);
+/** 읽기만 하는 줄. 배지 없이 제목과 시각만 */
+function Lines({ items }: { readonly items: readonly HomeItem[] }) {
   return (
-    <>
-      {d.errors.map((e) => (
-        <Note key={e} tone="fail">
-          {e}
-        </Note>
-      ))}
-      {d.todo.length > 0 && (
-        <Section title="확인할 일" count={d.todo.length}>
-          {rows(d.todo)}
-        </Section>
-      )}
-      {d.live.length > 0 && (
-        <Section title="실행 중" count={d.live.length}>
-          {rows(d.live)}
-        </Section>
-      )}
-      <Section title="새 작업">
-        <div className="quick">
-          {quickStarts(running).map((q) => (
-            <a key={q.href} href={q.href}>
-              <span className="tile" data-tint={q.platform}>
-                <Icon name={q.icon} />
-              </span>
-              {q.label}
-            </a>
-          ))}
-        </div>
-      </Section>
-      {d.recent.length > 0 && <Section title="최근 완료">{rows(d.recent)}</Section>}
-    </>
+    <div className="lines">
+      {items.map((i) => {
+        const body = (
+          <>
+            <i className="dot" data-tint={i.platform} role="img" aria-label={PLATFORM_NAMES[i.platform]} />
+            <span className="line-title">{i.title}</span>
+            <time>{i.ask === '' ? ago(i.at) : i.ask}</time>
+          </>
+        );
+        return i.href === null ? (
+          <span key={i.platform + i.id}>{body}</span>
+        ) : (
+          <a key={i.platform + i.id} href={i.href}>
+            {body}
+          </a>
+        );
+      })}
+    </div>
   );
 }

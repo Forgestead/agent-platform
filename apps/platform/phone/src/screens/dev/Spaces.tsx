@@ -1,5 +1,3 @@
-import { useState } from 'react';
-
 import { askState, type WorkspaceList, type WorkspaceThread, type WorkspaceThreadRow } from '../../lib/dev.ts';
 import { clip } from '../../lib/format.ts';
 import { okOrThrow } from '../../lib/hub.ts';
@@ -9,6 +7,7 @@ import { go, href } from '../../lib/route.ts';
 import { Composer, Turn, useStickToEnd } from '../../ui/Chat.tsx';
 import { useHub } from '../../ui/hub-context.tsx';
 import { Act, Blank, Empty, Head, Loaded, Note, Row } from '../../ui/parts.tsx';
+import { Write } from '../../ui/Sheet.tsx';
 import { Timeline, useEvents } from '../../ui/Timeline.tsx';
 import { useDevDetail } from './detail.ts';
 
@@ -25,7 +24,7 @@ export function Spaces() {
         !d.enabled ? (
           <Note tone="wait">{d.reason}</Note>
         ) : d.workspaces.length === 0 ? (
-          <Blank icon="folder">등록한 작업 공간이 없습니다. 폴더 등록은 PC에서 합니다.</Blank>
+          <Empty>등록한 작업 공간이 없습니다. 폴더 등록은 PC에서 합니다.</Empty>
         ) : (
           d.workspaces.map((w) => (
             <Row
@@ -36,7 +35,7 @@ export function Spaces() {
               {...(w.waiting > 0
                 ? { label: `실행 확인 ${w.waiting}건`, tone: 'wait' as const }
                 : w.runningThread !== null
-                  ? { label: '답하는 중', tone: 'run' as const }
+                  ? { label: '답변 중', tone: 'run' as const }
                   : w.exists
                     ? {}
                     : { label: '폴더 없음', tone: 'fail' as const })}
@@ -55,7 +54,7 @@ export function SpaceScreen({ id }: { readonly id: number }) {
   const name = list.data?.enabled === true ? list.data.workspaces.find((w) => w.id === id)?.name : undefined;
   return (
     <>
-      <Head title={name ?? '작업 공간'} back="#/dev/spaces" />
+      <Head title={name ?? '작업 공간'} back="#/dev/talks" />
       <main>
         <div className="actions top">
           <a className="btn main" href={href('dev', 'space', id, 'new')}>
@@ -98,10 +97,10 @@ export function SpaceThread({ id, threadId }: { readonly id: number; readonly th
       <>
         <Head title="새 대화" back={href('dev', 'space', id)} />
         <main>
-          <Empty>PC의 이 폴더에서 Claude에게 시킬 일을 입력하세요. 확인이 필요한 명령은 여기서 허용하거나 거부합니다.</Empty>
+          <Empty>PC의 이 폴더에서 Claude에게 요청할 작업을 입력하세요. 확인이 필요한 명령은 여기서 허용하거나 거부합니다.</Empty>
         </main>
         <Composer
-          placeholder="시킬 일이나 물을 것"
+          placeholder="질문이나 요청할 작업"
           photosTo="workspaces"
           send={async (q, photos) => go(href('dev', 'space', id, await ask(q, photos)))}
         />
@@ -138,11 +137,9 @@ function SpaceTalk({
   useStickToEnd(last === undefined ? null : `${last.id}:${last.state}:${pending.length}`);
   const liveGroup = events.lines.at(-1)?.group;
   const decide = async (approval: number, allow: boolean, message: string | null): Promise<string> => {
-    const res = okOrThrow(
-      await hub.form<{ ok: boolean; result: string }>('dev', `/api/workspaces/approvals/${approval}`, { allow, message }),
-    );
+    okOrThrow(await hub.form<{ ok: boolean; result: string }>('dev', `/api/workspaces/approvals/${approval}`, { allow, message }));
     await poll.reload();
-    return res.result;
+    return allow ? '허용했습니다.' : '거부했습니다.';
   };
   return (
     <>
@@ -183,8 +180,8 @@ function SpaceTalk({
         </Loaded>
       </main>
       <Composer
-        placeholder="이어서 시키기"
-        blocked={last?.active === true ? '답이 끝난 뒤에 이어서 보낼 수 있습니다.' : null}
+        placeholder="이어서 요청하기"
+        blocked={last?.active === true ? '답변이 끝나면 보낼 수 있습니다.' : null}
         photosTo="workspaces"
         send={async (q, photos) => {
           await ask(q, photos);
@@ -203,22 +200,22 @@ function Pending({
   readonly p: WorkspaceThread['pending'][number];
   readonly decide: (allow: boolean, message: string | null) => Promise<string>;
 }) {
-  const [why, setWhy] = useState('');
   return (
-    <div className="card wait">
-      <p className="card-title">실행해도 될까요? {p.tool}</p>
+    <div className="callout wait">
+      <b>이 명령을 실행해도 될까요?</b>
       <p>{p.summary}</p>
       {p.detail.trim() !== '' && p.detail !== p.summary && <pre>{p.detail}</pre>}
-      <label className="field">
-        거부하는 이유(선택)
-        <input value={why} maxLength={500} onChange={(e) => setWhy(e.target.value)} />
-      </label>
       <div className="actions">
+        <Write
+          label="거부"
+          title="거부하는 이유"
+          hint="입력하면 Claude가 다른 방법을 찾습니다."
+          kind="danger"
+          optional
+          sends={[{ label: '거부하기', run: (why) => decide(false, why === '' ? null : why.slice(0, 500)) }]}
+        />
         <Act kind="main" run={() => decide(true, null)}>
           허용
-        </Act>
-        <Act kind="danger" run={() => decide(false, why.trim() === '' ? null : why.trim())}>
-          거부
         </Act>
       </div>
     </div>

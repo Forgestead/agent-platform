@@ -1,7 +1,7 @@
 import { type Handoff, type LabRun, type LabTask, roleName, runBadge, stepTones, TASK_STEPS, taskBadge } from '../../lib/research.ts';
 import { href } from '../../lib/route.ts';
 import { useHub } from '../../ui/hub-context.tsx';
-import { Act, Badge } from '../../ui/parts.tsx';
+import { Act, Badge, Row } from '../../ui/parts.tsx';
 
 /** 진행 막대: 작업, 검증, PR, 반영. 단계를 주지 않는 옛 연구 플랫폼과 더 가지 않는 일에는 그리지 않는다 */
 export function TaskSteps({ t }: { readonly t: LabTask }) {
@@ -36,7 +36,7 @@ export function TaskCard({ project, t }: { readonly project: number; readonly t:
   );
 }
 
-/** 에이전트의 실험 하나. `task` 는 맡은 작업으로 가는 링크를 달 프로젝트다(작업 상세 안에서는 주지 않는다) */
+/** 에이전트의 실험 하나. 끝난 것은 한 줄로, 실행 중이거나 실패한 것은 단추와 이유까지 보인다. `task` 는 맡은 작업으로 가는 링크를 달 프로젝트다(작업 상세 안에서는 주지 않는다) */
 export function RunRow({
   r,
   path,
@@ -51,13 +51,19 @@ export function RunRow({
   const hub = useHub();
   const live = r.state === 'STARTING' || r.state === 'RUNNING';
   const badge = runBadge(r);
+  const count = r.total === null ? `${r.done}회 완료` : `${r.total}회 중 ${r.done}회 완료`;
+  if (!live && r.error === null && task !== undefined && r.taskId !== null) {
+    return (
+      <Row href={href('research', task, 'task', r.taskId)} title={r.taskTitle ?? r.profile} meta={count} {...badge} at={r.startedAt} />
+    );
+  }
   return (
     <div className="card">
       <p className="card-title">
         {r.taskTitle ?? r.profile} <Badge tone={badge.tone}>{badge.label}</Badge>
       </p>
       <p className="muted">
-        에이전트, {r.profile}, {r.total === null ? `${r.done}회 완료` : `${r.total}회 중 ${r.done}회 완료`}
+        에이전트, {r.profile}, {count}
       </p>
       {r.error !== null && <p className="error">{r.error}</p>}
       <div className="actions">
@@ -91,7 +97,7 @@ export function NextWork({ h }: { readonly h: Handoff }) {
       <p className="card-title">이어서 할 일: {h.title}</p>
       <p>{h.sentText ?? h.brief}</p>
       {h.state !== 'SENT' && (
-        <p className="muted">{h.state === 'KEPT' ? '이 할 일은 시작하지 않았습니다.' : '이 답이 끝나면 시작합니다.'}</p>
+        <p className="muted">{h.state === 'KEPT' ? '이 할 일은 시작하지 않았습니다.' : '답변이 끝나면 시작합니다.'}</p>
       )}
     </div>
   );

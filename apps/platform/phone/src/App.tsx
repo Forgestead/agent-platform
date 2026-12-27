@@ -70,10 +70,12 @@ function Paired({ identity, forget }: { readonly identity: Identity; readonly fo
     await Promise.all([status.reload(), platforms.reload()]);
   }, [status.reload, platforms.reload]);
 
+  const refresh = useCallback(() => void overview.reload(), [overview.reload]);
+
   if (removed) {
     return (
       <Center title="등록이 해제되었습니다">
-        <p>PC에서 이 기기를 등록을 해제했거나, 승인 시간이 지났거나, 이 기기의 시각이 PC와 1분 넘게 다릅니다.</p>
+        <p>PC에서 이 기기의 등록을 해제했거나, 승인 시간이 지났거나, 이 기기의 시각이 PC와 1분 넘게 다릅니다.</p>
         <button className="btn main wide" onClick={() => window.location.reload()}>
           다시 시도
         </button>
@@ -94,10 +96,10 @@ function Paired({ identity, forget }: { readonly identity: Identity; readonly fo
       </Center>
     );
   }
-  const state: AppState = { hub, status: status.data, platforms: platforms.data, overview: overview.data, reload, forget };
+  const state: AppState = { hub, status: status.data, platforms: platforms.data, overview: overview.data, reload, refresh, forget };
   return (
     <AppContext.Provider value={state}>
-      <Shell error={status.error ?? platforms.error} />
+      <Shell error={status.error ?? platforms.error ?? overview.error} />
       <ConfirmSheet />
     </AppContext.Provider>
   );

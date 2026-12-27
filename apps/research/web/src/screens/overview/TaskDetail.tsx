@@ -97,7 +97,7 @@ export function TaskDetail({ projectId, taskId }: { readonly projectId: number; 
             </section>
           ) : null}
           <details className="card fold" open={d.task.submission === null}>
-            <summary>맡긴 일과 완료 조건</summary>
+            <summary>작업 내용과 완료 조건</summary>
             <dl className="tm-kv fold-body">
               <dt>담당</dt>
               <dd>{WORKER_NAMES[d.task.role]}</dd>

@@ -2,10 +2,11 @@ import type { HubPlatformId } from '@api/mobile.ts';
 import { type ReactNode, useState } from 'react';
 
 import { ago, type Tone } from '../lib/format.ts';
-import type { HomeItem } from '../lib/home.ts';
 import { errorText } from '../lib/hub.ts';
 import type { Polled } from '../lib/poll.ts';
+import { useRefresh } from './hub-context.tsx';
 import { Icon, type IconName, Tile } from './icons.tsx';
+import { Sheet } from './Sheet.tsx';
 import { toast } from './toast.tsx';
 
 export function Badge({ tone, children }: { readonly tone: Tone; readonly children: ReactNode }) {
@@ -107,17 +108,26 @@ export function Row({ href, platform, title, meta, long = false, label, tone = '
   );
 }
 
-export function HomeRow({ item }: { readonly item: HomeItem }) {
+/** 목록이 길면 앞의 몇 개만 보이고 나머지는 누르면 편다 */
+export function More<T>({
+  items,
+  max = 5,
+  children,
+}: {
+  readonly items: readonly T[];
+  readonly max?: number;
+  readonly children: (item: T) => ReactNode;
+}) {
+  const [all, setAll] = useState(false);
   return (
-    <Row
-      href={item.href}
-      title={item.title}
-      platform={item.platform}
-      meta={item.meta}
-      label={item.label}
-      tone={item.tone}
-      at={item.at === Number.MAX_SAFE_INTEGER ? null : item.at}
-    />
+    <>
+      {(all ? items : items.slice(0, max)).map(children)}
+      {!all && items.length > max && (
+        <button className="btn plain" onClick={() => setAll(true)}>
+          {items.length - max}건 더 보기
+        </button>
+      )}
+    </>
   );
 }
 
@@ -167,6 +177,7 @@ export interface ActProps {
 
 /** 요청을 보내는 버튼. 보내는 동안 잠그고, 결과 글이나 오류를 알린다. */
 export function Act({ run, children, kind = 'plain', ask, disabled = false }: ActProps) {
+  const refresh = useRefresh();
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
   const send = async (): Promise<void> => {
@@ -181,30 +192,35 @@ export function Act({ run, children, kind = 'plain', ask, disabled = false }: Ac
       toast(errorText(e), 'fail');
     } finally {
       setBusy(false);
+      refresh();
     }
   };
-  if (asking) {
-    return (
-      <div className="asking" role="group" aria-label={ask}>
-        <span>{ask}</span>
-        <button className={`btn ${kind === 'plain' ? 'main' : kind}`} onClick={() => void send()}>
-          {children}
-        </button>
-        <button className="btn plain" onClick={() => setAsking(false)}>
-          취소
-        </button>
-      </div>
-    );
-  }
+  // 물음 뒤에 이어 적은 설명은 작은 글로 나눠 보인다
+  const [, question = '', detail = ''] = /^(.*?\?)\s*(.*)$/.exec(ask ?? '') ?? [];
   return (
-    <button
-      className={`btn ${kind}`}
-      disabled={disabled || busy}
-      aria-busy={busy}
-      onClick={() => (ask === undefined ? void send() : setAsking(true))}
-    >
-      {busy ? '보내는 중' : children}
-    </button>
+    <>
+      <button
+        className={`btn ${kind}`}
+        disabled={disabled || busy}
+        aria-busy={busy}
+        onClick={() => (ask === undefined ? void send() : setAsking(true))}
+      >
+        {children}
+      </button>
+      {asking && (
+        <Sheet title={question} close={() => setAsking(false)}>
+          {detail !== '' && <p className="muted">{detail}</p>}
+          <div className="sheet-actions">
+            <button className="btn plain" onClick={() => setAsking(false)}>
+              취소
+            </button>
+            <button className={`btn ${kind === 'danger' ? 'danger-fill' : 'main'}`} onClick={() => void send()}>
+              {children}
+            </button>
+          </div>
+        </Sheet>
+      )}
+    </>
   );
 }
 

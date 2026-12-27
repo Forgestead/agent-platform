@@ -7,7 +7,7 @@ import { useHub } from '../../ui/hub-context.tsx';
 import { Act, Empty, Loaded, Row } from '../../ui/parts.tsx';
 import { Timeline, useEvents } from '../../ui/Timeline.tsx';
 
-/** 프로젝트 채팅: 도는 작업과 결과물을 묻고, 일부만 고치라고 시킨다. 고친 판의 승인은 결과물 화면에서 한다 */
+/** 프로젝트 채팅: 도는 작업과 결과물을 묻고, 일부만 고치라고 요청한다. 고친 판의 승인은 결과물 화면에서 한다 */
 export function VideoChat({ project, seen }: { readonly project: number; readonly seen: VideoView | null }) {
   const hub = useHub();
   const at = `/api/projects/${project}/chat`;
@@ -40,13 +40,13 @@ export function VideoChat({ project, seen }: { readonly project: number; readonl
         <Loaded from={poll}>
           {(d) =>
             d.turns === null ? (
-              <Empty>채팅은 PC의 영상 플랫폼을 0.16.0 이상으로 업데이트하면 쓸 수 있습니다.</Empty>
+              <Empty>채팅은 PC의 영상 플랫폼을 0.16.0 이상으로 업데이트하면 사용할 수 있습니다.</Empty>
             ) : (
               <>
-                {d.turns.length === 0 && <Empty>진행을 묻거나 「3번째 장면만 더 쉽게」처럼 일부만 수정하라고 시키세요.</Empty>}
+                {d.turns.length === 0 && <Empty>진행을 묻거나 「3번째 장면만 더 쉽게」처럼 일부만 수정해 달라고 요청하세요.</Empty>}
                 {d.turns.map((t) => (
                   <div className="turn" key={t.jobId}>
-                    {t.resumeOf !== null && <p className="muted">기다리던 작업이 끝나 이어서 합니다.</p>}
+                    {t.resumeOf !== null && <p className="muted">기다리던 작업이 끝나 이어서 진행합니다.</p>}
                     <Turn
                       mine={t.message}
                       at={t.createdAt}
@@ -73,8 +73,8 @@ export function VideoChat({ project, seen }: { readonly project: number; readonl
                     ))}
                     {t.waitingFor !== null && (
                       <div className="card">
-                        <p>「{t.waitingFor.title}」 작업이 끝나면 이어서 합니다.</p>
-                        <Act run={() => post(`${at}/${t.jobId}/cancel-wait`, '기다리지 않습니다.')}>그만 기다리기</Act>
+                        <p>「{t.waitingFor.title}」 작업이 끝나면 이어서 진행합니다.</p>
+                        <Act run={() => post(`${at}/${t.jobId}/cancel-wait`, '대기를 취소했습니다.')}>대기 취소</Act>
                       </div>
                     )}
                   </div>
@@ -82,8 +82,8 @@ export function VideoChat({ project, seen }: { readonly project: number; readonl
                 {d.turns.length > 0 && !d.turns.some((t) => isLive(t.status)) && (
                   <div className="actions end">
                     <Act
-                      ask="지금까지의 대화를 잊고 새로 시작할까요? 이전 메시지는 남습니다."
-                      run={() => post(`${at}/reset`, '다음 메시지부터 새 대화입니다.')}
+                      ask="새 대화를 시작할까요? 지금까지의 내용은 이어지지 않고, 이전 메시지는 남습니다."
+                      run={() => post(`${at}/reset`, '새 대화를 시작했습니다.')}
                     >
                       새 대화 시작
                     </Act>
@@ -96,7 +96,7 @@ export function VideoChat({ project, seen }: { readonly project: number; readonl
       </main>
       {turns !== null && (
         <Composer
-          placeholder="영상에 대해 묻거나 시키기"
+          placeholder="영상에 대해 묻거나 요청하기"
           send={async (message) => {
             await hub.act('video', 'POST', at, { message, screen: seen });
             await poll.reload();

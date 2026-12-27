@@ -1,0 +1,595 @@
+/* 확인받는 화면과 현황의 부품(`ui/Decide.tsx`, `ui/Todo.tsx`) */
+.lead {
+  margin: 4px 0 18px;
+}
+.lead h2 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+.lead .links {
+  margin: 8px 0 0;
+}
+.lead-tag {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.lead-tag b {
+  color: var(--accent);
+  font-weight: 600;
+}
+.lead-note {
+  margin: 8px 0 14px;
+  color: var(--muted);
+}
+.lead .steps-bar,
+.lead .stages {
+  margin-top: 14px;
+}
+
+.callout {
+  padding: 14px 16px;
+  margin-bottom: 20px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent) 9%, var(--card));
+}
+.callout > b {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--accent);
+  font-weight: 600;
+}
+.callout.wait {
+  background: var(--wait-bg);
+}
+.callout.wait > b {
+  color: var(--wait);
+}
+.callout > :last-child {
+  margin-bottom: 0;
+}
+.callout > .btn {
+  width: 100%;
+  margin-top: 6px;
+}
+/* 허용할 명령은 끝까지 보여야 한다 */
+.callout pre {
+  background: var(--card);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.block {
+  margin-bottom: 22px;
+}
+.block h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+.block > :last-child {
+  margin-bottom: 0;
+}
+.block > .btn {
+  width: 100%;
+}
+.block ol,
+.fold-body :is(ul, ol):not(.timeline ol),
+.card ul.plain {
+  margin: 0 0 8px;
+  padding-left: 22px;
+}
+
+/* 접은 내용: 한 묶음의 줄. 누르면 그 자리에서 펴진다 */
+.folds {
+  margin-bottom: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+}
+.folds:empty {
+  display: none;
+}
+.fold + .fold {
+  border-top: 1px solid var(--line);
+}
+.fold > summary {
+  min-height: 50px;
+  padding: 10px 14px;
+  color: var(--text);
+  font-weight: 500;
+  line-height: 1.4;
+}
+.fold > summary::before {
+  display: none;
+}
+.fold > summary .muted {
+  flex: none;
+  margin-left: auto;
+  font-weight: 400;
+}
+.fold > summary .chevron {
+  margin-left: auto;
+  transition: transform 0.15s;
+}
+.fold > summary .muted + .chevron {
+  margin-left: 0;
+}
+.fold[open] > summary .chevron {
+  transform: rotate(90deg);
+}
+.fold-body {
+  padding: 0 14px 14px;
+}
+.fold-body > :last-child {
+  margin-bottom: 0;
+}
+.fold-body > .row {
+  margin-inline: -14px;
+  border-width: 1px 0 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.fold-body > .row:last-child {
+  margin-bottom: -14px;
+  border-radius: 0 0 14px 14px;
+}
+
+.facts,
+.check-list,
+.numbers,
+.claims {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.facts {
+  margin-bottom: 22px;
+  padding: 2px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+}
+.facts li {
+  padding: 11px 0;
+}
+.facts li + li {
+  border-top: 1px solid var(--line);
+}
+.facts-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.facts b {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.facts-bar {
+  position: relative;
+  display: block;
+  height: 8px;
+  margin: 7px 0 4px;
+  border-radius: 4px;
+  background: linear-gradient(var(--muted), var(--muted)) center / 1px 100% no-repeat var(--sunken);
+}
+.facts-bar i {
+  position: absolute;
+  inset-block: 0;
+  border-radius: 4px;
+  background: var(--accent);
+}
+small {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.check-list li {
+  display: flex;
+  gap: 10px;
+  padding: 7px 0;
+}
+.check-list svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 4px;
+  border-radius: 50%;
+  color: var(--wait);
+  background: var(--wait-bg);
+  stroke-width: 3;
+}
+.check-list .ok svg {
+  color: var(--done);
+  background: var(--done-bg);
+}
+.check-list .fail svg {
+  color: var(--fail);
+  background: var(--fail-bg);
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.options {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.options button {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  padding: 13px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  text-align: left;
+}
+.options button::before {
+  box-sizing: border-box;
+  content: '';
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  border: 2px solid color-mix(in srgb, var(--muted) 60%, transparent);
+  border-radius: 50%;
+}
+.options [aria-checked='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.options [aria-checked='true']::before {
+  border: 6px solid var(--accent);
+}
+.options em {
+  margin-left: 8px;
+  color: var(--accent);
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 600;
+}
+
+/* 고정 단추. 확인하는 동안에는 아래 메뉴 대신 이것만 보인다 */
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 16px calc(var(--bottom) + 10px);
+  border-top: 1px solid var(--line);
+  background: var(--card);
+}
+.foot > .btn {
+  flex: 1 1 0;
+  min-height: 50px;
+}
+.foot > .btn.main {
+  flex-grow: 2;
+}
+.foot > .btn:not(.main) {
+  background: var(--bg);
+}
+.app:has(.foot) .bar {
+  display: none;
+}
+
+/* 단계 막대 */
+.steps-bar {
+  display: flex;
+  gap: 4px;
+}
+.steps-bar i {
+  flex: 1;
+  min-width: 0;
+  padding-top: 6px;
+  border-top: 5px solid var(--sunken);
+  border-radius: 2px;
+  color: var(--muted);
+  font-size: 13px;
+  font-style: normal;
+}
+.steps-bar .done {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--card));
+}
+.steps-bar .now {
+  border-color: var(--accent);
+  color: var(--text);
+  font-weight: 600;
+}
+.stage-now {
+  margin-bottom: 8px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.numbers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 16px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.numbers b {
+  display: block;
+  color: var(--text);
+  font-size: 20px;
+  line-height: 1.3;
+}
+.numbers small {
+  display: inline;
+  font-weight: 400;
+}
+.card-note {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 14px;
+}
+.claims {
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+}
+.claims li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 0;
+}
+.claims li + li {
+  border-top: 1px solid var(--line);
+}
+.claims b {
+  font-weight: 600;
+}
+
+/* 확인할 일 */
+.todo-first {
+  display: block;
+  padding: 16px;
+  margin-bottom: 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+  color: inherit;
+  text-decoration: none;
+}
+.todo-first strong {
+  display: block;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.todo-first .btn {
+  width: 100%;
+  margin-top: 12px;
+}
+.todo-ask {
+  display: flex;
+  gap: 8px;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+.todo-ask time {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+/* 홈 */
+.head-btn,
+.picker {
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  background: none;
+}
+.head-btn {
+  flex: none;
+  gap: 4px;
+  min-height: 40px;
+  padding: 6px 14px;
+  border-radius: 99px;
+  background: var(--sunken);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.head-btn svg {
+  width: 18px;
+  height: 18px;
+}
+.picker {
+  gap: 4px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  text-align: left;
+}
+.picker svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--muted);
+}
+.choices {
+  max-height: 55vh;
+  margin: 4px -8px 8px;
+  overflow-y: auto;
+}
+.choices a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px;
+  border-radius: 12px;
+  color: inherit;
+  text-decoration: none;
+}
+.choices a > span:not(.tile) {
+  flex: 1;
+}
+.choices a[aria-current] {
+  font-weight: 600;
+}
+.choices a > svg {
+  color: var(--accent);
+}
+.project .steps-bar {
+  margin-top: 12px;
+}
+.project-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.project-top b {
+  font-weight: 600;
+}
+.project-step {
+  flex: none;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+}
+.project-next {
+  display: block;
+  margin-top: 8px;
+  font-size: 15px;
+}
+.project-next b {
+  margin-right: 4px;
+  color: var(--accent);
+}
+.lines {
+  margin-bottom: 14px;
+}
+.fold-body .lines {
+  margin-bottom: 0;
+}
+.lines > * {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 4px 2px;
+  color: inherit;
+  text-decoration: none;
+}
+.line-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.actions.top.two > :first-child {
+  grid-column: auto;
+}
+.finding {
+  padding: 12px 14px;
+  margin: 10px 0;
+  border-left: 3px solid var(--wait);
+  border-radius: 4px 12px 12px 4px;
+  background: var(--card);
+}
+.finding p {
+  margin: 4px 0;
+}
+.fold-body .finding {
+  background: var(--bg);
+}
+.check-top {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.sheet textarea {
+  margin: 8px 0 4px;
+  background: var(--bg);
+}
+
+/* Claude 의 글: 제목, 표, 인용, 할 일 목록 */
+.md :is(h1, h2) {
+  font-size: 18px;
+}
+.md h3 {
+  font-size: 16px;
+}
+.md h4 {
+  font-size: 15px;
+  color: var(--muted);
+}
+.md li + li {
+  margin-top: 4px;
+}
+.md li::marker {
+  color: var(--accent);
+}
+.md .contains-task-list {
+  padding-left: 0;
+  list-style: none;
+}
+.md .task-list-item input {
+  width: 16px;
+  height: 16px;
+  margin-right: 8px;
+  vertical-align: -2px;
+}
+.md blockquote {
+  padding: 8px 12px;
+  border-left-color: var(--accent);
+  border-radius: 4px 10px 10px 4px;
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  color: inherit;
+}
+.md blockquote > :last-child {
+  margin-bottom: 0;
+}
+.md .table {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.md table {
+  width: 100%;
+}
+.md th {
+  background: var(--sunken);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.md tr:last-child td {
+  border-bottom: 0;
+}
+.md hr {
+  height: 1px;
+  margin: 16px 0;
+  border: 0;
+  background: var(--line);
+}

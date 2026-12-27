@@ -4,6 +4,7 @@ import './styles/parts.css';
 import './styles/forms.css';
 import './styles/talk.css';
 import './styles/overlay.css';
+import './styles/decide.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

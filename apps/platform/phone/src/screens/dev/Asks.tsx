@@ -8,7 +8,7 @@ import { usePoll } from '../../lib/poll.ts';
 import { go, href } from '../../lib/route.ts';
 import { Composer, Turn, useStickToEnd } from '../../ui/Chat.tsx';
 import { useHub } from '../../ui/hub-context.tsx';
-import { Act, Blank, Head, Loaded, Row } from '../../ui/parts.tsx';
+import { Act, Empty, Head, Loaded, More, Row } from '../../ui/parts.tsx';
 import { Timeline, useEvents } from '../../ui/Timeline.tsx';
 import { useDevDetail } from './detail.ts';
 
@@ -20,33 +20,28 @@ export function Asks() {
   const hub = useHub();
   const list = usePoll<AskList>('asks', () => hub.get('dev', ASKS_PATH), 8000);
   return (
-    <>
-      <div className="actions top">
-        <a className="btn main" href="#/dev/ask/new">
-          새 질문
-        </a>
-      </div>
-      <Loaded from={list}>
-        {(d) =>
-          d.threads.length === 0 ? (
-            <Blank icon="chat">아직 질문이 없습니다. 코드에 대해 물으면 Claude가 저장소를 읽고 답합니다.</Blank>
-          ) : (
-            d.threads.map((t) => (
+    <Loaded from={list}>
+      {(d) =>
+        d.threads.length === 0 ? (
+          <Empty>아직 조사가 없습니다. 코드에 대해 물으면 Claude가 저장소를 읽고 답합니다.</Empty>
+        ) : (
+          <More items={d.threads}>
+            {(t) => (
               <Row
                 key={t.id}
                 href={href('dev', 'ask', t.id)}
                 title={clip(t.question, 100)}
-                meta={[t.projects.map(repoName).join(', '), t.followups > 0 ? `이어서 ${t.followups}번` : '']
+                meta={[t.projects.map(repoName).join(', '), t.followups > 0 ? `추가 질문 ${t.followups}개` : '']
                   .filter((x) => x !== '')
                   .join(', ')}
                 {...askState(t.state)}
                 at={t.updatedAt}
               />
-            ))
-          )
-        }
-      </Loaded>
-    </>
+            )}
+          </More>
+        )
+      }
+    </Loaded>
   );
 }
 
@@ -60,13 +55,13 @@ export function NewAsk() {
   const [model, setModel] = useState('');
   return (
     <>
-      <Head title="새 질문" back="#/dev/asks" />
+      <Head title="새 조사" back="#/dev/talks" />
       <main>
         <Loaded from={options}>
           {(d) => (
             <>
               <fieldset className="field">
-                <legend>볼 저장소</legend>
+                <legend>조사할 프로젝트</legend>
                 <div className="checks">
                   {d.projects.map((p) => (
                     <label className="check" key={p}>
@@ -94,8 +89,8 @@ export function NewAsk() {
         </Loaded>
       </main>
       <Composer
-        placeholder="무엇을 알아볼까요?"
-        blocked={projects.length === 0 && all.length > 0 ? '볼 저장소를 하나 이상 선택하세요.' : null}
+        placeholder="코드에 대해 궁금한 것"
+        blocked={projects.length === 0 && all.length > 0 ? '조사할 프로젝트를 하나 이상 선택하세요.' : null}
         photosTo="research"
         send={async (question, attachments) => {
           const res = await hub.form<Submitted>('dev', '/api/research', {
@@ -133,7 +128,7 @@ export function AskScreen({ id }: { readonly id: number }) {
   const liveEvents = poll.data?.eventIds[items.length - 1];
   return (
     <>
-      <Head title={clip(items[0]?.question ?? '질문', 30)} back="#/dev/asks" />
+      <Head title={clip(items[0]?.question ?? '질문', 30)} back="#/dev/talks" />
       <main>
         <Loaded from={poll}>
           {() =>
@@ -166,8 +161,8 @@ export function AskScreen({ id }: { readonly id: number }) {
       </main>
       {last !== undefined && (
         <Composer
-          placeholder="이어서 묻기"
-          blocked={last.active ? '답이 나온 뒤에 이어서 물을 수 있습니다.' : null}
+          placeholder="이어서 질문하기"
+          blocked={last.active ? '답변이 끝나면 이어서 질문할 수 있습니다.' : null}
           photosTo="research"
           send={async (question, attachments) => {
             okOrThrow(await hub.form<Submitted>('dev', '/api/research', { question, parentId: last.id, attachments }));

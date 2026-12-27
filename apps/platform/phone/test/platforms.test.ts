@@ -1,52 +1,33 @@
 import { describe, expect, test } from 'bun:test';
 
 import {
-  confirmOf,
-  devHomeView,
+  briefOf,
   type DevSession,
   issueAction,
-  loadDevHome,
+  kindOf,
+  mergeOf,
   noticeHref,
   openReview,
+  planWaits,
   replyDelivered,
   schedule,
+  stepOf,
 } from '../src/lib/dev.ts';
-import type { Get } from '../src/lib/home.ts';
 import {
   type ChatTurn,
+  claimLines,
+  decisionsOf,
   jobTitle,
-  loadResearchHome,
   loopBadge,
   projectTab,
   recapLines,
+  rejectable,
   runBadge,
   stepTones,
   taskBadge,
   turnsAsFlow,
 } from '../src/lib/research.ts';
-import {
-  changeHref,
-  type Episode,
-  episodeActions,
-  type Lecture,
-  lectureTodo,
-  loadVideoHome,
-  splitBlocked,
-  stageOfView,
-  viewOf,
-} from '../src/lib/video.ts';
-
-/** 경로마다 정한 답. 없는 경로는 404 처럼 던진다 */
-function table(replies: Readonly<Record<string, unknown>>): { readonly get: Get; readonly asked: string[] } {
-  const asked: string[] = [];
-  return {
-    asked,
-    get: <T>(path: string) => {
-      asked.push(path);
-      return path in replies ? Promise.resolve(replies[path] as T) : Promise.reject(new Error(`없음: ${path}`));
-    },
-  };
-}
+import { changeHref, type Episode, episodeActions, type Lecture, splitBlocked, stageOfView, viewOf } from '../src/lib/video.ts';
 
 const session = (x: Partial<DevSession>): DevSession => ({
   id: 1,
@@ -68,13 +49,83 @@ const session = (x: Partial<DevSession>): DevSession => ({
 });
 
 describe('개발', () => {
-  test('확인 대기의 글과 단추. 병합은 온전한 head 가 있을 때만', () => {
-    expect(confirmOf(session({}))).toEqual({ text: '설계', action: 'proceed' });
-    expect(confirmOf(session({ state: 'REVIEW_WAIT' }))).toEqual({ text: '요약', action: 'proceed' });
-    expect(confirmOf(session({ state: 'MERGE_WAIT', headSha: 'a'.repeat(40) }))).toEqual({ text: '이유', action: 'merge' });
-    expect(confirmOf(session({ state: 'MERGE_WAIT', headSha: 'abc' }))?.action).toBeNull();
-    expect(confirmOf(session({ waiting: false }))).toBeNull();
-    expect(confirmOf(session({ state: 'FIXING' }))).toBeNull();
+  test('사람이 확인할 차례만 확인 화면이다', () => {
+    const at = (x: Partial<DevSession>) => stepOf(session(x));
+    expect([at({}), at({ state: 'REVIEW_WAIT' }), at({ state: 'MERGE_WAIT' }), at({ state: 'FIXING' }), at({ waiting: false })]).toEqual([
+      'design',
+      'review',
+      'merge',
+      null,
+      null,
+    ]);
+  });
+
+  test('설계: 답할 것과 핵심을 먼저, 나머지는 접는다. 코드 블록의 ## 는 제목이 아니다', () => {
+    const text =
+      '## 작업 유형\nfix\n\n## 원인\n이유\n```sh\n## 주석\n```\n\n## 수정 설계\n- 고침\n\n## 검증 방법\n시험\n\n## 확인 필요\n- 빼도 될까요?';
+    const b = briefOf('design', text);
+    expect(b.ask).toBe('- 빼도 될까요?');
+    expect(b.main.map((p) => p.title)).toEqual(['원인', '수정 설계']);
+    expect(b.main[0]!.body).toContain('## 주석');
+    expect([b.rest.map((p) => p.title), kindOf(text)]).toEqual([['검증 방법'], 'fix']);
+    expect(briefOf('design', '## 원인\n이유\n## 확인 필요\n- 없음').ask).toBeNull();
+    // 모양이 다른 글은 줄이지 않고 그대로 보인다
+    expect(briefOf('design', '그냥 글')).toEqual({ ask: null, main: [{ title: '', body: '그냥 글' }], rest: [] });
+    expect(briefOf('review', null).main).toEqual([]);
+  });
+
+  test('병합: 지금 head 의 결과만 쓰고, 막혔으면 이유를 준다', () => {
+    const head = 'a'.repeat(40);
+    const ci = (headSha: string, mergeState = 'CLEAN') =>
+      JSON.stringify({
+        headSha,
+        mergeState,
+        checks: [
+          { name: 'test', outcome: 'pass' },
+          { name: 'lint', outcome: 'fail' },
+        ],
+      });
+    const mergeGate = JSON.stringify({
+      headSha: head,
+      items: [
+        { key: 'ci', name: 'CI', ok: true },
+        { key: 'risk', name: '위험', ok: false, detail: '인증' },
+      ],
+    });
+    const m = mergeOf({ headSha: head, ciDetail: ci(head), mergeGate });
+    expect([m.blocked, m.checks.map((c) => [c.name, c.state])]).toEqual([
+      null,
+      [
+        ['lint', 'fail'],
+        ['위험', 'wait'],
+        ['test', 'ok'],
+      ],
+    ]);
+    expect(mergeOf({ headSha: head, ciDetail: ci('b'.repeat(40)), mergeGate: '깨짐' })).toEqual({ blocked: null, checks: [] });
+    expect(mergeOf({ headSha: head, ciDetail: ci(head, 'DIRTY') }).blocked).toContain('충돌');
+    expect(mergeOf({ headSha: 'abc' }).blocked).not.toBeNull();
+  });
+
+  test('계획: 스스로 멈춘 것은 확인할 일이 아니다', () => {
+    const p = {
+      id: 1,
+      project: '',
+      title: '',
+      note: null,
+      held: false,
+      waiting: null,
+      finished: 0,
+      total: 1,
+      current: null,
+      updatedAt: '',
+    };
+    expect([
+      planWaits({ ...p, state: 'REVIEW' }),
+      planWaits({ ...p, state: 'PAUSED' }),
+      planWaits({ ...p, state: 'PAUSED', held: true }),
+      planWaits({ ...p, state: 'RUNNING' }),
+      planWaits({ ...p, state: 'RUNNING', note: 'PR 병합' }),
+    ]).toEqual([true, true, false, false, true]);
   });
 
   test('병합 대기에 남은 리뷰 지적은 마지막 리뷰의 것만 알린다', () => {
@@ -112,32 +163,6 @@ describe('개발', () => {
     expect(schedule({ enabled: true, days: ['MON', 'FRI'], runAt: '08:00' })).toBe('월, 금 08:00');
     expect(schedule({ enabled: true, days: [], runAt: '08:00' })).toBe('매일 08:00');
     expect(schedule({ enabled: false, days: [], runAt: '08:00' })).toBe('예약 꺼짐');
-  });
-
-  test('홈: 답을 처리하는 세션은 확인할 일이 아니고, 실행 확인을 기다리는 작업 공간은 확인할 일이다', () => {
-    const v = devHomeView(
-      {
-        enabled: true,
-        busyIds: [2],
-        sessions: [session({}), session({ id: 2 }), session({ id: 3, state: 'DONE', waiting: false, active: false })],
-      },
-      null,
-      {
-        enabled: true,
-        workspaces: [
-          { id: 1, name: 'app', path: '/a', mode: 'ask', exists: true, runningThread: 4, waiting: 1 },
-          { id: 2, name: '쉼', path: '/b', mode: 'ask', exists: true, runningThread: null, waiting: 0 },
-        ],
-      },
-    );
-    expect(v.todo.map((i) => i.href)).toEqual(['#/dev/session/1', '#/dev/space/1/4']);
-    expect(v.live.map((i) => i.key)).toEqual(['s2']);
-    expect(v.recent.map((i) => i.key)).toEqual(['s3']);
-  });
-
-  test('질의나 작업 공간을 읽지 못해도 이슈는 보인다', async () => {
-    const { get } = table({ '/api/agent/overview?limit=50': { enabled: true, busyIds: [], sessions: [session({})] } });
-    expect((await loadDevHome(get)).todo).toHaveLength(1);
   });
 });
 
@@ -183,37 +208,69 @@ describe('연구', () => {
       findings: ['새 발견'],
       papers: 1,
     });
-    expect(lines).toEqual(['H1 지연 시간: 아직 모름에서 근거 있음', '작업 1건, 실험 완료 2건, 새 문헌 1편', '새 발견']);
+    expect(lines).toEqual(['지연 시간: 아직 모름에서 근거 있음', '작업 1건, 실험 완료 2건, 새 문헌 1편', '새 발견']);
   });
 
   test('자동 진행의 배지', () => {
     const at = (mode: string, hold: { text: string } | null = null) => loopBadge({ mode, current: null, hold }).label;
     expect([at('OFF'), at('ON'), at('PAUSED'), at('ON', { text: '오늘 한도' })]).toEqual(['꺼짐', '진행 중', '일시정지', '대기 중']);
   });
-  test('홈: 승인할 실험과 결정할 일은 확인할 일, 대화는 끝난 작업에 없다', async () => {
-    const { get } = table({
-      '/api/projects': [{ id: 1, name: 'MSA', stage: 'TOPIC', question: null, missing: false }],
-      '/api/jobs/active': { jobs: [{ ...job, id: 9, kind: 'ANALYZE', title: '논문', status: 'RUNNING' }] },
-      '/api/projects/1/jobs?limit=8': [
-        { ...job, id: 2, kind: 'CHAT_RUN', title: '물음', status: 'DONE' },
-        { ...job, id: 3, kind: 'SEARCH', title: '찾기', status: 'FAILED' },
+  test('결정할 것: 승인, 방향 점검의 질문, 실험 계획을 한 목록으로. 정한 것은 뺀다', () => {
+    const ask = {
+      id: '17-0',
+      stage: 'HYPOTHESIS',
+      claims: [],
+      question: '그대로 둘까요?',
+      finding: '',
+      recommend: 0,
+      why: '이유. 더',
+      facts: [],
+      options: [{ label: '두기', effect: '' }],
+      detail: '',
+      answer: null,
+    };
+    const approval = {
+      id: 9,
+      kind: 'criteria',
+      kindLabel: '판정 기준',
+      title: '기준',
+      reason: '첫 문장. 둘째',
+      proposal: '',
+      comment: null,
+      createdAt: 1,
+    };
+    const list = decisionsOf(1, 'EXPERIMENT', {
+      asks: [ask, { ...ask, id: '17-1', answer: { choice: 0, at: 1 } }],
+      approvals: [
+        { ...approval, state: 'PENDING' },
+        { ...approval, id: 8, state: 'APPROVED' },
       ],
-      '/api/projects/1/experiments': [
-        { id: 5, no: 1, title: 'ECE', status: 'PLANNED', createdAt: 3 },
-        { id: 6, no: 2, title: '끝', status: 'DONE', createdAt: 3 },
-      ],
-      '/api/projects/1/harness/approvals': [
-        { id: 1, title: '기준', kindLabel: '판정 기준', state: 'PENDING', createdAt: 4 },
-        { id: 2, title: '지난', kindLabel: '규칙', state: 'APPROVED', createdAt: 4 },
-      ],
+      waiting: { experiments: [{ id: 5, no: 1, title: 'ECE' }], runs: [] },
     });
-    const v = await loadResearchHome(get);
-    expect(v.todo.map((i) => [i.title, i.href])).toEqual([
-      ['실험 01: ECE', '#/research/1/experiments'],
-      ['기준', '#/research/1'],
+    expect(list.map((d) => [d.tag, d.question, d.note, d.href])).toEqual([
+      ['설계', '기준', '첫 문장.', '#/research/1/decide/approval-9'],
+      ['가설', '그대로 둘까요?', '추천: 두기', '#/research/1/decide/ask-17-0'],
+      ['설계', '「ECE」 실험을 시작할까요?', '실험 01의 계획이 나왔습니다', '#/research/1/experiment/5'],
     ]);
-    expect(v.live.map((i) => i.key)).toEqual(['j9']);
-    expect(v.recent.map((i) => i.key)).toEqual(['j3']);
+  });
+  test('선택지가 있는 서버의 요청은 거절할 수 없다', () => {
+    const options = [{ label: '가', effect: '' }];
+    expect([rejectable({ kind: 'stuck', options }), rejectable({ kind: 'charter', options }), rejectable({ kind: 'stuck' })]).toEqual([
+      false,
+      true,
+      true,
+    ]);
+  });
+  test('주장은 쉬운 이름을 앞에. 이름이 없는 옛 점검은 기준 문서의 제목을 쓴다', () => {
+    const claims = [
+      { id: 'H1', title: '제목 하나', standing: 'MIXED' },
+      { id: 'H2', title: '제목 둘', standing: 'OPEN' },
+    ];
+    const lines = claimLines(claims, { items: [{ claim: 'H1', title: null, name: { name: '미리 데우기', meaning: '뜻' } }] });
+    expect(lines.map((c) => [c.name, c.meaning, c.label])).toEqual([
+      ['미리 데우기', '뜻', '엇갈림'],
+      ['제목 둘', '', '아직 모름'],
+    ]);
   });
 });
 
@@ -260,38 +317,11 @@ describe('영상', () => {
     expect(splitBlocked(lecture([episode({ status: 'WRITTEN', visual })]), 1, false)).toContain('대본을 쓴');
   });
 
-  test('자동으로 넘어가게 둔 것은 확인할 일이 아니다', () => {
-    const p = { id: 2, name: '운영체제' } as never;
-    const eps = [episode({}), episode({ id: 2, status: 'WRITTEN' }), episode({ id: 3, status: 'UPLOADED', youtube: youtube('private') })];
-    expect(lectureTodo(p, lecture(eps)).map((i) => i.label)).toEqual(['주제 승인', '대본 승인', '보고 공개']);
-    expect(lectureTodo(p, lecture(eps, false)).map((i) => i.label)).toEqual(['보고 공개']);
-  });
-
-  test('홈: 판 승인과 질문, 강의 하나를 못 읽어도 나머지는 보인다', async () => {
-    const { get, asked } = table({
-      '/api/projects': [
-        { id: 1, name: '발표', category: 'TALK', reviewPending: true, openQuestions: 0, createdAt: 1 },
-        { id: 2, name: '강의', category: 'LECTURE', reviewPending: false, openQuestions: 0, createdAt: 1 },
-      ],
-      '/api/jobs?limit=30': [{ id: 1, projectId: 1, kind: 'PLAN', title: '기획', status: 'QUEUED', createdAt: 1, finishedAt: null }],
-    });
-    const v = await loadVideoHome(get);
-    expect(v.todo.map((i) => i.label)).toEqual(['버전 승인']);
-    expect(v.live).toHaveLength(1);
-    expect(asked).toContain('/api/projects/2/lecture');
-  });
-
   test('채팅: 고친 것은 그 보기로, 폰에 없는 화면이면 프로젝트로 간다', () => {
     expect(changeHref(3, 'scenes')).toBe('#/video/3/scenes');
     expect(changeHref(3, 'lecture')).toBe('#/video/3/lecture');
     expect(changeHref(3, 'finish')).toBe('#/video/3');
     expect([viewOf('chat'), stageOfView('lecture'), stageOfView('script')]).toEqual([null, null, 'SCRIPT']);
-  });
-
-  test('홈: 도는 채팅을 누르면 채팅으로 간다', async () => {
-    const job = { id: 9, projectId: 3, kind: 'CHAT', title: '채팅: 몇 편이야?', status: 'RUNNING', createdAt: 1, finishedAt: null };
-    const v = await loadVideoHome(table({ '/api/projects': [], '/api/jobs?limit=30': [job] }).get);
-    expect(v.live.map((i) => i.href)).toEqual(['#/video/3/chat']);
   });
 });
 
@@ -299,6 +329,7 @@ test('개발 알림의 주소를 폰 화면으로 바꾼다', () => {
   const list = [session({ id: 5 })];
   expect(noticeHref('/agent#ref=acme%2Fshop%237', list)).toBe('#/dev/session/5');
   expect(noticeHref('/agent#ref=acme%2Fshop%238', list)).toBeNull();
+  expect(noticeHref('/plan#p=7', list)).toBe('#/dev/plan/7');
   expect(noticeHref('/research#r=3', list)).toBe('#/dev/ask/3');
   expect(noticeHref('/workspace#w=2&t=9', list)).toBe('#/dev/space/2/9');
   expect([noticeHref('/settings#s=system', list), noticeHref('#maintain', list), noticeHref(null, list)]).toEqual([null, null, null]);

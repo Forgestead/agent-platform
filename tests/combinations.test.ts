@@ -3,10 +3,6 @@ import { PLATFORMS } from '@forgestead/agent-core/api/peers.ts';
 import { RECEIVE_PATH, type Received, RECEIVERS_PATH, type ReceiversView } from '@forgestead/contract/transfer.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { loadDevHome } from '../apps/platform/phone/src/lib/dev.ts';
-import type { Get, HomeView } from '../apps/platform/phone/src/lib/home.ts';
-import { loadResearchHome } from '../apps/platform/phone/src/lib/research.ts';
-import { loadVideoHome } from '../apps/platform/phone/src/lib/video.ts';
 import type { SearchView } from '../apps/platform/server/src/api/search.ts';
 import { RunningShell } from './support/shell.ts';
 
@@ -16,25 +12,22 @@ import { RunningShell } from './support/shell.ts';
  */
 const COMBINATIONS: readonly (readonly PlatformId[])[] = [['dev'], ['research'], ['video'], ['research', 'video']];
 
-/** 폰이 플랫폼마다 읽는 고정된 주소. 폰은 홈에서 일부 실패를 삼키므로 하나씩 본다. */
+/** 폰이 플랫폼마다 읽는 고정된 주소. 폰은 일부 실패를 삼키므로 하나씩 본다. */
 const PHONE_READS: Readonly<Record<PlatformId, readonly string[]>> = {
   dev: [
     '/api/agent/overview',
     '/api/research',
     '/api/research/options',
     '/api/workspaces',
+    '/api/plans',
+    '/api/watch',
     '/api/notifications',
     '/api/routines',
     '/api/issues-projects',
     '/api/usage',
   ],
-  research: ['/api/projects', '/api/jobs/active'],
-  video: ['/api/projects', '/api/jobs?limit=30', '/api/youtube'],
-};
-const PHONE_HOME: Readonly<Record<PlatformId, (get: Get) => Promise<HomeView>>> = {
-  dev: loadDevHome,
-  research: loadResearchHome,
-  video: loadVideoHome,
+  research: ['/api/projects'],
+  video: ['/api/projects', '/api/youtube'],
 };
 
 let shell: RunningShell | null = null;
@@ -52,8 +45,6 @@ async function checkPlatform(running: RunningShell, id: PlatformId): Promise<voi
   const { platforms } = await running.json<SearchView>(`/api/search?q=${encodeURIComponent('없는 기록')}`);
   expect(platforms.find((p) => p.id === id)).toEqual({ id, state: 'ok', hits: [], total: 0 });
   await Promise.all(PHONE_READS[id].map((path) => running.json(`/${id}${path}`)));
-  const home = await PHONE_HOME[id]((path) => running.json(`/${id}${path}`));
-  expect(home).toEqual({ todo: [], live: [], recent: [] });
 }
 
 describe('고른 플랫폼만 있어도 돈다', () => {

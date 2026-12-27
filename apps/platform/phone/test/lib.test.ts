@@ -1,7 +1,9 @@
+import type { DeviceHome } from '@api/mobile.ts';
 import { describe, expect, test } from 'bun:test';
 
 import { ago, clip, count, duration, until } from '../src/lib/format.ts';
-import { countOf, type HomeItem, mergeHome, quickStarts } from '../src/lib/home.ts';
+import { homeView, phoneHref, quickStarts } from '../src/lib/home.ts';
+import { pickProject } from '../src/lib/pick.ts';
 import { href, idOf, pairCodeOf, parseRoute } from '../src/lib/route.ts';
 import { resolveTheme } from '../src/lib/theme.ts';
 import { mergeEvents, visibleEvents } from '../src/lib/timeline.ts';
@@ -65,25 +67,81 @@ describe('활동 기록', () => {
   });
 });
 
-test('홈은 플랫폼을 섞어 새것부터, 끝난 것은 열두 줄까지', () => {
-  const item = (platform: HomeItem['platform'], at: number): HomeItem => ({
-    platform,
-    key: `${at}`,
-    title: '',
-    meta: '',
-    label: '',
-    tone: 'done',
-    href: '#/',
+describe('홈', () => {
+  const at = '2026-12-22T00:00:00Z';
+  const later = '2026-12-22T01:00:00Z';
+  const turn = (id: string, href: string, when = at) => ({ id, title: id, href, at: when, ask: '확인', place: null });
+  const home = (x: Partial<DeviceHome>): DeviceHome => ({ turns: [], projects: [], jobs: [], done: [], ...x });
+  const project = (id: string, mine: boolean | null) => ({
+    id,
+    title: id,
+    href: '/projects/1/script',
     at,
+    steps: ['자료', '대본'],
+    step: 1,
+    now: null,
+    next: mine === null ? null : { text: '대본 승인', mine },
   });
-  const many = Array.from({ length: 10 }, (_, i) => item('dev', i * 2));
-  const view = mergeHome([
-    { todo: [item('dev', 1)], live: [], recent: many },
-    { todo: [item('video', 5)], live: [], recent: many.map((i) => item('research', i.at + 1)) },
-  ]);
-  expect(view.todo.map((i) => i.platform)).toEqual(['video', 'dev']);
-  expect(countOf(view, 'dev')).toEqual({ todo: 1, live: 0 });
-  expect(view.recent.map((i) => i.at)).toEqual([19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8]);
+
+  test('플랫폼을 섞어 새것부터, 내 차례인 프로젝트를 먼저, 끝난 것은 열두 줄까지', () => {
+    const many = (n: string) => Array.from({ length: 8 }, (_, i) => ({ id: `${n}${i}`, title: '', href: '/', at, failed: false }));
+    const v = homeView({
+      dev: home({ turns: [turn('plan-7-REVIEW', '/plan#p=7')], done: many('a') }),
+      video: home({
+        turns: [turn('version-1', '/projects/1/script', later)],
+        projects: [project('project-1', false), project('project-2', true)],
+        done: many('b'),
+      }),
+    });
+    expect(v.todo.map((i) => [i.platform, i.href])).toEqual([
+      ['video', '#/video/1/script'],
+      ['dev', '#/dev/plan/7'],
+    ]);
+    expect(v.projects.map((p) => [p.id, p.next])).toEqual([
+      ['project-2', '대본 승인'],
+      ['project-1', null],
+    ]);
+    expect(v.done).toHaveLength(12);
+  });
+
+  test('PC 화면의 주소를 폰의 화면으로', () => {
+    const to = (platform: 'dev' | 'research' | 'video', id: string, href: string) => phoneHref(platform, { id, href });
+    expect([
+      to('dev', 'candidate-4', '/home'),
+      to('dev', 'issue-3-MERGE_WAIT', '/agent#s=3'),
+      to('dev', '9', '/settings#s=system'),
+    ]).toEqual(['#/dev/candidate/4', '#/dev/session/3', null]);
+    expect([
+      to('research', 'ask-1-17-0', '/?project=1&decide=ask-17-0'),
+      // 주소에 decide 가 없는 옛 연구 플랫폼의 승인
+      to('research', 'approval-9', '/?project=1'),
+      to('research', 'experiment-6-2', '/experiments?project=1&id=6'),
+      to('research', 'run-3', '/?project=1&task=3'),
+      to('research', 'submit-1', '/?project=1&view=submit'),
+      to('research', 'setup-1', '/start?project=1'),
+      to('research', 'job-8', '/literature?project=1'),
+    ]).toEqual([
+      '#/research/1/decide/ask-17-0',
+      '#/research/1/decide/approval-9',
+      '#/research/1/experiment/6',
+      '#/research/1/task/3',
+      null,
+      null,
+      '#/research/job/8',
+    ]);
+    expect([
+      to('video', 'script-5-12', '/projects/1/lecture'),
+      to('video', 'publish-5', '/projects/1/upload'),
+      to('video', 'topics-2', '/projects/1/topics'),
+      to('video', 'question-2', '/projects/1/plan'),
+      to('video', 'x', '/board'),
+    ]).toEqual(['#/video/1/episode/5', '#/video/1/episode/5', '#/video/1', '#/video/1/plan', null]);
+  });
+});
+
+test('프로젝트는 마지막에 본 것을, 없거나 사라졌으면 첫째를 연다', () => {
+  const list = [{ id: 1 }, { id: 2 }];
+  expect([pickProject(list, 2)?.id, pickProject(list, 9)?.id, pickProject(list, null)?.id, pickProject([], 2)]).toEqual([2, 1, 1, null]);
 });
 
 test('새 작업은 실행 중인 플랫폼의 것만', () => {

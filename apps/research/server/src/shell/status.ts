@@ -57,11 +57,17 @@ export function shellStatus(s: Services): Status {
       });
     }
     for (const a of s.harnessStore.approvals(p.id).filter((x) => x.state === 'PENDING')) {
+      const id = `approval-${a.id}`;
+      turns.push({ id, title: a.title, href: `${home}&decide=${id}`, at: a.createdAt.toISOString(), ask: '연구 결정', place: p.name });
+    }
+    // 방향 점검이 남긴 질문. 다시 점검하면 새 질문이라 새 차례로 본다
+    const check = s.projects.get(p.id).claimCheck;
+    for (const a of check?.asks?.filter((x) => x.answer === null) ?? []) {
       turns.push({
-        id: `approval-${a.id}`,
-        title: a.title,
-        href: `${home}&decide=approval-${a.id}`,
-        at: a.createdAt.toISOString(),
+        id: `ask-${p.id}-${a.id}`,
+        title: a.question,
+        href: `${home}&decide=${encodeURIComponent(`ask-${a.id}`)}`,
+        at: new Date(check!.checkedAt).toISOString(),
         ask: '연구 결정',
         place: p.name,
       });

@@ -1,5 +1,4 @@
-import { clip, isLive, jobStatus, type Tone } from './format.ts';
-import type { Get, HomeItem, HomeView } from './home.ts';
+import { clip, jobStatus, type Tone } from './format.ts';
 import { href } from './route.ts';
 
 /** research 의 응답에서 쓰는 칸과 계산. 모양은 research `server/src/api/`(views, harness, research)를 따른다. */
@@ -43,6 +42,7 @@ export interface Experiment {
   readonly status: string;
   readonly metrics: readonly { readonly name: string; readonly value: number; readonly unit: string | null }[];
   readonly conclusion: string | null;
+  readonly verdict?: string | null;
   readonly runJobId: number | null;
   readonly createdAt: number;
 }
@@ -114,6 +114,7 @@ export interface LabTaskDetail {
 }
 export interface LabApproval {
   readonly id: number;
+  readonly kind?: string;
   readonly kindLabel: string;
   readonly title: string;
   readonly reason: string;
@@ -152,7 +153,7 @@ const STANDINGS: Readonly<Record<string, string>> = { SUPPORTED: '근거 있음'
 export function recapLines(r: LabRecap): string[] {
   const moved = r.claims
     .filter((c) => c.from !== c.to)
-    .map((c) => `${c.id} ${c.title}: ${c.from === null ? '' : `${STANDINGS[c.from] ?? c.from}에서 `}${STANDINGS[c.to] ?? c.to}`);
+    .map((c) => `${c.title}: ${c.from === null ? '' : `${STANDINGS[c.from] ?? c.from}에서 `}${STANDINGS[c.to] ?? c.to}`);
   const counts: [number, string][] = [
     [r.tasks.length, '작업'],
     [r.runs.done, '실험 완료'],
@@ -308,76 +309,208 @@ export function runBadge(r: Pick<LabRun, 'state' | 'stateLabel' | 'check'>): { r
   return { label: r.stateLabel, tone: r.state === 'FAILED' ? 'fail' : r.state === 'STARTING' || r.state === 'RUNNING' ? 'run' : 'muted' };
 }
 
-/** 홈에서 볼 프로젝트 수(새것부터) */
-export const HOME_PROJECTS_MAX = 6;
-const JOBS_PER_PROJECT = 8;
-/** 홈의 최근 작업에서 빼는 종류: 화면에서 주고받는 대화와 에이전트의 역할 차례 */
-const CHAT_LIKE = new Set(['CHAT', 'CHAT_RUN', 'H_MANAGER', 'H_WORK', 'H_VERIFY', 'H_AUDIT', 'H_PAPER', 'H_SUBMIT', 'H_REPLY', 'H_OBJECT']);
-
 /** 작업 이름. 이름 앞의 종류(「실험 실행: 」)는 화면이 따로 보이므로 뺀다 */
 export function jobTitle(j: Pick<ResearchJob, 'kind' | 'title'>): string {
   const kind = `${researchJobKind(j.kind)}: `;
   return (j.title.startsWith(kind) ? j.title.slice(kind.length) : j.title).trim() || researchJobKind(j.kind);
 }
 
-export function jobItem(j: ResearchJob, project: string): HomeItem {
+/** 목록에 보일 작업 한 줄 */
+export function jobRow(j: ResearchJob): {
+  readonly href: string;
+  readonly title: string;
+  readonly meta: string;
+  readonly label: string;
+  readonly tone: Tone;
+  readonly at: number;
+} {
   return {
-    platform: 'research',
-    key: `j${j.id}`,
-    title: clip(jobTitle(j), 80),
-    meta: project === '' ? researchJobKind(j.kind) : `${researchJobKind(j.kind)}, ${project}`,
-    ...jobStatus(j.status),
     href: href('research', 'job', j.id),
+    title: clip(jobTitle(j), 80),
+    meta: researchJobKind(j.kind),
+    ...jobStatus(j.status),
     at: j.finishedAt ?? j.createdAt,
   };
 }
 
-export async function loadResearchHome(get: Get): Promise<HomeView> {
-  const [projects, active] = await Promise.all([
-    get<readonly ResearchProject[]>('/api/projects'),
-    get<{ readonly jobs: readonly ResearchJob[] }>('/api/jobs/active'),
-  ]);
-  const names = new Map(projects.map((p) => [p.id, p.name]));
-  const recent: HomeItem[] = [];
-  const todo: HomeItem[] = [];
-  const read = projects
-    .filter((p) => closedLabel(p) === null)
-    .sort((a, b) => b.id - a.id)
-    .slice(0, HOME_PROJECTS_MAX);
-  await Promise.all(
-    read.map(async (p) => {
-      const [jobs, experiments, approvals] = await Promise.all([
-        get<readonly ResearchJob[]>(`/api/projects/${p.id}/jobs?limit=${JOBS_PER_PROJECT}`),
-        get<readonly Experiment[]>(`/api/projects/${p.id}/experiments`),
-        get<readonly LabApproval[]>(`/api/projects/${p.id}/harness/approvals`).catch(() => []),
-      ]);
-      recent.push(...jobs.filter((j) => !isLive(j.status) && !CHAT_LIKE.has(j.kind)).map((j) => jobItem(j, p.name)));
-      for (const e of experiments.filter((x) => x.status === 'PLANNED')) {
-        todo.push({
-          platform: 'research',
-          key: `e${e.id}`,
-          title: experimentTitle(e),
-          meta: p.name,
-          label: '실험 승인',
-          tone: 'wait',
-          href: href('research', p.id, 'experiments'),
-          at: e.createdAt,
-        });
-      }
-      for (const a of approvals.filter((x) => x.state === 'PENDING')) {
-        todo.push({
-          platform: 'research',
-          key: `p${a.id}`,
-          title: a.title,
-          meta: `${p.name}, ${a.kindLabel}`,
-          label: '결정 필요',
-          tone: 'wait',
-          href: href('research', p.id),
-          at: a.createdAt,
-        });
-      }
-    }),
-  );
-  const live = active.jobs.map((j) => jobItem(j, (j.projectId === null ? undefined : names.get(j.projectId)) ?? '연구'));
-  return { todo, live, recent };
+/** 연구 과정(연구 플랫폼의 `STAGES`, `STAGE_LABELS`) */
+export const STAGES: readonly (readonly [string, string])[] = [
+  ['TOPIC', '주제'],
+  ['LITERATURE', '문헌 조사'],
+  ['HYPOTHESIS', '가설'],
+  ['DESIGN', '설계'],
+  ['EXPERIMENT', '실험'],
+  ['ANALYSIS', '분석'],
+  ['WRITING', '작성'],
+  ['SUBMISSION', '투고'],
+  ['REVIEW', '심사'],
+];
+export const stageName = (s: string): string => STAGES.find(([id]) => id === s)?.[1] ?? s;
+
+/** 현황(`GET /api/projects/:id/overview`) */
+export interface OverviewCounts {
+  readonly referencesDone: number;
+  readonly referencesTotal: number;
+  readonly candidatesPending: number;
+  readonly experimentsDone: number;
+  readonly experimentsFailed: number;
+  readonly experimentsActive: number;
+  readonly findings: number;
 }
+export interface ResearchOverview {
+  readonly project: ResearchProject;
+  readonly counts: OverviewCounts;
+  readonly waiting: {
+    readonly experiments: readonly { readonly id: number; readonly no: number; readonly title: string }[];
+    readonly runs: readonly { readonly id: number; readonly text: string }[];
+  };
+  readonly findings: readonly { readonly id: number; readonly text: string }[];
+}
+
+/** 방향 점검(`GET /api/projects/:id/claim-check`)이 남긴 질문. 0.37.0 앞에는 `asks` 와 `name` 이 없다 */
+export interface Ask {
+  readonly id: string;
+  readonly stage: string;
+  readonly claims: readonly string[];
+  readonly question: string;
+  readonly finding: string;
+  readonly recommend: number | null;
+  readonly why: string;
+  readonly facts: readonly { readonly label: string; readonly value: string; readonly bar: number | null; readonly note: string | null }[];
+  readonly options: readonly { readonly label: string; readonly effect: string }[];
+  readonly detail: string;
+  readonly answer: unknown;
+}
+export interface ClaimCheck {
+  readonly items: readonly {
+    readonly claim: string;
+    readonly title: string | null;
+    readonly name?: { readonly name: string; readonly meaning: string } | null;
+  }[];
+  readonly asks?: readonly Ask[];
+}
+export interface Claim {
+  readonly id: string;
+  readonly title: string;
+  readonly standing: string;
+}
+
+/** 정할 것 한 줄. `key` 는 결정 화면의 주소(`#/research/1/decide/<key>`)다 */
+export interface Decision {
+  readonly href: string;
+  readonly tag: string;
+  readonly question: string;
+  /** 추천이나 이유 한 줄 */
+  readonly note: string;
+}
+
+/** 승인 종류가 연구의 어느 단계에 걸리는가(연구 화면의 `decisions.ts` 와 같다). 여기 없으면 지금 단계로 본다 */
+const APPROVAL_STAGES: Readonly<Record<string, string>> = {
+  charter: 'HYPOTHESIS',
+  scope: 'HYPOTHESIS',
+  criteria: 'DESIGN',
+  result: 'ANALYSIS',
+  dispute: 'ANALYSIS',
+};
+export const approvalStage = (kind: string | undefined, now: string): string => APPROVAL_STAGES[kind ?? ''] ?? now;
+/** 서버가 올린 요청에 선택지가 있으면 그 안에서만 정한다(연구의 `SERVER_APPROVAL_KINDS`) */
+const SERVER_KINDS = new Set(['protected-change', 'stuck', 'dispute', 'result', 'audit']);
+export const rejectable = (a: Pick<LabApproval, 'kind' | 'options'>): boolean =>
+  (a.options ?? []).length === 0 || (a.kind !== undefined && !SERVER_KINDS.has(a.kind));
+
+export function decisionsOf(
+  project: number,
+  stage: string,
+  d: {
+    readonly asks: readonly Ask[];
+    readonly approvals: readonly LabApproval[];
+    readonly waiting: ResearchOverview['waiting'];
+  },
+): Decision[] {
+  const at = (key: string): string => href('research', project, 'decide', key);
+  return [
+    ...d.approvals
+      .filter((a) => a.state === 'PENDING')
+      .map((a) => ({
+        href: at(`approval-${a.id}`),
+        tag: stageName(approvalStage(a.kind, stage)),
+        question: a.title,
+        note: firstSentence(a.reason),
+      })),
+    ...d.asks
+      .filter((a) => a.answer === null)
+      .map((a) => {
+        const best = a.recommend === null ? undefined : a.options[a.recommend];
+        return {
+          href: at(`ask-${a.id}`),
+          tag: stageName(a.stage),
+          question: a.question,
+          note: best === undefined ? firstSentence(a.why) : `추천: ${best.label}`,
+        };
+      }),
+    ...d.waiting.experiments.map((e) => ({
+      href: href('research', project, 'experiment', e.id),
+      tag: stageName('DESIGN'),
+      question: `「${e.title}」 실험을 시작할까요?`,
+      note: `실험 ${String(e.no).padStart(2, '0')}의 계획이 나왔습니다`,
+    })),
+    ...d.waiting.runs.map((r) => ({
+      href: href('research', project, 'experiments'),
+      tag: stageName('EXPERIMENT'),
+      question: '시작하지 못한 실험이 있습니다',
+      note: r.text,
+    })),
+  ];
+}
+
+/** 첫 문장만. 소수점과 줄임말에서 끊지 않게 마침표 뒤에 빈칸이 있을 때만 끊는다 */
+export function firstSentence(text: string): string {
+  const line = text.trim().split('\n')[0] ?? '';
+  return /^.*?[.?!](?=\s)/.exec(line)?.[0] ?? line;
+}
+
+export interface ClaimLine {
+  readonly id: string;
+  readonly name: string;
+  readonly meaning: string;
+  readonly label: string;
+  readonly tone: Tone;
+}
+const CLAIM_TONES: Readonly<Record<string, Tone>> = { SUPPORTED: 'done', REFUTED: 'fail', MIXED: 'wait' };
+
+/** 주장마다 쉬운 이름과 한 줄 뜻. 이름이 없으면 기준 문서의 제목을 이름 자리에 둔다 */
+export function claimLines(claims: readonly Claim[], check: ClaimCheck | null): ClaimLine[] {
+  return claims.map((c) => {
+    const name = check?.items.find((i) => i.claim === c.id)?.name ?? null;
+    return {
+      id: c.id,
+      name: name?.name ?? c.title,
+      meaning: name?.meaning ?? '',
+      label: STANDINGS[c.standing] ?? c.standing,
+      tone: CLAIM_TONES[c.standing] ?? 'muted',
+    };
+  });
+}
+
+/** 지금까지 한 것을 네 수로 */
+export function progressNumbers(
+  c: OverviewCounts,
+  claims: readonly Claim[],
+): { readonly label: string; readonly value: string; readonly of: string }[] {
+  const backed = claims.filter((x) => x.standing === 'SUPPORTED').length;
+  return [
+    { label: '근거 있는 주장', value: String(backed), of: `/${claims.length}` },
+    { label: '완료한 실험', value: String(c.experimentsDone), of: c.experimentsActive > 0 ? `, 진행 ${c.experimentsActive}` : '' },
+    { label: '읽은 문헌', value: String(c.referencesDone), of: `/${c.referencesTotal}` },
+    { label: '발견', value: String(c.findings), of: '' },
+  ];
+}
+
+const VERDICTS: Readonly<Record<string, { readonly label: string; readonly tone: Tone }>> = {
+  SUPPORTED: { label: '예상대로', tone: 'done' },
+  REFUTED: { label: '예상과 다름', tone: 'fail' },
+  INCONCLUSIVE: { label: '불확실', tone: 'wait' },
+};
+/** 실험의 배지: 끝났으면 가설 판정을, 아니면 상태를 */
+export const experimentBadge = (e: Pick<Experiment, 'status' | 'verdict'>): { readonly label: string; readonly tone: Tone } =>
+  (e.status === 'DONE' && e.verdict != null ? VERDICTS[e.verdict] : undefined) ?? experimentStatus(e.status);

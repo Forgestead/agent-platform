@@ -74,6 +74,27 @@ test('상태: 승인할 계획과 연구 결정은 내 차례, 끝난 작업은 
   expect((await status()).turns).toEqual([]);
 });
 
+test('상태: 방향 점검이 남긴 질문도 정할 때까지 내 차례다', async () => {
+  const p = await r.project('배치 연구');
+  const ask = (id: string, answer: { choice: number; at: number } | null) => ({
+    id,
+    stage: 'HYPOTHESIS' as const,
+    claims: [],
+    question: `질문 ${id}`,
+    finding: 'f',
+    recommend: null,
+    why: 'w',
+    facts: [],
+    options: [{ label: '유지', effect: 'e', work: null }],
+    detail: '',
+    answer,
+  });
+  r.s.projects.setClaimCheck(p.id, { items: [], asks: [ask('q1', null), ask('q2', { choice: 0, at: 1 })], checkedAt: 1000, compared: 1 });
+  expect((await status()).turns.map((t) => [t.title, t.ask, t.href])).toEqual([
+    ['질문 q1', '연구 결정', `/?project=${p.id}&decide=ask-q1`],
+  ]);
+});
+
 test('프로젝트: 연구 단계와 다음 할 일, 자동 진행을 준다. 닫은 연구는 뺀다', async () => {
   const p = await r.project('배치 연구');
   const one = async () => (await status()).projects;

@@ -1,5 +1,5 @@
-import { clip, msOf, type Tone } from './format.ts';
-import type { Get, HomeItem, HomeView } from './home.ts';
+import type { Tone } from './format.ts';
+import { clip } from './format.ts';
 import { href } from './route.ts';
 import type { RawEvent } from './timeline.ts';
 
@@ -22,6 +22,9 @@ export interface DevSession {
   readonly updatedAt: string;
   readonly waiting: boolean;
   readonly active: boolean;
+  /** CI 결과와 병합 관문의 평가(JSON 글) */
+  readonly ciDetail?: string | null;
+  readonly mergeGate?: string | null;
 }
 export interface DevOverview {
   readonly enabled: boolean;
@@ -225,11 +228,11 @@ export function schedule(r: Pick<Routine, 'enabled' | 'days' | 'runAt'>): string
   return r.enabled ? `${days} ${r.runAt}` : '예약 꺼짐';
 }
 
-/** 질의와 작업 공간 대화의 상태 */
+/** 조사와 작업 공간 대화의 상태 */
 export function askState(state: string): { readonly label: string; readonly tone: Tone } {
   switch (state) {
     case 'DONE':
-      return { label: '답함', tone: 'done' };
+      return { label: '답변 완료', tone: 'done' };
     case 'FAILED':
       return { label: '실패', tone: 'fail' };
     case 'ABORTED':
@@ -237,22 +240,183 @@ export function askState(state: string): { readonly label: string; readonly tone
     case 'NEW':
       return { label: '대기 중', tone: 'run' };
     default:
-      return { label: '답하는 중', tone: 'run' };
+      return { label: '답변 중', tone: 'run' };
   }
 }
 
-export type SessionAction = 'proceed' | 'merge';
+/** 계획(목표를 이슈로 나눠 차례로 진행한다) */
+export interface PlanRow {
+  readonly id: number;
+  readonly project: string;
+  readonly title: string;
+  readonly state: string;
+  readonly note: string | null;
+  readonly held: boolean;
+  readonly waiting: string | null;
+  readonly finished: number;
+  readonly total: number;
+  readonly current: string | null;
+  readonly updatedAt: string;
+}
+export interface PlanList {
+  readonly plans: readonly PlanRow[];
+}
+export interface Plan extends PlanRow {
+  readonly goal: string;
+  readonly summary: string;
+  readonly issues: readonly {
+    readonly id: number;
+    readonly title: string;
+    readonly body: string;
+    readonly state: string;
+    readonly url: string | null;
+    readonly session: { readonly id: number } | null;
+  }[];
+}
+const PLANS: Readonly<Record<string, { readonly label: string; readonly tone: Tone }>> = {
+  DRAFTING: { label: '이슈로 나누는 중', tone: 'run' },
+  REVIEW: { label: '승인 대기', tone: 'wait' },
+  RUNNING: { label: '진행 중', tone: 'run' },
+  PAUSED: { label: '일시정지', tone: 'wait' },
+  DONE: { label: '완료', tone: 'done' },
+  CLOSED: { label: '닫힘', tone: 'muted' },
+  FAILED: { label: '실패', tone: 'fail' },
+};
+export const planState = (s: string): { readonly label: string; readonly tone: Tone } => PLANS[s] ?? { label: s, tone: 'muted' };
+export const planOpen = (s: string): boolean => s !== 'DONE' && s !== 'CLOSED';
+/** 사람이 정해야 다음으로 가는 계획(개발 플랫폼의 `planAsk` 와 같은 규칙) */
+export const planWaits = (p: PlanRow): boolean =>
+  p.state === 'REVIEW' || p.state === 'FAILED' || (p.state === 'PAUSED' && !p.held) || (p.state === 'RUNNING' && p.note !== null);
 
-/** 확인 대기 세션에서 볼 글과 누를 단추. 병합은 화면이 보여 준 head(40자)가 있을 때만 둔다. */
-export function confirmOf(s: DevSession): { readonly text: string | null; readonly action: SessionAction | null } | null {
-  if (!s.waiting || !WAITS.has(s.state)) {
+/** 이슈 후보(배포와 CI 의 실패, 다른 플랫폼이 보낸 것) */
+export interface Candidate {
+  readonly id: number;
+  readonly project: string;
+  readonly kind: string;
+  readonly title: string;
+  readonly body: string;
+  readonly url: string | null;
+  readonly from: string | null;
+  readonly at: string;
+}
+const CANDIDATES: Readonly<Record<string, string>> = { deploy: '배포 실패', ci: 'CI 실패', dependency: '의존성', sent: '보내온 것' };
+export const candidateKind = (k: string): string => CANDIDATES[k] ?? k;
+
+export type SessionStep = 'design' | 'review' | 'merge';
+
+/** 지금 사람이 무엇을 확인할 차례인가. 확인할 차례가 아니면 null */
+export function stepOf(s: Pick<DevSession, 'waiting' | 'state'>): SessionStep | null {
+  if (!s.waiting) {
     return null;
   }
-  if (s.state === 'MERGE_WAIT') {
-    return { text: s.waitReason, action: s.headSha !== null && SHA.test(s.headSha) ? 'merge' : null };
-  }
-  return { text: s.state === 'DESIGN_WAIT' ? s.designText : s.changeSummary, action: 'proceed' };
+  return s.state === 'DESIGN_WAIT' ? 'design' : s.state === 'REVIEW_WAIT' ? 'review' : s.state === 'MERGE_WAIT' ? 'merge' : null;
 }
+
+export interface Part {
+  readonly title: string;
+  readonly body: string;
+}
+
+/** 에이전트의 글을 `## 제목` 으로 나눈다. 첫 제목 앞의 글은 제목이 빈 조각이다. 코드 블록 안의 `##` 는 제목이 아니다 */
+export function partsOf(text: string): readonly Part[] {
+  const out: { title: string; lines: string[] }[] = [{ title: '', lines: [] }];
+  let code = false;
+  for (const line of text.split('\n')) {
+    if (/^\s*(```|~~~)/.test(line)) {
+      code = !code;
+    }
+    const title = code ? null : /^##\s+(.+?)\s*#*$/.exec(line)?.[1];
+    if (title == null) {
+      out.at(-1)!.lines.push(line);
+    } else {
+      out.push({ title, lines: [] });
+    }
+  }
+  return out.map((p) => ({ title: p.title, body: p.lines.join('\n').trim() })).filter((p) => p.body !== '');
+}
+
+/** 확인 화면이 먼저 보일 것과 접어 둘 것 */
+export interface SessionBrief {
+  /** 답해야 할 것. 없으면 null */
+  readonly ask: string | null;
+  /** 접지 않고 보일 핵심 */
+  readonly main: readonly Part[];
+  readonly rest: readonly Part[];
+}
+
+const NOTHING = /^[-*\s]*(없음|없습니다|해당 없음)[.\s]*$/;
+const MAIN: Readonly<Record<'design' | 'review', readonly string[]>> = {
+  design: ['원인', '수정 설계'],
+  review: ['변경 요약', '검증 결과'],
+};
+
+/** 설계의 「작업 유형」(fix, feat 같은 한 마디). 제목 위에 작게 보이고 본문에서는 뺀다 */
+const KIND = '작업 유형';
+export const kindOf = (design: string | null): string =>
+  partsOf(design ?? '')
+    .find((p) => p.title === KIND)
+    ?.body.split('\n')[0] ?? '';
+
+/** 정해진 제목이 하나도 없으면(옛 글이거나 모양이 다르면) 글 전체를 그대로 보인다 */
+export function briefOf(step: 'design' | 'review', text: string | null): SessionBrief {
+  const parts = partsOf(text ?? '');
+  const ask = parts.find((p) => p.title.startsWith('확인 필요')) ?? null;
+  const main = MAIN[step].flatMap((t) => parts.filter((p) => p.title.startsWith(t)));
+  if (main.length === 0 && ask === null) {
+    return { ask: null, main: (text ?? '').trim() === '' ? [] : [{ title: '', body: text!.trim() }], rest: [] };
+  }
+  return {
+    ask: ask === null || NOTHING.test(ask.body) ? null : ask.body,
+    main,
+    rest: parts.filter((p) => p !== ask && p.title !== KIND && !main.includes(p)),
+  };
+}
+
+export interface MergeBrief {
+  /** 이 화면에서 병합할 수 없는 이유. 되면 null */
+  readonly blocked: string | null;
+  readonly checks: readonly { readonly name: string; readonly state: 'ok' | 'wait' | 'fail'; readonly detail: string | null }[];
+}
+
+const MERGE_STATES: Readonly<Record<string, string>> = {
+  BLOCKED: 'GitHub의 보호 규칙에 막혀 있습니다.',
+  DIRTY: '충돌이 있어 병합할 수 없습니다.',
+};
+
+/** 병합 전에 볼 것. 앞 커밋의 결과가 지금 것처럼 보이지 않게, 지금 head 의 것만 쓴다 */
+export function mergeOf(s: Pick<DevSession, 'headSha' | 'ciDetail' | 'mergeGate'>): MergeBrief {
+  const ci = ofHead<{ mergeState?: unknown; checks?: unknown }>(s.ciDetail, s.headSha);
+  const gate = ofHead<{ items?: unknown }>(s.mergeGate, s.headSha);
+  const checks: MergeBrief['checks'][number][] = list(ci?.checks).map((c) => ({
+    name: String(c.name ?? 'CI'),
+    state: c.outcome === 'pass' ? 'ok' : c.outcome === 'fail' ? 'fail' : 'wait',
+    detail: c.outcome === 'pending' ? '확인 중' : null,
+  }));
+  // CI 는 위에 하나씩 있으므로 관문에서는 뺀다
+  for (const g of list(gate?.items).filter((x) => x.key !== 'ci' || checks.length === 0)) {
+    checks.push({
+      name: String(g.name ?? g.key),
+      state: g.ok === true ? 'ok' : 'wait',
+      detail: typeof g.detail === 'string' ? g.detail : null,
+    });
+  }
+  const state = typeof ci?.mergeState === 'string' ? MERGE_STATES[ci.mergeState] : undefined;
+  return {
+    blocked: s.headSha === null || !SHA.test(s.headSha) ? '병합할 커밋을 확인하지 못했습니다.' : (state ?? null),
+    checks: checks.sort((a, b) => Number(a.state === 'ok') - Number(b.state === 'ok')),
+  };
+}
+
+function ofHead<T>(raw: string | null | undefined, head: string | null): T | null {
+  try {
+    const v = JSON.parse(raw ?? 'null') as (T & { readonly headSha?: unknown }) | null;
+    return v !== null && typeof v === 'object' && v.headSha === head ? v : null;
+  } catch {
+    return null;
+  }
+}
+const list = (v: unknown): readonly Readonly<Record<string, unknown>>[] =>
+  Array.isArray(v) ? v.filter((x) => typeof x === 'object' && x !== null) : [];
 
 /** 병합 대기에 병합을 막는 리뷰 지적이 남았으면 알릴 글, 없으면 null. 마지막 리뷰만 본다. */
 export function openReview(
@@ -297,7 +461,7 @@ export function issueAction(
     return { kind: 'none', why: '보관한 저장소' };
   }
   if (!list.target) {
-    return { kind: 'none', why: '대상 저장소가 아님' };
+    return { kind: 'none', why: '추가하지 않은 프로젝트' };
   }
   return issue.blocked !== undefined ? { kind: 'none', why: issue.blocked } : { kind: 'start', again: issue.sessionId !== undefined };
 }
@@ -318,6 +482,10 @@ export function noticeHref(
         sessions.find((s) => `${s.projectPath}#${s.issueNumber}` === ref || `${repoName(s.projectPath)}#${s.issueNumber}` === ref)?.id;
       return id === undefined ? null : href('dev', 'session', id);
     }
+    case '/plan':
+      return num('p') === null ? '#/dev' : href('dev', 'plan', num('p')!);
+    case '/home':
+      return '#/dev';
     case '/research':
       return num('r') === null ? '#/dev/asks' : href('dev', 'ask', num('r')!);
     case '/workspace':
@@ -332,65 +500,3 @@ export const noticeTone = (level: string): Tone =>
 
 export const OVERVIEW_PATH = '/api/agent/overview?limit=50';
 export const ASKS_PATH = '/api/research?limit=30';
-
-export function devHomeView(ov: DevOverview, asks: AskList | null, spaces: WorkspaceList | null): HomeView {
-  const todo: HomeItem[] = [];
-  const live: HomeItem[] = [];
-  const recent: HomeItem[] = [];
-  const busy = new Set(ov.busyIds);
-  for (const s of ov.sessions) {
-    const item: HomeItem = {
-      platform: 'dev',
-      key: `s${s.id}`,
-      title: s.issueTitle ?? sessionRef(s),
-      meta: sessionRef(s),
-      label: stateName(s.state),
-      tone: stateTone(s.state),
-      href: href('dev', 'session', s.id),
-      at: msOf(s.updatedAt) ?? 0,
-    };
-    if (s.waiting && !busy.has(s.id)) {
-      todo.push(item);
-    } else {
-      (s.active ? live : recent).push(item);
-    }
-  }
-  for (const t of asks?.threads ?? []) {
-    const st = askState(t.state);
-    const item: HomeItem = {
-      platform: 'dev',
-      key: `a${t.id}`,
-      title: clip(t.question, 80),
-      meta: '질의',
-      ...st,
-      href: href('dev', 'ask', t.id),
-      at: msOf(t.updatedAt) ?? 0,
-    };
-    (st.tone === 'run' ? live : recent).push(item);
-  }
-  for (const w of spaces?.enabled === true ? spaces.workspaces : []) {
-    if (w.waiting > 0 || w.runningThread !== null) {
-      const item: HomeItem = {
-        platform: 'dev',
-        key: `w${w.id}`,
-        title: w.name,
-        meta: '작업 공간',
-        label: w.waiting > 0 ? `실행 확인 ${w.waiting}건` : '답하는 중',
-        tone: w.waiting > 0 ? 'wait' : 'run',
-        href: w.runningThread === null ? href('dev', 'space', w.id) : href('dev', 'space', w.id, w.runningThread),
-        at: Number.MAX_SAFE_INTEGER,
-      };
-      (w.waiting > 0 ? todo : live).push(item);
-    }
-  }
-  return { todo, live, recent };
-}
-
-export async function loadDevHome(get: Get): Promise<HomeView> {
-  const [ov, asks, spaces] = await Promise.all([
-    get<DevOverview>(OVERVIEW_PATH),
-    get<AskList>(ASKS_PATH).catch(() => null),
-    get<WorkspaceList>('/api/workspaces').catch(() => null),
-  ]);
-  return devHomeView(ov, asks, spaces);
-}

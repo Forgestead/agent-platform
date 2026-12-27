@@ -1,116 +1,145 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 
-import { type Polled, usePoll } from '../../lib/poll.ts';
+import { todoOf } from '../../lib/home.ts';
+import { usePoll } from '../../lib/poll.ts';
 import { href } from '../../lib/route.ts';
 import {
   productionWaiting,
-  type StageName,
-  stageOfView,
+  STAGES,
+  VERSION_STATUS,
   videoJobKind,
+  type VideoProject,
   type VideoProjectDetail,
   type VideoView,
-  viewOf,
   viewOfStage,
 } from '../../lib/video.ts';
-import { useHub } from '../../ui/hub-context.tsx';
-import { Act, Head, Loaded, Row, Section, Tabs } from '../../ui/parts.tsx';
+import { Steps } from '../../ui/Decide.tsx';
+import { useApp, useHub } from '../../ui/hub-context.tsx';
+import { Act, Loaded, Row, Section, Tabs } from '../../ui/parts.tsx';
+import { TodoFirst, TodoRow } from '../../ui/Todo.tsx';
 import { VideoChat } from './Chat.tsx';
-import { LectureView, SingleView } from './Lecture.tsx';
-import { Stages } from './Stages.tsx';
+import { Auto, LectureView, Production, SingleView } from './Lecture.tsx';
 import { uploadFiles } from './upload.ts';
 
-/** 영상 프로젝트: 결과물(강의 편 또는 기획, 대본, 장면)과 채팅 */
-export function VideoProjectScreen({ id, tab }: { readonly id: number; readonly tab: string | null }) {
+export type ProjectTab = 'overview' | 'chat' | 'files';
+
+/** 영상 프로젝트: 현황(정할 것과 결과물), 채팅, 자료와 진행 방식 */
+export function VideoProjectScreen({ id, tab, seen }: { readonly id: number; readonly tab: ProjectTab; readonly seen: VideoView | null }) {
   const hub = useHub();
   const poll = usePoll<VideoProjectDetail>(
     `vproject:${id}`,
     () => hub.get('video', `/api/projects/${id}`),
     (d) => (d?.project.activeJob === null ? 12_000 : 5000),
   );
-  // 마지막에 본 보기. 채팅에 함께 보내고(「3번째 장면」이 무엇인지 가린다), 채팅에서 돌아올 때 다시 연다
-  const [seen, setSeen] = useState<VideoView | null>(() => viewOf(tab));
-  const home = href('video', id);
-  const chat = href('video', id, 'chat');
+  const at = (t: ProjectTab): string => (t === 'overview' ? href('video', id) : href('video', id, t));
   return (
     <>
-      <Head title={poll.data?.project.name ?? '영상'} back="#/video" />
       <Tabs
         items={[
-          { href: home, label: '영상' },
-          { href: chat, label: '채팅' },
+          { href: at('overview'), label: '현황' },
+          { href: at('chat'), label: '채팅' },
+          { href: at('files'), label: '자료와 설정' },
         ]}
-        current={tab === 'chat' ? chat : home}
+        current={at(tab)}
       />
       {tab === 'chat' ? (
         <VideoChat project={id} seen={seen} />
       ) : (
-        <Results key={tab ?? ''} id={id} poll={poll} first={viewOf(tab) ?? seen} onSeen={setSeen} />
+        <main>
+          <Loaded from={poll}>
+            {(d) =>
+              tab === 'files' ? (
+                <>
+                  <Files detail={d} reload={poll.reload} />
+                  {d.project.category === 'LECTURE' && <Auto project={id} />}
+                </>
+              ) : (
+                <Overview d={d} reload={poll.reload} />
+              )
+            }
+          </Loaded>
+        </main>
       )}
     </>
   );
 }
 
-function Results({
-  id,
-  poll,
-  first,
-  onSeen,
-}: {
-  readonly id: number;
-  readonly poll: Polled<VideoProjectDetail>;
-  readonly first: VideoView | null;
-  readonly onSeen: (v: VideoView) => void;
-}) {
-  const project = poll.data?.project ?? null;
-  // 강의도 기획, 대본, 장면을 쓸 수 있으므로 판이 있으면 둘 다 고를 수 있게 한다
-  const [picked, setPicked] = useState<'lecture' | 'stages' | null>(first === null ? null : first === 'lecture' ? 'lecture' : 'stages');
-  const hasStages = project !== null && Object.values(project.stages).some((s) => s !== null);
-  const lecture = project?.category === 'LECTURE';
-  // 대본을 승인하면 볼 것은 영상이다(제작 방식 고르기, 만든 영상)
-  const made = project !== null && (productionWaiting(project) || (project.lecture?.episodes ?? 0) > 0);
-  const view = picked ?? (lecture || made ? 'lecture' : 'stages');
-  const onStage = useCallback((s: StageName) => onSeen(viewOfStage(s)), [onSeen]);
-  useEffect(() => {
-    if (project !== null && view === 'lecture') {
-      onSeen('lecture');
-    }
-  }, [project !== null, view, onSeen]);
+function Overview({ d: { project, briefs }, reload }: { readonly d: VideoProjectDetail; readonly reload: () => Promise<void> }) {
+  const { overview } = useApp();
+  const home = overview?.home.video;
+  const lecture = project.category === 'LECTURE';
+  const production = productionWaiting(project);
+  // 제작 방식은 아래에서 바로 고른다. 할 일의 `place` 는 이름이라 겹칠 수 있어 주소로 가린다
+  const todo = todoOf('video', {
+    turns: (home?.turns ?? []).filter((t) => new RegExp(`^/projects/${project.id}(/|$)`).test(t.href) && !t.id.startsWith('production-')),
+    projects: [],
+    jobs: [],
+    done: [],
+  });
+  const flow = home?.projects.find((p) => p.id === `project-${project.id}`);
+  const job = project.activeJob;
+  const [first, ...rest] = todo;
+  const made = Object.values(project.stages).some((s) => s !== null);
   return (
-    <main>
-      <Loaded from={poll}>
-        {(d) => (
-          <>
-            {d.project.activeJob !== null && (
-              <Row
-                href={href('video', 'job', d.project.activeJob.id)}
-                title={videoJobKind(d.project.activeJob.kind)}
-                meta="눌러서 진행 보기"
-                label="실행 중"
-                tone="run"
-              />
-            )}
-            {(!lecture || hasStages) && (
-              <div className="segments" role="radiogroup" aria-label="보기">
-                <button role="radio" aria-checked={view === 'lecture'} onClick={() => setPicked('lecture')}>
-                  {lecture ? '강의 편' : '영상'}
-                </button>
-                <button role="radio" aria-checked={view === 'stages'} onClick={() => setPicked('stages')}>
-                  기획, 대본, 장면
-                </button>
-              </div>
-            )}
-            {view === 'lecture' && (!lecture || productionWaiting(d.project)) ? (
-              <SingleView project={d.project} reloadProject={poll.reload} />
-            ) : view === 'lecture' ? (
-              <LectureView project={id} notes={d.briefs.length} busy={d.project.activeJob !== null} reloadProject={poll.reload} />
-            ) : (
-              <Stages project={d.project} first={first === null ? null : stageOfView(first)} onStage={onStage} />
-            )}
-            <Files detail={d} reload={poll.reload} />
-          </>
-        )}
-      </Loaded>
-    </main>
+    <>
+      {first !== undefined && (
+        <Section title={`확인할 것 ${todo.length}`}>
+          <TodoFirst item={first} />
+          {rest.map((t) => (
+            <TodoRow key={t.id} item={t} />
+          ))}
+        </Section>
+      )}
+      {production && <Production project={project.id} reload={reload} />}
+      {(flow !== undefined || job !== null) && (
+        <Section
+          title="진행"
+          aside={
+            flow !== undefined && flow.step !== null && <span className="muted">{`${flow.steps.length}단계 중 ${flow.step + 1}단계`}</span>
+          }
+        >
+          {flow !== undefined && flow.step !== null && (
+            <div className="card">
+              <p className="stage-now">{flow.steps[flow.step]}</p>
+              <Steps steps={flow.steps} step={flow.step} labels />
+              {job === null && todo.length === 0 && flow.next !== null && <p className="card-note">다음: {flow.next.text}</p>}
+            </div>
+          )}
+          {job !== null && (
+            <Row href={href('video', 'job', job.id)} title={videoJobKind(job.kind)} meta="진행 상황 보기" label="실행 중" tone="run" />
+          )}
+        </Section>
+      )}
+      {lecture ? (
+        <LectureView project={project.id} notes={briefs.length} busy={job !== null} reloadProject={reload} />
+      ) : (
+        !production && <SingleView project={project} />
+      )}
+      {(!lecture || made) && (
+        <Section title="기획, 대본, 장면">
+          {STAGES.map((s) => (
+            <StageRow key={s.name} project={project} name={s.name} label={s.label} />
+          ))}
+        </Section>
+      )}
+    </>
+  );
+}
+
+function StageRow({
+  project,
+  name,
+  label,
+}: {
+  readonly project: VideoProject;
+  readonly name: (typeof STAGES)[number]['name'];
+  readonly label: string;
+}) {
+  const v = project.stages[name];
+  const st =
+    v === null ? { label: '시작 전', tone: 'muted' as const } : (VERSION_STATUS[v.status] ?? { label: v.status, tone: 'muted' as const });
+  return (
+    <Row href={href('video', project.id, viewOfStage(name))} title={label} {...(v === null ? {} : { meta: `버전 ${v.version}` })} {...st} />
   );
 }
 
@@ -127,7 +156,7 @@ function Files({ detail, reload }: { readonly detail: VideoProjectDetail; readon
     return done;
   };
   return (
-    <Section title="노트와 자료" count={all.length}>
+    <Section title="노트와 자료" {...(all.length === 0 ? {} : { count: all.length })}>
       {all.map((a) => (
         <Row
           key={a.id}

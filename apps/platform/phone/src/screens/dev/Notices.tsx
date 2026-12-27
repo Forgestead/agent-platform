@@ -6,7 +6,9 @@ import { Badge, Blank, Loaded } from '../../ui/parts.tsx';
 
 const KINDS: Readonly<Record<string, string>> = {
   issue: '이슈',
-  research: '질의',
+  research: '조사',
+  plan: '계획',
+  watch: '배포와 점검',
   workspace: '작업 공간',
   maintain: '플랫폼 관리',
   system: '시스템',

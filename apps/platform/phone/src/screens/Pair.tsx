@@ -59,12 +59,12 @@ export function Pair({ onPaired }: { readonly onPaired: (identity: Identity) => 
               <li>「홈 화면에 추가」나 「앱 설치」를 누릅니다.</li>
             </>
           )}
-          <li>홈 화면의 Forgestead를 열고 PC에 보이는 코드를 넣습니다.</li>
+          <li>홈 화면의 Forgestead를 열고 PC에 표시된 코드를 입력합니다.</li>
         </ol>
         {code !== '' && <p className="big-code">{code}</p>}
         <p className="muted">추가한 앱에서만 알림을 받고, 등록도 앱마다 따로입니다.</p>
         <button className="btn plain wide" onClick={() => setInBrowser(true)}>
-          이 브라우저에서 그냥 쓰기
+          이 브라우저에서 계속
         </button>
       </div>
     );
@@ -79,7 +79,7 @@ export function Pair({ onPaired }: { readonly onPaired: (identity: Identity) => 
     >
       <img src="/icon-192.png" alt="" width="64" height="64" />
       <h1>모바일 등록</h1>
-      <p>PC의 「모바일」 화면에서 「모바일 추가」를 누르고, 거기 보이는 코드를 넣으세요.</p>
+      <p>PC의 「모바일」 화면에서 「모바일 추가」를 누르고, 표시된 코드를 입력하세요.</p>
       <label className="field">
         코드
         <input
