@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { HubClient, HubRequestError } from './lib/hub.ts';
 import { clearIdentity, type Identity, loadIdentity } from './lib/identity.ts';
+import { openHref } from './lib/open.ts';
 import { usePoll } from './lib/poll.ts';
 import { parseRoute, useHash } from './lib/route.ts';
 import { DevScreens } from './screens/dev/index.tsx';
@@ -12,7 +13,7 @@ import { ResearchScreens } from './screens/research/index.tsx';
 import { Settings } from './screens/Settings.tsx';
 import { VideoScreens } from './screens/video/index.tsx';
 import { ConfirmSheet, requestConfirm } from './ui/ConfirmSheet.tsx';
-import { AppContext, type AppState, PLATFORM_NAMES } from './ui/hub-context.tsx';
+import { AppContext, type AppState, PLATFORM_NAMES, useHub } from './ui/hub-context.tsx';
 import { Icon, type IconName } from './ui/icons.tsx';
 import { Empty, Head, Note } from './ui/parts.tsx';
 import { Toasts } from './ui/toast.tsx';
@@ -129,6 +130,8 @@ function Shell({ error }: { readonly error: string | null }) {
     <app.Consumer>
       {(state) => {
         const platforms = state?.platforms ?? [];
+        // 알림으로 막 열면 플랫폼 목록이 아직 없다. 그때 홈을 보이면 다른 화면이 열린 것으로 보인다
+        const waiting = state?.platforms == null && first !== undefined && first in SCREENS;
         const here = platforms.find((p) => p.id === first);
         const Screen = here === undefined ? null : SCREENS[here.id];
         return (
@@ -136,10 +139,16 @@ function Shell({ error }: { readonly error: string | null }) {
             <div className="page">
               {Screen !== null && here !== undefined ? (
                 here.running ? (
-                  <Screen path={rest} />
+                  rest[0] === 'open' ? (
+                    <Opening key={rest.join('/')} platform={here.id} id={rest[1] ?? ''} link={rest[2] ?? ''} />
+                  ) : (
+                    <Screen path={rest} />
+                  )
                 ) : (
                   <Off name={PLATFORM_NAMES[here.id]} />
                 )
+              ) : waiting ? (
+                <Loading title={PLATFORM_NAMES[first as HubPlatformId]} error={error} />
               ) : first === 'settings' ? (
                 <Settings />
               ) : (
@@ -147,7 +156,7 @@ function Shell({ error }: { readonly error: string | null }) {
               )}
             </div>
             <nav className="bar" aria-label="화면">
-              <BarLink href="#/" label="홈" icon="home" on={here === undefined && first !== 'settings'} />
+              <BarLink href="#/" label="홈" icon="home" on={here === undefined && !waiting && first !== 'settings'} />
               {platforms.map((p) => (
                 <BarLink
                   key={p.id}
@@ -166,6 +175,32 @@ function Shell({ error }: { readonly error: string | null }) {
       }}
     </app.Consumer>
   );
+}
+
+function Loading({ title, error = null }: { readonly title: string; readonly error?: string | null }) {
+  return (
+    <>
+      <Head title={title} />
+      <main>{error === null ? <div className="loading" role="status" aria-label="여는 중" /> : <Note tone="fail">{error}</Note>}</main>
+    </>
+  );
+}
+
+/** 알림이 가리킨 일의 화면을 찾아 연다. 「뒤로」가 여기로 돌아오지 않게 주소를 바꿔 쓴다 */
+function Opening({ platform, id, link }: { readonly platform: HubPlatformId; readonly id: string; readonly link: string }) {
+  const hub = useHub();
+  useEffect(() => {
+    let left = false;
+    void openHref(platform, id, link, (path) => hub.get(platform, path)).then((to) => {
+      if (!left) {
+        window.location.replace(to);
+      }
+    });
+    return () => {
+      left = true;
+    };
+  }, [hub, platform, id, link]);
+  return <Loading title={PLATFORM_NAMES[platform]} />;
 }
 
 function Off({ name }: { readonly name: string }) {

@@ -51,7 +51,15 @@ class ListSource implements WaitingSource {
   }
 }
 
-const item = (id: number, text: string, kind: WaitingItem['kind'] = 'confirm'): WaitingItem => ({ id: `${id}:${text}`, kind, text });
+const item = (id: number, text: string, kind: WaitingItem['kind'] = 'confirm'): WaitingItem => ({
+  id: `${id}:${text}`,
+  kind,
+  text,
+  href: `/at/${id}`,
+});
+/** 하나만 알리는 알림이 여는 주소 */
+const opens = (platform: PlatformId, w: WaitingItem): string =>
+  `/#/${platform}/open/${encodeURIComponent(w.id)}/${encodeURIComponent(w.href)}`;
 
 describe('알림 구독 맡기기', () => {
   test('승인한 기기는 구독을 맡기고 지운다. 관리 화면에 켜짐이 보인다', async () => {
@@ -148,7 +156,16 @@ describe('확인 대기 알림', () => {
     source.items = [item(1, '설계 확인'), item(2, '병합 확인')];
     expect(await watcher.tick()).toBe(1);
     expect(sender.sent[0]).toEqual([
-      { to: SUB, payload: { title: '🟣 Dev', body: '병합 확인', url: '/#/', tag: 'dev-2:병합 확인', icon: '/notice-dev.png' } },
+      {
+        to: SUB,
+        payload: {
+          title: '🟣 Dev',
+          body: '병합 확인',
+          url: opens('dev', item(2, '병합 확인')),
+          tag: 'dev-2:병합 확인',
+          icon: '/notice-dev.png',
+        },
+      },
     ]);
 
     // 그대로면 다시 알리지 않는다
@@ -276,11 +293,11 @@ describe('플랫폼의 상태에서 알릴 거리 읽기', () => {
     );
     const peers = testPeers(product.runDir);
     expect(await new StatusSource(peers, 'research').waiting()).toEqual([
-      { id: 'turn:t-1', kind: 'confirm', text: '확인 필요: 실험 01 (계획 승인)' },
-      { id: 'notice:a', kind: 'confirm', text: '분석: 논문 완료' },
-      { id: 'notice:c', kind: 'done', text: '분석: 논문 완료' },
-      { id: 'notice:d', kind: 'done', text: '분석: 논문 완료' },
-      { id: 'notice:e', kind: 'note', text: '분석: 논문 완료' },
+      { id: 'turn:t-1', kind: 'confirm', text: '확인 필요: 실험 01 (계획 승인)', href: '/' },
+      { id: 'notice:a', kind: 'confirm', text: '분석: 논문 완료', href: '/' },
+      { id: 'notice:c', kind: 'done', text: '분석: 논문 완료', href: '/' },
+      { id: 'notice:d', kind: 'done', text: '분석: 논문 완료', href: '/' },
+      { id: 'notice:e', kind: 'note', text: '분석: 논문 완료', href: '/' },
     ]);
     expect(product.seen.map((s) => s.path)).toEqual([STATUS_PATH]);
     // 켜져 있지 않은 플랫폼은 읽지 않는다
@@ -382,10 +399,14 @@ describe('알림 나누기', () => {
       title: 'Research',
       body: '확인 필요: 실험 01 (실험 계획 승인)\n분석: 논문 완료',
     });
-    expect(pushPayload('dev', [item(1, '병합 확인')], SUB.endpoint)).toMatchObject({ url: '/#/', title: '🟣 Dev' });
+    const confirm = item(1, '병합 확인');
+    // 하나면 그 일을, 여럿이면 모아 보이는 화면을 연다
+    expect(pushPayload('dev', [confirm], SUB.endpoint)).toMatchObject({ url: opens('dev', confirm), title: '🟣 Dev' });
+    expect(pushPayload('dev', [confirm, done], SUB.endpoint).url).toBe('/#/');
+    expect(pushPayload('video', [done, item(3, '분석 완료', 'done')], SUB.endpoint).url).toBe('/#/video');
     // 아이콘을 바꿀 수 있는 기기에는 색 동그라미를 붙이지 않는다
     expect(pushPayload('video', [done], 'https://fcm.googleapis.com/fcm/send/x')).toMatchObject({
-      url: '/#/video',
+      url: opens('video', done),
       title: 'Video',
       icon: '/notice-video.png',
     });
@@ -428,7 +449,16 @@ describe('알림 나누기', () => {
     video.items = [item(10, '대본 승인'), item(9, '작업 완료', 'done')];
     expect(await hub.push!.tick()).toBe(1);
     expect(sender.sent[1]).toEqual([
-      { to: SUB, payload: { title: '🔴 Video', body: '대본 승인', url: '/#/', tag: 'video-10:대본 승인', icon: '/notice-video.png' } },
+      {
+        to: SUB,
+        payload: {
+          title: '🔴 Video',
+          body: '대본 승인',
+          url: opens('video', item(10, '대본 승인')),
+          tag: 'video-10:대본 승인',
+          icon: '/notice-video.png',
+        },
+      },
     ]);
   });
 });

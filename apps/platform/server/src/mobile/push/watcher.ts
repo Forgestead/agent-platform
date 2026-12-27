@@ -23,6 +23,8 @@ export interface WaitingItem {
   readonly kind: PushKind;
   /** 알림에 적을 한 줄(`분석: 논문 제목 완료`) */
   readonly text: string;
+  /** 그 일이 보이는 PC 화면(플랫폼 안의 경로) */
+  readonly href: string;
 }
 
 export interface WaitingSource {
@@ -59,14 +61,18 @@ export function pushText(platform: PlatformId, fresh: readonly WaitingItem[]): {
 }
 
 /**
- * 알림 한 통. 확인할 일이면 홈의 「확인할 일」을, 끝난 작업이면 그 플랫폼 화면을, 오류와 안내면 개발의 알림 목록을 연다.
+ * 알림 한 통. 하나를 알리면 그 일의 화면을 연다. 어느 화면인지는 폰이 고른다(`phone/src/lib/open.ts`). 여럿이면 확인할 일은 홈의
+ * 「확인할 일」을, 끝난 작업은 그 플랫폼 화면을, 오류와 안내는 개발의 알림 목록을 연다.
  * 알림마다 다른 일을 적으므로 `tag` 를 알림마다 다르게 준다. 같으면 뒤의 알림이 앞의 것을 지운다.
  */
 export function pushPayload(platform: PlatformId, fresh: readonly WaitingItem[], endpoint: string): PushPayload {
   const kinds = new Set(fresh.map((w) => w.kind));
   const kind: PushKind = kinds.has('confirm') ? 'confirm' : kinds.has('note') ? 'note' : 'done';
   // 폰에 알림 목록 화면이 있는 플랫폼은 지금 개발뿐이다
-  const url = kind === 'confirm' ? '/#/' : kind === 'note' && platform === 'dev' ? '/#/dev/notices' : `/#/${platform}`;
+  const list = kind === 'confirm' ? '/#/' : kind === 'note' && platform === 'dev' ? '/#/dev/notices' : `/#/${platform}`;
+  const [one] = fresh;
+  const url =
+    one !== undefined && fresh.length === 1 ? `/#/${platform}/open/${encodeURIComponent(one.id)}/${encodeURIComponent(one.href)}` : list;
   const { title, body } = pushText(platform, fresh);
   const apple = new URL(endpoint).hostname === APPLE_PUSH;
   return {

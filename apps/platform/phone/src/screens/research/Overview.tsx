@@ -206,13 +206,13 @@ function Brief({ a }: { readonly a: LabApproval }) {
   );
 }
 
-/** 지난번 이후: 마지막으로 본 뒤에 바뀐 것. 읽지 못하거나 옛 연구 플랫폼이면 보이지 않는다 */
+/** 지난번 이후: 마지막으로 본 뒤에 바뀐 것. 읽지 못하거나 최근에 본인 확인을 하지 않았거나 옛 연구 플랫폼이면 보이지 않는다 */
 function Recap({ path }: { readonly path: string }) {
   const hub = useHub();
   const [recap, setRecap] = useState<LabRecap | null>(null);
   useEffect(() => {
     let live = true;
-    hub.act<{ readonly recap: LabRecap | null }>('research', 'POST', path, {}).then(
+    hub.ask<{ readonly recap: LabRecap | null }>('research', path).then(
       (v) => (live ? setRecap(v.recap) : undefined),
       () => {},
     );
