@@ -178,7 +178,8 @@ describe('프롬프트', () => {
     expect(text).toContain(
       '{유형}/{이슈번호},\n 보통 작업은 프로젝트의 개발 브랜치에서 분기해 개발 브랜치로 PR, hotfix 만 배포 브랜치에서',
     );
-    expect(text.endsWith('## 확인 필요\n(불명확해 사용자에게 물어볼 점. 없으면 "없음")\n')).toBe(true);
+    expect(text).toContain('## 확인 필요\n(이슈가 불명확해, 사용자의 답에 따라 이 수정이 달라지는 점만. 없으면 "없음".\n');
+    expect(text.endsWith("이 이슈 밖의 다른 문제는 묻지 말고 '## 영향/위험' 에 적기)\n")).toBe(true);
     for (const title of ['## 원인', '## 수정 설계', '## 영향/위험', '## 검증 방법']) {
       expect(text).toContain(`\n${title}\n`);
     }
