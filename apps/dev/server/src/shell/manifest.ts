@@ -17,6 +17,7 @@ const PHONE: PhoneRules = {
     '/api/agent-subagents/**',
     '/api/agent-teams/**',
     '/api/project-settings/**', // 검사 명령 등
+    '/api/project-docs/**', // 웹 문서 받기
     '/api/issue-automation/**', // 자동 병합
     '/api/github-connection/**', // 토큰
     '/api/workspaces/**', // 폴더 등록과 설정, 되돌리기, 지우기(대화와 거기 붙일 사진은 allow 에서 연다)

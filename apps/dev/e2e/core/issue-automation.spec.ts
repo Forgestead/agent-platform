@@ -128,6 +128,37 @@ test('TC-046 프로젝트 설정: 제안으로 개발 브랜치를 정하고 검
   expect(await scrollWidth()).toBeLessThanOrEqual(NARROW);
   await shot(page, testInfo, 'docs');
 
+  // A web address: saving fetches a page that was never fetched, then its state is listed.
+  const guide = 'https://docs.example/guide/date-format';
+  const down = 'https://docs.example/down';
+  let fetched = 0;
+  await page.route(/\/api\/project-docs(\/refresh)?(\?|$)/, (route) => {
+    fetched += route.request().method() === 'POST' ? 1 : 0;
+    const none = { title: null, chars: 0, fetchedAt: null, error: null };
+    const pages = [
+      { url: guide, ...none, ...(fetched > 0 ? { title: '날짜 표기 규칙', chars: 3120, fetchedAt: '2026-12-20T03:00:00Z' } : {}) },
+      { url: down, ...none, ...(fetched > 0 ? { error: '서버가 503로 답했습니다.' } : {}) },
+    ];
+    return json(route, { pages });
+  });
+  await expect(panel.locator('#psWebDocs')).toHaveCount(0);
+  await panel.locator('#psDocs').fill(`docs\n${guide}\n${down}`);
+  await panel.locator('#psSave').click();
+  await expect.poll(() => posts.length).toBe(4);
+  expect(posts[3]).toMatchObject({ docPaths: `docs\n${guide}\n${down}` });
+  await expect(panel.locator('#psWebDocs')).toContainText('날짜 표기 규칙');
+  await expect(panel.locator('#psWebDocs')).toContainText('3,120자');
+  await expect(panel.locator('#psWebDocs .pserr')).toHaveText('서버가 503로 답했습니다.');
+  expect(fetched).toBe(1);
+  await panel.locator('#psWebRefresh').click();
+  await expect.poll(() => fetched).toBe(2);
+  await expect(panel.locator('#psWebRefresh')).toBeEnabled();
+  expect(await scrollWidth()).toBeLessThanOrEqual(NARROW);
+  await shot(page, testInfo, 'web-docs');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await shot(page, testInfo, 'web-docs-wide');
+  await page.setViewportSize({ width: NARROW, height: 844 });
+
   // Automatic checks: turning it on lists what was found first, and only the change is sent.
   await page.route('**/api/project-checks?*', (route) =>
     json(route, {
@@ -145,9 +176,9 @@ test('TC-046 프로젝트 설정: 제안으로 개발 브랜치를 정하고 검
   await panel.locator('#psCheckGate').check();
   await expect(panel.locator('#psFound')).toContainText('./mvnw -B -q -fae test');
   await panel.locator('#psSave').click();
-  await expect.poll(() => posts.length).toBe(4);
-  expect(posts[3]).toMatchObject({ checkGate: 'true' });
-  expect(posts[3]).not.toHaveProperty('docPaths');
+  await expect.poll(() => posts.length).toBe(5);
+  expect(posts[4]).toMatchObject({ checkGate: 'true' });
+  expect(posts[4]).not.toHaveProperty('docPaths');
   await expect(panel.locator('#psCheckGate')).toBeChecked();
   expect(await scrollWidth()).toBeLessThanOrEqual(NARROW);
   await panel.locator('#psCheckGate').scrollIntoViewIfNeeded();
@@ -160,12 +191,12 @@ test('TC-046 프로젝트 설정: 제안으로 개발 브랜치를 정하고 검
   draft = { ...draft, state: 'done', text: '# 코드 관례\n## 오류 처리\n- 업무 오류는 `BusinessException(ErrorCode)`으로 던진다 (예: `coupon/CouponService.java`)' };
   await panel.locator('#psConvFill').click({ timeout: 15_000 });
   await expect(panel.locator('#psConv')).toHaveValue(/BusinessException/);
-  expect(posts).toHaveLength(4);
+  expect(posts).toHaveLength(5);
   await panel.locator('#psConv').fill('- 업무 오류는 BusinessException으로 던진다');
   await panel.locator('#psSave').click();
-  await expect.poll(() => posts.length).toBe(5);
-  expect(posts[4]).toMatchObject({ conventions: '- 업무 오류는 BusinessException으로 던진다' });
-  expect(posts[4]).not.toHaveProperty('checkGate');
+  await expect.poll(() => posts.length).toBe(6);
+  expect(posts[5]).toMatchObject({ conventions: '- 업무 오류는 BusinessException으로 던진다' });
+  expect(posts[5]).not.toHaveProperty('checkGate');
   await expect(panel.locator('#psConvChars')).toHaveText('32 / 6,000자');
   expect(await scrollWidth()).toBeLessThanOrEqual(NARROW);
   await panel.locator('#psConv').scrollIntoViewIfNeeded();

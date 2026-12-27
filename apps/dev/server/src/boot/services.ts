@@ -41,6 +41,7 @@ import { mergePolicyLog } from '../issue/automation-notes.ts';
 import { GitHubConnection } from '../issue/connection.ts';
 import { conventionDrafts } from '../issue/conventions.ts';
 import { DocLookup } from '../issue/doc-lookup.ts';
+import { isWebAddress } from '../issue/doc-paths.ts';
 import { IssueDocs } from '../issue/docs.ts';
 import { IssueEventBus } from '../issue/event-bus.ts';
 import { IssueGate } from '../issue/gate.ts';
@@ -58,6 +59,7 @@ import { IssueScheduler } from '../issue/scheduler.ts';
 import { IssueSessionStore, sessionView } from '../issue/session-store.ts';
 import { automationStats } from '../issue/stats.ts';
 import { VerifyService } from '../issue/verify.ts';
+import { WebDocs } from '../issue/web-docs.ts';
 import { locateRepo } from '../maintain/commands.ts';
 import { MaintainService } from '../maintain/service.ts';
 import { MaintainStore } from '../maintain/store.ts';
@@ -168,7 +170,13 @@ export function createServices(given: AppConfig, database: AppDatabase, options:
   const events = new IssueEventBus(db);
   const projects = new IssueProjects(config.issue, github, settings, sessions);
   const refs = new IssueReferences({ github, git, events, projects });
-  const docs = new IssueDocs({ root: resolve(config.home, config.issue.workDir, 'doc-index'), paths: (p) => projects.docPaths(p), events });
+  const webDocs = new WebDocs({ root: resolve(config.home, config.issue.workDir, 'web-docs') });
+  const docs = new IssueDocs({
+    root: resolve(config.home, config.issue.workDir, 'doc-index'),
+    paths: (p) => projects.docPaths(p),
+    web: webDocs,
+    events,
+  });
   const lookup = new DocLookup({ context7, allowed: (p) => projects.docLookup(p), events });
   const prompts = new IssuePrompts(
     config.issue,
@@ -361,6 +369,13 @@ export function createServices(given: AppConfig, database: AppDatabase, options:
       issueSettingsRoutes({
         projects,
         findChecks: (path) => findProjectChecks({ git, projects }, path),
+        webDocs: async (path, refresh) => {
+          const urls = projects.docPaths(path).filter(isWebAddress);
+          if (refresh) {
+            await webDocs.keepOnly(projects.webDocAddresses());
+          }
+          return { pages: await (refresh ? webDocs.refresh(urls) : webDocs.view(urls)) };
+        },
         conventions: conventionDrafts({ research, projects }),
         automation,
         verify: verifier,

@@ -1,6 +1,8 @@
-/** `--docs` 가 쓰는 문서. 관련 문서는 저장소와 PC 폴더에 하나씩이고, 나머지는 관계없는 주제다. */
+/** `--docs` 가 쓰는 문서. 관련 문서는 저장소, PC 폴더, 웹에 하나씩이고, 나머지는 관계없는 주제다. */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+
+import { option } from './options.ts';
 
 /** 저장소 안의 관련 문서. 규칙은 여기에만 있다. */
 export const REPO_RULE = 'docs/text-format.md';
@@ -8,6 +10,11 @@ export const REPO_RULE = 'docs/text-format.md';
 export const PC_RULE = 'module-comments.md';
 /** 새 함수의 주석에 있어야 하는 표시(PC 문서에만 적혀 있다). */
 export const OWNER_TAG = '@owner text-core';
+/** 웹 문서의 관련 페이지. 인터넷에서 받으므로 이 저장소의 `web-rule.md` 를 공개된 주소로 읽는다. */
+export const WEB_RULE =
+  option('--web-doc') ?? 'https://github.com/Forgestead/agent-platform/blob/main/apps/dev/server/scripts/issue-smoke/web-rule.md';
+/** 새 함수가 던지는 오류의 코드(웹 문서에만 적혀 있다). */
+export const INPUT_CODE = 'E_TEXT_INPUT';
 export const UNRELATED = ['docs/deploy.md', 'docs/logging.md', 'meetings.md'];
 
 const REPO_DOCS: Record<string, string> = {

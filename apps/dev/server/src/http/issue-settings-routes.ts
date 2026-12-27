@@ -12,6 +12,7 @@ import type {
   IssueAutomationView,
   ProjectChecksView,
   ProjectSettingsView,
+  WebDocList,
 } from '../api/settings.ts';
 import {
   type IssueAutomation,
@@ -38,6 +39,8 @@ export interface IssueSettingsDeps {
   /** 개발 브랜치에서 돌릴 검사를 찾는다(저장소를 받아 온다). */
   readonly findChecks: (path: string) => Promise<ProjectChecksView>;
   readonly conventions: ConventionDrafts;
+  /** 저장된 참고 문서 가운데 웹 주소의 상태. `refresh` 면 지금 다시 받는다. */
+  readonly webDocs: (path: string, refresh: boolean) => Promise<WebDocList>;
   readonly automation: IssueAutomation;
   readonly verify: Pick<VerifyService, 'enabled' | 'cfg' | 'envCommand'>;
   /** 이슈 에이전트가 켜져 있는가. 꺼져 있으면 자동 병합 관문이 돌지 않는다(`autoMergeNote`). */
@@ -152,6 +155,20 @@ export function issueSettingsRoutes(d: IssueSettingsDeps): (app: Hono) => void {
     app.get('/api/project-checks', async (c) => {
       const path = (await Params.of(c.req.raw)).required('path');
       return c.json((await d.findChecks(path)) satisfies ProjectChecksView);
+    });
+
+    app.get('/api/project-docs', async (c) => {
+      const path = (await Params.of(c.req.raw)).required('path');
+      return c.json((await d.webDocs(path, false)) satisfies WebDocList);
+    });
+
+    /** 저장된 주소만 받는다. 받지 못한 것은 항목마다 이유를 싣는다. */
+    app.post('/api/project-docs/refresh', async (c) => {
+      const path = (await Params.of(c.req.raw)).required('path');
+      if (!fromPage(c.req.raw)) {
+        return c.json({ ok: false, result: DOC_PATHS_PAGE_ONLY } satisfies ActionResult);
+      }
+      return c.json((await d.webDocs(path, true)) satisfies WebDocList);
     });
 
     app.get('/api/project-conventions', async (c) => {
