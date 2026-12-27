@@ -65,6 +65,7 @@ test('주장 타일: 쉬운 이름이 있으면 앞세우고, 검증이 남은 �
     ['H1', '연결 정보', '뜻', false],
     ['H2', '', '둘째 제목', true],
   ]);
+  expect(claimTiles([{ id: 'H1', title: '제목', status: claims[0] ?? null, check }], new Set(['H1']))[0]?.pending).toBe(true);
   expect(tilesNote(tiles)).toBe('근거 있음 1, 아직 모름 1. 테두리가 점선인 1개는 근거의 독립 검증이 남았습니다.');
   expect(tilesNote(tiles.slice(1))).toBe('아직 모름 1.');
 });

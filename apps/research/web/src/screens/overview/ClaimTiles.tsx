@@ -22,7 +22,10 @@ export function ClaimTiles({ tiles }: { readonly tiles: readonly ClaimTile[] }) 
               href={hrefOf('overview', { view: 'map', claim: t.id })}
               className={`ct-i s-${t.standing.toLowerCase()}${t.verified ? '' : ' unverified'}`}
             >
-              <span className="ct-s">{CLAIM_STANDING_LABELS[t.standing]}</span>
+              <span className="ct-s">
+                {CLAIM_STANDING_LABELS[t.standing]}
+                {t.pending ? <span className="ct-p">결정 필요</span> : null}
+              </span>
               {t.name === '' ? null : <b>{t.name}</b>}
               <span className="ct-m">{t.meaning}</span>
               <small>{t.id}</small>

@@ -67,8 +67,8 @@ export function renameClaim(d: Pick<AskDeps, 'projects'>, projectId: number, cla
     throw new InputError('방향 점검에 없는 주장입니다.');
   }
   const next = { name: name.trim(), meaning: meaning.trim() };
-  if (next.name === '' || next.name.length > 20 || next.meaning.length > 50) {
-    throw new InputError('이름은 1~20자, 뜻은 50자까지 적어 주세요.');
+  if (next.name === '' || next.name.length > 20 || next.meaning.length > 70) {
+    throw new InputError('이름은 1~20자, 뜻은 70자까지 적어 주세요.');
   }
   d.projects.setClaimCheck(projectId, { ...check, names: { ...check.names, [claim]: next } });
 }

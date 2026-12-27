@@ -13,10 +13,12 @@ export interface ClaimTile {
   readonly standing: ClaimStanding;
   /** 색으로 보이는 상태를 받치는 근거가 모두 독립 검증을 통과했는가. 「아직 모름」은 검증할 것이 없어 true. */
   readonly verified: boolean;
+  /** 이 주장에 걸린 질문이 남았다. 상태는 등록된 근거로만 정해져 질문의 내용과 다를 수 있다. */
+  readonly pending: boolean;
 }
 
 /** 핵심 주장(근거를 따로 세지 않는다)은 뺀다. 쉬운 이름이 없으면 기준 문서의 제목을 뜻으로 보인다. */
-export function claimTiles(rows: readonly BoardRow[]): ClaimTile[] {
+export function claimTiles(rows: readonly BoardRow[], pending: ReadonlySet<string> = new Set()): ClaimTile[] {
   return rows.flatMap((r) => {
     const s = r.status;
     if (s === null) {
@@ -30,6 +32,7 @@ export function claimTiles(rows: readonly BoardRow[]): ClaimTile[] {
         meaning: name === null ? (r.title ?? '') : name.meaning,
         standing: s.standing,
         verified: s.standing === 'OPEN' || (s.support.verified === s.support.total && s.refute.verified === s.refute.total),
+        pending: pending.has(r.id),
       },
     ];
   });

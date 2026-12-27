@@ -113,3 +113,10 @@ export function oldProposals(v: Pick<ClaimCheckView, 'items' | 'checkedAt'>): nu
   const old = v.checkedAt !== null && v.items.every((i) => i.name === null);
   return old ? v.items.filter((i) => (i.assessment?.proposal ?? null) !== null).length : 0;
 }
+
+/** 아직 정하지 않은 질문이 걸린 주장. */
+export function claimsToDecide(decisions: readonly Decision[]): ReadonlySet<string> {
+  return new Set(
+    decisions.flatMap(({ source }) => (source === null ? [] : source.type === 'ask' ? source.ask.claims : source.approval.claims)),
+  );
+}
