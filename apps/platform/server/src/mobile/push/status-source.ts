@@ -51,8 +51,15 @@ function short(title: string): string {
 /** 사람이 할 일은 모두, 알림은 플랫폼이 폰으로 보내라고 한 것만. */
 export function statusItems({ turns, notices }: Pick<Status, 'turns' | 'notices'>): WaitingItem[] {
   return [
-    ...turns.map((t): WaitingItem => ({ id: `turn:${t.id}`, kind: 'confirm', text: `확인 필요: ${short(t.title)} (${t.ask})` })),
-    ...notices.flatMap((n): WaitingItem[] => (n.push === null ? [] : [{ id: `notice:${n.id}`, kind: kindOf(n), text: short(n.title) }])),
+    ...turns.map((t): WaitingItem => ({
+      id: `turn:${t.id}`,
+      kind: 'confirm',
+      text: `확인 필요: ${short(t.title)} (${t.ask})`,
+      href: t.href,
+    })),
+    ...notices.flatMap((n): WaitingItem[] =>
+      n.push === null ? [] : [{ id: `notice:${n.id}`, kind: kindOf(n), text: short(n.title), href: n.href }],
+    ),
   ];
 }
 

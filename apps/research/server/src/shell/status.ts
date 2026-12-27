@@ -57,7 +57,14 @@ export function shellStatus(s: Services): Status {
       });
     }
     for (const a of s.harnessStore.approvals(p.id).filter((x) => x.state === 'PENDING')) {
-      turns.push({ id: `approval-${a.id}`, title: a.title, href: home, at: a.createdAt.toISOString(), ask: '연구 결정', place: p.name });
+      turns.push({
+        id: `approval-${a.id}`,
+        title: a.title,
+        href: `${home}&decide=approval-${a.id}`,
+        at: a.createdAt.toISOString(),
+        ask: '연구 결정',
+        place: p.name,
+      });
     }
     const submit = s.submission.shell(p.id);
     for (const { venue, form } of submit.ready) {

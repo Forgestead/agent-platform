@@ -2,13 +2,13 @@ import { TERMINAL_TASK_STATES } from '@api/harness.ts';
 import type { OverviewView } from '@api/views.ts';
 import { appUrl } from '@forgestead/contract/base.ts';
 import { SendButton } from '@forgestead/ui/send/SendButton.tsx';
-import { useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { api, errorText } from '../../lib/api.ts';
 import { useFlash } from '../../lib/flash.ts';
 import { loopBadge } from '../../lib/loop.ts';
 import { useResource } from '../../lib/resource.ts';
-import { hrefOf, queryId, useRoute } from '../../lib/router.ts';
+import { hrefOf, queryId, setQuery, useRoute } from '../../lib/router.ts';
 import { app, useActiveOf } from '../../lib/store.ts';
 import { openDialog } from '../../shell/dialogs.ts';
 import { AppLink, Empty, Skeleton } from '../../ui/bits.tsx';
@@ -40,7 +40,7 @@ import { waitingItems } from './waiting.ts';
 /**
  * ① 현황: 하위 메뉴(요약, 연구 지도, 일지, 시도, 원고, 투고) 아래에 네 가지만 보인다. 결정할 것, 연구 과정과 지금 단계의 숫자,
  * 주장 한눈에 보기, 최근 달라진 것. 연구 질문과 도구, 할 일, 작업, 자동 진행은 누르면 펴진다.
- * `/?decide=` 는 결정 하나, `/?task=3` 은 작업 하나의 상세, `/?view=map` 은 연구 지도(일지 `journal`, 시도 `attempts`, 원고 `paper`, 투고 `submit`)다.
+ * `/?decide=` 는 결정 하나, `/?task=3` 은 작업 하나의 상세, `/?show=todos` 는 할 일을 편 요약, `/?view=map` 은 연구 지도(일지 `journal`, 시도 `attempts`, 원고 `paper`, 투고 `submit`)다.
  */
 export function Overview({ projectId }: { readonly projectId: number }) {
   const route = useRoute();
@@ -54,12 +54,17 @@ export function Overview({ projectId }: { readonly projectId: number }) {
   if (view !== null) {
     return <Study key={projectId} projectId={projectId} view={view} month={route.query.get('month')} claim={route.query.get('claim')} />;
   }
-  return deciding === null ? <Summary projectId={projectId} /> : <Decide projectId={projectId} id={deciding} />;
+  return deciding === null ? (
+    <Summary projectId={projectId} panel={PANELS.find((p) => here && p === route.query.get('show')) ?? null} />
+  ) : (
+    <Decide projectId={projectId} id={deciding} />
+  );
 }
 
-type Panel = 'todos' | 'tasks' | 'loop';
+const PANELS = ['todos', 'tasks', 'loop'] as const;
+type Panel = (typeof PANELS)[number];
 
-function Summary({ projectId }: { readonly projectId: number }) {
+function Summary({ projectId, panel }: { readonly projectId: number; readonly panel: Panel | null }) {
   const ov = useOverview(projectId);
   const check = useClaimCheck(projectId);
   const approvals = useApprovals(projectId);
@@ -86,7 +91,6 @@ function Summary({ projectId }: { readonly projectId: number }) {
     projectId,
     kinds: ['h-submission'],
   });
-  const [panel, setPanel] = useState<Panel | null>(null);
 
   if (ov.data === null) {
     return (
@@ -129,13 +133,15 @@ function Summary({ projectId }: { readonly projectId: number }) {
     venues: board.data?.venues.length ?? 0,
   });
   const openTasks = (tasks.data ?? []).filter((t) => !TERMINAL_TASK_STATES.includes(t.state)).length;
+  // 위의 칸이 늦게 채워지면 펴 둔 칸이 아래로 밀린다
+  const settled = [check, approvals, tasks, agents, claims, loop].every((x) => x.data !== null || x.error !== null);
   const auto = loop.data === null ? null : loopBadge(loop.data);
   const chip = (id: Panel, label: string) => (
     <button
       type="button"
       className={`chip${panel === id ? ' accent' : ''}`}
       aria-expanded={panel === id}
-      onClick={() => setPanel(panel === id ? null : id)}
+      onClick={() => setQuery({ show: panel === id ? null : id })}
     >
       {label}
     </button>
@@ -194,11 +200,25 @@ function Summary({ projectId }: { readonly projectId: number }) {
               ))
           : null}
       </div>
-      {panel === 'todos' ? <TodosCard projectId={projectId} projectName={d.project.name} todos={d.todos} onChange={ov.mutate} /> : null}
-      {panel === 'tasks' ? <TasksCard tasks={tasks.data ?? []} runs={runs.data ?? []} approvals={approvals.data ?? []} /> : null}
-      {panel === 'loop' ? <LoopCard projectId={projectId} status={agents.data} /> : null}
+      {panel === null ? null : (
+        <Shown key={panel} settled={settled}>
+          {panel === 'todos' ? <TodosCard projectId={projectId} projectName={d.project.name} todos={d.todos} onChange={ov.mutate} /> : null}
+          {panel === 'tasks' ? <TasksCard tasks={tasks.data ?? []} runs={runs.data ?? []} approvals={approvals.data ?? []} /> : null}
+          {panel === 'loop' ? <LoopCard projectId={projectId} status={agents.data} /> : null}
+        </Shown>
+      )}
     </div>
   );
+}
+
+/** 펴 둔 칸은 화면 맨 아래에 있다. 링크(`/?show=todos`)로 왔을 때도 보이게 그리로 굴린다. */
+function Shown({ settled, children }: { readonly settled: boolean; readonly children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  // 새 Chrome 의 scrollIntoView 는 Promise 를 준다. 돌려주면 React 가 정리 함수로 부르다 죽는다
+  useEffect(() => {
+    box.current?.scrollIntoView({ block: 'nearest' });
+  }, [settled]);
+  return <div ref={box}>{children}</div>;
 }
 
 function errorsOf(list: readonly { readonly error: string | null }[]): string[] {

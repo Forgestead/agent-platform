@@ -64,7 +64,7 @@ test('상태: 승인할 계획과 연구 결정은 내 차례, 끝난 작업은 
 
   const found = await status();
   expect(found.turns.map((t) => [t.title, t.ask, t.place, t.href]).sort()).toEqual([
-    ['규칙 추가', '연구 결정', '배치 연구', `/?project=${p.id}`],
+    ['규칙 추가', '연구 결정', '배치 연구', `/?project=${p.id}&decide=approval-${approval.id}`],
     ['실험 01: 배치 크기', '실험 계획 승인', '배치 연구', `/experiments?project=${p.id}&id=${exp.id}`],
   ]);
   expect(found.notices.map((n) => [n.title, n.level, n.push])).toEqual([['표 정리 사람 판단 필요', 'warn', '연구 작업 확인']]);
@@ -186,8 +186,8 @@ test('검색: 문헌, 실험, 발견, 할 일, 대화, 작업을 찾아 그것�
     [
       ['문헌', 'Dropout as Regularization', `/literature?project=${p.id}&ref=${ref.id}`],
       ['실험', '실험 01: 배치 크기', `/experiments?project=${p.id}&id=${exp.id}`],
-      ['발견', 'Dropout 은 0.1 이 낫다', `/?project=${p.id}`],
-      ['할 일', 'dropout 표 만들기', `/?project=${p.id}`],
+      ['발견', 'Dropout 은 0.1 이 낫다', `/?project=${p.id}&view=journal`],
+      ['할 일', 'dropout 표 만들기', `/?project=${p.id}&show=todos`],
       ['작업', '표 정리', `/?project=${p.id}&task=${task.id}`],
       ['대화', '이게 뭐야?', `/chat?project=${p.id}&job=${chat.id}`],
     ].sort(),

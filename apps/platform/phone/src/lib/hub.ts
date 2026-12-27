@@ -106,6 +106,11 @@ export class HubClient {
     return this.#act<T>(platform, method, apiPath, bytes, body === undefined ? null : 'application/json');
   }
 
+  /** 화면이 스스로 보내는 요청(지난번 이후 읽기). 누르지도 않았는데 본인 확인 창이 뜨지 않게, 확인이 필요하면 묻지 않고 실패한다. */
+  ask<T>(platform: HubPlatformId, apiPath: string): Promise<T> {
+    return this.json<T>('POST', `/device/p/${platform}${apiPath}`, {});
+  }
+
   /** 제품에 폼으로 보낸다(dev 의 POST 는 폼만 읽는다). 빈 칸(null, undefined)은 뺀다. */
   form<T>(platform: HubPlatformId, apiPath: string, fields: Fields): Promise<T> {
     const form = new URLSearchParams();
