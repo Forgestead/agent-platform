@@ -13,6 +13,7 @@ import { Doc, External, Link, Refresh, Trash, Warn } from '../../ui/icons.tsx';
 import { MemoBox } from '../../ui/MemoBox.tsx';
 import { confirmAsk } from '../../ui/Modal.tsx';
 import { toast } from '../../ui/toast.tsx';
+import { PaperText } from './PaperText.tsx';
 
 /**
  * 서재 줄을 펼친 곳: 논문 노트(마크다운 간단 렌더, 없으면 분석 기록을 항목별로), 서지 정보, 키워드·지표,
@@ -30,6 +31,7 @@ export function RefDetail({
   const [note, setNote] = useState<string | null | undefined>(undefined);
   const [noteErr, setNoteErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [reading, setReading] = useState(false);
 
   const loadNote = (signal?: AbortSignal) => {
     api.references
@@ -225,6 +227,11 @@ export function RefDetail({
               <External /> PDF 열기
             </a>
           )}
+          {r.file === null ? null : (
+            <button type="button" className="btn sm" onClick={() => setReading(true)} title="PDF에서 변환한 본문을 쪽마다 봅니다">
+              <Doc /> 본문 보기
+            </button>
+          )}
           {r.url === null ? null : (
             <a className="btn sm" href={r.url} target="_blank" rel="noopener noreferrer">
               <Link /> 원문
@@ -251,6 +258,7 @@ export function RefDetail({
           </button>
         </div>
         {r.file === null ? <div className="hint">PDF가 없어 분석할 수 없습니다.</div> : null}
+        {reading ? <PaperText id={r.id} onClose={() => setReading(false)} /> : null}
       </aside>
     </div>
   );

@@ -55,7 +55,8 @@ import { CandidateService } from '../reference/candidate-service.ts';
 import { type Downloaded, downloadPdf } from '../reference/download.ts';
 import { excludeReferences } from '../reference/git-exclude.ts';
 import { LiteratureRunService } from '../reference/literature-run.ts';
-import { lookupPapers, type PaperQuery } from '../reference/paper-lookup.ts';
+import { answerPapers, lookupPapers, type PaperQuery } from '../reference/paper-lookup.ts';
+import { PaperTextService } from '../reference/paper-text.ts';
 import { ReferenceService } from '../reference/reference-service.ts';
 import { SetupFlow } from '../setup/setup-flow.ts';
 import { SetupReviewer } from '../setup/setup-review.ts';
@@ -223,12 +224,15 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
       },
       query,
     );
-  const findPapers = (projectId: number, query: PaperQuery) =>
+  const texts = new PaperTextService(db, recordEvents, projects, references);
+  const paperRecords = (projectId: number, query: PaperQuery) =>
     lookupPapers(
       { root: projects.get(projectId).root, references: references.list(projectId), comparisons: records.comparisons(projectId) },
       query,
     );
+  const findPapers = (projectId: number, query: PaperQuery) => answerPapers(texts, projectId, query, (q) => paperRecords(projectId, q));
   const tools: ToolServices = {
+    texts,
     decisions,
     findRecords,
     projects,
@@ -309,6 +313,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
       decisions.fromTask(task);
     },
     findPapers,
+    quoteNote: (projectId, quotes) => texts.quoteNote(projectId, quotes),
     paperFiles: (projectId) => references.list(projectId).flatMap((r) => (r.file === null ? [] : [r.file])),
     findRecords,
     taskNotes: (task, snap) =>
@@ -320,7 +325,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
         tasks: harnessStore.tasks(task.projectId, 10_000),
         report: (taskId) => harnessStore.reports(taskId).at(-1) ?? null,
         runs: harnessStore.runs(task.projectId, 10_000),
-        papers: (claim) => (records.comparisons(task.projectId).length === 0 ? '' : findPapers(task.projectId, { claim })),
+        papers: (claim) => (records.comparisons(task.projectId).length === 0 ? '' : paperRecords(task.projectId, { claim })),
       }),
     decisions,
     marks,
@@ -473,6 +478,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
       // 끊긴 작업은 닫고(기록 상태도 맞춘다) 줄을 돌린다
       const closed = services.jobs.start();
       services.literature.resume();
+      texts.start();
       // 연구 하네스: 끊긴 작업과 실험 실행을 정리하고, PR 을 올린 작업은 병합 기다리기를 다시 한다
       services.harness.recover();
       for (const { id } of projects.list().filter((p) => p.closed === null)) {
@@ -521,7 +527,7 @@ export function createServices(config: AppConfig, database: ResearchDatabase, op
       services.submission.close();
       services.rebuttal.close();
       services.setupReview.close();
-      await Promise.all([services.jobs.close(), services.maintain.close()]);
+      await Promise.all([services.jobs.close(), services.maintain.close(), texts.stop()]);
     },
   };
 }

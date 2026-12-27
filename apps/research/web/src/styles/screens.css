@@ -218,6 +218,9 @@ select.in.lib-sort { width: auto; }
 .tbl.mini td { padding: 4px 6px; font-size: 12px; }
 .refd-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .refd-bib pre.term { max-height: 260px; font-size: 11.5px; word-break: normal; overflow-wrap: anywhere; }
+.ptext { max-height: 60vh; overflow: auto; display: flex; flex-direction: column; gap: 18px; padding-right: 8px; font-size: 13.5px; }
+.ptext-no { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 4px; margin-bottom: 8px; }
+.ptext-miss { margin-bottom: 12px; font-size: 13px; }
 
 .pos-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; border-radius: var(--r); }
 @media (max-width: 860px) { .pos-grid { grid-template-columns: 1fr; } }

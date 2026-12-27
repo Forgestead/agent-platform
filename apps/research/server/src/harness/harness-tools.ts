@@ -114,7 +114,7 @@ export interface HarnessToolHost {
   fileObjections(input: ObjectionsInput): string;
   fileComments(input: CommentsInput): string;
   fileAnswers(input: { readonly answers: readonly AnswerInput[] }): string;
-  findPapers(query: PaperQuery): string;
+  findPapers(query: PaperQuery): string | Promise<string>;
   findRecords(query: RecordQuery): string;
   recordDecision(input: DecisionArgs): string;
 }
