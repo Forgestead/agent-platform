@@ -36,6 +36,8 @@ export interface GateTree {
   /** 둘 사이에 바뀐 파일(지운 파일과 옮긴 파일의 옛 이름도). */
   readonly changed: readonly string[];
   use(which: 'before' | 'after'): Promise<void>;
+  /** 수정 전 코드에 이 파일들만 세션이 고친 것으로 놓는다(지운 파일은 지운다). */
+  useTests(files: readonly string[]): Promise<void>;
 }
 
 /** 기준 clone 과 worktree(세션, 참고 저장소)를 만들고, 원격에 맞추고, 치운다. */
@@ -301,14 +303,24 @@ export class GitWorktrees {
         await this.#c.run(root, 'worktree', 'add', '--force', '--detach', '--quiet', path, before);
       }
       const names = await this.#c.run(dir, 'diff', ...DIFF_SAFE, '--no-renames', '--name-only', '-z', before, after, '--');
+      const put = async (commit: string): Promise<void> => {
+        this.#c.verifyWorktree(path);
+        await this.#c.run(path, 'checkout', '--quiet', '--force', '--detach', commit);
+        // 앞 코드의 빌드 결과가 남아 통과하는 일이 없게 무시된 파일도 지운다. 받아 둔 의존성만 남긴다
+        await this.#c.run(path, 'clean', '-ffdxq', '-e', 'node_modules', '-e', '.gradle');
+      };
       const use = (which: 'before' | 'after'): Promise<void> =>
+        this.#c.serial(queueKey(dir), () => put(which === 'before' ? before : after));
+      const useTests = (files: readonly string[]): Promise<void> =>
         this.#c.serial(queueKey(dir), async () => {
-          this.#c.verifyWorktree(path);
-          await this.#c.run(path, 'checkout', '--quiet', '--force', '--detach', which === 'before' ? before : after);
-          // 앞 코드의 빌드 결과가 남아 통과하는 일이 없게 무시된 파일도 지운다. 받아 둔 의존성만 남긴다
-          await this.#c.run(path, 'clean', '-ffdxq', '-e', 'node_modules', '-e', '.gradle');
+          await put(before);
+          // 한 줄이 너무 길어지지 않게 나눈다(Windows 는 32K). `--no-overlay`: 세션이 지운 파일은 지운다
+          for (let i = 0; i < files.length; i += 50) {
+            const some = files.slice(i, i + 50);
+            await this.#c.run(path, '--literal-pathspecs', 'checkout', '--quiet', '--no-overlay', after, '--', ...some);
+          }
         });
-      return { dir: path, fresh, before, after, changed: names.split('\0').filter((f) => f !== ''), use };
+      return { dir: path, fresh, before, after, changed: names.split('\0').filter((f) => f !== ''), use, useTests };
     });
   }
 

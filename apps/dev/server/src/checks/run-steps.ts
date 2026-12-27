@@ -157,6 +157,26 @@ export async function runSteps(o: RunStepsOptions): Promise<StepResult[]> {
   return inOrder(o.steps, results);
 }
 
+/** 지금 놓인 코드에서 단계 하나를 돌린다(먼저 할 설치까지). 설치하지 못하면 null. */
+export async function runOne(o: RunStepsOptions, step: CheckStep): Promise<Outcome | null> {
+  const memory = o.compare?.memory ?? new GateMemory();
+  for (const id of step.needs) {
+    if (
+      !(
+        await install(
+          o,
+          o.steps.find((s) => s.id === id)!,
+          memory,
+          true,
+        )
+      ).ok
+    ) {
+      return null;
+    }
+  }
+  return runStep(o, step, true);
+}
+
 /** 수정 전 결과와 견준 판정과 보고 글. */
 export function judge(before: Outcome | undefined, after: Outcome): [StepStatus, string] {
   if (before === undefined || before.ok) {

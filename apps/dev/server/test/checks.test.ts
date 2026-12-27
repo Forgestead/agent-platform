@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { changesChecks, type CheckPlan, detectChecks, withCommand } from '../src/checks/detect.ts';
 import { failureLines, newFailures } from '../src/checks/failures.ts';
 import { checkMappers, mapperMethods, scanXml } from '../src/checks/mapper-check.ts';
+import { isTestFile, testsToProve } from '../src/checks/new-tests.ts';
 import type { CommandOutcome } from '../src/checks/run-command.ts';
 import { GateMemory, runSteps } from '../src/checks/run-steps.ts';
 
@@ -194,6 +195,35 @@ describe('실패 견주기', () => {
 
   test('모르는 도구면 error, failed 같은 말이 든 줄', () => {
     expect(keys('ok\nModule not found: Error: cannot resolve x')).toEqual(['Module not found: Error: cannot resolve x']);
+  });
+});
+
+describe('새 시험 가리기', () => {
+  test('시험 파일', () => {
+    const yes = [
+      'src/test/java/a/FooTest.java',
+      'a/src/test/resources/x.json',
+      'src/a.spec.ts',
+      'src/__tests__/a.js',
+      'test/a.ts',
+      'FooIT.java',
+    ];
+    const no = ['src/main/java/a/Latest.java', 'src/contest/a.js', 'src/test-utils.ts', 'src/main/java/a/Audit.java', 'src/inspect.ts'];
+    expect(yes.filter((f) => !isTestFile(f))).toEqual([]);
+    expect(no.filter(isTestFile)).toEqual([]);
+  });
+
+  test('가까운 폴더의 시험 명령에 나누고, 시험이나 문서만 바뀌었으면 보지 않는다', async () => {
+    put('package.json', { scripts: { test: 'jest' } });
+    put('web/package.json', { scripts: { test: 'vitest run' } });
+    const { steps } = await detectChecks(root);
+    const wanted = (...changed: string[]) => [...testsToProve(steps, changed)].map(([s, files]) => [s.dir, ...files]);
+    expect(wanted('src/a.ts', 'test/a.test.ts', 'web/src/b.spec.ts')).toEqual([
+      ['', 'test/a.test.ts'],
+      ['web', 'web/src/b.spec.ts'],
+    ]);
+    expect(wanted('README.md', 'test/a.test.ts')).toEqual([]);
+    expect(wanted('src/a.ts')).toEqual([]);
   });
 });
 

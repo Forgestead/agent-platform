@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { isWindows, shellLine } from '@forgestead/agent-core/platform/os.ts';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
+import { PASSES_BEFORE } from '../src/checks/new-tests.ts';
 import { SAME_BEFORE } from '../src/checks/run-steps.ts';
 import type { VerifyConfig } from '../src/config/issue.ts';
 import { VerifyService, type VerifyServiceOptions } from '../src/issue/verify.ts';
@@ -294,6 +295,10 @@ describe('리뷰어 프롬프트', () => {
       '이 변경 전부터 있던 실패입니다. 그 출력에 나온 오류는 FAIL 사유가 아니고',
     );
     expect(prompt).not.toContain('이 변경 전부터 있던 실패');
+    expect(svc('').reviewerPrompt(bare, null, null, [{ ...old, output: `${PASSES_BEFORE}\na.test.ts` }], 1)).toContain(
+      '고친 동작을 확인하지 않으면 FAIL이고',
+    );
+    expect(prompt).not.toContain(PASSES_BEFORE);
     const again = svc('').reviewerPrompt({ ...bare, verifyResult: '❌ 검증 실패 (1회차)\n\nerror: 주석 없음' }, null, null, [], 2);
     expect(again).toContain('다시 고쳤다)\n❌ 검증 실패 (1회차)\n\nerror: 주석 없음\n\n## 봇이 직접');
     expect(again).toContain('설계에 없어도 FAIL 사유가 아닙니다');

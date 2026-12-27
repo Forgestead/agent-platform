@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path';
 
 import { isWindows, shellLine, viaShell } from '@forgestead/agent-core/platform/os.ts';
 
+import { PASSES_BEFORE } from '../checks/new-tests.ts';
 import { ABORT_POLL_MS, outcomeText, runCheckCommand } from '../checks/run-command.ts';
 import { SAME_BEFORE } from '../checks/run-steps.ts';
 import type { VerifyConfig } from '../config/issue.ts';
@@ -275,6 +276,11 @@ export class VerifyService {
       (checks.some((c) => c.output.startsWith(SAME_BEFORE))
         ? `   SKIP에 「${SAME_BEFORE}」라고 적힌 것은 이 변경 전부터 있던 실패입니다. 그 출력에 나온 오류는 FAIL 사유가 아니고, ` +
           '수정 요청에 넣지 마세요. 이슈가 그 실패를 고치라는 것일 때만 봅니다.\n'
+        : '') +
+      (checks.some((c) => c.output.startsWith(PASSES_BEFORE))
+        ? `   SKIP에 「${PASSES_BEFORE}」라고 적힌 것은 그 시험이 이번 수정을 확인하지 못할 수 있다는 뜻입니다. 시험을 열어 보고, ` +
+          '이슈나 설계안이 요구한 시험인데 고친 동작을 확인하지 않으면 FAIL이고 무엇을 확인해야 하는지 수정 요청에 적으세요. ' +
+          '동작이 바뀌지 않는 변경이거나 원래 되던 동작을 지키는 시험이면 FAIL 사유가 아니니 근거에만 적으세요.\n'
         : '') +
       (before !== null
         ? '   앞 회차의 봇 검사 실패나 수정 요청을 고치려고 넣은 변경은 설계에 없어도 FAIL 사유가 아닙니다. ' +
