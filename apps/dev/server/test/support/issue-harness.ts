@@ -945,6 +945,7 @@ export function harness(options: HarnessOptions = {}): Harness {
   }
   const sleeps: Harness['sleeps'] = { calls: [], hook: null };
   const refs = new IssueReferences({ github, git, events, projects });
+  const lookup = { on: () => false, forRun: () => Promise.resolve(null), forget: () => undefined };
   const docs = new IssueDocs({ root: join(root, 'doc-index'), paths: (p) => projects.docPaths(p), events });
   const prompts = new IssuePrompts(
     config,
@@ -983,6 +984,7 @@ export function harness(options: HarnessOptions = {}): Harness {
     gate,
     refs,
     docs,
+    lookup,
     projects,
     notifier,
     prompts,

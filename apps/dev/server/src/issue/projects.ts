@@ -132,6 +132,11 @@ export class IssueProjects {
     return this.#c.settingsOf(path).conventions ?? '';
   }
 
+  /** 공식 문서 조회를 허용하는가(프로젝트 설정, 기본 허용). */
+  docLookup(path: string): boolean {
+    return this.#c.settingsOf(path).docLookupOff !== true;
+  }
+
   /** 검사 관문을 켰는가(프로젝트 설정, 기본 꺼짐). */
   checkGate(path: string): boolean {
     return this.#c.settingsOf(path).checkGate === true;

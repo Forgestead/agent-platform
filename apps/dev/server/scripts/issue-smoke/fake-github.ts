@@ -1,7 +1,7 @@
 /** 가짜 GitHub API(REST, GraphQL, CI 결과, 작업 로그)와 받은 요청의 기록. */
 import { listen } from '@forgestead/agent-core/http/listen.ts';
 
-import { CHECKS, DOCS, EVAL, FIRST_PR, REPO } from './options.ts';
+import { CHECKS, CONTEXT7, DOCS, EVAL, FIRST_PR, REPO } from './options.ts';
 import { git, gitOk, origin } from './remote.ts';
 
 /** `farewell` 을 더하는 이슈(둘째 이슈와 `--checks`). */
@@ -14,13 +14,19 @@ const TRUNCATE = {
   title: '긴 글을 자르는 함수',
   body: '`greet.js` 에 글을 정해진 길이로 자르는 `truncate(text, max)` 를 더하고 `module.exports` 에 넣어 주세요.',
 };
+const FINISHED_AT = {
+  title: '할 일을 끝내도 화면에 완료 시각이 나오지 않음',
+  body:
+    '`finish()` 를 부르면 할 일에 완료 시각이 들어가는데 화면은 그대로입니다. 이 저장소가 쓰는 버전의 Vue 공식 문서에서 권하는 방법을 확인하고, ' +
+    '그 방법으로 `todo-store.js` 를 고쳐 주세요.',
+};
 const TYPO = {
   title: '인사말 오타',
   body: "`greet.js` 의 인사말이 'Helo' 로 잘못 적혀 있습니다. 'Hello' 로 고쳐 주세요. 다른 것은 바꾸지 않습니다.",
 };
 export const ISSUE = {
   number: 1,
-  ...(EVAL !== null ? { title: EVAL.title, body: EVAL.body } : DOCS ? TRUNCATE : CHECKS ? FAREWELL : TYPO),
+  ...(EVAL !== null ? { title: EVAL.title, body: EVAL.body } : DOCS ? TRUNCATE : CONTEXT7 ? FINISHED_AT : CHECKS ? FAREWELL : TYPO),
   html_url: `https://github.example/${REPO}/issues/1`,
   labels: [{ name: 'ai-fix' }],
   user: { login: 'smoke' },

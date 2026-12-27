@@ -59,6 +59,21 @@ export interface Overrides {
   readonly access?: Access | null;
 }
 
+/** 한 실행에만 싣는 MCP 서버. 검증과 PR 리뷰, 확인 후 실행과 바로 실행에는 싣지 않는다. */
+export interface ExtraMcp {
+  /** 서버 이름 → 설정. 비밀값은 `${ENV}` 자리표시자로 두고 값은 `env` 로만 준다. */
+  readonly servers: Readonly<Record<string, unknown>>;
+  /** 허용할 도구 이름(`mcp__서버__도구`). */
+  readonly tools: readonly string[];
+  readonly env: Readonly<Record<string, string>>;
+  /** 시스템 프롬프트에 붙일 안내. */
+  readonly note: string;
+  /** 이 서버의 도구를 부르기 전에 본다. 이유를 돌려주면 부르지 않고 에이전트에게 그 이유를 알린다. */
+  readonly check: (tool: string, input: unknown) => string | null;
+  /** 연결하지 못했거나 답이 오류다. */
+  readonly onTrouble: (text: string) => void;
+}
+
 export interface RunRequest {
   /** 세션의 작업 디렉터리(절대 경로). */
   readonly cwd: string;
@@ -81,6 +96,7 @@ export interface RunRequest {
   readonly listener?: Listener | null;
   /** 기본 ANALYZE. */
   readonly stage?: Stage;
+  readonly extraMcp?: ExtraMcp | null;
   readonly overrides?: Overrides | null;
   /** 주면 도는 중에 {@link CodingAgent.tell} 로 말을 받는다. 넣은 말이 읽히면 그 번호와 true 로, 읽은 차례가 오류로 끝나 다시 전해야 하면 false 로 부른다. */
   readonly onTold?: ((messageId: number, read: boolean) => void) | null;

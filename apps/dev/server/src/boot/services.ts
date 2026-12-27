@@ -13,6 +13,7 @@ import type { Hono } from 'hono';
 import { ClaudeSdkAgent } from '../agent/claude/sdk-agent.ts';
 import { ImageAttachments } from '../attach/images.ts';
 import type { AppConfig } from '../config/config.ts';
+import { Context7Switch } from '../config/context7.ts';
 import { GitHubSwitch } from '../config/github-connection.ts';
 import { devSelf } from '../config/peers.ts';
 import type { AppDatabase } from '../db/open.ts';
@@ -23,7 +24,7 @@ import { githubConnectionRoutes } from '../http/github-connection-routes.ts';
 import { issueRoutes } from '../http/issue-routes.ts';
 import { issueSettingsRoutes } from '../http/issue-settings-routes.ts';
 import { maintainRoutes } from '../http/maintain-routes.ts';
-import { mcpRoutes } from '../http/mcp-routes.ts';
+import { context7Routes, mcpRoutes } from '../http/mcp-routes.ts';
 import { notificationRoutes } from '../http/notification-routes.ts';
 import { planRoutes } from '../http/plan-routes.ts';
 import { platformRoutes } from '../http/platform-routes.ts';
@@ -39,6 +40,7 @@ import { issueAutomation, prReviewWanted } from '../issue/automation.ts';
 import { mergePolicyLog } from '../issue/automation-notes.ts';
 import { GitHubConnection } from '../issue/connection.ts';
 import { conventionDrafts } from '../issue/conventions.ts';
+import { DocLookup } from '../issue/doc-lookup.ts';
 import { IssueDocs } from '../issue/docs.ts';
 import { IssueEventBus } from '../issue/event-bus.ts';
 import { IssueGate } from '../issue/gate.ts';
@@ -59,6 +61,7 @@ import { VerifyService } from '../issue/verify.ts';
 import { locateRepo } from '../maintain/commands.ts';
 import { MaintainService } from '../maintain/service.ts';
 import { MaintainStore } from '../maintain/store.ts';
+import { CONTEXT7, Context7 } from '../mcp/context7.ts';
 import { McpService } from '../mcp/mcp-service.ts';
 import { McpServerStore } from '../mcp/mcp-store.ts';
 import { Notifications } from '../notify/notifications.ts';
@@ -135,6 +138,13 @@ export function createServices(given: AppConfig, database: AppDatabase, options:
   const skills = new SkillService(new SkillStore(db), settings, skillsDir);
   // 사용자 정의 MCP 서버: 엔진이 실행마다 고른 서버(작업 공간) 또는 사용 중인 서버 전부(그 밖)를 싣는다
   const mcp = new McpService(new McpServerStore(db), config.mcp);
+  // 기본 제공 MCP 서버 Context7: 이슈의 설계와 수정에만 싣는다(DocLookup)
+  const context7 = new Context7({
+    values: new Context7Switch(config.home, config.context7, options.osEnv),
+    settings,
+    mcpEnabled: config.mcp.enabled,
+    registered: () => mcp.list().some((s) => s.name === CONTEXT7),
+  });
   const agent = new ClaudeSdkAgent({
     config: config.agent,
     settings: agentConfig,
@@ -159,6 +169,7 @@ export function createServices(given: AppConfig, database: AppDatabase, options:
   const projects = new IssueProjects(config.issue, github, settings, sessions);
   const refs = new IssueReferences({ github, git, events, projects });
   const docs = new IssueDocs({ root: resolve(config.home, config.issue.workDir, 'doc-index'), paths: (p) => projects.docPaths(p), events });
+  const lookup = new DocLookup({ context7, allowed: (p) => projects.docLookup(p), events });
   const prompts = new IssuePrompts(
     config.issue,
     (id) => refs.referenceNote(id) + docs.note(id),
@@ -201,6 +212,7 @@ export function createServices(given: AppConfig, database: AppDatabase, options:
     gate,
     refs,
     docs,
+    lookup,
     projects,
     notifier,
     prompts,
@@ -365,6 +377,7 @@ export function createServices(given: AppConfig, database: AppDatabase, options:
       workspaceRoutes(workspaces),
       skillRoutes(skills),
       mcpRoutes(mcp),
+      context7Routes(context7),
       notificationRoutes(notifications),
       doctorRoutes(doctor),
       usageRoutes(usageService),

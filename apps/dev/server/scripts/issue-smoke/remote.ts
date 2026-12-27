@@ -7,8 +7,9 @@ import { cleanEnv } from '@forgestead/agent-core/platform/child-env.ts';
 
 import { copyTree } from '../issue-eval/copy-tree.ts';
 import { seedChecks } from './checks-seed.ts';
+import { seedContext7 } from './context7-seed.ts';
 import { seedDocs } from './docs-seed.ts';
-import { CHECKS, DOCS, EVAL } from './options.ts';
+import { CHECKS, CONTEXT7, DOCS, EVAL } from './options.ts';
 
 export const root = mkdtempSync(join(tmpdir(), 'dev-agent-issue-smoke-'));
 process.on('exit', () => rmSync(root, { recursive: true, force: true }));
@@ -53,6 +54,9 @@ function seedDemo(): void {
   );
   if (DOCS) {
     seedDocs(seed, pcDocs);
+  }
+  if (CONTEXT7) {
+    seedContext7(seed);
   }
   if (CHECKS) {
     seedChecks(seed, join(root, 'source-policy'));

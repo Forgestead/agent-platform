@@ -693,6 +693,16 @@ describe('프로젝트 설정 API — 코드 관례', () => {
 });
 
 describe('프로젝트 설정 API — 자동 검사', () => {
+  test('공식 문서 조회는 화면에서만 끄고 켠다', async () => {
+    const { call, page, projects } = setup();
+    expect((await call('POST', '/api/project-settings', { path: 'acme/shop', docLookupOff: 'true' })).body.ok).toBe(false);
+    expect(projects.docLookup('acme/shop')).toBe(true);
+    expect((await page('/api/project-settings', { path: 'acme/shop', docLookupOff: 'true' })).body.ok).toBe(true);
+    expect(projects.docLookup('acme/shop')).toBe(false);
+    expect((await page('/api/project-settings', { path: 'acme/shop', docLookupOff: 'false' })).body.ok).toBe(true);
+    expect(projects.settingsOf('acme/shop').docLookupOff).toBeUndefined();
+  });
+
   test('화면에서만 켜고 끄며, 끄면 자동 병합의 정책 시각을 올린다', async () => {
     const { call, page, projects } = setup();
     expect((await call('POST', '/api/project-settings', { path: 'acme/shop', checkGate: 'true' })).body).toEqual({

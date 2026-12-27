@@ -33,6 +33,8 @@ export interface ProjectSettingsInput {
   readonly checkGate?: boolean | null;
   /** 코드 관례. 모든 이슈 세션이 따르는 지침이라 화면에서만 바꾼다(라우트가 `fromPage` 를 본다) */
   readonly conventions?: string | null;
+  /** 공식 문서 조회를 끔. 검색어가 밖으로 나가는 값이라 화면에서만 바꾼다(라우트가 `fromPage` 를 본다) */
+  readonly docLookupOff?: boolean | null;
 }
 
 /** 프로젝트 설정이 어디서 바뀌었나: 화면 저장(`saveSettings`) · 구성 묶음 가져오기(`mergeBranchSettings`) · 개발 브랜치 자동 감지(프로젝트를 더할 때). */
@@ -208,12 +210,14 @@ export class ProjectsPolicy {
       }
       const deployChange = input.autoMergeDeploy ?? undefined;
       const gate = input.checkGate ?? undefined;
+      const lookupOff = input.docLookupOff ?? undefined;
       const changed = [
         ...Object.keys(changes),
         ...(deployChange === undefined ? [] : ['autoMergeDeploy']),
         ...(docPaths === undefined ? [] : ['docPaths']),
         ...(gate === undefined ? [] : ['checkGate']),
         ...(conventions === undefined ? [] : ['conventions']),
+        ...(lookupOff === undefined ? [] : ['docLookupOff']),
       ];
       if (changed.length === 0) {
         return { ok: false, result: '바꿀 값이 없습니다.' };
@@ -230,6 +234,7 @@ export class ProjectsPolicy {
         docPaths: docPaths ?? cur.docPaths,
         checkGate: gate ?? cur.checkGate,
         conventions: conventions ?? cur.conventions,
+        docLookupOff: lookupOff ?? cur.docLookupOff,
       });
       this.#c.deployCache.delete(target.toLowerCase());
       log.info(`프로젝트 설정 저장: ${target} (${changed.join(', ')})`);

@@ -21,6 +21,7 @@ import type { AgentConfig } from '../../config/config.ts';
 import {
   AgentError,
   type AskHandler,
+  type ExtraMcp,
   type Listener,
   type RunRequest,
   type RunResult,
@@ -28,6 +29,7 @@ import {
   UsageLimitError,
 } from '../coding-agent.ts';
 import { LiveInput } from './live-input.ts';
+import { mcpWatch } from './mcp-watch.ts';
 import { type PathScope, scopeFileTools } from './path-rules.ts';
 import type { LimitSignal } from './review.ts';
 import { REVIEW_COMMAND } from './review-support.ts';
@@ -140,6 +142,10 @@ export class SdkRun {
     // 플랫폼 관리 세션에는 사용자 MCP 를 싣지 않는다. 판정을 내는 세션(검증 리뷰어·PR 리뷰)에도 싣지 않는다 —
     // 판정이 바깥 서버의 답에 흔들리지 않게, 리뷰가 MCP 로 밖에 쓰지 못하게
     const mcp = maintain || review || stage === 'VERIFY' ? null : (this.#c.deps.mcpFor?.(access?.mcpServers ?? null) ?? null);
+    const bypass = permission?.mode === 'bypass';
+    // 보내는 내용을 검사할 수 있는 실행에만 싣는다(아래 `guard` 가 거는 조건과 같다)
+    const extra = maintain || review || stage === 'VERIFY' || decide !== null || bypass ? null : (request.extraMcp ?? null);
+    const mcpEnv = { ...(mcp?.env ?? {}), ...(extra?.env ?? {}) };
     // 리뷰 세션에는 스킬 안내를 싣지 않는다(맞춤 규칙은 규칙 차례의 프롬프트로만 간다)
     const skillNote = review
       ? ''
@@ -152,6 +158,7 @@ export class SdkRun {
       skillNote,
       stageNote(stage),
       mcp === null ? '' : mcp.usageHint + (source === 'workspace' ? '' : MCP_NOTE),
+      extra?.note ?? '',
     ]
       .filter((part) => part.trim() !== '')
       .join('\n\n');
@@ -164,9 +171,8 @@ export class SdkRun {
           writeDirs: request.writeDirs ?? [],
         };
     // Claude Code 의 설정 폴더(넘친 출력 파일 자리): 세션 환경의 CLAUDE_CONFIG_DIR, 없으면 세션 환경의 HOME(없으면 이 프로세스의 홈) 아래
-    const sessionBase: Record<string, string> = { ...cleanEnv(this.#c.osEnv()), ...(mcp?.env ?? {}) };
+    const sessionBase: Record<string, string> = { ...cleanEnv(this.#c.osEnv()), ...mcpEnv };
     const configDir = sessionBase.CLAUDE_CONFIG_DIR ?? join(sessionBase.HOME ?? homedir(), '.claude');
-    const bypass = permission?.mode === 'bypass';
 
     const controller = new AbortController();
     const live = request.onTold == null ? null : new LiveInput(request.onTold);
@@ -183,14 +189,18 @@ export class SdkRun {
           prompt: request.prompt,
           permissionMode: permissionMode(permission, stage, maintain),
           // 이름만 적은 파일 도구는 작업 디렉터리(와 밖의 자리) 안으로 묶는다 — 이름만 허용하면 밖도 읽히고 써진다(실측)
-          allowedTools: review ? [...REVIEW_TOOLS] : allowList(scopeFileTools(request.allowedTools, scope), mcp?.tools, decide !== null),
+          allowedTools: review
+            ? [...REVIEW_TOOLS]
+            : allowList(scopeFileTools(request.allowedTools, scope), [...(mcp?.tools ?? []), ...(extra?.tools ?? [])], decide !== null),
           // 금지 목록은 `tools.ts` 한 곳이다(서브·팀 에이전트를 설정으로 켠다) — core 기본 금지를 더하지 않는다
           disallowedTools: disallowedTools(stage, maintain, settings.subagents(), teams, { runDir: this.#c.deps.runDir }),
           defaultDisallowed: false,
           appendSystemPrompt: system,
-          ...(mcp === null ? {} : { mcpServers: mcp.servers as Record<string, McpServerConfig> }),
+          ...(mcp === null && extra === null
+            ? {}
+            : { mcpServers: { ...(mcp?.servers ?? {}), ...(extra?.servers ?? {}) } as Record<string, McpServerConfig> }),
           // 비밀 변수를 지운 환경에 앱이 일부러 주는 값만 얹는다(MCP 의 `${ENV}` 값, 화면 포트)
-          extraEnv: { ...(mcp?.env ?? {}), [DEFAULT_PORT_ENV]: String(this.#c.deps.port) },
+          extraEnv: { ...mcpEnv, [DEFAULT_PORT_ENV]: String(this.#c.deps.port) },
           timeoutMs,
           idleTimeoutMs: config.idleTimeoutMs,
           maxTurns,
@@ -209,8 +219,9 @@ export class SdkRun {
           blockCredentials: !(maintain || source === 'workspace'),
           toolDetail: false,
           ask: decide === null ? null : this.#askGate(request, scope, configDir, decide),
-          guard: decide !== null || review || bypass ? null : this.#scopeGuard(request, scope, configDir),
+          guard: decide !== null || review || bypass ? null : this.#scopeGuard(request, scope, configDir, extra),
           ...(once.review === undefined ? {} : { onMessage: (m: StreamMessage) => once.review!.messages.push(m) }),
+          ...(extra === null ? {} : { onMessage: mcpWatch(Object.keys(extra.servers), extra.onTrouble) }),
           ...(resume ? { resumeSessionId: request.sessionId } : { sessionId: request.sessionId }),
         },
         live === null ? this.#c.runnerDeps() : { ...this.#c.runnerDeps(), query: live.wrap(this.#c.query, () => run.killed) },
@@ -270,7 +281,7 @@ export class SdkRun {
    * 포크는 바깥 세션과 id 가 다를 수 있어 훅 입력의 `session_id` 도 넘친 출력의 주인으로 본다.
    * PR 리뷰는 걸지 않는다(설정을 싣지 않아 우회 길이 없다), 「바로 실행」도 걸지 않는다(사용자가 고른 전권).
    */
-  #scopeGuard(request: RunRequest, scope: PathScope, configDir: string): ToolGuard {
+  #scopeGuard(request: RunRequest, scope: PathScope, configDir: string, extra: ExtraMcp | null): ToolGuard {
     const explicit = explicitRuleRoots(request.allowedTools);
     const guard = {
       cwd: request.cwd,
@@ -281,6 +292,9 @@ export class SdkRun {
       configDir,
     };
     return (tool, args, sid) => {
+      if (extra !== null && Object.keys(extra.servers).some((s) => tool.startsWith(`mcp__${s}__`))) {
+        return extra.check(tool, args);
+      }
       const sessionIds = sid !== null && sid !== request.sessionId ? [request.sessionId, sid] : [request.sessionId];
       return scopeGuardDecision(tool, args, { ...guard, sessionIds }) === 'deny' ? OUT_OF_SCOPE_REASON : null;
     };

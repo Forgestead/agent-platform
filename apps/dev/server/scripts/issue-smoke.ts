@@ -12,6 +12,8 @@
  *     관련 문서를 찾아 읽고 이슈에 없는 규칙을 지키는지 본다.
  *   --checks: 위 흐름 대신 「자동 검사」만 본다 — 린트와 시험이 처음부터 실패하는 저장소에서 이슈 하나를 리뷰 확인까지 돌려, 새 실패만
  *     돌아가고 에이전트가 그것을 고치는지 본다. 작업 공간의 「검사」도 한 번 돌린다. node 와 npm 이 있어야 한다.
+ *   --context7: 위 흐름 대신 공식 문서 조회만 본다 — Vue 2 저장소의 이슈 하나를 리뷰 확인까지 돌려, 에이전트가 진짜 Context7 에서 저장소의 버전에
+ *     맞는 문서를 찾아 근거로 적고, 저장소의 내용이 검색어로 나가지 않는지 본다.
  *   --serve: 끝난 뒤 서버를 띄워 둔다 — 결과를 에이전트 화면으로 본다.
  *
  * 진짜인 것: 기동 조립(`createServices`)·HTTP API·상태 기계·git(clone·worktree·커밋·푸시)·Claude Code(haiku)·PR 확인 주기(1분).
@@ -35,11 +37,12 @@
 import { api, BASE, check, database, failures, listener, stopServices } from './issue-smoke/app.ts';
 import { checksRun } from './issue-smoke/checks.ts';
 import { ciFix } from './issue-smoke/ci-fix.ts';
+import { context7Run } from './issue-smoke/context7.ts';
 import { docsRun } from './issue-smoke/docs.ts';
 import { draftPr } from './issue-smoke/draft-pr.ts';
 import { github, unknownPaths } from './issue-smoke/fake-github.ts';
 import { ciFixRecords, merge } from './issue-smoke/merge.ts';
-import { BEFORE_PR, CHECKS, DOCS, startedAt } from './issue-smoke/options.ts';
+import { BEFORE_PR, CHECKS, CONTEXT7, DOCS, startedAt } from './issue-smoke/options.ts';
 import { reviewAndGate, reviewRecords } from './issue-smoke/pr-review.ts';
 import { openStream, session, watched } from './issue-smoke/sessions.ts';
 
@@ -48,6 +51,8 @@ const stream = openStream();
 try {
   if (DOCS) {
     await docsRun();
+  } else if (CONTEXT7) {
+    await context7Run();
   } else if (CHECKS) {
     await checksRun();
   } else {

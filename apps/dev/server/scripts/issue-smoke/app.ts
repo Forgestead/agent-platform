@@ -10,7 +10,7 @@ import { loadConfig } from '../../src/config/config.ts';
 import { openDatabase } from '../../src/db/open.ts';
 import { createHandler } from '../../src/http/app.ts';
 import { github } from './fake-github.ts';
-import { EFFORT, MODEL, REPO, RETRIES } from './options.ts';
+import { CONTEXT7, EFFORT, MODEL, REPO, RETRIES } from './options.ts';
 import { root } from './remote.ts';
 
 export const home = join(root, 'home');
@@ -29,6 +29,7 @@ const env = {
   ISSUE_VERIFY_MAX_RETRIES: RETRIES,
   WORKSPACE_MODEL: MODEL,
   WORKSPACE_EFFORT: 'low',
+  CONTEXT7_ENABLED: String(CONTEXT7),
   GITHUB_TOKEN: 'smoke-token',
   GITHUB_API_URL: `http://127.0.0.1:${github.port}`,
 };
