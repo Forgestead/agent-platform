@@ -106,6 +106,32 @@ describe('검사 관문', () => {
     expect(sh(dir, 'git', 'diff', '--cached', '--name-only')).toBe('');
   }, 60_000);
 
+  test('이번에 쓴 시험이 수정 전 코드에서도 통과하면 알린다', async () => {
+    const seed = join(tmp, 'seed');
+    put(seed, 'b.js', 'module.exports = 1;\n');
+    put(seed, 'test.js', "for (const f of require('fs').readdirSync('test')) require('./test/' + f);\n");
+    put(seed, 'test/old.js', "if (require('../a.js') !== 1) throw new Error('old');\n");
+    sh(seed, 'git', 'add', '-A');
+    sh(seed, 'git', '-c', 'user.name=t', '-c', 'user.email=t@x', 'commit', '-q', '-m', 'tests');
+    sh(seed, 'git', 'push', '-q', 'origin', 'HEAD:main');
+    dir = await git.prepare('acme/shop', join(tmp, 'origin.git'), 'main', 7);
+    const last = async () => (await run()).at(-1)!;
+
+    put(dir, 'b.js', 'module.exports = 2;\n');
+    expect(line(await last())).toBe('OK 테스트: npm run test'); // 시험을 바꾸지 않았으면 보지 않는다
+    put(dir, 'test/[b] new.js', "if (require('../b.js') !== 2) throw new Error('b');\n");
+    expect(line(await last())).toBe('OK 새 시험이 수정 전 코드에서 실패하는지 — 테스트: npm run test');
+    put(dir, 'test/[b] new.js', "if (require('../b.js') < 1) throw new Error('b');\n");
+    const weak = await last();
+    expect([weak.ok, weak.skipped, weak.hold]).toEqual([true, true, undefined]);
+    expect(weak.output).toBe('이번에 쓰거나 고친 시험이 수정 전 코드에서도 통과합니다\ntest/[b] new.js');
+    // 지운 시험은 수정 전 코드에서도 지우고 돌린다
+    rmSync(join(dir, 'test/old.js'));
+    put(dir, 'a.js', 'module.exports = 3;\n');
+    expect((await last()).output).toContain('test/old.js');
+    expect((await git.changedFiles(dir)).length).toBe(4);
+  }, 60_000);
+
   test('세션이 고친 스크립트가 돌릴 검사를 정하지 못하고, 고친 것은 사람이 보게 표시한다', async () => {
     put(dir, 'package.json', '{"name":"x","version":"1.0.0","scripts":{"test":"exit 0"}}');
     const checks = await run();

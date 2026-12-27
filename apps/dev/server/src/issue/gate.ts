@@ -1,4 +1,5 @@
-import { changesChecks, type CheckPlan, detectChecks, KIND_LABEL, withCommand } from '../checks/detect.ts';
+import { changesChecks, type CheckPlan, detectChecks, KIND_LABEL, stepName, withCommand } from '../checks/detect.ts';
+import { proveTests, testsToProve } from '../checks/new-tests.ts';
 import { GateMemory, runSteps, type RunStepsOptions } from '../checks/run-steps.ts';
 import { errorText } from '../ops/alerts.ts';
 import { ERROR, INFO, type IssueEventBus } from './event-bus.ts';
@@ -60,7 +61,7 @@ export class IssueGate {
         this.#memory.set(keyOf(s), memory);
         this.#tellPlan(s.id, plan);
       }
-      const results = await runSteps({
+      const options: RunStepsOptions = {
         root: tree.dir,
         steps: memory.plan.steps,
         timeoutMs: this.#d.timeoutMs,
@@ -68,7 +69,16 @@ export class IssueGate {
         compare: { use: (which) => tree.use(which), memory: memory.gate },
         onStart: (name, before) => this.#d.events.emit(s.id, INFO, `검사 실행 ${name}${before ? ' — 수정 전 코드에서 비교' : ''}`),
         ...(this.#d.run === undefined ? {} : { run: this.#d.run }),
-      });
+      };
+      const results = await runSteps(options);
+      if (!aborted() && results.every((r) => r.status !== 'fail')) {
+        const passed = memory.plan.steps.filter((c) => results.some((r) => r.name === stepName(c) && r.status === 'ok'));
+        const wanted = testsToProve(passed, tree.changed);
+        if (wanted.size > 0) {
+          await tree.useTests([...wanted.values()].flat());
+          results.push(...(await proveTests(options, wanted)));
+        }
+      }
       const checks: Check[] = results.map((r) => ({
         name: r.name,
         ok: r.status !== 'fail',
