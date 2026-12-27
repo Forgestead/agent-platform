@@ -6,6 +6,7 @@ import {
   COMMENT_MAX,
   judgeReview,
   markDisposition,
+  openReviewLines,
   repeatsRebutted,
   reviewCommentBody,
   sameFinding,
@@ -319,6 +320,9 @@ describe('PR 리뷰 코멘트', () => {
     expect(passed).not.toContain('someone');
     // 범위 안이 범위 밖보다 먼저 온다
     expect(passed.indexOf('src/stats.js')).toBeLessThan(passed.indexOf('lib/median.js'));
+    const usedUp = reviewCommentBody({ ...base, verdict: 'fail', why: null, findings: [], fixesUsedUp: true });
+    expect(usedUp).toContain('자동 수정 횟수를 다 써서 고치지 않은 채 남아 있습니다. **병합하기 전에 확인해 주세요.**');
+    expect(passed).not.toContain('자동 수정 횟수');
     const none = reviewCommentBody({ ...base, verdict: 'none', why: '리뷰가 이 PR 범위의 diff 를 읽지 않았습니다', findings: [] });
     expect(none).toContain('**판정 없음** — 리뷰가 이 PR 범위의 diff 를 읽지 않았습니다. 사람이 확인해 주세요.');
     expect(none).not.toContain('| 파일:줄');
@@ -387,5 +391,37 @@ describe('PR 리뷰 코멘트', () => {
     expect(body.length).toBeLessThanOrEqual(COMMENT_MAX);
     expect(body).toMatch(/…외 \d+건\(길어서 줄임\)/);
     expect(body).toEndWith('이슈 에이전트_');
+  });
+});
+
+describe('병합 대기 알림의 남은 지적(openReviewLines)', () => {
+  const HEAD = 'a'.repeat(40);
+  const open = (over: Partial<PrReviewFindingView> = {}): PrReviewFindingView => ({
+    source: 'code-review',
+    file: 'src/price.ts',
+    line: 7,
+    severity: 'important',
+    summary: '「2억 3,500(협의)」를\n2억으로 읽는다',
+    scenario: null,
+    inRange: true,
+    disposition: null,
+    ...over,
+  });
+
+  test('이 커밋의 리뷰에 남은 범위 안 important 만 센다', () => {
+    const findings = [open(), open({ severity: 'nit' }), open({ inRange: false })];
+    expect(openReviewLines({ headSha: HEAD, findings }, HEAD)).toEqual([
+      '⚠️ 병합을 막는 리뷰 지적 1건이 남아 있습니다 — 병합하기 전에 확인해 주세요.',
+      '· src/price.ts:7 — 「2억 3,500(협의)」를 2억으로 읽는다',
+    ]);
+    expect(openReviewLines({ headSha: HEAD, findings: [open({ severity: 'nit' })] }, HEAD)).toEqual([]);
+    expect(openReviewLines(null, HEAD)).toEqual([]);
+  });
+
+  test('많으면 셋만 싣고, 앞 커밋의 리뷰면 그렇게 적는다', () => {
+    const lines = openReviewLines({ headSha: 'b'.repeat(40), findings: [open(), open(), open(), open({ line: null })] }, HEAD);
+    expect(lines[0]).toContain('앞 커밋(bbbbbbb)의 리뷰에 병합을 막는 지적 4건이 있었고, 그 뒤의 커밋은 리뷰하지 않았습니다');
+    expect(lines).toHaveLength(5);
+    expect(lines[4]).toBe('· 외 1건');
   });
 });

@@ -308,6 +308,8 @@
 /* ---------- 「PR」 탭(PR 뒤 자동화 세션, 3.5.0) · 병합 대기 카드의 CI 줄 ---------- */
 /* 체크 이름은 끊을 곳 없이 길 수 있다(작업 id 를 그대로 쓴 snake_case 40자 넘는 이름) — 좁은 화면에서 문서가 가로로 넘치지 않게 어디서든 끊는다 */
 .scr-agent .act .q .aci { display: block; margin-top: 6px; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.scr-agent .act .openrv { margin: 10px 0; overflow-wrap: anywhere; }
+.scr-agent .act .openrv ul { margin: 6px 0 0; padding-left: 18px; color: var(--text); }
 .scr-agent .prpane { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; overflow-wrap: anywhere; }
 .scr-agent .prpane .prhead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-weight: 600; }
 .scr-agent .prpane .prmeta { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; font-size: 13px; }

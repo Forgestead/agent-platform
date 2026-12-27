@@ -180,6 +180,33 @@ export function markDisposition(findings: readonly PrReviewFindingView[], dispos
   return findings.map((f) => (f.inRange && f.severity === 'important' ? { ...f, disposition } : f));
 }
 
+/** 병합 대기 알림에 싣는 지적 수. 나머지는 화면의 PR 탭에서 본다. */
+const NOTICE_FINDINGS_MAX = 3;
+
+/**
+ * 병합을 막는 지적(범위 안 important)이 남은 PR 의 병합 대기 알림에 싣는 줄. `review` 는 이 세션의 마지막 리뷰다.
+ * 「자동 수정 2회를 다 씀」만으로는 무엇이 남았는지 보이지 않아, 사람이 모르고 병합한 일이 있다.
+ * 마지막 리뷰가 앞 커밋의 것이면 그 뒤에 고쳤을 수 있으니 그렇게 적는다. 남은 지적이 없으면 빈 배열.
+ */
+export function openReviewLines(
+  review: { readonly headSha: string; readonly findings: readonly PrReviewFindingView[] } | null,
+  headSha: string | null,
+): string[] {
+  const open = (review?.findings ?? []).filter((f) => f.inRange && f.severity === 'important');
+  if (review === null || open.length === 0) {
+    return [];
+  }
+  const lines = [
+    review.headSha === headSha
+      ? `⚠️ 병합을 막는 리뷰 지적 ${open.length}건이 남아 있습니다 — 병합하기 전에 확인해 주세요.`
+      : `⚠️ 앞 커밋(${shortSha(review.headSha)})의 리뷰에 병합을 막는 지적 ${open.length}건이 있었고, 그 뒤의 커밋은 리뷰하지 않았습니다 — 병합하기 전에 확인해 주세요.`,
+    ...open
+      .slice(0, NOTICE_FINDINGS_MAX)
+      .map((f) => `· ${f.file}${f.line === null ? '' : `:${f.line}`} — ${abbreviate(f.summary.replace(/\s+/g, ' ').trim(), 160)}`),
+  ];
+  return open.length > NOTICE_FINDINGS_MAX ? [...lines, `· 외 ${open.length - NOTICE_FINDINGS_MAX}건`] : lines;
+}
+
 export interface ReviewCommentInput {
   readonly round: number;
   readonly headSha: string;
@@ -190,6 +217,8 @@ export interface ReviewCommentInput {
   readonly findings: readonly PrReviewFindingView[];
   /** 서명에 쓰는 에이전트 이름 */
   readonly agentName: string;
+  /** 자동 수정을 다 써서 지적을 고치지 않고 사람에게 넘긴다 — GitHub 에서 바로 병합하는 사람도 알게 적는다 */
+  readonly fixesUsedUp?: boolean;
   /** 글에서 지울 이 PC 의 절대 경로(홈·작업 디렉터리·작업트리의 두 표기) */
   readonly roots: readonly string[];
 }
@@ -207,7 +236,7 @@ export function reviewCommentBody(i: ReviewCommentInput): string {
     i.verdict === 'pass'
       ? '**판정: 통과** — 이 PR이 바꾼 범위에서 병합을 막을 지적(important)이 없습니다.'
       : i.verdict === 'fail'
-        ? `**판정: 지적 ${counted}건** — 이 PR이 바꾼 범위의 important 지적입니다.`
+        ? `**판정: 지적 ${counted}건** — 이 PR이 바꾼 범위의 important 지적입니다.${i.fixesUsedUp === true ? ' 자동 수정 횟수를 다 써서 고치지 않은 채 남아 있습니다. **병합하기 전에 확인해 주세요.**' : ''}`
         : `**판정 없음** — ${i.why === null ? '리뷰가 온전히 돌지 않았습니다' : commentSafe(i.why, i.roots, 300)}. 사람이 확인해 주세요.`;
   const head = `🤖 **Dev Agent 리뷰 ${i.round}회차** · \`${shortSha(i.headSha)}\` · ${i.engine}/${i.level}`;
   const note = i.verdict !== 'none' && i.why !== null ? `\n\n_${commentSafe(i.why, i.roots, 300)}_` : '';

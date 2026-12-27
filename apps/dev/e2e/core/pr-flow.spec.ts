@@ -157,6 +157,8 @@ interface FakeState {
   mergeReply: { ok: boolean; result: string };
   /** The third review is still running (PR_REVIEWING): no merge-wait event yet, the first two review rows only. */
   reviewing?: boolean;
+  /** Review rows to serve instead of REVIEWS. */
+  reviews?: readonly unknown[];
   /** Session fields to replace (the merge gate, CI state, merge result …) — applied last. */
   extra?: Record<string, unknown>;
 }
@@ -257,7 +259,7 @@ async function fakeAgent(page: Page, state: FakeState) {
       events: events.filter((e) => e.id > after),
       busy: state.reviewing === true,
       running: running(),
-      reviews: state.reviewing ? REVIEWS.slice(1) : REVIEWS,
+      reviews: state.reviews ?? (state.reviewing ? REVIEWS.slice(1) : REVIEWS),
     });
   });
   // The PR-stage diff is the range diff of the head: this PC has SHA's changes, not the ones of a commit someone else pushed.
@@ -402,6 +404,44 @@ test('TC-047 병합 대기: 긴 스테퍼·PR 탭(CI·리뷰 기록), 「병합�
   expect(asked).toContain('develop에 병합할까요?');
   expect(asked).toContain('head abc1234');
   await expect(page.locator('.toast', { hasText: '병합을 시작합니다' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('병합 대기에 리뷰 지적이 남으면 경고와 「지적 수정 요청」이 먼저 보이고, 병합 확인 창에도 지적을 적는다', { tag: ['@core'] }, async ({ page }, testInfo) => {
+  const errors = collectConsoleErrors(page);
+  const last = { ...REVIEWS[1], id: 3, round: 3, headSha: SHA };
+  const { merges, replies } = await fakeAgent(page, {
+    mergeState: 'UNSTABLE',
+    head: SHA,
+    mergeReply: { ok: true, result: '병합을 시작합니다' },
+    reviews: [last, ...REVIEWS.slice(1)],
+    extra: { waitReason: '리뷰 지적 — 자동 수정 2회를 다 씀' },
+  });
+  const ui = await openScreen(page, `/agent#s=${ID}`);
+  await expect(ui.locator('#aOpenReview')).toContainText('병합을 막는 리뷰 지적 2건이 남아 있습니다');
+  await expect(ui.locator('#aOpenReview li')).toHaveCount(2);
+  await expect(ui.locator('#btnMerge')).not.toHaveClass(/primary/);
+  await shot(page, testInfo, 'open-findings');
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await shot(page, testInfo, 'open-findings-narrow');
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  // Declining the confirm sends nothing.
+  let asked = '';
+  page.once('dialog', (d) => {
+    asked = d.message();
+    void d.dismiss();
+  });
+  await ui.locator('#btnMerge').click();
+  await expect.poll(() => asked).toContain('병합을 막는 리뷰 지적 2건이 남아 있습니다');
+  expect(asked).toContain('develop에 병합할까요?');
+  expect(merges).toHaveLength(0);
+
+  await ui.locator('#btnFixOpen').click();
+  await expect.poll(() => replies.length).toBe(1);
+  expect(replies[0]?.text).toContain('null을 확인하지 않는다');
+  expect(await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned)).toBeUndefined();
   expect(errors).toEqual([]);
 });
 

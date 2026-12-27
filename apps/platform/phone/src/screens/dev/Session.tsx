@@ -6,6 +6,7 @@ import {
   type DevSessionDetail,
   kindOf,
   mergeOf,
+  openReview,
   type Part,
   replyDelivered,
   type SessionChat,
@@ -76,6 +77,7 @@ export function SessionScreen({ id }: { readonly id: number }) {
   };
   const s = poll.data?.session ?? null;
   const step = s === null ? null : stepOf(s);
+  const open = s === null ? null : openReview(s, poll.data?.reviews);
   const busy = poll.data?.busy === true;
   const talk = chat.data?.items ?? [];
   return (
@@ -109,6 +111,15 @@ export function SessionScreen({ id }: { readonly id: number }) {
                       검증 다시 실행
                     </Act>
                   </Review>
+                )}
+                {open !== null && (
+                  <Callout kind="wait" title={open.title}>
+                    <ul>
+                      {open.findings.map((f, i) => (
+                        <li key={i}>{f}</li>
+                      ))}
+                    </ul>
+                  </Callout>
                 )}
                 {step === 'merge' && <Merge s={d.session} />}
                 {step === null && d.session.changeSummary !== null && <Parts parts={briefOf('review', d.session.changeSummary).main} />}
@@ -196,7 +207,12 @@ export function SessionScreen({ id }: { readonly id: number }) {
             sends={[{ label: '보내기', run: (text) => reply('수정을 요청했습니다.', text) }]}
           />
           {mergeOf(s).blocked === null ? (
-            <Act kind="main" ask="이 PR을 병합할까요?" disabled={busy} run={() => merge(s.headSha)}>
+            <Act
+              kind={open === null ? 'main' : 'danger'}
+              ask={open === null ? '이 PR을 병합할까요?' : `그래도 병합할까요? ${open.title}`}
+              disabled={busy}
+              run={() => merge(s.headSha)}
+            >
               병합
             </Act>
           ) : (

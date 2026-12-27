@@ -264,6 +264,7 @@ export class PrReviewRun {
         verdict: judged.verdict,
         why,
         findings: judged.findings,
+        fixesUsedUp: judged.verdict === 'fail' && s.reviewFixRounds >= this.#c.d.automation.reviewFixMax(),
         agentName: this.#c.host.agentName(),
         roots: this.#c.reviewAgent.privateRoots(s, dir),
       });

@@ -118,6 +118,51 @@ export function reviewsView(reviews: readonly PrReviewView[] | null | undefined,
     });
 }
 
+/** 병합 대기 카드에 보이는 지적 수. 나머지는 「PR」 탭에서 본다 */
+const OPEN_FINDINGS_MAX = 3;
+
+export interface OpenReviewView {
+  readonly title: string;
+  readonly findings: readonly Pick<ReviewFindingRow, 'where' | 'summary'>[];
+  /** 카드에 보이지 않은 지적 수 */
+  readonly more: number;
+  /** 「지적 수정 요청」이 보내는 피드백(지적 전부) */
+  readonly request: string;
+}
+
+const short = (text: string, max: number): string => {
+  const t = text.replace(/\s+/g, ' ').trim();
+  return t.length > max ? `${t.slice(0, max)}…` : t;
+};
+
+/**
+ * 병합을 막는 지적이 남은 채 병합 대기에 왔는가: 마지막 리뷰의 범위 안 important. 없으면 null.
+ * 마지막 리뷰가 앞 커밋의 것이면 그 뒤에 고쳤을 수 있으니 「리뷰하지 않음」으로 알린다. 지적은 모델이 쓴 글이라 글 노드로만 그린다.
+ */
+export function openReviewView(
+  reviews: readonly PrReviewView[] | null | undefined,
+  s: Pick<IssueSessionView, 'state' | 'headSha'>,
+): OpenReviewView | null {
+  const last = s.state === 'MERGE_WAIT' ? reviewsView(reviews, s)[0] : undefined;
+  const open = (last?.findings ?? []).filter((f) => !f.outOfRange && f.severityCls === 'err');
+  if (last === undefined || open.length === 0) {
+    return null;
+  }
+  return {
+    title: last.current
+      ? `병합을 막는 리뷰 지적 ${open.length}건이 남아 있습니다. 병합하기 전에 확인해 주세요.`
+      : `이전 커밋(${last.sha7})의 리뷰에 병합을 막는 지적 ${open.length}건이 있었고, 그 뒤의 커밋은 리뷰하지 않았습니다. 병합하기 전에 확인해 주세요.`,
+    findings: open.slice(0, OPEN_FINDINGS_MAX).map((f) => ({ where: f.where, summary: short(f.summary, 200) })),
+    more: Math.max(0, open.length - OPEN_FINDINGS_MAX),
+    request: [
+      '남은 리뷰 지적을 하나씩 코드에서 확인하고 맞으면 수정해 주세요.',
+      ...open.map(
+        (f) => `- ${f.where} — ${short(f.summary, 600)}${f.scenario === null ? '' : ` — 실패하는 경우: ${short(f.scenario, 400)}`}`,
+      ),
+    ].join('\n'),
+  };
+}
+
 export interface MergeCardView {
   readonly sha7: string;
   readonly base: string;
@@ -160,11 +205,17 @@ export function mergeCardView(
   };
 }
 
-/** 「병합」 확인 창의 글. */
+/** 「병합」 확인 창의 글. 남은 지적이 있으면 그것부터 적는다. */
 export function mergeConfirm(
   s: Pick<IssueSessionView, 'projectPath' | 'issueNumber' | 'prNumber' | 'headSha' | 'baseBranch' | 'defaultBranch'>,
+  open: OpenReviewView | null = null,
 ): string {
+  const warning =
+    open === null
+      ? ''
+      : `${[open.title, ...open.findings.map((f) => `· ${f.where} — ${f.summary}`), ...(open.more > 0 ? [`· 외 ${open.more}건`] : [])].join('\n')}\n\n`;
   return (
+    warning +
     `${s.projectPath}#${s.issueNumber}의 PR #${s.prNumber ?? '?'}를 ${s.baseBranch ?? s.defaultBranch ?? '기준 브랜치'}에 병합할까요?\n` +
     `head ${sha7(s.headSha)} — PR head가 이 SHA 그대로일 때만 병합합니다. 병합하면 이슈를 닫고, 설정에 따라 브랜치를 삭제합니다.`
   );
