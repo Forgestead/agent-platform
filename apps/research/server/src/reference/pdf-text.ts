@@ -1,4 +1,5 @@
 import { getDocumentProxy } from 'unpdf';
+import type { PDFPageProxy } from 'unpdf/pdfjs';
 
 import type { PaperPage } from '../api/research.ts';
 
@@ -9,6 +10,8 @@ export interface TextPiece {
   readonly y: number;
   readonly height: number;
   readonly eol: boolean;
+  /** 수식 글꼴로 찍은 글자. */
+  readonly math?: boolean;
 }
 
 interface Line {
@@ -27,26 +30,42 @@ const SCAN_CHARS = 50;
 /** PDF 의 본문을 쪽마다 뽑는다. 읽지 못하면 화면에 보일 이유를 담아 던진다. */
 export async function extractPages(bytes: Uint8Array): Promise<PaperPage[]> {
   const started = performance.now();
-  const pdf = await getDocumentProxy(bytes);
+  // 글꼴 이름을 받는다. 수식 글자는 엉뚱한 글자로 뽑히기도 해 글자만 봐서는 가릴 수 없다
+  const pdf = await getDocumentProxy(bytes, { fontExtraProperties: true });
   try {
     if (pdf.numPages > MAX_PAGES) {
       throw new Error(`쪽이 너무 많습니다(${pdf.numPages}쪽, 최대 ${MAX_PAGES}쪽).`);
     }
-    const pages: PaperPage[] = [];
+    const drawn: TextPiece[][] = [];
     for (let n = 1; n <= pdf.numPages; n += 1) {
       if (performance.now() - started > MAX_MS) {
         throw new Error(`${pdf.numPages}쪽 가운데 ${n - 1}쪽까지 읽고 시간이 다 됐습니다.`);
       }
       const page = await pdf.getPage(n);
       const { items } = await page.getTextContent();
-      const pieces = items.flatMap((i) =>
-        'str' in i ? [{ str: i.str, x: Number(i.transform[4]), y: Number(i.transform[5]), height: i.height, eol: i.hasEOL }] : [],
+      const mathFont = await mathFonts(page);
+      drawn.push(
+        items.flatMap((i) =>
+          'str' in i
+            ? [
+                {
+                  str: i.str,
+                  x: Number(i.transform[4]),
+                  y: Number(i.transform[5]),
+                  height: i.height,
+                  eol: i.hasEOL,
+                  math: mathFont(i.fontName),
+                },
+              ]
+            : [],
+        ),
       );
-      pages.push(pageText(n, pieces));
       page.cleanup();
       // 여러 편을 이어 읽는 동안 다른 요청이 끼어들 틈을 준다
       await Bun.sleep(0);
     }
+    const hyphen = hyphens(drawn.flatMap(linesOf).map((l) => l.text));
+    const pages = drawn.map((pieces, i) => pageText(i + 1, pieces, hyphen));
     if (pages.reduce((sum, p) => sum + p.text.length, 0) < pages.length * SCAN_CHARS) {
       throw new Error('글자 정보가 없는 스캔본입니다.');
     }
@@ -56,18 +75,70 @@ export async function extractPages(bytes: Uint8Array): Promise<PaperPage[]> {
   }
 }
 
+const MATH_FONT = /CMMI|CMSY|CMEX|CMBSY|MSAM|MSBM|EUFM|EUSM|RSFS|MTMI|MTSY|MTEX|MTExtra|TXMI|TXSY|TXEX|TXBSY|PXMI|PXSY|Math|Symbol/i;
+
+/** 그 쪽의 글꼴이 수식 글꼴인지 답하는 함수. 글꼴은 그리기 목록을 만들 때 읽힌다. */
+async function mathFonts(page: PDFPageProxy): Promise<(font: string) => boolean> {
+  try {
+    await page.getOperatorList();
+  } catch {
+    // 그림이 깨진 쪽도 글은 읽는다
+    return () => false;
+  }
+  return (font) => {
+    const loaded: unknown = page.commonObjs.has(font) ? page.commonObjs.get(font) : null;
+    const name: unknown = typeof loaded === 'object' && loaded !== null && 'name' in loaded ? loaded.name : null;
+    return typeof name === 'string' && MATH_FONT.test(name);
+  };
+}
+
+/** 줄 끝에서 나뉜 두 조각이 원래 하이픈으로 이은 낱말인가. */
+export type Hyphen = (first: string, second: string) => boolean;
+
+/** 그 논문의 다른 자리에서 「cold-start」나 「cold start」로 썼고 「coldstart」로는 쓰지 않았으면 하이픈을 둔다. */
+export function hyphens(lines: readonly string[]): Hyphen {
+  const words = new Set<string>();
+  const apart = new Set<string>();
+  for (const line of lines) {
+    const found = line.toLowerCase().match(/\p{L}+(?:-\p{L}+)*-?/gu) ?? [];
+    found.forEach((w, i) => {
+      words.add(w);
+      const next = found[i + 1];
+      if (next !== undefined && line.toLowerCase().includes(`${w} ${next}`)) {
+        apart.add(`${w} ${next}`);
+      }
+    });
+  }
+  return (first, second) => {
+    const [a, b] = [first.toLowerCase(), second.toLowerCase()];
+    return !words.has(a + b) && (words.has(`${a}-${b}`) || apart.has(`${a} ${b}`));
+  };
+}
+
 const TABLE = /^(?:table|표)\s*(?:\d+|[IVX]+)\s*(?:[.:]|$)/i;
 const MATH = /[\u{1D400}-\u{1D7FF}∑∏∫√∂∇]/gu;
+/** 글꼴에 글자표가 없어 알아볼 수 없게 뽑힌 글자. */
+const BROKEN = /[\u0001-\u0008\u000e-\u001f\u007f-\u009f\ufffd\ue000-\uf8ff]/g;
+/** 글머리표 몇 개는 수식 글꼴로 찍기도 한다. */
+const MATH_CHARS = 10;
 const NUMBERED = /=.*\(\d{1,3}\)$/;
 
-export function pageText(page: number, pieces: readonly TextPiece[]): PaperPage {
+export function pageText(page: number, pieces: readonly TextPiece[], hyphen: Hyphen = () => false): PaperPage {
   const lines = linesOf(withoutLineNumbers(pieces));
-  const text = markdown(lines);
+  const text = markdown(lines, hyphen);
+  const count = (some: readonly TextPiece[], of: RegExp) => some.reduce((n, p) => n + (p.str.match(of)?.length ?? 0), 0);
   return {
     page,
     text,
     table: lines.some((l) => TABLE.test(l.text)),
-    math: (text.match(MATH)?.length ?? 0) >= 3 || lines.some((l) => NUMBERED.test(l.text)),
+    math:
+      count(pieces, MATH) >= 3 ||
+      count(pieces, BROKEN) >= 3 ||
+      count(
+        pieces.filter((p) => p.math === true),
+        /[^\s•∗*]/g,
+      ) >= MATH_CHARS ||
+      lines.some((l) => NUMBERED.test(l.text)),
   };
 }
 
@@ -124,7 +195,7 @@ const clean = (text: string) =>
 const SECTION = /^\d+(?:\.\d+){1,3}\.?\s+\p{Lu}[^.]{2,80}$/u;
 
 /** 줄을 문단으로 잇고, 본문보다 큰 짧은 줄은 제목으로 적는다. */
-function markdown(lines: readonly Line[]): string {
+function markdown(lines: readonly Line[], hyphen: Hyphen): string {
   const body = bodyHeight(lines);
   const blocks: { text: string; head: boolean }[] = [];
   let before: Line | null = null;
@@ -139,8 +210,7 @@ function markdown(lines: readonly Line[]): string {
     ) {
       blocks.push({ text: line.text, head });
     } else {
-      last.text =
-        /\p{Ll}-$/u.test(last.text) && /^\p{Ll}/u.test(line.text) ? last.text.slice(0, -1) + line.text : `${last.text} ${line.text}`;
+      last.text = join(last.text, line.text, hyphen);
     }
     before = line;
   }
@@ -149,6 +219,15 @@ function markdown(lines: readonly Line[]): string {
 }
 
 const resized = (before: Line, line: Line) => Math.abs(before.height - line.height) > before.height * 0.1;
+
+function join(before: string, after: string, hyphen: Hyphen): string {
+  const first = /[\p{L}-]*\p{Ll}(?=-$)/u.exec(before)?.[0];
+  const second = /^\p{Ll}\p{L}*/u.exec(after)?.[0];
+  if (first === undefined || second === undefined) {
+    return `${before} ${after}`;
+  }
+  return (hyphen(first, second) ? before : before.slice(0, -1)) + after;
+}
 
 function startsParagraph(before: Line, line: Line, body: number): boolean {
   const down = before.y - line.y;

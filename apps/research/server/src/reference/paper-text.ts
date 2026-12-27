@@ -16,7 +16,7 @@ import { extractPages, findQuote } from './pdf-text.ts';
 import type { ReferenceService } from './reference-service.ts';
 
 /** 뽑는 방법을 바꾸면 올린다. 저장한 본문을 다음 기동에 다시 뽑는다. */
-const VERSION = 1;
+const VERSION = 2;
 const HITS_MAX = 10;
 const PER_PAPER = 3;
 /** 본문은 쪽 전체를 주되, 표만 가득한 쪽이 문맥을 채우지 않게 자른다. */
