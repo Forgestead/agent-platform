@@ -9,7 +9,15 @@ import { jobView } from '../jobs/views.ts';
 import type { Publication } from '../lecture/episode-records.ts';
 import { TransitionError } from '../stage/machine.ts';
 import { channelVideos } from '../youtube/channel.ts';
-import { replaceThumbnail, scheduleEpisode, setEpisodePrivacy, updateEpisodeText } from '../youtube/episode-actions.ts';
+import {
+  directPerformance,
+  directThumbnail,
+  directUploads,
+  directVideoId,
+  scheduleDirect,
+  setDirectPrivacy,
+} from '../youtube/direct-videos.ts';
+import { replaceThumbnail, scheduleEpisode, setEpisodePrivacy, updateEpisodeText, updateText } from '../youtube/episode-actions.ts';
 import { checkContentLength, jsonBody } from './respond.ts';
 
 /** `Date` 가 담는 가장 먼 시각. */
@@ -28,6 +36,11 @@ export function youtubeRoutes(s: Services): (app: Hono) => void {
     if (!fromPage(req)) {
       throw new TransitionError('이 요청은 화면에서만 보낼 수 있습니다.');
     }
+  };
+  const image = async (req: Request) => {
+    checkContentLength(req, THUMBNAIL_MAX_BYTES, '썸네일은 2MB 까지입니다.');
+    const type = (req.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
+    return { bytes: new Uint8Array(await req.arrayBuffer()), type };
   };
   const sync = (id: number, now: Publication) => s.episodes.publicationChanged(id, now);
   return (app) => {
@@ -84,10 +97,8 @@ export function youtubeRoutes(s: Services): (app: Hono) => void {
     });
     app.put('/api/episodes/:id/thumbnail', async (c) => {
       pageOnly(c.req.raw);
-      checkContentLength(c.req.raw, THUMBNAIL_MAX_BYTES, '썸네일은 2MB 까지입니다.');
       const id = pathId(c.req.param('id'));
-      const type = (c.req.header('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
-      const bytes = new Uint8Array(await c.req.arrayBuffer());
+      const { bytes, type } = await image(c.req.raw);
       const error = await replaceThumbnail(deps, id, bytes, type);
       return c.json({ error, episode: s.episodes.view(s.episodes.get(id)) });
     });
@@ -99,6 +110,37 @@ export function youtubeRoutes(s: Services): (app: Hono) => void {
     // 채널 화면: 모든 프로젝트에서 업로드한 영상. 목록은 기록만 읽어 연결이 없어도 보인다
     app.get('/api/channel', (c) => c.json(channelVideos(s)));
     app.get('/api/channel/stats', async (c) => c.json(await s.youtube.stats(s.episodes.uploadedList(), sync)));
+
+    // 이 플랫폼을 거치지 않고 유튜브에 올린 영상. 주소의 꼴과 본문은 위 `/api/episodes/:id/…` 와 같다
+    app.get('/api/channel/uploads', async (c) => c.json(await directUploads(deps)));
+    app.put('/api/channel/videos/:videoId/privacy', async (c) => {
+      pageOnly(c.req.raw);
+      const { privacy } = await jsonBody(c.req.raw, PRIVACY);
+      await setDirectPrivacy(deps, directVideoId(deps, c.req.param('videoId')), privacy);
+      return c.json({ ok: true });
+    });
+    app.put('/api/channel/videos/:videoId/schedule', async (c) => {
+      pageOnly(c.req.raw);
+      const { publishAt } = await jsonBody(c.req.raw, SCHEDULE);
+      await scheduleDirect(deps, directVideoId(deps, c.req.param('videoId')), publishAt === null ? null : new Date(publishAt));
+      return c.json({ ok: true });
+    });
+    app.get('/api/channel/videos/:videoId/performance', async (c) =>
+      c.json(await directPerformance(deps, directVideoId(deps, c.req.param('videoId')))),
+    );
+    app.get('/api/channel/videos/:videoId/youtube-text', async (c) =>
+      c.json(await s.youtube.api().snippetOf(directVideoId(deps, c.req.param('videoId')))),
+    );
+    app.put('/api/channel/videos/:videoId/youtube-text', async (c) => {
+      pageOnly(c.req.raw);
+      const { title, description } = await jsonBody(c.req.raw, TEXT);
+      return c.json(await updateText(s.youtube, directVideoId(deps, c.req.param('videoId')), title, description));
+    });
+    app.put('/api/channel/videos/:videoId/thumbnail', async (c) => {
+      pageOnly(c.req.raw);
+      const { bytes, type } = await image(c.req.raw);
+      return c.json({ error: await directThumbnail(deps, directVideoId(deps, c.req.param('videoId')), bytes, type) });
+    });
   };
 }
 

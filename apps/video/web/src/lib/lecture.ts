@@ -1,18 +1,16 @@
 import {
-  type ChannelVideo,
   EPISODE_MAX_SEC,
   EPISODE_STATUS_LABELS,
   type EpisodeStatus,
   type EpisodeView,
-  type Privacy,
   type SettingSource,
-  type VideoStats,
+  type VideoNumbers,
 } from '@api/lecture.ts';
 
 import { needsLook } from './check.ts';
 
 /**
- * 영상 카드(강의의 편, 대본으로 만든 영상)와 채널 화면의 판단(순수 함수, `test/lecture.test.ts`). 서버가 같은 조건을 409 로 막으므로 여기서는 보일 단추만 고른다.
+ * 영상 카드(강의의 편, 대본으로 만든 영상)의 판단(순수 함수, `test/lecture.test.ts`). 서버가 같은 조건을 409 로 막으므로 여기서는 보일 단추만 고른다.
  */
 
 /** 편 카드의 단추. */
@@ -151,7 +149,7 @@ export function waitingTopicApproval(approveTopics: boolean, list: readonly Epis
 }
 
 /** 통계 한 줄(조회수, 좋아요, 시청 시간). 분석이 아직 없으면 그렇게 적는다. */
-export function statsLine(s: VideoStats | undefined): string {
+export function statsLine(s: (VideoNumbers & { readonly found: boolean }) | undefined): string {
   if (s === undefined) {
     return '통계 없음';
   }
@@ -180,34 +178,4 @@ export function courseOf(course: string | null, projectName: string): string {
 /** 설정 값의 출처 글(설정 화면의 배지). */
 export function sourceLabel(source: SettingSource): string {
   return source === 'screen' ? '저장됨' : source === 'env' ? '.env 값 사용 중' : '없음';
-}
-
-/** 채널 화면에서 고르는 공개 범위(null 이면 전체). */
-export type ChannelFilter = Privacy | null;
-
-export interface ChannelGroup {
-  readonly course: string;
-  readonly playlistUrl: string | null;
-  readonly videos: readonly ChannelVideo[];
-}
-
-/** 과목(재생목록)별로 묶는다. 과목의 차례는 새로 업로드한 영상이 있는 것부터다(서버가 새것부터 준다). */
-export function channelGroups(list: readonly ChannelVideo[], filter: ChannelFilter): ChannelGroup[] {
-  const groups = new Map<string, ChannelVideo[]>();
-  for (const v of list) {
-    if (filter === null || v.youtube.privacy === filter) {
-      groups.set(v.course, [...(groups.get(v.course) ?? []), v]);
-    }
-  }
-  return [...groups].map(([course, videos]) => ({ course, playlistUrl: videos[0]!.playlistUrl, videos }));
-}
-
-/** 채널 전체의 합. 시청 시간은 집계된 영상만 더하고, 하나도 없으면 null. */
-export function channelTotals(stats: readonly VideoStats[]): { views: number; likes: number; watchMinutes: number | null } {
-  const watched = stats.filter((s) => s.watchMinutes !== null);
-  return {
-    views: stats.reduce((n, s) => n + s.views, 0),
-    likes: stats.reduce((n, s) => n + s.likes, 0),
-    watchMinutes: watched.length === 0 ? null : watched.reduce((n, s) => n + s.watchMinutes!, 0),
-  };
 }

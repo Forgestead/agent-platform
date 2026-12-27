@@ -1,6 +1,6 @@
 import type { BunFile } from 'bun';
 
-import type { Privacy } from '../api/lecture.ts';
+import type { DirectVideoState, Privacy } from '../api/lecture.ts';
 import type { RetentionPoint } from '../api/performance.ts';
 import type { FetchLike } from './google-oauth.ts';
 
@@ -62,6 +62,20 @@ export interface VideoCounts {
   /** 예약한 공개 시각. */
   readonly publishAt: Date | null;
   readonly title: string | null;
+  /** 공개한 때. 공개한 적이 없으면 올린 때. */
+  readonly publishedAt: Date | null;
+  /** 길이(초). 라이브처럼 아직 정해지지 않았으면 null. */
+  readonly seconds: number | null;
+  readonly thumbnailUrl: string | null;
+  /** 보통 영상과 다른 상태. */
+  readonly state: DirectVideoState | null;
+}
+
+export interface MyChannelInfo {
+  /** 구독자 수. 채널이 숨겼으면 null. */
+  readonly subscribers: number | null;
+  /** 이 채널에 올린 영상이 모두 든 재생목록. */
+  readonly uploads: string | null;
 }
 
 export interface VideoAnalytics {
@@ -75,6 +89,7 @@ interface VideoResource {
   id: string;
   snippet?: Record<string, unknown>;
   status?: Record<string, unknown>;
+  contentDetails?: { duration?: string };
   statistics?: { viewCount?: string; likeCount?: string };
 }
 
@@ -91,6 +106,44 @@ export class YouTubeClient {
       throw new YouTubeApiError('이 Google 계정에 유튜브 채널이 없습니다. 유튜브에서 채널을 먼저 만드세요.', 404, null);
     }
     return { id: item.id, title: item.snippet.title };
+  }
+
+  /** 연결한 채널의 구독자 수와 업로드 재생목록. */
+  async channelInfo(): Promise<MyChannelInfo> {
+    const body = await this.json<{
+      items?: {
+        statistics?: { subscriberCount?: string; hiddenSubscriberCount?: boolean };
+        contentDetails?: { relatedPlaylists?: { uploads?: string } };
+      }[];
+    }>(`${YT_API}/channels?part=contentDetails,statistics&mine=true`);
+    const item = body.items?.[0];
+    const count = item?.statistics?.hiddenSubscriberCount === true ? undefined : item?.statistics?.subscriberCount;
+    return { subscribers: count === undefined ? null : Number(count), uploads: item?.contentDetails?.relatedPlaylists?.uploads ?? null };
+  }
+
+  /** 재생목록에 든 영상의 id 모두(50개씩 이어 읽는다). 영상을 하나도 올리지 않은 채널은 업로드 재생목록이 404 다. */
+  async playlistVideoIds(playlistId: string): Promise<string[]> {
+    const ids = new Set<string>();
+    let page = '';
+    do {
+      const q = new URLSearchParams({ part: 'contentDetails', maxResults: '50', playlistId, ...(page === '' ? {} : { pageToken: page }) });
+      let body: { items?: { contentDetails?: { videoId?: string } }[]; nextPageToken?: string };
+      try {
+        body = await this.json(`${YT_API}/playlistItems?${q.toString()}`);
+      } catch (err) {
+        if (page === '' && err instanceof YouTubeApiError && err.reason === 'playlistNotFound') {
+          return [];
+        }
+        throw err;
+      }
+      for (const item of body.items ?? []) {
+        if (item.contentDetails?.videoId !== undefined) {
+          ids.add(item.contentDetails.videoId);
+        }
+      }
+      page = body.nextPageToken ?? '';
+    } while (page !== '');
+    return [...ids];
   }
 
   /**
@@ -206,7 +259,7 @@ export class YouTubeClient {
       embeddable: s['embeddable'],
       license: s['license'],
       publicStatsViewable: s['publicStatsViewable'],
-      selfDeclaredMadeForKids: s['selfDeclaredMadeForKids'] ?? false,
+      selfDeclaredMadeForKids: s['selfDeclaredMadeForKids'],
       containsSyntheticMedia: s['containsSyntheticMedia'],
     };
     await this.call(`${YT_API}/videos?part=status`, {
@@ -241,13 +294,13 @@ export class YouTubeClient {
     });
   }
 
-  /** 조회수, 좋아요, 공개 범위, 제목(한 번에 50개까지). 지워진 영상은 결과에 없다. */
+  /** 조회수, 좋아요, 공개 범위, 제목, 길이, 썸네일(한 번에 50개까지). 지워진 영상은 결과에 없다. */
   async counts(videoIds: readonly string[]): Promise<VideoCounts[]> {
     const out: VideoCounts[] = [];
     for (let i = 0; i < videoIds.length; i += 50) {
       const ids = videoIds.slice(i, i + 50).join(',');
       const body = await this.json<{ items?: VideoResource[] }>(
-        `${YT_API}/videos?part=statistics,status,snippet&id=${encodeURIComponent(ids)}`,
+        `${YT_API}/videos?part=statistics,status,snippet,contentDetails&id=${encodeURIComponent(ids)}`,
       );
       for (const v of body.items ?? []) {
         out.push({
@@ -257,6 +310,10 @@ export class YouTubeClient {
           privacy: (v.status?.['privacyStatus'] as Privacy | undefined) ?? null,
           publishAt: dateOf(v.status?.['publishAt']),
           title: (v.snippet?.['title'] as string | undefined) ?? null,
+          publishedAt: dateOf(v.snippet?.['publishedAt']),
+          seconds: durationSec(v.contentDetails?.duration),
+          thumbnailUrl: thumbnailOf(v.snippet?.['thumbnails']),
+          state: stateOf(v),
         });
       }
     }
@@ -342,6 +399,31 @@ const REASON_HINTS: Readonly<Record<string, string>> = {
 function dateOf(value: unknown): Date | null {
   const at = typeof value === 'string' ? new Date(value) : null;
   return at === null || Number.isNaN(at.getTime()) ? null : at;
+}
+
+/** ISO 8601 길이(`PT1H2M3S`, `P1DT2H`) -> 초. 0 이거나 없으면(라이브, 공개 전 프리미어) null. */
+export function durationSec(value: string | undefined): number | null {
+  const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(value ?? '');
+  if (m === null) {
+    return null;
+  }
+  const [d = 0, h = 0, min = 0, s = 0] = m.slice(1).map((n) => Number(n ?? 0));
+  return d * 86_400 + h * 3600 + min * 60 + s || null;
+}
+
+function thumbnailOf(value: unknown): string | null {
+  const t = (value ?? {}) as Readonly<Record<string, { url?: string } | undefined>>;
+  const url = (t['medium'] ?? t['high'] ?? t['default'])?.url;
+  return url?.startsWith('https://') === true ? url : null;
+}
+
+function stateOf(v: VideoResource): DirectVideoState | null {
+  const live = v.snippet?.['liveBroadcastContent'];
+  if (live === 'live' || live === 'upcoming') {
+    return live;
+  }
+  const upload = v.status?.['uploadStatus'];
+  return upload === 'uploaded' ? 'processing' : upload === 'failed' || upload === 'rejected' ? upload : null;
 }
 
 async function apiError(res: Response): Promise<YouTubeApiError> {

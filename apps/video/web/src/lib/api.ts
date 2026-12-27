@@ -1,5 +1,6 @@
 import type { ChatTurn } from '@api/chat.ts';
 import type {
+  ChannelUploads,
   ChannelVideo,
   EpisodeView,
   GoogleSettingsPatch,
@@ -121,6 +122,12 @@ async function text(path: string): Promise<string> {
   return res.text();
 }
 
+/** 유튜브의 영상 하나: 이 플랫폼에서 올렸으면 편 번호(id), 유튜브에서 직접 올렸으면 유튜브 영상 id. */
+export type VideoRef = number | string;
+
+const videoPath = (video: VideoRef) =>
+  typeof video === 'number' ? `/api/episodes/${video}` : `/api/channel/videos/${encodeURIComponent(video)}`;
+
 /** 분류, 목표 길이 말고 프로젝트에 정하는 것. */
 interface ProjectExtras {
   readonly speechRate?: number | null;
@@ -239,21 +246,20 @@ export const api = {
   fixEpisode: (episodeId: number, findings: readonly number[]) => call<JobView>('POST', `/api/episodes/${episodeId}/fix`, { findings }),
   renderEpisode: (episodeId: number) => call<JobView>('POST', `/api/episodes/${episodeId}/render`),
   uploadEpisode: (episodeId: number) => call<JobView>('POST', `/api/episodes/${episodeId}/upload`),
-  setPrivacy: (episodeId: number, privacy: Privacy) => call<EpisodeView>('PUT', `/api/episodes/${episodeId}/privacy`, { privacy }),
+  setPrivacy: (video: VideoRef, privacy: Privacy) => call<unknown>('PUT', `${videoPath(video)}/privacy`, { privacy }),
   /** 공개할 시각을 예약한다. null 이면 취소. */
-  schedulePublish: (episodeId: number, publishAt: number | null) =>
-    call<EpisodeView>('PUT', `/api/episodes/${episodeId}/schedule`, { publishAt }),
-  performance: (episodeId: number) => call<PerformanceView>('GET', `/api/episodes/${episodeId}/performance`),
-  youtubeText: (episodeId: number) => call<{ title: string; description: string }>('GET', `/api/episodes/${episodeId}/youtube-text`),
-  setYouTubeText: (episodeId: number, title: string, description: string) =>
-    call<{ title: string; description: string }>('PUT', `/api/episodes/${episodeId}/youtube-text`, { title, description }),
-  setThumbnail: (episodeId: number, image: File) =>
-    call<{ error: string | null; episode: EpisodeView }>('PUT', `/api/episodes/${episodeId}/thumbnail`, image),
+  schedulePublish: (video: VideoRef, publishAt: number | null) => call<unknown>('PUT', `${videoPath(video)}/schedule`, { publishAt }),
+  performance: (video: VideoRef) => call<PerformanceView>('GET', `${videoPath(video)}/performance`),
+  youtubeText: (video: VideoRef) => call<{ title: string; description: string }>('GET', `${videoPath(video)}/youtube-text`),
+  setYouTubeText: (video: VideoRef, title: string, description: string) =>
+    call<{ title: string; description: string }>('PUT', `${videoPath(video)}/youtube-text`, { title, description }),
+  setThumbnail: (video: VideoRef, image: File) => call<{ error: string | null }>('PUT', `${videoPath(video)}/thumbnail`, image),
   youtubeStats: (id: number) => call<VideoStats[]>('GET', `/api/projects/${id}/youtube/stats`),
 
-  // 채널: 업로드한 영상 모두
+  // 채널: 이 플랫폼에서 업로드한 영상과, 유튜브에서 직접 올린 영상
   channel: () => call<ChannelVideo[]>('GET', '/api/channel'),
   channelStats: () => call<VideoStats[]>('GET', '/api/channel/stats'),
+  channelUploads: () => call<ChannelUploads>('GET', '/api/channel/uploads'),
 
   // 설정 화면: Google 값(비밀 값은 돌려받지 않는다)
   googleSettings: () => call<GoogleSettingsView>('GET', '/api/settings/google'),
