@@ -5,6 +5,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import { AgentTimeoutError, type RunRequest, type RunResult, UsageLimitError } from '../src/agent/coding-agent.ts';
 import { parseIssueSpec } from '../src/issue/agent-intake.ts';
+import { GitHubError } from '../src/issue/github-shared.ts';
 import { writeProjectSettings } from '../src/issue/project-settings.ts';
 import { DESIGN, type Harness, harness, type HarnessOptions, issue, result, SHA1, SUMMARY } from './support/issue-harness.ts';
 
@@ -221,6 +222,27 @@ describe('이슈 에이전트: 처음부터 Draft PR까지', () => {
     expect(s.state).toBe('DONE');
     expect(s.prUrl).toBeNull();
     expect(lastSent(h)).toContain('\n⚠️ PR 생성 실패: GitHub API 422: 이미 있는 PR\n⚠️ 이슈 코멘트 실패: GitHub API 403');
+  });
+
+  test('권한이 없어 PR 을 못 만들면 리뷰 확인으로 돌아가고, 「진행」이 올려 둔 브랜치로 PR 만 다시 만든다', async () => {
+    const h = setup();
+    await toReviewWait(h);
+    h.github.failing.set('openPullRequest', new GitHubError('NOT_ACCESSIBLE', 403, 'GitHub 403 접근 불가'));
+    h.service.injectReply('진행');
+    await h.settle();
+    expect(h.session(1).state).toBe('REVIEW_WAIT');
+    expect(h.session(1).branchName).toBe('fix/1');
+    expect(lastSent(h)).toStartWith('[이슈] ⚠️ PR 생성 실패 acme/shop#1\nGitHub 403 접근 불가\n브랜치 fix/1는 푸시했습니다');
+    expect(h.github.calls.filter((c) => c.startsWith('comment'))).toEqual([]);
+
+    h.github.failing.clear();
+    h.git.stat = ''; // 커밋했으니 작업트리에 변경이 없다
+    h.git.remoteBranches.add('fix/1');
+    h.service.injectReply('진행');
+    await h.settle();
+    expect(h.session(1).state).toBe('DONE');
+    expect(h.github.pulls[0]!.head).toBe('fix/1');
+    expect(h.git.pushed).toHaveLength(1);
   });
 
   test('같은 이름의 원격 브랜치가 있으면 -ai를 붙인다', async () => {

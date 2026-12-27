@@ -7,7 +7,7 @@ import { type Check, check, Severity } from './check.ts';
 /**
  * 설치 점검의 GitHub 항목(Java `GitHubCheck` 와 같은 순서·문구): 켜짐 → 라벨 → 토큰 유무 → API 주소 → 토큰 유효(401)
  * → 대상 저장소별 읽기 접근 → (PR 뒤 자동화를 켰으면) CI 읽기 권한 → 토큰 만료일. 호출은 설치 점검의 60초 캐시 안에서만 일어난다.
- * 쓰기 권한은 조회로 확정할 수 없어 "읽기 확인"까지만 표시한다.
+ * 쓰기 권한은 푸시만 본다(`pushAccess`, 아무것도 쓰지 않는다). PR 과 코멘트 쓰기는 조회로 알 수 없다.
  * **토큰 값·Authorization 헤더는 결과에 싣지 않는다**(실패 글은 클라이언트가 토큰을 가린 상태 코드와 GitHub 오류 문구뿐).
  */
 
@@ -28,8 +28,8 @@ const REPO_HINT =
   '토큰의 저장소 선택이 "All repositories"인지, Resource owner가 저장소의 소유자인지 확인하세요. 조직 저장소는 조직 관리자가 토큰을 승인해야 할 수 있습니다. ' +
   '개인 저장소와 조직 저장소를 함께 쓰려면 classic 토큰(repo 범위)이 필요합니다.';
 
-/** 점검이 쓰는 GitHub 호출(조립에서는 `GitHubClient`). 둘 다 예외를 던지지 않는다. */
-export type GitHubProbe = Pick<GitHubClient, 'probe' | 'probeRepo'>;
+/** 점검이 쓰는 GitHub 호출(조립에서는 `GitHubClient`). 모두 예외를 던지지 않는다. */
+export type GitHubProbe = Pick<GitHubClient, 'probe' | 'probeRepo' | 'pushAccess'>;
 
 /** 점검 선택. `prAutomation`: PR 뒤 자동화가 켜져 있으면 CI 읽기 권한도 본다. */
 export interface GitHubCheckOptions {
@@ -99,6 +99,7 @@ export async function githubCheck(
     return check(KEY, NAME, 'fail', `GitHub 접속 실패: ${user.message}`, '네트워크와 .env의 GITHUB_API_URL을 확인하세요.');
   }
   let expiry = user.ok ? user.tokenExpiration : null;
+  let pushable = false;
 
   if (projects.length === 0) {
     detail.push('대상 저장소 없음');
@@ -107,20 +108,25 @@ export async function githubCheck(
   } else {
     const read = await probeRepos(client, projects, detail, hints, sev, expiry);
     expiry = read.expiry;
-    if (options.prAutomation && read.firstOk !== null) {
-      await ciPermissions(client, read.firstOk, detail, hints, sev);
+    pushable = await pushAccess(client, read.readable, detail, hints, sev);
+    if (options.prAutomation && read.readable.length > 0) {
+      await ciPermissions(client, read.readable[0]!, detail, hints, sev);
     }
   }
   expiryNote(expiry, now, detail, hints, sev);
   if (sev.clean) {
-    detail.push('읽기 확인됨 — 쓰기(푸시·PR·코멘트)는 첫 이슈로 확인하세요');
+    detail.push(
+      pushable
+        ? '읽기와 푸시 확인됨 — PR과 코멘트 쓰기는 첫 이슈로 확인하세요'
+        : '읽기 확인됨 — 쓰기(푸시·PR·코멘트)는 첫 이슈로 확인하세요',
+    );
   }
   return check(KEY, NAME, sev.status, detail.join(' · '), hints.text());
 }
 
 /**
  * 저장소별 읽기 접근 확인. 성공이 아닌 것을 이름과 함께 모은다. 만료 헤더를 아직 못 읽었으면 응답에서 읽어 돌려주고,
- * 읽기에 성공한 첫 저장소(`firstOk` — CI 권한을 볼 곳)도 돌려준다.
+ * 읽기에 성공한 저장소(`readable` — 푸시와 CI 권한을 볼 곳)도 돌려준다.
  */
 async function probeRepos(
   client: GitHubProbe,
@@ -129,13 +135,12 @@ async function probeRepos(
   hints: Hints,
   sev: Severity,
   expiryIn: string | null,
-): Promise<{ readonly expiry: string | null; readonly firstOk: string | null }> {
+): Promise<{ readonly expiry: string | null; readonly readable: readonly string[] }> {
   let expiry = expiryIn;
-  let firstOk: string | null = null;
+  const readable: string[] = [];
   const inaccessible: string[] = [];
   const other: string[] = [];
   let rateLimited = false;
-  let okCount = 0;
   // 하나씩 차례로 — 한도에 걸리면 나머지를 부르지 않는다
   for (const repo of projects) {
     const p: Probe = await client.probeRepo(repo);
@@ -143,8 +148,7 @@ async function probeRepos(
       expiry = p.tokenExpiration;
     }
     if (p.ok) {
-      okCount++;
-      firstOk ??= repo;
+      readable.push(repo);
     } else if (p.kind === 'RATE_LIMITED') {
       rateLimited = true;
       break;
@@ -171,10 +175,33 @@ async function probeRepos(
     hints.add('잠시 뒤 다시 점검하세요.');
     sev.warn();
   }
-  if (okCount > 0) {
-    detail.unshift(`대상 저장소 ${okCount}/${projects.length}개 읽기 가능`);
+  if (readable.length > 0) {
+    detail.unshift(`대상 저장소 ${readable.length}/${projects.length}개 읽기 가능`);
   }
-  return { expiry, firstOk };
+  return { expiry, readable };
+}
+
+const PUSH_HINT =
+  '토큰의 저장소 권한에서 Contents·Issues·Pull requests를 모두 Read and write로 바꾸세요. ' +
+  '권한만 바꾸면 토큰 값은 그대로라 다시 넣지 않아도 됩니다. 보관된 저장소에는 푸시할 수 없습니다.';
+
+/** 읽히는 저장소에 푸시할 수 있는지 본다. 없으면 이슈를 다 고친 뒤 푸시에서 막힌다. 모두 된다고 확인했을 때만 참. */
+async function pushAccess(client: GitHubProbe, repos: readonly string[], detail: string[], hints: Hints, sev: Severity): Promise<boolean> {
+  const denied: string[] = [];
+  let all = repos.length > 0;
+  for (const repo of repos) {
+    const access = await client.pushAccess(repo);
+    all &&= access === 'ok';
+    if (access === 'denied') {
+      denied.push(repo);
+    }
+  }
+  if (denied.length > 0) {
+    detail.push(`푸시 권한 없음: ${denied.join(', ')}`);
+    hints.add(PUSH_HINT);
+    sev.fail();
+  }
+  return all;
 }
 
 /**
