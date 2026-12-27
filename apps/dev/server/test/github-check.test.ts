@@ -248,6 +248,25 @@ describe('설치 점검 — GitHub', () => {
     expect(c.hint).toContain('네트워크');
   });
 
+  test('푸시할 수 없는 저장소가 있으면 fail 이고 바꿀 권한을 알린다. 요청은 읽기뿐이다', async () => {
+    const gh = new FakeFetch();
+    healthyUser(gh);
+    healthyRepo(gh);
+    healthyRepo(gh, 'own/other');
+    gh.on('GET /own/repo.git/info/refs', 403, 'denied').on('GET /own/other.git/info/refs', 200, 'refs');
+    const c = await run(gh, ['own/repo', 'own/other']);
+    expect(c.status).toBe('fail');
+    expect(c.detail).toContain('푸시 권한 없음: own/repo');
+    expect(c.detail).not.toContain('own/other');
+    expect(c.hint).toContain('Contents·Issues·Pull requests를 모두 Read and write');
+    expect(gh.requests.filter((r) => r.method !== 'GET')).toEqual([]);
+
+    gh.on('GET /own/repo.git/info/refs', 200, 'refs');
+    const good = await run(gh, ['own/repo', 'own/other']);
+    expect(good.status).toBe('ok');
+    expect(good.detail).toContain('읽기와 푸시 확인됨');
+  });
+
   test('/user가 접근 불가(403·404)여도 저장소 확인으로 넘어간다', async () => {
     const gh = new FakeFetch().on('GET /user', 403, '{"message": "Resource not accessible by personal access token"}');
     healthyRepo(gh);
@@ -335,6 +354,7 @@ async function checkWith(o: CheckWithOptions): Promise<Check> {
       o.calls?.push(path);
       return o.probes?.[path] ?? (path === '/user' ? OK_PROBE : NOT_FOUND_PROBE);
     },
+    pushAccess: async () => 'unknown',
     probeRepo: async () => OK_PROBE,
   };
   return githubCheck({ enabled: true, label: 'ai-fix' }, githubConfig(TOKEN, undefined), client, ['own/repo'], NOW, {
@@ -430,7 +450,7 @@ describe('PR 뒤 자동화의 CI 읽기 권한', () => {
     const c = await githubCheck(
       { enabled: true, label: 'ai-fix' },
       githubConfig('', undefined),
-      { probe: async () => OK_PROBE, probeRepo: async () => OK_PROBE },
+      { probe: async () => OK_PROBE, probeRepo: async () => OK_PROBE, pushAccess: async () => 'ok' },
       [],
       NOW,
     );
@@ -466,6 +486,7 @@ describe('PR 뒤 자동화의 CI 읽기 권한', () => {
         calls.push(path);
         return OK_PROBE;
       },
+      pushAccess: async () => 'unknown',
       probeRepo: async () => NOT_FOUND_PROBE,
     };
     const c = await githubCheck({ enabled: true, label: 'ai-fix' }, githubConfig(TOKEN, undefined), client, ['own/repo'], NOW, {

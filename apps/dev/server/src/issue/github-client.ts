@@ -140,6 +140,11 @@ export class GitHubClient {
     return this.#c.repos.probeRepo(repo);
   }
 
+  /** 이 저장소에 푸시할 수 있는가(아무것도 쓰지 않는다). */
+  pushAccess(repo: string): Promise<'ok' | 'denied' | 'unknown'> {
+    return this.#c.pushAccess(repo);
+  }
+
   /** `apiPath`(예: `/user`)를 GET 해 상태·만료 헤더·받아들이는 권한 머리글을 돌려준다. */
   probe(apiPath: string): Promise<Probe> {
     return this.#c.repos.probe(apiPath);

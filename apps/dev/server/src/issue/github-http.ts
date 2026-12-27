@@ -1,12 +1,12 @@
 import { deadline } from '@forgestead/agent-core/platform/deadline.ts';
 
-import { apiUrlPolicy, type GitHubConfig } from '../config/github.ts';
+import { apiUrlPolicy, cloneUrl, type GitHubConfig } from '../config/github.ts';
 import { graphqlUrl, parsePullStatusPage } from './ci.ts';
 import { GitHubDelivery } from './github-delivery.ts';
 import { GitHubIssues } from './github-issues.ts';
 import { GitHubPulls } from './github-pulls.ts';
 import { GitHubRepos } from './github-repos.ts';
-import { classify, GitHubError, isSuccess, text } from './github-shared.ts';
+import { classify, GitHubError, isSuccess, ownerRepo, text } from './github-shared.ts';
 
 export const TIMEOUT_MS = 20_000;
 
@@ -152,6 +152,31 @@ export class GitHubHttp {
       }
     }
     return { status: response.status, headers: response.headers, body: json };
+  }
+
+  /**
+   * 이 저장소에 푸시할 수 있는가. `git push` 가 처음 보내는 읽기 요청만 보내고 아무것도 쓰지 않는다.
+   * 403 이면 거절, 2xx 면 된다. 다른 응답이나 연결 실패는 알 수 없음이다.
+   */
+  async pushAccess(repo: string): Promise<'ok' | 'denied' | 'unknown'> {
+    if (this.config.token === null || apiUrlPolicy(this.config) === 'INSECURE') {
+      return 'unknown';
+    }
+    const basic = Buffer.from(`x-access-token:${this.config.token}`, 'utf8').toString('base64');
+    const limit = deadline(this.timeoutMs);
+    try {
+      const r = await this.fetch(`${cloneUrl(this.config, ownerRepo(repo).join('/'))}/info/refs?service=git-receive-pack`, {
+        headers: { Authorization: `Basic ${basic}`, 'User-Agent': 'git/dev-agent' },
+        redirect: 'manual',
+        signal: limit.signal,
+      });
+      await r.body?.cancel(); // 브랜치 목록은 읽지 않는다
+      return isSuccess(r.status) ? 'ok' : r.status === 403 ? 'denied' : 'unknown';
+    } catch {
+      return 'unknown';
+    } finally {
+      limit.clear();
+    }
   }
 
   failure(raw: Raw): GitHubError {

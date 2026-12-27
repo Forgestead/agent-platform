@@ -3,6 +3,7 @@ import { log } from '@forgestead/agent-core/log.ts';
 import { errorText } from '../ops/alerts.ts';
 import type { AgentContext } from './agent-context.ts';
 import { CLAUDE, ERROR, GIT, INFO, REMOTE } from './event-bus.ts';
+import { GitHubError } from './github-shared.ts';
 import { doneLine, messageOf, PFX } from './pr-shared.ts';
 import { DONE, type IssueSession, PUSHING, REVIEW_WAIT, sessionRef } from './session.ts';
 import {
@@ -17,6 +18,11 @@ import {
   uniqueBranch,
 } from './texts.ts';
 
+/** 고친 뒤 다시 하면 될 실패인가. GitHub 가 요청을 거절한 것(이미 있는 PR, Draft 를 못 쓰는 저장소)은 다시 해도 같다. */
+function retryable(e: unknown): e is GitHubError {
+  return e instanceof GitHubError && e.kind !== 'REJECTED';
+}
+
 /** 커밋, 푸시, PR 만들기와 그 글. */
 export class AgentPush {
   readonly #c: AgentContext;
@@ -28,7 +34,10 @@ export class AgentPush {
   async push(s: IssueSession, autoVerifyLine: string | null = null): Promise<void> {
     const { git, projects, events, sessions, github, notifier } = this.#c.d;
     const dir = this.#c.dirOf(s);
-    if (!(await git.hasChanges(dir))) {
+    // 브랜치는 올렸는데 PR 을 만들지 못해 돌아온 세션이면 그 브랜치를 이어 쓴다
+    const pushed = s.prNumber === null && s.commitSha !== null ? s.branchName : null;
+    const changed = await git.hasChanges(dir);
+    if (!changed && pushed === null) {
       this.#c.toWait(s, REVIEW_WAIT);
       this.#c.notifyWait(`${PFX}작업트리에 변경이 없어 푸시할 내용이 없습니다. 피드백을 주시거나 '중단'해 주세요.`);
       return;
@@ -48,17 +57,19 @@ export class AgentPush {
     }
     await this.#ensureChangeSummary(s); // 중단·한도로 보고가 없으면 diff 로 요약·커밋 메시지를 새로 만든다
     const commitMsg = this.#commitMessage(s);
-    let sha: string;
+    let sha = s.commitSha ?? '';
     try {
       // 사람이 같은 이슈 브랜치를 이미 쓰고 있거나 다시 실행한 경우: 덮지 않고 -ai(-r시각) 로 구분한다
-      branch = await uniqueBranch(branch, (b) => git.remoteBranchExists(dir, b), new Date(this.#c.now()));
+      branch = pushed ?? (await uniqueBranch(branch, (b) => git.remoteBranchExists(dir, b), new Date(this.#c.now())));
       // 그 사이(요약 생성·원격 조회)에 들어온 중단은 여기서 멈춘다. 푸시한 뒤에는 끝까지 마친다 —
       // 브랜치만 올라가고 PR·코멘트가 없는 반쯤 된 상태를 남기지 않으려는 것이다.
       if (this.#c.pr.abortRequested.has(s.id)) {
         throw new Error('푸시 전 중단 요청');
       }
-      events.emit(s.id, GIT, `브랜치 ${branch} 생성 · 커밋 · 푸시`, commitMsg);
-      sha = await git.commitAndPush(dir, branch, commitMsg);
+      if (changed) {
+        events.emit(s.id, GIT, `브랜치 ${branch}${pushed === null ? ' 생성' : ''} · 커밋 · 푸시`, commitMsg);
+        sha = await git.commitAndPush(dir, branch, commitMsg);
+      }
     } catch (e) {
       if (this.#c.pr.abortRequested.has(s.id)) {
         throw e; // 부르는 쪽(`fail`)이 중단으로 처리한다
@@ -75,7 +86,11 @@ export class AgentPush {
     s.branchName = branch;
     s.commitSha = sha;
     sessions.update(s);
-    events.emit(s.id, GIT, `푸시 완료 ${shortSha(sha)} → origin/${branch}`);
+    events.emit(
+      s.id,
+      GIT,
+      changed ? `푸시 완료 ${shortSha(sha)} → origin/${branch}` : `올려 둔 브랜치 ${branch}(${shortSha(sha)})로 PR을 다시 만듭니다`,
+    );
 
     const branchUrl = `${p.webUrl}/tree/${branch}`;
     const changeSummary = s.changeSummary ?? '';
@@ -113,6 +128,18 @@ export class AgentPush {
       } catch (e) {
         events.emit(s.id, ERROR, `PR 생성 실패: ${abbreviate(messageOf(e), 200)}`);
         log.warn(`PR 생성 실패 ${sessionRef(s)}: ${errorText(e)}`);
+        if (retryable(e) && !this.#c.pr.abortRequested.has(s.id)) {
+          // 권한이나 연결 문제는 고친 뒤 다시 하면 된다 — 끝내면 작업트리가 지워져 PR 을 만들 길이 없다
+          s.prAutomation = false; // 위의 푸시 실패와 같은 까닭
+          this.#c.toWait(s, REVIEW_WAIT);
+          this.#c.notifyWait(
+            `${PFX}⚠️ PR 생성 실패 ${sessionRef(s)}\n${abbreviate(messageOf(e), 500)}\n` +
+              `브랜치 ${branch}는 푸시했습니다(${branchUrl}). ` +
+              (e.kind === 'NOT_ACCESSIBLE' ? '토큰의 Pull requests와 Issues 권한을 Read and write로 바꾼 뒤 ' : '') +
+              '「진행」으로 다시 시도하거나 「중단」해 주세요. 중단해도 브랜치는 남습니다.',
+          );
+          return;
+        }
         extra += `\n⚠️ PR 생성 실패: ${messageOf(e)}`;
       }
     }

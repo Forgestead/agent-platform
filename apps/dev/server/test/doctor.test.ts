@@ -46,6 +46,7 @@ afterEach(() => {
 const NO_GITHUB: GitHubProbe = {
   probe: () => Promise.reject(new Error('GitHub를 부르면 안 된다')),
   probeRepo: () => Promise.reject(new Error('GitHub를 부르면 안 된다')),
+  pushAccess: () => Promise.reject(new Error('GitHub를 부르면 안 된다')),
 };
 
 /** 버전 확인 명령을 세고, 등록한 명령만 답하는 가짜 실행기. */

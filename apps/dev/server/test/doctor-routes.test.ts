@@ -64,7 +64,11 @@ describe('설치 점검 API', () => {
         home: root,
         issue: { enabled: false, label: 'ai-fix', workDir: 'work' },
         github: githubConfig(undefined, undefined),
-        githubClient: { probe: () => Promise.reject(new Error('x')), probeRepo: () => Promise.reject(new Error('x')) },
+        githubClient: {
+          probe: () => Promise.reject(new Error('x')),
+          probeRepo: () => Promise.reject(new Error('x')),
+          pushAccess: async () => 'unknown',
+        },
         projects: () => [],
         prAutomation: () => false,
         agent: { provider: 'fake', selfTest: async () => ({ ok: true, message: 'ok', elapsedMs: 0 }) },
