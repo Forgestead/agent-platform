@@ -9,6 +9,7 @@ import { autoMergeDeployNotes } from './auto-merge.ts';
 import { AutoChecks } from './AutoChecks.tsx';
 import { Conventions } from './Conventions.tsx';
 import { sectionHash } from './sections.ts';
+import { WebDocs } from './WebDocs.tsx';
 
 type Values = {
   readonly devBranch?: string;
@@ -188,12 +189,14 @@ export function ProjectSettings({ path, reload }: { readonly path: string; reado
           rows={3}
           spellCheck={false}
           value={docs}
-          placeholder={'한 줄에 경로 하나\ndocs\n~/Documents/개발 문서'}
+          placeholder={'한 줄에 하나\ndocs\n~/Documents/개발 문서\nhttps://example.com/guide'}
           onChange={(e) => setDocs(e.target.value)}
         />
+        <WebDocs path={path} addresses={(view?.saved.docPaths ?? []).filter((p) => p.startsWith('https://'))} />
         <span className="hint">
           Markdown 문서의 제목과 소제목으로 인덱스를 자동으로 만들고, 분석·수정·검증에서 관련 문서를 찾아 읽습니다 · 저장소 안의 폴더나
-          파일, 이 PC의 폴더 · PC 폴더는 에이전트가 그 안의 모든 파일을 읽을 수 있습니다 · 구성 묶음에는 싣지 않습니다
+          파일, 이 PC의 폴더, 웹 주소(https, 그 페이지만) · PC 폴더는 에이전트가 그 안의 모든 파일을 읽을 수 있습니다 · 구성 묶음에는 싣지
+          않습니다
         </span>
         <label htmlFor="psDocLookup">공식 문서 조회</label>
         <label className="psChk">

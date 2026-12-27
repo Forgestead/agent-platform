@@ -9,8 +9,9 @@ import type {
 } from '../api/settings.ts';
 import type { IssueConfig } from '../config/issue.ts';
 import type { Settings } from '../setting/settings.ts';
+import { isWebAddress } from './doc-paths.ts';
 import type { Project } from './github-repos.ts';
-import type { MergeMethod } from './project-settings.ts';
+import { type MergeMethod, readProjectSettings } from './project-settings.ts';
 import type { BranchBasis } from './projects-branches.ts';
 import { ProjectsContext, type ProjectsGitHub } from './projects-context.ts';
 import type { AddResult } from './projects-list.ts';
@@ -125,6 +126,11 @@ export class IssueProjects {
   /** 프로젝트 설정의 참고 문서 경로(없으면 빈 목록). */
   docPaths(path: string): readonly string[] {
     return this.#c.settingsOf(path).docPaths ?? [];
+  }
+
+  /** 모든 프로젝트의 참고 문서에 적은 웹 주소. */
+  webDocAddresses(): string[] {
+    return Object.values(readProjectSettings(this.#c.settings)).flatMap((v) => (v.docPaths ?? []).filter(isWebAddress));
   }
 
   /** 프로젝트 설정의 코드 관례(없으면 빈 글). */

@@ -76,11 +76,15 @@ export function summarize(markdown: string): DocSummary {
   };
 }
 
-export async function buildDocIndex(worktree: string, paths: readonly string[]): Promise<DocIndex> {
+/** `extra`: 함께 실을 Markdown 파일(절대 경로). */
+export async function buildDocIndex(worktree: string, paths: readonly string[], extra: readonly string[] = []): Promise<DocIndex> {
   const missing: string[] = [];
   const pcDirs: string[] = [];
   /** 실제 파일 경로 → 인덱스에 적을 경로 */
   const files = new Map<string, string>();
+  for (const file of extra) {
+    files.set(file, file.replaceAll('\\', '/'));
+  }
   const root = realPath(worktree);
   for (const path of paths) {
     try {

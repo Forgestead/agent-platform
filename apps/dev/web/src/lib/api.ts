@@ -35,6 +35,7 @@ import type {
   ResultText,
   SetProjectsResult,
   SkillList,
+  WebDocList,
 } from '@api/settings.ts';
 import type { UsageSummary } from '@api/usage.ts';
 import type { WatchOverview } from '@api/watch.ts';
@@ -329,6 +330,9 @@ export const api = {
     get: (path: string) => getJson<ProjectSettingsView>(`/api/project-settings?path=${encodeURIComponent(path)}`),
     /** 자동 검사가 실행할 명령(개발 브랜치 기준). 저장소를 받아 오므로 처음에는 오래 걸릴 수 있다. */
     checks: (path: string) => getJson<ProjectChecksView>(`/api/project-checks?path=${encodeURIComponent(path)}`),
+    /** 참고 문서에 적은 웹 주소의 상태. */
+    webDocs: (path: string) => getJson<WebDocList>(`/api/project-docs?path=${encodeURIComponent(path)}`),
+    refreshWebDocs: (path: string) => postForm<WebDocList>('/api/project-docs/refresh', { path }),
     /** 코드 관례 초안의 상태와 결과. */
     conventions: (path: string) => getJson<ConventionDraftView>(`/api/project-conventions?path=${encodeURIComponent(path)}`),
     draftConventions: (path: string) => postForm<ActionResult>('/api/project-conventions/draft', { path }),

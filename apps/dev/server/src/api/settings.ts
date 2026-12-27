@@ -225,7 +225,7 @@ export interface ProjectSettingsValues extends ProjectBranchSettings {
   readonly verifyCommand?: string;
   /** 개발 브랜치와 배포 브랜치가 같은(또는 개발 브랜치를 정하지 않은) 저장소에서도 자동 병합(3.7.0). 켰을 때만 저장한다(없으면 꺼짐). 구성 묶음에 싣지 않는다. */
   readonly autoMergeDeploy?: boolean;
-  /** 참고 문서: 저장소 안의 폴더나 Markdown 파일(상대 경로), PC 의 폴더(절대 경로). 구성 묶음에 싣지 않는다. */
+  /** 참고 문서: 저장소 안의 폴더나 Markdown 파일(상대 경로), PC 의 폴더(절대 경로), 웹 주소(`https://`). 구성 묶음에 싣지 않는다. */
   readonly docPaths?: readonly string[];
   /** 검사 관문. 켰을 때만 저장한다(없으면 꺼짐). 구성 묶음에 싣지 않는다. */
   readonly checkGate?: boolean;
@@ -233,6 +233,22 @@ export interface ProjectSettingsValues extends ProjectBranchSettings {
   readonly docLookupOff?: boolean;
   /** 코드 관례(Markdown). 이슈 에이전트와 리뷰어의 프롬프트에 그대로 싣는다. 구성 묶음에 싣지 않는다. */
   readonly conventions?: string;
+}
+
+/** 참고 문서에 적은 웹 주소 하나의 상태. */
+export interface WebDocView {
+  readonly url: string;
+  /** 받은 적이 없으면 null. */
+  readonly title: string | null;
+  readonly chars: number;
+  readonly fetchedAt: string | null;
+  /** 마지막으로 받지 못한 이유. 이전 내용이 있으면 그것을 쓴다. */
+  readonly error: string | null;
+}
+
+/** `GET /api/project-docs?path=`, `POST /api/project-docs/refresh` */
+export interface WebDocList {
+  readonly pages: readonly WebDocView[];
 }
 
 /** `GET /api/project-conventions?path=`: 조사가 만든 코드 관례의 초안. 저장된 관례는 `ProjectSettingsView.saved` 에 있다. */

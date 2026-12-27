@@ -47,6 +47,9 @@ function setup(opts: { createPr?: boolean; enabled?: boolean } = {}) {
   const asked: string[] = [];
   const routes = issueSettingsRoutes({
     findChecks: async () => ({ branch: 'develop', checks: [], notes: [], error: null }),
+    webDocs: async (path, refresh) => ({
+      pages: [{ url: `https://${path}/${refresh}`, title: null, chars: 0, fetchedAt: null, error: null }],
+    }),
     conventions: { start: async (path) => void asked.push(path), view: () => ({ jobId: 7, state: 'done', text: '- 규칙', error: null }) },
     projects,
     automation,
@@ -693,6 +696,13 @@ describe('프로젝트 설정 API — 코드 관례', () => {
 });
 
 describe('프로젝트 설정 API — 자동 검사', () => {
+  test('웹 문서의 상태는 누구나 읽고, 다시 받기는 화면에서만 한다', async () => {
+    const { call, page } = setup();
+    expect((await call('GET', '/api/project-docs?path=acme/shop')).body.pages[0].url).toBe('https://acme/shop/false');
+    expect((await call('POST', '/api/project-docs/refresh', { path: 'acme/shop' })).body.ok).toBe(false);
+    expect((await page('/api/project-docs/refresh', { path: 'acme/shop' })).body.pages[0].url).toBe('https://acme/shop/true');
+  });
+
   test('공식 문서 조회는 화면에서만 끄고 켠다', async () => {
     const { call, page, projects } = setup();
     expect((await call('POST', '/api/project-settings', { path: 'acme/shop', docLookupOff: 'true' })).body.ok).toBe(false);
