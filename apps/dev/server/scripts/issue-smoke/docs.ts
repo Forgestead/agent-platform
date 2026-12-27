@@ -56,11 +56,11 @@ export async function docsRun(): Promise<void> {
   const inputs = await toolTexts('TOOL');
   // 도구 입력만 본다(인덱스의 내용은 도구 결과에 있어 섞이지 않는다)
   const opened = (name: string) => inputs.some((i) => i.includes(name));
-  check('분석이 인덱스를 열었다', opened(INDEX));
-  check('분석이 저장소의 관련 문서를 읽었다', opened(REPO_RULE));
   // 여러 문서를 한 명령으로 읽으면 뒤쪽 이름은 이벤트에서 잘린다. 문서에만 있는 글이 도구 결과에 나왔는지도 본다
   const results = await toolTexts('TOOL_RESULT');
   const seen = (text: string) => results.some((r) => r.includes(text));
+  check('분석이 인덱스를 열었다', opened(INDEX) || seen('| 소제목: '));
+  check('분석이 저장소의 관련 문서를 읽었다', opened(REPO_RULE));
   check('분석이 PC 폴더의 관련 문서를 읽었다', opened(PC_RULE) || seen(OWNER_TAG));
   const webFile = webDocFile({ url: WEB_RULE, title: '', markdown: '', fetchedAt: 0 }).name;
   check('분석이 웹 문서를 읽었다', opened(webFile) || seen(INPUT_CODE));
