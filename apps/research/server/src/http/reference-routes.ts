@@ -134,6 +134,17 @@ export function referenceRoutes(app: Hono, s: Services): void {
 
   app.post('/api/references/:id/analyze', (c) => c.json(jobView(s.jobs.analyze(s.references.get(pathId(c.req.param('id'))))), 202));
 
+  /** 링크만 있는 문헌에 PDF 를 붙이고(multipart, 칸 이름 `file`, 하나) 분석을 접수한다. */
+  app.post('/api/references/:id/pdf', async (c) => {
+    const id = pathId(c.req.param('id'));
+    const [file, ...more] = await uploadedFiles(c);
+    if (file === undefined || more.length > 0) {
+      throw new InputError('PDF 하나만 올려 주세요.');
+    }
+    const ref = s.references.attachPdf(id, file.name, new Uint8Array(await file.arrayBuffer()));
+    return c.json(jobView(s.jobs.analyze(ref)), 202);
+  });
+
   /** 등록만 지운다(PDF 는 폴더에 남는다). 노트와 bib 는 다시 쓴다. */
   app.delete('/api/references/:id', (c) => {
     s.references.remove(pathId(c.req.param('id')));

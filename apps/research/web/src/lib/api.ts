@@ -254,6 +254,15 @@ export const api = {
       }
       throw errorOf(res, data);
     },
+    /** 링크만 있는 문헌에 PDF 붙이기. */
+    attach: async (id: number, file: File): Promise<void> => {
+      const form = new FormData();
+      form.append('file', file, file.name);
+      const res = await send('POST', `/api/references/${id}/pdf`, form);
+      if (!res.ok) {
+        throw res.status === 413 ? new ApiError(413, '파일이 너무 큽니다.') : errorOf(res, await readJson(res));
+      }
+    },
     git: (projectId: number, signal?: AbortSignal) => get<ReferenceGitView>(`/api/projects/${projectId}/references/git`, signal),
     scan: (projectId: number) => post<UploadResult>(`/api/projects/${projectId}/references/scan`),
     note: (id: number, signal?: AbortSignal) => get<{ text: string | null }>(`/api/references/${id}/note`, signal),

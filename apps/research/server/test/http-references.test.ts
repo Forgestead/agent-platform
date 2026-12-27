@@ -273,3 +273,26 @@ test('bib 내려받기의 파일 이름: ASCII 는 references.bib 그대로, fil
     `attachment; filename="references.bib"; filename*=UTF-8''references.bib`,
   );
 });
+
+test('링크만 있는 문헌에 PDF 를 붙인다: 같은 문헌으로 남고, 분석한 뒤 원문으로 다시 비교할 대상이 된다', async () => {
+  const p = await rig.project();
+  const ref = rig.s.references.addLinkOnly(
+    p.id,
+    { title: 'Attention', authors: ['A Vaswani'], year: 2017, summary: '초록' },
+    'PDF 주소 없음',
+  );
+  rig.s.references.setMemo(ref.id, '내 메모');
+  rig.respond(async (_req, tools) => {
+    await tools.call('mcp__research__save_paper_analysis', analysis(ref.id));
+  });
+  const path = `/api/references/${ref.id}/pdf`;
+  expect((await rig.call('POST', path, form(['a.pdf', 'not a pdf']))).status).toBe(400);
+  expect((await rig.call('POST', path, form(['a.pdf', tinyPdf(['a'])], ['b.pdf', tinyPdf(['b'])]))).status).toBe(400);
+  expect(rig.s.references.get(ref.id)).toMatchObject({ file: null, status: 'LINK_ONLY' });
+  expect((await rig.call('POST', path, form(['attention.pdf', tinyPdf(['attention'])]))).status).toBe(202);
+  await rig.idle();
+  const rows = rig.s.references.list(p.id);
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({ id: ref.id, key: ref.key, memo: '내 메모', file: 'references/attention.pdf', status: 'DONE' });
+  expect((await rig.call('POST', path, form(['again.pdf', tinyPdf(['x'])]))).status).toBe(400);
+});

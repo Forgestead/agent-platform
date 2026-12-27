@@ -58,6 +58,21 @@ export class ReferenceService {
     return this.#insert(projectId, file, addedBy, meta, 'NEW', null);
   }
 
+  /** 링크만 있던 참고 문헌에 PDF 를 붙인다. 인용 키, 메모, 비교는 그대로다. 분석 접수는 부르는 쪽이 한다. */
+  attachPdf(id: number, fileName: string, bytes: Uint8Array): ReferenceRow {
+    const row = this.get(id);
+    if (row.file !== null) {
+      throw new InputError('이미 PDF가 있는 참고 문헌입니다.');
+    }
+    const root = this.#projects.requireFolder(row.projectId).root;
+    checkPdf(fileName, bytes);
+    const file = savePdf(root, fileName, bytes);
+    this.#db.update(reference).set({ file, status: 'NEW', note: null }).where(eq(reference.id, id)).run();
+    this.rewriteFiles(row.projectId);
+    this.#events.publish(row.projectId, 'reference', id);
+    return this.get(id);
+  }
+
   /** PDF 없이 서지 정보만 넣는다(후보에 PDF 주소가 없거나 받지 못했을 때). 이유는 화면에 보인다. */
   addLinkOnly(projectId: number, meta: ReferenceMeta, note: string, addedBy: AddedBy = 'SEARCH'): ReferenceRow {
     this.#projects.requireFolder(projectId);

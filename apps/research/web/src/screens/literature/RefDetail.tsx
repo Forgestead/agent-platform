@@ -1,7 +1,7 @@
 import type { ReferenceView } from '@api/views.ts';
 import { appUrl } from '@forgestead/contract/base.ts';
 import { mdLite } from '@forgestead/ui/md-lite.ts';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { api, errorText, isAbort } from '../../lib/api.ts';
 import { copyText } from '../../lib/clipboard.ts';
@@ -9,7 +9,7 @@ import { useLiveMessage } from '../../lib/events.ts';
 import { ago, fullTime } from '../../lib/format.ts';
 import { app } from '../../lib/store.ts';
 import { Skeleton } from '../../ui/bits.tsx';
-import { Doc, External, Link, Refresh, Trash, Warn } from '../../ui/icons.tsx';
+import { Doc, External, Link, Refresh, Trash, Upload, Warn } from '../../ui/icons.tsx';
 import { MemoBox } from '../../ui/MemoBox.tsx';
 import { confirmAsk } from '../../ui/Modal.tsx';
 import { toast } from '../../ui/toast.tsx';
@@ -32,6 +32,7 @@ export function RefDetail({
   const [noteErr, setNoteErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
+  const pdfInput = useRef<HTMLInputElement>(null);
 
   const loadNote = (signal?: AbortSignal) => {
     api.references
@@ -67,6 +68,19 @@ export function RefDetail({
       await api.references.analyze(r.id);
       void app.loadActive();
       toast(`「${r.title}」 다시 분석을 요청했습니다.`, 'ok');
+    } catch (e) {
+      toast(errorText(e), 'err');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const attach = async (file: File) => {
+    setBusy(true);
+    try {
+      await api.references.attach(r.id, file);
+      void app.loadActive();
+      toast(`「${r.title}」에 PDF를 추가하고 분석을 요청했습니다.`, 'ok');
     } catch (e) {
       toast(errorText(e), 'err');
     } finally {
@@ -126,7 +140,7 @@ export function RefDetail({
             </span>
             <span>
               <b>{r.status === 'FAILED' ? '분석하지 못했습니다.' : 'PDF 없이 링크만 추가했습니다.'}</b> {r.note ?? ''}
-              {r.status === 'LINK_ONLY' ? ' 원문에서 PDF를 다운로드해 「PDF 업로드」로 추가하면 분석합니다.' : null}
+              {r.status === 'LINK_ONLY' ? ' 원문에서 PDF를 다운로드해 아래 「PDF 추가」로 올리면 분석합니다.' : null}
             </span>
           </div>
         ) : null}
@@ -222,6 +236,26 @@ export function RefDetail({
           <button type="button" className="btn sm" onClick={() => void copyBib()} title="이 문헌의 BibTeX 항목을 클립보드에 복사합니다">
             <Doc /> BibTeX 복사
           </button>
+          {r.file !== null ? null : (
+            <>
+              <button type="button" className="btn sm" onClick={() => pdfInput.current?.click()} disabled={busy}>
+                <Upload /> PDF 추가
+              </button>
+              <input
+                ref={pdfInput}
+                type="file"
+                accept=".pdf,application/pdf"
+                hidden
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (file !== undefined) {
+                    void attach(file);
+                  }
+                }}
+              />
+            </>
+          )}
           {r.file === null ? null : (
             <a className="btn sm" href={appUrl(api.fileUrl(projectId, r.file))} target="_blank" rel="noopener noreferrer">
               <External /> PDF 열기
@@ -257,7 +291,7 @@ export function RefDetail({
             <Trash /> 삭제
           </button>
         </div>
-        {r.file === null ? <div className="hint">PDF가 없어 분석할 수 없습니다.</div> : null}
+        {r.file === null ? <div className="hint">PDF를 추가하면 분석하고 본문을 볼 수 있습니다.</div> : null}
         {reading ? <PaperText id={r.id} onClose={() => setReading(false)} /> : null}
       </aside>
     </div>
