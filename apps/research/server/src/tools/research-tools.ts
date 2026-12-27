@@ -12,7 +12,8 @@ import { recordDecisionShape } from '../harness/harness-tools.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import type { RecordService, VerifyTarget } from '../record/record-service.ts';
 import type { CandidateService } from '../reference/candidate-service.ts';
-import { FIND_PAPERS_ABOUT, findPapersShape, lookupPapers, settledLine } from '../reference/paper-lookup.ts';
+import { answerPapers, FIND_PAPERS_ABOUT, findPapersShape, lookupPapers, settledLine } from '../reference/paper-lookup.ts';
+import type { PaperTextService } from '../reference/paper-text.ts';
 import type { ReferenceService } from '../reference/reference-service.ts';
 import type { SetupStore } from '../setup/setup-store.ts';
 import { proposeClaimsShape, saveDirectionShape } from '../setup/shapes.ts';
@@ -77,6 +78,8 @@ export function toolId(name: ResearchToolName): string {
 export interface ToolServices {
   readonly projects: ProjectService;
   readonly references: ReferenceService;
+  /** PDF 에서 뽑은 본문. */
+  readonly texts: PaperTextService;
   readonly candidates: CandidateService;
   readonly records: RecordService;
   readonly experiments: ExperimentService;
@@ -109,10 +112,10 @@ export interface ToolContext {
 type Result = { content: { type: 'text'; text: string }[]; isError?: boolean };
 
 /** 처리기를 감싼다: 입력이 기록 규칙에 어긋나면 이유를 돌려주어 Claude 가 고쳐 다시 부르게 한다. */
-function handle<A>(name: ResearchToolName, work: (args: A) => string): (args: A) => Promise<Result> {
+function handle<A>(name: ResearchToolName, work: (args: A) => string | Promise<string>): (args: A) => Promise<Result> {
   return async (args) => {
     try {
-      return { content: [{ type: 'text', text: work(args) }] };
+      return { content: [{ type: 'text', text: await work(args) }] };
     } catch (e) {
       if (e instanceof InputError || e instanceof NotFoundError) {
         return { content: [{ type: 'text', text: `기록하지 못했습니다: ${e.message}` }], isError: true };
@@ -182,7 +185,8 @@ export function createResearchServer(ctx: ToolContext, names: readonly ResearchT
           ctx.settled?.get(a.referenceId) ?? (ctx.settled === undefined ? s.records.settled(projectId, a.referenceId, ctx.claims) : []);
         const kept = keptEvidence(settled, a.keep ?? [], a.drop ?? []);
         const row = s.records.saveComparison(projectId, { ...a, evidence, kept }, jobId);
-        return `비교를 기록했습니다: 참고 문헌 ${row.referenceId}, 관련도 ${row.relevance}`;
+        const quotes = evidence.map((e) => ({ ...e, referenceId: a.referenceId }));
+        return `비교를 기록했습니다: 참고 문헌 ${row.referenceId}, 관련도 ${row.relevance}${s.texts.quoteNote(projectId, quotes)}`;
       }),
     ),
     save_positioning: tool(
@@ -313,9 +317,15 @@ export function createResearchServer(ctx: ToolContext, names: readonly ResearchT
       FIND_PAPERS_ABOUT,
       findPapersShape,
       handle('find_papers', (a) =>
-        lookupPapers(
-          { root: s.projects.get(projectId).root, references: s.references.list(projectId), comparisons: s.records.comparisons(projectId) },
-          a,
+        answerPapers(s.texts, projectId, a, (q) =>
+          lookupPapers(
+            {
+              root: s.projects.get(projectId).root,
+              references: s.references.list(projectId),
+              comparisons: s.records.comparisons(projectId),
+            },
+            q,
+          ),
         ),
       ),
     ),
@@ -360,7 +370,11 @@ export function createResearchServer(ctx: ToolContext, names: readonly ResearchT
           jobId,
         );
         ctx.verify.saved = true;
-        return '검증을 기록했습니다.';
+        const { referenceId } = ctx.verify;
+        return `검증을 기록했습니다.${s.texts.quoteNote(
+          projectId,
+          a.items.map((i) => ({ ...i, referenceId })),
+        )}`;
       }),
     ),
     save_claim_check: tool(

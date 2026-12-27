@@ -411,7 +411,10 @@ export class PaperService {
           });
           store.saveChecks(projectId, rows);
           return [
-            `${rows.length}개를 받았습니다.`,
+            `${rows.length}개를 받았습니다.${this.#d.c.quoteNote(
+              projectId,
+              sentences.flatMap((a) => a.sources),
+            )}`,
             ...(wrong.length === 0 ? [] : [`받지 못한 것:\n${wrong.join('\n')}`]),
             left.size === 0 ? '모두 받았습니다. 이제 끝내면 됩니다.' : `남은 번호: ${[...left].join(', ')}`,
           ].join('\n');

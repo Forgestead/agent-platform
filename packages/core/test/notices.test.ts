@@ -77,6 +77,9 @@ describe('서드파티 목록', () => {
     expect(c.text).toBe('Apache License 2.0 전문');
     // 실제 묶이는 drizzle-orm 은 패키지에 LICENSE 가 없어 넣어 둔 글을 쓴다(Apache-2.0 은 글을 함께 주어야 한다)
     expect(packageNotice(resolve(import.meta.dir, '../node_modules/drizzle-orm')).text).toContain('Apache License');
+    // 다른 소프트웨어를 묶은 패키지는 자기 글 뒤에 넣어 둔 글을 붙인다
+    const both = packageNotice(pkg(join(root, 'c2'), { name: '@x/c', version: '1.0.0', license: 'MIT' }, { LICENSE: 'MIT 글' }), overrides);
+    expect(both.text).toBe('MIT 글\n\nApache License 2.0 전문');
     const missing = { name: 'm', version: '1.0.0', license: 'MIT', homepage: null, text: null };
     expect(() =>
       noticesText({ appName: 'Dev Agent', appVersion: '3.0.0', bunVersion: '1.3.14', packages: [missing], vendors: [] }),

@@ -27,6 +27,7 @@ import type {
   LiteratureRunState,
   MetricValue,
   PaperAnalysis,
+  PaperPage,
   PlanPaper,
   Positioning,
   ReferenceStatus,
@@ -219,6 +220,19 @@ export interface ReferenceView {
   /** 내 메모(사람이 적은 것). 없으면 null. */
   readonly memo: string | null;
   readonly createdAt: number;
+}
+
+/** PDF 에서 뽑은 본문(서재의 「본문 보기」). */
+export interface ReferenceTextView {
+  readonly title: string;
+  readonly pages: readonly PaperPage[];
+  /** 본문이 없는 이유. */
+  readonly note: string | null;
+  /** 이 문헌에서 기록한 인용문을 적은 쪽의 본문과 자동으로 맞춰 본 결과. */
+  readonly quotes: {
+    readonly total: number;
+    readonly missed: readonly { readonly quote: string; readonly page: number | null; readonly foundOn: readonly number[] }[];
+  };
 }
 
 export interface ComparisonView {
