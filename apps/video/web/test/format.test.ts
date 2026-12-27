@@ -27,6 +27,7 @@ describe('표기', () => {
     expect(ago(now - 5 * 60_000, now)).toBe('5분 전');
     expect(ago(now - 3 * 3_600_000, now)).toBe('3시간 전');
     expect(ago(now - 30 * 3_600_000, now)).toBe('어제');
+    expect(ago(new Date(2020, 4, 1).getTime(), new Date(2026, 4, 1).getTime())).toBe('2020년 5월 1일');
     expect(elapsed(0, 42_000)).toBe('42초');
     expect(elapsed(0, 72_000)).toBe('1분 12초');
   });

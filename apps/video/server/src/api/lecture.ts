@@ -139,16 +139,20 @@ export interface YouTubeStatus {
   readonly channelTitle: string | null;
 }
 
-/** 올린 영상 하나의 통계. 분석(시청 시간)은 하루 이틀 늦게 잡히고, 못 읽으면 null. */
-export interface VideoStats {
-  readonly episodeId: number;
-  readonly videoId: string;
+/** 유튜브 영상 하나의 통계. 분석(시청 시간)은 하루 이틀 늦게 잡히고, 못 읽으면 null. */
+export interface VideoNumbers {
   readonly views: number;
   readonly likes: number;
   readonly watchMinutes: number | null;
   readonly avgViewSec: number | null;
   /** 평균 시청 비율(%): 한 번 볼 때 영상의 얼마를 보나. */
   readonly avgViewPct: number | null;
+}
+
+/** 이 플랫폼에서 올린 영상의 통계. */
+export interface VideoStats extends VideoNumbers {
+  readonly episodeId: number;
+  readonly videoId: string;
   /** 유튜브의 지금 제목. 못 읽으면 null. */
   readonly title: string | null;
   /** 유튜브에 그 영상이 있는가(사람이 유튜브에서 삭제했으면 false). */
@@ -170,6 +174,29 @@ export interface ChannelVideo {
   readonly course: string;
   readonly playlistUrl: string | null;
   readonly youtube: EpisodeYouTube;
+}
+
+/** 보통 영상과 다른 상태: 라이브 중, 라이브나 프리미어 예정, 유튜브가 처리 중, 처리 실패, 유튜브가 거부함. */
+export type DirectVideoState = 'live' | 'upcoming' | 'processing' | 'failed' | 'rejected';
+
+/** 「채널」 화면의 영상 하나: 이 플랫폼을 거치지 않고 유튜브에 올린 것. 기록하지 않고 볼 때마다 유튜브에서 읽는다. */
+export interface DirectVideo {
+  readonly title: string;
+  readonly videoSec: number | null;
+  /** 유튜브의 썸네일 주소. */
+  readonly thumbnailUrl: string | null;
+  readonly state: DirectVideoState | null;
+  /** `uploadedAt` 은 공개한 때(공개한 적이 없으면 올린 때)다. */
+  readonly youtube: EpisodeYouTube;
+  readonly stats: VideoNumbers;
+}
+
+/** 연결한 유튜브 계정에서 읽은 것. */
+export interface ChannelUploads {
+  /** 구독자 수. 채널이 숨겼으면 null. */
+  readonly subscribers: number | null;
+  /** 새것부터. 이 플랫폼에서 올린 영상은 뺀다(`ChannelVideo` 로 따로 준다). */
+  readonly videos: readonly DirectVideo[];
 }
 
 /** 공개 예약은 지금부터 이만큼 뒤부터 받는다. 지난 시각을 보내면 유튜브가 바로 공개한다. */

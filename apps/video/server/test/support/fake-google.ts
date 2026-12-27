@@ -15,13 +15,22 @@ const RETENTION = Array.from({ length: 100 }, (_, i) => {
   return [at, Number(((at < 0.05 ? 1 - at * 6 : 0.7 - at * 0.15) - (at > 0.42 ? 0.18 : 0)).toFixed(4))];
 });
 
+/** 이 플랫폼을 거치지 않고 유튜브에 올린 영상(`videos.list` 의 모양). */
+export interface FakeUpload {
+  readonly id: string;
+  readonly snippet: Readonly<Record<string, unknown>>;
+  readonly status: { readonly privacyStatus: string; readonly publishAt?: string; readonly [key: string]: unknown };
+  readonly statistics?: Readonly<Record<string, string>>;
+  readonly contentDetails?: { readonly duration?: string };
+}
+
 export type GoogleRoute = (call: GoogleCall) => Response | undefined;
 
 /**
  * 시험용 Google API(OAuth 토큰, YouTube Data, Analytics). 기본 응답이 있고 `routes` 가 먼저 답한다(실패 흉내).
  * 실제 Google 을 부르지 않는다.
  */
-export function fakeGoogle(routes: GoogleRoute[] = []) {
+export function fakeGoogle(routes: GoogleRoute[] = [], uploads: readonly FakeUpload[] = []) {
   const calls: GoogleCall[] = [];
   let videos = 0;
   let playlists = 0;
@@ -29,6 +38,13 @@ export function fakeGoogle(routes: GoogleRoute[] = []) {
   const privacy = new Map<string, string>();
   /** 예약한 공개 시각(영상 id -> ISO 시각). */
   const publishAt = new Map<string, string>();
+  for (const u of uploads) {
+    privacy.set(u.id, u.status.privacyStatus);
+    if (u.status.publishAt !== undefined) {
+      publishAt.set(u.id, u.status.publishAt);
+    }
+  }
+  const uploadOf = (id: string) => uploads.find((u) => u.id === id);
   const fetcher: FetchLike = async (url, init = {}) => {
     let body: string | null = null;
     let bytes = 0;
@@ -62,6 +78,20 @@ export function fakeGoogle(routes: GoogleRoute[] = []) {
     if (url.startsWith('https://oauth2.googleapis.com/revoke')) {
       return new Response('{}');
     }
+    if (url.includes('/youtube/v3/channels?part=contentDetails')) {
+      const item = { statistics: { subscriberCount: '1280' }, contentDetails: { relatedPlaylists: { uploads: 'UU123' } } };
+      return Response.json({ items: [item] });
+    }
+    if (url.includes('/youtube/v3/playlistItems?') && method === 'GET') {
+      // 이 플랫폼에서 올린 것(vid1…)도 업로드 재생목록에 함께 든다. 두 쪽으로 나눠 준다
+      const ids = [...uploads.map((u) => u.id), ...Array.from({ length: videos }, (_, i) => `vid${i + 1}`)];
+      const second = new URL(url).searchParams.get('pageToken') === 'p2';
+      const half = Math.ceil(ids.length / 2);
+      return Response.json({
+        items: (second ? ids.slice(half) : ids.slice(0, half)).map((videoId) => ({ contentDetails: { videoId } })),
+        ...(second ? {} : { nextPageToken: 'p2' }),
+      });
+    }
     if (url.includes('/youtube/v3/channels')) {
       return Response.json({ items: [{ id: 'UC123', snippet: { title: '강의 채널' } }] });
     }
@@ -91,9 +121,10 @@ export function fakeGoogle(routes: GoogleRoute[] = []) {
       return Response.json({
         items: (new URL(url).searchParams.get('id') ?? '').split(',').map((id) => ({
           id,
-          snippet: { title: `유튜브 ${id}` },
-          statistics: { viewCount: '12', likeCount: '3' },
-          status: { privacyStatus: privacy.get(id) ?? 'private', publishAt: publishAt.get(id) },
+          snippet: uploadOf(id)?.snippet ?? { title: `유튜브 ${id}` },
+          statistics: uploadOf(id)?.statistics ?? { viewCount: '12', likeCount: '3' },
+          contentDetails: uploadOf(id)?.contentDetails,
+          status: { ...uploadOf(id)?.status, privacyStatus: privacy.get(id) ?? 'private', publishAt: publishAt.get(id) },
         })),
       });
     }

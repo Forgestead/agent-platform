@@ -25,7 +25,7 @@ export function bytes(n: number | null): string {
   return Number.isInteger(mb) ? `${mb}MB` : `${mb.toFixed(1)}MB`;
 }
 
-/** 지난 시간(`방금`, `3분 전`, `어제`…). */
+/** 지난 시간(`방금`, `3분 전`, `어제`…). 올해가 아니면 연도도 적는다. */
 export function ago(ms: number, now = Date.now()): string {
   const diff = Math.max(0, now - ms) / 1000;
   if (diff < 45) {
@@ -40,7 +40,8 @@ export function ago(ms: number, now = Date.now()): string {
   if (diff < 172_800) {
     return '어제';
   }
-  return new Date(ms).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' });
+  const year = new Date(ms).getFullYear() === new Date(now).getFullYear() ? {} : ({ year: 'numeric' } as const);
+  return new Date(ms).toLocaleDateString('ko-KR', { ...year, month: 'long', day: 'numeric' });
 }
 
 /** 걸린 시간(`1분 12초`). */

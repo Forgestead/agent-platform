@@ -1,11 +1,24 @@
-import { type ChannelVideo, PRIVACIES, PRIVACY_LABELS, type VideoStats } from '@api/lecture.ts';
+import { type ChannelUploads, PRIVACIES, PRIVACY_LABELS, type VideoNumbers, type VideoStats } from '@api/lecture.ts';
 import { screenPath } from '@api/screens.ts';
 import { appUrl } from '@forgestead/contract/base.ts';
 import { useState } from 'react';
 
 import { api } from '../../lib/api.ts';
+import {
+  arrange,
+  CHANNEL_SORTS,
+  type ChannelFilter,
+  type ChannelGroup,
+  type ChannelItem,
+  channelItems,
+  type ChannelSort,
+  channelTotals,
+  filterItems,
+  SORT_LABELS,
+  STATE_LABELS,
+} from '../../lib/channel.ts';
 import { ago, seconds } from '../../lib/format.ts';
-import { type ChannelFilter, channelGroups, channelTotals, statsLine } from '../../lib/lecture.ts';
+import { statsLine } from '../../lib/lecture.ts';
 import { privacyText, whenText } from '../../lib/publish.ts';
 import { onLink } from '../../lib/router.ts';
 import { useLoad } from '../../lib/use-load.ts';
@@ -16,9 +29,12 @@ import { ScheduleForm } from '../lecture/Schedule.tsx';
 import { YouTubeCard } from '../lecture/YouTubeCard.tsx';
 import { askPrivacy, YouTubeEdit } from '../lecture/YouTubeEdit.tsx';
 
+/** 묶음 하나에 한 번에 보이는 영상의 수. */
+const PAGE = 30;
+
 /**
- * 채널: 이 플랫폼에서 유튜브에 업로드한 영상을 프로젝트를 가리지 않고 모아 관리한다(공개 범위와 예약, 제목, 설명, 썸네일, 성과).
- * 유튜브에서 직접 올린 영상은 보이지 않는다. 목록은 기록만 읽어 연결이 없어도 보이고, 통계와 수정은 연결했을 때만 된다.
+ * 채널: 연결한 유튜브 계정의 영상을 모두 모아 관리한다(공개 범위와 예약, 제목, 설명, 썸네일, 성과). 이 플랫폼에서 업로드한 영상은 기록을
+ * 읽어 연결이 없어도 보이고, 유튜브에서 직접 올린 영상과 통계, 수정은 연결했을 때만 된다.
  */
 export function Channel() {
   const youtube = useLoad(
@@ -31,89 +47,169 @@ export function Channel() {
     () => api.channel(),
     (e) => e.type === 'record' && (e.change.what === 'episode' || e.change.what === 'project'),
   );
-  const list = videos.data ?? [];
+  const own = videos.data ?? [];
   const connected = youtube.data?.connected === true;
-  const ids = list.map((v) => v.youtube.videoId).join(',');
+  const ids = own.map((v) => v.youtube.videoId).join(',');
   // 통계는 목록이 바뀔 때만 다시 읽는다(기록 알림마다 유튜브 API 를 부르지 않게)
   const stats = useLoad(
     `channel-stats:${ids}:${connected}`,
     () => (connected && ids !== '' ? api.channelStats() : Promise.resolve([] as VideoStats[])),
     () => false,
   );
+  // 직접 올린 영상은 기록이 없어 화면을 열 때와 여기서 고친 뒤에 유튜브에서 읽는다
+  const uploads = useLoad(
+    `channel-uploads:${connected ? youtube.data?.channelId : ''}`,
+    () => (connected ? api.channelUploads() : Promise.resolve(null as ChannelUploads | null)),
+    () => false,
+  );
   const [filter, setFilter] = useState<ChannelFilter>(null);
-  const statsOf = new Map((stats.data ?? []).map((s) => [s.episodeId, s]));
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<ChannelSort>('group');
+  const list = channelItems(own, stats.data ?? [], uploads.data?.videos ?? []);
   // 공개 범위를 바꿔 고른 범위의 영상이 없어졌으면 전체를 보인다
   const counts = PRIVACIES.map((p) => ({ key: p, count: list.filter((v) => v.youtube.privacy === p).length })).filter((c) => c.count > 0);
   const on = counts.some((c) => c.key === filter) ? filter : null;
+  const groups = arrange(filterItems(list, on, query), sort);
+  const numbers = list.flatMap((v) => (v.stats?.found === true ? [v.stats] : []));
+  const reading = youtube.data === null ? youtube.error === null : connected && uploads.loading;
   return (
     <>
       <div className="head">
         <h1>채널</h1>
-        <span className="sub">이 플랫폼에서 유튜브에 업로드한 영상{list.length > 0 && ` ${list.length}개`}</span>
+        <span className="sub">
+          {connected ? '유튜브 채널의 모든 영상' : '이 플랫폼에서 유튜브에 업로드한 영상'}
+          {list.length > 0 && !reading && ` ${list.length}개`}
+        </span>
       </div>
       <YouTubeCard status={youtube.data} reload={youtube.reload} />
       {stats.error !== null && <div className="callout warn">유튜브 통계를 불러오지 못했습니다: {stats.error}</div>}
-      {videos.error !== null && <div className="callout err">{videos.error}</div>}
-      {videos.data === null ? (
-        videos.error === null && (
-          <div className="card">
-            <div className="skel" style={{ width: '45%' }} />
-          </div>
-        )
-      ) : list.length === 0 ? (
-        <div className="card empty">
-          <div className="big">{SCREEN_ICONS.channel()}</div>
-          <b>아직 업로드한 영상이 없습니다</b>
-          <span>프로젝트의 「업로드」 단계에서 유튜브에 업로드하면 여기에 모입니다.</span>
-          <a className="btn" href={appUrl('/')} onClick={onLink}>
-            보드로
-          </a>
+      {uploads.error !== null && (
+        <div className="callout warn">
+          유튜브에서 직접 올린 영상을 불러오지 못했습니다: {uploads.error}{' '}
+          <button type="button" className="btn sm" onClick={uploads.reload}>
+            다시 시도
+          </button>
         </div>
-      ) : (
+      )}
+      {videos.error !== null && <div className="callout err">{videos.error}</div>}
+      {youtube.data?.connected === false && own.length > 0 && (
+        <p className="hint">유튜브를 연결하면 유튜브에서 직접 올린 영상도 함께 보입니다.</p>
+      )}
+      {list.length > 0 && (
         <>
-          {stats.data !== null && stats.data.length > 0 && <Totals stats={stats.data} />}
-          {counts.length > 1 && (
+          {numbers.length > 0 && <Totals stats={numbers} subscribers={uploads.data?.subscribers ?? null} />}
+          <div className="row ch-tools">
             <div className="tagrow bfilter" role="group" aria-label="공개 범위">
-              {[{ key: null, count: list.length }, ...counts].map((c) => (
-                <button key={c.key ?? 'all'} type="button" className="tagchip" aria-pressed={on === c.key} onClick={() => setFilter(c.key)}>
-                  {c.key === null ? '전체' : PRIVACY_LABELS[c.key]}
-                  <span className="n">{c.count}</span>
-                </button>
-              ))}
-            </div>
-          )}
-          {channelGroups(list, on).map((g) => (
-            <section key={g.course} className="card ch-group">
-              <div className="row lec-bar">
-                <h2>{g.course}</h2>
-                <span className="hint">{g.videos.length}편</span>
-                <span className="sp" />
-                {g.playlistUrl !== null && (
-                  <a className="btn sm" href={g.playlistUrl} target="_blank" rel="noreferrer">
-                    재생목록 열기
-                  </a>
-                )}
-              </div>
-              <ul className="ch-list">
-                {g.videos.map((v) => (
-                  <VideoRow key={v.episodeId} v={v} stats={statsOf.get(v.episodeId)} connected={connected} reload={stats.reload} />
+              {counts.length > 1 &&
+                [{ key: null, count: list.length }, ...counts].map((c) => (
+                  <button
+                    key={c.key ?? 'all'}
+                    type="button"
+                    className="tagchip"
+                    aria-pressed={on === c.key}
+                    onClick={() => setFilter(c.key)}
+                  >
+                    {c.key === null ? '전체' : PRIVACY_LABELS[c.key]}
+                    <span className="n">{c.count}</span>
+                  </button>
                 ))}
-              </ul>
-            </section>
+            </div>
+            <input
+              className="in"
+              type="search"
+              placeholder="제목 검색"
+              aria-label="제목 검색"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <select className="in" aria-label="정렬" value={sort} onChange={(e) => setSort(e.target.value as ChannelSort)}>
+              {CHANNEL_SORTS.map((s) => (
+                <option key={s} value={s}>
+                  {SORT_LABELS[s]}
+                </option>
+              ))}
+            </select>
+          </div>
+          {groups.length === 0 && !reading && <div className="card empty">조건에 맞는 영상이 없습니다.</div>}
+          {groups.map((g) => (
+            <Group
+              // 조건을 바꾸면 처음 30개부터 다시 보인다
+              key={`${g.videos[0]!.project === null}:${g.name}:${sort}:${on}:${query}`}
+              group={g}
+              connected={connected}
+              reload={(v) => (v.project === null ? uploads.reload() : stats.reload())}
+            />
           ))}
         </>
+      )}
+      {reading || (videos.data === null && videos.error === null) ? (
+        <div className="card" role="status">
+          <span className="hint">유튜브의 영상을 불러오는 중입니다.</span>
+          <div className="skel" style={{ width: '45%', marginTop: 10 }} />
+        </div>
+      ) : (
+        list.length === 0 && videos.error === null && uploads.error === null && <Empty connected={connected} />
       )}
     </>
   );
 }
 
-function Totals({ stats }: { readonly stats: readonly VideoStats[] }) {
+function Empty({ connected }: { readonly connected: boolean }) {
+  return (
+    <div className="card empty">
+      <div className="big">{SCREEN_ICONS.channel()}</div>
+      <b>아직 업로드한 영상이 없습니다</b>
+      <span>
+        프로젝트의 「업로드」 단계에서 유튜브에 업로드하면 여기에 모입니다.
+        {!connected && ' 유튜브를 연결하면 유튜브에서 직접 올린 영상도 함께 보입니다.'}
+      </span>
+      <a className="btn" href={appUrl('/')} onClick={onLink}>
+        보드로
+      </a>
+    </div>
+  );
+}
+
+function Group(props: { readonly group: ChannelGroup; readonly connected: boolean; readonly reload: (v: ChannelItem) => void }) {
+  const { group: g, connected, reload } = props;
+  const [limit, setLimit] = useState(PAGE);
+  const rest = g.videos.length - limit;
+  return (
+    <section className="card ch-group">
+      {g.name !== null && (
+        <div className="row lec-bar">
+          <h2>{g.name}</h2>
+          <span className="hint">{g.videos.length}개</span>
+          <span className="sp" />
+          {g.playlistUrl !== null && (
+            <a className="btn sm" href={g.playlistUrl} target="_blank" rel="noreferrer">
+              재생목록 열기
+            </a>
+          )}
+        </div>
+      )}
+      <ul className={`ch-list${g.name === null ? ' flat' : ''}`}>
+        {g.videos.slice(0, limit).map((v) => (
+          <VideoRow key={v.ref} v={v} connected={connected} reload={() => reload(v)} />
+        ))}
+      </ul>
+      {rest > 0 && (
+        <button type="button" className="btn sm ch-more" onClick={() => setLimit((n) => n + PAGE)}>
+          더 보기({rest}개 남음)
+        </button>
+      )}
+    </section>
+  );
+}
+
+function Totals({ stats, subscribers }: { readonly stats: readonly VideoNumbers[]; readonly subscribers: number | null }) {
   const t = channelTotals(stats);
   const items = [
+    ...(subscribers === null ? [] : [['구독자', `${subscribers.toLocaleString('ko-KR')}명`]]),
     ['조회수', t.views.toLocaleString('ko-KR')],
     ['좋아요', t.likes.toLocaleString('ko-KR')],
     ['시청 시간', t.watchMinutes === null ? '집계 전' : `${Math.round(t.watchMinutes).toLocaleString('ko-KR')}분`],
-  ] as const;
+  ];
   return (
     <dl className="card ch-totals">
       {items.map(([label, value]) => (
@@ -126,49 +222,61 @@ function Totals({ stats }: { readonly stats: readonly VideoStats[] }) {
   );
 }
 
-function VideoRow({
-  v,
-  stats,
-  connected,
-  reload,
-}: {
-  readonly v: ChannelVideo;
-  readonly stats: VideoStats | undefined;
-  readonly connected: boolean;
-  readonly reload: () => void;
-}) {
+function VideoRow({ v, connected, reload }: { readonly v: ChannelItem; readonly connected: boolean; readonly reload: () => void }) {
   /** 아래에 펼친 것. */
   const [open, setOpen] = useState<'edit' | 'when' | 'performance' | null>(null);
   const toggle = (what: typeof open) => setOpen((o) => (o === what ? null : what));
   const blocked = connected ? undefined : '유튜브를 먼저 연결하세요';
   const [noPoster, setNoPoster] = useState(false);
-  const gone = stats?.found === false;
+  const gone = v.stats?.found === false;
   const isPublic = v.youtube.privacy === 'public';
+  // 이 플랫폼에서 올린 영상은 기록 알림으로 바뀌고, 직접 올린 영상은 유튜브에서 다시 읽는다
+  const refresh = () => {
+    if (v.project === null) {
+      reload();
+    }
+  };
+  const changePrivacy = async () => {
+    await askPrivacy(v.ref, isPublic ? 'private' : 'public');
+    refresh();
+  };
+  const scheduled = () => {
+    setOpen(null);
+    refresh();
+  };
   return (
     <li className="ch-video">
       <a className="ch-thumb" href={v.youtube.url} target="_blank" rel="noreferrer" aria-label={`유튜브에서 보기: ${v.title}`}>
-        {noPoster || v.posterUrl === null ? (
+        {noPoster || v.image === null ? (
           SCREEN_ICONS.channel()
         ) : (
-          // 같은 편을 다시 만들면 주소가 같아 옛 그림이 보이지 않게 길이를 붙인다
-          <img src={appUrl(`${v.posterUrl}?v=${v.videoSec ?? 0}`)} alt="" loading="lazy" onError={() => setNoPoster(true)} />
+          <img
+            src={v.image.startsWith('/') ? appUrl(v.image) : v.image}
+            alt=""
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            onError={() => setNoPoster(true)}
+          />
         )}
         {v.videoSec !== null && <span className="ch-len">{seconds(Math.round(v.videoSec))}</span>}
       </a>
       <div className="ch-body">
         <div className="row lec-ep-head">
-          {/* 유튜브에서 고친 제목이 있으면 그것이 지금 제목이다 */}
-          <b className="lec-title">{stats?.title ?? v.title}</b>
+          <b className="lec-title">{v.title}</b>
           <span className={`badge ${gone ? 'err' : isPublic ? 'ok' : 'gray'}`}>{gone ? '유튜브에서 삭제됨' : privacyText(v.youtube)}</span>
+          {v.state !== null && (
+            <span className={`badge ${v.state === 'failed' || v.state === 'rejected' ? 'err' : 'info'}`}>{STATE_LABELS[v.state]}</span>
+          )}
         </div>
         <div className="lec-meta">
-          <a href={appUrl(screenPath({ screen: 'upload', projectId: v.projectId }))} onClick={onLink}>
-            {v.projectName}
-            {v.number !== null && ` ${v.number}편`}
-          </a>
+          {v.project !== null && (
+            <a href={appUrl(screenPath({ screen: 'upload', projectId: v.project.id }))} onClick={onLink}>
+              {v.project.label}
+            </a>
+          )}
           <span>{ago(v.youtube.uploadedAt)} 업로드</span>
           {!gone && v.youtube.publishAt !== null && <span>{whenText(v.youtube.publishAt)} 공개 예정</span>}
-          {connected && !gone && <span>{statsLine(stats)}</span>}
+          {connected && !gone && <span>{statsLine(v.stats)}</span>}
         </div>
         {v.youtube.thumbnailError !== null && !gone && (
           <div className="callout warn">썸네일을 적용하지 못했습니다: {v.youtube.thumbnailError}</div>
@@ -176,10 +284,10 @@ function VideoRow({
         {!gone && (
           <div className="row lec-actions">
             <button
-              className={`btn sm${isPublic || v.youtube.publishAt !== null ? '' : ' primary'}`}
+              className={`btn sm${isPublic || v.youtube.publishAt !== null || v.project === null ? '' : ' primary'}`}
               disabled={!connected}
               title={blocked}
-              onClick={() => void askPrivacy(v.episodeId, isPublic ? 'private' : 'public').catch(toastError)}
+              onClick={() => void changePrivacy().catch(toastError)}
             >
               {isPublic ? '비공개로 전환' : '공개로 전환'}
             </button>
@@ -211,10 +319,10 @@ function VideoRow({
           </div>
         )}
         {open === 'when' && v.youtube.schedulable && connected && !gone && (
-          <ScheduleForm episodeId={v.episodeId} youtube={v.youtube} onDone={() => setOpen(null)} />
+          <ScheduleForm video={v.ref} youtube={v.youtube} onDone={scheduled} />
         )}
-        {open === 'performance' && isPublic && connected && !gone && <Performance episodeId={v.episodeId} />}
-        {open === 'edit' && connected && !gone && <YouTubeEdit episodeId={v.episodeId} onSaved={reload} />}
+        {open === 'performance' && isPublic && connected && !gone && <Performance video={v.ref} />}
+        {open === 'edit' && connected && !gone && <YouTubeEdit video={v.ref} onSaved={reload} />}
       </div>
     </li>
   );

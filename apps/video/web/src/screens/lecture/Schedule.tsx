@@ -1,20 +1,20 @@
 import { type EpisodeYouTube, SCHEDULE_MIN_AHEAD_MS } from '@api/lecture.ts';
 import { type FormEvent, useState } from 'react';
 
-import { api } from '../../lib/api.ts';
+import { api, type VideoRef } from '../../lib/api.ts';
 import { defaultPublishAt, inputValue, whenText } from '../../lib/publish.ts';
 import { toast, toastError } from '../../ui/toast.tsx';
 
 /** 공개할 시각을 정하는 칸. 「업로드」와 「채널」 화면이 함께 쓴다. 공개는 유튜브가 하므로 이 PC 가 꺼져 있어도 된다. */
-export function ScheduleForm(props: { readonly episodeId: number; readonly youtube: EpisodeYouTube; readonly onDone: () => void }) {
-  const { episodeId, youtube, onDone } = props;
+export function ScheduleForm(props: { readonly video: VideoRef; readonly youtube: EpisodeYouTube; readonly onDone: () => void }) {
+  const { video, youtube, onDone } = props;
   const [value, setValue] = useState(() => inputValue(youtube.publishAt ?? defaultPublishAt()));
   const [busy, setBusy] = useState(false);
   const at = new Date(value).getTime();
   const save = async (publishAt: number | null) => {
     setBusy(true);
     try {
-      await api.schedulePublish(episodeId, publishAt);
+      await api.schedulePublish(video, publishAt);
       toast(publishAt === null ? '공개 예약을 취소했습니다.' : `${whenText(publishAt)}에 공개되도록 예약했습니다.`, 'ok');
       onDone();
     } catch (e) {
