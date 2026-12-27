@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { tinyPdf } from '../scripts/tiny-pdf.ts';
 import type { ReferenceTextView } from '../src/api/views.ts';
 import { paperText } from '../src/db/schema.ts';
-import { extractPages, findQuote, pageText, type TextPiece } from '../src/reference/pdf-text.ts';
+import { extractPages, findQuote, hyphens, pageText, type TextPiece } from '../src/reference/pdf-text.ts';
 import { type HttpRig, httpRig } from './support/http.ts';
 
 const LONG = [
@@ -62,6 +62,26 @@ test('쪽 본문: 줄을 문단으로 잇고 하이픈을 풀며, 제목과 표,
   );
   expect(front.text).toStartWith('## A Safe Remediation Paper\n\nSome Author');
   expect(pageText(1, pieces([['As Table 1 shows, nothing changed.']]))).toMatchObject({ table: false, math: false });
+});
+
+test('쪽 본문: 줄 끝에서 나뉜 낱말은 그 논문의 다른 자리에서 쓴 꼴로 잇는다', () => {
+  const lines = [
+    'We measure cold-start latency. A warm start and a restart differ.',
+    'The cold-',
+    'start case, the warm-',
+    'start case, a re-',
+    'start and a sched-',
+    'uler.',
+  ];
+  const { text } = pageText(1, pieces(lines.map((l) => [l] as const)), hyphens(lines));
+  expect(text).toContain('The cold-start case, the warm-start case, a restart and a scheduler.');
+});
+
+test('쪽 본문: 수식 글꼴이 많거나 알아볼 수 없는 글자가 있으면 수식이 있는 쪽이다', () => {
+  const [line] = pieces([['when the true class is j']]);
+  expect(pageText(1, [line!, { ...line!, str: 'C(i, j) = P(j|x)', math: true }]).math).toBe(true);
+  expect(pageText(1, [line!, { ...line!, str: '• • 0.1 ± 0.2 × † ‡ . . . . . . .', math: true }]).math).toBe(false);
+  expect(pageText(1, [{ ...line!, str: 'risk \ufffd\ufffd of \u0012' }]).math).toBe(true);
 });
 
 test('쪽 본문: 심사용 원고의 줄 번호는 빼고 본문의 수는 둔다', () => {
@@ -124,6 +144,12 @@ test('find_papers: 본문에서 쪽과 함께 찾고, 한 쪽을 읽고, 본문�
   expect(texts[5]).toContain('1쪽까지 있다');
   expect(texts[6]).toContain('스캔본');
   expect(texts[7]).toContain('referenceId 와 함께');
+});
+
+test('본문 검색: 줄 끝에서 나뉘어 붙은 낱말도 두 낱말로 찾는다', async () => {
+  add('a', ['We study latencysensitive services under a sudden burst of traffic.', ...LONG]);
+  expect(await rig.s.texts.search(p.id, 'latency sensitive services')).toContain('latencysensitive');
+  expect(await rig.s.texts.search(p.id, 'latency sensitive services')).not.toContain('일부만');
 });
 
 test('본문은 DB 에만 두고, PDF 가 바뀌면 다시 뽑고, 문헌을 지우면 함께 지운다', async () => {

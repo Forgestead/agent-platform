@@ -16,7 +16,7 @@ import { extractPages, findQuote } from './pdf-text.ts';
 import type { ReferenceService } from './reference-service.ts';
 
 /** 뽑는 방법을 바꾸면 올린다. 저장한 본문을 다음 기동에 다시 뽑는다. */
-const VERSION = 1;
+const VERSION = 2;
 const HITS_MAX = 10;
 const PER_PAPER = 3;
 /** 본문은 쪽 전체를 주되, 표만 가득한 쪽이 문맥을 채우지 않게 자른다. */
@@ -143,7 +143,7 @@ export class PaperTextService {
     const refs = this.#references.list(projectId);
     const pages = new Map(refs.map((r) => [r.id, this.#pages(root, r)]));
     const without = refs.filter((r) => pages.get(r.id) === null && (referenceId === undefined || r.id === referenceId));
-    const words = [...new Set(text.match(/[\p{L}\p{N}]+/gu) ?? [])].map((w) => `"${w}"`);
+    const words = [...new Set(text.match(/[\p{L}\p{N}]+/gu) ?? [])];
     const index = this.#index(projectId, refs, pages);
     const find = (query: string): Hit[] =>
       words.length === 0
@@ -154,9 +154,9 @@ export class PaperTextService {
                where paper match ? ${referenceId === undefined ? '' : 'and ref = ?'} order by rank limit 200`,
             )
             .all(...(referenceId === undefined ? [query] : [query, referenceId])) as Hit[]);
-    const all = find(words.join(' '));
+    const all = find(together(words));
     const loose = all.length === 0 && words.length > 1;
-    const hits = spread(loose ? find(words.join(' OR ')) : all, referenceId === undefined ? PER_PAPER : HITS_MAX);
+    const hits = spread(loose ? find(words.map((w) => `"${w}"`).join(' OR ')) : all, referenceId === undefined ? PER_PAPER : HITS_MAX);
     const names = new Map(refs.map((r) => [r.id, r]));
     return [
       `본문을 찾은 논문 ${refs.length - refs.filter((r) => pages.get(r.id) === null).length}편, 보이는 자리 ${hits.length}곳.`,
@@ -267,6 +267,12 @@ export class PaperTextService {
     this.#indexes.set(projectId, { key, db });
     return db;
   }
+}
+
+/** 모든 낱말이 있는 쪽. 줄 끝에서 나뉘어 붙은 채 뽑힌 낱말(latencysensitive)도 두 낱말로 찾게 한다. */
+function together(words: readonly string[]): string {
+  const joined = words.slice(1).map((w, i) => [...words.slice(0, i), `${words[i] ?? ''}${w}`, ...words.slice(i + 2)]);
+  return [words, ...joined].map((all) => `(${all.map((w) => `"${w}"`).join(' AND ')})`).join(' OR ');
 }
 
 const NOT_CHECKED =
