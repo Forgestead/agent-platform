@@ -109,6 +109,9 @@ describe('웹 문서 보관', () => {
     const why = async (url: string) => (await docs.refresh([url]))[0]!.error;
     expect(await why('https://intra.example/a')).toContain('내부망');
     expect(asked).toEqual([]);
+    const ok = answer;
+    answer = () => (asked.length === 1 ? new Response(null, { status: 302, headers: { location: 'http://docs.example/a' } }) : ok());
+    expect(await why(A)).toContain('http');
     answer = () => new Response('%PDF', { headers: { 'content-type': 'application/pdf' } });
     expect(await why(A)).toBe('웹 페이지나 텍스트 문서가 아닙니다.');
     answer = () => new Response(html('<div id="app"></div>'), { headers: { 'content-type': 'text/html' } });

@@ -112,6 +112,9 @@ export class WebDocs {
         ...(fetch === undefined ? {} : { fetch }),
         ...(lookup === undefined ? {} : { lookup }),
       });
+      if (file.url.protocol !== 'https:') {
+        throw new DownloadError('암호화하지 않는 주소(http)로 연결되는 페이지는 받지 않습니다.');
+      }
       const type = file.headers.get('content-type');
       if (!isWebText(type)) {
         throw new DownloadError('웹 페이지나 텍스트 문서가 아닙니다.');

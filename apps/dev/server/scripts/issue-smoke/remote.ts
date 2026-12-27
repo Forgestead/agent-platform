@@ -1,5 +1,5 @@
 /** 임시 폴더의 원격 저장소와 git. */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -11,7 +11,8 @@ import { seedContext7 } from './context7-seed.ts';
 import { seedDocs } from './docs-seed.ts';
 import { CHECKS, CONTEXT7, DOCS, EVAL } from './options.ts';
 
-export const root = mkdtempSync(join(tmpdir(), 'dev-agent-issue-smoke-'));
+// 링크를 푼 경로로 쓴다. macOS 의 `/var` 는 `/private/var` 의 링크라, 섞이면 작업 폴더 안으로 묶은 허용 규칙이 맞지 않는다
+export const root = mkdtempSync(join(realpathSync(tmpdir()), 'dev-agent-issue-smoke-'));
 process.on('exit', () => rmSync(root, { recursive: true, force: true }));
 
 export function git(cwd: string, ...args: string[]): string {
