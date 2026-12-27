@@ -96,11 +96,7 @@ function OpenIssuesList({ project }: { readonly project: string }) {
                 action.kind !== 'none' && (
                   <Act
                     kind="main"
-                    ask={
-                      action.again
-                        ? '다시 시작할까요? 이미 한 번 작업한 이슈입니다.'
-                        : '이 이슈의 작업을 시작할까요?'
-                    }
+                    ask={action.again ? '다시 시작할까요? 이미 한 번 작업한 이슈입니다.' : '이 이슈의 작업을 시작할까요?'}
                     run={async () => {
                       okOrThrow(await hub.form<{ ok: boolean; result: string }>('dev', '/api/issues-start', { project, number: i.iid }));
                       await list.reload();
