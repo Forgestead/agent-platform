@@ -500,7 +500,7 @@ export function progressNumbers(
   const backed = claims.filter((x) => x.standing === 'SUPPORTED').length;
   return [
     { label: '근거 있는 주장', value: String(backed), of: `/${claims.length}` },
-    { label: '끝난 실험', value: String(c.experimentsDone), of: c.experimentsActive > 0 ? `, 진행 ${c.experimentsActive}` : '' },
+    { label: '완료한 실험', value: String(c.experimentsDone), of: c.experimentsActive > 0 ? `, 진행 ${c.experimentsActive}` : '' },
     { label: '읽은 문헌', value: String(c.referencesDone), of: `/${c.referencesTotal}` },
     { label: '발견', value: String(c.findings), of: '' },
   ];

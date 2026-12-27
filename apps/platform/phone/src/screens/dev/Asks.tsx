@@ -31,7 +31,7 @@ export function Asks() {
                 key={t.id}
                 href={href('dev', 'ask', t.id)}
                 title={clip(t.question, 100)}
-                meta={[t.projects.map(repoName).join(', '), t.followups > 0 ? `이어서 ${t.followups}번` : '']
+                meta={[t.projects.map(repoName).join(', '), t.followups > 0 ? `추가 질문 ${t.followups}개` : '']
                   .filter((x) => x !== '')
                   .join(', ')}
                 {...askState(t.state)}
@@ -61,7 +61,7 @@ export function NewAsk() {
           {(d) => (
             <>
               <fieldset className="field">
-                <legend>볼 저장소</legend>
+                <legend>조사할 프로젝트</legend>
                 <div className="checks">
                   {d.projects.map((p) => (
                     <label className="check" key={p}>
@@ -89,8 +89,8 @@ export function NewAsk() {
         </Loaded>
       </main>
       <Composer
-        placeholder="무엇을 알아볼까요?"
-        blocked={projects.length === 0 && all.length > 0 ? '볼 저장소를 하나 이상 선택하세요.' : null}
+        placeholder="코드에 대해 궁금한 것"
+        blocked={projects.length === 0 && all.length > 0 ? '조사할 프로젝트를 하나 이상 선택하세요.' : null}
         photosTo="research"
         send={async (question, attachments) => {
           const res = await hub.form<Submitted>('dev', '/api/research', {
@@ -161,8 +161,8 @@ export function AskScreen({ id }: { readonly id: number }) {
       </main>
       {last !== undefined && (
         <Composer
-          placeholder="이어서 묻기"
-          blocked={last.active ? '답이 나온 뒤에 이어서 물을 수 있습니다.' : null}
+          placeholder="이어서 질문하기"
+          blocked={last.active ? '답변이 끝나면 이어서 질문할 수 있습니다.' : null}
           photosTo="research"
           send={async (question, attachments) => {
             okOrThrow(await hub.form<Submitted>('dev', '/api/research', { question, parentId: last.id, attachments }));

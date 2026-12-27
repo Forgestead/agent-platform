@@ -218,7 +218,7 @@ export function schedule(r: Pick<Routine, 'enabled' | 'days' | 'runAt'>): string
 export function askState(state: string): { readonly label: string; readonly tone: Tone } {
   switch (state) {
     case 'DONE':
-      return { label: '답함', tone: 'done' };
+      return { label: '답변 완료', tone: 'done' };
     case 'FAILED':
       return { label: '실패', tone: 'fail' };
     case 'ABORTED':
@@ -226,7 +226,7 @@ export function askState(state: string): { readonly label: string; readonly tone
     case 'NEW':
       return { label: '대기 중', tone: 'run' };
     default:
-      return { label: '답하는 중', tone: 'run' };
+      return { label: '답변 중', tone: 'run' };
   }
 }
 
@@ -265,7 +265,7 @@ const PLANS: Readonly<Record<string, { readonly label: string; readonly tone: To
   RUNNING: { label: '진행 중', tone: 'run' },
   PAUSED: { label: '일시정지', tone: 'wait' },
   DONE: { label: '완료', tone: 'done' },
-  CLOSED: { label: '닫음', tone: 'muted' },
+  CLOSED: { label: '닫힘', tone: 'muted' },
   FAILED: { label: '실패', tone: 'fail' },
 };
 export const planState = (s: string): { readonly label: string; readonly tone: Tone } => PLANS[s] ?? { label: s, tone: 'muted' };
@@ -425,7 +425,7 @@ export function issueAction(
     return { kind: 'none', why: '보관한 저장소' };
   }
   if (!list.target) {
-    return { kind: 'none', why: '대상 저장소가 아님' };
+    return { kind: 'none', why: '추가하지 않은 프로젝트' };
   }
   return issue.blocked !== undefined ? { kind: 'none', why: issue.blocked } : { kind: 'start', again: issue.sessionId !== undefined };
 }

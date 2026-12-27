@@ -139,6 +139,16 @@ describe('허브 클라이언트', () => {
     expect(new Set(nonces).size).toBe(2);
   });
 
+  test('화면이 스스로 보낸 요청은 본인 확인을 묻지 않는다', async () => {
+    let asked = 0;
+    const { hub, sent } = await client([needs('verify')], () => {
+      asked++;
+      return Promise.resolve(true);
+    });
+    await expect(hub.ask('research', '/api/x')).rejects.toThrow('본인 확인이 필요합니다.');
+    expect([asked, sent.length]).toEqual([0, 1]);
+  });
+
   test('확인을 그만두거나 다시 거부되면 되풀이하지 않는다', async () => {
     const no = await client([needs('register')]);
     expect(no.hub.act('video', 'POST', '/api/x')).rejects.toThrow('보내지 않았습니다');

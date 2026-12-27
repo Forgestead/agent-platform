@@ -122,6 +122,9 @@ test('지금 그 결과가 보이는 화면인지: 경로와 화면을 고르는
   expect(isViewing('/literature?tab=compare', '/literature')).toBe(true);
   // 작업과 에이전트 실험의 상세는 현황, 실험 목록과 다른 화면이다
   expect(isViewing('/', '/?task=3')).toBe(false);
+  expect(isViewing('/', '/?view=paper')).toBe(false);
+  expect(isViewing('/?view=paper', '/?view=paper')).toBe(true);
+  expect(isViewing('/', '/?decide=approval-1')).toBe(false);
   expect(isViewing('/experiments', '/experiments?run=2')).toBe(false);
   // 화면을 고르지 않는 쿼리는 보지 않는다
   expect(isViewing('/literature?tab=search', '/literature?tab=search&kw=vit')).toBe(true);

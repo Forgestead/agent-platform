@@ -106,7 +106,7 @@ function Overview({ d: { project, briefs }, reload }: { readonly d: VideoProject
             </div>
           )}
           {job !== null && (
-            <Row href={href('video', 'job', job.id)} title={videoJobKind(job.kind)} meta="눌러서 진행 보기" label="실행 중" tone="run" />
+            <Row href={href('video', 'job', job.id)} title={videoJobKind(job.kind)} meta="진행 상황 보기" label="실행 중" tone="run" />
           )}
         </Section>
       )}

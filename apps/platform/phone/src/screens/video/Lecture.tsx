@@ -57,8 +57,8 @@ export function LectureView({
           <Act
             kind={l.episodes.length === 0 ? 'main' : 'plain'}
             disabled={blocked !== null}
-            {...(l.episodes.length === 0 ? {} : { ask: '지금 편 목록을 삭제하고 새로 나눌까요?' })}
-            run={() => start(`${at}/topics`, '주제를 나누기 시작했습니다.')}
+            {...(l.episodes.length === 0 ? {} : { ask: '주제를 다시 나눌까요? 지금 편 목록은 삭제됩니다.' })}
+            run={() => start(`${at}/topics`, '주제를 나누는 중입니다.')}
           >
             {l.episodes.length === 0 ? '주제 나누기' : '주제 다시 나누기'}
           </Act>
@@ -67,8 +67,8 @@ export function LectureView({
           <>
             {topicsWaiting(l) && (
               <Callout kind="wait" title={`이 주제 ${l.episodes.length}편으로 만들까요?`}>
-                <p>아래 제목과 목표를 보고 승인하면 편마다 대본과 화면을 씁니다.</p>
-                <Act kind="main" run={() => start(`${at}/write`, '대본을 쓰기 시작했습니다.')}>
+                <p>아래 제목과 목표를 보고 승인하면 편마다 대본과 화면을 만듭니다.</p>
+                <Act kind="main" run={() => start(`${at}/write`, '대본 작성을 시작했습니다.')}>
                   주제 승인
                 </Act>
               </Callout>
@@ -109,7 +109,7 @@ export function Production({ project, reload }: { readonly project: number; read
           return `「${label}」을 선택했습니다.`;
         }}
       >
-        {label === null ? '방식을 고르세요' : `「${label}」으로 진행`}
+        {label === null ? '방식을 선택하세요' : `「${label}」으로 진행`}
       </Act>
     </Callout>
   );
@@ -193,10 +193,10 @@ export function Auto({ project }: { readonly project: number }) {
         return (
           <Section title="진행 방식">
             <Group>
-              {row('approveTopics', '주제 승인 받기', '주제를 나눈 뒤 기다립니다.', '바로 대본을 씁니다.')}
+              {row('approveTopics', '주제 승인 받기', '주제를 나눈 뒤 승인을 기다립니다.', '승인 없이 대본을 만듭니다.')}
               {settings.checkContent !== undefined &&
                 row('checkContent', '내용 검증', '다른 에이전트가 대본을 노트, 자료와 대조합니다.', '검증하지 않습니다.')}
-              {row('approveScripts', '대본 승인 받기', '대본을 쓴 뒤 기다립니다.', '바로 영상을 만듭니다.')}
+              {row('approveScripts', '대본 승인 받기', '대본을 만든 뒤 승인을 기다립니다.', '승인 없이 영상을 만듭니다.')}
               {row('autoUpload', '유튜브에 자동 업로드', '영상이 나오면 비공개로 업로드합니다.', '업로드를 직접 시작합니다.')}
             </Group>
             {youtube.data?.connected === false && (

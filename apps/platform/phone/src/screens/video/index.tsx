@@ -122,7 +122,7 @@ function NewLecture() {
     }
     await hub.act('video', 'POST', `/api/projects/${now.id}/lecture/topics`);
     go(href('video', now.id));
-    return '노트를 읽고 주제를 나누기 시작했습니다.';
+    return '노트를 읽고 주제를 나눕니다.';
   };
   return (
     <>
@@ -147,7 +147,7 @@ function NewLecture() {
           <textarea rows={8} value={text} onChange={(e) => setText(e.target.value)} />
         </label>
         <Act kind="main" disabled={name.trim() === '' || (files.length === 0 && text.trim() === '')} run={run}>
-          {made === null ? '주제 나누기 시작' : '이어서 하기'}
+          {made === null ? '주제 나누기 시작' : '이어서 진행'}
         </Act>
       </main>
     </>

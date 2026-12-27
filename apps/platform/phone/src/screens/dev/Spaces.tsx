@@ -35,7 +35,7 @@ export function Spaces() {
               {...(w.waiting > 0
                 ? { label: `실행 확인 ${w.waiting}건`, tone: 'wait' as const }
                 : w.runningThread !== null
-                  ? { label: '답하는 중', tone: 'run' as const }
+                  ? { label: '답변 중', tone: 'run' as const }
                   : w.exists
                     ? {}
                     : { label: '폴더 없음', tone: 'fail' as const })}
@@ -97,10 +97,10 @@ export function SpaceThread({ id, threadId }: { readonly id: number; readonly th
       <>
         <Head title="새 대화" back={href('dev', 'space', id)} />
         <main>
-          <Empty>PC의 이 폴더에서 Claude에게 시킬 일을 입력하세요. 확인이 필요한 명령은 여기서 허용하거나 거부합니다.</Empty>
+          <Empty>PC의 이 폴더에서 Claude에게 요청할 작업을 입력하세요. 확인이 필요한 명령은 여기서 허용하거나 거부합니다.</Empty>
         </main>
         <Composer
-          placeholder="시킬 일이나 물을 것"
+          placeholder="질문이나 요청할 작업"
           photosTo="workspaces"
           send={async (q, photos) => go(href('dev', 'space', id, await ask(q, photos)))}
         />
@@ -137,11 +137,9 @@ function SpaceTalk({
   useStickToEnd(last === undefined ? null : `${last.id}:${last.state}:${pending.length}`);
   const liveGroup = events.lines.at(-1)?.group;
   const decide = async (approval: number, allow: boolean, message: string | null): Promise<string> => {
-    const res = okOrThrow(
-      await hub.form<{ ok: boolean; result: string }>('dev', `/api/workspaces/approvals/${approval}`, { allow, message }),
-    );
+    okOrThrow(await hub.form<{ ok: boolean; result: string }>('dev', `/api/workspaces/approvals/${approval}`, { allow, message }));
     await poll.reload();
-    return res.result;
+    return allow ? '허용했습니다.' : '거부했습니다.';
   };
   return (
     <>
@@ -182,8 +180,8 @@ function SpaceTalk({
         </Loaded>
       </main>
       <Composer
-        placeholder="이어서 시키기"
-        blocked={last?.active === true ? '답이 끝난 뒤에 이어서 보낼 수 있습니다.' : null}
+        placeholder="이어서 요청하기"
+        blocked={last?.active === true ? '답변이 끝나면 보낼 수 있습니다.' : null}
         photosTo="workspaces"
         send={async (q, photos) => {
           await ask(q, photos);
@@ -211,7 +209,7 @@ function Pending({
         <Write
           label="거부"
           title="거부하는 이유"
-          hint="적으면 Claude가 다른 방법을 찾습니다."
+          hint="입력하면 Claude가 다른 방법을 찾습니다."
           kind="danger"
           optional
           sends={[{ label: '거부하기', run: (why) => decide(false, why === '' ? null : why.slice(0, 500)) }]}

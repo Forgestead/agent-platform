@@ -199,9 +199,9 @@ export const EPISODE_ACTIONS: Readonly<Record<EpisodeAction, string>> = {
   rerender: '영상 다시 만들기',
   upload: '유튜브에 업로드',
   reupload: '다시 업로드',
-  write: '대본, 화면 다시 쓰기',
-  publish: '공개로 바꾸기',
-  unpublish: '비공개로 되돌리기',
+  write: '대본과 화면 다시 만들기',
+  publish: '공개하기',
+  unpublish: '비공개로 바꾸기',
   unschedule: '공개 예약 취소',
 };
 const EPISODE_BUSY = new Set(['WRITING', 'CHECKING', 'RENDERING', 'UPLOADING']);

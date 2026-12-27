@@ -6,6 +6,7 @@ import { errorText } from '../lib/hub.ts';
 import type { Polled } from '../lib/poll.ts';
 import { useRefresh } from './hub-context.tsx';
 import { Icon, type IconName, Tile } from './icons.tsx';
+import { Sheet } from './Sheet.tsx';
 import { toast } from './toast.tsx';
 
 export function Badge({ tone, children }: { readonly tone: Tone; readonly children: ReactNode }) {
@@ -194,28 +195,32 @@ export function Act({ run, children, kind = 'plain', ask, disabled = false }: Ac
       refresh();
     }
   };
-  if (asking) {
-    return (
-      <div className="asking" role="group" aria-label={ask}>
-        <span>{ask}</span>
-        <button className={`btn ${kind === 'plain' ? 'main' : kind}`} onClick={() => void send()}>
-          {children}
-        </button>
-        <button className="btn plain" onClick={() => setAsking(false)}>
-          취소
-        </button>
-      </div>
-    );
-  }
+  // 물음 뒤에 이어 적은 설명은 작은 글로 나눠 보인다
+  const [, question = '', detail = ''] = /^(.*?\?)\s*(.*)$/.exec(ask ?? '') ?? [];
   return (
-    <button
-      className={`btn ${kind}`}
-      disabled={disabled || busy}
-      aria-busy={busy}
-      onClick={() => (ask === undefined ? void send() : setAsking(true))}
-    >
-      {busy ? '보내는 중' : children}
-    </button>
+    <>
+      <button
+        className={`btn ${kind}`}
+        disabled={disabled || busy}
+        aria-busy={busy}
+        onClick={() => (ask === undefined ? void send() : setAsking(true))}
+      >
+        {children}
+      </button>
+      {asking && (
+        <Sheet title={question} close={() => setAsking(false)}>
+          {detail !== '' && <p className="muted">{detail}</p>}
+          <div className="sheet-actions">
+            <button className="btn plain" onClick={() => setAsking(false)}>
+              취소
+            </button>
+            <button className={`btn ${kind === 'danger' ? 'danger-fill' : 'main'}`} onClick={() => void send()}>
+              {children}
+            </button>
+          </div>
+        </Sheet>
+      )}
+    </>
   );
 }
 

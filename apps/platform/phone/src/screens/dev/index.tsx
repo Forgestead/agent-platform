@@ -49,7 +49,11 @@ export function DevScreens({ path }: { readonly path: readonly string[] }) {
   const tab = TALKS.has(kind) ? 'talks' : kind === 'notices' ? 'notices' : null;
   return (
     <>
-      <Head title="개발" />
+      <Head title="개발">
+        <a className="head-btn" href="#/dev/repos">
+          프로젝트 관리
+        </a>
+      </Head>
       <Tabs items={TABS} current={tab === null ? '#/dev' : `#/dev/${tab}`} />
       <main>{tab === 'talks' ? <Talks /> : tab === 'notices' ? <Notices /> : <Work />}</main>
     </>

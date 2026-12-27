@@ -1,4 +1,5 @@
 import {
+  type AskOptions,
   type Candidate,
   candidateKind,
   type DevOverview,
@@ -19,11 +20,14 @@ import { href } from '../../lib/route.ts';
 import { Fold, Folds } from '../../ui/Decide.tsx';
 import { useHub } from '../../ui/hub-context.tsx';
 import { Blank, Loaded, Note, Row, Section } from '../../ui/parts.tsx';
+import { NoProject } from './Issues.tsx';
 
 interface WorkData {
   readonly ov: DevOverview;
   readonly plans: PlanList['plans'];
   readonly candidates: readonly Candidate[];
+  /** 관리하는 프로젝트가 하나도 없다 */
+  readonly empty: boolean;
 }
 
 const ENDED_MAX = 20;
@@ -35,12 +39,13 @@ export function Work() {
     'work',
     async () => {
       // 계획과 이슈 후보는 옛 개발 플랫폼에 없다. 읽지 못해도 이슈는 보인다
-      const [ov, plans, watch] = await Promise.all([
+      const [ov, plans, watch, options] = await Promise.all([
         hub.get<DevOverview>('dev', OVERVIEW_PATH),
         hub.get<PlanList>('dev', '/api/plans').catch(() => null),
         hub.get<{ readonly candidates: readonly Candidate[] }>('dev', '/api/watch').catch(() => null),
+        hub.get<AskOptions>('dev', '/api/research/options').catch(() => null),
       ]);
-      return { ov, plans: plans?.plans ?? [], candidates: watch?.candidates ?? [] };
+      return { ov, plans: plans?.plans ?? [], candidates: watch?.candidates ?? [], empty: options?.projects.length === 0 };
     },
     6000,
   );
@@ -67,16 +72,8 @@ export function Work() {
   );
   return (
     <>
-      <div className="actions top two">
-        <a className="btn main" href="#/dev/start">
-          이슈 맡기기
-        </a>
-        <a className="btn plain" href="#/dev/new">
-          새 이슈 쓰기
-        </a>
-      </div>
       <Loaded from={poll}>
-        {({ ov, plans, candidates }) => {
+        {({ ov, plans, candidates, empty }) => {
           const waiting = ov.sessions.filter((s) => s.waiting && !ov.busyIds.includes(s.id));
           const active = ov.sessions.filter((s) => s.active && !waiting.includes(s));
           const ended = ov.sessions.filter((s) => !s.active && !s.waiting).slice(0, ENDED_MAX);
@@ -87,6 +84,16 @@ export function Work() {
           const live = active.length + going.length;
           return (
             <>
+              {!empty && (
+                <div className="actions top two">
+                  <a className="btn main" href="#/dev/start">
+                    이슈 작업 시작
+                  </a>
+                  <a className="btn plain" href="#/dev/new">
+                    새 이슈
+                  </a>
+                </div>
+              )}
               {!ov.enabled && <Note tone="wait">이슈 에이전트가 중지되어 있습니다. PC에서 실행하세요.</Note>}
               {todo > 0 && (
                 <Section title="확인할 일" count={todo}>
@@ -113,13 +120,15 @@ export function Work() {
               )}
               {ended.length > 0 && (
                 <Folds>
-                  <Fold title={`끝난 작업 ${ended.length}건`} note={ago(ended[0]!.updatedAt)}>
+                  <Fold title={`완료한 작업 ${ended.length}건`} note={ago(ended[0]!.updatedAt)}>
                     {ended.map(session)}
                   </Fold>
                 </Folds>
               )}
               {todo + live + ended.length === 0 && (
-                <Blank icon="dev">맡긴 이슈가 없습니다. 「이슈 맡기기」에서 열린 이슈를 선택하면 Claude가 PR까지 만듭니다.</Blank>
+                <>
+                  {empty ? <NoProject /> : <Blank icon="dev">아직 시작한 작업이 없습니다. 이슈를 선택하면 Claude가 PR까지 만듭니다.</Blank>}
+                </>
               )}
             </>
           );

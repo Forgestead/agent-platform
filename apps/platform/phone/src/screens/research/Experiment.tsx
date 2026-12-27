@@ -52,7 +52,7 @@ export function ExperimentScreen({ project, id }: { readonly project: number; re
                 </Block>
                 {planned && (
                   <>
-                    <Block title="이렇게 합니다">
+                    <Block title="실험 방법">
                       <ol>
                         {e.plan.steps.map((s) => (
                           <li key={s}>{s}</li>
@@ -108,7 +108,7 @@ export function ExperimentScreen({ project, id }: { readonly project: number; re
         <Foot>
           <Write
             label="수정 요청"
-            title="계획을 어떻게 바꿀까요?"
+            title="계획 수정 요청"
             sends={[{ label: '계획 다시 세우기', run: (text) => post('feedback', '계획을 다시 세웁니다.', { text }) }]}
           />
           <Act kind="main" run={() => post('approve', '실험을 대기열에 넣었습니다.')}>

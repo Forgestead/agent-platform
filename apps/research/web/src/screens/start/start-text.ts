@@ -25,7 +25,7 @@ export function bandText(v: SetupView | null): { readonly title: string; readonl
   if (v.step === 'DONE') {
     return {
       title: 'GitHub 업로드',
-      body: '기준 문서를 만들었습니다. GitHub에 올리면 연구 에이전트에게 작업을 맡길 수 있습니다.',
+      body: '기준 문서를 만들었습니다. GitHub에 올리면 연구 에이전트가 작업을 시작할 수 있습니다.',
       action: '업로드',
     };
   }

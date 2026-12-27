@@ -97,7 +97,7 @@ export function NextWork({ h }: { readonly h: Handoff }) {
       <p className="card-title">이어서 할 일: {h.title}</p>
       <p>{h.sentText ?? h.brief}</p>
       {h.state !== 'SENT' && (
-        <p className="muted">{h.state === 'KEPT' ? '이 할 일은 시작하지 않았습니다.' : '이 답이 끝나면 시작합니다.'}</p>
+        <p className="muted">{h.state === 'KEPT' ? '이 할 일은 시작하지 않았습니다.' : '답변이 끝나면 시작합니다.'}</p>
       )}
     </div>
   );

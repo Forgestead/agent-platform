@@ -67,7 +67,9 @@ describe('기록 칩', () => {
     expect(recordHref('save_positioning')).toBe('/literature?tab=compare');
     expect(recordHref('add_candidate')).toBe('/literature?tab=search');
     expect(recordHref('record_experiment_result')).toBe('/experiments');
-    expect(recordHref('add_todo')).toBe('/');
+    // 할 일은 접혀 있고 발견은 일지에 있다. 요약만 열면 보이지 않는다
+    expect(recordHref('add_todo')).toBe('/?show=todos');
+    expect(recordHref('record_finding')).toBe('/?view=journal');
   });
 });
 

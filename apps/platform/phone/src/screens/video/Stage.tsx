@@ -49,7 +49,7 @@ export function StageScreen({ project, stage }: { readonly project: number; read
                 <Row
                   href={href('video', 'job', d.activeJob.id)}
                   title={d.activeJob.title}
-                  meta="눌러서 진행 보기"
+                  meta="진행 상황 보기"
                   label="실행 중"
                   tone="run"
                 />
@@ -64,8 +64,8 @@ export function StageScreen({ project, stage }: { readonly project: number; read
                       title={q.text}
                       sends={[
                         {
-                          label: '답 보내기',
-                          run: (answer) => send(`/api/projects/${project}/questions/${q.id}/answer`, { answer }, '답을 남겼습니다.'),
+                          label: '보내기',
+                          run: (answer) => send(`/api/projects/${project}/questions/${q.id}/answer`, { answer }, '답변을 보냈습니다.'),
                         },
                       ]}
                     />
@@ -78,7 +78,7 @@ export function StageScreen({ project, stage }: { readonly project: number; read
                   {current.check != null && (
                     <Check
                       check={current.check}
-                      fix={feedback ? (findings) => send(`${version}/fix`, { findings }, '지적을 반영해 다시 만들기 시작했습니다.') : null}
+                      fix={feedback ? (findings) => send(`${version}/fix`, { findings }, '지적을 반영해 다시 만듭니다.') : null}
                     />
                   )}
                   <div className="card">
@@ -95,11 +95,11 @@ export function StageScreen({ project, stage }: { readonly project: number; read
           {feedback && (
             <Write
               label="수정 요청"
-              title="무엇을 고칠까요?"
+              title="수정 요청"
               sends={[
                 {
-                  label: '수정해서 다시 만들기',
-                  run: (text) => send(`${version}/feedback`, { text, comments: [] }, '수정한 버전을 만들기 시작했습니다.'),
+                  label: '보내기',
+                  run: (text) => send(`${version}/feedback`, { text, comments: [] }, '수정한 버전을 만듭니다.'),
                 },
               ]}
             />

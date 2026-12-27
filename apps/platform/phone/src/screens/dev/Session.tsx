@@ -57,23 +57,22 @@ export function SessionScreen({ id }: { readonly id: number }) {
       }),
     (c) => (c === null || c.delivery === null ? 15_000 : 4000),
   );
-  const say = async (text: string): Promise<string> => {
-    const res = okOrThrow(await hub.form<{ ok: boolean; result: string }>('dev', `/api/agent/sessions/${id}/message`, { text }));
+  const say = async (text: string): Promise<void> => {
+    okOrThrow(await hub.form<{ ok: boolean; result: string }>('dev', `/api/agent/sessions/${id}/message`, { text }));
     await Promise.all([chat.reload(), poll.reload()]);
-    return res.result;
   };
-  const reply = async (text: string, note?: string): Promise<string> => {
+  const reply = async (done: string, text: string, note?: string): Promise<string> => {
     const res = replyDelivered(await hub.form('dev', '/api/issues-reply', { text, sessionId: id, note }));
     await poll.reload();
     if (!res.ok) {
       throw new HubRequestError(200, res.message);
     }
-    return res.message;
+    return done;
   };
   const merge = async (sha: string | null): Promise<string> => {
-    const res = okOrThrow(await hub.form<{ ok: boolean; result: string }>('dev', '/api/issues-merge', { sessionId: id, sha }));
+    okOrThrow(await hub.form<{ ok: boolean; result: string }>('dev', '/api/issues-merge', { sessionId: id, sha }));
     await poll.reload();
-    return res.result;
+    return '병합을 시작했습니다.';
   };
   const s = poll.data?.session ?? null;
   const step = s === null ? null : stepOf(s);
@@ -102,8 +101,12 @@ export function SessionScreen({ id }: { readonly id: number }) {
                 {step === 'design' && <Design text={d.session.designText} />}
                 {step === 'review' && (
                   <Review s={d.session}>
-                    <Act disabled={busy} ask="코드는 그대로 두고 검증만 다시 할까요?" run={() => reply('검증')}>
-                      검증만 다시
+                    <Act
+                      disabled={busy}
+                      ask="검증을 다시 실행할까요? 코드는 바꾸지 않습니다."
+                      run={() => reply('검증을 다시 시작했습니다.', '검증')}
+                    >
+                      검증 다시 실행
                     </Act>
                   </Review>
                 )}
@@ -125,7 +128,7 @@ export function SessionScreen({ id }: { readonly id: number }) {
                           {m.from === 'user' ? <p>{m.text}</p> : <Md text={m.text} />}
                           <time>
                             {clock(m.at)}
-                            {m.status === 'waiting' ? ', 전달 대기' : m.status === 'dropped' ? ', 전달하지 못함' : ''}
+                            {m.status === 'waiting' ? ', 전달 대기' : m.status === 'dropped' ? ', 전달 실패' : ''}
                           </time>
                         </div>
                       ))}
@@ -156,14 +159,15 @@ export function SessionScreen({ id }: { readonly id: number }) {
         <Foot>
           <Write
             label="의견 보내기"
-            title="답이나 바꿀 점을 적으세요"
+            title="의견 보내기"
+            placeholder="질문의 답이나 바꿀 점"
             disabled={busy}
             sends={[
-              { label: '이 의견대로 진행', run: (text) => reply('진행', text) },
-              { label: '설계를 다시 받기', run: (text) => reply(text) },
+              { label: '이 의견대로 진행', run: (text) => reply('의견을 반영해 진행합니다.', '진행', text) },
+              { label: '설계 다시 만들기', run: (text) => reply('설계를 다시 만듭니다.', text) },
             ]}
           />
-          <Act kind="main" disabled={busy} run={() => reply('진행')}>
+          <Act kind="main" disabled={busy} run={() => reply('개발을 시작합니다.', '진행')}>
             이대로 진행
           </Act>
         </Foot>
@@ -172,12 +176,13 @@ export function SessionScreen({ id }: { readonly id: number }) {
         <Foot>
           <Write
             label="수정 요청"
-            title="무엇을 고칠까요?"
+            title="수정 요청"
+            placeholder="수정할 내용"
             disabled={busy}
-            sends={[{ label: '수정 요청 보내기', run: (text) => reply(text) }]}
+            sends={[{ label: '보내기', run: (text) => reply('수정을 요청했습니다.', text) }]}
           />
-          <Act kind="main" disabled={busy} run={() => reply('진행')}>
-            승인하고 PR 올리기
+          <Act kind="main" disabled={busy} run={() => reply('승인했습니다. PR을 만듭니다.', '진행')}>
+            승인하고 PR 만들기
           </Act>
         </Foot>
       )}
@@ -185,9 +190,10 @@ export function SessionScreen({ id }: { readonly id: number }) {
         <Foot>
           <Write
             label="수정 요청"
-            title="무엇을 고칠까요?"
+            title="수정 요청"
+            placeholder="수정할 내용"
             disabled={busy}
-            sends={[{ label: '수정 요청 보내기', run: (text) => reply(text) }]}
+            sends={[{ label: '보내기', run: (text) => reply('수정을 요청했습니다.', text) }]}
           />
           {mergeOf(s).blocked === null ? (
             <Act kind="main" ask="이 PR을 병합할까요?" disabled={busy} run={() => merge(s.headSha)}>
@@ -203,7 +209,7 @@ export function SessionScreen({ id }: { readonly id: number }) {
         </Foot>
       )}
       {step === null && s?.active === true && chat.data !== null && (
-        <Composer placeholder="에이전트에게 말하기" blocked={chat.data.delivery === null ? chat.data.hint : null} send={say}>
+        <Composer placeholder="추가로 요청할 내용" blocked={chat.data.delivery === null ? chat.data.hint : null} send={say}>
           {/* 지금 보내면 어떻게 전해지는지(서버가 준 글) */}
           {chat.data.delivery !== null && <p className="blocked">{chat.data.hint}</p>}
         </Composer>

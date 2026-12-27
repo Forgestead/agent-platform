@@ -161,7 +161,7 @@ export function Overview({ project, closed }: { readonly project: number; readon
                     </ul>
                   </Fold>
                 )}
-                {ended.length > 0 && <Fold title={`끝난 작업 ${ended.length}건`}>{ended.map(task)}</Fold>}
+                {ended.length > 0 && <Fold title={`완료한 작업 ${ended.length}건`}>{ended.map(task)}</Fold>}
                 {past.length > 0 && (
                   <Fold title="최근 기록">
                     {past.map((j) => (
@@ -178,13 +178,13 @@ export function Overview({ project, closed }: { readonly project: number; readon
   );
 }
 
-/** 지난번 이후: 마지막으로 본 뒤에 바뀐 것. 읽지 못하거나 옛 연구 플랫폼이면 보이지 않는다 */
+/** 지난번 이후: 마지막으로 본 뒤에 바뀐 것. 읽지 못하거나 최근에 본인 확인을 하지 않았거나 옛 연구 플랫폼이면 보이지 않는다 */
 function Recap({ path }: { readonly path: string }) {
   const hub = useHub();
   const [recap, setRecap] = useState<LabRecap | null>(null);
   useEffect(() => {
     let live = true;
-    hub.act<{ readonly recap: LabRecap | null }>('research', 'POST', path, {}).then(
+    hub.ask<{ readonly recap: LabRecap | null }>('research', path).then(
       (v) => (live ? setRecap(v.recap) : undefined),
       () => {},
     );

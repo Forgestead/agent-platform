@@ -20,10 +20,10 @@ import { Check } from './Check.tsx';
 import { metaOf } from './Lecture.tsx';
 
 const ASKS: Partial<Readonly<Record<EpisodeAction, string>>> = {
-  publish: '누구나 유튜브에서 볼 수 있게 됩니다. 공개할까요?',
-  unpublish: '비공개로 되돌릴까요?',
+  publish: '영상을 공개할까요? 누구나 유튜브에서 볼 수 있습니다.',
+  unpublish: '비공개로 바꿀까요?',
   unschedule: '공개 예약을 취소할까요? 비공개로 남습니다.',
-  reupload: '유튜브에 새 영상이 하나 더 생깁니다. 올릴까요?',
+  reupload: '다시 업로드할까요? 유튜브에 새 영상이 하나 더 생깁니다.',
   rerender: '영상을 다시 만들까요?',
 };
 
@@ -49,9 +49,9 @@ export function EpisodeScreen({ project, id }: { readonly project: number; reado
     }
     await poll.reload();
     return a === 'publish'
-      ? '공개로 바꿨습니다.'
+      ? '공개했습니다.'
       : a === 'unpublish'
-        ? '비공개로 되돌렸습니다.'
+        ? '비공개로 바꿨습니다.'
         : a === 'unschedule'
           ? '공개 예약을 취소했습니다.'
           : '작업을 시작했습니다.';
@@ -61,7 +61,7 @@ export function EpisodeScreen({ project, id }: { readonly project: number; reado
       a === 'write' && e.visual !== null
         ? isSingle(e)
           ? '승인한 대본으로 화면과 영상을 새로 만들까요?'
-          : '지금 대본과 화면을 새로 쓸까요?'
+          : '대본과 화면을 다시 만들까요? 지금 것은 새것으로 바뀝니다.'
         : ASKS[a];
     return (
       <Act
@@ -70,7 +70,7 @@ export function EpisodeScreen({ project, id }: { readonly project: number; reado
         {...(ask === undefined ? {} : { ask })}
         run={() => run(e, a)}
       >
-        {a === 'write' && e.visual === null && e.status === 'PLANNED' ? '대본, 화면 쓰기' : actionLabel(e, a)}
+        {a === 'write' && e.visual === null && e.status === 'PLANNED' ? '대본과 화면 만들기' : actionLabel(e, a)}
       </Act>
     );
   };
@@ -105,7 +105,7 @@ export function EpisodeScreen({ project, id }: { readonly project: number; reado
                         : async (findings) => {
                             await hub.act('video', 'POST', `/api/episodes/${id}/fix`, { findings });
                             await poll.reload();
-                            return '지적을 반영해 다시 만들기 시작했습니다.';
+                            return '지적을 반영해 다시 만듭니다.';
                           }
                     }
                   />

@@ -32,7 +32,7 @@ export function Routines() {
                     if (res.jobId !== undefined) {
                       go(href('dev', 'ask', res.jobId));
                     }
-                    return res.result;
+                    return '루틴을 실행했습니다.';
                   }}
                 >
                   지금 실행

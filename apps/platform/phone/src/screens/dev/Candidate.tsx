@@ -7,15 +7,15 @@ import { useHub } from '../../ui/hub-context.tsx';
 import { Md } from '../../ui/Md.tsx';
 import { Act, Empty, Head, Loaded } from '../../ui/parts.tsx';
 
-/** 이슈 후보 하나: 이슈로 등록해 맡기거나 닫는다 */
+/** 이슈 후보 하나: 이슈로 등록해 시작하거나 닫는다 */
 export function CandidateScreen({ id }: { readonly id: number }) {
   const hub = useHub();
   const poll = usePoll<{ readonly candidates: readonly Candidate[] }>('watch', () => hub.get('dev', '/api/watch'), null);
   const c = poll.data?.candidates.find((x) => x.id === id);
   const act = (what: 'pick' | 'dismiss') => async (): Promise<string> => {
-    const res = okOrThrow(await hub.form<{ ok: boolean; result: string }>('dev', `/api/watch/candidates/${id}/${what}`, {}));
+    okOrThrow(await hub.form<{ ok: boolean; result: string }>('dev', `/api/watch/candidates/${id}/${what}`, {}));
     go('#/dev');
-    return res.result;
+    return what === 'pick' ? '이슈로 등록하고 작업을 시작했습니다.' : '이슈 후보를 닫았습니다.';
   };
   return (
     <>

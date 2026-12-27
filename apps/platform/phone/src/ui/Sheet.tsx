@@ -39,14 +39,16 @@ export interface WriteProps {
   readonly sends: readonly { readonly label: string; readonly run: (text: string) => Promise<string | void> }[];
 }
 
-/** 글을 적어 보내는 단추. 입력칸은 누를 때만 보인다. 보내지 못하면 쓴 글을 그대로 둔다 */
+/** 글을 적어 보내는 단추. 입력칸은 누를 때만 보인다. 보내지 못하면 쓴 글을 그대로 두고 이유를 창 안에 적는다 */
 export function Write({ label, title, hint, placeholder, optional = false, kind = 'plain', disabled = false, sends }: WriteProps) {
   const refresh = useRefresh();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const send = async (run: (text: string) => Promise<string | void>): Promise<void> => {
     setBusy(true);
+    setError(null);
     try {
       const done = await run(text.trim());
       setOpen(false);
@@ -55,7 +57,7 @@ export function Write({ label, title, hint, placeholder, optional = false, kind 
         toast(done);
       }
     } catch (e) {
-      toast(errorText(e), 'fail');
+      setError(errorText(e));
     } finally {
       setBusy(false);
       refresh();
@@ -77,10 +79,16 @@ export function Write({ label, title, hint, placeholder, optional = false, kind 
             {...(placeholder === undefined ? {} : { placeholder })}
             onChange={(e) => setText(e.target.value)}
           />
+          {error !== null && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
           {sends.map((s, i) => (
             <button
               key={s.label}
               className={`btn wide ${i > 0 ? 'plain' : kind === 'danger' ? 'danger' : 'main'}`}
+              aria-busy={busy}
               disabled={busy || (!optional && text.trim() === '')}
               onClick={() => void send(s.run)}
             >

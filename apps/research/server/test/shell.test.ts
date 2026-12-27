@@ -207,8 +207,8 @@ test('검색: 문헌, 실험, 발견, 할 일, 대화, 작업을 찾아 그것�
     [
       ['문헌', 'Dropout as Regularization', `/literature?project=${p.id}&ref=${ref.id}`],
       ['실험', '실험 01: 배치 크기', `/experiments?project=${p.id}&id=${exp.id}`],
-      ['발견', 'Dropout 은 0.1 이 낫다', `/?project=${p.id}`],
-      ['할 일', 'dropout 표 만들기', `/?project=${p.id}`],
+      ['발견', 'Dropout 은 0.1 이 낫다', `/?project=${p.id}&view=journal`],
+      ['할 일', 'dropout 표 만들기', `/?project=${p.id}&show=todos`],
       ['작업', '표 정리', `/?project=${p.id}&task=${task.id}`],
       ['대화', '이게 뭐야?', `/chat?project=${p.id}&job=${chat.id}`],
     ].sort(),

@@ -122,7 +122,7 @@ function ProjectCard({ p }: { readonly p: HomeProject }) {
       {p.step !== null && p.steps.length > 0 && <Steps steps={p.steps} step={p.step} />}
       {p.next !== null && (
         <span className="project-next">
-          <b>내 차례</b> {p.next}
+          <b>확인할 일</b> {p.next}
         </span>
       )}
     </>

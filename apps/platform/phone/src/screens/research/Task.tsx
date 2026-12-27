@@ -74,7 +74,7 @@ export function LabTaskScreen({ project, id }: { readonly project: number; reado
                 <Fold title="목표" open={t.submission === null}>
                   <Md text={t.goal} />
                 </Fold>
-                <Fold title="끝났다고 볼 기준">
+                <Fold title="완료 조건">
                   <Md text={t.acceptance} />
                 </Fold>
               </Folds>

@@ -24,7 +24,7 @@ export function Mobile({ view, now }: { readonly view: OverviewView; readonly no
   const tailnet = status === null || ownAddress(status) ? null : tail.value;
   return (
     <>
-      <Head title="모바일 연동" sub="모바일에서 작업을 승인하고 새 작업을 맡길 수 있습니다. 설치된 플랫폼만 모바일에 표시됩니다." />
+      <Head title="모바일 연동" sub="모바일에서 작업을 승인하고 새 작업을 시작할 수 있습니다. 설치된 플랫폼만 모바일에 표시됩니다." />
       {error === null ? null : <p className="callout err">{error}</p>}
       {status === null ? null : (
         <>

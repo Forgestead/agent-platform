@@ -149,7 +149,10 @@ export function recordHref(tool: string): string {
     case 'record_experiment_result':
       return '/experiments';
     case 'record_decision':
+    case 'record_finding':
       return '/?view=journal';
+    case 'add_todo':
+      return '/?show=todos';
     case 'propose_claims':
     case 'save_direction':
       return '/start';

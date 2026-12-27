@@ -133,7 +133,7 @@ function Pick({
     <Foot>
       {children}
       <Act kind="main" disabled={picked === null} run={() => send(picked!)}>
-        {label === undefined ? '선택지를 고르세요' : `「${label}」로 결정`}
+        {label === undefined ? '하나를 선택하세요' : `「${label}」로 결정`}
       </Act>
     </Foot>
   );
@@ -154,7 +154,7 @@ function ApprovalBody({
     <Write
       label="거절"
       title="거절하는 이유"
-      hint="적으면 에이전트가 반영해 이어서 진행합니다."
+      hint="입력하면 에이전트가 반영해 이어서 진행합니다."
       kind="danger"
       optional
       sends={[{ label: '거절하기', run: (text) => send({ approved: false, comment: text === '' ? null : text }) }]}

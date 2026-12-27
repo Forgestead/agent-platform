@@ -242,9 +242,6 @@ a.usage:active {
   padding: 5px 14px;
   font-size: 15px;
 }
-.setting:has(> .asking) {
-  flex-wrap: wrap;
-}
 .switch {
   flex: none;
   position: relative;

@@ -139,11 +139,11 @@ export function ResearchChat({ project }: { readonly project: number }) {
               {items.length > 0 && items.at(-1)?.type !== 'new' && !items.some((i) => i.turn !== undefined && isLive(i.turn.status)) && (
                 <div className="actions end">
                   <Act
-                    ask="지금까지의 대화를 잊고 새로 시작할까요? 이전 메시지는 남습니다."
+                    ask="새 대화를 시작할까요? 지금까지의 내용은 이어지지 않고, 이전 메시지는 남습니다."
                     run={async () => {
                       await hub.act('research', 'POST', `${at}/chat/reset`);
                       await poll.reload();
-                      return '다음 메시지부터 새 대화입니다.';
+                      return '새 대화를 시작했습니다.';
                     }}
                   >
                     새 대화 시작

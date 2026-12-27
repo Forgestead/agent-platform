@@ -11,6 +11,14 @@ import { Write } from '../../ui/Sheet.tsx';
 type Move = 'approve' | 'pause' | 'resume' | 'skip' | 'close';
 
 const ISSUES: Readonly<Record<string, string>> = { RUNNING: '진행 중', DONE: '완료', SKIPPED: '건너뜀' };
+const DONE: Readonly<Record<Move | 'revise', string>> = {
+  approve: '승인했습니다. 첫 이슈부터 시작합니다.',
+  revise: '이슈를 다시 나눕니다.',
+  pause: '일시정지했습니다.',
+  resume: '이어서 진행합니다.',
+  skip: '이슈를 건너뛰었습니다.',
+  close: '계획을 닫았습니다.',
+};
 const STEPS = ['조사', '승인', '개발', '완료'] as const;
 const stepOf = (state: string): number =>
   state === 'REVIEW' ? 1 : state === 'RUNNING' || state === 'PAUSED' ? 2 : state === 'DONE' ? 3 : 0;
@@ -20,10 +28,10 @@ export function PlanScreen({ id }: { readonly id: number }) {
   const hub = useHub();
   const at = `/api/plans/${id}`;
   const poll = usePoll<Plan>(`plan:${id}`, () => hub.get('dev', at), 6000);
-  const post = async (what: string, fields: Readonly<Record<string, string>> = {}): Promise<string> => {
-    const res = okOrThrow(await hub.form<{ ok: boolean; result: string }>('dev', `${at}/${what}`, fields));
+  const post = async (what: Move | 'revise', fields: Readonly<Record<string, string>> = {}): Promise<string> => {
+    okOrThrow(await hub.form<{ ok: boolean; result: string }>('dev', `${at}/${what}`, fields));
     await poll.reload();
-    return res.result;
+    return DONE[what];
   };
   const move = (what: Move) => () => post(what);
   const p = poll.data;
@@ -51,12 +59,12 @@ export function PlanScreen({ id }: { readonly id: number }) {
                 {now?.session != null && (
                   <div className="actions">
                     <a className="btn main" href={href('dev', 'session', now.session.id)}>
-                      지금 이슈 보기
+                      진행 중인 이슈 보기
                     </a>
                   </div>
                 )}
                 {d.summary !== '' && (
-                  <Block title="이렇게 나눴습니다">
+                  <Block title="나눈 방법">
                     <Md text={d.summary} />
                   </Block>
                 )}
@@ -78,7 +86,7 @@ export function PlanScreen({ id }: { readonly id: number }) {
                 )}
                 {d.goal.trim() !== d.title && (
                   <Folds>
-                    <Fold title="처음에 적은 목표">
+                    <Fold title="입력한 목표">
                       <Md text={d.goal} />
                     </Fold>
                   </Folds>
@@ -99,7 +107,7 @@ export function PlanScreen({ id }: { readonly id: number }) {
         <Foot>
           <Write
             label="다시 나누기"
-            title="어떻게 바꿀까요?"
+            title="이슈 다시 나누기"
             placeholder="예: 2번과 3번을 하나로 합쳐 주세요"
             sends={[{ label: '다시 나누기', run: (opinion) => post('revise', { opinion }) }]}
           />
@@ -112,7 +120,8 @@ export function PlanScreen({ id }: { readonly id: number }) {
         <Foot>
           <Write
             label="다시 시도"
-            title="추가할 내용이 있으면 적으세요"
+            title="다시 시도"
+            placeholder="추가할 내용(선택)"
             kind="main"
             optional
             sends={[{ label: '다시 시도', run: (opinion) => post('revise', { opinion }) }]}
