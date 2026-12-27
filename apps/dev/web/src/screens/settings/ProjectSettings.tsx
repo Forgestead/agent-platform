@@ -19,6 +19,7 @@ type Values = {
   readonly docPaths?: string;
   readonly checkGate?: boolean;
   readonly conventions?: string;
+  readonly docLookupOff?: boolean;
 };
 
 const docText = (view: ProjectSettingsView) => (view.saved.docPaths ?? []).join('\n');
@@ -45,6 +46,8 @@ export function ProjectSettings({ path, reload }: { readonly path: string; reado
   /** 자동 검사(체크 상자 — 저장 전) */
   const [gate, setGate] = useState(false);
   const [conventions, setConventions] = useState('');
+  /** 공식 문서 조회(체크 상자 — 저장 전) */
+  const [lookup, setLookup] = useState(true);
   const [saving, setSaving] = useState(false);
   const seq = useRef(0);
   const box = useRef<HTMLElement>(null);
@@ -71,6 +74,7 @@ export function ProjectSettings({ path, reload }: { readonly path: string; reado
         setDocs(docText(v));
         setGate(v.saved.checkGate === true);
         setConventions(v.saved.conventions ?? '');
+        setLookup(v.saved.docLookupOff !== true);
       }
     },
     [path],
@@ -109,6 +113,7 @@ export function ProjectSettings({ path, reload }: { readonly path: string; reado
       ...(view !== null && docs !== docText(view) ? { docPaths: docs } : {}),
       ...(view !== null && gate !== (view.saved.checkGate === true) ? { checkGate: gate } : {}),
       ...(view !== null && conventions !== (view.saved.conventions ?? '') ? { conventions } : {}),
+      ...(view !== null && lookup !== (view.saved.docLookupOff !== true) ? { docLookupOff: !lookup } : {}),
     };
   };
 
@@ -189,6 +194,15 @@ export function ProjectSettings({ path, reload }: { readonly path: string; reado
         <span className="hint">
           Markdown 문서의 제목과 소제목으로 인덱스를 자동으로 만들고, 분석·수정·검증에서 관련 문서를 찾아 읽습니다 · 저장소 안의 폴더나
           파일, 이 PC의 폴더 · PC 폴더는 에이전트가 그 안의 모든 파일을 읽을 수 있습니다 · 구성 묶음에는 싣지 않습니다
+        </span>
+        <label htmlFor="psDocLookup">공식 문서 조회</label>
+        <label className="psChk">
+          <input type="checkbox" id="psDocLookup" checked={lookup} disabled={view === null} onChange={(e) => setLookup(e.target.checked)} />
+          설계와 수정에서 Context7 사용
+        </label>
+        <span className="hint">
+          <a href={appUrl(`/settings${sectionHash('mcp')}`)}>설정 → MCP</a>에서 Context7을 활성화했을 때만 동작합니다 · 검색어가 외부
+          서비스로 전송되므로 내용이 나가면 안 되는 저장소는 끄세요 · 구성 묶음에는 싣지 않습니다
         </span>
         <Conventions path={path} value={conventions} disabled={view === null} onChange={setConventions} />
         <label htmlFor="psMerge">병합 방식</label>

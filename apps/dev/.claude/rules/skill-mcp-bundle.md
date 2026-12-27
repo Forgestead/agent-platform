@@ -25,11 +25,11 @@ paths:
 | 라우트 파일                | API                                                             |
 |----------------------------|-----------------------------------------------------------------|
 | `http/skill-routes.ts`     | `/api/skills`, `/api/skills/delete`, `/api/skills/defaults`     |
-| `mcp-routes.ts`            | `/api/mcp-servers`, `/api/mcp-servers/delete`                   |
+| `mcp-routes.ts`            | `/api/mcp-servers`, `/api/mcp-servers/delete`, `/api/mcp-servers/context7/*` |
 | `bundle-routes.ts`         | `/api/bundle/export`, `/import`                                 |
 | `agent-settings-routes.ts` | `/api/agent-models`, `/api/agent-subagents`, `/api/agent-teams` |
 
-설정은 `config/mcp.ts` 의 `MCP_ENABLED`, `MCP_AGENT_ENABLED` 다.
+설정은 `config/mcp.ts` 의 `MCP_ENABLED`, `MCP_AGENT_ENABLED` 와 `config/context7.ts` 의 `CONTEXT7_*` 다.
 
 ## 스킬
 
@@ -267,3 +267,15 @@ MCP 설정의 `${ENV}` 는 Claude Code 가 치환한다.
 토큰은 설정에 쓰지 말고 환경으로 넘긴다.
 
 Windows 에서 npx 기반 MCP 는 `cmd /c npx …` 로 감싼다.
+
+## 기본 제공 서버: Context7
+
+라이브러리 공식 문서를 찾아보는 외부 MCP 서버다(3.31.0). 기본은 꺼짐이다.
+
+- `mcp/context7.ts` 가 스위치, 키, 이번 달 조회 수를 맡는다. 값은 `.env` 에 두고 재시작 없이 바뀐다.
+- 이슈의 설계와 수정에만 싣는다. `issue/doc-lookup.ts` 가 실행마다 `RunRequest.extraMcp` 로 준다.
+  검증, PR 리뷰, 조사, 작업 공간에는 싣지 않는다.
+- 나가는 검색어는 호출 전에 `mcp/outgoing-check.ts` 로 검사하고, 보낸 것과 막은 것을 활동 로그에 남긴다.
+- 이슈 하나에 `CALLS_PER_ISSUE` 회까지만 보낸다. 재시작하면 다시 센다.
+- 라이브러리와 버전은 `skill/libraries.ts` 가 빌드 파일에서 읽는다. 볼 문서를 정해 둔 것은 `docsId` 가 있다.
+- 연결 실패와 오류 답은 `agent/claude/mcp-watch.ts` 가 스트림에서 찾아 활동 로그에 남긴다.

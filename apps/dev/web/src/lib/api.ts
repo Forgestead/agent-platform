@@ -20,6 +20,7 @@ import type {
   AgentModelsInfo,
   AutomationReadiness,
   BundleImportResult,
+  Context7View,
   ConventionDraftView,
   DoctorReport,
   GitHubConnectionCheck,
@@ -372,6 +373,13 @@ export const api = {
     list: () => getJson<McpServerList>('/api/mcp-servers'),
     save: (m: Readonly<Record<string, string | boolean>>) => postForm<ActionResult>('/api/mcp-servers', m),
     remove: (name: string) => postForm<ActionResult>('/api/mcp-servers/delete', { name }),
+    /** 기본 제공 서버. 키 값은 보내기만 하고 돌려받지 않는다. */
+    context7: {
+      view: () => getJson<Context7View>('/api/mcp-servers/context7'),
+      setEnabled: (on: boolean) => postForm<ActionResult>('/api/mcp-servers/context7/enabled', { on }),
+      saveKey: (key: string) => postForm<ActionResult>('/api/mcp-servers/context7/key', { key }),
+      removeKey: () => postForm<ActionResult>('/api/mcp-servers/context7/key/delete'),
+    },
   },
   importBundle: (json: unknown) => postJson<BundleImportResult>('/api/bundle/import', json),
   maintain: {

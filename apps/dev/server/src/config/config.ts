@@ -8,6 +8,7 @@ import type { PeerOptions } from '@forgestead/agent-core/platform/peers.ts';
 import { detectRunMode, type RunMode } from '@forgestead/agent-core/platform/run-mode.ts';
 
 import { APP_VERSION, DEFAULT_PORT } from '../app-info.ts';
+import { type Context7Config, context7Config } from './context7.ts';
 import { type GitHubConfig, githubConfig } from './github.ts';
 import { type IssueConfig, issueConfig, parseBool, parseCount } from './issue.ts';
 import { type MaintainConfig, maintainConfig } from './maintain.ts';
@@ -34,6 +35,7 @@ export interface AppConfig {
   readonly workspace: WorkspaceConfig;
   readonly maintain: MaintainConfig;
   readonly mcp: McpConfig;
+  readonly context7: Context7Config;
   readonly usage: UsageConfig;
   /** 떠 있는 플랫폼 찾기(`FORGESTEAD_RUN_DIR`, `FORGESTEAD_PEERS` — research·video 와 같은 키). 상단바의 전환 메뉴가 쓴다. */
   readonly peers: PeerOptions;
@@ -90,6 +92,7 @@ export function loadConfig(osEnv: EnvMap, fileEnv: ReadonlyMap<string, string>, 
     workspace: workspaceConfig(get),
     maintain: maintainConfig(get),
     mcp: mcpConfig(get),
+    context7: context7Config(get),
     usage: usageConfig(get),
     peers: peersConfig(get),
   };

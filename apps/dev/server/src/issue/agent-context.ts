@@ -153,6 +153,7 @@ export class AgentContext {
       log.warn(`작업트리 정리 실패 ${sessionRef(s)}: ${errorText(e)}`);
     }
     this.d.gate.forget(s);
+    this.d.lookup.forget(s);
     await this.d.docs.remove(s.projectPath, s.issueNumber);
   }
 
@@ -197,6 +198,7 @@ export class AgentContext {
             this.killIfAbortRequested(id, sessionId);
           },
           stage: fixStage ? 'FIX' : 'ANALYZE',
+          extraMcp: await this.d.lookup.forRun(s, this.dirOf(s)),
         },
         (request) => agent.run(request),
       );

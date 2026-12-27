@@ -5,6 +5,7 @@ import type { IssueConfig } from '../config/issue.ts';
 import type { Alerts } from '../ops/alerts.ts';
 import type { AgentModels } from '../setting/agent-settings.ts';
 import type { IssueAutomation } from './automation.ts';
+import type { DocLookup } from './doc-lookup.ts';
 import type { IssueDocs } from './docs.ts';
 import type { IssueEventBus } from './event-bus.ts';
 import type { IssueGate } from './gate.ts';
@@ -96,6 +97,7 @@ export interface IssueAgentDeps {
   readonly gate: Pick<IssueGate, 'on' | 'runChecks' | 'tools' | 'forget'>;
   readonly refs: IssueReferences;
   readonly docs: IssueDocs;
+  readonly lookup: Pick<DocLookup, 'on' | 'forRun' | 'forget'>;
   readonly projects: IssueProjects;
   readonly notifier: IssueNotifier;
   readonly prompts: IssuePrompts;

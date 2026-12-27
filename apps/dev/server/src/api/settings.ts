@@ -185,6 +185,21 @@ export interface McpServerList {
   readonly servers: readonly McpServerView[];
 }
 
+/** `GET /api/mcp-servers/context7`: 기본 제공 서버의 상태. 키 값은 싣지 않는다. */
+export interface Context7View {
+  readonly enabled: boolean;
+  /** OS 환경변수로 준 값이라 화면에서 바꿀 수 없다. */
+  readonly enabledFixed: boolean;
+  readonly hasKey: boolean;
+  readonly keyFixed: boolean;
+  /** `MCP_ENABLED`. 꺼져 있으면 Context7 도 쓰지 않는다. */
+  readonly mcpEnabled: boolean;
+  /** 같은 이름으로 직접 등록한 서버가 있다. */
+  readonly registered: boolean;
+  /** 이번 달에 보낸 조회 수. */
+  readonly calls: number;
+}
+
 /** `POST /api/bundle/import` */
 export interface BundleImportResult {
   readonly ok: boolean;
@@ -214,6 +229,8 @@ export interface ProjectSettingsValues extends ProjectBranchSettings {
   readonly docPaths?: readonly string[];
   /** 검사 관문. 켰을 때만 저장한다(없으면 꺼짐). 구성 묶음에 싣지 않는다. */
   readonly checkGate?: boolean;
+  /** 공식 문서 조회(Context7)를 이 프로젝트에서 끔. 껐을 때만 저장한다. 구성 묶음에 싣지 않는다. */
+  readonly docLookupOff?: boolean;
   /** 코드 관례(Markdown). 이슈 에이전트와 리뷰어의 프롬프트에 그대로 싣는다. 구성 묶음에 싣지 않는다. */
   readonly conventions?: string;
 }

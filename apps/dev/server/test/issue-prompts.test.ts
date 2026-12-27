@@ -127,10 +127,12 @@ describe('참고 문서가 있는 분석', () => {
       createdAt: '',
       state: 'open',
     };
-    const p = prompts.analyzePrompt(is, [], true);
+    const p = prompts.analyzePrompt(is, [], { docs: true });
     expect(p.indexOf('\n## 근거 문서\n')).toBeGreaterThan(p.indexOf('\n## 검증 방법\n'));
     expect(p.indexOf('\n## 확인 필요\n')).toBeGreaterThan(p.indexOf('\n## 근거 문서\n'));
     expect(prompts.analyzePrompt(is, [])).not.toContain('근거 문서');
+    expect(p).not.toContain('공식 문서');
+    expect(prompts.analyzePrompt(is, [], { lookup: true })).toContain('## 근거 문서\n(조회해서 설계에 반영한 공식 문서의');
     // 답이 필요 없는 질문이 남으면 설계 확인 자동과 자동화 추천이 그 설계안을 세지 않는다
     expect(p).toContain('대상 브랜치는 플랫폼이 정하므로 묻지 않기');
   });

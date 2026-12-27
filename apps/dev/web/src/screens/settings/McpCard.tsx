@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { api } from '../../lib/api.ts';
 import { Pulse } from '../../ui/icons.tsx';
 import { toast } from '../../ui/toast.tsx';
+import { Context7Box } from './Context7Box.tsx';
 
 /**
  * MCP 서버 카드: 사용자 정의 MCP 서버(원격 http·sse / 로컬 stdio) 등록·수정·삭제. 저장 즉시 다음 에이전트 실행부터 반영된다.
@@ -112,6 +113,7 @@ export function McpCard({ reload, onChanged }: { readonly reload: number; readon
         </span>
         MCP 서버
       </h2>
+      <Context7Box reload={reload} />
       <div className="sec" style={{ margin: '2px 0 6px' }}>
         <span>사용자 정의 MCP 서버</span>
         <button type="button" className="btn sm" onClick={() => edit(null)}>
