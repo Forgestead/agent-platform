@@ -1,208 +1,180 @@
 import { useEffect, useState } from 'react';
 
-import { HubRequestError } from '../../lib/hub.ts';
+import { clip, isLive } from '../../lib/format.ts';
 import { usePoll } from '../../lib/poll.ts';
 import {
-  jobItem,
+  type Claim,
+  type ClaimCheck,
+  claimLines,
+  decisionsOf,
+  jobRow,
   type LabApproval,
   type LabLoop,
   type LabRecap,
   type LabStatus,
   type LabTask,
-  type LabTaskDetail,
   loopBadge,
+  progressNumbers,
   recapLines,
   type ResearchJob,
-  roleName,
+  type ResearchOverview,
+  STAGES,
   taskBadge,
   taskLive,
 } from '../../lib/research.ts';
 import { href } from '../../lib/route.ts';
+import { Fold, Folds, Steps } from '../../ui/Decide.tsx';
 import { useHub } from '../../ui/hub-context.tsx';
-import { LongMd, Md, Proposal } from '../../ui/Md.tsx';
-import { Act, Badge, Blank, Head, Loaded, Note, Row, Section } from '../../ui/parts.tsx';
-import { RunRow, TaskCard, TaskSteps } from './team.tsx';
+import { Icon } from '../../ui/icons.tsx';
+import { Act, Badge, Loaded, Note, Row, Section } from '../../ui/parts.tsx';
 
 interface OverviewData {
+  readonly ov: ResearchOverview;
   readonly status: LabStatus;
+  readonly jobs: readonly ResearchJob[];
   readonly tasks: readonly LabTask[];
   readonly approvals: readonly LabApproval[];
-  readonly jobs: readonly ResearchJob[];
-  /** 자동 진행이 없는 옛 연구 플랫폼(0.25.0 보다 앞)이면 null */
+  /** 아래는 옛 연구 플랫폼이나 기준 문서가 없는 연구에 없을 수 있다 */
   readonly loop: LabLoop | null;
+  readonly claims: readonly Claim[];
+  readonly check: ClaimCheck | null;
 }
 
-/** 끝난 작업을 접지 않고 보이는 수 */
-const DONE_SHOWN = 2;
-
-/** 현황: 결정할 일, 자동 진행, 작업, 실행 중인 일, 최근 완료 */
+/** 현황: 정할 것, 어디까지 왔는지, 주장마다 어떤 상태인지, 지금 하는 일. 끝난 일은 접는다 */
 export function Overview({ project, closed }: { readonly project: number; readonly closed: boolean }) {
   const hub = useHub();
-  const at = `/api/projects/${project}/harness`;
+  const base = `/api/projects/${project}`;
+  const at = `${base}/harness`;
   const poll = usePoll<OverviewData>(
     `overview:${project}`,
     async () => {
-      const [status, jobs] = await Promise.all([
-        hub.get<LabStatus>('research', at),
-        hub.get<readonly ResearchJob[]>('research', `/api/projects/${project}/jobs?limit=40`),
+      const get = <T,>(path: string): Promise<T> => hub.get<T>('research', path);
+      const or = <T,>(path: string, none: T): Promise<T> => get<T>(path).catch(() => none);
+      const [ov, status, jobs, check] = await Promise.all([
+        get<ResearchOverview>(`${base}/overview`),
+        get<LabStatus>(at),
+        get<readonly ResearchJob[]>(`${base}/jobs?limit=20`),
+        or<ClaimCheck | null>(`${base}/claim-check`, null),
       ]);
-      const [tasks, approvals, loop] = status.enabled
+      const [tasks, approvals, loop, claims] = status.enabled
         ? await Promise.all([
-            hub.get<readonly LabTask[]>('research', `${at}/tasks`),
-            hub.get<readonly LabApproval[]>('research', `${at}/approvals`),
-            hub.get<LabLoop>('research', `${at}/loop`).catch((e: unknown) => {
-              if (e instanceof HubRequestError && e.status === 404) {
-                return null;
-              }
-              throw e;
-            }),
+            get<readonly LabTask[]>(`${at}/tasks`),
+            get<readonly LabApproval[]>(`${at}/approvals`),
+            or<LabLoop | null>(`${at}/loop`, null),
+            or<readonly Claim[]>(`${at}/claims`, []),
           ])
-        : [[], [], null];
-      return { status, tasks, approvals, jobs, loop };
+        : [[], [], null, []];
+      return { ov, status, jobs, tasks, approvals, loop, claims, check };
     },
-    (d) => (d?.status.managerBusy === true || d?.tasks.some((t) => taskLive(t.state)) === true ? 4000 : 8000),
+    (d) => (d?.status.managerBusy === true || d?.tasks.some((t) => taskLive(t.state)) === true ? 6000 : 12_000),
   );
   return (
     <main>
       <Loaded from={poll}>
-        {({ status, tasks, approvals, jobs, loop }) => {
-          const pending = approvals.filter((a) => a.state === 'PENDING');
+        {({ ov, status, jobs, tasks, approvals, loop, claims, check }) => {
+          const { stage, question } = ov.project;
+          const decisions = closed ? [] : decisionsOf(project, stage, { asks: check?.asks ?? [], approvals, waiting: ov.waiting });
+          const step = STAGES.findIndex(([id]) => id === stage);
+          const lines = claimLines(claims, check);
           const ended = tasks.filter((t) => !taskLive(t.state));
-          const shown = [...tasks.filter((t) => taskLive(t.state)), ...ended.slice(0, DONE_SHOWN)];
-          const items = jobs.map((j) => jobItem(j, ''));
-          const live = items.filter((i) => i.tone === 'run');
-          const rest = items.filter((i) => i.tone !== 'run');
-          const row = (i: (typeof items)[number]) => (
-            <Row key={i.key} href={i.href} title={i.title} meta={i.meta} label={i.label} tone={i.tone} at={i.at} />
+          const past = jobs.filter((j) => !isLive(j.status));
+          const task = (t: LabTask) => (
+            <Row
+              key={`t${t.id}`}
+              href={href('research', project, 'task', t.id)}
+              title={t.title}
+              label={t.stateLabel}
+              tone={taskBadge(t)}
+              at={t.updatedAt}
+            />
           );
-          const card = (t: LabTask) => <TaskCard key={t.id} project={project} t={t} />;
           return (
             <>
               {closed && <Note>닫은 연구입니다. 기록을 읽을 수만 있습니다. 다시 열기는 PC에서 할 수 있습니다.</Note>}
-              {!closed && pending.length > 0 && (
-                <Section title="결정할 일" count={pending.length}>
-                  {pending.map((a) => (
-                    <ApprovalCard key={a.id} a={a} path={`${at}/approvals/${a.id}`} reload={poll.reload} />
+              {!closed && (
+                <Section title={decisions.length === 0 ? '지금 결정할 것이 없습니다' : `결정할 것 ${decisions.length}`}>
+                  {decisions.map((d, i) => (
+                    <a key={d.href} className={i === 0 ? 'todo-first' : 'row'} href={d.href}>
+                      <span className="row-main">
+                        <span className="todo-ask">{d.tag}</span>
+                        <strong className="row-title">{d.question}</strong>
+                        <small className="row-meta two">{d.note}</small>
+                      </span>
+                      {i === 0 ? <span className="btn main">판단하기</span> : <Icon name="chevron" className="chevron" />}
+                    </a>
                   ))}
                 </Section>
               )}
-              {!closed && <Recap path={`${at}/visit`} />}
+              <Section title="연구 과정" aside={<span className="muted">{`${STAGES.length}단계 중 ${step + 1}단계`}</span>}>
+                <div className="card">
+                  <p className="stage-now">{STAGES[step]?.[1] ?? stage}</p>
+                  <Steps steps={STAGES.map(([, label]) => label)} step={step} />
+                  <ul className="numbers">
+                    {progressNumbers(ov.counts, claims).map((n) => (
+                      <li key={n.label}>
+                        <b>
+                          {n.value}
+                          <small>{n.of}</small>
+                        </b>
+                        {n.label}
+                      </li>
+                    ))}
+                  </ul>
+                  {question !== null && <p className="card-note">{clip(question, 120)}</p>}
+                </div>
+              </Section>
+              {lines.length > 0 && (
+                <Section title="주장 한눈에 보기">
+                  <ul className="claims">
+                    {lines.map((c) => (
+                      <li key={c.id}>
+                        <span>
+                          <b>{c.name}</b>
+                          {c.meaning !== '' && <small>{c.meaning}</small>}
+                        </span>
+                        <Badge tone={c.tone}>{c.label}</Badge>
+                      </li>
+                    ))}
+                  </ul>
+                </Section>
+              )}
               {!status.enabled && status.reason !== null && <Note>{status.reason}</Note>}
-              {!closed && loop !== null && <LoopCard loop={loop} project={project} path={`${at}/loop`} reload={poll.reload} />}
-              {shown.length > 0 && (
-                <Section title="작업">
-                  {shown.map(card)}
-                  {ended.length > DONE_SHOWN && (
-                    <details>
-                      <summary>끝난 작업 {ended.length - DONE_SHOWN}건 더 보기</summary>
-                      {ended.slice(DONE_SHOWN).map(card)}
-                    </details>
-                  )}
+              {!closed && (loop !== null || jobs.length > past.length || ended.length < tasks.length) && (
+                <Section title="지금 하는 일">
+                  {tasks.filter((t) => taskLive(t.state)).map(task)}
+                  {jobs
+                    .filter((j) => isLive(j.status) && !j.kind.startsWith('H_'))
+                    .map((j) => (
+                      <Row key={`j${j.id}`} {...jobRow(j)} />
+                    ))}
+                  {loop !== null && <Loop loop={loop} path={`${at}/loop`} reload={poll.reload} />}
                 </Section>
               )}
-              {live.length > 0 && (
-                <Section title="실행 중" count={live.length}>
-                  {live.map(row)}
-                </Section>
-              )}
-              {rest.length > 0 && <Section title="최근 완료">{rest.map(row)}</Section>}
-              {jobs.length === 0 && tasks.length === 0 && pending.length === 0 && (
-                <Blank icon="list">「대화」에서 요청하거나 에이전트가 진행하는 일이 여기에 나옵니다.</Blank>
-              )}
+              {!closed && <Recap path={`${at}/visit`} />}
+              <Folds>
+                {ov.findings.length > 0 && (
+                  <Fold title={`발견 ${ov.findings.length}개`}>
+                    <ul>
+                      {ov.findings.slice(0, 20).map((f) => (
+                        <li key={f.id}>{f.text}</li>
+                      ))}
+                    </ul>
+                  </Fold>
+                )}
+                {ended.length > 0 && <Fold title={`끝난 작업 ${ended.length}건`}>{ended.map(task)}</Fold>}
+                {past.length > 0 && (
+                  <Fold title="최근 기록">
+                    {past.map((j) => (
+                      <Row key={j.id} {...jobRow(j)} />
+                    ))}
+                  </Fold>
+                )}
+              </Folds>
             </>
           );
         }}
       </Loaded>
     </main>
-  );
-}
-
-function ApprovalCard({ a, path, reload }: { readonly a: LabApproval; readonly path: string; readonly reload: () => Promise<void> }) {
-  const hub = useHub();
-  const [comment, setComment] = useState('');
-  const [choice, setChoice] = useState<number | null>(null);
-  const options = a.options ?? [];
-  const decide = async (approved: boolean): Promise<string> => {
-    await hub.act('research', 'POST', path, {
-      approved,
-      comment: comment.trim() === '' ? null : comment.trim(),
-      ...(approved && choice !== null ? { choice } : {}),
-    });
-    await reload();
-    return approved ? (options.length > 0 ? '저장했습니다.' : '승인했습니다.') : '거절했습니다.';
-  };
-  return (
-    <div className="card wait">
-      <p className="card-title">
-        {a.title} <Badge tone="wait">{a.kindLabel}</Badge>
-      </p>
-      <p>{a.reason}</p>
-      <Proposal text={a.proposal} />
-      <Brief a={a} />
-      {options.map((o, i) => (
-        <label className="check" key={o.label}>
-          <input type="radio" name={`a${a.id}`} checked={choice === i} onChange={() => setChoice(i)} />
-          <span>
-            <b>{o.label}</b>
-            <br />
-            <span className="muted">{o.effect}</span>
-          </span>
-        </label>
-      ))}
-      <label className="field">
-        의견(선택)
-        <input value={comment} onChange={(e) => setComment(e.target.value)} />
-      </label>
-      <div className="actions">
-        <Act
-          kind="main"
-          disabled={options.length > 0 && choice === null}
-          ask={options.length > 0 ? '이대로 결정할까요?' : '이 제안을 승인할까요?'}
-          run={() => decide(true)}
-        >
-          {options.length > 0 ? '결정' : '승인'}
-        </Act>
-        {options.length === 0 && (
-          <Act kind="danger" ask="이 제안을 거절할까요?" run={() => decide(false)}>
-            거절
-          </Act>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/** 정하기 전에 볼 자료. 그림과 원본 파일은 PC 에서 본다 */
-function Brief({ a }: { readonly a: LabApproval }) {
-  if (a.briefState === 'WRITING') {
-    return <p className="muted">확인 자료를 준비하고 있습니다.</p>;
-  }
-  const b = a.brief;
-  return b == null ? null : (
-    <details>
-      <summary>확인 자료 보기</summary>
-      <p>
-        <b>무엇을 정하나요</b>
-        <br />
-        {b.plain}
-      </p>
-      <p>
-        <b>왜 지금 정하나요</b>
-        <br />
-        {b.why}
-      </p>
-      <p>
-        <b>가장 약한 점</b>
-        <br />
-        {b.weakest}
-      </p>
-      <b>심사자가 물을 만한 것</b>
-      <ul>
-        {b.questions.map((q) => (
-          <li key={q}>{q}</li>
-        ))}
-      </ul>
-    </details>
   );
 }
 
@@ -230,7 +202,7 @@ function Recap({ path }: { readonly path: string }) {
   return (
     <Section title="지난번 이후" aside={<Act run={done}>확인했습니다</Act>}>
       <div className="card">
-        <ul>
+        <ul className="plain">
           {recapLines(recap).map((l, i) => (
             <li key={i}>{l}</li>
           ))}
@@ -240,18 +212,8 @@ function Recap({ path }: { readonly path: string }) {
   );
 }
 
-/** 자동 진행: 지금 하는 일, 다음 할 일, 시작과 일시정지. 한도와 시간대는 PC 의 프로젝트 설정에서 바꾼다 */
-function LoopCard({
-  loop,
-  project,
-  path,
-  reload,
-}: {
-  readonly loop: LabLoop;
-  readonly project: number;
-  readonly path: string;
-  readonly reload: () => Promise<void>;
-}) {
+/** 자동 진행 한 묶음: 상태, 이유나 다음 할 일 한 줄, 시작과 일시정지. 한도와 시간대는 PC 의 프로젝트 설정에서 바꾼다 */
+function Loop({ loop, path, reload }: { readonly loop: LabLoop; readonly path: string; readonly reload: () => Promise<void> }) {
   const hub = useHub();
   const badge = loopBadge(loop);
   const act = async (what: string, body: unknown, done: string): Promise<string> => {
@@ -259,126 +221,32 @@ function LoopCard({
     await reload();
     return done;
   };
-  const now = loop.current;
+  const line =
+    loop.current?.state === 'CHOOSING'
+      ? '다음 할 일을 정하는 중입니다.'
+      : (loop.hold?.text ?? (loop.next.length > 0 ? `다음: ${loop.next.join(', ')}` : (loop.current?.reason ?? '')));
   return (
-    <Section title="자동 진행">
-      <div className="card">
-        <p className="card-title">
-          오늘 {loop.usedToday}/{loop.dailyRounds}회 <Badge tone={badge.tone}>{badge.label}</Badge>
-        </p>
-        {now?.state === 'CHOOSING' && <p className="working">다음 할 일을 정하는 중</p>}
-        {now?.tasks.map((t) => (
-          <p key={t.id}>
-            <a href={href('research', project, 'task', t.id)}>{t.title}</a>
-          </p>
-        ))}
-        {now !== null && now.reason !== '' && <p className="muted">{now.reason}</p>}
-        {loop.hold !== null && <p className="muted">{loop.hold.text}</p>}
-        {loop.next.length > 0 && <p className="muted">다음 할 일: {loop.next.join(', ')}</p>}
-        <div className="actions">
-          {loop.mode === 'ON' ? (
-            <Act
-              ask={
-                loop.activeRuns > 0
-                  ? `새 작업을 시작하지 않게 할까요? 실행 중인 실험 ${loop.activeRuns}개는 끝까지 실행합니다.`
-                  : '새 작업을 시작하지 않게 할까요?'
-              }
-              run={() => act('pause', { stopRuns: false }, '일시정지했습니다.')}
-            >
-              일시정지
-            </Act>
-          ) : (
-            <Act kind="main" run={() => act('start', {}, '자동 진행을 시작했습니다.')}>
-              {loop.mode === 'OFF' ? '시작' : '재개'}
-            </Act>
-          )}
-        </div>
-      </div>
-    </Section>
-  );
-}
-
-export function LabTaskScreen({ project, id }: { readonly project: number; readonly id: number }) {
-  const hub = useHub();
-  const at = `/api/projects/${project}/harness`;
-  const poll = usePoll<LabTaskDetail>(
-    `task:${project}:${id}`,
-    () => hub.get('research', `${at}/tasks/${id}`),
-    (d) => (d === null || taskLive(d.task.state) ? 4000 : null),
-  );
-  const task = poll.data?.task ?? null;
-  return (
-    <>
-      <Head title={task === null ? '작업' : `작업(${roleName(task.role)})`} back={href('research', project)}>
-        {task !== null && <Badge tone={taskBadge(task)}>{task.stateLabel}</Badge>}
-      </Head>
-      <main>
-        <Loaded from={poll}>
-          {({ task: t, reports, runs }) => (
-            <>
-              <h2 className="title">{t.title}</h2>
-              <TaskSteps t={t} />
-              {t.note !== undefined && <p className="muted">{t.note}</p>}
-              {t.error !== null && <Note tone="fail">{t.error}</Note>}
-              {t.prUrl !== null && (
-                <p className="links">
-                  <a href={t.prUrl} target="_blank" rel="noreferrer">
-                    PR 보기
-                  </a>
-                </p>
-              )}
-              <Section title="목표">
-                <Md text={t.goal} />
-                <p className="muted">끝났다고 볼 기준: {t.acceptance}</p>
-              </Section>
-              {t.submission !== null && (
-                <Section title={`제출(${t.iteration}회차)`}>
-                  <LongMd text={[t.submission.summary, t.submission.notes].filter((x) => x.trim() !== '').join('\n\n')} open={2500} />
-                  {t.submission.files.length > 0 && <p className="muted">파일: {t.submission.files.join(', ')}</p>}
-                </Section>
-              )}
-              {runs.length > 0 && (
-                <Section title="이 작업의 실험">
-                  {runs.map((r) => (
-                    <RunRow key={r.id} r={r} path={`${at}/runs/${r.id}`} reload={poll.reload} />
-                  ))}
-                </Section>
-              )}
-              {reports.length > 0 && (
-                <Section title="검증">
-                  {[...reports].reverse().map((r) => (
-                    <div className="card" key={r.id}>
-                      <p className="card-title">
-                        {r.iteration}회차{' '}
-                        <Badge tone={r.verdict === 'pass' ? 'done' : 'fail'}>{r.verdict === 'pass' ? '통과' : '수정 필요'}</Badge>
-                      </p>
-                      <Md text={r.summary} />
-                      {r.issues.map((i) => (
-                        <p key={i.id}>
-                          <b>{i.id}</b> {i.file}: {i.observed} {i.request}
-                        </p>
-                      ))}
-                    </div>
-                  ))}
-                </Section>
-              )}
-              {taskLive(t.state) && (
-                <Act
-                  kind="danger"
-                  ask="이 작업을 취소할까요?"
-                  run={async () => {
-                    await hub.act('research', 'POST', `${at}/tasks/${id}/cancel`);
-                    await poll.reload();
-                    return '작업을 취소했습니다.';
-                  }}
-                >
-                  작업 취소
-                </Act>
-              )}
-            </>
-          )}
-        </Loaded>
-      </main>
-    </>
+    <div className="card">
+      <p className="card-title">
+        자동 진행 <Badge tone={badge.tone}>{badge.label}</Badge>
+      </p>
+      <p className="muted">
+        오늘 {loop.usedToday}/{loop.dailyRounds}회. {line}
+      </p>
+      {loop.mode === 'ON' ? (
+        <Act
+          ask={
+            loop.activeRuns > 0
+              ? `새 작업을 시작하지 않게 할까요? 실행 중인 실험 ${loop.activeRuns}개는 끝까지 실행합니다.`
+              : '새 작업을 시작하지 않게 할까요?'
+          }
+          run={() => act('pause', { stopRuns: false }, '일시정지했습니다.')}
+        >
+          일시정지
+        </Act>
+      ) : (
+        <Act run={() => act('start', {}, '자동 진행을 시작했습니다.')}>{loop.mode === 'OFF' ? '시작' : '재개'}</Act>
+      )}
+    </div>
   );
 }

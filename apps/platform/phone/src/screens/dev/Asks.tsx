@@ -8,7 +8,7 @@ import { usePoll } from '../../lib/poll.ts';
 import { go, href } from '../../lib/route.ts';
 import { Composer, Turn, useStickToEnd } from '../../ui/Chat.tsx';
 import { useHub } from '../../ui/hub-context.tsx';
-import { Act, Blank, Head, Loaded, Row } from '../../ui/parts.tsx';
+import { Act, Empty, Head, Loaded, More, Row } from '../../ui/parts.tsx';
 import { Timeline, useEvents } from '../../ui/Timeline.tsx';
 import { useDevDetail } from './detail.ts';
 
@@ -20,18 +20,13 @@ export function Asks() {
   const hub = useHub();
   const list = usePoll<AskList>('asks', () => hub.get('dev', ASKS_PATH), 8000);
   return (
-    <>
-      <div className="actions top">
-        <a className="btn main" href="#/dev/ask/new">
-          새 질문
-        </a>
-      </div>
-      <Loaded from={list}>
-        {(d) =>
-          d.threads.length === 0 ? (
-            <Blank icon="chat">아직 질문이 없습니다. 코드에 대해 물으면 Claude가 저장소를 읽고 답합니다.</Blank>
-          ) : (
-            d.threads.map((t) => (
+    <Loaded from={list}>
+      {(d) =>
+        d.threads.length === 0 ? (
+          <Empty>아직 조사가 없습니다. 코드에 대해 물으면 Claude가 저장소를 읽고 답합니다.</Empty>
+        ) : (
+          <More items={d.threads}>
+            {(t) => (
               <Row
                 key={t.id}
                 href={href('dev', 'ask', t.id)}
@@ -42,11 +37,11 @@ export function Asks() {
                 {...askState(t.state)}
                 at={t.updatedAt}
               />
-            ))
-          )
-        }
-      </Loaded>
-    </>
+            )}
+          </More>
+        )
+      }
+    </Loaded>
   );
 }
 
@@ -60,7 +55,7 @@ export function NewAsk() {
   const [model, setModel] = useState('');
   return (
     <>
-      <Head title="새 질문" back="#/dev/asks" />
+      <Head title="새 조사" back="#/dev/talks" />
       <main>
         <Loaded from={options}>
           {(d) => (
@@ -133,7 +128,7 @@ export function AskScreen({ id }: { readonly id: number }) {
   const liveEvents = poll.data?.eventIds[items.length - 1];
   return (
     <>
-      <Head title={clip(items[0]?.question ?? '질문', 30)} back="#/dev/asks" />
+      <Head title={clip(items[0]?.question ?? '질문', 30)} back="#/dev/talks" />
       <main>
         <Loaded from={poll}>
           {() =>

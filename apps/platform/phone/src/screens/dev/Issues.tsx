@@ -1,86 +1,11 @@
 import { useState } from 'react';
 
-import {
-  type DevOverview,
-  type DevSession,
-  issueAction,
-  type IssueProjects,
-  type OpenIssues,
-  OVERVIEW_PATH,
-  repoName,
-  sessionRef,
-  stateName,
-  stateTone,
-} from '../../lib/dev.ts';
+import { issueAction, type IssueProjects, type OpenIssues, repoName } from '../../lib/dev.ts';
 import { okOrThrow } from '../../lib/hub.ts';
 import { usePoll } from '../../lib/poll.ts';
 import { go, href } from '../../lib/route.ts';
 import { useHub } from '../../ui/hub-context.tsx';
-import { Act, Badge, Blank, Empty, Head, Loaded, Note, Row, Section } from '../../ui/parts.tsx';
-
-const rowOf = (s: DevSession) => (
-  <Row
-    key={s.id}
-    href={href('dev', 'session', s.id)}
-    title={s.issueTitle ?? '(제목 없음)'}
-    meta={sessionRef(s)}
-    label={stateName(s.state)}
-    tone={stateTone(s.state)}
-    at={s.updatedAt}
-  />
-);
-
-export function Issues() {
-  const hub = useHub();
-  const ov = usePoll<DevOverview>('issues', () => hub.get('dev', OVERVIEW_PATH), 6000);
-  return (
-    <>
-      <div className="actions top">
-        <a className="btn main" href="#/dev/start">
-          이슈 맡기기
-        </a>
-        <a className="btn plain" href="#/dev/new">
-          새 이슈
-        </a>
-        <Act
-          run={async () => {
-            const res = await hub.form<{ result: string }>('dev', '/api/issues-command', { cmd: '스캔' });
-            await ov.reload();
-            return res.result;
-          }}
-        >
-          이슈 스캔
-        </Act>
-      </div>
-      <Loaded from={ov}>
-        {(d) => {
-          const waiting = d.sessions.filter((s) => s.waiting);
-          const active = d.sessions.filter((s) => s.active && !s.waiting);
-          const ended = d.sessions.filter((s) => !s.active && !s.waiting);
-          return (
-            <>
-              {!d.enabled && <Note tone="wait">이슈 에이전트가 중지되어 있습니다. PC에서 실행하세요.</Note>}
-              {waiting.length > 0 && (
-                <Section title="확인할 일" count={waiting.length}>
-                  {waiting.map(rowOf)}
-                </Section>
-              )}
-              {active.length > 0 && (
-                <Section title="실행 중" count={active.length}>
-                  {active.map(rowOf)}
-                </Section>
-              )}
-              {ended.length > 0 && <Section title="완료">{ended.slice(0, 20).map(rowOf)}</Section>}
-              {d.sessions.length === 0 && (
-                <Blank icon="dev">맡긴 이슈가 없습니다. 「이슈 맡기기」에서 열린 이슈를 선택하면 Claude가 PR까지 만듭니다.</Blank>
-              )}
-            </>
-          );
-        }}
-      </Loaded>
-    </>
-  );
-}
+import { Act, Badge, Blank, Empty, Head, Loaded, Note, Row } from '../../ui/parts.tsx';
 
 /** 열린 이슈를 골라 에이전트에게 맡긴다 */
 export function StartIssue({ project }: { readonly project: string | null }) {
@@ -96,6 +21,9 @@ export function StartIssue({ project }: { readonly project: string | null }) {
               <a className="btn plain" href="#/dev/repos">
                 대상 저장소 변경
               </a>
+              <Act run={async () => (await hub.form<{ result: string }>('dev', '/api/issues-command', { cmd: '스캔' })).result}>
+                이슈 스캔
+              </Act>
             </div>
           </>
         ) : (

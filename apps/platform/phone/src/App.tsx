@@ -69,6 +69,8 @@ function Paired({ identity, forget }: { readonly identity: Identity; readonly fo
     await Promise.all([status.reload(), platforms.reload()]);
   }, [status.reload, platforms.reload]);
 
+  const refresh = useCallback(() => void overview.reload(), [overview.reload]);
+
   if (removed) {
     return (
       <Center title="등록이 해제되었습니다">
@@ -93,10 +95,10 @@ function Paired({ identity, forget }: { readonly identity: Identity; readonly fo
       </Center>
     );
   }
-  const state: AppState = { hub, status: status.data, platforms: platforms.data, overview: overview.data, reload, forget };
+  const state: AppState = { hub, status: status.data, platforms: platforms.data, overview: overview.data, reload, refresh, forget };
   return (
     <AppContext.Provider value={state}>
-      <Shell error={status.error ?? platforms.error} />
+      <Shell error={status.error ?? platforms.error ?? overview.error} />
       <ConfirmSheet />
     </AppContext.Provider>
   );

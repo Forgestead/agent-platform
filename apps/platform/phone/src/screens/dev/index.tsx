@@ -1,26 +1,35 @@
 import { idOf } from '../../lib/route.ts';
 import { Head, Tabs } from '../../ui/parts.tsx';
-import { Asks, AskScreen, NewAsk } from './Asks.tsx';
-import { Issues, NewIssue, StartIssue } from './Issues.tsx';
+import { AskScreen, NewAsk } from './Asks.tsx';
+import { CandidateScreen } from './Candidate.tsx';
+import { NewIssue, StartIssue } from './Issues.tsx';
 import { Notices } from './Notices.tsx';
+import { PlanScreen } from './Plan.tsx';
 import { Repos } from './Repos.tsx';
-import { Routines } from './Routines.tsx';
 import { SessionScreen } from './Session.tsx';
-import { Spaces, SpaceScreen, SpaceThread } from './Spaces.tsx';
+import { SpaceScreen, SpaceThread } from './Spaces.tsx';
+import { Talks } from './Talks.tsx';
+import { Work } from './Work.tsx';
 
 const TABS = [
-  { href: '#/dev', label: '이슈' },
-  { href: '#/dev/asks', label: '질의' },
-  { href: '#/dev/spaces', label: '작업 공간' },
-  { href: '#/dev/routines', label: '루틴' },
+  { href: '#/dev', label: '작업' },
+  { href: '#/dev/talks', label: '대화' },
   { href: '#/dev/notices', label: '알림' },
 ];
+/** 하나로 합친 옛 메뉴(조사, 작업 공간, 루틴). 이미 나간 알림과 뒤로 가기가 이 주소를 쓴다 */
+const TALKS = new Set(['talks', 'asks', 'spaces', 'routines']);
 
 export function DevScreens({ path }: { readonly path: readonly string[] }) {
-  const [kind, a, b] = path;
+  const [kind = '', a, b] = path;
   const id = idOf(a);
   if (kind === 'session' && id !== null) {
     return <SessionScreen key={id} id={id} />;
+  }
+  if (kind === 'plan' && id !== null) {
+    return <PlanScreen key={id} id={id} />;
+  }
+  if (kind === 'candidate' && id !== null) {
+    return <CandidateScreen key={id} id={id} />;
   }
   if (kind === 'start') {
     return <StartIssue project={a ?? null} />;
@@ -37,24 +46,12 @@ export function DevScreens({ path }: { readonly path: readonly string[] }) {
   if (kind === 'space' && id !== null) {
     return b === undefined ? <SpaceScreen key={id} id={id} /> : <SpaceThread key={`${id}/${b}`} id={id} threadId={idOf(b)} />;
   }
-  const current = kind === 'asks' || kind === 'spaces' || kind === 'routines' || kind === 'notices' ? `#/dev/${kind}` : '#/dev';
+  const tab = TALKS.has(kind) ? 'talks' : kind === 'notices' ? 'notices' : null;
   return (
     <>
       <Head title="개발" />
-      <Tabs items={TABS} current={current} />
-      <main>
-        {kind === 'asks' ? (
-          <Asks />
-        ) : kind === 'spaces' ? (
-          <Spaces />
-        ) : kind === 'routines' ? (
-          <Routines />
-        ) : kind === 'notices' ? (
-          <Notices />
-        ) : (
-          <Issues />
-        )}
-      </main>
+      <Tabs items={TABS} current={tab === null ? '#/dev' : `#/dev/${tab}`} />
+      <main>{tab === 'talks' ? <Talks /> : tab === 'notices' ? <Notices /> : <Work />}</main>
     </>
   );
 }

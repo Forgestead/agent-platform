@@ -83,20 +83,32 @@ describe('관리 화면과 관리 API', () => {
     const product = new FakeProduct('research');
     const hub = testHub({ runDir: product.runDir, installed: ['research', 'video'] });
     const at = new Date().toISOString();
+    const turn = { id: 't1', title: '실험 승인', href: '/', at, ask: '실험 승인', place: null };
     const usage = { at, windows: [{ id: '5h', percent: 34, resetsAt: null }] };
     try {
       const device = await pairedDevice(hub);
       const read = async () => (await hub.device(device.request('GET', '/device/overview'))).json();
-      expect(await read()).toEqual({ version: pkg.version, turns: {}, usage: null });
+      expect(await read()).toEqual({ version: pkg.version, turns: {}, home: {}, usage: null });
       product.answers.set('/api/shell/status', {
         contract: 1,
         health: { state: 'ok', message: null },
-        turns: [{ id: 't1', title: '실험 승인', href: '/', at, ask: '실험 승인', place: null }],
+        turns: [turn],
         jobs: [],
-        notices: [],
+        notices: [
+          { id: 'n1', title: '표 정리 완료', href: '/', at, level: 'ok', push: null },
+          { id: 'n2', title: '새 버전', href: '/', at, level: 'info', push: null },
+        ],
         usage,
       });
-      expect(await read()).toEqual({ version: pkg.version, turns: { research: 1 }, usage });
+      expect(await read()).toEqual({
+        version: pkg.version,
+        turns: { research: 1 },
+        // 안내는 최근 완료에 넣지 않고, 프로젝트를 주지 않는 옛 플랫폼은 빈 목록이다
+        home: {
+          research: { turns: [turn], projects: [], jobs: [], done: [{ id: 'n1', title: '표 정리 완료', href: '/', at, failed: false }] },
+        },
+        usage,
+      });
       expect((await hub.device(new Request('http://hub.test/device/overview'))).status).toBe(401);
     } finally {
       await product.stop();

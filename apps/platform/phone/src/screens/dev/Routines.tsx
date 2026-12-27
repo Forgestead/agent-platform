@@ -4,7 +4,7 @@ import { okOrThrow } from '../../lib/hub.ts';
 import { usePoll } from '../../lib/poll.ts';
 import { go, href } from '../../lib/route.ts';
 import { useHub } from '../../ui/hub-context.tsx';
-import { Act, Blank, Loaded } from '../../ui/parts.tsx';
+import { Act, Empty, Loaded } from '../../ui/parts.tsx';
 
 export function Routines() {
   const hub = useHub();
@@ -13,7 +13,7 @@ export function Routines() {
     <Loaded from={list}>
       {(d) =>
         d.routines.length === 0 ? (
-          <Blank icon="repeat">등록한 루틴이 없습니다. PC의 리서치 화면에서 예약하면 여기에 나옵니다.</Blank>
+          <Empty>등록한 루틴이 없습니다. PC의 조사 화면에서 예약하면 여기에 나옵니다.</Empty>
         ) : (
           d.routines.map((r) => (
             <div className="card" key={r.id}>
@@ -22,10 +22,9 @@ export function Routines() {
                 {schedule(r)}
                 {r.lastRunAt !== null && `, 마지막 실행 ${ago(r.lastRunAt)}`}
               </p>
-              <p>{clip(r.question, 200)}</p>
+              <p>{clip(r.question, 90)}</p>
               <div className="actions">
                 <Act
-                  kind="main"
                   run={async () => {
                     const res = okOrThrow(
                       await hub.form<{ ok: boolean; result: string; jobId?: number }>('dev', '/api/routines/run', { id: r.id }),

@@ -5,8 +5,10 @@
 import type * as devAgent from '../apps/dev/server/src/api/agent.ts';
 import type { NotificationList } from '../apps/dev/server/src/api/common.ts';
 import type * as devLists from '../apps/dev/server/src/api/lists.ts';
+import type * as devPlan from '../apps/dev/server/src/api/plan.ts';
 import type * as devResearch from '../apps/dev/server/src/api/research.ts';
 import type { ProjectList, RepoListResult } from '../apps/dev/server/src/api/settings.ts';
+import type { WatchOverview } from '../apps/dev/server/src/api/watch.ts';
 import type { WorkspaceThread } from '../apps/dev/server/src/api/workspace.ts';
 import type * as phoneDev from '../apps/platform/phone/src/lib/dev.ts';
 import type * as phoneResearch from '../apps/platform/phone/src/lib/research.ts';
@@ -38,6 +40,9 @@ export type Dev = [
   Reads<phoneDev.WorkspaceList, devLists.WorkspaceOverview>,
   Reads<phoneDev.WorkspaceThreadRow, devLists.WorkspaceThreadRow>,
   Reads<phoneDev.WorkspaceThread, WorkspaceThread>,
+  Reads<phoneDev.PlanList, devPlan.PlanList>,
+  Reads<phoneDev.Plan, devPlan.PlanView>,
+  Reads<{ readonly candidates: readonly phoneDev.Candidate[] }, WatchOverview>,
 ];
 
 export type Research = [
@@ -57,6 +62,9 @@ export type Research = [
   Reads<phoneResearch.LabTaskDetail, lab.HarnessTaskDetail>,
   Reads<phoneResearch.LabRecap, lab.RecapView>,
   Reads<phoneResearch.LabApproval, lab.ApprovalView>,
+  Reads<phoneResearch.ResearchOverview, research.OverviewView>,
+  Reads<phoneResearch.ClaimCheck, research.ClaimCheckView>,
+  Reads<phoneResearch.Claim, lab.ClaimStatus>,
 ];
 
 export type Video = [

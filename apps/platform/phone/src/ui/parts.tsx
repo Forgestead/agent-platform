@@ -2,9 +2,9 @@ import type { HubPlatformId } from '@api/mobile.ts';
 import { type ReactNode, useState } from 'react';
 
 import { ago, type Tone } from '../lib/format.ts';
-import type { HomeItem } from '../lib/home.ts';
 import { errorText } from '../lib/hub.ts';
 import type { Polled } from '../lib/poll.ts';
+import { useRefresh } from './hub-context.tsx';
 import { Icon, type IconName, Tile } from './icons.tsx';
 import { toast } from './toast.tsx';
 
@@ -107,17 +107,26 @@ export function Row({ href, platform, title, meta, long = false, label, tone = '
   );
 }
 
-export function HomeRow({ item }: { readonly item: HomeItem }) {
+/** 목록이 길면 앞의 몇 개만 보이고 나머지는 누르면 편다 */
+export function More<T>({
+  items,
+  max = 5,
+  children,
+}: {
+  readonly items: readonly T[];
+  readonly max?: number;
+  readonly children: (item: T) => ReactNode;
+}) {
+  const [all, setAll] = useState(false);
   return (
-    <Row
-      href={item.href}
-      title={item.title}
-      platform={item.platform}
-      meta={item.meta}
-      label={item.label}
-      tone={item.tone}
-      at={item.at === Number.MAX_SAFE_INTEGER ? null : item.at}
-    />
+    <>
+      {(all ? items : items.slice(0, max)).map(children)}
+      {!all && items.length > max && (
+        <button className="btn plain" onClick={() => setAll(true)}>
+          {items.length - max}건 더 보기
+        </button>
+      )}
+    </>
   );
 }
 
@@ -167,6 +176,7 @@ export interface ActProps {
 
 /** 요청을 보내는 버튼. 보내는 동안 잠그고, 결과 글이나 오류를 알린다. */
 export function Act({ run, children, kind = 'plain', ask, disabled = false }: ActProps) {
+  const refresh = useRefresh();
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
   const send = async (): Promise<void> => {
@@ -181,6 +191,7 @@ export function Act({ run, children, kind = 'plain', ask, disabled = false }: Ac
       toast(errorText(e), 'fail');
     } finally {
       setBusy(false);
+      refresh();
     }
   };
   if (asking) {

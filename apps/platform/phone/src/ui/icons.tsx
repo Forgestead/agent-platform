@@ -16,6 +16,9 @@ const ICONS = {
   photo: 'M4 5h16v14H4zM4 16l5-5 4 4 2.5-2.5L20 17M15 9.5h.01',
   close: 'M6 6l12 12M18 6L6 18',
   chevron: 'M9 5l7 7-7 7',
+  down: 'M6 9l6 6 6-6',
+  plus: 'M12 5v14M5 12h14',
+  alert: 'M12 6.5v7M12 17.5h.01',
 } as const;
 export type IconName = keyof typeof ICONS;
 

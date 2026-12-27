@@ -1,5 +1,4 @@
-import { clip, isLive, jobStatus, type Tone } from './format.ts';
-import type { Get, HomeItem, HomeView } from './home.ts';
+import type { Tone } from './format.ts';
 import { href } from './route.ts';
 import type { RawEvent } from './timeline.ts';
 
@@ -291,88 +290,4 @@ export function splitBlocked(l: Lecture, notes: number, busy: boolean): string |
     return '작업이 끝난 뒤 할 수 있습니다.';
   }
   return l.episodes.some((e) => e.visual !== null) ? '대본을 쓴 편이 있어 다시 나눌 수 없습니다.' : null;
-}
-
-/** 강의에서 사람이 할 일. 자동으로 넘어가게 둔 것은 빼고 센다. */
-export function lectureTodo(p: VideoProject, l: Lecture): readonly HomeItem[] {
-  const base = { platform: 'video' as const, meta: p.name, tone: 'wait' as const, href: href('video', p.id) };
-  const out: HomeItem[] = [];
-  if (topicsWaiting(l)) {
-    out.push({
-      ...base,
-      key: `t${p.id}`,
-      title: `주제 ${l.episodes.length}편을 확인하세요`,
-      label: '주제 승인',
-      at: l.episodes[0]!.createdAt,
-    });
-  }
-  for (const e of l.episodes) {
-    const title = isSingle(e) ? e.title : `${e.number}편: ${e.title}`;
-    if (e.status === 'WRITTEN' && (l.settings.approveScripts || needsLook(e.check))) {
-      out.push({
-        ...base,
-        key: `w${e.id}`,
-        title,
-        label: needsLook(e.check) ? '검증 결과 확인' : isSingle(e) ? '화면 구성 승인' : '대본 승인',
-        at: e.createdAt,
-      });
-    } else if (e.status === 'UPLOADED' && e.youtube?.privacy === 'private' && !isScheduled(e)) {
-      out.push({ ...base, key: `u${e.id}`, title, label: '보고 공개', at: e.createdAt });
-    }
-  }
-  return out;
-}
-
-export async function loadVideoHome(get: Get): Promise<HomeView> {
-  const [projects, jobs] = await Promise.all([
-    get<readonly VideoProject[]>('/api/projects'),
-    get<readonly VideoJob[]>('/api/jobs?limit=30'),
-  ]);
-  const names = new Map(projects.map((p) => [p.id, p.name]));
-  const todo: HomeItem[] = [];
-  for (const p of projects) {
-    if (p.reviewPending || p.openQuestions > 0) {
-      todo.push({
-        platform: 'video',
-        key: `r${p.id}`,
-        title: p.name,
-        meta: p.openQuestions > 0 ? `답할 질문 ${p.openQuestions}개` : '새 버전이 나왔습니다',
-        label: p.reviewPending ? '버전 승인' : '질문',
-        tone: 'wait',
-        href: href('video', p.id),
-        at: p.createdAt,
-      });
-    }
-  }
-  for (const p of projects.filter(productionWaiting)) {
-    todo.push({
-      platform: 'video',
-      key: `m${p.id}`,
-      title: p.name,
-      meta: '대본을 승인했습니다',
-      label: '제작 방식 선택',
-      tone: 'wait',
-      href: href('video', p.id, 'lecture'),
-      at: p.createdAt,
-    });
-  }
-  const lectures = projects.filter((p) => p.category === 'LECTURE' || (p.lecture?.episodes ?? 0) > 0).sort((a, b) => b.id - a.id);
-  const read = await Promise.all(
-    lectures.slice(0, 6).map(async (p) => {
-      const l = await get<Lecture>(`/api/projects/${p.id}/lecture`).catch(() => null);
-      return l === null ? [] : lectureTodo(p, l);
-    }),
-  );
-  todo.push(...read.flat());
-  const item = (j: VideoJob): HomeItem => ({
-    platform: 'video',
-    key: `j${j.id}`,
-    title: clip(j.title, 80) || videoJobKind(j.kind),
-    meta: `${videoJobKind(j.kind)}, ${names.get(j.projectId) ?? '영상'}`,
-    ...jobStatus(j.status),
-    // 채팅의 답은 채팅에서 본다
-    href: j.kind === 'CHAT' ? href('video', j.projectId, 'chat') : href('video', 'job', j.id),
-    at: j.finishedAt ?? j.createdAt,
-  });
-  return { todo, live: jobs.filter((j) => isLive(j.status)).map(item), recent: jobs.filter((j) => !isLive(j.status)).map(item) };
 }

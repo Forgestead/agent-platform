@@ -1,17 +1,36 @@
 import { useState } from 'react';
 
-import { confirmOf, type DevSessionDetail, replyDelivered, type SessionChat, sessionRef, stateName, stateTone } from '../../lib/dev.ts';
+import {
+  briefOf,
+  type DevSession,
+  type DevSessionDetail,
+  kindOf,
+  mergeOf,
+  type Part,
+  replyDelivered,
+  type SessionChat,
+  sessionRef,
+  type SessionStep,
+  stateName,
+  stateTone,
+  stepOf,
+} from '../../lib/dev.ts';
 import { clock } from '../../lib/format.ts';
 import { HubRequestError, okOrThrow } from '../../lib/hub.ts';
 import { usePoll } from '../../lib/poll.ts';
 import { Composer } from '../../ui/Chat.tsx';
+import { Block, Callout, Checks, Fold, Folds, Foot, Lead } from '../../ui/Decide.tsx';
 import { useHub } from '../../ui/hub-context.tsx';
-import { DiffText, LongMd, Md } from '../../ui/Md.tsx';
-import { Act, Badge, Empty, Head, Loaded, Note, Section } from '../../ui/parts.tsx';
+import { Icon } from '../../ui/icons.tsx';
+import { DiffText, Md } from '../../ui/Md.tsx';
+import { Act, Badge, Empty, Head, Loaded, Note } from '../../ui/parts.tsx';
+import { Write } from '../../ui/Sheet.tsx';
 import { Timeline, useEvents } from '../../ui/Timeline.tsx';
 import { useDevDetail } from './detail.ts';
 
-/** 이슈 하나: 확인 대기에 답하고, 한 일을 보고, 멈춘다 */
+const TAGS: Readonly<Record<SessionStep, string>> = { design: '설계 확인', review: '변경 확인', merge: '병합 확인' };
+
+/** 이슈 하나: 확인할 차례면 정할 것과 핵심만 먼저 보이고, 아래 단추로 정한다. 근거와 진행 기록은 접어 둔다 */
 export function SessionScreen({ id }: { readonly id: number }) {
   const hub = useHub();
   const events = useEvents(`session:${id}`);
@@ -26,7 +45,7 @@ export function SessionScreen({ id }: { readonly id: number }) {
     // 기록이 많이 밀렸으면(한 번에 500줄) 바로 이어 읽는다
     (d) => ((d?.events.length ?? 0) >= 500 ? 50 : d?.busy === true ? 2500 : 8000),
   );
-  // 작업 중 대화(dev 3.10.0 부터). 앞 판에는 그 주소가 없어 404 다: 그때는 확인 대기의 답만 보낸다
+  // 작업 중 대화(dev 3.10.0 부터). 앞 판에는 그 주소가 없어 404 다
   const chat = usePoll<SessionChat | null>(
     `chat:${id}`,
     () =>
@@ -51,13 +70,19 @@ export function SessionScreen({ id }: { readonly id: number }) {
     }
     return res.message;
   };
+  const merge = async (sha: string | null): Promise<string> => {
+    const res = okOrThrow(await hub.form<{ ok: boolean; result: string }>('dev', '/api/issues-merge', { sessionId: id, sha }));
+    await poll.reload();
+    return res.result;
+  };
   const s = poll.data?.session ?? null;
-  const confirm = s === null ? null : confirmOf(s);
+  const step = s === null ? null : stepOf(s);
   const busy = poll.data?.busy === true;
+  const talk = chat.data?.items ?? [];
   return (
     <>
       <Head title={s === null ? '이슈' : sessionRef(s)} back="#/dev">
-        {s !== null && <Badge tone={stateTone(s.state)}>{stateName(s.state)}</Badge>}
+        {s !== null && step === null && <Badge tone={stateTone(s.state)}>{stateName(s.state)}</Badge>}
       </Head>
       <main>
         <Loaded from={poll}>
@@ -66,129 +91,246 @@ export function SessionScreen({ id }: { readonly id: number }) {
               <Empty>없는 작업입니다.</Empty>
             ) : (
               <>
-                <h2 className="title">{d.session.issueTitle ?? '(제목 없음)'}</h2>
-                <p className="links">
-                  {d.session.issueUrl !== null && (
-                    <a href={d.session.issueUrl} target="_blank" rel="noreferrer">
-                      이슈
-                    </a>
-                  )}
-                  {d.session.prUrl !== null && (
-                    <a href={d.session.prUrl} target="_blank" rel="noreferrer">
-                      PR
-                    </a>
-                  )}
-                </p>
-                {d.session.lastError !== null && <Note tone="fail">{d.session.lastError}</Note>}
-                {confirm !== null && (
-                  <Section title={stateName(d.session.state)}>
-                    {confirm.text !== null && <LongMd text={confirm.text} open={2500} />}
-                    <div className="actions">
-                      {confirm.action === 'merge' && (
-                        <Act
-                          kind="main"
-                          ask="이 PR을 병합할까요?"
-                          disabled={busy}
-                          run={async () => {
-                            const res = okOrThrow(
-                              await hub.form<{ ok: boolean; result: string }>('dev', '/api/issues-merge', {
-                                sessionId: id,
-                                sha: d.session!.headSha,
-                              }),
-                            );
-                            await poll.reload();
-                            return res.result;
-                          }}
-                        >
-                          병합
-                        </Act>
-                      )}
-                      {confirm.action === 'proceed' && (
-                        <Act kind="main" disabled={busy} run={() => reply('진행')}>
-                          진행
-                        </Act>
-                      )}
-                      {d.session.state === 'REVIEW_WAIT' && (
-                        <Act disabled={busy} ask="코드는 그대로 두고 검증만 다시 할까요?" run={() => reply('검증')}>
-                          검증만 다시
-                        </Act>
-                      )}
-                    </div>
-                    {d.session.state === 'REVIEW_WAIT' && <Diff id={id} />}
-                  </Section>
-                )}
-                <Section
-                  title="진행 기록"
-                  aside={
-                    d.session.active && (
-                      <Act
-                        kind="danger"
-                        ask="이 작업을 중단할까요?"
-                        run={async () => {
-                          const res = await hub.form<{ result: string }>('dev', `/api/agent/sessions/${id}/abort`, {});
-                          await poll.reload();
-                          return res.result;
-                        }}
-                      >
-                        중단
-                      </Act>
-                    )
-                  }
+                <Lead
+                  tag={step === null ? '이슈' : TAGS[step]}
+                  place={kindOf(d.session.designText)}
+                  title={d.session.issueTitle ?? '(제목 없음)'}
                 >
-                  <Timeline lines={events.lines} live={busy} detail={detail} />
-                </Section>
-                {chat.data !== null && chat.data.items.length > 0 && (
-                  <Section title="대화">
-                    {chat.data.items.map((m) => (
-                      <div className={`bubble ${m.from === 'user' ? 'mine' : 'theirs'}`} key={m.id}>
-                        {m.from === 'user' ? <p>{m.text}</p> : <Md text={m.text} />}
-                        <time>
-                          {clock(m.at)}
-                          {m.status === 'waiting' ? ', 전달 대기' : m.status === 'dropped' ? ', 전달하지 못함' : ''}
-                        </time>
-                      </div>
-                    ))}
-                  </Section>
+                  <Links s={d.session} />
+                </Lead>
+                {d.session.lastError !== null && <Note tone="fail">{d.session.lastError}</Note>}
+                {step === 'design' && <Design text={d.session.designText} />}
+                {step === 'review' && (
+                  <Review s={d.session}>
+                    <Act disabled={busy} ask="코드는 그대로 두고 검증만 다시 할까요?" run={() => reply('검증')}>
+                      검증만 다시
+                    </Act>
+                  </Review>
+                )}
+                {step === 'merge' && <Merge s={d.session} />}
+                {step === null && d.session.changeSummary !== null && <Parts parts={briefOf('review', d.session.changeSummary).main} />}
+                <Folds>
+                  {step === null && d.session.designText !== null && (
+                    <Fold title="설계">
+                      <Md text={d.session.designText} />
+                    </Fold>
+                  )}
+                  <Fold title="진행 기록" open={step === null && busy}>
+                    <Timeline lines={events.lines} live={busy} detail={detail} />
+                  </Fold>
+                  {talk.length > 0 && (
+                    <Fold title={`대화 ${talk.length}건`} open={step === null}>
+                      {talk.map((m) => (
+                        <div className={`bubble ${m.from === 'user' ? 'mine' : 'theirs'}`} key={m.id}>
+                          {m.from === 'user' ? <p>{m.text}</p> : <Md text={m.text} />}
+                          <time>
+                            {clock(m.at)}
+                            {m.status === 'waiting' ? ', 전달 대기' : m.status === 'dropped' ? ', 전달하지 못함' : ''}
+                          </time>
+                        </div>
+                      ))}
+                    </Fold>
+                  )}
+                </Folds>
+                {d.session.active && (
+                  <div className="actions end">
+                    <Act
+                      kind="danger"
+                      ask="이 작업을 중단할까요?"
+                      run={async () => {
+                        const res = await hub.form<{ result: string }>('dev', `/api/agent/sessions/${id}/abort`, {});
+                        await poll.reload();
+                        return res.result;
+                      }}
+                    >
+                      작업 중단
+                    </Act>
+                  </div>
                 )}
               </>
             )
           }
         </Loaded>
       </main>
-      {s?.active === true &&
-        (chat.data !== null ? (
-          <Composer placeholder="에이전트에게 말하기" blocked={chat.data.delivery === null ? chat.data.hint : null} send={say}>
-            {/* 지금 보내면 어떻게 전해지는지(서버가 준 글) */}
-            {chat.data.delivery !== null && <p className="blocked">{chat.data.hint}</p>}
-          </Composer>
-        ) : (
-          <Composer
-            placeholder={confirm === null ? '확인할 일이 생기면 답변할 수 있습니다' : '수정할 점을 입력해 보내기'}
-            blocked={
-              confirm === null ? '에이전트가 확인을 기다릴 때 메시지를 보낼 수 있습니다.' : busy ? '이전 답변을 처리하고 있습니다.' : null
-            }
-            send={(text) => reply(text)}
+      {step === 'design' && (
+        <Foot>
+          <Write
+            label="의견 보내기"
+            title="답이나 바꿀 점을 적으세요"
+            disabled={busy}
+            sends={[
+              { label: '이 의견대로 진행', run: (text) => reply('진행', text) },
+              { label: '설계를 다시 받기', run: (text) => reply(text) },
+            ]}
           />
-        ))}
+          <Act kind="main" disabled={busy} run={() => reply('진행')}>
+            이대로 진행
+          </Act>
+        </Foot>
+      )}
+      {step === 'review' && (
+        <Foot>
+          <Write
+            label="수정 요청"
+            title="무엇을 고칠까요?"
+            disabled={busy}
+            sends={[{ label: '수정 요청 보내기', run: (text) => reply(text) }]}
+          />
+          <Act kind="main" disabled={busy} run={() => reply('진행')}>
+            승인하고 PR 올리기
+          </Act>
+        </Foot>
+      )}
+      {step === 'merge' && s !== null && (
+        <Foot>
+          <Write
+            label="수정 요청"
+            title="무엇을 고칠까요?"
+            disabled={busy}
+            sends={[{ label: '수정 요청 보내기', run: (text) => reply(text) }]}
+          />
+          {mergeOf(s).blocked === null ? (
+            <Act kind="main" ask="이 PR을 병합할까요?" disabled={busy} run={() => merge(s.headSha)}>
+              병합
+            </Act>
+          ) : (
+            s.prUrl !== null && (
+              <a className="btn main" href={s.prUrl} target="_blank" rel="noreferrer">
+                GitHub에서 확인
+              </a>
+            )
+          )}
+        </Foot>
+      )}
+      {step === null && s?.active === true && chat.data !== null && (
+        <Composer placeholder="에이전트에게 말하기" blocked={chat.data.delivery === null ? chat.data.hint : null} send={say}>
+          {/* 지금 보내면 어떻게 전해지는지(서버가 준 글) */}
+          {chat.data.delivery !== null && <p className="blocked">{chat.data.hint}</p>}
+        </Composer>
+      )}
     </>
   );
 }
 
-/** 바뀐 코드(누를 때 읽는다) */
+function Links({ s }: { readonly s: DevSession }) {
+  const links = [
+    ['이슈', s.issueUrl],
+    ['PR', s.prUrl],
+  ] as const;
+  return (
+    <p className="links">
+      {links.map(
+        ([name, url]) =>
+          url !== null && (
+            <a key={name} href={url} target="_blank" rel="noreferrer">
+              {name} 보기
+            </a>
+          ),
+      )}
+    </p>
+  );
+}
+
+const Parts = ({ parts }: { readonly parts: readonly Part[] }) =>
+  parts.map((p) =>
+    p.title === '' ? (
+      <Md key="" text={p.body} />
+    ) : (
+      <Block key={p.title} title={p.title}>
+        <Md text={p.body} />
+      </Block>
+    ),
+  );
+
+const Rest = ({ parts }: { readonly parts: readonly Part[] }) =>
+  parts.map((p) => (
+    <Fold key={p.title} title={p.title === '' ? '그 밖의 내용' : p.title}>
+      <Md text={p.body} />
+    </Fold>
+  ));
+
+function Design({ text }: { readonly text: string | null }) {
+  const { ask, main, rest } = briefOf('design', text);
+  return (
+    <>
+      {ask !== null && (
+        <Callout kind="wait" title="답이 필요합니다">
+          <Md text={ask} />
+        </Callout>
+      )}
+      <Parts parts={main} />
+      <Folds>
+        <Rest parts={rest} />
+      </Folds>
+    </>
+  );
+}
+
+function Review({ s, children }: { readonly s: DevSession; readonly children: React.ReactNode }) {
+  const { ask, main, rest } = briefOf('review', s.changeSummary);
+  return (
+    <>
+      {ask !== null && (
+        <Callout kind="wait" title="답이 필요합니다">
+          <Md text={ask} />
+        </Callout>
+      )}
+      <Parts parts={main} />
+      <div className="actions end">{children}</div>
+      <Folds>
+        <Diff id={s.id} />
+        <Rest parts={rest} />
+      </Folds>
+    </>
+  );
+}
+
+function Merge({ s }: { readonly s: DevSession }) {
+  const { blocked, checks } = mergeOf(s);
+  const { main, rest } = briefOf('review', s.changeSummary);
+  return (
+    <>
+      {blocked !== null && <Note tone="fail">{blocked}</Note>}
+      {s.waitReason !== null && <p className="lead-note">{s.waitReason}</p>}
+      {checks.length > 0 && (
+        <Block title="병합 전 확인">
+          <Checks items={checks} />
+        </Block>
+      )}
+      <Folds>
+        <Rest parts={[...main, ...rest]} />
+        <Diff id={s.id} />
+      </Folds>
+    </>
+  );
+}
+
+/** 바뀐 코드(펼 때 읽는다) */
 function Diff({ id }: { readonly id: number }) {
   const hub = useHub();
-  const [diff, setDiff] = useState<string | null>(null);
-  if (diff !== null) {
-    return diff === '' ? <Empty>바뀐 코드가 없습니다.</Empty> : <DiffText text={diff} />;
-  }
+  const [open, setOpen] = useState(false);
   return (
-    <Act
-      run={async () => {
-        const d = await hub.get<{ available: boolean; diff: string }>('dev', `/api/agent/sessions/${id}/diff`);
-        setDiff(d.diff.length > 60_000 ? `${d.diff.slice(0, 60_000)}\n(뒤는 PC 화면에서 보세요)` : d.diff);
-      }}
-    >
-      바뀐 코드 보기
-    </Act>
+    <details className="fold" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>
+        바뀐 코드
+        <Icon name="chevron" className="chevron" />
+      </summary>
+      <div className="fold-body">{open && <DiffBody load={() => hub.get('dev', `/api/agent/sessions/${id}/diff`)} id={id} />}</div>
+    </details>
+  );
+}
+
+function DiffBody({ id, load }: { readonly id: number; readonly load: () => Promise<{ readonly diff: string }> }) {
+  const poll = usePoll(`diff:${id}`, load, null);
+  return (
+    <Loaded from={poll}>
+      {({ diff }) =>
+        diff === '' ? (
+          <Empty>바뀐 코드가 없습니다.</Empty>
+        ) : (
+          <DiffText text={diff.length > 60_000 ? `${diff.slice(0, 60_000)}\n(뒤는 PC 화면에서 보세요)` : diff} />
+        )
+      }
+    </Loaded>
   );
 }

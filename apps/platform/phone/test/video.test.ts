@@ -6,8 +6,7 @@ import {
   episodeActions,
   episodeLabel,
   episodeTitle,
-  lectureTodo,
-  loadVideoHome,
+  needsLook,
   productionWaiting,
   type VideoProject,
 } from '../src/lib/video.ts';
@@ -68,20 +67,11 @@ describe('대본으로 만드는 영상', () => {
     expect(episodeActions(episode({ status: 'RENDERED', ownVideo: true, visual: null, videoSec: 60 }), true)).toEqual(['upload']);
   });
 
-  test('영상을 만들기 전에 나온 지적은 승인을 켜지 않아도 할 일이다. 검증하는 동안은 단추가 없다', () => {
-    const settings = { approveTopics: false, approveScripts: false, autoUpload: true };
+  test('영상을 만들기 전에 나온 지적은 먼저 보게 한다. 검증하는 동안은 단추가 없다', () => {
     const finding = { quote: '말', verdict: 'CONFLICT', reason: '다름', source: '노트', suggestion: '고침' };
     const found = episode({ source: 'NOTES', check: { id: 1, status: 'FOUND', summary: '대조', findings: [finding], error: null } });
-    expect(lectureTodo(project(), { settings, episodes: [found] }).map((t) => t.label)).toEqual(['검증 결과 확인']);
+    expect(needsLook(found.check)).toBe(true);
     expect(actionLabel(found, 'render')).toBe('그대로 영상 만들기');
     expect(episodeActions(episode({ status: 'CHECKING' }), true)).toEqual([]);
-  });
-
-  test('할 일: 제작 방식 고르기와 화면 구성 승인', async () => {
-    const settings = { approveTopics: true, approveScripts: true, autoUpload: true };
-    const todo = lectureTodo(project(), { settings, episodes: [episode({ status: 'PLANNED' }), episode()] });
-    expect(todo.map((t) => [t.title, t.label])).toEqual([['설치부터 첫 실행까지', '화면 구성 승인']]);
-    const get = <T>(path: string) => Promise.resolve((path === '/api/projects' ? [project()] : []) as T);
-    expect((await loadVideoHome(get)).todo.map((t) => [t.title, t.label])).toEqual([['소개 영상', '제작 방식 선택']]);
   });
 });

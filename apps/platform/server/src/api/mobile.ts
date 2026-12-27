@@ -161,11 +161,37 @@ export interface DeviceOverview {
   readonly version: string;
   /** 플랫폼마다 확인할 일의 수. 꺼져 있거나 읽지 못한 플랫폼은 없다 */
   readonly turns: Readonly<Partial<Record<HubPlatformId, number>>>;
+  /** 홈에 보일 것. 플랫폼이 알린 상태 그대로이고, `href` 는 그 플랫폼 PC 화면의 주소다 */
+  readonly home: Readonly<Partial<Record<HubPlatformId, DeviceHome>>>;
   /** Claude 구독 사용량. 아는 플랫폼이 없으면 null */
   readonly usage: {
     readonly at: string;
     readonly windows: readonly { readonly id: '5h' | '7d'; readonly percent: number; readonly resetsAt: string | null }[];
   } | null;
+}
+
+/** 상태 약속(`packages/contract/src/status.ts`)에서 모바일의 홈이 그리는 칸 */
+export interface DeviceHome {
+  /** 확인할 일 */
+  readonly turns: readonly (DeviceItem & { readonly ask: string; readonly place: string | null })[];
+  /** 끝나지 않은 프로젝트. 이 칸이 없는 옛 플랫폼은 빈 목록 */
+  readonly projects: readonly (DeviceItem & {
+    readonly steps: readonly string[];
+    readonly step: number | null;
+    readonly now: string | null;
+    readonly next: { readonly text: string; readonly mine: boolean } | null;
+  })[];
+  readonly jobs: readonly (DeviceItem & { readonly state: 'running' | 'queued'; readonly place: string | null })[];
+  /** 최근에 끝난 작업(실패도) */
+  readonly done: readonly (DeviceItem & { readonly failed: boolean })[];
+}
+
+export interface DeviceItem {
+  readonly id: string;
+  readonly title: string;
+  readonly href: string;
+  /** ISO 8601 */
+  readonly at: string;
 }
 
 /** `PUT /device/push` 요청(브라우저 `PushSubscription.toJSON()` 에서 쓰는 칸) */

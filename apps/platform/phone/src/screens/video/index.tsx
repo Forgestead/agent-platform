@@ -1,67 +1,96 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
+import { keepSeen, lastSeen, pickProject } from '../../lib/pick.ts';
 import { usePoll } from '../../lib/poll.ts';
 import { go, href, idOf } from '../../lib/route.ts';
-import { videoJobKind, type VideoProject, type VideoProjectDetail } from '../../lib/video.ts';
+import { stageOfView, videoJobKind, type VideoProject, type VideoProjectDetail, type VideoView, viewOf } from '../../lib/video.ts';
 import { useHub } from '../../ui/hub-context.tsx';
-import { Act, Blank, Head, Loaded, Row } from '../../ui/parts.tsx';
+import { Act, Blank, Head, Loaded } from '../../ui/parts.tsx';
+import { type Choice, Picker } from '../../ui/Picker.tsx';
+import { EpisodeScreen } from './Episode.tsx';
 import { VideoJobScreen } from './Job.tsx';
-import { VideoProjectScreen } from './Project.tsx';
+import { type ProjectTab, VideoProjectScreen } from './Project.tsx';
+import { StageScreen } from './Stage.tsx';
 import { uploadFiles } from './upload.ts';
 
 export function VideoScreens({ path }: { readonly path: readonly string[] }) {
-  const [a, b] = path;
+  const [a, b, c] = path;
+  // 마지막에 본 결과물. 채팅에 함께 보낸다(「3번째 장면」이 무엇인지 가린다)
+  const [seen, setSeen] = useState<VideoView | null>(null);
+  const id = idOf(a);
   const second = idOf(b);
+  const view = viewOf(b);
+  useEffect(() => {
+    if (b !== 'chat') {
+      setSeen(b === 'episode' ? 'lecture' : view);
+    }
+  }, [b, view]);
   if (a === 'job' && second !== null) {
     return <VideoJobScreen key={second} id={second} />;
   }
   if (a === 'new') {
     return <NewLecture />;
   }
-  const id = idOf(a);
-  return id === null ? <Projects /> : <VideoProjectScreen key={id} id={id} tab={b ?? null} />;
-}
-
-function labelOf(p: VideoProject): { readonly label: string; readonly tone: 'run' | 'wait' } | Record<string, never> {
-  if (p.activeJob !== null) {
-    return { label: videoJobKind(p.activeJob.kind), tone: 'run' };
+  const stage = view === null ? null : stageOfView(view);
+  if (id !== null && stage !== null) {
+    return <StageScreen key={`${id}/${stage}`} project={id} stage={stage} />;
   }
-  return p.reviewPending ? { label: '버전 승인', tone: 'wait' } : p.openQuestions > 0 ? { label: '질문', tone: 'wait' } : {};
+  const episode = idOf(c);
+  if (id !== null && b === 'episode' && episode !== null) {
+    return <EpisodeScreen key={episode} project={id} id={episode} />;
+  }
+  return <Project id={id} tab={b === 'chat' || b === 'files' ? b : 'overview'} seen={seen} />;
 }
 
-function Projects() {
+/** 영상 하나. 목록을 거치지 않고 바로 열고, 위의 이름을 눌러 바꾸거나 새로 만든다 */
+function Project({ id, tab, seen }: { readonly id: number | null; readonly tab: ProjectTab; readonly seen: VideoView | null }) {
   const hub = useHub();
-  const list = usePoll<readonly VideoProject[]>('video', () => hub.get('video', '/api/projects'), 10_000);
+  const list = usePoll<readonly VideoProject[]>('video', () => hub.get('video', '/api/projects'), 30_000);
+  const all = list.data ?? [];
+  const project = pickProject(all, id ?? lastSeen('video'));
+  useEffect(() => {
+    if (project !== null) {
+      keepSeen('video', project.id);
+    }
+  }, [project?.id]);
+  if (project === null) {
+    return (
+      <>
+        <Head title="영상" />
+        <main>
+          <Loaded from={list}>
+            {() => (
+              <>
+                <Blank icon="video">아직 만든 영상이 없습니다. 강의 노트를 업로드해 시작하세요.</Blank>
+                <a className="btn main wide" href="#/video/new">
+                  새 강의 영상
+                </a>
+              </>
+            )}
+          </Loaded>
+        </main>
+      </>
+    );
+  }
+  const choice = (p: VideoProject): Choice => ({ id: p.id, name: p.name, note: noteOf(p), href: href('video', p.id) });
   return (
     <>
-      <Head title="영상" />
-      <main>
-        <div className="actions top">
-          <a className="btn main" href="#/video/new">
-            새 강의 영상
-          </a>
-        </div>
-        <Loaded from={list}>
-          {(d) =>
-            d.length === 0 ? (
-              <Blank icon="video">아직 만든 영상이 없습니다. 강의 노트를 업로드해 시작하세요.</Blank>
-            ) : (
-              d.map((p) => (
-                <Row
-                  key={p.id}
-                  href={href('video', p.id)}
-                  title={p.name}
-                  meta={p.category === 'LECTURE' ? '강의' : p.category === 'TALK' ? '발표' : '분류 없음'}
-                  {...labelOf(p)}
-                  at={p.createdAt}
-                />
-              ))
-            )
-          }
-        </Loaded>
-      </main>
+      <Picker
+        title="영상 바꾸기"
+        current={choice(project)}
+        choices={all.map(choice)}
+        create={{ label: '새 강의 영상 만들기', href: '#/video/new' }}
+      />
+      <VideoProjectScreen key={project.id} id={project.id} tab={tab} seen={seen} />
     </>
   );
+}
+
+function noteOf(p: VideoProject): string {
+  if (p.activeJob !== null) {
+    return `${videoJobKind(p.activeJob.kind)} 진행 중`;
+  }
+  return p.reviewPending ? '승인 대기' : p.openQuestions > 0 ? '답할 질문 있음' : p.closed === true ? '마침' : '';
 }
 
 const NAME_MAX = 80;

@@ -1,5 +1,3 @@
-import { useState } from 'react';
-
 import { askState, type WorkspaceList, type WorkspaceThread, type WorkspaceThreadRow } from '../../lib/dev.ts';
 import { clip } from '../../lib/format.ts';
 import { okOrThrow } from '../../lib/hub.ts';
@@ -9,6 +7,7 @@ import { go, href } from '../../lib/route.ts';
 import { Composer, Turn, useStickToEnd } from '../../ui/Chat.tsx';
 import { useHub } from '../../ui/hub-context.tsx';
 import { Act, Blank, Empty, Head, Loaded, Note, Row } from '../../ui/parts.tsx';
+import { Write } from '../../ui/Sheet.tsx';
 import { Timeline, useEvents } from '../../ui/Timeline.tsx';
 import { useDevDetail } from './detail.ts';
 
@@ -25,7 +24,7 @@ export function Spaces() {
         !d.enabled ? (
           <Note tone="wait">{d.reason}</Note>
         ) : d.workspaces.length === 0 ? (
-          <Blank icon="folder">등록한 작업 공간이 없습니다. 폴더 등록은 PC에서 합니다.</Blank>
+          <Empty>등록한 작업 공간이 없습니다. 폴더 등록은 PC에서 합니다.</Empty>
         ) : (
           d.workspaces.map((w) => (
             <Row
@@ -55,7 +54,7 @@ export function SpaceScreen({ id }: { readonly id: number }) {
   const name = list.data?.enabled === true ? list.data.workspaces.find((w) => w.id === id)?.name : undefined;
   return (
     <>
-      <Head title={name ?? '작업 공간'} back="#/dev/spaces" />
+      <Head title={name ?? '작업 공간'} back="#/dev/talks" />
       <main>
         <div className="actions top">
           <a className="btn main" href={href('dev', 'space', id, 'new')}>
@@ -203,22 +202,22 @@ function Pending({
   readonly p: WorkspaceThread['pending'][number];
   readonly decide: (allow: boolean, message: string | null) => Promise<string>;
 }) {
-  const [why, setWhy] = useState('');
   return (
-    <div className="card wait">
-      <p className="card-title">실행해도 될까요? {p.tool}</p>
+    <div className="callout wait">
+      <b>이 명령을 실행해도 될까요?</b>
       <p>{p.summary}</p>
       {p.detail.trim() !== '' && p.detail !== p.summary && <pre>{p.detail}</pre>}
-      <label className="field">
-        거부하는 이유(선택)
-        <input value={why} maxLength={500} onChange={(e) => setWhy(e.target.value)} />
-      </label>
       <div className="actions">
+        <Write
+          label="거부"
+          title="거부하는 이유"
+          hint="적으면 Claude가 다른 방법을 찾습니다."
+          kind="danger"
+          optional
+          sends={[{ label: '거부하기', run: (why) => decide(false, why === '' ? null : why.slice(0, 500)) }]}
+        />
         <Act kind="main" run={() => decide(true, null)}>
           허용
-        </Act>
-        <Act kind="danger" run={() => decide(false, why.trim() === '' ? null : why.trim())}>
-          거부
         </Act>
       </div>
     </div>
