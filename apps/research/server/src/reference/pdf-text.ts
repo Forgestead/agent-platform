@@ -119,7 +119,7 @@ const TABLE = /^(?:table|표)\s*(?:\d+|[IVX]+)\s*(?:[.:]|$)/i;
 const MATH = /[\u{1D400}-\u{1D7FF}∑∏∫√∂∇]/gu;
 /** 글꼴에 글자표가 없어 알아볼 수 없게 뽑힌 글자. */
 const BROKEN = /[\u0001-\u0008\u000e-\u001f\u007f-\u009f\ufffd\ue000-\uf8ff]/g;
-/** 글머리표 몇 개는 수식 글꼴로 찍기도 한다. */
+/** 글머리표, 표의 ±, 그래프 눈금의 점, 저자 표시도 수식 글꼴로 찍기도 해 세지 않는다. */
 const MATH_CHARS = 10;
 const NUMBERED = /=.*\(\d{1,3}\)$/;
 
@@ -136,7 +136,7 @@ export function pageText(page: number, pieces: readonly TextPiece[], hyphen: Hyp
       count(pieces, BROKEN) >= 3 ||
       count(
         pieces.filter((p) => p.math === true),
-        /[^\s•∗*]/g,
+        /[^\s•∗*.,±×−†‡]/g,
       ) >= MATH_CHARS ||
       lines.some((l) => NUMBERED.test(l.text)),
   };

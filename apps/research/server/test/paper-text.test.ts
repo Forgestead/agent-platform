@@ -80,7 +80,7 @@ test('쪽 본문: 줄 끝에서 나뉜 낱말은 그 논문의 다른 자리에�
 test('쪽 본문: 수식 글꼴이 많거나 알아볼 수 없는 글자가 있으면 수식이 있는 쪽이다', () => {
   const [line] = pieces([['when the true class is j']]);
   expect(pageText(1, [line!, { ...line!, str: 'C(i, j) = P(j|x)', math: true }]).math).toBe(true);
-  expect(pageText(1, [line!, { ...line!, str: '• • • •', math: true }]).math).toBe(false);
+  expect(pageText(1, [line!, { ...line!, str: '• • 0.1 ± 0.2 × † ‡ . . . . . . .', math: true }]).math).toBe(false);
   expect(pageText(1, [{ ...line!, str: 'risk \ufffd\ufffd of \u0012' }]).math).toBe(true);
 });
 
@@ -144,6 +144,12 @@ test('find_papers: 본문에서 쪽과 함께 찾고, 한 쪽을 읽고, 본문�
   expect(texts[5]).toContain('1쪽까지 있다');
   expect(texts[6]).toContain('스캔본');
   expect(texts[7]).toContain('referenceId 와 함께');
+});
+
+test('본문 검색: 줄 끝에서 나뉘어 붙은 낱말도 두 낱말로 찾는다', async () => {
+  add('a', ['We study latencysensitive services under a sudden burst of traffic.', ...LONG]);
+  expect(await rig.s.texts.search(p.id, 'latency sensitive services')).toContain('latencysensitive');
+  expect(await rig.s.texts.search(p.id, 'latency sensitive services')).not.toContain('일부만');
 });
 
 test('본문은 DB 에만 두고, PDF 가 바뀌면 다시 뽑고, 문헌을 지우면 함께 지운다', async () => {
