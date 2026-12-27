@@ -13,7 +13,7 @@ export interface ChannelDeps {
   readonly youtube: YouTubeService;
 }
 
-/** 모든 프로젝트에서 유튜브에 업로드한 영상(새것부터). 이 플랫폼에서 업로드한 것만 안다. */
+/** 모든 프로젝트에서 유튜브에 업로드한 영상(새것부터). 유튜브에서 직접 올린 것은 `direct-videos.ts` 가 읽는다. */
 export function channelVideos(deps: ChannelDeps): ChannelVideo[] {
   const playlists = deps.youtube.playlistUrls();
   const projects = new Map<number, ProjectRow>();

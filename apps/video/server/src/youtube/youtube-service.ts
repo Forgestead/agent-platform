@@ -184,17 +184,11 @@ export class YouTubeService {
         onPublication(r.id, { privacy, publishAt });
       }
     }
-    let analytics = new Map<string, VideoAnalytics>();
-    try {
-      const first = uploaded.reduce((m, r) => Math.min(m, (r.uploadedAt ?? today).getTime()), today.getTime());
-      const rowsA = await api.analytics(ids, isoDate(new Date(first)), isoDate(today));
-      analytics = new Map(rowsA.map((a) => [a.id, a]));
-    } catch (err) {
-      if (!(err instanceof YouTubeApiError)) {
-        throw err;
-      }
-      log.warn(`유튜브 분석을 불러오지 못했습니다: ${err.message}`);
-    }
+    const analytics = await this.analytics(
+      ids,
+      uploaded.map((r) => r.uploadedAt),
+      today,
+    );
     return uploaded.map((r) => {
       const c = counts.get(r.youtubeId);
       const a = analytics.get(r.youtubeId);
@@ -210,6 +204,28 @@ export class YouTubeService {
         found: c !== undefined,
       };
     });
+  }
+
+  /** 영상마다의 시청 시간(가장 먼저 올린 날부터 오늘까지). 읽지 못하면 빈 것으로 보고 조회수만 쓴다. */
+  async analytics(
+    ids: readonly string[],
+    uploadedAt: readonly (Date | null)[],
+    today = new Date(),
+  ): Promise<ReadonlyMap<string, VideoAnalytics>> {
+    if (ids.length === 0) {
+      return new Map();
+    }
+    const first = uploadedAt.reduce((m, at) => Math.min(m, (at ?? today).getTime()), today.getTime());
+    try {
+      const rows = await this.api().analytics(ids, isoDate(new Date(first)), isoDate(today));
+      return new Map(rows.map((a) => [a.id, a]));
+    } catch (err) {
+      if (!(err instanceof YouTubeApiError)) {
+        throw err;
+      }
+      log.warn(`유튜브 분석을 불러오지 못했습니다: ${err.message}`);
+      return new Map();
+    }
   }
 
   private account(): YouTubeAccountRow | null {

@@ -1,13 +1,13 @@
 import { type ChangeEvent, useEffect, useState } from 'react';
 
-import { api } from '../../lib/api.ts';
+import { api, type VideoRef } from '../../lib/api.ts';
 import { confirmAsk } from '../../ui/confirm.tsx';
 import { toast, toastError } from '../../ui/toast.tsx';
 
 /** 업로드한 영상에 하는 일. 「업로드」와 「채널」 화면이 함께 쓴다. */
 
 /** 확인을 받고 공개 범위를 바꾼다. */
-export async function askPrivacy(episodeId: number, to: 'public' | 'private'): Promise<void> {
+export async function askPrivacy(video: VideoRef, to: 'public' | 'private'): Promise<void> {
   const pub = to === 'public';
   const ok = await confirmAsk(
     pub ? '공개로 전환할까요?' : '비공개로 전환할까요?',
@@ -16,13 +16,13 @@ export async function askPrivacy(episodeId: number, to: 'public' | 'private'): P
     pub ? 'plain' : 'danger',
   );
   if (ok) {
-    await api.setPrivacy(episodeId, to);
+    await api.setPrivacy(video, to);
     toast(pub ? '공개로 전환했습니다.' : '비공개로 전환했습니다.', 'ok');
   }
 }
 
 /** 제목, 설명, 썸네일 수정. */
-export function YouTubeEdit({ episodeId, onSaved }: { readonly episodeId: number; readonly onSaved?: () => void }) {
+export function YouTubeEdit({ video, onSaved }: { readonly video: VideoRef; readonly onSaved?: () => void }) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   // 유튜브의 지금 제목, 설명을 읽기 전에는 고치기를 막는다(빈 설명으로 덮지 않게)
@@ -30,7 +30,7 @@ export function YouTubeEdit({ episodeId, onSaved }: { readonly episodeId: number
   useEffect(() => {
     let live = true;
     api
-      .youtubeText(episodeId)
+      .youtubeText(video)
       .then((t) => {
         if (live) {
           setTitle(t.title);
@@ -42,11 +42,11 @@ export function YouTubeEdit({ episodeId, onSaved }: { readonly episodeId: number
     return () => {
       live = false;
     };
-  }, [episodeId]);
+  }, [video]);
   const save = async () => {
     setBusy(true);
     try {
-      const saved = await api.setYouTubeText(episodeId, title, description);
+      const saved = await api.setYouTubeText(video, title, description);
       setTitle(saved.title);
       toast('유튜브의 제목과 설명을 수정했습니다.', 'ok');
       onSaved?.();
@@ -63,7 +63,7 @@ export function YouTubeEdit({ episodeId, onSaved }: { readonly episodeId: number
       return;
     }
     try {
-      const res = await api.setThumbnail(episodeId, file);
+      const res = await api.setThumbnail(video, file);
       if (res.error === null) {
         toast('썸네일을 변경했습니다.', 'ok');
       } else {
