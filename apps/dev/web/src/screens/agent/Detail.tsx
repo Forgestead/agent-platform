@@ -93,7 +93,15 @@ export function Detail({
           <span>{s.lastError}</span>
         </div>
       ) : null}
-      <ActionCard key={s.id} s={s} overview={overview} ready={ready} actions={actions} onTalk={() => setTab('chat')} />
+      <ActionCard
+        key={s.id}
+        s={s}
+        overview={overview}
+        reviews={data.reviews}
+        ready={ready}
+        actions={actions}
+        onTalk={() => setTab('chat')}
+      />
       <div className="tabrow">
         <div className="seg tabs" role="tablist">
           {tabBtn('log', '활동 로그', { id: 'cntLog', n: logCount })}

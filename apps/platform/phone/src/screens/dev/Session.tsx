@@ -1,6 +1,15 @@
 import { useState } from 'react';
 
-import { confirmOf, type DevSessionDetail, replyDelivered, type SessionChat, sessionRef, stateName, stateTone } from '../../lib/dev.ts';
+import {
+  confirmOf,
+  type DevSessionDetail,
+  openReview,
+  replyDelivered,
+  type SessionChat,
+  sessionRef,
+  stateName,
+  stateTone,
+} from '../../lib/dev.ts';
 import { clock } from '../../lib/format.ts';
 import { HubRequestError, okOrThrow } from '../../lib/hub.ts';
 import { usePoll } from '../../lib/poll.ts';
@@ -53,6 +62,7 @@ export function SessionScreen({ id }: { readonly id: number }) {
   };
   const s = poll.data?.session ?? null;
   const confirm = s === null ? null : confirmOf(s);
+  const open = s === null ? null : openReview(s, poll.data?.reviews);
   const busy = poll.data?.busy === true;
   return (
     <>
@@ -83,11 +93,21 @@ export function SessionScreen({ id }: { readonly id: number }) {
                 {confirm !== null && (
                   <Section title={stateName(d.session.state)}>
                     {confirm.text !== null && <LongMd text={confirm.text} open={2500} />}
+                    {open !== null && (
+                      <Note tone="fail">
+                        {open.title}
+                        <ul>
+                          {open.findings.map((f, i) => (
+                            <li key={i}>{f}</li>
+                          ))}
+                        </ul>
+                      </Note>
+                    )}
                     <div className="actions">
                       {confirm.action === 'merge' && (
                         <Act
-                          kind="main"
-                          ask="이 PR을 병합할까요?"
+                          kind={open === null ? 'main' : 'danger'}
+                          ask={open === null ? '이 PR을 병합할까요?' : `${open.title} 그래도 병합할까요?`}
                           disabled={busy}
                           run={async () => {
                             const res = okOrThrow(

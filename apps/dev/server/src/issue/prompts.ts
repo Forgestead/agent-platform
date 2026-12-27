@@ -121,6 +121,7 @@ export class IssuePrompts {
       '아래 「고칠 지적」을 하나씩 코드에서 확인하고, 맞으면 고치세요.\n' +
       '- 지적이 틀렸거나 의도된 동작이면 코드를 바꾸지 말고 `## 반박` 절에 지적마다 근거(파일:줄)를 적으세요.\n' +
       '- 지적과 무관한 리팩터링은 하지 마세요. 테스트를 지우거나 건너뛰게 하지 마세요.\n' +
+      KEEP_BEHAVIOR +
       (byRule
         ? '- 「[리뷰 규칙]」 지적은 아래 「이 프로젝트의 PR 리뷰 규칙」에 비춘 것입니다. 이 규칙은 플랫폼에 등록된 것이라 저장소에는 없습니다 — 저장소에서 찾을 수 없다는 것은 반박 근거가 아닙니다. 규칙에 맞게 고치고, 지적이 규칙을 잘못 읽었을 때만 반박하세요.\n'
         : '') +
@@ -136,6 +137,7 @@ export class IssuePrompts {
   prFeedbackPrompt(s: Pick<IssueSession, 'prNumber' | 'branchName'>, feedback: string): string {
     return (
       `PR #${s.prNumber}(${s.branchName})에 대한 사용자 피드백입니다. 반영해 코드를 고치세요.\n\n사용자 피드백:\n${feedback}\n\n` +
+      KEEP_BEHAVIOR +
       '- 피드백이 질문이거나 고칠 것이 없으면 코드를 바꾸지 말고 `## 반박` 절에 답·근거를 적으세요.\n' +
       '- git 으로 커밋/브랜치/푸시를 하지 마세요. 커밋은 봇이 처리합니다.\n\n' +
       PR_FIX_FORMAT
@@ -201,6 +203,15 @@ function conventionsNote(text: string): string {
 function oneLine(text: string, max: number): string {
   return abbreviate(text.replace(/\s+/g, ' ').trim(), max);
 }
+
+/**
+ * PR 에 이미 올린 코드를 다시 고칠 때의 지침. 지적 하나를 고치다가 맞게 돌던 입력을 틀리게 만든 일이 있었다
+ * (시험이 그 입력을 다루지 않아 검사도 통과했다).
+ */
+const KEEP_BEHAVIOR =
+  '- 고치기 전에 지금 맞게 처리하는 경우를 먼저 적어 보세요: 이 PR 이전에 맞던 것, 이슈가 요구한 것, 고치려는 줄을 함께 지나는 비슷한 입력. ' +
+  '그 가운데 테스트가 없는 것은 테스트로 더하고, 고친 뒤에도 결과가 그대로인지 돌려서 확인하세요.\n' +
+  '- 요청대로 고치면 그런 경우가 틀려지고 둘 다 맞출 수 없으면 코드를 바꾸지 말고 `## 반박` 절에 무엇이 틀려지는지 적으세요.\n';
 
 /** PR 수정의 출력 틀. `## 반박` 은 `texts.ts` 의 `rebuttalOf` 가 읽는다(계약). 커밋 메시지는 봇이 정하므로 묻지 않는다. */
 const PR_FIX_FORMAT =
