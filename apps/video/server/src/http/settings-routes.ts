@@ -2,8 +2,10 @@ import { fromPage } from '@forgestead/agent-core/http/access-control.ts';
 import type { Hono } from 'hono';
 import { z } from 'zod';
 
+import { TTS_LIMIT_MAX } from '../api/tts.ts';
 import type { Services } from '../boot/services.ts';
-import { googleSpeech, SpeechError } from '../render/google-tts.ts';
+import { googleSpeech } from '../render/google-tts.ts';
+import { SpeechError } from '../render/speech-error.ts';
 import { TransitionError } from '../stage/machine.ts';
 import { jsonBody } from './respond.ts';
 
@@ -11,6 +13,9 @@ import { jsonBody } from './respond.ts';
 const VALUE_MAX = 500;
 const value = z.string().max(VALUE_MAX).nullable().optional();
 const PATCH = z.object({ ttsKey: value, clientId: value, clientSecret: value });
+
+const chars = z.number().int().min(0).max(TTS_LIMIT_MAX);
+const TTS_PATCH = z.object({ limit: chars.nullable().optional(), reported: chars.optional() });
 
 /** 목소리 시험에 읽는 글. */
 export const TTS_TEST_TEXT = '안녕하세요. 강의 영상 목소리 시험입니다.';
@@ -31,6 +36,12 @@ export function settingsRoutes(s: Services): (app: Hono) => void {
       pageOnly(c.req.raw);
       return c.json(s.google.update(await jsonBody(c.req.raw, PATCH)));
     });
+    // 목소리의 한 달 글자 수와 한도
+    app.get('/api/settings/tts', (c) => c.json(s.ttsUsage.view(s.google.tts().voice)));
+    app.put('/api/settings/tts', async (c) => {
+      pageOnly(c.req.raw);
+      return c.json(s.ttsUsage.update(s.google.tts().voice, await jsonBody(c.req.raw, TTS_PATCH)));
+    });
     // 자동으로 이어지는 작업의 시간대와 하루 한도
     app.get('/api/settings/auto', (c) => c.json(s.limit.view()));
     app.put('/api/settings/auto', async (c) => {
@@ -48,6 +59,7 @@ export function settingsRoutes(s: Services): (app: Hono) => void {
         apiKey: tts.googleKey,
         voice: tts.voice,
         speakingRate: tts.rate,
+        meter: s.ttsUsage.meter(tts.voice),
         fetch: s.fetch as typeof fetch,
         retryBaseMs: 0,
       });

@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 import type { CheckFinding, CheckStatus } from '../api/check.ts';
 import type { EpisodeSource, EpisodeStatus, Privacy } from '../api/lecture.ts';
@@ -18,6 +18,7 @@ import type {
   StageName,
 } from '../api/stage-data.ts';
 import type { TopicSource } from '../api/topic.ts';
+import type { TtsTier } from '../api/tts.ts';
 import type { EpisodeVisual } from '../api/visual.ts';
 import type { Chapter } from '../render/captions.ts';
 
@@ -236,6 +237,21 @@ export const setting = sqliteTable('setting', {
   key: text('key').primaryKey(),
   value: text('value').notNull(),
 });
+
+/** 목소리 종류마다 한 달에 Google 에 보낸 글자 수. 프로젝트를 삭제해도 남는다(이미 쓴 무료 한도는 돌아오지 않는다). */
+export const ttsUsage = sqliteTable(
+  'tts_usage',
+  {
+    /** Google 결제 기준(태평양 시간)의 달. 예: `2026-12`. */
+    month: text('month').notNull(),
+    tier: text('tier').$type<TtsTier>().notNull(),
+    /** 이 플랫폼이 보낸 글자 수. */
+    chars: integer('chars').notNull().default(0),
+    /** 이 플랫폼이 세지 못한 글자 수(Google 보고서와의 차이). */
+    otherChars: integer('other_chars').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.month, t.tier] })],
+);
 
 export type ProjectRow = typeof project.$inferSelect;
 export type AssetRow = typeof asset.$inferSelect;

@@ -60,6 +60,9 @@ description: >-
 
 - 엔진 고르기는 `speech.ts` 의 `speechFor` 한 곳이다(키가 있으면 Google, 없으면 정적). 처리기에서 따로 고르지 않는다.
 - Google 키(`VIDEO_AGENT_GOOGLE_TTS_KEY`)는 비밀 키로 등록되어 자식 환경에 가지 않는다. 오류 글과 로그에 키를 찍지 않는다.
+- Google 을 부르는 곳은 모두 `TtsMeter`(`tts-usage.ts`)를 거친다. 부르기 전에 글자 수를 적으므로 한도를 넘는 요청은 나가지 않는다.
+  목소리 종류와 무료 한도는 `api/tts.ts` 한 곳이다. 요금표에 없는 목소리는 무료 0자로 둔다.
+- 과금 글자 수(`countTtsChars`)는 공백도 센다. 화면의 내레이션 글자 수(`countChars`)와 섞지 않는다.
 - 음성 캐시 키는 `voiceKey`(엔진, 목소리, 속도)와 글이다. 목소리나 속도를 바꾸면 새로 읽는다.
 - 시험은 `googleSpeech({ fetch })` 로 가짜 응답을 준다. 실제 API 를 부르지 않는다.
 
