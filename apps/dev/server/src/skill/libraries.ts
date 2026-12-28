@@ -10,6 +10,8 @@ export interface Library {
   readonly version: string | null;
   /** 볼 문서를 미리 정해 둔 라이브러리의 Context7 ID. */
   readonly docsId: string | null;
+  /** 서로 다른 버전과 그것이 적힌 첫 빌드 파일. 한 저장소에 Vue 2 와 Vue 3 이 함께 있을 수 있다. */
+  readonly places: readonly { readonly version: string; readonly file: string }[];
 }
 
 const DEPTH = 3;
@@ -66,10 +68,16 @@ export async function detectLibraries(root: string): Promise<Library[]> {
   const files = (await listFiles(root, DEPTH, (p) => BUILD_FILE.test(p))).slice(0, MAX_READ);
   const texts = await Promise.all(files.map(async (f) => ({ file: f, text: await readFile(join(root, f), 'utf8').catch(() => '') })));
   const found = new Map<string, Library>();
-  const add = (name: string, version: string | null, docsId: string | null) => {
+  const add = (name: string, version: string | null, docsId: string | null, file: string) => {
     const before = found.get(name);
-    if (before === undefined || (before.version === null && version !== null)) {
-      found.set(name, { name, version, docsId });
+    if (version === null) {
+      if (before === undefined) {
+        found.set(name, { name, version, docsId, places: [] });
+      }
+    } else if (before === undefined || before.version === null) {
+      found.set(name, { name, version, docsId, places: [{ version, file }] });
+    } else if (!before.places.some((p) => p.version === version)) {
+      found.set(name, { ...before, places: [...before.places, { version, file }] });
     }
   };
   const jvm = texts.filter((t) => !t.file.endsWith('package.json')).map((t) => ({ ...t, text: withoutComments(t.file, t.text) }));
@@ -79,17 +87,17 @@ export async function detectLibraries(root: string): Promise<Library[]> {
       for (const { file, text } of jvm) {
         const raw = file.endsWith('pom.xml') ? inPom(text, artifact) : inGradle(text, artifact);
         if (raw !== undefined) {
-          add(lib.name, resolved(raw, values), lib.docsId);
+          add(lib.name, resolved(raw, values), lib.docsId, file);
         }
       }
     }
   }
-  for (const { text } of texts.filter((t) => t.file.endsWith('package.json'))) {
+  for (const { file, text } of texts.filter((t) => t.file.endsWith('package.json'))) {
     for (const [pkg, range] of Object.entries(dependencies(text))) {
       const name = Object.hasOwn(NODE, pkg) ? NODE[pkg]! : null;
       if (name !== null) {
         const version = /\d[\w.+-]*/.exec(range)?.[0] ?? null;
-        add(name, version, nodeDocs(pkg, version));
+        add(name, version, nodeDocs(pkg, version), file);
       }
     }
   }

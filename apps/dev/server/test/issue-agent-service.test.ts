@@ -448,6 +448,7 @@ describe('이슈 에이전트: 검증 실패', () => {
     expect(auto.sessionId).toBe('agent-session-1');
     expect(auto.prompt).toStartWith('자동 검증에서 실패했습니다.');
     expect(auto.prompt).toContain('## 독립 리뷰\n## 판정\nFAIL');
+    expect(auto.prompt).toContain('이 저장소가 쓰는 버전에서도 맞는지');
     expect(h.sent.some((m) => m.text === '[이슈] 검증 실패 → 자동 재수정 1/2 (acme/shop#1)')).toBe(true);
     expect(h.log(1)).toContain('ERROR ❌ 검증 실패 (1회차) — 리뷰어 FAIL');
     expect(s.verifyResult).toStartWith('✅ 검증 통과 (2회차)');
@@ -1040,6 +1041,17 @@ describe('이슈 에이전트: 명령과 화면', () => {
     await toDesignWait(h);
     expect(h.agent.requests[0]!.readDirs).toEqual([]);
   });
+});
+
+test('리뷰어는 저장소가 쓰는 라이브러리 버전을 받는다', async () => {
+  const h = setup();
+  h.git.before.set('prepare', () => {
+    const dir = h.git.sessionDir('acme/shop', 1);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'package.json'), '{"dependencies":{"vue":"2.7.16"}}');
+  });
+  await toReviewWait(h);
+  expect(h.agent.requests[2]!.prompt).toBe('리뷰 요청 #1 1회차 Vue 2.7.16');
 });
 
 describe('프로젝트의 참고 문서', () => {
