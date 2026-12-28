@@ -35,6 +35,8 @@ import { registerLectureHandlers, type RenderEpisode } from '../lecture/lecture-
 import { produceVideo } from '../lecture/production.ts';
 import { ProjectService } from '../project/project-service.ts';
 import { renderEpisode } from '../render/render-episode.ts';
+import { speechFor } from '../render/speech.ts';
+import { TtsUsage } from '../render/tts-usage.ts';
 import { StageService } from '../stage/stage-service.ts';
 import { registerIdeaHandler } from '../topic/idea-handler.ts';
 import { TopicService } from '../topic/topic-service.ts';
@@ -85,6 +87,8 @@ export interface Services {
   readonly performance: PerformanceService;
   /** 목소리 키와 유튜브 OAuth 클라이언트(화면 설정이 먼저, 없으면 `.env`). */
   readonly google: GoogleSettings;
+  /** 목소리 종류마다 이번 달에 쓴 글자 수와 한도. */
+  readonly ttsUsage: TtsUsage;
   /** Google API 호출(유튜브, 목소리 시험). */
   readonly fetch: FetchLike;
   /** 위 막대 렌치 단추의 「플랫폼 관리」. */
@@ -161,6 +165,7 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
   const fetcher: FetchLike = options.fetch ?? ((input, init) => fetch(input, init));
   // 클라이언트가 바뀌면 옛 클라이언트로 받은 유튜브 연결을 지운다(youtube 는 아래에서 만든다)
   const google = new GoogleSettings({ db, config, onClientChanged: () => youtube.forgetAccount() });
+  const ttsUsage = new TtsUsage({ db });
   const youtube = new YouTubeService({ db, config, fetch: fetcher, client: () => google.youtube() });
   const episodes = new EpisodeService({
     db,
@@ -210,7 +215,10 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     performance,
     runClaude: options.runClaude,
     renderEpisode: options.renderEpisode ?? renderEpisode,
-    tts: () => google.tts(),
+    speech: (charsPerSec) => {
+      const tts = google.tts();
+      return speechFor(tts, charsPerSec, { meter: ttsUsage.meter(tts.voice), fetch: fetcher as typeof fetch });
+    },
   });
   registerCheckHandler(queue, { config, projects, assets, stages, episodes, checks, runClaude: options.runClaude });
   registerIdeaHandler(queue, { config, projects, episodes, topics, performance, runClaude: options.runClaude });
@@ -266,6 +274,7 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     youtube,
     performance,
     google,
+    ttsUsage,
     fetch: fetcher,
     maintain,
     program,

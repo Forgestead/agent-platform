@@ -23,6 +23,7 @@ import type { PerformanceView } from '@api/performance.ts';
 import type { ProjectScreen } from '@api/screens.ts';
 import type { FeedbackComment, Production, ProjectSettings, StageName } from '@api/stage-data.ts';
 import type { TopicView } from '@api/topic.ts';
+import type { TtsUsagePatch, TtsUsageView } from '@api/tts.ts';
 import type {
   AssetView,
   AutoLimits,
@@ -264,6 +265,8 @@ export const api = {
   // 설정 화면: Google 값(비밀 값은 돌려받지 않는다)
   googleSettings: () => call<GoogleSettingsView>('GET', '/api/settings/google'),
   updateGoogleSettings: (patch: GoogleSettingsPatch) => call<GoogleSettingsView>('PUT', '/api/settings/google', patch),
+  ttsUsage: () => call<TtsUsageView>('GET', '/api/settings/tts'),
+  saveTtsUsage: (patch: TtsUsagePatch) => call<TtsUsageView>('PUT', '/api/settings/tts', patch),
   autoLimits: () => call<AutoLimitsView>('GET', '/api/settings/auto'),
   saveAutoLimits: (limits: AutoLimits) => call<AutoLimitsView>('PUT', '/api/settings/auto', limits),
   testTts: () => call<{ ok: true; voice: string; seconds: number }>('POST', '/api/settings/google/test-tts'),

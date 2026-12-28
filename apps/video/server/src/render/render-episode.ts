@@ -57,6 +57,8 @@ export async function renderEpisode(options: RenderOptions): Promise<RenderResul
   await mkdir(join(outDir, 'speech'), { recursive: true });
 
   const beats = visual.scenes.flatMap((scene) => scene.beats);
+  const unread = new Set(beats.map((b) => b.say).filter((say) => !existsSync(speechFile(options.speech, say, join(outDir, 'speech')))));
+  options.speech.require?.([...unread]);
   let done = 0;
   const clips: Pcm[][] = [];
   for (const scene of visual.scenes) {
@@ -102,10 +104,14 @@ export async function renderEpisode(options: RenderOptions): Promise<RenderResul
   };
 }
 
+function speechFile(engine: SpeechEngine, text: string, cacheDir: string): string {
+  const key = createHash('sha256').update(`${engine.voiceKey}\n${text}`).digest('hex').slice(0, 24);
+  return join(cacheDir, `${key}.wav`);
+}
+
 /** 박자 음성. 같은 목소리와 글이면 캐시(`speech/<해시>.wav`)를 다시 쓴다(화면만 고쳐 다시 만들 때 키를 아낀다). */
 async function speak(engine: SpeechEngine, text: string, cacheDir: string, signal: AbortSignal): Promise<Pcm> {
-  const key = createHash('sha256').update(`${engine.voiceKey}\n${text}`).digest('hex').slice(0, 24);
-  const file = join(cacheDir, `${key}.wav`);
+  const file = speechFile(engine, text, cacheDir);
   if (existsSync(file)) {
     return parseWav(new Uint8Array(await readFile(file)));
   }

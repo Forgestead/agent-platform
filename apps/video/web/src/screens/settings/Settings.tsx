@@ -9,6 +9,7 @@ import { useLoad } from '../../lib/use-load.ts';
 import { confirmAsk } from '../../ui/confirm.tsx';
 import { toast, toastError } from '../../ui/toast.tsx';
 import { YouTubeCard } from '../lecture/YouTubeCard.tsx';
+import { TtsUsageFields } from './TtsUsageFields.tsx';
 
 /** 키를 발급받는 Google Cloud 콘솔 화면. 콘솔에서 고른 프로젝트로 열린다. */
 const CONSOLE = {
@@ -205,6 +206,7 @@ function TtsCard({ view, save }: { readonly view: GoogleSettingsView; readonly s
           {testing ? '읽어 보는 중…' : '키 테스트'}
         </button>
       </div>
+      {view.ttsKey !== null && <TtsUsageFields />}
     </section>
   );
 }

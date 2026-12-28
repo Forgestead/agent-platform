@@ -551,6 +551,7 @@ dialog.prompter::backdrop { background: #000; }
 .set-row { gap: 6px; flex-wrap: wrap; align-items: center; }
 .set-row input.in { flex: 1; min-width: 200px; width: auto; }
 .set-note { margin-top: 4px; }
+.tts-meter { grid-template-columns: auto minmax(0, 1fr) auto; }
 
 /* ---------- 채팅 패널(chat/ChatPanel.tsx): 넓으면 화면 옆에, 좁으면 위에 ---------- */
 .chat-fab { position: fixed; right: 20px; bottom: 20px; z-index: 15; height: 42px; border-radius: 999px; padding: 0 18px; }

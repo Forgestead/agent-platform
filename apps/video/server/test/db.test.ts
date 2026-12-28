@@ -41,6 +41,7 @@ describe('DB', () => {
       'setting',
       'stage_output',
       'topic',
+      'tts_usage',
       'youtube_account',
       'youtube_playlist',
     ]);
@@ -178,6 +179,7 @@ describe('DB', () => {
         'setting',
         'stage_output',
         'topic',
+        'tts_usage',
         'youtube_account',
         'youtube_playlist',
       ]);

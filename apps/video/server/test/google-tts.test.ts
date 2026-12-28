@@ -4,9 +4,13 @@ import { describe, expect, test } from 'bun:test';
 import { loadConfig } from '../src/config/config.ts';
 import { chunkText, DEFAULT_GOOGLE_VOICE, GOOGLE_TTS_URL, googleSpeech } from '../src/render/google-tts.ts';
 import { speechFor } from '../src/render/speech.ts';
+import type { TtsMeter } from '../src/render/tts-usage.ts';
 import { encodeWav, pcmSeconds } from '../src/render/wav.ts';
 
 const signal = new AbortController().signal;
+
+/** 한도가 없는 것처럼 둔다(한도는 `tts-usage.test.ts`). */
+const FREE: TtsMeter = { require: () => {}, take: () => () => {} };
 
 /** 1초짜리 WAV 를 base64 로 담은 Google 응답. */
 function okResponse(seconds = 1): Response {
@@ -18,6 +22,7 @@ describe('Google TTS 엔진', () => {
   test('키는 머리글로, 목소리와 언어, LINEAR16 24kHz, 빠르기를 보내고 WAV 를 PCM 으로 읽는다', async () => {
     const seen: { url: string; init: RequestInit }[] = [];
     const engine = googleSpeech({
+      meter: FREE,
       apiKey: 'k-123',
       voice: 'ko-KR-Chirp3-HD-Kore',
       speakingRate: 1.1,
@@ -41,6 +46,7 @@ describe('Google TTS 엔진', () => {
   test('429, 5xx 는 다시 부르고, 403 은 키와 API 설정을 알려 주며 던진다', async () => {
     const statuses = [503, 429, 200];
     const engine = googleSpeech({
+      meter: FREE,
       apiKey: 'k',
       voice: DEFAULT_GOOGLE_VOICE,
       speakingRate: 1,
@@ -53,6 +59,7 @@ describe('Google TTS 엔진', () => {
     expect(pcmSeconds(await engine.synthesize('말', signal))).toBe(1);
 
     const denied = googleSpeech({
+      meter: FREE,
       apiKey: 'k',
       voice: DEFAULT_GOOGLE_VOICE,
       speakingRate: 1,
@@ -68,6 +75,7 @@ describe('Google TTS 엔진', () => {
     expect(chunkText('가'.repeat(2000), 1000).every((p) => Buffer.byteLength(p) <= 1000)).toBe(true);
     let calls = 0;
     const engine = googleSpeech({
+      meter: FREE,
       apiKey: 'k',
       voice: DEFAULT_GOOGLE_VOICE,
       speakingRate: 1,
@@ -84,14 +92,14 @@ describe('Google TTS 엔진', () => {
   test('설정: 키가 있으면 Google, 없으면 소리 없는 엔진. 키는 자식 환경에서 빠진다', () => {
     const none = loadConfig({}, new Map(), '/tmp');
     expect(none.tts).toEqual({ googleKey: null, voice: DEFAULT_GOOGLE_VOICE, rate: 1 });
-    expect(speechFor(none.tts, 7).voiceKey).toBe('silent:7');
+    expect(speechFor(none.tts, 7, { meter: FREE }).voiceKey).toBe('silent:7');
     const set = loadConfig(
       { VIDEO_AGENT_GOOGLE_TTS_KEY: 'k', VIDEO_AGENT_TTS_VOICE: 'ko-KR-Chirp3-HD-Kore', VIDEO_AGENT_TTS_RATE: '9' },
       new Map(),
       '/tmp',
     );
     expect(set.tts.rate).toBe(1);
-    expect(speechFor(set.tts, 7).voiceKey).toBe('google:ko-KR-Chirp3-HD-Kore:1');
+    expect(speechFor(set.tts, 7, { meter: FREE }).voiceKey).toBe('google:ko-KR-Chirp3-HD-Kore:1');
     expect(secretKeys().map((k) => k.toLowerCase())).toContain('video_agent_google_tts_key');
   });
 });
