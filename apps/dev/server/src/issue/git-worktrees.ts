@@ -307,7 +307,7 @@ export class GitWorktrees {
         this.#c.verifyWorktree(path);
         await this.#c.run(path, 'checkout', '--quiet', '--force', '--detach', commit);
         // 앞 코드의 빌드 결과가 남아 통과하는 일이 없게 무시된 파일도 지운다. 받아 둔 의존성만 남긴다
-        await this.#c.run(path, 'clean', '-ffdxq', '-e', 'node_modules', '-e', '.gradle');
+        await this.#c.run(path, 'clean', '-ffdxq', ...KEPT.flatMap((name) => ['-e', name]));
       };
       const use = (which: 'before' | 'after'): Promise<void> =>
         this.#c.serial(queueKey(dir), () => put(which === 'before' ? before : after));
@@ -346,6 +346,12 @@ export class GitWorktrees {
     }
   }
 }
+
+/**
+ * 검사 관문이 앞뒤 코드를 오갈 때 남기는 것: 받아 둔 의존성과 Cargo 의 빌드 결과(파일 시각을 보고 바뀐 것을 다시 짓는다).
+ * `*.egg-info`, `_version.py` 는 Python 패키지를 설치할 때만 생긴다. 지우면 같은 의존성이라 다시 설치하지 않는 다음 검사가 실패한다.
+ */
+const KEPT: readonly string[] = ['node_modules', '.gradle', '.venv', '*.egg-info', '_version.py', 'vendor', '.gems', '.cargo-target'];
 
 /** 세션 작업트리의 로컬 검사용 임시 작업트리 자리(`<세션 작업트리>__check` — 같은 `__wt` 폴더라 기준 clone 이 같다). */
 export function checkDir(sessionDir: string): string {

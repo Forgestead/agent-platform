@@ -28,7 +28,13 @@ export const STACK_NAMES: Readonly<Record<string, string>> = {
   vue: 'Vue',
   react: 'React',
   python: 'Python',
+  django: 'Django',
+  fastapi: 'FastAPI',
   go: 'Go',
+  rust: 'Rust',
+  ruby: 'Ruby',
+  php: 'PHP',
+  dotnet: '.NET',
 };
 /**
  * 「전 단계」에 들지 않는 단계: PR 리뷰 규칙(3.6.0)은 **고른 스킬만** 적용된다 — 단계를 모두 끈(전 단계) 스킬은 리뷰 규칙이 아니다

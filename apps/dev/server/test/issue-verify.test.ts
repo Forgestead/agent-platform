@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -214,7 +214,7 @@ describe('리뷰어 프롬프트', () => {
     '1) diff를 이슈·설계와 대조해 (a) 이슈의 원인이 실제로 제거됐는지 (b) 설계와 다른 변경이 섞였는지 (c) 널/예외/기존 동작 회귀 가능성을 확인.',
     '   이슈의 요구는 글에 적힌 순서대로 하나도 빼지 않고 나눠, 저마다 그것을 지키는 코드를 찾아 대조하세요. 무엇을 하는지만이 아니라 언제, 어떤 순서로, 어떤 값으로, 실패하면 어떻게 하는지도 글과 같아야 합니다. 이슈에 적힌 것과 다르면 작아 보여도 FAIL입니다. 승인된 설계안이 이슈와 다르게 하기로 분명히 적은 것만 설계안을 따릅니다. 이슈에도 설계안에도 없는 개선은 FAIL 사유가 아닙니다.',
     '2) 필요한 파일은 Read/Grep으로 직접 열어 보세요. 시험·빌드 명령(npm test 등)은 허용된 도구가 아니면 거부되니 돌리지 말고, 위 「봇이 직접 돌린 검사」의 결과를 쓰세요.',
-    '   프레임워크나 라이브러리의 동작을 근거로 FAIL을 내려면, 그것이 이 저장소가 쓰는 버전의 동작인지 먼저 확인하세요. 버전은 빌드 파일(package.json, pom.xml, build.gradle 등)에 있습니다. 다른 메이저 버전의 동작(예: Vue 2 저장소에서 Vue 3의 동작)은 FAIL 사유가 아닙니다. 쓰는 버전에서도 그런지 확신할 수 없으면 추측으로 FAIL을 내거나 수정 요청에 넣지 말고, 확인이 필요하다고 근거에만 적으세요.',
+    '   프레임워크나 라이브러리의 동작을 근거로 FAIL을 내려면, 그것이 이 저장소가 쓰는 버전의 동작인지 먼저 확인하세요. 버전은 빌드 파일(package.json, pom.xml, build.gradle, pyproject.toml, go.mod 등)에 있습니다. 다른 메이저 버전의 동작(예: Vue 2 저장소에서 Vue 3의 동작)은 FAIL 사유가 아닙니다. 쓰는 버전에서도 그런지 확신할 수 없으면 추측으로 FAIL을 내거나 수정 요청에 넣지 말고, 확인이 필요하다고 근거에만 적으세요.',
     '3) 화면 동작은 코드로 판단하고 한계를 근거에 적으세요.',
     '4) 봇 검사에 FAIL이 있으면 반드시 FAIL입니다.',
     '',
@@ -396,6 +396,20 @@ describe('바뀐 파일에 따른 검사', () => {
       expect(allOk(fine)).toBe(true);
     },
     60_000,
+  );
+
+  test.skipIf(isWindows() || Bun.which('python3') === null)(
+    'Python 문법 오류는 막지 않고 리뷰어에게 넘기고, 폴더에 아무것도 남기지 않는다',
+    async () => {
+      writeFileSync(join(wt, 'ok.py'), 'x = 1\n');
+      writeFileSync(join(wt, 'bad.py'), 'def f(:\n');
+      const check = async (...files: string[]) => (await svc('').fileChecks(wt, files, () => false))[0]!;
+      expect(await check('ok.py')).toMatchObject({ name: 'Python 문법 1개', ok: true, skipped: false });
+      const bad = await check('ok.py', 'bad.py');
+      expect(bad).toMatchObject({ name: 'Python 문법 2개', ok: true, skipped: true });
+      expect(bad.output).toContain('./bad.py:1: error: ');
+      expect(readdirSync(wt).sort()).toEqual(['bad.py', 'ok.py']);
+    },
   );
 
   // PATH 를 비워 node 를 못 찾게 한다. Windows 는 환경변수 이름(Path)의 대소문자가 섞여 PATH 를 바꿔도 그대로 찾을 수 있어 뺀다

@@ -1,6 +1,6 @@
-import { type CheckStep, stepName } from './detect.ts';
 import { dirOf } from './files.ts';
 import { type Outcome, runOne, type RunStepsOptions, type StepResult } from './run-steps.ts';
+import { type CheckStep, stepName } from './step.ts';
 
 /**
  * 이번에 쓰거나 고친 시험이 수정 전 코드에서 실패하는지 본다. 거기서도 통과하는 시험은 이번 수정을 확인하지 못한다.
@@ -11,12 +11,19 @@ import { type Outcome, runOne, type RunStepsOptions, type StepResult } from './r
 /** 수정 전 코드에서도 통과했을 때의 첫 줄. 리뷰어 지침이 이 글을 가리킨다. */
 export const PASSES_BEFORE = '이번에 쓰거나 고친 시험이 수정 전 코드에서도 통과합니다';
 
-const TEST_FILE =
-  /(^|\/)(src\/(test|integrationTest)|tests?|__tests__|spec)\/|(^|\/)[^/]+[.-](test|spec)\.[cm]?[jt]sx?$|(^|\/)tests?\.[cm]?[jt]sx?$|(Test|Tests|IT|Spec)\.(java|kt|groovy)$/;
+const TEST_FILE: readonly RegExp[] = [
+  /(^|\/)(src\/(test|integrationTest)|tests?|__tests__|spec|testdata)\//,
+  /(^|\/)[^/]+[.-](test|spec)\.[cm]?[jt]sx?$|(^|\/)tests?\.[cm]?[jt]sx?$/,
+  /(Test|Tests|IT|Spec)\.(java|kt|groovy|scala)$/,
+  /(^|\/)(test_[^/]*|[^/]*_test|tests|conftest)\.py$/,
+  /_test\.(go|exs|dart)$|_(test|spec)\.rb$|Tests?\.(php|swift)$/,
+  // .NET 은 시험을 따로 둔 프로젝트에 모은다(`Shop.Tests/`)
+  /(^|\/)[^/]*\.?(Unit|Integration)?Tests?\/.*\.(cs|fs|vb)$|Tests?\.(cs|fs|vb)$/,
+];
 const DOCUMENT = /\.(md|txt|adoc)$/i;
 
 export function isTestFile(path: string): boolean {
-  return TEST_FILE.test(path);
+  return TEST_FILE.some((re) => re.test(path));
 }
 
 /** 다시 돌려 볼 시험 명령과 그것이 보는 시험 파일. 시험만 바꿨거나 시험을 바꾸지 않았으면 없다. */

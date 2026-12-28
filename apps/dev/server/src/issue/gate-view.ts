@@ -1,5 +1,6 @@
 import type { FoundCheck, ProjectChecksView } from '../api/settings.ts';
-import { type CheckStep, detectChecks, KIND_LABEL } from '../checks/detect.ts';
+import { detectChecks } from '../checks/detect.ts';
+import { type CheckStep, KIND_LABEL } from '../checks/step.ts';
 import type { GitRunner } from './git-runner.ts';
 import { sameProject } from './project-settings.ts';
 import type { IssueProjects } from './projects.ts';

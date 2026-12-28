@@ -1,6 +1,7 @@
-import { changesChecks, type CheckPlan, detectChecks, KIND_LABEL, stepName, withCommand } from '../checks/detect.ts';
+import { changesChecks, detectChecks, NODE_INSTALL, withCommand } from '../checks/detect.ts';
 import { proveTests, testsToProve } from '../checks/new-tests.ts';
 import { GateMemory, runSteps, type RunStepsOptions } from '../checks/run-steps.ts';
+import { type CheckPlan, KIND_LABEL, stepName } from '../checks/step.ts';
 import { errorText } from '../ops/alerts.ts';
 import { ERROR, INFO, type IssueEventBus } from './event-bus.ts';
 import type { GitRunner } from './git-runner.ts';
@@ -87,8 +88,8 @@ export class IssueGate {
         elapsedMs: r.elapsedMs,
       }));
       // package.json 이 있는 폴더의 스크립트는 그 프로젝트의 린트와 빌드가 본다(ES 모듈은 `node --check` 가 틀렸다고 할 수 있다)
-      const covered = memory.plan.steps.filter((c) => c.kind === 'install').map((c) => (c.dir === '' ? '' : `${c.dir}/`));
-      const loose = tree.changed.filter((f) => !covered.some((d) => f.startsWith(d)));
+      const covered = memory.plan.steps.filter((c) => c.id.startsWith(NODE_INSTALL)).map((c) => (c.dir === '' ? '' : `${c.dir}/`));
+      const loose = tree.changed.filter((f) => !/\.jsp?$/i.test(f) || !covered.some((d) => f.startsWith(d)));
       checks.push(...(await this.#d.fileChecks(dir, loose, aborted)));
       const touched = tree.changed.filter(changesChecks);
       if (touched.length > 0) {
@@ -96,17 +97,26 @@ export class IssueGate {
           note('검사 설정 변경', `검사 명령이나 결과를 바꿀 수 있는 파일이 바뀌었습니다. 직접 확인하세요\n${touched.join('\n')}`),
         );
       }
-      return checks.length === 0 ? [note('검사', '이 프로젝트에서 실행할 검사를 찾지 못했습니다')] : checks;
+      return checks.length === 0
+        ? [
+            note(
+              '검사',
+              '이 프로젝트에서 실행할 검사를 찾지 못했습니다. 설정 → 대상 프로젝트의 「검사 명령」에 적으면 그 명령을 실행합니다',
+            ),
+          ]
+        : checks;
     } catch (e) {
       this.#d.events.emit(s.id, ERROR, '검사를 준비하지 못했습니다', errorText(e));
       return [note('검사', `검사를 준비하지 못했습니다: ${e instanceof Error ? e.message : String(e)}`)];
     }
   }
 
-  /** 수정 세션에 더 허용할 도구: 이 세션의 검사 명령(검사를 한 번 돌린 뒤부터 안다). */
+  /** 수정 세션에 더 허용할 도구: 이 세션의 검사 명령(검사를 한 번 돌린 뒤부터 안다). 뒤에 아무 패키지나 붙일 수 있는 설치 명령은 열지 않는다. */
   tools(s: SessionKey): string[] {
     const steps = this.#memory.get(keyOf(s))?.plan.steps ?? [];
-    return steps.filter((c) => c.command !== null && !/[(),]/.test(c.display)).map((c) => `Bash(${c.display}:*)`);
+    return steps
+      .filter((c) => c.command !== null && !/[(),]/.test(c.display) && (c.kind !== 'install' || c.id.startsWith(NODE_INSTALL)))
+      .map((c) => `Bash(${c.display}:*)`);
   }
 
   /** 세션이 끝났다(작업트리와 함께 버린다). */

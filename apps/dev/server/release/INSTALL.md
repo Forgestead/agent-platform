@@ -17,7 +17,7 @@ Dev Agent 는 이 PC 에서 도는 에이전트 운용 플랫폼입니다. 실�
 macOS·Linux 는 터미널로 받아도 됩니다. 태그의 버전만 받을 판으로 바꿉니다. 터미널로 받으면 macOS 의 격리 표시가 붙지 않아, 아래 3절의 「확인되지 않은 개발자」 창이 뜨지 않습니다.
 
 ```sh
-base=https://github.com/Forgestead/agent-platform/releases/download/dev-v3.32.2
+base=https://github.com/Forgestead/agent-platform/releases/download/dev-v3.33.0
 curl -fLO $base/dev-agent-macos-arm64   # 내 PC 에 맞는 이름으로
 curl -fLO $base/SHA256SUMS.txt
 ```
@@ -40,7 +40,7 @@ shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 - **Git**: 이슈 에이전트·작업 공간이 씁니다. `git --version` 이 답하면 됩니다.
 - Windows 는 **Git Bash** 도 필요합니다(Git for Windows 에 들어 있습니다). Claude Code 가 명령을 실행할 때 씁니다.
 - Node.js 는 없어도 됩니다. 있으면 화면 스크립트 문법 검사(`node --check`)와 npx 로 띄우는 MCP 서버를 쓸 수 있습니다.
-- **대상 저장소의 빌드 도구**: 이슈 에이전트가 고친 뒤 대상 저장소를 이 PC 에서 직접 빌드해 확인합니다. 그 저장소가 쓰는 도구(JDK·Maven·Gradle·Node 등)를 설치해 둡니다. Maven 저장소는 오프라인(`mvn -o`)으로 빌드하므로, 앱을 돌릴 계정으로 한 번 빌드해 의존성 캐시를 채워 둡니다.
+- **대상 저장소의 빌드 도구**: 이슈 에이전트가 고친 뒤 대상 저장소를 이 PC 에서 직접 빌드해 확인합니다. 그 저장소가 쓰는 도구(JDK·Maven·Gradle·Node, Python·uv·Poetry, Go, Rust, Ruby, PHP·Composer, .NET SDK 등)를 설치해 둡니다. Maven 저장소는 오프라인(`mvn -o`)으로 빌드하므로, 앱을 돌릴 계정으로 한 번 빌드해 의존성 캐시를 채워 둡니다.
 
 ## 3. 실행
 
@@ -118,7 +118,7 @@ journalctl -u dev-agent -f        # 로그(홈의 logs/dev-agent.log 에도 남�
 ```
 
 - `User=` 계정으로 `claude` 에 로그인해 두어야 합니다. 로그인 정보는 그 계정의 `~/.claude` 에 있습니다.
-- `<TOOLS_PATH>` 에는 `claude`·`git` 과 함께 **대상 저장소를 빌드할 도구가 있는 폴더**(JDK 의 `bin`·Maven·Gradle·Node)도 넣습니다. 서비스는 로그인 셸의 PATH 를 물려받지 않습니다. JDK 가 여럿이면 `Environment=JAVA_HOME=…` 도 줍니다.
+- `<TOOLS_PATH>` 에는 `claude`·`git` 과 함께 **대상 저장소를 빌드할 도구가 있는 폴더**(JDK 의 `bin`·Maven·Gradle·Node·Python·Go 등)도 넣습니다. 서비스는 로그인 셸의 PATH 를 물려받지 않습니다. JDK 가 여럿이면 `Environment=JAVA_HOME=…` 도 줍니다.
 - 화면의 「재시작」은 종료 코드 10 으로 끝나고, systemd 가 다시 띄웁니다. 「종료」는 다시 띄우지 않습니다.
 - 감시자 없이 직접 실행했을 때는 「재시작」을 거부합니다. 끄고 다시 실행하면 됩니다.
 

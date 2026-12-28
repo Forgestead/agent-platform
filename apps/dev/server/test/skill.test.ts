@@ -225,6 +225,14 @@ describe('스킬', () => {
     expect(await svc.rulesFor(vue)).toContain('Vue 지침');
     expect(await svc.rulesFor(java)).toBe('## any-rule\n공통 지침');
     expect([...(await detectStacks(java))].sort()).toEqual(['java', 'mybatis', 'spring']);
+    const other = join(tmp, 'other');
+    mkdirSync(join(other, 'requirements'), { recursive: true });
+    writeFileSync(join(other, 'pyproject.toml'), '[project]\ndependencies = ["fastapi>=0.110", "django-stubs"]\n');
+    writeFileSync(join(other, 'requirements', 'base.txt'), '# django\nrequests\n');
+    for (const file of ['go.mod', 'Cargo.toml', 'Gemfile', 'composer.json', 'A.csproj']) {
+      writeFileSync(join(other, file), '');
+    }
+    expect([...(await detectStacks(other))].sort()).toEqual(['dotnet', 'fastapi', 'go', 'php', 'python', 'ruby', 'rust']);
 
     // 스택을 보내지 않은 저장은 그대로 두고, 빈 값은 지운다
     svc.save({ name: 'vue-rule', description: '화면', body: 'Vue 지침', stages: 'fix,review' });

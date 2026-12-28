@@ -498,6 +498,10 @@ PR 종류는 PR 뒤 자동화에 따라 다르다.
   2. `.env` 의 `ISSUE_VERIFY_COMMANDS`(`envCommand`)
   3. pom 이면 `mvn -o -q compile`
   4. gradle 이면 `gradlew compileJava`
+  5. go.mod 이면 `go vet ./...`
+- 나머지 스택은 빌드 명령을 스스로 정하지 않는다. 의존성을 받거나 작업트리에 결과를 남겨야 해서다. 「자동 검사」가 본다.
+- 바뀐 `.py`, `.rb`, `.php` 는 문법만 본다(`syntax-check.ts`, 3.33.0). 이 PC 의 언어 버전이 저장소와 다르면 새 문법을 오류로 보므로, 오류여도 건너뜀으로 적어 리뷰어에게 넘긴다.
+  통과하면 `.js` 처럼 돈 검사로 센다(「PR 전 확인 자동」의 조건).
 
 모든 검사는 자격 차단 환경에서 돈다.
 
@@ -510,7 +514,10 @@ PR 종류는 PR 뒤 자동화에 따라 다르다.
 
 | 파일              | 맡은 일                                             |
 |-------------------|-----------------------------------------------------|
-| `detect.ts`       | 빌드 파일을 읽어 돌릴 검사를 정한다                 |
+| `detect.ts`       | 빌드 파일을 읽어 돌릴 검사를 정한다. Java, `package.json` |
+| `python.ts`       | Python 의 설치와 검사                               |
+| `other-stacks.ts` | Go, Rust, Ruby, PHP, .NET, 작업 파일(Makefile 등)   |
+| `step.ts`         | 단계의 모양과 함께 쓰는 것                          |
 | `mapper-check.ts` | MyBatis 매퍼 XML 의 문법, `id` 짝                   |
 | `run-command.ts`  | 명령 하나를 자격 차단 환경에서 돌린다               |
 | `run-steps.ts`    | 설치, 검사, 수정 전 코드와 견주기                   |
@@ -529,6 +536,14 @@ PR 종류는 PR 뒤 자동화에 따라 다르다.
   거기서도 통과하면 건너뜀(`PASSES_BEFORE`)으로 적고 리뷰어가 그 시험을 열어 본다. 동작이 그대로인 변경도 있어 FAIL 로 하지 않는다.
   수정 세션이 스스로 확인하려다 권한에 막혀 헛돈 일이 있어(2026-12-27 실제 이슈), 첫 수정 프롬프트가 되돌리지 말라고 적는다.
 - 수정 전과 같은 실패는 건너뜀이다. 통과로 세지 않으므로 이것만으로는 자동으로 올리지 않는다.
+- **특정 스택 전용으로 만들지 않는다**(2026-12-28 결정). 새 스택은 아래를 함께 더한다.
+  - 검사 찾기(`other-stacks.ts`), 실패 줄(`failures.ts` 의 `KNOWN`), 시험 파일(`new-tests.ts`), 검사를 바꾸는 파일(`changesChecks`), 받아 둔 의존성(`git-worktrees.ts` 의 `KEPT`)
+  - 적용 스택(`skill/stacks.ts`), 버전(`skill/other-libraries.ts`), 수정 세션의 허용 명령(`config/issue.ts`)
+  - 실패 줄은 진짜 도구의 출력으로 확인한다. 시험 이름을 잡지 못하면 새 실패를 옛 실패로 보고 놓친다(`go test` 에서 실측).
+- Python 의존성은 `.venv` 에 받는다. `run-steps.ts` 가 폴더의 가상 환경을 PATH 앞에 놓으므로 명령은 `python -m …` 으로 적는다.
+- `requires-python` 이 있으면 그 이상인 `python3.N` 으로 `.venv` 를 만든다. 없으면 uv 가 받아 온다. macOS 의 기본 Python 은 3.9 다.
+- 작업 공간의 「검사」는 의존성을 받지 않는다(`installed`). 폴더의 가상 환경, 없으면 `poetry run` 같은 도구의 환경을 쓴다.
+- 다른 시험을 찾지 못했을 때만 Makefile, justfile, Taskfile 의 `test` 를 쓴다.
 - Gradle 시험에 `-q` 를 붙이지 않는다. 실패한 시험의 이름까지 숨겨 새 실패를 가리지 못한다.
 - 바뀐 `.js` 의 문법과 JSP 안내는 봇 검사와 같다(`VerifyService.fileChecks`). `package.json` 이 있는 폴더는 그 프로젝트의 린트와 빌드가 본다.
 - 검사 명령을 정해 두면 찾은 명령 대신 돈다(`withCommand`). 설치와 매퍼 검사는 남긴다.
@@ -544,7 +559,7 @@ PR 종류는 PR 뒤 자동화에 따라 다르다.
 - 이슈의 요구를 하나씩 나눠 코드와 대조한 줄을 판정 앞에 적게 한다. 이슈에 적힌 것과 다르면 작아 보여도 FAIL 이다.
   전에는 어긋난 것을 못 보거나, 보고도 경미하다며 PASS 로 판정했다(`issue:eval` 의 vue2/search-paging 세 번 모두, 2026-12-25 실측). 고친 뒤에는 어려운 이슈의 통과가 6/9 에서 8/9 가 됐고, 입력 토큰은 33% 늘었다(3.23.1).
 - 저장소가 쓰는 라이브러리 버전(`skill/libraries.ts` 의 `detectLibraries`)을 프롬프트에 적고, 다른 메이저 버전의 동작을 FAIL 사유로 삼지 못하게 한다(3.32.1).
-  없을 때 리뷰어가 `package.json` 을 열지 않고 Vue 3 의 동작을 근거로 맞는 Vue 2 코드를 FAIL 로 판정했다(`issue:eval` 의 vue2-rules, 관례를 켠 6번 중 2번, 2026-12-26 실측). 고친 효과는 실제 Claude 로 재지 않았다.
+  없을 때 리뷰어가 `package.json` 을 열지 않고 Vue 3 의 동작을 근거로 맞는 Vue 2 코드를 FAIL 로 판정했다(`issue:eval` 의 vue2-rules, 관례를 켠 6번 중 2번, 2026-12-26 실측). 고친 뒤 같은 이슈 6번에서는 0번이었다(haiku/low, 2026-12-28 실측).
   자동 재수정 프롬프트도 그런 수정 요청은 버전을 확인하고 받게 한다. PR 리뷰(`/code-review`)에는 싣지 않는다.
 - FAIL 이면 같은 수정 세션에 자동 재수정을 시킨다. 최대 2회다(`ISSUE_VERIFY_MAX_RETRIES`).
 - 그래도 FAIL 이면 실패 내역과 함께 REVIEW_WAIT 로 간다.
@@ -849,7 +864,7 @@ PR 종류는 PR 뒤 자동화에 따라 다르다.
 - 파일 편집
 - 지정 명령
   - 설정: `ISSUE_AGENT_FIX_TOOLS`
-  - 예: `gradlew`, `mvn`, `npm test`
+  - 예: `gradlew`, `mvn`, `npm test`, `pytest`, `go test`
 - 사용자 정의 MCP 도구
 
 git commit/push 는 Claude 가 아니라 봇이 한다.

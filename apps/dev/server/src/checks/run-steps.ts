@@ -1,10 +1,11 @@
 import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 
-import { type CheckStep, stepName } from './detect.ts';
 import { type FailureLine, failureLines, newFailures } from './failures.ts';
 import { checkMappers } from './mapper-check.ts';
+import { venvBin } from './python.ts';
 import { type CommandOptions, type CommandOutcome, outcomeText, runCheckCommand } from './run-command.ts';
+import { type CheckStep, stepName } from './step.ts';
 
 /** 검사 단계를 돌리고, 실패하면 수정 전 코드에서도 같은 실패인지 가린다. */
 
@@ -227,6 +228,17 @@ async function fingerprint(root: string, step: CheckStep): Promise<string> {
   return hash.digest('hex');
 }
 
+/** 폴더 안에 Python 가상 환경이 있으면 켠 것처럼 PATH 앞에 놓는다(`python`, `pytest` 가 받아 둔 의존성으로 돈다). */
+async function inVenv(cwd: string): Promise<Record<string, string>> {
+  const bin = await venvBin(cwd);
+  if (bin === null) {
+    return {};
+  }
+  // Windows 는 이름이 `Path` 일 수 있다. 두 이름이 함께 가면 어느 것이 쓰일지 모른다
+  const name = Object.keys(process.env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
+  return { [name]: `${bin}${delimiter}${process.env[name] ?? ''}`, VIRTUAL_ENV: dirname(bin) };
+}
+
 async function runStep(o: RunStepsOptions, step: CheckStep, before: boolean): Promise<Outcome> {
   o.onStart?.(stepName(step), before);
   if (step.command === null) {
@@ -241,7 +253,8 @@ async function runStep(o: RunStepsOptions, step: CheckStep, before: boolean): Pr
     };
   }
   const cwd = join(o.root, step.dir);
-  const r = await (o.run ?? runCheckCommand)(step.command, { cwd, timeoutMs: o.timeoutMs, aborted: o.aborted, env: ENV });
+  const env = { ...ENV, ...(await inVenv(cwd)), ...step.env };
+  const r = await (o.run ?? runCheckCommand)(step.command, { cwd, timeoutMs: o.timeoutMs, aborted: o.aborted, env });
   const ok = r.end === 'exit' && r.code === 0;
   return {
     end: r.end,

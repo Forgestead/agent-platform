@@ -66,7 +66,8 @@ describe('이슈 에이전트 설정', () => {
     });
     expect(c.analyzeTools).toEqual(['Read', 'Grep', 'Glob', 'LS', 'Bash(git log:*)', 'Bash(git show:*)', 'Bash(git blame:*)']);
     expect(c.fixTools).toContain('Bash(node --check:*)');
-    expect(c.fixTools).toHaveLength(20);
+    expect(c.fixTools).toContain('Bash(python -m pytest:*)');
+    expect(c.fixTools).toHaveLength(40);
     expect(c.testHint).toContain('gradlew test');
     expect(c.verify).toEqual({
       enabled: true,

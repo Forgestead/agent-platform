@@ -4,12 +4,13 @@ import { dirname, join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
-import { changesChecks, type CheckPlan, detectChecks, withCommand } from '../src/checks/detect.ts';
+import { changesChecks, detectChecks, withCommand } from '../src/checks/detect.ts';
 import { failureLines, newFailures } from '../src/checks/failures.ts';
 import { checkMappers, mapperMethods, scanXml } from '../src/checks/mapper-check.ts';
 import { isTestFile, testsToProve } from '../src/checks/new-tests.ts';
 import type { CommandOutcome } from '../src/checks/run-command.ts';
 import { GateMemory, runSteps } from '../src/checks/run-steps.ts';
+import type { CheckPlan } from '../src/checks/step.ts';
 
 let root: string;
 
@@ -108,6 +109,155 @@ describe('검사 찾기', () => {
   });
 });
 
+describe('Java 와 package.json 밖의 스택', () => {
+  const none = { which: () => null };
+
+  test.skipIf(process.platform === 'win32')('Python: 잠금 파일의 도구로 설치하고, 의존성에 적힌 도구만 돌린다', async () => {
+    put(
+      'pyproject.toml',
+      '[project]\nname = "x"\ndependencies = ["fastapi"]\n[project.optional-dependencies]\ntest = ["pytest"]\ndocs = ["mkdocs"]\n' +
+        '[dependency-groups]\ndev = [{ include-group = "lint" }]\nlint = ["ruff>=0.8"]\n[tool.mypy]\nstrict = true\n',
+    );
+    put('uv.lock', '');
+    put('tests/test_a.py', 'def test_a(): pass\n');
+    const plan = await detectChecks(root, none);
+    expect(names(plan)).toEqual([
+      'install | uv sync --frozen --extra test --group lint',
+      'lint | python -m ruff check --no-fix --output-format=concise .',
+      'test | python -m pytest',
+    ]);
+    expect(plan.steps[2]!.needs).toEqual([plan.steps[0]!.id]);
+  });
+
+  test.skipIf(process.platform === 'win32')('Python: 잠금 파일이 없으면 venv 와 pip, 적지 않은 pytest 는 함께 받는다', async () => {
+    put('pyproject.toml', '[project]\nname = "x"\nrequires-python = ">=3.11"\ndependencies = ["six"]\n');
+    put('requirements/dev.txt', '-r base.txt\nflake8\n');
+    put('requirements/base.txt', 'requests\n');
+    put('test_a.py', 'import pytest\n');
+    const which = (name: string) => (name === 'python3.12' ? '/x' : null);
+    const plan = await detectChecks(root, { which });
+    expect(names(plan)).toEqual([
+      'install | python3.12 -m venv .venv',
+      'install | python -m pip install --disable-pip-version-check --no-input -r requirements/base.txt -r requirements/dev.txt six pytest',
+      'lint | python -m flake8 --extend-exclude=.venv,venv,env',
+      'test | python -m pytest',
+    ]);
+    expect(plan.steps[3]!.needs).toEqual([plan.steps[0]!.id, plan.steps[1]!.id]);
+    expect(plan.steps[1]!.inputs).toContain('requirements/base.txt');
+  });
+
+  test.skipIf(process.platform === 'win32')('Python: Django, unittest, 문서와 도구 설정뿐인 폴더', async () => {
+    put('pyproject.toml', '[tool.ruff]\nline-length = 100\n');
+    put('docs/requirements.txt', 'sphinx\n');
+    put('web/requirements.txt', 'django\n');
+    put('web/manage.py', '');
+    put('web/shop/tests.py', 'from django.test import TestCase\n');
+    put('job/setup.py', '');
+    put('job/tests/test_a.py', 'import unittest\n');
+    const plan = await detectChecks(root, none);
+    expect(names(plan).filter((n) => n.startsWith('test'))).toEqual([
+      'test job| python -m unittest discover -s tests',
+      'test web| python manage.py test --noinput',
+    ]);
+  });
+
+  test.skipIf(process.platform === 'win32')('사용자의 폴더에서는 설치하지 않고 그 폴더의 환경을 쓴다', async () => {
+    put('requirements.txt', 'pytest\n');
+    put('conftest.py', '');
+    put('test_a.py', '');
+    expect(names(await detectChecks(root, { installed: true }))).toEqual(['test | python3 -m pytest']);
+    put('poetry.lock', '');
+    expect(names(await detectChecks(root, { installed: true }))).toEqual(['test | poetry run python -m pytest']);
+    put('.venv/bin/python', '');
+    expect(names(await detectChecks(root, { installed: true }))).toEqual(['test | python -m pytest']);
+  });
+
+  test('Go 는 모듈마다, Rust 는 맨 위에서', async () => {
+    put('a/go.mod', '');
+    put('b/go.mod', '');
+    put('b/vendor/modules.txt', '');
+    put('b/.golangci.yml', '');
+    put('rs/Cargo.toml', '');
+    put('rs/crates/x/Cargo.toml', '');
+    expect(names(await detectChecks(root))).toEqual([
+      'install a| go mod download',
+      'install rs| cargo fetch',
+      'typecheck a| go vet ./...',
+      'typecheck b| go vet ./...',
+      'lint b| golangci-lint run',
+      'build rs| cargo check --workspace --all-targets',
+      'test a| go test ./...',
+      'test b| go test ./...',
+      'test rs| cargo test --workspace --no-fail-fast',
+    ]);
+  });
+
+  test.skipIf(process.platform === 'win32')('Ruby, PHP, .NET', async () => {
+    put('rb/Gemfile', 'gem "rspec-rails"\ngem "rubocop"\n');
+    put('rb/spec/a_spec.rb', '');
+    put('php/composer.json', { 'require-dev': { 'phpunit/phpunit': '^11', 'phpstan/phpstan': '^2' } });
+    put('php/phpstan.neon', '');
+    put('php/phpunit.xml', '');
+    put('php/tests/ATest.php', '');
+    put('cs/Shop.sln', '');
+    put('cs/Shop/Shop.csproj', '<Project/>');
+    put('cs/Shop.Tests/Shop.Tests.csproj', '<PackageReference Include="Microsoft.NET.Test.Sdk" />');
+    expect(names(await detectChecks(root))).toEqual([
+      'install rb| bundle install',
+      'install php| composer install --no-interaction --no-progress',
+      'typecheck php| vendor/bin/phpstan analyse --no-progress --error-format=raw',
+      'lint rb| bundle exec rubocop --format emacs',
+      'build cs| dotnet build',
+      'test rb| bundle exec rspec',
+      'test php| vendor/bin/phpunit',
+      'test cs| dotnet test',
+    ]);
+  });
+
+  test('모르는 스택은 Makefile, justfile, Taskfile 의 작업을 쓴다. 다른 시험이 있으면 보지 않는다', async () => {
+    put('Makefile', 'test := 1\nlint:\n\tclang-format --fix a.c\n\ntest: build\n\t./run\n');
+    const plan = await detectChecks(root);
+    expect(names(plan)).toEqual(['lint | make lint', 'test | make test']);
+    expect(plan.steps.map((s) => s.rewrites)).toEqual([true, false]);
+    put('go.mod', '');
+    expect(names(await detectChecks(root)).filter((n) => n.includes('make'))).toEqual([]);
+    rmSync(join(root, 'go.mod'));
+    rmSync(join(root, 'Makefile'));
+    put('Taskfile.yml', 'version: 3\ntasks:\n  test:\n    cmds: [mix test]\n');
+    expect(names(await detectChecks(root))).toEqual(['test | task test']);
+    rmSync(join(root, 'Taskfile.yml'));
+    put('justfile', 'set shell := ["sh"]\ntest *args: build\n  mix test\n');
+    expect(names(await detectChecks(root))).toEqual(['test | just test']);
+  });
+
+  test('시험 파일과 검사를 바꾸는 파일', () => {
+    const tests = [
+      'a/test_x.py',
+      'shop/tests.py',
+      'a/x_test.go',
+      'spec/a_spec.rb',
+      'tests/CalcTest.php',
+      'Shop.Tests/Calc.cs',
+      'conftest.py',
+    ];
+    const sources = ['a/contest.py', 'a/latest.py', 'a/attest.go', 'src/Shop/Calc.cs', 'app/protest.rb'];
+    expect(tests.filter((f) => !isTestFile(f))).toEqual([]);
+    expect(sources.filter(isTestFile)).toEqual([]);
+    const settings = [
+      'pyproject.toml',
+      'a/requirements-dev.txt',
+      'requirements/base.txt',
+      'uv.lock',
+      'go.mod',
+      'Cargo.toml',
+      'Gemfile.lock',
+    ];
+    const more = ['composer.json', 'phpunit.xml.dist', 'Shop.sln', 'a/A.csproj', 'Makefile', 'conftest.py', '.golangci.yml'];
+    expect([...settings, ...more].filter((f) => !changesChecks(f))).toEqual([]);
+    expect(['app/main.py', 'cmd/main.go', 'src/lib.rs', 'docs/make.md'].filter(changesChecks)).toEqual([]);
+  });
+});
+
 describe('MyBatis 매퍼', () => {
   const XML = (body: string) =>
     `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">\n<mapper namespace="com.acme.UserMapper">\n${body}\n</mapper>\n`;
@@ -193,9 +343,56 @@ describe('실패 견주기', () => {
     ).toEqual(['[ERROR] CalcTest.adds:0 expected: <0> but was: <-0>']);
   });
 
+  test('시험이 남긴 ERROR 로그는 아는 도구의 실패가 있으면 보지 않는다', () => {
+    expect(keys('ERROR c.a.Shop - 주문 실패\nCalcTest > adds() FAILED')).toEqual(['CalcTest > adds() FAILED']);
+  });
+
   test('모르는 도구면 error, failed 같은 말이 든 줄', () => {
     expect(keys('ok\nModule not found: Error: cannot resolve x')).toEqual(['Module not found: Error: cannot resolve x']);
   });
+});
+
+describe('도구마다 새 실패 가리기(실제 출력)', () => {
+  const added = (before: string, after: string) => newFailures(failureLines(before, '/w'), failureLines(after, '/w')).map((f) => f.text);
+
+  test.each([
+    [
+      'pytest',
+      'FAILED tests/test_calc.py::test_old - assert 1 == 2\n===== 1 failed, 1 passed in 0.02s =====',
+      'FAILED tests/test_calc.py::test_add - assert -1 == 3\nFAILED tests/test_calc.py::test_old - assert 1 == 2\n===== 2 failed in 0.03s =====',
+      ['FAILED tests/test_calc.py::test_add - assert -1 == 3'],
+    ],
+    [
+      'go test',
+      '--- FAIL: TestOld (0.00s)\n    a_test.go:12: old\nFAIL\nFAIL\tx\t0.002s\nFAIL',
+      '--- FAIL: TestAdd (0.01s)\n    a_test.go:7: bad\n--- FAIL: TestOld (0.00s)\n    a_test.go:12: old\nFAIL\nFAIL\tx\t0.003s\nFAIL',
+      ['--- FAIL: TestAdd (0.01s)'],
+    ],
+    [
+      'cargo test',
+      'test olds ... FAILED\ntest result: FAILED. 1 passed; 1 failed\nerror: test failed, to rerun pass `--test t`',
+      'test adds ... FAILED\ntest olds ... FAILED\ntest result: FAILED. 0 passed; 2 failed\nerror: test failed, to rerun pass `--test t`',
+      ['test adds ... FAILED'],
+    ],
+    [
+      'minitest',
+      '  1) Failure:\nCalcTest#test_old [test/a_test.rb:5]:\nExpected: 2',
+      '  1) Failure:\nCalcTest#test_old [test/a_test.rb:5]:\n  2) Failure:\nCalcTest#test_add [test/a_test.rb:4]:',
+      ['CalcTest#test_add [test/a_test.rb:4]:'],
+    ],
+    [
+      'dotnet test',
+      '  Failed CalcTests.Olds [6 ms]\n  Error Message:\nFailed!  - Failed:     1, Passed:     1',
+      '  Failed CalcTests.Adds [6 ms]\n  Failed CalcTests.Olds [< 1 ms]\nFailed!  - Failed:     2, Passed:     0',
+      ['Failed CalcTests.Adds [6 ms]'],
+    ],
+    [
+      'PHPStan',
+      '/w/src/A.php:5:Method A::old() should return int but returns string.',
+      '/w/src/A.php:9:Method A::old() should return int but returns string.\n/w/src/B.php:2:Undefined variable: $x',
+      ['src/B.php:2:Undefined variable: $x'],
+    ],
+  ])('%s', (_tool, before, after, wanted) => expect(added(before, after)).toEqual(wanted));
 });
 
 describe('새 시험 가리기', () => {

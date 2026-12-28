@@ -4,6 +4,9 @@ import { join } from 'node:path';
 import { isWindows, shellLine, viaShell } from '@forgestead/agent-core/platform/os.ts';
 
 import { dirOf, listFiles } from './files.ts';
+import { OTHER_FILE, otherSteps, taskFileSteps } from './other-stacks.ts';
+import { PYTHON_FILE, pythonSteps } from './python.ts';
+import { BLANK, type CheckKind, type CheckPlan, type CheckStep, type Finder, isInside, limited, topDirs } from './step.ts';
 
 /**
  * 프로젝트의 빌드 파일을 읽어 돌릴 검사를 정한다(명령을 돌리지 않는다).
@@ -11,82 +14,39 @@ import { dirOf, listFiles } from './files.ts';
  * - Maven, Gradle: 시험 코드까지 컴파일, 시험. 래퍼(`mvnw`, `gradlew`)가 있으면 그것을 쓴다.
  * - MyBatis: 매퍼 XML(`mapper-check.ts`).
  * - `package.json`: 잠금 파일로 의존성 설치, 있는 스크립트 중 타입 검사, 린트, 빌드, 시험.
+ * - Python(`python.ts`), Go, Rust, Ruby, PHP, .NET(`other-stacks.ts`).
+ * - 시험을 찾지 못했으면 Makefile, justfile, Taskfile 의 `test`, `lint`.
  *
  * 이슈 에이전트는 **수정 전 코드**에서 부른다 — 세션이 고친 파일이 돌릴 명령을 정하지 못하게.
  */
 
-export type CheckKind = 'install' | 'mapper' | 'typecheck' | 'lint' | 'build' | 'test' | 'custom';
-
-export interface CheckStep {
-  /** 계획 안에서 겹치지 않는 이름. */
-  readonly id: string;
-  readonly kind: CheckKind;
-  /** 돌릴 폴더(루트 기준, 루트면 빈 글). */
-  readonly dir: string;
-  /** 사람이 읽는 명령. */
-  readonly display: string;
-  /** null 이면 플랫폼이 스스로 본다(매퍼). */
-  readonly command: readonly string[] | null;
-  /** 먼저 끝나야 하는 설치 단계의 `id`. */
-  readonly needs: readonly string[];
-  /** 설치 단계: 이 파일들의 내용이 그대로면 다시 설치하지 않는다(루트 기준). */
-  readonly inputs: readonly string[];
-  /** 파일을 고쳐 쓰는 명령(`eslint --fix`). 사용자의 폴더에서는 돌리지 않는다. */
-  readonly rewrites: boolean;
-}
-
-export interface CheckPlan {
-  readonly steps: readonly CheckStep[];
-  /** 검사에서 뺀 것과 이유. */
-  readonly notes: readonly string[];
-}
-
-export const KIND_LABEL: Readonly<Record<CheckKind, string>> = {
-  install: '의존성 설치',
-  mapper: 'MyBatis 매퍼',
-  typecheck: '타입 검사',
-  lint: '린트',
-  build: '빌드',
-  test: '테스트',
-  custom: '검사 명령',
-};
-
-/** 화면과 보고에 쓰는 이름. */
-export function stepName(s: CheckStep): string {
-  return `${KIND_LABEL[s.kind]}: ${s.display}${s.dir === '' ? '' : ` (${s.dir})`}`;
-}
-
-/** 빌드 파일을 찾는 깊이와 모듈 수 상한. */
+/** 빌드 파일을 찾는 깊이. */
 const DEPTH = 3;
-const MAX_MODULES = 8;
 
 /** 빠른 것부터. */
 const ORDER: readonly CheckKind[] = ['install', 'mapper', 'typecheck', 'lint', 'build', 'custom', 'test'];
 
 const BUILD_FILE = /(^|\/)(pom\.xml|(build|settings)\.gradle(\.kts)?|package\.json)$/;
 
-export async function detectChecks(root: string): Promise<CheckPlan> {
-  const files = await listFiles(root, DEPTH, (p) => BUILD_FILE.test(p));
+export interface DetectOptions {
+  /** 사용자의 폴더에서 돌린다: 받아 둔 의존성을 그대로 쓰는 명령을 고른다. */
+  readonly installed?: boolean;
+  readonly which?: (name: string) => string | null;
+}
+
+export async function detectChecks(root: string, options: DetectOptions = {}): Promise<CheckPlan> {
+  const files = await listFiles(root, DEPTH, (p) => BUILD_FILE.test(p) || PYTHON_FILE.test(p) || OTHER_FILE.test(p));
   const steps: CheckStep[] = [];
   const notes: string[] = [];
 
-  const maven = topDirs(files.filter((f) => f.endsWith('pom.xml')));
-  const gradle = topDirs(files.filter((f) => f.includes('.gradle'))).filter((d) => !maven.includes(d));
+  const maven = topDirs(files.filter((f) => f.endsWith('pom.xml')).map(dirOf));
+  const gradle = topDirs(files.filter((f) => /\.gradle(\.kts)?$/.test(f)).map(dirOf)).filter((d) => !maven.includes(d));
   const nodeDirs = files.filter((f) => f.endsWith('package.json')).map(dirOf);
-  for (const [what, dirs] of [
-    ['Maven', maven],
-    ['Gradle', gradle],
-    ['package.json', nodeDirs],
-  ] as const) {
-    if (dirs.length > MAX_MODULES) {
-      notes.push(`${what} 폴더 ${dirs.length}개 중 ${MAX_MODULES}개만 검사합니다`);
-    }
-  }
-  for (const dir of maven.slice(0, MAX_MODULES)) {
+  for (const dir of limited(maven, 'Maven', notes)) {
     const tool = await jvmTool(root, dir, 'mvnw', 'mvnw.cmd', 'mvn');
     steps.push(jvm('build', dir, tool, ['-B', '-q', 'test-compile']), jvm('test', dir, tool, ['-B', '-q', '-fae', 'test']));
   }
-  for (const dir of gradle.slice(0, MAX_MODULES)) {
+  for (const dir of limited(gradle, 'Gradle', notes)) {
     // 시험에는 `-q` 를 붙이지 않는다 — 실패한 시험의 이름까지 숨긴다
     const tool = await jvmTool(root, dir, 'gradlew', 'gradlew.bat', 'gradle');
     steps.push(
@@ -97,8 +57,14 @@ export async function detectChecks(root: string): Promise<CheckPlan> {
   if (maven.length + gradle.length > 0 && (await hasMapper(root))) {
     steps.push({ ...BLANK, id: 'mapper', kind: 'mapper', display: 'XML 문법, 인터페이스 메서드와 id 짝' });
   }
-  for (const dir of nodeDirs.slice(0, MAX_MODULES)) {
+  for (const dir of limited(nodeDirs, 'package.json', notes)) {
     await nodeSteps(root, dir, nodeDirs, steps, notes);
+  }
+  const finder: Finder = { root, files, installed: options.installed ?? false, which: options.which ?? Bun.which, steps, notes };
+  await pythonSteps(finder);
+  await otherSteps(finder);
+  if (!steps.some((s) => s.kind === 'test')) {
+    await taskFileSteps(finder);
   }
   return { steps: ordered(steps), notes };
 }
@@ -113,20 +79,8 @@ export function withCommand(plan: CheckPlan, command: string): CheckPlan {
   };
 }
 
-const BLANK = { dir: '', command: null, needs: [], inputs: [], rewrites: false } as const;
-
 function ordered(steps: readonly CheckStep[]): CheckStep[] {
   return [...steps].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
-}
-
-/** 파일이 있는 폴더 중 위에 다른 후보가 없는 것(여러 모듈 프로젝트는 맨 위에서 한 번만 돌린다). */
-function topDirs(files: readonly string[]): string[] {
-  const dirs = [...new Set(files.map(dirOf))];
-  return dirs.filter((d) => !dirs.some((o) => o !== d && isInside(d, o)));
-}
-
-function isInside(dir: string, parent: string): boolean {
-  return parent === '' || dir === parent || dir.startsWith(`${parent}/`);
 }
 
 interface Tool {
@@ -272,11 +226,14 @@ async function installAt(root: string, dir: string, all: readonly string[]): Pro
   return { tool: 'npm', step: installStep(dir, 'npm', ['install', '--no-package-lock', '--no-audit', '--no-fund'], null) };
 }
 
+/** `package.json` 의 설치 단계 `id` 의 앞자리. */
+export const NODE_INSTALL = 'install:';
+
 function installStep(dir: string, tool: string, args: readonly string[], lock: string | null): CheckStep {
   const at = (f: string) => (dir === '' ? f : `${dir}/${f}`);
   return {
     ...BLANK,
-    id: `install:${dir}`,
+    id: `${NODE_INSTALL}${dir}`,
     kind: 'install',
     dir,
     display: `${tool} ${args.join(' ')}`,
@@ -287,11 +244,29 @@ function installStep(dir: string, tool: string, args: readonly string[], lock: s
 
 // ---------------------------------------------------------------- 검사를 바꾸는 파일
 
-const CONFIG_NAMES =
-  /(^|\/)(package\.json|package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|pnpm-workspace\.yaml|bun\.lockb?|\.npmrc|\.yarnrc(\.yml)?|pom\.xml|mvnw(\.cmd)?|gradlew(\.bat)?|gradle\.properties|[^/]+\.gradle(\.kts)?|\.?eslint[^/]*|\.prettierrc[^/]*|prettier\.config\.[^/]+|tsconfig[^/]*\.json|jsconfig\.json|(jest|vitest|vite|babel|vue|webpack|rollup|karma)\.(config|conf)\.[^/]+|vitest\.workspace\.[^/]+|\.babelrc[^/]*|\.mocharc[^/]*|bunfig\.toml|checkstyle[^/]*\.xml)$/i;
-const CONFIG_DIRS = /(^|\/)(\.mvn|gradle\/wrapper|buildSrc|\.yarn)\//;
+const CONFIG_NAMES: readonly RegExp[] = [
+  // JS
+  /^(package\.json|package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|pnpm-workspace\.yaml|bun\.lockb?|\.npmrc|\.yarnrc(\.yml)?)$/i,
+  /^(\.?eslint.*|\.prettierrc.*|prettier\.config\..+|tsconfig.*\.json|jsconfig\.json|\.babelrc.*|\.mocharc.*|bunfig\.toml)$/i,
+  /^((jest|vitest|vite|babel|vue|webpack|rollup|karma)\.(config|conf)\..+|vitest\.workspace\..+)$/i,
+  // JVM
+  /^(pom\.xml|mvnw(\.cmd)?|gradlew(\.bat)?|gradle\.properties|.+\.gradle(\.kts)?|checkstyle.*\.xml)$/i,
+  // Python
+  /^(pyproject\.toml|setup\.(py|cfg)|.*requirements.*\.txt|(uv|poetry|pdm|pylock)\.(lock|toml)|Pipfile(\.lock)?|\.python-version)$/i,
+  /^(tox\.ini|noxfile\.py|\.?pytest\.(ini|toml)|conftest\.py|\.?ruff\.toml|\.?mypy\.ini|\.flake8|\.?pylintrc|pyrightconfig\.json|\.coveragerc)$/i,
+  // Go, Rust
+  /^(go\.(mod|sum|work|work\.sum)|\.golangci\..+|Cargo\.(toml|lock)|build\.rs|rust-toolchain(\.toml)?|\.?(clippy|rustfmt)\.toml)$/i,
+  // Ruby, PHP
+  /^(Gemfile(\.lock)?|.+\.gemspec|Rakefile|\.rspec|\.rubocop.*\.yml|\.ruby-version|composer\.(json|lock)|\.?(phpunit|phpstan|phpcs)[^/]*\.(xml|neon|dist))$/i,
+  // .NET
+  /^(.+\.(slnx?|csproj|fsproj|vbproj|runsettings)|Directory\.(Build|Packages)\.(props|targets)|nuget\.config|global\.json)$/i,
+  // 작업 파일
+  /^(GNUmakefile|Makefile|.+\.mk|\.?justfile|Taskfile\.ya?ml)$/i,
+];
+const CONFIG_DIRS = /(^|\/)(\.mvn|gradle\/wrapper|buildSrc|\.yarn|\.cargo|\.bundle|requirements)\//;
 
 /** 검사 명령이나 그 결과를 바꿀 수 있는 파일인가(스크립트, 빌드 파일, 검사 도구의 설정). */
 export function changesChecks(path: string): boolean {
-  return CONFIG_NAMES.test(path) || CONFIG_DIRS.test(path);
+  const name = path.slice(path.lastIndexOf('/') + 1);
+  return CONFIG_NAMES.some((re) => re.test(name)) || CONFIG_DIRS.test(path);
 }

@@ -51,7 +51,7 @@ export interface VerifyConfig {
   readonly reviewer: boolean;
   /** 플랫폼이 돌리는 검사 명령 하나의 상한. */
   readonly commandTimeoutMs: number;
-  /** 프로젝트별 검사 명령 `group/repo=명령;group/repo2=명령`. 비면 pom/gradle 을 보고 정한다. */
+  /** 프로젝트별 검사 명령 `group/repo=명령;group/repo2=명령`. 비면 빌드 파일을 보고 정한다. */
   readonly commands: string;
   /** 리뷰어 허용 도구(읽기 전용). */
   readonly tools: readonly string[];
@@ -60,9 +60,15 @@ export interface VerifyConfig {
 const DEFAULT_ANALYZE_TOOLS = 'Read,Grep,Glob,LS,Bash(git log:*),Bash(git show:*),Bash(git blame:*)';
 const DEFAULT_FIX_TOOLS =
   'Read,Grep,Glob,LS,Edit,Write,MultiEdit,Bash(git diff:*),Bash(git status:*),Bash(git log:*),Bash(gradlew:*),Bash(./gradlew:*),' +
-  'Bash(gradlew.bat:*),Bash(mvn:*),Bash(./mvnw:*),Bash(npm test:*),Bash(npm run:*),Bash(npx vitest:*),Bash(npx jest:*),Bash(node --check:*)';
+  'Bash(gradlew.bat:*),Bash(mvn:*),Bash(./mvnw:*),Bash(npm test:*),Bash(npm run:*),Bash(npx vitest:*),Bash(npx jest:*),Bash(node --check:*),' +
+  'Bash(pytest:*),Bash(python -m pytest:*),Bash(python3 -m pytest:*),Bash(python -m unittest:*),Bash(python3 -m unittest:*),' +
+  'Bash(uv run pytest:*),Bash(poetry run pytest:*),Bash(go test:*),Bash(go vet:*),Bash(cargo test:*),Bash(cargo check:*),' +
+  'Bash(bundle exec rspec:*),Bash(bundle exec rake test:*),Bash(bundle exec rails test:*),Bash(vendor/bin/phpunit:*),Bash(./vendor/bin/phpunit:*),' +
+  'Bash(composer test:*),Bash(dotnet build:*),Bash(dotnet test:*),Bash(make test:*)';
 const DEFAULT_VERIFY_TOOLS = 'Read,Grep,Glob,LS,Bash(git diff:*),Bash(git status:*),Bash(git log:*)';
-const DEFAULT_TEST_HINT = 'Gradle 프로젝트는 gradlew test (또는 영향 모듈만 :module:test), Maven 은 mvn -q test, Node 는 npm test 를 실행';
+const DEFAULT_TEST_HINT =
+  '이 저장소가 쓰는 도구로 영향받는 시험을 실행하세요(예: gradlew test 또는 :module:test, mvn -q test, npm test, pytest, go test ./..., ' +
+  'cargo test, bundle exec rspec, vendor/bin/phpunit, dotnet test). 의존성이 설치되어 있지 않으면 새로 설치하지 마세요';
 const DEFAULT_PREFIXES = ['feature', 'fix', 'refactor', 'doc', 'hotfix'];
 
 export function issueConfig(get: (key: string) => string | undefined): IssueConfig {
