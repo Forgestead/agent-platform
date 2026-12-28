@@ -62,7 +62,7 @@
 
 ## 필요한 것
 
-- [Bun](https://bun.sh) 1.3.14 (`server/.bun-version`)
+- [Bun](https://bun.sh) 1.5.0 (`server/.bun-version`)
 - 이 PC 에 설치되어 로그인된 [Claude Code](https://code.claude.com) (`claude` 명령이 PATH 에 있거나 `.env` 의
   `CLAUDE_EXE_COMMAND`). 구독 로그인이 기본이고, API 키를 쓰려면 OS 환경변수 `ANTHROPIC_API_KEY` 를 둡니다.
 - 실험 실행과 대화의 「실행」은 macOS, Linux 에서만 합니다(아래 「권한과 샌드박스」). 실험이 Python 을 쓰면 `python3`

@@ -143,7 +143,7 @@ function uploaded(json: (body: unknown, status: 200 | 400) => Response, result: 
 const NO_NAME = '(이름 없음)';
 
 interface UploadedFile {
-  /** Bun 의 formData() 는 빈 파일 조각의 이름을 버린다(실측) — 없을 수 있다. */
+  /** 이름을 적지 않은 파일 조각에는 없다. */
   readonly name?: string;
   arrayBuffer(): Promise<ArrayBuffer>;
 }

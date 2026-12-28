@@ -17,8 +17,7 @@ export const UPLOAD_HINTS: Readonly<Record<UploadKind, string>> = {
 };
 
 /**
- * 올리기 전에 크기로 거부할 이유(올려도 되면 null). 빈 파일도 여기서 거부한다 — 서버(Bun)는 빈 파일 조각의 이름을 버려
- * 「(이름 없음)」으로밖에 알려 주지 못하지만, 화면은 이름을 안다.
+ * 올리기 전에 크기로 거부할 이유(올려도 되면 null). 빈 파일도 여기서 거부한다.
  */
 export function oversizeReason(kind: UploadKind, size: number): string | null {
   if (size === 0) {

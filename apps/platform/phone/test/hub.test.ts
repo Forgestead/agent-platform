@@ -151,7 +151,7 @@ describe('허브 클라이언트', () => {
 
   test('확인을 그만두거나 다시 거부되면 되풀이하지 않는다', async () => {
     const no = await client([needs('register')]);
-    expect(no.hub.act('video', 'POST', '/api/x')).rejects.toThrow('보내지 않았습니다');
+    await expect(no.hub.act('video', 'POST', '/api/x')).rejects.toThrow('보내지 않았습니다');
     const again = await client([needs('verify'), needs('verify')], () => Promise.resolve(true));
     await expect(again.hub.act('video', 'POST', '/api/x')).rejects.toThrow('본인 확인이 필요합니다.');
     expect(again.sent).toHaveLength(2);
