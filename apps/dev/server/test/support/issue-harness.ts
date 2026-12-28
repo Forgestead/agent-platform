@@ -30,6 +30,7 @@ import { IssueSessionStore } from '../../src/issue/session-store.ts';
 import type { Check } from '../../src/issue/verify-report.ts';
 import { issueNotice, Notifications } from '../../src/notify/notifications.ts';
 import { Settings } from '../../src/setting/settings.ts';
+import type { Library } from '../../src/skill/libraries.ts';
 
 /**
  * 이슈 에이전트 상태 기계를 가짜 GitHub·git·에이전트 위에서 돌리는 시험 틀.
@@ -813,8 +814,10 @@ export class FakeVerifier {
     round: number,
     hasDocs = false,
     hasConventions = false,
+    libraries: readonly Library[] = [],
   ): string {
-    return `리뷰 요청 #${s.issueNumber} ${round}회차${hasDocs ? ' 문서 대조' : ''}${hasConventions ? ' 관례 대조' : ''}`;
+    const versions = libraries.map((l) => ` ${l.name} ${l.version}`).join('');
+    return `리뷰 요청 #${s.issueNumber} ${round}회차${versions}${hasDocs ? ' 문서 대조' : ''}${hasConventions ? ' 관례 대조' : ''}`;
   }
 
   /** 명시한 검사 명령(없으면 null — 로컬 검사를 하지 않는다). */

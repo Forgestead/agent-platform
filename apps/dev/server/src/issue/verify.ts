@@ -7,6 +7,7 @@ import { PASSES_BEFORE } from '../checks/new-tests.ts';
 import { ABORT_POLL_MS, outcomeText, runCheckCommand } from '../checks/run-command.ts';
 import { SAME_BEFORE } from '../checks/run-steps.ts';
 import type { VerifyConfig } from '../config/issue.ts';
+import type { Library } from '../skill/libraries.ts';
 import { type IssueSession, sessionRef } from './session.ts';
 import { abbreviate, type Check, indent, isBlank, report, VERIFY_FAILED } from './verify-report.ts';
 
@@ -241,6 +242,7 @@ export class VerifyService {
     round: number,
     hasDocs = false,
     hasConventions = false,
+    libraries: readonly Library[] = [],
   ): string {
     let sb = '';
     sb += `다음 이슈를 고친 변경이 이슈를 실제로 해결하는지, 회귀 위험은 없는지 독립적으로 검증하세요(검증 ${round}회차).\n\n`;
@@ -261,6 +263,10 @@ export class VerifyService {
       sb += `\n## 앞 회차의 검증 결과(수정 세션이 이것을 받아 다시 고쳤다)\n${abbreviate(before, 6000)}\n`;
     }
     sb += `\n## 봇이 직접 돌린 검사\n${checks.length === 0 ? '(없음)' : report(checks)}\n`;
+    const versions = libraries.filter((l) => l.places.length > 0).map(versionLine);
+    if (versions.length > 0) {
+      sb += `\n## 저장소가 쓰는 버전(빌드 파일에 적힌 것)\n${versions.join('\n')}\n`;
+    }
     sb += `\n## git diff\n${isBlank(diff) ? '(변경 없음)' : diff}\n`;
     sb +=
       '\n검증 방법:\n' +
@@ -271,6 +277,10 @@ export class VerifyService {
       '이슈에도 설계안에도 없는 개선은 FAIL 사유가 아닙니다.\n' +
       '2) 필요한 파일은 Read/Grep으로 직접 열어 보세요. 시험·빌드 명령(npm test 등)은 허용된 도구가 아니면 ' +
       '거부되니 돌리지 말고, 위 「봇이 직접 돌린 검사」의 결과를 쓰세요.\n' +
+      '   프레임워크나 라이브러리의 동작을 근거로 FAIL을 내려면, 그것이 이 저장소가 쓰는 버전의 동작인지 먼저 확인하세요. ' +
+      `버전은 ${versions.length > 0 ? '위 「저장소가 쓰는 버전」과 ' : ''}빌드 파일(package.json, pom.xml, build.gradle 등)에 있습니다. ` +
+      '다른 메이저 버전의 동작(예: Vue 2 저장소에서 Vue 3의 동작)은 FAIL 사유가 아닙니다. ' +
+      '쓰는 버전에서도 그런지 확신할 수 없으면 추측으로 FAIL을 내거나 수정 요청에 넣지 말고, 확인이 필요하다고 근거에만 적으세요.\n' +
       '3) 화면 동작은 코드로 판단하고 한계를 근거에 적으세요.\n' +
       '4) 봇 검사에 FAIL이 있으면 반드시 FAIL입니다.\n' +
       (checks.some((c) => c.output.startsWith(SAME_BEFORE))
@@ -307,6 +317,13 @@ export class VerifyService {
       "## 수정 요청\n(FAIL 일 때만: 수정 세션이 바로 고칠 수 있게 파일·위치·무엇을 어떻게. PASS면 '없음')";
     return sb;
   }
+}
+
+/** 버전이 하나면 `- Vue 2.7.16`, 폴더마다 다르면 버전마다 그것이 적힌 파일을 함께 적는다. */
+function versionLine({ name, places }: Library): string {
+  return places.length === 1
+    ? `- ${name} ${places[0]!.version}`
+    : `- ${name} ${places.map((p) => `${p.version}(${p.file})`).join(', ')}: 바뀐 파일이 속한 쪽의 버전을 보세요`;
 }
 
 function isRegularFile(path: string): boolean {

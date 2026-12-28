@@ -1,5 +1,6 @@
 import { type RunResult, UsageLimitError } from '../agent/coding-agent.ts';
 import { errorText } from '../ops/alerts.ts';
+import { detectLibraries } from '../skill/libraries.ts';
 import type { AgentContext } from './agent-context.ts';
 import { CLAUDE, ERROR, INFO, REPLY } from './event-bus.ts';
 import { doneLine, messageOf, PFX } from './pr-shared.ts';
@@ -69,6 +70,7 @@ export class AgentVerify {
         round,
         hasDocs,
         this.#c.d.projects.conventions(s.projectPath) !== '',
+        await detectLibraries(dir),
       );
       const reviewerSession = this.#c.newId();
       this.#c.reviewerSessions.set(id, reviewerSession);

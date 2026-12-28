@@ -72,6 +72,20 @@ test('Gradle 버전 목록과 Kotlin DSL', async () => {
   expect(await found()).toEqual({ 'Spring Boot': ['3.4.0', '/spring-projects/spring-boot'] });
 });
 
+test('폴더마다 버전이 다르면 버전마다 적힌 파일을 함께 돌려준다', async () => {
+  put('admin/package.json', '{"dependencies":{"vue":"2.7.16","axios":"1.7.0"}}');
+  put('admin2/package.json', '{"dependencies":{"vue":"2.7.16","axios":"latest"}}');
+  put('shop/package.json', '{"dependencies":{"vue":"^3.5.0"}}');
+  const places = Object.fromEntries((await detectLibraries(root)).map((l) => [l.name, l.places]));
+  expect(places).toEqual({
+    Vue: [
+      { version: '2.7.16', file: 'admin/package.json' },
+      { version: '3.5.0', file: 'shop/package.json' },
+    ],
+    axios: [{ version: '1.7.0', file: 'admin/package.json' }],
+  });
+});
+
 test('package.json: Vue 2와 Vue 3를 구분하고, 버전이 아닌 값은 비운다', async () => {
   put(
     'web/package.json',
