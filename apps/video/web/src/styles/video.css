@@ -546,6 +546,7 @@ dialog.prompter::backdrop { background: #000; }
 .set-card { margin-bottom: 12px; display: flex; flex-direction: column; gap: 12px; }
 .set-card h2 { margin: 0; font-size: 15px; }
 .set-card .hint { margin: 0; }
+.set-steps { padding-left: 18px; display: grid; gap: 4px; }
 .set-label { gap: 8px; align-items: center; font-weight: 600; }
 .set-row { gap: 6px; flex-wrap: wrap; align-items: center; }
 .set-row input.in { flex: 1; min-width: 200px; width: auto; }

@@ -1,7 +1,7 @@
 import type { GoogleSettingsPatch, GoogleSettingsView, SettingSource } from '@api/lecture.ts';
 import type { AutoLimits } from '@api/types.ts';
 import { AutoLimitFields } from '@forgestead/ui/AutoLimitFields.tsx';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { api } from '../../lib/api.ts';
 import { sourceLabel } from '../../lib/lecture.ts';
@@ -9,6 +9,16 @@ import { useLoad } from '../../lib/use-load.ts';
 import { confirmAsk } from '../../ui/confirm.tsx';
 import { toast, toastError } from '../../ui/toast.tsx';
 import { YouTubeCard } from '../lecture/YouTubeCard.tsx';
+
+/** 키를 발급받는 Google Cloud 콘솔 화면. 콘솔에서 고른 프로젝트로 열린다. */
+const CONSOLE = {
+  ttsApi: 'https://console.cloud.google.com/apis/library/texttospeech.googleapis.com',
+  youtubeApi: 'https://console.cloud.google.com/apis/library/youtube.googleapis.com',
+  analyticsApi: 'https://console.cloud.google.com/apis/library/youtubeanalytics.googleapis.com',
+  credentials: 'https://console.cloud.google.com/apis/credentials',
+  clients: 'https://console.cloud.google.com/auth/clients',
+  audience: 'https://console.cloud.google.com/auth/audience',
+} as const;
 
 /**
  * 설정: 자동 진행의 한도, 영상 제작에 쓰는 Google 값(목소리 키, 유튜브 OAuth 클라이언트)과 유튜브 연결. 화면에서 넣은 값이 `.env` 보다 먼저다.
@@ -148,6 +158,14 @@ function SecretField({
   );
 }
 
+function Out({ to, children }: { readonly to: string; readonly children: ReactNode }) {
+  return (
+    <a href={to} target="_blank" rel="noopener noreferrer">
+      {children}
+    </a>
+  );
+}
+
 function TtsCard({ view, save }: { readonly view: GoogleSettingsView; readonly save: Save }) {
   const [testing, setTesting] = useState(false);
   const test = async () => {
@@ -164,7 +182,17 @@ function TtsCard({ view, save }: { readonly view: GoogleSettingsView; readonly s
   return (
     <section className="card set-card">
       <h2>AI 목소리(Google Cloud Text-to-Speech)</h2>
-      <p className="hint">Google Cloud 콘솔에서 Cloud Text-to-Speech API를 켜고 만든 API 키입니다. 없으면 소리 없는 영상을 만듭니다.</p>
+      <p className="hint">Google Cloud에서 발급받은 API 키입니다. 없으면 소리 없는 영상을 만듭니다.</p>
+      <ol className="hint set-steps">
+        <li>
+          <Out to={CONSOLE.ttsApi}>Cloud Text-to-Speech API</Out>를 열고 <b>사용</b>을 누릅니다. 결제 계정을 연결해야 하지만 무료 한도
+          안에서는 청구되지 않습니다.
+        </li>
+        <li>
+          <Out to={CONSOLE.credentials}>API 키 발급</Out> 화면에서 <b>사용자 인증 정보 만들기 &gt; API 키</b>를 선택합니다. API 제한은{' '}
+          <b>Cloud Text-to-Speech API</b>만 선택하세요.
+        </li>
+      </ol>
       <SecretField
         label="API 키"
         source={view.ttsKey}
@@ -199,9 +227,20 @@ function ClientCard({ view, save, connected }: { readonly view: GoogleSettingsVi
   return (
     <section className="card set-card">
       <h2>유튜브 OAuth 클라이언트</h2>
-      <p className="hint">
-        Google 인증 플랫폼에서 만든 클라이언트(종류 「데스크톱 앱」)의 ID와 보안 비밀입니다. 넣은 뒤 아래 「유튜브 연결」을 누르세요.
-      </p>
+      <p className="hint">Google 인증 플랫폼에서 만든 클라이언트의 ID와 보안 비밀입니다. 넣은 뒤 아래 「유튜브 연결」을 누르세요.</p>
+      <ol className="hint set-steps">
+        <li>
+          <Out to={CONSOLE.youtubeApi}>YouTube Data API v3</Out>와 <Out to={CONSOLE.analyticsApi}>YouTube Analytics API</Out>를 각각 열고{' '}
+          <b>사용</b>을 누릅니다.
+        </li>
+        <li>
+          <Out to={CONSOLE.clients}>클라이언트 발급</Out> 화면에서 <b>클라이언트 만들기</b>를 누르고 유형으로 <b>데스크톱 앱</b>을
+          선택합니다. 처음이면 앱 이름과 이메일부터 등록합니다. 보안 비밀은 만들 때 한 번만 보이니 바로 복사하세요.
+        </li>
+        <li>
+          <Out to={CONSOLE.audience}>대상</Out> 화면에서 <b>앱 게시</b>를 누릅니다. 테스트 상태로 두면 유튜브 연결이 7일마다 끊깁니다.
+        </li>
+      </ol>
       <div className="fld">
         <span className="row set-label">
           클라이언트 ID <SourceBadge source={view.clientIdSource} />
