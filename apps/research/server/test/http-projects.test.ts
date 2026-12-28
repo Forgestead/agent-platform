@@ -398,5 +398,5 @@ test('다음 연구 시작: 고른 질문과 문헌을 이어받고 앞 연구�
   expect(readFileSync(join(path, 'PREVIOUS.md'), 'utf8')).toContain('- 큰 캐시에서 다시 재기');
   expect(readFileSync(join(path, 'PREVIOUS.md'), 'utf8')).not.toContain(before.root);
   expect(s.references.list(before.id)).toHaveLength(2);
-  expect(s.setupFlow.view(project.id)).resolves.toMatchObject({ step: 'BRIEF' });
+  await expect(s.setupFlow.view(project.id)).resolves.toMatchObject({ step: 'BRIEF' });
 });

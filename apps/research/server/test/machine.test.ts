@@ -126,7 +126,7 @@ test('기다리는 에이전트 차례를 중단하면 바로 풀린다', async 
   const stop = new AbortController();
   const held = gate.run({ signal: stop.signal, emit: () => {} }, false, () => Promise.resolve());
   stop.abort();
-  expect(held).rejects.toThrow();
+  await expect(held).rejects.toThrow();
 });
 
 test('서버에 연결되지 않으면 「지금 시작」으로도 넘기지 않고, 취소하면 시작하지 않는다', async () => {

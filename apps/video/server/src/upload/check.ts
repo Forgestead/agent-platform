@@ -18,7 +18,7 @@ export const OLD_PPT_MESSAGE =
 
 const MATERIAL_FORMATS = 'PDF, PPTX, PNG, JPG, WEBP';
 
-/** 빈 파일. 이름이 없는 파일 조각(Bun 은 빈 파일 조각의 이름을 버린다)도 이 이유로 거부한다. */
+/** 빈 파일. 이름이 없는 파일 조각도 이 이유로 거부한다. */
 export const EMPTY_FILE = '빈 파일입니다.';
 
 export const PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';

@@ -90,7 +90,7 @@
 
 ## 준비
 
-- [Bun](https://bun.sh) 1.3.14 (`server/.bun-version`)
+- [Bun](https://bun.sh) 1.5.0 (`server/.bun-version`)
 - 로그인된 [Claude Code](https://code.claude.com) (`claude` 명령이 PATH 에 있거나 `.env` 의 `CLAUDE_EXE_COMMAND`)
 - Windows, macOS, Linux
 

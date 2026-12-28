@@ -29,7 +29,7 @@ process.on('exit', () => rmSync(root, { recursive: true, force: true }));
 
 function git(cwd: string, ...args: string[]): { code: number; out: string } {
   const r = Bun.spawnSync(['git', '-c', 'user.name=smoke', '-c', 'user.email=smoke@example.com', ...args], { cwd, env: cleanEnv() });
-  return { code: r.exitCode, out: r.stdout.toString() + r.stderr.toString() };
+  return { code: r.exitCode ?? 1, out: r.stdout.toString() + r.stderr.toString() };
 }
 
 // ── 플랫폼 소스 저장소 모양과 원격(bare)

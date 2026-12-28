@@ -129,11 +129,11 @@ describe('프로젝트·자료·설명 API', () => {
       expect(failed.result.split(r.file)).toHaveLength(2);
       expect(failed.result).toContain(rejectionText(r));
     }
-    // 빈 파일: Bun 의 formData() 는 빈 파일 조각의 이름을 버린다(Blob, name 없음) — 500 이 아니라 거부
+    // 빈 파일은 500 이 아니라 거부
     const empty = await c.upload(`/api/projects/${id}/materials`, [{ name: '빈.png', bytes: new Uint8Array() }]);
     expect(empty.status).toBe(400);
     expect((await body<{ rejected: UploadResult['rejected'] }>(empty)).rejected).toEqual([
-      { file: '(이름 없음)', reason: expect.stringContaining('빈 파일') },
+      { file: '빈.png', reason: expect.stringContaining('빈 파일') },
     ]);
     const briefs = [
       { name: 'deck.pdf', bytes: tinyPdf() },

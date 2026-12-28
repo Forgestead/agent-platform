@@ -94,7 +94,7 @@ describe('GitHub 읽기', () => {
     at('dependabot/alerts', { message: 'Dependabot alerts are disabled for this repository.' }, 403);
     expect(await delivery().dependencyAlerts(REPO)).toEqual([]);
     at('dependabot/alerts', { message: 'Resource not accessible by personal access token' }, 403);
-    expect(delivery().dependencyAlerts(REPO)).rejects.toBeInstanceOf(GitHubError);
+    await expect(delivery().dependencyAlerts(REPO)).rejects.toBeInstanceOf(GitHubError);
   });
 
   test('업데이트 봇의 PR 만 고른다', async () => {
@@ -235,15 +235,15 @@ describe('이슈 후보', () => {
     await service.pick(id);
     expect(created).toEqual([{ title: 'CI 실패 수정: ci (main)', body, start: true }]);
     expect(candidates()).toEqual([]);
-    expect(service.pick(id)).rejects.toThrow('이미 처리했거나');
+    await expect(service.pick(id)).rejects.toThrow('이미 처리했거나');
   });
 
   test('다른 플랫폼이 보낸 일은 고를 때까지 남고, 보낸 곳은 등록할 본문에 넣지 않는다', async () => {
     const sent = { kind: 'issue', title: '캐시 정책 적용', body: 'LRU 로 바꾼다', place: REPO, from: '연구 「캐시」' } as const;
     expect(service.receiveOptions()).toEqual({ places: [REPO], blocked: null });
     await service.receive(sent);
-    expect(service.receive(sent)).rejects.toThrow('이미 보낸');
-    expect(service.receive({ ...sent, place: 'acme/other' })).rejects.toThrow('대상 프로젝트');
+    await expect(service.receive(sent)).rejects.toThrow('이미 보낸');
+    await expect(service.receive({ ...sent, place: 'acme/other' })).rejects.toThrow('대상 프로젝트');
     await check();
     const [c] = service.overview().candidates;
     expect(c).toMatchObject({ kind: 'sent', title: sent.title, from: sent.from });
@@ -362,7 +362,7 @@ describe('이슈 후보', () => {
     runs = [run(7, 'failed')];
     await check();
     refuse = '이슈 등록 실패';
-    expect(service.pick(service.overview().candidates[0]!.id)).rejects.toThrow('이슈 등록 실패');
+    await expect(service.pick(service.overview().candidates[0]!.id)).rejects.toThrow('이슈 등록 실패');
     await Bun.sleep(0);
     expect(candidates()).toHaveLength(1);
   });
