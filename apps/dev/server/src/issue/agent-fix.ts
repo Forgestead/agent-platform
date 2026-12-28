@@ -96,6 +96,8 @@ export class AgentFix {
     notifier.send(`${PFX}검증 실패 → 자동 재수정 ${s.verifyRounds}/${this.#c.config.verify.maxRetries} (${sessionRef(s)})`);
     const prompt =
       `자동 검증에서 실패했습니다. 아래 검사 결과와 리뷰어의 수정 요청을 반영해 코드를 고치세요.\n\n${failureReport}` +
+      '\n\n프레임워크나 라이브러리의 동작을 근거로 한 수정 요청은 이 저장소가 쓰는 버전에서도 맞는지 빌드 파일(package.json, pom.xml 등)로 먼저 확인하세요. ' +
+      "다른 버전의 동작이라 맞지 않으면 그 요청은 반영하지 말고 '## 변경 요약' 에 버전과 까닭을 적으세요." +
       '\n\n같은 출력 형식(## 변경 요약 / ## 검증 결과 / ## 커밋 메시지)으로 전체 변경 기준으로 다시 출력하세요. ' +
       'git 명령으로 커밋/브랜치를 만들지 마세요.';
     let r: RunResult;
