@@ -77,7 +77,9 @@ function FoundChecks({ found, command }: { readonly found: ProjectChecksView; re
   const kept = command.trim() === '' ? found.checks : found.checks.filter((c) => KEPT.has(c.label));
   return (
     <div className="psFound" id="psFound">
-      {found.checks.length === 0 ? <div>{found.branch} 브랜치에서 실행할 검사를 찾지 못했습니다.</div> : null}
+      {found.checks.length === 0 ? (
+        <div>{found.branch} 브랜치에서 실행할 검사를 찾지 못했습니다. 「검사 명령」에 적으면 그 명령을 실행합니다.</div>
+      ) : null}
       {kept.map((c) => (
         <div className="psFoundRow" key={c.id}>
           <b>{c.label}</b>

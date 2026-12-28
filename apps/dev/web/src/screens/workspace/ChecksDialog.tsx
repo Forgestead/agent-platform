@@ -80,7 +80,7 @@ export function ChecksDialog({
           <div className="sub">불러오는 중</div>
         ) : null
       ) : data.checks.length === 0 ? (
-        <div className="sub">실행할 검사를 찾지 못했습니다. pom.xml, build.gradle, package.json의 스크립트를 봅니다.</div>
+        <div className="sub">실행할 검사를 찾지 못했습니다. 이 폴더의 빌드 파일과 Makefile 같은 작업 파일에서 찾습니다.</div>
       ) : (
         <div className="wchecks">
           {data.checks.map((c) => (

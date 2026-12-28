@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { listFiles } from '../checks/files.ts';
+import { OTHER_LIBRARY_FILE, otherLibraries } from './other-libraries.ts';
 
 /** 저장소가 쓰는 주요 라이브러리와 버전. 빌드 파일의 글만 읽고 명령을 돌리지 않는다. */
 export interface Library {
@@ -100,6 +101,9 @@ export async function detectLibraries(root: string): Promise<Library[]> {
         add(name, version, nodeDocs(pkg, version), file);
       }
     }
+  }
+  for (const { name, version, file } of await otherLibraries(root, await listFiles(root, DEPTH, (p) => OTHER_LIBRARY_FILE.test(p)))) {
+    add(name, version, null, file);
   }
   return [...found.values()];
 }

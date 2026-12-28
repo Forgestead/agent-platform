@@ -3,8 +3,9 @@ import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 
 import type { FoundCheck } from '../api/settings.ts';
 import type { WorkspaceCheckResult, WorkspaceCheckRun, WorkspaceChecks } from '../api/workspace.ts';
-import { type CheckStep, detectChecks, KIND_LABEL, stepName } from '../checks/detect.ts';
+import { detectChecks } from '../checks/detect.ts';
 import { runSteps } from '../checks/run-steps.ts';
+import { type CheckStep, KIND_LABEL, stepName } from '../checks/step.ts';
 import type { WorkspaceContext } from './service-context.ts';
 import { messageOf } from './service-shared.ts';
 
@@ -99,7 +100,7 @@ export class WorkspaceCheckRuns {
   }
 
   async #find(root: string): Promise<{ steps: CheckStep[]; notes: string[] }> {
-    const plan = await detectChecks(root);
+    const plan = await detectChecks(root, { installed: true });
     const notes = [...plan.notes];
     const steps: CheckStep[] = [];
     for (const s of plan.steps) {

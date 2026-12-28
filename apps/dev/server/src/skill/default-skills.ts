@@ -22,7 +22,8 @@ export const DEFAULT_SKILLS: readonly SkillInput[] = [
   },
   {
     name: 'new-dependency',
-    description: '라이브러리·플러그인을 추가하거나 버전을 바꾸고 싶어질 때(pom.xml, build.gradle, package.json 같은 의존성 선언 변경)',
+    description:
+      '라이브러리·플러그인을 추가하거나 버전을 바꾸고 싶어질 때(pom.xml, build.gradle, package.json, pyproject.toml 같은 의존성 선언 변경)',
     stages: 'analyze,fix',
     body: [
       '- 먼저 저장소가 이미 쓰는 의존성과 언어 표준 라이브러리로 해결할 수 있는지 찾습니다.',

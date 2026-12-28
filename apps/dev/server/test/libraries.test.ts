@@ -97,3 +97,49 @@ test('package.json: Vue 2와 Vue 3를 구분하고, 버전이 아닌 값은 비�
   put('web/package.json', '{ 깨진 JSON');
   expect(await found()).toEqual({});
 });
+
+test('Python: 잠금 파일의 버전이 먼저고, 위가 열린 범위는 버전을 비운다', async () => {
+  put(
+    'api/pyproject.toml',
+    '[project]\nrequires-python = ">=3.11"\ndependencies = ["fastapi[standard]>=0.110", "pydantic>=1.10", "SQLAlchemy~=2.0.30"]\n',
+  );
+  put('api/uv.lock', '[[package]]\nname = "pydantic"\nversion = "2.9.2"\n\n[[package]]\nname = "pydantic-core"\nversion = "2.23.4"\n');
+  put('web/requirements.txt', '# django==1.0\ndjango>=5.0,<6\ndjango-stubs==5.1\npytest==8.3.3  # 시험\n');
+  put(
+    'old/pyproject.toml',
+    '[tool.poetry.dependencies]\npython = "^3.9"\nflask = "^2.3"\ncelery = {version = "~5.4", extras = ["redis"]}\n',
+  );
+  expect(await found()).toEqual({
+    Pydantic: ['2.9.2', null],
+    FastAPI: [null, null],
+    SQLAlchemy: ['2.0.30', null],
+    'Python(최저 버전)': ['3.11', null],
+    Django: ['5.0', null],
+    pytest: ['8.3.3', null],
+    Flask: ['2.3', null],
+    Celery: ['5.4', null],
+  });
+});
+
+test('Go, Rust, Ruby, PHP, .NET', async () => {
+  put('go/go.mod', 'module x\n\ngo 1.22\n\nrequire (\n\tgithub.com/labstack/echo/v4 v4.12.0\n\tgorm.io/gorm v1.25.0 // indirect\n)\n');
+  put('rs/Cargo.toml', '[package]\nrust-version = "1.75"\n[dependencies]\naxum = "0.7"\ntokio = { version = "1", features = ["full"] }\n');
+  put('rs/Cargo.lock', '[[package]]\nname = "tokio"\nversion = "1.40.0"\n');
+  put('rb/Gemfile.lock', 'GEM\n  specs:\n    rails (7.1.3)\n      rack (>= 2)\n\nRUBY VERSION\n   ruby 3.3.6p108\n');
+  put('php/composer.json', '{"require":{"php":"^8.2","laravel/framework":"^11.0"}}');
+  put('php/composer.lock', '{"packages":[{"name":"laravel/framework","version":"v11.9.0"}]}');
+  put('cs/A.csproj', '<Project><TargetFramework>net8.0</TargetFramework><PackageReference Include="xunit" Version="2.9.2" /></Project>');
+  expect(Object.fromEntries(Object.entries(await found()).map(([k, v]) => [k, v[0]]))).toEqual({
+    Tokio: '1.40.0',
+    Laravel: '11.9.0',
+    Go: '1.22',
+    Echo: '4.12.0',
+    Rust: '1.75',
+    axum: '0.7',
+    'Ruby on Rails': '7.1.3',
+    Ruby: '3.3.6',
+    PHP: '8.2',
+    '.NET': '8.0',
+    xUnit: '2.9.2',
+  });
+});

@@ -125,7 +125,8 @@ export interface ReferenceRepo {
 const HEADING = /^\s*#{1,6}\s*(.*)$/;
 const REPO_MENTION =
   /`?([A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)+)`?(?:\s*(?:@([A-Za-z0-9_./-]+)|\*\*([A-Za-z0-9_./-]+)\*\*|([A-Za-z0-9_./-]+)\s*브랜치))?/g;
-const FILE_LIKE = /\.(java|md|xml|yml|yaml|jsp|js|gradle|kt|properties)$/;
+const FILE_LIKE =
+  /\.(java|md|xml|yml|yaml|jsp|js|jsx|ts|tsx|gradle|kt|properties|py|go|rs|rb|php|cs|csproj|toml|json|txt|lock|sql|html|css|scss|sh)$/;
 
 /**
  * 이슈 본문의 「참고 저장소」 절에서 `owner/repo`(+ 브랜치)를 뽑는다. 브랜치 표기는 `` `owner/repo` **main** ``,

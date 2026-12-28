@@ -182,7 +182,7 @@
 
 ### 검증 단계(VERIFYING)
 
-- **봇 검사**(`issue/verify.ts`): 바뀐 `.js` → `node --check`(바뀐 `.jsp` 는 검사 도구가 없어 SKIP 으로 보고하고 리뷰어가 코드로 확인), 빌드(설정 → 대상 프로젝트의 「검사 명령」, 없으면 `ISSUE_VERIFY_COMMANDS` 의 `group/repo=명령`, 없으면 pom → `mvn -o -q compile`, gradle → `gradlew compileJava`). 코드를 쓴 모델의 보고와 무관하게 돕니다. 검사 명령은 자격 차단 환경에서 돌아서(아래 안전장치) `GH_TOKEN`·ssh-agent 가 있어야 하는 빌드는 실패합니다. 프로젝트 설정에서 「자동 검사」를 켜면 이 검사 대신 아래 「자동 검사」가 돕니다.
+- **봇 검사**(`issue/verify.ts`): 바뀐 `.js` → `node --check`, 바뀐 `.py`·`.rb`·`.php` → 그 언어의 문법 검사(이 PC의 언어 버전이 저장소와 다를 수 있어 오류여도 막지 않고 리뷰어에게 알림. 바뀐 `.jsp` 는 검사 도구가 없어 SKIP 으로 보고하고 리뷰어가 코드로 확인), 빌드(설정 → 대상 프로젝트의 「검사 명령」, 없으면 `ISSUE_VERIFY_COMMANDS` 의 `group/repo=명령`, 없으면 pom → `mvn -o -q compile`, gradle → `gradlew compileJava`, go.mod → `go vet ./...`). 코드를 쓴 모델의 보고와 무관하게 돕니다. 검사 명령은 자격 차단 환경에서 돌아서(아래 안전장치) `GH_TOKEN`·ssh-agent 가 있어야 하는 빌드는 실패합니다. 프로젝트 설정에서 「자동 검사」를 켜면 이 검사 대신 아래 「자동 검사」가 돕니다.
 - **독립 리뷰어**: 수정 세션과 분리된 새 Claude 세션(읽기 전용)이 이슈·설계·수정 보고·검사 결과·diff 를 보고 `## 판정 PASS|FAIL / ## 근거 / ## 수정 요청` 으로 답합니다. 모델/노력은 설정 「에이전트」 구획에서 **기획(분석·설계) / 개발(수정) / 테스트(리뷰어) / 리뷰(PR 리뷰)** 를 따로 고릅니다(fable·opus·sonnet·haiku × low·medium·high, DB 저장, 다음 실행부터 적용). 리뷰 모델·노력은 화면의 리뷰 줄에서 따로 고르기 전까지 테스트 모델·노력을 따라갑니다(다른 줄만 바꿔 저장해도 리뷰 값이 굳지 않습니다 — 한 번 고르면 그 값으로 남습니다). 리뷰어 세션에는 사용자 정의 MCP 서버를 싣지 않습니다(3.6.0 — 판정이 바깥 서버의 답에 흔들리지 않게). 고른 모델을 쓸 수 없으면(권한 없음) 실행기가 **opus 로 대체**해 같은 세션을 이어 쓰고 활동 로그에 경고를 남깁니다. 대시보드 스테퍼에는 단계별로 실제 쓴 모델이 표시되고, 실행 중이면 모델명 꼬리표를 단 아바타가 현재 단계 위에서 통통 튀다가 단계가 바뀌면 그 자리로 뛰어갑니다(확인 대기 중엔 그 단계 위에 조용히 서 있음).
 - FAIL 이면 보고 전체를 피드백으로 **같은 수정 세션에 자동 재수정**(최대 `ISSUE_VERIFY_MAX_RETRIES`=2회). 그래도 FAIL 이면 실패 내역과 함께 리뷰 대기로 올려 사람이 판단합니다. 결과는 대시보드 "검증" 탭과 리뷰 확인 메시지에 붙습니다.
 
@@ -366,11 +366,17 @@ PR 뒤 자동화를 켠 세션은 **리뷰가 통과하면 병합 관문**을 �
 
 이슈 에이전트가 고친 코드를 프로젝트의 검사로 확인하고, 이번 수정으로 생긴 실패만 다시 고치게 합니다(3.19.0). 설정 → 대상 프로젝트 칩의 톱니 → 「자동 검사」에서 켭니다. 기본은 꺼짐이고, 「검사 찾기」를 누르면 돌릴 명령이 먼저 보입니다.
 
-- **찾는 검사**: Maven·Gradle 컴파일과 테스트(`mvnw`·`gradlew` 가 있으면 그것), MyBatis 매퍼(XML 문법, 겹친 `id`, 인터페이스 메서드와 `id` 짝), `package.json` 의 타입 검사·린트·빌드·테스트 스크립트. 화면을 띄우는 `e2e` 와 끝나지 않는 watch 명령은 뺍니다. 「검사 명령」(없으면 `ISSUE_VERIFY_COMMANDS`)을 정해 두면 찾은 명령 대신 그것을 돌리고, 의존성 설치와 매퍼 검사는 그대로 합니다.
+- **찾는 검사**: 저장소의 빌드 파일을 보고 정합니다(3.33.0에서 Java·`package.json` 밖으로 넓힘).
+  - Java·Kotlin: Maven·Gradle 컴파일과 테스트(`mvnw`·`gradlew` 가 있으면 그것), MyBatis 매퍼(XML 문법, 겹친 `id`, 인터페이스 메서드와 `id` 짝)
+  - JavaScript·TypeScript: `package.json` 의 타입 검사·린트·빌드·테스트 스크립트. 화면을 띄우는 `e2e` 와 끝나지 않는 watch 명령은 뺍니다.
+  - Python: 의존성에 적힌 mypy·pyright, ruff·flake8, pytest·Django·unittest. 의존성은 검사용 작업트리의 `.venv` 에 받습니다(uv·Poetry·PDM·Pipenv 의 잠금 파일, 없으면 pip)
+  - Go(`go vet`·`go test`, 설정이 있으면 golangci-lint), Rust(`cargo check`·`cargo test`), Ruby(RuboCop, RSpec·Rails·Rake), PHP(PHPStan·PHP_CodeSniffer, composer 의 `test`·Pest·PHPUnit), .NET(`dotnet build`·`dotnet test`)
+  - 그 밖의 언어: `Makefile`·`justfile`·`Taskfile.yml` 의 `test`(없으면 `check`)와 `lint` 작업. 그것도 없으면 「검사 명령」에 직접 적습니다.
+- **직접 정하기**: 「검사 명령」(없으면 `ISSUE_VERIFY_COMMANDS`)을 정해 두면 찾은 명령 대신 그것을 돌리고, 의존성 설치와 매퍼 검사는 그대로 합니다.
 - **돌리는 곳**: 이슈 작업트리 옆의 검사용 작업트리입니다. 의존성은 잠금 파일대로 설치하고, 잠금 파일이 그대로면 다시 설치하지 않습니다. 빌드 결과는 커밋에 섞이지 않습니다.
 - **새 실패 가리기**: 실패한 검사만 수정 전 코드에서 다시 돌려 견줍니다. 수정 전에도 있던 실패는 막지 않고, 새 실패만 수정 세션에 돌려보냅니다(`ISSUE_VERIFY_MAX_RETRIES` 번까지). 돌릴 명령도 수정 전 코드에서 정합니다.
 - **새 시험 확인**: 모두 통과하면, 이번에 쓰거나 고친 시험을 수정 전 코드에서 한 번 더 돌립니다. 거기서도 통과하는 시험은 이번 수정을 확인하지 못할 수 있어 리뷰어에게 알립니다. 시험을 한 번 더 돌리는 만큼 시간이 더 걸립니다(3.29.0).
-- **사람이 보는 경우**: `package.json`·잠금 파일·`pom.xml`·ESLint·TypeScript 설정처럼 검사를 바꿀 수 있는 파일이 바뀌었거나 검사를 준비하지 못했으면, 「리뷰 확인 자동」이 켜져 있어도 올리지 않고 리뷰 확인을 기다립니다.
+- **사람이 보는 경우**: `package.json`·`pyproject.toml`·잠금 파일·`pom.xml`·ESLint·TypeScript 설정처럼 검사를 바꿀 수 있는 파일이 바뀌었거나 검사를 준비하지 못했으면, 「리뷰 확인 자동」이 켜져 있어도 올리지 않고 리뷰 확인을 기다립니다.
 - **한계**: 검사 하나의 상한은 `ISSUE_VERIFY_COMMAND_TIMEOUT_MS` 입니다. DB 나 비공개 패키지 저장소가 있어야 하는 검사는 이 PC에서 그것에 닿아야 돕니다. 수정 전에도 실패하던 검사는 그 도구가 출력한 실패 줄로만 견주므로, 이름을 출력하지 않는 도구의 새 실패는 놓칠 수 있습니다.
 
 ### 계획 — 목표를 이슈로 (3.22.0)
@@ -490,7 +496,7 @@ PR 뒤 자동화를 켠 세션은 **리뷰가 통과하면 병합 관문**을 �
 |---|---|
 | 분석 | Read·Grep·Glob + `git log/show/blame`, 사용자 정의 MCP 읽기 도구 |
 | 리뷰어(검증) | Read·Grep·Glob + `git diff/status/log`(`ISSUE_VERIFY_TOOLS`). 사용자 정의 MCP 는 싣지 않음(3.6.0) |
-| 수정 | 분석 + Edit/Write, 허용 명령 접두어만(`gradlew`, `mvn`, `npm test` … — `ISSUE_AGENT_FIX_TOOLS`) |
+| 수정 | 분석 + Edit/Write, 허용 명령 접두어만(`gradlew`, `mvn`, `npm test`, `pytest`, `go test`, `cargo test` … — `ISSUE_AGENT_FIX_TOOLS`) |
 | PR 리뷰 | Read·Grep·Glob + 읽기 전용 git(`diff`·`log`·`show`·`merge-base`·`rev-parse`·`blame`·`status`)뿐. 설정으로 넓힐 수 없음 |
 
 git commit/push 는 Claude 가 아니라 봇이 합니다. PowerShell 도구는 권한 패턴을 우회하므로 금지합니다.
@@ -522,7 +528,7 @@ GitHub fine-grained PAT(비공개 저장소를 쓰려면 Resource owner 를 대�
 
 릴리스 페이지에서 내 PC 에 맞는 실행 파일(Windows · macOS · Linux) 하나를 받아 실행합니다. 자세한 안내(받은 파일 확인, macOS·Windows 의 첫 실행 경고, systemd 서비스, 다른 기기에서 접속, 새 버전으로 바꾸기)는 [server/release/INSTALL.md](server/release/INSTALL.md) 에 있습니다.
 
-사전 요구: **Claude Code**(설치하고 `claude` 로 한 번 로그인), **Git**, Windows 는 Git Bash. 이슈 에이전트가 대상 저장소를 빌드해 확인하므로 그 저장소의 빌드 도구(JDK·Maven·Node 등)도 이 PC 에 있어야 합니다.
+사전 요구: **Claude Code**(설치하고 `claude` 로 한 번 로그인), **Git**, Windows 는 Git Bash. 이슈 에이전트가 대상 저장소를 빌드해 확인하므로 그 저장소의 빌드 도구(JDK·Maven·Node·Python·Go 등)도 이 PC 에 있어야 합니다.
 
 ```bash
 mkdir -p ~/dev-agent && cd ~/dev-agent      # 이 폴더가 홈: .env · dev-agent.db · logs/ · work/ 가 여기에 생깁니다

@@ -9,14 +9,16 @@ import { SAME_BEFORE } from '../checks/run-steps.ts';
 import type { VerifyConfig } from '../config/issue.ts';
 import type { Library } from '../skill/libraries.ts';
 import { type IssueSession, sessionRef } from './session.ts';
+import { syntaxChecks } from './syntax-check.ts';
 import { abbreviate, type Check, indent, isBlank, report, VERIFY_FAILED } from './verify-report.ts';
 
 /**
  * 검증 단계의 결정적 검사: 코드를 쓴 모델의 보고와 무관하게 플랫폼이 직접 돌린다.
  *
- * - 바뀐 .js → `node --check`
+ * - 바뀐 .js → `node --check`, 바뀐 .py, .rb, .php → 그 언어의 문법 검사(`syntax-check.ts`)
  * - 바뀐 .jsp → 검사 도구가 없어 건너뜀(SKIP)으로 보고하고 리뷰어가 코드로 확인
- * - 프로젝트 빌드 명령 — `ISSUE_VERIFY_COMMANDS` 의 프로젝트별 명령, 없으면 pom.xml → `mvn -o -q compile`, gradle → `gradlew compileJava`
+ * - 프로젝트 빌드 명령 — `ISSUE_VERIFY_COMMANDS` 의 프로젝트별 명령, 없으면 pom.xml → `mvn -o -q compile`, gradle → `gradlew compileJava`,
+ *   go.mod → `go vet ./...`. 작업트리에 결과를 남기거나 의존성을 받아야 하는 스택은 「자동 검사」(`gate.ts`)가 본다
  *
  * 리뷰어 프롬프트 생성과 판정 해석도 여기 둔다. 실행 중 중단이 요청되면 돌던 검사를 죽이고 다음 검사로 넘어가지 않는다.
  * 검사 명령은 자격 차단 환경(`platform/credential-block.ts`)에서 돈다 — `GH_TOKEN`·ssh-agent 가 있어야 하는 빌드는 여기서 실패한다.
@@ -94,10 +96,11 @@ export class VerifyService {
     return out;
   }
 
-  /** 바뀐 파일 하나하나로 보는 검사: `.js` 문법, `.jsp` 안내. */
+  /** 바뀐 파일 하나하나로 보는 검사: `.js`, `.py`, `.rb`, `.php` 문법, `.jsp` 안내. */
   async fileChecks(worktree: string, changedFiles: readonly string[], aborted: () => boolean): Promise<Check[]> {
     const out: Check[] = [];
     const js: string[] = [];
+    const others: string[] = [];
     const jsp: string[] = [];
     for (const f of changedFiles) {
       if (!isRegularFile(resolve(worktree, f))) {
@@ -108,6 +111,8 @@ export class VerifyService {
         js.push(f);
       } else if (l.endsWith('.jsp')) {
         jsp.push(f);
+      } else {
+        others.push(f);
       }
     }
     if (js.length > 0 && !aborted()) {
@@ -134,6 +139,23 @@ export class VerifyService {
         }
       }
       out.push({ name: `JS 문법(node --check) ${js.length}개`, ok, skipped: ran === 0, output: sb.trim(), elapsedMs: this.#now() - t0 });
+    }
+    for (const { name, command } of await syntaxChecks(worktree, others)) {
+      if (aborted()) {
+        break;
+      }
+      const c = await this.#exec(name, worktree, command, JS_CHECK_TIMEOUT_MS, aborted);
+      // 이 PC 의 언어 판이 저장소와 다르면 새 문법을 오류로 본다. 실패로 막지 않고 리뷰어가 보게 적는다
+      out.push(
+        c.ok || aborted()
+          ? c
+          : {
+              ...c,
+              ok: true,
+              skipped: true,
+              output: `${indent(c.output)}\n이 PC의 언어 버전이 저장소와 다르면 오류가 아닐 수 있음 — 리뷰어가 코드로 확인`,
+            },
+      );
     }
     if (jsp.length > 0 && !aborted()) {
       out.push({
@@ -164,6 +186,9 @@ export class VerifyService {
     }
     if (isRegularFile(join(worktree, 'build.gradle')) || isRegularFile(join(worktree, 'build.gradle.kts'))) {
       return viaShell('gradle', '--no-daemon', '-q', 'compileJava');
+    }
+    if (isRegularFile(join(worktree, 'go.mod'))) {
+      return viaShell('go', 'vet', './...');
     }
     return null;
   }
@@ -278,7 +303,7 @@ export class VerifyService {
       '2) 필요한 파일은 Read/Grep으로 직접 열어 보세요. 시험·빌드 명령(npm test 등)은 허용된 도구가 아니면 ' +
       '거부되니 돌리지 말고, 위 「봇이 직접 돌린 검사」의 결과를 쓰세요.\n' +
       '   프레임워크나 라이브러리의 동작을 근거로 FAIL을 내려면, 그것이 이 저장소가 쓰는 버전의 동작인지 먼저 확인하세요. ' +
-      `버전은 ${versions.length > 0 ? '위 「저장소가 쓰는 버전」과 ' : ''}빌드 파일(package.json, pom.xml, build.gradle 등)에 있습니다. ` +
+      `버전은 ${versions.length > 0 ? '위 「저장소가 쓰는 버전」과 ' : ''}빌드 파일(package.json, pom.xml, build.gradle, pyproject.toml, go.mod 등)에 있습니다. ` +
       '다른 메이저 버전의 동작(예: Vue 2 저장소에서 Vue 3의 동작)은 FAIL 사유가 아닙니다. ' +
       '쓰는 버전에서도 그런지 확신할 수 없으면 추측으로 FAIL을 내거나 수정 요청에 넣지 말고, 확인이 필요하다고 근거에만 적으세요.\n' +
       '3) 화면 동작은 코드로 판단하고 한계를 근거에 적으세요.\n' +
