@@ -1,6 +1,6 @@
 import type { IssueSessionView } from '@api/agent.ts';
 import type { IssueEventView } from '@api/common.ts';
-import { useMemo } from 'react';
+import { type ReactNode, useMemo } from 'react';
 
 import { useNow } from '../../lib/awake.tsx';
 import { fmt, stateClass } from '../../lib/format.ts';
@@ -31,78 +31,89 @@ function Stat({
 
 export function Hero({
   s,
-  events,
   onWorkspace,
+  children,
 }: {
   readonly s: IssueSessionView;
-  readonly events: readonly IssueEventView[];
   readonly onWorkspace: (s: IssueSessionView) => void;
+  /** 오른쪽 위의 보기 설정과 중단 */
+  readonly children: ReactNode;
 }) {
   const issueUrl = httpUrl(s.issueUrl);
-  const tree = branchUrl(issueUrl, s.branchName);
-  const prUrl = httpUrl(s.prUrl);
-  // 지금 head(CI 수정·피드백 커밋이 더해지면 바뀐다) — PR 탭·「병합」 버튼과 같은 커밋. head 를 모르는 세션은 첫 푸시 커밋
-  const commit = s.headSha || s.commitSha;
   return (
     <section className="hero">
-      <div className="crumbs">
-        <span className="proj" id="dProj">
-          {s.projectPath}
-        </span>
-        <span className="iid" id="dIid">
-          이슈 #{s.issueNumber}
-        </span>
-        <span className={`badge ${stateClass(s.state)}`} id="dState">
-          {stateName(s.state)}
-        </span>
-      </div>
-      <h1>{s.issueTitle || '(제목 없음)'}</h1>
-      <div className="links" id="dLinks">
-        {issueUrl !== null ? (
-          <a className="lbtn" href={issueUrl} target="_blank" rel="noopener">
-            <Ext />
-            이슈
-          </a>
-        ) : null}
-        {tree !== null && s.branchName ? (
-          <a className="lbtn" href={tree} target="_blank" rel="noopener">
-            <Branch />
-            <code>{s.branchName}</code>
-          </a>
-        ) : null}
-        {prUrl !== null ? (
-          <a className="lbtn" href={prUrl} target="_blank" rel="noopener">
-            <Ext />
-            Pull Request
-          </a>
-        ) : null}
-        {commit ? (
-          <span className="lbtn" id="dCommit" title={commit}>
-            커밋 <code>{sha7(commit)}</code>
+      <div className="ht">
+        <div className="crumbs">
+          <span className="proj" id="dProj">
+            {s.projectPath}
           </span>
+          <span className="iid" id="dIid">
+            이슈 #{s.issueNumber}
+          </span>
+          <span className={`badge ${stateClass(s.state)}`} id="dState">
+            {stateName(s.state)}
+          </span>
+        </div>
+        <h1>{s.issueTitle || '(제목 없음)'}</h1>
+      </div>
+      <div className="hb" id="dLinks">
+        {issueUrl !== null ? (
+          <a className="btn sm" href={issueUrl} target="_blank" rel="noopener">
+            <Ext />
+            GitHub 이슈
+          </a>
         ) : null}
         {s.designText || s.changeSummary ? (
-          <a
-            className="lbtn"
-            href="#"
+          <button
+            type="button"
+            className="btn sm"
             title="이 세션의 설계안·변경 요약·검증 결과를 작업 공간의 입력칸에 넣습니다 — 내 폴더에서 이어서 수정하거나 확인할 때"
-            onClick={(e) => {
-              e.preventDefault();
-              onWorkspace(s);
-            }}
+            onClick={() => onWorkspace(s)}
           >
             <Terminal size={13} />
             작업 공간으로
-          </a>
+          </button>
         ) : null}
+        {children}
       </div>
-      <Stats s={s} events={events} />
     </section>
   );
 }
 
+/** 브랜치, 커밋, PR(생긴 것만) */
+export function Links({ s }: { readonly s: IssueSessionView }) {
+  const tree = branchUrl(httpUrl(s.issueUrl), s.branchName);
+  const prUrl = httpUrl(s.prUrl);
+  // 지금 head(CI 수정·피드백 커밋이 더해지면 바뀐다) — PR 기록·「병합」 버튼과 같은 커밋. head 를 모르는 세션은 첫 푸시 커밋
+  const commit = s.headSha || s.commitSha;
+  if (tree === null && prUrl === null && !commit) {
+    return null;
+  }
+  return (
+    <div className="links">
+      {prUrl !== null ? (
+        <a className="lbtn" href={prUrl} target="_blank" rel="noopener">
+          <Ext />
+          Pull Request
+        </a>
+      ) : null}
+      {tree !== null && s.branchName ? (
+        <a className="lbtn" href={tree} target="_blank" rel="noopener">
+          <Branch />
+          <code>{s.branchName}</code>
+        </a>
+      ) : null}
+      {commit ? (
+        <span className="lbtn" id="dCommit" title={commit}>
+          커밋 <code>{sha7(commit)}</code>
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 /** 합계 칸(진행 중이면 5초마다 걸린 시간을 다시 센다) */
-function Stats({ s, events }: { readonly s: IssueSessionView; readonly events: readonly IssueEventView[] }) {
+export function Stats({ s, events }: { readonly s: IssueSessionView; readonly events: readonly IssueEventView[] }) {
   const now = useNow(5000, isActive(s.state));
   // 시계는 5초마다만 고친다 — 그 사이 이벤트가 오면 지금 시각으로 센다
   const t = useMemo(() => statsOf(s, events, Math.max(now, Date.now())), [s, events, now]);

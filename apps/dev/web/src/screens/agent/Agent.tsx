@@ -22,7 +22,7 @@ import { filterChoices, FONT_SCALES, fontIndex, repoName, workspaceDraft } from 
 
 /**
  * 에이전트 화면(옛 `agent.html`): 왼쪽 이슈 세션 목록(프로젝트 거르기·새 이슈·이슈 목록·가져오기), 오른쪽 고른 세션
- * (진행 단계·확인 카드·활동 로그·설계안·변경 요약·검증·Diff·서브 에이전트·타임라인).
+ * (단계 막대·설계안이나 변경 내용·확인 카드·기록).
  * 주소 `#s=<세션 id>` 가 고른 세션이고, 알림 링크의 `#ref=<owner/repo#번호>` 는 목록에서 그 이슈의 세션으로 푼다
  * (가진 목록에 없으면 목록을 다시 읽어 한 번 더 찾고, 그래도 없으면 알린다).
  *
@@ -49,7 +49,8 @@ export function Agent({ hash }: ScreenProps) {
   const { overview, projects, projRef, setProjects, loadProjects, selId, data, detailRef, selectSession, onSelect, loadOverview } =
     useAgentSessions(hash);
   const [projFilter, setProjFilterState] = useState(() => readText(KEYS.agentProjFilter) ?? '');
-  const [tab, setTab] = useState<Tab>('log');
+  /** 고른 기록과 그 세션(세션을 바꾸면 그 세션의 본문부터 보인다) */
+  const [picked, setPicked] = useState<{ readonly id: number; readonly tab: Tab } | null>(null);
   const [fz, setFzState] = useState(() => fontIndex(readText(KEYS.agentFontSize)));
   const [focus, setFocusState] = useState(() => readText(KEYS.agentFocus) === '1');
   const focusRef = useRef(focus);
@@ -234,8 +235,8 @@ export function Agent({ hash }: ScreenProps) {
               data={data}
               ready={ready}
               overview={overview}
-              tab={tab}
-              setTab={setTab}
+              tab={picked !== null && picked.id === data.id ? picked.tab : null}
+              setTab={(t) => setPicked(t === null ? null : { id: data.id, tab: t })}
               fz={fz}
               setFz={setFz}
               focus={focus}

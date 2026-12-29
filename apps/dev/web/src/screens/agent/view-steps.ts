@@ -192,8 +192,9 @@ export interface RiderView {
   /** 꼬리표 글 */
   readonly info: string;
   readonly title: string;
-  /** .flow 안의 가로 위치(CSS) */
-  readonly left: string;
+  /** 서 있는 칸(스테퍼의 상태 이름)과 다음 칸 쪽으로 나아간 정도(0~0.85) */
+  readonly step: string;
+  readonly frac: number;
   /** 걸린 시간 · 진행률 추정(실행 중일 때만) */
   readonly elapsed: string;
 }
@@ -229,7 +230,8 @@ export function riderView(
     model,
     info: ri !== null ? `${model} · ${ri.effort} · ${stage}` : `${model} · ${stateName(s.state)}`,
     title: ri !== null ? `${model} / ${ri.effort} — ${stage} 실행 중` : `${model} — ${stateName(s.state)}`,
-    left: `calc(10px + (100% - 20px) * ${(idx + 0.5 + frac) / list.length})`,
+    step: list[idx]?.k ?? '',
+    frac,
     elapsed: ri !== null ? `${dur(elapsed)} · ${Math.round((frac / 0.85) * 100)}%` : '',
   };
 }

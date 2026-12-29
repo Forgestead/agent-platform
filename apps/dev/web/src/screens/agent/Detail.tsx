@@ -4,23 +4,24 @@ import { useMemo, useState } from 'react';
 import { Warn } from '../../ui/icons.tsx';
 import { ActivityLog } from '../research/ActivityLog.tsx';
 import { type LogFilter, logVisible } from '../research/view.ts';
-import { ActionCard } from './ActionCard.tsx';
+import { AbortButton, ActionCard } from './ActionCard.tsx';
+import { DesignBody, ResultBody } from './Body.tsx';
 import { ChatPane } from './Chat.tsx';
 import { DiffPane } from './Diff.tsx';
-import { Flow } from './Flow.tsx';
-import { Hero } from './Hero.tsx';
-import { mdCached, verifyMdCached } from './md.ts';
+import { Flow, Steps, useSteps } from './Flow.tsx';
+import { Hero, Links, Stats } from './Hero.tsx';
 import { PrPane } from './PrPane.tsx';
 import { Subagents, Timeline } from './Timeline.tsx';
-import { FONT_SCALES, HIDDEN_TL, ICON, type SessionData, subagentList } from './view.ts';
+import { bodyOf, designView, FONT_SCALES, goesToMerge, HIDDEN_TL, ICON, type SessionData, subagentList } from './view.ts';
 
 /**
- * 오른쪽 본문: 고른 세션의 머리(프로젝트·상태·제목·링크·합계) · 진행 단계(스테퍼 + 모델 아바타) · 확인 카드(진행·피드백·중단) ·
- * 탭(활동 로그·대화·설계안·변경 요약·검증·PR(CI·리뷰 기록)·Diff·서브 에이전트·타임라인)과 보기 도구(글자 크기·집중 보기).
- * 고른 탭·로그 거르기는 세션을 바꿔도 그대로 둔다(옛 화면과 같다). 확인 카드의 입력칸은 세션마다 새로.
- * 「PR」 탭은 PR 뒤 자동화 세션(`prAutomation`)에만 있다 — 그 탭을 고른 채 다른 세션으로 옮기면 활동 로그를 보인다.
+ * 오른쪽 본문: 고른 세션의 머리(프로젝트·상태·제목·보기 설정·중단) · 단계 막대(설계, 개발, 검증, 병합과 모델 아바타) · 두 칸.
+ * - 왼쪽 칸은 읽을 것이다. 고른 기록이 없으면 단계에 맞는 본문을 보인다(`bodyOf`): 개발까지는 설계안, 그 뒤는 변경 내용,
+ *   읽을 문서가 아직 없으면 활동 로그. 단계가 바뀌면 본문도 따라 바뀐다.
+ * - 오른쪽 칸은 확인 카드(승인·수정 요청·병합)와 기록 목록(대화·활동 로그·Diff·PR과 CI·타임라인·서브 에이전트·실행 정보), 브랜치와 PR 링크다.
+ * 세션을 바꾸면 고른 기록을 버리고 그 세션의 본문부터 보인다. 확인 카드의 입력칸은 세션마다 새로.
  */
-export type Tab = 'log' | 'chat' | 'design' | 'summary' | 'verify' | 'pr' | 'diff' | 'sub' | 'tl';
+export type Tab = 'main' | 'log' | 'chat' | 'pr' | 'diff' | 'sub' | 'tl' | 'info';
 
 export interface DetailActions {
   /** 목록을 다시 읽는다(답변·중단 뒤) */
@@ -44,8 +45,9 @@ export function Detail({
   /** 보이는 것이 고른 세션인가(다른 세션으로 바꾸는 중이면 false — 버튼이 옛 세션에 닿지 않게) */
   readonly ready: boolean;
   readonly overview: AgentOverview | null;
-  readonly tab: Tab;
-  readonly setTab: (t: Tab) => void;
+  /** 고른 기록. null 이면 단계에 맞는 본문 */
+  readonly tab: Tab | null;
+  readonly setTab: (t: Tab | null) => void;
   readonly fz: number;
   readonly setFz: (i: number) => void;
   readonly focus: boolean;
@@ -61,14 +63,23 @@ export function Detail({
   const logCount = useMemo(() => events.filter((e) => logVisible(e, filter)).length, [events, filter]);
   const tlCount = useMemo(() => events.filter((e) => !HIDDEN_TL.has(e.kind)).length, [events]);
   const subCount = useMemo(() => subagentList(events, alive, 0).length, [events, alive]);
-  const pct = `${Math.round((FONT_SCALES[fz] ?? 1) * 100)}%`;
-  // 고른 탭은 Agent.tsx 가 세션과 따로 들고 있다 — PR 탭이 없는 세션에서는 활동 로그를(빈 칸이 보이지 않게)
-  const shown: Tab = tab === 'pr' && !s.prAutomation ? 'log' : tab;
+  const { steps, progress } = useSteps(s, events, data.reviews);
+  const questions = useMemo(() => designView(s.designText ?? '').questions, [s.designText]);
+  const body = bodyOf(s);
+  const main: Tab = body === 'log' ? 'log' : 'main';
+  // PR 기록이 없는 세션이나 읽을 본문이 없는 세션에서는 단계에 맞는 본문을(빈 칸이 보이지 않게)
+  const shown: Tab = tab === null || tab === 'main' || (tab === 'pr' && !s.prAutomation) ? main : tab;
   // PR 탭의 수: 자동 PR 수정 전체(CI 수정 + 리뷰 지적 반영) — 스테퍼 CI 칸의 「n회차」와 같은 수
   const prFixes = s.ciFixRounds + (s.reviewFixRounds ?? 0);
 
   const tabBtn = (t: Tab, label: string, cnt?: { readonly id: string; readonly n: string | number | null }) => (
-    <button type="button" className={`tab ${shown === t ? 'sel' : ''}`} data-p={t} onClick={() => setTab(t)}>
+    <button
+      type="button"
+      className={`tab ${shown === t ? 'sel' : ''}`}
+      data-p={t}
+      aria-current={shown === t ? 'true' : undefined}
+      onClick={() => setTab(t === 'main' ? null : t)}
+    >
       {label}
       {cnt !== undefined ? (
         <>
@@ -83,8 +94,11 @@ export function Detail({
 
   return (
     <>
-      <Hero s={s} events={events} onWorkspace={actions.onWorkspace} />
-      <Flow s={s} events={events} running={running} reviews={data.reviews} />
+      <Hero s={s} onWorkspace={actions.onWorkspace}>
+        <ViewTools fz={fz} setFz={setFz} focus={focus} toggleFocus={toggleFocus} />
+        <AbortButton key={s.id} s={s} ready={ready} actions={actions} />
+      </Hero>
+      <Flow s={s} events={events} running={running} steps={steps} merges={goesToMerge(s, overview?.prAutomation ?? false)} />
       {s.lastError && (s.state === 'FAILED' || s.state === 'ABORTED') ? (
         <div className="callout err errbox" id="dErr">
           <span className="ic">
@@ -93,125 +107,113 @@ export function Detail({
           <span>{s.lastError}</span>
         </div>
       ) : null}
-      <ActionCard
-        key={s.id}
-        s={s}
-        overview={overview}
-        reviews={data.reviews}
-        ready={ready}
-        actions={actions}
-        onTalk={() => setTab('chat')}
-      />
-      <div className="tabrow">
-        <div className="seg tabs" role="tablist">
-          {tabBtn('log', '활동 로그', { id: 'cntLog', n: logCount })}
-          {tabBtn('chat', '대화')}
-          {tabBtn('design', '설계안')}
-          {tabBtn('summary', '변경 요약')}
-          {tabBtn('verify', '검증', { id: 'cntVerify', n: s.verifyRounds ? `${s.verifyRounds}회` : null })}
-          {s.prAutomation ? tabBtn('pr', 'PR', { id: 'cntPr', n: prFixes ? `${prFixes}회` : null }) : null}
-          {tabBtn('diff', 'Diff')}
-          {tabBtn('sub', '서브 에이전트', { id: 'cntSub', n: subCount || null })}
-          {tabBtn('tl', '타임라인', { id: 'cntTl', n: tlCount })}
+      <div className="cols">
+        <div className="reading">
+          {/* 본문이 활동 로그인 세션(아직 설계안이 없다)은 아래의 활동 로그 칸이 본문을 대신한다 */}
+          <div className={`pane ${shown === 'main' ? 'sel' : ''}`} data-pane="main">
+            {body === 'design' ? <DesignBody key={s.id} s={s} asks={s.state !== 'DESIGN_WAIT'} /> : null}
+            {body === 'result' ? <ResultBody key={s.id} s={s} onDiff={() => setTab('diff')} /> : null}
+          </div>
+          <div className={`pane ${shown === 'log' ? 'sel' : ''}`} data-pane="log">
+            <LogBar filter={filter} setFilter={setFilter} follow={follow} setFollow={setFollow} />
+            <ActivityLog
+              events={events}
+              filter={filter}
+              follow={follow}
+              shown={shown === 'log'}
+              icons={ICON}
+              emptyText="아직 활동이 없습니다. 에이전트가 움직이면 여기에 실시간으로 표시됩니다."
+              scrollKey={`${focus}:${fz}`}
+            />
+          </div>
+          <div className={`pane ${shown === 'chat' ? 'sel' : ''}`} data-pane="chat">
+            <ChatPane key={s.id} s={s} events={events} shown={shown === 'chat'} ready={ready} />
+          </div>
+          <div className={`pane ${shown === 'pr' ? 'sel' : ''}`} data-pane="pr">
+            {s.prAutomation ? <PrPane s={s} reviews={data.reviews} /> : null}
+          </div>
+          <div className={`pane ${shown === 'diff' ? 'sel' : ''}`} data-pane="diff">
+            <DiffPane sessionId={s.id} version={s.updatedAt} shown={shown === 'diff'} session={s} />
+          </div>
+          <div className={`pane ${shown === 'sub' ? 'sel' : ''}`} data-pane="sub">
+            <Subagents events={events} alive={alive} />
+          </div>
+          <div className={`pane ${shown === 'tl' ? 'sel' : ''}`} data-pane="tl">
+            <Timeline events={events} />
+          </div>
+          <div className={`pane ${shown === 'info' ? 'sel' : ''}`} data-pane="info">
+            <Stats s={s} events={events} />
+            <Steps steps={steps} progress={progress} />
+          </div>
         </div>
-        <span className="sp" />
-        <div className="seg vtools">
-          <button
-            type="button"
-            className="tab"
-            id="fzDown"
-            disabled={fz === 0}
-            title={`글자 작게 (지금 ${pct})`}
-            onClick={() => setFz(fz - 1)}
-          >
-            A−
-          </button>
-          <button
-            type="button"
-            className="tab"
-            id="fzUp"
-            disabled={fz === FONT_SCALES.length - 1}
-            title={`글자 크게 (지금 ${pct})`}
-            onClick={() => setFz(fz + 1)}
-          >
-            A+
-          </button>
-          <span className="vsep" />
-          <button
-            type="button"
-            className={`tab ${focus ? 'on' : ''}`}
-            id="btnFocus"
-            title={focus ? '기본 보기로 돌아갑니다 (Alt+W)' : '집중 보기: 세션 목록·진행 단계를 접고 본문만 넓게 (Alt+W)'}
-            onClick={toggleFocus}
-          >
-            {focus ? <NarrowIcon /> : <WideIcon />}
-          </button>
-        </div>
-      </div>
-      <div className={`pane ${shown === 'log' ? 'sel' : ''}`} data-pane="log">
-        <LogBar filter={filter} setFilter={setFilter} follow={follow} setFollow={setFollow} />
-        <ActivityLog
-          events={events}
-          filter={filter}
-          follow={follow}
-          shown={shown === 'log'}
-          icons={ICON}
-          emptyText="아직 활동이 없습니다. 에이전트가 움직이면 여기에 실시간으로 표시됩니다."
-          scrollKey={`${focus}:${fz}`}
-        />
-      </div>
-      <div className={`pane ${shown === 'chat' ? 'sel' : ''}`} data-pane="chat">
-        <ChatPane key={s.id} s={s} events={events} shown={shown === 'chat'} ready={ready} />
-      </div>
-      <div className={`pane ${shown === 'design' ? 'sel' : ''}`} data-pane="design">
-        <Doc
-          id="design"
-          html={s.designText ? mdCached(s.designText) : null}
-          empty="아직 설계안이 없습니다. 분석이 끝나면 여기에 표시됩니다."
-        />
-      </div>
-      <div className={`pane ${shown === 'summary' ? 'sel' : ''}`} data-pane="summary">
-        <Doc
-          id="summary"
-          html={s.changeSummary ? mdCached(s.changeSummary) : null}
-          empty="아직 변경 요약이 없습니다. 코드 수정이 끝나면 표시됩니다."
-        />
-      </div>
-      <div className={`pane ${shown === 'verify' ? 'sel' : ''}`} data-pane="verify">
-        <Doc
-          id="verify"
-          html={s.verifyResult ? verifyMdCached(s.verifyResult) : null}
-          empty={
-            s.state === 'VERIFYING'
-              ? '검증 중입니다 — 봇이 빌드·정적검사를 실행하고 독립 리뷰어가 확인합니다. 활동 로그에서 진행을 볼 수 있습니다.'
-              : '아직 검증 결과가 없습니다. 코드 수정이 끝나면 봇 검사(빌드·JS/JSP 문법)와 독립 리뷰어 판정이 여기 표시됩니다.'
-          }
-        />
-      </div>
-      <div className={`pane ${shown === 'pr' ? 'sel' : ''}`} data-pane="pr">
-        {s.prAutomation ? <PrPane s={s} reviews={data.reviews} /> : null}
-      </div>
-      <div className={`pane ${shown === 'diff' ? 'sel' : ''}`} data-pane="diff">
-        <DiffPane sessionId={s.id} version={s.updatedAt} shown={shown === 'diff'} session={s} />
-      </div>
-      <div className={`pane ${shown === 'sub' ? 'sel' : ''}`} data-pane="sub">
-        <Subagents events={events} alive={alive} />
-      </div>
-      <div className={`pane ${shown === 'tl' ? 'sel' : ''}`} data-pane="tl">
-        <Timeline events={events} />
+        <aside className="rail">
+          <ActionCard
+            key={s.id}
+            s={s}
+            overview={overview}
+            reviews={data.reviews}
+            ready={ready}
+            questions={questions}
+            actions={actions}
+            onTalk={() => setTab('chat')}
+          />
+          <nav className="tabs" aria-label="작업 내용과 기록">
+            {body !== 'log' ? tabBtn('main', body === 'design' ? '설계안' : '변경 내용') : null}
+            <h2>기록</h2>
+            {tabBtn('chat', '대화')}
+            {tabBtn('log', '활동 로그', { id: 'cntLog', n: logCount })}
+            {tabBtn('diff', 'Diff')}
+            {s.prAutomation ? tabBtn('pr', 'PR과 CI', { id: 'cntPr', n: prFixes ? `${prFixes}회` : null }) : null}
+            {tabBtn('tl', '타임라인', { id: 'cntTl', n: tlCount })}
+            {tabBtn('sub', '서브 에이전트', { id: 'cntSub', n: subCount || null })}
+            {tabBtn('info', '실행 정보')}
+          </nav>
+          <Links s={s} />
+        </aside>
       </div>
     </>
   );
 }
 
-/** 보고서 한 장(서버의 글에 화면에서만 절 카드·배지를 입힌다 — `md.ts`, 모든 글을 이스케이프한다) */
-function Doc({ id, html, empty }: { readonly id: string; readonly html: string | null; readonly empty: string }) {
-  return html === null ? (
-    <div className="md" id={id}>
-      <div className="md-empty">{empty}</div>
+/** 보기 설정: 글자 크기, 집중 보기 */
+function ViewTools({
+  fz,
+  setFz,
+  focus,
+  toggleFocus,
+}: {
+  readonly fz: number;
+  readonly setFz: (i: number) => void;
+  readonly focus: boolean;
+  readonly toggleFocus: () => void;
+}) {
+  const pct = `${Math.round((FONT_SCALES[fz] ?? 1) * 100)}%`;
+  return (
+    <div className="seg vtools">
+      <button type="button" className="tab" id="fzDown" disabled={fz === 0} title={`글자 작게 (지금 ${pct})`} onClick={() => setFz(fz - 1)}>
+        A−
+      </button>
+      <button
+        type="button"
+        className="tab"
+        id="fzUp"
+        disabled={fz === FONT_SCALES.length - 1}
+        title={`글자 크게 (지금 ${pct})`}
+        onClick={() => setFz(fz + 1)}
+      >
+        A+
+      </button>
+      <span className="vsep" />
+      <button
+        type="button"
+        className={`tab ${focus ? 'on' : ''}`}
+        id="btnFocus"
+        title={focus ? '기본 보기로 돌아갑니다 (Alt+W)' : '집중 보기: 세션 목록·진행 단계를 접고 본문만 넓게 (Alt+W)'}
+        onClick={toggleFocus}
+      >
+        {focus ? <NarrowIcon /> : <WideIcon />}
+      </button>
     </div>
-  ) : (
-    <div className="md" id={id} dangerouslySetInnerHTML={{ __html: html }} />
   );
 }
 

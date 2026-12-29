@@ -284,7 +284,12 @@ test('TC-047 병합 대기: 긴 스테퍼·PR 탭(CI·리뷰 기록), 「병합�
   const { merges } = await fakeAgent(page, { mergeState: 'UNSTABLE', head: SHA, mergeReply: { ok: true, result: `${PROJECT}#12 병합을 시작합니다(abc1234 → develop).` } });
   const ui = await openScreen(page, `/agent#s=${ID}`);
 
-  // Ten steps: … 푸시 · PR → CI → 리뷰 → 병합 확인 → 완료.
+  // The body is the change itself; approval sits next to it.
+  await expect(ui.locator('.pane.sel')).toHaveAttribute('data-pane', 'main');
+  await expect(ui.locator('#summary')).toContainText('A.java');
+  await expect(ui.locator('#phases .ph[data-k="merge"]')).toHaveText('병합확인 필요');
+
+  // Ten steps (in 실행 정보): … 푸시 · PR → CI → 리뷰 → 병합 확인 → 완료.
   const steps = ui.locator('#steps .stp');
   await expect(steps).toHaveCount(10);
   await expect(steps.nth(7).locator('.nm')).toHaveText('리뷰');
@@ -530,11 +535,10 @@ test('TC-051 PR 리뷰 중: 리뷰 칸이 지금 칸(도는 회차·아바타), 
   await expect(ui.locator('#rider')).toHaveClass(/run/);
   await expect(ui.locator('#rider')).toHaveClass(/m-sonnet/);
   await expect(ui.locator('#rider')).toHaveAttribute('title', /sonnet \/ medium — 리뷰 · PR 리뷰 실행 중/);
-  const [rider, node, verify] = await Promise.all([ui.locator('#rider').boundingBox(), steps.nth(7).boundingBox(), steps.nth(3).boundingBox()]);
+  const [rider, merge] = await Promise.all([ui.locator('#rider').boundingBox(), ui.locator('#phases .ph[data-k="merge"]').boundingBox()]);
   const center = rider!.x + rider!.width / 2;
-  expect(center).toBeGreaterThan(node!.x);
-  expect(center).toBeLessThan(node!.x + node!.width * 1.5); // between the review node and the next one
-  expect(center).toBeGreaterThan(verify!.x + verify!.width);
+  expect(center).toBeGreaterThan(merge!.x);
+  expect(center).toBeLessThan(merge!.x + merge!.width);
   // Working, not waiting: no merge button, no feedback box; 「중단」 stays.
   await expect(ui.locator('#aQ')).toContainText('PR 리뷰 중');
   await expect(ui.locator('#btnMerge')).toHaveCount(0);
