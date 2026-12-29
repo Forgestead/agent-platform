@@ -135,6 +135,8 @@ export interface YouTubeStatus {
   /** `.env` 에 OAuth 클라이언트가 있다. */
   readonly configured: boolean;
   readonly connected: boolean;
+  /** 쓰던 연결을 Google 이 끊었다(만료, 권한 취소). 직접 끊은 것은 아니다. 다시 연결하면 풀린다. */
+  readonly lost: boolean;
   readonly channelId: string | null;
   readonly channelTitle: string | null;
 }

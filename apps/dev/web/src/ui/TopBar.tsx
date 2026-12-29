@@ -2,6 +2,7 @@ import { SCREENS } from '@api/screens.ts';
 import type { UsageSummary } from '@api/usage.ts';
 import { appUrl } from '@forgestead/contract/base.ts';
 import { PlatformSwitcher } from '@forgestead/ui/PlatformSwitcher.tsx';
+import { SettingsButton } from '@forgestead/ui/settings/SettingsButton.tsx';
 import { Battery } from '@forgestead/ui/topbar/Battery.tsx';
 import { NoticeBell } from '@forgestead/ui/topbar/NoticeBell.tsx';
 import { useNotices } from '@forgestead/ui/topbar/notices.ts';
@@ -17,7 +18,7 @@ import { toggleTheme, useTheme } from '../lib/theme.ts';
 import { linkTarget } from '../shell/routes.ts';
 import { SUBTITLES } from '../shell/screen-views.tsx';
 import { shell } from '../shell/shell.ts';
-import { Gear, Logo, TAB_ICONS, Tool } from './icons.tsx';
+import { Logo, TAB_ICONS, Tool } from './icons.tsx';
 import { maintainDialog, useMaintain } from './maintain-store.ts';
 import { batteryView, isUsageSummary } from './views.ts';
 
@@ -58,7 +59,7 @@ export function TopBar({ active }: { readonly active: string }) {
       maintain={
         <>
           <MaintainButton />
-          <SettingsButton on={active === 'settings'} />
+          <SettingsButton href="/settings" on={active === 'settings'} shortcut="5" />
         </>
       }
       theme={theme}
@@ -156,21 +157,6 @@ function Inbox() {
       hint="이슈와 질의의 진행 상황, 저장이나 실패 같은 화면 안내가 여기에 표시됩니다."
       onOpen={openNotice}
     />
-  );
-}
-
-function SettingsButton({ on }: { readonly on: boolean }) {
-  return (
-    <a
-      className={`icon-btn${on ? ' on' : ''}`}
-      id="settingsBtn"
-      href={appUrl('/settings')}
-      title="설정 (Alt+5)"
-      aria-label="설정"
-      aria-current={on ? 'page' : undefined}
-    >
-      <Gear size={16} />
-    </a>
   );
 }
 

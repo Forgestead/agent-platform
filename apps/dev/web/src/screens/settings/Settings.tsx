@@ -1,6 +1,6 @@
 import './settings.css';
 
-import { appUrl } from '@forgestead/contract/base.ts';
+import { SettingsNav } from '@forgestead/ui/settings/SettingsNav.tsx';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { Shown } from '../../lib/awake.tsx';
@@ -13,7 +13,7 @@ import { PlanLimitCard } from './PlanLimitCard.tsx';
 import { PortsCard } from './PortsCard.tsx';
 import { ProjectsCard } from './ProjectsCard.tsx';
 import { ProjectSettings } from './ProjectSettings.tsx';
-import { projectOf, sectionHash, type SectionId, sectionOf, SECTIONS } from './sections.ts';
+import { projectOf, type SectionId, sectionOf, SECTIONS } from './sections.ts';
 import { SkillsCard } from './SkillsCard.tsx';
 import { SystemCard } from './SystemCard.tsx';
 
@@ -74,19 +74,7 @@ export function Settings({ hash }: ScreenProps) {
   return (
     <div className="wrap scr-settings">
       <div className="sgrid">
-        <nav className="snav" aria-label="설정 구획">
-          {SECTIONS.map((s) => (
-            <a
-              key={s.id}
-              href={appUrl(`/settings${sectionHash(s.id)}`)}
-              data-sec={s.id}
-              className={s.id === sec ? 'on' : undefined}
-              aria-current={s.id === sec ? 'page' : undefined}
-            >
-              {s.label}
-            </a>
-          ))}
-        </nav>
+        <SettingsNav path="/settings" sections={SECTIONS} active={sec} />
         <div className="spane" data-sec={sec}>
           {SECTIONS.filter((s) => shown.includes(s.id)).map((s) => (
             <Shown key={s.id} when={s.id === sec}>

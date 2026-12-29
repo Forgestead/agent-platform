@@ -48,7 +48,7 @@ export function App() {
   const stepsRef = useRef<readonly Step[]>([]);
   stepsRef.current = summary !== null && 'projectId' in route ? steps(summary, flowOf(summary, route.screen)) : [];
 
-  // 단축키(research 와 같다): Alt+1~3 상단 탭, Alt+4 부터 프로젝트의 단계, Alt+J 작업 서랍, Alt+C 채팅, Alt+N 알림, Alt+M 플랫폼 관리, Alt+T 테마. macOS 는 Option.
+  // 단축키(research 와 같다): Alt+1~2 상단 탭, Alt+3 설정, Alt+4 부터 프로젝트의 단계, Alt+J 작업 서랍, Alt+C 채팅, Alt+N 알림, Alt+M 플랫폼 관리, Alt+T 테마. macOS 는 Option.
   // 판별은 함께 쓰는 규칙(`altShortcutKey`)으로 하고, 단축키를 실제로 실행할 때만 기본 동작을 막는다
   // (입력 칸 안에서 Option+글쇠가 글자를 치면 단축키가 아니다).
   useEffect(() => {

@@ -44,7 +44,11 @@ export function youtubeRoutes(s: Services): (app: Hono) => void {
   };
   const sync = (id: number, now: Publication) => s.episodes.publicationChanged(id, now);
   return (app) => {
-    app.get('/api/youtube', (c) => c.json(s.youtube.status()));
+    app.get('/api/youtube', (c) => {
+      // 끊긴 것은 물어봐야 안다. 답은 기다리지 않고, 끊겼으면 기록 알림으로 화면이 다시 읽는다
+      void s.youtube.check();
+      return c.json(s.youtube.status());
+    });
     app.post('/api/youtube/connect', (c) => {
       pageOnly(c.req.raw);
       return c.json({ url: s.youtube.startConnect() });

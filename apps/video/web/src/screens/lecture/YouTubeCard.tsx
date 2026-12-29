@@ -38,11 +38,11 @@ export function YouTubeCard({
         <h2>유튜브</h2>
         <p className="hint">
           {inSettings ? (
-            '위에서 Google OAuth 클라이언트(종류 「데스크톱 앱」)를 저장하면 여기서 유튜브를 연결할 수 있습니다.'
+            '아래에서 Google OAuth 클라이언트(종류 「데스크톱 앱」)를 저장하면 여기서 유튜브를 연결할 수 있습니다.'
           ) : (
             <>
               아직 유튜브를 설정하지 않았습니다. 영상은 지금도 만들 수 있고, 업로드하려면{' '}
-              <a href={appUrl('/settings')} onClick={onLink}>
+              <a href={appUrl('/settings#s=youtube')} onClick={onLink}>
                 설정
               </a>
               에서 Google 클라이언트를 등록하세요.
@@ -92,15 +92,20 @@ export function YouTubeCard({
         </div>
       ) : (
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          <span className="hint">연결하면 완성된 영상을 비공개로 업로드합니다. 확인한 뒤 공개로 전환하세요.</span>
+          {status.lost && <span className="badge err">연결 끊김</span>}
+          <span className="hint">
+            {status.lost
+              ? '유튜브 연결이 끊겨 업로드와 통계를 사용할 수 없습니다. 다시 연결하세요.'
+              : '연결하면 완성된 영상을 비공개로 업로드합니다. 확인한 뒤 공개로 전환하세요.'}
+          </span>
           <span className="sp" />
           {!inSettings && (
-            <a className="btn sm" href={appUrl('/settings')} onClick={onLink}>
+            <a className="btn sm" href={appUrl('/settings#s=youtube')} onClick={onLink}>
               설정
             </a>
           )}
           <button className="btn primary sm" onClick={() => void connect()}>
-            유튜브 연결
+            {status.lost ? '다시 연결' : '유튜브 연결'}
           </button>
         </div>
       )}

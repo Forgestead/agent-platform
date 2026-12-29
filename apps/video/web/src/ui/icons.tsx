@@ -145,19 +145,9 @@ export const Lock = () => (
   </svg>
 );
 
-/** 설정(조절 막대). */
-export const Sliders = () => (
-  <svg {...base}>
-    <path d="M4 7h9M19 7h1M4 17h1M11 17h9" />
-    <circle cx="16" cy="7" r="2.5" />
-    <circle cx="8" cy="17" r="2.5" />
-  </svg>
-);
-
 export const SCREEN_ICONS = {
   board: Board,
   channel: Video,
-  settings: Sliders,
   materials: Files,
   plan: Plan,
   script: Script,

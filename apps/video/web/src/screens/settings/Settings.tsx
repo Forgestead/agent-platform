@@ -1,11 +1,15 @@
 import type { GoogleSettingsPatch, GoogleSettingsView, SettingSource } from '@api/lecture.ts';
 import type { AutoLimits } from '@api/types.ts';
 import { AutoLimitFields } from '@forgestead/ui/AutoLimitFields.tsx';
+import { sectionIn } from '@forgestead/ui/settings/sections.ts';
+import { SettingsNav } from '@forgestead/ui/settings/SettingsNav.tsx';
 import { type ReactNode, useState } from 'react';
 
 import { api } from '../../lib/api.ts';
 import { sourceLabel } from '../../lib/lecture.ts';
+import { onLink, useHash } from '../../lib/router.ts';
 import { useLoad } from '../../lib/use-load.ts';
+import { useYouTube, youtubeAlert } from '../../lib/youtube.ts';
 import { confirmAsk } from '../../ui/confirm.tsx';
 import { toast, toastError } from '../../ui/toast.tsx';
 import { YouTubeCard } from '../lecture/YouTubeCard.tsx';
@@ -21,8 +25,10 @@ const CONSOLE = {
   audience: 'https://console.cloud.google.com/auth/audience',
 } as const;
 
+const SECTION_IDS = ['auto', 'voice', 'youtube'] as const;
+
 /**
- * 설정: 자동 진행의 한도, 영상 제작에 쓰는 Google 값(목소리 키, 유튜브 OAuth 클라이언트)과 유튜브 연결. 화면에서 넣은 값이 `.env` 보다 먼저다.
+ * 설정(왼쪽 목록, 오른쪽 고른 구획): 자동 진행의 한도, 영상 제작에 쓰는 Google 값(목소리 키, 유튜브 OAuth 클라이언트)과 유튜브 연결. 화면에서 넣은 값이 `.env` 보다 먼저다.
  * 비밀 값(목소리 키, 보안 비밀)은 서버가 돌려주지 않으므로 칸은 늘 비어 있고, 저장 여부와 출처만 보인다.
  */
 export function Settings() {
@@ -31,11 +37,7 @@ export function Settings() {
     () => api.googleSettings(),
     () => false,
   );
-  const youtube = useLoad(
-    'youtube',
-    () => api.youtube(),
-    () => false,
-  );
+  const youtube = useYouTube();
   const save = async (patch: GoogleSettingsPatch, done: string) => {
     try {
       await api.updateGoogleSettings(patch);
@@ -46,30 +48,59 @@ export function Settings() {
       toastError(e);
     }
   };
+  // 구획은 가려 두기만 한다. 다른 구획을 보고 와도 넣던 값이 남는다
+  const active = sectionIn(SECTION_IDS, useHash());
+  const values =
+    google.error !== null ? (
+      <div className="callout err">{google.error}</div>
+    ) : google.data === null ? (
+      <div className="card">
+        <div className="skel" style={{ width: '40%' }} />
+      </div>
+    ) : null;
   return (
     <>
       <div className="head">
         <h1>설정</h1>
-        <span className="sub">자동 진행, AI 목소리와 유튜브 업로드에 쓰는 Google 값</span>
       </div>
-      <AutoCard />
-      {google.error !== null && <div className="callout err">{google.error}</div>}
-      {google.data === null ? (
-        <div className="card">
-          <div className="skel" style={{ width: '40%' }} />
+      <div className="sgrid">
+        <SettingsNav
+          path="/settings"
+          sections={[
+            { id: 'auto', label: '자동 진행' },
+            { id: 'voice', label: 'AI 목소리' },
+            { id: 'youtube', label: '유튜브', alert: youtubeAlert(youtube.data) },
+          ]}
+          active={active}
+          onLink={onLink}
+        />
+        <div className="spane">
+          <div className="ssec" hidden={active !== 'auto'}>
+            <AutoCard />
+          </div>
+          <div className="ssec" hidden={active !== 'voice'}>
+            {values}
+            {google.data !== null && <TtsCard view={google.data} save={save} />}
+            <SecretNote />
+          </div>
+          <div className="ssec" hidden={active !== 'youtube'}>
+            <YouTubeCard status={youtube.data} reload={youtube.reload} inSettings />
+            {values}
+            {google.data !== null && <ClientCard view={google.data} save={save} connected={youtube.data?.connected === true} />}
+            <SecretNote />
+          </div>
         </div>
-      ) : (
-        <>
-          <TtsCard view={google.data} save={save} />
-          <ClientCard view={google.data} save={save} connected={youtube.data?.connected === true} />
-        </>
-      )}
-      <YouTubeCard status={youtube.data} reload={youtube.reload} inSettings />
-      <p className="hint set-note">
-        넣은 값은 이 PC의 Video Agent DB에만 저장되고, Claude와 다른 프로그램에 넘기지 않습니다. 저장한 비밀 값은 다시 보이지 않습니다.
-        바꾸려면 새 값을 넣고, 삭제하면 <code>.env</code> 값(있으면)으로 돌아갑니다.
-      </p>
+      </div>
     </>
+  );
+}
+
+function SecretNote() {
+  return (
+    <p className="hint set-note">
+      넣은 값은 이 PC의 Video Agent DB에만 저장되고, Claude와 다른 프로그램에 넘기지 않습니다. 저장한 비밀 값은 다시 보이지 않습니다.
+      바꾸려면 새 값을 넣고, 삭제하면 <code>.env</code> 값(있으면)으로 돌아갑니다.
+    </p>
   );
 }
 
@@ -229,7 +260,7 @@ function ClientCard({ view, save, connected }: { readonly view: GoogleSettingsVi
   return (
     <section className="card set-card">
       <h2>유튜브 OAuth 클라이언트</h2>
-      <p className="hint">Google 인증 플랫폼에서 만든 클라이언트의 ID와 보안 비밀입니다. 넣은 뒤 아래 「유튜브 연결」을 누르세요.</p>
+      <p className="hint">Google 인증 플랫폼에서 만든 클라이언트의 ID와 보안 비밀입니다. 넣은 뒤 위의 「유튜브 연결」을 누르세요.</p>
       <ol className="hint set-steps">
         <li>
           <Out to={CONSOLE.youtubeApi}>YouTube Data API v3</Out>와 <Out to={CONSOLE.analyticsApi}>YouTube Analytics API</Out>를 각각 열고{' '}

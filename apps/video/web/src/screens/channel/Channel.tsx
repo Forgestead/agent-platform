@@ -22,6 +22,7 @@ import { statsLine } from '../../lib/lecture.ts';
 import { privacyText, whenText } from '../../lib/publish.ts';
 import { onLink } from '../../lib/router.ts';
 import { useLoad } from '../../lib/use-load.ts';
+import { useYouTube } from '../../lib/youtube.ts';
 import { SCREEN_ICONS } from '../../ui/icons.tsx';
 import { toastError } from '../../ui/toast.tsx';
 import { Performance } from '../lecture/Performance.tsx';
@@ -37,11 +38,7 @@ const PAGE = 30;
  * 읽어 연결이 없어도 보이고, 유튜브에서 직접 올린 영상과 통계, 수정은 연결했을 때만 된다.
  */
 export function Channel() {
-  const youtube = useLoad(
-    'youtube',
-    () => api.youtube(),
-    () => false,
-  );
+  const youtube = useYouTube();
   const videos = useLoad(
     'channel',
     () => api.channel(),
