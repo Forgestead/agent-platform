@@ -3,7 +3,7 @@ import { shot } from '../support/shot.ts';
 import { collectConsoleErrors } from '../support/console.ts';
 import { openScreen } from '../support/screen.ts';
 
-// TC-057: the plan screen against a stubbed /api/plans (making a real plan needs Claude and GitHub).
+// TC-057: a plan in the task screen against a stubbed /api/plans (making a real plan needs Claude and GitHub).
 type Issue = { title: string; body: string };
 type State = 'DRAFTING' | 'REVIEW' | 'RUNNING' | 'PAUSED';
 
@@ -26,6 +26,9 @@ class Plans {
       finished: 0,
       total: this.issues.length,
       current: going ? (this.issues[0]?.title ?? null) : null,
+      currentSession: going ? { id: 5, state: this.state === 'PAUSED' ? 'FAILED' : 'ANALYZING' } : null,
+      sessionIds: going ? [5] : [],
+      waiting: null,
       updatedAt: new Date().toISOString(),
     };
   }
@@ -50,6 +53,7 @@ class Plans {
   }
 
   async install(page: Page): Promise<void> {
+    await page.route('**/api/issues-projects', (route) => route.fulfill({ json: { enabled: true, projects: [{ path: 'acme/shop' }] } }));
     await page.route('**/api/plans**', async (route) => {
       const req = route.request();
       const path = new URL(req.url()).pathname;
@@ -80,11 +84,10 @@ test('TC-057 계획: 목표를 나누고, 고쳐서 승인하고, 멈춘 계획�
   const errors = collectConsoleErrors(page);
   const plans = new Plans();
   await plans.install(page);
-  await openScreen(page, '/plan');
-  await expect(page.getByText('목표를 입력하면 계획을 만듭니다')).toBeVisible();
-  await page.locator('#goalIn').fill('주문 목록에서 기간으로 찾고 엑셀로 받는다');
-  await page.getByRole('button', { name: '이슈로 나누기' }).click();
-  await expect(page).toHaveURL(/\/plan#p=1$/);
+  await openScreen(page, '/agent');
+  await page.locator('#ntText').fill('주문 목록에서 기간으로 찾고 엑셀로 받는다');
+  await page.locator('#ntGo').click();
+  await expect(page).toHaveURL(/\/agent#p=1$/);
   await expect(page.getByText('저장소를 조사해 이슈로 나누는 중입니다')).toBeVisible();
 
   plans.state = 'REVIEW';
@@ -92,8 +95,10 @@ test('TC-057 계획: 목표를 나누고, 고쳐서 승인하고, 멈춘 계획�
     { title: '엑셀 다운로드 추가', body: '## 할 일\n- 지금 조건 그대로 내려받기' },
     { title: '기간 검색 추가', body: '## 할 일\n- 시작일과 종료일' },
   ];
-  await page.reload();
-  const screen = page.locator('.scr-plan');
+  // The old address of the plan screen (notification links) opens the same plan.
+  await page.goto('/plan#p=1');
+  await expect(page).toHaveURL(/\/agent#p=1$/);
+  const screen = page.locator('.scr-agent');
   await expect(screen.getByRole('heading', { name: '주문 목록 개선' })).toBeVisible();
   await expect(screen.getByRole('link', { name: '조사 내용 보기' })).toHaveAttribute('href', /\/research#r=7$/);
   await shot(page, testInfo, 'review');

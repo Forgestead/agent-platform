@@ -126,6 +126,8 @@ export class PlanService {
 
   #row(p: Plan, issues: readonly PlanIssue[]): PlanRow {
     const current = p.state === 'RUNNING' || p.state === 'PAUSED' ? currentOf(issues) : undefined;
+    const sessions = issues.map((i) => this.#session(p, i));
+    const running = current === undefined ? null : sessions[issues.indexOf(current)]!;
     return {
       id: p.id,
       project: p.projectPath,
@@ -137,6 +139,8 @@ export class PlanService {
       finished: issues.filter((i) => i.state === 'DONE' || i.state === 'SKIPPED').length,
       total: issues.length,
       current: current?.title ?? null,
+      currentSession: running === null ? null : { id: running.id, state: running.state },
+      sessionIds: sessions.flatMap((s) => (s === null ? [] : [s.id])),
       updatedAt: p.updatedAt.toISOString(),
     };
   }
@@ -277,7 +281,7 @@ export class PlanService {
       const cur = currentOf(store.issues(id));
       const session = cur === undefined ? null : this.#session(p, cur);
       if (session !== null && isActive(session)) {
-        throw new InputError('이슈 에이전트가 진행 중인 이슈입니다. 이슈 화면에서 중단한 뒤 건너뛰세요.');
+        throw new InputError('이슈 에이전트가 진행 중인 이슈입니다. 작업 화면에서 중단한 뒤 건너뛰세요.');
       }
       if (cur !== undefined) {
         store.updateIssue(cur, { state: 'SKIPPED' });
@@ -313,7 +317,7 @@ export class PlanService {
         return;
       }
       for (const p of store.inStates(['PAUSED'])) {
-        // 이슈 화면에서 다시 시작했으면 계획도 이어 간다
+        // 작업 화면에서 다시 시작했으면 계획도 이어 간다
         const cur = p.heldByUser ? undefined : currentOf(store.issues(p.id));
         const session = cur === undefined ? null : this.#session(p, cur);
         if (session !== null && isActive(session)) {

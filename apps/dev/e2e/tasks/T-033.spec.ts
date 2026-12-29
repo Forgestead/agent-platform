@@ -90,25 +90,29 @@ async function mockIssueApi(page: Page): Promise<Mock> {
 }
 
 // The agent screen is a React screen drawn in the page (ui = the main frame); request routing stays on the page.
+async function openPicker(ui: Frame): Promise<void> {
+  await ui.locator('#btnNew').click();
+  await ui.locator('#ntGithub').click();
+  await expect(ui.locator('#ilPick')).toBeVisible();
+}
+
 async function openList(page: Page): Promise<Frame> {
   const ui = await openScreen(page, '/agent');
-  await ui.locator('#btnList').click();
-  await expect(ui.locator('#ilDlg')).toBeVisible();
+  await openPicker(ui);
   return ui;
 }
 
+const repoOption = (ui: Frame, name: string) => ui.locator('#ilRepo option', { hasText: name });
+
 async function pickRepo(ui: Frame, name: string): Promise<void> {
-  await ui.locator('#ilRepos .ilx-repo', { hasText: name }).click();
+  const value = await repoOption(ui, name).getAttribute('value');
+  await ui.locator('#ilRepo').selectOption(value!);
   await expect(ui.locator('#ilist .irow').first()).toBeVisible();
 }
 
-async function expectNoOverflow(ui: Frame, includeDoc = true): Promise<void> {
-  const o = await ui.evaluate(() => {
-    const d = document.getElementById('ilDlg') as HTMLDialogElement;
-    return { doc: document.documentElement.scrollWidth - window.innerWidth, dlg: d.open ? d.scrollWidth - d.clientWidth : 0 };
-  });
-  if (includeDoc) expect(o.doc).toBeLessThanOrEqual(0);
-  expect(o.dlg).toBeLessThanOrEqual(0);
+async function expectNoOverflow(ui: Frame): Promise<void> {
+  const over = await ui.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(over).toBeLessThanOrEqual(0);
 }
 
 test('TC-031 ① 실제 서버 응답(토큰 없음): 토큰 안내·대상 ★·조회 실패 문구·닫으면 요청 없음', TAG, async ({ page }, testInfo) => {
@@ -118,19 +122,18 @@ test('TC-031 ① 실제 서버 응답(토큰 없음): 토큰 안내·대상 ★�
   await maskSystemPaths(page);
   const ui = await openScreen(page, '/agent');
   await page.waitForLoadState('networkidle');
-  expect(requests, '창이 닫힌 동안 요청 없음').toHaveLength(0);
-  await ui.locator('#btnList').click();
+  expect(requests, '고르기를 열지 않은 동안 요청 없음').toHaveLength(0);
+  await openPicker(ui);
   await expect(ui.locator('#ilNote')).toContainText('GitHub 토큰이 없습니다');
-  const sample = ui.locator('#ilRepos .ilx-repo', { hasText: SAMPLE });
-  await expect(sample).toContainText('★');
+  await expect(repoOption(ui, SAMPLE)).toContainText('★');
   await shot(page, testInfo, 'repos-no-token');
-  await sample.click();
   await expect(ui.locator('#ilist')).not.toContainText('불러오는 중');
   await expect(ui.locator('#ilist')).not.toHaveText('');
   await expect(ui.locator('.toast', { hasText: '대상 프로젝트가 없습니다' })).toHaveCount(0);
-  await ui.locator('#ilClose').click();
+  await ui.locator('#ntInput').click();
+  await expect(ui.locator('#ilPick')).toHaveCount(0);
   requests.length = 0;
-  await page.waitForTimeout(2500); // proves that no request follows a closed window
+  await page.waitForTimeout(2500); // proves that no request follows once it is closed
   expect(requests).toHaveLength(0);
   await expectNoAccountName(page);
   expect(errors).toEqual([]);
@@ -147,7 +150,7 @@ test('TC-031 ② 대상 아닌 저장소 시작: 상태·확인 문구·본문·
   await expect(blocked).toContainText('처리 안 함');
   await expect(blocked).toContainText('신뢰 작성자');
   await expect(blocked.locator('button')).toHaveCount(0);
-  await expect(ui.locator('#ilist .irow', { hasText: '#9' })).toContainText('보기');
+  await expect(ui.locator('#ilist .irow', { hasText: '#9' })).toContainText('작업 보기');
   await pickRepo(ui, 'beta-web');
   await expect(ui.locator('#ilStatus')).toContainText('대상 아님');
   let message = '';
@@ -161,7 +164,7 @@ test('TC-031 ② 대상 아닌 저장소 시작: 상태·확인 문구·본문·
   await expect.poll(() => mock.starts.length).toBe(1);
   expect(mock.starts[0]).toContain('project=demo-user%2Fbeta-web');
   expect(mock.starts[0]).toContain('number=31');
-  await expect(ui.locator('#ilRepos .ilx-repo', { hasText: 'beta-web' }).locator('.star')).toHaveText('★');
+  await expect(repoOption(ui, 'beta-web')).toContainText('★');
   await expect(ui.locator('#ilMsg')).toContainText('큐에 넣었습니다');
   expect(errors).toEqual([]);
   await shot(page, testInfo, 'started-star-added');
@@ -186,59 +189,32 @@ test('TC-031 ④ 시작 응답 ok:false: err 문구·★ 안 달림', TAG, async
   await ui.locator('#ilist .irow', { hasText: '#31' }).locator('button').click();
   await expect(ui.locator('#ilMsg')).toContainText('이미 진행 중');
   await expect(ui.locator('#ilMsg')).toHaveClass(/err/);
-  await expect(ui.locator('#ilRepos .ilx-repo', { hasText: 'beta-web' }).locator('.star')).not.toHaveText('★');
+  await expect(repoOption(ui, 'beta-web')).not.toContainText('★');
   await shot(page, testInfo, 'start-failed');
 });
 
-test('TC-031 ⑤ 390px 두 단계 이동', TAG, async ({ page }, testInfo) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await maskSystemPaths(page);
-  await mockIssueApi(page);
-  const ui = await openList(page);
-  await expect(ui.locator('.ilx-right')).toBeHidden();
-  await expect(ui.locator('#ilClose')).toBeVisible();
-  await expectNoOverflow(ui);
-  await shot(page, testInfo, 'step1-repos');
-  await pickRepo(ui, 'alpha-service');
-  await expect(ui.locator('.ilx-left')).toBeHidden();
-  await expect(ui.locator('#ilist .why')).toBeVisible();
-  await expectNoOverflow(ui);
-  const small = await ui.evaluate((min) => [...document.querySelectorAll('#ilDlg button, #ilDlg input')]
-    .filter((e) => (e as HTMLElement).offsetParent !== null && !(e as HTMLButtonElement).disabled)
-    .map((e) => ({ id: (e as HTMLElement).id || e.textContent?.trim().slice(0, 10), h: Math.round(e.getBoundingClientRect().height) }))
-    .filter((x) => x.h < min), MIN_TOUCH_PX);
-  expect(small).toEqual([]);
-  await shot(page, testInfo, 'step2-issues');
-  await ui.locator('#ilBack').click();
-  await expect(ui.locator('.ilx-right')).toBeHidden();
-  await expect(ui.locator('#ilRepos .ilx-repo').first()).toBeVisible();
-  await expect(ui.locator('#ilClose')).toBeVisible();
-  await expectNoOverflow(ui);
-  await shot(page, testInfo, 'back-to-repos');
-});
-
-for (const width of [768, 1440]) {
-  test(`TC-031 ⑥ ${width}px 두 칸 배치`, TAG, async ({ page }, testInfo) => {
+for (const width of [390, 768, 1440]) {
+  test(`TC-031 ⑤ ${width}px 이슈 고르기: 가로 넘침 0, 좁으면 누르는 곳 44px`, TAG, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
     await maskSystemPaths(page);
     await mockIssueApi(page);
     const ui = await openList(page);
     await pickRepo(ui, 'alpha-service');
-    const boxes = await ui.evaluate(() => {
-      const l = document.querySelector('.ilx-left')!.getBoundingClientRect();
-      const r = document.querySelector('.ilx-right')!.getBoundingClientRect();
-      return { leftRight: l.right, rightLeft: r.left, sameRow: Math.abs(l.top - r.top) < 40 };
-    });
-    expect(boxes.sameRow).toBe(true);
-    expect(boxes.leftRight).toBeLessThanOrEqual(boxes.rightLeft + 1);
-    // Window-only check: page-level overflow (top bar) is a separate test below, outside T-033 code paths.
-    await expectNoOverflow(ui, false);
+    await expect(ui.locator('#ilist .why')).toBeVisible();
+    await expectNoOverflow(ui);
+    if (width < 768) {
+      const small = await ui.evaluate((min) => [...document.querySelectorAll('#ilPick button, #ilPick select')]
+        .filter((e) => (e as HTMLElement).offsetParent !== null && !(e as HTMLButtonElement).disabled)
+        .map((e) => ({ id: (e as HTMLElement).id || e.textContent?.trim().slice(0, 10), h: Math.round(e.getBoundingClientRect().height) }))
+        .filter((x) => x.h < min), MIN_TOUCH_PX);
+      expect(small).toEqual([]);
+    }
     await expectNoAccountName(page);
-    await shot(page, testInfo, 'two-columns');
+    await shot(page, testInfo, 'issue-picker');
   });
 }
 
-test('TC-031 ⑥-b 768px 에이전트 페이지(창 닫힘) 가로 넘침 0', TAG, async ({ page }, testInfo) => {
+test('TC-031 ⑥ 768px 작업 화면 가로 넘침 0', TAG, async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 768, height: 900 });
   await maskSystemPaths(page);
   const ui = await openScreen(page, '/agent');

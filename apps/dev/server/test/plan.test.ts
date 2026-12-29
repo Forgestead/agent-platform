@@ -222,10 +222,15 @@ describe('순서대로 진행', () => {
     await h.plans.tick();
     expect(h.created).toHaveLength(1);
     expect(h.view(id)).toMatchObject({ state: 'RUNNING', finished: 1, waiting: '일시정지했습니다.', note: null });
+    // 다음 이슈를 맡은 세션은 아직 없고, 끝난 이슈의 세션은 계획의 것으로 남는다
+    const first = h.sessions.findByIssue(REPO, 11)!.id;
+    expect(h.plans.list().plans[0]).toMatchObject({ currentSession: null, sessionIds: [first] });
     h.hold = null;
     await h.plans.tick();
     expect(h.created).toHaveLength(2);
     expect(h.view(id).waiting).toBeNull();
+    const second = h.sessions.findByIssue(REPO, 12)!.id;
+    expect(h.plans.list().plans[0]).toMatchObject({ currentSession: { id: second, state: 'NEW' }, sessionIds: [first, second] });
   });
 
   test('하루 한도를 채우면 다음 이슈를 기다리고, 한도를 올리면 이어 간다', async () => {

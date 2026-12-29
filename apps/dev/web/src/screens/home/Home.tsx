@@ -16,7 +16,7 @@ import { ago, fmt, kfmt } from '../../lib/format.ts';
 import type { ScreenProps } from '../../shell/screen-views.tsx';
 import { Arrow, Branch, ListTree, Pulse, Search, Terminal, Warn } from '../../ui/icons.tsx';
 import { isUsageSummary } from '../../ui/views.ts';
-import { isOpen, PLAN_BADGE, progressLine } from '../plan/view.ts';
+import { isOpen, PLAN_BADGE, progressLine } from '../agent/view-plan.ts';
 import { IssueCard } from './IssueCard.tsx';
 import { alerts, type HomeData, kpis, shortEntry, workspacesOf } from './view.ts';
 import { deployFailed } from './watch-view.ts';
@@ -187,8 +187,8 @@ function PlanCard({ rest }: { readonly rest: Rest | null }) {
         </span>
         계획
         <span className="sp" />
-        <a className="more" href={appUrl('/plan')}>
-          계획으로 가기 <Arrow />
+        <a className="more" href={appUrl('/agent')}>
+          작업으로 가기 <Arrow />
         </a>
       </h2>
       {rest === null ? (
@@ -197,7 +197,7 @@ function PlanCard({ rest }: { readonly rest: Rest | null }) {
         <div className="md-empty">진행 중인 계획이 없습니다. 목표를 입력하면 이슈로 나눠 순서대로 진행합니다.</div>
       ) : (
         plans.map((p) => (
-          <a key={p.id} className="rrow" href={appUrl(`/plan#p=${p.id}`)} title={p.note ?? p.title}>
+          <a key={p.id} className="rrow" href={appUrl(`/agent#p=${p.id}`)} title={p.note ?? p.title}>
             <span className={`badge ${PLAN_BADGE[p.state][0]}`}>{PLAN_BADGE[p.state][1]}</span>
             <span className="rp" title={p.project}>
               {shortEntry(p.project)}

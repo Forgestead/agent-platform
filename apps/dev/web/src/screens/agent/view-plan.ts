@@ -16,12 +16,6 @@ export const PLAN_BADGE: Readonly<Record<PlanState, readonly [string, string]>> 
 
 export const isOpen = (s: PlanState): boolean => s !== 'DONE' && s !== 'CLOSED';
 
-/** 주소 `#p=<계획 id>` */
-export function planId(hash: string): number | null {
-  const m = /[#&]p=(\d+)/.exec(hash);
-  return m === null ? null : Number(m[1]);
-}
-
 /** 목록 한 줄의 작은 글 */
 export function progressLine(p: Pick<PlanRow, 'state' | 'finished' | 'total' | 'current'>): string {
   if (p.total === 0) {

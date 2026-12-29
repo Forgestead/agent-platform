@@ -4,7 +4,7 @@ import type { RepoListItem } from '@api/settings.ts';
 
 import { repoName, stateName } from './view-base.ts';
 
-/** 에이전트 화면의 계산: 서브 에이전트, 작업 공간으로, 이슈 목록 창, 보기 설정(순수 함수, 시험한다). */
+/** 에이전트 화면의 계산: 서브 에이전트, 작업 공간으로, GitHub 이슈 고르기, 보기 설정(순수 함수, 시험한다). */
 
 // ---------------------------------------------------------------- 서브 에이전트
 
@@ -81,7 +81,7 @@ export function workspaceDraft(s: IssueSessionView): { readonly text: string; re
   return { text, from: `이슈 ${repoName(s.projectPath)}#${s.issueNumber} 기록` };
 }
 
-// ---------------------------------------------------------------- 이슈 목록 창
+// ---------------------------------------------------------------- GitHub 이슈 고르기
 
 /** 왼쪽 저장소 한 줄: 대상 프로젝트(★) 먼저, 그다음 대상이 아닌 내 저장소. */
 export interface RepoEntry {
@@ -113,10 +113,10 @@ export function repoEntries(
 
 const samePath = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-/** 창을 열 때 고를 저장소: 마지막으로 본 것 → 목록 거르기의 프로젝트 → 첫 대상 → 맨 위. */
+/** 처음 고를 저장소: 프로젝트 줄에서 고른 것 → 마지막으로 본 것 → 첫 대상 → 맨 위. */
 export function initialRepo(list: readonly RepoEntry[], last: string, projFilter: string): string {
   const has = (p: string) => (p ? list.find((e) => samePath(e.path, p)) : undefined);
-  return (has(last) ?? has(projFilter) ?? list.find((e) => e.target) ?? list[0])?.path ?? '';
+  return (has(projFilter) ?? has(last) ?? list.find((e) => e.target) ?? list[0])?.path ?? '';
 }
 
 export const findRepo = (list: readonly RepoEntry[], path: string): RepoEntry | undefined => list.find((e) => samePath(e.path, path));
@@ -136,7 +136,7 @@ export function repoStatus(
   if (target) {
     return {
       kind: 'target',
-      text: ` 대상 — '${d.label}' 라벨 이슈 자동 처리 중${archived ? ' · 보관된 저장소는 시작할 수 없습니다' : ''}`,
+      text: `대상 — '${d.label}' 라벨 이슈 자동 처리 중${archived ? ' · 보관된 저장소는 시작할 수 없습니다' : ''}`,
     };
   }
   return { kind: 'other', text: '대상 아님 — 시작하면 대상에 추가됩니다' };
@@ -151,12 +151,12 @@ export function issueAction(
   archived: boolean,
 ): { readonly kind: 'go' | 'start' | 'none'; readonly label: string; readonly disabled: boolean; readonly primary: boolean } {
   if (it.active || it.state === 'DONE') {
-    return { kind: 'go', label: '보기', disabled: false, primary: false };
+    return { kind: 'go', label: '작업 보기', disabled: false, primary: false };
   }
   if (it.blocked) {
     return { kind: 'none', label: '', disabled: true, primary: false };
   }
-  const label = it.state ? '다시 시작' : '시작';
+  const label = it.state ? '다시 시작' : '작업 시작';
   return { kind: 'start', label, disabled: archived, primary: !archived && !it.state };
 }
 

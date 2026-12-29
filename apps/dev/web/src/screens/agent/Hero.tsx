@@ -1,10 +1,12 @@
 import type { IssueSessionView } from '@api/agent.ts';
 import type { IssueEventView } from '@api/common.ts';
+import type { PlanView } from '@api/plan.ts';
+import { appUrl } from '@forgestead/contract/base.ts';
 import { type ReactNode, useMemo } from 'react';
 
 import { useNow } from '../../lib/awake.tsx';
 import { fmt, stateClass } from '../../lib/format.ts';
-import { Branch, Ext, Terminal } from '../../ui/icons.tsx';
+import { Branch, Ext, ListTree, Terminal } from '../../ui/icons.tsx';
 import { branchUrl, httpUrl, isActive, sha7, stateName, statsOf } from './view.ts';
 
 function Stat({
@@ -31,10 +33,13 @@ function Stat({
 
 export function Hero({
   s,
+  plan,
   onWorkspace,
   children,
 }: {
   readonly s: IssueSessionView;
+  /** 이 이슈를 등록한 계획. 있으면 제목은 계획의 것이다(이슈 제목은 카드 줄에 있다) */
+  readonly plan: PlanView | null;
   readonly onWorkspace: (s: IssueSessionView) => void;
   /** 오른쪽 위의 보기 설정과 중단 */
   readonly children: ReactNode;
@@ -48,15 +53,21 @@ export function Hero({
             {s.projectPath}
           </span>
           <span className="iid" id="dIid">
-            이슈 #{s.issueNumber}
+            {plan !== null ? '계획에서 시작, ' : ''}이슈 #{s.issueNumber}
           </span>
           <span className={`badge ${stateClass(s.state)}`} id="dState">
             {stateName(s.state)}
           </span>
         </div>
-        <h1>{s.issueTitle || '(제목 없음)'}</h1>
+        <h1>{(plan !== null ? plan.title : s.issueTitle) || '(제목 없음)'}</h1>
       </div>
       <div className="hb" id="dLinks">
+        {plan !== null ? (
+          <a className="btn sm" id="btnPlan" href={appUrl(`/agent#p=${plan.id}`)}>
+            <ListTree size={13} />
+            목표와 계획 보기
+          </a>
+        ) : null}
         {issueUrl !== null ? (
           <a className="btn sm" href={issueUrl} target="_blank" rel="noopener">
             <Ext />

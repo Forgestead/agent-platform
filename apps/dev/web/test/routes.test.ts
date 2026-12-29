@@ -7,6 +7,7 @@ const ORIGIN = 'http://127.0.0.1:8777';
 describe('탭 이동의 목적지', () => {
   test('화면 주소·옛 문서 주소·절대 주소를 같은 화면으로, # 는 그대로', () => {
     expect(targetOf('/agent#ref=a%2Fb%2312', ORIGIN)).toMatchObject({ screen: { id: 'agent' }, hash: '#ref=a%2Fb%2312' });
+    expect(targetOf('/plan#p=7', ORIGIN)).toMatchObject({ screen: { id: 'agent' }, hash: '#p=7' });
     expect(targetOf('/agent.html#ref=x', ORIGIN)).toMatchObject({ screen: { id: 'agent' }, hash: '#ref=x' });
     expect(targetOf(`${ORIGIN}/research`, ORIGIN)).toMatchObject({ screen: { id: 'research' }, hash: '' });
     expect(targetOf('/', ORIGIN)?.screen.id).toBe('home');
@@ -33,9 +34,9 @@ describe('탭 이동의 목적지', () => {
   });
 
   test('단축키와 제목', () => {
-    expect(['1', '2', '3', '4', '5'].map((k) => screenByKey(k)?.id)).toEqual(['home', 'plan', 'agent', 'workspace', 'settings']);
-    expect(screenByKey('6')).toBeNull();
-    expect(titleOf(screenByKey('5')!)).toBe('설정 · Dev Agent');
+    expect(['1', '2', '3', '4'].map((k) => screenByKey(k)?.id)).toEqual(['home', 'agent', 'workspace', 'settings']);
+    expect(screenByKey('5')).toBeNull();
+    expect(titleOf(screenByKey('4')!)).toBe('설정 · Dev Agent');
   });
 
   test('옛 플랫폼 주소와 뺀 메신저 화면의 주소는 설정 화면으로 푼다', () => {

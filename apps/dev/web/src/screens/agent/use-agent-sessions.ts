@@ -1,5 +1,6 @@
 import type { AgentOverview, AgentSessionDetail } from '@api/agent.ts';
 import type { IssueEventView } from '@api/common.ts';
+import type { PlanList } from '@api/plan.ts';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { api } from '../../lib/api.ts';
@@ -10,9 +11,9 @@ import { shell } from '../../shell/shell.ts';
 import { toast } from '../../ui/toast.tsx';
 import {
   addLiveEvent,
+  buildTasks,
   hashSession,
   incrementalVerdict,
-  initialSession,
   ISSUE_EVENT_MAX,
   mergeSession,
   parseHash,
@@ -41,13 +42,16 @@ function refMissing(ref: string): void {
  * 세션 목록과 고른 세션의 상태, 조회, 실시간 이벤트(규칙은 `Agent.tsx` 의 설명).
  * 늦게 온 옛 응답은 순번으로 버린다.
  */
-export function useAgentSessions(hash: string) {
+export function useAgentSessions(hash: string, projFilter: string) {
   const [overview, setOverview] = useState<AgentOverview | null>(null);
   const ovRef = useRef<AgentOverview | null>(null);
+  const [plans, setPlans] = useState<PlanList | null>(null);
+  const plansRef = useRef<PlanList | null>(null);
+  const filterRef = useRef(projFilter);
+  filterRef.current = projFilter;
   const ovSeq = useRef(0);
   const ovApplied = useRef(0);
   const [projects, setProjectsState] = useState<readonly string[]>([]);
-  const projRef = useRef<readonly string[]>([]);
   const projSeq = useRef(0);
   const [selId, setSelId] = useState<number | null>(null);
   const selRef = useRef<number | null>(null);
@@ -79,7 +83,6 @@ export function useAgentSessions(hash: string) {
     setDataState(d);
   };
   const setProjects = (p: readonly string[]) => {
-    projRef.current = p;
     setProjectsState(p);
   };
 
@@ -158,12 +161,9 @@ export function useAgentSessions(hash: string) {
       selRef.current = null;
       setSelId(null);
       putData(null);
-      const ov = ovRef.current;
-      const next = ov === null ? null : initialSession('', ov, id);
-      if (next !== null) {
-        selectSession(next);
-      } else {
+      if (!elsewhere()) {
         shell.setHash(SCREEN, '');
+        openFirst(id);
       }
       return;
     }
@@ -180,6 +180,26 @@ export function useAgentSessions(hash: string) {
     }
   };
 
+  /** 세션이 아닌 것(계획, 새 작업)을 보고 있다. 이때는 세션을 스스로 고르지 않는다 */
+  const elsewhere = (): boolean => {
+    const kind = parseHash(hashRef.current)?.kind;
+    return kind === 'plan' || kind === 'new';
+  };
+  /** 주소가 가리키는 것이 없을 때 여는 작업: 고른 프로젝트의 맨 위(확인할 일이 먼저). `gone` 은 열어 보니 없던 세션 */
+  const openFirst = (gone: number | null) => {
+    const ov = ovRef.current;
+    if (ov === null) {
+      return;
+    }
+    const all = buildTasks(ov, plansRef.current?.plans ?? []).filter((t) => t.sessionId === null || t.sessionId !== gone);
+    const first = all.find((t) => t.project === filterRef.current) ?? all[0];
+    if (first?.open.kind === 'session') {
+      selectSession(first.open.id);
+    } else if (first !== undefined) {
+      shell.setHash(SCREEN, `#p=${first.open.id}`);
+    }
+  };
+
   const selectSession = (id: number) => {
     if (selRef.current !== id) {
       const list = ovRef.current?.sessions ?? [];
@@ -193,8 +213,9 @@ export function useAgentSessions(hash: string) {
       }
       selRef.current = id;
       setSelId(id);
-      shell.setHash(SCREEN, `#s=${id}`);
     }
+    // 같은 세션이어도 계획이나 새 작업을 보다가 돌아왔을 수 있다
+    shell.setHash(SCREEN, `#s=${id}`);
     void loadDetail(true);
   };
 
@@ -217,18 +238,22 @@ export function useAgentSessions(hash: string) {
 
   const loadOverview = async () => {
     const my = ++ovSeq.current;
-    let d: AgentOverview;
-    try {
-      d = await api.agentOverview(OVERVIEW_LIMIT);
-    } catch {
+    // 계획을 읽지 못하면 앞의 것을 그대로 둔다
+    const [ov, pl] = await Promise.allSettled([api.agentOverview(OVERVIEW_LIMIT), api.plans.list()]);
+    if (ov.status === 'rejected') {
       return;
     }
+    const d = ov.value;
     if (my < ovApplied.current) {
       return; // 나중에 보낸 조회가 먼저 반영됐다
     }
     ovApplied.current = my;
     ovRef.current = d;
     setOverview(d);
+    if (pl.status === 'fulfilled') {
+      plansRef.current = pl.value;
+      setPlans(pl.value);
+    }
     const sel = selRef.current;
     const target = parseHash(hashRef.current);
     if (sel === null) {
@@ -236,9 +261,14 @@ export function useAgentSessions(hash: string) {
       if (target?.kind === 'ref' && refSession(target.ref, d.sessions) === null) {
         refMissing(target.ref);
       }
-      const pick = initialSession(hashRef.current, d);
+      if (elsewhere()) {
+        return;
+      }
+      const pick = hashSession(hashRef.current, d.sessions);
       if (pick !== null) {
         selectSession(pick);
+      } else {
+        openFirst(null);
       }
       return;
     }
@@ -345,5 +375,5 @@ export function useAgentSessions(hash: string) {
   };
   useAgentStream(SCREEN, onEvent, onOpen);
 
-  return { overview, projects, projRef, setProjects, loadProjects, selId, data, detailRef, selectSession, onSelect, loadOverview };
+  return { overview, plans, ovRef, projects, setProjects, loadProjects, selId, data, detailRef, selectSession, onSelect, loadOverview };
 }

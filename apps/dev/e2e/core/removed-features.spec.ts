@@ -131,7 +131,7 @@ test('TC-013 제거 대상 요소·API가 되살아나지 않고 남은 화면�
 
   // Agent: no screenshot gallery (final result screen).
   ui = await openScreen(page, '/agent');
-  await expect(ui.getByText('세션을 선택하세요')).toBeVisible();
+  await expect(ui.locator('#newTask')).toBeVisible();
   await expect(ui.locator('#shots')).toHaveCount(0);
   expect(await bodyText(ui)).not.toMatch(/프리뷰 스크린샷|프리뷰 열기/);
   await shot(page, testInfo, 'agent');

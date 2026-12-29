@@ -5,15 +5,16 @@ import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../../lib/api.ts';
 import { changed } from '../../lib/changes.ts';
 import { KEYS, readText, writeText } from '../../lib/storage.ts';
+import { Refresh } from '../../ui/icons.tsx';
 import { toast } from '../../ui/toast.tsx';
-import { type IssueListOk, IssueRow, RepoButton } from './IssueListRows.tsx';
-import { findRepo, initialRepo, repoEntries, repoStatus, startConfirm } from './view.ts';
+import { type IssueListOk, IssueRow } from './IssueRow.tsx';
+import { findRepo, initialRepo, repoEntries, type RepoEntry, repoStatus, startConfirm } from './view.ts';
 
 /**
- * 「이슈 목록」 창(T-033): 왼쪽 저장소(대상 ★ 먼저 + 내 저장소) · 오른쪽 그 저장소의 열린 이슈. 767px 이하는 두 단계(저장소 → 이슈).
- * 창을 열 때 저장소·대상 두 조회(함께 — 하나가 실패해도 다른 것은 쓴다), 저장소를 고를 때만 이슈 조회. 주기 조회는 없고 창이 닫혀
- * 있으면 요청이 없다(닫으면 읽던 조회를 끊는다). 시작·다시 시작은 `POST /api/issues-start` — 대상이 아니면 서버가 검사 뒤 대상에
- * 추가하고, 그러면 다른 화면에 알린다(`changed('projects')`).
+ * 「새 작업」의 「GitHub 이슈에서 선택」(T-033): 저장소(대상 ★ 먼저 + 내 저장소)를 고르고 그 저장소의 열린 이슈를 시작한다.
+ * 열 때 저장소·대상 두 조회(함께 — 하나가 실패해도 다른 것은 쓴다), 저장소를 고를 때만 이슈 조회. 주기 조회는 없고 닫으면
+ * 읽던 조회를 끊는다. 시작·다시 시작은 `POST /api/issues-start` — 대상이 아니면 서버가 검사 뒤 대상에 추가하고, 그러면 다른
+ * 화면에 알린다(`changed('projects')`).
  */
 const NO_REPOS = '선택할 저장소가 없습니다 — 설정 「시스템」의 설치 점검(GitHub 항목)에서 GitHub 토큰을 확인하세요';
 
@@ -36,34 +37,27 @@ interface Repos {
 
 const isAbort = (e: unknown) => e instanceof DOMException && e.name === 'AbortError';
 
-export function IssueListDialog({
-  open,
+export function IssuePicker({
   projects,
   projFilter,
-  onClose,
   onTargets,
   onGoto,
   reloadOverview,
 }: {
-  readonly open: boolean;
-  /** 지금 아는 대상 프로젝트(창을 열 때 먼저 쓰고, 조회가 오면 바꾼다) */
+  /** 지금 아는 대상 프로젝트(먼저 쓰고, 조회가 오면 바꾼다) */
   readonly projects: readonly string[];
-  /** 세션 목록의 프로젝트 거르기(처음 고를 저장소 후보) */
+  /** 프로젝트 줄에서 고른 것(처음 고를 저장소) */
   readonly projFilter: string;
-  readonly onClose: () => void;
-  /** 대상 프로젝트를 새로 읽었다(목록 거르기·새 이슈 창이 같은 목록을 쓰게) */
+  /** 대상 프로젝트를 새로 읽었다(프로젝트 줄과 직접 입력이 같은 목록을 쓰게) */
   readonly onTargets: (paths: readonly string[]) => void;
-  /** 진행 중·완료 이슈의 「보기」 — 창을 닫고 그 세션으로 */
+  /** 진행 중이거나 끝난 이슈의 「작업 보기」 */
   readonly onGoto: (sessionId: number) => void;
   readonly reloadOverview: () => void;
 }) {
-  const dlg = useRef<HTMLDialogElement>(null);
   const [off, setOff] = useState<string | null>(null);
   const [repos, setRepos] = useState<Repos>({ loading: true, ok: false, reason: '', truncated: false, list: [] });
   const [targets, setTargets] = useState<readonly string[]>([]);
   const [sel, setSel] = useState('');
-  const [filter, setFilter] = useState('');
-  const [step, setStep] = useState<'repos' | 'issues'>('repos');
   const [issues, setIssues] = useState<Issues>({ status: 'idle' });
   const [msg, setMsg] = useState<{ readonly text: string; readonly err: boolean } | null>(null);
   const [reloading, setReloading] = useState(false);
@@ -105,15 +99,14 @@ export function IssueListDialog({
     setIssues(d.ok ? { status: 'ok', d } : { status: 'error', text: d.result || '목록을 가져오지 못했습니다.' });
   };
 
-  /** 저장소를 고른다(사용자가 고른 것만 다음에 창을 열 때 먼저 고르도록 기억한다) */
-  const pick = (path: string, next: 'repos' | 'issues' = 'issues', remember = true) => {
+  /** 저장소를 고른다(사용자가 고른 것만 다음에 열 때 고르도록 기억한다) */
+  const pick = (path: string, remember = true) => {
     selRef.current = path;
     setSel(path);
     setMsg(null);
     if (remember) {
       writeText(KEYS.agentIssueRepo, path);
     }
-    setStep(next);
     void loadIssues(path);
   };
 
@@ -122,7 +115,7 @@ export function IssueListDialog({
     onTargets(paths);
   };
 
-  /** 창을 열 때: 저장소·대상 두 조회 → 처음 고를 저장소의 이슈 */
+  /** 열 때: 저장소·대상 두 조회 → 처음 고를 저장소의 이슈 */
   const start = async () => {
     openCtl.current?.abort();
     reloadCtl.current?.abort();
@@ -134,8 +127,6 @@ export function IssueListDialog({
     setTargets(projects);
     selRef.current = '';
     setSel('');
-    setFilter('');
-    setStep('repos');
     setIssues({ status: 'idle' });
     setMsg(null);
     setReloading(false);
@@ -164,34 +155,24 @@ export function IssueListDialog({
           };
     setRepos(r);
     const first = initialRepo(repoEntries(tg, r.list), readText(KEYS.agentIssueRepo) ?? '', projFilter);
-    pick(first, 'repos', false);
+    pick(first, false);
   };
 
-  /** 열고 닫기: 열면 처음부터 읽고, 닫으면(Esc·닫기·화면 숨김) 읽던 조회를 끊는다 */
-  useEffect(() => {
-    const d = dlg.current;
-    if (d === null) {
-      return;
-    }
-    openRef.current = open;
-    if (open && !d.open) {
-      d.showModal();
-      void start();
-    } else if (!open && d.open) {
-      d.close();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 열 때만
-  }, [open]);
-
-  const onClosed = () => {
+  /** 닫으면 읽던 조회를 끊고, 늦게 온 응답을 버린다 */
+  const stop = () => {
     openRef.current = false;
     issueSeq.current++;
     reloadSeq.current++;
     openCtl.current?.abort();
     issueCtl.current?.abort();
     reloadCtl.current?.abort();
-    onClose();
   };
+  useEffect(() => {
+    openRef.current = true;
+    void start();
+    return stop;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 열 때만
+  }, []);
 
   const reloadRepos = async () => {
     reloadCtl.current?.abort();
@@ -199,6 +180,7 @@ export function IssueListDialog({
     reloadCtl.current = ctl;
     const my = ++reloadSeq.current;
     setReloading(true);
+    void loadIssues(selRef.current);
     try {
       const d = await api.projects.repos(true, ctl.signal);
       if (my !== reloadSeq.current) {
@@ -251,7 +233,7 @@ export function IssueListDialog({
       setMsg({ text: line, err: !ok });
     }
     if (added) {
-      // 다른 화면(설정의 대상 프로젝트 칩·리서치 목록)과 이 화면의 거르기가 다시 읽도록. 창의 ★ 는 여기서 바로 고친다
+      // 다른 화면(설정의 대상 프로젝트 칩·리서치 목록)과 이 화면의 거르기가 다시 읽도록. 이 화면의 ★ 는 여기서 바로 고친다
       changed('projects');
       try {
         const pj = await api.projects.list();
@@ -259,7 +241,7 @@ export function IssueListDialog({
           applyTargets(pj.projects.map((p) => p.path));
         }
       } catch {
-        // ★ 는 다음에 창을 열 때
+        // ★ 는 다음에 열 때
       }
     }
     setTimeout(() => {
@@ -276,125 +258,91 @@ export function IssueListDialog({
   };
 
   const entry = findRepo(list, sel);
-  const q = filter.trim().toLowerCase();
-  const shown = list.map((e, i) => ({ e, i })).filter((x) => q === '' || x.e.path.toLowerCase().includes(q));
   const d = issues.status === 'ok' ? issues.d : null;
   const status = d !== null && entry !== undefined ? repoStatus(d, entry) : null;
   const archived = !!(d?.archived || entry?.archived);
 
+  if (off !== null) {
+    return (
+      <div className="callout info" id="ilOff">
+        <span>{off}</span>
+      </div>
+    );
+  }
+  const note = repos.loading
+    ? ''
+    : repos.ok
+      ? repos.truncated
+        ? '일부만 표시합니다(저장소가 많아 목록이 잘렸습니다).'
+        : ''
+      : repos.reason || '저장소 목록을 불러오지 못했습니다.';
   return (
-    <dialog className="newissue ilx" id="ilDlg" aria-labelledby="ilHeading" ref={dlg} onClose={onClosed}>
-      <div className="ilx-top">
-        <h3 id="ilHeading">이슈 목록</h3>
-        <button className="btn" id="ilClose" type="button" onClick={() => dlg.current?.close()}>
-          닫기
+    <section className="ilx" id="ilPick" aria-label="GitHub 이슈">
+      <div className="ilx-head">
+        <label className="l" htmlFor="ilRepo">
+          저장소
+        </label>
+        <select className="in" id="ilRepo" value={entry?.path ?? ''} disabled={list.length === 0} onChange={(e) => pick(e.target.value)}>
+          {entry === undefined ? <option value="">저장소 선택</option> : null}
+          {list.map((e) => (
+            <option key={e.path} value={e.path}>
+              {repoLabel(e)}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          className="btn"
+          id="ilReload"
+          disabled={reloading || repos.loading}
+          title="GitHub에서 저장소와 이슈를 새로고침합니다"
+          aria-label="새로고침"
+          onClick={() => void reloadRepos()}
+        >
+          <Refresh />
         </button>
       </div>
-      <div className="md-empty ilx-off" id="ilOff" hidden={off === null}>
-        {off ?? ''}
+      <div className={`ilx-note${repos.loading || repos.ok ? '' : ' err'}`} id="ilNote" role="status">
+        {note}
       </div>
-      <div className="ilx-cols" id="ilCols" data-step={step} hidden={off !== null}>
-        <section className="ilx-left" aria-label="저장소">
-          <div className="ilx-lhead">
-            <input
-              className="in"
-              id="ilFilter"
-              type="search"
-              autoComplete="off"
-              placeholder="저장소 이름 필터"
-              aria-label="저장소 이름 필터"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
+      <div className="ilx-status" id="ilStatus">
+        {status?.text ?? ''}
+      </div>
+      <div className={`ilx-msg${msg?.err ? ' err' : ''}`} id="ilMsg" role="status" hidden={msg === null}>
+        {msg?.text ?? ''}
+      </div>
+      <div className="ilist" id="ilist">
+        {entry === undefined && issues.status === 'idle' ? (
+          repos.loading ? null : (
+            <div className="md-empty">{list.length === 0 ? NO_REPOS : '저장소를 선택하세요.'}</div>
+          )
+        ) : issues.status === 'loading' || issues.status === 'idle' ? (
+          <>
+            <div className="skel" />
+            <div className="skel" style={{ width: '70%' }} />
+            <div className="skel" style={{ width: '85%' }} />
+          </>
+        ) : issues.status === 'error' ? (
+          <div className="md-empty">{issues.text}</div>
+        ) : issues.d.issues.length === 0 ? (
+          <div className="md-empty">열린 이슈가 없습니다.</div>
+        ) : (
+          issues.d.issues.map((it) => (
+            <IssueRow
+              key={it.iid}
+              it={it}
+              d={issues.d}
+              archived={archived}
+              busy={starting.has(it.iid)}
+              onGo={() => it.sessionId !== undefined && onGoto(it.sessionId)}
+              onStart={() => void startIssue(it, issues.d)}
             />
-            <button
-              className="btn"
-              id="ilReload"
-              type="button"
-              disabled={reloading}
-              title="GitHub에서 저장소 목록을 새로고침합니다"
-              onClick={() => void reloadRepos()}
-            >
-              새로고침
-            </button>
-          </div>
-          <div className={`ilx-note${repos.loading || repos.ok ? '' : ' err'}`} id="ilNote" role="status">
-            {repos.loading
-              ? ''
-              : repos.ok
-                ? repos.truncated
-                  ? '일부만 표시합니다(저장소가 많아 목록이 잘렸습니다).'
-                  : ''
-                : repos.reason || '저장소 목록을 불러오지 못했습니다.'}
-          </div>
-          <div className="ilx-repos" id="ilRepos">
-            {repos.loading ? (
-              <>
-                <div className="skel" />
-                <div className="skel" style={{ width: '70%' }} />
-                <div className="skel" style={{ width: '85%' }} />
-              </>
-            ) : list.length === 0 ? (
-              <div className="md-empty">{NO_REPOS}</div>
-            ) : shown.length === 0 ? (
-              <div className="md-empty">일치하는 저장소가 없습니다.</div>
-            ) : (
-              shown.map(({ e, i }) => (
-                <RepoButton key={e.path} e={e} index={i} on={entry !== undefined && e.path === entry.path} onPick={pick} />
-              ))
-            )}
-          </div>
-        </section>
-        <section className="ilx-right" aria-label="이슈">
-          <div className="ilx-rhead">
-            <button className="btn ilx-back" id="ilBack" type="button" onClick={() => setStep('repos')}>
-              ← 저장소
-            </button>
-            <h4 id="ilTitle">{entry !== undefined ? `이슈 (${entry.path})` : '이슈'}</h4>
-          </div>
-          <div className="ilx-status" id="ilStatus">
-            {status === null ? null : status.kind === 'target' ? (
-              <>
-                <span className="star">★</span>
-                {status.text}
-              </>
-            ) : (
-              status.text
-            )}
-          </div>
-          <div className={`ilx-msg${msg?.err ? ' err' : ''}`} id="ilMsg" role="status" hidden={msg === null}>
-            {msg?.text ?? ''}
-          </div>
-          <div className="ilist" id="ilist">
-            {entry === undefined && issues.status === 'idle' ? (
-              repos.loading ? null : (
-                <div className="md-empty">저장소를 선택하세요.</div>
-              )
-            ) : issues.status === 'loading' || issues.status === 'idle' ? (
-              <>
-                <div className="skel" />
-                <div className="skel" style={{ width: '70%' }} />
-                <div className="skel" style={{ width: '85%' }} />
-              </>
-            ) : issues.status === 'error' ? (
-              <div className="md-empty">{issues.text}</div>
-            ) : issues.d.issues.length === 0 ? (
-              <div className="md-empty">열린 이슈가 없습니다.</div>
-            ) : (
-              issues.d.issues.map((it) => (
-                <IssueRow
-                  key={it.iid}
-                  it={it}
-                  d={issues.d}
-                  archived={archived}
-                  busy={starting.has(it.iid)}
-                  onGo={() => it.sessionId !== undefined && onGoto(it.sessionId)}
-                  onStart={() => void startIssue(it, issues.d)}
-                />
-              ))
-            )}
-          </div>
-        </section>
+          ))
+        )}
       </div>
-    </dialog>
+    </section>
   );
 }
+
+const repoLabel = (e: RepoEntry): string =>
+  [e.target ? '★ ' : '', e.path, e.isPrivate ? ' (비공개)' : '', e.archived ? ' (보관됨)' : ''].join('');

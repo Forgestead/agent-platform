@@ -1,4 +1,5 @@
 import type { AgentOverview, IssueSessionView } from '@api/agent.ts';
+import type { PlanView } from '@api/plan.ts';
 import { useMemo, useState } from 'react';
 
 import { Warn } from '../../ui/icons.tsx';
@@ -10,6 +11,7 @@ import { ChatPane } from './Chat.tsx';
 import { DiffPane } from './Diff.tsx';
 import { Flow, Steps, useSteps } from './Flow.tsx';
 import { Hero, Links, Stats } from './Hero.tsx';
+import { PlanStrip } from './PlanStrip.tsx';
 import { PrPane } from './PrPane.tsx';
 import { Subagents, Timeline } from './Timeline.tsx';
 import { bodyOf, designView, FONT_SCALES, goesToMerge, HIDDEN_TL, ICON, type SessionData, subagentList } from './view.ts';
@@ -31,6 +33,8 @@ export interface DetailActions {
 
 export function Detail({
   data,
+  plan,
+  onSession,
   ready,
   overview,
   tab,
@@ -42,6 +46,10 @@ export function Detail({
   actions,
 }: {
   readonly data: SessionData;
+  /** 이 이슈를 등록한 계획. 계획에서 온 것이 아니면 null */
+  readonly plan: PlanView | null;
+  /** 같은 계획의 다른 이슈로 */
+  readonly onSession: (id: number) => void;
   /** 보이는 것이 고른 세션인가(다른 세션으로 바꾸는 중이면 false — 버튼이 옛 세션에 닿지 않게) */
   readonly ready: boolean;
   readonly overview: AgentOverview | null;
@@ -94,10 +102,11 @@ export function Detail({
 
   return (
     <>
-      <Hero s={s} onWorkspace={actions.onWorkspace}>
+      <Hero s={s} plan={plan} onWorkspace={actions.onWorkspace}>
         <ViewTools fz={fz} setFz={setFz} focus={focus} toggleFocus={toggleFocus} />
         <AbortButton key={s.id} s={s} ready={ready} actions={actions} />
       </Hero>
+      {plan !== null ? <PlanStrip plan={plan} sessionId={s.id} onSession={onSession} /> : null}
       <Flow s={s} events={events} running={running} steps={steps} merges={goesToMerge(s, overview?.prAutomation ?? false)} />
       {s.lastError && (s.state === 'FAILED' || s.state === 'ABORTED') ? (
         <div className="callout err errbox" id="dErr">
@@ -208,7 +217,7 @@ function ViewTools({
         type="button"
         className={`tab ${focus ? 'on' : ''}`}
         id="btnFocus"
-        title={focus ? '기본 보기로 돌아갑니다 (Alt+W)' : '집중 보기: 세션 목록·진행 단계를 접고 본문만 넓게 (Alt+W)'}
+        title={focus ? '기본 보기로 돌아갑니다 (Alt+W)' : '집중 보기: 작업 목록·진행 단계를 접고 본문만 넓게 (Alt+W)'}
         onClick={toggleFocus}
       >
         {focus ? <NarrowIcon /> : <WideIcon />}

@@ -30,14 +30,12 @@ import {
   designView,
   diffHeadView,
   docSections,
-  filterChoices,
   fontIndex,
   GATE_ITEM_NAMES,
   goesToMerge,
   hashSession,
   incrementalVerdict,
   initialRepo,
-  initialSession,
   issueAction,
   mergeCardView,
   mergeConfirm,
@@ -130,7 +128,7 @@ function ev(id: number, kind: string, message: string, over: Partial<IssueEventV
   return { id, sessionId: 1, kind, message, detail: null, hasDetail: false, createdAt: iso(T0 + id * 1000), ...over };
 }
 
-// ---------------------------------------------------------------- 주소 · 처음 고를 세션
+// ---------------------------------------------------------------- 주소
 
 describe('주소의 세션', () => {
   const sessions = [
@@ -142,7 +140,10 @@ describe('주소의 세션', () => {
     expect(parseHash('#s=42')).toEqual({ kind: 'id', id: 42 });
     expect(parseHash('#ref=acme%2Fapi%233')).toEqual({ kind: 'ref', ref: 'acme/api#3' });
     expect(parseHash('#ref=%E0%A4%A')).toEqual({ kind: 'ref', ref: '%E0%A4%A' }); // 잘못된 % 표기는 글자 그대로
+    expect(parseHash('#p=12')).toEqual({ kind: 'plan', id: 12 });
+    expect(parseHash('#new')).toEqual({ kind: 'new' });
     expect(parseHash('')).toBeNull();
+    expect(hashSession('#p=3', sessions)).toBeNull();
     expect(hashSession('#ref=acme%2Fapi%233', sessions)).toBe(7);
     expect(hashSession('#ref=acme/api#3', sessions)).toBe(7);
     expect(hashSession('#ref=acme%2Fnone%231', sessions)).toBeNull();
@@ -150,40 +151,6 @@ describe('주소의 세션', () => {
     expect(refSession('acme/shop#1', sessions)).toBeNull();
     // #s= 는 목록에 없어도 그 id(오래된 세션 — 이슈 목록의 「보기」·홈의 링크)
     expect(hashSession('#s=99', sessions)).toBe(99);
-  });
-
-  test('처음 선택할 세션: 주소(목록에 있을 때) → 대표 세션 → 맨 위, 지워진 세션은 빼고', () => {
-    const ov = { sessions, activeId: 7 };
-    expect(initialSession('#s=3', ov)).toBe(3);
-    expect(initialSession('#s=99', ov)).toBe(99);
-    expect(initialSession('', { sessions, activeId: null })).toBe(3);
-    expect(initialSession('#ref=acme%2Fshop%2312', { sessions, activeId: null })).toBe(3);
-    expect(initialSession('#s=99', ov, 99)).toBe(7);
-    expect(initialSession('', ov, 7)).toBe(3);
-    expect(initialSession('#s=3', { sessions, activeId: null }, 3)).toBe(7);
-    expect(initialSession('', { sessions: [], activeId: null })).toBeNull();
-    expect(initialSession('', { sessions: [session({ id: 5 })], activeId: 5 }, 5)).toBeNull();
-  });
-});
-
-describe('세션 목록의 프로젝트 필터', () => {
-  test('대상 프로젝트 + 세션의 프로젝트가 둘 이상일 때만, 선택한 값이 없으면 전체', () => {
-    expect(filterChoices(['acme/shop'], [session()], 'acme/shop')).toEqual({ show: false, value: '', options: [] });
-    const f = filterChoices(
-      ['acme/shop', 'acme/api'],
-      [session(), session({ id: 2 }), session({ id: 3, projectPath: 'old/repo' })],
-      'acme/api',
-    );
-    expect(f.show).toBe(true);
-    expect(f.value).toBe('acme/api');
-    expect(f.options).toEqual([
-      { value: '', label: '전체 프로젝트 (3)' },
-      { value: 'acme/shop', label: 'shop (2)' },
-      { value: 'acme/api', label: 'api (0)' },
-      { value: 'old/repo', label: 'repo (1)' },
-    ]);
-    // 목록에서 빠진 프로젝트를 골라 두었으면 전체(고른 값은 저장한 채로 둔다 — 다시 나타나면 다시 걸린다)
-    expect(filterChoices(['a/b', 'c/d'], [], 'x/y').value).toBe('');
   });
 });
 
@@ -467,10 +434,11 @@ describe('이슈 목록 창', () => {
     expect(list[2]?.isPrivate).toBe(true);
   });
 
-  test('처음 선택할 저장소: 마지막으로 본 것 → 목록 필터 → 첫 대상 → 맨 위', () => {
+  test('처음 선택할 저장소: 프로젝트 줄에서 고른 것 → 마지막으로 본 것 → 첫 대상 → 맨 위', () => {
     const list = repoEntries(['acme/shop'], repos);
     expect(initialRepo(list, 'ME/ALPHA', '')).toBe('me/alpha');
     expect(initialRepo(list, 'gone/x', 'me/old')).toBe('me/old');
+    expect(initialRepo(list, 'me/alpha', 'me/old')).toBe('me/old');
     expect(initialRepo(list, '', '')).toBe('acme/shop');
     expect(initialRepo(repoEntries([], repos), '', '')).toBe('me/alpha');
     expect(initialRepo([], '', '')).toBe('');
@@ -485,9 +453,9 @@ describe('이슈 목록 창', () => {
     );
 
     expect(issueAction({ active: true }, false).kind).toBe('go');
-    expect(issueAction({ state: 'DONE', active: false }, false)).toMatchObject({ kind: 'go', label: '보기' });
+    expect(issueAction({ state: 'DONE', active: false }, false)).toMatchObject({ kind: 'go', label: '작업 보기' });
     expect(issueAction({ blocked: '신뢰 작성자가 아님' }, false).kind).toBe('none');
-    expect(issueAction({}, false)).toEqual({ kind: 'start', label: '시작', disabled: false, primary: true });
+    expect(issueAction({}, false)).toEqual({ kind: 'start', label: '작업 시작', disabled: false, primary: true });
     expect(issueAction({ state: 'FAILED', active: false }, false)).toEqual({
       kind: 'start',
       label: '다시 시작',

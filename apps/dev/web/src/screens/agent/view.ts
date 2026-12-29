@@ -1,7 +1,7 @@
-import type { AgentOverview, IssueSessionView, PrReviewView } from '@api/agent.ts';
+import type { IssueSessionView, PrReviewView } from '@api/agent.ts';
 import type { IssueEventView } from '@api/common.ts';
 
-import { isActive, repoName } from './view-base.ts';
+import { isActive } from './view-base.ts';
 
 /**
  * 에이전트 화면의 계산(순수 함수 — 시험한다). 옛 `agent.html` 의 같은 이름 함수와 같은 규칙.
@@ -9,13 +9,24 @@ import { isActive, repoName } from './view-base.ts';
 
 // ---------------------------------------------------------------- 주소
 
-/** 주소의 세션: `#s=<세션 id>` 또는 `#ref=<owner/repo#번호>`(알림함의 이슈 알림 — 그 이슈의 가장 최근 세션). */
-export type HashTarget = { readonly kind: 'id'; readonly id: number } | { readonly kind: 'ref'; readonly ref: string } | null;
+/**
+ * 주소가 가리키는 것: 세션 `#s=<세션 id>` 또는 `#ref=<owner/repo#번호>`(알림함의 이슈 알림 — 그 이슈의 가장 최근 세션),
+ * 계획 `#p=<계획 id>`, 새 작업 `#new`.
+ */
+export type HashTarget =
+  { readonly kind: 'id' | 'plan'; readonly id: number } | { readonly kind: 'ref'; readonly ref: string } | { readonly kind: 'new' } | null;
 
 export function parseHash(hash: string): HashTarget {
   const m = /#s=(\d+)/.exec(hash);
   if (m !== null) {
     return { kind: 'id', id: Number(m[1]) };
+  }
+  const p = /#p=(\d+)/.exec(hash);
+  if (p !== null) {
+    return { kind: 'plan', id: Number(p[1]) };
+  }
+  if (hash === '#new') {
+    return { kind: 'new' };
   }
   const r = /#ref=([^&]+)/.exec(hash);
   if (r === null) {
@@ -36,70 +47,19 @@ export function hashSession(
   sessions: readonly Pick<IssueSessionView, 'id' | 'projectPath' | 'issueNumber'>[],
 ): number | null {
   const t = parseHash(hash);
-  if (t === null) {
-    return null;
+  switch (t?.kind) {
+    case 'id':
+      return t.id;
+    case 'ref':
+      return refSession(t.ref, sessions);
+    default:
+      return null;
   }
-  if (t.kind === 'id') {
-    return t.id;
-  }
-  return refSession(t.ref, sessions);
 }
 
 /** `owner/repo#번호` 이슈의 세션 id(목록에 없으면 null) */
 export function refSession(ref: string, sessions: readonly Pick<IssueSessionView, 'id' | 'projectPath' | 'issueNumber'>[]): number | null {
   return sessions.find((s) => `${s.projectPath}#${s.issueNumber}` === ref)?.id ?? null;
-}
-
-/**
- * 처음 고를 세션: 주소의 세션(`#s=` 는 최근 목록에 없어도 — 없는 세션이면 읽은 뒤 `exclude` 로 다시 고른다) → 대표 세션(확인 대기 먼저) → 맨 위. 목록이 비었으면 null.
- * `exclude` 는 열어 보니 없던 세션(주소가 가리킨 지워진 세션 — 다시 고르지 않는다).
- */
-export function initialSession(
-  hash: string,
-  ov: Pick<AgentOverview, 'sessions' | 'activeId'>,
-  exclude: number | null = null,
-): number | null {
-  const sessions = ov.sessions.filter((s) => s.id !== exclude);
-  const h = hashSession(hash, sessions);
-  if (h !== null && h !== exclude) {
-    return h;
-  }
-  if (ov.activeId !== null && ov.activeId !== exclude) {
-    return ov.activeId;
-  }
-  return sessions[0]?.id ?? null;
-}
-
-// ---------------------------------------------------------------- 세션 목록 · 프로젝트 거르기
-
-export interface FilterChoices {
-  /** 거르기 상자를 보일지(프로젝트가 둘 이상일 때) */
-  readonly show: boolean;
-  /** 지금 적용되는 값('' = 전체) — 고른 값이 목록에 없으면 '' */
-  readonly value: string;
-  readonly options: readonly { readonly value: string; readonly label: string }[];
-}
-
-/** 거르기 선택지: 대상 프로젝트 + 세션에 남아 있는 프로젝트(이름 옆에 세션 수). */
-export function filterChoices(
-  projects: readonly string[],
-  sessions: readonly Pick<IssueSessionView, 'projectPath'>[],
-  chosen: string,
-): FilterChoices {
-  const counts = new Map<string, number>();
-  sessions.forEach((s) => counts.set(s.projectPath, (counts.get(s.projectPath) ?? 0) + 1));
-  const all = [...new Set([...projects, ...counts.keys()])];
-  if (all.length < 2) {
-    return { show: false, value: '', options: [] };
-  }
-  return {
-    show: true,
-    value: all.includes(chosen) ? chosen : '',
-    options: [
-      { value: '', label: `전체 프로젝트 (${sessions.length})` },
-      ...all.map((p) => ({ value: p, label: `${repoName(p)} (${counts.get(p) ?? 0})` })),
-    ],
-  };
 }
 
 // ---------------------------------------------------------------- 세션 상세 · 이벤트 합치기
@@ -213,6 +173,8 @@ export function incrementalVerdict(
 export * from './view-base.ts';
 export * from './view-body.ts';
 export * from './view-extra.ts';
+export * from './view-plan.ts';
 export * from './view-pr.ts';
 export * from './view-review.ts';
 export * from './view-steps.ts';
+export * from './view-tasks.ts';

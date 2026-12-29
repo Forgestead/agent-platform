@@ -91,6 +91,8 @@ describe('화면 목록', () => {
     // 앞에 낱말 글자를 막지 않는다: 호스트·포트를 박은 주소(`http://127.0.0.1:8777/platform`)도 잡아야 한다
     const old = new RegExp(
       SCREENS.flatMap((s) => s.pages)
+        // 계획의 링크(`/plan#p=…`)는 그대로 쓴다. 폰과 통합 화면은 판이 달라도 이 주소를 계획으로 안다
+        .filter((p) => p !== '/plan')
         .map((p) => `(?<!/api)${escape(p)}(?![\\w/.-])`)
         .join('|'),
     );

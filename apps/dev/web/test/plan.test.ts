@@ -1,14 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 
-import { issueBadge, move, planId, progressLine } from '../src/screens/plan/view.ts';
+import { issueBadge, move, progressLine } from '../src/screens/agent/view-plan.ts';
 
 describe('계획 화면', () => {
-  test('주소의 계획 번호', () => {
-    expect(planId('#p=12')).toBe(12);
-    expect(planId('')).toBeNull();
-    expect(planId('#p=x')).toBeNull();
-  });
-
   test('목록 한 줄: 승인 전에는 이슈 수, 진행 중에는 끝난 수와 지금 이슈', () => {
     expect(progressLine({ state: 'DRAFTING', finished: 0, total: 0, current: null })).toBe('');
     expect(progressLine({ state: 'REVIEW', finished: 0, total: 3, current: null })).toBe('이슈 3개');

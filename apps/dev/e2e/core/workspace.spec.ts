@@ -321,7 +321,7 @@ test('TC-044 작업 공간: 다른 화면이 넘겨준 글(ws.draft)을 같은 �
   // Research (same document) writes the draft, then the workspace tab is opened for the first time
   await openScreen(page, '/research');
   await draft('앞 글\n\n(여기에 할 일을 입력하세요)\n\n---\n뒤 글', '조사 #7');
-  await page.keyboard.press('Alt+4');
+  await page.keyboard.press('Alt+3');
   const input = page.locator('.scr-workspace #wsIn');
   await expect(input).toHaveValue(/\(여기에 할 일을 입력하세요\)/);
   expect(await input.evaluate((el: HTMLTextAreaElement) => el.value.slice(el.selectionStart, el.selectionEnd))).toBe('(여기에 할 일을 입력하세요)');
@@ -330,12 +330,12 @@ test('TC-044 작업 공간: 다른 화면이 넘겨준 글(ws.draft)을 같은 �
   // Second time: the workspace screen is already drawn (hidden) — no storage event in the same document, it reads on show
   await page.keyboard.press('Alt+2');
   await draft('에이전트 기록\n\n(여기에 할 일을 입력하세요)', '이슈 qa#1');
-  await page.keyboard.press('Alt+4');
+  await page.keyboard.press('Alt+3');
   await expect(input).toHaveValue(/^에이전트 기록/);
   // A stale draft (over 10 minutes) is ignored; the user still sends, nothing was posted
-  await page.keyboard.press('Alt+3');
+  await page.keyboard.press('Alt+1');
   await page.evaluate(() => localStorage.setItem('ws.draft', JSON.stringify({ text: '오래된 글', from: 'x', at: Date.now() - 11 * 60_000 })));
-  await page.keyboard.press('Alt+4');
+  await page.keyboard.press('Alt+3');
   await expect(input).toHaveValue(/^에이전트 기록/);
   await shot(page, testInfo, 'draft');
   expect(errors).toEqual([]);
