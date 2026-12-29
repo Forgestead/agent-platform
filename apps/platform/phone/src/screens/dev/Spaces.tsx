@@ -24,7 +24,7 @@ export function Spaces() {
         !d.enabled ? (
           <Note tone="wait">{d.reason}</Note>
         ) : d.workspaces.length === 0 ? (
-          <Empty>등록한 작업 공간이 없습니다. 폴더 등록은 PC에서 합니다.</Empty>
+          <Empty>등록한 폴더가 없습니다. 폴더 등록은 PC에서 합니다.</Empty>
         ) : (
           d.workspaces.map((w) => (
             <Row
@@ -54,7 +54,7 @@ export function SpaceScreen({ id }: { readonly id: number }) {
   const name = list.data?.enabled === true ? list.data.workspaces.find((w) => w.id === id)?.name : undefined;
   return (
     <>
-      <Head title={name ?? '작업 공간'} back="#/dev/talks" />
+      <Head title={name ?? '코드'} back="#/dev/talks" />
       <main>
         <div className="actions top">
           <a className="btn main" href={href('dev', 'space', id, 'new')}>
@@ -84,7 +84,7 @@ export function SpaceScreen({ id }: { readonly id: number }) {
   );
 }
 
-/** 작업 공간의 대화. `threadId` 가 null 이면 새 대화다 */
+/** 코드의 대화. `threadId` 가 null 이면 새 대화다 */
 export function SpaceThread({ id, threadId }: { readonly id: number; readonly threadId: number | null }) {
   const hub = useHub();
   const ask = async (question: string, attachments: string | null): Promise<number> => {

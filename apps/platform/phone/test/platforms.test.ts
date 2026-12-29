@@ -8,11 +8,13 @@ import {
   mergeOf,
   noticeHref,
   openReview,
+  type PlanRow,
   planWaits,
   replyDelivered,
   schedule,
   stepOf,
 } from '../src/lib/dev.ts';
+import { chipsOf, tasksOf } from '../src/lib/dev-tasks.ts';
 import {
   type ChatTurn,
   claimLines,
@@ -48,6 +50,76 @@ const session = (x: Partial<DevSession>): DevSession => ({
   ...x,
 });
 
+const plan = (x: Partial<PlanRow>): PlanRow => ({
+  id: 9,
+  project: 'acme/shop',
+  title: '주문 목록 개선',
+  state: 'RUNNING',
+  note: null,
+  held: false,
+  waiting: null,
+  finished: 0,
+  total: 3,
+  current: '기간 검색',
+  currentSession: { id: 1, state: 'DESIGN_WAIT' },
+  sessionIds: [1],
+  updatedAt: '2026-12-22T00:00:00Z',
+  ...x,
+});
+
+describe('개발의 작업 목록', () => {
+  const of = (sessions: readonly DevSession[], plans: readonly PlanRow[], busyIds: readonly number[] = []) =>
+    tasksOf({ busyIds, sessions }, plans).map((t) => [t.key, t.group, t.meta, t.href]);
+
+  test('계획과 그 이슈는 한 줄이고, 확인할 이슈가 있으면 그 이슈를 연다', () => {
+    expect(of([session({}), session({ id: 2, state: 'FIXING', waiting: false })], [plan({})])).toEqual([
+      ['p9', 'ask', '계획, 이슈 1/3', '#/dev/session/1'],
+      ['s2', 'run', '이슈 #7', '#/dev/session/2'],
+    ]);
+    // 답을 보낸 직후(에이전트가 다시 도는 중)는 진행 중이다
+    expect(of([session({})], [plan({})], [1])[0]).toEqual(['p9', 'run', '계획, 이슈 1/3', '#/dev/session/1']);
+  });
+
+  test('승인, 일시정지, PR 병합 대기는 계획을 연다', () => {
+    const one = (x: Partial<PlanRow>) => of([], [plan({ currentSession: null, sessionIds: [], ...x })])[0];
+    expect(one({ state: 'REVIEW' })).toEqual(['p9', 'ask', '계획, 이슈 3개', '#/dev/plan/9']);
+    expect(one({ state: 'PAUSED', held: true })?.[1]).toBe('run');
+    expect(one({ note: 'PR 병합을 기다립니다', currentSession: { id: 1, state: 'DONE' } })).toEqual([
+      'p9',
+      'ask',
+      '계획, 이슈 1/3',
+      '#/dev/plan/9',
+    ]);
+    expect(one({ state: 'DONE', finished: 3 })?.slice(1, 3)).toEqual(['done', '계획, 이슈 3/3']);
+  });
+
+  test('닫은 계획의 이슈는 진행 중일 때만 따로 보인다. 옛 개발 플랫폼은 계획과 이슈를 따로 보인다', () => {
+    const closed = plan({ state: 'CLOSED', currentSession: null, sessionIds: [1, 2] });
+    const sessions = [session({}), session({ id: 2, state: 'DONE', waiting: false, active: false })];
+    expect(of(sessions, [closed]).map((t) => t[0])).toEqual(['s1', 'p9']);
+    const { currentSession: _c, sessionIds: _s, ...old } = plan({});
+    expect(of([session({})], [old]).map((t) => t.slice(0, 2))).toEqual([
+      ['s1', 'ask'],
+      ['p9', 'run'],
+    ]);
+  });
+
+  test('프로젝트 줄: 전체가 맨 앞, 확인할 일이 있는 것이 그다음. 하나뿐이면 비어 있다', () => {
+    const tasks = tasksOf(
+      { busyIds: [], sessions: [session({}), session({ id: 2, projectPath: 'acme/api', state: 'FIXING', waiting: false })] },
+      [],
+    );
+    expect(chipsOf(['acme/web', 'acme/api', 'acme/shop'], tasks, [{ project: 'acme/shop' }])).toEqual([
+      { path: '', name: '전체', ask: 2, run: 1 },
+      { path: 'acme/shop', name: 'shop', ask: 2, run: 0 },
+      { path: 'acme/api', name: 'api', ask: 0, run: 1 },
+      { path: 'acme/web', name: 'web', ask: 0, run: 0 },
+    ]);
+    expect(chipsOf(['acme/shop'], [], [])).toEqual([]);
+    expect(chipsOf(['a/web', 'b/web'], [], []).map((c) => c.name)).toEqual(['전체', 'a/web', 'b/web']);
+  });
+});
+
 describe('개발', () => {
   test('사람이 확인할 차례만 확인 화면이다', () => {
     const at = (x: Partial<DevSession>) => stepOf(session(x));
@@ -65,9 +137,9 @@ describe('개발', () => {
       '## 작업 유형\nfix\n\n## 원인\n이유\n```sh\n## 주석\n```\n\n## 수정 설계\n- 고침\n\n## 검증 방법\n시험\n\n## 확인 필요\n- 빼도 될까요?';
     const b = briefOf('design', text);
     expect(b.ask).toBe('- 빼도 될까요?');
-    expect(b.main.map((p) => p.title)).toEqual(['원인', '수정 설계']);
-    expect(b.main[0]!.body).toContain('## 주석');
-    expect([b.rest.map((p) => p.title), kindOf(text)]).toEqual([['검증 방법'], 'fix']);
+    expect(b.main.map((p) => p.title)).toEqual(['수정 설계']);
+    expect(b.rest[0]!.body).toContain('## 주석');
+    expect([b.rest.map((p) => p.title), kindOf(text)]).toEqual([['원인', '검증 방법'], 'fix']);
     expect(briefOf('design', '## 원인\n이유\n## 확인 필요\n- 없음').ask).toBeNull();
     // 모양이 다른 글은 줄이지 않고 그대로 보인다
     expect(briefOf('design', '그냥 글')).toEqual({ ask: null, main: [{ title: '', body: '그냥 글' }], rest: [] });
@@ -330,6 +402,7 @@ test('개발 알림의 주소를 폰 화면으로 바꾼다', () => {
   expect(noticeHref('/agent#ref=acme%2Fshop%237', list)).toBe('#/dev/session/5');
   expect(noticeHref('/agent#ref=acme%2Fshop%238', list)).toBeNull();
   expect(noticeHref('/plan#p=7', list)).toBe('#/dev/plan/7');
+  expect(noticeHref('/agent#p=7', list)).toBe('#/dev/plan/7');
   expect(noticeHref('/research#r=3', list)).toBe('#/dev/ask/3');
   expect(noticeHref('/workspace#w=2&t=9', list)).toBe('#/dev/space/2/9');
   expect([noticeHref('/settings#s=system', list), noticeHref('#maintain', list), noticeHref(null, list)]).toEqual([null, null, null]);

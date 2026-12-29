@@ -115,6 +115,7 @@ export interface WorkspaceRow {
 export type WorkspaceList =
   { readonly enabled: false; readonly reason: string } | { readonly enabled: true; readonly workspaces: readonly WorkspaceRow[] };
 export interface WorkspaceThreadRow {
+  readonly workspaceId: number;
   readonly id: number;
   readonly title: string;
   readonly state: string;
@@ -128,7 +129,7 @@ export interface WorkspaceThread {
     readonly id: number;
     readonly question: string;
     readonly answerMd: string | null;
-    /** 첨부한 사진의 이름(쉼표 구분). 작업 공간은 dev 3.17.0 부터 준다 */
+    /** 첨부한 사진의 이름(쉼표 구분). 코드 대화는 dev 3.17.0 부터 준다 */
     readonly attachments?: string | null;
     readonly lastError: string | null;
     readonly state: string;
@@ -228,7 +229,7 @@ export function schedule(r: Pick<Routine, 'enabled' | 'days' | 'runAt'>): string
   return r.enabled ? `${days} ${r.runAt}` : '예약 꺼짐';
 }
 
-/** 조사와 작업 공간 대화의 상태 */
+/** 조사와 코드 대화의 상태 */
 export function askState(state: string): { readonly label: string; readonly tone: Tone } {
   switch (state) {
     case 'DONE':
@@ -256,9 +257,14 @@ export interface PlanRow {
   readonly finished: number;
   readonly total: number;
   readonly current: string | null;
+  /** 지금 차례의 이슈 세션과 이 계획이 만든 세션 전부(dev 3.35.0 부터) */
+  readonly currentSession?: { readonly id: number; readonly state: string } | null;
+  readonly sessionIds?: readonly number[];
   readonly updatedAt: string;
 }
 export interface PlanList {
+  /** 이슈로 나눌 수 있는가 */
+  readonly enabled: boolean;
   readonly plans: readonly PlanRow[];
 }
 export interface Plan extends PlanRow {
@@ -346,7 +352,7 @@ export interface SessionBrief {
 
 const NOTHING = /^[-*\s]*(없음|없습니다|해당 없음)[.\s]*$/;
 const MAIN: Readonly<Record<'design' | 'review', readonly string[]>> = {
-  design: ['원인', '수정 설계'],
+  design: ['수정 설계', '영향'],
   review: ['변경 요약', '검증 결과'],
 };
 
@@ -476,6 +482,9 @@ export function noticeHref(
   const num = (key: string): string | null => (/^\d+$/.test(q.get(key) ?? '') ? q.get(key) : null);
   switch (page?.replace(/\.html$/, '')) {
     case '/agent': {
+      if (num('p') !== null) {
+        return href('dev', 'plan', num('p')!);
+      }
       const ref = q.get('ref');
       const id =
         num('s') ??

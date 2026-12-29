@@ -2,7 +2,8 @@ import { idOf } from '../../lib/route.ts';
 import { Head, Tabs } from '../../ui/parts.tsx';
 import { AskScreen, NewAsk } from './Asks.tsx';
 import { CandidateScreen } from './Candidate.tsx';
-import { NewIssue, StartIssue } from './Issues.tsx';
+import { PickIssue, StartIssue } from './Issues.tsx';
+import { NewTask } from './NewTask.tsx';
 import { Notices } from './Notices.tsx';
 import { PlanScreen } from './Plan.tsx';
 import { Repos } from './Repos.tsx';
@@ -16,7 +17,7 @@ const TABS = [
   { href: '#/dev/talks', label: '대화' },
   { href: '#/dev/notices', label: '알림' },
 ];
-/** 하나로 합친 옛 메뉴(조사, 작업 공간, 루틴). 이미 나간 알림과 뒤로 가기가 이 주소를 쓴다 */
+/** 하나로 합친 옛 메뉴(조사, 코드, 루틴). 이미 나간 알림과 뒤로 가기가 이 주소를 쓴다 */
 const TALKS = new Set(['talks', 'asks', 'spaces', 'routines']);
 
 export function DevScreens({ path }: { readonly path: readonly string[] }) {
@@ -32,13 +33,13 @@ export function DevScreens({ path }: { readonly path: readonly string[] }) {
     return <CandidateScreen key={id} id={id} />;
   }
   if (kind === 'start') {
-    return <StartIssue project={a ?? null} />;
+    return a === undefined ? <PickIssue /> : <StartIssue project={a} />;
   }
   if (kind === 'repos') {
     return <Repos />;
   }
   if (kind === 'new') {
-    return <NewIssue />;
+    return <NewTask />;
   }
   if (kind === 'ask') {
     return id === null ? <NewAsk /> : <AskScreen key={id} id={id} />;

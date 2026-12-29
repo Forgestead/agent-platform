@@ -173,10 +173,12 @@ export interface ActProps {
   /** 있으면 한 번 더 묻는다 */
   readonly ask?: string;
   readonly disabled?: boolean;
+  /** 그림만 있는 버튼의 이름 */
+  readonly label?: string;
 }
 
 /** 요청을 보내는 버튼. 보내는 동안 잠그고, 결과 글이나 오류를 알린다. */
-export function Act({ run, children, kind = 'plain', ask, disabled = false }: ActProps) {
+export function Act({ run, children, kind = 'plain', ask, disabled = false, label }: ActProps) {
   const refresh = useRefresh();
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -203,6 +205,7 @@ export function Act({ run, children, kind = 'plain', ask, disabled = false }: Ac
         className={`btn ${kind}`}
         disabled={disabled || busy}
         aria-busy={busy}
+        aria-label={label}
         onClick={() => (ask === undefined ? void send() : setAsking(true))}
       >
         {children}

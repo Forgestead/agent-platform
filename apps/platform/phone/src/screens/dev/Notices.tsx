@@ -9,7 +9,7 @@ const KINDS: Readonly<Record<string, string>> = {
   research: '조사',
   plan: '계획',
   watch: '배포와 점검',
-  workspace: '작업 공간',
+  workspace: '코드',
   maintain: '플랫폼 관리',
   system: '시스템',
 };
