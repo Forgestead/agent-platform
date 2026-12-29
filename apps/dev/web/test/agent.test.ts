@@ -65,6 +65,7 @@ import {
   subagentList,
   summaryView,
   verifyRows,
+  withoutGlance,
   workspaceDraft,
 } from '../src/screens/agent/view.ts';
 
@@ -1552,8 +1553,24 @@ describe('작업 화면의 본문', () => {
     expect(designView('## 수정 설계\n1\n## 확인 필요\n- 없음.').questions).toBe('');
     expect(designView('앞글\n## 대안\n둘째 안\n## 수정 설계\n1').lead).toBe('## 수정 설계\n1\n\n앞글\n\n## 대안\n둘째 안');
     const free = designView('## 원인\nx\n## 고칠 것\ny');
-    expect(free).toEqual({ lead: '## 원인\nx\n\n## 고칠 것\ny', questions: '', folded: [] });
+    expect(free).toMatchObject({ glance: null, lead: '## 원인\nx\n\n## 고칠 것\ny', questions: '', folded: [] });
     expect(docSections('')).toEqual([]);
+  });
+
+  test('「한눈에」를 읽으면 표와 그림으로 보이고 글은 접는다. 읽지 못하면 글에 남는다', () => {
+    const at = (glance: string, ask = '없음') =>
+      designView(`## 작업 유형\nfeature — 새 화면\n## 수정 설계\n1\n## 한눈에\n${glance}\n## 확인 필요\n${ask}`);
+    const v = at('### 결론\n만듭니다\n### 달라지는 점\n- a | b | c', '### 숨길까요?\n- 숨기기 (추천) | 1\n- 보이기 | 2');
+    expect(v.glance?.conclusion).toBe('만듭니다');
+    expect(v.lead).toBe('## 수정 설계\n1');
+    expect(v.type).toBe('기능 추가');
+    expect(v.choices?.[0]?.options).toHaveLength(2);
+    const bad = at('그냥 글', '- 숨길까요?');
+    expect(bad.glance).toBeNull();
+    expect(bad.lead).toContain('## 한눈에\n그냥 글');
+    expect(bad.choices).toBeNull();
+    expect(bad.questions).toBe('- 숨길까요?');
+    expect(withoutGlance('## 원인\nx\n## 한눈에\n### 결론\ny')).toBe('## 원인\nx');
   });
 
   test('단계에 맞는 본문: 문서가 없으면 활동 로그, 개발까지는 설계안, 그 뒤는 변경 내용', () => {

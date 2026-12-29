@@ -173,14 +173,15 @@ describe('프롬프트', () => {
     );
     expect(text).toContain(`\n--- 이슈 코멘트 ---\n- 첫 코멘트\n- ${'x'.repeat(800)}…\n`);
     expect(text).toContain(
-      '\n\n--- 출력 형식 (이 형식 그대로, 전체 2000자 이내) ---\n## 작업 유형\n(feature | fix | refactor | doc | hotfix 중 하나만 첫 단어로',
+      "\n\n--- 출력 형식 (이 형식 그대로. '## 한눈에' 는 항상 쓰고, 나머지 절은 합쳐서 2000자 이내) ---\n## 작업 유형\n(feature | fix | refactor | doc | hotfix 중 하나만 첫 단어로",
     );
     expect(text).toContain(
       '{유형}/{이슈번호},\n 보통 작업은 프로젝트의 개발 브랜치에서 분기해 개발 브랜치로 PR, hotfix 만 배포 브랜치에서',
     );
     expect(text).toContain('## 확인 필요\n(이슈가 불명확해, 사용자의 답에 따라 이 수정이 달라지는 점만. 없으면 "없음".\n');
-    expect(text.endsWith("이 이슈 밖의 다른 문제는 묻지 말고 '## 영향/위험' 에 적기)\n")).toBe(true);
-    for (const title of ['## 원인', '## 수정 설계', '## 영향/위험', '## 검증 방법']) {
+    expect(text).toContain("이 이슈 밖의 다른 문제는 묻지 말고 '## 영향/위험' 에 적기.\n");
+    expect(text.endsWith('- 다른 선택지 | 고르면 어떻게 되는지\n')).toBe(true);
+    for (const title of ['## 원인', '## 수정 설계', '## 영향/위험', '## 검증 방법', '## 한눈에']) {
       expect(text).toContain(`\n${title}\n`);
     }
     // 본문·코멘트가 없을 때

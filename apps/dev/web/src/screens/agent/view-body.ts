@@ -1,4 +1,5 @@
 import type { IssueSessionView } from '@api/agent.ts';
+import { type DesignGlance, type DesignQuestion, glanceOf, questionsOf, typeName } from '@forgestead/ui/design/brief.ts';
 
 import { isActive, PR_STATES, stateName } from './view-base.ts';
 import type { RiderView, StepView } from './view-steps.ts';
@@ -104,11 +105,18 @@ export interface DesignView {
   readonly lead: string;
   /** 사용자에게 묻는 것(「없음」이면 '') */
   readonly questions: string;
+  /** 묻는 것을 선택지로 읽은 것. 모양이 다르면 null 이고 `questions` 를 글로 보인다 */
+  readonly choices: readonly DesignQuestion[] | null;
+  /** 표와 그림으로 보일 「한눈에」. 없거나 읽지 못하면 null 이고 `lead` 를 본문으로 보인다 */
+  readonly glance: DesignGlance | null;
+  /** 작업 유형의 이름(기능 추가, 버그 수정) */
+  readonly type: string | null;
   /** 접어 두는 것: 원인, 검증 방법, 작업 유형, 근거 문서 */
   readonly folded: readonly DocSection[];
 }
 
 const LEAD_ORDER = [/수정 설계/, /영향|위험/];
+const GLANCE = '한눈에';
 const FOLDED = /^(작업 유형|원인|검증 방법|근거 문서)/;
 
 /** 설계안을 읽는 순서로 나눈다. 정해진 틀(`## 수정 설계`)이 아니면 쓰인 그대로 다 보인다. 어떤 절도 빠뜨리지 않는다. */
@@ -119,9 +127,13 @@ export function designView(src: string): DesignView {
     .map((x) => x.body)
     .filter((b) => b !== '' && !/^[-*\s]*없음[.\s]*$/.test(b))
     .join('\n\n');
-  const rest = all.filter((x) => !ask.includes(x));
+  const at = all.find((x) => x.title === GLANCE);
+  const glance = at === undefined ? null : glanceOf(at.body);
+  const type = typeName(all.find((x) => x.title === '작업 유형')?.body ?? '');
+  const extra = { questions, choices: questions === '' ? null : questionsOf(questions), glance, type };
+  const rest = all.filter((x) => !ask.includes(x) && (glance === null || x !== at));
   if (!rest.some((x) => /수정 설계/.test(x.title))) {
-    return { lead: sectionsText(rest), questions, folded: [] };
+    return { ...extra, lead: sectionsText(rest), folded: [] };
   }
   const folded = rest.filter((x) => FOLDED.test(x.title));
   const rank = (x: DocSection) => {
@@ -129,8 +141,11 @@ export function designView(src: string): DesignView {
     return i < 0 ? LEAD_ORDER.length : i;
   };
   const lead = rest.filter((x) => !folded.includes(x)).sort((a, b) => rank(a) - rank(b));
-  return { lead: sectionsText(lead), questions, folded };
+  return { ...extra, lead: sectionsText(lead), folded };
 }
+
+/** 화면만 쓰는 「한눈에」를 뺀 설계안(다른 곳에 글로 넘길 때) */
+export const withoutGlance = (src: string): string => sectionsText(docSections(src).filter((x) => x.title !== GLANCE));
 
 /** 변경 요약: 커밋 메시지와 작업 세션이 스스로 확인한 결과는 접어 둔다. */
 export function summaryView(src: string): { readonly lead: string; readonly folded: readonly DocSection[] } {

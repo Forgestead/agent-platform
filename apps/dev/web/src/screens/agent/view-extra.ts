@@ -3,6 +3,7 @@ import type { IssueEventView } from '@api/common.ts';
 import type { RepoListItem } from '@api/settings.ts';
 
 import { repoName, stateName } from './view-base.ts';
+import { withoutGlance } from './view-body.ts';
 
 /** 에이전트 화면의 계산: 서브 에이전트, 작업 공간으로, GitHub 이슈 고르기, 보기 설정(순수 함수, 시험한다). */
 
@@ -75,7 +76,7 @@ export function workspaceDraft(s: IssueSessionView): { readonly text: string; re
     `상태: ${stateName(s.state)}` +
     (s.branchName ? `\n브랜치: ${s.branchName}` : '') +
     (s.prUrl ? `\nPR: ${s.prUrl}` : '') +
-    clip('설계안', s.designText, 7000) +
+    clip('설계안', withoutGlance(s.designText ?? ''), 7000) +
     clip('변경 요약', s.changeSummary, 5000) +
     clip('검증 결과', s.verifyResult, 4000);
   return { text, from: `이슈 ${repoName(s.projectPath)}#${s.issueNumber} 기록`, session: s.id };

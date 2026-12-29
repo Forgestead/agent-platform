@@ -281,3 +281,87 @@ test('작업에서 연 코드 대화: 보낸 요청에 세션이 붙고, 작업�
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+const GLANCE_DESIGN = `## 작업 유형
+feature — 주문 목록에 기간 조회를 더합니다.
+## 원인
+기능이 없습니다.
+## 수정 설계
+1. \`OrderMapper.xml\`에 기간 조건을 더합니다.
+## 영향/위험
+- 기존 조회 결과는 그대로입니다.
+## 검증 방법
+- \`./gradlew test\`
+## 한눈에
+### 결론
+주문 목록에서 기간을 골라 필요한 주문만 볼 수 있게 합니다.
+### 달라지는 점
+- 보이는 주문 | 최근 100건만 | 고른 기간의 주문 전체
+- 기간 선택 | 없음 | 오늘, 7일, 30일, 직접 입력
+- 화면 주소 | \`/orders\` | \`/orders?from=…&to=…\`로 공유 가능
+### 화면: 주문 목록
+- 위 | 기간 선택 (새로) | 버튼 | 오늘, 7일, 30일, 직접 입력
+- 왼쪽 | 상태 필터 | 목록 | 결제 완료, 배송 중, 취소
+- 가운데 | 주문 표 | 표 | 주문 번호, 고객, 금액, 상태
+- 오른쪽 | 기간 합계 (새로) | 차트 | 일별 주문 수
+### 흐름
+- 기간 선택 | OrderList.vue | 수정
+- 조회 요청 | GET /api/orders | 수정
+- 기간 검사 | OrderPeriod | 새로
+- 주문 조회 | OrderMapper.xml | 수정
+### 바뀌는 파일
+- 서버 | OrderPeriod.java | 새로 | 시작일과 종료일을 검사합니다
+- 서버 | OrderMapper.xml | 수정 | 기간 조건을 더합니다
+- 화면 | src/views/OrderList.vue | 수정 | 기간 선택과 합계를 보여 줍니다
+### 주의할 점
+- 기간이 길면 응답이 커질 수 있어 1년까지만 받습니다.
+## 확인 필요
+### 종료일의 주문도 포함할까요?
+사용자는 보통 종료일까지 포함한다고 생각합니다.
+- 포함하기 (추천) | 종료일 23시 59분까지의 주문이 나옵니다
+- 제외하기 | 종료일 0시 전까지의 주문만 나옵니다`;
+
+// The design as tables, a sketch and choices. The approval request is faked (page.route): nothing starts.
+test('설계안을 한눈에: 결론, 정할 것, 표와 스케치를 먼저 보이고, 고른 답을 승인과 함께 보낸다', { tag: ['@task:T-033'] }, async ({ page, request }, testInfo) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const { sessions } = await (await request.get('/api/agent/overview')).json();
+  const sid = sessions.find((s: { state: string }) => s.state === 'DESIGN_WAIT').id as number;
+  await page.route(new RegExp(`/api/agent/sessions/${sid}(\\?|$)`), async (r) => {
+    const j = await (await r.fetch()).json();
+    return r.fulfill({ json: { ...j, session: { ...j.session, designText: GLANCE_DESIGN } } });
+  });
+  let sent = new URLSearchParams();
+  await page.route('**/api/issues-reply', (r) => {
+    sent = new URLSearchParams(r.request().postData() ?? '');
+    return r.fulfill({ json: { result: '답변을 전달했습니다' } });
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const ui = await openScreen(page, `/agent#s=${sid}`);
+  const design = ui.locator('#design');
+  await expect(design.locator('.dz-top')).toContainText('기간을 골라');
+  await expect(design.locator('.dz-top li')).toHaveText(['기능 추가', '새 파일 1개', '수정할 파일 2개']);
+  await expect(design.locator('.dz-diff tbody tr')).toHaveCount(3);
+  await expect(design.locator('.dz-flow > li')).toHaveCount(4);
+  await expect(design.locator('.fold > summary')).toHaveText(['바뀌는 파일 3개', '단계별 자세한 설계', '영향/위험', '작업 유형', '원인', '검증 방법']);
+  await expect(design).not.toContainText('| 새로 |');
+  await expect(ui.locator('#aAsk')).toHaveCount(0);
+  await expect(design.getByRole('radio', { name: /포함하기/ })).toBeChecked();
+  await expectNoOverflow(ui);
+  await shot(page, testInfo, 'design-glance-1440');
+  for (const w of [1024, 390]) {
+    await page.setViewportSize({ width: w, height: 900 });
+    await expectNoOverflow(ui);
+    await shot(page, testInfo, `design-glance-${w}`);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await design.getByRole('radio', { name: /제외하기/ }).check();
+  await design.locator('.fold > summary').first().click();
+  await expect(design.locator('.dz-files li')).toHaveCount(3);
+  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+  await shot(page, testInfo, 'design-glance-dark');
+  await ui.locator('#btnApprove').click();
+  await expect.poll(() => sent.get('text')).toBe('진행');
+  expect(sent.get('note')).toBe('확인 필요에 대한 답:\n- 종료일의 주문도 포함할까요? → 제외하기');
+  expect(errors).toEqual([]);
+});

@@ -90,6 +90,7 @@ import {
   shortSha,
   splitSessionRef,
   uniqueBranch,
+  withoutGlance,
 } from '../src/issue/texts.ts';
 import { issueLevel } from '../src/notify/notifications.ts';
 
@@ -309,6 +310,14 @@ describe('글 도우미', () => {
     expect(abbreviate('abcdef', 3)).toBe('abc…');
     expect(abbreviate('abc', 3)).toBe('abc');
     expect(abbreviate(null, 3)).toBe('');
+  });
+
+  test('「한눈에」는 화면만 쓴다: 리뷰어와 알림에 넘길 때 뺀다', () => {
+    const d = '## 원인\nA\n## 한눈에\n### 결론\n고칩니다\n### 흐름\n- a | b | 새로\n## 확인 필요\n없음';
+    expect(withoutGlance(d)).toBe('## 원인\nA\n## 확인 필요\n없음');
+    expect(withoutGlance('## 원인\nA\n## 한눈에\n### 결론\nx')).toBe('## 원인\nA');
+    expect(withoutGlance('## 원인\nA')).toBe('## 원인\nA');
+    expect(designNeedsNoConfirm(d)).toBe(true);
   });
 
   test('설계 확인을 넘겨도 되는지: 「## 확인 필요」가 있고 비었거나 「없음」뿐', () => {

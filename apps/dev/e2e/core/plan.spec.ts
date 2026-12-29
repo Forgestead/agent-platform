@@ -125,7 +125,7 @@ test('TC-057 계획: 목표를 나누고, 고쳐서 승인하고, 멈춘 계획�
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await shot(page, testInfo, 'paused-narrow');
   await screen.getByRole('button', { name: '이어서 진행' }).click();
-  await expect(screen.getByRole('button', { name: '일시정지' })).toBeVisible();
+  await expect(screen.getByRole('button', { name: '일시정지', exact: true })).toBeVisible();
   // The overview shows the plan too.
   await openScreen(page, '/home');
   await expect(page.locator('#homePlanCard').getByText('주문 목록 개선')).toBeVisible();

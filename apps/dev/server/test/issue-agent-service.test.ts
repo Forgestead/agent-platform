@@ -291,6 +291,18 @@ describe('이슈 에이전트: 확인 답변', () => {
     expect(h.git.pushed).toEqual([]);
   });
 
+  test('설계 확인에서 고른 답은 설계 피드백에도 함께 가고, 「중단」 같은 명령은 그대로 명령이다', async () => {
+    const h = setup();
+    await toDesignWait(h);
+    h.agent.script.push(result(DESIGN));
+    h.service.injectReply('쉽게 써 줘', 1, '- 숨길까요? → 숨기기');
+    await h.settle();
+    expect(h.agent.requests[1]!.prompt).toStartWith('사용자 피드백:\n쉽게 써 줘\n\n- 숨길까요? → 숨기기\n\n');
+    h.service.injectReply('중단', 1, '- 숨길까요? → 숨기기');
+    await h.settle();
+    expect(h.session(1).state).toBe('ABORTED');
+  });
+
   test('화면의 「진행」+ 코멘트: 설계 확인에서는 추가 지시, 리뷰 확인에서는 푸시하지 않고 추가 수정', async () => {
     const h = setup();
     await toDesignWait(h);

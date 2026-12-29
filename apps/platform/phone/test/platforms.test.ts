@@ -140,9 +140,24 @@ describe('개발', () => {
     expect(b.main.map((p) => p.title)).toEqual(['수정 설계']);
     expect(b.rest[0]!.body).toContain('## 주석');
     expect([b.rest.map((p) => p.title), kindOf(text)]).toEqual([['원인', '검증 방법'], 'fix']);
+    const v = briefOf(
+      'design',
+      '## 작업 유형\nfeature — x\n## 수정 설계\n1\n## 한눈에\n### 결론\n만듭니다\n### 달라지는 점\n- a | b | c\n## 확인 필요\n### 숨길까요?\n- 숨기기 (추천) | 1\n- 보이기 | 2',
+    );
+    expect(v.glance?.conclusion).toBe('만듭니다');
+    expect(v.choices).toHaveLength(1);
+    expect(v.rest).toEqual([]);
+    expect(b.glance).toBeNull();
+    expect(b.choices).toBeNull();
     expect(briefOf('design', '## 원인\n이유\n## 확인 필요\n- 없음').ask).toBeNull();
     // 모양이 다른 글은 줄이지 않고 그대로 보인다
-    expect(briefOf('design', '그냥 글')).toEqual({ ask: null, main: [{ title: '', body: '그냥 글' }], rest: [] });
+    expect(briefOf('design', '그냥 글')).toEqual({
+      ask: null,
+      main: [{ title: '', body: '그냥 글' }],
+      rest: [],
+      glance: null,
+      choices: null,
+    });
     expect(briefOf('review', null).main).toEqual([]);
   });
 

@@ -35,6 +35,7 @@ const record: EvalRun = {
   seconds,
   ...sumTokens(log.map((e) => e.message)),
 };
+console.log(`--- 설계안\n${ending.session?.designText ?? ''}\n---`);
 console.log(`--- 활동\n${log.map((e) => e.message ?? '').join('\n')}\n---`);
 for (const e of log.filter((x) => x.message?.startsWith('✅ 검증') === true || x.message?.startsWith(VERIFY_FAILED) === true)) {
   console.log(`--- ${e.message}\n${(await api('GET', `/api/agent/events/${e.id}`)).detail ?? ''}\n---`);

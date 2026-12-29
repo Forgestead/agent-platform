@@ -7,7 +7,7 @@ import type { AgentContext } from './agent-context.ts';
 import { ERROR, GIT, INFO, REPLY, STATE } from './event-bus.ts';
 import { messageOf, PFX } from './pr-shared.ts';
 import { ABORTED, ANALYZING, DESIGN_WAIT, FIXING, type IssueSession, NEW, PREPARING, READY, sessionRef } from './session.ts';
-import { abbreviate, askDesign, designNeedsNoConfirm, feedbackTypeLine, parseWorkType } from './texts.ts';
+import { abbreviate, askDesign, designNeedsNoConfirm, feedbackTypeLine, parseWorkType, withoutGlance } from './texts.ts';
 
 /** 분석과 설계: 원인 분석, 선분석, 설계안 보여 주기, 피드백으로 다시 설계. */
 export class AgentAnalyze {
@@ -261,7 +261,7 @@ export class AgentAnalyze {
     const tail = auto
       ? `확인할 점이 없어 바로 수정을 시작합니다(설정 → 이슈 자동화). 멈추려면 ${this.#c.dashboardUrl(s)}에서 「중단」.`
       : askDesign();
-    return `${head}\n\n${design}\n\n${await this.#branchPlan(s, auto)}\n\n${tail}`;
+    return `${head}\n\n${withoutGlance(design)}\n\n${await this.#branchPlan(s, auto)}\n\n${tail}`;
   }
 
   /** 승인할 때 확인할 브랜치 계획(컨벤션). hotfix 는 배포 브랜치 기준과, 분석과 기준이 다르면 다시 받는다는 것을 적는다. */
@@ -292,7 +292,7 @@ export class AgentAnalyze {
       `설계 수정 ${s.feedbackRounds}`,
       true,
       this.#c.config.analyzeTools,
-      `사용자 피드백:\n${feedback}\n\n피드백을 반영해 설계안을 수정하고, 같은 출력 형식(## 작업 유형 / ## 원인 / ## 수정 설계 / ## 영향/위험 / ## 검증 방법 / ${hasSources ? '## 근거 문서 / ' : ''}## 확인 필요)으로 전체를 다시 작성하세요. ` +
+      `사용자 피드백:\n${feedback}\n\n피드백을 반영해 설계안을 수정하고, 같은 출력 형식(## 작업 유형 / ## 원인 / ## 수정 설계 / ## 영향/위험 / ## 검증 방법 / ${hasSources ? '## 근거 문서 / ' : ''}## 한눈에 / ## 확인 필요. '### ' 제목과 칸도 그대로)으로 전체를 다시 작성하세요. ` +
         "피드백이 질문이면 먼저 '## 답변' 절에 답한 뒤 설계안을 이어서 쓰세요. 코드는 아직 수정하지 마세요.",
       false,
     );
@@ -306,7 +306,7 @@ export class AgentAnalyze {
     sessions.update(s);
     this.#c.toWait(s, DESIGN_WAIT);
     this.#c.notifyWait(
-      `${PFX}설계안(수정 ${s.feedbackRounds}) ${sessionRef(s)}\n\n${r.text}\n\n${await this.#branchPlan(s)}\n\n${askDesign()}`,
+      `${PFX}설계안(수정 ${s.feedbackRounds}) ${sessionRef(s)}\n\n${withoutGlance(r.text)}\n\n${await this.#branchPlan(s)}\n\n${askDesign()}`,
     );
   }
 
