@@ -1,3 +1,5 @@
+import { type DesignGlance, type DesignQuestion, glanceOf, questionsOf, typeName } from '@forgestead/ui/design/brief.ts';
+
 import type { Tone } from './format.ts';
 import { clip } from './format.ts';
 import { href } from './route.ts';
@@ -348,6 +350,10 @@ export interface SessionBrief {
   /** 접지 않고 보일 핵심 */
   readonly main: readonly Part[];
   readonly rest: readonly Part[];
+  /** 표와 그림으로 보일 설계의 「한눈에」(dev 3.37.0 부터). 없거나 읽지 못하면 null 이고 `main` 을 글로 보인다 */
+  readonly glance: DesignGlance | null;
+  /** 답해야 할 것을 선택지로 읽은 것. 모양이 다르면 null 이고 `ask` 를 글로 보인다 */
+  readonly choices: readonly DesignQuestion[] | null;
 }
 
 const NOTHING = /^[-*\s]*(없음|없습니다|해당 없음)[.\s]*$/;
@@ -363,18 +369,34 @@ export const kindOf = (design: string | null): string =>
     .find((p) => p.title === KIND)
     ?.body.split('\n')[0] ?? '';
 
+/** 작업 유형을 사람이 읽는 말로. 모르는 말이면 쓰인 그대로 */
+export const kindName = (design: string | null): string => typeName(kindOf(design)) ?? kindOf(design);
+
+const GLANCE = '한눈에';
+
 /** 정해진 제목이 하나도 없으면(옛 글이거나 모양이 다르면) 글 전체를 그대로 보인다 */
 export function briefOf(step: 'design' | 'review', text: string | null): SessionBrief {
   const parts = partsOf(text ?? '');
   const ask = parts.find((p) => p.title.startsWith('확인 필요')) ?? null;
+  const at = step === 'design' ? parts.find((p) => p.title === GLANCE) : undefined;
+  const glance = at === undefined ? null : glanceOf(at.body);
   const main = MAIN[step].flatMap((t) => parts.filter((p) => p.title.startsWith(t)));
   if (main.length === 0 && ask === null) {
-    return { ask: null, main: (text ?? '').trim() === '' ? [] : [{ title: '', body: text!.trim() }], rest: [] };
+    return {
+      ask: null,
+      main: (text ?? '').trim() === '' ? [] : [{ title: '', body: text!.trim() }],
+      rest: [],
+      glance: null,
+      choices: null,
+    };
   }
+  const asked = ask === null || NOTHING.test(ask.body) ? null : ask.body;
   return {
-    ask: ask === null || NOTHING.test(ask.body) ? null : ask.body,
+    ask: asked,
     main,
-    rest: parts.filter((p) => p !== ask && p.title !== KIND && !main.includes(p)),
+    rest: parts.filter((p) => p !== ask && p.title !== KIND && !main.includes(p) && (glance === null || p !== at)),
+    glance,
+    choices: asked === null || step !== 'design' ? null : questionsOf(asked),
   };
 }
 

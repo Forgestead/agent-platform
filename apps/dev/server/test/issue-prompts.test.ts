@@ -129,7 +129,8 @@ describe('참고 문서가 있는 분석', () => {
     };
     const p = prompts.analyzePrompt(is, [], { docs: true });
     expect(p.indexOf('\n## 근거 문서\n')).toBeGreaterThan(p.indexOf('\n## 검증 방법\n'));
-    expect(p.indexOf('\n## 확인 필요\n')).toBeGreaterThan(p.indexOf('\n## 근거 문서\n'));
+    expect(p.indexOf('\n## 한눈에\n')).toBeGreaterThan(p.indexOf('\n## 근거 문서\n'));
+    expect(p.indexOf('\n## 확인 필요\n')).toBeGreaterThan(p.indexOf('\n## 한눈에\n'));
     expect(prompts.analyzePrompt(is, [])).not.toContain('근거 문서');
     expect(p).not.toContain('공식 문서');
     expect(prompts.analyzePrompt(is, [], { lookup: true })).toContain('## 근거 문서\n(조회해서 설계에 반영한 공식 문서의');

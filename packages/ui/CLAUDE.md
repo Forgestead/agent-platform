@@ -13,6 +13,7 @@
 | `src/HourRangeSelect.tsx`, `src/hours.ts` | 자동 진행의 시간대 고르기 | 개발, 연구, 영상 |
 | `src/AutoLimitFields.tsx` | 자동 진행의 시간대와 하루 한도 | 개발, 영상 |
 | `src/send/`, `src/styles/send.css` | 다른 플랫폼으로 보내기 단추와 창 | 연구, 영상 |
+| `src/design/`, `src/styles/design.css` | 설계안의 「한눈에」(결론, 정할 것, 표, 화면 스케치, 흐름) | 개발, 모바일 |
 | `src/md-lite.ts` | 작은 마크다운 | 연구, 영상 |
 
 개발은 관리 서버의 API 모양(2초마다 묻기, 응답 칸 이름)과 답변 마크다운이 달라 그 둘은 자기 것을 쓴다.

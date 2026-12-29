@@ -21,6 +21,7 @@ export function ActionCard({
   reviews,
   ready,
   questions,
+  answers,
   actions,
   onTalk,
 }: {
@@ -30,6 +31,8 @@ export function ActionCard({
   readonly ready: boolean;
   /** 설계안의 「확인 필요」(마크다운). 설계 확인 대기에만 보인다 */
   readonly questions: string;
+  /** 본문의 「정할 것」에서 고른 답. 승인하거나 설계를 다시 요청할 때 함께 보낸다 */
+  readonly answers: string;
   readonly actions: DetailActions;
   /** 「대화」 탭을 연다 */
   readonly onTalk: () => void;
@@ -70,11 +73,14 @@ export function ActionCard({
     }, AFTER_ACTION_MS);
   };
   /** 진행: 입력칸에 쓴 글이 있으면 함께(설계 확인 → 추가 지시, 리뷰 확인 → 푸시하지 않고 그 내용부터 반영) */
-  const approve = () => void reply('진행', note.trim() || undefined);
+  const approve = () => {
+    const all = s.state === 'DESIGN_WAIT' ? [answers, note.trim()] : [note.trim()];
+    void reply('진행', all.filter((x) => x !== '').join('\n\n') || undefined);
+  };
   const feedback = () => {
     const t = note.trim();
     if (t !== '') {
-      void reply(t, undefined);
+      void reply(t, s.state === 'DESIGN_WAIT' && answers !== '' ? answers : undefined);
     }
   };
   /** 병합: 보여 준 head SHA 를 함께 보낸다 — 그 사이 head 가 바뀌었으면 서버가 거부한다(§1-4). */
@@ -107,7 +113,8 @@ export function ActionCard({
   if (s.state === 'DESIGN_WAIT') {
     q = (
       <>
-        <b>설계안을 확인해 주세요.</b> 승인하면 이 설계대로 코드를 수정합니다. 입력한 내용은 추가 지시로 함께 전달됩니다.
+        <b>설계안을 확인해 주세요.</b> 승인하면 이 설계대로 코드를 수정합니다.{' '}
+        {answers === '' ? '입력한 내용은' : '선택한 답과 입력한 내용은'} 추가 지시로 함께 전달됩니다.
       </>
     );
   } else if (s.state === 'REVIEW_WAIT') {

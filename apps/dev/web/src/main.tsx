@@ -3,6 +3,7 @@ import '@forgestead/ui/styles/topbar.css';
 import './styles/ui.css';
 import '@forgestead/ui/styles/platform-switch.css';
 import '@forgestead/ui/styles/settings.css';
+import '@forgestead/ui/styles/design.css';
 import './styles/screens.css';
 
 import { screenOf } from '@api/screens.ts';

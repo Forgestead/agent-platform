@@ -69,8 +69,9 @@ export class AgentReply {
     }
     const expected = s.state;
     const generation = this.#c.waitGeneration(id);
-    // 코멘트는 승인(진행)일 때만 따로 다룬다 — 그 외 답변은 본문 자체가 피드백이다
-    const extra = note === null || note.trim() === '' || !APPROVE.has(norm(reply)) ? null : note.trim();
+    // 코멘트는 승인(진행)과 설계 확인(화면에서 고른 답)에서만 따로 다룬다 — 그 외 답변은 본문 자체가 피드백이다
+    const takes = s.state === DESIGN_WAIT || APPROVE.has(norm(reply));
+    const extra = note === null || note.trim() === '' || !takes ? null : note.trim();
     const shown = extra === null ? reply : `${reply} + 코멘트: ${extra}`;
     log.info(`이슈 ${sessionRef(s)} 답변 주입(관리 API)`);
     events.emit(id, REPLY, `모니터 답변: ${abbreviate(shown, 200)}`, shown);
@@ -78,7 +79,7 @@ export class AgentReply {
     return `${sessionRef(s)}에 답변을 전달했습니다: ${abbreviate(shown, 80)}`; // 화면이 「전달했습니다」로 성공을 가린다(화면 계약)
   }
 
-  /** `note`: 「진행」과 함께 온 코멘트(없으면 null) — `injectReply` 참고. */
+  /** `note`: 「진행」이나 설계 피드백과 함께 온 코멘트(없으면 null) — `injectReply` 참고. */
   async handleReply(
     id: number,
     reply: string,
@@ -171,7 +172,7 @@ export class AgentReply {
         if (approve) {
           await this.#c.fix.fix(s, null, note);
         } else {
-          await this.#c.analyze.reviseDesign(s, raw);
+          await this.#c.analyze.reviseDesign(s, note === null ? raw : `${raw}\n\n${note}`);
         }
       } else if (approve && note !== null) {
         // 코멘트가 붙은 진행: 반영되지 않은 요청을 둔 채 푸시하지 않는다 → 추가 수정·검증 뒤 다시 리뷰 확인

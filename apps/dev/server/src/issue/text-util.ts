@@ -29,6 +29,11 @@ export function designNeedsNoConfirm(design: string | null | undefined): boolean
   return body !== null && /^[\s.-]*(?:없음)?[\s.-]*$/.test(body);
 }
 
+/** 화면만 쓰는 `## 한눈에` 절을 뺀 설계안. 리뷰어와 알림에는 같은 내용이 두 번 가지 않게 한다. */
+export function withoutGlance(design: string): string {
+  return design.replace(/^##\s*한눈에\s*$[\s\S]*?(?=^##\s|(?![\s\S]))/m, '').trim();
+}
+
 /** `## 제목` 절의 본문(없으면 글 전체). */
 export function section(text: string | null | undefined, title: string): string {
   if (text == null) {

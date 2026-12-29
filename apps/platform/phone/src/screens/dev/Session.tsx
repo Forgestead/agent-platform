@@ -1,3 +1,5 @@
+import { answersText } from '@forgestead/ui/design/brief.ts';
+import { FilesTable, GlanceBody, GlanceTop, Questions } from '@forgestead/ui/design/DesignGlance.tsx';
 import { useState } from 'react';
 
 import {
@@ -5,13 +7,14 @@ import {
   briefOf,
   type DevSession,
   type DevSessionDetail,
-  kindOf,
+  kindName,
   mergeOf,
   openReview,
   type Part,
   type PlanList,
   type PlanRow,
   replyDelivered,
+  type SessionBrief,
   type SessionChat,
   sessionRef,
   type SessionStep,
@@ -36,11 +39,15 @@ import { useDevDetail } from './detail.ts';
 
 const TAGS: Readonly<Record<SessionStep, string>> = { design: '설계 확인', review: '변경 확인', merge: '병합 확인' };
 
+/** 「정할 것」에서 고른 답(질문 번호 → 선택지 번호) */
+type Picks = Readonly<Record<number, number>>;
+
 /** 이슈 하나: 확인할 차례면 정할 것과 핵심만 먼저 보이고, 아래 단추로 정한다. 근거와 진행 기록은 접어 둔다 */
 export function SessionScreen({ id }: { readonly id: number }) {
   const hub = useHub();
   const events = useEvents(`session:${id}`);
   const detail = useDevDetail();
+  const [picked, setPicked] = useState<{ readonly of: string; readonly at: Picks }>({ of: '', at: {} });
   const poll = usePoll<DevSessionDetail>(
     `session:${id}`,
     async () => {
@@ -95,6 +102,11 @@ export function SessionScreen({ id }: { readonly id: number }) {
   };
   const s = poll.data?.session ?? null;
   const step = s === null ? null : stepOf(s);
+  // 고른 답은 그 설계안의 것이다. 설계를 다시 받으면 버린다
+  const of = s?.designText ?? '';
+  const picks = picked.of === of ? picked.at : {};
+  const choices = step === 'design' ? briefOf('design', of).choices : null;
+  const answers = choices === null ? '' : answersText(choices, picks);
   const open = s === null ? null : openReview(s, poll.data?.reviews);
   const busy = poll.data?.busy === true;
   const talk = chat.data?.items ?? [];
@@ -112,13 +124,15 @@ export function SessionScreen({ id }: { readonly id: number }) {
               <>
                 <Lead
                   tag={step === null ? '이슈' : TAGS[step]}
-                  place={kindOf(d.session.designText)}
+                  place={kindName(d.session.designText)}
                   title={d.session.issueTitle ?? '(제목 없음)'}
                 >
                   <Links s={d.session} plan={context.data?.plan ?? null} />
                 </Lead>
                 {d.session.lastError !== null && <Note tone="fail">{d.session.lastError}</Note>}
-                {step === 'design' && <Design text={d.session.designText} />}
+                {step === 'design' && (
+                  <Design text={d.session.designText} picks={picks} onPick={(q, o) => setPicked({ of, at: { ...picks, [q]: o } })} />
+                )}
                 {step === 'review' && (
                   <Review s={d.session}>
                     <Act
@@ -144,7 +158,7 @@ export function SessionScreen({ id }: { readonly id: number }) {
                 <Folds>
                   {step === null && d.session.designText !== null && (
                     <Fold title="설계">
-                      <Md text={d.session.designText} />
+                      <DesignText text={d.session.designText} />
                     </Fold>
                   )}
                   <Fold title="진행 기록" open={step === null && busy}>
@@ -205,11 +219,14 @@ export function SessionScreen({ id }: { readonly id: number }) {
             placeholder="질문의 답이나 바꿀 점"
             disabled={busy}
             sends={[
-              { label: '이 의견대로 진행', run: (text) => reply('의견을 반영해 진행합니다.', '진행', text) },
-              { label: '설계 다시 요청', run: (text) => reply('설계를 다시 요청했습니다.', text) },
+              {
+                label: '이 의견대로 진행',
+                run: (text) => reply('의견을 반영해 진행합니다.', '진행', [answers, text].filter((x) => x !== '').join('\n\n')),
+              },
+              { label: '설계 다시 요청', run: (text) => reply('설계를 다시 요청했습니다.', text, answers === '' ? undefined : answers) },
             ]}
           />
-          <Act kind="main" disabled={busy} run={() => reply('개발을 시작합니다.', '진행')}>
+          <Act kind="main" disabled={busy} run={() => reply('개발을 시작합니다.', '진행', answers === '' ? undefined : answers)}>
             승인하고 개발 시작
           </Act>
         </Foot>
@@ -303,19 +320,70 @@ const Rest = ({ parts }: { readonly parts: readonly Part[] }) =>
     </Fold>
   ));
 
-function Design({ text }: { readonly text: string | null }) {
-  const { ask, main, rest } = briefOf('design', text);
+/** 설계안의 표와 그림, 접어 둔 글. 「한눈에」가 없으면 수정 설계와 영향을 글로 보인다 */
+function DesignDoc({ b }: { readonly b: SessionBrief }) {
+  if (b.glance === null) {
+    return (
+      <>
+        <Parts parts={b.main} />
+        <Folds>
+          <Rest parts={b.rest} />
+        </Folds>
+      </>
+    );
+  }
+  const { files, rest } = b.glance;
   return (
     <>
-      {ask !== null && (
+      <GlanceBody g={b.glance} />
+      <Parts parts={rest} />
+      <Folds>
+        {files.length > 0 && (
+          <Fold title={`바뀌는 파일 ${files.length}개`}>
+            <FilesTable files={files} />
+          </Fold>
+        )}
+        <Rest parts={[...b.main, ...b.rest].map((p) => (p.title === '수정 설계' ? { ...p, title: '단계별 자세한 설계' } : p))} />
+      </Folds>
+    </>
+  );
+}
+
+/** 확인이 끝난 설계(접은 자리에서 편다) */
+function DesignText({ text }: { readonly text: string }) {
+  const b = briefOf('design', text);
+  return b.glance === null ? (
+    <Md text={text} />
+  ) : (
+    <>
+      <GlanceTop g={b.glance} type={null} />
+      <DesignDoc b={b} />
+      {b.ask !== null && <Parts parts={[{ title: '확인 필요', body: b.ask }]} />}
+    </>
+  );
+}
+
+function Design({
+  text,
+  picks,
+  onPick,
+}: {
+  readonly text: string | null;
+  readonly picks: Picks;
+  readonly onPick: (question: number, option: number) => void;
+}) {
+  const b = briefOf('design', text);
+  const { ask, choices } = b;
+  return (
+    <>
+      {b.glance !== null && <GlanceTop g={b.glance} type={null} />}
+      {choices !== null && <Questions list={choices} picks={picks} onPick={onPick} name="ask" />}
+      {ask !== null && choices === null && (
         <Callout kind="wait" title="답이 필요합니다">
           <Md text={ask} />
         </Callout>
       )}
-      <Parts parts={main} />
-      <Folds>
-        <Rest parts={rest} />
-      </Folds>
+      <DesignDoc b={b} />
     </>
   );
 }

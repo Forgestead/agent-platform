@@ -10,6 +10,7 @@ import type { VerifyConfig } from '../config/issue.ts';
 import type { Library } from '../skill/libraries.ts';
 import { type IssueSession, sessionRef } from './session.ts';
 import { syntaxChecks } from './syntax-check.ts';
+import { withoutGlance } from './text-util.ts';
 import { abbreviate, type Check, indent, isBlank, report, VERIFY_FAILED } from './verify-report.ts';
 
 /**
@@ -277,7 +278,7 @@ export class VerifyService {
       sb += `${abbreviate(issueDescription, 4000)}\n`;
     }
     if (!isBlank(s.designText)) {
-      sb += `\n## 승인된 설계안\n${abbreviate(s.designText, 4000)}\n`;
+      sb += `\n## 승인된 설계안\n${abbreviate(withoutGlance(s.designText ?? ''), 4000)}\n`;
     }
     if (!isBlank(s.changeSummary)) {
       sb += `\n## 수정 세션의 보고(검증 대상 — 그대로 믿지 말 것)\n${abbreviate(s.changeSummary, 3000)}\n`;

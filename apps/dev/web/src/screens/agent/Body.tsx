@@ -1,24 +1,41 @@
 import type { IssueSessionView } from '@api/agent.ts';
+import { FilesTable, GlanceBody, GlanceTop, Questions } from '@forgestead/ui/design/DesignGlance.tsx';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 
 import { api } from '../../lib/api.ts';
 import { type DiffFile, parseDiff } from './diff.ts';
 import { mdCached, verifyMdCached } from './md.ts';
-import { ciLabel, designView, type DocSection, sectionsText, summaryView, verifyRows } from './view.ts';
+import { ciLabel, type DesignView, designView, type DocSection, docSections, sectionsText, summaryView, verifyRows } from './view.ts';
 
 /**
  * 작업 화면의 본문: 설계 단계와 개발 중에는 설계안, 그 뒤에는 변경 내용. 어느 쪽이든 나머지 문서는 아래에 접어 둔다.
  * 글은 서버가 준 그대로이고 `md.ts` 가 모든 글을 이스케이프한다.
  */
 
-/** 설계안 본문. 「확인 필요」는 설계 확인 대기면 옆의 확인 카드가 보인다(`asks` = false). */
-export function DesignBody({ s, asks }: { readonly s: IssueSessionView; readonly asks: boolean }) {
+/** 설계 확인 대기에서 고른 답(질문 번호 → 선택지 번호) */
+export type Picks = Readonly<Record<number, number>>;
+
+/**
+ * 설계안 본문. 묻는 것은 설계 확인 대기에서만 고를 수 있다. 선택지로 읽지 못한 「확인 필요」는 대기 중이면 옆의 확인 카드가,
+ * 아니면 본문이 글로 보인다.
+ */
+export function DesignBody({
+  s,
+  picks,
+  onPick,
+}: {
+  readonly s: IssueSessionView;
+  readonly picks: Picks;
+  readonly onPick: (question: number, option: number) => void;
+}) {
   const v = useMemo(() => designView(s.designText ?? ''), [s.designText]);
+  const waiting = s.state === 'DESIGN_WAIT';
   return (
     <div className="readbody" id="design">
-      <Doc text={v.lead} />
-      {asks && v.questions !== '' ? <Doc text={sectionsText([{ title: '확인 필요', body: v.questions }])} /> : null}
-      <Folds list={v.folded} />
+      {v.glance !== null ? <GlanceTop g={v.glance} type={v.type} /> : null}
+      {waiting && v.choices !== null ? <Questions list={v.choices} picks={picks} onPick={onPick} name={`ask-${s.id}`} /> : null}
+      <DesignDoc v={v} />
+      {!waiting && v.questions !== '' ? <Doc text={sectionsText([{ title: '확인 필요', body: v.questions }])} /> : null}
       {s.changeSummary ? (
         <Fold title="이전 변경 요약">
           <Doc text={s.changeSummary} />
@@ -29,11 +46,38 @@ export function DesignBody({ s, asks }: { readonly s: IssueSessionView; readonly
   );
 }
 
+/** 「한눈에」가 있으면 표와 그림을 보이고 글은 모두 접는다. 없으면 수정 설계와 영향을 글로 보인다. */
+function DesignDoc({ v }: { readonly v: DesignView }) {
+  if (v.glance === null) {
+    return (
+      <>
+        <Doc text={v.lead} />
+        <Folds list={v.folded} />
+      </>
+    );
+  }
+  const { files, rest } = v.glance;
+  return (
+    <>
+      <GlanceBody g={v.glance} />
+      {rest.length > 0 ? <Doc text={sectionsText(rest)} /> : null}
+      {files.length > 0 ? (
+        <Fold title={`바뀌는 파일 ${files.length}개`}>
+          <FilesTable files={files} />
+        </Fold>
+      ) : null}
+      <Folds list={docSections(v.lead).map((x) => (x.title === '수정 설계' ? { ...x, title: '단계별 자세한 설계' } : x))} />
+      <Folds list={v.folded} />
+    </>
+  );
+}
+
 const ROWS_MAX = 12;
 
 /** 변경 내용 본문: 변경 요약, 바뀐 파일, 검증 결론, 접어 둔 검증 보고와 설계안 */
 export function ResultBody({ s, onDiff }: { readonly s: IssueSessionView; readonly onDiff: () => void }) {
   const v = useMemo(() => summaryView(s.changeSummary ?? ''), [s.changeSummary]);
+  const design = useMemo(() => designView(s.designText ?? ''), [s.designText]);
   const checks = verifyRows(s.verifyResult);
   const [ci, ciCls] = s.prAutomation ? ciLabel(s) : [null, ''];
   return (
@@ -67,7 +111,15 @@ export function ResultBody({ s, onDiff }: { readonly s: IssueSessionView; readon
       <Folds list={v.folded} />
       {s.designText ? (
         <Fold title="설계안">
-          <Doc text={s.designText} />
+          {design.glance === null ? (
+            <Doc text={s.designText} />
+          ) : (
+            <>
+              <GlanceTop g={design.glance} type={design.type} />
+              <DesignDoc v={design} />
+              {design.questions !== '' ? <Doc text={sectionsText([{ title: '확인 필요', body: design.questions }])} /> : null}
+            </>
+          )}
         </Fold>
       ) : null}
     </div>

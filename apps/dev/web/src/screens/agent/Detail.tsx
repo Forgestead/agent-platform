@@ -1,12 +1,13 @@
 import type { AgentOverview, IssueSessionView } from '@api/agent.ts';
 import type { PlanView } from '@api/plan.ts';
+import { answersText } from '@forgestead/ui/design/brief.ts';
 import { useMemo, useRef, useState } from 'react';
 
 import { Warn } from '../../ui/icons.tsx';
 import { ActivityLog } from '../research/ActivityLog.tsx';
 import { type LogFilter, logVisible } from '../research/view.ts';
 import { AbortButton, ActionCard } from './ActionCard.tsx';
-import { DesignBody, ResultBody } from './Body.tsx';
+import { DesignBody, type Picks, ResultBody } from './Body.tsx';
 import { ChatPane } from './Chat.tsx';
 import { CodeThreads, useCodeThreads } from './CodeThreads.tsx';
 import { DiffPane } from './Diff.tsx';
@@ -75,7 +76,12 @@ export function Detail({
   const tlCount = useMemo(() => events.filter((e) => !HIDDEN_TL.has(e.kind)).length, [events]);
   const subCount = useMemo(() => subagentList(events, alive, 0).length, [events, alive]);
   const { steps, progress } = useSteps(s, events, data.reviews);
-  const questions = useMemo(() => designView(s.designText ?? '').questions, [s.designText]);
+  const design = useMemo(() => designView(s.designText ?? ''), [s.designText]);
+  // 고른 답은 그 설계안의 것이다. 설계를 다시 받으면 버린다
+  const [picked, setPicked] = useState<{ readonly of: string; readonly at: Picks }>({ of: '', at: {} });
+  const of = `${s.id}:${s.designText ?? ''}`;
+  const picks = picked.of === of ? picked.at : {};
+  const answers = design.choices === null ? '' : answersText(design.choices, picks);
   const body = bodyOf(s);
   const code = useCodeThreads(s.id);
   const main: Tab = body === 'log' ? 'log' : 'main';
@@ -136,7 +142,9 @@ export function Detail({
         <div className="reading" ref={readingRef}>
           {/* 본문이 활동 로그인 세션(아직 설계안이 없다)은 아래의 활동 로그 칸이 본문을 대신한다 */}
           <div className={`pane ${shown === 'main' ? 'sel' : ''}`} data-pane="main">
-            {body === 'design' ? <DesignBody key={s.id} s={s} asks={s.state !== 'DESIGN_WAIT'} /> : null}
+            {body === 'design' ? (
+              <DesignBody key={s.id} s={s} picks={picks} onPick={(q, o) => setPicked({ of, at: { ...picks, [q]: o } })} />
+            ) : null}
             {body === 'result' ? <ResultBody key={s.id} s={s} onDiff={() => setTab('diff')} /> : null}
           </div>
           <div className={`pane ${shown === 'log' ? 'sel' : ''}`} data-pane="log">
@@ -181,7 +189,8 @@ export function Detail({
             overview={overview}
             reviews={data.reviews}
             ready={ready}
-            questions={questions}
+            questions={design.choices === null ? design.questions : ''}
+            answers={answers}
             actions={actions}
             onTalk={() => setTab('chat')}
           />
