@@ -1,13 +1,17 @@
 /** 가짜 GitHub API(REST, GraphQL, CI 결과, 작업 로그)와 받은 요청의 기록. */
 import { listen } from '@forgestead/agent-core/http/listen.ts';
 
-import { CHECKS, CONTEXT7, DOCS, EVAL, FIRST_PR, REPO } from './options.ts';
+import { CHECKS, CONTEXT7, DOCS, EVAL, FIRST_PR, PYTHON, REPO } from './options.ts';
 import { git, gitOk, origin } from './remote.ts';
 
 /** `farewell` 을 더하는 이슈(둘째 이슈와 `--checks`). */
 const FAREWELL = {
   title: '작별 인사 함수',
   body: "`greet.js` 에 `farewell(name)` 을 더해 'Bye, <이름>!' 을 돌려주고 `module.exports` 에 넣어 주세요.",
+};
+const FAREWELL_PY = {
+  title: '작별 인사 함수',
+  body: "`greet.py` 에 `farewell(name)` 을 더해 'Bye, <이름>!' 을 돌려주게 해 주세요.",
 };
 const TRUNCATE = {
   // 문서가 있다는 것도, 문서의 규칙도 적지 않는다
@@ -24,9 +28,24 @@ const TYPO = {
   title: '인사말 오타',
   body: "`greet.js` 의 인사말이 'Helo' 로 잘못 적혀 있습니다. 'Hello' 로 고쳐 주세요. 다른 것은 바꾸지 않습니다.",
 };
+function ownIssue(): { title: string; body: string } {
+  if (EVAL !== null) {
+    return { title: EVAL.title, body: EVAL.body };
+  }
+  if (DOCS) {
+    return TRUNCATE;
+  }
+  if (CONTEXT7) {
+    return FINISHED_AT;
+  }
+  if (PYTHON) {
+    return FAREWELL_PY;
+  }
+  return CHECKS ? FAREWELL : TYPO;
+}
 export const ISSUE = {
   number: 1,
-  ...(EVAL !== null ? { title: EVAL.title, body: EVAL.body } : DOCS ? TRUNCATE : CONTEXT7 ? FINISHED_AT : CHECKS ? FAREWELL : TYPO),
+  ...ownIssue(),
   html_url: `https://github.example/${REPO}/issues/1`,
   labels: [{ name: 'ai-fix' }],
   user: { login: 'smoke' },
