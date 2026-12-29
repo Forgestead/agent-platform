@@ -27,6 +27,10 @@ export async function draftPr(): Promise<void> {
   let s = await waitFor(['DESIGN_WAIT']);
   check('설계 확인 대기', s.state === 'DESIGN_WAIT', s.lastError ?? '');
   check('설계안이 있다', (s.designText ?? '').trim().length > 50);
+  check(
+    '설계안에 화면이 그릴 「한눈에」가 있다',
+    /^## 한눈에\s+### 결론\s+\S[\s\S]*^### 달라지는 점\s+- .+ \| .+ \| /m.test(s.designText ?? ''),
+  );
   const overview = await api('GET', '/api/agent/overview');
   check('현황: 활성 세션', overview.activeRef === `${REPO}#1` && overview.activeState === 'DESIGN_WAIT');
 
