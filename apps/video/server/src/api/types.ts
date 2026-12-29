@@ -232,11 +232,11 @@ export interface JobEventView {
   readonly toolUseId: string | null;
 }
 
-export type RecordWhat = 'project' | 'asset' | 'stage' | 'question' | 'episode' | 'chat' | 'topic';
+export type RecordWhat = 'project' | 'asset' | 'stage' | 'question' | 'episode' | 'chat' | 'topic' | 'youtube';
 
 /** 기록 변경 알림(SSE `record`). */
 export interface RecordChange {
-  /** 주제 후보(`topic`)는 프로젝트에 속하지 않아 0 이다. */
+  /** 주제 후보(`topic`)와 유튜브 연결(`youtube`)은 프로젝트에 속하지 않아 0 이다. */
   readonly projectId: number;
   readonly what: RecordWhat;
   readonly stage?: StageName;

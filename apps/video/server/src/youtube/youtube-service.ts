@@ -4,7 +4,8 @@ import { eq } from 'drizzle-orm';
 import type { VideoStats, YouTubeStatus } from '../api/lecture.ts';
 import type { AppConfig, YouTubeConfig } from '../config/config.ts';
 import type { VideoDatabase } from '../db/open.ts';
-import { type EpisodeRow, youtubeAccount, type YouTubeAccountRow, youtubePlaylist } from '../db/schema.ts';
+import { type EpisodeRow, setting, youtubeAccount, type YouTubeAccountRow, youtubePlaylist } from '../db/schema.ts';
+import type { RecordEvents } from '../events/record-events.ts';
 import type { Publication } from '../lecture/episode-records.ts';
 import { TransitionError } from '../stage/machine.ts';
 import { authUrl, exchangeCode, type FetchLike, GoogleAuthError, makePkce, makeState, refreshAccess } from './google-oauth.ts';
@@ -23,7 +24,12 @@ export interface YouTubeDeps {
   /** 지금 OAuth 클라이언트(화면 설정이 먼저, 없으면 `.env`). */
   readonly client: () => YouTubeConfig | null;
   readonly fetch: FetchLike;
+  /** 연결이 바뀐 것을 화면에 알린다. */
+  readonly records: RecordEvents;
 }
+
+/** 쓰던 연결을 Google 이 끊었다는 표시(`setting` 표). 다시 뜬 뒤에도 남는다. */
+const LOST_KEY = 'youtube.lost';
 
 interface Pending {
   readonly verifier: string;
@@ -37,6 +43,7 @@ interface Pending {
 export class YouTubeService {
   private readonly pending = new Map<string, Pending>();
   private access: { token: string; expiresAt: number } | null = null;
+  private checking: Promise<void> | null = null;
 
   constructor(private readonly deps: YouTubeDeps) {}
 
@@ -50,6 +57,7 @@ export class YouTubeService {
     return {
       configured: this.deps.client() !== null,
       connected: row !== null,
+      lost: row === null && this.lost(),
       channelId: row?.channelId ?? null,
       channelTitle: row?.channelTitle ?? null,
     };
@@ -57,6 +65,26 @@ export class YouTubeService {
 
   connected(): boolean {
     return this.deps.client() !== null && this.account() !== null;
+  }
+
+  /**
+   * 연결이 아직 되는지 본다. 접근 토큰이 살아 있으면 묻지 않으므로 한 시간에 한 번쯤만 Google 을 부른다. 끊겼으면 `tokens` 가
+   * 연결을 지우고 알린다. 인터넷이 안 되는 것 같은 다른 실패는 연결을 그대로 둔다.
+   */
+  check(): Promise<void> {
+    if (!this.connected()) {
+      return Promise.resolve();
+    }
+    this.checking ??= this.tokens()
+      .get()
+      .then(
+        () => undefined,
+        (err: unknown) => log.warn(`유튜브 연결을 확인하지 못했습니다: ${err instanceof Error ? err.message : String(err)}`),
+      )
+      .finally(() => {
+        this.checking = null;
+      });
+    return this.checking;
   }
 
   /** 연결을 시작한다: Google 동의 화면 주소. */
@@ -93,6 +121,7 @@ export class YouTubeService {
       .values(values)
       .onConflictDoUpdate({ target: youtubeAccount.id, set: { ...values, connectedAt: new Date(now) } })
       .run();
+    this.changed(false);
     log.info(`유튜브 채널을 연결했습니다: ${channel.title}`);
     return this.status();
   }
@@ -102,6 +131,7 @@ export class YouTubeService {
     const row = this.account();
     this.deps.db.delete(youtubeAccount).run();
     this.access = null;
+    this.changed(false);
     if (row !== null) {
       try {
         await this.deps.fetch('https://oauth2.googleapis.com/revoke', {
@@ -120,6 +150,7 @@ export class YouTubeService {
     this.deps.db.delete(youtubeAccount).run();
     this.access = null;
     this.pending.clear();
+    this.changed(false);
   }
 
   /** API 호출기. 연결하지 않았으면 409. */
@@ -228,6 +259,20 @@ export class YouTubeService {
     }
   }
 
+  private lost(): boolean {
+    return this.deps.db.select().from(setting).where(eq(setting.key, LOST_KEY)).get() !== undefined;
+  }
+
+  /** 연결이 바뀌었다. `lost` 면 Google 이 끊은 것이다. */
+  private changed(lost: boolean): void {
+    if (lost) {
+      this.deps.db.insert(setting).values({ key: LOST_KEY, value: '1' }).onConflictDoNothing().run();
+    } else {
+      this.deps.db.delete(setting).where(eq(setting.key, LOST_KEY)).run();
+    }
+    this.deps.records.publish({ projectId: 0, what: 'youtube' });
+  }
+
   private account(): YouTubeAccountRow | null {
     return this.deps.db.select().from(youtubeAccount).where(eq(youtubeAccount.id, 1)).get() ?? null;
   }
@@ -263,6 +308,7 @@ export class YouTubeService {
           if (err instanceof GoogleAuthError && err.revoked) {
             this.deps.db.delete(youtubeAccount).run();
             this.access = null;
+            this.changed(true);
           }
           throw err;
         }

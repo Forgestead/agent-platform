@@ -39,6 +39,12 @@ async function connect(): Promise<void> {
   await h.youtube.finishConnect('code-1', state);
 }
 
+/** 토큰을 새로 받으려 하면 끊겼다고 답한다. */
+const revoked: GoogleRoute = (c) =>
+  c.url.includes('/token') && c.body?.includes('refresh_token')
+    ? Response.json({ error: 'invalid_grant', error_description: 'Token has been expired or revoked.' }, { status: 400 })
+    : undefined;
+
 /** 영상이 나온 편 하나(파일까지). */
 function renderedEpisode(course: string | null = '운영체제'): { projectId: number; episodeId: number } {
   const p = h.projects.create('3주차 RAID', { category: 'LECTURE' });
@@ -72,7 +78,7 @@ describe('유튜브 연결', () => {
     expect(form.get('grant_type')).toBe('authorization_code');
 
     const status = (await (await client(h).get('/api/youtube')).json()) as YouTubeStatus;
-    expect(status).toEqual({ configured: true, connected: true, channelId: 'UC123', channelTitle: '강의 채널' });
+    expect(status).toEqual({ configured: true, connected: true, lost: false, channelId: 'UC123', channelTitle: '강의 채널' });
     expect(JSON.stringify(status)).not.toContain('refresh');
   });
 
@@ -90,17 +96,38 @@ describe('유튜브 연결', () => {
   });
 
   test('새로 고침 토큰이 취소되었으면 연결을 지운다', async () => {
-    setup([
-      (c) =>
-        c.url.includes('/token') && c.body?.includes('refresh_token')
-          ? Response.json({ error: 'invalid_grant', error_description: 'Token has been expired or revoked.' }, { status: 400 })
-          : undefined,
-    ]);
+    setup([revoked]);
     await connect();
     // 연결 때 받은 접근 토큰을 버려 새로 고침을 부르게 한다
     (h.youtube as unknown as { access: null }).access = null;
     await expect(h.youtube.api().myChannel()).rejects.toThrow('다시 연결');
-    expect(h.youtube.status().connected).toBe(false);
+    expect(h.youtube.status()).toMatchObject({ connected: false, lost: true });
+  });
+
+  test('상태를 읽으면 끊겼는지 확인해 알리고, 다시 연결하거나 직접 끊으면 끊김 표시가 없다', async () => {
+    setup([revoked]);
+    await connect();
+    (h.youtube as unknown as { access: null }).access = null;
+    const seen: string[] = [];
+    h.records.subscribe((change) => seen.push(change.what));
+
+    await client(h).get('/api/youtube');
+    await h.youtube.check();
+    expect(seen).toEqual(['youtube']);
+    expect((await (await client(h).get('/api/youtube')).json()) as YouTubeStatus).toMatchObject({ connected: false, lost: true });
+
+    await connect();
+    expect(h.youtube.status()).toMatchObject({ connected: true, lost: false });
+    await h.youtube.disconnect();
+    expect(h.youtube.status()).toMatchObject({ connected: false, lost: false });
+  });
+
+  test('인터넷이 안 되는 것으로는 연결을 지우지 않는다', async () => {
+    setup([(c) => (c.url.includes('/token') && c.body?.includes('refresh_token') ? new Response('', { status: 503 }) : undefined)]);
+    await connect();
+    (h.youtube as unknown as { access: null }).access = null;
+    await h.youtube.check();
+    expect(h.youtube.status()).toMatchObject({ connected: true, lost: false });
   });
 });
 

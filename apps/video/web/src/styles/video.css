@@ -543,14 +543,15 @@ dialog.prompter::backdrop { background: #000; }
 .ret-table th, .ret-table td { padding: 3px 16px 3px 0; text-align: left; font-weight: 400; }
 
 /* 설정(screens/settings/) */
-.set-card { margin-bottom: 12px; display: flex; flex-direction: column; gap: 12px; }
+.set-card { display: flex; flex-direction: column; gap: 12px; }
 .set-card h2 { margin: 0; font-size: 15px; }
 .set-card .hint { margin: 0; }
 .set-steps { padding-left: 18px; display: grid; gap: 4px; }
 .set-label { gap: 8px; align-items: center; font-weight: 600; }
 .set-row { gap: 6px; flex-wrap: wrap; align-items: center; }
 .set-row input.in { flex: 1; min-width: 200px; width: auto; }
-.set-note { margin-top: 4px; }
+.set-note { margin: 0; }
+.ssec > .lec-yt { margin: 0; }
 .tts-meter { grid-template-columns: auto minmax(0, 1fr) auto; }
 
 /* ---------- 채팅 패널(chat/ChatPanel.tsx): 넓으면 화면 옆에, 좁으면 위에 ---------- */

@@ -166,7 +166,7 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
   // 클라이언트가 바뀌면 옛 클라이언트로 받은 유튜브 연결을 지운다(youtube 는 아래에서 만든다)
   const google = new GoogleSettings({ db, config, onClientChanged: () => youtube.forgetAccount() });
   const ttsUsage = new TtsUsage({ db });
-  const youtube = new YouTubeService({ db, config, fetch: fetcher, client: () => google.youtube() });
+  const youtube = new YouTubeService({ db, config, fetch: fetcher, client: () => google.youtube(), records });
   const episodes = new EpisodeService({
     db,
     jobs,

@@ -9,6 +9,7 @@ import { seconds } from '../../lib/format.ts';
 import { lectureSummary, onUpload } from '../../lib/lecture.ts';
 import { onLink } from '../../lib/router.ts';
 import { aboutProject, useLoad } from '../../lib/use-load.ts';
+import { useYouTube } from '../../lib/youtube.ts';
 import { SCREEN_ICONS } from '../../ui/icons.tsx';
 import { EpisodeCard } from './EpisodeCard.tsx';
 import { SettingsCard } from './SettingsCard.tsx';
@@ -112,11 +113,7 @@ function Making({ projectId, list }: { readonly projectId: number; readonly list
 /** 유튜브 연결, 업로드, 공개, 업로드한 영상 수정과 통계. */
 function Upload(props: { readonly projectId: number; readonly list: readonly EpisodeView[]; readonly single: boolean }) {
   const { projectId, list, single } = props;
-  const youtube = useLoad(
-    'youtube',
-    () => api.youtube(),
-    () => false,
-  );
+  const youtube = useYouTube();
   const connected = youtube.data?.connected === true;
   const uploaded = list.flatMap((e) => (e.youtube === null ? [] : [e.youtube.videoId])).join(',');
   // 통계는 올린 영상 목록이 바뀔 때만 다시 읽는다(작업 알림마다 유튜브 API 를 부르지 않게)

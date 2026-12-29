@@ -3,6 +3,7 @@ import type { JobView, SystemStatus } from '@api/types.ts';
 import { MaintainButton } from '@forgestead/ui/maintain/MaintainButton.tsx';
 import { useMaintain } from '@forgestead/ui/maintain/store.ts';
 import { PlatformSwitcher } from '@forgestead/ui/PlatformSwitcher.tsx';
+import { SettingsButton } from '@forgestead/ui/settings/SettingsButton.tsx';
 import { useNotices } from '@forgestead/ui/topbar/notices.ts';
 import { StatusTools } from '@forgestead/ui/topbar/StatusTools.tsx';
 import { LiveAlert, TopBar as Bar, type TopTab } from '@forgestead/ui/topbar/TopBar.tsx';
@@ -14,6 +15,7 @@ import { notices } from '../lib/notices.ts';
 import { navigate, onLink } from '../lib/router.ts';
 import { toggleTheme, useTheme } from '../lib/theme.ts';
 import { useLoad } from '../lib/use-load.ts';
+import { useYouTube, youtubeAlert } from '../lib/youtube.ts';
 import { Clock, Logo, Queue, SCREEN_ICONS } from '../ui/icons.tsx';
 import { runningJobFor } from './drawer-jobs.ts';
 import { drawer, useDrawer } from './drawer-store.ts';
@@ -22,11 +24,10 @@ import { maintain } from './maintain.ts';
 const TABS: readonly TopTab[] = [
   { id: 'board', label: '보드', href: '/', icon: SCREEN_ICONS.board(), key: '1' },
   { id: 'channel', label: '채널', href: '/channel', icon: SCREEN_ICONS.channel(), key: '2' },
-  { id: 'settings', label: '설정', href: '/settings', icon: SCREEN_ICONS.settings(), key: '3' },
 ];
 
 /**
- * 상단바. 뼈대는 세 플랫폼이 같다(packages/ui 의 `topbar/`). 탭은 어느 화면에서나 셋이고, 프로젝트를 열면 「보드」 안이다.
+ * 상단바. 뼈대는 세 플랫폼이 같다(packages/ui 의 `topbar/`). 탭은 어느 화면에서나 보드와 채널이고, 설정은 오른쪽 톱니바퀴다. 프로젝트를 열면 「보드」 안이다.
  * 프로젝트의 이름과 단계는 화면 안의 머리(`ProjectHead.tsx`)에 있다. 단축키는 App 이 받는다.
  */
 export function TopBar({ route }: { readonly route: ScreenRoute }) {
@@ -51,11 +52,22 @@ export function TopBar({ route }: { readonly route: ScreenRoute }) {
           <Inbox signal={jobs.data} />
         </>
       }
-      maintain={<MaintainButton maintain={maintain} />}
+      maintain={
+        <>
+          <MaintainButton maintain={maintain} />
+          <Settings on={route.screen === 'settings'} />
+        </>
+      }
       theme={theme}
       onTheme={toggleTheme}
     />
   );
+}
+
+/** 톱니바퀴. 유튜브 연결이 끊겼으면 점을 찍고, 누르면 그 구획을 연다. */
+function Settings({ on }: { readonly on: boolean }) {
+  const alert = youtubeAlert(useYouTube().data);
+  return <SettingsButton href={alert === null ? '/settings' : '/settings#s=youtube'} on={on} shortcut="3" alert={alert} onLink={onLink} />;
 }
 
 /** 혼자 띄웠을 때의 사용량과 알림 */
