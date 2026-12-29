@@ -6,6 +6,7 @@
 .snav a.on { background: var(--surface2); color: var(--text); box-shadow: inset 3px 0 0 var(--accent); }
 .snav .sg { padding: 4px 12px; font-size: 12px; color: var(--muted); }
 .snav a + .sg { margin-top: 12px; }
+.snav .sl { min-width: 0; overflow-wrap: anywhere; }
 .sdot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--err); }
 .spane { max-width: 960px; min-width: 0; }
 /* 구획 하나. hidden 으로 가리므로 display 는 hidden 이 아닐 때만 준다 */

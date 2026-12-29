@@ -8,7 +8,7 @@ import { flash } from '../lib/flash.ts';
 import { titleWithUnseen } from '../lib/job-notice.ts';
 import { notices } from '../lib/notices.ts';
 import { VisibleContext } from '../lib/resource.ts';
-import { navigate, SCREEN_DEFS, type TabId, TABS, useRoute } from '../lib/router.ts';
+import { navigate, SCREEN_DEFS, type TabId, useRoute } from '../lib/router.ts';
 import { app, useApp, useProject } from '../lib/store.ts';
 import { toggleTheme } from '../lib/theme.ts';
 import { Chat } from '../screens/chat/Chat.tsx';
@@ -16,13 +16,14 @@ import { Experiments } from '../screens/experiments/Experiments.tsx';
 import { Literature } from '../screens/literature/Literature.tsx';
 import { Overview } from '../screens/overview/Overview.tsx';
 import { ResearchMdDialog } from '../screens/overview/ResearchMdDialog.tsx';
+import { studySettings } from '../screens/settings/sections.ts';
+import { Settings } from '../screens/settings/Settings.tsx';
 import { Start } from '../screens/start/Start.tsx';
 import { Guard } from '../ui/Guard.tsx';
 import { Folder, Logo, Warn } from '../ui/icons.tsx';
 import { ConfirmHost } from '../ui/Modal.tsx';
 import { Toasts } from '../ui/toast.tsx';
 import { ClosedBand } from './CloseStudy.tsx';
-import { openDialog } from './dialogs.ts';
 import { alertOnLive, startAlerts, syncAlerts, useUnseen } from './job-alerts.ts';
 import { JobDrawer } from './JobDrawer.tsx';
 import { maintain } from './maintain.ts';
@@ -40,10 +41,11 @@ const SCREENS: Readonly<Record<TabId, ComponentType<ScreenProps>>> = {
   experiments: Experiments,
   chat: Chat,
   start: Start,
+  settings: Settings,
 };
 
 /**
- * 단축키: Alt+1~4 탭, Alt+T 테마, Alt+J 작업 줄, Alt+N 알림, Alt+M 플랫폼 관리. macOS 는 Option. 판별은 함께 쓰는 규칙(`altShortcutKey`)으로 하고,
+ * 단축키: Alt+1~4 탭, Alt+5 설정, Alt+T 테마, Alt+J 작업 줄, Alt+N 알림, Alt+M 플랫폼 관리. macOS 는 Option. 판별은 함께 쓰는 규칙(`altShortcutKey`)으로 하고,
  * 단축키를 실제로 실행할 때만 기본 동작을 막는다(입력 칸 안에서 Option+글쇠가 글자를 치면 단축키가 아니다).
  */
 function onKeyDown(e: KeyboardEvent): void {
@@ -51,7 +53,7 @@ function onKeyDown(e: KeyboardEvent): void {
   if (key === null) {
     return;
   }
-  const tab = /^[1-9]$/.test(key) ? TABS.find((t) => t.key === Number(key)) : undefined;
+  const tab = /^[1-9]$/.test(key) ? SCREEN_DEFS.find((t) => t.key === Number(key)) : undefined;
   if (tab !== undefined) {
     if (app.snapshot().projects?.length) {
       e.preventDefault();
@@ -155,7 +157,7 @@ export function App() {
             <NoProject />
           ) : (
             <>
-              {project.missing ? <MissingBanner root={project.root} /> : null}
+              {project.missing ? <MissingBanner projectId={project.id} root={project.root} /> : null}
               <ClosedBand project={project} />
               {SCREEN_DEFS.filter((t) => visited.has(t.id)).map((t) => {
                 const Screen = SCREENS[t.id];
@@ -204,7 +206,7 @@ function NoProject() {
 }
 
 /** 프로젝트 폴더가 없어졌을 때 화면 위 경고 띠. */
-function MissingBanner({ root }: { readonly root: string }) {
+function MissingBanner({ projectId, root }: { readonly projectId: number; readonly root: string }) {
   return (
     <div className="missing-band" role="alert">
       <Folder size={15} />
@@ -212,8 +214,8 @@ function MissingBanner({ root }: { readonly root: string }) {
         <b>프로젝트 폴더를 찾을 수 없습니다:</b> <code>{root}</code>. 폴더를 옮기거나 삭제했다면 PDF 업로드, 실험, 대화 같은 작업이
         실패합니다. 원래 자리로 되돌리거나, 등록을 해제하고 새 경로로 다시 등록하세요.
       </span>
-      <button type="button" className="btn xs" onClick={() => openDialog('project-settings')}>
-        프로젝트 설정
+      <button type="button" className="btn xs" onClick={() => navigate(studySettings(projectId))}>
+        연구 설정
       </button>
     </div>
   );

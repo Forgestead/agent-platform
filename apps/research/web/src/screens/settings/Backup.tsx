@@ -1,11 +1,11 @@
 import { useState } from 'react';
 
-import { api, errorText } from '../lib/api.ts';
-import { ago, fileSize } from '../lib/format.ts';
-import { useResource } from '../lib/resource.ts';
-import { toast } from '../ui/toast.tsx';
+import { api, errorText } from '../../lib/api.ts';
+import { ago, fileSize } from '../../lib/format.ts';
+import { useResource } from '../../lib/resource.ts';
+import { toast } from '../../ui/toast.tsx';
 
-/** 프로젝트 설정의 「기록 백업」: 마지막 백업과 「지금 백업」. 이 PC 의 모든 연구가 한 파일에 있어 연구마다 따로 뜨지 않는다. */
+/** 공통 설정의 「기록 백업」: 마지막 백업과 「지금 백업」. 이 PC 의 모든 연구가 한 파일에 있어 연구마다 따로 뜨지 않는다. */
 export function Backup() {
   const res = useResource('backup', (signal) => api.backup.view(signal), { projectId: null });
   const [busy, setBusy] = useState(false);
@@ -26,8 +26,8 @@ export function Backup() {
     }
   };
   return (
-    <div className="field">
-      <span className="lb">기록 백업</span>
+    <section className="card st-card">
+      <h2>기록 백업</h2>
       <div className="row wraps">
         <span>
           {d === null
@@ -48,6 +48,6 @@ export function Backup() {
         </div>
       )}
       {d === null || d.error === null ? null : <div className="form-err">백업하지 못했습니다: {d.error}</div>}
-    </div>
+    </section>
   );
 }

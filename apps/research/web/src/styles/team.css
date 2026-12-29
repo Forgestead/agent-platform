@@ -124,7 +124,6 @@ a.tm-task-t:hover { color: var(--accent); }
 .tm-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; stroke: var(--tm-s1); }
 .tm-line.s2 { stroke: var(--tm-s2); } .tm-line.s3 { stroke: var(--tm-s3); } .tm-line.s4 { stroke: var(--tm-s4); }
 .tm-line.s5 { stroke: var(--tm-s5); } .tm-line.s6 { stroke: var(--tm-s6); }
-.tm-fields > legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 600; }
 .tm-fields > .check { margin-bottom: 12px; }
 .tm-legend { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--text2); }
 .tm-legend li { display: inline-flex; align-items: center; gap: 5px; }
@@ -132,12 +131,12 @@ a.tm-task-t:hover { color: var(--accent); }
 .tm-key.s2 { background: var(--tm-s2); } .tm-key.s3 { background: var(--tm-s3); } .tm-key.s4 { background: var(--tm-s4); }
 .tm-key.s5 { background: var(--tm-s5); } .tm-key.s6 { background: var(--tm-s6); }
 
-/* 기준 문서, 프로젝트 설정의 에이전트 */
+/* 기준 문서, 연구 설정의 에이전트 */
 .tm-gov { display: flex; flex-direction: column; gap: 12px; }
 .tm-entries { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .tm-entry { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--surface); font-size: 13px; display: flex; flex-direction: column; gap: 6px; }
 .tm-undecided { color: var(--warn); font-weight: 600; }
-.tm-fields { border: 0; padding: 0; margin-inline: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.tm-fields { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 
 /* 지난번 이후 */
 .rc { display: flex; flex-direction: column; gap: 10px; }

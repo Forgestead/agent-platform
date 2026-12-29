@@ -5,7 +5,7 @@ import { type MouseEvent, useSyncExternalStore } from 'react';
  * 탭 주소: `/`(현황), `/literature`, `/experiments`, `/chat`. 탭 안의 고른 것은 쿼리로 둔다
  * (`/literature?tab=library&ref=3`, `/experiments?id=5`, `/chat?job=12`, 작업은 `/?task=3`, 펴 둔 할 일은 `/?show=todos`, 에이전트의 실험은 `/experiments?run=2`). 서버는 점이 없는 주소를 모두 index.html 로 돌려준다.
  */
-export type TabId = 'overview' | 'literature' | 'experiments' | 'chat' | 'start';
+export type TabId = 'overview' | 'literature' | 'experiments' | 'chat' | 'start' | 'settings';
 
 export interface TabDef {
   readonly id: TabId;
@@ -21,8 +21,12 @@ export const TABS: readonly TabDef[] = [
   { id: 'experiments', path: '/experiments', label: '실험', key: 3 },
   { id: 'chat', path: '/chat', label: '대화', key: 4 },
 ];
-/** 화면 전부: 상단 탭과, 탭이 아닌 「새 연구 시작하기」(`/start`). */
-export const SCREEN_DEFS: readonly TabDef[] = [...TABS, { id: 'start', path: '/start', label: '새 연구 시작하기', key: 0 }];
+/** 화면 전부: 상단 탭과, 탭이 아닌 「새 연구 시작하기」(`/start`), 톱니바퀴로 여는 「설정」(`/settings?study=2`, `/settings?s=backup`). */
+export const SCREEN_DEFS: readonly TabDef[] = [
+  ...TABS,
+  { id: 'start', path: '/start', label: '새 연구 시작하기', key: 0 },
+  { id: 'settings', path: '/settings', label: '설정', key: 5 },
+];
 
 export interface Route {
   readonly tab: TabId;

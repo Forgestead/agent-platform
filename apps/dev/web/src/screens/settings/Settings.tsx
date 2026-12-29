@@ -13,7 +13,7 @@ import { PlanLimitCard } from './PlanLimitCard.tsx';
 import { PortsCard } from './PortsCard.tsx';
 import { ProjectsCard } from './ProjectsCard.tsx';
 import { ProjectSettings } from './ProjectSettings.tsx';
-import { projectOf, type SectionId, sectionOf, SECTIONS } from './sections.ts';
+import { projectOf, sectionHash, type SectionId, sectionOf, SECTIONS } from './sections.ts';
 import { SkillsCard } from './SkillsCard.tsx';
 import { SystemCard } from './SystemCard.tsx';
 
@@ -74,7 +74,7 @@ export function Settings({ hash }: ScreenProps) {
   return (
     <div className="wrap scr-settings">
       <div className="sgrid">
-        <SettingsNav path="/settings" sections={SECTIONS} active={sec} />
+        <SettingsNav href={(id) => `/settings${sectionHash(id)}`} sections={SECTIONS} active={sec} />
         <div className="spane" data-sec={sec}>
           {SECTIONS.filter((s) => shown.includes(s.id)).map((s) => (
             <Shown key={s.id} when={s.id === sec}>

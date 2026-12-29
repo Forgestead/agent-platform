@@ -65,7 +65,7 @@ export function Settings() {
       </div>
       <div className="sgrid">
         <SettingsNav
-          path="/settings"
+          href={(id) => `/settings#s=${id}`}
           sections={[
             { id: 'auto', label: '자동 진행' },
             { id: 'voice', label: 'AI 목소리' },
