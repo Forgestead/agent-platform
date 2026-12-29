@@ -6,12 +6,12 @@ import { useState } from 'react';
 import { api, errorText } from '../../lib/api.ts';
 import { toast } from '../../ui/toast.tsx';
 import { mdCached } from '../research/md.ts';
-import { isOpen, issueBadge, move, PLAN_BADGE } from './view.ts';
+import { isOpen, issueBadge, move, PLAN_BADGE } from './view-plan.ts';
 
 type Draft = PlanIssuesInput['issues'][number];
 
-/** 고른 계획: 목표와 요약, 이슈 목록(승인 전에는 고칠 수 있다), 다음 행동. */
-export function Detail({ plan, reload }: { readonly plan: PlanView; readonly reload: () => Promise<void> }) {
+/** 목표와 계획: 목표와 요약, 이슈 목록(승인 전에는 고칠 수 있다), 다음 행동. */
+export function PlanDetail({ plan, reload }: { readonly plan: PlanView; readonly reload: () => Promise<void> }) {
   /** 고치는 중인 이슈 목록. 고치지 않았으면 null */
   const [edited, setEdited] = useState<readonly Draft[] | null>(null);
   const [opinion, setOpinion] = useState('');
@@ -67,7 +67,7 @@ export function Detail({ plan, reload }: { readonly plan: PlanView; readonly rel
   };
 
   return (
-    <>
+    <div className="planv">
       <div className="phead">
         <span className="proj">{plan.project}</span>
         <span className={`badge ${cls}`}>{label}</span>
@@ -175,7 +175,7 @@ export function Detail({ plan, reload }: { readonly plan: PlanView; readonly rel
           </button>
         </div>
       ) : null}
-    </>
+    </div>
   );
 }
 

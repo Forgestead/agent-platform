@@ -22,18 +22,18 @@ export interface Screen {
 
 export const SCREENS: readonly Screen[] = [
   { id: 'home', path: '/home', pages: ['/home.html'], label: '현황', key: '1', place: 'tab' },
-  { id: 'plan', path: '/plan', pages: [], label: '계획', key: '2', place: 'tab' },
-  { id: 'agent', path: '/agent', pages: ['/agent.html'], label: '이슈', key: '3', place: 'tab' },
-  { id: 'workspace', path: '/workspace', pages: ['/workspace.html'], label: '작업 공간', key: '4', place: 'tab' },
-  // 3.22.0 에 탭 「리서치」에서 「계획」 안의 「조사」로 옮겼다. 주소는 그대로다
-  { id: 'research', path: '/research', pages: ['/research.html'], label: '조사', key: null, place: { inside: 'plan' } },
+  // 3.35.0 에 「계획」(/plan)과 「이슈」를 「작업」으로 합쳤다. 알림과 폰은 계획을 여전히 `/plan#p=…` 로 가리킨다: 서버가 넘기고 # 는 브라우저가 이어 준다
+  { id: 'agent', path: '/agent', pages: ['/agent.html', '/plan'], label: '작업', key: '2', place: 'tab' },
+  { id: 'workspace', path: '/workspace', pages: ['/workspace.html'], label: '작업 공간', key: '3', place: 'tab' },
+  // 작업 탭 안의 화면이다. 주소는 옛 탭 「리서치」의 것 그대로다
+  { id: 'research', path: '/research', pages: ['/research.html'], label: '조사', key: null, place: { inside: 'agent' } },
   // 3.3.0 에 「플랫폼」(/platform)에서 이름을 바꿨고, 3.11.0 에 메신저 화면을 뺐다 — 즐겨찾기와 예전 알림 링크를 위해 옛 주소를 받는다
   {
     id: 'settings',
     path: '/settings',
     pages: ['/platform', '/platform.html', '/messenger', '/messenger.html'],
     label: '설정',
-    key: '5',
+    key: '4',
     place: 'gear',
   },
 ];

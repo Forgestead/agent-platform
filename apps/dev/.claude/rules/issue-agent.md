@@ -286,8 +286,8 @@ DB 연산은 `bun:sqlite` 로 하고, 동기다.
 - 자동: 대상 프로젝트의 열린 이슈 중 라벨 `ai-fix`(`ISSUE_LABEL`)가 붙은 것.
   - 스캔은 2분 주기다(`ISSUE_SCAN_INTERVAL_MS`).
   - `이슈 스캔` 명령은 즉시 스캔한다.
-  - 에이전트 화면 「가져오기」도 즉시 스캔한다. API 는 `/api/issues-command?cmd=스캔` 이다.
-- 수동: 에이전트 화면 「이슈 목록」에서 시작하거나, `/api/issues-command` 로 `owner/repo#12` 또는 이슈 URL 을 보낸다.
+  - 작업 화면 「새 작업」 옆의 새로고침 아이콘도 즉시 스캔한다. API 는 `/api/issues-command?cmd=스캔` 이다.
+- 수동: 작업 화면의 「새 작업」의 「GitHub 이슈에서 선택」에서 시작하거나, `/api/issues-command` 로 `owner/repo#12` 또는 이슈 URL 을 보낸다.
 
 ### 대상 프로젝트 바꾸기
 
@@ -801,17 +801,17 @@ PR 종류는 PR 뒤 자동화에 따라 다르다.
 
 ## 화면에서 등록과 시작
 
-### 「새 이슈」
+### 바로 시작, 이슈만 등록
 
 - `POST /api/issues-create` 가 `IssueAgentService.createIssue` 를 부른다.
   그다음 `GitHubClient.createIssue` 를 부른다.
 - 대상 프로젝트만 받는다.
 - `start=true` 면 스캔 라벨을 붙여 만든 뒤 바로 큐에 넣는다.
 
-### 「이슈 목록」
+### GitHub 이슈에서 선택
 
-화면은 `web/src/screens/agent/IssueList.tsx` 다.
-창을 열 때만 조회한다.
+화면은 `web/src/screens/agent/IssuePicker.tsx` 다.
+열 때만 조회한다.
 
 - `GET /api/issues-list` 는 대상이 아닌 내 소유 저장소도 조회한다.
   - 칸: `target`, `archived`, 항목 `blocked`

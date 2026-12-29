@@ -38,8 +38,7 @@ export function manifest(version: string): Manifest {
     accent: { dark: '#7c7ff5', light: '#5b5fe8' },
     home: '/home',
     shortcuts: [
-      { label: '계획', href: '/plan' },
-      { label: '이슈', href: '/agent' },
+      { label: '작업', href: '/agent' },
       { label: '작업 공간', href: '/workspace' },
     ],
     search: '이슈, 조사, 작업 공간 대화',

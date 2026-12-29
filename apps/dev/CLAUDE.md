@@ -69,7 +69,7 @@ LLM 호출은 전부 Claude Agent SDK 로 이 PC 에 설치된 Claude Code 를 �
 |--------------------|--------------------------------------------------------------------------------------------------------------------|
 | 이슈 에이전트      | `issue/`, `http/issue-routes.ts`                                                                                   |
 | 에이전트 대시보드  | `web/src/screens/agent/`, `http/issue-routes.ts`(`/api/agent/*`, `/api/issues-merge`)                              |
-| 계획               | `plan/`, `http/plan-routes.ts`, `web/src/screens/plan/`                                                            |
+| 계획               | `plan/`, `http/plan-routes.ts`, `web/src/screens/agent/`(`PlanDetail.tsx`, `NewTask.tsx`)                          |
 | 배포와 점검        | `watch/`, `issue/github-delivery.ts`, `http/watch-routes.ts`, `web/src/screens/home/WatchCard.tsx`                 |
 | 질의(리서치)       | `research/`, `http/research-routes.ts`, `web/src/screens/research/`                                                |
 | 루틴(예약 질의)    | `routine/`, `http/routine-routes.ts`                                                                               |
@@ -83,7 +83,7 @@ LLM 호출은 전부 Claude Agent SDK 로 이 PC 에 설치된 Claude Code 를 �
 | 기동/운영          | `main.ts` `app-info.ts` `boot/` `ops/` `importer/`, `http/system-routes.ts`, `doctor-routes.ts`                    |
 | 공통               | `http/`(라우트), `config/`(설정 키), `db/`(스키마, `open.ts`), `setting/`(`bot_setting`). 나머지는 core        |
 | 화면 앱            | `web/`, `api/`(서버와 함께 쓰는 응답 타입/화면 목록), `http/screens.ts`                                            |
-| React 화면         | `web/src/screens/`(`home/`, `plan/`, `agent/`, `research/`, `workspace/`, `settings/`)                             |
+| React 화면         | `web/src/screens/`(`home/`, `agent/`, `research/`, `workspace/`, `settings/`)                             |
 
 ## Git
 

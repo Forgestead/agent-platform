@@ -7,8 +7,7 @@ import { openScreen, screenFrame } from '../support/screen.ts';
 // elements — React screens share one document, a hidden screen may hold the same word).
 const SCREENS = [
   { name: '현황', path: '/home', marker: /이슈 에이전트/ },
-  { name: '이슈', path: '/agent', marker: '세션을 선택하세요' },
-  { name: '계획', path: '/plan', marker: '목표를 입력하면 계획을 만듭니다' },
+  { name: '작업', path: '/agent', marker: 'GitHub 이슈에서 선택' },
   { name: '작업 공간', path: '/workspace', marker: /폴더를 등록하면|작업 공간이 꺼져/ },
   { name: '설정', path: '/settings', marker: '설치 점검' },
 ] as const;
@@ -24,15 +23,15 @@ test('TC-024 390px: 화면마다 가로 넘침 없음, 탭 아이콘 이동, 종
   const errors = collectConsoleErrors(page);
   await page.setViewportSize({ width: NARROW, height: 844 });
 
-  // Each screen opened directly: no horizontal overflow, 4 tabs + settings + bell + theme visible and >= 44px.
+  // Each screen opened directly: no horizontal overflow, 3 tabs + settings + bell + theme visible and >= 44px.
   for (const s of SCREENS) {
     const ui = await openScreen(page, s.path);
     const marker = ui.getByText(s.marker).filter({ visible: true }).first();
     await expect(marker).toBeVisible();
     expect(await scrollWidth(page), `${s.path} scrollWidth`).toBeLessThanOrEqual(NARROW);
     const tabs = ui.locator('nav.nav a');
-    await expect(tabs).toHaveCount(4);
-    for (let i = 0; i < 4; i++) {
+    await expect(tabs).toHaveCount(3);
+    for (let i = 0; i < 3; i++) {
       const tab = tabs.nth(i);
       await expect(tab).toBeVisible();
       await expect(tab).toHaveAttribute('aria-label', /.+/);
@@ -121,12 +120,12 @@ for (const width of [768, 1440]) {
   test(`TC-024 ${width}px: 상단바 기존 모양 유지(탭 이름 보임, 한 줄)`, { tag: ['@core'] }, async ({ page }, testInfo) => {
     const errors = collectConsoleErrors(page);
     await page.setViewportSize({ width, height: 900 });
-    for (const s of [SCREENS[3], SCREENS[1]]) {
+    for (const s of [SCREENS[2], SCREENS[1]]) {
       const ui = await openScreen(page, s.path);
       await expect(ui.getByText(s.marker).filter({ visible: true }).first()).toBeVisible();
       const tabs = ui.locator('nav.nav a');
-      await expect(tabs).toHaveCount(4);
-      for (let i = 0; i < 4; i++) await expect(tabs.nth(i).locator('.nl')).toBeVisible();
+      await expect(tabs).toHaveCount(3);
+      for (let i = 0; i < 3; i++) await expect(tabs.nth(i).locator('.nl')).toBeVisible();
       await expect(ui.locator('#noticeBtn')).toBeVisible();
       await expect(ui.locator('#themeBtn')).toBeVisible();
       // Single row: brand, nav and the right group share the same top band.

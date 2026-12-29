@@ -1,38 +1,9 @@
 import type { OpenIssueItem, OpenIssueList } from '@api/agent.ts';
 
 import { stateClass } from '../../lib/format.ts';
-import { issueAction, type RepoEntry, stateName } from './view.ts';
+import { issueAction, stateName } from './view.ts';
 
 export type IssueListOk = Extract<OpenIssueList, { ok: true }>;
-
-export function RepoButton({
-  e,
-  index,
-  on,
-  onPick,
-}: {
-  readonly e: RepoEntry;
-  readonly index: number;
-  readonly on: boolean;
-  readonly onPick: (path: string) => void;
-}) {
-  return (
-    <button
-      type="button"
-      className={`ilx-repo ${on ? 'on' : ''}`}
-      data-i={index}
-      title={e.path}
-      aria-current={on ? 'true' : undefined}
-      onClick={() => onPick(e.path)}
-    >
-      <span className="mk">{on ? '▸' : ''}</span>
-      <span className="star">{e.target ? '★' : ''}</span>
-      <span className="nm">{e.path}</span>
-      {e.isPrivate ? <span className="badge gray">비공개</span> : null}
-      {e.archived ? <span className="badge wait">보관됨</span> : null}
-    </button>
-  );
-}
 
 export function IssueRow({
   it,

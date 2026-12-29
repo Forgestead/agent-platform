@@ -44,6 +44,10 @@ export interface PlanRow {
   readonly total: number;
   /** 지금 차례인 이슈의 제목. 진행 중이 아니면 null */
   readonly current: string | null;
+  /** 지금 차례인 이슈를 맡은 세션. 아직 없거나 진행 중이 아니면 null */
+  readonly currentSession: { readonly id: number; readonly state: string } | null;
+  /** 이 계획의 이슈를 맡은 세션 모두(작업 목록에서 계획 하나로 묶는다) */
+  readonly sessionIds: readonly number[];
   readonly updatedAt: string;
 }
 

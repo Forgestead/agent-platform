@@ -158,6 +158,8 @@ describe('상태', () => {
       finished: 0,
       total: 2,
       current: null,
+      currentSession: null,
+      sessionIds: [],
       jobId: id,
       issues: [],
       createdAt: AT,

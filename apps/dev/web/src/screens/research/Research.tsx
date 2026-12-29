@@ -14,7 +14,6 @@ import { useAgentStream } from '../../lib/stream.ts';
 import type { ScreenProps } from '../../shell/screen-views.tsx';
 import { shell } from '../../shell/shell.ts';
 import { Search } from '../../ui/icons.tsx';
-import { PlanTabs } from '../../ui/PlanTabs.tsx';
 import { SplitBody } from '../../ui/SplitBody.tsx';
 import { toast } from '../../ui/toast.tsx';
 import { useAsk } from './ask-state.ts';
@@ -298,7 +297,11 @@ export function Research({ hash }: ScreenProps) {
   const limited = overview?.limited === true;
   return (
     <>
-      <PlanTabs active="research" />
+      <nav className="subtabs">
+        <a className="btn sm" href={appUrl('/agent')}>
+          ← 작업
+        </a>
+      </nav>
       <SplitBody storageKey={SCREEN} def={360} className="scr-research">
         <aside className="panel-card sidebar">
           <AskForm
