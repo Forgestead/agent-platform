@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import {
+  askState,
   briefOf,
   type DevSession,
   type DevSessionDetail,
@@ -8,6 +9,8 @@ import {
   mergeOf,
   openReview,
   type Part,
+  type PlanList,
+  type PlanRow,
   replyDelivered,
   type SessionChat,
   sessionRef,
@@ -15,16 +18,18 @@ import {
   stateName,
   stateTone,
   stepOf,
+  type WorkspaceThreadRow,
 } from '../../lib/dev.ts';
-import { clock } from '../../lib/format.ts';
+import { clip, clock } from '../../lib/format.ts';
 import { HubRequestError, okOrThrow } from '../../lib/hub.ts';
 import { usePoll } from '../../lib/poll.ts';
+import { href } from '../../lib/route.ts';
 import { Composer } from '../../ui/Chat.tsx';
 import { Block, Callout, Checks, Fold, Folds, Foot, Lead } from '../../ui/Decide.tsx';
 import { useHub } from '../../ui/hub-context.tsx';
 import { Icon } from '../../ui/icons.tsx';
 import { DiffText, Md } from '../../ui/Md.tsx';
-import { Act, Badge, Empty, Head, Loaded, Note } from '../../ui/parts.tsx';
+import { Act, Badge, Empty, Head, Loaded, Note, Row } from '../../ui/parts.tsx';
 import { Write } from '../../ui/Sheet.tsx';
 import { Timeline, useEvents } from '../../ui/Timeline.tsx';
 import { useDevDetail } from './detail.ts';
@@ -58,6 +63,19 @@ export function SessionScreen({ id }: { readonly id: number }) {
       }),
     (c) => (c === null || c.delivery === null ? 15_000 : 4000),
   );
+  // 이 이슈를 만든 계획(dev 3.35.0 부터)과 이 작업에서 시작한 코드 대화(3.36.0 부터). 앞 판이면 보이지 않는다
+  const context = usePoll(
+    `context:${id}`,
+    async () => {
+      const [plans, code] = await Promise.all([
+        hub.get<PlanList>('dev', '/api/plans').catch(() => null),
+        hub.get<readonly WorkspaceThreadRow[]>('dev', `/api/workspaces/of-issue/${id}`).catch(() => []),
+      ]);
+      return { plan: plans?.plans.find((p) => p.sessionIds?.includes(id) === true) ?? null, code };
+    },
+    15_000,
+  );
+  const code = context.data?.code ?? [];
   const say = async (text: string): Promise<void> => {
     okOrThrow(await hub.form<{ ok: boolean; result: string }>('dev', `/api/agent/sessions/${id}/message`, { text }));
     await Promise.all([chat.reload(), poll.reload()]);
@@ -97,7 +115,7 @@ export function SessionScreen({ id }: { readonly id: number }) {
                   place={kindOf(d.session.designText)}
                   title={d.session.issueTitle ?? '(제목 없음)'}
                 >
-                  <Links s={d.session} />
+                  <Links s={d.session} plan={context.data?.plan ?? null} />
                 </Lead>
                 {d.session.lastError !== null && <Note tone="fail">{d.session.lastError}</Note>}
                 {step === 'design' && <Design text={d.session.designText} />}
@@ -145,6 +163,19 @@ export function SessionScreen({ id }: { readonly id: number }) {
                       ))}
                     </Fold>
                   )}
+                  {code.length > 0 && (
+                    <Fold title={`코드 대화 ${code.length}건`}>
+                      {code.map((t) => (
+                        <Row
+                          key={t.id}
+                          href={href('dev', 'space', t.workspaceId, t.id)}
+                          title={clip(t.title, 100)}
+                          {...askState(t.state)}
+                          at={t.updatedAt}
+                        />
+                      ))}
+                    </Fold>
+                  )}
                 </Folds>
                 {d.session.active && (
                   <div className="actions end">
@@ -175,11 +206,11 @@ export function SessionScreen({ id }: { readonly id: number }) {
             disabled={busy}
             sends={[
               { label: '이 의견대로 진행', run: (text) => reply('의견을 반영해 진행합니다.', '진행', text) },
-              { label: '설계 다시 만들기', run: (text) => reply('설계를 다시 만듭니다.', text) },
+              { label: '설계 다시 요청', run: (text) => reply('설계를 다시 요청했습니다.', text) },
             ]}
           />
           <Act kind="main" disabled={busy} run={() => reply('개발을 시작합니다.', '진행')}>
-            이대로 진행
+            승인하고 개발 시작
           </Act>
         </Foot>
       )}
@@ -193,7 +224,7 @@ export function SessionScreen({ id }: { readonly id: number }) {
             sends={[{ label: '보내기', run: (text) => reply('수정을 요청했습니다.', text) }]}
           />
           <Act kind="main" disabled={busy} run={() => reply('승인했습니다. PR을 만듭니다.', '진행')}>
-            승인하고 PR 만들기
+            승인하고 PR 올리기
           </Act>
         </Foot>
       )}
@@ -234,13 +265,14 @@ export function SessionScreen({ id }: { readonly id: number }) {
   );
 }
 
-function Links({ s }: { readonly s: DevSession }) {
+function Links({ s, plan }: { readonly s: DevSession; readonly plan: PlanRow | null }) {
   const links = [
     ['이슈', s.issueUrl],
     ['PR', s.prUrl],
   ] as const;
   return (
     <p className="links">
+      {plan !== null && <a href={href('dev', 'plan', plan.id)}>계획 「{plan.title}」</a>}
       {links.map(
         ([name, url]) =>
           url !== null && (

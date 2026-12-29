@@ -230,3 +230,86 @@ summary::before {
 details[open] > summary::before {
   transform: rotate(45deg);
 }
+
+/* 개발의 작업: 프로젝트 줄은 옆으로 밀고, 새 작업 옆에 새로고침 */
+.chips {
+  display: flex;
+  gap: 8px;
+  margin: 0 -16px 12px;
+  padding: 2px 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.chips::-webkit-scrollbar {
+  display: none;
+}
+.chips button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  white-space: nowrap;
+}
+.chips button[aria-pressed='true'] {
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.actions.start > .btn:not(.main) {
+  flex: none;
+  width: 50px;
+  padding: 0;
+}
+.actions.start svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.modes {
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+.modes legend {
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.modes label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+.modes label + label {
+  margin-top: 8px;
+}
+.modes label:has(:checked) {
+  border-color: var(--accent);
+}
+.modes input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+}
+.modes label > span > span {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 14px;
+}

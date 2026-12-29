@@ -149,7 +149,7 @@ export interface QuickStart {
 }
 
 const QUICK: readonly QuickStart[] = [
-  { platform: 'dev', icon: 'dev', label: '이슈 작업 시작', href: '#/dev/start' },
+  { platform: 'dev', icon: 'dev', label: '새 작업', href: '#/dev/new' },
   { platform: 'dev', icon: 'chat', label: '코드 조사', href: '#/dev/ask/new' },
   { platform: 'research', icon: 'research', label: '연구 대화', href: '#/research/chat' },
   { platform: 'video', icon: 'video', label: '강의 영상 만들기', href: '#/video/new' },

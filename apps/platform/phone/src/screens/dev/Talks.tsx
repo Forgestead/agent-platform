@@ -3,11 +3,11 @@ import { Asks } from './Asks.tsx';
 import { Routines } from './Routines.tsx';
 import { Spaces } from './Spaces.tsx';
 
-/** 대화: 작업 공간, 코드 조사, 예약한 조사(루틴) */
+/** 대화: 코드, 조사, 예약한 조사(루틴) */
 export function Talks() {
   return (
     <>
-      <Section title="작업 공간">
+      <Section title="코드">
         <Spaces />
       </Section>
       <Section
