@@ -1,6 +1,7 @@
 import { MaintainButton } from '@forgestead/ui/maintain/MaintainButton.tsx';
 import { useMaintain } from '@forgestead/ui/maintain/store.ts';
 import { PlatformSwitcher } from '@forgestead/ui/PlatformSwitcher.tsx';
+import { SettingsButton } from '@forgestead/ui/settings/SettingsButton.tsx';
 import { useNotices } from '@forgestead/ui/topbar/notices.ts';
 import { StatusTools } from '@forgestead/ui/topbar/StatusTools.tsx';
 import { LiveAlert, TopBar as Bar } from '@forgestead/ui/topbar/TopBar.tsx';
@@ -11,7 +12,7 @@ import { useLiveState } from '../lib/events.ts';
 import { clock } from '../lib/format.ts';
 import { runningText } from '../lib/job-notice.ts';
 import { notices } from '../lib/notices.ts';
-import { onLink, type TabId, TABS } from '../lib/router.ts';
+import { onLink, type TabId, tabPath, TABS } from '../lib/router.ts';
 import { app, openLink, useApp } from '../lib/store.ts';
 import { toggleTheme, useTheme } from '../lib/theme.ts';
 import { Book, Chat, Clock, Flask, Gauge, Logo, Queue } from '../ui/icons.tsx';
@@ -50,7 +51,12 @@ export function TopBar({ active, hasProject }: { readonly active: TabId; readonl
           <Inbox />
         </>
       }
-      maintain={<MaintainButton maintain={maintain} />}
+      maintain={
+        <>
+          <MaintainButton maintain={maintain} />
+          {hasProject ? <SettingsButton href={tabPath('settings')} on={active === 'settings'} shortcut="5" onLink={onLink} /> : null}
+        </>
+      }
       theme={theme}
       onTheme={toggleTheme}
     />

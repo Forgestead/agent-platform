@@ -6,7 +6,7 @@
 |---|---|---|
 | `src/platform-switch.ts`, `src/PlatformSwitcher.tsx`, `src/styles/platform-switch.css` | 위 막대의 「플랫폼 전환」 메뉴 | 개발, 연구, 영상 |
 | `src/topbar/`, `src/styles/topbar.css` | 위 막대(뼈대, 탭, 알림, 사용량, 테마) | 개발, 연구, 영상 |
-| `src/settings/`, `src/styles/settings.css` | 상단바의 톱니바퀴, 설정 화면의 왼쪽 목록과 배치 | 개발, 영상 |
+| `src/settings/`, `src/styles/settings.css` | 상단바의 톱니바퀴, 설정 화면의 왼쪽 목록과 배치 | 개발, 연구, 영상 |
 | `src/shortcuts.ts` | Alt 단축키 판별 | 개발, 연구, 영상 |
 | `src/maintain/`, `src/styles/maintain.css` | 「플랫폼 관리」 창과 렌치 단추 | 연구, 영상 |
 | `src/styles/base.css` | 카드, 단추, 칩, 배지, 스위치, 토스트, 문서 글의 기본 꼴 | 개발, 연구, 영상, 통합 틀 |

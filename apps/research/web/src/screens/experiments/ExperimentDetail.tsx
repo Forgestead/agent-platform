@@ -186,7 +186,7 @@ function DetailBody({ projectId, d }: { readonly projectId: number; readonly d: 
           <Trash /> 계획 버리기
         </button>
       </div>
-      <div className="hint">명령은 샌드박스에서 실행됩니다: 파일 쓰기는 프로젝트 폴더 안, 네트워크는 프로젝트 설정의 허용 도메인만.</div>
+      <div className="hint">명령은 샌드박스에서 실행됩니다: 파일 쓰기는 프로젝트 폴더 안, 네트워크는 연구 설정의 허용 도메인만.</div>
       <form className="fb" onSubmit={(ev) => void sendFeedback(ev)}>
         <label className="lb" htmlFor={`fb-${e.id}`}>
           계획에 바꿀 점

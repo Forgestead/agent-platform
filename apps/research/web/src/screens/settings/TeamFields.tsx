@@ -1,5 +1,6 @@
-import { type HarnessStatusView, type LoopView, type Role, type RoleModels, ROLES, WORKER_NAMES } from '@api/harness.ts';
+import { type HarnessStatusView, type LoopView, type Role, type RoleModels, ROLES, type ServerView, WORKER_NAMES } from '@api/harness.ts';
 
+import type { Resource } from '../../lib/resource.ts';
 import { LoopFields, type LoopPatch } from './LoopFields.tsx';
 import { RunPlace } from './RunPlace.tsx';
 
@@ -19,7 +20,7 @@ const ROLE_NAMES: Readonly<Record<Role, string>> = {
 };
 
 /**
- * 프로젝트 설정의 「에이전트」: 자동 진행의 한도와 시간대, 검증을 통과한 PR 자동 병합, 실험 실행 위치(이 PC 또는 SSH 로 닿는 다른 PC),
+ * 연구 설정의 「에이전트」: 자동 진행의 한도와 시간대, 검증을 통과한 PR 자동 병합, 실험 실행 위치(이 PC 또는 SSH 로 닿는 다른 PC),
  * 역할별 모델.
  */
 export function TeamFields({
@@ -28,6 +29,7 @@ export function TeamFields({
   model,
   patch,
   onChange,
+  servers,
 }: {
   readonly status: HarnessStatusView | null;
   readonly loop: LoopView | null;
@@ -35,14 +37,14 @@ export function TeamFields({
   readonly model: string;
   readonly patch: TeamPatch;
   readonly onChange: (patch: TeamPatch) => void;
+  readonly servers: Resource<ServerView[]>;
 }) {
   if (status === null || loop === null) {
     return null;
   }
   const models = patch.models ?? status.models;
   return (
-    <fieldset className="field tm-fields">
-      <legend className="lb">에이전트</legend>
+    <div className="tm-fields">
       <LoopFields view={loop} patch={patch.loop ?? {}} onChange={(next) => onChange({ ...patch, loop: next })} />
       <label className="check">
         <input
@@ -55,7 +57,7 @@ export function TeamFields({
           <span className="hint"> 끄면 PR만 올리고 병합은 GitHub에서 직접 합니다. 병합한 뒤에 다음 할 일을 정합니다.</span>
         </span>
       </label>
-      <RunPlace value={patch.executor ?? status.executor} onChange={(executor) => onChange({ ...patch, executor })} />
+      <RunPlace servers={servers} value={patch.executor ?? status.executor} onChange={(executor) => onChange({ ...patch, executor })} />
       <details className="fold">
         <summary>역할별 모델</summary>
         <div className="fold-body">
@@ -79,6 +81,6 @@ export function TeamFields({
           </div>
         </div>
       </details>
-    </fieldset>
+    </div>
   );
 }

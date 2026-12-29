@@ -137,3 +137,17 @@ dialog.drawer::backdrop { background: rgba(5,8,14,.4); animation: dim .14s ease-
 .cs { display: flex; flex-direction: column; gap: 10px; }
 .cs .row > div { min-width: 0; font-size: 13px; }
 .cs .btn { flex: none; }
+
+/* ---------- 설정(screens/settings/) ---------- */
+.st-form { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.st-card { display: flex; flex-direction: column; gap: 12px; }
+.st-card > h2, .st-card > .hint { margin: 0; }
+.st-card, .st-card .tm-fields { gap: 16px; }
+.st-card .lp-num { width: 90px; }
+.st-card .field + .field, .st-card .danger-zone { margin-top: 0; }
+.st-card .field select.in, .st-card .field input.in:not(.lp-num) { max-width: 520px; }
+.st-server { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; border-top: 1px solid var(--line); }
+.st-add { padding-top: 12px; border-top: 1px solid var(--line); }
+.st-add .in { flex: 1 1 200px; width: auto; min-width: 0; }
+.st-save { position: sticky; bottom: 16px; z-index: 5; display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line2); background: var(--raised); box-shadow: 0 10px 30px -12px rgba(0,0,0,.45); }
+.st-save .form-err { margin: 0; }

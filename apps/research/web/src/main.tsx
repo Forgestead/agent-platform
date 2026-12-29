@@ -11,6 +11,7 @@ import './styles/start.css';
 import '@forgestead/ui/styles/platform-switch.css';
 import '@forgestead/ui/styles/maintain.css';
 import '@forgestead/ui/styles/send.css';
+import '@forgestead/ui/styles/settings.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

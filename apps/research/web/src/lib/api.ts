@@ -67,7 +67,7 @@ import type {
 } from '@api/views.ts';
 import { appUrl } from '@forgestead/contract/base.ts';
 
-import type { LoopPatch } from '../shell/LoopFields.tsx';
+import type { LoopPatch } from '../screens/settings/LoopFields.tsx';
 
 /**
  * 서버 API 호출(경로 한 곳). 응답 모양은 서버와 함께 쓰는 `server/src/api/views.ts` 의 타입이다.

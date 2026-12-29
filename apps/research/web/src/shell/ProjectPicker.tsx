@@ -1,17 +1,20 @@
 import { CLOSE_LABELS, STAGE_LABELS } from '@api/research.ts';
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 
+import { navigate, tabPath, useRoute } from '../lib/router.ts';
 import { app, useApp, useProject } from '../lib/store.ts';
+import { studySettings } from '../screens/settings/sections.ts';
 import { Chevron, Folder, Gear, Plus } from '../ui/icons.tsx';
 import { openDialog } from './dialogs.ts';
 
 /**
- * 프로젝트 고르기(상단바): 지금 프로젝트 이름 단추 -> 목록(폴더 없음 표시), 새 프로젝트, 프로젝트 설정.
+ * 프로젝트 고르기(상단바): 지금 프로젝트 이름 단추 -> 목록(폴더 없음 표시), 새 프로젝트, 연구 설정.
  * 키보드: 위/아래로 옮기고 Enter 로 고른다. Esc 는 닫고 단추로 돌아간다.
  */
 export function ProjectPicker() {
   const projects = useApp((s) => s.projects);
   const project = useProject();
+  const onSettings = useRoute().tab === 'settings';
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -62,6 +65,10 @@ export function ProjectPicker() {
 
   const pick = (id: number) => {
     app.selectProject(id);
+    // 설정을 보고 있었으면 고른 연구의 설정으로 바꾼다
+    if (onSettings) {
+      navigate(tabPath('settings'));
+    }
     close(true);
   };
 
@@ -150,10 +157,12 @@ export function ProjectPicker() {
             disabled={project === null}
             onClick={() => {
               setOpen(false);
-              openDialog('project-settings');
+              if (project !== null) {
+                navigate(studySettings(project.id));
+              }
             }}
           >
-            <Gear size={14} /> 프로젝트 설정
+            <Gear size={14} /> 연구 설정
           </button>
         </div>
       ) : null}

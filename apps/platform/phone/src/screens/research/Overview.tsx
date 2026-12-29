@@ -212,7 +212,7 @@ function Recap({ path }: { readonly path: string }) {
   );
 }
 
-/** 자동 진행 한 묶음: 상태, 이유나 다음 할 일 한 줄, 시작과 일시정지. 한도와 시간대는 PC 의 프로젝트 설정에서 바꾼다 */
+/** 자동 진행 한 묶음: 상태, 이유나 다음 할 일 한 줄, 시작과 일시정지. 한도와 시간대는 PC 의 연구 설정에서 바꾼다 */
 function Loop({ loop, path, reload }: { readonly loop: LabLoop; readonly path: string; readonly reload: () => Promise<void> }) {
   const hub = useHub();
   const badge = loopBadge(loop);

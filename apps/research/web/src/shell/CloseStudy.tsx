@@ -1,20 +1,21 @@
 import { CLOSE_LABELS, CLOSE_REASONS, type CloseReason } from '@api/research.ts';
 import type { ProjectView } from '@api/views.ts';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 
 import { api, errorText } from '../lib/api.ts';
 import { shortDate } from '../lib/format.ts';
 import { app } from '../lib/store.ts';
 import { toast } from '../ui/toast.tsx';
-import { closeDialog, openDialog } from './dialogs.ts';
+import { openDialog } from './dialogs.ts';
 
 const HINTS: Readonly<Record<CloseReason, string>> = {
   SUBMITTED: '논문을 제출해 더 진행할 일이 없습니다.',
   DROPPED: '이 주제를 더 진행하지 않습니다.',
 };
 
-/** 프로젝트 설정의 「연구 닫기」. 이유를 고르고 닫는다. 기록은 그대로 남아 언제든 다시 연다. */
+/** 연구 설정의 「연구 닫기」. 이유를 고르고 닫는다. 기록은 그대로 남아 언제든 다시 연다. */
 export function CloseStudy({ project }: { readonly project: ProjectView }) {
+  const uid = useId();
   const [open, setOpen] = useState(false);
   const [as, setAs] = useState<CloseReason | null>(null);
   const [note, setNote] = useState('');
@@ -27,7 +28,6 @@ export function CloseStudy({ project }: { readonly project: ProjectView }) {
     try {
       app.putProject(await api.projects.close(project.id, as, note));
       void app.loadActive();
-      closeDialog();
       toast('연구를 닫았습니다. 기록은 그대로 볼 수 있습니다.', 'ok');
     } catch (e) {
       toast(errorText(e), 'err');
@@ -58,7 +58,7 @@ export function CloseStudy({ project }: { readonly project: ProjectView }) {
             <legend className="sr-only">닫는 이유</legend>
             {CLOSE_REASONS.map((r) => (
               <label key={r}>
-                <input type="radio" name="close-as" checked={as === r} onChange={() => setAs(r)} />
+                <input type="radio" name={`${uid}-as`} checked={as === r} onChange={() => setAs(r)} />
                 <span>
                   <b>{CLOSE_LABELS[r]}</b>
                   <span className="muted">{HINTS[r]}</span>
@@ -66,11 +66,11 @@ export function CloseStudy({ project }: { readonly project: ProjectView }) {
               </label>
             ))}
           </fieldset>
-          <label className="lb" htmlFor="close-note">
+          <label className="lb" htmlFor={`${uid}-note`}>
             메모(선택)
           </label>
           <input
-            id="close-note"
+            id={`${uid}-note`}
             className="in sm"
             value={note}
             maxLength={500}
