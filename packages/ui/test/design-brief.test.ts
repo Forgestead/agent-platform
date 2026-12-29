@@ -47,6 +47,17 @@ describe('설계안의 「한눈에」', () => {
     expect(g.cautions).toEqual([]);
   });
 
+  test('화면: 이름과 모양이 바뀌거나 (새로) 가 줄 끝에 있어도 읽는다', () => {
+    const g = glanceOf(
+      '### 결론\n가\n### 달라지는 점\n- 가 | 나 | 다\n### 화면: 주문 검색\n- 아래 | 버튼 | 더 보기 | 다음 20건을 뒤에 붙이기 (새로)\n- 위 | 검색어 (수정) | 입력 | 검색어, 기간',
+    );
+    expect(g?.screen).toEqual([
+      { place: '아래', name: '더 보기', kind: '새로', shape: '버튼', items: ['다음 20건을 뒤에 붙이기'] },
+      { place: '위', name: '검색어', kind: '수정', shape: '입력', items: ['검색어', '기간'] },
+    ]);
+    expect(g?.rest).toEqual([]);
+  });
+
   test('결론이나 달라지는 점이 없으면 그리지 않는다', () => {
     expect(glanceOf('')).toBeNull();
     expect(glanceOf('### 결론\n고칩니다')).toBeNull();

@@ -103,6 +103,25 @@ function rows<T>(body: string, columns: number, read: (cells: readonly string[])
   return out.length > 0 ? out : null;
 }
 
+const MARK = /\s*\((새로|수정|삭제|그대로)\)$/;
+
+/** `자리 | 이름 | 모양 | 담는 내용`. 에이전트가 이름과 모양을 바꿔 적거나 `(새로)` 를 줄 끝에 붙여도 읽는다. */
+function areaOf([place, second = '', third = '', text = '']: readonly string[]): ScreenArea | null {
+  const kind = [second, third, text].map((c) => MARK.exec(c)?.[1]).find(isKind) ?? null;
+  const a = second.replace(MARK, '');
+  const b = third.replace(MARK, '');
+  const [name, shape] = isShape(b) ? [a, b] : [b, a];
+  if (!isPlace(place) || !isShape(shape)) {
+    return null;
+  }
+  const items = text
+    .replace(MARK, '')
+    .split(/,\s+/)
+    .map((x) => x.trim())
+    .filter((x) => x !== '');
+  return { place, name, kind, shape, items };
+}
+
 const NOTHING = /^[-*\s]*(없음|없습니다|해당 없음)[.\s]*$/;
 
 /** `## 한눈에` 의 본문. 결론이나 달라지는 점을 읽지 못하면 null(화면은 앞 판처럼 글로 보인다). */
@@ -125,21 +144,7 @@ export function glanceOf(body: string): DesignGlance | null {
     } else if (g.title === '달라지는 점' && changes === null) {
       read = changes = rows(g.body, 3, ([what = '', now = '', next = '']) => ({ what, now, next }));
     } else if (/^화면(\s*:|$)/.test(g.title) && screen === null) {
-      read = screen = rows(g.body, 4, ([place, name = '', shape, text = '']) => {
-        const mark = /^(.*?)\s*\((새로|수정|삭제|그대로)\)$/.exec(name);
-        return isPlace(place) && isShape(shape)
-          ? {
-              place,
-              name: mark?.[1] ?? name,
-              kind: isKind(mark?.[2]) ? mark[2] : null,
-              shape,
-              items: text
-                .split(/,\s+/)
-                .map((x) => x.trim())
-                .filter((x) => x !== ''),
-            }
-          : null;
-      });
+      read = screen = rows(g.body, 4, areaOf);
       screenName = screen === null ? '' : g.title.replace(/^화면\s*:?\s*/, '');
     } else if (g.title === '흐름' && flow === null) {
       read = flow = rows(g.body, 3, ([what = '', where = '', kind]) => (isKind(kind) ? { what, where, kind } : null));
