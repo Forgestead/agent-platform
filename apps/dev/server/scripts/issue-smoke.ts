@@ -13,6 +13,7 @@
  *     웹 문서는 이 저장소의 `issue-smoke/web-rule.md` 를 GitHub 에서 받는다. `--web-doc <주소>` 로 다른 브랜치의 것을 쓴다.
  *   --checks: 위 흐름 대신 「자동 검사」만 본다 — 린트와 시험이 처음부터 실패하는 저장소에서 이슈 하나를 리뷰 확인까지 돌려, 새 실패만
  *     돌아가고 에이전트가 그것을 고치는지 본다. 작업 공간의 「검사」도 한 번 돌린다. node 와 npm 이 있어야 한다.
+ *   --python: `--checks` 의 흐름을 Python 저장소로 돈다(flake8, pytest). 작업 공간은 보지 않는다. python3 과 인터넷(PyPI)이 있어야 한다.
  *   --context7: 위 흐름 대신 공식 문서 조회만 본다 — Vue 2 저장소의 이슈 하나를 리뷰 확인까지 돌려, 에이전트가 진짜 Context7 에서 저장소의 버전에
  *     맞는 문서를 찾아 근거로 적고, 저장소의 내용이 검색어로 나가지 않는지 본다.
  *   --serve: 끝난 뒤 서버를 띄워 둔다 — 결과를 에이전트 화면으로 본다.
@@ -43,8 +44,9 @@ import { docsRun } from './issue-smoke/docs.ts';
 import { draftPr } from './issue-smoke/draft-pr.ts';
 import { github, unknownPaths } from './issue-smoke/fake-github.ts';
 import { ciFixRecords, merge } from './issue-smoke/merge.ts';
-import { BEFORE_PR, CHECKS, CONTEXT7, DOCS, startedAt } from './issue-smoke/options.ts';
+import { BEFORE_PR, CHECKS, CONTEXT7, DOCS, PYTHON, startedAt } from './issue-smoke/options.ts';
 import { reviewAndGate, reviewRecords } from './issue-smoke/pr-review.ts';
+import { pythonRun } from './issue-smoke/python.ts';
 import { openStream, session, watched } from './issue-smoke/sessions.ts';
 
 const stream = openStream();
@@ -56,6 +58,8 @@ try {
     await context7Run();
   } else if (CHECKS) {
     await checksRun();
+  } else if (PYTHON) {
+    await pythonRun();
   } else {
     await draftPr();
     const pr = await ciFix();
@@ -67,7 +71,7 @@ try {
 
   check('실시간 이벤트를 받았다', stream.count() > 10, `${stream.count()}건`);
   const status = await api('GET', '/api/system/status');
-  // `--docs`, `--checks` 는 리뷰 확인에서 끝나 세션이 답을 기다린다
+  // `--docs`, `--checks`, `--python` 은 리뷰 확인에서 끝나 세션이 답을 기다린다
   if (!BEFORE_PR) {
     check('끝난 뒤에는 바쁘지 않다', status.busy === 0, String(status.busy));
   }

@@ -9,7 +9,8 @@ import { copyTree } from '../issue-eval/copy-tree.ts';
 import { seedChecks } from './checks-seed.ts';
 import { seedContext7 } from './context7-seed.ts';
 import { seedDocs } from './docs-seed.ts';
-import { CHECKS, CONTEXT7, DOCS, EVAL } from './options.ts';
+import { CHECKS, CONTEXT7, DOCS, EVAL, PYTHON } from './options.ts';
+import { seedPython } from './python-seed.ts';
 
 // 링크를 푼 경로로 쓴다. macOS 의 `/var` 는 `/private/var` 의 링크라, 섞이면 작업 폴더 안으로 묶은 허용 규칙이 맞지 않는다
 export const root = mkdtempSync(join(realpathSync(tmpdir()), 'dev-agent-issue-smoke-'));
@@ -45,6 +46,11 @@ git(seed, 'commit', '-q', '-m', 'init');
 git(root, 'clone', '-q', '--bare', seed, origin);
 
 function seedDemo(): void {
+  if (PYTHON) {
+    writeFileSync(join(seed, 'README.md'), '# demo\n\n인사말을 만드는 작은 모듈.\n');
+    seedPython(seed, join(root, 'source-policy'));
+    return;
+  }
   writeFileSync(join(seed, 'greet.js'), "function greet(name) {\n  return 'Helo, ' + name + '!';\n}\n\nmodule.exports = { greet };\n");
   writeFileSync(join(seed, 'README.md'), '# demo\n\n인사말을 만드는 작은 모듈.\n');
   mkdirSync(join(seed, '.github', 'workflows'), { recursive: true });

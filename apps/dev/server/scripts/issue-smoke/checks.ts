@@ -7,11 +7,12 @@ import { api, BASE, check, home } from './app.ts';
 import { MARK, OLD_TEST } from './checks-seed.ts';
 import { REPO, STEP_TIMEOUT_MS } from './options.ts';
 import { git, origin, root } from './remote.ts';
-import { events, waitFor } from './sessions.ts';
+import { events, type SessionJson, waitFor } from './sessions.ts';
 
 const PAGE = { Origin: BASE };
 
-export async function checksRun(): Promise<void> {
+/** 자동 검사를 켜고 첫 이슈를 리뷰 확인까지 돌린다. `foundName` 은 찾은 명령 네 개를 확인하는 이름이다. */
+export async function reviewWithChecks(foundName: string): Promise<SessionJson> {
   console.log('1) 자동 검사 설정 → 분석');
   const form = { path: REPO, checkGate: 'true' };
   const outside = await api('POST', '/api/project-settings', form);
@@ -20,7 +21,7 @@ export async function checksRun(): Promise<void> {
   check('자동 검사를 켠다', saved.ok === true, saved.result);
   const found = await api('GET', `/api/project-checks?path=${encodeURIComponent(REPO)}`);
   const commands = (found.checks as { command: string }[]).map((c) => c.command);
-  check('설치, 린트, 빌드, 테스트를 찾았다', commands.length === 4, commands.join(' | '));
+  check(foundName, commands.length === 4, commands.join(' | '));
   await api('POST', `/api/issues-command?cmd=${encodeURIComponent('스캔')}`);
   let s = await waitFor(['DESIGN_WAIT', 'REVIEW_WAIT']);
   if (s.state === 'DESIGN_WAIT') {
@@ -29,10 +30,11 @@ export async function checksRun(): Promise<void> {
     s = await waitFor(['REVIEW_WAIT']);
   }
   check('리뷰 확인 대기', s.state === 'REVIEW_WAIT', s.lastError ?? '');
-  if (s.state !== 'REVIEW_WAIT') {
-    return;
-  }
+  return s;
+}
 
+/** 검사 기록: 첫 검사가 새 실패만 돌려보내고, 다시 고친 뒤 통과했는가. */
+export async function checkRounds(s: SessionJson): Promise<void> {
   const lines = (await events(1)).filter((e) => /^(\[(OK|SKIP|FAIL)\]|검증 \d회차 시작)/.test(e.message ?? ''));
   console.log(`--- 검사 기록\n${lines.map((e) => e.message).join('\n')}\n---`);
   const rounds: { message: string; detail: string }[][] = [];
@@ -53,6 +55,14 @@ export async function checksRun(): Promise<void> {
   // 리뷰어가 전부터 있던 실패를 문제 삼으면 맞는 수정도 여기서 막힌다
   check('최종 검증을 통과했다', (s.verifyResult ?? '').startsWith('✅'));
   console.log(`--- 검증\n${s.verifyResult ?? ''}\n---`);
+}
+
+export async function checksRun(): Promise<void> {
+  const s = await reviewWithChecks('설치, 린트, 빌드, 테스트를 찾았다');
+  if (s.state !== 'REVIEW_WAIT') {
+    return;
+  }
+  await checkRounds(s);
 
   const tree = join(home, 'work', 'acme__demo__wt', 'issue-1');
   const file = join(tree, 'greet.js');

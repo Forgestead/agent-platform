@@ -23,19 +23,21 @@ export const AUTO = REVIEW && process.argv.includes('--auto');
 export const DOCS = process.argv.includes('--docs');
 /** 「자동 검사」를 켜고 이슈 하나를 리뷰 확인까지만 도는가(`--checks`). */
 export const CHECKS = process.argv.includes('--checks');
+/** `--checks` 의 흐름을 Python 저장소로 도는가(`--python`). */
+export const PYTHON = process.argv.includes('--python');
 /** 기본 제공 MCP 서버 Context7 을 켜고 이슈 하나를 리뷰 확인까지만 도는가(`--context7`). 진짜 Context7 에 물어본다. */
 export const CONTEXT7 = process.argv.includes('--context7');
 const evalId = option('--eval');
 /** 품질 시험의 이슈(`issue-eval/run.ts` 만 준다). */
 export const EVAL: EvalIssue | null = evalId === null ? null : evalIssue(evalId);
 /** PR 을 올리기 전에 끝나는 실행. */
-export const BEFORE_PR = DOCS || CHECKS || CONTEXT7;
+export const BEFORE_PR = DOCS || CHECKS || PYTHON || CONTEXT7;
 if (
-  [DOCS, CHECKS, CONTEXT7].filter(Boolean).length > 1 ||
+  [DOCS, CHECKS, PYTHON, CONTEXT7].filter(Boolean).length > 1 ||
   (BEFORE_PR && process.argv.some((a) => ['--rule', '--auto', '--no-review'].includes(a)))
 ) {
   console.error(
-    '--docs, --checks, --context7 은 PR 을 올리기 전에 끝나므로 서로, 그리고 --rule, --auto, --no-review 와 함께 쓸 수 없습니다.',
+    '--docs, --checks, --python, --context7 은 PR 을 올리기 전에 끝나므로 서로, 그리고 --rule, --auto, --no-review 와 함께 쓸 수 없습니다.',
   );
   process.exit(2);
 }
