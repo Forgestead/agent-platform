@@ -211,6 +211,7 @@ export function incrementalVerdict(
 
 // 나눈 파일의 이름도 이 파일에서 그대로 가져올 수 있게 다시 내보낸다(3.9.2 에 나눔).
 export * from './view-base.ts';
+export * from './view-body.ts';
 export * from './view-extra.ts';
 export * from './view-pr.ts';
 export * from './view-review.ts';

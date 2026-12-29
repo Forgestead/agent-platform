@@ -23,13 +23,17 @@ import {
   abortConfirm,
   actionView,
   addLiveEvent,
+  bodyOf,
   branchUrl,
   byId,
   chatVersion,
+  designView,
   diffHeadView,
+  docSections,
   filterChoices,
   fontIndex,
   GATE_ITEM_NAMES,
+  goesToMerge,
   hashSession,
   incrementalVerdict,
   initialRepo,
@@ -44,6 +48,7 @@ import {
   parseCiDetail,
   parseHash,
   parseMergeGate,
+  phasesView,
   prView,
   refSession,
   reloadNeed,
@@ -52,6 +57,7 @@ import {
   repoStatus,
   reviewRound,
   reviewsView,
+  riderOnPhases,
   riderView,
   startConfirm,
   statsOf,
@@ -59,6 +65,8 @@ import {
   stepOfLabel,
   stepsView,
   subagentList,
+  summaryView,
+  verifyRows,
   workspaceDraft,
 } from '../src/screens/agent/view.ts';
 
@@ -342,8 +350,8 @@ describe('진행 단계', () => {
     const run = riderView({ state: 'FIXING' }, { model: 'sonnet', effort: 'high', stage: 'FIX', startedAt: T0 }, [], T0 + 40 * 60_000);
     expect(run?.mode).toBe('run');
     expect(run?.info).toBe('sonnet · high · 개발 · 코드 수정');
-    // 개발 단계(2번째 칸) + 1-e^-1 ≈ 0.632
-    expect(run?.left).toBe(`calc(10px + (100% - 20px) * ${(2 + 0.5 + (1 - Math.exp(-1))) / 7})`);
+    expect(run?.step).toBe('FIXING');
+    expect(run?.frac).toBeCloseTo(1 - Math.exp(-1));
     expect(run?.elapsed).toBe(`40m 00s · ${Math.round(((1 - Math.exp(-1)) / 0.85) * 100)}%`);
     const long = riderView({ state: 'FIXING' }, { model: 'opus', effort: 'max', stage: 'FIX', startedAt: T0 }, [], T0 + 10 * 3_600_000);
     expect(long?.elapsed.endsWith('· 100%')).toBe(true);
@@ -944,8 +952,8 @@ describe('PR 뒤 자동화(3.5.0)', () => {
       [],
       T0,
     );
-    expect(run?.left).toBe(`calc(10px + (100% - 20px) * ${6.5 / 10})`);
-    expect(riderView({ state: 'MERGE_WAIT', prAutomation: true }, null, [], T0)?.left).toBe(`calc(10px + (100% - 20px) * ${8.5 / 10})`);
+    expect(run?.step).toBe('CI_WAIT');
+    expect(riderView({ state: 'MERGE_WAIT', prAutomation: true }, null, [], T0)?.step).toBe('MERGE_WAIT');
     // PR 리뷰: 아바타는 리뷰 칸에(실행 단계 REVIEW), 실행 정보가 아직 없어도 상태의 칸에
     const review = riderView(
       { state: 'PR_REVIEWING', prAutomation: true },
@@ -956,12 +964,12 @@ describe('PR 뒤 자동화(3.5.0)', () => {
     expect(review).toMatchObject({
       mode: 'run',
       model: 'opus',
-      left: `calc(10px + (100% - 20px) * ${7.5 / 10})`,
+      step: 'PR_REVIEWING',
       info: 'opus · medium · 리뷰 · PR 리뷰',
     });
     expect(riderView({ state: 'PR_REVIEWING', prAutomation: true }, null, [], T0)).toMatchObject({
       mode: 'idle',
-      left: `calc(10px + (100% - 20px) * ${7.5 / 10})`,
+      step: 'PR_REVIEWING',
       info: 'opus · PR 리뷰 중',
     });
     // 실행 단계가 다른 이름으로 와도(모르는 단계·VERIFY) PR 리뷰 중의 아바타는 리뷰 칸이다 — 검증 칸으로 돌아가지 않는다
@@ -971,7 +979,7 @@ describe('PR 뒤 자동화(3.5.0)', () => {
       [],
       T0,
     );
-    expect(other?.left).toBe(`calc(10px + (100% - 20px) * ${7.5 / 10})`);
+    expect(other?.step).toBe('PR_REVIEWING');
   });
 
   describe('PR 탭의 리뷰 절(3.6.0)', () => {
@@ -1540,5 +1548,94 @@ describe('대화 탭', () => {
     expect(chatVersion(events, false)).toBe(2);
     expect(chatVersion(events, true)).toBe(3);
     expect(chatVersion([], true)).toBe(0);
+  });
+});
+
+describe('작업 화면의 본문', () => {
+  const DESIGN = [
+    '## 작업 유형',
+    'fix',
+    '## 원인',
+    '목록이 비면 멈춘다',
+    '## 수정 설계',
+    '1. A를 고친다',
+    '```',
+    '## 코드 안의 제목은 절이 아니다',
+    '```',
+    '## 영향/위험',
+    '없음',
+    '## 검증 방법',
+    'bun test',
+    '## 확인 필요',
+    '- 종료일을 포함할까요?',
+  ].join('\n');
+
+  test('설계안: 수정 설계와 영향을 먼저, 묻는 것은 따로, 나머지는 접는다', () => {
+    const v = designView(DESIGN);
+    expect(v.lead.startsWith('## 수정 설계')).toBe(true);
+    expect(v.lead).toContain('## 코드 안의 제목은 절이 아니다');
+    expect(v.lead).toContain('## 영향/위험\n없음');
+    expect(v.questions).toBe('- 종료일을 포함할까요?');
+    expect(v.folded.map((x) => x.title)).toEqual(['작업 유형', '원인', '검증 방법']);
+  });
+
+  test('설계안: 확인할 것이 「없음」이면 묻지 않고, 모르는 절과 틀에 없는 글도 빠뜨리지 않는다', () => {
+    expect(designView('## 수정 설계\n1\n## 확인 필요\n없음').questions).toBe('');
+    expect(designView('## 수정 설계\n1\n## 확인 필요\n- 없음.').questions).toBe('');
+    expect(designView('앞글\n## 대안\n둘째 안\n## 수정 설계\n1').lead).toBe('## 수정 설계\n1\n\n앞글\n\n## 대안\n둘째 안');
+    const free = designView('## 원인\nx\n## 고칠 것\ny');
+    expect(free).toEqual({ lead: '## 원인\nx\n\n## 고칠 것\ny', questions: '', folded: [] });
+    expect(docSections('')).toEqual([]);
+  });
+
+  test('단계에 맞는 본문: 문서가 없으면 활동 로그, 개발까지는 설계안, 그 뒤는 변경 내용', () => {
+    const at = (state: string, designText: string | null, changeSummary: string | null) => bodyOf({ state, designText, changeSummary });
+    expect(at('ANALYZING', null, null)).toBe('log');
+    expect(at('DESIGN_WAIT', 'd', null)).toBe('design');
+    expect(at('FIXING', 'd', '앞 회차')).toBe('design');
+    expect(at('VERIFYING', 'd', 's')).toBe('result');
+    expect(at('PR_FIXING', 'd', 's')).toBe('result');
+    expect(at('FAILED', 'd', null)).toBe('design');
+    expect(at('DONE', null, 's')).toBe('result');
+  });
+
+  test('단계 막대: 확인 대기, 실패, PR 만 올리는 세션의 이름', () => {
+    const phases = (state: string, events: IssueEventView[] = [], prAutomation = false) =>
+      phasesView(state, stepsView({ state, prAutomation }, events, T0).steps, goesToMerge({ state, prAutomation, prUrl: null }, false)).map(
+        (p) => `${p.n}:${p.cls}:${p.note}`,
+      );
+    expect(phases('DESIGN_WAIT')).toEqual(['설계:cur wait:확인 필요', '개발::대기 중', '검증::대기 중', 'PR::대기 중']);
+    expect(phases('MERGE_WAIT', [], true)).toEqual(['설계:done:완료', '개발:done:완료', '검증:done:완료', '병합:cur wait:확인 필요']);
+    expect(phases('DONE').every((x) => x.endsWith(':done:완료'))).toBe(true);
+    expect(phases('FAILED', [ev(1, 'STATE', '→ FIXING', { detail: 'FIXING' }), ev(2, 'STATE', '→ FAILED', { detail: 'FAILED' })])).toEqual([
+      '설계:done:완료',
+      '개발:fail:실패',
+      '검증::',
+      'PR::',
+    ]);
+    expect(goesToMerge({ state: 'FIXING', prAutomation: false, prUrl: null }, true)).toBe(true);
+    expect(goesToMerge({ state: 'DONE', prAutomation: false, prUrl: 'https://x/pull/1' }, true)).toBe(false);
+  });
+
+  test('아바타는 지금 단계의 막대 위에 선다', () => {
+    const steps = stepsView({ state: 'MERGE_WAIT', prAutomation: true }, [], T0).steps;
+    const at = (step: string, frac = 0) => Number.parseFloat(riderOnPhases({ step, frac }, steps));
+    expect(at('ANALYZING')).toBeLessThan(at('DESIGN_WAIT'));
+    expect(at('DESIGN_WAIT')).toBeLessThan(25);
+    expect(at('FIXING', 0.85)).toBeLessThan(50);
+    expect(at('PR_REVIEWING')).toBeGreaterThan(75);
+    expect(at('MERGE_WAIT')).toBeLessThan(100);
+  });
+
+  test('변경 요약은 커밋 메시지를 접고, 검증 보고는 결론만 뽑는다', () => {
+    const v = summaryView('## 변경 요약\n- A\n## 검증 결과\n통과\n## 커밋 메시지\nfix: a');
+    expect(v.lead).toBe('## 변경 요약\n- A');
+    expect(v.folded.map((x) => x.title)).toEqual(['검증 결과', '커밋 메시지']);
+    const rows = (checks: string, review = '') => verifyRows(`머리\n\n## 봇 검사\n${checks}${review}`).map((r) => `${r.name}:${r.text}`);
+    expect(rows('- [OK] bun test', '\n\n## 독립 리뷰\n## 판정\nPASS\n## 근거\nFAIL 아님')).toEqual(['자동 검사:통과', '독립 리뷰:통과']);
+    expect(rows('- [OK] a\n- [FAIL] b', '\n\n## 독립 리뷰\n## 판정\nFAIL')).toEqual(['자동 검사:실패', '독립 리뷰:수정 필요']);
+    expect(rows('(없음)', '\n\n## 독립 리뷰 (판정 불명)\n글')).toEqual(['자동 검사:실행하지 않음', '독립 리뷰:결과를 읽지 못함']);
+    expect(verifyRows('✅ 검증 통과')).toEqual([]);
+    expect(verifyRows(null)).toEqual([]);
   });
 });
