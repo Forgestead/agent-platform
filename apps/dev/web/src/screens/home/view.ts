@@ -101,7 +101,7 @@ export function kpis(d: HomeData): Kpi[] {
   ];
   if (wsList.length) {
     out.push({
-      label: '작업 공간',
+      label: '코드',
       value: wsRun.length ? String(wsRun.length) : '유휴',
       small: wsRun.length ? ' 작업 중' : '',
       sub: `등록 ${wsList.length}개${wsRun.length ? ` · ${wsRun.map((w) => w.name).join(', ')}` : ''}`,
@@ -173,7 +173,7 @@ export function alerts(d: HomeData): Alert[] {
     out.push({
       kind: 'warn',
       title: '실행 전 확인 대기',
-      text: ` · 작업 공간 ${w.name} — ${w.waiting}건(답이 없으면 40분 뒤 거부로 처리)`,
+      text: ` · 코드 ${w.name} — ${w.waiting}건(답이 없으면 40분 뒤 거부로 처리)`,
       href: wsLink(w),
       action: '확인하러 가기',
     });

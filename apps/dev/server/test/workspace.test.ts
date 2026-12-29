@@ -211,7 +211,7 @@ describe('세션·프롬프트', () => {
     expect(systemPrompt({ name: '논문', mode: ASK }, 'C:\\w\\x', 50)).toContain('사용자가 화면에서 확인');
     const p = systemPrompt({ name: '논문', mode: BYPASS }, 'C:\\w\\x', 50);
     expect(p).toContain('확인 없이 바로');
-    expect(p).toContain('작업 공간 이름: 논문 / 작업 디렉터리: C:/w/x');
+    expect(p).toContain('폴더 이름: 논문 / 작업 디렉터리: C:/w/x');
     expect(p).toContain('명령 하나는 최대 50분까지');
   });
 

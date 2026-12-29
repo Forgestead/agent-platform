@@ -273,11 +273,7 @@ export function phonePush({ kind, level, title }: Pick<InboxNotice, 'kind' | 'le
     case 'plan':
       return level === 'ok' ? { push: '계획 완료', pushKind: 'done' } : null;
     case 'workspace':
-      return level === 'ok'
-        ? { push: '작업 공간 답', pushKind: 'done' }
-        : level === 'err'
-          ? { push: '작업 공간 실패', pushKind: 'done' }
-          : null;
+      return level === 'ok' ? { push: '코드 답', pushKind: 'done' } : level === 'err' ? { push: '코드 실패', pushKind: 'done' } : null;
     case 'research':
       if (level === 'err' && title.startsWith('루틴 ')) {
         return { push: '루틴 접수 실패', pushKind: 'note' };

@@ -94,7 +94,7 @@ export function WorkspaceDialog({
   useEffect(() => {
     if (editId !== null && dlg.current?.open === true && !list.some((w) => w.id === editId)) {
       dlg.current.close();
-      toast('설정하던 작업 공간이 목록에서 사라져 창을 닫았습니다.', 'warn');
+      toast('설정하던 폴더가 목록에서 사라져 창을 닫았습니다.', 'warn');
     }
   }, [list, editId]);
 
@@ -144,7 +144,7 @@ export function WorkspaceDialog({
     if (w === null || busyRef.current) {
       return;
     }
-    if (!confirm(`「${w.name}」 작업 공간의 등록을 해제할까요?\n이 작업 공간의 대화 기록이 삭제됩니다. 폴더와 파일은 그대로 남습니다.`)) {
+    if (!confirm(`「${w.name}」 폴더의 등록을 해제할까요?\n이 폴더의 대화 기록이 삭제됩니다. 폴더와 파일은 그대로 남습니다.`)) {
       return;
     }
     busyRef.current = true;
@@ -175,7 +175,7 @@ export function WorkspaceDialog({
 
   return (
     <dialog className="wdlg" id="wsDlg" ref={dlg}>
-      <h3>{editId === null ? '작업 공간 추가' : '작업 공간 설정'}</h3>
+      <h3>{editId === null ? '폴더 추가' : '폴더 설정'}</h3>
       <p className="sub">
         이 PC의 폴더를 선택하면, 그 폴더를 작업 디렉터리로 한 Claude 세션과 대화하며 일할 수 있습니다. 코드 저장소가 아니어도
         됩니다(논문·문서·실험 폴더).
@@ -251,7 +251,7 @@ export function WorkspaceDialog({
         </label>
       </div>
       <label className="l">
-        스킬 <span style={{ fontWeight: 400 }}>— 이 작업 공간의 세션에 실을 작업 지침(설정에서 등록·수정)</span>
+        스킬 <span style={{ fontWeight: 400 }}>— 이 폴더의 세션에 실을 작업 지침(설정에서 등록·수정)</span>
       </label>
       <div className="wskills">
         {skills.length === 0 ? (
@@ -261,11 +261,7 @@ export function WorkspaceDialog({
         ) : (
           skills.map((s) =>
             s.auto ? (
-              <span
-                key={s.name}
-                className="sk on auto"
-                title={`${s.description ?? ''}\n적용 단계가 「작업 공간」이라 모든 작업 공간에 실립니다`}
-              >
+              <span key={s.name} className="sk on auto" title={`${s.description ?? ''}\n적용 단계가 「코드」라 모든 폴더에 실립니다`}>
                 {s.name} <small>항상</small>
               </span>
             ) : (
@@ -284,7 +280,7 @@ export function WorkspaceDialog({
       {mcpServers.length > 0 ? (
         <>
           <label className="l">
-            MCP <span style={{ fontWeight: 400 }}>— 이 작업 공간의 세션에 실을 MCP 서버(설정에서 등록). 선택하지 않으면 싣지 않습니다</span>
+            MCP <span style={{ fontWeight: 400 }}>— 이 폴더의 세션에 실을 MCP 서버(설정에서 등록). 선택하지 않으면 싣지 않습니다</span>
           </label>
           <div className="wskills">
             {mcpServers.map((m) => (

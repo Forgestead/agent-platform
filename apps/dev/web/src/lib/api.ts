@@ -250,14 +250,19 @@ export const api = {
         throw e;
       }
     },
-    /** 요청 접수(`threadId` 가 있으면 그 대화에 이어서, 비운 모델은 기본값). */
-    /** 요청 보내기. `attachments` 는 `attach` 로 올려 받은 이름(쉼표 구분) */
-    ask: (id: number, question: string, threadId: number | null, model: string, attachments: string) =>
+    /** 이슈 세션에서 「코드에서 열기」로 시작한 대화 */
+    ofIssue: (sessionId: number) => getJson<WorkspaceThreadRow[]>(`/api/workspaces/of-issue/${sessionId}`),
+    /**
+     * 요청 보내기(`threadId` 가 있으면 그 대화에 이어서, 비운 모델은 기본값). `attachments` 는 `attach` 로 올려 받은 이름(쉼표 구분),
+     * `issueSessionId` 는 이 요청을 시작한 이슈 세션.
+     */
+    ask: (id: number, question: string, threadId: number | null, model: string, attachments: string, issueSessionId: number | null) =>
       postForm<WorkspaceAskResult>(`/api/workspaces/${id}/ask`, {
         question,
         threadId,
         model: model || null,
         attachments: attachments || null,
+        issueSessionId,
       }),
     attach: (file: Blob) => postBytes<AttachResult>('/api/workspaces/attach', file),
     abort: (turnId: number) => postForm<ActionResult>(`/api/workspaces/turns/${turnId}/abort`),

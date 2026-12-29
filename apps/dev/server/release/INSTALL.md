@@ -17,7 +17,7 @@ Dev Agent 는 이 PC 에서 도는 에이전트 운용 플랫폼입니다. 실�
 macOS·Linux 는 터미널로 받아도 됩니다. 태그의 버전만 받을 판으로 바꿉니다. 터미널로 받으면 macOS 의 격리 표시가 붙지 않아, 아래 3절의 「확인되지 않은 개발자」 창이 뜨지 않습니다.
 
 ```sh
-base=https://github.com/Forgestead/agent-platform/releases/download/dev-v3.35.0
+base=https://github.com/Forgestead/agent-platform/releases/download/dev-v3.36.0
 curl -fLO $base/dev-agent-macos-arm64   # 내 PC 에 맞는 이름으로
 curl -fLO $base/SHA256SUMS.txt
 ```
@@ -37,7 +37,7 @@ shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 ## 2. 준비
 
 - **Claude Code**: 에이전트가 Claude Code 를 씁니다. 설치한 뒤 터미널에서 `claude` 를 한 번 실행해 **구독 계정으로 로그인**해 둡니다. API 키로 쓰려면 앱을 띄우는 환경에 `ANTHROPIC_API_KEY` 를 둡니다(README 「Claude 계정과 약관」).
-- **Git**: 이슈 에이전트·작업 공간이 씁니다. `git --version` 이 답하면 됩니다.
+- **Git**: 이슈 에이전트와 「코드」가 씁니다. `git --version` 이 답하면 됩니다.
 - Windows 는 **Git Bash** 도 필요합니다(Git for Windows 에 들어 있습니다). Claude Code 가 명령을 실행할 때 씁니다.
 - Node.js 는 없어도 됩니다. 있으면 화면 스크립트 문법 검사(`node --check`)와 npx 로 띄우는 MCP 서버를 쓸 수 있습니다.
 - **대상 저장소의 빌드 도구**: 이슈 에이전트가 고친 뒤 대상 저장소를 이 PC 에서 직접 빌드해 확인합니다. 그 저장소가 쓰는 도구(JDK·Maven·Gradle·Node, Python·uv·Poetry, Go, Rust, Ruby, PHP·Composer, .NET SDK 등)를 설치해 둡니다. Maven 저장소는 오프라인(`mvn -o`)으로 빌드하므로, 앱을 돌릴 계정으로 한 번 빌드해 의존성 캐시를 채워 둡니다.
@@ -89,7 +89,7 @@ Move-Item $HOME\Downloads\dev-agent-windows-x64.exe .\dev-agent.exe
 
 ## 5. 옛 판(Java)에서 옮기기
 
-예전 판(`dev-agent.jar`)을 쓰던 데이터는 명령 하나로 옮깁니다. 이슈 세션·질의·작업 공간·스킬·루틴·알림 등이 대상입니다. 옛 앱을 끈 뒤에 합니다.
+예전 판(`dev-agent.jar`)을 쓰던 데이터는 명령 하나로 옮깁니다. 이슈 세션·질의·코드 대화·스킬·루틴·알림 등이 대상입니다. 옛 앱을 끈 뒤에 합니다.
 
 ```sh
 # 옛 판을 실행하던 폴더에서 바로 바꿀 때

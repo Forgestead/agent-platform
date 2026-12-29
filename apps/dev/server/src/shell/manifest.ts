@@ -39,9 +39,9 @@ export function manifest(version: string): Manifest {
     home: '/home',
     shortcuts: [
       { label: '작업', href: '/agent' },
-      { label: '작업 공간', href: '/workspace' },
+      { label: '코드', href: '/workspace' },
     ],
-    search: '이슈, 조사, 작업 공간 대화',
+    search: '이슈, 조사, 코드 대화',
     receives: ['issue'],
     phone: PHONE,
   };

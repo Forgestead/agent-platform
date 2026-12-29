@@ -103,7 +103,7 @@ export class WorkspaceContext {
 
   requireEnabled(): void {
     if (!this.enabled) {
-      throw new InputError('작업 공간이 꺼져 있습니다(WORKSPACE_ENABLED=false).');
+      throw new InputError('코드 기능이 꺼져 있습니다(WORKSPACE_ENABLED=false).');
     }
   }
 
@@ -112,7 +112,7 @@ export class WorkspaceContext {
     this.requireEnabled();
     const w = this.d.store.findWorkspace(workspaceId);
     if (w === null) {
-      throw new InputError(`작업 공간을 찾을 수 없습니다: #${workspaceId}`);
+      throw new InputError(`폴더를 찾을 수 없습니다: #${workspaceId}`);
     }
     if (!isDirectory(w.path)) {
       throw new InputError(`폴더가 없습니다: ${w.path}`);

@@ -43,7 +43,7 @@ import { buildTasks, FONT_SCALES, fontIndex, parseHash, projectChips, refSession
 function toWorkspace(s: IssueSessionView): void {
   const d = workspaceDraft(s);
   try {
-    localStorage.setItem(KEYS.wsDraft, JSON.stringify({ text: d.text, from: d.from, at: Date.now() }));
+    localStorage.setItem(KEYS.wsDraft, JSON.stringify({ ...d, at: Date.now() }));
   } catch {
     toast('전달할 내용을 저장하지 못했습니다', 'err');
     return;

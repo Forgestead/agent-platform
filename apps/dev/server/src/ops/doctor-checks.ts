@@ -237,7 +237,7 @@ export function readScopeCheck(places: readonly WorkPlace[], blocked: readonly s
     '세션 읽기 범위',
     'warn',
     `${hits.map((h) => `${h.name}(${show(h.path)})`).join(', ')}가 세션이 읽지 못하는 폴더 안입니다`,
-    'Claude 세션은 ~/.forgestead와 FORGESTEAD_RUN_DIR 안을 읽지 못합니다(알림 토큰). 설치·작업 디렉터리·작업 공간을 그 밖으로 옮기거나 FORGESTEAD_RUN_DIR를 바꾸세요.',
+    'Claude 세션은 ~/.forgestead와 FORGESTEAD_RUN_DIR 안을 읽지 못합니다(알림 토큰). 설치·작업 디렉터리·코드 폴더를 그 밖으로 옮기거나 FORGESTEAD_RUN_DIR를 바꾸세요.',
   );
 }
 

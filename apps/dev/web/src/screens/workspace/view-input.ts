@@ -75,12 +75,15 @@ export function quoteText(p: QuotePick): string {
     .join('\n')}\n\n`;
 }
 
-/** 다른 화면이 넘겨준 글(`ws.draft` — `{text, from, at}`). 모양이 다르거나 10분 지났으면 null. */
-export function readDraft(raw: unknown, now: number): { readonly text: string; readonly from: string } | null {
+/** 다른 화면이 넘겨준 글(`ws.draft` — `{text, from, at, session?}`). `session` 은 글을 넘긴 이슈 세션. 모양이 다르거나 10분 지났으면 null. */
+export function readDraft(
+  raw: unknown,
+  now: number,
+): { readonly text: string; readonly from: string; readonly session: number | null } | null {
   if (raw === null || typeof raw !== 'object') {
     return null;
   }
-  const d = raw as { text?: unknown; from?: unknown; at?: unknown };
+  const d = raw as { text?: unknown; from?: unknown; at?: unknown; session?: unknown };
   if (typeof d.text !== 'string' || d.text === '') {
     return null;
   }
@@ -88,7 +91,11 @@ export function readDraft(raw: unknown, now: number): { readonly text: string; r
   if (now - at > DRAFT_MAX_AGE_MS) {
     return null;
   }
-  return { text: d.text, from: typeof d.from === 'string' && d.from !== '' ? d.from : '전달받은 내용' };
+  return {
+    text: d.text,
+    from: typeof d.from === 'string' && d.from !== '' ? d.from : '전달받은 내용',
+    session: typeof d.session === 'number' && Number.isInteger(d.session) && d.session > 0 ? d.session : null,
+  };
 }
 
 /** 대화 창 → 파일 창: 연 파일(`ws.popopen`) */

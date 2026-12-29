@@ -72,22 +72,22 @@ export function ChatView({
           <div className="wic">
             <Terminal size={22} />
           </div>
-          <b>작업 공간</b>
+          <b>코드</b>
           <div>
             {off ? (
-              '작업 공간이 꺼져 있습니다.'
+              '코드 기능이 꺼져 있습니다.'
             ) : (
               <>
                 폴더를 등록하면 그 폴더에서 Claude 세션과 대화하며 일할 수 있습니다 — 파일 수정, 명령·실험 실행, 질문.
                 <br />
-                이슈를 만들지 않고 바로 소통하며 처리하는 길이고, 대화는 작업 공간마다 따로 이어집니다.
+                이슈를 만들지 않고 바로 소통하며 처리하는 길이고, 대화는 폴더마다 따로 이어집니다.
               </>
             )}
           </div>
           {off || ov === null ? null : (
             <button type="button" className="btn primary" onClick={() => onDialog({ editId: null, n: Date.now() })}>
               <Plus />
-              작업 공간 추가
+              폴더 추가
             </button>
           )}
         </div>

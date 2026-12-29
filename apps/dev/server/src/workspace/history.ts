@@ -34,11 +34,11 @@ export class WorkspaceHistory {
       throw new InputError(`요청을 찾을 수 없습니다: #${turnId}`);
     }
     if (store.findActiveIn(t.workspaceId).length > 0) {
-      throw new InputError('이 작업 공간에서 요청을 처리하는 중입니다. 끝난 뒤 되돌리세요.');
+      throw new InputError('이 폴더에서 요청을 처리하는 중입니다. 끝난 뒤 되돌리세요.');
     }
     const busy = this.#c.fileWork.get(t.workspaceId);
     if (busy !== undefined) {
-      throw new InputError(`이 작업 공간의 ${busy} 중입니다. 끝난 뒤 되돌리세요.`);
+      throw new InputError(`이 폴더의 ${busy} 중입니다. 끝난 뒤 되돌리세요.`);
     }
     const root = this.#c.root(t.workspaceId);
     this.#c.fileWork.set(t.workspaceId, REVERTING);
@@ -78,6 +78,11 @@ export class WorkspaceHistory {
   /** 홈 화면용: 모든 작업 공간의 최근 대화. */
   recent(limit: number): WorkspaceThreadRow[] {
     return this.#c.enabled ? this.#c.d.store.recentThreads(Math.max(1, Math.min(limit, 50))).map(threadRowView) : [];
+  }
+
+  /** 이슈 세션에서 시작한 대화. */
+  ofIssue(issueSessionId: number): WorkspaceThreadRow[] {
+    return this.#c.enabled ? this.#c.d.store.threadsOfIssue(issueSessionId, 50).map(threadRowView) : [];
   }
 
   /** 화면의 기본 정보: 작업 공간 목록(실행 중 여부·폴더 존재)과 모델·MCP·스킬 선택지. 가볍다(프로세스 호출 없음). */

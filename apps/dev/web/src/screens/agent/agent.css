@@ -111,7 +111,7 @@
 /* ---------- 두 칸: 읽을 것 | 확인 카드와 기록. 폭은 화면이 아니라 본문 칸을 본다(목록 폭을 바꿀 수 있다) ---------- */
 .scr-agent .detail { container: detail / inline-size; }
 .scr-agent .cols { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; align-items: start; }
-.scr-agent .reading { min-width: 0; }
+.scr-agent .reading { min-width: 0; scroll-margin-top: 130px; }
 .scr-agent .rail { position: sticky; top: 78px; max-height: calc(100vh - 96px); overflow: auto; }
 .scr-agent .rail .links { flex-direction: column; margin-top: 14px; }
 .scr-agent .rail .lbtn { height: auto; min-height: 32px; padding: 5px 11px; overflow-wrap: anywhere; }
@@ -429,3 +429,14 @@
 .scr-agent .talk-in { display: flex; gap: 8px; align-items: flex-end; }
 .scr-agent .talk-in textarea { flex: 1; min-width: 0; }
 .scr-agent .talk-hint { font-size: 12.5px; color: var(--muted); }
+
+/* 기록: 이 작업에서 시작한 코드 대화 */
+.scr-agent .codeths { list-style: none; margin: 0; padding: 0; }
+.scr-agent .codeths li + li { border-top: 1px solid var(--line); }
+.scr-agent .codeths a { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 4px; color: var(--text); text-decoration: none; }
+.scr-agent .codeths a:hover .tt { color: var(--accent); }
+.scr-agent .codeths .ts { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); flex: none; }
+.scr-agent .codeths .ts.run { background: var(--run); }
+.scr-agent .codeths .ts.err { background: var(--err); }
+.scr-agent .codeths .tt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scr-agent .codeths .tw { flex: none; color: var(--muted); font-size: 12px; }

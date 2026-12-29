@@ -36,6 +36,8 @@ export interface WorkspaceTurnView {
   readonly changed: string | null;
   /** 요청이 들어온 길. 화면은 null, `messenger` 는 메신저로 받은 옛 기록 */
   readonly origin: string | null;
+  /** 「코드에서 열기」로 이 요청을 시작한 이슈 세션. 아니면 null */
+  readonly issueSessionId: number | null;
   /** 요청 전 상태로 되돌린 시각 */
   readonly revertedAt: string | null;
   /** 되돌리기 지점이 있다(이 차례의 변경분을 볼 수 있고 되돌릴 수 있다) */

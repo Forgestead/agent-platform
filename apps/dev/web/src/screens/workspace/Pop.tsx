@@ -96,7 +96,7 @@ export function WorkspacePop({ hash }: { readonly hash: string }) {
       .workspaces()
       .then((d) => {
         const w = d.enabled ? d.workspaces.find((x) => x.id === ws) : undefined;
-        document.title = `${w?.name ?? `작업 공간 #${ws}`} — 파일`;
+        document.title = `${w?.name ?? `폴더 #${ws}`} — 파일`;
       })
       .catch(() => {});
   }, [ws]);
@@ -153,7 +153,7 @@ export function WorkspacePop({ hash }: { readonly hash: string }) {
       <main className="panel-card wmain files">
         {ws === null ? (
           <div className="fempty">
-            <div>주소에 작업 공간이 없습니다(#w=번호&amp;pop=1).</div>
+            <div>주소에 폴더가 없습니다(#w=번호&amp;pop=1).</div>
           </div>
         ) : (
           <FilePanel

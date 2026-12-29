@@ -1,3 +1,5 @@
+import { appUrl } from '@forgestead/contract/base.ts';
+
 import { Check, Folder, Sidebar, Warn } from '../../ui/icons.tsx';
 import type { Conversation } from './use-conversation.ts';
 import type { InputText } from './use-input-text.ts';
@@ -22,6 +24,7 @@ export function WorkspaceHead({
   const { model, setModel } = input;
   const { toggleSide, setSidePop, filesOpen, setFilesOpen } = layout;
   const th = threads.find((t) => t.id === conv.thread);
+  const issue = conv.turns.find((t) => t.issueSessionId !== null)?.issueSessionId ?? null;
   return (
     <>
       {cur !== null ? (
@@ -30,7 +33,7 @@ export function WorkspaceHead({
             type="button"
             className={`icon-btn btnside${offEff ? '' : ' on'}`}
             onClick={toggleSide}
-            title="작업 목록 접기/펴기 (Alt+B)"
+            title="폴더 목록 접기/펴기 (Alt+B)"
           >
             <Sidebar />
           </button>
@@ -41,11 +44,16 @@ export function WorkspaceHead({
                 setSidePop((v) => !v);
               }
             }}
-            title={offEff ? `${cur.path}\n누르면 작업 공간·대화 목록이 열립니다` : cur.path}
+            title={offEff ? `${cur.path}\n누르면 폴더·대화 목록이 열립니다` : cur.path}
           >
             <b className="wname">{cur.name}</b>
             <span className="wpath">{offEff ? (th !== undefined ? cut(th.title, 70) : '새 대화') : cur.path}</span>
           </div>
+          {issue !== null ? (
+            <a className="btn sm" id="wsTask" href={appUrl(`/agent#s=${issue}`)} title="이 대화를 시작한 작업">
+              작업 보기
+            </a>
+          ) : null}
           <span className={`badge ${MODE_CLS[cur.mode] ?? ''}`} title={modeTitle(cur)}>
             {MODE_KO[cur.mode] ?? cur.mode}
           </span>

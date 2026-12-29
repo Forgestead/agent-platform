@@ -124,7 +124,7 @@ export class WorkspaceTurnRun {
     events.emit(
       eid,
       CLAUDE,
-      `▶ 작업 공간 「${w.name}」 세션 ${resume ? '이어서 ' : ''}시작 (상한 ${Math.floor(config.timeoutMs / 60_000)}분/${config.maxTurns}턴)`,
+      `▶ 폴더 「${w.name}」 세션 ${resume ? '이어서 ' : ''}시작 (상한 ${Math.floor(config.timeoutMs / 60_000)}분/${config.maxTurns}턴)`,
       t.question,
     );
     // 여기부터 `agent.run` 까지 `await` 가 없다: 중단은 이 확인 앞에 오거나(세션을 띄우지 않는다), 뒤에 오면 엔진이 그 세션을 끊는다
@@ -238,7 +238,7 @@ export class WorkspaceTurnRun {
     notifications.add(
       SOURCE,
       done ? 'ok' : aborted ? 'warn' : 'err',
-      `${w === null ? '작업 공간' : w.name} ${done ? '완료' : aborted ? '중단' : '실패'}: ${abbreviate(t.question, 80)}`,
+      `${w === null ? '코드' : w.name} ${done ? '완료' : aborted ? '중단' : '실패'}: ${abbreviate(t.question, 80)}`,
       error,
       `/workspace#w=${t.workspaceId}&t=${t.threadId}`,
     );

@@ -8,7 +8,7 @@ import { openScreen, screenFrame } from '../support/screen.ts';
 const SCREENS = [
   { name: '현황', path: '/home', marker: /이슈 에이전트/ },
   { name: '작업', path: '/agent', marker: 'GitHub 이슈에서 선택' },
-  { name: '작업 공간', path: '/workspace', marker: /폴더를 등록하면|작업 공간이 꺼져/ },
+  { name: '코드', path: '/workspace', marker: /폴더를 등록하면|코드 기능이 꺼져/ },
   { name: '설정', path: '/settings', marker: '설치 점검' },
 ] as const;
 const MIN_TOUCH = 44;

@@ -72,7 +72,7 @@ export function ChecksDialog({
     <dialog className="wdlg" id="wsChecks" ref={dlg} onClose={onClose}>
       <h3>검사</h3>
       <p className="sub">
-        이 폴더에서 찾은 명령을 그대로 실행합니다. 의존성은 설치하지 않습니다. 실행하는 동안에는 이 작업 공간에 요청을 보낼 수 없습니다.
+        이 폴더에서 찾은 명령을 그대로 실행합니다. 의존성은 설치하지 않습니다. 실행하는 동안에는 이 폴더에 요청을 보낼 수 없습니다.
       </p>
       {err !== '' ? <div className="derr">{err}</div> : null}
       {data === null ? (

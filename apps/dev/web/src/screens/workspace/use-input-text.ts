@@ -10,6 +10,8 @@ export function useInputText() {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   /** 다음 그리기 뒤 입력칸에 할 일(커서 옮기기·넘겨받은 글의 빈자리 고르기) */
   const afterText = useRef<((el: HTMLTextAreaElement) => void) | null>(null);
+  /** 넘겨받은 글을 보낸 이슈 세션. 보내면 그 작업의 「기록」에 이 대화가 남는다 */
+  const issueRef = useRef<number | null>(null);
   const [model, setModelState] = useState(() => readText(KEYS.wsModel) ?? '');
   const modelRef = useRef(model);
   const setModel = (m: string) => {
@@ -18,6 +20,6 @@ export function useInputText() {
     writeText(KEYS.wsModel, m === '' ? null : m);
   };
 
-  return { text, setText, textRef, inputRef, afterText, model, modelRef, setModel };
+  return { text, setText, textRef, inputRef, afterText, issueRef, model, modelRef, setModel };
 }
 export type InputText = ReturnType<typeof useInputText>;

@@ -56,15 +56,16 @@ export class WorkspaceTurns {
     threadId: number | null,
     model: string | null,
     staged: readonly string[] = [],
+    issueSessionId: number | null = null,
   ): WorkspaceTurn {
     this.#c.requireEnabled();
     const { store, events, usage, attachments } = this.#c.d;
     const w = store.findWorkspace(workspaceId);
     if (w === null) {
-      throw new InputError(`작업 공간을 찾을 수 없습니다: #${workspaceId}`);
+      throw new InputError(`폴더를 찾을 수 없습니다: #${workspaceId}`);
     }
     if (!isDirectory(w.path)) {
-      throw new InputError(`폴더가 없습니다: ${w.path} — 옮겼다면 작업 공간 설정에서 경로를 수정하세요.`);
+      throw new InputError(`폴더가 없습니다: ${w.path} — 옮겼다면 폴더 설정에서 경로를 수정하세요.`);
     }
     const q = (question ?? '').trim();
     if (q === '') {
@@ -74,11 +75,11 @@ export class WorkspaceTurns {
       throw new InputError(`요청이 너무 깁니다(${MAX_QUESTION}자 이내).`);
     }
     if (store.findActiveIn(workspaceId).length > 0) {
-      throw new InputError('이 작업 공간에서 이전 요청을 처리하는 중입니다. 끝난 뒤(또는 중단한 뒤) 보내 주세요.');
+      throw new InputError('이 폴더에서 이전 요청을 처리하는 중입니다. 끝난 뒤(또는 중단한 뒤) 보내 주세요.');
     }
     const fileWork = this.#c.fileWork.get(workspaceId);
     if (fileWork !== undefined) {
-      throw new InputError(`이 작업 공간의 ${fileWork} 중입니다. 끝난 뒤 보내 주세요.`);
+      throw new InputError(`이 폴더의 ${fileWork} 중입니다. 끝난 뒤 보내 주세요.`);
     }
     if (usage.isLimited()) {
       throw new InputError(`Claude 사용량 한도에 걸려 있습니다. 초기화(${usage.limitUntilText() ?? '시각 모름'}) 뒤에 보내 주세요.`);
@@ -92,7 +93,14 @@ export class WorkspaceTurns {
       thread = first.threadId;
     }
     const images = attachments.check(staged);
-    const t = store.insert({ workspaceId, threadId: thread, question: q, model: this.#c.normalizeModel(model), origin: null });
+    const t = store.insert({
+      workspaceId,
+      threadId: thread,
+      question: q,
+      model: this.#c.normalizeModel(model),
+      origin: null,
+      issueSessionId,
+    });
     if (images.length > 0) {
       try {
         t.attachments = attachments.claim(t.id, images).join(',');
@@ -104,7 +112,7 @@ export class WorkspaceTurns {
       }
       store.setAttachments(t.id, t.attachments);
     }
-    events.emit(eventId(t.id), STATE, '작업 공간 요청 접수 → NEW', NEW);
+    events.emit(eventId(t.id), STATE, '요청 접수 → NEW', NEW);
     if (images.length > 0) {
       events.emit(eventId(t.id), INFO, `첨부 이미지 ${images.length}개`);
     }
@@ -125,7 +133,7 @@ export class WorkspaceTurns {
       }
       w = store.findWorkspace(t.workspaceId);
       if (w === null) {
-        await this.#c.run.finish(t, null, FAILED, null, '작업 공간이 등록 해제되었습니다.');
+        await this.#c.run.finish(t, null, FAILED, null, '폴더가 등록 해제되었습니다.');
         return;
       }
       await this.#c.run.run(t, w);

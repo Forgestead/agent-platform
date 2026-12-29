@@ -70,6 +70,11 @@ export function workspaceRoutes(service: WorkspaceService): (app: Hono) => void 
       c.json(service.recent((await Params.of(c.req.raw)).int('limit', 6)) satisfies readonly WorkspaceThreadRow[]),
     );
 
+    /** 이슈 세션에서 시작한 대화(작업 화면의 「기록」). */
+    app.get('/api/workspaces/of-issue/:sessionId', (c) =>
+      c.json(service.ofIssue(pathId(c.req.param('sessionId'), 'sessionId')) satisfies readonly WorkspaceThreadRow[]),
+    );
+
     /** 등록할 폴더 고르기: 이 PC 의 폴더 한 단계(하위 폴더 이름만). */
     app.get('/api/workspaces/browse', async (c) => {
       const dir = (await Params.of(c.req.raw)).text('dir') ?? '';
@@ -89,7 +94,7 @@ export function workspaceRoutes(service: WorkspaceService): (app: Hono) => void 
       };
       return action(c, async () => {
         const w = await service.save(id, input);
-        return { ok: true, id: w.id, result: `「${w.name}」 작업 공간을 저장했습니다.` } as const satisfies WorkspaceSaveResult;
+        return { ok: true, id: w.id, result: `「${w.name}」 폴더를 저장했습니다.` } as const satisfies WorkspaceSaveResult;
       });
     });
 
@@ -234,7 +239,7 @@ export function workspaceRoutes(service: WorkspaceService): (app: Hono) => void 
       return action(c, async () => ({ ok: true, result: await service.delete(id) }) as const satisfies ActionResult);
     });
 
-    /** 요청 접수. threadId 가 있으면 그 대화에 이어 붙인다. attachments 는 올려 둔 이미지 이름(쉼표 구분). */
+    /** 요청 접수. threadId 가 있으면 그 대화에 이어 붙인다. attachments 는 올려 둔 이미지 이름(쉼표 구분). issueSessionId 는 이 요청을 시작한 이슈 세션. */
     app.post('/api/workspaces/:id/ask', async (c) => {
       const id = pathId(c.req.param('id'));
       const params = await Params.of(c.req.raw);
@@ -242,8 +247,9 @@ export function workspaceRoutes(service: WorkspaceService): (app: Hono) => void 
       const threadId = params.optionalInt('threadId');
       const model = params.text('model');
       const images = csv(params.text('attachments'));
+      const issueSessionId = params.optionalInt('issueSessionId');
       return action(c, () => {
-        const t = service.submit(id, question, threadId, model, images);
+        const t = service.submit(id, question, threadId, model, images, issueSessionId);
         return { ok: true, id: t.id, threadId: t.threadId } as const satisfies WorkspaceAskResult;
       });
     });

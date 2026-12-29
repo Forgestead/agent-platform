@@ -26,11 +26,11 @@ export function WorkspaceList({
         title="작업할 폴더를 등록합니다"
       >
         <Plus />
-        작업 공간 추가
+        폴더 추가
       </button>
       <div className="sec">
         <span>
-          작업 공간<span className="n">{list.length}</span>
+          폴더<span className="n">{list.length}</span>
         </span>
       </div>
       <div className="wlist" id="wsList">
@@ -41,15 +41,15 @@ export function WorkspaceList({
           </>
         ) : !ov.enabled ? (
           <div className="wnone">
-            작업 공간이 꺼져 있습니다.
+            코드 기능이 꺼져 있습니다.
             <br />
             {ov.reason}
           </div>
         ) : list.length === 0 ? (
           <div className="wnone">
-            등록된 작업 공간이 없습니다.
+            등록된 폴더가 없습니다.
             <br />
-            위의 「작업 공간 추가」로 폴더를 등록하세요.
+            위의 「폴더 추가」로 등록하세요.
           </div>
         ) : (
           list.map((w) => (

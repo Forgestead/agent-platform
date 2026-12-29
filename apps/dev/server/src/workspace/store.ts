@@ -21,6 +21,8 @@ export interface NewTurn {
   readonly question: string;
   readonly model: string | null;
   readonly origin: string | null;
+  /** 이 요청을 시작한 이슈 세션 */
+  readonly issueSessionId: number | null;
 }
 
 /** 대화 목록의 한 줄: 첫 요청이 제목, 마지막 차례의 상태가 대화 상태. `workspace` 는 모든 작업 공간을 볼 때만. */
@@ -218,11 +220,22 @@ export class WorkspaceStore {
     return this.#rows(null, limit);
   }
 
+  /** 이슈 세션에서 시작한 대화(최근 순). */
+  threadsOfIssue(issueSessionId: number, limit: number): ThreadRow[] {
+    const ids = this.#db
+      .selectDistinct({ id: workspaceTurn.threadId })
+      .from(workspaceTurn)
+      .where(eq(workspaceTurn.issueSessionId, issueSessionId))
+      .all()
+      .map((r) => r.id);
+    return ids.length === 0 ? [] : this.#rows(null, limit, ids);
+  }
+
   /**
    * 대화별 묶음 → 제목(첫 차례의 요청)·상태(마지막 차례). Java 는 상관 하위 질의 하나였는데, 여기서는 묶음 하나 + 작은 조회 둘로 나눈다
    * (요청 본문은 길 수 있어 차례 전부를 읽지 않는다).
    */
-  #rows(workspaceId: number | null, limit: number): ThreadRow[] {
+  #rows(workspaceId: number | null, limit: number, threadIds?: readonly number[]): ThreadRow[] {
     const groups = this.#db
       .select({
         threadId: workspaceTurn.threadId,
@@ -232,7 +245,12 @@ export class WorkspaceStore {
         updatedAt: sql<number>`max(${workspaceTurn.updatedAt})`,
       })
       .from(workspaceTurn)
-      .where(workspaceId === null ? undefined : eq(workspaceTurn.workspaceId, workspaceId))
+      .where(
+        and(
+          workspaceId === null ? undefined : eq(workspaceTurn.workspaceId, workspaceId),
+          threadIds === undefined ? undefined : inArray(workspaceTurn.threadId, [...threadIds]),
+        ),
+      )
       .groupBy(workspaceTurn.threadId, workspaceTurn.workspaceId)
       .orderBy(desc(max(workspaceTurn.id)))
       .limit(limit)

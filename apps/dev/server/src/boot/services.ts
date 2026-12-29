@@ -318,7 +318,7 @@ export function createServices(given: AppConfig, database: AppDatabase, options:
     { name: '홈', path: config.home },
     { name: '작업 디렉터리', path: resolve(config.home, config.issue.workDir || 'work') },
     ...(maintainRepo === null ? [] : [{ name: '플랫폼 관리 저장소', path: maintainRepo }]),
-    ...workspaceStore.workspaces().map((w) => ({ name: `작업 공간 「${w.name}」`, path: w.path })),
+    ...workspaceStore.workspaces().map((w) => ({ name: `코드 폴더 「${w.name}」`, path: w.path })),
   ];
   for (const hit of readScopeOverlaps(workPlaces(), blockedReadRoots(config.peers.runDir))) {
     log.warn(

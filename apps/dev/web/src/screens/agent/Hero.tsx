@@ -78,11 +78,11 @@ export function Hero({
           <button
             type="button"
             className="btn sm"
-            title="이 세션의 설계안·변경 요약·검증 결과를 작업 공간의 입력칸에 넣습니다 — 내 폴더에서 이어서 수정하거나 확인할 때"
+            title="이 세션의 설계안·변경 요약·검증 결과를 코드의 입력칸에 넣습니다 — 내 폴더에서 이어서 수정하거나 확인할 때"
             onClick={() => onWorkspace(s)}
           >
             <Terminal size={13} />
-            작업 공간으로
+            코드에서 열기
           </button>
         ) : null}
         {children}

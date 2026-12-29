@@ -178,9 +178,9 @@ export const Item = memo(function Item({
             type="button"
             className="btn sm"
             onClick={() => h.workspace(j)}
-            title="이 결과를 작업 공간의 입력칸에 넣습니다 — 작업 공간을 선택하고 할 일을 덧붙여 보내면 그 폴더에서 바로 작업합니다"
+            title="이 결과를 코드의 입력칸에 넣습니다 — 폴더를 선택하고 할 일을 덧붙여 보내면 그 폴더에서 바로 작업합니다"
           >
-            작업 공간으로
+            코드에서 열기
           </button>
           <button type="button" className="btn sm" onClick={() => h.copy(j)} title="마크다운 원문 복사">
             복사
