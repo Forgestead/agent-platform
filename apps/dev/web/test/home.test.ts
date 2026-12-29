@@ -130,7 +130,7 @@ describe('홈 화면 숫자 칸', () => {
     };
     const k = kpis(d);
     expect(k.find((x) => x.label === '확인 대기')).toMatchObject({ value: '2', sub: 'shop#7, ws3', href: '/agent#s=7', hot: true });
-    expect(k.find((x) => x.label === '작업 공간')).toMatchObject({ value: '1', small: ' 작업 중', href: '/workspace#w=3&t=11' });
+    expect(k.find((x) => x.label === '코드')).toMatchObject({ value: '1', small: ' 작업 중', href: '/workspace#w=3&t=11' });
     expect(k.find((x) => x.label === '연동')).toMatchObject({ value: '0', small: ' / 1 정상', sub: '코딩 에이전트 확인 필요', hot: true });
     expect(k.find((x) => x.label === '진행 중 이슈')).toMatchObject({ value: '2', small: ' / 2', sub: '작업 중' });
   });

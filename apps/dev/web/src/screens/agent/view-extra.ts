@@ -60,7 +60,7 @@ export function subagentList(events: readonly IssueEventView[], alive: boolean, 
   });
 }
 
-// ---------------------------------------------------------------- 작업 공간으로
+// ---------------------------------------------------------------- 코드에서 열기
 
 const clip = (h: string, t: string | null, max: number): string => {
   const s = (t ?? '').replace(/\r/g, '').trim();
@@ -68,7 +68,7 @@ const clip = (h: string, t: string | null, max: number): string => {
 };
 
 /** 이슈 세션의 기록(설계·변경 요약·검증)을 작업 공간 입력칸에 넘겨줄 글(localStorage `ws.draft`). */
-export function workspaceDraft(s: IssueSessionView): { readonly text: string; readonly from: string } {
+export function workspaceDraft(s: IssueSessionView): { readonly text: string; readonly from: string; readonly session: number } {
   const text =
     `아래는 이슈 ${s.projectPath}#${s.issueNumber} 「${s.issueTitle ?? ''}」의 에이전트 작업 기록입니다. 이것을 근거로 다음 일을 해 주세요:\n\n(여기에 할 일을 입력하세요)\n\n---\n` +
     (s.issueUrl ? `이슈: ${s.issueUrl}\n` : '') +
@@ -78,7 +78,7 @@ export function workspaceDraft(s: IssueSessionView): { readonly text: string; re
     clip('설계안', s.designText, 7000) +
     clip('변경 요약', s.changeSummary, 5000) +
     clip('검증 결과', s.verifyResult, 4000);
-  return { text, from: `이슈 ${repoName(s.projectPath)}#${s.issueNumber} 기록` };
+  return { text, from: `이슈 ${repoName(s.projectPath)}#${s.issueNumber} 기록`, session: s.id };
 }
 
 // ---------------------------------------------------------------- GitHub 이슈 고르기

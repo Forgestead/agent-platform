@@ -15,7 +15,7 @@ paths:
   - 플랫폼 전환 메뉴는 `.claude/rules/platform-switcher.md` 에 있다.
 - 통합 화면의 배분(core `auto/pace.ts`)이 막으면 계획의 다음 이슈와 루틴을 스스로 시작하지 않는다. 작업 화면은 계획의 `waiting` 으로 이유를 보인다.
 - 계획의 시간대와 하루 한도(core `auto/limits.ts`, 설정의 「이슈 자동화」)도 다음 이슈만 막는다. 루틴은 정한 시각이 있어 막지 않는다.
-- 상단바의 탭은 현황, 작업(`/agent`), 작업 공간이다. 조사(`/research`)는 작업 탭 안에 있고, 설정은 오른쪽 위 톱니바퀴다.
+- 상단바의 탭은 현황, 작업(`/agent`), 코드(`/workspace`)다. 조사(`/research`)는 작업 탭 안에 있고, 설정은 오른쪽 위 톱니바퀴다.
   어느 자리에 놓을지는 `api/screens.ts` 의 `place` 가 정한다. 화면 id 와 주소는 이름이 바뀌어도 그대로 둔다(알림의 옛 링크).
 - 빌드 결과는 `server/static/app` 에 둔다. 주소는 `/app/…` 이고 git 에서 제외한다.
 
@@ -191,7 +191,7 @@ id 와 클래스는 옛 화면과 같게 둔다. e2e 가 같은 선택자로 보
 | `/home`      | Alt+1  | 전체 현황          |
 | `/agent`     | Alt+2  | 에이전트 대시보드  |
 | `/research`  | Alt+3  | 탭 이름 「리서치」 |
-| `/workspace` | Alt+4  | 작업 공간          |
+| `/workspace` | Alt+3  | 코드(작업 공간)    |
 | `/settings`  | Alt+5  | 탭 이름 「설정」   |
 
 - 설정의 구획은 `#s=system|github|agent|projects|automation|skills|mcp` 로 고른다.
@@ -936,6 +936,7 @@ highlight.js 11.12.0 공식 배포본을 `static/vendor/highlight/` 에 고정�
 ## 작업 공간 화면
 
 **작업 공간 화면**은 `web/src/screens/workspace/` 다.
+화면에 보이는 이름은 「코드」이고, 등록한 작업 공간은 「폴더」라고 적는다(3.36.0). 코드의 이름은 `workspace` 그대로다.
 왼쪽은 작업 공간이고, 고른 것 아래에 대화 목록이 있다. 오른쪽은 대화 | 파일 패널이다.
 
 ### 파일

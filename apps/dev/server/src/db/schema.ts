@@ -391,6 +391,8 @@ export const workspaceTurn = sqliteTable(
     changed: text('changed'),
     /** 접수 경로: NULL = 화면. messenger = 메신저로 받은 옛 기록(3.11.0 에 뺐다) */
     origin: text('origin'),
+    /** 「코드에서 열기」로 이 요청을 시작한 이슈 세션(issue_session.id). 작업의 「기록」이 이것으로 대화를 찾는다 */
+    issueSessionId: integer('issue_session_id'),
     /** 화면에서 이 차례의 변경을 되돌린 시각 */
     revertedAt: time('reverted_at'),
     /** 첨부 이미지 이름(쉼표 구분). 파일은 작업 디렉터리(ISSUE_WORK_DIR)의 workspace-attach/<id>/ */
@@ -400,7 +402,7 @@ export const workspaceTurn = sqliteTable(
     finishedAt: time('finished_at'),
     updatedAt: updatedAt(),
   },
-  (t) => [index('idx_workspace_turn_thread').on(t.workspaceId, t.threadId, t.id)],
+  (t) => [index('idx_workspace_turn_thread').on(t.workspaceId, t.threadId, t.id), index('idx_workspace_turn_issue').on(t.issueSessionId)],
 );
 
 /** 사용자가 등록한 MCP 서버. 비밀값은 `${ENV}` 자리표시자만 저장한다 */

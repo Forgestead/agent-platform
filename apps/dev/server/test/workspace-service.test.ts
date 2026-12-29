@@ -86,7 +86,7 @@ describe('등록', () => {
       '권한은 [bypass, ask] 중 하나여야 합니다: full',
     );
     await expect(h.service.save(null, { name: '가'.repeat(81), path: h.folder('y') })).rejects.toThrow('이름이 너무 깁니다(80자 이내).');
-    await expect(h.service.save(99, { path: h.folder('z') })).rejects.toThrow('작업 공간을 찾을 수 없습니다: #99');
+    await expect(h.service.save(99, { path: h.folder('z') })).rejects.toThrow('폴더를 찾을 수 없습니다: #99');
     await expect(h.service.save(null, { path: h.home })).rejects.toThrow('사용자 홈 폴더 전체는 등록할 수 없습니다');
 
     const saved = await h.service.save(w.id, { name: '논문', path: dir, mode: 'ASK' });
@@ -181,7 +181,7 @@ describe('등록', () => {
 
   test('꺼져 있으면 받지 않는다', async () => {
     h = workspaceHarness({ env: { WORKSPACE_ENABLED: 'false' } });
-    await expect(h.service.save(null, { path: h.folder('x') })).rejects.toThrow('작업 공간이 꺼져 있습니다(WORKSPACE_ENABLED=false).');
+    await expect(h.service.save(null, { path: h.folder('x') })).rejects.toThrow('코드 기능이 꺼져 있습니다(WORKSPACE_ENABLED=false).');
     expect(h.service.overview()).toEqual({ enabled: false, reason: '꺼져 있습니다(WORKSPACE_ENABLED=false).' });
   });
 });
@@ -190,7 +190,7 @@ describe('접수', () => {
   test('받을 수 없는 요청', async () => {
     h = workspaceHarness();
     const w = await h.register('paper');
-    expect(() => h.service.submit(99, '봐 줘', null, null)).toThrow('작업 공간을 찾을 수 없습니다: #99');
+    expect(() => h.service.submit(99, '봐 줘', null, null)).toThrow('폴더를 찾을 수 없습니다: #99');
     expect(() => h.service.submit(w.id, '  ', null, null)).toThrow('요청을 입력하세요.');
     expect(() => h.service.submit(w.id, 'x'.repeat(24_001), null, null)).toThrow('요청이 너무 깁니다(24000자 이내).');
     expect(() => h.service.submit(w.id, '봐 줘', null, 'gpt')).toThrow('모델은 [fable, opus, sonnet, haiku] 중 하나여야 합니다: gpt');
@@ -202,7 +202,7 @@ describe('접수', () => {
     h.usage.limited = false;
     rmSync(w.path, { recursive: true });
     expect(() => h.service.submit(w.id, '봐 줘', null, null)).toThrow(
-      `폴더가 없습니다: ${w.path} — 옮겼다면 작업 공간 설정에서 경로를 수정하세요.`,
+      `폴더가 없습니다: ${w.path} — 옮겼다면 폴더 설정에서 경로를 수정하세요.`,
     );
   });
 
@@ -214,7 +214,7 @@ describe('접수', () => {
     const runB = held();
     h.agent.script.push(runA.step, runB.step);
     h.service.submit(a.id, '하나', null, null);
-    expect(() => h.service.submit(a.id, '둘', null, null)).toThrow('이 작업 공간에서 이전 요청을 처리하는 중입니다');
+    expect(() => h.service.submit(a.id, '둘', null, null)).toThrow('이 폴더에서 이전 요청을 처리하는 중입니다');
     h.service.submit(b.id, '다른 곳', null, null);
     await runA.started;
     await runB.started; // 동시 2건(기본)
@@ -262,7 +262,7 @@ describe('실행', () => {
     expect(req.allowedTools).toEqual(READ_TOOLS);
     expect(req.overrides).toMatchObject({ model: 'opus', effort: null, timeoutMs: 7_200_000, maxTurns: 300, source: 'workspace' });
     expect(req.overrides!.access).toEqual({ permission: { mode: 'bypass' }, mcpServers: [], skills: [] });
-    expect(req.systemAppend).toContain(`작업 공간 이름: paper / 작업 디렉터리: ${w.path.replaceAll('\\', '/')}`);
+    expect(req.systemAppend).toContain(`폴더 이름: paper / 작업 디렉터리: ${w.path.replaceAll('\\', '/')}`);
     const done = h.turn(t.id);
     expect([done.state, done.answerMd, done.lastError, done.claudeSessionId, done.turns, done.inputTokens, done.outputTokens]).toEqual([
       DONE,
@@ -276,9 +276,9 @@ describe('실행', () => {
     expect(done.changed).toBe('M a.md\nA b.md');
     expect(h.checkpoints.has(w.id, t.id)).toBe(true);
     expect(h.log(t.id)).toEqual([
-      'STATE 작업 공간 요청 접수 → NEW',
+      'STATE 요청 접수 → NEW',
       'STATE NEW → RUNNING',
-      'CLAUDE ▶ 작업 공간 「paper」 세션 시작 (상한 120분/300턴)',
+      'CLAUDE ▶ 폴더 「paper」 세션 시작 (상한 120분/300턴)',
       'CLAUDE ■ 완료 · 3턴 · 토큰 in=100 out=20 · 12s',
       'STATE → DONE',
     ]);
@@ -296,7 +296,7 @@ describe('실행', () => {
     expect(second.threadId).toBe(first.id);
     await h.settle();
     expect([h.agent.requests[1]!.sessionId, h.agent.requests[1]!.resume]).toEqual(['sid-1', true]);
-    expect(h.log(second.id)).toContain('CLAUDE ▶ 작업 공간 「paper」 세션 이어서 시작 (상한 120분/300턴)');
+    expect(h.log(second.id)).toContain('CLAUDE ▶ 폴더 「paper」 세션 이어서 시작 (상한 120분/300턴)');
   });
 
   test('이어 쓸 세션이 없으면 새 세션으로 한 번 더', async () => {
@@ -508,7 +508,14 @@ describe('중단', () => {
   test('이 프로세스가 실행하지 않는 진행 중 차례는 중단하면 바로 닫힌다', async () => {
     h = workspaceHarness();
     const w = await h.register('paper');
-    const stuck = h.store.insert({ workspaceId: w.id, threadId: 0, question: '멈춘 요청', model: null, origin: null });
+    const stuck = h.store.insert({
+      workspaceId: w.id,
+      threadId: 0,
+      question: '멈춘 요청',
+      model: null,
+      origin: null,
+      issueSessionId: null,
+    });
     stuck.state = RUNNING;
     h.store.update(stuck);
     expect(h.service.abort(stuck.id)).toBe('중단했습니다.');
@@ -533,10 +540,24 @@ describe('기동 정리', () => {
         mcpServers: '',
         skills: '',
       });
-      const running = h.store.insert({ workspaceId: w.id, threadId: 0, question: '하던 일', model: null, origin: null });
+      const running = h.store.insert({
+        workspaceId: w.id,
+        threadId: 0,
+        question: '하던 일',
+        model: null,
+        origin: null,
+        issueSessionId: null,
+      });
       running.state = RUNNING;
       h.store.update(running);
-      const waiting = h.store.insert({ workspaceId: w.id, threadId: 0, question: '기다리던 일', model: null, origin: null });
+      const waiting = h.store.insert({
+        workspaceId: w.id,
+        threadId: 0,
+        question: '기다리던 일',
+        model: null,
+        origin: null,
+        issueSessionId: null,
+      });
       h.service.start();
       expect([h.turn(running.id).state, h.turn(running.id).lastError]).toEqual([
         FAILED,
@@ -595,9 +616,7 @@ describe('되돌리기', () => {
       await gate;
     };
     const saving = h.service.save(w.id, { name: 'paper', path: h.folder('moved') });
-    expect(() => h.service.submit(w.id, '다음', null, null)).toThrow(
-      '이 작업 공간의 되돌리기 지점을 지우는 중입니다. 끝난 뒤 보내 주세요.',
-    );
+    expect(() => h.service.submit(w.id, '다음', null, null)).toThrow('이 폴더의 되돌리기 지점을 지우는 중입니다. 끝난 뒤 보내 주세요.');
     await expect(h.service.delete(w.id)).rejects.toThrow('되돌리기 지점을 지우는 중입니다. 끝난 뒤 삭제하세요.');
     release();
     expect((await saving).path).toBe(h.folder('moved'));
@@ -615,7 +634,14 @@ describe('되돌리기', () => {
     await h.settle();
     await h.service.revert(t.id);
     // 되돌린 뒤 시작 전에 끝난 차례(중단·폴더 없음): 세션은 이 차례를 보지 못했다
-    const skipped = h.store.insert({ workspaceId: w.id, threadId: t.threadId, question: '멈춘 것', model: null, origin: null });
+    const skipped = h.store.insert({
+      workspaceId: w.id,
+      threadId: t.threadId,
+      question: '멈춘 것',
+      model: null,
+      origin: null,
+      issueSessionId: null,
+    });
     skipped.state = ABORTED;
     skipped.lastError = '사용자 중단(시작 전)';
     skipped.finishedAt = new Date(Date.UTC(2030, 0, 1));
@@ -647,8 +673,8 @@ describe('되돌리기', () => {
       return real(...args);
     };
     const reverting = h.service.revert(t.id);
-    expect(() => h.service.submit(w.id, '다음', null, null)).toThrow('이 작업 공간의 파일을 되돌리는 중입니다. 끝난 뒤 보내 주세요.');
-    await expect(h.service.revert(t.id)).rejects.toThrow('이 작업 공간의 파일을 되돌리는 중입니다. 끝난 뒤 되돌리세요.');
+    expect(() => h.service.submit(w.id, '다음', null, null)).toThrow('이 폴더의 파일을 되돌리는 중입니다. 끝난 뒤 보내 주세요.');
+    await expect(h.service.revert(t.id)).rejects.toThrow('이 폴더의 파일을 되돌리는 중입니다. 끝난 뒤 되돌리세요.');
     await expect(h.service.delete(w.id)).rejects.toThrow('파일을 되돌리는 중입니다. 끝난 뒤 삭제하세요.');
     release();
     expect(await reverting).toBe('파일 1개를 요청 전 상태로 되돌렸습니다.');
@@ -657,7 +683,7 @@ describe('되돌리기', () => {
     h.agent.script.push(run.step);
     const next = h.service.submit(w.id, '다음', null, null);
     await run.started;
-    await expect(h.service.revert(t.id)).rejects.toThrow('이 작업 공간에서 요청을 처리하는 중입니다');
+    await expect(h.service.revert(t.id)).rejects.toThrow('이 폴더에서 요청을 처리하는 중입니다');
     run.finish(result('끝'));
     await h.settle();
     expect(h.turn(next.id).state).toBe(DONE);

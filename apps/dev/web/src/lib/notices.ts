@@ -16,7 +16,7 @@ const KIND_NAMES: Readonly<Record<string, string>> = {
   research: '조사',
   system: '시스템',
   maintain: '플랫폼 관리',
-  workspace: '작업 공간',
+  workspace: '코드',
 };
 
 /** 토스트의 출처 글 */

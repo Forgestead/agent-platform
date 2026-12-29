@@ -65,14 +65,14 @@ describe('경로', () => {
     expect(resolveInside(root, '/a\\b')).toBe(resolve(root, 'a', 'b'));
     expect(resolveInside(root, 'a/b/..')).toBe(resolve(root, 'a'));
     expect(() => resolveInside(root, '../outside.txt')).toThrow(InputError);
-    expect(() => resolveInside(root, 'a/../../outside.txt')).toThrow('작업 공간 밖의 경로입니다.');
+    expect(() => resolveInside(root, 'a/../../outside.txt')).toThrow('폴더 밖의 경로입니다.');
     expect(() => resolveInside(root, 'a\0b')).toThrow(InputError);
     // 바깥 파일의 절대 경로: Windows 는 드라이브 문자(:)로 거부하고, 유닉스는 앞의 / 를 떼어 작업 공간 기준 상대 경로로 본다 —
     // 어느 쪽이든 바깥 파일에는 닿지 않는다
     const outside = join(tmp, 'outside.txt');
     if (process.platform === 'win32') {
       expect(() => resolveInside(root, outside)).toThrow(InputError);
-      expect(() => resolveInside(root, 'C:/Windows/win.ini')).toThrow('작업 공간 안의 상대 경로만 볼 수 있습니다.');
+      expect(() => resolveInside(root, 'C:/Windows/win.ini')).toThrow('폴더 안의 상대 경로만 볼 수 있습니다.');
       expect(() => resolveInside(root, 'a.txt:stream')).toThrow(InputError);
     } else {
       expect(resolveInside(root, outside).startsWith(resolve(root) + sep)).toBe(true);
@@ -90,12 +90,12 @@ describe('경로', () => {
     mkdirSync(join(root, 'real'));
     linkDir(outside, join(root, 'out'));
     linkDir(join(root, 'real'), join(root, 'in'));
-    expect(() => resolveInside(root, 'out')).toThrow('작업 공간 밖을 가리키는 링크입니다.');
-    expect(() => resolveInside(root, 'out/secret.txt')).toThrow('작업 공간 밖을 가리키는 링크입니다.');
-    expect(() => resolveInside(root, 'out/none/new.txt')).toThrow('작업 공간 밖을 가리키는 링크입니다.');
+    expect(() => resolveInside(root, 'out')).toThrow('폴더 밖을 가리키는 링크입니다.');
+    expect(() => resolveInside(root, 'out/secret.txt')).toThrow('폴더 밖을 가리키는 링크입니다.');
+    expect(() => resolveInside(root, 'out/none/new.txt')).toThrow('폴더 밖을 가리키는 링크입니다.');
     expect(resolveInside(root, 'in')).toBe(resolve(root, 'in')); // 안을 가리키는 링크는 그대로(링크를 풀지 않은 경로)
     if (linkFile(join(outside, 'secret.txt'), join(root, 'file-link.txt'))) {
-      expect(() => read(root, 'file-link.txt', 0)).toThrow('작업 공간 밖을 가리키는 링크입니다.');
+      expect(() => read(root, 'file-link.txt', 0)).toThrow('폴더 밖을 가리키는 링크입니다.');
     }
   });
 

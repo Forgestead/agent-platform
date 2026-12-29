@@ -1,6 +1,6 @@
 import type { AgentOverview, IssueSessionView } from '@api/agent.ts';
 import type { PlanView } from '@api/plan.ts';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
 import { Warn } from '../../ui/icons.tsx';
 import { ActivityLog } from '../research/ActivityLog.tsx';
@@ -8,6 +8,7 @@ import { type LogFilter, logVisible } from '../research/view.ts';
 import { AbortButton, ActionCard } from './ActionCard.tsx';
 import { DesignBody, ResultBody } from './Body.tsx';
 import { ChatPane } from './Chat.tsx';
+import { CodeThreads, useCodeThreads } from './CodeThreads.tsx';
 import { DiffPane } from './Diff.tsx';
 import { Flow, Steps, useSteps } from './Flow.tsx';
 import { Hero, Links, Stats } from './Hero.tsx';
@@ -20,10 +21,10 @@ import { bodyOf, designView, FONT_SCALES, goesToMerge, HIDDEN_TL, ICON, type Ses
  * 오른쪽 본문: 고른 세션의 머리(프로젝트·상태·제목·보기 설정·중단) · 단계 막대(설계, 개발, 검증, 병합과 모델 아바타) · 두 칸.
  * - 왼쪽 칸은 읽을 것이다. 고른 기록이 없으면 단계에 맞는 본문을 보인다(`bodyOf`): 개발까지는 설계안, 그 뒤는 변경 내용,
  *   읽을 문서가 아직 없으면 활동 로그. 단계가 바뀌면 본문도 따라 바뀐다.
- * - 오른쪽 칸은 확인 카드(승인·수정 요청·병합)와 기록 목록(대화·활동 로그·Diff·PR과 CI·타임라인·서브 에이전트·실행 정보), 브랜치와 PR 링크다.
+ * - 오른쪽 칸은 확인 카드(승인·수정 요청·병합)와 기록 목록(대화·활동 로그·Diff·PR과 CI·타임라인·서브 에이전트·실행 정보·코드 대화), 브랜치와 PR 링크다.
  * 세션을 바꾸면 고른 기록을 버리고 그 세션의 본문부터 보인다. 확인 카드의 입력칸은 세션마다 새로.
  */
-export type Tab = 'main' | 'log' | 'chat' | 'pr' | 'diff' | 'sub' | 'tl' | 'info';
+export type Tab = 'main' | 'log' | 'chat' | 'pr' | 'diff' | 'sub' | 'tl' | 'info' | 'code';
 
 export interface DetailActions {
   /** 목록을 다시 읽는다(답변·중단 뒤) */
@@ -64,6 +65,8 @@ export function Detail({
 }) {
   const [filter, setFilter] = useState<LogFilter>({ tool: true, result: true, text: true });
   const [follow, setFollow] = useState(true);
+  const readingRef = useRef<HTMLDivElement>(null);
+  const railRef = useRef<HTMLElement>(null);
   const s = data.session;
   const events = data.events;
   const running = overview?.running[String(s.id)] ?? null;
@@ -74,11 +77,21 @@ export function Detail({
   const { steps, progress } = useSteps(s, events, data.reviews);
   const questions = useMemo(() => designView(s.designText ?? '').questions, [s.designText]);
   const body = bodyOf(s);
+  const code = useCodeThreads(s.id);
   const main: Tab = body === 'log' ? 'log' : 'main';
   // PR 기록이 없는 세션이나 읽을 본문이 없는 세션에서는 단계에 맞는 본문을(빈 칸이 보이지 않게)
-  const shown: Tab = tab === null || tab === 'main' || (tab === 'pr' && !s.prAutomation) ? main : tab;
+  const shown: Tab =
+    tab === null || tab === 'main' || (tab === 'pr' && !s.prAutomation) || (tab === 'code' && code.length === 0) ? main : tab;
   // PR 탭의 수: 자동 PR 수정 전체(CI 수정 + 리뷰 지적 반영) — 스테퍼 CI 칸의 「n회차」와 같은 수
   const prFixes = s.ciFixRounds + (s.reviewFixRounds ?? 0);
+
+  /** 한 칸으로 쌓이는 폭에서는 기록 목록이 본문 아래에 있다. 고른 기록이 보이게 본문으로 올린다 */
+  const showReading = () => {
+    const el = readingRef.current;
+    if (el !== null && el.getBoundingClientRect().bottom <= (railRef.current?.getBoundingClientRect().top ?? 0)) {
+      el.scrollIntoView({ block: 'start' });
+    }
+  };
 
   const tabBtn = (t: Tab, label: string, cnt?: { readonly id: string; readonly n: string | number | null }) => (
     <button
@@ -86,7 +99,10 @@ export function Detail({
       className={`tab ${shown === t ? 'sel' : ''}`}
       data-p={t}
       aria-current={shown === t ? 'true' : undefined}
-      onClick={() => setTab(t === 'main' ? null : t)}
+      onClick={() => {
+        setTab(t === 'main' ? null : t);
+        showReading();
+      }}
     >
       {label}
       {cnt !== undefined ? (
@@ -117,7 +133,7 @@ export function Detail({
         </div>
       ) : null}
       <div className="cols">
-        <div className="reading">
+        <div className="reading" ref={readingRef}>
           {/* 본문이 활동 로그인 세션(아직 설계안이 없다)은 아래의 활동 로그 칸이 본문을 대신한다 */}
           <div className={`pane ${shown === 'main' ? 'sel' : ''}`} data-pane="main">
             {body === 'design' ? <DesignBody key={s.id} s={s} asks={s.state !== 'DESIGN_WAIT'} /> : null}
@@ -150,12 +166,15 @@ export function Detail({
           <div className={`pane ${shown === 'tl' ? 'sel' : ''}`} data-pane="tl">
             <Timeline events={events} />
           </div>
+          <div className={`pane ${shown === 'code' ? 'sel' : ''}`} data-pane="code">
+            <CodeThreads list={code} />
+          </div>
           <div className={`pane ${shown === 'info' ? 'sel' : ''}`} data-pane="info">
             <Stats s={s} events={events} />
             <Steps steps={steps} progress={progress} />
           </div>
         </div>
-        <aside className="rail">
+        <aside className="rail" ref={railRef}>
           <ActionCard
             key={s.id}
             s={s}
@@ -176,6 +195,7 @@ export function Detail({
             {tabBtn('tl', '타임라인', { id: 'cntTl', n: tlCount })}
             {tabBtn('sub', '서브 에이전트', { id: 'cntSub', n: subCount || null })}
             {tabBtn('info', '실행 정보')}
+            {code.length > 0 ? tabBtn('code', '코드 대화', { id: 'cntCode', n: code.length }) : null}
           </nav>
           <Links s={s} />
         </aside>

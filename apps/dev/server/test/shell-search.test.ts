@@ -59,8 +59,8 @@ test('이슈, 조사, 작업 공간을 찾고 대화 하나는 한 번만 보인
   expect(found.total).toBe(3);
   expect(seen(found)[0]).toEqual(['이슈', 'Login 버튼이 안 눌림', 'acme/shop#12', '/agent#s=1']);
   expect(seen(found).slice(1).sort()).toEqual([
-    ['작업 공간', '글 목록 만들기', '블로그', '/workspace#w=1&t=1'],
     ['조사', '결제 흐름 정리', 'acme/shop', '/research#r=1'],
+    ['코드', '글 목록 만들기', '블로그', '/workspace#w=1&t=1'],
   ]);
   expect(found.hits.find((h) => h.kind === '조사')?.snippet).toBe('그러면 login 은?');
 });

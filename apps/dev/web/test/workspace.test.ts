@@ -283,6 +283,7 @@ function turn(id: number, over: Partial<WorkspaceTurnView> = {}): WorkspaceTurnV
     elapsedMs: 1000,
     changed: null,
     origin: null,
+    issueSessionId: null,
     revertedAt: null,
     checkpoint: false,
     attachments: null,
@@ -468,8 +469,14 @@ describe('입력칸·긁어서 질문', () => {
 describe('전달받은 내용 · 창 사이 신호', () => {
   const now = 1_000_000_000;
   test('ws.draft: 10분 지난 것·모양이 다른 것은 버린다', () => {
-    expect(readDraft({ text: '할 일', from: '리서치 #3', at: now - 1000 }, now)).toEqual({ text: '할 일', from: '리서치 #3' });
-    expect(readDraft({ text: '할 일', at: now }, now)).toEqual({ text: '할 일', from: '전달받은 내용' });
+    expect(readDraft({ text: '할 일', from: '리서치 #3', at: now - 1000 }, now)).toEqual({
+      text: '할 일',
+      from: '리서치 #3',
+      session: null,
+    });
+    expect(readDraft({ text: '할 일', from: '이슈', session: 7, at: now }, now)?.session).toBe(7);
+    expect(readDraft({ text: '할 일', from: '이슈', session: '7', at: now }, now)?.session).toBeNull();
+    expect(readDraft({ text: '할 일', at: now }, now)).toEqual({ text: '할 일', from: '전달받은 내용', session: null });
     expect(readDraft({ text: '할 일', at: now - 11 * 60_000 }, now)).toBeNull();
     expect(readDraft({ text: '', at: now }, now)).toBeNull();
     expect(readDraft({ text: 3, at: now }, now)).toBeNull();
@@ -514,7 +521,7 @@ describe('답변 → 이슈 · 등록 창', () => {
   test('첫 제목 줄이 제목, 없으면 요청', () => {
     expect(answerIssue({ answerMd: '앞\n## 고칠 것\n본문', question: '요청 글' }, 'paper')).toEqual({
       title: '고칠 것',
-      body: '앞\n본문\n\n---\n요청: 요청 글\n(작업 공간 「paper」 대화에서 정리)',
+      body: '앞\n본문\n\n---\n요청: 요청 글\n(코드 「paper」 대화에서 정리)',
     });
     expect(answerIssue({ answerMd: '본문만', question: '긴 요청' }, null)).toEqual({
       title: '긴 요청',

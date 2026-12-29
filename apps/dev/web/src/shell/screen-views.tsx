@@ -28,6 +28,6 @@ export const SUBTITLES: Readonly<Record<string, string>> = {
   home: '현황',
   agent: '작업',
   research: '작업 · 조사',
-  workspace: '작업 공간',
+  workspace: '코드',
   settings: '설정',
 };

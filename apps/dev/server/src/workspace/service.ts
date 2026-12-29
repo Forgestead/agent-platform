@@ -75,8 +75,9 @@ export class WorkspaceService {
     threadId: number | null,
     model: string | null,
     attachments: readonly string[] = [],
+    issueSessionId: number | null = null,
   ): WorkspaceTurn {
-    return this.#c.turns.submit(workspaceId, question, threadId, model, attachments);
+    return this.#c.turns.submit(workspaceId, question, threadId, model, attachments, issueSessionId);
   }
 
   /** 요청에 붙일 이미지를 올려 두고 이름을 돌려준다. */
@@ -121,6 +122,11 @@ export class WorkspaceService {
   /** 홈 화면용: 모든 작업 공간의 최근 대화. */
   recent(limit: number): WorkspaceThreadRow[] {
     return this.#c.history.recent(limit);
+  }
+
+  /** 이슈 세션에서 시작한 대화(작업 화면의 「기록」). */
+  ofIssue(issueSessionId: number): WorkspaceThreadRow[] {
+    return this.#c.history.ofIssue(issueSessionId);
   }
 
   /** 화면의 기본 정보: 작업 공간 목록(실행 중 여부·폴더 존재)과 모델·MCP·스킬 선택지. 가볍다(프로세스 호출 없음). */

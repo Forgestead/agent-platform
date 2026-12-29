@@ -37,7 +37,7 @@ const SRC_KO: Readonly<Record<string, string>> = {
   chat: '채팅',
   ops: '운영 질의',
   maintain: '플랫폼 관리',
-  workspace: '작업 공간',
+  workspace: '코드',
 };
 
 /** 실패하면 null(그 칸만 비운다). */
@@ -282,15 +282,15 @@ function WorkspaceCard({ rest, data }: { readonly rest: Rest | null; readonly da
         <span className="ic">
           <Terminal size={14} />
         </span>
-        작업 공간
+        코드
         <span className="sp" />
         <a className="more" href={appUrl('/workspace')}>
-          작업 공간으로 가기 <Arrow />
+          코드로 가기 <Arrow />
         </a>
       </h2>
       <div id="homeWorkspace">
         {list.length === 0 ? (
-          <div className="md-empty">아직 대화가 없습니다. 작업 공간에서 할 일을 입력해 보세요.</div>
+          <div className="md-empty">아직 대화가 없습니다. 코드에서 할 일을 입력해 보세요.</div>
         ) : (
           list.map((t) => (
             <a key={t.id} className="rrow" href={appUrl(`/workspace#w=${t.workspaceId}&t=${t.id}`)}>

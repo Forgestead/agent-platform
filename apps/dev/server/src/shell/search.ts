@@ -125,7 +125,7 @@ function talks(db: Db, terms: readonly string[]): SearchDoc[] {
   );
   return rows.map((r) => ({
     id: `workspace-${r.space}-${r.thread}`,
-    kind: '작업 공간',
+    kind: '코드',
     title: titles.get(r.thread) ?? r.question,
     place: r.name,
     href: `/workspace#w=${r.space}&t=${r.thread}`,

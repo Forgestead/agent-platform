@@ -37,7 +37,7 @@ export function systemPrompt(repoDir: string, port: number, scratchDir: string |
     '커밋 메시지는 CLAUDE.md 의 규칙(`git log` 의 기존 형식)을 따릅니다.\n' +
     `- 명령은 경로·\`cd …&&\` 없이 그대로 실행합니다(현재 디렉터리가 저장소 루트, 접두가 달라지면 권한에서 거부됨 — \`server/\` 는 위의 \`bun --no-env-file --cwd server …\` 형태로).${shellNote}\n` +
     `- 플랫폼 상태는 로컬 API 로 봅니다: \`curl -s ${api}/api/system/status\`, \`/api/issues\`, \`/api/research\`, \`/api/skills\`. ` +
-    '이슈 세션·리서치·작업 공간이 작업 중인지는 `/api/system/status` 의 `busy` 로 확인하세요(작업 공간 API 는 이 세션에서 막혀 있습니다).\n' +
+    '이슈 세션·리서치·코드 대화가 작업 중인지는 `/api/system/status` 의 `busy` 로 확인하세요(코드 화면의 API 는 이 세션에서 막혀 있습니다).\n' +
     '- 스킬 등록·수정: 본문을 Write 도구로 임시 파일에 쓴 뒤 ' +
     `\`curl -s ${api}/api/skills --data-urlencode "name=<영문-이름>" --data-urlencode "description@<설명 파일>" ` +
     '--data-urlencode "body@<본문 파일>" --data-urlencode "stages=<analyze,fix,verify,research,maintain,workspace 중>"` ' +

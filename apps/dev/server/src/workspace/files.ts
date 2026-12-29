@@ -50,12 +50,12 @@ export function resolveInside(root: string, rel: string | null | undefined): str
   }
   // ':' 는 Windows 의 드라이브 글자·대체 데이터 스트림(`a.txt:s`)이다. 유닉스에서는 평범한 파일 이름 글자라 막지 않는다
   if (isAbsolute(r) || (process.platform === 'win32' && r.includes(':'))) {
-    throw new InputError('작업 공간 안의 상대 경로만 볼 수 있습니다.');
+    throw new InputError('폴더 안의 상대 경로만 볼 수 있습니다.');
   }
   const base = resolve(root);
   const p = resolve(base, r);
   if (!within(base, p)) {
-    throw new InputError('작업 공간 밖의 경로입니다.');
+    throw new InputError('폴더 밖의 경로입니다.');
   }
   const existing = nearestExisting(p, base);
   if (existing === null || existing === base) {
@@ -68,7 +68,7 @@ export function resolveInside(root: string, rel: string | null | undefined): str
     throw new InputError(`경로를 열 수 없습니다: ${rel ?? ''}`);
   }
   if (!inside) {
-    throw new InputError('작업 공간 밖을 가리키는 링크입니다.');
+    throw new InputError('폴더 밖을 가리키는 링크입니다.');
   }
   return p;
 }

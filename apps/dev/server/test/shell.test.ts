@@ -279,7 +279,7 @@ describe('상태', () => {
       ['issue', 'warn', 'Claude 사용량 한도', 'Claude 사용량 한도', 'note'],
       ['issue', 'warn', '중단 a/b#1 (사용자 요청)', null],
       ['issue', 'wait', '설계안 a/b#1', null],
-      ['workspace', 'ok', '블로그 완료', '작업 공간 답', 'done'],
+      ['workspace', 'ok', '블로그 완료', '코드 답', 'done'],
       ['workspace', 'warn', '블로그 확인 필요', null],
       ['research', 'ok', '리서치 #1 완료', '질의 완료', 'done'],
       ['research', 'warn', '리서치 #1 중단', null],

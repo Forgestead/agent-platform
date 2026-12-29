@@ -13,7 +13,7 @@ import { appendQuote, insertPath, isMention } from './view-input.ts';
 
 /** 입력칸에 하는 일: 높이 맞추기, 인용과 경로 넣기, 보내기. */
 export function useComposer(input: InputText, conversation: Conversation, layout: WorkspaceLayout, setFinder: (f: FinderOpen) => void) {
-  const { text, setText, textRef, inputRef, afterText, model } = input;
+  const { text, setText, textRef, inputRef, afterText, issueRef, model } = input;
   const { cur, live, selRef, convRef, putConv, setOwnHash, loadThread, loadThreads, loadOverview } = conversation;
   const { showChat, scrollBottom } = layout;
   const [sending, setSending] = useState(false);
@@ -72,6 +72,9 @@ export function useComposer(input: InputText, conversation: Conversation, layout
 
   const onInput = (e: ChangeEvent<HTMLTextAreaElement>) => {
     setText(e.target.value);
+    if (e.target.value.trim() === '') {
+      issueRef.current = null; // 넘겨받은 글을 지웠으면 다른 요청이다
+    }
     // 입력칸에서 낱말 첫 글자로 @ 를 치면 파일 찾기가 열린다(Esc 로 닫으면 @ 는 그대로 남는다)
     const ne = e.nativeEvent as InputEvent;
     if (ne.data === '@' && !ne.isComposing && selRef.current !== null) {
@@ -99,11 +102,12 @@ export function useComposer(input: InputText, conversation: Conversation, layout
     sendingRef.current = true;
     setSending(true);
     try {
-      const r = await api.workspace.ask(w.id, q, convRef.current.thread, model, atts.names);
+      const r = await api.workspace.ask(w.id, q, convRef.current.thread, model, atts.names, issueRef.current);
       if (!r.ok) {
         toast(r.result || '요청을 보내지 못했습니다.', 'err');
         return;
       }
+      issueRef.current = null;
       atts.clear(); // 이름은 한 번만 쓸 수 있다
       if (selRef.current !== w.id) {
         toast(`「${w.name}」에 요청을 보냈습니다.`, 'ok'); // 보내는 사이 다른 작업 공간으로 옮겼다

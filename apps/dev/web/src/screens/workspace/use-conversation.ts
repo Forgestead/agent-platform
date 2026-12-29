@@ -249,7 +249,7 @@ export function useConversation({ hash, input, layout, panelRef }: ConversationD
       const pick = pickWorkspace(all, h.w, Number(readText(KEYS.wsSel)) || null);
       if (pick.missing !== null && toldMissing.current !== pick.missing) {
         toldMissing.current = pick.missing;
-        toast(`작업 공간(#${pick.missing})을 찾을 수 없습니다.`, 'err');
+        toast(`폴더(#${pick.missing})를 찾을 수 없습니다.`, 'err');
       }
       if (pick.id !== null) {
         await selectWs(pick.id, pick.id === h.w && h.t !== null ? h.t : undefined);

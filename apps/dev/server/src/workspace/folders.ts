@@ -114,12 +114,12 @@ export class WorkspaceFolders {
     let w: Workspace | null = null;
     if (id === null) {
       if (all.length >= MAX_WORKSPACES) {
-        throw new InputError(`작업 공간은 ${MAX_WORKSPACES}개까지 등록할 수 있습니다.`);
+        throw new InputError(`폴더는 ${MAX_WORKSPACES}개까지 등록할 수 있습니다.`);
       }
     } else {
       w = store.findWorkspace(id);
       if (w === null) {
-        throw new InputError(`작업 공간을 찾을 수 없습니다: #${id}`);
+        throw new InputError(`폴더를 찾을 수 없습니다: #${id}`);
       }
       const busy = this.#c.fileWork.get(id);
       if (busy !== undefined) {
@@ -177,7 +177,7 @@ export class WorkspaceFolders {
     const { store, events, checkpoints, attachments } = this.#c.d;
     const w = store.findWorkspace(id);
     if (w === null) {
-      throw new InputError(`작업 공간을 찾을 수 없습니다: #${id}`);
+      throw new InputError(`폴더를 찾을 수 없습니다: #${id}`);
     }
     if (store.findActiveIn(id).length > 0) {
       throw new InputError('요청을 처리하는 중입니다. 끝난 뒤(또는 중단한 뒤) 삭제하세요.');

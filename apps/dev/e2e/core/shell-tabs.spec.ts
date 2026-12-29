@@ -4,12 +4,12 @@ import { collectConsoleErrors } from '../support/console.ts';
 import { openScreen, screenFrame } from '../support/screen.ts';
 
 // The workspace screen's empty state (core runs on an empty DB).
-const WORKSPACE_MARKER = /폴더를 등록하면|작업 공간이 꺼져/;
+const WORKSPACE_MARKER = /폴더를 등록하면|코드 기능이 꺼져/;
 // Tab -> a text that only that screen shows once it is loaded. React screens share one document, so a marker is looked
 // up among visible elements only (a hidden screen or a closed dialog may hold the same word — the workspace dialog's 「스킬」).
 const TABS = [
   { name: '작업', path: '/agent', marker: 'GitHub 이슈에서 선택' },
-  { name: '작업 공간', path: '/workspace', marker: WORKSPACE_MARKER },
+  { name: '코드', path: '/workspace', marker: WORKSPACE_MARKER },
 ] as const;
 
 // The web app is the window's document: one top bar, every screen drawn in the same document.

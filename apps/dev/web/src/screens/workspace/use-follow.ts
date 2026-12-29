@@ -18,7 +18,7 @@ export function useFollow(
   addQuote: Composer['addQuote'],
   asleep: boolean,
 ): void {
-  const { setText, afterText } = input;
+  const { setText, afterText, issueRef } = input;
   const { ovRef, selRef, convRef, fullPending, firstLoaded, ready, toldMissing, ownHash, pendingHash, mountHash } = conversation;
   const { loadThreads, loadThread, selectThread, selectWs, loadOverview, loadProjects } = conversation;
   const asleepRef = useRef(asleep);
@@ -35,6 +35,7 @@ export function useFollow(
       selectThread(null);
     }
     setText(d.text);
+    issueRef.current = d.session;
     afterText.current = (el) => {
       el.focus();
       const mark = d.text.indexOf(DRAFT_MARK);
@@ -44,7 +45,7 @@ export function useFollow(
       el.scrollTop = 0;
     };
     const many = (enabledOf(ovRef.current)?.workspaces.length ?? 0) > 1;
-    toast(`${d.from}을 입력칸에 넣었습니다 — ${many ? '작업 공간을 선택하고 ' : ''}할 일을 입력해 보내세요.`, 'ok');
+    toast(`${d.from}을 입력칸에 넣었습니다 — ${many ? '폴더를 선택하고 ' : ''}할 일을 입력해 보내세요.`, 'ok');
   };
 
   useEffect(() => {
@@ -102,7 +103,7 @@ export function useFollow(
         void selectWs(w, h.t ?? undefined);
       } else if (toldMissing.current !== w) {
         toldMissing.current = w;
-        toast(`작업 공간(#${w})을 찾을 수 없습니다.`, 'err');
+        toast(`폴더(#${w})를 찾을 수 없습니다.`, 'err');
       }
     })();
   };

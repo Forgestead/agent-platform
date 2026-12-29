@@ -72,13 +72,13 @@ describe('작업 공간 화면 API', () => {
     const dir = h.folder('paper');
     expect(await post('/api/workspaces', { path: dir, mode: ASK })).toEqual({
       status: 200,
-      body: { ok: true, id: 1, result: '「paper」 작업 공간을 저장했습니다.' },
+      body: { ok: true, id: 1, result: '「paper」 폴더를 저장했습니다.' },
     });
     // 수정: id 를 주면 그 작업 공간
     expect((await post('/api/workspaces', { id: '1', name: '논문', path: dir, mode: ASK })).body).toEqual({
       ok: true,
       id: 1,
-      result: '「논문」 작업 공간을 저장했습니다.',
+      result: '「논문」 폴더를 저장했습니다.',
     });
 
     h.agent.script.push(result('봤습니다'));
@@ -107,6 +107,27 @@ describe('작업 공간 화면 API', () => {
     expect((await get('/api/workspaces/threads/99')).status).toBe(404);
   });
 
+  test('이슈 세션에서 시작한 대화는 그 세션의 기록에서 찾고, 이어서 보낸 요청도 같은 대화로 묶인다', async () => {
+    setup();
+    await post('/api/workspaces', { path: h.folder('shop') });
+    h.agent.script.push(result('고쳤습니다'), result('더 고쳤습니다'), result('다른 일'));
+    await post('/api/workspaces/1/ask', { question: '설계대로 이어서', issueSessionId: '7' });
+    await h.settle();
+    await post('/api/workspaces/1/ask', { question: '하나 더', threadId: '1' });
+    await h.settle();
+    await post('/api/workspaces/1/ask', { question: '이슈와 무관한 일' });
+    await h.settle();
+
+    expect((await get('/api/workspaces/of-issue/7')).body).toMatchObject([
+      { id: 1, workspaceId: 1, workspace: 'shop', turns: 2, title: '설계대로 이어서', state: DONE },
+    ]);
+    expect((await get('/api/workspaces/of-issue/8')).body).toEqual([]);
+    expect((await get('/api/workspaces/of-issue/x')).status).toBe(400);
+    const turns = (await get('/api/workspaces/threads/1?afterId=0')).body.turns;
+    expect(turns.map((t: { issueSessionId: number | null }) => t.issueSessionId)).toEqual([7, null]);
+    expect((await post('/api/workspaces/1/ask', { question: '해 줘', issueSessionId: 'x' })).status).toBe(400);
+  });
+
   test('받을 수 없는 입력은 ok=false 와 이유, 빠진 필수 값·잘못된 숫자는 400', async () => {
     setup();
     expect((await post('/api/workspaces', { path: 'relative/dir' })).body).toMatchObject({ ok: false });
@@ -115,7 +136,7 @@ describe('작업 공간 화면 API', () => {
     expect((await post('/api/workspaces', { id: 'x', path: h.folder('a') })).status).toBe(400);
     expect((await post('/api/workspaces/9/ask', { question: '해 줘' })).body).toEqual({
       ok: false,
-      result: '작업 공간을 찾을 수 없습니다: #9',
+      result: '폴더를 찾을 수 없습니다: #9',
     });
     expect((await post('/api/workspaces/9/ask', {})).status).toBe(400);
     expect((await post('/api/workspaces/9/delete')).body).toMatchObject({ ok: false });
@@ -128,7 +149,7 @@ describe('작업 공간 화면 API', () => {
     expect((await get('/api/workspaces/recent')).body).toEqual([]);
     expect((await post('/api/workspaces', { path: h.folder('a') })).body).toEqual({
       ok: false,
-      result: '작업 공간이 꺼져 있습니다(WORKSPACE_ENABLED=false).',
+      result: '코드 기능이 꺼져 있습니다(WORKSPACE_ENABLED=false).',
     });
     expect((await get('/api/workspaces/browse')).status).toBe(400);
   });
@@ -253,7 +274,7 @@ describe('작업 공간 화면 API', () => {
     expect((await get('/api/workspaces/1/file?path=../../etc/passwd')).status).toBe(400);
     expect((await get('/api/workspaces/1/file')).status).toBe(400);
     expect((await get('/api/workspaces/1/names')).body.files).toEqual(expect.arrayContaining(['docs/a.md', 'fig.png']));
-    expect((await get('/api/workspaces/9/tree')).body).toEqual({ ok: false, result: '작업 공간을 찾을 수 없습니다: #9' });
+    expect((await get('/api/workspaces/9/tree')).body).toEqual({ ok: false, result: '폴더를 찾을 수 없습니다: #9' });
 
     const raw = await handler(new Request(`${BASE}/api/workspaces/1/raw?path=fig.png`));
     expect(raw.status).toBe(200);

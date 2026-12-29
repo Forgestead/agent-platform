@@ -146,13 +146,13 @@ export function answerIssue(
           .filter((_, i) => i !== ti)
           .join('\n')
           .trim()
-      : md.trim()) + `\n\n---\n요청: ${cut(t.question, 400)}${wsName !== null ? `\n(작업 공간 「${wsName}」 대화에서 정리)` : ''}`;
+      : md.trim()) + `\n\n---\n요청: ${cut(t.question, 400)}${wsName !== null ? `\n(코드 「${wsName}」 대화에서 정리)` : ''}`;
   return { title, body };
 }
 
 /** 머리줄의 실행 방식 배지 설명 */
 export function modeTitle(w: Pick<WorkspaceRow, 'mcp' | 'skills'>): string {
-  return `이 작업 공간의 실행 방식${w.mcp.length ? ` · MCP ${w.mcp.join(', ')}` : ''}${w.skills.length ? ` · 스킬 ${w.skills.join(', ')}` : ''} — 왼쪽 목록의 톱니바퀴에서 바꿉니다`;
+  return `이 폴더의 실행 방식${w.mcp.length ? ` · MCP ${w.mcp.join(', ')}` : ''}${w.skills.length ? ` · 스킬 ${w.skills.join(', ')}` : ''} — 왼쪽 목록의 톱니바퀴에서 바꿉니다`;
 }
 
 /** 처음 고를 작업 공간: 주소 → 마지막으로 보던 것 → 맨 위. 주소의 것이 목록에 없으면 `missing`. */

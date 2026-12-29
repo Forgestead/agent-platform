@@ -1,4 +1,7 @@
 import { test, expect, type Frame, type Page, type Route } from '@playwright/test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import os from 'node:os';
 import path from 'node:path';
 import { shot } from '../support/shot.ts';
@@ -221,4 +224,60 @@ test('TC-031 ⑥ 768px 작업 화면 가로 넘침 0', TAG, async ({ page }, tes
   await page.waitForLoadState('networkidle');
   await expectNoOverflow(ui);
   await shot(page, testInfo, 'page-closed-768');
+});
+
+// The task and the code conversation it started point at each other. The claude turn is faked (page.route); the folder is real.
+test('작업에서 연 코드 대화: 보낸 요청에 세션이 붙고, 작업의 기록과 대화의 머리줄이 서로 잇는다', { tag: ['@task:T-033'] }, async ({ page, request }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const dir = mkdtempSync(join(tmpdir(), 'qa-code-'));
+  const wid = (await (await request.post('/api/workspaces', { form: { path: dir, name: 'qa-code', mode: 'ask' } })).json()).id as number;
+  try {
+    const { sessions } = await (await request.get('/api/agent/overview')).json();
+    const sid = sessions.find((s: { state: string }) => s.state === 'DESIGN_WAIT').id as number;
+    let sent = false;
+    const now = new Date().toISOString();
+    const row = { workspaceId: wid, workspace: 'qa-code', id: 901, turns: 1, title: '설계대로 이어서', state: 'DONE', updatedAt: now };
+    const turn = {
+      id: 901, workspaceId: wid, threadId: 901, question: '설계대로 이어서', answerMd: '고쳤습니다.', state: 'DONE', claudeSessionId: null, model: null,
+      lastError: null, turns: 1, inputTokens: 0, outputTokens: 0, elapsedMs: 1000, changed: null, origin: null, issueSessionId: sid, revertedAt: null,
+      checkpoint: false, attachments: null, createdAt: now, startedAt: now, finishedAt: now, updatedAt: now, active: false,
+    };
+    // The seeded session has no design yet; the button needs one
+    await page.route(new RegExp(`/api/agent/sessions/${sid}(\\?|$)`), async (r) => {
+      const j = await (await r.fetch()).json();
+      return r.fulfill({ json: { ...j, session: { ...j.session, designText: '## 수정 설계\n1. 기간 조건을 더합니다.' } } });
+    });
+    await page.route(`**/api/workspaces/of-issue/${sid}`, (r) => r.fulfill({ json: sent ? [row] : [] }));
+    await page.route(`**/api/workspaces/${wid}/threads**`, (r) => r.fulfill({ json: sent ? [row] : [] }));
+    await page.route('**/api/workspaces/threads/901**', (r) => r.fulfill({ json: { threadId: 901, workspaceId: wid, turns: [turn], liveId: 901, events: [], pending: [] } }));
+    let form = new URLSearchParams();
+    await page.route(`**/api/workspaces/${wid}/ask`, (r) => {
+      form = new URLSearchParams(r.request().postData() ?? '');
+      sent = true;
+      return r.fulfill({ json: { ok: true, id: 901, threadId: 901 } });
+    });
+
+    const ui = await openScreen(page, `/agent#s=${sid}`);
+    await expect(ui.locator('.scr-agent .detail h1')).toBeVisible();
+    await expect(ui.locator('.tab[data-p="code"]')).toHaveCount(0);
+    await ui.getByRole('button', { name: '코드에서 열기' }).click();
+    await expect(page).toHaveURL(/\/workspace/);
+    await expect(ui.locator('.scr-workspace .whead .wname')).toHaveText('qa-code');
+    const input = ui.locator('#wsIn');
+    await expect(input).toHaveValue(/에이전트 작업 기록입니다/);
+    await input.press('Enter');
+    await expect(ui.locator('#wsTask')).toBeVisible();
+    expect(form.get('issueSessionId')).toBe(String(sid));
+
+    await ui.locator('#wsTask').click();
+    await expect(page).toHaveURL(new RegExp(`/agent#s=${sid}`));
+    await ui.locator('.tab[data-p="code"]').click();
+    await ui.locator('#codeThreads a', { hasText: '설계대로 이어서' }).click();
+    await expect(page).toHaveURL(new RegExp(`/workspace#w=${wid}&t=901`));
+    expect(errors).toEqual([]);
+  } finally {
+    await request.post(`/api/workspaces/${wid}/delete`);
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
