@@ -4,22 +4,23 @@ import { z } from 'zod';
 import { EPISODE_MAX_SEC, EPISODE_MIN_SEC, EPISODES_MAX } from '../api/lecture.ts';
 import { countChars } from '../api/reading.ts';
 import type { ReviewFinding } from '../api/review.ts';
-import type { EpisodeVisual } from '../api/visual.ts';
+import type { EpisodeVisual, VisualScene } from '../api/visual.ts';
 import type { EpisodeService } from '../lecture/episode-service.ts';
 import { GAP_SEC } from '../render/timeline.ts';
 import { checkVisual } from '../render/visual-check.ts';
-import { episodeVisualSchema } from '../render/visual-schema.ts';
+import { episodeVisualSchema, sceneSchema } from '../render/visual-schema.ts';
 import { repairProblems } from '../review/review-prompt.ts';
 import { formatSeconds } from '../stage/markdown.ts';
 import { guard, ToolInputError } from './tool-checks.ts';
 
 /**
- * 강의 영상의 맞춤 도구 둘(앱 안 MCP 서버 `lecture`). 주제 나누기는 `save_topics`, 편 작업은 `save_episode_visual` 만 받는다.
+ * 강의 영상의 맞춤 도구(앱 안 MCP 서버 `lecture`). 주제 나누기는 `save_topics`, 편 작업은 `save_episode_visual` 과,
+ * 저장하기 전에 장면의 정지 화면을 찍어 보는 `preview_scene` 을 받는다.
  * 검사에 걸리면 이유를 `isError` 로 돌려줘 Claude 가 고쳐 다시 부르게 한다(던지지 않는다).
  */
 
 export const LECTURE_SERVER = 'lecture';
-export const LECTURE_TOOLS = ['save_topics', 'save_episode_visual'] as const;
+export const LECTURE_TOOLS = ['save_topics', 'save_episode_visual', 'preview_scene'] as const;
 export type LectureToolName = (typeof LECTURE_TOOLS)[number];
 
 export function lectureToolName(name: LectureToolName): string {
@@ -45,11 +46,23 @@ export interface LectureToolContext {
   readonly episodes: EpisodeService;
   /** 영상 검증의 지적을 반영하는 작업이면 그 지적. 다른 장면과 내레이션은 바꾸지 못한다. */
   readonly repair?: readonly ReviewFinding[] | undefined;
+  /** 장면 하나의 정지 화면을 찍는다. 브라우저가 없으면 null. */
+  readonly preview?: ((scene: VisualScene) => Promise<ScenePreview>) | null;
 }
+
+export interface ScenePreview {
+  /** 정지 화면의 경로(작업 폴더 기준)와 그 박자(1부터). */
+  readonly stills: readonly { readonly beat: number; readonly path: string }[];
+  readonly problems: readonly string[];
+}
+
+/** 한 작업에서 미리 볼 수 있는 횟수. 넘으면 시간과 사용량만 든다. */
+export const PREVIEWS_MAX = 16;
 
 const line = (max: number) => z.string().trim().min(1).max(max);
 
 export function createLectureServer(ctx: LectureToolContext, names: readonly LectureToolName[]): McpSdkServerConfigWithInstance {
+  let previews = 0;
   const all = {
     save_topics: tool(
       'save_topics',
@@ -115,8 +128,38 @@ export function createLectureServer(ctx: LectureToolContext, names: readonly Lec
           return `${row.number}편 화면 설계를 저장했습니다(장면 ${visual.scenes.length}개, 박자 ${beats}개, 내레이션 ${chars}자, 어림 ${formatSeconds(Math.round(seconds))}).`;
         }),
     ),
+    preview_scene: tool(
+      'preview_scene',
+      `장면 하나를 저장하지 않고 검사한 뒤 박자마다 정지 화면을 찍는다. 돌려준 파일을 Read 로 열어 보고 고친다(작업마다 ${PREVIEWS_MAX}번까지).`,
+      { scene: sceneSchema },
+      (args) =>
+        guard('preview_scene', SAVES.preview_scene, async () => {
+          if (ctx.preview == null) {
+            return '이 컴퓨터에서는 미리 볼 수 없습니다. 그대로 save_episode_visual 로 저장하세요.';
+          }
+          const scene = sceneSchema.parse(args.scene);
+          const problems = checkVisual({ title: scene.id, scenes: [scene] });
+          if (problems.length > 0) {
+            throw new ToolInputError(`찍지 않았습니다. 고칠 것:\n- ${problems.join('\n- ')}`);
+          }
+          if (previews >= PREVIEWS_MAX) {
+            throw new ToolInputError(`미리 보기는 ${PREVIEWS_MAX}번까지입니다. 지금까지 본 것으로 저장하세요.`);
+          }
+          previews++;
+          const shown = await ctx.preview(scene);
+          return [
+            '정지 화면을 찍었습니다. Read 로 열어 보세요.',
+            ...shown.stills.map((s) => `- 박자 ${s.beat}: ${s.path}`),
+            ...(shown.problems.length === 0 ? [] : ['', '프로그램이 잰 것:', ...shown.problems.map((p) => `- ${p}`)]),
+          ].join('\n');
+        }),
+    ),
   } as const;
   return createSdkMcpServer({ name: LECTURE_SERVER, version: '1.0.0', tools: names.map((n) => all[n]) });
 }
 
-const SAVES: Readonly<Record<LectureToolName, string>> = { save_topics: '주제 목록', save_episode_visual: '화면 설계' };
+const SAVES: Readonly<Record<LectureToolName, string>> = {
+  save_topics: '주제 목록',
+  save_episode_visual: '화면 설계',
+  preview_scene: '정지 화면',
+};

@@ -1,0 +1,262 @@
+{
+  "title": "메모리는 왜 층층이 쌓을까",
+  "scenes": [
+    {
+      "id": "funnel",
+      "heading": null,
+      "world": {
+        "kind": "custom",
+        "tone": "teal",
+        "model": {
+          "idea": "캐시 계층을 점점 넓어지는 발광 원판 탑으로, 요청을 그 속으로 떨어지는 구슬로 빗댄다",
+          "floor": "plain",
+          "dust": true,
+          "parts": [
+            {
+              "id": "disc",
+              "shape": "cylinder",
+              "finish": "metal",
+              "count": 4,
+              "at": [0, "7.5-i*2.2", 0],
+              "size": ["2.6+i*2", "0.5", "2.6+i*2"],
+              "turn": [0, "t*10*(1+i)", 0],
+              "tone": "blue",
+              "light": 0.9
+            },
+            {
+              "id": "rim",
+              "shape": "ring",
+              "finish": "glow",
+              "count": 4,
+              "at": [0, "7.5-i*2.2", 0],
+              "size": ["2.9+i*2", 0.16, "2.9+i*2"],
+              "tone": "teal",
+              "light": "0.9+2.2*max(0,1-abs(since(drop)*1.6-i))"
+            },
+            {
+              "id": "rack",
+              "shape": "box",
+              "finish": "metal",
+              "count": 4,
+              "at": ["3.4+i", "7.5-i*2.2", "1.2+i*0.4"],
+              "size": [0.05, 0.05, 0.05],
+              "labels": ["L1", "L2", "L3", "DRAM"],
+              "labelAt": [0, 0.1, 0],
+              "labelSize": 0.7
+            },
+            {
+              "id": "cell",
+              "shape": "box",
+              "finish": "glow",
+              "count": 240,
+              "at": [
+                "cos(i*2.4+t*0.2)*(0.5+floor(i/60))*(0.6+0.7*rnd(i))",
+                "7.9-floor(i/60)*2.2",
+                "sin(i*2.4+t*0.2)*(0.5+floor(i/60))*(0.6+0.7*rnd(i))"
+              ],
+              "size": [0.16, 0.16, 0.16],
+              "tone": "teal",
+              "light": "0.5+1.4*rnd(i+floor(t*2))"
+            },
+            {
+              "id": "ball",
+              "shape": "sphere",
+              "finish": "glow",
+              "at": [0, "mix(12,1.6,go(drop,2.4))", 0],
+              "size": [0.7, 0.7, 0.7],
+              "tone": "orange",
+              "light": 3,
+              "show": "go(drop,0.2)"
+            }
+          ],
+          "shots": [
+            {
+              "name": "tower",
+              "feel": "calm",
+              "start": {
+                "from": [-9, 9, 15],
+                "to": [0, 4.4, 0],
+                "fov": 50
+              },
+              "end": {
+                "from": [-3, 7, 15],
+                "to": [0, 4.2, 0],
+                "fov": 48
+              }
+            },
+            {
+              "name": "drop",
+              "feel": "hit",
+              "start": {
+                "from": [2, 13, 9],
+                "to": [0, 6, 0],
+                "fov": 56,
+                "roll": 0.08
+              },
+              "end": {
+                "from": [7, 4, 12],
+                "to": [0, 3, 0],
+                "fov": 52,
+                "roll": -0.04
+              }
+            }
+          ]
+        }
+      },
+      "beats": [
+        {
+          "say": "메모리는, 왜 층층이 쌓여 있을까요?",
+          "shot": "tower",
+          "overlay": {
+            "kind": "label",
+            "title": "메모리 계층",
+            "sub": "위로 갈수록 작고 빠르다"
+          }
+        },
+        {
+          "say": "찾는 값이 없으면, 한 층씩 떨어집니다!",
+          "shot": "drop",
+          "overlay": {
+            "kind": "punch",
+            "text": "캐시 미스",
+            "tone": "orange"
+          },
+          "hold": 1
+        }
+      ]
+    },
+    {
+      "id": "race",
+      "heading": null,
+      "world": {
+        "kind": "custom",
+        "tone": "purple",
+        "model": {
+          "idea": "트랜잭션 충돌을 한 외나무다리로 달려오는 두 열차로 빗댄다",
+          "floor": "grid",
+          "dust": true,
+          "parts": [
+            {
+              "id": "rail",
+              "shape": "box",
+              "finish": "glow",
+              "count": 2,
+              "at": [0, 0.1, "i*1.6-0.8"],
+              "size": [60, 0.08, 0.08],
+              "tone": "gray",
+              "light": 0.7
+            },
+            {
+              "id": "tie",
+              "shape": "box",
+              "finish": "matte",
+              "count": 40,
+              "at": ["i*1.5-29", 0.05, 0],
+              "size": [0.4, 0.1, 2.6],
+              "tone": "gray",
+              "light": 0.4
+            },
+            {
+              "id": "train",
+              "shape": "capsule",
+              "finish": "metal",
+              "count": 2,
+              "at": ["(i*2-1)*mix(16,2.6,go(crash,0.7))", 1.3, 0],
+              "size": [2, 5, 2],
+              "turn": [0, 0, 90],
+              "tone": "blue",
+              "blendTone": "orange",
+              "blend": "i",
+              "labels": ["거래 A", "거래 B"],
+              "labelAt": [0, 2.2, 0],
+              "labelSize": 0.8
+            },
+            {
+              "id": "lamp",
+              "shape": "sphere",
+              "finish": "glow",
+              "count": 2,
+              "at": ["(i*2-1)*(mix(16,2.6,go(crash,0.7))-2.5)", 1.3, 0],
+              "size": [0.6, 0.6, 0.6],
+              "tone": "teal",
+              "light": 3
+            },
+            {
+              "id": "shard",
+              "shape": "gem",
+              "finish": "glow",
+              "count": 160,
+              "at": [
+                "cos(i*2.4)*(0.3+go(crash,2.5,0.6)*9*rnd(i))",
+                "1.3+sin(i*1.7)*go(crash,2.5,0.6)*5*rnd(i*3)+go(crash,1,0.6)",
+                "sin(i*2.4)*go(crash,2.5,0.6)*7*rnd(i*7)"
+              ],
+              "size": [0.25, 0.25, 0.25],
+              "turn": ["t*200*rnd(i)", "t*160", 0],
+              "tone": "red",
+              "light": 2.4,
+              "show": "go(crash,0.1,0.6)"
+            }
+          ],
+          "lines": [
+            {
+              "count": 12,
+              "from": ["i*4-22", 0.1, -6],
+              "to": ["i*4-22", 0.1, -14],
+              "bend": 5,
+              "tone": "purple",
+              "flow": 0.6
+            }
+          ],
+          "shots": [
+            {
+              "name": "wide",
+              "feel": "rush",
+              "start": {
+                "from": [-6, 4, 17],
+                "to": [0, 1.5, 0],
+                "fov": 66
+              },
+              "end": {
+                "from": [5, 3.4, 16],
+                "to": [0, 1.5, 0],
+                "fov": 66
+              }
+            },
+            {
+              "name": "crash",
+              "feel": "hit",
+              "start": {
+                "from": [-3, 2.6, 11],
+                "to": [0, 1.6, 0],
+                "fov": 58,
+                "roll": -0.06
+              },
+              "end": {
+                "from": [4, 4, 12],
+                "to": [0, 1.6, 0],
+                "fov": 54
+              }
+            }
+          ]
+        }
+      },
+      "beats": [
+        {
+          "say": "두 거래가, 같은 데이터를 향해 달립니다.",
+          "shot": "wide"
+        },
+        {
+          "say": "동시에 고치면? 부딪힙니다!",
+          "shot": "crash",
+          "overlay": {
+            "kind": "punch",
+            "text": "충돌",
+            "tone": "red"
+          },
+          "hold": 1
+        }
+      ]
+    }
+  ]
+}
