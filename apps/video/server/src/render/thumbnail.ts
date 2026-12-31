@@ -4,8 +4,8 @@ import { mkdir, rename } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { thumbLines, type ThumbnailDesign } from '../api/publish-kit.ts';
 import type { LookName } from '../api/looks.ts';
+import { thumbLines, type ThumbnailDesign } from '../api/publish-kit.ts';
 import type { EpisodeVisual } from '../api/visual.ts';
 import { escapeHtml } from './element-html.ts';
 import { retryStalled, seek, StageBrowser } from './frames.ts';
