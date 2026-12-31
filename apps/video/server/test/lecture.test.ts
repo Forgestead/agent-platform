@@ -108,7 +108,7 @@ describe('강의 영상: 노트에서 영상까지', () => {
     expect(h.episodes.list(id).map((e) => e.status)).toEqual(['WRITTEN', 'RENDERED']);
   });
 
-  test('작업 요청: 새 세션, 읽기와 그 저장 도구 하나, 쓰기 금지, 노트와 화면 설계 안내를 싣는다', async () => {
+  test('작업 요청: 새 세션, 읽기와 그 작업의 도구만, 쓰기 금지, 노트와 화면 설계 안내를 싣는다', async () => {
     h = harness({ start: true, respond: behave, env, renderEpisode: rendered().fn });
     const id = lectureProject(h);
     h.projects.setLectureSettings(id, { approveScripts: true, checkContent: false, checkVideo: false });
@@ -122,7 +122,7 @@ describe('강의 영상: 노트에서 영상까지', () => {
     expect(topics!.appendSystemPrompt).toContain('## 0. 이번 주 큰 그림');
     expect(topics!.appendSystemPrompt).not.toContain('화면 설계 언어');
     expect(episodes).toHaveLength(2);
-    expect([...episodes[0]!.allowedTools]).toEqual([...READ_RULES, 'mcp__lecture__save_episode_visual']);
+    expect([...episodes[0]!.allowedTools]).toEqual([...READ_RULES, 'mcp__lecture__preview_scene', 'mcp__lecture__save_episode_visual']);
     expect(episodes[0]!.appendSystemPrompt).toContain('화면 설계 언어');
     expect(episodes[0]!.appendSystemPrompt).toContain('# 편 목록');
     expect(episodes[0]!.timeoutMs).toBe(40 * 60_000);

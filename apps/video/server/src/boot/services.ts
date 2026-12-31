@@ -239,6 +239,7 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     performance,
     runClaude: options.runClaude,
     renderEpisode: options.renderEpisode ?? renderEpisode,
+    inspectEpisode: options.inspectEpisode ?? inspectEpisode,
     speech,
   });
   registerCheckHandler(queue, { config, projects, assets, stages, episodes, checks, runClaude: options.runClaude });

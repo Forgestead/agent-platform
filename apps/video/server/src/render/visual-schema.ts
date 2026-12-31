@@ -12,6 +12,7 @@ import {
   WORLD_LAYOUTS,
   WORLD_SHAPES,
 } from '../api/visual.ts';
+import { modelSchema } from './model-schema.ts';
 
 /**
  * 화면 설계의 모양(zod). 맞춤 도구의 입력과 시료 파일 읽기가 함께 쓴다. 뜻(id 겹침, 참조, 칸 밖, 겹침)은
@@ -134,6 +135,7 @@ const world = z.object({
     .max(16)
     .default([])
     .describe('nodes 에서 이을 장치 번호 쌍(1부터)'),
+  model: modelSchema.nullable().default(null).describe('custom 만: 주제에 맞춰 새로 짓는 장면'),
 });
 
 const overlay = z.discriminatedUnion('kind', [

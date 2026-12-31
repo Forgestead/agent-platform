@@ -37,8 +37,12 @@ description: >-
 - 그리개는 `server/stage/`(브라우저에서만 도는 three.js, 따로 타입 검사)다. 서버는 `stage/data.ts` 의 타입과 상수만 가져온다.
   `stage-bundle.ts` 가 묶어 쪽에 싣고, 실행 파일에는 `scripts/build.ts` 가 넣는다.
 - 3D 도 시각 t 의 순수 함수다. 난수는 `kit.ts` 의 `rnd(i)` 를 쓰고, 앞 프레임의 상태를 기억하지 않는다.
-- 종류나 샷을 더하면 `api/visual.ts` 의 `WORLD_SHOTS`, `stage/worlds/`, `lecture-prompt.ts` 의 `WORLD_GUIDE`,
+- 종류나 샷을 더하면 `api/visual.ts` 의 `WORLD_SHOTS`, `stage/worlds/`, `world-guide.ts` 의 `WORLD_GUIDE`,
   `scripts/samples/worlds.json` 을 함께 고친다. 샷의 일이 벌어지는 시각은 `EVENT_DELAY` 한 곳이고 그림과 효과음이 같이 쓴다.
+- `custom` 은 AI 가 주제마다 짓는 장면이다(`api/visual.ts` 의 `WorldModel`). AI 가 쓴 코드를 실행하지 않는다. 값과 셈 식만 받고,
+  식은 `stage/expr.ts` 가 읽어 계산한다(`eval`, `Function` 을 쓰지 않는다). 더 많은 표현이 필요하면 이 언어에 함수나 모양을 더하고,
+  코드를 받는 길을 열지 않는다. 고치면 `model-schema.ts`, `model-check.ts`, `stage/worlds/custom.ts`, `lecture/world-guide.ts`,
+  `scripts/samples/models.json` 을 함께 본다. 소리와 흔들림은 샷의 느낌이 정한다(`actOf`).
 - 장치 번호는 설계에서 1부터, 그리개에서 0부터다(`world-data.ts` 가 바꾼다).
 - 음악과 효과음은 `synth.ts`, `sound.ts` 가 만든다. 바깥 음원을 넣지 않는다(저작권). 소리는 조각과 따로라 `SEGMENT_VERSION` 과
   상관없다.

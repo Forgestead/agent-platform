@@ -6,12 +6,13 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 
 import { planeBoxes } from './boxes.ts';
 import { cameraKeys, clockAt, events, placeCamera } from './camera.ts';
-import { IMPACTS, parseShot, type StageScene, type TextBox } from './data.ts';
+import { actOf, IMPACTS, type StageScene, type TextBox } from './data.ts';
 import { H, renderer, W } from './kit.ts';
 import { drawOverlays, vignette } from './overlay.ts';
 import type { MakeWorld, World } from './world.ts';
 import { bars } from './worlds/bars.ts';
 import { chip } from './worlds/chip.ts';
+import { custom } from './worlds/custom.ts';
 import { disk } from './worlds/disk.ts';
 import { memory } from './worlds/memory.ts';
 import { nodes } from './worlds/nodes.ts';
@@ -21,7 +22,7 @@ import { stream } from './worlds/stream.ts';
  * 3D 장면의 그리개. 서버가 한 파일로 묶어 쪽에 싣고(`src/render/stage-bundle.ts`), 쪽의 `__seek` 가 `__stage.draw` 를 부른다.
  * 같은 시각이면 언제나 같은 모습이다(시계와 난수를 쓰지 않는다).
  */
-const WORLDS: Readonly<Record<StageScene['kind'], MakeWorld>> = { memory, disk, chip, nodes, bars, stream };
+const WORLDS: Readonly<Record<StageScene['kind'], MakeWorld>> = { memory, disk, chip, nodes, bars, stream, custom };
 
 const camera = new T.PerspectiveCamera(50, W / H, 0.05, 400);
 const composer = new EffectComposer(renderer, new T.WebGLRenderTarget(W, H, { type: T.HalfFloatType, samples: 4 }));
@@ -92,7 +93,7 @@ async function prepare(): Promise<void> {
   for (const [id, data] of Object.entries(page.__WORLDS)) {
     const world = WORLDS[data.kind](data);
     const at = events(data);
-    const impacts = [...new Set([...at].filter(([name]) => IMPACTS.has(parseShot(name).name)).map(([, when]) => when))];
+    const impacts = [...new Set([...at].filter(([name]) => IMPACTS.has(actOf(data.model, name))).map(([, when]) => when))];
     scenes.set(id, { data, world, keys: cameraKeys(data, world), events: at, impacts });
   }
 }

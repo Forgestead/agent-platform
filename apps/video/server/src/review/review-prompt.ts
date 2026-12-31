@@ -76,7 +76,7 @@ export function repairPrompt(row: EpisodeRow, visual: EpisodeVisual, dir: string
   return [
     `영상 「${row.title}」의 화면 설계(아래)를 영상 검증의 지적대로 고쳐 save_episode_visual 로 전체를 다시 기록하라.`,
     '',
-    '- 지적마다 정지 화면을 Read 로 열어 문제를 직접 본 뒤 고친다. 다시 같은 문제가 나지 않게 확실히 바꾼다.',
+    '- 지적마다 정지 화면을 Read 로 열어 문제를 직접 본 뒤 고친다. 3D 장면은 저장하기 전에 preview_scene 으로 고친 모습을 확인한다. 다시 같은 문제가 나지 않게 확실히 바꾼다.',
     `- 지적한 장면(${[...new Set(findings.map((f) => f.scene))].join(', ')})만 고친다. 다른 장면을 바꾸면 저장되지 않는다.`,
     '- 내레이션은 그대로 둔다. 말과 화면이 다르면 화면을 말에 맞춘다. 새 사실을 더하지 않는다.',
     '',

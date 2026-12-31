@@ -24,6 +24,7 @@ export function visualItems(visual: EpisodeVisual): CheckItem[] {
       s.heading ?? '',
       ...s.elements.map((e) => JSON.stringify({ ...e, at: undefined, size: undefined })),
       ...(s.world == null || s.world.items.length === 0 ? [] : [JSON.stringify(s.world.items)]),
+      ...(s.world?.model?.parts.flatMap((p) => p.labels) ?? []),
       ...s.beats.flatMap((b) => (b.overlay == null ? [] : [JSON.stringify(b.overlay)])),
     ]
       .join('\n')

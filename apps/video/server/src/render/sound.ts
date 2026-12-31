@@ -1,4 +1,4 @@
-import { EVENT_DELAY, parseShot } from '../../stage/data.ts';
+import { actOf, EVENT_DELAY } from '../../stage/data.ts';
 import type { EpisodeVisual } from '../api/visual.ts';
 import { bass, bell, boom, drums, Mix, MIX_RATE, motor, ping, powerDown, random, tick, whoosh } from './synth.ts';
 import type { Timeline } from './timeline.ts';
@@ -33,7 +33,7 @@ export function moods(visual: EpisodeVisual, timeline: Timeline): Mood[] {
     out.push([time.start, time.end, 0.8]);
     scene.beats.forEach((beat, k) => {
       const at = time.beats[k]!;
-      const name = beat.shot == null ? null : parseShot(beat.shot).name;
+      const name = beat.shot == null ? null : actOf(scene.world?.model, beat.shot);
       if (name === 'spin' || name === 'dive' || name === 'rush' || name === 'fill') {
         out.push([at.start, at.end, 1.05]);
       } else if (name === 'off' || name === 'fail') {
@@ -108,7 +108,7 @@ function addEffects(mix: Mix, visual: EpisodeVisual, timeline: Timeline): void {
         mix.add(start + 0.08, boom(0.7, 60), 0.22);
       }
       if (beat.shot != null) {
-        const { name } = parseShot(beat.shot);
+        const name = actOf(scene.world?.model, beat.shot);
         shotSound(mix, name, start + (EVENT_DELAY[name] ?? 0), end, next);
       }
     });
