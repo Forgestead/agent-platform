@@ -11,6 +11,7 @@ import {
   TARGET_PRESET_MINUTES,
   TARGET_TOLERANCE_PERCENT,
 } from '@api/limits.ts';
+import type { LookName, MusicName } from '@api/looks.ts';
 import { CHARS_PER_SECOND } from '@api/reading.ts';
 import { CATEGORIES, type Category, CATEGORY_HINTS } from '@api/stage-data.ts';
 import type { TopicView } from '@api/topic.ts';
@@ -34,6 +35,7 @@ import {
 import { go } from '../lib/router.ts';
 import { useLoad } from '../lib/use-load.ts';
 import { toast, toastError } from '../ui/toast.tsx';
+import { StylePicker } from './StylePicker.tsx';
 import { VoicePicker } from './VoicePicker.tsx';
 
 /**
@@ -129,6 +131,8 @@ function ProjectForm({ ask, onDone }: { readonly ask: Ask; readonly onDone: () =
   const [speechCustom, setSpeechCustom] = useState(speech === 'custom' ? String(before?.speechRate ?? '') : '');
   const [speechError, setSpeechError] = useState<string | null>(null);
   const [voice, setVoice] = useState<string | null>(before === null ? NEW_PROJECT_VOICE : before.voice);
+  const [look, setLook] = useState<LookName | null>(before?.look ?? null);
+  const [music, setMusic] = useState<MusicName | null>(before?.music ?? null);
   const heard = speechOf(speech, speechCustom);
   const [tagText, setTagText] = useState((before?.tags ?? []).join(', '));
   const [tagError, setTagError] = useState<string | null>(null);
@@ -172,6 +176,8 @@ function ProjectForm({ ask, onDone }: { readonly ask: Ask; readonly onDone: () =
           targetSec: target.targetSec,
           speechRate: rate.speechRate,
           voice,
+          ...(look === null ? {} : { look }),
+          ...(music === null ? {} : { music }),
           tags: tags.tags,
           ...(topic === null ? {} : { topicId: topic.id }),
         });
@@ -188,6 +194,8 @@ function ProjectForm({ ask, onDone }: { readonly ask: Ask; readonly onDone: () =
         ...(tags.tags.join(',') !== before.tags.join(',') ? { tags: tags.tags } : {}),
         ...(rate.speechRate !== before.speechRate ? { speechRate: rate.speechRate } : {}),
         ...(voice !== before.voice ? { voice } : {}),
+        ...(look !== null && look !== before.look ? { look } : {}),
+        ...(music !== null && music !== before.music ? { music } : {}),
       };
       if (Object.keys(patch).length > 0) {
         await api.updateProject(before.id, patch);
@@ -379,6 +387,7 @@ function ProjectForm({ ask, onDone }: { readonly ask: Ask; readonly onDone: () =
             '공백을 뺀 글자 기준입니다. AI 목소리, 대본의 읽는 시간, 프롬프터에 적용됩니다. 바꾸면 기존 대본의 시간도 다시 계산합니다.'}
         </p>
       </fieldset>
+      <StylePicker look={look} music={music} onLook={setLook} onMusic={setMusic} withAuto={before === null} />
       <div className="row">
         <button type="button" className="btn sm" onClick={onDone}>
           취소

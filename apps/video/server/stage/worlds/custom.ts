@@ -66,10 +66,10 @@ export const custom: MakeWorld = (data) => {
   scene.environmentIntensity = 0.45;
   const key = new T.DirectionalLight('#dfe9ff', 1.9);
   key.position.set(-7, 12, 10);
-  const rim = new T.DirectionalLight(data.color, 1.6);
+  const rim = new T.DirectionalLight(data.color, 0.7);
   rim.position.set(9, 4, -10);
   scene.add(key, rim);
-  addFloor(scene, model, data.color);
+  addFloor(scene, model, data.color, data.ground);
 
   const shots = new Set(model.shots.map((s) => s.name));
   const read = (e: Expr) => compile(e, shots);
@@ -218,7 +218,7 @@ function facing(dx: number, dy: number, dz: number): { rx: number; ry: number } 
 }
 
 /** 바닥은 빛을 받지 않는다. 받게 하면 역광이 바닥에 비쳐 화면을 덮는다. 가장자리로 갈수록 사라진다. */
-function addFloor(scene: T.Scene, model: StageModel, color: string): void {
+function addFloor(scene: T.Scene, model: StageModel, color: string, ground: readonly [string, string]): void {
   if (model.floor === 'none') {
     return;
   }
@@ -243,17 +243,17 @@ function addFloor(scene: T.Scene, model: StageModel, color: string): void {
   const edge = fade('#fff', '#000');
   add(null, edge, new T.Color(color).multiplyScalar(0.07), -0.03);
   if (model.floor !== 'plain') {
-    add(model.floor === 'grid' ? gridLines() : circuit('#12305c', '#2a62b8'), edge, new T.Color('#fff'), -0.02);
+    add(model.floor === 'grid' ? gridLines(ground[1]) : circuit(...ground), edge, new T.Color('#fff'), -0.02);
   }
 }
 
-function gridLines(): T.CanvasTexture {
+function gridLines(color: string): T.CanvasTexture {
   return texture(
     256,
     256,
     (x) => {
       x.clearRect(0, 0, 256, 256);
-      x.strokeStyle = '#35609f';
+      x.strokeStyle = color;
       x.lineWidth = 3;
       x.strokeRect(0, 0, 256, 256);
     },

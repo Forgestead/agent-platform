@@ -8,6 +8,7 @@ import { and, desc, eq } from 'drizzle-orm';
 
 import type { LectureSettings } from '../api/lecture.ts';
 import { checkSpeechRate, cleanTags, PROJECT_NAME_MAX_CHARS, TARGET_MAX_SEC, TARGET_MIN_SEC } from '../api/limits.ts';
+import { FIRST_LOOK, FIRST_MUSIC, isLook, isMusic, leastUsed, type LookName, LOOKS, type MusicName, MUSICS } from '../api/looks.ts';
 import {
   CATEGORIES,
   type Category,
@@ -42,6 +43,9 @@ export interface ProjectPatch extends Partial<ProjectSettings> {
   readonly speechRate?: number | null;
   /** AI 목소리(`VOICES` 의 이름, null 이면 설정의 기본). */
   readonly voice?: string | null;
+  /** 시리즈의 색과 배경 음악. 만들 때 주지 않으면 덜 쓴 것으로 정한다. */
+  readonly look?: string;
+  readonly music?: string;
   /** 보드의 태그(통째로 바꾼다). */
   readonly tags?: readonly string[];
 }
@@ -69,10 +73,27 @@ export class ProjectService {
     const speechRate = cleanSpeechRate(settings.speechRate ?? null);
     const voice = cleanVoice(settings.voice ?? null);
     const tags = checkTags(settings.tags ?? []);
+    const others = this.deps.db.select({ look: project.look, music: project.music }).from(project).all();
+    const look =
+      settings.look === undefined
+        ? leastUsed(
+            LOOKS.map((l) => l.name),
+            others.map((o) => o.look),
+            FIRST_LOOK,
+          )
+        : cleanLook(settings.look);
+    const music =
+      settings.music === undefined
+        ? leastUsed(
+            MUSICS.map((m) => m.name),
+            others.map((o) => o.music),
+            FIRST_MUSIC,
+          )
+        : cleanMusic(settings.music);
     const row = this.deps.db.transaction((tx) => {
       const inserted = tx
         .insert(project)
-        .values({ name: clean, folder: '', category, targetSec, speechRate, voice, tags })
+        .values({ name: clean, folder: '', category, targetSec, speechRate, voice, look, music, tags })
         .returning()
         .get();
       const folder = `${PROJECTS_DIR}/${inserted.id}`;
@@ -171,6 +192,8 @@ export class ProjectService {
       targetSec: row.targetSec,
       speechRate: row.speechRate,
       voice: row.voice,
+      look: row.look ?? FIRST_LOOK,
+      music: row.music ?? FIRST_MUSIC,
       tags: row.tags,
       settingsBlocked: refusal(() => decideSettings(s)),
       reviewPending: reviewPending(s),
@@ -202,18 +225,21 @@ export class ProjectService {
     const speechRate = patch.speechRate === undefined ? row.speechRate : cleanSpeechRate(patch.speechRate);
     // 목소리는 렌더링할 때만 읽으므로 단계 작업이 도는 중에도 바꿀 수 있다
     const voice = patch.voice === undefined ? row.voice : cleanVoice(patch.voice);
+    const look = patch.look === undefined ? row.look : cleanLook(patch.look);
+    const music = patch.music === undefined ? row.music : cleanMusic(patch.music);
     const tags = patch.tags === undefined ? row.tags : checkTags(patch.tags);
     // 말하기 속도도 설정이다: 대본 작업이 도는 중에 바꾸면 저장하는 판과 화면의 속도가 어긋난다
     const settingsChanged = category !== row.category || targetSec !== row.targetSec || speechRate !== row.speechRate;
     if (settingsChanged) {
       decideSettings(readSnapshot(this.deps.db, this.deps.jobs, id));
     }
-    if (!settingsChanged && voice === row.voice && name === row.name && JSON.stringify(tags) === JSON.stringify(row.tags)) {
+    const styled = voice !== row.voice || look !== row.look || music !== row.music;
+    if (!settingsChanged && !styled && name === row.name && JSON.stringify(tags) === JSON.stringify(row.tags)) {
       return row;
     }
     const updated = this.deps.db
       .update(project)
-      .set({ name, category, targetSec, speechRate, voice, tags })
+      .set({ name, category, targetSec, speechRate, voice, look, music, tags })
       .where(eq(project.id, id))
       .returning()
       .get();
@@ -324,6 +350,20 @@ function cleanSpeechRate(value: number | null): number | null {
 export function cleanVoice(value: string | null): string | null {
   if (value !== null && voiceInfo(value) === null) {
     throw new InputError('목소리는 화면의 목록에서 고르세요.');
+  }
+  return value;
+}
+
+function cleanLook(value: string): LookName {
+  if (!isLook(value)) {
+    throw new InputError('색은 화면의 목록에서 고르세요.');
+  }
+  return value;
+}
+
+export function cleanMusic(value: string): MusicName {
+  if (!isMusic(value)) {
+    throw new InputError('음악은 화면의 목록에서 고르세요.');
   }
   return value;
 }

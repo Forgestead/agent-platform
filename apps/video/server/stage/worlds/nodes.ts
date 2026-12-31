@@ -57,7 +57,7 @@ export const nodes: MakeWorld = (data) => {
   scene.fog = new T.FogExp2('#050812', 0.013);
   scene.environment = roomEnv;
   scene.environmentIntensity = 0.35;
-  const floorMap = circuit('#12305c', '#2a62b8');
+  const floorMap = circuit(...data.ground);
   const floor = new T.Mesh(new T.PlaneGeometry(160, 160), metal('#070b14', 0.7, 0.42, { emissive: '#fff', emissiveMap: floorMap }));
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = -0.02;

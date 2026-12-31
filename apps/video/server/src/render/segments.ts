@@ -42,7 +42,12 @@ export function segmentsOf(visual: EpisodeVisual, durations: readonly (readonly 
     // 첫 장면 밑에는 제목 화면이, 나머지 장면 밑에는 앞 장면이 남아 있다
     i === 0
       ? segment({ ...visual, scenes: [scene] }, [durations[0]!], cover, scene.id)
-      : segment({ ...visual, scenes: [visual.scenes[i - 1]!, scene] }, [durations[i - 1]!, durations[i]!], NO_COVER, scene.id),
+      : segment(
+          { ...visual, scenes: [visual.scenes[i - 1]!, scene] },
+          [durations[i - 1]!, durations[i]!],
+          { ...NO_COVER, look: cover.look ?? null },
+          scene.id,
+        ),
   );
   return [title, ...scenes];
 }

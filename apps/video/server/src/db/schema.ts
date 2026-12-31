@@ -3,6 +3,7 @@ import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from
 
 import type { CheckFinding, CheckStatus } from '../api/check.ts';
 import type { EpisodeSource, EpisodeStatus, Privacy } from '../api/lecture.ts';
+import type { LookName, MusicName } from '../api/looks.ts';
 import type { EpisodePerformance } from '../api/performance.ts';
 import type { ReviewFinding, ReviewOpinion, ReviewStatus } from '../api/review.ts';
 import type {
@@ -54,6 +55,9 @@ export const project = sqliteTable('project', {
   speechRate: real('speech_rate'),
   /** AI 목소리의 Google 이름. null 이면 설정의 기본 목소리. 0.37.0 에서 더했다. */
   voice: text('voice'),
+  /** 시리즈의 색과 배경 음악. null 이면 처음 것(0.41.0 앞에 만든 프로젝트). */
+  look: text('look').$type<LookName>(),
+  music: text('music').$type<MusicName>(),
   /** 보드에서 프로젝트를 나누는 태그(사람이 붙인다). Claude 에게는 가지 않는다. */
   tags: text('tags', { mode: 'json' }).$type<readonly string[]>().notNull().default([]),
   /** 강의 영상: 주제 나누기 뒤 사람 승인을 기다린다. 0.11.0 에서 더했다. */
