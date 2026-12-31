@@ -28,7 +28,7 @@ import type { VideoDatabase } from '../db/open.ts';
 import { asset, episode } from '../db/schema.ts';
 import { RecordEvents } from '../events/record-events.ts';
 import { registerHandlers } from '../jobs/handlers.ts';
-import { CHAT_KIND } from '../jobs/lanes.ts';
+import { CHAT_KIND, UPLOAD_KIND } from '../jobs/lanes.ts';
 import { heldReason, writesEpisode } from '../jobs/pace.ts';
 import { EpisodeService } from '../lecture/episode-service.ts';
 import { registerLectureHandlers, type RenderEpisode } from '../lecture/lecture-handlers.ts';
@@ -141,7 +141,7 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     }
     return null;
   };
-  const queue = new JobLanes(db, jobEvents, [[CHAT_KIND]], { holds: (job) => held(job) !== null });
+  const queue = new JobLanes(db, jobEvents, [[CHAT_KIND], [UPLOAD_KIND]], { holds: (job) => held(job) !== null });
   const wake = () => {
     queue.wake();
     // 화면이 줄의 상태를 다시 읽게 한다

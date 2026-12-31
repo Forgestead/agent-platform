@@ -25,8 +25,8 @@ export function youtubeUrl(videoId: string): string {
   return `https://youtu.be/${videoId}`;
 }
 
-/** 화면에 내는 편 하나. */
-export function episodeView(row: EpisodeRow, check: CheckView | null): EpisodeView {
+/** 화면에 내는 편 하나. `uploadWaiting` 은 업로드 작업이 아직 시작하지 않았는가. */
+export function episodeView(row: EpisodeRow, check: CheckView | null, uploadWaiting: boolean): EpisodeView {
   const file = (name: string) => `/api/projects/${row.projectId}/files/${episodeDir(row.number)}/${encodeURIComponent(name)}`;
   const narration = row.visual?.scenes.flatMap((s) => s.beats.map((b) => b.say)).join('') ?? '';
   return {
@@ -41,6 +41,7 @@ export function episodeView(row: EpisodeRow, check: CheckView | null): EpisodeVi
     ownVideo: row.ownFile !== null,
     scriptVersion: row.scriptVersion,
     status: row.status,
+    uploadWaiting,
     error: row.error,
     visual: row.visual ?? null,
     check: row.ownFile === null ? check : null,

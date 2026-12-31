@@ -11,6 +11,8 @@ description: >-
 ## 작업 처리
 
 - 작업은 core 작업 줄(`JobQueue`)로만 돌린다. 처리기는 `src/jobs/handlers.ts` 에서 `registerHandlers` 로 단다.
+- 채팅(`CHAT`)과 유튜브 업로드(`UPLOAD`)는 저마다 곁줄에서 돌아 대본 작성, 렌더와 나란히 간다. 나머지는 한 줄에서 하나씩이다.
+  업로드는 줄에 있기만 해도 편이 `UPLOADING` 이라, 화면은 `EpisodeView.uploadWaiting` 으로 기다리는 것을 가린다.
 - 자료 분석은 자료 하나에 작업 하나다. 끝나면(완료, 실패, 중단) `AssetService.finishFromJob` 이 자료 상태를 맞춘다.
 - 단계 작업(기획, 대본, 장면, 다시 하기)은 그 단계의 마지막 세션을 이어 쓴다(`stageSessionOf`). 세션이 없다는 오류면
   새 세션으로 한 번 더 돈다.
@@ -20,7 +22,7 @@ description: >-
 ## 채팅
 
 - 채팅 차례 하나가 작업 하나(`CHAT`)다. core `JobLanes` 의 곁줄에서 돌아 긴 렌더 중에도 답한다.
-  중단은 `services.abortJob` 으로 한다(맞는 줄을 고른다). 사용량 한도로 멈춤과 풀기는 두 줄이 함께한다.
+  중단은 `services.abortJob` 으로 한다(맞는 줄을 고른다). 사용량 한도로 멈춤과 풀기는 모든 줄이 함께한다.
 - 채팅은 전용 도구(`src/tools/chat-tools.ts`)로만 고친다. 도구는 바꿀 칸만 받고 합치기는 서버(`src/chat/chat-edits.ts`)가
   한다. 말하지 않은 곳이 바뀔 수 없게 하려는 것이라, 전체를 다시 저장하는 도구를 채팅에 주지 않는다.
 - 승인, 영상 만들기, 유튜브 올리기, 작업 중단은 채팅 도구로 만들지 않는다. 사람이 단추로 한다.

@@ -7,8 +7,8 @@ import {
   type Episode,
   episodeBusy,
   episodeLabel,
-  episodeStatus,
   episodeTitle,
+  episodeTone,
   isSingle,
   type Lecture,
   type LectureSettings,
@@ -157,7 +157,7 @@ function EpisodeRow({ project, e, goal = false }: { readonly project: number; re
       meta={goal ? e.goal : metaOf(e)}
       long={goal}
       label={episodeLabel(e)}
-      tone={episodeStatus(e.status).tone}
+      tone={episodeTone(e)}
     />
   );
 }

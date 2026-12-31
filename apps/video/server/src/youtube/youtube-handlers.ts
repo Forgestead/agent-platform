@@ -9,6 +9,7 @@ import { cleanEnv } from '@forgestead/agent-core/platform/child-env.ts';
 
 import { THUMBNAIL_MAX_BYTES } from '../api/lecture.ts';
 import type { AppConfig } from '../config/config.ts';
+import { UPLOAD_KIND } from '../jobs/lanes.ts';
 import type { EpisodeJobInput, EpisodeService } from '../lecture/episode-service.ts';
 import { episodeDir, episodeName, MADE_POSTER, MADE_VIDEO, OWN_POSTER } from '../lecture/episode-view.ts';
 import type { ProjectService } from '../project/project-service.ts';
@@ -25,7 +26,7 @@ export interface YouTubeHandlerDeps {
 }
 
 export function registerYouTubeHandlers(queue: JobLanes, deps: YouTubeHandlerDeps): void {
-  queue.handle('UPLOAD', (job, ctx) => uploadJob(deps, job, ctx));
+  queue.handle(UPLOAD_KIND, (job, ctx) => uploadJob(deps, job, ctx));
 }
 
 /**

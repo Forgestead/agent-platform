@@ -42,6 +42,8 @@ export const EPISODE_STATUS_LABELS: Readonly<Record<EpisodeStatus, string>> = {
   UPLOADED: '업로드 완료',
   FAILED: '실패',
 };
+/** `UPLOADING` 인데 업로드 작업이 아직 줄에서 기다릴 때(`uploadWaiting`). */
+export const UPLOAD_WAITING_LABEL = '업로드 대기 중';
 
 /** 편의 바탕: 주제 나누기로 나눈 노트(`NOTES`)나 승인한 대본(`SCRIPT`, 프로젝트에 하나). */
 export const EPISODE_SOURCES = ['NOTES', 'SCRIPT'] as const;
@@ -107,6 +109,8 @@ export interface EpisodeView extends EpisodeTopic {
   /** 바탕으로 쓴 대본의 버전. 대본으로 만든 편이 아니면 null. */
   readonly scriptVersion: number | null;
   readonly status: EpisodeStatus;
+  /** 업로드 작업이 아직 시작하지 않고 줄에서 기다린다(`UPLOADING` 일 때만 참이 된다). */
+  readonly uploadWaiting: boolean;
   readonly error: string | null;
   readonly visual: EpisodeVisual | null;
   /** 지금 대본의 내용 검증. 검증하지 않았거나 완성 파일을 넣은 편이면 null. */

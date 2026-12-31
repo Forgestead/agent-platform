@@ -6,6 +6,7 @@ import {
   episodeActions,
   episodeLabel,
   episodeTitle,
+  episodeTone,
   needsLook,
   productionWaiting,
   type VideoProject,
@@ -61,6 +62,12 @@ describe('대본으로 만드는 영상', () => {
     ]);
     const part = episode({ source: 'NOTES', number: 2 });
     expect([episodeTitle(part), episodeLabel(part)]).toEqual(['2편: 설치부터 첫 실행까지', '대본 완료']);
+  });
+
+  test('업로드가 줄에서 기다리면 기다린다고 적는다', () => {
+    const e = episode({ status: 'UPLOADING', videoSec: 60 });
+    expect([episodeLabel(e), episodeTone(e)]).toEqual(['업로드 중', 'run']);
+    expect([episodeLabel({ ...e, uploadWaiting: true }), episodeTone({ ...e, uploadWaiting: true })]).toEqual(['업로드 대기 중', 'wait']);
   });
 
   test('사람이 넣은 완성 파일은 다시 쓰지 않는다', () => {
