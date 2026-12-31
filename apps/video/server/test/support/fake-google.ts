@@ -38,6 +38,7 @@ export function fakeGoogle(routes: GoogleRoute[] = [], uploads: readonly FakeUpl
   const privacy = new Map<string, string>();
   /** 예약한 공개 시각(영상 id -> ISO 시각). */
   const publishAt = new Map<string, string>();
+  const deleted = new Set<string>();
   for (const u of uploads) {
     privacy.set(u.id, u.status.privacyStatus);
     if (u.status.publishAt !== undefined) {
@@ -109,6 +110,14 @@ export function fakeGoogle(routes: GoogleRoute[] = [], uploads: readonly FakeUpl
       playlists += 1;
       return Response.json({ id: `PL${playlists}` });
     }
+    if (url.includes('/youtube/v3/videos?id=') && method === 'DELETE') {
+      const id = new URL(url).searchParams.get('id') ?? '';
+      if (deleted.has(id)) {
+        return googleError(404, 'videoNotFound');
+      }
+      deleted.add(id);
+      return new Response(null, { status: 204 });
+    }
     if (url.includes('/youtube/v3/videos?part=status&id=')) {
       return Response.json({
         items: [{ id: 'vid1', status: { privacyStatus: 'private', selfDeclaredMadeForKids: false, license: 'youtube' } }],
@@ -119,13 +128,16 @@ export function fakeGoogle(routes: GoogleRoute[] = [], uploads: readonly FakeUpl
     }
     if (url.includes('/youtube/v3/videos?part=statistics')) {
       return Response.json({
-        items: (new URL(url).searchParams.get('id') ?? '').split(',').map((id) => ({
-          id,
-          snippet: uploadOf(id)?.snippet ?? { title: `유튜브 ${id}` },
-          statistics: uploadOf(id)?.statistics ?? { viewCount: '12', likeCount: '3' },
-          contentDetails: uploadOf(id)?.contentDetails,
-          status: { ...uploadOf(id)?.status, privacyStatus: privacy.get(id) ?? 'private', publishAt: publishAt.get(id) },
-        })),
+        items: (new URL(url).searchParams.get('id') ?? '')
+          .split(',')
+          .filter((id) => !deleted.has(id))
+          .map((id) => ({
+            id,
+            snippet: uploadOf(id)?.snippet ?? { title: `유튜브 ${id}` },
+            statistics: uploadOf(id)?.statistics ?? { viewCount: '12', likeCount: '3' },
+            contentDetails: uploadOf(id)?.contentDetails,
+            status: { ...uploadOf(id)?.status, privacyStatus: privacy.get(id) ?? 'private', publishAt: publishAt.get(id) },
+          })),
       });
     }
     if (url.includes('/youtube/v3/videos') && method === 'PUT') {
@@ -153,6 +165,8 @@ export function fakeGoogle(routes: GoogleRoute[] = [], uploads: readonly FakeUpl
   return {
     fetch: fetcher,
     calls,
+    /** 사람이 유튜브에서 직접 삭제한 흉내. */
+    drop: (id: string) => void deleted.add(id),
     find: (pred: (c: GoogleCall) => boolean) => calls.filter(pred),
   };
 }

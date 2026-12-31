@@ -7,6 +7,7 @@ import type {
   GoogleSettingsView,
   LectureSettings,
   Privacy,
+  RemovedVideo,
   VideoStats,
   YouTubeStatus,
 } from '@api/lecture.ts';
@@ -166,7 +167,9 @@ export const api = {
     call<{ job: JobView | null }>('PUT', `/api/projects/${id}/production`, { production }),
   /** 업로드하지 않고 마치기(true), 다시 열기(false). */
   setClosed: (id: number, closed: boolean) => call<{ ok: true }>('PUT', `/api/projects/${id}/closed`, { closed }),
-  deleteProject: (id: number) => call<{ ok: true }>('DELETE', `/api/projects/${id}`),
+  /** `videos` 면 업로드한 영상도 유튜브에서 삭제한다. `hidden` 은 유튜브가 삭제를 거절해 비공개로 바꾼 영상의 수. */
+  deleteProject: (id: number, videos: boolean) =>
+    call<{ ok: true; hidden: number }>('DELETE', `/api/projects/${id}${videos ? '?youtube=1' : ''}`),
 
   // 주제 후보
   topics: () => call<TopicView[]>('GET', '/api/topics'),
@@ -248,6 +251,8 @@ export const api = {
   renderEpisode: (episodeId: number) => call<JobView>('POST', `/api/episodes/${episodeId}/render`),
   uploadEpisode: (episodeId: number) => call<JobView>('POST', `/api/episodes/${episodeId}/upload`),
   setPrivacy: (video: VideoRef, privacy: Privacy) => call<unknown>('PUT', `${videoPath(video)}/privacy`, { privacy }),
+  /** 유튜브에서 삭제한다. 이미 없으면 기록만 삭제한다. */
+  removeVideo: (video: VideoRef) => call<RemovedVideo>('DELETE', `${videoPath(video)}/youtube`),
   /** 공개할 시각을 예약한다. null 이면 취소. */
   schedulePublish: (video: VideoRef, publishAt: number | null) => call<unknown>('PUT', `${videoPath(video)}/schedule`, { publishAt }),
   performance: (video: VideoRef) => call<PerformanceView>('GET', `${videoPath(video)}/performance`),

@@ -13,7 +13,7 @@ import { go, onLink } from '../../lib/router.ts';
 import { KEYS, readText, writeText } from '../../lib/storage.ts';
 import { useLoad } from '../../lib/use-load.ts';
 import { projectDialog } from '../../shell/ProjectDialog.tsx';
-import { confirmAsk } from '../../ui/confirm.tsx';
+import { confirmAsk, confirmWithOption } from '../../ui/confirm.tsx';
 import { Logo, More, Plus } from '../../ui/icons.tsx';
 import { Menu } from '../../ui/Menu.tsx';
 import { toast, toastError } from '../../ui/toast.tsx';
@@ -113,17 +113,24 @@ function ProjectCard({ p, pick }: { readonly p: ProjectSummary; readonly pick: (
   const at = list.find((x) => x.screen === entry.screen)!;
   const done = list.every((x) => x.state === 'done');
   const remove = async () => {
-    const yes = await confirmAsk(
-      `「${p.name}」 삭제`,
-      '프로젝트 폴더(자료, 설명, 단계 문서)와 기록을 모두 삭제합니다. 되돌릴 수 없습니다.',
-      '삭제',
-    );
-    if (!yes) {
+    const title = `「${p.name}」 삭제`;
+    const body = '프로젝트 폴더(자료, 설명, 단계 문서)와 기록을 모두 삭제합니다. 되돌릴 수 없습니다.';
+    const { uploaded } = p.lecture;
+    const answer =
+      uploaded === 0
+        ? { yes: await confirmAsk(title, body), option: false }
+        : await confirmWithOption(title, body, `유튜브에 업로드한 영상 ${uploaded}개도 삭제`);
+    if (!answer.yes) {
       return;
     }
     try {
-      await api.deleteProject(p.id);
-      toast(`「${p.name}」 프로젝트를 삭제했습니다.`, 'ok');
+      const { hidden } = await api.deleteProject(p.id, answer.option);
+      toast(
+        hidden === 0
+          ? `「${p.name}」 프로젝트를 삭제했습니다.`
+          : `프로젝트를 삭제했습니다. 유튜브가 삭제를 거절한 영상 ${hidden}개는 비공개로 바꿨습니다. 채널에서 다시 삭제하세요.`,
+        hidden === 0 ? 'ok' : 'err',
+      );
     } catch (e) {
       toastError(e);
     }
