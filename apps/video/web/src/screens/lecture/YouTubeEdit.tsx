@@ -21,6 +21,28 @@ export async function askPrivacy(video: VideoRef, to: 'public' | 'private'): Pro
   }
 }
 
+/** 확인을 받고 유튜브에서 삭제한다. 삭제했으면(비공개로만 바꾼 것도) true. `gone` 이면 유튜브에 이미 없는 영상이다. */
+export async function askRemove(video: VideoRef, gone: boolean): Promise<boolean> {
+  // 이 플랫폼에서 올린 영상은 번호로 가리킨다
+  const own = typeof video === 'number';
+  const ok = gone
+    ? await confirmAsk('업로드 기록을 삭제할까요?', '유튜브에서 이미 삭제된 영상입니다. 만든 영상 파일은 프로젝트에 남습니다.')
+    : await confirmAsk(
+        '유튜브에서 영상을 삭제할까요?',
+        `조회수와 댓글도 함께 삭제되며 되돌릴 수 없습니다.${own ? ' 만든 영상 파일은 프로젝트에 남습니다.' : ' 원본 파일이 있는지 먼저 확인하세요.'}`,
+      );
+  if (!ok) {
+    return false;
+  }
+  const { outcome, reason } = await api.removeVideo(video);
+  if (outcome === 'HIDDEN') {
+    toast(`유튜브가 삭제를 거절해 비공개로 바꿨습니다. 나중에 다시 삭제하세요. 이유: ${reason}`, 'err');
+  } else {
+    toast(outcome === 'GONE' ? '유튜브에 없는 영상이라 기록만 삭제했습니다.' : '유튜브에서 삭제했습니다.', 'ok');
+  }
+  return true;
+}
+
 /** 제목, 설명, 썸네일 수정. */
 export function YouTubeEdit({ video, onSaved }: { readonly video: VideoRef; readonly onSaved?: () => void }) {
   const [title, setTitle] = useState('');

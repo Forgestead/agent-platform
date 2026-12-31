@@ -66,6 +66,8 @@ cd server && bun run lint && cd ../web && bun run lint  # 포맷, 린트(core li
   읽어 기록만 맞춘다. 지난 시각을 보내면 유튜브가 바로 공개하므로 서버가 먼저 거절한다(`scheduleEpisode`).
 - 유튜브에서 직접 올린 영상은 `src/youtube/direct-videos.ts` 만 다룬다. DB 에 남기지 않고 볼 때마다 유튜브에서 읽는다. 이 플랫폼에서
   올린 영상은 편 주소(`/api/episodes/:id/…`)로만 고친다(`directVideoId` 가 거절한다). 섞으면 편 기록이 유튜브와 어긋난다.
+- 유튜브에서 영상을 내리는 것은 `src/youtube/remove-video.ts` 만 한다(편, 직접 올린 영상, 프로젝트 삭제). 내리면 편은 업로드하기 전으로
+  돌아간다. 프로젝트 삭제에서 내리지 못한 영상이 있으면 프로젝트를 남긴다(기록이 없어지면 다시 내릴 수 없다).
 - 유튜브 API 의 거절(`YouTubeApiError`, `GoogleAuthError`)은 409 로 이유를 화면에 보인다. 이 오류의 글에 토큰을 싣지 않는다.
 - 공개한 영상의 성과(`episode.performance`)는 `PerformanceService` 만 쓴다. 기획, 주제 나누기, 주제 후보 추천(`IDEAS`, 묶음 0)이 시작할 때
   12시간 넘은 것을 다시 읽고, 읽지 못해도 앞의 것으로 돈다. 프롬프트에 싣는 글은 `performance-prompt.ts` 한 곳에서 만든다.

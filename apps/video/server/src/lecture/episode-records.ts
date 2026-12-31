@@ -70,6 +70,26 @@ export class EpisodeRecords {
     this.update(row, { youtubePrivacy: to.privacy, publishAt: to.publishAt, publishedAt });
   }
 
+  /**
+   * 유튜브에서 내렸다: 업로드 기록을 비워 업로드하기 전으로 돌린다. `videoId` 는 내린 영상이다(그사이 새로 올렸으면 그 기록은 둔다).
+   */
+  uploadRemoved(id: number, videoId: string): void {
+    const row = this.get(id);
+    if (row.youtubeId !== videoId) {
+      return;
+    }
+    this.update(row, {
+      status: row.status === 'UPLOADED' ? 'RENDERED' : row.status,
+      youtubeId: null,
+      youtubePrivacy: null,
+      uploadedAt: null,
+      thumbnailError: null,
+      publishAt: null,
+      publishedAt: null,
+      performance: null,
+    });
+  }
+
   /** 유튜브에서 읽은 성과를 남긴다. */
   performanceRead(id: number, performance: EpisodePerformance): void {
     this.update(this.get(id), { performance });

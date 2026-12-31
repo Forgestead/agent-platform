@@ -22,7 +22,7 @@ import { toastError } from '../../ui/toast.tsx';
 import { OwnVideoButton } from '../finish/OwnVideo.tsx';
 import { Performance } from './Performance.tsx';
 import { ScheduleForm } from './Schedule.tsx';
-import { askPrivacy, YouTubeEdit } from './YouTubeEdit.tsx';
+import { askPrivacy, askRemove, YouTubeEdit } from './YouTubeEdit.tsx';
 
 const STATUS_CLASS: Readonly<Record<EpisodeView['status'], string>> = {
   PLANNED: 'gray',
@@ -56,6 +56,7 @@ export function EpisodeCard({
   const upload = screen === 'upload';
   const single = ep.source === 'SCRIPT';
   const canSchedule = connected && ep.status === 'UPLOADED' && ep.youtube?.schedulable === true;
+  const gone = stats?.found === false;
   const run = async (a: EpisodeAction) => {
     try {
       if (a === 'publish' || a === 'unpublish') {
@@ -76,7 +77,7 @@ export function EpisodeCard({
           a === 'upload' ||
           (await confirmAsk(
             '다시 업로드할까요?',
-            '유튜브에 새 영상으로 올라갑니다. 이전 영상은 유튜브에서 직접 삭제하세요.',
+            '유튜브에 새 영상으로 올라가고 이전 영상은 그대로 남습니다. 이전 영상을 내리려면 먼저 「유튜브에서 삭제」를 누르세요.',
             '업로드',
             'plain',
           ))
@@ -153,6 +154,11 @@ export function EpisodeCard({
         {upload && canSchedule && (
           <button className="btn sm" onClick={() => setWhen((o) => !o)} aria-expanded={when}>
             {ep.youtube!.publishAt === null ? '공개 예약' : '예약 변경, 취소'}
+          </button>
+        )}
+        {upload && connected && ep.youtube !== null && !isBusy(ep) && (
+          <button className="btn sm danger" onClick={() => void askRemove(ep.id, gone).catch(toastError)}>
+            {gone ? '기록 삭제' : '유튜브에서 삭제'}
           </button>
         )}
         {!upload && !isBusy(ep) && <OwnVideoButton projectId={ep.projectId} episodeId={ep.id} hasVideo={ep.videoSec !== null} />}

@@ -18,6 +18,7 @@ import {
   setDirectPrivacy,
 } from '../youtube/direct-videos.ts';
 import { replaceThumbnail, scheduleEpisode, setEpisodePrivacy, updateEpisodeText, updateText } from '../youtube/episode-actions.ts';
+import { removeDirectVideo, removeEpisodeVideo } from '../youtube/remove-video.ts';
 import { checkContentLength, jsonBody } from './respond.ts';
 
 /** `Date` 가 담는 가장 먼 시각. */
@@ -27,8 +28,8 @@ const SCHEDULE = z.object({ publishAt: z.number().int().positive().max(MAX_DATE_
 const TEXT = z.object({ title: z.string().max(400), description: z.string().max(YT_DESCRIPTION_MAX_BYTES * 2) });
 
 /**
- * 유튜브 라우트: 연결(OAuth 루프백 받기), 편 올리기, 공개 범위와 예약, 성과, 제목과 설명, 썸네일, 통계.
- * 공개 범위, 글, 썸네일 고치기는 화면에서 보낸 요청만 받는다(core `fromPage`).
+ * 유튜브 라우트: 연결(OAuth 루프백 받기), 편 올리기, 공개 범위와 예약, 성과, 제목과 설명, 썸네일, 삭제, 통계.
+ * 공개 범위, 글, 썸네일 고치기와 영상 삭제는 화면에서 보낸 요청만 받는다(core `fromPage`).
  */
 export function youtubeRoutes(s: Services): (app: Hono) => void {
   const deps = { config: s.config, projects: s.projects, episodes: s.episodes, youtube: s.youtube };
@@ -106,6 +107,10 @@ export function youtubeRoutes(s: Services): (app: Hono) => void {
       const error = await replaceThumbnail(deps, id, bytes, type);
       return c.json({ error, episode: s.episodes.view(s.episodes.get(id)) });
     });
+    app.delete('/api/episodes/:id/youtube', async (c) => {
+      pageOnly(c.req.raw);
+      return c.json(await removeEpisodeVideo(deps, pathId(c.req.param('id'))));
+    });
     app.get('/api/projects/:id/youtube/stats', async (c) => {
       const id = pathId(c.req.param('id'));
       return c.json(await s.youtube.stats(s.episodes.list(id), sync));
@@ -144,6 +149,10 @@ export function youtubeRoutes(s: Services): (app: Hono) => void {
       pageOnly(c.req.raw);
       const { bytes, type } = await image(c.req.raw);
       return c.json({ error: await directThumbnail(deps, directVideoId(deps, c.req.param('videoId')), bytes, type) });
+    });
+    app.delete('/api/channel/videos/:videoId/youtube', async (c) => {
+      pageOnly(c.req.raw);
+      return c.json(await removeDirectVideo(deps, directVideoId(deps, c.req.param('videoId'))));
     });
   };
 }

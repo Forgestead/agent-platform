@@ -332,6 +332,11 @@ export class EpisodeService extends EpisodeRecords {
     this.autoUpload(row);
   }
 
+  /** 유튜브에서 내릴 수 있는가. 작업이 돌고 있으면 409(업로드가 겹치거나, 영상이 나온 뒤 다시 자동으로 올라간다). */
+  assertRemovable(id: number): void {
+    this.assertNotBusy(this.uploadedRow(id));
+  }
+
   private autoUpload(row: EpisodeRow): void {
     const auto = this.deps.projects.get(row.projectId).autoUpload && (this.deps.youtubeReady?.() ?? false);
     if (auto && row.youtubeId === null) {

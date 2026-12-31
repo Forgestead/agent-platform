@@ -269,6 +269,11 @@ export class YouTubeClient {
     });
   }
 
+  /** 영상을 유튜브에서 삭제한다(되돌릴 수 없다). 공개한 영상도 된다. */
+  async deleteVideo(videoId: string): Promise<void> {
+    await this.call(`${YT_API}/videos?id=${encodeURIComponent(videoId)}`, { method: 'DELETE' });
+  }
+
   /** 지금 제목과 설명(고치기 칸을 채운다). */
   async snippetOf(videoId: string): Promise<{ title: string; description: string }> {
     const s = (await this.video(videoId, 'snippet')).snippet ?? {};

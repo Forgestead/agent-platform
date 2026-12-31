@@ -201,6 +201,17 @@ export interface ChannelUploads {
   readonly videos: readonly DirectVideo[];
 }
 
+/**
+ * 유튜브에서 영상을 내린 결과: 삭제함, 이미 유튜브에 없어 기록만 삭제함, 삭제가 거절돼 비공개로 바꿈(기록은 남아 다시 삭제할 수 있다).
+ */
+export type RemoveOutcome = 'DELETED' | 'GONE' | 'HIDDEN';
+
+export interface RemovedVideo {
+  readonly outcome: RemoveOutcome;
+  /** `HIDDEN` 이면 유튜브가 삭제를 거절한 이유. */
+  readonly reason: string | null;
+}
+
 /** 공개 예약은 지금부터 이만큼 뒤부터 받는다. 지난 시각을 보내면 유튜브가 바로 공개한다. */
 export const SCHEDULE_MIN_AHEAD_MS = 5 * 60_000;
 

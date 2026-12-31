@@ -28,7 +28,7 @@ import { toastError } from '../../ui/toast.tsx';
 import { Performance } from '../lecture/Performance.tsx';
 import { ScheduleForm } from '../lecture/Schedule.tsx';
 import { YouTubeCard } from '../lecture/YouTubeCard.tsx';
-import { askPrivacy, YouTubeEdit } from '../lecture/YouTubeEdit.tsx';
+import { askPrivacy, askRemove, YouTubeEdit } from '../lecture/YouTubeEdit.tsx';
 
 /** 묶음 하나에 한 번에 보이는 영상의 수. */
 const PAGE = 30;
@@ -237,6 +237,11 @@ function VideoRow({ v, connected, reload }: { readonly v: ChannelItem; readonly 
     await askPrivacy(v.ref, isPublic ? 'private' : 'public');
     refresh();
   };
+  const remove = async () => {
+    if (await askRemove(v.ref, gone)) {
+      refresh();
+    }
+  };
   const scheduled = () => {
     setOpen(null);
     refresh();
@@ -278,43 +283,54 @@ function VideoRow({ v, connected, reload }: { readonly v: ChannelItem; readonly 
         {v.youtube.thumbnailError !== null && !gone && (
           <div className="callout warn">썸네일을 적용하지 못했습니다: {v.youtube.thumbnailError}</div>
         )}
-        {!gone && (
-          <div className="row lec-actions">
-            <button
-              className={`btn sm${isPublic || v.youtube.publishAt !== null || v.project === null ? '' : ' primary'}`}
-              disabled={!connected}
-              title={blocked}
-              onClick={() => void changePrivacy().catch(toastError)}
-            >
-              {isPublic ? '비공개로 전환' : '공개로 전환'}
-            </button>
-            {v.youtube.schedulable && (
+        <div className="row lec-actions">
+          {!gone && (
+            <>
+              <button
+                className={`btn sm${isPublic || v.youtube.publishAt !== null || v.project === null ? '' : ' primary'}`}
+                disabled={!connected}
+                title={blocked}
+                onClick={() => void changePrivacy().catch(toastError)}
+              >
+                {isPublic ? '비공개로 전환' : '공개로 전환'}
+              </button>
+              {v.youtube.schedulable && (
+                <button
+                  className="btn sm"
+                  disabled={!connected}
+                  title={blocked}
+                  aria-expanded={open === 'when'}
+                  onClick={() => toggle('when')}
+                >
+                  {v.youtube.publishAt === null ? '공개 예약' : '예약 변경, 취소'}
+                </button>
+              )}
+              {isPublic && (
+                <button
+                  className="btn sm"
+                  disabled={!connected}
+                  title={blocked}
+                  aria-expanded={open === 'performance'}
+                  onClick={() => toggle('performance')}
+                >
+                  성과
+                </button>
+              )}
               <button
                 className="btn sm"
                 disabled={!connected}
                 title={blocked}
-                aria-expanded={open === 'when'}
-                onClick={() => toggle('when')}
+                aria-expanded={open === 'edit'}
+                onClick={() => toggle('edit')}
               >
-                {v.youtube.publishAt === null ? '공개 예약' : '예약 변경, 취소'}
+                {open === 'edit' ? '접기' : '제목, 설명, 썸네일 수정'}
               </button>
-            )}
-            {isPublic && (
-              <button
-                className="btn sm"
-                disabled={!connected}
-                title={blocked}
-                aria-expanded={open === 'performance'}
-                onClick={() => toggle('performance')}
-              >
-                성과
-              </button>
-            )}
-            <button className="btn sm" disabled={!connected} title={blocked} aria-expanded={open === 'edit'} onClick={() => toggle('edit')}>
-              {open === 'edit' ? '접기' : '제목, 설명, 썸네일 수정'}
-            </button>
-          </div>
-        )}
+            </>
+          )}
+          <button className="btn sm danger" disabled={!connected} title={blocked} onClick={() => void remove().catch(toastError)}>
+            {gone ? '기록 삭제' : '삭제'}
+          </button>
+        </div>
         {open === 'when' && v.youtube.schedulable && connected && !gone && (
           <ScheduleForm video={v.ref} youtube={v.youtube} onDone={scheduled} />
         )}

@@ -1,3 +1,4 @@
+import { fromPage } from '@forgestead/agent-core/http/access-control.ts';
 import { contentDisposition } from '@forgestead/agent-core/http/download-name.ts';
 import { ParamError, pathId } from '@forgestead/agent-core/http/params.ts';
 import { serveStatic } from '@forgestead/agent-core/http/static.ts';
@@ -12,8 +13,10 @@ import type { Services } from '../boot/services.ts';
 import type { AssetRow } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
 import { PROJECT_FOLDERS, type ProjectPatch } from '../project/project-service.ts';
+import { TransitionError } from '../stage/machine.ts';
 import { planBlocked } from '../stage/stage-view.ts';
 import { BRIEF_MAX_BYTES, EMPTY_FILE, MATERIAL_MAX_BYTES, megabytes, MULTIPART_MARGIN_BYTES } from '../upload/check.ts';
+import { removeProjectWithVideos } from '../youtube/remove-video.ts';
 import { checkContentLength, jsonBody } from './respond.ts';
 
 // 분류 이름과 길이의 범위는 서비스가 본다(이유를 한국어로 돌려준다). 여기서는 모양만 본다
@@ -65,9 +68,17 @@ export function projectRoutes(s: Services): (app: Hono) => void {
       return c.json(projectDetail(s, id));
     });
 
-    app.delete('/api/projects/:id', (c) => {
-      s.projects.remove(pathId(c.req.param('id')));
-      return c.json({ ok: true });
+    // `?youtube=1` 이면 업로드한 영상도 유튜브에서 내린다
+    app.delete('/api/projects/:id', async (c) => {
+      const id = pathId(c.req.param('id'));
+      if (c.req.query('youtube') !== '1') {
+        s.projects.remove(id);
+        return c.json({ ok: true, hidden: 0 });
+      }
+      if (!fromPage(c.req.raw)) {
+        throw new TransitionError('이 요청은 화면에서만 보낼 수 있습니다.');
+      }
+      return c.json({ ok: true, ...(await removeProjectWithVideos(s, id)) });
     });
 
     // 자료 올리기(multipart `file` 여러 개). 파일마다 검사해 받은 것과 거부한 것을 함께 돌려준다
