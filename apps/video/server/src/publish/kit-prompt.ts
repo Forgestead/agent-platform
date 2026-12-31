@@ -55,7 +55,7 @@ export function visualText(visual: EpisodeVisual): string {
     '# 장면',
     ...visual.scenes.map((s) =>
       [
-        `## ${s.id}${s.heading === null ? '' : `: ${s.heading}`} (${s.world == null ? `평면, ${s.elements.map((e) => e.kind).join(', ')}` : `3D ${s.world.kind}`})`,
+        `## ${s.id}${s.heading === null ? '' : `: ${s.heading}`} (${s.world == null ? `평면, ${s.elements.map((e) => e.kind).join(', ')}` : `3D ${s.world.model?.idea ?? s.world.kind}`})`,
         '',
         ...s.beats.map((b, i) => `${i + 1}. ${b.shot == null ? '' : `[${b.shot}] `}${b.say}`),
       ].join('\n'),

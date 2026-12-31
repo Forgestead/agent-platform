@@ -73,7 +73,7 @@ export const project = sqliteTable('project', {
   checkContent: integer('check_content', { mode: 'boolean' }).notNull().default(true),
   /** 영상을 찍기 전에 다른 에이전트가 장면마다 정지 화면을 본다. 0.39.0 에서 더했다. */
   checkVideo: integer('check_video', { mode: 'boolean' }).notNull().default(true),
-  /** 공개 준비(썸네일, 제목, 설명)를 사람이 확인한 뒤 업로드한다. 0.40.0 에서 더했다. */
+  /** 공개 준비(썸네일, 제목, 설명)를 사람이 확인한 뒤 업로드한다. 0.41.0 에서 더했다. */
   approvePublish: integer('approve_publish', { mode: 'boolean' }).notNull().default(true),
 });
 

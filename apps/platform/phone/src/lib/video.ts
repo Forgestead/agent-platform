@@ -125,7 +125,7 @@ export interface Episode {
   readonly check?: VideoCheck | null;
   /** video 0.39.0 앞에는 없다 */
   readonly review?: VideoReview | null;
-  /** video 0.40.0 앞에는 없다 */
+  /** video 0.41.0 앞에는 없다 */
   readonly kit?: VideoKit | null;
   readonly videoSec: number | null;
   readonly youtube: {
@@ -144,7 +144,7 @@ export interface LectureSettings {
   /** video 0.39.0 앞에는 없다 */
   readonly checkVideo?: boolean;
   readonly autoUpload: boolean;
-  /** 썸네일과 제목을 확인한 뒤 업로드한다. video 0.40.0 앞에는 없다 */
+  /** 썸네일과 제목을 확인한 뒤 업로드한다. video 0.41.0 앞에는 없다 */
   readonly approvePublish?: boolean;
 }
 export interface Lecture {
