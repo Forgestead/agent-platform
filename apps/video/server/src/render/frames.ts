@@ -134,7 +134,7 @@ export class StageBrowser {
   }
 }
 
-function seek(page: Page, t: number): Promise<void> {
+export function seek(page: Page, t: number): Promise<void> {
   return within(page.evaluate((at) => (globalThis as unknown as { __seek: (t: number) => void }).__seek(at), t));
 }
 

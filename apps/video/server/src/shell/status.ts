@@ -138,7 +138,7 @@ function episodeTurns(s: Services, p: ProjectRow): Turn[] {
   const split = episodes.filter((e) => e.source === 'NOTES');
   const first = split[0];
   const busy = episodes.some(
-    (e) => e.status === 'WRITING' || e.status === 'CHECKING' || e.status === 'RENDERING' || e.status === 'UPLOADING',
+    (e) => e.status === 'WRITING' || e.status === 'CHECKING' || e.status === 'RENDERING' || e.status === 'PREPARING' || e.status === 'UPLOADING',
   );
   if (first !== undefined && p.approveTopics && !busy && split.some((e) => e.status === 'PLANNED')) {
     // 주제를 다시 나누면 편이 새로 생겨 새 차례가 된다
@@ -159,6 +159,9 @@ function episodeTurns(s: Services, p: ProjectRow): Turn[] {
           ask: needsLook(check?.status ?? null) ? '검증 결과 확인' : e.source === 'SCRIPT' ? '화면 구성 승인' : '대본 승인',
         },
       ];
+    }
+    if (e.status === 'RENDERED' && e.kit !== null && e.youtubeId === null) {
+      return [{ ...base('publish'), id: `kit-${e.id}-${e.jobId ?? 0}`, title, at, ask: '썸네일, 제목 확인' }];
     }
     // 예약한 영상은 유튜브가 공개한다. 시각이 지났는데도 공개를 확인하지 못했으면 다시 묻는다
     const scheduled = e.publishAt !== null && Date.now() < e.publishAt.getTime() + SCHEDULE_GRACE_MS;
@@ -182,8 +185,8 @@ function finished(s: Services): Notice[] {
         href: jobHref(s, j),
         at: (j.finishedAt ?? j.createdAt).toISOString(),
         level: done ? 'ok' : 'error',
-        // 판이 나온 것과 검증 결과는 승인 차례로 알린다
-        push: !done ? '작업 실패' : stageOf(j) === null && j.kind !== 'CHECK' ? '작업 완료' : null,
+        // 판이 나온 것, 검증 결과, 공개 준비는 승인 차례로 알린다
+        push: !done ? '작업 실패' : stageOf(j) === null && j.kind !== 'CHECK' && j.kind !== 'PUBLISH' ? '작업 완료' : null,
         pushKind: 'done',
       };
     });

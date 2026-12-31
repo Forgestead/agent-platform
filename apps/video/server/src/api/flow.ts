@@ -37,7 +37,7 @@ export function entryFlow(p: ProjectSummary): FlowName {
 
 /** 지금 화면의 흐름. 자료와 업로드는 두 흐름이 함께 쓰므로 여는 흐름을 따른다. */
 export function flowOf(p: ProjectSummary, screen: ProjectScreen): FlowName {
-  if (screen === 'materials' || screen === 'upload') {
+  if (screen === 'materials' || screen === 'publish' || screen === 'upload') {
     return entryFlow(p);
   }
   return (FLOWS.lecture as readonly ProjectScreen[]).includes(screen) ? 'lecture' : 'video';
@@ -62,7 +62,7 @@ export function steps(p: ProjectSummary, flow: FlowName): readonly Step[] {
   let current = false;
   return screensOf(p, flow).map((screen) => {
     // 업로드하지 않고 마친 프로젝트의 업로드는 막힌 것이 아니라 하지 않기로 한 것이다
-    const lock = screen === 'materials' || (flow === 'video' && p.closed && screen === 'upload') ? null : p.locks[screen];
+    const lock = screen === 'materials' || (flow === 'video' && p.closed && (screen === 'publish' || screen === 'upload')) ? null : p.locks[screen];
     const [state, note] = lock === null ? stateOf(p, flow, screen) : (['locked', '잠김'] as const);
     // 할 일이 남은 첫 단계가 「지금」이다
     const first = !current && state !== 'done';
@@ -95,6 +95,8 @@ function stateOf(p: ProjectSummary, flow: FlowName, screen: ProjectScreen): read
     return screen === 'finish' ? makingOf(p) : uploadOf(p);
   }
   switch (screen) {
+    case 'publish':
+      return publishOf(p, flow);
     case 'materials':
       return materialsOf(p, flow);
     case 'topics':
@@ -158,6 +160,28 @@ function makingOf(p: ProjectSummary): readonly [StepState, string] {
     return ['done', '영상 완성'];
   }
   return ['idle', p.production === 'SHOOT' ? '완성 파일 필요' : '시작 전'];
+}
+
+/** 공개 준비: 업로드하기 전에 썸네일, 제목, 설명을 고른다. */
+function publishOf(p: ProjectSummary, flow: FlowName): readonly [StepState, string] {
+  const l = p.lecture;
+  const count = (n: number) => (flow === 'video' ? '' : ` ${n}편`);
+  if (flow === 'video' && p.closed) {
+    return ['done', '업로드 없이 완료'];
+  }
+  if (p.activeJob?.kind === 'PUBLISH') {
+    return ['run', '후보 만드는 중'];
+  }
+  if (l.kitsWaiting > 0) {
+    return ['wait', `확인할 일${count(l.kitsWaiting)}`];
+  }
+  if (l.kitsFailed > 0) {
+    return ['err', `실패${count(l.kitsFailed)}`];
+  }
+  if (l.uploaded === 0) {
+    return ['idle', '시작 전'];
+  }
+  return [l.uploaded >= l.episodes ? 'done' : 'idle', flow === 'video' ? '완료' : `${l.uploaded}/${l.episodes}편`];
 }
 
 /** 영상 하나의 업로드. */

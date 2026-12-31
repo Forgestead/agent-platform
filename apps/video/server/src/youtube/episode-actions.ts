@@ -1,4 +1,3 @@
-import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { ParamError } from '@forgestead/agent-core/http/params.ts';
@@ -8,9 +7,10 @@ import type { AppConfig } from '../config/config.ts';
 import type { EpisodeService } from '../lecture/episode-service.ts';
 import { episodeDir } from '../lecture/episode-view.ts';
 import type { ProjectService } from '../project/project-service.ts';
+import { writeOwnThumbnail } from '../publish/kit-actions.ts';
 import { TransitionError } from '../stage/machine.ts';
 import { ytDescription, ytTitle } from './video-meta.ts';
-import { posterOf, setThumbnail } from './youtube-handlers.ts';
+import { setThumbnail } from './youtube-handlers.ts';
 import type { YouTubeService } from './youtube-service.ts';
 
 export interface EpisodeActionDeps {
@@ -75,10 +75,10 @@ export async function updateText(
   return { title: t, description: d };
 }
 
-const IMAGE_TYPES: Readonly<Record<string, string>> = { 'image/jpeg': 'jpg', 'image/png': 'png' };
+const IMAGE_TYPES: readonly string[] = ['image/jpeg', 'image/png'];
 
 export function checkThumbnail(bytes: Uint8Array, type: string): void {
-  if (IMAGE_TYPES[type] === undefined) {
+  if (!IMAGE_TYPES.includes(type)) {
     throw new ParamError('썸네일은 JPEG나 PNG만 됩니다.');
   }
   if (bytes.length === 0 || bytes.length > THUMBNAIL_MAX_BYTES) {
@@ -90,13 +90,16 @@ export function checkThumbnail(bytes: Uint8Array, type: string): void {
 export async function replaceThumbnail(deps: EpisodeActionDeps, id: number, bytes: Uint8Array, type: string): Promise<string | null> {
   const row = deps.episodes.uploadedRow(id);
   checkThumbnail(bytes, type);
+  await writeOwnThumbnail(join(deps.projects.dirOf(row.projectId), episodeDir(row.number)), bytes, type);
+  deps.episodes.ownImagePicked(id);
+  return applyThumbnail(deps, id);
+}
+
+/** 고른 썸네일을 유튜브에 다시 넣는다(채널 인증 전이라 거절된 것을 인증한 뒤 다시). */
+export async function applyThumbnail(deps: EpisodeActionDeps, id: number): Promise<string | null> {
+  const row = deps.episodes.uploadedRow(id);
   const dir = join(deps.projects.dirOf(row.projectId), episodeDir(row.number));
-  await mkdir(dir, { recursive: true });
-  for (const ext of Object.values(IMAGE_TYPES)) {
-    await rm(join(dir, `thumbnail-custom.${ext}`), { force: true });
-  }
-  await writeFile(join(dir, `thumbnail-custom.${IMAGE_TYPES[type]}`), bytes);
-  const error = await setThumbnail(deps, deps.youtube.api(), row.youtubeId, dir, posterOf(row), null);
+  const error = await setThumbnail(deps, deps.youtube.api(), row.youtubeId, dir, row, null);
   deps.episodes.thumbnailSet(id, error);
   return error;
 }

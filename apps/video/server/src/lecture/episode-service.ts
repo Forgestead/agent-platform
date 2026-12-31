@@ -1,9 +1,12 @@
+import { join } from 'node:path';
+
 import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 import type { JobStore } from '@forgestead/agent-core/jobs/store.ts';
 import { and, asc, desc, eq, isNotNull } from 'drizzle-orm';
 
 import type { CheckFinding } from '../api/check.ts';
-import type { EpisodeTopic, EpisodeView } from '../api/lecture.ts';
+import type { EpisodeStatus, EpisodeTopic, EpisodeView } from '../api/lecture.ts';
+import type { KitPart, PublishKit } from '../api/publish-kit.ts';
 import type { JobKind, PlanData, ScriptData } from '../api/stage-data.ts';
 import type { EpisodeVisual } from '../api/visual.ts';
 import type { AssetService } from '../asset/asset-service.ts';
@@ -18,7 +21,7 @@ import type { Chapter } from '../render/captions.ts';
 import { TransitionError } from '../stage/machine.ts';
 import type { StageService } from '../stage/stage-service.ts';
 import { EpisodeRecords } from './episode-records.ts';
-import { episodeName, episodeView } from './episode-view.ts';
+import { episodeDir, episodeName, episodeView } from './episode-view.ts';
 
 /** 편 작업의 입력. 주제 나누기는 입력이 없다. */
 export interface EpisodeJobInput {
@@ -27,6 +30,8 @@ export interface EpisodeJobInput {
   readonly fix?: readonly CheckFinding[];
   /** 앞 작업에 이어 자동으로 넣었다. 통합 화면의 배분이 막는 동안에는 줄에서 기다린다(`jobs/pace.ts`). */
   readonly auto?: true;
+  /** 공개 준비에서 다시 만들 부분. 없으면 모두. */
+  readonly part?: KitPart;
 }
 
 /** 작업 제목: `2편 유튜브 업로드: 제목`, 대본으로 만든 영상이면 `유튜브 업로드: 제목`. */
@@ -50,8 +55,10 @@ export interface EpisodeDeps {
   readonly youtubeReady?: () => boolean;
 }
 
-const LECTURE_KINDS: readonly string[] = ['TOPICS', 'EPISODE', 'RENDER', 'UPLOAD'];
-const EPISODE_JOB_KINDS: readonly string[] = ['EPISODE', 'CHECK', 'RENDER', 'UPLOAD'];
+/** 작업이 줄에 있거나 도는 상태. */
+const EPISODE_BUSY: readonly EpisodeStatus[] = ['WRITING', 'CHECKING', 'RENDERING', 'PREPARING', 'UPLOADING'];
+const LECTURE_KINDS: readonly string[] = ['TOPICS', 'EPISODE', 'RENDER', 'PUBLISH', 'UPLOAD'];
+const EPISODE_JOB_KINDS: readonly string[] = ['EPISODE', 'CHECK', 'RENDER', 'PUBLISH', 'UPLOAD'];
 
 /**
  * 강의 영상의 편(설계 `docs/specs/2026-12-21-lecture-video.md`). 노트 -> 주제 나누기 -> 편마다 화면 설계 -> 렌더.
@@ -65,7 +72,8 @@ export class EpisodeService extends EpisodeRecords {
 
   view(row: EpisodeRow): EpisodeView {
     const uploadWaiting = row.status === 'UPLOADING' && row.jobId !== null && this.deps.jobs.find(row.jobId)?.status === 'QUEUED';
-    return episodeView(row, this.deps.checks.ofEpisode(row.id), uploadWaiting);
+    const dir = join(this.deps.projects.dirOf(row.projectId), episodeDir(row.number));
+    return episodeView(row, this.deps.checks.ofEpisode(row.id), uploadWaiting, dir);
   }
 
   /** 주제 나누기를 시작한다. 정리 노트(설명 md, txt)가 하나는 있어야 하고, 강의 작업이 돌고 있으면 안 된다. */
@@ -196,18 +204,18 @@ export class EpisodeService extends EpisodeRecords {
   saveVisual(id: number, visual: EpisodeVisual): void {
     const row = this.get(id);
     this.deps.checks.dropEpisode(id);
-    this.update(row, { visual, status: 'WRITTEN', error: null, videoSec: null, ownFile: null });
+    this.update(row, { visual, status: 'WRITTEN', error: null, videoSec: null, ownFile: null, kit: null });
   }
 
   /**
-   * 채팅의 부분 수정을 저장한다. 영상을 만드는 중이면 그 작업을 멈춘다(옛 화면이다). 다시 만들기는 `afterChatEdit` 이 한다.
+   * 채팅의 부분 수정을 저장한다. 영상이나 공개 준비를 만드는 중이면 그 작업을 멈춘다(옛 화면이다). 다시 만들기는 `afterChatEdit` 이 한다.
    * 쓰는 중이거나 올리는 중이면 받지 않는다.
    */
   editVisual(id: number, visual: EpisodeVisual): void {
     const row = this.editable(id);
     // 상태를 먼저 바꾼다: 멈춘 렌더 작업의 끝(`finishFromJob`)이 이 편을 실패로 돌리지 않게 작업 번호를 뗀다
-    this.update(row, { visual, status: 'WRITTEN', error: null, videoSec: null, ownFile: null, jobId: null });
-    if (row.status === 'RENDERING' && row.jobId !== null) {
+    this.update(row, { visual, status: 'WRITTEN', error: null, videoSec: null, ownFile: null, kit: null, jobId: null });
+    if ((row.status === 'RENDERING' || row.status === 'PREPARING') && row.jobId !== null) {
       this.deps.abortJob(row.jobId);
     }
     this.deps.checks.dropEpisode(id);
@@ -311,12 +319,12 @@ export class EpisodeService extends EpisodeRecords {
 
   /**
    * 렌더가 끝났다. 이미 올린 편이면 유튜브 기록은 남기고 상태만 「영상 완료」로 둔다(다시 올릴지는 사람이 정한다).
-   * 아직 올리지 않았고 자동 올리기가 켜져 있으며 유튜브를 연결했으면 올리기 작업을 넣는다.
+   * 아직 올리지 않았으면 공개 준비로 이어진다(`afterVideo`).
    */
   rendered(id: number, seconds: number, chapters: readonly Chapter[] = []): void {
     const row = this.get(id);
-    this.update(row, { status: 'RENDERED', videoSec: seconds, chapters: [...chapters], ownFile: null, error: null });
-    this.autoUpload(row);
+    this.update(row, { status: 'RENDERED', videoSec: seconds, chapters: [...chapters], ownFile: null, kit: null, error: null });
+    this.afterVideo(id);
   }
 
   /** 완성 파일을 넣을 수 있는 편. 작업이 돌고 있으면 409. */
@@ -329,8 +337,8 @@ export class EpisodeService extends EpisodeRecords {
   /** 사람이 만든 완성 파일을 넣었다(`upload/own-video.ts`). 만든 영상과 같은 길로 업로드한다. */
   ownVideoSet(id: number, file: string, seconds: number): void {
     const row = this.assertOwnVideo(id);
-    this.update(row, { status: 'RENDERED', videoSec: seconds, ownFile: file, chapters: [], jobId: null, error: null });
-    this.autoUpload(row);
+    this.update(row, { status: 'RENDERED', videoSec: seconds, ownFile: file, chapters: [], kit: null, jobId: null, error: null });
+    this.afterVideo(id);
   }
 
   /** 유튜브에서 내릴 수 있는가. 작업이 돌고 있으면 409(업로드가 겹치거나, 영상이 나온 뒤 다시 자동으로 올라간다). */
@@ -338,20 +346,65 @@ export class EpisodeService extends EpisodeRecords {
     this.assertNotBusy(this.uploadedRow(id));
   }
 
-  private autoUpload(row: EpisodeRow): void {
-    const auto = this.deps.projects.get(row.projectId).autoUpload && (this.deps.youtubeReady?.() ?? false);
-    if (auto && row.youtubeId === null) {
-      this.upload(row.id, { renderJobId: row.jobId, auto: true });
+  /** 영상이 나왔다: 유튜브를 연결했고 아직 올리지 않았으면 공개 준비를 만든다. */
+  afterVideo(id: number): void {
+    if ((this.deps.youtubeReady?.() ?? false) && this.get(id).youtubeId === null) {
+      this.prepare(id, { auto: true });
     }
   }
 
-  /** 유튜브 올리기 작업을 넣는다(다시 올리기도 같다: 새 영상이 생긴다). `renderJobId` 는 자동 이음의 렌더 작업. */
-  upload(id: number, { renderJobId = null, auto = false }: { readonly renderJobId?: number | null; readonly auto?: boolean } = {}): Job {
+  /** 공개 준비(썸네일, 제목, 설명, 태그 후보) 작업을 넣는다. 일부만 다시 만들 때는 나머지를 그대로 둔다. */
+  prepare(id: number, { part = 'all', auto = false }: { readonly part?: KitPart; readonly auto?: boolean } = {}): Job {
+    const row = this.get(id);
+    if (row.videoSec === null) {
+      throw new TransitionError(`${episodeName(row)}은 아직 영상이 없습니다.`);
+    }
+    if (part === 'thumbnails' && row.ownFile !== null) {
+      throw new TransitionError('완성 파일을 넣은 영상은 썸네일을 직접 업로드하세요.');
+    }
+    this.assertNotBusy(row);
+    const job = this.deps.submit('PUBLISH', String(row.projectId), jobTitle(row, '공개 준비'), {
+      episodeId: id,
+      ...(row.kit === null || part === 'all' ? {} : { part }),
+      ...(auto ? { auto } : {}),
+    } satisfies EpisodeJobInput);
+    this.update(row, { status: 'PREPARING', jobId: job.id, error: null });
+    return job;
+  }
+
+  /** 공개 준비가 나왔다. 사람이 확인하지 않기로 했으면 첫 후보로 업로드한다(이미 올린 편은 다시 올리지 않는다). */
+  prepared(id: number, kit: PublishKit): void {
+    const row = this.get(id);
+    this.update(row, { status: 'RENDERED', kit, error: null });
+    const project = this.deps.projects.get(row.projectId);
+    if (project.autoUpload && !project.approvePublish && row.youtubeId === null && (this.deps.youtubeReady?.() ?? false)) {
+      this.upload(id, { auto: true });
+    }
+  }
+
+  /** 사람이 공개 준비를 고친다. 만드는 중이거나 업로드하는 중이면 409. */
+  editKit(id: number, change: (kit: PublishKit, row: EpisodeRow) => PublishKit): void {
+    const row = this.kitRow(id);
+    this.update(row, { kit: change(row.kit, row) });
+  }
+
+  /** 지금 고칠 수 있는 공개 준비. */
+  kitRow(id: number): EpisodeRow & { kit: PublishKit } {
+    const row = this.get(id);
+    this.assertNotBusy(row);
+    if (row.kit === null) {
+      throw new TransitionError('공개 준비를 먼저 만드세요.');
+    }
+    return row as EpisodeRow & { kit: PublishKit };
+  }
+
+  /** 유튜브 올리기 작업을 넣는다(다시 올리기도 같다: 새 영상이 생긴다). */
+  upload(id: number, { auto = false }: { readonly auto?: boolean } = {}): Job {
     const row = this.get(id);
     if (row.videoSec === null) {
       throw new TransitionError(row.source === 'SCRIPT' ? '업로드할 영상이 아직 없습니다.' : `${row.number}편은 아직 영상이 없습니다.`);
     }
-    if (row.status === 'WRITING' || row.status === 'UPLOADING' || (row.status === 'RENDERING' && row.jobId !== renderJobId)) {
+    if (row.status === 'WRITING' || row.status === 'RENDERING' || row.status === 'PREPARING' || row.status === 'UPLOADING') {
       throw new TransitionError(`${episodeName(row)} 작업이 아직 실행 중입니다.`);
     }
     // 업로드는 다른 작업과 나란히 돈다. 주제를 다시 나누면 편의 행이 바뀌어, 올라간 영상의 기록을 잃는다
@@ -379,7 +432,15 @@ export class EpisodeService extends EpisodeRecords {
     }
     const reason = job.status === 'ABORTED' ? '멈췄습니다.' : (job.error ?? '실패했습니다.');
     // 검증을 못 했어도 대본은 있다. 이유는 검증 기록에 남고 사람이 정한다
-    this.update(row, job.kind === 'CHECK' ? { status: 'WRITTEN' } : { status: 'FAILED', error: reason });
+    // 공개 준비를 못 했어도 영상은 있다. 이유를 남기고, 다시 만들지 그대로 업로드할지 사람이 정한다
+    this.update(
+      row,
+      job.kind === 'CHECK'
+        ? { status: 'WRITTEN' }
+        : job.kind === 'PUBLISH'
+          ? { status: 'RENDERED', error: reason }
+          : { status: 'FAILED', error: reason },
+    );
   }
 
   /** 강의 작업(주제 나누기, 편 작업)이 줄에 있거나 돈다면 409. */
@@ -390,7 +451,7 @@ export class EpisodeService extends EpisodeRecords {
   }
 
   private assertNotBusy(row: EpisodeRow, topicsJobId: number | null = null): void {
-    if (row.status === 'WRITING' || row.status === 'CHECKING' || row.status === 'RENDERING' || row.status === 'UPLOADING') {
+    if (EPISODE_BUSY.includes(row.status)) {
       throw new TransitionError(`${episodeName(row)} 작업이 아직 실행 중입니다.`);
     }
     this.assertNotSplitting(row.projectId, topicsJobId);

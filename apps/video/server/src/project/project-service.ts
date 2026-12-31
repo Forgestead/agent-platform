@@ -131,6 +131,8 @@ export class ProjectService {
         youtubePrivacy: episode.youtubePrivacy,
         publishAt: episode.publishAt,
         jobId: episode.jobId,
+        kit: episode.kit,
+        error: episode.error,
         check: contentCheck.status,
       })
       .from(episode)
@@ -224,6 +226,7 @@ export class ProjectService {
         approveScripts: patch.approveScripts ?? row.approveScripts,
         checkContent: patch.checkContent ?? row.checkContent,
         autoUpload: patch.autoUpload ?? row.autoUpload,
+        approvePublish: patch.approvePublish ?? row.approvePublish,
         course: patch.course === undefined ? row.course : patch.course,
       })
       .where(eq(project.id, id))

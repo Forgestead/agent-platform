@@ -1,4 +1,5 @@
 import type { EpisodeRow } from '../db/schema.ts';
+import { videoTitle } from '../lecture/episode-view.ts';
 import { formatSeconds } from '../stage/markdown.ts';
 import { performanceView } from './performance-service.ts';
 
@@ -25,7 +26,7 @@ export function performanceBlock(rows: readonly EpisodeRow[]): string[] {
     ];
     const hook = p.videoSec === null || p.videoSec <= HOOK_SEC ? undefined : p.retention?.find((x) => x.at * p.videoSec! >= HOOK_SEC);
     return [
-      `- 「${row.visual?.title ?? row.title}」: ${facts.filter((f) => f !== null).join(', ')}`,
+      `- 「${videoTitle(row)}」: ${facts.filter((f) => f !== null).join(', ')}`,
       ...(hook === undefined ? [] : [`  - 시작 ${HOOK_SEC}초 뒤 시청: ${percent(hook.watch)}`]),
       ...p.drops.map(
         (d) =>

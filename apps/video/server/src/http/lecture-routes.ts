@@ -14,6 +14,7 @@ const SETTINGS = z.object({
   approveScripts: z.boolean().optional(),
   checkContent: z.boolean().optional(),
   autoUpload: z.boolean().optional(),
+  approvePublish: z.boolean().optional(),
   // 빈 글이면 프로젝트 이름을 쓴다(null)
   course: z
     .string()
@@ -29,6 +30,7 @@ function settingsOf(row: ProjectRow): LectureSettings {
     approveScripts: row.approveScripts,
     checkContent: row.checkContent,
     autoUpload: row.autoUpload,
+    approvePublish: row.approvePublish,
     course: row.course,
   };
 }

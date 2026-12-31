@@ -1,4 +1,5 @@
 import type { CheckView } from './check.ts';
+import type { PublishKitView } from './publish-kit.ts';
 import type { EpisodeVisual } from './visual.ts';
 
 /**
@@ -14,6 +15,7 @@ import type { EpisodeVisual } from './visual.ts';
  * - `CHECKING`: 영상을 만들기 전에 내용을 검증한다. 끝나면 `WRITTEN` 으로 돌아가 다음으로 간다.
  * - `RENDERING`: 렌더 작업이 줄에 있거나 돈다.
  * - `RENDERED`: 영상이 나왔다.
+ * - `PREPARING`: 공개 준비 작업(썸네일, 제목, 설명 후보)이 줄에 있거나 돈다. 끝나면 `RENDERED` 로 돌아간다.
  * - `UPLOADING`: 유튜브 올리기 작업이 줄에 있거나 돈다.
  * - `UPLOADED`: 유튜브에 올렸다(공개 여부는 `youtube.privacy`).
  * - `FAILED`: 마지막 작업이 실패했다(`error`).
@@ -25,6 +27,7 @@ export const EPISODE_STATUSES = [
   'CHECKING',
   'RENDERING',
   'RENDERED',
+  'PREPARING',
   'UPLOADING',
   'UPLOADED',
   'FAILED',
@@ -38,6 +41,7 @@ export const EPISODE_STATUS_LABELS: Readonly<Record<EpisodeStatus, string>> = {
   CHECKING: '내용 검증 중',
   RENDERING: '영상 생성 중',
   RENDERED: '영상 완료',
+  PREPARING: '공개 준비 중',
   UPLOADING: '업로드 중',
   UPLOADED: '업로드 완료',
   FAILED: '실패',
@@ -70,6 +74,8 @@ export interface LectureSettings {
   readonly checkContent: boolean;
   /** 영상이 나오면 유튜브에 비공개로 올린다(유튜브를 연결했을 때만). */
   readonly autoUpload: boolean;
+  /** 공개 준비를 사람이 확인한 뒤 업로드한다. 끄면 첫 후보로 바로 업로드한다(`autoUpload` 가 켜져 있을 때). */
+  readonly approvePublish: boolean;
   /** 과목 이름(유튜브 재생목록 이름). null 이면 프로젝트 이름. */
   readonly course: string | null;
 }
@@ -123,6 +129,8 @@ export interface EpisodeView extends EpisodeTopic {
   readonly videoUrl: string | null;
   /** 영상의 첫 그림(프로젝트 파일 주소). 영상이 없으면 null. */
   readonly posterUrl: string | null;
+  /** 공개 준비(썸네일, 제목, 설명, 태그). 만들기 전이면 null. */
+  readonly kit: PublishKitView | null;
   /** 유튜브에 올렸으면 그 정보. */
   readonly youtube: EpisodeYouTube | null;
   readonly createdAt: number;

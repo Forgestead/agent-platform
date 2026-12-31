@@ -89,6 +89,8 @@ section.over::before{display:none}
 /** 썸네일 바탕을 찍는 쪽: 3D 장면 위에 제목을 얹는다. */
 export interface PosterPage {
   readonly from: number;
+  /** 제목 화면 대신 얹을 것(`thumbnail.ts` 의 문구). */
+  readonly html?: string;
 }
 
 export function coverHtml(cover: CoverInfo, end: number, over: PosterPage | null = null): string {
@@ -130,7 +132,7 @@ export function buildPage(visual: EpisodeVisual, timeline: Timeline, cover: Cove
 <style>${fontFaces()}\n${CSS}</style></head><body>
 ${poster === null ? coverHtml(cover, timeline.cover.end) : ''}
 ${sections.join('\n')}
-${poster === null ? '' : coverHtml(cover, timeline.total + 1, poster)}
+${poster === null ? '' : (poster.html ?? coverHtml(cover, timeline.total + 1, poster))}
 ${Object.keys(worlds).length === 0 ? '' : stageScript(worlds)}
 <script>window.__CUES=${JSON.stringify(cues)};(${stageRuntime.toString()})();</script>
 </body></html>`;

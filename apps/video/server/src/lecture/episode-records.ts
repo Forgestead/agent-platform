@@ -95,6 +95,14 @@ export class EpisodeRecords {
     this.update(this.get(id), { performance });
   }
 
+  /** 썸네일을 직접 넣었다: 후보 대신 그 그림을 쓴다. */
+  ownImagePicked(id: number): void {
+    const row = this.get(id);
+    if (row.kit !== null) {
+      this.update(row, { kit: { ...row.kit, thumbnail: null } });
+    }
+  }
+
   /** 썸네일을 다시 넣었다(또는 실패 이유). */
   thumbnailSet(id: number, error: string | null): void {
     this.update(this.get(id), { thumbnailError: error });

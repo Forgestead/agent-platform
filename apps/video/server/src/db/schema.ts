@@ -4,6 +4,7 @@ import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from
 import type { CheckFinding, CheckStatus } from '../api/check.ts';
 import type { EpisodeSource, EpisodeStatus, Privacy } from '../api/lecture.ts';
 import type { EpisodePerformance } from '../api/performance.ts';
+import type { PublishKit } from '../api/publish-kit.ts';
 import type {
   AssetKind,
   AssetStatus,
@@ -69,6 +70,8 @@ export const project = sqliteTable('project', {
   closed: integer('closed', { mode: 'boolean' }),
   /** 에이전트가 대본을 쓰면 다른 에이전트가 노트, 자료와 대조한다. */
   checkContent: integer('check_content', { mode: 'boolean' }).notNull().default(true),
+  /** 공개 준비(썸네일, 제목, 설명)를 사람이 확인한 뒤 업로드한다. 0.39.0 에서 더했다. */
+  approvePublish: integer('approve_publish', { mode: 'boolean' }).notNull().default(true),
 });
 
 export const asset = sqliteTable(
@@ -180,6 +183,8 @@ export const episode = sqliteTable(
     publishedAt: time('published_at'),
     /** 마지막으로 읽은 유튜브 성과. 새 기획과 주제 후보의 근거로 쓴다. */
     performance: text('performance', { mode: 'json' }).$type<EpisodePerformance>(),
+    /** 공개 준비: 썸네일, 제목, 설명, 태그. 영상을 다시 만들면 비운다. */
+    kit: text('kit', { mode: 'json' }).$type<PublishKit>(),
   },
   (t) => [uniqueIndex('uq_episode_number').on(t.projectId, t.number)],
 );

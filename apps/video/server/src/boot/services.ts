@@ -34,7 +34,9 @@ import { EpisodeService } from '../lecture/episode-service.ts';
 import { registerLectureHandlers, type RenderEpisode } from '../lecture/lecture-handlers.ts';
 import { produceVideo } from '../lecture/production.ts';
 import { ProjectService } from '../project/project-service.ts';
+import { registerKitHandler } from '../publish/kit-handler.ts';
 import { renderEpisode } from '../render/render-episode.ts';
+import { type RenderThumbnails, renderThumbnails } from '../render/thumbnail.ts';
 import { type SpeechEngine, speechFor } from '../render/speech.ts';
 import { TtsUsage } from '../render/tts-usage.ts';
 import { VoiceSamples } from '../render/voice-samples.ts';
@@ -55,6 +57,8 @@ export interface ServicesOptions {
   readonly runClaude: RunClaude;
   /** 강의 영상 렌더링. 주지 않으면 실제 렌더러(브라우저, ffmpeg). 시험은 가짜를 넘긴다. */
   readonly renderEpisode?: RenderEpisode;
+  /** 썸네일 그리기(시험은 가짜를 넘긴다). */
+  readonly renderThumbnails?: RenderThumbnails;
   /** Google API 호출(유튜브). 주지 않으면 전역 `fetch`. 시험은 가짜를 넘긴다. */
   readonly fetch?: FetchLike;
   /** 지금 도는 프로그램(「재시작 적용」 판정). `main.ts` 가 가장 먼저 잡아 넘긴다. */
@@ -93,6 +97,7 @@ export interface Services {
   /** 지금 설정의 음성 엔진. `voice` 는 프로젝트에서 고른 목소리(null 이면 설정의 기본). */
   readonly speech: (charsPerSec: number, voice: string | null) => SpeechEngine;
   readonly voiceSamples: VoiceSamples;
+  readonly renderThumbnails: RenderThumbnails;
   /** Google API 호출(유튜브, 목소리 시험). */
   readonly fetch: FetchLike;
   /** 위 막대 렌치 단추의 「플랫폼 관리」. */
@@ -238,6 +243,17 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     chat,
     runClaude: options.runClaude,
   });
+  const drawThumbs = options.renderThumbnails ?? renderThumbnails;
+  registerKitHandler(queue, {
+    config,
+    projects,
+    assets,
+    stages,
+    episodes,
+    performance,
+    runClaude: options.runClaude,
+    renderThumbnails: drawThumbs,
+  });
   registerYouTubeHandlers(queue, { config, projects, episodes, youtube });
 
   const program = options.program ?? appProgram();
@@ -284,6 +300,7 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     speech,
     voiceSamples: new VoiceSamples(config.home),
     fetch: fetcher,
+    renderThumbnails: drawThumbs,
     maintain,
     program,
     plan: options.plan ?? (() => null),
@@ -338,7 +355,7 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
         for (const row of db
           .select()
           .from(episode)
-          .where(inArray(episode.status, ['WRITING', 'CHECKING', 'RENDERING', 'UPLOADING']))
+          .where(inArray(episode.status, ['WRITING', 'CHECKING', 'RENDERING', 'PREPARING', 'UPLOADING']))
           .all()) {
           const job = row.jobId === null ? null : jobs.find(row.jobId);
           if (job !== null && isFinished(job.status)) {

@@ -26,6 +26,7 @@ import { stageRoutes } from './stage-routes.ts';
 import { systemRoutes } from './system-routes.ts';
 import { topicRoutes } from './topic-routes.ts';
 import { voiceRoutes } from './voice-routes.ts';
+import { publishRoutes } from './publish-routes.ts';
 import { youtubeRoutes } from './youtube-routes.ts';
 
 export type Handler = (req: Request) => Promise<Response>;
@@ -72,6 +73,7 @@ function createApp(s: Services, exit: (code: number) => void): Hono {
     productionRoutes(s),
     topicRoutes(s),
     chatRoutes(s),
+    publishRoutes(s),
     youtubeRoutes(s),
     settingsRoutes(s),
     voiceRoutes(s),

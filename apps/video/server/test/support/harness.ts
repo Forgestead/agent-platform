@@ -12,6 +12,8 @@ import { loadConfig } from '../../src/config/config.ts';
 import { openVideoMemoryDatabase, type VideoDatabase } from '../../src/db/open.ts';
 import type { RenderEpisode } from '../../src/lecture/lecture-handlers.ts';
 import { CHECK_TOOL } from '../../src/tools/check-tools.ts';
+import type { RenderThumbnails } from '../../src/render/thumbnail.ts';
+import { KIT_TOOL } from '../../src/tools/kit-tools.ts';
 import type { FetchLike } from '../../src/youtube/google-oauth.ts';
 
 export type Respond = (request: ClaudeRunRequest, tools: FakeTools) => FakeReply | void | Promise<FakeReply | void>;
@@ -28,6 +30,9 @@ export interface HarnessOptions {
   readonly respond?: Respond;
   /** 내용 검증(`CHECK`)의 응답. 주지 않으면 지적 없이 통과한다. */
   readonly check?: Respond;
+  /** 공개 준비(`PUBLISH`)의 응답. 주지 않으면 첫 장면으로 후보를 남긴다. */
+  readonly kit?: Respond;
+  readonly renderThumbnails?: RenderThumbnails;
   /** 작업 줄을 돌린다(기본 false: 접수만 하고 돌리지 않는다). */
   readonly start?: boolean;
   readonly env?: Record<string, string>;
@@ -39,6 +44,22 @@ export interface HarnessOptions {
   readonly fetch?: FetchLike;
   /** 통합 화면의 배분. 주지 않으면 막지 않는다. */
   readonly pace?: AutoGate;
+}
+
+/** 프롬프트에 실린 첫 장면을 바탕으로 후보를 남긴다. 다시 만들 부분만 받는 도구에는 그 칸만 준다. */
+export async function fakeKit(req: ClaudeRunRequest, tools: FakeTools): Promise<void> {
+  const sceneId = /^## ([^:\s]+)[^\n]*\((?:3D|평면)/m.exec(req.appendSystemPrompt ?? '')?.[1];
+  const thumbs = !req.prompt.includes('제목 후보만') && sceneId !== undefined;
+  const all = !req.prompt.includes('후보만');
+  const again = all ? '' : ' 다시';
+  const out = await tools.call(KIT_TOOL, {
+    ...(thumbs ? { thumbnails: ['전부\n**사라진다**', '**340억**\n바이트', '전자를\n**가둔 방**'].map((text) => ({ text, sceneId, beat: 1, why: '눈에 띕니다.' })) } : {}),
+    ...(all || !thumbs ? { titles: ['첫 제목', '둘째 제목', '셋째 제목'].map((t) => ({ title: `${t}${again}`, why: '궁금하게 합니다.' })) } : {}),
+    ...(all ? { description: '왜 그럴까요? 직접 들어가 봅니다.', tags: ['RAM', 'SSD', '컴퓨터 구조'] } : {}),
+  });
+  if (out.isError) {
+    throw new Error(`저장 실패: ${JSON.stringify(out)}`);
+  }
 }
 
 async function passCheck(_req: ClaudeRunRequest, tools: FakeTools): Promise<void> {
@@ -55,13 +76,20 @@ export function harness(options: HarnessOptions = {}): Harness {
     peers: options.peers ?? { runDir: join(home, 'run'), enabled: false },
   };
   const check = options.check ?? passCheck;
-  const runner = fakeRunner((req, tools) => (req.allowedTools.includes(CHECK_TOOL) ? check(req, tools) : options.respond?.(req, tools)));
+  const runner = fakeRunner((req, tools) => 
+    req.allowedTools.includes(CHECK_TOOL)
+      ? check(req, tools)
+      : req.allowedTools.includes(KIT_TOOL)
+        ? (options.kit ?? fakeKit)(req, tools)
+        : options.respond?.(req, tools),
+  );
   const renderEpisode: RenderEpisode =
     options.renderEpisode ?? (() => Promise.reject(new Error('시험에는 렌더러가 없습니다(harness 의 renderEpisode).')));
   const fetcher: FetchLike = options.fetch ?? ((url) => Promise.reject(new Error(`시험에서 바깥 주소를 부르지 않습니다: ${url}`)));
   const services = createServices(config, database, {
     runClaude: runner.run,
     renderEpisode,
+    renderThumbnails: options.renderThumbnails ?? (({ designs }) => Promise.resolve(designs.map((_, i) => `thumb-${i}.jpg`))),
     fetch: fetcher,
     ...(options.pace ? { pace: options.pace } : {}),
   });

@@ -27,6 +27,13 @@ const PRIVACY = z.object({ privacy: z.enum(PRIVACIES) });
 const SCHEDULE = z.object({ publishAt: z.number().int().positive().max(MAX_DATE_MS).nullable() });
 const TEXT = z.object({ title: z.string().max(400), description: z.string().max(YT_DESCRIPTION_MAX_BYTES * 2) });
 
+/** 썸네일 그림을 받은 요청의 본문. */
+export async function thumbnailBody(req: Request): Promise<{ readonly bytes: Uint8Array; readonly type: string }> {
+  checkContentLength(req, THUMBNAIL_MAX_BYTES, '썸네일은 2MB 까지입니다.');
+  const type = (req.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
+  return { bytes: new Uint8Array(await req.arrayBuffer()), type };
+}
+
 /**
  * 유튜브 라우트: 연결(OAuth 루프백 받기), 편 올리기, 공개 범위와 예약, 성과, 제목과 설명, 썸네일, 삭제, 통계.
  * 공개 범위, 글, 썸네일 고치기와 영상 삭제는 화면에서 보낸 요청만 받는다(core `fromPage`).
@@ -37,11 +44,6 @@ export function youtubeRoutes(s: Services): (app: Hono) => void {
     if (!fromPage(req)) {
       throw new TransitionError('이 요청은 화면에서만 보낼 수 있습니다.');
     }
-  };
-  const image = async (req: Request) => {
-    checkContentLength(req, THUMBNAIL_MAX_BYTES, '썸네일은 2MB 까지입니다.');
-    const type = (req.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
-    return { bytes: new Uint8Array(await req.arrayBuffer()), type };
   };
   const sync = (id: number, now: Publication) => s.episodes.publicationChanged(id, now);
   return (app) => {
@@ -103,7 +105,7 @@ export function youtubeRoutes(s: Services): (app: Hono) => void {
     app.put('/api/episodes/:id/thumbnail', async (c) => {
       pageOnly(c.req.raw);
       const id = pathId(c.req.param('id'));
-      const { bytes, type } = await image(c.req.raw);
+      const { bytes, type } = await thumbnailBody(c.req.raw);
       const error = await replaceThumbnail(deps, id, bytes, type);
       return c.json({ error, episode: s.episodes.view(s.episodes.get(id)) });
     });
@@ -147,7 +149,7 @@ export function youtubeRoutes(s: Services): (app: Hono) => void {
     });
     app.put('/api/channel/videos/:videoId/thumbnail', async (c) => {
       pageOnly(c.req.raw);
-      const { bytes, type } = await image(c.req.raw);
+      const { bytes, type } = await thumbnailBody(c.req.raw);
       return c.json({ error: await directThumbnail(deps, directVideoId(deps, c.req.param('videoId')), bytes, type) });
     });
     app.delete('/api/channel/videos/:videoId/youtube', async (c) => {
