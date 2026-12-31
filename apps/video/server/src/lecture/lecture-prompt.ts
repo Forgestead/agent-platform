@@ -1,9 +1,10 @@
 import { type CheckFinding, findingText } from '../api/check.ts';
 import { EPISODE_MAX_SEC, EPISODE_MIN_SEC, EPISODES_MAX } from '../api/lecture.ts';
-import { BOX_SHAPES, CHART_KINDS, type EpisodeVisual, STAGE_COLS, STAGE_ROWS, TEXT_STYLES, TONES, WORLD_SHOTS } from '../api/visual.ts';
+import { BOX_SHAPES, CHART_KINDS, type EpisodeVisual, STAGE_COLS, STAGE_ROWS, TEXT_STYLES, TONES } from '../api/visual.ts';
 import type { AssetRow, EpisodeRow, ProjectRow } from '../db/schema.ts';
 import { BRIEFS_MAX_CHARS } from '../jobs/prompts.ts';
 import { formatSeconds } from '../stage/markdown.ts';
+import { EXAMPLE_MODEL, EXAMPLE_WORLD, MODEL_GUIDE, WORLD_GUIDE } from './world-guide.ts';
 
 /**
  * 강의 영상 작업의 프롬프트(설계 `docs/specs/2026-12-21-lecture-video.md`). 시스템 덧붙임에 규칙, 정리 노트 전문,
@@ -42,12 +43,19 @@ export function lectureSystemAppend(ctx: LecturePromptContext, withVisualGuide: 
         '# 편 목록',
         '',
         ...ctx.episodes.map(
-          (e) => `${e.number}. ${e.title} (목표 ${formatSeconds(e.targetSec)}) - ${e.goal}\n   다룰 절: ${e.covers.join(', ')}`,
+          (e) =>
+            `${e.number}. ${e.title} (목표 ${formatSeconds(e.targetSec)}) - ${e.goal}\n   다룰 절: ${e.covers.join(', ')}${worldsUsed(e)}`,
         ),
       ].join('\n'),
     );
   }
   return parts.join('\n\n');
+}
+
+/** 이미 만든 편이 쓴 3D. 새 편이 같은 그림을 되풀이하지 않게 한다. */
+function worldsUsed(e: EpisodeRow): string {
+  const used = (e.visual?.scenes ?? []).flatMap((s) => (s.world == null ? [] : [s.world.model?.idea ?? s.world.kind]));
+  return used.length === 0 ? '' : `\n   3D: ${[...new Set(used)].join(' / ')}`;
 }
 
 function notesBlock(notes: LecturePromptContext['notes']): string {
@@ -105,6 +113,8 @@ export function visualGuide(charsPerSec: number): string {
     '',
     ...WORLD_GUIDE,
     '',
+    ...MODEL_GUIDE,
+    '',
     '## 잘 만드는 법',
     '',
     '- 첫 장면은 3D 로 시작하고, 첫 문장은 놀라운 숫자나 물음이다. 인사, 목차, 「이번 시간에는」을 쓰지 않는다.',
@@ -112,6 +122,7 @@ export function visualGuide(charsPerSec: number): string {
     '- 말투는 힘 있는 구어체다. 쉼표로 끊어 긴장을 만들고, 물음을 던지고 다음 박자에서 답한다(예: 「전원을 끄면? 전부 날아갑니다!」).',
     '- 장면의 셋 중 둘 이상을 3D(world)로 한다. 평면 요소는 표, 수식, 코드처럼 정확히 보여야 하는 것에만 쓰고, 이어서 두 장면을 넘기지 않는다.',
     '- 한 장면에 이야기 하나. 장면은 2~5박자다. 이어지는 박자마다 다른 샷을 골라 카메라가 계속 움직이게 한다. 같은 종류의 3D 를 바로 이어 쓰지 않는다.',
+    '- 3D 장면의 절반 이상은 이 주제만의 그림으로 새로 짓는다(kind: custom). 다른 편이 쓴 비유(편 목록의 「3D」)와 앞 장면의 비유를 되풀이하지 않는다.',
     '- 중요한 일이 벌어지는 박자(꺼짐, 고장, 되살림, 읽기)에는 hold 를 0.5~1.5초 주어 그림과 소리가 말하게 한다.',
     '- 숫자는 number 로 크게 보여 준다. 노트에 없는 수치는 쓰지 않는다.',
     '- 평면 장면에서는 말하는 순서대로 하나씩 나타나게 하고 focus 로 강조한다. 화면 글은 짧은 핵심어만 쓴다.',
@@ -119,51 +130,15 @@ export function visualGuide(charsPerSec: number): string {
     '- 마지막 장면은 첫 물음의 답을 한 문장으로 돌려주고 끝낸다. 요약 목록을 읽지 않는다.',
     '- 저장이 거절되면 돌려받은 고칠 것을 모두 고쳐 다시 부른다.',
     '',
-    '## 예(3D 장면과 평면 장면)',
+    '## 예(붙박이 3D, 새로 지은 3D, 평면)',
     '',
     '```json',
     JSON.stringify(EXAMPLE_WORLD),
+    JSON.stringify(EXAMPLE_MODEL),
     JSON.stringify(EXAMPLE_SCENE),
     '```',
   ].join('\n');
 }
-
-/** 3D 장면 안내. 샷의 이름은 `WORLD_SHOTS`, 검사는 `world-check.ts` 와 같아야 한다. */
-const WORLD_GUIDE: readonly string[] = [
-  '## 3D 장면(world)',
-  '',
-  '장면에 world 를 주면 화면을 꽉 채우는 3D 가 되고 카메라가 그 속을 난다. elements 는 비우고, 박자마다 shot(카메라와 벌어지는 일)과 overlay(얹는 글 하나)를 정한다.',
-  `- kind 마다 쓸 수 있는 shot: ${Object.entries(WORLD_SHOTS)
-    .map(([kind, shots]) => `${kind}(${shots.join(', ')})`)
-    .join(', ')}. N 은 items 의 번호(1부터, 예: fail:2)`,
-  '- memory: 기판 위의 메모리. fly 메모리 사이로 날아든다, sticks 칩을 가까이, off 전원이 꺼져 비트가 쏟아진다, storage 옆의 저장장치로 간다, enter 저장장치 속으로',
-  '- disk: 하드디스크 속. top 원판이 드러난다, spin 세게 돈다, track 트랙과 섹터가 보이고 팔이 온다, read 섹터 하나를 읽는다, enter 원판 속으로',
-  '- chip: 낸드 플래시 칩. fly 칩 위의 도시, dive 칩 속으로 뛰어든다, cell 전자를 가두는 칸, fill 전자가 칸에 들어간다, off 전원이 꺼져도 남는다, many 수많은 칸',
-  '- nodes: 어떤 주제에나 쓰는 장치들. items(label, sub, shape: box, disk, chip, server, tone, blocks: 위에 쌓는 데이터 이름)와 links, layout(row, ring, stack 은 위에서 아래로 계층, grid).',
-  '  wide 전체, item:N 하나로 다가간다, fill 블록이 장치에 번갈아 날아든다, flow 이은 선으로 데이터가 흐른다, fail:N 고장 나 블록이 사라진다, rebuild:N 나머지가 되살린다(앞에 fail:N 이 있어야 한다), top 위에서',
-  '- bars: 값의 크기를 견주는 기둥. items 의 value 는 높이(같은 단위로), display 는 적는 값이다. 노트에 있는 값만 display 에 적고, 크기의 느낌만 보여 줄 때는 비운다. wide 하나씩 솟는다, item:N, top',
-  '- stream: 데이터의 물결 속을 나는 추상 장면. 물음, 숫자, 마무리에 쓴다. rush 빠르게, slow 느리게, burst 빛이 터진다',
-  '- memory, disk, chip 은 그 부품 이야기일 때만 쓴다. 다른 주제는 nodes, bars, stream 으로 그린다.',
-  '- overlay: number(from, to, unit, caption: 숫자가 돌아간다), label(title, sub: 왼쪽 아래 이름표), punch(text, sub: 크게 때리는 짧은 말). 말한 것을 그대로 적지 않는다.',
-  '- 일이 벌어지는 샷(off, fail, rebuild, read, fill)은 그 일을 말하는 박자에 둔다. 한 장면 안에서 벌어진 일은 다음 박자에도 남는다.',
-];
-
-const EXAMPLE_WORLD = {
-  id: 'hook',
-  heading: null,
-  world: { kind: 'memory', tone: 'green' },
-  elements: [],
-  beats: [
-    {
-      say: '지금, 컴퓨터 전원을 끄면?',
-      shot: 'fly',
-      overlay: { kind: 'number', from: 0, to: 34359738368, caption: '32GB RAM 에 담긴 바이트', tone: 'teal' },
-      hold: 0.6,
-    },
-    { say: '전부 날아갑니다!', shot: 'off', overlay: { kind: 'punch', text: '전원 OFF', tone: 'red' }, hold: 1 },
-    { say: '그런데 저장장치는, 멀쩡합니다.', shot: 'storage', overlay: { kind: 'label', title: '저장장치', sub: '전원이 꺼져도 그대로' } },
-  ],
-};
 
 const EXAMPLE_SCENE = {
   id: 'striping',

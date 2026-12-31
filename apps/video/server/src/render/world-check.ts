@@ -1,4 +1,5 @@
 import { type VisualScene, WORLD_SHOTS } from '../api/visual.ts';
+import { modelProblems } from './model-check.ts';
 
 /** 3D 장면의 뜻 검사: 샷이 그 장면의 것이고, 가리키는 장치가 있고, 평면 요소와 섞이지 않는다. */
 
@@ -34,6 +35,21 @@ export function worldProblems(scene: VisualScene): string[] {
     if (a < 1 || b < 1 || a > count || b > count || a === b) {
       out.push(`links 의 [${a}, ${b}] 가 맞지 않습니다(1~${count}, 서로 달라야 합니다).`);
     }
+  }
+  const model = world.model ?? null;
+  if ((world.kind === 'custom') !== (model !== null)) {
+    out.push(
+      model === null
+        ? 'custom 에는 model 을 적으세요.'
+        : `${world.kind} 에는 model 을 쓰지 않습니다. 새로 지으려면 kind 를 custom 으로 하세요.`,
+    );
+    return out;
+  }
+  if (model !== null) {
+    if (scene.beats[0]!.shot == null) {
+      out.push(`박자 1: 3D 장면의 첫 박자에는 shot 을 적으세요(${model.shots.map((s) => s.name).join(', ')}).`);
+    }
+    return [...out, ...modelProblems(scene, model)];
   }
   const shots = WORLD_SHOTS[world.kind];
   scene.beats.forEach((b, i) => {

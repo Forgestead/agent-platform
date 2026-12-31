@@ -112,7 +112,7 @@ export type VisualElement =
 
 export type ElementKind = VisualElement['kind'];
 
-export const WORLD_KINDS = ['memory', 'disk', 'chip', 'nodes', 'bars', 'stream'] as const;
+export const WORLD_KINDS = ['memory', 'disk', 'chip', 'nodes', 'bars', 'stream', 'custom'] as const;
 export type WorldKind = (typeof WORLD_KINDS)[number];
 export const WORLD_LAYOUTS = ['row', 'ring', 'stack', 'grid'] as const;
 export type WorldLayout = (typeof WORLD_LAYOUTS)[number];
@@ -127,6 +127,8 @@ export const WORLD_SHOTS: Readonly<Record<WorldKind, readonly string[]>> = {
   nodes: ['wide', 'item:N', 'fill', 'flow', 'fail:N', 'rebuild:N', 'top'],
   bars: ['wide', 'item:N', 'top'],
   stream: ['rush', 'slow', 'burst'],
+  // 장면의 `model.shots` 가 정한다
+  custom: [],
 };
 
 /** `nodes` 의 장치나 `bars` 의 기둥 하나. */
@@ -143,6 +145,72 @@ export interface WorldItem {
   readonly blocks: readonly string[];
 }
 
+export const MODEL_SHAPES = ['box', 'sphere', 'cylinder', 'cone', 'ring', 'tube', 'capsule', 'gem'] as const;
+export const MODEL_FINISHES = ['metal', 'matte', 'glass', 'glow'] as const;
+export const MODEL_FLOORS = ['none', 'circuit', 'grid', 'plain'] as const;
+export const SHOT_FEELS = ['calm', 'rush', 'hit', 'off', 'fill'] as const;
+
+/** 수나 셈 식(글). 식의 말은 `stage/expr.ts` 가 정한다. */
+export type ModelExpr = number | string;
+export type ModelExpr3 = readonly [ModelExpr, ModelExpr, ModelExpr];
+export type ModelVec = readonly [number, number, number];
+
+/** 같은 모양의 부품 묶음. 식의 `i` 가 몇 번째인지다. */
+export interface ModelPart {
+  readonly id: string;
+  readonly shape: (typeof MODEL_SHAPES)[number];
+  readonly finish: (typeof MODEL_FINISHES)[number];
+  readonly count: number;
+  readonly at: ModelExpr3;
+  readonly size: ModelExpr3;
+  readonly turn: ModelExpr3;
+  readonly tone: Tone;
+  readonly blendTone: Tone;
+  readonly blend: ModelExpr;
+  readonly light: ModelExpr;
+  readonly show: ModelExpr;
+  readonly labels: readonly string[];
+  readonly labelAt: ModelVec;
+  readonly labelSize: number;
+}
+
+export interface ModelLine {
+  readonly count: number;
+  readonly from: ModelExpr3;
+  readonly to: ModelExpr3;
+  readonly bend: number;
+  readonly tone: Tone;
+  readonly thick: number;
+  readonly light: ModelExpr;
+  readonly show: ModelExpr;
+  readonly flow: number;
+}
+
+export interface ModelCamera {
+  readonly from: ModelVec;
+  readonly to: ModelVec;
+  readonly fov: number;
+  readonly roll: number;
+}
+
+export interface ModelShot {
+  readonly name: string;
+  readonly feel: (typeof SHOT_FEELS)[number];
+  readonly start: ModelCamera;
+  readonly end: ModelCamera;
+}
+
+/** AI 가 주제에 맞춰 새로 짓는 3D 장면. 코드가 아니라 부품, 선, 카메라의 값이고, 움직임은 셈 식이다. */
+export interface WorldModel {
+  /** 무엇을 무엇에 빗댄 장면인지 한 줄. 다른 편이 같은 장면을 되풀이하지 않게 알린다. */
+  readonly idea: string;
+  readonly floor: (typeof MODEL_FLOORS)[number];
+  readonly dust: boolean;
+  readonly parts: readonly ModelPart[];
+  readonly lines: readonly ModelLine[];
+  readonly shots: readonly ModelShot[];
+}
+
 /** 화면을 꽉 채우는 3D 장면. 이 장면에는 평면 요소(elements)를 놓지 않는다. */
 export interface World {
   readonly kind: WorldKind;
@@ -151,6 +219,8 @@ export interface World {
   readonly items: readonly WorldItem[];
   /** 이을 장치의 번호 쌍(1부터). */
   readonly links: readonly (readonly [number, number])[];
+  /** `custom` 의 내용. 0.40.0 앞에 만든 설계에는 없다. */
+  readonly model?: WorldModel | null;
 }
 
 /** 3D 장면의 박자 동안 얹는 글 하나. */

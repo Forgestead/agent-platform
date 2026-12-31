@@ -23,9 +23,9 @@ export type ToolResult = { content: { type: 'text'; text: string }[]; isError?: 
  * (예: `FOREIGN KEY constraint failed`)은 Claude 가 고칠 수 있는 것이 아니고 내부를 드러낸다.
  * `saves` 는 도구가 남기는 것의 이름이다(서버 오류 글에 쓴다).
  */
-export async function guard(name: string, saves: string, work: () => string): Promise<ToolResult> {
+export async function guard(name: string, saves: string, work: () => string | Promise<string>): Promise<ToolResult> {
   try {
-    return { content: [{ type: 'text', text: work() }] };
+    return { content: [{ type: 'text', text: await work() }] };
   } catch (e) {
     if (e instanceof ToolInputError || e instanceof InputError || e instanceof NotFoundError) {
       return { content: [{ type: 'text', text: e.message }], isError: true };

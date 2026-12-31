@@ -1,5 +1,5 @@
-import type { StageOverlay, StageScene } from '../../stage/data.ts';
-import type { Overlay, VisualScene, World } from '../api/visual.ts';
+import type { StageModel, StageOverlay, StageScene } from '../../stage/data.ts';
+import type { Overlay, VisualScene, World, WorldModel } from '../api/visual.ts';
 import { TONE_COLORS } from './theme.ts';
 import type { SceneTime } from './timeline.ts';
 
@@ -26,9 +26,20 @@ export function stageScene(scene: VisualScene, world: World, time: SceneTime, te
       // 첫 샷은 장면과 함께 움직이기 시작한다(말은 조금 뒤에 나온다)
       start: i === 0 ? time.start : time.beats[i]!.start,
       end: time.beats[i]!.end,
-      shot: fromZero(b.shot ?? null),
+      shot: world.kind === 'custom' ? (b.shot ?? null) : fromZero(b.shot ?? null),
       overlay: texts && b.overlay != null ? stageOverlay(b.overlay) : null,
     })),
+    model: world.model == null ? null : stageModel(world.model),
+  };
+}
+
+function stageModel(model: WorldModel): StageModel {
+  return {
+    floor: model.floor,
+    dust: model.dust,
+    shots: model.shots,
+    parts: model.parts.map(({ tone, blendTone, ...p }) => ({ ...p, color: TONE_COLORS[tone], other: TONE_COLORS[blendTone] })),
+    lines: model.lines.map(({ tone, ...l }) => ({ ...l, color: TONE_COLORS[tone] })),
   };
 }
 

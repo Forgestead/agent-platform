@@ -130,12 +130,12 @@ export function stageSessionOf(jobs: JobStore, projectId: number, exceptJobId: n
  * | 작업 | 도구 | 상한 |
  * |---|---|---|
  * | TOPICS 주제 나누기 | 읽기, save_topics | 30분 |
- * | EPISODE 편 대본, 화면 | 읽기, save_episode_visual | 40분 |
+ * | EPISODE 편 대본, 화면 | 읽기, preview_scene, save_episode_visual | 40분 |
  */
 export const LECTURE_SPECS = {
-  TOPICS: { tool: 'save_topics', timeoutMs: STAGE_TIMEOUT_MS },
-  EPISODE: { tool: 'save_episode_visual', timeoutMs: 40 * MINUTE },
-} as const satisfies Record<string, { tool: LectureToolName; timeoutMs: number }>;
+  TOPICS: { tools: ['save_topics'], timeoutMs: STAGE_TIMEOUT_MS },
+  EPISODE: { tools: ['preview_scene', 'save_episode_visual'], timeoutMs: 40 * MINUTE },
+} as const satisfies Record<string, { tools: readonly LectureToolName[]; timeoutMs: number }>;
 
 export function lectureRequest(kind: keyof typeof LECTURE_SPECS, parts: Omit<RequestParts, 'resumeSessionId'>): ClaudeRunRequest {
   const spec = LECTURE_SPECS[kind];
@@ -146,7 +146,7 @@ export function lectureRequest(kind: keyof typeof LECTURE_SPECS, parts: Omit<Req
     model: parts.model,
     effort: parts.effort,
     permissionMode: 'dontAsk',
-    allowedTools: [...READ_RULES, lectureToolName(spec.tool)],
+    allowedTools: [...READ_RULES, ...spec.tools.map(lectureToolName)],
     disallowedTools: [...WRITE_TOOLS],
     appendSystemPrompt: parts.appendSystemPrompt,
     mcpServers: { [LECTURE_SERVER]: parts.server },

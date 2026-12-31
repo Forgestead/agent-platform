@@ -1,3 +1,4 @@
+import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { RunClaude } from '@forgestead/agent-core/claude/runner.ts';
@@ -7,18 +8,19 @@ import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 
 import type { CheckFinding } from '../api/check.ts';
 import { CHARS_PER_SECOND } from '../api/reading.ts';
-import type { ReviewFinding } from '../api/review.ts';
+import { type ReviewFinding, SEEN_KINDS } from '../api/review.ts';
 import type { AssetService } from '../asset/asset-service.ts';
 import type { AppConfig } from '../config/config.ts';
 import type { EpisodeRow } from '../db/schema.ts';
-import { lectureRequest } from '../jobs/kinds.ts';
+import { LECTURE_SPECS, lectureRequest } from '../jobs/kinds.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import type { RenderOptions, RenderResult } from '../render/render-episode.ts';
-import type { SpeechEngine } from '../render/speech.ts';
+import { silentSpeech, type SpeechEngine } from '../render/speech.ts';
 import { BROWSER_MISSING, FFMPEG_MISSING, findBrowser, findFfmpeg } from '../render/tools-locate.ts';
-import { repairPrompt } from '../review/review-prompt.ts';
+import type { InspectEpisode } from '../review/review-handler.ts';
+import { repairPrompt, reviewText } from '../review/review-prompt.ts';
 import type { StageService } from '../stage/stage-service.ts';
-import { createLectureServer, type LectureToolName } from '../tools/lecture-tools.ts';
+import { createLectureServer, type LectureToolContext } from '../tools/lecture-tools.ts';
 import { performanceBlock } from '../youtube/performance-prompt.ts';
 import type { PerformanceService } from '../youtube/performance-service.ts';
 import type { EpisodeJobInput, EpisodeService } from './episode-service.ts';
@@ -38,6 +40,7 @@ export interface LectureHandlerDeps {
   readonly performance: PerformanceService;
   readonly runClaude: RunClaude;
   readonly renderEpisode: RenderEpisode;
+  readonly inspectEpisode: InspectEpisode;
   /** 지금 설정의 음성 엔진(화면에서 넣은 키가 먼저, 한 달 글자 수 한도가 걸려 있다). */
   readonly speech: (charsPerSec: number, voice: string | null) => SpeechEngine;
 }
@@ -79,6 +82,33 @@ function scriptAppend(deps: LectureHandlerDeps, projectId: number): string {
   });
 }
 
+/** 저장하기 전의 장면을 소리 없이 찍는다. 목소리의 글자 수를 쓰지 않는다. */
+function previewer(deps: LectureHandlerDeps, row: EpisodeRow, charsPerSec: number, signal: AbortSignal): LectureToolContext['preview'] {
+  const browserPath = findBrowser(deps.config.browser);
+  if (browserPath === null) {
+    return null;
+  }
+  const dir = previewDir(row);
+  return async (scene) => {
+    const { stills, findings, hints } = await deps.inspectEpisode({
+      visual: { title: row.title, scenes: [scene] },
+      cover: { title: row.title, series: null, part: null },
+      speech: silentSpeech(charsPerSec),
+      outDir: join(deps.projects.dirOf(row.projectId), dir, scene.id),
+      browserPath,
+      signal,
+      scenes: new Set([scene.id]),
+    });
+    const at = `${dir}/${scene.id}`.replaceAll('\\', '/');
+    return {
+      stills: stills.map((s) => ({ beat: s.beat, path: `${at}/${s.file}` })),
+      problems: [...findings.filter((f) => SEEN_KINDS.some((k) => k === f.kind)).map(reviewText), ...hints],
+    };
+  };
+}
+
+const previewDir = (row: EpisodeRow) => join(episodeDir(row.number), 'preview');
+
 async function runLecture(
   deps: LectureHandlerDeps,
   job: Job,
@@ -90,9 +120,12 @@ async function runLecture(
 ): Promise<string> {
   const projectId = Number(job.scope);
   const charsPerSec = deps.projects.get(projectId).speechRate ?? CHARS_PER_SECOND;
-  const tool: LectureToolName = kind === 'TOPICS' ? 'save_topics' : 'save_episode_visual';
   const repair = kind === 'EPISODE' ? (job.input as EpisodeJobInput).repair : undefined;
-  const server = createLectureServer({ projectId, jobId: job.id, episodeId, charsPerSec, episodes: deps.episodes, repair }, [tool]);
+  const preview = episodeId === null ? null : previewer(deps, deps.episodes.get(episodeId), charsPerSec, ctx.signal);
+  const server = createLectureServer(
+    { projectId, jobId: job.id, episodeId, charsPerSec, episodes: deps.episodes, repair, preview },
+    LECTURE_SPECS[kind].tools,
+  );
   const run = await deps.runClaude(
     lectureRequest(kind, {
       cwd: deps.projects.dirOf(projectId),
@@ -140,7 +173,13 @@ async function episodeJob(deps: LectureHandlerDeps, job: Job, ctx: JobContext): 
   const before = row.visual;
   const script = row.source === 'SCRIPT';
   const append = script ? scriptAppend(deps, row.projectId) : lectureSystemAppend(promptContext(deps, row.projectId), true);
-  const text = await runLecture(deps, job, ctx, 'EPISODE', episodeId, promptOf(row, fix, repair), append);
+  const previews = join(deps.projects.dirOf(row.projectId), previewDir(row));
+  let text: string;
+  try {
+    text = await runLecture(deps, job, ctx, 'EPISODE', episodeId, promptOf(row, fix, repair), append);
+  } finally {
+    await rm(previews, { recursive: true, force: true });
+  }
   const saved = deps.episodes.get(episodeId);
   if (saved.visual === null || saved.visual === before || saved.status !== 'WRITTEN') {
     throw new Error('Claude 가 save_episode_visual 로 화면 설계를 남기지 않고 끝났습니다.');

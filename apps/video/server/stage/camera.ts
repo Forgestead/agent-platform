@@ -1,6 +1,6 @@
 import type * as T from 'three';
 
-import { EVENT_DELAY, parseShot, type StageScene } from './data.ts';
+import { actOf, EVENT_DELAY, parseShot, type StageScene } from './data.ts';
 import { clamp, type Pose } from './kit.ts';
 import { type Clock, NEVER, type World } from './world.ts';
 
@@ -49,7 +49,7 @@ export function events(scene: StageScene): Map<string, number> {
       continue;
     }
     const { name } = parseShot(b.shot);
-    const at = b.start + (EVENT_DELAY[name] ?? 0);
+    const at = b.start + (EVENT_DELAY[actOf(scene.model, name)] ?? 0);
     for (const key of new Set([name, b.shot])) {
       if (!out.has(key)) {
         out.set(key, at);

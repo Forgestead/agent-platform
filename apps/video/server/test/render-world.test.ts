@@ -68,7 +68,7 @@ describe('3D 장면 검사', () => {
       .exec(visualGuide(7))![1]!
       .split('\n')
       .map((line) => JSON.parse(line) as unknown);
-    expect(scenes).toHaveLength(2);
+    expect(scenes).toHaveLength(3);
     expect(checkVisual(parseEpisodeVisual({ title: '예', scenes }))).toEqual([]);
   });
 });
