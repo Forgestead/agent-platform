@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { EpisodeVisual } from '../api/visual.ts';
@@ -8,13 +9,16 @@ import { captionCues, type Chapter, chapters, toSrt } from './captions.ts';
 import { type FrameResult, renderFrames } from './frames.ts';
 import type { CoverInfo } from './page.ts';
 import { segmentsOf } from './segments.ts';
+import { buildSound } from './sound.ts';
 import type { SpeechEngine } from './speech.ts';
+import { prepareStage } from './stage-bundle.ts';
+import { MIX_RATE } from './synth.ts';
 import { buildTimeline, type Timeline } from './timeline.ts';
 import { checkVisual } from './visual-check.ts';
-import { encodeWav, parseWav, type Pcm, pcmSeconds, placeClips } from './wav.ts';
+import { encodeStereo, encodeWav, parseWav, type Pcm, pcmSeconds, placeClips, tighten } from './wav.ts';
 
 /**
- * 영상 한 편 만들기: 검사 -> 박자마다 음성(캐시) -> 시간표 -> 소리 한 줄 -> 장면 쪽 찍기와 묶기 -> 자막, 썸네일 바탕.
+ * 영상 한 편 만들기: 검사 -> 박자마다 음성(캐시) -> 시간표 -> 음악, 효과음과 섞은 소리 -> 장면 쪽 찍기와 묶기 -> 자막, 썸네일 바탕.
  * 결과 파일은 `outDir` 에 놓인다: `episode.mp4`, `narration.wav`, `captions.srt`, `poster.png`, 음성 캐시 `speech/`,
  * 장면 조각 캐시 `segments/`. 다시 만들 때는 바뀐 장면만 찍는다.
  */
@@ -55,6 +59,9 @@ export async function renderEpisode(options: RenderOptions): Promise<RenderResul
     throw new VisualProblemError(problems);
   }
   await mkdir(join(outDir, 'speech'), { recursive: true });
+  if (visual.scenes.some((s) => s.world != null)) {
+    await prepareStage(() => mkdtempSync(join(tmpdir(), 'va-stage-')));
+  }
 
   const beats = visual.scenes.flatMap((scene) => scene.beats);
   const unread = new Set(beats.map((b) => b.say).filter((say) => !existsSync(speechFile(options.speech, say, join(outDir, 'speech')))));
@@ -64,7 +71,7 @@ export async function renderEpisode(options: RenderOptions): Promise<RenderResul
   for (const scene of visual.scenes) {
     const row: Pcm[] = [];
     for (const beat of scene.beats) {
-      row.push(await speak(options.speech, beat.say, join(outDir, 'speech'), options.signal));
+      row.push(tighten(await speak(options.speech, beat.say, join(outDir, 'speech'), options.signal)));
       options.onProgress?.('speech', ++done / beats.length);
     }
     clips.push(row);
@@ -74,7 +81,8 @@ export async function renderEpisode(options: RenderOptions): Promise<RenderResul
   const timeline = buildTimeline(visual, durations);
   const audioPath = join(outDir, 'narration.wav');
   const placed = timeline.scenes.flatMap((scene, i) => scene.beats.map((b, k) => ({ at: b.start, pcm: clips[i]![k]! })));
-  await writeFile(audioPath, encodeWav(placeClips(timeline.total, placed)));
+  const sound = buildSound(visual, timeline, placeClips(timeline.total, placed));
+  await writeFile(audioPath, encodeStereo(sound.left, sound.right, MIX_RATE));
 
   const captionsPath = join(outDir, 'captions.srt');
   await writeFile(captionsPath, toSrt(captionCues(visual, timeline)), 'utf8');

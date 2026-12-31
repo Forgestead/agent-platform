@@ -109,7 +109,7 @@ export function VoicePicker({ voice, onChange, speechRate, withDefault }: Props)
       </div>
       <p className="hint">
         {info.data !== null && !ready
-          ? '「설정」의 「AI 목소리」에서 키를 넣으면 샘플을 들을 수 있습니다. 키가 없으면 소리 없는 영상을 만듭니다.'
+          ? '「설정」의 「AI 목소리」에서 키를 넣으면 샘플을 들을 수 있습니다. 키가 없으면 목소리 없는 영상을 만듭니다.'
           : 'Claude가 만드는 영상에 사용합니다. 아래에서 고른 말하기 속도로 들려주며, 바꾸면 다음에 만드는 영상부터 적용됩니다.'}
       </p>
     </fieldset>

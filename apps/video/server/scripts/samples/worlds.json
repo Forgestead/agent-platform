@@ -1,0 +1,364 @@
+{
+  "title": "전원을 끄면 데이터는 어디로 갈까",
+  "scenes": [
+    {
+      "id": "hook",
+      "heading": null,
+      "world": {
+        "kind": "memory",
+        "tone": "green"
+      },
+      "beats": [
+        {
+          "say": "지금, 컴퓨터 전원을 끄면?",
+          "shot": "fly",
+          "overlay": {
+            "kind": "number",
+            "from": 0,
+            "to": 34359738368,
+            "unit": null,
+            "caption": "32GB RAM 에 담긴 바이트",
+            "tone": "teal"
+          },
+          "hold": 0.6
+        },
+        {
+          "say": "램에 있던 건, 전부 날아갑니다!",
+          "shot": "off",
+          "overlay": {
+            "kind": "number",
+            "from": 34359738368,
+            "to": 0,
+            "unit": null,
+            "caption": "전원 OFF",
+            "tone": "red"
+          },
+          "hold": 0.8
+        },
+        {
+          "say": "그런데 저장장치는? 멀쩡합니다.",
+          "shot": "storage",
+          "overlay": {
+            "kind": "label",
+            "title": "저장장치",
+            "sub": "전원이 꺼져도 그대로",
+            "tone": "orange"
+          },
+          "hold": 0.6
+        }
+      ]
+    },
+    {
+      "id": "platter",
+      "heading": "하드디스크",
+      "world": {
+        "kind": "disk",
+        "tone": "orange"
+      },
+      "beats": [
+        {
+          "say": "하드디스크 속엔, 거울 같은 원판이 있습니다.",
+          "shot": "top",
+          "overlay": {
+            "kind": "label",
+            "title": "플래터",
+            "sub": "하드디스크 속 원판",
+            "tone": "orange"
+          },
+          "hold": 0
+        },
+        {
+          "say": "이게, 일 초에 백이십 바퀴를 돕니다!",
+          "shot": "spin",
+          "overlay": {
+            "kind": "punch",
+            "text": "초당 120바퀴",
+            "sub": "7,200rpm 하드디스크",
+            "tone": null
+          },
+          "hold": 0.4
+        },
+        {
+          "say": "원하는 조각이, 머리 밑을 지나는 그 순간!",
+          "shot": "track",
+          "overlay": {
+            "kind": "label",
+            "title": "섹터",
+            "sub": "데이터가 놓인 한 조각",
+            "tone": "orange"
+          },
+          "hold": 0
+        },
+        {
+          "say": "읽습니다.",
+          "shot": "read",
+          "overlay": {
+            "kind": "punch",
+            "text": "읽었다",
+            "sub": null,
+            "tone": null
+          },
+          "hold": 0.8
+        }
+      ]
+    },
+    {
+      "id": "nand",
+      "heading": "SSD",
+      "world": {
+        "kind": "chip",
+        "tone": "purple"
+      },
+      "beats": [
+        {
+          "say": "이번엔 에스에스디. 움직이는 부품이, 하나도 없습니다.",
+          "shot": "fly",
+          "overlay": {
+            "kind": "punch",
+            "text": "낸드 플래시 속으로",
+            "sub": null,
+            "tone": null
+          },
+          "hold": 0
+        },
+        {
+          "say": "대신, 전자를 이 작은 방에 가둡니다.",
+          "shot": "dive",
+          "overlay": {
+            "kind": "label",
+            "title": "플로팅 게이트",
+            "sub": "전자를 가두는 방",
+            "tone": "purple"
+          },
+          "hold": 1
+        },
+        {
+          "say": "전자가 들어가면, 값이 새겨집니다.",
+          "shot": "fill",
+          "overlay": {
+            "kind": "label",
+            "title": "전자가 들어간다",
+            "sub": "통로를 지나 방 안으로",
+            "tone": "blue"
+          },
+          "hold": 0.8
+        },
+        {
+          "say": "전원이 꺼져도, 전자는 그대로!",
+          "shot": "off",
+          "overlay": {
+            "kind": "punch",
+            "text": "전원 OFF",
+            "sub": null,
+            "tone": "red"
+          },
+          "hold": 0.6
+        },
+        {
+          "say": "그래서, 데이터가 남는 겁니다.",
+          "shot": "many",
+          "overlay": {
+            "kind": "punch",
+            "text": "그래도 남는다",
+            "sub": null,
+            "tone": null
+          },
+          "hold": 1
+        }
+      ]
+    },
+    {
+      "id": "speed",
+      "heading": "얼마나 느릴까",
+      "world": {
+        "kind": "bars",
+        "tone": "blue",
+        "items": [
+          {
+            "label": "DRAM",
+            "tone": "green",
+            "value": 0.0001,
+            "display": "100 ns"
+          },
+          {
+            "label": "SSD",
+            "tone": "purple",
+            "value": 0.1,
+            "display": "0.1 ms"
+          },
+          {
+            "label": "HDD",
+            "tone": "orange",
+            "value": 10,
+            "display": "10 ms"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "say": "읽는 데 걸리는 시간을 세워 보면, 이렇습니다.",
+          "shot": "wide",
+          "overlay": null,
+          "hold": 0.8
+        },
+        {
+          "say": "하드디스크는, 디램보다 십만 배 느립니다!",
+          "shot": "item:3",
+          "overlay": {
+            "kind": "number",
+            "from": 1,
+            "to": 100000,
+            "unit": "배",
+            "caption": "HDD 는 DRAM 보다",
+            "tone": "orange"
+          },
+          "hold": 0.6
+        }
+      ]
+    },
+    {
+      "id": "raid",
+      "heading": "RAID-5",
+      "world": {
+        "kind": "nodes",
+        "tone": "blue",
+        "layout": "row",
+        "items": [
+          {
+            "label": "Disk 0",
+            "shape": "disk",
+            "tone": "blue",
+            "blocks": ["A1", "B1", "C1", "P4"]
+          },
+          {
+            "label": "Disk 1",
+            "shape": "disk",
+            "tone": "blue",
+            "blocks": ["A2", "B2", "P3", "D1"]
+          },
+          {
+            "label": "Disk 2",
+            "shape": "disk",
+            "tone": "blue",
+            "blocks": ["A3", "P2", "C2", "D2"]
+          },
+          {
+            "label": "Disk 3",
+            "shape": "disk",
+            "tone": "blue",
+            "blocks": ["P1", "B3", "C3", "D3"]
+          }
+        ]
+      },
+      "beats": [
+        {
+          "say": "디스크 네 개에, 블록을 나눠 담습니다.",
+          "shot": "fill",
+          "overlay": {
+            "kind": "label",
+            "title": "스트라이핑",
+            "sub": "번갈아 놓는다",
+            "tone": "blue"
+          },
+          "hold": 0.6
+        },
+        {
+          "say": "그런데 하나가 죽으면?",
+          "shot": "fail:2",
+          "overlay": {
+            "kind": "punch",
+            "text": "Disk 1 고장",
+            "sub": null,
+            "tone": "red"
+          },
+          "hold": 0.8
+        },
+        {
+          "say": "나머지 셋이, 사라진 블록을 되살립니다.",
+          "shot": "rebuild:2",
+          "overlay": {
+            "kind": "label",
+            "title": "복구",
+            "sub": "XOR 로 다시 계산한다",
+            "tone": "green"
+          },
+          "hold": 1.6
+        }
+      ]
+    },
+    {
+      "id": "tiers",
+      "heading": "메모리 계층",
+      "world": {
+        "kind": "nodes",
+        "tone": "teal",
+        "layout": "stack",
+        "links": [
+          [1, 2],
+          [2, 3]
+        ],
+        "items": [
+          {
+            "label": "CPU 캐시",
+            "sub": "가장 빠르다",
+            "shape": "chip",
+            "tone": "red"
+          },
+          {
+            "label": "DRAM",
+            "sub": "전원이 꺼지면 사라진다",
+            "shape": "server",
+            "tone": "green"
+          },
+          {
+            "label": "SSD",
+            "sub": "오래 남는다",
+            "shape": "box",
+            "tone": "purple"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "say": "빠를수록 작고, 느릴수록 큽니다.",
+          "shot": "wide",
+          "overlay": null,
+          "hold": 0
+        },
+        {
+          "say": "데이터는, 이 계단을 오르내립니다.",
+          "shot": "flow",
+          "overlay": null,
+          "hold": 0.6
+        }
+      ]
+    },
+    {
+      "id": "end",
+      "heading": null,
+      "world": {
+        "kind": "stream",
+        "tone": "teal"
+      },
+      "beats": [
+        {
+          "say": "그럼, 이걸 어떻게 써야 할까요?",
+          "shot": "rush",
+          "overlay": {
+            "kind": "punch",
+            "text": "다음 편에서",
+            "sub": null,
+            "tone": null
+          },
+          "hold": 0
+        },
+        {
+          "say": "다음 편에서 만나요.",
+          "shot": "burst",
+          "overlay": null,
+          "hold": 0.6
+        }
+      ]
+    }
+  ]
+}

@@ -45,6 +45,8 @@ interface Page {
   __CUES: Record<string, Record<string, CueData>>;
   __seek: (t: number) => void;
   __fit: (sceneId: string | null) => string[];
+  /** 3D 장면의 그리개(`stage/main.ts`). 3D 장면이 있는 쪽에만 있다. */
+  __stage?: { readonly ready: Promise<void>; draw(id: string, t: number, canvas: Node): void };
   document: { querySelectorAll(selector: string): ArrayLike<Node> };
   getComputedStyle(node: Node): { fontSize: string };
 }
@@ -66,6 +68,8 @@ export function stageRuntime(): void {
     section,
     start: Number(section.dataset['start']),
     end: Number(section.dataset['end']),
+    id: section.dataset['scene'] ?? '',
+    canvas: section.querySelector('canvas.world'),
     cues: w.__CUES[section.dataset['scene'] ?? ''] ?? {},
     items: Array.from(section.querySelectorAll('[data-cues]')).map((el) => {
       const path = el.classList.contains('arrow') ? el.querySelector('path') : null;
@@ -91,6 +95,9 @@ export function stageRuntime(): void {
         continue;
       }
       scene.section.style.opacity = String(ease((t - scene.start) / FADE));
+      if (scene.canvas !== null) {
+        w.__stage!.draw(scene.id, t, scene.canvas);
+      }
       for (const item of scene.items) {
         let appear = 1;
         let enter = 1;

@@ -89,6 +89,69 @@ export function encodeWav(pcm: Pcm): Uint8Array {
   return out;
 }
 
+/** 좌우 소리(-1~1)의 WAV 바이트. */
+export function encodeStereo(left: Float32Array, right: Float32Array, sampleRate: number): Uint8Array {
+  const samples = new Int16Array(left.length * 2);
+  for (let i = 0; i < left.length; i++) {
+    samples[i * 2] = Math.round(Math.max(-1, Math.min(1, left[i]!)) * 32767);
+    samples[i * 2 + 1] = Math.round(Math.max(-1, Math.min(1, right[i]!)) * 32767);
+  }
+  const out = encodeWav({ sampleRate, samples });
+  const view = new DataView(out.buffer);
+  view.setUint16(22, 2, true);
+  view.setUint32(28, sampleRate * 4, true);
+  view.setUint16(32, 4, true);
+  return out;
+}
+
+/** 이보다 작은 소리는 침묵으로 본다. */
+const QUIET = 400;
+/** 말 사이에 남기는 침묵(초). */
+const PAUSE = 0.2;
+
+/**
+ * 말소리의 앞뒤 침묵을 떼고, 문장 사이의 긴 침묵을 줄인다. AI 목소리는 문장마다 쉬어 말이 늘어진다.
+ * 소리가 없는 것(키 없이 만든 정적)은 길이를 지킨다.
+ */
+export function tighten(pcm: Pcm): Pcm {
+  const { samples, sampleRate } = pcm;
+  const loud = (i: number) => Math.abs(samples[i]!) > QUIET;
+  let first = 0;
+  while (first < samples.length && !loud(first)) {
+    first++;
+  }
+  if (first === samples.length) {
+    return pcm;
+  }
+  let last = samples.length - 1;
+  while (!loud(last)) {
+    last--;
+  }
+  const from = Math.max(0, first - Math.round(0.02 * sampleRate));
+  const to = Math.min(samples.length, last + Math.round(0.06 * sampleRate));
+  const keep = Math.round((PAUSE / 2) * sampleRate);
+  const out = new Int16Array(to - from);
+  let n = 0;
+  const copy = (a: number, b: number) => {
+    out.set(samples.subarray(a, b), n);
+    n += b - a;
+  };
+  let start = from;
+  let sound = first;
+  for (let i = first; i <= last; i++) {
+    if (!loud(i)) {
+      continue;
+    }
+    if (i - sound > keep * 2) {
+      copy(start, sound + keep);
+      start = i - keep;
+    }
+    sound = i;
+  }
+  copy(start, to);
+  return { sampleRate, samples: out.slice(0, n) };
+}
+
 /** 표본률을 바꾼다(선형 보간). 말소리에는 이 정도로 충분하다. */
 export function resample(pcm: Pcm, sampleRate: number): Pcm {
   if (pcm.sampleRate === sampleRate) {

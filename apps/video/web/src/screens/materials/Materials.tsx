@@ -126,7 +126,7 @@ function LectureCta({ detail }: { readonly detail: ProjectDetail }) {
         <div className="hint">
           {blocked
             ? '강의 정리 노트(md, txt)를 「설명」에 업로드하세요. 노트를 주제별로 나눠 AI 음성과 도식이 있는 영상으로 만듭니다.'
-            : '정리 노트를 10분 안팎의 영상 여러 편으로 나눕니다. 강의 자료(PDF, PPTX)는 참고용으로만 씁니다.'}
+            : '정리 노트를 5분 안팎의 영상 여러 편으로 나눕니다. 강의 자료(PDF, PPTX)는 참고용으로만 씁니다.'}
           {p.locks.plan === null && p.stages.PLAN === null && (
             <>
               {' '}

@@ -1,6 +1,17 @@
 import { z } from 'zod';
 
-import { BOX_SHAPES, CHART_KINDS, type EpisodeVisual, STAGE_COLS, STAGE_ROWS, TEXT_STYLES, TONES } from '../api/visual.ts';
+import {
+  BOX_SHAPES,
+  CHART_KINDS,
+  type EpisodeVisual,
+  STAGE_COLS,
+  STAGE_ROWS,
+  TEXT_STYLES,
+  TONES,
+  WORLD_KINDS,
+  WORLD_LAYOUTS,
+  WORLD_SHAPES,
+} from '../api/visual.ts';
 
 /**
  * 화면 설계의 모양(zod). 맞춤 도구의 입력과 시료 파일 읽기가 함께 쓴다. 뜻(id 겹침, 참조, 칸 밖, 겹침)은
@@ -103,17 +114,61 @@ const code = z.object({ id, kind: z.literal('code'), at, size, code: line(1200) 
 
 export const elementSchema = z.discriminatedUnion('kind', [text, bullets, box, arrow, grid, table, formula, chart, code]);
 
+const worldItem = z.object({
+  label: line(16),
+  sub: line(24).nullable().default(null),
+  shape: z.enum(WORLD_SHAPES).default('box'),
+  tone: tone.default('blue'),
+  value: z.number().min(0).default(0).describe('bars 의 높이'),
+  display: line(16).nullable().default(null).describe('기둥 위에 적는 값(예: 100 ns)'),
+  blocks: z.array(line(6)).max(6).default([]).describe('nodes 의 장치 위에 쌓는 블록 이름(예: A1, P0)'),
+});
+
+const world = z.object({
+  kind: z.enum(WORLD_KINDS),
+  tone: tone.default('blue'),
+  layout: z.enum(WORLD_LAYOUTS).default('row').describe('nodes 의 배치'),
+  items: z.array(worldItem).max(8).default([]).describe('nodes, bars 만'),
+  links: z
+    .array(z.tuple([z.number().int(), z.number().int()]))
+    .max(16)
+    .default([])
+    .describe('nodes 에서 이을 장치 번호 쌍(1부터)'),
+});
+
+const overlay = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('number'),
+    from: z.number(),
+    to: z.number(),
+    unit: line(8).nullable().default(null),
+    caption: line(40),
+    tone: tone.default('teal'),
+  }),
+  z.object({ kind: z.literal('label'), title: line(20), sub: line(36).nullable().default(null), tone: tone.default('orange') }),
+  z.object({ kind: z.literal('punch'), text: line(16), sub: line(36).nullable().default(null), tone: tone.nullable().default(null) }),
+]);
+
 export const beatSchema = z.object({
   say: line(600).describe('내레이션 한 덩이(1~3문장). 읽는 그대로 쓴다(괄호, 기호 대신 말로)'),
   show: z.array(ref).max(12).default([]).describe('이 박자에서 나타날 요소나 부분'),
   focus: z.array(ref).max(8).default([]).describe('이 박자 동안 강조할 요소나 부분'),
   hide: z.array(ref).max(12).default([]).describe('이 박자에서 사라질 요소'),
+  shot: z
+    .string()
+    .regex(/^[a-z]+(:\d{1,2})?$/)
+    .nullable()
+    .default(null)
+    .describe('3D 장면의 샷(예: fly, fail:2). null 이면 앞 샷을 이어 간다'),
+  overlay: overlay.nullable().default(null).describe('3D 장면에서 이 박자 동안 얹는 글 하나'),
+  hold: z.number().min(0).max(4).default(0).describe('말이 끝난 뒤 그림만 보여 줄 시간(초)'),
 });
 
 export const sceneSchema = z.object({
   id,
   heading: line(40).nullable().describe('위 띠의 장면 제목(유튜브 챕터 이름). null 이면 띠 없음'),
-  elements: z.array(elementSchema).max(24),
+  world: world.nullable().default(null).describe('화면을 채우는 3D 장면. 있으면 elements 는 빈 목록'),
+  elements: z.array(elementSchema).max(24).default([]),
   beats: z.array(beatSchema).min(1).max(30),
 });
 

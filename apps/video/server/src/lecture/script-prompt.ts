@@ -43,7 +43,7 @@ export function scriptEpisodePrompt(row: EpisodeRow): string {
   return [
     `승인한 대본(시스템 프롬프트)으로 영상 「${row.title}」의 화면 설계를 save_episode_visual 로 기록하라.`,
     '',
-    '- 대본의 구성마다 장면을 하나 이상 만들고, 구성의 「화면 텍스트」를 화면에 살린다.',
+    '- 대본의 구성마다 장면을 하나 이상 만들고, 구성의 「화면 텍스트」를 화면(3D 장면이면 overlay)에 살린다.',
     `- 내레이션은 대본 그대로다(읽는 시간 ${formatSeconds(row.targetSec)}).`,
     `- title 은 「${row.title}」을 쓴다.`,
   ].join('\n');

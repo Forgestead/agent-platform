@@ -23,7 +23,15 @@ describe('화면 설계 모양', () => {
     const [t, b] = v.scenes[0]!.elements;
     expect(t).toMatchObject({ style: 'body', align: 'left' });
     expect(b).toMatchObject({ shape: 'round', tone: 'blue', sub: null });
-    expect(v.scenes[0]!.beats[0]).toEqual({ say: '안녕하세요.', show: [], focus: [], hide: [] });
+    expect(v.scenes[0]!.beats[0]).toEqual({
+      say: '안녕하세요.',
+      show: [],
+      focus: [],
+      hide: [],
+      shot: null,
+      overlay: null,
+      hold: 0,
+    });
   });
 
   test('id 꼴이 아니면 모양 검사에서 걸린다', () => {

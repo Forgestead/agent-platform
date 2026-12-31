@@ -1,5 +1,5 @@
 import { copyFile, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -62,12 +62,20 @@ async function within<T>(call: Promise<T>): Promise<T> {
   }
 }
 
+/** 3D 장면을 그리는 길. Mac 은 화면 없이도 그래픽 장치를 쓰고, 장치가 없는 서버는 소프트웨어로 그린다(느리지만 같은 화면). */
+const GL_ARGS: readonly string[] =
+  process.platform === 'darwin'
+    ? ['--use-angle=metal', '--ignore-gpu-blocklist']
+    : process.platform === 'win32'
+      ? ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader']
+      : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+
 function launch(executablePath: string): Promise<Browser> {
   return chromium.launch({
     executablePath,
     headless: true,
     env: cleanEnv(),
-    args: ['--allow-file-access-from-files', '--font-render-hinting=none', '--disable-lcd-text'],
+    args: ['--allow-file-access-from-files', '--font-render-hinting=none', '--disable-lcd-text', ...GL_ARGS],
     timeout: LAUNCH_TIMEOUT_MS,
   });
 }
@@ -104,6 +112,9 @@ export class StageBrowser {
       page.evaluate(() =>
         (globalThis as unknown as { document: { fonts: { ready: Promise<unknown> } } }).document.fonts.ready.then(() => undefined),
       ),
+    );
+    await within(
+      page.evaluate(() => (globalThis as unknown as { __stage?: { ready: Promise<void> } }).__stage?.ready.then(() => undefined)),
     );
     const overflow = await within(
       page.evaluate((id) => (globalThis as unknown as { __fit: (scene: string | null) => string[] }).__fit(id), sceneId),
@@ -173,38 +184,70 @@ async function ffmpeg(
   }
 }
 
+const STOPPED = '렌더링을 멈췄습니다.';
+
 function stopIfAborted(signal: AbortSignal): void {
   if (signal.aborted) {
-    throw new Error('렌더링을 멈췄습니다.');
+    throw new Error(STOPPED);
   }
+}
+
+/** 함께 띄우는 브라우저 수. 다른 일을 할 수 있게 코어의 절반만 쓴다. */
+function workers(): number {
+  return Math.max(1, Math.min(4, Math.floor(availableParallelism() / 2)));
 }
 
 export async function renderFrames(job: FrameJob): Promise<FrameResult> {
   await mkdir(job.segmentsDir, { recursive: true });
   const cache = new SegmentCache(job.segmentsDir);
-  const browser = new StageBrowser(job.browserPath);
   const frames = job.segments.reduce((n, s) => n + s.capture.length, 0);
   const overflow: string[] = [];
   let done = 0;
   let captured = 0;
   let made = 0;
-  try {
-    for (const s of job.segments) {
-      const found = await cache.find(s);
-      if (found !== null) {
-        overflow.push(...found.overflow);
-      } else {
-        const before = done;
-        const over = await retryStalled(browser, () => makeSegment(job, browser, cache, s, (i) => job.onProgress?.((before + i) / frames)));
-        overflow.push(...over);
-        captured += s.capture.filter(Boolean).length;
+  const missing: Segment[] = [];
+  for (const s of job.segments) {
+    const found = await cache.find(s);
+    if (found === null) {
+      missing.push(s);
+    } else {
+      overflow.push(...found.overflow);
+      done += s.capture.length;
+    }
+  }
+  // 긴 조각부터 나눠야 마지막에 하나만 남아 오래 걸리지 않는다
+  missing.sort((a, b) => b.capture.length - a.capture.length);
+  const failed = new AbortController();
+  const part = { ...job, signal: AbortSignal.any([job.signal, failed.signal]) };
+  const work = async () => {
+    const browser = new StageBrowser(job.browserPath);
+    try {
+      for (let s = missing.shift(); s !== undefined; s = missing.shift()) {
+        const current = s;
+        let counted = 0;
+        const count = (i: number) => {
+          done += i - counted;
+          counted = i;
+          job.onProgress?.(done / frames);
+        };
+        overflow.push(...(await retryStalled(browser, () => makeSegment(part, browser, cache, current, count))));
+        count(current.capture.length);
+        captured += current.capture.filter(Boolean).length;
         made++;
       }
-      done += s.capture.length;
-      job.onProgress?.(done / frames);
+    } catch (error) {
+      failed.abort();
+      throw error;
+    } finally {
+      await browser.close();
     }
-  } finally {
-    await browser.close();
+  };
+  const ends = await Promise.allSettled(Array.from({ length: Math.min(workers(), missing.length) }, work));
+  stopIfAborted(job.signal);
+  const broken = ends.flatMap((e) => (e.status === 'rejected' ? [e.reason as Error] : []));
+  if (broken.length > 0) {
+    // 하나가 실패하면 나머지는 멈추므로 까닭은 멈춤이 아닌 것에 있다
+    throw broken.find((e) => e.message !== STOPPED) ?? broken[0]!;
   }
   await joinSegments(job, cache);
   await copyFile(cache.poster(job.segments[0]!), job.posterPath);
@@ -237,6 +280,11 @@ async function makeSegment(
 ): Promise<readonly string[]> {
   stopIfAborted(job.signal);
   const { page, overflow } = await browser.load(s.html, s.sceneId);
+  if (s.capture.length === 0) {
+    await snapPoster(page, cache, s);
+    await cache.finish(s, { overflow });
+    return overflow;
+  }
   const encode = [
     ...['-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', 'pipe:0'],
     // B 프레임이 없어야 조각의 시각이 0 에서 시작해, 다시 압축하지 않고 이어 붙여도 어긋나지 않는다
@@ -258,18 +306,29 @@ async function makeSegment(
       }
     }
   });
+  await snapPoster(page, cache, s);
+  await cache.finish(s, { overflow });
+  return overflow;
+}
+
+async function snapPoster(page: Page, cache: SegmentCache, s: Segment): Promise<void> {
   if (s.posterAt !== null) {
     await seek(page, s.posterAt);
     await page.screenshot({ type: 'png', path: cache.poster(s) });
   }
-  await cache.finish(s, { overflow });
-  return overflow;
 }
 
 /** 조각을 이어 붙이고(다시 압축하지 않는다) 소리와 묶는다. 다 만든 뒤에 이름을 바꿔, 멈춰도 앞 영상이 남는다. */
 async function joinSegments(job: FrameJob, cache: SegmentCache): Promise<void> {
   const list = join(job.segmentsDir, 'list.txt');
-  await writeFile(list, job.segments.map((s) => `file '${basename(cache.video(s))}'\n`).join(''), 'utf8');
+  await writeFile(
+    list,
+    job.segments
+      .filter((s) => s.capture.length > 0)
+      .map((s) => `file '${basename(cache.video(s))}'\n`)
+      .join(''),
+    'utf8',
+  );
   const part = `${job.outPath}.part.mp4`;
   try {
     await ffmpeg(job, [

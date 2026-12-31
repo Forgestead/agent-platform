@@ -6,8 +6,8 @@ import { FPS } from './theme.ts';
  * 시간표: 박자마다 음성 길이를 받아 장면, 박자, 요소의 나타남, 강조, 사라짐 시각(초)을 정한다.
  * 장면 쪽(`page.ts`)은 이 시각으로 그리고, 프레임 찍기(`frames.ts`)는 움직이는 구간만 찍는다.
  *
- * - 맨 앞에 제목 화면(`COVER_SEC`, 소리 없음)이 온다.
- * - 장면은 `LEAD_SEC` 뒤 첫 박자가 시작하고, 박자 사이는 `GAP_SEC`, 마지막 박자 뒤는 `TAIL_SEC` 다.
+ * - 맨 앞에 제목 화면(`COVER_SEC`)이 온다. 첫 장면이 3D 면 제목 화면 없이 바로 시작한다.
+ * - 장면은 `LEAD_SEC` 뒤 첫 박자가 시작하고, 박자 사이는 `GAP_SEC`, 마지막 박자 뒤는 `TAIL_SEC` 다. 박자의 `hold` 만큼 말 없이 더 머문다.
  * - 장면의 끝은 프레임에 맞춰 올린다. 장면마다 따로 찍어 이어 붙이므로(`segments.ts`) 길이가 프레임의 배수여야 한다.
  * - 박자의 show 에 없는 요소는 장면 시작에 나타난다. 부분만 나오는 요소는 처음 부분이 나올 때 틀이 나타나고,
  *   show 에 없는 부분은 틀과 함께 나타난다.
@@ -15,9 +15,9 @@ import { FPS } from './theme.ts';
  */
 
 export const COVER_SEC = 3;
-export const LEAD_SEC = 0.6;
-export const GAP_SEC = 0.35;
-export const TAIL_SEC = 0.9;
+export const LEAD_SEC = 0.35;
+export const GAP_SEC = 0.2;
+export const TAIL_SEC = 0.5;
 /** 나타남, 사라짐, 강조, 장면 바뀜이 움직이는 시간. 이 구간만 프레임을 새로 찍는다. */
 export const ANIM_SEC = 0.6;
 
@@ -40,6 +40,8 @@ export interface Cue {
 export interface SceneTime {
   readonly id: string;
   readonly heading: string | null;
+  /** 3D 장면(카메라가 늘 움직인다). */
+  readonly world: boolean;
   readonly start: number;
   readonly end: number;
   readonly beats: readonly BeatTime[];
@@ -58,13 +60,19 @@ export function buildTimeline(visual: EpisodeVisual, durations: readonly (readon
   if (durations.length !== visual.scenes.length) {
     throw new Error(`음성 길이 표의 장면 수(${durations.length})가 화면 설계(${visual.scenes.length})와 다릅니다.`);
   }
-  let t = COVER_SEC;
+  const cover = coverSec(visual);
+  let t = cover;
   const scenes = visual.scenes.map((scene, i) => {
     const s = sceneTime(scene, durations[i]!, t);
     t = s.end;
     return s;
   });
-  return { cover: { start: 0, end: COVER_SEC }, scenes, total: t };
+  return { cover: { start: 0, end: cover }, scenes, total: t };
+}
+
+/** 제목 화면의 길이. 3D 로 시작하는 영상은 첫 화면부터 눈을 붙잡도록 두지 않는다. */
+export function coverSec(visual: EpisodeVisual): number {
+  return visual.scenes[0]?.world == null ? COVER_SEC : 0;
 }
 
 /** 프레임에 맞춘 장면 끝. `start` 는 이미 프레임에 맞아 있다(소수 오차는 한 프레임으로 치지 않는다). */
@@ -78,7 +86,8 @@ function sceneTime(scene: VisualScene, speech: readonly number[], start: number)
   }
   let t = start + LEAD_SEC;
   const beats: BeatTime[] = speech.map((sec, i) => {
-    const b = { start: t, end: i === speech.length - 1 ? frameEnd(start, t + sec + TAIL_SEC) : t + sec + GAP_SEC, speech: sec };
+    const spoken = t + sec + (scene.beats[i]!.hold ?? 0);
+    const b = { start: t, end: i === speech.length - 1 ? frameEnd(start, spoken + TAIL_SEC) : spoken + GAP_SEC, speech: sec };
     t = b.end;
     return b;
   });
@@ -123,7 +132,7 @@ function sceneTime(scene: VisualScene, speech: readonly number[], start: number)
     const appear = firstShow.get(ref) ?? parent.appear;
     cues.set(ref, { appear, disappear: disappearOf(ref, appear), focus: focusOf(ref) });
   }
-  return { id: scene.id, heading: scene.heading, start, end, beats, cues };
+  return { id: scene.id, heading: scene.heading, world: scene.world != null, start, end, beats, cues };
 }
 
 /** 움직이는 구간들 [시작, 끝](겹침은 합치지 않는다). 프레임 찍기가 이 밖은 앞 프레임을 다시 쓴다. */
@@ -132,6 +141,9 @@ export function animationWindows(timeline: Timeline): [number, number][] {
   const add = (t: number) => out.push([t, t + ANIM_SEC]);
   for (const scene of timeline.scenes) {
     add(scene.start);
+    if (scene.world) {
+      out.push([scene.start, scene.end]);
+    }
     for (const cue of scene.cues.values()) {
       add(cue.appear);
       if (cue.disappear !== null) {

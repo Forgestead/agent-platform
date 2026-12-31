@@ -4,9 +4,10 @@ import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { EpisodeVisual } from '../api/visual.ts';
+import { withoutAssetDirs } from './assets.ts';
 import { buildPage, type CoverInfo } from './page.ts';
 import { FPS } from './theme.ts';
-import { buildTimeline, COVER_SEC, framesToCapture } from './timeline.ts';
+import { buildTimeline, COVER_SEC, coverSec, framesToCapture } from './timeline.ts';
 
 /**
  * 영상을 제목 화면과 장면마다의 조각으로 나눈다. 조각은 그 조각만의 쪽(HTML)으로 찍고 쪽의 해시로 캐시하므로, 한 장면을
@@ -17,7 +18,7 @@ import { buildTimeline, COVER_SEC, framesToCapture } from './timeline.ts';
  */
 
 /** 쪽에 드러나지 않는 것(찍는 화질, ffmpeg 인자, `__fit` 부르는 법)을 바꾸면 올린다. */
-export const SEGMENT_VERSION = 1;
+export const SEGMENT_VERSION = 2;
 
 export interface Segment {
   /** 캐시 파일 이름(쪽의 해시). */
@@ -36,7 +37,7 @@ export interface Segment {
 const NO_COVER: CoverInfo = { title: '', series: null, part: null };
 
 export function segmentsOf(visual: EpisodeVisual, durations: readonly (readonly number[])[], cover: CoverInfo): Segment[] {
-  const title = segment({ ...visual, scenes: [] }, [], cover, null);
+  const title = coverSec(visual) === 0 ? posterOf(visual, durations, cover) : segment({ ...visual, scenes: [] }, [], cover, null);
   const scenes = visual.scenes.map((scene, i) =>
     // 첫 장면 밑에는 제목 화면이, 나머지 장면 밑에는 앞 장면이 남아 있다
     i === 0
@@ -46,14 +47,31 @@ export function segmentsOf(visual: EpisodeVisual, durations: readonly (readonly 
   return [title, ...scenes];
 }
 
+/** 3D 로 시작하는 영상은 제목 화면이 없다. 첫 장면 위에 제목을 얹은 썸네일 바탕만 찍는다(프레임 0개). */
+function posterOf(visual: EpisodeVisual, durations: readonly (readonly number[])[], cover: CoverInfo): Segment {
+  const first = { ...visual, scenes: [visual.scenes[0]!] };
+  const timeline = buildTimeline(first, [durations[0]!]);
+  const beat = timeline.scenes[0]!.beats[0]!;
+  // 첫 샷이 자리를 잡은 때
+  const at = Math.min(beat.start + (beat.end - beat.start) * 0.6, timeline.total - 0.5);
+  const html = buildPage(first, timeline, cover, { from: at - 1 });
+  return { key: keyOf(0, html), html, from: 0, capture: [], sceneId: null, posterAt: at };
+}
+
+function keyOf(from: number, html: string): string {
+  return createHash('sha256')
+    .update(`${SEGMENT_VERSION}\n${from}\n${withoutAssetDirs(html)}`)
+    .digest('hex')
+    .slice(0, 24);
+}
+
 function segment(visual: EpisodeVisual, durations: readonly (readonly number[])[], cover: CoverInfo, sceneId: string | null): Segment {
   const timeline = buildTimeline(visual, durations);
   const html = buildPage(visual, timeline, cover);
   const plan = framesToCapture(timeline, FPS);
   const from = Math.round((timeline.scenes.at(-1)?.start ?? 0) * FPS);
-  const key = createHash('sha256').update(`${SEGMENT_VERSION}\n${from}\n${html}`).digest('hex').slice(0, 24);
   return {
-    key,
+    key: keyOf(from, html),
     html,
     from,
     capture: plan.slice(from).map((c, i) => i === 0 || c),
@@ -85,7 +103,7 @@ export class SegmentCache {
 
   /** 다시 쓸 수 있는 조각이면 남긴 것, 아니면 null. */
   async find(s: Segment): Promise<SegmentNote | null> {
-    if (!existsSync(this.video(s)) || (s.posterAt !== null && !existsSync(this.poster(s)))) {
+    if ((s.capture.length > 0 && !existsSync(this.video(s))) || (s.posterAt !== null && !existsSync(this.poster(s)))) {
       return null;
     }
     try {

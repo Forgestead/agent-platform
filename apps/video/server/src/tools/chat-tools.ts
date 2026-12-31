@@ -26,7 +26,7 @@ import { sceneSchema } from '../render/visual-schema.ts';
 import { formatSeconds } from '../stage/markdown.ts';
 import { CHARS_PER_SECOND, timeScript } from '../stage/reading-time.ts';
 import type { StageService } from '../stage/stage-service.ts';
-import { LENGTH_SLACK } from './lecture-tools.ts';
+import { LENGTH_RANGE, visualSeconds } from './lecture-tools.ts';
 import { checkRefs, checkTarget, guard, scriptSectionsOf, ToolInputError } from './tool-checks.ts';
 import { planSectionShape, sceneShape, scriptSectionShape, sectionId, text } from './video-tools.ts';
 
@@ -264,12 +264,14 @@ function episodeOf(ctx: ChatToolContext, number: number): EpisodeRow {
 /** 편 길이: 목표에서 벗어나 있고 이번 수정이 더 멀어지게 했을 때만 막는다(이미 벗어난 편의 다른 곳도 고칠 수 있게). */
 function lengthProblem(ctx: ChatToolContext, row: EpisodeRow & { visual: EpisodeVisual }, after: EpisodeVisual): string[] {
   const rate = ctx.projects.get(ctx.projectId).speechRate ?? CHARS_PER_SECOND;
-  const secondsOf = (v: EpisodeVisual) => countChars(v.scenes.flatMap((s) => s.beats.map((b) => b.say)).join('')) / rate;
+  const secondsOf = (v: EpisodeVisual) => visualSeconds(v, rate);
+  const now = secondsOf(after);
   const off = (v: EpisodeVisual) => Math.abs(secondsOf(v) - row.targetSec);
-  if (off(after) <= row.targetSec * LENGTH_SLACK || off(after) <= off(row.visual)) {
+  const inside = now >= row.targetSec * LENGTH_RANGE.min && now <= row.targetSec * LENGTH_RANGE.max;
+  if (inside || off(after) <= off(row.visual)) {
     return [];
   }
   return [
-    `내레이션이 어림 ${formatSeconds(Math.round(secondsOf(after)))}가 됩니다. 이 편의 목표 ${formatSeconds(row.targetSec)}에서 ±35% 안으로 맞추세요.`,
+    `영상이 어림 ${formatSeconds(Math.round(now))}가 됩니다. 이 편의 목표 ${formatSeconds(row.targetSec)}의 40~135% 안으로 맞추세요.`,
   ];
 }
