@@ -6,7 +6,7 @@ import { modelProblems } from './model-check.ts';
 /** 이보다 많으면 칸이 좁아 이름과 블록이 겹쳐 보인다. */
 const ROW_MAX = 6;
 
-export function worldProblems(scene: VisualScene): string[] {
+export function worldProblems(scene: VisualScene, reused = false): string[] {
   const world = scene.world ?? null;
   if (world === null) {
     return scene.beats.flatMap((b, i) =>
@@ -49,7 +49,7 @@ export function worldProblems(scene: VisualScene): string[] {
     if (scene.beats[0]!.shot == null) {
       out.push(`박자 1: 3D 장면의 첫 박자에는 shot 을 적으세요(${model.shots.map((s) => s.name).join(', ')}).`);
     }
-    return [...out, ...modelProblems(scene, model)];
+    return [...out, ...modelProblems(scene, model, reused)];
   }
   const shots = WORLD_SHOTS[world.kind];
   scene.beats.forEach((b, i) => {

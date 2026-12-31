@@ -77,7 +77,7 @@ function assemble(main: EpisodeVisual, scenes: z.infer<typeof shape.scenes>): { 
     return [{ id: `short-${i + 1}`, heading: null, world, elements: [], beats }];
   });
   const visual = { title: main.title, scenes: made };
-  return { visual, problems: problems.length > 0 ? problems : checkVisual(visual) };
+  return { visual, problems: problems.length > 0 ? problems : checkVisual(visual, true) };
 }
 
 /** 본편에서 길게 보인 움직임이 짧은 박자에 다 들어가지 않는 곳. */

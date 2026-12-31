@@ -18,7 +18,7 @@ const SAMPLES = 24;
 
 type Triple = readonly [Expr, Expr, Expr];
 
-export function modelProblems(scene: VisualScene, model: WorldModel): string[] {
+export function modelProblems(scene: VisualScene, model: WorldModel, reused = false): string[] {
   const out: string[] = [];
   const names = model.shots.map((s) => s.name);
   const shots = new Set(names);
@@ -59,7 +59,7 @@ export function modelProblems(scene: VisualScene, model: WorldModel): string[] {
     try {
       const run = compile(e, shots);
       const idle = [...String(e).matchAll(/(?:go|since)\(\s*([a-z][a-z0-9_]*)/g)].map((m) => m[1]!).find((s) => !used.has(s));
-      if (idle !== undefined) {
+      if (idle !== undefined && !reused) {
         out.push(`${where}: 「${String(e)}」이 가리키는 샷 ${idle} 을 쓰는 박자가 없어 일어나지 않습니다.`);
       }
       return run;

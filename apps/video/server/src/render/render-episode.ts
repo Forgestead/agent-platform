@@ -49,6 +49,7 @@ export async function renderEpisode(options: RenderOptions): Promise<RenderResul
     outDir,
     signal: options.signal,
     music: options.cover.music ?? null,
+    tall: options.cover.tall,
     onSpeech: (r) => options.onProgress?.('speech', r),
   });
   const audioPath = join(outDir, 'narration.wav');
