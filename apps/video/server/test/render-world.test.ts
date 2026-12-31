@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { bundledPackages } from '@forgestead/agent-core/product/notices.ts';
 import { afterAll, describe, expect, test } from 'bun:test';
 
 import type { EpisodeVisual } from '../src/api/visual.ts';
@@ -9,7 +10,7 @@ import { visualItems } from '../src/check/check-text.ts';
 import { visualGuide } from '../src/lecture/lecture-prompt.ts';
 import { segmentsOf } from '../src/render/segments.ts';
 import { buildSound, moods } from '../src/render/sound.ts';
-import { prepareStage } from '../src/render/stage-bundle.ts';
+import { buildStage, prepareStage } from '../src/render/stage-bundle.ts';
 import { buildTimeline, framesToCapture, LEAD_SEC, TAIL_SEC } from '../src/render/timeline.ts';
 import { checkVisual } from '../src/render/visual-check.ts';
 import { parseEpisodeVisual } from '../src/render/visual-schema.ts';
@@ -166,4 +167,9 @@ describe('소리', () => {
     const quiet = { sampleRate: rate, samples: new Int16Array(2000) };
     expect(tighten(quiet)).toBe(quiet);
   });
+});
+
+test('따로 묶는 3D 코드의 패키지도 서드파티 목록에 적힌다', async () => {
+  const { inputs } = await buildStage(tempDir());
+  expect(bundledPackages(inputs, process.cwd()).some((dir) => dir.endsWith('/three'))).toBe(true);
 });
