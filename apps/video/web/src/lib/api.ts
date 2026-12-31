@@ -21,6 +21,7 @@ import type {
 } from '@api/maintain.ts';
 import { PLATFORMS_PATH } from '@api/peers.ts';
 import type { PerformanceView } from '@api/performance.ts';
+import type { KitPart, PublishKitPatch, ThumbnailDesign } from '@api/publish-kit.ts';
 import type { ProjectScreen } from '@api/screens.ts';
 import type { FeedbackComment, Production, ProjectSettings, StageName } from '@api/stage-data.ts';
 import type { TopicView } from '@api/topic.ts';
@@ -277,6 +278,14 @@ export const api = {
   fixReview: (episodeId: number, findings: readonly number[]) =>
     call<JobView>('POST', `/api/episodes/${episodeId}/review/fix`, { findings }),
   acceptReview: (episodeId: number) => call<EpisodeView>('POST', `/api/episodes/${episodeId}/review/accept`),
+  /** 공개 준비의 후보를 만든다. `part` 만 다시 만들면 나머지는 그대로다. */
+  makeKit: (episodeId: number, part: KitPart) => call<JobView>('POST', `/api/episodes/${episodeId}/kit`, { part }),
+  patchKit: (episodeId: number, patch: PublishKitPatch) => call<EpisodeView>('PUT', `/api/episodes/${episodeId}/kit`, patch),
+  redrawThumbnail: (episodeId: number, index: number, design: ThumbnailDesign) =>
+    call<EpisodeView>('PUT', `/api/episodes/${episodeId}/kit/thumbnails/${index}`, design),
+  setKitImage: (episodeId: number, image: File) => call<EpisodeView>('PUT', `/api/episodes/${episodeId}/kit/image`, image),
+  /** 유튜브가 거절한 썸네일을 다시 넣는다. */
+  applyThumbnail: (episodeId: number) => call<{ error: string | null }>('POST', `/api/episodes/${episodeId}/thumbnail/apply`),
   renderEpisode: (episodeId: number) => call<JobView>('POST', `/api/episodes/${episodeId}/render`),
   uploadEpisode: (episodeId: number) => call<JobView>('POST', `/api/episodes/${episodeId}/upload`),
   setPrivacy: (video: VideoRef, privacy: Privacy) => call<unknown>('PUT', `${videoPath(video)}/privacy`, { privacy }),

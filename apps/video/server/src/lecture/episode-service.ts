@@ -6,7 +6,6 @@ import { and, asc, desc, eq, isNotNull } from 'drizzle-orm';
 
 import type { CheckFinding } from '../api/check.ts';
 import { EPISODE_BUSY, type EpisodeTopic, type EpisodeView } from '../api/lecture.ts';
-import type { KitPart, PublishKit } from '../api/publish-kit.ts';
 import { type ReviewFinding, reviewWaits } from '../api/review.ts';
 import type { PlanData, ScriptData } from '../api/stage-data.ts';
 import type { EpisodeVisual } from '../api/visual.ts';
@@ -17,33 +16,27 @@ import { activeJobsOf } from '../jobs/views.ts';
 import type { Chapter } from '../render/captions.ts';
 import { TransitionError } from '../stage/machine.ts';
 import type { StageService } from '../stage/stage-service.ts';
-import { type EpisodeCheckDeps, EpisodeChecks, jobTitle, settled, type WriteOptions } from './episode-checks.ts';
+import { jobTitle, settled, type WriteOptions } from './episode-checks.ts';
+import { EpisodePublish, type EpisodePublishDeps, type PublishJobInput } from './episode-publish.ts';
 import { episodeDir, episodeName, episodeView } from './episode-view.ts';
 
 /** 편 작업의 입력. 주제 나누기는 입력이 없다. */
-export interface EpisodeJobInput {
-  readonly episodeId: number;
+export interface EpisodeJobInput extends PublishJobInput {
   /** 지금 대본에서 고칠 지적(내용 검증). 없으면 새로 쓴다. */
   readonly fix?: readonly CheckFinding[];
   /** 지금 화면에서 고칠 지적(영상 검증). */
   readonly repair?: readonly ReviewFinding[];
   /** 사람이 영상을 만들라고 한 뒤다. 고친 화면을 다시 승인받지 않는다. */
   readonly approved?: true;
-  /** 앞 작업에 이어 자동으로 넣었다. 통합 화면의 배분이 막는 동안에는 줄에서 기다린다(`jobs/pace.ts`). */
-  readonly auto?: true;
-  /** 공개 준비에서 다시 만들 부분. 없으면 모두. */
-  readonly part?: KitPart;
 }
 
-export interface EpisodeDeps extends EpisodeCheckDeps {
+export interface EpisodeDeps extends EpisodePublishDeps {
   readonly jobs: JobStore;
   readonly assets: AssetService;
   /** 승인한 기획과 대본(영상 하나를 만드는 바탕). */
   readonly stages: Pick<StageService, 'approved'>;
   /** 도는 작업을 중단한다(채팅이 만드는 중인 편을 고칠 때 옛 화면의 렌더). */
   readonly abortJob: (id: number) => boolean;
-  /** 유튜브를 연결했는가(영상이 나온 뒤 자동 올리기). 없으면 자동으로 올리지 않는다. */
-  readonly youtubeReady?: () => boolean;
 }
 
 const LECTURE_KINDS: readonly string[] = ['TOPICS', 'EPISODE', 'REVIEW', 'RENDER', 'PUBLISH', 'UPLOAD'];
@@ -57,7 +50,7 @@ const VERIFYING: Readonly<Partial<Record<string, EpisodeRow['status']>>> = { CHE
  * 자동 진행 설정(`project.approveTopics`, `approveScripts`)이 꺼져 있으면 앞 작업이 끝날 때 다음 작업을 넣는다
  * (`afterTopics`, `afterWrite`, 처리기가 부른다).
  */
-export class EpisodeService extends EpisodeChecks {
+export class EpisodeService extends EpisodePublish {
   constructor(protected override readonly deps: EpisodeDeps) {
     super(deps);
   }
@@ -282,78 +275,6 @@ export class EpisodeService extends EpisodeChecks {
     this.assertNotBusy(this.uploadedRow(id));
   }
 
-  /** 영상이 나왔다: 유튜브를 연결했고 아직 올리지 않았으면 공개 준비를 만든다. */
-  afterVideo(id: number): void {
-    const row = this.get(id);
-    if ((this.deps.youtubeReady?.() ?? false) && row.youtubeId === null && row.kit === null) {
-      this.prepare(id, { auto: true });
-    }
-  }
-
-  /** 공개 준비(썸네일, 제목, 설명, 태그 후보) 작업을 넣는다. 일부만 다시 만들 때는 나머지를 그대로 둔다. */
-  prepare(id: number, { part = 'all', auto = false }: { readonly part?: KitPart; readonly auto?: boolean } = {}): Job {
-    const row = this.get(id);
-    if (row.videoSec === null) {
-      throw new TransitionError(`${episodeName(row)}은 아직 영상이 없습니다.`);
-    }
-    if (part === 'thumbnails' && row.ownFile !== null) {
-      throw new TransitionError('완성 파일을 넣은 영상은 썸네일을 직접 업로드하세요.');
-    }
-    this.assertNotBusy(row);
-    const job = this.deps.submit('PUBLISH', String(row.projectId), jobTitle(row, '공개 준비'), {
-      episodeId: id,
-      ...(row.kit === null || part === 'all' ? {} : { part }),
-      ...(auto ? { auto } : {}),
-    } satisfies EpisodeJobInput);
-    this.update(row, { status: 'PREPARING', jobId: job.id, error: null });
-    return job;
-  }
-
-  /** 공개 준비가 나왔다. 사람이 확인하지 않기로 했으면 첫 후보로 업로드한다(이미 올린 편은 다시 올리지 않는다). */
-  prepared(id: number, kit: PublishKit): void {
-    const row = this.get(id);
-    this.update(row, { status: 'RENDERED', kit, error: null });
-    const project = this.deps.projects.get(row.projectId);
-    if (project.autoUpload && !project.approvePublish && row.youtubeId === null && (this.deps.youtubeReady?.() ?? false)) {
-      this.upload(id, { auto: true });
-    }
-  }
-
-  /** 사람이 공개 준비를 고친다. 만드는 중이거나 업로드하는 중이면 409. */
-  editKit(id: number, change: (kit: PublishKit, row: EpisodeRow) => PublishKit): void {
-    const row = this.kitRow(id);
-    this.update(row, { kit: change(row.kit, row) });
-  }
-
-  /** 지금 고칠 수 있는 공개 준비. */
-  kitRow(id: number): EpisodeRow & { kit: PublishKit } {
-    const row = this.get(id);
-    this.assertNotBusy(row);
-    if (row.kit === null) {
-      throw new TransitionError('공개 준비를 먼저 만드세요.');
-    }
-    return row as EpisodeRow & { kit: PublishKit };
-  }
-
-  /** 유튜브 올리기 작업을 넣는다(다시 올리기도 같다: 새 영상이 생긴다). */
-  upload(id: number, { auto = false }: { readonly auto?: boolean } = {}): Job {
-    const row = this.get(id);
-    if (row.videoSec === null) {
-      throw new TransitionError(row.source === 'SCRIPT' ? '업로드할 영상이 아직 없습니다.' : `${row.number}편은 아직 영상이 없습니다.`);
-    }
-    if (EPISODE_BUSY.has(row.status)) {
-      throw new TransitionError(`${episodeName(row)} 작업이 아직 실행 중입니다.`);
-    }
-    // 업로드는 다른 작업과 나란히 돈다. 주제를 다시 나누면 편의 행이 바뀌어, 올라간 영상의 기록을 잃는다
-    this.assertNotSplitting(row.projectId);
-    const job = this.deps.submit('UPLOAD', String(row.projectId), jobTitle(row, '유튜브 업로드'), {
-      episodeId: id,
-      ...(auto ? { auto } : {}),
-    } satisfies EpisodeJobInput);
-    this.update(row, { status: 'UPLOADING', jobId: job.id, error: null });
-    return job;
-  }
-
   /**
    * 편 작업이 어떻게 끝났든(실패, 중단, 줄에서 중단) 편 상태를 맞춘다. 완료는 처리기가 이미 맞췄다.
    * 실패하면 화면 설계가 있으면 `WRITTEN` 으로 돌리지 않고 `FAILED` 와 이유를 남긴다(다시 하기 단추가 보인다).
@@ -395,7 +316,7 @@ export class EpisodeService extends EpisodeChecks {
   }
 
   /** 주제 나누기가 줄에 있거나 돈다면 409. `topicsJobId` 는 지금 끝나 가는 주제 나누기 작업(치지 않는다). */
-  private assertNotSplitting(projectId: number, topicsJobId: number | null = null): void {
+  protected assertNotSplitting(projectId: number, topicsJobId: number | null = null): void {
     const splitting = activeJobsOf(this.deps.jobs, projectId).some((j) => j.kind === 'TOPICS' && j.id !== topicsJobId);
     if (splitting) {
       throw new TransitionError('주제 나누기가 실행 중입니다. 끝난 뒤 다시 하세요.');

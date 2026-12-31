@@ -20,6 +20,7 @@ import { Channel } from '../screens/channel/Channel.tsx';
 import { Finish } from '../screens/finish/Finish.tsx';
 import { Lecture } from '../screens/lecture/Lecture.tsx';
 import { Materials } from '../screens/materials/Materials.tsx';
+import { Publish } from '../screens/publish/Publish.tsx';
 import { Settings } from '../screens/settings/Settings.tsx';
 import { ConfirmHost } from '../ui/confirm.tsx';
 import { Guard } from '../ui/Guard.tsx';
@@ -139,6 +140,8 @@ export function App() {
             <Materials detail={project.data} />
           ) : route.screen === 'finish' ? (
             <Finish detail={project.data} />
+          ) : route.screen === 'publish' ? (
+            <Publish detail={project.data} />
           ) : route.screen === 'topics' || route.screen === 'lecture' || route.screen === 'upload' ? (
             <Lecture detail={project.data} screen={route.screen} />
           ) : route.screen === 'plan' || route.screen === 'script' || route.screen === 'scenes' ? (

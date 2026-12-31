@@ -14,6 +14,8 @@ const NONE: LectureProgress = {
   topicsWaiting: false,
   scriptsWaiting: 0,
   checksWaiting: 0,
+  kitsWaiting: 0,
+  kitsFailed: 0,
 };
 const LOCKED = {
   plan: '자료나 설명을 업로드하면 열립니다.',
@@ -22,9 +24,10 @@ const LOCKED = {
   finish: '대본을 승인하면 열립니다.',
   topics: '노트를 업로드하면 열립니다.',
   lecture: '주제를 나누면 열립니다.',
+  publish: '영상이 하나 이상 완성되면 열립니다.',
   upload: '영상이 하나 이상 완성되면 열립니다.',
 };
-const OPEN = { plan: null, script: null, scenes: null, finish: null, topics: null, lecture: null, upload: null };
+const OPEN = { plan: null, script: null, scenes: null, finish: null, topics: null, lecture: null, publish: null, upload: null };
 
 function project(patch: Partial<ProjectSummary>): ProjectSummary {
   return {
@@ -46,7 +49,7 @@ const V1 = { version: 1, status: 'APPROVED' } as const;
 describe('단계 표시', () => {
   test('빈 프로젝트는 자료가 지금 할 일이고 나머지는 잠긴다', () => {
     const list = steps(project({}), 'video');
-    expect(list.map((s) => s.state)).toEqual(['cur', 'locked', 'locked', 'locked', 'locked']);
+    expect(list.map((s) => s.state)).toEqual(['cur', 'locked', 'locked', 'locked', 'locked', 'locked']);
     expect(entryScreen(project({}))).toBe('materials');
     // 안내는 처음 막힌 단계 하나만
     expect(lockNotice(list)).toBe('「기획」 단계는 자료나 설명을 업로드하면 열립니다.');
@@ -64,38 +67,48 @@ describe('단계 표시', () => {
       ['wait', '검토 대기'],
       ['locked', '잠김'],
       ['locked', '잠김'],
+      ['locked', '잠김'],
     ]);
     expect(entryScreen(p)).toBe('script');
   });
 
-  const approved = { briefs: 1, stages: { PLAN: V1, SCRIPT: V1, SCENES: null }, locks: { ...OPEN, upload: '영상 필요' } };
+  const approved = {
+    briefs: 1,
+    stages: { PLAN: V1, SCRIPT: V1, SCENES: null },
+    locks: { ...OPEN, publish: '영상 필요', upload: '영상 필요' },
+  };
   const last = (p: ProjectSummary) =>
     steps(p, 'video')
-      .slice(-2)
+      .slice(-3)
       .map((s) => [s.label, s.state, s.note]);
 
   test('대본을 승인하면 제작 방식을 고르고, 장면은 직접 촬영일 때만 거친다', () => {
     const p = project(approved);
     expect(last(p)).toEqual([
       ['제작', 'wait', '방식 선택'],
+      ['공개 준비', 'locked', '잠김'],
       ['업로드', 'locked', '잠김'],
     ]);
     expect(entryScreen(p)).toBe('finish');
     const shoot = project({ ...approved, production: 'SHOOT', stages: { PLAN: V1, SCRIPT: V1, SCENES: V1 } });
-    expect(steps(shoot, 'video').map((s) => s.label)).toEqual(['자료', '기획', '대본', '장면', '제작', '업로드']);
+    expect(steps(shoot, 'video').map((s) => s.label)).toEqual(['자료', '기획', '대본', '장면', '제작', '공개 준비', '업로드']);
     expect(last(shoot)[0]).toEqual(['제작', 'cur', '완성 파일 필요']);
   });
 
-  test('영상이 생기면 업로드로, 공개하면 모두 끝난 것이다', () => {
+  test('영상이 생기면 공개 준비로, 공개하면 모두 끝난 것이다', () => {
     const one = { ...NONE, episodes: 1, videos: 1 };
     const made = project({ ...approved, locks: OPEN, production: 'AI', lecture: one });
     expect(last(made)).toEqual([
       ['제작', 'done', '영상 완성'],
-      ['업로드', 'cur', '업로드 전'],
+      ['공개 준비', 'cur', '시작 전'],
+      ['업로드', 'idle', '업로드 전'],
     ]);
-    expect(entryScreen(made)).toBe('upload');
+    expect(entryScreen(made)).toBe('publish');
+    const at = (l: Partial<LectureProgress>) => last({ ...made, lecture: { ...one, ...l } })[1];
+    expect(at({ kitsWaiting: 1 })).toEqual(['공개 준비', 'wait', '확인할 일']);
+    expect(at({ kitsFailed: 1 })).toEqual(['공개 준비', 'err', '실패']);
     const uploaded = { ...made, lecture: { ...one, uploaded: 1 } };
-    expect(last(uploaded)[1]).toEqual(['업로드', 'wait', '공개 전']);
+    expect(last(uploaded)[2]).toEqual(['업로드', 'wait', '공개 전']);
     expect(steps({ ...made, lecture: { ...one, uploaded: 1, scheduled: 1 } }, 'video').at(-1)).toMatchObject({
       state: 'done',
       note: '공개 예약',

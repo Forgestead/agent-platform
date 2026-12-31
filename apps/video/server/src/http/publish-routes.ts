@@ -38,7 +38,7 @@ export function publishRoutes(s: Services): (app: Hono) => void {
       const { part } = await jsonBody(c.req.raw, PART);
       return c.json(jobView(s.episodes.prepare(pathId(c.req.param('id')), { part })), 202);
     });
-    app.patch('/api/episodes/:id/kit', async (c) => {
+    app.put('/api/episodes/:id/kit', async (c) => {
       const id = pathId(c.req.param('id'));
       patchKit(deps, id, await jsonBody(c.req.raw, PATCH));
       return c.json(view(id));

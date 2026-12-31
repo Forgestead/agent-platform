@@ -99,7 +99,7 @@ describe('공개 준비', () => {
     expect(req).toMatchObject({ permissionMode: 'dontAsk', resumeSessionId: null });
     expect(req.appendSystemPrompt).toContain('2. 꺼집니다');
 
-    const patched = await c.json('PATCH', `/api/episodes/${id}/kit`, {
+    const patched = await c.json('PUT', `/api/episodes/${id}/kit`, {
       thumbnail: 1,
       title: 1,
       titles: ['하나', ' 전원을  끄면 사라지는 이유 ', '셋'],
@@ -128,12 +128,12 @@ describe('공개 준비', () => {
 
   test('일부만 다시 만들면 나머지와 고친 것은 그대로다', async () => {
     const { drawn, id, view, c } = await setup();
-    await c.json('PATCH', `/api/episodes/${id}/kit`, { thumbnail: 2, title: 1, description: '고친 설명' });
+    await c.json('PUT', `/api/episodes/${id}/kit`, { thumbnail: 2, title: 1, description: '고친 설명' });
     const before = view().kit!;
     expect((await c.json('POST', `/api/episodes/${id}/kit`, { part: 'titles' })).status).toBe(202);
     expect(view().status).toBe('PREPARING');
     expect((await c.json('POST', `/api/episodes/${id}/upload`)).status).toBe(409);
-    expect((await c.json('PATCH', `/api/episodes/${id}/kit`, { title: 0 })).status).toBe(409);
+    expect((await c.json('PUT', `/api/episodes/${id}/kit`, { title: 0 })).status).toBe(409);
     await h.queue.idle();
     expect(view().kit).toMatchObject({ thumbnails: before.thumbnails, thumbnail: 2, title: 0, description: '고친 설명' });
     expect(view().kit!.titles[0]!.title).toEndWith('다시');
@@ -165,16 +165,16 @@ describe('공개 준비', () => {
     }
     expect(drawn).toHaveLength(4);
 
-    expect((await c.json('PATCH', `/api/episodes/${id}/kit`, { thumbnail: null })).status).toBe(400);
+    expect((await c.json('PUT', `/api/episodes/${id}/kit`, { thumbnail: null })).status).toBe(400);
     const image = (bytes: Uint8Array, type: string) =>
       c.handler(
         new Request(`${BASE}/api/episodes/${id}/kit/image`, {
           method: 'PUT',
-          headers: { Origin: ORIGIN, 'Content-Type': type },
+          headers: { Origin: ORIGIN, 'Content-Type': type, 'Content-Length': String(bytes.length) },
           body: new Uint8Array(bytes),
         }),
       );
-    expect((await image(new Uint8Array([1, 2, 3]), 'image/png')).status).toBe(400);
+    expect((await image(PNG, 'image/gif')).status).toBe(400);
     expect((await image(PNG, 'image/png')).status).toBe(200);
     expect(view().kit).toMatchObject({ thumbnail: null, ownImageUrl: expect.stringContaining('thumbnail-custom.png?v=') });
     h.episodes.upload(id);

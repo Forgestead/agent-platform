@@ -45,6 +45,7 @@ export function examples(screen: ProjectScreen): readonly string[] {
       return ['3번째 장면만 칠판에 그리는 화면으로 바꿔 줘', ...COMMON];
     case 'topics':
     case 'lecture':
+    case 'publish':
     case 'upload':
       return ['1편 2번째 장면에 예시를 하나 더 넣어 줘', ...COMMON];
     default:

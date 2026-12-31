@@ -5,14 +5,14 @@ import { api } from '../../lib/api.ts';
 import { courseOf } from '../../lib/lecture.ts';
 import { toastError } from '../../ui/toast.tsx';
 
-type SettingKey = 'approveTopics' | 'approveScripts' | 'checkContent' | 'checkVideo' | 'autoUpload' | 'course';
+type SettingKey = 'approveTopics' | 'approveScripts' | 'checkContent' | 'checkVideo' | 'approvePublish' | 'course';
 
 const LABELS: Readonly<Record<SettingKey, string>> = {
   approveTopics: '주제 승인',
   approveScripts: '대본 승인',
   checkContent: '내용 검증',
   checkVideo: '영상 검증',
-  autoUpload: '자동 업로드',
+  approvePublish: '업로드 전 확인',
   course: '과목 이름',
 };
 
@@ -43,10 +43,15 @@ export function SettingsCard({
       toastError(e);
     }
   };
-  const toggle = (key: Exclude<SettingKey, 'course'>, hint: string) => (
+  const toggle = (
+    key: Exclude<SettingKey, 'course'>,
+    hint: string,
+    checked = settings[key],
+    patch = (on: boolean): Partial<LectureSettings> => ({ [key]: on }),
+  ) => (
     <label key={key} className="row lec-toggle">
       <span className="sw">
-        <input type="checkbox" checked={settings[key]} onChange={(e) => void save({ [key]: e.target.checked })} />
+        <input type="checkbox" checked={checked} onChange={(e) => void save(patch(e.target.checked))} />
         <i />
       </span>
       <span>
@@ -69,7 +74,13 @@ export function SettingsCard({
         )}
       {show.includes('checkVideo') &&
         toggle('checkVideo', '영상을 만들기 전에 다른 에이전트가 장면마다 화면을 확인하고, 지적을 두 번까지 자동으로 반영합니다')}
-      {show.includes('autoUpload') && toggle('autoUpload', '영상이 완성되면 유튜브에 비공개로 업로드합니다(연결했을 때)')}
+      {show.includes('approvePublish') &&
+        toggle(
+          'approvePublish',
+          '썸네일, 제목, 설명을 확인하고 업로드합니다. 끄면 첫 후보로 바로 비공개 업로드합니다(유튜브를 연결했을 때)',
+          settings.approvePublish || !settings.autoUpload,
+          (on) => (on ? { approvePublish: true } : { approvePublish: false, autoUpload: true }),
+        )}
       {show.includes('course') && (
         <label className="fld">
           <span>{single ? '유튜브 재생목록' : `${LABELS.course}(유튜브 재생목록)`}</span>
