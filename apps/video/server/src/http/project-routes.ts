@@ -24,6 +24,7 @@ const SETTINGS = {
   category: z.string().nullable().optional(),
   targetSec: z.number().nullable().optional(),
   speechRate: z.number().nullable().optional(),
+  voice: z.string().nullable().optional(),
   tags: z.array(z.string()).optional(),
 };
 // `topicId` 를 주면 그 주제 후보로 만든다
@@ -57,7 +58,7 @@ export function projectRoutes(s: Services): (app: Hono) => void {
       // 준 칸만 고친다(이름, 분류, 목표 길이). 분류와 목표 길이는 null 로 지운다
       const patch = await jsonBody(c.req.raw, PATCH);
       if (Object.values(patch).every((v) => v === undefined)) {
-        throw new ParamError('고칠 것이 없습니다. name, category, targetSec, speechRate, tags 중 하나를 주세요.');
+        throw new ParamError('고칠 것이 없습니다. name, category, targetSec, speechRate, voice, tags 중 하나를 주세요.');
       }
       const before = s.projects.get(id).speechRate;
       const after = s.projects.update(id, patch as ProjectPatch).speechRate;

@@ -35,7 +35,7 @@ export interface LectureHandlerDeps {
   readonly runClaude: RunClaude;
   readonly renderEpisode: RenderEpisode;
   /** 지금 설정의 음성 엔진(화면에서 넣은 키가 먼저, 한 달 글자 수 한도가 걸려 있다). */
-  readonly speech: (charsPerSec: number) => SpeechEngine;
+  readonly speech: (charsPerSec: number, voice: string | null) => SpeechEngine;
 }
 
 /**
@@ -166,7 +166,7 @@ async function renderJob(deps: LectureHandlerDeps, job: Job, ctx: JobContext): P
       row.source === 'SCRIPT'
         ? { title: row.visual.title, series: project.course, part: null }
         : { title: row.visual.title, series: project.name, part: `${row.number}편` },
-    speech: deps.speech(project.speechRate ?? CHARS_PER_SECOND),
+    speech: deps.speech(project.speechRate ?? CHARS_PER_SECOND, project.voice),
     outDir: join(deps.projects.dirOf(row.projectId), episodeDir(row.number)),
     browserPath,
     ffmpegPath,

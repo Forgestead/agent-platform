@@ -94,6 +94,8 @@ export interface ProjectSummary {
   readonly targetSec: number | null;
   /** 말하기 속도(초당 글자, null 이면 기본 초당 7자). */
   readonly speechRate: number | null;
+  /** AI 목소리의 Google 이름(`VOICES`). null 이면 설정의 기본 목소리. */
+  readonly voice: string | null;
   /** 보드에서 프로젝트를 나누는 태그(붙인 순서). */
   readonly tags: readonly string[];
   /** 분류와 목표 길이를 지금 바꿀 수 없으면 이유(단계 작업이 줄에 있거나 도는 중). null 이면 바꿀 수 있다. */

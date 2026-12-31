@@ -25,6 +25,7 @@ import { shellRoutes } from './shell-routes.ts';
 import { stageRoutes } from './stage-routes.ts';
 import { systemRoutes } from './system-routes.ts';
 import { topicRoutes } from './topic-routes.ts';
+import { voiceRoutes } from './voice-routes.ts';
 import { youtubeRoutes } from './youtube-routes.ts';
 
 export type Handler = (req: Request) => Promise<Response>;
@@ -73,6 +74,7 @@ function createApp(s: Services, exit: (code: number) => void): Hono {
     chatRoutes(s),
     youtubeRoutes(s),
     settingsRoutes(s),
+    voiceRoutes(s),
     receiveRoutes(s),
     // 통합 틀이 읽는 소개서와 상태
     shellRoutes(
