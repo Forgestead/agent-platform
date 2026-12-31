@@ -34,6 +34,7 @@ function draw(x: Ctx, o: StageOverlay, t: number, start: number, end: number): v
   x.shadowColor = 'rgba(0,0,0,.8)';
   x.shadowBlur = 36;
   const leave = 1 - io((t - end) / 0.2);
+  shade(x, ex((t - start) / 0.4) * leave);
   if (o.kind === 'number') {
     number(x, o, t - start, leave);
   } else if (o.kind === 'label') {
@@ -41,6 +42,19 @@ function draw(x: Ctx, o: StageOverlay, t: number, start: number, end: number): v
   } else {
     punch(x, o, t - start, leave);
   }
+  x.restore();
+}
+
+/** 글 뒤를 어둡게 깔아, 밝은 조각이 지나가도 작은 글이 읽히게 한다. */
+function shade(x: Ctx, alpha: number): void {
+  const g = x.createLinearGradient(0, 640, 0, H);
+  g.addColorStop(0, 'rgba(2,4,10,0)');
+  g.addColorStop(0.45, `rgba(2,4,10,${0.6 * alpha})`);
+  g.addColorStop(1, `rgba(2,4,10,${0.78 * alpha})`);
+  x.save();
+  x.shadowColor = 'transparent';
+  x.fillStyle = g;
+  x.fillRect(0, 640, W, H - 640);
   x.restore();
 }
 

@@ -94,7 +94,8 @@ export function stageRuntime(): void {
       if (!visible) {
         continue;
       }
-      scene.section.style.opacity = String(ease((t - scene.start) / FADE));
+      // 제목 화면 없이 시작하는 첫 장면은 빈 화면에서 나타나지 않는다
+      scene.section.style.opacity = scene.start === 0 ? '1' : String(ease((t - scene.start) / FADE));
       if (scene.canvas !== null) {
         w.__stage!.draw(scene.id, t, scene.canvas);
       }
