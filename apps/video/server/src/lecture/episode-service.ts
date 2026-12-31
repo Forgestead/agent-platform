@@ -64,7 +64,8 @@ export class EpisodeService extends EpisodeRecords {
   }
 
   view(row: EpisodeRow): EpisodeView {
-    return episodeView(row, this.deps.checks.ofEpisode(row.id));
+    const uploadWaiting = row.status === 'UPLOADING' && row.jobId !== null && this.deps.jobs.find(row.jobId)?.status === 'QUEUED';
+    return episodeView(row, this.deps.checks.ofEpisode(row.id), uploadWaiting);
   }
 
   /** 주제 나누기를 시작한다. 정리 노트(설명 md, txt)가 하나는 있어야 하고, 강의 작업이 돌고 있으면 안 된다. */
@@ -353,6 +354,8 @@ export class EpisodeService extends EpisodeRecords {
     if (row.status === 'WRITING' || row.status === 'UPLOADING' || (row.status === 'RENDERING' && row.jobId !== renderJobId)) {
       throw new TransitionError(`${episodeName(row)} 작업이 아직 실행 중입니다.`);
     }
+    // 업로드는 다른 작업과 나란히 돈다. 주제를 다시 나누면 편의 행이 바뀌어, 올라간 영상의 기록을 잃는다
+    this.assertNotSplitting(row.projectId);
     const job = this.deps.submit('UPLOAD', String(row.projectId), jobTitle(row, '유튜브 업로드'), {
       episodeId: id,
       ...(auto ? { auto } : {}),
@@ -390,7 +393,12 @@ export class EpisodeService extends EpisodeRecords {
     if (row.status === 'WRITING' || row.status === 'CHECKING' || row.status === 'RENDERING' || row.status === 'UPLOADING') {
       throw new TransitionError(`${episodeName(row)} 작업이 아직 실행 중입니다.`);
     }
-    const splitting = activeJobsOf(this.deps.jobs, row.projectId).some((j) => j.kind === 'TOPICS' && j.id !== topicsJobId);
+    this.assertNotSplitting(row.projectId, topicsJobId);
+  }
+
+  /** 주제 나누기가 줄에 있거나 돈다면 409. `topicsJobId` 는 지금 끝나 가는 주제 나누기 작업(치지 않는다). */
+  private assertNotSplitting(projectId: number, topicsJobId: number | null = null): void {
+    const splitting = activeJobsOf(this.deps.jobs, projectId).some((j) => j.kind === 'TOPICS' && j.id !== topicsJobId);
     if (splitting) {
       throw new TransitionError('주제 나누기가 실행 중입니다. 끝난 뒤 다시 하세요.');
     }

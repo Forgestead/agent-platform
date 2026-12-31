@@ -168,6 +168,58 @@ describe('유튜브 올리기', () => {
     expect(google.find((c) => c.url.includes('/playlistItems'))).toHaveLength(2);
   });
 
+  test('업로드는 도는 대본 작업을 기다리지 않고, 앞선 업로드를 기다리는 동안은 대기 중이라고 알린다', async () => {
+    const writing = Promise.withResolvers<void>();
+    const sending = Promise.withResolvers<void>();
+    const google = fakeGoogle([]);
+    h = harness({
+      env,
+      start: true,
+      respond: () => writing.promise,
+      fetch: async (url, init) => {
+        if (init?.method === 'PUT' && url.startsWith('https://upload.example')) {
+          await sending.promise;
+        }
+        return google.fetch(url, init);
+      },
+    });
+    await connect();
+    const first = renderedEpisode();
+    const second = renderedEpisode();
+    const other = h.projects.create('다른 강의', { category: 'LECTURE' });
+    const [topic] = h.episodes.replaceTopics(other.id, [{ title: '편', goal: '목표', covers: ['1'], targetSec: 180 }]);
+    const script = h.episodes.write(topic!.id);
+    h.episodes.rendered(first.episodeId, 120);
+    h.episodes.rendered(second.episodeId, 120);
+
+    const seen = (id: number) => {
+      const { status, uploadWaiting } = h.episodes.view(h.episodes.get(id));
+      return { status, uploadWaiting };
+    };
+    expect(h.jobs.find(script.id)?.status).toBe('RUNNING');
+    expect(seen(first.episodeId)).toEqual({ status: 'UPLOADING', uploadWaiting: false });
+    expect(seen(second.episodeId)).toEqual({ status: 'UPLOADING', uploadWaiting: true });
+
+    sending.resolve();
+    await h.queue.idle('UPLOAD');
+    expect(h.jobs.find(script.id)?.status).toBe('RUNNING');
+    expect(seen(first.episodeId)).toEqual({ status: 'UPLOADED', uploadWaiting: false });
+    expect(seen(second.episodeId)).toEqual({ status: 'UPLOADED', uploadWaiting: false });
+    writing.resolve();
+    await h.queue.idle();
+  });
+
+  test('주제를 다시 나누는 동안에는 업로드를 받지 않는다(편의 행이 바뀌어 올린 기록을 잃는다)', async () => {
+    const google = fakeGoogle([]);
+    h = harness({ env, fetch: google.fetch });
+    const p = h.projects.create('강의', { category: 'LECTURE' });
+    const [row] = h.episodes.replaceTopics(p.id, [{ title: '편', goal: '목표', covers: ['1'], targetSec: 180 }]);
+    h.episodes.ownVideoSet(row!.id, 'own.mp4', 60);
+    h.queue.submit('TOPICS', String(p.id), '주제 나누기', {});
+    expect(() => h.episodes.upload(row!.id)).toThrow('주제 나누기');
+    expect(h.episodes.get(row!.id).status).toBe('RENDERED');
+  });
+
   test('큰 영상은 나눠 보내고, 유튜브가 받은 곳부터 이어 보낸다', async () => {
     const MB = 1024 * 1024;
     const ranges: (string | null)[] = [];

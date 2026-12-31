@@ -7,8 +7,8 @@ import {
   episodeActions,
   episodeBusy,
   episodeLabel,
-  episodeStatus,
   episodeTitle,
+  episodeTone,
   isSingle,
   type Lecture,
   needsLook,
@@ -78,7 +78,7 @@ export function EpisodeScreen({ project, id }: { readonly project: number; reado
   return (
     <>
       <Head title={found === undefined || isSingle(found) ? '영상' : `${found.number}편`} back={href('video', project)}>
-        {found !== undefined && <Badge tone={episodeStatus(found.status).tone}>{episodeLabel(found)}</Badge>}
+        {found !== undefined && <Badge tone={episodeTone(found)}>{episodeLabel(found)}</Badge>}
       </Head>
       <main>
         <Loaded from={poll}>

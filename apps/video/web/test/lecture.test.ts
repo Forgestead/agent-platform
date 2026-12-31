@@ -32,6 +32,7 @@ function ep(patch: Partial<EpisodeView>): EpisodeView {
     covers: [],
     targetSec: 600,
     status: 'PLANNED',
+    uploadWaiting: false,
     error: null,
     visual: null,
     check: null,
@@ -52,6 +53,11 @@ describe('편 단추', () => {
     for (const status of ['WRITING', 'RENDERING', 'UPLOADING'] as const) {
       expect(episodeActions(ep({ status, visual: VISUAL }), true)).toEqual([]);
     }
+  });
+
+  test('업로드 작업이 줄에서 기다리면 「업로드 중」이라고 적지 않는다', () => {
+    expect(statusLabel(ep({ status: 'UPLOADING', uploadWaiting: true }))).toBe('업로드 대기 중');
+    expect(statusLabel(ep({ status: 'UPLOADING' }))).toBe('업로드 중');
   });
 
   test('대본만 있으면 승인이 주 단추, 영상이 나오면 올리기(연결했을 때만)', () => {

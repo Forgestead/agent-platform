@@ -4,6 +4,7 @@ import {
   type EpisodeStatus,
   type EpisodeView,
   type SettingSource,
+  UPLOAD_WAITING_LABEL,
   type VideoNumbers,
 } from '@api/lecture.ts';
 
@@ -48,6 +49,9 @@ export function actionLabel(a: EpisodeAction, ep: EpisodeView): string {
 }
 
 export function statusLabel(ep: EpisodeView): string {
+  if (ep.uploadWaiting) {
+    return UPLOAD_WAITING_LABEL;
+  }
   return (ep.source === 'SCRIPT' ? SCRIPT_STATUS_LABELS[ep.status] : undefined) ?? EPISODE_STATUS_LABELS[ep.status];
 }
 

@@ -94,7 +94,7 @@ export function EpisodeCard({
       <div className="row lec-ep-head">
         {!single && <span className="lec-no">{ep.number}편</span>}
         <b className="lec-title">{ep.ownVideo ? ep.title : (ep.visual?.title ?? ep.title)}</b>
-        <span className={`badge ${STATUS_CLASS[ep.status]}`}>{statusLabel(ep)}</span>
+        <span className={`badge ${ep.uploadWaiting ? 'wait' : STATUS_CLASS[ep.status]}`}>{statusLabel(ep)}</span>
         {ep.ownVideo && <span className="badge gray">업로드한 파일</span>}
         {upload && ep.youtube !== null && <span className="badge gray">{privacyText(ep.youtube)}</span>}
       </div>

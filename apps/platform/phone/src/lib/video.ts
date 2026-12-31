@@ -89,6 +89,8 @@ export interface Episode {
   readonly goal: string;
   readonly targetSec: number;
   readonly status: string;
+  /** 업로드 작업이 아직 줄에서 기다린다. video 0.38.2 앞에는 없다 */
+  readonly uploadWaiting?: boolean;
   readonly error: string | null;
   readonly visual: {
     readonly title?: string;
@@ -255,7 +257,9 @@ const SINGLE_LABELS: Readonly<Partial<Record<string, string>>> = {
   render: '승인하고 영상 만들기',
   write: '화면 다시 구성',
 };
-export const episodeLabel = (e: Episode): string => (isSingle(e) ? SINGLE_LABELS[e.status] : undefined) ?? episodeStatus(e.status).label;
+export const episodeLabel = (e: Episode): string =>
+  e.uploadWaiting === true ? '업로드 대기 중' : ((isSingle(e) ? SINGLE_LABELS[e.status] : undefined) ?? episodeStatus(e.status).label);
+export const episodeTone = (e: Episode): Tone => (e.uploadWaiting === true ? 'wait' : episodeStatus(e.status).tone);
 /** 영상을 만들기 전에 사람이 볼 검증: 지적이 있거나 검증을 끝내지 못했다 */
 export const needsLook = (c: VideoCheck | null | undefined): boolean => c?.status === 'FOUND' || c?.status === 'FAILED';
 export const VERDICTS: Readonly<Record<string, string>> = { CONFLICT: '자료와 다름', UNSUPPORTED: '근거 없음', OVERSTATED: '과장' };
