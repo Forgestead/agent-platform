@@ -35,8 +35,9 @@ import { registerLectureHandlers, type RenderEpisode } from '../lecture/lecture-
 import { produceVideo } from '../lecture/production.ts';
 import { ProjectService } from '../project/project-service.ts';
 import { renderEpisode } from '../render/render-episode.ts';
-import { speechFor } from '../render/speech.ts';
+import { type SpeechEngine, speechFor } from '../render/speech.ts';
 import { TtsUsage } from '../render/tts-usage.ts';
+import { VoiceSamples } from '../render/voice-samples.ts';
 import { StageService } from '../stage/stage-service.ts';
 import { registerIdeaHandler } from '../topic/idea-handler.ts';
 import { TopicService } from '../topic/topic-service.ts';
@@ -89,6 +90,9 @@ export interface Services {
   readonly google: GoogleSettings;
   /** 목소리 종류마다 이번 달에 쓴 글자 수와 한도. */
   readonly ttsUsage: TtsUsage;
+  /** 지금 설정의 음성 엔진. `voice` 는 프로젝트에서 고른 목소리(null 이면 설정의 기본). */
+  readonly speech: (charsPerSec: number, voice: string | null) => SpeechEngine;
+  readonly voiceSamples: VoiceSamples;
   /** Google API 호출(유튜브, 목소리 시험). */
   readonly fetch: FetchLike;
   /** 위 막대 렌치 단추의 「플랫폼 관리」. */
@@ -205,6 +209,11 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     }
   });
 
+  const speech = (charsPerSec: number, voice: string | null): SpeechEngine => {
+    const base = google.tts();
+    const tts = { ...base, voice: voice ?? base.voice };
+    return speechFor(tts, charsPerSec, { meter: ttsUsage.meter(tts.voice), fetch: fetcher as typeof fetch });
+  };
   registerHandlers(queue, { config, jobs, projects, assets, stages, performance, runClaude: options.runClaude });
   registerLectureHandlers(queue, {
     config,
@@ -215,10 +224,7 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     performance,
     runClaude: options.runClaude,
     renderEpisode: options.renderEpisode ?? renderEpisode,
-    speech: (charsPerSec) => {
-      const tts = google.tts();
-      return speechFor(tts, charsPerSec, { meter: ttsUsage.meter(tts.voice), fetch: fetcher as typeof fetch });
-    },
+    speech,
   });
   registerCheckHandler(queue, { config, projects, assets, stages, episodes, checks, runClaude: options.runClaude });
   registerIdeaHandler(queue, { config, projects, episodes, topics, performance, runClaude: options.runClaude });
@@ -275,6 +281,8 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     performance,
     google,
     ttsUsage,
+    speech,
+    voiceSamples: new VoiceSamples(config.home),
     fetch: fetcher,
     maintain,
     program,

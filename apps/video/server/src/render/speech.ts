@@ -26,6 +26,18 @@ export function silentSpeech(charsPerSec: number = CHARS_PER_SECOND): SpeechEngi
   };
 }
 
+/**
+ * Google 목소리가 빠르기 1.0 에서 1초에 읽는 글자 수(공백 제외). Chirp 3 HD 한국어로 만든 강의 한 편을 잰 값(5.96)이다.
+ * 프로젝트의 말하기 속도(초당 글자)를 Google 의 빠르기로 바꿀 때 쓴다.
+ */
+export const GOOGLE_CHARS_PER_SECOND = 6;
+
+/** 초당 글자 수를 Google 의 빠르기(0.25~4.0)로 바꾼다. `scale` 은 `.env` 의 배율이다. */
+export function googleRate(charsPerSec: number, scale: number): number {
+  const rate = Math.round((charsPerSec / GOOGLE_CHARS_PER_SECOND) * scale * 100) / 100;
+  return Math.min(4, Math.max(0.25, rate));
+}
+
 /** 설정으로 고른 음성 엔진: Google 키가 있으면 Google TTS, 없으면 소리 없는 엔진. */
 export function speechFor(
   tts: TtsConfig,
@@ -34,5 +46,5 @@ export function speechFor(
 ): SpeechEngine {
   return tts.googleKey === null
     ? silentSpeech(charsPerSec)
-    : googleSpeech({ apiKey: tts.googleKey, voice: tts.voice, speakingRate: tts.rate, ...google });
+    : googleSpeech({ apiKey: tts.googleKey, voice: tts.voice, speakingRate: googleRate(charsPerSec, tts.rate), ...google });
 }

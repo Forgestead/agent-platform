@@ -15,6 +15,7 @@ import { CHARS_PER_SECOND } from '@api/reading.ts';
 import { CATEGORIES, type Category, CATEGORY_HINTS } from '@api/stage-data.ts';
 import type { TopicView } from '@api/topic.ts';
 import type { ProjectSummary } from '@api/types.ts';
+import { NEW_PROJECT_VOICE } from '@api/voices.ts';
 import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { api } from '../lib/api.ts';
@@ -33,6 +34,7 @@ import {
 import { go } from '../lib/router.ts';
 import { useLoad } from '../lib/use-load.ts';
 import { toast, toastError } from '../ui/toast.tsx';
+import { VoicePicker } from './VoicePicker.tsx';
 
 /**
  * 프로젝트 만들기와 설정 창(이름, 태그, 분류, 목표 길이). 확인 창(`ui/confirm.tsx`)과 같은 꼴의 dialog 하나를 셸에 두고,
@@ -126,6 +128,8 @@ function ProjectForm({ ask, onDone }: { readonly ask: Ask; readonly onDone: () =
   const [speech, setSpeech] = useState<SpeechChoice>(speechChoiceOf(before?.speechRate ?? null));
   const [speechCustom, setSpeechCustom] = useState(speech === 'custom' ? String(before?.speechRate ?? '') : '');
   const [speechError, setSpeechError] = useState<string | null>(null);
+  const [voice, setVoice] = useState<string | null>(before === null ? NEW_PROJECT_VOICE : before.voice);
+  const heard = speechOf(speech, speechCustom);
   const [tagText, setTagText] = useState((before?.tags ?? []).join(', '));
   const [tagError, setTagError] = useState<string | null>(null);
   const projects = useLoad(
@@ -167,6 +171,7 @@ function ProjectForm({ ask, onDone }: { readonly ask: Ask; readonly onDone: () =
           category,
           targetSec: target.targetSec,
           speechRate: rate.speechRate,
+          voice,
           tags: tags.tags,
           ...(topic === null ? {} : { topicId: topic.id }),
         });
@@ -182,6 +187,7 @@ function ProjectForm({ ask, onDone }: { readonly ask: Ask; readonly onDone: () =
         ...(target.targetSec !== before.targetSec ? { targetSec: target.targetSec } : {}),
         ...(tags.tags.join(',') !== before.tags.join(',') ? { tags: tags.tags } : {}),
         ...(rate.speechRate !== before.speechRate ? { speechRate: rate.speechRate } : {}),
+        ...(voice !== before.voice ? { voice } : {}),
       };
       if (Object.keys(patch).length > 0) {
         await api.updateProject(before.id, patch);
@@ -321,6 +327,12 @@ function ProjectForm({ ask, onDone }: { readonly ask: Ask; readonly onDone: () =
           {targetError ?? targetHint}
         </p>
       </fieldset>
+      <VoicePicker
+        voice={voice}
+        onChange={setVoice}
+        speechRate={heard.ok ? heard.speechRate : null}
+        withDefault={before !== null && before.voice === null}
+      />
       <fieldset className="fld" disabled={blocked !== null}>
         <legend className="lab">말하기 속도</legend>
         <div className="seg">
@@ -364,7 +376,7 @@ function ProjectForm({ ask, onDone }: { readonly ask: Ask; readonly onDone: () =
         )}
         <p id="pdlg-speech-hint" className={speechError === null ? 'hint' : 'hint bad'} role={speechError === null ? undefined : 'alert'}>
           {speechError ??
-            '내가 읽는 빠르기(공백 뺀 글자). 대본의 읽는 시간과 프롬프터에 적용됩니다. 바꾸면 기존 대본의 시간도 다시 계산합니다.'}
+            '공백을 뺀 글자 기준입니다. AI 목소리, 대본의 읽는 시간, 프롬프터에 적용됩니다. 바꾸면 기존 대본의 시간도 다시 계산합니다.'}
         </p>
       </fieldset>
       <div className="row">

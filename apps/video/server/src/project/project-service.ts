@@ -18,6 +18,7 @@ import {
   STAGES,
 } from '../api/stage-data.ts';
 import type { ProjectSummary } from '../api/types.ts';
+import { voiceInfo } from '../api/voices.ts';
 import { PROJECTS_DIR } from '../config/config.ts';
 import type { VideoDatabase } from '../db/open.ts';
 import { contentCheck, episode, project, type ProjectRow, question } from '../db/schema.ts';
@@ -38,6 +39,8 @@ export interface ProjectPatch extends Partial<ProjectSettings> {
   readonly name?: string;
   /** 말하기 속도(초당 글자, null 이면 기본). */
   readonly speechRate?: number | null;
+  /** AI 목소리(`VOICES` 의 이름, null 이면 설정의 기본). */
+  readonly voice?: string | null;
   /** 보드의 태그(통째로 바꾼다). */
   readonly tags?: readonly string[];
 }
@@ -63,9 +66,14 @@ export class ProjectService {
     const category = cleanCategory(settings.category ?? null);
     const targetSec = cleanTarget(settings.targetSec ?? null);
     const speechRate = cleanSpeechRate(settings.speechRate ?? null);
+    const voice = cleanVoice(settings.voice ?? null);
     const tags = checkTags(settings.tags ?? []);
     const row = this.deps.db.transaction((tx) => {
-      const inserted = tx.insert(project).values({ name: clean, folder: '', category, targetSec, speechRate, tags }).returning().get();
+      const inserted = tx
+        .insert(project)
+        .values({ name: clean, folder: '', category, targetSec, speechRate, voice, tags })
+        .returning()
+        .get();
       const folder = `${PROJECTS_DIR}/${inserted.id}`;
       return tx.update(project).set({ folder }).where(eq(project.id, inserted.id)).returning().get();
     });
@@ -155,6 +163,7 @@ export class ProjectService {
       category: row.category,
       targetSec: row.targetSec,
       speechRate: row.speechRate,
+      voice: row.voice,
       tags: row.tags,
       settingsBlocked: refusal(() => decideSettings(s)),
       reviewPending: reviewPending(s),
@@ -184,18 +193,20 @@ export class ProjectService {
     const category = patch.category === undefined ? row.category : cleanCategory(patch.category);
     const targetSec = patch.targetSec === undefined ? row.targetSec : cleanTarget(patch.targetSec);
     const speechRate = patch.speechRate === undefined ? row.speechRate : cleanSpeechRate(patch.speechRate);
+    // 목소리는 렌더링할 때만 읽으므로 단계 작업이 도는 중에도 바꿀 수 있다
+    const voice = patch.voice === undefined ? row.voice : cleanVoice(patch.voice);
     const tags = patch.tags === undefined ? row.tags : checkTags(patch.tags);
     // 말하기 속도도 설정이다: 대본 작업이 도는 중에 바꾸면 저장하는 판과 화면의 속도가 어긋난다
     const settingsChanged = category !== row.category || targetSec !== row.targetSec || speechRate !== row.speechRate;
     if (settingsChanged) {
       decideSettings(readSnapshot(this.deps.db, this.deps.jobs, id));
     }
-    if (!settingsChanged && name === row.name && JSON.stringify(tags) === JSON.stringify(row.tags)) {
+    if (!settingsChanged && voice === row.voice && name === row.name && JSON.stringify(tags) === JSON.stringify(row.tags)) {
       return row;
     }
     const updated = this.deps.db
       .update(project)
-      .set({ name, category, targetSec, speechRate, tags })
+      .set({ name, category, targetSec, speechRate, voice, tags })
       .where(eq(project.id, id))
       .returning()
       .get();
@@ -300,6 +311,13 @@ function cleanSpeechRate(value: number | null): number | null {
     throw new InputError(checked.reason);
   }
   return checked.rate;
+}
+
+export function cleanVoice(value: string | null): string | null {
+  if (value !== null && voiceInfo(value) === null) {
+    throw new InputError('목소리는 화면의 목록에서 고르세요.');
+  }
+  return value;
 }
 
 function checkTags(value: readonly string[]): readonly string[] {

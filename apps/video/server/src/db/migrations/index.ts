@@ -13,6 +13,7 @@ import m8 from './0008_one_flow.sql' with { type: 'text' };
 import m9 from './0009_content_check.sql' with { type: 'text' };
 import m10 from './0010_publish_and_performance.sql' with { type: 'text' };
 import m11 from './0011_tts_usage.sql' with { type: 'text' };
+import m12 from './0012_add_project_voice.sql' with { type: 'text' };
 
 /** 적용 순서대로. 이미 배포한 항목은 고치거나 지우지 않는다. */
 export const MIGRATIONS: readonly Migration[] = [
@@ -28,4 +29,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { tag: '0009_content_check', sql: m9 },
   { tag: '0010_publish_and_performance', sql: m10 },
   { tag: '0011_tts_usage', sql: m11 },
+  { tag: '0012_add_project_voice', sql: m12 },
 ];

@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { loadConfig } from '../src/config/config.ts';
 import { chunkText, DEFAULT_GOOGLE_VOICE, GOOGLE_TTS_URL, googleSpeech } from '../src/render/google-tts.ts';
-import { speechFor } from '../src/render/speech.ts';
+import { googleRate, speechFor } from '../src/render/speech.ts';
 import type { TtsMeter } from '../src/render/tts-usage.ts';
 import { encodeWav, pcmSeconds } from '../src/render/wav.ts';
 
@@ -89,6 +89,12 @@ describe('Google TTS 엔진', () => {
     expect(pcmSeconds(pcm)).toBe(calls);
   });
 
+  test('프로젝트의 말하기 속도가 Google 의 빠르기가 되고, 받는 범위를 넘지 않는다', () => {
+    expect([6, 7, 8.5].map((n) => googleRate(n, 1))).toEqual([1, 1.17, 1.42]);
+    expect(googleRate(7, 0.9)).toBe(1.05);
+    expect([googleRate(12, 4), googleRate(4, 0.25)]).toEqual([4, 0.25]);
+  });
+
   test('설정: 키가 있으면 Google, 없으면 소리 없는 엔진. 키는 자식 환경에서 빠진다', () => {
     const none = loadConfig({}, new Map(), '/tmp');
     expect(none.tts).toEqual({ googleKey: null, voice: DEFAULT_GOOGLE_VOICE, rate: 1 });
@@ -99,7 +105,7 @@ describe('Google TTS 엔진', () => {
       '/tmp',
     );
     expect(set.tts.rate).toBe(1);
-    expect(speechFor(set.tts, 7, { meter: FREE }).voiceKey).toBe('google:ko-KR-Chirp3-HD-Kore:1');
+    expect(speechFor(set.tts, 7, { meter: FREE }).voiceKey).toBe('google:ko-KR-Chirp3-HD-Kore:1.17');
     expect(secretKeys().map((k) => k.toLowerCase())).toContain('video_agent_google_tts_key');
   });
 });

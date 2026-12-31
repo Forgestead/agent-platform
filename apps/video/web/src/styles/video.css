@@ -178,6 +178,12 @@ dialog.confirm.pdlg .fld .custom { align-items: center; justify-content: flex-st
 .seg .opt:has(input:checked) { background: color-mix(in srgb, var(--accent) 75%, #000); color: #fff; font-weight: 700; }
 .seg .opt:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .fld:disabled .seg { opacity: .5; }
+.voices { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; }
+.voice { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.voice:has(input:checked) { border-color: var(--accent); }
+.voice label { flex: 1; display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.voice .hint { margin: 0; }
+.voice .btn { min-width: 64px; }
 .fld:disabled .opt, .fld:disabled .opt input { cursor: not-allowed; }
 
 /* ---------- 검토 막대(기획·대본·장면 공통) ---------- */

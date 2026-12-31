@@ -15,7 +15,7 @@ export function SettingsChips({ settings }: { readonly settings: ProjectSettings
       <span className={`chip set ${settings.targetSec === null ? 'none' : ''}`}>{targetLabel(settings.targetSec)}</span>
       {/* 말하기 속도는 정했을 때만(기본이면 칩을 더하지 않는다) */}
       {settings.speechRate !== undefined && settings.speechRate !== null && (
-        <span className="chip set" title="말하기 속도: 읽는 시간과 프롬프터의 빠르기">
+        <span className="chip set" title="말하기 속도: AI 목소리, 읽는 시간, 프롬프터의 빠르기">
           {speechLabel(settings.speechRate)}
         </span>
       )}
@@ -28,7 +28,11 @@ export function ProjectSettingsBar({ project }: { readonly project: ProjectSumma
   return (
     <div className="pset" role="group" aria-label="프로젝트 설정">
       <SettingsChips settings={project} />
-      <button className="btn sm" onClick={() => projectDialog.edit(project)} title="이름, 분류, 목표 길이, 말하기 속도를 수정합니다">
+      <button
+        className="btn sm"
+        onClick={() => projectDialog.edit(project)}
+        title="이름, 분류, 목표 길이, AI 목소리, 말하기 속도를 수정합니다"
+      >
         프로젝트 설정
       </button>
     </div>

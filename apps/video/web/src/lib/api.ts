@@ -39,6 +39,7 @@ import type {
   SystemStatus,
   UploadResult,
 } from '@api/types.ts';
+import type { VoicesView } from '@api/voices.ts';
 import { appUrl } from '@forgestead/contract/base.ts';
 
 import type { EditPayload } from './script-edit.ts';
@@ -124,6 +125,24 @@ async function text(path: string): Promise<string> {
   return res.text();
 }
 
+async function sample(body: { readonly voice: string | null; readonly speechRate: number | null }): Promise<Blob> {
+  let res: Response;
+  try {
+    res = await fetch(appUrl('/api/voices/sample'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, '서버에 연결하지 못했습니다. Video Agent가 실행 중인지 확인하세요.');
+  }
+  if (!res.ok) {
+    const data = (await res.json().catch(() => null)) as { result?: unknown } | null;
+    throw new ApiError(res.status, typeof data?.result === 'string' ? data.result : `요청이 실패했습니다(${res.status}).`, data);
+  }
+  return res.blob();
+}
+
 /** 유튜브의 영상 하나: 이 플랫폼에서 올렸으면 편 번호(id), 유튜브에서 직접 올렸으면 유튜브 영상 id. */
 export type VideoRef = number | string;
 
@@ -133,6 +152,7 @@ const videoPath = (video: VideoRef) =>
 /** 분류, 목표 길이 말고 프로젝트에 정하는 것. */
 interface ProjectExtras {
   readonly speechRate?: number | null;
+  readonly voice?: string | null;
   readonly tags?: readonly string[];
   /** 이 주제 후보로 만든다(만들 때만). */
   readonly topicId?: number;
@@ -154,6 +174,10 @@ export const api = {
     abort: (id: number) => call<ActionResult>('POST', `/api/maintain/${id}/abort`),
     push: () => call<ActionResult>('POST', '/api/maintain/push'),
   },
+
+  /** 고를 수 있는 AI 목소리의 상태와 샘플(WAV). */
+  voices: () => call<VoicesView>('GET', '/api/voices'),
+  voiceSample: (voice: string | null, speechRate: number | null) => sample({ voice, speechRate }),
 
   projects: () => call<ProjectSummary[]>('GET', '/api/projects'),
   project: (id: number) => call<ProjectDetail>('GET', `/api/projects/${id}`),
