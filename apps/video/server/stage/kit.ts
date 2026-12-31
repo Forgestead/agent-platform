@@ -150,7 +150,7 @@ export function circuit(line: string, pad: string): T.CanvasTexture {
 }
 
 /** 글을 적은 판. 자리에 맞게 글자를 줄인다. */
-export function textPlane(text: string, w: number, h: number, options: { color?: string; weight?: number } = {}): T.Mesh {
+export function textPlane(text: string, w: number, h: number, options: { color?: string; weight?: number; plate?: boolean } = {}): T.Mesh {
   const px = 160;
   const cw = Math.round((w / h) * px);
   const map = texture(cw, px, (x) => {
@@ -163,14 +163,36 @@ export function textPlane(text: string, w: number, h: number, options: { color?:
     }
     x.textAlign = 'center';
     x.textBaseline = 'middle';
+    if (options.plate === true) {
+      const half = Math.min(cw / 2, x.measureText(text).width / 2 + size * 0.34);
+      x.fillStyle = 'rgba(4,7,14,.92)';
+      x.beginPath();
+      x.roundRect(cw / 2 - half, 6, half * 2, px - 12, 30);
+      x.fill();
+    }
     x.fillStyle = options.color ?? '#fff';
-    x.fillText(text, cw / 2, px / 2);
+    x.fillText(text, cw / 2, px / 2 + 4);
   });
   return new T.Mesh(
     new T.PlaneGeometry(w, h),
     // 흰 글이 번져 흐려지지 않게 번짐이 시작되는 밝기 아래로 둔다
     new T.MeshBasicMaterial({ map, color: '#d6d6d6', transparent: true, depthWrite: false, toneMapped: false, side: T.DoubleSide }),
   );
+}
+
+/** 장치의 이름. 어두운 판을 깔고 늘 앞에 그려, 핀 무늬나 빛나는 테두리나 다른 장치에 묻히지 않게 한다. */
+export function labelPlane(text: string, w: number, h: number, options: { color?: string; weight?: number } = {}): T.Mesh {
+  const mesh = textPlane(text, w, h, { ...options, plate: true });
+  (mesh.material as T.MeshBasicMaterial).depthTest = false;
+  mesh.renderOrder = 5;
+  return mesh;
+}
+
+/** 이름을 카메라 쪽으로 돌린다. 위에서 내려다볼 때도 납작해지지 않게 고개도 든다. */
+export function faceCamera(o: T.Object3D, camera: T.PerspectiveCamera): void {
+  const d = camera.position.clone().sub(o.position);
+  o.rotation.order = 'YXZ';
+  o.rotation.set(-Math.atan2(d.y, Math.hypot(d.x, d.z)) * 0.9, Math.atan2(d.x, Math.hypot(d.y, d.z)) * 0.85, 0);
 }
 
 export type Vec = readonly [number, number, number];

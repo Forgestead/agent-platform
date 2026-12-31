@@ -5,9 +5,11 @@ import {
   circuit,
   clamp,
   ex,
+  faceCamera,
   glow,
   instanced,
   io,
+  labelPlane,
   lerp,
   metal,
   type Pose,
@@ -81,9 +83,14 @@ export const nodes: MakeWorld = (data) => {
     pose([lerp(-0.42, 0.3, k) * far, center + 2.4 - k * 0.7, far * lerp(1, 0.94, k)], [0, center - 1.7, 0], 46);
   const close = (i: number | null): Move => {
     const p = parts[clamp(i ?? 0, 0, parts.length - 1)]!.at;
+    // 아래 3분의 1은 얹는 글의 자리다. 이름이 그 위에 오고 쌓은 블록의 꼭대기까지 들어오게 물러난다
+    const high = data.layout === 'stack' ? 2 : tall;
+    const half = Math.max(4.6, (high + 1.8) / 1.15);
+    const back = half / Math.tan((24 * Math.PI) / 180);
+    const look = p.y + half * 0.32 - 1.6;
     return [
-      [1.1, pose([p.x - 4, p.y + 2.9, p.z + 9.4], [p.x, p.y + 1.6, p.z], 48, -0.03)],
-      ['end', pose([p.x + 2.6, p.y + 2.3, p.z + 7.8], [p.x, p.y + 1.5, p.z], 46, 0.03)],
+      [1.1, pose([p.x - 4, p.y + 2.9, p.z + back], [p.x, look, p.z], 48, -0.03)],
+      ['end', pose([p.x + 2.6, p.y + 2.4, p.z + back * 0.9], [p.x, look, p.z], 48, 0.03)],
     ];
   };
   const everything: Move = [
@@ -153,10 +160,10 @@ function addPart(scene: T.Scene, data: StageScene, item: StageItem, at: T.Vector
   const rims = body(group, item);
   const side = data.layout === 'stack';
   const text = new T.Group();
-  const name = textPlane(item.label, 4.4, 0.8);
+  const name = labelPlane(item.label, 4.4, 0.8);
   text.add(name);
   if (item.sub !== '') {
-    const sub = textPlane(item.sub, 4.4, 0.5, { color: item.color, weight: 600 });
+    const sub = labelPlane(item.sub, 4.4, 0.5, { color: item.color, weight: 600 });
     sub.position.y = -0.62;
     text.add(sub);
   }
@@ -231,7 +238,7 @@ function framePart(p: Part, index: number, clock: Clock, data: StageScene, camer
   const appear = ex((t - data.start - index * 0.09) / 0.7);
   p.group.position.y = p.at.y - (1 - appear) * 3;
   p.group.scale.setScalar(0.4 + 0.6 * appear);
-  p.text.rotation.y = Math.atan2(camera.position.x - p.text.position.x, camera.position.z - p.text.position.z) * 0.8;
+  faceCamera(p.text, camera);
   p.text.visible = appear > 0.5;
 
   const failed = since(`fail:${index}`);

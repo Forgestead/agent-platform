@@ -39,18 +39,18 @@ export const stream: MakeWorld = (data) => {
         const z = -(DEPTH - ((far + rnd(i * 5) * DEPTH) % DEPTH));
         put(cubes, i, Math.cos(a) * r, Math.sin(a) * r * 0.7, z, { sx: 0.4 + 1.2 * rnd(i * 7), rx: t * rnd(i) + i, ry: t * 0.7 + i });
         const on = rnd(i + Math.floor(t * 3 + rnd(i) * 9) * 11) > 0.35 ? 1 : 0.2;
-        tint(cubes, i, rnd(i * 13) > 0.85 ? other : data.color, (0.5 + 1.1 * rnd(i * 19) + 5 * flash) * on);
+        tint(cubes, i, rnd(i * 13) > 0.85 ? other : data.color, (0.5 + 1.1 * rnd(i * 19) + 2 * flash) * on);
       }
       for (let i = 0; i < LINES; i++) {
         const a = rnd(i * 23) * Math.PI * 2;
         const r = 3.5 + 9 * rnd(i * 29);
         const z = -(DEPTH - ((far * 1.7 + rnd(i * 31) * DEPTH) % DEPTH));
         put(lines, i, Math.cos(a) * r, Math.sin(a) * r * 0.7, z, { sx: 1, sy: 1, sz: 1 + 2 * rnd(i) });
-        tint(lines, i, data.color, 1.5 + 3 * flash);
+        tint(lines, i, data.color, 1.5 + 1.2 * flash);
       }
-      core.scale.setScalar(1 + 0.1 * Math.sin(t * 2.4) + 8 * flash);
+      core.scale.setScalar(1 + 0.1 * Math.sin(t * 2.4) + 4 * flash);
       touch(cubes, lines);
-      return 0.65 + 0.7 * flash;
+      return 0.65 + 0.2 * flash;
     },
   };
 };

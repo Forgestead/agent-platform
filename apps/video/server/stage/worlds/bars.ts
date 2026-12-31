@@ -4,9 +4,11 @@ import {
   circuit,
   clamp,
   ex,
+  faceCamera,
   glow,
   instanced,
   io,
+  labelPlane,
   lerp,
   metal,
   type Pose,
@@ -51,9 +53,10 @@ export const bars: MakeWorld = (data) => {
     const height = Math.max(0.12, (item.value / most) * TALL);
     const core = new T.Mesh(new T.BoxGeometry(2, 1, 2), metal('#10182a', 0.4, 0.25, { emissive: item.color, emissiveIntensity: 0.22 }));
     const cap = new T.Mesh(new T.BoxGeometry(2.1, 0.09, 2.1), glow(item.color, 2.6));
-    const name = textPlane(item.label, 4, 0.75);
+    const name = labelPlane(item.label, 4, 0.75);
     name.position.set(x, 0.45, 3.8);
-    const value = textPlane(item.display === '' ? item.value.toLocaleString('en-US') : item.display, 4, 0.95, { color: item.color });
+    // 적는 값을 주지 않았으면 높이만 보여 준다. 견주려고 정한 높이를 사실처럼 적지 않는다
+    const value = textPlane(item.display, 4, 0.95, { color: item.color });
     const lamp = new T.PointLight(item.color, 30, 12, 1.6);
     core.position.x = cap.position.x = value.position.x = lamp.position.x = x;
     scene.add(core, cap, name, value, lamp);
@@ -69,9 +72,13 @@ export const bars: MakeWorld = (data) => {
     move(shot, target) {
       if (shot === 'item') {
         const c = columns[clamp(target ?? 0, 0, columns.length - 1)]!;
+        // 아래 3분의 1은 얹는 글의 자리다. 그 위에 이름부터 꼭대기의 값까지 다 들어오게 물러난다
+        const half = Math.max(4, (c.height + 2.6) / 1.15);
+        const back = half / Math.tan((26 * Math.PI) / 180) + 1.5;
+        const look = half * 0.3;
         return [
-          [1.1, pose([c.x - 3.4, c.height * 0.5 + 1.2, 8], [c.x, c.height * 0.62 + 0.4, 0], 54, -0.06)],
-          ['end', pose([c.x + 2.4, c.height + 1.6, 7.4], [c.x, c.height * 0.8 + 0.2, 0], 52, 0.04)],
+          [1.1, pose([c.x - back * 0.34, look + 1.6, back], [c.x, look, 0], 52, -0.05)],
+          ['end', pose([c.x + back * 0.24, look + 2.4, back * 0.93], [c.x, look, 0], 52, 0.03)],
         ];
       }
       if (shot === 'top') {
@@ -96,9 +103,8 @@ export const bars: MakeWorld = (data) => {
         c.lamp.position.set(c.x, h + 1, 2);
         c.lamp.intensity = 26 * k + 6 * Math.sin(t * 3 + i) * k;
         c.value.visible = k > 0.1;
-        for (const text of [c.name, c.value]) {
-          text.rotation.y = Math.atan2(camera.position.x - c.x, camera.position.z) * 0.8;
-        }
+        faceCamera(c.name, camera);
+        faceCamera(c.value, camera);
       });
       for (let i = 0; i < DUST; i++) {
         put(dust, i, (rnd(i) - 0.5) * 50, (rnd(i * 3) * 14 + t * (0.5 + rnd(i))) % 14, (rnd(i * 7) - 0.5) * 40, { sx: 0.6 + rnd(i * 9) });
