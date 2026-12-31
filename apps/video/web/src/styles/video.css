@@ -183,6 +183,7 @@ dialog.confirm.pdlg .fld .custom { align-items: center; justify-content: flex-st
 .voice:has(input:checked) { border-color: var(--accent); }
 .voice label { flex: 1; display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .voice .hint { margin: 0; }
+.swatch { flex: none; display: inline-block; width: 26px; height: 12px; border-radius: 6px; border: 1px solid var(--line); }
 .voice .btn { min-width: 64px; }
 .fld:disabled .opt, .fld:disabled .opt input { cursor: not-allowed; }
 
@@ -255,7 +256,7 @@ dialog.confirm.docdlg[open] { display: flex; flex-direction: column; gap: 12px; 
 .meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
 .msgs { display: flex; flex-direction: column; gap: 8px; }
 .sections { display: flex; flex-direction: column; gap: 10px; }
-.swatch { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.swatch { flex: none; display: inline-block; width: 10px; height: 10px; border-radius: 3px; flex: none; }
 .refs { display: flex; flex-wrap: wrap; gap: 6px; }
 .refs a.chip { height: 24px; font-size: 12px; font-weight: 500; }
 /* 얇은 나눔 막대(구성 비율): 8px, 둥근 끝, 조각 사이 2px 바탕색 틈. 글은 아래 목록이 맡는다 */

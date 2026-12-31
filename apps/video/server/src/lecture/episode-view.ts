@@ -29,10 +29,15 @@ export function youtubeUrl(videoId: string): string {
 }
 
 /** 제목 화면과 썸네일에 적는 것. 영상 하나면 묶음 이름과 편 번호가 없다. */
-export function coverOf(row: EpisodeRow, visual: EpisodeVisual, project: Pick<ProjectRow, 'name' | 'course'>): CoverInfo {
+export function coverOf(
+  row: EpisodeRow,
+  visual: EpisodeVisual,
+  project: Pick<ProjectRow, 'name' | 'course' | 'look' | 'music'>,
+): CoverInfo {
+  const style = { look: project.look, music: project.music };
   return row.source === 'SCRIPT'
-    ? { title: visual.title, series: project.course, part: null }
-    : { title: visual.title, series: project.name, part: `${row.number}편` };
+    ? { title: visual.title, series: project.course, part: null, ...style }
+    : { title: visual.title, series: project.name, part: `${row.number}편`, ...style };
 }
 
 /** 지적의 정지 화면을 그림 주소로 바꾼다. 같은 이름으로 다시 찍으므로 검증 번호를 붙여 옛 그림이 보이지 않게 한다. */

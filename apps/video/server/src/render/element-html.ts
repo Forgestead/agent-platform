@@ -1,8 +1,8 @@
 import katex from 'katex';
 
-import type { ChartElement, GridElement, VisualElement, VisualScene } from '../api/visual.ts';
+import { type ChartElement, type GridElement, TONES, type VisualElement, type VisualScene } from '../api/visual.ts';
 import { edgePoint, gridBody, refRect } from './geometry.ts';
-import { CELL_PX, FONT_CELLS, TONE_COLORS } from './theme.ts';
+import { CELL_PX, FONT_CELLS, toneVar } from './theme.ts';
 
 /**
  * 요소 하나를 장면 쪽의 HTML 로 바꾼다. 나타남, 강조를 받는 마디에는 `data-cues`(자기와 부모 참조, 쉼표)를 단다.
@@ -48,7 +48,7 @@ export function elementHtml(el: VisualElement): string {
     case 'box':
       return placed(
         el,
-        `<div class="box s-${el.shape}" style="--tone:${TONE_COLORS[el.tone]}"><div class="fit"><div class="label">${inline(el.label)}</div>` +
+        `<div class="box s-${el.shape}" style="--tone:${toneVar(el.tone)}"><div class="fit"><div class="label">${inline(el.label)}</div>` +
           (el.sub === null ? '' : `<div class="sub">${inline(el.sub)}</div>`) +
           '</div></div>',
         ' focusable',
@@ -99,7 +99,7 @@ function gridHtml(el: GridElement): string {
       const refs = [el.id, `${el.id}.r${r + 1}`, `${el.id}.c${c + 1}`, `${el.id}.r${r + 1}c${c + 1}`];
       out.push(
         `<div class="gcell focusable" ${cues(...refs)} style="left:${left + cw * c}px;top:${top + ch * r}px;width:${cw}px;height:${ch}px;` +
-          `${tone === null ? '' : `--tone:${TONE_COLORS[tone]}`}"><span>${inline(cell)}</span></div>`,
+          `${tone === null ? '' : `--tone:${toneVar(tone)}`}"><span>${inline(cell)}</span></div>`,
       );
     });
   });
@@ -129,7 +129,7 @@ function chartSvg(el: ChartElement): string {
   });
   const bw = (slot * 0.7) / el.series.length;
   el.series.forEach((s, k) => {
-    const color = TONE_COLORS[s.tone];
+    const color = toneVar(s.tone);
     const g: string[] = [];
     if (el.chart === 'bar') {
       s.values.forEach((v, i) => {
@@ -152,7 +152,7 @@ function chartSvg(el: ChartElement): string {
     let x = pad.l;
     el.series.forEach((s, k) => {
       parts.push(
-        `<g ${cues(el.id, `${el.id}.s${k + 1}`)}><rect x="${x}" y="8" width="20" height="20" rx="4" fill="${TONE_COLORS[s.tone]}"/>` +
+        `<g ${cues(el.id, `${el.id}.s${k + 1}`)}><rect x="${x}" y="8" width="20" height="20" rx="4" fill="${toneVar(s.tone)}"/>` +
           `<text class="tick" x="${x + 30}" y="26">${escapeHtml(s.name)}</text></g>`,
       );
       x += 60 + s.name.length * 26;
@@ -179,7 +179,7 @@ export function arrowsSvg(scene: VisualScene): string {
     }
     const p = edgePoint(a, b);
     const q = edgePoint(b, a, 0.14);
-    const color = TONE_COLORS[el.tone];
+    const color = toneVar(el.tone);
     const [x1, y1, x2, y2] = [p.x, p.y, q.x, q.y].map((v) => Math.round(v * CELL_PX * 10) / 10);
     out.push(
       `<g class="arrow" ${cues(el.id)} style="--tone:${color}">` +
@@ -191,11 +191,9 @@ export function arrowsSvg(scene: VisualScene): string {
     );
   }
   // 쪽에 장면이 둘 실리므로 장면마다 이름을 달리한다. 같으면 숨은 장면의 것을 가리켜 머리가 그려지지 않는다
-  const markers = Object.entries(TONE_COLORS)
-    .map(
-      ([tone, color]) =>
-        `<marker id="head-${scene.id}-${tone}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="${color}"/></marker>`,
-    )
-    .join('');
+  const markers = TONES.map(
+    (tone) =>
+      `<marker id="head-${scene.id}-${tone}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="${toneVar(tone)}"/></marker>`,
+  ).join('');
   return `<svg class="arrows" viewBox="0 0 1920 1080"><defs>${markers}</defs>${out.join('')}</svg>`;
 }

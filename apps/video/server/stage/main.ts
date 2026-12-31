@@ -76,6 +76,17 @@ function draw(id: string, t: number, canvas: HTMLCanvasElement): void {
     }
     x.globalAlpha = 1;
   }
+  if (s.data.grade !== null) {
+    const g = x.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, s.data.grade[0]);
+    g.addColorStop(1, s.data.grade[1]);
+    x.globalCompositeOperation = 'soft-light';
+    x.globalAlpha = 0.42;
+    x.fillStyle = g;
+    x.fillRect(0, 0, W, H);
+    x.globalAlpha = 1;
+    x.globalCompositeOperation = 'source-over';
+  }
   vignette(x);
   last = { world: s.world, over: drawOverlays(x, s.data, t) };
   for (const at of s.impacts) {
@@ -92,6 +103,10 @@ async function prepare(): Promise<void> {
   await Promise.all([600, 700, 800].map((w) => document.fonts.load(`${w} 40px Pretendard`, '가A')));
   for (const [id, data] of Object.entries(page.__WORLDS)) {
     const world = WORLDS[data.kind](data);
+    if (data.sky !== null) {
+      world.scene.background = new T.Color(data.sky);
+      world.scene.fog?.color.set(data.sky);
+    }
     const at = events(data);
     const impacts = [...new Set([...at].filter(([name]) => IMPACTS.has(actOf(data.model, name))).map(([, when]) => when))];
     scenes.set(id, { data, world, keys: cameraKeys(data, world), events: at, impacts });

@@ -1,6 +1,8 @@
 import { actOf, EVENT_DELAY } from '../../stage/data.ts';
+import { FIRST_MUSIC, type MusicName } from '../api/looks.ts';
 import type { EpisodeVisual } from '../api/visual.ts';
-import { bass, bell, boom, drums, Mix, MIX_RATE, motor, ping, powerDown, random, tick, whoosh } from './synth.ts';
+import { addMusic } from './music.ts';
+import { boom, Mix, MIX_RATE, motor, ping, powerDown, random, tick, whoosh } from './synth.ts';
 import type { Timeline } from './timeline.ts';
 import type { Pcm } from './wav.ts';
 
@@ -9,10 +11,6 @@ import type { Pcm } from './wav.ts';
  * 말하는 동안에는 음악을 낮춘다. 효과음의 시각은 그리개가 그 일을 그리는 시각과 같은 값(`EVENT_DELAY`)을 쓴다.
  */
 
-/** 120bpm 의 16분음표. */
-const STEP = 0.125;
-const ROOTS = [41.2, 41.2, 49, 36.7];
-const ARP = [1, 1.5, 2, 2.4, 3, 2.4, 2, 1.5];
 /** 말소리의 목표 크기(소리가 나는 곳의 RMS). */
 const VOICE_LEVEL = 0.16;
 /** 말하는 동안 음악과 효과음을 이만큼 줄인다. */
@@ -49,41 +47,6 @@ export function moods(visual: EpisodeVisual, timeline: Timeline): Mood[] {
 
 function levelAt(list: readonly Mood[], t: number): number {
   return list.reduce((level, [from, to, v]) => (t >= from && t < to ? v : level), 0);
-}
-
-function addMusic(mix: Mix, list: readonly Mood[]): void {
-  for (let i = 0; i * STEP < mix.seconds; i++) {
-    const t = i * STEP;
-    const level = levelAt(list, t);
-    if (level === 0) {
-      continue;
-    }
-    const root = ROOTS[Math.floor(t / 4) % ROOTS.length]!;
-    if (i % 4 === 0 && level > 0.5) {
-      mix.add(t, drums.kick, 0.34 * level);
-    }
-    mix.add(t, bass(root * 2), 0.085 * level * (i % 4 === 0 ? 0.4 : 1));
-    mix.add(t, bell(root * 8 * ARP[i % 8]!), 0.032 * level, [-0.6, 0.6, -0.3, 0.3][i % 4]);
-    if (i % 2 === 1 && level > 0.5) {
-      mix.add(t, drums.hat, 0.05 * level, 0.2);
-    }
-  }
-  const pad: readonly (readonly [number, number])[] = [
-    [41.2, 0],
-    [61.7, 1],
-    [82.4, 2],
-    [123.5, 3],
-  ];
-  const step = (Math.PI * 2) / MIX_RATE;
-  for (let i = 0; i < mix.left.length; i++) {
-    let v = 0;
-    for (const [hz, phase] of pad) {
-      v += Math.sin(step * hz * i + phase) * (0.6 + 0.4 * Math.sin(step * 0.07 * i + phase));
-    }
-    v *= 0.0225 * Math.min(1, i / (0.6 * MIX_RATE));
-    mix.left[i]! += v;
-    mix.right[i]! += v;
-  }
 }
 
 function addEffects(mix: Mix, visual: EpisodeVisual, timeline: Timeline): void {
@@ -188,9 +151,10 @@ export interface Stereo {
   readonly right: Float32Array;
 }
 
-export function buildSound(visual: EpisodeVisual, timeline: Timeline, voice: Pcm): Stereo {
+export function buildSound(visual: EpisodeVisual, timeline: Timeline, voice: Pcm, music: MusicName = FIRST_MUSIC): Stereo {
   const mix = new Mix(timeline.total);
-  addMusic(mix, moods(visual, timeline));
+  const list = moods(visual, timeline);
+  addMusic(mix, music, (t) => levelAt(list, t));
   addEffects(mix, visual, timeline);
   const { left, right } = mix;
   const say = voiceTrack(voice, left.length);

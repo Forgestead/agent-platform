@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import type { MusicName } from '../api/looks.ts';
 import type { EpisodeVisual } from '../api/visual.ts';
 import { buildSound, type Stereo } from './sound.ts';
 import type { SpeechEngine } from './speech.ts';
@@ -21,6 +22,7 @@ export interface ComposeOptions {
   readonly speech: SpeechEngine;
   readonly outDir: string;
   readonly signal: AbortSignal;
+  readonly music?: MusicName | null;
   readonly onSpeech?: (ratio: number) => void;
 }
 
@@ -67,7 +69,12 @@ export async function composeEpisode(options: ComposeOptions): Promise<Composed>
   const durations = clips.map((row) => row.map(pcmSeconds));
   const timeline = buildTimeline(visual, durations);
   const placed = timeline.scenes.flatMap((scene, i) => scene.beats.map((b, k) => ({ at: b.start, pcm: clips[i]![k]! })));
-  return { clips, durations, timeline, sound: buildSound(visual, timeline, placeClips(timeline.total, placed)) };
+  return {
+    clips,
+    durations,
+    timeline,
+    sound: buildSound(visual, timeline, placeClips(timeline.total, placed), options.music ?? undefined),
+  };
 }
 
 function speechFile(engine: SpeechEngine, text: string, cacheDir: string): string {

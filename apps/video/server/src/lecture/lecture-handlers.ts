@@ -92,7 +92,7 @@ function previewer(deps: LectureHandlerDeps, row: EpisodeRow, charsPerSec: numbe
   return async (scene) => {
     const { stills, findings, hints } = await deps.inspectEpisode({
       visual: { title: row.title, scenes: [scene] },
-      cover: { title: row.title, series: null, part: null },
+      cover: { title: row.title, series: null, part: null, look: deps.projects.get(row.projectId).look },
       speech: silentSpeech(charsPerSec),
       outDir: join(deps.projects.dirOf(row.projectId), dir, scene.id),
       browserPath,
