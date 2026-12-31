@@ -47,7 +47,7 @@ export function jobDone(job: JobView): JobDone | null {
   if (job.kind === 'IDEAS') {
     return { ...base, kind: 'ok', text: `주제 후보 ${(job.result as { ideas: number }).ideas}개를 추가했습니다.` };
   }
-  if (job.kind === 'CHECK') {
+  if (job.kind === 'CHECK' || job.kind === 'REVIEW') {
     const found = (job.result as { findings?: unknown } | null)?.findings;
     // 그사이 내용이 바뀌어 그만둔 검증은 알리지 않는다
     return typeof found === 'number'

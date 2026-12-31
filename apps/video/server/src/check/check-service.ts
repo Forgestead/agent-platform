@@ -4,10 +4,12 @@ import { and, desc, eq, isNotNull } from 'drizzle-orm';
 
 import type { CheckFinding, CheckView } from '../api/check.ts';
 import type { JobKind } from '../api/stage-data.ts';
+import type { EpisodeVisual } from '../api/visual.ts';
 import type { VideoDatabase } from '../db/open.ts';
 import { contentCheck, type ContentCheckRow, type StageOutputRow } from '../db/schema.ts';
 import type { RecordEvents } from '../events/record-events.ts';
 import { TransitionError } from '../stage/machine.ts';
+import { visualItems } from './check-text.ts';
 
 type CheckTarget = { readonly versionId: number } | { readonly episodeId: number; readonly auto: boolean };
 
@@ -98,6 +100,14 @@ export class CheckService {
       if (job !== null && isFinished(job.status)) {
         this.finishFromJob(job);
       }
+    }
+  }
+
+  /** 편을 다시 저장했다. 글이 그대로고 자리나 샷만 바뀌었으면 끝난 검증을 남긴다. */
+  saved(episodeId: number, before: EpisodeVisual | null, after: EpisodeVisual): void {
+    const status = this.find({ episodeId })?.status;
+    if (before === null || (status !== 'PASSED' && status !== 'FOUND') || !Bun.deepEquals(visualItems(before), visualItems(after))) {
+      this.dropEpisode(episodeId);
     }
   }
 

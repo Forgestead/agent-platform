@@ -3,6 +3,8 @@ import { buildStatus, latest, nextTurn, usageOf } from '@forgestead/contract/bui
 import type { Job, Notice, Project, Status, Turn } from '@forgestead/contract/status.ts';
 
 import { entryFlow, entryScreen, steps } from '../api/flow.ts';
+import { EPISODE_BUSY } from '../api/lecture.ts';
+import { reviewWaits } from '../api/review.ts';
 import { LECTURE_JOB_SCREENS, type ProjectScreen, screenPath } from '../api/screens.ts';
 import { JOB_KIND_LABELS, STAGE_LABELS, type StageName, STAGES } from '../api/stage-data.ts';
 import type { ProjectSummary } from '../api/types.ts';
@@ -137,9 +139,7 @@ function episodeTurns(s: Services, p: ProjectRow): Turn[] {
   const base = (screen: ProjectScreen) => ({ href: screenPath({ screen, projectId: p.id }), place: p.name });
   const split = episodes.filter((e) => e.source === 'NOTES');
   const first = split[0];
-  const busy = episodes.some(
-    (e) => e.status === 'WRITING' || e.status === 'CHECKING' || e.status === 'RENDERING' || e.status === 'UPLOADING',
-  );
+  const busy = episodes.some((e) => EPISODE_BUSY.has(e.status));
   if (first !== undefined && p.approveTopics && !busy && split.some((e) => e.status === 'PLANNED')) {
     // 주제를 다시 나누면 편이 새로 생겨 새 차례가 된다
     const title = `주제 ${split.length}편`;
@@ -149,6 +149,15 @@ function episodeTurns(s: Services, p: ProjectRow): Turn[] {
     const title = e.source === 'SCRIPT' ? e.title : `${e.number}편: ${e.title}`;
     const at = e.createdAt.toISOString();
     const check = s.checks.ofEpisode(e.id);
+    const review = s.reviews.ofEpisode(e.id);
+    // 대본의 지적이 먼저다. 영상 검증은 대본의 검증이 끝난 뒤에 한다
+    if (
+      (e.status === 'WRITTEN' && !needsLook(check?.status ?? null) && reviewWaits(review?.status ?? null)) ||
+      (e.status === 'RENDERED' && e.ownFile === null && reviewWaits(review?.status ?? null))
+    ) {
+      const screen = e.source === 'SCRIPT' ? 'finish' : 'lecture';
+      return [{ ...base(screen), id: `review-${review!.id}`, title, at, ask: '영상 검증 결과 확인' }];
+    }
     if (e.status === 'WRITTEN' && (p.approveScripts || needsLook(check?.status ?? null))) {
       return [
         {
@@ -183,7 +192,7 @@ function finished(s: Services): Notice[] {
         at: (j.finishedAt ?? j.createdAt).toISOString(),
         level: done ? 'ok' : 'error',
         // 판이 나온 것과 검증 결과는 승인 차례로 알린다
-        push: !done ? '작업 실패' : stageOf(j) === null && j.kind !== 'CHECK' ? '작업 완료' : null,
+        push: !done ? '작업 실패' : stageOf(j) === null && j.kind !== 'CHECK' && j.kind !== 'REVIEW' ? '작업 완료' : null,
         pushKind: 'done',
       };
     });

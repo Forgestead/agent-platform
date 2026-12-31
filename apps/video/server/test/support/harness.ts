@@ -11,7 +11,9 @@ import { createServices, type Services } from '../../src/boot/services.ts';
 import { loadConfig } from '../../src/config/config.ts';
 import { openVideoMemoryDatabase, type VideoDatabase } from '../../src/db/open.ts';
 import type { RenderEpisode } from '../../src/lecture/lecture-handlers.ts';
+import type { InspectEpisode } from '../../src/review/review-handler.ts';
 import { CHECK_TOOL } from '../../src/tools/check-tools.ts';
+import { REVIEW_TOOL } from '../../src/tools/review-tools.ts';
 import type { FetchLike } from '../../src/youtube/google-oauth.ts';
 
 export type Respond = (request: ClaudeRunRequest, tools: FakeTools) => FakeReply | void | Promise<FakeReply | void>;
@@ -28,6 +30,10 @@ export interface HarnessOptions {
   readonly respond?: Respond;
   /** 내용 검증(`CHECK`)의 응답. 주지 않으면 지적 없이 통과한다. */
   readonly check?: Respond;
+  /** 영상 검증(`REVIEW`)의 응답. 주지 않으면 지적 없이 통과한다. */
+  readonly review?: Respond;
+  /** 영상 검증의 정지 화면. 주지 않으면 장면마다 한 장이 있는 것으로 친다. */
+  readonly inspectEpisode?: InspectEpisode;
   /** 작업 줄을 돌린다(기본 false: 접수만 하고 돌리지 않는다). */
   readonly start?: boolean;
   readonly env?: Record<string, string>;
@@ -45,6 +51,21 @@ async function passCheck(_req: ClaudeRunRequest, tools: FakeTools): Promise<void
   await tools.call(CHECK_TOOL, { summary: '노트와 대조했습니다.', findings: [] });
 }
 
+async function passReview(req: ClaudeRunRequest, tools: FakeTools): Promise<void> {
+  const seen = [...req.prompt.matchAll(/^## 장면 ([^:\n]+)/gm)].map((m) => ({ scene: m[1]!, what: '글과 그림' }));
+  await tools.call(REVIEW_TOOL, { summary: '모두 봤습니다.', seen, findings: [], opinions: [] });
+}
+
+/** 브라우저 없이: 볼 장면의 박자마다 정지 화면이 있는 것으로 친다. */
+export const fakeInspect: InspectEpisode = ({ visual, scenes }) =>
+  Promise.resolve({
+    stills: visual.scenes
+      .filter((s) => scenes.has(s.id))
+      .flatMap((s) => s.beats.map((_, k) => ({ scene: s.id, beat: k + 1, file: `review/${s.id}-${k + 1}.jpg` }))),
+    findings: [],
+    hints: [],
+  });
+
 /** 메모리 DB + 임시 홈 + core 가짜 실행기로 조립한 서비스. */
 export function harness(options: HarnessOptions = {}): Harness {
   const home = mkdtempSync(join(tmpdir(), 'video-home-'));
@@ -55,13 +76,21 @@ export function harness(options: HarnessOptions = {}): Harness {
     peers: options.peers ?? { runDir: join(home, 'run'), enabled: false },
   };
   const check = options.check ?? passCheck;
-  const runner = fakeRunner((req, tools) => (req.allowedTools.includes(CHECK_TOOL) ? check(req, tools) : options.respond?.(req, tools)));
+  const review = options.review ?? passReview;
+  const runner = fakeRunner((req, tools) =>
+    req.allowedTools.includes(CHECK_TOOL)
+      ? check(req, tools)
+      : req.allowedTools.includes(REVIEW_TOOL)
+        ? review(req, tools)
+        : options.respond?.(req, tools),
+  );
   const renderEpisode: RenderEpisode =
     options.renderEpisode ?? (() => Promise.reject(new Error('시험에는 렌더러가 없습니다(harness 의 renderEpisode).')));
   const fetcher: FetchLike = options.fetch ?? ((url) => Promise.reject(new Error(`시험에서 바깥 주소를 부르지 않습니다: ${url}`)));
   const services = createServices(config, database, {
     runClaude: runner.run,
     renderEpisode,
+    inspectEpisode: options.inspectEpisode ?? fakeInspect,
     fetch: fetcher,
     ...(options.pace ? { pace: options.pace } : {}),
   });

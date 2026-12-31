@@ -5,12 +5,13 @@ import { api } from '../../lib/api.ts';
 import { courseOf } from '../../lib/lecture.ts';
 import { toastError } from '../../ui/toast.tsx';
 
-type SettingKey = 'approveTopics' | 'approveScripts' | 'checkContent' | 'autoUpload' | 'course';
+type SettingKey = 'approveTopics' | 'approveScripts' | 'checkContent' | 'checkVideo' | 'autoUpload' | 'course';
 
 const LABELS: Readonly<Record<SettingKey, string>> = {
   approveTopics: '주제 승인',
   approveScripts: '대본 승인',
   checkContent: '내용 검증',
+  checkVideo: '영상 검증',
   autoUpload: '자동 업로드',
   course: '과목 이름',
 };
@@ -66,6 +67,8 @@ export function SettingsCard({
           'approveScripts',
           single ? '화면을 구성한 뒤 영상을 만들기 전에 승인을 기다립니다' : '편마다 대본을 만든 뒤 승인을 기다립니다',
         )}
+      {show.includes('checkVideo') &&
+        toggle('checkVideo', '영상을 만들기 전에 다른 에이전트가 장면마다 화면을 확인하고, 지적을 두 번까지 자동으로 반영합니다')}
       {show.includes('autoUpload') && toggle('autoUpload', '영상이 완성되면 유튜브에 비공개로 업로드합니다(연결했을 때)')}
       {show.includes('course') && (
         <label className="fld">

@@ -5,9 +5,10 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { errors } from 'playwright-core';
 
+import { VisualProblemError } from '../src/render/compose.ts';
 import { retryStalled, StageBrowser } from '../src/render/frames.ts';
 import { buildPage } from '../src/render/page.ts';
-import { renderEpisode, VisualProblemError } from '../src/render/render-episode.ts';
+import { renderEpisode } from '../src/render/render-episode.ts';
 import { silentSpeech } from '../src/render/speech.ts';
 import { CELL_PX, ITEM_FONT_CELLS } from '../src/render/theme.ts';
 import { buildTimeline } from '../src/render/timeline.ts';

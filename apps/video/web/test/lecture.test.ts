@@ -1,7 +1,7 @@
 import type { EpisodeView } from '@api/lecture.ts';
 import { describe, expect, test } from 'bun:test';
 
-import { checkBadge } from '../src/lib/check.ts';
+import { checkBadge, reviewBadge } from '../src/lib/check.ts';
 import {
   actionLabel,
   actionsOn,
@@ -36,6 +36,7 @@ function ep(patch: Partial<EpisodeView>): EpisodeView {
     error: null,
     visual: null,
     check: null,
+    review: null,
     narrationChars: 0,
     videoSec: null,
     videoUrl: null,
@@ -206,6 +207,20 @@ describe('내용 검증', () => {
     expect([actionLabel('approve', found), isPrimary('approve', found)]).toEqual(['그대로 영상 생성', false]);
     const failed = ep({ status: 'WRITTEN', visual: VISUAL, check: { ...check, status: 'FAILED', findings: [] } });
     expect([actionLabel('approve', failed), isPrimary('approve', failed)]).toEqual(['그대로 영상 생성', true]);
+  });
+
+  test('영상 검증의 지적이 남아도 같다', () => {
+    const found = { scene: 's', beat: 1, kind: 'OVERLAP', reason: '겹침', suggestion: '옮김', still: null } as const;
+    const base = { id: 2, jobId: 2, summary: '봄', opinions: [], fixed: [], error: null, createdAt: 0 };
+    const review = { ...base, status: 'FOUND', findings: [found] } as const;
+    expect(episodeActions(ep({ status: 'REVIEWING', visual: VISUAL }), true)).toEqual([]);
+    const waiting = ep({ status: 'WRITTEN', visual: VISUAL, review });
+    expect([actionLabel('approve', waiting), isPrimary('approve', waiting)]).toEqual(['그대로 영상 생성', false]);
+    expect([reviewBadge(null), reviewBadge(review), reviewBadge({ ...review, status: 'ACCEPTED' })].map((b) => b.label)).toEqual([
+      '검증 전',
+      '지적 1개',
+      '그대로 두기로 함',
+    ]);
   });
 
   test('배지는 상태를 글로 적는다', () => {

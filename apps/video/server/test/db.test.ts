@@ -42,6 +42,7 @@ describe('DB', () => {
       'stage_output',
       'topic',
       'tts_usage',
+      'video_review',
       'youtube_account',
       'youtube_playlist',
     ]);
@@ -80,6 +81,7 @@ describe('DB', () => {
       'closed',
       'check_content',
       'voice',
+      'check_video',
     ]);
     expect(columns(db, 'asset')).toContain('comment');
     const p = db.db.insert(schema.project).values({ name: '옛 프로젝트', folder: 'projects/1' }).returning().get();
@@ -181,6 +183,7 @@ describe('DB', () => {
         'stage_output',
         'topic',
         'tts_usage',
+        'video_review',
         'youtube_account',
         'youtube_playlist',
       ]);

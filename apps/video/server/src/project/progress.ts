@@ -1,4 +1,6 @@
 import type { CheckStatus } from '../api/check.ts';
+import { EPISODE_BUSY } from '../api/lecture.ts';
+import { type ReviewStatus, reviewWaits } from '../api/review.ts';
 import type { StageName } from '../api/stage-data.ts';
 import type { LectureProgress, ScreenLocks } from '../api/types.ts';
 import type { EpisodeRow, ProjectRow } from '../db/schema.ts';
@@ -11,9 +13,8 @@ type Episode = Pick<EpisodeRow, 'status' | 'source' | 'videoSec' | 'youtubeId' |
   readonly jobKind: string | null;
   /** 지금 내용의 검증 상태. 검증하지 않았으면 null. */
   readonly check: CheckStatus | null;
+  readonly review: ReviewStatus | null;
 };
-
-const BUSY: readonly string[] = ['WRITING', 'CHECKING', 'RENDERING', 'UPLOADING'];
 
 export function lectureProgress(project: Pick<ProjectRow, 'approveTopics' | 'approveScripts'>, list: readonly Episode[]): LectureProgress {
   const failed = list.filter((e) => e.status === 'FAILED');
@@ -31,9 +32,13 @@ export function lectureProgress(project: Pick<ProjectRow, 'approveTopics' | 'app
     topicsWaiting:
       project.approveTopics &&
       list.some((e) => e.source === 'NOTES' && e.status === 'PLANNED') &&
-      !list.some((e) => BUSY.includes(e.status)),
+      !list.some((e) => EPISODE_BUSY.has(e.status)),
     scriptsWaiting: project.approveScripts ? list.filter((e) => e.status === 'WRITTEN').length : 0,
-    checksWaiting: project.approveScripts ? 0 : list.filter((e) => e.status === 'WRITTEN' && needsLook(e.check)).length,
+    checksWaiting: list.filter((e) =>
+      e.status === 'WRITTEN'
+        ? !project.approveScripts && (needsLook(e.check) || reviewWaits(e.review))
+        : e.status === 'RENDERED' && reviewWaits(e.review),
+    ).length,
   };
 }
 

@@ -1,6 +1,7 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { bundledPackages } from '@forgestead/agent-core/product/notices.ts';
 import { afterAll, describe, expect, test } from 'bun:test';
@@ -8,6 +9,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import type { EpisodeVisual } from '../src/api/visual.ts';
 import { visualItems } from '../src/check/check-text.ts';
 import { visualGuide } from '../src/lecture/lecture-prompt.ts';
+import { assetUrl, STAGE_JS } from '../src/render/assets.ts';
 import { segmentsOf } from '../src/render/segments.ts';
 import { buildSound, moods } from '../src/render/sound.ts';
 import { buildStage, prepareStage } from '../src/render/stage-bundle.ts';
@@ -95,13 +97,13 @@ describe('3D 장면의 시간표와 조각', () => {
 
   test('프레임 없는 썸네일 조각과 장면 조각을 만들고, 임시 폴더가 치워지면 다시 묶어도 키가 같다', async () => {
     const cover = { title: '제목', series: '과목', part: null };
-    const first = tempDir();
-    await prepareStage(() => first);
+    await prepareStage(tempDir);
     const [poster, scene] = segmentsOf(visual, [[2, 1]], cover);
     expect(poster!.capture).toHaveLength(0);
     expect(poster!.posterAt).toBeGreaterThan(0);
     expect(scene!.capture.length).toBe(Math.round(tl.total * 30));
-    rmSync(first, { recursive: true });
+    // 같은 프로세스의 다른 시험이 먼저 묶었을 수 있어, 지금 쓰는 파일을 지운다
+    rmSync(fileURLToPath(assetUrl(STAGE_JS)));
     const second = tempDir();
     await prepareStage(() => second);
     expect(existsSync(join(second, 'stage.js'))).toBe(true);
