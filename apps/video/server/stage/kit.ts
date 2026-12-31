@@ -3,8 +3,10 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 
 /** 장면들이 함께 쓰는 셈과 재료. 모든 모습은 시각 t 의 순수 함수라 난수는 `rnd`(번호 -> 0~1)만 쓴다. */
 
-export const W = 1920;
-export const H = 1080;
+/** 세로 영상(쇼츠)인가. 쪽이 먼저 적어 둔다(`page.ts`). */
+export const TALL = (globalThis as unknown as { __TALL?: boolean }).__TALL === true;
+export const W = TALL ? 1080 : 1920;
+export const H = TALL ? 1920 : 1080;
 
 export const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export const lerp = (a: number, b: number, k: number) => a + (b - a) * k;

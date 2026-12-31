@@ -68,14 +68,14 @@ export async function inspectEpisode(options: InspectOptions): Promise<Inspectio
   const stills: Still[] = [];
   const findings: ReviewFinding[] = [];
   const hints: string[] = [];
-  const browser = new StageBrowser(options.browserPath);
+  const browser = new StageBrowser(options.browserPath, options.cover.tall);
   try {
     for (const segment of segmentsOf(visual, composed.durations, options.cover)) {
       const index = visual.scenes.findIndex((s) => s.id === segment.sceneId);
       if (index < 0 || !options.scenes.has(segment.sceneId!)) {
         continue;
       }
-      const shots = await retryStalled(browser, () => shoot(browser, segment, index, composed, dir, signal));
+      const shots = await retryStalled(browser, () => shoot(browser, segment, index, composed, dir, signal, options.cover.tall));
       stills.push(...shots.stills);
       findings.push(...shots.findings);
       hints.push(...shots.hints);
@@ -93,6 +93,7 @@ async function shoot(
   { timeline }: Composed,
   dir: string,
   signal: AbortSignal,
+  tall = false,
 ): Promise<Inspection> {
   const scene = timeline.scenes[index]!;
   const { page, overflow } = await browser.load(segment.html, scene.id);
@@ -115,7 +116,7 @@ async function shoot(
         continue;
       }
       const boxes = await within(page.evaluate(() => (globalThis as unknown as { __stage: { boxes: () => TextBox[] } }).__stage.boxes()));
-      const found = labelProblems(boxes);
+      const found = labelProblems(boxes, tall);
       for (const pair of found.overlaps) {
         overlaps.set(pair, file);
       }

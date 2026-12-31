@@ -54,6 +54,8 @@ function directVideo(c: VideoCounts, a: VideoAnalytics | undefined): DirectVideo
       // 한 번 공개했던 영상인지는 API 로 알 수 없다. 그런 영상은 유튜브가 예약을 거절한다. 라이브는 예약을 따로 한다
       schedulable: privacy === 'private' && c.state !== 'live' && c.state !== 'upcoming',
       thumbnailError: null,
+      shortUrl: null,
+      shortError: null,
     },
     stats: {
       views: c.views,
@@ -66,7 +68,7 @@ function directVideo(c: VideoCounts, a: VideoAnalytics | undefined): DirectVideo
 }
 
 function ownIds(deps: DirectDeps): ReadonlySet<string | null> {
-  return new Set(deps.episodes.uploadedList().map((r) => r.youtubeId));
+  return new Set(deps.episodes.uploadedList().flatMap((r) => [r.youtubeId, r.shortYoutubeId]));
 }
 
 /** 주소의 영상 id. 이 플랫폼에서 올린 영상이면 거절한다(편으로 고쳐야 기록이 맞는다). */

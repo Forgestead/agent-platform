@@ -1,7 +1,7 @@
 import type * as T from 'three';
 
 import { actOf, EVENT_DELAY, parseShot, type StageScene } from './data.ts';
-import { clamp, type Pose } from './kit.ts';
+import { clamp, type Pose, TALL } from './kit.ts';
 import { type Clock, NEVER, type World } from './world.ts';
 
 /** 박자들의 샷으로 카메라 길과 일어나는 일의 시각을 정한다. */
@@ -70,6 +70,12 @@ export function clockAt(t: number, at: ReadonlyMap<string, number>): Clock {
   };
 }
 
+/** 카메라 자리는 가로 화면에 맞춘 것이라, 세로 화면에서는 위아래를 넓혀 좌우가 너무 잘리지 않게 한다. */
+function tallFov(fov: number): number {
+  const rad = Math.PI / 180;
+  return Math.min(108, (2 * Math.atan(Math.tan((fov * rad) / 2) * 1.75)) / rad);
+}
+
 /** 자리들을 지나는 부드러운 곡선(에르미트). 손에 든 듯한 아주 작은 흔들림을 더한다. */
 export function placeCamera(camera: T.PerspectiveCamera, keys: readonly Key[], t: number): void {
   let i = 0;
@@ -94,11 +100,12 @@ export function placeCamera(camera: T.PerspectiveCamera, keys: readonly Key[], t
     curve((p) => p.from[1]) + Math.sin(t * 2.7 + 1) * shake,
     curve((p) => p.from[2]),
   );
-  camera.fov = clamp(
+  const fov = clamp(
     curve((p) => p.fov ?? 50),
     20,
     100,
   );
+  camera.fov = TALL ? tallFov(fov) : fov;
   camera.updateProjectionMatrix();
   camera.up.set(0, 1, 0);
   camera.lookAt(

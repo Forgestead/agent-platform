@@ -61,6 +61,7 @@ export async function renderEpisode(options: RenderOptions): Promise<RenderResul
   const posterPath = join(outDir, 'poster.png');
   const frames = await renderFrames({
     segments: segmentsOf(visual, durations, options.cover),
+    tall: options.cover.tall ?? false,
     segmentsDir: join(outDir, 'segments'),
     audioPath,
     outPath: videoPath,

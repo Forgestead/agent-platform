@@ -57,8 +57,14 @@ async function takeDown(api: YouTubeClient, videoId: string): Promise<RemovedVid
 
 /** 이 플랫폼에서 올린 영상을 내리고 기록을 맞춘다. 만든 영상 파일은 프로젝트에 남아 다시 업로드할 수 있다. */
 async function removeUpload(deps: RemoveDeps, id: number): Promise<RemovedVideo> {
-  const { youtubeId } = deps.episodes.uploadedRow(id);
-  const removed = await takeDown(deps.youtube.api(), youtubeId);
+  const { youtubeId, shortYoutubeId } = deps.episodes.uploadedRow(id);
+  const api = deps.youtube.api();
+  // 쇼츠가 먼저다. 내리지 못하면 본편과 기록이 남아 다시 할 수 있다
+  if (shortYoutubeId !== null) {
+    await takeDown(api, shortYoutubeId);
+    deps.episodes.shortRemoved(id);
+  }
+  const removed = await takeDown(api, youtubeId);
   if (removed.outcome === 'HIDDEN') {
     deps.episodes.publicationChanged(id, { privacy: 'private', publishAt: null });
   } else {

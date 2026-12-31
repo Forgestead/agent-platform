@@ -154,6 +154,7 @@ export class ProjectService {
         publishAt: episode.publishAt,
         jobId: episode.jobId,
         kit: episode.kit,
+        short: episode.short,
         error: episode.error,
         check: contentCheck.status,
         review: videoReview.status,
@@ -261,6 +262,7 @@ export class ProjectService {
         checkVideo: patch.checkVideo ?? row.checkVideo,
         autoUpload: patch.autoUpload ?? row.autoUpload,
         approvePublish: patch.approvePublish ?? row.approvePublish,
+        makeShorts: patch.makeShorts ?? row.makeShorts,
         course: patch.course === undefined ? row.course : patch.course,
       })
       .where(eq(project.id, id))

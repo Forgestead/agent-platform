@@ -8,6 +8,8 @@ import type { TextStyle, Tone } from '../api/visual.ts';
 
 export const WIDTH = 1920;
 export const HEIGHT = 1080;
+/** 화면의 크기. 쇼츠는 세로다. */
+export const frameOf = (tall = false) => (tall ? { width: HEIGHT, height: WIDTH } : { width: WIDTH, height: HEIGHT });
 /** 1칸의 화소(1920 / 16). */
 export const CELL_PX = 120;
 export const FPS = 30;

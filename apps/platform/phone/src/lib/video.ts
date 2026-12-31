@@ -100,6 +100,20 @@ export interface VideoKit {
   readonly title: number;
   readonly ownImageUrl: string | null;
 }
+/** 본편을 짧게 요약한 세로 영상 */
+export interface VideoShort {
+  readonly state: string;
+  readonly error: string | null;
+  /** 본편과 함께 업로드한다 */
+  readonly use: boolean;
+  readonly video: {
+    readonly seconds: number;
+    readonly videoUrl: string;
+    readonly titles: readonly { readonly title: string; readonly why: string }[];
+    readonly title: number;
+    readonly beats: readonly { readonly say: string }[];
+  } | null;
+}
 export interface Episode {
   readonly id: number;
   /** 승인한 대본으로 만든 영상(프로젝트에 하나)이면 `SCRIPT`. video 0.26.0 앞에는 없다 */
@@ -127,6 +141,8 @@ export interface Episode {
   readonly review?: VideoReview | null;
   /** video 0.42.0 앞에는 없다 */
   readonly kit?: VideoKit | null;
+  /** video 0.43.0 앞에는 없다 */
+  readonly short?: VideoShort | null;
   readonly videoSec: number | null;
   readonly youtube: {
     readonly url: string;
@@ -146,6 +162,8 @@ export interface LectureSettings {
   readonly autoUpload: boolean;
   /** 썸네일과 제목을 확인한 뒤 업로드한다. video 0.42.0 앞에는 없다 */
   readonly approvePublish?: boolean;
+  /** video 0.43.0 앞에는 없다 */
+  readonly makeShorts?: boolean;
 }
 export interface Lecture {
   readonly settings: LectureSettings;
@@ -185,6 +203,7 @@ const JOB_KINDS: Readonly<Record<string, string>> = {
   CHECK: '내용 검증',
   REVIEW: '영상 검증',
   PUBLISH: '공개 준비',
+  SHORT: '쇼츠',
 };
 const EPISODES: Readonly<Record<string, { readonly label: string; readonly tone: Tone }>> = {
   PLANNED: { label: '주제 확정', tone: 'muted' },

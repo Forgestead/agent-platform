@@ -24,6 +24,7 @@ import { PLATFORMS_PATH } from '@api/peers.ts';
 import type { PerformanceView } from '@api/performance.ts';
 import type { KitPart, PublishKitPatch, ThumbnailDesign } from '@api/publish-kit.ts';
 import type { ProjectScreen } from '@api/screens.ts';
+import type { ShortPatch } from '@api/short.ts';
 import type { FeedbackComment, Production, ProjectSettings, StageName } from '@api/stage-data.ts';
 import type { TopicView } from '@api/topic.ts';
 import type { TtsUsagePatch, TtsUsageView } from '@api/tts.ts';
@@ -289,6 +290,12 @@ export const api = {
   redrawThumbnail: (episodeId: number, index: number, design: ThumbnailDesign) =>
     call<EpisodeView>('PUT', `/api/episodes/${episodeId}/kit/thumbnails/${index}`, design),
   setKitImage: (episodeId: number, image: File) => call<EpisodeView>('PUT', `/api/episodes/${episodeId}/kit/image`, image),
+  makeShort: (episodeId: number) => call<JobView>('POST', `/api/episodes/${episodeId}/short`),
+  patchShort: (episodeId: number, patch: ShortPatch) => call<EpisodeView>('PUT', `/api/episodes/${episodeId}/short`, patch),
+  /** 말만 고쳐 다시 만든다. */
+  rewordShort: (episodeId: number, says: readonly string[]) => call<JobView>('PUT', `/api/episodes/${episodeId}/short/says`, { says }),
+  /** 본편을 업로드한 뒤 쇼츠만 업로드한다. */
+  uploadShort: (episodeId: number) => call<JobView>('POST', `/api/episodes/${episodeId}/short/upload`),
   /** 유튜브가 거절한 썸네일을 다시 넣는다. */
   applyThumbnail: (episodeId: number) => call<{ error: string | null }>('POST', `/api/episodes/${episodeId}/thumbnail/apply`),
   renderEpisode: (episodeId: number) => call<JobView>('POST', `/api/episodes/${episodeId}/render`),

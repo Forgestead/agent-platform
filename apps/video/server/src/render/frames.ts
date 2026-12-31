@@ -8,7 +8,7 @@ import { cleanEnv } from '@forgestead/agent-core/platform/child-env.ts';
 import { type Browser, chromium, errors, type Page } from 'playwright-core';
 
 import { type Segment, SegmentCache } from './segments.ts';
-import { FPS, HEIGHT, WIDTH } from './theme.ts';
+import { FPS, frameOf } from './theme.ts';
 
 /**
  * 조각(`segments.ts`)마다 장면 쪽을 브라우저로 열어 프레임을 찍고 mp4 로 만든 뒤, 이어 붙여 소리와 묶는다.
@@ -19,6 +19,8 @@ export interface FrameJob {
   readonly segments: readonly Segment[];
   /** 조각을 두는 폴더. */
   readonly segmentsDir: string;
+  /** 세로 영상(쇼츠). */
+  readonly tall?: boolean;
   readonly audioPath: string;
   readonly outPath: string;
   /** 첫 화면(제목 화면이 다 나타난 때)을 이 경로에 PNG 로 남긴다(썸네일 바탕). */
@@ -86,13 +88,13 @@ export class StageBrowser {
   #dir: string | null = null;
   #opened: { page: Page; close: () => Promise<void> } | null = null;
 
-  constructor(browserPath: string) {
+  constructor(browserPath: string, tall = false) {
     this.#open = async () => {
       const browser = await launch(browserPath);
       // 할 일은 끝난 뒤라 닫힘을 끝내 알리지 않아도 넘어간다(편 작업이 영영 끝나지 않는 것을 막는다)
       const close = () => Promise.race([browser.close().catch(() => undefined), Bun.sleep(CLOSE_TIMEOUT_MS)]);
       try {
-        return { page: await within(browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1 })), close };
+        return { page: await within(browser.newPage({ viewport: frameOf(tall), deviceScaleFactor: 1 })), close };
       } catch (error) {
         await close();
         throw error;
@@ -220,7 +222,7 @@ export async function renderFrames(job: FrameJob): Promise<FrameResult> {
   const failed = new AbortController();
   const part = { ...job, signal: AbortSignal.any([job.signal, failed.signal]) };
   const work = async () => {
-    const browser = new StageBrowser(job.browserPath);
+    const browser = new StageBrowser(job.browserPath, job.tall);
     try {
       for (let s = missing.shift(); s !== undefined; s = missing.shift()) {
         const current = s;

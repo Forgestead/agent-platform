@@ -95,7 +95,7 @@ export function Finish({ detail }: { readonly detail: ProjectDetail }) {
           projectName={p.name}
           settings={lecture.data.settings}
           single
-          show={p.production === 'AI' ? ['approveScripts', 'checkVideo', 'approvePublish'] : ['approvePublish']}
+          show={p.production === 'AI' ? ['approveScripts', 'checkVideo', 'approvePublish', 'makeShorts'] : ['approvePublish']}
         />
       )}
       {!p.closed && p.lecture.uploaded === 0 && <CloseRow projectId={p.id} />}

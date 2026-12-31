@@ -6,6 +6,7 @@ import type { EpisodeView } from '../api/lecture.ts';
 import type { PublishKit, PublishKitView } from '../api/publish-kit.ts';
 import { countChars } from '../api/reading.ts';
 import type { ReviewView } from '../api/review.ts';
+import type { Short, ShortView } from '../api/short.ts';
 import type { EpisodeVisual } from '../api/visual.ts';
 import type { EpisodeRow, ProjectRow } from '../db/schema.ts';
 import type { CoverInfo } from '../render/page.ts';
@@ -16,6 +17,8 @@ export const MADE_POSTER = 'poster.png';
 export const OWN_POSTER = 'own-poster.png';
 /** 썸네일 후보를 그려 두는 폴더(편 폴더 안). */
 export const THUMBS = 'thumbs';
+/** 쇼츠의 결과를 두는 폴더(편 폴더 안). 파일 이름은 본편과 같다. */
+export const SHORT_DIR = 'short';
 
 /** 사람이 직접 넣은 썸네일(편 폴더 안). 없으면 null. */
 export function ownThumbnail(dir: string): { readonly name: string; readonly type: string } | null {
@@ -28,6 +31,16 @@ export function ownThumbnail(dir: string): { readonly name: string; readonly typ
 /** 유튜브에 올릴 제목: 공개 준비에서 고른 것, 없으면 화면 설계의 제목. */
 export function videoTitle(row: Pick<EpisodeRow, 'kit' | 'visual' | 'title'>): string {
   return row.kit?.titles[row.kit.title]?.title ?? row.visual?.title ?? row.title;
+}
+
+/** 쇼츠를 만들 수 있는가: 만든 영상에 다시 찍을 3D 장면이 있다. */
+export function canShort(row: Pick<EpisodeRow, 'videoSec' | 'ownFile' | 'visual'>): boolean {
+  return row.videoSec !== null && row.ownFile === null && (row.visual?.scenes.some((s) => s.world != null) ?? false);
+}
+
+/** 지금 업로드할 수 있는 쇼츠의 제목. 쓰지 않기로 했거나 아직 없으면 null. */
+export function shortTitle(short: Short | null): string | null {
+  return short === null || !short.use || short.state === 'MAKING' ? null : (short.video?.titles[short.video.title]?.title ?? null);
 }
 
 /** 편을 부르는 말. 대본으로 만든 영상은 프로젝트에 하나라 편 번호가 없다. */
@@ -100,6 +113,8 @@ export function episodeView(
     videoUrl: row.videoSec === null ? null : file(row.ownFile ?? MADE_VIDEO),
     posterUrl: row.videoSec === null ? null : file(row.ownFile === null ? MADE_POSTER : OWN_POSTER),
     kit: row.kit === null ? null : kitView(row.kit, dir, file),
+    short: row.short === null ? null : shortView(row.short, file),
+    canShort: canShort(row),
     youtube:
       row.youtubeId === null
         ? null
@@ -111,8 +126,30 @@ export function episodeView(
             publishAt: row.publishAt?.getTime() ?? null,
             schedulable: (row.youtubePrivacy ?? 'private') === 'private' && row.publishedAt === null,
             thumbnailError: row.thumbnailError,
+            shortUrl: row.shortYoutubeId === null ? null : youtubeUrl(row.shortYoutubeId),
+            shortError: row.shortYoutubeError,
           },
     createdAt: row.createdAt.getTime(),
+  };
+}
+
+function shortView({ state, error, use, video }: Short, file: (name: string) => string): ShortView {
+  if (video === null) {
+    return { state, error, use, video };
+  }
+  // 이름이 늘 같으므로 다시 만들면 주소가 바뀌게 한다
+  const url = (name: string) => `${file(`${SHORT_DIR}/${name}`)}?v=${Bun.hash.crc32(JSON.stringify(video.visual))}-${video.seconds}`;
+  const { visual: _, beats, ...rest } = video;
+  return {
+    state,
+    error,
+    use,
+    video: {
+      ...rest,
+      beats: beats.map(({ still, ...b }) => ({ ...b, stillUrl: still === null ? null : url(still) })),
+      videoUrl: url(MADE_VIDEO),
+      posterUrl: url(MADE_POSTER),
+    },
   };
 }
 

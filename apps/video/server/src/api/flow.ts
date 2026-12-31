@@ -176,6 +176,9 @@ function publishOf(p: ProjectSummary, flow: FlowName): readonly [StepState, stri
   if (p.activeJob?.kind === 'PUBLISH') {
     return ['run', '후보 만드는 중'];
   }
+  if (p.activeJob?.kind === 'SHORT') {
+    return ['run', '쇼츠 만드는 중'];
+  }
   if (l.kitsWaiting > 0) {
     return ['wait', `확인할 일${count(l.kitsWaiting)}`];
   }

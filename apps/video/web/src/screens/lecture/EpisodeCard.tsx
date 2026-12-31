@@ -141,6 +141,7 @@ export function EpisodeCard({
           )}
         </div>
       )}
+      {upload && ep.youtube?.shortError != null && <div className="callout warn">{ep.youtube.shortError}</div>}
       {upload && ep.ownVideo && ep.youtube !== null && ep.youtube.privacy !== 'public' && (
         <p className="hint">AI로 만들거나 합성한 장면이 있으면 공개하기 전에 YouTube 스튜디오의 영상 세부정보에서 표시하세요.</p>
       )}
@@ -149,6 +150,11 @@ export function EpisodeCard({
           <a href={ep.youtube.url} target="_blank" rel="noreferrer">
             {ep.youtube.url}
           </a>
+          {ep.youtube.shortUrl !== null && (
+            <a href={ep.youtube.shortUrl} target="_blank" rel="noreferrer">
+              쇼츠 보기
+            </a>
+          )}
           {ep.youtube.publishAt !== null && <span>{whenText(ep.youtube.publishAt)} 공개 예정</span>}
           <span className="hint">{statsLine(stats)}</span>
         </div>

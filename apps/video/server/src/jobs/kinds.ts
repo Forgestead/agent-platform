@@ -11,6 +11,7 @@ import { IDEA_SERVER, IDEA_TOOL } from '../tools/idea-tools.ts';
 import { KIT_SERVER, KIT_TOOL } from '../tools/kit-tools.ts';
 import { LECTURE_SERVER, type LectureToolName, lectureToolName } from '../tools/lecture-tools.ts';
 import { REVIEW_SERVER, REVIEW_TOOL } from '../tools/review-tools.ts';
+import { SHORT_SERVER, SHORT_TOOL } from '../tools/short-tools.ts';
 import { toolName, VIDEO_SERVER, type VideoToolName } from '../tools/video-tools.ts';
 import { scopeOf } from './views.ts';
 
@@ -26,6 +27,7 @@ import { scopeOf } from './views.ts';
  * | CHECK 내용 검증 | 읽기, save_check(`checkRequest`) | 30분 | 새 세션(쓴 세션과 잇지 않는다) |
  * | REVIEW 영상 검증 | 읽기, save_review(`reviewRequest`) | 30분 | 새 세션(정지 화면을 Read 로 본다) |
  * | PUBLISH 공개 준비 | 읽기, save_publish_kit(`kitRequest`) | 20분 | 새 세션 |
+ * | SHORT 쇼츠 | 읽기, save_short(`shortRequest`) | 20분 | 새 세션 |
  * | IDEAS 주제 후보 | 웹 검색·읽기, save_ideas(`ideaRequest`) | 20분 | 새 세션, 프로젝트 없음 |
  * | REVISE 다시 하기 | 그 단계와 같음 | 같음 | 단계 세션 |
  *
@@ -78,7 +80,9 @@ export function specFor(kind: JobKind, stage: StageName | null): JobSpec {
     throw new Error('다시 하기 작업에 단계가 없습니다.');
   }
   if (!(s in STAGE_SPECS)) {
-    throw new Error(`${kind} 작업은 이 표에 없다(lectureRequest, checkRequest, reviewRequest, kitRequest, ideaRequest, chatRequest).`);
+    throw new Error(
+      `${kind} 작업은 이 표에 없다(lectureRequest, checkRequest, reviewRequest, kitRequest, shortRequest, ideaRequest, chatRequest).`,
+    );
   }
   return STAGE_SPECS[s as StageName];
 }
@@ -206,6 +210,11 @@ export function kitRequest(parts: Omit<RequestParts, 'resumeSessionId'>): Claude
     signal: parts.signal,
     onActivity: parts.onActivity,
   };
+}
+
+/** 쇼츠(`SHORT`): 본편의 장면을 프롬프트로 받고, 읽기와 `save_short` 만 쓴다(저장하기 전에 서버가 세로로 찍어 본다). */
+export function shortRequest(parts: Omit<RequestParts, 'resumeSessionId'>): ClaudeRunRequest {
+  return { ...kitRequest(parts), allowedTools: [...READ_RULES, SHORT_TOOL], mcpServers: { [SHORT_SERVER]: parts.server } };
 }
 
 /** 주제 후보 찾기(`IDEAS`): 프로젝트에 속하지 않아 읽을 파일이 없다. 웹과 `save_ideas` 만 쓴다. */

@@ -35,11 +35,9 @@ export interface EpisodeDeps extends EpisodePublishDeps {
   readonly assets: AssetService;
   /** 승인한 기획과 대본(영상 하나를 만드는 바탕). */
   readonly stages: Pick<StageService, 'approved'>;
-  /** 도는 작업을 중단한다(채팅이 만드는 중인 편을 고칠 때 옛 화면의 렌더). */
-  readonly abortJob: (id: number) => boolean;
 }
 
-const LECTURE_KINDS: readonly string[] = ['TOPICS', 'EPISODE', 'REVIEW', 'RENDER', 'PUBLISH', 'UPLOAD'];
+const LECTURE_KINDS: readonly string[] = ['TOPICS', 'EPISODE', 'REVIEW', 'RENDER', 'PUBLISH', 'SHORT', 'UPLOAD'];
 const EPISODE_JOB_KINDS: readonly string[] = ['EPISODE', 'CHECK', 'REVIEW', 'RENDER', 'PUBLISH', 'UPLOAD'];
 
 /** 검증 작업과 그동안의 편 상태. */
@@ -190,7 +188,8 @@ export class EpisodeService extends EpisodePublish {
     const row = this.get(id);
     this.deps.checks.saved(id, row.visual, visual);
     this.deps.reviews.saved(id);
-    this.update(row, { visual, status: 'WRITTEN', error: null, videoSec: null, ownFile: null, kit: null });
+    this.update(row, { visual, status: 'WRITTEN', error: null, videoSec: null, ownFile: null, kit: null, short: null });
+    this.stopShort(row);
   }
 
   /**
@@ -200,7 +199,8 @@ export class EpisodeService extends EpisodePublish {
   editVisual(id: number, visual: EpisodeVisual): void {
     const row = this.editable(id);
     // 상태를 먼저 바꾼다: 멈춘 렌더 작업의 끝(`finishFromJob`)이 이 편을 실패로 돌리지 않게 작업 번호를 뗀다
-    this.update(row, { visual, status: 'WRITTEN', error: null, videoSec: null, ownFile: null, kit: null, jobId: null });
+    this.update(row, { visual, status: 'WRITTEN', error: null, videoSec: null, ownFile: null, kit: null, short: null, jobId: null });
+    this.stopShort(row);
     if ((row.status === 'RENDERING' || row.status === 'PREPARING') && row.jobId !== null) {
       this.deps.abortJob(row.jobId);
     }
@@ -248,7 +248,16 @@ export class EpisodeService extends EpisodePublish {
    */
   rendered(id: number, seconds: number, chapters: readonly Chapter[] = []): void {
     const row = this.get(id);
-    this.update(row, { status: 'RENDERED', videoSec: seconds, chapters: [...chapters], ownFile: null, kit: null, error: null });
+    this.update(row, {
+      status: 'RENDERED',
+      videoSec: seconds,
+      chapters: [...chapters],
+      ownFile: null,
+      kit: null,
+      short: null,
+      error: null,
+    });
+    this.stopShort(row);
     // 영상 검증의 지적이 남았으면 사람이 본 뒤에 공개를 준비한다(`acceptReview`)
     if (!reviewWaits(this.deps.reviews.ofEpisode(id)?.status ?? null)) {
       this.afterVideo(id);
@@ -265,7 +274,17 @@ export class EpisodeService extends EpisodePublish {
   /** 사람이 만든 완성 파일을 넣었다(`upload/own-video.ts`). 만든 영상과 같은 길로 업로드한다. */
   ownVideoSet(id: number, file: string, seconds: number): void {
     const row = this.assertOwnVideo(id);
-    this.update(row, { status: 'RENDERED', videoSec: seconds, ownFile: file, chapters: [], kit: null, jobId: null, error: null });
+    this.update(row, {
+      status: 'RENDERED',
+      videoSec: seconds,
+      ownFile: file,
+      chapters: [],
+      kit: null,
+      short: null,
+      jobId: null,
+      error: null,
+    });
+    this.stopShort(row);
     this.deps.reviews.stale(id);
     this.afterVideo(id);
   }
@@ -280,12 +299,17 @@ export class EpisodeService extends EpisodePublish {
    * 실패하면 화면 설계가 있으면 `WRITTEN` 으로 돌리지 않고 `FAILED` 와 이유를 남긴다(다시 하기 단추가 보인다).
    */
   finishFromJob(job: Job): void {
+    this.shortNotMade(job);
     if (!EPISODE_JOB_KINDS.includes(job.kind) || job.status === 'DONE') {
       return;
     }
     const id = (job.input as Partial<EpisodeJobInput> | null)?.episodeId;
     const row = id === undefined ? undefined : this.deps.db.select().from(episode).where(eq(episode.id, id)).get();
     if (row === undefined || row.jobId !== job.id || (VERIFYING[job.kind] ?? row.status) !== row.status) {
+      return;
+    }
+    if ((job.input as EpisodeJobInput).shortOnly === true) {
+      this.shortUploaded(row.id, { videoId: null, error: job.status === 'ABORTED' ? '멈췄습니다.' : (job.error ?? '실패했습니다.') });
       return;
     }
     const repair = (job.input as EpisodeJobInput).repair;
