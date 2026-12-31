@@ -155,8 +155,8 @@ export abstract class EpisodeChecks extends EpisodeRecords {
   }
 
   /**
-   * 영상 검증이 끝났다. 지적을 두 번까지 저절로 반영하고 다시 본다. 그래도 남으면 영상은 만들되 저절로 업로드하지 않고
-   * 사람에게 알린다(`uploadable`). 사람이 시작한 검증의 지적은 사람이 정한다.
+   * 영상 검증이 끝났다. 지적을 두 번까지 저절로 반영하고 다시 본다. 그래도 남으면 영상은 만들되 공개 준비와 업로드로 넘어가지 않고
+   * 사람에게 알린다(`acceptReview`). 사람이 시작한 검증의 지적은 사람이 정한다.
    */
   afterReview(id: number, jobId: number, mode: ReviewMode): void {
     const row = this.get(id);
@@ -186,7 +186,7 @@ export abstract class EpisodeChecks extends EpisodeRecords {
     return this.write(id, { repair: found });
   }
 
-  /** 남은 지적을 그대로 둔다. 영상이 있으면 미뤄 둔 자동 업로드를 하고, 없으면 영상을 만든다. */
+  /** 남은 지적을 그대로 둔다. 영상이 있으면 미뤄 둔 공개 준비를 하고, 없으면 영상을 만든다. */
   acceptReview(id: number): void {
     const row = this.get(id);
     this.assertNotBusy(row);
@@ -194,11 +194,11 @@ export abstract class EpisodeChecks extends EpisodeRecords {
     if (row.videoSec === null) {
       this.renderNext(id, false);
     } else if (row.status === 'RENDERED' && row.ownFile === null) {
-      this.autoUpload(row);
+      this.afterVideo(id);
     }
   }
 
-  protected abstract autoUpload(row: EpisodeRow): void;
+  abstract afterVideo(id: number): void;
 
   private renderNext(id: number, approved: boolean): void {
     const row = this.get(id);

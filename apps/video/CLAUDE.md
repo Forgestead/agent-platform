@@ -66,6 +66,10 @@ cd server && bun run lint && cd ../web && bun run lint  # 포맷, 린트(core li
   프로그램이 재고, 나머지를 새 세션이 `Read` 로 본다. 본 장면을 모두 적지 않으면 도구가 거절한다. 지적을 반영하는 작업은
   지적한 장면만 바꿀 수 있고 내레이션은 바꾸지 못한다(`repairProblems`). 저절로 반영하는 것은 `REVIEW_FIXES_MAX` 번까지다.
   사람이 영상을 만들라고 하는 길은 `EpisodeService.make`(검증부터), `render` 는 검증을 건너뛴다.
+- 공개 준비(`PUBLISH`, `src/publish/`)는 영상이 나온 뒤(`EpisodePublish.afterVideo`) 새 세션이 후보를 `save_publish_kit` 으로 남기고 서버가
+  썸네일을 그린다(`src/render/thumbnail.ts`, 영상과 같은 장면 쪽). 고른 것은 `episode.kit` 하나에 있고 업로드가 그것을 읽는다. 영상이나 화면이
+  바뀌면 지운다. 실패해도 편은 `RENDERED` 로 남아 후보 없이 업로드할 수 있다. 사람의 확인을 건너뛰는 것은 `approvePublish` 를 끄고
+  `autoUpload` 를 켰을 때뿐이다.
 - 예약 공개는 유튜브의 `publishAt` 이 한다. 서버가 시각에 맞춰 공개로 바꾸지 않는다. `PublishWatch` 는 시각이 지난 뒤 공개됐는지
   읽어 기록만 맞춘다. 지난 시각을 보내면 유튜브가 바로 공개하므로 서버가 먼저 거절한다(`scheduleEpisode`).
 - 유튜브에서 직접 올린 영상은 `src/youtube/direct-videos.ts` 만 다룬다. DB 에 남기지 않고 볼 때마다 유튜브에서 읽는다. 이 플랫폼에서

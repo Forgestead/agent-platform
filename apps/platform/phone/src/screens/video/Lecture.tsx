@@ -199,7 +199,28 @@ export function Auto({ project }: { readonly project: number }) {
               {row('approveScripts', '대본 승인 받기', '대본을 만든 뒤 승인을 기다립니다.', '승인 없이 영상을 만듭니다.')}
               {settings.checkVideo !== undefined &&
                 row('checkVideo', '영상 검증', '영상을 만들기 전에 다른 에이전트가 화면을 확인합니다.', '검증하지 않습니다.')}
-              {row('autoUpload', '유튜브에 자동 업로드', '영상이 나오면 비공개로 업로드합니다.', '업로드를 직접 시작합니다.')}
+              {settings.approvePublish === undefined ? (
+                row('autoUpload', '유튜브에 자동 업로드', '영상이 나오면 비공개로 업로드합니다.', '업로드를 직접 시작합니다.')
+              ) : (
+                <SwitchSetting
+                  name="업로드 전 확인"
+                  what={
+                    settings.approvePublish || !settings.autoUpload
+                      ? '썸네일과 제목을 확인한 뒤 업로드합니다.'
+                      : '첫 후보로 바로 비공개 업로드합니다.'
+                  }
+                  on={settings.approvePublish || !settings.autoUpload}
+                  change={async (next) => {
+                    await hub.act(
+                      'video',
+                      'PUT',
+                      `${at}/settings`,
+                      next ? { approvePublish: true } : { approvePublish: false, autoUpload: true },
+                    );
+                    await poll.reload();
+                  }}
+                />
+              )}
             </Group>
             {youtube.data?.connected === false && (
               <p className="hint">유튜브에 연결하지 않았습니다. 연결은 PC의 영상 플랫폼 화면에서 합니다.</p>

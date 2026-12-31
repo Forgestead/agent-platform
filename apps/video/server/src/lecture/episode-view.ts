@@ -1,7 +1,9 @@
+import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { CheckView } from '../api/check.ts';
 import type { EpisodeView } from '../api/lecture.ts';
+import type { PublishKit, PublishKitView } from '../api/publish-kit.ts';
 import { countChars } from '../api/reading.ts';
 import type { ReviewView } from '../api/review.ts';
 import type { EpisodeVisual } from '../api/visual.ts';
@@ -12,6 +14,21 @@ import type { CoverInfo } from '../render/page.ts';
 export const MADE_VIDEO = 'episode.mp4';
 export const MADE_POSTER = 'poster.png';
 export const OWN_POSTER = 'own-poster.png';
+/** 썸네일 후보를 그려 두는 폴더(편 폴더 안). */
+export const THUMBS = 'thumbs';
+
+/** 사람이 직접 넣은 썸네일(편 폴더 안). 없으면 null. */
+export function ownThumbnail(dir: string): { readonly name: string; readonly type: string } | null {
+  if (existsSync(join(dir, 'thumbnail-custom.jpg'))) {
+    return { name: 'thumbnail-custom.jpg', type: 'image/jpeg' };
+  }
+  return existsSync(join(dir, 'thumbnail-custom.png')) ? { name: 'thumbnail-custom.png', type: 'image/png' } : null;
+}
+
+/** 유튜브에 올릴 제목: 공개 준비에서 고른 것, 없으면 화면 설계의 제목. */
+export function videoTitle(row: Pick<EpisodeRow, 'kit' | 'visual' | 'title'>): string {
+  return row.kit?.titles[row.kit.title]?.title ?? row.visual?.title ?? row.title;
+}
 
 /** 편을 부르는 말. 대본으로 만든 영상은 프로젝트에 하나라 편 번호가 없다. */
 export function episodeName(row: Pick<EpisodeRow, 'source' | 'number'>): string {
@@ -50,8 +67,14 @@ function withUrls(review: ReviewView, file: (name: string) => string): ReviewVie
   };
 }
 
-/** 화면에 내는 편 하나. `uploadWaiting` 은 업로드 작업이 아직 시작하지 않았는가. */
-export function episodeView(row: EpisodeRow, check: CheckView | null, review: ReviewView | null, uploadWaiting: boolean): EpisodeView {
+/** 화면에 내는 편 하나. `uploadWaiting` 은 업로드 작업이 아직 시작하지 않았는가, `dir` 은 편 폴더의 절대 경로다. */
+export function episodeView(
+  row: EpisodeRow,
+  check: CheckView | null,
+  review: ReviewView | null,
+  uploadWaiting: boolean,
+  dir: string,
+): EpisodeView {
   const file = (name: string) =>
     `/api/projects/${row.projectId}/files/${episodeDir(row.number)}/${name.split('/').map(encodeURIComponent).join('/')}`;
   const narration = row.visual?.scenes.flatMap((s) => s.beats.map((b) => b.say)).join('') ?? '';
@@ -76,6 +99,7 @@ export function episodeView(row: EpisodeRow, check: CheckView | null, review: Re
     videoSec: row.videoSec,
     videoUrl: row.videoSec === null ? null : file(row.ownFile ?? MADE_VIDEO),
     posterUrl: row.videoSec === null ? null : file(row.ownFile === null ? MADE_POSTER : OWN_POSTER),
+    kit: row.kit === null ? null : kitView(row.kit, dir, file),
     youtube:
       row.youtubeId === null
         ? null
@@ -89,5 +113,15 @@ export function episodeView(row: EpisodeRow, check: CheckView | null, review: Re
             thumbnailError: row.thumbnailError,
           },
     createdAt: row.createdAt.getTime(),
+  };
+}
+
+function kitView(kit: PublishKit, dir: string, file: (name: string) => string): PublishKitView {
+  const own = ownThumbnail(dir);
+  return {
+    ...kit,
+    thumbnails: kit.thumbnails.map((t) => ({ ...t, url: file(`${THUMBS}/${t.file}`) })),
+    // 이름이 늘 같으므로 새로 넣으면 주소가 바뀌게 한다
+    ownImageUrl: own === null ? null : `${file(own.name)}?v=${Math.round(statSync(join(dir, own.name)).mtimeMs)}`,
   };
 }

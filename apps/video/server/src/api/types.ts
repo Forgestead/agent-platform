@@ -76,6 +76,9 @@ export interface LectureProgress {
   readonly scriptsWaiting: number;
   /** 영상을 만들기 전에 내용 검증의 지적이나 실패를 사람이 볼 편. */
   readonly checksWaiting: number;
+  /** 공개 준비를 사람이 확인할 편, 후보를 만들지 못한 편. */
+  readonly kitsWaiting: number;
+  readonly kitsFailed: number;
 }
 
 export type ScreenLocks = Readonly<Record<Exclude<ProjectScreen, 'materials'>, string | null>>;

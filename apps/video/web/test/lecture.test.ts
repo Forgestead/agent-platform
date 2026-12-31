@@ -37,6 +37,7 @@ function ep(patch: Partial<EpisodeView>): EpisodeView {
     visual: null,
     check: null,
     review: null,
+    kit: null,
     narrationChars: 0,
     videoSec: null,
     videoUrl: null,

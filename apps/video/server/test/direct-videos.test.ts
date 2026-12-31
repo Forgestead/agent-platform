@@ -52,6 +52,7 @@ async function connected(routes: GoogleRoute[] = [], uploads: readonly FakeUploa
 /** 이 플랫폼에서 올린 영상 하나(`vid1`). */
 async function uploadHere(): Promise<number> {
   const p = h.projects.create('3주차 RAID', { category: 'LECTURE' });
+  h.projects.setLectureSettings(p.id, { approvePublish: false });
   const [row] = h.episodes.replaceTopics(p.id, [{ title: 'RAID-0', goal: '줄무늬', covers: ['4'], targetSec: 180 }]);
   const dir = join(h.projects.dirOf(p.id), episodeDir(1));
   mkdirSync(dir, { recursive: true });

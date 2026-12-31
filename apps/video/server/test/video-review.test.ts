@@ -144,7 +144,7 @@ describe('영상 검증', () => {
   });
 
   test('지적이 남은 영상은 저절로 업로드하지 않고, 그대로 두면 업로드한다', async () => {
-    const { id } = await run({ review: reviewer(99).review }, { checkVideo: false });
+    const { id } = await run({ review: reviewer(99).review }, { checkVideo: false, approvePublish: false });
     h.youtube.connected = () => true;
     h.projects.setLectureSettings(id, { checkVideo: true });
     h.episodes.make(only(id).id);
@@ -152,7 +152,7 @@ describe('영상 검증', () => {
     expect(only(id)).toMatchObject({ status: 'RENDERED', review: { status: 'FOUND' } });
     expect(kinds(id)).not.toContain('UPLOAD');
     h.episodes.acceptReview(only(id).id);
-    expect(kinds(id).at(-1)).toBe('UPLOAD');
+    expect(kinds(id).at(-1)).toBe('PUBLISH');
     await h.queue.idle();
   });
 

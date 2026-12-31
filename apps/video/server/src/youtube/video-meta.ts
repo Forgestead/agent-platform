@@ -5,7 +5,10 @@ import type { UploadMeta } from './youtube-client.ts';
 
 export interface EpisodeMetaInput {
   readonly title: string;
+  /** 설명의 본문(공개 준비의 설명, 없으면 편의 목표). */
   readonly goal: string;
+  /** 공개 준비의 태그. 과목과 강의 이름 앞에 온다. */
+  readonly tags?: readonly string[];
   readonly number: number;
   /** 과목(재생목록) 이름. */
   readonly course: string;
@@ -51,7 +54,10 @@ const MIMES: Readonly<Record<string, string>> = { mov: 'video/quicktime', webm: 
 /** 영상 하나(강의의 편이 아닌)를 올릴 때의 제목, 설명, 태그. 사람이 만든 완성 파일이면 AI 표시를 하지 않는다. */
 export function singleMeta(input: {
   readonly title: string;
+  /** 설명의 본문(공개 준비의 설명, 없으면 편의 목표). */
   readonly goal: string;
+  /** 공개 준비의 태그. 과목과 강의 이름 앞에 온다. */
+  readonly tags?: readonly string[];
   readonly course: string | null;
   readonly chapters: readonly Chapter[];
   readonly ownFile: string | null;
@@ -66,9 +72,14 @@ export function singleMeta(input: {
   return {
     title: ytTitle(input.title),
     description: ytDescription(parts.join('\n\n')),
-    tags: input.course === null ? [] : [ytText(input.course).slice(0, 60)],
+    tags: tagsOf(input.tags, input.course === null ? [] : [input.course]),
     ...madeBy(input.ownFile),
   };
+}
+
+/** 쉼표는 유튜브가 태그를 나누는 글자라 뺀다. */
+function tagsOf(picked: readonly string[] = [], names: readonly string[]): string[] {
+  return [...new Set([...picked, ...names].map((t) => ytText(t).replaceAll(',', ' ').slice(0, 60)))];
 }
 
 function madeBy(ownFile: string | null): Pick<UploadMeta, 'synthetic' | 'mime'> {
@@ -86,6 +97,6 @@ export function episodeMeta(input: EpisodeMetaInput): UploadMeta {
   if (input.ownFile === null) {
     parts.push('강의 정리 노트를 바탕으로 AI 음성과 코드로 그린 도식으로 만든 영상입니다.');
   }
-  const tags = [...new Set([input.course, input.lecture].map((t) => ytText(t).slice(0, 60)))];
+  const tags = tagsOf(input.tags, [input.course, input.lecture]);
   return { title: ytTitle(input.title), description: ytDescription(parts.join('\n\n')), tags, ...madeBy(input.ownFile) };
 }

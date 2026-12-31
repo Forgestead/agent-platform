@@ -155,5 +155,6 @@ export const SCREEN_ICONS = {
   finish: Video,
   topics: Plan,
   lecture: Video,
+  publish: Scenes,
   upload: Upload,
 } as const;

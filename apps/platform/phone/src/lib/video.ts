@@ -91,6 +91,15 @@ export interface VideoReview {
   }[];
   readonly opinions: readonly { readonly text: string }[];
 }
+/** 공개 준비: 업로드하기 전에 고르는 썸네일과 제목 */
+export interface VideoKit {
+  readonly thumbnails: readonly { readonly text: string; readonly why: string; readonly url: string }[];
+  readonly titles: readonly { readonly title: string; readonly why: string }[];
+  /** null 이면 직접 업로드한 그림 */
+  readonly thumbnail: number | null;
+  readonly title: number;
+  readonly ownImageUrl: string | null;
+}
 export interface Episode {
   readonly id: number;
   /** 승인한 대본으로 만든 영상(프로젝트에 하나)이면 `SCRIPT`. video 0.26.0 앞에는 없다 */
@@ -116,6 +125,8 @@ export interface Episode {
   readonly check?: VideoCheck | null;
   /** video 0.39.0 앞에는 없다 */
   readonly review?: VideoReview | null;
+  /** video 0.42.0 앞에는 없다 */
+  readonly kit?: VideoKit | null;
   readonly videoSec: number | null;
   readonly youtube: {
     readonly url: string;
@@ -133,6 +144,8 @@ export interface LectureSettings {
   /** video 0.39.0 앞에는 없다 */
   readonly checkVideo?: boolean;
   readonly autoUpload: boolean;
+  /** 썸네일과 제목을 확인한 뒤 업로드한다. video 0.42.0 앞에는 없다 */
+  readonly approvePublish?: boolean;
 }
 export interface Lecture {
   readonly settings: LectureSettings;
@@ -171,6 +184,7 @@ const JOB_KINDS: Readonly<Record<string, string>> = {
   CHAT: '채팅',
   CHECK: '내용 검증',
   REVIEW: '영상 검증',
+  PUBLISH: '공개 준비',
 };
 const EPISODES: Readonly<Record<string, { readonly label: string; readonly tone: Tone }>> = {
   PLANNED: { label: '주제 확정', tone: 'muted' },
@@ -180,6 +194,7 @@ const EPISODES: Readonly<Record<string, { readonly label: string; readonly tone:
   REVIEWING: { label: '영상 검증 중', tone: 'run' },
   RENDERING: { label: '영상 생성 중', tone: 'run' },
   RENDERED: { label: '영상 완료', tone: 'wait' },
+  PREPARING: { label: '공개 준비 중', tone: 'run' },
   UPLOADING: { label: '업로드 중', tone: 'run' },
   UPLOADED: { label: '업로드 완료', tone: 'done' },
   FAILED: { label: '실패', tone: 'fail' },
@@ -225,7 +240,7 @@ export const EPISODE_ACTIONS: Readonly<Record<EpisodeAction, string>> = {
   unpublish: '비공개로 바꾸기',
   unschedule: '공개 예약 취소',
 };
-const EPISODE_BUSY = new Set(['WRITING', 'CHECKING', 'REVIEWING', 'RENDERING', 'UPLOADING']);
+const EPISODE_BUSY = new Set(['WRITING', 'CHECKING', 'REVIEWING', 'RENDERING', 'PREPARING', 'UPLOADING']);
 export const episodeBusy = (e: Episode): boolean => EPISODE_BUSY.has(e.status);
 
 /** 공개를 예약해 둔 영상: 시각이 되면 유튜브가 공개한다 */

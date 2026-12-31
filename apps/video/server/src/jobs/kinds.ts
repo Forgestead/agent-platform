@@ -8,6 +8,7 @@ import type { JobKind, StageName } from '../api/stage-data.ts';
 import { CHAT_SERVER, CHAT_TOOLS, chatToolName } from '../tools/chat-tools.ts';
 import { CHECK_SERVER, CHECK_TOOL } from '../tools/check-tools.ts';
 import { IDEA_SERVER, IDEA_TOOL } from '../tools/idea-tools.ts';
+import { KIT_SERVER, KIT_TOOL } from '../tools/kit-tools.ts';
 import { LECTURE_SERVER, type LectureToolName, lectureToolName } from '../tools/lecture-tools.ts';
 import { REVIEW_SERVER, REVIEW_TOOL } from '../tools/review-tools.ts';
 import { toolName, VIDEO_SERVER, type VideoToolName } from '../tools/video-tools.ts';
@@ -24,6 +25,7 @@ import { scopeOf } from './views.ts';
  * | SCENES 장면 | 읽기, save_scenes, ask_question | 30분 | 단계 세션 |
  * | CHECK 내용 검증 | 읽기, save_check(`checkRequest`) | 30분 | 새 세션(쓴 세션과 잇지 않는다) |
  * | REVIEW 영상 검증 | 읽기, save_review(`reviewRequest`) | 30분 | 새 세션(정지 화면을 Read 로 본다) |
+ * | PUBLISH 공개 준비 | 읽기, save_publish_kit(`kitRequest`) | 20분 | 새 세션 |
  * | IDEAS 주제 후보 | 웹 검색·읽기, save_ideas(`ideaRequest`) | 20분 | 새 세션, 프로젝트 없음 |
  * | REVISE 다시 하기 | 그 단계와 같음 | 같음 | 단계 세션 |
  *
@@ -76,7 +78,7 @@ export function specFor(kind: JobKind, stage: StageName | null): JobSpec {
     throw new Error('다시 하기 작업에 단계가 없습니다.');
   }
   if (!(s in STAGE_SPECS)) {
-    throw new Error(`${kind} 작업은 이 표에 없다(lectureRequest, checkRequest, reviewRequest, ideaRequest, chatRequest).`);
+    throw new Error(`${kind} 작업은 이 표에 없다(lectureRequest, checkRequest, reviewRequest, kitRequest, ideaRequest, chatRequest).`);
   }
   return STAGE_SPECS[s as StageName];
 }
@@ -180,6 +182,26 @@ function verifyRequest(parts: Omit<RequestParts, 'resumeSessionId'>, server: str
     appendSystemPrompt: parts.appendSystemPrompt,
     mcpServers: { [server]: parts.server },
     timeoutMs: STAGE_TIMEOUT_MS,
+    idleTimeoutMs: IDLE_TIMEOUT_MS,
+    signal: parts.signal,
+    onActivity: parts.onActivity,
+  };
+}
+
+/** 공개 준비(`PUBLISH`): 만든 영상의 대본을 프롬프트로 받고, 읽기와 `save_publish_kit` 만 쓴다. */
+export function kitRequest(parts: Omit<RequestParts, 'resumeSessionId'>): ClaudeRunRequest {
+  return {
+    cwd: parts.cwd,
+    prompt: parts.prompt,
+    resumeSessionId: null,
+    model: parts.model,
+    effort: parts.effort,
+    permissionMode: 'dontAsk',
+    allowedTools: [...READ_RULES, KIT_TOOL],
+    disallowedTools: [...WRITE_TOOLS],
+    appendSystemPrompt: parts.appendSystemPrompt,
+    mcpServers: { [KIT_SERVER]: parts.server },
+    timeoutMs: 20 * MINUTE,
     idleTimeoutMs: IDLE_TIMEOUT_MS,
     signal: parts.signal,
     onActivity: parts.onActivity,

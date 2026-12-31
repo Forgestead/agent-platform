@@ -1,6 +1,7 @@
 import type { ChannelVideo } from '../api/lecture.ts';
 import type { ProjectRow } from '../db/schema.ts';
 import type { EpisodeService } from '../lecture/episode-service.ts';
+import { videoTitle } from '../lecture/episode-view.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import type { YouTubeService } from './youtube-service.ts';
 
@@ -29,7 +30,7 @@ export function channelVideos(deps: ChannelDeps): ChannelVideo[] {
       projectId: project.id,
       projectName: project.name,
       number: single ? null : row.number,
-      title: row.visual?.title ?? row.title,
+      title: videoTitle(row),
       videoSec: row.videoSec,
       posterUrl: view.posterUrl,
       course,

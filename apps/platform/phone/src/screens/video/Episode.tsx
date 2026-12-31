@@ -17,6 +17,7 @@ import { Block, Fold, Folds, Foot, Lead } from '../../ui/Decide.tsx';
 import { useHub } from '../../ui/hub-context.tsx';
 import { Act, Badge, Empty, Head, Loaded, Note } from '../../ui/parts.tsx';
 import { Check } from './Check.tsx';
+import { Kit } from './Kit.tsx';
 import { metaOf } from './Lecture.tsx';
 import { Review } from './Review.tsx';
 
@@ -95,7 +96,9 @@ export function EpisodeScreen({ project, id }: { readonly project: number; reado
                 <Lead tag={metaOf(found)} title={found.visual === null ? episodeTitle(found) : (found.visual.title ?? found.title)}>
                   <p className="lead-note">{found.goal}</p>
                 </Lead>
-                {found.error !== null && found.status === 'FAILED' && <Note tone="fail">{found.error}</Note>}
+                {found.error !== null && (found.status === 'FAILED' || found.status === 'RENDERED') && (
+                  <Note tone="fail">{found.error}</Note>
+                )}
                 {found.youtube !== null && (
                   <a className="btn plain wide" href={found.youtube.url} target="_blank" rel="noreferrer">
                     유튜브에서 보기
@@ -132,6 +135,7 @@ export function EpisodeScreen({ project, id }: { readonly project: number; reado
                     }
                   />
                 )}
+                {found.kit != null && found.status === 'RENDERED' && <Kit e={found} kit={found.kit} reload={() => poll.reload()} />}
                 {found.visual !== null && (
                   <Block title={`대본 ${found.visual.scenes.length}장면`}>
                     <Folds>

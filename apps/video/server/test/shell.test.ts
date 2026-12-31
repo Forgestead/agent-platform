@@ -94,7 +94,7 @@ test('프로젝트: 지금 단계와 다음 할 일. 작업이 돌면 시킬 일
   expect(await one()).toMatchObject([
     {
       title: '신제품 소개',
-      steps: ['자료', '기획', '대본', '제작', '업로드'],
+      steps: ['자료', '기획', '대본', '제작', '공개 준비', '업로드'],
       step: 0,
       now: null,
       next: { text: '자료: 업로드 필요', href: `/projects/${p.id}/materials`, mine: true },
@@ -113,7 +113,7 @@ test('프로젝트: 지금 단계와 다음 할 일. 작업이 돌면 시킬 일
     .insert(episode)
     .values({ ...row, number: 1, title: '하나', status: 'UPLOADED', youtubeId: 'x', youtubePrivacy: 'private' })
     .run();
-  expect((await one())!.find((x) => x.title === '운영체제')).toMatchObject({ step: 3, next: { text: '영상 공개 확인' } });
+  expect((await one())!.find((x) => x.title === '운영체제')).toMatchObject({ step: 4, next: { text: '영상 공개 확인' } });
   h.database.db.update(episode).set({ youtubePrivacy: 'public' }).run();
   expect((await one())!.map((x) => x.title)).toEqual(['신제품 소개']);
 });

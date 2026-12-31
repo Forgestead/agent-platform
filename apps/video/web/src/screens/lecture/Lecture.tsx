@@ -64,12 +64,12 @@ export function Lecture({ detail, screen }: { readonly detail: ProjectDetail; re
       ) : screen === 'lecture' ? (
         <>
           <Making projectId={projectId} list={data.episodes.filter((e) => e.source === 'NOTES')} />
-          <SettingsCard {...settings} show={['checkContent', 'approveScripts', 'checkVideo', 'autoUpload']} />
+          <SettingsCard {...settings} show={['checkContent', 'approveScripts', 'checkVideo', 'approvePublish']} />
         </>
       ) : (
         <>
           <Upload projectId={projectId} list={data.episodes} single={single} />
-          <SettingsCard {...settings} single={single} show={['autoUpload', 'course']} />
+          <SettingsCard {...settings} single={single} show={['course']} />
         </>
       )}
     </>
@@ -96,8 +96,8 @@ function Making({ projectId, list }: { readonly projectId: number; readonly list
           </span>
           <span className="sp" />
           {sum.withVideo > 0 && (
-            <a className="btn sm" href={appUrl(screenPath({ screen: 'upload', projectId }))} onClick={onLink}>
-              업로드로
+            <a className="btn sm" href={appUrl(screenPath({ screen: 'publish', projectId }))} onClick={onLink}>
+              공개 준비로
             </a>
           )}
         </div>

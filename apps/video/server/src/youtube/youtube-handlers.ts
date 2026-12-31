@@ -9,9 +9,10 @@ import { cleanEnv } from '@forgestead/agent-core/platform/child-env.ts';
 
 import { THUMBNAIL_MAX_BYTES } from '../api/lecture.ts';
 import type { AppConfig } from '../config/config.ts';
+import type { EpisodeRow } from '../db/schema.ts';
 import { UPLOAD_KIND } from '../jobs/lanes.ts';
 import type { EpisodeJobInput, EpisodeService } from '../lecture/episode-service.ts';
-import { episodeDir, episodeName, MADE_POSTER, MADE_VIDEO, OWN_POSTER } from '../lecture/episode-view.ts';
+import { episodeDir, episodeName, MADE_POSTER, MADE_VIDEO, OWN_POSTER, ownThumbnail, THUMBS, videoTitle } from '../lecture/episode-view.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import { findFfmpeg } from '../render/tools-locate.ts';
 import { episodeMeta, singleMeta } from './video-meta.ts';
@@ -47,7 +48,13 @@ async function uploadJob(deps: YouTubeHandlerDeps, job: Job, ctx: JobContext): P
   // 영상 하나면 과목을 정했을 때만 재생목록에 넣는다
   const single = row.source === 'SCRIPT';
   const course = project.course ?? (single ? null : project.name);
-  const text = { title: row.visual?.title ?? row.title, goal: row.goal, chapters: row.chapters ?? [], ownFile: own };
+  const text = {
+    title: videoTitle(row),
+    goal: row.kit?.description ?? row.goal,
+    tags: row.kit?.tags ?? [],
+    chapters: row.chapters ?? [],
+    ownFile: own,
+  };
   const meta =
     single || course === null
       ? singleMeta({ ...text, course })
@@ -62,7 +69,7 @@ async function uploadJob(deps: YouTubeHandlerDeps, job: Job, ctx: JobContext): P
   if (own === null && existsSync(captions)) {
     await step(ctx, '자막', () => readFile(captions, 'utf8').then((srt) => api.insertCaption(videoId, srt)));
   }
-  const thumbnailError = await setThumbnail(deps, api, videoId, dir, posterOf(row), ctx);
+  const thumbnailError = await setThumbnail(deps, api, videoId, dir, row, ctx);
   if (course !== null) {
     await step(ctx, '재생목록', () => addToCourse(deps.youtube, api, course, videoId));
   }
@@ -85,21 +92,21 @@ async function step(ctx: JobContext, name: string, run: () => Promise<void>): Pr
 }
 
 /** 썸네일 바탕: 완성 파일을 넣었으면 그 첫 그림, 아니면 만든 영상의 것. */
-export function posterOf(row: { readonly ownFile: string | null }): string {
+function posterOf(row: { readonly ownFile: string | null }): string {
   return row.ownFile === null ? MADE_POSTER : OWN_POSTER;
 }
 
-/** 썸네일: 사람이 고른 그림(`thumbnail-custom.*`)이 있으면 그것, 없으면 영상의 첫 그림을 1280x720 JPEG 로 줄여 넣는다(ffmpeg 가 없으면 2MB 안의 PNG 만). */
+/** 썸네일: 공개 준비에서 고른 후보, 아니면 직접 넣은 그림(`thumbnail-custom.*`), 둘 다 없으면 영상의 첫 그림을 1280x720 JPEG 로 줄여 넣는다(ffmpeg 가 없으면 2MB 안의 PNG 만). */
 export async function setThumbnail(
   deps: Pick<YouTubeHandlerDeps, 'config' | 'episodes'>,
   api: YouTubeClient,
   videoId: string,
   dir: string,
-  poster: string,
+  row: Pick<EpisodeRow, 'kit' | 'ownFile'>,
   ctx: JobContext | null,
 ): Promise<string | null> {
   const run = async () => {
-    const image = await thumbnailFile(deps.config, dir, poster);
+    const image = await thumbnailFile(deps.config, dir, row);
     if (image === null) {
       throw new Error('썸네일로 쓸 그림이 없거나 2MB 를 넘습니다.');
     }
@@ -116,17 +123,20 @@ export async function setThumbnail(
   }
 }
 
-async function thumbnailFile(config: AppConfig, dir: string, base: string): Promise<{ path: string; type: string } | null> {
-  for (const [ext, type] of [
-    ['jpg', 'image/jpeg'],
-    ['png', 'image/png'],
-  ] as const) {
-    const custom = join(dir, `thumbnail-custom.${ext}`);
-    if (existsSync(custom)) {
-      return { path: custom, type };
-    }
+async function thumbnailFile(
+  config: AppConfig,
+  dir: string,
+  row: Pick<EpisodeRow, 'kit' | 'ownFile'>,
+): Promise<{ path: string; type: string } | null> {
+  const picked = row.kit === null || row.kit.thumbnail === null ? undefined : row.kit.thumbnails[row.kit.thumbnail];
+  if (picked !== undefined && existsSync(join(dir, THUMBS, picked.file))) {
+    return { path: join(dir, THUMBS, picked.file), type: 'image/jpeg' };
   }
-  const poster = join(dir, base);
+  const own = ownThumbnail(dir);
+  if (own !== null) {
+    return { path: join(dir, own.name), type: own.type };
+  }
+  const poster = join(dir, posterOf(row));
   if (!existsSync(poster)) {
     return null;
   }

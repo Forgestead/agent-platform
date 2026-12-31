@@ -9,6 +9,7 @@ import type { EpisodeVisual } from '../src/api/visual.ts';
 import type { Services } from '../src/boot/services.ts';
 import { CHECK_TOOL } from '../src/tools/check-tools.ts';
 import { IDEA_TOOL } from '../src/tools/idea-tools.ts';
+import { KIT_TOOL } from '../src/tools/kit-tools.ts';
 import { lectureToolName } from '../src/tools/lecture-tools.ts';
 import { REVIEW_TOOL } from '../src/tools/review-tools.ts';
 import { fakeGoogle, type FakeUpload } from '../test/support/fake-google.ts';
@@ -18,7 +19,10 @@ import { fakeGoogle, type FakeUpload } from '../test/support/fake-google.ts';
  * 렌더는 실제 렌더러(브라우저, ffmpeg 가 있으면)가 돈다. 유튜브는 가짜 Google 에 미리 연결해 둔다
  * (`VIDEO_AGENT_DEMO_YOUTUBE=0` 이면 연결하지 않는다).
  */
-const SAMPLE = JSON.parse(readFileSync(join(import.meta.dir, 'samples', 'raid-0.json'), 'utf8')) as EpisodeVisual;
+// 3D 장면은 `VIDEO_AGENT_DEMO_SAMPLE=worlds.json`
+const SAMPLE = JSON.parse(
+  readFileSync(join(import.meta.dir, 'samples', process.env.VIDEO_AGENT_DEMO_SAMPLE ?? 'raid-0.json'), 'utf8'),
+) as EpisodeVisual;
 
 /** 강의 작업이면 답하고, 아니면 null(다른 가짜가 답한다). */
 export async function demoLecture(s: Services, req: ClaudeRunRequest, tools: FakeTools): Promise<FakeReply | null> {
@@ -65,6 +69,41 @@ export async function demoLecture(s: Services, req: ClaudeRunRequest, tools: Fak
       opinions: [{ scene: null, text: '첫 장면에 놀라운 숫자를 먼저 보이면 더 붙잡을 수 있습니다(예시).' }],
     });
     return { sessionId: `demo-review-${basename(req.cwd)}`, text: '영상 검증 결과를 남겼습니다.' };
+  }
+  if (allowed.has(KIT_TOOL)) {
+    req.onActivity?.('TEXT', '눈에 띄는 장면을 고르고 제목을 씁니다.', null);
+    await Bun.sleep(600);
+    const ids = [...(req.appendSystemPrompt ?? '').matchAll(/^## ([^:\s]+)[^\n]*\((?:3D|평면)/gm)].map((m) => m[1]!);
+    const why = ['가장 큰 장면이라 작은 크기에서도 보입니다(예시).', '숫자로 궁금하게 합니다(예시).', '물음으로 제목과 이어집니다(예시).'];
+    const thumbs = ids.length > 0 && !req.prompt.includes('제목 후보만');
+    const titles = !req.prompt.includes('썸네일 후보만');
+    const out = await tools.call(KIT_TOOL, {
+      ...(thumbs
+        ? {
+            thumbnails: ['디스크 둘\n**두 배 속도**', '**하나만**\n죽어도?', '줄무늬의\n**비밀**'].map((text, i) => ({
+              text,
+              sceneId: ids[(i + 1) % ids.length]!,
+              beat: 1,
+              why: why[i],
+            })),
+          }
+        : {}),
+      ...(titles
+        ? {
+            titles: ['디스크를 묶으면 왜 빨라질까?', '디스크 하나가 죽는 순간 벌어지는 일', 'RAID-0 쉽게 이해하기'].map((title, i) => ({
+              title,
+              why: why[i],
+            })),
+          }
+        : {}),
+      ...(titles && !req.prompt.includes('후보만')
+        ? {
+            description: '디스크 여러 개를 하나처럼 쓰면 왜 빨라질까요? 줄무늬 배치를 그림으로 봅니다.',
+            tags: ['RAID', 'RAID-0', '저장장치'],
+          }
+        : {}),
+    });
+    return { sessionId: `demo-kit-${basename(req.cwd)}`, text: out.isError ? JSON.stringify(out) : '후보를 남겼습니다.' };
   }
   if (allowed.has(IDEA_TOOL)) {
     req.onActivity?.('TEXT', '지난 영상의 성과를 보고 다음 주제를 찾습니다.', null);

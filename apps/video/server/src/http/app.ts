@@ -18,6 +18,7 @@ import { jobRoutes } from './job-routes.ts';
 import { lectureRoutes } from './lecture-routes.ts';
 import { productionRoutes } from './production-routes.ts';
 import { projectRoutes } from './project-routes.ts';
+import { publishRoutes } from './publish-routes.ts';
 import { receiveRoutes } from './receive-routes.ts';
 import { errorBody, errorResponse } from './respond.ts';
 import { settingsRoutes } from './settings-routes.ts';
@@ -72,6 +73,7 @@ function createApp(s: Services, exit: (code: number) => void): Hono {
     productionRoutes(s),
     topicRoutes(s),
     chatRoutes(s),
+    publishRoutes(s),
     youtubeRoutes(s),
     settingsRoutes(s),
     voiceRoutes(s),

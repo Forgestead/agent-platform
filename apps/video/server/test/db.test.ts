@@ -84,6 +84,7 @@ describe('DB', () => {
       'check_video',
       'look',
       'music',
+      'approve_publish',
     ]);
     expect(columns(db, 'asset')).toContain('comment');
     const p = db.db.insert(schema.project).values({ name: '옛 프로젝트', folder: 'projects/1' }).returning().get();

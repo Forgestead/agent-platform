@@ -72,10 +72,14 @@ export function Finish({ detail }: { readonly detail: ProjectDetail }) {
           <span style={{ flex: 1 }}>
             {video.status === 'UPLOADED'
               ? '비공개로 업로드했습니다. 업로드 단계에서 확인하고 공개하세요.'
-              : '영상이 완성되었습니다. 확인한 뒤 업로드 단계에서 유튜브에 업로드하세요.'}
+              : '영상이 완성되었습니다. 확인한 뒤 공개 준비 단계에서 썸네일과 제목을 선택하세요.'}
           </span>
-          <a className="btn sm primary" href={appUrl(screenPath({ screen: 'upload', projectId: p.id }))} onClick={onLink}>
-            업로드로
+          <a
+            className="btn sm primary"
+            href={appUrl(screenPath({ screen: video.status === 'UPLOADED' ? 'upload' : 'publish', projectId: p.id }))}
+            onClick={onLink}
+          >
+            {video.status === 'UPLOADED' ? '업로드로' : '공개 준비로'}
           </a>
         </div>
       )}
@@ -91,7 +95,7 @@ export function Finish({ detail }: { readonly detail: ProjectDetail }) {
           projectName={p.name}
           settings={lecture.data.settings}
           single
-          show={p.production === 'AI' ? ['approveScripts', 'checkVideo', 'autoUpload'] : ['autoUpload']}
+          show={p.production === 'AI' ? ['approveScripts', 'checkVideo', 'approvePublish'] : ['approvePublish']}
         />
       )}
       {!p.closed && p.lecture.uploaded === 0 && <CloseRow projectId={p.id} />}

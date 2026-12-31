@@ -19,7 +19,7 @@ import { privacyText, whenText } from '../../lib/publish.ts';
 import { CheckBody } from '../../review/CheckCard.tsx';
 import { ReviewBody } from '../../review/ReviewCard.tsx';
 import { confirmAsk } from '../../ui/confirm.tsx';
-import { toastError } from '../../ui/toast.tsx';
+import { toast, toastError } from '../../ui/toast.tsx';
 import { OwnVideoButton } from '../finish/OwnVideo.tsx';
 import { Performance } from './Performance.tsx';
 import { ScheduleForm } from './Schedule.tsx';
@@ -33,6 +33,7 @@ const STATUS_CLASS: Readonly<Record<EpisodeView['status'], string>> = {
   REVIEWING: 'run',
   RENDERING: 'run',
   RENDERED: 'info',
+  PREPARING: 'run',
   UPLOADING: 'run',
   UPLOADED: 'ok',
   FAILED: 'err',
@@ -92,11 +93,19 @@ export function EpisodeCard({
       toastError(e);
     }
   };
+  const applyThumbnail = async () => {
+    try {
+      const { error } = await api.applyThumbnail(ep.id);
+      toast(error === null ? '썸네일을 적용했습니다.' : `썸네일을 적용하지 못했습니다: ${error}`, error === null ? 'ok' : 'err');
+    } catch (e) {
+      toastError(e);
+    }
+  };
   return (
     <article className="card lec-ep">
       <div className="row lec-ep-head">
         {!single && <span className="lec-no">{ep.number}편</span>}
-        <b className="lec-title">{ep.ownVideo ? ep.title : (ep.visual?.title ?? ep.title)}</b>
+        <b className="lec-title">{ep.ownVideo ? ep.title : (ep.kit?.titles[ep.kit.title]?.title ?? ep.visual?.title ?? ep.title)}</b>
         <span className={`badge ${ep.uploadWaiting ? 'wait' : STATUS_CLASS[ep.status]}`}>{statusLabel(ep)}</span>
         {ep.ownVideo && <span className="badge gray">업로드한 파일</span>}
         {upload && ep.youtube !== null && <span className="badge gray">{privacyText(ep.youtube)}</span>}
@@ -123,7 +132,14 @@ export function EpisodeCard({
         </div>
       )}
       {upload && ep.youtube?.thumbnailError != null && (
-        <div className="callout warn">썸네일을 적용하지 못했습니다: {ep.youtube.thumbnailError}</div>
+        <div className="callout warn ep-failed">
+          <span>썸네일을 적용하지 못했습니다: {ep.youtube.thumbnailError}</span>
+          {connected && !isBusy(ep) && (
+            <button className="btn sm" onClick={() => void applyThumbnail()}>
+              다시 적용
+            </button>
+          )}
+        </div>
       )}
       {upload && ep.ownVideo && ep.youtube !== null && ep.youtube.privacy !== 'public' && (
         <p className="hint">AI로 만들거나 합성한 장면이 있으면 공개하기 전에 YouTube 스튜디오의 영상 세부정보에서 표시하세요.</p>

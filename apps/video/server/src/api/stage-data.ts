@@ -66,7 +66,7 @@ export type MaterialType = 'pdf' | 'pptx' | 'image';
 export const QUESTION_STATUSES = ['OPEN', 'ANSWERED'] as const;
 export type QuestionStatus = (typeof QUESTION_STATUSES)[number];
 
-/** 작업 종류. `TOPICS` 부터 넷은 강의 영상(`lecture.ts`): 주제 나누기, 편의 대본과 화면 설계, 영상 만들기(서버만, Claude 없음), 유튜브 올리기. `CHAT` 은 프로젝트 채팅(`chat.ts`), `CHECK` 는 내용 검증(`check.ts`), `IDEAS` 는 주제 후보 찾기(`topic.ts`, 프로젝트에 속하지 않아 묶음이 0 이다). */
+/** 작업 종류. `TOPICS` 부터 넷은 강의 영상(`lecture.ts`): 주제 나누기, 편의 대본과 화면 설계, 영상 만들기(서버만, Claude 없음), 유튜브 올리기. `PUBLISH` 는 업로드 앞의 공개 준비(`publish-kit.ts`). `CHAT` 은 프로젝트 채팅(`chat.ts`), `CHECK` 는 내용 검증(`check.ts`), `IDEAS` 는 주제 후보 찾기(`topic.ts`, 프로젝트에 속하지 않아 묶음이 0 이다). */
 export const JOB_KINDS = [
   'MATERIAL',
   'PLAN',
@@ -76,6 +76,7 @@ export const JOB_KINDS = [
   'TOPICS',
   'EPISODE',
   'RENDER',
+  'PUBLISH',
   'UPLOAD',
   'CHAT',
   'CHECK',
@@ -93,6 +94,7 @@ export const JOB_KIND_LABELS: Readonly<Record<JobKind, string>> = {
   TOPICS: '주제 나누기',
   EPISODE: '영상 대본',
   RENDER: '영상 생성',
+  PUBLISH: '공개 준비',
   UPLOAD: '유튜브 업로드',
   CHAT: '채팅',
   CHECK: '내용 검증',

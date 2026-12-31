@@ -106,6 +106,13 @@
       "when": 1798732909487,
       "tag": "0014_add_project_look",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1798733235012,
+      "tag": "0015_add_publish_kit",
+      "breakpoints": true
     }
   ]
 }
