@@ -1,6 +1,6 @@
 import type * as T from 'three';
 
-import { actOf, EVENT_DELAY, parseShot, type StageScene } from './data.ts';
+import { actOf, EVENT_DELAY, fitted, parseShot, type StageScene } from './data.ts';
 import { clamp, type Pose, TALL } from './kit.ts';
 import { type Clock, NEVER, type World } from './world.ts';
 
@@ -59,12 +59,15 @@ export function events(scene: StageScene): Map<string, number> {
   return out;
 }
 
-export function clockAt(t: number, at: ReadonlyMap<string, number>): Clock {
+export function clockAt(t: number, at: ReadonlyMap<string, number>, fits: StageScene['fits']): Clock {
   return {
     t,
     since: (event) => {
       const when = at.get(event);
-      return when === undefined ? NEVER : t - when;
+      if (when === undefined) {
+        return NEVER;
+      }
+      return fitted(t - when, fits[event]);
     },
     at: (event) => at.get(event) ?? null,
   };

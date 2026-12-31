@@ -3,8 +3,11 @@ import { z } from 'zod';
 
 import { YT_TITLE_MAX } from '../api/lecture.ts';
 import type { TitleChoice } from '../api/publish-kit.ts';
+import { countChars } from '../api/reading.ts';
 import { SHORT_SAY_MAX, SHORT_SEC, SHORT_TITLES } from '../api/short.ts';
 import type { EpisodeVisual } from '../api/visual.ts';
+import { DONE_AT, fitMotion, RUSH_MAX } from '../render/motion.ts';
+import { buildTimeline } from '../render/timeline.ts';
 import { checkVisual } from '../render/visual-check.ts';
 import { beatSchema } from '../render/visual-schema.ts';
 import { visualSeconds } from './lecture-tools.ts';
@@ -20,6 +23,8 @@ export interface ShortDraft {
   /** 박자 차례대로의 설명 한 줄. */
   readonly notes: readonly string[];
   readonly titles: readonly TitleChoice[];
+  /** 장면마다 바탕이 된 본편의 장면 id. */
+  readonly sceneIds: readonly string[];
 }
 
 export interface ShortToolContext {
@@ -75,6 +80,24 @@ function assemble(main: EpisodeVisual, scenes: z.infer<typeof shape.scenes>): { 
   return { visual, problems: problems.length > 0 ? problems : checkVisual(visual) };
 }
 
+/** 본편에서 길게 보인 움직임이 짧은 박자에 다 들어가지 않는 곳. */
+function rushed(visual: EpisodeVisual, charsPerSec: number): string[] {
+  const timeline = buildTimeline(
+    visual,
+    visual.scenes.map((s) => s.beats.map((b) => countChars(b.say) / charsPerSec)),
+  );
+  return visual.scenes.flatMap((s, i) => {
+    const model = s.world?.model ?? null;
+    return Object.entries(model === null ? {} : fitMotion(s, model, timeline.scenes[i]!.beats))
+      .filter(([, fit]) => fit.speed > RUSH_MAX)
+      .map(
+        ([shot, { speed, room }]) =>
+          `${s.id} 의 샷 ${shot}: 움직임이 끝나는 데 ${(speed * room).toFixed(1)}초가 걸리는데 이 박자에는 ${room.toFixed(1)}초뿐입니다. ` +
+          `이 샷을 ${(((speed * room) / RUSH_MAX - room) / DONE_AT).toFixed(1)}초 넘게 늘리세요(말을 늘리거나, hold 를 주거나, 다음 박자의 shot 을 null 로 이어 간다). 아니면 다른 샷을 쓰세요.`,
+      );
+  });
+}
+
 export function createShortServer(ctx: ShortToolContext): McpSdkServerConfigWithInstance {
   let looks = 0;
   const save = tool(
@@ -85,8 +108,11 @@ export function createShortServer(ctx: ShortToolContext): McpSdkServerConfigWith
       guard('save_short', '쇼츠', async () => {
         const { visual, problems } = assemble(ctx.visual, args.scenes);
         const seconds = Math.round(visualSeconds(visual, ctx.charsPerSec));
-        if (problems.length === 0 && (seconds < SHORT_SEC.min || seconds > SHORT_SEC.max)) {
-          problems.push(`어림 ${seconds}초입니다. ${SHORT_SEC.min}~${SHORT_SEC.max}초로 맞추세요.`);
+        if (problems.length === 0) {
+          if (seconds < SHORT_SEC.min || seconds > SHORT_SEC.max) {
+            problems.push(`어림 ${seconds}초입니다. ${SHORT_SEC.min}~${SHORT_SEC.max}초로 맞추세요.`);
+          }
+          problems.push(...rushed(visual, ctx.charsPerSec));
         }
         if (problems.length === 0 && looks < LOOKS_MAX) {
           looks++;
@@ -95,7 +121,12 @@ export function createShortServer(ctx: ShortToolContext): McpSdkServerConfigWith
         if (problems.length > 0) {
           throw new ToolInputError(`저장하지 않았습니다. 고칠 것:\n- ${problems.join('\n- ')}`);
         }
-        ctx.save({ visual, notes: args.scenes.flatMap((s) => s.beats.map((b) => b.note)), titles: args.titles });
+        ctx.save({
+          visual,
+          notes: args.scenes.flatMap((s) => s.beats.map((b) => b.note)),
+          titles: args.titles,
+          sceneIds: args.scenes.map((s) => s.sceneId),
+        });
         return `쇼츠를 저장했습니다(어림 ${seconds}초).`;
       }),
   );

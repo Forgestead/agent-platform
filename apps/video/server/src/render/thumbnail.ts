@@ -31,6 +31,8 @@ export type RenderThumbnails = (options: ThumbnailOptions) => Promise<string[]>;
 const BEAT_SEC = 3;
 /** 박자가 시작한 뒤 이만큼 지난 화면을 쓴다. 벌어지는 일(꺼짐, 고장)이 한창인 때다. */
 const MOMENT = 0.35;
+/** AI 가 지은 장면은 움직임이 끝나야 뜻이 보인다(다 쌓인 모습, 다 이어진 모습). */
+const SETTLED = 0.85;
 const LEFT_PX = 90;
 
 /** 영상은 어두운 바탕이라 목록에서 묻힌다. 바탕은 밝히고 문구 뒤만 어둡게 한다. */
@@ -73,7 +75,7 @@ export function thumbnailPage(
   const one = { ...visual, scenes: [scene] };
   const timeline = buildTimeline(one, [scene.beats.map(() => BEAT_SEC)]);
   const beat = timeline.scenes[0]!.beats[design.beat - 1]!;
-  const at = beat.start + (beat.end - beat.start) * MOMENT;
+  const at = beat.start + (beat.end - beat.start) * (scene.world?.model == null ? MOMENT : SETTLED);
   // 글은 나타나는 움직임이 끝난 뒤여야 한다
   const html = buildPage(
     one,

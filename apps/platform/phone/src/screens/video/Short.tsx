@@ -22,6 +22,12 @@ export function Short({ e, short, reload }: { readonly e: Episode; readonly shor
       {short.error !== null && <p className="muted">쇼츠를 만들지 못했습니다: {short.error}</p>}
       {video !== null && (
         <>
+          {short.state !== 'MAKING' &&
+            (video.issues ?? []).map((t) => (
+              <p key={t} className="muted">
+                확인 필요: {t}
+              </p>
+            ))}
           {playing === video.videoUrl ? (
             <Player path={playing} />
           ) : (

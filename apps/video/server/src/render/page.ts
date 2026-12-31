@@ -139,7 +139,7 @@ export function buildPage(visual: EpisodeVisual, timeline: Timeline, cover: Cove
     const time = timeline.scenes[i]!;
     if (scene.world != null) {
       // 썸네일 바탕에는 제목만 적는다
-      worlds[scene.id] = stageScene(scene, scene.world, time, poster === null, palette);
+      worlds[scene.id] = stageScene(scene, scene.world, time, poster === null, palette, cover.tall === true || poster?.html !== undefined);
       return (
         `<section class="scene" data-scene="${scene.id}" data-start="${time.start}" data-end="${time.end}">` +
         `<canvas class="world" width="${width}" height="${height}"></canvas></section>`

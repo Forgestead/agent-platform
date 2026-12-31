@@ -69,6 +69,9 @@ export function shortBadge(ep: EpisodeView): readonly [className: string, text: 
   if (short.state === 'FAILED') {
     return ['err', '실패'];
   }
+  if (short.use && (short.video?.issues ?? []).length > 0) {
+    return ['warn', '확인 필요'];
+  }
   return short.use ? ['ok', `${Math.round(short.video?.seconds ?? 0)}초 완성`] : ['gray', '업로드 안 함'];
 }
 

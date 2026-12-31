@@ -10,6 +10,8 @@ export interface Vars {
   readonly n: number;
   /** 샷의 일이 일어난 뒤 흐른 초. 아직이면 음수. */
   readonly since: (shot: string) => number;
+  /** `go` 를 셈할 때마다 그 샷과, 움직임이 끝나는 때(일이 일어난 뒤 초). 길이를 잴 때만 준다. */
+  readonly onGo?: (shot: string, end: number) => void;
 }
 export type Expr = number | string;
 export type Compute = (v: Vars) => number;
@@ -161,7 +163,11 @@ export function compile(expr: Expr, shots: ReadonlySet<string>): Compute {
       const seconds = rest(1)[0]!;
       const delay = peek() === ',' ? rest(1)[0]! : () => 0;
       take(')');
-      return (v) => smooth(0, Math.max(0.01, seconds(v)), v.since(shot) - delay(v));
+      return (v) => {
+        const [length, wait] = [Math.max(0.01, seconds(v)), delay(v)];
+        v.onGo?.(shot, wait + length);
+        return smooth(0, length, v.since(shot) - wait);
+      };
     }
     if (!Object.hasOwn(CALLS, token)) {
       throw new ExprError(`「${token}」은 쓸 수 없는 이름입니다`);

@@ -88,6 +88,16 @@ export function ShortScreen({ ep, video, locked, act, back }: ShortParts & { rea
       <div>
         {making && <div className="callout info">쇼츠를 다시 만드는 중입니다. 끝나면 이 화면이 바뀝니다.</div>}
         {!making && ep.short?.error != null && <div className="callout err">{ep.short.error}</div>}
+        {!making && (video.issues ?? []).length > 0 && (
+          <div className="callout warn">
+            AI 검증에서 찾았지만 고치지 못한 문제입니다. 영상을 보고 사용할지 정하세요.
+            <ul>
+              {video.issues!.map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ul>
+          </div>
+        )}
         <section className="card">
           <div className="pub-hd">
             <h2>{ep.source === 'SCRIPT' ? '쇼츠' : `${ep.number}편 쇼츠`}</h2>

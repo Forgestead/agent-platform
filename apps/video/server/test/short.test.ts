@@ -11,6 +11,7 @@ import type { RenderEpisode } from '../src/lecture/lecture-handlers.ts';
 import { buildTimeline } from '../src/render/timeline.ts';
 import { parseEpisodeVisual } from '../src/render/visual-schema.ts';
 import { shellStatus } from '../src/shell/status.ts';
+import { REVIEW_TOOL } from '../src/tools/review-tools.ts';
 import { SHORT_TOOL } from '../src/tools/short-tools.ts';
 import { fakeGoogle, type GoogleRoute } from './support/fake-google.ts';
 import { fakeInspect, fakeShort, type Harness, harness, type HarnessOptions } from './support/harness.ts';
@@ -196,7 +197,7 @@ describe('쇼츠', () => {
     const again = (await (await c.json('POST', `/api/episodes/${id}/short`)).json()) as { kind: string };
     expect(again.kind).toBe('SHORT');
     await h.queue.idle();
-    expect(h.runner.requests.at(-1)!.prompt).toContain('  - 고친 첫 문장');
+    expect(h.runner.requests.findLast((r) => r.allowedTools.includes(SHORT_TOOL))!.prompt).toContain('  - 고친 첫 문장');
   });
 
   test('세로로 찍어 겹친 글이 있으면 두 번까지 돌려주고, 남으면 그대로 둔다', async () => {
@@ -221,10 +222,67 @@ describe('쇼츠', () => {
         }
       },
     });
-    expect(answers).toEqual([false, false, true]);
-    // 저장한 화면의 정지 화면을 마지막에 한 번 더 찍는다
-    expect(looks).toBe(3);
-    expect(view().short!.state).toBe('READY');
+    // 저장한 뒤에는 다른 세션의 검증이 같은 지적을 두 번 더 고치게 하고, 그래도 남으면 사람에게 보인다
+    expect(answers.slice(0, 3)).toEqual([false, false, true]);
+    expect(answers).toHaveLength(9);
+    expect(looks).toBe(9);
+    expect(view().short).toMatchObject({ state: 'READY', video: { issues: ['1번째 문장: 겹칩니다.'] } });
+  });
+
+  test('다른 세션이 쇼츠를 보고, 지적하면 고쳐 다시 보고, 두 번 고쳐도 남으면 사람에게 보이고 자동 업로드를 미룬다', async () => {
+    let left = 1;
+    const review: NonNullable<HarnessOptions['review']> = async (req, tools) => {
+      expect(req.prompt).toContain('outputs/episodes/1/short/review/short-2-1.jpg');
+      const seen = ['short-1', 'short-2'].map((scene) => ({ scene, what: '칩' }));
+      const finding = { scene: 'short-2', beat: 1, kind: 'MISMATCH', reason: '아직 쌓이지 않았습니다.', suggestion: '늘린다.' };
+      await tools.call(REVIEW_TOOL, { summary: '봤습니다.', seen, findings: left-- > 0 ? [finding] : [], opinions: [] });
+    };
+    const fixed = await setup({ review }, { approvePublish: false });
+    const asks = h.runner.requests.filter((r) => r.allowedTools.includes(SHORT_TOOL)).map((r) => r.prompt);
+    expect(asks).toHaveLength(2);
+    expect(asks[1]).toContain('아직 쌓이지 않았습니다.');
+    expect(asks[1]).toContain('"sceneId":"ram"');
+    expect(fixed.view().short!.video!.issues).toEqual([]);
+    expect(uploads(fixed.google)).toHaveLength(2);
+    await h.close();
+
+    left = 9;
+    const stuck = await setup({ review }, { approvePublish: false });
+    expect(h.runner.requests.filter((r) => r.allowedTools.includes(SHORT_TOOL))).toHaveLength(3);
+    expect(stuck.view()).toMatchObject({
+      status: 'RENDERED',
+      short: { state: 'READY', video: { issues: ['3번째 문장: 아직 쌓이지 않았습니다.'] } },
+    });
+    expect(uploads(stuck.google)).toHaveLength(0);
+    await h.close();
+
+    await setup({ review }, { checkVideo: false });
+    expect(h.runner.requests.some((r) => r.allowedTools.includes(REVIEW_TOOL))).toBe(false);
+  });
+
+  test('본편의 긴 움직임이 다 들어가지 않는 박자는 저장하지 않고 얼마나 늘릴지 알려 준다', async () => {
+    const pose = { from: [0, 3, 12], to: [0, 1, 0] };
+    const lid = { id: 'lid', shape: 'box', at: [0, 'go(stack, 1, 11)', 0], size: [2, 2, 2] };
+    const world = { kind: 'custom', model: { idea: '탑', parts: [lid], shots: [{ name: 'stack', start: pose, end: pose }] } };
+    const tower = parseEpisodeVisual({
+      title: '탑',
+      scenes: [{ id: 'tower', heading: null, world, beats: [{ say: '쌓입니다', shot: 'stack' }] }],
+    });
+    const texts: string[] = [];
+    await setup(
+      {
+        short: async (_req, tools) => {
+          const beat = (say: string, hold: number) => ({ say, note: '예시', shot: 'stack', overlay: null, hold });
+          const scenes = Array.from({ length: 5 }, () => ({ sceneId: 'tower', beats: [beat('층층이 쌓습니다', 1.5)] }));
+          const titles = ['하나', '둘'].map((title) => ({ title, why: '짧습니다.' }));
+          texts.push(JSON.stringify(await tools.call(SHORT_TOOL, { titles, scenes })));
+        },
+      },
+      {},
+      [],
+      tower,
+    );
+    expect(texts[0]).toContain('short-1 의 샷 stack: 움직임이 끝나는 데 12.0초가 걸리는데');
   });
 
   test('본편을 고치면 만들던 쇼츠를 버린다', async () => {
