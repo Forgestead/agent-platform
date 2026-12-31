@@ -51,7 +51,7 @@ let last: { readonly world: World; readonly over: readonly TextBox[] } | null = 
 function draw(id: string, t: number, canvas: HTMLCanvasElement): void {
   const s = scenes.get(id)!;
   placeCamera(camera, s.keys, t);
-  bloom.strength = s.world.frame(clockAt(t, s.events), camera);
+  bloom.strength = s.world.frame(clockAt(t, s.events, s.data.fits), camera);
   pass.scene = s.world.scene;
   composer.render();
 

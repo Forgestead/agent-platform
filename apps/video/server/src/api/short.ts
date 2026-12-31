@@ -29,6 +29,8 @@ export interface ShortVideo {
   readonly seconds: number;
   readonly beats: readonly (ShortBeat & { /** 정지 화면(쇼츠 폴더 기준). */ readonly still: string | null })[];
   readonly titles: readonly TitleChoice[];
+  /** AI 검증이 찾았지만 고치지 못하고 남은 것. 0.44.0 앞에 만든 쇼츠에는 없다. */
+  readonly issues?: readonly string[];
   /** 고른 제목의 차례(0부터). */
   readonly title: number;
 }

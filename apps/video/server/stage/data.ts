@@ -104,6 +104,17 @@ export interface StageLine {
   readonly flow: number;
 }
 
+/** 일이 일어난 뒤 `room` 초 동안 움직임을 `speed` 배로 돌린다. */
+export interface StageFit {
+  readonly speed: number;
+  readonly room: number;
+}
+
+/** 일이 일어난 뒤 흐른 초를, 맞춘 움직임의 초로 바꾼다. */
+export function fitted(past: number, fit: StageFit | undefined): number {
+  return fit === undefined || past <= 0 ? past : past + Math.min(past, fit.room) * (fit.speed - 1);
+}
+
 export interface StageScene {
   readonly start: number;
   readonly end: number;
@@ -119,6 +130,8 @@ export interface StageScene {
   readonly items: readonly StageItem[];
   readonly links: readonly (readonly [number, number])[];
   readonly beats: readonly StageBeat[];
+  /** 샷 이름 -> 짧은 박자에 맞춘 움직임. 여기 없는 샷은 설계한 빠르기 그대로다. */
+  readonly fits: Readonly<Record<string, StageFit>>;
   /** `custom` 의 내용. */
   readonly model: StageModel | null;
 }

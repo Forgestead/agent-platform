@@ -72,7 +72,9 @@ export abstract class EpisodePublish extends EpisodeShorts {
     const row = this.get(id);
     const { autoUpload, approvePublish } = this.deps.projects.get(row.projectId);
     const ready = row.status === 'RENDERED' && row.kit !== null && row.youtubeId === null && row.short?.state !== 'MAKING';
-    if (autoUpload && !approvePublish && ready && (this.deps.youtubeReady?.() ?? false)) {
+    // 검증이 찾은 문제가 남은 쇼츠는 사람이 보고 정한다
+    const checked = (row.short?.video?.issues ?? []).length === 0;
+    if (autoUpload && !approvePublish && ready && checked && (this.deps.youtubeReady?.() ?? false)) {
       this.upload(id, { auto: true });
     }
   }

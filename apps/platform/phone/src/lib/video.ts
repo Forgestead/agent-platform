@@ -112,6 +112,8 @@ export interface VideoShort {
     readonly titles: readonly { readonly title: string; readonly why: string }[];
     readonly title: number;
     readonly beats: readonly { readonly say: string }[];
+    /** AI 검증이 찾았지만 고치지 못한 문제. video 0.44.0 앞에는 없다 */
+    readonly issues?: readonly string[];
   } | null;
 }
 export interface Episode {

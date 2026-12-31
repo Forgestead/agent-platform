@@ -7,6 +7,7 @@ import type { EpisodeVisual } from '../src/api/visual.ts';
 import { visualItems } from '../src/check/check-text.ts';
 import { lectureSystemAppend } from '../src/lecture/lecture-prompt.ts';
 import type { InspectOptions } from '../src/render/inspect.ts';
+import { fitMotion, motionSeconds } from '../src/render/motion.ts';
 import { moods } from '../src/render/sound.ts';
 import { TONE_COLORS } from '../src/render/theme.ts';
 import { buildTimeline } from '../src/render/timeline.ts';
@@ -14,6 +15,7 @@ import { checkVisual } from '../src/render/visual-check.ts';
 import { parseEpisodeVisual } from '../src/render/visual-schema.ts';
 import { stageScene } from '../src/render/world-data.ts';
 import { lectureToolName, PREVIEWS_MAX } from '../src/tools/lecture-tools.ts';
+import { fitted } from '../stage/data.ts';
 import { compile, ExprError } from '../stage/expr.ts';
 import { fakeInspect, type Harness, harness } from './support/harness.ts';
 
@@ -116,6 +118,27 @@ test('그리개에는 색을 풀어 주고, 샷의 느낌이 소리를 정하고
   const at = tl.scenes[0]!.beats[1]!.start;
   expect(moods(v, tl).some(([from, , level]) => level === 0 && from >= at && from < at + 1)).toBe(true);
   expect(visualItems(v)[0]!.screen).toContain('핵심');
+});
+
+test('짧은 박자에서는 움직임을 빠르게 돌려 안에 끝내고, 본편은 그대로 둔다', () => {
+  // 쌓이기 시작하는 때가 3.8초 뒤라, 2초 박자에서는 쌓이는 모습이 나오지 않던 설계
+  const stack = { ...part, count: 4, at: [0, 'i + 5 * (1 - go(crash, 0.8, i * 0.65 + 3.8))', 0], labels: [] };
+  const v = visual(model({ parts: [part, stack] }));
+  const scene = v.scenes[0]!;
+  expect(motionSeconds(scene.world!.model!).get('crash')).toBeCloseTo(6.55);
+  const time = buildTimeline(v, [[2, 2]]).scenes[0]!;
+  const fits = fitMotion(scene, scene.world!.model!, time.beats);
+  expect(Object.keys(fits)).toEqual(['crash']);
+  expect(stageScene(scene, scene.world!, time, true).fits).toEqual({});
+  expect(stageScene(scene, scene.world!, time, true, undefined, true).fits).toEqual(fits);
+  const at = time.beats[1]!.start;
+  const since = (t: number) => fitted(t - at, fits.crash);
+  expect(since(at + fits.crash!.room)).toBeCloseTo(6.55);
+  expect(since(at + fits.crash!.room + 1)).toBeCloseTo(7.55);
+  expect(at + fits.crash!.room).toBeLessThan(time.beats[1]!.end);
+  expect(since(at - 1)).toBe(-1);
+  const long = buildTimeline(v, [[2, 9]]).scenes[0]!;
+  expect(fitMotion(scene, scene.world!.model!, long.beats)).toEqual({});
 });
 
 let h: Harness | null = null;
