@@ -23,6 +23,8 @@ export interface ComposeOptions {
   readonly outDir: string;
   readonly signal: AbortSignal;
   readonly music?: MusicName | null;
+  /** 본편의 장면을 옮긴 세로 쇼츠. */
+  readonly tall?: boolean | undefined;
   readonly onSpeech?: (ratio: number) => void;
 }
 
@@ -42,7 +44,7 @@ export class VisualProblemError extends Error {
 
 export async function composeEpisode(options: ComposeOptions): Promise<Composed> {
   const { visual } = options;
-  const problems = checkVisual(visual);
+  const problems = checkVisual(visual, options.tall);
   if (problems.length > 0) {
     throw new VisualProblemError(problems);
   }

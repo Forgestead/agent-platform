@@ -89,6 +89,7 @@ describe('새로 짓는 3D 장면의 검사', () => {
     expect(problems(at('window.x'))).toContain('부품 core 의 at: 「window.x」');
     expect(problems(at('go(boom, 1)'))).toContain('「boom」 샷이 shots 에 없습니다');
     expect(problems(at('go(crash, 1)'), ['wide'])).toContain('샷 crash 을 쓰는 박자가 없어');
+    expect(checkVisual(visual(at('go(crash, 1)'), ['wide']), true)).toEqual([]);
     expect(problems(at('exp(t * 900)'))).toContain('셈할 수 없거나 너무 큽니다');
     expect(problems(model(), ['spin'])).toContain('있는 샷: wide, crash');
     expect(problems(model(), [null])).toContain('첫 박자에는 shot');

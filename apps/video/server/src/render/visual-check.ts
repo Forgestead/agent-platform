@@ -20,7 +20,8 @@ const OVERLAP_EPS = 0.05;
 /** 글 넘침 어림이 이만큼 넘으면 거절한다. */
 const FIT_SLACK = 1.25;
 
-export function checkVisual(visual: EpisodeVisual): string[] {
+/** `reused`: 본편의 3D 장면을 옮긴 쇼츠. 샷을 일부만 쓰므로 일어나지 않는 움직임이 있어도 된다. */
+export function checkVisual(visual: EpisodeVisual, reused = false): string[] {
   const problems: string[] = [];
   const sceneIds = new Set<string>();
   for (const scene of visual.scenes) {
@@ -28,12 +29,12 @@ export function checkVisual(visual: EpisodeVisual): string[] {
       problems.push(`장면 id ${scene.id} 가 겹칩니다.`);
     }
     sceneIds.add(scene.id);
-    problems.push(...checkScene(scene).map((p) => `장면 ${scene.id}: ${p}`));
+    problems.push(...checkScene(scene, reused).map((p) => `장면 ${scene.id}: ${p}`));
   }
   return problems;
 }
 
-function checkScene(scene: VisualScene): string[] {
+function checkScene(scene: VisualScene, reused: boolean): string[] {
   const problems: string[] = [];
   const byId = new Map<string, VisualElement>();
   for (const el of scene.elements) {
@@ -97,7 +98,7 @@ function checkScene(scene: VisualScene): string[] {
     }
   }
 
-  problems.push(...overlapProblems(scene), ...worldProblems(scene));
+  problems.push(...overlapProblems(scene), ...worldProblems(scene, reused));
   return problems;
 }
 
