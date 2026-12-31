@@ -11,6 +11,8 @@ import { embeddedFiles } from '@forgestead/agent-core/platform/embedded-files.ts
  */
 export const KATEX_CSS = 'katex/katex.min.css';
 const KATEX_FONTS = 'katex/fonts/';
+/** 3D 장면의 그리개(`stage-bundle.ts` 가 묶는다). */
+export const STAGE_JS = 'stage/stage.js';
 /** 쓰는 굵기만(이름 -> font-weight). */
 export const FONT_WEIGHTS = { Regular: 400, SemiBold: 600, Bold: 700, ExtraBold: 800 } as const;
 export const fontAsset = (name: string) => `pretendard/Pretendard-${name}.woff2`;
@@ -33,6 +35,20 @@ export function renderAssetFiles(): Record<string, string> {
 }
 
 let extracted: string | null = null;
+let stageFile: string | null = null;
+
+/** 소스로 돌 때 묶은 그리개의 자리. */
+export function setStageFile(path: string): void {
+  stageFile = path;
+}
+
+/**
+ * 쪽에서 파일의 자리를 뺀 글. 실행 파일은 켤 때마다 다른 임시 폴더에 풀어, 자리가 든 채로 해시를 내면
+ * 다시 켤 때마다 모든 조각을 새로 찍는다.
+ */
+export function withoutAssetDirs(html: string): string {
+  return html.replace(/file:\/\/[^"')]*\//g, '');
+}
 
 /** 넣은 파일을 임시 폴더에 푼다(프로세스에서 한 번, 끝날 때 지운다). 하위 폴더를 지켜 CSS 의 상대 주소가 그대로 맞는다. */
 export function extractAssets(files: ReadonlyMap<string, string>): string {
@@ -50,7 +66,7 @@ export function extractAssets(files: ReadonlyMap<string, string>): string {
 export function assetUrl(name: string): string {
   const embedded = embeddedFiles();
   if (embedded.size === 0) {
-    return pathToFileURL(renderAssetFiles()[name]!).href;
+    return pathToFileURL(name === STAGE_JS ? stageFile! : renderAssetFiles()[name]!).href;
   }
   extracted ??= extractAssets(embedded);
   return pathToFileURL(join(extracted, name)).href;

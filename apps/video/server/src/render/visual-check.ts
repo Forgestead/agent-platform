@@ -1,6 +1,7 @@
 import { type EpisodeVisual, HEADING_ROWS, STAGE_COLS, STAGE_ROWS, type VisualElement, type VisualScene } from '../api/visual.ts';
 import { overlapArea, parseRef, partIndex, type Rect, rectOf } from './geometry.ts';
 import { FONT_CELLS, ITEM_FONT_CELLS, textHeightCells } from './theme.ts';
+import { worldProblems } from './world-check.ts';
 
 /**
  * 화면 설계의 뜻 검사. 맞춤 도구가 저장하기 전에 부르고, 걸리면 이유 목록을 Claude 에게 돌려준다(던지지 않는다).
@@ -96,7 +97,7 @@ function checkScene(scene: VisualScene): string[] {
     }
   }
 
-  problems.push(...overlapProblems(scene));
+  problems.push(...overlapProblems(scene), ...worldProblems(scene));
   return problems;
 }
 

@@ -183,17 +183,18 @@ export function arrowsSvg(scene: VisualScene): string {
     const [x1, y1, x2, y2] = [p.x, p.y, q.x, q.y].map((v) => Math.round(v * CELL_PX * 10) / 10);
     out.push(
       `<g class="arrow" ${cues(el.id)} style="--tone:${color}">` +
-        `<path d="M${x1} ${y1} L${x2} ${y2}" pathLength="1" ${el.dashed ? 'class="dashed"' : ''} marker-end="url(#head-${el.tone})"/>` +
+        `<path d="M${x1} ${y1} L${x2} ${y2}" pathLength="1" ${el.dashed ? 'class="dashed"' : ''} marker-end="url(#head-${scene.id}-${el.tone})"/>` +
         (el.label === null
           ? ''
           : `<text x="${(x1! + x2!) / 2}" y="${(y1! + y2!) / 2 - 14}" text-anchor="middle">${escapeHtml(el.label)}</text>`) +
         '</g>',
     );
   }
+  // 쪽에 장면이 둘 실리므로 장면마다 이름을 달리한다. 같으면 숨은 장면의 것을 가리켜 머리가 그려지지 않는다
   const markers = Object.entries(TONE_COLORS)
     .map(
       ([tone, color]) =>
-        `<marker id="head-${tone}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="${color}"/></marker>`,
+        `<marker id="head-${scene.id}-${tone}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="${color}"/></marker>`,
     )
     .join('');
   return `<svg class="arrows" viewBox="0 0 1920 1080"><defs>${markers}</defs>${out.join('')}</svg>`;

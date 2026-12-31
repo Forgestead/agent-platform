@@ -1,0 +1,139 @@
+import type { StageOverlay, StageScene } from './data.ts';
+import { clamp, ex, H, io, lerp, W } from './kit.ts';
+
+/** 3D 위에 얹는 글: 큰 숫자, 왼쪽 아래 이름표, 한 방 문구, 왼쪽 위 장면 이름. */
+
+type Ctx = CanvasRenderingContext2D;
+const font = (weight: number, size: number) => `${weight} ${size}px Pretendard`;
+
+/** 너비에 맞을 때까지 줄인 글자 크기. */
+function fit(x: Ctx, text: string, weight: number, size: number, width: number): number {
+  x.font = font(weight, size);
+  const w = x.measureText(text).width;
+  return w <= width ? size : (size * width) / w;
+}
+
+export function drawOverlays(x: Ctx, scene: StageScene, t: number): void {
+  if (scene.heading !== null) {
+    heading(x, scene.heading, scene.color, io((t - scene.start - 0.3) / 0.4) * (1 - io((t - scene.end + 0.3) / 0.3)));
+  }
+  for (const b of scene.beats) {
+    if (b.overlay !== null) {
+      // 같은 글이 다음 박자로 이어지지 않으므로 박자 끝에서 걷는다
+      draw(x, b.overlay, t, b.start + 0.1, b.end - 0.12);
+    }
+  }
+}
+
+function draw(x: Ctx, o: StageOverlay, t: number, start: number, end: number): void {
+  if (t < start || t > end + 0.2) {
+    return;
+  }
+  x.save();
+  x.textBaseline = 'alphabetic';
+  x.shadowColor = 'rgba(0,0,0,.8)';
+  x.shadowBlur = 36;
+  const leave = 1 - io((t - end) / 0.2);
+  if (o.kind === 'number') {
+    number(x, o, t - start, leave);
+  } else if (o.kind === 'label') {
+    label(x, o, t - start, leave);
+  } else {
+    punch(x, o, t - start, leave);
+  }
+  x.restore();
+}
+
+function heading(x: Ctx, text: string, color: string, alpha: number): void {
+  if (alpha <= 0) {
+    return;
+  }
+  x.save();
+  x.globalAlpha = alpha * 0.92;
+  x.shadowColor = 'rgba(0,0,0,.8)';
+  x.shadowBlur = 20;
+  x.fillStyle = color;
+  x.fillRect(80, 74, 7, 38);
+  x.fillStyle = '#fff';
+  x.textBaseline = 'middle';
+  x.font = font(700, fit(x, text, 700, 36, 900));
+  x.fillText(text, 106, 94);
+  x.restore();
+}
+
+function number(x: Ctx, o: Extract<StageOverlay, { kind: 'number' }>, d: number, leave: number): void {
+  const k = ex(d / 0.4);
+  const run = ex(d / 1.3);
+  const digits = Math.max(decimals(o.from), decimals(o.to));
+  const value = lerp(o.from, o.to, run).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  x.globalAlpha = k * leave;
+  // 숫자가 바뀌어도 자리가 흔들리지 않게 칸 너비를 고정한다
+  const widest = Math.max(...[o.from, o.to].map((v) => v.toLocaleString('en-US', { minimumFractionDigits: digits }).length));
+  const size = Math.min(170, 1500 / (widest * 0.6 + o.unit.length * 0.75));
+  const step = (ch: string) => (/[,.]/.test(ch) ? size * 0.3 : size * 0.62);
+  x.font = font(800, size);
+  const unitWidth = o.unit === '' ? 0 : x.measureText(o.unit).width * 0.62 + size * 0.14;
+  let at = W / 2 - ([...value].reduce((n, ch) => n + step(ch), 0) + unitWidth) / 2;
+  x.fillStyle = o.color;
+  x.textAlign = 'center';
+  for (const ch of value) {
+    x.fillText(ch, at + step(ch) / 2, 900);
+    at += step(ch);
+  }
+  if (o.unit !== '') {
+    x.textAlign = 'left';
+    x.font = font(700, size * 0.62);
+    x.fillText(o.unit, at + size * 0.14, 900);
+  }
+  x.textAlign = 'center';
+  x.fillStyle = 'rgba(255,255,255,.92)';
+  x.font = font(600, fit(x, o.caption, 600, 46, 1500));
+  x.fillText(o.caption, W / 2, 972);
+}
+
+function decimals(v: number): number {
+  return Math.min(3, (String(v).split('.')[1] ?? '').length);
+}
+
+function label(x: Ctx, o: Extract<StageOverlay, { kind: 'label' }>, d: number, leave: number): void {
+  const k = ex(d / 0.5);
+  const tall = o.sub === '' ? 96 : 150;
+  x.globalAlpha = leave;
+  x.fillStyle = o.color;
+  x.fillRect(110, 1000 - tall * k, 9, tall * k);
+  x.beginPath();
+  x.rect(119, 780, 1600, 260);
+  x.clip();
+  x.fillStyle = '#fff';
+  x.font = font(800, fit(x, o.title, 800, 84, 1300));
+  x.fillText(o.title, 150 - 700 * (1 - k), o.sub === '' ? 984 : 924);
+  x.fillStyle = o.color;
+  x.font = font(600, fit(x, o.sub, 600, 42, 1300));
+  x.fillText(o.sub, 150 - 900 * (1 - k), 986);
+}
+
+function punch(x: Ctx, o: Extract<StageOverlay, { kind: 'punch' }>, d: number, leave: number): void {
+  const k = ex(d / 0.4);
+  x.globalAlpha = clamp(k * 1.6) * leave;
+  x.textAlign = 'center';
+  x.translate(W / 2, o.sub === '' ? 920 : 890);
+  const zoom = lerp(1.35, 1, k) + Math.min(0.06, 0.017 * d);
+  x.scale(zoom, zoom);
+  x.fillStyle = o.color;
+  x.font = font(800, fit(x, o.text, 800, 170, 1560));
+  x.fillText(o.text, 0, 0);
+  if (o.sub !== '') {
+    x.fillStyle = 'rgba(255,255,255,.92)';
+    x.font = font(600, fit(x, o.sub, 600, 46, 1400));
+    x.fillText(o.sub, 0, 74);
+  }
+}
+
+/** 장면의 가장자리를 어둡게. */
+export function vignette(x: Ctx): void {
+  const g = x.createRadialGradient(W / 2, H / 2, 520, W / 2, H / 2, 1180);
+  g.addColorStop(0, 'rgba(0,0,0,0)');
+  g.addColorStop(1, 'rgba(0,0,0,.62)');
+  x.fillStyle = g;
+  x.fillRect(0, 0, W, H);
+}

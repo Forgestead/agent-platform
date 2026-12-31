@@ -214,7 +214,7 @@ function TtsCard({ view, save }: { readonly view: GoogleSettingsView; readonly s
   return (
     <section className="card set-card">
       <h2>AI 목소리(Google Cloud Text-to-Speech)</h2>
-      <p className="hint">Google Cloud에서 발급받은 API 키입니다. 없으면 소리 없는 영상을 만듭니다.</p>
+      <p className="hint">Google Cloud에서 발급받은 API 키입니다. 없으면 목소리 없는 영상을 만듭니다.</p>
       <ol className="hint set-steps">
         <li>
           <Out to={CONSOLE.ttsApi}>Cloud Text-to-Speech API</Out>를 열고 <b>사용</b>을 누릅니다. 결제 계정을 연결해야 하지만 무료 한도

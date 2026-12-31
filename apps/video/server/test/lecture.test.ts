@@ -149,7 +149,7 @@ describe('강의 영상: 노트에서 영상까지', () => {
     await h.queue.idle();
     const text = JSON.stringify(outcome);
     expect(text).toContain('없는 요소 nope');
-    expect(text).toContain('목표 3분에 맞게');
+    expect(text).toContain('목표 3분의');
     const list = h.episodes.list(id);
     expect(list.map((e) => e.status)).toEqual(['FAILED', 'FAILED']);
     expect(list[0]!.error).toContain('save_episode_visual');

@@ -19,7 +19,7 @@ import { YouTubeCard } from './YouTubeCard.tsx';
 type LectureScreen = 'topics' | 'lecture' | 'upload';
 
 const HEADS: Readonly<Record<LectureScreen, readonly [title: string, sub: string]>> = {
-  topics: ['주제 나누기', '정리 노트를 10분 안팎의 영상 여러 편으로 나눕니다'],
+  topics: ['주제 나누기', '정리 노트를 5분 안팎의 영상 여러 편으로 나눕니다'],
   lecture: ['제작', '편마다 대본과 화면을 만들고 AI 음성을 입힙니다'],
   upload: ['업로드', '유튜브에 비공개로 업로드하고, 확인한 뒤 공개로 전환합니다'],
 };

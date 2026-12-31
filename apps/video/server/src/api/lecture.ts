@@ -126,8 +126,8 @@ export interface EpisodeView extends EpisodeTopic {
 
 /** 편 목록의 한계: 강의 하나를 이보다 많이 나누지 않는다. */
 export const EPISODES_MAX = 12;
-/** 편 목표 길이의 범위(초). 정한 방향은 10분 안팎. */
-export const EPISODE_MIN_SEC = 180;
+/** 편 목표 길이의 범위(초). 짧고 빠른 영상이 기본이다(5분 안팎). */
+export const EPISODE_MIN_SEC = 120;
 export const EPISODE_MAX_SEC = 900;
 
 /** 유튜브 연결 상태(화면의 연결 카드). */

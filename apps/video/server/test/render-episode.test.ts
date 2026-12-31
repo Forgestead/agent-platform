@@ -61,8 +61,8 @@ describe('영상 한 편 만들기', () => {
         signal: new AbortController().signal,
       };
       const result = await renderEpisode(options);
-      // 제목 3 + 앞 여유 0.6 + 음성 1 + 끝 여유 0.9
-      expect(result.seconds).toBeCloseTo(5.5);
+      // 제목 3 + 앞 여유 0.35 + 음성 1 + 끝 여유 0.5, 프레임 배수로 올림
+      expect(result.seconds).toBeCloseTo(4.8667, 3);
       expect(result.overflow).toEqual([]);
       expect(result.captured).toBeLessThan(result.frames);
       expect(await Bun.file(result.videoPath).exists()).toBe(true);
@@ -71,7 +71,7 @@ describe('영상 한 편 만들기', () => {
       const probe = Bun.spawnSync([ffmpegPath!, '-hide_banner', '-i', result.videoPath], { stderr: 'pipe' });
       const info = probe.stderr.toString();
       expect(info).toContain('1920x1080');
-      expect(info).toMatch(/Duration: 00:00:05\.[4-6]/);
+      expect(info).toMatch(/Duration: 00:00:04\.[8-9]/);
       expect(result.segments).toEqual({ made: 2, total: 2 });
 
       // 뒤에 장면을 더하면 앞의 조각은 다시 쓴다.
@@ -97,7 +97,7 @@ describe('영상 한 편 만들기', () => {
       const again = await renderEpisode({ ...options, visual });
       expect([again.segments, again.captured]).toEqual([{ made: 0, total: 2 }, 0]);
       expect(Bun.spawnSync([ffmpegPath!, '-hide_banner', '-i', again.videoPath], { stderr: 'pipe' }).stderr.toString()).toMatch(
-        /Duration: 00:00:05\.[4-6]/,
+        /Duration: 00:00:04\.[8-9]/,
       );
     },
     // 브라우저가 멈추면 다시 켜는 시간까지 기다린다(`frames.ts`)

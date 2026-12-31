@@ -3,7 +3,9 @@ import { z } from 'zod';
 
 import { EPISODE_MAX_SEC, EPISODE_MIN_SEC, EPISODES_MAX } from '../api/lecture.ts';
 import { countChars } from '../api/reading.ts';
+import type { EpisodeVisual } from '../api/visual.ts';
 import type { EpisodeService } from '../lecture/episode-service.ts';
+import { GAP_SEC } from '../render/timeline.ts';
 import { checkVisual } from '../render/visual-check.ts';
 import { episodeVisualSchema } from '../render/visual-schema.ts';
 import { formatSeconds } from '../stage/markdown.ts';
@@ -22,8 +24,14 @@ export function lectureToolName(name: LectureToolName): string {
   return `mcp__${LECTURE_SERVER}__${name}`;
 }
 
-/** 내레이션 길이가 목표 길이에서 이만큼(비율)까지 벗어나도 받는다. */
-export const LENGTH_SLACK = 0.35;
+/** 어림 길이가 목표의 이 비율 안이면 받는다. 말을 줄이고 그림으로 보여 주는 영상이라 짧은 쪽은 넉넉히 받는다. */
+export const LENGTH_RANGE = { min: 0.4, max: 1.35 } as const;
+
+/** 영상의 어림 길이(초): 읽는 시간에 그림만 보여 주는 시간과 박자 사이 틈을 더한다. */
+export function visualSeconds(visual: EpisodeVisual, charsPerSec: number): number {
+  const beats = visual.scenes.flatMap((s) => s.beats);
+  return beats.reduce((n, b) => n + countChars(b.say) / charsPerSec + (b.hold ?? 0) + GAP_SEC, 0);
+}
 
 export interface LectureToolContext {
   readonly projectId: number;
@@ -49,7 +57,7 @@ export function createLectureServer(ctx: LectureToolContext, names: readonly Lec
               title: line(80).describe('유튜브 제목으로도 쓸 편 제목'),
               goal: line(300).describe('이 편을 보면 알게 되는 것(1~2문장)'),
               covers: z.array(line(120)).min(1).max(20).describe('다룰 노트 절 제목(노트에 있는 글 그대로)'),
-              targetSec: z.number().int().min(EPISODE_MIN_SEC).max(EPISODE_MAX_SEC).describe('목표 길이(초), 10분 안팎'),
+              targetSec: z.number().int().min(EPISODE_MIN_SEC).max(EPISODE_MAX_SEC).describe('목표 길이(초), 5분 안팎'),
             }),
           )
           .min(1)
@@ -83,13 +91,13 @@ export function createLectureServer(ctx: LectureToolContext, names: readonly Lec
           const problems = checkVisual(visual);
           const row = ctx.episodes.get(ctx.episodeId);
           const chars = countChars(visual.scenes.flatMap((s) => s.beats.map((b) => b.say)).join(''));
-          const seconds = chars / ctx.charsPerSec;
-          const min = row.targetSec * (1 - LENGTH_SLACK);
-          const max = row.targetSec * (1 + LENGTH_SLACK);
+          const seconds = visualSeconds(visual, ctx.charsPerSec);
+          const min = row.targetSec * LENGTH_RANGE.min;
+          const max = row.targetSec * LENGTH_RANGE.max;
           if (seconds < min || seconds > max) {
             problems.push(
-              `내레이션이 ${chars}자로 어림 ${formatSeconds(Math.round(seconds))}입니다. 목표 ${formatSeconds(row.targetSec)}에 맞게 ` +
-                `${Math.round(min * ctx.charsPerSec)}~${Math.round(max * ctx.charsPerSec)}자(공백 제외)로 고치세요.`,
+              `영상이 어림 ${formatSeconds(Math.round(seconds))}입니다(내레이션 ${chars}자). 목표 ${formatSeconds(row.targetSec)}의 ` +
+                `${formatSeconds(Math.round(min))}~${formatSeconds(Math.round(max))} 안으로 고치세요.`,
             );
           }
           if (problems.length > 0) {

@@ -1,9 +1,12 @@
+import type { StageScene } from '../../stage/data.ts';
 import type { EpisodeVisual } from '../api/visual.ts';
 import { assetUrl, FONT_WEIGHTS, fontAsset, KATEX_CSS } from './assets.ts';
 import { arrowsSvg, elementHtml, escapeHtml, inline } from './element-html.ts';
 import { stageRuntime } from './page-runtime.ts';
+import { stageScript } from './stage-bundle.ts';
 import { BACKGROUND, CELL_PX, CODE_FONT_CELLS, HEIGHT, INK, INK_DIM, ITEM_FONT_CELLS, PANEL, TONE_COLORS, WIDTH } from './theme.ts';
 import type { Timeline } from './timeline.ts';
+import { stageScene } from './world-data.ts';
 
 /**
  * 영상 한 편의 장면 쪽(HTML 한 장). 모든 장면이 한 쪽에 있고, `window.__seek(t)` 가 시각 t 의 장면만 보인다.
@@ -73,6 +76,9 @@ svg.arrows{position:absolute;inset:0;width:${WIDTH}px;height:${HEIGHT}px;pointer
 .arrow path{fill:none;stroke:var(--tone);stroke-width:5;stroke-dasharray:1;stroke-dashoffset:1;stroke-linecap:round}
 .arrow path.dashed{stroke-width:4}
 .arrow text{fill:${INK};font-size:${CELL_PX * 0.24}px;font-family:inherit;font-weight:600;paint-order:stroke;stroke:${BACKGROUND};stroke-width:8px}
+.world{position:absolute;inset:0;width:${WIDTH}px;height:${HEIGHT}px;display:block}
+section.over{background:linear-gradient(90deg,rgba(3,5,12,.88),rgba(3,5,12,.45) 70%,rgba(3,5,12,.2))}
+section.over::before{display:none}
 .cover{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:0 ${CELL_PX * 1.4}px}
 .cover .series{font-size:${CELL_PX * 0.32}px;color:${TONE_COLORS.blue};font-weight:700;letter-spacing:.04em}
 .cover h1{font-size:${CELL_PX * 0.9}px;font-weight:800;line-height:1.2;margin-top:24px;max-width:${CELL_PX * 13}px}
@@ -80,9 +86,14 @@ svg.arrows{position:absolute;inset:0;width:${WIDTH}px;height:${HEIGHT}px;pointer
 .cover .bar{width:${CELL_PX * 1.6}px;height:10px;border-radius:5px;background:linear-gradient(90deg,${TONE_COLORS.blue},${TONE_COLORS.purple});margin-top:40px}
 `;
 
-export function coverHtml(cover: CoverInfo, end: number): string {
+/** 썸네일 바탕을 찍는 쪽: 3D 장면 위에 제목을 얹는다. */
+export interface PosterPage {
+  readonly from: number;
+}
+
+export function coverHtml(cover: CoverInfo, end: number, over: PosterPage | null = null): string {
   return (
-    `<section class="scene" data-scene="__cover" data-start="0" data-end="${end}"><div class="cover">` +
+    `<section class="scene${over === null ? '' : ' over'}" data-scene="__cover" data-start="${over?.from ?? 0}" data-end="${end}"><div class="cover">` +
     (cover.series === null ? '' : `<div class="series">${escapeHtml(cover.series)}</div>`) +
     `<h1>${inline(cover.title)}</h1><div class="bar"></div>` +
     (cover.part === null ? '' : `<div class="part">${escapeHtml(cover.part)}</div>`) +
@@ -90,10 +101,19 @@ export function coverHtml(cover: CoverInfo, end: number): string {
   );
 }
 
-export function buildPage(visual: EpisodeVisual, timeline: Timeline, cover: CoverInfo): string {
+export function buildPage(visual: EpisodeVisual, timeline: Timeline, cover: CoverInfo, poster: PosterPage | null = null): string {
   const cues: Record<string, Record<string, { a: number; d: number | null; f: (readonly [number, number])[] }>> = {};
+  const worlds: Record<string, StageScene> = {};
   const sections = visual.scenes.map((scene, i) => {
     const time = timeline.scenes[i]!;
+    if (scene.world != null) {
+      // 썸네일 바탕에는 제목만 적는다
+      worlds[scene.id] = stageScene(scene, scene.world, time, poster === null);
+      return (
+        `<section class="scene" data-scene="${scene.id}" data-start="${time.start}" data-end="${time.end}">` +
+        `<canvas class="world" width="${WIDTH}" height="${HEIGHT}"></canvas></section>`
+      );
+    }
     cues[scene.id] = Object.fromEntries(
       [...time.cues.entries()].map(([ref, c]) => [ref, { a: c.appear, d: c.disappear, f: [...c.focus] }]),
     );
@@ -108,8 +128,10 @@ export function buildPage(visual: EpisodeVisual, timeline: Timeline, cover: Cove
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8">
 <link rel="stylesheet" href="${assetUrl(KATEX_CSS)}">
 <style>${fontFaces()}\n${CSS}</style></head><body>
-${coverHtml(cover, timeline.cover.end)}
+${poster === null ? coverHtml(cover, timeline.cover.end) : ''}
 ${sections.join('\n')}
+${poster === null ? '' : coverHtml(cover, timeline.total + 1, poster)}
+${Object.keys(worlds).length === 0 ? '' : stageScript(worlds)}
 <script>window.__CUES=${JSON.stringify(cues)};(${stageRuntime.toString()})();</script>
 </body></html>`;
 }

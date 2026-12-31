@@ -41,7 +41,9 @@ describe('시간표', () => {
     expect(late).toBeLessThan(1 / FPS);
     expect(one!.end * FPS).toBeCloseTo(Math.round(one!.end * FPS), 6);
     expect(two!.start).toBe(one!.end);
-    expect(tl.total).toBeCloseTo(two!.start + LEAD_SEC + 1.5 + TAIL_SEC);
+    const lastLate = tl.total - (two!.start + LEAD_SEC + 1.5 + TAIL_SEC);
+    expect(lastLate).toBeGreaterThanOrEqual(-1e-9);
+    expect(lastLate).toBeLessThan(1 / FPS);
   });
 
   test('show 에 없는 요소는 장면 시작에, 부분만 나온 요소는 그 박자에 나타나고, hide 와 focus 를 따른다', () => {
@@ -79,7 +81,7 @@ describe('자막과 챕터', () => {
     expect(cues.map((c) => c.text)).toEqual(['첫 박자.', '두 문장입니다.', '둘째 박자', '셋째']);
     expect(cues[0]!.start).toBeCloseTo(tl.scenes[0]!.beats[0]!.start);
     expect(cues[1]!.end).toBeCloseTo(tl.scenes[0]!.beats[0]!.start + 2);
-    expect(toSrt(cues.slice(0, 1))).toBe('1\n00:00:03,600 --> 00:00:04,327\n첫 박자.\n');
+    expect(toSrt(cues.slice(0, 1))).toBe('1\n00:00:03,350 --> 00:00:04,077\n첫 박자.\n');
   });
 
   test('긴 문장은 띄어쓰기에서 나눈다', () => {

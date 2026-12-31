@@ -112,18 +112,79 @@ export type VisualElement =
 
 export type ElementKind = VisualElement['kind'];
 
+export const WORLD_KINDS = ['memory', 'disk', 'chip', 'nodes', 'bars', 'stream'] as const;
+export type WorldKind = (typeof WORLD_KINDS)[number];
+export const WORLD_LAYOUTS = ['row', 'ring', 'stack', 'grid'] as const;
+export type WorldLayout = (typeof WORLD_LAYOUTS)[number];
+export const WORLD_SHAPES = ['box', 'disk', 'chip', 'server'] as const;
+export type WorldShape = (typeof WORLD_SHAPES)[number];
+
+/** 3D 장면마다 고를 수 있는 샷(카메라와 일어나는 일). `:N` 이 붙은 것은 몇 번째 장치(1부터)인지 함께 적는다. */
+export const WORLD_SHOTS: Readonly<Record<WorldKind, readonly string[]>> = {
+  memory: ['fly', 'sticks', 'off', 'storage', 'enter'],
+  disk: ['top', 'spin', 'track', 'read', 'enter'],
+  chip: ['fly', 'dive', 'cell', 'fill', 'off', 'many'],
+  nodes: ['wide', 'item:N', 'fill', 'flow', 'fail:N', 'rebuild:N', 'top'],
+  bars: ['wide', 'item:N', 'top'],
+  stream: ['rush', 'slow', 'burst'],
+};
+
+/** `nodes` 의 장치나 `bars` 의 기둥 하나. */
+export interface WorldItem {
+  readonly label: string;
+  readonly sub: string | null;
+  readonly shape: WorldShape;
+  readonly tone: Tone;
+  /** `bars` 의 높이. */
+  readonly value: number;
+  /** 기둥 위에 적는 값(예: 100 ns). null 이면 value 를 적는다. */
+  readonly display: string | null;
+  /** `nodes` 의 장치 위에 쌓는 데이터 블록. */
+  readonly blocks: readonly string[];
+}
+
+/** 화면을 꽉 채우는 3D 장면. 이 장면에는 평면 요소(elements)를 놓지 않는다. */
+export interface World {
+  readonly kind: WorldKind;
+  readonly tone: Tone;
+  readonly layout: WorldLayout;
+  readonly items: readonly WorldItem[];
+  /** 이을 장치의 번호 쌍(1부터). */
+  readonly links: readonly (readonly [number, number])[];
+}
+
+/** 3D 장면의 박자 동안 얹는 글 하나. */
+export type Overlay =
+  | {
+      readonly kind: 'number';
+      readonly from: number;
+      readonly to: number;
+      readonly unit: string | null;
+      readonly caption: string;
+      readonly tone: Tone;
+    }
+  | { readonly kind: 'label'; readonly title: string; readonly sub: string | null; readonly tone: Tone }
+  | { readonly kind: 'punch'; readonly text: string; readonly sub: string | null; readonly tone: Tone | null };
+
 /** 박자: 내레이션 한 덩이와 그때 바뀌는 요소(요소 id 나 부분 id). */
 export interface Beat {
   readonly say: string;
   readonly show: readonly string[];
   readonly focus: readonly string[];
   readonly hide: readonly string[];
+  /** 3D 장면의 샷(`WORLD_SHOTS`). null 이면 앞 박자의 샷을 이어 간다. 0.38.0 앞에 만든 설계에는 없다. */
+  readonly shot?: string | null;
+  readonly overlay?: Overlay | null;
+  /** 말이 끝난 뒤 그림과 소리만 남기는 시간(초). */
+  readonly hold?: number;
 }
 
 export interface VisualScene {
   readonly id: string;
   /** 위 띠에 적는 장면 제목. 유튜브 챕터 이름도 된다. null 이면 띠 없이 화면 전체를 쓴다. */
   readonly heading: string | null;
+  /** 3D 장면이면 그 내용. 0.38.0 앞에 만든 설계에는 없다. */
+  readonly world?: World | null;
   readonly elements: readonly VisualElement[];
   readonly beats: readonly Beat[];
 }

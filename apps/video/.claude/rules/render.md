@@ -2,6 +2,7 @@
 paths:
   - "server/src/render/**"
   - "server/src/api/visual.ts"
+  - "server/stage/**"
   - "server/scripts/render-sample.ts"
   - "server/scripts/samples/**"
   - "server/src/lecture/**"
@@ -30,6 +31,17 @@ description: >-
 - `page-runtime.ts` 는 `toString()` 으로 쪽에 실린다. 바깥 것을 가져오지 않고, DOM 타입은 파일 안에 좁게 적는다
   (서버 타입 검사에 DOM 을 넣으면 Bun 타입과 부딪친다).
 - 글꼴과 KaTeX CSS 는 `file://` 이라 쪽을 파일로 써서 연다(`StageBrowser`).
+
+## 3D 장면과 소리
+
+- 그리개는 `server/stage/`(브라우저에서만 도는 three.js, 따로 타입 검사)다. 서버는 `stage/data.ts` 의 타입과 상수만 가져온다.
+  `stage-bundle.ts` 가 묶어 쪽에 싣고, 실행 파일에는 `scripts/build.ts` 가 넣는다.
+- 3D 도 시각 t 의 순수 함수다. 난수는 `kit.ts` 의 `rnd(i)` 를 쓰고, 앞 프레임의 상태를 기억하지 않는다.
+- 종류나 샷을 더하면 `api/visual.ts` 의 `WORLD_SHOTS`, `stage/worlds/`, `lecture-prompt.ts` 의 `WORLD_GUIDE`,
+  `scripts/samples/worlds.json` 을 함께 고친다. 샷의 일이 벌어지는 시각은 `EVENT_DELAY` 한 곳이고 그림과 효과음이 같이 쓴다.
+- 장치 번호는 설계에서 1부터, 그리개에서 0부터다(`world-data.ts` 가 바꾼다).
+- 음악과 효과음은 `synth.ts`, `sound.ts` 가 만든다. 바깥 음원을 넣지 않는다(저작권). 소리는 조각과 따로라 `SEGMENT_VERSION` 과
+  상관없다.
 
 ## 장면 조각
 

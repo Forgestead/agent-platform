@@ -20,7 +20,14 @@ export function visualItems(visual: EpisodeVisual): CheckItem[] {
     name: s.heading ?? s.id,
     narration: s.beats.map((b) => b.say).join(' '),
     // 자리와 크기는 내용이 아니다
-    screen: [s.heading ?? '', ...s.elements.map((e) => JSON.stringify({ ...e, at: undefined, size: undefined }))].join('\n').trim(),
+    screen: [
+      s.heading ?? '',
+      ...s.elements.map((e) => JSON.stringify({ ...e, at: undefined, size: undefined })),
+      ...(s.world == null || s.world.items.length === 0 ? [] : [JSON.stringify(s.world.items)]),
+      ...s.beats.flatMap((b) => (b.overlay == null ? [] : [JSON.stringify(b.overlay)])),
+    ]
+      .join('\n')
+      .trim(),
   }));
 }
 
