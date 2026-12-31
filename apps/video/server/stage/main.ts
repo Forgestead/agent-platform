@@ -4,8 +4,9 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 
+import { planeBoxes } from './boxes.ts';
 import { cameraKeys, clockAt, events, placeCamera } from './camera.ts';
-import { IMPACTS, parseShot, type StageScene } from './data.ts';
+import { IMPACTS, parseShot, type StageScene, type TextBox } from './data.ts';
 import { H, renderer, W } from './kit.ts';
 import { drawOverlays, vignette } from './overlay.ts';
 import type { MakeWorld, World } from './world.ts';
@@ -40,9 +41,11 @@ interface Ready {
 
 const page = globalThis as unknown as {
   __WORLDS: Record<string, StageScene>;
-  __stage: { ready: Promise<void>; draw: (id: string, t: number, canvas: HTMLCanvasElement) => void };
+  __stage: { ready: Promise<void>; draw: (id: string, t: number, canvas: HTMLCanvasElement) => void; boxes: () => readonly TextBox[] };
 };
 const scenes = new Map<string, Ready>();
+/** 마지막에 그린 모습. */
+let last: { readonly world: World; readonly over: readonly TextBox[] } | null = null;
 
 function draw(id: string, t: number, canvas: HTMLCanvasElement): void {
   const s = scenes.get(id)!;
@@ -73,7 +76,7 @@ function draw(id: string, t: number, canvas: HTMLCanvasElement): void {
     x.globalAlpha = 1;
   }
   vignette(x);
-  drawOverlays(x, s.data, t);
+  last = { world: s.world, over: drawOverlays(x, s.data, t) };
   for (const at of s.impacts) {
     const d = t - at;
     if (d >= 0 && d < 0.3) {
@@ -94,4 +97,7 @@ async function prepare(): Promise<void> {
   }
 }
 
-page.__stage = { ready: prepare(), draw };
+/** 마지막에 그린 글의 자리. 영상 검증이 겹침과 잘림을 잰다. */
+const boxes = () => (last === null ? [] : [...planeBoxes(last.world.scene, camera), ...last.over]);
+
+page.__stage = { ready: prepare(), draw, boxes };

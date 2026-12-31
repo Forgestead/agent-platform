@@ -153,6 +153,7 @@ export function circuit(line: string, pad: string): T.CanvasTexture {
 export function textPlane(text: string, w: number, h: number, options: { color?: string; weight?: number; plate?: boolean } = {}): T.Mesh {
   const px = 160;
   const cw = Math.round((w / h) * px);
+  let filled = 1;
   const map = texture(cw, px, (x) => {
     let size = px * 0.78;
     const font = () => (x.font = `${options.weight ?? 800} ${size}px Pretendard`);
@@ -161,6 +162,7 @@ export function textPlane(text: string, w: number, h: number, options: { color?:
       size *= 0.94;
       font();
     }
+    filled = Math.min(1, x.measureText(text).width / cw);
     x.textAlign = 'center';
     x.textBaseline = 'middle';
     if (options.plate === true) {
@@ -173,11 +175,25 @@ export function textPlane(text: string, w: number, h: number, options: { color?:
     x.fillStyle = options.color ?? '#fff';
     x.fillText(text, cw / 2, px / 2 + 4);
   });
-  return new T.Mesh(
+  const mesh = new T.Mesh(
     new T.PlaneGeometry(w, h),
     // 흰 글이 번져 흐려지지 않게 번짐이 시작되는 밝기 아래로 둔다
     new T.MeshBasicMaterial({ map, color: '#d6d6d6', transparent: true, depthWrite: false, toneMapped: false, side: T.DoubleSide }),
   );
+  mesh.userData['text'] = { text, half: [(w * filled) / 2, h * 0.39] } satisfies PlaneText;
+  return mesh;
+}
+
+/** 글 판에 적힌 글과, 글이 차지하는 반너비와 반높이(판의 좌표). */
+export interface PlaneText {
+  readonly text: string;
+  readonly half: readonly [number, number];
+}
+
+/** 이 판의 자리를 재게 한다(`boxes.ts`). 장치의 이름처럼 가려지면 안 되는 글에만 쓴다. */
+export function measured(mesh: T.Mesh): T.Mesh {
+  mesh.userData['measured'] = true;
+  return mesh;
 }
 
 /** 장치의 이름. 어두운 판을 깔고 늘 앞에 그려, 핀 무늬나 빛나는 테두리나 다른 장치에 묻히지 않게 한다. */
@@ -185,7 +201,7 @@ export function labelPlane(text: string, w: number, h: number, options: { color?
   const mesh = textPlane(text, w, h, { ...options, plate: true });
   (mesh.material as T.MeshBasicMaterial).depthTest = false;
   mesh.renderOrder = 5;
-  return mesh;
+  return measured(mesh);
 }
 
 /** 이름을 카메라 쪽으로 돌린다. 위에서 내려다볼 때도 납작해지지 않게 고개도 든다. */

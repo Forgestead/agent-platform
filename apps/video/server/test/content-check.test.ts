@@ -84,7 +84,7 @@ describe('편의 내용 검증', () => {
     const { id, renders } = setup();
     h.episodes.startTopics(id);
     await h.queue.idle();
-    expect(kinds(id)).toEqual(['TOPICS', 'EPISODE', 'CHECK', 'EPISODE', 'CHECK', 'RENDER']);
+    expect(kinds(id)).toEqual(['TOPICS', 'EPISODE', 'CHECK', 'EPISODE', 'CHECK', 'REVIEW', 'RENDER']);
     expect(renders).toHaveLength(1);
     expect(JSON.stringify(renders[0]!.visual)).not.toContain(WRONG);
     expect(only(id)).toMatchObject({ status: 'RENDERED', check: { status: 'PASSED', findings: [], fixed: [FINDING] } });
@@ -153,7 +153,7 @@ describe('편의 내용 검증', () => {
     h.projects.setLectureSettings(id, { checkContent: false });
     h.episodes.startTopics(id);
     await h.queue.idle();
-    expect(kinds(id)).toEqual(['TOPICS', 'EPISODE', 'RENDER']);
+    expect(kinds(id)).toEqual(['TOPICS', 'EPISODE', 'REVIEW', 'RENDER']);
     expect(only(id).check).toBeNull();
     h.episodes.check(only(id).id);
     expect(only(id)).toMatchObject({ status: 'RENDERED', check: { status: 'RUNNING' } });

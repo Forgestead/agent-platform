@@ -14,6 +14,7 @@ import type { RunningProgram } from '@forgestead/agent-core/platform/running-bui
 import { repeat } from '@forgestead/agent-core/platform/schedule.ts';
 import { inArray } from 'drizzle-orm';
 
+import { EPISODE_BUSY } from '../api/lecture.ts';
 import type { JobKind } from '../api/stage-data.ts';
 import { APP_NAME, SERVER_PACKAGE } from '../app-info.ts';
 import { AssetService } from '../asset/asset-service.ts';
@@ -34,10 +35,13 @@ import { EpisodeService } from '../lecture/episode-service.ts';
 import { registerLectureHandlers, type RenderEpisode } from '../lecture/lecture-handlers.ts';
 import { produceVideo } from '../lecture/production.ts';
 import { ProjectService } from '../project/project-service.ts';
+import { inspectEpisode } from '../render/inspect.ts';
 import { renderEpisode } from '../render/render-episode.ts';
 import { type SpeechEngine, speechFor } from '../render/speech.ts';
 import { TtsUsage } from '../render/tts-usage.ts';
 import { VoiceSamples } from '../render/voice-samples.ts';
+import { type InspectEpisode, registerReviewHandler } from '../review/review-handler.ts';
+import { ReviewService } from '../review/review-service.ts';
 import { StageService } from '../stage/stage-service.ts';
 import { registerIdeaHandler } from '../topic/idea-handler.ts';
 import { TopicService } from '../topic/topic-service.ts';
@@ -55,6 +59,8 @@ export interface ServicesOptions {
   readonly runClaude: RunClaude;
   /** 강의 영상 렌더링. 주지 않으면 실제 렌더러(브라우저, ffmpeg). 시험은 가짜를 넘긴다. */
   readonly renderEpisode?: RenderEpisode;
+  /** 영상 검증의 정지 화면 찍기(시험은 가짜). */
+  readonly inspectEpisode?: InspectEpisode;
   /** Google API 호출(유튜브). 주지 않으면 전역 `fetch`. 시험은 가짜를 넘긴다. */
   readonly fetch?: FetchLike;
   /** 지금 도는 프로그램(「재시작 적용」 판정). `main.ts` 가 가장 먼저 잡아 넘긴다. */
@@ -79,6 +85,7 @@ export interface Services {
   readonly topics: TopicService;
   /** 내용 검증의 기록. */
   readonly checks: CheckService;
+  readonly reviews: ReviewService;
   readonly episodes: EpisodeService;
   /** 사람이 만든 완성 영상 넣기. */
   readonly ownVideos: OwnVideoUploads;
@@ -154,6 +161,7 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
   const projects = new ProjectService({ db, home: config.home, jobs, records, abortJob });
   const assets = new AssetService({ db, projects, records, submit, abortJob });
   const checks = new CheckService({ db, records, submit, abortJob });
+  const reviews = new ReviewService({ db, records, submit, abortJob });
   const stages: StageService = new StageService({
     db,
     jobs,
@@ -178,6 +186,7 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     assets,
     stages,
     checks,
+    reviews,
     records,
     submit,
     abortJob,
@@ -204,6 +213,7 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     // 편 작업(대본, 화면과 렌더)이 실패하거나 멈추면 편 상태를 맞춘다
     if (message.type === 'job' && isFinished(message.job.status)) {
       checks.finishFromJob(message.job);
+      reviews.finishFromJob(message.job);
       episodes.finishFromJob(message.job);
       chat.jobFinished(message.job);
     }
@@ -227,6 +237,15 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     speech,
   });
   registerCheckHandler(queue, { config, projects, assets, stages, episodes, checks, runClaude: options.runClaude });
+  registerReviewHandler(queue, {
+    config,
+    projects,
+    episodes,
+    reviews,
+    runClaude: options.runClaude,
+    inspectEpisode: options.inspectEpisode ?? inspectEpisode,
+    speech,
+  });
   registerIdeaHandler(queue, { config, projects, episodes, topics, performance, runClaude: options.runClaude });
   registerChatHandler(queue, {
     config,
@@ -274,6 +293,7 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     stages,
     topics,
     checks,
+    reviews,
     episodes,
     ownVideos,
     chat,
@@ -334,11 +354,12 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
           }
         }
         checks.recover(jobs);
+        reviews.recover(jobs);
         // 편도 같다: 쓰는 중, 만드는 중, 올리는 중에 끊긴 편을 실패로 맞춘다
         for (const row of db
           .select()
           .from(episode)
-          .where(inArray(episode.status, ['WRITING', 'CHECKING', 'RENDERING', 'UPLOADING']))
+          .where(inArray(episode.status, [...EPISODE_BUSY]))
           .all()) {
           const job = row.jobId === null ? null : jobs.find(row.jobId);
           if (job !== null && isFinished(job.status)) {

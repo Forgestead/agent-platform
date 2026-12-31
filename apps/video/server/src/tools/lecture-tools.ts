@@ -3,11 +3,13 @@ import { z } from 'zod';
 
 import { EPISODE_MAX_SEC, EPISODE_MIN_SEC, EPISODES_MAX } from '../api/lecture.ts';
 import { countChars } from '../api/reading.ts';
+import type { ReviewFinding } from '../api/review.ts';
 import type { EpisodeVisual } from '../api/visual.ts';
 import type { EpisodeService } from '../lecture/episode-service.ts';
 import { GAP_SEC } from '../render/timeline.ts';
 import { checkVisual } from '../render/visual-check.ts';
 import { episodeVisualSchema } from '../render/visual-schema.ts';
+import { repairProblems } from '../review/review-prompt.ts';
 import { formatSeconds } from '../stage/markdown.ts';
 import { guard, ToolInputError } from './tool-checks.ts';
 
@@ -41,6 +43,8 @@ export interface LectureToolContext {
   /** 말하기 속도(초당 글자, 공백 제외). 내레이션 길이 어림에 쓴다. */
   readonly charsPerSec: number;
   readonly episodes: EpisodeService;
+  /** 영상 검증의 지적을 반영하는 작업이면 그 지적. 다른 장면과 내레이션은 바꾸지 못한다. */
+  readonly repair?: readonly ReviewFinding[] | undefined;
 }
 
 const line = (max: number) => z.string().trim().min(1).max(max);
@@ -90,6 +94,9 @@ export function createLectureServer(ctx: LectureToolContext, names: readonly Lec
           const visual = episodeVisualSchema.parse(args);
           const problems = checkVisual(visual);
           const row = ctx.episodes.get(ctx.episodeId);
+          if (ctx.repair !== undefined && row.visual !== null) {
+            problems.push(...repairProblems(row.visual, visual, ctx.repair));
+          }
           const chars = countChars(visual.scenes.flatMap((s) => s.beats.map((b) => b.say)).join(''));
           const seconds = visualSeconds(visual, ctx.charsPerSec);
           const min = row.targetSec * LENGTH_RANGE.min;

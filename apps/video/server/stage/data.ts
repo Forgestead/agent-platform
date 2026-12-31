@@ -32,6 +32,19 @@ export interface StageItem {
   readonly blocks: readonly string[];
 }
 
+/** 화면에 그린 글 하나의 자리(화소). `labels` 를 재는 데만 쓴다. */
+export interface TextBox {
+  readonly text: string;
+  /** 3D 위에 얹은 글(큰 숫자, 이름표, 문구). 아니면 장면 속 이름이다. */
+  readonly over: boolean;
+  /** 한 덩이로 붙어 있는 글(이름과 그 아래 설명)의 번호. */
+  readonly group: number | null;
+  readonly x0: number;
+  readonly y0: number;
+  readonly x1: number;
+  readonly y1: number;
+}
+
 export interface StageScene {
   readonly start: number;
   readonly end: number;

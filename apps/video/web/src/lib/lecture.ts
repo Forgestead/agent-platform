@@ -1,4 +1,5 @@
 import {
+  EPISODE_BUSY,
   EPISODE_MAX_SEC,
   EPISODE_STATUS_LABELS,
   type EpisodeStatus,
@@ -7,6 +8,7 @@ import {
   UPLOAD_WAITING_LABEL,
   type VideoNumbers,
 } from '@api/lecture.ts';
+import { reviewWaits } from '@api/review.ts';
 
 import { needsLook } from './check.ts';
 
@@ -39,7 +41,7 @@ const SCRIPT_STATUS_LABELS: Readonly<Partial<Record<EpisodeStatus, string>>> = {
 };
 
 export function actionLabel(a: EpisodeAction, ep: EpisodeView): string {
-  if (a === 'approve' && needsLook(ep.check)) {
+  if (a === 'approve' && (needsLook(ep.check) || reviewWaits(ep.review?.status ?? null))) {
     return '그대로 영상 생성';
   }
   return (
@@ -59,7 +61,7 @@ export function statusLabel(ep: EpisodeView): string {
 export const LONG_SCRIPT_SEC = EPISODE_MAX_SEC;
 
 export function isBusy(ep: EpisodeView): boolean {
-  return ep.status === 'WRITING' || ep.status === 'CHECKING' || ep.status === 'RENDERING' || ep.status === 'UPLOADING';
+  return EPISODE_BUSY.has(ep.status);
 }
 
 /**
@@ -109,7 +111,7 @@ export function actionsOn(screen: EpisodeScreen, ep: EpisodeView, connected: boo
 /** 다음으로 갈 때 누르는 단추만 강조한다. 이미 만든 것을 다시 만들거나 내리는 단추는 강조하지 않는다. */
 export function isPrimary(a: EpisodeAction, ep: EpisodeView): boolean {
   // 지적이 있으면 반영하는 단추(검증 결과 안)를 강조한다
-  if (a === 'approve' && ep.check?.status === 'FOUND') {
+  if (a === 'approve' && (ep.check?.status === 'FOUND' || ep.review?.status === 'FOUND')) {
     return false;
   }
   // 공개를 예약했으면 기다리면 된다

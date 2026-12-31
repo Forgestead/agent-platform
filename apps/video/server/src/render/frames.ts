@@ -50,7 +50,7 @@ const LAUNCH_TIMEOUT_MS = 20_000;
 const CLOSE_TIMEOUT_MS = 10_000;
 
 /** 브라우저 호출 하나. 제때 돌아오지 않으면 `TimeoutError` 를 던진다. */
-async function within<T>(call: Promise<T>): Promise<T> {
+export async function within<T>(call: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new errors.TimeoutError('브라우저가 응답하지 않습니다. 영상을 다시 만드세요.')), CALL_TIMEOUT_MS);
@@ -134,7 +134,7 @@ export class StageBrowser {
   }
 }
 
-function seek(page: Page, t: number): Promise<void> {
+export function seek(page: Page, t: number): Promise<void> {
   return within(page.evaluate((at) => (globalThis as unknown as { __seek: (t: number) => void }).__seek(at), t));
 }
 

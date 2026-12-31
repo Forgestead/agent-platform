@@ -20,6 +20,7 @@ import type * as research from '../apps/research/server/src/api/views.ts';
 import type { ChatTurn } from '../apps/video/server/src/api/chat.ts';
 import type { CheckView } from '../apps/video/server/src/api/check.ts';
 import type * as lecture from '../apps/video/server/src/api/lecture.ts';
+import type { ReviewView } from '../apps/video/server/src/api/review.ts';
 import type * as video from '../apps/video/server/src/api/types.ts';
 
 /** 플랫폼이 주는 `Sent` 를 폰이 `Read` 로 읽을 수 있다. */
@@ -75,6 +76,7 @@ export type Video = [
   Reads<phoneVideo.VideoChatTurn, ChatTurn>,
   Reads<phoneVideo.Episode, lecture.EpisodeView>,
   Reads<phoneVideo.VideoCheck, CheckView>,
+  Reads<phoneVideo.VideoReview, ReviewView>,
   Reads<phoneVideo.LectureSettings, lecture.LectureSettings>,
   Reads<phoneVideo.StageView, video.StageView>,
   Reads<{ readonly connected: boolean }, lecture.YouTubeStatus>,

@@ -5,20 +5,24 @@ import type { JobLanes } from '@forgestead/agent-core/jobs/lanes.ts';
 import type { JobContext } from '@forgestead/agent-core/jobs/queue.ts';
 import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 
+import type { CheckFinding } from '../api/check.ts';
 import { CHARS_PER_SECOND } from '../api/reading.ts';
+import type { ReviewFinding } from '../api/review.ts';
 import type { AssetService } from '../asset/asset-service.ts';
 import type { AppConfig } from '../config/config.ts';
+import type { EpisodeRow } from '../db/schema.ts';
 import { lectureRequest } from '../jobs/kinds.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import type { RenderOptions, RenderResult } from '../render/render-episode.ts';
 import type { SpeechEngine } from '../render/speech.ts';
 import { BROWSER_MISSING, FFMPEG_MISSING, findBrowser, findFfmpeg } from '../render/tools-locate.ts';
+import { repairPrompt } from '../review/review-prompt.ts';
 import type { StageService } from '../stage/stage-service.ts';
 import { createLectureServer, type LectureToolName } from '../tools/lecture-tools.ts';
 import { performanceBlock } from '../youtube/performance-prompt.ts';
 import type { PerformanceService } from '../youtube/performance-service.ts';
 import type { EpisodeJobInput, EpisodeService } from './episode-service.ts';
-import { episodeDir } from './episode-view.ts';
+import { coverOf, episodeDir } from './episode-view.ts';
 import { episodePrompt, fixPrompt, type LecturePromptContext, lectureSystemAppend, topicsPrompt } from './lecture-prompt.ts';
 import { scriptEpisodePrompt, scriptSystemAppend } from './script-prompt.ts';
 
@@ -87,7 +91,8 @@ async function runLecture(
   const projectId = Number(job.scope);
   const charsPerSec = deps.projects.get(projectId).speechRate ?? CHARS_PER_SECOND;
   const tool: LectureToolName = kind === 'TOPICS' ? 'save_topics' : 'save_episode_visual';
-  const server = createLectureServer({ projectId, jobId: job.id, episodeId, charsPerSec, episodes: deps.episodes }, [tool]);
+  const repair = kind === 'EPISODE' ? (job.input as EpisodeJobInput).repair : undefined;
+  const server = createLectureServer({ projectId, jobId: job.id, episodeId, charsPerSec, episodes: deps.episodes, repair }, [tool]);
   const run = await deps.runClaude(
     lectureRequest(kind, {
       cwd: deps.projects.dirOf(projectId),
@@ -119,27 +124,28 @@ async function topicsJob(deps: LectureHandlerDeps, job: Job, ctx: JobContext): P
   return { episodes: after.length, text };
 }
 
+function promptOf(row: EpisodeRow, fix: readonly CheckFinding[], repair: readonly ReviewFinding[]): string {
+  if (row.visual !== null && repair.length > 0) {
+    return repairPrompt(row, row.visual, episodeDir(row.number).replaceAll('\\', '/'), repair);
+  }
+  if (row.source === 'SCRIPT') {
+    return scriptEpisodePrompt(row);
+  }
+  return row.visual !== null && fix.length > 0 ? fixPrompt(row, row.visual, fix) : episodePrompt(row);
+}
+
 async function episodeJob(deps: LectureHandlerDeps, job: Job, ctx: JobContext): Promise<unknown> {
-  const { episodeId, fix = [] } = job.input as EpisodeJobInput;
+  const { episodeId, fix = [], repair = [], approved = false } = job.input as EpisodeJobInput;
   const row = deps.episodes.get(episodeId);
   const before = row.visual;
-  const text =
-    row.source === 'SCRIPT'
-      ? await runLecture(deps, job, ctx, 'EPISODE', episodeId, scriptEpisodePrompt(row), scriptAppend(deps, row.projectId))
-      : await runLecture(
-          deps,
-          job,
-          ctx,
-          'EPISODE',
-          episodeId,
-          fix.length > 0 && before !== null ? fixPrompt(row, before, fix) : episodePrompt(row),
-          lectureSystemAppend(promptContext(deps, row.projectId), true),
-        );
+  const script = row.source === 'SCRIPT';
+  const append = script ? scriptAppend(deps, row.projectId) : lectureSystemAppend(promptContext(deps, row.projectId), true);
+  const text = await runLecture(deps, job, ctx, 'EPISODE', episodeId, promptOf(row, fix, repair), append);
   const saved = deps.episodes.get(episodeId);
   if (saved.visual === null || saved.visual === before || saved.status !== 'WRITTEN') {
     throw new Error('Claude 가 save_episode_visual 로 화면 설계를 남기지 않고 끝났습니다.');
   }
-  deps.episodes.afterWrite(episodeId, fix);
+  deps.episodes.afterWrite(episodeId, { fix, repair, approved });
   return { episodeId, text };
 }
 
@@ -161,11 +167,7 @@ async function renderJob(deps: LectureHandlerDeps, job: Job, ctx: JobContext): P
   let lastTenth = -1;
   const result = await deps.renderEpisode({
     visual: row.visual,
-    // 영상 하나면 묶음 이름과 편 번호가 없다
-    cover:
-      row.source === 'SCRIPT'
-        ? { title: row.visual.title, series: project.course, part: null }
-        : { title: row.visual.title, series: project.name, part: `${row.number}편` },
+    cover: coverOf(row, row.visual, project),
     speech: deps.speech(project.speechRate ?? CHARS_PER_SECOND, project.voice),
     outDir: join(deps.projects.dirOf(row.projectId), episodeDir(row.number)),
     browserPath,

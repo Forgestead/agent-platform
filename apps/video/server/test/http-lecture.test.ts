@@ -34,6 +34,7 @@ describe('강의 영상 HTTP', () => {
       approveTopics: true,
       approveScripts: false,
       checkContent: true,
+      checkVideo: true,
       autoUpload: true,
       course: '운영체제',
     });

@@ -107,7 +107,7 @@ function stateOf(p: ProjectSummary, flow: FlowName, screen: ProjectScreen): read
             : ['idle', '시작 전'];
     case 'lecture': {
       const count = `${l.videos}/${l.episodes}편`;
-      return running('EPISODE', 'CHECK', 'RENDER')
+      return running('EPISODE', 'CHECK', 'REVIEW', 'RENDER')
         ? ['run', `${count} 만드는 중`]
         : l.failed > 0
           ? ['err', `실패 ${l.failed}편`]
@@ -145,7 +145,7 @@ function makingOf(p: ProjectSummary): readonly [StepState, string] {
   if (p.production === null && l.episodes === 0) {
     return ['wait', '방식 선택'];
   }
-  if (kind === 'EPISODE' || kind === 'RENDER') {
+  if (kind === 'EPISODE' || kind === 'REVIEW' || kind === 'RENDER') {
     return ['run', '만드는 중'];
   }
   if (l.failed > 0) {
@@ -153,6 +153,9 @@ function makingOf(p: ProjectSummary): readonly [StepState, string] {
   }
   if (l.scriptsWaiting > 0) {
     return ['wait', '승인 대기'];
+  }
+  if (l.checksWaiting > 0) {
+    return ['wait', '검증 확인'];
   }
   if (l.videos > 0) {
     return ['done', '영상 완성'];

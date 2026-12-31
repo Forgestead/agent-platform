@@ -78,6 +78,19 @@ export interface VideoCheck {
   }[];
   readonly error: string | null;
 }
+/** 영상 검증: 정지 화면을 본 다른 에이전트의 지적과 프로그램이 잰 소리 */
+export interface VideoReview {
+  readonly status: string;
+  readonly summary: string | null;
+  readonly error: string | null;
+  readonly findings: readonly {
+    readonly scene: string | null;
+    readonly kind: string;
+    readonly reason: string;
+    readonly suggestion: string;
+  }[];
+  readonly opinions: readonly { readonly text: string }[];
+}
 export interface Episode {
   readonly id: number;
   /** 승인한 대본으로 만든 영상(프로젝트에 하나)이면 `SCRIPT`. video 0.26.0 앞에는 없다 */
@@ -101,6 +114,8 @@ export interface Episode {
     }[];
   } | null;
   readonly check?: VideoCheck | null;
+  /** video 0.39.0 앞에는 없다 */
+  readonly review?: VideoReview | null;
   readonly videoSec: number | null;
   readonly youtube: {
     readonly url: string;
@@ -115,6 +130,8 @@ export interface LectureSettings {
   readonly approveScripts: boolean;
   /** video 0.27.0 앞에는 없다 */
   readonly checkContent?: boolean;
+  /** video 0.39.0 앞에는 없다 */
+  readonly checkVideo?: boolean;
   readonly autoUpload: boolean;
 }
 export interface Lecture {
@@ -153,12 +170,14 @@ const JOB_KINDS: Readonly<Record<string, string>> = {
   UPLOAD: '유튜브 업로드',
   CHAT: '채팅',
   CHECK: '내용 검증',
+  REVIEW: '영상 검증',
 };
 const EPISODES: Readonly<Record<string, { readonly label: string; readonly tone: Tone }>> = {
   PLANNED: { label: '주제 확정', tone: 'muted' },
   WRITING: { label: '대본 작성 중', tone: 'run' },
   WRITTEN: { label: '대본 완료', tone: 'wait' },
   CHECKING: { label: '내용 검증 중', tone: 'run' },
+  REVIEWING: { label: '영상 검증 중', tone: 'run' },
   RENDERING: { label: '영상 생성 중', tone: 'run' },
   RENDERED: { label: '영상 완료', tone: 'wait' },
   UPLOADING: { label: '업로드 중', tone: 'run' },
@@ -206,7 +225,7 @@ export const EPISODE_ACTIONS: Readonly<Record<EpisodeAction, string>> = {
   unpublish: '비공개로 바꾸기',
   unschedule: '공개 예약 취소',
 };
-const EPISODE_BUSY = new Set(['WRITING', 'CHECKING', 'RENDERING', 'UPLOADING']);
+const EPISODE_BUSY = new Set(['WRITING', 'CHECKING', 'REVIEWING', 'RENDERING', 'UPLOADING']);
 export const episodeBusy = (e: Episode): boolean => EPISODE_BUSY.has(e.status);
 
 /** 공개를 예약해 둔 영상: 시각이 되면 유튜브가 공개한다 */
@@ -262,6 +281,33 @@ export const episodeLabel = (e: Episode): string =>
 export const episodeTone = (e: Episode): Tone => (e.uploadWaiting === true ? 'wait' : episodeStatus(e.status).tone);
 /** 영상을 만들기 전에 사람이 볼 검증: 지적이 있거나 검증을 끝내지 못했다 */
 export const needsLook = (c: VideoCheck | null | undefined): boolean => c?.status === 'FOUND' || c?.status === 'FAILED';
+export const REVIEW_KINDS: Readonly<Record<string, string>> = {
+  OVERLAP: '겹침',
+  CUT: '잘림',
+  UNREADABLE: '읽기 어려움',
+  MISMATCH: '말과 다름',
+  SILENCE: '긴 침묵',
+  LEVEL: '소리 크기',
+};
+/** 화면을 고쳐 풀 수 없는 지적(서버 `fixable` 과 같다) */
+export const reviewFixes = (r: VideoReview): readonly number[] => r.findings.flatMap((f, i) => (f.kind === 'LEVEL' ? [] : [i]));
+export const reviewWaits = (r: VideoReview | null | undefined): boolean => r?.status === 'FOUND' || r?.status === 'FAILED';
+export function reviewLabel(r: VideoReview): { readonly label: string; readonly tone: Tone } {
+  switch (r.status) {
+    case 'FOUND':
+      return { label: `지적 ${r.findings.length}개`, tone: 'wait' };
+    case 'PASSED':
+      return { label: '지적 없음', tone: 'done' };
+    case 'ACCEPTED':
+      return { label: '그대로 두기로 함', tone: 'muted' };
+    case 'RUNNING':
+      return { label: '검증 중', tone: 'run' };
+    case 'FIXING':
+      return { label: '지적 반영 중', tone: 'run' };
+    default:
+      return { label: '검증 실패', tone: 'fail' };
+  }
+}
 export const VERDICTS: Readonly<Record<string, string>> = { CONFLICT: '자료와 다름', UNSUPPORTED: '근거 없음', OVERSTATED: '과장' };
 export function checkLabel(c: VideoCheck): { readonly label: string; readonly tone: Tone } {
   if (c.status === 'FOUND') {
@@ -274,7 +320,7 @@ export function checkLabel(c: VideoCheck): { readonly label: string; readonly to
       : { label: '검증 실패', tone: 'fail' };
 }
 export const actionLabel = (e: Episode, a: EpisodeAction): string =>
-  (a === 'render' && needsLook(e.check) ? '그대로 영상 만들기' : undefined) ??
+  (a === 'render' && (needsLook(e.check) || reviewWaits(e.review)) ? '그대로 영상 만들기' : undefined) ??
   (isSingle(e) ? SINGLE_LABELS[a] : undefined) ??
   EPISODE_ACTIONS[a];
 

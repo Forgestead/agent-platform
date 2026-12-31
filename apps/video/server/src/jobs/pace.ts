@@ -9,11 +9,12 @@ export function usesClaude(kind: string): boolean {
   return !WITHOUT_CLAUDE.includes(kind);
 }
 
-type AutoInput = { readonly auto?: unknown; readonly fix?: unknown } | null;
+type AutoInput = { readonly auto?: unknown; readonly fix?: unknown; readonly repair?: unknown } | null;
 
 /** 편 하나를 새로 쓰는 작업인가. 하루 한도가 세는 것이다(지적을 반영해 다시 쓰는 것은 세지 않는다). */
 export function writesEpisode(job: Pick<Job, 'kind' | 'input'>): boolean {
-  return job.kind === 'EPISODE' && (job.input as AutoInput)?.fix === undefined;
+  const input = job.input as AutoInput;
+  return job.kind === 'EPISODE' && input?.fix === undefined && input?.repair === undefined;
 }
 
 /**
