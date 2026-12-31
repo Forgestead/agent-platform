@@ -110,6 +110,11 @@ export interface StageScene {
   readonly heading: string | null;
   readonly kind: 'memory' | 'disk' | 'chip' | 'nodes' | 'bars' | 'stream' | 'custom';
   readonly color: string;
+  /** 시리즈의 하늘색과 화면 전체에 얹는 위아래 빛. null 이면 장면의 색 그대로. */
+  readonly sky: string | null;
+  /** 바닥 무늬의 선과 점. */
+  readonly ground: readonly [string, string];
+  readonly grade: readonly [string, string] | null;
   readonly layout: 'row' | 'ring' | 'stack' | 'grid';
   readonly items: readonly StageItem[];
   readonly links: readonly (readonly [number, number])[];

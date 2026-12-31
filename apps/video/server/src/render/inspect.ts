@@ -60,7 +60,7 @@ const LOUDNESS = { min: -20, max: -9 } as const;
 
 export async function inspectEpisode(options: InspectOptions): Promise<Inspection> {
   const { visual, outDir, signal } = options;
-  const composed = await composeEpisode(options);
+  const composed = await composeEpisode({ ...options, music: options.cover.music ?? null });
   const dir = join(outDir, REVIEW_DIR);
   await rm(dir, { recursive: true, force: true });
   await mkdir(dir, { recursive: true });

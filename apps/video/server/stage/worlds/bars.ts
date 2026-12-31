@@ -38,7 +38,7 @@ export const bars: MakeWorld = (data) => {
   scene.environmentIntensity = 0.3;
   const floor = new T.Mesh(
     new T.PlaneGeometry(160, 160),
-    metal('#070a14', 0.8, 0.3, { emissive: '#fff', emissiveMap: circuit('#152a52', '#2c56a0') }),
+    metal('#070a14', 0.8, 0.3, { emissive: '#fff', emissiveMap: circuit(...data.ground) }),
   );
   floor.rotation.x = -Math.PI / 2;
   const sun = new T.DirectionalLight('#cfe0ff', 1.3);

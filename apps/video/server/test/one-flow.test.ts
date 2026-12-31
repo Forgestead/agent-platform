@@ -95,7 +95,7 @@ describe('제작 방식', () => {
     await h.queue.idle();
     const made = h.episodes.scriptEpisode(id)!;
     expect(made).toMatchObject({ title: '영상 기획', source: 'SCRIPT', status: 'RENDERED', videoSec: 61, scriptVersion: 1 });
-    expect(renders[0]!.cover).toEqual({ title: '영상 기획', series: null, part: null });
+    expect(renders[0]!.cover).toEqual({ title: '영상 기획', series: null, part: null, look: 'ocean', music: 'pulse' });
     const run = h.runner.requests.find((c) => c.allowedTools.includes(lectureToolName('save_episode_visual')))!;
     expect(run.appendSystemPrompt).toContain(SAY);
     expect(steps(summary(id), 'video').map((s) => s.label)).toEqual(['자료', '기획', '대본', '제작', '공개 준비', '업로드']);

@@ -11,6 +11,7 @@ import type {
   VideoStats,
   YouTubeStatus,
 } from '@api/lecture.ts';
+import type { LookName, MusicName } from '@api/looks.ts';
 import type {
   ActionResult,
   MaintainOverview,
@@ -154,6 +155,9 @@ const videoPath = (video: VideoRef) =>
 interface ProjectExtras {
   readonly speechRate?: number | null;
   readonly voice?: string | null;
+  /** 주지 않고 만들면 덜 쓴 것으로 정한다. */
+  readonly look?: LookName;
+  readonly music?: MusicName;
   readonly tags?: readonly string[];
   /** 이 주제 후보로 만든다(만들 때만). */
   readonly topicId?: number;
@@ -178,6 +182,7 @@ export const api = {
 
   /** 고를 수 있는 AI 목소리의 상태와 샘플(WAV). */
   voices: () => call<VoicesView>('GET', '/api/voices'),
+  musicSampleUrl: (name: MusicName) => `/api/music/${name}/sample`,
   voiceSample: (voice: string | null, speechRate: number | null) => sample({ voice, speechRate }),
 
   projects: () => call<ProjectSummary[]>('GET', '/api/projects'),

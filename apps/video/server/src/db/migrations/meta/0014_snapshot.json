@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "c50e4089-2196-4d62-af7f-52687dfd3fa6",
+  "id": "9e422503-dc21-4828-8dd0-07867eb725c6",
   "prevId": "5b20142f-edd0-416a-ac03-1cd586aee4e7",
   "tables": {
     "asset": {
@@ -434,13 +434,6 @@
         },
         "performance": {
           "name": "performance",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "kit": {
-          "name": "kit",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -959,6 +952,20 @@
           "notNull": false,
           "autoincrement": false
         },
+        "look": {
+          "name": "look",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "music": {
+          "name": "music",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "tags": {
           "name": "tags",
           "type": "text",
@@ -1022,14 +1029,6 @@
         },
         "check_video": {
           "name": "check_video",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": true
-        },
-        "approve_publish": {
-          "name": "approve_publish",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,

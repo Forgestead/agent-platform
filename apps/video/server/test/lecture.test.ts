@@ -81,9 +81,10 @@ describe('강의 영상: 노트에서 영상까지', () => {
       [2, 'RAID-0 Striping', 'RENDERED'],
     ]);
     expect(list[0]!.videoSec).toBe(181.5);
+    const STYLE = { look: 'ocean', music: 'pulse' } as const;
     expect(r.calls.map((c) => c.cover)).toEqual([
-      { title: 'RAID의 큰 그림', series: 'AI 데이터 시스템 3주차', part: '1편' },
-      { title: 'RAID-0 Striping', series: 'AI 데이터 시스템 3주차', part: '2편' },
+      { title: 'RAID의 큰 그림', series: 'AI 데이터 시스템 3주차', part: '1편', ...STYLE },
+      { title: 'RAID-0 Striping', series: 'AI 데이터 시스템 3주차', part: '2편', ...STYLE },
     ]);
     expect(r.calls[0]!.outDir).toEndWith('outputs/episodes/1');
     const view = h.episodes.view(list[0]!);

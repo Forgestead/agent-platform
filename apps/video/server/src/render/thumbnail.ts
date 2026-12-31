@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { thumbLines, type ThumbnailDesign } from '../api/publish-kit.ts';
+import type { LookName } from '../api/looks.ts';
 import type { EpisodeVisual } from '../api/visual.ts';
 import { escapeHtml } from './element-html.ts';
 import { retryStalled, seek, StageBrowser } from './frames.ts';
@@ -16,6 +17,8 @@ import { buildTimeline } from './timeline.ts';
 /** 썸네일 그림: 고른 장면의 한 순간을 바탕으로, 작은 크기에서도 읽히는 굵은 문구를 얹는다. */
 export interface ThumbnailOptions {
   readonly visual: EpisodeVisual;
+  /** 시리즈의 색. 영상과 같아야 한다. */
+  readonly look: LookName | null;
   readonly designs: readonly ThumbnailDesign[];
   readonly outDir: string;
   readonly browserPath: string;
@@ -58,7 +61,11 @@ export function thumbHtml(text: string, from: number, end: number): string {
 }
 
 /** 썸네일 하나의 쪽과 찍을 시각. */
-export function thumbnailPage(visual: EpisodeVisual, design: ThumbnailDesign): { readonly html: string; readonly at: number } {
+export function thumbnailPage(
+  visual: EpisodeVisual,
+  design: ThumbnailDesign,
+  look: LookName | null = null,
+): { readonly html: string; readonly at: number } {
   const scene = visual.scenes.find((s) => s.id === design.sceneId);
   if (scene?.beats[design.beat - 1] === undefined) {
     throw new Error(`썸네일의 바탕 장면이 없습니다(${design.sceneId}, 박자 ${design.beat}).`);
@@ -71,7 +78,7 @@ export function thumbnailPage(visual: EpisodeVisual, design: ThumbnailDesign): {
   const html = buildPage(
     one,
     timeline,
-    { title: '', series: null, part: null },
+    { title: '', series: null, part: null, look },
     { from: at - 1, html: thumbHtml(design.text, at - 1, timeline.total + 1) },
   );
   return { html, at };
@@ -87,7 +94,7 @@ export async function renderThumbnails(options: ThumbnailOptions): Promise<strin
   const files: string[] = [];
   try {
     for (const design of designs) {
-      const { html, at } = thumbnailPage(visual, design);
+      const { html, at } = thumbnailPage(visual, design, options.look);
       const name = `${createHash('sha256').update(`${at}\n${html}`).digest('hex').slice(0, 24)}.jpg`;
       const path = join(outDir, name);
       if (!existsSync(path)) {

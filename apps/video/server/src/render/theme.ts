@@ -1,3 +1,4 @@
+import { FIRST_LOOK, type LookName } from '../api/looks.ts';
 import type { TextStyle, Tone } from '../api/visual.ts';
 
 /**
@@ -11,8 +12,10 @@ export const HEIGHT = 1080;
 export const CELL_PX = 120;
 export const FPS = 30;
 
-export const BACKGROUND = '#0f172a';
-export const PANEL = '#1e293b';
+/** 바탕과 판, 색은 시리즈마다 다르다(`PALETTES`). 쪽에는 CSS 변수로 싣는다. */
+export const BACKGROUND = 'var(--bg)';
+export const PANEL = 'var(--panel)';
+export const toneVar = (tone: Tone) => `var(--c-${tone})`;
 export const INK = '#e2e8f0';
 export const INK_DIM = '#94a3b8';
 
@@ -25,6 +28,60 @@ export const TONE_COLORS: Readonly<Record<Tone, string>> = {
   teal: '#2dd4bf',
   gray: '#94a3b8',
 };
+
+/**
+ * 시리즈의 색. 색 이름의 뜻(빨강은 위험, 초록은 정상)은 지키고 결만 바꾼다. `sky` 는 3D 의 하늘과 안개, `grade` 는 3D 화면 전체에
+ * 얹는 위아래 빛이다. null 이면 장면이 가진 색 그대로다.
+ */
+export interface Palette {
+  readonly background: string;
+  readonly panel: string;
+  readonly tones: Readonly<Record<Tone, string>>;
+  readonly sky: string | null;
+  /** 3D 바닥 무늬의 선과 점. */
+  readonly ground: readonly [string, string];
+  readonly grade: readonly [string, string] | null;
+}
+
+const PALETTES: Readonly<Record<LookName, Palette>> = {
+  ocean: { background: '#0f172a', panel: '#1e293b', tones: TONE_COLORS, sky: null, ground: ['#12305c', '#2a62b8'], grade: null },
+  neon: {
+    background: '#1b0b2e',
+    panel: '#2f1650',
+    tones: { blue: '#818cf8', green: '#4ade80', orange: '#ff9f43', red: '#ff5c8a', purple: '#e879f9', teal: '#22d3ee', gray: '#a89ec4' },
+    sky: '#12051f',
+    ground: ['#42186e', '#8b35d6'],
+    grade: ['#c026d3', '#1d4ed8'],
+  },
+  ember: {
+    background: '#2a0f12',
+    panel: '#451c20',
+    tones: { blue: '#4f9df0', green: '#a3e635', orange: '#fdba4d', red: '#fb5e6d', purple: '#f0abfc', teal: '#5eead4', gray: '#c4a9a4' },
+    sky: '#1c0708',
+    ground: ['#5c1f1a', '#c2542d'],
+    grade: ['#f97316', '#9f1239'],
+  },
+  forest: {
+    background: '#071f18',
+    panel: '#123a2e',
+    tones: { blue: '#67b7f7', green: '#34d399', orange: '#fcb045', red: '#f87171', purple: '#c4b5fd', teal: '#5ef0c8', gray: '#9db8ab' },
+    sky: '#03130d',
+    ground: ['#0d4a37', '#1f9a70'],
+    grade: ['#10b981', '#065f46'],
+  },
+  gold: {
+    background: '#17130a',
+    panel: '#2e2614',
+    tones: { blue: '#5f97e6', green: '#86d993', orange: '#facc15', red: '#f27059', purple: '#d8b4fe', teal: '#8be0d0', gray: '#bdb199' },
+    sky: '#0d0a04',
+    ground: ['#4a3a10', '#a8842a'],
+    grade: ['#eab308', '#713f12'],
+  },
+};
+
+export function paletteOf(look: LookName | null | undefined): Palette {
+  return PALETTES[look ?? FIRST_LOOK];
+}
 
 /** 글 꾸밈별 글자 크기(칸). 본문 0.36칸 = 43px. */
 export const FONT_CELLS: Readonly<Record<TextStyle, number>> = {

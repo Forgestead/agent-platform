@@ -43,7 +43,7 @@ export async function drawThumbnails(
     throw new Error(BROWSER_MISSING);
   }
   const outDir = join(folderOf(deps, row), THUMBS);
-  return deps.renderThumbnails({ visual, designs, outDir, browserPath });
+  return deps.renderThumbnails({ visual, look: deps.projects.get(row.projectId).look, designs, outDir, browserPath });
 }
 
 export function patchKit(deps: KitActionDeps, id: number, patch: PublishKitPatch): void {

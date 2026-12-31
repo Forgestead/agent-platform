@@ -44,7 +44,8 @@ description: >-
   코드를 받는 길을 열지 않는다. 고치면 `model-schema.ts`, `model-check.ts`, `stage/worlds/custom.ts`, `lecture/world-guide.ts`,
   `scripts/samples/models.json` 을 함께 본다. 소리와 흔들림은 샷의 느낌이 정한다(`actOf`).
 - 장치 번호는 설계에서 1부터, 그리개에서 0부터다(`world-data.ts` 가 바꾼다).
-- 음악과 효과음은 `synth.ts`, `sound.ts` 가 만든다. 바깥 음원을 넣지 않는다(저작권). 소리는 조각과 따로라 `SEGMENT_VERSION` 과
+- 색은 `TONE_COLORS` 를 바로 쓰지 않는다. 쪽은 `toneVar`, 그리개는 서버가 푼 값을 쓴다(시리즈마다 `PALETTES` 가 다르다).
+- 음악과 효과음은 `synth.ts`, `music.ts`, `sound.ts` 가 만든다. 바깥 음원을 넣지 않는다(저작권). 소리는 조각과 따로라 `SEGMENT_VERSION` 과
   상관없다.
 
 ## 장면 조각

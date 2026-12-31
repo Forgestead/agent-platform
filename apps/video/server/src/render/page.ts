@@ -1,10 +1,24 @@
 import type { StageScene } from '../../stage/data.ts';
+import type { LookName, MusicName } from '../api/looks.ts';
 import type { EpisodeVisual } from '../api/visual.ts';
 import { assetUrl, FONT_WEIGHTS, fontAsset, KATEX_CSS } from './assets.ts';
 import { arrowsSvg, elementHtml, escapeHtml, inline } from './element-html.ts';
 import { stageRuntime } from './page-runtime.ts';
 import { stageScript } from './stage-bundle.ts';
-import { BACKGROUND, CELL_PX, CODE_FONT_CELLS, HEIGHT, INK, INK_DIM, ITEM_FONT_CELLS, PANEL, TONE_COLORS, WIDTH } from './theme.ts';
+import {
+  BACKGROUND,
+  CELL_PX,
+  CODE_FONT_CELLS,
+  HEIGHT,
+  INK,
+  INK_DIM,
+  ITEM_FONT_CELLS,
+  type Palette,
+  paletteOf,
+  PANEL,
+  toneVar,
+  WIDTH,
+} from './theme.ts';
 import type { Timeline } from './timeline.ts';
 import { stageScene } from './world-data.ts';
 
@@ -20,6 +34,14 @@ export interface CoverInfo {
   readonly series: string | null;
   /** 편 표시(예: 3편 중 1편). */
   readonly part: string | null;
+  /** 시리즈의 색과 음악. 없으면 처음 것. */
+  readonly look?: LookName | null;
+  readonly music?: MusicName | null;
+}
+
+function colorVars(p: Palette): string {
+  const tones = Object.entries(p.tones).map(([tone, color]) => `--c-${tone}:${color}`);
+  return `:root{--bg:${p.background};--panel:${p.panel};${tones.join(';')}}`;
 }
 
 function fontFaces(): string {
@@ -36,9 +58,9 @@ const CSS = `
 html,body{width:${WIDTH}px;height:${HEIGHT}px;overflow:hidden;background:${BACKGROUND}}
 body{font-family:Pretendard,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;color:${INK};-webkit-font-smoothing:antialiased;word-break:keep-all;overflow-wrap:anywhere}
 section.scene{position:absolute;inset:0;background:${BACKGROUND};display:none}
-section.scene::before{content:'';position:absolute;inset:0;background:radial-gradient(1200px 700px at 85% -10%,rgba(96,165,250,.10),transparent 60%),radial-gradient(900px 600px at -10% 110%,rgba(192,132,252,.08),transparent 60%)}
+section.scene::before{content:'';position:absolute;inset:0;background:radial-gradient(1200px 700px at 85% -10%,color-mix(in srgb,${toneVar('blue')} 10%,transparent),transparent 60%),radial-gradient(900px 600px at -10% 110%,color-mix(in srgb,${toneVar('purple')} 8%,transparent),transparent 60%)}
 header.heading{position:absolute;left:${CELL_PX * 0.5}px;top:${CELL_PX * 0.28}px;right:${CELL_PX * 0.5}px;height:${CELL_PX * 0.6}px;display:flex;align-items:center;gap:20px;font-size:${CELL_PX * 0.4}px;font-weight:700}
-header.heading::before{content:'';width:10px;height:${CELL_PX * 0.42}px;border-radius:5px;background:${TONE_COLORS.blue}}
+header.heading::before{content:'';width:10px;height:${CELL_PX * 0.42}px;border-radius:5px;background:${toneVar('blue')}}
 .el{position:absolute;opacity:0;transform:translateY(calc(var(--enter,0)*24px))}
 .fit{width:100%;max-height:100%;overflow:hidden}
 .t-title{font-weight:800;line-height:1.25}
@@ -50,7 +72,7 @@ header.heading::before{content:'';width:10px;height:${CELL_PX * 0.42}px;border-r
 .el code{font-family:'JetBrains Mono',Menlo,Consolas,monospace;background:rgba(148,163,184,.18);padding:0 .25em;border-radius:6px;font-size:.92em}
 .k-bullets ul{list-style:none;font-size:${CELL_PX * ITEM_FONT_CELLS}px;line-height:1.45;display:flex;flex-direction:column;gap:.35em}
 .k-bullets li{position:relative;padding-left:1.1em;transform:translateY(calc(var(--enter,0)*16px));border-radius:10px;background:rgba(253,224,71,calc(var(--f,0)*.14))}
-.k-bullets li::before{content:'';position:absolute;left:.15em;top:.55em;width:.42em;height:.42em;border-radius:50%;background:${TONE_COLORS.blue}}
+.k-bullets li::before{content:'';position:absolute;left:.15em;top:.55em;width:.42em;height:.42em;border-radius:50%;background:${toneVar('blue')}}
 .box{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px 14px;border:3px solid var(--tone);background:color-mix(in srgb,var(--tone) 14%,${PANEL});border-radius:18px;box-shadow:0 0 calc(var(--f,0)*36px) color-mix(in srgb,var(--tone) 80%,transparent);transform:scale(calc(1 + var(--f,0)*.05))}
 .box .fit{font-size:${CELL_PX * ITEM_FONT_CELLS}px}
 .box .label{font-weight:700;line-height:1.25}
@@ -62,7 +84,7 @@ header.heading::before{content:'';width:10px;height:${CELL_PX * 0.42}px;border-r
 .glabel{position:absolute;display:flex;align-items:center;justify-content:center;font-size:${CELL_PX * 0.24}px;color:${INK_DIM};font-weight:600}
 .glabel.row{justify-content:flex-end;padding-right:14px}
 .k-table table{width:100%;height:100%;border-collapse:collapse;font-size:${CELL_PX * 0.28}px;table-layout:fixed}
-.k-table th{background:rgba(96,165,250,.22);font-weight:700;padding:6px 10px;text-align:left}
+.k-table th{background:color-mix(in srgb,${toneVar('blue')} 22%,transparent);font-weight:700;padding:6px 10px;text-align:left}
 .k-table td{padding:6px 10px;border-top:1px solid rgba(148,163,184,.25);background:rgba(253,224,71,calc(var(--f,0)*.16))}
 .k-table tr{transform:translateY(calc(var(--enter,0)*12px))}
 .formula{display:flex;align-items:center;justify-content:center;height:100%;font-size:${CELL_PX * 0.46}px}
@@ -80,10 +102,10 @@ svg.arrows{position:absolute;inset:0;width:${WIDTH}px;height:${HEIGHT}px;pointer
 section.over{background:linear-gradient(90deg,rgba(3,5,12,.88),rgba(3,5,12,.45) 70%,rgba(3,5,12,.2))}
 section.over::before{display:none}
 .cover{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:0 ${CELL_PX * 1.4}px}
-.cover .series{font-size:${CELL_PX * 0.32}px;color:${TONE_COLORS.blue};font-weight:700;letter-spacing:.04em}
+.cover .series{font-size:${CELL_PX * 0.32}px;color:${toneVar('blue')};font-weight:700;letter-spacing:.04em}
 .cover h1{font-size:${CELL_PX * 0.9}px;font-weight:800;line-height:1.2;margin-top:24px;max-width:${CELL_PX * 13}px}
 .cover .part{font-size:${CELL_PX * 0.3}px;color:${INK_DIM};margin-top:30px}
-.cover .bar{width:${CELL_PX * 1.6}px;height:10px;border-radius:5px;background:linear-gradient(90deg,${TONE_COLORS.blue},${TONE_COLORS.purple});margin-top:40px}
+.cover .bar{width:${CELL_PX * 1.6}px;height:10px;border-radius:5px;background:linear-gradient(90deg,${toneVar('blue')},${toneVar('purple')});margin-top:40px}
 `;
 
 /** 썸네일 바탕을 찍는 쪽: 3D 장면 위에 제목을 얹는다. */
@@ -106,11 +128,12 @@ export function coverHtml(cover: CoverInfo, end: number, over: PosterPage | null
 export function buildPage(visual: EpisodeVisual, timeline: Timeline, cover: CoverInfo, poster: PosterPage | null = null): string {
   const cues: Record<string, Record<string, { a: number; d: number | null; f: (readonly [number, number])[] }>> = {};
   const worlds: Record<string, StageScene> = {};
+  const palette = paletteOf(cover.look);
   const sections = visual.scenes.map((scene, i) => {
     const time = timeline.scenes[i]!;
     if (scene.world != null) {
       // 썸네일 바탕에는 제목만 적는다
-      worlds[scene.id] = stageScene(scene, scene.world, time, poster === null);
+      worlds[scene.id] = stageScene(scene, scene.world, time, poster === null, palette);
       return (
         `<section class="scene" data-scene="${scene.id}" data-start="${time.start}" data-end="${time.end}">` +
         `<canvas class="world" width="${WIDTH}" height="${HEIGHT}"></canvas></section>`
@@ -129,7 +152,7 @@ export function buildPage(visual: EpisodeVisual, timeline: Timeline, cover: Cove
   });
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8">
 <link rel="stylesheet" href="${assetUrl(KATEX_CSS)}">
-<style>${fontFaces()}\n${CSS}</style></head><body>
+<style>${fontFaces()}\n${colorVars(palette)}\n${CSS}</style></head><body>
 ${poster === null ? coverHtml(cover, timeline.cover.end) : ''}
 ${sections.join('\n')}
 ${poster === null ? '' : (poster.html ?? coverHtml(cover, timeline.total + 1, poster))}

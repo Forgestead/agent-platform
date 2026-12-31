@@ -33,6 +33,7 @@ describe('썸네일', () => {
     expect(html).toContain('data-scene="two"');
     expect(html).not.toContain('data-scene="one"');
     expect(at).toBeGreaterThan(thumbnailPage(VISUAL, { text: '문구', sceneId: 'two', beat: 1 }).at);
+    expect(thumbnailPage(VISUAL, { text: '문구', sceneId: 'one', beat: 1 }, 'neon').html).toContain('--bg:#1b0b2e');
     expect(() => thumbnailPage(VISUAL, { text: '문구', sceneId: 'two', beat: 3 })).toThrow('바탕 장면');
   });
 });

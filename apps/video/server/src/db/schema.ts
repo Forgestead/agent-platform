@@ -3,6 +3,7 @@ import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from
 
 import type { CheckFinding, CheckStatus } from '../api/check.ts';
 import type { EpisodeSource, EpisodeStatus, Privacy } from '../api/lecture.ts';
+import type { LookName, MusicName } from '../api/looks.ts';
 import type { EpisodePerformance } from '../api/performance.ts';
 import type { PublishKit } from '../api/publish-kit.ts';
 import type { ReviewFinding, ReviewOpinion, ReviewStatus } from '../api/review.ts';
@@ -55,6 +56,9 @@ export const project = sqliteTable('project', {
   speechRate: real('speech_rate'),
   /** AI 목소리의 Google 이름. null 이면 설정의 기본 목소리. 0.37.0 에서 더했다. */
   voice: text('voice'),
+  /** 시리즈의 색과 배경 음악. null 이면 처음 것(0.41.0 앞에 만든 프로젝트). */
+  look: text('look').$type<LookName>(),
+  music: text('music').$type<MusicName>(),
   /** 보드에서 프로젝트를 나누는 태그(사람이 붙인다). Claude 에게는 가지 않는다. */
   tags: text('tags', { mode: 'json' }).$type<readonly string[]>().notNull().default([]),
   /** 강의 영상: 주제 나누기 뒤 사람 승인을 기다린다. 0.11.0 에서 더했다. */
@@ -73,7 +77,7 @@ export const project = sqliteTable('project', {
   checkContent: integer('check_content', { mode: 'boolean' }).notNull().default(true),
   /** 영상을 찍기 전에 다른 에이전트가 장면마다 정지 화면을 본다. 0.39.0 에서 더했다. */
   checkVideo: integer('check_video', { mode: 'boolean' }).notNull().default(true),
-  /** 공개 준비(썸네일, 제목, 설명)를 사람이 확인한 뒤 업로드한다. 0.41.0 에서 더했다. */
+  /** 공개 준비(썸네일, 제목, 설명)를 사람이 확인한 뒤 업로드한다. 0.42.0 에서 더했다. */
   approvePublish: integer('approve_publish', { mode: 'boolean' }).notNull().default(true),
 });
 

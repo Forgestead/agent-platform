@@ -82,6 +82,8 @@ describe('DB', () => {
       'check_content',
       'voice',
       'check_video',
+      'look',
+      'music',
       'approve_publish',
     ]);
     expect(columns(db, 'asset')).toContain('comment');
