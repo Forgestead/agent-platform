@@ -141,7 +141,7 @@ const WORLD_GUIDE: readonly string[] = [
   '- chip: 낸드 플래시 칩. fly 칩 위의 도시, dive 칩 속으로 뛰어든다, cell 전자를 가두는 칸, fill 전자가 칸에 들어간다, off 전원이 꺼져도 남는다, many 수많은 칸',
   '- nodes: 어떤 주제에나 쓰는 장치들. items(label, sub, shape: box, disk, chip, server, tone, blocks: 위에 쌓는 데이터 이름)와 links, layout(row, ring, stack 은 위에서 아래로 계층, grid).',
   '  wide 전체, item:N 하나로 다가간다, fill 블록이 장치에 번갈아 날아든다, flow 이은 선으로 데이터가 흐른다, fail:N 고장 나 블록이 사라진다, rebuild:N 나머지가 되살린다(앞에 fail:N 이 있어야 한다), top 위에서',
-  '- bars: 값의 크기를 견주는 기둥. items 의 value 는 높이(같은 단위로), display 는 적는 값. wide 하나씩 솟는다, item:N, top',
+  '- bars: 값의 크기를 견주는 기둥. items 의 value 는 높이(같은 단위로), display 는 적는 값이다. 노트에 있는 값만 display 에 적고, 크기의 느낌만 보여 줄 때는 비운다. wide 하나씩 솟는다, item:N, top',
   '- stream: 데이터의 물결 속을 나는 추상 장면. 물음, 숫자, 마무리에 쓴다. rush 빠르게, slow 느리게, burst 빛이 터진다',
   '- memory, disk, chip 은 그 부품 이야기일 때만 쓴다. 다른 주제는 nodes, bars, stream 으로 그린다.',
   '- overlay: number(from, to, unit, caption: 숫자가 돌아간다), label(title, sub: 왼쪽 아래 이름표), punch(text, sub: 크게 때리는 짧은 말). 말한 것을 그대로 적지 않는다.',
