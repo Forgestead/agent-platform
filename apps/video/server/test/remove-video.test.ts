@@ -28,6 +28,7 @@ async function uploaded(routes: GoogleRoute[] = []) {
   h = harness({ env, fetch: google.fetch, start: true });
   await h.youtube.finishConnect('code-1', new URL(h.youtube.startConnect()).searchParams.get('state')!);
   const p = h.projects.create('3주차 RAID', { category: 'LECTURE' });
+  h.projects.setLectureSettings(p.id, { approvePublish: false });
   const topic = { goal: '줄무늬', covers: ['4'], targetSec: 180 };
   const rows = h.episodes.replaceTopics(p.id, [
     { title: 'RAID-0', ...topic },

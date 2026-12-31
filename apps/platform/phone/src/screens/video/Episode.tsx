@@ -18,6 +18,7 @@ import { useHub } from '../../ui/hub-context.tsx';
 import { Act, Badge, Empty, Head, Loaded, Note } from '../../ui/parts.tsx';
 import { Check } from './Check.tsx';
 import { metaOf } from './Lecture.tsx';
+import { Review } from './Review.tsx';
 
 const ASKS: Partial<Readonly<Record<EpisodeAction, string>>> = {
   publish: '영상을 공개할까요? 누구나 유튜브에서 볼 수 있습니다.',
@@ -66,7 +67,11 @@ export function EpisodeScreen({ project, id }: { readonly project: number; reado
     return (
       <Act
         key={a}
-        kind={i === 0 && a !== 'unschedule' && !(a === 'render' && e.check?.status === 'FOUND') ? 'main' : 'plain'}
+        kind={
+          i === 0 && a !== 'unschedule' && !(a === 'render' && (e.check?.status === 'FOUND' || e.review?.status === 'FOUND'))
+            ? 'main'
+            : 'plain'
+        }
         {...(ask === undefined ? {} : { ask })}
         run={() => run(e, a)}
       >
@@ -106,6 +111,23 @@ export function EpisodeScreen({ project, id }: { readonly project: number; reado
                             await hub.act('video', 'POST', `/api/episodes/${id}/fix`, { findings });
                             await poll.reload();
                             return '지적을 반영해 다시 만듭니다.';
+                          }
+                    }
+                  />
+                )}
+                {found.review != null && (
+                  <Review
+                    review={found.review}
+                    act={
+                      episodeBusy(found)
+                        ? null
+                        : async (findings) => {
+                            const at = `/api/episodes/${id}/review`;
+                            await (findings === null
+                              ? hub.act('video', 'POST', `${at}/accept`)
+                              : hub.act('video', 'POST', `${at}/fix`, { findings }));
+                            await poll.reload();
+                            return findings === null ? '그대로 두기로 했습니다.' : '지적을 반영해 다시 만듭니다.';
                           }
                     }
                   />

@@ -106,6 +106,11 @@ export function encodeStereo(left: Float32Array, right: Float32Array, sampleRate
 
 /** 이보다 작은 소리는 침묵으로 본다. */
 const QUIET = 400;
+/** 들리는 소리가 하나라도 있는가. */
+export function hasSound(pcm: Pcm): boolean {
+  return pcm.samples.some((v) => Math.abs(v) > QUIET);
+}
+
 /** 말 사이에 남기는 침묵(초). */
 const PAUSE = 0.2;
 

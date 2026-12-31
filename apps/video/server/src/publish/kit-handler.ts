@@ -1,3 +1,6 @@
+import { readdir, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+
 import type { RunClaude } from '@forgestead/agent-core/claude/runner.ts';
 import type { JobLanes } from '@forgestead/agent-core/jobs/lanes.ts';
 import type { JobContext } from '@forgestead/agent-core/jobs/queue.ts';
@@ -7,13 +10,14 @@ import type { PublishKit } from '../api/publish-kit.ts';
 import type { AssetService } from '../asset/asset-service.ts';
 import type { AppConfig } from '../config/config.ts';
 import type { EpisodeRow } from '../db/schema.ts';
-import { BRIEFS_MAX_CHARS } from '../jobs/prompts.ts';
 import { kitRequest } from '../jobs/kinds.ts';
+import { BRIEFS_MAX_CHARS } from '../jobs/prompts.ts';
 import type { EpisodeJobInput, EpisodeService } from '../lecture/episode-service.ts';
+import { episodeDir, THUMBS } from '../lecture/episode-view.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import type { RenderThumbnails } from '../render/thumbnail.ts';
-import type { StageService } from '../stage/stage-service.ts';
 import { stageMarkdown } from '../stage/markdown.ts';
+import type { StageService } from '../stage/stage-service.ts';
 import { createKitServer, type KitDraft } from '../tools/kit-tools.ts';
 import { performanceBlock } from '../youtube/performance-prompt.ts';
 import type { PerformanceService } from '../youtube/performance-service.ts';
@@ -84,7 +88,18 @@ async function kitJob(deps: KitHandlerDeps, job: Job, ctx: JobContext): Promise<
     title: made.titles === null ? (old?.title ?? 0) : 0,
   };
   deps.episodes.prepared(episodeId, kit);
+  await pruneThumbs(join(deps.projects.dirOf(row.projectId), episodeDir(row.number), THUMBS), kit);
   return { episodeId, part };
+}
+
+/** 이제 쓰지 않는 썸네일 그림을 지운다. */
+async function pruneThumbs(dir: string, kit: PublishKit): Promise<void> {
+  const used = new Set(kit.thumbnails.map((t) => t.file));
+  for (const name of await readdir(dir).catch(() => [])) {
+    if (!used.has(name)) {
+      await rm(join(dir, name), { force: true });
+    }
+  }
 }
 
 /** 완성 파일을 넣은 편의 바탕 글: 승인한 대본, 없으면 정리 노트. */

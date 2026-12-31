@@ -272,6 +272,11 @@ export const api = {
   checkEpisode: (episodeId: number) => call<JobView>('POST', `/api/episodes/${episodeId}/check`),
   /** 내용 검증의 지적(차례 번호)을 반영해 대본과 화면을 다시 쓴다. */
   fixEpisode: (episodeId: number, findings: readonly number[]) => call<JobView>('POST', `/api/episodes/${episodeId}/fix`, { findings }),
+  reviewEpisode: (episodeId: number) => call<JobView>('POST', `/api/episodes/${episodeId}/review`),
+  /** 영상 검증의 지적(차례 번호)을 반영해 화면을 고치고 영상을 다시 만든다. */
+  fixReview: (episodeId: number, findings: readonly number[]) =>
+    call<JobView>('POST', `/api/episodes/${episodeId}/review/fix`, { findings }),
+  acceptReview: (episodeId: number) => call<EpisodeView>('POST', `/api/episodes/${episodeId}/review/accept`),
   renderEpisode: (episodeId: number) => call<JobView>('POST', `/api/episodes/${episodeId}/render`),
   uploadEpisode: (episodeId: number) => call<JobView>('POST', `/api/episodes/${episodeId}/upload`),
   setPrivacy: (video: VideoRef, privacy: Privacy) => call<unknown>('PUT', `${videoPath(video)}/privacy`, { privacy }),

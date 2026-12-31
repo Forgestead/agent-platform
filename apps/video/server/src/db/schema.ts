@@ -5,6 +5,7 @@ import type { CheckFinding, CheckStatus } from '../api/check.ts';
 import type { EpisodeSource, EpisodeStatus, Privacy } from '../api/lecture.ts';
 import type { EpisodePerformance } from '../api/performance.ts';
 import type { PublishKit } from '../api/publish-kit.ts';
+import type { ReviewFinding, ReviewOpinion, ReviewStatus } from '../api/review.ts';
 import type {
   AssetKind,
   AssetStatus,
@@ -70,7 +71,9 @@ export const project = sqliteTable('project', {
   closed: integer('closed', { mode: 'boolean' }),
   /** 에이전트가 대본을 쓰면 다른 에이전트가 노트, 자료와 대조한다. */
   checkContent: integer('check_content', { mode: 'boolean' }).notNull().default(true),
-  /** 공개 준비(썸네일, 제목, 설명)를 사람이 확인한 뒤 업로드한다. 0.39.0 에서 더했다. */
+  /** 영상을 찍기 전에 다른 에이전트가 장면마다 정지 화면을 본다. 0.39.0 에서 더했다. */
+  checkVideo: integer('check_video', { mode: 'boolean' }).notNull().default(true),
+  /** 공개 준비(썸네일, 제목, 설명)를 사람이 확인한 뒤 업로드한다. 0.40.0 에서 더했다. */
   approvePublish: integer('approve_publish', { mode: 'boolean' }).notNull().default(true),
 });
 
@@ -211,6 +214,36 @@ export const contentCheck = sqliteTable(
   (t) => [index('idx_content_check_project').on(t.projectId, t.id)],
 );
 
+/**
+ * 영상 검증(편마다 하나). 화면이 바뀌면 `STALE` 로 두고 결과는 보이지 않는다. 지우지 않는 것은 `clean`(지적이 없던 장면) 때문이다:
+ * 다음 검증은 바뀐 장면만 본다.
+ */
+export const videoReview = sqliteTable(
+  'video_review',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    projectId: integer('project_id')
+      .notNull()
+      .references(() => project.id, { onDelete: 'cascade' }),
+    episodeId: integer('episode_id')
+      .notNull()
+      .references(() => episode.id, { onDelete: 'cascade' }),
+    jobId: integer('job_id'),
+    status: text('status').$type<ReviewStatus | 'STALE'>().notNull(),
+    summary: text('summary'),
+    findings: text('findings', { mode: 'json' }).$type<readonly ReviewFinding[]>().notNull().default([]),
+    opinions: text('opinions', { mode: 'json' }).$type<readonly ReviewOpinion[]>().notNull().default([]),
+    /** 이미 반영한 지적과, 저절로 반영한 횟수. */
+    fixed: text('fixed', { mode: 'json' }).$type<readonly ReviewFinding[]>().notNull().default([]),
+    fixes: integer('fixes').notNull().default(0),
+    /** 지적이 없던 장면의 해시(`sceneKey`). */
+    clean: text('clean', { mode: 'json' }).$type<readonly string[]>().notNull().default([]),
+    error: text('error'),
+    createdAt: time('created_at').notNull().default(NOW_MS),
+  },
+  (t) => [index('idx_video_review_episode').on(t.episodeId)],
+);
+
 /** 주제 후보. 고르면 프로젝트가 되고, 그 프로젝트를 삭제하면 후보도 함께 사라진다. */
 export const topic = sqliteTable('topic', {
   id: integer('id').primaryKey({ autoIncrement: true }),
@@ -266,5 +299,6 @@ export type StageOutputRow = typeof stageOutput.$inferSelect;
 export type QuestionRow = typeof question.$inferSelect;
 export type EpisodeRow = typeof episode.$inferSelect;
 export type ContentCheckRow = typeof contentCheck.$inferSelect;
+export type VideoReviewRow = typeof videoReview.$inferSelect;
 export type TopicRow = typeof topic.$inferSelect;
 export type YouTubeAccountRow = typeof youtubeAccount.$inferSelect;

@@ -62,7 +62,8 @@ export function steps(p: ProjectSummary, flow: FlowName): readonly Step[] {
   let current = false;
   return screensOf(p, flow).map((screen) => {
     // 업로드하지 않고 마친 프로젝트의 업로드는 막힌 것이 아니라 하지 않기로 한 것이다
-    const lock = screen === 'materials' || (flow === 'video' && p.closed && (screen === 'publish' || screen === 'upload')) ? null : p.locks[screen];
+    const lock =
+      screen === 'materials' || (flow === 'video' && p.closed && (screen === 'publish' || screen === 'upload')) ? null : p.locks[screen];
     const [state, note] = lock === null ? stateOf(p, flow, screen) : (['locked', '잠김'] as const);
     // 할 일이 남은 첫 단계가 「지금」이다
     const first = !current && state !== 'done';
@@ -109,7 +110,7 @@ function stateOf(p: ProjectSummary, flow: FlowName, screen: ProjectScreen): read
             : ['idle', '시작 전'];
     case 'lecture': {
       const count = `${l.videos}/${l.episodes}편`;
-      return running('EPISODE', 'CHECK', 'RENDER')
+      return running('EPISODE', 'CHECK', 'REVIEW', 'RENDER')
         ? ['run', `${count} 만드는 중`]
         : l.failed > 0
           ? ['err', `실패 ${l.failed}편`]
@@ -147,7 +148,7 @@ function makingOf(p: ProjectSummary): readonly [StepState, string] {
   if (p.production === null && l.episodes === 0) {
     return ['wait', '방식 선택'];
   }
-  if (kind === 'EPISODE' || kind === 'RENDER') {
+  if (kind === 'EPISODE' || kind === 'REVIEW' || kind === 'RENDER') {
     return ['run', '만드는 중'];
   }
   if (l.failed > 0) {
@@ -155,6 +156,9 @@ function makingOf(p: ProjectSummary): readonly [StepState, string] {
   }
   if (l.scriptsWaiting > 0) {
     return ['wait', '승인 대기'];
+  }
+  if (l.checksWaiting > 0) {
+    return ['wait', '검증 확인'];
   }
   if (l.videos > 0) {
     return ['done', '영상 완성'];

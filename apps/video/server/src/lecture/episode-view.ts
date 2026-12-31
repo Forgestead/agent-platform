@@ -5,7 +5,10 @@ import type { CheckView } from '../api/check.ts';
 import type { EpisodeView } from '../api/lecture.ts';
 import type { PublishKit, PublishKitView } from '../api/publish-kit.ts';
 import { countChars } from '../api/reading.ts';
-import type { EpisodeRow } from '../db/schema.ts';
+import type { ReviewView } from '../api/review.ts';
+import type { EpisodeVisual } from '../api/visual.ts';
+import type { EpisodeRow, ProjectRow } from '../db/schema.ts';
+import type { CoverInfo } from '../render/page.ts';
 
 /** 만든 영상과 그 첫 그림, 사람이 넣은 완성 파일의 첫 그림(편 폴더 안). */
 export const MADE_VIDEO = 'episode.mp4';
@@ -42,9 +45,33 @@ export function youtubeUrl(videoId: string): string {
   return `https://youtu.be/${videoId}`;
 }
 
+/** 제목 화면과 썸네일에 적는 것. 영상 하나면 묶음 이름과 편 번호가 없다. */
+export function coverOf(row: EpisodeRow, visual: EpisodeVisual, project: Pick<ProjectRow, 'name' | 'course'>): CoverInfo {
+  return row.source === 'SCRIPT'
+    ? { title: visual.title, series: project.course, part: null }
+    : { title: visual.title, series: project.name, part: `${row.number}편` };
+}
+
+/** 지적의 정지 화면을 그림 주소로 바꾼다. 같은 이름으로 다시 찍으므로 검증 번호를 붙여 옛 그림이 보이지 않게 한다. */
+function withUrls(review: ReviewView, file: (name: string) => string): ReviewView {
+  const url = (still: string | null) => (still === null ? null : `${file(still)}?v=${review.id}`);
+  return {
+    ...review,
+    findings: review.findings.map((f) => ({ ...f, still: url(f.still) })),
+    fixed: review.fixed.map((f) => ({ ...f, still: null })),
+  };
+}
+
 /** 화면에 내는 편 하나. `uploadWaiting` 은 업로드 작업이 아직 시작하지 않았는가, `dir` 은 편 폴더의 절대 경로다. */
-export function episodeView(row: EpisodeRow, check: CheckView | null, uploadWaiting: boolean, dir: string): EpisodeView {
-  const file = (name: string) => `/api/projects/${row.projectId}/files/${episodeDir(row.number)}/${name.split('/').map(encodeURIComponent).join('/')}`;
+export function episodeView(
+  row: EpisodeRow,
+  check: CheckView | null,
+  review: ReviewView | null,
+  uploadWaiting: boolean,
+  dir: string,
+): EpisodeView {
+  const file = (name: string) =>
+    `/api/projects/${row.projectId}/files/${episodeDir(row.number)}/${name.split('/').map(encodeURIComponent).join('/')}`;
   const narration = row.visual?.scenes.flatMap((s) => s.beats.map((b) => b.say)).join('') ?? '';
   return {
     id: row.id,
@@ -62,6 +89,7 @@ export function episodeView(row: EpisodeRow, check: CheckView | null, uploadWait
     error: row.error,
     visual: row.visual ?? null,
     check: row.ownFile === null ? check : null,
+    review: row.ownFile === null && review !== null ? withUrls(review, file) : null,
     narrationChars: countChars(narration),
     videoSec: row.videoSec,
     videoUrl: row.videoSec === null ? null : file(row.ownFile ?? MADE_VIDEO),

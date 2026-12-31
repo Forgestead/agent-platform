@@ -17,6 +17,7 @@ import {
 } from '../../lib/lecture.ts';
 import { privacyText, whenText } from '../../lib/publish.ts';
 import { CheckBody } from '../../review/CheckCard.tsx';
+import { ReviewBody } from '../../review/ReviewCard.tsx';
 import { confirmAsk } from '../../ui/confirm.tsx';
 import { toastError } from '../../ui/toast.tsx';
 import { OwnVideoButton } from '../finish/OwnVideo.tsx';
@@ -29,6 +30,7 @@ const STATUS_CLASS: Readonly<Record<EpisodeView['status'], string>> = {
   WRITING: 'run',
   WRITTEN: 'wait',
   CHECKING: 'run',
+  REVIEWING: 'run',
   RENDERING: 'run',
   RENDERED: 'info',
   UPLOADING: 'run',
@@ -57,6 +59,7 @@ export function EpisodeCard({
   const single = ep.source === 'SCRIPT';
   const canSchedule = connected && ep.status === 'UPLOADED' && ep.youtube?.schedulable === true;
   const gone = stats?.found === false;
+  const sceneName = (id: string) => ep.visual?.scenes.find((s) => s.id === id)?.heading ?? id;
   const run = async (a: EpisodeAction) => {
     try {
       if (a === 'publish' || a === 'unpublish') {
@@ -138,11 +141,27 @@ export function EpisodeCard({
         <CheckBody
           key={ep.check?.id ?? 0}
           check={ep.check}
-          nameOf={(id) => ep.visual?.scenes.find((s) => s.id === id)?.heading ?? id}
+          nameOf={sceneName}
           actions={{
             start: isBusy(ep) ? null : () => api.checkEpisode(ep.id),
             fix: isBusy(ep) ? null : (picked) => api.fixEpisode(ep.id, picked),
           }}
+        />
+      )}
+      {!upload && !ep.ownVideo && ep.visual !== null && (
+        <ReviewBody
+          key={`review-${ep.review?.id ?? 0}`}
+          review={ep.review}
+          nameOf={sceneName}
+          actions={
+            isBusy(ep)
+              ? null
+              : {
+                  start: () => api.reviewEpisode(ep.id),
+                  fix: (picked) => api.fixReview(ep.id, picked),
+                  accept: () => api.acceptReview(ep.id),
+                }
+          }
         />
       )}
       <div className="row lec-actions">

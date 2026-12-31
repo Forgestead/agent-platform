@@ -27,11 +27,14 @@ export type RenderThumbnails = (options: ThumbnailOptions) => Promise<string[]>;
 /** 바탕만 뽑으므로 박자의 길이는 실제 음성이 아니라 이 값으로 본다(초). */
 const BEAT_SEC = 3;
 /** 박자가 시작한 뒤 이만큼 지난 화면을 쓴다. 벌어지는 일(꺼짐, 고장)이 한창인 때다. */
-const MOMENT = 0.6;
+const MOMENT = 0.35;
 const LEFT_PX = 90;
 
+/** 영상은 어두운 바탕이라 목록에서 묻힌다. 바탕은 밝히고 문구 뒤만 어둡게 한다. */
 const CSS = `
-section.thumb{background:linear-gradient(0deg,rgba(0,0,0,.82),rgba(0,0,0,.25) 55%,rgba(0,0,0,0))}
+canvas.world{filter:brightness(1.4) saturate(1.2)}
+header.heading{display:none}
+section.thumb{background:radial-gradient(1300px 800px at 12% 78%,rgba(0,0,0,.8),rgba(0,0,0,.45) 55%,rgba(0,0,0,0))}
 section.thumb::before{display:none}
 .thumb div{position:absolute;left:${LEFT_PX}px;bottom:70px;color:#fff;font-weight:800;line-height:1.1;letter-spacing:-.04em;white-space:nowrap;text-shadow:0 8px 30px rgba(0,0,0,.75);-webkit-text-stroke:3px rgba(0,0,0,.35);paint-order:stroke fill}
 .thumb em{font-style:normal;color:#ffe14a}
@@ -65,7 +68,12 @@ export function thumbnailPage(visual: EpisodeVisual, design: ThumbnailDesign): {
   const beat = timeline.scenes[0]!.beats[design.beat - 1]!;
   const at = beat.start + (beat.end - beat.start) * MOMENT;
   // 글은 나타나는 움직임이 끝난 뒤여야 한다
-  const html = buildPage(one, timeline, { title: '', series: null, part: null }, { from: at - 1, html: thumbHtml(design.text, at - 1, timeline.total + 1) });
+  const html = buildPage(
+    one,
+    timeline,
+    { title: '', series: null, part: null },
+    { from: at - 1, html: thumbHtml(design.text, at - 1, timeline.total + 1) },
+  );
   return { html, at };
 }
 

@@ -9,8 +9,8 @@ import {
   type PublishKit,
   type PublishKitPatch,
   tagsProblem,
-  thumbTextProblem,
   type ThumbnailDesign,
+  thumbTextProblem,
 } from '../api/publish-kit.ts';
 import type { EpisodeVisual } from '../api/visual.ts';
 import type { AppConfig } from '../config/config.ts';
@@ -49,7 +49,9 @@ export async function drawThumbnails(
 export function patchKit(deps: KitActionDeps, id: number, patch: PublishKitPatch): void {
   deps.episodes.editKit(id, (kit, row) => {
     const { thumbnail, title } = patch;
-    if (thumbnail === null ? ownThumbnail(folderOf(deps, row)) === null : thumbnail !== undefined && kit.thumbnails[thumbnail] === undefined) {
+    if (
+      thumbnail === null ? ownThumbnail(folderOf(deps, row)) === null : thumbnail !== undefined && kit.thumbnails[thumbnail] === undefined
+    ) {
       throw new InputError('선택한 썸네일이 없습니다. 화면을 새로고침하세요.');
     }
     if (title !== undefined && kit.titles[title] === undefined) {

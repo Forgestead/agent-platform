@@ -1,5 +1,6 @@
 import type { CheckView } from './check.ts';
 import type { PublishKitView } from './publish-kit.ts';
+import type { ReviewView } from './review.ts';
 import type { EpisodeVisual } from './visual.ts';
 
 /**
@@ -13,6 +14,7 @@ import type { EpisodeVisual } from './visual.ts';
  * - `WRITING`: 화면 설계 작업이 줄에 있거나 돈다.
  * - `WRITTEN`: 화면 설계가 있다(대본 승인을 켜면 승인을 기다린다).
  * - `CHECKING`: 영상을 만들기 전에 내용을 검증한다. 끝나면 `WRITTEN` 으로 돌아가 다음으로 간다.
+ * - `REVIEWING`: 영상을 찍기 전에 정지 화면과 소리를 검증한다.
  * - `RENDERING`: 렌더 작업이 줄에 있거나 돈다.
  * - `RENDERED`: 영상이 나왔다.
  * - `PREPARING`: 공개 준비 작업(썸네일, 제목, 설명 후보)이 줄에 있거나 돈다. 끝나면 `RENDERED` 로 돌아간다.
@@ -25,6 +27,7 @@ export const EPISODE_STATUSES = [
   'WRITING',
   'WRITTEN',
   'CHECKING',
+  'REVIEWING',
   'RENDERING',
   'RENDERED',
   'PREPARING',
@@ -39,6 +42,7 @@ export const EPISODE_STATUS_LABELS: Readonly<Record<EpisodeStatus, string>> = {
   WRITING: '대본 작성 중',
   WRITTEN: '대본 완료',
   CHECKING: '내용 검증 중',
+  REVIEWING: '영상 검증 중',
   RENDERING: '영상 생성 중',
   RENDERED: '영상 완료',
   PREPARING: '공개 준비 중',
@@ -48,6 +52,16 @@ export const EPISODE_STATUS_LABELS: Readonly<Record<EpisodeStatus, string>> = {
 };
 /** `UPLOADING` 인데 업로드 작업이 아직 줄에서 기다릴 때(`uploadWaiting`). */
 export const UPLOAD_WAITING_LABEL = '업로드 대기 중';
+
+/** 작업이 줄에 있거나 도는 상태. */
+export const EPISODE_BUSY: ReadonlySet<EpisodeStatus> = new Set([
+  'WRITING',
+  'CHECKING',
+  'REVIEWING',
+  'RENDERING',
+  'PREPARING',
+  'UPLOADING',
+]);
 
 /** 편의 바탕: 주제 나누기로 나눈 노트(`NOTES`)나 승인한 대본(`SCRIPT`, 프로젝트에 하나). */
 export const EPISODE_SOURCES = ['NOTES', 'SCRIPT'] as const;
@@ -72,6 +86,8 @@ export interface LectureSettings {
   readonly approveScripts: boolean;
   /** 에이전트가 대본을 쓰면 다른 에이전트가 노트, 자료와 대조한다(대본 단계와 편 모두). */
   readonly checkContent: boolean;
+  /** 영상을 찍기 전에 다른 에이전트가 장면마다 정지 화면을 본다. */
+  readonly checkVideo: boolean;
   /** 영상이 나오면 유튜브에 비공개로 올린다(유튜브를 연결했을 때만). */
   readonly autoUpload: boolean;
   /** 공개 준비를 사람이 확인한 뒤 업로드한다. 끄면 첫 후보로 바로 업로드한다(`autoUpload` 가 켜져 있을 때). */
@@ -121,6 +137,8 @@ export interface EpisodeView extends EpisodeTopic {
   readonly visual: EpisodeVisual | null;
   /** 지금 대본의 내용 검증. 검증하지 않았거나 완성 파일을 넣은 편이면 null. */
   readonly check: CheckView | null;
+  /** 지금 화면의 영상 검증. 검증하지 않았거나 완성 파일을 넣은 편이면 null. */
+  readonly review: ReviewView | null;
   /** 내레이션 글자 수(공백 제외)와 어림 길이(초). 화면 설계가 없으면 0. */
   readonly narrationChars: number;
   /** 렌더링한 영상의 길이(초). 없으면 null. */

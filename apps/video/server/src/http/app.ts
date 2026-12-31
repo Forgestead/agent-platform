@@ -18,6 +18,7 @@ import { jobRoutes } from './job-routes.ts';
 import { lectureRoutes } from './lecture-routes.ts';
 import { productionRoutes } from './production-routes.ts';
 import { projectRoutes } from './project-routes.ts';
+import { publishRoutes } from './publish-routes.ts';
 import { receiveRoutes } from './receive-routes.ts';
 import { errorBody, errorResponse } from './respond.ts';
 import { settingsRoutes } from './settings-routes.ts';
@@ -26,7 +27,6 @@ import { stageRoutes } from './stage-routes.ts';
 import { systemRoutes } from './system-routes.ts';
 import { topicRoutes } from './topic-routes.ts';
 import { voiceRoutes } from './voice-routes.ts';
-import { publishRoutes } from './publish-routes.ts';
 import { youtubeRoutes } from './youtube-routes.ts';
 
 export type Handler = (req: Request) => Promise<Response>;

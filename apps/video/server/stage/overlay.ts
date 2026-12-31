@@ -1,9 +1,30 @@
-import type { StageOverlay, StageScene } from './data.ts';
+import type { StageOverlay, StageScene, TextBox } from './data.ts';
 import { clamp, ex, H, io, lerp, W } from './kit.ts';
 
 /** 3D 위에 얹는 글: 큰 숫자, 왼쪽 아래 이름표, 한 방 문구, 왼쪽 위 장면 이름. */
 
 type Ctx = CanvasRenderingContext2D;
+let boxes: TextBox[] = [];
+
+/** 글을 쓰고 자리를 적어 둔다. */
+function write(x: Ctx, text: string, ax: number, ay: number): void {
+  x.fillText(text, ax, ay);
+  const m = x.measureText(text);
+  const at = x.getTransform();
+  // 옮기고 키우기만 한다(돌리지 않는다)
+  const px = (v: number) => at.a * v + at.e;
+  const py = (v: number) => at.d * v + at.f;
+  boxes.push({
+    text,
+    over: true,
+    group: null,
+    x0: px(ax - m.actualBoundingBoxLeft),
+    x1: px(ax + m.actualBoundingBoxRight),
+    y0: py(ay - m.actualBoundingBoxAscent),
+    y1: py(ay + m.actualBoundingBoxDescent),
+  });
+}
+
 const font = (weight: number, size: number) => `${weight} ${size}px Pretendard`;
 
 /** 너비에 맞을 때까지 줄인 글자 크기. */
@@ -13,7 +34,9 @@ function fit(x: Ctx, text: string, weight: number, size: number, width: number):
   return w <= width ? size : (size * width) / w;
 }
 
-export function drawOverlays(x: Ctx, scene: StageScene, t: number): void {
+/** 얹는 글을 그리고 그 자리를 돌려준다. */
+export function drawOverlays(x: Ctx, scene: StageScene, t: number): readonly TextBox[] {
+  boxes = [];
   if (scene.heading !== null) {
     heading(x, scene.heading, scene.color, io((t - scene.start - 0.3) / 0.4) * (1 - io((t - scene.end + 0.3) / 0.3)));
   }
@@ -23,6 +46,7 @@ export function drawOverlays(x: Ctx, scene: StageScene, t: number): void {
       draw(x, b.overlay, t, b.start + 0.1, b.end - 0.12);
     }
   }
+  return boxes;
 }
 
 function draw(x: Ctx, o: StageOverlay, t: number, start: number, end: number): void {
@@ -71,7 +95,7 @@ function heading(x: Ctx, text: string, color: string, alpha: number): void {
   x.fillStyle = '#fff';
   x.textBaseline = 'middle';
   x.font = font(700, fit(x, text, 700, 36, 900));
-  x.fillText(text, 106, 94);
+  write(x, text, 106, 94);
   x.restore();
 }
 
@@ -90,6 +114,7 @@ function number(x: Ctx, o: Extract<StageOverlay, { kind: 'number' }>, d: number,
   let at = W / 2 - ([...value].reduce((n, ch) => n + step(ch), 0) + unitWidth) / 2;
   x.fillStyle = o.color;
   x.textAlign = 'center';
+  boxes.push({ text: value + o.unit, over: true, group: null, x0: at, x1: W - at, y0: 900 - size * 0.74, y1: 900 });
   for (const ch of value) {
     x.fillText(ch, at + step(ch) / 2, 900);
     at += step(ch);
@@ -102,7 +127,7 @@ function number(x: Ctx, o: Extract<StageOverlay, { kind: 'number' }>, d: number,
   x.textAlign = 'center';
   x.fillStyle = 'rgba(255,255,255,.92)';
   x.font = font(600, fit(x, o.caption, 600, 46, 1500));
-  x.fillText(o.caption, W / 2, 972);
+  write(x, o.caption, W / 2, 972);
 }
 
 function decimals(v: number): number {
@@ -120,10 +145,10 @@ function label(x: Ctx, o: Extract<StageOverlay, { kind: 'label' }>, d: number, l
   x.clip();
   x.fillStyle = '#fff';
   x.font = font(800, fit(x, o.title, 800, 84, 1300));
-  x.fillText(o.title, 150 - 700 * (1 - k), o.sub === '' ? 984 : 924);
+  write(x, o.title, 150 - 700 * (1 - k), o.sub === '' ? 984 : 924);
   x.fillStyle = o.color;
   x.font = font(600, fit(x, o.sub, 600, 42, 1300));
-  x.fillText(o.sub, 150 - 900 * (1 - k), 986);
+  write(x, o.sub, 150 - 900 * (1 - k), 986);
 }
 
 function punch(x: Ctx, o: Extract<StageOverlay, { kind: 'punch' }>, d: number, leave: number): void {
@@ -135,11 +160,11 @@ function punch(x: Ctx, o: Extract<StageOverlay, { kind: 'punch' }>, d: number, l
   x.scale(zoom, zoom);
   x.fillStyle = o.color;
   x.font = font(800, fit(x, o.text, 800, 170, 1560));
-  x.fillText(o.text, 0, 0);
+  write(x, o.text, 0, 0);
   if (o.sub !== '') {
     x.fillStyle = 'rgba(255,255,255,.92)';
     x.font = font(600, fit(x, o.sub, 600, 46, 1400));
-    x.fillText(o.sub, 0, 74);
+    write(x, o.sub, 0, 74);
   }
 }
 

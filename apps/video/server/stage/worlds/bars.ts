@@ -10,6 +10,7 @@ import {
   io,
   labelPlane,
   lerp,
+  measured,
   metal,
   type Pose,
   pose,
@@ -56,7 +57,7 @@ export const bars: MakeWorld = (data) => {
     const name = labelPlane(item.label, 4, 0.75);
     name.position.set(x, 0.45, 3.8);
     // 적는 값을 주지 않았으면 높이만 보여 준다. 견주려고 정한 높이를 사실처럼 적지 않는다
-    const value = textPlane(item.display, 4, 0.95, { color: item.color });
+    const value = measured(textPlane(item.display, 4, 0.95, { color: item.color }));
     const lamp = new T.PointLight(item.color, 30, 12, 1.6);
     core.position.x = cap.position.x = value.position.x = lamp.position.x = x;
     scene.add(core, cap, name, value, lamp);

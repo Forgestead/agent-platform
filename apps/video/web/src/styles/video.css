@@ -495,6 +495,7 @@ dialog.prompter::backdrop { background: #000; }
 .chk-list > li { display: flex; gap: 10px; align-items: flex-start; }
 .chk-list input { margin-top: 4px; }
 .chk-item { min-width: 0; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.chk-still { display: block; width: 100%; max-width: 420px; aspect-ratio: 16 / 9; margin-top: 6px; border-radius: 8px; border: 1px solid var(--line); }
 .chk + .lec-toggle { margin-top: 10px; }
 .lec-actions { gap: 6px; flex-wrap: wrap; align-items: center; }
 .lec-detail { display: flex; flex-direction: column; gap: 12px; border-top: 1px solid var(--line); padding-top: 10px; }

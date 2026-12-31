@@ -14,6 +14,8 @@ import m9 from './0009_content_check.sql' with { type: 'text' };
 import m10 from './0010_publish_and_performance.sql' with { type: 'text' };
 import m11 from './0011_tts_usage.sql' with { type: 'text' };
 import m12 from './0012_add_project_voice.sql' with { type: 'text' };
+import m13 from './0013_video_review.sql' with { type: 'text' };
+import m14 from './0014_add_publish_kit.sql' with { type: 'text' };
 
 /** 적용 순서대로. 이미 배포한 항목은 고치거나 지우지 않는다. */
 export const MIGRATIONS: readonly Migration[] = [
@@ -30,4 +32,6 @@ export const MIGRATIONS: readonly Migration[] = [
   { tag: '0010_publish_and_performance', sql: m10 },
   { tag: '0011_tts_usage', sql: m11 },
   { tag: '0012_add_project_voice', sql: m12 },
+  { tag: '0013_video_review', sql: m13 },
+  { tag: '0014_add_publish_kit', sql: m14 },
 ];

@@ -197,6 +197,8 @@ export function Auto({ project }: { readonly project: number }) {
               {settings.checkContent !== undefined &&
                 row('checkContent', '내용 검증', '다른 에이전트가 대본을 노트, 자료와 대조합니다.', '검증하지 않습니다.')}
               {row('approveScripts', '대본 승인 받기', '대본을 만든 뒤 승인을 기다립니다.', '승인 없이 영상을 만듭니다.')}
+              {settings.checkVideo !== undefined &&
+                row('checkVideo', '영상 검증', '영상을 만들기 전에 다른 에이전트가 화면을 확인합니다.', '검증하지 않습니다.')}
               {row('autoUpload', '유튜브에 자동 업로드', '영상이 나오면 비공개로 업로드합니다.', '업로드를 직접 시작합니다.')}
             </Group>
             {youtube.data?.connected === false && (

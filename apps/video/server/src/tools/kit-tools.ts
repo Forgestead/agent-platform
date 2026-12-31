@@ -7,8 +7,8 @@ import {
   KIT_DESCRIPTION_MAX,
   type KitPart,
   tagsProblem,
-  thumbTextProblem,
   type ThumbnailDesign,
+  thumbTextProblem,
   type TitleChoice,
 } from '../api/publish-kit.ts';
 import type { EpisodeVisual } from '../api/visual.ts';

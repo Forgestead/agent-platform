@@ -13,6 +13,7 @@ const SETTINGS = z.object({
   approveTopics: z.boolean().optional(),
   approveScripts: z.boolean().optional(),
   checkContent: z.boolean().optional(),
+  checkVideo: z.boolean().optional(),
   autoUpload: z.boolean().optional(),
   approvePublish: z.boolean().optional(),
   // 빈 글이면 프로젝트 이름을 쓴다(null)
@@ -29,6 +30,7 @@ function settingsOf(row: ProjectRow): LectureSettings {
     approveTopics: row.approveTopics,
     approveScripts: row.approveScripts,
     checkContent: row.checkContent,
+    checkVideo: row.checkVideo,
     autoUpload: row.autoUpload,
     approvePublish: row.approvePublish,
     course: row.course,
@@ -64,7 +66,18 @@ export function lectureRoutes(s: Services): (app: Hono) => void {
       const { findings } = await jsonBody(c.req.raw, FINDINGS);
       return c.json(jobView(s.episodes.fix(pathId(c.req.param('id')), findings)), 202);
     });
-    // 대본 승인(또는 다시 만들기): 렌더 작업을 넣는다
-    app.post('/api/episodes/:id/render', (c) => c.json(jobView(s.episodes.render(pathId(c.req.param('id'))))));
+    // 영상 검증을 시작하거나, 고른 지적을 반영하거나, 남은 지적을 그대로 둔다
+    app.post('/api/episodes/:id/review', (c) => c.json(jobView(s.episodes.review(pathId(c.req.param('id')))), 202));
+    app.post('/api/episodes/:id/review/fix', async (c) => {
+      const { findings } = await jsonBody(c.req.raw, FINDINGS);
+      return c.json(jobView(s.episodes.fixReview(pathId(c.req.param('id')), findings)), 202);
+    });
+    app.post('/api/episodes/:id/review/accept', (c) => {
+      const id = pathId(c.req.param('id'));
+      s.episodes.acceptReview(id);
+      return c.json(s.episodes.view(s.episodes.get(id)));
+    });
+    // 대본 승인(또는 다시 만들기): 아직 보지 않은 화면이면 영상 검증부터 한다
+    app.post('/api/episodes/:id/render', (c) => c.json(jobView(s.episodes.make(pathId(c.req.param('id'))))));
   };
 }

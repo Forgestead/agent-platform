@@ -80,6 +80,7 @@ export const JOB_KINDS = [
   'UPLOAD',
   'CHAT',
   'CHECK',
+  'REVIEW',
   'IDEAS',
 ] as const;
 export type JobKind = (typeof JOB_KINDS)[number];
@@ -97,6 +98,7 @@ export const JOB_KIND_LABELS: Readonly<Record<JobKind, string>> = {
   UPLOAD: '유튜브 업로드',
   CHAT: '채팅',
   CHECK: '내용 검증',
+  REVIEW: '영상 검증',
   IDEAS: '주제 후보 추천',
 };
 

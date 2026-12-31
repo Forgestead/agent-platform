@@ -21,10 +21,11 @@ import type { ProjectSummary } from '../api/types.ts';
 import { voiceInfo } from '../api/voices.ts';
 import { PROJECTS_DIR } from '../config/config.ts';
 import type { VideoDatabase } from '../db/open.ts';
-import { contentCheck, episode, project, type ProjectRow, question } from '../db/schema.ts';
+import { contentCheck, episode, project, type ProjectRow, question, videoReview } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';
 import { activeJobsOf } from '../jobs/views.ts';
+import { shownStatus } from '../review/review-service.ts';
 import { currentVersion, decideSettings, projectStage, reviewPending, TransitionError } from '../stage/machine.ts';
 import { readSnapshot } from '../stage/snapshot.ts';
 import { lectureProgress, screenLocks } from './progress.ts';
@@ -134,12 +135,18 @@ export class ProjectService {
         kit: episode.kit,
         error: episode.error,
         check: contentCheck.status,
+        review: videoReview.status,
       })
       .from(episode)
       .leftJoin(contentCheck, eq(contentCheck.episodeId, episode.id))
+      .leftJoin(videoReview, eq(videoReview.episodeId, episode.id))
       .where(eq(episode.projectId, row.id))
       .all()
-      .map((e) => ({ ...e, jobKind: e.status === 'FAILED' && e.jobId !== null ? (this.deps.jobs.find(e.jobId)?.kind ?? null) : null }));
+      .map((e) => ({
+        ...e,
+        review: shownStatus(e.review),
+        jobKind: e.status === 'FAILED' && e.jobId !== null ? (this.deps.jobs.find(e.jobId)?.kind ?? null) : null,
+      }));
     const lecture = lectureProgress(row, episodes);
     // 채팅은 보드와 탭의 「도는 중」으로 치지 않는다
     const active = activeJobsOf(this.deps.jobs, row.id).find((j) => j.kind !== 'CHAT');
@@ -225,6 +232,7 @@ export class ProjectService {
         approveTopics: patch.approveTopics ?? row.approveTopics,
         approveScripts: patch.approveScripts ?? row.approveScripts,
         checkContent: patch.checkContent ?? row.checkContent,
+        checkVideo: patch.checkVideo ?? row.checkVideo,
         autoUpload: patch.autoUpload ?? row.autoUpload,
         approvePublish: patch.approvePublish ?? row.approvePublish,
         course: patch.course === undefined ? row.course : patch.course,

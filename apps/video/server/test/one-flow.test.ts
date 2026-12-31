@@ -98,8 +98,8 @@ describe('제작 방식', () => {
     expect(renders[0]!.cover).toEqual({ title: '영상 기획', series: null, part: null });
     const run = h.runner.requests.find((c) => c.allowedTools.includes(lectureToolName('save_episode_visual')))!;
     expect(run.appendSystemPrompt).toContain(SAY);
-    expect(steps(summary(id), 'video').map((s) => s.label)).toEqual(['자료', '기획', '대본', '제작', '업로드']);
-    expect(entryScreen(summary(id))).toBe('upload');
+    expect(steps(summary(id), 'video').map((s) => s.label)).toEqual(['자료', '기획', '대본', '제작', '공개 준비', '업로드']);
+    expect(entryScreen(summary(id))).toBe('publish');
   });
 
   test('먼저 고르면 대본 승인이 그 작업을 이어 넣고, 대본을 고쳐 다시 승인하면 새 대본으로 다시 만든다', async () => {
@@ -123,7 +123,7 @@ describe('제작 방식', () => {
     h.stages.approve(id, 'SCRIPT', scriptId);
     const res = await client(h).json('PUT', `/api/projects/${id}/production`, { production: 'SHOOT' });
     expect(((await res.json()) as { job: { kind: string } }).job.kind).toBe('SCENES');
-    expect(steps(summary(id), 'video').map((s) => s.label)).toEqual(['자료', '기획', '대본', '장면', '제작', '업로드']);
+    expect(steps(summary(id), 'video').map((s) => s.label)).toEqual(['자료', '기획', '대본', '장면', '제작', '공개 준비', '업로드']);
     // 이미 만드는 중이면 또 넣지 않는다
     const again = await client(h).json('PUT', `/api/projects/${id}/production`, { production: 'SHOOT' });
     expect(((await again.json()) as { job: unknown }).job).toBeNull();

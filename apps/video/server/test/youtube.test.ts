@@ -2,9 +2,11 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { afterEach, describe, expect, test } from 'bun:test';
+import { eq } from 'drizzle-orm';
 
 import type { ChannelVideo, EpisodeView, VideoStats, YouTubeStatus } from '../src/api/lecture.ts';
 import type { EpisodeVisual } from '../src/api/visual.ts';
+import { episode } from '../src/db/schema.ts';
 import { episodeDir } from '../src/lecture/episode-view.ts';
 import { episodeMeta, singleMeta, ytTitle } from '../src/youtube/video-meta.ts';
 import { fakeGoogle, googleError, type GoogleRoute } from './support/fake-google.ts';
@@ -48,7 +50,7 @@ const revoked: GoogleRoute = (c) =>
 /** 영상이 나온 편 하나(파일까지). */
 function renderedEpisode(course: string | null = '운영체제'): { projectId: number; episodeId: number } {
   const p = h.projects.create('3주차 RAID', { category: 'LECTURE' });
-  h.projects.setLectureSettings(p.id, { course });
+  h.projects.setLectureSettings(p.id, { course, approvePublish: false });
   const [row] = h.episodes.replaceTopics(p.id, [{ title: 'RAID-0', goal: '줄무늬 배치를 안다.', covers: ['4'], targetSec: 180 }]);
   const dir = join(h.projects.dirOf(p.id), episodeDir(1));
   mkdirSync(dir, { recursive: true });
@@ -189,8 +191,11 @@ describe('유튜브 올리기', () => {
     const other = h.projects.create('다른 강의', { category: 'LECTURE' });
     const [topic] = h.episodes.replaceTopics(other.id, [{ title: '편', goal: '목표', covers: ['1'], targetSec: 180 }]);
     const script = h.episodes.write(topic!.id);
-    h.episodes.rendered(first.episodeId, 120);
-    h.episodes.rendered(second.episodeId, 120);
+    // 공개 준비는 끝나 있고, 사람이 업로드를 누른다
+    for (const { episodeId } of [first, second]) {
+      h.database.db.update(episode).set({ status: 'RENDERED', videoSec: 120 }).where(eq(episode.id, episodeId)).run();
+      h.episodes.upload(episodeId);
+    }
 
     const seen = (id: number) => {
       const { status, uploadWaiting } = h.episodes.view(h.episodes.get(id));
@@ -264,6 +269,7 @@ describe('유튜브 올리기', () => {
     const b = renderedEpisode();
     h.projects.setLectureSettings(b.projectId, { autoUpload: false });
     h.episodes.rendered(b.episodeId, 120);
+    await h.queue.idle();
     expect(h.episodes.get(b.episodeId).status).toBe('RENDERED');
     expect(google.find((c) => c.url.includes('/upload/'))).toHaveLength(0);
 

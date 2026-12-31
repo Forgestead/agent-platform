@@ -61,7 +61,11 @@ cd server && bun run lint && cd ../web && bun run lint  # 포맷, 린트(core li
   프로젝트에 하나)이라 업로드, 채널, 통계가 한 길이다. 이 행에는 편 번호를 보이지 않는다.
 - 내용 검증(`CHECK`, `src/check/`)은 대본을 쓴 세션을 잇지 않는 새 세션이고 읽기 도구와 `save_check` 만 쓴다. 근거는 사람이
   넣은 설명, 자료, 답뿐이다(에이전트가 쓴 기획과 자료 분석은 근거가 아니다). 옮긴 글이 대본에 없으면 도구가 거절한다.
-  기록은 지금 내용에 대한 것 하나다: 편의 내용이 바뀌면 지운다. 검증 뒤의 진행은 `EpisodeService.afterCheck` 가 정한다.
+  기록은 지금 내용에 대한 것 하나다: 편의 내용이 바뀌면 지운다. 검증 뒤의 진행은 `EpisodeChecks.afterCheck` 가 정한다.
+- 영상 검증(`REVIEW`, `src/review/`)은 렌더 앞에서 돈다. 정지 화면은 영상과 같은 쪽을 찍고(`src/render/inspect.ts`), 잴 수 있는 것은
+  프로그램이 재고, 나머지를 새 세션이 `Read` 로 본다. 본 장면을 모두 적지 않으면 도구가 거절한다. 지적을 반영하는 작업은
+  지적한 장면만 바꿀 수 있고 내레이션은 바꾸지 못한다(`repairProblems`). 저절로 반영하는 것은 `REVIEW_FIXES_MAX` 번까지다.
+  사람이 영상을 만들라고 하는 길은 `EpisodeService.make`(검증부터), `render` 는 검증을 건너뛴다.
 - 예약 공개는 유튜브의 `publishAt` 이 한다. 서버가 시각에 맞춰 공개로 바꾸지 않는다. `PublishWatch` 는 시각이 지난 뒤 공개됐는지
   읽어 기록만 맞춘다. 지난 시각을 보내면 유튜브가 바로 공개하므로 서버가 먼저 거절한다(`scheduleEpisode`).
 - 유튜브에서 직접 올린 영상은 `src/youtube/direct-videos.ts` 만 다룬다. DB 에 남기지 않고 볼 때마다 유튜브에서 읽는다. 이 플랫폼에서

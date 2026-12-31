@@ -10,6 +10,7 @@ import type { Services } from '../src/boot/services.ts';
 import { CHECK_TOOL } from '../src/tools/check-tools.ts';
 import { IDEA_TOOL } from '../src/tools/idea-tools.ts';
 import { lectureToolName } from '../src/tools/lecture-tools.ts';
+import { REVIEW_TOOL } from '../src/tools/review-tools.ts';
 import { fakeGoogle, type FakeUpload } from '../test/support/fake-google.ts';
 
 /**
@@ -43,6 +44,27 @@ export async function demoLecture(s: Services, req: ClaudeRunRequest, tools: Fak
           ];
     await tools.call(CHECK_TOOL, { summary: '설명과 자료를 읽고 문장마다 대조했습니다.', findings });
     return { sessionId: `demo-check-${basename(req.cwd)}`, text: '검증 결과를 남겼습니다.' };
+  }
+  if (allowed.has(REVIEW_TOOL)) {
+    req.onActivity?.('TEXT', '정지 화면을 하나씩 확인합니다.', null);
+    await Bun.sleep(600);
+    const seen = [...req.prompt.matchAll(/^## 장면 ([^:\n]+)/gm)].map((m) => ({ scene: m[1]!, what: '도식과 글' }));
+    await tools.call(REVIEW_TOOL, {
+      summary: '정지 화면을 모두 확인했습니다.',
+      seen,
+      // 시료는 고쳐 써도 그대로라, 두 번 반영한 뒤 사람이 정하는 화면을 볼 수 있다
+      findings: [
+        {
+          scene: seen[0]!.scene,
+          beat: 1,
+          kind: 'UNREADABLE',
+          reason: '오른쪽 설명 글이 작아 휴대폰에서 읽기 어렵습니다(예시).',
+          suggestion: '글을 두 줄로 줄이고 크게 적습니다.',
+        },
+      ],
+      opinions: [{ scene: null, text: '첫 장면에 놀라운 숫자를 먼저 보이면 더 붙잡을 수 있습니다(예시).' }],
+    });
+    return { sessionId: `demo-review-${basename(req.cwd)}`, text: '영상 검증 결과를 남겼습니다.' };
   }
   if (allowed.has(IDEA_TOOL)) {
     req.onActivity?.('TEXT', '지난 영상의 성과를 보고 다음 주제를 찾습니다.', null);
