@@ -16,6 +16,7 @@ import type { InspectEpisode } from '../../src/review/review-handler.ts';
 import { CHECK_TOOL } from '../../src/tools/check-tools.ts';
 import { KIT_TOOL } from '../../src/tools/kit-tools.ts';
 import { REVIEW_TOOL } from '../../src/tools/review-tools.ts';
+import { SHORT_TOOL } from '../../src/tools/short-tools.ts';
 import type { FetchLike } from '../../src/youtube/google-oauth.ts';
 
 export type Respond = (request: ClaudeRunRequest, tools: FakeTools) => FakeReply | void | Promise<FakeReply | void>;
@@ -34,6 +35,8 @@ export interface HarnessOptions {
   readonly check?: Respond;
   /** 공개 준비(`PUBLISH`)의 응답. 주지 않으면 첫 장면으로 후보를 남긴다. */
   readonly kit?: Respond;
+  /** 쇼츠(`SHORT`)의 응답. 주지 않으면 첫 3D 장면으로 만든다. */
+  readonly short?: Respond;
   readonly renderThumbnails?: RenderThumbnails;
   /** 영상 검증(`REVIEW`)의 응답. 주지 않으면 지적 없이 통과한다. */
   readonly review?: Respond;
@@ -81,6 +84,23 @@ export async function fakeKit(req: ClaudeRunRequest, tools: FakeTools): Promise<
   }
 }
 
+/** 본편의 첫 3D 장면을 두 번 쓴 쇼츠. 샷은 그 장면의 첫 샷이다. */
+export async function fakeShort(req: ClaudeRunRequest, tools: FakeTools): Promise<void> {
+  const [, sceneId, shots] = /^## (\S+) \(3D [^\n]*\n\n- 쓸 수 있는 샷: ([^\n]+)/m.exec(req.appendSystemPrompt ?? '')!;
+  const shot = shots!.split(', ')[0]!.replace(':N', ':1');
+  const beat = (say: string) => ({ say, note: '예시', shot, overlay: null, hold: 2 });
+  const out = await tools.call(SHORT_TOOL, {
+    titles: ['짧은 제목', '다른 제목'].map((title) => ({ title, why: '짧습니다.' })),
+    scenes: ['전원을 끄면 메모리에 있던 것은 전부 어디로 갈까요', '남은 것은 단 하나도 없고 모두 사라집니다'].map((say) => ({
+      sceneId,
+      beats: [beat(say), beat('왜 그런지는 본편에서 직접 들어가 봅니다 함께 가시죠')],
+    })),
+  });
+  if (out.isError) {
+    throw new Error(`저장 실패: ${JSON.stringify(out)}`);
+  }
+}
+
 async function passCheck(_req: ClaudeRunRequest, tools: FakeTools): Promise<void> {
   await tools.call(CHECK_TOOL, { summary: '노트와 대조했습니다.', findings: [] });
 }
@@ -118,7 +138,9 @@ export function harness(options: HarnessOptions = {}): Harness {
         ? review(req, tools)
         : req.allowedTools.includes(KIT_TOOL)
           ? (options.kit ?? fakeKit)(req, tools)
-          : options.respond?.(req, tools),
+          : req.allowedTools.includes(SHORT_TOOL)
+            ? (options.short ?? fakeShort)(req, tools)
+            : options.respond?.(req, tools),
   );
   const renderEpisode: RenderEpisode =
     options.renderEpisode ?? (() => Promise.reject(new Error('시험에는 렌더러가 없습니다(harness 의 renderEpisode).')));

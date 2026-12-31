@@ -11,10 +11,24 @@ import { THUMBNAIL_MAX_BYTES } from '../api/lecture.ts';
 import type { AppConfig } from '../config/config.ts';
 import type { EpisodeRow } from '../db/schema.ts';
 import { UPLOAD_KIND } from '../jobs/lanes.ts';
+import type { ShortUpload } from '../lecture/episode-records.ts';
 import type { EpisodeJobInput, EpisodeService } from '../lecture/episode-service.ts';
-import { episodeDir, episodeName, MADE_POSTER, MADE_VIDEO, OWN_POSTER, ownThumbnail, THUMBS, videoTitle } from '../lecture/episode-view.ts';
+import {
+  episodeDir,
+  episodeName,
+  MADE_POSTER,
+  MADE_VIDEO,
+  OWN_POSTER,
+  ownThumbnail,
+  SHORT_DIR,
+  shortTitle,
+  THUMBS,
+  videoTitle,
+  youtubeUrl,
+} from '../lecture/episode-view.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import { findFfmpeg } from '../render/tools-locate.ts';
+import { followShort } from './follow-short.ts';
 import { episodeMeta, singleMeta } from './video-meta.ts';
 import { YouTubeApiError, type YouTubeClient } from './youtube-client.ts';
 import type { YouTubeService } from './youtube-service.ts';
@@ -31,14 +45,23 @@ export function registerYouTubeHandlers(queue: JobLanes, deps: YouTubeHandlerDep
 }
 
 /**
- * 편 하나를 유튜브에 비공개로 올린다: 영상 -> 자막 -> 썸네일 -> 과목 재생목록. 영상이 올라간 뒤의 단계가 실패해도
+ * 편 하나를 유튜브에 비공개로 올린다: 영상 -> 자막 -> 썸네일 -> 과목 재생목록 -> 쇼츠. 영상이 올라간 뒤의 단계가 실패해도
  * 작업은 실패로 끝내지 않는다(다시 하면 같은 영상이 또 올라간다). 그 단계의 실패는 작업 기록과 편의 썸네일 오류로 남긴다.
  */
 async function uploadJob(deps: YouTubeHandlerDeps, job: Job, ctx: JobContext): Promise<unknown> {
-  const { episodeId } = job.input as EpisodeJobInput;
+  const { episodeId, shortOnly } = job.input as EpisodeJobInput;
   const row = deps.episodes.get(episodeId);
   const project = deps.projects.get(row.projectId);
   const dir = join(deps.projects.dirOf(row.projectId), episodeDir(row.number));
+  if (shortOnly === true && row.youtubeId !== null) {
+    const short = await uploadShort(deps.youtube.api(), row, row.youtubeId, dir, ctx);
+    deps.episodes.shortUploaded(episodeId, short);
+    // 사람이 본편을 이미 공개했거나 예약했으면 그것을 따른다
+    if (short.videoId !== null && (row.youtubePrivacy !== 'private' || row.publishAt !== null)) {
+      await followShort(deps, episodeId);
+    }
+    return { episodeId, ...short };
+  }
   const own = row.ownFile;
   const video = join(dir, own ?? MADE_VIDEO);
   if (!existsSync(video)) {
@@ -74,8 +97,38 @@ async function uploadJob(deps: YouTubeHandlerDeps, job: Job, ctx: JobContext): P
     await step(ctx, '재생목록', () => addToCourse(deps.youtube, api, course, videoId));
   }
 
-  deps.episodes.uploaded(episodeId, videoId, thumbnailError);
+  const short = shortTitle(row.short) === null ? undefined : await uploadShort(api, row, videoId, dir, ctx);
+  deps.episodes.uploaded(episodeId, videoId, thumbnailError, short);
   return { episodeId, videoId, thumbnailError };
+}
+
+/** 쇼츠를 비공개로 올린다. 설명에 본편의 주소를 넣는다. */
+async function uploadShort(
+  api: YouTubeClient,
+  row: EpisodeRow,
+  mainId: string,
+  episodePath: string,
+  ctx: JobContext,
+): Promise<ShortUpload> {
+  const dir = join(episodePath, SHORT_DIR);
+  let videoId: string | null = null;
+  const error = await step(ctx, '쇼츠', async () => {
+    const meta = singleMeta({
+      title: shortTitle(row.short) ?? videoTitle(row),
+      goal: `본편: ${videoTitle(row)}\n${youtubeUrl(mainId)}\n\n${row.kit?.description ?? row.goal}`,
+      tags: row.kit?.tags ?? [],
+      course: null,
+      chapters: [],
+      ownFile: null,
+    });
+    videoId = await api.uploadVideo(Bun.file(join(dir, MADE_VIDEO)), meta, ctx.signal);
+  });
+  const captions = join(dir, 'captions.srt');
+  if (videoId !== null && existsSync(captions)) {
+    const id: string = videoId;
+    await step(ctx, '쇼츠 자막', () => readFile(captions, 'utf8').then((srt) => api.insertCaption(id, srt)));
+  }
+  return { videoId, error: error === null ? null : `쇼츠를 업로드하지 못했습니다. ${error}` };
 }
 
 /** 영상 뒤 단계 하나. 실패하면 이유를 작업 기록에 남기고 이어 간다. */

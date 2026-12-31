@@ -64,7 +64,7 @@ export function Lecture({ detail, screen }: { readonly detail: ProjectDetail; re
       ) : screen === 'lecture' ? (
         <>
           <Making projectId={projectId} list={data.episodes.filter((e) => e.source === 'NOTES')} />
-          <SettingsCard {...settings} show={['checkContent', 'approveScripts', 'checkVideo', 'approvePublish']} />
+          <SettingsCard {...settings} show={['checkContent', 'approveScripts', 'checkVideo', 'approvePublish', 'makeShorts']} />
         </>
       ) : (
         <>

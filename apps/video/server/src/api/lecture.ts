@@ -1,6 +1,7 @@
 import type { CheckView } from './check.ts';
 import type { PublishKitView } from './publish-kit.ts';
 import type { ReviewView } from './review.ts';
+import type { ShortView } from './short.ts';
 import type { EpisodeVisual } from './visual.ts';
 
 /**
@@ -92,6 +93,8 @@ export interface LectureSettings {
   readonly autoUpload: boolean;
   /** 공개 준비를 사람이 확인한 뒤 업로드한다. 끄면 첫 후보로 바로 업로드한다(`autoUpload` 가 켜져 있을 때). */
   readonly approvePublish: boolean;
+  /** 공개 준비 뒤에 쇼츠도 만든다(3D 장면이 있는 영상만). */
+  readonly makeShorts: boolean;
   /** 과목 이름(유튜브 재생목록 이름). null 이면 프로젝트 이름. */
   readonly course: string | null;
 }
@@ -118,6 +121,10 @@ export interface EpisodeYouTube {
   readonly schedulable: boolean;
   /** 썸네일을 넣지 못한 이유(채널 인증 전 등). 넣었으면 null. */
   readonly thumbnailError: string | null;
+  /** 함께 업로드한 쇼츠. 없으면 null. */
+  readonly shortUrl: string | null;
+  /** 쇼츠를 업로드하지 못했거나 공개 범위를 맞추지 못한 이유. */
+  readonly shortError: string | null;
 }
 
 export interface EpisodeView extends EpisodeTopic {
@@ -149,6 +156,10 @@ export interface EpisodeView extends EpisodeTopic {
   readonly posterUrl: string | null;
   /** 공개 준비(썸네일, 제목, 설명, 태그). 만들기 전이면 null. */
   readonly kit: PublishKitView | null;
+  /** 쇼츠. 만들기 전이면 null. */
+  readonly short: ShortView | null;
+  /** 쇼츠를 만들 수 있다(만든 영상에 3D 장면이 있다). */
+  readonly canShort: boolean;
   /** 유튜브에 올렸으면 그 정보. */
   readonly youtube: EpisodeYouTube | null;
   readonly createdAt: number;

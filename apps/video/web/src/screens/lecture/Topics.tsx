@@ -119,7 +119,7 @@ export function Topics({
         projectId={projectId}
         projectName={detail.project.name}
         settings={settings}
-        show={['approveTopics', 'checkContent', 'approveScripts', 'checkVideo', 'approvePublish', 'course']}
+        show={['approveTopics', 'checkContent', 'approveScripts', 'checkVideo', 'approvePublish', 'makeShorts', 'course']}
       />
     </>
   );

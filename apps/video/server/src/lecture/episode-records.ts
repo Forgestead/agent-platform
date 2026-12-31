@@ -15,6 +15,13 @@ export interface Publication {
   readonly publishAt: Date | null;
 }
 
+export interface ShortUpload {
+  readonly videoId: string | null;
+  readonly error: string | null;
+}
+
+const NO_SHORT: ShortUpload = { videoId: null, error: null };
+
 /** 편 기록의 읽기와 고치기. 고치면 화면에 알린다. 상태의 차례는 `EpisodeService` 가 정한다. */
 export class EpisodeRecords {
   constructor(
@@ -48,8 +55,8 @@ export class EpisodeRecords {
     return row as EpisodeRow & { youtubeId: string };
   }
 
-  /** 올리기가 끝났다(비공개). */
-  uploaded(id: number, videoId: string, thumbnailError: string | null): void {
+  /** 올리기가 끝났다(비공개). `short` 는 함께 올린 쇼츠나 올리지 못한 이유다. */
+  uploaded(id: number, videoId: string, thumbnailError: string | null, short: ShortUpload = NO_SHORT): void {
     this.update(this.get(id), {
       status: 'UPLOADED',
       youtubeId: videoId,
@@ -60,7 +67,35 @@ export class EpisodeRecords {
       publishedAt: null,
       performance: null,
       error: null,
+      shortYoutubeId: short.videoId,
+      shortYoutubeError: short.error,
     });
+  }
+
+  /** 본편을 올린 뒤 쇼츠만 올렸다(또는 올리지 못했다). */
+  shortUploaded(id: number, short: ShortUpload): void {
+    const row = this.get(id);
+    this.update(row, { status: 'UPLOADED', shortYoutubeId: short.videoId ?? row.shortYoutubeId, shortYoutubeError: short.error });
+  }
+
+  /** 쇼츠의 공개 범위를 본편에 맞췄다(또는 못 한 이유). */
+  shortFollowed(id: number, error: string | null): void {
+    this.update(this.get(id), { shortYoutubeError: error });
+  }
+
+  /** 유튜브에서 쇼츠만 내렸다. */
+  shortRemoved(id: number): void {
+    this.update(this.get(id), { shortYoutubeId: null, shortYoutubeError: null });
+  }
+
+  /** 쇼츠를 만드는 중인 편. */
+  shortsMaking(): EpisodeRow[] {
+    return this.db
+      .select()
+      .from(episode)
+      .where(isNotNull(episode.short))
+      .all()
+      .filter((e) => e.short?.state === 'MAKING');
   }
 
   /** 유튜브의 공개 범위와 예약을 기록한다(여기서 바꿨거나 유튜브에서 바뀐 것을 읽었다). */
@@ -87,6 +122,8 @@ export class EpisodeRecords {
       publishAt: null,
       publishedAt: null,
       performance: null,
+      shortYoutubeId: null,
+      shortYoutubeError: null,
     });
   }
 

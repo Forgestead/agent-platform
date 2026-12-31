@@ -38,6 +38,8 @@ function ep(patch: Partial<EpisodeView>): EpisodeView {
     check: null,
     review: null,
     kit: null,
+    short: null,
+    canShort: false,
     narrationChars: 0,
     videoSec: null,
     videoUrl: null,
@@ -48,7 +50,16 @@ function ep(patch: Partial<EpisodeView>): EpisodeView {
   };
 }
 
-const YT = { videoId: 'v', url: 'https://youtu.be/v', uploadedAt: 0, publishAt: null, schedulable: true, thumbnailError: null };
+const YT = {
+  videoId: 'v',
+  url: 'https://youtu.be/v',
+  uploadedAt: 0,
+  publishAt: null,
+  schedulable: true,
+  thumbnailError: null,
+  shortUrl: null,
+  shortError: null,
+};
 
 describe('편 단추', () => {
   test('작업 중이면 단추가 없다', () => {

@@ -36,6 +36,7 @@ import { registerLectureHandlers, type RenderEpisode } from '../lecture/lecture-
 import { produceVideo } from '../lecture/production.ts';
 import { ProjectService } from '../project/project-service.ts';
 import { registerKitHandler } from '../publish/kit-handler.ts';
+import { registerShortHandler } from '../publish/short-handler.ts';
 import { inspectEpisode } from '../render/inspect.ts';
 import { renderEpisode } from '../render/render-episode.ts';
 import { type SpeechEngine, speechFor } from '../render/speech.ts';
@@ -230,7 +231,7 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     return speechFor(tts, charsPerSec, { meter: ttsUsage.meter(tts.voice), fetch: fetcher as typeof fetch });
   };
   registerHandlers(queue, { config, jobs, projects, assets, stages, performance, runClaude: options.runClaude });
-  registerLectureHandlers(queue, {
+  const videos = {
     config,
     projects,
     assets,
@@ -241,7 +242,9 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     renderEpisode: options.renderEpisode ?? renderEpisode,
     inspectEpisode: options.inspectEpisode ?? inspectEpisode,
     speech,
-  });
+  };
+  registerLectureHandlers(queue, videos);
+  registerShortHandler(queue, videos);
   registerCheckHandler(queue, { config, projects, assets, stages, episodes, checks, runClaude: options.runClaude });
   registerReviewHandler(queue, {
     config,
@@ -382,6 +385,12 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
           const job = row.jobId === null ? null : jobs.find(row.jobId);
           if (job !== null && isFinished(job.status)) {
             episodes.finishFromJob(job);
+          }
+        }
+        for (const row of episodes.shortsMaking()) {
+          const job = row.short!.jobId === null ? null : jobs.find(row.short!.jobId);
+          if (job !== null && isFinished(job.status)) {
+            episodes.shortNotMade(job);
           }
         }
         chat.recover();

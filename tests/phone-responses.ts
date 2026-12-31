@@ -22,6 +22,7 @@ import type { CheckView } from '../apps/video/server/src/api/check.ts';
 import type * as lecture from '../apps/video/server/src/api/lecture.ts';
 import type { PublishKitView } from '../apps/video/server/src/api/publish-kit.ts';
 import type { ReviewView } from '../apps/video/server/src/api/review.ts';
+import type { ShortView } from '../apps/video/server/src/api/short.ts';
 import type * as video from '../apps/video/server/src/api/types.ts';
 
 /** 플랫폼이 주는 `Sent` 를 폰이 `Read` 로 읽을 수 있다. */
@@ -79,6 +80,7 @@ export type Video = [
   Reads<phoneVideo.VideoCheck, CheckView>,
   Reads<phoneVideo.VideoReview, ReviewView>,
   Reads<phoneVideo.VideoKit, PublishKitView>,
+  Reads<phoneVideo.VideoShort, ShortView>,
   Reads<phoneVideo.LectureSettings, lecture.LectureSettings>,
   Reads<phoneVideo.StageView, video.StageView>,
   Reads<{ readonly connected: boolean }, lecture.YouTubeStatus>,

@@ -20,6 +20,7 @@ import { Check } from './Check.tsx';
 import { Kit } from './Kit.tsx';
 import { metaOf } from './Lecture.tsx';
 import { Review } from './Review.tsx';
+import { Short } from './Short.tsx';
 
 const ASKS: Partial<Readonly<Record<EpisodeAction, string>>> = {
   publish: '영상을 공개할까요? 누구나 유튜브에서 볼 수 있습니다.',
@@ -136,6 +137,7 @@ export function EpisodeScreen({ project, id }: { readonly project: number; reado
                   />
                 )}
                 {found.kit != null && found.status === 'RENDERED' && <Kit e={found} kit={found.kit} reload={() => poll.reload()} />}
+                {found.short != null && found.status === 'RENDERED' && <Short e={found} short={found.short} reload={() => poll.reload()} />}
                 {found.visual !== null && (
                   <Block title={`대본 ${found.visual.scenes.length}장면`}>
                     <Folds>

@@ -8,7 +8,10 @@ import { currentVersion, type Snapshot, stageLock } from '../stage/machine.ts';
 
 /** 보드와 프로젝트 화면의 단계 표시에 쓰는 계산(순수 함수). 화면은 여기서 준 이유를 그대로 보인다. */
 
-type Episode = Pick<EpisodeRow, 'status' | 'source' | 'videoSec' | 'youtubeId' | 'youtubePrivacy' | 'publishAt' | 'kit' | 'error'> & {
+type Episode = Pick<
+  EpisodeRow,
+  'status' | 'source' | 'videoSec' | 'youtubeId' | 'youtubePrivacy' | 'publishAt' | 'kit' | 'short' | 'error'
+> & {
   /** 마지막 작업의 종류. 작업 기록이 없으면 null. */
   readonly jobKind: string | null;
   /** 지금 내용의 검증 상태. 검증하지 않았으면 null. */
@@ -39,7 +42,8 @@ export function lectureProgress(project: Pick<ProjectRow, 'approveTopics' | 'app
         ? !project.approveScripts && (needsLook(e.check) || reviewWaits(e.review))
         : e.status === 'RENDERED' && reviewWaits(e.review),
     ).length,
-    kitsWaiting: list.filter((e) => e.status === 'RENDERED' && e.youtubeId === null && e.kit !== null).length,
+    kitsWaiting: list.filter((e) => e.status === 'RENDERED' && e.youtubeId === null && e.kit !== null && e.short?.state !== 'MAKING')
+      .length,
     kitsFailed: list.filter((e) => e.status === 'RENDERED' && e.youtubeId === null && e.kit === null && e.error !== null).length,
   };
 }

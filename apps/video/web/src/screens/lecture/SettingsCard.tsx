@@ -5,7 +5,7 @@ import { api } from '../../lib/api.ts';
 import { courseOf } from '../../lib/lecture.ts';
 import { toastError } from '../../ui/toast.tsx';
 
-type SettingKey = 'approveTopics' | 'approveScripts' | 'checkContent' | 'checkVideo' | 'approvePublish' | 'course';
+type SettingKey = 'approveTopics' | 'approveScripts' | 'checkContent' | 'checkVideo' | 'approvePublish' | 'makeShorts' | 'course';
 
 const LABELS: Readonly<Record<SettingKey, string>> = {
   approveTopics: '주제 승인',
@@ -13,6 +13,7 @@ const LABELS: Readonly<Record<SettingKey, string>> = {
   checkContent: '내용 검증',
   checkVideo: '영상 검증',
   approvePublish: '업로드 전 확인',
+  makeShorts: '쇼츠 함께 만들기',
   course: '과목 이름',
 };
 
@@ -81,6 +82,8 @@ export function SettingsCard({
           settings.approvePublish || !settings.autoUpload,
           (on) => (on ? { approvePublish: true } : { approvePublish: false, autoUpload: true }),
         )}
+      {show.includes('makeShorts') &&
+        toggle('makeShorts', '공개 준비가 끝나면 본편을 짧게 요약한 세로 영상도 만듭니다(3D 장면이 있는 영상)')}
       {show.includes('course') && (
         <label className="fld">
           <span>{single ? '유튜브 재생목록' : `${LABELS.course}(유튜브 재생목록)`}</span>

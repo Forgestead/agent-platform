@@ -7,6 +7,7 @@ import type { LookName, MusicName } from '../api/looks.ts';
 import type { EpisodePerformance } from '../api/performance.ts';
 import type { PublishKit } from '../api/publish-kit.ts';
 import type { ReviewFinding, ReviewOpinion, ReviewStatus } from '../api/review.ts';
+import type { Short } from '../api/short.ts';
 import type {
   AssetKind,
   AssetStatus,
@@ -79,6 +80,8 @@ export const project = sqliteTable('project', {
   checkVideo: integer('check_video', { mode: 'boolean' }).notNull().default(true),
   /** 공개 준비(썸네일, 제목, 설명)를 사람이 확인한 뒤 업로드한다. 0.42.0 에서 더했다. */
   approvePublish: integer('approve_publish', { mode: 'boolean' }).notNull().default(true),
+  /** 공개 준비 뒤에 쇼츠도 만든다. 0.43.0 에서 더했다. */
+  makeShorts: integer('make_shorts', { mode: 'boolean' }).notNull().default(true),
 });
 
 export const asset = sqliteTable(
@@ -192,6 +195,12 @@ export const episode = sqliteTable(
     performance: text('performance', { mode: 'json' }).$type<EpisodePerformance>(),
     /** 공개 준비: 썸네일, 제목, 설명, 태그. 영상을 다시 만들면 비운다. */
     kit: text('kit', { mode: 'json' }).$type<PublishKit>(),
+    /** 쇼츠. 영상을 다시 만들면 비운다. */
+    short: text('short', { mode: 'json' }).$type<Short>(),
+    /** 본편과 함께 업로드한 쇼츠의 유튜브 id. 공개 범위는 본편을 따른다. */
+    shortYoutubeId: text('short_youtube_id'),
+    /** 쇼츠를 업로드하지 못했거나 공개 범위를 맞추지 못한 이유. */
+    shortYoutubeError: text('short_youtube_error'),
   },
   (t) => [uniqueIndex('uq_episode_number').on(t.projectId, t.number)],
 );

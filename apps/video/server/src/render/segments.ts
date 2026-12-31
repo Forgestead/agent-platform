@@ -45,7 +45,7 @@ export function segmentsOf(visual: EpisodeVisual, durations: readonly (readonly 
       : segment(
           { ...visual, scenes: [visual.scenes[i - 1]!, scene] },
           [durations[i - 1]!, durations[i]!],
-          { ...NO_COVER, look: cover.look ?? null },
+          { ...NO_COVER, look: cover.look ?? null, tall: cover.tall ?? false },
           scene.id,
         ),
   );
@@ -59,7 +59,8 @@ function posterOf(visual: EpisodeVisual, durations: readonly (readonly number[])
   const beat = timeline.scenes[0]!.beats[0]!;
   // 첫 샷이 자리를 잡은 때
   const at = Math.min(beat.start + (beat.end - beat.start) * 0.6, timeline.total - 0.5);
-  const html = buildPage(first, timeline, cover, { from: at - 1 });
+  // 쇼츠의 바탕에는 제목을 얹지 않는다
+  const html = buildPage(first, timeline, cover, { from: at - 1, ...(cover.tall === true ? { html: '' } : {}) });
   return { key: keyOf(0, html), html, from: 0, capture: [], sceneId: null, posterAt: at };
 }
 

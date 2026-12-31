@@ -4,10 +4,11 @@ import { EPISODE_BUSY } from '../api/lecture.ts';
 import type { KitPart, PublishKit } from '../api/publish-kit.ts';
 import type { EpisodeRow } from '../db/schema.ts';
 import { TransitionError } from '../stage/machine.ts';
-import { type EpisodeCheckDeps, EpisodeChecks, jobTitle } from './episode-checks.ts';
-import { episodeName } from './episode-view.ts';
+import { jobTitle } from './episode-checks.ts';
+import { type EpisodeShortDeps, EpisodeShorts } from './episode-shorts.ts';
+import { canShort, episodeName, shortTitle } from './episode-view.ts';
 
-export interface EpisodePublishDeps extends EpisodeCheckDeps {
+export interface EpisodePublishDeps extends EpisodeShortDeps {
   /** 유튜브를 연결했는가(영상이 나온 뒤의 공개 준비와 자동 업로드). 없으면 자동으로 하지 않는다. */
   readonly youtubeReady?: () => boolean;
 }
@@ -19,15 +20,15 @@ export interface PublishJobInput {
   readonly auto?: true;
   /** 공개 준비에서 다시 만들 부분. 없으면 모두. */
   readonly part?: KitPart;
+  /** 본편은 이미 올렸고 쇼츠만 올린다. */
+  readonly shortOnly?: true;
 }
 
-/** 영상이 나온 뒤의 진행: 공개 준비(썸네일, 제목, 설명 후보) -> 사람의 확인(설정) -> 업로드. */
-export abstract class EpisodePublish extends EpisodeChecks {
+/** 영상이 나온 뒤의 진행: 공개 준비(썸네일, 제목, 설명 후보) -> 쇼츠(설정) -> 사람의 확인(설정) -> 업로드. */
+export abstract class EpisodePublish extends EpisodeShorts {
   constructor(protected override readonly deps: EpisodePublishDeps) {
     super(deps);
   }
-
-  protected abstract assertNotSplitting(projectId: number): void;
 
   /** 영상이 나왔다: 유튜브를 연결했고 아직 올리지 않았으면 공개 준비를 만든다. */
   afterVideo(id: number): void {
@@ -56,12 +57,22 @@ export abstract class EpisodePublish extends EpisodeChecks {
     return job;
   }
 
-  /** 공개 준비가 나왔다. 사람이 확인하지 않기로 했으면 첫 후보로 업로드한다(이미 올린 편은 다시 올리지 않는다). */
+  /** 공개 준비가 나왔다. 쇼츠를 아직 만들지 않았으면 이어서 만든다(설정). */
   prepared(id: number, kit: PublishKit): void {
     const row = this.get(id);
     this.update(row, { status: 'RENDERED', kit, error: null });
-    const project = this.deps.projects.get(row.projectId);
-    if (project.autoUpload && !project.approvePublish && row.youtubeId === null && (this.deps.youtubeReady?.() ?? false)) {
+    if (row.short === null && canShort(row) && this.deps.projects.get(row.projectId).makeShorts) {
+      this.makeShort(id, { auto: true });
+    }
+    this.autoUpload(id);
+  }
+
+  /** 사람이 확인하지 않기로 했으면 첫 후보로 업로드한다. 쇼츠를 만드는 중이면 끝난 뒤에 하고, 이미 올린 편은 다시 올리지 않는다. */
+  protected autoUpload(id: number): void {
+    const row = this.get(id);
+    const { autoUpload, approvePublish } = this.deps.projects.get(row.projectId);
+    const ready = row.status === 'RENDERED' && row.kit !== null && row.youtubeId === null && row.short?.state !== 'MAKING';
+    if (autoUpload && !approvePublish && ready && (this.deps.youtubeReady?.() ?? false)) {
       this.upload(id, { auto: true });
     }
   }
@@ -97,6 +108,22 @@ export abstract class EpisodePublish extends EpisodeChecks {
       episodeId: id,
       ...(auto ? { auto } : {}),
     } satisfies PublishJobInput);
+    this.update(row, { status: 'UPLOADING', jobId: job.id, error: null });
+    return job;
+  }
+
+  /** 본편을 올린 뒤에 만든 쇼츠를 올린다. */
+  uploadShort(id: number): Job {
+    const row = this.uploadedRow(id);
+    if (row.status !== 'UPLOADED') {
+      throw new TransitionError(`${episodeName(row)} 작업이 아직 실행 중입니다.`);
+    }
+    if (shortTitle(row.short) === null) {
+      throw new TransitionError('업로드할 쇼츠가 없습니다.');
+    }
+    this.assertNotSplitting(row.projectId);
+    const input: PublishJobInput = { episodeId: id, shortOnly: true };
+    const job = this.deps.submit('UPLOAD', String(row.projectId), jobTitle(row, '쇼츠 업로드'), input);
     this.update(row, { status: 'UPLOADING', jobId: job.id, error: null });
     return job;
   }

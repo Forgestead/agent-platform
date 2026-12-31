@@ -11,6 +11,7 @@ import {
   tagsProblem,
   type ThumbnailDesign,
   thumbTextProblem,
+  type TitleChoice,
 } from '../api/publish-kit.ts';
 import type { EpisodeVisual } from '../api/visual.ts';
 import type { AppConfig } from '../config/config.ts';
@@ -61,18 +62,18 @@ export function patchKit(deps: KitActionDeps, id: number, patch: PublishKitPatch
       ...kit,
       ...(thumbnail === undefined ? {} : { thumbnail }),
       ...(title === undefined ? {} : { title }),
-      ...(patch.titles === undefined ? {} : { titles: retitled(kit, patch.titles) }),
+      ...(patch.titles === undefined ? {} : { titles: retitled(kit.titles, patch.titles) }),
       ...(patch.description === undefined ? {} : { description: checkedDescription(patch.description) }),
       ...(patch.tags === undefined ? {} : { tags: checkedTags(patch.tags) }),
     };
   });
 }
 
-function retitled(kit: PublishKit, titles: readonly string[]): PublishKit['titles'] {
-  if (titles.length !== kit.titles.length) {
+export function retitled(old: readonly TitleChoice[], titles: readonly string[]): readonly TitleChoice[] {
+  if (titles.length !== old.length) {
     throw new InputError('제목 후보가 바뀌었습니다. 화면을 새로고침하세요.');
   }
-  return kit.titles.map((t, i) => {
+  return old.map((t, i) => {
     const title = titles[i]!.replace(/\s+/g, ' ').trim();
     if (title === '' || [...title].length > YT_TITLE_MAX) {
       throw new InputError(`제목은 1~${YT_TITLE_MAX}자로 입력하세요.`);

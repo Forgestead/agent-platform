@@ -7,7 +7,7 @@ import { appUrl } from '@forgestead/contract/base.ts';
 import { useState } from 'react';
 
 import { api } from '../../lib/api.ts';
-import { firstEpisode, kitBadge, kitState } from '../../lib/kit.ts';
+import { firstEpisode, kitBadge, kitState, shortUsed } from '../../lib/kit.ts';
 import { statusLabel } from '../../lib/lecture.ts';
 import { onLink } from '../../lib/router.ts';
 import { aboutProject, useLoad } from '../../lib/use-load.ts';
@@ -18,6 +18,7 @@ import { toastError } from '../../ui/toast.tsx';
 import { SettingsCard } from '../lecture/SettingsCard.tsx';
 import { YouTubeCard } from '../lecture/YouTubeCard.tsx';
 import { Preview } from './Preview.tsx';
+import { ShortCard, ShortScreen } from './Shorts.tsx';
 import { TextCard, Titles } from './Texts.tsx';
 import { Thumbnails } from './Thumbnails.tsx';
 
@@ -74,7 +75,13 @@ export function Publish({ detail }: { readonly detail: ProjectDetail }) {
           <Body key={ep.id} ep={ep} connected={connected} channel={youtube.data?.channelTitle ?? null} />
         </>
       )}
-      <SettingsCard projectId={projectId} projectName={detail.project.name} settings={settings} single={single} show={['approvePublish']} />
+      <SettingsCard
+        projectId={projectId}
+        projectName={detail.project.name}
+        settings={settings}
+        single={single}
+        show={['approvePublish', 'makeShorts']}
+      />
     </>
   );
 }
@@ -82,18 +89,33 @@ export function Publish({ detail }: { readonly detail: ProjectDetail }) {
 function Body({ ep, connected, channel }: { readonly ep: EpisodeView; readonly connected: boolean; readonly channel: string | null }) {
   const [waiting, setWaiting] = useState(false);
   const state = kitState(ep);
+  const [atShort, setAtShort] = useState(false);
   const act = async (run: () => Promise<unknown>) => {
     setWaiting(true);
     try {
       await run();
+      return true;
     } catch (e) {
       toastError(e);
+      return false;
     } finally {
       setWaiting(false);
     }
   };
   const make = () => void act(() => api.makeKit(ep.id, 'all'));
   const kit = ep.kit;
+  // 후보를 만드는 동안에도 쇼츠를 만들고 고칠 수 있다
+  const shorts = {
+    ep,
+    connected,
+    act,
+    locked: waiting || (state !== 'ready' && state !== 'making' && state !== 'done' && state !== 'none'),
+  };
+  const video = ep.short?.video ?? null;
+  if (atShort && video !== null) {
+    return <ShortScreen {...shorts} video={video} back={() => setAtShort(false)} />;
+  }
+  const shortCard = <ShortCard {...shorts} open={() => setAtShort(true)} />;
   if (kit === null) {
     return (
       <section className="card empty">
@@ -137,6 +159,7 @@ function Body({ ep, connected, channel }: { readonly ep: EpisodeView; readonly c
       </div>
       <aside>
         <Preview ep={ep} kit={kit} channel={channel} />
+        {shortCard}
         <section className="card pub-go">
           {state === 'done' ? (
             <Uploaded ep={ep} />
@@ -150,6 +173,20 @@ function Body({ ep, connected, channel }: { readonly ep: EpisodeView; readonly c
               >
                 {state === 'busy' ? statusLabel(ep) : '선택한 대로 업로드'}
               </button>
+              {shortUsed(ep) && (
+                <button
+                  className="btn"
+                  disabled={locked || !connected}
+                  onClick={() =>
+                    void act(async () => {
+                      await api.patchShort(ep.id, { use: false });
+                      await upload(ep, true);
+                    })
+                  }
+                >
+                  쇼츠 빼고 업로드
+                </button>
+              )}
               <button className="btn" disabled={locked} onClick={make}>
                 모두 다시 만들기
               </button>
@@ -167,10 +204,21 @@ export interface KitParts {
   readonly ep: EpisodeView;
   readonly kit: PublishKitView;
   readonly locked: boolean;
-  readonly act: (run: () => Promise<unknown>) => Promise<void>;
+  readonly act: (run: () => Promise<unknown>) => Promise<boolean>;
 }
 
 async function upload(ep: EpisodeView, picked: boolean): Promise<void> {
+  if (
+    ep.short?.state === 'MAKING' &&
+    !(await confirmAsk(
+      '본편만 먼저 업로드할까요?',
+      '쇼츠를 아직 만드는 중입니다. 쇼츠는 완성된 뒤 이 화면에서 따로 업로드할 수 있습니다.',
+      '업로드',
+      'plain',
+    ))
+  ) {
+    return;
+  }
   if (
     (picked && ep.youtube === null) ||
     (await confirmAsk(

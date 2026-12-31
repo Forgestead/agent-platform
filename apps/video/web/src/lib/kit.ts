@@ -49,6 +49,35 @@ export function kitBadge(ep: EpisodeView): readonly [className: string, text: st
   }
 }
 
+/** 업로드할 때 쇼츠도 함께 올라간다. */
+export function shortUsed({ short }: EpisodeView): boolean {
+  return short !== null && short.use && short.video !== null && short.state !== 'MAKING';
+}
+
+/** 쇼츠 칸의 배지. 만들기 전이면 null. */
+export function shortBadge(ep: EpisodeView): readonly [className: string, text: string] | null {
+  const { short } = ep;
+  if (short === null) {
+    return null;
+  }
+  if (short.state === 'MAKING') {
+    return ['run', '만드는 중'];
+  }
+  if (ep.youtube?.shortUrl != null) {
+    return ['ok', '업로드 완료'];
+  }
+  if (short.state === 'FAILED') {
+    return ['err', '실패'];
+  }
+  return short.use ? ['ok', `${Math.round(short.video?.seconds ?? 0)}초 완성`] : ['gray', '업로드 안 함'];
+}
+
+/** 0:00 꼴의 시각. */
+export function clock(sec: number): string {
+  const s = Math.floor(sec);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
 /** 처음 보일 편: 고를 차례인 편, 없으면 만드는 중이거나 후보가 없는 편, 그다음은 첫 편. */
 export function firstEpisode(list: readonly EpisodeView[]): EpisodeView | null {
   for (const state of ['ready', 'making', 'none'] as const) {

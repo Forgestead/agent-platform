@@ -626,6 +626,17 @@ dialog.prompter::backdrop { background: #000; }
 .pub-small { display: grid; grid-template-columns: 120px 1fr; gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
 .pub-small b { font-size: 12.5px; }
 .pub-small img { border-radius: 7px; }
+.pub-short { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 22px; align-items: start; }
+.pub-short video { width: 100%; aspect-ratio: 9 / 16; border-radius: 14px; background: #000; }
+.pub-short ol { list-style: none; margin: 0; padding: 0; }
+.pub-short li { display: grid; grid-template-columns: 36px 40px minmax(0, 1fr); gap: 14px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.pub-short li img, .pub-short li > i { display: block; width: 40px; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 5px; background: var(--bg2); }
+.pub-short li b { display: block; font-size: 14px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.pub-short li textarea { width: 100%; }
+@media (max-width: 760px) {
+  .pub-short { grid-template-columns: minmax(0, 1fr); }
+  .pub-short video { max-width: 270px; margin: 0 auto; }
+}
 .pub-go { display: grid; gap: 8px; }
 .pub-go .btn { justify-content: center; width: 100%; }
 .pub-go p { margin: 4px 0 0; }

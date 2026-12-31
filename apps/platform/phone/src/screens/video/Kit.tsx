@@ -45,8 +45,13 @@ export function Kit({ e, kit, reload }: { readonly e: Episode; readonly kit: Vid
   );
 }
 
-/** 서명한 요청으로 읽어야 해서 `<img>` 에 주소를 바로 줄 수 없다(`Photos.tsx` 의 `SentPhoto` 와 같다). */
 function Thumbnail({ path }: { readonly path: string }) {
+  const url = useBlobUrl(path);
+  return url === null ? null : <img src={url} alt="선택한 썸네일" style={{ width: '100%', aspectRatio: '16 / 9', borderRadius: 12 }} />;
+}
+
+/** 영상 플랫폼의 파일. 서명한 요청으로 읽어야 해서 주소를 바로 줄 수 없다(`Photos.tsx` 의 `SentPhoto` 와 같다). 읽기 전이면 null. */
+export function useBlobUrl(path: string): string | null {
   const hub = useHub();
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
@@ -68,5 +73,5 @@ function Thumbnail({ path }: { readonly path: string }) {
       }
     };
   }, [hub, path]);
-  return url === null ? null : <img src={url} alt="선택한 썸네일" style={{ width: '100%', aspectRatio: '16 / 9', borderRadius: 12 }} />;
+  return url;
 }

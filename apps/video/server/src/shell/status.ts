@@ -169,8 +169,17 @@ function episodeTurns(s: Services, p: ProjectRow): Turn[] {
         },
       ];
     }
-    if (e.status === 'RENDERED' && e.kit !== null && e.youtubeId === null) {
-      return [{ ...base('publish'), id: `kit-${e.id}-${e.jobId ?? 0}`, title, at, ask: '썸네일, 제목 확인' }];
+    // 쇼츠를 만드는 중이면 끝난 뒤에 함께 묻는다
+    if (e.status === 'RENDERED' && e.kit !== null && e.youtubeId === null && e.short?.state !== 'MAKING') {
+      return [
+        {
+          ...base('publish'),
+          id: `kit-${e.id}-${e.jobId ?? 0}`,
+          title,
+          at,
+          ask: e.short?.video ? '썸네일, 제목, 쇼츠 확인' : '썸네일, 제목 확인',
+        },
+      ];
     }
     // 예약한 영상은 유튜브가 공개한다. 시각이 지났는데도 공개를 확인하지 못했으면 다시 묻는다
     const scheduled = e.publishAt !== null && Date.now() < e.publishAt.getTime() + SCHEDULE_GRACE_MS;
@@ -182,7 +191,7 @@ function episodeTurns(s: Services, p: ProjectRow): Turn[] {
 }
 
 /** 끝나면 승인 차례로 알리는 작업(완료를 따로 알리지 않는다). */
-const QUIET_DONE: ReadonlySet<string> = new Set(['CHECK', 'REVIEW', 'PUBLISH']);
+const QUIET_DONE: ReadonlySet<string> = new Set(['CHECK', 'REVIEW', 'PUBLISH', 'SHORT']);
 
 /** 끝난 작업. 채팅의 답은 채팅에서 보고, 채팅이 고친 판은 승인 차례로 알린다. */
 function finished(s: Services): Notice[] {

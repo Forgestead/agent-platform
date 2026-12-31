@@ -9,6 +9,7 @@ import { episodeDir } from '../lecture/episode-view.ts';
 import type { ProjectService } from '../project/project-service.ts';
 import { writeOwnThumbnail } from '../publish/kit-actions.ts';
 import { TransitionError } from '../stage/machine.ts';
+import { followShort } from './follow-short.ts';
 import { ytDescription, ytTitle } from './video-meta.ts';
 import { setThumbnail } from './youtube-handlers.ts';
 import type { YouTubeService } from './youtube-service.ts';
@@ -25,6 +26,7 @@ export async function setEpisodePrivacy(deps: EpisodeActionDeps, id: number, pri
   const row = deps.episodes.uploadedRow(id);
   await deps.youtube.api().setPrivacy(row.youtubeId, privacy);
   deps.episodes.publicationChanged(id, { privacy, publishAt: null });
+  await followShort(deps, id);
 }
 
 /** 지난 시각을 보내면 유튜브가 바로 공개하므로 보내기 전에 거절한다. */
@@ -47,6 +49,7 @@ export async function scheduleEpisode(deps: EpisodeActionDeps, id: number, publi
   }
   await deps.youtube.api().setPrivacy(row.youtubeId, 'private', publishAt);
   deps.episodes.publicationChanged(id, { privacy: 'private', publishAt });
+  await followShort(deps, id);
 }
 
 /** 올린 편의 제목, 설명을 유튜브에서 고친다. */

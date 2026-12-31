@@ -56,6 +56,7 @@ export const LECTURE_JOB_SCREENS: Readonly<Record<string, ProjectScreen>> = {
   REVIEW: 'lecture',
   RENDER: 'lecture',
   PUBLISH: 'publish',
+  SHORT: 'publish',
   UPLOAD: 'upload',
 };
 

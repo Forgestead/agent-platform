@@ -1,8 +1,9 @@
 import type { EpisodeView } from '@api/lecture.ts';
 import type { PublishKitView } from '@api/publish-kit.ts';
+import type { ShortView } from '@api/short.ts';
 import { describe, expect, test } from 'bun:test';
 
-import { chosenThumbnail, firstEpisode, kitBadge, kitState, tagsOf } from '../src/lib/kit.ts';
+import { chosenThumbnail, clock, firstEpisode, kitBadge, kitState, shortBadge, shortUsed, tagsOf } from '../src/lib/kit.ts';
 
 const KIT: PublishKitView = {
   thumbnails: [
@@ -46,5 +47,32 @@ describe('공개 준비 화면', () => {
 
   test('태그는 쉼표와 줄바꿈으로 나누고 # 과 겹친 것을 뺀다', () => {
     expect(tagsOf('#RAM, SSD,\nRAM, ')).toEqual(['RAM', 'SSD']);
+  });
+});
+
+describe('쇼츠 칸', () => {
+  const short = (patch: Partial<ShortView>): ShortView => ({
+    state: 'READY',
+    error: null,
+    use: true,
+    video: { seconds: 41.6, titles: [], title: 0, beats: [], videoUrl: '/v', posterUrl: '/p' },
+    ...patch,
+  });
+
+  test('배지와 함께 올라가는지', () => {
+    expect(shortBadge(ep({ short: null }))).toBeNull();
+    expect(shortBadge(ep({ short: short({}) }))).toEqual(['ok', '42초 완성']);
+    expect(shortUsed(ep({ short: short({}) }))).toBe(true);
+    expect(shortBadge(ep({ short: short({ use: false }) }))).toEqual(['gray', '업로드 안 함']);
+    expect(shortUsed(ep({ short: short({ use: false }) }))).toBe(false);
+    expect(shortUsed(ep({ short: short({ state: 'MAKING' }) }))).toBe(false);
+    // 다시 만들다 실패해도 앞의 것은 올릴 수 있다
+    expect(shortBadge(ep({ short: short({ state: 'FAILED' }) }))).toEqual(['err', '실패']);
+    expect(shortUsed(ep({ short: short({ state: 'FAILED' }) }))).toBe(true);
+    expect(shortUsed(ep({ short: short({ state: 'FAILED', video: null }) }))).toBe(false);
+  });
+
+  test('시각', () => {
+    expect([clock(0.4), clock(9.9), clock(61)]).toEqual(['0:00', '0:09', '1:01']);
   });
 });

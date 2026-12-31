@@ -70,6 +70,9 @@ cd server && bun run lint && cd ../web && bun run lint  # 포맷, 린트(core li
   썸네일을 그린다(`src/render/thumbnail.ts`, 영상과 같은 장면 쪽). 고른 것은 `episode.kit` 하나에 있고 업로드가 그것을 읽는다. 영상이나 화면이
   바뀌면 지운다. 실패해도 편은 `RENDERED` 로 남아 후보 없이 업로드할 수 있다. 사람의 확인을 건너뛰는 것은 `approvePublish` 를 끄고
   `autoUpload` 를 켰을 때뿐이다.
+- 쇼츠(`SHORT`, `src/publish/short-*.ts`)는 `episode.short` 하나에 있고 편의 상태와 따로 돈다(만드는 동안 썸네일과 제목을 고른다). Claude 는
+  본편의 장면 id 와 새 박자만 주고, 3D 의 내용은 서버가 본편에서 옮긴다. 세로는 `CoverInfo.tall` 하나로 정하고 쪽의 `__TALL` 을 `stage/kit.ts`
+  가 읽는다. 올린 쇼츠의 공개 범위는 따로 기록하지 않고 본편을 따른다(`src/youtube/follow-short.ts`). 본편이 바뀌면 지운다.
 - 예약 공개는 유튜브의 `publishAt` 이 한다. 서버가 시각에 맞춰 공개로 바꾸지 않는다. `PublishWatch` 는 시각이 지난 뒤 공개됐는지
   읽어 기록만 맞춘다. 지난 시각을 보내면 유튜브가 바로 공개하므로 서버가 먼저 거절한다(`scheduleEpisode`).
 - 유튜브에서 직접 올린 영상은 `src/youtube/direct-videos.ts` 만 다룬다. DB 에 남기지 않고 볼 때마다 유튜브에서 읽는다. 이 플랫폼에서

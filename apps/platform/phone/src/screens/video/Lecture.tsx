@@ -221,6 +221,8 @@ export function Auto({ project }: { readonly project: number }) {
                   }}
                 />
               )}
+              {settings.makeShorts !== undefined &&
+                row('makeShorts', '쇼츠 함께 만들기', '본편을 요약한 세로 영상도 만듭니다.', '본편만 만듭니다.')}
             </Group>
             {youtube.data?.connected === false && (
               <p className="hint">유튜브에 연결하지 않았습니다. 연결은 PC의 영상 플랫폼 화면에서 합니다.</p>

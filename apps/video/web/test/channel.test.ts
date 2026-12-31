@@ -11,6 +11,8 @@ const yt = (videoId: string, privacy: Privacy, uploadedAt: number): EpisodeYouTu
   publishAt: null,
   schedulable: false,
   thumbnailError: null,
+  shortUrl: null,
+  shortError: null,
 });
 const NUMBERS = { views: 10, likes: 1, watchMinutes: null, avgViewSec: null, avgViewPct: null };
 const own = (episodeId: number, course: string, privacy: Privacy): ChannelVideo => ({

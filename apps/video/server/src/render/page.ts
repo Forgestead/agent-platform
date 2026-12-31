@@ -9,6 +9,7 @@ import {
   BACKGROUND,
   CELL_PX,
   CODE_FONT_CELLS,
+  frameOf,
   HEIGHT,
   INK,
   INK_DIM,
@@ -37,6 +38,8 @@ export interface CoverInfo {
   /** 시리즈의 색과 음악. 없으면 처음 것. */
   readonly look?: LookName | null;
   readonly music?: MusicName | null;
+  /** 세로 영상(쇼츠). 3D 장면만 넣을 수 있다. */
+  readonly tall?: boolean;
 }
 
 function colorVars(p: Palette): string {
@@ -108,6 +111,8 @@ section.over::before{display:none}
 .cover .bar{width:${CELL_PX * 1.6}px;height:10px;border-radius:5px;background:linear-gradient(90deg,${toneVar('blue')},${toneVar('purple')});margin-top:40px}
 `;
 
+const TALL_CSS = `html,body,.world{width:${HEIGHT}px;height:${WIDTH}px}`;
+
 /** 썸네일 바탕을 찍는 쪽: 3D 장면 위에 제목을 얹는다. */
 export interface PosterPage {
   readonly from: number;
@@ -129,6 +134,7 @@ export function buildPage(visual: EpisodeVisual, timeline: Timeline, cover: Cove
   const cues: Record<string, Record<string, { a: number; d: number | null; f: (readonly [number, number])[] }>> = {};
   const worlds: Record<string, StageScene> = {};
   const palette = paletteOf(cover.look);
+  const { width, height } = frameOf(cover.tall);
   const sections = visual.scenes.map((scene, i) => {
     const time = timeline.scenes[i]!;
     if (scene.world != null) {
@@ -136,7 +142,7 @@ export function buildPage(visual: EpisodeVisual, timeline: Timeline, cover: Cove
       worlds[scene.id] = stageScene(scene, scene.world, time, poster === null, palette);
       return (
         `<section class="scene" data-scene="${scene.id}" data-start="${time.start}" data-end="${time.end}">` +
-        `<canvas class="world" width="${WIDTH}" height="${HEIGHT}"></canvas></section>`
+        `<canvas class="world" width="${width}" height="${height}"></canvas></section>`
       );
     }
     cues[scene.id] = Object.fromEntries(
@@ -152,11 +158,11 @@ export function buildPage(visual: EpisodeVisual, timeline: Timeline, cover: Cove
   });
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8">
 <link rel="stylesheet" href="${assetUrl(KATEX_CSS)}">
-<style>${fontFaces()}\n${colorVars(palette)}\n${CSS}</style></head><body>
+<style>${fontFaces()}\n${colorVars(palette)}\n${CSS}${cover.tall === true ? TALL_CSS : ''}</style></head><body>
 ${poster === null ? coverHtml(cover, timeline.cover.end) : ''}
 ${sections.join('\n')}
 ${poster === null ? '' : (poster.html ?? coverHtml(cover, timeline.total + 1, poster))}
-${Object.keys(worlds).length === 0 ? '' : stageScript(worlds)}
+${cover.tall === true ? '<script>window.__TALL=true</script>' : ''}${Object.keys(worlds).length === 0 ? '' : stageScript(worlds)}
 <script>window.__CUES=${JSON.stringify(cues)};(${stageRuntime.toString()})();</script>
 </body></html>`;
 }

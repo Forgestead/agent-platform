@@ -12,6 +12,7 @@ import { IDEA_TOOL } from '../src/tools/idea-tools.ts';
 import { KIT_TOOL } from '../src/tools/kit-tools.ts';
 import { lectureToolName } from '../src/tools/lecture-tools.ts';
 import { REVIEW_TOOL } from '../src/tools/review-tools.ts';
+import { SHORT_TOOL } from '../src/tools/short-tools.ts';
 import { fakeGoogle, type FakeUpload } from '../test/support/fake-google.ts';
 
 /**
@@ -104,6 +105,34 @@ export async function demoLecture(s: Services, req: ClaudeRunRequest, tools: Fak
         : {}),
     });
     return { sessionId: `demo-kit-${basename(req.cwd)}`, text: out.isError ? JSON.stringify(out) : '후보를 남겼습니다.' };
+  }
+  if (allowed.has(SHORT_TOOL)) {
+    req.onActivity?.('TEXT', '본편에서 가장 놀라운 것을 고릅니다.', null);
+    await Bun.sleep(600);
+    const scenes = [...(req.appendSystemPrompt ?? '').matchAll(/^## (\S+) \(3D [^\n]*\n\n- 쓸 수 있는 샷: ([^\n]+)/gm)].slice(0, 3);
+    const says = [
+      ['지금 전원을 끄면, 메모리는 어떻게 될까요?', '전부 날아갑니다.'],
+      ['그런데 저장장치는, 멀쩡합니다.', '전기가 없어도 남기 때문이죠.'],
+      ['비밀은 이 작은 방입니다.', '이 방 속은, 본편에서 직접 들어가 봅니다.'],
+    ];
+    const punch = ['전원 OFF', '전부 사라진다', '멀쩡하다', '왜 남을까', '가둔 방', '본편에서'];
+    const out = await tools.call(SHORT_TOOL, {
+      titles: ['전원 끄면 메모리에서 벌어지는 일', '340억 바이트가 사라지는 순간'].map((title) => ({
+        title,
+        why: '첫 문장과 이어집니다(예시).',
+      })),
+      scenes: scenes.map(([, sceneId, shots], i) => ({
+        sceneId,
+        beats: says[i]!.map((say, k) => ({
+          say,
+          note: k === 0 ? '바로 묻습니다(예시)' : '답합니다(예시)',
+          shot: shots!.split(', ')[k]!.replace(':N', ':1'),
+          overlay: { kind: 'punch', text: punch[i * 2 + k], sub: null, tone: k === 0 ? null : 'red' },
+          hold: 1,
+        })),
+      })),
+    });
+    return { sessionId: `demo-short-${basename(req.cwd)}`, text: out.isError ? JSON.stringify(out) : '쇼츠를 남겼습니다.' };
   }
   if (allowed.has(IDEA_TOOL)) {
     req.onActivity?.('TEXT', '지난 영상의 성과를 보고 다음 주제를 찾습니다.', null);

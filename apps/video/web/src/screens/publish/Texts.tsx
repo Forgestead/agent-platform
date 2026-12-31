@@ -1,36 +1,75 @@
 import { YT_TITLE_MAX } from '@api/lecture.ts';
-import { KIT_DESCRIPTION_MAX, tagsProblem } from '@api/publish-kit.ts';
+import { KIT_DESCRIPTION_MAX, tagsProblem, type TitleChoice } from '@api/publish-kit.ts';
 import { useState } from 'react';
 
 import { api } from '../../lib/api.ts';
 import { tagsOf } from '../../lib/kit.ts';
 import type { KitParts } from './Publish.tsx';
 
-/** 제목 후보: 선택하면 바로 저장한다. */
+/** 본편의 제목 후보. */
 export function Titles({ ep, kit, locked, act }: KitParts) {
+  return (
+    <TitleCard
+      head="제목"
+      name={`title-${ep.id}`}
+      titles={kit.titles}
+      picked={kit.title}
+      locked={locked}
+      save={(title, titles) => act(() => api.patchKit(ep.id, { title, ...(titles === undefined ? {} : { titles }) }))}
+      remake={() => void act(() => api.makeKit(ep.id, 'titles'))}
+    />
+  );
+}
+
+/** 제목 후보: 선택하면 바로 저장한다. */
+export function TitleCard({
+  head,
+  name,
+  titles,
+  picked,
+  locked,
+  save,
+  remake,
+}: {
+  readonly head: string;
+  readonly name: string;
+  readonly titles: readonly TitleChoice[];
+  readonly picked: number;
+  readonly locked: boolean;
+  /** 고른 차례. 글을 고쳤으면 후보 모두의 글도 준다. 고치지 못했으면 `false`. */
+  readonly save: (index: number, titles?: readonly string[]) => Promise<boolean>;
+  readonly remake?: () => void;
+}) {
   const [editing, setEditing] = useState<{ readonly index: number; readonly text: string } | null>(null);
-  const save = (index: number, text: string) =>
-    void act(async () => {
-      await api.patchKit(ep.id, { title: index, titles: kit.titles.map((t, i) => (i === index ? text : t.title)) });
+  const saveText = async (index: number, text: string) => {
+    if (
+      await save(
+        index,
+        titles.map((t, i) => (i === index ? text : t.title)),
+      )
+    ) {
       setEditing(null);
-    });
+    }
+  };
   return (
     <section className="card">
       <div className="pub-hd">
-        <h2>제목</h2>
+        <h2>{head}</h2>
         <span className="sp" />
-        <button className="btn sm" disabled={locked} onClick={() => void act(() => api.makeKit(ep.id, 'titles'))}>
-          다시 만들기
-        </button>
+        {remake !== undefined && (
+          <button className="btn sm" disabled={locked} onClick={remake}>
+            다시 만들기
+          </button>
+        )}
       </div>
-      {kit.titles.map((t, i) =>
+      {titles.map((t, i) =>
         editing?.index === i ? (
           <form
             key={i}
             className="pub-title"
             onSubmit={(e) => {
               e.preventDefault();
-              save(i, editing.text);
+              void saveText(i, editing.text);
             }}
           >
             <input
@@ -51,13 +90,7 @@ export function Titles({ ep, kit, locked, act }: KitParts) {
         ) : (
           <div key={i} className="pub-title">
             <label>
-              <input
-                type="radio"
-                name={`title-${ep.id}`}
-                checked={kit.title === i}
-                disabled={locked}
-                onChange={() => void act(() => api.patchKit(ep.id, { title: i }))}
-              />
+              <input type="radio" name={name} checked={picked === i} disabled={locked} onChange={() => void save(i)} />
               <span>
                 <b>{t.title}</b>
                 <span className="hint">{t.why}</span>
