@@ -21,6 +21,45 @@ export type AgentModel = (typeof AGENT_MODELS)[number];
 export const AGENT_EFFORTS = ['low', 'medium', 'high'] as const;
 export type AgentEffort = (typeof AGENT_EFFORTS)[number];
 
+/** 에이전트의 모습: 선 아이콘과 그 뒤의 무늬. 색은 전문 분야가 정한다. 그림은 화면이 그린다. */
+export const LOOK_ICONS = [
+  'compass',
+  'layers',
+  'code',
+  'window',
+  'server',
+  'data',
+  'leaf',
+  'flask',
+  'search',
+  'chart',
+  'pen',
+  'send',
+  'list',
+  'shield',
+  'spark',
+  'bolt',
+] as const;
+export type LookIcon = (typeof LOOK_ICONS)[number];
+export const LOOK_LIGHTS = ['dawn', 'tide', 'ring', 'fold'] as const;
+export type LookLight = (typeof LOOK_LIGHTS)[number];
+export interface AgentLook {
+  readonly icon: LookIcon;
+  readonly light: LookLight;
+}
+
+const FIELD_ICON: Readonly<Record<Field, LookIcon>> = {
+  lead: 'compass',
+  design: 'layers',
+  dev: 'code',
+  search: 'search',
+  analyze: 'chart',
+  write: 'pen',
+  verify: 'shield',
+};
+/** 모습을 고르기 전에 만든 에이전트의 모습 */
+export const defaultLook = (field: Field): AgentLook => ({ icon: FIELD_ICON[field], light: 'dawn' });
+
 export interface AgentSpec {
   /** 바뀌지 않는다. 기본 에이전트는 {@link BUILTIN_PREFIX} 로 시작한다. */
   readonly id: string;
@@ -28,6 +67,7 @@ export interface AgentSpec {
   /** 하는 일 한 줄. 리더가 누구에게 맡길지 정할 때도 읽는다. */
   readonly summary: string;
   readonly field: Field;
+  readonly look: AgentLook;
   /** null 이면 그 일을 하는 플랫폼의 설정을 따른다. */
   readonly model: AgentModel | null;
   readonly effort: AgentEffort | null;
@@ -45,6 +85,11 @@ export interface TeamStyle {
   readonly report: 'result' | 'summary' | 'detail';
 }
 
+export interface TeamSpot {
+  readonly x: number;
+  readonly y: number;
+}
+
 export interface TeamSpec {
   readonly id: string;
   readonly name: string;
@@ -55,6 +100,8 @@ export interface TeamSpec {
   readonly style: TeamStyle;
   /** 리더에게 하고 싶은 말 */
   readonly note: string;
+  /** 사람이 화면에서 옮겨 둔 자리(px). null 이면 화면이 정한다. */
+  readonly at: TeamSpot | null;
 }
 
 /** 사람이 만든 에이전트와 팀. 기본 에이전트는 들어 있지 않다(`team/builtin.ts`). */
@@ -66,6 +113,16 @@ export interface TeamBook {
 export const BUILTIN_PREFIX = 'base-';
 export const isBuiltin = (id: string): boolean => id.startsWith(BUILTIN_PREFIX);
 
-export const TEAM_LIMITS = { agents: 100, teams: 50, members: 20, picks: 50, name: 30, summary: 120, guide: 4000, note: 2000 } as const;
+export const TEAM_LIMITS = {
+  agents: 100,
+  teams: 50,
+  members: 20,
+  picks: 50,
+  name: 30,
+  summary: 120,
+  guide: 4000,
+  note: 2000,
+  spot: 20_000,
+} as const;
 
 export const DEFAULT_STYLE: TeamStyle = { split: 'needed', care: 'balanced', stuck: 'important', report: 'summary' };

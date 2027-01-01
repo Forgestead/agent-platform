@@ -4,7 +4,7 @@ import { type AgentSpec, BUILTIN_PREFIX, DEFAULT_STYLE, type TeamSpec } from '..
  * 기본 에이전트와 처음 넣어 주는 팀. 화면과 서버가 함께 쓴다(서버 코드를 가져오지 않는다).
  * 에이전트의 id 는 사람이 만든 팀이 가리키므로 바꾸거나 지우지 않는다.
  */
-type Seed = Pick<AgentSpec, 'id' | 'name' | 'summary' | 'field' | 'model' | 'effort' | 'guide'> & Partial<AgentSpec>;
+type Seed = Pick<AgentSpec, 'id' | 'name' | 'summary' | 'field' | 'look' | 'model' | 'effort' | 'guide'> & Partial<AgentSpec>;
 
 const agent = (seed: Seed): AgentSpec => ({ skills: [], mcp: [], ...seed, id: BUILTIN_PREFIX + seed.id });
 
@@ -14,6 +14,7 @@ export const BUILTIN_AGENTS: readonly AgentSpec[] = [
     name: '팀 리더',
     summary: '할 일을 나누고 누가 맡을지 정합니다',
     field: 'lead',
+    look: { icon: 'compass', light: 'ring' },
     model: 'opus',
     effort: 'high',
     guide: '할 일을 한 사람이 끝낼 수 있는 크기로 나누고, 맡길 때 목표와 끝났다고 볼 기준을 함께 적는다.\n직접 만들지 않는다.',
@@ -23,6 +24,7 @@ export const BUILTIN_AGENTS: readonly AgentSpec[] = [
     name: '설계자',
     summary: '이슈를 분석하고 수정 계획을 세웁니다',
     field: 'design',
+    look: { icon: 'layers', light: 'fold' },
     model: 'opus',
     effort: 'high',
     skills: ['regression-test', 'new-dependency'],
@@ -33,6 +35,7 @@ export const BUILTIN_AGENTS: readonly AgentSpec[] = [
     name: '개발자',
     summary: '계획대로 코드를 수정하고 테스트합니다',
     field: 'dev',
+    look: { icon: 'code', light: 'dawn' },
     model: 'sonnet',
     effort: 'medium',
     skills: ['regression-test', 'new-dependency'],
@@ -43,6 +46,7 @@ export const BUILTIN_AGENTS: readonly AgentSpec[] = [
     name: '프론트엔드',
     summary: '화면과 사용자 동작을 구현합니다',
     field: 'dev',
+    look: { icon: 'window', light: 'tide' },
     model: 'sonnet',
     effort: 'medium',
     skills: ['regression-test', 'new-dependency'],
@@ -53,6 +57,7 @@ export const BUILTIN_AGENTS: readonly AgentSpec[] = [
     name: '백엔드',
     summary: 'API와 서버 로직을 구현합니다',
     field: 'dev',
+    look: { icon: 'server', light: 'fold' },
     model: 'opus',
     effort: 'medium',
     skills: ['regression-test', 'new-dependency'],
@@ -63,6 +68,7 @@ export const BUILTIN_AGENTS: readonly AgentSpec[] = [
     name: 'DBA',
     summary: '테이블, 인덱스, 쿼리를 맡습니다',
     field: 'dev',
+    look: { icon: 'data', light: 'ring' },
     model: 'opus',
     effort: 'high',
     guide: '스키마 변경은 마이그레이션으로 만들고, 기존 데이터와 잠금에 주는 영향을 적는다.\n실제 데이터베이스에는 직접 실행하지 않는다.',
@@ -72,6 +78,7 @@ export const BUILTIN_AGENTS: readonly AgentSpec[] = [
     name: '조사원',
     summary: '문헌과 웹에서 자료를 찾습니다',
     field: 'search',
+    look: { icon: 'search', light: 'ring' },
     model: 'sonnet',
     effort: 'medium',
     guide: '주장마다 출처를 적고 원문에서 확인한다.\n찾지 못한 것은 찾지 못했다고 적는다.',
@@ -81,6 +88,7 @@ export const BUILTIN_AGENTS: readonly AgentSpec[] = [
     name: '연구원',
     summary: '가설을 세우고 실험을 실행합니다',
     field: 'analyze',
+    look: { icon: 'flask', light: 'dawn' },
     model: 'opus',
     effort: 'high',
     guide: '실험 전에 무엇을 확인하는지와 판정 기준을 적는다.\n예상과 다른 결과도 그대로 남긴다.',
@@ -90,6 +98,7 @@ export const BUILTIN_AGENTS: readonly AgentSpec[] = [
     name: '분석가',
     summary: '실험 결과를 계산하고 해석합니다',
     field: 'analyze',
+    look: { icon: 'chart', light: 'fold' },
     model: 'opus',
     effort: 'high',
     guide: '수치마다 어떤 파일에서 어떻게 계산했는지 남긴다.\n자료가 보여 주는 것보다 강하게 해석하지 않는다.',
@@ -99,6 +108,7 @@ export const BUILTIN_AGENTS: readonly AgentSpec[] = [
     name: '작가',
     summary: '원고와 대본을 작성합니다',
     field: 'write',
+    look: { icon: 'pen', light: 'dawn' },
     model: 'opus',
     effort: 'medium',
     guide: '근거가 있는 내용만 쓴다.\n쉬운 말로 짧게 쓰고, 처음 나오는 용어는 풀어 쓴다.',
@@ -108,6 +118,7 @@ export const BUILTIN_AGENTS: readonly AgentSpec[] = [
     name: '공개 담당',
     summary: '제목, 설명, 썸네일 문구를 준비합니다',
     field: 'write',
+    look: { icon: 'send', light: 'tide' },
     model: 'sonnet',
     effort: 'low',
     guide: '내용에 없는 것을 약속하지 않는다.\n제목만 읽어도 무엇을 얻는지 알 수 있게 쓴다.',
@@ -117,6 +128,7 @@ export const BUILTIN_AGENTS: readonly AgentSpec[] = [
     name: '테스트 검토자',
     summary: '수정한 코드를 처음 보는 눈으로 확인합니다',
     field: 'verify',
+    look: { icon: 'list', light: 'fold' },
     model: 'opus',
     effort: 'medium',
     skills: ['regression-test', 'new-dependency'],
@@ -127,6 +139,7 @@ export const BUILTIN_AGENTS: readonly AgentSpec[] = [
     name: '검증자',
     summary: '주장과 근거가 맞는지 확인합니다',
     field: 'verify',
+    look: { icon: 'shield', light: 'ring' },
     model: 'opus',
     effort: 'high',
     guide: '주장을 근거의 원문과 하나씩 맞춰 본다.\n확인하지 못한 것은 통과시키지 않는다.',
@@ -140,6 +153,7 @@ const team = (id: string, name: string, lead: string, members: readonly string[]
   members: members.map((m) => BUILTIN_PREFIX + m),
   style: { ...DEFAULT_STYLE, ...style },
   note: '',
+  at: null,
 });
 
 /** 처음 한 번 넣는다. 넣은 뒤에는 사용자의 것이라 수정하거나 삭제할 수 있다. */
