@@ -1,7 +1,6 @@
 import { buildSearch, type SearchDoc } from '@forgestead/contract/build-search.ts';
 import { type SearchResult, searchTerms } from '@forgestead/contract/search.ts';
 
-import type { EpisodeSource } from '../api/lecture.ts';
 import { type ProjectScreen, screenPath } from '../api/screens.ts';
 import {
   type PlanData,
@@ -12,11 +11,13 @@ import {
   type StageName,
   STAGES,
 } from '../api/stage-data.ts';
+import { videoRoute } from '../api/video-steps.ts';
 import type { Services } from '../boot/services.ts';
 import type { ProjectRow } from '../db/schema.ts';
+import { videoTitle } from '../lecture/episode-view.ts';
 import { STAGE_SCREENS } from './status.ts';
 
-/** 통합 화면의 전체 검색: 프로젝트, 자료와 설명, 기획과 대본과 장면(지금 버전), 강의 편, 채팅. */
+/** 통합 화면의 전체 검색: 프로젝트, 자료와 설명, 기획과 대본과 장면(지금 버전), 재생목록의 영상, 채팅. */
 export function shellSearch(s: Services, query: string): SearchResult {
   return buildSearch(query, searchTerms(query).length === 0 ? [] : s.projects.list().flatMap((p) => docsOf(s, s.projects.get(p.id))));
 }
@@ -24,9 +25,7 @@ export function shellSearch(s: Services, query: string): SearchResult {
 function docsOf(s: Services, p: ProjectRow): SearchDoc[] {
   const href = (screen: ProjectScreen): string => screenPath({ screen, projectId: p.id });
   const episodes = s.episodes.list(p.id);
-  const making = (e: { readonly source: EpisodeSource }): ProjectScreen => (e.source === 'SCRIPT' ? 'finish' : 'lecture');
-  // 편이 없으면 강의의 「제작」은 아직 잠긴 단계다
-  const home = href(episodes[0] === undefined ? 'materials' : making(episodes[0]));
+  const home = href('playlist');
   const place = p.name;
   return [
     { id: `project-${p.id}`, kind: '프로젝트', title: p.name, place: p.course, href: home, at: p.createdAt, texts: [p.tags.join(', ')] },
@@ -61,12 +60,21 @@ function docsOf(s: Services, p: ProjectRow): SearchDoc[] {
             },
           ];
     }),
+    ...s.groups.list(p.id).map((g) => ({
+      id: `group-${g.id}`,
+      kind: '묶음',
+      title: g.name,
+      place,
+      href: home,
+      at: g.createdAt,
+      texts: [],
+    })),
     ...episodes.map((e) => ({
       id: `episode-${e.id}`,
-      kind: e.source === 'SCRIPT' ? '영상' : '강의 영상',
-      title: e.source === 'SCRIPT' ? e.title : `${e.number}편: ${e.title}`,
+      kind: '영상',
+      title: videoTitle(e),
       place,
-      href: href(making(e)),
+      href: screenPath(videoRoute(p.id, e, e.visual === null ? 'topic' : 'making')),
       at: e.uploadedAt ?? e.createdAt,
       texts: [e.goal, e.covers.join('\n'), e.visual?.scenes.flatMap((x) => [x.heading ?? '', ...x.beats.map((b) => b.say)]).join('\n')],
     })),

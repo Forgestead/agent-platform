@@ -24,12 +24,19 @@ export function stageOf(job: Job): StageName | null {
   return null;
 }
 
+/** 작업이 다루는 영상. 영상 작업이 아니면 null. */
+function episodeOf(job: Job): number | null {
+  const id = (job.input as { episodeId?: unknown } | null)?.episodeId;
+  return typeof id === 'number' ? id : null;
+}
+
 export function jobView(job: Job): JobView {
   return {
     id: job.id,
     projectId: Number(job.scope),
     kind: job.kind as JobKind,
     stage: stageOf(job),
+    episodeId: episodeOf(job),
     title: job.title,
     status: job.status as JobStatusName,
     error: job.error,

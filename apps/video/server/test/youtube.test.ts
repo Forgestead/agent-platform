@@ -8,10 +8,11 @@ import type { ChannelVideo, EpisodeView, VideoStats, YouTubeStatus } from '../sr
 import type { EpisodeVisual } from '../src/api/visual.ts';
 import { episode } from '../src/db/schema.ts';
 import { episodeDir } from '../src/lecture/episode-view.ts';
-import { episodeMeta, singleMeta, ytTitle } from '../src/youtube/video-meta.ts';
+import { videoMeta, ytTitle } from '../src/youtube/video-meta.ts';
 import { fakeGoogle, googleError, type GoogleRoute } from './support/fake-google.ts';
 import { type Harness, harness } from './support/harness.ts';
 import { BASE, client } from './support/http.ts';
+import { splitInto } from './support/topics.ts';
 
 let h: Harness;
 afterEach(async () => {
@@ -51,7 +52,7 @@ const revoked: GoogleRoute = (c) =>
 function renderedEpisode(course: string | null = '운영체제'): { projectId: number; episodeId: number } {
   const p = h.projects.create('3주차 RAID', { category: 'LECTURE' });
   h.projects.setLectureSettings(p.id, { course, approvePublish: false });
-  const [row] = h.episodes.replaceTopics(p.id, [{ title: 'RAID-0', goal: '줄무늬 배치를 안다.', covers: ['4'], targetSec: 180 }]);
+  const [row] = splitInto(h, p.id, [{ title: 'RAID-0', goal: '줄무늬 배치를 안다.', covers: ['4'], targetSec: 180 }]);
   const dir = join(h.projects.dirOf(p.id), episodeDir(1));
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'episode.mp4'), new Uint8Array(1000));
@@ -160,14 +161,15 @@ describe('유튜브 올리기', () => {
     expect(google.find((c) => c.url.includes('/thumbnails/set?videoId=vid1'))).toHaveLength(1);
     const playlist = google.find((c) => c.url.includes('/youtube/v3/playlists'))[0]!;
     expect(JSON.parse(playlist.body!).snippet.title).toBe('운영체제');
-    expect(JSON.parse(google.find((c) => c.url.includes('/playlistItems'))[0]!.body!).snippet.playlistId).toBe('PL1');
+    const added = () => google.find((c) => c.method === 'POST' && c.url.includes('/playlistItems'));
+    expect(JSON.parse(added()[0]!.body!).snippet.playlistId).toBe('PL1');
 
     // 같은 과목의 다음 강의는 재생목록을 다시 만들지 않는다
     const second = renderedEpisode();
     h.episodes.rendered(second.episodeId, 120);
     await h.queue.idle();
     expect(google.find((c) => c.url.includes('/youtube/v3/playlists'))).toHaveLength(1);
-    expect(google.find((c) => c.url.includes('/playlistItems'))).toHaveLength(2);
+    expect(added()).toHaveLength(2);
   });
 
   test('업로드는 도는 대본 작업을 기다리지 않고, 앞선 업로드를 기다리는 동안은 대기 중이라고 알린다', async () => {
@@ -189,7 +191,7 @@ describe('유튜브 올리기', () => {
     const first = renderedEpisode();
     const second = renderedEpisode();
     const other = h.projects.create('다른 강의', { category: 'LECTURE' });
-    const [topic] = h.episodes.replaceTopics(other.id, [{ title: '편', goal: '목표', covers: ['1'], targetSec: 180 }]);
+    const [topic] = splitInto(h, other.id, [{ title: '편', goal: '목표', covers: ['1'], targetSec: 180 }]);
     const script = h.episodes.write(topic!.id);
     // 공개 준비는 끝나 있고, 사람이 업로드를 누른다
     for (const { episodeId } of [first, second]) {
@@ -218,9 +220,9 @@ describe('유튜브 올리기', () => {
     const google = fakeGoogle([]);
     h = harness({ env, fetch: google.fetch });
     const p = h.projects.create('강의', { category: 'LECTURE' });
-    const [row] = h.episodes.replaceTopics(p.id, [{ title: '편', goal: '목표', covers: ['1'], targetSec: 180 }]);
+    const [row] = splitInto(h, p.id, [{ title: '편', goal: '목표', covers: ['1'], targetSec: 180 }]);
     h.episodes.ownVideoSet(row!.id, 'own.mp4', 60);
-    h.queue.submit('TOPICS', String(p.id), '주제 나누기', {});
+    h.queue.submit('TOPICS', String(p.id), '주제 나누기', { groupId: row!.groupId });
     expect(() => h.episodes.upload(row!.id)).toThrow('주제 나누기');
     expect(h.episodes.get(row!.id).status).toBe('RENDERED');
   });
@@ -356,7 +358,6 @@ describe('올린 영상 관리', () => {
         episodeId,
         projectId,
         projectName: '3주차 RAID',
-        number: 1,
         course: '운영체제',
         playlistUrl: 'https://www.youtube.com/playlist?list=PL1',
         youtube: { videoId: 'vid1', privacy: 'private' },
@@ -395,20 +396,20 @@ describe('올린 영상 관리', () => {
 });
 
 describe('올릴 때의 제목과 설명', () => {
-  test('사람이 만든 완성 파일은 AI 표시를 하지 않고, 영상 하나는 편 번호를 적지 않는다', () => {
-    const base = { title: 'T', goal: '목표', course: null, chapters: [] };
-    expect(singleMeta({ ...base, ownFile: null })).toMatchObject({ synthetic: true, mime: 'video/mp4', tags: [] });
-    expect(singleMeta({ ...base, ownFile: 'own.mov' })).toMatchObject({ description: '목표', synthetic: false, mime: 'video/quicktime' });
-    const part = episodeMeta({ ...base, number: 2, course: '운영체제', lecture: '3주차', ownFile: 'own.webm' });
-    expect(part).toMatchObject({ description: '목표\n\n운영체제, 3주차 2편', synthetic: false, mime: 'video/webm' });
+  test('차례 번호를 적지 않고, 사람이 만든 완성 파일은 AI 표시를 하지 않는다', () => {
+    const base = { title: 'T', goal: '목표', course: '운영체제', chapters: [] };
+    expect(videoMeta({ ...base, ownFile: null })).toEqual({
+      title: 'T',
+      description: '목표\n\nAI 음성과 코드로 그린 화면으로 만든 영상입니다.',
+      tags: ['운영체제'],
+      synthetic: true,
+      mime: 'video/mp4',
+    });
+    expect(videoMeta({ ...base, ownFile: 'own.mov' })).toMatchObject({ description: '목표', synthetic: false, mime: 'video/quicktime' });
+    expect(videoMeta({ ...base, course: null, ownFile: 'own.webm' })).toMatchObject({ tags: [], mime: 'video/webm' });
   });
 
-  test('제목은 100자, 꺾쇠는 바꾸고 챕터가 셋 미만이면 설명에 넣지 않는다', () => {
+  test('제목은 100자로 자른다', () => {
     expect([...ytTitle('가'.repeat(150))]).toHaveLength(100);
-    const meta = episodeMeta({ title: 'T', goal: '목표', number: 2, course: '운영체제', lecture: '3주차', chapters: [], ownFile: null });
-    expect(meta.description).toBe(
-      '목표\n\n운영체제, 3주차 2편\n\n강의 정리 노트를 바탕으로 AI 음성과 코드로 그린 도식으로 만든 영상입니다.',
-    );
-    expect(meta.tags).toEqual(['운영체제', '3주차']);
   });
 });

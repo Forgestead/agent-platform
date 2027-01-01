@@ -8,6 +8,7 @@ import { episodeDir } from '../src/lecture/episode-view.ts';
 import { fakeGoogle, type GoogleCall, googleError, type GoogleRoute } from './support/fake-google.ts';
 import { type Harness, harness } from './support/harness.ts';
 import { BASE, client } from './support/http.ts';
+import { splitInto } from './support/topics.ts';
 
 let h: Harness;
 afterEach(async () => {
@@ -30,7 +31,7 @@ async function uploaded(routes: GoogleRoute[] = []) {
   const p = h.projects.create('3주차 RAID', { category: 'LECTURE' });
   h.projects.setLectureSettings(p.id, { approvePublish: false });
   const topic = { goal: '줄무늬', covers: ['4'], targetSec: 180 };
-  const rows = h.episodes.replaceTopics(p.id, [
+  const rows = splitInto(h, p.id, [
     { title: 'RAID-0', ...topic },
     { title: 'RAID-1', ...topic },
   ]);

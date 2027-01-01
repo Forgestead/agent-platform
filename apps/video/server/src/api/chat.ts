@@ -2,18 +2,20 @@ import type { ProjectScreen } from './screens.ts';
 import type { JobStatusName } from './types.ts';
 
 /**
- * 프로젝트 채팅: 사람이 도는 작업과 결과물(기획, 대본, 장면, 강의 영상의 편)을 묻고, 일부만 고치라고 시킨다.
+ * 프로젝트 채팅: 사람이 도는 작업과 결과물(기획, 대본, 장면, 재생목록의 영상)을 묻고, 일부만 고치라고 시킨다.
  * 차례 하나가 작업 하나(`CHAT`)다. 앞쪽 칸(`jobId`~`sessionId`)은 research 의 `ChatTurn` 과 같은 이름을 쓴다(폰 웹앱이 함께 읽는다).
  */
 
 /** 채팅이 고친 것 하나. */
 export interface ChatChange {
-  /** 고친 것의 이름(`대본 3판`, `2편 「RAID-5」`). */
+  /** 고친 것의 이름(`대본 3판`, `영상 「RAID-5」`). */
   readonly label: string;
   /** 고친 항목(`구성 「도입」`, `장면 3`). */
   readonly items: readonly string[];
   /** 결과를 보는 화면. */
-  readonly screen: ProjectScreen;
+  readonly screen: ProjectScreen | 'video';
+  /** `video` 면 그 영상. */
+  readonly episodeId?: number;
 }
 
 export interface ChatTurn {

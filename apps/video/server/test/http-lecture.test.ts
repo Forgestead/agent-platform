@@ -27,10 +27,10 @@ describe('강의 영상 HTTP', () => {
 
     const noNotes = await c.json('POST', `/api/projects/${p.id}/lecture/topics`);
     expect(noNotes.status).toBe(409);
-    expect(((await noNotes.json()) as { result: string }).result).toContain('정리 노트');
+    expect(((await noNotes.json()) as { result: string }).result).toContain('자료를 먼저');
 
     const set = await c.json('PUT', `/api/projects/${p.id}/lecture/settings`, { approveTopics: true, course: ' 운영체제 ' });
-    expect((await set.json()) as LectureSettings).toEqual({
+    expect((await set.json()) as LectureSettings & { playlistError: string | null }).toEqual({
       approveTopics: true,
       approveScripts: false,
       checkContent: true,
@@ -39,6 +39,7 @@ describe('강의 영상 HTTP', () => {
       approvePublish: true,
       makeShorts: true,
       course: '운영체제',
+      playlistError: null,
     });
 
     h.assets.writeBrief(p.id, 'notes.md', '# 노트');

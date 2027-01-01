@@ -102,7 +102,7 @@ test('상태: 강의는 사람이 보기로 한 것만 내 차례', async () => 
       { ...row, number: 3, title: '셋', status: 'UPLOADED', youtubeId: 'y', youtubePrivacy: 'public' },
     ])
     .run();
-  expect((await status()).turns).toMatchObject([{ title: '2편: 둘', ask: '영상 공개 확인', href: `/projects/${p.id}/upload` }]);
+  expect((await status()).turns).toMatchObject([{ title: '둘', ask: '영상 공개 확인', href: `/projects/${p.id}/videos/2/upload` }]);
   h.projects.setLectureSettings(p.id, { approveScripts: true });
   expect((await status()).turns.map((t) => t.ask).sort()).toEqual(['대본 승인', '영상 공개 확인']);
 });
@@ -114,10 +114,10 @@ test('프로젝트: 지금 단계와 다음 할 일. 작업이 돌면 시킬 일
   expect(await one()).toMatchObject([
     {
       title: '신제품 소개',
-      steps: ['자료', '기획', '대본', '제작', '공개 준비', '업로드'],
+      steps: ['주제', '대본', '제작', '공개 준비', '업로드'],
       step: 0,
       now: null,
-      next: { text: '자료: 업로드 필요', href: `/projects/${p.id}/materials`, mine: true },
+      next: { text: '영상 추가', href: `/projects/${p.id}/playlist`, mine: true },
     },
   ]);
   h.assets.writeBrief(p.id, 'a.md', '설명');
@@ -181,9 +181,9 @@ test('검색: 프로젝트, 설명, 기획, 강의 편, 채팅을 찾아 그것�
     [
       ['설명', 'a.md', '신제품 소개', `/projects/${p.id}/materials`],
       ['기획', '신제품 소개 기획 v1', '신제품 소개', `/projects/${p.id}/plan`],
-      ['강의 영상', '1편: 하나', '운영체제', `/projects/${lecture.id}/lecture`],
-      ['채팅', '스케줄러 편을 늘려 줘', '운영체제', `/projects/${lecture.id}/lecture#chat`],
+      ['영상', '하나', '운영체제', `/projects/${lecture.id}/videos/1/topic`],
+      ['채팅', '스케줄러 편을 늘려 줘', '운영체제', `/projects/${lecture.id}/playlist#chat`],
     ].sort(),
   );
-  expect(await search('신제품')).toContainEqual(['프로젝트', '신제품 소개', null, `/projects/${p.id}/materials`]);
+  expect(await search('신제품')).toContainEqual(['프로젝트', '신제품 소개', null, `/projects/${p.id}/playlist`]);
 });

@@ -20,6 +20,7 @@ import type * as research from '../apps/research/server/src/api/views.ts';
 import type { ChatTurn } from '../apps/video/server/src/api/chat.ts';
 import type { CheckView } from '../apps/video/server/src/api/check.ts';
 import type * as lecture from '../apps/video/server/src/api/lecture.ts';
+import type { GroupView, LectureView } from '../apps/video/server/src/api/playlist.ts';
 import type { PublishKitView } from '../apps/video/server/src/api/publish-kit.ts';
 import type { ReviewView } from '../apps/video/server/src/api/review.ts';
 import type { ShortView } from '../apps/video/server/src/api/short.ts';
@@ -81,6 +82,8 @@ export type Video = [
   Reads<phoneVideo.VideoReview, ReviewView>,
   Reads<phoneVideo.VideoKit, PublishKitView>,
   Reads<phoneVideo.VideoShort, ShortView>,
+  Reads<phoneVideo.Lecture, LectureView>,
+  Reads<phoneVideo.VideoGroup, GroupView>,
   Reads<phoneVideo.LectureSettings, lecture.LectureSettings>,
   Reads<phoneVideo.StageView, video.StageView>,
   Reads<{ readonly connected: boolean }, lecture.YouTubeStatus>,

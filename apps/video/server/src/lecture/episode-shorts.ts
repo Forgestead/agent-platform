@@ -25,7 +25,7 @@ export abstract class EpisodeShorts extends EpisodeChecks {
     super(deps);
   }
 
-  protected abstract assertNotSplitting(projectId: number): void;
+  protected abstract assertNotSplitting(groupId: number | null): void;
   /** 사람이 확인하지 않기로 한 프로젝트면 업로드한다. */
   protected abstract autoUpload(id: number): void;
 
@@ -44,7 +44,7 @@ export abstract class EpisodeShorts extends EpisodeChecks {
     if (EPISODE_BUSY.has(row.status) && row.status !== 'PREPARING') {
       throw new TransitionError(`${episodeName(row)} 작업이 아직 실행 중입니다.`);
     }
-    this.assertNotSplitting(row.projectId);
+    this.assertNotSplitting(row.groupId);
     const job = this.deps.submit('SHORT', String(row.projectId), jobTitle(row, '쇼츠'), {
       episodeId: id,
       ...(auto ? { auto } : {}),

@@ -13,6 +13,7 @@ import { KIT_TOOL } from '../src/tools/kit-tools.ts';
 import { fakeGoogle, type GoogleRoute } from './support/fake-google.ts';
 import { fakeKit, type Harness, harness, type HarnessOptions } from './support/harness.ts';
 import { BASE, client, ORIGIN } from './support/http.ts';
+import { splitInto } from './support/topics.ts';
 
 let h: Harness;
 afterEach(async () => {
@@ -64,7 +65,7 @@ async function setup(
   await h.youtube.finishConnect('code-1', state);
   const p = h.projects.create('3주차', { category: 'LECTURE' });
   h.projects.setLectureSettings(p.id, { course: '운영체제', ...settings });
-  const [row] = h.episodes.replaceTopics(p.id, [{ title: '전원', goal: '왜 사라지는지 안다.', covers: ['4'], targetSec: 180 }]);
+  const [row] = splitInto(h, p.id, [{ title: '전원', goal: '왜 사라지는지 안다.', covers: ['4'], targetSec: 180 }]);
   const dir = join(h.projects.dirOf(p.id), episodeDir(1));
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'episode.mp4'), new Uint8Array(1000));
@@ -91,8 +92,8 @@ describe('공개 준비', () => {
     expect(view().kit!.thumbnails.map((t) => t.url)[1]).toBe(`/api/projects/${projectId}/files/outputs/episodes/1/thumbs/t2.jpg`);
     expect(drawn).toHaveLength(3);
     expect(uploads(google)).toHaveLength(0);
-    expect(turns()).toEqual([['썸네일, 제목 확인', `/projects/${projectId}/publish`]]);
-    expect(h.projects.summary(h.projects.get(projectId)).lecture).toMatchObject({ kitsWaiting: 1, kitsFailed: 0 });
+    expect(turns()).toEqual([['썸네일, 제목 확인', `/projects/${projectId}/videos/${id}/publish`]]);
+    expect(h.projects.summary(h.projects.get(projectId)).lecture).toMatchObject({ waiting: 1, failed: 0 });
 
     const req = h.runner.requests.find((r) => r.allowedTools.includes(KIT_TOOL))!;
     expect([...req.allowedTools]).toEqual([...READ_RULES, KIT_TOOL]);
@@ -113,7 +114,7 @@ describe('공개 준비', () => {
     const [sent] = uploads(google);
     expect(sent!.title).toContain('전원을 끄면 사라지는 이유');
     expect(sent!.description).toStartWith('왜 사라질까요?');
-    expect(sent!.tags).toEqual(['RAM', 'SSD', '운영체제', '3주차']);
+    expect(sent!.tags).toEqual(['RAM', 'SSD', '운영체제']);
     expect(google.find((x) => x.url.includes('thumbnails/set'))[0]!.bytes).toBe(200);
   });
 
@@ -205,7 +206,10 @@ describe('공개 준비', () => {
     expect(out[0]).toContain('썸네일 3');
     expect(out[0]).toContain('제목 후보가 겹칩니다');
     expect(view()).toMatchObject({ status: 'RENDERED', kit: null, error: expect.stringContaining('후보를 남기지') });
-    expect(h.projects.summary(h.projects.get(projectId)).lecture).toMatchObject({ kitsWaiting: 0, kitsFailed: 1 });
+    expect(h.projects.summary(h.projects.get(projectId)).lecture).toMatchObject({
+      waiting: 0,
+      next: { kind: 'start', text: '공개 준비' },
+    });
     h.episodes.upload(id);
     await h.queue.idle();
     expect(uploads(google)[0]!.title).toContain('전원을 끄면');

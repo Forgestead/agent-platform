@@ -238,11 +238,38 @@ export class YouTubeClient {
     return body.id;
   }
 
-  async addToPlaylist(playlistId: string, videoId: string): Promise<void> {
+  /** 재생목록의 이름을 바꾼다. `snippet` 을 통째로 보내야 해서(빠진 칸은 지워진다) 지금 설명을 읽어 함께 보낸다. */
+  async renamePlaylist(playlistId: string, title: string, description: (old: string) => string): Promise<void> {
+    const q = new URLSearchParams({ part: 'snippet', id: playlistId });
+    const found = await this.json<{ items?: { snippet?: { description?: string; defaultLanguage?: string } }[] }>(
+      `${YT_API}/playlists?${q.toString()}`,
+    );
+    const snippet = found.items?.[0]?.snippet;
+    if (snippet === undefined) {
+      throw new YouTubeApiError('유튜브에 재생목록이 없습니다.', 404, 'playlistNotFound');
+    }
+    await this.call(`${YT_API}/playlists?part=snippet`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json; charset=UTF-8' },
+      body: JSON.stringify({
+        id: playlistId,
+        snippet: {
+          title,
+          description: description(snippet.description ?? ''),
+          ...(snippet.defaultLanguage === undefined ? {} : { defaultLanguage: snippet.defaultLanguage }),
+        },
+      }),
+    });
+  }
+
+  /** `position` 은 넣을 자리(0부터). 주지 않으면 맨 뒤다. */
+  async addToPlaylist(playlistId: string, videoId: string, position?: number): Promise<void> {
     await this.call(`${YT_API}/playlistItems?part=snippet`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json; charset=UTF-8' },
-      body: JSON.stringify({ snippet: { playlistId, resourceId: { kind: 'youtube#video', videoId } } }),
+      body: JSON.stringify({
+        snippet: { playlistId, resourceId: { kind: 'youtube#video', videoId }, ...(position === undefined ? {} : { position }) },
+      }),
     });
   }
 

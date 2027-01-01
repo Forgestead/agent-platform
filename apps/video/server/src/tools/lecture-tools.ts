@@ -38,10 +38,10 @@ export function visualSeconds(visual: EpisodeVisual, charsPerSec: number): numbe
 }
 
 export interface LectureToolContext {
-  readonly projectId: number;
-  readonly jobId: number;
   /** 편 작업의 편. 주제 나누기면 null. */
   readonly episodeId: number | null;
+  /** 주제 나누기면 그 묶음과, 앞의 영상을 두고 더하는가. */
+  readonly split?: { readonly groupId: number; readonly append: boolean } | undefined;
   /** 말하기 속도(초당 글자, 공백 제외). 내레이션 길이 어림에 쓴다. */
   readonly charsPerSec: number;
   readonly episodes: EpisodeService;
@@ -67,14 +67,14 @@ export function createLectureServer(ctx: LectureToolContext, names: readonly Lec
   const all = {
     save_topics: tool(
       'save_topics',
-      `강의 노트를 주제별 편으로 나눈 목록을 기록한다(편 ${EPISODES_MAX}개까지, 순서대로). 편마다 제목, 목표, 다룰 노트 절 제목, 목표 길이(초).`,
+      `자료를 주제별 영상으로 나눈 목록을 기록한다(${EPISODES_MAX}개까지, 순서대로). 영상마다 제목, 목표, 다룰 절 제목, 목표 길이(초).`,
       {
         episodes: z
           .array(
             z.object({
-              title: line(80).describe('유튜브 제목으로도 쓸 편 제목'),
-              goal: line(300).describe('이 편을 보면 알게 되는 것(1~2문장)'),
-              covers: z.array(line(120)).min(1).max(20).describe('다룰 노트 절 제목(노트에 있는 글 그대로)'),
+              title: line(80).describe('유튜브 제목으로도 쓸 영상 제목'),
+              goal: line(300).describe('이 영상을 보면 알게 되는 것(1~2문장)'),
+              covers: z.array(line(120)).min(1).max(20).describe('다룰 절 제목(자료에 있는 글 그대로)'),
               targetSec: z.number().int().min(EPISODE_MIN_SEC).max(EPISODE_MAX_SEC).describe('목표 길이(초), 5분 안팎'),
             }),
           )
@@ -83,21 +83,21 @@ export function createLectureServer(ctx: LectureToolContext, names: readonly Lec
       },
       (args) =>
         guard('save_topics', SAVES.save_topics, () => {
-          if (ctx.episodeId !== null) {
+          if (ctx.split === undefined) {
             throw new ToolInputError('이 작업은 편 작업입니다. 주제 목록은 저장하지 않습니다.');
           }
           const titles = args.episodes.map((e) => e.title);
           const dup = titles.find((t, i) => titles.indexOf(t) !== i);
           if (dup !== undefined) {
-            throw new ToolInputError(`편 제목 「${dup}」이 겹칩니다. 편마다 다른 제목을 주세요.`);
+            throw new ToolInputError(`제목 「${dup}」이 겹칩니다. 영상마다 다른 제목을 주세요.`);
           }
           const classy = titles.find(classOrderTitle);
           if (classy !== undefined) {
-            throw new ToolInputError(`편 제목 「${classy}」에서 주차나 강의 번호를 빼고, 시청자가 궁금해할 질문으로 바꾸세요.`);
+            throw new ToolInputError(`제목 「${classy}」에서 주차나 강의 번호를 빼고, 시청자가 궁금해할 질문으로 바꾸세요.`);
           }
-          const rows = ctx.episodes.replaceTopics(ctx.projectId, args.episodes);
+          const rows = ctx.episodes.saveTopics(ctx.split.groupId, args.episodes, ctx.split.append);
           const total = rows.reduce((n, r) => n + r.targetSec, 0);
-          return `편 ${rows.length}개를 저장했습니다(목표 합계 ${formatSeconds(total)}).`;
+          return `영상 ${rows.length}개를 저장했습니다(목표 합계 ${formatSeconds(total)}).`;
         }),
     ),
     save_episode_visual: tool(
@@ -130,7 +130,7 @@ export function createLectureServer(ctx: LectureToolContext, names: readonly Lec
           }
           ctx.episodes.saveVisual(row.id, visual);
           const beats = visual.scenes.reduce((n, s) => n + s.beats.length, 0);
-          return `${row.number}편 화면 설계를 저장했습니다(장면 ${visual.scenes.length}개, 박자 ${beats}개, 내레이션 ${chars}자, 어림 ${formatSeconds(Math.round(seconds))}).`;
+          return `화면 설계를 저장했습니다(장면 ${visual.scenes.length}개, 박자 ${beats}개, 내레이션 ${chars}자, 어림 ${formatSeconds(Math.round(seconds))}).`;
         }),
     ),
     preview_scene: tool(

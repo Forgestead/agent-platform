@@ -1,5 +1,5 @@
-import { LECTURE_JOB_SCREENS, projectIdOf, type ProjectScreen, type ScreenRoute } from '@api/screens.ts';
-import { STAGE_LABELS, type StageName } from '@api/stage-data.ts';
+import { jobRoute, projectIdOf, type ScreenRoute } from '@api/screens.ts';
+import { STAGE_LABELS } from '@api/stage-data.ts';
 import type { JobView } from '@api/types.ts';
 
 /**
@@ -7,7 +7,6 @@ import type { JobView } from '@api/types.ts';
  * 끝난 작업의 화면을 지금 보고 있으면 알리지 않고(화면이 스스로 바뀐다), 탭이 가려져 있으면 쥐었다가 보일 때 알린다.
  */
 
-const STAGE_SCREEN: Readonly<Record<StageName, ProjectScreen>> = { PLAN: 'plan', SCRIPT: 'script', SCENES: 'scenes' };
 const ERROR_MAX_CHARS = 120;
 const MATERIAL_PREFIX = '자료 분석: ';
 
@@ -16,14 +15,12 @@ export interface JobDone {
   readonly jobId: number;
   readonly projectId: number;
   /** 결과를 보는 화면. */
-  readonly screen: ProjectScreen;
+  readonly route: ScreenRoute;
   readonly text: string;
   /** 토스트 종류: 새 판과 분석 끝은 ok, 실패는 err, 질문만 남긴 것은 ''. */
   readonly kind: 'ok' | 'err' | '';
   /** 채팅의 답이면 true: 화면이 아니라 채팅 패널에서 본다. */
   readonly chat?: true;
-  /** 프로젝트에 속하지 않아 보드에서 보는 작업(주제 후보 추천)이면 true. */
-  readonly board?: true;
 }
 
 /** 끝난 작업의 알림. 알릴 것이 아니면 null(아직 도는 작업, 사람이 중단한 작업). */
@@ -34,10 +31,16 @@ export function jobDone(job: JobView): JobDone | null {
   if (job.kind === 'CHAT') {
     const failed = job.status === 'FAILED';
     const text = failed ? '채팅이 답하지 못했습니다.' : '채팅에 답이 왔습니다.';
-    return { jobId: job.id, projectId: job.projectId, screen: 'materials', kind: failed ? 'err' : 'ok', text, chat: true };
+    return {
+      jobId: job.id,
+      projectId: job.projectId,
+      route: { screen: 'playlist', projectId: job.projectId },
+      kind: failed ? 'err' : 'ok',
+      text,
+      chat: true,
+    };
   }
-  const screen = job.stage === null ? (LECTURE_JOB_SCREENS[job.kind] ?? 'materials') : STAGE_SCREEN[job.stage];
-  const base = { jobId: job.id, projectId: job.projectId, screen, ...(job.kind === 'IDEAS' ? { board: true as const } : {}) };
+  const base = { jobId: job.id, projectId: job.projectId, route: jobRoute(job) };
   if (job.status === 'FAILED') {
     const error = (job.error ?? '').replace(/\s+/g, ' ').trim();
     const why =
@@ -73,12 +76,15 @@ export function jobDone(job: JobView): JobDone | null {
   return { ...base, kind: 'ok', text: `${job.title} 작업이 끝났습니다.` };
 }
 
-/** 지금 보는 화면이 그 알림의 화면인가(같은 프로젝트의 같은 화면). */
-export function isOnScreen(route: ScreenRoute, done: Pick<JobDone, 'projectId' | 'screen' | 'board'>): boolean {
-  if (done.board === true) {
-    return route.screen === 'board';
+/** 결과를 지금 보고 있는가: 같은 화면, 같은 영상의 다른 단계, 영상의 상태가 모두 보이는 재생목록. */
+export function isOnScreen(here: ScreenRoute, { route }: Pick<JobDone, 'route'>): boolean {
+  if (projectIdOf(here) !== projectIdOf(route)) {
+    return false;
   }
-  return projectIdOf(route) === done.projectId && route.screen === done.screen;
+  if (route.screen === 'video') {
+    return here.screen === 'playlist' || (here.screen === 'video' && here.episodeId === route.episodeId);
+  }
+  return here.screen === route.screen;
 }
 
 /**

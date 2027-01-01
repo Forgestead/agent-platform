@@ -9,6 +9,7 @@ import {
   episodeLabel,
   episodeTitle,
   episodeTone,
+  grouped,
   isSingle,
   type Lecture,
   type LectureSettings,
@@ -47,39 +48,57 @@ export function LectureView({
     await Promise.all([poll.reload(), reloadProject()]);
     return done;
   };
-  // 작업이 시작되거나 끝난 때에 편 목록을 바로 다시 읽는다
+  // 작업이 시작되거나 끝난 때에 영상 목록을 바로 다시 읽는다
   useEffect(() => void poll.reload(), [busy, poll.reload]);
   return (
     <Loaded from={poll}>
       {(l) => {
         const blocked = splitBlocked(l, notes, busy);
-        const split = (
-          <Act
-            kind={l.episodes.length === 0 ? 'main' : 'plain'}
-            disabled={blocked !== null}
-            {...(l.episodes.length === 0 ? {} : { ask: '주제를 다시 나눌까요? 지금 편 목록은 삭제됩니다.' })}
-            run={() => start(`${at}/topics`, '주제를 나누는 중입니다.')}
-          >
-            {l.episodes.length === 0 ? '주제 나누기' : '주제 다시 나누기'}
-          </Act>
-        );
+        const waiting = topicsWaiting(l);
+        // 묶음이 없는 옛 판에서는 다시 나누면 목록을 새로 만든다
+        const again = l.groups === undefined && l.episodes.length > 0;
+        const parts = grouped(l);
         return (
           <>
-            {topicsWaiting(l) && (
-              <Callout kind="wait" title={`이 주제 ${l.episodes.length}편으로 만들까요?`}>
-                <p>아래 제목과 목표를 보고 승인하면 편마다 대본과 화면을 만듭니다.</p>
+            {waiting && (
+              <Callout kind="wait" title="나눈 영상을 만들까요?">
+                <p>아래 제목과 목표를 확인하세요. 일부만 만들려면 PC 화면에서 선택합니다.</p>
                 <Act kind="main" run={() => start(`${at}/write`, '대본 작성을 시작했습니다.')}>
-                  주제 승인
+                  모두 대본 만들기
                 </Act>
               </Callout>
             )}
-            <Section title="편" {...(l.episodes.length === 0 ? {} : { count: l.episodes.length })}>
-              {l.episodes.length === 0 && <Empty>{blocked ?? '노트를 읽고 10분 안팎의 편으로 나눕니다.'}</Empty>}
-              {l.episodes.map((e) => (
-                <EpisodeRow key={e.id} project={project} e={e} goal={topicsWaiting(l)} />
-              ))}
-              {(l.episodes.length === 0 || blocked === null) && split}
-            </Section>
+            {parts.map(({ group, list }) => (
+              <Section
+                key={group?.id ?? 0}
+                title={group?.name ?? (parts.length > 1 ? '자료 없이 추가한 영상' : '영상')}
+                {...(list.length === 0 ? {} : { count: list.length })}
+              >
+                {group?.splitting === true && <Empty>자료를 읽고 영상으로 나누고 있습니다.</Empty>}
+                {group?.splitting === false && list.length === 0 && <Empty>{group.error ?? '아직 영상이 없습니다.'}</Empty>}
+                {list.map((e) => (
+                  <EpisodeRow
+                    key={e.id}
+                    project={project}
+                    e={e}
+                    goal={group === null ? waiting && l.groups === undefined : group.waiting}
+                  />
+                ))}
+              </Section>
+            ))}
+            {(parts.length === 0 || (blocked === null && (again || l.groups !== undefined))) && (
+              <Section title={parts.length === 0 ? '영상' : '새로 올린 노트'}>
+                {parts.length === 0 && <Empty>{blocked ?? '노트를 읽고 영상 여러 개로 나눕니다.'}</Empty>}
+                <Act
+                  kind={parts.length === 0 ? 'main' : 'plain'}
+                  disabled={blocked !== null}
+                  {...(again ? { ask: '다시 나눌까요? 지금 영상 목록은 삭제됩니다.' } : {})}
+                  run={() => start(`${at}/topics`, '노트를 영상으로 나누고 있습니다.')}
+                >
+                  {again ? '다시 나누기' : '영상으로 나누기'}
+                </Act>
+              </Section>
+            )}
           </>
         );
       }}
@@ -148,7 +167,7 @@ export function SingleView({ project }: { readonly project: VideoProject }) {
   );
 }
 
-/** 편 한 줄. 할 일과 대본은 눌러서 본다. 주제를 정하는 중에는 목표까지 보인다 */
+/** 영상 한 줄. 할 일과 대본은 눌러서 본다. 만들지 정하는 중에는 목표까지 보인다 */
 function EpisodeRow({ project, e, goal = false }: { readonly project: number; readonly e: Episode; readonly goal?: boolean }) {
   return (
     <Row
@@ -170,7 +189,7 @@ export function metaOf(e: Episode): string {
     : `${length}, 유튜브 ${e.youtube.publishAt == null ? PRIVACY[e.youtube.privacy] : `${dateTime(e.youtube.publishAt)} 공개 예정`}`;
 }
 
-/** 어디까지 저절로 진행할지. 강의에만 있다 */
+/** 어디까지 저절로 진행할지 */
 export function Auto({ project }: { readonly project: number }) {
   const hub = useHub();
   const at = `/api/projects/${project}/lecture`;
@@ -193,7 +212,7 @@ export function Auto({ project }: { readonly project: number }) {
         return (
           <Section title="진행 방식">
             <Group>
-              {row('approveTopics', '주제 승인 받기', '주제를 나눈 뒤 승인을 기다립니다.', '승인 없이 대본을 만듭니다.')}
+              {row('approveTopics', '만들 영상 확인', '자료를 나눈 뒤 확인을 기다립니다.', '나눈 영상을 모두 만듭니다.')}
               {settings.checkContent !== undefined &&
                 row('checkContent', '내용 검증', '다른 에이전트가 대본을 노트, 자료와 대조합니다.', '검증하지 않습니다.')}
               {row('approveScripts', '대본 승인 받기', '대본을 만든 뒤 승인을 기다립니다.', '승인 없이 영상을 만듭니다.')}

@@ -22,8 +22,9 @@ import type {
 } from '@api/maintain.ts';
 import { PLATFORMS_PATH } from '@api/peers.ts';
 import type { PerformanceView } from '@api/performance.ts';
+import type { GroupView, LectureView } from '@api/playlist.ts';
 import type { KitPart, PublishKitPatch, ThumbnailDesign } from '@api/publish-kit.ts';
-import type { ProjectScreen } from '@api/screens.ts';
+import type { ProjectRoute } from '@api/screens.ts';
 import type { ShortPatch } from '@api/short.ts';
 import type { FeedbackComment, Production, ProjectSettings, StageName } from '@api/stage-data.ts';
 import type { TopicView } from '@api/topic.ts';
@@ -146,7 +147,15 @@ async function sample(body: { readonly voice: string | null; readonly speechRate
   return res.blob();
 }
 
-/** 유튜브의 영상 하나: 이 플랫폼에서 올렸으면 편 번호(id), 유튜브에서 직접 올렸으면 유튜브 영상 id. */
+/** 완성 파일을 넣을 영상: 있는 영상, 대본으로 만드는 영상(null), 새로 더할 영상. */
+export type OwnTarget = number | null | 'new';
+
+/** 유튜브의 재생목록 이름까지 바꾸지 못했으면 그 이유. */
+interface Renamed {
+  readonly playlistError: string | null;
+}
+
+/** 유튜브의 영상 하나: 이 플랫폼에서 올렸으면 영상 번호(id), 유튜브에서 직접 올렸으면 유튜브 영상 id. */
 export type VideoRef = number | string;
 
 const videoPath = (video: VideoRef) =>
@@ -210,15 +219,18 @@ export const api = {
   deleteTopic: (id: number) => call<{ ok: true }>('DELETE', `/api/topics/${id}`),
 
   // 완성 파일(조각으로 나눠 보낸다, `own-video.ts`)
-  startOwnVideo: (id: number, episodeId: number | null, name: string, size: number) =>
+  startOwnVideo: (id: number, episodeId: OwnTarget, name: string, size: number) =>
     call<{ uploadId: string; chunkBytes: number }>('POST', `/api/projects/${id}/own-video`, { episodeId, name, size }),
   sendOwnVideo: (uploadId: string, offset: number, bytes: Blob, signal: AbortSignal) =>
     call<{ received: number }>('PUT', `/api/own-videos/${uploadId}?offset=${offset}`, bytes, signal),
   finishOwnVideo: (uploadId: string) => call<EpisodeView>('POST', `/api/own-videos/${uploadId}/finish`),
   cancelOwnVideo: (uploadId: string) => call<{ ok: true }>('DELETE', `/api/own-videos/${uploadId}`),
 
-  uploadMaterials: (id: number, files: readonly File[]) => upload(`/api/projects/${id}/materials`, files),
-  uploadBriefs: (id: number, files: readonly File[]) => upload(`/api/projects/${id}/briefs`, files),
+  /** `groupId` 를 주면 그 묶음의 자료가 된다. */
+  uploadMaterials: (id: number, files: readonly File[], groupId: number | null = null) =>
+    upload(`/api/projects/${id}/materials${groupId === null ? '' : `?group=${groupId}`}`, files),
+  uploadBriefs: (id: number, files: readonly File[], groupId: number | null = null) =>
+    upload(`/api/projects/${id}/briefs${groupId === null ? '' : `?group=${groupId}`}`, files),
   writeBrief: (id: number, name: string, text: string) => call<BriefView>('POST', `/api/projects/${id}/briefs/text`, { name, text }),
   brief: (assetId: number) => call<BriefView>('GET', `/api/assets/${assetId}`),
   updateBrief: (assetId: number, text: string) => call<BriefView>('PUT', `/api/assets/${assetId}/text`, { text }),
@@ -264,17 +276,28 @@ export const api = {
 
   // 채팅(답을 멈추는 것은 abortJob)
   chat: (id: number) => call<ChatTurn[]>('GET', `/api/projects/${id}/chat`),
-  sendChat: (id: number, message: string, screen: ProjectScreen) => call<ChatTurn>('POST', `/api/projects/${id}/chat`, { message, screen }),
+  sendChat: (id: number, message: string, at: { readonly screen: ProjectRoute['screen']; readonly episodeId: number | null }) =>
+    call<ChatTurn>('POST', `/api/projects/${id}/chat`, { message, ...at }),
   resetChat: (id: number) => call<{ ok: true }>('POST', `/api/projects/${id}/chat/reset`),
   /** 「작업이 끝나면 이어서」를 그만둔다. */
   cancelChatWait: (id: number, jobId: number) => call<{ ok: true }>('POST', `/api/projects/${id}/chat/${jobId}/cancel-wait`),
 
-  // 강의 영상
-  lecture: (id: number) => call<{ settings: LectureSettings; episodes: EpisodeView[] }>('GET', `/api/projects/${id}/lecture`),
+  // 재생목록: 묶음과 영상
+  lecture: (id: number) => call<LectureView>('GET', `/api/projects/${id}/lecture`),
   lectureSettings: (id: number, patch: Partial<LectureSettings>) =>
-    call<LectureSettings>('PUT', `/api/projects/${id}/lecture/settings`, patch),
-  splitTopics: (id: number) => call<JobView>('POST', `/api/projects/${id}/lecture/topics`),
-  writeAll: (id: number) => call<JobView[]>('POST', `/api/projects/${id}/lecture/write`),
+    call<LectureSettings & Renamed>('PUT', `/api/projects/${id}/lecture/settings`, patch),
+  suggestNames: (id: number) => call<JobView>('POST', `/api/projects/${id}/playlist/names`),
+  namePlaylist: (id: number, name: string) => call<Renamed>('PUT', `/api/projects/${id}/playlist/name`, { name }),
+  createGroup: (id: number, name: string, assetIds: readonly number[]) =>
+    call<GroupView>('POST', `/api/projects/${id}/groups`, { name, assetIds }),
+  renameGroup: (groupId: number, name: string) => call<GroupView>('PATCH', `/api/groups/${groupId}`, { name }),
+  deleteGroup: (groupId: number) => call<{ ok: true }>('DELETE', `/api/groups/${groupId}`),
+  /** 묶음의 자료를 영상으로 나눈다. `assetIds` 를 주면 앞의 영상은 두고 그 자료의 영상만 더한다. */
+  splitGroup: (groupId: number, body: { readonly assetIds?: readonly number[]; readonly existing?: readonly number[] } = {}) =>
+    call<JobView>('POST', `/api/groups/${groupId}/split`, body),
+  pickVideos: (groupId: number, episodeIds: readonly number[]) => call<JobView[]>('POST', `/api/groups/${groupId}/pick`, { episodeIds }),
+  addVideo: (id: number, topic: string) => call<EpisodeView>('POST', `/api/projects/${id}/episodes`, { topic }),
+  deleteVideo: (episodeId: number) => call<{ ok: true }>('DELETE', `/api/episodes/${episodeId}`),
   writeEpisode: (episodeId: number) => call<JobView>('POST', `/api/episodes/${episodeId}/write`),
   setExperience: (episodeId: number, text: string) => call<EpisodeView>('PUT', `/api/episodes/${episodeId}/experience`, { text }),
   checkEpisode: (episodeId: number) => call<JobView>('POST', `/api/episodes/${episodeId}/check`),

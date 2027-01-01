@@ -37,11 +37,11 @@ export function channelItems(
         // 유튜브에서 고친 제목이 있으면 그것이 지금 제목이다
         title: s?.title ?? v.title,
         videoSec: v.videoSec,
-        // 같은 편을 다시 만들면 주소가 같아 옛 그림이 보이지 않게 길이를 붙인다
+        // 같은 영상을 다시 만들면 주소가 같아 옛 그림이 보이지 않게 길이를 붙인다
         image: v.posterUrl === null ? null : `${v.posterUrl}?v=${v.videoSec ?? 0}`,
         group: v.course,
         playlistUrl: v.playlistUrl,
-        project: { id: v.projectId, label: v.number === null ? v.projectName : `${v.projectName} ${v.number}편` },
+        project: { id: v.projectId, label: v.projectName },
         youtube: v.youtube,
         state: null,
         stats: s,
@@ -92,7 +92,7 @@ export interface ChannelGroup {
   readonly videos: readonly ChannelItem[];
 }
 
-/** 재생목록별이면 과목마다 묶고(새로 업로드한 영상이 있는 과목부터, 직접 올린 것은 끝에), 아니면 한 줄로 세운다. */
+/** 재생목록별이면 재생목록마다 묶고(새로 업로드한 영상이 있는 것부터, 직접 올린 것은 끝에), 아니면 한 줄로 세운다. */
 export function arrange(items: readonly ChannelItem[], sort: ChannelSort): readonly ChannelGroup[] {
   if (items.length === 0) {
     return [];
@@ -105,7 +105,7 @@ export function arrange(items: readonly ChannelItem[], sort: ChannelSort): reado
     };
     return [{ name: null, playlistUrl: null, videos: [...items].sort((a, b) => by[sort](b) - by[sort](a)) }];
   }
-  // 과목 이름이 직접 올린 묶음의 이름과 같아도 섞지 않는다
+  // 재생목록 이름이 직접 올린 묶음의 이름과 같아도 섞지 않는다
   const groups = new Map<string, ChannelItem[]>();
   for (const v of items) {
     const key = `${v.project === null ? 1 : 0}${v.group}`;

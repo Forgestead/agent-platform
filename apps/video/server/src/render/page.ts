@@ -31,10 +31,8 @@ import { stageScene } from './world-data.ts';
 /** 제목 화면에 적는 것. */
 export interface CoverInfo {
   readonly title: string;
-  /** 위 작은 줄(예: 과목 이름과 주차). */
+  /** 위 작은 줄: 재생목록 이름. */
   readonly series: string | null;
-  /** 편 표시(예: 3편 중 1편). */
-  readonly part: string | null;
   /** 시리즈의 색과 음악. 없으면 처음 것. */
   readonly look?: LookName | null;
   readonly music?: MusicName | null;
@@ -107,7 +105,6 @@ section.over::before{display:none}
 .cover{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:0 ${CELL_PX * 1.4}px}
 .cover .series{font-size:${CELL_PX * 0.32}px;color:${toneVar('blue')};font-weight:700;letter-spacing:.04em}
 .cover h1{font-size:${CELL_PX * 0.9}px;font-weight:800;line-height:1.2;margin-top:24px;max-width:${CELL_PX * 13}px}
-.cover .part{font-size:${CELL_PX * 0.3}px;color:${INK_DIM};margin-top:30px}
 .cover .bar{width:${CELL_PX * 1.6}px;height:10px;border-radius:5px;background:linear-gradient(90deg,${toneVar('blue')},${toneVar('purple')});margin-top:40px}
 `;
 
@@ -125,7 +122,6 @@ export function coverHtml(cover: CoverInfo, end: number, over: PosterPage | null
     `<section class="scene${over === null ? '' : ' over'}" data-scene="__cover" data-start="${over?.from ?? 0}" data-end="${end}"><div class="cover">` +
     (cover.series === null ? '' : `<div class="series">${escapeHtml(cover.series)}</div>`) +
     `<h1>${inline(cover.title)}</h1><div class="bar"></div>` +
-    (cover.part === null ? '' : `<div class="part">${escapeHtml(cover.part)}</div>`) +
     '</div></section>'
   );
 }

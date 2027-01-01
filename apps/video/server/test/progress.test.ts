@@ -20,11 +20,9 @@ describe('프로젝트의 단계 진행과 잠금', () => {
     h.assets.writeBrief(p.id, 'notes.md', '# 노트');
     const after = h.projects.list()[0]!.locks;
     expect(after.plan).toBeNull();
-    expect(after.topics).toBeNull();
-    expect(after.lecture).toContain('주제를 나누면');
   });
 
-  test('강의 편의 수와 기다리는 승인, 실패한 자리', () => {
+  test('영상의 수와 기다리는 승인, 실패한 자리', () => {
     h = harness();
     const p = h.projects.create('강의', { category: 'LECTURE' });
     const row = { projectId: p.id, goal: 'g', covers: [], targetSec: 180 };
@@ -38,27 +36,21 @@ describe('프로젝트의 단계 진행과 잠금', () => {
       ])
       .run();
     h.projects.setLectureSettings(p.id, { approveScripts: true });
-    const { lecture, locks } = h.projects.list()[0]!;
+    const { lecture } = h.projects.list()[0]!;
     expect(lecture).toEqual({
       episodes: 4,
-      split: 4,
       videos: 2,
       uploaded: 1,
       published: 1,
-      scheduled: 0,
-      failed: 1,
-      uploadFailed: 1,
-      topicsWaiting: false,
-      scriptsWaiting: 1,
-      checksWaiting: 0,
-      kitsWaiting: 0,
-      kitsFailed: 0,
+      waiting: 1,
+      failed: 2,
+      next: { kind: 'wait', text: '대본 확인', route: { screen: 'video', projectId: p.id, episodeId: 1, step: 'script' } },
     });
+    const failedAt = () => h.episodes.list(p.id).map((e) => h.episodes.view(e).failedStep);
+    expect(failedAt()).toEqual([null, null, 'script', 'upload']);
     // 영상을 다시 만들다 실패했으면 앞 영상이 남아 있어도 「영상 만들기」의 실패다
     const job = h.jobs.insert({ kind: 'RENDER', scope: String(p.id), title: '4편 영상 생성' });
     h.database.db.update(episode).set({ jobId: job.id }).where(eq(episode.number, 4)).run();
-    expect(h.projects.list()[0]!.lecture).toMatchObject({ failed: 2, uploadFailed: 0 });
-    // 노트를 삭제했어도 만들어 둔 편은 볼 수 있다
-    expect([locks.topics, locks.lecture, locks.upload]).toEqual([null, null, null]);
+    expect(failedAt()[3]).toBe('making');
   });
 });

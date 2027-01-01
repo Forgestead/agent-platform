@@ -102,13 +102,13 @@ async function pruneThumbs(dir: string, kit: PublishKit): Promise<void> {
   }
 }
 
-/** 완성 파일을 넣은 편의 바탕 글: 승인한 대본, 없으면 정리 노트. */
+/** 완성 파일을 넣은 영상의 바탕 글: 승인한 대본, 없으면 그 영상의 노트. */
 function sourceText(deps: KitHandlerDeps, row: EpisodeRow): string {
   const script = row.source === 'SCRIPT' ? deps.stages.approved(row.projectId, 'SCRIPT') : null;
   const text =
     script === null
       ? deps.assets
-          .list(row.projectId, 'BRIEF')
+          .listFor(row.projectId, row.groupId, 'BRIEF')
           .map((a) => `## ${a.file}\n\n${deps.assets.briefText(a)}`)
           .join('\n\n')
       : stageMarkdown('SCRIPT', script.version, script.data, new Map());

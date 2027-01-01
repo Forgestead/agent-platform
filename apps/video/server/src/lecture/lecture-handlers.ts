@@ -26,6 +26,7 @@ import { performanceBlock } from '../youtube/performance-prompt.ts';
 import type { PerformanceService } from '../youtube/performance-service.ts';
 import type { EpisodeJobInput, EpisodeService } from './episode-service.ts';
 import { coverOf, episodeDir } from './episode-view.ts';
+import type { GroupService, TopicsJobInput } from './group-service.ts';
 import { episodePrompt, fixPrompt, type LecturePromptContext, lectureSystemAppend, topicsPrompt } from './lecture-prompt.ts';
 import { scriptEpisodePrompt, scriptSystemAppend } from './script-prompt.ts';
 import { STORY_GUIDE } from './story-prompt.ts';
@@ -40,6 +41,7 @@ export interface LectureHandlerDeps {
   readonly assets: AssetService;
   readonly stages: StageService;
   readonly episodes: EpisodeService;
+  readonly groups: GroupService;
   readonly performance: PerformanceService;
   readonly runClaude: RunClaude;
   readonly renderEpisode: RenderEpisode;
@@ -58,13 +60,15 @@ export function registerLectureHandlers(queue: JobLanes, deps: LectureHandlerDep
   queue.handle('RENDER', (job, ctx) => renderJob(deps, job, ctx));
 }
 
-function promptContext(deps: LectureHandlerDeps, projectId: number): LecturePromptContext {
+/** 그 묶음의 영상이 쓰는 자료만 싣는다(묶음이 많아져도 프롬프트가 길어지지 않게). */
+function promptContext(deps: LectureHandlerDeps, projectId: number, groupId: number | null): LecturePromptContext {
   const project = deps.projects.get(projectId);
   return {
     project,
-    notes: deps.assets.list(projectId, 'BRIEF').map((row) => ({ row, text: deps.assets.briefText(row) })),
-    materials: deps.assets.list(projectId, 'MATERIAL'),
+    notes: deps.assets.listFor(projectId, groupId, 'BRIEF').map((row) => ({ row, text: deps.assets.briefText(row) })),
+    materials: deps.assets.listFor(projectId, groupId, 'MATERIAL'),
     episodes: deps.episodes.list(projectId),
+    groupId,
     charsPerSec: project.speechRate ?? CHARS_PER_SECOND,
   };
 }
@@ -95,7 +99,7 @@ function previewer(deps: LectureHandlerDeps, row: EpisodeRow, charsPerSec: numbe
   return async (scene) => {
     const { stills, findings, hints } = await deps.inspectEpisode({
       visual: { title: row.title, scenes: [scene] },
-      cover: { title: row.title, series: null, part: null, look: deps.projects.get(row.projectId).look },
+      cover: { title: row.title, series: null, look: deps.projects.get(row.projectId).look },
       speech: silentSpeech(charsPerSec),
       outDir: join(deps.projects.dirOf(row.projectId), dir, scene.id),
       browserPath,
@@ -120,13 +124,14 @@ async function runLecture(
   episodeId: number | null,
   prompt: string,
   append: string,
+  split?: LectureToolContext['split'],
 ): Promise<string> {
   const projectId = Number(job.scope);
   const charsPerSec = deps.projects.get(projectId).speechRate ?? CHARS_PER_SECOND;
   const repair = kind === 'EPISODE' ? (job.input as EpisodeJobInput).repair : undefined;
   const preview = episodeId === null ? null : previewer(deps, deps.episodes.get(episodeId), charsPerSec, ctx.signal);
   const server = createLectureServer(
-    { projectId, jobId: job.id, episodeId, charsPerSec, episodes: deps.episodes, repair, preview },
+    { episodeId, split, charsPerSec, episodes: deps.episodes, repair, preview },
     LECTURE_SPECS[kind].tools,
   );
   const run = await deps.runClaude(
@@ -147,17 +152,31 @@ async function runLecture(
 
 async function topicsJob(deps: LectureHandlerDeps, job: Job, ctx: JobContext): Promise<unknown> {
   const projectId = Number(job.scope);
+  const input = job.input as Partial<TopicsJobInput>;
+  // 묶음이 없던 때(0.47.0 앞)에 줄에 넣은 작업은 그때의 묶음을 쓴다
+  const groupId = input.groupId ?? deps.groups.fromLoose(projectId)?.id;
+  if (groupId === undefined) {
+    throw new Error('나눌 자료가 없습니다. 자료를 먼저 넣으세요.');
+  }
+  const assetIds = input.assetIds ?? [];
+  const added = deps.groups.assetsOf(groupId).filter((a) => assetIds.includes(a.id));
   const before = deps.episodes.list(projectId).map((e) => e.id);
   await deps.performance.refresh();
-  const append = [lectureSystemAppend(promptContext(deps, projectId), false), '', ...performanceBlock(deps.performance.list())];
-  const text = await runLecture(deps, job, ctx, 'TOPICS', null, topicsPrompt(), append.join('\n').trimEnd());
-  const after = deps.episodes.list(projectId);
+  const append = [lectureSystemAppend(promptContext(deps, projectId, groupId), false), '', ...performanceBlock(deps.performance.list())];
+  const text = await runLecture(deps, job, ctx, 'TOPICS', null, topicsPrompt(added), append.join('\n').trimEnd(), {
+    groupId,
+    append: assetIds.length > 0,
+  });
+  const made = deps.episodes
+    .list(projectId)
+    .map((e) => e.id)
+    .filter((id) => !before.includes(id));
   // 새 행(id)이 생겼으면 저장한 것이다(같은 목록이라도 다시 저장하면 행이 바뀐다)
-  if (after.length === 0 || after.every((e) => before.includes(e.id))) {
-    throw new Error('Claude 가 save_topics 로 편 목록을 남기지 않고 끝났습니다.');
+  if (made.length === 0) {
+    throw new Error('Claude 가 save_topics 로 영상 목록을 남기지 않고 끝났습니다.');
   }
-  deps.episodes.afterTopics(projectId, job.id);
-  return { episodes: after.length, text };
+  deps.episodes.afterTopics(projectId, made, job.id);
+  return { episodes: made.length, text };
 }
 
 function promptOf(row: EpisodeRow, fix: readonly CheckFinding[], repair: readonly ReviewFinding[], story: Story | null): string {
@@ -175,7 +194,7 @@ async function storyOf(deps: LectureHandlerDeps, row: EpisodeRow, ctx: JobContex
   if (row.story !== null && row.visual === null) {
     return row.story;
   }
-  const context = promptContext(deps, row.projectId);
+  const context = promptContext(deps, row.projectId, row.groupId);
   await deps.performance.refresh();
   return writeStory({
     row,
@@ -192,7 +211,7 @@ async function episodeJob(deps: LectureHandlerDeps, job: Job, ctx: JobContext): 
   const row = deps.episodes.get(episodeId);
   const before = row.visual;
   const script = row.source === 'SCRIPT';
-  const append = script ? scriptAppend(deps, row.projectId) : lectureSystemAppend(promptContext(deps, row.projectId), true);
+  const append = script ? scriptAppend(deps, row.projectId) : lectureSystemAppend(promptContext(deps, row.projectId, row.groupId), true);
   const story = script || fix.length + repair.length > 0 ? null : await storyOf(deps, row, ctx);
   if (story !== null && before === null) {
     deps.episodes.saveStory(episodeId, story);

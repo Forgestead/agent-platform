@@ -1,12 +1,13 @@
-import { entryFlow } from '@api/flow.ts';
+import { planning } from '@api/flow.ts';
 import { screenPath } from '@api/screens.ts';
-import type { ProjectDetail, UploadResult } from '@api/types.ts';
+import type { AssetView, ProjectDetail, UploadResult } from '@api/types.ts';
 import { rejectionText } from '@api/upload-text.ts';
 import { appUrl } from '@forgestead/contract/base.ts';
 import { useState } from 'react';
 
 import { api } from '../../lib/api.ts';
-import { go, onLink } from '../../lib/router.ts';
+import { go, onLink, useHash } from '../../lib/router.ts';
+import { aboutProject, useLoad } from '../../lib/use-load.ts';
 import { drawer } from '../../shell/drawer-store.ts';
 import { DropZone } from '../../ui/DropZone.tsx';
 import { Files } from '../../ui/icons.tsx';
@@ -21,6 +22,16 @@ const BRIEF_ACCEPT = '.txt,.md';
 /** ② 자료: 자료 올리기와 카드(왼쪽), 설명 목록과 편집기(오른쪽), 위에 기획 시작. */
 export function Materials({ detail }: { readonly detail: ProjectDetail }) {
   const p = detail.project;
+  const groupId = Number(/^#group=(\d+)$/.exec(useHash())?.[1] ?? 0);
+  const lecture = useLoad(
+    groupId === 0 ? 'lecture:none' : `lecture:${p.id}`,
+    () => (groupId === 0 ? Promise.resolve(null) : api.lecture(p.id)),
+    aboutProject(p.id),
+  );
+  const group = lecture.data?.groups.find((g) => g.id === groupId) ?? null;
+  const inGroup = (a: AssetView) => group === null || a.groupId === group.id;
+  const materials = detail.materials.filter(inGroup);
+  const briefs = detail.briefs.filter(inGroup);
   const [busy, setBusy] = useState<{ materials: string | null; briefs: string | null }>({ materials: null, briefs: null });
 
   /** 파일마다 따로 올린다(요청 하나의 본문 상한을 넘지 않게, 하나가 거부돼도 나머지는 받게). */
@@ -61,31 +72,45 @@ export function Materials({ detail }: { readonly detail: ProjectDetail }) {
         <h1>자료</h1>
         <span className="sub">PDF·PPTX·이미지 자료와 txt·md 설명을 따로 올립니다. 자료는 올리면 바로 분석합니다.</span>
       </div>
-      {entryFlow(p) === 'lecture' ? <LectureCta detail={detail} /> : <PlanCta detail={detail} />}
+      {group !== null ? (
+        <div className="callout info">
+          <span style={{ flex: 1 }}>「{group.name}」 묶음의 자료만 보고 있습니다.</span>
+          <a href={appUrl(`/projects/${p.id}/materials#all`)} onClick={onLink}>
+            모두 보기
+          </a>
+        </div>
+      ) : (
+        <>
+          {!planning(p) && <PlaylistCta projectId={p.id} />}
+          <PlanCta detail={detail} />
+        </>
+      )}
       <div className="cols2">
         <section className="card">
           <h2>
             <span className="ic">
               <Files />
             </span>
-            자료 <span className="badge gray">{detail.materials.length}</span>
+            자료 <span className="badge gray">{materials.length}</span>
           </h2>
-          <DropZone
-            accept={MATERIAL_ACCEPT}
-            title={
-              <>
-                <b>자료 파일</b>을 끌어 놓거나 클릭해 선택하세요
-              </>
-            }
-            types={UPLOAD_HINTS.materials}
-            busy={busy.materials}
-            onFiles={(files) => void upload('materials', files)}
-          />
+          {group === null && (
+            <DropZone
+              accept={MATERIAL_ACCEPT}
+              title={
+                <>
+                  <b>자료 파일</b>을 끌어 놓거나 클릭해 선택하세요
+                </>
+              }
+              types={UPLOAD_HINTS.materials}
+              busy={busy.materials}
+              onFiles={(files) => void upload('materials', files)}
+            />
+          )}
           <div className="alist">
-            {detail.materials.length === 0 && (
+            {group === null && materials.length === 0 && (
               <div className="hint">아직 자료가 없습니다. 제품 소개서, 발표 자료, 화면 캡처 등을 올리세요.</div>
             )}
-            {detail.materials.map((a) => (
+            {materials.map((a) => (
               <MaterialCard key={a.id} a={a} />
             ))}
           </div>
@@ -95,55 +120,39 @@ export function Materials({ detail }: { readonly detail: ProjectDetail }) {
             <span className="ic">
               <Files />
             </span>
-            설명 <span className="badge gray">{detail.briefs.length}</span>
+            설명 <span className="badge gray">{briefs.length}</span>
           </h2>
-          <DropZone
-            accept={BRIEF_ACCEPT}
-            title={
-              <>
-                <b>설명 파일</b>(txt, md)을 끌어 놓거나 클릭해 선택하세요
-              </>
-            }
-            types={UPLOAD_HINTS.briefs}
-            busy={busy.briefs}
-            onFiles={(files) => void upload('briefs', files)}
-          />
-          <Briefs projectId={p.id} briefs={detail.briefs} />
+          {group === null && (
+            <DropZone
+              accept={BRIEF_ACCEPT}
+              title={
+                <>
+                  <b>설명 파일</b>(txt, md)을 끌어 놓거나 클릭해 선택하세요
+                </>
+              }
+              types={UPLOAD_HINTS.briefs}
+              busy={busy.briefs}
+              onFiles={(files) => void upload('briefs', files)}
+            />
+          )}
+          <Briefs projectId={p.id} briefs={briefs} canAdd={group === null} />
         </section>
       </div>
     </>
   );
 }
 
-/** 강의 영상의 다음 할 일: 정리 노트를 올렸으면 주제 나누기로. 영상 하나로 만들 강의면 기획으로 갈 수 있다. */
-function LectureCta({ detail }: { readonly detail: ProjectDetail }) {
-  const p = detail.project;
-  const blocked = p.locks.topics !== null;
+/** 자료를 영상으로 나누는 것은 재생목록의 「영상 추가」가 맡는다. */
+function PlaylistCta({ projectId }: { readonly projectId: number }) {
   return (
     <div className="card cta">
       <div className="grow">
-        <b>다음: 주제 나누기</b>
-        <div className="hint">
-          {blocked
-            ? '강의 정리 노트(md, txt)를 「설명」에 업로드하세요. 노트를 주제별로 나눠 AI 음성과 도식이 있는 영상으로 만듭니다.'
-            : '정리 노트를 5분 안팎의 영상 여러 편으로 나눕니다. 강의 자료(PDF, PPTX)는 참고용으로만 씁니다.'}
-          {p.locks.plan === null && p.stages.PLAN === null && (
-            <>
-              {' '}
-              영상 하나로 만들거나 직접 촬영할 강의라면{' '}
-              <a href={appUrl(screenPath({ screen: 'plan', projectId: p.id }))} onClick={onLink}>
-                기획부터 시작
-              </a>
-              할 수 있습니다.
-            </>
-          )}
-        </div>
+        <b>자료를 영상 여러 개로 나누려면</b>
+        <div className="hint">재생목록의 「영상 추가」에서 자료를 선택하세요. 여기에 올려 둔 자료도 선택할 수 있습니다.</div>
       </div>
-      {!blocked && (
-        <a className="btn primary" href={appUrl(screenPath({ screen: 'topics', projectId: p.id }))} onClick={onLink}>
-          주제 나누기로
-        </a>
-      )}
+      <a className="btn" href={appUrl(screenPath({ screen: 'playlist', projectId }))} onClick={onLink}>
+        재생목록으로
+      </a>
     </div>
   );
 }
@@ -170,7 +179,7 @@ function PlanCta({ detail }: { readonly detail: ProjectDetail }) {
   return (
     <div className="card cta">
       <div className="grow">
-        <b>다음: 기획</b>
+        <b>{planning(p) ? '다음: 기획' : '영상 하나를 기획부터 확인하며 만들려면'}</b>
         <div className="hint">
           {plan !== null
             ? `기획(v${plan.version})이 있습니다(${plan.status === 'APPROVED' ? '승인됨' : plan.status === 'DRAFT' ? '검토 대기' : '앞 자료가 바뀜'}).`

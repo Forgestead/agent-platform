@@ -164,25 +164,64 @@ export class YouTubeService {
     return new YouTubeClient(this.tokens(), this.deps.fetch);
   }
 
-  /** 과목 재생목록 id. 없으면 만든다. */
+  /** 이 이름의 재생목록 id. 없으면 만든다. 이름을 바꿨는데 유튜브에 아직 못 적었으면 먼저 적는다. */
   async playlistFor(course: string, api = this.api()): Promise<string> {
     const row = this.deps.db.select().from(youtubePlaylist).where(eq(youtubePlaylist.course, course)).get();
     if (row !== undefined) {
+      await this.writePlaylistName(row, api);
       return row.playlistId;
     }
-    const id = await api.createPlaylist(course, `${course} 강의 영상 모음`);
+    const id = await api.createPlaylist(course, playlistAbout(course));
     this.deps.db
       .insert(youtubePlaylist)
       .values({ course, playlistId: id })
       .onConflictDoUpdate({
         target: youtubePlaylist.course,
-        set: { playlistId: id },
+        set: { playlistId: id, title: null },
       })
       .run();
     return id;
   }
 
-  /** 과목마다 만든 재생목록의 주소. */
+  /**
+   * 재생목록 이름이 바뀌었다: 새로 만들지 않고 유튜브의 이름을 바꿔 주소를 지킨다. 옛 이름을 다른 프로젝트가 함께 쓰거나(`shared`) 새 이름의
+   * 재생목록이 이미 있으면 그대로 둔다. 유튜브에 못 적었으면 이유를 돌려주고, 다음 업로드 때 다시 적는다.
+   */
+  async renamePlaylist(from: string, to: string, shared: boolean): Promise<string | null> {
+    const { db } = this.deps;
+    const find = (course: string) => db.select().from(youtubePlaylist).where(eq(youtubePlaylist.course, course)).get();
+    const row = find(from);
+    if (from === to || row === undefined || shared || find(to) !== undefined) {
+      return null;
+    }
+    const moved = db
+      .update(youtubePlaylist)
+      .set({ course: to, title: row.title ?? from })
+      .where(eq(youtubePlaylist.course, from))
+      .returning()
+      .get();
+    try {
+      await this.writePlaylistName(moved, this.api());
+      return null;
+    } catch (err) {
+      return err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  private async writePlaylistName(row: typeof youtubePlaylist.$inferSelect, api: YouTubeClient): Promise<void> {
+    const old = row.title;
+    if (old === null) {
+      return;
+    }
+    if (old !== row.course) {
+      // 이 플랫폼이 쓴 설명이면 이름을 함께 바꾸고, 사람이 고친 설명은 그대로 둔다
+      const ours = [playlistAbout(old), `${old} 강의 영상 모음`];
+      await api.renamePlaylist(row.playlistId, row.course, (about) => (ours.includes(about.trim()) ? playlistAbout(row.course) : about));
+    }
+    this.deps.db.update(youtubePlaylist).set({ title: null }).where(eq(youtubePlaylist.course, row.course)).run();
+  }
+
+  /** 재생목록 이름마다 만든 재생목록의 주소. */
   playlistUrls(): ReadonlyMap<string, string> {
     const rows = this.deps.db.select().from(youtubePlaylist).all();
     return new Map(rows.map((r) => [r.course, `https://www.youtube.com/playlist?list=${encodeURIComponent(r.playlistId)}`]));
@@ -323,3 +362,5 @@ export class YouTubeService {
 export function isoDate(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
+
+const playlistAbout = (name: string) => `${name} 영상 모음`;

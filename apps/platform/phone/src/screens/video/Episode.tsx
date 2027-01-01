@@ -30,7 +30,7 @@ const ASKS: Partial<Readonly<Record<EpisodeAction, string>>> = {
   rerender: '영상을 다시 만들까요?',
 };
 
-/** 편 하나: 검증에서 지적한 것과 대본을 보고, 아래 단추로 다음 단계로 넘긴다 */
+/** 영상 하나: 검증에서 지적한 것과 대본을 보고, 아래 단추로 다음 단계로 넘긴다 */
 export function EpisodeScreen({ project, id }: { readonly project: number; readonly id: number }) {
   const hub = useHub();
   const poll = usePoll<Lecture>(
@@ -84,7 +84,7 @@ export function EpisodeScreen({ project, id }: { readonly project: number; reado
   const look = needsLook(found?.check);
   return (
     <>
-      <Head title={found === undefined || isSingle(found) ? '영상' : `${found.number}편`} back={href('video', project)}>
+      <Head title="영상" back={href('video', project)}>
         {found !== undefined && <Badge tone={episodeTone(found)}>{episodeLabel(found)}</Badge>}
       </Head>
       <main>

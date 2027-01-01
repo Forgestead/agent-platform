@@ -120,8 +120,7 @@ function ProjectForm({ ask, onDone }: { readonly ask: Ask; readonly onDone: () =
   // 설정을 지금 바꿀 수 없는 이유(단계 작업이 줄에 있거나 도는 중). 이름은 그래도 바꿀 수 있다
   const blocked = before?.settingsBlocked ?? null;
   const [name, setName] = useState(before?.name ?? topic?.title ?? '');
-  // 새 프로젝트의 기본 선택은 강의
-  const [category, setCategory] = useState<Category | null>(before === null ? 'LECTURE' : before.category);
+  const [category, setCategory] = useState<Category | null>(before?.category ?? null);
   const [choice, setChoice] = useState<TargetChoice>(targetChoiceOf(before?.targetSec ?? null));
   const [custom, setCustom] = useState(choice === 'custom' ? targetMinutesText(before?.targetSec ?? null) : '');
   const [targetError, setTargetError] = useState<string | null>(null);
@@ -181,9 +180,9 @@ function ProjectForm({ ask, onDone }: { readonly ask: Ask; readonly onDone: () =
           tags: tags.tags,
           ...(topic === null ? {} : { topicId: topic.id }),
         });
-        toast(`「${d.project.name}」 프로젝트를 만들었습니다. 자료와 설명을 올리세요.`, 'ok');
+        toast(`「${d.project.name}」 프로젝트를 만들었습니다. 영상을 추가하세요.`, 'ok');
         onDone();
-        go({ screen: 'materials', projectId: d.project.id });
+        go({ screen: 'playlist', projectId: d.project.id });
         return;
       }
       const settingsChanged = category !== before.category || target.targetSec !== before.targetSec;
@@ -230,7 +229,7 @@ function ProjectForm({ ask, onDone }: { readonly ask: Ask; readonly onDone: () =
           className="in"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="새 영상 이름 (예: 신제품 소개 3분 영상)"
+          placeholder="재생목록 이름 (예: 컴퓨터 구조 쉽게 이해하기)"
           maxLength={PROJECT_NAME_MAX_CHARS}
           autoFocus
           required

@@ -13,8 +13,8 @@ import { aboutProject, useLoad } from '../../lib/use-load.ts';
 import { confirmAsk } from '../../ui/confirm.tsx';
 import { Check, SCREEN_ICONS } from '../../ui/icons.tsx';
 import { toast, toastError } from '../../ui/toast.tsx';
-import { EpisodeCard } from '../lecture/EpisodeCard.tsx';
-import { SettingsCard } from '../lecture/SettingsCard.tsx';
+import { SettingsCard } from '../video/SettingsCard.tsx';
+import { VideoCard } from '../video/VideoCard.tsx';
 import { OwnVideoButton } from './OwnVideo.tsx';
 import { Shoot } from './Shoot.tsx';
 
@@ -66,7 +66,7 @@ export function Finish({ detail }: { readonly detail: ProjectDetail }) {
       {p.production === 'AI' && script !== null && (
         <AiNotes video={video} scriptVersion={script.version} readingSec={(script.data as ScriptData).readingTotalSec} />
       )}
-      {video !== null && <EpisodeCard ep={video} screen="lecture" connected={false} stats={undefined} />}
+      {video !== null && <VideoCard ep={video} screen="finish" />}
       {made && !p.closed && video.youtube?.privacy !== 'public' && (
         <div className="callout info">
           <span style={{ flex: 1 }}>
@@ -76,7 +76,14 @@ export function Finish({ detail }: { readonly detail: ProjectDetail }) {
           </span>
           <a
             className="btn sm primary"
-            href={appUrl(screenPath({ screen: video.status === 'UPLOADED' ? 'upload' : 'publish', projectId: p.id }))}
+            href={appUrl(
+              screenPath({
+                screen: 'video',
+                projectId: p.id,
+                episodeId: video.id,
+                step: video.status === 'UPLOADED' ? 'upload' : 'publish',
+              }),
+            )}
             onClick={onLink}
           >
             {video.status === 'UPLOADED' ? '업로드로' : '공개 준비로'}
@@ -199,7 +206,7 @@ function AiNotes(props: { readonly video: EpisodeView | null; readonly scriptVer
       {readingSec > LONG_SCRIPT_SEC && (
         <div className="callout warn">
           대본을 읽는 시간이 {seconds(Math.round(readingSec))}입니다. {LONG_SCRIPT_SEC / 60}분이 넘으면 화면 구성이 실패할 수 있으니, 대본을
-          줄이거나 프로젝트를 나누세요.
+          줄이세요.
         </div>
       )}
     </>
@@ -230,7 +237,7 @@ async function setClosed(projectId: number, closed: boolean): Promise<void> {
 function Closed({ projectId }: { readonly projectId: number }) {
   return (
     <div className="callout info">
-      <span style={{ flex: 1 }}>업로드하지 않고 마친 프로젝트입니다.</span>
+      <span style={{ flex: 1 }}>업로드하지 않고 마친 영상입니다.</span>
       <button type="button" className="btn sm" onClick={() => void setClosed(projectId, false)}>
         다시 열기
       </button>

@@ -1,7 +1,7 @@
-import { EPISODE_STATUS_LABELS, type EpisodeView } from '@api/lecture.ts';
+import type { EpisodeView } from '@api/lecture.ts';
 import type { PublishKitView } from '@api/publish-kit.ts';
 
-import { isBusy, statusLabel } from './lecture.ts';
+import { isBusy } from './lecture.ts';
 
 /** 「공개 준비」 화면의 판단(순수 함수, `test/kit.test.ts`). */
 
@@ -29,24 +29,6 @@ export function kitState(ep: EpisodeView): KitState {
     return 'early';
   }
   return ep.kit === null ? 'none' : 'ready';
-}
-
-/** 편 고르기에 붙는 배지. */
-export function kitBadge(ep: EpisodeView): readonly [className: string, text: string] {
-  switch (kitState(ep)) {
-    case 'making':
-      return ['run', '후보 만드는 중'];
-    case 'ready':
-      return ['wait', '확인할 일'];
-    case 'none':
-      return ep.error === null ? ['gray', '후보 없음'] : ['err', '실패'];
-    case 'busy':
-      return ['run', statusLabel(ep)];
-    case 'done':
-      return ['ok', EPISODE_STATUS_LABELS.UPLOADED];
-    case 'early':
-      return ['gray', '영상 없음'];
-  }
 }
 
 /** 업로드할 때 쇼츠도 함께 올라간다. */
@@ -79,17 +61,6 @@ export function shortBadge(ep: EpisodeView): readonly [className: string, text: 
 export function clock(sec: number): string {
   const s = Math.floor(sec);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-}
-
-/** 처음 보일 편: 고를 차례인 편, 없으면 만드는 중이거나 후보가 없는 편, 그다음은 첫 편. */
-export function firstEpisode(list: readonly EpisodeView[]): EpisodeView | null {
-  for (const state of ['ready', 'making', 'none'] as const) {
-    const found = list.find((e) => kitState(e) === state);
-    if (found !== undefined) {
-      return found;
-    }
-  }
-  return list[0] ?? null;
 }
 
 /** 지금 고른 썸네일의 주소. 고른 후보, 직접 업로드한 그림, 영상의 첫 그림의 차례다. */

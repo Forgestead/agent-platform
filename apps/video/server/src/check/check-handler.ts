@@ -38,12 +38,14 @@ async function checkJob(deps: CheckHandlerDeps, job: Job, ctx: JobContext): Prom
   }
   const projectId = Number(job.scope);
   const { what, items } = targetOf(deps, input);
+  const episode = 'episodeId' in input ? deps.episodes.get(input.episodeId) : null;
   const { append, prompt } = checkPrompt(
-    buildContext(deps, projectId, null, null),
+    buildContext(deps, projectId, null, null, episode?.source === 'NOTES' ? episode.groupId : undefined),
     'versionId' in input ? deps.stages.current(projectId, 'PLAN') : null,
     what,
     items,
-    'episodeId' in input ? deps.episodes.get(input.episodeId).experience : null,
+    episode?.experience ?? null,
+    episode?.note ?? null,
   );
   const run = await deps.runClaude(
     checkRequest({
@@ -55,6 +57,7 @@ async function checkJob(deps: CheckHandlerDeps, job: Job, ctx: JobContext): Prom
       server: createCheckServer({ checkId: input.checkId, items, checks: deps.checks }),
       signal: ctx.signal,
       onActivity: ctx.emit,
+      web: episode !== null && episode.note !== null,
     }),
   );
   ctx.noteRun(run);
@@ -80,5 +83,5 @@ function targetOf(deps: CheckHandlerDeps, input: CheckJobInput): { readonly what
   if (row.visual === null) {
     throw new Error('검증할 대본이 없습니다.');
   }
-  return { what: `영상 ${row.number}편 「${row.title}」의 대본과 화면`, items: visualItems(row.visual) };
+  return { what: `영상 「${row.title}」의 대본과 화면`, items: visualItems(row.visual) };
 }

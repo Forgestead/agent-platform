@@ -133,9 +133,7 @@ export function TextCard({ ep, kit, locked, act }: KitParts) {
               <span key={t}>{t}</span>
             ))}
           </div>
-          <p className="hint">
-            {ep.ownVideo ? '과목과 편 이름은' : '챕터, 과목과 편 이름, AI 제작 표시는'} 업로드할 때 설명 뒤에 붙습니다.
-          </p>
+          {!ep.ownVideo && <p className="hint">챕터와 AI 제작 표시는 업로드할 때 설명 뒤에 붙습니다.</p>}
         </>
       ) : (
         <div className="pub-form">

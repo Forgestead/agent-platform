@@ -1,91 +1,77 @@
-import { entryScreen, FLOW_LABELS, flowChoices, flowOf, lockNotice, type Step, steps } from '@api/flow.ts';
-import { type FlowName, type ProjectScreen, screenPath } from '@api/screens.ts';
+import { planning, steps } from '@api/flow.ts';
+import { type ProjectScreen, screenPath } from '@api/screens.ts';
 import type { ProjectSummary } from '@api/types.ts';
 import { appUrl } from '@forgestead/contract/base.ts';
+import type { ReactNode } from 'react';
 
 import { api } from '../lib/api.ts';
 import { go, onLink } from '../lib/router.ts';
 import { useLoad } from '../lib/use-load.ts';
-import { Check, Lock } from '../ui/icons.tsx';
+import { countText } from '../lib/videos.ts';
 import { Menu } from '../ui/Menu.tsx';
-import { toast } from '../ui/toast.tsx';
-import { ProjectSettingsBar } from './ProjectSettings.tsx';
+import { projectDialog } from './ProjectDialog.tsx';
+import { StepNav } from './StepNav.tsx';
 
 /**
- * 프로젝트 화면의 머리: 목록으로 돌아가기, 프로젝트 이름(누르면 다른 프로젝트로), 설정, 그 아래 단계. 상단바의 탭은 어느 화면에서나
- * 같으므로 이 프로젝트의 단계는 여기에만 있다.
+ * 프로젝트 화면의 머리: 한 층 위로 돌아가기, 이름, 프로젝트 설정. 재생목록에서는 프로젝트 목록으로, 그 안의 화면에서는 재생목록으로
+ * 돌아간다. 기획부터 만드는 영상이면 그 단계도 보인다. 영상 하나의 머리는 `screens/video/VideoScreen.tsx` 가 그린다.
  */
 export function ProjectHead({ project, screen }: { readonly project: ProjectSummary; readonly screen: ProjectScreen }) {
-  const flow = flowOf(project, screen);
-  const choices = flowChoices(project, screen);
-  const list = steps(project, flow);
-  const notice = lockNotice(list);
-  return (
-    <section className="phead" aria-label="프로젝트">
-      <div className="phrow">
-        <a className="crumb" href={appUrl('/')} onClick={onLink}>
-          <span aria-hidden>←</span> 프로젝트 목록
+  if (screen === 'playlist') {
+    const files = project.materials.total + project.briefs;
+    return (
+      <HeadRow project={project} up={{ href: '/', label: '프로젝트 목록' }} name={<ProjectSwitch project={project} />}>
+        <a className="btn sm" href={appUrl(screenPath({ screen: 'materials', projectId: project.id }))} onClick={onLink}>
+          자료 {files}개
         </a>
-        <ProjectSwitch project={project} />
-        <span className="sp" />
-        {choices.length > 1 && <FlowSwitch project={project} choices={choices} flow={flow} />}
-        <ProjectSettingsBar project={project} />
-      </div>
-      <nav className="steps" aria-label="단계">
-        <ol>
-          {list.map((s, i) => (
-            <li key={s.screen} className={s.state}>
-              <StepLink step={s} no={i + 1} projectId={project.id} here={s.screen === screen} />
-            </li>
-          ))}
-        </ol>
-      </nav>
-      {notice !== null && (
-        <p className="hint steps-note">
-          <Lock /> {notice}
-        </p>
-      )}
-    </section>
+      </HeadRow>
+    );
+  }
+  const planned = screen !== 'materials' || planning(project);
+  return (
+    <HeadRow project={project} up={playlistUp(project)} name={<b className="phname">{planned ? '기획부터 만드는 영상' : '자료'}</b>}>
+      {planned && <StepNav list={steps(project)} here={screen} />}
+    </HeadRow>
   );
 }
 
-function StepLink({
-  step,
-  no,
-  projectId,
-  here,
+export const playlistUp = (project: ProjectSummary) => ({
+  href: screenPath({ screen: 'playlist', projectId: project.id }),
+  label: project.name,
+});
+
+export function HeadRow({
+  project,
+  up,
+  name,
+  children,
 }: {
-  readonly step: Step;
-  readonly no: number;
-  readonly projectId: number;
-  readonly here: boolean;
+  readonly project: ProjectSummary;
+  readonly up: { readonly href: string; readonly label: string };
+  readonly name: ReactNode;
+  /** 단추면 이름 줄에, 단계면 그 아래에 둔다. */
+  readonly children?: ReactNode;
 }) {
-  const body = (
-    <>
-      <span className="sn" aria-hidden>
-        {step.state === 'done' ? <Check /> : step.state === 'locked' ? <Lock /> : no}
-      </span>
-      <span className="sx">
-        <b>{step.label}</b>
-        <span>{step.note}</span>
-      </span>
-    </>
-  );
-  // 잠긴 단계도 초점은 받는다: 왜 못 여는지 키보드와 화면 읽기로도 알 수 있게
-  return step.lock !== null && !here ? (
-    <button type="button" className="step" aria-disabled title={step.lock} onClick={() => toast(step.lock!)}>
-      {body}
-    </button>
-  ) : (
-    <a
-      className="step"
-      href={appUrl(screenPath({ screen: step.screen, projectId }))}
-      title={`${step.label} (Alt+${no + 3})`}
-      aria-current={here ? 'step' : undefined}
-      onClick={onLink}
-    >
-      {body}
-    </a>
+  const below = typeof children === 'object' && children !== null && 'type' in children && children.type === StepNav;
+  return (
+    <section className="phead" aria-label="프로젝트">
+      <div className="phrow">
+        <a className="crumb" href={appUrl(up.href)} onClick={onLink} title={up.label}>
+          <span aria-hidden>←</span> <span className="crumb-t">{up.label}</span>
+        </a>
+        {name}
+        <span className="sp" />
+        {!below && children}
+        <button
+          className="btn sm"
+          onClick={() => projectDialog.edit(project)}
+          title="이름, 태그, 목표 길이, AI 목소리, 말하기 속도를 수정합니다"
+        >
+          프로젝트 설정
+        </button>
+      </div>
+      {below && children}
+    </section>
   );
 }
 
@@ -110,48 +96,20 @@ function ProjectSwitch({ project }: { readonly project: ProjectSummary }) {
       title={`${project.name}: 다른 프로젝트로 이동`}
       className="phswitch"
       align="left"
-      items={others.map((p) => {
-        const at = steps(p, flowOf(p, 'materials')).find((s) => s.screen === entryScreen(p))!;
-        return {
-          key: String(p.id),
-          label: p.name,
-          hint: `${at.label}: ${at.note}`,
-          onSelect: () => go({ screen: at.screen, projectId: p.id }),
-        };
-      })}
+      items={others.map((p) => ({
+        key: String(p.id),
+        label: p.name,
+        hint: p.lecture.next?.text ?? progressText(p),
+        onSelect: () => go({ screen: 'playlist', projectId: p.id }),
+      }))}
     />
   );
 }
 
-/** 만든 것이 두 흐름에 있을 때만 보인다. */
-function FlowSwitch({
-  project,
-  choices,
-  flow,
-}: {
-  readonly project: ProjectSummary;
-  readonly choices: readonly FlowName[];
-  readonly flow: FlowName;
-}) {
-  return (
-    <div className="seg flows" role="group" aria-label="제작 방식">
-      {choices.map((f) => (
-        <button
-          key={f}
-          type="button"
-          className="tab"
-          aria-pressed={f === flow}
-          onClick={() => f !== flow && go({ screen: flowEntry(project, f), projectId: project.id })}
-        >
-          {FLOW_LABELS[f]}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/** 다른 흐름으로 갈 때는 자료(두 흐름이 함께 쓴다)가 아니라 그 흐름의 화면으로 간다. */
-function flowEntry(project: ProjectSummary, flow: FlowName): ProjectScreen {
-  const at = entryScreen(project, flow);
-  return at === 'materials' ? (flow === 'lecture' ? 'topics' : 'plan') : at;
+/** `영상 17개 · 완성 4개 · 공개 1개`. 영상이 없으면 그렇게 적는다. */
+export function progressText({ lecture }: Pick<ProjectSummary, 'lecture'>): string {
+  const { episodes, videos, published } = lecture;
+  return episodes === 0
+    ? '영상 없음'
+    : `${countText({ total: episodes, made: videos, published }, ' · ')}${videos === 0 ? ' · 완성 전' : ''}`;
 }

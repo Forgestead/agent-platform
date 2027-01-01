@@ -152,7 +152,7 @@ const QUICK: readonly QuickStart[] = [
   { platform: 'dev', icon: 'dev', label: '새 작업', href: '#/dev/new' },
   { platform: 'dev', icon: 'chat', label: '코드 조사', href: '#/dev/ask/new' },
   { platform: 'research', icon: 'research', label: '연구 대화', href: '#/research/chat' },
-  { platform: 'video', icon: 'video', label: '강의 영상 만들기', href: '#/video/new' },
+  { platform: 'video', icon: 'video', label: '새 재생목록 만들기', href: '#/video/new' },
 ];
 
 /** 실행 중인 플랫폼에서 바로 시작할 수 있는 것 */

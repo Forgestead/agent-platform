@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-import { api, ApiError } from './api.ts';
+import { api, ApiError, type OwnTarget } from './api.ts';
 
 /**
  * 완성 파일 올리기. 영상은 몇 GB 가 될 수 있어 서버가 정한 크기의 조각으로 차례로 보낸다. 진행은 화면 밖(이 파일)에 두어
@@ -8,8 +8,7 @@ import { api, ApiError } from './api.ts';
  */
 export interface OwnUpload {
   readonly projectId: number;
-  /** 강의의 편. 대본으로 만드는 영상이면 null. */
-  readonly episodeId: number | null;
+  readonly episodeId: OwnTarget;
   readonly name: string;
   /** 0~1. 다 보내고 서버가 확인하는 동안은 1. */
   readonly ratio: number;
@@ -46,8 +45,8 @@ export function cancelOwnUpload(): void {
   stop?.abort();
 }
 
-/** 파일을 올려 편에 붙인다. 사람이 취소하면 false. 한 번에 하나만 올린다. */
-export async function uploadOwnVideo(projectId: number, episodeId: number | null, file: File): Promise<boolean> {
+/** 파일을 올려 영상에 붙인다. 사람이 취소하면 false. 한 번에 하나만 올린다. */
+export async function uploadOwnVideo(projectId: number, episodeId: OwnTarget, file: File): Promise<boolean> {
   if (current !== null) {
     throw new Error('다른 영상 파일을 업로드하는 중입니다. 끝난 뒤 다시 시도하세요.');
   }

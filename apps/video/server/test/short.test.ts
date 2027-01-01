@@ -16,6 +16,7 @@ import { SHORT_TOOL } from '../src/tools/short-tools.ts';
 import { fakeGoogle, type GoogleRoute } from './support/fake-google.ts';
 import { fakeInspect, fakeShort, type Harness, harness, type HarnessOptions } from './support/harness.ts';
 import { client } from './support/http.ts';
+import { splitInto } from './support/topics.ts';
 
 let h: Harness;
 /** 있으면 이것이 풀릴 때까지 가짜 렌더러가 기다린다. */
@@ -67,7 +68,7 @@ async function setup(options: HarnessOptions = {}, settings: object = {}, routes
   await h.youtube.finishConnect('code-1', state);
   const p = h.projects.create('3주차', { category: 'LECTURE' });
   h.projects.setLectureSettings(p.id, settings);
-  const [row] = h.episodes.replaceTopics(p.id, [{ title: '전원', goal: '왜 사라지는지 안다.', covers: ['4'], targetSec: 180 }]);
+  const [row] = splitInto(h, p.id, [{ title: '전원', goal: '왜 사라지는지 안다.', covers: ['4'], targetSec: 180 }]);
   const id = row!.id;
   const dir = join(h.projects.dirOf(p.id), episodeDir(1));
   mkdirSync(dir, { recursive: true });

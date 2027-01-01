@@ -12,7 +12,7 @@ import { useLoad } from '../../lib/use-load.ts';
 import { useYouTube, youtubeAlert } from '../../lib/youtube.ts';
 import { confirmAsk } from '../../ui/confirm.tsx';
 import { toast, toastError } from '../../ui/toast.tsx';
-import { YouTubeCard } from '../lecture/YouTubeCard.tsx';
+import { YouTubeCard } from '../video/YouTubeCard.tsx';
 import { TtsUsageFields } from './TtsUsageFields.tsx';
 
 /** 키를 발급받는 Google Cloud 콘솔 화면. 콘솔에서 고른 프로젝트로 열린다. */
@@ -104,7 +104,7 @@ function SecretNote() {
   );
 }
 
-/** 자동으로 이어지는 작업의 시간대와 하루에 새로 쓰는 편의 수. */
+/** 자동으로 이어지는 작업의 시간대와 하루에 새로 만드는 영상의 수. */
 function AutoCard() {
   const limits = useLoad(
     'auto-limits',
@@ -128,10 +128,10 @@ function AutoCard() {
     <section className="card set-card">
       <h2>자동 진행</h2>
       <p className="hint">
-        앞 작업에 이어 자동으로 시작하는 작업에 적용합니다. 한도를 채워도 이미 쓴 편은 업로드까지 이어 갑니다. 직접 시작한 작업은 막지
-        않지만, 직접 쓰기 시작한 편도 오늘 수에 포함됩니다.
+        앞 작업에 이어 자동으로 시작하는 작업에 적용합니다. 한도를 채워도 이미 대본을 만든 영상은 업로드까지 이어 갑니다. 직접 시작한 작업은
+        막지 않지만, 직접 시작한 영상도 오늘 수에 포함됩니다.
       </p>
-      <AutoLimitFields view={limits.data} dailyLabel="하루에 쓸 편" unit="편" busy={busy} onChange={(next) => void save(next)} />
+      <AutoLimitFields view={limits.data} dailyLabel="하루에 만들 영상" unit="개" busy={busy} onChange={(next) => void save(next)} />
     </section>
   );
 }

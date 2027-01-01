@@ -65,7 +65,7 @@ description: >-
 - ffmpeg 가 먼저 끝나면 입력 관이 끊긴다(`EPIPE`, Bun 1.3.14). 쓰기 오류로 던지지 않고 종료 코드로 판단한다.
 - 실제 렌더 시험(`test/render-episode.test.ts`)은 브라우저나 ffmpeg 가 없으면 건너뛴다.
 
-## 강의 작업
+## 영상 작업
 
 - 편 상태는 `src/lecture/episode-service.ts` 만 바꾼다. 실패와 멈춤은 `finishFromJob`(작업 알림)이 맞춘다.
 - 자동 이음은 처리기 끝에서 `afterTopics`, `afterWrite` 로 한다. 자동 이음에서 지금 끝나 가는 주제 나누기 작업은
@@ -101,9 +101,9 @@ description: >-
 
 ## 화면
 
-- 강의의 단계 화면은 주제 나누기(`topics`), 영상 만들기(`lecture`), 업로드(`upload`)다. `lecture` 는 옛 알림과 모바일이 쓰는
-  주소라 이름을 바꾸지 않는다.
-- 편 카드의 단추 고르기는 `web/src/lib/lecture.ts` 의 `episodeActions` 한 곳이고, 어느 단계에 보일지는 `actionsOn` 이 나눈다.
+- 재생목록은 `web/src/screens/playlist/`, 영상 하나의 단계는 `web/src/screens/video/` 다. 옛 주소(`topics`, `lecture`, `publish`, `upload`)는
+  옛 알림에 남아 있어 재생목록으로 연다. API 의 `/lecture` 는 모바일이 쓰므로 이름을 바꾸지 않는다.
+- 영상의 단추 고르기는 `web/src/lib/lecture.ts` 의 `episodeActions` 한 곳이고, 어느 단계에 보일지는 `actionsOn` 이 나눈다.
   서버가 같은 조건을 409 로 막는다.
 - 「채널」의 목록(`GET /api/channel`)은 기록만 읽어 유튜브 연결이 없어도 보인다. 이 플랫폼으로 업로드한 영상만 안다.
 - 통계를 읽을 때 유튜브의 공개 범위가 기록과 다르면 기록을 맞춘다(`YouTubeService.stats` 의 `onPrivacy`).

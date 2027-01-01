@@ -6,7 +6,7 @@ import type { ClaudeRunRequest } from '@forgestead/agent-core/claude/runner.ts';
 import type { FakeTools } from '@forgestead/agent-core/testing/fake-claude.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { entryScreen, steps } from '../src/api/flow.ts';
+import { entryStep, steps } from '../src/api/flow.ts';
 import type { EpisodeView } from '../src/api/lecture.ts';
 import type { StageData, StageName } from '../src/api/stage-data.ts';
 import type { TopicView } from '../src/api/topic.ts';
@@ -87,19 +87,19 @@ describe('제작 방식', () => {
     const { id, scriptId } = scripted();
     h.start();
     expect(h.stages.approve(id, 'SCRIPT', scriptId).next).toBeNull();
-    expect(steps(summary(id), 'video').map((s) => [s.label, s.state, s.note])).toContainEqual(['제작', 'wait', '방식 선택']);
-    expect(entryScreen(summary(id))).toBe('finish');
+    expect(steps(summary(id)).map((s) => [s.label, s.state, s.note])).toContainEqual(['제작', 'wait', '방식 선택']);
+    expect(entryStep(summary(id)).key).toBe('finish');
 
     const res = await client(h).json('PUT', `/api/projects/${id}/production`, { production: 'AI' });
     expect(res.status).toBe(200);
     await h.queue.idle();
     const made = h.episodes.scriptEpisode(id)!;
     expect(made).toMatchObject({ title: '영상 기획', source: 'SCRIPT', status: 'RENDERED', videoSec: 61, scriptVersion: 1 });
-    expect(renders[0]!.cover).toEqual({ title: '영상 기획', series: null, part: null, look: 'ocean', music: 'pulse' });
+    expect(renders[0]!.cover).toEqual({ title: '영상 기획', series: null, look: 'ocean', music: 'pulse' });
     const run = h.runner.requests.find((c) => c.allowedTools.includes(lectureToolName('save_episode_visual')))!;
     expect(run.appendSystemPrompt).toContain(SAY);
-    expect(steps(summary(id), 'video').map((s) => s.label)).toEqual(['자료', '기획', '대본', '제작', '공개 준비', '업로드']);
-    expect(entryScreen(summary(id))).toBe('publish');
+    expect(steps(summary(id)).map((s) => s.label)).toEqual(['자료', '기획', '대본', '제작', '공개 준비', '업로드']);
+    expect(entryStep(summary(id)).key).toBe('publish');
   });
 
   test('먼저 고르면 대본 승인이 그 작업을 이어 넣고, 대본을 고쳐 다시 승인하면 새 대본으로 다시 만든다', async () => {
@@ -123,7 +123,7 @@ describe('제작 방식', () => {
     h.stages.approve(id, 'SCRIPT', scriptId);
     const res = await client(h).json('PUT', `/api/projects/${id}/production`, { production: 'SHOOT' });
     expect(((await res.json()) as { job: { kind: string } }).job.kind).toBe('SCENES');
-    expect(steps(summary(id), 'video').map((s) => s.label)).toEqual(['자료', '기획', '대본', '장면', '제작', '공개 준비', '업로드']);
+    expect(steps(summary(id)).map((s) => s.label)).toEqual(['자료', '기획', '대본', '장면', '제작', '공개 준비', '업로드']);
     // 이미 만드는 중이면 또 넣지 않는다
     const again = await client(h).json('PUT', `/api/projects/${id}/production`, { production: 'SHOOT' });
     expect(((await again.json()) as { job: unknown }).job).toBeNull();
@@ -144,7 +144,7 @@ describe('제작 방식', () => {
     const { id, scriptId } = scripted();
     h.stages.approve(id, 'SCRIPT', scriptId);
     expect((await client(h).json('PUT', `/api/projects/${id}/closed`, { closed: true })).status).toBe(200);
-    expect(steps(summary(id), 'video').at(-1)).toMatchObject({ state: 'done', note: '업로드 없이 완료', lock: null });
+    expect(steps(summary(id)).at(-1)).toMatchObject({ state: 'done', note: '업로드 없이 완료', lock: null });
     h.projects.setClosed(id, false);
     expect(summary(id).closed).toBe(false);
   });
@@ -201,7 +201,8 @@ describe('완성 파일 넣기', () => {
       expect((await c.get(view.videoUrl!)).status).toBe(200);
       expect((await c.get(view.posterUrl!)).headers.get('content-type')).toContain('image/png');
       expect(readdirSync(join(h.projects.dirOf(id), 'outputs', 'uploads'))).toEqual([]);
-      expect(summary(id).locks.upload).toBeNull();
+      expect(summary(id).script).toMatchObject({ id: view.id, ownVideo: true });
+      expect(steps(summary(id)).find((s) => s.key === 'publish')!.lock).toBeNull();
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

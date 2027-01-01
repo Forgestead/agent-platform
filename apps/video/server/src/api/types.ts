@@ -8,7 +8,7 @@ import type { QueueView } from '@forgestead/agent-core/api/jobs.ts';
 import type { CheckView } from './check.ts';
 import type { LookName, MusicName } from './looks.ts';
 import type { MaintainChange } from './maintain.ts';
-import type { ProjectScreen } from './screens.ts';
+import type { ProjectRoute } from './screens.ts';
 import type {
   AssetKind,
   AssetStatus,
@@ -24,6 +24,7 @@ import type {
   StageName,
   VersionDiff,
 } from './stage-data.ts';
+import type { VideoState } from './video-steps.ts';
 
 /** 자동 진행의 시간대와 하루 한도(`/api/settings/auto`) */
 export type { AutoLimits, AutoLimitsView } from '@forgestead/agent-core/api/auto.ts';
@@ -57,31 +58,30 @@ export interface SystemStatus {
   };
 }
 
-/** 영상의 수(강의는 편마다 하나). */
-export interface LectureProgress {
+/** 재생목록에 든 영상의 수. */
+export interface PlaylistProgress {
   readonly episodes: number;
-  /** 그 가운데 주제 나누기로 만든 편(나머지는 대본으로 만든 영상 하나). */
-  readonly split: number;
-  /** 영상이 있는 편. */
+  /** 영상이 있는 것. */
   readonly videos: number;
   readonly uploaded: number;
   readonly published: number;
-  /** 공개를 예약해 둔 편. */
-  readonly scheduled: number;
-  /** 대본이나 영상 만들기가 실패한 편, 업로드가 실패한 편. */
+  /** 사람이 볼 차례인 것: 승인, 검증의 지적, 공개 준비, 공개 확인, 나눈 영상 고르기. */
+  readonly waiting: number;
+  /** 작업이 실패한 것. */
   readonly failed: number;
-  readonly uploadFailed: number;
-  /** 사람의 승인을 기다린다(진행 설정에서 승인을 켰을 때만). */
-  readonly topicsWaiting: boolean;
-  readonly scriptsWaiting: number;
-  /** 영상을 만들기 전에 내용 검증의 지적이나 실패를 사람이 볼 편. */
-  readonly checksWaiting: number;
-  /** 공개 준비를 사람이 확인할 편, 후보를 만들지 못한 편. */
-  readonly kitsWaiting: number;
-  readonly kitsFailed: number;
+  /** 지금 할 일 한 줄과 그 화면. 할 일이 없으면 null. */
+  readonly next: PlaylistNext | null;
 }
 
-export type ScreenLocks = Readonly<Record<Exclude<ProjectScreen, 'materials'>, string | null>>;
+export interface PlaylistNext {
+  /** `wait` 는 사람이 확인할 것, `start` 는 사람이 시작할 것, `run` 은 작업이 도는 것, `err` 는 실패한 것. */
+  readonly kind: 'wait' | 'run' | 'err' | 'start';
+  readonly text: string;
+  readonly route: ProjectRoute;
+}
+
+/** 기획부터 만드는 영상의 화면. */
+export type ScreenLocks = Readonly<Record<'plan' | 'script' | 'scenes' | 'finish', string | null>>;
 
 export interface ProjectSummary {
   readonly id: number;
@@ -116,8 +116,12 @@ export interface ProjectSummary {
   readonly production: Production | null;
   /** 업로드하지 않고 마친 프로젝트. */
   readonly closed: boolean;
-  /** 영상의 진행(편이 없으면 모두 0). */
-  readonly lecture: LectureProgress;
+  /** 재생목록의 진행(영상이 없으면 모두 0). */
+  readonly lecture: PlaylistProgress;
+  /** 기획부터 만드는 영상. 아직 없으면 null. */
+  readonly script: VideoState | null;
+  /** 목록 카드의 그림: 가장 나중 영상의 썸네일이나 첫 그림. 영상이 없으면 null. */
+  readonly coverUrl: string | null;
   /** 아직 열 수 없는 화면과 그 이유(먼저 할 일). 열 수 있으면 null. 만든 것이 있으면 늘 열린다. */
   readonly locks: ScreenLocks;
   /** 줄에 있거나 도는 작업 중 가장 앞의 것. */
@@ -141,6 +145,8 @@ export interface AssetView {
   readonly error: string | null;
   readonly jobId: number | null;
   readonly size: number | null;
+  /** 넣은 묶음. 묶음 없이 올렸으면 null(모든 영상이 함께 쓴다). */
+  readonly groupId: number | null;
   readonly createdAt: number;
 }
 
@@ -218,6 +224,8 @@ export interface JobView {
   readonly kind: JobKind;
   /** 이 작업이 다루는 단계(다시 하기는 고치는 단계, 자료 분석이면 null). 화면이 작업의 화면을 찾는 데 쓴다. */
   readonly stage: StageName | null;
+  /** 이 작업이 다루는 영상. 영상 작업이 아니면 null. */
+  readonly episodeId: number | null;
   readonly title: string;
   readonly status: JobStatusName;
   readonly error: string | null;

@@ -16,11 +16,22 @@ import { CHAT_KIND } from '../jobs/lanes.ts';
 import { activeJobsOf, scopeOf } from '../jobs/views.ts';
 import type { ProjectService } from '../project/project-service.ts';
 
+/** 채팅을 보낼 때 보고 있던 화면. */
+export type ChatScreen = ProjectScreen | 'video';
+
+export interface ChatSend {
+  readonly screen?: ChatScreen | null;
+  readonly episodeId?: number | null;
+  readonly resumeOf?: number;
+}
+
 /** 채팅 작업의 입력(`job.input`). */
 export interface ChatInput {
   readonly message: string;
   /** 보낼 때 보고 있던 화면(「3번째 장면」이 어느 장면인지 가린다). */
-  readonly screen: ProjectScreen | null;
+  readonly screen: ChatScreen | null;
+  /** `video` 화면이면 보고 있던 영상. */
+  readonly episodeId?: number | null;
   /** 기다리던 작업이 끝나 저절로 이어진 차례면 처음 차례의 작업 id. */
   readonly resumeOf: number | null;
 }
@@ -56,7 +67,7 @@ const WAIT_PREFIX = 'chat.wait:';
 export class ChatService {
   constructor(private readonly deps: ChatDeps) {}
 
-  send(projectId: number, message: string, options: { readonly screen?: ProjectScreen | null; readonly resumeOf?: number } = {}): Job {
+  send(projectId: number, message: string, options: ChatSend = {}): Job {
     this.deps.projects.get(projectId);
     const text = message.trim();
     if (text === '') {
@@ -70,6 +81,7 @@ export class ChatService {
     return this.deps.submit(CHAT_KIND, scopeOf(projectId), title, {
       message: text,
       screen: options.screen ?? null,
+      episodeId: options.episodeId ?? null,
       resumeOf: options.resumeOf ?? null,
     });
   }
@@ -168,7 +180,11 @@ export class ChatService {
     for (const wait of ready) {
       const input = this.deps.jobs.find(wait.chat)?.input as ChatInput | undefined;
       if (input !== undefined) {
-        this.send(projectId, input.message, { screen: input.screen, resumeOf: input.resumeOf ?? wait.chat });
+        this.send(projectId, input.message, {
+          screen: input.screen,
+          episodeId: input.episodeId ?? null,
+          resumeOf: input.resumeOf ?? wait.chat,
+        });
       }
     }
   }

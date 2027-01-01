@@ -34,7 +34,7 @@ export interface Segment {
   readonly posterAt: number | null;
 }
 
-const NO_COVER: CoverInfo = { title: '', series: null, part: null };
+const NO_COVER: CoverInfo = { title: '', series: null };
 
 export function segmentsOf(visual: EpisodeVisual, durations: readonly (readonly number[])[], cover: CoverInfo): Segment[] {
   const title = coverSec(visual) === 0 ? posterOf(visual, durations, cover) : segment({ ...visual, scenes: [] }, [], cover, null);

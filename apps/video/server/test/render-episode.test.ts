@@ -54,7 +54,7 @@ describe('영상 한 편 만들기', () => {
       dirs.push(outDir);
       const options = {
         visual,
-        cover: { title: visual.title, series: '시험 과목', part: null },
+        cover: { title: visual.title, series: '시험 과목' },
         speech: silentSpeech(7),
         outDir,
         browserPath: browserPath!,
@@ -116,7 +116,7 @@ describe('영상 한 편 만들기', () => {
       });
       const long = '아주 긴 이름의 상자가 여기에 들어가서 넘치는지 봅니다 정말로 깁니다';
       const spec = parseEpisodeVisual({ title: 't', scenes: [box('one', long), box('two', '조금 긴 상자의 이름')] });
-      const html = buildPage(spec, buildTimeline(spec, [[1], [1]]), { title: 't', series: null, part: null });
+      const html = buildPage(spec, buildTimeline(spec, [[1], [1]]), { title: 't', series: null });
       const browser = new StageBrowser(browserPath!);
       try {
         expect((await retryStalled(browser, () => browser.load(html, 'one'))).overflow).toEqual(['one-box']);
@@ -163,7 +163,7 @@ describe('영상 한 편 만들기', () => {
     });
     const run = renderEpisode({
       visual: bad,
-      cover: { title: 't', series: null, part: null },
+      cover: { title: 't', series: null },
       speech: silentSpeech(),
       outDir: join(tmpdir(), 'va-never'),
       browserPath: '/없음',

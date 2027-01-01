@@ -4,6 +4,7 @@ import { basename, join } from 'node:path';
 import type { ClaudeRunRequest } from '@forgestead/agent-core/claude/runner.ts';
 import type { FakeReply, FakeTools } from '@forgestead/agent-core/testing/fake-claude.ts';
 
+import { groupNameFrom } from '../src/api/playlist.ts';
 import type { ScriptData } from '../src/api/stage-data.ts';
 import type { EpisodeVisual } from '../src/api/visual.ts';
 import type { Services } from '../src/boot/services.ts';
@@ -11,13 +12,14 @@ import { CHECK_TOOL } from '../src/tools/check-tools.ts';
 import { IDEA_TOOL } from '../src/tools/idea-tools.ts';
 import { KIT_TOOL } from '../src/tools/kit-tools.ts';
 import { lectureToolName } from '../src/tools/lecture-tools.ts';
+import { NAME_TOOL } from '../src/tools/name-tools.ts';
 import { REVIEW_TOOL } from '../src/tools/review-tools.ts';
 import { SHORT_TOOL } from '../src/tools/short-tools.ts';
 import { AUDIENCE_TOOL, STORY_TOOL } from '../src/tools/story-tools.ts';
 import { fakeGoogle, type FakeUpload } from '../test/support/fake-google.ts';
 
 /**
- * 시연 서버의 강의 영상 부분. 가짜 Claude 는 주제 나누기와 편 작업에 시료 화면 설계(`samples/raid-0.json`)를 남기고,
+ * 시연 서버의 재생목록 부분. 가짜 Claude 는 주제 나누기와 영상 작업에 시료 화면 설계(`samples/raid-0.json`)를 남기고,
  * 렌더는 실제 렌더러(브라우저, ffmpeg 가 있으면)가 돈다. 유튜브는 가짜 Google 에 미리 연결해 둔다
  * (`VIDEO_AGENT_DEMO_YOUTUBE=0` 이면 연결하지 않는다).
  */
@@ -26,10 +28,10 @@ const SAMPLE = JSON.parse(
   readFileSync(join(import.meta.dir, 'samples', process.env.VIDEO_AGENT_DEMO_SAMPLE ?? 'raid-0.json'), 'utf8'),
 ) as EpisodeVisual;
 
-/** 시청자 점검을 이미 한 번 한 편 작업. 처음에만 지적을 남긴다. */
+/** 시청자 점검을 이미 한 번 한 영상 작업. 처음에만 지적을 남긴다. */
 const watched = new Set<string>();
 
-/** 강의 작업이면 답하고, 아니면 null(다른 가짜가 답한다). */
+/** 재생목록의 작업이면 답하고, 아니면 null(다른 가짜가 답한다). */
 export async function demoLecture(s: Services, req: ClaudeRunRequest, tools: FakeTools): Promise<FakeReply | null> {
   const allowed = new Set(req.allowedTools);
   if (allowed.has(CHECK_TOOL)) {
@@ -151,15 +153,37 @@ export async function demoLecture(s: Services, req: ClaudeRunRequest, tools: Fak
     return { sessionId: 'demo-ideas', text: '후보 2개를 남겼습니다.' };
   }
   if (allowed.has(lectureToolName('save_topics'))) {
-    req.onActivity?.('TEXT', '정리 노트를 읽고 주제별로 나눕니다.', null);
+    req.onActivity?.('TEXT', '자료를 읽고 사람들이 궁금해할 주제를 찾습니다.', null);
     await Bun.sleep(600);
     await tools.call(lectureToolName('save_topics'), {
       episodes: [
-        { title: 'RAID 의 큰 그림과 RAID-0', goal: '디스크를 묶는 까닭과 줄무늬 배치를 안다.', covers: ['RAID-0'], targetSec: 180 },
-        { title: 'RAID-0 의 주소 계산', goal: '논리 블록이 어느 디스크 어디로 가는지 계산한다.', covers: ['RAID-0'], targetSec: 180 },
+        {
+          title: '디스크 두 개를 묶으면 왜 두 배 빨라질까?',
+          goal: '디스크를 묶는 까닭과 줄무늬 배치를 안다.',
+          covers: ['RAID-0'],
+          targetSec: 180,
+        },
+        {
+          title: '내 파일은 어느 디스크에 들어 있을까?',
+          goal: '논리 블록이 어느 디스크 어디로 가는지 계산한다.',
+          covers: ['RAID-0'],
+          targetSec: 180,
+        },
       ],
     });
-    return { sessionId: `demo-topics-${basename(req.cwd)}`, text: '편 둘로 나눴습니다.' };
+    return { sessionId: `demo-topics-${basename(req.cwd)}`, text: '영상 둘로 나눴습니다.' };
+  }
+  if (allowed.has(NAME_TOOL)) {
+    req.onActivity?.('TEXT', '영상들을 꿰는 주제를 찾습니다.', null);
+    await Bun.sleep(600);
+    await tools.call(NAME_TOOL, {
+      names: [
+        { name: '그림으로 보는 컴퓨터 저장장치', why: '무엇을 다루는지 바로 보입니다(예시).' },
+        { name: '내 컴퓨터가 느린 진짜 이유', why: '겪어 본 문제라 눌러 보게 합니다(예시).' },
+        { name: '데이터는 어디에 살까?', why: '물음으로 궁금하게 합니다(예시).' },
+      ],
+    });
+    return { sessionId: `demo-names-${basename(req.cwd)}`, text: '이름 후보 3개를 남겼습니다.' };
   }
   if (allowed.has(STORY_TOOL)) {
     req.onActivity?.('TEXT', '질문, 반전, 결론을 먼저 정합니다.', null);
@@ -261,11 +285,27 @@ export function demoGoogle() {
   return fakeGoogle([], DEMO_UPLOADS);
 }
 
-/** 강의 예시 프로젝트와 가짜 유튜브 연결. 말하기 속도 5 는 시료 설계(712자)가 목표 3분에 들게 하려는 것이다. */
+/**
+ * 재생목록 예시와 가짜 유튜브 연결: 묶음 하나는 만들 영상을 고르는 중이고, 직접 적은 주제가 하나 있다.
+ * 말하기 속도 5 는 시료 설계(712자)가 목표 3분에 들게 하려는 것이다.
+ */
 export async function seedLecture(s: Services): Promise<void> {
-  const p = s.projects.create('예시: AI 데이터 시스템 3주차 RAID', { category: 'LECTURE', speechRate: 5 });
-  s.projects.setLectureSettings(p.id, { course: 'AI 데이터 시스템 인프라' });
-  s.assets.writeBrief(p.id, '03-raid.md', '# RAID\n\n## RAID-0\n\n디스크 여러 개를 줄무늬로 묶어 하나처럼 쓴다.');
+  const p = s.projects.create('예시: 컴퓨터 저장장치 이야기', { speechRate: 5 });
+  s.projects.setLectureSettings(p.id, { approveTopics: true });
+  const note = s.assets.writeBrief(
+    p.id,
+    '03-raid.md',
+    '# 3주차: RAID 의 원리\n\n## RAID-0\n\n디스크 여러 개를 줄무늬로 묶어 하나처럼 쓴다.',
+  );
+  const group = s.groups.create(p.id, groupNameFrom(note.file, s.assets.briefText(note)));
+  s.groups.take(group.id, [note.id]);
+  const topic = { covers: ['RAID-0'], targetSec: 180 };
+  s.episodes.saveTopics(group.id, [
+    { ...topic, title: '디스크 두 개를 묶으면 왜 두 배 빨라질까?', goal: '디스크를 묶는 까닭과 줄무늬 배치를 안다.' },
+    { ...topic, title: '내 파일은 어느 디스크에 들어 있을까?', goal: '논리 블록이 어느 디스크 어디로 가는지 안다.' },
+    { ...topic, title: '디스크 하나가 죽으면 벌어지는 일', goal: '줄무늬 배치가 왜 위험한지 안다.' },
+  ]);
+  s.episodes.addTopic(p.id, 'SSD 는 왜 오래 쓰면 느려질까?\n쓰기 횟수와 빈 블록 정리를 중심으로');
   if (process.env.VIDEO_AGENT_DEMO_YOUTUBE !== '0' && s.config.youtube !== null) {
     const state = new URL(s.youtube.startConnect()).searchParams.get('state')!;
     await s.youtube.finishConnect('demo-code', state);

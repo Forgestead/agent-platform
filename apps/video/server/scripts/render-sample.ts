@@ -29,7 +29,7 @@ const started = performance.now();
 let lastStep = '';
 const result = await renderEpisode({
   visual,
-  cover: { title: visual.title, series: 'AI 데이터 시스템 및 인프라 · 3주차', part: '시료' },
+  cover: { title: visual.title, series: '시료' },
   speech: silentSpeech(),
   outDir,
   browserPath,

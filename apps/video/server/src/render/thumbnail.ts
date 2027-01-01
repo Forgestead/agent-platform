@@ -80,7 +80,7 @@ export function thumbnailPage(
   const html = buildPage(
     one,
     timeline,
-    { title: '', series: null, part: null, look },
+    { title: '', series: null, look },
     { from: at - 1, html: thumbHtml(design.text, at - 1, timeline.total + 1) },
   );
   return { html, at };

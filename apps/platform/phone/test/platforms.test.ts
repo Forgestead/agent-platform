@@ -401,7 +401,7 @@ describe('영상', () => {
     expect(splitBlocked(lecture([]), 0, false)).toContain('노트');
     expect(splitBlocked(lecture([]), 1, true)).toContain('끝난 뒤');
     expect(splitBlocked(lecture([]), 1, false)).toBeNull();
-    expect(splitBlocked(lecture([episode({ status: 'WRITTEN', visual })]), 1, false)).toContain('대본을 쓴');
+    expect(splitBlocked(lecture([episode({ status: 'WRITTEN', visual })]), 1, false)).toContain('대본을 만든');
   });
 
   test('채팅: 고친 것은 그 보기로, 폰에 없는 화면이면 프로젝트로 간다', () => {

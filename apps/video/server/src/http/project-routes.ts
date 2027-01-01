@@ -6,6 +6,7 @@ import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import type { Hono } from 'hono';
 import { z } from 'zod';
 
+import { playlistName } from '../api/playlist.ts';
 import { CHARS_PER_SECOND } from '../api/reading.ts';
 import type { ProjectDetail, UploadResult } from '../api/types.ts';
 import { rejectionText } from '../api/upload-text.ts';
@@ -17,6 +18,7 @@ import { TransitionError } from '../stage/machine.ts';
 import { planBlocked } from '../stage/stage-view.ts';
 import { BRIEF_MAX_BYTES, EMPTY_FILE, MATERIAL_MAX_BYTES, megabytes, MULTIPART_MARGIN_BYTES } from '../upload/check.ts';
 import { removeProjectWithVideos } from '../youtube/remove-video.ts';
+import { playlistRenamed } from '../youtube/rename-playlist.ts';
 import { checkContentLength, jsonBody } from './respond.ts';
 
 // 분류 이름과 길이의 범위는 서비스가 본다(이유를 한국어로 돌려준다). 여기서는 모양만 본다
@@ -50,6 +52,8 @@ export function projectRoutes(s: Services): (app: Hono) => void {
       const { name, topicId, ...rest } = await jsonBody(c.req.raw, CREATE);
       const settings = rest as Omit<ProjectPatch, 'name'>;
       const row = topicId === undefined ? s.projects.create(name, settings) : s.topics.start(topicId, name, settings);
+      // 나눈 영상 가운데 만들 것을 사람이 고른다
+      s.projects.setLectureSettings(row.id, { approveTopics: true });
       return c.json(projectDetail(s, row.id), 201);
     });
 
@@ -62,8 +66,10 @@ export function projectRoutes(s: Services): (app: Hono) => void {
       if (Object.values(patch).every((v) => v === undefined)) {
         throw new ParamError('고칠 것이 없습니다. name, category, targetSec, speechRate, voice, look, music, tags 중 하나를 주세요.');
       }
-      const before = s.projects.get(id).speechRate;
+      const old = s.projects.get(id);
+      const before = old.speechRate;
       const after = s.projects.update(id, patch as ProjectPatch).speechRate;
+      await playlistRenamed(s, id, playlistName(old));
       // 말하기 속도가 바뀌면 대본 판의 읽는 시간을 새 속도로 다시 잰다
       if (after !== before) {
         s.stages.retimeScripts(id, after ?? CHARS_PER_SECOND);
@@ -87,17 +93,17 @@ export function projectRoutes(s: Services): (app: Hono) => void {
     // 자료 올리기(multipart `file` 여러 개). 파일마다 검사해 받은 것과 거부한 것을 함께 돌려준다
     app.post('/api/projects/:id/materials', async (c) => {
       const id = pathId(c.req.param('id'));
-      s.projects.get(id);
+      const group = groupParam(s, id, c.req.query('group'));
       checkContentLength(c.req.raw, MATERIAL_BODY_MAX_BYTES, MATERIAL_TOO_LARGE);
-      return uploaded(c.json.bind(c), await upload(c.req.raw, (name, bytes) => s.assets.addMaterial(id, name, bytes), s));
+      return uploaded(c.json.bind(c), await upload(c.req.raw, (name, bytes) => s.assets.addMaterial(id, name, bytes, group), s));
     });
 
     // 설명 파일 올리기(.txt·.md)
     app.post('/api/projects/:id/briefs', async (c) => {
       const id = pathId(c.req.param('id'));
-      s.projects.get(id);
+      const group = groupParam(s, id, c.req.query('group'));
       checkContentLength(c.req.raw, BRIEF_BODY_MAX_BYTES, BRIEFS_TOO_LARGE);
-      return uploaded(c.json.bind(c), await upload(c.req.raw, (name, bytes) => s.assets.addBrief(id, name, bytes), s));
+      return uploaded(c.json.bind(c), await upload(c.req.raw, (name, bytes) => s.assets.addBrief(id, name, bytes, group), s));
     });
 
     // 화면 편집기에서 새 설명 쓰기
@@ -132,6 +138,19 @@ export function projectRoutes(s: Services): (app: Hono) => void {
       return res;
     });
   };
+}
+
+/** `?group=` 의 묶음. 주지 않으면 null 이고, 다른 프로젝트의 묶음이면 404. */
+function groupParam(s: Services, projectId: number, value: string | undefined): number | null {
+  s.projects.get(projectId);
+  if (value === undefined) {
+    return null;
+  }
+  const group = s.groups.get(pathId(value, 'group'));
+  if (group.projectId !== projectId) {
+    throw new NotFoundError(`묶음을 찾을 수 없습니다(#${group.id}).`);
+  }
+  return group.id;
 }
 
 export function projectDetail(s: Services, id: number): ProjectDetail {

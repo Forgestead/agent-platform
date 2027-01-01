@@ -7,8 +7,12 @@ import {
   episodeLabel,
   episodeTitle,
   episodeTone,
+  grouped,
+  looseNotes,
   needsLook,
   productionWaiting,
+  splitBlocked,
+  topicsWaiting,
   type VideoProject,
 } from '../src/lib/video.ts';
 
@@ -30,7 +34,6 @@ const project = (patch: Partial<VideoProject> = {}): VideoProject => ({
 });
 const episode = (patch: Partial<Episode> = {}): Episode => ({
   id: 1,
-  number: 1,
   source: 'SCRIPT',
   title: '설치부터 첫 실행까지',
   goal: '',
@@ -53,15 +56,15 @@ describe('대본으로 만드는 영상', () => {
     expect(productionWaiting(old)).toBe(false);
   });
 
-  test('편 번호 없이 적고, 다시 쓰는 것은 화면 구성이라고 적는다', () => {
+  test('번호 없이 적고, 다시 쓰는 것은 화면 구성이라고 적는다', () => {
     const e = episode();
     expect([episodeTitle(e), episodeLabel(e), actionLabel(e, 'write')]).toEqual([
       '설치부터 첫 실행까지',
       '화면 구성 완료',
       '화면 다시 구성',
     ]);
-    const part = episode({ source: 'NOTES', number: 2 });
-    expect([episodeTitle(part), episodeLabel(part)]).toEqual(['2편: 설치부터 첫 실행까지', '대본 완료']);
+    const part = episode({ source: 'NOTES' });
+    expect([episodeTitle(part), episodeLabel(part)]).toEqual(['설치부터 첫 실행까지', '대본 완료']);
   });
 
   test('업로드가 줄에서 기다리면 기다린다고 적는다', () => {
@@ -80,5 +83,34 @@ describe('대본으로 만드는 영상', () => {
     expect(needsLook(found.check)).toBe(true);
     expect(actionLabel(found, 'render')).toBe('그대로 영상 만들기');
     expect(episodeActions(episode({ status: 'CHECKING' }), true)).toEqual([]);
+  });
+});
+
+describe('재생목록의 묶음', () => {
+  const settings = { approveTopics: true, approveScripts: false, autoUpload: false };
+  const group = { id: 1, name: '저장장치', waiting: true, splitting: false, error: null };
+  const planned = { source: 'NOTES', status: 'PLANNED', visual: null } as const;
+  const list = [episode({ ...planned, id: 1, groupId: 1 }), episode({ id: 2, groupId: null })];
+
+  test('묶음마다 나누고 묶음 없는 영상은 끝에 둔다', () => {
+    const l = { settings, episodes: list, groups: [group] };
+    expect(grouped(l).map((x) => [x.group?.name ?? null, x.list.map((e) => e.id)])).toEqual([
+      ['저장장치', [1]],
+      [null, [2]],
+    ]);
+    expect([topicsWaiting(l), topicsWaiting({ ...l, groups: [{ ...group, waiting: false }] })]).toEqual([true, false]);
+  });
+
+  test('새로 올린 노트만 나눌 수 있다', () => {
+    const note = { id: 1, kind: 'BRIEF', file: 'a.md', status: 'NEW' } as const;
+    expect(looseNotes([{ ...note, groupId: 1 }, note] as never)).toBe(1);
+    const l = { settings, episodes: list, groups: [group] };
+    expect([splitBlocked(l, 0, false), splitBlocked(l, 1, false)]).toEqual(['노트를 먼저 업로드하세요.', null]);
+  });
+
+  test('묶음이 없는 옛 판에서도 읽는다', () => {
+    const old = { settings, episodes: [episode(planned)] };
+    expect([topicsWaiting(old), grouped(old).length]).toEqual([true, 1]);
+    expect(splitBlocked({ ...old, episodes: list }, 1, false)).toContain('다시 나눌 수 없습니다');
   });
 });

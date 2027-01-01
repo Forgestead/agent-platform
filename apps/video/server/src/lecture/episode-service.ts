@@ -14,14 +14,16 @@ import type { AssetService } from '../asset/asset-service.ts';
 import { episode, type EpisodeRow } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
 import { activeJobsOf } from '../jobs/views.ts';
+import { failedStep } from '../project/progress.ts';
 import type { Chapter } from '../render/captions.ts';
 import { TransitionError } from '../stage/machine.ts';
 import type { StageService } from '../stage/stage-service.ts';
 import { jobTitle, settled, type WriteOptions } from './episode-checks.ts';
-import { EpisodePublish, type EpisodePublishDeps, type PublishJobInput } from './episode-publish.ts';
+import type { PublishJobInput } from './episode-publish.ts';
+import { EpisodeTopics, type EpisodeTopicsDeps } from './episode-topics.ts';
 import { episodeDir, episodeName, episodeView } from './episode-view.ts';
 
-/** 편 작업의 입력. 주제 나누기는 입력이 없다. */
+/** 영상 작업의 입력. */
 export interface EpisodeJobInput extends PublishJobInput {
   /** 지금 대본에서 고칠 지적(내용 검증). 없으면 새로 쓴다. */
   readonly fix?: readonly CheckFinding[];
@@ -31,88 +33,39 @@ export interface EpisodeJobInput extends PublishJobInput {
   readonly approved?: true;
 }
 
-export interface EpisodeDeps extends EpisodePublishDeps {
-  readonly jobs: JobStore;
-  readonly assets: AssetService;
+export interface EpisodeDeps extends EpisodeTopicsDeps {
   /** 승인한 기획과 대본(영상 하나를 만드는 바탕). */
   readonly stages: Pick<StageService, 'approved'>;
 }
 
-const LECTURE_KINDS: readonly string[] = ['TOPICS', 'EPISODE', 'REVIEW', 'RENDER', 'PUBLISH', 'SHORT', 'UPLOAD'];
 const EPISODE_JOB_KINDS: readonly string[] = ['EPISODE', 'CHECK', 'REVIEW', 'RENDER', 'PUBLISH', 'UPLOAD'];
 
 /** 검증 작업과 그동안의 편 상태. */
 const VERIFYING: Readonly<Partial<Record<string, EpisodeRow['status']>>> = { CHECK: 'CHECKING', REVIEW: 'REVIEWING' };
 
 /**
- * 강의 영상의 편(설계 `docs/specs/2026-12-21-lecture-video.md`). 노트 -> 주제 나누기 -> 편마다 화면 설계 -> 렌더.
+ * 재생목록의 영상(설계 `docs/specs/2026-12-21-lecture-video.md`). 자료 -> 주제 나누기 -> 영상마다 화면 설계 -> 렌더.
  * 자동 진행 설정(`project.approveTopics`, `approveScripts`)이 꺼져 있으면 앞 작업이 끝날 때 다음 작업을 넣는다
  * (`afterTopics`, `afterWrite`, 처리기가 부른다).
  */
-export class EpisodeService extends EpisodePublish {
+export class EpisodeService extends EpisodeTopics {
   constructor(protected override readonly deps: EpisodeDeps) {
     super(deps);
   }
 
-  view(row: EpisodeRow): EpisodeView {
-    const uploadWaiting = row.status === 'UPLOADING' && row.jobId !== null && this.deps.jobs.find(row.jobId)?.status === 'QUEUED';
+  views(projectId: number): EpisodeView[] {
+    return this.list(projectId).map((row, i) => this.view(row, i + 1));
+  }
+
+  view(row: EpisodeRow, position = this.position(row)): EpisodeView {
+    const job = row.jobId === null || (row.status !== 'UPLOADING' && row.status !== 'FAILED') ? null : this.deps.jobs.find(row.jobId);
+    const state = {
+      uploadWaiting: row.status === 'UPLOADING' && job?.status === 'QUEUED',
+      failedStep:
+        row.status === 'FAILED' ? failedStep({ hasScript: row.visual !== null, videoSec: row.videoSec }, job?.kind ?? null) : null,
+    };
     const dir = join(this.deps.projects.dirOf(row.projectId), episodeDir(row.number));
-    return episodeView(row, this.deps.checks.ofEpisode(row.id), this.deps.reviews.ofEpisode(row.id), uploadWaiting, dir);
-  }
-
-  /** 주제 나누기를 시작한다. 정리 노트(설명 md, txt)가 하나는 있어야 하고, 강의 작업이 돌고 있으면 안 된다. */
-  startTopics(projectId: number): Job {
-    this.deps.projects.get(projectId);
-    if (this.deps.assets.list(projectId, 'BRIEF').length === 0) {
-      throw new TransitionError('정리 노트(md, txt)를 먼저 올리세요.');
-    }
-    this.assertIdle(projectId);
-    if (this.scriptEpisode(projectId) !== null) {
-      throw new TransitionError('대본으로 만든 영상이 있는 프로젝트입니다. 여러 편으로 나누려면 새 프로젝트를 만드세요.');
-    }
-    if (this.list(projectId).some((e) => e.visual !== null)) {
-      throw new TransitionError('대본, 화면을 쓴 편이 있어 주제를 다시 나눌 수 없습니다.');
-    }
-    return this.deps.submit('TOPICS', String(projectId), '주제 나누기', {});
-  }
-
-  /** 주제 나누기 결과로 편 목록을 바꾼다(맞춤 도구 `save_topics`). 화면 설계가 있는 편이 있으면 거절한다. */
-  replaceTopics(projectId: number, topics: readonly EpisodeTopic[]): EpisodeRow[] {
-    const rows = this.deps.db.transaction((tx) => {
-      const current = tx.select().from(episode).where(eq(episode.projectId, projectId)).all();
-      if (current.some((e) => e.visual !== null)) {
-        throw new TransitionError('대본, 화면을 쓴 편이 있어 주제를 다시 나눌 수 없습니다.');
-      }
-      tx.delete(episode).where(eq(episode.projectId, projectId)).run();
-      return topics.map((t, i) =>
-        tx
-          .insert(episode)
-          .values({ projectId, number: i + 1, ...t, covers: [...t.covers], status: 'PLANNED' })
-          .returning()
-          .get(),
-      );
-    });
-    this.deps.records.publish({ projectId, what: 'episode' });
-    return rows;
-  }
-
-  /** 주제 나누기가 끝났다. 주제 승인을 켜지 않았으면 모든 편의 대본, 화면 작업을 넣는다. */
-  afterTopics(projectId: number, topicsJobId: number): void {
-    if (!this.deps.projects.get(projectId).approveTopics) {
-      this.writeAll(projectId, topicsJobId);
-    }
-  }
-
-  /**
-   * 주제를 승인했다(또는 자동): 아직 쓰지 않은 편 모두의 대본, 화면 작업을 넣는다.
-   * `topicsJobId` 는 자동 이음에서 지금 끝나 가는 주제 나누기 작업이다(돌고 있는 작업으로 치지 않는다).
-   */
-  writeAll(projectId: number, topicsJobId: number | null = null): Job[] {
-    const todo = this.list(projectId).filter((e) => e.status === 'PLANNED' || (e.status === 'FAILED' && e.visual === null));
-    if (todo.length === 0) {
-      throw new TransitionError('대본, 화면을 쓸 편이 없습니다. 주제를 먼저 나누세요.');
-    }
-    return todo.map((e) => this.write(e.id, { topicsJobId, auto: topicsJobId !== null }));
+    return episodeView(row, position, this.deps.checks.ofEpisode(row.id), this.deps.reviews.ofEpisode(row.id), state, dir);
   }
 
   /** 승인한 대본으로 만드는(또는 완성 파일을 넣은) 영상. 없으면 null. */
@@ -152,10 +105,9 @@ export class EpisodeService extends EpisodePublish {
       this.update(found, values);
       return this.get(found.id);
     }
-    const number = Math.max(0, ...this.list(projectId).map((e) => e.number)) + 1;
     const row = this.deps.db
       .insert(episode)
-      .values({ projectId, number, ...values, source: 'SCRIPT', status: 'PLANNED' })
+      .values({ projectId, number: this.nextNumber(projectId), ...values, source: 'SCRIPT', status: 'PLANNED' })
       .returning()
       .get();
     this.deps.records.publish({ projectId, what: 'episode', id: row.id });
@@ -192,7 +144,7 @@ export class EpisodeService extends EpisodePublish {
   setExperience(id: number, text: string | null): void {
     const row = this.get(id);
     if (row.source !== 'NOTES') {
-      throw new TransitionError('경험은 여러 편으로 만드는 영상에만 적을 수 있습니다.');
+      throw new TransitionError('승인한 대본으로 만드는 영상에는 경험을 적을 수 없습니다.');
     }
     if (row.status === 'WRITING') {
       throw new TransitionError('대본을 쓰는 중입니다. 끝난 뒤 다시 시도하세요.');
@@ -342,25 +294,10 @@ export class EpisodeService extends EpisodePublish {
     );
   }
 
-  /** 강의 작업(주제 나누기, 편 작업)이 줄에 있거나 돈다면 409. */
-  private assertIdle(projectId: number): void {
-    if (activeJobsOf(this.deps.jobs, projectId).some((j) => LECTURE_KINDS.includes(j.kind))) {
-      throw new TransitionError('강의 작업이 아직 실행 중입니다. 끝난 뒤 다시 하세요.');
-    }
-  }
-
   protected assertNotBusy(row: EpisodeRow, topicsJobId: number | null = null): void {
     if (EPISODE_BUSY.has(row.status)) {
       throw new TransitionError(`${episodeName(row)} 작업이 아직 실행 중입니다.`);
     }
-    this.assertNotSplitting(row.projectId, topicsJobId);
-  }
-
-  /** 주제 나누기가 줄에 있거나 돈다면 409. `topicsJobId` 는 지금 끝나 가는 주제 나누기 작업(치지 않는다). */
-  protected assertNotSplitting(projectId: number, topicsJobId: number | null = null): void {
-    const splitting = activeJobsOf(this.deps.jobs, projectId).some((j) => j.kind === 'TOPICS' && j.id !== topicsJobId);
-    if (splitting) {
-      throw new TransitionError('주제 나누기가 실행 중입니다. 끝난 뒤 다시 하세요.');
-    }
+    this.assertNotSplitting(row.groupId, topicsJobId);
   }
 }
