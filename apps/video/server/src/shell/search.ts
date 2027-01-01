@@ -11,10 +11,10 @@ import {
   type StageName,
   STAGES,
 } from '../api/stage-data.ts';
+import { videoRoute } from '../api/video-steps.ts';
 import type { Services } from '../boot/services.ts';
 import type { ProjectRow } from '../db/schema.ts';
 import { videoTitle } from '../lecture/episode-view.ts';
-import { videoRoute } from '../project/progress.ts';
 import { STAGE_SCREENS } from './status.ts';
 
 /** 통합 화면의 전체 검색: 프로젝트, 자료와 설명, 기획과 대본과 장면(지금 버전), 재생목록의 영상, 채팅. */

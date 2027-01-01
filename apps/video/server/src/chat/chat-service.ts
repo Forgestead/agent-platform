@@ -180,7 +180,11 @@ export class ChatService {
     for (const wait of ready) {
       const input = this.deps.jobs.find(wait.chat)?.input as ChatInput | undefined;
       if (input !== undefined) {
-        this.send(projectId, input.message, { screen: input.screen, episodeId: input.episodeId ?? null, resumeOf: input.resumeOf ?? wait.chat });
+        this.send(projectId, input.message, {
+          screen: input.screen,
+          episodeId: input.episodeId ?? null,
+          resumeOf: input.resumeOf ?? wait.chat,
+        });
       }
     }
   }

@@ -100,7 +100,7 @@ export function ShortScreen({ ep, video, locked, act, back }: ShortParts & { rea
         )}
         <section className="card">
           <div className="pub-hd">
-            <h2>{ep.source === 'SCRIPT' ? '쇼츠' : `${ep.number}편 쇼츠`}</h2>
+            <h2>쇼츠</h2>
             <span className="badge">{Math.round(video.seconds)}초</span>
             <span className="hint">세로 9:16</span>
             <span className="sp" />

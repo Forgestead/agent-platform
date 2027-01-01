@@ -1,24 +1,9 @@
-import { entryScreen } from '@api/flow.ts';
 import type { ProjectSummary } from '@api/types.ts';
 import { describe, expect, test } from 'bun:test';
 
 import { workRoute } from '../src/lib/work-board.ts';
 
-function project(id: number): ProjectSummary {
-  const locks = { plan: null, script: null, scenes: null, finish: null, topics: null, lecture: null, publish: null, upload: null };
-  return {
-    id,
-    category: null,
-    materials: { total: 0, analyzing: 0, failed: 0 },
-    briefs: 0,
-    stages: { PLAN: null, SCRIPT: null, SCENES: null },
-    lecture: { episodes: 0, split: 0, videos: 0, uploaded: 0, published: 0, scheduled: 0, failed: 0, uploadFailed: 0 },
-    locks,
-    activeJob: null,
-    production: null,
-    closed: false,
-  } as unknown as ProjectSummary;
-}
+const project = (id: number) => ({ id }) as ProjectSummary;
 
 describe('상단 탭 「작업 보드」가 여는 화면', () => {
   const list = [project(3), project(1)];
@@ -31,8 +16,8 @@ describe('상단 탭 「작업 보드」가 여는 화면', () => {
     expect(workRoute('/projects/1/script', null)).toEqual({ screen: 'script', projectId: 1 });
   });
 
-  test('삭제됐거나 연 적이 없거나 저장된 글이 화면이 아니면 최근 프로젝트의 지금 단계', () => {
-    const first = { screen: entryScreen(list[0]!), projectId: 3 };
+  test('삭제됐거나 연 적이 없거나 저장된 글이 화면이 아니면 최근 프로젝트의 재생목록', () => {
+    const first = { screen: 'playlist', projectId: 3 } as const;
     for (const last of ['/projects/2/script', null, '/channel', '엉뚱한 글']) {
       expect(workRoute(last, list)).toEqual(first);
     }

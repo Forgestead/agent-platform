@@ -61,9 +61,9 @@ function Project({ id, tab, seen }: { readonly id: number | null; readonly tab: 
           <Loaded from={list}>
             {() => (
               <>
-                <Blank icon="video">아직 만든 영상이 없습니다. 강의 노트를 업로드해 시작하세요.</Blank>
+                <Blank icon="video">아직 만든 영상이 없습니다. 노트를 업로드해 시작하세요.</Blank>
                 <a className="btn main wide" href="#/video/new">
-                  새 강의 영상
+                  새 재생목록
                 </a>
               </>
             )}
@@ -79,7 +79,7 @@ function Project({ id, tab, seen }: { readonly id: number | null; readonly tab: 
         title="영상 바꾸기"
         current={choice(project)}
         choices={all.map(choice)}
-        create={{ label: '새 강의 영상 만들기', href: '#/video/new' }}
+        create={{ label: '새 재생목록 만들기', href: '#/video/new' }}
       />
       <VideoProjectScreen key={project.id} id={project.id} tab={tab} seen={seen} />
     </>
@@ -95,7 +95,7 @@ function noteOf(p: VideoProject): string {
 
 const NAME_MAX = 80;
 
-/** 노트를 올려 강의 영상을 시작한다: 프로젝트 만들기, 노트 올리기, 주제 나누기를 차례로 한다 */
+/** 노트를 올려 재생목록을 시작한다: 프로젝트 만들기, 노트 올리기, 영상으로 나누기를 차례로 한다 */
 function NewLecture() {
   const hub = useHub();
   const [name, setName] = useState('');
@@ -106,7 +106,7 @@ function NewLecture() {
   const run = async (): Promise<string> => {
     let now = made;
     if (now === null) {
-      const d = await hub.act<VideoProjectDetail>('video', 'POST', '/api/projects', { name: name.trim(), category: 'LECTURE' });
+      const d = await hub.act<VideoProjectDetail>('video', 'POST', '/api/projects', { name: name.trim() });
       now = { id: d.project.id, notes: false };
       setMade(now);
     }
@@ -122,24 +122,24 @@ function NewLecture() {
     }
     await hub.act('video', 'POST', `/api/projects/${now.id}/lecture/topics`);
     go(href('video', now.id));
-    return '노트를 읽고 주제를 나눕니다.';
+    return '노트를 읽고 영상으로 나눕니다.';
   };
   return (
     <>
-      <Head title="새 강의 영상" back="#/video" />
+      <Head title="새 재생목록" back="#/video" />
       <main>
         <label className="field">
-          이름
+          재생목록 이름
           <input
             value={name}
             maxLength={NAME_MAX}
             disabled={made !== null}
-            placeholder="예: 운영체제 3주차"
+            placeholder="예: 컴퓨터 구조 쉽게 이해하기"
             onChange={(e) => setName(e.target.value)}
           />
         </label>
         <label className="field">
-          강의 노트 파일(md, txt)
+          노트 파일(md, txt)
           <input type="file" multiple accept=".md,.txt,text/plain,text/markdown" onChange={(e) => setFiles([...(e.target.files ?? [])])} />
         </label>
         <label className="field">
@@ -147,7 +147,7 @@ function NewLecture() {
           <textarea rows={8} value={text} onChange={(e) => setText(e.target.value)} />
         </label>
         <Act kind="main" disabled={name.trim() === '' || (files.length === 0 && text.trim() === '')} run={run}>
-          {made === null ? '주제 나누기 시작' : '이어서 진행'}
+          {made === null ? '영상으로 나누기' : '이어서 진행'}
         </Act>
       </main>
     </>

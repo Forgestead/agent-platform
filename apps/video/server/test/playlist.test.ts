@@ -177,10 +177,16 @@ describe('재생목록 이름과 차례', () => {
     expect((await c.json('POST', `/api/projects/${id}/playlist/names`)).status).toBe(202);
     await h.queue.idle();
     expect(refused).toContain('차례 번호');
-    expect((await view()).playlist).toMatchObject({ name: '재생목록', url: null, suggesting: false, ideas: [{ name: '컴퓨터 가' }, {}, {}] });
+    expect((await view()).playlist).toMatchObject({
+      name: '재생목록',
+      url: null,
+      suggesting: false,
+      ideas: [{ name: '컴퓨터 가' }, {}, {}],
+    });
 
-    const set = await c.json('PUT', `/api/projects/${id}/lecture/settings`, { course: '컴퓨터 가' });
-    expect(await set.json()).toMatchObject({ course: '컴퓨터 가', playlistError: null });
+    const set = await c.json('PUT', `/api/projects/${id}/playlist/name`, { name: '컴퓨터 가' });
+    expect(await set.json()).toEqual({ playlistError: null });
+    expect(h.projects.get(id)).toMatchObject({ name: '컴퓨터 가', course: null });
     expect((await view()).playlist).toMatchObject({ name: '컴퓨터 가', ideas: [] });
     // 아직 만든 재생목록이 없으면 유튜브를 부르지 않는다
     expect(google.find((x) => x.url.includes('/playlists'))).toEqual([]);

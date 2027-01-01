@@ -39,7 +39,7 @@ const EXPERIENCE = z.object({
 
 const ids = z.array(z.number().int().positive()).max(200);
 const NEW_GROUP = z.object({ name: z.string(), assetIds: ids.default([]) });
-const GROUP_NAME = z.object({ name: z.string() });
+const NAME = z.object({ name: z.string() });
 // `existing` 은 묶음 없이 올려 둔 자료를 이 묶음에 넣는다
 const SPLIT = z.object({ assetIds: ids.default([]), existing: ids.default([]) });
 const PICK = z.object({ episodeIds: ids });
@@ -97,16 +97,27 @@ export function lectureRoutes(s: Services): (app: Hono) => void {
     // 재생목록 이름 추천(결과는 `playlist.ideas`)
     app.post('/api/projects/:id/playlist/names', (c) => c.json(jobView(s.episodes.suggestNames(pathId(c.req.param('id')))), 202));
 
+    // 추천받은 이름 고르기. 프로젝트 이름도 함께 바뀐다
+    app.put('/api/projects/:id/playlist/name', async (c) => {
+      const id = pathId(c.req.param('id'));
+      const before = playlistName(s.projects.get(id));
+      s.projects.nameAs(id, (await jsonBody(c.req.raw, NAME)).name);
+      return c.json({ playlistError: await playlistRenamed(s, id, before) });
+    });
+
     // 묶음을 만들고(자료는 `?group=` 으로 올린다) 그 자료를 영상으로 나눈다. `assetIds` 를 주면 앞의 영상은 두고 그 자료의 영상만 더한다
     app.post('/api/projects/:id/groups', async (c) => {
       const id = pathId(c.req.param('id'));
       const { name, assetIds } = await jsonBody(c.req.raw, NEW_GROUP);
       const row = s.groups.create(id, name);
       s.groups.take(row.id, assetIds);
-      return c.json(s.groups.views(id).find((g) => g.id === row.id)!, 201);
+      return c.json(
+        s.groups.views(id).find((g) => g.id === row.id)!,
+        201,
+      );
     });
     app.patch('/api/groups/:id', async (c) => {
-      const row = s.groups.rename(pathId(c.req.param('id')), (await jsonBody(c.req.raw, GROUP_NAME)).name);
+      const row = s.groups.rename(pathId(c.req.param('id')), (await jsonBody(c.req.raw, NAME)).name);
       return c.json(s.groups.views(row.projectId).find((g) => g.id === row.id)!);
     });
     app.delete('/api/groups/:id', (c) => {

@@ -7,12 +7,13 @@ import { reviewWaits } from '../api/review.ts';
 import { jobRoute, type ProjectScreen, screenPath, VIDEO_STEP_LABELS, VIDEO_STEPS, type VideoStep } from '../api/screens.ts';
 import { JOB_KIND_LABELS, STAGE_LABELS, type StageName, STAGES } from '../api/stage-data.ts';
 import type { PlaylistNext, ProjectSummary } from '../api/types.ts';
+import { videoRoute } from '../api/video-steps.ts';
 import type { Services } from '../boot/services.ts';
 import type { EpisodeRow, ProjectRow } from '../db/schema.ts';
 import { usesClaude } from '../jobs/pace.ts';
 import { jobView } from '../jobs/views.ts';
 import { videoTitle } from '../lecture/episode-view.ts';
-import { needsLook, videoRoute } from '../project/progress.ts';
+import { needsLook } from '../project/progress.ts';
 
 export const STAGE_SCREENS: Readonly<Record<StageName, ProjectScreen>> = { PLAN: 'plan', SCRIPT: 'script', SCENES: 'scenes' };
 
@@ -99,7 +100,13 @@ function stepsOf(s: Services, p: ProjectSummary, next: PlaylistNext | null): [na
   if (route !== undefined && (route.screen !== 'video' || route.episodeId === p.script?.id) && route.screen !== 'playlist') {
     const list = steps(p);
     const key = route.screen === 'video' ? route.step : route.screen;
-    return [list.map((x) => x.label), Math.max(0, list.findIndex((x) => x.key === key))];
+    return [
+      list.map((x) => x.label),
+      Math.max(
+        0,
+        list.findIndex((x) => x.key === key),
+      ),
+    ];
   }
   const names = VIDEO_STEPS.map((x) => VIDEO_STEP_LABELS[x]);
   return [names, route?.screen === 'video' ? VIDEO_STEPS.indexOf(route.step) : 0];
@@ -203,7 +210,9 @@ function episodeTurns(s: Services, p: ProjectRow): Turn[] {
     // 예약한 영상은 유튜브가 공개한다. 시각이 지났는데도 공개를 확인하지 못했으면 다시 묻는다
     const scheduled = e.publishAt !== null && Date.now() < e.publishAt.getTime() + SCHEDULE_GRACE_MS;
     if (e.status === 'UPLOADED' && (e.youtubePrivacy ?? 'private') === 'private' && !scheduled) {
-      return [{ ...base(e, 'upload'), id: `publish-${e.id}`, title, at: (e.uploadedAt ?? e.createdAt).toISOString(), ask: '영상 공개 확인' }];
+      return [
+        { ...base(e, 'upload'), id: `publish-${e.id}`, title, at: (e.uploadedAt ?? e.createdAt).toISOString(), ask: '영상 공개 확인' },
+      ];
     }
     return [];
   });

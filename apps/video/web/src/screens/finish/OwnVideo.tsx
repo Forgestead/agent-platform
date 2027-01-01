@@ -1,6 +1,7 @@
 import { OWN_VIDEO_EXTENSIONS } from '@api/limits.ts';
 import { useRef } from 'react';
 
+import type { OwnTarget } from '../../lib/api.ts';
 import { cancelOwnUpload, uploadOwnVideo, useOwnUpload } from '../../lib/own-video.ts';
 import { confirmAsk } from '../../ui/confirm.tsx';
 import { toast, toastError } from '../../ui/toast.tsx';
@@ -8,7 +9,7 @@ import { toast, toastError } from '../../ui/toast.tsx';
 /** 「완성 파일 업로드」 단추와 진행. 직접 촬영한 영상이나, 만든 영상을 편집기로 다듬은 파일을 넣는다. */
 export function OwnVideoButton(props: {
   readonly projectId: number;
-  readonly episodeId: number | null;
+  readonly episodeId: OwnTarget;
   /** 이미 영상이 있으면 바꿀지 묻는다. */
   readonly hasVideo: boolean;
   readonly primary?: boolean;

@@ -189,7 +189,7 @@ describe('DB', () => {
         'stage_output',
         'topic',
         'tts_usage',
-      'video_group',
+        'video_group',
         'video_review',
         'youtube_account',
         'youtube_playlist',

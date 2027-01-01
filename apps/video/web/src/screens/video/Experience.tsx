@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { api } from '../../lib/api.ts';
 import { toast, toastError } from '../../ui/toast.tsx';
 
-/** 편에 녹일 자기 경험(선택). 비워 두면 경험담 없이 만든다. */
+/** 영상에 녹일 자기 경험(선택). 비워 두면 경험담 없이 만든다. */
 export function Experience({ ep }: { readonly ep: EpisodeView }) {
   const [text, setText] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -19,7 +19,7 @@ export function Experience({ ep }: { readonly ep: EpisodeView }) {
           className="link-btn"
           disabled={writing}
           title={writing ? '대본을 쓰는 중입니다. 끝난 뒤 수정하세요' : undefined}
-          aria-label={`${ep.number}편 내 경험 ${ep.experience === null ? '추가' : '수정'}`}
+          aria-label={`내 경험 ${ep.experience === null ? '추가' : '수정'}`}
           onClick={() => setText(ep.experience ?? '')}
         >
           {ep.experience === null ? '내 경험 추가(선택)' : '수정'}
@@ -50,7 +50,7 @@ export function Experience({ ep }: { readonly ep: EpisodeView }) {
         disabled={busy}
         onChange={(e) => setText(e.target.value)}
         placeholder="예: 운영 서버의 메모리가 가득 차서 새벽에 재시작한 적이 있다"
-        aria-label={`${ep.number}편에 넣을 내 경험`}
+        aria-label="영상에 넣을 내 경험"
       />
       <div className="row">
         <span className="hint" style={{ flex: 1 }}>

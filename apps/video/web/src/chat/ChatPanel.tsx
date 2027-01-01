@@ -1,6 +1,5 @@
-import { CHAT_MESSAGE_MAX_CHARS, type ChatTurn } from '@api/chat.ts';
-import type { ProjectScreen } from '@api/screens.ts';
-import { screenPath } from '@api/screens.ts';
+import { CHAT_MESSAGE_MAX_CHARS, type ChatChange, type ChatTurn } from '@api/chat.ts';
+import { type ProjectRoute, screenPath } from '@api/screens.ts';
 import { appUrl } from '@forgestead/contract/base.ts';
 import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
@@ -21,9 +20,9 @@ import { examples, startsNewSession, turnState } from './chat-view.ts';
  * 프로젝트 채팅: 화면을 가리지 않는 오른쪽 패널. 도는 작업과 결과물을 묻고 일부만 고치라고 시킨다.
  * 보고 있는 화면을 함께 보내 「3번째 장면」이 무엇인지 가리게 한다. 닫혀 있으면 오른쪽 아래 단추만 보인다.
  */
-export function ChatDock({ projectId, screen }: { readonly projectId: number; readonly screen: ProjectScreen }) {
+export function ChatDock({ route }: { readonly route: ProjectRoute }) {
   return useChatOpen() ? (
-    <ChatPanel key={projectId} projectId={projectId} screen={screen} />
+    <ChatPanel key={route.projectId} route={route} />
   ) : (
     <button type="button" className="btn primary chat-fab" onClick={chatPanel.open} title="채팅으로 묻고 수정 (Alt+C)">
       <Chat />
@@ -32,7 +31,17 @@ export function ChatDock({ projectId, screen }: { readonly projectId: number; re
   );
 }
 
-function ChatPanel({ projectId, screen }: { readonly projectId: number; readonly screen: ProjectScreen }) {
+/** 고친 것을 보는 화면. 영상이면 대본과 화면을 고친 것이라 대본 단계다. */
+function changeRoute(projectId: number, { screen, episodeId }: ChatChange): ProjectRoute {
+  return screen !== 'video'
+    ? { screen, projectId }
+    : episodeId === undefined
+      ? { screen: 'playlist', projectId }
+      : { screen, projectId, episodeId, step: 'script' };
+}
+
+function ChatPanel({ route }: { readonly route: ProjectRoute }) {
+  const { projectId } = route;
   const turns = useLoad(
     `chat:${projectId}`,
     () => api.chat(projectId),
@@ -80,7 +89,11 @@ function ChatPanel({ projectId, screen }: { readonly projectId: number; readonly
     }
     setSending(true);
     stick.current = true;
-    if (await attempt(() => api.sendChat(projectId, message, screen))) {
+    if (
+      await attempt(() =>
+        api.sendChat(projectId, message, { screen: route.screen, episodeId: route.screen === 'video' ? route.episodeId : null }),
+      )
+    ) {
       setDraft('');
     }
     setSending(false);
@@ -128,7 +141,7 @@ function ChatPanel({ projectId, screen }: { readonly projectId: number; readonly
         {turns.data !== null && list.length === 0 && (
           <div className="cempty">
             <p>실행 중인 작업과 결과물을 묻거나, 수정할 곳만 말해 주세요. 말하지 않은 곳은 그대로 둡니다.</p>
-            {examples(screen).map((x) => (
+            {examples(route.screen).map((x) => (
               <button
                 key={x}
                 type="button"
@@ -218,7 +231,7 @@ function Turn({
         {state === 'failed' && <div className="callout err">답하지 못했습니다: {t.error ?? '알 수 없는 오류'}</div>}
         {state === 'stopped' && <span className="hint">멈췄습니다. 멈추기 전에 수정한 것은 남아 있습니다.</span>}
         {t.changes.map((c) => (
-          <a key={c.label} className="cchg" href={appUrl(screenPath({ screen: c.screen, projectId }))} onClick={onLink}>
+          <a key={c.label} className="cchg" href={appUrl(screenPath(changeRoute(projectId, c)))} onClick={onLink}>
             <b>수정됨: {c.label}</b>
             <span>{c.items.join(', ')}</span>
           </a>

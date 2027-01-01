@@ -222,7 +222,7 @@ function episodeTools(ctx: ChatToolContext) {
           }
           ctx.episodes.editVisual(row.id, data);
           ctx.editedEpisodes.add(row.id);
-          ctx.onChange({ 
+          ctx.onChange({
             label: `영상 「${row.title}」`,
             items,
             ...(row.source === 'SCRIPT' ? { screen: 'finish' } : { screen: 'video', episodeId: row.id }),

@@ -205,7 +205,13 @@ async function thumbnailFile(
 /**
  * 재생목록에서 이 영상의 자리에 넣는다(묶음끼리 이어지게). 사람이 유튜브에서 재생목록을 지웠으면(404) 새로 만들어 한 번 더.
  */
-async function addToPlaylist(deps: YouTubeHandlerDeps, api: YouTubeClient, course: string, row: EpisodeRow, videoId: string): Promise<void> {
+async function addToPlaylist(
+  deps: YouTubeHandlerDeps,
+  api: YouTubeClient,
+  course: string,
+  row: EpisodeRow,
+  videoId: string,
+): Promise<void> {
   try {
     const playlistId = await deps.youtube.playlistFor(course, api);
     const at = placeIn(deps.episodes.list(row.projectId), row.id, await api.playlistVideoIds(playlistId));
@@ -231,14 +237,13 @@ async function addToPlaylist(deps: YouTubeHandlerDeps, api: YouTubeClient, cours
  * 재생목록(`there`, 유튜브 영상 id)에서 넣을 자리. 바로 앞 영상의 뒤, 앞에 아무것도 없으면 바로 뒤 영상의 자리다.
  * 재생목록에 이 프로젝트의 다른 영상이 없거나 맨 뒤면 undefined.
  */
-export function placeIn(
-  order: readonly Pick<EpisodeRow, 'id' | 'youtubeId'>[],
-  id: number,
-  there: readonly string[],
-): number | undefined {
+export function placeIn(order: readonly Pick<EpisodeRow, 'id' | 'youtubeId'>[], id: number, there: readonly string[]): number | undefined {
   const me = order.findIndex((e) => e.id === id);
   const at = (e: Pick<EpisodeRow, 'youtubeId'>) => (e.youtubeId === null ? -1 : there.indexOf(e.youtubeId));
-  const before = order.slice(0, me).map(at).findLast((i) => i >= 0);
+  const before = order
+    .slice(0, me)
+    .map(at)
+    .findLast((i) => i >= 0);
   const place =
     before === undefined
       ? order

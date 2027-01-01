@@ -1,10 +1,10 @@
 import type { CheckStatus } from '../api/check.ts';
 import { entryStep, planning } from '../api/flow.ts';
 import { type ReviewStatus, reviewWaits } from '../api/review.ts';
-import type { ProjectRoute, VideoStep } from '../api/screens.ts';
+import type { VideoStep } from '../api/screens.ts';
 import type { StageName } from '../api/stage-data.ts';
 import type { PlaylistNext, PlaylistProgress, ProjectSummary, ScreenLocks } from '../api/types.ts';
-import { focusOf, videoEntry, type VideoState } from '../api/video-steps.ts';
+import { focusOf, videoEntry, videoRoute, type VideoState } from '../api/video-steps.ts';
 import type { EpisodeRow, ProjectRow } from '../db/schema.ts';
 import { currentVersion, type Snapshot, stageLock } from '../stage/machine.ts';
 
@@ -79,13 +79,6 @@ export function playlistProgress(list: readonly VideoState[], groupsWaiting: num
   };
 }
 
-/** 영상의 단계 화면. 승인한 대본으로 만드는 영상의 대본과 제작은 「제작」 화면이 맡는다. */
-export function videoRoute(projectId: number, v: Pick<VideoState, 'id' | 'source'>, step: VideoStep): ProjectRoute {
-  return v.source === 'SCRIPT' && (step === 'topic' || step === 'script' || step === 'making')
-    ? { screen: 'finish', projectId }
-    : { screen: 'video', projectId, episodeId: v.id, step };
-}
-
 const ASKS: Readonly<Record<VideoStep, string>> = {
   topic: '주제 확인',
   script: '대본 확인',
@@ -143,8 +136,6 @@ export function screenLocks(s: Snapshot, asked: ReadonlySet<StageName>, made: bo
     script: stage('SCRIPT'),
     scenes: stage('SCENES'),
     finish:
-      made || (['SCRIPT', 'SCENES'] as const).some((x) => currentVersion(s, x)?.status === 'APPROVED')
-        ? null
-        : '대본을 승인하면 열립니다.',
+      made || (['SCRIPT', 'SCENES'] as const).some((x) => currentVersion(s, x)?.status === 'APPROVED') ? null : '대본을 승인하면 열립니다.',
   };
 }

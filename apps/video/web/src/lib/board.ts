@@ -1,11 +1,10 @@
-import { CATEGORIES, CATEGORY_LABELS } from '@api/stage-data.ts';
 import type { ProjectSummary } from '@api/types.ts';
 
-/** 보드를 나누어 보는 계산(순수 함수, `test/board.test.ts`): 분류와 태그마다 하나씩, 한 번에 하나만 고른다. */
-type Tagged = Pick<ProjectSummary, 'category' | 'tags'>;
+/** 보드를 나누어 보는 계산(순수 함수, `test/board.test.ts`): 태그마다 하나씩, 한 번에 하나만 고른다. */
+type Tagged = Pick<ProjectSummary, 'tags'>;
 
 export interface BoardFilter {
-  /** `cat:LECTURE`, `tag:운영체제`(소문자). 저장소에도 이 값을 둔다. */
+  /** `tag:운영체제`(소문자). 저장소에도 이 값을 둔다. */
   readonly key: string;
   readonly label: string;
   readonly count: number;
@@ -27,15 +26,13 @@ export function allTags(list: readonly Tagged[]): string[] {
 }
 
 export function matches(p: Tagged, key: string | null): boolean {
-  return key === null || key === `cat:${p.category}` || p.tags.some((t) => tagKey(t) === key);
+  return key === null || p.tags.some((t) => tagKey(t) === key);
 }
 
-/** 고를 수 있는 것: 프로젝트가 있는 분류 다음에 태그. */
+/** 고를 수 있는 태그. */
 export function boardFilters(list: readonly Tagged[]): BoardFilter[] {
-  return [
-    ...CATEGORIES.map((c) => ({ key: `cat:${c}`, label: CATEGORY_LABELS[c] })),
-    ...allTags(list).map((t) => ({ key: tagKey(t), label: `#${t}` })),
-  ]
+  return allTags(list)
+    .map((t) => ({ key: tagKey(t), label: `#${t}` }))
     .map((f) => ({ ...f, count: list.filter((p) => matches(p, f.key)).length }))
     .filter((f) => f.count > 0);
 }

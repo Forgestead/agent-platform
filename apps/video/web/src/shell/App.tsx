@@ -1,4 +1,3 @@
-import { flowOf, type Step, steps } from '@api/flow.ts';
 import { projectIdOf, screenPath, TOP_SCREENS } from '@api/screens.ts';
 import type { ProjectDetail } from '@api/types.ts';
 import { appUrl } from '@forgestead/contract/base.ts';
@@ -20,10 +19,10 @@ import { StageScreen } from '../review/StageScreen.tsx';
 import { Board } from '../screens/board/Board.tsx';
 import { Channel } from '../screens/channel/Channel.tsx';
 import { Finish } from '../screens/finish/Finish.tsx';
-import { Lecture } from '../screens/lecture/Lecture.tsx';
 import { Materials } from '../screens/materials/Materials.tsx';
-import { Publish } from '../screens/publish/Publish.tsx';
+import { Playlist } from '../screens/playlist/Playlist.tsx';
 import { Settings } from '../screens/settings/Settings.tsx';
+import { VideoScreen } from '../screens/video/VideoScreen.tsx';
 import { ConfirmHost } from '../ui/confirm.tsx';
 import { Guard } from '../ui/Guard.tsx';
 import { Alert } from '../ui/icons.tsx';
@@ -35,6 +34,7 @@ import { JobDrawer } from './JobDrawer.tsx';
 import { maintain } from './maintain.ts';
 import { ProjectDialogHost } from './ProjectDialog.tsx';
 import { ProjectHead } from './ProjectHead.tsx';
+import { stepKeys } from './step-keys.ts';
 import { TopBar } from './TopBar.tsx';
 
 /** 셸: 상단바 + 줄 멈춤 띠 + 화면 + 활동 서랍 + 작업 끝 알림. 프로젝트 화면이면 프로젝트(자료·설명 포함)를 여기서 한 번 읽어 화면에 넘긴다. */
@@ -66,10 +66,7 @@ export function App() {
     }
   }, [opened, path]);
 
-  const stepsRef = useRef<readonly Step[]>([]);
-  stepsRef.current = summary !== null && 'projectId' in route ? steps(summary, flowOf(summary, route.screen)) : [];
-
-  // 단축키(research 와 같다): Alt+1~2 프로젝트 목록과 채널, Alt+W 작업 보드, Alt+3 설정, Alt+4 부터 프로젝트의 단계, Alt+J 작업 서랍, Alt+C 채팅, Alt+N 알림, Alt+M 플랫폼 관리, Alt+T 테마. macOS 는 Option.
+  // 단축키(research 와 같다): Alt+1~2 프로젝트 목록과 채널, Alt+W 작업 보드, Alt+3 설정, Alt+4 부터 화면에 보이는 단계, Alt+J 작업 서랍, Alt+C 채팅, Alt+N 알림, Alt+M 플랫폼 관리, Alt+T 테마. macOS 는 Option.
   // 판별은 함께 쓰는 규칙(`altShortcutKey`)으로 하고, 단축키를 실제로 실행할 때만 기본 동작을 막는다
   // (입력 칸 안에서 Option+글쇠가 글자를 치면 단축키가 아니다).
   useEffect(() => {
@@ -101,11 +98,11 @@ export function App() {
         e.preventDefault();
         go({ screen: TOP_SCREENS[Number(key) - 1]! });
       } else if (key !== null && key >= '4' && key <= '9') {
-        const step = stepsRef.current[Number(key) - 4];
-        if (step !== undefined && projectId !== null) {
+        const step = stepKeys.get()[Number(key) - 4];
+        if (step !== undefined) {
           e.preventDefault();
           if (step.lock === null) {
-            go({ screen: step.screen, projectId });
+            go(step.route);
           } else {
             toast(step.lock);
           }
@@ -135,12 +132,13 @@ export function App() {
         <PauseBanner />
       </Guard>
       <main className="wrap">
-        {summary !== null && 'projectId' in route && (
+        {summary !== null && 'projectId' in route && route.screen !== 'video' && (
           <Guard name="프로젝트 단계">
             <ProjectHead project={summary} screen={route.screen} />
           </Guard>
         )}
-        <Guard key={screenPath(route)} name="화면">
+        {/* 영상의 단계를 바꿀 때는 다시 읽지 않는다 */}
+        <Guard key={route.screen === 'video' ? `video:${route.projectId}:${route.episodeId}` : path} name="화면">
           {route.screen === 'board' ? (
             <Board />
           ) : route.screen === 'settings' ? (
@@ -163,10 +161,10 @@ export function App() {
             <Materials detail={project.data} />
           ) : route.screen === 'finish' ? (
             <Finish detail={project.data} />
-          ) : route.screen === 'publish' ? (
-            <Publish detail={project.data} />
-          ) : route.screen === 'topics' || route.screen === 'lecture' || route.screen === 'upload' ? (
-            <Lecture detail={project.data} screen={route.screen} />
+          ) : route.screen === 'playlist' ? (
+            <Playlist detail={project.data} />
+          ) : route.screen === 'video' ? (
+            <VideoScreen detail={project.data} route={route} />
           ) : route.screen === 'plan' || route.screen === 'script' || route.screen === 'scenes' ? (
             <StageScreen key={`${route.projectId}:${route.screen}`} detail={project.data} screen={route.screen} />
           ) : null}
@@ -174,7 +172,7 @@ export function App() {
       </main>
       {'projectId' in route && project.data !== null && (
         <Guard name="채팅">
-          <ChatDock projectId={route.projectId} screen={route.screen} />
+          <ChatDock route={route} />
         </Guard>
       )}
       <Guard name="작업과 활동 서랍">

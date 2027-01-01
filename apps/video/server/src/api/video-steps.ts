@@ -1,5 +1,5 @@
 import type { EpisodeSource, EpisodeStatus, Privacy } from './lecture.ts';
-import { VIDEO_STEP_LABELS, VIDEO_STEPS, type VideoStep } from './screens.ts';
+import { type ProjectRoute, VIDEO_STEP_LABELS, VIDEO_STEPS, type VideoStep } from './screens.ts';
 
 /**
  * 영상 하나의 단계와 지금 할 일(순수 함수, 서버 `test/video-steps.test.ts`). 재생목록의 줄, 영상 화면의 단계, 통합 틀에 내는 상태가
@@ -61,6 +61,13 @@ export function videoEntry(v: VideoState): VideoStepView {
 /** 공개했거나 공개를 예약했다. */
 export function videoDone(v: VideoState): boolean {
   return videoEntry(v).state === 'done';
+}
+
+/** 영상의 단계 화면. 승인한 대본으로 만드는 영상의 대본과 제작은 「제작」 화면이 맡는다. */
+export function videoRoute(projectId: number, v: Pick<VideoState, 'id' | 'source'>, step: VideoStep): ProjectRoute {
+  return v.source === 'SCRIPT' && (step === 'topic' || step === 'script' || step === 'making')
+    ? { screen: 'finish', projectId }
+    : { screen: 'video', projectId, episodeId: v.id, step };
 }
 
 function lockOf(v: VideoState, step: VideoStep): string | null {

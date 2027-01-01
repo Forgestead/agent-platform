@@ -10,18 +10,27 @@ import { AssetComment } from './AssetComment.tsx';
 import { typeOf } from './MaterialCard.tsx';
 
 /** 설명 목록: 카드(앞 몇 줄 미리보기) + 편집기(새로 쓰기·고치기). 설명 글은 Claude 에게 전문으로 간다. */
-export function Briefs({ projectId, briefs }: { readonly projectId: number; readonly briefs: readonly AssetView[] }) {
+export function Briefs({
+  projectId,
+  briefs,
+  canAdd,
+}: {
+  readonly projectId: number;
+  readonly briefs: readonly AssetView[];
+  /** 묶음 하나만 볼 때는 새로 쓰지 않는다. */
+  readonly canAdd: boolean;
+}) {
   const [editing, setEditing] = useState<number | 'new' | null>(null);
   return (
     <div className="alist">
-      {editing === 'new' ? (
+      {!canAdd ? null : editing === 'new' ? (
         <BriefEditor projectId={projectId} brief={null} onDone={() => setEditing(null)} />
       ) : (
         <button className="btn" onClick={() => setEditing('new')}>
           새 설명 쓰기
         </button>
       )}
-      {briefs.length === 0 && editing !== 'new' && (
+      {canAdd && briefs.length === 0 && editing !== 'new' && (
         <div className="hint">
           설명이 없습니다. 영상의 <b>대상 시청자</b>, <b>길이</b>, <b>말투</b>, <b>꼭 넣을 것과 뺄 것</b>을 적어 두면 기획이 정확해집니다.
         </div>

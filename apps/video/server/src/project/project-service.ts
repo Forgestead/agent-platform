@@ -294,6 +294,17 @@ export class ProjectService {
     return updated;
   }
 
+  /** 추천받은 이름을 골랐다: 프로젝트와 재생목록이 같은 이름을 쓴다. */
+  nameAs(id: number, name: string): void {
+    this.get(id);
+    this.deps.db
+      .update(project)
+      .set({ name: cleanName(name), course: null, nameIdeas: null })
+      .where(eq(project.id, id))
+      .run();
+    this.deps.records.publish({ projectId: id, what: 'project' });
+  }
+
   /** AI 가 추천한 재생목록 이름을 남긴다(맞춤 도구 `save_playlist_names`). */
   saveNameIdeas(id: number, ideas: readonly NameIdea[]): void {
     this.get(id);

@@ -173,7 +173,11 @@ type WebParts = Omit<RequestParts, 'resumeSessionId'> & { readonly web?: boolean
 
 /** 편 작업(`EPISODE`)의 첫 부분: 대본과 화면을 쓰기 전에 노트를 읽고 이야기를 짠다. */
 export function storyRequest({ web = false, ...parts }: WebParts): ClaudeRunRequest {
-  return { ...kitRequest(parts), allowedTools: [...READ_RULES, ...(web ? WEB_TOOLS : []), STORY_TOOL], mcpServers: { [STORY_SERVER]: parts.server } };
+  return {
+    ...kitRequest(parts),
+    allowedTools: [...READ_RULES, ...(web ? WEB_TOOLS : []), STORY_TOOL],
+    mcpServers: { [STORY_SERVER]: parts.server },
+  };
 }
 
 /** 이야기의 시청자 점검. 노트를 보면 처음 보는 사람이 아니게 되므로 읽기 도구를 주지 않는다. */

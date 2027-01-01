@@ -9,7 +9,11 @@ import { jsonBody } from './respond.ts';
 const MESSAGE = z.object({
   message: z.string(),
   // 모르는 화면(모바일의 옛 이름)은 화면을 알리지 않은 것으로 본다
-  screen: z.enum([...PROJECT_SCREENS, 'video']).nullable().optional().catch(null),
+  screen: z
+    .enum([...PROJECT_SCREENS, 'video'])
+    .nullable()
+    .optional()
+    .catch(null),
   episodeId: z.number().int().positive().nullable().optional(),
 });
 
@@ -20,7 +24,10 @@ export function chatRoutes(s: Services): (app: Hono) => void {
     app.get('/api/projects/:id/chat', (c) => c.json(s.chat.turns(pathId(c.req.param('id')))));
     app.post('/api/projects/:id/chat', async (c) => {
       const { message, screen, episodeId } = await jsonBody(c.req.raw, MESSAGE);
-      return c.json(s.chat.turn(s.chat.send(pathId(c.req.param('id')), message, { screen: screen ?? null, episodeId: episodeId ?? null })), 202);
+      return c.json(
+        s.chat.turn(s.chat.send(pathId(c.req.param('id')), message, { screen: screen ?? null, episodeId: episodeId ?? null })),
+        202,
+      );
     });
     // 새 대화: 다음 글부터 새 세션(지난 글은 남는다)
     app.post('/api/projects/:id/chat/reset', (c) => {

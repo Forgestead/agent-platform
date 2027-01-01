@@ -25,10 +25,10 @@ import { useLoad } from '../../lib/use-load.ts';
 import { useYouTube } from '../../lib/youtube.ts';
 import { SCREEN_ICONS } from '../../ui/icons.tsx';
 import { toastError } from '../../ui/toast.tsx';
-import { Performance } from '../lecture/Performance.tsx';
-import { ScheduleForm } from '../lecture/Schedule.tsx';
-import { YouTubeCard } from '../lecture/YouTubeCard.tsx';
-import { askPrivacy, askRemove, YouTubeEdit } from '../lecture/YouTubeEdit.tsx';
+import { Performance } from '../video/Performance.tsx';
+import { ScheduleForm } from '../video/Schedule.tsx';
+import { YouTubeCard } from '../video/YouTubeCard.tsx';
+import { askPrivacy, askRemove, YouTubeEdit } from '../video/YouTubeEdit.tsx';
 
 /** 묶음 하나에 한 번에 보이는 영상의 수. */
 const PAGE = 30;
@@ -272,7 +272,16 @@ function VideoRow({ v, connected, reload }: { readonly v: ChannelItem; readonly 
         </div>
         <div className="lec-meta">
           {v.project !== null && (
-            <a href={appUrl(screenPath({ screen: 'upload', projectId: v.project.id }))} onClick={onLink}>
+            <a
+              href={appUrl(
+                screenPath(
+                  typeof v.ref === 'number'
+                    ? { screen: 'video', projectId: v.project.id, episodeId: v.ref, step: 'upload' }
+                    : { screen: 'playlist', projectId: v.project.id },
+                ),
+              )}
+              onClick={onLink}
+            >
               {v.project.label}
             </a>
           )}

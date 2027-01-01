@@ -1,87 +1,29 @@
-import { flowOf } from '@api/flow.ts';
-import type { EpisodeView } from '@api/lecture.ts';
+import type { EpisodeView, YouTubeStatus } from '@api/lecture.ts';
 import type { PublishKitView } from '@api/publish-kit.ts';
-import { type ProjectScreen, screenPath } from '@api/screens.ts';
-import type { ProjectDetail } from '@api/types.ts';
+import { screenPath } from '@api/screens.ts';
 import { appUrl } from '@forgestead/contract/base.ts';
 import { useState } from 'react';
 
 import { api } from '../../lib/api.ts';
-import { firstEpisode, kitBadge, kitState, shortUsed } from '../../lib/kit.ts';
+import { kitState, shortUsed } from '../../lib/kit.ts';
 import { statusLabel } from '../../lib/lecture.ts';
 import { onLink } from '../../lib/router.ts';
-import { aboutProject, useLoad } from '../../lib/use-load.ts';
-import { useYouTube } from '../../lib/youtube.ts';
+import type { Loaded } from '../../lib/use-load.ts';
 import { confirmAsk } from '../../ui/confirm.tsx';
-import { SCREEN_ICONS } from '../../ui/icons.tsx';
 import { toastError } from '../../ui/toast.tsx';
-import { SettingsCard } from '../lecture/SettingsCard.tsx';
-import { YouTubeCard } from '../lecture/YouTubeCard.tsx';
+import { YouTubeCard } from '../video/YouTubeCard.tsx';
 import { Preview } from './Preview.tsx';
 import { ShortCard, ShortScreen } from './Shorts.tsx';
 import { TextCard, Titles } from './Texts.tsx';
 import { Thumbnails } from './Thumbnails.tsx';
 
 /** 업로드하기 전에 썸네일, 제목, 설명, 태그를 후보 중에서 선택하고 다듬는 단계. 업로드는 여기서 시작한다. */
-export function Publish({ detail }: { readonly detail: ProjectDetail }) {
-  const projectId = detail.project.id;
-  const lecture = useLoad(`lecture:${projectId}`, () => api.lecture(projectId), aboutProject(projectId));
-  const youtube = useYouTube();
-  const [picked, setPicked] = useState<number | null>(null);
-  const single = flowOf(detail.project, 'publish') === 'video';
-  const head = (
-    <div className="head">
-      <h1>공개 준비</h1>
-      <span className="sub">썸네일, 제목, 설명을 후보 중에서 선택하고 다듬습니다</span>
-    </div>
-  );
-  if (lecture.data === null) {
-    return (
-      <>
-        {head}
-        {lecture.error !== null ? (
-          <div className="callout err">{lecture.error}</div>
-        ) : (
-          <div className="card">
-            <div className="skel" style={{ width: '45%' }} />
-          </div>
-        )}
-      </>
-    );
-  }
-  const { episodes, settings } = lecture.data;
-  const ep = episodes.find((e) => e.id === picked) ?? firstEpisode(episodes);
+export function Publish({ ep, youtube }: { readonly ep: EpisodeView; readonly youtube: Loaded<YouTubeStatus> }) {
   const connected = youtube.data?.connected === true;
   return (
     <>
-      {head}
-      {ep === null || episodes.every((e) => e.videoSec === null && e.youtube === null) ? (
-        <Empty projectId={projectId} to={single ? 'finish' : 'lecture'} />
-      ) : (
-        <>
-          {episodes.length > 1 && (
-            <div className="pub-eps" role="group" aria-label="편 선택">
-              {episodes.map((e) => {
-                const [cls, text] = kitBadge(e);
-                return (
-                  <button key={e.id} className="pub-ep" aria-pressed={e.id === ep.id} title={e.title} onClick={() => setPicked(e.id)}>
-                    {e.number}편 <span className={`badge ${cls}`}>{text}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-          {youtube.data !== null && !connected && <YouTubeCard status={youtube.data} reload={youtube.reload} />}
-          <Body key={ep.id} ep={ep} connected={connected} channel={youtube.data?.channelTitle ?? null} />
-        </>
-      )}
-      <SettingsCard
-        projectId={projectId}
-        projectName={detail.project.name}
-        settings={settings}
-        single={single}
-        show={['approvePublish', 'makeShorts']}
-      />
+      {youtube.data !== null && !connected && <YouTubeCard status={youtube.data} reload={youtube.reload} />}
+      <Body ep={ep} connected={connected} channel={youtube.data?.channelTitle ?? null} />
     </>
   );
 }
@@ -239,24 +181,13 @@ function Uploaded({ ep }: { readonly ep: EpisodeView }) {
     <>
       <b>유튜브에 업로드했습니다</b>
       <span className="hint">제목, 설명, 썸네일은 「업로드」 단계에서 수정합니다.</span>
-      <a className="btn primary" href={appUrl(screenPath({ screen: 'upload', projectId: ep.projectId }))} onClick={onLink}>
+      <a
+        className="btn primary"
+        href={appUrl(screenPath({ screen: 'video', projectId: ep.projectId, episodeId: ep.id, step: 'upload' }))}
+        onClick={onLink}
+      >
         업로드로
       </a>
     </>
-  );
-}
-
-function Empty({ projectId, to }: { readonly projectId: number; readonly to: ProjectScreen }) {
-  const Icon = SCREEN_ICONS.publish;
-  return (
-    <div className="card empty">
-      <div className="big">
-        <Icon />
-      </div>
-      <b>완성된 영상이 아직 없습니다</b>
-      <a className="btn primary" href={appUrl(screenPath({ screen: to, projectId }))} onClick={onLink}>
-        제작으로
-      </a>
-    </div>
   );
 }

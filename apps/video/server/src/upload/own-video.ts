@@ -79,7 +79,16 @@ export class OwnVideoUploads {
     mkdirSync(dir, { recursive: true });
     const uploadId = randomUUID();
     const path = join(dir, `${uploadId}.part`);
-    this.sessions.set(uploadId, { projectId, episodeId: input.episodeId, name: input.name, ext, size: input.size, path, received: 0, busy: false });
+    this.sessions.set(uploadId, {
+      projectId,
+      episodeId: input.episodeId,
+      name: input.name,
+      ext,
+      size: input.size,
+      path,
+      received: 0,
+      busy: false,
+    });
     return { uploadId, chunkBytes: OWN_VIDEO_CHUNK_BYTES };
   }
 

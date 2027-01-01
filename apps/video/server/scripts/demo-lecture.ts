@@ -157,8 +157,18 @@ export async function demoLecture(s: Services, req: ClaudeRunRequest, tools: Fak
     await Bun.sleep(600);
     await tools.call(lectureToolName('save_topics'), {
       episodes: [
-        { title: '디스크 두 개를 묶으면 왜 두 배 빨라질까?', goal: '디스크를 묶는 까닭과 줄무늬 배치를 안다.', covers: ['RAID-0'], targetSec: 180 },
-        { title: '내 파일은 어느 디스크에 들어 있을까?', goal: '논리 블록이 어느 디스크 어디로 가는지 계산한다.', covers: ['RAID-0'], targetSec: 180 },
+        {
+          title: '디스크 두 개를 묶으면 왜 두 배 빨라질까?',
+          goal: '디스크를 묶는 까닭과 줄무늬 배치를 안다.',
+          covers: ['RAID-0'],
+          targetSec: 180,
+        },
+        {
+          title: '내 파일은 어느 디스크에 들어 있을까?',
+          goal: '논리 블록이 어느 디스크 어디로 가는지 계산한다.',
+          covers: ['RAID-0'],
+          targetSec: 180,
+        },
       ],
     });
     return { sessionId: `demo-topics-${basename(req.cwd)}`, text: '영상 둘로 나눴습니다.' };
@@ -281,6 +291,7 @@ export function demoGoogle() {
  */
 export async function seedLecture(s: Services): Promise<void> {
   const p = s.projects.create('예시: 컴퓨터 저장장치 이야기', { speechRate: 5 });
+  s.projects.setLectureSettings(p.id, { approveTopics: true });
   const note = s.assets.writeBrief(
     p.id,
     '03-raid.md',

@@ -4,6 +4,7 @@ import { todoOf } from '../../lib/home.ts';
 import { usePoll } from '../../lib/poll.ts';
 import { href } from '../../lib/route.ts';
 import {
+  looseNotes,
   productionWaiting,
   STAGES,
   VERSION_STATUS,
@@ -51,7 +52,7 @@ export function VideoProjectScreen({ id, tab, seen }: { readonly id: number; rea
               tab === 'files' ? (
                 <>
                   <Files detail={d} reload={poll.reload} />
-                  {d.project.category === 'LECTURE' && <Auto project={id} />}
+                  <Auto project={id} />
                 </>
               ) : (
                 <Overview d={d} reload={poll.reload} />
@@ -67,7 +68,6 @@ export function VideoProjectScreen({ id, tab, seen }: { readonly id: number; rea
 function Overview({ d: { project, briefs }, reload }: { readonly d: VideoProjectDetail; readonly reload: () => Promise<void> }) {
   const { overview } = useApp();
   const home = overview?.home.video;
-  const lecture = project.category === 'LECTURE';
   const production = productionWaiting(project);
   // 제작 방식은 아래에서 바로 고른다. 할 일의 `place` 는 이름이라 겹칠 수 있어 주소로 가린다
   const todo = todoOf('video', {
@@ -79,7 +79,9 @@ function Overview({ d: { project, briefs }, reload }: { readonly d: VideoProject
   const flow = home?.projects.find((p) => p.id === `project-${project.id}`);
   const job = project.activeJob;
   const [first, ...rest] = todo;
+  // 기획부터 만드는 영상이 아니면 재생목록이다. 둘 다 있으면 영상을 모두 보인다
   const made = Object.values(project.stages).some((s) => s !== null);
+  const list = (!made && !production) || (project.lecture?.episodes ?? 0) > 1;
   return (
     <>
       {first !== undefined && (
@@ -110,12 +112,12 @@ function Overview({ d: { project, briefs }, reload }: { readonly d: VideoProject
           )}
         </Section>
       )}
-      {lecture ? (
-        <LectureView project={project.id} notes={briefs.length} busy={job !== null} reloadProject={reload} />
+      {list ? (
+        <LectureView project={project.id} notes={looseNotes(briefs)} busy={job !== null} reloadProject={reload} />
       ) : (
         !production && <SingleView project={project} />
       )}
-      {(!lecture || made) && (
+      {made && (
         <Section title="기획, 대본, 장면">
           {STAGES.map((s) => (
             <StageRow key={s.name} project={project} name={s.name} label={s.label} />

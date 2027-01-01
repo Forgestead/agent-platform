@@ -29,6 +29,8 @@ export interface VideoAsset {
   readonly id: number;
   readonly file: string;
   readonly status: string;
+  /** video 0.47.0 앞에는 없다 */
+  readonly groupId?: number | null;
 }
 export interface VideoProjectDetail {
   readonly project: VideoProject;
@@ -122,7 +124,8 @@ export interface Episode {
   readonly source?: 'NOTES' | 'SCRIPT';
   /** 사람이 넣은 완성 파일 */
   readonly ownVideo?: boolean;
-  readonly number: number;
+  /** 나눈 자료의 묶음. video 0.47.0 앞에는 없다 */
+  readonly groupId?: number | null;
   readonly title: string;
   readonly goal: string;
   readonly targetSec: number;
@@ -167,9 +170,20 @@ export interface LectureSettings {
   /** video 0.43.0 앞에는 없다 */
   readonly makeShorts?: boolean;
 }
+/** 자료를 한 번 넣은 것과 거기서 나눈 영상들 */
+export interface VideoGroup {
+  readonly id: number;
+  readonly name: string;
+  /** 나눈 영상을 만들지 사람이 정하기를 기다린다 */
+  readonly waiting: boolean;
+  readonly splitting: boolean;
+  readonly error: string | null;
+}
 export interface Lecture {
   readonly settings: LectureSettings;
   readonly episodes: readonly Episode[];
+  /** video 0.47.0 앞에는 없다 */
+  readonly groups?: readonly VideoGroup[];
 }
 export interface StageView {
   readonly versions: readonly {
@@ -197,7 +211,8 @@ const JOB_KINDS: Readonly<Record<string, string>> = {
   SCRIPT: '대본',
   SCENES: '장면',
   REVISE: '피드백 반영',
-  TOPICS: '주제 나누기',
+  TOPICS: '영상으로 나누기',
+  NAMES: '재생목록 이름 추천',
   EPISODE: '영상 대본',
   RENDER: '영상 생성',
   UPLOAD: '유튜브 업로드',
@@ -299,12 +314,9 @@ export function episodeActions(e: Episode, youtube: boolean): readonly EpisodeAc
   return out;
 }
 
-/** 대본으로 만든 영상은 편 번호가 없고, 다시 쓰는 것은 화면 구성이다 */
+/** 승인한 대본으로 만든 영상은 다시 쓰는 것이 화면 구성이다 */
 export const isSingle = (e: Episode): boolean => e.source === 'SCRIPT';
-export const episodeTitle = (e: Episode): string => {
-  const title = e.ownVideo === true ? e.title : (e.visual?.title ?? e.title);
-  return isSingle(e) ? title : `${e.number}편: ${title}`;
-};
+export const episodeTitle = (e: Episode): string => (e.ownVideo === true ? e.title : (e.visual?.title ?? e.title));
 const SINGLE_LABELS: Readonly<Partial<Record<string, string>>> = {
   PLANNED: '제작 전',
   WRITING: '화면 구성 중',
@@ -365,15 +377,30 @@ export const productionWaiting = (p: VideoProject): boolean =>
   p.production === null && p.closed !== true && p.stages.SCRIPT?.status === 'APPROVED' && p.lecture?.episodes === 0;
 
 export const topicsWaiting = (l: Lecture): boolean =>
-  l.settings.approveTopics && l.episodes.some((e) => !isSingle(e) && e.status === 'PLANNED') && !l.episodes.some(episodeBusy);
+  l.groups !== undefined
+    ? l.groups.some((g) => g.waiting && !g.splitting)
+    : l.settings.approveTopics && l.episodes.some((e) => !isSingle(e) && e.status === 'PLANNED') && !l.episodes.some(episodeBusy);
 
-/** 주제를 (다시) 나눌 수 없는 이유. 되면 null */
+/** 묶음 없이 올려 둔 노트의 수. video 0.47.0 앞에는 묶음이 없어 모두 센다 */
+export const looseNotes = (briefs: VideoProjectDetail['briefs']): number => briefs.filter((b) => b.groupId == null).length;
+
+/** 묶음마다 나눈 영상 목록. 묶음이 없는 영상은 끝에 이름 없이 둔다 */
+export function grouped(l: Lecture): readonly { readonly group: VideoGroup | null; readonly list: readonly Episode[] }[] {
+  const groups = l.groups ?? [];
+  const rest = l.episodes.filter((e) => !groups.some((g) => g.id === e.groupId));
+  return [
+    ...groups.map((group) => ({ group, list: l.episodes.filter((e) => e.groupId === group.id) })),
+    ...(rest.length > 0 ? [{ group: null, list: rest }] : []),
+  ];
+}
+
+/** 노트를 영상으로 나눌 수 없는 이유. 되면 null */
 export function splitBlocked(l: Lecture, notes: number, busy: boolean): string | null {
   if (notes === 0) {
-    return '정리 노트를 먼저 올리세요.';
+    return '노트를 먼저 업로드하세요.';
   }
   if (busy || l.episodes.some(episodeBusy)) {
     return '작업이 끝난 뒤 할 수 있습니다.';
   }
-  return l.episodes.some((e) => e.visual !== null) ? '대본을 쓴 편이 있어 다시 나눌 수 없습니다.' : null;
+  return l.groups === undefined && l.episodes.some((e) => e.visual !== null) ? '대본을 만든 영상이 있어 다시 나눌 수 없습니다.' : null;
 }
