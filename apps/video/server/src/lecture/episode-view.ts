@@ -7,6 +7,7 @@ import type { PublishKit, PublishKitView } from '../api/publish-kit.ts';
 import { countChars } from '../api/reading.ts';
 import type { ReviewView } from '../api/review.ts';
 import type { Short, ShortView } from '../api/short.ts';
+import type { Story, StoryView } from '../api/story.ts';
 import type { EpisodeVisual } from '../api/visual.ts';
 import type { EpisodeRow, ProjectRow } from '../db/schema.ts';
 import type { CoverInfo } from '../render/page.ts';
@@ -105,6 +106,8 @@ export function episodeView(
     status: row.status,
     uploadWaiting,
     error: row.error,
+    story: row.story === null ? null : storyView(row.story),
+    experience: row.experience,
     visual: row.visual ?? null,
     check: row.ownFile === null ? check : null,
     review: row.ownFile === null && review !== null ? withUrls(review, file) : null,
@@ -131,6 +134,10 @@ export function episodeView(
           },
     createdAt: row.createdAt.getTime(),
   };
+}
+
+function storyView({ parts: _, ...story }: Story): StoryView {
+  return story;
 }
 
 function shortView({ state, error, use, video }: Short, file: (name: string) => string): ShortView {

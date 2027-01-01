@@ -10,6 +10,7 @@ import { onLink } from '../../lib/router.ts';
 import { confirmAsk } from '../../ui/confirm.tsx';
 import { Plan } from '../../ui/icons.tsx';
 import { toastError } from '../../ui/toast.tsx';
+import { Experience } from './Experience.tsx';
 import { SettingsCard } from './SettingsCard.tsx';
 
 /** 강의 ①: 정리 노트를 주제별 편으로 나누고, 승인을 켰으면 나눈 것을 보고 승인한다. */
@@ -95,6 +96,7 @@ export function Topics({
                   <b>{e.title}</b>
                   <p className="hint">{e.goal}</p>
                   {e.covers.length > 0 && <p className="hint">다루는 내용: {e.covers.join(', ')}</p>}
+                  {e.visual === null && <Experience ep={e} />}
                 </div>
                 <span className="hint nowrap">목표 {seconds(e.targetSec)}</span>
               </li>
@@ -109,8 +111,9 @@ export function Topics({
           </div>
           <b>정리 노트로 강의 영상을 만듭니다</b>
           <ol>
-            <li>「주제 나누기」를 누르면 Claude가 노트를 5분 안팎의 영상으로 나눕니다.</li>
-            <li>편마다 대본과 화면을 만들고, AI 음성을 입혀 유튜브에 비공개로 업로드합니다.</li>
+            <li>「주제 나누기」를 누르면 Claude가 노트에서 사람들이 궁금해할 질문을 찾아 5분 안팎의 영상으로 나눕니다.</li>
+            <li>편마다 질문, 반전, 결론을 먼저 정하고 시청자 입장에서 지루한 곳을 고친 뒤 대본과 화면을 만듭니다.</li>
+            <li>AI 음성을 입혀 유튜브에 비공개로 업로드합니다.</li>
             <li>중간에 확인하고 싶으면 아래 「진행 설정」에서 승인 단계를 활성화합니다.</li>
           </ol>
         </div>

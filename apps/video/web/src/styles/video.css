@@ -489,6 +489,11 @@ dialog.prompter::backdrop { background: #000; }
 .lec-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .lec-ep .hint { margin: 0; }
 .lec-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--muted); }
+.lec-story { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 10px 0; font-size: 13px; line-height: 1.6; }
+.lec-story dt { color: var(--muted); } .lec-story dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.lec-exp { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin-top: 4px; }
+.lec-exp-edit { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.lec-exp-edit .row { gap: 6px; }
 .lec-yt-line { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; font-size: 13px; }
 .chk { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 10px 0; }
 .card > .chk { margin: 0; }

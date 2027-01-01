@@ -21,8 +21,10 @@ import { ReviewBody } from '../../review/ReviewCard.tsx';
 import { confirmAsk } from '../../ui/confirm.tsx';
 import { toast, toastError } from '../../ui/toast.tsx';
 import { OwnVideoButton } from '../finish/OwnVideo.tsx';
+import { Experience } from './Experience.tsx';
 import { Performance } from './Performance.tsx';
 import { ScheduleForm } from './Schedule.tsx';
+import { StoryBody } from './Story.tsx';
 import { askPrivacy, askRemove, YouTubeEdit } from './YouTubeEdit.tsx';
 
 const STATUS_CLASS: Readonly<Record<EpisodeView['status'], string>> = {
@@ -117,6 +119,7 @@ export function EpisodeCard({
         {ep.videoSec !== null && <span>영상 {seconds(Math.round(ep.videoSec))}</span>}
         {!upload && !single && ep.covers.length > 0 && <span>다루는 내용: {ep.covers.join(', ')}</span>}
       </div>
+      {!upload && !single && !ep.ownVideo && <Experience ep={ep} />}
       {ep.error !== null && ep.status === 'FAILED' && (
         <div className="callout err ep-failed">
           <span>{ep.error}</span>
@@ -159,6 +162,7 @@ export function EpisodeCard({
           <span className="hint">{statsLine(stats)}</span>
         </div>
       )}
+      {!upload && !ep.ownVideo && ep.story !== null && <StoryBody story={ep.story} />}
       {!upload && !single && !ep.ownVideo && ep.visual !== null && (
         <CheckBody
           key={ep.check?.id ?? 0}

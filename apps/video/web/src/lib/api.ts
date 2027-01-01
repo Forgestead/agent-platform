@@ -276,6 +276,7 @@ export const api = {
   splitTopics: (id: number) => call<JobView>('POST', `/api/projects/${id}/lecture/topics`),
   writeAll: (id: number) => call<JobView[]>('POST', `/api/projects/${id}/lecture/write`),
   writeEpisode: (episodeId: number) => call<JobView>('POST', `/api/episodes/${episodeId}/write`),
+  setExperience: (episodeId: number, text: string) => call<EpisodeView>('PUT', `/api/episodes/${episodeId}/experience`, { text }),
   checkEpisode: (episodeId: number) => call<JobView>('POST', `/api/episodes/${episodeId}/check`),
   /** 내용 검증의 지적(차례 번호)을 반영해 대본과 화면을 다시 쓴다. */
   fixEpisode: (episodeId: number, findings: readonly number[]) => call<JobView>('POST', `/api/episodes/${episodeId}/fix`, { findings }),

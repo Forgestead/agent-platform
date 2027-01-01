@@ -62,6 +62,9 @@ cd server && bun run lint && cd ../web && bun run lint  # 포맷, 린트(core li
 - 내용 검증(`CHECK`, `src/check/`)은 대본을 쓴 세션을 잇지 않는 새 세션이고 읽기 도구와 `save_check` 만 쓴다. 근거는 사람이
   넣은 설명, 자료, 답뿐이다(에이전트가 쓴 기획과 자료 분석은 근거가 아니다). 옮긴 글이 대본에 없으면 도구가 거절한다.
   기록은 지금 내용에 대한 것 하나다: 편의 내용이 바뀌면 지운다. 검증 뒤의 진행은 `EpisodeChecks.afterCheck` 가 정한다.
+- 이야기(`episode.story`, `src/lecture/story-writer.ts`)는 노트로 쓰는 편의 `EPISODE` 작업 안에서 화면보다 먼저 짠다. 시청자 점검은 새 세션이고
+  노트, 읽기 도구, 짠 사람의 의도(질문, 반전, 결론)를 주지 않는다. 주면 처음 보는 사람이 아니게 된다. 점검이 실패해도 대본은 이어 간다. 사람이
+  적은 경험(`episode.experience`)은 내용 검증의 근거다.
 - 영상 검증(`REVIEW`, `src/review/`)은 렌더 앞에서 돈다. 정지 화면은 영상과 같은 쪽을 찍고(`src/render/inspect.ts`), 잴 수 있는 것은
   프로그램이 재고, 나머지를 새 세션이 `Read` 로 본다. 본 장면을 모두 적지 않으면 도구가 거절한다. 지적을 반영하는 작업은
   지적한 장면만 바꿀 수 있고 내레이션은 바꾸지 못한다(`repairProblems`). 저절로 반영하는 것은 `REVIEW_FIXES_MAX` 번까지다.

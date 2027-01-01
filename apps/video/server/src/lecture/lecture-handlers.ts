@@ -9,6 +9,7 @@ import type { Job } from '@forgestead/agent-core/jobs/schema.ts';
 import type { CheckFinding } from '../api/check.ts';
 import { CHARS_PER_SECOND } from '../api/reading.ts';
 import { type ReviewFinding, SEEN_KINDS } from '../api/review.ts';
+import type { Story } from '../api/story.ts';
 import type { AssetService } from '../asset/asset-service.ts';
 import type { AppConfig } from '../config/config.ts';
 import type { EpisodeRow } from '../db/schema.ts';
@@ -27,6 +28,8 @@ import type { EpisodeJobInput, EpisodeService } from './episode-service.ts';
 import { coverOf, episodeDir } from './episode-view.ts';
 import { episodePrompt, fixPrompt, type LecturePromptContext, lectureSystemAppend, topicsPrompt } from './lecture-prompt.ts';
 import { scriptEpisodePrompt, scriptSystemAppend } from './script-prompt.ts';
+import { STORY_GUIDE } from './story-prompt.ts';
+import { writeStory } from './story-writer.ts';
 
 /** 렌더링(시험은 가짜를 넘긴다: 브라우저와 ffmpeg 를 띄우지 않게). */
 export type RenderEpisode = (options: RenderOptions) => Promise<RenderResult>;
@@ -157,14 +160,31 @@ async function topicsJob(deps: LectureHandlerDeps, job: Job, ctx: JobContext): P
   return { episodes: after.length, text };
 }
 
-function promptOf(row: EpisodeRow, fix: readonly CheckFinding[], repair: readonly ReviewFinding[]): string {
+function promptOf(row: EpisodeRow, fix: readonly CheckFinding[], repair: readonly ReviewFinding[], story: Story | null): string {
   if (row.visual !== null && repair.length > 0) {
     return repairPrompt(row, row.visual, episodeDir(row.number).replaceAll('\\', '/'), repair);
   }
   if (row.source === 'SCRIPT') {
     return scriptEpisodePrompt(row);
   }
-  return row.visual !== null && fix.length > 0 ? fixPrompt(row, row.visual, fix) : episodePrompt(row);
+  return row.visual !== null && fix.length > 0 ? fixPrompt(row, row.visual, fix) : episodePrompt(row, story);
+}
+
+/** 노트로 새로 쓰는 편의 이야기. 짜 둔 이야기로 아직 대본을 쓰지 못했으면(앞 작업이 실패했다) 그것을 쓴다. */
+async function storyOf(deps: LectureHandlerDeps, row: EpisodeRow, ctx: JobContext): Promise<Story> {
+  if (row.story !== null && row.visual === null) {
+    return row.story;
+  }
+  const context = promptContext(deps, row.projectId);
+  await deps.performance.refresh();
+  return writeStory({
+    row,
+    ctx,
+    runClaude: deps.runClaude,
+    charsPerSec: context.charsPerSec,
+    append: [lectureSystemAppend(context, false), STORY_GUIDE, performanceBlock(deps.performance.list()).join('\n')].join('\n\n').trimEnd(),
+    base: { cwd: deps.projects.dirOf(row.projectId), model: deps.config.model, effort: deps.config.effort },
+  });
 }
 
 async function episodeJob(deps: LectureHandlerDeps, job: Job, ctx: JobContext): Promise<unknown> {
@@ -173,16 +193,24 @@ async function episodeJob(deps: LectureHandlerDeps, job: Job, ctx: JobContext): 
   const before = row.visual;
   const script = row.source === 'SCRIPT';
   const append = script ? scriptAppend(deps, row.projectId) : lectureSystemAppend(promptContext(deps, row.projectId), true);
+  const story = script || fix.length + repair.length > 0 ? null : await storyOf(deps, row, ctx);
+  if (story !== null && before === null) {
+    deps.episodes.saveStory(episodeId, story);
+  }
   const previews = join(deps.projects.dirOf(row.projectId), previewDir(row));
   let text: string;
   try {
-    text = await runLecture(deps, job, ctx, 'EPISODE', episodeId, promptOf(row, fix, repair), append);
+    text = await runLecture(deps, job, ctx, 'EPISODE', episodeId, promptOf(row, fix, repair, story), append);
   } finally {
     await rm(previews, { recursive: true, force: true });
   }
   const saved = deps.episodes.get(episodeId);
   if (saved.visual === null || saved.visual === before || saved.status !== 'WRITTEN') {
     throw new Error('Claude 가 save_episode_visual 로 화면 설계를 남기지 않고 끝났습니다.');
+  }
+  if (story !== null && before !== null) {
+    // 대본을 다 쓰기 전에는 앞 대본의 이야기를 남겨 둔다
+    deps.episodes.saveStory(episodeId, story);
   }
   deps.episodes.afterWrite(episodeId, { fix, repair, approved });
   return { episodeId, text };

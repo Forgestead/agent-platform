@@ -2,6 +2,7 @@ import type { CheckView } from './check.ts';
 import type { PublishKitView } from './publish-kit.ts';
 import type { ReviewView } from './review.ts';
 import type { ShortView } from './short.ts';
+import type { StoryView } from './story.ts';
 import type { EpisodeVisual } from './visual.ts';
 
 /**
@@ -141,6 +142,10 @@ export interface EpisodeView extends EpisodeTopic {
   /** 업로드 작업이 아직 시작하지 않고 줄에서 기다린다(`UPLOADING` 일 때만 참이 된다). */
   readonly uploadWaiting: boolean;
   readonly error: string | null;
+  /** 대본보다 먼저 짠 이야기. 짜기 전이거나 대본으로 만든 편이면 null. */
+  readonly story: StoryView | null;
+  /** 사람이 적은 자기 경험. 다음에 대본을 쓸 때 쓴다. */
+  readonly experience: string | null;
   readonly visual: EpisodeVisual | null;
   /** 지금 대본의 내용 검증. 검증하지 않았거나 완성 파일을 넣은 편이면 null. */
   readonly check: CheckView | null;

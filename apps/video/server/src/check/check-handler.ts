@@ -43,6 +43,7 @@ async function checkJob(deps: CheckHandlerDeps, job: Job, ctx: JobContext): Prom
     'versionId' in input ? deps.stages.current(projectId, 'PLAN') : null,
     what,
     items,
+    'episodeId' in input ? deps.episodes.get(input.episodeId).experience : null,
   );
   const run = await deps.runClaude(
     checkRequest({
