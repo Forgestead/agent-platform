@@ -98,8 +98,9 @@ function newestOf(dirs: readonly string[]): number | null {
 /** 파일을 알아보는 글(장치·번호·크기·고친 시각). 못 읽으면 null. */
 export function fileId(path: string): string | null {
   try {
-    const s = statSync(path);
-    return `${s.dev}:${s.ino}:${s.size}:${s.mtimeMs}`;
+    // NTFS 의 파일 번호는 number 로 읽으면 끝자리가 뭉개져, 바로 옆 번호의 새 파일을 같은 파일로 본다
+    const s = statSync(path, { bigint: true });
+    return `${s.dev}:${s.ino}:${s.size}:${s.mtimeNs}`;
   } catch {
     return null;
   }
