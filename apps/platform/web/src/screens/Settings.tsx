@@ -7,7 +7,7 @@ import { claudeBadge } from '../lib/overview.ts';
 import { current, setTheme, type Theme } from '../lib/theme.ts';
 import { usePolled } from '../lib/use-polled.ts';
 import { Empty, RefreshButton } from '../ui/bits.tsx';
-import { NewShell, UpdateCheck } from '../ui/updates.tsx';
+import { NewShell } from '../ui/updates.tsx';
 import { useAction } from '../ui/use-action.ts';
 import { Agents } from './Agents.tsx';
 import { PaceSettings } from './Pace.tsx';
@@ -56,13 +56,7 @@ export function Settings({ view, now }: { readonly view: OverviewView; readonly 
       {tab === 'common' ? (
         <Common view={view} version={updates.value?.shell.version ?? null} />
       ) : tab === 'platforms' ? (
-        <Group
-          title="플랫폼"
-          sub="활성화한 플랫폼은 Forgestead와 함께 시작됩니다."
-          tools={updates.value === null ? null : <UpdateCheck view={updates.value} reload={updates.reload} now={now} />}
-        >
-          <Platforms view={view} updates={updates.value} reload={updates.reload} />
-        </Group>
+        <Platforms view={view} updates={updates.value} reload={updates.reload} now={now} />
       ) : tab === 'agents' ? (
         <Agents />
       ) : (
@@ -89,19 +83,17 @@ function Common({ view, version }: { readonly view: OverviewView; readonly versi
 interface GroupProps {
   readonly title: string;
   readonly sub: string;
-  readonly tools?: ReactNode;
   readonly children: ReactNode;
 }
 
 /** 탭 하나의 내용. 이름은 탭에 있어 다시 적지 않는다. */
-function Group({ title, sub, tools, children }: GroupProps) {
+function Group({ title, sub, children }: GroupProps) {
   return (
     <section className="group narrow" aria-label={title}>
       <header className="head">
         <div>
           <p className="sub">{sub}</p>
         </div>
-        {tools}
       </header>
       {children}
     </section>

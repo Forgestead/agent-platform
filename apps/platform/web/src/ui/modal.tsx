@@ -1,3 +1,5 @@
+import '../styles/modal.css';
+
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 
 interface ModalProps {
@@ -6,18 +8,35 @@ interface ModalProps {
   readonly dirty: boolean;
   readonly onClose: () => void;
   readonly side: ReactNode;
-  /** 왼쪽 면의 색 */
+  /** 창의 색. 왼쪽 면의 바탕은 `--tint` 다 */
   readonly tint: CSSProperties;
   readonly wide?: boolean;
+  readonly className?: string;
   readonly children: ReactNode;
   /** 아래 왼쪽의 삭제 */
   readonly danger?: { readonly label: string; readonly run: () => void };
   readonly cancel?: string;
-  readonly ok: { readonly label: string; readonly run: () => void };
+  /** 아래 줄에 적을 것(삭제하면 어떻게 되는지) */
+  readonly note?: string | undefined;
+  /** 없으면 닫기만 있다 */
+  readonly ok?: { readonly label: string; readonly run: () => void };
 }
 
 /** 가운데에 뜨는 설정 창. 왼쪽은 지금 모습, 오른쪽은 고르는 것이다. */
-export function Modal({ label, dirty, onClose, side, tint, wide = false, children, danger, cancel = '취소', ok }: ModalProps) {
+export function Modal({
+  label,
+  dirty,
+  onClose,
+  side,
+  tint,
+  wide = false,
+  className = '',
+  children,
+  danger,
+  cancel = '취소',
+  note,
+  ok,
+}: ModalProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const downOn = useRef<EventTarget | null>(null);
   const [asking, setAsking] = useState(false);
@@ -30,7 +49,8 @@ export function Modal({ label, dirty, onClose, side, tint, wide = false, childre
   return (
     <dialog
       ref={dialog}
-      className={`agent-dlg ${wide ? 'wide' : ''}`}
+      className={`agent-dlg ${wide ? 'wide' : ''} ${className}`}
+      style={tint}
       aria-label={label}
       onCancel={(e) => {
         e.preventDefault();
@@ -46,9 +66,7 @@ export function Modal({ label, dirty, onClose, side, tint, wide = false, childre
       }}
     >
       <div className="sheet">
-        <div className="look" style={tint}>
-          {side}
-        </div>
+        <div className="look">{side}</div>
         <div className="form">
           <div className="body">{children}</div>
           {asking && dirty ? (
@@ -68,13 +86,15 @@ export function Modal({ label, dirty, onClose, side, tint, wide = false, childre
                   {danger.label}
                 </button>
               )}
-              <span className="ask" />
+              <span className="ask">{note}</span>
               <button type="button" className="btn" onClick={onClose}>
                 {cancel}
               </button>
-              <button type="button" className="btn primary" onClick={ok.run}>
-                {ok.label}
-              </button>
+              {ok === undefined ? null : (
+                <button type="button" className="btn primary" onClick={ok.run}>
+                  {ok.label}
+                </button>
+              )}
             </footer>
           )}
         </div>

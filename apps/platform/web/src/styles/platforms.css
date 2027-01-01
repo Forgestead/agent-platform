@@ -1,0 +1,51 @@
+/* 설정 > 플랫폼: 위는 Forgestead 에 연결된 플랫폼, 아래는 설치할 수 있는 플랫폼 */
+main:has(.market) { max-width: none; min-height: 100dvh; display: flex; flex-direction: column; padding: 0; }
+main:has(.market) .set-head { margin: 0; padding: 28px 32px 0; } main:has(.market) > .callout { margin: 14px 32px 0; }
+.market { flex: 1; display: flex; flex-direction: column; }
+
+/* 플랫폼의 포인트 색(`--c`)과, 아이콘의 바탕에 쓰는 채도를 낮춘 두 색 */
+.mod { --c: var(--c-dark, var(--muted)); --c1: color-mix(in srgb, var(--c-dark, #868ea4) 70%, #b9bccb); --c2: color-mix(in srgb, var(--c-light, #646c80) 72%, #272d46); --line-c: var(--c1); }
+.mod.idle { --line-c: var(--muted); }
+
+.linked { padding: 12px 32px 44px; } .linked > header { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; min-height: 36px; margin-bottom: 20px; } .linked > header .sub { flex: 1 1 240px; margin: 0; } .linked .err-text { margin: 0; }
+.board { display: grid; grid-template-columns: minmax(0, 350px) 120px 136px 120px minmax(0, 350px); justify-content: center; align-items: center; }
+.linked .note { margin-top: 24px; text-align: center; font-size: 13px; color: var(--muted); }
+.core { width: 136px; height: 136px; padding: 11px; border: 1px solid color-mix(in srgb, var(--text) 22%, transparent); border-radius: 50%; }
+.core svg { display: block; border-radius: 50%; background: linear-gradient(150deg, #66709a, #20263f 78%); box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 14px 26px -14px rgba(20,24,50,.7); }
+.core path { fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; } .core .arc { stroke-width: 1; stroke-opacity: .16; }
+.wires { display: block; overflow: visible; } .wires path { fill: none; stroke: var(--line-c); stroke-width: 1.5; } .wires circle { fill: var(--line-c); } .wires .idle path { stroke-dasharray: 4 5; }
+
+/* 높이와 간격을 바꾸면 lib/platforms.ts 의 ROW 도 바꾼다 */
+.board .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.node { position: relative; height: 92px; display: flex; align-items: center; gap: 12px; padding-right: 18px; overflow: hidden; border: 1px solid var(--line); border-radius: 22px; background: var(--surface); box-shadow: 0 14px 28px -24px rgba(20,24,50,.55); }
+.node .main { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: 14px; padding: 0 0 0 20px; border: 0; border-radius: 22px; background: none; color: inherit; text-align: left; }
+.node .main:focus-visible { outline-offset: -3px; } .node .t { color: var(--text); font-size: 15.5px; font-weight: 700; letter-spacing: -.02em; } .node .main:hover .t { color: var(--accent); }
+.node .m { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; } .node .bad { color: color-mix(in srgb, var(--err) 75%, var(--text)); }
+.node.idle .tile { filter: grayscale(1); opacity: .5; } .node .btn { flex: none; }
+.node progress { position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; border: 0; appearance: none; background: var(--surface2); } .node progress::-webkit-progress-bar { background: var(--surface2); } .node progress::-webkit-progress-value { background: var(--c1); } .node progress::-moz-progress-bar { background: var(--c1); }
+.market .btn.soft { border-color: transparent; border-radius: 999px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: color-mix(in srgb, var(--accent) 80%, var(--text)); }
+
+.tile { position: relative; flex: none; display: grid; place-items: center; color: #fff; background: linear-gradient(150deg, var(--c1), var(--c2) 82%); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 10px 16px -10px var(--c2); transition: filter .15s, opacity .15s; }
+.tile .ic { stroke-width: 1.6; } .tile.size-s { width: 30px; height: 30px; border-radius: 9px; } .tile.size-m { width: 50px; height: 50px; border-radius: 15px; } .tile.size-l { width: 64px; height: 64px; border-radius: 19px; } .tile.size-xl { width: 96px; height: 96px; border-radius: 28px; }
+.rings { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; } .rings circle { fill: none; stroke: var(--c1); stroke-opacity: .24; }
+
+.shop { flex: 1; padding: 26px 32px 48px; background: var(--surface); border-top: 1px solid var(--line); }
+.shop > header { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; min-height: 42px; margin-bottom: 20px; } .shop h2 { flex: 1 1 160px; font-size: 17px; font-weight: 700; letter-spacing: -.02em; }
+.seek { flex: 0 1 320px; display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 16px; border: 1px solid transparent; border-radius: 21px; background: var(--surface2); color: var(--muted); } .seek:focus-within { border-color: var(--accent); } .seek .ic { flex: none; }
+.seek input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; } .seek input::placeholder { color: var(--muted); opacity: 1; }
+.shop .none { padding: 36px 20px; text-align: center; color: var(--muted); }
+.goods { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px; }
+.good { display: flex; flex-direction: column; max-width: 400px; overflow: hidden; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); transition: transform .18s, box-shadow .18s; } .good:hover { transform: translateY(-2px); box-shadow: 0 18px 36px -24px rgba(20,24,50,.5); }
+.cover { position: relative; height: 128px; display: grid; place-items: center; padding: 0; overflow: hidden; border: 0; background: color-mix(in srgb, var(--c1) 13%, var(--surface)); } .cover:focus-visible { outline-offset: -3px; }
+.good .txt { flex: 1; display: flex; flex-direction: column; padding: 16px 18px; } .good h3 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -.02em; } .good p { margin: 4px 0 0; font-size: 13.5px; line-height: 1.55; color: var(--text2); } .good p.err-text { color: color-mix(in srgb, var(--err) 75%, var(--text)); }
+.good .end { display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 16px; } .good .end .m { flex: 1; min-width: 0; } .good .btn { padding: 0 18px; border-radius: 18px; }
+
+/* 플랫폼의 창 */
+.agent-dlg.platform-dlg { --tint: var(--c1); width: min(820px, calc(100vw - 32px)); height: fit-content; max-height: calc(100dvh - 48px); } .platform-dlg .sheet { min-height: 480px; max-height: calc(100dvh - 48px); }
+.platform-dlg .look { position: relative; width: 270px; justify-content: flex-start; gap: 4px; overflow: hidden; } .platform-dlg .emblem { position: relative; display: grid; margin: 34px 0 40px; } .platform-dlg :is(h2, .look .m) { position: relative; } .platform-dlg h2 { font-size: 22px; font-weight: 700; letter-spacing: -.025em; } .platform-dlg .look .m { font-size: 13px; }
+.platform-dlg h3 { margin: 0 0 10px; font-size: 13.5px; font-weight: 700; } .platform-dlg .about { font-size: 14.5px; line-height: 1.7; color: var(--text2); } .platform-dlg .err-text { margin: 0; } .platform-dlg .ask { color: var(--text2); font-size: 13px; }
+.does, .links { display: grid; gap: 9px; color: var(--text2); } .does li { position: relative; padding-left: 16px; } .does li::before { content: ""; position: absolute; left: 0; top: .6em; width: 6px; height: 6px; border-radius: 50%; background: var(--c1); } .links li { display: flex; align-items: center; gap: 12px; }
+
+@media (max-width: 1060px) { .board { grid-template-columns: minmax(0, 460px); gap: 16px; } .wires { display: none; } .core { order: -1; justify-self: center; } .board .col:empty { display: none; } }
+@media (max-width: 820px) { main:has(.market) .set-head { padding: 18px 14px 0; } main:has(.market) > .callout { margin: 14px 14px 0; } .linked { padding: 12px 14px 32px; } .shop { padding: 22px 14px 40px; } .good { max-width: none; } .platform-dlg .look { width: 100%; padding-bottom: 20px; } .platform-dlg .emblem { margin: 14px 0 24px; } }
+@media (prefers-reduced-motion: reduce) { .good:hover { transform: none; } }
