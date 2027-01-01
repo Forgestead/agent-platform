@@ -180,16 +180,17 @@ describe('실행 시간·무응답 상한', () => {
   });
 
   test('메시지가 계속 오면 무응답이 아니다', async () => {
+    // 다 합치면 상한을 넘고, 메시지 사이는 상한보다 훨씬 짧다. 느린 CI 러너가 잠깐 멈춰도 무응답으로 세지 않을 만큼 벌려 둔다.
     const fake = fakeClaude(async function* (call) {
       const child = call.spawn();
-      for (let i = 0; i < 8; i++) {
-        await wait(12);
+      for (let i = 0; i < 10; i++) {
+        await wait(40);
         yield { type: 'system', subtype: 'thinking_tokens' };
       }
       yield result();
       child.exit(0);
     });
-    expect((await runClaude(request({ idleTimeoutMs: 40 }), fake.deps)).text).toBe('끝났습니다.');
+    expect((await runClaude(request({ idleTimeoutMs: 300 }), fake.deps)).text).toBe('끝났습니다.');
   });
 
   test('상한 0 은 끔(전체·무응답)', async () => {
