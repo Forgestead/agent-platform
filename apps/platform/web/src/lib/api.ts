@@ -1,3 +1,4 @@
+import type { AgentsView, HarnessView } from '@api/agents.ts';
 import type { ClaudeView } from '@api/claude.ts';
 import type { MobileStatus, PairingStarted, SettingsPatch, TailscaleResult, TailscaleView } from '@api/mobile.ts';
 import type { PaceRules, PaceView } from '@api/pace.ts';
@@ -33,6 +34,11 @@ export const api = {
   pace: {
     view: () => send<PaceView>('GET', '/api/pace'),
     set: (rules: PaceRules) => send<PaceView>('PUT', '/api/pace', rules),
+  },
+  agents: {
+    view: () => send<AgentsView>('GET', '/api/agents'),
+    save: (next: AgentsView) => send<AgentsView>('PUT', '/api/agents', next),
+    harness: () => send<HarnessView>('GET', '/api/harness'),
   },
   updates: {
     view: () => send<UpdatesView>('GET', '/api/updates'),

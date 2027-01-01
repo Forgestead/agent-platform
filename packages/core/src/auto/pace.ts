@@ -6,7 +6,6 @@
  * - HTTP 로 받지 않는 까닭: 플랫폼의 상태를 바꾸는 요청은 화면에서 온 것만 받는다. 알림 폴더는 플랫폼의 Claude 세션이 읽거나
  *   쓰지 못하게 막아 둔 자리다.
  */
-import { closeSync, constants, fstatSync, openSync, readSync } from 'node:fs';
 import { uptime } from 'node:os';
 import { join } from 'node:path';
 
@@ -15,6 +14,7 @@ import type { PlatformId } from '../api/peers.ts';
 import { log } from '../log.ts';
 import { pidAlive, runDirUsable, writeFileAtomic } from '../platform/peer-file.ts';
 import { repeat } from '../platform/schedule.ts';
+import { readSmallJson } from '../platform/small-json.ts';
 
 export type PaceHolds = Partial<Record<PlatformId, PaceHold>>;
 
@@ -49,7 +49,7 @@ export function readPace(id: PlatformId, runDir: string, seams: PaceSeams = {}):
   if (!runDirUsable(runDir)) {
     return null;
   }
-  const raw = readSmall(paceFile(runDir));
+  const raw = readSmallJson(paceFile(runDir), MAX_BYTES);
   if (!isRecord(raw) || typeof raw.pid !== 'number' || typeof raw.at !== 'number' || !isRecord(raw.holds)) {
     return null;
   }
@@ -98,26 +98,6 @@ export function autoGate(id: PlatformId, peers: { readonly enabled: boolean; rea
       );
     },
   };
-}
-
-/** 링크를 따라가지 않고, 상한 이하의 보통 파일만 JSON 으로 읽는다. 아니면 null. */
-function readSmall(file: string): unknown {
-  let fd: number | null = null;
-  try {
-    fd = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
-    const stat = fstatSync(fd);
-    if (!stat.isFile() || stat.size > MAX_BYTES) {
-      return null;
-    }
-    const buffer = Buffer.alloc(MAX_BYTES);
-    return JSON.parse(buffer.toString('utf8', 0, readSync(fd, buffer, 0, buffer.length, 0))) as unknown;
-  } catch {
-    return null;
-  } finally {
-    if (fd !== null) {
-      closeSync(fd);
-    }
-  }
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {

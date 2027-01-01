@@ -11,6 +11,8 @@ import { log, startFileLog } from '@forgestead/agent-core/log.ts';
 import { peerOptionsFromEnv } from '@forgestead/agent-core/platform/peers.ts';
 
 import pkg from '../package.json' with { type: 'json' };
+import { AgentStore } from './agents/agent-store.ts';
+import { harness } from './agents/harness.ts';
 import { Claude, claudeDeps } from './claude.ts';
 import { ConfigError, ENV_KEYS, loadConfig } from './config.ts';
 import { createHandler } from './http/app.ts';
@@ -66,6 +68,7 @@ async function main(): Promise<void> {
   });
   const manifests = new Manifests();
   const pacer = new Pacer({ home: config.home, runDir: peers.runDir, settings, list: () => supervisor.list() });
+  const agents = new AgentStore(config.home, peers.runDir);
   const mobile = startMobile({
     home: config.home,
     port: config.phonePort,
@@ -84,6 +87,8 @@ async function main(): Promise<void> {
       search: new Search(() => supervisor.list(), manifests),
       receivers: (kind) => receivers(supervisor.list(), manifests, kind),
       pacer,
+      agents,
+      harness: () => harness(supervisor.list(), manifests),
       claude: new Claude(claudeDeps(config.claudeExecutable)),
       mobile: mobile.manage,
       installer,
@@ -96,6 +101,7 @@ async function main(): Promise<void> {
       { name: '설치', run: () => installer.close() },
       { name: '사용량 배분', run: () => pacer.close() },
       { name: '플랫폼', run: () => supervisor.close() },
+      { name: '에이전트와 팀', run: () => agents.flush() },
       { name: '설정', run: () => settings.flush() },
       { name: '알림', run: () => notices.flush() },
       { name: '서버', run: () => listener.server.stop(true) },
@@ -112,6 +118,7 @@ async function main(): Promise<void> {
   log.info(`Forgestead ${pkg.version}: http://127.0.0.1:${listener.port}/ (홈: ${config.home}, 플랫폼: ${config.platformsDir})`);
   await installer.open();
   await pacer.open();
+  await agents.open();
   await supervisor.open();
 }
 

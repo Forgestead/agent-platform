@@ -43,6 +43,7 @@ export function manifest(version: string): Manifest {
     ],
     search: '이슈, 조사, 코드 대화',
     receives: ['issue'],
+    harness: true,
     phone: PHONE,
   };
 }

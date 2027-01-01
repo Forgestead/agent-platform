@@ -2,6 +2,7 @@
  * 받은 소개서와 상태를 점검한다. 틀은 다른 판의 플랫폼이 준 것을 읽으므로 모양을 믿지 않는다.
  * 모르는 칸은 버리지 않고 지나친다(플랫폼이 먼저 새 칸을 낼 수 있다). 플랫폼의 시험도 이 함수로 자기 응답을 본다.
  */
+import { HARNESS_MAX, HARNESS_TEXT_MAX, type HarnessCatalog } from './harness.ts';
 import { type Manifest, SHORTCUT_MAX, validPlatformId } from './manifest.ts';
 import { validPattern } from './phone.ts';
 import { HITS_MAX, type SearchResult, SNIPPET_MAX } from './search.ts';
@@ -44,6 +45,8 @@ const patterns: Check = (v) =>
 
 const names: Check = (v) =>
   Array.isArray(v) && v.length <= 10 && v.every((x) => text(40)(x) === null) ? null : '이름의 목록이어야 합니다';
+
+const bool: Check = (v) => (typeof v === 'boolean' ? null : 'true 나 false 여야 합니다');
 
 /** 화면의 style 에 그대로 넣으므로 `#rrggbb` 만 받는다 */
 const color: Check = (v) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? null : '`#rrggbb` 꼴이어야 합니다');
@@ -88,6 +91,7 @@ export function parseManifest(v: unknown): Parsed<Manifest> {
     home: path,
     search: optional(text(100)),
     receives: optional(names),
+    harness: optional(bool),
   });
   const accent = isRec(v) && v.accent !== undefined ? fields(v.accent, 'accent', { dark: color, light: color }) : [];
   const shortcuts =
@@ -117,8 +121,6 @@ export const NEXT_MAX = 120;
 export const STEP_NAME_MAX = 12;
 
 const ITEM = { id: text(200), title: text(TITLE_MAX), href: path, at: time } as const;
-
-const bool: Check = (v) => (typeof v === 'boolean' ? null : 'true 나 false 여야 합니다');
 
 const steps: Check = (v) =>
   Array.isArray(v) && v.length <= STEP_MAX && v.every((s) => text(STEP_NAME_MAX)(s) === null)
@@ -199,4 +201,16 @@ export function parseSearch(v: unknown): Parsed<SearchResult> {
         })
       : []),
   ]);
+}
+
+/** 스킬과 MCP 의 목록(harness.ts) */
+export function parseHarness(v: unknown): Parsed<HarnessCatalog> {
+  const item = {
+    id: (id: unknown) =>
+      typeof id === 'string' && /^[a-z0-9][a-z0-9_-]{0,63}$/.test(id) ? null : '영문 소문자, 숫자, `-`, `_` 여야 합니다',
+    description: orNull(text(HARNESS_TEXT_MAX)),
+    enabled: bool,
+  };
+  const lists = isRec(v) ? [...list(v.skills, 'skills', HARNESS_MAX, item), ...list(v.mcp, 'mcp', HARNESS_MAX, item)] : [];
+  return result(v, [...fields(v, '', { contract }), ...lists]);
 }

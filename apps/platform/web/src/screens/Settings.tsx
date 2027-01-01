@@ -1,14 +1,15 @@
 import type { ClaudeState, ClaudeView } from '@api/claude.ts';
 import type { OverviewView } from '@api/overview.ts';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useState, useSyncExternalStore } from 'react';
 
 import { api } from '../lib/api.ts';
 import { claudeBadge } from '../lib/overview.ts';
 import { current, setTheme, type Theme } from '../lib/theme.ts';
 import { usePolled } from '../lib/use-polled.ts';
-import { Head, RefreshButton } from '../ui/bits.tsx';
+import { Empty, RefreshButton } from '../ui/bits.tsx';
 import { NewShell, UpdateCheck } from '../ui/updates.tsx';
 import { useAction } from '../ui/use-action.ts';
+import { Agents } from './Agents.tsx';
 import { PaceSettings } from './Pace.tsx';
 import { Platforms } from './Platforms.tsx';
 
@@ -16,30 +17,72 @@ const CLAUDE_EVERY_MS = 60_000;
 /** 설치와 업데이트가 얼마나 됐는지 보인다 */
 const UPDATES_EVERY_MS = 1_500;
 
-/** 플랫폼의 설치와 활성화, 그 아래에 플랫폼을 가리지 않는 설정과 정보. 플랫폼마다 다른 설정은 그 플랫폼의 화면에 있다. */
+const TABS = [
+  { id: 'common', label: '공통' },
+  { id: 'platforms', label: '플랫폼' },
+  { id: 'agents', label: '에이전트' },
+  { id: 'harness', label: '하네스' },
+] as const;
+type TabId = (typeof TABS)[number]['id'];
+
+/** 열린 탭은 주소(`/settings#agents`)에 남긴다. 새로고침과 다른 화면의 링크가 같은 탭을 연다. */
+function useTab(): TabId {
+  const hash = useSyncExternalStore(onHash, () => location.hash.slice(1));
+  return TABS.find((t) => t.id === hash)?.id ?? 'common';
+}
+
+function onHash(changed: () => void): () => void {
+  addEventListener('hashchange', changed);
+  return () => removeEventListener('hashchange', changed);
+}
+
+/** 플랫폼을 가리지 않는 설정. 플랫폼마다 다른 설정은 그 플랫폼의 화면에 있다. */
 export function Settings({ view, now }: { readonly view: OverviewView; readonly now: number }) {
-  const claude = usePolled(api.claude.view, CLAUDE_EVERY_MS);
+  const tab = useTab();
   const updates = usePolled(api.updates.view, UPDATES_EVERY_MS);
   return (
     <>
-      <Head title="설정" sub="플랫폼을 설치하고 활성화하며, 모든 플랫폼에 적용되는 설정을 관리합니다." />
+      <header className="set-head">
+        <h1>설정</h1>
+        <nav aria-label="설정">
+          {TABS.map((t) => (
+            <a key={t.id} href={`#${t.id}`} aria-current={tab === t.id ? 'page' : undefined}>
+              {t.label}
+            </a>
+          ))}
+        </nav>
+      </header>
       {updates.value === null ? null : <NewShell shell={updates.value.shell} />}
-      <Group
-        title="플랫폼"
-        sub="활성화한 플랫폼은 Forgestead와 함께 시작됩니다."
-        tools={updates.value === null ? null : <UpdateCheck view={updates.value} reload={updates.reload} now={now} />}
-      >
-        <Platforms view={view} updates={updates.value} reload={updates.reload} />
-      </Group>
-      <Group title="공통" sub="모든 플랫폼에 함께 적용됩니다.">
-        <div className="stack">
-          <Appearance />
-          <PaceSettings view={view} />
-          {claude.value === null ? null : <Claude c={claude.value} view={view} reload={claude.reload} />}
-          {updates.value === null ? null : <About version={updates.value.shell.version} />}
-        </div>
-      </Group>
+      {tab === 'common' ? (
+        <Common view={view} version={updates.value?.shell.version ?? null} />
+      ) : tab === 'platforms' ? (
+        <Group
+          title="플랫폼"
+          sub="활성화한 플랫폼은 Forgestead와 함께 시작됩니다."
+          tools={updates.value === null ? null : <UpdateCheck view={updates.value} reload={updates.reload} now={now} />}
+        >
+          <Platforms view={view} updates={updates.value} reload={updates.reload} />
+        </Group>
+      ) : tab === 'agents' ? (
+        <Agents />
+      ) : (
+        <Empty title="하네스는 준비 중입니다">스킬과 MCP를 이곳에서 관리하게 됩니다.</Empty>
+      )}
     </>
+  );
+}
+
+function Common({ view, version }: { readonly view: OverviewView; readonly version: string | null }) {
+  const claude = usePolled(api.claude.view, CLAUDE_EVERY_MS);
+  return (
+    <Group title="공통" sub="모든 플랫폼에 함께 적용됩니다.">
+      <div className="stack">
+        <Appearance />
+        <PaceSettings view={view} />
+        {claude.value === null ? null : <Claude c={claude.value} view={view} reload={claude.reload} />}
+        {version === null ? null : <About version={version} />}
+      </div>
+    </Group>
   );
 }
 
@@ -50,13 +93,12 @@ interface GroupProps {
   readonly children: ReactNode;
 }
 
-/** 설정의 한 묶음. 묶음 사이는 선으로 나눈다. */
+/** 탭 하나의 내용. 이름은 탭에 있어 다시 적지 않는다. */
 function Group({ title, sub, tools, children }: GroupProps) {
   return (
     <section className="group narrow" aria-label={title}>
       <header className="head">
         <div>
-          <h2>{title}</h2>
           <p className="sub">{sub}</p>
         </div>
         {tools}
@@ -140,7 +182,7 @@ function Claude({ c, view, reload }: { readonly c: ClaudeView; readonly view: Ov
   );
 }
 
-/** 플랫폼의 버전은 위의 「플랫폼」에 있다. */
+/** 플랫폼의 버전은 「플랫폼」 탭에 있다. */
 function About({ version }: { readonly version: string }) {
   return (
     <section className="card">
