@@ -1,6 +1,7 @@
 import type { CheckView } from './check.ts';
 import type { PublishKitView } from './publish-kit.ts';
 import type { ReviewView } from './review.ts';
+import type { VideoStep } from './screens.ts';
 import type { ShortView } from './short.ts';
 import type { StoryView } from './story.ts';
 import type { EpisodeVisual } from './visual.ts';
@@ -96,7 +97,7 @@ export interface LectureSettings {
   readonly approvePublish: boolean;
   /** 공개 준비 뒤에 쇼츠도 만든다(3D 장면이 있는 영상만). */
   readonly makeShorts: boolean;
-  /** 과목 이름(유튜브 재생목록 이름). null 이면 프로젝트 이름. */
+  /** 유튜브 재생목록 이름. null 이면 프로젝트 이름. */
   readonly course: string | null;
 }
 
@@ -131,7 +132,9 @@ export interface EpisodeYouTube {
 export interface EpisodeView extends EpisodeTopic {
   readonly id: number;
   readonly projectId: number;
-  /** 편 번호(1부터). */
+  /** 이 영상을 나눈 묶음. 자료 없이 더한 영상이면 null. */
+  readonly groupId: number | null;
+  /** 재생목록에서 몇째인가(1부터). 시청자에게는 보이지 않는다. */
   readonly number: number;
   readonly source: EpisodeSource;
   /** 사람이 만든 완성 파일을 넣은 편(AI 가 만든 영상이 아니다). */
@@ -141,6 +144,10 @@ export interface EpisodeView extends EpisodeTopic {
   readonly status: EpisodeStatus;
   /** 업로드 작업이 아직 시작하지 않고 줄에서 기다린다(`UPLOADING` 일 때만 참이 된다). */
   readonly uploadWaiting: boolean;
+  /** 마지막 작업이 실패한 단계. 실패하지 않았으면 null. */
+  readonly failedStep: VideoStep | null;
+  /** 사람이 직접 적은 주제. 자료에서 나눈 영상이면 null. */
+  readonly note: string | null;
   readonly error: string | null;
   /** 대본보다 먼저 짠 이야기. 짜기 전이거나 대본으로 만든 편이면 null. */
   readonly story: StoryView | null;
@@ -170,7 +177,7 @@ export interface EpisodeView extends EpisodeTopic {
   readonly createdAt: number;
 }
 
-/** 편 목록의 한계: 강의 하나를 이보다 많이 나누지 않는다. */
+/** 자료를 한 번 넣어 나누는 영상의 수. */
 export const EPISODES_MAX = 12;
 /** 편 목표 길이의 범위(초). 짧고 빠른 영상이 기본이다(5분 안팎). */
 export const EPISODE_MIN_SEC = 120;
@@ -212,13 +219,11 @@ export interface ChannelVideo {
   readonly episodeId: number;
   readonly projectId: number;
   readonly projectName: string;
-  /** 편 번호. 영상 하나인 프로젝트면 null. */
-  readonly number: number | null;
   readonly title: string;
   readonly videoSec: number | null;
   /** 썸네일 바탕 그림(프로젝트 파일 주소). 다시 만드는 중이면 null. */
   readonly posterUrl: string | null;
-  /** 재생목록 이름(과목). 재생목록에 넣지 않았으면 「재생목록 없음」. */
+  /** 재생목록 이름. */
   readonly course: string;
   readonly playlistUrl: string | null;
   readonly youtube: EpisodeYouTube;

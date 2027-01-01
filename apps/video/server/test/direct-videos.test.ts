@@ -10,6 +10,7 @@ import { durationSec } from '../src/youtube/youtube-client.ts';
 import { fakeGoogle, type FakeUpload, googleError, type GoogleRoute } from './support/fake-google.ts';
 import { type Harness, harness } from './support/harness.ts';
 import { BASE, client } from './support/http.ts';
+import { splitInto } from './support/topics.ts';
 
 let h: Harness;
 afterEach(async () => {
@@ -53,7 +54,7 @@ async function connected(routes: GoogleRoute[] = [], uploads: readonly FakeUploa
 async function uploadHere(): Promise<number> {
   const p = h.projects.create('3주차 RAID', { category: 'LECTURE' });
   h.projects.setLectureSettings(p.id, { approvePublish: false });
-  const [row] = h.episodes.replaceTopics(p.id, [{ title: 'RAID-0', goal: '줄무늬', covers: ['4'], targetSec: 180 }]);
+  const [row] = splitInto(h, p.id, [{ title: 'RAID-0', goal: '줄무늬', covers: ['4'], targetSec: 180 }]);
   const dir = join(h.projects.dirOf(p.id), episodeDir(1));
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'episode.mp4'), new Uint8Array(1000));

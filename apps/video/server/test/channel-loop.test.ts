@@ -18,6 +18,7 @@ import { fakeGoogle, googleError, type GoogleRoute } from './support/fake-google
 import { samplePlan } from './support/fixtures.ts';
 import { type Harness, harness, type Respond } from './support/harness.ts';
 import { client } from './support/http.ts';
+import { splitInto } from './support/topics.ts';
 
 let h: Harness;
 afterEach(async () => {
@@ -38,7 +39,7 @@ async function uploaded(routes: GoogleRoute[] = [], respond?: Respond) {
   await h.youtube.finishConnect('code-1', new URL(h.youtube.startConnect()).searchParams.get('state')!);
   const p = h.projects.create('3주차 RAID', { category: 'LECTURE' });
   h.projects.setLectureSettings(p.id, { approvePublish: false });
-  const [row] = h.episodes.replaceTopics(p.id, [{ title: 'RAID-0', goal: '줄무늬 배치를 안다.', covers: ['4'], targetSec: 180 }]);
+  const [row] = splitInto(h, p.id, [{ title: 'RAID-0', goal: '줄무늬 배치를 안다.', covers: ['4'], targetSec: 180 }]);
   const dir = join(h.projects.dirOf(p.id), episodeDir(1));
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'episode.mp4'), new Uint8Array(1000));
@@ -67,7 +68,7 @@ describe('예약 공개', () => {
     expect(((await res.json()) as EpisodeView).youtube).toMatchObject({ privacy: 'private', publishAt: at, schedulable: true });
     expect(sent()).toMatchObject({ privacyStatus: 'private', publishAt: new Date(at).toISOString(), license: 'youtube' });
     expect(turns()).toEqual([]);
-    expect(h.projects.summary(h.projects.get(projectId)).lecture).toMatchObject({ scheduled: 1, published: 0 });
+    expect(h.projects.summary(h.projects.get(projectId)).lecture).toMatchObject({ uploaded: 1, published: 0, waiting: 0, next: null });
 
     await c.json('PUT', `/api/episodes/${id}/schedule`, { publishAt: null });
     expect(sent()).not.toHaveProperty('publishAt');

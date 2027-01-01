@@ -195,7 +195,7 @@ describe('미리 보기', () => {
     expect(inspected).toHaveLength(1);
     expect(inspected[0]!.speech.voiceKey).toStartWith('silent:');
     // 다음 편을 짓는 세션은 이 편이 쓴 비유를 안다
-    const ctx = { project: h!.projects.get(project), notes: [], materials: [], episodes: h!.episodes.list(project), charsPerSec: 7 };
+    const ctx = { project: h!.projects.get(project), groupId: null, notes: [], materials: [], episodes: h!.episodes.list(project), charsPerSec: 7 };
     expect(lectureSystemAppend(ctx, false)).toContain('3D: 상자');
   });
 

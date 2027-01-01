@@ -47,6 +47,7 @@ async function compose(o: StoryWriterOptions, prompt: string): Promise<StoryDraf
       server: createStoryServer({ targetSec: o.row.targetSec, charsPerSec: o.charsPerSec, save: (d) => (draft = d) }),
       signal: o.ctx.signal,
       onActivity: o.ctx.emit,
+      web: o.row.note !== null,
     }),
   );
   o.ctx.noteRun(run);

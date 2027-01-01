@@ -24,7 +24,7 @@ const flat = parseEpisodeVisual({
 
 describe('시리즈의 색', () => {
   test('쪽마다 그 색을 싣고, 색이 바뀌면 모든 조각을 다시 찍는다', () => {
-    const pages = (look: 'neon' | null) => segmentsOf(flat, [[1], [1]], { title: '제목', series: null, part: null, look });
+    const pages = (look: 'neon' | null) => segmentsOf(flat, [[1], [1]], { title: '제목', series: null, look });
     const [first, neon] = [pages(null), pages('neon')];
     for (const s of neon) {
       expect(s.html).toContain(`--bg:${paletteOf('neon').background}`);

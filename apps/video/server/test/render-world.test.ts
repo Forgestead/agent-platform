@@ -96,7 +96,7 @@ describe('3D 장면의 시간표와 조각', () => {
   });
 
   test('프레임 없는 썸네일 조각과 장면 조각을 만들고, 임시 폴더가 치워지면 다시 묶어도 키가 같다', async () => {
-    const cover = { title: '제목', series: '과목', part: null };
+    const cover = { title: '제목', series: '과목' };
     await prepareStage(tempDir);
     const [poster, scene] = segmentsOf(visual, [[2, 1]], cover);
     expect(poster!.capture).toHaveLength(0);
@@ -128,7 +128,7 @@ describe('3D 장면의 시간표와 조각', () => {
       beats: [{ say: '말' }],
     });
     const flat = parseEpisodeVisual({ title: '시험', scenes: [arrows('one'), arrows('two')] });
-    const html = segmentsOf(flat, [[1], [1]], { title: '제목', series: '과목', part: null })[2]!.html;
+    const html = segmentsOf(flat, [[1], [1]], { title: '제목', series: '과목' })[2]!.html;
     const ids = [...html.matchAll(/<marker id="([^"]+)"/g)].map((m) => m[1]);
     expect(new Set(ids).size).toBe(ids.length);
     for (const [, id] of html.matchAll(/url\(#(head-[^)]+)\)/g)) {

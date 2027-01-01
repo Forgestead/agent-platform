@@ -61,9 +61,10 @@ function receive(s: Services, sent: Transfer, files: readonly SentFile[]): Recei
     checkMaterial(f.name, f.bytes);
   }
   const { id } = s.projects.create(sent.title);
+  s.projects.setLectureSettings(id, { approveTopics: true });
   s.assets.writeBrief(id, '보낸 내용.md', text);
   for (const f of files) {
     s.assets.addMaterial(id, f.name, f.bytes);
   }
-  return { ok: true, result: '영상 프로젝트를 만들었습니다.', href: screenPath({ screen: 'materials', projectId: id }) };
+  return { ok: true, result: '영상 프로젝트를 만들었습니다.', href: screenPath({ screen: 'playlist', projectId: id }) };
 }

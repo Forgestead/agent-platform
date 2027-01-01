@@ -32,9 +32,9 @@ export interface WriteOptions {
   readonly auto?: boolean;
 }
 
-/** 작업 제목: `2편 유튜브 업로드: 제목`, 대본으로 만든 영상이면 `유튜브 업로드: 제목`. */
+/** 작업 제목: `유튜브 업로드: 제목`. */
 export function jobTitle(row: EpisodeRow, what: string): string {
-  return `${row.source === 'SCRIPT' ? '' : `${row.number}편 `}${what}: ${row.title}`;
+  return `${what}: ${row.title}`;
 }
 
 /** 편의 두 검증과 그 뒤의 진행: 대본 -> 내용 검증(노트로 쓴 편) -> 영상 검증 -> 영상 생성. 지적은 정한 횟수만 저절로 반영한다. */

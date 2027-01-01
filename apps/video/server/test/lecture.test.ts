@@ -83,8 +83,8 @@ describe('강의 영상: 노트에서 영상까지', () => {
     expect(list[0]!.videoSec).toBe(181.5);
     const STYLE = { look: 'ocean', music: 'pulse' } as const;
     expect(r.calls.map((c) => c.cover)).toEqual([
-      { title: 'RAID의 큰 그림', series: 'AI 데이터 시스템 3주차', part: '1편', ...STYLE },
-      { title: 'RAID-0 Striping', series: 'AI 데이터 시스템 3주차', part: '2편', ...STYLE },
+      { title: 'RAID의 큰 그림', series: 'AI 데이터 시스템 3주차', ...STYLE },
+      { title: 'RAID-0 Striping', series: 'AI 데이터 시스템 3주차', ...STYLE },
     ]);
     expect(r.calls[0]!.outDir).toEndWith('outputs/episodes/1');
     const view = h.episodes.view(list[0]!);
@@ -126,7 +126,7 @@ describe('강의 영상: 노트에서 영상까지', () => {
     expect(episodes).toHaveLength(2);
     expect([...episodes[0]!.allowedTools]).toEqual([...READ_RULES, 'mcp__lecture__preview_scene', 'mcp__lecture__save_episode_visual']);
     expect(episodes[0]!.appendSystemPrompt).toContain('화면 설계 언어');
-    expect(episodes[0]!.appendSystemPrompt).toContain('# 편 목록');
+    expect(episodes[0]!.appendSystemPrompt).toContain('# 영상 목록');
     expect(episodes[0]!.timeoutMs).toBe(40 * 60_000);
   });
 
@@ -160,7 +160,7 @@ describe('강의 영상: 노트에서 영상까지', () => {
   test('노트가 없거나 강의 작업이 돌면 시작을 거절하고, 화면 설계가 있으면 주제를 다시 나누지 않는다', async () => {
     h = harness({ start: true, respond: behave, env, renderEpisode: rendered().fn });
     const empty = h.projects.create('빈 강의', { category: 'LECTURE' });
-    expect(() => h.episodes.startTopics(empty.id)).toThrow('정리 노트');
+    expect(() => h.episodes.startTopics(empty.id)).toThrow('자료를 먼저');
     const id = lectureProject(h);
     h.episodes.startTopics(id);
     expect(() => h.episodes.startTopics(id)).toThrow('실행 중입니다');

@@ -13,7 +13,7 @@ import { checkContentLength, jsonBody } from './respond.ts';
 const PRODUCTION = z.object({ production: z.enum(PRODUCTIONS) });
 const CLOSED = z.object({ closed: z.boolean() });
 const OWN_VIDEO = z.object({
-  episodeId: z.number().int().positive().nullable(),
+  episodeId: z.union([z.number().int().positive(), z.literal('new')]).nullable(),
   name: z.string().max(400),
   size: z.number().int().min(0),
 });

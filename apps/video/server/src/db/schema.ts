@@ -5,6 +5,7 @@ import type { CheckFinding, CheckStatus } from '../api/check.ts';
 import type { EpisodeSource, EpisodeStatus, Privacy } from '../api/lecture.ts';
 import type { LookName, MusicName } from '../api/looks.ts';
 import type { EpisodePerformance } from '../api/performance.ts';
+import type { NameIdea } from '../api/playlist.ts';
 import type { PublishKit } from '../api/publish-kit.ts';
 import type { ReviewFinding, ReviewOpinion, ReviewStatus } from '../api/review.ts';
 import type { Short } from '../api/short.ts';
@@ -83,7 +84,25 @@ export const project = sqliteTable('project', {
   approvePublish: integer('approve_publish', { mode: 'boolean' }).notNull().default(true),
   /** 공개 준비 뒤에 쇼츠도 만든다. 0.43.0 에서 더했다. */
   makeShorts: integer('make_shorts', { mode: 'boolean' }).notNull().default(true),
+  /** AI 가 추천한 재생목록 이름. 추천받기 전이면 null. 0.47.0 에서 더했다. */
+  nameIdeas: text('name_ideas', { mode: 'json' }).$type<readonly NameIdea[]>(),
 });
+
+/** 묶음: 자료를 한 번 넣은 것과, 거기서 나눈 영상들. 유튜브에는 보이지 않고 재생목록의 차례만 묶음 차례를 따른다. */
+export const videoGroup = sqliteTable(
+  'video_group',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    projectId: integer('project_id')
+      .notNull()
+      .references(() => project.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    /** 나눈 영상 가운데 만들 것을 사람이 고르기를 기다린다(주제 승인을 켰을 때). */
+    waiting: integer('waiting', { mode: 'boolean' }).notNull().default(false),
+    createdAt: time('created_at').notNull().default(NOW_MS),
+  },
+  (t) => [index('idx_video_group_project').on(t.projectId, t.id)],
+);
 
 export const asset = sqliteTable(
   'asset',
@@ -109,6 +128,8 @@ export const asset = sqliteTable(
     createdAt: time('created_at').notNull().default(NOW_MS),
     /** 사람이 붙인 짧은 코멘트(자료와 설명 모두). 프롬프트에 함께 실린다. */
     comment: text('comment'),
+    /** 이 자료를 넣은 묶음. null 이면 프로젝트의 모든 영상이 함께 쓰는 자료다. */
+    groupId: integer('group_id').references(() => videoGroup.id),
   },
   (t) => [index('idx_asset_project').on(t.projectId, t.id)],
 );
@@ -206,6 +227,10 @@ export const episode = sqliteTable(
     story: text('story', { mode: 'json' }).$type<Story>(),
     /** 사람이 적은 자기 경험(선택). */
     experience: text('experience'),
+    /** 이 영상을 나눈 묶음. 주제를 직접 적었거나 완성 파일을 넣은 영상은 null. 0.47.0 에서 더했다. */
+    groupId: integer('group_id').references(() => videoGroup.id),
+    /** 사람이 직접 적은 주제. 자료 없이 만드는 영상의 바탕이다. */
+    note: text('note'),
   },
   (t) => [uniqueIndex('uq_episode_number').on(t.projectId, t.number)],
 );
@@ -284,10 +309,12 @@ export const youtubeAccount = sqliteTable('youtube_account', {
   connectedAt: time('connected_at').notNull().default(NOW_MS),
 });
 
-/** 과목 이름마다 만든 유튜브 재생목록. */
+/** 재생목록 이름마다 만든 유튜브 재생목록. */
 export const youtubePlaylist = sqliteTable('youtube_playlist', {
   course: text('course').primaryKey(),
   playlistId: text('playlist_id').notNull(),
+  /** 유튜브에 지금 적힌 이름. 이름을 바꿨는데 유튜브에 아직 못 적었으면 `course` 와 다르다. null 이면 같다. */
+  title: text('title'),
 });
 
 /** 키-값 설정(화면에서 바꾸는 값). */
@@ -312,6 +339,7 @@ export const ttsUsage = sqliteTable(
 );
 
 export type ProjectRow = typeof project.$inferSelect;
+export type VideoGroupRow = typeof videoGroup.$inferSelect;
 export type AssetRow = typeof asset.$inferSelect;
 export type StageOutputRow = typeof stageOutput.$inferSelect;
 export type QuestionRow = typeof question.$inferSelect;

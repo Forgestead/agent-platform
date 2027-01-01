@@ -32,8 +32,10 @@ import { registerHandlers } from '../jobs/handlers.ts';
 import { CHAT_KIND, UPLOAD_KIND } from '../jobs/lanes.ts';
 import { heldReason, writesEpisode } from '../jobs/pace.ts';
 import { EpisodeService } from '../lecture/episode-service.ts';
+import { GroupService } from '../lecture/group-service.ts';
 import { registerLectureHandlers, type RenderEpisode } from '../lecture/lecture-handlers.ts';
 import { produceVideo } from '../lecture/production.ts';
+import { registerNameHandler } from '../project/name-handler.ts';
 import { ProjectService } from '../project/project-service.ts';
 import { registerKitHandler } from '../publish/kit-handler.ts';
 import { registerShortHandler } from '../publish/short-handler.ts';
@@ -92,6 +94,8 @@ export interface Services {
   readonly checks: CheckService;
   readonly reviews: ReviewService;
   readonly episodes: EpisodeService;
+  /** 묶음: 자료를 한 번 넣은 것. */
+  readonly groups: GroupService;
   /** 사람이 만든 완성 영상 넣기. */
   readonly ownVideos: OwnVideoUploads;
   readonly chat: ChatService;
@@ -185,11 +189,14 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
   const google = new GoogleSettings({ db, config, onClientChanged: () => youtube.forgetAccount() });
   const ttsUsage = new TtsUsage({ db });
   const youtube = new YouTubeService({ db, config, fetch: fetcher, client: () => google.youtube(), records });
+  const groups = new GroupService({ db, jobs, projects, assets, records });
+  groups.adoptOld();
   const episodes = new EpisodeService({
     db,
     jobs,
     projects,
     assets,
+    groups,
     stages,
     checks,
     reviews,
@@ -237,6 +244,7 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     assets,
     stages,
     episodes,
+    groups,
     performance,
     runClaude: options.runClaude,
     renderEpisode: options.renderEpisode ?? renderEpisode,
@@ -255,6 +263,7 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     inspectEpisode: options.inspectEpisode ?? inspectEpisode,
     speech,
   });
+  registerNameHandler(queue, { config, projects, episodes, groups, runClaude: options.runClaude });
   registerIdeaHandler(queue, { config, projects, episodes, topics, performance, runClaude: options.runClaude });
   registerChatHandler(queue, {
     config,
@@ -315,6 +324,7 @@ export function createServices(config: AppConfig, database: VideoDatabase, optio
     checks,
     reviews,
     episodes,
+    groups,
     ownVideos,
     chat,
     youtube,

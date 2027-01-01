@@ -40,10 +40,19 @@ export interface PromptContext {
   readonly assetNames: ReadonlyMap<number, string>;
 }
 
-export function buildContext(deps: PromptDeps, projectId: number, stage: StageName | null, reviseVersionId: number | null): PromptContext {
+/** `groupId` 를 주면 그 묶음의 영상이 쓰는 자료만 싣는다(null 은 묶음 없는 영상). 주지 않으면 프로젝트의 자료 모두. */
+export function buildContext(
+  deps: PromptDeps,
+  projectId: number,
+  stage: StageName | null,
+  reviseVersionId: number | null,
+  groupId?: number | null,
+): PromptContext {
+  const list = (kind: 'MATERIAL' | 'BRIEF') =>
+    groupId === undefined ? deps.assets.list(projectId, kind) : deps.assets.listFor(projectId, groupId, kind);
   const project = deps.projects.get(projectId);
-  const materials = deps.assets.list(projectId, 'MATERIAL');
-  const briefs = deps.assets.list(projectId, 'BRIEF').map((row) => ({ row, text: deps.assets.briefText(row) }));
+  const materials = list('MATERIAL');
+  const briefs = list('BRIEF').map((row) => ({ row, text: deps.assets.briefText(row) }));
   const before: readonly StageName[] = stage === 'SCRIPT' ? ['PLAN'] : stage === 'SCENES' ? ['PLAN', 'SCRIPT'] : [];
   const upstream = before.map((s) => deps.stages.approved(projectId, s)).filter((v): v is StageOutputRow => v !== null);
   const revise = reviseVersionId === null ? null : deps.stages.version(reviseVersionId);

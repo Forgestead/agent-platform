@@ -127,7 +127,7 @@ describe('영상 검증', () => {
     expect(ep.review!.findings[0]!.still).toBe(`/api/projects/${id}/files/outputs/episodes/1/review/one-2.jpg?v=${ep.review!.id}`);
     expect(ep.review!.fixed).toHaveLength(2);
     expect(turns()).toEqual(['영상 검증 결과 확인']);
-    expect(h.projects.summary(h.projects.get(id)).lecture.checksWaiting).toBe(1);
+    expect(h.projects.summary(h.projects.get(id)).lecture.waiting).toBe(1);
 
     const http = client(h);
     expect((await http.json('POST', `/api/episodes/${ep.id}/review/fix`, { findings: [4] })).status).toBe(409);

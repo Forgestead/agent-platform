@@ -140,7 +140,7 @@ describe('한도', () => {
     const render = () =>
       renderEpisode({
         visual,
-        cover: { title: '시험', series: null, part: null },
+        cover: { title: '시험', series: null },
         speech: engine,
         outDir,
         browserPath: '/없음',

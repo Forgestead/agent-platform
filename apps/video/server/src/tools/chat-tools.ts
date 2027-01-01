@@ -183,27 +183,27 @@ function episodeTools(ctx: ChatToolContext) {
   return [
     tool(
       'read_episode',
-      '영상 한 편의 대본과 화면 설계(JSON)를 읽는다. sceneIds 를 주면 그 장면만 읽는다.',
-      { number: z.number().int().min(1).describe('편 번호'), sceneIds: z.array(z.string()).max(40).optional() },
+      '영상 하나의 대본과 화면 설계(JSON)를 읽는다. sceneIds 를 주면 그 장면만 읽는다.',
+      { number: z.number().int().min(1).describe('영상 번호(재생목록의 차례)'), sceneIds: z.array(z.string()).max(40).optional() },
       ({ number, sceneIds }) =>
         guard('read_episode', '읽은 것', () => {
           const row = episodeOf(ctx, number);
           if (row.visual === null) {
-            throw new ToolInputError(`${number}편은 아직 대본, 화면이 없습니다(${row.status}).`);
+            throw new ToolInputError(`${number}번 영상은 아직 대본, 화면이 없습니다(${row.status}).`);
           }
           const scenes = sceneIds === undefined ? row.visual.scenes : row.visual.scenes.filter((s) => sceneIds.includes(s.id));
           if (scenes.length === 0) {
             throw new ToolInputError(`그런 장면이 없습니다. 있는 id: ${row.visual.scenes.map((s) => s.id).join(', ')}.`);
           }
-          return `${number}편 「${row.visual.title}」(${row.status}, 목표 ${formatSeconds(row.targetSec)})\n${JSON.stringify(scenes)}`;
+          return `${number}번 영상 「${row.visual.title}」(${row.status}, 목표 ${formatSeconds(row.targetSec)})\n${JSON.stringify(scenes)}`;
         }),
     ),
     tool(
       'edit_episode',
-      '영상 한 편의 일부 장면만 고친다. 고칠 장면은 같은 id 로 장면 전체를 준다(replace). 말하지 않은 장면은 그대로 둔다. ' +
+      '영상 하나의 일부 장면만 고친다. 고칠 장면은 같은 id 로 장면 전체를 준다(replace). 말하지 않은 장면은 그대로 둔다. ' +
         '이 차례가 끝나면 서버가 영상을 다시 만든다.',
       {
-        number: z.number().int().min(1).describe('편 번호'),
+        number: z.number().int().min(1).describe('영상 번호(재생목록의 차례)'),
         title: text(80).optional().describe('영상 제목(제목 화면)'),
         replace: z.array(sceneSchema).max(40).optional().describe('같은 id 의 장면을 이것으로 바꾼다'),
         remove: z.array(z.string()).max(40).optional().describe('뺄 장면 id'),
@@ -222,12 +222,16 @@ function episodeTools(ctx: ChatToolContext) {
           }
           ctx.episodes.editVisual(row.id, data);
           ctx.editedEpisodes.add(row.id);
-          ctx.onChange({ label: `${number}편 「${row.title}」`, items, screen: row.source === 'SCRIPT' ? 'finish' : 'lecture' });
+          ctx.onChange({ 
+            label: `영상 「${row.title}」`,
+            items,
+            ...(row.source === 'SCRIPT' ? { screen: 'finish' } : { screen: 'video', episodeId: row.id }),
+          });
           const next = ctx.projects.get(ctx.projectId).approveScripts
             ? '대본 승인을 켜 두어서, 사람이 제작 화면에서 승인해야 합니다.'
             : '이 차례가 끝나면 영상을 다시 만듭니다.';
           const uploaded = row.youtubeId === null ? '' : ' 유튜브에 올린 영상은 그대로이니, 새 영상은 사람이 다시 올려야 합니다.';
-          return `${number}편을 고쳤습니다(${items.join(', ')}). ${next}${uploaded}`;
+          return `${number}번 영상을 고쳤습니다(${items.join(', ')}). ${next}${uploaded}`;
         }),
     ),
   ];
@@ -254,9 +258,9 @@ function saveStage(ctx: ChatToolContext, stage: StageName, { data, items }: Edit
 
 function episodeOf(ctx: ChatToolContext, number: number): EpisodeRow {
   const list = ctx.episodes.list(ctx.projectId);
-  const row = list.find((e) => e.number === number);
+  const row = list[number - 1];
   if (row === undefined) {
-    throw new ToolInputError(list.length === 0 ? '만든 영상이 아직 없습니다.' : `${number}편이 없습니다(1~${list.length}편).`);
+    throw new ToolInputError(list.length === 0 ? '만든 영상이 아직 없습니다.' : `${number}번 영상이 없습니다(1~${list.length}).`);
   }
   return row;
 }

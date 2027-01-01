@@ -36,7 +36,7 @@ test('보낸 글은 설명, 그림은 자료가 되는 프로젝트를 만든다
     ['a.png', PNG],
   ]);
   const [p] = h.projects.list();
-  expect(answer).toEqual({ ok: true, result: '영상 프로젝트를 만들었습니다.', href: `/projects/${p!.id}/materials` });
+  expect(answer).toEqual({ ok: true, result: '영상 프로젝트를 만들었습니다.', href: `/projects/${p!.id}/playlist` });
   expect(p!.name).toBe(DATA.title);
   const assets = h.assets.list(p!.id);
   expect(assets.map((a) => a.kind).sort()).toEqual(['BRIEF', 'MATERIAL', 'MATERIAL']);

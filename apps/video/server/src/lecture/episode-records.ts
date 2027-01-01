@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNotNull } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, sql } from 'drizzle-orm';
 
 import type { Privacy } from '../api/lecture.ts';
 import type { EpisodePerformance } from '../api/performance.ts';
@@ -20,6 +20,9 @@ export interface ShortUpload {
   readonly error: string | null;
 }
 
+/** 재생목록의 차례: 묶음 순서대로, 묶음 안에서는 만든 순서대로. 묶음이 없는 영상은 맨 뒤다. */
+export const PLAYLIST_ORDER = [sql`${episode.groupId} is null`, asc(episode.groupId), asc(episode.number)];
+
 const NO_SHORT: ShortUpload = { videoId: null, error: null };
 
 /** 편 기록의 읽기와 고치기. 고치면 화면에 알린다. 상태의 차례는 `EpisodeService` 가 정한다. */
@@ -29,8 +32,25 @@ export class EpisodeRecords {
     private readonly records: RecordEvents,
   ) {}
 
+  /** 재생목록의 차례대로. */
   list(projectId: number): EpisodeRow[] {
-    return this.db.select().from(episode).where(eq(episode.projectId, projectId)).orderBy(asc(episode.number)).all();
+    return this.db
+      .select()
+      .from(episode)
+      .where(eq(episode.projectId, projectId))
+      .orderBy(...PLAYLIST_ORDER)
+      .all();
+  }
+
+  /** 재생목록에서 몇째인가(1부터). */
+  position(row: Pick<EpisodeRow, 'id' | 'projectId'>): number {
+    const ids = this.db
+      .select({ id: episode.id })
+      .from(episode)
+      .where(eq(episode.projectId, row.projectId))
+      .orderBy(...PLAYLIST_ORDER)
+      .all();
+    return ids.findIndex((e) => e.id === row.id) + 1;
   }
 
   /** 유튜브에 업로드한 편 모두(새로 업로드한 것부터). */
@@ -41,7 +61,7 @@ export class EpisodeRecords {
   get(id: number): EpisodeRow {
     const row = this.db.select().from(episode).where(eq(episode.id, id)).get();
     if (row === undefined) {
-      throw new NotFoundError(`편을 찾을 수 없습니다(#${id}).`);
+      throw new NotFoundError(`영상을 찾을 수 없습니다(#${id}).`);
     }
     return row;
   }

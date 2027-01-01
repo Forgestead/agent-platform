@@ -39,6 +39,8 @@ export function checkPrompt(
   what: string,
   items: readonly CheckItem[],
   experience: string | null = null,
+  /** 사람이 직접 적은 주제. 있으면 자료 대신 공개 자료와 대조한다. */
+  note: string | null = null,
 ): CheckPrompt {
   return {
     append: [
@@ -48,6 +50,16 @@ export function checkPrompt(
       '',
       ...sourceBlocks(ctx),
       ...(experience === null ? [] : ['', '## 만든 사람이 적은 경험(사람이 적은 사실이라 근거다)', '', experience]),
+      ...(note === null
+        ? []
+        : [
+            '',
+            '## 사람이 직접 적은 주제',
+            '',
+            note,
+            '',
+            '이 영상은 자료 없이 주제만 받아 썼다. 위의 자료가 다루지 않는 사실은 웹에서 믿을 만한 곳(공식 문서, 논문, 백과사전)을 찾아 대조한다. 거기서 확인했으면 근거가 있는 것이고, 지적의 이유에는 본 곳의 이름을 적는다.',
+          ]),
       ...(plan === null
         ? []
         : ['', '## 승인한 기획(에이전트가 쓴 것이라 근거가 아니다)', '', stageMarkdown('PLAN', plan.version, plan.data, ctx.assetNames)]),

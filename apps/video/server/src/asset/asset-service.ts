@@ -38,7 +38,8 @@ export const NO_NOTES_MESSAGE = 'Claude가 save_material_notes로 분석을 남�
 export class AssetService {
   constructor(private readonly deps: AssetDeps) {}
 
-  addMaterial(projectId: number, name: string, bytes: Uint8Array): AssetRow {
+  /** `groupId` 를 주면 그 묶음의 자료로 넣는다. */
+  addMaterial(projectId: number, name: string, bytes: Uint8Array, groupId: number | null = null): AssetRow {
     const dir = this.folder(projectId, 'materials');
     const check = checkMaterial(name, bytes);
     // PPTX 는 저장하기 전에 글을 뽑아 본다 — 깨진 파일은 남기지 않는다
@@ -53,16 +54,16 @@ export class AssetService {
     const pages = slides !== null ? slides.slides.length : check.type === 'pdf' ? pdfPageCount(bytes) : null;
     const row = this.deps.db
       .insert(asset)
-      .values({ projectId, kind: 'MATERIAL', file, mime: check.mime, pages, extractedFile, status: 'NEW' })
+      .values({ projectId, kind: 'MATERIAL', file, mime: check.mime, pages, extractedFile, status: 'NEW', groupId })
       .returning()
       .get();
     return this.analyze(row);
   }
 
   /** 설명 파일 올리기(.txt·.md, UTF-8). */
-  addBrief(projectId: number, name: string, bytes: Uint8Array): AssetRow {
+  addBrief(projectId: number, name: string, bytes: Uint8Array, groupId: number | null = null): AssetRow {
     const text = checkBrief(name, bytes);
-    return this.saveBrief(projectId, cleanFileName(name), text);
+    return this.saveBrief(projectId, cleanFileName(name), text, groupId);
   }
 
   /** 화면 편집기에서 새 설명을 쓴다. 확장자가 없으면 `.md`. */
@@ -120,6 +121,11 @@ export class AssetService {
     return this.deps.db.select().from(asset).where(where).orderBy(asc(asset.id)).all();
   }
 
+  /** 영상 하나의 바탕 자료: 그 영상의 묶음에 넣은 것과, 묶음 없이 올려 모든 영상이 함께 쓰는 것. */
+  listFor(projectId: number, groupId: number | null, kind: 'MATERIAL' | 'BRIEF'): AssetRow[] {
+    return this.list(projectId, kind).filter((a) => a.groupId === null || a.groupId === groupId);
+  }
+
   view(row: AssetRow): AssetView {
     const path = this.pathOf(row);
     return {
@@ -137,6 +143,7 @@ export class AssetService {
       error: row.error,
       jobId: row.jobId,
       size: existsSync(path) ? statSync(path).size : null,
+      groupId: row.groupId,
       createdAt: row.createdAt.getTime(),
     };
   }
@@ -233,12 +240,16 @@ export class AssetService {
     return updated;
   }
 
-  private saveBrief(projectId: number, file: string, text: string): AssetRow {
+  private saveBrief(projectId: number, file: string, text: string, groupId: number | null = null): AssetRow {
     const dir = this.folder(projectId, 'briefs');
     const unique = uniqueFileName(dir, file);
     writeFileSync(join(dir, unique), text, 'utf8');
     const mime = extensionOf(unique) === '.md' ? 'text/markdown' : 'text/plain';
-    const row = this.deps.db.insert(asset).values({ projectId, kind: 'BRIEF', file: unique, mime, status: 'DONE' }).returning().get();
+    const row = this.deps.db
+      .insert(asset)
+      .values({ projectId, kind: 'BRIEF', file: unique, mime, status: 'DONE', groupId })
+      .returning()
+      .get();
     this.publish(row.id, projectId);
     return row;
   }

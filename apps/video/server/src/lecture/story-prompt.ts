@@ -9,7 +9,7 @@ export const STORY_GUIDE = [
   '',
   '화면을 만들기 전에 이야기부터 정한다. 질문, 반전, 결론을 먼저 정하고, 그다음 제목, 마지막에 말(parts)을 쓴다.',
   '',
-  '- question: 이 수업을 모르는 사람도 답이 궁금해지는 물음 하나. 수업의 용어로 묻지 않고, 일이나 생활에서 겪는 장면에서 묻는다(예: 「램이 32GB인데 왜 AI가 안 돌아갈까?」).',
+  '- question: 이 주제를 모르는 사람도 답이 궁금해지는 물음 하나. 전문 용어로 묻지 않고, 일이나 생활에서 겪는 장면에서 묻는다(예: 「램이 32GB인데 왜 AI가 안 돌아갈까?」).',
   '- twist: 시청자의 짐작과 다른 사실. 노트에 근거가 있어야 한다. 억지로 놀라게 하지 않는다. 마땅한 것이 없으면 가장 뜻밖의 까닭을 고른다.',
   '- answer: 질문의 답 한 문장. 보고 나서 남에게 그대로 말해 줄 수 있어야 한다.',
   '- titles: 방식이 다른 제목 셋(예: 물음, 사건, 숫자). 35자 안쪽이고 중요한 말이 앞에 온다. 첫 제목이 가장 권하는 것이고 대본을 거기에 맞춘다. 영상이 답하지 않는 것을 약속하지 않는다. 주차, 강의 번호, 과목 이름을 넣지 않는다.',
@@ -35,21 +35,31 @@ export function experienceLines(row: Pick<EpisodeRow, 'experience'>): string[] {
       ];
 }
 
+/** 무엇을 다루는가: 자료의 절, 또는 사람이 직접 적은 주제. */
+export function coverLines(row: Pick<EpisodeRow, 'covers' | 'note'>): string[] {
+  return row.note === null
+    ? [`- 다룰 자료의 절: ${row.covers.join(', ')}`]
+    : [
+        `- 사람이 직접 적은 주제: 「${row.note}」`,
+        '- 이 영상은 주제만 받았다. 자료가 다루지 않는 사실은 널리 확인된 것만 쓰고, 수치와 이름은 확인한 것만 쓴다. 확실하지 않으면 뺀다. 웹 검색을 쓸 수 있으면 믿을 만한 곳에서 확인한다.',
+      ];
+}
+
 export function storyPrompt(row: EpisodeRow): string {
   return [
-    `${row.number}편의 이야기를 짜서 save_story 로 기록하라. 지금 제목 「${row.title}」은 임시다.`,
+    `영상 하나의 이야기를 짜서 save_story 로 기록하라. 지금 제목 「${row.title}」은 임시다.`,
     '',
     `- 목표: ${row.goal}`,
-    `- 다룰 노트 절: ${row.covers.join(', ')}`,
+    ...coverLines(row),
     `- 목표 길이: ${formatSeconds(row.targetSec)}. 길이를 채우려고 말을 늘리지 않는다.`,
-    '- 다른 편의 내용과 질문을 되풀이하지 않는다(편 목록 참고).',
+    '- 다른 영상의 내용과 질문을 되풀이하지 않는다(영상 목록 참고).',
     ...experienceLines(row),
   ].join('\n');
 }
 
 export function storyFixPrompt(row: EpisodeRow, draft: StoryDraft, findings: readonly AudienceFinding[]): string {
   return [
-    `${row.number}편의 이야기(아래)를 처음 본 시청자가 나갈 것 같다고 한 곳이 있다. 고쳐서 save_story 로 전체를 다시 기록하라.`,
+    `영상 「${row.title}」의 이야기(아래)를 처음 본 시청자가 나갈 것 같다고 한 곳이 있다. 고쳐서 save_story 로 전체를 다시 기록하라.`,
     '',
     '- 지적의 말만 바꾸지 말고 까닭을 없앤다: 빼거나, 차례를 바꾸거나, 더 구체적인 장면으로 바꾼다. 설명을 덧붙여 길게 만들지 않는다.',
     '- 시청자는 노트를 모른다. 제안이 노트와 어긋나면 따르지 말고 노트에 맞는 다른 길로 고친다.',
@@ -75,7 +85,7 @@ export function audienceText(f: AudienceFinding): string {
 export const AUDIENCE_RULES = [
   '# Video Agent 시청자 점검 규칙',
   '',
-  '너는 유튜브 목록에서 제목을 보고 누른 시청자다. 이 수업을 듣지 않았고 전문 용어도 잘 모른다. 다른 영상이 바로 옆에 있어, 지루하면 바로 나간다.',
+  '너는 유튜브 목록에서 제목을 보고 누른 시청자다. 이 분야를 배우지 않았고 전문 용어도 잘 모른다. 다른 영상이 바로 옆에 있어, 지루하면 바로 나간다.',
   '',
   '- 결과는 save_audience 로만 기록하고, 마지막 답은 2줄 이내로 쓴다.',
   '- 처음부터 차례로 한 덩이씩 읽으며, 그 순간 계속 볼 까닭이 있는지 스스로에게 묻는다. 뒤를 미리 읽고 앞을 너그럽게 봐주지 않는다.',

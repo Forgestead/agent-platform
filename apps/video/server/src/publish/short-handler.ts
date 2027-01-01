@@ -47,7 +47,7 @@ async function shortJob(deps: ShortHandlerDeps, job: Job, ctx: JobContext): Prom
   const project = deps.projects.get(row.projectId);
   const charsPerSec = project.speechRate ?? CHARS_PER_SECOND;
   const outDir = join(deps.projects.dirOf(row.projectId), episodeDir(row.number), SHORT_DIR);
-  const cover = { title: row.visual.title, series: null, part: null, look: project.look, music: project.music, tall: true };
+  const cover = { title: row.visual.title, series: null, look: project.look, music: project.music, tall: true };
   /** 마지막으로 찍은 것. 정지 화면은 다시 찍을 때마다 덮는다. */
   let looked: { readonly visual: EpisodeVisual; readonly seen: Inspection } | null = null;
   const look = async (visual: EpisodeVisual): Promise<Inspection> => {

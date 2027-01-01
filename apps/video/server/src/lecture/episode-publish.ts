@@ -99,13 +99,13 @@ export abstract class EpisodePublish extends EpisodeShorts {
   upload(id: number, { auto = false }: { readonly auto?: boolean } = {}): Job {
     const row = this.get(id);
     if (row.videoSec === null) {
-      throw new TransitionError(row.source === 'SCRIPT' ? '업로드할 영상이 아직 없습니다.' : `${row.number}편은 아직 영상이 없습니다.`);
+      throw new TransitionError('업로드할 영상이 아직 없습니다.');
     }
     if (EPISODE_BUSY.has(row.status)) {
       throw new TransitionError(`${episodeName(row)} 작업이 아직 실행 중입니다.`);
     }
     // 업로드는 다른 작업과 나란히 돈다. 주제를 다시 나누면 편의 행이 바뀌어, 올라간 영상의 기록을 잃는다
-    this.assertNotSplitting(row.projectId);
+    this.assertNotSplitting(row.groupId);
     const job = this.deps.submit('UPLOAD', String(row.projectId), jobTitle(row, '유튜브 업로드'), {
       episodeId: id,
       ...(auto ? { auto } : {}),
@@ -123,7 +123,7 @@ export abstract class EpisodePublish extends EpisodeShorts {
     if (shortTitle(row.short) === null) {
       throw new TransitionError('업로드할 쇼츠가 없습니다.');
     }
-    this.assertNotSplitting(row.projectId);
+    this.assertNotSplitting(row.groupId);
     const input: PublishJobInput = { episodeId: id, shortOnly: true };
     const job = this.deps.submit('UPLOAD', String(row.projectId), jobTitle(row, '쇼츠 업로드'), input);
     this.update(row, { status: 'UPLOADING', jobId: job.id, error: null });

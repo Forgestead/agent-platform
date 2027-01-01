@@ -114,7 +114,10 @@ describe('편의 내용 검증', () => {
     const ep = only(id);
     expect(ep).toMatchObject({ status: 'WRITTEN', check: { status: 'FOUND', findings: [FINDING] } });
     expect(turns()).toEqual(['검증 결과 확인']);
-    expect(h.projects.summary(h.projects.get(id)).lecture).toMatchObject({ checksWaiting: 1, scriptsWaiting: 0 });
+    expect(h.projects.summary(h.projects.get(id)).lecture).toMatchObject({
+      waiting: 1,
+      next: { kind: 'wait', text: '대본 확인', route: { screen: 'video', episodeId: ep.id, step: 'script' } },
+    });
 
     const http = client(h);
     expect((await http.json('POST', `/api/episodes/${ep.id}/fix`, { findings: [3] })).status).toBe(409);

@@ -66,7 +66,7 @@ export type MaterialType = 'pdf' | 'pptx' | 'image';
 export const QUESTION_STATUSES = ['OPEN', 'ANSWERED'] as const;
 export type QuestionStatus = (typeof QUESTION_STATUSES)[number];
 
-/** 작업 종류. `TOPICS` 부터 넷은 강의 영상(`lecture.ts`): 주제 나누기, 편의 대본과 화면 설계, 영상 만들기(서버만, Claude 없음), 유튜브 올리기. `PUBLISH` 는 업로드 앞의 공개 준비(`publish-kit.ts`), `SHORT` 는 쇼츠(`short.ts`). `CHAT` 은 프로젝트 채팅(`chat.ts`), `CHECK` 는 내용 검증(`check.ts`), `IDEAS` 는 주제 후보 찾기(`topic.ts`, 프로젝트에 속하지 않아 묶음이 0 이다). */
+/** 작업 종류. `TOPICS` 부터 넷은 강의 영상(`lecture.ts`): 주제 나누기, 편의 대본과 화면 설계, 영상 만들기(서버만, Claude 없음), 유튜브 올리기. `PUBLISH` 는 업로드 앞의 공개 준비(`publish-kit.ts`), `SHORT` 는 쇼츠(`short.ts`). `CHAT` 은 프로젝트 채팅(`chat.ts`), `CHECK` 는 내용 검증(`check.ts`), `IDEAS` 는 주제 후보 찾기(`topic.ts`, 프로젝트에 속하지 않아 묶음이 0 이다), `NAMES` 는 재생목록 이름 추천(`playlist.ts`)이다. */
 export const JOB_KINDS = [
   'MATERIAL',
   'PLAN',
@@ -83,6 +83,7 @@ export const JOB_KINDS = [
   'CHECK',
   'REVIEW',
   'IDEAS',
+  'NAMES',
 ] as const;
 export type JobKind = (typeof JOB_KINDS)[number];
 
@@ -102,6 +103,7 @@ export const JOB_KIND_LABELS: Readonly<Record<JobKind, string>> = {
   CHECK: '내용 검증',
   REVIEW: '영상 검증',
   IDEAS: '주제 후보 추천',
+  NAMES: '재생목록 이름 추천',
 };
 
 /** 자료의 한 자리: 자료 id 와 쪽/슬라이드 번호(이미지나 자료 전체면 null). */

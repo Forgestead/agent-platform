@@ -4,11 +4,12 @@ import { join } from 'node:path';
 import type { JobStore } from '@forgestead/agent-core/jobs/store.ts';
 import { log } from '@forgestead/agent-core/log.ts';
 import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 
 import type { LectureSettings } from '../api/lecture.ts';
 import { checkSpeechRate, cleanTags, PROJECT_NAME_MAX_CHARS, TARGET_MAX_SEC, TARGET_MIN_SEC } from '../api/limits.ts';
 import { FIRST_LOOK, FIRST_MUSIC, isLook, isMusic, leastUsed, type LookName, LOOKS, type MusicName, MUSICS } from '../api/looks.ts';
+import type { NameIdea } from '../api/playlist.ts';
 import {
   CATEGORIES,
   type Category,
@@ -22,14 +23,16 @@ import type { ProjectSummary } from '../api/types.ts';
 import { voiceInfo } from '../api/voices.ts';
 import { PROJECTS_DIR } from '../config/config.ts';
 import type { VideoDatabase } from '../db/open.ts';
-import { contentCheck, episode, project, type ProjectRow, question, videoReview } from '../db/schema.ts';
+import { contentCheck, episode, project, type ProjectRow, question, videoGroup, videoReview } from '../db/schema.ts';
 import { NotFoundError } from '../errors.ts';
 import type { RecordEvents } from '../events/record-events.ts';
 import { activeJobsOf } from '../jobs/views.ts';
+import { PLAYLIST_ORDER } from '../lecture/episode-records.ts';
+import { coverUrl } from '../lecture/episode-view.ts';
 import { shownStatus } from '../review/review-service.ts';
 import { currentVersion, decideSettings, projectStage, reviewPending, TransitionError } from '../stage/machine.ts';
 import { readSnapshot } from '../stage/snapshot.ts';
-import { lectureProgress, screenLocks } from './progress.ts';
+import { nextOf, playlistProgress, screenLocks, videoState } from './progress.ts';
 
 /** 프로젝트 폴더 안의 세 폴더(설계 6.1). */
 export const PROJECT_FOLDERS = ['materials', 'briefs', 'outputs'] as const;
@@ -128,6 +131,11 @@ export class ProjectService {
     return this.dir(row);
   }
 
+  /** 재생목록 이름을 견주는 데 쓰는 것만. */
+  names(): { readonly id: number; readonly name: string; readonly course: string | null }[] {
+    return this.deps.db.select({ id: project.id, name: project.name, course: project.course }).from(project).all();
+  }
+
   list(): ProjectSummary[] {
     return this.deps.db
       .select()
@@ -144,18 +152,22 @@ export class ProjectService {
       .from(question)
       .where(and(eq(question.projectId, row.id), eq(question.status, 'OPEN')))
       .all();
-    const episodes = this.deps.db
+    const rows = this.deps.db
       .select({
+        id: episode.id,
+        number: episode.number,
+        title: episode.title,
         status: episode.status,
         source: episode.source,
+        hasScript: sql<number>`${episode.visual} is not null`,
         videoSec: episode.videoSec,
+        ownFile: episode.ownFile,
         youtubeId: episode.youtubeId,
         youtubePrivacy: episode.youtubePrivacy,
         publishAt: episode.publishAt,
         jobId: episode.jobId,
         kit: episode.kit,
         short: episode.short,
-        error: episode.error,
         check: contentCheck.status,
         review: videoReview.status,
       })
@@ -163,13 +175,19 @@ export class ProjectService {
       .leftJoin(contentCheck, eq(contentCheck.episodeId, episode.id))
       .leftJoin(videoReview, eq(videoReview.episodeId, episode.id))
       .where(eq(episode.projectId, row.id))
-      .all()
-      .map((e) => ({
-        ...e,
-        review: shownStatus(e.review),
-        jobKind: e.status === 'FAILED' && e.jobId !== null ? (this.deps.jobs.find(e.jobId)?.kind ?? null) : null,
-      }));
-    const lecture = lectureProgress(row, episodes);
+      .orderBy(...PLAYLIST_ORDER)
+      .all();
+    const videos = rows.map((e) => {
+      const jobKind = e.status === 'FAILED' && e.jobId !== null ? (this.deps.jobs.find(e.jobId)?.kind ?? null) : null;
+      return videoState(row, { ...e, hasScript: e.hasScript === 1 }, jobKind, e.check, shownStatus(e.review));
+    });
+    const groupsWaiting = this.deps.db
+      .select({ id: videoGroup.id })
+      .from(videoGroup)
+      .where(and(eq(videoGroup.projectId, row.id), eq(videoGroup.waiting, true)))
+      .all().length;
+    const script = videos.find((v) => v.source === 'SCRIPT') ?? null;
+    const shown = rows.findLast((e) => e.videoSec !== null);
     // 채팅은 보드와 탭의 「도는 중」으로 치지 않는다
     const active = activeJobsOf(this.deps.jobs, row.id).find((j) => j.kind !== 'CHAT');
     const stages = Object.fromEntries(
@@ -178,7 +196,7 @@ export class ProjectService {
         return [stage, cur === null ? null : { version: cur.version, status: cur.status }];
       }),
     ) as ProjectSummary['stages'];
-    return {
+    const summary = {
       id: row.id,
       name: row.name,
       stage: projectStage(s),
@@ -204,12 +222,14 @@ export class ProjectService {
       stages,
       production: s.production,
       // 옛 프로젝트(0.26.0 앞)는 장면까지 승인하면 끝이었다
-      closed: row.closed ?? (row.production === null && currentVersion(s, 'SCENES')?.status === 'APPROVED' && episodes.length === 0),
-      lecture,
-      locks: screenLocks(s, new Set(open.map((q) => q.stage)), lecture),
+      closed: row.closed ?? (row.production === null && currentVersion(s, 'SCENES')?.status === 'APPROVED' && rows.length === 0),
+      script,
+      coverUrl: shown === undefined ? null : coverUrl(row.id, shown, this.dir(row)),
+      locks: screenLocks(s, new Set(open.map((q) => q.stage)), script !== null),
       activeJob:
         active === undefined ? null : { id: active.id, kind: active.kind as JobKind, status: active.status as 'QUEUED' | 'RUNNING' },
-    };
+    } satisfies Omit<ProjectSummary, 'lecture'>;
+    return { ...summary, lecture: { ...playlistProgress(videos, groupsWaiting), next: nextOf(summary, videos, groupsWaiting) } };
   }
 
   rename(id: number, name: string): ProjectRow {
@@ -250,7 +270,7 @@ export class ProjectService {
     return updated;
   }
 
-  /** 강의 영상의 자동 진행 설정(주제 승인, 대본 승인)을 고친다. 주지 않은 것은 그대로 둔다. 이미 넣은 작업에는 닿지 않는다. */
+  /** 자동 진행 설정과 재생목록 이름을 고친다. 주지 않은 것은 그대로 둔다. 이미 넣은 작업에는 닿지 않는다. */
   setLectureSettings(id: number, patch: Partial<LectureSettings>): ProjectRow {
     const row = this.get(id);
     const updated = this.deps.db
@@ -264,12 +284,25 @@ export class ProjectService {
         approvePublish: patch.approvePublish ?? row.approvePublish,
         makeShorts: patch.makeShorts ?? row.makeShorts,
         course: patch.course === undefined ? row.course : patch.course,
+        // 이름을 정했으면 추천은 쓰임을 다했다
+        ...(patch.course === undefined ? {} : { nameIdeas: null }),
       })
       .where(eq(project.id, id))
       .returning()
       .get();
     this.deps.records.publish({ projectId: id, what: 'project' });
     return updated;
+  }
+
+  /** AI 가 추천한 재생목록 이름을 남긴다(맞춤 도구 `save_playlist_names`). */
+  saveNameIdeas(id: number, ideas: readonly NameIdea[]): void {
+    this.get(id);
+    this.deps.db
+      .update(project)
+      .set({ nameIdeas: [...ideas] })
+      .where(eq(project.id, id))
+      .run();
+    this.deps.records.publish({ projectId: id, what: 'project' });
   }
 
   /** 제작 방식을 고른다. 마친 프로젝트면 다시 연다. */

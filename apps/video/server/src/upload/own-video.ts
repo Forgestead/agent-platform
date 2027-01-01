@@ -23,15 +23,16 @@ export interface OwnVideoDeps {
 }
 
 export interface OwnVideoStart {
-  /** 강의의 편. null 이면 대본으로 만드는 영상(프로젝트에 하나). */
-  readonly episodeId: number | null;
+  /** 파일을 넣을 영상. null 이면 승인한 대본으로 만드는 영상(프로젝트에 하나)이고, `new` 면 재생목록에 새 영상을 더한다. */
+  readonly episodeId: number | null | 'new';
   readonly name: string;
   readonly size: number;
 }
 
 interface Session {
   readonly projectId: number;
-  readonly episodeId: number | null;
+  readonly episodeId: OwnVideoStart['episodeId'];
+  readonly name: string;
   readonly ext: string;
   readonly size: number;
   readonly path: string;
@@ -78,7 +79,7 @@ export class OwnVideoUploads {
     mkdirSync(dir, { recursive: true });
     const uploadId = randomUUID();
     const path = join(dir, `${uploadId}.part`);
-    this.sessions.set(uploadId, { projectId, episodeId: input.episodeId, ext, size: input.size, path, received: 0, busy: false });
+    this.sessions.set(uploadId, { projectId, episodeId: input.episodeId, name: input.name, ext, size: input.size, path, received: 0, busy: false });
     return { uploadId, chunkBytes: OWN_VIDEO_CHUNK_BYTES };
   }
 
@@ -120,8 +121,10 @@ export class OwnVideoUploads {
         this.drop(uploadId, s);
         throw new InputError('영상을 읽을 수 없는 파일입니다. 다시 내보낸 MP4 파일로 시도하세요.');
       }
-      const found = this.target(s.projectId, s.episodeId);
-      const row = found ?? this.deps.episodes.ensureScriptEpisode(s.projectId);
+      const row =
+        s.episodeId === 'new'
+          ? this.deps.episodes.addOwn(s.projectId, s.name)
+          : (this.target(s.projectId, s.episodeId) ?? this.deps.episodes.ensureScriptEpisode(s.projectId));
       const dir = join(this.deps.projects.dirOf(s.projectId), episodeDir(row.number));
       mkdirSync(dir, { recursive: true });
       const poster = join(dir, OWN_POSTER);
@@ -147,11 +150,14 @@ export class OwnVideoUploads {
   }
 
   /** 넣을 편. 대본으로 만드는 영상이 아직 없으면 null(마무리할 때 만든다). 넣을 수 없으면 던진다. */
-  private target(projectId: number, episodeId: number | null) {
+  private target(projectId: number, episodeId: OwnVideoStart['episodeId']) {
+    if (episodeId === 'new') {
+      return null;
+    }
     if (episodeId !== null) {
       const row = this.deps.episodes.assertOwnVideo(episodeId);
       if (row.projectId !== projectId) {
-        throw new NotFoundError(`편을 찾을 수 없습니다(#${episodeId}).`);
+        throw new NotFoundError(`영상을 찾을 수 없습니다(#${episodeId}).`);
       }
       return row;
     }

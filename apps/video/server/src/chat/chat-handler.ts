@@ -27,6 +27,8 @@ async function chatJob(deps: ChatHandlerDeps, job: Job, ctx: JobContext): Promis
   const changes: ChatChange[] = [];
   const editedEpisodes = new Set<number>();
   const append = chatSystemAppend(deps, projectId);
+  const input = job.input as ChatInput;
+  const video = deps.episodes.list(projectId).find((e) => e.id === input.episodeId)?.title ?? null;
   try {
     const run = await resumeOrRestart(
       deps.chat.session(projectId, job.id),
@@ -34,7 +36,7 @@ async function chatJob(deps: ChatHandlerDeps, job: Job, ctx: JobContext): Promis
         deps.runClaude(
           chatRequest({
             cwd: deps.projects.dirOf(projectId),
-            prompt: chatPrompt(job.input as ChatInput),
+            prompt: chatPrompt(input, video),
             appendSystemPrompt: append,
             resumeSessionId: session,
             model: deps.config.model,

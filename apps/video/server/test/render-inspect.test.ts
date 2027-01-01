@@ -82,7 +82,7 @@ test.skipIf(browserPath === null)(
     try {
       const options = {
         visual,
-        cover: { title: '시험', series: null, part: null },
+        cover: { title: '시험', series: null },
         speech: silentSpeech(7),
         outDir,
         browserPath: browserPath!,

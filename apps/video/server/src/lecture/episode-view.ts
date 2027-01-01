@@ -3,9 +3,11 @@ import { join } from 'node:path';
 
 import type { CheckView } from '../api/check.ts';
 import type { EpisodeView } from '../api/lecture.ts';
+import { playlistName } from '../api/playlist.ts';
 import type { PublishKit, PublishKitView } from '../api/publish-kit.ts';
 import { countChars } from '../api/reading.ts';
 import type { ReviewView } from '../api/review.ts';
+import type { VideoStep } from '../api/screens.ts';
 import type { Short, ShortView } from '../api/short.ts';
 import type { Story, StoryView } from '../api/story.ts';
 import type { EpisodeVisual } from '../api/visual.ts';
@@ -44,9 +46,9 @@ export function shortTitle(short: Short | null): string | null {
   return short === null || !short.use || short.state === 'MAKING' ? null : (short.video?.titles[short.video.title]?.title ?? null);
 }
 
-/** 편을 부르는 말. 대본으로 만든 영상은 프로젝트에 하나라 편 번호가 없다. */
-export function episodeName(row: Pick<EpisodeRow, 'source' | 'number'>): string {
-  return row.source === 'SCRIPT' ? '영상' : `${row.number}편`;
+/** 안내 글에서 영상을 부르는 말. */
+export function episodeName(row: Pick<EpisodeRow, 'source'>): string {
+  return row.source === 'SCRIPT' ? '영상' : '이 영상';
 }
 
 /** 편의 렌더 결과가 놓이는 폴더(프로젝트 폴더 기준). */
@@ -59,7 +61,7 @@ export function youtubeUrl(videoId: string): string {
   return `https://youtu.be/${videoId}`;
 }
 
-/** 제목 화면과 썸네일에 적는 것. 영상 하나면 묶음 이름과 편 번호가 없다. */
+/** 제목 화면과 썸네일에 적는 것. 차례 번호와 묶음 이름은 시청자에게 보이지 않는다. */
 export function coverOf(
   row: EpisodeRow,
   visual: EpisodeVisual,
@@ -67,8 +69,8 @@ export function coverOf(
 ): CoverInfo {
   const style = { look: project.look, music: project.music };
   return row.source === 'SCRIPT'
-    ? { title: visual.title, series: project.course, part: null, ...style }
-    : { title: visual.title, series: project.name, part: `${row.number}편`, ...style };
+    ? { title: visual.title, series: project.course, ...style }
+    : { title: visual.title, series: playlistName(project), ...style };
 }
 
 /** 지적의 정지 화면을 그림 주소로 바꾼다. 같은 이름으로 다시 찍으므로 검증 번호를 붙여 옛 그림이 보이지 않게 한다. */
@@ -81,21 +83,35 @@ function withUrls(review: ReviewView, file: (name: string) => string): ReviewVie
   };
 }
 
-/** 화면에 내는 편 하나. `uploadWaiting` 은 업로드 작업이 아직 시작하지 않았는가, `dir` 은 편 폴더의 절대 경로다. */
+/** 편 폴더의 파일을 화면이 읽는 주소. */
+function fileUrl(projectId: number, number: number): (name: string) => string {
+  return (name) => `/api/projects/${projectId}/files/${episodeDir(number)}/${name.split('/').map(encodeURIComponent).join('/')}`;
+}
+
+/** 목록에 보일 그림: 고른 썸네일, 없으면 영상의 첫 그림. `dir` 은 프로젝트 폴더다. */
+export function coverUrl(projectId: number, row: Pick<EpisodeRow, 'number' | 'kit' | 'ownFile' | 'videoSec'>, dir: string): string {
+  const file = fileUrl(projectId, row.number);
+  const kit = row.kit === null ? null : kitView(row.kit, join(dir, episodeDir(row.number)), file);
+  const picked = kit === null ? null : kit.thumbnail === null ? kit.ownImageUrl : (kit.thumbnails[kit.thumbnail]?.url ?? null);
+  return picked ?? `${file(row.ownFile === null ? MADE_POSTER : OWN_POSTER)}?v=${row.videoSec ?? 0}`;
+}
+
+/** 화면에 내는 영상 하나. `position` 은 재생목록에서 몇째인가, `uploadWaiting` 은 업로드 작업이 아직 시작하지 않았는가, `dir` 은 편 폴더의 절대 경로다. */
 export function episodeView(
   row: EpisodeRow,
+  position: number,
   check: CheckView | null,
   review: ReviewView | null,
-  uploadWaiting: boolean,
+  { uploadWaiting, failedStep }: { readonly uploadWaiting: boolean; readonly failedStep: VideoStep | null },
   dir: string,
 ): EpisodeView {
-  const file = (name: string) =>
-    `/api/projects/${row.projectId}/files/${episodeDir(row.number)}/${name.split('/').map(encodeURIComponent).join('/')}`;
+  const file = fileUrl(row.projectId, row.number);
   const narration = row.visual?.scenes.flatMap((s) => s.beats.map((b) => b.say)).join('') ?? '';
   return {
     id: row.id,
     projectId: row.projectId,
-    number: row.number,
+    groupId: row.groupId,
+    number: position,
     title: row.title,
     goal: row.goal,
     covers: row.covers,
@@ -105,6 +121,8 @@ export function episodeView(
     scriptVersion: row.scriptVersion,
     status: row.status,
     uploadWaiting,
+    failedStep,
+    note: row.note,
     error: row.error,
     story: row.story === null ? null : storyView(row.story),
     experience: row.experience,

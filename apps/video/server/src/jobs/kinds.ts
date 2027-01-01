@@ -10,6 +10,7 @@ import { CHECK_SERVER, CHECK_TOOL } from '../tools/check-tools.ts';
 import { IDEA_SERVER, IDEA_TOOL } from '../tools/idea-tools.ts';
 import { KIT_SERVER, KIT_TOOL } from '../tools/kit-tools.ts';
 import { LECTURE_SERVER, type LectureToolName, lectureToolName } from '../tools/lecture-tools.ts';
+import { NAME_SERVER, NAME_TOOL } from '../tools/name-tools.ts';
 import { REVIEW_SERVER, REVIEW_TOOL } from '../tools/review-tools.ts';
 import { SHORT_SERVER, SHORT_TOOL } from '../tools/short-tools.ts';
 import { AUDIENCE_SERVER, AUDIENCE_TOOL, STORY_SERVER, STORY_TOOL } from '../tools/story-tools.ts';
@@ -29,6 +30,7 @@ import { scopeOf } from './views.ts';
  * | REVIEW 영상 검증 | 읽기, save_review(`reviewRequest`) | 30분 | 새 세션(정지 화면을 Read 로 본다) |
  * | PUBLISH 공개 준비 | 읽기, save_publish_kit(`kitRequest`) | 20분 | 새 세션 |
  * | SHORT 쇼츠 | 읽기, save_short(`shortRequest`) | 20분 | 새 세션 |
+ * | NAMES 재생목록 이름 | save_playlist_names(`nameRequest`) | 5분 | 새 세션 |
  * | IDEAS 주제 후보 | 웹 검색·읽기, save_ideas(`ideaRequest`) | 20분 | 새 세션, 프로젝트 없음 |
  * | REVISE 다시 하기 | 그 단계와 같음 | 같음 | 단계 세션 |
  *
@@ -166,9 +168,12 @@ export function lectureRequest(kind: keyof typeof LECTURE_SPECS, parts: Omit<Req
   };
 }
 
+/** `web`: 사람이 주제만 적은 영상은 자료가 없어 웹에서 사실을 찾고 대조한다. */
+type WebParts = Omit<RequestParts, 'resumeSessionId'> & { readonly web?: boolean };
+
 /** 편 작업(`EPISODE`)의 첫 부분: 대본과 화면을 쓰기 전에 노트를 읽고 이야기를 짠다. */
-export function storyRequest(parts: Omit<RequestParts, 'resumeSessionId'>): ClaudeRunRequest {
-  return { ...kitRequest(parts), allowedTools: [...READ_RULES, STORY_TOOL], mcpServers: { [STORY_SERVER]: parts.server } };
+export function storyRequest({ web = false, ...parts }: WebParts): ClaudeRunRequest {
+  return { ...kitRequest(parts), allowedTools: [...READ_RULES, ...(web ? WEB_TOOLS : []), STORY_TOOL], mcpServers: { [STORY_SERVER]: parts.server } };
 }
 
 /** 이야기의 시청자 점검. 노트를 보면 처음 보는 사람이 아니게 되므로 읽기 도구를 주지 않는다. */
@@ -176,9 +181,10 @@ export function audienceRequest(parts: Omit<RequestParts, 'resumeSessionId'>): C
   return { ...kitRequest(parts), allowedTools: [AUDIENCE_TOOL], mcpServers: { [AUDIENCE_SERVER]: parts.server } };
 }
 
-/** 내용 검증(`CHECK`): 대본을 쓴 세션과 다른 새 세션. 읽기와 `save_check` 만 쓴다(근거는 사람이 넣은 것뿐이라 웹도 주지 않는다). */
-export function checkRequest(parts: Omit<RequestParts, 'resumeSessionId'>): ClaudeRunRequest {
-  return verifyRequest(parts, CHECK_SERVER, CHECK_TOOL);
+/** 내용 검증(`CHECK`): 대본을 쓴 세션과 다른 새 세션. 읽기와 `save_check` 만 쓴다(근거는 사람이 넣은 것뿐이라, 주제만 적은 영상이 아니면 웹도 주지 않는다). */
+export function checkRequest({ web = false, ...parts }: WebParts): ClaudeRunRequest {
+  const request = verifyRequest(parts, CHECK_SERVER, CHECK_TOOL);
+  return web ? { ...request, allowedTools: [...(request.allowedTools ?? []), ...WEB_TOOLS] } : request;
 }
 
 /** 영상 검증(`REVIEW`): 화면을 짠 세션과 다른 새 세션이 프로젝트 폴더의 정지 화면을 읽고 `save_review` 로 남긴다. */
@@ -248,6 +254,11 @@ export function ideaRequest(parts: Omit<RequestParts, 'resumeSessionId'>): Claud
     signal: parts.signal,
     onActivity: parts.onActivity,
   };
+}
+
+/** 재생목록 이름 추천(`NAMES`): 영상의 제목만 보고 짓는다. `save_playlist_names` 만 쓴다. */
+export function nameRequest(parts: Omit<RequestParts, 'resumeSessionId'>): ClaudeRunRequest {
+  return { ...ideaRequest(parts), allowedTools: [NAME_TOOL], mcpServers: { [NAME_SERVER]: parts.server }, timeoutMs: 5 * MINUTE };
 }
 
 export const CHAT_TIMEOUT_MS = 20 * MINUTE;

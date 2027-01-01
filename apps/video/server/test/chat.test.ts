@@ -298,7 +298,7 @@ describe('강의 영상의 편', () => {
     h.episodes.startTopics(id);
     await first.promise;
     expect(h.episodes.list(id)[0]!.status).toBe('RENDERING');
-    h.chat.send(id, '1편 둘째 장면 제목 바꿔', { screen: 'lecture' });
+    h.chat.send(id, '1편 둘째 장면 제목 바꿔', { screen: 'video', episodeId: h.episodes.list(id)[0]!.id });
     await h.queue.idle(CHAT_KIND);
     await idle();
     const row = h.episodes.list(id)[0]!;
@@ -306,7 +306,9 @@ describe('강의 영상의 편', () => {
     expect([row.status, renders]).toEqual(['RENDERED', 2]);
     expect(row.visual!.title).toBe('새 이름');
     expect(row.visual!.scenes.map((s) => s.heading)).toEqual(['a', '새 제목']);
-    expect(h.chat.turns(id)[0]!.changes).toEqual([{ label: '1편 「하나」', items: ['장면 2 「새 제목」', '제목'], screen: 'lecture' }]);
+    expect(h.chat.turns(id)[0]!.changes).toEqual([
+      { label: '영상 「하나」', items: ['장면 2 「새 제목」', '제목'], screen: 'video', episodeId: row.id },
+    ]);
   });
 });
 
@@ -321,7 +323,9 @@ test('HTTP: 보내기 202, 목록, 새 대화, 빈 글 400, 없는 프로젝트 
   const list = (await (await c.get(`/api/projects/${id}/chat`)).json()) as ChatTurn[];
   expect(list).toMatchObject([{ jobId: turn.jobId, status: 'DONE', answer: '네', changes: [], waitingFor: null }]);
   expect((await c.json('POST', `/api/projects/${id}/chat`, { message: '  ' })).status).toBe(400);
-  expect((await c.json('POST', `/api/projects/${id}/chat`, { message: 'a', screen: '없음' })).status).toBe(400);
+  // 옛 화면 이름을 보내는 탭과 모바일 앱의 메시지도 받는다
+  expect((await c.json('POST', `/api/projects/${id}/chat`, { message: 'a', screen: '없음' })).status).toBe(202);
+  await idle();
   expect((await c.json('POST', '/api/projects/999/chat', { message: 'a' })).status).toBe(404);
   expect((await c.json('POST', `/api/projects/${id}/chat/reset`)).status).toBe(200);
   expect((await c.json('POST', `/api/projects/${id}/chat/${turn.jobId}/cancel-wait`)).status).toBe(404);
