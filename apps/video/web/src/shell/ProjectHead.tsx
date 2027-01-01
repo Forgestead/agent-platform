@@ -12,7 +12,7 @@ import { toast } from '../ui/toast.tsx';
 import { ProjectSettingsBar } from './ProjectSettings.tsx';
 
 /**
- * 프로젝트 화면의 머리: 「보드 > 프로젝트 이름」(누르면 다른 프로젝트로), 설정, 그 아래 단계. 상단바의 탭은 어느 화면에서나
+ * 프로젝트 화면의 머리: 목록으로 돌아가기, 프로젝트 이름(누르면 다른 프로젝트로), 설정, 그 아래 단계. 상단바의 탭은 어느 화면에서나
  * 같으므로 이 프로젝트의 단계는 여기에만 있다.
  */
 export function ProjectHead({ project, screen }: { readonly project: ProjectSummary; readonly screen: ProjectScreen }) {
@@ -24,11 +24,8 @@ export function ProjectHead({ project, screen }: { readonly project: ProjectSumm
     <section className="phead" aria-label="프로젝트">
       <div className="phrow">
         <a className="crumb" href={appUrl('/')} onClick={onLink}>
-          보드
+          <span aria-hidden>←</span> 프로젝트 목록
         </a>
-        <span className="crumb-sep" aria-hidden>
-          /
-        </span>
         <ProjectSwitch project={project} />
         <span className="sp" />
         {choices.length > 1 && <FlowSwitch project={project} choices={choices} flow={flow} />}

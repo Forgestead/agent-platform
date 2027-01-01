@@ -22,12 +22,13 @@ import { drawer, useDrawer } from './drawer-store.ts';
 import { maintain } from './maintain.ts';
 
 const TABS: readonly TopTab[] = [
-  { id: 'board', label: '보드', href: '/', icon: SCREEN_ICONS.board(), key: '1' },
+  { id: 'board', label: '프로젝트 목록', href: '/', icon: SCREEN_ICONS.board(), key: '1' },
   { id: 'channel', label: '채널', href: '/channel', icon: SCREEN_ICONS.channel(), key: '2' },
 ];
 
 /**
- * 상단바. 뼈대는 세 플랫폼이 같다(packages/ui 의 `topbar/`). 탭은 어느 화면에서나 보드와 채널이고, 설정은 오른쪽 톱니바퀴다. 프로젝트를 열면 「보드」 안이다.
+ * 상단바. 뼈대는 세 플랫폼이 같다(packages/ui 의 `topbar/`). 탭은 어느 화면에서나 프로젝트 목록과 채널이고, 설정은 오른쪽 톱니바퀴다.
+ * 프로젝트를 열면 어느 탭도 켜지 않는다(목록과 프로젝트 안이 같은 화면으로 보이지 않게).
  * 프로젝트의 이름과 단계는 화면 안의 머리(`ProjectHead.tsx`)에 있다. 단축키는 App 이 받는다.
  */
 export function TopBar({ route }: { readonly route: ScreenRoute }) {
@@ -41,7 +42,7 @@ export function TopBar({ route }: { readonly route: ScreenRoute }) {
       home="/"
       logo={<Logo />}
       tabs={TABS}
-      active={projectId === null ? route.screen : 'board'}
+      active={route.screen}
       onLink={onLink}
       switcher={<Switcher page={screenPath(route)} />}
       work={<QueueButton jobs={jobs.data ?? []} projectId={projectId} />}

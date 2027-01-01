@@ -66,7 +66,7 @@ export function JobDrawer({ projectId }: { readonly projectId: number | null }) 
     () => api.projects(),
     (e) => e.type === 'record' && e.change.what === 'project',
   );
-  const nameOf = (id: number) => names.data?.find((p) => p.id === id)?.name ?? (id === 0 ? '보드' : `프로젝트 ${id}`);
+  const nameOf = (id: number) => names.data?.find((p) => p.id === id)?.name ?? (id === 0 ? '프로젝트 목록' : `프로젝트 ${id}`);
   const list = drawerJobs(jobs.data ?? [], projectId);
   // 고른 작업이 없으면 도는 것(이 프로젝트 먼저), 없으면 맨 위 것
   const selectedId = d.jobId ?? runningJobFor(list, projectId)?.id ?? list[0]?.id ?? null;
