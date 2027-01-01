@@ -3,7 +3,7 @@ import type { FakeTools } from '@forgestead/agent-core/testing/fake-claude.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import type { EpisodeView } from '../src/api/lecture.ts';
-import { type AudienceFinding, classOrderTitle } from '../src/api/story.ts';
+import { type AudienceFinding, classOrderTitle, plainSentences } from '../src/api/story.ts';
 import { READ_RULES, WRITE_TOOLS } from '../src/jobs/kinds.ts';
 import { CHECK_TOOL } from '../src/tools/check-tools.ts';
 import { KIT_TOOL } from '../src/tools/kit-tools.ts';
@@ -93,6 +93,13 @@ describe('이야기와 시청자 점검', () => {
     expect(seen!.prompt).toContain('hook 말말');
   });
 
+  test('반전은 없어도 되고, 없으면 대본에 싣지 않는다', async () => {
+    const id = setup({ story: (req, tools) => fakeStory(req, tools, null) });
+    await run(id);
+    expect(only(id)).toMatchObject({ status: 'RENDERED', story: { twist: null } });
+    expect(requests(VISUAL)[0]!.prompt).not.toContain('- 반전:');
+  });
+
   test('지루한 곳을 반영해 고치고, 지적이 없어지면 멈춘다', async () => {
     let round = 0;
     const id = setup({
@@ -138,7 +145,7 @@ describe('이야기와 시청자 점검', () => {
           twist: '반대.',
           answer: '답.',
           titles: ['2주차 정리', '둘', '셋'].map((title) => ({ title, why: '이유' })),
-          parts: ['a', 'b', 'c', 'd'].map((id) => ({ id, show: '그림', say: '짧다' })),
+          parts: ['a', 'b', 'c', 'd'].map((id) => ({ id, show: '그림', say: '짧다.' })),
         });
         await fakeStory(req, tools);
       },
@@ -151,6 +158,7 @@ describe('이야기와 시청자 점검', () => {
     expect(errors[0]).toContain('1주차 램');
     expect(errors[1]).toContain('2주차 정리');
     expect(errors[1]).toContain('읽는 시간');
+    expect(errors[1]).toContain('존댓말로 바꾸세요: a 「짧다.」');
     expect(errors[2]).toContain('없는 글');
     expect(only(id).status).toBe('RENDERED');
   });
@@ -214,4 +222,13 @@ describe('만든 사람의 경험(선택)', () => {
 test('수업의 차례로 지은 제목을 가린다', () => {
   expect(['1주차 램', '2 주 차 정리', 'AI 시스템 3강', '4강. 저장장치'].filter(classOrderTitle)).toHaveLength(4);
   expect(['램 32GB인데 왜 안 될까?', '3강력한 이유', '디스크 2개를 묶으면'].filter(classOrderTitle)).toEqual([]);
+});
+
+test('존댓말이 아닌 문장을 가린다', () => {
+  expect(plainSentences('코어를 늘렸다. 그런데 빨라지지 않는다! 길이 좁다')).toEqual([
+    '코어를 늘렸다.',
+    '그런데 빨라지지 않는다!',
+    '길이 좁다',
+  ]);
+  expect(plainSentences('빨라질까요? 아닙니다. 길이 좁죠. 0.5배입니다! 더 빠른 칩, 그게 답일까요?')).toEqual([]);
 });

@@ -107,11 +107,11 @@ export async function fakeShort(req: ClaudeRunRequest, tools: FakeTools): Promis
 }
 
 /** 편의 임시 제목을 그대로 첫 제목으로 쓴 이야기. */
-export async function fakeStory(req: ClaudeRunRequest, tools: FakeTools): Promise<void> {
+export async function fakeStory(req: ClaudeRunRequest, tools: FakeTools, twist: string | null = '사실은 반대다.'): Promise<void> {
   const title = /제목 「(.+?)」/.exec(req.prompt)?.[1] ?? /"title":"([^"]+)"/.exec(req.prompt)![1]!;
   const out = await tools.call(STORY_TOOL, {
     question: '왜 그럴까?',
-    twist: '사실은 반대다.',
+    twist,
     answer: '그래서 그렇다.',
     titles: [title, '둘째 이야기 제목', '셋째 이야기 제목'].map((t) => ({ title: t, why: '궁금합니다.' })),
     parts: ['hook', 'build', 'turn', 'end'].map((id) => ({ id, show: '장치가 보인다', say: `${id} ${'말'.repeat(150)}` })),

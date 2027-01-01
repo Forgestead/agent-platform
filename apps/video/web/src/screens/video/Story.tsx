@@ -2,7 +2,7 @@ import { AUDIENCE_KIND_LABELS, type AudienceFinding, type StoryView } from '@api
 
 import { storyBadge } from '../../lib/story.ts';
 
-/** 대본보다 먼저 정한 이야기(질문, 반전, 결론)와, 노트를 보지 않은 다른 에이전트가 시청자로서 본 결과. */
+/** 대본보다 먼저 정한 이야기(질문, 있으면 반전, 결론)와, 노트를 보지 않은 다른 에이전트가 시청자로서 본 결과. */
 export function StoryBody({ story }: { readonly story: StoryView }) {
   const badge = storyBadge(story);
   const { audience } = story;
@@ -18,8 +18,12 @@ export function StoryBody({ story }: { readonly story: StoryView }) {
       <dl className="lec-story">
         <dt>질문</dt>
         <dd>{story.question}</dd>
-        <dt>반전</dt>
-        <dd>{story.twist}</dd>
+        {story.twist !== null && (
+          <>
+            <dt>반전</dt>
+            <dd>{story.twist}</dd>
+          </>
+        )}
         <dt>결론</dt>
         <dd>{story.answer}</dd>
       </dl>
