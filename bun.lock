@@ -7,7 +7,7 @@
     },
     "apps/dev/server": {
       "name": "dev-agent-server",
-      "version": "3.37.0",
+      "version": "3.37.1",
       "dependencies": {
         "@anthropic-ai/claude-agent-sdk": "0.3.336",
         "@forgestead/agent-core": "workspace:*",
@@ -76,7 +76,7 @@
     },
     "apps/platform/server": {
       "name": "agent-platform-server",
-      "version": "0.28.1",
+      "version": "0.28.2",
       "dependencies": {
         "@forgestead/agent-core": "workspace:*",
         "@forgestead/contract": "workspace:*",
@@ -120,7 +120,7 @@
     },
     "apps/research/server": {
       "name": "research-agent-server",
-      "version": "0.42.0",
+      "version": "0.42.1",
       "dependencies": {
         "@anthropic-ai/claude-agent-sdk": "0.3.336",
         "@forgestead/agent-core": "workspace:*",
@@ -164,7 +164,7 @@
     },
     "apps/video/server": {
       "name": "video-agent-server",
-      "version": "0.44.2",
+      "version": "0.44.3",
       "dependencies": {
         "@anthropic-ai/claude-agent-sdk": "0.3.336",
         "@forgestead/agent-core": "workspace:*",
