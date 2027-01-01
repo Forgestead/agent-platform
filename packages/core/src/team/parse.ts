@@ -1,13 +1,18 @@
 import {
   AGENT_EFFORTS,
   AGENT_MODELS,
+  type AgentLook,
   type AgentSpec,
+  defaultLook,
   type Field,
   FIELDS,
   isBuiltin,
+  LOOK_ICONS,
+  LOOK_LIGHTS,
   TEAM_LIMITS,
   type TeamBook,
   type TeamSpec,
+  type TeamSpot,
   type TeamStyle,
 } from '../api/teams.ts';
 import { InputError } from '../platform/input-error.ts';
@@ -63,6 +68,27 @@ function id(v: unknown): string {
   return v;
 }
 
+/** 이 칸이 생기기 전에 저장한 것에는 없다. */
+function look(v: unknown, field: Field): AgentLook {
+  if (v === undefined) {
+    return defaultLook(field);
+  }
+  const rec = isRec(v) ? v : {};
+  return { icon: oneOf(rec.icon, LOOK_ICONS, '아이콘'), light: oneOf(rec.light, LOOK_LIGHTS, '무늬') };
+}
+
+function spot(v: unknown): TeamSpot | null {
+  if (v === undefined || v === null) {
+    return null;
+  }
+  const { x, y } = isRec(v) ? v : {};
+  const fits = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= TEAM_LIMITS.spot;
+  if (!fits(x) || !fits(y)) {
+    throw new InputError('팀의 위치를 확인하세요.');
+  }
+  return { x, y };
+}
+
 function parseAgent(raw: unknown, builtin = false): AgentSpec {
   if (!isRec(raw)) {
     throw new InputError('에이전트의 형식을 확인하세요.');
@@ -71,15 +97,17 @@ function parseAgent(raw: unknown, builtin = false): AgentSpec {
   if (isBuiltin(own) && !builtin) {
     throw new InputError('기본 에이전트는 수정할 수 없습니다. 복제해서 수정하세요.');
   }
+  const field = oneOf<Field>(
+    raw.field,
+    FIELDS.map((f) => f.id),
+    '전문 분야',
+  );
   return {
     id: own,
     name: text(raw.name, TEAM_LIMITS.name, '에이전트 이름', true),
     summary: text(raw.summary, TEAM_LIMITS.summary, '하는 일'),
-    field: oneOf<Field>(
-      raw.field,
-      FIELDS.map((f) => f.id),
-      '전문 분야',
-    ),
+    field,
+    look: look(raw.look, field),
     model: raw.model === null ? null : oneOf(raw.model, AGENT_MODELS, '모델'),
     effort: raw.effort === null ? null : oneOf(raw.effort, AGENT_EFFORTS, '추론 수준'),
     skills: ids(raw.skills, PICK, TEAM_LIMITS.picks, '스킬'),
@@ -105,7 +133,8 @@ function parseTeam(raw: unknown): TeamSpec {
       stuck: oneOf(style.stuck, STYLE.stuck, '막혔을 때'),
       report: oneOf(style.report, STYLE.report, '보고'),
     },
-    note: text(raw.note, TEAM_LIMITS.note, '더 하고 싶은 말'),
+    note: text(raw.note, TEAM_LIMITS.note, '리더에게 하고 싶은 말'),
+    at: spot(raw.at),
   };
 }
 

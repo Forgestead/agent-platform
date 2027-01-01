@@ -13,7 +13,15 @@ const root = mkdtempSync(join(tmpdir(), 'team-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 const own: AgentSpec = { ...BUILTIN_AGENTS[2]!, id: 'my-spring', name: 'Spring 개발자', model: null, effort: null };
-const mine: TeamSpec = { id: 'my-team', name: '우리 팀', lead: 'my-spring', members: ['base-tester'], style: DEFAULT_STYLE, note: '' };
+const mine: TeamSpec = {
+  id: 'my-team',
+  name: '우리 팀',
+  lead: 'my-spring',
+  members: ['base-tester'],
+  style: DEFAULT_STYLE,
+  note: '',
+  at: { x: 40, y: 0 },
+};
 const book: TeamBook = { agents: [own], teams: [mine] };
 
 test('기본 에이전트와 처음 넣는 팀은 스스로의 점검을 지난다', () => {
@@ -38,10 +46,21 @@ describe('저장 요청', () => {
     ['빈 이름', { agents: [{ ...own, name: ' ' }], teams: [] }],
     ['모르는 모델', { agents: [{ ...own, model: 'gpt' }], teams: [] }],
     ['경로가 든 스킬', { agents: [{ ...own, skills: ['../x'] }], teams: [] }],
+    ['모르는 아이콘', { agents: [{ ...own, look: { icon: '<svg>', light: 'dawn' } }], teams: [] }],
+    ['화면 밖의 자리', { agents: [own], teams: [{ ...mine, at: { x: -1, y: 0 } }] }],
     ['목록이 아님', { agents: {}, teams: [] }],
     ['빈 요청', null],
   ])('거절: %s', (_, raw) => {
     expect(() => parseBook(raw)).toThrow();
+  });
+});
+
+test('모습과 자리가 없던 때의 파일: 분야의 아이콘을 쓰고 자리는 화면이 정한다', () => {
+  const { look: _look, ...agent } = own;
+  const { at: _at, ...team } = mine;
+  expect(salvageBook({ agents: [agent], teams: [team] }, expect.unreachable)).toEqual({
+    agents: [{ ...own, look: { icon: 'code', light: 'dawn' } }],
+    teams: [{ ...mine, at: null }],
   });
 });
 

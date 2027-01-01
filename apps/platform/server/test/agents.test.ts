@@ -19,7 +19,7 @@ afterEach(async () => {
 });
 const make = (...args: Parameters<typeof rig>) => (made = rig(...args));
 
-const team = { id: 'my-team', name: '우리 팀', lead: 'base-dev', members: [], style: DEFAULT_STYLE, note: '' };
+const team = { id: 'my-team', name: '우리 팀', lead: 'base-dev', members: [], style: DEFAULT_STYLE, note: '', at: null };
 const body = (v: unknown): RequestInit => ({ method: 'PUT', body: JSON.stringify(v) });
 
 test('처음에는 기본 팀이 있고, 저장하면 다시 띄워도 남고 플랫폼이 읽는 파일에도 적힌다', async () => {

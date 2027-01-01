@@ -7,6 +7,7 @@ import {
   TEAM_LIMITS,
   type TeamBook,
   type TeamSpec,
+  type TeamSpot,
   type TeamStyle,
 } from '@forgestead/agent-core/api/teams.ts';
 import { BUILTIN_AGENTS, STARTER_TEAMS } from '@forgestead/agent-core/team/builtin.ts';
@@ -65,9 +66,13 @@ export const TRAITS: readonly AnyTrait[] = [
 
 const picked = (style: TeamStyle, key: keyof TeamStyle) => TRAITS.find((t) => t.key === key)!.options.find((o) => o.id === style[key])!;
 
-/** 팀 카드의 한 줄: 「필요한 사람만, 꼼꼼하게, 요약해서 보고」 */
-export function styleLine(style: TeamStyle): string {
-  return `${picked(style, 'split').label}, ${picked(style, 'care').label}, ${picked(style, 'report').label} 보고`;
+/** 팀 이름 아래의 한 줄: 「필요한 사람만, 꼼꼼하게」. 확인할 에이전트가 없으면 함께 적는다. */
+export function teamLine(book: TeamBook, t: TeamSpec): string {
+  return [
+    picked(t.style, 'split').label,
+    picked(t.style, 'care').label,
+    ...(t.lead === null || verified(book, t) ? [] : ['검증 없음']),
+  ].join(', ');
 }
 
 export function styleSay(style: TeamStyle): string {
@@ -105,9 +110,22 @@ const patchTeam = (book: TeamBook, id: string, change: (t: TeamSpec) => TeamSpec
   teams: book.teams.map((t) => (t.id === id ? change(t) : t)),
 });
 
-export function editTeam(book: TeamBook, id: string, patch: Partial<Pick<TeamSpec, 'name' | 'style' | 'note'>>): TeamBook {
-  return patchTeam(book, id, (t) => ({ ...t, ...patch }));
+/** 창에서 고친 팀을 저장한다. 처음 보는 팀이면 더한다. 창을 열어 둔 사이에 삭제된 에이전트는 뺀다. */
+export function putTeam(book: TeamBook, t: TeamSpec): TeamBook {
+  const gone = [t.lead, ...t.members].filter((m) => m !== null && agentOf(book, m) === undefined);
+  const next = gone.reduce<TeamSpec>((left, id) => without(book, left, id!), t);
+  return {
+    ...book,
+    teams: book.teams.some((x) => x.id === t.id) ? book.teams.map((x) => (x.id === t.id ? next : x)) : [...book.teams, next],
+  };
 }
+
+/** 팀 하나를 옮긴다. 저절로 놓여 있던 다른 팀은 지금 보이는 자리에 둔다(하나를 옮겼다고 나머지가 움직이지 않게). */
+export function moveTeam(book: TeamBook, id: string, to: TeamSpot, shown: ReadonlyMap<string, TeamSpot>): TeamBook {
+  return { ...book, teams: book.teams.map((t) => ({ ...t, at: t.id === id ? to : (t.at ?? shown.get(t.id) ?? null) })) };
+}
+
+export const tidyTeams = (book: TeamBook): TeamBook => ({ ...book, teams: book.teams.map((t) => ({ ...t, at: null })) });
 
 /** 리더가 없는 팀에 처음 들어온 에이전트는 리더가 된다(검증 에이전트는 빼고). 이미 있거나 꽉 찼으면 그대로다. */
 export function join(book: TeamBook, teamId: string, id: string): TeamBook {
@@ -146,10 +164,7 @@ export function makeLead(book: TeamBook, teamId: string, id: string): TeamBook {
 
 const newId = (): string => `my-${crypto.randomUUID().slice(0, 13)}`;
 
-export function addTeam(book: TeamBook): { readonly book: TeamBook; readonly id: string } {
-  const id = newId();
-  return { id, book: { ...book, teams: [{ id, name: '새 팀', lead: null, members: [], style: DEFAULT_STYLE, note: '' }, ...book.teams] } };
-}
+export const blankTeam = (): TeamSpec => ({ id: newId(), name: '', lead: null, members: [], style: DEFAULT_STYLE, note: '', at: null });
 
 export function removeTeam(book: TeamBook, id: string): TeamBook {
   return { ...book, teams: book.teams.filter((t) => t.id !== id) };
@@ -159,24 +174,30 @@ export function removeTeam(book: TeamBook, id: string): TeamBook {
 export const missingStarters = (book: TeamBook): readonly TeamSpec[] => STARTER_TEAMS.filter((s) => !book.teams.some((t) => t.id === s.id));
 export const restoreStarters = (book: TeamBook): TeamBook => ({ ...book, teams: [...book.teams, ...missingStarters(book)] });
 
-const BLANK: Omit<AgentSpec, 'id'> = {
-  name: '새 에이전트',
+/** 이름은 사람이 짓게 비워 둔다. */
+export const blankAgent = (): AgentSpec => ({
+  id: newId(),
+  name: '',
   summary: '',
   field: 'dev',
+  look: { icon: 'spark', light: 'dawn' },
   model: null,
   effort: null,
   skills: [],
   mcp: [],
   guide: '',
-};
+});
 
-/** `from` 을 주면 복제한다. */
-export function addAgent(book: TeamBook, from?: AgentSpec): { readonly book: TeamBook; readonly id: string } {
-  const id = newId();
-  const tail = ' 사본';
-  const name = from === undefined ? BLANK.name : from.name.slice(0, TEAM_LIMITS.name - tail.length) + tail;
-  return { id, book: { ...book, agents: [{ ...(from ?? BLANK), id, name }, ...book.agents] } };
+export const copyName = (name: string): string => `${name.slice(0, TEAM_LIMITS.name - 3)} 사본`;
+export const copyOf = (a: AgentSpec): AgentSpec => ({ ...a, id: newId(), name: copyName(a.name) });
+
+/** 창에서 고친 에이전트를 저장한다. 처음 보는 에이전트면 더한다. */
+export function putAgent(book: TeamBook, a: AgentSpec): TeamBook {
+  return book.agents.some((x) => x.id === a.id) ? editAgent(book, a.id, a) : { ...book, agents: [a, ...book.agents] };
 }
+
+/** 에이전트를 한 팀에서 다른 팀으로 옮긴다. */
+export const shift = (book: TeamBook, from: string, to: string, id: string): TeamBook => leave(join(book, to, id), from, id);
 
 /** 검증으로 바꾸면 이끌던 팀에서는 팀원이 된다. 검증하는 에이전트가 일을 나누면 독립된 검증이 아니다. */
 export function editAgent(book: TeamBook, id: string, patch: Partial<Omit<AgentSpec, 'id'>>): TeamBook {
