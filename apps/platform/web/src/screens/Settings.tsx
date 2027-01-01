@@ -18,7 +18,7 @@ const CLAUDE_EVERY_MS = 60_000;
 const UPDATES_EVERY_MS = 1_500;
 
 const TABS = [
-  { id: 'common', label: '공통' },
+  { id: 'common', label: '기본' },
   { id: 'platforms', label: '플랫폼' },
   { id: 'agents', label: '에이전트' },
   { id: 'harness', label: '하네스' },
@@ -75,7 +75,7 @@ export function Settings({ view, now }: { readonly view: OverviewView; readonly 
 function Common({ view, version }: { readonly view: OverviewView; readonly version: string | null }) {
   const claude = usePolled(api.claude.view, CLAUDE_EVERY_MS);
   return (
-    <Group title="공통" sub="모든 플랫폼에 함께 적용됩니다.">
+    <Group title="기본" sub="모든 플랫폼에 함께 적용됩니다.">
       <div className="stack">
         <Appearance />
         <PaceSettings view={view} />
