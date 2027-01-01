@@ -161,7 +161,7 @@ function Empty({ connected }: { readonly connected: boolean }) {
         {!connected && ' 유튜브를 연결하면 유튜브에서 직접 올린 영상도 함께 보입니다.'}
       </span>
       <a className="btn" href={appUrl('/')} onClick={onLink}>
-        보드로
+        프로젝트 목록으로
       </a>
     </div>
   );

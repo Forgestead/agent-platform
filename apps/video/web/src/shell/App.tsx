@@ -129,7 +129,7 @@ export function App() {
               <b>프로젝트를 열지 못했습니다</b>
               <span>{project.error}</span>
               <a className="btn" href={appUrl('/')} onClick={onLink}>
-                보드로
+                프로젝트 목록으로
               </a>
             </div>
           ) : project.data === null ? (
