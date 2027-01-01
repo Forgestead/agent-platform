@@ -40,7 +40,7 @@ import { VoicePicker } from './VoicePicker.tsx';
 
 /**
  * 프로젝트 만들기와 설정 창(이름, 태그, 분류, 목표 길이). 확인 창(`ui/confirm.tsx`)과 같은 꼴의 dialog 하나를 셸에 두고,
- * 보드의 「새 프로젝트」, 카드와 프로젝트 화면 머리의 「설정」이 연다.
+ * 프로젝트 목록의 「새 프로젝트」, 카드와 프로젝트 화면 머리의 「설정」이 연다.
  */
 type Ask = { readonly mode: 'create'; readonly topic: TopicView | null } | { readonly mode: 'edit'; readonly project: ProjectSummary };
 
@@ -271,7 +271,8 @@ function ProjectForm({ ask, onDone }: { readonly ask: Ask; readonly onDone: () =
           </div>
         )}
         <p id="pdlg-tags-hint" className={tagError === null ? 'hint' : 'hint bad'} role={tagError === null ? undefined : 'alert'}>
-          {tagError ?? `쉼표로 나눠 ${TAGS_MAX}개까지, 하나에 ${TAG_MAX_CHARS}자까지 적습니다. 보드에서 태그별로 모아 볼 수 있습니다.`}
+          {tagError ??
+            `쉼표로 나눠 ${TAGS_MAX}개까지, 하나에 ${TAG_MAX_CHARS}자까지 적습니다. 프로젝트 목록에서 태그별로 모아 볼 수 있습니다.`}
         </p>
       </div>
       {blocked !== null && (
