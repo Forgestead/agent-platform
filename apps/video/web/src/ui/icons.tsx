@@ -24,6 +24,11 @@ export const Board = () => (
     <rect x="3" y="16" width="7" height="5" rx="1.5" />
   </svg>
 );
+export const Folder = () => (
+  <svg {...base}>
+    <path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+  </svg>
+);
 export const Files = () => (
   <svg {...base}>
     <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
@@ -146,7 +151,8 @@ export const Lock = () => (
 );
 
 export const SCREEN_ICONS = {
-  board: Board,
+  board: Folder,
+  work: Board,
   channel: Video,
   materials: Files,
   plan: Plan,
