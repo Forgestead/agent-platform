@@ -50,6 +50,8 @@ export interface Manifest {
   readonly search?: string;
   /** 다른 플랫폼에서 받을 수 있는 것(transfer.ts). 없으면 받지 않는다. 틀은 모르는 종류를 지나친다. */
   readonly receives?: readonly TransferKind[];
+  /** 스킬과 MCP 의 목록(harness.ts)을 준다. */
+  readonly harness?: boolean;
   readonly phone: PhoneRules;
 }
 

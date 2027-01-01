@@ -48,7 +48,7 @@ export class Notices {
     const event: Notice = {
       id: `shell-${crypto.randomUUID()}`,
       title: `${label} 플랫폼 ${what}`,
-      href: '/settings',
+      href: '/settings#platforms',
       at: new Date().toISOString(),
       level,
       push: null,

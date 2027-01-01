@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { contrast, readTokenBlocks } from '@forgestead/agent-core/product/tokens.ts';
-import { parseManifest, parseStatus } from '@forgestead/contract/parse.ts';
+import { parseHarness, parseManifest, parseStatus } from '@forgestead/contract/parse.ts';
 import { blockedOnPhone } from '@forgestead/contract/phone.ts';
 import type { PushKind } from '@forgestead/contract/status.ts';
 import { afterAll, describe, expect, test } from 'bun:test';
@@ -78,6 +78,7 @@ test('소개서와 상태를 두 주소로 준다', async () => {
     const handler = createHandler(config, { status: services.status, routes: services.routes });
     const get = async (path: string): Promise<unknown> => (await handler(new Request(`http://127.0.0.1:${config.port}${path}`))).json();
     expect(parseManifest(await get('/api/shell/manifest'))).toMatchObject({ ok: true, value: { id: 'dev', version: config.version } });
+    expect(parseHarness(await get('/api/shell/harness'))).toMatchObject({ ok: true, value: { mcp: [] } });
     expect(parseStatus(await get('/api/shell/status'))).toMatchObject({
       ok: true,
       value: { health: { state: 'ok' }, turns: [], jobs: [] },

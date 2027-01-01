@@ -59,7 +59,7 @@ test('보내기: 그 종류를 받는, 켜진 플랫폼만 준다', async () => 
 
 test('설정으로 합친 「플랫폼」 화면의 옛 주소는 설정으로 간다', async () => {
   const res = await r.call('/platforms', { headers: HTML });
-  expect([res.status, res.headers.get('location')]).toEqual([302, '/settings']);
+  expect([res.status, res.headers.get('location')]).toEqual([302, '/settings#platforms']);
 });
 
 describe('플랫폼으로 넘기기', () => {

@@ -4,7 +4,7 @@ import { appUrl, localPath, readBase } from '../src/base.ts';
 import { buildStatus, clip, latest, nextTurn } from '../src/build.ts';
 import { buildSearch, type SearchDoc } from '../src/build-search.ts';
 import { compatibility, CONTRACT_VERSION, type Manifest, validPlatformId } from '../src/manifest.ts';
-import { LIST_MAX, parseManifest, parseReceive, parseSearch, parseStatus } from '../src/parse.ts';
+import { LIST_MAX, parseHarness, parseManifest, parseReceive, parseSearch, parseStatus } from '../src/parse.ts';
 import { blockedOnPhone, matches, validPattern } from '../src/phone.ts';
 import { HITS_MAX, searchTerms, SNIPPET_MAX } from '../src/search.ts';
 import type { Project, Status } from '../src/status.ts';
@@ -316,4 +316,13 @@ describe('보내기', () => {
     expect(parseReceive({ places: [3], blocked: null }).ok).toBe(false);
     expect(parseReceive({ blocked: null }).ok).toBe(false);
   });
+});
+
+test('스킬과 MCP 의 목록: 이름의 꼴과 겹침을 본다', () => {
+  const item = { id: 'regression-test', description: null, enabled: true };
+  const catalog = { contract: CONTRACT_VERSION, skills: [item], mcp: [] };
+  expect(parseHarness(catalog)).toEqual({ ok: true, value: catalog });
+  expect(parseHarness({ ...catalog, skills: [item, item] }).ok).toBe(false);
+  expect(parseHarness({ ...catalog, mcp: [{ ...item, id: '../x' }] }).ok).toBe(false);
+  expect(parseHarness(null).ok).toBe(false);
 });

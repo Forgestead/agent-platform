@@ -79,6 +79,7 @@ import { RoutineService } from '../routine/routine-service.ts';
 import { RoutineStore } from '../routine/routine-store.ts';
 import { agentSettings } from '../setting/agent-settings.ts';
 import { Settings } from '../setting/settings.ts';
+import { shellHarness } from '../shell/harness.ts';
 import { shellSearch } from '../shell/search.ts';
 import { shellStatus } from '../shell/status.ts';
 import { appliesTo } from '../skill/skill.ts';
@@ -405,7 +406,7 @@ export function createServices(given: AppConfig, database: AppDatabase, options:
       // 상단바의 플랫폼 전환 메뉴: GET /api/platforms(세 제품의 상태), GET /api/platforms/self(자기 소개 — 꺼 두면 404).
       // 연동 카드의 GET /api/platform 과는 다른 경로다. 알림 파일 쓰기(announcePlatform)는 요청을 받기 시작한 뒤 main.ts 가 한다
       (app) => peerRoutes(app, { self: devSelf(config), opts: config.peers }),
-      // 통합 틀이 읽는 소개서, 상태, 검색
+      // 통합 틀이 읽는 소개서, 상태, 검색, 스킬과 MCP 의 목록
       shellRoutes(
         config.version,
         () => {
@@ -426,6 +427,7 @@ export function createServices(given: AppConfig, database: AppDatabase, options:
           });
         },
         (q) => shellSearch(db, { issues: issues.enabled(), research: research.enabled, workspaces: workspaces.enabled }, q),
+        () => shellHarness(skills.list(), mcp.choices()),
       ),
     ],
     status: {

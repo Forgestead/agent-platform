@@ -5,6 +5,8 @@ import { InputError } from '@forgestead/agent-core/platform/input-error.ts';
 import { RECEIVERS_PATH, type ReceiversView } from '@forgestead/contract/transfer.ts';
 import { Hono } from 'hono';
 
+import type { AgentStore } from '../agents/agent-store.ts';
+import type { AgentsView, HarnessView } from '../api/agents.ts';
 import type { PlatformsView, PlatformView } from '../api/platforms.ts';
 import type { Claude } from '../claude.ts';
 import type { Overview } from '../overview.ts';
@@ -23,6 +25,9 @@ export interface AppDeps {
   /** 그 종류를 받는 플랫폼(receivers.ts) */
   readonly receivers: (kind: string) => Promise<ReceiversView>;
   readonly pacer: Pacer;
+  readonly agents: AgentStore;
+  /** 에이전트가 고를 스킬과 MCP(agents/harness.ts) */
+  readonly harness: () => Promise<HarnessView>;
   readonly claude: Claude;
   /** 모바일 연동의 관리 API */
   readonly mobile: Hono;
@@ -57,7 +62,7 @@ export function platformOf(pathname: string): PlatformId | null {
   return PLATFORMS.find((p) => p.id === first)?.id ?? null;
 }
 
-function shellApi({ supervisor, overview, search, receivers, pacer, claude, mobile, installer }: AppDeps): Hono {
+function shellApi({ supervisor, overview, search, receivers, pacer, agents, harness, claude, mobile, installer }: AppDeps): Hono {
   const app = new Hono();
   // 켜고 끄는 일은 화면에서만 한다. 플랫폼 안에서 도는 Claude 가 curl 로 다른 플랫폼을 끄지 못하게
   app.use('/api/*', async (c, next) => {
@@ -72,6 +77,9 @@ function shellApi({ supervisor, overview, search, receivers, pacer, claude, mobi
   app.get(RECEIVERS_PATH, async (c) => c.json(await receivers(c.req.query('kind') ?? '')));
   app.get('/api/pace', (c) => c.json(pacer.view()));
   app.put('/api/pace', async (c) => c.json(await pacer.set(parseRules(await c.req.json().catch(() => null)))));
+  app.get('/api/agents', (c) => c.json(agents.view() satisfies AgentsView));
+  app.put('/api/agents', async (c) => c.json(agents.set(await c.req.json().catch(() => null)) satisfies AgentsView));
+  app.get('/api/harness', async (c) => c.json(await harness()));
   app.put('/api/platforms/:id', async (c) => {
     const body = (await c.req.json().catch(() => null)) as { enabled?: unknown } | null;
     if (typeof body?.enabled !== 'boolean') {
@@ -101,7 +109,7 @@ function shellApi({ supervisor, overview, search, receivers, pacer, claude, mobi
     app.get(path, (c) => shellPage(c.req.raw));
   }
   // 0.22.0 에 「플랫폼」 화면을 설정으로 합쳤다. 즐겨찾기와 저장된 알림의 옛 주소를 잇는다
-  app.get('/platforms', (c) => c.redirect('/settings'));
+  app.get('/platforms', (c) => c.redirect('/settings#platforms'));
   app.get('/app/*', async (c) => (await shellFile(c.req.path, c.req.raw)) ?? c.notFound());
   app.notFound((c) => c.json(errorBody('없는 주소입니다.'), 404));
   app.onError((e, c) => errorResponse(e, c.req.method, c.req.path));

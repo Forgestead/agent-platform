@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import type { PlatformId } from '@forgestead/agent-core/api/peers.ts';
 import { cleanEnv } from '@forgestead/agent-core/platform/child-env.ts';
 
+import { AgentStore } from '../../src/agents/agent-store.ts';
+import { harness } from '../../src/agents/harness.ts';
 import type { RunState } from '../../src/api/platforms.ts';
 import { Claude } from '../../src/claude.ts';
 import { createHandler } from '../../src/http/app.ts';
@@ -49,6 +51,7 @@ export function rig({ installed = ['dev'], env = {}, read, releases = null, real
   const overview = new Overview(() => supervisor.list(), manifests, notices, read);
   const search = new Search(() => supervisor.list(), manifests, read);
   const pacer = new Pacer({ home, runDir, settings, list: () => supervisor.list(), ...(read === undefined ? {} : { read }) });
+  const agents = new AgentStore(home, runDir);
   const installer = new Installer({ dir: home, supervisor, notices, releases, version: '1.0.0' });
   const handler = createHandler({
     supervisor,
@@ -56,6 +59,8 @@ export function rig({ installed = ['dev'], env = {}, read, releases = null, real
     search,
     receivers: (kind) => receivers(supervisor.list(), manifests, kind, read),
     pacer,
+    agents,
+    harness: () => harness(supervisor.list(), manifests, read),
     claude: new Claude({
       locate: () => '/bin/claude',
       version: () => Promise.resolve('2.1.0'),
@@ -71,6 +76,7 @@ export function rig({ installed = ['dev'], env = {}, read, releases = null, real
     home,
     runDir,
     pacer,
+    agents,
     handler,
     settings,
     notices,
@@ -99,6 +105,7 @@ export function rig({ installed = ['dev'], env = {}, read, releases = null, real
       await supervisor.close();
       outside.forEach((p) => p.kill());
       await Promise.all(outside.map((p) => p.exited));
+      await agents.flush();
       await settings.flush();
       await notices.flush();
       rmSync(home, { recursive: true, force: true });

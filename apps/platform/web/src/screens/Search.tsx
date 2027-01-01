@@ -180,7 +180,7 @@ function Results({ view, found, terms, now }: ResultsProps) {
             <span>
               <PlatformName p={platform} /> {WHY[hits.state]}
             </span>
-            <a className="btn" href="/settings">
+            <a className="btn" href="/settings#platforms">
               확인
             </a>
           </div>
