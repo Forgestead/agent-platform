@@ -12,6 +12,7 @@ import { KIT_SERVER, KIT_TOOL } from '../tools/kit-tools.ts';
 import { LECTURE_SERVER, type LectureToolName, lectureToolName } from '../tools/lecture-tools.ts';
 import { REVIEW_SERVER, REVIEW_TOOL } from '../tools/review-tools.ts';
 import { SHORT_SERVER, SHORT_TOOL } from '../tools/short-tools.ts';
+import { AUDIENCE_SERVER, AUDIENCE_TOOL, STORY_SERVER, STORY_TOOL } from '../tools/story-tools.ts';
 import { toolName, VIDEO_SERVER, type VideoToolName } from '../tools/video-tools.ts';
 import { scopeOf } from './views.ts';
 
@@ -131,11 +132,13 @@ export function stageSessionOf(jobs: JobStore, projectId: number, exceptJobId: n
 }
 
 /**
- * 강의 영상 작업(설계 `docs/specs/2026-12-21-lecture-video.md`). 둘 다 새 세션, 읽기와 그 작업의 저장 도구 하나만 쓴다.
+ * 강의 영상 작업(설계 `docs/specs/2026-12-21-lecture-video.md`). 모두 새 세션이고, 아래에 적은 도구만 쓴다.
  *
  * | 작업 | 도구 | 상한 |
  * |---|---|---|
  * | TOPICS 주제 나누기 | 읽기, save_topics | 30분 |
+ * | EPISODE 이야기(노트로 쓰는 편) | 읽기, save_story(`storyRequest`) | 20분 |
+ * | EPISODE 시청자 점검 | save_audience 만(`audienceRequest`) | 20분 |
  * | EPISODE 편 대본, 화면 | 읽기, preview_scene, save_episode_visual | 40분 |
  */
 export const LECTURE_SPECS = {
@@ -161,6 +164,16 @@ export function lectureRequest(kind: keyof typeof LECTURE_SPECS, parts: Omit<Req
     signal: parts.signal,
     onActivity: parts.onActivity,
   };
+}
+
+/** 편 작업(`EPISODE`)의 첫 부분: 대본과 화면을 쓰기 전에 노트를 읽고 이야기를 짠다. */
+export function storyRequest(parts: Omit<RequestParts, 'resumeSessionId'>): ClaudeRunRequest {
+  return { ...kitRequest(parts), allowedTools: [...READ_RULES, STORY_TOOL], mcpServers: { [STORY_SERVER]: parts.server } };
+}
+
+/** 이야기의 시청자 점검. 노트를 보면 처음 보는 사람이 아니게 되므로 읽기 도구를 주지 않는다. */
+export function audienceRequest(parts: Omit<RequestParts, 'resumeSessionId'>): ClaudeRunRequest {
+  return { ...kitRequest(parts), allowedTools: [AUDIENCE_TOOL], mcpServers: { [AUDIENCE_SERVER]: parts.server } };
 }
 
 /** 내용 검증(`CHECK`): 대본을 쓴 세션과 다른 새 세션. 읽기와 `save_check` 만 쓴다(근거는 사람이 넣은 것뿐이라 웹도 주지 않는다). */

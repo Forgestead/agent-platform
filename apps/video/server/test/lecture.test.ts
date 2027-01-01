@@ -115,7 +115,8 @@ describe('강의 영상: 노트에서 영상까지', () => {
     h.projects.setLectureSettings(id, { approveScripts: true, checkContent: false, checkVideo: false });
     h.episodes.startTopics(id);
     await h.queue.idle();
-    const [topics, ...episodes] = h.runner.requests;
+    const topics = h.runner.requests[0];
+    const episodes = h.runner.requests.filter((r) => r.allowedTools.includes(lectureToolName('save_episode_visual')));
     expect([...topics!.allowedTools]).toEqual([...READ_RULES, 'mcp__lecture__save_topics']);
     expect([...topics!.disallowedTools!]).toEqual([...WRITE_TOOLS]);
     expect(topics!.permissionMode).toBe('dontAsk');

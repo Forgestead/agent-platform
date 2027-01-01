@@ -63,9 +63,25 @@ export function visualText(visual: EpisodeVisual): string {
   ].join('\n\n');
 }
 
+/** 대본보다 먼저 정한 제목. 대본이 그 제목에 답하게 쓰여 있어 첫 후보로 이어 쓴다. */
+function storyTitles({ ownFile, story, visual }: EpisodeRow): string[] {
+  if (ownFile !== null || story === null || visual === null) {
+    return [];
+  }
+  return [
+    '',
+    `- 첫 제목은 「${visual.title}」 그대로 둔다. 대본이 이 제목에 답하도록 쓰였다.`,
+    '- 나머지 둘은 아래를 그대로 쓰거나, 완성된 영상에 더 맞게 다듬거나, 더 나은 것으로 바꾼다.',
+    ...story.titles.slice(1).map((t) => `  - ${t.title}: ${t.why}`),
+  ];
+}
+
 export function kitPrompt(row: EpisodeRow, part: KitPart): string {
   if (part === 'all' || row.kit === null) {
-    return `이 영상의 ${row.ownFile === null ? '썸네일, 제목, 설명, 태그' : '제목, 설명, 태그'} 후보를 save_publish_kit 으로 기록하라.`;
+    return [
+      `이 영상의 ${row.ownFile === null ? '썸네일, 제목, 설명, 태그' : '제목, 설명, 태그'} 후보를 save_publish_kit 으로 기록하라.`,
+      ...storyTitles(row),
+    ].join('\n');
   }
   const thumbs = part === 'thumbnails';
   const old = thumbs ? row.kit.thumbnails.map((t) => t.text.replaceAll('\n', ' / ')) : row.kit.titles.map((t) => t.title);

@@ -21,6 +21,7 @@ import type {
   StageData,
   StageName,
 } from '../api/stage-data.ts';
+import type { Story } from '../api/story.ts';
 import type { TopicSource } from '../api/topic.ts';
 import type { TtsTier } from '../api/tts.ts';
 import type { EpisodeVisual } from '../api/visual.ts';
@@ -201,6 +202,10 @@ export const episode = sqliteTable(
     shortYoutubeId: text('short_youtube_id'),
     /** 쇼츠를 업로드하지 못했거나 공개 범위를 맞추지 못한 이유. */
     shortYoutubeError: text('short_youtube_error'),
+    /** 대본보다 먼저 짠 이야기(제목 후보, 질문, 반전, 결론)와 시청자 점검. 0.46.0 에서 더했다. */
+    story: text('story', { mode: 'json' }).$type<Story>(),
+    /** 사람이 적은 자기 경험(선택). */
+    experience: text('experience'),
   },
   (t) => [uniqueIndex('uq_episode_number').on(t.projectId, t.number)],
 );

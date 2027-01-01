@@ -3,6 +3,7 @@ import type { Hono } from 'hono';
 import { z } from 'zod';
 
 import type { LectureSettings } from '../api/lecture.ts';
+import { EXPERIENCE_MAX } from '../api/story.ts';
 import type { Services } from '../boot/services.ts';
 import type { ProjectRow } from '../db/schema.ts';
 import { jobView } from '../jobs/views.ts';
@@ -24,6 +25,14 @@ const SETTINGS = z.object({
     .nullable()
     .optional()
     .transform((v) => (v === undefined ? undefined : v === null || v.trim() === '' ? null : v.trim())),
+});
+
+const EXPERIENCE = z.object({
+  text: z
+    .string()
+    .trim()
+    .max(EXPERIENCE_MAX)
+    .transform((v) => (v === '' ? null : v)),
 });
 
 function settingsOf(row: ProjectRow): LectureSettings {
@@ -60,6 +69,12 @@ export function lectureRoutes(s: Services): (app: Hono) => void {
     // 주제 승인: 아직 쓰지 않은 편 모두의 대본, 화면 작업을 넣는다
     app.post('/api/projects/:id/lecture/write', (c) => c.json(s.episodes.writeAll(pathId(c.req.param('id'))).map(jobView)));
     app.get('/api/episodes/:id', (c) => c.json(s.episodes.view(s.episodes.get(pathId(c.req.param('id'))))));
+    // 만든 사람의 경험(선택). 다음에 대본을 쓸 때 쓴다
+    app.put('/api/episodes/:id/experience', async (c) => {
+      const id = pathId(c.req.param('id'));
+      s.episodes.setExperience(id, (await jsonBody(c.req.raw, EXPERIENCE)).text);
+      return c.json(s.episodes.view(s.episodes.get(id)));
+    });
     // 편 하나 다시 쓰기
     app.post('/api/episodes/:id/write', (c) => c.json(jobView(s.episodes.write(pathId(c.req.param('id'))))));
     // 내용 검증, 고른 지적을 반영해 다시 쓰기

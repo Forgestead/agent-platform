@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { EPISODE_MAX_SEC, EPISODE_MIN_SEC, EPISODES_MAX } from '../api/lecture.ts';
 import { countChars } from '../api/reading.ts';
 import type { ReviewFinding } from '../api/review.ts';
+import { classOrderTitle } from '../api/story.ts';
 import type { EpisodeVisual, VisualScene } from '../api/visual.ts';
 import type { EpisodeService } from '../lecture/episode-service.ts';
 import { GAP_SEC } from '../render/timeline.ts';
@@ -89,6 +90,10 @@ export function createLectureServer(ctx: LectureToolContext, names: readonly Lec
           const dup = titles.find((t, i) => titles.indexOf(t) !== i);
           if (dup !== undefined) {
             throw new ToolInputError(`편 제목 「${dup}」이 겹칩니다. 편마다 다른 제목을 주세요.`);
+          }
+          const classy = titles.find(classOrderTitle);
+          if (classy !== undefined) {
+            throw new ToolInputError(`편 제목 「${classy}」에서 주차나 강의 번호를 빼고, 시청자가 궁금해할 질문으로 바꾸세요.`);
           }
           const rows = ctx.episodes.replaceTopics(ctx.projectId, args.episodes);
           const total = rows.reduce((n, r) => n + r.targetSec, 0);

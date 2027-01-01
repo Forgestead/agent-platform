@@ -8,6 +8,7 @@ import type { CheckFinding } from '../api/check.ts';
 import { EPISODE_BUSY, type EpisodeTopic, type EpisodeView } from '../api/lecture.ts';
 import { type ReviewFinding, reviewWaits } from '../api/review.ts';
 import type { PlanData, ScriptData } from '../api/stage-data.ts';
+import type { Story } from '../api/story.ts';
 import type { EpisodeVisual } from '../api/visual.ts';
 import type { AssetService } from '../asset/asset-service.ts';
 import { episode, type EpisodeRow } from '../db/schema.ts';
@@ -181,6 +182,22 @@ export class EpisodeService extends EpisodePublish {
     }
     this.update(row, { status: 'WRITING', jobId: job.id, error: null });
     return job;
+  }
+
+  saveStory(id: number, story: Story): void {
+    this.update(this.get(id), { story });
+  }
+
+  /** 사람이 자기 경험을 적거나 비운다. 아직 대본이 없으면 짜 둔 이야기를 버리고 다음에 이 경험으로 다시 짠다. */
+  setExperience(id: number, text: string | null): void {
+    const row = this.get(id);
+    if (row.source !== 'NOTES') {
+      throw new TransitionError('경험은 여러 편으로 만드는 영상에만 적을 수 있습니다.');
+    }
+    if (row.status === 'WRITING') {
+      throw new TransitionError('대본을 쓰는 중입니다. 끝난 뒤 다시 시도하세요.');
+    }
+    this.update(row, { experience: text, ...(row.visual === null ? { story: null } : {}) });
   }
 
   /** 화면 설계를 저장한다(맞춤 도구 `save_episode_visual`). */

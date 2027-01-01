@@ -17,6 +17,7 @@ import { CHECK_TOOL } from '../../src/tools/check-tools.ts';
 import { KIT_TOOL } from '../../src/tools/kit-tools.ts';
 import { REVIEW_TOOL } from '../../src/tools/review-tools.ts';
 import { SHORT_TOOL } from '../../src/tools/short-tools.ts';
+import { AUDIENCE_TOOL, STORY_TOOL } from '../../src/tools/story-tools.ts';
 import type { FetchLike } from '../../src/youtube/google-oauth.ts';
 
 export type Respond = (request: ClaudeRunRequest, tools: FakeTools) => FakeReply | void | Promise<FakeReply | void>;
@@ -42,6 +43,10 @@ export interface HarnessOptions {
   readonly review?: Respond;
   /** 영상 검증의 정지 화면. 주지 않으면 장면마다 한 장이 있는 것으로 친다. */
   readonly inspectEpisode?: InspectEpisode;
+  /** 편의 이야기를 짜는 응답. 주지 않으면 편의 제목을 첫 제목으로 짠다. */
+  readonly story?: Respond;
+  /** 시청자 점검의 응답. 주지 않으면 지적 없이 통과한다. */
+  readonly audience?: Respond;
   /** 작업 줄을 돌린다(기본 false: 접수만 하고 돌리지 않는다). */
   readonly start?: boolean;
   readonly env?: Record<string, string>;
@@ -101,6 +106,25 @@ export async function fakeShort(req: ClaudeRunRequest, tools: FakeTools): Promis
   }
 }
 
+/** 편의 임시 제목을 그대로 첫 제목으로 쓴 이야기. */
+export async function fakeStory(req: ClaudeRunRequest, tools: FakeTools): Promise<void> {
+  const title = /제목 「(.+?)」/.exec(req.prompt)?.[1] ?? /"title":"([^"]+)"/.exec(req.prompt)![1]!;
+  const out = await tools.call(STORY_TOOL, {
+    question: '왜 그럴까?',
+    twist: '사실은 반대다.',
+    answer: '그래서 그렇다.',
+    titles: [title, '둘째 이야기 제목', '셋째 이야기 제목'].map((t) => ({ title: t, why: '궁금합니다.' })),
+    parts: ['hook', 'build', 'turn', 'end'].map((id) => ({ id, show: '장치가 보인다', say: `${id} ${'말'.repeat(150)}` })),
+  });
+  if (out.isError) {
+    throw new Error(`저장 실패: ${JSON.stringify(out)}`);
+  }
+}
+
+async function passAudience(_req: ClaudeRunRequest, tools: FakeTools): Promise<void> {
+  await tools.call(AUDIENCE_TOOL, { summary: '끝까지 볼 것 같습니다.', findings: [] });
+}
+
 async function passCheck(_req: ClaudeRunRequest, tools: FakeTools): Promise<void> {
   await tools.call(CHECK_TOOL, { summary: '노트와 대조했습니다.', findings: [] });
 }
@@ -140,7 +164,11 @@ export function harness(options: HarnessOptions = {}): Harness {
           ? (options.kit ?? fakeKit)(req, tools)
           : req.allowedTools.includes(SHORT_TOOL)
             ? (options.short ?? fakeShort)(req, tools)
-            : options.respond?.(req, tools),
+            : req.allowedTools.includes(STORY_TOOL)
+              ? (options.story ?? fakeStory)(req, tools)
+              : req.allowedTools.includes(AUDIENCE_TOOL)
+                ? (options.audience ?? passAudience)(req, tools)
+                : options.respond?.(req, tools),
   );
   const renderEpisode: RenderEpisode =
     options.renderEpisode ?? (() => Promise.reject(new Error('시험에는 렌더러가 없습니다(harness 의 renderEpisode).')));

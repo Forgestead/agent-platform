@@ -1,9 +1,11 @@
 import { type CheckFinding, findingText } from '../api/check.ts';
 import { EPISODE_MAX_SEC, EPISODE_MIN_SEC, EPISODES_MAX } from '../api/lecture.ts';
+import type { Story } from '../api/story.ts';
 import { BOX_SHAPES, CHART_KINDS, type EpisodeVisual, STAGE_COLS, STAGE_ROWS, TEXT_STYLES, TONES } from '../api/visual.ts';
 import type { AssetRow, EpisodeRow, ProjectRow } from '../db/schema.ts';
 import { BRIEFS_MAX_CHARS } from '../jobs/prompts.ts';
 import { formatSeconds } from '../stage/markdown.ts';
+import { experienceLines, storyBlock } from './story-prompt.ts';
 import { EXAMPLE_MODEL, EXAMPLE_WORLD, MODEL_GUIDE, WORLD_GUIDE } from './world-guide.ts';
 
 /**
@@ -170,16 +172,19 @@ const EXAMPLE_SCENE = {
 
 export function topicsPrompt(): string {
   return [
-    '정리 노트를 유튜브 강의 영상 여러 편으로 나눠 save_topics 로 기록하라.',
+    '정리 노트에서 유튜브 영상으로 만들 주제를 골라 save_topics 로 기록하라.',
     '',
     `- 편 하나는 주제 하나, 목표 길이 ${formatSeconds(EPISODE_MIN_SEC)}~${formatSeconds(EPISODE_MAX_SEC)}(5분 안팎이 기본, 짧고 빠르게). 편은 ${EPISODES_MAX}개까지.`,
-    '- 노트의 흐름을 따르고, 앞 편을 본 사람이 다음 편을 이어 볼 수 있게 순서를 정한다. 편 제목은 궁금해서 누르고 싶은 물음이나 놀라운 사실로 짓되, 내용과 다르게 부풀리지 않는다. 편마다 혼자 봐도 이해되게 한다.',
+    '- 수업의 차례대로 나누지 않는다. 이 수업을 모르는 사람이 일이나 생활에서 실제로 궁금해할 질문을 먼저 찾고, 그 답을 노트에서 모아 편 하나로 만든다(예: 「램이 32GB인데 왜 AI가 안 돌아갈까?」). 한 편이 노트의 여러 절을 묶어도 된다.',
+    '- 편 제목은 그 질문이나 놀라운 사실이다. 「1주차」, 「3강」, 「개요」, 「기초」처럼 수업의 말로 짓지 않고, 내용과 다르게 부풀리지 않는다.',
+    '- 가장 많은 사람이 궁금해할 편을 앞에 둔다. 다만 먼저 알아야 이해되는 것은 앞에 온다. 편마다 혼자 봐도 이해되게 한다.',
+    '- 노트의 중요한 내용이 빠지지 않게 한다. 질문으로 만들 수 없는 작은 내용은 가까운 편에 녹인다.',
     '- 노트의 예습, 복습 체크리스트, 시험 대비, 용어표 같은 절은 따로 편으로 만들지 않는다(필요하면 관련 편에 녹인다).',
     '- covers 에는 그 편이 다룰 노트의 절 제목을 노트 글 그대로 적는다.',
   ].join('\n');
 }
 
-export function episodePrompt(row: EpisodeRow): string {
+export function episodePrompt(row: EpisodeRow, story: Story | null = null): string {
   return [
     `${row.number}편 「${row.title}」의 대본과 화면 설계를 save_episode_visual 로 기록하라.`,
     '',
@@ -187,7 +192,8 @@ export function episodePrompt(row: EpisodeRow): string {
     `- 다룰 노트 절: ${row.covers.join(', ')}`,
     `- 목표 길이: ${formatSeconds(row.targetSec)}`,
     '- 다른 편이 다루는 내용은 짧게 언급만 하고 넘어간다(편 목록 참고).',
-    `- title 은 「${row.title}」을 그대로 쓰거나 더 나은 유튜브 제목으로 쓴다.`,
+    ...experienceLines(row),
+    ...(story === null ? [`- title 은 「${row.title}」을 그대로 쓰거나 더 나은 유튜브 제목으로 쓴다.`] : storyBlock(story)),
   ].join('\n');
 }
 
@@ -198,6 +204,10 @@ export function fixPrompt(row: EpisodeRow, visual: EpisodeVisual, findings: read
     '',
     '- 지적마다 노트나 자료를 직접 다시 읽고, 근거에 맞게 내레이션과 화면을 함께 고친다. 근거가 없는 말은 뺀다.',
     '- 지적이 닿지 않은 장면은 그대로 둔다. 고치면서 새 사실을 더하지 않는다.',
+    ...(row.story === null
+      ? []
+      : [`- 영상을 끌고 가는 질문(「${row.story.question}」)과 마지막의 답은 살린다. 사실과 어긋난 부분만 바로잡는다.`]),
+    ...experienceLines(row),
     `- 목표 길이는 그대로 ${formatSeconds(row.targetSec)}이다.`,
     '',
     '## 지적',

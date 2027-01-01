@@ -13,6 +13,7 @@ import { KIT_TOOL } from '../src/tools/kit-tools.ts';
 import { lectureToolName } from '../src/tools/lecture-tools.ts';
 import { REVIEW_TOOL } from '../src/tools/review-tools.ts';
 import { SHORT_TOOL } from '../src/tools/short-tools.ts';
+import { AUDIENCE_TOOL, STORY_TOOL } from '../src/tools/story-tools.ts';
 import { fakeGoogle, type FakeUpload } from '../test/support/fake-google.ts';
 
 /**
@@ -24,6 +25,9 @@ import { fakeGoogle, type FakeUpload } from '../test/support/fake-google.ts';
 const SAMPLE = JSON.parse(
   readFileSync(join(import.meta.dir, 'samples', process.env.VIDEO_AGENT_DEMO_SAMPLE ?? 'raid-0.json'), 'utf8'),
 ) as EpisodeVisual;
+
+/** 시청자 점검을 이미 한 번 한 편 작업. 처음에만 지적을 남긴다. */
+const watched = new Set<string>();
 
 /** 강의 작업이면 답하고, 아니면 null(다른 가짜가 답한다). */
 export async function demoLecture(s: Services, req: ClaudeRunRequest, tools: FakeTools): Promise<FakeReply | null> {
@@ -157,8 +161,52 @@ export async function demoLecture(s: Services, req: ClaudeRunRequest, tools: Fak
     });
     return { sessionId: `demo-topics-${basename(req.cwd)}`, text: '편 둘로 나눴습니다.' };
   }
+  if (allowed.has(STORY_TOOL)) {
+    req.onActivity?.('TEXT', '질문, 반전, 결론을 먼저 정합니다.', null);
+    await Bun.sleep(600);
+    const says = [
+      '디스크 두 개를 샀습니다. 그런데 속도가 두 배가 됩니다. 같은 디스크인데, 왜 빨라질까요?',
+      '하나가 일하는 동안, 나머지 하나는 놀고 있었습니다. 블록을 번갈아 놓으면 둘이 동시에 움직입니다.',
+      '그럼 백 개를 묶으면 좋을까요? 여기서 함정이 나옵니다. 하나만 고장 나도, 전부 잃습니다.',
+      '빨라진 만큼 위험해진 겁니다. 속도는 얻고, 안전은 내준 거래. 이것이 레이드 제로입니다.',
+    ];
+    const out = await tools.call(STORY_TOOL, {
+      question: '같은 디스크 두 개를 묶으면 왜 두 배로 빨라질까?',
+      twist: '빨라진 만큼 위험해진다. 하나만 고장 나도 전부 잃는다.',
+      answer: 'RAID-0은 안전을 내주고 속도를 얻는 거래다.',
+      titles: [
+        { title: '디스크 두 개를 묶으면 왜 두 배 빨라질까?', why: '누구나 해 볼 만한 질문입니다(예시).' },
+        { title: '디스크 하나가 죽자 전부 사라졌다', why: '사건으로 궁금하게 합니다(예시).' },
+        { title: '속도 2배의 대가', why: '짧고 반전을 암시합니다(예시).' },
+      ],
+      parts: ['hook', 'stripe', 'trap', 'deal'].map((id, i) => ({ id, show: '디스크 두 개가 나란히 돈다', say: `${says[i]} `.repeat(4) })),
+    });
+    return { sessionId: `demo-story-${basename(req.cwd)}`, text: out.isError ? JSON.stringify(out) : '이야기를 남겼습니다.' };
+  }
+  if (allowed.has(AUDIENCE_TOOL)) {
+    req.onActivity?.('TEXT', '처음 보는 사람으로 읽어 봅니다.', null);
+    await Bun.sleep(600);
+    const job = `${req.cwd}#${s.jobs.list({ scope: basename(req.cwd), kinds: ['EPISODE'], statuses: ['RUNNING'] })[0]?.id}`;
+    const first = !watched.has(job);
+    watched.add(job);
+    await tools.call(AUDIENCE_TOOL, {
+      summary: '디스크를 묶으면 왜 빨라지는지 물었고, 속도와 안전의 거래라는 답을 들었습니다. 끝까지 볼 것 같습니다(예시).',
+      findings: first
+        ? [
+            {
+              part: 'stripe',
+              quote: '블록을 번갈아 놓으면 둘이 동시에 움직입니다.',
+              kind: 'LOST',
+              reason: '블록이 무엇인지 모르는 채로 넘어갑니다(예시).',
+              suggestion: '파일을 조각내는 장면을 먼저 보여 줍니다(예시).',
+            },
+          ]
+        : [],
+    });
+    return { sessionId: `demo-audience-${basename(req.cwd)}`, text: '시청자 점검을 남겼습니다.' };
+  }
   if (allowed.has(lectureToolName('save_episode_visual'))) {
-    const title = /「(.+?)」/.exec(req.prompt)?.[1] ?? SAMPLE.title;
+    const title = (/- title 은 「(.+?)」 그대로/.exec(req.prompt) ?? /「(.+?)」/.exec(req.prompt))?.[1] ?? SAMPLE.title;
     // 승인한 대본으로 만드는 영상이면 그 대본의 말을 그대로 담는다
     const single = req.prompt.startsWith('승인한 대본');
     const script = single ? (s.stages.approved(Number(basename(req.cwd)), 'SCRIPT')?.data as ScriptData | undefined) : undefined;
