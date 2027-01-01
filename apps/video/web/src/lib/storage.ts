@@ -13,6 +13,8 @@ export const KEYS = {
   compare: 'va-compare',
   /** 보드에서 고른 분류나 태그(localStorage, `lib/board.ts` 의 열쇠). */
   boardFilter: 'va-board-filter',
+  /** 마지막에 보던 프로젝트 화면의 주소(localStorage). 상단 탭 「작업 보드」가 연다(`lib/work-board.ts`). */
+  lastWork: 'va-last-work',
   /** 프롬프터의 배속, 글자 크기, 좌우 뒤집기(localStorage, JSON). */
   prompter: 'va-prompter',
   /** 제작 화면 준비 목록의 체크(localStorage, 뒤에 장면 판 id, 장면 번호 JSON 배열). */

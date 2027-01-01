@@ -30,7 +30,7 @@ export const FLOWS = {
 } as const satisfies Readonly<Record<string, readonly ProjectScreen[]>>;
 export type FlowName = keyof typeof FLOWS;
 
-/** 프로젝트 밖의 화면(Alt+1~3). 프로젝트 목록과 채널은 상단바의 탭이고 설정은 오른쪽 톱니바퀴다. 프로젝트의 단계는 화면 안에 둔다(`web/src/shell/ProjectHead.tsx`). */
+/** 프로젝트 밖의 화면(Alt+1~3). 프로젝트 목록과 채널은 상단바의 탭이고 설정은 오른쪽 톱니바퀴다. 탭 「작업 보드」(Alt+W)는 프로젝트 안의 화면이라 여기에 없다. 프로젝트의 단계는 화면 안에 둔다(`web/src/shell/ProjectHead.tsx`). */
 export const TOP_SCREENS = ['board', 'channel', 'settings'] as const;
 export type TopScreen = (typeof TOP_SCREENS)[number];
 

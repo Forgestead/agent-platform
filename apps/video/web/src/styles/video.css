@@ -28,6 +28,10 @@
 /* 토스트의 「보기」: --accent 는 토스트 바탕(--raised) 위에서 어두운 4.47:1 이라 본문색에 밑줄로(.acmt 와 같다) */
 .toast .link-btn { color: var(--text); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 
+/* 상단바: 탭이 셋이라 공용 기준(700px)보다 먼저 탭의 글자를 덜어 낸다 */
+@container topbar (max-width: 780px) { .top:not(.with-lead) .nav a .nl { display: none; } .top:not(.with-lead) .nav a { padding: 0 11px; } }
+@container topbar (max-width: 600px) { .top:not(.with-lead) .nav a { padding: 0 4px; } }
+
 /* ---------- 프로젝트 머리(shell/ProjectHead.tsx): 이름과 설정, 그 아래 단계 ---------- */
 .phead { display: flex; flex-direction: column; gap: 10px; }
 .phrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }

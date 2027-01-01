@@ -21,17 +21,22 @@ import { runningJobFor } from './drawer-jobs.ts';
 import { drawer, useDrawer } from './drawer-store.ts';
 import { maintain } from './maintain.ts';
 
-const TABS: readonly TopTab[] = [
-  { id: 'board', label: '프로젝트 목록', href: '/', icon: SCREEN_ICONS.board(), key: '1' },
-  { id: 'channel', label: '채널', href: '/channel', icon: SCREEN_ICONS.channel(), key: '2' },
-];
+const LIST_TAB: TopTab = { id: 'board', label: '프로젝트 목록', href: '/', icon: SCREEN_ICONS.board(), key: '1' };
+const CHANNEL_TAB: TopTab = { id: 'channel', label: '채널', href: '/channel', icon: SCREEN_ICONS.channel(), key: '2' };
+
+/** 「작업 보드」는 프로젝트 안의 화면이다. 밖에서 누르면 마지막에 보던 프로젝트로 간다. 프로젝트가 없으면 두지 않는다. */
+function tabsFor(work: ScreenRoute | null): readonly TopTab[] {
+  return work === null
+    ? [LIST_TAB, CHANNEL_TAB]
+    : [LIST_TAB, { id: 'work', label: '작업 보드', href: screenPath(work), icon: SCREEN_ICONS.work(), key: 'W' }, CHANNEL_TAB];
+}
 
 /**
- * 상단바. 뼈대는 세 플랫폼이 같다(packages/ui 의 `topbar/`). 탭은 어느 화면에서나 프로젝트 목록과 채널이고, 설정은 오른쪽 톱니바퀴다.
- * 프로젝트를 열면 어느 탭도 켜지 않는다(목록과 프로젝트 안이 같은 화면으로 보이지 않게).
+ * 상단바. 뼈대는 세 플랫폼이 같다(packages/ui 의 `topbar/`). 탭은 어느 화면에서나 프로젝트 목록, 작업 보드, 채널이고, 설정은
+ * 오른쪽 톱니바퀴다. 프로젝트를 열면 「작업 보드」가 켜진다(목록과 프로젝트 안이 같은 화면으로 보이지 않게).
  * 프로젝트의 이름과 단계는 화면 안의 머리(`ProjectHead.tsx`)에 있다. 단축키는 App 이 받는다.
  */
-export function TopBar({ route }: { readonly route: ScreenRoute }) {
+export function TopBar({ route, work }: { readonly route: ScreenRoute; readonly work: ScreenRoute | null }) {
   const projectId = projectIdOf(route);
   const theme = useTheme();
   const jobs = useActiveJobs();
@@ -41,8 +46,8 @@ export function TopBar({ route }: { readonly route: ScreenRoute }) {
       subtitle="유튜브 영상 제작"
       home="/"
       logo={<Logo />}
-      tabs={TABS}
-      active={route.screen}
+      tabs={tabsFor(work)}
+      active={projectId === null ? route.screen : 'work'}
       onLink={onLink}
       switcher={<Switcher page={screenPath(route)} />}
       work={<QueueButton jobs={jobs.data ?? []} projectId={projectId} />}

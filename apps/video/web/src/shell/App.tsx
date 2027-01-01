@@ -12,8 +12,10 @@ import { ChatDock } from '../chat/ChatPanel.tsx';
 import { api } from '../lib/api.ts';
 import { notices } from '../lib/notices.ts';
 import { go, onLink, useRoute } from '../lib/router.ts';
+import { KEYS, readText, writeText } from '../lib/storage.ts';
 import { toggleTheme } from '../lib/theme.ts';
 import { aboutProject, useLoad } from '../lib/use-load.ts';
+import { workRoute } from '../lib/work-board.ts';
 import { StageScreen } from '../review/StageScreen.tsx';
 import { Board } from '../screens/board/Board.tsx';
 import { Channel } from '../screens/channel/Channel.tsx';
@@ -46,10 +48,28 @@ export function App() {
   );
 
   const summary = project.data?.project ?? null;
+
+  // 상단 탭 「작업 보드」: 프로젝트 안이면 지금 화면, 밖이면 마지막에 보던 프로젝트 화면
+  const projects = useLoad(
+    'projects',
+    () => api.projects(),
+    (e) => e.type === 'record' && e.change.what === 'project',
+  );
+  const path = screenPath(route);
+  const work = projectId !== null ? route : workRoute(readText(KEYS.lastWork), projects.data);
+  const workRef = useRef(work);
+  workRef.current = work;
+  const opened = summary !== null && summary.id === projectId;
+  useEffect(() => {
+    if (opened) {
+      writeText(KEYS.lastWork, path);
+    }
+  }, [opened, path]);
+
   const stepsRef = useRef<readonly Step[]>([]);
   stepsRef.current = summary !== null && 'projectId' in route ? steps(summary, flowOf(summary, route.screen)) : [];
 
-  // 단축키(research 와 같다): Alt+1~2 상단 탭, Alt+3 설정, Alt+4 부터 프로젝트의 단계, Alt+J 작업 서랍, Alt+C 채팅, Alt+N 알림, Alt+M 플랫폼 관리, Alt+T 테마. macOS 는 Option.
+  // 단축키(research 와 같다): Alt+1~2 프로젝트 목록과 채널, Alt+W 작업 보드, Alt+3 설정, Alt+4 부터 프로젝트의 단계, Alt+J 작업 서랍, Alt+C 채팅, Alt+N 알림, Alt+M 플랫폼 관리, Alt+T 테마. macOS 는 Option.
   // 판별은 함께 쓰는 규칙(`altShortcutKey`)으로 하고, 단축키를 실제로 실행할 때만 기본 동작을 막는다
   // (입력 칸 안에서 Option+글쇠가 글자를 치면 단축키가 아니다).
   useEffect(() => {
@@ -71,6 +91,9 @@ export function App() {
       } else if (key === 'c' && projectId !== null) {
         e.preventDefault();
         chatPanel.toggle();
+      } else if (key === 'w' && workRef.current !== null) {
+        e.preventDefault();
+        go(workRef.current);
       } else if (key === 't') {
         e.preventDefault();
         toggleTheme();
@@ -108,7 +131,7 @@ export function App() {
   return (
     <div className={`app${projectId === null ? '' : chatOpen ? ' chat-on' : ' chat-off'}`}>
       <Guard name="상단바">
-        <TopBar route={route} />
+        <TopBar route={route} work={work} />
         <PauseBanner />
       </Guard>
       <main className="wrap">
