@@ -190,8 +190,8 @@ function episodeTurns(s: Services, p: ProjectRow): Turn[] {
   });
 }
 
-/** 끝나면 승인 차례로 알리는 작업(완료를 따로 알리지 않는다). */
-const QUIET_DONE: ReadonlySet<string> = new Set(['CHECK', 'REVIEW', 'PUBLISH', 'SHORT']);
+/** 완료를 폰으로 보내는 작업. 판, 대본, 검증, 공개 준비는 승인 차례로 알리고 나머지 중간 단계는 PC 의 알림에만 남긴다. */
+const PHONE_DONE: ReadonlySet<string> = new Set(['RENDER', 'UPLOAD']);
 
 /** 끝난 작업. 채팅의 답은 채팅에서 보고, 채팅이 고친 판은 승인 차례로 알린다. */
 function finished(s: Services): Notice[] {
@@ -206,8 +206,7 @@ function finished(s: Services): Notice[] {
         href: jobHref(s, j),
         at: (j.finishedAt ?? j.createdAt).toISOString(),
         level: done ? 'ok' : 'error',
-        // 판이 나온 것, 검증 결과, 공개 준비는 승인 차례로 알린다
-        push: !done ? '작업 실패' : stageOf(j) === null && !QUIET_DONE.has(j.kind) ? '작업 완료' : null,
+        push: !done ? '작업 실패' : PHONE_DONE.has(j.kind) ? '작업 완료' : null,
         pushKind: 'done',
       };
     });

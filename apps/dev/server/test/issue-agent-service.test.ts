@@ -426,7 +426,7 @@ describe('이슈 에이전트: 확인 답변', () => {
     expect(h.session(2).state).toBe('REVIEW_WAIT');
   });
 
-  test('확인 대기가 길어지면 간격마다 다시 알린다', async () => {
+  test('확인 대기가 길어지면 그 대기에 한 번만 다시 알린다', async () => {
     const h = setup({ env: { ISSUE_WAIT_REMIND_MS: '3600000' } });
     await toDesignWait(h);
     const before = h.sent.length;
@@ -435,7 +435,8 @@ describe('이슈 에이전트: 확인 답변', () => {
     expect(h.sent.length).toBe(before); // 아직 한 시간이 안 됐다
     h.clock.now += 2 * 3_600_000;
     h.service.remindWaiting();
-    h.service.remindWaiting(); // 방금 알렸으면 다시 알리지 않는다
+    h.clock.now += 20 * 3_600_000;
+    h.service.remindWaiting(); // 더 오래 기다려도 다시 알리지 않는다
     await h.settle();
     expect(h.sent.length).toBe(before + 1);
     expect(lastSent(h)).toStartWith('[이슈] ⏰ acme/shop#1 설계안 확인을 2시간째 기다리고 있습니다.');

@@ -13,8 +13,8 @@ import { Meter } from '../ui/Usage.tsx';
 
 const PUSH_KINDS: readonly { readonly kind: PushKind; readonly name: string; readonly what: string }[] = [
   { kind: 'confirm', name: '확인할 일', what: '승인, 병합, 실행 확인을 기다릴 때' },
-  { kind: 'done', name: '완료한 작업', what: '작업이 완료되거나 실패했을 때' },
-  { kind: 'note', name: '오류와 안내', what: '플랫폼 오류, 사용량 한도, 설정 변경' },
+  { kind: 'done', name: '완료한 작업', what: '이슈, 계획, 실험, 영상처럼 큰 작업이 완료되거나 실패했을 때' },
+  { kind: 'note', name: '오류와 안내', what: '플랫폼 오류, 예상하지 못한 병합, 루틴 접수 실패' },
 ];
 
 export function Settings() {

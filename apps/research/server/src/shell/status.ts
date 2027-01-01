@@ -11,8 +11,12 @@ import { setupWaiting, stepOf } from '../setup/setup-store.ts';
 
 /** 화면에서 주고받는 대화는 끝나도 알리지 않는다. 에이전트의 역할 차례(`H_*`)는 작업의 끝으로 한 번만 알린다. */
 const NOTICE_KINDS = JOB_KINDS.filter((k) => k !== 'CHAT' && k !== 'CHAT_RUN');
-/** 끝나면 사람의 차례가 되는 작업. */
-const TURN_KINDS: readonly string[] = ['EXP_PLAN', 'CLAIMS', 'DIRECTION'];
+/**
+ * 폰으로 보내는 작업의 끝. 나머지(논문 분석, 원문 검증, 현황 정리, 문헌 검색 등)는 PC 의 알림에만 남긴다. `COMPARE` 는 「선행연구 찾기」의 끝이다.
+ */
+const PHONE_DONE: readonly string[] = ['EXP_RUN', 'COMPARE'];
+/** 폰으로 보내는 작업의 실패. 주장 후보와 기준 문서 초안의 실패는 차례(turns)로 간다. */
+const PHONE_FAILED: readonly string[] = [...PHONE_DONE, 'EXP_PLAN'];
 /** 끝난 연구 작업의 알림. 취소와 바뀐 것 없음은 알리지 않는다. */
 const TASK_ENDS: Partial<Record<TaskState, Required<Pick<Notice, 'level' | 'push' | 'pushKind'>> & { readonly text: string }>> = {
   MERGED: { level: 'ok', text: '병합됨', push: '연구 작업 완료', pushKind: 'done' },
@@ -188,8 +192,7 @@ export function shellStatus(s: Services): Status {
       href: jobHref(j),
       at: (j.finishedAt ?? j.createdAt).toISOString(),
       level: done ? 'ok' : 'error',
-      // 계획, 주장 후보, 기준 문서 초안이 나온 것은 사람의 차례(turns)로 알린다
-      push: !done ? '작업 실패' : TURN_KINDS.includes(j.kind) ? null : '작업 완료',
+      push: (done ? PHONE_DONE : PHONE_FAILED).includes(j.kind) ? (done ? '작업 완료' : '작업 실패') : null,
       pushKind: 'done',
     });
   }
