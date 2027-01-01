@@ -1,7 +1,7 @@
 import type { TitleChoice } from './publish-kit.ts';
 
 /**
- * 이야기: 편의 대본과 화면을 쓰기 전에 먼저 짜는 제목, 질문, 반전, 결론과 말의 초안. 노트를 보지 않은 다른 에이전트가 시청자로서
+ * 이야기: 편의 대본과 화면을 쓰기 전에 먼저 짜는 제목, 질문, 반전(있을 때만), 결론과 말의 초안. 노트를 보지 않은 다른 에이전트가 시청자로서
  * 읽고 나갈 것 같은 곳을 짚으면 고친다. 화면도 이 타입을 읽으므로 같은 폴더의 파일만 가져온다.
  */
 
@@ -34,7 +34,8 @@ export interface StoryDraft {
   /** 첫 제목에 대본을 맞춘다. */
   readonly titles: readonly TitleChoice[];
   readonly question: string;
-  readonly twist: string;
+  /** 주제에 어울리는 것이 없으면 null. */
+  readonly twist: string | null;
   readonly answer: string;
   readonly parts: readonly StoryPart[];
 }
@@ -61,6 +62,11 @@ export interface Story extends StoryDraft {
 }
 
 export type StoryView = Omit<Story, 'parts'>;
+
+/** 존댓말이 아닌 말투(「~다.」)로 끝난 문장들. */
+export function plainSentences(say: string): string[] {
+  return (say.match(/[^.!?\n]+[.!?]?/g) ?? []).map((s) => s.trim()).filter((s) => /(?<!니)다[.!?]?$/.test(s));
+}
 
 /** 수업의 차례로 지은 제목인가(「1주차」, 「3강」). 수강생이 아니면 누를 이유가 없다. */
 export function classOrderTitle(title: string): boolean {

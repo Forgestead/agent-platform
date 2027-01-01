@@ -2,7 +2,15 @@ import { createSdkMcpServer, type McpSdkServerConfigWithInstance, tool } from '@
 import { z } from 'zod';
 
 import { countChars } from '../api/reading.ts';
-import { type Audience, AUDIENCE_KINDS, classOrderTitle, STORY_TITLE_MAX, STORY_TITLES, type StoryDraft } from '../api/story.ts';
+import {
+  type Audience,
+  AUDIENCE_KINDS,
+  classOrderTitle,
+  plainSentences,
+  STORY_TITLE_MAX,
+  STORY_TITLES,
+  type StoryDraft,
+} from '../api/story.ts';
 import { hasQuote } from '../check/check-text.ts';
 import { formatSeconds } from '../stage/markdown.ts';
 import { guard, ToolInputError } from './tool-checks.ts';
@@ -37,7 +45,7 @@ export function createStoryServer(ctx: StoryToolContext): McpSdkServerConfigWith
     '이 편의 이야기(제목 후보, 질문, 반전, 결론, 말)를 기록한다. 서버가 제목과 길이를 검사해 고칠 것을 돌려준다.',
     {
       question: line(200).describe('영상이 끝까지 붙들 물음 하나'),
-      twist: line(300).describe('시청자의 짐작과 다른 사실'),
+      twist: line(300).nullable().describe('시청자의 짐작과 다른 사실. 어울리는 것이 없으면 null'),
       answer: line(300).describe('질문의 답 한 문장'),
       titles: z
         .array(z.object({ title: line(STORY_TITLE_MAX), why: line(120).describe('이 제목을 권하는 이유 한 문장(사람에게 보인다)') }))
@@ -61,12 +69,14 @@ export function createStoryServer(ctx: StoryToolContext): McpSdkServerConfigWith
         const titles = draft.titles.map((t) => t.title);
         const ids = draft.parts.map((p) => p.id);
         const seconds = countChars(draft.parts.map((p) => p.say).join('')) / ctx.charsPerSec;
+        const plain = draft.parts.flatMap((p) => plainSentences(p.say).map((s) => `${p.id} 「${s}」`));
         const min = ctx.targetSec * SPOKEN_RANGE.min;
         const max = ctx.targetSec * SPOKEN_RANGE.max;
         reject([
           ...(new Set(titles).size < titles.length ? ['제목 후보가 겹칩니다.'] : []),
           ...titles.filter(classOrderTitle).map((t) => `제목 「${t}」에서 주차나 강의 번호를 빼세요.`),
           ...(new Set(ids).size < ids.length ? ['덩이 id 가 겹칩니다.'] : []),
+          ...(plain.length > 0 ? [`존댓말로 바꾸세요: ${plain.slice(0, 10).join(', ')}`] : []),
           ...(seconds < min || seconds > max
             ? [
                 `말을 읽는 시간이 어림 ${formatSeconds(Math.round(seconds))}입니다. ${formatSeconds(Math.round(min))}~${formatSeconds(Math.round(max))} 안으로 고치세요.`,

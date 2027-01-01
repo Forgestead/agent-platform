@@ -19,7 +19,7 @@ export interface StoryWriterOptions {
 
 /** 이야기를 짜고, 새 세션의 시청자가 나갈 것 같다고 한 곳을 정한 횟수까지 고친다. 대본과 화면은 이 뒤에 쓴다. */
 export async function writeStory(o: StoryWriterOptions): Promise<Story> {
-  o.ctx.emit('INFO', '이야기를 짭니다: 질문, 반전, 결론');
+  o.ctx.emit('INFO', '이야기를 짭니다: 질문, 답, 설명 순서');
   let draft = await compose(o, storyPrompt(o.row));
   const fixed: AudienceFinding[] = [];
   for (let round = 0; ; round++) {
