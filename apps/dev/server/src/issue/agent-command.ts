@@ -19,7 +19,8 @@ export class AgentCommand {
   readonly #c: AgentContext;
 
   /** 세션별 마지막 확인 재촉 시각(메모리 — 다시 띄우면 한 번 더 알린다). */
-  readonly #lastRemindAt = new Map<number, number>();
+  /** 재촉을 보낸 대기(세션 -> 그 대기가 시작된 시각) */
+  readonly #reminded = new Map<number, number>();
 
   constructor(c: AgentContext) {
     this.#c = c;
@@ -132,7 +133,7 @@ export class AgentCommand {
     return out;
   }
 
-  /** 확인 대기가 길어진 세션을 다시 알린다(주기적으로 불린다). */
+  /** 확인 대기가 길어진 세션을 한 번 더 알린다(주기적으로 불린다). */
   remindWaiting(): void {
     if (!this.#c.config.enabled) {
       return;
@@ -148,19 +149,18 @@ export class AgentCommand {
     this.#c.pr.wait.mergeDigest();
   }
 
-  /** 확인 대기가 길어지면(기본 4시간) 그 간격으로 다시 알린다. 뒤에서 큐가 막혀 있는 것을 사용자가 알 수 있게. */
+  /** 확인 대기가 길어지면(기본 4시간) 그 대기에 한 번만 다시 알린다. 뒤에서 큐가 막혀 있는 것을 사용자가 알 수 있게. */
   #remindIfStale(s: IssueSession): void {
     const remindMs = this.#c.config.waitRemindMs;
     if (remindMs <= 0) {
       return;
     }
-    const now = this.#c.now();
-    const waitedMs = now - s.updatedAt.getTime();
-    const last = this.#lastRemindAt.get(s.id) ?? 0;
-    if (waitedMs < remindMs || now - last < remindMs) {
+    const since = s.updatedAt.getTime();
+    const waitedMs = this.#c.now() - since;
+    if (waitedMs < remindMs || this.#reminded.get(s.id) === since) {
       return;
     }
-    this.#lastRemindAt.set(s.id, now);
+    this.#reminded.set(s.id, since);
     const hours = Math.max(1, Math.floor(waitedMs / 3_600_000));
     const next = this.#c.view.nextSession();
     const what = s.state === DESIGN_WAIT ? '설계안 확인' : '변경 내용 리뷰';

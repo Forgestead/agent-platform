@@ -1,6 +1,6 @@
 import type { PaceHold } from '@forgestead/agent-core/api/auto.ts';
 import { buildStatus, latest, nextTurn, usageOf } from '@forgestead/contract/build.ts';
-import type { Job, Notice, Project, PushKind, Status, Turn } from '@forgestead/contract/status.ts';
+import type { Job, Notice, Project, Status, Turn } from '@forgestead/contract/status.ts';
 
 import type { IssueSessionView } from '../api/agent.ts';
 import type { ResearchThreadRow, WorkspaceRow, WorkspaceThreadRow } from '../api/lists.ts';
@@ -238,27 +238,26 @@ function notice(n: InboxNotice): Notice {
     href: n.link !== null && /^\/(?!\/)[\x21-\x7e]*$/.test(n.link) ? n.link : '/home',
     at: n.createdAt.toISOString(),
     level: LEVELS[n.level] ?? 'info',
-    ...(phonePush(n) ?? { push: null }),
+    ...phonePush(n),
   };
 }
 
-interface PhonePush {
-  readonly push: string;
-  readonly pushKind: PushKind;
-}
+type PhonePush = Pick<Notice, 'push' | 'pushKind'>;
+
+const SILENT: PhonePush = { push: null };
+/** 끝난 작업이지만 폰으로 보낼 만큼 크지 않다. 통합 화면은 `pushKind` 로 끝난 작업을 세므로 종류는 남긴다. */
+const SMALL_DONE: PhonePush = { push: null, pushKind: 'done' };
 
 /**
- * 폰으로 보낼 알림의 갈래와 종류. 사람을 기다리는 것은 `turns` 로 가고, 진행 안내와 사람이 멈춘 것은 보내지 않는다.
+ * 폰으로 보낼 알림의 갈래와 종류. 큰 일이 끝나거나 실패한 것과 플랫폼 오류만 보낸다(2027-01-01). 사람을 기다리는 것은 `turns` 로
+ * 한 번 가므로 재촉(`⏰`)은 보내지 않는다.
  * 이슈 안내문은 종류를 따로 주지 않아 제목의 머리말로 가른다(`notify/notifications.ts` 의 `issueLevel` 과 같은 글).
  */
-export function phonePush({ kind, level, title }: Pick<InboxNotice, 'kind' | 'level' | 'title'>): PhonePush | null {
+export function phonePush({ kind, level, title }: Pick<InboxNotice, 'kind' | 'level' | 'title'>): PhonePush {
   switch (kind) {
     case 'issue':
-      if (title.startsWith('⏰')) {
-        return { push: '오래 기다린 확인', pushKind: 'confirm' };
-      }
       if (title.startsWith('PR 올림')) {
-        return { push: 'PR 올림', pushKind: 'done' };
+        return SMALL_DONE;
       }
       if (level === 'ok') {
         return { push: '이슈 완료', pushKind: 'done' };
@@ -266,30 +265,24 @@ export function phonePush({ kind, level, title }: Pick<InboxNotice, 'kind' | 'le
       if (title.startsWith('실패 ')) {
         return { push: '이슈 실패', pushKind: 'done' };
       }
-      if (title.includes('사용량 한도')) {
-        return level === 'warn' ? { push: 'Claude 사용량 한도', pushKind: 'note' } : null;
-      }
-      return level === 'warn' && !title.includes('(사용자 요청)') ? { push: '이슈 안내', pushKind: 'note' } : null;
+      // 자동 병합이 멈춘다
+      return title.startsWith('예상하지 못한 병합') ? { push: '예상하지 못한 병합', pushKind: 'note' } : SILENT;
     case 'plan':
-      return level === 'ok' ? { push: '계획 완료', pushKind: 'done' } : null;
+      return level === 'ok' ? { push: '계획 완료', pushKind: 'done' } : SILENT;
     case 'workspace':
-      return level === 'ok' ? { push: '코드 답', pushKind: 'done' } : level === 'err' ? { push: '코드 실패', pushKind: 'done' } : null;
+      return level === 'ok' ? SMALL_DONE : level === 'err' ? { push: '코드 실패', pushKind: 'done' } : SILENT;
     case 'research':
       if (level === 'err' && title.startsWith('루틴 ')) {
         return { push: '루틴 접수 실패', pushKind: 'note' };
       }
-      return level === 'ok' ? { push: '질의 완료', pushKind: 'done' } : level === 'err' ? { push: '질의 실패', pushKind: 'done' } : null;
+      return level === 'ok' ? SMALL_DONE : level === 'err' ? { push: '질의 실패', pushKind: 'done' } : SILENT;
     case 'system':
-      // 이슈의 실패와 사용량 한도는 이슈 알림으로 이미 간다
+      // 이슈의 실패는 이슈 알림으로 이미 가고, 사용량 한도는 풀리면 저절로 이어 간다
       if (title.startsWith('오류: 이슈 에이전트') || title.startsWith('오류: Claude 사용량 한도')) {
-        return null;
+        return SILENT;
       }
-      return level === 'err'
-        ? { push: '플랫폼 오류', pushKind: 'note' }
-        : level === 'warn'
-          ? { push: '설정 변경', pushKind: 'note' }
-          : null;
+      return level === 'err' ? { push: '플랫폼 오류', pushKind: 'note' } : SILENT;
     default:
-      return null;
+      return SILENT;
   }
 }

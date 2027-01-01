@@ -601,7 +601,7 @@ bun run build          # dist/dev-agent (화면 포함). 교차 빌드: bun run 
 | `ISSUE_ENABLED` / `ISSUE_PROJECTS` / `ISSUE_LABEL` | 이슈 에이전트(기본 끔, 설정 「GitHub 연결」에서 바꿈) · 대상 저장소 초기값 `owner/repo`(화면 값이 앞섬, 상한 50개) · 라벨(`ai-fix` — 키를 두고 비우면 자동 처리 끔) |
 | `GITHUB_TOKEN` / `GITHUB_API_URL` / `GITHUB_TRUSTED_AUTHORS_ONLY` | GitHub fine-grained PAT(설정 「GitHub 연결」에서 넣음, 비어도 기동 — 설치 점검이 알림, 자식 프로세스에는 전달되지 않음) · API 주소(기본 `https://api.github.com`, https 만) · 작성자가 저장소 OWNER/MEMBER/COLLABORATOR 인 이슈만 처리(기본 켜짐) |
 | `ISSUE_WORK_DIR` | 에이전트 작업 디렉터리(대상 저장소 clone·worktree·스킬 파일·첨부). 기본 홈의 `work/`, 상대 경로는 홈 기준 |
-| `ISSUE_SCAN_INTERVAL_MS` / `ISSUE_CONCURRENCY` / `ISSUE_PREFETCH` / `ISSUE_WAIT_REMIND_MS` | 스캔 2분 · 동시 2건 · 선분석 · 확인 대기 리마인더 4시간(0 이면 끔 — 병합 대기의 하루 한 번 묶음 재촉도 함께 꺼짐) |
+| `ISSUE_SCAN_INTERVAL_MS` / `ISSUE_CONCURRENCY` / `ISSUE_PREFETCH` / `ISSUE_WAIT_REMIND_MS` | 스캔 2분 · 동시 2건 · 선분석 · 확인 대기 리마인더 4시간(대기마다 한 번, 0 이면 끔 — 병합 대기의 하루 한 번 묶음 재촉도 함께 꺼짐) |
 | `ISSUE_GIT_USER_NAME` / `ISSUE_GIT_USER_EMAIL` / `ISSUE_COMMENT_ON_ISSUE` / `ISSUE_CREATE_PR` / `ISSUE_BRANCH_PREFIXES` | 커밋 작성자 · 이슈 코멘트 · PR 만들기(PR 뒤 자동화가 꺼져 있으면 Draft, `false` 면 PR 뒤 자동화도 적용되지 않음) · 브랜치 접두어(작업 유형, 기본 feature,fix,refactor,doc,hotfix) |
 | `ISSUE_AGENT_MODEL` / `ISSUE_AGENT_EFFORT` / `ISSUE_AGENT_FIX_TOOLS` / `ISSUE_AGENT_ANALYZE_TOOLS` / `ISSUE_AGENT_TEST_HINT` | 모델·노력 초기값(화면 「에이전트 설정」이 앞섬) · 단계별 허용 도구 · 시험 명령 안내 |
 | `ISSUE_AGENT_TIMEOUT_MS` / `ISSUE_AGENT_MAX_TURNS` / `ISSUE_AGENT_FIX_TIMEOUT_MS` / `ISSUE_AGENT_FIX_MAX_TURNS` / `ISSUE_AGENT_IDLE_TIMEOUT_MS` | 분석 60분/80턴 · 개발 4시간/600턴 · 무응답 45분 |

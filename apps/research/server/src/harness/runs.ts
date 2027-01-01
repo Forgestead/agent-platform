@@ -169,7 +169,9 @@ export class RunService {
       },
       lastMs: s.lastDuration(run.projectId, run.profile),
       onWait: (wait) => {
-        if (s.run(id).wait?.text !== wait.text) {
+        const before = s.run(id).wait;
+        // PC 가 바빠 기다리는 동안 다시 볼 때마다 에이전트 대기로 오가면 같은 차례가 사라졌다 나타나 알림이 되풀이된다
+        if (before?.text !== wait.text && !(before?.kind === 'machine' && wait.kind === 'agents')) {
           s.updateRun(id, { wait });
         }
       },

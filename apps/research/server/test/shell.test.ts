@@ -9,6 +9,7 @@ import type { SearchResult } from '@forgestead/contract/search.ts';
 import type { Status } from '@forgestead/contract/status.ts';
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 
+import type { Services } from '../src/boot/services.ts';
 import { manifest } from '../src/shell/manifest.ts';
 import { shellStatus } from '../src/shell/status.ts';
 import { type HttpRig, httpRig } from './support/http.ts';
@@ -72,6 +73,31 @@ test('상태: 승인할 계획과 연구 결정은 내 차례, 끝난 작업은 
   r.s.harnessStore.decideApproval(approval.id, true, null);
   r.s.experiments.approve(exp.id);
   expect((await status()).turns).toEqual([]);
+});
+
+test('폰으로는 큰 작업의 끝과 실패만 보낸다. 나머지도 끝난 작업으로는 남는다', async () => {
+  const p = await r.project('배치 연구');
+  const rows = ['ANALYZE', 'COMPARE', 'EXP_PLAN', 'EXP_RUN', 'STATUS'].flatMap((kind, i) =>
+    (['DONE', 'FAILED'] as const).map((state, n) => ({
+      id: i * 2 + n,
+      scope: String(p.id),
+      kind,
+      title: kind,
+      status: state,
+      input: {},
+      createdAt: new Date(),
+    })),
+  );
+  const jobs = { active: () => [], list: () => rows, planningCheck: () => () => false, queue: r.s.jobs.queue };
+  const { notices } = shellStatus({ ...r.s, jobs: jobs as unknown as Services['jobs'] });
+  expect(notices.flatMap((n) => (n.push === null ? [] : [n.title])).sort()).toEqual([
+    'COMPARE 실패',
+    'COMPARE 완료',
+    'EXP_PLAN 실패',
+    'EXP_RUN 실패',
+    'EXP_RUN 완료',
+  ]);
+  expect(notices.filter((n) => n.pushKind === 'done')).toHaveLength(10);
 });
 
 test('상태: 방향 점검이 남긴 질문도 정할 때까지 내 차례다', async () => {

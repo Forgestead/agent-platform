@@ -84,7 +84,8 @@ cd apps/platform/server && bun run build && ./dist/agent-platform --check   # �
 - 폰의 비밀 열쇠는 꺼낼 수 없는 WebCrypto 열쇠로 만들어 IndexedDB 에만 둔다.
 - 폰이 상태를 바꾸는 요청은 틀이 본인 확인을 요구한다(428). 화면에서만 묻는 확인으로 바꾸지 않는다.
 - 무엇을 어떤 글로 알릴지는 플랫폼이 상태(`turns`, `notices` 의 `push`, `pushKind`)로 정한다(`mobile/push/status-source.ts`). 틀은
-  플랫폼의 다른 API 를 읽지 않는다.
+  플랫폼의 다른 API 를 읽지 않는다. 기다리는 일은 한 번만 보내고 재촉하지 않는다. 작업은 큰 것의 끝과 실패만 보낸다(2027-01-01). 보내지
+  않는 작업에도 `pushKind` 는 준다. 통합 화면이 끝난 작업을 세는 데 쓴다.
 - 푸시 글에는 할 일과 알림의 제목을 넣는다(2026-12-25 에 건수만에서 바꿨다). 내용은 기기의 열쇠로 암호화해 Apple, Google 은 읽지 못한다.
   알림 아이콘은 플랫폼 색의 `phone/public/notice-<플랫폼>.png` 다. iOS 는 앱 아이콘만 보이므로 제목 앞에 색 동그라미를 붙인다.
 - 알림 하나를 누르면 그 일의 화면이 열린다. 틀은 PC 화면 주소를 그대로 담아 보내고(`#/<플랫폼>/open/<id>/<주소>`), 폰의 `lib/open.ts` 가

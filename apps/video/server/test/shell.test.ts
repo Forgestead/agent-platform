@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { PlanUsage } from '@forgestead/agent-core/api/usage.ts';
+import { job } from '@forgestead/agent-core/jobs/schema.ts';
 import { contrast, readTokenBlocks } from '@forgestead/agent-core/product/tokens.ts';
 import { parseManifest, parseSearch, parseStatus } from '@forgestead/contract/parse.ts';
 import { blockedOnPhone } from '@forgestead/contract/phone.ts';
@@ -68,6 +69,25 @@ test('상태: 줄 선 작업, 승인을 기다리는 판, 답할 질문', async 
 
   h.stages.approve(p.id, 'PLAN', version.id);
   expect((await status()).turns.map((t) => t.ask)).toEqual(['질문 답하기']);
+});
+
+test('폰으로는 영상 생성과 업로드의 완료, 모든 실패만 보낸다', async () => {
+  h = harness();
+  const p = h.projects.create('운영체제');
+  for (const [kind, state] of [
+    ['MATERIAL', 'DONE'],
+    ['EPISODE', 'DONE'],
+    ['EPISODE', 'FAILED'],
+    ['RENDER', 'DONE'],
+    ['UPLOAD', 'DONE'],
+  ] as const) {
+    h.database.db
+      .insert(job)
+      .values({ scope: String(p.id), kind, title: kind, status: state, input: {}, finishedAt: new Date() })
+      .run();
+  }
+  const { notices } = await status();
+  expect(notices.flatMap((n) => (n.push === null ? [] : [n.title])).sort()).toEqual(['EPISODE 실패', 'RENDER 완료', 'UPLOAD 완료']);
 });
 
 test('상태: 강의는 사람이 보기로 한 것만 내 차례', async () => {

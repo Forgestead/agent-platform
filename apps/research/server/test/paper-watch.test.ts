@@ -132,7 +132,7 @@ test('API 로 저장하고, 새 논문을 찾았을 때만 통합 화면에 알�
     r.s.jobs.searchNew(p.id, ['GNN'], new Date());
     await r.idle();
     expect(shellStatus(r.s).notices).toMatchObject([
-      { title: '새 논문 후보 1편을 찾았습니다', href: `/literature?project=${p.id}&tab=search`, push: '작업 완료' },
+      { title: '새 논문 후보 1편을 찾았습니다', href: `/literature?project=${p.id}&tab=search`, push: null },
     ]);
   } finally {
     await r.close();
