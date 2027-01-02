@@ -66,6 +66,16 @@ export function Empty({ title, children }: { readonly title?: string; readonly c
   );
 }
 
+/** 아직 읽지 못한 카드. 자리를 지켜 다른 카드가 움직이지 않게 하고, 읽지 못하면 이유를 보인다. */
+export function Waiting({ title, error }: { readonly title: string; readonly error: string | null }) {
+  return (
+    <section className="card">
+      <h2>{title}</h2>
+      {error === null ? <p className="m">불러오는 중</p> : <p className="err-text">{error}</p>}
+    </section>
+  );
+}
+
 export function Head({ title, sub, children }: { readonly title: string; readonly sub: string; readonly children?: ReactNode }) {
   return (
     <header className="head">

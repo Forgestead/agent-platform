@@ -24,21 +24,27 @@ interface PlatformsProps {
   readonly view: OverviewView;
   /** 아직 읽지 못했으면 null */
   readonly updates: UpdatesView | null;
+  /** `updates` 를 읽지 못한 까닭 */
+  readonly problem: string | null;
   readonly reload: () => Promise<void>;
   readonly now: number;
 }
 
 /** 설정의 「플랫폼」: 위는 Forgestead 에 연결된 플랫폼, 아래는 설치할 수 있는 플랫폼 */
-export function Platforms({ view, updates, reload, now }: PlatformsProps) {
+export function Platforms({ view, updates, problem, reload, now }: PlatformsProps) {
   const { mine, free } = modulesOf(view, updates);
   const [left, right] = sides(mine);
   const height = Math.max(left.length, 1) * ROW;
   return (
     <div className="market">
       <section className="linked" aria-label="설치한 플랫폼">
-        <header>
+        <header className="set-bar">
           <p className="sub">활성화한 플랫폼은 Forgestead와 함께 시작됩니다.</p>
-          {updates === null ? null : <UpdateCheck view={updates} reload={reload} now={now} />}
+          {updates !== null ? (
+            <UpdateCheck view={updates} reload={reload} now={now} />
+          ) : problem !== null ? (
+            <span className="err-text">{problem}</span>
+          ) : null}
           <UpdateAll mine={mine} reload={reload} />
         </header>
         <div className="board">
@@ -350,7 +356,9 @@ function Good({ m, reload }: { readonly m: Module; readonly reload: () => Promis
         <p>{info?.summary ?? p.name}</p>
         {why === null ? null : <p className="err-text">{why}</p>}
         <div className="end">
-          <span className="m">{latest === null ? '업데이트를 확인하면 설치할 수 있습니다' : linkedTo(names)}</span>
+          <span className="m">
+            {latest !== null ? linkedTo(names) : update === undefined ? '버전 불러오는 중' : '업데이트를 확인하면 설치할 수 있습니다'}
+          </span>
           {latest === null ? null : (
             <button type="button" className="btn primary" aria-label={`${p.label} 설치`} title={size} disabled={busy} onClick={install}>
               설치
