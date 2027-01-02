@@ -28,7 +28,7 @@ export class AgentStore {
     const saved = this.#file.get();
     this.#view =
       saved === null
-        ? { rev: 0, agents: [], teams: STARTER_TEAMS }
+        ? { rev: 0, agents: [], teams: STARTER_TEAMS, zones: [] }
         : { rev: saved.rev, ...salvageBook(saved, (why) => log.warn(`저장된 에이전트나 팀 하나를 읽지 못했습니다: ${why}`)) };
   }
 

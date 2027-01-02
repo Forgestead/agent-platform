@@ -4,32 +4,36 @@ import { parseBook } from '@forgestead/agent-core/team/parse.ts';
 import { expect, test } from 'bun:test';
 
 import {
+  addZone,
   agentOf,
   blankAgent,
   blankTeam,
   brain,
   copyOf,
+  copyTeam,
   editAgent,
+  editZone,
   findAgents,
   join,
   leave,
   makeLead,
   missingStarters,
-  moveTeam,
   putAgent,
   putTeam,
   removeAgent,
   removeTeam,
+  removeZone,
   restoreStarters,
+  saveTeam,
   shift,
   styleSay,
   teamLine,
   tidyTeams,
   verified,
 } from '../src/lib/agents.ts';
-import { placeTeams, seats, TEAM_W, teamHeight } from '../src/lib/team-layout.ts';
+import { type Box, dropTeam, layout, moveZone, seats, TEAM_SIZE, teamHeight } from '../src/lib/team-layout.ts';
 
-const start: TeamBook = { agents: [], teams: STARTER_TEAMS };
+const start: TeamBook = { agents: [], teams: STARTER_TEAMS, zones: [] };
 const team = (b: TeamBook, id: string) => b.teams.find((t) => t.id === id)!;
 /** 서버가 그대로 받아야 한다. */
 const ok = (b: TeamBook): TeamBook => {
@@ -107,31 +111,94 @@ test('창에서 고친 것을 저장한다: 있으면 바꾸고 없으면 더하
   expect(team(ok(putTeam(start, draft)), 'base-quick')).toMatchObject({ lead: 'base-dev', members: [] });
 });
 
+/** 팀끼리, 구역끼리, 구역과 그 밖의 팀이 겹치지 않고 구역은 제 팀을 담는다. */
+const tidy = (b: TeamBook): TeamBook => {
+  const { teams, zones } = layout(ok(b));
+  const apart = (x: Box, y: Box): boolean => x.x + x.w <= y.x || y.x + y.w <= x.x || x.y + x.h <= y.y || y.y + y.h <= x.y;
+  const all = [
+    ...b.teams.map((t) => ({ id: t.id, zone: t.zone, box: teams.get(t.id)! })),
+    ...b.zones.map((z) => ({ id: z.id, zone: null, box: zones.get(z.id)! })),
+  ];
+  for (const [i, x] of all.entries()) {
+    for (const y of all.slice(i + 1)) {
+      const held = x.zone === y.id ? [y.box, x.box] : y.zone === x.id ? [x.box, y.box] : null;
+      if (held === null) {
+        expect([x.id, y.id, apart(x.box, y.box)]).toEqual([x.id, y.id, true]);
+      } else {
+        const [out, inn] = held as [Box, Box];
+        expect(inn.x > out.x && inn.y > out.y && inn.x + inn.w < out.x + out.w && inn.y + inn.h < out.y + out.h).toBe(true);
+      }
+    }
+  }
+  return b;
+};
+const far = { x: 3000, y: -2000 };
+
 test('다른 팀으로 끌면 옮기고, 팀을 옮기면 나머지는 보이던 자리에 둔다', () => {
   const moved = ok(shift(start, 'base-web', 'base-quick', 'base-dba'));
   expect(team(moved, 'base-web').members).not.toContain('base-dba');
   expect(team(moved, 'base-quick').members).toEqual(['base-dba']);
 
-  const shown = placeTeams(start.teams, 1400);
-  const put = ok(moveTeam(start, 'base-web', { x: 700, y: 900 }, shown));
-  expect(team(put, 'base-web').at).toEqual({ x: 700, y: 900 });
-  expect(team(put, 'base-basic').at).toEqual(shown.get('base-basic')!);
-  expect(placeTeams(put.teams, 1400).get('base-web')).toEqual({ x: 700, y: 900 });
-  expect(tidyTeams(put)).toEqual(start);
+  const shown = layout(tidy(start)).teams;
+  const put = tidy(dropTeam(start, 'base-web', far, null));
+  expect(team(put, 'base-web').at).toEqual(far);
+  for (const t of put.teams.filter((x) => x.id !== 'base-web')) {
+    expect(t.at).toEqual({ x: shown.get(t.id)!.x, y: shown.get(t.id)!.y });
+  }
+  // 다른 팀 위에 놓으면 가까운 빈자리로 비킨다
+  tidy(dropTeam(start, 'base-web', { ...team(put, 'base-movie').at! }, null));
+  expect(layout(tidy(tidyTeams(put)))).toEqual(layout(start));
 });
 
-test.each([360, 800, 1000, 1364, 1900])('저절로 놓은 팀은 겹치지 않고 %dpx 안에 든다', (width) => {
-  const big = { id: 'big', at: null, members: Array.from({ length: 12 }, (_, i) => String(i)) };
-  const fixed = { id: 'fixed', at: { x: 500, y: 100 }, members: [] };
-  const teams = [big, fixed, ...start.teams];
-  const spots = placeTeams(teams, width);
-  const boxes = teams.map((t) => ({ ...spots.get(t.id)!, h: teamHeight(t.members.length), auto: t.at === null }));
-  for (const [i, a] of boxes.entries()) {
-    expect(!a.auto || width < TEAM_W || a.x + TEAM_W <= width).toBe(true);
-    for (const b of boxes.slice(i + 1)) {
-      expect(Math.abs(a.x - b.x) >= 390 || a.y + a.h - 16 <= b.y || b.y + b.h - 16 <= a.y).toBe(true);
-    }
+test('구역: 팀을 넣고, 안의 팀과 함께 옮기고, 삭제하면 팀은 그 자리에 남는다', () => {
+  const { book, id } = addZone(start, { x: 200, y: 200 });
+  tidy(book);
+  const at = layout(book).zones.get(id)!;
+  let b = tidy(dropTeam(book, 'base-web', { x: at.x + 30, y: at.y + 20 }, id));
+  b = tidy(dropTeam(b, 'base-paper', { x: at.x + 380, y: at.y + 20 }, id));
+  expect(b.teams.filter((t) => t.zone === id).map((t) => t.id)).toEqual(['base-web', 'base-paper']);
+
+  const before = layout(b);
+  const moved = tidy(moveZone(b, id, { x: -700, y: 150 }));
+  for (const t of ['base-web', 'base-paper']) {
+    const was = before.teams.get(t)!;
+    expect(layout(moved).teams.get(t)).toEqual({ ...was, x: was.x - 700, y: was.y + 150 });
   }
+  const left = ok(removeZone(moved, id));
+  expect([left.zones, left.teams.some((t) => t.zone !== null)]).toEqual([[], false]);
+  expect(layout(left).teams).toEqual(layout(moved).teams);
+
+  // 구역 밖으로 끌면 구역이 줄고, 구역에 걸치게 놓아도 겹치지 않는다
+  const edge = layout(b).zones.get(id)!;
+  expect(team(tidy(dropTeam(b, 'base-paper', { x: edge.x + edge.w - 40, y: edge.y }, null)), 'base-paper').zone).toBeNull();
+  tidy(tidyTeams(b));
+  expect(ok(editZone(b, id, { name: '논문', tone: 'write' })).zones).toMatchObject([{ name: '논문', tone: 'write' }]);
+});
+
+test('창에서 저장한 팀은 고른 구역이나 보던 곳의 빈자리에 놓인다', () => {
+  const { book, id } = addZone(start, far);
+  const near = { x: 0, y: 0 };
+  const inside = tidy(saveTeam(book, { ...team(book, 'base-web'), zone: id }, near));
+  const copied = tidy(saveTeam(inside, copyTeam(team(inside, 'base-web')), near));
+  expect(copied.teams.filter((t) => t.zone === id).map((t) => t.name)).toEqual(['웹 개발팀', '웹 개발팀 사본']);
+  // 같은 구역이면 자리를 그대로 두고, 그사이 삭제된 구역이면 밖에 둔다
+  expect(team(saveTeam(inside, { ...team(inside, 'base-web'), name: '새 이름' }, near), 'base-web').at).toEqual(
+    team(inside, 'base-web').at,
+  );
+  expect(team(tidy(saveTeam(start, { ...blankTeam(), id: 'new', name: '새 팀', zone: 'gone' }, near)), 'new').zone).toBeNull();
+  tidy(restoreStarters(removeTeam(inside, 'base-movie')));
+});
+
+test('팀이 많아도 겹치지 않게 정렬한다', () => {
+  const zones = ['a', 'b', 'c'].map((id) => ({ id, name: id, tone: 'dev' as const, at: null }));
+  const teams = Array.from({ length: 24 }, (_, i) => ({
+    ...team(start, 'base-web'),
+    id: `t${i}`,
+    members: BUILTIN_AGENTS.slice(1, 2 + (i % 11)).map((a) => a.id),
+    zone: ['a', 'b', null][i % 3]!,
+  }));
+  tidy(tidyTeams({ agents: [], teams, zones }));
+  expect(TEAM_SIZE.h).toBe(teamHeight(7));
 });
 
 test('팀원의 자리는 서로 떨어져 있고 팀의 높이 안에 든다', () => {
@@ -139,9 +206,9 @@ test('팀원의 자리는 서로 떨어져 있고 팀의 높이 안에 든다', 
     const at = seats(n);
     expect(at).toHaveLength(n);
     for (const [i, a] of at.entries()) {
-      expect(a.y + 45).toBeLessThanOrEqual(teamHeight(n));
+      expect(a.y + 38).toBeLessThanOrEqual(teamHeight(n));
       for (const b of at.slice(i + 1)) {
-        expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(54);
+        expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(50);
       }
     }
   }

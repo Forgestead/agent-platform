@@ -19,20 +19,21 @@ afterEach(async () => {
 });
 const make = (...args: Parameters<typeof rig>) => (made = rig(...args));
 
-const team = { id: 'my-team', name: '우리 팀', lead: 'base-dev', members: [], style: DEFAULT_STYLE, note: '', at: null };
+const team = { id: 'my-team', name: '우리 팀', lead: 'base-dev', members: [], style: DEFAULT_STYLE, note: '', at: null, zone: null };
+const zone = { id: 'paper', name: '논문 준비', tone: 'analyze', at: null } as const;
 const body = (v: unknown): RequestInit => ({ method: 'PUT', body: JSON.stringify(v) });
 
 test('처음에는 기본 팀이 있고, 저장하면 다시 띄워도 남고 플랫폼이 읽는 파일에도 적힌다', async () => {
   const r = make();
   await r.agents.open();
   const first = (await (await r.call('/api/agents')).json()) as AgentsView;
-  expect(first).toEqual({ rev: 0, agents: [], teams: STARTER_TEAMS });
-  expect(readTeams(r.runDir)).toEqual({ agents: BUILTIN_AGENTS, teams: STARTER_TEAMS });
+  expect(first).toEqual({ rev: 0, agents: [], teams: STARTER_TEAMS, zones: [] });
+  expect(readTeams(r.runDir)).toEqual({ agents: BUILTIN_AGENTS, teams: STARTER_TEAMS, zones: [] });
 
-  const saved = await r.post('/api/agents', body({ rev: 0, agents: [], teams: [team] }));
-  expect(await saved.json()).toEqual({ rev: 1, agents: [], teams: [team] });
+  const saved = await r.post('/api/agents', body({ rev: 0, agents: [], teams: [{ ...team, zone: 'paper' }], zones: [zone] }));
+  expect(await saved.json()).toEqual({ rev: 1, agents: [], teams: [{ ...team, zone: 'paper' }], zones: [zone] });
   await r.agents.flush();
-  expect(new AgentStore(r.home, r.runDir).view()).toEqual({ rev: 1, agents: [], teams: [team] });
+  expect(new AgentStore(r.home, r.runDir).view()).toEqual({ rev: 1, agents: [], teams: [{ ...team, zone: 'paper' }], zones: [zone] });
   expect(readTeams(r.runDir)?.teams).toEqual([team]);
 });
 
@@ -50,7 +51,7 @@ test('다른 창에서 바뀐 것을 덮어쓰지 않고, 화면이 아닌 곳�
 test('저장된 파일의 한 항목이 깨져도 나머지는 남는다', () => {
   const r = make();
   writeFileSync(join(r.home, 'agents.json'), JSON.stringify({ rev: 4, agents: [{ id: 'x' }], teams: [team] }));
-  expect(new AgentStore(r.home, r.runDir).view()).toEqual({ rev: 4, agents: [], teams: [team] });
+  expect(new AgentStore(r.home, r.runDir).view()).toEqual({ rev: 4, agents: [], teams: [team], zones: [] });
 });
 
 test('스킬과 MCP 는 목록을 가졌다고 알린 플랫폼에서만 읽는다', async () => {

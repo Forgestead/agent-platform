@@ -21,7 +21,7 @@ export function teamsFile(runDir: string): string {
   return join(runDir, 'agents.json');
 }
 
-/** 통합 화면이 쓴다. 폴더를 믿을 수 없으면 쓰지 않고 false. */
+/** 통합 화면이 쓴다. 구역은 화면에서 모아 보는 것일 뿐이라 적지 않는다. 폴더를 믿을 수 없으면 쓰지 않고 false. */
 export async function writeTeams(runDir: string, book: TeamBook): Promise<boolean> {
   if (!runDirUsable(runDir)) {
     return false;

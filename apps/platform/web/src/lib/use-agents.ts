@@ -39,7 +39,7 @@ export function useAgents() {
         setNotice(null);
       }
       rev.current = view.rev;
-      show({ agents: view.agents, teams: view.teams });
+      show({ agents: view.agents, teams: view.teams, zones: view.zones });
     }
   }, [show]);
 
@@ -51,7 +51,7 @@ export function useAgents() {
     try {
       while (dirty.current && now.current !== null) {
         dirty.current = false;
-        const next: AgentsView = { rev: rev.current, agents: now.current.agents, teams: now.current.teams };
+        const next: AgentsView = { ...now.current, rev: rev.current };
         rev.current = (await api.agents.save(next)).rev;
       }
       saving.current = false;
