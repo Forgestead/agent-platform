@@ -14,6 +14,8 @@ import {
   type TeamSpec,
   type TeamSpot,
   type TeamStyle,
+  ZONE_TONES,
+  type ZoneSpec,
 } from '../api/teams.ts';
 import { InputError } from '../platform/input-error.ts';
 import { BUILTIN_AGENTS } from './builtin.ts';
@@ -63,7 +65,7 @@ function ids(v: unknown, shape: RegExp, max: number, what: string): string[] {
 
 function id(v: unknown): string {
   if (typeof v !== 'string' || !ID.test(v)) {
-    throw new InputError('에이전트나 팀의 ID를 확인하세요.');
+    throw new InputError('에이전트, 팀, 구역의 ID를 확인하세요.');
   }
   return v;
 }
@@ -82,9 +84,9 @@ function spot(v: unknown): TeamSpot | null {
     return null;
   }
   const { x, y } = isRec(v) ? v : {};
-  const fits = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= TEAM_LIMITS.spot;
+  const fits = (n: unknown): n is number => Number.isInteger(n) && Math.abs(n as number) <= TEAM_LIMITS.spot;
   if (!fits(x) || !fits(y)) {
-    throw new InputError('팀의 위치를 확인하세요.');
+    throw new InputError('팀이나 구역의 위치를 확인하세요.');
   }
   return { x, y };
 }
@@ -135,6 +137,19 @@ function parseTeam(raw: unknown): TeamSpec {
     },
     note: text(raw.note, TEAM_LIMITS.note, '리더에게 하고 싶은 말'),
     at: spot(raw.at),
+    zone: raw.zone === undefined || raw.zone === null ? null : id(raw.zone),
+  };
+}
+
+function parseZone(raw: unknown): ZoneSpec {
+  if (!isRec(raw)) {
+    throw new InputError('구역의 형식을 확인하세요.');
+  }
+  return {
+    id: id(raw.id),
+    name: text(raw.name, TEAM_LIMITS.name, '구역 이름', true),
+    tone: oneOf(raw.tone, ZONE_TONES, '구역의 색'),
+    at: spot(raw.at),
   };
 }
 
@@ -154,8 +169,15 @@ export function parseBook(raw: unknown): TeamBook {
   }
   const agents = raw.agents.map((a) => parseAgent(a));
   const teams = raw.teams.map(parseTeam);
+  // 구역이 생기기 전에 열어 둔 화면은 보내지 않는다.
+  const { zones: listed = [] } = raw;
+  if (!Array.isArray(listed)) {
+    throw new InputError('구역의 형식을 확인하세요.');
+  }
+  const zones = (listed as unknown[]).map(parseZone);
   unique(agents, TEAM_LIMITS.agents, '에이전트');
   unique(teams, TEAM_LIMITS.teams, '팀');
+  unique(zones, TEAM_LIMITS.zones, '구역');
   const fields = fieldsOf([...BUILTIN_AGENTS, ...agents]);
   for (const t of teams) {
     if ([t.lead, ...t.members].some((m) => m !== null && !fields.has(m))) {
@@ -164,8 +186,11 @@ export function parseBook(raw: unknown): TeamBook {
     if (t.lead !== null && fields.get(t.lead) === 'verify') {
       throw new InputError(`「${t.name}」: 검증 에이전트는 리더가 될 수 없습니다.`);
     }
+    if (t.zone !== null && !zones.some((z) => z.id === t.zone)) {
+      throw new InputError(`「${t.name}」이 들어 있던 구역이 삭제되었습니다.`);
+    }
   }
-  return { agents, teams };
+  return { agents, teams, zones };
 }
 
 /**
@@ -188,12 +213,14 @@ export function salvageBook(raw: unknown, dropped: (why: string) => void, whole 
   const rec = isRec(raw) ? raw : {};
   const agents = keep(rec.agents, (a) => parseAgent(a, whole));
   const fields = fieldsOf(whole ? agents : [...BUILTIN_AGENTS, ...agents]);
-  const teams = keep(rec.teams, parseTeam).map((t): TeamSpec => {
+  const zones = keep(rec.zones, parseZone);
+  const teams = keep(rec.teams, parseTeam).map((raw): TeamSpec => {
+    const t = zones.some((z) => z.id === raw.zone) ? raw : { ...raw, zone: null };
     const members = t.members.filter((m) => fields.has(m));
     const lead = t.lead !== null && fields.has(t.lead) ? t.lead : null;
     return lead !== null && fields.get(lead) === 'verify' ? { ...t, lead: null, members: [lead, ...members] } : { ...t, lead, members };
   });
-  return { agents, teams };
+  return { agents, teams, zones };
 }
 
 function fieldsOf(agents: readonly AgentSpec[]): ReadonlyMap<string, Field> {

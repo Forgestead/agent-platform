@@ -154,6 +154,7 @@ const team = (id: string, name: string, lead: string, members: readonly string[]
   style: { ...DEFAULT_STYLE, ...style },
   note: '',
   at: null,
+  zone: null,
 });
 
 /** 처음 한 번 넣는다. 넣은 뒤에는 사용자의 것이라 수정하거나 삭제할 수 있다. */

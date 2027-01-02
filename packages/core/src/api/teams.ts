@@ -100,7 +100,22 @@ export interface TeamSpec {
   readonly style: TeamStyle;
   /** 리더에게 하고 싶은 말 */
   readonly note: string;
-  /** 사람이 화면에서 옮겨 둔 자리(px). null 이면 화면이 정한다. */
+  /** 사람이 화면에서 옮겨 둔 자리(px, 왼쪽과 위는 음수). null 이면 화면이 정한다. */
+  readonly at: TeamSpot | null;
+  /** 들어 있는 구역. 없으면 null */
+  readonly zone: string | null;
+}
+
+/** 구역의 색. 전문 분야의 색을 함께 쓴다. */
+export const ZONE_TONES = ['dev', 'analyze', 'search', 'design', 'write', 'lead'] as const satisfies readonly Field[];
+export type ZoneTone = (typeof ZONE_TONES)[number];
+
+/** 팀을 목적별로 모아 보는 곳. 화면에만 쓰고 플랫폼에는 전달하지 않는다. 크기는 안의 팀에 맞춰 화면이 정한다. */
+export interface ZoneSpec {
+  readonly id: string;
+  readonly name: string;
+  readonly tone: ZoneTone;
+  /** 비어 있을 때의 자리. 팀이 들어 있으면 팀의 자리를 따른다. */
   readonly at: TeamSpot | null;
 }
 
@@ -108,6 +123,7 @@ export interface TeamSpec {
 export interface TeamBook {
   readonly agents: readonly AgentSpec[];
   readonly teams: readonly TeamSpec[];
+  readonly zones: readonly ZoneSpec[];
 }
 
 export const BUILTIN_PREFIX = 'base-';
@@ -116,12 +132,14 @@ export const isBuiltin = (id: string): boolean => id.startsWith(BUILTIN_PREFIX);
 export const TEAM_LIMITS = {
   agents: 100,
   teams: 50,
+  zones: 30,
   members: 20,
   picks: 50,
   name: 30,
   summary: 120,
   guide: 4000,
   note: 2000,
+  /** 자리의 한계. 위아래와 좌우로 모두 */
   spot: 20_000,
 } as const;
 

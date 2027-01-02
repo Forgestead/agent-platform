@@ -9,8 +9,12 @@ import {
   type TeamSpec,
   type TeamSpot,
   type TeamStyle,
+  ZONE_TONES,
+  type ZoneSpec,
 } from '@forgestead/agent-core/api/teams.ts';
 import { BUILTIN_AGENTS, STARTER_TEAMS } from '@forgestead/agent-core/team/builtin.ts';
+
+import { dropTeam, freeSpot, freeze, layout, TEAM_W, teamHeight, ZONE_SIZE } from './team-layout.ts';
 
 /** 에이전트와 팀을 바꾸는 규칙. 모두 새 값을 돌려주고 앞의 값은 그대로 둔다(되돌리기가 앞의 값을 다시 저장한다). */
 
@@ -120,12 +124,59 @@ export function putTeam(book: TeamBook, t: TeamSpec): TeamBook {
   };
 }
 
-/** 팀 하나를 옮긴다. 저절로 놓여 있던 다른 팀은 지금 보이는 자리에 둔다(하나를 옮겼다고 나머지가 움직이지 않게). */
-export function moveTeam(book: TeamBook, id: string, to: TeamSpot, shown: ReadonlyMap<string, TeamSpot>): TeamBook {
-  return { ...book, teams: book.teams.map((t) => ({ ...t, at: t.id === id ? to : (t.at ?? shown.get(t.id) ?? null) })) };
+/**
+ * 창에서 고친 팀을 저장하고 자리를 정한다. 새로 만들었거나 구역을 바꿨으면 그 구역(밖이면 `near` 가까이)의 빈자리에 놓는다.
+ */
+export function saveTeam(book: TeamBook, t: TeamSpec, near: TeamSpot): TeamBook {
+  const before = book.teams.find((x) => x.id === t.id);
+  const zone = book.zones.some((z) => z.id === t.zone) ? t.zone : null;
+  const shown = layout(book);
+  if (before !== undefined && before.zone === zone) {
+    return putTeam(book, { ...t, zone });
+  }
+  const size = { x: 0, y: 0, w: TEAM_W, h: teamHeight(t.members.length) };
+  const at = freeSpot(shown, size, zone === null ? near : null, zone, t.id);
+  const next = putTeam(freeze(book, shown), { ...t, zone: before?.zone ?? null, at });
+  return dropTeam(next, t.id, at, zone);
 }
 
-export const tidyTeams = (book: TeamBook): TeamBook => ({ ...book, teams: book.teams.map((t) => ({ ...t, at: null })) });
+/** 자동 정렬: 늘어놓은 자리를 적는다. 구역에 든 팀은 그 구역에 남는다. */
+export function tidyTeams(book: TeamBook): TeamBook {
+  const loose: TeamBook = {
+    ...book,
+    teams: book.teams.map((t) => ({ ...t, at: null })),
+    zones: book.zones.map((z) => ({ ...z, at: null })),
+  };
+  return freeze(loose, layout(loose));
+}
+
+/** 이름을 바로 바꿀 수 있게 임시 이름으로 만든다. 색은 차례로 돌아간다. */
+export function addZone(book: TeamBook, near: TeamSpot): { readonly book: TeamBook; readonly id: string } {
+  const shown = layout(book);
+  const zone: ZoneSpec = {
+    id: newId(),
+    name: '새 구역',
+    tone: ZONE_TONES[book.zones.length % ZONE_TONES.length]!,
+    at: freeSpot(shown, ZONE_SIZE, near, null),
+  };
+  const next = freeze(book, shown);
+  return { book: { ...next, zones: [...next.zones, zone] }, id: zone.id };
+}
+
+export const editZone = (book: TeamBook, id: string, patch: Partial<Pick<ZoneSpec, 'name' | 'tone'>>): TeamBook => ({
+  ...book,
+  zones: book.zones.map((z) => (z.id === id ? { ...z, ...patch } : z)),
+});
+
+/** 안의 팀은 보이던 자리에 남는다. */
+export function removeZone(book: TeamBook, id: string): TeamBook {
+  const next = freeze(book, layout(book));
+  return {
+    ...next,
+    zones: next.zones.filter((z) => z.id !== id),
+    teams: next.teams.map((t) => (t.zone === id ? { ...t, zone: null } : t)),
+  };
+}
 
 /** 리더가 없는 팀에 처음 들어온 에이전트는 리더가 된다(검증 에이전트는 빼고). 이미 있거나 꽉 찼으면 그대로다. */
 export function join(book: TeamBook, teamId: string, id: string): TeamBook {
@@ -164,7 +215,16 @@ export function makeLead(book: TeamBook, teamId: string, id: string): TeamBook {
 
 const newId = (): string => `my-${crypto.randomUUID().slice(0, 13)}`;
 
-export const blankTeam = (): TeamSpec => ({ id: newId(), name: '', lead: null, members: [], style: DEFAULT_STYLE, note: '', at: null });
+export const blankTeam = (): TeamSpec => ({
+  id: newId(),
+  name: '',
+  lead: null,
+  members: [],
+  style: DEFAULT_STYLE,
+  note: '',
+  at: null,
+  zone: null,
+});
 
 export function removeTeam(book: TeamBook, id: string): TeamBook {
   return { ...book, teams: book.teams.filter((t) => t.id !== id) };
@@ -189,6 +249,8 @@ export const blankAgent = (): AgentSpec => ({
 });
 
 export const copyName = (name: string): string => `${name.slice(0, TEAM_LIMITS.name - 3)} 사본`;
+/** 팀의 복제. 같은 구역의 빈자리에 놓인다. */
+export const copyTeam = (t: TeamSpec): TeamSpec => ({ ...t, id: newId(), name: copyName(t.name), at: null });
 export const copyOf = (a: AgentSpec): AgentSpec => ({ ...a, id: newId(), name: copyName(a.name) });
 
 /** 창에서 고친 에이전트를 저장한다. 처음 보는 에이전트면 더한다. */
@@ -207,7 +269,7 @@ export function editAgent(book: TeamBook, id: string, patch: Partial<Omit<AgentS
 
 export function removeAgent(book: TeamBook, id: string): TeamBook {
   const agents = book.agents.filter((a) => a.id !== id);
-  return { agents, teams: book.teams.map((t) => without(book, t, id)) };
+  return { ...book, agents, teams: book.teams.map((t) => without(book, t, id)) };
 }
 
 /** 이끌던 에이전트를 팀원으로 바꾼다. */

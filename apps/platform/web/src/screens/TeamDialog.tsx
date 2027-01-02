@@ -1,4 +1,4 @@
-import { TEAM_LIMITS, type TeamBook, type TeamSpec, type TeamStyle } from '@forgestead/agent-core/api/teams.ts';
+import { TEAM_LIMITS, type TeamBook, type TeamSpec, type TeamSpot, type TeamStyle } from '@forgestead/agent-core/api/teams.ts';
 import { useState } from 'react';
 
 import {
@@ -6,12 +6,13 @@ import {
   allAgents,
   blankTeam,
   canLead,
+  copyTeam,
   inTeam,
   join,
   leave,
   makeLead,
-  putTeam,
   removeTeam,
+  saveTeam,
   styleSay,
   TRAITS,
 } from '../lib/agents.ts';
@@ -27,14 +28,17 @@ interface Props {
   readonly team: TeamSpec | null;
   readonly change: Change;
   readonly onClose: () => void;
-  readonly onAdded: (id: string) => void;
+  /** 구역 밖에 새로 놓을 자리 */
+  readonly near: () => TeamSpot;
+  /** 저장한 팀이 보이게 한다. */
+  readonly onSaved: (id: string) => void;
 }
 
 /** 팀 하나를 만들거나 설정한다. 이끄는 방식은 에이전트가 아니라 팀에 저장해 같은 에이전트도 팀마다 다르게 이끈다. */
-export function TeamDialog({ book, team, change, onClose, onAdded }: Props) {
-  const [start] = useState<TeamSpec>(() => team ?? blankTeam());
+export function TeamDialog({ book, team, change, near, onClose, onSaved }: Props) {
+  const [start, setStart] = useState<TeamSpec>(() => team ?? blankTeam());
   const [t, setT] = useState(start);
-  const fresh = team === null;
+  const fresh = start.id !== team?.id;
   const edit = (patch: Partial<Omit<TeamSpec, 'id'>>): void => setT({ ...t, ...patch });
   /** 팀을 바꾸는 규칙을 이 창의 팀 하나에 쓴다. */
   const apply = (rule: (b: TeamBook, team: string, agent: string) => TeamBook, id: string): void =>
@@ -46,12 +50,17 @@ export function TeamDialog({ book, team, change, onClose, onAdded }: Props) {
   const save = (): void => {
     if (fresh || t !== start) {
       const name = t.name.trim() || (fresh ? '새 팀' : start.name);
-      change((b) => putTeam(b, { ...t, name }), fresh ? '팀을 추가했습니다.' : '팀을 저장했습니다.');
+      const at = near();
+      change((b) => saveTeam(b, { ...t, name }, at), fresh ? '팀을 추가했습니다.' : '팀을 저장했습니다.');
     }
     onClose();
-    if (fresh) {
-      onAdded(t.id);
-    }
+    onSaved(t.id);
+  };
+  /** 지금 창의 내용으로 새 팀을 시작한다. 저장해야 생긴다. */
+  const clone = (): void => {
+    const copy = copyTeam(t);
+    setStart(copy);
+    setT(copy);
   };
   const remove = (): void => {
     change((b) => removeTeam(b, t.id), `「${start.name}」 팀을 삭제했습니다.`);
@@ -83,7 +92,7 @@ export function TeamDialog({ book, team, change, onClose, onAdded }: Props) {
           )}
         </>
       }
-      {...(fresh ? {} : { danger: { label: '팀 삭제', run: remove } })}
+      {...(fresh ? {} : { danger: { label: '팀 삭제', run: remove }, extra: { label: '팀 복제', run: clone } })}
       ok={{ label: fresh ? '추가' : '저장', run: save }}
     >
       <Row label="팀원" hint={full ? `팀원은 ${TEAM_LIMITS.members}명까지 추가할 수 있습니다.` : undefined}>
@@ -130,6 +139,17 @@ export function TeamDialog({ book, team, change, onClose, onAdded }: Props) {
           onPick={(id) => edit({ style: { ...t.style, [trait.key]: id } as TeamStyle })}
         />
       ))}
+      {book.zones.length === 0 ? null : (
+        <Row label="구역">
+          <div className="picks">
+            {[{ id: null, name: '없음' }, ...book.zones].map((z) => (
+              <Pick key={z.id} on={z.id === t.zone} onClick={() => edit({ zone: z.id })}>
+                {z.name}
+              </Pick>
+            ))}
+          </div>
+        </Row>
+      )}
       <Row label="리더에게 하고 싶은 말">
         <textarea
           className="in"

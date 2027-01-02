@@ -15,6 +15,8 @@ interface ModalProps {
   readonly children: ReactNode;
   /** 아래 왼쪽의 삭제 */
   readonly danger?: { readonly label: string; readonly run: () => void };
+  /** 삭제 곁의 다른 일(복제) */
+  readonly extra?: { readonly label: string; readonly run: () => void };
   readonly cancel?: string;
   /** 아래 줄에 적을 것(삭제하면 어떻게 되는지) */
   readonly note?: string | undefined;
@@ -33,6 +35,7 @@ export function Modal({
   className = '',
   children,
   danger,
+  extra,
   cancel = '취소',
   note,
   ok,
@@ -84,6 +87,11 @@ export function Modal({
               {danger === undefined ? null : (
                 <button type="button" className="btn danger" onClick={danger.run}>
                   {danger.label}
+                </button>
+              )}
+              {extra === undefined ? null : (
+                <button type="button" className="btn" onClick={extra.run}>
+                  {extra.label}
                 </button>
               )}
               <span className="ask">{note}</span>
