@@ -1,5 +1,5 @@
 import { PLATFORMS } from '@forgestead/agent-core/api/peers.ts';
-import { CATALOG } from '@forgestead/contract/catalog.ts';
+import { CATALOG, PLANNED } from '@forgestead/contract/catalog.ts';
 import { expect, test } from 'bun:test';
 
 import { manifest as dev } from '../apps/dev/server/src/shell/manifest.ts';
@@ -22,4 +22,10 @@ test('함께 쓰는 플랫폼은 소개가 있는 다른 플랫폼이다', () =>
       expect(CATALOG[link.id]).toBeDefined();
     }
   }
+});
+
+test('예정인 플랫폼은 서로 겹치지 않고, 이미 나온 것이 아니다', () => {
+  const ids = PLANNED.map((e) => e.id);
+  expect(new Set(ids).size).toBe(ids.length);
+  expect(ids.filter((id) => CATALOG[id] !== undefined)).toEqual([]);
 });

@@ -2,11 +2,12 @@ import '../styles/platforms.css';
 
 import type { OverviewView, PlatformOverview } from '@api/overview.ts';
 import type { InstallJob, UpdatesView } from '@api/updates.ts';
+import type { PlannedEntry } from '@forgestead/contract/catalog.ts';
 import { useState } from 'react';
 
 import { api } from '../lib/api.ts';
 import { isOn, STATE_LABEL } from '../lib/overview.ts';
-import { findModules, linkedTo, type Module, modulesOf, ROW, sides, wire, WIRE_WIDTH } from '../lib/platforms.ts';
+import { findModules, findPlanned, linkedTo, type Module, modulesOf, ROW, sides, wire, WIRE_WIDTH } from '../lib/platforms.ts';
 import { refresh } from '../lib/store.ts';
 import { Icon, tint } from '../ui/bits.tsx';
 import { Rings, Tile } from '../ui/tile.tsx';
@@ -16,6 +17,8 @@ import { PlatformDialog } from './PlatformDialog.tsx';
 
 const SEARCH_ICON = 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4';
 const PHASE: Readonly<Record<InstallJob['phase'], string>> = { downloading: '다운로드 중', checking: '확인 중', replacing: '설치 중' };
+
+const STAGE: Readonly<Record<PlannedEntry['stage'], string>> = { planned: '공개 예정', building: '개발 중' };
 
 interface PlatformsProps {
   readonly view: OverviewView;
@@ -50,7 +53,7 @@ export function Platforms({ view, updates, reload, now }: PlatformsProps) {
           <p className="note">소스 코드로 실행 중입니다. 플랫폼도 소스 코드로 실행되므로 업데이트는 저장소에서 받으세요.</p>
         ) : null}
       </section>
-      <Shop list={free} reload={reload} />
+      <Shop list={free} view={view} reload={reload} />
     </div>
   );
 }
@@ -264,37 +267,59 @@ function NodeState({ p, job, on, why, version }: NodeStateProps) {
   return <span className="m">{on ? (version ?? STATE_LABEL[p.state]) : '비활성화됨'}</span>;
 }
 
-/** 설치할 수 있는 플랫폼. 검색은 여기에 있는 것만 찾는다. */
-function Shop({ list, reload }: { readonly list: readonly Module[]; readonly reload: () => Promise<void> }) {
+interface ShopProps {
+  /** 지금 설치할 수 있는 것 */
+  readonly list: readonly Module[];
+  readonly view: OverviewView;
+  readonly reload: () => Promise<void>;
+}
+
+/** 설치할 수 있는 플랫폼과 아직 나오지 않은 플랫폼. 검색은 여기에 있는 것만 찾는다. */
+function Shop({ list, view, reload }: ShopProps) {
   const [query, setQuery] = useState('');
   const found = findModules(list, query);
+  const planned = findPlanned(view, query);
+  const empty = list.length === 0 && findPlanned(view, '').length === 0;
   return (
     <section className="shop" aria-label="플랫폼 설치">
       <header>
         <h2>플랫폼 설치</h2>
-        {list.length === 0 ? null : (
+        {empty ? null : (
           <label className="seek">
             <Icon d={SEARCH_ICON} size={17} />
             <input
               type="search"
-              aria-label="설치할 플랫폼 검색"
-              placeholder="설치할 플랫폼 검색"
+              aria-label="플랫폼 검색"
+              placeholder="플랫폼 검색"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
           </label>
         )}
       </header>
-      {found.length === 0 ? (
+      {found.length + planned.length === 0 ? (
         <p className="none" role="status">
-          {list.length === 0
-            ? '모두 설치했습니다. 새 플랫폼이 나오면 이곳에 표시됩니다.'
-            : '설치할 수 있는 플랫폼 중에는 검색 결과가 없습니다.'}
+          {empty ? '모두 설치했습니다. 새 플랫폼이 나오면 이곳에 표시됩니다.' : '설치하지 않은 플랫폼 중에는 검색 결과가 없습니다.'}
         </p>
       ) : (
         <ul className="goods">
           {found.map((m) => (
             <Good key={m.p.id} m={m} reload={reload} />
+          ))}
+          {planned.map((e) => (
+            <li key={e.id} className="good mod soon" style={tint(e)}>
+              <div className="cover">
+                <Rings />
+                <Tile p={e} size="l" />
+              </div>
+              <div className="txt">
+                <h3>{e.label}</h3>
+                <p>{e.summary}</p>
+                <div className="end">
+                  <span className="stage-tag">{STAGE[e.stage]}</span>
+                </div>
+              </div>
+            </li>
           ))}
         </ul>
       )}

@@ -39,6 +39,9 @@ main:has(.market) .set-head { margin: 0; padding: 28px 32px 0; } main:has(.marke
 .cover { position: relative; height: 128px; display: grid; place-items: center; padding: 0; overflow: hidden; border: 0; background: color-mix(in srgb, var(--c1) 13%, var(--surface)); } .cover:focus-visible { outline-offset: -3px; }
 .good .txt { flex: 1; display: flex; flex-direction: column; padding: 16px 18px; } .good h3 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -.02em; } .good p { margin: 4px 0 0; font-size: 13.5px; line-height: 1.55; color: var(--text2); } .good p.err-text { color: color-mix(in srgb, var(--err) 75%, var(--text)); }
 .good .end { display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 16px; } .good .end .m { flex: 1; min-width: 0; } .good .btn { padding: 0 18px; border-radius: 18px; }
+/* 아직 나오지 않은 플랫폼: 누를 것이 없다 */
+.good.soon { background: none; } .good.soon:hover { transform: none; box-shadow: none; } .good.soon .tile { filter: grayscale(.75); opacity: .55; box-shadow: none; } .good.soon .cover { background: color-mix(in srgb, var(--c1) 6%, var(--surface)); } .good.soon .rings { opacity: .5; } .good.soon h3 { color: var(--text2); } .good.soon p { color: var(--muted); }
+.stage-tag { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 14px; background: var(--surface2); color: var(--text2); font-size: 12.5px; font-weight: 600; }
 
 /* 플랫폼의 창 */
 .agent-dlg.platform-dlg { --tint: var(--c1); width: min(820px, calc(100vw - 32px)); height: fit-content; max-height: calc(100dvh - 48px); } .platform-dlg .sheet { min-height: 480px; max-height: calc(100dvh - 48px); }
