@@ -1,12 +1,14 @@
+import '../styles/settings.css';
+
 import type { ClaudeState, ClaudeView } from '@api/claude.ts';
 import type { OverviewView } from '@api/overview.ts';
-import { type ReactNode, useState, useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 
 import { api } from '../lib/api.ts';
 import { claudeBadge } from '../lib/overview.ts';
 import { current, setTheme, type Theme } from '../lib/theme.ts';
 import { usePolled } from '../lib/use-polled.ts';
-import { Empty, RefreshButton } from '../ui/bits.tsx';
+import { Empty, RefreshButton, Waiting } from '../ui/bits.tsx';
 import { NewShell } from '../ui/updates.tsx';
 import { useAction } from '../ui/use-action.ts';
 import { Agents } from './Agents.tsx';
@@ -56,11 +58,13 @@ export function Settings({ view, now }: { readonly view: OverviewView; readonly 
       {tab === 'common' ? (
         <Common view={view} version={updates.value?.shell.version ?? null} />
       ) : tab === 'platforms' ? (
-        <Platforms view={view} updates={updates.value} reload={updates.reload} now={now} />
+        <Platforms view={view} updates={updates.value} problem={updates.error} reload={updates.reload} now={now} />
       ) : tab === 'agents' ? (
         <Agents />
       ) : (
-        <Empty title="하네스는 준비 중입니다">스킬과 MCP를 이곳에서 관리하게 됩니다.</Empty>
+        <section className="blank" aria-label="하네스">
+          <Empty title="하네스는 준비 중입니다">스킬과 MCP를 이곳에서 관리하게 됩니다.</Empty>
+        </section>
       )}
     </>
   );
@@ -69,33 +73,22 @@ export function Settings({ view, now }: { readonly view: OverviewView; readonly 
 function Common({ view, version }: { readonly view: OverviewView; readonly version: string | null }) {
   const claude = usePolled(api.claude.view, CLAUDE_EVERY_MS);
   return (
-    <Group title="기본" sub="모든 플랫폼에 함께 적용됩니다.">
-      <div className="stack">
-        <Appearance />
-        <PaceSettings view={view} />
-        {claude.value === null ? null : <Claude c={claude.value} view={view} reload={claude.reload} />}
-        {version === null ? null : <About version={version} />}
-      </div>
-    </Group>
-  );
-}
-
-interface GroupProps {
-  readonly title: string;
-  readonly sub: string;
-  readonly children: ReactNode;
-}
-
-/** 탭 하나의 내용. 이름은 탭에 있어 다시 적지 않는다. */
-function Group({ title, sub, children }: GroupProps) {
-  return (
-    <section className="group narrow" aria-label={title}>
-      <header className="head">
-        <div>
-          <p className="sub">{sub}</p>
-        </div>
+    <section className="basics" aria-label="기본">
+      <header className="set-bar">
+        <p className="sub">모든 플랫폼에 함께 적용됩니다.</p>
       </header>
-      {children}
+      <div className="cols">
+        <PaceSettings view={view} />
+        <div className="stack">
+          <Appearance />
+          {claude.value === null ? (
+            <Waiting title="Claude Code" error={claude.error} />
+          ) : (
+            <Claude c={claude.value} view={view} reload={claude.reload} />
+          )}
+          {version === null ? null : <About version={version} />}
+        </div>
+      </div>
     </section>
   );
 }

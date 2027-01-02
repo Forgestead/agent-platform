@@ -4,6 +4,7 @@ import type { PaceRules } from '@api/pace.ts';
 import { api } from '../lib/api.ts';
 import { choices, DAILY, DEFAULT_ORDER, FIVE_HOUR, limited, raise, resting } from '../lib/pace.ts';
 import { usePolled } from '../lib/use-polled.ts';
+import { Waiting } from '../ui/bits.tsx';
 import { useAction } from '../ui/use-action.ts';
 
 const EVERY_MS = 10_000;
@@ -17,7 +18,7 @@ function usePace() {
       action.run(() => api.pace.set({ ...view.rules, ...patch }));
     }
   };
-  return { view, save, busy: action.busy, error: action.error };
+  return { view, save, busy: action.busy, error: action.error, problem: pace.error };
 }
 
 /** 켜져 있지만 배분을 따르지 않는 옛 버전의 플랫폼 */
@@ -76,9 +77,9 @@ export function PaceCard({ view }: { readonly view: OverviewView }) {
 
 /** 설정: 사용량 한도와 플랫폼 순서. 고르면 바로 적용한다. */
 export function PaceSettings({ view }: { readonly view: OverviewView }) {
-  const { view: pace, save, busy, error } = usePace();
+  const { view: pace, save, busy, error, problem } = usePace();
   if (pace === null) {
-    return null;
+    return <Waiting title="자동 진행" error={problem} />;
   }
   const { rules, today } = pace;
   return (
