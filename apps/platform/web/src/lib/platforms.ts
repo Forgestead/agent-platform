@@ -1,6 +1,6 @@
 import type { OverviewView, PlatformOverview } from '@api/overview.ts';
 import type { PlatformUpdate, UpdatesView } from '@api/updates.ts';
-import { CATALOG, type CatalogEntry } from '@forgestead/contract/catalog.ts';
+import { CATALOG, type CatalogEntry, PLANNED, type PlannedEntry } from '@forgestead/contract/catalog.ts';
 
 /** 설정의 「플랫폼」이 그리는 플랫폼 하나. 켜진 적이 없어 모르는 아이콘과 색은 소개의 것으로 채운다. */
 export interface Module {
@@ -26,13 +26,22 @@ export function modulesOf(
   return { mine: all.filter(installed), free: all.filter((m) => !installed(m)) };
 }
 
+const matches = (query: string, texts: readonly (string | undefined)[]): boolean => {
+  const text = texts.join(' ').toLowerCase();
+  return query
+    .toLowerCase()
+    .split(/\s+/)
+    .every((w) => text.includes(w));
+};
+
 /** 이름이나 하는 일에 검색어가 모두 들어 있는 것 */
 export function findModules(list: readonly Module[], query: string): readonly Module[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  return list.filter(({ p, info }) => {
-    const text = [p.label, p.name, info?.summary, ...(info?.does ?? [])].join(' ').toLowerCase();
-    return words.every((w) => text.includes(w));
-  });
+  return list.filter(({ p, info }) => matches(query, [p.label, p.name, info?.summary, ...(info?.does ?? [])]));
+}
+
+/** 아직 설치할 수 없는 것 가운데 검색어가 들어 있는 것. 이미 나온 플랫폼은 빼는 것을 잊었어도 보이지 않는다. */
+export function findPlanned(view: OverviewView, query: string): readonly PlannedEntry[] {
+  return PLANNED.filter((e) => view.platforms.every((p) => p.id !== e.id) && matches(query, [e.label, e.summary]));
 }
 
 /** 칸 하나의 높이와 사이. `platforms.css` 의 `.node` 높이(92)와 `.col` 의 간격(16)을 더한 값이다. */

@@ -43,7 +43,8 @@ cd apps/platform/server && bun run build && ./dist/agent-platform --check   # �
   왼쪽 메뉴에 따로 두지 않는다. 옛 주소 `/platforms` 는 `/settings#platforms` 로 보낸다.
 - 플랫폼 탭은 Forgestead 에 연결된 플랫폼(위)과 설치할 수 있는 플랫폼(아래)이다. 검색은 아래에 있는 것만 찾는다. 설명과 제거는 가운데 창에 있다.
   켜진 적이 없는 플랫폼은 소개서를 주지 못하므로 소개, 아이콘, 색은 `packages/contract/src/catalog.ts` 에서 읽는다. 플랫폼을 더하면 여기에도
-  적는다(`tests/catalog.test.ts` 가 소개서와 견준다). 아직 없는 플랫폼을 보기로 넣지 않는다.
+  적는다(`tests/catalog.test.ts` 가 소개서와 견준다). 아직 나오지 않은 플랫폼은 같은 파일의 `PLANNED` 에
+  적고, 누를 수 없는 카드로 보인다. 개발을 시작한 것만 「개발 중」이고 나머지는 「공개 예정」이다.
 - 켜고 끄는 API 는 화면에서 온 요청만 받는다. 플랫폼 안에서 도는 Claude 가 다른 플랫폼을 끄지 못하게 하려는 것이다.
 - 한 번도 뜨지 못한 플랫폼은 다시 띄우지 않는다. 떠 있다가 죽은 것만 간격을 늘려 다시 띄운다.
 - 자동 진행의 배분(`server/src/pace/`)은 플랫폼에 시키지 않고 알림 폴더의 `pace.json` 에 적기만 한다. 플랫폼은 새 자동 작업 앞에서 그것을

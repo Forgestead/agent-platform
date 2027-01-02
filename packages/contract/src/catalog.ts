@@ -67,3 +67,58 @@ export const CATALOG: Readonly<Record<string, CatalogEntry>> = {
     ],
   },
 };
+
+/** 아직 설치할 수 없는 플랫폼. 「플랫폼 설치」에 비활성화된 카드로만 보인다. */
+export interface PlannedEntry {
+  readonly id: string;
+  readonly label: string;
+  readonly icon: string;
+  readonly accent: Accent;
+  readonly summary: string;
+  /** `building` 은 실제로 개발을 시작한 것만 */
+  readonly stage: 'planned' | 'building';
+}
+
+/** 여기에 한 줄을 더하거나 빼면 화면도 따라 바뀐다. 나온 플랫폼은 여기에서 빼고 `CATALOG` 로 옮긴다. */
+export const PLANNED: readonly PlannedEntry[] = [
+  {
+    id: 'ops',
+    label: '운영',
+    icon: 'M3 12h4l3-7 4 14 3-7h4',
+    accent: { dark: '#3fae86', light: '#1d7f5d' },
+    summary: '배포한 서비스의 서버, 컨테이너, 로그를 지켜보고 장애 원인을 찾습니다.',
+    stage: 'planned',
+  },
+  {
+    id: 'data',
+    label: '데이터 분석',
+    icon: 'M4 20h16M7 16v-5M12 16V6M17 16v-8',
+    accent: { dark: '#4b93e0', light: '#2569b3' },
+    summary: 'DB와 파일을 질문으로 분석하고 표와 보고서로 정리합니다.',
+    stage: 'planned',
+  },
+  {
+    id: 'design',
+    label: '디자인',
+    icon: 'M4 20l4-1L19 8l-3-3L5 16zM13.5 7.5l3 3',
+    accent: { dark: '#e08a4f', light: '#b35c20' },
+    summary: '화면 시안과 디자인 기준을 만들어 개발로 넘깁니다.',
+    stage: 'planned',
+  },
+  {
+    id: 'content',
+    label: '콘텐츠',
+    icon: 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h5',
+    accent: { dark: '#a877e0', light: '#7a45b8' },
+    summary: '개발, 연구, 영상의 결과를 블로그와 SNS 글로 만듭니다.',
+    stage: 'planned',
+  },
+  {
+    id: 'learn',
+    label: '학습',
+    icon: 'M3 8l9-4 9 4-9 4zM7 10v5c0 1.5 2.5 3 5 3s5-1.5 5-3v-5',
+    accent: { dark: '#c9a23c', light: '#94721a' },
+    summary: '자료로 학습 계획, 요약, 문제를 만듭니다.',
+    stage: 'planned',
+  },
+];

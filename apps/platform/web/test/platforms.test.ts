@@ -2,7 +2,7 @@ import type { OverviewView, PlatformOverview } from '@api/overview.ts';
 import type { PlatformUpdate, UpdatesView } from '@api/updates.ts';
 import { describe, expect, test } from 'bun:test';
 
-import { findModules, linkedTo, modulesOf, ROW, sides, wire, WIRE_WIDTH } from '../src/lib/platforms.ts';
+import { findModules, findPlanned, linkedTo, modulesOf, ROW, sides, wire, WIRE_WIDTH } from '../src/lib/platforms.ts';
 
 type Id = PlatformOverview['id'];
 const LABEL: Readonly<Record<Id, string>> = { dev: '개발', research: '연구', video: '영상' };
@@ -55,6 +55,16 @@ describe('설정의 플랫폼', () => {
     expect(ids(findModules(free, '원고'))).toEqual(['research']);
     expect(ids(findModules(free, '유튜브 영상'))).toEqual(['video']);
     expect(ids(findModules(free, '개발'))).toEqual([]);
+  });
+
+  test('예정인 플랫폼도 검색되고, 이미 있는 플랫폼은 예정에 나오지 않는다', () => {
+    const planned = findPlanned(view, '');
+    expect(planned.length).toBeGreaterThan(0);
+    const [first] = planned;
+    expect(findPlanned(view, first!.label)).toContain(first!);
+    expect(findPlanned(view, '없는 플랫폼')).toEqual([]);
+    const out: OverviewView = { platforms: [{ ...platform('dev', 'missing'), id: first!.id as Id }] };
+    expect(findPlanned(out, '')).not.toContain(first!);
   });
 
   test('양쪽에 번갈아 놓고, 선은 칸의 가운데에서 Forgestead 로 간다', () => {
